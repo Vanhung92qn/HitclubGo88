@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What travels on the client's WebSockets, shared by the game host and the tools that speak to it (load generator).
+       No project references: Platform.Architecture.Tests enforces it. -->
+
+  <ItemGroup>
+    <!-- The client's default WebSocket codec is MessagePack (@msgpack/msgpack); only its low-level reader and writer are used. -->
+    <PackageReference Include="MessagePack" />
+  </ItemGroup>
+
+</Project>

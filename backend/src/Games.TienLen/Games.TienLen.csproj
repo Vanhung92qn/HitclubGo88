@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tiến Lên Miền Nam's rules, pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The shuffle's source is
+       injected; the one used for money draws with RandomNumberGenerator. Only Platform.Core: enforced by
+       Platform.Architecture.Tests. The table, the sockets and the ledger around these rules live elsewhere. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A round's outcome and its events are made by the rules alone (internal constructors). The rules' own tests make
+         outcomes no round can end in, to see the settlement refuse them - and nobody else may: the game host and its
+         tests get an outcome or an event from a round the rules played, or not at all (docs/THIET-KE-P6.md §5.4;
+         pinned by Platform.Architecture.Tests). -->
+    <InternalsVisibleTo Include="Games.TienLen.Tests" />
+  </ItemGroup>
+
+</Project>

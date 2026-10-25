@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Load generator of the staging stack (docs/THIET-KE-P4.md §4.10). Seeds players through the real sign-up code
+       (Platform.Infrastructure) and speaks Simms with the game host's own codec (Platform.Protocol). Never deployed to
+       production: it only runs inside the staging network (deploy/compose.staging.yml). -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The instrument's own pauses land in the latencies it reports (docs/THIET-KE-P4.md §12.2): with the console default
+         (workstation GC) it stopped 10-18 s in a 5-minute hold at 20,000 sockets, with Server GC and no DATAS 0.4-0.7 s. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <GarbageCollectionAdaptationMode>0</GarbageCollectionAdaptationMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Infrastructure\Platform.Infrastructure.csproj" />
+    <ProjectReference Include="..\Platform.Protocol\Platform.Protocol.csproj" />
+    <!-- Tiến Lên's rules: a seated player plays legally from its own view of the round (TienLenLoad). -->
+    <ProjectReference Include="..\Games.TienLen\Games.TienLen.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The run and its statistics are internal: the load generator tests drive them against the real game host. -->
+    <InternalsVisibleTo Include="Platform.GameHost.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,38 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Platform.Api.ClientConfig;
+
+namespace Platform.Api.Tests;
+
+/// <summary>
+/// The real API (Program.cs) on an in-memory server. The public boot routes never touch PostgreSQL, so the connection
+/// string only has to exist (the pool is created lazily); nothing here may call /health/ready.
+/// </summary>
+internal static class ApiHost
+{
+    /// <summary>A reserved test domain (RFC 2606): no request can ever leave for it.</summary>
+    public const string Origin = "https://lab.example";
+
+    /// <param name="tableSlot">The value of <c>Tables:Slot</c> (<see cref="TableServers.SlotKey"/>); null leaves it unset.</param>
+    /// <param name="tableServers">The value of <c>Tables:Servers</c> (<see cref="TableServers.ServersKey"/>); null leaves it unset.</param>
+    public static WebApplicationFactory<Program> Create(string? publicOrigin = Origin, string? tableSlot = null, string? tableServers = null) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
+        {
+            web.UseSetting("ConnectionStrings:Platform", "Host=unused.invalid;Database=unused;Username=unused");
+            web.UseSetting("Identity:SignupGrant", "10000000");
+            if (publicOrigin is not null)
+            {
+                web.UseSetting(PublicOrigin.ConfigurationKey, publicOrigin);
+            }
+
+            if (tableSlot is not null)
+            {
+                web.UseSetting(TableServers.SlotKey, tableSlot);
+            }
+
+            if (tableServers is not null)
+            {
+                web.UseSetting(TableServers.ServersKey, tableServers);
+            }
+        });
+}

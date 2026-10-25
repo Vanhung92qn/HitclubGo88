@@ -1,0 +1,118 @@
+namespace Platform.Core.Ledger;
+
+/// <summary>Identifier of a row in <c>ledger.account</c>.</summary>
+public readonly record struct AccountId(long Value)
+{
+    public override string ToString() => Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
+/// <summary>
+/// Account kinds. The numeric values ARE the codes in <c>ledger.account_kind</c>; an integration test
+/// compares this enum with the database, so the two cannot drift apart silently.
+/// </summary>
+public enum AccountKind : short
+{
+    PlayerMain = 1,
+    PlayerSafe = 2,
+    PlayerTableStack = 3,
+    BotMain = 10,
+    BotTreasury = 11,
+    RoundEscrow = 20,
+
+    /// <summary>A Sicbo round's escrow (gid 407): owned by its <c>game.sicbo_round.id</c> (V014).</summary>
+    SicboRoundEscrow = 21,
+
+    /// <summary>A Xóc Đĩa round's escrow (gid 14): owned by its <c>game.xocdia_round.id</c> (V023).</summary>
+    XocDiaRoundEscrow = 22,
+
+    /// <summary>A Bau Cua round's escrow (gid 16): owned by its <c>game.baucua_round.id</c> (V021). (22 is Xoc Dia's.)</summary>
+    BauCuaRoundEscrow = 23,
+    HouseRake = 30,
+    HouseCapital = 31,
+
+    /// <summary>
+    /// The rake of card rounds on its way to <see cref="HouseRake"/>: sixteen accounts (the owner is the shard, 0…15), one
+    /// of them credited by each settlement — the one its round id names — so that the settlements of every table do not
+    /// queue on one row (measurement M1 of P6, docs/soat/p6/m1-quyet-toan.md). The house's.
+    /// </summary>
+    HouseRakePending = 32,
+    JackpotReal = 40,
+    JackpotPromo = 41,
+    PromoBudget = 50,
+    CoinIssuance = 90,
+}
+
+/// <summary>Transaction kinds; values are the codes in <c>ledger.transaction_kind</c>.</summary>
+public enum TransactionKind : short
+{
+    Transfer = 1,
+    CoinIssue = 10,
+    Bet = 20,
+    Settle = 21,
+    VoidRefund = 22,
+
+    /// <summary>A card round's hold at the deal: each seat's main account pays the round's hold into the SAME player's table stack.</summary>
+    TableHold = 23,
+}
+
+/// <summary>One leg of a ledger transaction: negative debits the account, positive credits it.</summary>
+public readonly record struct Posting(AccountId Account, long Amount);
+
+/// <summary>
+/// A player's two balances — main (gold) and safe — as ONE read saw them, each with its account's position in its history
+/// (<c>entry_seq</c>: the entries applied so far). One read is one snapshot: of two reads, the later is behind in neither
+/// account. So a receiver shown balances from several sources (a login, a refresh, an event arriving late) can always
+/// keep the newest (docs/THIET-KE-P4.md §4.6).
+/// </summary>
+public readonly record struct PlayerBalances(long PlayerId, long Gold, long GoldSeq, long Safe, long SafeSeq)
+{
+    /// <summary>Later than <paramref name="other"/> in at least one account and behind it in neither.</summary>
+    public bool IsNewerThan(PlayerBalances other) =>
+        GoldSeq >= other.GoldSeq && SafeSeq >= other.SafeSeq && (GoldSeq > other.GoldSeq || SafeSeq > other.SafeSeq);
+}
+
+/// <summary>What a ledger transaction is about (for example a game round), for reports and reconciliation.</summary>
+public readonly record struct LedgerReference(short Kind, long Id);
+
+/// <summary>Values of <see cref="LedgerReference.Kind"/>. Never reused for another meaning once money referenced them.</summary>
+public static class LedgerReferenceKind
+{
+    /// <summary>A player (<c>identity.player.id</c>): its sign-up grant.</summary>
+    public const short Player = 1;
+
+    /// <summary>A game round (<c>game.round.id</c>): its bets, its settlement or its void.</summary>
+    public const short GameRound = 2;
+
+    /// <summary>A round at a card table (<c>game.card_round.id</c>): its hold, and its settlement or its void.</summary>
+    public const short TableRound = 3;
+
+    /// <summary>
+    /// A collection of the pending card rake into the house's rake account (a transfer; the id is the sum of the pending
+    /// accounts' positions it was asked at — <c>tables-collect-rake</c>).
+    /// </summary>
+    public const short CardRakeCollection = 4;
+
+    /// <summary>A Sicbo round (<c>game.sicbo_round.id</c>): its bets, its settlement or its void.</summary>
+    public const short SicboRound = 5;
+
+    /// <summary>A Xóc Đĩa round (<c>game.xocdia_round.id</c>): its bets, its settlement or its void.</summary>
+    public const short XocDiaRound = 6;
+
+    /// <summary>A Bau Cua round (<c>game.baucua_round.id</c>): its bets, its settlement or its void. (6 is Xoc Dia's.)</summary>
+    public const short BauCuaRound = 7;
+
+    /// <summary>
+    /// A move between a player's main account and its safe — the lobby's cattienvaoket and withdraw; the id is the
+    /// player's (<c>identity.player.id</c>). It refers to no round, so it is never compacted (docs/THIET-KE-P7B.md §2).
+    /// </summary>
+    public const short SafeTransfer = 8;
+}
+
+public static class MoneyLimits
+{
+    /// <summary>
+    /// The client is JavaScript: every amount it sees must be exactly representable as a double.
+    /// Mirrors <c>ck_entry_amount</c> and <c>ck_account_balance_js_safe</c>.
+    /// </summary>
+    public const long MaxAbsoluteAmount = 9_007_199_254_740_991;
+}

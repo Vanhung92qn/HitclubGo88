@@ -1,0 +1,90 @@
+using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.Crowd;
+using Platform.Protocol.XocDia.Classic;
+
+namespace Platform.GameHost.Games.XocDia.Classic;
+
+/// <summary>
+/// The classic game's virtual table (docs/THIET-KE-XOC-DIA.md §12; the owner, 2026-10-16: "bàn ảo như Tứ Linh"): the family's
+/// (<see cref="XocDiaVirtualTable"/>) at each of the six tables — the crowd's names game 9 holds as the table's guests
+/// (<c>Crowd:Uses:9</c>: one name in one place at a time; ten regulars a table among them), the table's numbers
+/// (<see cref="XocDiaClassicVirtualShape"/>), its chips, its six gates and the classic game's own salts: nothing of it is Tứ Linh's
+/// (owner, 2026-10-17: the two versions are independent). No bet, no row, no ledger entry, no money: what its guests and its crowd
+/// bet is told, never written. A guest comes with money drawn from its id and the table (<see cref="GuestMoney"/>), a regular
+/// and a standing guest alike. The narrator's loop is its one caller.
+/// </summary>
+internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
+{
+    // The classic game's salts: no draw of its is one of Tứ Linh's.
+    private const ulong SeatSalt = 0x5D5D_C1A5_0000_0002UL;
+    private const ulong CrowdSalt = 0x5D5D_C1A5_0000_0003UL;
+    private const ulong MoneySalt = 0x5D5D_C1A5_0000_0004UL;
+    private const ulong MoneyAngleSalt = 0x5D5D_C1A5_0000_0005UL;
+    private const ulong RoomSalt = 0x5D5D_C1A5_0000_0006UL;
+    private const ulong SeatRoomSalt = 0x5D5D_C1A5_0000_0009UL;
+
+    private readonly XocDiaClassicOptions _options;
+
+    /// <param name="enabled">
+    /// Whether the tables have guests and a crowd: off — or no crowd name set aside for game 9 (<c>Crowd:Uses:9</c>,
+    /// <see cref="CrowdUses"/>) — every table is only its players.
+    /// </param>
+    /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): game 9's are its guests.</param>
+    /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>
+    public XocDiaClassicVirtualTable(XocDiaClassicOptions options, bool enabled, CrowdUses uses, BusinessCalendar calendar)
+        : base(XocDiaClassicWire.GameId, (options ?? throw new ArgumentNullException(nameof(options))).Tables.Count, XocDiaClassicWire.SeatsShown, enabled, uses, calendar)
+    {
+        if (options.Tables.Count != XocDiaClassicWire.Stakes.Length)
+        {
+            throw new ArgumentException($"The classic game has {XocDiaClassicWire.Stakes.Length} tables; got {options.Tables.Count}.", nameof(options));
+        }
+
+        _options = options;
+    }
+
+    /// <summary>
+    /// The money a guest comes to <paramref name="table"/> with, drawn from its id: log-normal around the table's median, in
+    /// tenths of the stake, within the table's band (<see cref="XocDiaClassicVirtualShape.Of"/>) — whole stakes would heap the
+    /// draws on the band's lower edge, fifty of them.
+    /// </summary>
+    public static long GuestMoney(int table, long nameId)
+    {
+        var shape = XocDiaClassicVirtualShape.Of(table);
+        return Drawn(nameId, MoneySalt, MoneyAngleSalt, shape.MoneyMedian, shape.MoneySpread, shape.LeastMoney, shape.MostMoney, XocDiaClassicWire.Stakes[table] / 10);
+    }
+
+    protected override XocDiaRoomShape ShapeOf(int room) => XocDiaClassicVirtualShape.Of(room);
+
+    protected override long SeatNameMoneyOf(int room, long nameId) => GuestMoney(room, nameId);
+
+    protected override long StandingMoneyOf(int room, long nameId) => GuestMoney(room, nameId);
+
+    protected override IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdUses uses, BusinessCalendar calendar) =>
+        XocDiaGuests.At(
+            opens,
+            identities,
+            uses,
+            calendar,
+            XocDiaClassicWire.GameId,
+            _options.Tables.Count,
+            _ => (long)XocDiaClassicVirtualShape.RegularsPerTable,
+            table => XocDiaClassicVirtualShape.StandingAtPeakOf(table),
+            new XocDiaGuestSalts(RoomSalt, SeatRoomSalt));
+
+    protected override XocDiaVirtualRound Plan(
+        int room, long roundId, TimeSpan window, IReadOnlyList<XocDiaGuest> guests, double fullness, int seats, long standingPlayersMoney, Func<long, long> moneyOf) =>
+        XocDiaVirtualPlan.ForRound(
+            roundId,
+            XocDiaClassicVirtualShape.Of(room),
+            gate => gate >= 0 && gate < XocDiaClassicWire.Gates,
+            XocDiaClassicVirtualShape.ChipsOf(_options.Of(room)),
+            new XocDiaPlanSalts(SeatSalt, CrowdSalt),
+            window,
+            XocDiaClassicNarrator.BettingEvery,
+            guests,
+            fullness,
+            seats,
+            standingPlayersMoney,
+            moneyOf);
+}

@@ -1,0 +1,361 @@
+using System.Globalization;
+using System.Text;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Core.Ledger;
+using SicboGateKind = Games.Sicbo.GateKind;
+using SicboGates = Games.Sicbo.Gates;
+
+namespace Platform.Infrastructure.Lobby;
+
+/// <summary>
+/// A round a player played that has ended, as its history line tells it (docs/HOP-DONG-TAI-KHOAN-SANH.md §2): the client's own
+/// sample — "#XD4426407 - Đặt Lẻ(100), Kết quả : Sấp đôi, Thua 100" (base-popup/data/prefabs/popup/gameHistoryPopup.prefab) —
+/// in the words each game uses for its doors and results.
+/// </summary>
+/// <param name="Code">The round as the line names it: the game's two letters and its round number ("XD4426407").</param>
+/// <param name="Played">What the player put in: "Đặt Lẻ(100)", or a card table's "Cược bàn 1,000".</param>
+/// <param name="Result">The round's result in its game's words; null when the game shows none (a card table).</param>
+/// <param name="Net">What the round moved on the player's main account, all of it (the ledger's, filled in by the reader).</param>
+internal sealed record PlayedRound(RoundRef Ref, string Service, string Code, string Played, string? Result, long Net)
+{
+    public string Describe()
+    {
+        var text = new StringBuilder();
+        text.Append('#').Append(Code).Append(" - ").Append(Played);
+        if (Result is not null)
+        {
+            text.Append(", Kết quả : ").Append(Result);
+        }
+
+        return text.Append(", ").Append(Net > 0 ? "Thắng " : "Thua ").Append(HistoryWords.Money(Math.Abs(Net))).ToString();
+    }
+}
+
+/// <summary>What the rounds of each game family say of a player: one read per family, for the rounds the history shows.</summary>
+internal static class HistoryRounds
+{
+    // The tables with the seventh gate, "Sấp Đôi": Tứ Linh's Hoa Chu Tước 1 and Hải Huyền Vũ 2 (XocDiaTuLinhOptions.Production;
+    // Hoàng Kim Long 0 and Phong Bạch Hổ 3 have six). Xóc Đĩa thường has six (XocDiaClassicWire.Gates). The client names a
+    // two-white result "Sấp Đôi" only where the gate is there (XocDiaFullScreenGameView.ts:717; XocDiaTuLinhGameView.ts:886-903).
+    private const short TuLinhGame = 14;
+    private static readonly HashSet<short> TuLinhRoomsWithDoublePair = [1, 2];
+
+    /// <summary>The rounds of <paramref name="rounds"/> that have ended with a result, with what the player bet in them; no net yet.</summary>
+    public static async Task<List<PlayedRound>> ReadAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, IReadOnlyCollection<RoundRef> rounds, CancellationToken cancellationToken)
+    {
+        var played = new List<PlayedRound>();
+        foreach (var family in rounds.GroupBy(round => round.Kind))
+        {
+            var ids = family.Select(round => round.Id).Distinct().ToArray();
+            switch (family.Key)
+            {
+                case LedgerReferenceKind.GameRound:
+                    played.AddRange(await TaiXiuAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.SicboRound:
+                    played.AddRange(await SicboAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.BauCuaRound:
+                    played.AddRange(await BauCuaAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.XocDiaRound:
+                    played.AddRange(await XocDiaAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.TableRound:
+                    played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+            }
+        }
+
+        return played;
+    }
+
+    // Tài Xỉu (game.round): settled rounds — a void refunds every stake, and nets to nothing.
+    private static async Task<List<PlayedRound>> TaiXiuAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.sid, r.die1, r.die2, r.die3, p.side, p.stake, coalesce(p.refund, 0)
+              FROM game.round AS r
+              JOIN game.round_player AS p ON p.round_id = r.id AND p.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var dice = new[] { reader.GetInt16(3), reader.GetInt16(4), reader.GetInt16(5) };
+            var refund = reader.GetInt64(8);
+            var played = "Đặt " + HistoryWords.TaiXiuSide(reader.GetInt16(6)) + "(" + HistoryWords.Money(reader.GetInt64(7)) + ")"
+                + (refund > 0 ? ", Hoàn " + HistoryWords.Money(refund) : "");
+            // TaiXiuBetHistoryItemView.ts:98-100: "5-3-6(Tài)", Tài above 10.
+            var result = string.Join('-', dice) + "(" + (dice.Sum(die => die) > 10 ? "Tài" : "Xỉu") + ")";
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.GameRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "TX" + Number(reader.GetInt64(2)),
+                played,
+                result,
+                0));
+        }
+
+        return rounds;
+    }
+
+    // Sicbo (game.sicbo_round, gid 407): the player's bets summed per gate.
+    private static async Task<List<PlayedRound>> SicboAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.die1, r.die2, r.die3]::smallint[], b.gate, sum(b.amount)::bigint
+              FROM game.sicbo_round AS r
+              JOIN game.sicbo_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.die1, r.die2, r.die3, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.SicboRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "SB" + Number(round.Number),
+            Played(round, HistoryWords.SicboGate),
+            HistoryWords.SicboResult(round.Faces),
+            0))];
+    }
+
+    // Bầu Cua (game.baucua_round: Lộc Thú 16, thường 12).
+    private static async Task<List<PlayedRound>> BauCuaAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.die1, r.die2, r.die3]::smallint[], b.gate, sum(b.amount)::bigint
+              FROM game.baucua_round AS r
+              JOIN game.baucua_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.die1, r.die2, r.die3, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.BauCuaRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "BC" + Number(round.Number),
+            Played(round, HistoryWords.BauCuaAnimal),
+            // BauCuaController.ts:674-678: the three animals, joined by a comma, no space.
+            string.Join(',', round.Faces.Select(HistoryWords.BauCuaAnimal)),
+            0))];
+    }
+
+    // Xóc Đĩa (game.xocdia_round: Tứ Linh 14 in four rooms, thường 9).
+    private static async Task<List<PlayedRound>> XocDiaAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, r.room, ARRAY[r.coin1, r.coin2, r.coin3, r.coin4]::smallint[], b.gate, sum(b.amount)::bigint
+              FROM game.xocdia_round AS r
+              JOIN game.xocdia_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.room, r.coin1, r.coin2, r.coin3, r.coin4, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.XocDiaRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "XD" + Number(round.Number),
+            Played(round, HistoryWords.XocDiaDoor),
+            HistoryWords.XocDiaResult(
+                whiteCount: round.Faces.Count(face => face == 1),
+                doublePairOffered: round.Game == TuLinhGame && TuLinhRoomsWithDoublePair.Contains(round.Room)),
+            0))];
+    }
+
+    // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
+    private static async Task<List<PlayedRound>> CardTablesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.stake
+              FROM game.card_round AS r
+              JOIN game.card_round_seat AS s ON s.round_id = r.id AND s.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var game = reader.GetInt16(1);
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.TableRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(game),
+                HistoryWords.CardCodeOf(game) + Number(reader.GetInt64(0)),
+                "Cược bàn " + HistoryWords.Money(reader.GetInt64(2)),
+                null,
+                0));
+        }
+
+        return rounds;
+    }
+
+    /// <summary>One round of a gated game with what the player put on each gate.</summary>
+    private sealed record GatedRound(long Id, short Game, long Number, short Room, short[] Faces, List<(short Gate, long Amount)> Bets);
+
+    private static async Task<List<GatedRound>> GatedRowsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, long[] ids, long playerId, CancellationToken cancellationToken)
+    {
+        var rounds = new List<GatedRound>();
+        await using var command = Command(connection, transaction, sql, ids, playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            if (rounds.Count == 0 || rounds[^1].Id != id)
+            {
+                rounds.Add(new GatedRound(id, reader.GetInt16(1), reader.GetInt64(2), reader.GetInt16(3), reader.GetFieldValue<short[]>(4), []));
+            }
+
+            rounds[^1].Bets.Add((reader.GetInt16(5), reader.GetInt64(6)));
+        }
+
+        return rounds;
+    }
+
+    private static string Played(GatedRound round, Func<short, string> door) =>
+        "Đặt " + string.Join(", ", round.Bets.Select(bet => door(bet.Gate) + "(" + HistoryWords.Money(bet.Amount) + ")"));
+
+    private static NpgsqlCommand Command(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, long[] ids, long playerId)
+    {
+        var command = new NpgsqlCommand(sql, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = ids });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+        return command;
+    }
+
+    private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
+}
+
+/// <summary>The history's words: the games' own (docs/HOP-DONG-TAI-KHOAN-SANH.md §2, each with its client file:line).</summary>
+internal static class HistoryWords
+{
+    /// <summary>An amount as the client's StringUtils.formatNumber writes it: thousands separated by commas.</summary>
+    public static string Money(long amount) => amount.ToString("#,0", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The "Dịch Vụ" of a game: the client's names (InvitePopup.ts:68-82) for 12, 14, 9 and 1; the client has none in words
+    /// for Tài Xỉu, Sicbo and Bầu Cua 16 ("Lộc Thú" is the project's).
+    /// </summary>
+    public static string ServiceOf(long gameId) => gameId switch
+    {
+        100 => "Tài Xỉu",
+        407 => "Sicbo",
+        16 => "Bầu Cua Lộc Thú",
+        12 => "Bầu Cua",
+        14 => "Xóc Dĩa Tứ Linh",
+        9 => "Xóc Dĩa",
+        1 => "Tiến Lên MN",
+        _ => "Game bài",
+    };
+
+    /// <summary>The two letters of a card game's round code (the history's own; the client shows no round number there).</summary>
+    public static string CardCodeOf(long gameId) => gameId == 1 ? "TL" : "GB";
+
+    /// <summary>TaiXiuGameView.ts:70-71: 1 Tài, 2 Xỉu.</summary>
+    public static string TaiXiuSide(short side) => side == 1 ? "Tài" : "Xỉu";
+
+    /// <summary>BauCuaController.ts:1710-1726: 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm.</summary>
+    public static string BauCuaAnimal(short face) => face switch
+    {
+        0 => "Nai",
+        1 => "Bầu",
+        2 => "Gà",
+        3 => "Cá",
+        4 => "Cua",
+        _ => "Tôm",
+    };
+
+    /// <summary>XocDiaFullScreenGameView.ts:723: the seven doors by eid.</summary>
+    public static string XocDiaDoor(short gate) => gate switch
+    {
+        0 => "4 Đỏ",
+        1 => "3 Đỏ",
+        2 => "Chẵn",
+        3 => "3 Trắng",
+        4 => "4 Trắng",
+        5 => "Lẻ",
+        _ => "Sấp Đôi",
+    };
+
+    /// <summary>
+    /// XocDiaFullScreenGameView.ts:717: "Chẵn" or "Lẻ" by the white coins, then "/4 Đỏ", "/3 Đỏ", "/3 Trắng", "/4 Trắng" — and
+    /// "/Sấp Đôi" for two whites only where that door is offered.
+    /// </summary>
+    public static string XocDiaResult(int whiteCount, bool doublePairOffered) =>
+        (whiteCount % 2 == 0 ? "Chẵn" : "Lẻ") + whiteCount switch
+        {
+            0 => "/4 Đỏ",
+            1 => "/3 Đỏ",
+            3 => "/3 Trắng",
+            4 => "/4 Trắng",
+            _ => doublePairOffered ? "/Sấp Đôi" : "",
+        };
+
+    /// <summary>
+    /// The Sicbo gates in the words of cc-common's BTPopupHistory.ts:411-596 where it has words (Chẵn, Lẻ, Tài, Xỉu, Bão Bất
+    /// Kì, Bão(n), NHẤT…LỤC, Tổng(n)); the doubles and pairs it draws as dice: "Đôi(n)", "Cặp(a-b)".
+    /// </summary>
+    public static string SicboGate(short id)
+    {
+        var gate = SicboGates.Of(id);
+        return gate.Kind switch
+        {
+            SicboGateKind.Even => "Chẵn",
+            SicboGateKind.Odd => "Lẻ",
+            SicboGateKind.Tai => "Tài",
+            SicboGateKind.Xiu => "Xỉu",
+            SicboGateKind.SpecificDouble => "Đôi(" + gate.Face + ")",
+            SicboGateKind.AnyTriple => "Bão Bất Kì",
+            SicboGateKind.SpecificTriple => "Bão(" + gate.Face + ")",
+            SicboGateKind.TwoDiceCombination => "Cặp(" + gate.Face + "-" + gate.OtherFace + ")",
+            SicboGateKind.SingleFace => SingleFaces[gate.Face - 1],
+            _ => "Tổng(" + gate.Total + ")",
+        };
+    }
+
+    /// <summary>PopupHistory3979.ts:500-523: "12 / TÀI", "9 / XỈU", "3 / BÃO" (a triple is neither).</summary>
+    public static string SicboResult(short[] dice)
+    {
+        var total = dice.Sum(die => die);
+        var side = dice[0] == dice[1] && dice[1] == dice[2] ? "BÃO" : total > 10 ? "TÀI" : "XỈU";
+        return total + " / " + side;
+    }
+
+    private static readonly string[] SingleFaces = ["NHẤT", "NHỊ", "TAM", "TỨ", "NGŨ", "LỤC"];
+}

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>CardGame.Tests</RootNamespace>
+    <AssemblyName>CardGame.Tests</AssemblyName>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CardGame.Server\CardGame.Server.csproj" />
+    <ProjectReference Include="..\..\src\CardGame.Contracts\CardGame.Contracts.csproj" />
+  </ItemGroup>
+
+  <!--
+    Dữ liệu đối chiếu. Chép sang thư mục chạy để bài kiểm không phải dò ngược cây thư mục
+    nguồn — dò ngược thì chạy được ở máy này mà hỏng ở CI, và hỏng kiểu "không thấy tệp" rồi
+    bị bỏ qua chứ không phải kiểu đỏ rõ ràng.
+      du-lieu/maubinh-mark.txt      sinh bằng: node tools/sinh-mark-maubinh.js 200000
+      du-lieu/maubinh-van-that.json 6 ván Mậu Binh THẬT bắt trên dây Go88 (đã bỏ hết uid)
+  -->
+  <ItemGroup>
+    <None Include="du-lieu\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

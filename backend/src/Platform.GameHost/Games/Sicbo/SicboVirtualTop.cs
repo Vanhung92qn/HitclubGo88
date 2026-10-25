@@ -1,0 +1,188 @@
+using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Sicbo;
+
+namespace Platform.GameHost.Games.Sicbo;
+
+/// <summary>One racer of a day's virtual top: a crowd bot, the total it ends the day with, and how late it gets there.</summary>
+/// <param name="Pace">Above 1, it wins late in the day; below 1, early: racers overtake one another as the day goes.</param>
+internal sealed record SicboRacer(long PlayerId, string DisplayName, long Total, double Pace);
+
+/// <summary>
+/// The day's top winners the virtual table shows beside the real ones (owner, 2026-10-14: "top lấy từ bot như tài xỉu" —
+/// the leader ends the day at about 300 million to a billion, the tenth at tens of millions, a real player ranked among them
+/// by amount as in Tài Xỉu's ranking). Display-only, as the virtual table it goes with (<see cref="SicboBotOptions.Enabled"/>):
+/// bots of the crowd (kind 3) — they hold no wallet and are never seated at the Sicbo table, so no seat shows one of them with
+/// less than it is said to have won — <see cref="Racers"/> of them a business day, racing for the top: each heads for its own
+/// day's total along the day's audience (the evening counts most, as the table is fullest then), some early, some late, a
+/// little up and down from minute to minute. Their amounts are a pure function of the day and the time; the day's names are
+/// read once (<see cref="SicboHistoryStore.ReadCrowdNamesAsync"/>) — no row is written, and every host and colour shows the
+/// same. The racers are the names <see cref="CrowdNames"/> gives Sicbo's top that day (<c>Crowd:Uses:407:Racers</c>,
+/// <see cref="NamesOf"/>): a name shows in ONE place at a time (docs/THIET-KE-BOT-CHUNG.md §2.1); without the line, none. What
+/// each gets is drawn from its own hash (<see cref="CrowdRace"/>), so a name come or gone moves its own row only. Thread-safe.
+/// </summary>
+internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork database, BusinessCalendar calendar, CrowdUses uses)
+{
+    /// <summary>The racers of a day: at most this many — CrowdNames gives Sicbo's top about as many names, give or take.</summary>
+    public const int Racers = 20;
+
+    /// <summary>The least the day's leader ends the day with.</summary>
+    public const long LeastLeaderTotal = 300_000_000;
+
+    /// <summary>The most the day's leader ends the day with.</summary>
+    public const long MostLeaderTotal = 1_000_000_000;
+
+    /// <summary>The k-th racer heads for the leader's total × k^-Decay: the tenth ~6 % of it, tens of millions.</summary>
+    public const double Decay = 1.2;
+
+    /// <summary>How far a racer's total strays from its place's (×1 ± this), the leader's excepted.</summary>
+    public const double TotalSpread = 0.15;
+
+    /// <summary>The earliest a racer gets to its total: the day's share to this power.</summary>
+    public const double EarliestPace = 0.6;
+
+    /// <summary>The latest a racer gets to its total: the day's share to this power.</summary>
+    public const double LatestPace = 1.6;
+
+    /// <summary>How far a racer's amount moves from minute to minute about its path (× 1 ± this): wins and losses.</summary>
+    public const double Wobble = 0.03;
+
+    // The day's audience is summed in steps this long (BotAudience's curve moves slowly).
+    private static readonly TimeSpan Step = TimeSpan.FromMinutes(5);
+
+    private const ulong RacerSalt = 0x5EA7_7090_0000_0001UL;
+    private const ulong WobbleSalt = 0x5EA7_7090_0000_0002UL;
+
+    private static readonly CrowdRace Race = new(RacerSalt, Racers, LeastLeaderTotal, MostLeaderTotal, Decay, TotalSpread, EarliestPace, LatestPace);
+
+    private Today? _today;
+
+    /// <summary>The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something.</summary>
+    public async Task<IReadOnlyList<SicboWinner>> StandingsAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var day = calendar.BusinessDayOf(now);
+        var racers = Volatile.Read(ref _today) is { } today && today.Day == day
+            ? today.Racers
+            : await RacersAsync(day, cancellationToken);
+        var start = calendar.StartOf(day);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
+        return Standings(day, racers, share, (long)((now - start) / TimeSpan.FromMinutes(1)));
+    }
+
+    private async Task<IReadOnlyList<SicboRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
+        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.Of(SicboRoundStore.GameId)?.Racers ?? 0);
+        // Two calls at the day's turn may both read: the same names, the same racers.
+        Volatile.Write(ref _today, new Today(day, racers));
+        return racers;
+    }
+
+    /// <summary>
+    /// The names <paramref name="day"/>'s racers are drawn from, in id order. With <paramref name="uses"/> naming Sicbo's racers,
+    /// the names of <paramref name="crowd"/> that <see cref="CrowdNames"/> gives Sicbo's top that day — none of them a seat, a
+    /// guest or one of Tài Xỉu's crowd anywhere that day; without, none: the top shows the real winners alone, as Bầu Cua's and
+    /// Xóc Đĩa's (server-2d, 2026-10-17 — the whole crowd raced before the names were split, and the racers' totals now follow
+    /// the bot layer's draw).
+    /// </summary>
+    public static IReadOnlyList<SicboBot> NamesOf(DateOnly day, IReadOnlyList<SicboCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+    {
+        ArgumentNullException.ThrowIfNull(crowd);
+        ArgumentNullException.ThrowIfNull(uses);
+        ArgumentNullException.ThrowIfNull(calendar);
+        if (uses.Of(SicboRoundStore.GameId) is not { Racers: > 0 })
+        {
+            return [];
+        }
+
+        // Racers are drawn per business day: any instant of it gives the day's.
+        var racing = CrowdNames.InUse(
+                [.. crowd.Select(name => new CrowdIdentity(name.PlayerId, name.CreatedAt))],
+                SicboRoundStore.GameId,
+                CrowdUseKind.Racers,
+                calendar.StartOf(day),
+                uses,
+                calendar)
+            .Select(identity => identity.Id)
+            .ToHashSet();
+        return [.. crowd.Where(name => racing.Contains(name.PlayerId)).Select(name => new SicboBot(name.PlayerId, name.DisplayName))];
+    }
+
+    /// <summary>
+    /// The racers of <paramref name="day"/> among <paramref name="names"/> — the day's names (<see cref="NamesOf"/>), about
+    /// <paramref name="expected"/> of them (<c>Crowd:Uses:407:Racers</c>) —: <see cref="Racers"/> at most, the first the leader,
+    /// each with what its own hash draws (<see cref="CrowdRace.RacersOf"/>).
+    /// </summary>
+    public static IReadOnlyList<SicboRacer> RacersOf(DateOnly day, IReadOnlyList<SicboBot> names, long expected) =>
+        [.. Race.RacersOf(day, names, bot => bot.PlayerId, expected)
+            .Select(racer => new SicboRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace))];
+
+    /// <summary>
+    /// What each racer has won when <paramref name="share"/> of the day's audience has gone by, at the day's minute
+    /// <paramref name="minute"/>: its total × share^pace, moved by <see cref="Wobble"/> for the minute, in whole thousands —
+    /// the racers with something to show, best first (ties by id).
+    /// </summary>
+    public static IReadOnlyList<SicboWinner> Standings(DateOnly day, IReadOnlyList<SicboRacer> racers, double share, long minute)
+    {
+        ArgumentNullException.ThrowIfNull(racers);
+        var winners = new List<SicboWinner>(racers.Count);
+        foreach (var racer in racers)
+        {
+            var wobble = 1 + (Wobble * ((2 * Uniform((ulong)day.DayNumber ^ WobbleSalt, (ulong)racer.PlayerId, (ulong)minute)) - 1));
+            var won = (long)(racer.Total * Math.Pow(Math.Clamp(share, 0, 1), racer.Pace) * wobble) / SicboChips.Smallest * SicboChips.Smallest;
+            if (won > 0)
+            {
+                winners.Add(new SicboWinner(racer.PlayerId, racer.DisplayName, won));
+            }
+        }
+
+        return [.. winners.OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId)];
+    }
+
+    /// <summary>
+    /// The share of the business day [<paramref name="dayStart"/>, <paramref name="dayEnd"/>) gone by at <paramref name="now"/>,
+    /// weighted by Sicbo's audience (<see cref="BotAudience"/>): 0 at the start, 1 at the end, rising fastest in the evening.
+    /// </summary>
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        if (now <= dayStart)
+        {
+            return 0;
+        }
+
+        if (now >= dayEnd)
+        {
+            return 1;
+        }
+
+        double gone = 0;
+        double whole = 0;
+        for (var from = dayStart; from < dayEnd; from += Step)
+        {
+            var to = from + Step < dayEnd ? from + Step : dayEnd;
+            var audience = BotAudience.Count(SicboRoundStore.GameId, from, zone) + BotAudience.Count(SicboRoundStore.GameId, to, zone);
+            var stretch = audience * (to - from).TotalSeconds;
+            whole += stretch;
+            if (now >= to)
+            {
+                gone += stretch;
+            }
+            else if (now > from)
+            {
+                gone += stretch * ((now - from) / (to - from));
+            }
+        }
+
+        return whole > 0 ? gone / whole : 0;
+    }
+
+    // A uniform draw in [0, 1) from the three values' hash.
+    private static double Uniform(ulong a, ulong b, ulong c) =>
+        (BotPresence.Mix(BotPresence.Mix(BotPresence.Mix(a) ^ b) ^ c) >> 11) * (1.0 / (1UL << 53));
+
+    // The racers of the day this host last read the crowd for.
+    private sealed record Today(DateOnly Day, IReadOnlyList<SicboRacer> Racers);
+}

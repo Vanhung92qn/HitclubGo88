@@ -1,0 +1,109 @@
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
+using Platform.GameHost.Games.BauCua;
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Sicbo;
+using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.TuLinh;
+using Platform.Infrastructure.Games.Sicbo;
+using Platform.Protocol.BauCua.LocThu;
+using Platform.Protocol.XocDia.Classic;
+using Platform.Protocol.XocDia.TuLinh;
+
+namespace Platform.GameHost.Tests;
+
+/// <summary>
+/// The crowd names' split as production's compose file sets it, every game's <c>Crowd__</c> lines together (server-b6,
+/// 2026-10-16: each game ships its own lines — Sicbo's, Bầu Cua's, Xóc Đĩa's — and together they must still hold).
+/// <see cref="CrowdUses.From"/> reads them as a host does at startup: places taking more than the whole crowd, a stay longer
+/// than a stint, a key nobody reads … would kill every game host.
+/// </summary>
+public sealed class CrowdComposeTests
+{
+    [Fact]
+    public void Productions_crowd_lines_hold_together_as_a_host_reads_them()
+    {
+        var uses = ProductionUses();
+
+        // The real count of crowd names, and Sicbo's racers, seats and guests.
+        Assert.Equal(15_000, uses.Reserve);
+        var sicbo = uses.Of(SicboRoundStore.GameId);
+        Assert.NotNull(sicbo);
+        Assert.Equal(20, sicbo.Racers);
+        Assert.True(sicbo.Seats.Size >= 7 && sicbo.Guests.Size > 0, "Sicbo takes seat candidates for its seven seats and standing guests");
+        // Every game's places together within the crowd, with room to spare.
+        Assert.InRange(uses.Uses.Sum(use => uses.Share(use, CrowdUseKind.Seats) + uses.Share(use, CrowdUseKind.Guests)), 0, 0.5);
+    }
+
+    /// <summary>
+    /// Every virtual top production can switch on has its racers named: a top races only the names the bot layer gives its game
+    /// (CrowdRace; without a <c>Crowd__Uses__&lt;gid&gt;__Racers</c> line, none), so a switch on with the line gone would
+    /// silently empty its board (server-2d, 2026-10-17). A switch is on when it says true, or defaults to true from .env.
+    /// </summary>
+    [Fact]
+    public void Every_virtual_top_production_switches_on_has_its_racers_named()
+    {
+        var uses = ProductionUses();
+        var switches = Environment()
+            .Where(line => line.Key is SicboBotOptions.VirtualTopEnabledKey or BauCuaBotOptions.VirtualTopEnabledKey or XocDiaTuLinhHosting.VirtualTopEnabledKey)
+            .ToList();
+
+        Assert.Equal(3, switches.Count);
+        foreach (var (key, value) in switches)
+        {
+            var on = string.Equals(Regex.Match(value, @"^\$\{\w+:-(?<default>.*)\}$") is { Success: true } fromEnv ? fromEnv.Groups["default"].Value : value, "true", StringComparison.OrdinalIgnoreCase);
+            var gameId = key switch
+            {
+                SicboBotOptions.VirtualTopEnabledKey => SicboRoundStore.GameId,
+                BauCuaBotOptions.VirtualTopEnabledKey => BauCuaLocThuWire.GameId,
+                _ => XocDiaTuLinhWire.GameId,
+            };
+            Assert.True(!on || uses.Of(gameId) is { Racers: > 0 }, $"{key} is on and game {gameId} names no racers");
+        }
+    }
+
+    /// <summary>
+    /// The classic Xóc Đĩa's virtual table (2026-10-17) has its crowd names exactly when production switches it on: off, no
+    /// <c>Crowd__Uses__9</c> line at all — the places are ordered by the games the uses name, so its lines alone would move every
+    /// later game's names once (CrowdUses, CrowdNames) — and on, seats or guests for game 9: on with none, it would show nobody.
+    /// </summary>
+    [Fact]
+    public void The_classic_xoc_dias_virtual_table_has_its_crowd_names_exactly_when_it_is_on()
+    {
+        var uses = ProductionUses();
+        var on = Environment().Any(line => line.Key == XocDiaClassicHosting.VirtualEnabledKey && string.Equals(line.Value, "true", StringComparison.OrdinalIgnoreCase));
+        var named = uses.Of(XocDiaClassicWire.GameId) is { } use && (use.Seats.Size > 0 || use.Guests.Size > 0);
+        Assert.True(on == named, $"{XocDiaClassicHosting.VirtualEnabledKey} on: {on}; Crowd:Uses:9 names: {named}");
+        Assert.True(on || !Environment().Any(line => line.Key.StartsWith("Crowd:Uses:9:", StringComparison.Ordinal)), "game 9's crowd lines ship with its table switched on, never before");
+    }
+
+    // Production's crowd split, as a host reads it from the compose file's Crowd__ lines.
+    private static CrowdUses ProductionUses()
+    {
+        var lines = Environment().Where(line => line.Key.StartsWith("Crowd:", StringComparison.Ordinal)).ToList();
+        // A key set twice (two services, one anchor) must say the same.
+        Assert.All(lines.GroupBy(line => line.Key), key => Assert.Single(key.Select(line => line.Value).Distinct()));
+        return CrowdUses.From(new ConfigurationBuilder()
+            .AddInMemoryCollection(lines.DistinctBy(line => line.Key).ToDictionary(line => line.Key, line => (string?)line.Value))
+            .Build());
+    }
+
+    // The compose file's environment lines of the games (Area__Key: "value"), each key as configuration reads it (Area:Key).
+    private static List<(string Key, string Value)> Environment() =>
+        [.. File.ReadLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml"))
+            .Select(line => line.Trim())
+            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia)__\w+:"))
+            .Select(line => line.Split(':', 2))
+            .Select(pair => (pair[0].Replace("__", ":", StringComparison.Ordinal), pair[1].Trim().Trim('"')))];
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, "backend", "src")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("The repository's root was not found.");
+    }
+}

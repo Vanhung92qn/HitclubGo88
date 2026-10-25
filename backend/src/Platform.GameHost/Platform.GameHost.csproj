@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The collector, from the 20,000-socket runs of P4.5 (docs/THIET-KE-P4.md §12.2): with DATAS (.NET's default since 9)
+       it ran stop-the-world gen0 collections every ~45 s, 150-500 ms each, and the pong p99 seen by the clients went from
+       22 to 74 ms between runs; without it, on 4 heaps, not one collection in a 5-minute hold, p99 22-23 ms, p999 40-48 ms.
+       Four heaps, not one per core: fewer collector threads to fight Caddy and the rest of the VPS for the 8 cores. -->
+  <PropertyGroup>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <GarbageCollectionAdaptationMode>0</GarbageCollectionAdaptationMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Infrastructure\Platform.Infrastructure.csproj" />
+    <ProjectReference Include="..\Platform.Protocol\Platform.Protocol.csproj" />
+    <!-- Tiến Lên's pure rules: the game class behind the card tables (Games/TienLen) puts them at a table. -->
+    <ProjectReference Include="..\Games.TienLen\Games.TienLen.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The frame builders are internal: the socket tests check their bytes. -->
+    <InternalsVisibleTo Include="Platform.GameHost.Tests" />
+  </ItemGroup>
+
+</Project>

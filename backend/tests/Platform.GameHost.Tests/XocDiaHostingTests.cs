@@ -1,0 +1,170 @@
+using System.Collections;
+using System.Reflection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Platform.Core.Time;
+using Platform.GameHost.Games.Dual;
+using Platform.GameHost.Games.House;
+using Platform.GameHost.Games.XocDia;
+using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.TuLinh;
+using Platform.GameHost.Tests.Rooms;
+using Platform.Infrastructure.Games.XocDia;
+
+namespace Platform.GameHost.Tests;
+
+/// <summary>
+/// Each Xóc Đĩa version's own parts — its round store, its chat store, its bet writer — are registered under its gid and never
+/// without one (XocDiaHosting; the lead, 2026-10-16): a part of a version that forgot its key cannot be handed another
+/// version's store in silence, the host does not start. And on the running host, every part of every version reaches only its
+/// own game's: whatever store, chat or writer the driver, the narrator, the Dual game, the virtual top and the writers hold —
+/// however deep — is its version's.
+/// </summary>
+public sealed class XocDiaHostingTests
+{
+    private static readonly Type[] OwnParts = [typeof(IXocDiaRoundStore), typeof(IXocDiaChat), typeof(XocDiaBetWriter)];
+
+    [Fact]
+    public void No_part_of_a_version_is_registered_without_its_games_key()
+    {
+        var services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton(BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId))
+            .AddXocDiaTuLinh()
+            .AddXocDiaClassic();
+
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(IHouseRoomGame) && descriptor.ImplementationType == typeof(XocDiaClassicGame));
+        foreach (var part in OwnParts)
+        {
+            Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == part && !descriptor.IsKeyedService);
+            Assert.Equal(
+                NoXocDia.Versions.Select(version => (object)version.GameId),
+                services.Where(descriptor => descriptor.ServiceType == part).Select(descriptor => descriptor.ServiceKey));
+        }
+    }
+
+    [Fact]
+    public async Task Every_part_of_a_version_reaches_its_own_games_store_chat_and_writer_only()
+    {
+        await using var host = await RoomHost.StartAsync();
+        var services = host.Services;
+
+        foreach (var (gameId, _) in NoXocDia.Versions)
+        {
+            Assert.Equal(gameId, services.GetRequiredKeyedService<IXocDiaRoundStore>(gameId).GameId);
+            Assert.Equal(gameId, services.GetRequiredKeyedService<IXocDiaChat>(gameId).GameId);
+            Assert.Equal(gameId, services.GetRequiredKeyedService<XocDiaBetWriter>(gameId).GameId);
+        }
+
+        object[] consumers =
+        [
+            .. services.GetServices<IHostedService>().Where(OfXocDia),
+            .. services.GetServices<IDualGame>().Where(OfXocDia),
+            // The test host takes the production house games out (a test's scripted ones take their gids): the classic game is
+            // made as the host makes it, from the host's own services.
+            ActivatorUtilities.CreateInstance<XocDiaClassicGame>(services),
+            services.GetRequiredService<XocDiaTuLinhVirtualTop>(),
+        ];
+        Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhDriver);
+        Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhNarrator);
+        Assert.Contains(consumers, consumer => consumer is XocDiaTuLinhDualGame);
+        Assert.Contains(consumers, consumer => consumer is XocDiaClassicDriver);
+        Assert.Contains(consumers, consumer => consumer is XocDiaClassicNarrator);
+        Assert.Contains(consumers, consumer => consumer is XocDiaClassicGame);
+        Assert.Equal(NoXocDia.Versions.Count, consumers.Count(consumer => consumer is XocDiaBetWriter));
+
+        foreach (var consumer in consumers)
+        {
+            var expected = GameOf(consumer);
+            var parts = PartsOf(consumer).ToList();
+            Assert.True(consumer is XocDiaBetWriter || parts.Count > 0, $"{consumer.GetType().Name} holds no store, chat or writer: the walk did not reach them.");
+            Assert.All(parts, part => Assert.True(
+                GameIdOf(part) == expected,
+                $"{consumer.GetType().Name} (game {expected}) holds {part.GetType().Name} of game {GameIdOf(part)}."));
+        }
+    }
+
+    private static bool OfXocDia(object service) => service.GetType().Namespace?.StartsWith("Platform.GameHost.Games.XocDia", StringComparison.Ordinal) == true;
+
+    /// <summary>The version a part of the host is of: by the folder its type lives in, the family's writer by its own game.</summary>
+    private static short GameOf(object consumer) => consumer switch
+    {
+        XocDiaBetWriter writer => writer.GameId,
+        _ when consumer.GetType().Namespace == typeof(XocDiaTuLinhDriver).Namespace => XocDiaTuLinhOptions.GameId,
+        _ when consumer.GetType().Namespace == typeof(XocDiaClassicDriver).Namespace => XocDiaClassicOptions.GameId,
+        _ => throw new InvalidOperationException($"{consumer.GetType().FullName} is of no Xóc Đĩa version this test knows."),
+    };
+
+    private static short GameIdOf(object part) => part switch
+    {
+        IXocDiaRoundStore store => store.GameId,
+        IXocDiaChat chat => chat.GameId,
+        XocDiaBetWriter writer => writer.GameId,
+        _ => throw new InvalidOperationException($"{part.GetType().Name} is no part of a version."),
+    };
+
+    /// <summary>
+    /// Every store, chat and writer <paramref name="root"/> holds, however deep: its fields, and the fields of what it holds of
+    /// the games' own types (Platform.GameHost.Games.*) and of their lists — the Dual game's commands and their handlers.
+    /// </summary>
+    private static IEnumerable<object> PartsOf(object root)
+    {
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance) { root };
+        var pending = new Stack<object>();
+        pending.Push(root);
+        while (pending.TryPop(out var value))
+        {
+            foreach (var child in ChildrenOf(value))
+            {
+                if (!seen.Add(child))
+                {
+                    continue;
+                }
+
+                if (OwnParts.Any(part => part.IsInstanceOfType(child)))
+                {
+                    yield return child;
+                }
+                else
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<object> ChildrenOf(object value)
+    {
+        if (value is IEnumerable items and not string)
+        {
+            foreach (var item in items)
+            {
+                if (item is not null && Walked(item))
+                {
+                    yield return item;
+                }
+            }
+
+            yield break;
+        }
+
+        for (var type = value.GetType(); type is not null && type != typeof(object); type = type.BaseType)
+        {
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                if (field.GetValue(value) is { } child && Walked(child))
+                {
+                    yield return child;
+                }
+            }
+        }
+    }
+
+    /// <summary>A part, one of the games' own types, or a list (of anything: its items are looked at one by one).</summary>
+    private static bool Walked(object value) =>
+        OwnParts.Any(part => part.IsInstanceOfType(value))
+        || value.GetType().Namespace?.StartsWith("Platform.GameHost.Games", StringComparison.Ordinal) == true
+        || value is IList;
+}

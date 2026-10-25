@@ -1,0 +1,115 @@
+# Staging: the production stack (deploy/compose.yml) with only what MUST differ, run as its own Compose project on the
+# same VPS — its own network, a throwaway database, no published port, the same images (same tags) production deploys.
+# Driven by deploy/scripts/stage.sh and deploy/scripts/load.sh (through tools/vps.sh); never by hand, never with the
+# production .env:
+#   docker compose -p platform-staging -f deploy/compose.yml -f deploy/compose.staging.yml --env-file <staging env> …
+# The staging env file (written by stage.sh, mode 600) holds random database passwords made for this stack alone, plus
+# STAGING_DIR and STAGING_UID/GID (the deploy user, who owns STAGING_DIR).
+
+services:
+  postgres:
+    # A fresh, empty database for every staging run, on the project's own disk volume (platform-staging_pgdata), which
+    # stage.sh removes with the stack (down --volumes). Disk, not tmpfs: a load run restarts the database (V8), and a
+    # tmpfs dies with its container's stop; a commit pays the fsync it pays in production.
+    mem_limit: 3g
+
+  api:
+    environment:
+      # Must equal the staging Caddy's site host (Platform.Architecture.Tests checks it).
+      Platform__PublicOrigin: "https://staging.platform.internal"
+      # Production closed public sign-up (2026-10-11); staging's database is thrown away after each run, and its e2e
+      # suites sign their players up through the client: open here, or every staging run fails at its first sign-up —
+      # and with it the gate of every client release (owner's decision, 2026-10-12).
+      Identity__RegistrationOpen: "true"
+    # The card tables' table servers (Tables__Servers=1,2), written by stage.sh --tables alone: get-bid lists the slots
+    # the game host colours below hold, one each. Without it: no table server, what production runs.
+    env_file:
+      - path: "${STAGING_DIR:?STAGING_DIR is not set}/tables.env"
+        required: false
+
+  # Both colours (a load run switches them: V9).
+  gamehost-blue: &staging-gamehost
+    environment:
+      # Every socket of the load generator comes from one address; production keeps the defaults: a bucket of 1,000 openings
+      # an address, refilled by 120 a minute.
+      Realtime__OpeningsBurst: "1000000"
+      Realtime__OpeningsPerMinute: "1000000"
+      # A metrics line every 5 s, for load.sh to lay beside each phase; production writes one a minute.
+      Realtime__MetricsLogSeconds: "5"
+    # .NET runtime settings that one load run compares (load.sh --runtime gamehost:DOTNET_…=…). Without the file: the
+    # image's own, what production runs.
+    env_file:
+      - path: "${STAGING_DIR:?STAGING_DIR is not set}/runtime-gamehost.env"
+        required: false
+      # The card tables' slot (stage.sh --tables): ONE SLOT A COLOUR — blue holds slot 1, green slot 2 (docs/THIET-KE-P6.md
+      # §4.4). A colour switch then retires the old slot and plays its rounds out (deploy/scripts/gamehost.sh).
+      - path: "${STAGING_DIR:?STAGING_DIR is not set}/tables-blue.env"
+        required: false
+    # Room to MEASURE the gateway under load; production's limit is set from those measurements (THIET-KE-P4 §4.8).
+    mem_limit: 4g
+
+  gamehost-green:
+    <<: *staging-gamehost
+    # Green's own slot: a merge key is shallow, so its env_file list is written whole.
+    env_file:
+      - path: "${STAGING_DIR:?STAGING_DIR is not set}/runtime-gamehost.env"
+        required: false
+      - path: "${STAGING_DIR:?STAGING_DIR is not set}/tables-green.env"
+        required: false
+
+  caddy:
+    # Nothing reaches staging from outside: the e2e harness and the load generator run on its network.
+    ports: !reset []
+    environment:
+      PLATFORM_SITE_HOST: "staging.platform.internal"
+      # The client: production's live release, or one staged for this run (stage.sh --client <id>).
+      PLATFORM_CLIENT_ROOT: "${STAGING_CLIENT_ROOT:-/srv/client/current}"
+      # Two global options, a line each: certificates from Caddy's own CA, and no attempt to install its root here.
+      PLATFORM_CADDY_GLOBAL: |-
+        local_certs
+        skip_install_trust
+    networks:
+      backend:
+        aliases: [staging.platform.internal]
+    # Go's runtime settings that one load run compares (load.sh --runtime caddy:GOMEMLIMIT|GOGC=…).
+    env_file:
+      - path: "${STAGING_DIR:?STAGING_DIR is not set}/runtime-caddy.env"
+        required: false
+    # Room to measure what each proxied WebSocket costs (production: 3g since P4.0's measurement, THIET-KE-P4 §4.8).
+    mem_limit: 4g
+
+  # The load generator (Platform.LoadGen), started only by deploy/scripts/load.sh (`--profile load run --rm loadgen …`).
+  loadgen:
+    profiles: [load]
+    build:
+      context: ../backend
+      target: loadgen
+      args:
+        GIT_SHA: "${LOADGEN_TAG:?LOADGEN_TAG is not set}"
+    image: "platform/loadgen:${LOADGEN_TAG:?LOADGEN_TAG is not set}"
+    pull_policy: never
+    restart: "no"
+    networks: [backend]
+    # The deploy user, who owns STAGING_DIR: the credentials file and the reports stay on the VPS, in staging's folder.
+    user: "${STAGING_UID:?STAGING_UID is not set}:${STAGING_GID:?STAGING_GID is not set}"
+    environment:
+      # Seeding signs players up through the identity service, as the api does: the runtime role, never the owner.
+      ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=platform_app;Password=${PLATFORM_APP_PASSWORD:?PLATFORM_APP_PASSWORD is not set};Maximum Pool Size=40;GSS Encryption Mode=Disable"
+      BusinessCalendar__TimeZoneId: "Asia/Ho_Chi_Minh"
+      Identity__SignupGrant: "10000000"
+    # Its own .NET runtime settings for one load run (load.sh --runtime loadgen:DOTNET_…=…): it measures on the same
+    # machine, so its pauses land in the latencies it reports.
+    env_file:
+      - path: "${STAGING_DIR:?STAGING_DIR is not set}/runtime-loadgen.env"
+        required: false
+    volumes:
+      - "${STAGING_DIR:?STAGING_DIR is not set}/loadgen:/data"
+      - "${STAGING_DIR:?STAGING_DIR is not set}/ca:/trust:ro"
+    # One destination (Caddy) takes every socket: the default range of local ports (~28,000) would cap a run.
+    sysctls:
+      net.ipv4.ip_local_port_range: "1024 65000"
+    ulimits:
+      nofile: 262144
+    # Bounded like every staging container (risk P4-R4: the VPS is production's too); 2.4 GiB measured at 20,000 sockets.
+    mem_limit: 6g
+    depends_on: !reset []

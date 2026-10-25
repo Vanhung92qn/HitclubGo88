@@ -1,0 +1,91 @@
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9). SEAM 2 - what a game implements: ITableGame, ITableRound and what they speak in.
+// The code of backend/src/Platform.GameHost/Tables/Abstractions/TableGame.cs without its comments.
+// Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
+// lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
+using System.Collections.Immutable;
+using System.Text.Json.Nodes;
+using Platform.Protocol.Tables;
+namespace Platform.GameHost.Tables;
+internal interface ITableGame
+{
+    int GameId { get; }
+    TableRules Rules { get; }
+    IReadOnlySet<long> RoomCommands { get; }
+    long HoldFor(long stake, int dealt);
+    string ParametersOf(DealRequest request);
+    ITableRound Deal(DealRequest request, IRandomSource random);
+}
+internal sealed record TableRules(
+    ImmutableArray<int> TableSizes,
+    ImmutableArray<long> Stakes,
+    int MinimumPlayers,
+    StartPolicy Start,
+    int RulesVersion,
+    int RakeBasisPoints,
+    TimeSpan ResultDisplay);
+internal enum StartPolicy
+{
+    OwnerStarts = 1,
+}
+internal readonly record struct DealtSeat(int Seat, long PlayerId);
+internal sealed record DealRequest(ImmutableArray<DealtSeat> Seats, long Stake, object? Memory);
+internal interface IRandomSource
+{
+    int NextBelow(int exclusiveUpperBound);
+}
+internal interface ITableRound
+{
+    RoundStep Begin();
+    RoundStep Handle(int seat, long command, JsonObject body);
+    RoundStep Elapsed(ClockToken token);
+    bool MayLeave(int seat);
+    SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft);
+}
+internal abstract record RoundStep
+{
+    public sealed record Refused(string Words) : RoundStep;
+    public sealed record Unchanged : RoundStep;
+    public sealed record Moved(
+        ITableRound Next,
+        ImmutableArray<Narration> Tell,
+        ClockRequest Clock,
+        int? MachineMoveFor,
+        RoundEnd? Finished) : RoundStep;
+}
+internal abstract record Narration
+{
+    public sealed record Public(TableFrame Frame) : Narration;
+    public sealed record Private(SeatFrame Frame) : Narration;
+    public sealed record AllExcept(int Seat, TableFrame Frame) : Narration;
+}
+internal abstract record TableFrame
+{
+    public abstract JsonArray ToWire();
+}
+internal abstract record SeatFrame
+{
+    public abstract int Seat { get; }
+    public abstract JsonArray ToWire();
+}
+internal abstract record ClockRequest
+{
+    public sealed record Keep : ClockRequest;
+    public sealed record None : ClockRequest;
+    public sealed record For(int? Seat, TimeSpan After, ClockToken Token) : ClockRequest;
+}
+internal readonly record struct ClockToken(long Value);
+internal readonly record struct SeatResult(int Seat, long Net, long RakePaid);
+internal sealed record RoundRecord(short Format, ReadOnlyMemory<byte> Bytes);
+internal readonly record struct SeatPayout(int Seat, long Net, long BalanceAfter);
+internal interface IRoundResult
+{
+    TableFrame Tell(ImmutableArray<SeatPayout> settled);
+}
+internal sealed record RoundEnd(
+    ImmutableArray<SeatResult> Seats,
+    long Collected,
+    long Rake,
+    TimeSpan ResultPhase,
+    RoundRecord Record,
+    object? Memory,
+    IRoundResult Result);

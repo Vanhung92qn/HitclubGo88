@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- The SPA source (web/) is built by the Dockerfile's node stage into wwwroot, never by the .NET SDK. Keep it out
+         of the SDK's default item globs so node_modules and dist are neither compiled nor published. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);web/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Infrastructure\Platform.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built-in OpenAPI document, so the admin SPA's TypeScript client is generated from the API. -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+
+</Project>

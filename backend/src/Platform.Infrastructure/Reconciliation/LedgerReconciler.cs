@@ -1,0 +1,661 @@
+using System.Data;
+using Games.TaiXiu;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Outbox;
+
+namespace Platform.Infrastructure.Reconciliation;
+
+/// <summary>
+/// Re-checks the ledger invariants from the stored rows, as the runtime role, and reports every violation — logged
+/// at error level with its evidence. The database constraints should make every violation impossible; this job is the
+/// independent witness that they did (and the alarm when someone bypassed them, for example by hand as the owner).
+/// </summary>
+/// <remarks>
+/// All ledger checks and counts run in ONE read-only REPEATABLE READ transaction: they see the same snapshot, so a
+/// posting that commits while the job runs is either fully visible or not at all. Each check scans its tables in full;
+/// that is fine at the current scale and will need checkpoints once the entry table is large.
+/// </remarks>
+public sealed partial class LedgerReconciler(
+    NpgsqlDataSource dataSource,
+    OutboxMonitor outboxMonitor,
+    IOptions<ReconciliationOptions> options,
+    ILogger<LedgerReconciler> logger)
+{
+    /// <summary>Violations listed per check; beyond it one more line counts the rest.</summary>
+    public const int MaxListedPerCheck = 100;
+
+    /// <summary>How far behind its schedule a game may be before it is reported as standing still, in milliseconds.</summary>
+    private const int ScheduleGraceMilliseconds = 60_000;
+
+    /// <summary>
+    /// How long a game may stay CLOSED BY ITS SWITCH before every run says so (review P5.6 round 4, M4-3): an hour. A
+    /// closed game is not a game standing still — the idle check is silent for it, as it must be — and that silence is
+    /// what a pause somebody forgot looked like: "clean", for days. Past this, each run writes one Warning a game: who
+    /// closed it, when, why, and the command that opens it. A notice, not a violation: nothing is broken. Only for a
+    /// game that HAS had a round: a new game gets its switch closed from the migration that brings it, and waits —
+    /// days, perhaps — for an operator to open it the first time; that is no pause, and nobody forgot it.
+    /// </summary>
+    public static readonly TimeSpan ClosedSwitchNotice = TimeSpan.FromHours(1);
+
+    private const string CountSql = """
+        SELECT (SELECT count(*) FROM ledger.account),
+               (SELECT count(*) FROM ledger.transaction),
+               (SELECT count(*) FROM ledger.entry),
+               EXISTS (SELECT 1 FROM ledger.account AS a WHERE a.kind = $1 AND a.owner_id IS NULL)
+        """;
+
+    // Every check returns (subject, detail, total number of violations), at most $1 rows.
+    private const string BalancesSumToZeroSql = """
+        SELECT a.asset::bigint,
+               format('balances of asset %s sum to %s instead of 0', a.asset, sum(a.balance)),
+               count(*) OVER ()
+          FROM ledger.account AS a
+         GROUP BY a.asset
+        HAVING sum(a.balance) <> 0
+         ORDER BY a.asset
+         LIMIT $1
+        """;
+
+    // An account's entries that a compaction removed are no longer there; what they came to is in
+    // ledger.compaction_account (docs/THIET-KE-P7B.md §5): balance = compacted (credited − debited) + remaining entries.
+    private const string BalanceEqualsEntriesSql = """
+        SELECT a.id,
+               format('account %s (kind %s): balance %s, but its entries sum to %s and its compacted entries to %s',
+                      a.id, a.kind, a.balance, coalesce(e.total, 0), coalesce(c.total, 0)),
+               count(*) OVER ()
+          FROM ledger.account AS a
+          LEFT JOIN (SELECT en.account_id, sum(en.amount) AS total
+                       FROM ledger.entry AS en
+                      GROUP BY en.account_id) AS e ON e.account_id = a.id
+          LEFT JOIN (SELECT ca.account_id, sum(ca.credited - ca.debited) AS total
+                       FROM ledger.compaction_account AS ca
+                      GROUP BY ca.account_id) AS c ON c.account_id = a.id
+         WHERE a.balance <> coalesce(e.total, 0) + coalesce(c.total, 0)
+         ORDER BY a.id
+         LIMIT $1
+        """;
+
+    private const string TransactionSumsToZeroSql = """
+        SELECT e.transaction_id,
+               format('ledger transaction %s: entries on asset %s sum to %s instead of 0', e.transaction_id, a.asset, sum(e.amount)),
+               count(*) OVER ()
+          FROM ledger.entry AS e
+          JOIN ledger.account AS a ON a.id = e.account_id
+         GROUP BY e.transaction_id, a.asset
+        HAVING sum(e.amount) <> 0
+         ORDER BY e.transaction_id, a.asset
+         LIMIT $1
+        """;
+
+    private const string TransactionEntryCountSql = """
+        SELECT t.id,
+               format('ledger transaction %s (key %s) has %s entries, at least 2 required', t.id, t.idempotency_key, count(e.id)),
+               count(*) OVER ()
+          FROM ledger.transaction AS t
+          LEFT JOIN ledger.entry AS e ON e.transaction_id = t.id
+         GROUP BY t.id
+        HAVING count(e.id) < 2
+         ORDER BY t.id
+         LIMIT $1
+        """;
+
+    // The kind table decides, not the allow_negative copy on the account row; an unknown kind allows nothing.
+    private const string NegativeBalanceSql = """
+        SELECT a.id,
+               format('account %s of kind %s (%s) has balance %s, but its kind does not allow a negative balance',
+                      a.id, a.kind, coalesce(k.name, 'unknown kind'), a.balance),
+               count(*) OVER ()
+          FROM ledger.account AS a
+          LEFT JOIN ledger.account_kind AS k ON k.code = a.kind
+         WHERE a.balance < 0
+           AND NOT coalesce(k.allow_negative, false)
+         ORDER BY a.id
+         LIMIT $1
+        """;
+
+    // Game rounds (docs/THIET-KE-P5.md §4.13): each round's escrow is the account (round_escrow, owner = round id), and every
+    // ledger transaction of a round references it (GameRound, round id).
+    private static readonly string EndedRoundEscrowSql = $$"""
+        SELECT r.id,
+               format('round %s (session %s, status %s) has ended, but its escrow holds %s', r.id, r.sid, r.status, a.balance),
+               count(*) OVER ()
+          FROM game.round AS r
+          JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.RoundEscrow}} AND a.owner_id = r.id
+         WHERE r.status IN (3, 4) AND a.balance <> 0
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    private static readonly string LiveRoundEscrowSql = $$"""
+        SELECT r.id,
+               format('round %s (session %s, status %s): its escrow holds %s, its bets sum to %s',
+                      r.id, r.sid, r.status, coalesce(a.balance, 0), b.total),
+               count(*) OVER ()
+          FROM game.round AS r
+          LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.RoundEscrow}} AND a.owner_id = r.id
+          CROSS JOIN LATERAL (SELECT coalesce(sum(bet.amount), 0) AS total FROM game.bet AS bet WHERE bet.round_id = r.id) AS b
+         WHERE r.status IN (1, 2, 5) AND coalesce(a.balance, 0) <> b.total
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // A position without its outcome is counted on its own: a sum skips NULLs (and is NULL over nothing else, which no
+    // comparison finds), and a loser's missing outcome — three zeros — would not change the sum at all.
+    private const string RoundOutcomeSql = """
+        SELECT p.round_id,
+               format('round %s: stakes sum to %s, but refunds + payouts + rake to %s; %s of its %s positions have no outcome',
+                      p.round_id, sum(p.stake), coalesce(sum(p.refund + p.payout + p.rake), 0),
+                      count(*) FILTER (WHERE p.refund IS NULL), count(*)),
+               count(*) OVER ()
+          FROM game.round_player AS p
+          JOIN game.round AS r ON r.id = p.round_id
+         WHERE r.status IN (2, 3)
+         GROUP BY p.round_id
+        HAVING bool_or(p.refund IS NULL) OR sum(p.stake) <> sum(p.refund + p.payout + p.rake)
+         ORDER BY p.round_id
+         LIMIT $1
+        """;
+
+    private static readonly string RoundRakeSql = $$"""
+        SELECT r.id,
+               format('round %s (session %s, status %s): its positions stored a rake of %s, the house rake booked for it %s',
+                      r.id, r.sid, r.status, coalesce(k.rake, 0), coalesce(x.booked, 0)),
+               count(*) OVER ()
+          FROM game.round AS r
+          LEFT JOIN (SELECT p.round_id, sum(p.rake) AS rake FROM game.round_player AS p GROUP BY p.round_id) AS k
+                 ON k.round_id = r.id
+          LEFT JOIN (SELECT t.reference_id AS round_id, sum(e.amount) AS booked
+                       FROM ledger.transaction AS t
+                       JOIN ledger.entry AS e ON e.transaction_id = t.id
+                       JOIN ledger.account AS a ON a.id = e.account_id
+                      WHERE t.reference_kind = {{(short)LedgerReferenceKind.GameRound}} AND a.kind = {{(short)AccountKind.HouseRake}}
+                      GROUP BY t.reference_id) AS x
+                 ON x.round_id = r.id
+         WHERE coalesce(x.booked, 0) <> CASE WHEN r.status = 3 THEN coalesce(k.rake, 0) ELSE 0 END
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // The checks above compare a round's totals; the four below look at one player or one side (review P5.6 round 1, M-3):
+    // the right totals paid to the wrong player, or stored against the dice, must not reconcile clean.
+    //
+    // Each stored outcome against the rules that produced it, recomputed from the round's own dice and rake — the
+    // independent witness of Games.TaiXiu, not a call into it. Tài wins a total above 10, Xỉu the rest (Dice.cs:27). A
+    // position on the winning side, with m = stake − refund matched, is charged rake = ⌊m × rake_bp / 10,000⌋ and paid
+    // 2m − rake (RoundRules.cs:146-150, 167-168); one on the losing side is paid nothing and charged nothing
+    // (RoundRules.cs:144-145). numeric, because m × rake_bp can pass bigint. A position WITHOUT an outcome is not judged
+    // here — a comparison with NULL is not true — nor by the next three checks: RoundOutcomeSql reports it.
+    private static readonly string RoundDiceSql = $$"""
+        SELECT r.id,
+               format('round %s (session %s, dice %s-%s-%s, rake %s bp): %s positions do not hold the outcome these dice give, the first is player %s',
+                      r.id, r.sid, r.die1, r.die2, r.die3, r.rake_bp, count(*), min(p.player_id)),
+               count(*) OVER ()
+          FROM game.round AS r
+          JOIN game.round_player AS p ON p.round_id = r.id
+         CROSS JOIN LATERAL (SELECT p.side = CASE WHEN r.die1 + r.die2 + r.die3 > 10 THEN {{(byte)Side.Tai}} ELSE {{(byte)Side.Xiu}} END AS won,
+                                    div((p.stake - p.refund)::numeric * r.rake_bp, {{BasisPoints.Whole}}) AS rake) AS due
+         WHERE r.status IN (2, 3)
+           AND (p.rake <> CASE WHEN due.won THEN due.rake ELSE 0 END
+                OR p.payout <> CASE WHEN due.won THEN 2 * (p.stake - p.refund) - due.rake ELSE 0 END)
+         GROUP BY r.id
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // Balancing leaves both sides the same total, the round's `matched` (RoundRules.cs:116-134): each side's stakes less
+    // its refunds. A side nobody bet on holds 0.
+    private static readonly string RoundMatchedSql = $$"""
+        SELECT r.id,
+               format('round %s (session %s): matched is %s, but after balancing Tài holds %s and Xỉu %s',
+                      r.id, r.sid, r.matched, s.tai, s.xiu),
+               count(*) OVER ()
+          FROM game.round AS r
+         CROSS JOIN LATERAL (SELECT coalesce(sum(p.stake - p.refund) FILTER (WHERE p.side = {{(byte)Side.Tai}}), 0) AS tai,
+                                    coalesce(sum(p.stake - p.refund) FILTER (WHERE p.side = {{(byte)Side.Xiu}}), 0) AS xiu,
+                                    coalesce(bool_or(p.refund IS NULL), false) AS unresolved
+                               FROM game.round_player AS p
+                              WHERE p.round_id = r.id) AS s
+         WHERE r.status IN (2, 3) AND NOT s.unresolved AND (s.tai <> r.matched OR s.xiu <> r.matched)
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // A position is the sum of its bets, in every round status: its stake always, its refund once both are stored. And
+    // once the round has dice EVERY bet has its refund: one without is counted on its own (review P5.6 round 2, M2-5) — a
+    // sum skips NULLs, and is NULL over nothing else, which no comparison finds: neither every refund missing nor one
+    // missing beside others that still add up showed in the comparison of the sums.
+    private const string RoundPositionsSql = """
+        SELECT p.round_id,
+               format('round %s: %s positions are not the sum of their bets, the first is player %s; %s of them hold a bet without its refund though the round has dice',
+                      p.round_id, count(*), min(p.player_id), count(*) FILTER (WHERE r.status IN (2, 3) AND b.unresolved)),
+               count(*) OVER ()
+          FROM game.round_player AS p
+          JOIN game.round AS r ON r.id = p.round_id
+          LEFT JOIN (SELECT bet.round_id, bet.player_id, sum(bet.amount) AS amount, sum(bet.refund) AS refund,
+                            bool_or(bet.refund IS NULL) AS unresolved
+                       FROM game.bet AS bet
+                      GROUP BY bet.round_id, bet.player_id) AS b
+                 ON b.round_id = p.round_id AND b.player_id = p.player_id
+         WHERE p.stake <> coalesce(b.amount, 0) OR p.refund <> b.refund OR (r.status IN (2, 3) AND b.unresolved)
+         GROUP BY p.round_id
+         ORDER BY p.round_id
+         LIMIT $1
+        """;
+
+    // What the round's settlement or void credited to each player's MAIN account (an owner id means a player only there:
+    // an escrow's owner is a round), against that player's position. Both kinds together: a round has one of them, and
+    // one that was paid AND refunded is found by the same comparison. A loser is credited nothing, and has no entry: a
+    // zero credit is not posted (PostingRules.Normalize).
+    private static readonly string RoundPaidSql = $$"""
+        SELECT r.id,
+               format('round %s (session %s, status %s): %s players were not paid what their position says, the first is player %s',
+                      r.id, r.sid, r.status, count(*), min(p.player_id)),
+               count(*) OVER ()
+          FROM game.round AS r
+          JOIN game.round_player AS p ON p.round_id = r.id
+          LEFT JOIN (SELECT t.reference_id AS round_id, a.owner_id AS player_id, sum(e.amount) AS amount
+                       FROM ledger.transaction AS t
+                       JOIN ledger.entry AS e ON e.transaction_id = t.id
+                       JOIN ledger.account AS a ON a.id = e.account_id
+                      WHERE t.reference_kind = {{(short)LedgerReferenceKind.GameRound}}
+                        AND t.kind IN ({{(short)TransactionKind.Settle}}, {{(short)TransactionKind.VoidRefund}})
+                        AND a.kind = {{(short)AccountKind.PlayerMain}}
+                      GROUP BY t.reference_id, a.owner_id) AS paid
+                 ON paid.round_id = r.id AND paid.player_id = p.player_id
+         WHERE (r.status = 3 AND coalesce(paid.amount, 0) <> p.refund + p.payout)
+            OR (r.status = 4 AND coalesce(paid.amount, 0) <> p.stake)
+         GROUP BY r.id
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // now(): the snapshot's own time — every check of a run sees the database as of one instant.
+    private static readonly string GameScheduleSql = $$"""
+        SELECT r.id,
+               format('round %s (session %s) is still live (status %s) %s after it closed: the game stands still',
+                      r.id, r.sid, r.status, date_trunc('second', now() - r.closes_at)),
+               count(*) OVER ()
+          FROM game.round AS r
+         WHERE r.status IN (1, 2, 5) AND now() > r.closes_at + (r.pay_ms + {{ScheduleGraceMilliseconds}}) * interval '1 millisecond'
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // The same schedule, between two rounds (review P5.6 round 1, M-6): the game's NEWEST round ended — settled or
+    // refunded; a live one has neither stamp, and no comparison with NULL is true — its paying time and the grace have
+    // passed, and no round opened, while a host holds the lease (it is renewed every few seconds by a host that drives;
+    // a game stopped on purpose lets it lapse, and is not reported) — and has held it for the grace: a host that only
+    // just took the lease, after a stop longer than all of the above, has not had its turn to open a round yet (review
+    // P5.6 round 2, M2-S3). acquired_at moves only when the lease changes hands or its host restarts. A holder that
+    // asks again for a lease the row still gives it keeps the stamp, expired or not (review P5.6 rounds 4 and 5, D4-1
+    // and D5-3: an acquisition applied whose answer it never had): the grace then counts from that FIRST acquisition.
+    // How long before its driver knew it held the lease is NOT bounded: one unheard ask is a second or two, but a
+    // chain of them (each applied, none heard: COMMITs that take longer than the statement's two seconds for a
+    // while) or an outage keeps the first stamp for as long as it lasts. What follows is right, not wrong: once the
+    // driver has the lease at last and the grace is long spent, a game that stands still IS reported — and, as (b)
+    // below, a run that falls in the instant before its first opening reports it once too many.
+    // Two things this anchor does not see, both accepted (review P5.6 round 3, D3-5):
+    // (a) A host that dies within the grace of every start, before it opens a round, stamps the lease anew each time it
+    //     takes its own lease back (the acquisition's same-host arm): never reported here — nor by the check above, no
+    //     round being live. What tells of it is outside reconciliation: the container's restart count, and the lease's
+    //     epoch climbing by one a start (the driver's "drives the rounds now (lease epoch N)" line).
+    // (b) A lease that lapsed and was RENEWED back to life keeps its stamp — a renewal never moves it: after an outage
+    //     longer than the paying time and the grace, a run that falls between the first answered renewal and the opening
+    //     that follows it (a recheck, a read, an insert: about 0.2 s) reports the game as standing still, once.
+    // And only a game whose SWITCH is open, and has been for the grace (docs/THIET-KE-P5.md §4.14): a game an operator
+    // closed opens no round, by the database's own rule — that is not a game standing still; opened again, its driver
+    // has its round within a second, and is given the grace like a host that just took the lease. A game without a
+    // switch row is not reported here either: its driver says so, at Error, every time it starts. The check above
+    // needs none of this: a LIVE round is played to its end whatever the switch says.
+    private static readonly string GameIdleSql = $$"""
+        SELECT r.id,
+               format('no round is live: round %s (session %s) ended %s ago and none has opened since, though a host holds the lease: the game stands still',
+                      r.id, r.sid, date_trunc('second', now() - r.ended_at)),
+               count(*) OVER ()
+          FROM game.lease AS l
+         CROSS JOIN LATERAL (SELECT n.id, n.sid, n.pay_ms, coalesce(n.settled_at, n.voided_at) AS ended_at
+                               FROM game.round AS n
+                              WHERE n.game_id = l.game_id
+                              ORDER BY n.sid DESC
+                              LIMIT 1) AS r
+         WHERE l.expires_at > now()
+           AND now() > l.acquired_at + {{ScheduleGraceMilliseconds}} * interval '1 millisecond'
+           AND now() > r.ended_at + (r.pay_ms + {{ScheduleGraceMilliseconds}}) * interval '1 millisecond'
+           AND EXISTS (SELECT 1
+                         FROM game.game_switch AS sw
+                        WHERE sw.game_id = l.game_id AND sw.open
+                          AND now() > sw.changed_at + {{ScheduleGraceMilliseconds}} * interval '1 millisecond')
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // A game closed by its switch for longer than the notice threshold, that has had a round: (game, what to say).
+    // "A round" is a row of one of the FIVE tables of rounds there are: game.round (a game driven by a lease: Tài Xỉu),
+    // game.card_round (a game hosted by its tables: V013), game.sicbo_round (Sicbo, V014), game.baucua_round (Bầu Cua,
+    // V021) and game.xocdia_round (Xóc Đĩa, V023). A game whose rounds live in a sixth must be looked for there too, or its
+    // forgotten pause is never told:
+    // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
+    // table appears.
+    private static readonly string ClosedSwitchSql = $$"""
+        SELECT s.game_id::bigint,
+               format('game %s has been closed by its switch for %s — by %s, at %s%s; it opens no round until it is opened again (game-switch %s open)',
+                      s.game_id, date_trunc('second', now() - s.changed_at), s.changed_by,
+                      to_char(s.changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                      CASE WHEN s.note IS NULL THEN '' ELSE format(' (%s)', s.note) END, s.game_id)
+          FROM game.game_switch AS s
+         WHERE NOT s.open
+           AND now() > s.changed_at + {{(long)ClosedSwitchNotice.TotalMilliseconds}} * interval '1 millisecond'
+           AND (EXISTS (SELECT 1 FROM game.round AS r WHERE r.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.card_round AS c WHERE c.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.sicbo_round AS b WHERE b.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.baucua_round AS bc WHERE bc.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.xocdia_round AS x WHERE x.game_id = s.game_id))
+         ORDER BY s.game_id
+         LIMIT $1
+        """;
+
+    // A game with a lease row and no switch row: it opens no round (the opening statement requires the row), its driver
+    // says so once a start, and nothing else did (review P5.6 round 4, M4-3).
+    private const string GameSwitchMissingSql = """
+        SELECT l.game_id::bigint,
+               format('game %s has a lease (game.lease) and no switch (game.game_switch): it opens no round, and game-switch cannot give it one — a game gets its switch from the migration that brings it',
+                      l.game_id),
+               count(*) OVER ()
+          FROM game.lease AS l
+         WHERE NOT EXISTS (SELECT 1 FROM game.game_switch AS s WHERE s.game_id = l.game_id)
+         ORDER BY l.game_id
+         LIMIT $1
+        """;
+
+    private readonly ReconciliationOptions _options = Validated(options);
+
+    /// <summary>Runs every check once, logs the outcome (violations at error level) and returns the report.</summary>
+    /// <exception cref="NpgsqlException">The checks could not run; that is never a clean result.</exception>
+    public async Task<ReconciliationReport> RunAsync(CancellationToken cancellationToken)
+    {
+        var violations = new List<ReconciliationViolation>();
+        var notices = new List<ReconciliationNotice>();
+        long accounts, transactions, entries;
+
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
+        await using (var transaction = await connection
+                         .BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
+                         .ConfigureAwait(false))
+        {
+            await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
+            {
+                await readOnly.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            bool ledgerVisible;
+            (accounts, transactions, entries, ledgerVisible) =
+                await CountAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            if (!ledgerVisible)
+            {
+                violations.Add(new ReconciliationViolation(
+                    ReconciliationCheck.LedgerVisible,
+                    null,
+                    $"the coin_issuance system account is not among the {accounts} accounts examined: this is not a migrated "
+                    + "ledger, and checks that saw nothing prove nothing"));
+            }
+
+            await CollectAsync(connection, transaction, ReconciliationCheck.BalancesSumToZeroPerAsset, BalancesSumToZeroSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BalanceEqualsSumOfEntries, BalanceEqualsEntriesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.TransactionSumsToZeroPerAsset, TransactionSumsToZeroSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.TransactionHasAtLeastTwoEntries, TransactionEntryCountSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.NegativeBalanceAllowedByKind, NegativeBalanceSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.EndedRoundEscrowIsEmpty, EndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LiveRoundEscrowHoldsItsBets, LiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundOutcomeReturnsItsStakes, RoundOutcomeSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundRakeIsBooked, RoundRakeSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundOutcomeFollowsItsDice, RoundDiceSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundMatchedIsEachSidesStake, RoundMatchedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundPositionsEqualTheirBets, RoundPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundPaidEachPlayerItsOutcome, RoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameIdleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.GameHasItsSwitch, GameSwitchMissingSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // The card tables (docs/THIET-KE-P6.md §5.17).
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardTableStackHoldsItsLiveHolds, CardTableStackSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardRoundPostingsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundRowsAddUp, CardRoundRowsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundHasExactlyItsTransactions, CardRoundTransactionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRakeIsAccountedFor, CardRakeSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.NoQuarantinedCardRound, CardRoundQuarantinedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.NoCardRoundLeftInDoubt, CardRoundInDoubtSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.NoCardRoundOutlivesItsHost, CardRoundOutlivesItsHostSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Sicbo (LedgerReconciler.Sicbo.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboEndedRoundEscrowIsEmpty, SicboEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboLiveRoundEscrowHoldsItsBets, SicboLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboPositionsEqualTheirBets, SicboPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboRoundPaidEachPlayerItsReturn, SicboRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboGameKeepsItsSchedule, SicboScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Bầu Cua (LedgerReconciler.BauCua.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaEndedRoundEscrowIsEmpty, BauCuaEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaLiveRoundEscrowHoldsItsBets, BauCuaLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaPositionsEqualTheirBets, BauCuaPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, BauCuaRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaGameKeepsItsSchedule, BauCuaScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Xóc Đĩa (LedgerReconciler.XocDia.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaEndedRoundEscrowIsEmpty, XocDiaEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaLiveRoundEscrowHoldsItsBets, XocDiaLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaPositionsEqualTheirBets, XocDiaPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaRoundPaidEachPlayerItsReturn, XocDiaRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaGameKeepsItsSchedule, XocDiaScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // The players' safes (LedgerReconciler.Safe.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.SafeMovesOnlyWithItsOwnMain, SafeMovesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SafeTransferIsItsPlayersOwn, SafeTransferSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Ledger compaction (LedgerReconciler.Compaction.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.CompactionBatchBalances, CompactionBatchSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.StatisticsMatchRoundRows, StatisticsRowsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.StatisticsMatchCompactedLedger, StatisticsLedgerSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.NoRoundTransactionOutlivesItsRound, RoundOrphansSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CompactionHorizonHolds, CompactionHorizonSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Not checks: what the idle check above is silent about on purpose, said once it has lasted; and the empty escrow a
+            // request sent again after its round was compacted opened (LedgerReconciler.Compaction.cs).
+            await CollectNoticesAsync(connection, transaction, ClosedSwitchSql, notices, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, OrphanEscrowNoticeSql, notices, cancellationToken).ConfigureAwait(false);
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var outbox = await outboxMonitor.ReadBacklogAsync(cancellationToken).ConfigureAwait(false);
+        if (outbox.OldestPendingAge > _options.OutboxLagThreshold)
+        {
+            violations.Add(new ReconciliationViolation(
+                ReconciliationCheck.OutboxLagWithinThreshold,
+                null,
+                $"the oldest pending outbox message is {outbox.OldestPendingAge} old (threshold {_options.OutboxLagThreshold}); "
+                + $"{outbox.PendingCount} pending, {outbox.FailingCount} of them failing"));
+        }
+
+        var report = new ReconciliationReport(accounts, transactions, entries, outbox, violations) { Notices = notices };
+        LogReport(report);
+        return report;
+    }
+
+    private void LogReport(ReconciliationReport report)
+    {
+        foreach (var notice in report.Notices)
+        {
+            Log.Notice(logger, notice.Subject, notice.Detail);
+        }
+
+        if (report.IsClean)
+        {
+            Log.Clean(
+                logger,
+                report.AccountsExamined,
+                report.TransactionsExamined,
+                report.EntriesExamined,
+                report.Outbox.PendingCount,
+                report.Outbox.OldestPendingAge);
+            return;
+        }
+
+        foreach (var violation in report.Violations)
+        {
+            Log.Violation(logger, violation.Check, violation.Subject, violation.Detail);
+        }
+
+        Log.NotClean(
+            logger,
+            report.Violations.Count,
+            report.AccountsExamined,
+            report.TransactionsExamined,
+            report.EntriesExamined,
+            report.Outbox.PendingCount,
+            report.Outbox.OldestPendingAge);
+    }
+
+    private static async Task<(long Accounts, long Transactions, long Entries, bool LedgerVisible)> CountAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(CountSql, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter
+        {
+            NpgsqlDbType = NpgsqlDbType.Smallint,
+            Value = (short)AccountKind.CoinIssuance,
+        });
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("The reconciliation count query returned no row.");
+        }
+
+        return (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetBoolean(3));
+    }
+
+    private static async Task CollectAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ReconciliationCheck check,
+        string sql,
+        List<ReconciliationViolation> violations,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = MaxListedPerCheck });
+
+        long total = 0;
+        var listed = 0;
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                violations.Add(new ReconciliationViolation(check, await reader.IsDBNullAsync(0, cancellationToken).ConfigureAwait(false) ? null : reader.GetInt64(0), reader.GetString(1)));
+                total = reader.GetInt64(2);
+                listed++;
+            }
+        }
+
+        if (total > listed)
+        {
+            violations.Add(new ReconciliationViolation(check, null, $"{total - listed} more violations of {check} are not listed"));
+        }
+    }
+
+    private static async Task CollectNoticesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string sql,
+        List<ReconciliationNotice> notices,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = MaxListedPerCheck });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            notices.Add(new ReconciliationNotice(reader.GetInt64(0), reader.GetString(1)));
+        }
+    }
+
+    private static ReconciliationOptions Validated(IOptions<ReconciliationOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Value.Validate();
+        return options.Value;
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Information,
+            Message = "Reconciliation clean: examined {Accounts} accounts, {Transactions} transactions, {Entries} entries; outbox {OutboxPending} pending, oldest {OutboxLag}")]
+        public static partial void Clean(ILogger logger, long accounts, long transactions, long entries, long outboxPending, TimeSpan outboxLag);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Reconciliation violation of {Check} (subject {Subject}): {Detail}")]
+        public static partial void Violation(ILogger logger, ReconciliationCheck check, long? subject, string detail);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciliation notice (subject {Subject}): {Detail}")]
+        public static partial void Notice(ILogger logger, long? subject, string detail);
+
+        [LoggerMessage(Level = LogLevel.Error,
+            Message = "Reconciliation NOT clean: {Count} violations after examining {Accounts} accounts, {Transactions} transactions, {Entries} entries; outbox {OutboxPending} pending, oldest {OutboxLag}")]
+        public static partial void NotClean(ILogger logger, int count, long accounts, long transactions, long entries, long outboxPending, TimeSpan outboxLag);
+    }
+}

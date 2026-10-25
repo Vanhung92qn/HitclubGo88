@@ -1,0 +1,94 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Platform.Core.Time;
+using Platform.Infrastructure.Cluster;
+using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Persistence;
+
+namespace Platform.Infrastructure.Hosting;
+
+/// <summary>Wiring shared by every host, so the hosts cannot drift apart.</summary>
+public static class PlatformHostingExtensions
+{
+    private const string ReadyTag = "ready";
+
+    /// <summary>Structured JSON logs with UTC timestamps.</summary>
+    public static IHostApplicationBuilder AddPlatformLogging(this IHostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.Logging.ClearProviders();
+        builder.Logging.AddJsonConsole(options =>
+        {
+            options.UseUtcTimestamp = true;
+            options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
+        });
+        // "Request starting …" lines carry the full URL, query included — and the client sends its refresh token in a
+        // query (GameHTTPNetwork.ts:353-354, ?command=refreshToken&refreshToken=…). Credentials never reach a log.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+        return builder;
+    }
+
+    /// <summary>
+    /// The client's address, as Caddy saw it. Only Caddy can reach the hosts (no published port, private network), and
+    /// Caddy replaces any X-Forwarded-For a client sends, so its value is trusted from every peer.
+    /// </summary>
+    public static WebApplication UsePlatformForwardedHeaders(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var options = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+            ForwardLimit = 1,
+        };
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        app.UseForwardedHeaders(options);
+        return app;
+    }
+
+    /// <summary>Logging, clock, business calendar, database and health checks for a long-running host.</summary>
+    public static IHostApplicationBuilder AddPlatformDefaults(this IHostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.AddPlatformLogging();
+        builder.Services.AddSingleton(TimeProvider.System);
+
+        // Resolved NOW, not lazily: a host without time zone data must die at startup,
+        // not compute a wrong business day at the first daily reset.
+        var timeZoneId = builder.Configuration["BusinessCalendar:TimeZoneId"] ?? BusinessCalendar.DefaultTimeZoneId;
+        builder.Services.AddSingleton(BusinessCalendar.FromTimeZoneId(timeZoneId));
+
+        builder.Services.AddPlatformDatabase(builder.Configuration);
+        builder.Services.AddPlatformLedger();
+        builder.Services.AddPlatformClusterBus();
+        builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [ReadyTag]);
+        return builder;
+    }
+
+    /// <summary>
+    /// <c>/health/live</c>: the process answers. <c>/health/ready</c>: it also reaches its dependencies.
+    /// <c>/health/version</c>: the commit the running image was built from, so a deploy can be verified
+    /// from outside instead of trusting the deploy tool's exit code.
+    /// </summary>
+    public static WebApplication MapPlatformHealth(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadyTag) });
+        app.MapGet("/health/version", () => TypedResults.Ok(new RevisionInfo(Revision)));
+        return app;
+    }
+
+    private static readonly string Revision = Environment.GetEnvironmentVariable("PLATFORM_REVISION") ?? "unknown";
+
+    public sealed record RevisionInfo(string Revision);
+}

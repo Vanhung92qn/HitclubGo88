@@ -1,0 +1,525 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Icon, IconSprite } from './icons'
+import Players from './Players'
+import Games from './Games'
+import GameResultPage from './GameResult'
+import * as api from './api'
+import type { AdminUser } from './api'
+
+/* ---------------------------------------------------------------------------
+   Platform Admin SPA (P8). On load it asks /api/admin/me: logged out shows the
+   login screen (password + TOTP, wired to the auth API); logged in shows the
+   shell (sidebar + topbar + content) on the locked design template. Phase 1
+   builds the dashboard; the other sections are placeholders their phases fill.
+   --------------------------------------------------------------------------- */
+
+type Theme = 'light' | 'dark' | 'onedark' | 'system'
+const THEME_KEY = 'admin-theme'
+
+function applyTheme(theme: Theme): void {
+  if (theme === 'system') {
+    document.documentElement.removeAttribute('data-theme')
+  } else {
+    document.documentElement.setAttribute('data-theme', theme)
+  }
+  try {
+    localStorage.setItem(THEME_KEY, theme)
+  } catch {
+    /* private mode / blocked storage: the theme simply does not persist */
+  }
+}
+
+function readTheme(): Theme {
+  try {
+    const stored = localStorage.getItem(THEME_KEY)
+    if (stored === 'light' || stored === 'dark' || stored === 'onedark' || stored === 'system') {
+      return stored
+    }
+  } catch {
+    /* ignore */
+  }
+  const attr = document.documentElement.getAttribute('data-theme')
+  return attr === 'dark' || attr === 'onedark' ? attr : 'light'
+}
+
+function useTheme(): [Theme, (theme: Theme) => void] {
+  const [theme, setThemeState] = useState<Theme>(readTheme)
+  const setTheme = useCallback((next: Theme) => {
+    applyTheme(next)
+    setThemeState(next)
+  }, [])
+  return [theme, setTheme]
+}
+
+const THEME_OPTIONS: ReadonlyArray<{ id: Theme; icon: string; label: string }> = [
+  { id: 'light', icon: 'sun', label: 'Sáng (mặc định)' },
+  { id: 'dark', icon: 'moon', label: 'Tối' },
+  { id: 'onedark', icon: 'palette', label: 'One Dark' },
+  { id: 'system', icon: 'monitor', label: 'Theo hệ thống' },
+]
+
+function initials(name: string): string {
+  const letters = name.replace(/[^a-z0-9]/gi, '')
+  return (letters.slice(0, 2) || 'AD').toUpperCase()
+}
+
+export default function App(): ReactNode {
+  const [user, setUser] = useState<AdminUser | null | 'loading'>('loading')
+
+  useEffect(() => {
+    let alive = true
+    api.me().then((result) => {
+      if (alive) {
+        setUser(result.ok ? result.value : null)
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  return (
+    <>
+      <IconSprite />
+      {user === 'loading' ? null : user === null ? (
+        <Login onSignedIn={setUser} />
+      ) : (
+        <Shell user={user} onSignedOut={() => setUser(null)} />
+      )}
+    </>
+  )
+}
+
+const LOGIN_ERRORS: Record<string, string> = {
+  invalid_credentials: 'Tên đăng nhập, mật khẩu hoặc mã TOTP không đúng.',
+  throttled: 'Quá nhiều lần thử. Vui lòng đợi rồi đăng nhập lại.',
+  bad_request: 'Yêu cầu không hợp lệ.',
+}
+
+function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): ReactNode {
+  const [theme, setTheme] = useTheme()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [totp, setTotp] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [version, setVersion] = useState('…')
+
+  useEffect(() => {
+    let alive = true
+    api.buildRevision().then((revision) => {
+      if (alive) {
+        setVersion(revision)
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (busy) {
+      return
+    }
+    setBusy(true)
+    setError('')
+    const result = await api.login(username.trim(), password, totp)
+    if (result.ok) {
+      onSignedIn(result.value)
+      return
+    }
+    setError(LOGIN_ERRORS[result.error] ?? 'Không đăng nhập được. Vui lòng thử lại.')
+    setPassword('')
+    setTotp('')
+    setBusy(false)
+  }
+
+  return (
+    <>
+      <div className="theme-toggle" role="group" aria-label="Chọn giao diện">
+        {THEME_OPTIONS.slice(0, 3).map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            className={theme === option.id ? 'on' : ''}
+            aria-label={option.label}
+            aria-pressed={theme === option.id}
+            onClick={() => setTheme(option.id)}
+          >
+            <Icon name={option.icon} />
+          </button>
+        ))}
+      </div>
+
+      <main className="login-wrap">
+        <section className="login-card">
+          <div className="login-head">
+            <div className="brand-mark">P</div>
+            <h1 className="t-display">Trang quản trị</h1>
+            <p className="t-sub">Đăng nhập bằng mật khẩu + mã TOTP</p>
+          </div>
+
+          <form className="login-form" onSubmit={submit}>
+            <div className="field">
+              <label htmlFor="username">Tên đăng nhập</label>
+              <div className="input-ic">
+                <Icon name="user" />
+                <input
+                  id="username"
+                  className="input"
+                  autoComplete="username"
+                  placeholder="admingame"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="password">Mật khẩu</label>
+              <div className="input-ic">
+                <Icon name="lock" />
+                <input
+                  id="password"
+                  className="input"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="totp">Mã TOTP</label>
+              <input
+                id="totp"
+                className="otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="••••••"
+                value={totp}
+                onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))}
+                required
+              />
+            </div>
+
+            {error ? (
+              <p className="login-note" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <button type="submit" className="btn primary block" disabled={busy}>
+              <span className="sheen" />
+              {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            </button>
+          </form>
+
+          <div className="login-foot">build: {version}</div>
+        </section>
+      </main>
+    </>
+  )
+}
+
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+
+interface NavItem {
+  view: View
+  icon: string
+  label: string
+  group: string
+}
+
+const NAV: ReadonlyArray<NavItem> = [
+  { view: 'dashboard', icon: 'grid', label: 'Bảng điều khiển', group: 'Tổng quan' },
+  { view: 'players', icon: 'users', label: 'Người chơi', group: 'Quản lý' },
+  { view: 'games', icon: 'dice', label: 'Đóng/mở game', group: 'Quản lý' },
+  { view: 'result', icon: 'pencil', label: 'Chỉnh cầu', group: 'Quản lý' },
+  { view: 'cashflow', icon: 'wallet', label: 'Nạp / rút', group: 'Quản lý' },
+  { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
+  { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
+  { view: 'audit', icon: 'shield', label: 'Nhật ký kiểm toán', group: 'Hệ thống' },
+  { view: 'settings', icon: 'cog', label: 'Cấu hình', group: 'Hệ thống' },
+]
+
+function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void }): ReactNode {
+  const [theme, setTheme] = useTheme()
+  const [view, setView] = useState<View>('dashboard')
+  const [navOpen, setNavOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const [menu, setMenu] = useState<'theme' | 'user' | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('nav-open', navOpen)
+    document.documentElement.classList.toggle('nav-collapsed', collapsed)
+    return () => {
+      document.documentElement.classList.remove('nav-open', 'nav-collapsed')
+    }
+  }, [navOpen, collapsed])
+
+  useEffect(() => {
+    if (menu === null) {
+      return
+    }
+    function onPointerDown(event: PointerEvent): void {
+      if (!(event.target as Element).closest('.dd')) {
+        setMenu(null)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [menu])
+
+  function go(next: View): void {
+    setView(next)
+    setNavOpen(false)
+  }
+
+  async function signOut(): Promise<void> {
+    setMenu(null)
+    await api.logout()
+    onSignedOut()
+  }
+
+  const current = NAV.find((item) => item.view === view) ?? NAV[0]
+  const groups = [...new Set(NAV.map((item) => item.group))]
+  const role = user.isSuperadmin ? 'Super Admin' : 'Quản trị viên'
+
+  return (
+    <div className="app" ref={rootRef}>
+      <aside className="sidebar" aria-label="Điều hướng">
+        <div className="sidebar-head">
+          <a className="brand" href="#" onClick={(e) => { e.preventDefault(); go('dashboard') }}>
+            <span className="brand-mark">P</span>
+            <span className="brand-text">
+              <b>Platform</b>
+              <span>Quản trị</span>
+            </span>
+          </a>
+        </div>
+        <nav className="sidebar-body">
+          {groups.map((group) => (
+            <div key={group}>
+              <div className="nav-label">{group}</div>
+              {NAV.filter((item) => item.group === group).map((item) => (
+                <button
+                  key={item.view}
+                  type="button"
+                  className={`nav-item${item.view === view ? ' active' : ''}`}
+                  aria-current={item.view === view ? 'page' : undefined}
+                  onClick={() => go(item.view)}
+                >
+                  <Icon name={item.icon} />
+                  <span className="nav-text">{item.label}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          <div className="userbox">
+            <span className="avatar">{initials(user.displayName || user.username)}</span>
+            <span className="u-meta">
+              <span className="u-name">{user.displayName || user.username}</span>
+              <span className="u-role">{role}</span>
+            </span>
+          </div>
+        </div>
+      </aside>
+      <div
+        className="backdrop"
+        onClick={() => setNavOpen(false)}
+        aria-hidden={!navOpen}
+      />
+
+      <div className="main">
+        <header className="topbar">
+          <button className="icon-btn menu-btn" aria-label="Mở menu" onClick={() => setNavOpen((v) => !v)}>
+            <Icon name="menu" />
+          </button>
+          <button className="icon-btn collapse-btn" aria-label="Thu gọn menu" onClick={() => setCollapsed((v) => !v)}>
+            <Icon name="panel" />
+          </button>
+          <div className="spacer" />
+
+          <div className={`dd${menu === 'theme' ? ' open' : ''}`}>
+            <button
+              className="icon-btn"
+              aria-label="Đổi giao diện"
+              aria-expanded={menu === 'theme'}
+              onClick={() => setMenu((m) => (m === 'theme' ? null : 'theme'))}
+            >
+              <Icon name="palette" />
+            </button>
+            <div className="dd-menu" role="menu">
+              <div className="dd-head">Giao diện</div>
+              {THEME_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`dd-item${theme === option.id ? ' on' : ''}`}
+                  role="menuitemradio"
+                  aria-checked={theme === option.id}
+                  onClick={() => { setTheme(option.id); setMenu(null) }}
+                >
+                  <Icon name={option.icon} />
+                  {option.label}
+                  <Icon name="check" className="ic chk" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={`dd${menu === 'user' ? ' open' : ''}`}>
+            <button
+              className="userbox"
+              style={{ padding: '.25rem .35rem', width: 'auto' }}
+              aria-label="Tài khoản"
+              aria-expanded={menu === 'user'}
+              onClick={() => setMenu((m) => (m === 'user' ? null : 'user'))}
+            >
+              <span className="avatar" style={{ width: 32, height: 32, flexBasis: 32 }}>
+                {initials(user.displayName || user.username)}
+              </span>
+            </button>
+            <div className="dd-menu" role="menu">
+              <div className="dd-head">{user.username} · {role}</div>
+              <button type="button" className="dd-item" role="menuitem" onClick={() => go('settings')}>
+                <Icon name="cog" />
+                Tài khoản
+              </button>
+              <button type="button" className="dd-item" role="menuitem" onClick={() => go('settings')}>
+                <Icon name="key" />
+                Đổi khoá TOTP
+              </button>
+              <div className="dd-divider" />
+              <button type="button" className="dd-item" role="menuitem" style={{ color: 'var(--danger)' }} onClick={signOut}>
+                <Icon name="logout" />
+                Đăng xuất
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div className="content go" key={view}>
+          {view === 'dashboard' ? (
+            <Dashboard user={user} />
+          ) : view === 'players' ? (
+            <Players onExpired={onSignedOut} />
+          ) : view === 'games' ? (
+            <Games onExpired={onSignedOut} />
+          ) : view === 'result' ? (
+            <GameResultPage onExpired={onSignedOut} />
+          ) : (
+            <Placeholder title={current.label} icon={current.icon} />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Dashboard({ user }: { user: AdminUser }): ReactNode {
+  const [version, setVersion] = useState('…')
+
+  useEffect(() => {
+    let alive = true
+    api.buildRevision().then((revision) => {
+      if (alive) {
+        setVersion(revision)
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const kpis: ReadonlyArray<{ icon: string; tone: string; label: string }> = [
+    { icon: 'online', tone: '', label: 'Đang online' },
+    { icon: 'play', tone: 'ok', label: 'Ván đang chạy' },
+    { icon: 'coins', tone: 'warn', label: 'Doanh thu thật hôm nay' },
+    { icon: 'bot', tone: 'dn', label: 'P&L bot (ròng)' },
+  ]
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title reveal">Bảng điều khiển</h1>
+          <p className="page-sub reveal d1">Xin chào, {user.displayName || user.username} · giờ Việt Nam</p>
+        </div>
+        <div className="page-actions reveal d2">
+          <span className="live"><span className="live-dot" />Hệ thống hoạt động</span>
+        </div>
+      </div>
+
+      <div className="card reveal d1" style={{ marginBottom: '1rem' }}>
+        <div className="card-pad hero">
+          <span className="avatar">{initials(user.displayName || user.username)}</span>
+          <div className="h-meta">
+            <h2 className="t-h" style={{ margin: 0 }}>{user.displayName || user.username}</h2>
+            <p className="t-sub" style={{ marginTop: '.2rem' }}>
+              Đăng nhập quản trị · <span className={`tag ${user.isSuperadmin ? 'admin' : 'mkt'}`}>{user.isSuperadmin ? 'Super Admin' : 'Admin'}</span>
+            </p>
+          </div>
+          <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
+            <div className="t-label">Phiên bản</div>
+            <div className="num" style={{ fontSize: '.9rem' }}>{version}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid kpis">
+        {kpis.map((kpi, i) => (
+          <div key={kpi.label} className={`card hover card-pad reveal d${i + 1}`}>
+            <div className="kpi-top">
+              <div className={`kpi-ic${kpi.tone ? ` ${kpi.tone}` : ''}`}>
+                <Icon name={kpi.icon} />
+              </div>
+              <div className="kpi-label">{kpi.label}</div>
+            </div>
+            <div className="kpi-value">—</div>
+            <div className="kpi-foot">
+              <span className="soon">Pha sau</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <p className="page-sub" style={{ marginTop: '1rem' }}>
+        Khung Pha 1 (đăng nhập + bố cục). Số liệu trực tiếp — online, ván đang chạy, doanh thu, P&L bot — được nối ở các pha sau.
+      </p>
+    </>
+  )
+}
+
+function Placeholder({ title, icon }: { title: string; icon: string }): ReactNode {
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title reveal">{title}</h1>
+          <p className="page-sub reveal d1">Trang này được xây ở pha sau.</p>
+        </div>
+      </div>
+      <div className="card reveal d1">
+        <div className="placeholder">
+          <Icon name={icon} />
+          <span className="soon">Pha sau</span>
+          <p className="t-sub" style={{ maxWidth: '26rem' }}>
+            Mục “{title}” nằm trong kế hoạch P8 và sẽ xuất hiện ở đây khi tới pha của nó, trên cùng bộ giao diện này.
+          </p>
+        </div>
+      </div>
+    </>
+  )
+}

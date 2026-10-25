@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- xUnit v3 test projects are executables. -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- In-memory host for the socket tests: boots the real Program.cs pipeline against a real database. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="MessagePack" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Platform.GameHost\Platform.GameHost.csproj" />
+    <!-- The load generator is driven against the real game host here (LoadGeneratorTests). -->
+    <ProjectReference Include="..\..\src\Platform.LoadGen\Platform.LoadGen.csproj" />
+    <!-- The fit check of the table seams puts Tiến Lên's pure rules behind them (Tables/TableGameFitTests). -->
+    <ProjectReference Include="..\..\src\Games.TienLen\Games.TienLen.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same real-PostgreSQL fixture as the ledger tests (one migrated template, a fresh copy per test). -->
+    <Compile Include="..\Platform.Ledger.Tests\Infrastructure\PostgresFixture.cs" Link="Infrastructure\PostgresFixture.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Infrastructure\TestDatabase.cs" Link="Infrastructure\TestDatabase.cs" />
+    <!-- Tài Xỉu's players, rounds and ledger checks, as the store tests use them (the round driver tests). -->
+    <Compile Include="..\Platform.Ledger.Tests\TaiXiu\TaiXiuWorld.cs" Link="Infrastructure\TaiXiuWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Sicbo\SicboWorld.cs" Link="Infrastructure\SicboWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\BauCua\BauCuaWorld.cs" Link="Infrastructure\BauCuaWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\XocDia\XocDiaWorld.cs" Link="Infrastructure\XocDiaWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Correctness\LedgerProbe.cs" Link="Infrastructure\LedgerProbe.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />
+    <!-- The card tables' store over a real database, as its own tests arrange it: the frame's fake store is held to it (Tables/TableStoreAgreementTests). -->
+    <Compile Include="..\Platform.Ledger.Tests\Tables\CardTableWorld.cs" Link="Infrastructure\CardTableWorld.cs" />
+    <!-- The client's verdicts on what may be played on what (tools/tlmn-diff), and their judge: the rules are held against
+         them in Games.TienLen.Tests; here the GAME CLASS is, through its own reading of a player's frame. -->
+    <Compile Include="..\Games.TienLen.Tests\ClientCorpus.cs" Link="TienLen\ClientCorpus.cs" />
+    <None Include="..\Games.TienLen.Tests\TestData\client-verdicts.txt" Link="TestData\client-verdicts.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Rounds as the game tells and settles them, for the end-to-end harness's own money module to settle again
+         (e2e/tienlen-rules.mjs): TienLenMoneyCorpusTests writes the file and keeps it true. -->
+    <None Include="..\..\..\e2e\testdata\tienlen-money.jsonl" Link="TestData\tienlen-money.jsonl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,504 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Platform.Infrastructure.Persistence;
+using Platform.Ledger.Tests.Infrastructure;
+
+namespace Platform.Ledger.Tests.Operations;
+
+/// <summary>
+/// Migrations applied beside the running game (review P5.6 round 2, M2-2 and D2-S3; docs/VAN-HANH.md): the migrator
+/// waits for no lock longer than <see cref="LiveMigration.LockTimeout"/>, gives way to whoever holds it, and tries the
+/// migration again — on real PostgreSQL, against sessions that hold what a migration needs. The pause between two
+/// attempts is on a clock the test holds: nothing here waits for a real second but the server's own lock timeout.
+/// </summary>
+public sealed class LiveMigrationTests(PostgresFixture fixture)
+{
+    /// <summary>V008, the last migration before V009 (the position guards) and V010 (the lease's acquired_at).</summary>
+    private const string BeforeTheGuards = "20261009200000_TaiXiuRanking";
+
+    private const string Guards = "20261009220000_TaiXiuPositionGuards";
+    private const string AcquiredAt = "20261009230000_TaiXiuLeaseAcquiredAt";
+
+    /// <summary>V011, after them: applied with them by a migrator that goes to the end (it alters identity.player alone).</summary>
+    private const string TestAccount = "20261010120000_PlayerTestAccount";
+
+    /// <summary>V012, after it: the operator's switch (a new table: it asks for no lock on anything the game uses).</summary>
+    private const string Switch = "20261011000000_GameSwitch";
+
+    /// <summary>
+    /// V013, after it: the card tables. New tables and rows of reference data — and four foreign keys to identity.player,
+    /// whose lock waits for whoever is WRITING that table and keeps the next writer waiting for V013's own commit (a
+    /// sign-up, for the time of one transaction). Nothing a statement of the running game holds.
+    /// </summary>
+    private const string CardTables = "20261011120000_CardTables";
+
+    /// <summary>
+    /// V014, after it: Sicbo. New tables, two foreign keys to identity.player (as V013's), and a row each in
+    /// ledger.account_kind, game.lease and game.game_switch — new rows, no lock on a row the running game holds.
+    /// </summary>
+    private const string Sicbo = "20261012000000_Sicbo";
+
+    /// <summary>
+    /// V015, after it: the outbox's pruning. A role, a function, and grants on outbox.message — which the relay writes; a
+    /// grant waits for no row, and a lock it cannot have it gives way to, as any migration here.
+    /// </summary>
+    private const string OutboxPrune = "20261013000000_OutboxPrune";
+
+    /// <summary>
+    /// V016, after it: ledger compaction. New tables, functions and a role; one foreign key to identity.player and one to
+    /// ledger.account (the lock of a new constraint, not a row); and an index on each table of rounds — game.round,
+    /// game.sicbo_round, game.card_round — whose SHARE lock waits for whoever is writing a round and gives way like any.
+    /// </summary>
+    private const string Compaction = "20261013120000_LedgerCompaction";
+
+    /// <summary>
+    /// V017, after it: bot names. A role, column grants on identity.player — a grant waits for no row, and a lock it cannot
+    /// have it gives way to, as any migration here — and a function the runtime role may execute (identity.rename_bot).
+    /// </summary>
+    private const string BotRename = "20261013180000_BotRename";
+
+    /// <summary>
+    /// V018, after it: bot logins kept alive. A role, column grants on identity.player and identity.login — a grant waits for
+    /// no row, and a lock it cannot have it gives way to, as any migration here — and a function the runtime role may execute
+    /// (identity.keep_bot_logins).
+    /// </summary>
+    private const string BotLoginKeeping = "20261013200000_BotLoginKeeping";
+
+    /// <summary>
+    /// V019, after it: the crowd tier. A row in identity.player_kind and one in game.crowd_settings, three new tables whose
+    /// foreign keys reference game.game_switch, identity.player and game.round (the lock of a new constraint — it waits for
+    /// whoever writes those tables and gives way like any), a trigger, grants, and a function replaced.
+    /// </summary>
+    private const string Crowd = "20261013220000_Crowd";
+
+    /// <summary>V020, after it: ledger.compact_rounds replaced (it also counts and deletes a round's crowd chunks) and a grant.</summary>
+    private const string CrowdCompaction = "20261013230000_CrowdCompaction";
+
+    /// <summary>
+    /// V021, after it: Bau Cua (gid 16). New tables, two foreign keys to identity.player (as Sicbo's V014), and a row each
+    /// in ledger.account_kind, game.lease and game.game_switch - new rows, no lock on a row the running game holds.
+    /// </summary>
+    private const string BauCua = "20261015000000_BauCua";
+
+    /// <summary>V022, after it: the ledger compaction and the statistics take Bầu Cua - a CHECK widened, an index, grants, functions replaced.</summary>
+    private const string BauCuaCompaction = "20261015010000_BauCuaCompaction";
+
+    /// <summary>
+    /// V023, after it: Xóc Đĩa. New tables, two foreign keys to identity.player (as V014's), and a row each in
+    /// ledger.account_kind, game.lease and game.game_switch — new rows, no lock on a row the running game holds.
+    /// </summary>
+    private const string XocDia = "20261015063437_XocDia";
+
+    /// <summary>V024, after it: the ledger compaction and the statistics take Xóc Đĩa - a CHECK widened, an index, grants, functions replaced.</summary>
+    private const string XocDiaCompaction = "20261015070000_XocDiaCompaction";
+
+    /// <summary>V025, after it: Xóc Đĩa's chat - a new table, a foreign key to identity.player, grants. No lock on a row the running game holds.</summary>
+    private const string XocDiaChat = "20261015080000_XocDiaChat";
+
+    /// <summary>V026, after it: the big entries of Tài Xỉu's crowd - columns with constant defaults on game.crowd_settings and game.crowd_chunk, CHECKs, a partial index, grants. The crowd's writer inserts chunks: the index is built in moments, and the migration gives way like every other.</summary>
+    private const string CrowdBigEntries = "20261016090000_CrowdBigEntries";
+
+    /// <summary>
+    /// V027, after it: the classic Xóc Đĩa (gid 9) in the family's tables. A row each in game.lease and game.game_switch (new
+    /// rows), a column with a constant default, a CHECK and an index on game.xocdia_chat, a grant, and the room CHECK of
+    /// game.xocdia_round replaced last — the table's lock, which a round's statement of the running game waits for while the
+    /// CHECK reads the table once, and gives way to like every other.
+    /// </summary>
+    private const string XocDiaClassic = "20261016150000_XocDiaClassic";
+
+    /// <summary>V028, after it: Bau Cua Classic (gid 12) - a row each in game.lease and game.game_switch - new rows, no lock on a row the running game holds.</summary>
+    private const string BauCuaClassic = "20261016160000_BauCuaClassic";
+
+    /// <summary>V029, after it: game.xocdia_chat.game_id loses its DEFAULT 14 - metadata only, no row rewritten, the table's lock for a moment and given way like every other.</summary>
+    private const string XocDiaChatGameNamed = "20261017120000_XocDiaChatGameNamed";
+    private const string BackofficeAuthFoundation = "20261018120000_BackofficeAuthFoundation";
+
+    /// <summary>V034, after it: the player_label lookup and a nullable identity.player.label column (no rewrite), plus the admin role's grants.</summary>
+    private const string PlayerLabel = "20261018140000_PlayerLabel";
+
+    /// <summary>V031, after it: the jackpot core - three new tables, indexes, grants; no lock on anything the running game holds.</summary>
+    private const string Jackpot = "20261018200000_Jackpot";
+
+    /// <summary>
+    /// V032, after it: Bầu Cua's jackpot - two pool rows (new rows), two NULL columns on game.baucua_round (metadata only) and their
+    /// CHECK added NOT VALID then validated, the round trigger's function replaced, grants: the table's lock for moments, and given
+    /// way to like every other. Their stamps sort before V035/V036's, which a live database may have applied already: the
+    /// migrator applies the pending set.
+    /// </summary>
+    private const string BauCuaJackpot = "20261018200100_BauCuaJackpot";
+
+    /// <summary>V033, after it: Tứ Linh's jackpot - its pool row in game.jackpot_pool and the guard of its pops on
+    /// game.jackpot_pop (a trigger): a new row and a trigger on the jackpot's own table, no lock on anything the running game
+    /// holds.</summary>
+    private const string XocDiaJackpot = "20261018200200_XocDiaJackpot";
+
+    /// <summary>V035, after it: the lobby schema (history settings, mail, news) - new tables and grants, no running table rewritten.</summary>
+    private const string LobbyAccount = "20261018210000_LobbyAccount";
+
+    /// <summary>V036, after it: grant-only — backoffice_app gets game.game_switch (toggle) and read on game.lease / game.card_game.</summary>
+    private const string GameSwitchAdmin = "20261018220000_GameSwitchAdmin";
+
+    /// <summary>
+    /// V037, after it: set-result (chỉnh cầu). A new table game.taixiu_result_override and a SECURITY DEFINER function
+    /// game.live_round_has_real_bettor, with grants: no lock on anything the running game holds.
+    /// </summary>
+    private const string TaiXiuResultOverride = "20261022120000_TaiXiuResultOverride";
+
+    /// <summary>V038, after it: the admin board read — a SECURITY DEFINER function game.taixiu_admin_table; grant-only, no table touched.</summary>
+    private const string TaiXiuAdminTable = "20261022130000_TaiXiuAdminTable";
+
+    /// <summary>V040, after it: that board read replaced (CREATE OR REPLACE) — more bettor columns and the real+marketing filter; function-only.</summary>
+    private const string TaiXiuAdminBoard = "20261022140000_TaiXiuAdminBoard";
+
+    /// <summary>V041, after it: the set-result gate exempts the owner's TEST accounts — two functions replaced; function-only.</summary>
+    private const string SetResultTestExemption = "20261022150000_SetResultTestExemption";
+
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>
+    /// A session holds the lease table (any reader in a transaction does; a backup holds every table): V010, which
+    /// alters it, cannot have its lock. It gives way within the lock timeout instead of queueing the game's statements
+    /// behind it, and is applied at the next attempt, once the table is free. V009, before it, was applied by the first
+    /// attempt and stays applied: EF Core commits each migration by itself, so a retry repeats only the one that gave way.
+    /// </summary>
+    [Fact]
+    public async Task A_migration_gives_way_to_a_session_that_holds_its_table_and_is_applied_once_the_table_is_free()
+    {
+        await fixture.WithMigrationsPendingAfterAsync(BeforeTheGuards, async owner =>
+        {
+            await using var holder = await owner.OpenConnectionAsync(Ct);
+            await using var held = await holder.BeginTransactionAsync(Ct);
+            await ExecuteAsync(holder, held, "LOCK TABLE game.lease IN ACCESS SHARE MODE");
+            var clock = new HeldClock();
+            var log = new Lines();
+            await using var services = Migrator(owner);
+
+            var applying = LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, Ct);
+            var pause = await clock.NextAsync();
+
+            Assert.Equal(LiveMigration.Pause, pause.DueTime);
+            var gaveWay = Assert.Single(log.Written);
+            Assert.Equal(LogLevel.Warning, gaveWay.Level);
+            Assert.Contains("attempt 1 of 60", gaveWay.Message, StringComparison.Ordinal);
+            Assert.Contains(PostgresErrorCodes.LockNotAvailable, gaveWay.Message, StringComparison.Ordinal);
+            Assert.Equal([Guards], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.False(await LeaseHasAcquiredAtAsync(owner));
+
+            await held.CommitAsync(Ct);
+            pause.Fire();
+
+            Assert.Equal(2, await applying.WaitAsync(Patience, Ct));
+            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.True(await LeaseHasAcquiredAtAsync(owner));
+            Assert.Single(log.Written);
+        });
+    }
+
+    /// <summary>
+    /// The review's sketch (M2-2): a close in flight has written its bets and is about to write its positions; V009
+    /// guards the two tables in the other order — it holds game.round_player and waits for game.bet. Without a lock
+    /// timeout the two wait for each other until PostgreSQL ends one of them (40P01). With it the migration has given
+    /// way before any deadlock check runs: the close goes through whole, nobody is the victim of a deadlock, and the
+    /// migration is applied at its next attempt.
+    /// </summary>
+    /// <remarks>
+    /// Whether the close's second statement arrives while the migration still waits (half a second) is the machine's to
+    /// say; what is asserted holds either way. Without the timeout it always arrives in time (the mutation).
+    /// </remarks>
+    [Fact]
+    public async Task A_migration_that_meets_a_close_in_flight_gives_way_and_no_one_is_the_victim_of_a_deadlock()
+    {
+        await fixture.WithMigrationsPendingAfterAsync(BeforeTheGuards, async owner =>
+        {
+            await ExecuteAsync(
+                owner,
+                """
+                INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path)
+                VALUES (1, 1, 'bettor0001', 'bettorshow01', repeat('h', 20), 'wxyzab23', '1');
+                INSERT INTO game.round (game_id, sid, bet_ms, pay_ms, rake_bp, min_stake, opens_at, closes_at)
+                VALUES (100, 1, 50000, 15000, 200, 1000, now() - interval '1 minute', now() - interval '10 seconds');
+                INSERT INTO game.round_player (round_id, player_id, side, stake, bets) VALUES (1, 1, 1, 5000, 1);
+                INSERT INTO game.bet (request_id, round_id, player_id, login_id, side, amount) VALUES (gen_random_uuid(), 1, 1, 1, 1, 5000)
+                """);
+            await using var closing = await owner.OpenConnectionAsync(Ct);
+            await using var close = await closing.BeginTransactionAsync(Ct);
+            await ExecuteAsync(closing, close, "UPDATE game.bet SET refund = 5000 WHERE round_id = 1");
+            var clock = new HeldClock();
+            var log = new Lines();
+            await using var services = Migrator(owner);
+
+            var applying = LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, Ct);
+            // Until the migration waits for game.bet — holding game.round_player by then — or has already given way.
+            await WaitUntilAsync(async () => log.Written.Count > 0 || await SomeoneWaitsForAsync(owner, "game.bet"));
+            await ExecuteAsync(closing, close, "UPDATE game.round_player SET refund = 5000, payout = 0, rake = 0 WHERE round_id = 1");
+            await close.CommitAsync(Ct);
+            (await clock.NextAsync()).Fire();
+
+            Assert.Equal(2, await applying.WaitAsync(Patience, Ct));
+            var gaveWay = Assert.Single(log.Written);
+            Assert.Contains(PostgresErrorCodes.LockNotAvailable, gaveWay.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(PostgresErrorCodes.DeadlockDetected, gaveWay.Message, StringComparison.Ordinal);
+            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.Equal(5_000L, await ScalarAsync<long>(owner, "SELECT refund FROM game.round_player WHERE round_id = 1"));
+            Assert.Equal(5_000L, await ScalarAsync<long>(owner, "SELECT refund FROM game.bet WHERE round_id = 1"));
+        });
+    }
+
+    /// <summary>
+    /// Most deploys bring no migration. Such a run asks for no lock at all — not even the history table's, which EF Core
+    /// takes before it looks for work: here a session holds that table as a backup does, and the migrator is done at
+    /// once, with nothing to give way to.
+    /// </summary>
+    [Fact]
+    public async Task With_nothing_to_apply_the_migrator_asks_for_no_lock_and_a_backup_does_not_hold_it_up()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backup = await db.Admin.OpenConnectionAsync(Ct);
+        await using var held = await backup.BeginTransactionAsync(Ct);
+        await ExecuteAsync(backup, held, """LOCK TABLE "__EFMigrationsHistory" IN ACCESS SHARE MODE""");
+        var clock = new HeldClock();
+        var log = new Lines();
+        await using var services = Migrator(db.Admin);
+
+        var applying = LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, Ct);
+        var pausing = clock.NextAsync();
+
+        Assert.Same(applying, await Task.WhenAny(applying, pausing));
+        Assert.Equal(0, await applying);
+        Assert.Empty(log.Written);
+    }
+
+    /// <summary>
+    /// What holds a lock for minutes — a backup, a session somebody left open — is not waited for: after its attempts
+    /// the migrator fails, and its message says what happened, how to find the session, and what to do. Here the history
+    /// table is held, as by a backup: every attempt gives way there, before any table of the game is asked for, and
+    /// nothing is applied.
+    /// </summary>
+    [Fact]
+    public async Task A_migration_that_keeps_giving_way_fails_after_its_attempts_and_says_what_to_do()
+    {
+        await fixture.WithMigrationsPendingAfterAsync(BeforeTheGuards, async owner =>
+        {
+            await using var backup = await owner.OpenConnectionAsync(Ct);
+            await using var held = await backup.BeginTransactionAsync(Ct);
+            await ExecuteAsync(backup, held, """LOCK TABLE "__EFMigrationsHistory" IN ACCESS SHARE MODE""");
+            var clock = new HeldClock();
+            var log = new Lines();
+            await using var services = Migrator(owner);
+
+            var applying = LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, attempts: 3, Ct);
+            (await clock.NextAsync()).Fire();
+            (await clock.NextAsync()).Fire();
+            var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => applying.WaitAsync(Patience, Ct));
+
+            Assert.Contains("gave way 3 times", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("pg_dump", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("pg_stat_activity", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("deploy again", failure.Message, StringComparison.Ordinal);
+            // True since the rollout runs the migrator alone, before any service is recreated (deploy/scripts/rollout.sh;
+            // review P5.6 round 3, M3-1): the operator is told that nothing is down. This line pins the WORDS. That they
+            // are true is the rollout's order: tools/test_rollout.py holds the order of its commands, and the staging
+            // drill showed it on real Compose (tools/vps.sh migrator-drill, main 20e5709: 7 of 7; --old-order failing
+            // exactly its three checks) — review P5.6 round 4, M4-9.
+            Assert.EndsWith("The services that were running go on running on the schema they know.", failure.Message, StringComparison.Ordinal);
+            Assert.Equal(PostgresErrorCodes.LockNotAvailable, LiveMigration.GaveWay(failure)?.SqlState);
+            Assert.Equal(2, log.Written.Count);
+            Assert.Empty(await AppliedAfterAsync(owner, BeforeTheGuards));
+        });
+    }
+
+    /// <summary>
+    /// What is tried again: a lock that could not be had and a deadlock lost, wherever in what was thrown — and nothing
+    /// else: a migration that fails for its own reasons fails at once.
+    /// </summary>
+    [Theory]
+    [InlineData(PostgresErrorCodes.LockNotAvailable, true)]
+    [InlineData(PostgresErrorCodes.DeadlockDetected, true)]
+    [InlineData(PostgresErrorCodes.QueryCanceled, false)]
+    [InlineData(PostgresErrorCodes.UndefinedTable, false)]
+    [InlineData(PostgresErrorCodes.InsufficientPrivilege, false)]
+    public void Only_a_lock_not_had_and_a_deadlock_lost_are_tried_again(string sqlState, bool again)
+    {
+        var raised = new PostgresException("as the server says it", "ERROR", "ERROR", sqlState);
+
+        Assert.Equal(again ? raised : null, LiveMigration.GaveWay(raised));
+        Assert.Equal(again ? raised : null, LiveMigration.GaveWay(new InvalidOperationException("around it", new DbUpdateException("and again", raised))));
+        Assert.Null(LiveMigration.GaveWay(new TimeoutException("no PostgreSQL answer at all")));
+    }
+
+    /// <summary>
+    /// A migration that fails for another reason is not tried again: the failure reaches the caller as it is, at the
+    /// first attempt.
+    /// </summary>
+    [Fact]
+    public async Task A_migration_that_fails_for_another_reason_fails_at_once()
+    {
+        await fixture.WithMigrationsPendingAfterAsync(BeforeTheGuards, async owner =>
+        {
+            // V010 adds a column that is there already.
+            await ExecuteAsync(owner, "ALTER TABLE game.lease ADD COLUMN acquired_at timestamptz");
+            var clock = new HeldClock();
+            var log = new Lines();
+            await using var services = Migrator(owner);
+
+            var failure = await Assert.ThrowsAsync<PostgresException>(
+                () => LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, Ct).WaitAsync(Patience, Ct));
+
+            Assert.Equal(PostgresErrorCodes.DuplicateColumn, failure.SqlState);
+            Assert.Empty(log.Written);
+            Assert.Equal([Guards], await AppliedAfterAsync(owner, BeforeTheGuards));
+        });
+    }
+
+    /// <summary>
+    /// A migration stamped BEFORE one production has already applied is pending all the same, and applied: V035 (the lobby,
+    /// 20261018210000) reached main after V036 (20261018220000) was live. EF Core's pending list is every migration of the
+    /// assembly the history table lacks — not those after the newest applied — and MigrateAsync applies them in stamp order.
+    /// Shown on the state production was in: every migration applied but V035.
+    /// </summary>
+    [Fact]
+    public async Task A_migration_stamped_before_one_already_applied_is_still_pending_and_applied()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await ExecuteAsync(db.Admin, $"""DROP SCHEMA lobby CASCADE; DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = '{LobbyAccount}'""");
+        Assert.False(await ScalarAsync<bool>(db.Admin, "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'lobby')"));
+        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption], await AppliedAfterAsync(db.Admin, PlayerLabel));
+        var clock = new HeldClock();
+        var log = new Lines();
+        await using var services = Migrator(db.Admin);
+        await using (var scope = services.CreateAsyncScope())
+        {
+            Assert.Equal([LobbyAccount], await scope.ServiceProvider.GetRequiredService<PlatformDbContext>().Database.GetPendingMigrationsAsync(Ct));
+        }
+
+        Assert.Equal(1, await LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, Ct).WaitAsync(Patience, Ct));
+
+        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption], await AppliedAfterAsync(db.Admin, PlayerLabel));
+        Assert.True(await ScalarAsync<bool>(db.Admin, "SELECT has_table_privilege('platform_app', 'lobby.mail', 'SELECT')"));
+        Assert.Empty(log.Written);
+    }
+
+    /// <summary>The migrator's services, as its host builds them: one context per scope, over the owner's connections.</summary>
+    private static ServiceProvider Migrator(NpgsqlDataSource owner) =>
+        new ServiceCollection().AddDbContext<PlatformDbContext>(options => options.UseNpgsql(owner)).BuildServiceProvider();
+
+    private static async Task<List<string>> AppliedAfterAsync(NpgsqlDataSource owner, string migration)
+    {
+        await using var command = owner.CreateCommand("""SELECT "MigrationId" FROM "__EFMigrationsHistory" WHERE "MigrationId" > $1 ORDER BY 1""");
+        command.Parameters.Add(new NpgsqlParameter { Value = migration });
+        var applied = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        while (await reader.ReadAsync(Ct))
+        {
+            applied.Add(reader.GetString(0));
+        }
+
+        return applied;
+    }
+
+    private static Task<bool> LeaseHasAcquiredAtAsync(NpgsqlDataSource owner) => ScalarAsync<bool>(
+        owner,
+        "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'game' AND table_name = 'lease' AND column_name = 'acquired_at')");
+
+    /// <summary>Whether a session of this database waits for a lock on <paramref name="table"/>.</summary>
+    private static Task<bool> SomeoneWaitsForAsync(NpgsqlDataSource owner, string table) => ScalarAsync<bool>(
+        owner,
+        $"""
+        SELECT EXISTS (SELECT 1 FROM pg_locks AS l
+                        WHERE NOT l.granted AND l.relation = '{table}'::regclass
+                          AND l.database = (SELECT d.oid FROM pg_database AS d WHERE d.datname = current_database()))
+        """);
+
+    private static async Task<T> ScalarAsync<T>(NpgsqlDataSource owner, string sql)
+    {
+        await using var command = owner.CreateCommand(sql);
+        return (T)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    private static async Task ExecuteAsync(NpgsqlDataSource owner, string sql)
+    {
+        await using var command = owner.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task WaitUntilAsync(Func<Task<bool>> there)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(Patience);
+        while (!await there())
+        {
+            await Task.Delay(5, timeout.Token);
+        }
+    }
+
+    /// <summary>The migrator's lines.</summary>
+    private sealed class Lines : ILogger
+    {
+        private readonly ConcurrentQueue<(LogLevel Level, string Message)> _written = new();
+
+        public IReadOnlyList<(LogLevel Level, string Message)> Written => [.. _written];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            ArgumentNullException.ThrowIfNull(formatter);
+            _written.Enqueue((logLevel, formatter(state, exception)));
+        }
+    }
+
+    /// <summary>
+    /// A clock whose waits end when the test ends them: every timer set on it — the migrator's pause between two attempts
+    /// is the only one — is handed to the test, with the time it was set for.
+    /// </summary>
+    private sealed class HeldClock : TimeProvider
+    {
+        private readonly Channel<HeldTimer> _timers = Channel.CreateUnbounded<HeldTimer>();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new HeldTimer(callback, state, dueTime);
+            _timers.Writer.TryWrite(timer);
+            return timer;
+        }
+
+        /// <summary>The next wait asked of this clock, once it is asked.</summary>
+        public async Task<HeldTimer> NextAsync()
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            timeout.CancelAfter(Patience);
+            return await _timers.Reader.ReadAsync(timeout.Token);
+        }
+    }
+
+    private sealed class HeldTimer(TimerCallback callback, object? state, TimeSpan dueTime) : ITimer
+    {
+        public TimeSpan DueTime => dueTime;
+
+        /// <summary>The wait is over.</summary>
+        public void Fire() => callback(state);
+
+        public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+        public void Dispose()
+        {
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}

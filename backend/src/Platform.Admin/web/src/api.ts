@@ -1,0 +1,231 @@
+// Typed client for the admin auth API (/api/admin/*). Small and hand-written for Phase 1's three endpoints; when the
+// API grows, a generated client from the OpenAPI document (served in Development) can replace it. Cookies ride along
+// (same-origin): the opaque session is an HttpOnly __Host- cookie the browser sends; the CSRF token is a readable
+// __Host- cookie this echoes in a header on mutating calls, matched against the session server-side.
+
+export interface AdminUser {
+  username: string
+  displayName: string
+  isSuperadmin: boolean
+}
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string; status: number }
+
+const CSRF_COOKIE = '__Host-admin_csrf'
+const CSRF_HEADER = 'X-CSRF-Token'
+
+function readCsrf(): string {
+  const prefix = `${CSRF_COOKIE}=`
+  for (const part of document.cookie.split('; ')) {
+    if (part.startsWith(prefix)) {
+      return decodeURIComponent(part.slice(prefix.length))
+    }
+  }
+  return ''
+}
+
+async function errorCode(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: unknown }
+    return typeof body.error === 'string' ? body.error : 'error'
+  } catch {
+    return 'error'
+  }
+}
+
+async function readUser(res: Response): Promise<AdminUser> {
+  const body = (await res.json()) as { user: AdminUser }
+  return body.user
+}
+
+export async function me(): Promise<Result<AdminUser>> {
+  const res = await fetch('/api/admin/me', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: await readUser(res) } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function login(username: string, password: string, totp: string): Promise<Result<AdminUser>> {
+  const res = await fetch('/api/admin/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ username, password, totp }),
+  })
+  return res.ok ? { ok: true, value: await readUser(res) } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await fetch('/api/admin/logout', {
+      method: 'POST',
+      headers: { [CSRF_HEADER]: readCsrf(), Accept: 'application/json' },
+    })
+  } catch {
+    /* network error on logout: the client forgets the session either way */
+  }
+}
+
+export async function buildRevision(): Promise<string> {
+  try {
+    const res = await fetch('/health/version', { headers: { Accept: 'application/json' } })
+    if (!res.ok) {
+      return 'unknown'
+    }
+
+    const body = (await res.json()) as { revision: string }
+    return body.revision
+  } catch {
+    return 'unknown'
+  }
+}
+
+export interface AdminPlayer {
+  id: number
+  username: string
+  displayName: string
+  kind: number
+  label: number | null
+  effectiveLabel: number
+  status: number
+  isTestAccount: boolean
+  createdAt: string
+  balance: number
+}
+
+export interface PlayersPage {
+  items: AdminPlayer[]
+  total: number
+}
+
+export interface PlayerQuery {
+  search?: string
+  kind?: number
+  label?: number
+  status?: number
+  page: number
+  size: number
+}
+
+export async function listPlayers(query: PlayerQuery): Promise<Result<PlayersPage>> {
+  const params = new URLSearchParams()
+  if (query.search) params.set('search', query.search)
+  if (query.kind != null) params.set('kind', String(query.kind))
+  if (query.label != null) params.set('label', String(query.label))
+  if (query.status != null) params.set('status', String(query.status))
+  params.set('page', String(query.page))
+  params.set('size', String(query.size))
+
+  const res = await fetch(`/api/admin/players?${params.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as PlayersPage } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setPlayerLabel(id: number, label: number | null): Promise<Result<null>> {
+  const res = await fetch(`/api/admin/players/${id}/label`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ label }),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export interface AdminGame {
+  id: number
+  open: boolean
+  changedAt: string
+  changedBy: string
+  note: string | null
+  tableHosted: boolean
+  driven: boolean
+}
+
+export async function listGames(): Promise<Result<AdminGame[]>> {
+  const res = await fetch('/api/admin/games', { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { items: AdminGame[] }).items }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setGameSwitch(id: number, open: boolean, note: string | null): Promise<Result<null>> {
+  const res = await fetch(`/api/admin/games/${id}/switch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ open, note }),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Set-result (chỉnh cầu, level 2): the dice the game's next round will be forced to. Tài Xỉu (gid 100) only for now.
+export interface GameResult {
+  die1: number
+  die2: number
+  die3: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getGameResult(id: number): Promise<Result<GameResult | null>> {
+  const res = await fetch(`/api/admin/games/${id}/result`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: GameResult | null }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setGameResult(id: number, die1: number, die2: number, die3: number, note: string | null): Promise<Result<GameResult>> {
+  const res = await fetch(`/api/admin/games/${id}/result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ die1, die2, die3, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: GameResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearGameResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The live table the chỉnh-cầu page shows (built server-side by the read-only V040 gate). side: 1 Tài, 2 Xỉu.
+// round.status: 1 open · 2 closed · 3 settled · 4 voided · 5 frozen.
+// round totals (taiStake/taiPlayers/…) are the WHOLE round (every player). bettors is the LIST: only real players
+// (kind 1) and marketing-labelled accounts (effLabel 4) — bots and the crowd are hidden. pnl is lifetime net (can be
+// negative); ip is the last-login IP (null when the account has never logged in).
+export interface GameTable {
+  round: {
+    sid: number
+    status: number
+    opensAt: string
+    closesAt: string
+    die1: number | null
+    die2: number | null
+    die3: number | null
+    taiStake: number
+    taiPlayers: number
+    xiuStake: number
+    xiuPlayers: number
+  } | null
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    side: number
+    stake: number
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ sid: number; die1: number; die2: number; die3: number }>
+  pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
+}
+
+export async function getGameTable(id: number): Promise<Result<GameTable>> {
+  const res = await fetch(`/api/admin/games/${id}/table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as GameTable } : { ok: false, error: await errorCode(res), status: res.status }
+}

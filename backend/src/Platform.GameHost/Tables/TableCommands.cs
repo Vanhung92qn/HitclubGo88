@@ -1,0 +1,62 @@
+using System.Collections.Frozen;
+using Platform.GameHost.Realtime;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Tables;
+
+/// <summary>
+/// The room commands a table of a game takes, as its sockets' loops must treat them (docs/THIET-KE-P6.md §5.9): the
+/// frame's own and the game's. Built once a game; a room frame is routed socket → binding → table → game → cmd, so two
+/// games may give one number two meanings.
+/// </summary>
+internal static class TableCommands
+{
+    /// <summary>"Ready" and the owner's "start" (the same command): 3 at once, then one a second, per player.</summary>
+    public static readonly RequestBudget ReadyBudget = new("table.ready", Burst: 3, TimeSpan.FromSeconds(1), PerPlayer: true);
+
+    /// <summary>A move of a game: 4 at once, then two a second, per player. Over it a frame is a flood, not a move.</summary>
+    public static readonly RequestBudget MoveBudget = new("table.move", Burst: 4, TimeSpan.FromMilliseconds(500), PerPlayer: true);
+
+    /// <summary>
+    /// A chat line: three at once, then one every two seconds, per player (docs/THIET-KE-P6.md §5.13). Over it a line is
+    /// dropped and counted: the player's own box shows nothing until a line comes back, so nothing is owed an answer.
+    /// </summary>
+    public static readonly RequestBudget ChatBudget = new("table.chat", Burst: 3, TimeSpan.FromSeconds(2), PerPlayer: true);
+
+    /// <summary>
+    /// "Báo quây": only the limit of a flood. The TABLE answers every report that reaches it and records one a minute a
+    /// player (<see cref="TablePolicy.ReportEvery"/>) — a budget of one a minute here would leave the second press
+    /// without the words the client waits to show.
+    /// </summary>
+    public static readonly RequestBudget ReportBudget = new("table.report", Burst: 2, TimeSpan.FromSeconds(5), PerPlayer: true);
+
+    /// <summary>The room commands no game may claim: ready / start, chat, report.</summary>
+    private static readonly long[] Own = [TableWire.Ready, TableWire.Chat, TableWire.Report];
+
+    /// <summary>
+    /// The table of <paramref name="game"/>. "Ready" and every command of the game are <see cref="QueueClass.Ordered"/>:
+    /// a move dropped because a socket's work queue was busy is a turn lost, and money with it. A chat line and a report
+    /// are <see cref="QueueClass.Droppable"/>: nothing of a round hangs on either.
+    /// </summary>
+    public static RoomCommandTable For(ITableGame game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        if (Own.FirstOrDefault(game.RoomCommands.Contains) is var claimed and not 0)
+        {
+            throw new InvalidOperationException($"Game {game.GameId} claims room command {claimed}, which is the frame's own.");
+        }
+
+        var commands = new Dictionary<long, RoomCommand>
+        {
+            [TableWire.Ready] = new(TableWire.Ready, QueueClass.Ordered, ReadyBudget),
+            [TableWire.Chat] = new(TableWire.Chat, QueueClass.Droppable, ChatBudget),
+            [TableWire.Report] = new(TableWire.Report, QueueClass.Droppable, ReportBudget),
+        };
+        foreach (var command in game.RoomCommands)
+        {
+            commands[command] = new RoomCommand(command, QueueClass.Ordered, MoveBudget);
+        }
+
+        return new RoomCommandTable(game.GameId, commands.ToFrozenDictionary());
+    }
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Bầu Cua's rules (the classic three-dice six-animal game; client bundles baucualocthu gid 16 and baucua gid 12), pure:
+       no I/O, no clock, no randomness of their own (CLAUDE.md §8). The random source is injected; money draws use
+       RandomNumberGenerator. Only Platform.Core: enforced by Platform.Architecture.Tests. Design: docs/THIET-KE-BAU-CUA.md,
+       wire contract: docs/HOP-DONG-BAU-CUA.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

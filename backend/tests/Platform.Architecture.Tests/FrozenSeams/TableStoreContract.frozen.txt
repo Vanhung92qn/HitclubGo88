@@ -1,0 +1,162 @@
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9). SEAM 1 - the store's contract: the slots, the seat registry, the money of a round.
+// The code of backend/src/Platform.Infrastructure/Tables/TableStoreContract.cs without its comments.
+// Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
+// lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
+using System.Collections.Immutable;
+using Platform.Core.Ledger;
+namespace Platform.Infrastructure.Tables;
+public abstract record StoreAnswer<T>
+{
+    public sealed record Done(T Value) : StoreAnswer<T>;
+    public sealed record Unavailable : StoreAnswer<T>;
+}
+public abstract record MoneyOutcome<TDone, TRefusal>
+{
+    public sealed record Applied(TDone Value, bool Replayed, long TransactionId) : MoneyOutcome<TDone, TRefusal>;
+    public sealed record Refused(TRefusal Why) : MoneyOutcome<TDone, TRefusal>;
+    public sealed record Invalid(string Detail) : MoneyOutcome<TDone, TRefusal>;
+    public sealed record Unknown(UnknownOutcomeCause Cause) : MoneyOutcome<TDone, TRefusal>;
+    public sealed record Unavailable : MoneyOutcome<TDone, TRefusal>;
+    public sealed record Conflict(long AppliedTransactionId) : MoneyOutcome<TDone, TRefusal>;
+}
+public enum CardRoundStatus : short
+{
+    Playing = 1,
+    Settled = 2,
+    Voided = 3,
+    Quarantined = 4,
+}
+public enum VoidReason : short
+{
+    HostDied = 1,
+    RetireLimit = 2,
+    TableFault = 3,
+    Stop = 4,
+    Operator = 5,
+    NotDealt = 6,
+}
+public enum SlotState : short
+{
+    Stopped = 0,
+    Serving = 1,
+    Retiring = 2,
+}
+public sealed record SlotClaim(int Slot, long Epoch, Guid Incarnation);
+public sealed record SlotRow(int Slot, SlotState State, long Epoch, bool Held, bool Swept, TimeSpan HeartbeatAge, int OpenTables);
+public readonly record struct GameSwitch(int GameId, bool Open);
+public sealed record TableServing(ImmutableArray<SlotRow> Slots, ImmutableArray<GameSwitch> Games);
+public sealed record SlotClaimed(SlotClaim Claim, SlotState State);
+public abstract record SlotBeat
+{
+    public sealed record Alive(SlotState State, TimeSpan? RetireIn, ImmutableArray<long> TablesToClose) : SlotBeat;
+    public sealed record Fenced : SlotBeat;
+}
+public sealed record SweepNotices(string RoundVoided, string RoundQuarantined, string TableClosed);
+public sealed record SlotSweep(int TablesClosed, int RoundsVoided, int RoundsQuarantined, int SeatsEnded, int LiveRoundsLeft);
+public sealed record DoubtSweep(int RoundsVoided, int RoundsQuarantined, int RoundsLeft);
+public interface ITableSlots
+{
+    Task<StoreAnswer<SlotClaimed>> ClaimAsync(int slot, Guid incarnation, CancellationToken cancellationToken);
+    Task<StoreAnswer<SlotSweep>> SweepEarlierEpochsAsync(int slot, long epoch, SweepNotices notices, CancellationToken cancellationToken);
+    Task<StoreAnswer<DoubtSweep>> SweepRoundsInDoubtAsync(TimeSpan closedFor, string voidedNotice, string quarantinedNotice, CancellationToken cancellationToken);
+    Task<StoreAnswer<bool>> MarkSweptAsync(int slot, long epoch, CancellationToken cancellationToken);
+    Task<StoreAnswer<SlotBeat>> BeatAsync(SlotClaim claim, CancellationToken cancellationToken);
+    Task<StoreAnswer<bool>> MarkStoppedAsync(SlotClaim claim, CancellationToken cancellationToken);
+    Task<StoreAnswer<bool>> ReleaseAsync(SlotClaim claim, CancellationToken cancellationToken);
+    Task<StoreAnswer<TableServing>> ReadServingAsync(CancellationToken cancellationToken);
+}
+public readonly record struct SeatKey(long TableId, int Seat, long PlayerId);
+public abstract record TableOpening
+{
+    public sealed record Opened(long TableId) : TableOpening;
+    public sealed record Fenced : TableOpening;
+    public sealed record Unavailable : TableOpening;
+    public sealed record Unknown : TableOpening;
+}
+public abstract record Seating
+{
+    public sealed record Seated(long SeatRowId) : Seating;
+    public sealed record SeatedElsewhere : Seating;
+    public sealed record PlaceTaken : Seating;
+    public sealed record TableNotOpen : Seating;
+    public sealed record Unavailable : Seating;
+    public sealed record Unknown : Seating;
+}
+public sealed record SeatRow(long Id, SeatKey Key, int GameId, long Stake, int Seats, int Slot, long TableEpoch);
+public readonly record struct PlayerNotice(long Id, string Body);
+public sealed record PlayerStanding(PlayerBalances Balances, long TableStack, SeatRow? Seat, ImmutableArray<PlayerNotice> Notices);
+public readonly record struct PoolCount(long Stake, int Seats, int Seated);
+public sealed record TableReport(long TableId, long? RoundId, long ReporterId, ImmutableArray<SeatKey> Seated);
+public interface ISeatRegistry
+{
+    Task<TableOpening> OpenTableAsync(SlotClaim claim, int gameId, long stake, int seats, CancellationToken cancellationToken);
+    Task<Seating> SeatAsync(SlotClaim claim, SeatKey seat, CancellationToken cancellationToken);
+    Task<StoreAnswer<bool>> EndSeatAsync(long seatRowId, CancellationToken cancellationToken);
+    Task<StoreAnswer<bool>> CloseTableAsync(long tableId, CancellationToken cancellationToken);
+    Task<StoreAnswer<long>> RecordReportAsync(TableReport report, CancellationToken cancellationToken);
+    Task<StoreAnswer<PlayerStanding>> ReadStandingAsync(long playerId, CancellationToken cancellationToken);
+    Task<StoreAnswer<int>> MarkNoticesShownAsync(ImmutableArray<long> noticeIds, CancellationToken cancellationToken);
+    Task<StoreAnswer<ImmutableArray<PoolCount>>> ReadPoolsAsync(int gameId, CancellationToken cancellationToken);
+}
+public readonly record struct RoundIdBlock(long First, int Count);
+public readonly record struct HeldSeat(int Seat, long PlayerId, long LoginId);
+public sealed record HoldRequest(
+    SlotClaim Host,
+    long RoundId,
+    long TableId,
+    int GameId,
+    long Stake,
+    long Hold,
+    int RakeBasisPoints,
+    int RulesVersion,
+    string Parameters,
+    ImmutableArray<HeldSeat> Seats);
+public readonly record struct SeatFunds(int Seat, long PlayerId, long Balance);
+public sealed record HeldRound(ImmutableArray<SeatFunds> Seats);
+public enum SeatHoldFault
+{
+    CannotCover = 1,
+    StrandedStack = 2,
+    NoOpenSeat = 3,
+    LoginNotLive = 4,
+}
+public readonly record struct SeatHoldRefusal(int Seat, SeatHoldFault Fault);
+public abstract record HoldRefusal
+{
+    public sealed record GameClosed : HoldRefusal;
+    public sealed record TableNotOpen : HoldRefusal;
+    public sealed record Seats(ImmutableArray<SeatHoldRefusal> Refused, ImmutableArray<SeatFunds> Funds) : HoldRefusal;
+}
+public readonly record struct SeatSettlement(int Seat, long Net, long Rake, int Turns, int MachineTurns);
+public sealed record SettleRequest(
+    SlotClaim Host,
+    long RoundId,
+    ImmutableArray<SeatSettlement> Seats,
+    long Collected,
+    long Rake,
+    short RecordFormat,
+    ReadOnlyMemory<byte> Record);
+public readonly record struct SettledSeat(int Seat, long PlayerId, long Net, long Rake, long BalanceAfter);
+public sealed record SettledRound(ImmutableArray<SettledSeat> Seats);
+public enum SettleRefusal
+{
+    Fenced = 1,
+    RoundVoided = 2,
+    RoundQuarantined = 3,
+    NoSuchRound = 4,
+}
+public sealed record VoidedRound(ImmutableArray<SeatFunds> Seats);
+public enum VoidRefusal
+{
+    RoundSettled = 1,
+    RoundQuarantined = 2,
+    NoSuchRound = 3,
+}
+public interface ITableMoney
+{
+    Task<StoreAnswer<RoundIdBlock>> DrawRoundIdsAsync(int count, CancellationToken cancellationToken);
+    Task<MoneyOutcome<HeldRound, HoldRefusal>> HoldAsync(HoldRequest request, CancellationToken cancellationToken);
+    Task<MoneyOutcome<SettledRound, SettleRefusal>> SettleAsync(SettleRequest request, CancellationToken cancellationToken);
+    Task<MoneyOutcome<VoidedRound, VoidRefusal>> VoidAsync(long roundId, VoidReason reason, string notice, CancellationToken cancellationToken);
+    Task<StoreAnswer<CardRoundStatus>> QuarantineAsync(long roundId, string notice, CancellationToken cancellationToken);
+}

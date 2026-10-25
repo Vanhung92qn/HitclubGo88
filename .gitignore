@@ -1,0 +1,19 @@
+# The Cocos client is a SEPARATE repository — never track it from here.
+/Client/
+
+# .NET build output
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+
+# Secrets never live in the repository; only .env.example does.
+.env
+!.env.example
+*.pem
+*.key
+
+# Tooling
+node_modules/
+__pycache__/

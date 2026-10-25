@@ -1,0 +1,200 @@
+using System.Net;
+
+namespace Platform.Core.Identity;
+
+/// <summary>
+/// Sign-up, sign-in and the credentials of a login. Every outcome a player can cause (a taken name, a wrong password,
+/// an ended session) is a value — <see cref="IdentityResult{T}"/> — never an exception.
+/// </summary>
+public interface IIdentityService
+{
+    /// <summary>Creates the player, its ledger accounts and the sign-up grant in one transaction, then signs it in.</summary>
+    Task<IdentityResult<SignedIn>> SignUpAsync(SignupRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Creates a bot player — <c>kind = 2</c>, the explicit bot label — with its ledger accounts, a sign-up grant and a
+    /// login, out of the referral tree and with no password sign-in. Returns the new player's id.
+    /// </summary>
+    Task<IdentityResult<long>> ProvisionBotAsync(string username, string displayName, CancellationToken cancellationToken);
+
+    Task<IdentityResult<SignedIn>> SignInAsync(string username, string password, ClientInfo client, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <c>loginToken</c>: a page load or a tab coming back. Exchanges the refresh token for a new one (rotation) and
+    /// issues fresh credentials of the SAME login, whose WebSocket handle does not change.
+    /// </summary>
+    Task<IdentityResult<SignedIn>> ResumeAsync(string refreshToken, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <c>refreshToken</c>: a new access token for a live login. Does NOT rotate the refresh token — the client keeps
+    /// the one it has (GameHTTPNetwork.ts:353-361).
+    /// </summary>
+    Task<IdentityResult<string>> RefreshAccessTokenAsync(string refreshToken, CancellationToken cancellationToken);
+
+    /// <summary>Ends the login that either credential belongs to; every token of it stops working at once.</summary>
+    Task SignOutAsync(string? refreshToken, string? accessToken, CancellationToken cancellationToken);
+
+    /// <summary>Whether a username could be registered (<c>checkUserByUsernameOnWeb</c>).</summary>
+    Task<IdentityResult<bool>> CheckUsernameAsync(string username, CancellationToken cancellationToken);
+
+    /// <summary>The session of an access token, or null if it is unknown, expired, or its login or player ended.</summary>
+    Task<Session?> AuthenticateAccessTokenAsync(string accessToken, CancellationToken cancellationToken);
+
+    /// <summary>The session of the signature a WebSocket presents in its LogIn frame, or null.</summary>
+    Task<Session?> AuthenticateSocketAsync(string signature, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Why the login of a socket signature is not live — asked after <see cref="AuthenticateSocketAsync"/> refused it, so
+    /// the LogIn answer can say it (docs/THIET-KE-P4.md §4.5.2). <see cref="LoginEnd.None"/> if it lives (again).
+    /// </summary>
+    Task<LoginEnd> WhyLoginEndedAsync(string signature, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// How each of these logins stands now, by id — <see cref="LoginEnd.Unknown"/> for one that no longer exists (deleted
+    /// long after it ended) or that ended for a reason this build does not know: the game host's sweep and kicks
+    /// (§4.5.3-4.5.4). At most <see cref="LoginPolicy.CheckBatch"/> ids a call.
+    /// </summary>
+    Task<IReadOnlyDictionary<long, LoginEnd>> CheckLoginsAsync(IReadOnlyCollection<long> loginIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records that these logins are in use now — a socket logged in is use (docs/THIET-KE-P4.md §4.5.2), so a player at a
+    /// table never goes idle — at most once per <see cref="LoginPolicy.UseRecordedEvery"/> each, and only while each lives
+    /// (an ended login never comes back). At most <see cref="LoginPolicy.CheckBatch"/> ids. Returns how many were recorded.
+    /// </summary>
+    Task<int> TouchLoginsAsync(IReadOnlyCollection<long> loginIds, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A new access token for <paramref name="loginId"/>, issued in the one statement that finds the login live, the login
+    /// recorded in use; null, nothing written, once it no longer lives. For a game host's socket, authenticated on that
+    /// login, renewing its own token (Sicbo's <c>exTkn</c>, owner 2026-10-13); on no HTTP surface. The token dies with its
+    /// login all the same: every access token is checked against it.
+    /// </summary>
+    Task<string?> IssueAccessTokenAsync(long loginId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether a WebSocket URL's handle (wsToken) names a login, live or ended: admission before the upgrade, not a login
+    /// (docs/THIET-KE-P4.md §4.5.6). An ended login's socket opens and its LogIn says why — refused with a 401, the
+    /// client learnt nothing and tried again every 10 s for 17 minutes (C10).
+    /// </summary>
+    Task<bool> IsKnownHandleAsync(string handle, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Why a login is not live (docs/THIET-KE-P4.md §4.5.2), decided in ONE place for every path (§4.5.5). When several hold,
+/// the lock tells, then the revocation, then the age. 1 to 3 are the revocation codes stored in identity.login; a new one
+/// takes the next number from 8 up — never 0 nor a computed end's — and a build that does not store it reads it as
+/// <see cref="Unknown"/> (docs/THIET-KE-P4.md §4.4).
+/// </summary>
+public enum LoginEnd : short
+{
+    /// <summary>Live.</summary>
+    None = 0,
+
+    /// <summary>Revoked: the player signed out (in this browser or another).</summary>
+    SignedOut = 1,
+
+    /// <summary>Revoked: a refresh token exchanged earlier came back after the grace period — a copy is in other hands.</summary>
+    RefreshTokenReplayed = 2,
+
+    /// <summary>Revoked: a newer password sign-in of the same player took its place (one live login per player).</summary>
+    Replaced = 3,
+
+    /// <summary>The player is locked.</summary>
+    Locked = 4,
+
+    /// <summary>Past its lifetime (<see cref="LoginPolicy.LoginLifetime"/>).</summary>
+    Expired = 5,
+
+    /// <summary>Unused longer than <see cref="LoginPolicy.IdleLimit"/>.</summary>
+    Idle = 6,
+
+    /// <summary>
+    /// No such login — an unknown credential, or a login deleted long after it ended — or one that ended for a reason this
+    /// build does not know (a revocation code a newer release stores; docs/THIET-KE-P4.md §4.4).
+    /// </summary>
+    Unknown = 7,
+}
+
+/// <summary>Lifetimes of a login and its credentials. Contract and reasons: docs/HOP-DONG-DANG-NHAP.md.</summary>
+public static class LoginPolicy
+{
+    /// <summary>An expired access token is answered with <c>status: 500</c>, on which the client refreshes it.</summary>
+    public static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromMinutes(15);
+
+    /// <summary>A login ends this long after the password sign-in, however active it is.</summary>
+    public static readonly TimeSpan LoginLifetime = TimeSpan.FromDays(30);
+
+    /// <summary>A login also ends after this long without a page load, a tab return or a refresh.</summary>
+    public static readonly TimeSpan IdleLimit = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// A refresh token exchanged again within this window is a second tab loading at the same moment (they share one
+    /// storage); later, it is a stolen token being replayed, and the whole login is revoked.
+    /// </summary>
+    public static readonly TimeSpan RefreshTokenReuseGrace = TimeSpan.FromSeconds(60);
+
+    /// <summary>Sign-in attempts per account that did not give its password before it is refused for the rest of <see cref="ThrottleWindow"/>.</summary>
+    public const int FailedSignInsAllowed = 10;
+
+    public static readonly TimeSpan ThrottleWindow = TimeSpan.FromMinutes(15);
+
+    /// <summary>Logins checked in one query (<see cref="IIdentityService.CheckLoginsAsync"/>): one primary-key lookup each.</summary>
+    public const int CheckBatch = 1000;
+
+    /// <summary>A login in use by a socket has its last use recorded this often at most (<see cref="IIdentityService.TouchLoginsAsync"/>).</summary>
+    public static readonly TimeSpan UseRecordedEvery = TimeSpan.FromHours(1);
+}
+
+/// <summary>What the client tells about itself when it signs in; stored with the login, for support and security.</summary>
+public sealed record ClientInfo(string? DeviceId, short? PlatformId, IPAddress? Ip, string? UserAgent);
+
+public sealed record SignupRequest(string Username, string Password, string DisplayName, string? InviteCode, ClientInfo Client);
+
+/// <summary>The four credentials of a login reply, as the client stores them (LoginPopup.ts:436-451).</summary>
+public sealed record LoginTokens(string AccessToken, string RefreshToken, string Signature, string WsToken);
+
+public sealed record SignedIn(long PlayerId, string Username, string DisplayName, LoginTokens Tokens);
+
+/// <summary>An authenticated caller: the player, and the login its credential belongs to.</summary>
+public sealed record Session(long PlayerId, long LoginId, string Username, string DisplayName);
+
+public enum IdentityFailure
+{
+    InvalidUsername,
+    InvalidDisplayName,
+    DisplayNameSameAsUsername,
+    InvalidPassword,
+    UsernameTaken,
+    DisplayNameTaken,
+    WrongCredentials,
+    Locked,
+    Throttled,
+    SessionEnded,
+    Busy,
+}
+
+/// <param name="Message">Shown to the player as is.</param>
+public sealed record IdentityError(IdentityFailure Failure, string Message);
+
+/// <summary>A value, or the error a player is shown. Built by <see cref="IdentityResult"/>.</summary>
+public sealed record IdentityResult<T>
+{
+    internal IdentityResult(T? value, IdentityError? error)
+    {
+        Value = value;
+        Error = error;
+    }
+
+    public T? Value { get; }
+
+    public IdentityError? Error { get; }
+
+    public bool Succeeded => Error is null;
+}
+
+public static class IdentityResult
+{
+    public static IdentityResult<T> Ok<T>(T value) => new(value, null);
+
+    public static IdentityResult<T> Fail<T>(IdentityFailure failure, string message) => new(default, new IdentityError(failure, message));
+}

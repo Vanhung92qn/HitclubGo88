@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tài Xỉu's rules, pure: no I/O, no clock, no randomness of its own (CLAUDE.md §8). The dice source is injected; the
+       one used for money draws with RandomNumberGenerator. Only Platform.Core: enforced by Platform.Architecture.Tests.
+       Design: docs/THIET-KE-P5.md §4.1. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

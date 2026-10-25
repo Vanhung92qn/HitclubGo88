@@ -1,0 +1,310 @@
+using System.Collections.Immutable;
+using System.Text.Json.Nodes;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Tables;
+
+// SEAM 2 of the card-table frame (docs/THIET-KE-P6.md §5.1; frozen at P6.0c, REVISION 2 of 2026-10-10 by the lead's
+// decision — its point 8: a finished round says its rake's base): everything a GAME implements. Nothing here
+// knows a card, a turn or a trick, and nothing a game implements knows a socket, the ledger or the database: the frame
+// owns seats, the table's owner, readiness, the start, the hold, the clocks, bindings, resumes, leaving, the settlement
+// and the lobby; a game brings its deal, its own room commands, its frames, its snapshot of a seat and its result.
+//
+// The money model is hold-per-round: at the deal each seat dealt in has HoldFor(...) taken from its main balance; the
+// round's end gives each seat a net of either sign, never below −hold, and between two rounds nothing is held.
+//
+// Changing a signature of this file turns Platform.Architecture.Tests red (FrozenSeamsTests): it goes through the lead.
+
+/// <summary>A game the card tables can host. One instance serves every table of the game on the host; it holds no round.</summary>
+internal interface ITableGame
+{
+    /// <summary>The client's <c>gid</c>.</summary>
+    int GameId { get; }
+
+    TableRules Rules { get; }
+
+    /// <summary>
+    /// The room commands (<c>cmd</c> of <c>[5, "Simms", rid, {cmd, …}]</c>) the game's rounds take. The frame routes a room
+    /// frame by socket → binding → table → game → cmd, so two games may use one number; it keeps 5, 102 and 106 for itself.
+    /// Each is an Ordered command (never dropped for a busy socket) spent from the player's budget for moves.
+    /// </summary>
+    IReadOnlySet<long> RoomCommands { get; }
+
+    /// <summary>
+    /// The most ONE seat can lose in a round of <paramref name="dealt"/> seats at <paramref name="stake"/>: what the frame
+    /// holds from each of them at the deal. Asked with a table's SIZE, it is the least balance the frame asks of a player
+    /// before seating it there. Pure. Above 0, at least the stake, at most 2^53 − 1.
+    /// </summary>
+    long HoldFor(long stake, int dealt);
+
+    /// <summary>
+    /// What the round to be dealt from <paramref name="request"/> is told, as the text of a JSON object (Tiến Lên:
+    /// <c>{"opening":true}</c>) — the same text for the same request. Pure, and draws NOTHING: the frame stores it with
+    /// the round in the transaction of the hold, which commits before a card exists. A replay of the round's record reads
+    /// it back.
+    /// </summary>
+    string ParametersOf(DealRequest request);
+
+    /// <summary>
+    /// Deals. Called once the hold of every seat of <paramref name="request"/> has COMMITTED, never before; every random
+    /// choice of the round comes from <paramref name="random"/> and from nowhere else.
+    /// </summary>
+    ITableRound Deal(DealRequest request, IRandomSource random);
+}
+
+/// <summary>What a game states about its tables. Data: the frame reads it, the lobby lists from it.</summary>
+/// <param name="TableSizes">The seat counts a table may have (the client's <c>Mu</c>): Tiến Lên 2 and 4.</param>
+/// <param name="Stakes">The stakes served, ascending.</param>
+/// <param name="MinimumPlayers">A round is dealt to this many seats or more.</param>
+/// <param name="RulesVersion">Stored with every round: its record is replayed under the rules it was played under.</param>
+/// <param name="RakeBasisPoints">Stored with every round. The game itself computes the rake of a result.</param>
+/// <param name="ResultDisplay">
+/// How long the CLIENT shows a result: told to it in every table snapshot (<c>tfeg</c>), so it is known before any round.
+/// How long the table waits before its next deal is each result's own <see cref="RoundEnd.ResultPhase"/>.
+/// </param>
+internal sealed record TableRules(
+    ImmutableArray<int> TableSizes,
+    ImmutableArray<long> Stakes,
+    int MinimumPlayers,
+    StartPolicy Start,
+    int RulesVersion,
+    int RakeBasisPoints,
+    TimeSpan ResultDisplay);
+
+/// <summary>Who starts a round at a table of the game.</summary>
+internal enum StartPolicy
+{
+    /// <summary>The table's owner, once another seat is ready: Tiến Lên, Sâm (the owner's "start" is the ready command).</summary>
+    OwnerStarts = 1,
+}
+
+/// <summary>A seat dealt in, and the player in it — who stays in it until the round has ended.</summary>
+/// <param name="Seat">From 0; ascending seats are the order the frame seated them in.</param>
+internal readonly record struct DealtSeat(int Seat, long PlayerId);
+
+/// <summary>What the frame hands a game at a deal.</summary>
+/// <param name="Seats">The seats dealt in, ascending: at least <see cref="TableRules.MinimumPlayers"/>.</param>
+/// <param name="Memory">
+/// What the game returned with its previous round at this table (<see cref="RoundEnd.Memory"/>); null at the table's
+/// first deal. Opaque to the frame. Tiến Lên keeps "a round was dealt here".
+/// </param>
+internal sealed record DealRequest(ImmutableArray<DealtSeat> Seats, long Stake, object? Memory);
+
+/// <summary>
+/// Where a round's chance comes from. The frame owns the one implementation that serves players — the operating system's
+/// cryptographic generator, with nothing in it that could choose a result (CLAUDE.md rule 15); tests inject their own.
+/// </summary>
+internal interface IRandomSource
+{
+    /// <summary>A whole number from 0 up to, not including, <paramref name="exclusiveUpperBound"/>, each equally likely.</summary>
+    int NextBelow(int exclusiveUpperBound);
+}
+
+/// <summary>
+/// ONE round in progress — an immutable VALUE: a step returns the round that follows it and never changes the round it
+/// was asked of; the table swaps to the new one only when the whole step succeeded (its frames queued), so a step that
+/// throws or is abandoned leaves the round as it was.
+/// </summary>
+/// <remarks>
+/// <see cref="Begin"/>, <see cref="Handle"/> and <see cref="Elapsed"/> are TOTAL: for any seat, command, body and moment
+/// they return a step — a wrong body, a wrong turn, an unknown command, a round already over are refusals, never
+/// exceptions. A player's input can therefore never end a round. (An exception that still escapes
+/// <see cref="Handle"/> is a failure of that ONE command; one that escapes <see cref="Begin"/> or <see cref="Elapsed"/>,
+/// which no player's input reaches, closes the table.) The frame only passes commands of seats that were dealt in, from
+/// the seat's current binding.
+/// </remarks>
+internal interface ITableRound
+{
+    /// <summary>What to tell first, once, right after the deal: each seat its hand, and the first clock. It may be over at once (an instant win).</summary>
+    RoundStep Begin();
+
+    /// <summary>
+    /// A room command of the game from a seat that was dealt in. <paramref name="body"/> is the client's object as it came,
+    /// <c>cmd</c> included: read every value of it as hostile.
+    /// </summary>
+    RoundStep Handle(int seat, long command, JsonObject body);
+
+    /// <summary>
+    /// The clock the round last asked for ran out. The round does what its rules do then — a default move for the seat,
+    /// marked as the machine's (<see cref="RoundStep.Moved.MachineMoveFor"/>). A token that is not the round's current
+    /// one changes nothing (<see cref="RoundStep.Unchanged"/>).
+    /// </summary>
+    /// <remarks>
+    /// The frame calls it with the round's CURRENT token only (a deadline that is no longer the round's is the frame's
+    /// to drop), and the clock that ran out is CONSUMED: nothing runs any more. The step it answers is therefore a
+    /// <see cref="RoundStep.Moved"/> that asks for a new clock (<see cref="ClockRequest.For"/>) or ends the round
+    /// (<see cref="RoundStep.Moved.Finished"/>) — never <see cref="ClockRequest.Keep"/>, and never anything but a
+    /// <see cref="RoundStep.Moved"/>. Anything else is a round nothing would ever end: the frame closes the table on it
+    /// and the round is voided.
+    /// </remarks>
+    RoundStep Elapsed(ClockToken token);
+
+    /// <summary>
+    /// Whether <paramref name="seat"/> may leave the table now. Tiến Lên: never while the seat is dealt in. A seat that
+    /// may not leave keeps its place to the round's end, absent or not, and the machine plays its turns.
+    /// </summary>
+    bool MayLeave(int seat);
+
+    /// <summary>
+    /// The snapshot for ONE seat that was dealt in and comes back to the round: the table as the frame draws it, plus
+    /// what that seat alone may see — its own cards — and what anybody may. NOT total: only for a seat of the deal.
+    /// </summary>
+    /// <param name="table">The table's plain snapshot as the frame would send it, its phase "playing".</param>
+    /// <param name="clockLeft">What is left of the clock the round last asked for; zero when none runs.</param>
+    SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft);
+}
+
+/// <summary>What became of one call into a round.</summary>
+internal abstract record RoundStep
+{
+    /// <summary>
+    /// Refused: NOTHING changed and the round goes on as it was. <paramref name="Words"/> go to the sender alone (cmd 1);
+    /// nobody else learns that it tried.
+    /// </summary>
+    public sealed record Refused(string Words) : RoundStep;
+
+    /// <summary>Nothing changed and nothing is said: a clock token that is no longer the round's.</summary>
+    public sealed record Unchanged : RoundStep;
+
+    /// <summary>The round moved on.</summary>
+    /// <param name="Next">The round after this step.</param>
+    /// <param name="Tell">
+    /// ALL the round has to say about the step, in order: nothing else of a round ever reaches a socket. Empty for the
+    /// step that ends the round: its result is told by <see cref="RoundEnd.Result"/>, after the settlement.
+    /// </param>
+    /// <param name="Clock">What becomes of the round's clock.</param>
+    /// <param name="MachineMoveFor">The seat the round made its default move for, when the step is one; the frame counts them and removes a seat that never played a turn itself.</param>
+    /// <param name="Finished">Set: the round is over. <paramref name="Next"/> takes no further step.</param>
+    public sealed record Moved(
+        ITableRound Next,
+        ImmutableArray<Narration> Tell,
+        ClockRequest Clock,
+        int? MachineMoveFor,
+        RoundEnd? Finished) : RoundStep;
+}
+
+/// <summary>The three ways a round may speak. The frame decides nothing about who hears what beyond these.</summary>
+internal abstract record Narration
+{
+    /// <summary>To every seat of the table and every viewer: the same frame for all.</summary>
+    public sealed record Public(TableFrame Frame) : Narration;
+
+    /// <summary>
+    /// To the socket bound to <see cref="SeatFrame.Seat"/> and to nobody else — the frame carries its own recipient, so a
+    /// hand and the seat it is sent to cannot be two things. A seat without a binding does not get it later: it resumes
+    /// through <see cref="ITableRound.ViewOf"/>.
+    /// </summary>
+    public sealed record Private(SeatFrame Frame) : Narration;
+
+    /// <summary>To everybody but <paramref name="Seat"/> — which gets its own, fuller frame beside it (a card drawn: the cards to one, the fact to the rest).</summary>
+    public sealed record AllExcept(int Seat, TableFrame Frame) : Narration;
+}
+
+/// <summary>
+/// A frame anybody at the table may read. A type deriving from it has NO member that holds a hand, and none that holds a
+/// seat's view of the round (Platform.Architecture.Tests).
+/// </summary>
+internal abstract record TableFrame
+{
+    /// <summary>The frame as the client reads it: built anew at each call, encoded by the frame in each codec.</summary>
+    public abstract JsonArray ToWire();
+}
+
+/// <summary>
+/// A frame for ONE seat: the only kind that may carry cards nobody else has seen. A type deriving from it is built from
+/// one seat's view of the round and from nothing wider (docs/THIET-KE-P6.md §5.4).
+/// </summary>
+internal abstract record SeatFrame
+{
+    /// <summary>The seat the frame is for: the seat whose view it was built from.</summary>
+    public abstract int Seat { get; }
+
+    public abstract JsonArray ToWire();
+}
+
+/// <summary>What a step makes of the round's clock. A round has one clock at most.</summary>
+/// <remarks>
+/// A ROUND THAT GOES ON HAS A CLOCK. The seat to act may have nobody behind it and the others may not leave: a round
+/// with no clock is a round nothing ever ends, and the table could never leave "playing" by itself. The frame checks
+/// every step for it BEFORE anything is told or changed, and takes a step that goes on without a clock as a failure:
+/// from <see cref="ITableRound.Handle"/> it is the failure of that ONE command (nothing changed; its sender reads
+/// "busy" — every time), from <see cref="ITableRound.Begin"/> or <see cref="ITableRound.Elapsed"/> it closes the table
+/// and the round is voided.
+/// </remarks>
+internal abstract record ClockRequest
+{
+    /// <summary>
+    /// The running clock runs on untouched (a command that did not end a turn). Only where a clock RUNS: never from
+    /// <see cref="ITableRound.Begin"/> (none runs yet) and never from <see cref="ITableRound.Elapsed"/> (the one that
+    /// ran out is consumed).
+    /// </summary>
+    public sealed record Keep : ClockRequest;
+
+    /// <summary>
+    /// No clock: the running one is dropped. ONLY with <see cref="RoundStep.Moved.Finished"/> — the round is over and
+    /// nothing is left to time. A step that goes on must ask for one (<see cref="For"/>) or keep the one that runs.
+    /// </summary>
+    public sealed record None : ClockRequest;
+
+    /// <summary>
+    /// A new clock in place of the running one: <see cref="ITableRound.Elapsed"/> is called with
+    /// <paramref name="Token"/> once <paramref name="After"/> has passed on the host's monotonic clock.
+    /// </summary>
+    /// <param name="Seat">
+    /// The seat the clock is for, or null for one of the whole table. The frame may let a seat's clock run LONGER — never
+    /// shorter — by what is left of the quiet it keeps after that seat's snapshot.
+    /// </param>
+    /// <param name="After">Above zero.</param>
+    public sealed record For(int? Seat, TimeSpan After, ClockToken Token) : ClockRequest;
+}
+
+/// <summary>Names one clock of a round: minted by the game, opaque to the frame.</summary>
+internal readonly record struct ClockToken(long Value);
+
+/// <summary>What a finished round did to one seat.</summary>
+/// <param name="Net">What it gives (+) or takes (−): of either sign for any seat, never below −hold.</param>
+/// <param name="RakePaid">The rake this seat pays: 0 or more. The game names the seat or seats that pay it.</param>
+internal readonly record struct SeatResult(int Seat, long Net, long RakePaid);
+
+/// <summary>A round's record: the deal, every move, which moves the machine made — written with the settlement.</summary>
+/// <param name="Format">How <paramref name="Bytes"/> are encoded; stored beside them.</param>
+internal sealed record RoundRecord(short Format, ReadOnlyMemory<byte> Bytes);
+
+/// <summary>What a seat's row of the settlement says, once it has committed.</summary>
+/// <param name="Net">As the settlement stored it: the seat's <see cref="SeatResult.Net"/>.</param>
+/// <param name="BalanceAfter">The player's main balance right after the settlement.</param>
+internal readonly record struct SeatPayout(int Seat, long Net, long BalanceAfter);
+
+/// <summary>The result of a finished round, told when its settlement has committed and not before.</summary>
+internal interface IRoundResult
+{
+    /// <summary>The frame that tells the result (Tiến Lên: 252), to everybody at the table. Pure.</summary>
+    /// <param name="settled">Every seat of the deal, as the settlement wrote it.</param>
+    TableFrame Tell(ImmutableArray<SeatPayout> settled);
+}
+
+/// <summary>A finished round.</summary>
+/// <param name="Seats">
+/// Every seat of the deal, once. Σ Net + <paramref name="Rake"/> = 0, and no Net is below −hold. A net is of either sign
+/// WHOEVER the seat is — the seat that went out first too (Tiến Lên: a winner that was chopped ends below zero).
+/// </param>
+/// <param name="Collected">
+/// THE RAKE'S BASE: what the rake was taken from, as the game computed it. It is SAID, never derived — the nets cannot
+/// say it (Tiến Lên: the bills of the end of the round, <c>RoundSettlement.Collected</c>; chop money is no part of it and
+/// pays no rake). 0 ≤ Collected ≤ (seats − 1) × hold.
+/// </param>
+/// <param name="Rake">
+/// Σ of the seats' <see cref="SeatResult.RakePaid"/>: what the house receives.
+/// 0 ≤ Rake ≤ ⌊<paramref name="Collected"/> × <see cref="TableRules.RakeBasisPoints"/> / 10,000⌋. The frame checks every
+/// line of this before the settlement is sent, and the store's brake checks them again.
+/// </param>
+/// <param name="ResultPhase">How long the table shows the result before it may deal again: at least the client's own display of it.</param>
+/// <param name="Memory">What the game wants back at this table's next deal (<see cref="DealRequest.Memory"/>).</param>
+internal sealed record RoundEnd(
+    ImmutableArray<SeatResult> Seats,
+    long Collected,
+    long Rake,
+    TimeSpan ResultPhase,
+    RoundRecord Record,
+    object? Memory,
+    IRoundResult Result);

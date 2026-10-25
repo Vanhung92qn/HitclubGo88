@@ -1,0 +1,46 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Platform.Infrastructure.Backoffice;
+
+namespace Platform.Admin;
+
+/// <summary>
+/// Shared HTTP plumbing for the admin API endpoints: the opaque session cookie (HttpOnly) and the readable CSRF cookie,
+/// both <c>__Host-</c>; the session lookup; the CSRF check (double submit, bound to the session server-side); the
+/// web-cased JSON; and a small error body carrying a code the SPA renders.
+/// </summary>
+internal static class AdminHttp
+{
+    // __Host-: the browser then requires Secure + Path=/ + no Domain — a cookie no sub-domain or http page can set.
+    public const string SessionCookie = "__Host-admin_session";
+    public const string CsrfCookie = "__Host-admin_csrf";
+    public const string CsrfHeader = "X-CSRF-Token";
+
+    /// <summary>The per-client-address rate-limit policy, registered once by AddAdminAuthEndpoints and shared by all admin endpoints.</summary>
+    public const string AddressPolicy = "admin-address";
+
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The authenticated session from the session cookie, or null (missing, expired or revoked).</summary>
+    public static Task<AdminSession?> SessionAsync(HttpContext http, BackofficeAuth auth, CancellationToken cancellationToken) =>
+        auth.AuthenticateAsync(http.Request.Cookies[SessionCookie], cancellationToken);
+
+    /// <summary>Whether the submitted CSRF header matches the token bound to the session.</summary>
+    public static bool CsrfOk(HttpContext http, AdminSession session) =>
+        BackofficeAuth.VerifyCsrf(session, http.Request.Headers[CsrfHeader]);
+
+    public static JsonHttpResult<ErrorResponse> Error(int statusCode, string code, string? reason = null) =>
+        TypedResults.Json(new ErrorResponse(code, reason), Json, statusCode: statusCode);
+
+    public static CookieOptions Cookie(DateTimeOffset expires, bool httpOnly) => new()
+    {
+        HttpOnly = httpOnly,
+        Secure = true,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        Expires = expires,
+        IsEssential = true,
+    };
+
+    public sealed record ErrorResponse(string Error, string? Reason = null);
+}

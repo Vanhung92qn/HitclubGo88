@@ -1,0 +1,17 @@
+{
+  "name": "platform-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end acceptance harness: the real web client boots to the login screen, talking only to its own origin (P2).",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "boot-to-login": "node boot-to-login.mjs",
+    "probes": "node probes/run.mjs",
+    "self-test": "node self-test.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,241 @@
+# Thay đổi trên client (repo `C:\SourceCode\Client`)
+
+Quy tắc: `CLAUDE.md` §7 — client được sửa cho hợp server mới (chỉ thị chủ dự án 2026-10-05), sửa ở **nguồn** rồi build lại
+bằng `Client/tools/build-web.ps1`; không sửa tay trong bản build. Thứ người chơi **thấy** thì đề xuất trước.
+Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. Dòng dẫn là của commit ghi kèm.
+
+## P2 — khởi động tới màn đăng nhập trên một origin (2026-10-05, client `main` = `c5b410a8`)
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `291486e5` | `build-config.web-mobile.json`, `tools/build-web.ps1` | Cấu hình build vào repo (dựng lại từ dòng 6 nhật ký build 2026-10-04, bỏ `configPath`); script build: gỡ `ELECTRON_RUN_AS_NODE`, chờ đến khi nhật ký báo `build success`, ghi `build/web-mobile/build-info.json` (commit, sạch/bẩn, phiên bản Cocos, thời gian) | Bản build cũ dựng từ thư mục ngoài repo, tệp cấu hình đã mất — không tái lập được | Build lại từ repo: 21.455/21.510 tệp trùng từng byte với bản cũ; phần khác giải thích ở "Lỗi có sẵn" |
+| 2 | `57b536b5` | `build-templates/web-mobile/index.ejs` (dòng 7–25 cũ), xoá `sw.js` (cả bản trong lớp client) | Bỏ hẳn service worker: đăng ký, listener `REDIRECT_TO_BACKUP`, `<meta name="sw-valid">` | Cơ chế dự phòng tên miền + thử lại ngầm (50 lần × 6 s mỗi GET hỏng) của nhà vận hành cũ: che lỗi, gây khó gỡ rối | Bản build: không chuỗi `serviceWorker`, không `sw.js`; trình duyệt: 0 đăng ký (bản cũ: có SW hoạt động); E2E `service-worker` |
+| 3 | `5b883522` | `index.ejs:207, 288, 296, 298-310`; mới `lib/boot-dom-guards.js`, `lib/boot-endpoints.js` (vẫn đồng bộ, vẫn trước SystemJS), `lib/boot-start.js` | 0 script nội tuyến, 0 thuộc tính `on*=` (bỏ `oncontextmenu`, gắn bằng `addEventListener`) | CSP `script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'` không cần mã băm từng bản build | Bản build: 9 thẻ `<script src>` đúng thứ tự, 0 nội tuyến; trình duyệt dưới CSP đó: vào sảnh, 0 vi phạm (bản cũ: 4 script bị chặn, không khởi động) |
+| 4 | `a3b0eaf1` | `build-templates/web-mobile/endpoints.json:4, 11, 12` (+ bản trong lớp client, giữ giống hệt) | `web_config_2` = `cau-hinh/swebv363.json`; `theo_doi` = `""`; `api100` = `/api100` (tương đối); bỏ `sw_du_phong` | `api100` rỗng ⇒ client tự suy `https://api100.<tên miền>` (máy lạ); `web_config_2` rỗng ⇒ sau 5 s client tải lại chính trang; tracking bên thứ ba cũ | Mọi chỗ dùng `api100` đi qua XHR (không `new URL()`); trình duyệt: `GET /api100/gameapi/public/jackpot/all` 200; E2E `origin` |
+| 5 | `cfdad897` | `extensions/vo-trang-goc/goc/application.goc.js` (bỏ dòng 13–118 và 863–881 cũ; ghi chú ở 756–758) | Bỏ khoá AES-128-CBC + IV của chủ cũ và đường `?token=` (giải mã vào `localStorage.data_from_lp` ⇒ tự đăng ký/đăng nhập từ trang landing cũ) | Bí mật của người khác; token hỏng làm game không bao giờ khởi động | Bản build: không còn khoá, IV, CryptoJS; `?token=abc!`: bản mới vào sảnh, bản cũ treo |
+| 6 | `5f5941fa` | `assets/base/_restored_scripts/r000/ForceUpdateHandler.ts:44-49`, `BundleManager.ts:1589-1597` | Hỏi `bundle_config.json` mỗi **60 s** (cũ: 10 s), bỏ `?time=`; `loadRemote(…, {cacheAsset: false})` | Mỗi client mở game gửi 6 yêu cầu/phút không cache được; giờ trình duyệt hỏi lại và nhận 304 | Trình duyệt: các lần hỏi cách 60,01 s, lần 2 trở đi 304; E2E `idle-bundle-config` |
+| 7 | `c5b410a8` | `assets/_restored_scripts/main/WebDownloadingView.ts:304-314` | Tải `bundle_config.json` **một** lần lúc khởi động (cũ: lệnh `sendGET` bên trong được tính như đối số ⇒ 2 lần, chạy `loadGame` 2 lần) | Lỗi của bản dịch ngược | Trình duyệt: 1 yêu cầu lúc khởi động |
+
+**Kiểm đầu–cuối trên production** (`tools/vps.sh e2e`, client release `997cda1fe69cbf23`): 21/21 phép kiểm đạt — mọi
+yêu cầu chỉ tới `https://varder4.online`, 0 vi phạm CSP, 0 lỗi HTTP, `regdis` → `get-bid` → `jackpot/all` đúng thứ tự,
+`jackpot/all` 0,2 s sau `regdis` (không phải bộ đếm dự phòng 10 s). Đột biến trên hệ thật: dừng API ⇒ 8 phép kiểm đỏ.
+
+## P3 — vá client #1: đăng nhập (2026-10-05, client nhánh `p3/login`: `3fa1a6a3`, soát vòng 1 `9ae1879b`, vòng 2 `d06eb84a`, vòng 3 `eb1c2834`, vòng 4 `8cde7a2d`, vòng 5 `72d17e30`, vòng 6 `c8661a48`)
+
+Hợp đồng: `docs/HOP-DONG-DANG-NHAP.md`. Chủ dự án duyệt hai thay đổi người chơi thấy (2026-10-05): ô mật khẩu không còn
+điền sẵn; lỗi mạng khi đăng nhập/đăng ký hiện hộp lỗi thay vì quay vòng 10 giây rồi im lặng.
+
+| # | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|
+| 1 | `assets/base/_restored_scripts/r000/AuthenHandler.ts` (viết lại), xoá `assets/_restored_scripts/_chunks_common/auth-lib-prod.es.ts`, `auth-lib-dev.es.ts` (+ `.meta`) | Giữ nguyên API (`create`, `setOnSuccess`, `setOnFailure`, `doLogin`, `doRegister`) ⇒ 5 chỗ gọi không đổi; ruột: `fetch POST services.id` JSON `{command: login\|register, …}`. Mọi phản hồi của server (lỗi hay không) → `onSuccess` (người gọi hiện thông báo); chỉ lỗi truyền tải (mạng, quá 9 s — xem #8, HTTP lỗi, thân hỏng) → `onFailure` (hộp lỗi có sẵn). Thêm `AuthenHandler.signOut()` | Thư viện cũ: mã làm rối, khoá RSA của chủ cũ, iframe + postMessage không kiểm origin; trên một origin HTTPS nó không bảo vệ gì (khoá PBKDF2 và khoá MD5 nằm sẵn trong client); mất phản hồi = im lặng 10 s | E2E `login-flow` (cả hai bộ mã) + đột biến `silent-login` |
+| 2 | `LoginPopup.ts:448, 480, 539-549`; `RegisterPopup.ts:650, 678`; `LobbyViewController.ts:898, 931, 1140, 1286, 1416` | Không ghi mật khẩu (base64) vào `localStorage` nữa (6 chỗ); lần tự đăng nhập kế tiếp xoá bản đã lưu; không giữ mật khẩu trong bộ nhớ sau đăng nhập (`GameConfigManager.password = ""`); ô đăng nhập chỉ điền sẵn tên | Tự đăng nhập vốn chỉ dùng refresh token (`LobbyViewController.ts:956-968`); mật khẩu thô trong `localStorage` là mồi cho XSS/máy dùng chung | E2E `login-flow`: sau đăng ký khoá `TE9HR0VEX1BBU1NXT1JE` không tồn tại |
+| 3 | `ProfilesPopup.ts:330-339` | Nút đăng xuất gọi thêm `AuthenHandler.signOut()`: `POST /id {command:"logout", refreshToken}` + `Authorization` ⇒ server thu hồi **cả phiên**, rồi xoá `user_token`/`refresh_token` | Bản gốc chỉ gửi `[2,"Simms"]` qua socket — mà `LogOut` socket cũng là bước "đăng nhập lại" khi tab mở lại, nên server không thể thu hồi ở đó; hai token còn nguyên trong `localStorage` | E2E: sau đăng xuất cả hai khoá biến mất, `logout` trả `status 0`; test server: mọi thông tin xác thực của phiên chết |
+| 4 | `LobbyViewController.ts:1467` sau vá (nhánh lỗi của `loginCompleted`, gốc LVC:1458-1494) | `loginToken` nhận `status 401` (phiên đã hết) ⇒ xoá hai token, `IS_LAST_LOGIN_SUCCEED = "false"` | Không thì mỗi lần tải trang lại gửi một refresh token chết và báo lỗi (cờ vẫn `"true"`); chỉ xoá khi 401, không khi "bận" (`status 1`) | Test server: phiên hết ⇒ 401; E2E: tải lại sau khi đăng nhập vẫn tự vào |
+| 5 | `LobbyViewController.ts` `reloginCompleted` (nhánh mới) | Quay lại tab mà `loginToken` trả `401` ⇒ như #4 (xoá token **nếu vẫn là token vừa gửi**, cờ `"false"`), toast câu của server; `404` (khoá tài khoản) ⇒ hộp thoại như lúc tải trang, giữ token; rồi `GamePlayManager.logoutLocally()` (#6) — token được giữ thì **trả lại cờ** mà `onLoggedOut` vừa ghi `"false"` (vòng 3). `loginCompleted` cũng chỉ xoá token nó đã gửi | Vòng 1: #4 chỉ vá `loginCompleted`; quay lại tab bỏ qua 401 rồi đăng nhập lại socket bằng chữ ký chết ⇒ sảnh "trông như đã đăng nhập". Vòng 2: chờ `[2,true,0]` trên socket chết/đóng thì không bao giờ tới; tab khác vừa đăng nhập thì bị xoá mất token | E2E `login-flow` bước 7 "tab return" (phiên kết thúc ở nơi khác, socket sảnh chết) + đột biến `wait-for-logout-reply` |
+| 6 | `GamePlayManager.ts` `logoutLocally()` (mới), `logout()` (nhánh socket đóng), handler `CallLogout` | `logoutLocally()`: xoá `logoutCb` cũ, đóng socket sảnh, chạy đường "đã đăng xuất" bằng **chuỗi JSON** `[2,true,0]`, rồi đóng cả socket minigame (vòng 3: một `[1,true]` minigame tới muộn mở lại minigame trên sảnh đã đăng xuất). Đăng xuất (sau REST logout) và 401 khi quay lại tab dùng nó — không chờ server | Vòng 1 truyền **mảng** vào `handleMessage`, mà hàm này `JSON.parse` đối số ⇒ ném lỗi ở mọi lần gọi (ra khỏi listener chạm: bộ điều phối chạm kẹt, nút chết tới khi tải lại). Chờ `[2,true,0]` thì hỏng ba kiểu: socket đóng/đang nối bỏ khung; socket chết sau NAT không trả; `logoutCb` cũ biến câu trả lời thành ĐĂNG NHẬP LẠI | E2E bước 8 "dead socket" (đăng xuất khi socket sảnh chết: sảnh đăng xuất ≤ 2 s, không màn chờ) + phép kiểm cuối "no event-listener error swallowed by the engine" — nguồn của nó là bước 3: OK của hộp đăng xuất bấm bằng cú chạm thật, `CallLogout` ⇒ `logoutLocally()` chạy ngay trong listener chạm (P4.6 vòng 6: trước đó không bước nào chạm thật, phép kiểm này chưa từng đỏ được; đột biến `touch-listener-throws`); bước 9a "pending re-login" (đăng xuất đúng lúc lần đăng nhập lại còn chờ trên socket chết — có kiểm tiền đề `logoutCb` đang đặt) + đột biến `keep-stale-logoutcb` |
+| 7 | `LobbyViewController.ts` (4 chỗ gán `GameConfigManager.password`); `ChangePasswordPopup.ts:229`; `ProfilesPopup.ts:334` | `password = ""` sau mọi đường đăng nhập; đổi mật khẩu xong không giữ cũng không ghi `LOGGED_PASSWORD`; đăng xuất **xoá** khoá `LOGGED_PASSWORD` (bản gốc ghi `""`) | #2 sót: mật khẩu vẫn trong bộ nhớ trên một đường sống, và còn chỗ ghi `localStorage` | `grep`: không còn chỗ gán mật khẩu thật vào `GameConfigManager.password`, không còn `setItem(…LOGGED_PASSWORD…)` |
+| 8 | `AuthenHandler.ts` | Hạn chờ 15 s → **9 s** (dưới bộ hẹn 10 s im lặng của 3 popup gọi) và tính cả lúc đọc thân; callback lấy **theo từng yêu cầu**; `signOut()` không bao giờ ném lỗi, cảnh báo khi server không xác nhận (`status ≠ 0`), quên luôn chữ ký và token **trong bộ nhớ** | Lần gửi trước trả muộn rơi vào spinner của lần sau; thân treo sau header không gọi callback; `signOut` ném ⇒ bỏ qua đăng xuất socket; chữ ký còn sống trong bộ nhớ ⇒ quay lại tab, minigame đăng nhập lại và mở ra trên sảnh đã đăng xuất | E2E: mọi bước đăng nhập/đăng xuất |
+| 9 | `GameHTTPNetwork.ts` (7 hàm: `sendSimpleGET`, `sendSimpleGET2`, `sendGET`, `sendGETWithLoadingOnTop`, `sendPOST`, `sendPOST_2`, `sendPOSTWithoutResend`) | Trả lời HTTP có **thân rỗng** (Caddy trả 502 rỗng khi API sập) ⇒ đi đường lỗi của chính yêu cầu đó (`onerror`) | Trước đó im lặng mãi: `getTime` của các popup đăng nhập treo màn chờ vĩnh viễn | Đọc mã: nhánh mới chỉ chạy khi `readyState 4`, `status ≠ 0`, thân rỗng (lỗi mạng đã có `onerror` riêng — không gọi hai lần) |
+| 10 | `GameNetworkReconnectHandler.ts` / `MiniGameGameNetworkReconnectHandler.ts` (`onShowGame`) | Quay lại tab mà socket đã bị **đóng có chủ đích** (`ws == null`: đăng xuất) ⇒ không làm gì; socket rớt (vẫn còn đối tượng) ⇒ nối lại như cũ | Vòng 3: sau `logoutLocally` tab không còn socket sảnh, mỗi lần quay lại tab vòng ping gửi vào hư không rồi cứ 5 s nối lại một lần khi tab khác đã đăng nhập (cờ `IS_LAST_LOGIN_SUCCEED` dùng chung) — màn đen chớp, tốn lượt mở socket của cả IP | E2E bước 11 "quiet tab" (tab đã đăng xuất, cờ `"true"` như tab khác vừa đăng nhập, quay lại tab ⇒ 0 socket mới trong 12 s) + đột biến `logged-out-tab-reconnects` |
+| 11 | `LobbyViewController.ts` `setSocketTokens` (mới) — dùng ở `reloginCompleted` và 3 chỗ cũ (`loginCompleted`, `loginFromLPCompleted`, `registerCompletedFromLPCompleted`) | `wsToken` của phiên tab đang giữ được gắn vào **cả 14** URL socket, ở mọi câu trả lời đăng nhập của sảnh | Vòng 4: quay lại tab có thể **nhận phiên mới của tab khác** (tab khác đăng xuất rồi đăng nhập lại; chung `localStorage`) — `reloginCompleted` lưu `wsToken` mới nhưng URL giữ token của phiên đã chết ⇒ mọi lần mở socket sau đó bị từ chối 401, sảnh trông như đã đăng nhập mà chết. Đường đăng ký từ landing còn sót `PhisingLivestream` | E2E bước 10 "two tabs" (tab B đăng xuất rồi đăng nhập lại; tab A quay lại với socket chết ⇒ socket mới được nhận và `[1,true]`) + đột biến `stale-ws-token` |
+| 12 | `LobbyViewController.ts` `loginEpoch` (mới; `onLoggedOut` tăng), `reloadLoginInfo`, `reloginCompleted` | Câu trả lời `loginToken` của lần quay lại tab chỉ được dùng khi tab **vẫn giữ đúng phiên lúc hỏi** (chưa đăng xuất, chưa đăng xuất rồi đăng nhập lại) | Vòng 4: đăng xuất trong lúc `loginToken` đang bay ⇒ `status 0` tới sau ghi lại token (đè token của tab khác), mở socket — tab đã đăng xuất "đăng nhập lại"; một 401 cũ báo phiên mới "đã hết hạn" | Đọc mã (cần trễ mạng ≥ 1,5 s mới gặp) |
+| 13 | `GameNetworkHandler.ts` `close()`, `onclose`, `init()` (vòng 5) | Đóng socket sảnh — do ta (`close()`) hay do server (`onclose`) — và mở socket mới đều xoá `GamePlayManager.logoutCb` | Vòng 4: callback của một lần đăng nhập lại chờ câu trả lời `LogOut` **của socket nó gửi đi**; sống sót qua lần nối lại, nó nuốt câu `LogOut` kế tiếp (server đá ra ở P4, `MESSAGE_INGAME t=3`) thành đăng nhập lại | E2E bước 9b "reconnect": sau khi nối lại không còn callback + đột biến `keep-logoutcb-on-close` |
+| 14 | `GamePlayManager.ts` `login()` | Đã có một lần đăng nhập lại đang chờ (`logoutCb` còn) ⇒ không gửi `LogOut` thứ hai: `LogIn` của nó đọc chữ ký lúc gửi nên phục vụ luôn lần gọi này | Vòng 4: hai lần quay lại tab trong lúc một `LogIn` chờ DB ⇒ hai `LogOut`; câu trả lời thứ hai tới khi callback đã dùng xong ⇒ sảnh bị **đăng xuất** rồi đăng nhập lại (chớp, đóng popup, đóng minigame) | E2E bước 9b: hai lần quay lại tab trên socket chết ⇒ đúng một `LogOut` + đột biến `double-relogin` |
+| 15 | `GameNetworkHandler.ts` `onclose` → `GamePlayManager.lobbySocketLost()` (mới) → `LobbyViewController.loginInterrupted()` / `clearUnfinishedLogin()` (mới); vòng 5: cờ `GamePlayManager.loginInFlight` (đặt ở `login()` khi sảnh chưa đăng nhập, xoá khi `LogIn` được trả lời hay khi `logoutLocally`), bỏ qua `onclose` của socket mồ côi (`this !== ws` — `init()` thay một socket đang nối mà không đóng nó) | Socket sảnh tự đóng **trong lúc một lần đăng nhập của sảnh chưa đăng nhập còn chờ trả lời**: đóng cả hai socket, ẩn màn chờ, xong màn intro, đóng minigame và hũ đã mở sẵn, báo "Có lỗi xảy ra trong quá trình đăng nhập / Vui lòng thử lại"; giữ token (lần tải trang sau thử lại). Sảnh đã đăng nhập thì để vòng ping lo như cũ | Vòng 4: trước lần `[1,true]` đầu không có vòng ping nào chạy, `onclose` chỉ ghi log ⇒ gamehost khởi động lại, hay `LogIn` chờ DB quá sức chịu của server (1013), để lại màn chờ / màn intro **vĩnh viễn**. Lần mở socket bị từ chối cũng vậy (không bao giờ `onopen` ⇒ `CLOSE_BY_MANUAL` cũ còn `true`, nên gọi bất kể cờ đó). Vòng 5: "sảnh chưa đăng nhập" không có nghĩa "đang chờ đăng nhập" — sau `[1,false]` hay sau một lần server cho đăng xuất, socket còn mở; lần đóng sau đó bật hộp lỗi trên trang người chơi chẳng làm gì ⇒ phải có cờ | E2E bước 12 "interrupted sign-in" + đột biến `ignore-lost-socket`; bước 13 "interrupted page load" + đột biến `interrupted-load-left` |
+| 16 | `LobbyViewController.ts` `loginCompleted` nhánh `404` và nhánh lỗi chung; `start()` (vòng 5: giữ hàm mở minigame hẹn 0,4 s trong `openMiniGamesAtStart`) | Tài khoản khoá lúc tải trang (`loginToken` trả 404): ngoài hộp thoại, `clearUnfinishedLogin()` — xong màn intro, đóng minigame và hũ, **huỷ lần mở minigame `start()` đã hẹn**; nhánh lỗi chung (401…) dùng chung hàm đó thay cho hai lệnh ẩn hũ / đóng minigame của nó | Vòng 4: nhánh 404 không bao giờ hoàn tất màn intro (chỉ `[1,true]` hoặc nhánh lỗi làm, `BEConfigLoaderView.ts:450-452`) ⇒ trang kẹt ở màn intro sau hộp thoại; vòng 3 trả lại cờ khi 404 lúc quay lại tab nên lần tải sau cũng rơi vào đây. Vòng 5: `start()` hẹn mở minigame 0,4 s sau khi tải trang khi cờ là `"true"` — câu trả lời tới sớm hơn (mạng nhanh) thì minigame bị đóng rồi lại **mở lại** trên sảnh đã đăng xuất; nhánh 401 lúc tải trang dính cùng cuộc đua | E2E bước 15 "locked page load" (404 tiêm vào) + đột biến `locked-load-left` |
+| 17 | `LobbyViewController.ts` `reloginCompleted` / `loginCompleted` (nhánh 401) | Chỉ xoá token khi chúng **đúng là cái 401 nói tới**: `refresh_token` đang lưu `===` cái đã gửi (bỏ "đã gửi null thì cứ xoá") | Vòng 4: lúc hỏi chưa có token nào, trong lúc đó tab khác đăng nhập ⇒ 401 xoá mất phiên mới của tab kia và tắt tự đăng nhập; `null === null` vẫn phủ trường hợp không có gì | Đọc mã |
+| 18 | `PopupController.ts` `showCommonPopup` | Popup chung còn đang **mờ dần** sau lần ẩn trước (0,3 s, `root` vẫn bật) ⇒ `hideImmediately()` trước rồi mới đặt nội dung và `show()` | Vòng 6 (người soát chạy bản build thật với server giả): `show()` bỏ qua khi `root` còn bật mà độ mờ khác 1 (`CommonPopup.ts:171`) ⇒ thông báo hiện trong khoảng mờ dần bị **nuốt** — người chơi bấm OK ở "Có lỗi…" rồi thử lại ngay khi API sập thì không thấy gì. `showCommonPopupImmediately` dùng `forceShow()`, không dính. Không ai nghe `HAS_POPUP_HIDE`, PopupController không đặt `onHide` ⇒ ẩn ngay không có tác dụng phụ | E2E bước 14: bấm OK rồi hiện lại cùng lúc ⇒ 1 s sau popup vẫn hiện + đột biến `popup-refade-lost` |
+
+Soát đối kháng vòng 2 (2026-10-05) tìm ra lỗi **nghiêm trọng** trong chính bản vá vòng 1 (#6 cũ: `handleMessage` nhận mảng) — bộ
+e2e lúc đó không đi qua đường đó; nay có bước 7–8 và phép kiểm lỗi bị engine nuốt. Vòng 4 tìm ra ba lỗi **của chính bộ e2e**:
+điều kiện chờ nối lại của bước 9 cũ đã đúng sẵn trước khi giết socket (bản gốc chắc chắn trượt), đột biến `logout-throws`
+nổ ngay bước 3, `keep-stale-logoutcb` không tái hiện đúng lỗi — nay đột biến nào phá sớm thì chỉ "kích hoạt" từ bước của nó,
+và mọi bước dựng tình huống đều kiểm tiền đề (số socket bị giết, `logoutCb` đang chờ, socket mới thật sự được trả lời).
+
+Còn lại cho pha đổi mật khẩu: `ChangePasswordPopup.ts:182` so mật khẩu cũ người chơi gõ với `GameConfigManager.password`
+(giờ luôn `""`) ⇒ khi làm lệnh đổi mật khẩu phải bỏ phép so ở client, để server kiểm. Popup này chỉ mở được trên native
+(`ProfilesPopup.ts:344-348`).
+
+## P4.2 — vá client #2: đá phiên (2026-10-06, client nhánh `p4/kicks`: `7387ff65`)
+
+Server từ P4.2 đá phiên tới socket đang mở (`[2,true,R]`) và cho socket của phiên đã kết thúc mở được, `LogIn` trả lý do
+(THIET-KE-P4 §4.5). Ba vá cho client hợp với điều đó; kiểm bằng `e2e/login-flow.mjs` (bước mới 10a–10c, 16–19) và đột biến.
+
+| # | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|
+| 1 (5.2) | `GamePlayManager.ts` `handleMessage`, nhánh `[1,false]` | Sảnh đang trông như đã đăng nhập (`isLoggedIn()`) ⇒ sau popup lý do, `logoutLocally()`: sảnh đăng xuất, hai socket đóng | C7: đăng nhập lại (quay lại tab, nối lại) một phiên đã kết thúc trong lúc đó chỉ hiện popup — sảnh vẫn trông như đã đăng nhập tới khi tải lại trang | E2E bước 17 "offline device" (V6) + đột biến `refused-login-stays`; bước 10c |
+| 2 (5.3) | mới `GameConfigManager.ownsStoredLogin()`; dùng ở `GamePlayManager.ts` (`[1,false]`, `LogOut` lý do 4), `LobbyViewController.onLoggedOut`, `TableViewController.onLoggedOut` | Ghi `IS_LAST_LOGIN_SUCCEED = "false"` chỉ khi refresh token đang lưu là của tab này (giá trị nó giữ trong bộ nhớ) hoặc không có | C2: cờ và token ở `localStorage` chung mọi tab — phiên cũ của một tab kết thúc đè `"false"` lên phiên MỚI tab khác vừa đăng nhập ⇒ tab đó mất tự nối lại, lần tải sau ra màn đăng nhập. So bằng refresh token: tab khác cùng phiên có thể đã xoay token đang lưu — tab đó cũng bị báo và tự ghi | E2E bước 10c "ended re-login" + đột biến `shared-flag-overwritten` |
+| 3 | `GamePlayManager.ts` `handleMessage`, nhánh `LogOut` không có `logoutCb` | Sau đường đăng xuất: đóng socket sảnh và minigame (`LogOut` của minigame vừa xếp hàng đi trước) — như `logoutLocally` | C5 + §4.5.6: giữ socket sau khi bị đá thì 60 s sau server đóng nó; quay lại tab khi tab khác đã lưu `"true"` ⇒ nối lại và đăng nhập lại phiên đã chết ⇒ popup từ chối ở MỖI lần quay lại. Nay: trang đã đăng xuất không có socket nào (bất biến của vá #1, `GameNetworkReconnectHandler.onShowGame`) | E2E bước 10a, 16, 19 ("no socket left open") + đột biến `kicked-tab-keeps-sockets` |
+
+Bộ kiểm cũng đổi theo server mới (V18: chỉ các bài ghim §4.5.1/§4.5.6, liệt kê trong commit): socket "chết" nay mất **cả hai
+chiều** (sau NAT, khung đá của server cũng mất — P3 cho khung tới lọt qua, và chưa bước nào có khung server tự gửi); bước 7
+giết socket **trước** khi phiên kết thúc ở nơi khác (socket còn sống thì bị đá trước khi kịp quay lại tab — đó là bước 10a);
+bước 10 cũ (tab A nhận phiên mới) nay ngủ trước khi tab B đăng xuất, và kiểm `wsToken` trên URL thay cho việc socket mở được
+(từ §4.5.6 `wsToken` của phiên đã kết thúc vẫn mở được socket ⇒ đột biến `stale-ws-token` nhắm bước mới).
+
+## P4.3 — vá client #3: nối lại nhanh (2026-10-06, client nhánh `p4/reconnect`: `7b774c83`)
+
+Server từ P4.3 khởi động lại `gamehost` bằng xả êm: mọi socket nhận 1012 rải trong 10 s (THIET-KE-P4 §4.7.1). Vá 5.1 cho
+client nối lại ngay thay vì chờ vòng ping; kèm vá lỗi socket mồ côi (trước đây ghi ở "Lỗi có sẵn"). Kiểm bằng
+`e2e/login-flow.mjs` bước 20–21 và hai đột biến.
+
+| # | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|
+| 1 (5.1) | `GameNetworkReconnectHandler.ts`, `MiniGameGameNetworkReconnectHandler.ts` (mới: `setReconnectOnDrop`, `socketDropped`); `GamePlayManager.ts` (`lobbySocketLost(socket)`, hai nhánh `LogIn`); `MiniGameNodeController.ts` (mới `miniSocketLost`, hai nhánh `LogIn`); `GameNetworkHandler.ts`, `MiniGameNetworkHandler.ts` (`onclose`) | Socket sảnh hoặc minigame **đã đăng nhập** rơi mà không do client tự đóng (`close()` gỡ `onclose` trước) ⇒ nối lại **một lần** sau 0,5–2,5 s ngẫu nhiên, qua đúng `reconnect()` vòng ping vẫn dùng, trừ khi trong lúc chờ socket đã bị thay hay đóng (lần nối lại khác, đăng xuất). Cờ đặt bởi mỗi câu trả lời `LogIn` (`[1,true]` bật, `[1,false]` tắt), tiêu ở lần rơi đầu: lần thử rơi trước `[1,true]` để vòng ping lo ⇒ server sập không thành bão nối lại. Vòng ping giữ nguyên làm dự phòng | C8: trước đây chỉ vòng ping nối lại — tới 10 s, mất khung trong lúc đó (từ P5: bấm cược không ăn). Khoảng nghỉ ngẫu nhiên cộng cửa sổ xả 10 s rải các lần nối lại vào màu mới | E2E bước 20 "quick reconnect" (đóng cả hai socket như gamehost khởi động lại ⇒ mỗi đường một socket mới đăng nhập sau 500–3.500 ms, sảnh như cũ, không hiện gì) + đột biến `no-quick-reconnect`; tải V9 (bộ sinh tải nối lại đúng như vậy) |
+| 2 | `GameNetworkHandler.ts` / `MiniGameNetworkHandler.ts` `init()` (mới `MiniGameNetworkHandler.wsURL`) | Socket còn **CONNECTING** không bị thay: cùng URL ⇒ dùng lại (`onopen` của nó đăng nhập); khác URL (`wsToken` của phiên mới hơn) ⇒ đóng hẳn rồi mới mở cái mới. `onclose` của minigame bỏ qua socket nó không còn giữ | Lỗi có sẵn thấy ở staging P4.2: hai lần `init` sát nhau (sảnh đăng nhập lại + một lần nối lại) ⇒ socket đầu mồ côi, không gửi gì, server đóng ở 60 s; `onopen` của nó gửi thêm một `LogIn` trên socket mới | E2E bước 21 "double init" (gọi lối đăng nhập của mỗi đường hai lần liền ngay sau khi socket đóng ⇒ đúng một socket mới, đã đăng nhập; lần nối lại hẹn giờ của socket rơi thấy socket đã bị thay, không mở thêm) + đột biến `double-init-orphan` |
+
+## P4.6 — vá client #4: vá 5.1/5.2 ở mọi màn, tab ẩn, vòng ping, listener (2026-10-08, client `71928ddc` + `0ebd2dcb` + `6cfdc7ae` + `9d4f89c7`)
+
+Soát đối kháng vòng 1 (mảng client) tìm ra: vá 5.1/5.2 chỉ chạy khi màn sảnh đang nạp; nối lại nhanh ở tab ẩn; vòng ping
+đóng lần nối lại nhanh giữa chừng; rời sảnh một lần là xoá mọi listener ẩn/hiện của trang. Kiểm bằng `e2e/login-flow.mjs`
+bước 9d, 17b, 20c, 20e–20g và 7 đột biến mới.
+
+| # | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|
+| 1 (D1) | `GamePlayManager.ts` (mới `holdsLogin`; `lobbySocketLost`, hai nhánh `LogIn`, nhánh `LogOut` không có `logoutCb`) | "Trang đang giữ một phiên" = từ `[1,true]` của socket sảnh tới một lần đăng xuất hay `LogIn` bị từ chối — thay `isLoggedIn()` của view sảnh (chỉ có khi màn sảnh đang nạp) ở 5.1 và 5.2. Không có `PopupController` (ngoài màn sảnh) ⇒ lý do hiện qua `NotiView` bền, như cú đá lý do 1–2 | Ở danh sách bàn: socket sảnh rơi không được nối lại ngay; đăng nhập lại bị từ chối thì trang vẫn trông như đã đăng nhập, không ai báo, bấm "chơi nhanh" là màn che kẹt mãi (server không trả lời 307 cho zone chưa đăng nhập) | E2E bước 17b "table list offline" + đột biến `off-lobby-no-quick-reconnect`, `refused-login-stays-off-lobby` |
+| 2 (D2) | `GameNetworkReconnectHandler.ts`, `MiniGameGameNetworkReconnectHandler.ts` `socketDropped` | Không nối lại nhanh khi engine đang dừng (`game.isPaused()` — tab ẩn), cả lúc rơi lẫn lúc hẹn giờ tới: để lần quay lại tab và vòng ping lo, như trước vá #3 | Từ 9 tab cùng một phiên (quá 16 socket một phiên của server — từ P4.6 vòng 2 tính theo CHỖ: socket cũ nhất bị đóng, đăng nhập hay không): mỗi lần đăng nhập trục xuất socket cũ nhất, tab ẩn của nó nối lại ngay, trục xuất cái kế — vòng lặp mãi, ~0,6 lần mở + `LogIn` mỗi giây | E2E bước 20g "hidden tab" + đột biến `hidden-tab-reconnects` |
+| 3 (D4) | như mục 2 | Lần nối lại nhanh khởi động lại vòng ping (`checkConnection(pingID + 1)`) | Vòng ping vẫn đếm từ pong cuối ⇒ đóng lần thử đang chờ `LogIn` và mở lần khác (gamehost chậm: hai lần thử thay vì một) | E2E bước 20f "slow quick reconnect" (socket mở "chết", `LogIn` không bao giờ được trả lời ⇒ 9,5 s chỉ một lần mở) + đột biến `ping-loop-counts-from-pong` |
+| 4 (D6) | `LobbyViewController.ts` (`onGameShow`/`onGameHide`, `onDestroy`) | Chỉ gỡ đúng hai listener ẩn/hiện của chính nó | `game.off(sự kiện)` không kèm callback xoá **mọi** listener (CallbacksInvoker.removeAll) ⇒ sau lần đầu vào danh sách bàn hay một game, `onShowGame` của bộ nối lại socket sảnh (`GameNetworkReconnectHandler`, sống suốt trang) không bao giờ chạy nữa. Bộ của minigame được dựng lại cùng mỗi cảnh nên vẫn nghe (P4.6 vòng 4 sửa câu này: trước ghi "của hai bộ") | E2E bước 9d + đột biến `lobby-removes-every-show-listener` (đỏ ở nửa sảnh; nửa minigame canh một thay đổi làm nó sống suốt trang) |
+| 5 | `CCMiniGameRoot.ts`, `AlonePokerFullScreenGameView.ts`, `XocDiaFullScreenGameView.ts`, `NganHangNapTayTopupView.ts`, `NapNganHangHistoryPopup.ts` | Năm listener ẩn/hiện ẩn danh gắn `target` là chính component: engine tự bỏ khi component bị huỷ (`CallbackInfo.check`); khi còn sống, hành vi y nguyên | Trước đây chúng sống nhờ lỗi ở mục 4 dọn hộ; không gắn thì mỗi lần mở lại cộng thêm, còn chạy sau khi component đã huỷ (Poker/Xóc Đĩa gọi `handleBackGameFromInterupt` của view đã huỷ — ném lỗi trong `_onShow` thì `resume()` không chạy ⇒ trang đứng hình) | Soát mã (cả 92 tệp có `EVENT_SHOW/HIDE`: mọi listener khác đã có `target` hoặc tự gỡ) |
+| 6 (D6, gốc) | `EventManager.ts` `on` | Bọc `onDestroy` của component bằng hàm gốc **gắn vào component** (`r.bind(l)`), không phải gắn vào chính hàm (`r.bind(l.onDestroy)`) | Lỗi có sẵn (Sunwin): mọi component đăng ký với `EventManager` chạy `onDestroy` của mình với `this` = hàm ⇒ `this.onGameShow` là `undefined` ⇒ `off(EVENT_SHOW, undefined)` = xoá **mọi** listener — mục 4 thành vô hiệu (staging bắt được ở bước 9d: ghi `off` kèm stack ⇒ `onDestroy` của sảnh, gọi từ vỏ bọc của `EventManager`); gọi phương thức trên `this` thì ném lỗi ⇒ dọn dẹp của `MiniGameGameNetworkReconnectHandler`, `DualViewController` chưa từng chạy; Sâm/Tiến Lên cũng xoá mọi listener khi thoát. Nay mỗi `onDestroy` chạy đúng như đã viết (engine tự bỏ tween của node đã huỷ ⇒ dừng vòng ping của bộ nối lại đã huỷ không đổi gì) | E2E bước 9d + đột biến `lobby-removes-every-show-listener` (gỡ hết lúc rời cảnh sảnh: `EVENT_BEFORE_SCENE_LAUNCH` trong `runSceneImmediate`, đúng lúc lỗi thật gỡ — bản trước móc `EVENT_BEFORE_SCENE_LOADING`, chỉ `director.loadScene` phát, client không dùng ⇒ đột biến không bao giờ chạy, soát vòng 2) |
+| 7 (vòng 2) | `AlonePokerFullScreenGameView.ts` `onDestroy` (lớp cha của Poker, Binh, Blackjack, Liêng, Phỏm, Xì Tố), `XocDiaFullScreenGameView.ts` `onDestroy` | Bỏ `game.off(EVENT_SHOW)` / `game.off(EVENT_HIDE)` không kèm callback: listener của chính view (mục 5) đã gắn `target`, engine tự bỏ khi view huỷ | Cùng dạng mục 4: rời một phòng là xoá **mọi** listener ẩn/hiện của trang — `onShowGame` của `GameNetworkReconnectHandler` (đăng ký một lần trên node bền) mất hẳn. Chú thích mục 5 nói chúng "sống quá game" — sai: chính hai lệnh xoá này đã gỡ chúng | Soát mã (vòng 2, chỉ dò dạng `.EVENT_SHOW)` — sót mục 8). Chưa có bước e2e: P4 không vào được phòng (307 trả D3-f) — bước "rời phòng ⇒ cả hai bộ nối lại nghe quay lại tab" đi cùng phòng ở P6 |
+| 8 (vòng 3) | `SbLogin.ts` (sportbook) `onDestroy`, `onLoad` | Bỏ `game.off(h.game_EVENT_SHOW)` / `game.off(h.game_EVENT_HIDE)` không callback; hai listener của nó gắn `target` là chính component | Cùng dạng mục 4 và 7, qua bí danh `h.game_EVENT_SHOW` mà lần dò vòng 2 bỏ sót: Sportbook (gameID 300) BẬT ở P4 — mỗi lần rời Sportbook, `onShowGame` của `GameNetworkReconnectHandler` (trên node bền, đăng ký một lần) mất hẳn, cùng VideoPlayer và móc xoay màn | Dò có bí danh (mọi receiver, mọi biểu thức gọi tên show/hide, `off`/`removeAll`/`targetOff` một đối số): không còn chỗ nào, bắt được cả hai chỗ ở bản trước. Mọi lượt e2e FAIL ở bước cuối "no code removed every show/hide listener of the page" khi bất cứ cảnh nào nó đi qua xoá sạch — bọc `cc.game.removeAll` (nơi `off` không callback và `targetOff` đi qua; P4.6 vòng 4) và `cc.game.clear` (vòng 5), đột biến `sweep-via-targetoff`, `sweep-via-removeall`. **Sửa ở vòng 5:** bộ canh báo qua `console.warn`, mà chính sách console của client (`app_core/plugins/chinh-sach-console.js`) làm rỗng nó trước mọi script game ⇒ trước vòng 5 phép kiểm này chưa từng đỏ được ở lượt nào; nay báo qua binding (`__e2eWatch` từ vòng 6: cùng kênh báo cả lỗi component engine bắt), có phép kiểm "bộ canh đã báo về" và đột biến `sweep-watch-unwired`. Chưa có bước e2e mở Sportbook |
+| 9 (vòng 3) | `VoltaLogin.ts` `onLoad` | Hai listener ẩn/hiện gắn `target` là chính component | Không target, không ai gỡ: trước `0ebd2dcb` được `onDestroy` (sai `this`) của sảnh xoá hộ cùng mọi listener khác; sau đó cộng dồn một cặp mỗi lần vào Volta và chạy ở mọi lần quay lại tab của trang — hôm nay vô hại (các đơn thể đã xoá khi huỷ) nhưng giữ component đã huỷ sống, và đơn thể nào còn sống thì thành lấy token + `VoltaLogin.connect` từ sảnh, hoặc ném lỗi trong `_onShow` (trang đứng hình) | Soát mã + đầu dò trình duyệt của người soát (rời Volta, listener vẫn trong `game_on_show`) |
+
+## Sicbo — vá client #5: cấu hình từ xa của các game cc30 (2026-10-12, client `main` = `bb152f20`, phát hành `4cbeb4ca318ab852`)
+
+Chủ dự án chọn (2026-10-12): vá trong worktree riêng `C:\SourceCode-sicbo-client` (nhánh `sicbo/client` từ `main` =
+`9d4f89c7`) — phiên dẫn dắt gộp, build và phát hành cùng lúc triển khai server Sicbo. Thiết kế: `docs/THIET-KE-SICBO.md` §5.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `bb152f20` | `build-templates/web-mobile/endpoints.json:129` (+ bản trong lớp client `_TAI_LIEU/lop-client/…`, giữ giống hệt) | `"mock.REMOTE_CONFIG_URL_FULL": ""` → `"/cc30/config.json"` | Khung cc30 (`cc-common`) thay TRỌN cấu hình của nó bằng tệp này (`mock/appConfig.ts:20` qua `__EP` → `loadConfigAsync.ts:37-43, 74-80`, `loadModuleConfigAsync.ts`), rồi đăng nhập `API_URL + auth/token/login` bằng access token sảnh (`user_token`, sảnh đã ghi ở `GameHTTPNetwork.ts:382`, `LoginPopup.ts:473`) và mở socket.io `SOCKET_URL/?token=…`. Rỗng ⇒ `khong-cau-hinh.invalid` ⇒ Sicbo không vào được. Server phục vụ `{API_URL: https://<host>/cc30/, SOCKET_URL: wss://<host>, USER_TOKEN, IS_PRODUCTION}` (SicboRest). Đường tương đối: `__EP.url` trả nguyên chuỗi (`app_core/plugins/diem-cuoi.js`), XHR cùng gốc, CSP `connect-src 'self' wss://<host>` cho qua | Chung cho cả 20 bundle cc30 (`Define.ts:327-333, 558-677`); các game cc30 khác vẫn không được phục vụ như trước. Kiểm: `e2e/sicbo-flow` (chưa viết) sau khi phát hành; trước đó test đầu–cuối socket `SicboGatewayTests` nói cc30 như client |
+
+## Sicbo — vá client #6: khung của 58 atlas `.plist` (2026-10-12, client `main` = `290ce177`)
+
+Chủ dự án chọn "cả 58 atlas, 17 bundle" sau khi thấy Sicbo không ảnh phỉnh, tiền chữ đen.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `290ce177` | 58 tệp `.plist` của atlas (cc-common, 15 × cc30-*, qilin_game, volta_balance); mới `tools/fix-atlas-frame-keys.py` | Thêm ".png" vào 1.599 khoá khung (`<key>100</key>` → `<key>100.png</key>`), không đổi gì khác | Khoá trần ⇒ Creator 3.6.3 cắt đuôi ra "" ⇒ mỗi atlas MỘT khung khoá "" ⇒ `getSpriteFrame(tên)` null (lỗi có sẵn 1). Có ".png" ⇒ đủ khung, mỗi khung GIỮ id con | Dự án một-atlas (phỉnh Sicbo): trần ⇒ `[""]`, ".png" ⇒ 36 khoá, tên → id trùng cả 36; công cụ kiểm phân tích lại từng tệp; chạy lại không còn khoá trần. Build: khoá atlas trong `library/` = khung `.plist`, các `.meta` không đổi sau nhập |
+| — | `2a842609`, `4fea8c20` (đã đảo ngược trong `290ce177`) | 58 `.plist.meta` | Điền `displayName` = `name` | SAI: importer ghi lại `displayName: ""` mỗi lần nhập — không phải nguyên nhân | Build sau chúng: atlas phỉnh vẫn `[""]`, 57 `.meta` bị ghi lại |
+
+## Sicbo — vá client #7: chat ở mọi số dư (2026-10-13, client `main` = `0c5ac42a`, phát hành `a6fa11a28a77106e`)
+
+Chủ dự án (2026-10-13): "bỏ đi số dư 20K mới đc chat, 0K cx cho chat". Ngưỡng chỉ ở client — server không kiểm số dư khi chat
+(`SicboSession.ChatAsync`: đã vào bàn, 2 s/dòng, ≤ 100 ký tự).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `0c5ac42a` | `assets/cc30-sicbo-taiphu-3979/_restored_scripts/r000/Config3979.ts` (`defineConfig`, sau `CHAT_SUGGEST`) | Thêm `CHAT_CONFIG: { LIMIT_CHAT_MONEY: -1 }` — chỉ Sicbo; các bundle cc30 khác giữ 20K của `cc-common` | `cc-common/…/r025/BTConfig.ts:260` đặt `LIMIT_CHAT_MONEY: 2e4`; `ChatPopup3979.ts:420` (`_sendChat`) và `:571` (`_checkCanChatWithCurrentMoney`) chặn khi số dư < ngưỡng. **-1, không phải 0:** `injectConfig` (BTConfig.ts:284-291) chép khoá của nền đè lên giá trị của game khi giá trị đó falsy (`_[E] = _[E] \|\| T[E]`) ⇒ 0 sẽ thành 20K | Đọc mã: số dư ≥ 0 không bao giờ `< -1`; `undefined < -1` vẫn `false` như với 20K. Bản build: bundle Sicbo chứa `LIMIT_CHAT_MONEY:-1`. Build từ worktree sạch (`dirty:false`), HAI lần (worktree nhập asset lần đầu: lần 1 thiếu 1 asset `cc30-fish4-1993`); khác bản live `6515b387…` 7 object (0,4 MB). Staging PASS `49f878b` + `a6fa11a28a77106e` (8 bộ, kể cả `sicbo-flow` mới) ⇒ phát hành 2026-10-13 |
+
+## Xóc Đĩa thường — vá client #8: soi cầu, số dư trong bàn, tên gid 9 (2026-10-17, client nhánh `xocdia/client-classic` = `b17067d2`; CHƯA phát hành)
+
+Chủ dự án (2026-10-16): soi cầu "Sửa" — lỗi của Go88 (JS gốc `push(!0)/push(!1)`). Không mã hoá `tr` nào của server làm cả ba chỗ
+đúng (docs/HOP-DONG-XOC-DIA.md §11.7). Phải phát hành TRƯỚC khi mở gid 9.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `b17067d2` | `assets/xocdia/_restored_scripts/r000/XocDiaFullScreenGameView.ts:1473` | Kết quả trực tiếp lưu `rt` (số), không `true/false` | Danh sách trộn số (`tr` lúc vào bàn) với boolean; đếm bằng `% 2` (`:1496-1498`) ⇒ boolean đếm ngược: Chẵn thành Lẻ | Đọc mã: mọi phần tử là `rt` 0..4, đếm `% 2` đúng |
+| 2 | `b17067d2` | `assets/xocdia/_restored_scripts/r000/XocDiaSoiCauPopup.ts:49` | Tô ô theo `rt % 2 == 0` (Chẵn), không theo đúng/sai | `rt = 0` (4 Đỏ, Chẵn) là falsy ⇒ tô Lẻ; `rt` lẻ là truthy ⇒ tô Chẵn | Đọc mã |
+| 3 | `b17067d2` | `XocDiaFullScreenGameView.ts:1443` (`showLastResult`) | `if (null != e)` thay cho `if (e)` | Bỏ qua `rt = 0`: kết quả cuối 4 Đỏ không hiện | Đọc mã |
+| 4 | `b17067d2` | `XocDiaFullScreenGameView.ts:650` (`REFRESH_MONEY`) | `As.guarranteed_gold \|\| 0` | Server không gửi trường đó ⇒ `GameConfigManager.gold` = NaN trong bàn. Chỉ cổng chat (`:696`) đọc nó (NaN < 20.000 sai ⇒ vẫn cho chat); nhãn tiền là `my_info` (202/900/907); sảnh và danh sách bàn tự đặt lại từ `As.gold` — chặn cho chắc | Đọc mã |
+| 5 | `b17067d2` | `_TAI_LIEU/mock/tro_choi_san_co.json:58` + backend `deploy/client/available-games.json`, `tools/test_client_release.py` (`AVAILABLE_GAMES_SHA256`) | gid 9 `gameDisplayName` "Bầu Cua" → "Xóc Đĩa" | Bản mẫu ghi nhầm (§11.1). Bản backend là bản sao TỪNG BYTE của bản mẫu, mã băm ghim trong test ⇒ đổi cả ba cùng lúc (CI `a9b9bda4` đỏ khi chỉ đổi bản backend) | `test_client_release`: bản sao khớp bản mẫu, mã băm `d39694c3…` |
+
+Phát hành: build từ worktree SẠCH (`C:\SourceCode-xocdia-client`, `dirty:false`), hai lần (worktree chưa từng nhập asset), trả các
+`.meta` editor ghi lại; theo lời "phát hành" của chủ dự án với phiên chạy lệnh.
+
+## Xóc Đĩa thường — vá client #9: một dòng mỗi mức ở danh sách bàn (2026-10-17, client `ab861bb8`)
+
+Chủ dự án (2026-10-17, ảnh chụp sảnh): mỗi mức hiện HAI dòng — bàn thật (vd. 35/50, có khách ảo) và một dòng 0/50 — bấm dòng
+nào cũng vào cùng bàn. Chọn "vá client, giữ 50 chỗ" (thay vì server gửi `Mu` 500 ⇒ "x/500", hoặc giữ nguyên).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `ab861bb8` | `assets/base-tableview/_restored_scripts/r000/TableListView.ts:364` (`loadTable`, nhánh `M.XOCDIA`, :353-386) | `if (500 != r)` → `if (false && 500 != r)` + chú thích: nhánh gid 9 không thêm dòng "tạo bàn" | Client Go88 thêm một dòng tạo bàn cho MỖI mức server liệt kê trừ khi `Mu` = 500 (phòng hệ thống); bàn bản thường cố định, "Tạo bàn" = bàn có sẵn của mức, 50 chỗ ⇒ dòng thứ hai vô nghĩa. 🔴 Trong callback `n` = cược của dòng (che `n = this`) ⇒ không dùng `n.gameID` | Đọc mã: nhánh chỉ chạy khi `this.gameID == M.XOCDIA`; nút "Tạo Bàn" và chơi nhanh không đổi |
+
+Phát hành: build từ worktree sạch `C:\SourceCode-xocdia-client` (đã nhập asset ⇒ một lần), trả `.meta`, `dirty:false`; lead chạy
+`tools/vps.sh client <dir> --without-staging --by owner --note …` (quy trình 2026-10-17: không staging).
+
+## Két sảnh — vá client #10: biểu tượng "thành công" của két, OK chạy một lần khi popup đang đóng (2026-10-18, client `main` = `215342cc`; CHƯA build/phát hành)
+
+Chủ dự án (2026-10-18, thử két trên prod): "Gửi két thành công." hiện loa + dấu X đỏ như báo lỗi. Chủ dự án duyệt vá mã ngay,
+gộp vào `main` của Client, **không build lúc này** — lần build client lớn kế tiếp tự mang theo.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `215342cc` | `assets/base-popup/_restored_scripts/r001/SafePopup.ts:73, :110` (nhánh `0 == n` của gửi và rút) | `showMessage(i)` → `showMessage(i, null, 0, 1)` | Không ghi kiểu ⇒ `NotiView` dùng kiểu mặc định 2 = `noti_error.png` (`NotiView.ts:53, 60`; ba kiểu của `persistent.prefab`: 0 `noti_normal`, 1 `noti_succeed`, 2 `noti_error`) cho một lần chuyển ĐÃ thành công; JS gốc cũng vậy (`_reference_original_js/base-popup.js`). Nhánh lỗi giữ `noti_error`. Các thông báo thành công khác của mảng tài khoản đã ghi kiểu đúng (SĐT 1; email, xoá lịch sử 0) | Sau build: gửi/rút két ⇒ `noti_succeed`; rút quá két ⇒ vẫn `noti_error` |
+| 2 | `215342cc` | `assets/base/_restored_scripts/r001/CommonPopup.ts:110-116` (`init`, nút OK) | OK bị bỏ qua khi `black_screen` đã tắt (popup đang đóng) | `hide()` tắt màn đen ngay nhưng `root` còn nhận bấm suốt 0,3 s mờ dần (`CommonPopup.ts:233-262`), màn chờ của yêu cầu biến mất ngay khi có trả lời (`GameHTTPNetwork.ts:118`) ⇒ bấm đúp nhanh chạy `onOK` hai lần ⇒ két chuyển hai lần (soát két, lead chấp nhận tạm). Popup còn mở (nhập sai, hỏi lại) giữ màn đen ⇒ OK vẫn chạy; không lớp con nào tự tắt màn đen mà dùng `btn_ok`/`onOK` (đã grep) | Sau build: bấm đúp OK của két ⇒ đúng một dòng `reference_kind = 8`; popup báo lỗi vẫn bấm OK được |
+
+## Lịch sử chơi — vá client #11: đổi thời gian lưu lịch sử thì danh sách đang mở đọc lại ngay (2026-10-18, client nhánh `lobby/client-11` = `fdd7d108` trên `main` `215342cc`; CHƯA build/phát hành)
+
+Chủ dự án (2026-10-18, thử lịch sử chơi trên prod, qua lead): đổi "Thời gian lưu lịch sử" xong danh sách không đổi — phải đóng
+popup mở lại. Chỉ gộp mã; lần phát hành client kế tiếp mang theo cùng vá #10.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `fdd7d108` | `assets/base-popup/_restored_scripts/r001/PrivacySettings.ts` (`setTime`) | Trả lời `status` 0 ⇒ `eventManager.emit(ON_UPDATE_PRIVACY_SETTING, phút)` | Sáu popup nhúng `privacy.prefab` (lịch sử chơi; lịch sử nạp ngân hàng, thẻ; rút ngân hàng, thẻ, USDT — đã grep uuid prefab) đều NGHE sự kiện này nhưng không ai PHÁT, kể cả JS gốc (`_reference_original_js/base-popup.js` `setTime`) ⇒ popup giữ dòng của cửa sổ cũ. Không ai nghe ⇒ không có gì xảy ra | Sau build: mở Lịch sử chơi, đổi 15 → 0 ⇒ danh sách trống + ảnh "chưa phát sinh cược" ngay; đổi lại 15 ⇒ dòng về, trang 1 |
+| 2 | `fdd7d108` | `GameHistoryPopup.ts` + `lobby/_restored_scripts/r004/Rut{NganHang,The,USDT}HistoryPopup.ts`, `r006/Nap{NganHang,The}HistoryPopup.ts` (người nghe) | Thay hẹn giờ cũ (`unschedule`) rồi `updatePrivacyTime()` NGAY | Đọc lại từ trang 1 (`fetchHistory()` mặc định về trang 1) ⇒ cửa sổ không còn dòng nào thì hiện ảnh "chưa phát sinh cược", không giữ dòng cũ; đổi nhiều lần không chồng nhiều hẹn giờ | Đổi giờ ở trang 2 ⇒ về trang 1 |
+| 3 | `fdd7d108` | cùng sáu tệp (`updatePrivacyTime`) | `this.IsOpening` → `this.IsOpening()` | `IsOpening` là HÀM của `CommonPopup` — viết thiếu `()` thì luôn đúng (lỗi có sẵn trong JS gốc). Vô hại khi sự kiện không bao giờ phát; phát rồi thì popup ĐÃ ĐÓNG cũng đọc lại (nạp/rút sẽ toast "Đã xảy ra lỗi!" vì server chưa có các lịch sử đó) và tự hiện lên khi hẹn giờ chạy | Đổi giờ trong Lịch sử chơi khi popup nạp/rút đã từng mở rồi đóng ⇒ không toast, không popup nào tự hiện |
+
+Huy hiệu thời gian lưu ở popup Hồ sơ (`ProfilesPopup.getTimePrivacy`) KHÔNG cần sửa (đã soát; báo trước đó của server-fd là sai):
+mọi nút của Hồ sơ dẫn tới popup có ô giờ lưu đều đóng Hồ sơ — Két và Nạp `hide()`, Lịch sử chơi `close()`
+(`base-popup/_restored_scripts/r001/ProfilesPopup.ts:350-361`) — và mỗi lần mở Hồ sơ đều đọc lại giờ lưu (`fetchInfo` →
+`getTimePrivacy`: `lobby/_restored_scripts/r003/PopupController.ts:610-626`, `base-tableview/_restored_scripts/r000/TableViewController.ts:127-136`).
+
+## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
+
+- **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
+  thực sống. Bản build phát hành im lặng (`debug: false` ⇒ `cc.log` không làm gì); một bản build `debug: true` sẽ in nó ra
+  console. Bộ e2e che `at_`/`rt_`/`sg_`/`ws_` trong `console.jsonl` như trong khung (P4.6 vòng 4). Sửa khi client có thay đổi
+  kế tiếp, hoặc trước khi có bản build debug nào chạy với người thật.
+- **Chú thích của vá #4 mục 5 ở `CCMiniGameRoot.ts:57`** ("part of the lobby scene") sai: gốc minigame được dựng lại cùng mỗi cảnh (P4.6 vòng 4,
+  thăm dò trên trình duyệt). Chỉ là chú thích — sửa cùng lần client thay đổi kế tiếp.
+- ~~**Nút OK của popup xác nhận nhận bấm lần hai**~~ và ~~**két báo THÀNH CÔNG bằng biểu tượng LỖI**~~ — đã sửa trong mã ở vá client
+  #10 (`215342cc`), có hiệu lực từ lần build client kế tiếp.
+
+- ~~**Khởi tạo kép sinh socket mồ côi**~~ — đã sửa ở P4.3 (vá #3 mục 2).
+- **`AloneNetworkManager` (base-card-game, chế độ chơi độc lập):** đối tượng đơn của trang, đăng ký listener hiện tab một
+  lần (`firstLogin`) — đúng ý — nhưng gọi `messageHandleer.handleBackGameFromInterupt` không kiểm view đó còn sống: sau khi
+  rời game, `messageHandleer` có thể là view đã huỷ ⇒ ném lỗi trong `_onShow` ⇒ `resume()` không chạy (trang đứng hình). Chưa
+  tới được (chưa có backend game bài, P5+); khi bật chế độ này phải kiểm `isValid` trước khi gọi. (P4.6 vòng 1) Thêm (vòng 3):
+  `login` đăng ký một cặp listener mỗi khi `firstLogin` đúng, mà `close()` đặt lại nó về đúng ⇒ một cặp mỗi kết nối, không
+  phải "một lần"; sweep của AlonePoker (đã bỏ ở mục 7) từng dọn chúng. Khi bật: gắn `target` hoặc gỡ đúng cặp.
+- **`LobbyViewController.onLoad` đăng ký `INTEGRATION_BACK_TO_LOBBY` và `EVENT_CLIENT2_RECONNECT` trên director không
+  target, không bao giờ gỡ** (có sẵn; P4.6 vòng 3, không tính lỗi): mỗi lần nạp sảnh thêm một closure giữ sảnh đã huỷ (4 sau
+  4 lần). Đo không thấy hại (`fadeIn` khởi động lại, các lần `backToLobby` thừa gặp `_isRunning`). KHÔNG gắn target: listener
+  `INTEGRATION_BACK_TO_LOBBY` phải sống qua lúc sảnh bị huỷ — chính nó đưa người chơi từ màn game về sảnh.
+- **Đăng xuất 5.2 trong một màn game không về sảnh** (P4.6 vòng 2, chấp nhận tới P6): đăng nhập lại bị từ chối (`[1,false]`)
+  hay `LogOut` lý do 0 khi đang ở màn game (không phải sảnh, không phải danh sách bàn) ⇒ trang đã đăng xuất, hai socket đã
+  đóng, nhưng màn game vẫn đứng — `BaseFullScreenGameView.onLoggedOut` rỗng, chỉ `TableViewController` (phát
+  `INTEGRATION_BACK_TO_LOBBY`) và sảnh ghi đè; cú đá lý do 1/2/4 thì về sảnh nhờ `LOGGED_IN_OTHER_DEVICE` /
+  `KICK_OUT_OFF_SYSTEM` (`BaseFullScreenGameView.show`). Cược gửi vào socket đã đóng, mất im lặng tới khi người chơi bấm về.
+  Chưa tới được có ý nghĩa ở P4 (không phòng nào chơi được). Sửa ở P6, cùng bước e2e "trong phòng, phiên kết thúc nơi khác,
+  quay lại tab ⇒ về sảnh": `BaseFullScreenGameView.onLoggedOut` về sảnh như `TableViewController` (bản độc lập:
+  `StandaloneExit`). Coi chừng về sảnh HAI LẦN với cú đá lý do 1/2/4: `GamePlayManager` phát `LOGGED_IN_OTHER_DEVICE` sau
+  500 ms, khi màn game có thể còn sống (nạp sảnh mất thời gian).
+
+1. ~~**58 atlas `.plist` hỏng khi nhập mới.**~~ — đã sửa ở vá client #6 (`290ce177`). Nguyên nhân thật là khoá khung TRẦN
+   trong `.plist` ("100" thay vì "100.png"), không phải `displayName: ""` của `.meta` (importer luôn ghi ""). Nhập mới dựng
+   atlas có đúng một khoá `""` ⇒ `getSpriteFrame(tên)` trả `null` (vd. `qilin_game/…/QilinChipsPanel.ts:230`,
+   `cc30-keno-3995/…/ConnectAnalytic39772.ts:231`, Sicbo `BTChipItem.ts:70-76`). Bundle bê thêm sau này: chạy
+   `tools/fix-atlas-frame-keys.py assets` (không ghi) — phải ra 0.
+2. **Thiếu `cc30-xi-hoang-gia-3966/…/PackAtlas/cards/cards.png`.** `cards.plist` không nhập được (mất 54 asset; nhật ký
+   build báo `cc.SpriteAtlas is invalid`).
+3. **Build đầu tiên trên thư mục `library/` rỗng chạy trước khi nhập xong** (lode mất 3 asset, cc30-ongdo-9932 sai chỉ số
+   kiểu). Sau khi clone mới: build **hai lần**. Hướng làm chắc: script tự phát hiện (so số asset với lần trước) và từ chối.
+4. Mỗi lần build, editor ghi lại 9 tệp `.plist.meta` (màu particle, xoá trắng `cards.plist.meta`) — **không commit**,
+   `git checkout --` trả lại (script build in danh sách).
+
+## Còn tham chiếu cơ chế đã bỏ (vô hại, ghi để biết)
+
+- Mã sảnh vẫn đọc `data_from_lp` (`BEConfigLoaderView.ts:423-448`, `LobbyViewController.ts:913`, `processDataFromLP`
+  `:986`) — đường bàn giao qua `#hash` của trang landing cũ vẫn sống; cân nhắc khi làm đại lý/giới thiệu.
+- Tài sản HTML của `c5_taixiujackpot` còn thẻ meta `sw-valid` (không tác dụng khi không có SW).
+- `?time=` / `?_=` chống cache lúc khởi động trong `WebDownloadingView` (giữ — một lần mỗi lượt mở).
+
+## Thương hiệu (chờ chủ dự án chọn tên — người chơi thấy)
+
+`index.ejs:27-30, 72, 285, 290` (tiêu đề, canonical `https://play.sun.win/`, liên kết `sunwin.hockey`), logo SUN trong
+prefab sảnh, `LobbyViewController.ts:730-748` (`lp_domain`; server đang gửi `"/"`), `BannerView.ts:129-131`,
+`ChangeBrandPopup.ts:39, 52`.

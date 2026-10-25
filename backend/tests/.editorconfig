@@ -1,0 +1,4 @@
+[*.cs]
+# Test names are sentences ("Midnight_in_Vietnam_is_17_00_utc_..."); underscores make them readable.
+# CA1707 exists for public library APIs, which test methods are not.
+dotnet_diagnostic.CA1707.severity = none

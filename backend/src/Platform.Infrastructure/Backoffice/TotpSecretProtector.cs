@@ -1,0 +1,51 @@
+using System.Security.Cryptography;
+
+namespace Platform.Infrastructure.Backoffice;
+
+/// <summary>
+/// Seals a TOTP shared secret for storage and opens it to verify a code (AES-256-GCM). The key is the host's
+/// configuration (<c>ADMIN_TOTP_KEY</c>), never the database: a reader of <c>backoffice.admin_user.totp_secret</c>
+/// alone cannot derive anyone's codes. Each seal uses a fresh random nonce; the sealed form is
+/// <c>nonce(12) || ciphertext || tag(16)</c>.
+/// </summary>
+public sealed class TotpSecretProtector(BackofficeOptions options)
+{
+    private const int NonceSize = 12;
+    private const int TagSize = 16;
+
+    private readonly byte[] _key = options.TotpKey;
+
+    public byte[] Seal(byte[] plaintext)
+    {
+        ArgumentNullException.ThrowIfNull(plaintext);
+
+        var sealed_ = new byte[NonceSize + plaintext.Length + TagSize];
+        var nonce = sealed_.AsSpan(0, NonceSize);
+        var ciphertext = sealed_.AsSpan(NonceSize, plaintext.Length);
+        var tag = sealed_.AsSpan(NonceSize + plaintext.Length, TagSize);
+
+        RandomNumberGenerator.Fill(nonce);
+        using var aes = new AesGcm(_key, TagSize);
+        aes.Encrypt(nonce, plaintext, ciphertext, tag);
+        return sealed_;
+    }
+
+    public byte[] Open(byte[] sealedSecret)
+    {
+        ArgumentNullException.ThrowIfNull(sealedSecret);
+        if (sealedSecret.Length < NonceSize + TagSize)
+        {
+            throw new CryptographicException("The sealed TOTP secret is too short.");
+        }
+
+        var nonce = sealedSecret.AsSpan(0, NonceSize);
+        var ciphertext = sealedSecret.AsSpan(NonceSize, sealedSecret.Length - NonceSize - TagSize);
+        var tag = sealedSecret.AsSpan(sealedSecret.Length - TagSize, TagSize);
+
+        var plaintext = new byte[ciphertext.Length];
+        using var aes = new AesGcm(_key, TagSize);
+        // Throws AuthenticationTagMismatchException if the key is wrong or the bytes were tampered with.
+        aes.Decrypt(nonce, ciphertext, tag, plaintext);
+        return plaintext;
+    }
+}

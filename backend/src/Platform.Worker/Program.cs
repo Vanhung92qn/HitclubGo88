@@ -1,0 +1,107 @@
+using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Ledger.Compaction;
+using Platform.Infrastructure.Outbox;
+using Platform.Infrastructure.Reconciliation;
+using Platform.Infrastructure.Tables;
+using Platform.Worker;
+
+// The one-shot commands: each run once in this container (docker exec), beside the worker that serves. Their names are what
+// the image says it has (backend/Dockerfile, label platform.worker.commands — the end-to-end harness asks a worker only
+// for a command it lists); tools/test_worker_commands.py holds the label to this table.
+Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordinal)
+{
+    // The end-to-end harness's ledger transfer (docs/THIET-KE-P4.md §7, V15), by e2e/run.sh.
+    [E2eTransferCommand.Name] = E2eTransferCommand.RunAsync,
+    // One reconciliation on demand, by deploy/scripts/load.sh after a load run (docs/THIET-KE-P5.md §7, V5–V7 and V16).
+    [ReconcileCommand.Name] = ReconcileCommand.RunAsync,
+    // The harness's players on production, marked as test accounts (review P5.6, C-10), by e2e/run.sh.
+    [E2eMarkTestAccountCommand.Name] = E2eMarkTestAccountCommand.RunAsync,
+    // An operator provisions an account (the sign-up path, chosen grant) while public sign-up is closed on the private
+    // sandbox — by a person, from docs/VAN-HANH.md.
+    [CreateAccountCommand.Name] = CreateAccountCommand.RunAsync,
+    // An operator provisions bot players (kind = 2) up to a target count — by a person, from docs/VAN-HANH.md.
+    [CreateBotsCommand.Name] = CreateBotsCommand.RunAsync,
+    // An operator gives every bot (kind = 2) new names that read like real players' — once, before the opening (owner,
+    // 2026-10-13) — by a person, from docs/VAN-HANH.md.
+    [RenameBotsCommand.Name] = RenameBotsCommand.RunAsync,
+    // An operator provisions the crowd's identities (P7c, kind = 3: a name and nothing else) up to a target count, a game's two
+    // crowd pools (kind = 3, funded like bots), and changes a game's crowd settings — by a person, from docs/VAN-HANH.md.
+    [CreateCrowdCommand.Name] = CreateCrowdCommand.RunAsync,
+    [CreateCrowdPoolsCommand.Name] = CreateCrowdPoolsCommand.RunAsync,
+    [CrowdSettingsCommand.Name] = CrowdSettingsCommand.RunAsync,
+    // A read-only P&L picture of the bots (kind = 2) for reconciliation and a glance — by a person, from docs/VAN-HANH.md.
+    [BotReportCommand.Name] = BotReportCommand.RunAsync,
+    // The operator's switch of a game — no new round while it is closed (C-2) — by a person, from docs/VAN-HANH.md.
+    [GameSwitchCommand.Name] = GameSwitchCommand.RunAsync,
+    // How a game stands: its switch, its lease, its newest round — by a person, or a probe after a deploy.
+    [GameStatusCommand.Name] = GameStatusCommand.RunAsync,
+    // The switch of the serving table-server slot — the deploy's step 2 — by the deploy script, or a person.
+    [TablesSwitchCommand.Name] = TablesSwitchCommand.RunAsync,
+    // Every table-server slot as the database has it — by the deploy script, or a person.
+    [TablesListCommand.Name] = TablesListCommand.RunAsync,
+    // An operator's void of a round nobody else will end — quarantined, in doubt, or of a slot taken since — by a person.
+    [TablesVoidCommand.Name] = TablesVoidCommand.RunAsync,
+    // The pending card rake collected into house_rake — by a person, or a schedule.
+    [TablesCollectRakeCommand.Name] = TablesCollectRakeCommand.RunAsync,
+    // The delivered outbox messages past the retention deleted now, as the worker's timer does every hour — by a person,
+    // from docs/VAN-HANH.md.
+    [OutboxPruneCommand.Name] = OutboxPruneCommand.RunAsync,
+    // The ledger's compaction: days rolled up, what is over 30 days compacted (docs/THIET-KE-P7B.md) — by a person, or the
+    // drill on a restored copy; the daily run is the hosted service below.
+    [LedgerCompactCommand.Name] = LedgerCompactCommand.RunAsync,
+    // A mail to one player, and the lobby's news published, retracted or listed (docs/HOP-DONG-TAI-KHOAN-SANH.md §3) — by a
+    // person, from docs/VAN-HANH.md; later the admin panel, through the same services.
+    [LobbyMailCommand.Name] = LobbyMailCommand.RunAsync,
+    [LobbyNewsCommand.Name] = LobbyNewsCommand.RunAsync,
+    // An operator asks a game's round to pop its jackpot, and reads a jackpot's pool and asks (docs/THIET-KE-HU.md model A —
+    // LAB ONLY) — by a person, from docs/VAN-HANH.md.
+    [JackpotPopCommand.Name] = JackpotPopCommand.RunAsync,
+    [JackpotStatusCommand.Name] = JackpotStatusCommand.RunAsync,
+};
+
+var ask = HostArguments.Of(args, commands.Keys);
+switch (ask.Kind)
+{
+    case HostAskKind.HealthCheck:
+        return await HealthProbe.RunAsync();
+    case HostAskKind.Command:
+        return await commands[ask.Word!](args);
+    case HostAskKind.UnknownCommand:
+        // Never the host: that is a second worker in this container, beside the one that serves (HostArguments).
+        await Console.Error.WriteLineAsync(HostArguments.Refusal(ask.Word!, commands.Keys));
+        return HostArguments.UnknownCommand;
+    default:
+        break;
+}
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddPlatformDefaults();
+
+builder.Services.AddOutboxRelay(builder.Configuration);
+// Delivered messages older than the retention (OutboxPrune:Retention, 24 h) deleted every hour: nothing reads them.
+builder.Services.AddOutboxPruning(builder.Configuration);
+
+// ledger.transaction.applied: the balances of the players a transaction touched, published on the cluster bus for the
+// game hosts to push (cmd 310, docs/THIET-KE-P4.md §4.6).
+builder.Services.AddOutboxHandler<LedgerBalancePublisher>();
+
+builder.Services.AddLedgerReconciliation(builder.Configuration);
+
+// The daily ledger compaction at 04:30 business time (docs/THIET-KE-P7B.md §8): OFF unless Compaction:ScheduleEnabled.
+builder.Services.AddLedgerCompaction(builder.Configuration);
+
+// Rounds of the card tables left playing under a closed table, ended every 15 s whatever became of their host
+// (docs/THIET-KE-P6.md §5.16) — beside each host's own pass: both are safe at once (DoubtResolverService).
+builder.Services.AddCardTableDoubtResolver();
+builder.Services.AddIdentityHousekeeping();
+
+// Every bot's login kept alive every half hour — the whole reserve, whichever games are on (docs/THIET-KE-BOT-CHUNG.md §2.1):
+// a bot never signs in again, and a login nobody keeps ends within 30 days (V018). The worker is the one process for it.
+builder.Services.AddBotLoginKeeping();
+
+var app = builder.Build();
+app.MapPlatformHealth();
+
+await app.RunAsync();
+return 0;

@@ -1,0 +1,30 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Platform.Core/Platform.Core.csproj" />
+    <Project Path="src/Platform.Infrastructure/Platform.Infrastructure.csproj" />
+    <Project Path="src/Platform.Protocol/Platform.Protocol.csproj" />
+    <Project Path="src/Platform.Api/Platform.Api.csproj" />
+    <Project Path="src/Platform.GameHost/Platform.GameHost.csproj" />
+    <Project Path="src/Platform.Worker/Platform.Worker.csproj" />
+    <Project Path="src/Platform.Migrator/Platform.Migrator.csproj" />
+    <Project Path="src/Platform.LoadGen/Platform.LoadGen.csproj" />
+    <Project Path="src/Games.TaiXiu/Games.TaiXiu.csproj" />
+    <Project Path="src/Games.TienLen/Games.TienLen.csproj" />
+    <Project Path="src/Games.Sicbo/Games.Sicbo.csproj" />
+    <Project Path="src/Games.BauCua/Games.BauCua.csproj" />
+    <Project Path="src/Games.XocDia/Games.XocDia.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
+    <Project Path="tests/Platform.Architecture.Tests/Platform.Architecture.Tests.csproj" />
+    <Project Path="tests/Platform.Ledger.Tests/Platform.Ledger.Tests.csproj" />
+    <Project Path="tests/Platform.Api.Tests/Platform.Api.Tests.csproj" />
+    <Project Path="tests/Platform.Identity.Tests/Platform.Identity.Tests.csproj" />
+    <Project Path="tests/Platform.GameHost.Tests/Platform.GameHost.Tests.csproj" />
+    <Project Path="tests/Games.TaiXiu.Tests/Games.TaiXiu.Tests.csproj" />
+    <Project Path="tests/Games.TienLen.Tests/Games.TienLen.Tests.csproj" />
+    <Project Path="tests/Games.Sicbo.Tests/Games.Sicbo.Tests.csproj" />
+    <Project Path="tests/Games.BauCua.Tests/Games.BauCua.Tests.csproj" />
+    <Project Path="tests/Games.XocDia.Tests/Games.XocDia.Tests.csproj" />
+  </Folder>
+</Solution>

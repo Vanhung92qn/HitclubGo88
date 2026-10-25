@@ -1,0 +1,26 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Platform.Infrastructure.Identity;
+
+namespace Platform.Infrastructure.Backoffice;
+
+public static class BackofficeServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers the admin panel's authentication (<see cref="BackofficeAuth"/>). Requires <c>AddPlatformDatabase</c> and a
+    /// <see cref="TimeProvider"/> (both from <c>AddPlatformDefaults</c>). Reads <see cref="BackofficeOptions"/> NOW: a host
+    /// without a valid TOTP sealing key dies at startup.
+    /// </summary>
+    public static IServiceCollection AddBackofficeAdmin(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(BackofficeOptions.FromConfiguration(configuration));
+        services.AddSingleton<PasswordHashing>();
+        services.AddSingleton<SignInThrottle>();
+        services.AddSingleton<TotpSecretProtector>();
+        services.AddSingleton<BackofficeAuth>();
+        services.AddSingleton<PlayerDirectory>();
+        services.AddSingleton<GameAdmin>();
+        services.AddSingleton<GameResultAdmin>();
+        return services;
+    }
+}

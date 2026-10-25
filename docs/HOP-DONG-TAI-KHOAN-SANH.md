@@ -1,0 +1,316 @@
+# Hợp đồng — tài khoản ở sảnh (két, lịch sử chơi, hộp thư/tin tức, chữ chạy, xác minh SĐT)
+
+Ngày: 2026-10-18 (phiên server-fd). Nguồn: mã client đã dịch ngược (`Client/assets/**/_restored_scripts/**`, prefab cạnh đó) và mã
+server (`backend/src`). Mâu thuẫn giữa tài liệu này và mã client ⇒ **mã client thắng**, sửa tài liệu ngay.
+
+Viết tắt (dưới `Client/assets/`): **SP** `base-popup/_restored_scripts/r001/SafePopup.ts` · **GCM** `base/_restored_scripts/r000/GameConfigManager.ts`
+· **GHN** `base/_restored_scripts/r001/GameHTTPNetwork.ts` · **GHP** `base-popup/_restored_scripts/r000/GameHistoryPopup.ts` · **PS**
+`base-popup/_restored_scripts/r001/PrivacySettings.ts` · **MP** `base-popup/_restored_scripts/r000/MessagePopup.ts` · **LVC**
+`lobby/_restored_scripts/r002/LobbyViewController.ts`.
+
+Chủ dự án chốt nghiệp vụ ngày 2026-10-18 (Q1–Q6 của bản giao lead); trả lời ghi ở `docs/KE-HOACH-NEN-TANG.md` §9.
+
+## 0. Chung cho mọi lệnh REST của sảnh đã đăng nhập
+
+- Client gửi access token **thô** trong `Authorization` (GHN:154 cho GET, :261 cho POST), không "Bearer".
+- Client đọc thân `{status, data}` (GHN:116-139): `status` 500 ⇒ gọi `refreshToken` rồi gửi lại cùng yêu cầu (tối đa 4 lần);
+  503 ⇒ popup bảo trì; số khác ⇒ việc của từng popup (thường là toast `data.message`). Thân rỗng hoặc không phải JSON ⇒ client
+  **im lặng** — một 404 của ASP.NET có thân rỗng.
+- Server: **HTTP 200** với `{status, data}`. `status` 500 **chỉ** khi access token sai/hết hạn, trả lời **trước** khi chạm
+  tiền (để lần gửi lại của client không bao giờ chuyển tiền hai lần). Lỗi nghiệp vụ = `status` 1 + `data.message`. HTTP 503 +
+  `status` 1 "Hệ thống đang bận, vui lòng thử lại." chỉ khi không kiểm được token (DB) hoặc gặp lỗi lập trình
+  (`LobbyEndpoints.AuthenticatedAsync`).
+
+## 1. Két sắt — `services.paygate` (`/gw/paygate/`)
+
+get-bid trả `services.paygate = https://<origin>/gw/paygate/` (`ClientConfigEndpoints.cs`); client ghép `?command=…`
+(GCM:619-621 `catTienURL`, GCM:650-654 `rutTienURL`). Mã: `backend/src/Platform.Api/Paygate/PaygateEndpoints.cs`,
+`backend/src/Platform.Infrastructure/Lobby/PlayerSafe.cs`.
+
+### 1.1 Lệnh
+
+| Lệnh | Client gọi khi | Thành công |
+|---|---|---|
+| `GET ?command=cattienvaoket&money=N` | Gửi két (SP:55-89): đã kiểm rỗng, ≤ 0, > số dư; gửi `Math.round(+x)` | `{"status":0,"data":{"message":"Gửi két thành công.","newBalance":<main sau>,"safe":<két sau>}}` |
+| `GET ?command=withdraw&money=N` | Rút két (SP:91-127): chỉ kiểm rỗng và > két — **0 và số âm lọt qua** (SP:94-96) | như trên, `message` "Rút két thành công." |
+| mọi lệnh khác, GET hay POST | nạp, phiếu rút, thẻ, `getOTPCode`…; giftcode đi **POST** JSON lên paygate (`lobby/_restored_scripts/r006/GiftCodeView.ts:114-133`) | `{"status":1,"data":{"message":"Chức năng này chưa được hỗ trợ."}}` — không bao giờ 404 |
+
+🔴 `withdraw` là **rút két** (chỉ SP gọi). Rút tiền ra ngoài của client là `initWithdrawalSlip`/`confirmWithdrawalSlip`/`cashout`.
+P8 Pha 4 (nạp qua kênh người chơi, server-b8) thêm lệnh của mình thành nhánh mới trong cùng bộ phân lệnh, mã ở tệp riêng.
+
+### 1.2 Client làm gì với câu trả lời
+
+- `status` 0: toast `data.message`; `GameConfigManager.gold = newBalance`, `goldSafe = safe`; phát `CallRefreshMoney` ⇒ `cmd 310`
+  trên socket sảnh (SP:70-78, 107-115). Thiếu `message` thì toast hiện rỗng — luôn gửi. Bản gốc hiện toast thành công bằng biểu
+  tượng LỖI (không ghi kiểu ⇒ `noti_error`); vá client #10 (`215342cc`) đổi sang `noti_succeed` từ lần build kế tiếp.
+- `status` ≠ 0 và ≠ 500: toast `data.message` (SP:79-82, 116-119).
+- Popup két **tự đóng trước khi gửi** (SP:63-64, 100-101) ⇒ không bấm đúp được; nhưng hai tab/hai thiết bị vẫn gửi song song.
+
+### 1.3 Luật server
+
+- **`money`**: đúng một giá trị, chỉ chữ số, chữ số đầu khác 0, tối đa 16 chữ số, từ 1 tới 2^53−1 — đúng thứ
+  `Math.round(+x).toString()` viết ra. Sai (rỗng, 0, dấu, thập phân, số mũ `1e+21`, khoảng trắng, hai giá trị, quá trần) ⇒
+  `status` 1 "Vui lòng nhập số tiền hợp lệ." (câu của SP:58). Chủ dự án chốt: tối thiểu 1, không trần ngoài số dư, không hạn
+  mức ngày, **không PIN/OTP khi rút** (`OTPcode.RUT_KET = 5` có trong `Define.ts:1120` nhưng không chỗ nào dùng).
+- **Người chơi** = người của access token. Yêu cầu không mang tham số người chơi nào.
+- **Tiền**: MỘT giao dịch sổ `Transfer` gồm 2 bút toán giữa `player_main` và `player_safe` của **cùng** người chơi, tham chiếu
+  `SafeTransfer` (8, id người chơi), khoá `safe:<id người chơi>:<guid 32 hex sinh cho mỗi yêu cầu HTTP>`. Client không gửi mã
+  yêu cầu nào (SP:65-67, 102-104) và chỉ tự gửi lại sau `status` 500 ⇒ **một yêu cầu = một lần chuyển**.
+- **Thiếu tiền** ⇒ ràng buộc không âm của sổ cái từ chối, không ghi gì ⇒ "Vượt quá số tiền bạn có." (gửi, SP:58) / "Vượt quá số
+  tiền bạn có trong két." (rút, SP:95). Hai lần chuyển cùng lúc vượt số dư ⇒ đúng một lần qua; cược và gửi két tranh cùng một
+  khoản ⇒ đúng một bên qua (lô cược quyết trên số dư main đã khoá).
+- **DB không trả lời** ⇒ gửi lại **cùng khoá**, tối đa 3 lần (nghỉ 0,2 s rồi 1 s). Hết lần: có lần **có thể đã COMMIT** ⇒
+  `status` 1 "Giao dịch đang được xử lý. Vui lòng kiểm tra số dư trước khi thử lại." (không bao giờ nói "chưa chuyển"); chắc
+  chưa ghi gì ⇒ "Hệ thống đang bận, vui lòng thử lại.". Một lần "có thể đã COMMIT" rồi lần sau hỏng kiểu hợp đồng sổ cái không
+  gọi tên ⇒ cũng "đang xử lý" (không phải HTTP 503 "thử lại"). Số dư thật tới sảnh qua `cmd 310` như mọi giao dịch.
+- **Giới hạn**: 30 lần chuyển mỗi người chơi mỗi phút (mỗi lần là một giao dịch sổ không bao giờ bị nén); quá ⇒ `status` 1 "Bạn thao
+  tác quá nhiều, vui lòng thử lại sau ít phút.", trước khi hỏi sổ cái.
+- **Bấm đúp (client)**: nút OK của popup xác nhận (`base/_restored_scripts/r001/CommonPopup.ts:110-111`) còn nhận bấm suốt 0,3 s ẩn
+  dần sau khi màn chờ của yêu cầu đã tắt ⇒ bấm đúp thật nhanh có thể gửi hai yêu cầu = hai lần chuyển (không mất/không đẻ xu). Đã
+  vá trong mã client #10 (`215342cc`: OK bỏ qua khi popup đang đóng), có hiệu lực từ lần build client kế tiếp (`docs/VA-CLIENT.md`).
+- **`newBalance`/`safe`** = `balance_after` của chính hai bút toán — không đọc lại sau COMMIT.
+- **Đẩy số dư**: giao dịch sổ ghi outbox như mọi giao dịch ⇒ `LedgerBalancePublisher` ⇒ `player.balance` ⇒ `cmd 310` tới mọi sảnh
+  của người chơi (THIET-KE-P4 §4.6). Không thêm đường nào.
+- **Két không bao giờ dính đường cược**: phép đối soát `SafeMovesOnlyWithItsOwnMain` — mọi bút toán trên `player_safe` nằm trong
+  một `Transfer` đúng 2 bút toán, bút toán kia trên `player_main` của **cùng** chủ, ngược dấu; nhận mọi tham chiếu (giao dịch
+  `e2e-transfer:` cũ của bộ e2e không có tham chiếu). Và `SafeTransferIsItsPlayersOwn` — mọi giao dịch mang tham chiếu
+  `SafeTransfer` là `Transfer` đúng 2 bút toán trên main và két của **đúng** người chơi tham chiếu nêu (bắt "chuyển két" giữa hai
+  main, hay mang tên người khác). Cả hai là phép kiểm về **sổ sách**: một vi phạm là nén sổ cái dừng.
+- Đang ngồi bàn bài mà chuyển hết vào két ⇒ ván sau bàn từ chối giữ tiền ghế đó (`CannotCover`,
+  `Platform.Infrastructure/Tables/CardTableStore.Money.cs:229`) — đường có sẵn, két không thêm rủi ro.
+
+### 1.4 Chứng minh
+
+- `Platform.Ledger.Tests.Lobby.PlayerSafeTests` (PostgreSQL thật, vai runtime): chuyển hai chiều đúng bút toán + tham chiếu +
+  khoá + outbox; thiếu tiền hai chiều; cùng yêu cầu chuyển một lần; **đua** hai lần chuyển vượt số dư (12 người chơi, mỗi chiều)
+  ⇒ đúng một qua; 40 lần chuyển hai chiều cùng lúc ⇒ không âm, cộng đúng; **cược Tài Xỉu đua gửi két** (10 người, một ván) ⇒ đúng
+  một bên qua; phiên chết trước COMMIT ⇒ gửi lại cùng khoá, chuyển một lần; COMMIT xong mà mất câu trả lời ⇒ cùng khoá tìm thấy
+  "đã ghi", không chuyển hai lần; "không rõ" rồi DB không dùng được ⇒ Unknown; DB không dùng được mọi lần ⇒ Unavailable, không
+  ghi gì; số dư trả về là của chính giao dịch dù có giao dịch khác chen ngay sau; thiếu két ⇒ lỗi bất biến; số tiền ngoài 1…2^53−1;
+  mất câu trả lời khi chuyển TRỌN số dư ⇒ vẫn "đã chuyển" (khoá được giành trước khi kiểm tiền); "có thể đã COMMIT" rồi lỗi lạ ⇒ Unknown.
+- `Platform.Ledger.Tests.Reconciliation.SafeReconciliationTests`: chuyển của sảnh + của bộ e2e ⇒ sạch; két sang main người khác,
+  két trong giao dịch cược, ba bút toán, đúc xu thẳng vào két ⇒ báo đúng giao dịch, không gì khác; giao dịch tham chiếu 8 giữa
+  hai main, hay mang tên người khác ⇒ báo đúng giao dịch.
+- `Platform.Identity.Tests.PaygateEndpointContractTests` (API thật): khung JSON đúng từng byte; 14 kiểu `money` xấu; thiếu tiền
+  hai chiều; chỉ đụng người của token (hai người đứng cạnh id không đổi); token sai ⇒ 500 và không ghi gì; lệnh khác GET/POST ⇒
+  "chưa hỗ trợ" HTTP 200; sổ cái không trả lời ⇒ "bận" / "đang xử lý", không bao giờ 500; lần thứ 31 trong một phút ⇒ "thao tác
+  quá nhiều", không chuyển.
+- Chưa có bài đầu–cuối bằng client thật qua Caddy cho tuyến này (CLAUDE.md §4): chủ dự án thử trên prod theo cách ở NHAT-KY.
+
+## 2. Lịch sử chơi — `fetch-user-transaction3`, `history/config`, `history/cleanup` (Bước 2)
+
+Popup `base-popup/data/prefabs/popup/gameHistoryPopup.prefab`: 5 dòng mỗi trang (GHP:62), cột **Thời Gian | Dịch Vụ | Chi Tiết Chơi
+| Thay Đổi | Số Tiền**; dòng mẫu đặt sẵn trong prefab: Dịch vụ "Xóc dĩa", Chi tiết "#XD4426407 - Đặt Lẻ(100), Kết quả : Sấp đôi,
+Thua 100" ⇒ **mỗi ván một dòng**, tiền ròng. Chủ dự án chốt: mọi game, đọc từ sổ cái; sau khi thử trên prod (2026-10-18):
+**"lịch sử chơi = lịch sử cược"** — CHỈ các ván; két, quà đăng ký, cộng xu không hiện ở popup này (có thể ở chỗ khác sau, ví dụ
+lịch sử nạp/rút, hoặc không). Mã:
+`backend/src/Platform.Api/Lobby/LobbyEndpoints.History.cs`, `backend/src/Platform.Infrastructure/Lobby/GameHistory.cs`,
+`HistoryRounds.cs`; cài đặt trong `lobby.player_setting` (V035).
+
+### 2.1 Lệnh
+
+| Lệnh | Client gọi khi | Trả lời |
+|---|---|---|
+| `GET /gw/sa/?command=fetch-user-transaction3&limit=5&skip=(trang−1)×5&assetName=gold` (GCM:608, GHP:128-169) | mở popup, sang trang | `{"status":0,"data":{"items":[{"createdTime","serviceName","description","exchangeValue","closingValue"}…]}}`, mới nhất trước |
+| `GET /api100/gameapi/public/history/config` (PS:116-127) | mở cài đặt bảo mật | `{"status":0,"data":{"timeCountDown":15}}` — phút |
+| `POST` cùng đường, thân JSON `{"timeCountDown":n}` (PS:141-153, GHN:260-263) | chọn 0 / 2 / 15 / 60 | `{"status":0,"data":{"timeCountDown":n}}` |
+| `GET /api100/gameapi/public/history/cleanup` (GCM:636, GHP:100-117) | "Xoá lịch sử" + xác nhận | `{"code":0,"status":0,"message":"Xoá thành công lịch sử cược"}` — ở **tầng ngoài cùng**, không có `data` |
+
+### 2.2 Client làm gì với câu trả lời
+
+- Trang: `status` ≠ 0 ⇒ toast "Đã xảy ra lỗi!" (GHP:136-138). Mỗi mục thành một dòng: giờ = `createdTime` × 1000 (**giây**,
+  GHP:149-151); `exchangeValue` > 0 in "+" xanh, còn lại "-" đỏ (`GameHistoryItemView.ts:46-48`; 0 ⇒ "-0"); `closingValue` = cột
+  Số Tiền. Ít hơn `limit` mục ⇒ hết trang; trang 1 rỗng ⇒ ảnh "chưa phát sinh cược".
+- POST giờ giữ: client hiện số **nó đã gửi**, bất kể trả lời (PS:147-152) — chỉ `status` 500 làm nó làm mới token và gửi lại.
+- Cleanup: `code` 0 và `status` 0 ⇒ ẩn mọi dòng + toast "Xoá thành công lịch sử cược" của chính client; khác ⇒ toast `message`.
+- Sự kiện `ON_UPDATE_PRIVACY_SETTING` không ai phát (kể cả JS gốc) ⇒ đổi giờ giữ xong popup vẫn giữ dòng cũ tới khi mở lại.
+  Vá client #11 (`fdd7d108`, từ lần phát hành client kế tiếp): `PrivacySettings` phát sự kiện khi POST trả `status` 0 ⇒ popup
+  đang mở đọc lại trang 1 ngay, rồi lần nữa khi cửa sổ trôi qua (`docs/VA-CLIENT.md`).
+
+### 2.3 Luật server
+
+- **Dòng của một ván**: ván **đã kết thúc** (Tài Xỉu, Sicbo, Bầu Cua, Xóc Đĩa: trạng thái 3 đã quyết toán; bàn bài: trạng thái 2)
+  có tiền của người chơi ⇒ MỘT dòng. `exchangeValue` = tổng mọi bút toán của ván trên **ví chính** (cược, hoàn cân cửa, trả
+  thưởng; bàn bài: giữ chỗ + quyết toán) = tiền ròng; `closingValue` = số dư sau bút toán **cuối** của ván; `createdTime` = giờ
+  bút toán đó. Ván chưa kết thúc ⇒ chưa có dòng. Ván ròng 0 (cược một mình được hoàn trọn, ván huỷ) ⇒ không dòng.
+- **Chỉ ván**: bút toán không thuộc ván nào (chuyển két, quà đăng ký, đúc/huỷ xu, chuyển) được đọc qua, không bao giờ thành dòng.
+- **Chi tiết chơi**: `#<mã><số ván> - <Đặt…>[, Kết quả : <kết quả>], Thắng|Thua <|ròng|>`, tiền có dấu phẩy nghìn; cửa của một
+  ván cộng dồn theo từng cửa, xếp theo số cửa. Chữ của client:
+
+| Game (gid) | Dịch vụ | Mã | Đặt | Kết quả |
+|---|---|---|---|---|
+| Tài Xỉu (100) | Tài Xỉu | `TX<sid>` | `Đặt Tài(6,000)` + `, Hoàn 3,000` nếu có hoàn cân cửa | `2-5-6(Tài)` (TaiXiuBetHistoryItemView.ts:98-100) |
+| Sicbo (407) | Sicbo | `SB<gn>` | `Đặt Tài(1,000), Đôi(2)(1,000), Tổng(9)(3,000)`; cửa: Chẵn, Lẻ, Tài, Xỉu, Đôi(n), Bão Bất Kì, Bão(n), Cặp(a-b), NHẤT…LỤC, Tổng(n) (cc-common BTPopupHistory.ts:411-596) | `9 / XỈU`, `12 / TÀI`, `3 / BÃO` (PopupHistory3979.ts:500-523) |
+| Bầu Cua Lộc Thú (16), Bầu Cua (12) | Bầu Cua Lộc Thú, Bầu Cua | `BC<gn>` | `Đặt Nai(10,000), Bầu(5,000)` (BauCuaController.ts:1710-1726) | `Nai,Nai,Cua` (:674-678) |
+| Xóc Đĩa Tứ Linh (14), Xóc Đĩa (9) | Xóc Dĩa Tứ Linh, Xóc Dĩa | `XD<gn>` | `Đặt 4 Đỏ(10,000), Chẵn(10,000)` (XocDiaFullScreenGameView.ts:723) | `Chẵn/4 Đỏ`, `Lẻ/3 Trắng`…; hai trắng = `Chẵn/Sấp Đôi` **chỉ ở bàn 7 cửa** — Tứ Linh phòng 1, 2 (`XocDiaTuLinhOptions.Production`); phòng 0, 3 và gid 9 (6 cửa, `XocDiaClassicWire.Gates`) chỉ `Chẵn` (:717; XocDiaTuLinhGameView.ts:886-903) |
+| Bàn bài: Tiến Lên (1), khác | Tiến Lên MN, Game bài | `TL<id ván>`, `GB<id ván>` | `Cược bàn 1,000` | không (client bàn bài không ghi kết quả) |
+
+  Tên dịch vụ của gid 12, 14, 9, 1 theo `base-popup/_restored_scripts/r000/InvitePopup.ts:68-82`; Tài Xỉu, Sicbo, Bầu Cua 16
+  không có tên chữ trong client (ảnh "TÀI XỈU", "SICBO TÀI PHÚ"; "Lộc Thú" là tên dự án đặt) ⇒ chữ tự chọn, đổi được khi chủ
+  dự án muốn. Danh sách phòng 7 cửa sao chép từ
+  `XocDiaTuLinhOptions.Production` (không cấu hình được: đổi là một quyết định) — đổi ở đó thì đổi ở `HistoryRounds` theo.
+- **Cửa sổ**: chỉ hiện dòng có giờ ≥ max(bây giờ − giờ giữ, lần xoá gần nhất). Giờ giữ ∈ {0, 2, 15, 60} phút, **mặc định 15**
+  (ảnh `base-popup/data/sprites/privacy_popup/baomat_3.png`); 0 ⇒ không hiện gì. Ván được xét theo bút toán **cuối**: cược trước
+  cửa sổ vẫn tính vào tiền ròng của ván kết thúc trong cửa sổ. Xoá lịch sử chỉ đổi những gì được **xem** — sổ cái giữ tất cả.
+  Người chơi chưa đặt/xoá gì thì không có hàng trong `lobby.player_setting`.
+- **Đọc**: một snapshot REPEATABLE READ. Quét ngược ví chính theo chỉ mục `(account_id, account_seq)`, lô 500, dừng ở bút toán
+  cũ hơn cửa sổ **một phút** (giờ bút toán là giờ BẮT ĐẦU giao dịch, một giao dịch sống tối đa 30 s ⇒ thứ tự giờ có thể lệch thứ
+  tự vị trí chút ít). Tiền ròng mỗi ván: `ix_transaction_reference` + `uq_entry_transaction_account`. Nén sổ cái (P7b) chỉ chạm ván
+  > 30 ngày, cửa sổ ≤ 60 phút.
+- **Tham số trang**: `limit` 1–50, `skip` 0–100.000, mỗi cái đúng một giá trị chỉ gồm chữ số; sai ⇒ `status` 1 "Chức năng này
+  chưa được hỗ trợ."; `assetName` khác "gold" ⇒ danh sách rỗng.
+- **POST giờ giữ**: chỉ nhận `Content-Type` JSON (trang web khác gửi được text/form mà không cần preflight), thân ≤ 1 KiB,
+  `timeCountDown` là số nguyên ∈ {0, 2, 15, 60}; sai ⇒ `status` 1 "Chức năng này chưa được hỗ trợ.", không đổi gì.
+- Người chơi = người của access token; token sai ⇒ `status` 500 trước khi đọc/ghi gì (§0).
+
+### 2.4 Chứng minh
+
+- `Platform.Ledger.Tests.Lobby.GameHistoryTests` (24 bài, PostgreSQL thật, vai runtime, ván chơi thật qua store của từng game):
+  Tài Xỉu (thắng có hoàn cân cửa, thua; chưa dòng khi mở/đóng chưa quyết toán; giờ dòng = bút toán cuối); ván ròng 0 (hoàn trọn,
+  huỷ) không dòng; Sicbo hai lệnh cộng dồn từng cửa; Bầu Cua 16 và 12; Xóc Đĩa 14 cửa/kết quả; "Sấp Đôi" theo 4 phòng Tứ Linh
+  + 2 phòng gid 9; Tiến Lên hai ghế; chỉ ván thành dòng (két, chuyển, xu cấp không), thứ tự, số dư của từng ván, trang, người
+  khác tách biệt; quét qua 520 bút toán két để tới một ván (quá một lô); giờ giữ mặc định/đặt/từ chối số lạ; cửa sổ 2/15/60
+  (ván trong/ngoài nửa phút); 0 phút; bút toán đặt sau mà giờ cũ hơn không cắt quét sớm; ván cược trước cửa sổ kết thúc trong cửa
+  sổ ⇒ đủ tiền ròng; ván kết thúc trước cửa sổ ⇒ không dòng (hiện lại khi giờ giữ 60); xoá lịch sử hai lần, người khác không bị xoá.
+- `Platform.Identity.Tests.HistoryEndpointContractTests` (API thật, ván Tài Xỉu thật trên DB của API): khung mục đúng tên trường,
+  giây, mới nhất trước, gửi/rút két qua API không thành dòng, trang 2, trang quá cuối, người khác tách biệt; 11 kiểu trang xấu;
+  trang nhỏ/lớn nhất; tài sản khác; giờ giữ mặc định 15, POST đặt, 0 ẩn hết, 2 hiện lại; 11 kiểu POST xấu + thân > 1 KiB; cleanup
+  đúng từng byte ở tầng ngoài, ẩn ván cũ, ván mới hiện, người khác không bị xoá; token sai ⇒ 500 ở mọi lệnh, không ghi gì.
+  `LobbyEndpointContractTests`: mặc định 15.
+- Chưa có bài đầu–cuối bằng client thật qua Caddy: chủ dự án thử trên prod (mở hồ sơ ⇒ Lịch sử chơi; cài đặt bảo mật; xoá).
+
+## 3. Hộp thư, tin tức, chữ chạy (Bước 3) — phần 1 (REST + lệnh) LIVE; phần 2 (lõi `cmd 104` theo sảnh) ĐÃ LÀM, chờ lead soát; nguồn chữ chạy chờ chủ dự án
+
+Chủ dự án đã chốt (Q3, 2026-10-18): thư soạn bằng lệnh worker (sau này trang admin P8 gọi CÙNG service), gửi **từng người** theo
+tên đăng nhập, "Từ:" = "Hệ thống", không có thư tự động; chữ chạy **tự động từ dữ liệu hệ thống, ảo lẫn thật**. Bảng: V035 đã
+LIVE (`lobby.mail`, `lobby.news`, `lobby.player_setting.news_seen_at`). Lead duyệt thiết kế 2026-10-18; phần 1 (§3.2–§3.3) làm
+trước, giao riêng, LIVE (main = prod `54697de6`); phần 2 (§3.4) sau.
+
+### 3.1 Client làm gì (bằng chứng)
+
+- `sa?command=fetchInbox` (GCM:661-664, MP:147-180): `data.unread` gán thẳng `unreadMessages`; `data.items[]` =
+  `{sendTime, title, content, sender, id, read}`, `sendTime` qua `new Date(x)` ⇒ **mili-giây**; mỗi thư một ô nhân bản, không giới hạn.
+- `readMessage&id=` (`MessageItemView.ts:56-66`, khi bấm thư chưa đọc): `status` 0 ⇒ ô thành "đã đọc", `unreadMessages -= 1`, vẽ lại
+  chấm; khác ⇒ toast `data.message`. `deleteMessage&id=` (`:68-86`, sau hộp xác nhận): `status` 0 ⇒ ẩn ô (KHÔNG trừ `unreadMessages`).
+- `getTopNews&type=2` (GCM:656-659, MP:112-145): `{title, content, url, createdTime}`, `createdTime` **mili-giây**; prefab có đúng
+  **20** ô tin — mục thứ 21 làm `showNews` ném lỗi, popup không mở (MP:223-229); mở tab Tin tức ⇒ `newNews = false`.
+- `cmd 104` (LVC:2007-2028): MỖI lần nhận ⇒ `unreadMessages = ur`, dòng chữ chạy = `bcm` (thay hẳn), `na > 0` ⇒ `newNews = true` (104
+  không bao giờ tắt nó). Chấm chuông ở sảnh = `unreadMessages > 0` (LVC:2036-2061); chấm tab Tin tức = `newNews`. Không chỗ nào hiện
+  con số — nhưng đọc thư thì client tự trừ 1 ⇒ `ur` phải là số thật; `na` chỉ cần 0/1.
+- Chữ chạy: node `floating_message` (`FloatStringCmp`) của sảnh — bật khi đã đăng nhập — quay vòng `bcm`, mỗi dòng mờ vào, đứng 5 s, mờ
+  ra (LVC:1900-1930); thanh đầu danh sách bàn (`TopHeaderPopup`) cùng nội dung. Tô vàng chỉ chuỗi cứng "SUN.WIN".
+
+### 3.2 REST trên `/gw/sa/` (API — ngoài lõi realtime)
+
+| Lệnh | Server làm |
+|---|---|
+| `fetchInbox` | 50 thư mới nhất chưa xoá của người của token; `unread` = MỌI thư chưa đọc chưa xoá (không chỉ 50); `sender` = cột `sender` ("Hệ thống") |
+| `readMessage&id=n` | Chỉ thư của người đó, chưa xoá: `read_at = coalesce(read_at, now)` (lặp lại vô hại) ⇒ `{"status":0,"data":{}}`; không thấy ⇒ `status` 1 "Không tìm thấy thư." (chữ tự chọn) |
+| `deleteMessage&id=n` | Xoá mềm `deleted_at = coalesce(deleted_at, now)` ⇒ `{"status":0,"data":{}}`, lặp lại vô hại; không phải thư của người đó ⇒ như trên |
+| `getTopNews&type=2` | ≤ 20 tin chưa thu hồi, mới nhất trước, `url` rỗng khi không có; ghi `news_seen_at = now` (UPSERT) — người chơi đã xem tin; `type` khác ⇒ danh sách rỗng, không ghi gì |
+
+`id` đúng một giá trị chữ số, 1–18 chữ số, > 0; sai ⇒ `status` 1 "Chức năng này chưa được hỗ trợ.". Phần 2: đọc/xoá thư và xem tin
+phát `player.inbox` trong cùng giao dịch (§3.4) ⇒ mọi tab của người đó đúng theo.
+
+### 3.3 Soạn — một service cho lệnh worker và P8
+
+- `LobbyMailbox.SendAsync(username, title, content, sentBy)` ⇒ `Sent(mailId, playerId)` | `NoSuchPlayer`; `sender` luôn "Hệ thống";
+  phát `player.inbox` của người nhận (§3.4). `LobbyNews.PublishAsync(title, content, url?, publishedBy)` ⇒ id, phát
+  `lobby.news`; `RetractAsync(id, retractedBy)` (không phát gì: người chơi đọc lại danh sách khi mở); `ReadShownAsync`,
+  `ReadForPlayerAsync` (đọc + ghi đã xem, một giao dịch). Độ dài theo CHECK của V035, báo trước khi hỏi DB (`ArgumentException`).
+- Lệnh worker `lobby-mail <username> --by … --title … --content …` và `lobby-news publish|retract|list` (docs/VAN-HANH.md "Thư và tin
+  tức"): tham số theo kiểu `game-switch` (không qua stdin — `docker exec -i` của công cụ nuốt stdin; thư không phải bí mật), một
+  dòng JSON, mã thoát 0 / 3 (không có người chơi / tin đó) / 4 như `GameCommands`.
+- P8 (server-b8) gọi cùng service; quyền `backoffice_app` trên schema `lobby` là migration riêng của P8 (V035 không cấp).
+
+### 3.4 LÕI `cmd 104` theo sảnh — ĐÃ LÀM (phần 2; lead duyệt 2026-10-18; vùng `Platform.GameHost/Realtime`, lead soát)
+
+Vì sao: trước phần này `TickerBoard` mã hoá 104 MỘT lần với `ur = 0, na = 0` cho mọi sảnh, mà client gán `unreadMessages = ur` ở
+MỌI 104 ⇒ có thư rồi thì mỗi lượt đẩy chữ chạy xoá chấm thư của mọi người.
+
+- **Trạng thái mỗi sảnh:** `(ur, na)` = `InboxBadge` trên `LobbyMember` (mất cùng nó), cạnh số dư đã hiện. Mọi 104 sau trả lời
+  LogIn — chữ chạy đổi, thư, tin, đọc lại — mang `(ur, na)` CỦA sảnh đó lúc gửi (`SocketSession.SendTicker`).
+- **Trả lời LogIn giữ nguyên** (`ur = 0, na = 0`; đường LogIn đã đo tải không thêm câu nào — phương án A). SAU trả lời, sảnh xin đọc
+  (`BadgeQueue`, tối đa 32.768 chờ — trên 25.000 socket một host; đầy ⇒ bỏ, đếm `realtime.badge.asks|dropped`, một dòng/phút).
+  `LobbyPush` đọc theo lô ≤ 1.000 sảnh một câu (`LobbyBadges`) trên **làn nền** của cửa DB: 2 quyền riêng, KHÔNG thuộc 24 quyền ⇒
+  `DatabaseGate.ReadersAtWorst` vẫn 18 (lead bỏ `CoalescingReader` riêng: nó nâng 18 lên 21). Đọc ra khác cái đang hiện ⇒ một 104
+  nữa; `(0, false)` (đa số) ⇒ không khung nào. Đọc lỗi ⇒ bỏ lô, một dòng/phút; chuông tới với sự kiện thư / lần xem tin / LogIn sau.
+  Câu đọc: `unnest($1::bigint[])` ⇒ đếm thư `read_at IS NULL AND deleted_at IS NULL` (`ix_mail_player`) + `coalesce(news_seen_at,
+  '-infinity') < max(published_at)` của tin chưa thu hồi (`ix_news_published`, quét chỉ mục); đã soát EXPLAIN trên schema V035.
+- **Đọc cũ hơn sự kiện thì bỏ:** mỗi sảnh đếm sự kiện chuông đã tới nó; lần đọc nhớ số đếm lúc xin; lúc trả mà số đếm đã khác ⇒ có
+  sự kiện mới hơn lần đọc ⇒ bỏ lần đọc.
+- **Bus — 2 loại mới, vài chục byte:**
+  - `player.inbox` `{"t":"player.inbox","p":42,"u":3,"n":1}` (`PlayerInboxChanged`): chuông và chấm tin của người `p` như giao dịch
+    thay đổi chúng thấy ⇒ mọi sảnh của `p` trên mọi host (mọi tab) nhận, đẩy 104 nếu khác cái đang hiện. Có `n` (lead duyệt
+    `{p, u, n}`): client KHÔNG BAO GIỜ tắt chấm tin bằng `na` 0 — người đã xem tin mà các lượt đẩy sau vẫn mang 1 thì chấm sáng lại.
+  - `lobby.news` `{"t":"lobby.news"}` (`LobbyNewsPublished`): mọi sảnh `na = 1`.
+- **Phát trong giao dịch** (lead chọn (c)): `pg_notify` trên CÙNG kết nối và giao dịch ghi (`TransactionalNotify`, kênh và codec của
+  `PostgresClusterBus`) — PostgreSQL giữ NOTIFY tới COMMIT, bỏ khi ROLLBACK ⇒ sự kiện có đúng khi thay đổi có; không outbox.
+  Phát: gửi / đọc / xoá thư ⇒ `player.inbox` của người đó (số đếm lại trong giao dịch; đọc/xoá lặp lại cũng phát, cùng số — sảnh
+  không đổi thì không khung); đăng tin ⇒ `lobby.news`; xem tin (`getTopNews`) ⇒ `player.inbox` với `n = 0`. Không phát: tên không
+  có, thư người khác, thư đã xoá, thu hồi tin (client không tắt chấm tin; danh sách đọc lại khi mở). Không bao giờ trong giao dịch
+  tiền: NOTIFY lấy khoá toàn cụm lúc COMMIT.
+- **Mất sự kiện** (bus nhanh, không đúng): bus nối lại ⇒ `LobbyPush` đọc lại số dư RỒI chuông của mọi người có sảnh (lô 1.000) và đẩy
+  nơi đã đổi. Đọc sau LogIn và resync chung một vòng lặp nền, **lần lượt**: không bên nào chờ hết phần tồn của bên kia (cả host đăng
+  nhập lại sau đổi màu = 25 lô).
+- **Mã hoá:** `TickerBoard.Push(codec, badge)` — `bcm` dùng chung; khung cache theo `(codec, ur, na)` với `ur` 0–20 (tối đa 2 × 21 × 2
+  = 84 khung mỗi bộ dòng, tạo lần đầu có sảnh cần, không closure trên đường của từng sảnh); `ur > 20` mã hoá riêng mỗi lần.
+- **Chữ chạy:** `lobby.ticker` không cắt được (`ClusterEventCodec.Check` từ chối gói quá 7.900 byte) ⇒ nguồn chữ chạy giữ ≤ 20 dòng ×
+  ≤ 200 ký tự (≈ 5 KB tiếng Việt) và tự `Check` trước khi phát.
+
+### 3.5 Nguồn chữ chạy — CHỜ CHỦ DỰ ÁN CHỐT (đề xuất đã trình 2026-10-18)
+
+- Thật: tiền ròng một ván ≥ ngưỡng (đề xuất 1.000.000), đọc chung từ sổ cái như lịch sử chơi, dùng chung bảng tên game; test kiến
+  trúc chặn họ game có tiền trên sổ cái mà thiếu tên ⇒ game làm sau tự lên. Ảo: Vinh danh ảo / đám đông của từng game qua một giao
+  diện chung. Tuỳ chọn: dòng thương hiệu admin soạn (như Sunwin và hệ cũ).
+- ~10 dòng, làm mới mỗi phút; một tiến trình giữ lease soạn và phát `lobby.ticker` (GameHost, nơi có Vinh danh ảo). Hệ cũ tham khảo:
+  `SP_BigWinner_GetNotify` (`C:\Server`, đọc mã, không mở cấu hình).
+- Chưa code tới khi chủ dự án chốt (ngưỡng, dòng thương hiệu, mẫu câu) và lead duyệt.
+
+### 3.6 Thứ tự làm sau khi duyệt
+
+1. REST + service + lệnh worker (không đụng lõi) ⇒ test hợp đồng + test PG thật. **ĐÃ LÀM** (§3.7).
+2. Lõi 104 theo phương án A ⇒ test GameHost + PG thật. **ĐÃ LÀM** (§3.8).
+3. Chữ chạy, sau khi chủ dự án chốt.
+
+### 3.7 Chứng minh (phần 1)
+
+- `Platform.Ledger.Tests.Lobby.LobbyMailTests` (PG thật, vai runtime): thư tới đúng người, từ "Hệ thống", chưa đọc; tên không có ⇒
+  không ghi gì; 55 thư ⇒ hộp hiện 50 mới nhất, `unread` đếm cả 52; người khác không đọc/xoá được; đọc lặp giữ giờ đầu, xoá lặp vô
+  hại, thư đã xoá không đọc được, DB còn đủ; chữ trống/quá dài bị từ chối trước DB, đúng ở giới hạn thì DB nhận; tin 22 ⇒ 20 mới
+  nhất, thu hồi ẩn với mọi người (lặp lại / id lạ ⇒ false); đọc tin ghi đã xem cho riêng người đó; `lobby-mail` / `lobby-news` một
+  dòng JSON + mã thoát 0/3/4 với 8 + 8 kiểu tham số xấu.
+- `Platform.Identity.Tests.MailEndpointContractTests` (API thật): hộp thư đúng tên trường, mili-giây, mới nhất trước, `unread`;
+  người khác hộp rỗng, đọc/xoá thư người khác ⇒ "Không tìm thấy thư."; `{"status":0,"data":{}}` khi đọc/xoá, lặp lại cũng vậy; 11
+  kiểu `id` xấu; tin 20/21 mới nhất, mili-giây, `url` rỗng khi không có, ghi đã xem; `type=1` rỗng, không ghi; token sai ⇒ 500 ở
+  cả bốn lệnh, không ghi gì. `LobbyEndpointContractTests`: người chơi mới vẫn nhận đúng dạng rỗng cũ.
+- `tools/test_worker_commands.py`: hai lệnh mới khớp bảng lệnh, nhãn image, sổ vận hành.
+
+### 3.8 Chứng minh (phần 2)
+
+- `SocketProtocolTests.Badges` (host thật, sổ cái + chuông giả, 10 ca): LogIn ⇒ 104 `(0, 0)` ⇒ 104 với `ur/na` đọc được (một câu cho
+  người đó); `(0, false)` ⇒ không 104 thứ hai; chữ chạy đổi ⇒ mỗi sảnh `ur/na` của nó, đúng loại khung (nhị phân / JSON); sự kiện thư
+  ⇒ mọi tab của đúng người trên CẢ HAI host, sảnh người khác không gì; sự kiện tin ⇒ `na = 1` mọi sảnh, giữ chuông, tin thứ hai không
+  khung; xem tin ⇒ sảnh của người đó nhận `na = 0`, lượt đẩy sau vẫn 0 cho người đó và vẫn 1 cho người khác; resync ⇒ đọc lại
+  một câu cả hai người, chỉ sảnh đổi được đẩy; `ur` 25 và 21 đúng số qua LogIn lẫn chữ chạy; lần đọc cũ hơn sự kiện bị bỏ; đọc
+  lỗi ⇒ vẫn đăng nhập, một dòng log, sự kiện thư sau vẫn sáng chuông.
+- `LobbyPushTests` (+3): resync 1.001 người ⇒ số dư 1.000 rồi chuông 1.000, số dư 1 rồi chuông 1, chỉ 2 sảnh đổi được đẩy; 3 lô
+  LogIn chờ + 2 lần nối lại bus ⇒ thứ tự `R1, B1, R2, B2, B3` (resync không chờ hết các lô, lô không chờ resync thứ hai); đọc lỗi ⇒
+  một dòng/phút kèm số dòng đã nén. `BadgeQueueTests`: đầy 32.768 ⇒ bỏ, đếm 3, hai dòng Warning cách một phút; lấy đúng thứ tự,
+  theo lô, mỗi lần xin mang số sự kiện của sảnh. `TickerBoardTests` (+2): 84 khung dùng chung đúng nội dung, khác nhau từng đôi;
+  `ur > 20` mã hoá riêng mỗi lần, khung dùng chung không đổi. `BalanceReaderTests`: số học cửa — 18 + 4 quyền đọc chỗ ngồi + 2 còn
+  lại = 24, làn nền 2, và các `CoalescingReader` đúng là `BalanceReader` + `TaiXiuPositionReader` (thêm cái thứ ba ⇒ đỏ).
+- `Platform.Ledger.Tests.Lobby.LobbyBadgesTests` (PG thật, vai runtime, một bus thật riêng nghe như tiến trình khác): chuông đếm thư chưa đọc
+  chưa xoá; chấm tin theo `news_seen_at` và tin chưa thu hồi; gửi/đọc/xoá/đăng tin/xem tin ⇒ đúng sự kiện, đúng thứ tự; tên không
+  có, thư người khác, thư đã xoá, thu hồi ⇒ không sự kiện; NOTIFY trong giao dịch ⇒ chưa tới trước COMMIT, ROLLBACK ⇒ không bao giờ
+  tới. `ClusterEventCodecTests` (+1): khứ hồi và dạng dây của hai loại mới.
+- Đột biến 12/12 ĐỎ (`lobby/mutate_step3b.py`): ba của lead (chữ chạy đẩy `ur = 0`, thư tới mọi sảnh, resync bỏ chuông) và chín của
+  ta (đọc cũ được nhận, khung lặp khi không đổi, resync chờ hết các lô, `na` ngoài khoá cache, `ur` 21 dùng chung, LogIn không xin
+  đọc, hàng đầy không đếm, xem tin báo trước khi ghi, sự kiện thư mang id thư thay id người).
+
+## 4. Xác minh số điện thoại — ĐÃ CHỐT, CHƯA LÀM (Đợt 3)
+
+- Bot Telegram **riêng cho người chơi** (tách bot báo admin): chia sẻ số ⇒ mã 6 số; chỉ số Việt Nam; một số ↔ một tài khoản.
+- Email: **hoãn** (trong client email dùng cho "Quên mật khẩu": `lobby/_restored_scripts/r005/LoginPopup.ts:151-157`, LVC:500-506
+  ⇒ `forgotPassword` ⇒ OTP email ⇒ `forgotPasswordVerify`; client luôn mở ô OTP sau `registerEmail` nên không "chỉ thêm email"
+  được). Lệnh email hiện trả "chưa hỗ trợ".

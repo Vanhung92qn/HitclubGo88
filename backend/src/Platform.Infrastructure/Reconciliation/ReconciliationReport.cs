@@ -1,0 +1,294 @@
+using Platform.Infrastructure.Outbox;
+
+namespace Platform.Infrastructure.Reconciliation;
+
+/// <summary>The invariants <see cref="LedgerReconciler"/> checks. Each violation names the one it breaks.</summary>
+public enum ReconciliationCheck
+{
+    /// <summary>
+    /// The reconciler actually saw a ledger: the <c>coin_issuance</c> system account, created by the migration, must be
+    /// among the accounts examined. A check that looked at nothing would otherwise report "clean".
+    /// </summary>
+    LedgerVisible,
+
+    /// <summary>Per asset, the balances of all accounts sum to zero.</summary>
+    BalancesSumToZeroPerAsset,
+
+    /// <summary>Every account balance equals the sum of its entries.</summary>
+    BalanceEqualsSumOfEntries,
+
+    /// <summary>Every ledger transaction sums to zero per asset.</summary>
+    TransactionSumsToZeroPerAsset,
+
+    /// <summary>Every ledger transaction has at least two entries.</summary>
+    TransactionHasAtLeastTwoEntries,
+
+    /// <summary>
+    /// No balance is negative unless the account's KIND allows it — read from <c>ledger.account_kind</c>, not from the
+    /// copy on the account row. An unknown kind allows nothing.
+    /// </summary>
+    NegativeBalanceAllowedByKind,
+
+    /// <summary>The oldest pending outbox message is younger than the configured threshold.</summary>
+    OutboxLagWithinThreshold,
+
+    /// <summary>A game round settled or voided has emptied its escrow (docs/THIET-KE-P5.md §4.13).</summary>
+    EndedRoundEscrowIsEmpty,
+
+    /// <summary>A live game round's escrow holds exactly the bets taken in it.</summary>
+    LiveRoundEscrowHoldsItsBets,
+
+    /// <summary>A game round's stored outcome returns its stakes exactly: refunds + payouts + rake = stakes.</summary>
+    RoundOutcomeReturnsItsStakes,
+
+    /// <summary>The house rake booked for a game round is the rake its positions stored — none for a round not settled.</summary>
+    RoundRakeIsBooked,
+
+    /// <summary>
+    /// No game round is still live a minute after the next one should have opened: the game would be standing still (a
+    /// settlement the database kept failing, or the escrow brake closed). Nor is a game without a live round, a minute
+    /// after its last one's paying time, while a host holds its lease: the next round does not open.
+    /// </summary>
+    GameKeepsItsSchedule,
+
+    /// <summary>
+    /// Every stored outcome of a round with dice is the one its dice give: a position on the winning side is paid twice
+    /// its matched stake less the round's rake, a position on the losing side nothing (Games.TaiXiu.RoundRules).
+    /// </summary>
+    RoundOutcomeFollowsItsDice,
+
+    /// <summary>A round's <c>matched</c> is what each side holds after balancing: its stakes less its refunds.</summary>
+    RoundMatchedIsEachSidesStake,
+
+    /// <summary>Every position's stake, and its refund once stored, are the sums over its bets.</summary>
+    RoundPositionsEqualTheirBets,
+
+    /// <summary>
+    /// The settlement of a round credited each player what its position stores (refund + payout), and a void each
+    /// player's stake: the right total paid to the wrong players is reported too.
+    /// </summary>
+    RoundPaidEachPlayerItsOutcome,
+
+    /// <summary>
+    /// Every game that has a lease row has a switch row (game.game_switch, docs/THIET-KE-P5.md §4.14). A game without
+    /// one opens no round, and no command gives it one: its switch comes from the migration that brings the game.
+    /// </summary>
+    GameHasItsSwitch,
+
+    /// <summary>
+    /// Every table stack holds exactly the holds of its player's card rounds that are playing or quarantined — both ways
+    /// (docs/THIET-KE-P6.md §5.17, TableStackMatchesLiveHold). The subject is the player.
+    /// </summary>
+    CardTableStackHoldsItsLiveHolds,
+
+    /// <summary>
+    /// Every ledger transaction of a card round posted, account by account, what the round's rows say: the hold each
+    /// seat's main −hold and its own stack +hold; the settlement each seat's stack −hold, main +(hold + net), and the rake
+    /// on the pending account the round's id names; the void each seat's stack −hold and main +hold (§5.17,
+    /// CardRoundHoldsEachSeat and CardRoundPaysEachSeat).
+    /// </summary>
+    CardRoundPostsWhatItsRowsSay,
+
+    /// <summary>
+    /// A card round's rows add up: its seats are those dealt, each holding its hold; settled, every seat has its result,
+    /// nets and rake sum to zero, the rake is its seats' rake and within the bounds of its base, and each seat's balance
+    /// after is where its main account's entry left it (§5.17, CardRoundPaysEachSeat).
+    /// </summary>
+    CardRoundRowsAddUp,
+
+    /// <summary>A card round has one hold, and one settlement or one void as its status says, and nothing else; no transaction refers to a round that does not exist.</summary>
+    CardRoundHasExactlyItsTransactions,
+
+    /// <summary>
+    /// The pending card rake accounts are credited only by card rounds' settlements and debited only by collections into
+    /// house_rake; and every coin the settled rounds took is pending or collected (§5.17, CardRoundRakeIsBooked). The
+    /// last is a total: its subject is null.
+    /// </summary>
+    CardRakeIsAccountedFor,
+
+    /// <summary>No card round is quarantined: its holds are frozen until an operator voids it (§5.17, NoQuarantinedRound).</summary>
+    NoQuarantinedCardRound,
+
+    /// <summary>
+    /// No card round plays under a table that closed longer ago than <see cref="LedgerReconciler.CardRoundInDoubtAfter"/>:
+    /// nobody would end it (§5.17, NoRoundLeftInDoubt).
+    /// </summary>
+    NoCardRoundLeftInDoubt,
+
+    /// <summary>
+    /// No card round plays under an epoch its slot has left, nor for longer than
+    /// <see cref="LedgerReconciler.CardRoundOutlivesItsHostAfter"/>: its host hangs, or a sweep missed it (§5.17).
+    /// </summary>
+    NoCardRoundOutlivesItsHost,
+
+    /// <summary>A Sicbo round settled or refunded has emptied its escrow (docs/THIET-KE-SICBO.md §4.9).</summary>
+    SicboEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Sicbo round's escrow, its bets and its positions hold the same stakes.</summary>
+    SicboLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Sicbo position is the sum of its player's bets in the round, and no bet is without its position.</summary>
+    SicboPositionsEqualTheirBets,
+
+    /// <summary>
+    /// A settled Sicbo round credited each player the return it stored, a refunded one each player's stake, and a live one
+    /// neither stored nor paid anything.
+    /// </summary>
+    SicboRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Sicbo round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    SicboGameKeepsItsSchedule,
+
+    /// <summary>A Bầu Cua round settled or refunded has emptied its escrow (docs/THIET-KE-BAU-CUA.md §4.9).</summary>
+    BauCuaEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Bầu Cua round's escrow, its bets and its positions hold the same stakes.</summary>
+    BauCuaLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Bầu Cua position is the sum of its player's bets in the round, and no bet is without its position.</summary>
+    BauCuaPositionsEqualTheirBets,
+
+    /// <summary>
+    /// A settled Bầu Cua round credited each player the return it stored, a refunded one each player's stake, and a live one
+    /// neither stored nor paid anything.
+    /// </summary>
+    BauCuaRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Bầu Cua round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    BauCuaGameKeepsItsSchedule,
+
+    /// <summary>
+    /// Every compaction batch sums to zero over the accounts it recorded, and recorded every entry it deleted but those of
+    /// the escrows it deleted (docs/THIET-KE-P7B.md §7.2, N1). The subject is the batch.
+    /// </summary>
+    CompactionBatchBalances,
+
+    /// <summary>
+    /// The statistics of a rolled-up day whose rounds are all still there are what those rounds come to, player by player
+    /// and game by game; and every rolled-up day holds the rows its roll-up wrote (N2). The subject is the player.
+    /// </summary>
+    StatisticsMatchRoundRows,
+
+    /// <summary>
+    /// "Lifetime = statistics + raw rows", against the ledger: what compactions recorded leaving and reaching a player's
+    /// main account for a game is what the statistics say of its compacted rounds (N3). The subject is the player.
+    /// </summary>
+    StatisticsMatchCompactedLedger,
+
+    /// <summary>
+    /// No ledger transaction and no escrow account of a Tài Xỉu or Sicbo round that does not exist: a request sent again
+    /// after its round was compacted (N4). The subject is the round.
+    /// </summary>
+    NoRoundTransactionOutlivesItsRound,
+
+    /// <summary>
+    /// The rolled-up days follow one another, no compaction went past the statistics, and nothing it could compact is left
+    /// below the newest finished compaction's limit (N5).
+    /// </summary>
+    CompactionHorizonHolds,
+
+    /// <summary>
+    /// The Tài Xỉu crowd is shown as it bet (P7c §6.2): every bet of a crowd pool has its chunk, and every chunk whose bet
+    /// landed is the bet of its side's pool, on its side, in its round, for the sum of its shares — or the round's session
+    /// detail is not served. About what is shown, not the books. Only the rounds opened in the last two hours are read
+    /// (<c>LedgerReconciler.CrowdCheckWindow</c>): nothing of a round changes once it has ended. The subject is the round.
+    /// </summary>
+    CrowdShownAsItBet,
+
+    /// <summary>A Xóc Đĩa round settled or refunded has emptied its escrow (docs/THIET-KE-XOC-DIA.md §4.9). The subject is the round.</summary>
+    XocDiaEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Xóc Đĩa round's escrow, its bets and its positions hold the same stakes.</summary>
+    XocDiaLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Xóc Đĩa position is the sum of its player's bets (increments) in the round, and no bet is without its position.</summary>
+    XocDiaPositionsEqualTheirBets,
+
+    /// <summary>
+    /// A settled Xóc Đĩa round credited each player the return it stored, a refunded one each player's stake, and a live one
+    /// neither stored nor paid anything.
+    /// </summary>
+    XocDiaRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Xóc Đĩa round, in any room, is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    XocDiaGameKeepsItsSchedule,
+
+    /// <summary>
+    /// A player's safe moves only against its own main account (docs/HOP-DONG-TAI-KHOAN-SANH.md §1): every entry on a
+    /// <c>player_safe</c> account belongs to a transfer of exactly two entries whose other one is on the SAME owner's
+    /// <c>player_main</c>, for the opposite amount — so no bet, hold or payout ever reaches a safe. Any reference: the
+    /// end-to-end harness's transfers carry none. The subject is the ledger transaction.
+    /// </summary>
+    SafeMovesOnlyWithItsOwnMain,
+
+    /// <summary>
+    /// Every transaction referenced as a safe move (<c>LedgerReferenceKind.SafeTransfer</c>) is a transfer of exactly two
+    /// entries, on the main account and on the safe of the player its reference names — what the check above cannot see from
+    /// the safes: a "safe move" between two main accounts, or one that names another player. The subject is the transaction.
+    /// </summary>
+    SafeTransferIsItsPlayersOwn,
+}
+
+/// <summary>What each check is about: the books, or the running of the games.</summary>
+public static class ReconciliationChecks
+{
+    /// <summary>
+    /// A check about the RUNNING of the games, not the books: a game standing still, an outbox lagging, a card round a host
+    /// left behind or an operator must void. Such a violation does not stop a compaction — it removes only rounds that
+    /// ended, and these checks are about rounds that did not. Every other check, and every check added later, is about
+    /// the books: one violation of it and nothing is compacted (docs/THIET-KE-P7B.md §8). The crowd shown otherwise than it
+    /// bet is about what players see, not the books, either: its money is checked by Tài Xỉu's checks like any bet's.
+    /// </summary>
+    public static bool IsOperational(ReconciliationCheck check) => check is
+        ReconciliationCheck.OutboxLagWithinThreshold
+        or ReconciliationCheck.GameKeepsItsSchedule
+        or ReconciliationCheck.GameHasItsSwitch
+        or ReconciliationCheck.SicboGameKeepsItsSchedule
+        or ReconciliationCheck.BauCuaGameKeepsItsSchedule
+        or ReconciliationCheck.XocDiaGameKeepsItsSchedule
+        or ReconciliationCheck.NoQuarantinedCardRound
+        or ReconciliationCheck.NoCardRoundLeftInDoubt
+        or ReconciliationCheck.NoCardRoundOutlivesItsHost
+        or ReconciliationCheck.CrowdShownAsItBet;
+}
+
+/// <param name="Check">The invariant that is broken.</param>
+/// <param name="Subject">
+/// The account, ledger transaction or asset that breaks it; <c>null</c> when it concerns the whole ledger or outbox, or
+/// for the line that counts violations not listed.
+/// </param>
+/// <param name="Detail">Human-readable evidence (amounts, counts).</param>
+public sealed record ReconciliationViolation(ReconciliationCheck Check, long? Subject, string Detail);
+
+/// <summary>
+/// Something a run says that breaks no invariant and must not go unsaid: a game left closed by its switch
+/// (<see cref="LedgerReconciler.ClosedSwitchNotice"/>). Logged at Warning, every run; it does not make a run unclean.
+/// </summary>
+/// <param name="Subject">The game.</param>
+/// <param name="Detail">Human-readable: who, since when, what to do.</param>
+public sealed record ReconciliationNotice(long? Subject, string Detail);
+
+/// <summary>Result of one reconciliation run, taken from one database snapshot.</summary>
+/// <param name="AccountsExamined">Rows of <c>ledger.account</c> in the snapshot.</param>
+/// <param name="TransactionsExamined">Rows of <c>ledger.transaction</c> in the snapshot.</param>
+/// <param name="EntriesExamined">Rows of <c>ledger.entry</c> in the snapshot.</param>
+/// <param name="Outbox">Outbox backlog when the run finished.</param>
+/// <param name="Violations">
+/// Every violation found; at most <see cref="LedgerReconciler.MaxListedPerCheck"/> per check are listed, followed by
+/// one line counting the rest.
+/// </param>
+public sealed record ReconciliationReport(
+    long AccountsExamined,
+    long TransactionsExamined,
+    long EntriesExamined,
+    OutboxBacklog Outbox,
+    IReadOnlyList<ReconciliationViolation> Violations)
+{
+    /// <summary>
+    /// No violation. Never true for a run that saw no ledger: that is reported as a <see cref="ReconciliationCheck.LedgerVisible"/> violation.
+    /// </summary>
+    public bool IsClean => Violations.Count == 0;
+
+    /// <summary>What the run says beside its verdict (<see cref="ReconciliationNotice"/>); a clean run may carry some.</summary>
+    public IReadOnlyList<ReconciliationNotice> Notices { get; init; } = [];
+}

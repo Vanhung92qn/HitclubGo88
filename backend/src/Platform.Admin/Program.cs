@@ -1,0 +1,38 @@
+using Platform.Admin;
+using Platform.Infrastructure.Hosting;
+
+if (HealthProbe.IsRequested(args))
+{
+    return await HealthProbe.RunAsync();
+}
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddPlatformDefaults();
+builder.AddAdminAuthEndpoints();
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+// One-off setup before the server starts: create the first admin and print its otpauth:// URI, then exit.
+if (AdminBootstrap.IsRequested(args))
+{
+    return await AdminBootstrap.RunAsync(app.Services, args);
+}
+
+app.UsePlatformForwardedHeaders();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapPlatformHealth();
+app.MapAdminAuthEndpoints();
+app.MapAdminPlayerEndpoints();
+app.MapAdminGameEndpoints();
+// The OpenAPI document describes the admin API; it must not be public on an origin whose auth is a cookie the browser
+// sends anyway. Serve it only in Development (where the SPA's typed client is generated from it); production never exposes it.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+app.MapFallbackToFile("index.html");
+
+await app.RunAsync();
+return 0;

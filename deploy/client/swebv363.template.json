@@ -1,0 +1,14 @@
+{
+  "status": 0,
+  "rs_domain": "./rs/",
+  "host_domain": "./gw/",
+  "lp_domain": "/",
+  "tracking_url": "",
+  "availableGames": [],
+  "loginConfig": {
+    "sun.win": {
+      "authorizationEndpoint": "./gw/gw/auth/authorize",
+      "tokenEndpoint": "./gw/gw/auth/token"
+    }
+  }
+}

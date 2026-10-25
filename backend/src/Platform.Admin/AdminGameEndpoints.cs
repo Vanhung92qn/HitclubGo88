@@ -1,0 +1,209 @@
+using System.Text.Json;
+using Platform.Infrastructure.Backoffice;
+
+namespace Platform.Admin;
+
+/// <summary>
+/// The admin panel's game open/close (P8 Phase 3):
+/// <list type="bullet">
+/// <item><c>GET /api/admin/games</c> — every game's switch (open, who/when, note) with the two signals the UI gates
+///   "open" on: table-hosted and driven. Needs a session.</item>
+/// <item><c>POST /api/admin/games/{id}/switch</c> — {open, note?} opens or closes. Needs a session, a superadmin and the
+///   CSRF token; audited. Opening a game that is table-hosted or has no driver yet is refused 409 (the API is the
+///   boundary, not the SPA); closing is always allowed. A flip takes effect from the NEXT round — the running round
+///   plays out.</item>
+/// </list>
+/// </summary>
+public static class AdminGameEndpoints
+{
+    public const string ListPath = "/api/admin/games";
+    public const string SwitchPath = "/api/admin/games/{id:int}/switch";
+    public const string ResultPath = "/api/admin/games/{id:int}/result";
+    public const string TablePath = "/api/admin/games/{id:int}/table";
+
+    private const int MaxNoteLength = 500;
+
+    public static WebApplication MapAdminGameEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        app.MapGet(ListPath, ListAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(SwitchPath, SetSwitchAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(ResultPath, GetResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(ResultPath, SetResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(ResultPath, ClearResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(TablePath, GetTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    private static async Task<IResult> ListAsync(HttpContext http, BackofficeAuth auth, GameAdmin games, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var rows = await games.ListAsync(ct).ConfigureAwait(false);
+        var items = rows
+            .Select(r => new GameDto(r.GameId, r.Open, r.ChangedAt, r.ChangedBy, r.Note, r.TableHosted, r.Driven))
+            .ToArray();
+        return TypedResults.Ok(new GamesResponse(items));
+    }
+
+    private static async Task<IResult> SetSwitchAsync(int id, HttpContext http, BackofficeAuth auth, GameAdmin games, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        SetSwitchRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetSwitchRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.Open is null || (request.Note is { Length: > MaxNoteLength }))
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await games.SetAsync(
+            (short)id, request.Open.Value, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            GameSwitchResult.Ok => TypedResults.Ok(new SwitchResponse(outcome.Row!.Open, outcome.Changed)),
+            GameSwitchResult.NotOpenable => AdminHttp.Error(StatusCodes.Status409Conflict, "not_openable", outcome.Reason),
+            _ => AdminHttp.Error(StatusCodes.Status404NotFound, "not_found"),
+        };
+    }
+
+    // ---- Set-result (chỉnh cầu, level 2): the live table, and pre-setting the dice of the current round, gated off real bettors; audited. ----
+
+    private static async Task<IResult> GetTableAsync(int id, HttpContext http, BackofficeAuth auth, GameResultAdmin results, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return Results.Content(await results.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> GetResultAsync(int id, HttpContext http, BackofficeAuth auth, GameResultAdmin results, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return TypedResults.Ok(new ResultResponse(ToDto(await results.PendingAsync((short)id, ct).ConfigureAwait(false))));
+    }
+
+    private static async Task<IResult> SetResultAsync(int id, HttpContext http, BackofficeAuth auth, GameResultAdmin results, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        SetResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is null || !IsFace(request.Die1) || !IsFace(request.Die2) || !IsFace(request.Die3) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await results.SetAsync(
+            (short)id, request.Die1!.Value, request.Die2!.Value, request.Die3!.Value,
+            session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            GameResultSetResult.Ok => TypedResults.Ok(new ResultResponse(ToDto(outcome.Pending))),
+            GameResultSetResult.Disabled => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "real_bettor"),
+        };
+    }
+
+    private static async Task<IResult> ClearResultAsync(int id, HttpContext http, BackofficeAuth auth, GameResultAdmin results, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        var cleared = await results.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
+    private static bool IsFace(int? value) => value is >= 1 and <= 6;
+
+    private static ResultDto? ToDto(GameResultOverrideRow? row) =>
+        row is null ? null : new ResultDto(row.Die1, row.Die2, row.Die3, row.CreatedBy, row.CreatedAt, row.Note);
+
+    public sealed record GameDto(short Id, bool Open, DateTimeOffset ChangedAt, string ChangedBy, string? Note, bool TableHosted, bool Driven);
+
+    public sealed record GamesResponse(IReadOnlyList<GameDto> Items);
+
+    public sealed record SetSwitchRequest(bool? Open, string? Note);
+
+    public sealed record SwitchResponse(bool Open, bool Changed);
+
+    public sealed record SetResultRequest(int? Die1, int? Die2, int? Die3, string? Note);
+
+    public sealed record ResultDto(int Die1, int Die2, int Die3, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record ResultResponse(ResultDto? Result);
+
+    public sealed record ClearResultResponse(bool Cleared);
+}

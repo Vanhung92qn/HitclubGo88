@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Sicbo's rules (gid 407, client bundle cc30-sicbo-taiphu-3979), pure: no I/O, no clock, no randomness of their own
+       (CLAUDE.md §8). The random source is injected; the one used for money draws with RandomNumberGenerator. Only
+       Platform.Core: enforced by Platform.Architecture.Tests. Design: docs/THIET-KE-SICBO.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

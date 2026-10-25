@@ -1,0 +1,475 @@
+-- P7b for Bầu Cua (2026-10-15): the ledger compaction and the statistics take Bầu Cua's rounds (V021, gid 16) as they take
+-- Sicbo's: reference kind 7, escrow account kind 23, transaction kinds bet 20 / settle 21 / void 22 (docs/THIET-KE-P7B.md).
+--
+-- Bầu Cua's shape is Sicbo's: game.baucua_round (status 3 settled, 4 voided; gn orders a game's rounds), one position per
+-- player and round in game.baucua_round_player (stake; returned written once at settlement), gate totals, bets. So each
+-- function below is its latest definition (V016; ledger.compact_rounds V020's) with a Bầu Cua branch beside Sicbo's, and
+-- nothing else changed:
+--   * report.round_positions: a settled round counts stake as staked and returned - stake as won or lost; a voided one
+--     gives the stake back (voided); no rake.
+--   * ledger.compactable_rounds, ledger.overdue_rounds: ended Bầu Cua rounds, each game's newest kept.
+--   * ledger.compact_rounds: kind 7 asked; escrow 23; the round's bets, gate totals and positions counted, recorded in
+--     rows_deleted and deleted children first, then the round - exactly as counted, or LDG08. Every check in it (no coin
+--     minted against a round, only the kinds a round posts, each player's money as its positions say) applies unchanged.
+--   * ledger.sweep_orphan_escrows: an empty, never written escrow 23 of a round no longer there.
+-- Owners and grants stay: CREATE OR REPLACE keeps them. ledger.compaction_batch takes kind 7; ledger_compactor reads and
+-- deletes Bầu Cua's four tables.
+--
+-- Live: a CHECK widened on a table of a few rows, an index on game.baucua_round, grants, functions replaced.
+
+ALTER TABLE ledger.compaction_batch
+    DROP CONSTRAINT ck_compaction_batch_kind,
+    ADD CONSTRAINT ck_compaction_batch_kind CHECK (reference_kind IN (2, 3, 5, 7));
+
+-- What ledger.compactable_rounds reads: the ended rounds by when they ended (as V016 for Sicbo).
+CREATE INDEX ix_baucua_round_ended ON game.baucua_round ((coalesce(settled_at, voided_at))) WHERE status IN (3, 4);
+
+GRANT SELECT ON game.baucua_round, game.baucua_round_player, game.baucua_round_gate, game.baucua_bet TO ledger_compactor;
+GRANT DELETE ON game.baucua_round, game.baucua_round_player, game.baucua_round_gate, game.baucua_bet TO ledger_compactor;
+
+CREATE OR REPLACE FUNCTION report.round_positions(p_from timestamptz, p_until timestamptz, p_players bigint[] DEFAULT NULL)
+    RETURNS TABLE (player_id bigint, game_id smallint, reference_kind smallint, round_id bigint, ended_at timestamptz,
+                   rounds integer, voided_rounds integer, staked bigint, voided bigint, refunded bigint,
+                   won bigint, lost bigint, rake bigint, table_stake bigint)
+    LANGUAGE sql
+    STABLE
+AS $$
+    -- Tài Xỉu: settled 3 (refund + payout came back), voided 4 (the stake came back).
+    SELECT p.player_id, r.game_id, 2::smallint, r.id, e.ended_at,
+           (r.status = 3)::integer, (r.status = 4)::integer,
+           p.stake,
+           CASE WHEN r.status = 4 THEN p.stake ELSE 0 END,
+           CASE WHEN r.status = 3 THEN p.refund ELSE 0 END,
+           greatest(n.net, 0), greatest(-n.net, 0),
+           CASE WHEN r.status = 3 THEN p.rake ELSE 0 END,
+           0::bigint
+      FROM game.round AS r
+     CROSS JOIN LATERAL (SELECT coalesce(r.settled_at, r.voided_at) AS ended_at) AS e
+      JOIN game.round_player AS p ON p.round_id = r.id
+     CROSS JOIN LATERAL (SELECT CASE WHEN r.status = 3 THEN p.refund + p.payout - p.stake ELSE 0 END AS net) AS n
+     WHERE r.status IN (3, 4)
+       AND coalesce(r.settled_at, r.voided_at) >= p_from AND coalesce(r.settled_at, r.voided_at) < p_until
+       AND (p_players IS NULL OR p.player_id = ANY (p_players))
+    UNION ALL
+    -- Sicbo: settled 3 (returned came back), voided 4 (the stake came back); no rake.
+    SELECT p.player_id, r.game_id, 5::smallint, r.id, e.ended_at,
+           (r.status = 3)::integer, (r.status = 4)::integer,
+           p.stake,
+           CASE WHEN r.status = 4 THEN p.stake ELSE 0 END,
+           0::bigint,
+           greatest(n.net, 0), greatest(-n.net, 0),
+           0::bigint,
+           0::bigint
+      FROM game.sicbo_round AS r
+     CROSS JOIN LATERAL (SELECT coalesce(r.settled_at, r.voided_at) AS ended_at) AS e
+      JOIN game.sicbo_round_player AS p ON p.round_id = r.id
+     CROSS JOIN LATERAL (SELECT CASE WHEN r.status = 3 THEN p.returned - p.stake ELSE 0 END AS net) AS n
+     WHERE r.status IN (3, 4)
+       AND coalesce(r.settled_at, r.voided_at) >= p_from AND coalesce(r.settled_at, r.voided_at) < p_until
+       AND (p_players IS NULL OR p.player_id = ANY (p_players))
+    UNION ALL
+    -- Bau Cua (V021): settled 3 (returned came back), voided 4 (the stake came back); no rake.
+    SELECT p.player_id, r.game_id, 7::smallint, r.id, e.ended_at,
+           (r.status = 3)::integer, (r.status = 4)::integer,
+           p.stake,
+           CASE WHEN r.status = 4 THEN p.stake ELSE 0 END,
+           0::bigint,
+           greatest(n.net, 0), greatest(-n.net, 0),
+           0::bigint,
+           0::bigint
+      FROM game.baucua_round AS r
+     CROSS JOIN LATERAL (SELECT coalesce(r.settled_at, r.voided_at) AS ended_at) AS e
+      JOIN game.baucua_round_player AS p ON p.round_id = r.id
+     CROSS JOIN LATERAL (SELECT CASE WHEN r.status = 3 THEN p.returned - p.stake ELSE 0 END AS net) AS n
+     WHERE r.status IN (3, 4)
+       AND coalesce(r.settled_at, r.voided_at) >= p_from AND coalesce(r.settled_at, r.voided_at) < p_until
+       AND (p_players IS NULL OR p.player_id = ANY (p_players))
+    UNION ALL
+    -- Card games: settled 2 (hold + net came back, the net after the seat's rake), voided 3 (the hold came back).
+    SELECT s.player_id, r.game_id, 3::smallint, r.id, r.ended_at,
+           (r.status = 2)::integer, (r.status = 3)::integer,
+           s.hold,
+           CASE WHEN r.status = 3 THEN s.hold ELSE 0 END,
+           0::bigint,
+           greatest(n.net, 0), greatest(-n.net, 0),
+           CASE WHEN r.status = 2 THEN s.rake ELSE 0 END,
+           CASE WHEN r.status = 2 THEN r.stake ELSE 0 END
+      FROM game.card_round AS r
+      JOIN game.card_round_seat AS s ON s.round_id = r.id
+     CROSS JOIN LATERAL (SELECT CASE WHEN r.status = 2 THEN s.net ELSE 0 END AS net) AS n
+     WHERE r.status IN (2, 3)
+       AND r.ended_at >= p_from AND r.ended_at < p_until
+       AND (p_players IS NULL OR s.player_id = ANY (p_players))
+$$;
+
+CREATE OR REPLACE FUNCTION ledger.compactable_rounds(p_limit timestamptz)
+    RETURNS TABLE (reference_kind smallint, round_id bigint, ended_at timestamptz)
+    LANGUAGE sql
+    STABLE
+AS $$
+    WITH lim AS (SELECT p_limit AS until),
+    newest_round AS (SELECT n.game_id, max(n.sid) AS sid FROM game.round AS n GROUP BY n.game_id),
+    newest_sicbo AS (SELECT n.game_id, max(n.gn) AS gn FROM game.sicbo_round AS n GROUP BY n.game_id),
+    newest_baucua AS (SELECT n.game_id, max(n.gn) AS gn FROM game.baucua_round AS n GROUP BY n.game_id),
+    newest_card AS (SELECT n.game_id, max(n.id) AS id FROM game.card_round AS n GROUP BY n.game_id)
+    SELECT 2::smallint, r.id, coalesce(r.settled_at, r.voided_at)
+      FROM lim, game.round AS r
+      JOIN newest_round AS m ON m.game_id = r.game_id
+     WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < lim.until AND r.sid < m.sid
+    UNION ALL
+    SELECT 5::smallint, r.id, coalesce(r.settled_at, r.voided_at)
+      FROM lim, game.sicbo_round AS r
+      JOIN newest_sicbo AS m ON m.game_id = r.game_id
+     WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < lim.until AND r.gn < m.gn
+    UNION ALL
+    SELECT 7::smallint, r.id, coalesce(r.settled_at, r.voided_at)
+      FROM lim, game.baucua_round AS r
+      JOIN newest_baucua AS m ON m.game_id = r.game_id
+     WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < lim.until AND r.gn < m.gn
+    UNION ALL
+    SELECT 3::smallint, r.id, r.ended_at
+      FROM lim, game.card_round AS r
+      JOIN newest_card AS m ON m.game_id = r.game_id
+     WHERE r.status IN (2, 3) AND r.ended_at < lim.until AND r.id < m.id
+$$;
+
+CREATE OR REPLACE FUNCTION ledger.overdue_rounds(p_limit timestamptz)
+    RETURNS TABLE (reference_kind smallint, round_id bigint, ended_at timestamptz)
+    LANGUAGE sql
+    STABLE
+AS $$
+    WITH ended AS (
+        SELECT 2::smallint AS kind, r.game_id, r.sid AS rank, r.id, coalesce(r.settled_at, r.voided_at) AS ended_at
+          FROM game.round AS r
+         WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < p_limit
+        UNION ALL
+        SELECT 5::smallint, r.game_id, r.gn, r.id, coalesce(r.settled_at, r.voided_at)
+          FROM game.sicbo_round AS r
+         WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < p_limit
+        UNION ALL
+        SELECT 7::smallint, r.game_id, r.gn, r.id, coalesce(r.settled_at, r.voided_at)
+          FROM game.baucua_round AS r
+         WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < p_limit
+        UNION ALL
+        SELECT 3::smallint, r.game_id, r.id, r.id, r.ended_at
+          FROM game.card_round AS r
+         WHERE r.status IN (2, 3) AND r.ended_at < p_limit
+    ), last AS (
+        SELECT e.kind, e.game_id, max(e.rank) AS rank FROM ended AS e GROUP BY e.kind, e.game_id
+    )
+    SELECT e.kind, e.id, e.ended_at
+      FROM ended AS e
+      JOIN last AS l ON l.kind = e.kind AND l.game_id = e.game_id
+     WHERE e.rank < l.rank
+$$;
+
+CREATE OR REPLACE FUNCTION ledger.compact_rounds(p_run bigint, p_reference_kind smallint, p_round_ids bigint[])
+    RETURNS bigint
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+    run            ledger.compaction_run;
+    asked          integer := coalesce(cardinality(p_round_ids), 0);
+    allowed        integer;
+    escrow_kind    smallint := CASE p_reference_kind WHEN 2 THEN 20 WHEN 5 THEN 21 WHEN 7 THEN 23 END;
+    bad_escrow     bigint;
+    bad            record;
+    n_transactions integer;
+    n_entries      integer;
+    n_escrow_entries integer;
+    n_escrows      integer;
+    first_round    bigint;
+    last_round     bigint;
+    ended_from     timestamptz;
+    ended_until    timestamptz;
+    game_rows      jsonb;
+    batch          bigint;
+    imbalance      numeric;
+    recorded       bigint;
+    deleted        integer;
+    counted        integer;
+    game_table     text;
+BEGIN
+    SELECT * INTO run FROM ledger.compaction_run AS r WHERE r.id = p_run FOR UPDATE;
+    IF NOT FOUND OR run.finished_at IS NOT NULL THEN
+        RAISE EXCEPTION 'compaction run % is not open', p_run USING ERRCODE = 'LDG07';
+    END IF;
+
+    IF p_reference_kind NOT IN (2, 3, 5, 7) OR asked NOT BETWEEN 1 AND 10000
+       OR (SELECT count(DISTINCT x) FROM unnest(p_round_ids) AS x) <> asked THEN
+        RAISE EXCEPTION 'a batch is 1 to 10000 distinct rounds of kind 2, 3, 5 or 7 (asked: % of kind %)', asked, p_reference_kind
+            USING ERRCODE = 'LDG07';
+    END IF;
+
+    -- Every round asked is compactable now — or nothing is done.
+    SELECT count(*), min(c.round_id), max(c.round_id), min(c.ended_at), max(c.ended_at)
+      INTO allowed, first_round, last_round, ended_from, ended_until
+      FROM ledger.compactable_rounds(ledger.compaction_limit(run.cutoff)) AS c
+     WHERE c.reference_kind = p_reference_kind AND c.round_id = ANY (p_round_ids);
+    IF allowed <> asked THEN
+        RAISE EXCEPTION 'batch of run %: % of the % rounds of kind % asked may not be compacted (not ended, not before the limit %, or the newest of their game)',
+                        p_run, asked - allowed, asked, p_reference_kind, ledger.compaction_limit(run.cutoff)
+            USING ERRCODE = 'LDG08';
+    END IF;
+
+    -- A round's escrow goes with it only empty, and only with every entry it ever had among the batch's.
+    IF escrow_kind IS NOT NULL THEN
+        SELECT a.id INTO bad_escrow
+          FROM ledger.account AS a
+         WHERE a.kind = escrow_kind AND a.owner_id = ANY (p_round_ids)
+           AND (a.balance <> 0
+                OR EXISTS (SELECT 1
+                             FROM ledger.entry AS e
+                             JOIN ledger.transaction AS t ON t.id = e.transaction_id
+                            WHERE e.account_id = a.id
+                              -- coalesce: a transaction with no reference must count as another's, not vanish in a NULL.
+                              AND NOT coalesce(t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids), false)))
+         LIMIT 1;
+        IF FOUND THEN
+            RAISE EXCEPTION 'batch of run %: the escrow account % of its rounds is not empty, or has entries of other transactions', p_run, bad_escrow
+                USING ERRCODE = 'LDG08';
+        END IF;
+    END IF;
+
+    -- Coins minted against a round never go with it: minting stays recognisable (V002, coin_issue).
+    SELECT t.reference_id AS round_id, t.id AS transaction_id INTO bad
+      FROM ledger.transaction AS t
+      JOIN ledger.entry AS e ON e.transaction_id = t.id
+      JOIN ledger.account AS a ON a.id = e.account_id
+     WHERE t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids) AND a.kind = 90
+     ORDER BY t.reference_id, t.id
+     LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'batch of run %: round % has ledger transaction % with an entry on coin_issuance — coins minted against a round are never compacted; nothing is compacted',
+                        p_run, bad.round_id, bad.transaction_id
+            USING ERRCODE = 'LDG08';
+    END IF;
+
+    -- Only the kinds a round of this kind posts: a bet, a settlement and a void (Tài Xỉu, Sicbo); a hold, a settlement and
+    -- a void (card games). Anything else that names the round is not the round's to take with it.
+    SELECT t.reference_id AS round_id, t.id AS transaction_id, t.kind INTO bad
+      FROM ledger.transaction AS t
+     WHERE t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids)
+       AND t.kind <> ALL (CASE p_reference_kind WHEN 3 THEN ARRAY[23, 21, 22] ELSE ARRAY[20, 21, 22] END::smallint[])
+     ORDER BY t.reference_id, t.id
+     LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'batch of run %: round % has ledger transaction % of kind %, which a round of reference kind % never posts; nothing is compacted',
+                        p_run, bad.round_id, bad.transaction_id, bad.kind, p_reference_kind
+            USING ERRCODE = 'LDG08';
+    END IF;
+
+    -- Each player's main account moved exactly as the batch's positions say, game by game: debited what it staked,
+    -- credited what came back (staked + won - lost) — the identity N3 checks over the compacted part, checked here
+    -- while the rows to judge by are still there. A batch that passes this can never turn N3 red.
+    SELECT x.* INTO bad
+      FROM (
+        WITH posted AS (
+            SELECT a.owner_id AS player_id, g.game_id,
+                   coalesce(sum(-e.amount) FILTER (WHERE e.amount < 0), 0) AS debited,
+                   coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0) AS credited,
+                   array_agg(DISTINCT t.reference_id ORDER BY t.reference_id) AS rounds
+              FROM ledger.transaction AS t
+              JOIN (SELECT r.id, r.game_id FROM game.round AS r WHERE p_reference_kind = 2 AND r.id = ANY (p_round_ids)
+                    UNION ALL
+                    SELECT r.id, r.game_id FROM game.sicbo_round AS r WHERE p_reference_kind = 5 AND r.id = ANY (p_round_ids)
+                    UNION ALL
+                    SELECT r.id, r.game_id FROM game.baucua_round AS r WHERE p_reference_kind = 7 AND r.id = ANY (p_round_ids)
+                    UNION ALL
+                    SELECT r.id, r.game_id FROM game.card_round AS r WHERE p_reference_kind = 3 AND r.id = ANY (p_round_ids)) AS g
+                ON g.id = t.reference_id
+              JOIN ledger.entry AS e ON e.transaction_id = t.id
+              JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = 1
+             WHERE t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids)
+             GROUP BY a.owner_id, g.game_id
+        ), said AS (
+            SELECT p.player_id, p.game_id, sum(p.staked) AS staked, sum(p.staked + p.won - p.lost) AS returned,
+                   array_agg(DISTINCT p.round_id ORDER BY p.round_id) AS rounds
+              FROM report.round_positions('-infinity'::timestamptz, 'infinity'::timestamptz) AS p
+             WHERE p.reference_kind = p_reference_kind AND p.round_id = ANY (p_round_ids)
+             GROUP BY p.player_id, p.game_id
+        )
+        SELECT coalesce(o.player_id, s.player_id) AS player_id, coalesce(o.game_id, s.game_id) AS game_id,
+               array_to_string(coalesce(o.rounds, s.rounds), ', ') AS rounds,
+               coalesce(o.debited, 0) AS debited, coalesce(o.credited, 0) AS credited,
+               coalesce(s.staked, 0) AS staked, coalesce(s.returned, 0) AS returned
+          FROM posted AS o
+          FULL JOIN said AS s ON s.player_id = o.player_id AND s.game_id = o.game_id
+         WHERE coalesce(o.debited, 0) <> coalesce(s.staked, 0) OR coalesce(o.credited, 0) <> coalesce(s.returned, 0)
+         ORDER BY 1, 2
+         LIMIT 1) AS x;
+    IF FOUND THEN
+        RAISE EXCEPTION 'batch of run %: player %, game %, round(s) %: the rounds'' ledger transactions debited its main account % and credited it %, its positions say % staked and % returned — the money did not move as the rows say; nothing is compacted',
+                        p_run, bad.player_id, bad.game_id, bad.rounds, bad.debited, bad.credited, bad.staked, bad.returned
+            USING ERRCODE = 'LDG08';
+    END IF;
+
+    -- What will go, counted before anything goes.
+    SELECT count(*) INTO n_transactions
+      FROM ledger.transaction AS t
+     WHERE t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids);
+
+    SELECT count(*), count(*) FILTER (WHERE a.kind = escrow_kind AND a.owner_id = ANY (p_round_ids))
+      INTO n_entries, n_escrow_entries
+      FROM ledger.transaction AS t
+      JOIN ledger.entry AS e ON e.transaction_id = t.id
+      JOIN ledger.account AS a ON a.id = e.account_id
+     WHERE t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids);
+
+    SELECT count(*) INTO n_escrows
+      FROM ledger.account AS a
+     WHERE a.kind = escrow_kind AND a.owner_id = ANY (p_round_ids);
+
+    IF p_reference_kind = 2 THEN
+        SELECT jsonb_build_object(
+                   'game.bet',          (SELECT count(*) FROM game.bet AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.round_player', (SELECT count(*) FROM game.round_player AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.round_side',   (SELECT count(*) FROM game.round_side AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.crowd_chunk',  (SELECT count(*) FROM game.crowd_chunk AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.round',        asked)
+          INTO game_rows;
+    ELSIF p_reference_kind = 5 THEN
+        SELECT jsonb_build_object(
+                   'game.sicbo_bet',          (SELECT count(*) FROM game.sicbo_bet AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.sicbo_round_gate',   (SELECT count(*) FROM game.sicbo_round_gate AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.sicbo_round_player', (SELECT count(*) FROM game.sicbo_round_player AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.sicbo_round',        asked)
+          INTO game_rows;
+    ELSIF p_reference_kind = 7 THEN
+        SELECT jsonb_build_object(
+                   'game.baucua_bet',          (SELECT count(*) FROM game.baucua_bet AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.baucua_round_gate',   (SELECT count(*) FROM game.baucua_round_gate AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.baucua_round_player', (SELECT count(*) FROM game.baucua_round_player AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.baucua_round',        asked)
+          INTO game_rows;
+    ELSE
+        SELECT jsonb_build_object(
+                   'game.card_round_seat', (SELECT count(*) FROM game.card_round_seat AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.card_round',      asked)
+          INTO game_rows;
+    END IF;
+
+    INSERT INTO ledger.compaction_batch (run_id, reference_kind, rounds, first_round_id, last_round_id, ended_from, ended_until,
+                                         transactions, entries, escrow_entries, escrows, rows_deleted)
+    VALUES (p_run, p_reference_kind, asked, first_round, last_round, ended_from, ended_until,
+            n_transactions, n_entries, n_escrow_entries, n_escrows, game_rows)
+    RETURNING id INTO batch;
+
+    -- What leaves each account, per game: the record that keeps balance = compacted + remaining entries.
+    INSERT INTO ledger.compaction_account (batch_id, account_id, game_id, debited, credited, entries, first_seq, last_seq)
+    SELECT batch, e.account_id, g.game_id,
+           coalesce(sum(-e.amount) FILTER (WHERE e.amount < 0), 0),
+           coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0),
+           count(*), min(e.account_seq), max(e.account_seq)
+      FROM ledger.transaction AS t
+      JOIN (SELECT r.id, r.game_id FROM game.round AS r WHERE p_reference_kind = 2 AND r.id = ANY (p_round_ids)
+            UNION ALL
+            SELECT r.id, r.game_id FROM game.sicbo_round AS r WHERE p_reference_kind = 5 AND r.id = ANY (p_round_ids)
+            UNION ALL
+            SELECT r.id, r.game_id FROM game.baucua_round AS r WHERE p_reference_kind = 7 AND r.id = ANY (p_round_ids)
+            UNION ALL
+            SELECT r.id, r.game_id FROM game.card_round AS r WHERE p_reference_kind = 3 AND r.id = ANY (p_round_ids)) AS g
+        ON g.id = t.reference_id
+      JOIN ledger.entry AS e ON e.transaction_id = t.id
+      JOIN ledger.account AS a ON a.id = e.account_id
+     WHERE t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids)
+       AND NOT (a.kind IS NOT DISTINCT FROM escrow_kind AND a.owner_id = ANY (p_round_ids))
+     GROUP BY e.account_id, g.game_id;
+
+    -- Whole transactions sum to zero and every escrow that goes is empty: what is recorded sums to zero too.
+    SELECT coalesce(sum(c.credited - c.debited), 0), coalesce(sum(c.entries), 0)
+      INTO imbalance, recorded
+      FROM ledger.compaction_account AS c
+     WHERE c.batch_id = batch;
+    IF imbalance <> 0 OR recorded + n_escrow_entries <> n_entries THEN
+        RAISE EXCEPTION 'batch % of run %: what it records sums to % (entries recorded % + escrow % of %)',
+                        batch, p_run, imbalance, recorded, n_escrow_entries, n_entries
+            USING ERRCODE = 'LDG08';
+    END IF;
+
+    -- Then it goes: the game's rows (children first), the ledger's, the escrows, the rounds. Each delete removes
+    -- exactly what was counted.
+    FOR game_table, counted IN
+        SELECT k, v::integer
+          FROM jsonb_each_text(game_rows) AS j(k, v)
+         ORDER BY CASE k WHEN 'game.bet' THEN 1 WHEN 'game.sicbo_bet' THEN 1 WHEN 'game.card_round_seat' THEN 1
+                         WHEN 'game.baucua_bet' THEN 1
+                         WHEN 'game.round_player' THEN 2 WHEN 'game.sicbo_round_gate' THEN 2 WHEN 'game.baucua_round_gate' THEN 2
+                         WHEN 'game.round_side' THEN 3 WHEN 'game.sicbo_round_player' THEN 3 WHEN 'game.baucua_round_player' THEN 3
+                         WHEN 'game.crowd_chunk' THEN 4
+                         ELSE 9 END
+    LOOP
+        IF game_table IN ('game.round', 'game.sicbo_round', 'game.baucua_round', 'game.card_round') THEN
+            CONTINUE;  -- the rounds go last, after the ledger
+        END IF;
+
+        EXECUTE format('DELETE FROM %s AS x WHERE x.round_id = ANY ($1)', game_table) USING p_round_ids;
+        GET DIAGNOSTICS deleted = ROW_COUNT;
+        IF deleted <> counted THEN
+            RAISE EXCEPTION 'batch % of run %: % rows of % deleted, % counted', batch, p_run, deleted, game_table, counted
+                USING ERRCODE = 'LDG08';
+        END IF;
+    END LOOP;
+
+    DELETE FROM ledger.entry AS e
+     USING ledger.transaction AS t
+     WHERE e.transaction_id = t.id AND t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids);
+    GET DIAGNOSTICS deleted = ROW_COUNT;
+    IF deleted <> n_entries THEN
+        RAISE EXCEPTION 'batch % of run %: % entries deleted, % counted', batch, p_run, deleted, n_entries USING ERRCODE = 'LDG08';
+    END IF;
+
+    DELETE FROM ledger.transaction AS t WHERE t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids);
+    GET DIAGNOSTICS deleted = ROW_COUNT;
+    IF deleted <> n_transactions THEN
+        RAISE EXCEPTION 'batch % of run %: % transactions deleted, % counted', batch, p_run, deleted, n_transactions USING ERRCODE = 'LDG08';
+    END IF;
+
+    IF escrow_kind IS NOT NULL THEN
+        DELETE FROM ledger.account AS a WHERE a.kind = escrow_kind AND a.owner_id = ANY (p_round_ids);
+        GET DIAGNOSTICS deleted = ROW_COUNT;
+        IF deleted <> n_escrows THEN
+            RAISE EXCEPTION 'batch % of run %: % escrow accounts deleted, % counted', batch, p_run, deleted, n_escrows USING ERRCODE = 'LDG08';
+        END IF;
+    END IF;
+
+    IF p_reference_kind = 2 THEN
+        DELETE FROM game.round AS r WHERE r.id = ANY (p_round_ids);
+    ELSIF p_reference_kind = 5 THEN
+        DELETE FROM game.sicbo_round AS r WHERE r.id = ANY (p_round_ids);
+    ELSIF p_reference_kind = 7 THEN
+        DELETE FROM game.baucua_round AS r WHERE r.id = ANY (p_round_ids);
+    ELSE
+        -- Its hold's answer stays: the tombstone that refuses the round id to a hold sent again (THIET-KE-P7B §3).
+        DELETE FROM game.card_round AS r WHERE r.id = ANY (p_round_ids);
+    END IF;
+    GET DIAGNOSTICS deleted = ROW_COUNT;
+    IF deleted <> asked THEN
+        RAISE EXCEPTION 'batch % of run %: % rounds deleted, % asked', batch, p_run, deleted, asked USING ERRCODE = 'LDG08';
+    END IF;
+
+    RETURN batch;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION ledger.sweep_orphan_escrows()
+    RETURNS integer
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+    swept integer;
+BEGIN
+    DELETE FROM ledger.account AS a
+     WHERE ((a.kind = 20 AND NOT EXISTS (SELECT 1 FROM game.round AS r WHERE r.id = a.owner_id))
+            OR (a.kind = 21 AND NOT EXISTS (SELECT 1 FROM game.sicbo_round AS r WHERE r.id = a.owner_id))
+            OR (a.kind = 23 AND NOT EXISTS (SELECT 1 FROM game.baucua_round AS r WHERE r.id = a.owner_id)))
+       AND a.balance = 0 AND a.entry_seq = 0
+       AND NOT EXISTS (SELECT 1 FROM ledger.entry AS e WHERE e.account_id = a.id);
+    GET DIAGNOSTICS swept = ROW_COUNT;
+    RETURN swept;
+END
+$$;

@@ -1,0 +1,318 @@
+using System.Data;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Infrastructure.Persistence;
+
+namespace Platform.Infrastructure.Games;
+
+/// <summary>
+/// A game's switch as its row has it (game.game_switch, V012): open or closed, and who last changed it. (The card
+/// tables' contract carries the two fields it needs as Platform.Infrastructure.Tables.GameSwitch.)
+/// </summary>
+public sealed record GameSwitchRow(short GameId, bool Open, DateTimeOffset ChangedAt, string ChangedBy, string? Note);
+
+/// <summary>
+/// How a game stands, for an operator: its switch, whose its lease is, and its newest round — read in one statement, at
+/// one reading of the database's clock (the worker's <c>game-status</c>). Ages are in seconds, as that clock had them.
+/// </summary>
+/// <param name="Lease">Null for a game without a lease row.</param>
+/// <param name="Round">Null before the game's first round.</param>
+/// <param name="SwitchChangedSecondsAgo">Since the switch last changed.</param>
+public sealed record GameStatus(DateTimeOffset At, GameSwitchRow Switch, GameStatusLease? Lease, GameStatusRound? Round, double SwitchChangedSecondsAgo)
+{
+    /// <summary>What a driver's turn may add to the schedule before the round it opens is there to be read.</summary>
+    private const double DriverTurnSeconds = 2;
+
+    /// <summary>
+    /// Whether the host that drives the game does NOT know its switch — a game host of before V012, whose statement
+    /// that opens a round carries no such condition: the first rollout that brings the switch, between its migrator
+    /// and its colour switch, or one that stopped there (review P5.6 round 4, M4-2). Three answers, read from the
+    /// switch and the game's newest round alone (round 5, D5-1) — nothing of the lease:
+    /// <list type="bullet">
+    /// <item><b>true</b> — the switch is CLOSED, the newest round opened AFTER it was closed, and that round is still
+    ///   live or a next one could still open by its schedule (its paying time, and a driver's turn). The evidence
+    ///   EXPIRES: "a round opened after the close" is a fact about that round, and says something of the driver only
+    ///   for as long as a driver that ignores the switch would still be at work on it.</item>
+    /// <item><b>false</b> — the switch is open (there is nothing to know); or it is closed and the time by which a
+    ///   driver that ignores it would have opened a round has passed, with none opened: whoever drives honours the
+    ///   switch. That includes the round that DID open after the close, once it has ended and none followed in its
+    ///   schedule — the new colour that took over and stopped the game, or a round whose opening was in flight when
+    ///   the close committed (D4-4).</item>
+    /// <item><b>null</b> — cannot tell yet: the switch was closed too recently for a round to have been due
+    ///   (<see cref="TellAfterSeconds"/> says when it can). Not "the driver knows".</item>
+    /// </list>
+    /// What it cannot see: that nobody drives at all (no round opens then either: <see cref="GameStatusLease.Held"/>
+    /// says so), and a driver that ignores the switch and opens its next round more than a turn late.
+    /// </summary>
+    public bool? SwitchUnknownToDriver
+    {
+        get
+        {
+            if (Switch.Open)
+            {
+                return false;
+            }
+
+            if (Round is { OpenedAfterSwitchChanged: true } after)
+            {
+                return RoundIsLive || after.NextMayOpenInSeconds + DriverTurnSeconds > 0;
+            }
+
+            return RoundIsLive || NextRoundDueInSeconds + DriverTurnSeconds > 0 ? null : false;
+        }
+    }
+
+    /// <summary>
+    /// For how long <see cref="SwitchUnknownToDriver"/> is still "cannot tell yet": until a host that does NOT know the
+    /// switch would have opened its next round — the newest round's schedule, never before the switch was closed —
+    /// and a driver's turn. Null whenever it can tell. (Zero while a round that should have ended is still live.)
+    /// </summary>
+    public double? TellAfterSeconds => SwitchUnknownToDriver is null ? Math.Max(0, NextRoundDueInSeconds + DriverTurnSeconds) : null;
+
+    private bool RoundIsLive => Round is { Status: 1 or 2 or 5 };
+
+    // When the round after the newest one is due by the schedule — but a driver had no switch to ignore before the
+    // switch was closed: no earlier than that.
+    private double NextRoundDueInSeconds => Math.Max(Round?.NextMayOpenInSeconds ?? double.NegativeInfinity, -SwitchChangedSecondsAgo);
+}
+
+/// <param name="Held">Not expired: its holder may act.</param>
+/// <param name="HeldSeconds">
+/// Since its holder took it — the stamp a round's close is held to; null when it never was taken, or was held before the
+/// stamp existed. Not "since its epoch began": a holder that asks again for the lease it has moves the epoch, not this.
+/// </param>
+/// <param name="ExpiresInSeconds">Until it runs out; negative once it has.</param>
+public sealed record GameStatusLease(string? HolderHost, long Epoch, bool Held, bool Offered, double? HeldSeconds, double? ExpiresInSeconds);
+
+/// <param name="Status">The round's status code (1 open, 2 closed, 3 settled, 4 voided, 5 frozen to be refunded).</param>
+/// <param name="AgeSeconds">Since the round last moved: opened, closed, settled or refunded.</param>
+/// <param name="ClosesInSeconds">Until betting closes; negative once that time has passed.</param>
+/// <param name="OpenedAfterSwitchChanged">The round opened after the game's switch last changed.</param>
+/// <param name="NextMayOpenInSeconds">
+/// Until the round after this one may open by the schedule: this one's paying time after its close (its close time,
+/// while it takes bets); the instant of a refund; now, for a round frozen to be refunded. Zero or less once that time
+/// has come.
+/// </param>
+public sealed record GameStatusRound(
+    long Sid, short Status, double AgeSeconds, double ClosesInSeconds, bool OpenedAfterSwitchChanged, double NextMayOpenInSeconds);
+
+/// <summary>What a game's host asks of its switch: may this game open a round.</summary>
+public interface IGameSwitches
+{
+    /// <summary>The game's switch; null for a game without a row — which opens no round either.</summary>
+    Task<GameSwitchRow?> ReadAsync(short gameId, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The operator's switches (docs/THIET-KE-P5.md §4.14): one row per game, read by the game's host and set by the
+/// worker's command — built once for every game. The RULE is not here: it is a condition of each game's own statement
+/// that opens a round (<see cref="IsOpen"/>), so the database refuses a round of a closed game whoever asks.
+/// </summary>
+public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
+{
+    /// <summary>What a read of the switch is given: one row by its key, asked from a driver's turn (<see cref="BoundedStatements"/>).</summary>
+    private static readonly TimeSpan Quick = TimeSpan.FromSeconds(2);
+
+    private const string Columns = "s.game_id, s.open, s.changed_at, s.changed_by, s.note";
+
+    /// <summary>
+    /// The condition a game's opening statement carries: the game <paramref name="game"/> (a parameter, or a column) has
+    /// a switch, and it is open. A game without a row opens nothing.
+    /// </summary>
+    public static string IsOpen(string game) =>
+        $"EXISTS (SELECT 1 FROM game.game_switch AS sw WHERE sw.game_id = {game} AND sw.open)";
+
+    public async Task<GameSwitchRow?> ReadAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand($"SELECT {Columns} FROM game.game_switch AS s WHERE s.game_id = $1", Quick);
+        command.Parameters.Add(Smallint(gameId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadSwitch(reader, 0) : null;
+    }
+
+    /// <summary>
+    /// Opens or closes a game — the worker's command, nobody else. Returns the row before and after, and how the game
+    /// stands with the row as this leaves it (read in the same transaction: a command that cannot read it has not
+    /// changed the switch either); null for a game without a row (a game is added by its migration, never by this).
+    /// Asked for the state the row already has, it changes NOTHING: who closed the game and when stays who and when,
+    /// however often the command is repeated.
+    /// </summary>
+    public async Task<(GameSwitchRow Before, GameSwitchRow After, GameStatus Status)?> SetAsync(
+        short gameId, bool open, string by, string? note, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+
+        var toggled = await ToggleAsync(connection, transaction, gameId, open, by, note, cancellationToken).ConfigureAwait(false);
+        if (toggled is null)
+        {
+            return null;
+        }
+
+        // The operator's view, read in the same transaction (a command that cannot read it has not changed the switch
+        // either). A no-op flip leaves the row as it was, so its transaction is rolled back — who closed the game and when
+        // stays who and when, however often the command is repeated.
+        var status = await ReadStatusAsync(connection, transaction, gameId, cancellationToken).ConfigureAwait(false);
+        var (before, after, changed) = toggled.Value;
+        if (changed)
+        {
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        else
+        {
+            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return (before, after, status);
+    }
+
+    /// <summary>
+    /// The switch toggle itself, in the CALLER's transaction and reaching no table but game.game_switch: locks the row,
+    /// and writes the new state only if it must change. Returns the row before and after (equal, Changed false, when it
+    /// is already in the wanted state) and whether it changed; null for a game with no switch row. The caller owns the
+    /// transaction and reads any status (or writes any audit) it wants alongside — so <see cref="SetAsync"/> (the worker)
+    /// and the admin panel open and close a game through the IDENTICAL statement, one path, without the admin role needing
+    /// to read the lease or round tables.
+    /// </summary>
+    internal static async Task<(GameSwitchRow Before, GameSwitchRow After, bool Changed)?> ToggleAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, bool open, string by, string? note, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(by);
+        GameSwitchRow before;
+        await using (var read = new NpgsqlCommand($"SELECT {Columns} FROM game.game_switch AS s WHERE s.game_id = $1 FOR UPDATE", connection, transaction))
+        {
+            read.Parameters.Add(Smallint(gameId));
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            before = ReadSwitch(reader, 0);
+        }
+
+        if (before.Open == open)
+        {
+            return (before, before, false);
+        }
+
+        GameSwitchRow after;
+        await using (var update = new NpgsqlCommand(
+            $"""
+            UPDATE game.game_switch AS s
+               SET open = $2, changed_at = clock_timestamp(), changed_by = $3, note = $4
+             WHERE s.game_id = $1
+            RETURNING {Columns}
+            """,
+            connection,
+            transaction))
+        {
+            update.Parameters.Add(Smallint(gameId));
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = open });
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by.Trim() });
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = string.IsNullOrWhiteSpace(note) ? DBNull.Value : note.Trim() });
+            await using var reader = await update.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException($"The switch of game {gameId} was locked and is gone.");
+            }
+
+            after = ReadSwitch(reader, 0);
+        }
+
+        return (before, after, true);
+    }
+
+    /// <summary>The switch, the lease and the newest round of a game, of one instant; null for a game without a switch.</summary>
+    public async Task<GameStatus?> ReadStatusAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(StatusSql, Quick);
+        return await ReadStatusAsync(command, gameId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The same, inside the transaction that has just written — or found — the switch: the row is there.</summary>
+    private static async Task<GameStatus> ReadStatusAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(StatusSql, connection, transaction);
+        return await ReadStatusAsync(command, gameId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The switch of game {gameId} was locked and is gone.");
+    }
+
+    // One statement, one reading of the clock. The round that follows may open the paying time after this one's close —
+    // its close time while it still takes bets — and at once after a refund (the driver's own schedule). A game's rounds
+    // live in ONE table: Tài Xỉu's in game.round; Sicbo's (V014) in game.sicbo_round, its number as the session, its
+    // status codes the same (1 open, 2 closed, 3 settled, 4 voided, 5 frozen to be refunded), the next round due at its
+    // ends_at (SicboDriver opens it there). Read without Sicbo's table, a running Sicbo read "no round" — the deploy's
+    // game probe failed on it once game 407 was opened (2026-10-12). Bầu Cua's (V021) are in game.baucua_round, in Sicbo's
+    // shape (BauCuaDriver opens the next at its ends_at, at once after a refund); left out, game 16 read "no round" the
+    // same way once it was opened (2026-10-15). Xóc Đĩa's (V023) are in game.xocdia_round, the same codes and the same
+    // ends_at, but in FOUR rooms at once, each numbering its own rounds: its newest round is the one opened last in any room
+    // (the highest id, not the highest gn), and gn — the number players see in its room — is shown. Its rooms share one
+    // schedule, so that round's ends_at is the latest any room's next round is due at. A game with a round table of its own
+    // is read here, or it does not move for the probe (GameStatusCoverageTests).
+    internal const string StatusSql = $"""
+        WITH clock AS (SELECT clock_timestamp() AS at)
+        SELECT {Columns}, clock.at,
+               l.game_id IS NOT NULL, l.holder_host, l.epoch, l.expires_at > clock.at, l.offered,
+               CASE WHEN l.acquired_at > '-infinity' THEN extract(epoch FROM clock.at - l.acquired_at)::float8 END,
+               CASE WHEN l.expires_at > '-infinity' THEN extract(epoch FROM l.expires_at - clock.at)::float8 END,
+               r.sid, r.status,
+               extract(epoch FROM clock.at - coalesce(r.voided_at, r.settled_at, r.closed_at, r.opens_at))::float8,
+               extract(epoch FROM r.closes_at - clock.at)::float8,
+               r.opens_at > s.changed_at,
+               CASE r.status
+                    WHEN 4 THEN extract(epoch FROM r.voided_at - clock.at)::float8
+                    WHEN 5 THEN 0
+                    ELSE extract(epoch FROM r.next_at - clock.at)::float8
+               END,
+               extract(epoch FROM clock.at - s.changed_at)::float8
+          FROM clock
+         CROSS JOIN game.game_switch AS s
+          LEFT JOIN game.lease AS l ON l.game_id = s.game_id
+          LEFT JOIN LATERAL (
+                    (SELECT n.sid, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at,
+                            coalesce(n.closed_at, n.closes_at) + n.pay_ms * interval '1 millisecond' AS next_at
+                       FROM game.round AS n WHERE n.game_id = s.game_id ORDER BY n.sid DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.sicbo_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.baucua_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.xocdia_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
+                    LIMIT 1) AS r ON true
+         WHERE s.game_id = $1
+        """;
+
+    private static async Task<GameStatus?> ReadStatusAsync(NpgsqlCommand command, short gameId, CancellationToken cancellationToken)
+    {
+        command.Parameters.Add(Smallint(gameId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        double? Seconds(int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetDouble(ordinal);
+        var lease = reader.GetBoolean(6)
+            ? new GameStatusLease(
+                reader.IsDBNull(7) ? null : reader.GetString(7), reader.GetInt64(8), reader.GetBoolean(9), reader.GetBoolean(10), Seconds(11), Seconds(12))
+            : null;
+        var round = reader.IsDBNull(13)
+            ? null
+            : new GameStatusRound(
+                reader.GetInt64(13), reader.GetInt16(14), reader.GetDouble(15), reader.GetDouble(16), reader.GetBoolean(17), reader.GetDouble(18));
+        return new GameStatus(reader.GetFieldValue<DateTimeOffset>(5), ReadSwitch(reader, 0), lease, round, reader.GetDouble(19));
+    }
+
+    private static GameSwitchRow ReadSwitch(NpgsqlDataReader reader, int first) => new(
+        reader.GetInt16(first),
+        reader.GetBoolean(first + 1),
+        reader.GetFieldValue<DateTimeOffset>(first + 2),
+        reader.GetString(first + 3),
+        reader.IsDBNull(first + 4) ? null : reader.GetString(first + 4));
+
+    private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
+}

@@ -1,0 +1,289 @@
+using System.Text.Json.Nodes;
+using Platform.Protocol.House;
+
+namespace Platform.Protocol.Tables;
+
+/// <summary>
+/// The frames every card table sends, whatever game is played at it, each spelled exactly as the client reads it.
+/// Contract: docs/HOP-DONG-TIEN-LEN.md. Client sources under Client/assets/: TLFS = tlmn/_restored_scripts/r000/
+/// TienLenFullScreenGameView.ts (the table), TVC = base-tableview/_restored_scripts/r000/TableViewController.ts (the table
+/// list), LVC = lobby/_restored_scripts/r002/LobbyViewController.ts, BFS = base/_restored_scripts/r001/
+/// BaseFullScreenGameView.ts, CUIP = base-card-game/_restored_scripts/r000/CardGameUserInvitePopup.ts.
+/// Every name is written out — no naming policy: <c>Mu</c>, <c>gS</c>, <c>C</c> are case-exact.
+/// </summary>
+/// <remarks>
+/// Nothing here can carry a card: a frame with cards belongs to its game (<c>Platform.Protocol.TienLen</c>). These
+/// builders only shape frames; who may receive one is decided where the frame is sent from.
+/// </remarks>
+public static class TableFrames
+{
+    private const long NoReason = 0;
+
+    /// <summary>
+    /// JoinRoom accepted: <c>[3, true, 0, rid, ""]</c>. The table list stores index 3 as the room every later room frame
+    /// names (TVC:499; LVC:1993-1996) — the table's REAL id, also when the request named a pool. Inside a table the answer
+    /// is not read at all (BFS:158-160). A snapshot (202) always follows: the table opens on it, not on this (TVC:395-397).
+    /// </summary>
+    public static JsonArray JoinAccepted(long roomId)
+    {
+        if (roomId is <= 0 or >= TableWire.FirstPoolNumber)
+        {
+            throw new ArgumentOutOfRangeException(nameof(roomId), roomId, "The answer names a table's own id, never a pool number.");
+        }
+
+        return [Int(TableWire.JoinRoomResponse), true, Int(0), Int(roomId), ""];
+    }
+
+    /// <summary>
+    /// JoinRoom refused: <c>[3, false, 0, 0, message]</c>. The table list toasts index 4 and reconnects the lobby socket
+    /// (TVC:499-506). Never sent to a socket whose page is already at the table: there it shows nothing and the table
+    /// stays blank (BFS:158-160) — such a join is ended by closing the socket.
+    /// </summary>
+    public static JsonArray JoinRefused(string message)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(message);
+        return [Int(TableWire.JoinRoomResponse), false, Int(0), Int(0), message];
+    }
+
+    /// <summary>
+    /// LeaveRoom accepted: <c>[4, true, 0, 0, 0, ""]</c> — the client goes back to the table list at once (TLFS:536-544).
+    /// Six elements always: index 4 is the reason (3 would only arm "leave after this game", TLFS:541 — never sent) and
+    /// index 5 a string, pushed as a toast unless it is <c>""</c> (TLFS:542; a missing one is pushed as <c>undefined</c>).
+    /// </summary>
+    public static JsonArray LeaveAccepted() => Leave(accepted: true, "");
+
+    /// <summary>
+    /// LeaveRoom refused in the middle of a game: <c>[4, false, 0, 0, 0, "Bạn không thể rời phòng khi đang chơi"]</c>. The
+    /// client compares index 5 with exactly that text, then reconnects and resumes (TLFS:540).
+    /// </summary>
+    public static JsonArray LeaveRefusedWhilePlaying() => Leave(accepted: false, TableWire.CannotLeaveWhilePlaying);
+
+    /// <summary>
+    /// The server takes the seat away: <c>[4, true, 0, 0, 0, words]</c>, not asked for. The client leaves at once and shows
+    /// <paramref name="words"/> on the table list half a second after it opens (TLFS:541-542; TVC:98-104). Sent ONCE and
+    /// only to a page still at the table: at the table list the same frame throws the player out to the main lobby with
+    /// no words (GamePlayManager.ts:709-719; BFS:162-164, 126-128).
+    /// </summary>
+    public static JsonArray SeatTaken(string words)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(words);
+        return Leave(accepted: true, words);
+    }
+
+    /// <summary>
+    /// 202, the table as it stands: what a page draws its seats from (TLFS:658-714). Sent after every accepted JoinRoom.
+    /// <c>ps</c> is required (TypeError without it), and the receiver must be one of its rows: the client places every
+    /// other seat relative to its own (TLFS:676-678, 1385-1387). <c>tfeg</c> is required: every later result is shown for
+    /// that long (TLFS:671-673). <c>rmT</c> is 0 here and <c>hpwd</c> false; a game that resumes a seat adds what its own
+    /// client reads to this frame (<c>re</c>, <c>rmT</c>, and its cards — Platform.Protocol.TienLen).
+    /// </summary>
+    public static JsonArray Snapshot(TableSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (!Enum.IsDefined(snapshot.Phase))
+        {
+            throw new ArgumentOutOfRangeException(nameof(snapshot), snapshot.Phase, "gS is 1 (waiting) or 3 (playing).");
+        }
+
+        if (snapshot.Stake <= 0 || snapshot.Seats < 2 || snapshot.ResultMilliseconds <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(snapshot), "A table has a stake, two seats or more and a result time.");
+        }
+
+        var players = new JsonArray();
+        var seats = new HashSet<int>();
+        var ids = new HashSet<long>();
+        foreach (var player in snapshot.Players)
+        {
+            if (player.Seat < 0 || player.Seat >= snapshot.Seats || !seats.Add(player.Seat) || !ids.Add(player.PlayerId))
+            {
+                throw new ArgumentException($"Seat {player.Seat} is outside the table, or a seat or a player is given twice.", nameof(snapshot));
+            }
+
+            players.Add(Seat(player));
+        }
+
+        return Extension(new JsonObject
+        {
+            ["cmd"] = Int(TableWire.Snapshot),
+            ["b"] = Int(snapshot.Stake),
+            ["gS"] = Int((long)snapshot.Phase),
+            ["rmT"] = Int(0),
+            ["aid"] = Int(TableWire.Asset),
+            ["Mu"] = Int(snapshot.Seats),
+            ["hpwd"] = false,
+            ["tfeg"] = Int(snapshot.ResultMilliseconds),
+            ["ps"] = players,
+        });
+    }
+
+    /// <summary>
+    /// 200 with <c>t: 1</c>, somebody sat down: <c>p</c> is the seat as a snapshot row (TLFS:715-731). <c>p</c> is required
+    /// (TypeError without it).
+    /// </summary>
+    public static JsonArray SeatJoined(TableSeat player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return Extension(new JsonObject { ["cmd"] = Int(TableWire.SeatChange), ["t"] = Int(1), ["p"] = Seat(player) });
+    }
+
+    /// <summary>
+    /// 200 with <c>t: 2</c>, a seat is empty again: only <c>p.uid</c> is read (TLFS:732-735). Never for a seat that still
+    /// holds cards in a running game: at a four-seat table the client clears its table one pass early (TLFS:1449-1457).
+    /// </summary>
+    public static JsonArray SeatLeft(long playerId) =>
+        Extension(new JsonObject
+        {
+            ["cmd"] = Int(TableWire.SeatChange),
+            ["t"] = Int(2),
+            ["p"] = new JsonObject { ["uid"] = TableWire.Uid(playerId) },
+        });
+
+    /// <summary>
+    /// 203, the table has a new owner (TLFS:568-570, 614-626). EVERY 203 hides the "SẴN SÀNG" button of every page that is
+    /// not the owner (TLFS:622): a fresh snapshot and the ready frames of the seats that are ready must follow it.
+    /// </summary>
+    public static JsonArray OwnerChanged(long playerId) =>
+        Extension(new JsonObject { ["cmd"] = Int(TableWire.OwnerChange), ["uid"] = TableWire.Uid(playerId) });
+
+    /// <summary>
+    /// 5, a seat is ready (TLFS:565-567, 628-633) — told to everybody, the seat itself included: its own ready mark is what
+    /// makes a page take part in the next deal (TLFS:1184, 1226-1228), and only this frame sets it.
+    /// </summary>
+    public static JsonArray Ready(long playerId) =>
+        Extension(new JsonObject { ["cmd"] = Int(TableWire.Ready), ["uid"] = TableWire.Uid(playerId) });
+
+    /// <summary>
+    /// 102, a chat line of a seat (TLFS:560-564) — to everybody, the writer included: the client shows nothing of its own
+    /// until it comes back. <c>emo_1</c> … <c>emo_16</c> play an emoticon.
+    /// </summary>
+    public static JsonArray Chat(long playerId, string message)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(message);
+        return Extension(new JsonObject { ["cmd"] = Int(TableWire.Chat), ["uid"] = TableWire.Uid(playerId), ["mgs"] = message });
+    }
+
+    /// <summary>106, the answer to "Báo quây": the client shows <c>mgs</c> in a popup (TLFS:793-798).</summary>
+    public static JsonArray ReportAnswer(string message)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(message);
+        return Extension(new JsonObject { ["cmd"] = Int(TableWire.Report), ["mgs"] = message });
+    }
+
+    /// <summary>
+    /// 1, words for one player: a toast at the table (TLFS:790-792), at the table list (TVC:445) and in the lobby
+    /// (LVC:2131-2143). <c>mgs</c> is required in all three (<c>.length</c> of nothing is a TypeError); an empty one shows
+    /// nothing.
+    /// </summary>
+    public static JsonArray Error(string message)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(message);
+        return Extension(new JsonObject { ["cmd"] = Int(TableWire.Error), ["mgs"] = message });
+    }
+
+    /// <summary>
+    /// 307, 308 or 313 answered with a room: <c>ri</c>, from which the client sends JoinRoom(<c>ri.rid</c>, <c>ri.sid</c>,
+    /// <c>ri.pwd ?? ""</c>) (TVC:418-434). <c>gid</c> must be a number: the client tests it with <c>===</c> for a buy-in game
+    /// (GameInfo.ts:36-38). <c>sid</c> must be the socket's own server (0 on the lobby endpoint) or an id of get-bid's
+    /// <c>servers[]</c>: any other does nothing at all (GamePlayManager.ts:94-134).
+    /// </summary>
+    public static JsonArray TableFound(long command, TableTicket ticket)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+        if (command is not (TableWire.QuickPlay or TableWire.CreateTable or TableWire.QuickPlayWithBet))
+        {
+            throw new ArgumentOutOfRangeException(nameof(command), command, "A room is the answer to 307, 308 or 313.");
+        }
+
+        return Extension(new JsonObject
+        {
+            ["cmd"] = Int(command),
+            ["ri"] = new JsonObject
+            {
+                ["rid"] = Int(ticket.RoomId),
+                ["sid"] = Int(ticket.ServerId),
+                ["gid"] = Int(ticket.GameId),
+                ["b"] = Int(ticket.Stake),
+                ["Mu"] = Int(ticket.Seats),
+            },
+        });
+    }
+
+    /// <summary>
+    /// 303, the players that could be invited: none (CUIP:78-89; TLFS:571-573). <c>us</c> is required — without it a
+    /// TypeError, and the overlay the client put up stays for good (CUIP:61-64); empty, the client says "Không có người ở
+    /// sảnh chờ!".
+    /// </summary>
+    public static JsonArray NobodyToInvite() =>
+        Extension(new JsonObject { ["cmd"] = Int(TableWire.PlayersToInvite), ["us"] = new JsonArray() });
+
+    /// <summary>
+    /// <c>lr</c> of cmd 100: the room the player still has a seat in — or a house room its page lost the socket at
+    /// (IHouseRoomGame.AwayRoom). Present, it makes the client join it — from the lobby scene (LVC:2179-2197) and from inside a
+    /// table after every login (TLFS:595-601; XocDiaFullScreenGameView.ts:663-675); absent, a page at a table gives the table
+    /// up (TLFS:609). <c>sid</c> is required, as for <see cref="TableFound"/>.
+    /// </summary>
+    public static JsonObject LastRoom(TableLastRoom room)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        if (room.RoomId <= 0 || (room.RoomId >= TableWire.FirstPoolNumber && !HouseRoomId.Is(room.RoomId)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(room), room.RoomId, "lr names a table's or a house room's own id, never a pool number.");
+        }
+
+        return new JsonObject { ["rid"] = Int(room.RoomId), ["sid"] = Int(room.ServerId), ["gid"] = Int(room.GameId) };
+    }
+
+    private static JsonObject Seat(TableSeat player)
+    {
+        ArgumentNullException.ThrowIfNull(player.DisplayName);
+        ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
+        return new JsonObject
+        {
+            ["uid"] = TableWire.Uid(player.PlayerId),
+            ["sit"] = Int(player.Seat),
+            ["dn"] = player.DisplayName,
+            ["m"] = Int(player.Balance),
+            ["C"] = player.IsOwner,
+            ["a"] = player.AvatarUrl,
+            ["r"] = player.IsReady,
+        };
+    }
+
+    private static JsonArray Leave(bool accepted, string words) =>
+        [Int(TableWire.LeaveRoomResponse), accepted, Int(0), Int(0), Int(NoReason), words];
+
+    private static JsonArray Extension(JsonObject payload) => [Int(TableWire.ExtensionResponse), payload];
+
+    // Integers always as long: the codec writes a long in its smallest MessagePack form and as a JSON number.
+    private static JsonValue Int(long value) => JsonValue.Create(value);
+}
+
+/// <summary>
+/// A seat of a table as every page draws it — a row of <c>ps</c> in 202, and <c>p</c> of 200 (TLFS:675-698, 1427-1443):
+/// <c>uid</c>, <c>sit</c>, <c>dn</c>, <c>m</c>, <c>C</c>, <c>a</c>, <c>r</c>. Real values also at a four-seat table: the client
+/// itself hides names until the deal and shows the stored row then (BaseGameBaiPlayerView.ts:185-188, 198-205).
+/// </summary>
+/// <param name="Seat"><c>sit</c>, from 0: ascending seats are the order of play.</param>
+/// <param name="DisplayName"><c>dn</c>: a string (the client reads its <c>.length</c>).</param>
+/// <param name="Balance"><c>m</c>: the number under the name.</param>
+/// <param name="IsOwner"><c>C</c>: the table's owner, who starts a game.</param>
+/// <param name="AvatarUrl"><c>a</c>: an image the client can load.</param>
+/// <param name="IsReady"><c>r</c>: stored by the client and never shown — its ready marks come from cmd 5 alone (TLFS:1433).</param>
+public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long Balance, bool IsOwner, string AvatarUrl, bool IsReady);
+
+/// <summary>Everything a plain 202 carries (TLFS:658-698).</summary>
+/// <param name="Stake"><c>b</c>.</param>
+/// <param name="Phase"><c>gS</c>.</param>
+/// <param name="Seats"><c>Mu</c>: 2 draws one opponent and no "Báo quây" button (TLFS:1366-1370).</param>
+/// <param name="ResultMilliseconds"><c>tfeg</c>: how long the client shows a result (TLFS:671-673, 996).</param>
+/// <param name="Players"><c>ps</c>: everybody seated, the receiver among them.</param>
+public sealed record TableSnapshot(long Stake, TablePhase Phase, int Seats, long ResultMilliseconds, IReadOnlyList<TableSeat> Players);
+
+/// <summary><c>ri</c> of 307 / 308 / 313: where to join (TVC:420-424).</summary>
+/// <param name="RoomId"><c>rid</c>: a pool number, or the id of the table the player already sits at.</param>
+/// <param name="ServerId"><c>sid</c>: the table server's slot.</param>
+public sealed record TableTicket(long RoomId, long ServerId, long GameId, long Stake, long Seats);
+
+/// <summary><c>lr</c> of cmd 100: the table a player has a seat at, and the table server that holds it.</summary>
+public sealed record TableLastRoom(long RoomId, long ServerId, long GameId);

@@ -1,0 +1,773 @@
+using Games.TaiXiu;
+using Npgsql;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Ledger.Tests.Correctness;
+using Platform.Ledger.Tests.Infrastructure;
+
+namespace Platform.Ledger.Tests.TaiXiu;
+
+/// <summary>
+/// The operator's switch (docs/THIET-KE-P5.md §4.14; V012): a game opens a round only while its switch is open — a rule
+/// of the DATABASE, a condition of the statement that opens a round — and a round already open is played to its end.
+/// On real PostgreSQL, through the runtime role.
+/// </summary>
+public sealed class GameSwitchTests(PostgresFixture fixture)
+{
+    private const short TaiXiu = TaiXiuRoundStore.GameId;
+    private static readonly Dice Thirteen = new(2, 5, 6);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>Tài Xỉu was live when the switch came: its row is there, open, and says where it is from.</summary>
+    [Fact]
+    public async Task The_migration_leaves_tai_xiu_open()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var switches = new GameSwitchStore(db.App);
+
+        var row = await switches.ReadAsync(TaiXiu, Ct);
+
+        Assert.NotNull(row);
+        Assert.True(row.Open);
+        Assert.Equal("migration V012", row.ChangedBy);
+        Assert.Null(await switches.ReadAsync(7, Ct));
+
+        // Tài Xỉu's row, and the rows of game 1 that V013 brings, of Sicbo (407) that V014 brings, of Bầu Cua (16) that V021
+        // brings, of Xóc Đĩa Tứ Linh (14) that V023 brings, of the classic Xóc Đĩa (9) that V027 brings and of Bầu Cua Classic
+        // (12) that V028 brings — all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's and Xóc Đĩa's here: each
+        // opens with its game-switch open).
+        Assert.Equal(7L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        Assert.False((await switches.ReadAsync(16, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(14, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(12, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(9, Ct))!.Open);
+    }
+
+    /// <summary>
+    /// The rule itself, in the statement: while the game is closed the opening is refused — whoever asks, with the lease
+    /// good and nothing else in its way — and it applies once the game is opened again.
+    /// </summary>
+    [Fact]
+    public async Task No_round_is_opened_while_the_game_is_closed_and_one_is_once_it_is_opened_again()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+
+        Assert.NotNull(await switches.SetAsync(TaiXiu, open: false, "the operator", "maintenance", Ct));
+        var refused = await world.Store.OpenAsync(lease, TaiXiuWorld.Parameters, Ct);
+        var still = await world.Store.OpenAsync(lease, TaiXiuWorld.Parameters, Ct);
+        Assert.NotNull(await switches.SetAsync(TaiXiu, open: true, "the operator", null, Ct));
+        var opened = await world.Store.OpenAsync(lease, TaiXiuWorld.Parameters, Ct);
+
+        Assert.Null(refused);
+        Assert.Null(still);
+        Assert.NotNull(opened);
+        Assert.Equal(1, opened.Sid);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.round"));
+    }
+
+    /// <summary>
+    /// Closing never voids and never touches money: a round that is open when the game is closed takes its bets, is
+    /// closed at its time and settled like any round — every coin where the outcome puts it. Only the NEXT round does
+    /// not open.
+    /// </summary>
+    [Fact]
+    public async Task A_round_already_open_is_played_to_its_end_under_a_closed_switch()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var tai = await world.PlayerAsync(10_000, Ct);
+        var xiu = await world.PlayerAsync(10_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        Assert.NotNull(await switches.SetAsync(TaiXiu, open: false, "the operator", "closing after this round", Ct));
+        var bets = await world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(round.Id, TaiXiuWorld.Bet(tai, Side.Tai, 5_000), TaiXiuWorld.Bet(xiu, Side.Xiu, 5_000)), Ct);
+        await world.MakeDueAsync(round.Id, Ct);
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, Thirteen, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        await world.MakePaidAsync(Ct);
+        var next = await world.Store.OpenAsync(lease, TaiXiuWorld.Parameters, Ct);
+
+        Assert.Equal(2, bets.Taken.Count);
+        Assert.Equal(RoundStatus.Settled, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Status);
+        // Thirteen: Tài wins the 5,000 matched, less the 2% rake on it.
+        Assert.Equal(10_000 - 5_000 + 9_900, await world.BalanceAsync(tai.Main, Ct));
+        Assert.Equal(5_000, await world.BalanceAsync(xiu.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+        Assert.Null(next);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.round"));
+    }
+
+    /// <summary>
+    /// The command's write: it says who and when; asked for what the row already is it changes NOTHING (who closed the
+    /// game stays who closed it); a game without a row is refused, not made.
+    /// </summary>
+    [Fact]
+    public async Task Setting_the_switch_writes_who_and_when_once_and_refuses_a_game_it_does_not_know()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var switches = new GameSwitchStore(db.App);
+        var before = await db.ScalarAsync<DateTime>("SELECT clock_timestamp()");
+
+        var closed = await switches.SetAsync(TaiXiu, open: false, "  the operator ", "  maintenance  ", Ct);
+        var again = await switches.SetAsync(TaiXiu, open: false, "somebody else", "another note", Ct);
+        var unknown = await switches.SetAsync(7, open: false, "the operator", null, Ct);
+
+        Assert.NotNull(closed);
+        Assert.True(closed.Value.Before.Open);
+        Assert.Equal("migration V012", closed.Value.Before.ChangedBy);
+        Assert.Equal(new GameSwitchRow(TaiXiu, false, closed.Value.After.ChangedAt, "the operator", "maintenance"), closed.Value.After);
+        Assert.InRange(closed.Value.After.ChangedAt.UtcDateTime, before, await db.ScalarAsync<DateTime>("SELECT clock_timestamp()"));
+        // Already closed: the row before and after are the row as the first command left it.
+        Assert.NotNull(again);
+        Assert.Equal(closed.Value.After, again.Value.Before);
+        Assert.Equal(closed.Value.After, again.Value.After);
+        Assert.Equal(closed.Value.After, await switches.ReadAsync(TaiXiu, Ct));
+        Assert.Null(unknown);
+
+        // No row was added for the game it does not know: Tài Xỉu's, game 1's (V013), Sicbo's (V014), Bầu Cua's two (V021,
+        // V028) and Xóc Đĩa's two (V023, V027), as before.
+        Assert.Equal(7L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+    }
+
+    /// <summary>
+    /// Two operators close the same game at the same moment (review P5.6 round 4, M4-8): the second WAITS for the first
+    /// — the command reads the row FOR UPDATE — and then finds the game already closed: it writes nothing, and who
+    /// closed the game, and when, stay the first's. Read without the lock, the second saw the game still open, wrote
+    /// over the first, and both were told "changed": "asked for the state the row already has, it changes NOTHING" was
+    /// true of one caller at a time only.
+    /// </summary>
+    [Fact]
+    public async Task Two_operators_closing_at_once_are_one_change_the_second_waits_and_writes_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var switches = new GameSwitchStore(db.App);
+        // The first operator's command, in flight: its row written, not yet committed.
+        await using var first = await db.Admin.OpenConnectionAsync(Ct);
+        await using var writing = await first.BeginTransactionAsync(Ct);
+        await using (var close = new NpgsqlCommand(
+            "UPDATE game.game_switch SET open = false, changed_at = clock_timestamp(), changed_by = 'the first operator', note = NULL WHERE game_id = 100",
+            first,
+            writing))
+        {
+            Assert.Equal(1, await close.ExecuteNonQueryAsync(Ct));
+        }
+
+        var second = switches.SetAsync(TaiXiu, open: false, "the second operator", "mine", Ct);
+        Assert.Equal(1L, await Backends.WaitForBlockedAsync(db.Admin, first.ProcessID, 1, Ct));
+        await writing.CommitAsync(Ct);
+        var answered = await second;
+
+        Assert.NotNull(answered);
+        Assert.Equal(answered.Value.Before, answered.Value.After);
+        Assert.Equal((false, "the first operator", (string?)null), (answered.Value.After.Open, answered.Value.After.ChangedBy, answered.Value.After.Note));
+        Assert.Equal(answered.Value.After, await switches.ReadAsync(TaiXiu, Ct));
+    }
+
+    /// <summary>
+    /// A game is added by its migration and never removed: the runtime role may change the four columns of a row, and
+    /// neither insert a row, delete one, nor rename a game.
+    /// </summary>
+    [Theory]
+    [InlineData("INSERT INTO game.game_switch (game_id, open, changed_at, changed_by) VALUES (7, true, now(), 'a host')")]
+    [InlineData("DELETE FROM game.game_switch WHERE game_id = 100")]
+    [InlineData("UPDATE game.game_switch SET game_id = 7 WHERE game_id = 100")]
+    [InlineData("TRUNCATE game.game_switch")]
+    public async Task The_runtime_role_can_neither_add_a_game_remove_one_nor_rename_one(string statement)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var command = db.App.CreateCommand(statement);
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync(Ct));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+    }
+
+    /// <summary>A game without a row opens no round: a new game is closed until its migration says otherwise.</summary>
+    [Fact]
+    public async Task A_game_without_a_switch_opens_no_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        // The game's crowd settings first: they name its switch (V019), and a switch they name is not deleted.
+        await using (var crowd = db.Admin.CreateCommand("DELETE FROM game.crowd_settings WHERE game_id = 100"))
+        {
+            Assert.Equal(1, await crowd.ExecuteNonQueryAsync(Ct));
+        }
+
+        await using (var delete = db.Admin.CreateCommand("DELETE FROM game.game_switch WHERE game_id = 100"))
+        {
+            Assert.Equal(1, await delete.ExecuteNonQueryAsync(Ct));
+        }
+
+        Assert.Null(await world.Store.OpenAsync(lease, TaiXiuWorld.Parameters, Ct));
+        Assert.Null(await new GameSwitchStore(db.App).ReadAsync(TaiXiu, Ct));
+    }
+
+    // ---- The two commands of the worker (GameCommands) ----
+
+    [Fact]
+    public async Task The_switch_command_prints_the_row_before_and_after_in_one_line_and_is_idempotent()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var switches = new GameSwitchStore(db.App);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+
+        var first = await GameCommands.SwitchAsync(switches, ["100", "close", "--by", "hung", "--note", "bảo trì 15 phút"], output, errors, Ct);
+        var second = await GameCommands.SwitchAsync(switches, ["100", "close", "--note", "again", "--by", "somebody else"], output, errors, Ct);
+        var text = Lines(output);
+        var lines = text.Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
+
+        Assert.Equal((GameCommands.Done, GameCommands.Done), (first, second));
+        Assert.Empty(Lines(errors));
+        // One line a command: the game, whether anything was written, the row before and the row after.
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(100, (int)lines[0]["game"]!);
+        Assert.True((bool)lines[0]["changed"]!);
+        Assert.Equal(["open", "changed_at", "changed_by", "note"], lines[0]["before"]!.AsObject().Select(property => property.Key));
+        Assert.True((bool)lines[0]["before"]!["open"]!);
+        Assert.Equal("migration V012", (string?)lines[0]["before"]!["changed_by"]);
+        Assert.False((bool)lines[0]["after"]!["open"]!);
+        Assert.Equal("hung", (string?)lines[0]["after"]!["changed_by"]);
+        // The note as it was typed, not as escapes: a person reads this line.
+        Assert.Contains("""Z","changed_by":"hung","note":"bảo trì 15 phút"},"switch_unknown_to_driver":null,"tell_after_seconds":""", text[0], StringComparison.Ordinal);
+        // Just closed, before any round: nobody can tell yet whether the host that drives honours it — a value, and for how long.
+        Assert.Equal(["game", "changed", "before", "after", "switch_unknown_to_driver", "tell_after_seconds", "pending"], lines[0].Select(property => property.Key));
+        Assert.InRange((double)lines[0]["tell_after_seconds"]!, 1.5, 2.0);
+        Assert.StartsWith(
+            "cannot tell yet whether the host that drives game 100 knows the switch: look again after ", (string?)lines[0]["pending"], StringComparison.Ordinal);
+        // Asked again: nothing written — the row as the first command left it, before and after.
+        Assert.False((bool)lines[1]["changed"]!);
+        Assert.Equal(lines[0]["after"]!.ToJsonString(), lines[1]["before"]!.ToJsonString());
+        Assert.Equal(lines[0]["after"]!.ToJsonString(), lines[1]["after"]!.ToJsonString());
+        var world = new TaiXiuWorld(db);
+        Assert.Null(await world.Store.OpenAsync(await world.LeaseAsync(cancellationToken: Ct), TaiXiuWorld.Parameters, Ct));
+
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, ["100", "open", "--by", "hung"], output, errors, Ct));
+        var opened = System.Text.Json.Nodes.JsonNode.Parse(Lines(output)[^1])!.AsObject();
+        Assert.True((bool)opened["changed"]!);
+        Assert.True((bool)opened["after"]!["open"]!);
+        Assert.Null(opened["after"]!["note"]);
+        // An open game: nothing to know, nothing to wait for, nothing after the two fields.
+        Assert.Equal(["game", "changed", "before", "after", "switch_unknown_to_driver", "tell_after_seconds"], opened.Select(property => property.Key));
+        Assert.EndsWith(""","switch_unknown_to_driver":false,"tell_after_seconds":null}""", Lines(output)[^1], StringComparison.Ordinal);
+        Assert.True((await switches.ReadAsync(TaiXiu, Ct))!.Open);
+    }
+
+    [Fact]
+    public async Task The_switch_command_refuses_a_game_it_does_not_know_and_changes_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+
+        var exit = await GameCommands.SwitchAsync(new GameSwitchStore(db.App), ["7", "close", "--by", "hung"], output, errors, Ct);
+
+        Assert.Equal(GameCommands.UnknownGame, exit);
+        Assert.Empty(Lines(output));
+        Assert.Contains("game 7 has no switch", Assert.Single(Lines(errors)), StringComparison.Ordinal);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch WHERE open"));
+    }
+
+    [Theory]
+    [InlineData("100", "close")]
+    [InlineData("100", "shut", "--by", "hung")]
+    [InlineData("tai-xiu", "close", "--by", "hung")]
+    [InlineData("0", "close", "--by", "hung")]
+    [InlineData("100", "close", "--by", " ")]
+    [InlineData("100", "close", "--by")]
+    [InlineData("100", "close", "--by", "hung", "--by", "other")]
+    [InlineData("100", "close", "--by", "hung", "--force", "yes")]
+    [InlineData("100")]
+    public async Task The_switch_command_given_anything_else_says_how_it_is_used_and_writes_nothing(params string[] arguments)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+
+        var exit = await GameCommands.SwitchAsync(new GameSwitchStore(db.App), arguments, output, errors, Ct);
+
+        Assert.Equal(GameCommands.CouldNotRun, exit);
+        Assert.Empty(Lines(output));
+        Assert.Equal(GameCommands.SwitchUsage, Assert.Single(Lines(errors)));
+        Assert.Equal("migration V012", (await new GameSwitchStore(db.App).ReadAsync(TaiXiu, Ct))!.ChangedBy);
+    }
+
+    /// <summary>
+    /// The codes a person, or a script, branches on (review P5.6 round 4, M4-10): none of them is one that something
+    /// ELSE on the way returns. 1 is `docker exec`'s own — the container is not running, or does not exist — and what a
+    /// process that died returns; 2 is the worker's refusal of a command it does not have (an image of before the
+    /// switch); 125 to 127 are Docker's "could not run it"; 128 and above, a signal. "Unknown game" used to be 1: a
+    /// worker being recreated read as "this database does not know the game".
+    /// </summary>
+    [Fact]
+    public void The_commands_exit_with_codes_that_are_neither_dockers_nor_the_workers_own()
+    {
+        Assert.Equal((0, 3, 4), (GameCommands.Done, GameCommands.UnknownGame, GameCommands.CouldNotRun));
+        int[] taken = [1, Platform.Infrastructure.Hosting.HostArguments.UnknownCommand, 125, 126, 127];
+        Assert.DoesNotContain(GameCommands.UnknownGame, taken);
+        Assert.DoesNotContain(GameCommands.CouldNotRun, taken);
+        Assert.Equal(2, Platform.Infrastructure.Hosting.HostArguments.UnknownCommand);
+    }
+
+    /// <summary>A command that cannot reach the database is never "done": its own code, and no row printed.</summary>
+    [Fact]
+    public async Task A_command_that_cannot_reach_the_database_exits_as_one_that_could_not_run_and_says_nothing_is_known()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var nowhere = new NpgsqlConnectionStringBuilder(db.AppConnectionString) { Port = 1, Timeout = 1 }.ConnectionString;
+        await using var source = NpgsqlDataSource.Create(nowhere);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+
+        var switched = await GameCommands.SwitchAsync(new GameSwitchStore(source), ["100", "close", "--by", "hung"], output, errors, Ct);
+        var status = await GameCommands.StatusAsync(new GameSwitchStore(source), ["100"], output, errors, Ct);
+
+        Assert.Equal((GameCommands.CouldNotRun, GameCommands.CouldNotRun), (switched, status));
+        Assert.Empty(Lines(output));
+        var said = Lines(errors);
+        Assert.Equal(2, said.Count);
+        Assert.StartsWith("game-switch could not run, so the switch of game 100 is NOT known to be closed: ", said[0], StringComparison.Ordinal);
+        Assert.StartsWith("game-status could not run, so nothing is known of game 100: ", said[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// One line of JSON: the switch, whose the lease is and for how long, the newest round's status and age — before
+    /// the first lease and the first round, with a round taking bets, and once that round is over.
+    /// </summary>
+    [Fact]
+    public async Task The_status_command_prints_one_line_the_switch_the_lease_and_the_newest_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        var lease = await world.LeaseAsync("host-blue", Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, round.Id, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, round.Id, Ct));
+        Assert.NotNull(await switches.SetAsync(TaiXiu, open: false, "hung", "maintenance", Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+
+        var lines = Lines(output).Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
+        Assert.Equal(3, lines.Count);
+        Assert.Empty(Lines(errors));
+        // Before anything: the game, its switch, a lease nobody ever took, no round.
+        Assert.Equal(100, (int)lines[0]["game"]!);
+        Assert.True((bool)lines[0]["switch"]!["open"]!);
+        Assert.Equal("migration V012", (string?)lines[0]["switch"]!["changed_by"]);
+        Assert.Null(lines[0]["lease"]!["holder_host"]);
+        Assert.False((bool)lines[0]["lease"]!["held"]!);
+        Assert.Null(lines[0]["lease"]!["held_seconds"]);
+        Assert.Null(lines[0]["round"]);
+        // A round taking bets, under host-blue's lease.
+        Assert.Equal("host-blue", (string?)lines[1]["lease"]!["holder_host"]);
+        Assert.Equal(lease.Epoch, (long)lines[1]["lease"]!["epoch"]!);
+        Assert.True((bool)lines[1]["lease"]!["held"]!);
+        Assert.False((bool)lines[1]["lease"]!["offered"]!);
+        Assert.InRange((double)lines[1]["lease"]!["held_seconds"]!, 0, 3_600);
+        Assert.InRange((double)lines[1]["lease"]!["expires_in_seconds"]!, 0, 300);
+        Assert.Equal(round.Sid, (long)lines[1]["round"]!["sid"]!);
+        Assert.Equal("open", (string?)lines[1]["round"]!["status"]);
+        Assert.InRange((double)lines[1]["round"]!["closes_in_seconds"]!, 0, 50);
+        // Refunded, and the game closed.
+        Assert.Equal("voided", (string?)lines[2]["round"]!["status"]);
+        Assert.False((bool)lines[2]["switch"]!["open"]!);
+        Assert.Equal("hung", (string?)lines[2]["switch"]!["changed_by"]);
+        Assert.Equal("maintenance", (string?)lines[2]["switch"]!["note"]);
+        // Open, a round opened since the row was written: nothing to know, nothing to wait for.
+        Assert.Equal(["game", "at", "switch", "lease", "round", "switch_unknown_to_driver", "tell_after_seconds"], lines[1].Select(property => property.Key));
+        Assert.False((bool)lines[1]["switch_unknown_to_driver"]!);
+        Assert.Null(lines[1]["tell_after_seconds"]);
+        // Closed this instant: cannot tell yet — not "false".
+        Assert.Equal(
+            ["game", "at", "switch", "lease", "round", "switch_unknown_to_driver", "tell_after_seconds", "pending"], lines[2].Select(property => property.Key));
+        Assert.Null(lines[2]["switch_unknown_to_driver"]);
+        Assert.InRange((double)lines[2]["tell_after_seconds"]!, 1.5, 2.0);
+    }
+
+    // ---- A game host that does not know the switch (review P5.6 round 4, M4-2) ----
+
+    /// <summary>
+    /// The state the first rollout that carries the switch passes through — and stays in, if it stops half-way: the
+    /// table is there, the worker has the commands, and the game host that DRIVES is still the old one, whose statement
+    /// that opens a round carries no condition. <c>game-switch close</c> changes the row, answers "changed", exits 0 —
+    /// and the rounds go on. The data says it: the switch is closed, and the newest round opened AFTER it was closed.
+    /// <c>game-status</c> says so in so many words, and so does <c>game-switch close</c> asked again; both used to
+    /// print a closed switch beside a round taking bets and leave the reader to work it out.
+    /// </summary>
+    [Fact]
+    public async Task The_commands_say_when_a_round_opened_after_the_switch_was_closed_that_the_host_driving_does_not_know_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        var lease = await world.LeaseAsync("host-blue", Ct);
+
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, ["100", "close", "--by", "hung"], output, errors, Ct));
+        var round = await OpenAsAHostThatDoesNotKnowTheSwitchAsync(db, world, lease);
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, ["100", "close", "--by", "somebody else"], output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, ["100", "open", "--by", "hung"], output, errors, Ct));
+
+        var lines = Lines(output).Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
+        Assert.Equal(4, lines.Count);
+        Assert.Empty(Lines(errors));
+        var warning = $"round #{round.Sid} opened after the switch was closed: the host that drives game 100 does not know the switch — an older game host, "
+            + "a rollout that has not finished: finish the rollout. (A round whose opening was in flight when the switch closed reads the same: "
+            + "no round follows that one, and this ends with its schedule.)";
+        // The first close could not know: nothing had opened since — and it says "cannot tell yet", not "false".
+        Assert.True((bool)lines[0]["changed"]!);
+        Assert.Null(lines[0]["switch_unknown_to_driver"]);
+        Assert.True(lines[0].ContainsKey("pending"));
+        Assert.False(lines[0].ContainsKey("warning"));
+        // The status: a closed switch, a round taking bets, and what that means.
+        Assert.False((bool)lines[1]["switch"]!["open"]!);
+        Assert.Equal("open", (string?)lines[1]["round"]!["status"]);
+        Assert.True((bool)lines[1]["switch_unknown_to_driver"]!);
+        Assert.Equal(warning, (string?)lines[1]["warning"]);
+        Assert.Equal(["game", "at", "switch", "lease", "round", "switch_unknown_to_driver", "tell_after_seconds", "warning"], lines[1].Select(property => property.Key));
+        Assert.Null(lines[1]["tell_after_seconds"]);
+        // Asked to close again: nothing written, and the same warning — in the command's own line.
+        Assert.False((bool)lines[2]["changed"]!);
+        Assert.True((bool)lines[2]["switch_unknown_to_driver"]!);
+        Assert.Equal(warning, (string?)lines[2]["warning"]);
+        Assert.Equal(["game", "changed", "before", "after", "switch_unknown_to_driver", "tell_after_seconds", "warning"], lines[2].Select(property => property.Key));
+        Assert.Null(lines[2]["tell_after_seconds"]);
+        // Opened again: there is nothing left to warn of — a game that is open has no switch to be unknown.
+        Assert.False((bool)lines[3]["switch_unknown_to_driver"]!);
+        Assert.False(lines[3].ContainsKey("warning") || lines[3].ContainsKey("pending"));
+    }
+
+    /// <summary>
+    /// The evidence EXPIRES (review P5.6 round 5, D5-1). "The newest round opened after the switch was closed" is a fact
+    /// about that ROUND; it says "the host that drives does not know the switch" only while that round is live, or
+    /// while a next one could still open by its schedule. Once the round has ended and none followed in its paying time
+    /// and a driver's turn, whoever drives HONOURS the switch — and the commands say so:
+    /// <list type="bullet">
+    /// <item>sequence A — the rollout that brings the switch finishes: the new colour takes the lease, plays the round
+    ///   the old one opened to its end, and is refused its own opening;</item>
+    /// <item>sequence B — a healthy stack: the round's opening was in flight when the close committed (D4-4), and the
+    ///   host that opened it, which knows the switch, plays it to its end and opens no other.</item>
+    /// </list>
+    /// Both used to read <c>true</c>, with "the game goes on … finish the rollout", for as long as the game stayed
+    /// closed: of a driver that knows the switch, a rollout that has finished and a game that stands still.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Once_the_round_opened_after_the_close_has_ended_and_none_followed_the_commands_no_longer_say_the_driver_does_not_know(
+        bool anotherHostTakesOver)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        var lease = await world.LeaseAsync("host-blue", Ct);
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, ["100", "close", "--by", "hung"], output, errors, Ct));
+        // Closed a day ago, as far as the row says: the hours this test moves its round back by stay "after the close".
+        await AsOwnerAsync(db, "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 100");
+        var round = await OpenAsAHostThatDoesNotKnowTheSwitchAsync(db, world, lease);
+
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        if (anotherHostTakesOver)
+        {
+            Assert.True(await world.Store.OfferLeaseAsync(lease, Ct));
+            lease = await world.LeaseAsync("host-green", Ct);
+        }
+
+        await world.MakeDueAsync(round.Id, Ct);
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, Thirteen, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        // The paying time is over (an hour ago) and a driver's turn with it: the host that drives asks, and the switch refuses.
+        await AsOwnerAsync(
+            db, $"UPDATE game.round SET closed_at = closed_at - interval '30 minutes', settled_at = settled_at - interval '30 minutes' WHERE id = {round.Id}");
+        Assert.Null(await world.Store.OpenAsync(lease, TaiXiuWorld.Parameters, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, ["100", "close", "--by", "somebody else"], output, errors, Ct));
+
+        var lines = Lines(output).Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
+        Assert.Equal(4, lines.Count);
+        Assert.Empty(Lines(errors));
+        // While the round was live: it opened after the close, and that is all anybody could know.
+        Assert.True((bool)lines[1]["switch_unknown_to_driver"]!);
+        Assert.True(lines[1].ContainsKey("warning"));
+        // Ended, and none followed within its schedule: the status, and a close asked again, say nothing of the kind.
+        foreach (var line in lines[2..])
+        {
+            Assert.False((bool)line["switch_unknown_to_driver"]!);
+            Assert.Null(line["tell_after_seconds"]);
+            Assert.False(line.ContainsKey("warning") || line.ContainsKey("pending"));
+        }
+
+        Assert.Equal((round.Sid, "settled"), ((long)lines[2]["round"]!["sid"]!, (string?)lines[2]["round"]!["status"]));
+        Assert.False((bool)lines[3]["changed"]!);
+    }
+
+    /// <summary>
+    /// The same expiry for a round that ended REFUNDED (D5-1): a refund is followed by the next opening at once, so the
+    /// schedule a driver that ignores the switch would keep is the instant of the refund and a driver's turn. Refunded
+    /// half an hour ago, and no round since: honoured.
+    /// </summary>
+    [Fact]
+    public async Task A_round_opened_after_the_close_and_refunded_stops_counting_once_a_drivers_turn_has_passed_with_no_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        var lease = await world.LeaseAsync("host-blue", Ct);
+        Assert.NotNull(await switches.SetAsync(TaiXiu, open: false, "hung", null, Ct));
+        await AsOwnerAsync(db, "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 100");
+        var round = await OpenAsAHostThatDoesNotKnowTheSwitchAsync(db, world, lease);
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, round.Id, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, round.Id, Ct));
+        await AsOwnerAsync(
+            db,
+            "UPDATE game.round SET opens_at = opens_at - interval '1 hour', closes_at = closes_at - interval '1 hour', "
+            + $"closed_at = closed_at - interval '30 minutes', voided_at = voided_at - interval '30 minutes' WHERE id = {round.Id}");
+
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+
+        var line = System.Text.Json.Nodes.JsonNode.Parse(Assert.Single(Lines(output)))!.AsObject();
+        Assert.Equal("voided", (string?)line["round"]!["status"]);
+        Assert.False((bool)line["switch_unknown_to_driver"]!);
+        Assert.False(line.ContainsKey("warning") || line.ContainsKey("pending"));
+    }
+
+    /// <summary>
+    /// The other side of the expiry (D5-1): a host that does NOT know the switch goes on driving, round after round. At
+    /// every look — a round taking bets, a round settled inside its paying time, the next one taking bets — the answer
+    /// is <c>true</c>, with the warning naming the newest round: it never falls back to <c>false</c> between two rounds
+    /// that follow each other on schedule.
+    /// </summary>
+    [Fact]
+    public async Task A_host_that_does_not_know_the_switch_is_told_at_every_look_through_several_rounds()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        var lease = await world.LeaseAsync("host-blue", Ct);
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, ["100", "close", "--by", "hung"], output, errors, Ct));
+        await AsOwnerAsync(db, "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 100");
+        var sids = new List<long>();
+
+        for (var i = 0; i < 3; i++)
+        {
+            var round = await OpenAsAHostThatDoesNotKnowTheSwitchAsync(db, world, lease);
+            sids.AddRange([round.Sid, round.Sid, round.Sid]);
+            Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+            // Past its close time — and its paying time, an hour ago — and still open: a close that is late. Still live.
+            await world.MakeDueAsync(round.Id, Ct);
+            Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+            Assert.True(await world.Store.CloseAsync(lease, round.Id, Thirteen, Ct));
+            Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+            // Settled, its paying time (fifteen seconds) just begun: the next round is still to come.
+            Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        }
+
+        var looks = Lines(output).Skip(1).Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
+        Assert.Empty(Lines(errors));
+        Assert.Equal(sids, looks.Select(look => (long)look["round"]!["sid"]!));
+        Assert.Equal(
+            ["open", "open", "settled", "open", "open", "settled", "open", "open", "settled"], looks.Select(look => (string?)look["round"]!["status"]));
+        Assert.All(looks, look => Assert.True((bool)look["switch_unknown_to_driver"]!));
+        Assert.All(looks, look => Assert.StartsWith($"round #{(long)look["round"]!["sid"]!} opened after the switch was closed: ", (string?)look["warning"], StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// "Cannot tell yet" is a VALUE, in both commands (D5-1): a game closed while a round that opened BEFORE the close
+    /// is still being played — nothing can say yet whether the host that drives will open another. <c>null</c>, the
+    /// seconds after which it can be told (the round's close, its paying time, a driver's turn), and a plain sentence;
+    /// no warning. It used to read <c>false</c> — "the driver knows". Once the round has ended and its schedule has
+    /// passed with no round after it, the answer is <c>false</c>, and there is nothing left to wait for.
+    /// </summary>
+    [Fact]
+    public async Task A_game_closed_too_recently_to_tell_says_null_and_for_how_long_then_false_once_no_round_followed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        var lease = await world.LeaseAsync("host-blue", Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, ["100", "close", "--by", "hung"], output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        // The round's schedule passed an hour ago and the close is ten minutes old, as the rows say — and the round is
+        // STILL open (its close is late): no round could have followed it. Still "cannot tell", with nothing left to count.
+        await world.MakeDueAsync(round.Id, Ct);
+        await AsOwnerAsync(db, "UPDATE game.game_switch SET changed_at = changed_at - interval '10 minutes' WHERE game_id = 100");
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        // The round is played to its end — by a host that knows the switch — and its paying time passed half an hour ago.
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, Thirteen, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        await AsOwnerAsync(
+            db, $"UPDATE game.round SET closed_at = closed_at - interval '30 minutes', settled_at = settled_at - interval '30 minutes' WHERE id = {round.Id}");
+        Assert.Null(await world.Store.OpenAsync(lease, TaiXiuWorld.Parameters, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+
+        var lines = Lines(output).Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
+        Assert.Equal(4, lines.Count);
+        Assert.Empty(Lines(errors));
+        Assert.Equal(("open", 0.0), ((string?)lines[2]["round"]!["status"], (double)lines[2]["tell_after_seconds"]!));
+        Assert.True(lines[2].ContainsKey("switch_unknown_to_driver") && lines[2]["switch_unknown_to_driver"] is null);
+        lines.RemoveAt(2);
+        foreach (var line in lines[..2])
+        {
+            Assert.True(line.ContainsKey("switch_unknown_to_driver"));
+            Assert.Null(line["switch_unknown_to_driver"]);
+            // Fifty seconds of betting, fifteen of paying, two for the driver's turn — less what this test has taken.
+            var after = (double)line["tell_after_seconds"]!;
+            Assert.InRange(after, 67.0 - 20, 67.0);
+            Assert.Equal(
+                $"cannot tell yet whether the host that drives game 100 knows the switch: look again after {line["tell_after_seconds"]!.ToJsonString()} s",
+                (string?)line["pending"]);
+            Assert.False(line.ContainsKey("warning"));
+        }
+
+        Assert.Equal(["game", "at", "switch", "lease", "round", "switch_unknown_to_driver", "tell_after_seconds"], lines[2].Select(property => property.Key));
+        Assert.False((bool)lines[2]["switch_unknown_to_driver"]!);
+        Assert.Null(lines[2]["tell_after_seconds"]);
+    }
+
+    /// <summary>
+    /// How long before the status can tell (M4-2). A close that has just been written cannot know whether the host that
+    /// drives will honour it; it answers with the seconds after which <c>game-status</c> can: when a host that does not
+    /// know the switch would have opened its next round — the newest round's schedule, and two seconds for the
+    /// driver's turn. Nothing live: two seconds. A round taking bets: its close time and its paying time. A closed one:
+    /// its close and its paying time. An opening has nothing to wait for.
+    /// </summary>
+    [Fact]
+    public async Task Closing_a_game_says_after_how_many_seconds_the_status_can_tell_whether_its_driver_knows_the_switch()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var switches = new GameSwitchStore(db.App);
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        string[] close = ["100", "close", "--by", "hung"];
+        // An hour to the close, a paying time of two hours (the owner writes both below: neither can be mistaken for the
+        // other, nor left out) and the driver's turn (2 s); and the two minutes this test may take to get there.
+        var (least, most) = (10_802.0 - 120, 10_802.0);
+
+        string[] open = ["100", "open", "--by", "hung"];
+        // Before the first round: a host would open one at once.
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, close, output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, open, output, errors, Ct));
+        // A round refunded a moment ago: the next one is asked for at once — no paying time after a refund.
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var refunded = await world.OpenAsync(lease, Ct);
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, close, output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, open, output, errors, Ct));
+        // A round taking bets, opened now, its close an hour away and its paying time two hours, as the owner writes them.
+        var round = await world.OpenAsync(lease, Ct);
+        await AsOwnerAsync(db, $"UPDATE game.round SET bet_ms = 3600000, pay_ms = 7200000, closes_at = opens_at + interval '1 hour' WHERE id = {round.Id}");
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, close, output, errors, Ct));
+        // Closed — an hour from now, as the owner writes it: the paying time counts from the CLOSE, not from the close time.
+        await world.MakeDueAsync(round.Id, Ct);
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, Thirteen, Ct));
+        await AsOwnerAsync(db, $"UPDATE game.round SET closed_at = now() + interval '1 hour' WHERE id = {round.Id}");
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, close, output, errors, Ct));
+
+        var lines = Lines(output).Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
+        Assert.Equal(6, lines.Count);
+        Assert.Empty(Lines(errors));
+        // A driver's turn (two seconds) from the close itself: less the milliseconds between the write and the read.
+        Assert.InRange((double)lines[0]["tell_after_seconds"]!, 1.5, 2.0);
+        Assert.True(lines[1].ContainsKey("tell_after_seconds"));
+        Assert.Null(lines[1]["tell_after_seconds"]);
+        Assert.InRange((double)lines[2]["tell_after_seconds"]!, 1.5, 2.0);
+        Assert.InRange((double)lines[4]["tell_after_seconds"]!, least, most);
+        Assert.InRange((double)lines[5]["tell_after_seconds"]!, least, most);
+        // Every close here is too young to tell — null, a value of its own; an opening has nothing to tell.
+        int[] closes = [0, 2, 4, 5];
+        Assert.All(closes, i => Assert.Null(lines[i]["switch_unknown_to_driver"]));
+        Assert.All(closes, i => Assert.True(lines[i].ContainsKey("pending") && !lines[i].ContainsKey("warning")));
+        Assert.All((int[])[1, 3], i => Assert.False((bool)lines[i]["switch_unknown_to_driver"]!));
+    }
+
+    /// <summary>
+    /// A round opened as a game host of before V012 opens one: whatever the switch says. The owner lifts the rule for the
+    /// length of one opening and puts the row back as the operator left it — who closed it, and when, untouched.
+    /// </summary>
+    private static async Task<RoundRecord> OpenAsAHostThatDoesNotKnowTheSwitchAsync(TestDatabase db, TaiXiuWorld world, TaiXiuLease lease)
+    {
+        await AsOwnerAsync(db, "UPDATE game.game_switch SET open = true WHERE game_id = 100");
+        var round = await world.OpenAsync(lease, Ct);
+        await AsOwnerAsync(db, "UPDATE game.game_switch SET open = false WHERE game_id = 100");
+        return round;
+    }
+
+    /// <summary>One row rewritten as the database's owner, triggers off: a state no command of the platform makes.</summary>
+    private static async Task AsOwnerAsync(TestDatabase db, string sql)
+    {
+        await using var connection = await db.Admin.OpenConnectionAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+        {
+            await replica.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using (var command = new NpgsqlCommand(sql, connection, transaction))
+        {
+            Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+        }
+
+        await transaction.CommitAsync(Ct);
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("100", "now")]
+    [InlineData("tai-xiu")]
+    public async Task The_status_command_given_anything_else_says_how_it_is_used(params string[] arguments)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+
+        var exit = await GameCommands.StatusAsync(new GameSwitchStore(db.App), arguments, output, errors, Ct);
+
+        Assert.Equal(GameCommands.CouldNotRun, exit);
+        Assert.Empty(Lines(output));
+        Assert.Equal(GameCommands.StatusUsage, Assert.Single(Lines(errors)));
+    }
+
+    [Fact]
+    public async Task The_status_command_refuses_a_game_it_does_not_know()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+
+        var exit = await GameCommands.StatusAsync(new GameSwitchStore(db.App), ["7"], output, errors, Ct);
+
+        Assert.Equal(GameCommands.UnknownGame, exit);
+        Assert.Empty(Lines(output));
+        Assert.Contains("game 7 has no switch", Assert.Single(Lines(errors)), StringComparison.Ordinal);
+    }
+
+    private static List<string> Lines(StringWriter writer) =>
+        [.. writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)];
+}

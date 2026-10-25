@@ -1,0 +1,228 @@
+# Single origin: https://{$PLATFORM_SITE_HOST} — varder4.online in production (deploy/compose.yml), certificates issued
+# automatically (ACME, HTTP-01); staging.platform.internal in the staging stack (deploy/compose.staging.yml), certificates
+# from Caddy's own CA. Platform.Architecture.Tests checks that each stack's host equals its api's Platform__PublicOrigin.
+#
+# Layout (P2):
+#   /gw/*  /api100/*  /id  /id/*   -> api        (REST; /id is reserved for P3, /gw/gw/auth/* too)
+#   /ws/cardgame-s1*               -> gamehost-blue, then gamehost-green   (P6.6: table server 1's sockets)
+#   /ws/cardgame-s2*               -> gamehost-green, then gamehost-blue   (P6.6: table server 2's sockets)
+#   /ws/*                          -> gamehost   (P3: lobby and minigame sockets; P4.3: whichever colours run)
+#   /socket.io/*  /cc30/*          -> gamehost   (Sicbo, gid 407: the cc30 client's socket.io and its REST)
+#   /health/live  /health/version  -> api        (/health/ready: inside only — it asks the database)
+#   /rules/<gid>                   -> deploy/caddy/rules/<gid>.html (+ <gid>.png): a card game's rules sheet
+#   everything else                -> the client release in /srv/client/current (public: the owner removed the lab gate
+#                                     on 2026-10-05; browsers answered its challenge loop with ERR_TOO_MANY_RETRIES)
+# deploy/scripts/caddy-selftest.sh checks every rule below against a running Caddy.
+
+{
+	# Empty in production. The staging stack sets local_certs: no public name points at it, so its certificates come
+	# from Caddy's own CA (its root is in the stack's caddy_data volume; the e2e harness and the load generator trust it).
+	{$PLATFORM_CADDY_GLOBAL}
+}
+
+{$PLATFORM_SITE_HOST} {
+	# Compressible types of the client build. .bin is application/octet-stream; .cconb and .atlas have no type by
+	# extension, and encode sniffs one before matching (Caddy encode.go) — binary octet-stream, text/plain.
+	encode {
+		zstd
+		gzip
+		match {
+			header Content-Type text/*
+			header Content-Type application/json*
+			header Content-Type application/javascript*
+			header Content-Type application/manifest+json*
+			header Content-Type application/wasm*
+			header Content-Type application/octet-stream*
+			header Content-Type font/*
+			header Content-Type image/svg+xml*
+		}
+	}
+
+	# Set immediately (never deferred), so error responses (404, 502) carry them too.
+	# connect-src names the wss origin explicitly: browsers without CSP3 do not let 'self' cover wss.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self' wss://{$PLATFORM_SITE_HOST}; worker-src 'none'; frame-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	}
+	# A deletion is applied at write time: it also removes the Server header of the upstream (Kestrel).
+	header -Server
+
+	# The platform never uses HTTP Basic. A browser that once passed the former lab gate may still attach its cached
+	# Basic credentials to calls that set no Authorization header of their own: they never reach the application,
+	# whose Authorization header carries the client's raw access token (GameHTTPNetwork.ts:145).
+	@labGateCredentials header_regexp Authorization (?i)^basic\s
+
+	# From outside: is the api up, and which revision runs (tools/vps.sh deploy reads it). /health/ready asks the database:
+	# inside only (Docker's healthcheck) — public, it told anyone whether the database answered, and took a pool connection
+	# per call outside any limit (review P4.6 round 6).
+	@publicHealth path /health/live /health/version
+	handle @publicHealth {
+		reverse_proxy api:8080
+	}
+
+	handle /gw/* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy api:8080
+	}
+
+	handle /api100/* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy api:8080
+	}
+
+	# services.id. The client sends its refresh token in a QUERY (GET /id?command=refreshToken&refreshToken=...,
+	# GameHTTPNetwork.ts:353-354): this site has no access log on purpose; if one is ever added, it must drop or
+	# redact the query of /id, or every refresh token lands in it.
+	@identity path /id /id/*
+	handle @identity {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy api:8080
+	}
+
+	# The table servers' paths (docs/THIET-KE-P6.md §4.4): a colour holds a slot — blue 1, green 2 — and a page at a table
+	# reconnects to the path of ITS slot, whatever colour runs. So the colour of the slot first, and the other only when
+	# the first cannot be reached (lb_policy first): a socket on another slot's path is answered by the host it reaches
+	# (its door), never lost. Static names, not the shared alias: the alias cannot tell the colours apart. How lb_policy
+	# first behaves once the first colour's container is gone and its name no longer resolves is probe S6 (risk P6-R5):
+	# this block is deployed alone, BEFORE any game opens. Same socket settings as /ws/* below. More specific than /ws/*:
+	# Caddy tries these first.
+	handle /ws/cardgame-s1* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy gamehost-blue:8080 gamehost-green:8080 {
+			lb_policy first
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	handle /ws/cardgame-s2* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy gamehost-green:8080 gamehost-blue:8080 {
+			lb_policy first
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	# Blue/green (docs/THIET-KE-P4.md §4.7.2): every gamehost colour that runs, by the network alias they share, read
+	# from Docker's DNS each second. A colour that drains closes its listener at once: an opening that reaches it is
+	# refused while connecting, and tried on another upstream for up to 5 s. The refusal is remembered for 2 s (passive
+	# health; active checks do not run on dynamic upstreams): long enough to steer a switch's reconnects off the draining
+	# colour, short enough to let a gamehost restarted after a crash serve as soon as it listens — remembered 10 s, it
+	# stayed shunned 9 s after it listened (V13, 2026-10-06: players back in 12 s, not 2). A reload of this file does not
+	# cut the sockets: they keep the old configuration for 5 min, then Caddy closes them (1001) and the client reconnects.
+	# Each socket's two copy buffers (one per direction) at 4 KiB, not Caddy's 32 KiB: a frame is a few bytes, a client's
+	# at most 8 KB, and a larger one is copied in pieces of the same byte stream. At 32 KiB, 24,000 sockets filled Caddy's
+	# own memory limit (90% of its container's) and its collector took 5-6 cores (P4.5, docs/THIET-KE-P4.md §12.2).
+	handle /ws/* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy {
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	# Sicbo (docs/THIET-KE-SICBO.md §4.7): the cc30 client opens socket.io at the site's root — its SOCKET_URL is the
+	# origin alone, socket.io-client 2 adds /socket.io/ (game-network.ts:1223-1253) — with the socket settings of /ws/*;
+	# its REST calls go under its API_URL, /cc30/ (the remote config, the token login, the history popups), the raw access
+	# token in Authorization. Both are the game host's (Platform.GameHost/Games/Sicbo), whichever colours run.
+	handle /socket.io/* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy {
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	handle /cc30/* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy {
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+		}
+	}
+
+	# A card game's rules sheet: the table's "Luật chơi" opens get-bid's gameRulesUrl ("/rules/") + its game id in a web
+	# view (CardGameOptionsPopup.ts:93-96). Served from this repository's deploy/caddy/rules — mounted with this file at
+	# /etc/caddy — whatever client release runs: /rules/<gid> is <gid>.html, which shows <gid>.png. A new game is its
+	# sheet and its page, two files, nothing here. Revalidated, as the client's own unhashed files are.
+	handle /rules/* {
+		root * /etc/caddy
+		try_files {path} {path}.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+
+	# The client release (tools/client_release.py). `current` is a symlink switched atomically between releases. The
+	# staging stack may serve a staged release instead (PLATFORM_CLIENT_ROOT, deploy/scripts/stage.sh --client).
+	handle {
+		root * {$PLATFORM_CLIENT_ROOT:/srv/client/current}
+
+		# <rs_domain>bundles/<name>-<md5>/<file> -> assets/<name>/<file>. rs_domain is "./rs/"; the loader also builds
+		# rs_domain + "/bundles/…" (WebDownloadingView.ts:305,326), and path_regexp matches the CLEANED path, so
+		# "/rs//bundles/…" lands here too. <md5> is only a directory name (bundle_config.json).
+		@bundleFile path_regexp bundleFile ^/rs/bundles/([A-Za-z0-9_-]+)-[0-9a-f]{32}/(.+)$
+		rewrite @bundleFile /assets/{re.bundleFile.1}/{re.bundleFile.2}
+
+		# Everything is revalidated, except the names the Cocos build content-hashes (md5Cache): the bundles under
+		# assets/ (and their /rs/bundles/ alias), cocos-js/, src/ and the root index.<hash>.js. NOT the root
+		# application.<hash>.js and style.<hash>.css: the build extension vo-trang-goc overwrites them AFTER Cocos named
+		# them, so their name does not follow their content. tools/client_release.py refuses a build where a file on
+		# these paths is not content-hashed, and a release where such a path changes content across releases. Only
+		# successful answers are cached for a year: a 404 must never become immutable.
+		header Cache-Control "no-cache"
+		@hashed path_regexp hashed ^/(assets|cocos-js|src)/|^/index\.[0-9a-f]{5}\.js$|^/rs/bundles/[A-Za-z0-9_-]+-[0-9a-f]{32}/
+		header @hashed {
+			Cache-Control "public, max-age=31536000, immutable"
+			match status 2xx 304
+		}
+
+		file_server
+	}
+}
+
+admin.{$PLATFORM_SITE_HOST} {
+	# The admin SPA + API (P8), its own host and origin — never the player site's cookies or CSP. Reverse-proxied to the
+	# admin service on the private network; TLS issued automatically for admin.<host>. Its CSP lists no wss connect-src.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+	}
+	header -Server
+
+	reverse_proxy admin:8080
+}
+
+www.{$PLATFORM_SITE_HOST} {
+	redir https://{$PLATFORM_SITE_HOST}{uri} permanent
+}

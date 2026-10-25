@@ -1,0 +1,43 @@
+# Test stack: a throwaway PostgreSQL on tmpfs + the .NET SDK running the WHOLE test suite against the
+# mounted repository. Runs as the deploy user (uid 1001) so build output in the CI checkout stays owned by it.
+name: platform-test
+
+services:
+  postgres-test:
+    image: postgres:18
+    # Test classes run in parallel, each with its own database and connection pools.
+    command: ["postgres", "-c", "max_connections=400"]
+    environment:
+      POSTGRES_DB: platform_test
+      POSTGRES_USER: platform_test
+      POSTGRES_PASSWORD: platform_test
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform_test -d platform_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  tests:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    user: "${CI_UID:-1001}:${CI_GID:-1001}"
+    working_dir: /repo/backend
+    volumes:
+      - ..:/repo
+      - ${HOME:?HOME is not set}/.nuget-ci:/nuget
+    environment:
+      HOME: /tmp
+      DOTNET_CLI_HOME: /tmp
+      NUGET_PACKAGES: /nuget
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      ConnectionStrings__PlatformTest: "Host=postgres-test;Database=platform_test;Username=platform_test;Password=platform_test"
+      # Database tests must FAIL, not skip, when the database is missing in CI.
+      PLATFORM_REQUIRE_DATABASE: "1"
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    # Build the WHOLE solution first: `dotnet test` alone only compiles test projects and what they
+    # reference, so a host that does not compile would otherwise still give a green run.
+    command: ["bash", "-c", "dotnet build Platform.slnx -c Release && dotnet test --solution Platform.slnx -c Release --no-build"]

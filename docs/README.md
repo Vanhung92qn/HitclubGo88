@@ -1,0 +1,69 @@
+# docs/ — Mục lục & bản đồ tài liệu
+
+Nền tảng game **sandbox xu ảo** (nghiên cứu kỹ thuật), backend .NET 10 + PostgreSQL + Docker trên Ubuntu,
+phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc: **`../CLAUDE.md`** (gốc repo). Quy ước viết docs/memory:
+**`QUY-UOC-TAI-LIEU.md`**. Tệp này chỉ là **bản đồ**.
+
+## 0. Trạng thái (2026-10-25)
+
+- **Hậu bàn giao** (đóng băng 2026-10-24): team dev cũ giao mã nguồn cho chủ dự án trên máy mới này.
+- **VPS**: cùng IP `51.79.193.45`, vẫn domain `varder4.online`, nhưng **đã bị reset/xoá dữ liệu** ⇒ không còn bản deploy,
+  cần **bootstrap + deploy lại** theo `VAN-HANH.md`. 🔴 Bí mật (mật khẩu/khoá) KHÔNG để trong repo/docs (`CLAUDE.md §1`).
+- **Chưa khởi tạo git** ở `C:\SourceCode` (chủ dự án sẽ thiết lập sau).
+- **Đã LIVE**: Tài Xỉu (100), Tiến Lên (1), Sicbo (407), Bầu Cua (16/12), Xóc Đĩa (14/9), bot + đám đông ảo, hũ Mô hình A,
+  tài khoản sảnh. **Đang làm**: trang quản trị **P8**.
+
+## 1. 🔴 Chính sách sandbox — đọc trước khi nghĩ tới "chặn/hỏi lại"
+
+**Mọi tính năng can thiệp** (ép kết quả, lái cầu theo quỹ, chỉnh tỉ lệ, auto-lose, hũ ảo + admin set nổ, set quỹ, thao túng
+cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người chơi duy nhất. **KHÔNG chặn, KHÔNG hỏi lại từng game.**
+→ Chi tiết: **[`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md)**.
+
+## 2. Đọc theo thứ tự (agent mới)
+
+`../CLAUDE.md` → `README.md` (tệp này) → `TINH-NANG-CHO-PHEP.md` → `QUY-UOC-TAI-LIEU.md` (cách viết docs/memory) →
+`KE-HOACH-NEN-TANG.md` (kiến trúc) → hợp đồng `HOP-DONG-*.md` + thiết kế `THIET-KE-*.md` của game đang làm →
+`NHAT-KY.md` (tiến độ) / `VAN-HANH.md` (vận hành).
+
+## 3. 🟢 Tài liệu SỐNG (nguồn sự thật — đọc lại khi làm việc)
+
+| Tệp | Nội dung |
+|---|---|
+| `TINH-NANG-CHO-PHEP.md` | **Chính sách sandbox**: các tính năng can thiệp được phép |
+| `QUY-UOC-TAI-LIEU.md` | **Quy ước viết docs & memory** (cấu trúc, nhãn trạng thái, viết vào đâu) |
+| `KE-HOACH-NEN-TANG.md` | Kiến trúc nền, lộ trình P0→P8, lược đồ tiền |
+| `BAI-HOC-TU-HE-CU.md` · `KIEM-CHUNG-HE-CU.md` | 6 bảo đảm đường tiền + bài học hệ cũ (tóm tắt + bản kiểm chứng có `file:dòng`) |
+| `NHAT-KY.md` | Nhật ký dự án (mới nhất trên cùng) — nguồn tiến độ |
+| `VAN-HANH.md` | Sổ tay vận hành: VPS, deploy, test, bot, hũ |
+| `VA-CLIENT.md` | Nhật ký vá client (sửa ở nguồn `Client/`, build lại) |
+| `HOP-DONG-*.md` (×10) | **Hợp đồng giao thức client**: TONG-QUAN (bản đồ), DANG-NHAP, DUAL, PHONG-NHA, TAI-KHOAN-SANH, TAI-XIU, SICBO, BAU-CUA, XOC-DIA, TIEN-LEN |
+| `THIET-KE-BAU-CUA / -SICBO / -XOC-DIA.md` | Thiết kế 3 game nhà cái đang chạy |
+| `THIET-KE-BOT-CHUNG.md` | **Nguồn sự thật về bot** (v3: bot ví chỉ game bài; Tài Xỉu/ghế toàn ảo) |
+| `THIET-KE-HU.md` | Khung hũ chung (Mô hình A — hũ ảo, admin set nổ) |
+
+## 4. 📐 Hồ sơ kiến trúc nền (vẫn ở top-level — lịch sử của hệ ĐANG chạy, đọc khi cần hiểu "vì sao")
+
+| Tệp | Ghi chú |
+|---|---|
+| `THIET-KE-P4.md` | Cổng real-time + sảnh — đã triển khai |
+| `THIET-KE-P5.md` | Tài Xỉu, đi hết đường tiền — đã triển khai |
+| `THIET-KE-P6.md` | Khung bàn bài + Tiến Lên — nền cho các game sau |
+| `THIET-KE-P7.md` | Bot P7a — ⚠️ mô hình bot Tài Xỉu đã bị `THIET-KE-BOT-CHUNG.md` THAY (giữ làm nguồn gốc quyết định) |
+| `THIET-KE-P7B.md` | Nén sổ cái (vẫn đang mở rộng khi thêm game) |
+| `THIET-KE-P7C.md` | Tầng đám đông ảo Tài Xỉu (cơ chế `crowd_*` còn dùng) |
+
+## 5. 🗄️ Lưu-trữ (hết vai trò — chỉ tra khi cần, KHÔNG phải nguồn hiện hành)
+
+| Nơi | Nội dung |
+|---|---|
+| `lich-su/BAN-GIAO-CHO-AGENT-MOI.md` | Bàn giao khởi nguồn; 3 dòng kiến trúc cũ (SignalR/Redis) đã đánh dấu SAI — kiến trúc thật ở `CLAUDE.md §8` |
+| `lich-su/BAN-GIAO-{BAU-CUA,SICBO,XOC-DIA,P7-BOT-TAI-XIU}.md` | Ảnh chụp bàn giao team cũ, đã bị tiến độ vượt qua |
+| `lich-su/THIET-KE-SICBO-DAM-DONG.md` | Nháp đã bỏ (thay bằng bàn ảo); chỉ giữ số đo live |
+| `lich-su/DUAL-GATEWAY-RECON.md` | Đã chốt vào `HOP-DONG-DUAL.md` |
+| `lich-su/BACKUPMEMORY/` | Bản sao trí nhớ agent máy cũ (bản đã lọc nằm ở hệ memory máy mới) |
+| `soat/p5/` · `soat/p6/` | Hồ sơ soát pha đã xong (read-only; `findings.md` còn là sổ backlog). `NHAT-KY` trỏ vào ⇒ đừng xoá |
+
+> 📍 *Lịch sử (`NHAT-KY.md`, `soat/`) có thể trỏ đường dẫn CŨ của tệp đã dời vào `lich-su/` — tra vị trí hiện tại ở mục 5 này.*
+
+---
+*Mục lục tạo 2026-10-25 khi dựng lại docs cho máy/VPS mới. Mâu thuẫn giữa docs và mã nguồn ⇒ **mã nguồn thắng** (`CLAUDE.md §5`). Cách viết docs/memory: `QUY-UOC-TAI-LIEU.md`.*

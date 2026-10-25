@@ -1,0 +1,81 @@
+# One-off performance baseline of the ledger on DISK-backed PostgreSQL 18 with the settings of the production
+# postgres service (deploy/compose.yml). The CI database (compose.test.yml) lives on tmpfs, where fsync is free and
+# numbers come out optimistic. Own project, network and volume: never touches the production stack (project `platform`).
+#
+# Run it through deploy/scripts/bench-ledger.sh (disk | tmpfs): the VPS is shared with other agents' CI, and the
+# script measures each scenario alone, in a quiet window, and prints the conditions with every number.
+name: platform-bench
+
+services:
+  postgres-bench:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: platform_bench
+      POSTGRES_USER: platform_bench
+      POSTGRES_PASSWORD: platform_bench
+    # Copied from the production postgres service; synchronous_commit and fsync stay at their defaults (on).
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=1536MB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - wal_compression=on
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - timezone=UTC
+      - -c
+      - log_timezone=UTC
+      - -c
+      - log_min_duration_statement=500
+    volumes:
+      # A Docker volume on the VPS disk — deliberately NOT tmpfs.
+      - pgdata-bench:/var/lib/postgresql
+    shm_size: 256m
+    mem_limit: 6g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform_bench -d platform_bench"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  bench:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    user: "${CI_UID:-1001}:${CI_GID:-1001}"
+    working_dir: /repo/backend
+    volumes:
+      - ..:/repo
+      - ${HOME:?HOME is not set}/.nuget-ci:/nuget
+    environment:
+      HOME: /tmp
+      DOTNET_CLI_HOME: /tmp
+      NUGET_PACKAGES: /nuget
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      ConnectionStrings__PlatformTest: "Host=postgres-bench;Database=platform_bench;Username=platform_bench;Password=platform_bench"
+      PLATFORM_REQUIRE_DATABASE: "1"
+      LEDGER_BENCH: "1"
+      LEDGER_BENCH_SECONDS: "${LEDGER_BENCH_SECONDS:-10}"
+    depends_on:
+      postgres-bench:
+        condition: service_healthy
+    command:
+      - bash
+      - -c
+      - >-
+        dotnet build tests/Platform.Ledger.Tests -c Release &&
+        dotnet tests/Platform.Ledger.Tests/bin/Release/net10.0/Platform.Ledger.Tests.dll
+        -method 'Platform.Ledger.Tests.Performance.*' -showLiveOutput -noColor
+
+volumes:
+  pgdata-bench:

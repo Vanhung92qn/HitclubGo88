@@ -1,0 +1,206 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Extensions.Primitives;
+using Npgsql;
+using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Persistence;
+
+namespace Platform.Api.ClientConfig;
+
+/// <summary>
+/// The three backend calls the client makes before login (P2): <c>distributor?command=regdis</c>,
+/// <c>acs?command=get-bid</c> and the public jackpot list. All anonymous, all JSON, all <c>Cache-Control: no-store</c>.
+/// The jackpot list alone reads the database, and only while a game's jackpot runs (<see cref="PublicJackpots"/>).
+/// </summary>
+/// <remarks>
+/// The client sends an <c>Authorization</c> header that is empty before login (GameHTTPNetwork.ts:145) and, on calls
+/// where it sets none, the browser may attach the lab gate's Basic credentials. These routes read no credentials at
+/// all, so no header value can turn them into a 401.
+/// </remarks>
+public static class ClientConfigEndpoints
+{
+    public const string DistributorPath = "/gw/distributor";
+    public const string AcsPath = "/gw/acs";
+    public const string JackpotsPath = "/api100/gameapi/public/jackpot/all";
+
+    /// <summary>
+    /// Parses <c>Platform:PublicOrigin</c>, <c>Tables:Servers</c>, <c>Tables:Slot</c> and the jackpots' switches
+    /// (<see cref="JackpotSwitch.On"/>) NOW: a host without a valid origin, with a table server's slot that is none, or with a
+    /// switch that is not true or false, dies at startup.
+    /// </summary>
+    public static WebApplicationBuilder AddClientConfig(this WebApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        var origin = PublicOrigin.Parse(builder.Configuration[PublicOrigin.ConfigurationKey]);
+        var tableSlots = TableServers.ParseSlots(builder.Configuration[TableServers.ServersKey], builder.Configuration[TableServers.SlotKey]);
+        builder.Services.AddSingleton(new BootReplies(origin, tableSlots));
+        var jackpots = JackpotSwitch.On(builder.Configuration);
+        builder.Services.AddSingleton(provider => new PublicJackpots(jackpots, new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>())));
+        return builder;
+    }
+
+    public static WebApplication MapClientConfigEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var replies = app.Services.GetRequiredService<BootReplies>();
+        var jackpots = app.Services.GetRequiredService<PublicJackpots>();
+
+        // GameConfigManager.ts:244-247: host_domain + "distributor?command=regdis&bundle=…&appName=…".
+        app.MapGet(DistributorPath, (HttpContext http) =>
+            WriteAsync(http, CommandIs(http, "regdis") ? replies.Regdis : replies.UnknownCommand));
+
+        // GameConfigManager.ts:249-252: host_domain + "acs?command=get-bid&distId=…&versionId=…&platformId=…&appId=…".
+        // distId/appId echo regdis and versionId/platformId only select a config upstream; one config serves all.
+        app.MapGet(AcsPath, (HttpContext http) =>
+            WriteAsync(http, CommandIs(http, "get-bid") ? replies.GetBid : replies.UnknownCommand));
+
+        // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
+        app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(http, replies, jackpots));
+
+        return app;
+    }
+
+    /// <summary>
+    /// The pools of the games whose jackpot runs, read once a boot by the client for its lobby icons (docs/HOP-DONG-BAU-CUA.md
+    /// §10). None runs, or the pools could not be read: the empty list — code 0 either way, for any other code makes the client
+    /// invent random jackpots (BEC:474-475).
+    /// </summary>
+    private static async Task JackpotsAsync(HttpContext http, BootReplies replies, PublicJackpots jackpots)
+    {
+        if (jackpots.Games.Count == 0)
+        {
+            await WriteAsync(http, replies.Jackpots);
+            return;
+        }
+
+        IReadOnlyList<JackpotPool> pools;
+        try
+        {
+            pools = await jackpots.Store.ReadPoolsAsync(jackpots.Games, http.RequestAborted);
+        }
+        catch (Exception ex) when (DatabaseErrors.IsTransient(ex))
+        {
+            await WriteAsync(http, replies.Jackpots);
+            return;
+        }
+
+        await WriteAsync(http, BootReplies.JackpotsOf(pools));
+    }
+
+    private static bool CommandIs(HttpContext http, string command) =>
+        StringValues.Equals(http.Request.Query["command"], command);
+
+    private static Task WriteAsync(HttpContext http, BootReply reply)
+    {
+        var response = http.Response;
+        response.StatusCode = reply.StatusCode;
+        response.ContentType = "application/json; charset=utf-8";
+        response.ContentLength = reply.Body.Length;
+        response.Headers.CacheControl = "no-store";
+        return response.Body.WriteAsync(reply.Body, http.RequestAborted).AsTask();
+    }
+}
+
+/// <summary>A pre-serialized reply: the boot replies depend only on configuration, so they are built once.</summary>
+public sealed record BootReply(int StatusCode, ReadOnlyMemory<byte> Body);
+
+/// <summary>The serialized boot replies for one public origin.</summary>
+public sealed class BootReplies
+{
+    // Ids handed out by regdis. They are pasted unencoded into the get-bid URL (BEConfigLoaderView.ts:295), so they
+    // stay plain [A-Za-z0-9]; get-bid accepts any value because one config serves every distributor.
+    public const string DistributorId = "default";
+    public const string ApplicationId = "web";
+
+    // No naming policy: wire names come from the [JsonPropertyName] attributes alone (see BootWireModels.cs).
+    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = null, WriteIndented = false };
+
+    /// <param name="tableSlots">The table servers' slots (<see cref="TableServers.ParseSlots"/>); none: no card tables.</param>
+    public BootReplies(PublicOrigin origin, IReadOnlyList<int>? tableSlots = null)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+
+        Regdis = Ok(new RegdisReply(0, new RegdisData(DistributorId, ApplicationId)));
+        GetBid = Ok(BuildGetBid(origin, tableSlots));
+        Jackpots = Ok(new JackpotsReply(0, new JackpotsData([])));
+        UnknownCommand = new BootReply(
+            StatusCodes.Status400BadRequest,
+            JsonSerializer.SerializeToUtf8Bytes(new UnknownCommandReply(400, "unknown command"), Json));
+    }
+
+    public BootReply Regdis { get; }
+
+    public BootReply GetBid { get; }
+
+    public BootReply Jackpots { get; }
+
+    public BootReply UnknownCommand { get; }
+
+    /// <summary>
+    /// The public jackpot list of <paramref name="pools"/>: one entry a game (<see cref="JackpotEntry"/>), its icon's amount —
+    /// built at each call, for a pool changes every round.
+    /// </summary>
+    public static BootReply JackpotsOf(IReadOnlyList<JackpotPool> pools)
+    {
+        ArgumentNullException.ThrowIfNull(pools);
+        return Ok(new JackpotsReply(0, new JackpotsData([.. pools.Select(pool =>
+            (object)new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), 0, pool.Amount))])));
+    }
+
+    /// <summary>
+    /// The backend configuration of get-bid. WebSocket endpoints are absolute wss URLs without a query: the client
+    /// runs every one of them through <c>new URL()</c> and sets <c>?token=</c> after login (LoginPopup.ts:413-428,
+    /// 458-471); an empty or relative value throws there and the login hangs. The /ws/ paths are placeholders that
+    /// P4 implements; services are absolute https bases on the same origin. <c>servers[]</c> names the table server of
+    /// <paramref name="tableSlots"/> (<see cref="TableServers"/>).
+    /// </summary>
+    public static GetBidReply BuildGetBid(PublicOrigin origin, IReadOnlyList<int>? tableSlots = null)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+
+        return new GetBidReply(0, new GetBidData(new BackendConfig(
+            // The rules sheet of a card game: the client opens helpURL + its game id in a web view
+            // (CardGameOptionsPopup.ts:93-96), a page Caddy serves from the server's repository (deploy/caddy/rules).
+            GameRulesUrl: origin.Https("/rules/"),
+            LiveChatUrl: "",
+            VipLiveChatUrl: "",
+            Fanpage: "",
+            TopSport: "",
+            SportDomain: "",
+            LandingPageUrl: "",
+            PhishingDomain: [],
+            Hotlines: [],
+            CardGameLobby: new CardGameLobby(
+                JsonWebsocketEndpoint: origin.Wss("/ws/cardgame-json"),
+                BinaryWebsocketEndpoint: origin.Wss("/ws/cardgame")),
+            Servers: TableServers.For(origin, tableSlots ?? []),
+            MiniGameServer: new MiniGameServer(
+                WebsocketEndpoint: origin.Wss("/ws/minigame-json"),
+                BinaryWebsocketEndpoint: origin.Wss("/ws/minigame")),
+            // The classic Bầu Cua's path of house rooms only and its server id: the game host's HousePath("bc", {12}, 1012)
+            // (Games/BauCua/Classic). Both change together.
+            CardGameServer2: new CardGameServer2(Id: 1012, WebsocketEndpoint: origin.Wss("/ws/bc")),
+            ShakediskWsUrl: origin.Wss("/ws/dual"),
+            LivestreamConfigs: new LivestreamConfigs(
+                EnablePopupPhissing: false,
+                EnablePopupIdol: false,
+                Tx88LivestreamWsUrl: origin.Wss("/ws/tx88-live")),
+            IsShowEventPopup: false,
+            Services: new BootServices(
+                Id: origin.Https("/id"),
+                Sa: origin.Https("/gw/sa/"),
+                Paygate: origin.Https("/gw/paygate/"),
+                Mission: origin.Https("/gw/mission"),
+                Ca: origin.Https("/gw/ca/")),
+            DragonBallWsUrl: origin.Wss("/ws/dragonball"),
+            WsSportDomain: origin.Wss("/ws/sport"),
+            C5Config: new EmptyObject(),
+            NccGames: new EmptyObject(),
+            SportConfigs: new EmptyObject())));
+    }
+
+    private static BootReply Ok<T>(T value) =>
+        new(StatusCodes.Status200OK, JsonSerializer.SerializeToUtf8Bytes(value, Json));
+}

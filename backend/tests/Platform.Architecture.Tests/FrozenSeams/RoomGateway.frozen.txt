@@ -1,0 +1,62 @@
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9). SEAM 3 - where the socket gateway meets the tables: bindings, watches, room commands.
+// The code of backend/src/Platform.GameHost/Tables/Abstractions/RoomGateway.cs without its comments.
+// Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
+// lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
+using System.Collections.Frozen;
+using System.Text.Json.Nodes;
+using Platform.Core.Identity;
+using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Tables;
+using Platform.Protocol.Tables;
+namespace Platform.GameHost.Tables;
+internal sealed class RoomBinding(long tableId, int seat, long playerId)
+{
+    public long TableId { get; } = tableId;
+    public int Seat { get; } = seat;
+    public long PlayerId { get; } = playerId;
+}
+internal sealed record WireFrame(byte[] MessagePack, byte[] Json, long Type);
+internal interface ISeatWatch
+{
+    bool Tell(RoomBinding to, WireFrame frame);
+    bool TellSnapshot(RoomBinding to, WireFrame snapshot, TimeSpan quiet);
+    void Seal(RoomBinding to, WireFrame last);
+    void Cancel();
+    TimeSpan SinceLastPing { get; }
+}
+internal sealed record RoomCommand(long Command, QueueClass Queue, RequestBudget Budget);
+internal sealed record RoomCommandTable(int GameId, FrozenDictionary<long, RoomCommand> Commands);
+internal sealed record RoomJoinRequest(Session Session, long RoomId, ISeatWatch Watch);
+internal abstract record RoomJoin
+{
+    public sealed record Joined(RoomBinding Binding, RoomCommandTable Commands) : RoomJoin;
+    public sealed record Refused(string Words) : RoomJoin;
+    public sealed record Close : RoomJoin;
+}
+internal sealed record RoomLeaveRequest(Session Session, RoomBinding? Binding, long RoomId);
+internal enum RoomLeave
+{
+    Left = 1,
+    RefusedWhilePlaying = 2,
+    Close = 3,
+}
+internal enum SlotPathAnswer
+{
+    Serve = 1,
+    CloseForNow = 2,
+    ServeWithoutTables = 3,
+    HoldLogIn = 4,
+}
+internal interface ITableDoor
+{
+    SlotPathAnswer AnswerFor(int slot);
+}
+internal interface ITableRooms
+{
+    ValueTask<TableLastRoom?> LastRoomAsync(PlayerStanding standing, CancellationToken cancellationToken);
+    ValueTask<RoomJoin> JoinAsync(RoomJoinRequest request, CancellationToken cancellationToken);
+    ValueTask<RoomLeave> LeaveAsync(RoomLeaveRequest request, CancellationToken cancellationToken);
+    void Command(RoomBinding binding, long command, JsonObject body);
+    bool IsSeatedAt(long playerId, long tableId);
+    void Detached(RoomBinding binding);
+}

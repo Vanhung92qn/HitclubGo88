@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# The rollout's last step (rollout.sh, once verify-revision.sh has said that what runs is this checkout): do the games
+# MOVE? A stack at the right revision whose game host never took its lease, whose round nobody follows, or whose closed
+# game goes on opening rounds, is healthy containers and a game that stands still (review P5.6 round 4: nothing between
+# "deployed" and "the players say so" looked).
+#
+# Every game that has a switch row is asked of the database (game.game_switch — no game is named here), and of each the
+# worker's own `game-status` is asked, a look a second, until its word is final (game-probe.py, where the rule is: a lease
+# held and not on offer; an open game's newest round taking bets or just moved; a closed game passes — paused on purpose —
+# unless its status says the host that drives it does not know the switch; "cannot tell yet" is waited out for as long as
+# game-status itself says it takes, then passes saying so; a game HOSTED BY ITS TABLES — the card games: the database
+# says which, game.card_game — is not judged by a lease, and passes, an open one saying that its tables are not judged
+# yet). What fails is looked at again for about ten seconds first.
+#
+# A failure FAILS the command that ran the rollout — after everything was rolled out. This script undoes nothing: it says
+# what it saw, what state the stack is in, and what the operator does. Read-only: two SELECTs, and `game-status`.
+# Runs on the VPS as `deploy`, from rollout.sh (deploy.sh and stage.sh alike), or by hand to ask again.
+# Usage: bash deploy/scripts/game-probe.sh <project>
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+
+if [ $# -ne 1 ] || [ -z "$1" ]; then
+  echo "usage: game-probe.sh <project>" >&2
+  exit 2
+fi
+project="$1"
+worker="$project-worker-1"
+judge=deploy/scripts/game-probe.py
+# What one look may take before it counts as unanswered: the command starts a runtime, opens a connection and reads one
+# row under its own statement timeout of 2 s.
+answer_within=30
+
+looks="$(mktemp)"
+errors="$(mktemp)"
+trap 'rm -f "$looks" "$errors"' EXIT
+
+tries="$(python3 -B "$judge" tries)" || exit 1
+
+# Which games: asked as often as a game is looked at before it fails — the database was up for the migrator a moment ago.
+games=""
+listed=false
+for _ in $(seq 1 "$tries"); do
+  if games="$(docker exec "$project-postgres-1" psql -U platform_owner -d platform -At -c \
+      "SELECT game_id FROM game.game_switch ORDER BY game_id" 2> "$errors")"; then
+    listed=true
+    break
+  fi
+  sleep 1
+done
+if [ "$listed" != true ]; then
+  python3 -B "$judge" stopped "$project" "the database did not say which games have a switch ($tries asks, a second apart; psql said: $(head -n 1 "$errors" | cut -c1-300))"
+  exit 1
+fi
+games="$(printf '%s\n' "$games" | tr -d '\r' | sed '/^[[:space:]]*$/d')"
+if [ -z "$games" ]; then
+  python3 -B "$judge" stopped "$project" "no game has a switch row (game.game_switch is empty): a game without one opens no round"
+  exit 1
+fi
+if printf '%s\n' "$games" | grep -qv '^[0-9]\{1,5\}$'; then
+  python3 -B "$judge" stopped "$project" "the database's list of games is not one of game ids ($(printf '%s' "$games" | head -n 1 | cut -c1-80))"
+  exit 1
+fi
+
+# Which of them are HOSTED BY THEIR TABLES, as the database says it (game.card_game, V013). What a game LACKS cannot say
+# it: a lease-driven game whose host never came up has no lease and no round either — and that one must fail.
+hosted=""
+listed=false
+for _ in $(seq 1 "$tries"); do
+  if hosted="$(docker exec "$project-postgres-1" psql -U platform_owner -d platform -At -c \
+      "SELECT game_id FROM game.card_game ORDER BY game_id" 2> "$errors")"; then
+    listed=true
+    break
+  fi
+  sleep 1
+done
+if [ "$listed" != true ]; then
+  python3 -B "$judge" stopped "$project" "the database did not say which games are hosted by their tables ($tries asks, a second apart; psql said: $(head -n 1 "$errors" | cut -c1-300))"
+  exit 1
+fi
+hosted=" $(printf '%s\n' "$hosted" | tr -d '\r' | grep '^[0-9]\{1,5\}$' | paste -sd' ' -) "
+
+pending="$(printf '%s\n' "$games" | paste -sd' ' -)"
+while [ -n "$pending" ]; do
+  for game in $pending; do
+    answer="$(timeout "$answer_within" docker exec "$worker" dotnet Platform.Worker.dll game-status "$game" 2> "$errors")"
+    code=$?
+    case "$hosted" in *" $game "*) by=tables ;; *) by=lease ;; esac
+    printf '%s\t%s\t%s\t%s\t%s\n' "$game" "$code" "$(printf '%s' "$answer" | head -n 1 | tr '\t\r' '  ')" \
+      "$(head -n 1 "$errors" | tr '\t\r' '  ' | cut -c1-300)" "$by" >> "$looks"
+  done
+  # A judge that cannot run ends the looking: the verdict below then fails the probe, or says the same.
+  pending="$(python3 -B "$judge" pending "$looks")" || pending=""
+  [ -z "$pending" ] || sleep 1
+done
+
+python3 -B "$judge" verdict "$project" "$looks"

@@ -1,0 +1,389 @@
+# Production-shaped stack for the single VPS.
+# Only caddy publishes ports. Ports published by Docker BYPASS the host firewall (ufw):
+# never add `ports:` to any other service — the P0 external port scan exists to catch exactly that.
+#
+# Image tags by content (docs/THIET-KE-P4.md §4.7.3): each service's tag is the last commit that touched its inputs
+# (tools/service_tags.py) — API_TAG, MIGRATOR_TAG, WORKER_TAG — so a deploy recreates only the services whose own inputs
+# changed. The gamehost runs as two colours (§4.7.2), gamehost-blue and gamehost-green, each with its tag
+# (GAMEHOST_BLUE_TAG, GAMEHOST_GREEN_TAG), behind one network alias; one colour runs at a time, two only while a deploy
+# switches them. Every compose command goes through deploy/scripts — rollout.sh (from deploy.sh, stage.sh), gamehost.sh,
+# load.sh — with the tags from tags.sh: they keep the colour state and never recreate the colour that serves.
+name: platform
+
+x-app: &app
+  restart: unless-stopped
+  networks: [backend]
+  # Anchored separately: a service that adds variables must merge this map (`<<: *app-env`), because a merge key
+  # is shallow — an `environment:` written under `<<: *app` alone would REPLACE these, not extend them.
+  environment: &app-env
+    # Runtime role: can append ledger history, cannot rewrite it or set balances (see V002_ledger_foundation.sql).
+    # GSS Encryption Mode=Disable: Npgsql's default (Prefer) loads libgssapi, which the chiseled images lack — every
+    # process logged "Error: libgssapi_krb5.so.2" at start-up. The server has no Kerberos; TLS is not needed on the
+    # private Docker network.
+    ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=platform_app;Password=${PLATFORM_APP_PASSWORD:?PLATFORM_APP_PASSWORD is not set};Maximum Pool Size=40;GSS Encryption Mode=Disable"
+    BusinessCalendar__TimeZoneId: "Asia/Ho_Chi_Minh"
+    # Coins every new player receives at sign-up (owner's decision F1, lab phase: virtual coins only).
+    Identity__SignupGrant: "10000000"
+    # Private sandbox (2026-10-11): public sign-up is closed. Accounts are provisioned by the worker's create-account
+    # command; a host without this key treats sign-up as open (staging, tests). The API's register endpoint reads it, and the
+    # jackpots (below): each runs only while it is "false".
+    Identity__RegistrationOpen: "false"
+    # Tài Xỉu's face bots (P7a) are OFF, written here and not in .env (owner 2026-10-16, all-virtual step 4 of
+    # docs/THIET-KE-BOT-CHUNG.md §3.2: the wallet bots are for the card games only). The crowd takes every name of the room
+    # (CrowdPlan.FaceSharePercent no longer comes off it) and the crowd's names chat in the face bots' place
+    # (TaiXiuCrowdChatter: Enabled false, ChatEnabled true). Only the gamehost reads them. Back on is a commit here, not .env.
+    TaiXiu__Bots__Enabled: "false"
+    TaiXiu__Bots__ChatEnabled: "true"
+    # Sicbo's virtual table (owner 2026-10-13): display only — guests in the seats and a crowd's chips, never a bet, a row or
+    # a ledger entry. OFF by default; staging keeps it off (e2e/sicbo-flow counts only its own players' money). Turn on with
+    # SICBO_BOTS_ENABLED=true + switch. house_capital is topped up from coin_issuance either way.
+    Sicbo__Bots__Enabled: "${SICBO_BOTS_ENABLED:-false}"
+    # Sicbo bot chat (owner 2026-10-13): ON unless SICBO_BOTS_CHAT_ENABLED=false; needs the virtual table on (above). Each
+    # gamehost's guests talk to its own players. Lines a minute keep the code default (20, Tai Xiu's).
+    Sicbo__Bots__ChatEnabled: "${SICBO_BOTS_CHAT_ENABLED:-true}"
+    # Sicbo's virtual top winners (owner 2026-10-14: "top lấy từ bot như tài xỉu"): ON unless SICBO_VIRTUAL_TOP_ENABLED=false;
+    # needs the virtual table on (above). Crowd bots' invented daily winnings beside the real winners on the top winners
+    # board (SicboVirtualTop) — take it off alone before real money or a grand opening (server-b6).
+    Sicbo__Bots__VirtualTopEnabled: "${SICBO_VIRTUAL_TOP_ENABLED:-true}"
+    # Bầu Cua's virtual table (owner 2026-10-15/16, docs/THIET-KE-BAU-CUA.md §4.11, docs/THIET-KE-BOT-CHUNG.md §3.1): display
+    # only — the crowd's names (kind 3) at the table, their money in the gamehost's memory, never a bet, a row or a ledger entry.
+    # ON, written here and not in .env, with game 16's Crowd__Uses lines below it (server-b6: change them together, in one
+    # commit — off is "false" and those lines gone). Seats: 14 names, ~14 minutes each (~0.6 seat changes a round, as Sunwin's
+    # live table), 20-200 M; standing: 90 at the evening's peak scaled by the hour (BotAudience 16), ~6.4 minutes each (~12
+    # rounds, as live); racers of the virtual top: 20 a day. On with no Crowd__Uses__16 line, the table shows nobody (an Error at start).
+    BauCua__Bots__Enabled: "true"
+    Crowd__Uses__16__Seats__Size: "14"
+    Crowd__Uses__16__Seats__StayMinutes: "14"
+    Crowd__Uses__16__Guests__Size: "90"
+    Crowd__Uses__16__Guests__StayMinutes: "6.4"
+    Crowd__Uses__16__Racers__Size: "20"
+    # Bầu Cua bot chat (owner 2026-10-15: sparse is fine): ON unless BAUCUA_BOTS_CHAT_ENABLED=false; needs the virtual table on
+    # (above). Lines an hour keep the code default (15, the whole table).
+    BauCua__Bots__ChatEnabled: "${BAUCUA_BOTS_CHAT_ENABLED:-true}"
+    # Bầu Cua's virtual top winners (owner 2026-10-15: "như Tài Xỉu"): ON unless BAUCUA_VIRTUAL_TOP_ENABLED=false; needs the
+    # virtual table on (above). Invented amounts in Bầu Cua's top answer (1960) only — take it off alone before real money or a
+    # grand opening.
+    BauCua__Bots__VirtualTopEnabled: "${BAUCUA_VIRTUAL_TOP_ENABLED:-true}"
+    # Bầu Cua thường's virtual table (game 12; owner 2026-10-16: as Lộc Thú's, docs/THIET-KE-BAU-CUA.md §12 (c)): display only,
+    # as game 16's — the crowd's names (kind 3) in the room, their money in the gamehost's memory, never a bet, a row or a ledger
+    # entry. ON, written here and not in .env, with game 12's Crowd__Uses lines below it (change them together, in one commit —
+    # off is "false" and those lines gone). Lộc Thú's numbers: seats 14 names, ~14 minutes each, 20-200 M; standing 90 at the
+    # evening's peak scaled by the hour (BotAudience 12), ~6.4 minutes each. No racers: the classic game has no Vinh danh. On
+    # with no Crowd__Uses__12 line, the table shows nobody (an Error at start).
+    BauCua__Classic__Bots__Enabled: "true"
+    Crowd__Uses__12__Seats__Size: "14"
+    Crowd__Uses__12__Seats__StayMinutes: "14"
+    Crowd__Uses__12__Guests__Size: "90"
+    Crowd__Uses__12__Guests__StayMinutes: "6.4"
+    # Bầu Cua thường's bot chat (owner 2026-10-16: as Lộc Thú's, sparse): ON unless BAUCUA_CLASSIC_BOTS_CHAT_ENABLED=false; needs
+    # its virtual table on (above). The family's words in the classic game's voice: lines its chat box takes (150), no word that
+    # names Lộc Thú. Lines an hour keep the code default (15, the whole table).
+    BauCua__Classic__Bots__ChatEnabled: "${BAUCUA_CLASSIC_BOTS_CHAT_ENABLED:-true}"
+    # Bầu Cua's jackpots, Lộc Thú (16) and thường (12) (owner 2026-10-18, docs/THIET-KE-HU.md model A — LAB ONLY): never popped
+    # by themselves — only on an operator's jackpot-pop (docs/VAN-HANH.md §20), in a round no wallet bet in, shared to the
+    # crowd's names each game's virtual table (above) showed on the gate: display only, no ledger. ON, written here and not in
+    # .env; off is "false". Each runs only while Identity__RegistrationOpen (above) is "false": sign-up open, or that key gone,
+    # turns every jackpot off (JackpotSwitch). The gamehosts, the api and the worker read them alike. The pools' numbers —
+    # seed, share of each round's stakes, cap — are their rows of the database (V032).
+    Jackpot__Games__16__Enabled: "true"
+    Jackpot__Games__12__Enabled: "true"
+    # Xóc Đĩa Tứ Linh's virtual table (owner 2026-10-15/16, docs/THIET-KE-XOC-DIA.md §4.12, docs/THIET-KE-BOT-CHUNG.md §3.1):
+    # display only — the crowd's names (kind 3) in the four rooms, their money in the gamehost's memory, a crowd's chips, an
+    # audience, never a bet, a row or a ledger entry. ON (owner 2026-10-16: "bật ngay"), written here and not in .env, with game
+    # 14's Crowd__Uses lines below it (server-b6: change them together, in one commit — off is "false" and those lines gone).
+    # Seats: 74 names at any hour, 5 minutes each — Hoàng Kim Long's 14 seat candidates, 100–200 M, and 20 regulars in each
+    # small room, of its band, so that every room's 8 seats are full at the quietest hour (owner 2026-10-16: "ghế không được
+    # trống"); standing: 91 in the four rooms at the evening's peak scaled by the hour (BotAudience 14), 4 minutes each —
+    # measured, 1–2 seat changes a round. Racers of the rooms' virtual top: 120 names a day, some 30 a room, of which 20 race
+    # (a room's full ranking on all but a day in many thousands). On with no Crowd__Uses__14
+    # line, the table stays off (an Error at start). Its guests' chat follows the table (on only with it); its virtual top
+    # (invented amounts in the rooms' 1960 only) has a switch of its own — off alone before real money or a grand opening.
+    XocDia__Virtual__Enabled: "true"
+    Crowd__Uses__14__Seats__Size: "74"
+    Crowd__Uses__14__Seats__StayMinutes: "5"
+    Crowd__Uses__14__Guests__Size: "91"
+    Crowd__Uses__14__Guests__StayMinutes: "4"
+    Crowd__Uses__14__Racers__Size: "120"
+    XocDia__Virtual__ChatEnabled: "true"
+    XocDia__Virtual__TopEnabled: "true"
+    # Tứ Linh's jackpot (Hoàng Kim Long; docs/THIET-KE-HU.md model A — LAB ONLY; on main by the owner's order, 2026-10-22): on
+    # only while public sign-up is closed (Identity__RegistrationOpen above); the worker's jackpot-pop asks a pop.
+    Jackpot__Games__14__Enabled: "true"
+    # Xóc Đĩa thường's virtual table (gid 9; owner 2026-10-17: "duyệt các đề xuất … deploy và bật luôn"; docs/HOP-DONG-XOC-DIA.md
+    # §11.10, docs/THIET-KE-XOC-DIA.md §12.6): display only, as Tứ Linh's — the crowd's names (kind 3) game 9 holds at the six
+    # tables, their money in the gamehost's memory, a crowd's chips, never a bet, a row or a ledger entry — and its own: these
+    # switches and game 9's lines, never Tứ Linh's (change them together, in one commit — off is "false" and the lines gone).
+    # Seats: 120 names at any hour, 5 minutes each — 20 regulars a table, of its band (50–2,000 × the stake), so that its 8
+    # seats are full at the quietest hour; standing: 63 at the evening's peak (20/16/12/8/5/2 by table, 100 … 100K) scaled by
+    # the hour (BotAudience 9), 4 minutes each. These lines moved the later games' names once, at the deploy that brought them.
+    # On with no Crowd__Uses__9 line, the table stays off (an Error at start). Its guests' chat follows the table, 20 lines a
+    # minute a table (the code default).
+    XocDia__Classic__Virtual__Enabled: "true"
+    Crowd__Uses__9__Seats__Size: "120"
+    Crowd__Uses__9__Seats__StayMinutes: "5"
+    Crowd__Uses__9__Guests__Size: "63"
+    Crowd__Uses__9__Guests__StayMinutes: "4"
+    XocDia__Classic__Virtual__ChatEnabled: "true"
+    # The games a bot may roam between (BotPresence). Sicbo's bots are display-only since 2026-10-13 (owner): no bot roams to 407.
+    Bots__ActiveGames: "100"
+    # The crowd's names split between the games (docs/THIET-KE-BOT-CHUNG.md §2.1, CrowdNames; owner 2026-10-16: one name in one
+    # place at a time): how many crowd names (kind 3) the shares are sized for — the real count, 15,000 on production. Alone it
+    # turns nothing on: each seated game adds its own Crowd__Uses__<gid>__* lines in its own ship.
+    Crowd__Reserve: "15000"
+    # Sicbo's virtual top races the names CrowdNames gives game 407 for the day — none of them a seat, a guest, one of Tài Xỉu's
+    # crowd or a pool that day (docs/THIET-KE-BOT-CHUNG.md §2.1; SicboVirtualTop.NamesOf).
+    Crowd__Uses__407__Racers__Size: "20"
+    # Sicbo's table takes crowd names too (docs/THIET-KE-BOT-CHUNG.md §3.1, seat source (b); owner 2026-10-16: wallet bots for
+    # card games only): 13 seat candidates at any hour, in the seat band, each for 5.5 minutes of its stint — the seats change
+    # 1.78 a round as measured, Sunwin's 1.76 (SicboVirtualTableTests) — and 90 standing guests at the peak for 5 minutes.
+    Crowd__Uses__407__Seats__Size: "13"
+    Crowd__Uses__407__Seats__StayMinutes: "5.5"
+    Crowd__Uses__407__Guests__Size: "90"
+    Crowd__Uses__407__Guests__StayMinutes: "5"
+    # The worker's daily ledger compaction at 04:30 business time (docs/THIET-KE-P7B.md §8): OFF by default. Turn on with
+    # LEDGER_COMPACTION_SCHEDULE_ENABLED=true in the VPS .env and recreating the worker — only once the drill on a restored
+    # copy has passed (docs/VAN-HANH.md). Only the worker reads it; `ledger-compact` by hand works either way.
+    Compaction__ScheduleEnabled: "${LEDGER_COMPACTION_SCHEDULE_ENABLED:-false}"
+  depends_on:
+    migrator:
+      condition: service_completed_successfully
+
+# One colour of the gamehost. Each colour repeats `build:` (a merge key is shallow) with its own tag.
+x-gamehost: &gamehost
+  <<: *app
+  # Caddy reaches whichever colours run through this alias (a dynamic upstream, deploy/caddy/Caddyfile).
+  networks:
+    backend:
+      aliases: [gamehost]
+  # Measured on staging (P4.5, docs/THIET-KE-P4.md §12.2): with its collector as chosen there (Server GC, no DATAS, 4 heaps)
+  # a colour holding 24,800 sockets, near its cap of 25,000 (Realtime:MaxSockets), took 2.05 GiB — over the former 2g.
+  # .NET keeps its heap under 75% of this limit (2.25 GiB); a switch runs two colours for a few seconds.
+  mem_limit: 3g
+  # The drain (SocketDrain) needs at most its 75 s ShutdownTimeout; Docker kills after this.
+  stop_grace_period: 90s
+  healthcheck:
+    test: ["CMD", "dotnet", "Platform.GameHost.dll", "--healthcheck"]
+    interval: 15s
+    timeout: 5s
+    retries: 4
+    start_period: 20s
+    # Checked every 2 s while it starts: a colour switch waits for "healthy" before it drains the old colour.
+    start_interval: 2s
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_USER: platform_owner
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set}"
+    command:
+      - postgres
+      - -c
+      # 3 hosts x 40 pooled connections for platform_app (CONNECTION LIMIT 180) + maintenance headroom.
+      - max_connections=200
+      - -c
+      - shared_buffers=1536MB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - wal_compression=on
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - timezone=UTC
+      - -c
+      - log_timezone=UTC
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      # Slow statements are logged WITHOUT their bind parameters: a sign-up INSERT carries a password hash and an IP.
+      - log_parameter_max_length=0
+    volumes:
+      # PostgreSQL 18+ images keep PGDATA under /var/lib/postgresql/<major>/docker.
+      - pgdata:/var/lib/postgresql
+    shm_size: 256m
+    mem_limit: 6g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform_owner -d platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  migrator:
+    build:
+      context: ../backend
+      target: migrator
+      args:
+        GIT_SHA: "${MIGRATOR_TAG:?MIGRATOR_TAG is not set}"
+    # Tagged by content: a new tag forces Compose to recreate the container, and rollback is a redeploy of an older commit.
+    image: "platform/migrator:${MIGRATOR_TAG:?MIGRATOR_TAG is not set}"
+    pull_policy: never
+    restart: "no"
+    networks: [backend]
+    environment:
+      # The migrator alone uses the owner role; it also sets the runtime role passwords.
+      ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=platform_owner;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set};GSS Encryption Mode=Disable"
+      Database__AppRolePassword: "${PLATFORM_APP_PASSWORD:?PLATFORM_APP_PASSWORD is not set}"
+      # The admin host's login role (backoffice_app, V030). Set every run from the same .env value the admin connects with.
+      Database__BackofficeRolePassword: "${PLATFORM_BACKOFFICE_PASSWORD:?PLATFORM_BACKOFFICE_PASSWORD is not set}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    build:
+      context: ../backend
+      target: api
+      args:
+        GIT_SHA: "${API_TAG:?API_TAG is not set}"
+    # Tagged by content: a new tag forces Compose to recreate the container, and rollback is a redeploy of an older commit.
+    image: "platform/api:${API_TAG:?API_TAG is not set}"
+    pull_policy: never
+    environment:
+      <<: *app-env
+      # get-bid builds the client's absolute URLs (wss endpoints, service bases) from this origin. It must equal the
+      # Caddy site address and the CSP connect-src host (Platform.Architecture.Tests checks all three).
+      Platform__PublicOrigin: "https://varder4.online"
+      # The card tables: get-bid lists one table server a slot (wss /ws/cardgame-s<slot>), one slot a colour.
+      Tables__Servers: "1,2"
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "dotnet", "Platform.Api.dll", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  # The admin API (P8), its own host — never the player-facing api's process (admin cookie+TOTP auth stays off that one).
+  # Mirrors api: <<: *app brings the shared environment (incl. the connection string) and depends_on the migrator.
+  # No ports (only caddy publishes), and NOT in caddy's depends_on: if admin is unhealthy the main site still serves.
+  admin:
+    <<: *app
+    build:
+      context: ../backend
+      target: admin
+      args:
+        GIT_SHA: "${ADMIN_TAG:?ADMIN_TAG is not set}"
+    image: "platform/admin:${ADMIN_TAG:?ADMIN_TAG is not set}"
+    pull_policy: never
+    environment:
+      # A shallow merge: bring the shared env, then OVERRIDE the connection string (never write `environment:` under
+      # `<<: *app` alone — it would replace *app-env, not extend it).
+      <<: *app-env
+      # The admin host connects as its OWN least-privilege role (backoffice_app, V030), NEVER platform_app: it can touch
+      # the backoffice and audit tables and nothing else — it can neither move money nor read the ledger. One process,
+      # one admin: a small pool.
+      ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=backoffice_app;Password=${PLATFORM_BACKOFFICE_PASSWORD:?PLATFORM_BACKOFFICE_PASSWORD is not set};Maximum Pool Size=10;GSS Encryption Mode=Disable"
+      # Seals and opens each admin's TOTP shared secret at rest (AES-GCM). A 32-byte key as 64 hex chars; never in the repo.
+      Admin__TotpKey: "${ADMIN_TOTP_KEY:?ADMIN_TOTP_KEY is not set}"
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "dotnet", "Platform.Admin.dll", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  # Started only through deploy/scripts/gamehost.sh (profiles keep a plain `up` from touching either colour).
+  gamehost-blue:
+    <<: *gamehost
+    profiles: [blue]
+    build:
+      context: ../backend
+      target: gamehost
+      args:
+        GIT_SHA: "${GAMEHOST_BLUE_TAG:?GAMEHOST_BLUE_TAG is not set}"
+    image: "platform/gamehost:${GAMEHOST_BLUE_TAG:?GAMEHOST_BLUE_TAG is not set}"
+    pull_policy: never
+    environment:
+      <<: *app-env
+      # The card tables' slot this colour holds (THIET-KE-P6 4.4): a switch retires the other colour's slot and its
+      # rounds play out there (deploy/scripts/gamehost.sh).
+      Tables__Slot: "1"
+
+  gamehost-green:
+    <<: *gamehost
+    profiles: [green]
+    build:
+      context: ../backend
+      target: gamehost
+      args:
+        GIT_SHA: "${GAMEHOST_GREEN_TAG:?GAMEHOST_GREEN_TAG is not set}"
+    image: "platform/gamehost:${GAMEHOST_GREEN_TAG:?GAMEHOST_GREEN_TAG is not set}"
+    pull_policy: never
+    environment:
+      <<: *app-env
+      Tables__Slot: "2"
+
+  worker:
+    <<: *app
+    build:
+      context: ../backend
+      target: worker
+      args:
+        GIT_SHA: "${WORKER_TAG:?WORKER_TAG is not set}"
+    # Tagged by content: a new tag forces Compose to recreate the container, and rollback is a redeploy of an older commit.
+    image: "platform/worker:${WORKER_TAG:?WORKER_TAG is not set}"
+    pull_policy: never
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "dotnet", "Platform.Worker.dll", "--healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      # The Caddyfile's site address and the wss host of its CSP. Must equal the host of the api's Platform__PublicOrigin
+      # (Platform.Architecture.Tests checks it). Unset, Caddy refuses the Caddyfile: a site needs an address.
+      PLATFORM_SITE_HOST: "varder4.online"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # The directory, not the file: git replaces a file it changes (a new inode), which a single-file mount never
+      # shows — production served a stale Caddyfile that way. Read on every deploy by `caddy reload` (rollout.sh).
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      # Client releases (tools/client_release.py): objects/, releases/<id>/ and the `current` symlink.
+      # create_host_path: false — a missing /srv/client fails the deploy instead of Docker creating it owned by
+      # root (deploy/scripts/client-store-init.sh creates it, owned by deploy).
+      - type: bind
+        source: /srv/client
+        target: /srv/client
+        read_only: true
+        bind:
+          create_host_path: false
+    # Measured on staging (P4.0 and P4.5, docs/THIET-KE-P4.md §12, §12.2): ~100-110 KiB of Caddy per proxied WebSocket. Caddy
+    # sets Go's own memory limit (GOMEMLIMIT) to 90% of this one, and its collector runs without pause once its memory nears
+    # that: with 32 KiB copy buffers that was 24,000 sockets on 4g — near 18,000 on the former 3g, under D2's 20,000. With
+    # 4 KiB buffers (Caddyfile) and 2.7 GiB of Go limit, 24,800 sockets took 2.47 GiB and half a core. 4g: the cap of 25,000
+    # sockets (Realtime:MaxSockets) with room for a switch's or a mass reconnect's transient (Go limit 3.6 GiB).
+    mem_limit: 4g
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  backend:

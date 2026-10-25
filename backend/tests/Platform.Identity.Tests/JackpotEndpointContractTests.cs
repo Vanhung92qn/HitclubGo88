@@ -1,0 +1,138 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Platform.Ledger.Tests.Infrastructure;
+
+namespace Platform.Identity.Tests;
+
+/// <summary>
+/// Bầu Cua's jackpots through the real API (docs/THIET-KE-HU.md model A — LAB ONLY; docs/HOP-DONG-BAU-CUA.md §10): the public
+/// list the lobby's icons read once a boot, and the classic game's history (<c>fetchCardGameJackpot</c>) — each game whose
+/// jackpot runs (its switch on AND sign-up explicitly closed) with its pool and its pops; otherwise the empty answers.
+/// </summary>
+public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
+{
+    private const string JackpotsPath = "/api100/gameapi/public/jackpot/all";
+
+    private const string EmptyList = """{"code":0,"data":{"jackpots":[]}}""";
+
+    private const string EmptyPage = """{"status":0,"data":{"count":0,"items":[]}}""";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task The_public_list_has_each_running_jackpots_pool_as_it_is_now_and_nothing_while_sign_up_is_not_closed()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        await using var running = Running(api);
+        await using var signUpOpen = api.WithWebHostBuilder(web => web.UseSetting("Jackpot:Games:16:Enabled", "true"));
+        var client = running.CreateClient();
+
+        Assert.Equal(
+            """{"code":0,"data":{"jackpots":[{"gameId":12,"gameName":"12","betting":0,"balance":5000000},{"gameId":16,"gameName":"16","betting":0,"balance":40000000}]}}""",
+            await GetAsync(client, JackpotsPath, null));
+        await using (var grown = api.Db.Admin.CreateCommand("UPDATE game.jackpot_pool SET amount = 41234567 WHERE game_id = 16"))
+        {
+            await grown.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.Contains("""{"gameId":16,"gameName":"16","betting":0,"balance":41234567}""", await GetAsync(client, JackpotsPath, null), StringComparison.Ordinal);
+        Assert.Equal(EmptyList, await GetAsync(signUpOpen.CreateClient(), JackpotsPath, null));
+        Assert.Equal(EmptyList, await GetAsync(api.CreateClient(), JackpotsPath, null));
+    }
+
+    [Fact]
+    public async Task The_classic_history_pages_the_pops_newest_first_with_every_share_so_the_pool_the_client_sums_is_whole()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        // Signed up while sign-up is open; the token stays good on the host that runs the jackpots.
+        var access = await SignUpAsync(api.CreateClient(), "jackpot001");
+        await using var running = Running(api);
+        var client = running.CreateClient();
+        Assert.Equal(EmptyPage, await GetAsync(client, HistoryPath(skip: 0), access));
+
+        // The older pop shared to one name; the newer to thirty — more than the detail's 25 rows.
+        await PoppedAsync(api.Db, roundId: 101, gate: 1, amount: 5_000_000, results: "{1,1,1}", [(901, "hoa", 1_000, 5_000_000)]);
+        await PoppedAsync(api.Db, roundId: 102, gate: 3, amount: 6_000_030, results: "{3,3,3}", [.. Enumerable.Range(1, 30).Select(i => (1_000L + i, $"ten{i:00}", 1_000L, 200_001L))]);
+        // Another game's pop, and an ask of game 12 that was cancelled: on no page of game 12.
+        await PoppedAsync(api.Db, roundId: 103, gate: 4, amount: 40_000_000, results: "{4,4,4,4,4}", [(902, "lan", 1_000, 40_000_000)], game: 16);
+        await using (var cancelled = api.Db.Admin.CreateCommand(
+            "INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, reason) VALUES (12, 104, 104, 2, now(), 'owner', 3, now(), 'huỷ')"))
+        {
+            await cancelled.ExecuteNonQueryAsync(Ct);
+        }
+
+        using var page = JsonDocument.Parse(await GetAsync(client, HistoryPath(skip: 0), access));
+        var data = page.RootElement.GetProperty("data");
+        Assert.Equal(0, page.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal(2, data.GetProperty("count").GetInt64());
+        var items = data.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(2, items.Count);
+        Assert.Equal("[3,3,3]", items[0].GetProperty("results").GetRawText());
+        var winners = items[0].GetProperty("winners").EnumerateArray().ToList();
+        Assert.Equal(30, winners.Count);
+        Assert.Equal(6_000_030, winners.Sum(winner => winner.GetProperty("jackpotWin").GetInt64()));
+        Assert.Equal("""{"displayName":"ten01","jackpotWin":200001}""", winners[0].GetRawText());
+        Assert.Equal("""[{"displayName":"hoa","jackpotWin":5000000}]""", items[1].GetProperty("winners").GetRawText());
+        Assert.Equal("[1,1,1]", items[1].GetProperty("results").GetRawText());
+        Assert.InRange(DateTimeOffset.FromUnixTimeMilliseconds(items[1].GetProperty("timestamp").GetInt64()), DateTimeOffset.UtcNow.AddMinutes(-10), DateTimeOffset.UtcNow.AddMinutes(10));
+
+        // The client's second page (skip 5): no pop, the count still told.
+        Assert.Equal("""{"status":0,"data":{"count":2,"items":[]}}""", await GetAsync(client, HistoryPath(skip: 5), access));
+        // Sign-up not closed: the jackpot does not run, the history is empty.
+        Assert.Equal(EmptyPage, await GetAsync(api.CreateClient(), HistoryPath(skip: 0), access));
+    }
+
+    // The jackpots of 16 and 12 running: their switches on, sign-up closed.
+    private static WebApplicationFactory<Program> Running(ApiOverDatabase api) => api.WithWebHostBuilder(web =>
+    {
+        web.UseSetting("Jackpot:Games:16:Enabled", "true");
+        web.UseSetting("Jackpot:Games:12:Enabled", "true");
+        web.UseSetting("Identity:RegistrationOpen", "false");
+    });
+
+    // What the classic client asks (BauCuaJackpotHistoryView.ts:105-113).
+    private static string HistoryPath(int skip) => $"/gw/sa/?command=fetchCardGameJackpot&gameId=12&limit=6&skip={skip}";
+
+    // A popped ask and its shares, as the game host's close writes them.
+    private static async Task PoppedAsync(
+        TestDatabase db, long roundId, int gate, long amount, string results, IReadOnlyList<(long Id, string Name, long Stake, long Won)> shares, short game = 12)
+    {
+        await using var command = db.Admin.CreateCommand(
+            $"""
+            WITH pop AS (
+                INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
+                VALUES ({game}, {roundId}, {roundId}, {gate}, now(), 'owner', 2, now(), {amount}, '{results}')
+                RETURNING id)
+            INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won)
+            SELECT pop.id, s.player_id, s.display_name, s.stake, s.won
+              FROM pop, unnest(ARRAY[{string.Join(',', shares.Select(share => share.Id))}]::bigint[],
+                               ARRAY[{string.Join(',', shares.Select(share => $"'{share.Name}'"))}]::text[],
+                               ARRAY[{string.Join(',', shares.Select(share => share.Stake))}]::bigint[],
+                               ARRAY[{string.Join(',', shares.Select(share => share.Won))}]::bigint[]) AS s (player_id, display_name, stake, won)
+            """);
+        await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task<string> SignUpAsync(HttpClient client, string username)
+    {
+        using var response = await client.PostAsJsonAsync("/id", new { command = "register", username, password = "secret123", displayName = username + "x" }, Ct);
+        using var reply = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return reply.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
+    }
+
+    private static async Task<string> GetAsync(HttpClient client, string path, string? accessToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (accessToken is not null)
+        {
+            // Raw, no "Bearer": GameHTTPNetwork.ts:145.
+            request.Headers.TryAddWithoutValidation("Authorization", accessToken);
+        }
+
+        using var response = await client.SendAsync(request, Ct);
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadAsStringAsync(Ct);
+    }
+}

@@ -1,0 +1,520 @@
+using System.Globalization;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace Platform.Infrastructure.Games.Jackpot;
+
+/// <summary>
+/// The games' jackpots in the database (V031; docs/THIET-KE-HU.md model A — LAB ONLY): a number beside a game, never money —
+/// no statement here touches the ledger, a wallet or a bet. The worker's command asks a pop of a game's open round, through
+/// the game's family, which locks that round and says whether a wallet bet in it (<see cref="AskWithinAsync"/>); the round's
+/// close adds the round to the pool and decides the ask in the close's own transaction (<see cref="CloseRoundWithinAsync"/>,
+/// from the family's store); the narrators read what came of it. Built from server-39's Tứ Linh draft, one core for every
+/// game.
+/// </summary>
+public sealed class JackpotStore(NpgsqlDataSource dataSource)
+{
+    /// <summary>The names a pop's history shows: the clients' detail has 25 rows.</summary>
+    public const int WinnersShown = 25;
+
+    /// <summary>The client counts in JavaScript numbers: the pool never grows past 2^53 − 1 (V031's CHECK).</summary>
+    public const long MostAmount = 9_007_199_254_740_991;
+
+    private const string PoolColumns = "game_id, amount, seed, contribution_bps, cap, last_round_id, updated_at";
+
+    private const string PopColumns =
+        "p.id, p.game_id, p.round_id, p.gn, p.gate, p.asked_at, p.asked_by, p.note, p.status, p.decided_at, p.reason, p.amount, p.results";
+
+    public async Task<JackpotPool?> ReadPoolAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand($"SELECT {PoolColumns} FROM game.jackpot_pool WHERE game_id = $1");
+        command.Parameters.Add(Smallint(gameId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadPool(reader) : null;
+    }
+
+    /// <summary>The pools of <paramref name="gameIds"/> that have one, by game: what a lobby or a Dual socket shows.</summary>
+    public async Task<IReadOnlyList<JackpotPool>> ReadPoolsAsync(IReadOnlyCollection<short> gameIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(gameIds);
+        if (gameIds.Count == 0)
+        {
+            return [];
+        }
+
+        await using var command = dataSource.CreateCommand($"SELECT {PoolColumns} FROM game.jackpot_pool WHERE game_id = ANY ($1) ORDER BY game_id");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = gameIds.ToArray() });
+        var pools = new List<JackpotPool>(gameIds.Count);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            pools.Add(ReadPool(reader));
+        }
+
+        return pools;
+    }
+
+    /// <summary>
+    /// An operator asks round <paramref name="roundId"/> (#<paramref name="gn"/>) — the game's round open now, which the
+    /// family's transaction holds FOR SHARE as a bet batch holds it, so the round's close waits for this ask and then reads it —
+    /// to pop the jackpot on <paramref name="gate"/>. Written CANCELLED at once — no effect, the reason told — when an account
+    /// with a wallet already bet in the round (<paramref name="anyWallet"/>; the owner, 2026-10-18: "đang có người thật").
+    /// Refused, nothing written, when the round already has an ask that stands, or the game has no jackpot. Otherwise written
+    /// ASKED: the round's close decides. The caller commits.
+    /// </summary>
+    public static async Task<JackpotAsked> AskWithinAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        int gate,
+        string by,
+        string? note,
+        bool anyWallet,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        ArgumentOutOfRangeException.ThrowIfNegative(gate);
+        ArgumentException.ThrowIfNullOrWhiteSpace(by);
+        await using (var pool = new NpgsqlCommand("SELECT 1 FROM game.jackpot_pool WHERE game_id = $1", connection, transaction))
+        {
+            pool.Parameters.Add(Smallint(gameId));
+            if (await pool.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
+            {
+                return new JackpotAsked(null, $"Game {Number(gameId)} không có hũ.");
+            }
+        }
+
+        if (anyWallet)
+        {
+            var reason = Reasons.WalletsAtAsk(gn);
+            var cancelled = await InsertAsync(connection, transaction, gameId, roundId, gn, gate, by, note, JackpotPopStatus.Cancelled, reason, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException($"The jackpot ask of game {gameId} for round {roundId} was not written.");
+            return new JackpotAsked(cancelled, reason);
+        }
+
+        if (await InsertAsync(connection, transaction, gameId, roundId, gn, gate, by, note, JackpotPopStatus.Asked, null, cancellationToken).ConfigureAwait(false) is { } asked)
+        {
+            return new JackpotAsked(asked, null);
+        }
+
+        var standing = await ReadStandingAsync(connection, transaction, gameId, roundId, cancellationToken).ConfigureAwait(false);
+        return new JackpotAsked(null, $"Ván #{Number(gn)} đã có lệnh nổ #{Number(standing?.Id ?? 0)} — mỗi ván một lệnh.");
+    }
+
+    public async Task<JackpotPop?> ReadPopAsync(long popId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand($"SELECT {PopColumns} FROM game.jackpot_pop AS p WHERE p.id = $1");
+        command.Parameters.Add(Bigint(popId));
+        return await ReadOneAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The round's popped ask, if it popped: what its narrators tell after the round's payment.</summary>
+    public async Task<JackpotPop?> ReadPoppedAsync(short gameId, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"SELECT {PopColumns} FROM game.jackpot_pop AS p WHERE p.game_id = $1 AND p.round_id = $2 AND p.status = {(short)JackpotPopStatus.Popped}");
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Bigint(roundId));
+        return await ReadOneAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Who a popped ask was shared to, the largest share first (ties: the lower id), at most <paramref name="most"/>.</summary>
+    public async Task<IReadOnlyList<JackpotShare>> ReadSharesAsync(long popId, int most, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(most);
+        await using var command = dataSource.CreateCommand(
+            "SELECT s.player_id, s.display_name, s.stake, s.won FROM game.jackpot_share AS s WHERE s.pop_id = $1 ORDER BY s.won DESC, s.player_id LIMIT $2");
+        command.Parameters.Add(Bigint(popId));
+        command.Parameters.Add(Integer(most));
+        var shares = new List<JackpotShare>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            shares.Add(new JackpotShare(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3)));
+        }
+
+        return shares;
+    }
+
+    /// <summary>
+    /// A page of the game's pops, newest first, each with its <see cref="WinnersShown"/> largest shares, and how many pops
+    /// there are: the history the clients page through.
+    /// </summary>
+    public Task<(IReadOnlyList<(JackpotPop Pop, IReadOnlyList<JackpotShare> Winners)> Items, long Count)> ReadHistoryAsync(
+        short gameId, int limit, int skip, CancellationToken cancellationToken) =>
+        ReadHistoryAsync(gameId, limit, skip, WinnersShown, cancellationToken);
+
+    /// <summary>
+    /// A page of the game's pops, newest first, each with its <paramref name="winnersEach"/> largest shares, and how many pops
+    /// there are.
+    /// </summary>
+    public async Task<(IReadOnlyList<(JackpotPop Pop, IReadOnlyList<JackpotShare> Winners)> Items, long Count)> ReadHistoryAsync(
+        short gameId, int limit, int skip, int winnersEach, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(winnersEach);
+        var pops = new List<JackpotPop>(limit);
+        long count;
+        await using (var counting = dataSource.CreateCommand(
+            $"SELECT count(*) FROM game.jackpot_pop AS c WHERE c.game_id = $1 AND c.status = {(short)JackpotPopStatus.Popped}"))
+        {
+            counting.Parameters.Add(Smallint(gameId));
+            count = (long)(await counting.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0L);
+        }
+
+        await using (var command = dataSource.CreateCommand(
+            $"""
+            SELECT {PopColumns}
+              FROM game.jackpot_pop AS p
+             WHERE p.game_id = $1 AND p.status = {(short)JackpotPopStatus.Popped}
+             ORDER BY p.id DESC
+             LIMIT $2 OFFSET $3
+            """))
+        {
+            command.Parameters.Add(Smallint(gameId));
+            command.Parameters.Add(Integer(limit));
+            command.Parameters.Add(Integer(skip));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                pops.Add(ReadPop(reader));
+            }
+        }
+
+        if (pops.Count == 0)
+        {
+            return ([], count);
+        }
+
+        var winners = pops.ToDictionary(pop => pop.Id, _ => new List<JackpotShare>());
+        await using (var command = dataSource.CreateCommand(
+            """
+            SELECT ranked.pop_id, ranked.player_id, ranked.display_name, ranked.stake, ranked.won
+              FROM (SELECT s.*, row_number() OVER (PARTITION BY s.pop_id ORDER BY s.won DESC, s.player_id) AS place
+                      FROM game.jackpot_share AS s
+                     WHERE s.pop_id = ANY ($1)) AS ranked
+             WHERE ranked.place <= $2
+             ORDER BY ranked.pop_id, ranked.place
+            """))
+        {
+            command.Parameters.Add(Bigints(pops.Select(pop => pop.Id)));
+            command.Parameters.Add(Integer(winnersEach));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                winners[reader.GetInt64(0)].Add(new JackpotShare(reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), reader.GetInt64(4)));
+            }
+        }
+
+        return ([.. pops.Select(pop => (pop, (IReadOnlyList<JackpotShare>)winners[pop.Id]))], count);
+    }
+
+    /// <summary>The game's newest asks, whatever came of them, newest first: what the worker's status shows an operator.</summary>
+    public async Task<IReadOnlyList<JackpotPop>> ReadAsksAsync(short gameId, int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        await using var command = dataSource.CreateCommand(
+            $"SELECT {PopColumns} FROM game.jackpot_pop AS p WHERE p.game_id = $1 ORDER BY p.id DESC LIMIT $2");
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Integer(count));
+        var asks = new List<JackpotPop>(count);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            asks.Add(ReadPop(reader));
+        }
+
+        return asks;
+    }
+
+    /// <summary>
+    /// Round <paramref name="roundId"/> (#<paramref name="gn"/>) of game <paramref name="gameId"/> closes, in the transaction
+    /// that closes it — after the family's lock on the round waited for every bet batch and ask holding it FOR SHARE, so its
+    /// positions (<paramref name="walletStake"/>, <paramref name="anyWallet"/>, read after that lock) and its ask are all
+    /// there. The round adds to the pool once: its stakes — the wallets' positions and what the virtual table showed — times
+    /// the pool's rate, up to its cap. Its ask, if any, is decided: CANCELLED when any account with a wallet bet in the round
+    /// (the strict gate, docs/THIET-KE-HU.md §4), or when nobody of the virtual table was shown betting the gate; otherwise
+    /// POPPED — the pool, the round's part in it, shared to the names on the gate (<see cref="JackpotShares"/>), the round's
+    /// result as the game lays it for the gate (<paramref name="resultsOf"/>) recorded, and the pool back to its seed. An ask
+    /// an earlier round's close left undecided is cancelled. No ledger, no wallet, no bet. The decided ask, or null when the
+    /// round had none (or the game has no jackpot, or the round is in already); the caller lays the result and commits.
+    /// </summary>
+    public static async Task<JackpotPop?> CloseRoundWithinAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        long walletStake,
+        bool anyWallet,
+        JackpotClose jackpot,
+        Func<int, IReadOnlyList<int>> resultsOf,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        ArgumentNullException.ThrowIfNull(jackpot);
+        ArgumentNullException.ThrowIfNull(resultsOf);
+        ArgumentOutOfRangeException.ThrowIfNegative(walletStake);
+        JackpotPool pool;
+        await using (var read = new NpgsqlCommand($"SELECT {PoolColumns} FROM game.jackpot_pool WHERE game_id = $1 FOR UPDATE", connection, transaction))
+        {
+            read.Parameters.Add(Smallint(gameId));
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                // No jackpot for the game.
+                return null;
+            }
+
+            pool = ReadPool(reader);
+        }
+
+        if (pool.LastRoundId >= roundId)
+        {
+            // The round is in already.
+            return null;
+        }
+
+        var amount = Grown(pool, walletStake, jackpot.VirtualStake);
+
+        await using (var orphans = new NpgsqlCommand(
+            $"""
+            UPDATE game.jackpot_pop
+               SET status = {(short)JackpotPopStatus.Cancelled}, decided_at = clock_timestamp(),
+                   reason = 'Ván #' || gn || ' không khoá cược theo lệ (hoàn tiền hoặc lỗi) — lệnh nổ bị huỷ.'
+             WHERE game_id = $1 AND status = {(short)JackpotPopStatus.Asked} AND round_id < $2
+            """,
+            connection,
+            transaction))
+        {
+            orphans.Parameters.Add(Smallint(gameId));
+            orphans.Parameters.Add(Bigint(roundId));
+            await orphans.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        JackpotPop? decided = null;
+        if (await ReadAskedAsync(connection, transaction, gameId, roundId, cancellationToken).ConfigureAwait(false) is { } ask)
+        {
+            var names = jackpot.NamesByGate.GetValueOrDefault(ask.Gate) ?? [];
+            var shares = anyWallet ? [] : JackpotShares.Split(amount, names);
+            if (shares.Count == 0)
+            {
+                decided = await CancelAsync(connection, transaction, ask.Id, anyWallet ? Reasons.WalletsAtClose(gn) : Reasons.NobodyOnTheGate(gn), cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                decided = await PopAsync(connection, transaction, ask.Id, amount, resultsOf(ask.Gate), shares, cancellationToken).ConfigureAwait(false);
+                amount = pool.Seed;
+            }
+        }
+
+        await using var update = new NpgsqlCommand(
+            "UPDATE game.jackpot_pool SET amount = $2, last_round_id = $3, updated_at = clock_timestamp() WHERE game_id = $1", connection, transaction);
+        update.Parameters.Add(Smallint(gameId));
+        update.Parameters.Add(Bigint(amount));
+        update.Parameters.Add(Bigint(roundId));
+        await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        return decided;
+    }
+
+    /// <summary>
+    /// The pool once a round of <paramref name="walletStake"/> + <paramref name="virtualStake"/> is in: its rate of them added,
+    /// never past its cap — a cap below the amount stops the growth and takes nothing away — nor past 2^53 − 1. Pure.
+    /// </summary>
+    public static long Grown(JackpotPool pool, long walletStake, long virtualStake)
+    {
+        ArgumentNullException.ThrowIfNull(pool);
+        var staked = (Int128)Math.Max(0, walletStake) + Math.Max(0, virtualStake);
+        var added = (staked * pool.ContributionBasisPoints) / 10_000;
+        var ceiling = Math.Min(pool.Cap ?? MostAmount, MostAmount);
+        if (pool.Amount >= ceiling)
+        {
+            return pool.Amount;
+        }
+
+        return (long)Int128.Min((Int128)pool.Amount + added, ceiling);
+    }
+
+    private static async Task<JackpotPop?> InsertAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        int gate,
+        string by,
+        string? note,
+        JackpotPopStatus status,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        var decided = status == JackpotPopStatus.Asked ? "NULL" : "clock_timestamp()";
+        await using var insert = new NpgsqlCommand(
+            $"""
+            INSERT INTO game.jackpot_pop AS p (game_id, round_id, gn, gate, asked_at, asked_by, note, status, decided_at, reason)
+            VALUES ($1, $2, $3, $4, clock_timestamp(), $5, $6, $7, {decided}, $8)
+            ON CONFLICT (game_id, round_id) WHERE status IN ({(short)JackpotPopStatus.Asked}, {(short)JackpotPopStatus.Popped}) DO NOTHING
+            RETURNING {PopColumns}
+            """,
+            connection,
+            transaction);
+        insert.Parameters.Add(Smallint(gameId));
+        insert.Parameters.Add(Bigint(roundId));
+        insert.Parameters.Add(Bigint(gn));
+        insert.Parameters.Add(Smallint((short)gate));
+        insert.Parameters.Add(Text(by.Trim()));
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
+        insert.Parameters.Add(Smallint((short)status));
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)reason ?? DBNull.Value });
+        return await ReadOneAsync(insert, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<JackpotPop?> ReadStandingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            $"""
+            SELECT {PopColumns} FROM game.jackpot_pop AS p
+             WHERE p.game_id = $1 AND p.round_id = $2 AND p.status IN ({(short)JackpotPopStatus.Asked}, {(short)JackpotPopStatus.Popped})
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Bigint(roundId));
+        return await ReadOneAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<JackpotPop?> ReadAskedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            $"SELECT {PopColumns} FROM game.jackpot_pop AS p WHERE p.game_id = $1 AND p.round_id = $2 AND p.status = {(short)JackpotPopStatus.Asked} FOR UPDATE",
+            connection,
+            transaction);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Bigint(roundId));
+        return await ReadOneAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<JackpotPop> CancelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long popId, string reason, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            $"""
+            UPDATE game.jackpot_pop AS p SET status = {(short)JackpotPopStatus.Cancelled}, decided_at = clock_timestamp(), reason = $2
+             WHERE p.id = $1 AND p.status = {(short)JackpotPopStatus.Asked}
+            RETURNING {PopColumns}
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(Bigint(popId));
+        command.Parameters.Add(Text(reason));
+        return await ReadOneAsync(command, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The jackpot ask {popId} was not cancelled.");
+    }
+
+    private static async Task<JackpotPop> PopAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        long popId,
+        long amount,
+        IReadOnlyList<int> results,
+        IReadOnlyList<JackpotShare> shares,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        if (shares.Sum(share => share.Won) != amount)
+        {
+            throw new InvalidOperationException($"The jackpot ask {popId}: the shares do not add up to the jackpot of {amount}.");
+        }
+
+        JackpotPop popped;
+        await using (var update = new NpgsqlCommand(
+            $"""
+            UPDATE game.jackpot_pop AS p SET status = {(short)JackpotPopStatus.Popped}, decided_at = clock_timestamp(), amount = $2, results = $3
+             WHERE p.id = $1 AND p.status = {(short)JackpotPopStatus.Asked}
+            RETURNING {PopColumns}
+            """,
+            connection,
+            transaction))
+        {
+            update.Parameters.Add(Bigint(popId));
+            update.Parameters.Add(Bigint(amount));
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = results.Select(result => (short)result).ToArray() });
+            popped = await ReadOneAsync(update, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException($"The jackpot ask {popId} was not popped.");
+        }
+
+        await using var insert = new NpgsqlCommand(
+            """
+            INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won)
+            SELECT $1, s.player_id, s.display_name, s.stake, s.won
+              FROM unnest($2::bigint[], $3::text[], $4::bigint[], $5::bigint[]) AS s (player_id, display_name, stake, won)
+            """,
+            connection,
+            transaction);
+        insert.Parameters.Add(Bigint(popId));
+        insert.Parameters.Add(Bigints(shares.Select(share => share.PlayerId)));
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text, Value = shares.Select(share => share.DisplayName).ToArray() });
+        insert.Parameters.Add(Bigints(shares.Select(share => share.Stake)));
+        insert.Parameters.Add(Bigints(shares.Select(share => share.Won)));
+        await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        return popped;
+    }
+
+    private static async Task<JackpotPop?> ReadOneAsync(NpgsqlCommand command, CancellationToken cancellationToken)
+    {
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadPop(reader) : null;
+    }
+
+    private static JackpotPool ReadPool(NpgsqlDataReader reader) => new(
+        reader.GetInt16(0),
+        reader.GetInt64(1),
+        reader.GetInt64(2),
+        reader.GetInt32(3),
+        reader.IsDBNull(4) ? null : reader.GetInt64(4),
+        reader.GetInt64(5),
+        reader.GetFieldValue<DateTimeOffset>(6));
+
+    private static JackpotPop ReadPop(NpgsqlDataReader reader) =>
+        new(
+            reader.GetInt64(0),
+            reader.GetInt16(1),
+            reader.GetInt64(2),
+            reader.GetInt64(3),
+            reader.GetInt16(4),
+            reader.GetFieldValue<DateTimeOffset>(5),
+            reader.GetString(6),
+            reader.IsDBNull(7) ? null : reader.GetString(7),
+            (JackpotPopStatus)reader.GetInt16(8),
+            reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
+            reader.IsDBNull(10) ? null : reader.GetString(10),
+            reader.IsDBNull(11) ? null : reader.GetInt64(11),
+            reader.IsDBNull(12) ? null : [.. reader.GetFieldValue<short[]>(12).Select(result => (int)result)]);
+
+    private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
+
+    private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+
+    private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
+
+    private static NpgsqlParameter Text(string value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value };
+
+    private static NpgsqlParameter Bigints(IEnumerable<long> values) =>
+        new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = values.ToArray() };
+
+    /// <summary>What an operator is told of an ask that does nothing, in the owner's words (2026-10-18; server-39's).</summary>
+    public static class Reasons
+    {
+        public static string WalletsAtAsk(long gn) => $"Ván #{Number(gn)} đang có người thật cược — lệnh nổ bị huỷ, không tác dụng.";
+
+        public static string WalletsAtClose(long gn) => $"Ván #{Number(gn)} có người thật vào cược sau lệnh nổ — lệnh nổ bị huỷ, không tác dụng.";
+
+        public static string NobodyOnTheGate(long gn) => $"Ván #{Number(gn)} không có ai cược cửa nổ — lệnh nổ bị huỷ.";
+    }
+}
