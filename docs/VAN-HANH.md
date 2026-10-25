@@ -1,6 +1,7 @@
 # Vận hành — VPS, triển khai, chạy test
 
-Cập nhật: 2026-10-05 (sau P0). Mọi thông tin dưới đây đã kiểm bằng lệnh thật. **Không có mật khẩu nào trong tệp này.**
+Cập nhật: 2026-10-05 (sau P0) · **máy chủ dựng lại từ đầu 2026-10-25** (VPS bị reset/xoá dữ liệu; cùng IP, cùng tên miền).
+Mọi thông tin dưới đây đã kiểm bằng lệnh thật. **Không có mật khẩu nào trong tệp này.**
 
 ## 1. Máy chủ
 
@@ -10,12 +11,13 @@ Cập nhật: 2026-10-05 (sau P0). Mọi thông tin dưới đây đã kiểm b�
 | Mạng | Ping từ máy viết code ≈ 0 ms (cùng hạ tầng) |
 | Tên miền | `varder4.online` — DNS **wildcard** `*.varder4.online` → VPS |
 | Giờ hệ thống | UTC, đồng bộ NTP |
-| Docker | Engine 29.8.2 · Compose v5.6.0 · log container giới hạn 5 × 50 MB · `live-restore` |
+| Docker | Engine 29.9.2 · Compose v5.6.1 (cài lại 2026-10-25) · log container giới hạn 5 × 50 MB · `live-restore` |
 
 ## 2. Truy cập
 
 - **Chỉ bằng khoá SSH.** Đăng nhập mật khẩu đã tắt (kiểm: đăng nhập mật khẩu trả `Permission denied (publickey)`).
-- Khoá riêng của máy viết code: `C:\Users\Administrator\.ssh\varder4_ed25519` (không bao giờ vào repo).
+- Khoá riêng của máy viết code: `C:\Users\AdminPC\.ssh\varder4` (ed25519, tạo 2026-10-25 trên máy mới; khoá cũ
+  `C:\Users\Administrator\.ssh\varder4_ed25519` ở máy cũ đã hết tác dụng sau khi VPS reset). Không bao giờ vào repo.
 - Bí danh trong `~/.ssh/config`: `varder4` (root — chỉ cho việc hệ thống) · `varder4-deploy` (user `deploy`, thuộc nhóm
   `docker`, không sudo — cho mọi việc triển khai).
 - Mật khẩu root cũ chỉ còn tác dụng ở bảng điều khiển của nhà cung cấp; nên đổi ở đó vì nó từng nằm trong lịch sử chat.

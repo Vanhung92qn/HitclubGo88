@@ -77,7 +77,14 @@ Mọi script ở `deploy/scripts/`. Chạy theo thứ tự (chi tiết đã ki�
 
 4. **Tạo bí mật** `/opt/platform-env/.env` (xem mục 3).
 
-5. (tuỳ) **Khởi tạo kho client**: `ssh varder4-deploy 'bash -s' < deploy/scripts/client-store-init.sh` (tạo `/srv/client`).
+5. 🔴 **Khởi tạo kho client — BẮT BUỘC** (chạy bằng **root**): `ssh varder4 'bash -s' < deploy/scripts/client-store-init.sh`
+   (tạo `/srv/client`). `deploy/compose.yml` từ chối khởi động Caddy khi thiếu thư mục này.
+
+6. 🔴 **VPS mới: phát hành client TRƯỚC lần deploy đầu** (mục 6, `--without-staging`). Cổng deploy
+   (`deploy/scripts/stage-gate.sh`, dòng 61–69) đòi `/srv/client/current` là một bản phát hành — kiểm này đứng **trước**
+   chính sách lab nên `--without-staging --without-ci` cũng không bỏ qua được. Ngược lại `tools/client_release.py` cho phát
+   hành khi production chưa chạy commit nào (`"none needed: production runs no server yet"`). Thứ tự đúng: kho client →
+   build + phát hành client → deploy backend. (Đã gặp thật khi dựng lại VPS 2026-10-25.)
 
 ---
 

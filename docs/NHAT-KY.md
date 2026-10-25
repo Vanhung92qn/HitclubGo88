@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-25 — Dựng lại VPS từ đầu sau khi bị reset (máy viết code mới, hậu bàn giao)
+
+- **Bối cảnh:** VPS `51.79.193.45` bị reset/xoá dữ liệu (cùng IP, cùng `varder4.online`); máy viết code mới không có khoá SSH,
+  alias hay remote `vps`. DB cũ mất hết ⇒ hệ mới TRỐNG (tài khoản, số dư, lịch sử ván phải tạo lại).
+- **Đã làm (bằng hiện vật):** khoá mới `~/.ssh/varder4` (chủ dự án uỷ quyền bằng `ssh-copy-id`, agent không dùng mật khẩu) +
+  alias `varder4`/`varder4-deploy` + remote `vps`; `bootstrap-vps.sh` (Docker 29.9.2 / Compose v5.6.1, user `deploy`, swap 4G,
+  repo trần) — script gửi từ **git index** (`git show HEAD:…`, chắc chắn LF) rồi chạy **tệp** với stdin `/dev/null`, kiểm dòng mốc
+  `bootstrap done`; `client-store-init.sh`; `/opt/platform-env/.env` sinh bằng `openssl rand` ngay trên VPS (chỉ in tên + độ
+  dài); `harden-ssh.sh` (đăng nhập mật khẩu → `Permission denied (publickey)`); `firewall.sh` (22/80/443).
+- **Cạm bẫy (sửa tài liệu theo mã):** cổng deploy `stage-gate.sh:61-69` đòi `/srv/client/current` là một bản phát hành, kiểm đứng
+  TRƯỚC chính sách lab ⇒ VPS mới phải **phát hành client trước lần deploy đầu** (`client_release.py` cho phép khi production chưa
+  có commit). `HUONG-DAN-DEPLOY` cũ ghi kho client là "tuỳ chọn" và phát hành client sau deploy — đã sửa.
+- **Client:** máy mới không có bản build và `Client/` không có `.git` riêng ⇒ `build-info.json` sẽ ghi commit của SourceCode, không
+  phải của Client (đề xuất dựng repo git riêng cho Client). Lần build đầu import toàn bộ asset (không có `library/`).
+- **Công cụ máy viết code:** `k6` 2.2.0 (winget), `websocat` 1.14.1 (`~/tools/websocat/`, release chính thức). Bỏ `usql` (trùng
+  `docker exec … psql` qua SSH). Postgres MCP **chưa** cắm: DB không có vai trò chỉ-đọc, cắm bằng `platform_owner` sẽ cho agent ghi
+  thẳng sổ cái (phá "một cửa", CLAUDE.md §3.9) ⇒ cần migration vai trò `SELECT`-only, trình kế hoạch riêng.
+
 ## 2026-10-22 — Hũ Xóc Đĩa Tứ Linh vào main (server-39) — theo lệnh chủ dự án, cùng đợt với Bầu Cua
 
 - **Việc:** 3 commit Tứ Linh (dưới) dựng lại trên lõi + Bầu Cua đã rebase lên main (server-74, `c95ad09b` trên main `46994a69`):
