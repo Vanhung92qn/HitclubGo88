@@ -319,37 +319,58 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             walletStake = reader.GetInt64(1);
         }
 
-        // The version's jackpot (when it runs) decides its ask in this transaction; it pops only on an EMPTY round.
+        // Admin result control, finalised HERE at the close (before the client is shown anything), while sign-up is
+        // closed (docs/THIET-KE-ADMIN-CAN-THIEP.md): set-result (chỉnh cầu) first, then auto-lose. The trigger (V046)
+        // allows the result to change in this 1 -> 2 close.
+        Dice? forced = null;
+        long? appliedOverrideId = null;
+        if (configuration is not null && IdentityOptions.RegistrationClosed(configuration))
+        {
+            // set-result: a pending admin override for this game, taken for this transaction (SKIP LOCKED leaves a SET or
+            // clear in flight alone). Precedence over auto-lose; marked applied after the close succeeds.
+            await using (var pending = new NpgsqlCommand(
+                "SELECT id, die1, die2, die3 FROM game.baucua_result_override WHERE game_id = $1 AND status = 1 FOR UPDATE SKIP LOCKED",
+                connection,
+                transaction))
+            {
+                pending.Parameters.Add(Smallint(GameId));
+                await using var row = await pending.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                if (await row.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    appliedOverrideId = row.GetInt64(0);
+                    forced = new Dice((Animal)row.GetInt16(1), (Animal)row.GetInt16(2), (Animal)row.GetInt16(3));
+                }
+            }
+
+            // auto thua: only when no set-result won, and only with bets on the table — the heavy bettor loses, never on
+            // an empty round (so it never races the jackpot pop). Any trouble reading the dial leaves the roll (rule 16).
+            if (forced is null && anyWallet)
+            {
+                int percent;
+                await using (var control = new NpgsqlCommand(
+                    "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
+                {
+                    control.Parameters.Add(Smallint(GameId));
+                    // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+                    percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+                }
+
+                if (AutoLose.Strikes(percent, AutoLoseRandom.NextBelow(100)))
+                {
+                    var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
+                    forced = AutoLose.Worst(bets, AutoLoseRandom);
+                }
+            }
+        }
+
+        // The version's jackpot (when it runs) decides its ask in this transaction; it pops only on an EMPTY round, and
+        // never when the admin forces a result (the forced dice win; the ask waits for a later empty round).
         var decided = jackpot is { } jp
             ? await JackpotStore.CloseRoundWithinAsync(
-                    connection, transaction, GameId, roundId, gn, walletStake, anyWallet, jp, gate => BauCuaJackpotPattern.ResultsOf(gate, reels), cancellationToken)
+                    connection, transaction, GameId, roundId, gn, walletStake, anyWallet || forced is not null, jp, gate => BauCuaJackpotPattern.ResultsOf(gate, reels), cancellationToken)
                 .ConfigureAwait(false)
             : null;
         var popped = decided is { Status: JackpotPopStatus.Popped } pop ? pop.Gate : (int?)null;
-
-        // Admin "auto thua" (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2): with bets on the table and sign-up closed, the
-        // percent% of rounds forced to the least-money animals — finalised HERE, before the client is shown anything,
-        // from the just-locked (final) bets, so the heavy bettor loses. It never runs on an empty round, so it never
-        // races the jackpot pop. Any trouble reading the dial leaves the cryptographic roll (the brake never forces on
-        // uncertainty, CLAUDE.md rule 16).
-        Dice? forced = null;
-        if (configuration is not null && anyWallet && IdentityOptions.RegistrationClosed(configuration))
-        {
-            int percent;
-            await using (var control = new NpgsqlCommand(
-                "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
-            {
-                control.Parameters.Add(Smallint(GameId));
-                // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
-                percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
-            }
-
-            if (AutoLose.Strikes(percent, AutoLoseRandom.NextBelow(100)))
-            {
-                var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
-                forced = AutoLose.Worst(bets, AutoLoseRandom);
-            }
-        }
 
         // What the close lays as the result: auto-lose's three animals (reels kept) take precedence over a jackpot pop's triple.
         var laid = forced is not null
@@ -382,6 +403,17 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             {
                 throw new InvalidOperationException($"Bau Cua round {roundId} was locked to close and did not close.");
             }
+        }
+
+        if (appliedOverrideId is { } overrideId)
+        {
+            await using var mark = new NpgsqlCommand(
+                "UPDATE game.baucua_result_override SET status = 2, applied_round_id = $2, applied_at = clock_timestamp() WHERE id = $1",
+                connection,
+                transaction);
+            mark.Parameters.Add(Bigint(overrideId));
+            mark.Parameters.Add(Bigint(roundId));
+            await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);

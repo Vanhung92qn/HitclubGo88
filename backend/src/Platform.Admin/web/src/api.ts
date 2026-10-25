@@ -250,3 +250,54 @@ export async function setAutoLose(id: number, percent: number): Promise<Result<n
     ? { ok: true, value: ((await res.json()) as { percent: number }).percent }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// Bầu Cua set-result (chỉnh cầu): three animals, eid 0..5 (0 nai, 1 bầu, 2 gà, 3 cá, 4 cua, 5 tôm).
+export interface BauCuaResult {
+  die1: number
+  die2: number
+  die3: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getBauCuaResult(id: number): Promise<Result<BauCuaResult | null>> {
+  const res = await fetch(`/api/admin/games/${id}/baucua-result`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: BauCuaResult | null }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setBauCuaResult(id: number, die1: number, die2: number, die3: number, note: string | null): Promise<Result<BauCuaResult>> {
+  const res = await fetch(`/api/admin/games/${id}/baucua-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ die1, die2, die3, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: BauCuaResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearBauCuaResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/baucua-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Nổ hũ (jackpot pop, Model A LAB): ask a pop of the open round on a gate (animal eid 0..5). The next empty-round close
+// pops it and divides to the virtual table's names. status: 'asked' | 'not_asked' (no open round / already asked).
+export async function popJackpot(id: number, gate: number, note: string | null): Promise<Result<string>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { status: string }).status }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}

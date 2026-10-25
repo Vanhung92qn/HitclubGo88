@@ -21,6 +21,8 @@ public static class AdminGameEndpoints
     public const string ResultPath = "/api/admin/games/{id:int}/result";
     public const string TablePath = "/api/admin/games/{id:int}/table";
     public const string AutoLosePath = "/api/admin/games/{id:int}/auto-lose";
+    public const string BauCuaResultPath = "/api/admin/games/{id:int}/baucua-result";
+    public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
 
     private const int MaxNoteLength = 500;
 
@@ -36,6 +38,10 @@ public static class AdminGameEndpoints
         app.MapGet(TablePath, GetTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AutoLosePath, GetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AutoLosePath, SetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BauCuaResultPath, GetBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BauCuaResultPath, SetBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(BauCuaResultPath, ClearBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(JackpotPopPath, PopJackpotAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -240,6 +246,134 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new AutoLoseResponse(percent));
     }
 
+    // ---- Bầu Cua set-result (chỉnh cầu, three animals eid 0..5) + jackpot pop (nổ hũ): superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetBauCuaResultAsync(int id, HttpContext http, BackofficeAuth auth, BauCuaResultAdmin baucua, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return TypedResults.Ok(new BauCuaResultResponse(ToBauCuaDto(await baucua.PendingAsync((short)id, ct).ConfigureAwait(false))));
+    }
+
+    private static async Task<IResult> SetBauCuaResultAsync(int id, HttpContext http, BackofficeAuth auth, BauCuaResultAdmin baucua, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        SetBauCuaResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetBauCuaResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is null || !IsAnimal(request.Die1) || !IsAnimal(request.Die2) || !IsAnimal(request.Die3) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await baucua.SetAsync(
+            (short)id, request.Die1!.Value, request.Die2!.Value, request.Die3!.Value,
+            session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            BauCuaResultSetResult.Ok => TypedResults.Ok(new BauCuaResultResponse(ToBauCuaDto(outcome.Pending))),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearBauCuaResultAsync(int id, HttpContext http, BackofficeAuth auth, BauCuaResultAdmin baucua, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        var cleared = await baucua.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
+    private static async Task<IResult> PopJackpotAsync(int id, HttpContext http, BackofficeAuth auth, JackpotPopAdmin jackpot, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        PopJackpotRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<PopJackpotRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.Gate is not (>= 0 and <= 5) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var result = await jackpot.AskAsync(
+            (short)id, request.Gate.Value, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return result switch
+        {
+            JackpotPopAskResult.Asked => TypedResults.Ok(new JackpotPopResponse("asked")),
+            JackpotPopAskResult.NotAsked => TypedResults.Ok(new JackpotPopResponse("not_asked")),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static bool IsAnimal(int? value) => value is >= 0 and <= 5;
+
+    private static BauCuaResultDto? ToBauCuaDto(BauCuaResultOverrideRow? row) =>
+        row is null ? null : new BauCuaResultDto(row.Die1, row.Die2, row.Die3, row.CreatedBy, row.CreatedAt, row.Note);
+
     private static bool IsFace(int? value) => value is >= 1 and <= 6;
 
     private static ResultDto? ToDto(GameResultOverrideRow? row) =>
@@ -264,4 +398,14 @@ public static class AdminGameEndpoints
     public sealed record SetAutoLoseRequest(int? Percent);
 
     public sealed record AutoLoseResponse(int Percent);
+
+    public sealed record SetBauCuaResultRequest(int? Die1, int? Die2, int? Die3, string? Note);
+
+    public sealed record BauCuaResultDto(int Die1, int Die2, int Die3, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record BauCuaResultResponse(BauCuaResultDto? Result);
+
+    public sealed record PopJackpotRequest(int? Gate, string? Note);
+
+    public sealed record JackpotPopResponse(string Status);
 }

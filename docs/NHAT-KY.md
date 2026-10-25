@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
+
+- **Set cầu (chỉnh cầu):** bảng `game.baucua_result_override` (V047, 3 con eid 0–5, mirror `taixiu_result_override`) +
+  service `BauCuaResultAdmin` (set/clear/pending, lab-gate đăng ký đóng) + endpoint `…/baucua-result` (GET/POST/DELETE,
+  superadmin+CSRF+audit). Áp lúc **CHỐT** trong `BauCuaRoundStore.CloseAsync`, **ưu tiên hơn auto thua**; nếu có set cầu thì
+  jackpot KHÔNG nổ ván đó (truyền `anyWallet || forced` để CloseRoundWithin hoãn ask). Mark applied (status 2) sau khi close.
+- **Nổ hũ:** hàm **SECURITY DEFINER** `game.admin_ask_baucua_jackpot(game,gate,by,note)` (tìm ván đang mở, ghi "ask" vào
+  `game.jackpot_pop` status 1; `ON CONFLICT DO NOTHING`; backoffice chỉ EXECUTE, không chạm bảng ván/hũ) + `JackpotPopAdmin`
+  + endpoint `…/jackpot-pop`. Ván **trống** kế tiếp nổ, chia cho tên ảo (Model A, LAB). Lab-gate đăng ký đóng.
+- **Trang admin "Bầu Cua (cầu/hũ)"** (gid 12 + 16): 3 ô chọn con + Đặt/Huỷ cầu + chọn cửa + Nổ hũ. `api.ts` + `App.tsx` nav.
+- V047 đăng ký `LiveMigrationTests`. Build backend+web 0 lỗi. Verify sau deploy: V047 bảng/hàm/grants + game-probe; đột
+  biến set cầu (đổi dice lúc chốt) đã có từ V046; chủ dự án test live (đặt cầu → ván tới ra đúng; nổ hũ → ván trống nổ).
+- **Cạm bẫy:** nổ hũ chỉ thật sự nổ ở ván KHÔNG có cược ví (Model A) — nếu bạn đang cược thì ask chờ tới ván trống. Set cầu
+  áp cho mọi ván (có/không cược).
+
 ## 2026-10-26 — Sửa auto thua: % luôn đọc 0 (coalesce int4) + Tài Xỉu nhắm người chơi thật
 
 - 🔴 **Bug % luôn đọc 0 (nghiêm trọng):** `coalesce((SELECT auto_lose_percent), 0)` trả kiểu **integer** (literal `0` là
