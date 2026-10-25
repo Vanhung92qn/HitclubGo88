@@ -250,6 +250,8 @@ ván có đánh:  [5,{"cmd":701,"fP":{"uid":"1002","dCs":[44],"m":512000,"mX":98
 - Mọi ghế được chia có đúng một dòng (`fP` hoặc `ps`): ghế không có dòng giữ thanh lượt chạy mãi; ghế có hai dòng nhận hiệu ứng
   hai lần.
 - Client hiện kết quả `tfeg` giây (ăn trắng: `tfeg + 2`), rồi về chờ (SFS:1096-1106).
+- `lt` đi theo **lý do**, client lọc theo **dấu**: một ghế "Đền" (3) hay "Thối 2" (4) mà tiền chặt nhận được làm `mX` dương thì client
+  không hiện chữ (SFS:1111) — tiền vẫn đúng; server không đổi `lt` theo dấu (vòng soát 2026-10-26 thấy 66 lần / 200.000 ván).
 
 ---
 
@@ -279,9 +281,10 @@ ván có đánh:  [5,{"cmd":701,"fP":{"uid":"1002","dCs":[44],"m":512000,"mX":98
 | Nối lại | `rmT / 1000`, chặn trên 20 | SFS:975-976 |
 | `tfeg` | 5 s: từ `701` tới lúc client về chờ **5,36–5,40 s**; ăn trắng (hoạt cảnh chia + `tfeg` + 2 s) **8,80–8,81 s** (P4) | SFS:688-690, 1099; P4 |
 
-Máy đánh hộ (ghế hết giờ): đi đầu ⇒ lá thấp nhất; theo ⇒ bỏ lượt — **trừ** khi ghế kế còn một lá trong ván không ai báo: đi
-đầu thì lá cao nhất, theo một lá lẻ mà có lá lớn hơn thì đánh lá cao nhất — để máy không bao giờ gây lỗi "người giữ cửa" thay
-người vắng (lựa chọn của agent, `Round.TimeoutMove`). Máy không báo Sâm.
+Máy đánh hộ (ghế hết giờ): đi đầu ⇒ lá thấp nhất; theo ⇒ bỏ lượt — **trừ** khi ghế kế còn một lá, chưa bỏ lượt, trong ván không
+ai báo: đi đầu thì lá cao nhất, theo một lá lẻ mà có lá lớn hơn thì đánh lá cao nhất — để máy không bao giờ gây lỗi "người giữ cửa"
+thay người vắng; và không bao giờ đánh lá cuối là lá 2 khi được bỏ lượt (lựa chọn của agent, `Round.TimeoutMove`;
+`THIET-KE-SAM-LOC.md` §5). Máy không báo Sâm.
 
 ---
 
