@@ -7,8 +7,10 @@ import * as api from './api'
 // (docs/THIET-KE-ADMIN-CAN-THIEP.md §9). gid -> name, as Games.tsx keeps it (game_switch carries no name).
 const GAMES: Record<number, string> = {
   100: 'Tài Xỉu',
+  12: 'Bầu Cua thường',
+  16: 'Bầu Cua Lộc Thú',
 }
-const SUPPORTED: readonly number[] = [100]
+const SUPPORTED: readonly number[] = [100, 12, 16]
 
 export default function AutoLose({ onExpired }: { onExpired: () => void }): ReactNode {
   const [percent, setPercent] = useState<Record<number, number> | null>(null)

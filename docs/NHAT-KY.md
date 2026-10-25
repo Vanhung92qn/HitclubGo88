@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-26 — Bầu Cua auto thua % (bước 2a: game nhà cái đầu tiên)
+
+- **Nới trigger khóa kết quả (V046):** Bầu Cua rút kết quả lúc MỞ ván + trigger `baucua_round_assert_transition` (V021/V032)
+  khóa bất biến. Nới: cho đổi `die1/2/3`+reels **CHỈ** ở bước chốt (1→2) — gộp luôn ngoại lệ jackpot cũ của V032 (pop cũng
+  là 1→2) — vẫn bất biến sau chốt (2→3, 5→4) và lịch/giờ bất biến. Đúng kiểu Tài Xỉu (ghi dice lúc chốt). App-gate (đăng ký
+  đóng + grant host) kiểm soát KHI NÀO.
+- **Engine `Games.BauCua.AutoLose`:** `Worst(bets, src)` = kết quả `HouseNet` lớn nhất (quét 56 tổ hợp, bậc không đổi net;
+  tie-break crypto) + `Strikes(%, roll)`. **4/4 test** (gồm kiểm tối ưu: không kết quả nào giữ nhà cái nhiều hơn).
+- **`BauCuaRoundStore.CloseAsync(jackpot)`:** thêm `IConfiguration`; trong giao dịch chốt, nếu đăng ký đóng + CÓ cược +
+  `Strikes(auto_lose_percent)` → đọc cược ĐÃ KHÓA → `Worst` → ghi đè `die1/2/3` (giữ reels). Ưu tiên auto-lose > jackpot
+  pop (loại trừ nhau: pop chỉ ván trống, auto-lose chỉ ván có cược). `BauCuaHosting` truyền config vào store.
+- **Driver KHÔNG đổi:** Bầu Cua production bật hũ ⇒ đóng ván đi qua đúng giao dịch này. 🔴 Hạn chế đã biết: nếu TẮT hũ,
+  auto thua Bầu Cua không chạy (đi path đóng đơn) — xử sau nếu cần.
+- **Trang "Auto thua":** thêm gid **12** (thường) + **16** (Lộc Thú). Service/endpoint generic theo `game_id` — không đổi.
+- **Reuse `result_control.auto_lose_percent`** (V045) cho mọi game — mỗi game một dòng. Dùng chung `CryptoRandomSource`
+  (CA1859: field phải kiểu cụ thể, không interface).
+- **Kiểm:** build backend+web 0 lỗi; engine 4/4. Verify sau deploy: V046 áp; **đột biến trigger trên PG thật** (đổi dice
+  1→2 PHẢI cho, đổi sau chốt 2→3 PHẢI cấm GAM02); game-probe; chủ dự án test live. Còn nợ: test tích hợp close trên PG (CI).
+- **Tiếp:** set cầu Bầu Cua (chọn 3 con, đặt lúc MỞ — không đụng trigger) + nút nổ hũ; rồi Xóc Đĩa, Sicbo.
+
 ## 2026-10-26 — Auto thua → thanh % 0–100 ("cắn dần"); chốt hướng lãi/lỗ xuyên game
 
 - **Thanh % (V045):** chủ dự án muốn "cắn dần nhẹ nhàng" dài hạn thay vì ép 100%. Nút bật/tắt → **thanh % 0–100**: cột

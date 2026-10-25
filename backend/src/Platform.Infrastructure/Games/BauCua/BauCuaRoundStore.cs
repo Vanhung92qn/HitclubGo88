@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Games.BauCua;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -27,13 +28,16 @@ namespace Platform.Infrastructure.Games.BauCua;
 /// ADDS to a gate; a request names what it adds, and a resend is met by its (round, player, idx) already being in the round.
 /// Times that decide a round are the database's (<c>clock_timestamp()</c>).
 /// </remarks>
-public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId) : IBauCuaRoundStore
+public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null) : IBauCuaRoundStore
 {
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Sicbo's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
+
+    /// <summary>The cryptographic source for admin "auto thua": the strike roll and the tie-break among the house's best results.</summary>
+    private static readonly CryptoRandomSource AutoLoseRandom = new();
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The lease (as SicboRoundStore's, for its game and its own rounds)
@@ -269,7 +273,8 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     public async Task<BauCuaClose> CloseAsync(BauCuaLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
-        if (jackpot is null)
+        // No jackpot and no config (tests): the plain single-UPDATE close, nothing to override.
+        if (jackpot is null && configuration is null)
         {
             return new BauCuaClose(await CloseAsync(lease, roundId, cancellationToken).ConfigureAwait(false), null);
         }
@@ -314,11 +319,41 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             walletStake = reader.GetInt64(1);
         }
 
-        var decided = await JackpotStore.CloseRoundWithinAsync(
-                connection, transaction, GameId, roundId, gn, walletStake, anyWallet, jackpot, gate => BauCuaJackpotPattern.ResultsOf(gate, reels), cancellationToken)
-            .ConfigureAwait(false);
+        // The version's jackpot (when it runs) decides its ask in this transaction; it pops only on an EMPTY round.
+        var decided = jackpot is { } jp
+            ? await JackpotStore.CloseRoundWithinAsync(
+                    connection, transaction, GameId, roundId, gn, walletStake, anyWallet, jp, gate => BauCuaJackpotPattern.ResultsOf(gate, reels), cancellationToken)
+                .ConfigureAwait(false)
+            : null;
         var popped = decided is { Status: JackpotPopStatus.Popped } pop ? pop.Gate : (int?)null;
-        var laid = popped is null ? string.Empty : reels ? ", die1 = $5, die2 = $5, die3 = $5, reel1 = $5, reel2 = $5" : ", die1 = $5, die2 = $5, die3 = $5";
+
+        // Admin "auto thua" (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2): with bets on the table and sign-up closed, the
+        // percent% of rounds forced to the least-money animals — finalised HERE, before the client is shown anything,
+        // from the just-locked (final) bets, so the heavy bettor loses. It never runs on an empty round, so it never
+        // races the jackpot pop. Any trouble reading the dial leaves the cryptographic roll (the brake never forces on
+        // uncertainty, CLAUDE.md rule 16).
+        Dice? forced = null;
+        if (configuration is not null && anyWallet && IdentityOptions.RegistrationClosed(configuration))
+        {
+            int percent;
+            await using (var control = new NpgsqlCommand(
+                "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
+            {
+                control.Parameters.Add(Smallint(GameId));
+                percent = await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short stored ? stored : 0;
+            }
+
+            if (AutoLose.Strikes(percent, AutoLoseRandom.NextBelow(100)))
+            {
+                var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
+                forced = AutoLose.Worst(bets, AutoLoseRandom);
+            }
+        }
+
+        // What the close lays as the result: auto-lose's three animals (reels kept) take precedence over a jackpot pop's triple.
+        var laid = forced is not null
+            ? ", die1 = $5, die2 = $6, die3 = $7"
+            : popped is null ? string.Empty : reels ? ", die1 = $5, die2 = $5, die3 = $5, reel1 = $5, reel2 = $5" : ", die1 = $5, die2 = $5, die3 = $5";
         await using (var close = new NpgsqlCommand(
             $"""
             UPDATE game.baucua_round AS r
@@ -331,7 +366,13 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         {
             AddLease(close, lease);
             close.Parameters.Add(Bigint(roundId));
-            if (popped is { } gate)
+            if (forced is { } f)
+            {
+                close.Parameters.Add(Smallint((short)(int)f.First));
+                close.Parameters.Add(Smallint((short)(int)f.Second));
+                close.Parameters.Add(Smallint((short)(int)f.Third));
+            }
+            else if (popped is { } gate)
             {
                 close.Parameters.Add(Smallint((short)gate));
             }

@@ -46,4 +46,24 @@ public static class AutoLose
 
         return winners[tieBreak.NextBelow(winners.Count)];
     }
+
+    /// <summary>
+    /// Whether this round is forced to lose, given the standing percentage and a uniform roll in [0, 100): a gentle
+    /// long-term lean (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2). percent ≤ 0 never strikes (off), ≥ 100 always; otherwise
+    /// the round is forced when roll &lt; percent. The caller draws the roll from a cryptographic source (CLAUDE.md rule 15).
+    /// </summary>
+    public static bool Strikes(int percent, int roll)
+    {
+        if (percent <= 0)
+        {
+            return false;
+        }
+
+        if (percent >= 100)
+        {
+            return true;
+        }
+
+        return roll < percent;
+    }
 }
