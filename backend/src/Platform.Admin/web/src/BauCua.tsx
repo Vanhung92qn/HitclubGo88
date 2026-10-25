@@ -25,13 +25,15 @@ function fmt(n: number): string {
 }
 
 type Triple = [number, number, number]
+type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
 
 export default function BauCua({ onExpired }: { onExpired: () => void }): ReactNode {
   const [gid, setGid] = useState(16)
   const [table, setTable] = useState<api.BauCuaTable | null>(null)
   const [pick, setPick] = useState<Triple>([-1, -1, -1]) // -1 = chưa chọn (ngẫu nhiên, không ép)
   const [popGate, setPopGate] = useState(0)
-  const [msg, setMsg] = useState('')
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const toastId = useRef(0)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [reload, setReload] = useState(0)
@@ -82,34 +84,43 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
     ? new Set<number>([round.die1, round.die2 ?? round.die1, round.die3 ?? round.die1])
     : new Set<number>()
 
+  function toast(kind: Toast['kind'], text: string): void {
+    const id = (toastId.current += 1)
+    setToasts((list) => [...list, { id, kind, text }])
+    window.setTimeout(() => setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t))), 3400)
+    window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 3700)
+  }
+
   async function setCau(): Promise<void> {
-    setBusy(true); setMsg('')
+    setBusy(true)
     const r = await api.setBauCuaResult(gid, pick[0], pick[1], pick[2], null)
     setBusy(false)
-    if (r.ok) { setMsg(`Đã đặt cầu ván tới: ${ANIMALS[pick[0]].name} - ${ANIMALS[pick[1]].name} - ${ANIMALS[pick[2]].name}`); setReload((x) => x + 1) }
+    if (r.ok) { toast('ok', `Đã ép cầu ván đang chạy: ${ANIMALS[pick[0]].name} · ${ANIMALS[pick[1]].name} · ${ANIMALS[pick[2]].name}`); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
-    else if (r.error === 'disabled') setMsg('Chỉ đặt được khi đăng ký đóng.')
-    else if (r.error === 'forbidden') setMsg('Cần quyền Super Admin.')
-    else setMsg('Không đặt được cầu.')
+    else if (r.error === 'disabled') toast('err', 'Chỉ đặt được khi đăng ký đóng.')
+    else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
+    else toast('err', 'Không đặt được cầu.')
   }
 
   async function clearCau(): Promise<void> {
     setBusy(true)
     const r = await api.clearBauCuaResult(gid)
     setBusy(false)
-    if (r.ok) { setMsg('Đã huỷ cầu chờ.'); setReload((x) => x + 1) }
+    if (r.ok) { toast('info', 'Đã huỷ cầu chờ.'); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
-    else setMsg('Không huỷ được.')
+    else toast('err', 'Không huỷ được.')
   }
 
   async function pop(): Promise<void> {
-    setBusy(true); setMsg('')
+    setBusy(true)
     const r = await api.popJackpot(gid, popGate, null)
     setBusy(false)
-    if (r.ok) setMsg(r.value === 'asked' ? `Đã hẹn nổ hũ cửa ${ANIMALS[popGate].name} — ván trống kế tiếp sẽ nổ.` : 'Chưa nổ được (chưa có ván mở / đã hẹn).')
+    if (r.ok) toast(r.value === 'asked' ? 'ok' : 'info', r.value === 'asked'
+      ? `Đã hẹn nổ hũ cửa ${ANIMALS[popGate].name} — ván đang chạy sẽ nổ khi chốt (nếu không có cược ví).`
+      : 'Chưa nổ được (chưa có ván đang chạy / đã hẹn rồi).')
     else if (r.status === 401) onExpired()
-    else if (r.error === 'disabled') setMsg('Chỉ nổ được khi đăng ký đóng.')
-    else setMsg('Không nổ được hũ.')
+    else if (r.error === 'disabled') toast('err', 'Chỉ nổ được khi đăng ký đóng.')
+    else toast('err', 'Không nổ được hũ.')
   }
 
   return (
@@ -117,12 +128,12 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
       <div className="page-head">
         <div>
           <h1 className="page-title reveal">Bầu Cua — chỉnh cầu & hũ</h1>
-          <p className="page-sub reveal d1">Ép kết quả ván tới, auto thua %, và nổ hũ. Chỉ áp khi đăng ký đóng.</p>
+          <p className="page-sub reveal d1">Ép kết quả ván đang chạy và nổ hũ. Chỉ áp khi đăng ký đóng.</p>
         </div>
         <div className="page-actions reveal d2">
           <div className="bc-tabs">
             {GIDS.map((g) => (
-              <button key={g} type="button" className={`bc-tab${g === gid ? ' on' : ''}`} onClick={() => { setGid(g); setMsg('') }}>
+              <button key={g} type="button" className={`bc-tab${g === gid ? ' on' : ''}`} onClick={() => setGid(g)}>
                 {GAMES[g]}
               </button>
             ))}
@@ -226,7 +237,9 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
       </div>
       </div>
 
-      {msg ? <div className="card card-pad reveal" style={{ marginTop: '1rem' }} role="status">{msg}</div> : null}
+      <div className="toasts">
+        {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}${t.leaving ? ' leaving' : ''}`}>{t.text}</div>)}
+      </div>
 
       {/* Lịch sử */}
       <div className="card card-pad reveal d2" style={{ marginTop: '1rem' }}>
