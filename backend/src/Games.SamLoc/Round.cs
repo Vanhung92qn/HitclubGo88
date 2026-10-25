@@ -63,7 +63,7 @@ public enum RoundPhase : byte
     /// <summary>The seats play in turn.</summary>
     Playing = 2,
 
-    /// <summary>Over: <see cref="RoundState.Outcome"/> says how.</summary>
+    /// <summary>Over: <see cref="SamLocRoundState.Outcome"/> says how.</summary>
     Finished = 3,
 }
 
@@ -228,9 +228,9 @@ public sealed record RoundOutcome
 /// seat may see its own hand, how many cards the others hold, the answers to "Báo Sâm?", <see cref="OnTable"/>, who
 /// has passed and whose turn it is; the other hands become public only in <see cref="Outcome"/>.
 /// </summary>
-public sealed class RoundState
+public sealed class SamLocRoundState
 {
-    internal RoundState(
+    internal SamLocRoundState(
         ImmutableArray<SeatState> seats,
         RoundPhase phase,
         int firstSeat,
@@ -400,10 +400,10 @@ public sealed record RoundFinished : RoundEvent
 }
 
 /// <summary>A new round and what to tell the table: <see cref="RoundStarted"/>, or <see cref="RoundFinished"/> alone for an instant win.</summary>
-public sealed record RoundStart(RoundState State, ImmutableArray<RoundEvent> Events);
+public sealed record RoundStart(SamLocRoundState State, ImmutableArray<RoundEvent> Events);
 
 /// <summary>A move taken (<see cref="Refusal"/> null: the new state and its events) or refused (the same state, no event).</summary>
-public sealed record MoveResult(RoundState State, MoveRefusal? Refusal, ImmutableArray<RoundEvent> Events)
+public sealed record MoveResult(SamLocRoundState State, MoveRefusal? Refusal, ImmutableArray<RoundEvent> Events)
 {
     public bool Accepted => Refusal is null;
 
@@ -441,20 +441,20 @@ public static class Round
         {
             var outcome = new RoundOutcome(RoundEnding.InstantWin, finisherSeat: null, finishingPlay: null, instant, declarerSeat: null, gatekeeperSeat: null, deal.Hands);
             return new RoundStart(
-                new RoundState(seats, RoundPhase.Finished, deal.FirstSeat, declarerSeat: null, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, chops: [], outcome),
+                new SamLocRoundState(seats, RoundPhase.Finished, deal.FirstSeat, declarerSeat: null, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, chops: [], outcome),
                 [new RoundFinished(outcome)]);
         }
 
         return new RoundStart(
-            new RoundState(seats, RoundPhase.Declaring, deal.FirstSeat, declarerSeat: null, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, chops: [], outcome: null),
+            new SamLocRoundState(seats, RoundPhase.Declaring, deal.FirstSeat, declarerSeat: null, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, chops: [], outcome: null),
             [new RoundStarted(deal.Hands)]);
     }
 
     /// <summary>A seat's answer to "Báo Sâm?" as a player sent it (<c>704 {ib}</c>).</summary>
-    public static MoveResult Answer(RoundState state, int seat, bool declare) => Apply(state, seat, declare ? Move.Declare : Move.Decline);
+    public static MoveResult Answer(SamLocRoundState state, int seat, bool declare) => Apply(state, seat, declare ? Move.Declare : Move.Decline);
 
     /// <summary>A play as a player sent it: card codes, in any order. Anything wrong with them is a refusal, never an exception.</summary>
-    public static MoveResult Play(RoundState state, int seat, IReadOnlyList<int>? cardCodes)
+    public static MoveResult Play(SamLocRoundState state, int seat, IReadOnlyList<int>? cardCodes)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (CheckTurn(state, seat) is { } notNow)
@@ -488,10 +488,10 @@ public static class Round
     }
 
     /// <summary>A pass as a player sent it.</summary>
-    public static MoveResult Pass(RoundState state, int seat) => Apply(state, seat, Move.Pass);
+    public static MoveResult Pass(SamLocRoundState state, int seat) => Apply(state, seat, Move.Pass);
 
     /// <summary>Why the move cannot be made now, or null when it can.</summary>
-    public static MoveRefusal? Check(RoundState state, int seat, Move move)
+    public static MoveRefusal? Check(SamLocRoundState state, int seat, Move move)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (move.IsAnswer)
@@ -528,7 +528,7 @@ public static class Round
     }
 
     /// <summary>Makes the move, or refuses it and changes nothing.</summary>
-    public static MoveResult Apply(RoundState state, int seat, Move move)
+    public static MoveResult Apply(SamLocRoundState state, int seat, Move move)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (Check(state, seat, move) is { } refusal)
@@ -548,7 +548,7 @@ public static class Round
     /// Whether the asking may end now: a seat declared — nobody else may — or every seat answered. Until then the server
     /// waits for the answers, up to its own clock.
     /// </summary>
-    public static bool DeclaringSettled(RoundState state)
+    public static bool DeclaringSettled(SamLocRoundState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         return state.Phase == RoundPhase.Declaring && (state.DeclarerSeat is not null || state.Seats.All(s => s.Answer != SamAnswer.None));
@@ -559,7 +559,7 @@ public static class Round
     /// the answers runs out (a seat that said nothing did not declare). The declarer leads, else the deal's first seat.
     /// </summary>
     /// <exception cref="InvalidOperationException">The seats are not being asked.</exception>
-    public static MoveResult OpenPlay(RoundState state)
+    public static MoveResult OpenPlay(SamLocRoundState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.Phase != RoundPhase.Declaring)
@@ -569,7 +569,7 @@ public static class Round
 
         var leader = state.DeclarerSeat ?? state.FirstSeat;
         return new MoveResult(
-            new RoundState(state.Seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, leader, onTable: null, onTableSeat: null, gatekeeperAtFault: null, state.Chops, outcome: null),
+            new SamLocRoundState(state.Seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, leader, onTable: null, onTableSeat: null, gatekeeperAtFault: null, state.Chops, outcome: null),
             Refusal: null,
             [new PlayOpened(leader, state.DeclarerSeat)]);
     }
@@ -577,11 +577,12 @@ public static class Round
     /// <summary>
     /// The move the server makes for the seat to act when its time has run out: a pass when a pass is allowed; when the
     /// seat leads — a pass would leave the table stuck — its lowest card, alone. Never a move the "Báo 1" rule would
-    /// charge it for: when the seat after it holds one card (and nobody declared), it leads its HIGHEST card, and
-    /// answers a single it can beat with its highest card instead of passing (agent's choice — a seat with nobody behind
-    /// it should not pay for every loser).
+    /// charge it for: when the seat after it holds one card and is still in the trick (and nobody declared), it leads its
+    /// HIGHEST card, and answers a single it can beat with its highest card instead of passing (agent's choice — a seat
+    /// with nobody behind it should not pay for every loser). And never a last card that is a two while a pass is
+    /// allowed: going out on a two costs the seat fifteen to every other seat, a pass costs it nothing.
     /// </summary>
-    public static Move TimeoutMove(RoundState state)
+    public static Move TimeoutMove(SamLocRoundState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (state.Phase != RoundPhase.Playing || state.TurnSeat is not { } seat)
@@ -590,22 +591,24 @@ public static class Round
         }
 
         var hand = state.HandOf(seat);
-        var guarding = state.DeclarerSeat is null && state.HandOf(NextSeat(state.Seats, seat)).Count == 1;
+        var next = state.Seats[IndexOf(state.Seats, NextSeat(state.Seats, seat))];
+        var guarding = state.DeclarerSeat is null && next.Hand.Count == 1 && !next.HasPassed;
         if (state.OnTable is not { } onTable)
         {
             return Move.Play(CardSet.Of(guarding ? hand.Highest : hand.Lowest));
         }
 
-        return guarding && onTable.Kind == CombinationKind.SingleCard && hand.HighestRank > onTable.LowValue
+        var lastCardIsATwo = hand.Count == 1 && hand.Highest.IsTwo;
+        return guarding && !lastCardIsATwo && onTable.Kind == CombinationKind.SingleCard && hand.HighestRank > onTable.LowValue
             ? Move.Play(CardSet.Of(hand.Highest))
             : Move.Pass;
     }
 
     /// <summary>
     /// What <paramref name="seat"/> may see of the round now: its own cards, and of the other seats a count, a pass and an
-    /// answer. The one way a hand leaves a <see cref="RoundState"/> while its round is played. Only for a seat of the round.
+    /// answer. The one way a hand leaves a <see cref="SamLocRoundState"/> while its round is played. Only for a seat of the round.
     /// </summary>
-    public static RoundView ViewOf(RoundState state, int seat)
+    public static RoundView ViewOf(SamLocRoundState state, int seat)
     {
         ArgumentNullException.ThrowIfNull(state);
         var index = IndexOf(state.Seats, seat);
@@ -639,7 +642,7 @@ public static class Round
         return seats[(index + 1) % seats.Length].Seat;
     }
 
-    private static MoveRefusal? CheckAnswer(RoundState state, int seat, bool declare)
+    private static MoveRefusal? CheckAnswer(SamLocRoundState state, int seat, bool declare)
     {
         if (state.IsFinished)
         {
@@ -665,7 +668,7 @@ public static class Round
         return declare && state.DeclarerSeat is not null ? MoveRefusal.SamTaken : null;
     }
 
-    private static MoveRefusal? CheckTurn(RoundState state, int seat)
+    private static MoveRefusal? CheckTurn(SamLocRoundState state, int seat)
     {
         if (state.IsFinished)
         {
@@ -685,17 +688,17 @@ public static class Round
         return state.TurnSeat == seat ? null : MoveRefusal.NotYourTurn;
     }
 
-    private static MoveResult TakeAnswer(RoundState state, int seat, bool declare)
+    private static MoveResult TakeAnswer(SamLocRoundState state, int seat, bool declare)
     {
         var index = IndexOf(state.Seats, seat);
         var seats = state.Seats.SetItem(index, state.Seats[index] with { Answer = declare ? SamAnswer.Declared : SamAnswer.Declined });
         return new MoveResult(
-            new RoundState(seats, RoundPhase.Declaring, state.FirstSeat, declare ? seat : state.DeclarerSeat, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, state.Chops, outcome: null),
+            new SamLocRoundState(seats, RoundPhase.Declaring, state.FirstSeat, declare ? seat : state.DeclarerSeat, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, state.Chops, outcome: null),
             Refusal: null,
             [declare ? new SamDeclared(seat) : new SamDeclined(seat)]);
     }
 
-    private static MoveResult TakePlay(RoundState state, int seat, CardSet cards)
+    private static MoveResult TakePlay(SamLocRoundState state, int seat, CardSet cards)
     {
         var play = Combination.Classify(cards) ?? throw new InvalidOperationException("A checked play is a combination.");
         var index = IndexOf(state.Seats, seat);
@@ -728,12 +731,12 @@ public static class Round
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new RoundState(seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, play, seat, GatekeeperFault(state, seat, Move.Play(cards)), chops, outcome: null),
+            new SamLocRoundState(seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, play, seat, GatekeeperFault(state, seat, Move.Play(cards)), chops, outcome: null),
             Refusal: null,
             [new CardsPlayed(seat, play, left.Count, next)]) { Chop = chop };
     }
 
-    private static MoveResult TakePass(RoundState state, int seat)
+    private static MoveResult TakePass(SamLocRoundState state, int seat)
     {
         var index = IndexOf(state.Seats, seat);
         var seats = state.Seats.SetItem(index, state.Seats[index] with { HasPassed = true });
@@ -744,14 +747,14 @@ public static class Round
         {
             ImmutableArray<SeatState> cleared = [.. seats.Select(s => s with { HasPassed = false })];
             return new MoveResult(
-                new RoundState(cleared, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, leader, onTable: null, onTableSeat: null, fault, state.Chops, outcome: null),
+                new SamLocRoundState(cleared, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, leader, onTable: null, onTableSeat: null, fault, state.Chops, outcome: null),
                 Refusal: null,
                 [new TurnPassed(seat, leader), new TrickReset(leader)]);
         }
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new RoundState(seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, state.OnTable, state.OnTableSeat, fault, state.Chops, outcome: null),
+            new SamLocRoundState(seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, state.OnTable, state.OnTableSeat, fault, state.Chops, outcome: null),
             Refusal: null,
             [new TurnPassed(seat, next)]);
     }
@@ -761,7 +764,7 @@ public static class Round
     /// S7), else null. Either it leads a single that is not its highest rank, or it passes on a single it holds a higher
     /// card than. Nobody guards in a round where a seat declared ("Không tính báo sâm").
     /// </summary>
-    private static int? GatekeeperFault(RoundState state, int seat, Move move)
+    private static int? GatekeeperFault(SamLocRoundState state, int seat, Move move)
     {
         if (state.DeclarerSeat is not null || state.HandOf(NextSeat(state.Seats, seat)).Count != 1)
         {
@@ -776,14 +779,14 @@ public static class Round
     }
 
     private static MoveResult Finished(
-        RoundState state, ImmutableArray<SeatState> seats, RoundEnding ending, int finisher, Combination play, int? gatekeeperSeat, ImmutableArray<Chop> chops, Chop? chop)
+        SamLocRoundState state, ImmutableArray<SeatState> seats, RoundEnding ending, int finisher, Combination play, int? gatekeeperSeat, ImmutableArray<Chop> chops, Chop? chop)
     {
         var outcome = new RoundOutcome(ending, finisher, play, instantWin: null, state.DeclarerSeat, gatekeeperSeat, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))])
         {
             Chops = chops,
         };
         return new MoveResult(
-            new RoundState(seats, RoundPhase.Finished, state.FirstSeat, state.DeclarerSeat, turnSeat: null, play, finisher, gatekeeperAtFault: null, chops, outcome),
+            new SamLocRoundState(seats, RoundPhase.Finished, state.FirstSeat, state.DeclarerSeat, turnSeat: null, play, finisher, gatekeeperAtFault: null, chops, outcome),
             Refusal: null,
             [new RoundFinished(outcome)]) { Chop = chop };
     }
@@ -816,5 +819,5 @@ public static class Round
         return -1;
     }
 
-    private static MoveResult Refused(RoundState state, MoveRefusal refusal) => new(state, refusal, []);
+    private static MoveResult Refused(SamLocRoundState state, MoveRefusal refusal) => new(state, refusal, []);
 }

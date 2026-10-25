@@ -31,7 +31,7 @@ public sealed class RoundPropertyTests
 
             var start = Round.Start(deal);
             var state = start.State;
-            var transcript = new RoundTranscript(deal);
+            var transcript = new SamLocRoundTranscript(deal);
 
             if (!state.IsFinished)
             {
@@ -137,7 +137,7 @@ public sealed class RoundPropertyTests
 
             // The record: written, read back to the same bytes, played again to the same end.
             var bytes = transcript.Encode();
-            var read = RoundTranscript.Decode(RoundTranscript.Format, bytes);
+            var read = SamLocRoundTranscript.Decode(SamLocRoundTranscript.Format, bytes);
             Assert.True(read.Encode().AsSpan().SequenceEqual(bytes), context);
             var replayed = read.Replay().Outcome ?? throw new Xunit.Sdk.XunitException($"{context}: the replay does not end the round");
             Assert.True(
@@ -153,7 +153,7 @@ public sealed class RoundPropertyTests
 
     // The asking: each seat, in a random order, declares now and then, declines often, says nothing sometimes; the play
     // starts when it settles or when the clock would run out.
-    private static (RoundState, RoundTranscript) Ask(RoundState state, RoundTranscript transcript, Random random, string context)
+    private static (SamLocRoundState, SamLocRoundTranscript) Ask(SamLocRoundState state, SamLocRoundTranscript transcript, Random random, string context)
     {
         foreach (var seat in state.Seats.Select(s => s.Seat).OrderBy(_ => random.Next()).ToArray())
         {

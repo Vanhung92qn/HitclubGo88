@@ -367,6 +367,31 @@ public sealed class RoundTests
         Assert.Null(Round.Apply(round, 0, move).State.GatekeeperAtFault);
     }
 
+    [Fact]
+    public void The_machine_does_not_guard_a_seat_that_has_passed_the_trick()
+    {
+        // Seat 2 holds one card but passed: it cannot answer this trick, so seat 1 keeps its king and passes.
+        var state = MidTrick(toAct: 1, onTable: "7h", onTableSeat: 0, (0, "9s 10s", false), (1, "Ks 5c", false), (2, "Jd", true));
+        Assert.Equal(Move.Pass, Round.TimeoutMove(state));
+    }
+
+    [Fact]
+    public void The_machine_never_goes_out_on_a_two_while_it_may_pass()
+    {
+        // A two as the last card costs fifteen to every other seat; a pass costs nothing unless seat 2 can beat the seven.
+        var lastTwo = MidTrick(toAct: 1, onTable: "7h", onTableSeat: 0, (0, "9s 10s", false), (1, "2h", false), (2, "Jd", false));
+        Assert.Equal(Move.Pass, Round.TimeoutMove(lastTwo));
+
+        // With another card beside it the two is no last card: the machine still guards with its highest.
+        var twoAndMore = MidTrick(toAct: 1, onTable: "7h", onTableSeat: 0, (0, "9s 10s", false), (1, "2h 5c", false), (2, "Jd", false));
+        Assert.Equal(Play("2h"), Round.TimeoutMove(twoAndMore));
+    }
+
+    // A round in the middle of a trick, nobody declared, as the rules would hold it.
+    private static SamLocRoundState MidTrick(int toAct, string onTable, int onTableSeat, params (int Seat, string Hand, bool Passed)[] seats) =>
+        new([.. seats.Select(s => new SeatState(s.Seat, Cards(s.Hand), s.Passed, SamAnswer.Declined))], RoundPhase.Playing, firstSeat: 0, declarerSeat: null,
+            toAct, Combo(onTable), onTableSeat, gatekeeperAtFault: null, chops: [], outcome: null);
+
     // ---------------------------------------------------------------------------------------------------- the view
 
     [Fact]

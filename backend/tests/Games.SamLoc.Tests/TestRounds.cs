@@ -55,7 +55,7 @@ internal static class TestRounds
     public static Move Play(string cards) => Games.SamLoc.Move.Play(Cards(cards));
 
     /// <summary>The round of a deal that has no instant win: these rounds are about play.</summary>
-    public static RoundState Started(Deal deal)
+    public static SamLocRoundState Started(Deal deal)
     {
         var start = Round.Start(deal);
         Assert.True(start.State.Phase == RoundPhase.Declaring, $"The deal wins at once: {start.State.Outcome?.InstantWin}.");
@@ -63,10 +63,10 @@ internal static class TestRounds
     }
 
     /// <summary>The round of a deal, nobody declaring: the play started.</summary>
-    public static RoundState Playing(Deal deal) => Round.OpenPlay(Started(deal)).State;
+    public static SamLocRoundState Playing(Deal deal) => Round.OpenPlay(Started(deal)).State;
 
     /// <summary>A move as a client sends it: card codes for a play, <see cref="Pass"/>, <see cref="Declare"/> or <see cref="Decline"/>.</summary>
-    public static MoveResult Move(this RoundState state, int seat, string move) => move switch
+    public static MoveResult Move(this SamLocRoundState state, int seat, string move) => move switch
     {
         Pass => Round.Pass(state, seat),
         Declare => Round.Answer(state, seat, declare: true),
@@ -75,7 +75,7 @@ internal static class TestRounds
     };
 
     /// <summary>The state after these moves, each of which must be accepted.</summary>
-    public static RoundState After(this RoundState state, params (int Seat, string Move)[] moves)
+    public static SamLocRoundState After(this SamLocRoundState state, params (int Seat, string Move)[] moves)
     {
         foreach (var (seat, move) in moves)
         {
@@ -88,7 +88,7 @@ internal static class TestRounds
     }
 
     /// <summary>The play started on this state.</summary>
-    public static RoundState Opened(this RoundState state) => Round.OpenPlay(state).State;
+    public static SamLocRoundState Opened(this SamLocRoundState state) => Round.OpenPlay(state).State;
 
     private static IEnumerable<Card> Filler()
     {
@@ -118,7 +118,7 @@ internal static class RandomRounds
     /// Every play the rules take from the seat to act, found by offering every subset of its hand: deliberately dumb, so
     /// that it shares no shortcut with the rules.
     /// </summary>
-    public static List<CardSet> LegalPlays(RoundState state)
+    public static List<CardSet> LegalPlays(SamLocRoundState state)
     {
         var seat = state.TurnSeat ?? throw new InvalidOperationException("Nobody is to act.");
         var cards = state.HandOf(seat).ToArray();
@@ -138,7 +138,7 @@ internal static class RandomRounds
     }
 
     /// <summary>One move for the seat to act: the timeout move one time in ten, else a pass or any legal play.</summary>
-    public static Move Choose(RoundState state, Random random, out bool timedOut)
+    public static Move Choose(SamLocRoundState state, Random random, out bool timedOut)
     {
         timedOut = random.Next(10) == 0;
         if (timedOut)

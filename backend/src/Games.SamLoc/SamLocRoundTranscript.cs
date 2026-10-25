@@ -12,11 +12,11 @@ public readonly record struct RecordedMove(int Seat, Move Move, bool ByMachine);
 /// paid. The end of the asking is not a move: the play starts (<see cref="Round.OpenPlay"/>) right before the first play
 /// or pass, and who leads follows from the answers and the deal.
 /// <para>
-/// It holds every hand of the deal, as a <see cref="RoundState"/> does: while its round is played it stays where the
+/// It holds every hand of the deal, as a <see cref="SamLocRoundState"/> does: while its round is played it stays where the
 /// state stays, and it is written (<see cref="Encode"/>) only when the round is over and everything in it is public.
 /// </para>
 /// </summary>
-public sealed class RoundTranscript
+public sealed class SamLocRoundTranscript
 {
     /// <summary>
     /// The version of <see cref="Encode"/>'s bytes, stored beside them. The bytes of format 1:
@@ -45,13 +45,13 @@ public sealed class RoundTranscript
     private const int BitsPerByte = 8;
 
     /// <summary>A transcript of the deal alone: no move yet.</summary>
-    public RoundTranscript(Deal deal)
+    public SamLocRoundTranscript(Deal deal)
         : this(deal, [])
     {
     }
 
     /// <param name="moves">The moves in the order they were made, each by a seat of the deal.</param>
-    public RoundTranscript(Deal deal, ImmutableArray<RecordedMove> moves)
+    public SamLocRoundTranscript(Deal deal, ImmutableArray<RecordedMove> moves)
     {
         ArgumentNullException.ThrowIfNull(deal);
         if (moves.IsDefault)
@@ -79,7 +79,7 @@ public sealed class RoundTranscript
     }
 
     // For With: the deal and the moves so far were checked when their transcript was made.
-    private RoundTranscript(RoundTranscript before, RecordedMove added)
+    private SamLocRoundTranscript(SamLocRoundTranscript before, RecordedMove added)
     {
         Deal = before.Deal;
         Moves = before.Moves.Add(added);
@@ -91,7 +91,7 @@ public sealed class RoundTranscript
     public ImmutableArray<RecordedMove> Moves { get; }
 
     /// <summary>The transcript with one move more. This one is not changed.</summary>
-    public RoundTranscript With(int seat, Move move, bool byMachine)
+    public SamLocRoundTranscript With(int seat, Move move, bool byMachine)
     {
         var added = new RecordedMove(seat, move, byMachine);
         RequireWritable(Deal, added);
@@ -100,7 +100,7 @@ public sealed class RoundTranscript
             throw new InvalidOperationException($"A transcript holds {ushort.MaxValue} moves at the most.");
         }
 
-        return new RoundTranscript(this, added);
+        return new SamLocRoundTranscript(this, added);
     }
 
     /// <summary>The transcript as bytes of <see cref="Format"/>. The same transcript always gives the same bytes.</summary>
@@ -144,7 +144,7 @@ public sealed class RoundTranscript
     /// — another format, bytes cut short or left over, a card that is no card, a hand that is no hand, anything out of
     /// order — is a <see cref="FormatException"/> and nothing else. It does NOT judge the moves: <see cref="Replay"/> does.
     /// </summary>
-    public static RoundTranscript Decode(short format, ReadOnlySpan<byte> bytes)
+    public static SamLocRoundTranscript Decode(short format, ReadOnlySpan<byte> bytes)
     {
         if (format != Format)
         {
@@ -210,7 +210,13 @@ public sealed class RoundTranscript
                 <= Deal.HandSize => Move.Play(ReadCards(bytes, ref at, kind)),
                 _ => throw new FormatException($"A move of kind {kind}."),
             };
-            moves.Add(new RecordedMove(seat, move, (head & MachineBit) != 0));
+            var byMachine = (head & MachineBit) != 0;
+            if (byMachine && move.IsAnswer)
+            {
+                throw new FormatException("An answer to \"Báo Sâm?\" marked as the machine's: the machine never answers.");
+            }
+
+            moves.Add(new RecordedMove(seat, move, byMachine));
         }
 
         if (at != bytes.Length)
@@ -218,7 +224,7 @@ public sealed class RoundTranscript
             throw new FormatException($"{bytes.Length - at} byte(s) after the last move of a transcript.");
         }
 
-        return new RoundTranscript(new Deal(hands, first), moves.MoveToImmutable());
+        return new SamLocRoundTranscript(new Deal(hands, first), moves.MoveToImmutable());
     }
 
     /// <summary>
@@ -230,7 +236,7 @@ public sealed class RoundTranscript
     /// The transcript is not a round under the rules: a move the rules refuse (the message names its place in the
     /// transcript, its seat and the refusal), or a move marked as the machine's that is not the move the machine makes.
     /// </exception>
-    public RoundState Replay()
+    public SamLocRoundState Replay()
     {
         var state = Round.Start(Deal).State;
         for (var i = 0; i < Moves.Length; i++)
