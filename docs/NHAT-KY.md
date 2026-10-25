@@ -26,6 +26,12 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** build backend 0 lỗi/0 cảnh báo; web `tsc --noEmit` (strict + noUnusedLocals) + vite 0 lỗi; `AutoLoseTests` **9/9
   xanh** (bên nhẹ thắng, cửa trống thắng ở 0, hoà→Tài, cộng dồn theo cửa, RollOn loại vòng sai bên + từ chối side lạ). Đột
   biến bao: RollOn sai bên / control lỗi phải giữ RNG.
+- **Deploy `7e0437a` (lab, không staging/CI) — verify bằng hiện vật trên DB thật:** migrator exit 0 + migration ghi nhận;
+  `game.result_control` tồn tại; `platform_app` có SELECT; `backoffice_app` có INSERT(game_id,auto_lose,updated_by) +
+  UPDATE(auto_lose,updated_by,updated_at) (KHÔNG có `updated_at` trong INSERT — đúng); `auto_lose` Tài Xỉu mặc định tắt (0
+  dòng); game-probe PASS (7 game chạy, Tài Xỉu #100 tiến). 🔴 **Gotcha chốt kiểm nói dối:** `has_table_privilege(role,tbl,
+  'INSERT')` trả **false** cho grant CẤP CỘT (như V037/V044) — phải dùng `has_column_privilege(role,tbl,col,'INSERT')`
+  hoặc `information_schema.column_privileges`. (Thêm vào danh mục "phép kiểm đã nói dối" — CLAUDE.md §4.)
 - **Còn nợ:** test tích hợp close-time trên **PostgreSQL thật** (chạy CI/VPS — Windows cục bộ không có PG) — nên thêm trước
   khi dựa nhiều. Bước sau: Bầu Cua (`argmax HouseNet`) → Sicbo + Xóc Đĩa (ghi đè lúc chốt + **kiểm MD5 lệch không vỡ client**
   + bonus Sicbo) → nút nổ hũ.
