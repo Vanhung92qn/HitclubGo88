@@ -22,6 +22,18 @@ Mục mới nhất ở trên cùng.
 - **Công cụ máy viết code:** `k6` 2.2.0 (winget), `websocat` 1.14.1 (`~/tools/websocat/`, release chính thức). Bỏ `usql` (trùng
   `docker exec … psql` qua SSH). Postgres MCP **chưa** cắm: DB không có vai trò chỉ-đọc, cắm bằng `platform_owner` sẽ cho agent ghi
   thẳng sổ cái (phá "một cửa", CLAUDE.md §3.9) ⇒ cần migration vai trò `SELECT`-only, trình kế hoạch riêng.
+- **Kết quả (bằng hiện vật):** build client 1.608 s (21.513 tệp, 1,6 GB; builder log có 2 lỗi, đều là atlas
+  `cc30-xi-hoang-gia-3966/…/cards.plist` — game cc30 không phục vụ). Phát hành client `6bb84afdeadcbba9` (`current None → …`,
+  dòng owner's word trong `without-staging.log`). `tools/vps.sh deploy --without-staging --without-ci` ở `b2c307a`: ~2 phút, mọi
+  dịch vụ healthy, migrator exit 0, gamehost blue, **game-probe PASS 7/7**, tự kiểm `https://varder4.online/health/version` qua TLS
+  khớp revision `d8a50152`. Tạo admin `admin` (TOTP) + `admingame`, `admingame2..4` (id 1–4, 1 tỷ mỗi tài khoản qua sổ cái,
+  `--owner-account`; mật khẩu chỉ ở tệp cục bộ ngoài repo). Đám đông như production cũ: `create-crowd 15000` (= `Crowd__Reserve`),
+  `create-crowd-pools 100 1000000000`, `peak_bettors 2500`, `peak_stake 750000000`, `big_entries_peak 3`, `enabled true`. Mở 6 game
+  đóng theo migration (1, 9, 12, 14, 16, 407); slot bàn bài 1 serving. `reconcile` sạch (34 tài khoản / 34 giao dịch / 68 bút toán).
+  Chrome thật: tải tới sảnh, 250 yêu cầu chỉ tới `varder4.online`, 0 lỗi console, 0 vi phạm CSP. Đăng nhập thật `/id` cho
+  `admingame`: status 0 + đủ bốn token; sai mật khẩu ⇒ status 1; sau logout refresh token ⇒ **401** (phiên thật sự bị thu hồi).
+- **Cạm bẫy nhỏ:** `python -I` bỏ qua `PYTHONIOENCODING` (cờ `-I` gồm `-E`) ⇒ in tiếng Việt ra console cp1252 vỡ — dùng
+  `sys.stdout.reconfigure(encoding="utf-8")`. Watcher build chết theo phiên agent ⇒ chạy `build-web.ps1` tách rời (`Start-Process`).
 
 ## 2026-10-22 — Hũ Xóc Đĩa Tứ Linh vào main (server-39) — theo lệnh chủ dự án, cùng đợt với Bầu Cua
 
