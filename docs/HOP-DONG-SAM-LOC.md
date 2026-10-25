@@ -5,13 +5,14 @@ bài** (`docs/THIET-KE-P6.md` §5.1); tệp này chỉ ghi phần **riêng của
 rời phòng, gắn socket–ghế, `200` / `203` / `5`, nối lại, chat và "Báo quây" — là của khung, như `docs/HOP-DONG-TIEN-LEN.md`
 §1–§3, §5, §7, §11 đã viết; ở đây chỉ dẫn dòng client Sâm cho những chỗ đó và ghi chỗ nào Sâm khác.
 
-**Trạng thái:** hợp đồng trên giấy. Đã có **luật thuần** (`backend/src/Games.SamLoc`, 150 bài + 10.000 ván ngẫu nhiên). **Chưa
-có** khung dây (`Platform.Protocol/SamLoc`), lớp cắm vào bàn (`Platform.GameHost/Games/SamLoc`), migration V051: chúng chờ gói
+**Trạng thái:** hợp đồng + **phép thử client thật** (§10: sáu probe, hai bộ mã, 12/12 lượt đúng như ghi — 2026-10-26). Đã có
+**luật thuần** (`backend/src/Games.SamLoc`) và máy đối chứng `tools/sam-diff`. **Chưa có** khung dây (`Platform.Protocol/SamLoc`), lớp cắm vào bàn (`Platform.GameHost/Games/SamLoc`), migration V051: chúng chờ gói
 khung `p6-framework` của lead (điểm cắm ô game cho `202` — §3.1). Mỗi "server phải …" dưới đây là nghĩa vụ của các bước đó.
 
 **Nguồn:** mã client ở `Client/assets/`, người lập tự mở ngày 2026-10-26. Ký hiệu:
 - **[TỰ ĐỊNH NGHĨA]** — giá trị client không đọc; server này tự chọn và sẽ ghim bằng khung vàng.
-- **[SUY LUẬN]** — suy từ mã, chưa thấy chạy. Mỗi chỗ như vậy có tên phép thử ở §10 (client thật + server giả).
+- **[SUY LUẬN]** — suy từ mã, chưa thấy chạy. **(Pn)** — hành vi **đã thấy chạy** ở phép thử Pn (§10): client thật (bản build
+  `Client/build/web-mobile`), server giả `e2e/stub/sam-world.mjs`, cả hai bộ mã.
 - **[GO88]** — đối chứng với `_ke-thua/tai-lieu-cu/GO88-SAMLOC-HOP-DONG.md`: bắt gói của client **Go88** (khác client của ta),
   chỉ dùng làm đối chứng, không làm nguồn.
 
@@ -87,7 +88,7 @@ chờ:       [5,{"cmd":202,"b":1000,"gS":1,"rmT":0,"aid":1,"Mu":5,"hpwd":false,"
   [TỰ ĐỊNH NGHĨA; GO88 đo `tfbs=10000` 6/6 lần].
 - `gS` [TỰ ĐỊNH NGHĨA trên nền client]: **1** bàn chờ / đang hiện kết quả; **3** đang hỏi "Báo Sâm?"; **4** đang đánh. Dạng nối lại
   của ghế được chia do game dựng nên mang đúng 3 hoặc 4. Dạng ngồi xem do khung dựng mang `3` suốt ván: với người ngồi xem
-  `setBaoSamState` không làm gì (không dòng nào có `icbs`, và họ không ở `PLAYING`) [SUY LUẬN — phép thử P3].
+  `setBaoSamState` không làm gì (không dòng nào có `icbs`, và họ không ở `PLAYING`) (P3-f).
 - `tfeg`: **5.000** như Tiến Lên (quyết định L6 của lead cho khung). [GO88 đo 2.000 — chỉ để đối chứng.]
 
 ### 3.2 Dòng `ps[i]` — phần khác Tiến Lên
@@ -171,7 +172,9 @@ khác vẫn nhận (nút của họ còn hiện tới `703`).
   thì rút ngẫu nhiên (chủ dự án, S10) — `Games.SamLoc.Deal.FirstSeat`.
 - 🔴 **Không gửi trước khi hoạt cảnh chia bài của client xong.** Lá thứ mười hạ xuống ⇒ `finishPhatBai` **bật lại** hai nút Sâm
   và thanh `tfbs` nếu client đang `PLAYING` (SFS:1340-1356) — một `703` tới sớm hơn để lại nút Sâm giữa lúc đánh. Server giữ cửa
-  sổ hỏi ít nhất bằng hoạt cảnh chia (§7) dù mọi ghế đã trả lời. [SUY LUẬN — phép thử P1.] [GO88 §7.2 gặp đúng loại lỗi này.]
+  sổ hỏi ít nhất bằng hoạt cảnh chia (§7) dù mọi ghế đã trả lời. **(P1-b)**: `703` gửi 0,4 s sau `700` ⇒ khi lá thứ mười hạ
+  (1,42 s) hai nút Sâm và thanh bật lại **đè lên ĐÁNH BÀI**, và **còn nguyên sau kết quả, sang lúc chờ ván sau** — client chỉ tắt
+  chúng ở `nextTurn`, `baoSamResponse`, khi bấm, và `initUI`. [GO88 §7.2 gặp đúng loại lỗi này.]
 - Hết hỏi khi: có người báo, **hoặc** mọi ghế đã trả lời, **hoặc** hết giờ (ghế im lặng = không báo) — và không sớm hơn hoạt
   cảnh chia. Máy không bao giờ báo Sâm thay ai.
 
@@ -264,12 +267,12 @@ ván có đánh:  [5,{"cmd":701,"fP":{"uid":"1002","dCs":[44],"m":512000,"mX":98
 
 | Hằng | Giá trị | Nguồn / lý do |
 |---|---|---|
-| Hoạt cảnh chia | ~1,7–2,1 s cho 10 lá (lá cuối khởi hành 0,2 + 0,08 × 9 s rồi bay) — server tính **2,5 s** như Tiến Lên | SFS:1304-1311 [SUY LUẬN — đo ở P1] |
-| Thanh báo Sâm | `tfbs` = 10 s ⇒ client chạy thanh `round(tfbs)` nhịp × 0,8 s + 0,8 s ≈ **8,8 s** sau hoạt cảnh | SFS:1347-1354 |
+| Hoạt cảnh chia | **1,42 s** từ `700` tới lúc lá thứ mười hạ và nút Sâm hiện (P1-a, máy này, hai bộ mã) — server tính **2,5 s** như Tiến Lên | SFS:1304-1311; P1 |
+| Thanh báo Sâm | `tfbs` = 10 s ⇒ client chạy thanh `round(tfbs)` nhịp × 0,8 s + 0,8 s: cạn sau **8,78–8,79 s** (P1-a); cạn rồi client không làm gì, không gửi gì | SFS:1347-1354; P1 |
 | Cửa sổ hỏi của server | hết sớm nhất khi hoạt cảnh chia xong; muộn nhất hoạt cảnh + thanh + biên (số chốt ở bước cắm game, sau phép thử P1) | §5.4 |
 | Lượt | thanh **20 s** là hằng trong mã (không lấy từ khung); server: 20 s + 1 s biên rồi máy đánh hộ | SFS:1379, 1389 |
 | Nối lại | `rmT / 1000`, chặn trên 20 | SFS:975-976 |
-| `tfeg` | 5 s; ăn trắng hiện thêm 2 s sau hoạt cảnh chia | SFS:688-690, 1099 |
+| `tfeg` | 5 s: từ `701` tới lúc client về chờ **5,36–5,40 s**; ăn trắng (hoạt cảnh chia + `tfeg` + 2 s) **8,80–8,81 s** (P4) | SFS:688-690, 1099; P4 |
 
 Máy đánh hộ (ghế hết giờ): đi đầu ⇒ lá thấp nhất; theo ⇒ bỏ lượt — **trừ** khi ghế kế còn một lá trong ván không ai báo: đi
 đầu thì lá cao nhất, theo một lá lẻ mà có lá lớn hơn thì đánh lá cao nhất — để máy không bao giờ gây lỗi "người giữ cửa" thay
@@ -321,18 +324,21 @@ ngoài X1, X2 là lỗi.
 
 ---
 
-## 10. Phép thử client cần chạy (client thật + server giả — `e2e/stub`)
+## 10. Phép thử client (client thật + server giả)
 
-| # | Điều cần thấy | Vì sao |
+`node e2e/sam-probes/run.mjs [P1 …] [--codec msgpack|json|both]` — bản build thật của client trong Chromium (Playwright), server
+giả `e2e/stub/sam-world.mjs` (kế thừa thế giới của Tiến Lên, không sửa nó), bấm thật vào nút. **Chạy 2026-10-26: 12/12 lượt (sáu
+probe × hai bộ mã) AS RECORDED**, 36 hành vi mỗi bộ mã. Đột biến của chính các probe (stub sai có chủ ý) đều bị bắt: `tP.ib:false`
+khi không ai báo ⇒ P5 CHANGED (client hiện "Báo Sâm"); chia 9 lá ⇒ P1 CHANGED (nút Sâm không bao giờ hiện).
+
+| # | Đã thấy | Hệ quả cho server |
 |---|---|---|
-| P1 | thời điểm lá thứ mười hạ (đo), và `703` mở ván gửi **trước** lúc đó thì nút Sâm có hiện lại giữa lúc đánh không | chốt hoạt cảnh chia và chặn dưới của cửa sổ hỏi (§5.4, §7) |
-| P2 | `202` thiếu `tfbs` ⇒ thanh báo Sâm ra sao | lý do đòi điểm cắm ô game của khung (§3.1) |
-| P3 | nối lại ở `gS 3` (chưa trả lời / đã "Không Sâm") và `gS 4` (có `ib`, có `pS 2`); người ngồi xem với `gS 3` suốt ván | §3 |
-| P4 | `701` đủ mọi `lt`, `wcr`, `fP` của người chặn còn chín lá, ăn trắng (hoạt cảnh chia rồi kết quả) | §5.6 |
-| P5 | `702`, `703` có `ib`, `703` có `mX` (hiệu ứng ±) | §5.2–5.5 |
-| P6 | bàn 5 ghế: vị trí từng `sit` theo mọi `mySit`, chiều đánh | §2 |
-
----
+| P1 | 10 lá hạ sau 1,42 s ⇒ nút Sâm + thanh; thanh cạn sau 8,8 s, client không tự làm gì; "Không Sâm" gửi `704 {ib:false}` và ẩn nút ngay, "Báo Sâm" gửi `{ib:true}`; `702` của mình ⇒ "Huỷ Sâm"; `703` mở ván ⇒ tắt thanh, đồng hồ người đi đầu; `703 {ib:true}` cho mình ⇒ "Báo Sâm", ĐÁNH BÀI, không BỎ LƯỢT. `703` tới **trước** lá thứ mười ⇒ nút Sâm bật lại giữa ván và sót sang ván sau | cửa sổ hỏi không bao giờ đóng sớm hơn hoạt cảnh chia (§5.4) |
+| P2 | `202` thiếu `tfbs` ⇒ `_thoiGianBaoSam` = NaN, thanh hiện NaN và không chạy (nút vẫn hiện) | cần điểm cắm ô game của khung cho `202` (§3.1) |
+| P3 | nối lại ở `gS 3`: bài, nút Sâm, thanh chạy tiếp từ `rmT`; `icbs` ⇒ "Huỷ Sâm", nút mình tắt; `gS 4` + `ib` ⇒ "Báo Sâm" ở người báo, đồng hồ `pS 3`; người ngồi xem (`gS 3` không `re`) ⇒ không nút, không thanh; **`gS 3` gửi giữa lúc đánh ⇒ nút Sâm + thanh bật lại đè ĐÁNH BÀI** | nối lại lúc đánh phải là `gS 4`; `rmT` lúc hỏi = phần còn lại của thanh |
+| P4 | đủ `lt` 1–6 hiện đúng chữ ở đúng ghế theo dấu `mX`; người chặn là `fP` (nước của nó được vẽ rồi là dòng kết quả đầu); `701` không `fP` ⇒ client tự chia rồi hiện "Tứ Quý 2" (`wcr 2`) | §5.6 đúng như viết |
+| P5 | `702` của ghế khác ⇒ "Huỷ Sâm" ở ghế đó, nút mình còn; `703` mở ván không `ib` ⇒ không chữ "Báo Sâm"; `fP.mX` 10.000 ⇒ +10.000 ở người chém, −10.000 ở người đánh lá 2; bàn 2 người một lần bỏ lượt ⇒ client tự xoá bàn | §5.2–5.5 đúng như viết |
+| P6 | bàn 5: `mySit` 4 ⇒ ghế 0 phải (`opponent-003`), 1 trên-phải (`004`), 2 trên-trái (`001`), 3 trái (`002`) — ngược chiều kim đồng hồ; chia 5 ghế ⇒ mỗi ghế khác 10 lưng bài | §2 đúng như viết |
 
 ## 11. Khác với bản bắt gói Go88 (`_ke-thua/tai-lieu-cu/GO88-SAMLOC-HOP-DONG.md`)
 
