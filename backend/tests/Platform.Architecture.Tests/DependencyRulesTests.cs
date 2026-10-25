@@ -24,6 +24,7 @@ public sealed class DependencyRulesTests
         "src/Games.Sicbo/Games.Sicbo.csproj",
         "src/Games.BauCua/Games.BauCua.csproj",
         "src/Games.XocDia/Games.XocDia.csproj",
+        "src/Games.MauBinh/Games.MauBinh.csproj",
     ];
 
     [Fact]

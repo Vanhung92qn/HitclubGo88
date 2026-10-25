@@ -398,5 +398,10 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | chip lúc chia / chip sau ván (của một ghế) | `DealRequest.Chips` / `chips_after` (`SeatPayout.Chips`) | | ghế thiếu chip ở bàn chờ (giữ chỗ chờ nạp) | short seat (`ShortSince`, `ShortSeatKept`) |
 | điều kiện vào bàn (số dư tối thiểu, phiếu vào bàn có mMBI/MMBI) | `TableEntry` (`ToSit`, `Ticket`) | | danh sách bàn `300` từng bàn một (game mua chip) / một bàn mở trong danh sách | `TableListing.EveryTable` / `TableCount` (`ReadTablesAsync`) |
 | đặt phòng (`315`) / trả chỗ đặt (`316`) / chỗ đã đặt | `BookAsync` (`RoomBookRequest`, `RoomBooking`) / `Unbook` / `Booking` (`TablePolicy.Booking`, `BookingGrace`) | | đối soát ví bàn: ví bàn được giải thích (R1) / lần ngồi trả đủ chip (R3) / chỉ bàn bài động vào ví bàn / giao dịch lần ngồi là tiền của chính người ngồi | `CardStackIsExplained` / `CardSittingPaysBackItsChips` (`CardStackStrandedAfter`) / `CardStackMovesOnlyAtTheTables` / `CardSittingMovesItsPlayersOwnChips` |
+| Mậu Binh (gid 4) / chi (một hàng bài) / vị trí chi: "Chi 1" (5 lá mạnh nhất, `cs[0..4]`) · "Chi 2" · "Chi 3" (3 lá) | `MauBinh` / `Row` / `RowPosition` (`Back` · `Middle` · `Front`) | | điểm chi của client (`getMark`) / loại chi | `RowMark` / `RowKind` |
+| mậu thầu / thú / thùng / cù lũ / thùng phá sảnh | `HighCard` / `TwoPair` / `Flush` / `FullHouse` / `StraightFlush` | | thưởng chi (số chi một chi thắng) / so chi giữa hai người | `RowMark.Multiplier` / `RowContest` |
+| cách xếp 13 lá (thứ tự dây) / tự xếp lúc hết giờ | `Arrangement` / `AutoArrange` | | xếp xong (`603`) / xếp lại (`604`) / báo binh (`605`) | `Submit` / `Rearrange` / `Declare` |
+| Mậu Binh (ăn trắng, mã `rr`) / binh lủng | `Natural` (`NaturalKind`) / `Fouled` | | sập hầm / sập làng / so binh (`rp`) | `Scoop` / `ScoopAll` / `Showdown` |
+| bản chép nguyên văn luật của client (kể cả lỗi gốc) | `ClientRules` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
