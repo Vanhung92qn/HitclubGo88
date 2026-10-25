@@ -3,22 +3,22 @@ import type { ReactNode } from 'react'
 import * as api from './api'
 import './baucua.css'
 
-// eid 0..5 (Games.BauCua/Gate.cs) with the owner's prepared icons (served from /public/baucua/*).
-const ANIMALS: ReadonlyArray<{ name: string; locthu: string; thuong: string }> = [
-  { name: 'Nai', locthu: 'icon_nai', thuong: 'sb_deer' },
-  { name: 'Bầu', locthu: 'icon_bau', thuong: 'sb_gourd' },
-  { name: 'Gà', locthu: 'icon_ga', thuong: 'sb_rooster' },
-  { name: 'Cá', locthu: 'icon_ca', thuong: 'sb_fish' },
-  { name: 'Cua', locthu: 'icon_cua', thuong: 'sb_crab' },
-  { name: 'Tôm', locthu: 'icon_tom', thuong: 'sb_lobster' },
+// eid 0..5 (Games.BauCua/Gate.cs) with the owner's prepared icons (served from /public/baucua/{locthu,thuong}/).
+// Both variants share the icon_* file names; only the folder (artwork) differs.
+const ANIMALS: ReadonlyArray<{ name: string; file: string }> = [
+  { name: 'Nai', file: 'icon_nai' },
+  { name: 'Bầu', file: 'icon_bau' },
+  { name: 'Gà', file: 'icon_ga' },
+  { name: 'Cá', file: 'icon_ca' },
+  { name: 'Cua', file: 'icon_cua' },
+  { name: 'Tôm', file: 'icon_tom' },
 ]
 const GAMES: Record<number, string> = { 12: 'Bầu Cua thường', 16: 'Bầu Cua Lộc Thú' }
 const GIDS = [16, 12]
 const POLL_MS = 2000
 
 function iconUrl(gid: number, eid: number): string {
-  const a = ANIMALS[eid]
-  return gid === 16 ? `/baucua/locthu/${a.locthu}.png` : `/baucua/thuong/${a.thuong}.png`
+  return `/baucua/${gid === 16 ? 'locthu' : 'thuong'}/${ANIMALS[eid].file}.png`
 }
 function fmt(n: number): string {
   return n.toLocaleString('vi-VN')
