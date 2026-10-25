@@ -38,6 +38,7 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `VAN-HANH.md` | Sổ tay vận hành: VPS, deploy, test, bot, hũ |
 | `VA-CLIENT.md` | Nhật ký vá client (sửa ở nguồn `Client/`, build lại) |
 | `HOP-DONG-*.md` (×10) | **Hợp đồng giao thức client**: TONG-QUAN (bản đồ), DANG-NHAP, DUAL, PHONG-NHA, TAI-KHOAN-SANH, TAI-XIU, SICBO, BAU-CUA, XOC-DIA, TIEN-LEN |
+| `HOP-DONG-PHOM.md` | Hợp đồng client **Phỏm** (gid 8) + luật chủ dự án chốt 2026-10-26 — luật thuần `Games.Phom` đã có; chưa cắm host (chờ gói `p6-framework`) |
 | `THIET-KE-BAU-CUA / -SICBO / -XOC-DIA.md` | Thiết kế 3 game nhà cái đang chạy |
 | `THIET-KE-BOT-CHUNG.md` | **Nguồn sự thật về bot** (v3: bot ví chỉ game bài; Tài Xỉu/ghế toàn ảo) |
 | `THIET-KE-HU.md` | Khung hũ chung (Mô hình A — hũ ảo, admin set nổ) |

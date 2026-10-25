@@ -78,6 +78,50 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
 - **Cạm bẫy:** (1) `smallint+smallint` PG trả int2 ⇒ `ScalarAsync<int>` ném InvalidCast (test — cast `::int`). (2) phải khóa
   ván FOR UPDATE rồi ghi coins trong MỘT update 1→2 (trigger cấm đổi coins ở 2→2). (3) migration V090–092 dùng dải Ba Cây
   (đã hoãn) để không đụng nhánh game V050–089. (4) hũ chỉ Tứ Linh phòng 0.
+## 2026-10-26 — Phỏm (gid 8), bước 0–1: hợp đồng dây + luật thuần `Games.Phom` + e2e stub (nhánh `game/phom` — CHƯA gộp, chưa cắm host)
+
+- **Chủ dự án duyệt plan (2026-10-26):** bắt đầu ván = `OwnerStarts` như Tiến Lên (client Phỏm gửi `cmd 5` cả cho BẮT ĐẦU vì
+  `_autoReady = gameID !== Phom`, BBG:272; server KHÔNG gửi `204` — client của chủ bàn sẽ tự bắt đầu, PMM:192-197). "`Mu` tuỳ chọn" để
+  lead làm trong gói `p6-framework`. Luật "theo đề xuất" (ù đền, định nghĩa ù khan; Xào Khan giữ cờ, không gửi). **Không chuyển bài**
+  (chủ dự án chọn qua câu hỏi riêng: plan chưa có đề xuất cho câu đó). Đầy đủ: `docs/HOP-DONG-PHOM.md` §8.
+- **Giao thức lấy từ nguồn** (`docs/HOP-DONG-PHOM.md`, mọi ô có `tệp:dòng`): gid 8 (`AloneConfig.ts:27`); lệnh 850–858
+  (`AlonePhomMessageCode.ts:16-24`); thân lệnh lên (`857 {cs: một số}`, `854`/`856 {cs:[…]}` phẳng); hình từng khung xuống; `fT` 0…13;
+  mã lỗi 400–406; `pS` suy từ cách dùng (client mượn enum của Poker). Client không có bảng luật Phỏm (nút luật mở URL ngoài).
+- **Luật thuần** `backend/src/Games.Phom/` (chỉ `Platform.Core`, không I/O / đồng hồ / RNG tự tạo): `Card` (mã như TLMN, A thấp),
+  `CardSet`, `Meld` + `Melds` (xếp ít điểm / ít lá, chia phỏm chính xác, gửi có quay lui, cạ), `Deal` (9 lá, 10 cho người đi đầu, nọc
+  `4n − 1`, người thắng ván trước đi đầu), `Round` (máy trạng thái toàn phần, `TimeoutMove`, `ViewOf`), `RoundView`, `Settlement`,
+  `RoundTranscript` (định dạng 1, phát lại được). Tiền giữ `MaximumLoss = 11 × (n − 1) × mức cược` (ăn 1+1+4 bởi mỗi ghế khác + đền 5(n−1)).
+- **Kiểm:** `Games.Phom.Tests` **56/56** (≈8 s): `RoundPropertyTests` **10.000 ván** có hạt giống (3.000 / 3.000 / 4.000 ván 2/3/4 người;
+  sau MỖI nước: đủ 52 lá mỗi lá một chỗ, lá ăn vẫn hạ được, chiếu ≤ 4, đầu lượt luôn còn lá bốc; cuối ván: chơi hết thì nọc hết và mọi
+  chiếu đủ 4, xếp hạng đúng luật, sổ cân `Σ ròng + phế = 0`, không ghế nào nợ quá tiền giữ, biên bản đọc lại và phát lại ra đúng kết cục;
+  bộ đếm đòi đã thấy đủ 17 loại tình huống — trong lần chạy: ù đền 7, ù khan 37, ăn chốt 2.625, móm, máy hạ/gửi). Kịch bản tay từng luật
+  (`RoundTests`), chạm trần tiền giữ đúng 11 ở bàn 2 người (`MaximumLossTests`), đối chiếu VÉT CẠN phép xếp bài trên 5.000 bàn tay
+  (`MeldsTests`), tiền (`SettlementTests`), biên bản, góc nhìn. e2e `node --test`: **17/17**.
+- **Đột biến: 12/12 ĐỎ, khôi phục từng byte** (`git status` sạch sau mỗi phép): phế trên tiền ăn; cây chốt giá 1; tiền giữ thiếu 1 cược;
+  2 cây đã đền; sảnh vòng qua K; hai lá ăn chung phỏm; đánh được lá mà lá ăn cần; lượt hạ sớm một lá; góc nhìn lộ tay ghế khác; ghế bị ăn
+  không được chơi liền lượt; ù dư 2 lá; móm trả 3. Lần đầu **2 phép sống sót** ("2 cây đã đền", "ù dư 2 lá") ⇒ thêm hai test, chạy lại: đỏ.
+- **e2e stub:** `e2e/phom-rules.mjs` (đọc luật độc lập, cùng số tiền với test C#), `e2e/phom-frames.mjs` (bộ đọc khung theo hợp đồng: từ chối
+  `204`, `cmc`, `fT` 13, lá đánh dạng mảng…), `e2e/phom-flow.mjs` (khung luồng Playwright: thoát 2 tới khi có host).
+- **Tệp dùng chung — chỉ THÊM dòng Phỏm:** `Platform.slnx` (2 dòng), `DependencyRulesTests.GameRuleProjects`, `GameRulesPurityTests` (mốc
+  "đã thấy tệp"), bảng thuật ngữ `CLAUDE.md` (5 dòng), `docs/README.md` (1 dòng).
+- 🔴 **HANDOFF: cần lead gộp** — `Platform.Architecture.Tests.TienLenPlugInTests.Every_hand_of_a_round_is_named_in_the_rules_and_in_the_rounds_own_file_and_nowhere_else`
+  **ĐỎ trên nhánh này** (30/31 bài kiến trúc xanh): nó quét tên trần `\bRoundState\b|\bRoundTranscript\b` trên MỌI tệp `src/` ngoài
+  `Games.TienLen/`, nên bắt nhầm luật thuần của Phỏm (và sẽ bắt Mậu Binh). Tên đúng bảng thuật ngữ ⇒ không đổi tên. Đề xuất sửa một dòng:
+  thay `!file.Key.StartsWith(Rules, …)` bằng `!file.Key.StartsWith("backend/src/Games.", …)` (luật thuần nào cũng chỉ tham chiếu
+  `Platform.Core` — `DependencyRulesTests` — nên không thể gọi tên trạng thái của Tiến Lên). Khi lớp game Phỏm vào `Platform.GameHost/Games/Phom/`,
+  bài đó và `A_frame_for_one_seat_takes_its_cards_from_that_seats_view_…` (đếm mọi `SeatFrame` / `TableFrame` của `src/`) phải giới hạn
+  theo thư mục Tiến Lên hoặc tham số hoá theo game. Theo chỉ thị, tôi KHÔNG sửa dòng của Tiến Lên.
+- **Việc của lead (gói `p6-framework`):** `313` của Phỏm không có `Mu` (GPM:161-173) mà `TableTileCommand.cs:95` đòi `Mu`; ô `300` của
+  Phỏm lọc dòng theo `maxUser == 0` (TLV:285-292, 414-441) nên số người luôn hiện 0 — lead quyết có gửi `Mu: 0` không.
+- **Chưa làm (bước sau, khi có tag `p6-framework`: rebase rồi cắm):** `Platform.Protocol/Phom/` (khung + khung vàng hai bộ mã),
+  `Platform.GameHost/Games/Phom/` (`ITableGame`/`ITableRound`; `AllExcept` cho `852`/`853`/`854`, `ssc` riêng ghế tới lượt ở `851`),
+  migration **V070** (`game.card_game (8)` + công tắc gid 8 ĐÓNG, mốc từ `20261027030000`) + 4 mảng `LiveMigrationTests`, đăng ký host, danh
+  sách game admin, test đường tiền trên PostgreSQL thật (`C:\pg-test` do lead cài), e2e client thật.
+- **Cạm bẫy:** (1) Hai test đầu tiên sai ở chính kỳ vọng tay (hàng 2♥…7♥ là sáu lá, không phải năm; bàn tay "ít lá ≠ ít điểm" tôi dựng
+  lại xếp kín được) — dò máy 200.000 bàn tay ngẫu nhiên không thấy ca nào hai phép xếp lệch nhau về số lá, nên thay ví dụ bằng đối chiếu vét
+  cạn. (2) Trong ván 2 người, lượt hạ của người đi đầu tới TRƯỚC người kia ⇒ kịch bản "gửi vào phỏm của người khác" phải cho người kia đi đầu.
+  (3) Không chuyển bài ⇒ ghế bị ăn có thêm lượt và ván kết khi MỌI chiếu đủ 4 lá; đã chứng minh (và test đòi) nọc `4n − 1` vừa đủ.
+  (4) `ImmutableArray` trong record không so bằng giá trị — test so phần tử. (5) Máy này chưa có `C:\pg-test`, Docker không chạy.
 
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 

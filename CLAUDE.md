@@ -393,5 +393,10 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | lịch sử chơi (popup hồ sơ: mọi ván mọi game — KHÁC popup lịch sử cược trong từng game) / một dòng (một ván) | `GameHistory` / `HistoryLine` | | thời gian lưu lịch sử (0/2/15/60 phút) / xoá lịch sử | keep time (`KeepMinutes`, `history_keep_minutes`) / `HideAll` (`history_hidden_before`) |
 | cách bắt đầu ván: chủ bàn bắt đầu / sẵn sàng rồi đếm ngược (họ `BaseBettingGame`) | `StartPolicy.OwnerStarts` / `StartPolicy.ReadyThenCountdown` | | mời sẵn sàng (204) / đếm ngược tới ván (`START_BETTING {T}`: 607, 708) / chủ bàn chia ngay (698) | `ReadyInvite` / `Countdown` / `StartNow` |
 | danh sách bàn `300`: dòng theo bể có người / một dòng mỗi mức cược | `TableListing.PoolsWithPlayers` / `TableListing.EveryStake` | | lời kể cho các ghế KHÔNG được chia (người xem) | `Narration.Undealt` |
+| Phỏm / Tá Lả (gid 8) / phỏm (bộ bài hạ được) | `Phom` / `Meld` (`MeldKind`) | | bộ ba–bốn cùng mặt / sảnh cùng chất (Phỏm — KHÁC `Straight` của TLMN) | `MeldKind.Set` / `MeldKind.Run` |
+| bài rác (lá ngoài phỏm) / cách xếp bài (ít điểm nhất / ít lá dư nhất) | `Deadwood` / `Arrangement` (`Melds.Best` / `Melds.Tightest`) | | nọc (bài để bốc) / chiếu (lá đã đánh còn trên bàn) | `Stock` (`Deal.StockSize`) / `Discards` |
+| bốc / ăn / hạ / gửi / đánh / báo ù (Phỏm) | `Draw` / `Eat` / `Lay` / `Send` / `Discard` / `Declare` (`MoveKind`) | | lượt hạ (lượt bắt đầu với 3 lá trên chiếu) / cây chốt (ăn trong lượt hạ) | `LayingTurn` (`IsLayingTurn`) / final eat (`Eat.IsFinal`) |
+| phỏm trên bàn (số `meid`) / một lá gửi | `LaidMeld` / `SentCard` | | cạ (đôi, hoặc hai lá cùng chất cách 1–2) / ù khan | partial meld (`Melds.HasPartialMeld`) / `DryWin` |
+| ù / ù tròn / ù đền / đền làng (một ghế trả thay cả bàn) | `Win` / `FullWin` / `CoveredWin` / `CoversTable` (`CoveringSeat`) | | móm / Nhất · Nhì · Ba · Bét / Xào Khan (chưa định nghĩa, không gửi) | `NoMeld` / `First` · `Second` · `Third` · `Last` / `ResultPlace.Undecided` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
