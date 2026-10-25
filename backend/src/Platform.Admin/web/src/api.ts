@@ -230,22 +230,23 @@ export async function getGameTable(id: number): Promise<Result<GameTable>> {
   return res.ok ? { ok: true, value: (await res.json()) as GameTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Auto thua (auto-lose, standing per game): a page of its own, apart from chỉnh cầu. true = on. The server forces each
-// close onto the least-money result while sign-up is closed; the toggle may be set any time but has no effect until then.
-export async function getAutoLose(id: number): Promise<Result<boolean>> {
+// Auto thua (auto-lose, standing per game): a page of its own, apart from chỉnh cầu. A 0–100 dial: the % of rounds the
+// server forces onto the least-money result while sign-up is closed (0 off, 100 every round). Set any time; no effect
+// until sign-up is closed.
+export async function getAutoLose(id: number): Promise<Result<number>> {
   const res = await fetch(`/api/admin/games/${id}/auto-lose`, { headers: { Accept: 'application/json' } })
   return res.ok
-    ? { ok: true, value: ((await res.json()) as { on: boolean }).on }
+    ? { ok: true, value: ((await res.json()) as { percent: number }).percent }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function setAutoLose(id: number, on: boolean): Promise<Result<boolean>> {
+export async function setAutoLose(id: number, percent: number): Promise<Result<number>> {
   const res = await fetch(`/api/admin/games/${id}/auto-lose`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ on }),
+    body: JSON.stringify({ percent }),
   })
   return res.ok
-    ? { ok: true, value: ((await res.json()) as { on: boolean }).on }
+    ? { ok: true, value: ((await res.json()) as { percent: number }).percent }
     : { ok: false, error: await errorCode(res), status: res.status }
 }

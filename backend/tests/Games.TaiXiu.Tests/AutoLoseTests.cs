@@ -71,6 +71,20 @@ public sealed class AutoLoseTests
     public void A_roll_on_an_unknown_side_is_refused() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => Dice.RollOn(new FixedFaces(1, 1, 1), (Side)9));
 
+    [Theory]
+    [InlineData(0, 0, false)]     // off: never, whatever the roll
+    [InlineData(0, 99, false)]
+    [InlineData(100, 0, true)]    // every round
+    [InlineData(100, 99, true)]
+    [InlineData(30, 0, true)]     // roll < percent → forced
+    [InlineData(30, 29, true)]
+    [InlineData(30, 30, false)]   // roll = percent → not forced (so exactly 30 of 100 rolls strike)
+    [InlineData(30, 99, false)]
+    [InlineData(-5, 50, false)]   // out of range clamps: ≤ 0 off
+    [InlineData(150, 50, true)]   // ≥ 100 always
+    public void Strikes_forces_the_lower_percent_of_rolls(int percent, int roll, bool forced) =>
+        Assert.Equal(forced, AutoLose.Strikes(percent, roll));
+
     private static PlacedBet Bet(long id, Side side, long amount) => new(id, id, side, amount);
 
     private sealed class FixedFaces(params int[] faces) : IDieSource

@@ -33,4 +33,26 @@ public static class AutoLose
 
         return tai <= xiu ? Side.Tai : Side.Xiu;
     }
+
+    /// <summary>
+    /// Whether this round is forced to lose, given the standing percentage and a uniform roll in [0, 100). A gentle
+    /// long-term lean: <paramref name="percent"/> ≤ 0 never strikes (off, the crypto result stands), ≥ 100 always
+    /// strikes (the hard auto-lose); otherwise the round is forced when <paramref name="roll"/> &lt; percent, so about
+    /// percent% of rounds are forced over the long run (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2). The roll is a money
+    /// decision, so its caller draws it from a cryptographic source (CLAUDE.md rule 15).
+    /// </summary>
+    public static bool Strikes(int percent, int roll)
+    {
+        if (percent <= 0)
+        {
+            return false;
+        }
+
+        if (percent >= 100)
+        {
+            return true;
+        }
+
+        return roll < percent;
+    }
 }

@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-26 — Auto thua → thanh % 0–100 ("cắn dần"); chốt hướng lãi/lỗ xuyên game
+
+- **Thanh % (V045):** chủ dự án muốn "cắn dần nhẹ nhàng" dài hạn thay vì ép 100%. Nút bật/tắt → **thanh % 0–100**: cột
+  `game.result_control.auto_lose_percent` (giữ `auto_lose` boolean cho overlap blue/green — admin ghi cả hai, `auto_lose =
+  %>0`). Luật thuần `AutoLose.Strikes(percent, roll)` (mỗi ván rút `RandomNumberGenerator.GetInt32(100)` 0–99; `<%` ⇒ ép).
+  `TaiXiuRoundStore.CloseAsync` đọc `auto_lose_percent`. `GameAutoLoseAdmin`/endpoint/`api.ts`/trang "Auto thua" sang số %.
+  Build backend+web 0 lỗi; `AutoLoseTests` **19/19** (thêm 10 ca `Strikes`, biên `roll < percent`). Các game khác dùng
+  chung thanh % này khi cắm engine (bước 2+).
+- **Lãi/lỗ xuyên game — làm rõ + chốt hướng (CHƯA code):** chủ dự án lo "du kích" (ăn game này rồi sang game khác giả làm
+  người mới). Làm rõ từ mã: `pnl` bảng chỉnh cầu ĐÃ là **cược cả đời, MỌI game** (`report.player_lifetime` trả theo từng
+  game, `V040` cộng tất cả) — **không mù giữa các game**. Khoảng trống thật = **nạp/rút** không nằm trong pnl (đúng: không
+  phải cược). Giải pháp chốt: **"Người chơi 360"** đọc thẳng sổ cái (mọi bút toán có LOẠI tường minh: `CoinIssue` nạp/cộng,
+  `Bet`/`Settle` cược, `SafeTransfer` két, loại "rút" khi xây) → Vào / Rút / P&L cược / Số dư + chỉ số **Rút ròng** và
+  **nhà cái phơi nhiễm**. Hằng đẳng thức `Số dư = Vào − Rút + P&L cược (+ két)` bảo chứng không điểm mù. Làm **cùng pha
+  Nạp/rút** (menu đang placeholder). Đa-tài-khoản thật: lớp 2 = liên kết IP/thiết bị/`referral_path` (cột đã có). Ghi để làm sau.
+
 ## 2026-10-26 — Móng can thiệp admin + "auto thua" Tài Xỉu (bước 1)
 
 - **Bối cảnh & chốt (sau khi soi mã 4 họ game):** chủ dự án muốn móng can thiệp dùng chung cho 60+ game sau. BỎ `set-%` và

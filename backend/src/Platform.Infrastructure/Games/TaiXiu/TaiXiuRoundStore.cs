@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using Games.TaiXiu;
 using Microsoft.Extensions.Configuration;
@@ -420,17 +421,18 @@ public sealed class TaiXiuRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             && configuration is not null
             && IdentityOptions.RegistrationClosed(configuration))
         {
-            bool autoLose;
+            int percent;
             await using (var control = new NpgsqlCommand(
-                "SELECT coalesce((SELECT auto_lose FROM game.result_control WHERE game_id = $1), false)",
+                "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)",
                 connection,
                 transaction))
             {
                 control.Parameters.Add(Smallint(GameId));
-                autoLose = (bool)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+                percent = await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short stored ? stored : 0;
             }
 
-            if (autoLose)
+            // The percent% of rounds forced to lose, drawn from the OS cryptographic generator (CLAUDE.md rule 15).
+            if (AutoLose.Strikes(percent, RandomNumberGenerator.GetInt32(100)))
             {
                 dice = Dice.RollOn(AutoLoseDice, AutoLose.Winner(bets));
             }

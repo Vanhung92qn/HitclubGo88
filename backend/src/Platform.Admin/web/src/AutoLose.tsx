@@ -11,7 +11,8 @@ const GAMES: Record<number, string> = {
 const SUPPORTED: readonly number[] = [100]
 
 export default function AutoLose({ onExpired }: { onExpired: () => void }): ReactNode {
-  const [state, setState] = useState<Record<number, boolean> | null>(null)
+  const [percent, setPercent] = useState<Record<number, number> | null>(null)
+  const [draft, setDraft] = useState<Record<number, string>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<number | null>(null)
@@ -25,7 +26,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
       if (!alive) {
         return
       }
-      const next: Record<number, boolean> = {}
+      const next: Record<number, number> = {}
       for (const [id, r] of results) {
         if (r.ok) {
           next[id] = r.value
@@ -33,13 +34,14 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
           onExpired()
           return
         } else {
-          setError('Không tải được trạng thái auto thua.')
-          setState(null)
+          setError('Không tải được % auto thua.')
+          setPercent(null)
           setLoading(false)
           return
         }
       }
-      setState(next)
+      setPercent(next)
+      setDraft(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, String(v)])))
       setLoading(false)
     })
     return () => {
@@ -47,10 +49,15 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     }
   }, [reload, onExpired])
 
-  async function flip(id: number, on: boolean): Promise<void> {
+  async function save(id: number): Promise<void> {
+    const n = Math.round(Number(draft[id]))
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      setError('Nhập số 0–100.')
+      return
+    }
     setBusy(id)
     setError('')
-    const result = await api.setAutoLose(id, on)
+    const result = await api.setAutoLose(id, n)
     setBusy(null)
     if (result.ok) {
       setReload((x) => x + 1)
@@ -59,7 +66,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     } else if (result.error === 'forbidden') {
       setError('Cần quyền Super Admin để đổi auto thua.')
     } else {
-      setError('Không đổi được trạng thái auto thua.')
+      setError('Không lưu được % auto thua.')
     }
   }
 
@@ -69,8 +76,8 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
         <div>
           <h1 className="page-title reveal">Auto thua</h1>
           <p className="page-sub reveal d1">
-            Bật: mỗi ván server cho kết quả về cửa/bên ÍT tiền nhất — người cược to thua. Chỉ áp khi đăng ký đóng; nếu có
-            “chỉnh cầu” chờ cho ván đó thì chỉnh cầu được ưu tiên.
+            % số ván server cho kết quả về cửa/bên ÍT tiền nhất (người cược to thua). 0 = tắt · 100 = ép mọi ván · ở giữa =
+            nhà cái “cắn dần” nhẹ (vd 20 ≈ 1/5 số ván). Chỉ áp khi đăng ký đóng; chỉnh cầu (một ván) được ưu tiên hơn.
           </p>
         </div>
       </div>
@@ -84,13 +91,13 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
           <thead>
             <tr>
               <th>Game</th>
-              <th>Auto thua</th>
-              <th style={{ textAlign: 'right' }}>Thao tác</th>
+              <th>% ép thua hiện tại</th>
+              <th style={{ textAlign: 'right' }}>Đổi</th>
             </tr>
           </thead>
           <tbody>
             {SUPPORTED.map((id) => {
-              const on = state?.[id] ?? false
+              const cur = percent?.[id] ?? 0
               return (
                 <tr key={id}>
                   <td>
@@ -102,16 +109,25 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                       </div>
                     </div>
                   </td>
-                  <td><span className={`pill ${on ? 'fail' : 'ok'}`}>{on ? 'Đang bật (ép thua)' : 'Tắt'}</span></td>
+                  <td><span className={`pill ${cur > 0 ? 'fail' : 'ok'}`}>{cur > 0 ? `Đang ép ${cur}%` : 'Tắt (0%)'}</span></td>
                   <td style={{ textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      className={`btn sm ${on ? '' : 'danger'}`}
-                      disabled={busy === id || state === null}
-                      onClick={() => flip(id, !on)}
-                    >
-                      {busy === id ? '…' : on ? 'Tắt' : 'Bật ép thua'}
-                    </button>
+                    <span className="row-confirm">
+                      <input
+                        className="input"
+                        style={{ maxWidth: '5rem' }}
+                        type="number"
+                        min={0}
+                        max={100}
+                        inputMode="numeric"
+                        value={draft[id] ?? ''}
+                        disabled={busy === id || percent === null}
+                        onChange={(e) => setDraft((d) => ({ ...d, [id]: e.target.value }))}
+                      />
+                      <span className="muted-sm">%</span>
+                      <button type="button" className="btn sm primary" disabled={busy === id || percent === null} onClick={() => save(id)}>
+                        {busy === id ? '…' : 'Lưu'}
+                      </button>
+                    </span>
                   </td>
                 </tr>
               )

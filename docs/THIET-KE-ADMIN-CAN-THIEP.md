@@ -43,8 +43,10 @@ Tài Xỉu cân cửa (`Games.TaiXiu/RoundRules.cs:39-49`): phế `= ⌊matched 
 ### 3.1 Set kết quả (chỉnh cầu — một ván)
 Admin ấn kết quả chính xác cho **ván kế tiếp**; áp lúc chốt, một lần. Đã có ở Tài Xỉu (`V037_taixiu_result_override.sql`, `GameResultAdmin.SetAsync`, `TaiXiuRoundStore.CloseAsync:345-402`). Mở rộng cùng khuôn cho 3 game kia (ghi đè kết quả lúc chốt, chấp nhận MD5 lệch).
 
-### 3.2 Auto thua (chế độ đứng — nút bật/tắt mỗi game)
-Bật thì **mỗi ván**, lúc chốt (sau khi khoá & đọc cược), server chọn **kết quả mà người chơi mất nhiều nhất** = cửa/bên thắng là cửa **ít tiền nhất** (hoặc không ai đặt):
+### 3.2 Auto thua (chế độ đứng — THANH % 0–100 mỗi game)
+**Thanh % = "cắn dần nhẹ nhàng"** (chủ dự án 2026-10-26): `auto_lose_percent` 0 tắt · 100 ép mọi ván · ở giữa = ép ~X%
+số ván (nhà cái nghiêng nhẹ dài hạn, nhìn tự nhiên). Mỗi ván lúc chốt rút một số ngẫu nhiên **mật mã** 0–99; `< X` ⇒ ép,
+ngược lại giữ RNG (`AutoLose.Strikes`). Khi ép, server chọn **kết quả mà người chơi mất nhiều nhất** = cửa/bên thắng là cửa **ít tiền nhất** (hoặc không ai đặt):
 - **Game đối nhà cái** (Sicbo/XĐ/BC): chọn kết quả có **`HouseNet` lớn nhất** trên không gian kết quả. User đặt hết các cửa ⇒ tự ra kết quả **nhà cái lỗ thấp nhất** (đúng yêu cầu chủ dự án).
 - **Tài Xỉu** (cân cửa): **bên nhẹ tiền thắng** (`tai ≤ xiu ⇒ Tài thắng`); bên nặng (người cược to) thua. Không ai đặt một bên ⇒ bên đó thắng ở mức 0.
 
@@ -89,8 +91,8 @@ Deploy thẳng (lab); chủ dự án test trên `varder4.online`. Verify bằng 
 
 1. **Tài Xỉu auto thua** (dựng bộ xương móng — làm trước vì đã có sẵn bộ máy chốt-ván):
    - `game.result_control` (toggle `auto_lose` mỗi game) + grants (live-safe). · verify: `COUNT` bảng/cột trên DB thật · đột biến: nhét `updated_by` rác ⇒ CHECK ĐỎ.
-   - Auto thua trong `TaiXiuRoundStore.CloseAsync`: sau khoá & đọc cược, nếu `auto_lose` bật + đăng ký đóng + không có set-cầu chờ → `AutoLose.Winner(bets)` (bên nhẹ) + `Dice.RollOn`. · verify trên PG thật: cược Tài 1tr / Xỉu 10k, bật auto thua → ra Xỉu, sổ cái cân · đột biến: `RollOn` trả sai bên ⇒ test ĐỎ; control đọc lỗi ⇒ phải giữ RNG.
-   - Endpoint + **trang admin "Auto thua"** nút bật/tắt Tài Xỉu (tách trang chỉnh cầu). · verify: bật → DB `auto_lose=true` + audit; client thấy cầu về bên nhẹ.
+   - Auto thua trong `TaiXiuRoundStore.CloseAsync`: sau khoá & đọc cược, nếu `auto_lose_percent` > 0 + `Strikes(%, roll)` trúng + đăng ký đóng + không có set-cầu chờ → `AutoLose.Winner(bets)` (bên nhẹ) + `Dice.RollOn`. · verify trên PG thật: cược Tài 1tr / Xỉu 10k, đặt 100% → ra Xỉu, sổ cái cân · đột biến: `RollOn` trả sai bên ⇒ test ĐỎ; control đọc lỗi ⇒ phải giữ RNG.
+   - **Thanh % (V045):** thêm `auto_lose_percent` (0–100, `Strikes` quyết mỗi ván) bên cạnh `auto_lose`. Endpoint + **trang admin "Auto thua"** (thanh % 0–100) cho Tài Xỉu, tách trang chỉnh cầu. · verify: đặt % → DB `auto_lose_percent` + audit `game.autolose.set`; đặt 100% cầu luôn về bên nhẹ, ~20% thì ~1/5 ván nghiêng.
 2. **Bầu Cua** (đối nhà cái, không MD5): set kết quả + auto thua qua engine `argmax HouseNet` lúc chốt. · verify: đặt "3 nai" → cả 3 ra nai; bật auto thua, cược lệch → ra cửa ít tiền, `HouseNet` đúng.
 3. **Sicbo + Xóc Đĩa**: set kết quả + auto thua lúc chốt (ghi đè kết quả rút-lúc-mở) + **kiểm MD5 lệch không vỡ client** + bonus Sicbo (§7).
 4. **Nút nổ hũ** (Bầu Cua, Xóc Đĩa) gọi `jackpot-pop` (§6).

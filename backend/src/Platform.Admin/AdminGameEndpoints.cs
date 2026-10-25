@@ -230,14 +230,14 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request?.On is null)
+        if (request?.Percent is not (>= 0 and <= 100))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        var on = await autoLose.SetAsync(
-            (short)id, request.On.Value, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
-        return TypedResults.Ok(new AutoLoseResponse(on));
+        var percent = await autoLose.SetAsync(
+            (short)id, request.Percent.Value, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new AutoLoseResponse(percent));
     }
 
     private static bool IsFace(int? value) => value is >= 1 and <= 6;
@@ -261,7 +261,7 @@ public static class AdminGameEndpoints
 
     public sealed record ClearResultResponse(bool Cleared);
 
-    public sealed record SetAutoLoseRequest(bool? On);
+    public sealed record SetAutoLoseRequest(int? Percent);
 
-    public sealed record AutoLoseResponse(bool On);
+    public sealed record AutoLoseResponse(int Percent);
 }
