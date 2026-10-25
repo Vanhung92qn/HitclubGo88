@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-26 — Sửa auto thua: % luôn đọc 0 (coalesce int4) + Tài Xỉu nhắm người chơi thật
+
+- 🔴 **Bug % luôn đọc 0 (nghiêm trọng):** `coalesce((SELECT auto_lose_percent), 0)` trả kiểu **integer** (literal `0` là
+  int4, không smallint), code `... is short stored` KHÔNG khớp ⇒ cả admin hiện 0 LẪN store đọc 0 ⇒ **auto thua CHƯA BAO
+  GIỜ chạy** (cả Tài Xỉu + Bầu Cua). Sửa 3 chỗ (`GameAutoLoseAdmin`, hai store): unbox `(int)…!`. Xác nhận trên PG thật:
+  `pg_typeof(coalesce(...))=integer`. (Bẫy: Npgsql trả int4→boxed int, `is short` trượt. Thêm vào "phép kiểm nói dối".)
+- **Tài Xỉu auto thua "không tác dụng" dù đã bắn:** cân cửa + đám đông ~450tr MỖI bên ⇒ "bên nhẹ TỔNG" do đám đông quyết,
+  cược owner quá nhỏ không lật ⇒ owner thắng/thua ngẫu nhiên. Sửa: nhắm **kind 1 (người chơi thật = owner)** — cho bên owner
+  đặt NHIỀU hơn THUA (`SELECT b.side, sum(amount) JOIN identity.player kind=1`); không ai thật đặt ⇒ lùi `AutoLose.Winner`
+  tổng. Bầu Cua KHÔNG cần (nhà cái cầm cái: `Worst` tối đa HouseNet đã làm bettor thua trực tiếp — owner xác nhận chạy).
+- Verify: gid100 %=100 lưu đúng; 11/12 ván trước đã "bên nhẹ thắng" (đã bắn, chỉ vô hiệu vì đám đông); build 0 lỗi.
+
 ## 2026-10-26 — Bầu Cua auto thua % (bước 2a: game nhà cái đầu tiên)
 
 - **Nới trigger khóa kết quả (V046):** Bầu Cua rút kết quả lúc MỞ ván + trigger `baucua_round_assert_transition` (V021/V032)

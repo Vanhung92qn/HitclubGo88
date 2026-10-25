@@ -48,7 +48,7 @@ Admin ấn kết quả chính xác cho **ván kế tiếp**; áp lúc chốt, m�
 số ván (nhà cái nghiêng nhẹ dài hạn, nhìn tự nhiên). Mỗi ván lúc chốt rút một số ngẫu nhiên **mật mã** 0–99; `< X` ⇒ ép,
 ngược lại giữ RNG (`AutoLose.Strikes`). Khi ép, server chọn **kết quả mà người chơi mất nhiều nhất** = cửa/bên thắng là cửa **ít tiền nhất** (hoặc không ai đặt):
 - **Game đối nhà cái** (Sicbo/XĐ/BC): chọn kết quả có **`HouseNet` lớn nhất** trên không gian kết quả. User đặt hết các cửa ⇒ tự ra kết quả **nhà cái lỗ thấp nhất** (đúng yêu cầu chủ dự án).
-- **Tài Xỉu** (cân cửa): **bên nhẹ tiền thắng** (`tai ≤ xiu ⇒ Tài thắng`); bên nặng (người cược to) thua. Không ai đặt một bên ⇒ bên đó thắng ở mức 0.
+- **Tài Xỉu** (cân cửa): nhắm **người chơi thật (kind 1 = chủ dự án)** — bên HỌ đặt NHIỀU hơn sẽ THUA (bỏ qua đám đông ~450tr/bên, vốn làm "bên nhẹ tổng" thành nhiễu, cược owner quá nhỏ không lật được). Không ai thật đặt ⇒ lùi về bên nhẹ tổng (`AutoLose.Winner`).
 
 Quy tắc **không nhìn được "ai là chủ dự án"** — chỉ nhìn **tiền trên cửa**; vì cược to làm cửa đó nặng nên người cược to tự thua. (Lưu ý: ở Tài Xỉu, cược của **đám đông ảo** cũng tính vào — chủ dự án bật/tắt khi biết điều này; có thể tinh chỉnh "loại đám đông" sau nếu cần.)
 

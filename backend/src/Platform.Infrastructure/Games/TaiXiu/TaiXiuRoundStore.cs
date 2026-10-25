@@ -435,7 +435,41 @@ public sealed class TaiXiuRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             // The percent% of rounds forced to lose, drawn from the OS cryptographic generator (CLAUDE.md rule 15).
             if (AutoLose.Strikes(percent, RandomNumberGenerator.GetInt32(100)))
             {
-                dice = Dice.RollOn(AutoLoseDice, AutoLose.Winner(bets));
+                // Tài Xỉu is balanced (cân cửa): the crowd and bots stake hundreds of millions on EACH side, so the
+                // aggregate lighter side is just crowd noise and the owner's small bet never tips it. To make the REAL
+                // player (kind 1 = the owner) actually lose, force the result onto the side THEY staked LESS on — their
+                // heavier side loses, whatever the crowd did. Nobody real bet: fall back to the lighter aggregate side.
+                long taiReal = 0;
+                long xiuReal = 0;
+                await using (var real = new NpgsqlCommand(
+                    """
+                    SELECT b.side, sum(b.amount)::bigint
+                      FROM game.bet AS b
+                      JOIN identity.player AS p ON p.id = b.player_id
+                     WHERE b.round_id = $1 AND p.kind = 1
+                     GROUP BY b.side
+                    """,
+                    connection,
+                    transaction))
+                {
+                    real.Parameters.Add(Bigint(roundId));
+                    await using var row = await real.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                    while (await row.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        if ((Side)row.GetInt16(0) == Side.Tai)
+                        {
+                            taiReal = row.GetInt64(1);
+                        }
+                        else
+                        {
+                            xiuReal = row.GetInt64(1);
+                        }
+                    }
+                }
+
+                dice = Dice.RollOn(
+                    AutoLoseDice,
+                    taiReal > 0 || xiuReal > 0 ? (taiReal <= xiuReal ? Side.Tai : Side.Xiu) : AutoLose.Winner(bets));
             }
         }
 
