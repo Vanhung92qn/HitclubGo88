@@ -137,9 +137,9 @@ chia nhận `cs` của chính mình; người khác nhận `cs: []`.
 | Lệnh | Thân | Khi nào | Nguồn |
 |---|---|---|---|
 | `606` | `{cs}` | **sau mỗi lần đổi chỗ hai lá** (kéo thả) — không phải nhịp tim định kỳ như Go88 | BV:204-252 (gọi `sendUpdateBai`), 2068-2084 |
-| `603` | `{cs}` | nút "Xếp xong"; **và tự gửi khi đồng hồ còn dưới 1 s** nếu nút còn hiện | BV:3671-3714; 798-819 |
+| `603` | `{cs}` | nút "Xếp xong"; **và tự gửi khi đồng hồ còn dưới 1 s** nếu nút còn hiện. Trước khi gửi, client **tự sắp lại thứ tự lá TRONG từng chi** (`sapXepBai`) — chi giữ nguyên tập lá, thứ tự trong chi đổi ⇒ server nhận mọi thứ tự trong chi (đã thấy chạy: B1) | BV:3671-3714, 2093-2181; 798-819 |
 | `604` | `{}` | nút "Xếp lại" | BV:3716-3720 |
-| `605` | `{cs}` | nút "Báo Binh" — chỉ hiện khi client tự thấy hand là Mậu Binh (§8) | BV:3722-3748, 2939-2953 |
+| `605` | `{cs}` | nút "Báo Binh" — chỉ hiện khi client tự thấy hand là Mậu Binh (§8); cũng qua `sapXepBai`. **Bị từ chối một lần là nút xám suốt ván** (`_daBaoBinh` chỉ xoá ở ván mới) | BV:3722-3748, 2939-2953, 3795-3802 |
 
 ### 5.4 Khung server gửi khi xếp
 
@@ -225,10 +225,17 @@ server phải dài ít nhất chừng đó trước khi gửi `204` / `607` kế
 
 ## 10. Chưa biết / server tự chọn
 
+**Phép thử client thật trên server giả** (`node e2e/probes/binh-run.mjs`, 2026-10-27, Chromium + bản build `Client/build/web-mobile`,
+**cả hai bộ mã**: 6/6 lượt AS RECORDED, 32 hành vi): B1 sảnh → ngồi → `204`/`5`/`698`/`607` → `600` → `606`/`603`/`604`/`605` (hỏng
+và được); B2 kết quả — thứ tự chặng đúng §5.5, **thời lượng đo 29,818 s / công thức 29,8 s** (3 người, sập hầm + sập làng) và
+**7,003 s / 7 s** (chỉ So Binh); B3 nối lại giữa lúc xếp (`re`, `cs`, `pS`, `rr`, `rmT`) và trong pha kết quả (`fi`). Tự kiểm: 4 đột
+biến của stub (`BINH_STUB_MUTATION`: `gS 3` lúc đang xếp ⇒ client về `WAITING`; `600` thứ tự ngược; `r:1` khi Xếp xong; thiếu `fi`)
+đều làm đúng probe báo CHANGED.
+
 | # | Điều | Đang chọn | Kiểm bằng |
 |---|---|---|---|
-| U1 | mã `gS` | 1 / 4 / 5 | phép thử client (stub) |
+| U1 | mã `gS` | 1 / 4 / 5 | ✅ phép thử B1–B3 (`gS 3` làm hỏng nối lại) |
 | U2 | `T` của `607` | 7.000 ms [GO88] | — |
-| U3 | hạn xếp bài của server | 60 s + 3 s ân hạn (client tự nộp ở < 1 s) | phép thử |
+| U3 | hạn xếp bài của server | 60 s + 3 s ân hạn (client tự nộp ở < 1 s) | đồng hồ client đọc `rmT` khi nối lại ✅ (B3); tự nộp chưa đo |
 | U4 | Đồng Hoa gửi 8 hay 9 | 8 (client in như nhau) | — |
 | U5 | ai kích `607` | ≥ 2 ghế sẵn sàng (đề xuất, §4) | lead chốt trong `p6-framework` |
