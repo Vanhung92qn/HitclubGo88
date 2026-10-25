@@ -1708,7 +1708,7 @@ public sealed class TaiXiuRoundStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_real_bettor_blocks_the_override_and_the_rolled_dice_stand()
+    public async Task A_kind_1_bettor_does_not_block_the_override_in_the_lab()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
@@ -1721,13 +1721,14 @@ public sealed class TaiXiuRoundStoreTests(PostgresFixture fixture)
         await SetOverrideAsync(db, 6, 6, 6);
         await world.MakeDueAsync(round.Id, Ct);
 
-        // A real (kind 1) player holds a position, so the lock-time gate refuses the override: the rolled 2-5-6 stands and
-        // the override is consumed as cancelled, not applied.
+        // V043: the real-bettor block is retired in the lab — while sign-up is closed (TaiXiuWorld sets
+        // Identity:RegistrationOpen = false) every kind-1 account is the owner's own, so game.round_has_blocking_stake is
+        // constant false and the override wins even though a kind-1 player is betting: 6-6-6 is forced, override applied.
         Assert.True(await world.Store.CloseAsync(lease, round.Id, Thirteen, Ct));
 
-        Assert.Equal("2-5-6", await db.ScalarAsync<string>($"SELECT die1 || '-' || die2 || '-' || die3 FROM game.round WHERE id = {round.Id}"));
+        Assert.Equal("6-6-6", await db.ScalarAsync<string>($"SELECT die1 || '-' || die2 || '-' || die3 FROM game.round WHERE id = {round.Id}"));
         Assert.Equal(1, await db.ScalarAsync<int>(
-            "SELECT count(*)::int FROM game.taixiu_result_override WHERE game_id = 100 AND status = 3 AND applied_round_id IS NULL"));
+            $"SELECT count(*)::int FROM game.taixiu_result_override WHERE game_id = 100 AND status = 2 AND applied_round_id = {round.Id} AND applied_at IS NOT NULL"));
     }
 
     /// <summary>A pending override for Tài Xỉu (gid 100), written as the OWNER — the admin service's own write path has its own tests.</summary>

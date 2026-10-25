@@ -157,6 +157,15 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V041, after it: the set-result gate exempts the owner's TEST accounts — two functions replaced; function-only.</summary>
     private const string SetResultTestExemption = "20261022150000_SetResultTestExemption";
 
+    /// <summary>V042, after it: the 'marketing' player label (code 4) removed — a guarded DELETE from the player_label
+    /// lookup and a CREATE OR REPLACE of the read-only admin board read dropping its marketing branch; function + lookup
+    /// only, no lock a running round holds.</summary>
+    private const string DropMarketingLabel = "20261026120000_DropMarketingLabel";
+
+    /// <summary>V043, after it: the set-result real-bettor block retired for the lab — game.round_has_blocking_stake
+    /// becomes constant false (one function replaced, its grant restated); function-only, no lock a running round holds.</summary>
+    private const string RelaxSetResultBlock = "20261026130000_RelaxSetResultBlock";
+
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -194,7 +203,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
             pause.Fire();
 
             Assert.Equal(2, await applying.WaitAsync(Patience, Ct));
-            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock], await AppliedAfterAsync(owner, BeforeTheGuards));
             Assert.True(await LeaseHasAcquiredAtAsync(owner));
             Assert.Single(log.Written);
         });
@@ -244,7 +253,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
             var gaveWay = Assert.Single(log.Written);
             Assert.Contains(PostgresErrorCodes.LockNotAvailable, gaveWay.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(PostgresErrorCodes.DeadlockDetected, gaveWay.Message, StringComparison.Ordinal);
-            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock], await AppliedAfterAsync(owner, BeforeTheGuards));
             Assert.Equal(5_000L, await ScalarAsync<long>(owner, "SELECT refund FROM game.round_player WHERE round_id = 1"));
             Assert.Equal(5_000L, await ScalarAsync<long>(owner, "SELECT refund FROM game.bet WHERE round_id = 1"));
         });
@@ -368,7 +377,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         await ExecuteAsync(db.Admin, $"""DROP SCHEMA lobby CASCADE; DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = '{LobbyAccount}'""");
         Assert.False(await ScalarAsync<bool>(db.Admin, "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'lobby')"));
-        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption], await AppliedAfterAsync(db.Admin, PlayerLabel));
+        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock], await AppliedAfterAsync(db.Admin, PlayerLabel));
         var clock = new HeldClock();
         var log = new Lines();
         await using var services = Migrator(db.Admin);
@@ -379,7 +388,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
 
         Assert.Equal(1, await LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, Ct).WaitAsync(Patience, Ct));
 
-        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption], await AppliedAfterAsync(db.Admin, PlayerLabel));
+        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock], await AppliedAfterAsync(db.Admin, PlayerLabel));
         Assert.True(await ScalarAsync<bool>(db.Admin, "SELECT has_table_privilege('platform_app', 'lobby.mail', 'SELECT')"));
         Assert.Empty(log.Written);
     }

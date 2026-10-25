@@ -193,7 +193,7 @@ export async function clearGameResult(id: number): Promise<Result<boolean>> {
 // The live table the chỉnh-cầu page shows (built server-side by the read-only V040 gate). side: 1 Tài, 2 Xỉu.
 // round.status: 1 open · 2 closed · 3 settled · 4 voided · 5 frozen.
 // round totals (taiStake/taiPlayers/…) are the WHOLE round (every player). bettors is the LIST: only real players
-// (kind 1) and marketing-labelled accounts (effLabel 4) — bots and the crowd are hidden. pnl is lifetime net (can be
+// (kind 1) — bots and the crowd are hidden. pnl is lifetime net (can be
 // negative); ip is the last-login IP (null when the account has never logged in).
 export interface GameTable {
   round: {

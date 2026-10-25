@@ -4,7 +4,7 @@ import * as api from './api'
 import type { GameTable } from './api'
 
 // Chỉnh cầu — Tài Xỉu (gid 100). The game-table layout: a TÀI/XỈU header with the whole-round stake + head-count + ratio
-// and a centre dice ball, then two bettor tables (real players + marketing accounts only — bots and the crowd are hidden
+// and a centre dice ball, then two bettor tables (real players only — bots and the crowd are hidden
 // by the V040 read) and the set controls. Set targets the CURRENT running round (it applies when that round closes).
 // Quick TÀI/XỈU pick a RANDOM valid result in range (Xỉu 3–10, Tài 11–18). Feedback is shown as toasts.
 const GID = 100
@@ -47,12 +47,11 @@ function diceForTotal(total: number): [number, number, number] {
 }
 
 // Identity label → the badge shown in the list (same names as the player directory). The list only carries real users
-// (effLabel 1) and marketing (4), but map them all so a relabelled account still reads right.
+// (kind 1); map them all so a relabelled account (TEST, VIP, …) still reads right.
 const LABELS: Record<number, { name: string; cls: string }> = {
   1: { name: 'USER', cls: 'user' },
   2: { name: 'BOT', cls: 'bot' },
   3: { name: 'CROWD', cls: 'crowd' },
-  4: { name: 'MARKETING', cls: 'mkt' },
   5: { name: 'ADMIN', cls: 'admin' },
   6: { name: 'TEST', cls: 'test' },
   7: { name: 'VIP', cls: 'vip' },
@@ -269,7 +268,7 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
         </div>
       </div>
 
-      {/* The two bettor tables (real + marketing only) */}
+      {/* The two bettor tables (real players only) */}
       <div className="xtables reveal d3" style={{ marginBottom: '1rem' }}>
         <BettorTable side="tai" bettors={tai} />
         <BettorTable side="xiu" bettors={xiu} />

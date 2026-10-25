@@ -21,7 +21,7 @@ public sealed class PlayerDirectoryTests(PostgresFixture fixture)
     {
         await using var h = await Harness.CreateAsync(fixture);
         await h.InsertPlayerAsync(1, kind: 1, label: null, status: 1, main: 10_000_000, safe: 0);
-        await h.InsertPlayerAsync(2, kind: 1, label: 4, status: 1, main: 5_000_000, safe: 0);           // marketing
+        await h.InsertPlayerAsync(2, kind: 1, label: 6, status: 1, main: 5_000_000, safe: 0);           // test
         await h.InsertPlayerAsync(3, kind: 2, label: null, status: 1, main: 1_000, safe: 0);            // bot
         await h.InsertPlayerAsync(5, kind: 1, label: 7, status: 1, main: 2_000_000, safe: 500_000);     // vip, main + safe
 
@@ -33,7 +33,7 @@ public sealed class PlayerDirectoryTests(PostgresFixture fixture)
         Assert.Equal(2_500_000, byId[5].Balance);              // main + safe (kind 1 + 2)
         Assert.Equal((short)1, byId[1].EffectiveLabel);        // human, label unset -> kind
         Assert.Null(byId[1].Label);
-        Assert.Equal((short)4, byId[2].EffectiveLabel);        // explicit marketing
+        Assert.Equal((short)6, byId[2].EffectiveLabel);        // explicit test
         Assert.Equal((short)2, byId[3].EffectiveLabel);        // bot, label unset -> kind
         Assert.Equal((short)7, byId[5].EffectiveLabel);        // explicit vip
     }
@@ -43,12 +43,12 @@ public sealed class PlayerDirectoryTests(PostgresFixture fixture)
     {
         await using var h = await Harness.CreateAsync(fixture);
         await h.InsertPlayerAsync(1, kind: 1, label: null, status: 1, main: 0, safe: 0);
-        await h.InsertPlayerAsync(2, kind: 1, label: 4, status: 1, main: 0, safe: 0);   // marketing
+        await h.InsertPlayerAsync(2, kind: 1, label: 6, status: 1, main: 0, safe: 0);   // test
         await h.InsertPlayerAsync(3, kind: 2, label: null, status: 1, main: 0, safe: 0); // bot
         await h.InsertPlayerAsync(4, kind: 3, label: null, status: 2, main: 0, safe: 0); // crowd, disabled
 
         Assert.Equal([1L, 2L], (await h.Directory.ListAsync(new PlayerFilter(null, 1, null, null, 1, 50), Ct)).Items.Select(p => p.Id).Order());
-        Assert.Equal([2L], (await h.Directory.ListAsync(new PlayerFilter(null, null, 4, null, 1, 50), Ct)).Items.Select(p => p.Id)); // effective label marketing
+        Assert.Equal([2L], (await h.Directory.ListAsync(new PlayerFilter(null, null, 6, null, 1, 50), Ct)).Items.Select(p => p.Id)); // effective label test
         Assert.Equal([3L], (await h.Directory.ListAsync(new PlayerFilter(null, null, 2, null, 1, 50), Ct)).Items.Select(p => p.Id)); // bot via COALESCE(label,kind)
         Assert.Equal([4L], (await h.Directory.ListAsync(new PlayerFilter(null, null, null, 2, 1, 50), Ct)).Items.Select(p => p.Id)); // disabled
         Assert.Equal([3L], (await h.Directory.ListAsync(new PlayerFilter("pdir0003", null, null, null, 1, 50), Ct)).Items.Select(p => p.Id)); // search username

@@ -82,8 +82,9 @@ public static class AdminPlayerEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        // The label is a closed-list code 1..7, or null to clear it (the player then inherits its chip from kind).
-        if (request.Label is { } code && code is < 1 or > 7)
+        // The label is a closed-list code 1..3, 5..7 (code 4 'marketing' was removed in V042), or null to clear it
+        // (the player then inherits its chip from kind).
+        if (request.Label is { } code && (code is < 1 or > 7 or 4))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_label");
         }

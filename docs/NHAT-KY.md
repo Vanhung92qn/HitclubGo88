@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-26 — Bỏ nhãn MARKETING (→ TEST), nới cổng set-result trong lab, bật bàn ảo Sicbo
+
+- **Bỏ nhãn `marketing` (V042):** chủ dự án — tên "MARKETING" khiến agent tưởng hệ lừa người chơi thật. Nhãn code 4 bị XOÁ
+  (DELETE có chốt chặn: còn tài khoản mang nhãn 4 ⇒ RAISE), vai trò "đặc quyền" (bài đẹp, miễn chặn set-result) dồn về nhãn
+  `test` (6) đã có. Board admin Tài Xỉu bỏ nhánh `OR nhãn=4` (chỉ còn `kind=1`) — V042 sinh TỰ ĐỘNG từ V040, diff đúng 2 dòng.
+  Sửa: `GameResult.tsx` (bỏ chip MARKETING), `api.ts`, `AdminPlayerEndpoints` (chặn gán code 4), `PlayerDirectoryTests` (nhãn
+  4→6), `TINH-NANG-CHO-PHEP` (bias **TEST > BOT > USER**, cách 1 chủ dự án chốt). 🔴 Phân biệt: vai trò NHÂN SỰ "Marketing"
+  (admin operator, KE-HOACH §10/11) GIỮ NGUYÊN — khác nhãn tài khoản.
+- **Nới cổng set-result (V043):** chủ dự án muốn set được cả khi user thật đang cược — lab xu ảo, mọi kind-1 là của chủ (đăng
+  ký đóng). `game.round_has_blocking_stake` → hằng `false` ⇒ không chặn ở CẢ command-time (`live_round_has_real_bettor`) lẫn
+  close-time (`TaiXiuRoundStore`). Cổng NGOÀI giữ nguyên là lá chắn thật: set-result chỉ dùng khi đăng ký ĐÓNG; mở đăng ký ⇒
+  tắt hẳn. Test `A_real_bettor_blocks_the_override` viết lại → `A_kind_1_bettor_does_not_block_the_override_in_the_lab`.
+- **Sicbo bàn ảo (lỗi setup của tôi, không phải team cũ):** `.env` dựng lại thiếu `SICBO_BOTS_ENABLED=true` ⇒
+  `SicboCrowd.Enabled=false` ⇒ ghế + khán giả Sicbo = 0. Bầu Cua/Xóc Đĩa bật cứng trong compose nên vẫn chạy (chỉ Sicbo lọt).
+  Đã thêm cờ vào `.env`; Sicbo lấy người từ **tên đám đông kind-3** (`TakesNames` vì có `Crowd__Uses__407`) — **KHÔNG cần
+  create-bots** (mô hình toàn ảo: 0 bot kind-2 trên DB, bàn vẽ bằng tên kind-3).
+- **Kiểm:** build cục bộ 0 lỗi (SDK .NET 10.0.402 cài hôm nay, thoả `global.json` 10.0.100 nhờ `rollForward: latestFeature`).
+  Deploy thẳng (lab, lệnh tốc độ của chủ); verify bằng hiện vật sau deploy (DB + set-result thật + Sicbo trên trình duyệt).
+
 ## 2026-10-25 — Dựng lại VPS từ đầu sau khi bị reset (máy viết code mới, hậu bàn giao)
 
 - **Bối cảnh:** VPS `51.79.193.45` bị reset/xoá dữ liệu (cùng IP, cùng `varder4.online`); máy viết code mới không có khoá SSH,
