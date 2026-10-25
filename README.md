@@ -1,10 +1,12 @@
-# SourceCode — hệ thống game xây lại từ đầu
+# SourceCode — nền tảng game (sandbox xu ảo)
 
-Tách hoàn toàn khỏi hệ cũ. Hệ cũ đã đóng băng và lưu trữ ở `C:\SumClub-LuuTru.zip` (1,49 GB);
-mã nguồn cũ vẫn còn ở `C:\Server` nhưng **chỉ để tra cứu**, không phát triển tiếp.
+Backend .NET 10 + PostgreSQL + Docker (Ubuntu VPS), phục vụ client Cocos Creator 3.6.3 ở `Client/`.
+Hệ cũ đã khai tử, không phát triển tiếp; phần dùng lại được đã mang sang `_ke-thua/` (xem dưới).
+Hệ cũ (`C:\Server`, archive `C:\SumClub-LuuTru.zip`) nằm ở **máy cũ của team — KHÔNG có trên máy này**.
 
-> 📦 **Bàn giao:** hệ thống đã hoàn chỉnh (backend + client + deploy) và đang chạy production.
-> Hướng dẫn triển khai: [`HUONG-DAN-DEPLOY/`](HUONG-DAN-DEPLOY/README.md). Vận hành chi tiết: [`docs/VAN-HANH.md`](docs/VAN-HANH.md).
+> 📦 **Trạng thái (2026-10-25):** hậu bàn giao cho chủ dự án trên máy mới. VPS vừa reset/xoá dữ liệu
+> ⇒ **CHƯA chạy, cần deploy lại** ([`HUONG-DAN-DEPLOY/`](HUONG-DAN-DEPLOY/README.md) · [`docs/VAN-HANH.md`](docs/VAN-HANH.md)).
+> **Cửa vào tài liệu: [`docs/README.md`](docs/README.md).**
 
 ---
 
@@ -16,7 +18,7 @@ mã nguồn cũ vẫn còn ở `C:\Server` nhưng **chỉ để tra cứu**, kh�
 | `backend/` | Solution .NET 10: `api`, `gamehost`, `worker`, `migrator`, `admin` + bộ test |
 | `deploy/` | Dockerfile, `compose.yml`, Caddy, script triển khai (`scripts/`) |
 | `HUONG-DAN-DEPLOY/` | **Hướng dẫn triển khai** cho đội dev nhận bàn giao |
-| `docs/` | Tài liệu kiến trúc. Bắt đầu từ [`BAI-HOC-TU-HE-CU.md`](docs/BAI-HOC-TU-HE-CU.md) |
+| `docs/` | Tài liệu dự án. **Bắt đầu từ [`docs/README.md`](docs/README.md)** (mục lục + trạng thái + sống/lưu-trữ) |
 | `_ke-thua/` | Mã mang sang từ hệ cũ — xem bên dưới |
 
 ---
