@@ -22,6 +22,7 @@ public static class AdminGameEndpoints
     public const string TablePath = "/api/admin/games/{id:int}/table";
     public const string AutoLosePath = "/api/admin/games/{id:int}/auto-lose";
     public const string BauCuaResultPath = "/api/admin/games/{id:int}/baucua-result";
+    public const string BauCuaTablePath = "/api/admin/games/{id:int}/baucua-table";
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
 
     private const int MaxNoteLength = 500;
@@ -38,6 +39,7 @@ public static class AdminGameEndpoints
         app.MapGet(TablePath, GetTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AutoLosePath, GetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AutoLosePath, SetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BauCuaTablePath, GetBauCuaTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(BauCuaResultPath, GetBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BauCuaResultPath, SetBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BauCuaResultPath, ClearBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -247,6 +249,17 @@ public static class AdminGameEndpoints
     }
 
     // ---- Bầu Cua set-result (chỉnh cầu, three animals eid 0..5) + jackpot pop (nổ hũ): superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetBauCuaTableAsync(int id, HttpContext http, BackofficeAuth auth, BauCuaResultAdmin baucua, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return Results.Content(await baucua.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
 
     private static async Task<IResult> GetBauCuaResultAsync(int id, HttpContext http, BackofficeAuth auth, BauCuaResultAdmin baucua, CancellationToken ct)
     {

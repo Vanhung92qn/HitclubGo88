@@ -1,0 +1,42 @@
+/* Bầu Cua chỉnh-cầu board. A real stylesheet (bundled, served from 'self') — the admin CSP is default-src 'self' with no
+   'unsafe-inline', so an inline <style> element would be blocked; React style={{}} props are set via JS and are fine. */
+.bc-tabs { display: inline-flex; gap: .3rem; background: rgba(128, 128, 128, .12); padding: .25rem; border-radius: .6rem }
+.bc-tab { border: 0; background: transparent; color: inherit; padding: .35rem .7rem; border-radius: .45rem; cursor: pointer; font-weight: 600; font-size: .85rem }
+.bc-tab.on { background: var(--brand, #6d28d9); color: #fff }
+.bc-top { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 1rem; align-items: center }
+.bc-round { display: flex; flex-direction: column; gap: .25rem }
+.bc-gn { font-size: 1.6rem; font-weight: 800; line-height: 1 }
+.bc-count { text-align: center }
+.bc-count-num { font-size: 2.1rem; font-weight: 800; letter-spacing: .5px }
+.bc-progress { position: relative; height: 14px; border-radius: 999px; overflow: hidden; margin-top: .4rem;
+  background: linear-gradient(90deg, #16a34a, #84cc16, #eab308, #f97316, #dc2626) }
+.bc-progress > i { position: absolute; right: 0; top: 0; bottom: 0; background: rgba(128, 128, 128, .45); transition: width .9s linear }
+.bc-jackpot { text-align: right }
+.bc-pot { font-size: 1.5rem; font-weight: 800; color: #d97706 }
+.bc-result { display: flex; gap: .5rem; margin: .4rem 0 .8rem }
+.bc-die { width: 54px; height: 54px; border-radius: .6rem; background: rgba(128, 128, 128, .1); padding: 4px; object-fit: contain }
+.bc-board { display: grid; grid-template-columns: repeat(6, 1fr); gap: .6rem; margin-top: .5rem }
+.bc-cell { text-align: center; border: 1px solid rgba(128, 128, 128, .2); border-radius: .7rem; padding: .5rem .3rem; background: rgba(128, 128, 128, .05) }
+.bc-animal { width: 56px; height: 56px; object-fit: contain }
+.bc-name { font-size: .8rem; font-weight: 600; margin-top: .2rem }
+.bc-stake { font-size: .85rem; color: var(--muted, #6b7280) }
+.bc-section-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem }
+.bc-chosen { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--muted, #6b7280) }
+.bc-chosen-die { width: 34px; height: 34px; object-fit: contain; border-radius: .4rem; background: rgba(128, 128, 128, .12); padding: 2px }
+.bc-pickrow { display: flex; align-items: center; gap: .4rem; margin: .3rem 0; flex-wrap: wrap }
+.bc-pick-label { width: 3.2rem; font-size: .8rem; font-weight: 600; color: var(--muted, #6b7280) }
+.bc-chip { border: 2px solid transparent; background: rgba(128, 128, 128, .08); border-radius: .6rem; padding: 3px; cursor: pointer; line-height: 0 }
+.bc-chip img { width: 40px; height: 40px; object-fit: contain }
+.bc-chip.on { border-color: var(--brand, #6d28d9); background: rgba(109, 40, 217, .12) }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem }
+.bc-history { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .4rem }
+.bc-hist { text-align: center; border: 1px solid rgba(128, 128, 128, .18); border-radius: .6rem; padding: .3rem .4rem; background: rgba(128, 128, 128, .04) }
+.bc-hist-gn { font-size: .7rem; color: var(--muted, #6b7280) }
+.bc-hist-dice { display: flex; gap: 2px }
+.bc-hist-dice img { width: 26px; height: 26px; object-fit: contain }
+@media (max-width: 720px) {
+  .bc-top { grid-template-columns: 1fr }
+  .bc-jackpot { text-align: left }
+  .bc-board { grid-template-columns: repeat(3, 1fr) }
+  .grid-2 { grid-template-columns: 1fr }
+}

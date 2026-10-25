@@ -26,6 +26,15 @@ public sealed record BauCuaResultSetOutcome(BauCuaResultSetResult Result, BauCua
 /// </summary>
 public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
+    /// <summary>The live Bầu Cua table the chỉnh-cầu page shows, as one JSON document built by the read-only V048 gate.</summary>
+    public async Task<string> TableAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.baucua_admin_table($1)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
     public async Task<BauCuaResultOverrideRow?> PendingAsync(short gameId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);

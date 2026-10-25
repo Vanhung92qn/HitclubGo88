@@ -289,6 +289,33 @@ export async function clearBauCuaResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// The live Bầu Cua table the redesigned board shows (round + countdown + per-gate stakes + history + pending + jackpot).
+// round.status: 1 open · 2 closed (result revealed) · 5 frozen. die1..3 are null until the round is closed.
+export interface BauCuaTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    die1: number | null
+    die2: number | null
+    die3: number | null
+  } | null
+  gates: Array<{ gate: number; stake: number }>
+  history: Array<{ gn: number; die1: number; die2: number; die3: number }>
+  pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
+  jackpot: { pot: number; seed: number; cap: number | null } | null
+}
+
+export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
+  const res = await fetch(`/api/admin/games/${id}/baucua-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BauCuaTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Nổ hũ (jackpot pop, Model A LAB): ask a pop of the open round on a gate (animal eid 0..5). The next empty-round close
 // pops it and divides to the virtual table's names. status: 'asked' | 'not_asked' (no open round / already asked).
 export async function popJackpot(id: number, gate: number, note: string | null): Promise<Result<string>> {

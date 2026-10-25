@@ -231,7 +231,15 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'baucua' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'baucua' | 'xocdia' | 'sicbo' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+
+// The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
+const CONTROL: ReadonlyArray<{ view: View; label: string }> = [
+  { view: 'result', label: 'Tài Xỉu' },
+  { view: 'baucua', label: 'Bầu Cua' },
+  { view: 'xocdia', label: 'Xóc Đĩa' },
+  { view: 'sicbo', label: 'Sicbo' },
+]
 
 interface NavItem {
   view: View
@@ -244,9 +252,6 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'dashboard', icon: 'grid', label: 'Bảng điều khiển', group: 'Tổng quan' },
   { view: 'players', icon: 'users', label: 'Người chơi', group: 'Quản lý' },
   { view: 'games', icon: 'dice', label: 'Đóng/mở game', group: 'Quản lý' },
-  { view: 'result', icon: 'pencil', label: 'Chỉnh cầu', group: 'Quản lý' },
-  { view: 'autolose', icon: 'coins', label: 'Auto thua', group: 'Quản lý' },
-  { view: 'baucua', icon: 'dice', label: 'Bầu Cua (cầu/hũ)', group: 'Quản lý' },
   { view: 'cashflow', icon: 'wallet', label: 'Nạp / rút', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
@@ -260,6 +265,7 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
   const [navOpen, setNavOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [menu, setMenu] = useState<'theme' | 'user' | null>(null)
+  const [ctrlOpen, setCtrlOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -326,6 +332,34 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
                   <span className="nav-text">{item.label}</span>
                 </button>
               ))}
+              {group === 'Quản lý' ? (
+                <>
+                  <button
+                    type="button"
+                    className={`nav-item${CONTROL.some((c) => c.view === view) ? ' active' : ''}`}
+                    aria-expanded={ctrlOpen || CONTROL.some((c) => c.view === view)}
+                    onClick={() => setCtrlOpen((o) => !o)}
+                  >
+                    <Icon name="pencil" />
+                    <span className="nav-text">Chỉnh cầu</span>
+                    <span style={{ marginLeft: 'auto', opacity: 0.6 }}>{ctrlOpen || CONTROL.some((c) => c.view === view) ? '▾' : '▸'}</span>
+                  </button>
+                  {ctrlOpen || CONTROL.some((c) => c.view === view)
+                    ? CONTROL.map((c) => (
+                        <button
+                          key={c.view}
+                          type="button"
+                          className={`nav-item${c.view === view ? ' active' : ''}`}
+                          aria-current={c.view === view ? 'page' : undefined}
+                          onClick={() => go(c.view)}
+                          style={{ paddingLeft: '2.4rem' }}
+                        >
+                          <span className="nav-text">{c.label}</span>
+                        </button>
+                      ))
+                    : null}
+                </>
+              ) : null}
             </div>
           ))}
         </nav>
@@ -427,6 +461,10 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <AutoLosePage onExpired={onSignedOut} />
           ) : view === 'baucua' ? (
             <BauCuaPage onExpired={onSignedOut} />
+          ) : view === 'xocdia' ? (
+            <Placeholder title="Xóc Đĩa (chỉnh cầu)" icon="dice" />
+          ) : view === 'sicbo' ? (
+            <Placeholder title="Sicbo (chỉnh cầu)" icon="dice" />
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}
