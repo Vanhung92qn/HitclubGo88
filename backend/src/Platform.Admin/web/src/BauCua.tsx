@@ -136,11 +136,11 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
           <div className="t-label">Phiên</div>
           <div className="bc-gn">#{round?.gn ?? '—'}</div>
           <span className={`pill ${open ? 'ok' : round?.status === 2 ? '' : 'fail'}`}>
-            {open ? 'Đang cược' : round?.status === 2 ? 'Đã chốt' : round ? 'Đang xử lý' : '—'}
+            {open ? 'Đang cược' : round?.status === 2 ? 'Đang trả thưởng' : round ? 'Đang xử lý' : 'Chờ phiên mới'}
           </span>
         </div>
         <div className="bc-count">
-          <div className="bc-count-num">{countdown !== null ? `${countdown}s` : round?.status === 2 ? 'Mở thưởng' : '—'}</div>
+          <div className="bc-count-num">{countdown !== null ? `${countdown}s` : round?.status === 2 ? 'Trả thưởng' : round ? '…' : 'Chờ ván mới'}</div>
           <div className="bc-progress" aria-hidden><i style={{ width: `${(1 - left) * 100}%` }} /></div>
         </div>
         <div className="bc-jackpot">

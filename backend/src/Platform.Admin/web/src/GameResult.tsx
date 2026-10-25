@@ -9,7 +9,7 @@ import type { GameTable } from './api'
 // Quick TÀI/XỈU pick a RANDOM valid result in range (Xỉu 3–10, Tài 11–18). Feedback is shown as toasts.
 const GID = 100
 const POLL_MS = 2000
-const STATUS: Record<number, string> = { 1: 'Đang cược', 2: 'Đã chốt', 3: 'Đã trả thưởng', 4: 'Đã huỷ', 5: 'Tạm dừng' }
+const STATUS: Record<number, string> = { 1: 'Đang cược', 2: 'Đang trả thưởng', 3: 'Đã trả thưởng', 4: 'Đã huỷ', 5: 'Tạm dừng' }
 
 type Bettor = GameTable['bettors'][number]
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
@@ -206,11 +206,11 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
 
           <div className="xcentre">
             <div className="xphien">#{round?.sid ?? '—'}</div>
-            <div className={`xball ${ballCls}`}>{dieSum ?? countdown ?? '—'}</div>
+            <div className={`xball ${ballCls}`}>{dieSum ?? countdown ?? (round ? '…' : 'Chờ')}</div>
             {diceFaces ? (
               <div className="xdice">{diceFaces.map((f, i) => <span key={i} className="xdie">{f}</span>)}</div>
             ) : null}
-            {round ? <span className={`pill ${open ? 'ok' : 'wait'}`}>{STATUS[round.status] ?? '—'}</span> : null}
+            <span className={`pill ${open ? 'ok' : 'wait'}`}>{round ? STATUS[round.status] ?? '—' : 'Chờ phiên mới'}</span>
             {countdown !== null ? <span className="muted-sm num">còn {countdown}s</span> : null}
           </div>
 
