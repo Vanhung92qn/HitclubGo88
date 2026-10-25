@@ -31,6 +31,9 @@ public sealed class TaiXiuRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     /// <summary>The client's gid, and the game's row in game.lease.</summary>
     public const short GameId = 100;
 
+    /// <summary>The cryptographic die source for admin "auto thua" (<see cref="AutoLose"/>): stateless, so one shared instance serves every close.</summary>
+    private static readonly IDieSource AutoLoseDice = new CryptoDieSource();
+
     /// <summary>
     /// What the lease's statements — acquisition, renewal, offer — the two reads of a driver's turn (the newest
     /// round, the standing) and the view's read of the newest round are given: their own command timeout
@@ -348,6 +351,7 @@ public sealed class TaiXiuRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         // is never shown once anybody can sign up and watch — if sign-up reopened after the SET, the override is left
         // pending, untouched, until a close while it is closed again.
         (long Id, Dice Dice)? forced = null;
+        var overrideApplied = false;
         if (configuration is not null && IdentityOptions.RegistrationClosed(configuration))
         {
             await using var pending = new NpgsqlCommand(
@@ -396,6 +400,7 @@ public sealed class TaiXiuRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             {
                 mark.Parameters.Add(Bigint(roundId));
                 dice = waiting.Dice;
+                overrideApplied = true;
             }
 
             await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -404,6 +409,33 @@ public sealed class TaiXiuRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         // A new statement takes a new snapshot: every batch that held the row FOR SHARE has committed or rolled back by now,
         // and no batch can start until this transaction ends.
         var bets = await ReadBetsAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
+
+        // Admin "auto thua" (standing per game, docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2): consulted only when no one-shot
+        // set-result won this close, and only while sign-up is closed (the same lab gate as the override). The result is
+        // forced onto the side holding the LEAST staked money — the heavier side (whoever bet big) loses. Read in THIS
+        // transaction, after the claim waited out every bet batch, so the positions are final; any trouble reading it, or
+        // a round nobody bet in, leaves the crypto roll (the brake never forces a loss on uncertainty, CLAUDE.md rule 16).
+        if (!overrideApplied
+            && bets.Count > 0
+            && configuration is not null
+            && IdentityOptions.RegistrationClosed(configuration))
+        {
+            bool autoLose;
+            await using (var control = new NpgsqlCommand(
+                "SELECT coalesce((SELECT auto_lose FROM game.result_control WHERE game_id = $1), false)",
+                connection,
+                transaction))
+            {
+                control.Parameters.Add(Smallint(GameId));
+                autoLose = (bool)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            }
+
+            if (autoLose)
+            {
+                dice = Dice.RollOn(AutoLoseDice, AutoLose.Winner(bets));
+            }
+        }
+
         var outcome = RoundRules.Resolve(bets, dice, rakeBasisPoints);
 
         await using (var refunds = new NpgsqlCommand(

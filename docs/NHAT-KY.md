@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-26 — Móng can thiệp admin + "auto thua" Tài Xỉu (bước 1)
+
+- **Bối cảnh & chốt (sau khi soi mã 4 họ game):** chủ dự án muốn móng can thiệp dùng chung cho 60+ game sau. BỎ `set-%` và
+  `set-quỹ`; GIỮ 2 lever: `set-cầu` (một ván) + **`auto thua`** (chế độ đứng, nút bật/tắt mỗi game, TRANG RIÊNG). Lý do bỏ:
+  Tài Xỉu cân cửa — phế `⌊matched×bp⌋` KHÔNG phụ thuộc xúc xắc nên "nhà cái thắng %" vô nghĩa; 3 game đối nhà cái rút kết quả
+  (+MD5) lúc MỞ ván; "quỹ" hệ cũ là bộ điều khiển RTP tự động cho đám đông người lạ — lab một người chơi xu ảo không cần, và
+  nó chính là ổ lỗi cũ (rule 12/20/21). Làm kiểu **quyết lúc chốt** (nhìn được cược) như Tài Xỉu, chấp nhận MD5 lệch. Thiết kế
+  đầy đủ + phân tích "quỹ": `docs/THIET-KE-ADMIN-CAN-THIEP.md`.
+- **Auto thua Tài Xỉu:** bật ⇒ mỗi ván lúc chốt cho **bên NHẸ tiền thắng** (bên nặng = người cược to thua). Chỉ nhìn tiền
+  trên cửa (không biết "ai là chủ") nên cược to tự làm cửa đó nặng và tự thua; user đặt cả hai cửa ⇒ bên ít tiền thắng. Thứ
+  tự ưu tiên: set-cầu (1 ván, nếu chờ) > auto thua > RNG. Chỉ áp khi **đăng ký đóng**; đọc control lỗi / không có cược ⇒ giữ
+  **RNG** (phanh = KHÔNG ép — rule 16).
+- **Tệp:** `Sql/V044_result_control.sql` (bảng `game.result_control`: `game_id PK, auto_lose, updated_by, updated_at` + CHECK
+  `updated_by` + grants backoffice/platform; live-safe) + migration `20261026140000_ResultControl` (+Designer); luật thuần
+  `Games.TaiXiu/AutoLose.cs` (`Winner`) + `Dice.RollOn` (crypto, roll tới bên đã chọn); `TaiXiuRoundStore.CloseAsync` (đọc
+  `result_control` TRONG giao dịch chốt, áp sau khi khoá & đọc cược, cờ `overrideApplied` giữ ưu tiên set-cầu); service
+  `Backoffice/GameAutoLoseAdmin` + `AdminGameEndpoints` (`GET/POST …/auto-lose`, superadmin+CSRF+audit) + DI; web trang RIÊNG
+  `web/src/AutoLose.tsx` (nav "Auto thua", icon coins) + `api.ts` + `App.tsx`; đăng ký V044 vào `LiveMigrationTests` (4 mảng).
+- **Kiểm:** build backend 0 lỗi/0 cảnh báo; web `tsc --noEmit` (strict + noUnusedLocals) + vite 0 lỗi; `AutoLoseTests` **9/9
+  xanh** (bên nhẹ thắng, cửa trống thắng ở 0, hoà→Tài, cộng dồn theo cửa, RollOn loại vòng sai bên + từ chối side lạ). Đột
+  biến bao: RollOn sai bên / control lỗi phải giữ RNG.
+- **Còn nợ:** test tích hợp close-time trên **PostgreSQL thật** (chạy CI/VPS — Windows cục bộ không có PG) — nên thêm trước
+  khi dựa nhiều. Bước sau: Bầu Cua (`argmax HouseNet`) → Sicbo + Xóc Đĩa (ghi đè lúc chốt + **kiểm MD5 lệch không vỡ client**
+  + bonus Sicbo) → nút nổ hũ.
+- **Cạm bẫy:** game đối nhà cái rút kết quả lúc MỞ ván ⇒ auto thua/ set-cầu cho chúng phải ghi đè lúc chốt và MD5 sẽ lệch
+  (chủ dự án chấp nhận; phải kiểm client còn chạy). Tài Xỉu dùng được NGAY vì rút lúc chốt, nên làm trước để dựng bộ xương móng.
+
 ## 2026-10-26 — Bỏ nhãn MARKETING (→ TEST), nới cổng set-result trong lab, bật bàn ảo Sicbo
 
 - **Bỏ nhãn `marketing` (V042):** chủ dự án — tên "MARKETING" khiến agent tưởng hệ lừa người chơi thật. Nhãn code 4 bị XOÁ

@@ -20,6 +20,7 @@ public static class AdminGameEndpoints
     public const string SwitchPath = "/api/admin/games/{id:int}/switch";
     public const string ResultPath = "/api/admin/games/{id:int}/result";
     public const string TablePath = "/api/admin/games/{id:int}/table";
+    public const string AutoLosePath = "/api/admin/games/{id:int}/auto-lose";
 
     private const int MaxNoteLength = 500;
 
@@ -33,6 +34,8 @@ public static class AdminGameEndpoints
         app.MapPost(ResultPath, SetResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(ResultPath, ClearResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(TablePath, GetTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AutoLosePath, GetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(AutoLosePath, SetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -186,6 +189,57 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new ClearResultResponse(cleared));
     }
 
+    // ---- Auto thua (auto-lose, standing per game): a toggle page apart from set-result; superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetAutoLoseAsync(int id, HttpContext http, BackofficeAuth auth, GameAutoLoseAdmin autoLose, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return TypedResults.Ok(new AutoLoseResponse(await autoLose.GetAsync((short)id, ct).ConfigureAwait(false)));
+    }
+
+    private static async Task<IResult> SetAutoLoseAsync(int id, HttpContext http, BackofficeAuth auth, GameAutoLoseAdmin autoLose, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        SetAutoLoseRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetAutoLoseRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.On is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var on = await autoLose.SetAsync(
+            (short)id, request.On.Value, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new AutoLoseResponse(on));
+    }
+
     private static bool IsFace(int? value) => value is >= 1 and <= 6;
 
     private static ResultDto? ToDto(GameResultOverrideRow? row) =>
@@ -206,4 +260,8 @@ public static class AdminGameEndpoints
     public sealed record ResultResponse(ResultDto? Result);
 
     public sealed record ClearResultResponse(bool Cleared);
+
+    public sealed record SetAutoLoseRequest(bool? On);
+
+    public sealed record AutoLoseResponse(bool On);
 }

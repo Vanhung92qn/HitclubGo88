@@ -33,6 +33,30 @@ public readonly record struct Dice
         return new Dice(source.NextFace(), source.NextFace(), source.NextFace());
     }
 
+    /// <summary>
+    /// A roll from <paramref name="source"/> whose <see cref="Winner"/> is <paramref name="side"/> — rolling again until
+    /// one lands there (admin "auto thua", docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2). Both sides are reachable (Tài: totals
+    /// 11–18, Xỉu: 3–10), so a uniform crypto source lands on either in ~2 rolls on average; the dice within a side are
+    /// still that source's, so the forced side shows a natural, unpredictable total.
+    /// </summary>
+    public static Dice RollOn(IDieSource source, Side side)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!Enum.IsDefined(side))
+        {
+            throw new ArgumentOutOfRangeException(nameof(side), side, "Unknown side.");
+        }
+
+        while (true)
+        {
+            var dice = Roll(source);
+            if (dice.Winner == side)
+            {
+                return dice;
+            }
+        }
+    }
+
     private static int Face(int value, string name) =>
         value is >= 1 and <= 6 ? value : throw new ArgumentOutOfRangeException(name, value, "A die shows 1 to 6.");
 }

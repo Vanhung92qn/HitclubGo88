@@ -4,6 +4,7 @@ import { Icon, IconSprite } from './icons'
 import Players from './Players'
 import Games from './Games'
 import GameResultPage from './GameResult'
+import AutoLosePage from './AutoLose'
 import * as api from './api'
 import type { AdminUser } from './api'
 
@@ -229,7 +230,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 interface NavItem {
   view: View
@@ -243,6 +244,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'players', icon: 'users', label: 'Người chơi', group: 'Quản lý' },
   { view: 'games', icon: 'dice', label: 'Đóng/mở game', group: 'Quản lý' },
   { view: 'result', icon: 'pencil', label: 'Chỉnh cầu', group: 'Quản lý' },
+  { view: 'autolose', icon: 'coins', label: 'Auto thua', group: 'Quản lý' },
   { view: 'cashflow', icon: 'wallet', label: 'Nạp / rút', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
@@ -419,6 +421,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <Games onExpired={onSignedOut} />
           ) : view === 'result' ? (
             <GameResultPage onExpired={onSignedOut} />
+          ) : view === 'autolose' ? (
+            <AutoLosePage onExpired={onSignedOut} />
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}
