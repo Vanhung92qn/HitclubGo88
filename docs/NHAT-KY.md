@@ -116,8 +116,7 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   `GameRulesPurityTests` (một dòng kiểm "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`, `docs/README.md`, tệp này.
 - **Cạm bẫy:** (1) hai tài liệu Go88 cũ trong `_ke-thua/` hiệu chỉnh theo client **Go88** — đừng bê số; (2) "Chi 3" của client là
   chi **3 lá** (đánh số ngược cách nói thường); (3) `605` được nhận là **cuối cùng** — client ẩn nút Xếp lại khi `r > 0`, nên server
-  không bao giờ gửi `r:1` lúc "Xếp xong"; (4) chạy Python ghi tệp bằng `newline='
-'`; đường tạm của Python trên Windows phải là
+  không bao giờ gửi `r:1` lúc "Xếp xong"; (4) chạy Python ghi tệp bằng `newline='\n'`; đường tạm của Python trên Windows phải là
   `C:/…`, không phải `/c/…`.
 
 ## 2026-10-26 — Gói khung `p6-framework`: món 1–3 + danh sách `300` mỗi mức cược (nhánh `framework/p6`)
