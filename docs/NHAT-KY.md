@@ -108,6 +108,13 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   **Đột biến 24 phép, tất cả ĐỎ** (ghi trong commit): 11 ở bộ chấm/so của client, 12 ở đường tiền, 1 ở nhận bài. S6 ("hai nhà lủng
   trả nhau") **sống sót lần đầu** ⇒ thêm kịch bản hai nhà cùng lủng ⇒ đỏ. Một phép **tương đương** ghi nhận: xám chi giữa = xám
   chi 3 cùng hạng (cần 6 lá một hạng, không xảy ra).
+- **Phép thử client thật trên server giả** (`52f195c`, `node e2e/probes/binh-run.mjs`; stub `e2e/stub/maubinh-world.mjs` kế thừa
+  thế giới Tiến Lên, không sửa tệp nào của nó): **6/6 lượt AS RECORDED ở hai bộ mã**, 32 hành vi — B1 sảnh gid 4 (`313` gửi
+  `Mu: 0`) → `204` (chủ bàn tự `5`) → BẮT ĐẦU = `698` → `607` → `600` → kéo thả thật = `606` → `603`/`604` → `605` hỏng/được;
+  B2 thời lượng màn kết quả **đo 29,818 s / công thức 29,8 s** và **7,003 s / 7 s**; B3 nối lại lúc xếp (`re`, `cs`, `pS`, `rr`,
+  `rmT`) và trong pha kết quả (`fi`). 4 đột biến stub đều bị bắt — `gS 3` kiểu Tiến Lên làm client về `WAITING` ⇒ móc `gS` của lead
+  là bắt buộc. Phát hiện thêm: client **tự sắp lại thứ tự lá trong từng chi** trước `603`/`605` (`sapXepBai`); báo binh bị từ
+  chối một lần thì nút xám tới hết ván.
 - 🔴 **HANDOFF: cần lead gộp** — cách bắt đầu ván thứ hai (`204` / `5` = sẵn sàng / `607` / `698`), móc `202` theo họ
   (`gS` 1/4/5, `rmT` theo pha, `re` boolean, `fi`, `pi`, `r` được hiện), khung `600` cho người KHÔNG được chia, `Mu: 0` ở `313`,
   `300` đủ dòng mỗi mức: **`docs/THIET-KE-MAU-BINH.md` §4** (chủ dự án giao lead làm trong gói `p6-framework`; nhánh này không đụng
