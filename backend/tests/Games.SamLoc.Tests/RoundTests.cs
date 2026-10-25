@@ -247,6 +247,17 @@ public sealed class RoundTests
     }
 
     [Fact]
+    public void Nobody_guards_a_seat_that_holds_more_than_one_card_even_if_it_goes_out_next()
+    {
+        // X holds three nines after the jack: G's pass on the jack is no fault, and X going out on its triple pays as usual.
+        var round = Playing(DealOf(1, Gatekeeper, "3h 4c 5d 6h 7s 8c Jc 9s 9c 9d"));
+        round = round.After((1, "3h 4c 5d 6h 7s 8c"), (0, Pass), (1, "Jc"));
+        var pass = round.Move(0, Pass);
+        Assert.Null(pass.State.GatekeeperAtFault);
+        Assert.Equal(RoundEnding.WentOut, Assert.IsType<RoundFinished>(Assert.Single(pass.State.Move(1, "9s 9c 9d").Events)).Outcome.Ending);
+    }
+
+    [Fact]
     public void A_fault_is_forgotten_by_any_move_that_does_not_put_the_next_seat_out()
     {
         var state = Playing(DealOf(1, Gatekeeper, LastCardSeat));
