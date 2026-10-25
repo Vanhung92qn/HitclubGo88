@@ -234,11 +234,11 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
 type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'baucua' | 'xocdia' | 'sicbo' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
-const CONTROL: ReadonlyArray<{ view: View; label: string }> = [
-  { view: 'result', label: 'Tài Xỉu' },
-  { view: 'baucua', label: 'Bầu Cua' },
-  { view: 'xocdia', label: 'Xóc Đĩa' },
-  { view: 'sicbo', label: 'Sicbo' },
+const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
+  { view: 'result', label: 'Tài Xỉu', icon: 'dice' },
+  { view: 'baucua', label: 'Bầu Cua', icon: 'bug' },
+  { view: 'xocdia', label: 'Xóc Đĩa', icon: 'disc' },
+  { view: 'sicbo', label: 'Sicbo', icon: 'cube' },
 ]
 
 interface NavItem {
@@ -252,6 +252,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'dashboard', icon: 'grid', label: 'Bảng điều khiển', group: 'Tổng quan' },
   { view: 'players', icon: 'users', label: 'Người chơi', group: 'Quản lý' },
   { view: 'games', icon: 'dice', label: 'Đóng/mở game', group: 'Quản lý' },
+  { view: 'autolose', icon: 'bolt', label: 'Auto thua', group: 'Quản lý' },
   { view: 'cashflow', icon: 'wallet', label: 'Nạp / rút', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
@@ -340,7 +341,7 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
                     aria-expanded={ctrlOpen || CONTROL.some((c) => c.view === view)}
                     onClick={() => setCtrlOpen((o) => !o)}
                   >
-                    <Icon name="pencil" />
+                    <Icon name="target" />
                     <span className="nav-text">Chỉnh cầu</span>
                     <span style={{ marginLeft: 'auto', opacity: 0.6 }}>{ctrlOpen || CONTROL.some((c) => c.view === view) ? '▾' : '▸'}</span>
                   </button>
@@ -352,8 +353,9 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
                           className={`nav-item${c.view === view ? ' active' : ''}`}
                           aria-current={c.view === view ? 'page' : undefined}
                           onClick={() => go(c.view)}
-                          style={{ paddingLeft: '2.4rem' }}
+                          style={{ paddingLeft: '1.4rem' }}
                         >
+                          <Icon name={c.icon} />
                           <span className="nav-text">{c.label}</span>
                         </button>
                       ))

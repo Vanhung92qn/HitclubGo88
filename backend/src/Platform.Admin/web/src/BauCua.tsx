@@ -29,9 +29,7 @@ type Triple = [number, number, number]
 export default function BauCua({ onExpired }: { onExpired: () => void }): ReactNode {
   const [gid, setGid] = useState(16)
   const [table, setTable] = useState<api.BauCuaTable | null>(null)
-  const [pick, setPick] = useState<Triple>([0, 0, 0])
-  const [percent, setPercent] = useState<number | null>(null)
-  const [draft, setDraft] = useState('')
+  const [pick, setPick] = useState<Triple>([-1, -1, -1]) // -1 = chưa chọn (ngẫu nhiên, không ép)
   const [popGate, setPopGate] = useState(0)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,7 +41,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
     let alive = true
     first.current = true
     async function tick(): Promise<void> {
-      const [t, pc] = await Promise.all([api.getBauCuaTable(gid), api.getAutoLose(gid)])
+      const t = await api.getBauCuaTable(gid)
       if (!alive) {
         return
       }
@@ -55,12 +53,6 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
       } else if (t.status === 401) {
         onExpired()
         return
-      }
-      if (pc.ok) {
-        setPercent(pc.value)
-        if (first.current) {
-          setDraft(String(pc.value))
-        }
       }
       first.current = false
     }
@@ -85,6 +77,10 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
   const left = open && closesAt > opensAt ? Math.max(0, Math.min(1, (closesAt - now) / (closesAt - opensAt))) : open ? 1 : 0
   const gateStake = (g: number): number => table?.gates.find((x) => x.gate === g)?.stake ?? 0
   const pending = table?.pending ?? null
+  // Gates the revealed result landed on — their frames blink so the admin sees the winners at a glance.
+  const winners = round?.status === 2 && round.die1 !== null
+    ? new Set<number>([round.die1, round.die2 ?? round.die1, round.die3 ?? round.die1])
+    : new Set<number>()
 
   async function setCau(): Promise<void> {
     setBusy(true); setMsg('')
@@ -104,17 +100,6 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
     if (r.ok) { setMsg('Đã huỷ cầu chờ.'); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
     else setMsg('Không huỷ được.')
-  }
-
-  async function savePercent(): Promise<void> {
-    const n = Math.round(Number(draft))
-    if (!Number.isFinite(n) || n < 0 || n > 100) { setMsg('% phải 0–100.'); return }
-    setBusy(true); setMsg('')
-    const r = await api.setAutoLose(gid, n)
-    setBusy(false)
-    if (r.ok) { setMsg(`Đã đặt auto thua ${n}%.`); setReload((x) => x + 1) }
-    else if (r.status === 401) onExpired()
-    else setMsg('Không lưu được auto thua.')
   }
 
   async function pop(): Promise<void> {
@@ -177,7 +162,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
         ) : null}
         <div className="bc-board">
           {ANIMALS.map((a, eid) => (
-            <div key={eid} className="bc-cell">
+            <div key={eid} className={`bc-cell${winners.has(eid) ? ' bc-win' : ''}`}>
               <img className="bc-animal" src={iconUrl(gid, eid)} alt={a.name} />
               <div className="bc-name">{a.name}</div>
               <div className="bc-stake num">{fmt(gateStake(eid))}</div>
@@ -186,13 +171,17 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
         </div>
       </div>
 
-      {/* Chỉnh cầu */}
-      <div className="card card-pad reveal d2" style={{ marginTop: '1rem' }}>
+      {/* Chỉnh cầu (trái) + Nổ hũ (phải) */}
+      <div className="grid-2" style={{ marginTop: '1rem' }}>
+      <div className="card card-pad reveal d2">
         <div className="bc-section-head">
-          <span className="t-h">🎯 Chỉnh cầu (ép kết quả ván tới)</span>
+          <span className="t-h">🎯 Chỉnh cầu (ép kết quả ván đang chạy)</span>
           <span className="bc-chosen">
             Kết quả chọn:
-            {pick.map((d, i) => <img key={i} className="bc-chosen-die" src={iconUrl(gid, d)} alt={ANIMALS[d].name} />)}
+            {pick.map((d, i) => d < 0
+              ? <span key={i} className="bc-chosen-die bc-q">?</span>
+              : <img key={i} className="bc-chosen-die" src={iconUrl(gid, d)} alt={ANIMALS[d].name} />)}
+            {pick.some((d) => d < 0) ? <span className="muted-sm" style={{ marginLeft: '.3rem' }}>(ngẫu nhiên — chưa ép)</span> : null}
           </span>
         </div>
         {[0, 1, 2].map((slot) => (
@@ -212,38 +201,29 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
           </div>
         ))}
         <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.6rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn primary" disabled={busy} onClick={setCau}>Đặt cầu</button>
+          <button type="button" className="btn primary" disabled={busy || pick.some((d) => d < 0)} onClick={setCau}>Đặt cầu</button>
           {pending ? <button type="button" className="btn" disabled={busy} onClick={clearCau}>Huỷ cầu</button> : null}
-          <span className="muted-sm">
-            {pending ? `Đang chờ: ${ANIMALS[pending.die1].name} - ${ANIMALS[pending.die2].name} - ${ANIMALS[pending.die3].name} (${pending.createdBy})` : 'Không có cầu chờ.'}
-          </span>
+        </div>
+        <div className="muted-sm" style={{ marginTop: '.4rem' }}>
+          {pending ? `Đang chờ: ${ANIMALS[pending.die1].name} - ${ANIMALS[pending.die2].name} - ${ANIMALS[pending.die3].name} (${pending.createdBy})` : 'Không có cầu chờ.'}
         </div>
       </div>
 
-      {/* Auto thua + Nổ hũ */}
-      <div className="grid-2" style={{ marginTop: '1rem' }}>
-        <div className="card card-pad reveal d2">
-          <div className="t-h">💸 Auto thua</div>
-          <p className="muted-sm" style={{ marginTop: '.3rem' }}>% số ván ép người chơi thua (kết quả về cửa ít tiền nhất). 0 = tắt.</p>
-          <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.4rem' }}>
-            <input className="input" style={{ maxWidth: '5.5rem' }} type="number" min={0} max={100} inputMode="numeric"
-              value={draft} onChange={(e) => setDraft(e.target.value)} />
-            <span className="muted-sm">%</span>
-            <button type="button" className="btn sm primary" disabled={busy} onClick={savePercent}>Lưu</button>
-            <span className={`pill ${(percent ?? 0) > 0 ? 'fail' : 'ok'}`}>{(percent ?? 0) > 0 ? `Đang ép ${percent}%` : 'Tắt'}</span>
-          </div>
+      <div className="card card-pad reveal d2">
+        <div className="bc-section-head">
+          <span className="t-h">🎰 Nổ hũ</span>
+          <span className="bc-chosen">Cửa chọn: <img className="bc-chosen-die" src={iconUrl(gid, popGate)} alt={ANIMALS[popGate].name} /> {ANIMALS[popGate].name}</span>
         </div>
-        <div className="card card-pad reveal d2">
-          <div className="t-h">🎰 Nổ hũ</div>
-          <p className="muted-sm" style={{ marginTop: '.3rem' }}>Hẹn nổ hũ trên một cửa; ván trống kế tiếp nổ, chia cho tên ảo.</p>
-          <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.4rem', flexWrap: 'wrap' }}>
-            <span className="muted-sm">Cửa:</span>
-            <select className="input" style={{ maxWidth: '7rem' }} value={popGate} onChange={(e) => setPopGate(Number(e.target.value))}>
-              {ANIMALS.map((a, eid) => <option key={eid} value={eid}>{a.name}</option>)}
-            </select>
-            <button type="button" className="btn sm danger" disabled={busy} onClick={pop}>Nổ hũ</button>
-          </div>
+        <p className="muted-sm">Chọn cửa (bấm con) rồi Nổ hũ; ván trống kế tiếp nổ, chia cho tên ảo.</p>
+        <div className="bc-pickrow" style={{ marginTop: '.3rem' }}>
+          {ANIMALS.map((a, eid) => (
+            <button key={eid} type="button" className={`bc-chip${popGate === eid ? ' on' : ''}`} title={a.name} onClick={() => setPopGate(eid)}>
+              <img src={iconUrl(gid, eid)} alt={a.name} />
+            </button>
+          ))}
         </div>
+        <button type="button" className="btn danger" style={{ marginTop: '.6rem' }} disabled={busy} onClick={pop}>Nổ hũ cửa {ANIMALS[popGate].name}</button>
+      </div>
       </div>
 
       {msg ? <div className="card card-pad reveal" style={{ marginTop: '1rem' }} role="status">{msg}</div> : null}

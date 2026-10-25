@@ -75,8 +75,6 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
   const [now, setNow] = useState(() => Date.now())
   const [toasts, setToasts] = useState<Toast[]>([])
   const toastId = useRef(0)
-  const [alPct, setAlPct] = useState<number | null>(null)
-  const [alDraft, setAlDraft] = useState('')
 
   function toast(kind: Toast['kind'], text: string): void {
     const id = (toastId.current += 1)
@@ -112,35 +110,10 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
     return () => window.clearInterval(h)
   }, [])
 
-  useEffect(() => {
-    let alive = true
-    api.getAutoLose(GID).then((r) => { if (alive && r.ok) { setAlPct(r.value); setAlDraft(String(r.value)) } })
-    return () => { alive = false }
-  }, [])
-
   async function refresh(): Promise<void> {
     const r = await api.getGameTable(GID)
     if (r.ok) {
       setTable(r.value)
-    }
-  }
-
-  async function saveAutoLose(): Promise<void> {
-    const n = Math.round(Number(alDraft))
-    if (!Number.isFinite(n) || n < 0 || n > 100) {
-      toast('err', '% phải 0–100.')
-      return
-    }
-    setBusy(true)
-    const r = await api.setAutoLose(GID, n)
-    setBusy(false)
-    if (r.ok) {
-      setAlPct(n)
-      toast('ok', `Đã đặt auto thua ${n}%.`)
-    } else if (r.status === 401) {
-      onExpired()
-    } else {
-      toast('err', 'Không lưu được auto thua.')
     }
   }
 
@@ -206,18 +179,6 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
           <p className="page-sub reveal d1">
             Đặt trước kết quả cho <b>ván đang chạy</b> (áp khi ván đóng). Danh sách bên dưới chỉ hiện người chơi thật và tài khoản marketing.
           </p>
-        </div>
-      </div>
-
-      <div className="card card-pad reveal d1" style={{ marginBottom: '1rem' }}>
-        <div className="t-h">💸 Auto thua (Tài Xỉu)</div>
-        <p className="muted-sm" style={{ marginTop: '.3rem' }}>% số ván ép người chơi thật thua (bên bạn đặt nhiều hơn sẽ thua). 0 = tắt.</p>
-        <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', marginTop: '.4rem' }}>
-          <input className="input" style={{ maxWidth: '5.5rem' }} type="number" min={0} max={100} inputMode="numeric"
-            value={alDraft} onChange={(e) => setAlDraft(e.target.value)} />
-          <span className="muted-sm">%</span>
-          <button type="button" className="btn sm primary" disabled={busy} onClick={saveAutoLose}>Lưu</button>
-          <span className={`pill ${(alPct ?? 0) > 0 ? 'fail' : 'ok'}`}>{(alPct ?? 0) > 0 ? `Đang ép ${alPct}%` : 'Tắt'}</span>
         </div>
       </div>
 
