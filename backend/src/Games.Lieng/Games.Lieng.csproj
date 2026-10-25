@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Liêng's rules, pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The shuffle's source is injected.
+       Only Platform.Core: enforced by Platform.Architecture.Tests. The table, the chips on it, the sockets and the ledger
+       around these rules live elsewhere (docs/THIET-KE-LIENG.md). -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A round's outcome and its events are made by the rules alone (internal constructors): what is built from one
+         tells what a round the rules played did. The rules' own tests may look inside. -->
+    <InternalsVisibleTo Include="Games.Lieng.Tests" />
+  </ItemGroup>
+
+</Project>

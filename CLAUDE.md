@@ -398,5 +398,9 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | chip lúc chia / chip sau ván (của một ghế) | `DealRequest.Chips` / `chips_after` (`SeatPayout.Chips`) | | ghế thiếu chip ở bàn chờ (giữ chỗ chờ nạp) | short seat (`ShortSince`, `ShortSeatKept`) |
 | điều kiện vào bàn (số dư tối thiểu, phiếu vào bàn có mMBI/MMBI) | `TableEntry` (`ToSit`, `Ticket`) | | danh sách bàn `300` từng bàn một (game mua chip) / một bàn mở trong danh sách | `TableListing.EveryTable` / `TableCount` (`ReadTablesAsync`) |
 | đặt phòng (`315`) / trả chỗ đặt (`316`) / chỗ đã đặt | `BookAsync` (`RoomBookRequest`, `RoomBooking`) / `Unbook` / `Booking` (`TablePolicy.Booking`, `BookingGrace`) | | đối soát ví bàn: ví bàn được giải thích (R1) / lần ngồi trả đủ chip (R3) / chỉ bàn bài động vào ví bàn / giao dịch lần ngồi là tiền của chính người ngồi | `CardStackIsExplained` / `CardSittingPaysBackItsChips` (`CardStackStrandedAfter`) / `CardStackMovesOnlyAtTheTables` / `CardSittingMovesItsPlayersOwnChips` |
+| Liêng (bộ ba lá liên tiếp) / Sáp (bộ ba) / Ảnh, "Bộ Đội" (ba lá J/Q/K có đôi) / điểm (Liêng) | `HandKind.Straight` / `Triple` / `Pictures` / `Points` | | lá có chất cao nhất (so khi bằng bộ) / nhãn bài client (`rh` 0–12) | `Hand.BestCard` / `Hand.Label` |
+| tiền sàn (Liêng) / nặn bài (pha xem bài trước vòng cược) | `Ante` / `Squeeze` (`RoundPhase.Squeeze`, `Round.OpenBetting`) | | xem / tất tay (Liêng) | `Check` / `AllIn` (`SeatAction`) |
+| lật bài cho cả bàn xem (709, tối đa 2 lá) | `Show` / `CardsShown` (`SeatState.Shown`) | | khoảng tố được phép (tối thiểu / tối đa trên mức theo) | `RaiseRange` (`Least`, `Most`) |
+| chip trên bàn của một ghế lúc chia (Liêng) | `Chips` (`RoundSetup.Chips`) | | người tranh một nồi / phần thắng từ người khác (gốc phế của nồi) | `Pot.Contenders` / `Pot.Take` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

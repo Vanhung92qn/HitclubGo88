@@ -162,6 +162,42 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
 - **Cạm bẫy:** (1) `smallint+smallint` PG trả int2 ⇒ `ScalarAsync<int>` ném InvalidCast (test — cast `::int`). (2) phải khóa
   ván FOR UPDATE rồi ghi coins trong MỘT update 1→2 (trigger cấm đổi coins ở 2→2). (3) migration V090–092 dùng dải Ba Cây
   (đã hoãn) để không đụng nhánh game V050–089. (4) hũ chỉ Tứ Linh phòng 0.
+## 2026-10-26 — Liêng (gid 5), làn `game/lieng`: luật thuần + máy đối chứng nhãn client
+
+- **Phạm vi được duyệt** (chủ dự án 2026-10-26): luật thuần, máy đối chứng, test 100 nghìn ván, hợp đồng dây, thiết kế
+  đường tiền buy-in (gửi lead), e2e stub. **KHÔNG** khung, **KHÔNG** migration, **KHÔNG** mã tiền: ví bàn buy-in + cách bắt
+  đầu `204/708/698` do lead dựng trong gói khung `p6-framework` (Liêng và Mậu Binh cùng dùng). Có tag thì rebase, cắm Liêng,
+  viết V060. Luật L1–L6, M1–M4, B1: theo đề xuất (`docs/THIET-KE-LIENG.md` §3).
+- **`Games.Lieng`** (`backend/src/Games.Lieng/`): `Card` (mã client, chất ♦>♥>♣>♠, hạng 2…A, điểm A=1/10-K=0), `Hand` (Sáp >
+  Liêng > Ảnh > Điểm; Liêng A-2-3…Q-K-A, J-Q-K là Liêng, K-A-2 không; bằng bộ ⇒ lá có chất cao nhất — hai tay cùng bộ bài
+  không bao giờ hoà), `Deal` (Fisher–Yates rút đúng số lá cần, ghế sau người thắng ván trước đi đầu), `Round` (tiền sàn →
+  nặn bài → MỘT vòng cược, tố lại không giới hạn, tố tối thiểu = mức cược hoặc phần còn trả lời được, tối đa = phần người giàu
+  nhất còn lại trả lời được; theo/xem/úp/tất tay; lật ≤ 2 lá; máy đánh hộ: xem nếu được, không thì úp), `Settlement` (nồi
+  chính + nồi phụ theo mức của người còn lại; nồi trên cùng mở ⇒ không đồng nào thừa; phế từng nồi trên phần thắng từ người
+  khác, làm tròn xuống), `RoundView` (một ghế chỉ thấy bài mình + bài người khác ĐÃ LẬT), `LiengRoundTranscript` (định dạng 1,
+  phát lại được). Bài người úp **không bao giờ** vào `RoundOutcome.Shown`.
+- **Máy đối chứng** `tools/lieng-diff/lieng-diff.mjs`: cắt `checkSap/checkLieng/checkBoDoi/getDiem/sortVector` + hàm đổi chỗ
+  khỏi bundle `lieng` ĐÃ PHÁT HÀNH, `GameCard.decodeCard` khỏi bundle `base`, chạy trong `vm` rỗng; đòi bundle còn đúng dòng
+  thứ tự hỏi nhãn (`:501`). 22.100 bộ × 6 thứ tự ⇒ corpus `TestData/client-labels.txt` (S 52 · L 768 · B 144 · điểm 21.136 —
+  khớp tính tay). `check` với bundle dựng lại `build/web-mobile/assets/lieng/index.9fabf.js`: cùng từng dòng.
+  `ClientLabelsTests`: **0 lệch** giữa nhãn client và `Hand.Label`.
+- **Test** `Games.Lieng.Tests`: 65 bài (~6 s), gồm **100.000 ván ngẫu nhiên** 2–9 ghế (Σ nồi = Σ cược; Σ ròng + phế = 0; ròng ≥
+  −cược; chip sau ≥ 0; phế ≤ ⌊gốc × tỉ lệ⌋; người thắng nồi là tay mạnh nhất trong người tranh; người úp không được lộ bài; lời
+  từ chối không đổi gì; mức bàn luôn thuộc một ghế còn lại; bản chép phát lại ra đúng kết quả, mã hoá–giải mã ra đúng byte;
+  bộ sinh phải chạm đủ 12 tình huống: xem, theo, tố, úp, máy đánh, lật, so bài, còn một người, nồi phụ, tất tay, tố dưới
+  mức cược, không ai cược được).
+- **Đột biến** (script tạm ở scratchpad, mỗi phép một thay chữ, chạy cả bộ test, khôi phục): 15/15 phép thật bị bắt — gộp
+  nồi phụ, phế trên cả nồi, đóng nồi trên cùng, lộ bài người úp, bỏ A-2-3, J-Q-K thành Ảnh, xếp chất theo mã, 10 tính 1
+  điểm, bỏ trần "người khác trả lời được", theo vượt số chip, cho xem khi còn thiếu, người úp được lật, lật lá không giữ, lật
+  3 lá, ghế đủ mức bị hỏi lại. Hai phép **sống sót là đột biến tương đương** (đặt lại `HasActed` khi tố; điều kiện "còn
+  một ghế"): cả hai dòng là mã thừa ⇒ **đã bỏ**, thay bằng bất biến trong test thuộc tính ("mức bàn luôn của một ghế còn
+  lại"). Phía Node: bundle sửa K-A-2 thành Liêng ⇒ `check` báo DIFFER; đảo thứ tự hỏi nhãn ⇒ máy dừng.
+- **Cạm bẫy — test dò theo TÊN:** `TienLenPlugInTests.Every_hand_of_a_round_is_named…` tìm chữ `RoundState`/`RoundTranscript`
+  trên MỌI tệp ngoài `Games.TienLen` ⇒ kiểu cùng tên của game khác (khác namespace) làm nó đỏ. Trong làn: đặt tiền tố tên game
+  như tiền lệ `BauCuaPhase`/`SicboPhase` ⇒ `LiengRoundState`, `LiengRoundTranscript`. **HANDOFF: cần lead gộp** (đề xuất, không
+  sửa trong làn): giới hạn phép dò đó vào không gian tên `Games.TienLen` thay vì vào tên trần.
+- **Tệp dùng chung chỉ thêm dòng Liêng**: `Platform.slnx` (2 dòng), `DependencyRulesTests.GameRuleProjects`,
+  `GameRulesPurityTests` (dòng canh "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`.
 
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 
