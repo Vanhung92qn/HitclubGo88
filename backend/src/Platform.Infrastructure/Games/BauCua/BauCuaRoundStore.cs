@@ -340,7 +340,8 @@ public sealed class BauCuaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
                 "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
             {
                 control.Parameters.Add(Smallint(GameId));
-                percent = await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short stored ? stored : 0;
+                // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+                percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
             }
 
             if (AutoLose.Strikes(percent, AutoLoseRandom.NextBelow(100)))

@@ -428,7 +428,8 @@ public sealed class TaiXiuRoundStore(NpgsqlDataSource dataSource, PostgresLedger
                 transaction))
             {
                 control.Parameters.Add(Smallint(GameId));
-                percent = await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short stored ? stored : 0;
+                // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+                percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
             }
 
             // The percent% of rounds forced to lose, drawn from the OS cryptographic generator (CLAUDE.md rule 15).

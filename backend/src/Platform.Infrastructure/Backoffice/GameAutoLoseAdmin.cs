@@ -23,7 +23,8 @@ public sealed class GameAutoLoseAdmin(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand(
             "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short stored ? stored : 0;
+        // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+        return (int)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
     }
 
     /// <summary>Sets the auto-lose percentage for a game (clamped 0–100, upsert) and audits it. Returns the stored value.</summary>
