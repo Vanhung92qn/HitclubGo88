@@ -197,7 +197,23 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
   như tiền lệ `BauCuaPhase`/`SicboPhase` ⇒ `LiengRoundState`, `LiengRoundTranscript`. **HANDOFF: cần lead gộp** (đề xuất, không
   sửa trong làn): giới hạn phép dò đó vào không gian tên `Games.TienLen` thay vì vào tên trần.
 - **Tệp dùng chung chỉ thêm dòng Liêng**: `Platform.slnx` (2 dòng), `DependencyRulesTests.GameRuleProjects`,
-  `GameRulesPurityTests` (dòng canh "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`.
+  `GameRulesPurityTests` (dòng canh "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`, một dòng ở `docs/README.md` §3.
+- **Hợp đồng dây `docs/HOP-DONG-LIENG.md`** (mọi ô có `tệp:dòng` client) + **thiết kế `docs/THIET-KE-LIENG.md`** (luật đã chốt §3,
+  bản vẽ cắm khung §4, **§5 đề xuất đường tiền ví bàn GỬI LEAD** — T1 mua/nạp chip `buyin:<seatRowId>:<n>` (n đếm trong DB), T2
+  chia không tiền nhưng ghi `chips_at_deal` dưới khoá, T3 kết ván một giao dịch giữa các ví bàn, T4 trả chip `cashout:<seatRowId>`;
+  huỷ ván không tiền; quét trả chip trước khi slot mở lại; T4 bị chặn khi ván còn ngờ; đối soát R1–R5). **Chờ duyệt lần 2.**
+- **E2E stub**: `e2e/stub/lieng-world.mjs` (bàn giả nói khung Liêng, dùng lại nguyên `client-front.mjs`) + `e2e/probes-lieng/`
+  (page-probe, lib, run, L1–L6; riêng với bộ probe Tiến Lên, không sửa tệp nào của nó). Client thật (build hiện hành), **12/12
+  lượt AS RECORDED** (6 probe × MessagePack + JSON, 66 hành vi). Tự kiểm: `--mutation no-auto-buy-in` ⇒ L1 CHANGED,
+  `--mutation raise-uncapped` ⇒ L4 CHANGED (mã thoát 1; bản gốc 0). Cần `npm ci` trong `e2e/` (playwright 1.63.0 của lockfile).
+- **Điều probe cho thấy** (đã ghi vào hợp đồng): đường vào bàn là `315` trên socket **slot** → popup `mMBI…MMBI` bước `b` →
+  JoinRoom **4 ô** (khác Go88: không mang tiền) → client **tự gửi `699 {m}`** khi dòng mình `m = 0`; BẮT ĐẦU của chủ bàn là
+  **`698`**, `204` làm client chủ bàn tự gửi `5`; client **tự trừ tiền sàn** lúc `700`; hoạt cảnh chia 1,37 s rồi nặn 8 s;
+  `704.b` = phần THÊM trên mức theo, trần popup = phần người giàu nhất còn lại trả lời được (**trùng `Round.RaiseRange`**); pha
+  kết quả = `tfeg` (7,02 s); chip < mức cược ⇒ popup nạp thêm tự mở.
+- **Phát hiện cần quyết** (`THIET-KE-LIENG.md` §7): `rM = 0` **ẩn nút TỐ** dù ghế còn chip (BBG:917, L6) ⇒ đề xuất `rM` = ví +
+  chip; lỗi sẵn của client: sau `202 re 1` đồng hồ lượt tắt sau ~1 s (tween 1 s của `addInfo`, PPV:155) — ghi lại, không sửa; chống
+  lệnh trùng khi lượt quay vòng nhanh cần thời điểm nhận lệnh từ khung (Q5, lead).
 
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 
