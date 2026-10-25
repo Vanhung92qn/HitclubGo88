@@ -168,29 +168,8 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
   const dieSum = diceFaces ? diceFaces[0] + diceFaces[1] + diceFaces[2] : null
   const ballCls = open ? 'live' : dieSum != null ? '' : 'wait'
   const winSide = dieSum != null ? (dieSum > 10 ? 'tai' : 'xiu') : null
-  // Accounts that block a set on the live round: a real user (kind 1) that is not one of the owner's TEST accounts (label 6).
-  const blockers = bettors.filter((b) => b.kind === 1 && b.effLabel !== 6)
-
-  async function markAllTest(): Promise<void> {
-    setBusy(true)
-    let done = 0
-    for (const b of blockers) {
-      const r = await api.setPlayerLabel(b.id, 6)
-      if (r.ok) {
-        done += 1
-      } else if (r.status === 401) {
-        onExpired()
-        break
-      }
-    }
-    setBusy(false)
-    if (done > 0) {
-      toast('ok', `Đã đánh dấu ${done} tài khoản là TEST — giờ đặt kết quả được rồi.`)
-      void refresh()
-    } else {
-      toast('err', 'Không đánh dấu được.')
-    }
-  }
+  // Lab (V043): while public sign-up is closed, every kind-1 account is the owner's own, so nothing blocks a set-result.
+  // The server is the authority (game.round_has_blocking_stake is constant false); the page no longer pre-blocks.
 
   return (
     <>
@@ -282,15 +261,6 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
         </div>
 
         <div className="xsetbody">
-          {open && blockers.length > 0 ? (
-            <div className="xblock">
-              <div><b>⚠ Chưa đặt được:</b> có USER thật đang cược ván này — {blockers.map((b) => b.username).join(', ')}.</div>
-              <div className="muted-sm" style={{ marginTop: '.2rem' }}>
-                Đánh dấu các tài khoản này là <b>TEST</b> (tài khoản của bạn) thì đặt kết quả được — tài khoản TEST không chặn nữa.
-              </div>
-              <button type="button" className="btn sm" disabled={busy} onClick={markAllTest} style={{ marginTop: '.55rem' }}>Đánh dấu tất cả là TEST</button>
-            </div>
-          ) : null}
           {pending ? (
             <div className="xpending">
               <span>Đang đặt: <b>{pending.die1}-{pending.die2}-{pending.die3}</b> = {pending.die1 + pending.die2 + pending.die3} ({sideName(pending.die1 + pending.die2 + pending.die3)})</span>
@@ -305,7 +275,7 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
               type="button"
               className="btn sm"
               style={{ borderColor: 'var(--tai)', color: 'var(--tai)' }}
-              disabled={busy || !open || blockers.length > 0}
+              disabled={busy || !open}
               onClick={() => { const [a, b, c] = diceForTotal(randInt(11, 17)); void doSet(a, b, c, 'TÀI') }}
             >
               <span className="sheen" />Đặt nhanh TÀI
@@ -314,7 +284,7 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
               type="button"
               className="btn sm"
               style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
-              disabled={busy || !open || blockers.length > 0}
+              disabled={busy || !open}
               onClick={() => { const [a, b, c] = diceForTotal(randInt(4, 10)); void doSet(a, b, c, 'XỈU') }}
             >
               <span className="sheen" />Đặt nhanh XỈU
@@ -330,7 +300,7 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
           <div className="xsetactions">
             <span className="xtotal-hint">Tổng <b className="num">{total}</b> → <b className={sideName(total) === 'Tài' ? 'tai' : 'xiu'}>{sideName(total)}</b></span>
             {pending ? <button type="button" className="btn sm" disabled={busy} onClick={doClear}>Huỷ đặt</button> : null}
-            <button type="button" className="btn sm primary" disabled={busy || !open || blockers.length > 0} onClick={() => doSet(d1, d2, d3)}>
+            <button type="button" className="btn sm primary" disabled={busy || !open} onClick={() => doSet(d1, d2, d3)}>
               <span className="sheen" />Đặt kết quả
             </button>
           </div>

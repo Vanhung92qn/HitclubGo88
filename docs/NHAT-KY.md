@@ -17,6 +17,10 @@ Mục mới nhất ở trên cùng.
   ký đóng). `game.round_has_blocking_stake` → hằng `false` ⇒ không chặn ở CẢ command-time (`live_round_has_real_bettor`) lẫn
   close-time (`TaiXiuRoundStore`). Cổng NGOÀI giữ nguyên là lá chắn thật: set-result chỉ dùng khi đăng ký ĐÓNG; mở đăng ký ⇒
   tắt hẳn. Test `A_real_bettor_blocks_the_override` viết lại → `A_kind_1_bettor_does_not_block_the_override_in_the_lab`.
+  🔴 **Bổ sung sau khi chủ dự án test:** V043 (server) đúng nhưng set-result VẪN bị chặn vì **client admin `GameResult.tsx` tự
+  chặn** — tính `blockers = bettors.filter(kind==1 && effLabel!=6)`, khoá nút set + hiện cảnh báo "đánh dấu TEST", KHÔNG gọi
+  server. Đã bỏ sạch `blockers`/`markAllTest`/cảnh báo/điều kiện `disabled`. Build web cục bộ (`npm ci` + `tsc --noEmit` +
+  `vite build`) 0 lỗi. Bài học: thay đổi cổng server phải soi cả bản sao kiểm TRÊN CLIENT.
 - **Sicbo bàn ảo (lỗi setup của tôi, không phải team cũ):** `.env` dựng lại thiếu `SICBO_BOTS_ENABLED=true` ⇒
   `SicboCrowd.Enabled=false` ⇒ ghế + khán giả Sicbo = 0. Bầu Cua/Xóc Đĩa bật cứng trong compose nên vẫn chạy (chỉ Sicbo lọt).
   Đã thêm cờ vào `.env`; Sicbo lấy người từ **tên đám đông kind-3** (`TakesNames` vì có `Crowd__Uses__407`) — **KHÔNG cần
