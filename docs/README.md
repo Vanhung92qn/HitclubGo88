@@ -10,7 +10,7 @@ phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc:
 - **VPS**: `51.79.193.45` / `varder4.online` — bị reset rồi **dựng lại từ đầu 2026-10-25, đang chạy** (client `6bb84afdeadcbba9`,
   7 game mở, DB mới: tài khoản `admingame`..`admingame4` tạo lại). Chi tiết: `NHAT-KY.md` mục 2026-10-25. 🔴 Bí mật (mật khẩu/khoá)
   KHÔNG để trong repo/docs (`CLAUDE.md §1`).
-- **Git**: đã khởi tạo; remote `origin` = `github.com/Vanhung92qn/SoucreCode.git` (PUBLIC), `main` đã push (2026-10-25). `Client/` là repo riêng (gitignored).
+- **Git**: đã khởi tạo; remote `origin` = `github.com/Vanhung92qn/SoucreCode.git` (PRIVATE), `main` đã push (2026-10-25). `Client/` là repo riêng (gitignored).
 - **Đã LIVE**: Tài Xỉu (100), Tiến Lên (1), Sicbo (407), Bầu Cua (16/12), Xóc Đĩa (14/9), bot + đám đông ảo, hũ Mô hình A,
   tài khoản sảnh. **Đang làm**: trang quản trị **P8**.
 

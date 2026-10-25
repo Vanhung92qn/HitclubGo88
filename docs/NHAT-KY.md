@@ -32,6 +32,16 @@ Mục mới nhất ở trên cùng.
   đóng theo migration (1, 9, 12, 14, 16, 407); slot bàn bài 1 serving. `reconcile` sạch (34 tài khoản / 34 giao dịch / 68 bút toán).
   Chrome thật: tải tới sảnh, 250 yêu cầu chỉ tới `varder4.online`, 0 lỗi console, 0 vi phạm CSP. Đăng nhập thật `/id` cho
   `admingame`: status 0 + đủ bốn token; sai mật khẩu ⇒ status 1; sau logout refresh token ⇒ **401** (phiên thật sự bị thu hồi).
+- **Đổi mật khẩu theo yêu cầu chủ dự án (cùng ngày):** admin + 4 tài khoản game đặt lại mật khẩu do chủ dự án chọn. **Không có lệnh
+  đổi mật khẩu nào** (người chơi: `/id` chỉ có login/register/logout…; admin: chỉ `--bootstrap-admin`) ⇒ sinh hash đúng định dạng
+  `PasswordHasher` v3 (đọc tham số từ hash có sẵn: HMAC-SHA512, 100.000 vòng, salt 16 B, khoá 32 B) và `UPDATE password_hash` cả 5
+  dòng trong MỘT khối `DO`, mỗi câu `GET DIAGNOSTICS` đòi đúng 1 dòng. Kiểm thật: 4 tài khoản đăng nhập `/id` status 0, mật khẩu cũ
+  status 1; admin `POST /api/admin/login` (mật khẩu + TOTP tính từ khoá) 200, `/me` superadmin, logout 204 rồi `/me` 401. Nên có
+  lệnh worker `set-password` đi qua `PasswordHashing` thay cho cách này (đề xuất, chưa làm).
+- **Đính chính:** repo `SoucreCode` là **PRIVATE** (API GitHub ẩn danh trả 404). `git ls-remote` không cần nhập gì vì Git Credential
+  Manager tự đưa thông tin đăng nhập đã lưu — `GIT_TERMINAL_PROMPT=0` không chặn được GCM, nên phép thử đó không chứng minh "public".
+- **Cạm bẫy (agent):** ghi dòng `otpauth://…` bằng `sed "s#…#$otp#"` làm hỏng nó — `&` trong phần thay của sed nghĩa là "chèn cả
+  chuỗi khớp". Sửa tệp có giá trị tuỳ ý bằng Python, không bằng sed.
 - **Cạm bẫy nhỏ:** `python -I` bỏ qua `PYTHONIOENCODING` (cờ `-I` gồm `-E`) ⇒ in tiếng Việt ra console cp1252 vỡ — dùng
   `sys.stdout.reconfigure(encoding="utf-8")`. Watcher build chết theo phiên agent ⇒ chạy `build-web.ps1` tách rời (`Start-Process`).
 
