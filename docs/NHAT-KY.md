@@ -88,6 +88,37 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   không gửi `316` khi ví < `mMBI` ⇒ chỗ giữ phải tự hết hạn; (6) client chỉ thêm dòng "tạo bàn" cho mức có trong `rs` ⇒ cần dòng bể
   cho mức chưa có bàn. **Lỗi có sẵn không thuộc gói**: 2 bài `SocketGatewayTests` hũ Bầu Cua chờ `ba` 40.000.000 nhưng `V049`
   (`06557e4`, làn Bầu Cua) đã nâng seed gid 16 lên 50.000.000 — báo làn đó, không sửa ở đây.
+## 2026-10-27 — Mậu Binh (gid 4): luật thuần + đối chứng client + hợp đồng/thiết kế (nhánh `game/maubinh`)
+
+- **Lane riêng:** worktree `C:\game-maubinh`, nhánh `game/maubinh` cắt từ `main` `6e5cff4`; **không gộp main**. Migration để dành
+  V080–V089 / mốc từ `20261027040000` (chưa dùng). Chủ dự án duyệt plan + bảng luật L1–L8 (L1 = bảng thưởng chi của **client
+  Sunwin** 3/2/7/9/4/5, không phải số Go88); tiền giữ 300× cược ở bàn 4 được chấp nhận.
+- **Trinh sát client** (`HOP-DONG-MAU-BINH.md`): Binh kế thừa `BaseBettingGame` (bundle poker), KHÔNG cùng họ màn bàn với Tiến
+  Lên ⇒ `202` khác (`gS` 4/5 = đang chơi, `re` boolean, `fi`, `r` được hiện, `pi`), `cmd 5` của chủ bàn là **sẵn sàng**, bắt đầu
+  là `698`, server phát `204`/`607`. Lệnh lên `603/604/605/606`, xuống `600/602/603/607`, `{cmd:1,c:600}` báo binh hỏng. `rr`
+  4/5 đảo so với Go88. Bảng thưởng chi Sunwin có ở HAI chỗ độc lập (`getSpecialCard` + khoá nhãn `binh_*+N`).
+- **Luật thuần `backend/src/Games.MauBinh`** (`f5cc2b2`): `ClientRules` chép nguyên văn luật của view `AloneBinhFullScreenGameView`
+  (kể cả lỗi); `RowMark`/`RowContest` (so giữa hai người = điểm client rồi phá hoà chuẩn — hàm so của client gọi K-Q-9 vs K-Q-8 là
+  hoà), `Arrangement.IsFouled` (đúng hàm client), `Naturals` (+ Rồng đồng hoa mà client tự không nhận ra), `Settlement` (L1–L4,
+  L7; bất biến tự kiểm, đóng khi sai), `AutoArrange` (L6, 72.072 cách, tra điểm theo mặt nạ bit), `Deal`, `Round`.
+- **Đối chứng `tools/maubinh-diff`**: chạy `binh.js` gốc headless (cắt từng hàm theo tên, `vm` rỗng) ⇒ đóng băng SHA-256 điểm của
+  **mọi** 2.598.960 tay 5 lá + 22.100 tay 3 lá, luồng mulberry32 có hạt (so 5–5, 3–3, 600.000 tay 13 lá) và 33.600 tay dựng sẵn
+  Mậu Binh/suýt. Phân bố loại chi của client khớp tổ hợp chuẩn (Mậu thầu 1.302.540 … TPS 40). `check` sinh lại **đúng từng byte**.
+- **Kiểm:** `Games.MauBinh.Tests` **94/94** (12 s) · `Platform.Architecture.Tests` 31/31 (thêm dự án vào danh sách luật thuần).
+  **Đột biến 24 phép, tất cả ĐỎ** (ghi trong commit): 11 ở bộ chấm/so của client, 12 ở đường tiền, 1 ở nhận bài. S6 ("hai nhà lủng
+  trả nhau") **sống sót lần đầu** ⇒ thêm kịch bản hai nhà cùng lủng ⇒ đỏ. Một phép **tương đương** ghi nhận: xám chi giữa = xám
+  chi 3 cùng hạng (cần 6 lá một hạng, không xảy ra).
+- 🔴 **HANDOFF: cần lead gộp** — cách bắt đầu ván thứ hai (`204` / `5` = sẵn sàng / `607` / `698`), móc `202` theo họ
+  (`gS` 1/4/5, `rmT` theo pha, `re` boolean, `fi`, `pi`, `r` được hiện), khung `600` cho người KHÔNG được chia, `Mu: 0` ở `313`,
+  `300` đủ dòng mỗi mức: **`docs/THIET-KE-MAU-BINH.md` §4** (chủ dự án giao lead làm trong gói `p6-framework`; nhánh này không đụng
+  `Platform.GameHost/Tables`). Có tag `p6-framework` ⇒ rebase, cắm game (§5: host, khung dây vàng hai bộ mã, V080, đăng ký).
+- **Tệp dùng chung đã chạm (chỉ thêm dòng Mậu Binh):** `backend/Platform.slnx`, `DependencyRulesTests.GameRuleProjects`,
+  `GameRulesPurityTests` (một dòng kiểm "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`, `docs/README.md`, tệp này.
+- **Cạm bẫy:** (1) hai tài liệu Go88 cũ trong `_ke-thua/` hiệu chỉnh theo client **Go88** — đừng bê số; (2) "Chi 3" của client là
+  chi **3 lá** (đánh số ngược cách nói thường); (3) `605` được nhận là **cuối cùng** — client ẩn nút Xếp lại khi `r > 0`, nên server
+  không bao giờ gửi `r:1` lúc "Xếp xong"; (4) chạy Python ghi tệp bằng `newline='
+'`; đường tạm của Python trên Windows phải là
+  `C:/…`, không phải `/c/…`.
 
 ## 2026-10-26 — Gói khung `p6-framework`: món 1–3 + danh sách `300` mỗi mức cược (nhánh `framework/p6`)
 

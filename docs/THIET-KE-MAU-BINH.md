@@ -1,0 +1,128 @@
+# Thiết kế — Mậu Binh (gid 4)
+
+Ngày: 2026-10-27. Nhánh `game/maubinh` (worktree `C:\game-maubinh`, cắt từ `main` `6e5cff4`). Hợp đồng dây: `docs/HOP-DONG-MAU-BINH.md`.
+
+**Trạng thái:**
+- ✅ **Luật thuần** `backend/src/Games.MauBinh`: đối chứng toàn bộ với JS gốc của client; 94 test; 24 phép đột biến (commit `f5cc2b2`).
+- ⏳ **Khung**: lead làm cách bắt đầu ván thứ hai + móc `202` trong gói `p6-framework`. Yêu cầu ở §4.
+- ⏳ **Cắm game** (host, khung dây, migration V080): làm sau khi có tag `p6-framework` (§5).
+
+---
+
+## 1. Họ game và bản
+
+Mậu Binh hiện có **một bản** (gid 4, bundle `binh`) ⇒ mã nằm ở tầng họ `MauBinh` (CLAUDE.md §2: bản thứ hai tới thì tách
+ngay). Tầng họ không ghi cứng gid — gid chỉ có ở bản cắm (`MauBinhGame.GameId`, bước 5).
+
+## 2. Luật — chủ dự án chốt ngày 2026-10-27
+
+| # | Luật | Nguồn | Mã |
+|---|---|---|---|
+| L1 | **Thưởng chi — bảng của CLIENT ĐÍCH Sunwin:** Xám ở Chi 3 ăn **3** · Cù lũ Chi 2 **2** · Tứ quý Chi 2 **7** · TPS Chi 2 **9** · Tứ quý Chi 1 **4** · TPS Chi 1 **5**; khác ⇒ 1. Chỉ **người thắng** chi đó ăn mức **của mình** | `getSpecialCard` BV:3629-3636 + `compareChi1/2/3` BV:2053-2066 + khoá nhãn `binh_*+N` TXT:295-300 (hai chỗ độc lập cùng một bảng). **Không** dùng số Go88 (6/4/16/20/8/10) | `RowMark.Multiplier`, `Settlement.RowChi` |
+| L2 | Sập hầm: thắng cả 3 chi một nhà ⇒ +3 từ nhà đó. Sập làng: sập hầm **mọi** nhà mình so chi cùng (ít nhất 2 nhà) ⇒ +6 mỗi nhà, **cộng dồn** với sập hầm | [GO88] đo trên dây | `Settlement.ScoopChi/ScoopAllChi` |
+| L3 | Mậu Binh (ăn trắng), mỗi nhà khác trả: 3 Sảnh 8 · 3 Thùng 8 · 6 Đôi 8 · 5 Đôi 1 Xám 10 · Đồng Hoa 30 · Sảnh Rồng 50 · Sảnh Rồng Đồng Hoa 100. Hai nhà cùng Mậu Binh: **payout cao hơn** ăn mức của mình, bằng nhau hoà | bảng duy nhất có (client Go88); Sunwin không có | `Naturals.Payout` |
+| L4 | Binh lủng: trả **6 chi** cho mỗi nhà so chi; gặp Mậu Binh trả mức Mậu Binh; hai nhà cùng lủng hoà. Tính ở chặng "So Binh" (`rp`) | suy từ cách client vẽ (lủng/Mậu Binh không so chi, BV:926-930, 1057-1075) | `Settlement.ShowdownChi` |
+| L5 | Mậu Binh chỉ được trả khi **báo binh** (`605`); server kiểm lại, sai ⇒ `{cmd:1,c:600}`. Không báo ⇒ chơi như bài thường | luồng nút của client | `Round.Declare` |
+| L6 | Hết giờ mà ghế chưa "Xếp xong" ⇒ server **tự xếp** cách hợp lệ mạnh nhất (không bao giờ lủng). Chia theo thứ tự xáo (không xếp sẵn) | thuật toán tự xếp cũ | `AutoArrange`, `Deal.Shuffle` |
+| L7 | Phế 2% (200 phần vạn) trên **tiền thắng** từng ghế, làm tròn xuống, phần lẻ ở lại người thắng; người thua trả đủ | [GO88] đo (100→98, 2400→2352) | `Settlement.RakeOf` |
+| L8 | 12 mức cược 100 … 1M, bàn 4 ghế; `607` 7 s; xếp bài 60 s + 3 s ân hạn; pha kết quả theo công thức hoạt cảnh client | CTP:88; BV:690, 948-1085; [GO88] | §4, §5 |
+
+**Tiền giữ** (FYI chủ dự án chấp nhận): mỗi ghế giữ `(số ghế được chia − 1) × 100 × mức cược` — **300×** ở bàn 4. Lý do: một nhà
+mất tối đa 100 chi cho một nhà khác (Rồng đồng hoa), hơn đường chi (Chi 1 tối đa 5 + giữa 9 + Chi 3 tối đa 3 + sập hầm 3 + sập
+làng 6 = 26) và hơn lủng (6). Đạt được đúng biên: ba nhà Rồng đồng hoa báo binh, nhà thứ tư không báo ⇒ −300× (test
+`The_hold_is_the_most_a_seat_can_lose_and_a_round_can_take_all_of_it`). Muốn giữ ít hơn: hạ bảng L3.
+
+### 2.1 Server tự chọn (không có nguồn — ghi rõ để chủ dự án/lead phủ quyết được)
+
+- **So chi giữa hai người = điểm `getMark` của client trước, bằng điểm thì phá hoà kiểu chuẩn** (nhóm hạng theo số lá giảm dần,
+  rồi hạng giảm dần) — `RowContest`. Client không bao giờ so giữa hai người (nó chỉ cộng `gr` server gửi), nên điểm đúng của
+  client là đủ để mũi tên không cãi nhãn. Các hàm so của chính client có lỗi gọi K-Q-9 với K-Q-8 Mậu Thầu là **hoà** ⇒ không
+  dùng chúng giữa hai người.
+- **Lủng = đúng hàm so của client** (`Arrangement.IsFouled`, kể cả lỗi hoà ở trên) — vì client tự hiện "Binh Lủng" lúc xếp từ
+  chính hàm đó; server khác một nhánh là trả lủng một tay mà màn hình bảo "ổn".
+- **Nhận Mậu Binh = đúng `getMarkMauBinh` của client**, thêm một chỗ cố ý: 13 lá đồng chất ⇒ Sảnh Rồng Đồng Hoa (`rr` 11) — client
+  không bao giờ tự nhận ra (chia không làm tròn, BV:2469) nhưng in đúng nhãn từ `r`/`rr` server gửi.
+- **Một Mậu Binh nằm trong tay mà không báo ⇒ chơi như bài thường** (có thể lủng). Server không tự báo hộ.
+- Đồng Hoa gửi `rr` 8 (client in 8 và 9 như nhau).
+
+## 3. Tiền — giữ-theo-ván của khung P6, không mô hình tiền mới
+
+- Mậu Binh dùng **nguyên** đường tiền giữ-theo-ván của khung bàn bài (THIET-KE-P6 §5.6–5.7): lúc chia giữ `HoldFor` ở từng ghế,
+  hết ván quyết toán một giao dịch nhiều bút toán, huỷ-hoàn / cách ly như Tiến Lên. **Không thêm loại tham chiếu sổ cái**
+  (mọi game bài dùng chung `TableRound`), không thêm bảng tiền.
+- Véc-tơ kết quả: mỗi ghế `SeatResult(Seat, Net, RakePaid)` của khung = `SeatResult.Net`, `SeatResult.Rake` của luật;
+  `Collected` = tổng tiền thắng trước phế; `Rake` = Σ phế từng ghế ≤ `⌊Collected × 200 / 10⁴⌋` (đúng điều `CheckEnd` của khung đòi).
+- Bất biến luật tự kiểm trước khi trả (`Settlement.Check`, đóng khi sai): Σ `tp` = 0, Σ net + phế = 0, mọi ô `gr` là số đối của ô
+  gương, không net nào dưới −tiền giữ, không gross nào trên tiền giữ, số ≤ 2^53 − 1.
+- Đối chiếu với số Go88 đo trên dây: ván 3 người cùng hình (A sập làng B và C) ra đúng `tp` 24 / −13 / −11 và `mX` 2352 / −1300 /
+  −1100 (`Scooping_everyone_compared_adds_sap_ham_and_sap_lang_on_top`).
+- **Bias chia bài / set kết quả / auto thua** (P8): chưa làm; móng chung ở `THIET-KE-ADMIN-CAN-THIEP.md`. Ép kết quả chỉ đổi
+  bài chia, không đổi cách ghi sổ.
+
+## 4. 🔴 Yêu cầu gửi lead — gói `p6-framework` (cách bắt đầu ván thứ hai + móc `202`)
+
+Chủ dự án chốt 2026-10-27: lead làm toàn bộ phần lõi khung; nhánh này **không** sửa `Platform.GameHost/Tables`.
+Nguồn từng ý: `HOP-DONG-MAU-BINH.md` §2–§5. Các mục **"đề xuất"** là server tự chọn — lead chốt trong gói khung.
+
+### 4.1 StartPolicy thứ hai — họ `BaseBettingGame`
+
+1. **`204` mời sẵn sàng** — đề xuất: gửi cho cả bàn khi bàn chờ có ≥ 2 người ngồi, và ngay sau pha kết quả (GO88: 2,0 s sau).
+   Client: chủ bàn tự gửi `5`; ghế khác tự gửi `5` nếu bật "Tự động sẵn sàng", không thì hiện nút (BM:136-141).
+2. **`cmd 5` từ MỌI ghế kể cả chủ bàn = sẵn sàng**, không phải bắt đầu (khác `StartPolicy.OwnerStarts` của Tiến Lên). Dội
+   `{cmd:5,uid}` như luật dội/phát lại của Tiến Lên (HOP-DONG-TIEN-LEN §5.3, mục 1, 3–6); ghế im bị bỏ như cũ.
+3. **`698` từ chủ bàn = bắt đầu ngay** — đề xuất: chia ngay nếu ≥ 2 ghế sẵn sàng (gồm chủ bàn), không thì `{cmd:1, mgs}` rồi phát
+   lại các `cmd 5` (như FC-1 của Tiến Lên). `698` từ ghế khác: bỏ qua.
+4. **`607 {T}` đếm ngược do server phát** — đề xuất: khi số ghế sẵn sàng ≥ 2, `607 {T:7000}` cho cả bàn, đồng hồ bàn, hết giờ ⇒ chia
+   cho các ghế sẵn sàng còn người đứng sau (≥ 2). Số ghế sẵn sàng tụt dưới 2 lúc đang đếm ⇒ huỷ đồng hồ và gửi `202` chờ mới
+   (client không có khung nào tắt đồng hồ bàn ngoài `202`, PK:239). `202` lúc đang đếm mang `rmT` = ms còn lại.
+5. **Chia** (`DealAsync` như cũ: giữ tiền, kiểm công tắc game, kiểm còn người đứng sau). Mậu Binh cần thêm **khung cho người
+   KHÔNG được chia** (người xem / người chưa sẵn sàng): `600 {cs:[], lpi}` — nếu không, client của họ ở `WAITING` suốt ván và
+   không dựng lá úp của các ghế khác (BV:555-576, 698-719). Narration hiện có (`Public` / `Private` / `AllExcept`) chưa nói
+   được "mọi người không được chia".
+6. Ván Mậu Binh không có lượt: lệnh `603/604/605/606` từ **mọi** ghế được chia, nhiều lần, dưới **một đồng hồ bàn** (`ClockRequest`
+   `Seat: null`) — đã có sẵn trong seam (THIET-KE-P6 phản biện P6-9); `606` được nhận không narration (`Keep`).
+7. **Pha kết quả dài ngắn theo ván** (`RoundEnd.ResultPhase`, đã có): công thức ở HOP-DONG §5.5. Hết pha ⇒ `204`.
+
+### 4.2 Móc `202` cho họ này
+
+| Ô | Tiến Lên | Mậu Binh cần |
+|---|---|---|
+| `gS` | 1 chờ / 3 có ván | **1** chờ (kể cả đang đếm `607`) · **4** đang xếp · **5** pha kết quả — client chỉ coi 4/5 là `VIEWING` (BM:66) |
+| `rmT` | ms còn của lượt | chờ: ms còn của `607` (0 nếu không đếm) · 4: ms còn của 60 s xếp · 5: ms còn của pha kết quả |
+| `re` | số `1` | **boolean** `true` (client so truthy; giữ cùng một kiểu cho cả hai bộ mã) |
+| `fi` | — | thân `602` khi gS 5 (game cung cấp) |
+| `tfeg` | có | không cần (thừa thì client bỏ qua) |
+| dòng `r` | không bao giờ hiện | **được hiện** ⇒ phải đúng sự thật lúc gửi (PPV:150-152, PK:666-676) |
+| dòng `pi` | — | true cho ghế được chia ván đang chạy (BM:83) |
+| dòng `pS`, `cs`, `rr` | game cung cấp | game cung cấp (`pS` 2/3; `cs`/`rr` chỉ dòng người nhận khi `re`) |
+
+### 4.3 `Mu` tùy chọn ở sảnh
+
+`313` của Binh gửi **`Mu: 0`** (ô vẽ bằng `show(0,…)`, TIV:71-74, 148-156) ⇒ khung nhận 0 (hoặc thiếu) là "kích cỡ bàn duy nhất
+của game" khi `TableRules.TableSizes` chỉ có một phần tử. `300` phải trả **một dòng cho mỗi mức cược** (kể cả `uC: 0`) — Binh không
+tự điền mức (TLV:390-412).
+
+## 5. Cắm game (sau tag `p6-framework`)
+
+| Việc | Ở đâu | Ghi chú |
+|---|---|---|
+| `MauBinhGame : ITableGame` | `Platform.GameHost/Games/MauBinh/` | `GameId` 4; `Rules`: `TableSizes [4]`, 12 mức, `MinimumPlayers` 2, StartPolicy #2, phế 200, kết quả theo ván; `RoomCommands {603,604,605,606}`; `HoldFor(stake, dealt)` = `Settlement.MaximumLoss`; `Deal` → `MauBinhRound` |
+| `MauBinhRound : ITableRound` | như trên | `Begin`: `600` riêng từng ghế + đồng hồ bàn 63 s · `Handle`: `Round.Update/Submit/Rearrange/Declare` → `603` (cả bàn; `r` chỉ cho người báo — `Private` + `AllExcept`) / `{cmd:1,c:600}` · hết người xếp hoặc hết giờ ⇒ `Round.Close` → `RoundEnd` (véc-tơ ghế, `Collected`, phế, pha kết quả, bản ghi) · `MayLeave` = false với ghế được chia · `ViewOf` = dòng `re` |
+| Khung dây | `Platform.Protocol/MauBinh/{MauBinhWire,MauBinhFrames}` | khung vàng **cả MessagePack và JSON** (`FrameAssert.Golden`) cho 600, 602, 603 (hai dạng), 607, `{cmd:1,c:600}`, dòng `202` |
+| Bản ghi ván | `card_round.record`, format 1 | bài chia + cách xếp cuối + báo binh + ghế tự xếp ⇒ phát lại = `Settlement.Settle` ra đúng véc-tơ đã ghi |
+| Migration **V080** | `Persistence/Sql/V080_maubinh.sql` + `20261027040000_MauBinh.cs` | một dòng `game.card_game` (gid 4) + một dòng `game.game_switch` **đóng**; thêm tên vào cả 4 mảng `LiveMigrationTests` |
+| Đăng ký | `CardTableHosting.cs` (1 dòng DI), `Platform.GameHost.csproj`, `DependencyRulesTests.AllowedForHosts` | chỉ thêm dòng Mậu Binh |
+| Khác | admin `Games.tsx` (gid 4 "Mậu Binh"), `HistoryRounds.CardCodeOf`, trang luật `deploy/caddy/rules/4.html`, `game-probe.sh` | chỉ thêm dòng |
+
+## 6. Kiểm
+
+| Chốt | Hiện vật | Trạng thái |
+|---|---|---|
+| Bộ chấm chi = client | SHA-256 của 2.598.960 + 22.100 điểm khớp bản đóng băng từ `binh.js` gốc (`tools/maubinh-diff`, `check` tái lập đúng từng byte) | ✅ |
+| Lủng / Báo Binh = client | 1,4 triệu phán quyết trên luồng có hạt + 33.600 tay dựng sẵn (Mậu Binh và suýt Mậu Binh) | ✅ |
+| Luật tiền | kịch bản tính tay (gồm hình Go88 24/−13/−11) + 10.000 ván ngẫu nhiên giữ mọi bất biến | ✅ |
+| Đột biến | 24 phép; 1 phép tương đương có lý do (xám chi giữa = xám chi 3 cùng hạng cần 6 lá) | ✅ |
+| Khung vàng hai bộ mã | `MauBinhFramesTests` | ⏳ bước 5 |
+| Phép thử client thật trên server giả | `e2e/stub/maubinh-world.mjs` + probes | ⏳ đang làm |
+| Đường tiền trên PostgreSQL thật | `C:\pg-test` cục bộ (lead cài); VPS chỉ bước cuối, tuần tự, báo lead (không chạy song song lane khác: `ALTER ROLE` toàn cụm ⇒ XX000) | ⏳ bước 5 |
+| Soát đối kháng | 1 vòng trên đường tiền sau khi cắm | ⏳ |
