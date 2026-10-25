@@ -133,7 +133,7 @@ Mọi trả lời ra client (`699`, `702`) chỉ gửi **sau `COMMIT`** và mang
 | R2 | Không dòng ghế nào **đã kết thúc** mà ví bàn của người đó còn tiền và không có dòng ghế mở mới (khoản kẹt — `StrandedStack`) |
 | R3 | Mỗi ván đã quyết toán: Σ ròng + phế = 0; mỗi ghế ròng ≥ −`chips_at_deal` |
 | R4 | Mỗi ván status 1 quá hạn ⇒ cảnh báo (như P6) |
-| R5 | Σ chip lúc chia của các ghế một ván + phế = … (kiểm chéo: Σ số dư ví bàn sau = Σ `chips_at_deal` + Σ ròng) |
+| R5 | Mỗi ván đã quyết toán: số dư ví bàn mỗi ghế ngay sau giao dịch T3 = `chips_at_deal` + ròng của ghế (đọc bút toán T3 theo tài khoản) |
 
 ### 5.4 Tiến Lên và Liêng cùng một loại tài khoản
 
