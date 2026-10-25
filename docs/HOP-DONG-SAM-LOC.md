@@ -1,6 +1,11 @@
 # Hợp đồng dây — Sâm Lốc (gid 2)
 
-Ngày: 2026-10-26. Kế hoạch: chủ dự án duyệt 2026-10-26 (luật S1–S13 "theo đề xuất"). Sâm là game thứ hai của **khung bàn
+Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa client Sâm Lốc và server: phần riêng của Sâm, mỗi ô dẫn dòng client.
+
+**Mục lục:** 1. Danh tính, lệnh, lá bài · 2. Danh sách bàn · 3. `202` · 4. Lệnh client gửi · 5. Khung server gửi (700–703, 701) ·
+6. Sự kiện luật → khung · 7. Thời gian · 8. Luật đã chốt · 9. Câu chữ · 10. Phép thử client · 11. Khác Go88.
+
+Kế hoạch: chủ dự án duyệt 2026-10-26 (luật S1–S13 "theo đề xuất"). Sâm là game thứ hai của **khung bàn
 bài** (`docs/THIET-KE-P6.md` §5.1); tệp này chỉ ghi phần **riêng của Sâm**. Phần dùng chung — vận chuyển, sảnh và số bể, vào /
 rời phòng, gắn socket–ghế, `200` / `203` / `5`, nối lại, chat và "Báo quây" — là của khung, như `docs/HOP-DONG-TIEN-LEN.md`
 §1–§3, §5, §7, §11 đã viết; ở đây chỉ dẫn dòng client Sâm cho những chỗ đó và ghi chỗ nào Sâm khác.
