@@ -1,4 +1,5 @@
 using Games.XocDia;
+using Npgsql;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -21,6 +22,38 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
     private const int DoublePair = 6;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // ---- Admin result control (set-cầu / auto-thua): V090 relaxes the result-immutability trigger for the close only ----
+
+    [Fact]
+    public async Task The_result_may_change_only_in_the_close_and_is_blocked_once_the_round_is_closed()
+    {
+        // V090 relaxes game.xocdia_round_assert_transition so the game host can force a round's result at the close
+        // (admin set-cầu / auto-thua): the four coins may change in the 1 -> 2 close, with their key and md5 kept
+        // consistent (ck_xocdia_round_commitment still holds), and never once the round is closed.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XocDiaWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+
+        // (a) Allowed: a round opened all-red (rt 0) has its coins rewritten all-white (rt 4) in the 1 -> 2 close.
+        var closing = await world.OpenAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        await using (var force = db.Admin.CreateCommand(
+            $"UPDATE game.xocdia_round SET coin1 = 1, coin2 = 1, coin3 = 1, coin4 = 1, md5 = md5('1-1-1-1|' || result_key), "
+            + $"status = 2, closed_at = clock_timestamp() WHERE id = {closing.Id}"))
+        {
+            Assert.Equal(1, await force.ExecuteNonQueryAsync(Ct));
+        }
+
+        // (b) Blocked: once a round is closed, rewriting its coins in the 2 -> 3 settle is refused (GAM02).
+        var closed = await world.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        await world.ShiftAsync(closed.Id, TimeSpan.FromMinutes(5), Ct);
+        Assert.True(await world.Store.CloseAsync(lease, closed.Id, Ct));
+        await using var rewrite = db.Admin.CreateCommand(
+            $"UPDATE game.xocdia_round SET coin1 = 1, coin2 = 1, coin3 = 1, coin4 = 1, md5 = md5('1-1-1-1|' || result_key), "
+            + $"status = 3, settled_at = clock_timestamp() WHERE id = {closed.Id}");
+        var blocked = await Assert.ThrowsAsync<PostgresException>(() => rewrite.ExecuteNonQueryAsync(Ct));
+        Assert.Equal("GAM02", blocked.SqlState);
+    }
 
     // ---- Opening ----
 
