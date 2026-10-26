@@ -163,6 +163,7 @@ phép đối soát phải biết mô hình của bàn (R1). Mậu Binh (giữ-th
 | V4 | `702.cs` chỉ ghế trong `Shown` | gửi bài ghế đã úp |
 | V5 | Probe L1–L6 chạy với **server thật** thay stub, cả hai bộ mã | — |
 | V6 | E2E ba người: tất tay + nồi phụ; rời bàn ⇒ chip về ví; đối soát 0 lệch, `COUNT` giao dịch đúng số | — |
+| V7 | Bản đọc tiền thứ hai: `e2e/lieng-rules.mjs` (độc lập, bóc nồi theo cách khác) phát lại corpus `e2e/testdata/lieng-money.jsonl` — hôm nay ghi từ luật thuần (1.500/1.500 ván khớp từng đồng), sau khi cắm thì ghi từ ván chơi qua lớp game và khung `702` | phế trên cả nồi; xếp chất theo mã |
 
 ## 7. Câu hỏi đã chốt (lead, 2026-10-26)
 

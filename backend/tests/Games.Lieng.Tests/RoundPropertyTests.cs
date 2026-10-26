@@ -23,13 +23,9 @@ public sealed class RoundPropertyTests
         {
             var players = 2 + (round % (Deal.MaximumPlayers - 1));
             var context = $"round {round}, {players} players";
-            var seats = Enumerable.Range(0, LiengRoundTranscript.MaximumSeat + 1).OrderBy(_ => random.Next()).Take(players).ToArray();
-            var deal = Deal.Shuffle(seats, new SeededShuffleSource(random.Next()));
-            var stake = new[] { 1L, 100L, 1_000L, 50_000L }[random.Next(4)];
-            var chips = deal.Seats.ToImmutableDictionary(seat => seat, _ => random.Next(4) == 0 ? stake : stake * random.Next(1, 201) + random.Next((int)Math.Min(stake, 1_000)));
-            var winner = random.Next(3) == 0 ? (int?)null : seats[random.Next(players)];
-            var first = Deal.ChooseFirstSeat(deal, winner, new SeededShuffleSource(random.Next()));
-            var setup = new RoundSetup(deal, chips, stake, random.Next(4) == 0 ? 0 : random.Next(1, 501), first);
+            var setup = RandomRounds.Setup(random, players);
+            var seats = setup.Deal.Seats.ToArray();
+            var stake = setup.Stake;
 
             var state = Round.Start(setup).State;
             var transcript = new LiengRoundTranscript(setup);
@@ -83,7 +79,7 @@ public sealed class RoundPropertyTests
                 var bad = Round.Apply(state, turn, Move.Raise(range is { } r ? r.Most + 1 + random.Next(3) : 1 + random.Next(1_000)));
                 Assert.True(bad.Refusal is MoveRefusal.RaiseOutOfRange or MoveRefusal.CannotRaise && ReferenceEquals(bad.State, state), context);
 
-                var (move, byMachine) = Choose(state, turn, range, random);
+                var (move, byMachine) = RandomRounds.Choose(state, turn, range, random);
                 var result = Round.Apply(state, turn, move, byMachine);
                 Assert.True(result.Accepted, $"{context}: seat {turn} {move} refused with {result.Refusal}");
                 Saw(move.Kind.ToString());
@@ -133,19 +129,6 @@ public sealed class RoundPropertyTests
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no round had a {what}");
         }
-    }
-
-    private static (Move Move, bool ByMachine) Choose(LiengRoundState state, int seat, RaiseRange? range, Random random)
-    {
-        var acting = state.SeatOf(seat);
-        return random.Next(10) switch
-        {
-            0 => (Round.TimeoutMove(state), true),
-            1 or 2 when range is { } r => (Move.Raise(random.Next(3) == 0 ? r.Most : r.Least + (long)(random.NextDouble() * (r.Most - r.Least))), false),
-            3 => (Move.Fold, false),
-            4 or 5 when acting.Bet == state.MaxBet => (Move.Check, false),
-            _ => (Move.Call, false),
-        };
     }
 
     // While the round is played.

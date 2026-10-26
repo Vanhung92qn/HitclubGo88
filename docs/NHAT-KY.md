@@ -224,6 +224,15 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
   `fP`, `709`, `702`; tên ô viết tay từng chữ). Khung vàng hai bộ mã `Platform.GameHost.Tests/LiengFramesTests` (13 bài; byte
   MessagePack mong đợi tính bằng bộ mã JS độc lập `e2e/stub/msgpack.mjs`, không bằng bộ mã đang kiểm). Đột biến: `rM` → `rm` ⇒ 3 bài
   đỏ; luôn ghi `rh` cho dòng chưa lộ bài ⇒ 2 bài đỏ. Test kiến trúc 31/31 xanh. Phần riêng `202`, `699`, `204/708` chờ khung mới.
+- **Bản đọc tiền thứ hai (độc lập):** `e2e/lieng-rules.mjs` — chấm bài bằng bảng 12 dãy Liêng, phát lại từng bước ván theo luật
+  (kiểm lượt, khoảng tố, nước máy), chia nồi bằng cách **bóc dần mức nhỏ nhất** (C# cắt theo mức). Corpus
+  `e2e/testdata/lieng-money.jsonl` 1.500 ván (1.000 ngẫu nhiên + 100 mỗi loại khó: nồi phụ ≥ 3, ≥ 3 ghế tất tay, tố dưới mức
+  cược, còn một mình sau khi tố, không ai cược được) do `Games.Lieng.Tests.MoneyCorpusTests` ghi và giữ đúng từng byte
+  (`LIENG_MONEY_CORPUS_OUT` để ghi lại). `node --test e2e/lieng-rules.test.mjs`: 8/8, **1.500/1.500 ván khớp từng đồng**
+  (cược, ròng, nồi, người tranh, phần lấy, phế, nhãn bài lật). Đột biến JS: phế trên cả nồi ⇒ 3 đỏ; xếp chất theo mã ⇒ 2 đỏ; bỏ
+  "nồi cuối lấy hết" ⇒ chỉ đỏ nhờ bài dựng trạng thái trực tiếp (trạng thái luật cược không với tới — như bên C#). Bộ sinh ván
+  ngẫu nhiên tách sang `RandomRounds` (dùng chung với `RoundPropertyTests`). Có lớp game thì corpus chuyển sang ván chơi qua lớp
+  game (như Tiến Lên).
 - **HANDOFF: cần lead gộp (gói khung):** `TablePhase.Playing = 3` nhưng màn bàn Liêng chỉ coi `gS == 4` là đang chơi (LMM:90) ⇒
   với 3, người nối lại giữa ván không dựng lại được ván. Tiến Lên nhận cả 3 và 4 ⇒ đề xuất `Playing = 4` cho mọi game của khung
   (Mậu Binh cùng họ `BaseBettingGame`: kiểm cùng chỗ). Chi tiết: `THIET-KE-LIENG.md` §7.
