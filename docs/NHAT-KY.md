@@ -115,6 +115,11 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   `rmT`) và trong pha kết quả (`fi`). 4 đột biến stub đều bị bắt — `gS 3` kiểu Tiến Lên làm client về `WAITING` ⇒ móc `gS` của lead
   là bắt buộc. Phát hiện thêm: client **tự sắp lại thứ tự lá trong từng chi** trước `603`/`605` (`sapXepBai`); báo binh bị từ
   chối một lần thì nút xám tới hết ván.
+- **Trong lúc chờ tag `p6-framework`** (lead đã nhận spec §4): khung dây `Platform.Protocol/MauBinh` + khung vàng hai bộ mã
+  (`fb46a28`, 14 bài, 4 đột biến đỏ); `MauBinhGame`/`MauBinhRound` viết theo seam hiện tại, **chưa đăng ký host** (`f94856e`;
+  `MauBinhGameTests` 11/11, 6 đột biến đỏ); `Round` thuần thành giá trị bất biến; bản chép ván format 1 (đọc lại một cách viết,
+  phát lại đúng quyết toán). Solution build sạch. **Đỏ có chủ ý tới khi rebase:** `TienLenPlugInTests` (quét mọi mã nguồn —
+  lead sửa trong gói khung). Chờ duyệt: câu từ chối "Thao tác không hợp lệ.".
 - 🔴 **HANDOFF: cần lead gộp** — cách bắt đầu ván thứ hai (`204` / `5` = sẵn sàng / `607` / `698`), móc `202` theo họ
   (`gS` 1/4/5, `rmT` theo pha, `re` boolean, `fi`, `pi`, `r` được hiện), khung `600` cho người KHÔNG được chia, `Mu: 0` ở `313`,
   `300` đủ dòng mỗi mức: **`docs/THIET-KE-MAU-BINH.md` §4** (chủ dự án giao lead làm trong gói `p6-framework`; nhánh này không đụng
