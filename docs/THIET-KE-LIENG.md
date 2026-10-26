@@ -91,6 +91,10 @@ cho Liêng như Tiến Lên.
 
 ## 5. Đường tiền ví bàn — ĐỀ XUẤT CHO LEAD (gói `p6-framework`; lead nhận 2026-10-26)
 
+> **Nguồn hiện hành: `THIET-KE-VI-BAN.md`** (trên `main`, ĐÃ DUYỆT 2026-10-26 — món 4, ra cùng tag `p6-framework-2`). Mục này là
+> đề xuất gốc của làn Liêng mà bản đó dựng trên; chỗ nào khác (tên khoá `tx:card-buyin:{seatRowId}:{n}`, T4 khi ván còn ngờ chỉ kết
+> thúc dòng rồi bộ trả chip mắc kẹt trả sau, lần mua đầu ≥ `mMBI`) thì **bản đó thắng**.
+
 **Ý chính (phương án A, chủ dự án chọn 2026-10-26):** chip là tiền thật nằm trong **ví bàn** của người chơi
 (`player_table_stack`, loại 3 — đã có từ P1, không âm, mỗi người một ví cho mọi bàn); nó vào ví bàn khi mua, ở đó qua nhiều ván,
 về ví chính khi ghế kết thúc. **Trong ván không có đồng nào di chuyển**: tiền sàn và cược nằm trong bộ nhớ của actor bàn, trần là
@@ -175,15 +179,16 @@ phép đối soát phải biết mô hình của bàn (R1). Mậu Binh (giữ-th
 | Q4 | Thời gian | pha kết quả `tfeg` **7.000 ms**; popup đặt phòng `315.tfb` **15.000 ms**; đếm ngược `708.T` **15.000 ms** |
 | Q5 | Chống lệnh trùng khi lượt quay vòng nhanh | **lead xử ở mối nối**: game nhận lệnh `Handle` **theo đúng thứ tự tới**, từ chối sai lượt / trùng; cần thì khung cấp **số nhận lệnh**. Luật cược của Liêng giả định lệnh tới đúng thứ tự — `Games.Lieng.Round` đã vậy (sai lượt ⇒ `NotYourTurn`, không đổi gì) |
 | Q6 | `701` có mang `pots` giữa ván không | **không** (một vòng cược; nồi chỉ ở `702`) — làn Liêng chọn |
-| Q7 — **MỞ, cho lead** | Probe L7: ghế **đã có chip, không được chia** mà nhận `202 gS 4` không `re` thì client **tự gửi `699`** bằng số mua lần trước (LMM:121) — tiền thật di chuyển ngoài ý người chơi. Khung P6 báo người xem bằng `202`; nối lại giữa ván của ghế không được chia cũng nhận `202` | đề xuất hai chốt: (1) lúc chia, ghế không được chia nhận **`700 cs []`**, không `202` (khung cần một lời kể "mọi người trừ các ghế được chia", hoặc game tự kể); (2) T1 **từ chối `699` khi ván đang chạy từ ghế đã có chip** (chỉ ghế chip 0 — vào bàn giữa ván — được mua giữa ván), trả `699 {uid, m}` với chip **không đổi** (không toast: lệnh đó client tự gửi). Còn lại: ghế không được chia **nối lại giữa ván** nhận gì — đề xuất `202` `gS` khác 4 (chờ) rồi để `702` kết thúc ván trên màn nó; cần phép thử với server thật |
+| Q7 — **đã chốt** (lead, `THIET-KE-VI-BAN.md` §11 Q-C): `699` giữa ván từ ghế đã có chip ⇒ **bỏ qua im lặng**, trả `699 {uid, m}` với chip hiện tại; ghế chip 0 (vào giữa ván, không được chia) vẫn mua được. Lúc chia, ghế không được chia nhận `700 cs []` qua `Narration.Undealt` (sửa đổi 3 của mối nối, tag `p6-framework`). Bối cảnh: probe L7: ghế **đã có chip, không được chia** mà nhận `202 gS 4` không `re` thì client **tự gửi `699`** bằng số mua lần trước (LMM:121) — tiền thật di chuyển ngoài ý người chơi. Khung P6 báo người xem bằng `202`; nối lại giữa ván của ghế không được chia cũng nhận `202` | đề xuất hai chốt: (1) lúc chia, ghế không được chia nhận **`700 cs []`**, không `202` (khung cần một lời kể "mọi người trừ các ghế được chia", hoặc game tự kể); (2) T1 **từ chối `699` khi ván đang chạy từ ghế đã có chip** (chỉ ghế chip 0 — vào bàn giữa ván — được mua giữa ván), trả `699 {uid, m}` với chip **không đổi** (không toast: lệnh đó client tự gửi). Còn lại: ghế không được chia **nối lại giữa ván** nhận gì — đề xuất `202` `gS` khác 4 (chờ) rồi để `702` kết thúc ván trên màn nó; cần phép thử với server thật |
 
 Ví bàn (§5) và StartPolicy #2 do lead dựng trong gói `p6-framework` theo các chốt trên.
 
-**HANDOFF: cần lead gộp** — `TienLenPlugInTests` dò **tên trần** `RoundState`/`RoundTranscript` trên mọi tệp ngoài `Games.TienLen`;
-làn Liêng đã đặt tiền tố tên game (`LiengRoundState`, `LiengRoundTranscript`) để không đụng, đề xuất giới hạn phép dò vào không gian
-tên `Games.TienLen` (`NHAT-KY.md` 2026-10-26).
+~~**HANDOFF: cần lead gộp** — `TienLenPlugInTests` dò **tên trần** `RoundState`/`RoundTranscript`~~ — **lead đã xử ở món 1**
+(`c615c07`, có trong tag `p6-framework`): phép dò chỉ soi tệp Tiến Lên. Làn Liêng giữ tiền tố (`LiengRoundState`,
+`LiengRoundTranscript`).
 
-**HANDOFF: cần lead gộp (gói khung)** — `TablePhase.Playing = 3` (`Platform.Protocol/Tables/TableWire.cs`), nhưng màn bàn Liêng
+**HANDOFF (gói khung) — đã có lối, sửa đổi 3:** game tự dựng `202` qua `ITableGame.Snapshot`, nên Liêng gửi `gS 4` của mình. Bối
+cảnh: `TablePhase.Playing = 3` (`Platform.Protocol/Tables/TableWire.cs`), nhưng màn bàn Liêng
 **chỉ coi `gS == 4` là đang chơi** (LMM:90: `4 === gS ? VIEWING : WAITING`); với `3`, người nối lại giữa ván bị đưa về pha chờ và
 không dựng lại ván. Tiến Lên nhận cả 3 lẫn 4 (`HOP-DONG-TIEN-LEN.md` F15), nên đề xuất: `Playing = 4` cho mọi game của khung, hoặc
 giá trị theo game. Mậu Binh (cùng họ `BaseBettingGame`) nên kiểm cùng chỗ trong client của nó.

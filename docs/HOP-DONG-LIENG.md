@@ -136,7 +136,8 @@ khác, các mục sau nói đủ.
 - 🔴 **`202 gS 4` KHÔNG `re` tới một ghế ĐÃ CÓ CHIP ⇒ client tự gửi `699 {m}`, `m` = số của lần mua trước** (LMM:121 →
   `buyIn()` → `sendBuyIn`, BBG:460-467, BMC:36-41) [L7] — một lần mua không ai bấm. Vì vậy: ghế ngồi mà **không được chia**
   được báo ván mới bằng **`700` với `cs []`** (client chỉ ngồi xem, không mua gì [L7]), **không** bằng `202` như người xem của
-  Tiến Lên; và server **không nhận `699` từ ghế đã có chip khi ván đang chạy** (`THIET-KE-LIENG.md` §5.1 T1, §7 Q7).
+  Tiến Lên (khung: `Narration.Undealt`); và `699` giữa ván từ ghế đã có chip được **bỏ qua im lặng**: server trả `699 {uid, m}`
+  với chip hiện tại, không chuyển tiền (lead chốt, `THIET-KE-VI-BAN.md` §11 Q-C; `THIET-KE-LIENG.md` §7 Q7).
 
 ## 5. `200` / `203` / `5` / `204` / `708` / `698` — ghế, chủ bàn, sẵn sàng, bắt đầu
 

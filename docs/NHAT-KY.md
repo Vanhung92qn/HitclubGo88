@@ -241,6 +241,12 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
   []` thì chỉ ngồi xem. Khung P6 báo người xem bằng `202` ⇒ với ví bàn, tiền thật sẽ đi ngoài ý người chơi. Đề xuất: báo ghế không
   được chia bằng `700 cs []`; T1 từ chối `699` giữa ván từ ghế đã có chip (trả `699` với chip không đổi). Đã ghi
   `HOP-DONG-LIENG.md` §4.3, `THIET-KE-LIENG.md` §5.1, §7 Q7. Probe Liêng giờ là L1–L7.
+- **Tag `p6-framework` lên (lead, `main` = `6ba0f17`)**: món 1–3 + `300` mỗi mức cược; **Liêng chờ `p6-framework-2`** (ví bàn, món 4)
+  nên **chưa rebase**. Đã đọc `THIET-KE-VI-BAN.md` (ĐÃ DUYỆT) và mối nối sửa đổi 3: khớp hợp đồng Liêng —
+  `StartPolicy.ReadyThenCountdown(708, 15 s)`, `Narration.Undealt` (cho `700 cs []`), `ITableGame.Snapshot` (Liêng tự dựng `202`
+  với `gS 4`, `As{rM}`, `mMBI/MMBI`). **Q7 đã chốt** (Q-C: `699` giữa ván từ ghế có chip ⇒ bỏ qua im lặng, trả chip hiện tại).
+  HANDOFF `TienLenPlugInTests` **lead đã xử** (`c615c07`). Lead xác nhận mối nối sửa đổi 4 sẽ có: `DealtSeat` mang chip lúc chia;
+  `SeatPayout` mang chip sau + ví chính; `TableSeat` mang chip + ví chính. Có tag `-2` ⇒ lead nhắn kèm hướng dẫn rebase.
 
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 
