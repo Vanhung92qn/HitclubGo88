@@ -124,8 +124,29 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   (`gS` 1/4/5, `rmT` theo pha, `re` boolean, `fi`, `pi`, `r` được hiện), khung `600` cho người KHÔNG được chia, `Mu: 0` ở `313`,
   `300` đủ dòng mỗi mức: **`docs/THIET-KE-MAU-BINH.md` §4** (chủ dự án giao lead làm trong gói `p6-framework`; nhánh này không đụng
   `Platform.GameHost/Tables`). Có tag `p6-framework` ⇒ rebase, cắm game (§5: host, khung dây vàng hai bộ mã, V080, đăng ký).
+- **Sau tag `p6-framework`** (rebase lên `6ba0f17`, force-push có lease): plug-in theo mối nối mới (`ReadyThenCountdown(607, 7 s)`,
+  `TableListing.EveryStake`, `Narration.Undealt` cho `600 {cs:[]}`, `Snapshot` gS 1/4); **đăng ký** DI một dòng
+  (`CardTableHosting`), **V080** (`20261027040000_MauBinh`: công tắc gid 4 **đóng** + dòng `game.card_game`), admin `Games.tsx`,
+  `HistoryWords.ServiceOf`, trang luật `deploy/caddy/rules/4.{html,png}`. Test bàn thật `MauBinhTableTests` (ván kịch bản có số
+  tiền tính tay; hết giờ; **900 ván ngẫu nhiên** 2–4 ghế quét mọi `cs` mọi socket trước `602`, đối chiếu từng `mX`/`m` với luật và
+  kho, bảo toàn xu) + `MauBinhOnPostgresTests` (một ván trên sổ cái thật: giữ 200 mức/ghế, phanh của kho nhận, biên bản phát lại
+  đúng số ròng). **Đột biến 9 phép, tất cả ĐỎ:** chia nhầm tay, lá trong `600` của người xem, vào lại thấy hàng ghế khác, đảo số
+  ròng (kho giả và PostgreSQL), server xếp lại hàng đã gửi, tiền giữ thiếu một mức, gốc phế = 0 (phanh PostgreSQL), và về
+  `card_game = "1"` (đỏ: `Actual "1,4"`). PG thật trên `C:\pg-test`, **0 skipped**: LiveMigration+CardTableSchema+GameStatusCoverage
+  25/25, bàn của host 109/109, đường tiền bàn bài 100/100, admin 129/129, Mậu Binh 30/30.
+- **Phát hiện khi chạy 900 ván:** khung mời ra khỏi bàn ghế "máy đánh hộ mà không tự thao tác" (`PlayedNoMove`); mối nối chỉ
+  mang **một** `MachineMoveFor` ⇒ hết giờ mà nhiều ghế được server tự xếp thì chỉ ghế số nhỏ nhất bị mời ra. Lead quyết
+  (2026-10-27): mời ra **mọi** ghế treo máy; `p6-framework-2` thêm `RoundStep.Moved.MachineMovesAlsoFor` (không phá chữ ký) ⇒ khi
+  có tag đó, đổi `MauBinhRound.Close` (ghế thấp nhất + các ghế còn lại) và chỗ `idle` của `PlayTableAsync`. Tới lúc đó giữ hành vi
+  hiện tại (test mô hình đúng: 197 lần mời ra trong 900 ván).
+- 🔴 **HANDOFF: cần lead gộp** — `tests/Platform.Ledger.Tests/Tables/CardTableSchemaTests.cs:54` kỳ vọng danh sách `game.card_game`:
+  nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. `LiveMigrationTests` (4 mảng) chỉ nối
+  `MauBinh` vào cuối — các lane khác cũng nối cuối ⇒ gộp theo thứ tự mốc thời gian.
 - **Tệp dùng chung đã chạm (chỉ thêm dòng Mậu Binh):** `backend/Platform.slnx`, `DependencyRulesTests.GameRuleProjects`,
-  `GameRulesPurityTests` (một dòng kiểm "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`, `docs/README.md`, tệp này.
+  `GameRulesPurityTests` (một dòng kiểm "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`, `docs/README.md`, tệp này; sau rebase thêm
+  `Platform.GameHost.csproj` (tham chiếu), `CardTableHosting.cs` (DI), `LiveMigrationTests.cs` (4 mảng), `Games.tsx`,
+  `HistoryRounds.cs` (`ServiceOf`), `CardTableSchemaTests.cs` (dòng HANDOFF trên). Harness `RealTable` của
+  `TableActorOnPostgresTests` ghi cứng Tiến Lên ⇒ chép bản gọn vào `MauBinhOnPostgresTests.cs` thay vì sửa tệp chung.
 - **Cạm bẫy:** (1) hai tài liệu Go88 cũ trong `_ke-thua/` hiệu chỉnh theo client **Go88** — đừng bê số; (2) "Chi 3" của client là
   chi **3 lá** (đánh số ngược cách nói thường); (3) `605` được nhận là **cuối cùng** — client ẩn nút Xếp lại khi `r > 0`, nên server
   không bao giờ gửi `r:1` lúc "Xếp xong"; (4) chạy Python ghi tệp bằng `newline='\n'`; đường tạm của Python trên Windows phải là

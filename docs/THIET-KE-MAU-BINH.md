@@ -112,13 +112,19 @@ tự điền mức (TLV:390-412).
 | Bản ghi ván | `card_round.record`, format 1 (`Games.MauBinh.RoundTranscript`) | ✅ bài chia + cách xếp cuối + mã Mậu Binh + ghế server tự xếp; đọc lại phải đúng một cách viết; phát lại = `Settlement.Settle` ra đúng véc-tơ đã ghi (kiểm 1/10 ván của test 10.000 ván) |
 | Migration **V080** | `Persistence/Sql/V080_maubinh.sql` + `20261027040000_MauBinh.cs` | một dòng `game.card_game` (gid 4) + một dòng `game.game_switch` **đóng**; thêm tên vào cả 4 mảng `LiveMigrationTests` |
 | Đăng ký | `CardTableHosting.cs` (1 dòng DI), `Platform.GameHost.csproj`, `DependencyRulesTests.AllowedForHosts` | chỉ thêm dòng Mậu Binh |
-| Khác | admin `Games.tsx` (gid 4 "Mậu Binh"), `HistoryRounds.CardCodeOf`, trang luật `deploy/caddy/rules/4.html`, `game-probe.sh` | chỉ thêm dòng |
+| Khác | admin `Games.tsx` (gid 4 "Mậu Binh"), `HistoryWords.ServiceOf` (`4 => "Mậu Binh"`, textclient.ts:271), trang luật `deploy/caddy/rules/4.{html,png}` | chỉ thêm dòng; `game-probe` không cần sửa (nhận game bài qua `game.card_game`, game đóng thì đạt) |
 
-**Đã viết theo seam hiện tại (chờ rebase):** `Platform.GameHost/Games/MauBinh/{MauBinhGame,MauBinhRound,MauBinhFrameTypes,MauBinhClock,MauBinhWords}.cs`.
-`Round` thuần chuyển sang **giá trị bất biến** (seam đòi mỗi bước trả ván mới). Ghi chú cho lead:
-- `RoundStep.Moved.MachineMoveFor` chỉ có chỗ cho **một** ghế; hết giờ mà nhiều ghế được server tự xếp thì chỉ ghế đầu được đếm "máy đánh hộ".
+**Trạng thái (2026-10-27):** đã rebase lên tag `p6-framework` (6ba0f17) và cắm: `Rules` dùng
+`StartPolicy.ReadyThenCountdown(607, 7 s)` + `TableListing.EveryStake`; `698` là lệnh của khung (không nằm trong `RoomCommands`);
+`Begin` báo `600 {cs:[]}` cho ghế không được chia qua `Narration.Undealt`; `Snapshot(table)` trả `gS 1` (kèm `rmT` của đếm ngược)
+khi chờ, `gS 4` khi đang ván. Đăng ký DI, V080, admin, lịch sử, trang luật đã vào. Ghi chú cho lead:
+- `RoundStep.Moved.MachineMoveFor` chỉ có chỗ cho **một** ghế. Khung mời ra khỏi bàn ghế nào "máy đánh hộ mà không tự thao tác"
+  (`TableWords.PlayedNoMove`, TableActor.Round.cs ~989) ⇒ hết 63 s mà nhiều ghế được server tự xếp thì **chỉ ghế số nhỏ nhất** bị
+  mời ra. Lead quyết (2026-10-27): mời ra **mọi** ghế treo máy — `p6-framework-2` thêm `RoundStep.Moved.MachineMovesAlsoFor`;
+  khi có, `Close` điền ghế thấp nhất vào `MachineMoveFor` và các ghế còn lại vào thuộc tính mới. Tới lúc đó giữ "chỉ ghế đầu".
+- Người xem vào giữa ván chưa có `pi:true` (khung chưa có cờ "ghế đang trong ván" trong `TableSnapshot`) — lead làm ở sửa đổi 4
+  (`p6-framework-2`). Nối lại trong pha kết quả: khung gửi `202` chờ, chưa có `gS 5` + `fi` — lead ghi nhận, làm sau.
 - Câu từ chối `MauBinhWords.BadCommand` = "Thao tác không hợp lệ." — **chờ chủ dự án duyệt** (client gốc không bao giờ gửi lệnh bị từ chối).
-- `Platform.Architecture.Tests.TienLenPlugInTests` **đỏ 2 bài** khi có plug-in thứ hai (nó quét toàn bộ mã nguồn: trùng tên `DealFrame`/`ResumeFrame`, `RoundTranscript` ngoài thư mục Tiến Lên) — lead đã nhận sửa trong `p6-framework` để chỉ soi Tiến Lên; nhánh này không đụng tệp đó.
 
 ## 6. Kiểm
 
@@ -130,6 +136,7 @@ tự điền mức (TLV:390-412).
 | Đột biến | 24 phép; 1 phép tương đương có lý do (xám chi giữa = xám chi 3 cùng hạng cần 6 lá) | ✅ |
 | Khung vàng hai bộ mã | `Platform.Protocol/MauBinh` + `MauBinhFramesTests` 12/12 (600 có bài / người xem, 603 ba dạng, `{cmd:1,c:600}`, 607, 602); 4 đột biến (`Iar`, ô `gr` thiếu `uid`, bỏ kiểm ô gương, cho `r:1`) đều đỏ | ✅ (dòng `202` chờ móc của lead) |
 | Phép thử client thật trên server giả | `e2e/stub/maubinh-world.mjs` + `e2e/probes/b1-b3.mjs` (`node e2e/probes/binh-run.mjs`): 6/6 lượt hai bộ mã; 4 đột biến stub đều bị bắt | ✅ (khi cắm game: chạy lại với host thật) |
-| Seam của plug-in | `MauBinhGameTests` 11/11 (chia riêng từng ghế + một đồng hồ bàn 63 s; 606 im lặng; 603/604 công khai không bài; 605 hỏng = `{cmd:1,c:600}` riêng, được = `r` riêng + 603 cho người khác; ghế cuối xong ⇒ kết thúc, 602 sau quyết toán; hết giờ ⇒ server tự xếp; lệnh rác bị từ chối; `ViewOf` gS 4); 6 đột biến (phế không trả, gốc phế sai, lộ mã cho cả bàn, chia nhầm bài, thiếu khoảng chờ, bỏ ghế máy) đều đỏ | ✅ |
-| Đường tiền trên PostgreSQL thật | `C:\pg-test` cục bộ (lead cài); VPS chỉ bước cuối, tuần tự, báo lead (không chạy song song lane khác: `ALTER ROLE` toàn cụm ⇒ XX000) | ⏳ bước 5 |
+| Seam của plug-in | `MauBinhGameTests` 12/12 (chia riêng từng ghế + một đồng hồ bàn 63 s; 606 im lặng; 603/604 công khai không bài; 605 hỏng = `{cmd:1,c:600}` riêng, được = `r` riêng + 603 cho người khác; ghế cuối xong ⇒ kết thúc, 602 sau quyết toán; hết giờ ⇒ server tự xếp; lệnh rác bị từ chối; `ViewOf` gS 4); 6 đột biến (phế không trả, gốc phế sai, lộ mã cho cả bàn, chia nhầm bài, thiếu khoảng chờ, bỏ ghế máy) đều đỏ | ✅ |
+| Bàn thật (`TableActor` + kho giả) | `MauBinhTableTests`: một ván kịch bản (204 → sẵn sàng → 607 `T` 7000 → 600 → 603/605 → 602; ròng −56.000/+98.000/−44.000, phế 2.000); hết 63 s server xếp, không lủng, trong tiền giữ; lượt chạy 300 bàn × 3 ván = 900 ván 2–4 ghế với trang làm đủ trò (gửi, dời bài, báo đúng/sai, xếp lại, rớt mạng vào lại, để đồng hồ): không socket nào đọc lá không phải của mình trước 602 (3.424 mảng bài đã quét), 602 giống nhau mọi socket, mọi `mX`/`m` = luật quyết toán = kho ghi, xu bảo toàn, tiền giữ (n−1)×100×cược, ghế bị mời ra đúng quy tắc khung; 6 đột biến (chia nhầm tay, lá trong 600 của người xem, vào lại thấy hàng ghế khác, đảo số ròng, server xếp lại hàng đã gửi, tiền giữ thiếu một mức) đều đỏ | ✅ |
+| Đường tiền trên PostgreSQL thật | `C:\pg-test` cục bộ: `MauBinhOnPostgresTests` (V080 để gid 4 đóng; mở rồi giữ 200 mức/ghế, quyết toán qua phanh của kho, biên bản phát lại ra đúng số ròng, 602 = số dư DB; đột biến đảo số ròng và gốc phế = 0 đều đỏ) + LiveMigration/CardTableSchema/GameStatusCoverage 25/25, bàn của host 109/109, đường tiền bàn bài 100/100, admin 129/129 — 0 skipped. VPS chỉ bước cuối, tuần tự, báo lead (không chạy song song lane khác: `ALTER ROLE` toàn cụm ⇒ XX000) | ✅ cục bộ · ⏳ VPS |
 | Soát đối kháng | 1 vòng trên đường tiền sau khi cắm | ⏳ |
