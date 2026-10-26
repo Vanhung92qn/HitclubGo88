@@ -83,12 +83,17 @@ public sealed partial class TienLenPlugInTests
     [Fact]
     public void Every_hand_of_a_round_is_named_in_the_rules_and_in_the_rounds_own_file_and_nowhere_else()
     {
-        // RoundState and RoundTranscript hold every hand of a round. Outside the rules, ONE file may name them.
-        var named = Sources.Value
-            .Where(file => !file.Key.StartsWith(Rules, StringComparison.Ordinal) && WholeRound().IsMatch(file.Value))
+        // RoundState and RoundTranscript hold every hand of a round. Each game names its own within its rules project
+        // (Games.<G>/) and its plug-in round file (…/Games/<G>/<G>Round.cs); no SHARED layer — the frame, the gateway,
+        // the envelope, the ledger, infrastructure — names either, or a card could travel through one. Every game reuses
+        // the type names, so this guards the shared layers, not one game's monopoly on a name.
+        var leaked = Sources.Value
+            .Where(file => WholeRound().IsMatch(file.Value)
+                && !file.Key.StartsWith("backend/src/Games.", StringComparison.Ordinal)
+                && !IsAGamePlugInRoundFile(file.Key))
             .Select(file => file.Key)
             .ToList();
-        Assert.Equal([Round], named);
+        Assert.True(leaked.Count == 0, "A shared layer names a game's round state:\n" + string.Join('\n', leaked));
 
         // And there they are private: a field, a parameter of the private constructor, a local — nothing a table, a
         // frame or a log line could read a card through.
@@ -104,7 +109,9 @@ public sealed partial class TienLenPlugInTests
     [Fact]
     public void A_frame_for_one_seat_takes_its_cards_from_that_seats_view_and_a_frame_for_everybody_holds_no_view()
     {
-        var code = string.Join('\n', Sources.Value.Values);
+        // Tiến Lên's own rules, plug-in and frame files only: every game reuses the frame names (DealFrame, PlayedFrame…),
+        // so a scan of all games at once would see each name many times. A sibling game's structure is its own test's.
+        var code = string.Join('\n', Sources.Value.Where(file => IsTienLens(file.Key)).Select(file => file.Value));
 
         // Every type that derives from SeatFrame: a record whose first value is the seat's view, whose seat IS the
         // view's, and which is given nothing else that could hold a card.
@@ -210,6 +217,14 @@ public sealed partial class TienLenPlugInTests
 
         throw new Xunit.Sdk.XunitException($"The body of {declared.Groups["name"].Value} does not end.");
     }
+
+    /// <summary>Any game's plug-in round file (…/Platform.GameHost/Games/&lt;G&gt;/&lt;G&gt;Round.cs): the one file outside a game's rules that may hold its round state.</summary>
+    private static bool IsAGamePlugInRoundFile(string key) =>
+        key.StartsWith("backend/src/Platform.GameHost/Games/", StringComparison.Ordinal) && key.EndsWith("Round.cs", StringComparison.Ordinal);
+
+    /// <summary>Tiến Lên's own files: its rules, its plug-in, its frames. This test reads Tiến Lên's structure, not a sibling game's.</summary>
+    private static bool IsTienLens(string key) =>
+        key.StartsWith(Rules, StringComparison.Ordinal) || key.StartsWith(Game, StringComparison.Ordinal) || key.StartsWith(Frames, StringComparison.Ordinal);
 
     private static Regex DerivedFrom(string frame) => new($@"\)\s*:\s*{frame}\b|\b(?:class|record)\s+\w+\s*:\s*{frame}\b", RegexOptions.CultureInvariant);
 

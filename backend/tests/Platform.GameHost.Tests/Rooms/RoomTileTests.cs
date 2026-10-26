@@ -258,6 +258,26 @@ public sealed class RoomTileTests
         Assert.Equal(1L, (long)(await RoomAsync(lobby, LowCardPays.Id))["sid"]!);
     }
 
+    [Theory]
+    [MemberData(nameof(Codecs))]
+    public async Task A_game_with_a_single_table_size_takes_that_size_whatever_Mu_says(bool json)
+    {
+        // Phỏm and Mậu Binh have one table size and their client sends Mu:0 (GamePlayManager.ts:161-173): the tile joins
+        // at the sole size. A game with a CHOICE (the toy games' 2 or 4) still needs a size it serves — the NotServed cases.
+        var oneSize = new LowCardPays(new ToyFaults { RulesAs = rules => rules with { TableSizes = [4] } });
+        await using var host = await RoomHost.StartAsync(tiles: true, games: [oneSize]);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+
+        await lobby.SendAsync(Tile(LowCardPays.Id, stake: 100, seats: 0));
+        var ri = (await lobby.NextAsync(313))["ri"]!;
+        Assert.Equal(4L, (long)ri["Mu"]!);
+        Assert.Equal(new PoolNumber(LowCardPays.Id, StakeIndex: 0, Seats: 4, CreateNew: false).Encode(), (long)ri["rid"]!);
+
+        // Mu left out of the body entirely: the sole size still.
+        await lobby.SendAsync([6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = 313, ["gid"] = LowCardPays.Id, ["aid"] = 1, ["b"] = 100 }]);
+        Assert.Equal(4L, (long)(await lobby.NextAsync(313))["ri"]!["Mu"]!);
+    }
+
     [Fact]
     public async Task A_tile_is_always_answered_a_read_that_failed_over_its_players_budget_and_from_a_zone_not_logged_in()
     {

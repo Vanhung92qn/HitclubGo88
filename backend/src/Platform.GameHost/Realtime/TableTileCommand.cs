@@ -18,8 +18,8 @@ namespace Platform.GameHost.Realtime;
 /// <item>a notice the player has not read: its words — marked shown; the next tap goes on;</item>
 /// <item>a game this host's tables do not serve: the words of a game without tables, as before them; a game closed by
 ///   its switch: sentence b;</item>
-/// <item>a size other than the game's (2 or 4 seats), a stake off the game's list, a value that is no number: c; a
-///   password on a new table: f;</item>
+/// <item>a size a game of a choice (2 or 4 seats) does not serve — a game with ONE size takes it whatever Mu says —, a
+///   stake off the game's list, a value that is no number: c; a password on a new table: f;</item>
 /// <item>a seat the player holds: its own table, on the slot that holds it — whichever tile was tapped — while that
 ///   table lives; otherwise d, never a room at a dead table;</item>
 /// <item>table money with no seat: v, and an Error line;</item>
@@ -91,14 +91,27 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
             return (Words(TableWords.GameClosed), null);
         }
 
-        // 3. The stake and the size, as the game serves them.
-        if (!FrameValues.TryInteger(body["Mu"], out var size) || size is < 0 or > int.MaxValue || !game.Rules.TableSizes.Contains((int)size)
-            || !FrameValues.TryInteger(body["b"], out var stake) || game.Rules.Stakes.IndexOf(stake) is var stakeIndex && stakeIndex < 0)
+        // 3. The stake and the size, as the game serves them. A game with ONE table size (Phỏm, Mậu Binh — their client
+        //    sends Mu:0, GamePlayManager.ts:161-173) takes that size whatever Mu says; a game with a choice (Tiến Lên 2
+        //    and 4) still needs a size it serves.
+        int seats;
+        if (game.Rules.TableSizes.Length == 1)
+        {
+            seats = game.Rules.TableSizes[0];
+        }
+        else if (FrameValues.TryInteger(body["Mu"], out var size) && size is >= 0 and <= int.MaxValue && game.Rules.TableSizes.Contains((int)size))
+        {
+            seats = (int)size;
+        }
+        else
         {
             return (Words(TableWords.StakeNotOpen), null);
         }
 
-        var seats = (int)size;
+        if (!FrameValues.TryInteger(body["b"], out var stake) || game.Rules.Stakes.IndexOf(stake) is var stakeIndex && stakeIndex < 0)
+        {
+            return (Words(TableWords.StakeNotOpen), null);
+        }
         if (command == TableWire.CreateTable && body["pwd"] is { } password && (!FrameValues.TryText(password, out var text) || text.Length > 0))
         {
             return (Words(PasswordNotServed), null);

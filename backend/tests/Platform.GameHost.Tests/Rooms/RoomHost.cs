@@ -34,6 +34,7 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
     private readonly bool _tiles;
     private readonly IReadOnlyList<IHouseRoomGame> _houses;
     private readonly IReadOnlyList<HousePath> _housePaths;
+    private readonly IReadOnlyList<ITableGame>? _games;
     private MeterRecorder? _realtime;
 
     /// <param name="scripted">Tables the test scripts, in place of the frame's own.</param>
@@ -50,12 +51,14 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
         bool tables = true,
         bool tiles = false,
         IReadOnlyList<IHouseRoomGame>? houses = null,
-        IReadOnlyList<HousePath>? housePaths = null)
+        IReadOnlyList<HousePath>? housePaths = null,
+        IReadOnlyList<ITableGame>? games = null)
     {
         _tables = tables;
         _tiles = tiles;
         _houses = houses ?? [];
         _housePaths = housePaths ?? [];
+        _games = games;
         Scripted = scripted;
         Bench = new TableBench(Clock);
         Ledger = new RoomLedger(Bench.Store);
@@ -95,9 +98,10 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
         bool tables = true,
         bool tiles = false,
         IReadOnlyList<IHouseRoomGame>? houses = null,
-        IReadOnlyList<HousePath>? housePaths = null)
+        IReadOnlyList<HousePath>? housePaths = null,
+        IReadOnlyList<ITableGame>? games = null)
     {
-        var host = new RoomHost(scripted, tables, tiles, houses, housePaths);
+        var host = new RoomHost(scripted, tables, tiles, houses, housePaths, games);
         host._realtime = new MeterRecorder(host.Services.GetRequiredService<RealtimeMetrics>().Meter);
         await host.Bench.ReadyAsync();
         return host;
@@ -317,7 +321,7 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
                     TableWorld.Host.Slot,
                     Serving,
                     provider.GetRequiredService<RoomServices>(),
-                    [new LowCardPays(), new TakeTurns()],
+                    _games ?? [new LowCardPays(), new TakeTurns()],
                     provider.GetRequiredService<DatabaseWork>(),
                     provider.GetRequiredService<RealtimeMetrics>(),
                     Clock,
