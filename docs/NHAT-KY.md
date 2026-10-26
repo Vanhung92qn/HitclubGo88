@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-26 — Xóc Đĩa chỉnh cầu + auto thua + nổ hũ, PER PHÒNG (game nhà cái, multi-room)
+
+- **Bối cảnh:** Xóc Đĩa 4 xu (kết quả = rt, số xu trắng 0–4), 7 cửa, nhà cái cầm cái, kết quả rút lúc MỞ ván, PER PHÒNG
+  (`game.xocdia_round.room`; Tứ Linh gid 14 có 4 phòng, thường gid 9 có 6 phòng; một lease lái mọi phòng). Mirror móng Bầu Cua.
+- **DB (per-room):** V090 nới `xocdia_round_assert_transition` cho đổi `coin1..4`+key+md5 CHỈ ở chốt 1→2 (giữ CHECK
+  commitment `md5=md5(coins|key)`; client chấp nhận md5 lệch) + grant `platform_app` UPDATE cột kết quả. V091 bảng
+  `game.xocdia_result_override` (game_id, **room**, 4 xu, pending/applied) + `admin_ask_xocdia_jackpot(game,room,gate,by,note)`
+  SECURITY DEFINER (chỉ game có `jackpot_pool` mới nổ). V092 `game.xocdia_admin_table(game, room)` đọc bảng admin per-room.
+- **Luật thuần `Games.XocDia.AutoLose`:** `Worst(bets, src)` = rt (0–4) tối đa HouseNet (tie-break crypto) + `Strikes(%)`. 10/10.
+- **Móc tiền `XocDiaRoundStore` close:** thêm `IConfiguration`; helper `CloseWithinAsync` (khóa ván FOR UPDATE → đọc vị thế →
+  set-cầu override (ưu tiên) / auto-thua `Worst` → ghi `coin1..4`+md5 ở 1→2 → đóng dấu applied), dùng cho **CẢ HAI** đường
+  close (thường = phòng 1..n; jackpot = Tứ Linh phòng 0). Jackpot không nổ khi có forced. `XocDiaHosting` truyền config.
+- **Admin:** `XocDiaResultAdmin` (set/clear/pending/table, per-room) + endpoints `…/xocdia-result` (GET/POST/DELETE, `?room=`)
+  + `…/xocdia-table` (`?room=`) + `JackpotPopAdmin.AskAsync` thêm `room?` (room → fn xocdia, null → baucua) + DI. Auto-thua
+  dùng lại `GameAutoLoseAdmin` (game-agnostic), thêm gid 14/9 vào trang Auto thua.
+- **UI `XocDia.tsx`:** tab bản (14/9) + **bộ chọn phòng** + bàn 7 cửa (nhấp nháy cửa thắng theo rt) + set-cầu 5 kết quả
+  (rt 0–4 → coins canonical) + nổ hũ (chỉ Tứ Linh phòng 0). `api.ts` + gắn menu Chỉnh cầu (thay Placeholder).
+- **Verify (PG thật `C:\pg-test`):** LiveMigration 11/11 (V090–092); đột biến trigger (đổi xu 1→2 được / 2→3 chặn GAM02);
+  XocDia ledger **56/56** (set-cầu per-room+md5+applied, auto-thua trên cược ví, set-cầu ưu tiên, 0 hồi quy); AutoLose 10/10;
+  build backend+web 0 lỗi. Commit: 2d06ab4 · 8667ffa · 1114a1e · 75fcd88 · 11e99a4 · 17656df · 6a9a88f · 6a08022 (+ auto thua menu).
+- **Cạm bẫy:** (1) `smallint+smallint` PG trả int2 ⇒ `ScalarAsync<int>` ném InvalidCast (test — cast `::int`). (2) phải khóa
+  ván FOR UPDATE rồi ghi coins trong MỘT update 1→2 (trigger cấm đổi coins ở 2→2). (3) migration V090–092 dùng dải Ba Cây
+  (đã hoãn) để không đụng nhánh game V050–089. (4) hũ chỉ Tứ Linh phòng 0.
+
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 
 - **Set cầu (chỉnh cầu):** bảng `game.baucua_result_override` (V047, 3 con eid 0–5, mirror `taixiu_result_override`) +
