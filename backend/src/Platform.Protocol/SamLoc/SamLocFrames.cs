@@ -213,9 +213,8 @@ public static class SamLocFrames
     /// </summary>
     public static JsonArray Snapshot(TableSnapshot table)
     {
-        var frame = TableFrames.Snapshot(table);
-        ((JsonObject)frame[1]!)["tfbs"] = Int(SamLocWire.DeclareBarMilliseconds);
-        return frame;
+        ArgumentNullException.ThrowIfNull(table);
+        return TableFrames.Snapshot(table, (long)table.Phase, new JsonObject { ["tfbs"] = Int(SamLocWire.DeclareBarMilliseconds) });
     }
 
     /// <summary>

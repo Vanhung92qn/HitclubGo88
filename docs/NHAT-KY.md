@@ -91,10 +91,11 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
 
 ## 2026-10-26 — Sâm Lốc (gid 2), đợt 2: lớp cắm vào khung bàn bài, migration V051, test PostgreSQL (nhánh `game/sam`, CHƯA gộp)
 
-- **Phạm vi**: chưa có tag `p6-framework` ⇒ lớp cắm viết trên nền `main` cũ (06557e4) của nhánh, **không** phụ thuộc nhánh WIP
-  `framework/p6`; khi lead báo tag: rebase rồi thêm `SamLocGame.Snapshot` (một dòng, gọi `SamLocFrames.Snapshot`). Đã **thử
-  rebase** lên `framework/p6` (e985af2) trong worktree tạm (đã xoá): build cả solution xanh, kiến trúc 36/36, test Sâm xanh, và
-  **8.264 khung `202`** của bàn Sâm trong lượt chạy bàn đều mang `tfbs` = 10.000.
+- **Phạm vi**: viết trên nền `main` cũ (06557e4), rồi — khi lead báo tag `p6-framework` (6ba0f17) — **rebase** lên tag. Xung đột chỉ là
+  hai bên cùng thêm dòng (thuật ngữ `CLAUDE.md`, mục nhật ký, mảng thứ tự migration). Sửa theo mối nối đóng băng sửa đổi 3:
+  `TableRules` thêm `TableListing.PoolsWithPlayers` (client Sâm tự vẽ 15 ô, cộng người từ dòng có người — TableListView.ts:414-441),
+  `new StartPolicy.OwnerStarts()`, `SamLocGame.Snapshot` = `SamLocFrames.Snapshot` (nay dùng `TableFrames.Snapshot(table, gS, extras)`
+  của lead, byte như cũ). Không dùng `Narration.Undealt` (người xem Sâm nhận `202` trơn như Tiến Lên).
 - **Tệp chính**: `Platform.GameHost/Games/SamLoc/` — `SamLocGame` (gid 2, bàn 2/5 ghế, 15 mức cược, phế 2%, tiền giữ 45–90 lá,
   bộ nhớ = người thắng ván trước), `SamLocRound` (ván như giá trị; hai đồng hồ hỏi; máy đánh hộ; quyết toán), `SamLocFrameTypes`
   (`DealFrame`, `ResumeFrame` là khung riêng một ghế; `DeclinedFrame`, `OpenedFrame`, `PlayedFrame`, `PassedFrame`, `ResultFrame` là
@@ -111,7 +112,9 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   khung game khớp từng chữ, tiền = quyết toán của luật, biên bản phát lại đúng; 109 lần phát lại với lá úp khác (1.773 lá đổi) ⇒
   3.472 khung giống từng byte; `SamLocOnPostgresTests` 3 trên `C:\pg-test` (giữ 45 lá → quyết toán có chặt + phế; chặn Sâm ở 3 ghế
   và `parameters` ván sau; dừng lúc hỏi → huỷ-hoàn); `SamLocPlugInTests` 5. Chạy lại cạnh đó: khung bàn bài + Tiến Lên + Sâm 516/516
-  (có DB), migration / schema / công tắc 70/70, admin game 129/129, luật 155/155, kiến trúc 35/36 (bài đỏ: xem HANDOFF b).
+  (có DB), migration / schema / công tắc 70/70, admin game 129/129, luật 155/155. **Sau rebase**: kiến trúc 36/36, luật 155/155,
+  game host (Sâm + khung bàn bài + Tiến Lên, có DB) 533/533, migration / schema / công tắc 70/70, khung / sảnh 44/44; bộ chạy bàn
+  nay kiểm **mọi `202`** của bàn Sâm mang `tfbs` = 10.000 (đột biến: `Snapshot` trả `202` trơn ⇒ ĐỎ ở bộ chạy bàn và bài giá trị).
 - **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã + đường của khung): **không lỗi tiền / lá úp / giao thức**. (1) Nhỏ, đã sửa:
   nối lại trong hoạt cảnh chia, `rmT` = 0 khi có người đã báo ⇒ lộ "có người báo" trước `703` — nay thanh chỉ rút ngắn theo điều
   ghế đó biết (`SettledAsKnownTo`), test + đột biến. (2) Câu trả lời "Báo Sâm?" được khung đếm là một nước của ghế — ghi thành quyết
@@ -129,13 +132,12 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   ⇒ test bước đúng tới từng hạn. (3) `JsonValue<long>` của khung ghi lại **không** ép được `(int)` ⇒ đọc `(long)`.
 - **Tệp dùng chung**: chỉ THÊM dòng Sâm ở `CardTableHosting.cs` (1 + using), `Platform.GameHost.csproj` (1), `Dockerfile` (1),
   `DependencyRulesTests.AllowedForHosts` (1 phần tử), `Games.tsx` (1), thuật ngữ `CLAUDE.md` (2 dòng).
-- 🔴 **HANDOFF: cần lead gộp** — (a) `LiveMigrationTests`: 4 mảng thứ tự nằm trên MỘT dòng ⇒ phải nối `, SamLoc` vào cuối dòng của
-  game khác; lead chèn V050 (gói khung) **trước** `SamLoc`, và `main` cục bộ đã có V090–V092 (Xóc Đĩa admin) cũng nối vào các mảng
-  đó. (b) `TienLenPlugInTests.A_frame_for_one_seat…` **ĐỎ trên nhánh này** (đếm `DealFrame`/`ResumeFrame` của mọi game) — hết đỏ khi
-  rebase lên `c615c07` (đã thử: 36/36). (c) Thêm V051 đổi số đếm của test chung: `GameSwitchTests` 7 → 8 dòng `game_switch` (2 chỗ,
-  + kiểm game 2 đóng), `CardTableSchemaTests` `card_game` "1" → "1,2" — nhánh game khác thêm công tắc cũng đổi đúng các số này.
-  (d) Sau rebase: thêm `SamLocGame.Snapshot`, và bộ chạy bàn kiểm mọi `202` có `tfbs` (đã thử ở worktree tạm).
-- **Còn lại**: rebase khi có tag; kiểm trên VPS — bước cuối, tuần tự, **báo lead trước** khi chạy `tools/vps.sh test`.
+- 🔴 **HANDOFF: cần lead gộp** — (a) `LiveMigrationTests`: 4 mảng thứ tự nằm trên MỘT dòng ⇒ phải nối `, SamLoc` vào cuối dòng
+  (sau `XocDiaAdminTable` của V090–V092, đã có trên tag); làn Phỏm / Mậu Binh / Liêng cũng nối vào đúng các dòng này. (b) Thêm V051 đổi
+  số đếm của test chung: `GameSwitchTests` 7 → 8 dòng `game_switch` (2 chỗ, + kiểm game 2 đóng), `CardTableSchemaTests` `card_game`
+  "1" → "1,2" — nhánh game khác thêm công tắc / `card_game` cũng đổi đúng các số này. (c) Công cụ đường cấm: chỉ 3 tệp migration V051
+  (phần được giao của làn).
+- **Còn lại**: kiểm trên VPS — bước cuối, tuần tự, **báo lead trước** khi chạy `tools/vps.sh test`.
 
 ## 2026-10-26 — Sâm Lốc (gid 2), đợt 1: luật thuần, máy đối chứng, hợp đồng, khung dây, probe client thật (nhánh `game/sam`, CHƯA gộp)
 

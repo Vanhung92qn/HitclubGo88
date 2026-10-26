@@ -12,8 +12,8 @@ rời phòng, gắn socket–ghế, `200` / `203` / `5`, nối lại, chat và "
 
 **Trạng thái:** hợp đồng + **phép thử client thật** (§10: sáu probe, hai bộ mã, 12/12 lượt đúng như ghi — 2026-10-26). Đã có
 **luật thuần** (`backend/src/Games.SamLoc`), máy đối chứng `tools/sam-diff`, khung dây (`Platform.Protocol/SamLoc`), lớp cắm
-vào bàn (`Platform.GameHost/Games/SamLoc`) và migration V051 (nhánh `game/sam`, chưa gộp). **Còn chờ** gói khung `p6-framework`
-của lead: điểm cắm ô game cho `202` thường (§3.1) — `SamLocFrames.Snapshot` đã dựng sẵn, cắm khi rebase.
+vào bàn (`Platform.GameHost/Games/SamLoc`) và migration V051 (nhánh `game/sam` trên tag `p6-framework`, chưa gộp). `tfbs` có trong
+mọi `202` của bàn Sâm qua `ITableGame.Snapshot` (§3.1).
 
 **Nguồn:** mã client ở `Client/assets/`, người lập tự mở ngày 2026-10-26. Ký hiệu:
 - **[TỰ ĐỊNH NGHĨA]** — giá trị client không đọc; server này tự chọn và sẽ ghim bằng khung vàng.

@@ -53,10 +53,14 @@ public sealed class SamLocGameTests
             [100, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000],
             rules.Stakes);
         Assert.Equal(2, rules.MinimumPlayers);
-        Assert.Equal(StartPolicy.OwnerStarts, rules.Start);
+        Assert.IsType<StartPolicy.OwnerStarts>(rules.Start);
         Assert.Equal(1, rules.RulesVersion);
         Assert.Equal(200, rules.RakeBasisPoints);
         Assert.Equal(TimeSpan.FromSeconds(5), rules.ResultDisplay);
+
+        // The client draws its fifteen tiles itself and adds the players of a row to them (TableListView.ts:414-441), as
+        // at Tiến Lên's tables: a row for a pool somebody sits in.
+        Assert.Equal(TableListing.PoolsWithPlayers, rules.Listing);
 
         // Its own three commands; the frame keeps ready, chat and report, and treats every command of a game as a move.
         Assert.Equal([704L, 705L, 706L], Game.RoomCommands.Order());
@@ -90,7 +94,9 @@ public sealed class SamLocGameTests
     {
         var table = new TableSnapshot(1_000, TablePhase.Waiting, 5, 5_000, [new TableSeat(1001, 0, "one", 90_000, true, "a1", false)]);
         var plain = FrameAssert.Json(TableFrames.Snapshot(table));
-        Assert.Equal(plain[..^2] + ""","tfbs":10000}]""", FrameAssert.Json(SamLocFrames.Snapshot(table)));
+        Assert.Equal(plain[..^2] + ""","tfbs":10000}]""", FrameAssert.Json(Game.Snapshot(table)));
+        var playing = table with { Phase = TablePhase.Playing };
+        Assert.Equal(FrameAssert.Json(TableFrames.Snapshot(playing))[..^2] + ""","tfbs":10000}]""", FrameAssert.Json(Game.Snapshot(playing)));
     }
 
     // ---- The deal, and the asking.

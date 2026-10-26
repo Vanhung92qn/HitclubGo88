@@ -1,17 +1,19 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using System.Text.Json.Nodes;
 using Games.SamLoc;
 using Platform.GameHost.Tables;
 using Platform.Protocol.SamLoc;
+using Platform.Protocol.Tables;
 using SamLocRules = Games.SamLoc;
 
 namespace Platform.GameHost.Games.SamLoc;
 
 /// <summary>
 /// Sâm Lốc as the card tables host it (docs/THIET-KE-SAM-LOC.md §6; contract: docs/HOP-DONG-SAM-LOC.md): what the game
-/// states of its tables, and the deal. Everything of a round in progress is <see cref="SamLocRound"/>; every rule is
-/// <c>Games.SamLoc</c>'s. One instance serves every table: it holds nothing. (Its table snapshot — the plain 202 with
-/// <c>tfbs</c>, <c>SamLocFrames.Snapshot</c> — plugs in through the game field hook of the p6-framework pack.)
+/// states of its tables, the deal, and its table snapshot (the plain 202 with <c>tfbs</c>). Everything of a round in
+/// progress is <see cref="SamLocRound"/>; every rule is <c>Games.SamLoc</c>'s. One instance serves every table: it holds
+/// nothing.
 /// </summary>
 /// <remarks>
 /// It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns
@@ -41,10 +43,11 @@ internal sealed class SamLocGame : ITableGame
         [.. TableSizes],
         [.. Stakes],
         SamLocRules.Deal.MinimumPlayers,
-        StartPolicy.OwnerStarts,
+        new StartPolicy.OwnerStarts(),
         RulesVersion,
         Settlement.DefaultRakeBasisPoints,
-        SamLocClock.ResultDisplay);
+        SamLocClock.ResultDisplay,
+        TableListing.PoolsWithPlayers);
 
     /// <summary>
     /// 704 answers "Báo Sâm?", 705 plays cards, 706 passes (GamePlayManager.ts:362-386). The frame makes each an ordered
@@ -76,6 +79,12 @@ internal sealed class SamLocGame : ITableGame
         var deal = SamLocRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random), PreviousWinner(request));
         return SamLocRound.Dealt(request, deal, Rules.RakeBasisPoints);
     }
+
+    /// <summary>
+    /// 202 between rounds, and to a viewer during one: the frame's plain snapshot with <c>tfbs</c> — the client times every
+    /// asking of the table by it, and draws a bar of <c>NaN</c> without it (docs/HOP-DONG-SAM-LOC.md §3.1).
+    /// </summary>
+    public JsonArray Snapshot(TableSnapshot table) => SamLocFrames.Snapshot(table);
 
     /// <summary>
     /// What the table remembers of a round for its next deal (owner, answer S10): the seat that won it and the player in

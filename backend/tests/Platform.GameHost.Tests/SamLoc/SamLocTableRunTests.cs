@@ -255,6 +255,9 @@ internal sealed class SamLocTally
 
     public int FramesScanned { get; set; }
 
+    /// <summary>The 202s read, every one of them with its tfbs.</summary>
+    public int Snapshots { get; set; }
+
     public int CardsSeen { get; set; }
 
     public int Replays { get; set; }
@@ -275,7 +278,7 @@ internal sealed class SamLocTally
             [SamLocWords.NotYourTurn, SamLocWords.BadPlay, SamLocWords.MustLead, SamLocWords.StillDeclaring, SamLocWords.DeclaringOver, SamLocWords.SamTaken, SamLocWords.AlreadyAnswered],
             words => Assert.True(Refusals.GetValueOrDefault(words) > 0, $"never refused with '{words}'\n{said}"));
         Assert.True(ResumesWhileAsked > 0 && ResumesInPlay > 0 && Viewers > 0, said);
-        Assert.True(FramesScanned > rounds * 10 && CardsSeen > rounds * 10, said);
+        Assert.True(FramesScanned > rounds * 10 && CardsSeen > rounds * 10 && Snapshots > rounds, said);
         Assert.True(Replays > 0 && ReplayedFrames > Replays * 10 && ReplaySwaps >= Replays, said);
     }
 
@@ -284,7 +287,7 @@ internal sealed class SamLocTally
         + $"declared {Declared}; opened at the animation's end {OpenedAtTheAnimationsEnd}, by the last answer {OpenedByTheLastAnswer}, at the bar's end {OpenedAtTheBarsEnd}; "
         + $"led by the last winner {LedByTheLastWinner}; chops {Chops}; moves {OwnMoves} own, {MachineMoves} machine; seats taken away {SeatsTakenAway}; "
         + $"refusals {string.Join(", ", Refusals.Select(r => $"'{r.Key}' {r.Value}"))}; resumes {ResumesWhileAsked} asked, {ResumesInPlay} in play; viewers {Viewers}; "
-        + $"frames scanned {FramesScanned}, cards seen {CardsSeen}; replays {Replays} ({ReplaySwaps} cards swapped, {ReplayedFrames} frames compared)";
+        + $"frames scanned {FramesScanned}, cards seen {CardsSeen}, 202s {Snapshots}; replays {Replays} ({ReplaySwaps} cards swapped, {ReplayedFrames} frames compared)";
 }
 
 /// <summary>
@@ -991,6 +994,16 @@ internal sealed class SamLocRun : IAsyncDisposable
                         var allowed = own.Union(_live?.Played ?? CardSet.Empty);
                         Assert.True(allowed.ContainsAll(cards), $"{where} shows {cards.Except(allowed)}, which it may not see");
                         _tally.CardsSeen += cards.Count;
+                    }
+
+                    // Every 202 of a Sâm table says how long the bar of the asking is: the client reads tfbs from each one it
+                    // gets — the plain ones the frame sends, through the game's own snapshot, as the seat's own (P2).
+                    if (CommandOf(watch.Frames[socket.Read]) == TableWire.Snapshot)
+                    {
+                        Assert.True(
+                            Platform.GameHost.Realtime.FrameValues.TryInteger(watch.Frames[socket.Read][1]!["tfbs"], out var tfbs) && tfbs == SamLocWire.DeclareBarMilliseconds,
+                            $"{where}: a 202 without tfbs");
+                        _tally.Snapshots++;
                     }
 
                     if (GameText(watch.Frames[socket.Read]) is { } text)

@@ -1,7 +1,7 @@
 # Thiết kế server — Sâm Lốc (gid 2)
 
 Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — Sâm Lốc lắp vào khung bàn bài: luật đã chốt, tiền giữ, đồng hồ, máy đánh hộ, lớp cắm
-(đã làm, nhánh `game/sam`; chờ rebase lên `p6-framework` để cắm `tfbs`).
+(đã làm, nhánh `game/sam` trên tag `p6-framework`, chưa gộp).
 
 **Mục lục:** 1. Phạm vi và trạng thái · 2. Luật và tiền đã chốt · 3. Tiền giữ · 4. Đồng hồ · 5. Máy đánh hộ · 6. Lớp cắm vào
 khung · 7. Kiểm chứng · 8. Còn mở, và đã chốt.
@@ -19,7 +19,7 @@ Hợp đồng dây: `docs/HOP-DONG-SAM-LOC.md`. Khung bàn bài (đường tiề
 | Máy đối chứng với luật của client | `tools/sam-diff` | ✅ 0 khác biệt ngoài X1, X2 |
 | Khung dây | `backend/src/Platform.Protocol/SamLoc` | ✅ khung vàng hai bộ mã |
 | Probe client thật | `e2e/sam-probes`, `e2e/stub/sam-world.mjs` | ✅ 12/12 lượt |
-| Ô `tfbs` trong `202` thường | `SamLocFrames.Snapshot` (202 thường + `tfbs`) | ✅ dựng sẵn; ⏳ cắm qua `ITableGame.Snapshot` của gói `p6-framework` khi rebase |
+| Ô `tfbs` trong `202` thường | `SamLocGame.Snapshot` → `SamLocFrames.Snapshot` (điểm cắm `ITableGame.Snapshot` của `p6-framework`) | ✅ mọi `202` (bộ chạy bàn kiểm từng cái) |
 | Lớp cắm `ITableGame` / `ITableRound` | `backend/src/Platform.GameHost/Games/SamLoc` | ✅ đăng ký ở `CardTableHosting` (§6) |
 | Migration **V051** (`game_switch` 2 **đóng**, `card_game` 2) | `Platform.Infrastructure/Persistence` | ✅ `20261027010000_SamLoc` (V050 là của gói khung) |
 | Test trên PostgreSQL thật | `C:\pg-test` (lead cài); VPS chỉ bước cuối, tuần tự, báo lead trước | ✅ cục bộ (§7); VPS ⏳ |
@@ -90,7 +90,7 @@ báo. Hai điều kiện in đậm là sửa sau vòng soát đối kháng (bả
 - `SamLocGame : ITableGame` — `GameId 2`; `TableSizes [2, 5]`; 15 mức cược `100 … 10.000.000`; `MinimumPlayers 2`;
   `StartPolicy.OwnerStarts` (có sẵn); `RakeBasisPoints 200`; `ResultDisplay 5 s`; `RoomCommands {704, 705, 706}`;
   `HoldFor = Settlement.MaximumLoss`; `Deal` = `Deal.Shuffle` với nguồn của khung; khai **`tfbs` = 10.000** qua điểm cắm ô game của
-  `202` (`SamLocFrames.Snapshot`, cắm khi rebase lên `p6-framework`).
+  `202` (`Snapshot` → `SamLocFrames.Snapshot`); `TableListing.PoolsWithPlayers` (client tự vẽ 15 ô, như Tiến Lên).
 - **Bộ nhớ của bàn** (`RoundEnd.Memory`): ghế thắng ván **và người ngồi ở đó** (`DealtSeat`). Ván sau người ấy đi đầu khi không ai
   báo — chỉ khi **cùng người, cùng ghế** được chia lại; người khác ngồi ghế đó, hay ghế không được chia ⇒ rút ngẫu nhiên.
   `ParametersOf` = `{"previousWinner":<ghế>|null}`, lưu cùng ván. Ván **về bằng 2** không có người thắng (người về trả mọi người)
