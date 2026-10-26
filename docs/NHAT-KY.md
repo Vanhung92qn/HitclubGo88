@@ -78,6 +78,30 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
 - **Cạm bẫy:** (1) `smallint+smallint` PG trả int2 ⇒ `ScalarAsync<int>` ném InvalidCast (test — cast `::int`). (2) phải khóa
   ván FOR UPDATE rồi ghi coins trong MỘT update 1→2 (trigger cấm đổi coins ở 2→2). (3) migration V090–092 dùng dải Ba Cây
   (đã hoãn) để không đụng nhánh game V050–089. (4) hũ chỉ Tứ Linh phòng 0.
+
+## 2026-10-26 — Phỏm (gid 8), bước 2: khung dây `Platform.Protocol/Phom` + khung vàng hai bộ mã (nhánh `game/phom` — CHƯA gộp, chưa cắm host)
+
+- **Lead nhận cả ba HANDOFF** của bước 0–1 vào gói `p6-framework` (chưa có tag lúc ghi): `TienLenPlugInTests` chỉ soi tệp Tiến Lên;
+  `313` thiếu `Mu` / `Mu: 0` vào được bàn game một cỡ; `300` gửi một dòng mỗi mức cược cho game kiểu Phỏm/Binh. Chủ dự án duyệt các
+  chỗ luật agent tự chọn (`HOP-DONG-PHOM.md` §8.7). Trong lúc chờ tag, làm bước 2 (chỉ tệp mới, không đụng khung) theo lệnh "tiếp tục".
+- **Tệp:** `backend/src/Platform.Protocol/Phom/{PhomWire,PhomFrames}.cs`; `backend/tests/Platform.GameHost.Tests/PhomFramesTests.cs`
+  (tệp mới trong dự án test dùng chung). `PhomFrames`: `Deal` (850), `Turn` (851, `ssc` chỉ khi được đưa — cho ghế tới lượt),
+  `Drawn` / `DrawnToDrawer` (852: khung cho người khác KHÔNG có chỗ cho lá), `Eaten` (853, gợi ý chỉ khi được đưa — cho người ăn),
+  `Laid` (854), `Sent` (856), `Declared` / `LastDiscard` (855), `Refused` (cmd 1 có `c`), `ResumeSnapshot` (202 `re:1`).
+- **Phát hiện khi viết:** ảnh chụp dùng chung (`TableFrames.Snapshot`) không có `pi`, mà client Phỏm ở `VIEWING` chỉ vẽ ngay ghế có `pi`
+  (PMM:84, 95) ⇒ ảnh chụp nối lại của Phỏm tự thêm `pi` (true cho ghế được chia, false cho ghế không). `850` không gửi `ps` (như `250`
+  của TLMN: nhãn tiền không nhảy lúc chia). Gợi ý rỗng thì BỎ khoá: client coi `[]` là có (PMM:145 gọi `goiYHaPhom([])`, bỏ chọn bài).
+- **Kiểm:** `PhomFramesTests` **9/9** — 13 khung vàng, từng ký tự JSON và từng byte MessagePack; byte sinh bằng một bộ ghi MessagePack
+  viết lại theo đặc tả (Python, ngoài repo), không bằng `WireCodec`; dữ liệu mẫu là một ván có thật theo luật (ghế 1002 ăn 4♦ vào 4-5-6♦).
+  e2e `node --test` **18/18**: `phom-frames.test.mjs` đọc MỌI khung vàng ở `PhomFramesTests.cs` và cho từng bộ đọc JS (viết độc lập từ
+  hợp đồng) đọc nó; bộ ghi JS tái tạo đúng từng byte.
+- **Đột biến: 8/8 ĐỎ, khôi phục từng byte:** lá bốc đổi tên ô; lá đánh thành mảng; tay bài ở mọi dòng ghế được chia; bỏ `pi`; gợi ý tới
+  mọi người thấy nước ăn; gửi chữ "Xào Khan"; `rmT` không chặn 20 s; `mes` viết `Mes`.
+- **Cạm bẫy:** heredoc của Git Bash nuốt `\\` (đã có trong nhật ký, gặp lại hai lần) — tệp có `\` viết bằng công cụ ghi tệp. Dữ liệu mẫu
+  đầu tiên tự mâu thuẫn (một lá vừa trên chiếu vừa trên tay; điểm sai) — bộ dựng khung không kiểm chéo được, nên soát tay theo luật.
+- **Chưa làm:** lớp game `Platform.GameHost/Games/Phom/`, đăng ký host, migration V070, test tiền trên `C:\pg-test` (đã chạy, cổng 55433),
+  e2e client thật — chờ tag `p6-framework`, rồi rebase.
+
 ## 2026-10-26 — Phỏm (gid 8), bước 0–1: hợp đồng dây + luật thuần `Games.Phom` + e2e stub (nhánh `game/phom` — CHƯA gộp, chưa cắm host)
 
 - **Chủ dự án duyệt plan (2026-10-26):** bắt đầu ván = `OwnerStarts` như Tiến Lên (client Phỏm gửi `cmd 5` cả cho BẮT ĐẦU vì

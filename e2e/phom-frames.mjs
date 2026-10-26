@@ -66,7 +66,7 @@ export function refuseReadyCountdown(body) {
   if (isObject(body) && body.cmd === CMD.READY_COUNTDOWN) fail('204', 'a Phỏm server never sends 204: the owner\'s client would start the round');
 }
 
-/** 850 (§5.3): {hand — nine or ten —, first, dealt, money: {uid: m}, mayDeclare}. */
+/** 850 (§5.3): {hand — nine or ten —, first, dealt, mayDeclare}. */
 export function readDeal(body) {
   const f = '850';
   commandOf(body, CMD.DEAL, f);
@@ -75,9 +75,10 @@ export function readDeal(body) {
   if (!Array.isArray(body.lpi) || body.lpi.length < 2 || body.lpi.length > 4) fail(f, 'lpi is not the two to four seats dealt in');
   const dealt = body.lpi.map((one, index) => uid(f, one, `lpi[${index}]`));
   if (new Set(dealt).size !== dealt.length || !dealt.includes(first)) fail(f, 'lpi has a uid twice or not the first seat');
-  if (!Array.isArray(body.ps)) fail(f, 'ps is not the seats\' money');
-  const money = Object.fromEntries(body.ps.map((row, index) => [uid(f, object(f, row, `ps[${index}]`).uid, `ps[${index}].uid`), integer(f, row.m, `ps[${index}].m`, { min: 0 })]));
-  return { hand, first, dealt, money, mayDeclare: flag(f, body.cfl, 'cfl') };
+  // ps (the seats' money) is read by the client when it is there (PFS:772-778); this server leaves it out: the number under
+  // a name does not move at the deal.
+  if (body.ps !== undefined) fail(f, 'ps: the server sends no money with the deal');
+  return { hand, first, dealt, mayDeclare: flag(f, body.cfl, 'cfl') };
 }
 
 /** 851 (§5.3): {discarder, card, next, mayEat} — mayEat is null when the frame says nothing of the eat button. */
@@ -172,7 +173,8 @@ export function readPhomSnapshot(body) {
   const table = Array.isArray(body.mes) ? body.mes.map((meld, index) => ({ uid: uid(f, object(f, meld, `mes[${index}]`).uid, `mes[${index}].uid`),
     id: integer(f, meld.meid, `mes[${index}].meid`, { min: 1 }), cards: cards(f, meld.cs, `mes[${index}].cs`, { min: 3 }) })) : fail(f, 'mes is not the melds on the table');
   const rows = Object.fromEntries(body.ps.map((row, index) => [uid(f, row.uid, `ps[${index}].uid`), {
-    playing: flag(f, row.pi, `ps[${index}].pi`),
+    // A dealt seat without pi is not drawn at all (PMM:84, 95).
+    playing: row.pS !== 0 && row.pi !== true ? fail(f, `ps[${index}] is dealt in (pS ${row.pS}) and has no pi`) : flag(f, row.pi, `ps[${index}].pi`),
     discards: cards(f, row.dCs ?? [], `ps[${index}].dCs`, { max: 4 }),
     eaten: cards(f, row.sCs ?? [], `ps[${index}].sCs`, { max: 3 }),
     cardsLeft: row.rmC === undefined ? null : integer(f, row.rmC, `ps[${index}].rmC`, { min: 0 }),

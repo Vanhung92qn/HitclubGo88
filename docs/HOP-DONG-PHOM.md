@@ -1,10 +1,10 @@
 # Hợp đồng dây — Phỏm / Tá Lả (gid 8)
 Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây client Phỏm và bộ luật chủ dự án chốt ngày 2026-10-26.
 
-**Tình trạng mã (2026-10-26):** đã có **luật thuần** `backend/src/Games.Phom/` (test 10.000 ván, 12 đột biến). **Chưa có**
-khung dây (`Platform.Protocol/Phom/`) và lớp game (`Platform.GameHost/Games/Phom/`). Hai lớp đó chờ gói khung `p6-framework`
-của lead (có "`Mu` tuỳ chọn ⇒ cỡ bàn duy nhất", §2). ⇒ **Chưa server nào phục vụ gid 8.** Mỗi câu "server phải …" dưới
-đây là nghĩa vụ của bước cắm game, chưa phải mô tả mã đang chạy.
+**Tình trạng mã (2026-10-26):** đã có **luật thuần** `backend/src/Games.Phom/` (test 10.000 ván, 12 đột biến) và **khung dây**
+`backend/src/Platform.Protocol/Phom/` (khung vàng hai bộ mã, 8 đột biến). **Chưa có** lớp game (`Platform.GameHost/Games/Phom/`):
+nó chờ gói khung `p6-framework` của lead (§12). ⇒ **Chưa server nào phục vụ gid 8.** Mỗi câu "server phải …" dưới đây là
+nghĩa vụ của bước cắm game, chưa phải mô tả mã đang chạy.
 
 **Nguồn:** mã client `Client/assets/` (repo client riêng), **tự mở ngày 2026-10-26**. Client **không có** bảng luật Phỏm:
 nút "Luật chơi" mở một URL ngoài (`helpURL + gid`, BBG:1960-1963). Luật ở §8 là của **chủ dự án**, không suy từ client.
@@ -92,7 +92,8 @@ Dòng `ps[i]` — ngoài các ô chung (`uid`, `C`, `a`, `id`, `m`, `pS`, `sit`,
 | `sAC` | mảng mã | dòng của mình, tới lượt: thứ tự xếp bài gợi ý (đúng số lá trên tay, nếu không bị bỏ qua) | PFS:1137-1166, 1488-1496 |
 
 - **Nối lại** (ghế được chia): `gS: 3`, `re: 1`, `cP`, `ns`, `mes`; mọi dòng ghế được chia có `pi: true`, `pS`, `rmC`, `dCs`, `sCs`;
-  dòng của mình có `cs` (và các gợi ý khi tới lượt). Không bao giờ `re: 1` trong pha kết quả (như TLMN §4.3).
+  dòng ghế không được chia chỉ có `pi: false`, `pS: 0`; dòng của mình có `cs` (và các gợi ý khi tới lượt). Không bao giờ `re: 1`
+  trong pha kết quả (như TLMN §4.3). Ảnh chụp dùng chung của khung **không có** `pi` — Phỏm tự thêm vào (`PhomFrames.ResumeSnapshot`).
 - **Người ngồi xem** nhận ảnh chụp trơn của khung (mối nối đóng băng, `THIET-KE-P6.md` §5.1 điểm 6): không bài, không chiếu.
   Khung công khai tới sau đó vẫn vẽ được — `getCard` tự tạo lá còn thiếu (PFS:2358-2371). **[CHƯA THỬ]** — kiểm ở bước e2e.
 
@@ -118,9 +119,10 @@ Server đọc thân bằng hàm toàn phần (`Round.CardsOf`): mã ngoài 0…5
 ### 5.3 Khung server gửi
 
 **`850` chia bài — riêng từng ghế** (PMM:128-130; PFS:729-966):
-`{cmd:850, cs:[9|10 mã], tP:{uid}, lpi:[uid…], ps:[{uid,m}], cfl}`
+`{cmd:850, cs:[9|10 mã], tP:{uid}, lpi:[uid…], cfl}`
 - `cs`: tay bài của chính ghế, **theo thứ tự xếp gợi ý** (client xáo rồi lấy `cs` làm thứ tự cho nút XẾP, PFS:909-910). 10 lá ⇔ ghế đi đầu.
-- `tP.uid` đi đầu; `lpi` các ghế được chia; `ps[].m` đặt nhãn tiền (cùng nghĩa TLMN: ví chính + phần giữ ở bàn, không nhảy lúc chia).
+- `tP.uid` đi đầu; `lpi` các ghế được chia. **Không gửi `ps`**: client đọc `ps[].m` nếu có để đặt nhãn tiền (PFS:772-778), nhưng nhãn
+  tiền không nhảy lúc chia (cùng nghĩa TLMN: ví chính + phần giữ ở bàn) — như `250` của TLMN, không gửi.
 - `cfl`: ghế này **báo ù được ngay** (ù khan, hoặc 10 lá của ghế đi đầu đã ù) ⇒ client hiện BÁO Ù sau hoạt ảnh chia (PFS:937).
 - Tới lúc client đang `PLAYING` ⇒ client tự nối lại (PMM:129).
 
@@ -282,9 +284,9 @@ Mã: `backend/src/Games.Phom/` — mỗi luật ghim bằng test (`backend/tests
 ## 12. Việc còn mở
 | # | Việc | Ai |
 |---|---|---|
-| 1 | `313` không `Mu` ⇒ cỡ bàn duy nhất (§2) | lead — gói `p6-framework` |
-| 2 | `300` của Phỏm đếm người: `Mu: 0` trên dây? (§2) | lead quyết |
-| 3 | `TienLenPlugInTests` quét tên `RoundState` / `RoundTranscript` trên **mọi** `src/` ⇒ đỏ khi có luật thuần thứ hai (Phỏm, Mậu Binh) | lead — HANDOFF ở `NHAT-KY.md` |
+| 1 | `313` không `Mu` ⇒ cỡ bàn duy nhất (§2) | **lead đã làm** trong gói `p6-framework` (2026-10-26): game một cỡ lấy luôn cỡ đó; `Mu: 0` hay thiếu `Mu` đều vào bàn |
+| 2 | `300` của Phỏm đếm người (§2) | **lead đã làm** trong gói `p6-framework`: `300` gửi một dòng mỗi mức cược cho game kiểu Phỏm/Binh |
+| 3 | `TienLenPlugInTests` quét tên `RoundState` / `RoundTranscript` trên **mọi** `src/` ⇒ đỏ khi có luật thuần thứ hai | **lead đã sửa** trong gói `p6-framework`: test chỉ soi tệp Tiến Lên; mỗi game đặt tên trong luật của nó và tệp `*Round.cs` của nó |
 | 4 | Người ngồi xem giữa ván (§4) | e2e ở bước cắm game |
 | 5 | Câu `mgs` cho các lời từ chối không có mã riêng (§7), `tfeg`, `TurnMargin` | bước cắm game, chủ dự án duyệt câu chữ |
 | 6 | Bot ví cho bàn Phỏm | sau bản nguyên xi (`THIET-KE-BOT-CHUNG.md` §3.4) |
@@ -294,5 +296,10 @@ Mã: `backend/src/Games.Phom/` — mỗi luật ghim bằng test (`backend/tests
   (máy trạng thái, nước máy, `ViewOf`), `RoundView`, `Settlement`, `RoundTranscript`.
 - Test: `backend/tests/Games.Phom.Tests/` — 10.000 ván ngẫu nhiên có hạt giống (`RoundPropertyTests`), kịch bản từng luật
   (`RoundTests`, `MaximumLossTests`), đối chiếu vét cạn của phép xếp bài (`MeldsTests`), tiền (`SettlementTests`), biên bản, góc nhìn.
-- e2e: `e2e/phom-rules.mjs`, `e2e/phom-frames.mjs` (+ `*.test.mjs`, `node --test`), `e2e/phom-flow.mjs` (khung chờ host).
-- Chưa có: `Platform.Protocol/Phom/`, `Platform.GameHost/Games/Phom/`, migration V070 (`game.card_game (8)` + công tắc gid 8 ĐÓNG).
+- Khung dây: `backend/src/Platform.Protocol/Phom/` — `PhomWire` (số lệnh, `PhomSeatStatus` = `pS`, `PhomRefusalCode` = `c`),
+  `PhomFrames` (mỗi khung một hàm; hàm nào mang bài chỉ có chỗ cho MỘT tay bài; gợi ý rỗng thì bỏ khoá). Khung vàng:
+  `backend/tests/Platform.GameHost.Tests/PhomFramesTests.cs` — từng ký tự JSON, từng byte MessagePack (byte viết theo đặc tả bằng
+  một bộ ghi khác bộ ghi của server).
+- e2e: `e2e/phom-rules.mjs`, `e2e/phom-frames.mjs` (+ `*.test.mjs`, `node --test`; `phom-frames.test.mjs` đọc lại mọi khung vàng
+  của server ở chỗ chúng được viết), `e2e/phom-flow.mjs` (khung chờ host).
+- Chưa có: `Platform.GameHost/Games/Phom/`, migration V070 (`game.card_game (8)` + công tắc gid 8 ĐÓNG).

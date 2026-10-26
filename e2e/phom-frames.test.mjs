@@ -2,17 +2,49 @@
 // against each wrong field the contract names. At the plug-in step these become the server's golden frames.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decode, encode } from './tienlen-frames.mjs';
 import { CMD, FrameError, readDeal, readDraw, readEat, readError, readLay, readPhomSnapshot, readResult, readSend, readTurn,
   refuseReadyCountdown } from './phom-frames.mjs';
 
 const refused = (read, body, text) => assert.throws(() => read(body), (e) => e instanceof FrameError && e.message.includes(text));
 
-test('850: nine or ten cards of one\'s own, the first seat, the seats dealt in, their money, and the flag of a dealt win', () => {
-  const deal = { cmd: CMD.DEAL, cs: [0, 4, 8, 27, 29, 34, 41, 47, 50, 17], tP: { uid: '1001' }, lpi: ['1001', '1002'], ps: [{ uid: '1001', m: 500_000 }, { uid: '1002', m: 300_000 }], cfl: false };
-  assert.deepEqual(readDeal(deal), { hand: deal.cs, first: '1001', dealt: ['1001', '1002'], money: { 1001: 500_000, 1002: 300_000 }, mayDeclare: false });
+test('850: nine or ten cards of one\'s own, the first seat, the seats dealt in, and the flag of a dealt win — no money', () => {
+  const deal = { cmd: CMD.DEAL, cs: [0, 4, 8, 27, 29, 34, 41, 47, 50, 17], tP: { uid: '1001' }, lpi: ['1001', '1002'], cfl: false };
+  assert.deepEqual(readDeal(deal), { hand: deal.cs, first: '1001', dealt: ['1001', '1002'], mayDeclare: false });
   refused(readDeal, { ...deal, cs: deal.cs.slice(0, 8) }, 'cs has 8 cards');
   refused(readDeal, { ...deal, tP: { uid: '1003' } }, 'not the first seat');
   refused(readDeal, { ...deal, cfl: 1 }, 'cfl is not a boolean');
+  refused(readDeal, { ...deal, ps: [] }, 'no money with the deal');
+});
+
+test('every golden frame of the server reads the same from its bytes and from its text, and each reader takes it', () => {
+  // backend/tests/Platform.GameHost.Tests/PhomFramesTests.cs pins each frame character for character in JSON and byte for
+  // byte in MessagePack, the bytes written from the specification. Read HERE where they are written.
+  const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'backend', 'tests', 'Platform.GameHost.Tests', 'PhomFramesTests.cs'), 'utf8');
+  const golden = [...source.matchAll(/FrameAssert\.Golden\(\s*"""(.*?)""",\s*((?:"[0-9A-F-]*",?\s*(?:\/\/[^\n]*)?\s*\+?\s*)+)/gs)].map((found) => ({
+    text: found[1],
+    bytes: [...found[2].replace(/\/\/.*$/gm, '').matchAll(/"([0-9A-F-]*)"/g)].map((piece) => piece[1]).join('').split('-').map((byte) => parseInt(byte, 16)),
+  }));
+  assert.equal(golden.length, (source.match(/FrameAssert\.Golden\(/g) ?? []).length, 'every golden frame read');
+  assert.ok(golden.length >= 13, `${golden.length} golden frames`);
+
+  const readers = { [CMD.DEAL]: readDeal, [CMD.TURN]: readTurn, [CMD.DRAW]: readDraw, [CMD.EAT]: readEat, [CMD.LAY]: readLay, [CMD.SEND]: readSend,
+    [CMD.RESULT]: readResult, [CMD.ERROR]: readError, [CMD.SNAPSHOT]: readPhomSnapshot };
+  const seen = new Set();
+  for (const frame of golden) {
+    const fromText = decode(frame.text);
+    assert.deepEqual(decode(frame.bytes), fromText, frame.text);
+    assert.deepEqual(encode(fromText, 'msgpack'), frame.bytes, frame.text);
+    const read = readers[fromText[1].cmd];
+    assert.ok(read, `no reader for ${fromText[1].cmd}`);
+    assert.doesNotThrow(() => read(fromText[1]), frame.text);
+    seen.add(fromText[1].cmd);
+  }
+
+  assert.deepEqual([...seen].sort((a, b) => a - b), [CMD.ERROR, CMD.SNAPSHOT, CMD.DEAL, CMD.TURN, CMD.DRAW, CMD.EAT, CMD.LAY, CMD.RESULT, CMD.SEND]);
 });
 
 test('851: the discard is ONE number — a list would be read as A♠ — and the eat button only when said', () => {
