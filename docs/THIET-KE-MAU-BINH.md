@@ -122,7 +122,7 @@ tự điền mức (TLV:390-412).
 | Lủng / Báo Binh = client | 1,4 triệu phán quyết trên luồng có hạt + 33.600 tay dựng sẵn (Mậu Binh và suýt Mậu Binh) | ✅ |
 | Luật tiền | kịch bản tính tay (gồm hình Go88 24/−13/−11) + 10.000 ván ngẫu nhiên giữ mọi bất biến | ✅ |
 | Đột biến | 24 phép; 1 phép tương đương có lý do (xám chi giữa = xám chi 3 cùng hạng cần 6 lá) | ✅ |
-| Khung vàng hai bộ mã | `MauBinhFramesTests` | ⏳ bước 5 |
+| Khung vàng hai bộ mã | `Platform.Protocol/MauBinh` + `MauBinhFramesTests` 12/12 (600 có bài / người xem, 603 ba dạng, `{cmd:1,c:600}`, 607, 602); 4 đột biến (`Iar`, ô `gr` thiếu `uid`, bỏ kiểm ô gương, cho `r:1`) đều đỏ | ✅ (dòng `202` chờ móc của lead) |
 | Phép thử client thật trên server giả | `e2e/stub/maubinh-world.mjs` + `e2e/probes/b1-b3.mjs` (`node e2e/probes/binh-run.mjs`): 6/6 lượt hai bộ mã; 4 đột biến stub đều bị bắt | ✅ (khi cắm game: chạy lại với host thật) |
 | Đường tiền trên PostgreSQL thật | `C:\pg-test` cục bộ (lead cài); VPS chỉ bước cuối, tuần tự, báo lead (không chạy song song lane khác: `ALTER ROLE` toàn cụm ⇒ XX000) | ⏳ bước 5 |
 | Soát đối kháng | 1 vòng trên đường tiền sau khi cắm | ⏳ |
