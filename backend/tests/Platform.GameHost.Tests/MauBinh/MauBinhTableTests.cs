@@ -166,6 +166,14 @@ public sealed class MauBinhTableTests
             Assert.Equal((5L, (long)(phase - TimeSpan.FromSeconds(1)).TotalMilliseconds), (Number(told["gS"]), Number(told["rmT"])));
             Assert.Equal(((JsonObject)result).ToJsonString(), told["fi"]!.ToJsonString());
             Assert.Equal(["1001:True:3", "1002:True:3", "1003:False:0", "1004:False:0"], Rows(told));
+
+            // The money under each name is the balance the settlement wrote — what the 602 told as m: a page that replays
+            // the result from fi leaves the number of its row (probe B3).
+            foreach (var played in result["ps"]!.AsArray())
+            {
+                var row = told["ps"]!.AsArray().Single(row => (string)row!["uid"]! == (string)played!["uid"]!)!;
+                Assert.Equal(Number(played!["m"]), Number(row["m"]));
+            }
         }
 
         // The phase over: the guest, laid out by the machine and with no move of its own, is stood up — though it was not

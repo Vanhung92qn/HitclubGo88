@@ -66,13 +66,14 @@ export class BinhTable extends Table {
   }
 
   // cmd 202 for ONE receiver (BM:64-104; HOP-DONG §2): gS 1 waiting (rmT ms left of a 607, or 0), 4 arranging (rmT ms
-  // left of the 60 s), 5 result (rmT ms left of the result phase, fi its 602). A receiver dealt into the round gets
-  // re:true and — in ITS row alone — cs and rr. Rows: uid, sit, dn, m, C, a, r (SHOWN by this client: PPV:150-152), pi
+  // left of the 60 s), 5 result (rmT ms left of the result phase, fi its 602). A receiver dealt into the round being
+  // ARRANGED gets re:true and — in ITS row alone — cs and rr; the result phase's 202 is the table's, the same for every
+  // seat, with no re (as the server tells it: MauBinhFrames.TableSnapshot). Rows: uid, sit, dn, m, C, a, r (SHOWN by this client: PPV:150-152), pi
   // (dealt into the running round, BM:83), pS (2 arranging, 3 done; BV:396-401).
   snapshot(forUid, { resume = true } = {}) {
     const me = this.seat(forUid);
     const now = Date.now();
-    const resumed = this.playing && resume && me !== null && me.dealt;
+    const resumed = this.phase === 'arranging' && resume && me !== null && me.dealt;
     const rows = this.players.map((p) => ({
       uid: p.uid, sit: p.sit, dn: p.dn, m: p.gold, C: p.owner, a: p.avatar, r: p.ready,
       pi: this.playing && p.dealt, pS: this.playing && p.dealt ? (p.submitted ? 3 : 2) : 0,
@@ -211,12 +212,18 @@ export class MauBinhWorld extends World {
     return dealt;
   }
 
-  // The round's result: the 602 to every real seat, and the result phase on the table's clock.
+  // The round's result: the 602 to every real seat, and the result phase on the table's clock. Every seat's money is
+  // the 602's m from now on — as the server's rows are what its settlement wrote (MauBinhTableTests: the 202 of the
+  // result phase carries m = the 602's m).
   finish(body, resultMs) {
     const table = this.table;
     table.phase = 'result';
     table.lastFinish = body;
     table.resultEndsAt = Date.now() + resultMs;
+    for (const row of body.ps) {
+      const seat = table.seat(row.uid);
+      if (seat !== null) seat.gold = row.m;
+    }
     this.toTable(frames.finished(body));
   }
 

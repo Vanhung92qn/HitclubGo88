@@ -144,6 +144,13 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   `COMMIT`, không lộ lá. Ghi chú không chạm tiền: lủng theo hàm so của client (K-Q-8 vs K-Q-9 "hoà", đã chấp nhận §2.1);
   `MachineMoveFor` một ghế (lead sửa ở `p6-framework-2`); `Handle` tra người chơi trước khi luật từ chối ghế không được chia — không
   tới được (khung bỏ lệnh của ghế ngoài ván, TableActor.Round.cs:70).
+- **Sau tag `p6-framework-2`** (rebase lên `f007850`; `LiveMigrationTests` nối `MauBinh` sau `CardTableStackValidate` ở cả 4
+  mảng): (1) hết giờ ⇒ `MachineMoveFor` = ghế thấp nhất được xếp hộ + `MachineMovesAlsoFor` = các ghế còn lại ⇒ khung mời ra MỌI
+  ghế treo máy (lượt chạy 900 ván: 293 ghế, 96 không phải ghế đầu; bàn mà cả bàn bị mời ra thì đóng — lượt chạy dừng bàn đó);
+  (2) `MauBinhFrames.TableSnapshot`: `gS 1/4/5`, `pi` từ `TableSeat.Dealt`, `pS` 0/2/3, pha kết quả `fi` = `602` + `rmT` còn lại,
+  không `re` — khung vàng hai bộ mã. **Probe client thật bắt được:** không `re` thì client phát lại kết quả nhưng để số dưới tên
+  theo `m` của dòng `202` ⇒ kiểm thêm ở `MauBinhTableTests` rằng `m` = số dư sau quyết toán (đúng); stub sửa cho khớp server ⇒
+  B1–B3 6/6 hai bộ mã. 5 đột biến mới đều đỏ. PG thật (0 skipped): sổ cái 68 + 57, host 155, kiến trúc 31, luật 97.
 - 🔴 **HANDOFF: cần lead gộp** — `tests/Platform.Ledger.Tests/Tables/CardTableSchemaTests.cs:54` kỳ vọng danh sách `game.card_game`:
   nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. `LiveMigrationTests` (4 mảng) chỉ nối
   `MauBinh` vào cuối — các lane khác cũng nối cuối ⇒ gộp theo thứ tự mốc thời gian.

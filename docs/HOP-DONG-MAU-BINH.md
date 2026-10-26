@@ -53,8 +53,9 @@ chờ, đang đếm:  như trên, "rmT":4200 (ms còn lại của 607)
 nối lại, xếp:   [5,{"cmd":202,"b":1000,"gS":4,"rmT":41500,…,"re":true,"ps":[
                    {…,"uid":"1001","pi":true,"pS":3,"cs":[…13…],"rr":10},   ← chỉ dòng của người nhận có cs / rr
                    {…,"uid":"1002","pi":true,"pS":2}]}]
-nối lại, kết quả: "gS":5, "rmT":<ms còn của pha kết quả>, "re":true, "fi":{ …thân 602… }
-ngồi xem:       "gS":4 hoặc 5, không "re", "pi":false ở dòng người xem
+pha kết quả:    "gS":5, "rmT":<ms còn của pha kết quả>, "fi":{ …thân 602… }, KHÔNG "re" — ảnh chụp chung của bàn, cho cả ghế của
+                 ván vào lại; dòng của ván "pi":true,"pS":3 và "m" = số dư sau quyết toán (= "m" của 602)
+ngồi xem:       "gS":4 hoặc 5, không "re", "pi":false ở dòng người xem; giữa ván mọi dòng của ván "pS":2 (server không nói ai xong)
 ```
 
 ### 2.1 Ô cấp bàn
@@ -184,8 +185,10 @@ server phải dài ít nhất chừng đó trước khi gửi `204` / `607` kế
 ## 6. Nối lại, ngồi xem, rời bàn
 
 - **Nối lại**: client mất socket ⇒ `forceRefresh` → đăng nhập lại → `cmd 100` có `lr` ⇒ `JoinRoom` (BM:52-59 → PK:312-320;
-  **không có `lr`/`lg` ⇒ `forceLeaveRoom`**). Server gửi `202` có `re:true` + dòng của mình có `pS`/`cs`/`rr`
-  (`reconnectLastGame`, BV:368-403); trong pha kết quả thêm `fi` + `rmT` còn lại.
+  **không có `lr`/`lg` ⇒ `forceLeaveRoom`**). Giữa lúc xếp: server gửi `202` có `re:true` + dòng của mình có `pS`/`cs`/`rr`
+  (`reconnectLastGame`, BV:368-403). Trong pha kết quả: ảnh chụp chung của bàn — `gS 5`, `fi` + `rmT` còn lại, **không** `re` ⇒
+  client hiện "đang xem" (`showViewTableMessage`, BM:94) rồi `finishThisGameBinh(fi, true)` (BM:102); số dưới tên theo `m` của
+  dòng `202`, nên `m` phải là số dư sau quyết toán (probe B3, 2026-10-27: không có điều đó thì tiền dưới tên đứng ở số cũ).
 - **Ngồi xem**: `202` `gS:4|5` không `re` ⇒ `showViewTableMessage`; `600` tới với `cs: []`; `602` cho xem bài và kết quả.
 - **Rời bàn**: đang chơi mà bấm rời ⇒ client **không gửi gì**, chỉ hẹn "Bạn sẽ rời phòng khi kết thúc ván." (PSP:103-112) và tự
   `leaveRoom` sau ván. Trả lời `[4,…]` đọc như Tiến Lên §3.2 — cùng câu từ chối byte-cho-byte "Bạn không thể rời phòng khi đang
