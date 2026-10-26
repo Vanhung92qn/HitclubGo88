@@ -6,6 +6,7 @@ import Games from './Games'
 import GameResultPage from './GameResult'
 import AutoLosePage from './AutoLose'
 import BauCuaPage from './BauCua'
+import XocDiaPage from './XocDia'
 import * as api from './api'
 import type { AdminUser } from './api'
 
@@ -464,7 +465,7 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
           ) : view === 'baucua' ? (
             <BauCuaPage onExpired={onSignedOut} />
           ) : view === 'xocdia' ? (
-            <Placeholder title="Xóc Đĩa (chỉnh cầu)" icon="dice" />
+            <XocDiaPage onExpired={onSignedOut} />
           ) : view === 'sicbo' ? (
             <Placeholder title="Sicbo (chỉnh cầu)" icon="dice" />
           ) : (

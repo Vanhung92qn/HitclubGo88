@@ -316,15 +316,79 @@ export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
   return res.ok ? { ok: true, value: (await res.json()) as BauCuaTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Nổ hũ (jackpot pop, Model A LAB): ask a pop of the open round on a gate (animal eid 0..5). The next empty-round close
-// pops it and divides to the virtual table's names. status: 'asked' | 'not_asked' (no open round / already asked).
-export async function popJackpot(id: number, gate: number, note: string | null): Promise<Result<string>> {
+// Nổ hũ (jackpot pop, Model A LAB): ask a pop of the open round on a gate. room null → Bầu Cua (per game); a room number
+// → Xóc Đĩa (that room only). The next empty-round close pops it. status: 'asked' | 'not_asked' (no open round / asked).
+export async function popJackpot(id: number, gate: number, note: string | null, room: number | null = null): Promise<Result<string>> {
   const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ gate, note }),
+    body: JSON.stringify({ gate, note, room }),
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { status: string }).status }
     : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Xóc Đĩa set-cầu (chỉnh cầu) per ROOM: four coins (0 red / 1 white). The result is the white-coin count rt (0..4).
+export interface XocDiaResult {
+  room: number
+  coin1: number
+  coin2: number
+  coin3: number
+  coin4: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function setXocDiaResult(
+  id: number, room: number, coin1: number, coin2: number, coin3: number, coin4: number, note: string | null,
+): Promise<Result<XocDiaResult>> {
+  const res = await fetch(`/api/admin/games/${id}/xocdia-result?room=${room}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ coin1, coin2, coin3, coin4, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: XocDiaResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearXocDiaResult(id: number, room: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/xocdia-result?room=${room}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The live Xóc Đĩa board for a room. round.status: 1 open · 2 closed (result revealed) · 5 frozen. coins/rt null until closed.
+export interface XocDiaTable {
+  now: string
+  room: number
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    coin1: number | null
+    coin2: number | null
+    coin3: number | null
+    coin4: number | null
+    rt: number | null
+  } | null
+  gates: Array<{ gate: number; stake: number }>
+  history: Array<{ gn: number; rt: number }>
+  pending: { coin1: number; coin2: number; coin3: number; coin4: number; createdBy: string; createdAt: string; note: string | null } | null
+  jackpot: { pot: number; seed: number; cap: number | null } | null
+}
+
+export async function getXocDiaTable(id: number, room: number): Promise<Result<XocDiaTable>> {
+  const res = await fetch(`/api/admin/games/${id}/xocdia-table?room=${room}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as XocDiaTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
