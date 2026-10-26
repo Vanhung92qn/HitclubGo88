@@ -125,7 +125,9 @@ chia qua `Narration.Undealt`. Đăng ký DI, V080, admin, lịch sử, trang lu�
 - **Hai chỗ khác bản gốc, chỉ là hiển thị:** (1) người xem vào giữa ván thấy mọi ghế của ván "đang xếp" (`pS 2`) — khung không
   nói ai đã xong — cho tới `603` kế tiếp của từng ghế; (2) ghế của ván vào lại **trong pha kết quả** nhận ảnh chụp chung của bàn
   (không `re`): client hiện "đang xem" và ẩn danh như người mới vào, rồi phát lại kết quả từ `fi`; số tiền dưới tên lấy từ `m`
-  của dòng `202` — server ghi đúng số dư sau quyết toán (= `m` của `602`; kiểm ở `MauBinhTableTests`, probe B3 6/6).
+  của dòng `202` — server ghi đúng số dư sau quyết toán (= `m` của `602`; kiểm ở `MauBinhTableTests`, probe B3 6/6). Lead
+  (2026-10-27): `Row(seat)` trả số dư sau quyết toán trong pha kết quả là hành vi khung giữ; móc theo người nhận cho pha kết
+  quả (để có `re`) là mối nối 2 sửa đổi 5 — làm chung với Liêng khi chủ dự án muốn giống hệt bản gốc, chưa làm bây giờ.
 - **Mời ra mọi ghế treo máy** (lead quyết 2026-10-27, mối nối 2 sửa đổi 4): hết 63 s, `Close` đặt ghế thấp nhất được server
   tự xếp vào `MachineMoveFor`, các ghế còn lại vào `MachineMovesAlsoFor`; khung mời ra mọi ghế trong số đó không tự thao tác
   (`TableWords.PlayedNoMove`). Bàn mà mọi ghế đều bị mời ra thì trống và đóng.

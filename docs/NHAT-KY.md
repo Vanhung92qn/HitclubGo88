@@ -151,6 +151,8 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   không `re` — khung vàng hai bộ mã. **Probe client thật bắt được:** không `re` thì client phát lại kết quả nhưng để số dưới tên
   theo `m` của dòng `202` ⇒ kiểm thêm ở `MauBinhTableTests` rằng `m` = số dư sau quyết toán (đúng); stub sửa cho khớp server ⇒
   B1–B3 6/6 hai bộ mã. 5 đột biến mới đều đỏ. PG thật (0 skipped): sổ cái 68 + 57, host 155, kiến trúc 31, luật 97.
+  Lead đã kiểm `d1a0200` (không đổi tệp nào của khung); gộp main chờ lệnh chủ dự án — lúc gộp lead sửa `CardTableSchemaTests` và
+  `GameSwitchTests` cho đủ các làn. `re` trong pha kết quả: mối nối 2 sửa đổi 5, để sau (chỉ là hiển thị).
 - 🔴 **HANDOFF: cần lead gộp** — `tests/Platform.Ledger.Tests/Tables/CardTableSchemaTests.cs:54` kỳ vọng danh sách `game.card_game`:
   nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. `LiveMigrationTests` (4 mảng) chỉ nối
   `MauBinh` vào cuối — các lane khác cũng nối cuối ⇒ gộp theo thứ tự mốc thời gian.
