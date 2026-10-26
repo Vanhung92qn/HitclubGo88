@@ -24,6 +24,9 @@ public static class MauBinhFrames
     private const int MaximumPlayers = 4;
     private const int Rows = 3;
 
+    /// <summary><c>gS</c> of a table whose round is arranged [this server's own value, HOP-DONG §2.1].</summary>
+    private const long Arranging = 4;
+
     /// <summary>
     /// 600, the deal, to ONE receiver (BM:133-135, BV:516-691): <c>cs</c> its thirteen cards in wire order — or none, for
     /// a seat not dealt in, which then watches — and <c>lpi</c> everybody dealt in. Never sent to a client still showing
@@ -204,6 +207,84 @@ public static class MauBinhFrames
         });
     }
 
+    /// <summary>
+    /// 202 for ONE dealt seat that comes back while the round is arranged (BM:64-104; HOP-DONG §2): the table's snapshot
+    /// with the Binh fields — <c>gS: 4</c> (the client reads 4 and 5 as "a round is on", never Tiến Lên's 3), <c>rmT</c>
+    /// what is left of the client's 60 s, <c>re: true</c>, on every row <c>pi</c> (dealt in) and <c>pS</c> (2 arranging, 3
+    /// done), and on the receiver's row alone <c>cs</c> — its rows as last laid out, wire order — and <c>rr</c> when its
+    /// declaration was accepted. Built on <see cref="TableFrames.Snapshot"/> until the table frame's own hook for the
+    /// BaseBettingGame family takes the table-level fields (docs/THIET-KE-MAU-BINH.md §4.2).
+    /// </summary>
+    public static JsonArray ResumeSnapshot(TableSnapshot table, MauBinhResume resume)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(resume);
+        ArgumentNullException.ThrowIfNull(resume.Rows);
+        if (resume.Rows.Count != MauBinhWire.HandSize)
+        {
+            throw new ArgumentException($"A seat comes back to its {MauBinhWire.HandSize} cards.", nameof(resume));
+        }
+
+        if (resume.NaturalCode is { } declared && !MauBinhWire.NaturalCodes.Contains(declared))
+        {
+            throw new ArgumentOutOfRangeException(nameof(resume), declared, "rr of a resume is the Mậu Binh the seat declared.");
+        }
+
+        if (resume.MillisecondsLeft is < 0 or > MauBinhWire.ArrangeMilliseconds)
+        {
+            throw new ArgumentOutOfRangeException(nameof(resume), resume.MillisecondsLeft, "rmT is what is left of the 60 s: 0 to 60,000.");
+        }
+
+        var state = resume.Seats.ToDictionary(s => s.PlayerId);
+        if (state.Count != resume.Seats.Count || state.Count != table.Players.Count || resume.Seats.Count(s => s.Dealt) < MinimumPlayers)
+        {
+            throw new ArgumentException("Every seat of the table has its state, once; two seats or more are dealt in.", nameof(resume));
+        }
+
+        var frame = TableFrames.Snapshot(table);
+        var payload = (JsonObject)frame[1]!;
+        var rows = (JsonArray)payload["ps"]!;
+        var own = 0;
+        for (var i = 0; i < table.Players.Count; i++)
+        {
+            var playerId = table.Players[i].PlayerId;
+            if (!state.TryGetValue(playerId, out var seat))
+            {
+                throw new ArgumentException("Every seat of the table has its state.", nameof(resume));
+            }
+
+            var row = (JsonObject)rows[i]!;
+            row["pi"] = JsonValue.Create(seat.Dealt);
+            row["pS"] = Int(seat.Dealt ? seat.Done ? 3 : 2 : 0);
+            if (playerId == resume.PlayerId)
+            {
+                if (!seat.Dealt)
+                {
+                    throw new ArgumentException("A seat comes back to a round it was dealt into.", nameof(resume));
+                }
+
+                // The one place a hand can go: the row of the player the snapshot is for.
+                row["cs"] = Cards(resume.Rows);
+                if (resume.NaturalCode is { } rr)
+                {
+                    row["rr"] = Int(rr);
+                }
+
+                own++;
+            }
+        }
+
+        if (own != 1)
+        {
+            throw new ArgumentException("The player a snapshot is for sits at the table.", nameof(resume));
+        }
+
+        payload["gS"] = Int(Arranging);
+        payload["rmT"] = Int(resume.MillisecondsLeft);
+        payload["re"] = JsonValue.Create(true);
+        return frame;
+    }
+
     private static JsonArray Cards(IReadOnlyList<int> codes)
     {
         ArgumentNullException.ThrowIfNull(codes);
@@ -251,3 +332,14 @@ public sealed record MauBinhResultSeat(long PlayerId, IReadOnlyList<int> Cards, 
 
 /// <summary>A cell of <c>gr</c>: <c>sc</c> the chi one row won (positive) or lost against <c>uid</c>.</summary>
 public readonly record struct MauBinhCell(long OpponentId, int Chi);
+
+/// <summary>What a resume 202 adds for the seat that comes back (BM:69-98; BV:368-403).</summary>
+/// <param name="PlayerId">Whom the snapshot is for.</param>
+/// <param name="Rows"><c>cs</c> of its row: its rows as last laid out, wire order.</param>
+/// <param name="NaturalCode"><c>rr</c> of its row: the Mậu Binh it declared and the server accepted, or null.</param>
+/// <param name="MillisecondsLeft"><c>rmT</c>: what is left of the client's 60 s.</param>
+/// <param name="Seats">Every seated player: dealt in or not, done or still arranging.</param>
+public sealed record MauBinhResume(long PlayerId, IReadOnlyList<int> Rows, int? NaturalCode, long MillisecondsLeft, IReadOnlyList<MauBinhSeatState> Seats);
+
+/// <summary>A row's <c>pi</c> (dealt in) and <c>pS</c> (3 done, 2 arranging, 0 not dealt) in a resume 202.</summary>
+public readonly record struct MauBinhSeatState(long PlayerId, bool Dealt, bool Done);

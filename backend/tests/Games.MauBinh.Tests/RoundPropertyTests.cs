@@ -32,15 +32,15 @@ public sealed class RoundPropertyTests
                 {
                     case < 4:
                         var shuffled = codes.OrderBy(_ => rnd.Next()).ToArray();
-                        Assert.True(round.Update(hand.Seat, shuffled).Accepted);
-                        Assert.True(round.Submit(hand.Seat, shuffled).Accepted);
+                        round = Accepted(round.Update(hand.Seat, shuffled));
+                        round = Accepted(round.Submit(hand.Seat, shuffled));
                         break;
                     case < 7:
-                        Assert.True(round.Submit(hand.Seat, codes).Accepted);
+                        round = Accepted(round.Submit(hand.Seat, codes));
                         if (rnd.NextBelow(4) == 0)
                         {
-                            Assert.True(round.Rearrange(hand.Seat).Accepted);
-                            Assert.True(round.Submit(hand.Seat, codes).Accepted);
+                            round = Accepted(round.Rearrange(hand.Seat));
+                            round = Accepted(round.Submit(hand.Seat, codes));
                         }
 
                         break;
@@ -50,7 +50,12 @@ public sealed class RoundPropertyTests
                         if (!answer.Accepted)
                         {
                             Assert.Equal(RoundRefusal.NotANatural, answer.Refusal);
-                            Assert.True(round.Submit(hand.Seat, codes).Accepted);
+                            Assert.Same(round, answer.Next);
+                            round = Accepted(round.Submit(hand.Seat, codes));
+                        }
+                        else
+                        {
+                            round = answer.Next;
                         }
 
                         break;
@@ -61,18 +66,34 @@ public sealed class RoundPropertyTests
             }
 
             var stake = Stakes[rnd.NextBelow(Stakes.Length)];
-            var settlement = round.Close(stake);
-            Check(round, settlement, stake, Saw);
+            var closed = round.Close(stake);
+            Check(closed, closed.Settlement, stake, Saw);
+            if (r % 10 == 0)
+            {
+                // The record of one round in ten, written and read back, settles the same way.
+                var record = RoundTranscript.Of(round, closed);
+                var read = RoundTranscript.Decode(record.Encode());
+                Assert.NotNull(read);
+                Assert.Equal(record.Encode(), read.Encode());
+                Assert.Equal(closed.Settlement.Seats.Select(x => (x.Seat, x.Net, x.Rake)), read.Replay(stake, Settlement.DefaultRakeBasisPoints).Seats.Select(x => (x.Seat, x.Net, x.Rake)));
+                Saw("record");
+            }
         }
 
         // It saw every way a round can go.
-        foreach (var what in new[] { "compared", "natural", "fouled", "scoop", "scoopAll", "arranged", "rake", "tieRow", "naturalVsNatural" })
+        foreach (var what in new[] { "compared", "natural", "fouled", "scoop", "scoopAll", "arranged", "rake", "tieRow", "naturalVsNatural", "record" })
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"No round showed {what}.");
         }
     }
 
-    private static void Check(Round round, Settlement s, long stake, Action<string> saw)
+    private static Round Accepted(RoundMove move)
+    {
+        Assert.True(move.Accepted, $"refused: {move.Refusal}");
+        return move.Next;
+    }
+
+    private static void Check(RoundClosed round, Settlement s, long stake, Action<string> saw)
     {
         var seats = s.Seats;
         var n = seats.Length;
@@ -94,7 +115,7 @@ public sealed class RoundPropertyTests
                 Assert.Equal(seats.Select(x => x.Seat).Where(x => x != seat.Seat), row.Select(c => c.Opponent));
             }
 
-            var play = round.Plays!.Value.Single(p => p.Seat == seat.Seat);
+            var play = round.Plays.Single(p => p.Seat == seat.Seat);
             Assert.Equal(play.Natural, seat.Natural);
             var standing = play.Natural is not null ? SeatStanding.Natural : play.Arrangement.IsFouled ? SeatStanding.Fouled : SeatStanding.Compared;
             Assert.Equal(standing, seat.Standing);
@@ -143,7 +164,7 @@ public sealed class RoundPropertyTests
 
         foreach (var seat in round.Arranged)
         {
-            Assert.False(round.ArrangementOf(seat).IsFouled);
+            Assert.False(round.Plays.Single(p => p.Seat == seat).Arrangement.IsFouled);
             saw("arranged");
         }
 

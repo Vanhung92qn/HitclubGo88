@@ -22,19 +22,36 @@ public sealed class RoundTests
         var round = TwoSeats(out _, out var other);
         var reordered = other.Reverse().ToArray();
 
-        Assert.True(round.Update(2, reordered).Accepted);
-        Assert.Equal(reordered, round.ArrangementOf(2).Codes);
-        Assert.False(round.IsSubmitted(2));
+        round = round.Update(2, reordered).Next;
+        Assert.Equal(reordered, round.SeatOf(2).Current.Codes);
+        Assert.False(round.SeatOf(2).Submitted);
 
-        Assert.True(round.Submit(2, other).Accepted);
-        Assert.True(round.IsSubmitted(2));
+        round = round.Submit(2, other).Next;
+        Assert.True(round.SeatOf(2).Submitted);
         Assert.Equal(RoundRefusal.AlreadySubmitted, round.Update(2, reordered).Refusal);
         Assert.Equal(RoundRefusal.AlreadySubmitted, round.Submit(2, reordered).Refusal);
 
-        Assert.True(round.Rearrange(2).Accepted);
-        Assert.False(round.IsSubmitted(2));
-        Assert.Equal(other, round.ArrangementOf(2).Codes); // rows kept as they were
+        round = round.Rearrange(2).Next;
+        Assert.False(round.SeatOf(2).Submitted);
+        Assert.Equal(other, round.SeatOf(2).Current.Codes); // rows kept as they were
         Assert.Equal(RoundRefusal.NotSubmitted, round.Rearrange(2).Refusal);
+    }
+
+    [Fact]
+    public void A_step_never_changes_the_round_it_was_asked_of()
+    {
+        var round = TwoSeats(out var dragon, out var other);
+        var before = round.SeatOf(2);
+
+        var submitted = round.Submit(2, other.Reverse().ToArray()).Next;
+        var declared = round.Declare(0, dragon).Next;
+
+        Assert.Same(before, round.SeatOf(2));
+        Assert.False(round.SeatOf(2).Submitted);
+        Assert.Null(round.SeatOf(0).Natural);
+        Assert.True(submitted.SeatOf(2).Submitted);
+        Assert.Equal(NaturalKind.Dragon, declared.SeatOf(0).Natural);
+        Assert.Same(round, round.Submit(2, dragon).Next); // a refusal answers the round itself
     }
 
     [Fact]
@@ -43,12 +60,12 @@ public sealed class RoundTests
         var round = TwoSeats(out var dragon, out var other);
 
         Assert.Equal(RoundRefusal.NotANatural, round.Declare(2, other).Refusal);
-        Assert.False(round.IsSubmitted(2));
 
         var answer = round.Declare(0, dragon);
-        Assert.Equal(new RoundAnswer(null, NaturalKind.Dragon), answer);
-        Assert.Equal(NaturalKind.Dragon, round.DeclaredOf(0));
-        Assert.Equal(RoundRefusal.Declared, round.Rearrange(0).Refusal);
+        Assert.True(answer.Accepted);
+        Assert.Equal(NaturalKind.Dragon, answer.Natural);
+        Assert.Equal(NaturalKind.Dragon, answer.Next.SeatOf(0).Natural);
+        Assert.Equal(RoundRefusal.Declared, answer.Next.Rearrange(0).Refusal);
     }
 
     [Fact]
@@ -60,24 +77,25 @@ public sealed class RoundTests
         Assert.Equal(RoundRefusal.WrongCards, round.Update(2, null).Refusal);
         Assert.Equal(RoundRefusal.NotDealt, round.Submit(1, other).Refusal);
         Assert.Equal(RoundRefusal.NotDealt, round.Rearrange(3).Refusal);
-        Assert.False(round.IsSubmitted(2));
+        Assert.False(round.SeatOf(2).Submitted);
+        Assert.False(round.IsDealt(1));
     }
 
     [Fact]
-    public void Closing_lays_out_whoever_is_still_arranging_and_settles_once()
+    public void Closing_lays_out_whoever_is_still_arranging_and_leaves_the_round_as_it_was()
     {
         var round = TwoSeats(out var dragon, out _);
-        Assert.True(round.Declare(0, dragon).Accepted);
+        round = round.Declare(0, dragon).Next;
         Assert.False(round.AllSubmitted);
 
-        var settlement = round.Close(100);
+        var closed = round.Close(100);
 
-        Assert.Equal([2], round.Arranged);
-        Assert.False(round.ArrangementOf(2).IsFouled);
-        Assert.Equal(round.ArrangementOf(2), round.Plays!.Value.Single(p => p.Seat == 2).Arrangement);
-        Assert.Equal(50, settlement.Seats.Single(s => s.Seat == 0).Showdown);
-        Assert.Equal(RoundRefusal.Closed, round.Submit(2, [.. round.ArrangementOf(2).Codes]).Refusal);
-        Assert.Throws<InvalidOperationException>(() => round.Close(100));
+        Assert.Equal([2], closed.Arranged);
+        var laidOut = closed.Plays.Single(p => p.Seat == 2).Arrangement;
+        Assert.False(laidOut.IsFouled);
+        Assert.Equal(50, closed.Settlement.Seats.Single(s => s.Seat == 0).Showdown);
+        Assert.False(round.SeatOf(2).Submitted);
+        Assert.Equal(closed.Settlement.Seats.Select(x => x.Net), round.Close(100).Settlement.Seats.Select(x => x.Net)); // the same round closes the same way
     }
 
     [Fact]
@@ -87,7 +105,7 @@ public sealed class RoundTests
         Assert.Equal([0, 1, 3], deal.Hands.Select(h => h.Seat));
         Assert.All(deal.Hands, h => Assert.Equal(13, h.Cards.Length));
         Assert.Equal(39, deal.Hands.SelectMany(h => h.Cards).Distinct().Count());
-        Assert.Equal(deal.Hands[0].Cards, Round.Start(deal).ArrangementOf(0).Cards);
+        Assert.Equal(deal.Hands[0].Cards, Round.Start(deal).SeatOf(0).Current.Cards);
 
         Assert.Throws<InvalidOperationException>(() => Deal.Shuffle([0, 1], new Broken()));
     }

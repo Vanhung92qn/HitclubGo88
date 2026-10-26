@@ -1,4 +1,5 @@
 using Platform.Protocol.MauBinh;
+using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.Tests;
 
@@ -91,6 +92,67 @@ public sealed class MauBinhFramesTests
             MauBinhFrames.Countdown(7_000));
         Assert.Throws<ArgumentOutOfRangeException>(() => MauBinhFrames.Countdown(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => MauBinhFrames.Countdown(60_001));
+    }
+
+    /// <summary>A four-seat table in mid-round: two seats dealt in, 1001 the receiver (done, a dragon declared), 1002 arranging.</summary>
+    private static readonly TableSnapshot Table = new(
+        Stake: 1_000,
+        TablePhase.Playing,
+        Seats: 4,
+        ResultMilliseconds: 7_000,
+        [
+            new TableSeat(1001, Seat: 0, "p1", 500_000, IsOwner: true, "/a/03.png", IsReady: false),
+            new TableSeat(1002, Seat: 1, "p2", 300_000, IsOwner: false, "/a/07.png", IsReady: false),
+        ]);
+
+    private static readonly MauBinhSeatState[] States = [new(1001, Dealt: true, Done: true), new(1002, Dealt: true, Done: false)];
+
+    [Fact]
+    public void A_seat_comes_back_with_gS_4_re_true_and_its_own_rows_and_code_in_its_row_alone()
+    {
+        FrameAssert.Golden(
+            """[5,{"cmd":202,"b":1000,"gS":4,"rmT":41500,"aid":1,"Mu":4,"hpwd":false,"tfeg":7000,"ps":["""
+            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"/a/03.png","r":false,"pi":true,"pS":3,"cs":[6,18,34,42,50,44,45,11,25,28,0,13,23],"rr":10},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"/a/07.png","r":false,"pi":true,"pS":2}],"re":true}]""",
+            "92-05-8A-"  // array of 2, 5, map of 10
+            + "A3-63-6D-64-CC-CA-"  // "cmd":202
+            + "A1-62-CD-03-E8-"  // "b":1000
+            + "A2-67-53-04-"  // "gS":4
+            + "A3-72-6D-54-CD-A2-1C-"  // "rmT":41500
+            + "A3-61-69-64-01-"  // "aid":1
+            + "A2-4D-75-04-"  // "Mu":4
+            + "A4-68-70-77-64-C2-"  // "hpwd":false
+            + "A4-74-66-65-67-CD-1B-58-"  // "tfeg":7000
+            + "A2-70-73-92-"  // "ps": array of 2
+            + "8B-"  // map of 11
+            + "A3-75-69-64-A4-31-30-30-31-A3-73-69-74-00-A2-64-6E-A2-70-31-A1-6D-CE-00-07-A1-20-A1-43-C3-"
+            + "A1-61-A9-2F-61-2F-30-33-2E-70-6E-67-A1-72-C2-"
+            + "A2-70-69-C3-"  // "pi":true
+            + "A2-70-53-03-"  // "pS":3
+            + "A2-63-73-9D-06-12-22-2A-32-2C-2D-0B-19-1C-00-0D-17-"  // "cs"
+            + "A2-72-72-0A-"  // "rr":10
+            + "89-"  // map of 9
+            + "A3-75-69-64-A4-31-30-30-32-A3-73-69-74-01-A2-64-6E-A2-70-32-A1-6D-CE-00-04-93-E0-A1-43-C2-"
+            + "A1-61-A9-2F-61-2F-30-37-2E-70-6E-67-A1-72-C2-"
+            + "A2-70-69-C3-A2-70-53-02-"
+            + "A2-72-65-C3",  // "re":true
+            MauBinhFrames.ResumeSnapshot(Table, new MauBinhResume(1001, Hand, NaturalCode: 10, MillisecondsLeft: 41_500, States)));
+    }
+
+    [Fact]
+    public void A_resume_never_puts_a_hand_in_another_row_nor_resumes_a_seat_not_dealt_in()
+    {
+        var frame = MauBinhFrames.ResumeSnapshot(Table, new MauBinhResume(1002, Other, NaturalCode: null, MillisecondsLeft: 0, States));
+        Assert.Equal(1, FrameAssert.Keys(frame).Count(k => k == "ps.cs"));
+        Assert.DoesNotContain("ps.rr", FrameAssert.Keys(frame));
+        Assert.Contains("\"uid\":\"1002\",\"sit\":1,\"dn\":\"p2\",\"m\":300000,\"C\":false,\"a\":\"/a/07.png\",\"r\":false,\"pi\":true,\"pS\":2,\"cs\":", FrameAssert.Json(frame), StringComparison.Ordinal);
+
+        MauBinhSeatState[] viewer = [new(1001, Dealt: true, Done: true), new(1002, Dealt: false, Done: false)];
+        Assert.ThrowsAny<ArgumentException>(() => MauBinhFrames.ResumeSnapshot(Table, new MauBinhResume(1002, Other, null, 0, viewer)));
+        Assert.ThrowsAny<ArgumentException>(() => MauBinhFrames.ResumeSnapshot(Table, new MauBinhResume(1003, Other, null, 0, States)));
+        Assert.ThrowsAny<ArgumentException>(() => MauBinhFrames.ResumeSnapshot(Table, new MauBinhResume(1001, Hand, NaturalCode: 1, 0, States)));
+        Assert.ThrowsAny<ArgumentException>(() => MauBinhFrames.ResumeSnapshot(Table, new MauBinhResume(1001, Hand, null, 60_001, States)));
+        Assert.ThrowsAny<ArgumentException>(() => MauBinhFrames.ResumeSnapshot(Table, new MauBinhResume(1001, Hand[..12], null, 0, States)));
     }
 
     private static MauBinhResultSeat Seat(long id, int[] cards, long opponent, int chi, int scoop, int total, int? code, long net, long balance) =>
