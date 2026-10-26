@@ -23,6 +23,8 @@ public static class AdminGameEndpoints
     public const string AutoLosePath = "/api/admin/games/{id:int}/auto-lose";
     public const string BauCuaResultPath = "/api/admin/games/{id:int}/baucua-result";
     public const string BauCuaTablePath = "/api/admin/games/{id:int}/baucua-table";
+    public const string XocDiaResultPath = "/api/admin/games/{id:int}/xocdia-result";
+    public const string XocDiaTablePath = "/api/admin/games/{id:int}/xocdia-table";
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
 
     private const int MaxNoteLength = 500;
@@ -43,6 +45,10 @@ public static class AdminGameEndpoints
         app.MapGet(BauCuaResultPath, GetBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BauCuaResultPath, SetBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BauCuaResultPath, ClearBauCuaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(XocDiaTablePath, GetXocDiaTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(XocDiaResultPath, GetXocDiaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(XocDiaResultPath, SetXocDiaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(XocDiaResultPath, ClearXocDiaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(JackpotPopPath, PopJackpotAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
@@ -338,6 +344,101 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new ClearResultResponse(cleared));
     }
 
+    // ---- Xóc Đĩa set-cầu (four coins 0/1) per ROOM + table; superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetXocDiaTableAsync(int id, int room, HttpContext http, BackofficeAuth auth, XocDiaResultAdmin xocdia, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return Results.Content(await xocdia.TableAsync((short)id, (short)room, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> GetXocDiaResultAsync(int id, int room, HttpContext http, BackofficeAuth auth, XocDiaResultAdmin xocdia, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return TypedResults.Ok(new XocDiaResultResponse(ToXocDiaDto(await xocdia.PendingAsync((short)id, (short)room, ct).ConfigureAwait(false))));
+    }
+
+    private static async Task<IResult> SetXocDiaResultAsync(int id, int room, HttpContext http, BackofficeAuth auth, XocDiaResultAdmin xocdia, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        SetXocDiaResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetXocDiaResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is null || room is < 0 or > 5 || !IsCoin(request.Coin1) || !IsCoin(request.Coin2) || !IsCoin(request.Coin3) || !IsCoin(request.Coin4) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await xocdia.SetAsync(
+            (short)id, (short)room, request.Coin1!.Value, request.Coin2!.Value, request.Coin3!.Value, request.Coin4!.Value,
+            session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            XocDiaResultSetResult.Ok => TypedResults.Ok(new XocDiaResultResponse(ToXocDiaDto(outcome.Pending))),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearXocDiaResultAsync(int id, int room, HttpContext http, BackofficeAuth auth, XocDiaResultAdmin xocdia, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (room is < 0 or > 5)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var cleared = await xocdia.ClearAsync((short)id, (short)room, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
     private static async Task<IResult> PopJackpotAsync(int id, HttpContext http, BackofficeAuth auth, JackpotPopAdmin jackpot, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
@@ -366,13 +467,13 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request?.Gate is not (>= 0 and <= 5) || request.Note is { Length: > MaxNoteLength })
+        if (request?.Gate is not (>= 0 and <= 5) || request.Room is < 0 or > 5 || request.Note is { Length: > MaxNoteLength })
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         var result = await jackpot.AskAsync(
-            (short)id, request.Gate.Value, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+            (short)id, request.Gate.Value, request.Room, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
 
         return result switch
         {
@@ -386,6 +487,11 @@ public static class AdminGameEndpoints
 
     private static BauCuaResultDto? ToBauCuaDto(BauCuaResultOverrideRow? row) =>
         row is null ? null : new BauCuaResultDto(row.Die1, row.Die2, row.Die3, row.CreatedBy, row.CreatedAt, row.Note);
+
+    private static bool IsCoin(int? value) => value is 0 or 1;
+
+    private static XocDiaResultDto? ToXocDiaDto(XocDiaResultOverrideRow? row) =>
+        row is null ? null : new XocDiaResultDto(row.Room, row.Coin1, row.Coin2, row.Coin3, row.Coin4, row.CreatedBy, row.CreatedAt, row.Note);
 
     private static bool IsFace(int? value) => value is >= 1 and <= 6;
 
@@ -418,7 +524,13 @@ public static class AdminGameEndpoints
 
     public sealed record BauCuaResultResponse(BauCuaResultDto? Result);
 
-    public sealed record PopJackpotRequest(int? Gate, string? Note);
+    public sealed record SetXocDiaResultRequest(int? Coin1, int? Coin2, int? Coin3, int? Coin4, string? Note);
+
+    public sealed record XocDiaResultDto(int Room, int Coin1, int Coin2, int Coin3, int Coin4, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record XocDiaResultResponse(XocDiaResultDto? Result);
+
+    public sealed record PopJackpotRequest(int? Gate, int? Room, string? Note);
 
     public sealed record JackpotPopResponse(string Status);
 }
