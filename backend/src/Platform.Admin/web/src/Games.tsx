@@ -7,6 +7,7 @@ import type { AdminGame } from './api'
 // gid -> name, from the switch-insert migrations (game.game_switch carries no name).
 const GAMES: Record<number, string> = {
   1: 'Tiến Lên Miền Nam',
+  4: 'Mậu Binh',
   9: 'Xóc Đĩa thường',
   12: 'Bầu Cua thường',
   14: 'Xóc Đĩa Tứ Linh',

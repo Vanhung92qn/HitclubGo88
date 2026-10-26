@@ -281,6 +281,7 @@ internal static class HistoryWords
         14 => "Xóc Dĩa Tứ Linh",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
+        4 => "Mậu Binh",    // the client's own name for the game (textclient.ts:271, binh_name)
         _ => "Game bài",
     };
 
