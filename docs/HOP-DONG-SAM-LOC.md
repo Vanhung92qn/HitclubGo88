@@ -11,8 +11,9 @@ rời phòng, gắn socket–ghế, `200` / `203` / `5`, nối lại, chat và "
 §1–§3, §5, §7, §11 đã viết; ở đây chỉ dẫn dòng client Sâm cho những chỗ đó và ghi chỗ nào Sâm khác.
 
 **Trạng thái:** hợp đồng + **phép thử client thật** (§10: sáu probe, hai bộ mã, 12/12 lượt đúng như ghi — 2026-10-26). Đã có
-**luật thuần** (`backend/src/Games.SamLoc`) và máy đối chứng `tools/sam-diff`. **Chưa có** khung dây (`Platform.Protocol/SamLoc`), lớp cắm vào bàn (`Platform.GameHost/Games/SamLoc`), migration V051: chúng chờ gói
-khung `p6-framework` của lead (điểm cắm ô game cho `202` — §3.1). Mỗi "server phải …" dưới đây là nghĩa vụ của các bước đó.
+**luật thuần** (`backend/src/Games.SamLoc`), máy đối chứng `tools/sam-diff`, khung dây (`Platform.Protocol/SamLoc`), lớp cắm
+vào bàn (`Platform.GameHost/Games/SamLoc`) và migration V051 (nhánh `game/sam`, chưa gộp). **Còn chờ** gói khung `p6-framework`
+của lead: điểm cắm ô game cho `202` thường (§3.1) — `SamLocFrames.Snapshot` đã dựng sẵn, cắm khi rebase.
 
 **Nguồn:** mã client ở `Client/assets/`, người lập tự mở ngày 2026-10-26. Ký hiệu:
 - **[TỰ ĐỊNH NGHĨA]** — giá trị client không đọc; server này tự chọn và sẽ ghim bằng khung vàng.
@@ -105,7 +106,12 @@ chờ:       [5,{"cmd":202,"b":1000,"gS":1,"rmT":0,"aid":1,"Mu":5,"hpwd":false,"
 | `pS`, `rmC`, `cs` | như Tiến Lên: 3 tới lượt, 2 đã bỏ lượt trong vòng, `rmC` số lưng bài, `cs` chỉ ở dòng của người nhận | SFS:705-717, 722-729, 911-941; GBPV:78-88 |
 
 - `icbs` [TỰ ĐỊNH NGHĨA]: `true` **chỉ** ở dòng ghế đã chọn "Không Sâm" — không gửi ở dòng nào khác (client đọc theo kiểu
-  truthy). Khi có người báo thì việc hỏi kết thúc ngay (§5.4) nên không bao giờ có `gS 3` kèm `ib`.
+  truthy). Khi có người báo thì việc hỏi kết thúc ngay — nhưng không sớm hơn hoạt cảnh chia (§5.4) — nên không bao giờ có `gS 3`
+  kèm `ib`.
+- Người **báo** trong lúc hoạt cảnh chia (≤ 2,5 s đầu, việc hỏi đã xong nhưng ván chưa mở): một ghế nối lại đúng lúc đó nhận `gS 3`
+  và dòng người báo **không** mang `ib` lẫn `icbs` — "Báo Sâm" chỉ được nói ở `703` mở ván; `rmT` cũng không rút ngắn vì lời báo đó
+  (chỉ rút khi ghế ấy biết việc hỏi đã xong: chính nó báo, hoặc nó đã trả lời và mọi ghế khác đều có `702`). Bấm lại nút Sâm lúc ấy
+  ⇒ lời từ chối §9 f/g.
 - `ib` [TỰ ĐỊNH NGHĨA]: `true` chỉ ở dòng người báo, chỉ trong `gS 4`.
 - `pS` lúc đang hỏi: mọi ghế được chia là **1** (không ai tới lượt) — `pS 3` khi đang hỏi sẽ làm client chạy thanh lượt.
 
@@ -276,9 +282,9 @@ ván có đánh:  [5,{"cmd":701,"fP":{"uid":"1002","dCs":[44],"m":512000,"mX":98
 |---|---|---|
 | Hoạt cảnh chia | **1,42 s** từ `700` tới lúc lá thứ mười hạ và nút Sâm hiện (P1-a, máy này, hai bộ mã) — server tính **2,5 s** như Tiến Lên | SFS:1304-1311; P1 |
 | Thanh báo Sâm | `tfbs` = 10 s ⇒ client chạy thanh `round(tfbs)` nhịp × 0,8 s + 0,8 s: cạn sau **8,78–8,79 s** (P1-a); cạn rồi client không làm gì, không gửi gì | SFS:1347-1354; P1 |
-| Cửa sổ hỏi của server | hết sớm nhất khi hoạt cảnh chia xong; muộn nhất hoạt cảnh + thanh + biên (số chốt ở bước cắm game, sau phép thử P1) | §5.4 |
+| Cửa sổ hỏi của server | hai đồng hồ của cả bàn: **2,5 s** (hoạt cảnh chia — không bao giờ mở ván sớm hơn) rồi, nếu còn ghế chưa trả lời, **9,8 s** (tới khi thanh cạn + 1 s biên ⇒ muộn nhất **12,3 s** sau `700`); trong đồng hồ thứ hai, câu trả lời làm xong việc hỏi mở ván ngay (`SamLocClock`, `SamLocRound`) | §5.4 |
 | Lượt | thanh **20 s** là hằng trong mã (không lấy từ khung); server: 20 s + 1 s biên rồi máy đánh hộ | SFS:1379, 1389 |
-| Nối lại | `rmT / 1000`, chặn trên 20 | SFS:975-976 |
+| Nối lại | `gS 4`: `rmT` = phần còn lại của lượt − 1 s biên, chặn trên 20.000. `gS 3`: thanh chạy `round(rmT/1000)` nhịp + nhịp cuối, mỗi nhịp 0,8 s ⇒ server gửi số giây nguyên lớn nhất mà thanh cạn trước khi hết hỏi ít nhất 1 s (`SamLocClock.DeclareBarLeft`), chặn trên 10.000 | SFS:869-876, 975-976 |
 | `tfeg` | 5 s: từ `701` tới lúc client về chờ **5,36–5,40 s**; ăn trắng (hoạt cảnh chia + `tfeg` + 2 s) **8,80–8,81 s** (P4) | SFS:688-690, 1099; P4 |
 
 Máy đánh hộ (ghế hết giờ): đi đầu ⇒ lá thấp nhất; theo ⇒ bỏ lượt — **trừ** khi ghế kế còn một lá, chưa bỏ lượt, trong ván không

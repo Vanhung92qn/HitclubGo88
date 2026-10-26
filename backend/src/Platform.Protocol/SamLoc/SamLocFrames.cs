@@ -207,6 +207,18 @@ public static class SamLocFrames
     }
 
     /// <summary>
+    /// 202 of a Sâm table for everybody — between rounds, and to a viewer during one (SFS:674-748): the table's plain
+    /// snapshot and <c>tfbs</c>, the length of the bar of every asking that follows. Without it the client draws that bar
+    /// as <c>NaN</c> (SFS:691-693, 1347-1354). No card is in it.
+    /// </summary>
+    public static JsonArray Snapshot(TableSnapshot table)
+    {
+        var frame = TableFrames.Snapshot(table);
+        ((JsonObject)frame[1]!)["tfbs"] = Int(SamLocWire.DeclareBarMilliseconds);
+        return frame;
+    }
+
+    /// <summary>
     /// 202 with <c>re: 1</c>, for ONE dealt seat that comes back to a running round (SFS:674-748, 858-983): the table's
     /// snapshot, plus <c>gS</c> 3 while the seats are asked and 4 while they play, <c>rmT</c> (what is left of the bar of
     /// the asking, 10,000 at the most, or of the turn, 20,000 at the most), <c>ldc</c> (the play on the table; <c>[]</c>

@@ -403,5 +403,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | người giữ cửa (ghế liền trước người báo 1) / đền (trả thay) | `Gatekeeper` (`GatekeeperAtFault`) / `Compensates` | | về bằng 2 (về nhất mà nước cuối có lá 2) | `WentOutOnTwo` |
 | hai tứ quý đánh một lần (chặt đôi 2) | `TwoFoursOfAKind` | | nhãn kết quả dưới ghế (`lt` của `701`) | `ResultMark` |
 | tới trắng Sâm: đồng hoa / tứ quý 2 / 3 xám / 5 đôi / sảnh rồng / sảnh rồng đồng hoa (`wcr` 1–6) | `SameColor` / `FourTwos` / `ThreeTriples` / `FivePairs` / `DragonStraight` / `SameColorDragonStraight` | | | |
+| hai đồng hồ của việc hỏi "Báo Sâm?": hoạt cảnh chia / phần còn lại của thanh | `Asking` (`Animation` / `Rest`; `SamLocClock.DealAnimation` / `AskingRest` / `AskingCeiling`) | | một nhịp thanh báo Sâm (0,8 s) / phần còn lại của thanh khi nối lại (`rmT`, `gS 3`) | `DeclareBarStep` / `DeclareBarLeft` |
+| người thắng ván trước (bộ nhớ bàn Sâm: ghế + người) | `Winner` (`SamLocGame.Remember` / `PreviousWinner`) | | nhãn một ghế trong `701` (ghế + `lt`) | `SeatMark` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

@@ -89,6 +89,54 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   cho mức chưa có bàn. **Lỗi có sẵn không thuộc gói**: 2 bài `SocketGatewayTests` hũ Bầu Cua chờ `ba` 40.000.000 nhưng `V049`
   (`06557e4`, làn Bầu Cua) đã nâng seed gid 16 lên 50.000.000 — báo làn đó, không sửa ở đây.
 
+## 2026-10-26 — Sâm Lốc (gid 2), đợt 2: lớp cắm vào khung bàn bài, migration V051, test PostgreSQL (nhánh `game/sam`, CHƯA gộp)
+
+- **Phạm vi**: chưa có tag `p6-framework` ⇒ lớp cắm viết trên nền `main` cũ (06557e4) của nhánh, **không** phụ thuộc nhánh WIP
+  `framework/p6`; khi lead báo tag: rebase rồi thêm `SamLocGame.Snapshot` (một dòng, gọi `SamLocFrames.Snapshot`). Đã **thử
+  rebase** lên `framework/p6` (e985af2) trong worktree tạm (đã xoá): build cả solution xanh, kiến trúc 36/36, test Sâm xanh, và
+  **8.264 khung `202`** của bàn Sâm trong lượt chạy bàn đều mang `tfbs` = 10.000.
+- **Tệp chính**: `Platform.GameHost/Games/SamLoc/` — `SamLocGame` (gid 2, bàn 2/5 ghế, 15 mức cược, phế 2%, tiền giữ 45–90 lá,
+  bộ nhớ = người thắng ván trước), `SamLocRound` (ván như giá trị; hai đồng hồ hỏi; máy đánh hộ; quyết toán), `SamLocFrameTypes`
+  (`DealFrame`, `ResumeFrame` là khung riêng một ghế; `DeclinedFrame`, `OpenedFrame`, `PlayedFrame`, `PassedFrame`, `ResultFrame` là
+  khung cả bàn), `SamLocClock`, `SamLocWords` (câu chữ §9 a–g đã duyệt); `Platform.Protocol/SamLoc/SamLocFrames.Snapshot` (202 thường
+  + `tfbs`); migration **V051** `20261027010000_SamLoc` (`game_switch` 2 **đóng**, `card_game` 2 — hai INSERT, không khoá gì ván
+  đang chạy giữ).
+- **Nghiệp vụ / quyết định** (`THIET-KE-SAM-LOC.md` §4, §6, §8): việc hỏi = đồng hồ cả bàn **2,5 s** (không bao giờ mở ván sớm hơn —
+  P1-b) rồi **9,8 s** (muộn nhất 12,3 s sau `700`); trong đồng hồ 2 câu trả lời làm xong việc hỏi mở ván ngay; lượt 21 s; kết quả
+  6,5 s / ăn trắng 11 s. Ván sau: người thắng đi đầu **nếu cùng người cùng ghế** được chia lại. **Lựa chọn agent — báo chủ dự án**:
+  về bằng 2 ⇒ không ai thắng ⇒ ván sau rút ngẫu nhiên; báo Sâm trong hoạt cảnh chia ⇒ ai nối lại lúc ấy chưa thấy "Báo Sâm";
+  `rmT` khi nối lại lúc hỏi đổi theo nhịp 0,8 s của thanh client.
+- **Kiểm** (đều xanh): `SamLocGameTests` 19 (có bài đọc 704/705/706 từ cả hai bộ mã); `SamLocTableRunTests` 4 — 1.600 ván qua `TableActor` thật (2/3/4/5 ghế: 572/304/413/311;
+  đủ 6 kiểu kết ván; 217 ván báo; 2.241 lần nối lại; 1.184 lượt ngồi xem), sau MỖI thao tác soi lá úp 270.000 khung cả hai bộ mã,
+  khung game khớp từng chữ, tiền = quyết toán của luật, biên bản phát lại đúng; 109 lần phát lại với lá úp khác (1.773 lá đổi) ⇒
+  3.472 khung giống từng byte; `SamLocOnPostgresTests` 3 trên `C:\pg-test` (giữ 45 lá → quyết toán có chặt + phế; chặn Sâm ở 3 ghế
+  và `parameters` ván sau; dừng lúc hỏi → huỷ-hoàn); `SamLocPlugInTests` 5. Chạy lại cạnh đó: khung bàn bài + Tiến Lên + Sâm 516/516
+  (có DB), migration / schema / công tắc 70/70, admin game 129/129, luật 155/155, kiến trúc 35/36 (bài đỏ: xem HANDOFF b).
+- **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã + đường của khung): **không lỗi tiền / lá úp / giao thức**. (1) Nhỏ, đã sửa:
+  nối lại trong hoạt cảnh chia, `rmT` = 0 khi có người đã báo ⇒ lộ "có người báo" trước `703` — nay thanh chỉ rút ngắn theo điều
+  ghế đó biết (`SettledAsKnownTo`), test + đột biến. (2) Câu trả lời "Báo Sâm?" được khung đếm là một nước của ghế — ghi thành quyết
+  định (`THIET-KE-SAM-LOC.md` §8 d). (3) Chặn dưới 2,5 s không cộng quãng yên lặng sau ảnh chụp của ghế vừa vào: còn biên 0,48 s —
+  ghi thành rủi ro có tên (§8). (4) `202` thường chưa có `tfbs` trước rebase — đã biết; trên `framework/p6` mọi `202` thường đi qua
+  `TellPlain` / `TellViewers`, cả hai gọi `_game.Snapshot`.
+- **Đột biến (đều ĐỎ, đúng bài)**: lớp cắm 8 — `rmT` theo `DeclaringSettled` của cả ván (bản trước vòng soát), lộ lá úp vào `tfeg` của ảnh chụp nối lại (bộ soi **b** bắt), khung bỏ lượt mang tay ghế
+  sau (bộ soi **a** bắt), phế dồn vào ròng, hỏi mở sau 0,4 s, câu trả lời mở ván trong hoạt cảnh, nước máy không đánh dấu máy, người
+  thắng nhận theo ghế bỏ qua người; kiến trúc 4 — tệp ván đọc tay, khung cả bàn giữ lá, trạng thái ván có tên ở tệp khác, hỏi luật về
+  trạng thái không phải của ván; migration 2 — bỏ dòng `card_game`, công tắc chèn MỞ.
+- **Cạm bẫy / phép kiểm nói dối mới**: (1) chạy đột biến bằng `subprocess` từ `C:\game-sam` (không phải `backend/`) ⇒ `dotnet test`
+  không thấy `global.json`, **lỗi VSTest** mà mã thoát ≠ 0 ⇒ cả 7 đột biến "ĐỎ" **giả** — bắt được vì đòi in bài đỏ và `total:`;
+  nay bộ chạy đột biến đặt `cwd=backend` và chỉ tính ĐỎ khi có bài `failed` cụ thể (đã có trong CLAUDE.md §4: chạy ngoài `backend/`
+  = 0 bài). (2) `StagedClock` chỉ bắn hạn **ở cuối** một lần `Advance` ⇒ nhảy qua hạn 2,5 s một lần dài thì đồng hồ 2 bắt đầu muộn
+  ⇒ test bước đúng tới từng hạn. (3) `JsonValue<long>` của khung ghi lại **không** ép được `(int)` ⇒ đọc `(long)`.
+- **Tệp dùng chung**: chỉ THÊM dòng Sâm ở `CardTableHosting.cs` (1 + using), `Platform.GameHost.csproj` (1), `Dockerfile` (1),
+  `DependencyRulesTests.AllowedForHosts` (1 phần tử), `Games.tsx` (1), thuật ngữ `CLAUDE.md` (2 dòng).
+- 🔴 **HANDOFF: cần lead gộp** — (a) `LiveMigrationTests`: 4 mảng thứ tự nằm trên MỘT dòng ⇒ phải nối `, SamLoc` vào cuối dòng của
+  game khác; lead chèn V050 (gói khung) **trước** `SamLoc`, và `main` cục bộ đã có V090–V092 (Xóc Đĩa admin) cũng nối vào các mảng
+  đó. (b) `TienLenPlugInTests.A_frame_for_one_seat…` **ĐỎ trên nhánh này** (đếm `DealFrame`/`ResumeFrame` của mọi game) — hết đỏ khi
+  rebase lên `c615c07` (đã thử: 36/36). (c) Thêm V051 đổi số đếm của test chung: `GameSwitchTests` 7 → 8 dòng `game_switch` (2 chỗ,
+  + kiểm game 2 đóng), `CardTableSchemaTests` `card_game` "1" → "1,2" — nhánh game khác thêm công tắc cũng đổi đúng các số này.
+  (d) Sau rebase: thêm `SamLocGame.Snapshot`, và bộ chạy bàn kiểm mọi `202` có `tfbs` (đã thử ở worktree tạm).
+- **Còn lại**: rebase khi có tag; kiểm trên VPS — bước cuối, tuần tự, **báo lead trước** khi chạy `tools/vps.sh test`.
+
 ## 2026-10-26 — Sâm Lốc (gid 2), đợt 1: luật thuần, máy đối chứng, hợp đồng, khung dây, probe client thật (nhánh `game/sam`, CHƯA gộp)
 
 - **Phạm vi** (chủ dự án duyệt plan + chỉ thị lead cùng ngày): chỉ phần không chạm khung / đường cấm. **Chưa có**: lớp cắm
