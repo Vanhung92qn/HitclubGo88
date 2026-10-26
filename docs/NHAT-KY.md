@@ -236,6 +236,11 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
 - **HANDOFF: cần lead gộp (gói khung):** `TablePhase.Playing = 3` nhưng màn bàn Liêng chỉ coi `gS == 4` là đang chơi (LMM:90) ⇒
   với 3, người nối lại giữa ván không dựng lại được ván. Tiến Lên nhận cả 3 và 4 ⇒ đề xuất `Playing = 4` cho mọi game của khung
   (Mậu Binh cùng họ `BaseBettingGame`: kiểm cùng chỗ). Chi tiết: `THIET-KE-LIENG.md` §7.
+- 🔴 **Nguy cơ đường tiền, gửi lead (Q7):** probe **L7** (client thật, hai bộ mã, 5 hành vi): ghế **đã có chip mà không được
+  chia** nhận `202 gS 4` không `re` ⇒ client **tự gửi `699` bằng số mua lần trước** (LMM:121 → `buyIn()`), không ai bấm; `700 cs
+  []` thì chỉ ngồi xem. Khung P6 báo người xem bằng `202` ⇒ với ví bàn, tiền thật sẽ đi ngoài ý người chơi. Đề xuất: báo ghế không
+  được chia bằng `700 cs []`; T1 từ chối `699` giữa ván từ ghế đã có chip (trả `699` với chip không đổi). Đã ghi
+  `HOP-DONG-LIENG.md` §4.3, `THIET-KE-LIENG.md` §5.1, §7 Q7. Probe Liêng giờ là L1–L7.
 
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 

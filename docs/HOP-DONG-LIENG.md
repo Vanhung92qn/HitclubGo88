@@ -133,6 +133,10 @@ khác, các mục sau nói đủ.
 - Dòng của mình có `m == 0`, `cb == 0` và không `re` ⇒ **tự gửi `699 {m: moneyBuyIn}`** (LMM:115) [L1]; người xem vào giữa ván
   (`VIEWING`, không `re`) cũng mua (LMM:121). Dòng của mình có chip ⇒ không gửi [L1, đối chứng]. Có `re` ⇒ không gửi [L6].
 - `WAITING` ⇒ đếm ngược bàn `rmT` (LMM:130). `VIEWING` ⇒ cược từng ghế, `mb`, `pots`; `re` ⇒ bài mình, lượt mình nếu `pS 6` [L6].
+- 🔴 **`202 gS 4` KHÔNG `re` tới một ghế ĐÃ CÓ CHIP ⇒ client tự gửi `699 {m}`, `m` = số của lần mua trước** (LMM:121 →
+  `buyIn()` → `sendBuyIn`, BBG:460-467, BMC:36-41) [L7] — một lần mua không ai bấm. Vì vậy: ghế ngồi mà **không được chia**
+  được báo ván mới bằng **`700` với `cs []`** (client chỉ ngồi xem, không mua gì [L7]), **không** bằng `202` như người xem của
+  Tiến Lên; và server **không nhận `699` từ ghế đã có chip khi ván đang chạy** (`THIET-KE-LIENG.md` §5.1 T1, §7 Q7).
 
 ## 5. `200` / `203` / `5` / `204` / `708` / `698` — ghế, chủ bàn, sẵn sàng, bắt đầu
 
@@ -315,6 +319,7 @@ theo client (L1).
 | L4 | `701` không `fP` mở cược; nút theo tình huống; trần tố; `704.b` = phần thêm; `705`/`710`/`706` | 11 |
 | L5 | `702`: chip, `rM`, nhãn `rh`, bài, hoạt cảnh thắng, nồi; `tfeg`; popup nạp thêm + `699` | 11 |
 | L6 | rớt mạng ⇒ tự nối lại, `lr` ⇒ JoinRoom; `202 re 1` dựng bài, lượt (`pS 6`, `rmT`), `fc`; `rM 0` ẩn TỐ | 9 |
+| L7 | ghế có chip không được chia: `700 cs []` ⇒ ngồi xem, không mua; `202 gS 4` không `re` ⇒ **tự gửi `699`** bằng số mua trước | 5 |
 
 **Đã chốt** (lead 2026-10-26, `THIET-KE-LIENG.md` §7): hết `708` — đủ người tự chia, không đủ huỷ và `202` chờ (§5); `rM` = ví +
 chip (§9.2); nạp vượt `MMBI` ⇒ từ chối (§6); `tfeg` 7 s, `tfb` 15 s, `708.T` 15 s (§10); lệnh trùng / sai lượt do khung xếp thứ tự

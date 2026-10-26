@@ -15,7 +15,7 @@ import path from 'node:path';
 import { Session } from './lib.mjs';
 import { MUTATIONS } from './page-probe.mjs';
 
-const PROBES = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'];
+const PROBES = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'];
 const firstLine = (error) => String(error?.message ?? error).split('\n')[0];
 
 async function runOne(id, codec, root, mutation) {
