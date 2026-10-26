@@ -1,4 +1,4 @@
-// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-26, the p6-framework pack (snapshot, start policy, table list, undealt narration); REVISION 4 on 2026-10-27, the p6-framework-2 pack (the table stack: TableRules.BuyIn, DealRequest.Chips, SeatPayout.Chips; Moved.MachineMovesAlsoFor). SEAM 2 - what a game implements: ITableGame, ITableRound and what they speak in.
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-26, the p6-framework pack (snapshot, start policy, table list, undealt narration); REVISION 4 on 2026-10-27, the p6-framework-2 pack (the table stack: TableRules.BuyIn, DealRequest.Chips, SeatPayout.Chips; Moved.MachineMovesAlsoFor; TableListing.EveryTable). SEAM 2 - what a game implements: ITableGame, ITableRound and what they speak in.
 // The code of backend/src/Platform.GameHost/Tables/Abstractions/TableGame.cs without its comments.
 // Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
 // lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
@@ -36,6 +36,7 @@ internal enum TableListing
 {
     PoolsWithPlayers = 1,
     EveryStake = 2,
+    EveryTable = 3,
 }
 internal readonly record struct DealtSeat(int Seat, long PlayerId);
 internal sealed record DealRequest(ImmutableArray<DealtSeat> Seats, long Stake, object? Memory)

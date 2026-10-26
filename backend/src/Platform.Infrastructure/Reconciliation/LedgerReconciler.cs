@@ -441,6 +441,16 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardRoundPostingsSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardStackRoundPostingsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardStackIsExplained, CardStackStrandedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardSittingPaysBackItsChips, CardSittingPaidBackSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardStackMovesOnlyAtTheTables, CardStackMovesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardSittingMovesItsPlayersOwnChips, CardSittingTransfersSql, violations, cancellationToken)
+                .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundRowsAddUp, CardRoundRowsSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundHasExactlyItsTransactions, CardRoundTransactionsSql, violations, cancellationToken)

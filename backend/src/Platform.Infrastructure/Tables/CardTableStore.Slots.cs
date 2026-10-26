@@ -132,30 +132,33 @@ public sealed partial class CardTableStore
         // 4. The table stacks those sittings leave (docs/THIET-KE-VI-BAN.md §5): each cashed out under its sitting's key,
         //    one transaction each — not one a round of B2 still holds: that round's end comes first, then the cash-out of
         //    stacks nobody uses. The old system's lesson: the stranded chips are swept BEFORE the door opens.
-        if (await StrandedSittingsAsync(slot, epoch, cancellationToken).ConfigureAwait(false) is not StoreAnswer<ImmutableArray<(long Sitting, long Player)>>.Done { Value: var stranded })
+        if (await CashOutStrandedPagesAsync(slot, epoch, cancellationToken).ConfigureAwait(false) is not var (stacksCashedOut, stacksForAPerson))
         {
             return new StoreAnswer<SlotSweep>.Unavailable();
         }
 
-        var (stacksCashedOut, stacksForAPerson) = await CashOutEachAsync(stranded, cancellationToken).ConfigureAwait(false);
-
-        // 5. What is left, COUNTED by the database: the slot is swept only at 0 of both — compared, never assumed.
+        // 5. What is left, COUNTED by the database: the slot is swept only at 0 of both — compared, never assumed. (The
+        //    stacks this pass handed to a person are an operator's: left out by their sittings, never by a subtraction.)
         var left = await AskAsync(
             $"""
             SELECT (SELECT count(*)
                       FROM game.card_round AS r
                      WHERE r.host_slot = $1 AND r.status = {(short)CardRoundStatus.Playing} AND r.host_epoch < {EarlierThan("$1", "$2")}),
-                   (SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded)
+                   (SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded WHERE stranded.sitting <> ALL($3))
             """,
             Read,
-            parameters => AddSlotAndEpoch(parameters, slot, epoch),
+            parameters =>
+            {
+                AddSlotAndEpoch(parameters, slot, epoch);
+                parameters.Add(Bigints(stacksForAPerson));
+            },
             async (reader, token) => await reader.ReadAsync(token).ConfigureAwait(false)
                 ? (Rounds: reader.GetInt64(0), Stacks: reader.GetInt64(1))
                 : throw new InvalidOperationException("A statement that answers two counts returned no row."),
             cancellationToken).ConfigureAwait(false);
         return left is StoreAnswer<(long Rounds, long Stacks)>.Done { Value: var (liveRounds, stacksLeft) }
             ? new StoreAnswer<SlotSweep>.Done(new SlotSweep(
-                checked((int)tablesClosed), rounds.Voided, rounds.Quarantined, checked((int)seatsEnded), checked((int)liveRounds), stacksCashedOut, Left(stacksLeft, stacksForAPerson)))
+                checked((int)tablesClosed), rounds.Voided, rounds.Quarantined, checked((int)seatsEnded), checked((int)liveRounds), stacksCashedOut, checked((int)stacksLeft)))
             : new StoreAnswer<SlotSweep>.Unavailable();
     }
 

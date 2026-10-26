@@ -9,13 +9,15 @@ namespace Platform.GameHost.Realtime;
 
 /// <summary>
 /// The card tables as the LOBBY reads them (docs/THIET-KE-P6.md §5.8; step P6.6), on a host that holds tables: which
-/// table server takes new seats, whether a game is open, how many sit in each pool of a game, and where one player
-/// stands — for the stake's tiles (cmd 313, 308) and the table list (cmd 300). The lobby touches no table: it reads.
+/// table server takes new seats, whether a game is open, how many sit in each pool of a game — or at each open table of a
+/// game that lists its tables (docs/THIET-KE-VI-BAN.md §8 K4) —, and where one player stands — for the stake's tiles
+/// (cmd 313, 308) and the table list (cmd 300). The lobby touches no table: it reads.
 /// </summary>
 /// <remarks>
-/// <para><b>Two shared reads, each at most once a period, whoever asks.</b> The slots and the games' switches
+/// <para><b>Shared reads, each at most once a period, whoever asks.</b> The slots and the games' switches
 /// (<see cref="ITableSlots.ReadServingAsync"/>) at most once every <see cref="ServingFor"/>; a game's pools
-/// (<see cref="ISeatRegistry.ReadPoolsAsync"/>) at most once every <see cref="PoolsFor"/> a game. Every asker of a
+/// (<see cref="ISeatRegistry.ReadPoolsAsync"/>), or its open tables (<see cref="ISeatRegistry.ReadTablesAsync"/>), at most
+/// once every <see cref="PoolsFor"/> a game. Every asker of a
 /// period gets the same answer, and one read is in flight at the most: a herd of lobbies costs one statement. Neither
 /// read decides money — a join reads the player again, and the hold the switch and the table, in its transaction.</para>
 /// <para><b>Where a player stands</b> is read for each tile, through the gateway's database door and its lanes for
@@ -45,6 +47,7 @@ internal sealed class LobbyTables(
 
     private readonly Dictionary<long, ITableGame> _games = games.ToDictionary(game => (long)game.GameId);
     private readonly ConcurrentDictionary<int, Cached<PoolsRead>> _pools = new();
+    private readonly ConcurrentDictionary<int, Cached<TablesRead>> _tables = new();
     private readonly LogThrottle _servingUnread = new(time, AdmissionLog.Window);
     private Cached<TableServing>? _serving;
 
@@ -74,6 +77,13 @@ internal sealed class LobbyTables(
         return (await pools.GetAsync(cancellationToken))?.Pools ?? [];
     }
 
+    /// <summary>The open tables of <paramref name="gameId"/>, no older than <see cref="PoolsFor"/> — or the last read, when this one failed; none before any.</summary>
+    public async Task<ImmutableArray<TableCount>> TablesAsync(int gameId, CancellationToken cancellationToken)
+    {
+        var tables = _tables.GetOrAdd(gameId, game => new Cached<TablesRead>(token => ReadTablesAsync(game), PoolsFor, keepLastOnFailure: true, time));
+        return (await tables.GetAsync(cancellationToken))?.Tables ?? [];
+    }
+
     /// <summary>Whether <paramref name="gameId"/> may start rounds, as <paramref name="serving"/> read its switch: no row is closed.</summary>
     public static bool IsOpen(TableServing serving, int gameId)
     {
@@ -101,6 +111,13 @@ internal sealed class LobbyTables(
         ArgumentNullException.ThrowIfNull(serving);
         ArgumentNullException.ThrowIfNull(seat);
         return serving.Slots.FirstOrDefault(row => row.Slot == seat.Slot) is { } row && Lives(row) && row.Epoch == seat.TableEpoch;
+    }
+
+    /// <summary>Whether the host of <paramref name="slot"/> lives (<see cref="Lives"/>): a table of it is listed, and booked on its socket.</summary>
+    public static bool SlotLives(TableServing serving, int slot)
+    {
+        ArgumentNullException.ThrowIfNull(serving);
+        return serving.Slots.FirstOrDefault(row => row.Slot == slot) is { } row && Lives(row);
     }
 
     /// <summary>
@@ -213,6 +230,25 @@ internal sealed class LobbyTables(
     }
 
     private sealed record PoolsRead(ImmutableArray<PoolCount> Pools);
+
+    private async Task<TablesRead?> ReadTablesAsync(int gameId)
+    {
+        try
+        {
+            return await database.BoundedAsync(token => rooms.Registry.ReadTablesAsync(gameId, token), CancellationToken.None)
+                is StoreAnswer<ImmutableArray<TableCount>>.Done { Value: var tables }
+                ? new TablesRead(tables)
+                : null;
+        }
+        catch (Exception ex)
+        {
+            // The table list shows the tables it read last; the next period reads again.
+            Log.TablesUnread(logger, gameId, DatabaseWork.Describe(ex));
+            return null;
+        }
+    }
+
+    private sealed record TablesRead(ImmutableArray<TableCount> Tables);
 
     /// <summary>
     /// One value read at most once a period, whoever asks: a read in flight is shared, and an asker that gives up does not

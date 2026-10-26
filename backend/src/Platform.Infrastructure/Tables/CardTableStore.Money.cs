@@ -131,7 +131,7 @@ public sealed partial class CardTableStore
                     await injected(request.RoundId, cancellationToken).ConfigureAwait(false);
                 }
 
-                if (await RememberRefusalAsync(request.RoundId, refused.Why, cancellationToken).ConfigureAwait(false) is { } answered)
+                if (await RememberRefusalAsync(request.RoundId, refused.Why, intent: null, cancellationToken).ConfigureAwait(false) is { Refusal: { } answered })
                 {
                     return new MoneyOutcome<HeldRound, HoldRefusal>.Refused(answered);
                 }
@@ -338,29 +338,32 @@ public sealed partial class CardTableStore
     }
 
     /// <summary>
-    /// Commits a refusal under its round id — a transaction of its own, one statement. Returns the refusal the id is
-    /// answered with (this one, or the one an earlier attempt wrote first: every attempt answers THAT one), or null when
-    /// the id is answered "applied": a hold of the key committed meanwhile, and nothing is refused.
+    /// Commits a refusal under its round id — a transaction of its own, one statement — with the SHA-256 of what a
+    /// table-stack deal stated (<paramref name="intent"/>; a hold of the other model keeps none). Answers the refusal the id
+    /// is answered with (this one, or the one an earlier attempt wrote first: every attempt answers THAT one); none when
+    /// the id is answered "applied" (a hold of the key committed meanwhile, and nothing is refused); and, for a deal, a
+    /// conflict when the id is answered for another intent — never that answer for this deal (CLAUDE.md rule 3).
     /// </summary>
-    private async Task<HoldRefusal?> RememberRefusalAsync(long roundId, HoldRefusal why, CancellationToken cancellationToken)
+    private async Task<(HoldRefusal? Refusal, bool Conflicting)> RememberRefusalAsync(long roundId, HoldRefusal why, byte[]? intent, CancellationToken cancellationToken)
     {
         await using (var write = dataSource.CreateCommand(
             """
-            INSERT INTO game.card_hold_answer (round_id, applied, refusal) VALUES ($1, false, $2)
+            INSERT INTO game.card_hold_answer (round_id, applied, refusal, intent) VALUES ($1, false, $2, $3)
             ON CONFLICT (round_id) DO NOTHING
             """,
             Quick))
         {
             write.Parameters.Add(Bigint(roundId));
             write.Parameters.Add(Json(EncodeRefusal(why)));
+            write.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Bytea, Value = (object?)intent ?? DBNull.Value });
             if (await write.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1)
             {
-                return why;
+                return (why, false);
             }
         }
 
         // The id was answered first by somebody else, who has committed (ON CONFLICT waited for it): a new statement sees it.
-        await using var read = dataSource.CreateCommand("SELECT a.applied, a.refusal::text FROM game.card_hold_answer AS a WHERE a.round_id = $1", Quick);
+        await using var read = dataSource.CreateCommand("SELECT a.applied, a.refusal::text, a.intent FROM game.card_hold_answer AS a WHERE a.round_id = $1", Quick);
         read.Parameters.Add(Bigint(roundId));
         await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -368,7 +371,15 @@ public sealed partial class CardTableStore
             throw new InvalidOperationException($"Round id {roundId} conflicted with an answer that is not there.");
         }
 
-        return reader.GetBoolean(0) ? null : DecodeRefusal(reader.GetString(1));
+        if (reader.GetBoolean(0))
+        {
+            return (null, false);
+        }
+
+        var stored = await reader.IsDBNullAsync(2, cancellationToken).ConfigureAwait(false) ? null : (byte[])reader.GetValue(2);
+        return intent is not null && (stored is null || !stored.AsSpan().SequenceEqual(intent))
+            ? (null, true)
+            : (DecodeRefusal(reader.GetString(1)), false);
     }
 
     /// <summary>

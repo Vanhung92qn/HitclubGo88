@@ -198,6 +198,9 @@ public sealed class CardTableStackTests(PostgresFixture fixture)
         Assert.Equal(first.Refused, again.Refused);
         Assert.Null(await world.Cards.RoundAsync(round));
 
+        // Another deal under that id: a conflict, never the refusal of the deal it was (CLAUDE.md rule 3; review round 2, L2).
+        Assert.Equal(0L, Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Conflict>(await world.Store.HoldAsync(world.DealOf(round, table, bob, ann), Ct)).AppliedTransactionId);
+
         // A new id deals.
         var (dealt, held) = await world.DealtAsync(table, ann, bob);
         Assert.Equal([new SeatFunds(0, ann.Id, 950_000, 50_000), new SeatFunds(1, bob.Id, 970_000, 30_000)], held.Seats);
@@ -583,6 +586,41 @@ public sealed class CardTableStackTests(PostgresFixture fixture)
         Assert.Equal(((CardTableWorld.Funds, 0L), (CardTableWorld.Funds, 0L)), ((await world.Cards.MainAsync(ann), await world.Cards.StackAsync(ann)), (await world.Cards.MainAsync(bob), await world.Cards.StackAsync(bob))));
         Assert.Equal(CardRoundStatus.Voided, (await world.Cards.RoundAsync(round))!.Status);
         Assert.Equal([TableNotices.RoundVoidedChipsKept], await world.Cards.NoticesAsync(ann));
+    }
+
+    /// <summary>
+    /// More stranded stacks than a page: ONE pass asks every one of them — a pass that took the first page again would
+    /// leave the rest behind it for good when the first page can never be cashed out (review round 2, L1).
+    /// </summary>
+    [Fact]
+    public async Task One_pass_of_the_cash_out_of_stacks_nobody_uses_cashes_out_more_stranded_stacks_than_a_page()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CardTableStackWorld.CreateAsync(db);
+        const int Stranded = 201;
+        var rows = new List<long>(Stranded);
+        for (var first = 0; first < Stranded; first += 9)
+        {
+            var players = new List<TestPlayer>();
+            for (var i = first; i < Math.Min(first + 9, Stranded); i++)
+            {
+                players.Add(await world.PlayerAsync());
+            }
+
+            var (table, seats) = await world.TableOfAsync([.. players]);
+            for (var seat = 0; seat < players.Count; seat++)
+            {
+                await world.BuyAsync(table, seats[seat], seat, players[seat], 0, CardTableStackWorld.Least);
+            }
+
+            rows.AddRange(seats);
+        }
+
+        await world.Cards.AsOwnerAsync($"UPDATE game.card_seat SET left_at = now() WHERE id IN ({string.Join(", ", rows)})");
+
+        Assert.Equal(new StackSweep(Stranded, 0), Assert.IsType<StoreAnswer<StackSweep>.Done>(await world.Store.CashOutStrandedAsync(Ct)).Value);
+        Assert.Equal(0L, await world.Cards.CountAsync($"ledger.account WHERE kind = {(short)AccountKind.PlayerTableStack} AND balance <> 0"));
+        Assert.Equal((long)Stranded, await world.Cards.CountAsync("ledger.transaction WHERE idempotency_key LIKE 'tx:card-cashout:%'"));
     }
 
     [Fact]

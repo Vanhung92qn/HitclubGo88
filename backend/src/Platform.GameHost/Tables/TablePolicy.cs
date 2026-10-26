@@ -121,6 +121,16 @@ internal sealed record TablePolicy
     /// <summary>How long a place stays reserved for a join that is writing its seat row (docs/THIET-KE-P6.md §5.8).</summary>
     public TimeSpan Reservation { get; init; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// How long the popup of a booking stands (cmd 315 <c>tfb</c>; docs/HOP-DONG-LIENG.md §2.3) — the page closes it by
+    /// itself then (AloneBookRoomView.ts:96-102). The place is kept <see cref="BookingGrace"/> longer: the JoinRoom of a
+    /// tap in its last moment still finds it.
+    /// </summary>
+    public TimeSpan Booking { get; init; } = TimeSpan.FromSeconds(15);
+
+    /// <inheritdoc cref="Booking"/>
+    public TimeSpan BookingGrace { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <summary>How long a join or a leave waits for its table's answer (docs/THIET-KE-P6.md §5.9): then the socket is told "busy", or closed.</summary>
     public TimeSpan AskPatience { get; init; } = TimeSpan.FromSeconds(5);
 

@@ -375,6 +375,72 @@ public sealed class RoomTileTests
 
     [Theory]
     [MemberData(nameof(Codecs))]
+    public async Task The_table_list_of_a_game_that_buys_in_is_a_row_a_table_and_a_row_its_pool_for_a_stake_and_size_no_table_has(bool json)
+    {
+        // Liêng (docs/HOP-DONG-LIENG.md §2.2): the client lists TABLES, and adds its own "create a table" row for each stake
+        // a row names (TableListView.ts:321-345) — so a stake with no table is a row all the same: its pool's.
+        await using var host = await RoomHost.StartAsync(tiles: true, games: [BuysIn()]);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+
+        await lobby.SendAsync(TableList(LowCardPays.Id));
+        Assert.Equal(BuyInRows((BuyInPool(0), 100, 0), (BuyInPool(1), 500, 0)), (await lobby.NextAsync(300)).ToJsonString());
+
+        // Two tables at the first stake — the second a new one — are a row each, in the place of their pool's.
+        var (first, firstTable) = await host.SitAsync(1002, LowCardPays.Id, json, seats: 4);
+        using var second = await host.LogInAsync(1003, json);
+        var secondTable = await RoomHost.JoinAsync(second, TableBench.Pool(LowCardPays.Id, seats: 4, createNew: true));
+        host.Clock.Advance(LobbyTables.PoolsFor);
+
+        await lobby.SendAsync(TableList(LowCardPays.Id));
+        Assert.Equal(BuyInRows((firstTable, 100, 1), (secondTable, 100, 1), (BuyInPool(1), 500, 0)), (await lobby.NextAsync(300)).ToJsonString());
+        first.Dispose();
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
+    public async Task A_page_of_a_game_that_buys_in_books_on_the_table_servers_socket_joins_the_id_it_was_booked_buys_its_chips_and_gives_a_booking_back(bool json)
+    {
+        // Liêng's path (docs/HOP-DONG-LIENG.md §2.3, §4.3, §6): a row tapped — 315 on the table server's socket; the slider
+        // for tfb; "VÀO BÀN" joins the id the booking answered; the snapshot; 699 with the slider's amount.
+        await using var host = await RoomHost.StartAsync(tiles: true, games: [BuysIn()]);
+        host.Bench.Store.StackGames.Add(LowCardPays.Id);
+        using var page = await host.LogInAsync(1001, json);
+
+        await page.SendAsync(Book(BuyInPool(0)));
+        var tableId = (long)(await page.NextAsync(TableWire.BookRoom))["rid"]!;
+        Assert.InRange(tableId, 1, TableWire.FirstPoolNumber - 1);
+        Assert.Equal(
+            Encoded(TableFrames.Booked(new TableTicket(tableId, 1, LowCardPays.Id, 100, 4, LeastBuyIn: 1_000, MostBuyIn: 10_000), TablePolicy.Default.Booking), json),
+            page.SeenBytes[^1]);
+
+        await page.SendAsync(ClientFrames.Join(tableId));
+        Assert.Equal($"[3,true,0,{tableId},\"\"]", (await page.NextAsync()).ToJsonString());
+        await page.NextAsync(TableWire.Snapshot);
+        host.PastQuiet();
+        await page.SendAsync(ClientFrames.Room(tableId, TableWire.BuyIn, new JsonObject { ["m"] = 5_000 }));
+        Assert.Equal("""{"cmd":699,"uid":"1001","m":5000}""", (await page.NextAsync(TableWire.BuyIn)).ToJsonString());
+        Assert.Equal((RoomHost.Funds - 5_000, 5_000L), (host.Bench.Store.MainOf(1001), host.Bench.Store.StackOf(1001)));
+
+        // Another page books a row of that table and closes its slider: 316 — nothing answers it — and the place is free.
+        using var other = await host.LogInAsync(1002, json);
+        await other.SendAsync(Book(tableId));
+        Assert.Equal(tableId, (long)(await other.NextAsync(TableWire.BookRoom))["rid"]!);
+        await host.Bench.QuietAsync();
+        Assert.Equal([1002L], host.Bench.Directory.Find(tableId)!.Glance.Reserved);
+        await other.SendAsync(Unbook(tableId));
+        Assert.Empty(await other.FlushAsync());
+        await host.Bench.QuietAsync();
+        Assert.Empty(host.Bench.Directory.Find(tableId)!.Glance.Reserved);
+
+        // A row of a table that is gone reads its words, as cmd 1 at the table list (TableViewController.ts:445).
+        await other.SendAsync(Book(47_000));
+        await other.NextAsync(TableWire.Error);
+        Assert.Equal(Encoded(TableFrames.Error(TableWords.TableGone), json), other.SeenBytes[^1]);
+        Assert.Empty(host.Logs.Errors);
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
     public async Task The_invitation_list_is_always_answered_empty_logged_in_or_not(bool json)
     {
         await using var host = await RoomHost.StartAsync(tiles: true);
@@ -456,6 +522,26 @@ public sealed class RoomTileTests
 
     /// <summary>The table list's frame (GamePlayManager.ts:513-523).</summary>
     private static JsonArray TableList(int gameId) => [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = 300, ["gid"] = gameId, ["aid"] = 1 }];
+
+    /// <summary>BOOK_ROOM as the client writes it (GamePlayManager.ts:44-52): rid a number.</summary>
+    private static JsonArray Book(long roomId) => [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = 315, ["rid"] = roomId }];
+
+    /// <summary>CANCEL_BOOKING_ROOM as the client writes it (AloneBookRoomView.ts:141-146).</summary>
+    private static JsonArray Unbook(long roomId) => [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = 316, ["rid"] = roomId }];
+
+    /// <summary>The low-card game as a game that buys in, its tables listed one by one (Liêng): tables of four, chips from 10 to 100 stakes.</summary>
+    private static LowCardPays BuysIn() => new(new ToyFaults
+    {
+        RulesAs = rules => rules with { TableSizes = [4], BuyIn = new BuyInRules(LeastStakes: 10, MostStakes: 100), Listing = TableListing.EveryTable },
+    });
+
+    /// <summary>The pool of the buy-in game's stake at <paramref name="stakeIndex"/>, at a table of four.</summary>
+    private static long BuyInPool(int stakeIndex) => new PoolNumber(LowCardPays.Id, stakeIndex, Seats: 4, CreateNew: false).Encode();
+
+    /// <summary>The table list of the buy-in game: each row on table server 1, mM and mMBI 10 stakes, MMBI 100.</summary>
+    private static string BuyInRows(params (long RoomId, long Stake, int Seated)[] rows) =>
+        $$"""{"cmd":300,"rs":[{{string.Join(",", rows.Select(row =>
+            $$"""{"inc":0,"gid":98,"rid":{{row.RoomId}},"b":{{row.Stake}},"sid":1,"Mu":4,"uC":{{row.Seated}},"mM":{{row.Stake * 10}},"mMBI":{{row.Stake * 10}},"MMBI":{{row.Stake * 100}},"hpwd":false,"hg":false}"""))}}]}""";
 
     /// <summary>The invitation list's frame (GamePlayManager.ts:490-497).</summary>
     private static JsonArray Invitations() => [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = 303, ["rid"] = 48_211 }];

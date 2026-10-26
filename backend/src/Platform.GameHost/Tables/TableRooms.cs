@@ -46,6 +46,12 @@ internal sealed class TableRooms(
     private readonly Lock _openingLock = new();
     private readonly Dictionary<PoolKey, Opening> _opening = [];
 
+    // The bookings (cmd 315) at this host's tables, one a player at most, under their own lock: each a place its table
+    // keeps for the booking's time, taken by the page's JoinRoom of that table's own id, or given back by its 316. One that
+    // ran out is no booking — its table's reservation ran out by itself — and is forgotten at the next booking of anybody.
+    private readonly Lock _bookingLock = new();
+    private readonly Dictionary<long, Booking> _bookings = [];
+
     public async ValueTask<TableLastRoom?> LastRoomAsync(PlayerStanding standing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(standing);
@@ -85,7 +91,7 @@ internal sealed class TableRooms(
         ArgumentNullException.ThrowIfNull(request);
         var join = request.RoomId >= TableWire.FirstPoolNumber
             ? await JoinPoolAsync(request, cancellationToken)
-            : await JoinBackAsync(request, cancellationToken);
+            : await JoinTableAsync(request, cancellationToken);
         metrics.Join(join switch { RoomJoin.Joined => "joined", RoomJoin.Refused => "refused", _ => "closed" });
         return join;
     }
@@ -143,6 +149,203 @@ internal sealed class TableRooms(
         directory.Find(binding.TableId)?.Post(new BindingDetached(binding));
     }
 
+    /// <summary>
+    /// A BOOK_ROOM (cmd 315) of a game that buys in: a place reserved — at the table named, or at a table of the pool named —
+    /// and kept the booking's time (<see cref="TablePolicy.Booking"/> and its grace), or refused with words. The player's
+    /// earlier booking, if any, is given back first: the same table takes the release before the new ask.
+    /// </summary>
+    public async ValueTask<RoomBooking> BookAsync(RoomBookRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (TakeBooking(request.Session.PlayerId, roomId: null) is { } earlier)
+        {
+            earlier.Table.TryPost(new Release(request.Session.PlayerId, earlier.Reservation.Id));
+        }
+
+        var booking = request.RoomId >= TableWire.FirstPoolNumber
+            ? await BookPoolAsync(request, cancellationToken)
+            : await BookTableAsync(request, cancellationToken);
+        metrics.Booking(booking is RoomBooking.Booked ? "booked" : "refused");
+        return booking;
+    }
+
+    public void Unbook(long playerId, long roomId)
+    {
+        if (TakeBooking(playerId, roomId) is { } booking)
+        {
+            booking.Table.TryPost(new Release(playerId, booking.Reservation.Id));
+        }
+    }
+
+    /// <summary>A booking of a pool (a <c>ri</c>, or a row of a stake no table serves): a place at a table of it, found or opened.</summary>
+    private async ValueTask<RoomBooking> BookPoolAsync(RoomBookRequest request, CancellationToken cancellationToken)
+    {
+        if (!PoolNumber.TryDecode(request.RoomId, out var number)
+            || directory.Game(number.GameId) is not { Rules.BuyIn: not null } game
+            || number.StakeIndex >= game.Rules.Stakes.Length
+            || !game.Rules.TableSizes.Contains(number.Seats))
+        {
+            return new RoomBooking.Refused(TableWords.StakeNotOpen);
+        }
+
+        if (!directory.TakesSeats)
+        {
+            return new RoomBooking.Refused(TableWords.Busy);
+        }
+
+        var player = request.Session.PlayerId;
+        var stake = game.Rules.Stakes[number.StakeIndex];
+        if (await ReadToSitAsync(player, game, stake, number.Seats, cancellationToken) is { Standing: null, Refusal: var refusal })
+        {
+            return new RoomBooking.Refused(refusal!);
+        }
+
+        var pool = new PoolKey(game.GameId, stake, number.Seats);
+        return await ReserveInPoolAsync(pool, number.CreateNew, player, BookingKept, new PoolSearch(), cancellationToken) is { } found
+            ? Keep(player, found.Table, found.Reservation, game.Ticket(found.Table.TableId, directory.Host.Slot, stake, number.Seats))
+            : new RoomBooking.Refused(TableWords.Busy);
+    }
+
+    /// <summary>A booking of a table's own id (a row of the table list): a place at THAT table, or words.</summary>
+    private async ValueTask<RoomBooking> BookTableAsync(RoomBookRequest request, CancellationToken cancellationToken)
+    {
+        if (directory.Find(request.RoomId) is not { } table || directory.Game(table.GameId) is not { Rules.BuyIn: not null } game)
+        {
+            return new RoomBooking.Refused(TableWords.TableGone);
+        }
+
+        var player = request.Session.PlayerId;
+        var ticket = game.Ticket(table.TableId, directory.Host.Slot, table.Stake, table.Places);
+        if (table.Glance.Seated.Contains(player))
+        {
+            // Its own seat: "booked" as it is, and nothing kept — the page's JoinRoom is a join back, its chips what they are.
+            return new RoomBooking.Booked(ticket, policy.Booking);
+        }
+
+        if (await ReadToSitAsync(player, game, table.Stake, table.Places, cancellationToken) is { Standing: null, Refusal: var refusal })
+        {
+            return new RoomBooking.Refused(refusal!);
+        }
+
+        var reserve = new TableAsk<Reservation>();
+        switch (table.TryPost(new Reserve(player, reserve, BookingKept)))
+        {
+            case Delivery.Closed:
+                return new RoomBooking.Refused(TableWords.TableGone);
+            case Delivery.Full:
+                return new RoomBooking.Refused(TableWords.Busy);
+            default:
+                break;
+        }
+
+        // Declined: no place left — or the table retires, or closes: it takes no seat any more.
+        var answer = await reserve.WithinAsync(policy.AskPatience, time, cancellationToken);
+        return answer switch
+        {
+            { GaveUp: true } => new RoomBooking.Refused(TableWords.Busy),
+            { Answer: { } reservation } => Keep(player, table, reservation, ticket),
+            _ => new RoomBooking.Refused(table.Glance.TakesSeats ? TableWords.TableFull : TableWords.TableGone),
+        };
+    }
+
+    /// <summary>How long a booked place is kept: the popup's time and its grace.</summary>
+    private TimeSpan BookingKept => policy.Booking + policy.BookingGrace;
+
+    /// <summary>
+    /// The booking is the player's — the one it has at most: one that came meanwhile, from another socket, is given back.
+    /// The bookings that ran out are forgotten here (review round 2, L4): nothing else holds their tables.
+    /// </summary>
+    private RoomBooking.Booked Keep(long player, TableActor table, Reservation reservation, TableTicket ticket)
+    {
+        Booking? replaced;
+        lock (_bookingLock)
+        {
+            _bookings.Remove(player, out replaced);
+            foreach (var stale in _bookings.Where(booking => RanOut(booking.Value)).Select(booking => booking.Key).ToList())
+            {
+                _bookings.Remove(stale);
+            }
+
+            _bookings[player] = new Booking(table, reservation, time.GetTimestamp());
+        }
+
+        replaced?.Table.TryPost(new Release(player, replaced.Reservation.Id));
+        return new RoomBooking.Booked(ticket, policy.Booking);
+    }
+
+    /// <summary>
+    /// The player's booking — of that table only, when <paramref name="roomId"/> is given — taken out; null when there is
+    /// none, or when it ran out: its place is given back (its table gave it back by itself already) and a JoinRoom of that
+    /// table's id is then a join back, as with no booking — accepted, or its socket closed, never refused.
+    /// </summary>
+    private Booking? TakeBooking(long player, long? roomId)
+    {
+        Booking? taken;
+        lock (_bookingLock)
+        {
+            taken = _bookings.TryGetValue(player, out var booking) && (roomId is null || booking.Table.TableId == roomId) && _bookings.Remove(player)
+                ? booking
+                : null;
+        }
+
+        if (taken is not null && RanOut(taken))
+        {
+            taken.Table.TryPost(new Release(player, taken.Reservation.Id));
+            return null;
+        }
+
+        return taken;
+    }
+
+    private bool RanOut(Booking booking) => time.GetElapsedTime(booking.BookedAt) >= BookingKept;
+
+    /// <summary>
+    /// A join by a table's own id: the place the player BOOKED there is taken (<see cref="JoinBookedAsync"/>) — unless a
+    /// seat there is the player's already: then, as with no booking, it is a join back.
+    /// </summary>
+    private async ValueTask<RoomJoin> JoinTableAsync(RoomJoinRequest request, CancellationToken cancellationToken)
+    {
+        var player = request.Session.PlayerId;
+        if (TakeBooking(player, request.RoomId) is not { } booking)
+        {
+            return await JoinBackAsync(request, cancellationToken);
+        }
+
+        if (booking.Table.Glance.Seated.Contains(player))
+        {
+            booking.Table.TryPost(new Release(player, booking.Reservation.Id));
+            return await JoinBackAsync(request, cancellationToken);
+        }
+
+        return await JoinBookedAsync(request, booking, cancellationToken);
+    }
+
+    /// <summary>
+    /// A join of a table the player booked: the place kept since is taken — the seat's row written, the seat confirmed — or
+    /// refused with words: its page is at the table list, behind the booking's popup. The entry gate is passed AGAIN, on
+    /// a fresh read — the booking's was up to its time ago, and a seat elsewhere, table money or a balance may have come
+    /// since (review round 2, L3). A reservation that ran out declines the confirmation, and the row just written is ended.
+    /// </summary>
+    private async ValueTask<RoomJoin> JoinBookedAsync(RoomJoinRequest request, Booking booking, CancellationToken cancellationToken)
+    {
+        var player = request.Session.PlayerId;
+        var table = booking.Table;
+        var (standing, refusal) = directory.Game(table.GameId) is { } game
+            ? await ReadToSitAsync(player, game, table.Stake, table.Places, cancellationToken)
+            : (null, TableWords.TableGone);
+        if (standing is null)
+        {
+            table.TryPost(new Release(player, booking.Reservation.Id));
+            return new RoomJoin.Refused(refusal!);
+        }
+
+        // A place the database calls taken: the booking is spent all the same — the page books again from its list.
+        return await SeatAsync(request, standing, table, booking.Reservation, cancellationToken) ?? new RoomJoin.Refused(TableWords.Busy);
+    }
+
+    /// <summary>A place booked at a table (cmd 315): the reservation the table keeps for the booking's time, and when it was booked.</summary>
+    private sealed record Booking(TableActor Table, Reservation Reservation, long BookedAt);
+
     /// <summary>A join back by a table's own id: accepted for a player whose seat is in memory, and otherwise the socket is closed.</summary>
     private async ValueTask<RoomJoin> JoinBackAsync(RoomJoinRequest request, CancellationToken cancellationToken)
     {
@@ -179,9 +382,41 @@ internal sealed class TableRooms(
 
         var player = request.Session.PlayerId;
         var stake = game.Rules.Stakes[number.StakeIndex];
+        var (standing, refusal) = await ReadToSitAsync(player, game, stake, number.Seats, cancellationToken);
+        if (standing is null)
+        {
+            return new RoomJoin.Refused(refusal!);
+        }
+
+        var pool = new PoolKey(game.GameId, stake, number.Seats);
+        var search = new PoolSearch();
+        while (await ReserveInPoolAsync(pool, number.CreateNew, player, kept: null, search, cancellationToken) is { } found)
+        {
+            if (await SeatAsync(request, standing, found.Table, found.Reservation, cancellationToken) is { } join)
+            {
+                return join;
+            }
+
+            // That place has an open row in the database though memory calls it free — a removal still on its way
+            // there, or a row the writer is still looking for. It is free again soon, and not for this join: the next
+            // table (review FC2-1: every join of the pool was matched to that table and read "busy").
+            search.Missed++;
+        }
+
+        return new RoomJoin.Refused(TableWords.Busy);
+    }
+
+    /// <summary>
+    /// Where the player stands, read for a join or a booking into a pool — and what refuses it early, on that read (the
+    /// hold or the buy-in decides money, under its lock: docs/THIET-KE-P6.md §5.6): a seat somebody really holds, or a
+    /// garbage row of this host that could not be ended; table money; a balance below what sitting there takes
+    /// (<see cref="TableEntry.ToSit"/>). Null with the words of the refusal, or the standing with none.
+    /// </summary>
+    private async ValueTask<(PlayerStanding? Standing, string? Refusal)> ReadToSitAsync(long player, ITableGame game, long stake, int seats, CancellationToken cancellationToken)
+    {
         if (await registry.ReadStandingAsync(player, cancellationToken) is not StoreAnswer<PlayerStanding>.Done { Value: var standing })
         {
-            return new RoomJoin.Refused(TableWords.Busy);
+            return (null, TableWords.Busy);
         }
 
         if (standing.Seat is { } row)
@@ -190,78 +425,81 @@ internal sealed class TableRooms(
             {
                 // A seat somebody really holds — here, on another slot, or under another epoch of this one (not this
                 // host's to end) — or a garbage row that could not be ended just now.
-                return new RoomJoin.Refused(TableWords.SeatedElsewhere);
+                return (null, TableWords.SeatedElsewhere);
             }
 
             // The garbage row is ended — at a table of the table stack, with its chips cashed out: what the player stands
             // on is read again, not judged on the stack it had (review rs-vb1, L8).
             if (await registry.ReadStandingAsync(player, cancellationToken) is not StoreAnswer<PlayerStanding>.Done { Value: var after })
             {
-                return new RoomJoin.Refused(TableWords.Busy);
+                return (null, TableWords.Busy);
             }
 
             standing = after;
         }
 
-        // Refused early, on a read: the hold decides money, under its lock (docs/THIET-KE-P6.md §5.6).
         if (standing.TableStack != 0)
         {
             TableLog.StrandedAtJoin(logger, player, standing.TableStack);
-            return new RoomJoin.Refused(TableWords.StrandedStack);
+            return (null, TableWords.StrandedStack);
         }
 
-        var toSit = game.HoldFor(stake, number.Seats);
-        if (standing.Balances.Gold < toSit)
-        {
-            return new RoomJoin.Refused(TableWords.NeedsAtLeast(toSit, stake));
-        }
+        var toSit = game.ToSit(stake, seats);
+        return standing.Balances.Gold < toSit ? (null, TableWords.NeedsAtLeast(toSit, stake)) : (standing, null);
+    }
 
-        var pool = new PoolKey(game.GameId, stake, number.Seats);
-        var asked = new HashSet<long>();
-        var missed = 0;
-        while (missed < MostTablesMissed)
+    /// <summary>
+    /// A place at a table of the pool, reserved for <paramref name="player"/> — for <paramref name="kept"/>, or a join's own
+    /// time when null: a table with a place, or a new one (<see cref="MatchAsync"/>; a new one each time for "create"),
+    /// each asked once. A table found closed under the search counts against <see cref="MostTablesMissed"/>; one whose
+    /// places the joins that came with this one took does not — the next table, or a new one, never "busy" for that. (Each
+    /// table is asked once by a search; every taken place is somebody seated: a herd runs out of joins, not of tables.)
+    /// Null: no place now — busy.
+    /// </summary>
+    private async ValueTask<(TableActor Table, Reservation Reservation)?> ReserveInPoolAsync(
+        PoolKey pool, bool createNew, long player, TimeSpan? kept, PoolSearch search, CancellationToken cancellationToken)
+    {
+        while (search.Missed < MostTablesMissed)
         {
-            var table = number.CreateNew ? await NewTableAsync(pool, cancellationToken) : await MatchAsync(pool, asked, cancellationToken);
+            var table = createNew ? await NewTableAsync(pool, cancellationToken) : await MatchAsync(pool, search.Asked, cancellationToken);
             if (table is null)
             {
-                return new RoomJoin.Refused(TableWords.Busy);
+                return null;
             }
 
-            asked.Add(table.TableId);
+            search.Asked.Add(table.TableId);
             var reserve = new TableAsk<Reservation>();
-            var delivery = table.TryPost(new Reserve(player, reserve));
+            var delivery = table.TryPost(new Reserve(player, reserve, kept));
             if (delivery == Delivery.Closed)
             {
-                missed++;
+                search.Missed++;
                 continue;
             }
 
             if (delivery == Delivery.Full || await reserve.WithinAsync(policy.AskPatience, time, cancellationToken) is not { GaveUp: false } answer)
             {
                 // The table is waiting for its hold or its settlement: the one who wants to sit waits, never the round.
-                return new RoomJoin.Refused(TableWords.Busy);
+                return null;
             }
 
-            if (answer.Answer is not { } reservation)
+            if (answer.Answer is { } reservation)
             {
-                // No place there any more: the joins that came with this one took it — a herd re-tapping together after a
-                // restart or a colour switch. No limit: the next table, or a new one, never "busy" for that. (Each table is
-                // asked once by a join; every taken place is somebody seated: a herd runs out of joins, not of tables.)
-                continue;
+                return (table, reservation);
             }
 
-            if (await SeatAsync(request, standing, table, reservation, cancellationToken) is { } join)
-            {
-                return join;
-            }
-
-            // That place has an open row in the database though memory calls it free — a removal still on its way
-            // there, or a row the writer is still looking for. It is free again soon, and not for this join: the next
-            // table (review FC2-1: every join of the pool was matched to that table and read "busy").
-            missed++;
+            // No place there any more: the joins that came with this one took it — a herd re-tapping together after a
+            // restart or a colour switch.
         }
 
-        return new RoomJoin.Refused(TableWords.Busy);
+        return null;
+    }
+
+    /// <summary>What one search of a pool has asked: the tables, and how many it found closed — or whose place the database held.</summary>
+    private sealed class PoolSearch
+    {
+        public HashSet<long> Asked { get; } = [];
+
+        public int Missed { get; set; }
     }
 
     /// <summary>

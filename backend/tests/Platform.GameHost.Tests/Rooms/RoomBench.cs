@@ -27,7 +27,8 @@ internal sealed class TableBench : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly BenchMeters _meters = new();
 
-    public TableBench(StagedClock clock)
+    /// <param name="games">The games of the bench's tables: the two toy games, unless a test brings its own.</param>
+    public TableBench(StagedClock clock, IReadOnlyList<ITableGame>? games = null)
     {
         Clock = clock;
         Store = new FakeTableStore(clock);
@@ -41,7 +42,7 @@ internal sealed class TableBench : IAsyncDisposable
         {
             ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
         };
-        Directory = new TableDirectory(TableWorld.Host, [new LowCardPays(), new TakeTurns()], services);
+        Directory = new TableDirectory(TableWorld.Host, games ?? [new LowCardPays(), new TakeTurns()], services);
         Rooms = new TableRooms(Directory, Book, Writes, ReadySlots.Contains, clock, TablePolicy.Default, Metrics, Log);
         _ = tableClock.RunAsync(_stop.Token);
         _ = Ids.RunAsync(_stop.Token);
@@ -315,6 +316,10 @@ internal sealed class ScriptedRooms : ITableRooms
 
     public ConcurrentQueue<RoomLeaveRequest> Leaves { get; } = new();
 
+    public ConcurrentQueue<RoomBookRequest> Bookings { get; } = new();
+
+    public ConcurrentQueue<(long PlayerId, long RoomId)> Unbooked { get; } = new();
+
     public ConcurrentQueue<(RoomBinding Binding, long Command, JsonObject Body)> Told { get; } = new();
 
     public ConcurrentQueue<RoomBinding> DetachedBindings { get; } = new();
@@ -328,6 +333,10 @@ internal sealed class ScriptedRooms : ITableRooms
     public Func<RoomJoinRequest, CancellationToken, ValueTask<RoomJoin>>? OnJoin { get; set; }
 
     public Func<RoomLeaveRequest, CancellationToken, ValueTask<RoomLeave>> OnLeave { get; set; } = (_, _) => ValueTask.FromResult(RoomLeave.Left);
+
+    /// <summary>What a booking is answered; by default it is refused, as by a host whose tables do not buy in.</summary>
+    public Func<RoomBookRequest, CancellationToken, ValueTask<RoomBooking>> OnBook { get; set; } =
+        (_, _) => ValueTask.FromResult<RoomBooking>(new RoomBooking.Refused(TableWords.TableGone));
 
     public Func<PlayerStanding, TableLastRoom?> OnLastRoom { get; set; } = _ => null;
 
@@ -362,6 +371,14 @@ internal sealed class ScriptedRooms : ITableRooms
         Leaves.Enqueue(request);
         return OnLeave(request, cancellationToken);
     }
+
+    public ValueTask<RoomBooking> BookAsync(RoomBookRequest request, CancellationToken cancellationToken)
+    {
+        Bookings.Enqueue(request);
+        return OnBook(request, cancellationToken);
+    }
+
+    public void Unbook(long playerId, long roomId) => Unbooked.Enqueue((playerId, roomId));
 
     public void Command(RoomBinding binding, long command, JsonObject body) => Told.Enqueue((binding, command, body));
 

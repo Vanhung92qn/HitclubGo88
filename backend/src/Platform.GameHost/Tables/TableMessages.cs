@@ -60,7 +60,8 @@ internal sealed record CloseRequested : InternalMessage;
 internal sealed record Reservation(long Id, int Seat);
 
 /// <summary>A join asks for a place. Answered at once, without waiting for anything: a reservation, or none (no room, closing).</summary>
-internal sealed record Reserve(long ForPlayer, TableAsk<Reservation> Reply) : PlayerMessage(ForPlayer)
+/// <param name="Kept">How long the place is kept: a join's own time (<see cref="TablePolicy.Reservation"/>) when null; a booking's (cmd 315) otherwise.</param>
+internal sealed record Reserve(long ForPlayer, TableAsk<Reservation> Reply, TimeSpan? Kept = null) : PlayerMessage(ForPlayer)
 {
     public override void Decline() => Reply.Decline();
 }

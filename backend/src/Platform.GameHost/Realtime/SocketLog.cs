@@ -107,6 +107,9 @@ internal static partial class SocketLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "The lobby could not read the pools of game {GameId} ({Failure}): its table list shows the counts it read last")]
     public static partial void PoolsUnread(ILogger logger, int gameId, string failure);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The lobby could not read the open tables of game {GameId} ({Failure}): its table list shows the tables it read last")]
+    public static partial void TablesUnread(ILogger logger, int gameId, string failure);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "LogIn held: the table server's slot {Slot} of this socket's path is not swept yet")]
     public static partial void LogInHeld(ILogger logger, int slot);
 

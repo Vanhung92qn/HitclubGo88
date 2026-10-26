@@ -10,7 +10,7 @@
 -- reconciliation and history ever meets a transaction of this model.
 --
 -- Live: columns with a constant default or none (no rewrite) and their checks added NOT VALID on the round tables — enforced
--- from now on, the rows already there validated by V051 in a transaction of its own, which reads them without stopping
+-- from now on, the rows already there validated by V059 in a transaction of its own, which reads them without stopping
 -- their writers (docs/VAN-HANH.md, "Migration trên bảng lớn"; review rs-vb1, M1) —, a new small table, transaction kinds,
 -- grants, trigger functions and three report functions replaced (CREATE OR REPLACE keeps owners and grants).
 
@@ -183,12 +183,13 @@ $$;
 -- The deal's intent (T2) and the buy-ins (T1)
 -- ---------------------------------------------------------------------------------------------------
 
--- A model-2 deal posts nothing, so the ledger keeps no intent for its round id: its answer keeps the SHA-256 of what the
--- deal stated. The same id asked again with the same intent is a replay; with another, a conflict — never a second round.
+-- A model-2 deal posts nothing, so the ledger keeps no intent for its round id: its answer — applied or refused — keeps the
+-- SHA-256 of what the deal stated. The same id asked again with the same intent is a replay (or its refusal again); with
+-- another, a conflict — never a second round, nor another deal's refusal.
 ALTER TABLE game.card_hold_answer
     ADD COLUMN intent bytea;
 ALTER TABLE game.card_hold_answer
-    ADD CONSTRAINT ck_card_hold_answer_intent CHECK (intent IS NULL OR (applied AND length(intent) = 32)) NOT VALID;
+    ADD CONSTRAINT ck_card_hold_answer_intent CHECK (intent IS NULL OR length(intent) = 32) NOT VALID;
 
 -- What became of buy-in n of a sitting — said once, for good, as the answer of a round id (card_hold_answer):
 --   applied  the buy-in's ledger transaction committed (written in that transaction, claimed before any of its checks);

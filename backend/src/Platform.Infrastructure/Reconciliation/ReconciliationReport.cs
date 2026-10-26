@@ -76,8 +76,10 @@ public enum ReconciliationCheck
     GameHasItsSwitch,
 
     /// <summary>
-    /// Every table stack holds exactly the holds of its player's card rounds that are playing or quarantined — both ways
-    /// (docs/THIET-KE-P6.md §5.17, TableStackMatchesLiveHold). The subject is the player.
+    /// Every table stack of the hold-per-round model holds exactly the holds of its player's card rounds of that model that
+    /// are playing or quarantined — both ways (docs/THIET-KE-P6.md §5.17, TableStackMatchesLiveHold; docs/THIET-KE-VI-BAN.md
+    /// §9 R4: a stack whose player last sat at a table of the table stack is <see cref="CardStackIsExplained"/>'s). The
+    /// subject is the player.
     /// </summary>
     CardTableStackHoldsItsLiveHolds,
 
@@ -85,22 +87,28 @@ public enum ReconciliationCheck
     /// Every ledger transaction of a card round posted, account by account, what the round's rows say: the hold each
     /// seat's main −hold and its own stack +hold; the settlement each seat's stack −hold, main +(hold + net), and the rake
     /// on the pending account the round's id names; the void each seat's stack −hold and main +hold (§5.17,
-    /// CardRoundHoldsEachSeat and CardRoundPaysEachSeat).
+    /// CardRoundHoldsEachSeat and CardRoundPaysEachSeat). A round of the table stack: its settlement each seat's stack
+    /// ±net, and the rake on its pending account (docs/THIET-KE-VI-BAN.md §9 R2).
     /// </summary>
     CardRoundPostsWhatItsRowsSay,
 
     /// <summary>
     /// A card round's rows add up: its seats are those dealt, each holding its hold; settled, every seat has its result,
     /// nets and rake sum to zero, the rake is its seats' rake and within the bounds of its base, and each seat's balance
-    /// after is where its main account's entry left it (§5.17, CardRoundPaysEachSeat).
+    /// after is where its main account's entry left it (§5.17, CardRoundPaysEachSeat). A round of the table stack: each seat
+    /// holds its chips at the deal, and its chips after are those and its net, where its stack's entry left them (R2).
     /// </summary>
     CardRoundRowsAddUp,
 
-    /// <summary>A card round has one hold, and one settlement or one void as its status says, and nothing else; no transaction refers to a round that does not exist.</summary>
+    /// <summary>
+    /// A card round has one hold, and one settlement or one void as its status says, and nothing else — one of the table
+    /// stack, one settlement when it is settled and moved a chip, and nothing else (R2); no transaction refers to a round
+    /// that does not exist.
+    /// </summary>
     CardRoundHasExactlyItsTransactions,
 
     /// <summary>
-    /// The pending card rake accounts are credited only by card rounds' settlements and debited only by collections into
+    /// The pending card rake accounts are credited only by card rounds' settlements (of either money model) and debited only by collections into
     /// house_rake; and every coin the settled rounds took is pending or collected (§5.17, CardRoundRakeIsBooked). The
     /// last is a total: its subject is null.
     /// </summary>
@@ -227,6 +235,35 @@ public enum ReconciliationCheck
     /// the safes: a "safe move" between two main accounts, or one that names another player. The subject is the transaction.
     /// </summary>
     SafeTransferIsItsPlayersOwn,
+
+    /// <summary>
+    /// R1 (docs/THIET-KE-VI-BAN.md §9): a table stack of the table-stack model is explained (B1) — its player's last sitting
+    /// open, the stack is exactly what that sitting bought and won; ended, a stack above 0 is held by a round playing or
+    /// quarantined, or that sitting (or the player's last round of the model) ended less than
+    /// <see cref="LedgerReconciler.CardStackStrandedAfter"/> ago. Otherwise its chips are stranded. The subject is the player.
+    /// </summary>
+    CardStackIsExplained,
+
+    /// <summary>
+    /// R3 (docs/THIET-KE-VI-BAN.md §9): an ended sitting at a table of the table stack, none of whose rounds still plays,
+    /// paid back what it bought and what its settled rounds gave it, to the coin — or, with no cash-out, had nothing to
+    /// pay back once <see cref="LedgerReconciler.CardStackStrandedAfter"/> has passed. The subject is the sitting (its seat row).
+    /// </summary>
+    CardSittingPaysBackItsChips,
+
+    /// <summary>
+    /// Only the card tables move a table stack: a round of the hold model (its hold, settlement or void), a settlement
+    /// between the stacks, a sitting's buy-in or cash-out — no other transaction has an entry on one (review round 2, M1).
+    /// The subject is the ledger transaction.
+    /// </summary>
+    CardStackMovesOnlyAtTheTables,
+
+    /// <summary>
+    /// Every transaction referenced as a sitting is its buy-in or its cash-out, of two entries between the sitting's own
+    /// player's main account and table stack, in the direction its kind says (review round 2, M1). The subject is the
+    /// ledger transaction.
+    /// </summary>
+    CardSittingMovesItsPlayersOwnChips,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

@@ -6,6 +6,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.Realtime;
 
@@ -233,10 +234,11 @@ internal sealed class ZoneCommands
     }
 
     /// <remarks>
-    /// With card tables (docs/THIET-KE-P6.md §5.8): the table list counts the pools; a tile (313) and a new table (308)
-    /// are <see cref="QueueClass.Ordered"/> with their player's own budget and ALWAYS answered — over it too; the
-    /// invitation list (303) is answered, always empty. Quick play (307) has no button in Tiến Lên and is answered as
-    /// before.
+    /// With card tables (docs/THIET-KE-P6.md §5.8): the table list counts the pools — or lists the tables of a game that
+    /// buys in; a tile (313) and a new table (308) are <see cref="QueueClass.Ordered"/> with their player's own budget and
+    /// ALWAYS answered — over it too; so is a booking (315), from the same budget; a booking given back (316) is answered
+    /// with nothing; the invitation list (303) is answered, always empty. Quick play (307) has no button in Tiến Lên and is
+    /// answered as before.
     /// <para>With house games (docs/HOP-DONG-PHONG-NHA.md §4): 300, 307 and 308 naming a house game's gid — one of
     /// <paramref name="houseGames"/>, when given — go to that game; how each waits and what it spends stay the lobby's.</para>
     /// </remarks>
@@ -264,7 +266,13 @@ internal sealed class ZoneCommands
             Tile(313, tables),
             .. tables is null
                 ? Array.Empty<ZoneCommand>()
-                : [new ZoneCommand("Simms", "channelPlugin", 303, QueueClass.Ordered, Budget: null, RequiresLogin: false, new NobodyToInviteCommand())],
+                : [
+                    new ZoneCommand("Simms", "channelPlugin", 303, QueueClass.Ordered, Budget: null, RequiresLogin: false, new NobodyToInviteCommand()),
+                    new ZoneCommand(
+                        "Simms", "channelPlugin", TableWire.BookRoom, QueueClass.Ordered, TableTileCommand.Budget, RequiresLogin: true, new BookRoomCommand(tables)),
+                    new ZoneCommand(
+                        "Simms", "channelPlugin", TableWire.CancelBooking, QueueClass.Droppable, LobbyQuery, RequiresLogin: true, new CancelBookingCommand(tables)),
+                ],
         ];
 
     private static ZoneCommand Tile(long command, LobbyTables? tables, HouseRooms? houses = null, IReadOnlySet<long>? houseGames = null) => tables is null

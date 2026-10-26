@@ -46,6 +46,7 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
     /// </param>
     /// <param name="houses">House-banked games the host registers (docs/HOP-DONG-PHONG-NHA.md), each a script of the test's.</param>
     /// <param name="housePaths">The paths of house rooms only the host serves.</param>
+    /// <param name="games">The games of the host's tables — the bench's and the lobby's: the two toy games, unless a test brings its own.</param>
     public RoomHost(
         ScriptedRooms? scripted = null,
         bool tables = true,
@@ -60,7 +61,7 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
         _housePaths = housePaths ?? [];
         _games = games;
         Scripted = scripted;
-        Bench = new TableBench(Clock);
+        Bench = new TableBench(Clock, games);
         Ledger = new RoomLedger(Bench.Store);
     }
 

@@ -45,8 +45,8 @@ internal sealed partial class TableActor
             return;
         }
 
-        var least = checked(rules.LeastStakes * _stake);
-        var most = checked(rules.MostStakes * _stake);
+        var least = rules.LeastBuyIn(_stake);
+        var most = rules.MostBuyIn(_stake);
         var request = new BuyInRequest(_host, TableId, _game.GameId, seat.RowId, seat.Place, seat.PlayerId, seat.BuyIns, amount, least, most);
         var (outcome, _) = await UntilKnownAsync("buy-in", 0, () => _money.BuyInAsync(request, stop), stop);
 

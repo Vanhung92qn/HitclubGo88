@@ -1,4 +1,4 @@
-// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9). SEAM 3 - where the socket gateway meets the tables: bindings, watches, room commands.
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-27, the p6-framework-2 pack (the booking of a table of a game that buys in, cmd 315 and 316: ITableRooms.BookAsync, Unbook). SEAM 3 - where the socket gateway meets the tables: bindings, watches, room commands.
 // The code of backend/src/Platform.GameHost/Tables/Abstractions/RoomGateway.cs without its comments.
 // Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
 // lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
@@ -33,6 +33,12 @@ internal abstract record RoomJoin
     public sealed record Refused(string Words) : RoomJoin;
     public sealed record Close : RoomJoin;
 }
+internal sealed record RoomBookRequest(Session Session, long RoomId);
+internal abstract record RoomBooking
+{
+    public sealed record Booked(TableTicket Ticket, TimeSpan For) : RoomBooking;
+    public sealed record Refused(string Words) : RoomBooking;
+}
 internal sealed record RoomLeaveRequest(Session Session, RoomBinding? Binding, long RoomId);
 internal enum RoomLeave
 {
@@ -55,6 +61,8 @@ internal interface ITableRooms
 {
     ValueTask<TableLastRoom?> LastRoomAsync(PlayerStanding standing, CancellationToken cancellationToken);
     ValueTask<RoomJoin> JoinAsync(RoomJoinRequest request, CancellationToken cancellationToken);
+    ValueTask<RoomBooking> BookAsync(RoomBookRequest request, CancellationToken cancellationToken);
+    void Unbook(long playerId, long roomId);
     ValueTask<RoomLeave> LeaveAsync(RoomLeaveRequest request, CancellationToken cancellationToken);
     void Command(RoomBinding binding, long command, JsonObject body);
     bool IsSeatedAt(long playerId, long tableId);

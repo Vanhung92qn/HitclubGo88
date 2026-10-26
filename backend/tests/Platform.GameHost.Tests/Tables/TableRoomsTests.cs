@@ -1239,6 +1239,166 @@ public sealed class TableRoomsTests
         Assert.DoesNotContain(host.Store.Calls, call => call.What == "void");
     }
 
+    // ---- Booking a table of a game that buys in (cmd 315, 316; docs/THIET-KE-VI-BAN.md §8 K4).
+
+    /// <summary>The low-card game at tables of the table stack, its tables listed one by one as Liêng's: chips from 10 to 100 stakes.</summary>
+    private static LowCardPays BuysIn() =>
+        new(new ToyFaults { RulesAs = rules => rules with { BuyIn = new BuyInRules(LeastStakes: 10, MostStakes: 100), Listing = TableListing.EveryTable } });
+
+    private static long PoolOf(int game, int stakeIndex = 0, int seats = 4) => new PoolNumber(game, stakeIndex, seats, CreateNew: false).Encode();
+
+    private static readonly TimeSpan BookingKept = TablePolicy.Default.Booking + TablePolicy.Default.BookingGrace;
+
+    [Fact]
+    public async Task A_booking_of_a_pool_opens_a_table_keeps_a_place_there_for_the_booking_and_the_join_of_the_tables_own_id_takes_it()
+    {
+        await using var host = await Host.StartAsync(games: [BuysIn()]);
+        host.Store.Fund(1001, 1_000_000);
+
+        var (booking, session) = await host.BookAsync(1001, PoolOf(LowCardPays.Id));
+
+        var booked = Assert.IsType<RoomBooking.Booked>(booking);
+        var table = host.Directory.Find(booked.Ticket.RoomId)!;
+        Assert.Equal(new TableTicket(table.TableId, TableWorld.Host.Slot, LowCardPays.Id, 100, 4, LeastBuyIn: 1_000, MostBuyIn: 10_000), booked.Ticket);
+        Assert.Equal(TablePolicy.Default.Booking, booked.For);
+        await host.QuietAsync();
+        Assert.Equal((1001L, 3), (Assert.Single(table.Glance.Reserved), table.Glance.Free));
+        Assert.False(host.Store.HasOpenSeat(1001));
+
+        // The popup's time and its grace, less a second: the place is still kept, and "VÀO BÀN" takes it.
+        host.Advance(BookingKept - TimeSpan.FromSeconds(1));
+        var joined = Assert.IsType<RoomJoin.Joined>((await host.JoinBackAsync(session, table.TableId)).Join);
+
+        Assert.Equal((table.TableId, 0, 1001L), (joined.Binding.TableId, joined.Binding.Seat, joined.Binding.PlayerId));
+        Assert.True(host.Store.HasOpenSeat(1001));
+        await host.QuietAsync();
+        Assert.Empty(table.Glance.Reserved);
+        Assert.Equal((1, 1), (host.Meter.Sum("tables.bookings", "booked"), host.Meter.Sum("tables.joins", "joined")));
+        await host.AssertBookAgreesWithMemoryAsync();
+    }
+
+    [Fact]
+    public async Task A_booked_place_nobody_takes_is_given_back_when_its_time_runs_out_and_a_join_after_that_is_a_join_back()
+    {
+        await using var host = await Host.StartAsync(games: [BuysIn()]);
+        var owner = await host.JoinAsync(1001);
+        host.Store.Fund(1002, 1_000_000);
+        var (booking, session) = await host.BookAsync(1002, owner.Binding.TableId);
+        Assert.IsType<RoomBooking.Booked>(booking);
+        var table = host.Directory.Find(owner.Binding.TableId)!;
+
+        host.Advance(BookingKept);
+        await host.QuietAsync();
+        Assert.Equal((0, 3), (table.Glance.Reserved.Length, table.Glance.Free));
+
+        // A booking that ran out is no booking (review round 2, L4): the join of the table's own id is a join back — of a
+        // player with no seat there, its socket closed, never refused — and no row is written for it.
+        var late = await host.JoinBackAsync(session, table.TableId);
+
+        Assert.IsType<RoomJoin.Close>(late.Join);
+        Assert.DoesNotContain(host.Store.Calls, call => call.What == "seat" && ((SeatKey)call.Request!).PlayerId == 1002);
+        await host.AssertBookAgreesWithMemoryAsync();
+    }
+
+    [Fact]
+    public async Task The_join_of_a_booked_table_passes_the_entry_gate_again_on_a_fresh_read_and_a_refusal_gives_the_place_back()
+    {
+        await using var host = await Host.StartAsync(games: [BuysIn()]);
+        var owner = await host.JoinAsync(1001);
+        host.Store.Fund(1002, 1_000_000);
+        var (booking, session) = await host.BookAsync(1002, owner.Binding.TableId);
+        Assert.IsType<RoomBooking.Booked>(booking);
+
+        // Table money came after the booking (a seat elsewhere that ended under a round): the join is refused with its words
+        // — the page is at the table list — and the place is free again (review round 2, L3).
+        host.Store.Fund(1002, 1_000_000, stack: 500);
+        var joining = await host.JoinBackAsync(session, owner.Binding.TableId);
+
+        Assert.Equal(TableWords.StrandedStack, Assert.IsType<RoomJoin.Refused>(joining.Join).Words);
+        Assert.False(host.Store.HasOpenSeat(1002));
+        await host.QuietAsync();
+        Assert.Equal((0, 3), (host.Directory.Find(owner.Binding.TableId)!.Glance.Reserved.Length, host.Directory.Find(owner.Binding.TableId)!.Glance.Free));
+    }
+
+    [Fact]
+    public async Task A_booking_given_back_frees_its_place_at_once_and_a_table_with_no_place_left_reads_its_words()
+    {
+        await using var host = await Host.StartAsync(games: [BuysIn()]);
+        var owner = Assert.IsType<RoomJoin.Joined>((await host.TryJoinAsync(1001, seats: 2)).Join);
+        var tableId = owner.Binding.TableId;
+        host.Store.Fund(1002, 1_000_000);
+        host.Store.Fund(1003, 1_000_000);
+
+        Assert.IsType<RoomBooking.Booked>((await host.BookAsync(1002, tableId)).Booking);
+        Assert.Equal(TableWords.TableFull, Assert.IsType<RoomBooking.Refused>((await host.BookAsync(1003, tableId)).Booking).Words);
+
+        // 316 of a table the player booked nothing at is nothing; of the one it booked, the place is free again.
+        host.Rooms.Unbook(1002, tableId + 1);
+        Assert.Equal(TableWords.TableFull, Assert.IsType<RoomBooking.Refused>((await host.BookAsync(1003, tableId)).Booking).Words);
+        host.Rooms.Unbook(1002, tableId);
+        Assert.IsType<RoomBooking.Booked>((await host.BookAsync(1003, tableId)).Booking);
+        Assert.Equal((2, 2), (host.Meter.Sum("tables.bookings", "booked"), host.Meter.Sum("tables.bookings", "refused")));
+    }
+
+    [Fact]
+    public async Task A_booking_is_refused_with_its_words_for_a_table_that_is_not_here_a_game_that_does_not_buy_in_and_on_where_its_player_stands()
+    {
+        await using var host = await Host.StartAsync(games: [BuysIn(), new TakeTurns()]);
+        var other = Assert.IsType<RoomJoin.Joined>((await host.TryJoinAsync(1001, game: TakeTurns.Id)).Join);
+        var owner = await host.JoinAsync(1002);
+        host.Store.Fund(1003, 1_000_000);
+        host.Store.Fund(1004, 999);
+        host.Store.Fund(1005, 1_000_000, stack: 500);
+
+        async Task<string> WordsAsync(long playerId, long roomId) =>
+            Assert.IsType<RoomBooking.Refused>((await host.BookAsync(playerId, roomId)).Booking).Words;
+
+        Assert.Equal(TableWords.TableGone, await WordsAsync(1003, 47_000));
+        Assert.Equal(TableWords.TableGone, await WordsAsync(1003, other.Binding.TableId));
+        Assert.Equal(TableWords.StakeNotOpen, await WordsAsync(1003, PoolOf(TakeTurns.Id)));
+        Assert.Equal(TableWords.StakeNotOpen, await WordsAsync(1003, PoolOf(LowCardPays.Id, seats: 3)));
+        Assert.Equal(TableWords.NeedsAtLeast(1_000, 100), await WordsAsync(1004, owner.Binding.TableId));
+        Assert.Equal(TableWords.StrandedStack, await WordsAsync(1005, PoolOf(LowCardPays.Id)));
+        Assert.Equal(TableWords.SeatedElsewhere, await WordsAsync(1001, owner.Binding.TableId));
+        await host.QuietAsync();
+        Assert.Equal(3, host.Directory.Find(owner.Binding.TableId)!.Glance.Free);
+    }
+
+    [Fact]
+    public async Task A_players_new_booking_gives_its_earlier_place_back()
+    {
+        await using var host = await Host.StartAsync(games: [BuysIn()]);
+        var first = Assert.IsType<RoomJoin.Joined>((await host.TryJoinAsync(1001, seats: 2)).Join);
+        var second = Assert.IsType<RoomJoin.Joined>((await host.TryJoinAsync(1002, stakeIndex: 1, seats: 2)).Join);
+        host.Store.Fund(1003, 1_000_000);
+
+        Assert.IsType<RoomBooking.Booked>((await host.BookAsync(1003, first.Binding.TableId)).Booking);
+        Assert.IsType<RoomBooking.Booked>((await host.BookAsync(1003, second.Binding.TableId)).Booking);
+
+        await host.QuietAsync();
+        Assert.Equal(
+            (1, 0, 0, 1003L),
+            (host.Directory.Find(first.Binding.TableId)!.Glance.Free, host.Directory.Find(first.Binding.TableId)!.Glance.Reserved.Length,
+                host.Directory.Find(second.Binding.TableId)!.Glance.Free, Assert.Single(host.Directory.Find(second.Binding.TableId)!.Glance.Reserved)));
+    }
+
+    [Fact]
+    public async Task A_booking_of_the_players_own_table_keeps_nothing_and_its_join_is_a_join_back()
+    {
+        await using var host = await Host.StartAsync(games: [BuysIn()]);
+        var owner = await host.JoinAsync(1001);
+
+        var (booking, session) = await host.BookAsync(1001, owner.Binding.TableId);
+
+        Assert.Equal(owner.Binding.TableId, Assert.IsType<RoomBooking.Booked>(booking).Ticket.RoomId);
+        await host.QuietAsync();
+        Assert.Empty(host.Directory.Find(owner.Binding.TableId)!.Glance.Reserved);
+        var back = Assert.IsType<RoomJoin.Joined>((await host.JoinBackAsync(session, owner.Binding.TableId)).Join);
+        Assert.Equal((owner.Binding.Seat, 1001L), (back.Binding.Seat, back.Binding.PlayerId));
+        Assert.NotSame(owner.Binding, back.Binding);
+        Assert.Single(host.Store.OpenRows);
+    }
+
     /// <summary>One host's tables with their loops running: the directory, the rooms, the clock, the pool of round ids — over the fake store and a clock the test moves.</summary>
     private sealed class Host : IAsyncDisposable
     {
@@ -1246,7 +1406,7 @@ public sealed class TableRoomsTests
         private readonly TableWorldParts _parts = new();
         private long _lastLogin = 100;
 
-        private Host(int mostTables, bool realWriter)
+        private Host(int mostTables, bool realWriter, IReadOnlyList<ITableGame>? games)
         {
             Store = new FakeTableStore(Time);
             var clock = new TableClock(Time);
@@ -1261,7 +1421,7 @@ public sealed class TableRoomsTests
             {
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Directory = new TableDirectory(TableWorld.Host, [new LowCardPays(), new TakeTurns()], services, mostTables);
+            Directory = new TableDirectory(TableWorld.Host, games ?? [new LowCardPays(), new TakeTurns()], services, mostTables);
             Rooms = new TableRooms(Directory, Store, writes, slot => ReadySlots.Contains(slot), Time, TablePolicy.Default, Metrics, Log);
             _ = clock.RunAsync(_stop.Token);
             _ = ids.RunAsync(_stop.Token);
@@ -1313,9 +1473,11 @@ public sealed class TableRoomsTests
         }
 
         /// <param name="realWriter">True: the tables and the rooms hand their work to the real <see cref="RegistryWriter"/>.</param>
-        public static async Task<Host> StartAsync(int mostTables = TableDirectory.DefaultMostTables, int game = LowCardPays.Id, bool realWriter = false)
+        /// <param name="games">The games of the host's tables: the two toy games, unless a test brings its own.</param>
+        public static async Task<Host> StartAsync(
+            int mostTables = TableDirectory.DefaultMostTables, int game = LowCardPays.Id, bool realWriter = false, IReadOnlyList<ITableGame>? games = null)
         {
-            var host = new Host(mostTables, realWriter);
+            var host = new Host(mostTables, realWriter, games);
             await StagedClock.InRealTimeAsync(() => host.Ids.Left >= RoundIdPool.Block, () => "The pool of round ids was never filled.");
             Assert.NotNull(host.Directory.Game(game));
             return host;
@@ -1342,6 +1504,13 @@ public sealed class TableRoomsTests
             var joining = await TryJoinAsync(playerId, game: game, createNew: createNew);
             var joined = Assert.IsType<RoomJoin.Joined>(joining.Join);
             return new Joined(joining.Session, joined.Binding, joining.Watch, joined.Commands);
+        }
+
+        /// <summary>A BOOK_ROOM (cmd 315) of a table's own id or of a pool number, as the zone's handler passes it on — of a new session of the player.</summary>
+        public async Task<(RoomBooking Booking, Session Session)> BookAsync(long playerId, long roomId)
+        {
+            var session = new Session(playerId, ++_lastLogin, "user" + playerId, "player" + playerId);
+            return (await Rooms.BookAsync(new RoomBookRequest(session, roomId), Ct), session);
         }
 
         /// <summary>A JoinRoom that names a table's own id.</summary>

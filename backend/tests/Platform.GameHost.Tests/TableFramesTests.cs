@@ -331,6 +331,58 @@ public sealed class TableFramesTests
             + "A2-72-69-85-A3-72-69-64-CD-BC-53-A3-73-69-64-01-A3-67-69-64-01-A1-62-CD-13-88-A2-4D-75-02",  // "ri":{"rid":48211,"sid":1,"gid":1,"b":5000,"Mu":2}
             TableFrames.TableFound(TableWire.CreateTable, new TableTicket(RoomId: 48_211, ServerId: 1, GameId: 1, Stake: 5_000, Seats: 2)));
         Assert.Throws<ArgumentOutOfRangeException>(() => TableFrames.TableFound(TableWire.TableList, new TableTicket(1, 1, 1, 1, 2)));
+
+        // A game that buys in (Liêng): ri carries the least and the most a sitting buys — its page books the room with
+        // min(MMBI, its balance) before it joins (TableViewController.ts:425-433).
+        FrameAssert.Golden(
+            """[5,{"cmd":313,"ri":{"rid":2000001002,"sid":2,"gid":5,"b":1000,"Mu":5,"mMBI":10000,"MMBI":100000}}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "82-"  // map of 2
+            + "A3-63-6D-64-CD-01-39-"  // "cmd":313
+            + "A2-72-69-87-A3-72-69-64-CE-77-35-97-EA-A3-73-69-64-02-A3-67-69-64-05-A1-62-CD-03-E8-A2-4D-75-05-A4-6D-4D-42-49-CD-27-10-A4-4D-4D-42-49-CE-00-01-86-A0",  // "ri":{"rid":2000001002,"sid":2,"gid":5,"b":1000,"Mu":5,"mMBI":10000,"MMBI":100000}
+            TableFrames.TableFound(TableWire.QuickPlayWithBet, new TableTicket(RoomId: 2_000_001_002, ServerId: 2, GameId: 5, Stake: 1_000, Seats: 5, LeastBuyIn: 10_000, MostBuyIn: 100_000)));
+    }
+
+    [Fact]
+    public void A_booking_names_the_tables_own_id_its_time_in_milliseconds_and_the_least_and_the_most_a_sitting_buys()
+    {
+        // 315 (TableViewController.ts:446-460): showBookRoom(tfb / 1000, rid, sid, mMBI, MMBI, b, hpwd) — rid the table's
+        // OWN id, which "VÀO BÀN" joins (AloneBookRoomView.ts:96-160).
+        FrameAssert.Golden(
+            """[5,{"cmd":315,"tfb":15000,"rid":48211,"b":1000,"MMBI":100000,"mMBI":10000,"sid":2,"hpwd":false}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "88-"  // map of 8
+            + "A3-63-6D-64-CD-01-3B-"  // "cmd":315
+            + "A3-74-66-62-CD-3A-98-"  // "tfb":15000
+            + "A3-72-69-64-CD-BC-53-"  // "rid":48211
+            + "A1-62-CD-03-E8-"  // "b":1000
+            + "A4-4D-4D-42-49-CE-00-01-86-A0-"  // "MMBI":100000
+            + "A4-6D-4D-42-49-CD-27-10-"  // "mMBI":10000
+            + "A3-73-69-64-02-"  // "sid":2
+            + "A4-68-70-77-64-C2",  // "hpwd":false
+            TableFrames.Booked(new TableTicket(RoomId: 48_211, ServerId: 2, GameId: 5, Stake: 1_000, Seats: 5, LeastBuyIn: 10_000, MostBuyIn: 100_000), TimeSpan.FromSeconds(15)));
+
+        // A pool's number is never what a booking names, and a game that does not buy in is never booked.
+        Assert.Throws<ArgumentOutOfRangeException>(() => TableFrames.Booked(new TableTicket(TableWire.FirstPoolNumber, 2, 5, 1_000, 5, 10_000, 100_000), TimeSpan.FromSeconds(15)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TableFrames.Booked(new TableTicket(48_211, 2, 1, 1_000, 4), TimeSpan.FromSeconds(15)));
+    }
+
+    [Fact]
+    public void A_buy_in_tells_the_seats_chips_after_it_never_the_amount_bought()
+    {
+        // 699 to the table (docs/HOP-DONG-LIENG.md §6): m the seat's chips AFTER the buy-in, absolute (_money = m, BBG:742-747).
+        FrameAssert.Golden(
+            """[5,{"cmd":699,"uid":"1002","m":20000}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "83-"  // map of 3
+            + "A3-63-6D-64-CD-02-BB-"  // "cmd":699
+            + "A3-75-69-64-A4-31-30-30-32-"  // "uid":"1002"
+            + "A1-6D-CD-4E-20",  // "m":20000
+            TableFrames.BoughtIn(1002, 20_000));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TableFrames.BoughtIn(1002, -1));
     }
 
     [Fact]
@@ -387,5 +439,21 @@ public sealed class TableFramesTests
             + "A2-72-73-91-"  // "rs": array of 1
             + "8C-A3-69-6E-63-00-A3-67-69-64-01-A3-72-69-64-CE-77-35-97-EA-A1-62-CD-03-E8-A3-73-69-64-02-A2-4D-75-04-A2-75-43-06-A2-6D-4D-CE-00-01-86-A0-A4-6D-4D-42-49-00-A4-4D-4D-42-49-00-A4-68-70-77-64-C2-A2-68-67-C2",  // {"inc":0,"gid":1,"rid":2000001002,"b":1000,"sid":2,"Mu":4,"uC":6,"mM":100000,"mMBI":0,"MMBI":...
             ServerFrames.TableList([new TableRow(Inc: 0, GameId: 1, RoomId: 2_000_001_002, Bet: 1_000, ServerId: 2, MaxUsers: 4, UserCount: 6, MinMoney: 100_000, MinBuyIn: 0, MaxBuyIn: 0, HasPassword: false, IsBigTable: false, ChanModes: null)]));
+    }
+
+    [Fact]
+    public void A_table_of_the_table_list_of_a_game_that_buys_in_is_a_row_with_its_own_id_and_what_a_sitting_buys_there()
+    {
+        // 300 for Liêng (docs/HOP-DONG-LIENG.md §2.2): a row a TABLE, rid its own id, sid its table server; mMBI / MMBI the
+        // slider's ends, above 0 (TableItemView.ts:121 shows "mMBI/MMBI"), mM the least.
+        FrameAssert.Golden(
+            """[5,{"cmd":300,"rs":[{"inc":0,"gid":5,"rid":48211,"b":1000,"sid":2,"Mu":5,"uC":3,"mM":10000,"mMBI":10000,"MMBI":100000,"hpwd":false,"hg":false}]}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "82-"  // map of 2
+            + "A3-63-6D-64-CD-01-2C-"  // "cmd":300
+            + "A2-72-73-91-"  // "rs": array of 1
+            + "8C-A3-69-6E-63-00-A3-67-69-64-05-A3-72-69-64-CD-BC-53-A1-62-CD-03-E8-A3-73-69-64-02-A2-4D-75-05-A2-75-43-03-A2-6D-4D-CD-27-10-A4-6D-4D-42-49-CD-27-10-A4-4D-4D-42-49-CE-00-01-86-A0-A4-68-70-77-64-C2-A2-68-67-C2",  // {"inc":0,"gid":5,"rid":48211,"b":1000,"sid":2,"Mu":5,"uC":3,"mM":10000,"mMBI":10000,"MMBI":100000,"hpwd":false,"hg":false}
+            ServerFrames.TableList([new TableRow(Inc: 0, GameId: 5, RoomId: 48_211, Bet: 1_000, ServerId: 2, MaxUsers: 5, UserCount: 3, MinMoney: 10_000, MinBuyIn: 10_000, MaxBuyIn: 100_000, HasPassword: false, IsBigTable: false, ChanModes: null)]));
     }
 }

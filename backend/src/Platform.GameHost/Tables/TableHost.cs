@@ -691,6 +691,27 @@ internal sealed class TableHostRooms(TableHost host) : ITableRooms
             ? await serving.Rooms.JoinAsync(request, cancellationToken)
             : new RoomJoin.Refused(TableWords.Busy);
 
+    /// <summary>A booking, as a join: of a pool only while the slot serves; of a table's own id whenever this host holds tables.</summary>
+    public ValueTask<RoomBooking> BookAsync(RoomBookRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var pool = request.RoomId >= TableWire.FirstPoolNumber;
+        if (host.Serving is { } serving && (!pool || host.TakesNewSeats))
+        {
+            return serving.Rooms.BookAsync(request, cancellationToken);
+        }
+
+        return pool ? BookIfServingNowAsync(request, cancellationToken) : ValueTask.FromResult<RoomBooking>(new RoomBooking.Refused(TableWords.TableGone));
+    }
+
+    /// <summary>A booking of a pool that came before this host heard of a switch: the slot is asked now, and "busy" only if it does not serve.</summary>
+    private async ValueTask<RoomBooking> BookIfServingNowAsync(RoomBookRequest request, CancellationToken cancellationToken) =>
+        await host.TakesNewSeatsNowAsync(cancellationToken) && host.Serving is { } serving
+            ? await serving.Rooms.BookAsync(request, cancellationToken)
+            : new RoomBooking.Refused(TableWords.Busy);
+
+    public void Unbook(long playerId, long roomId) => host.Serving?.Rooms.Unbook(playerId, roomId);
+
     public ValueTask<RoomLeave> LeaveAsync(RoomLeaveRequest request, CancellationToken cancellationToken) =>
         host.Serving is { } serving ? serving.Rooms.LeaveAsync(request, cancellationToken) : ValueTask.FromResult(RoomLeave.Left);
 

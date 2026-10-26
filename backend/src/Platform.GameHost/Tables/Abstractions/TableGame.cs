@@ -8,7 +8,8 @@ namespace Platform.GameHost.Tables;
 // decision — its point 8: a finished round says its rake's base; REVISION 3 of 2026-10-26, the p6-framework pack: the
 // game's table snapshot, the second start policy, the table list, the narration to the seats not dealt in; REVISION 4
 // of 2026-10-27, the p6-framework-2 pack: the table stack — TableRules.BuyIn, the chips a seat brings to a round and
-// keeps after it (DealRequest.Chips, SeatPayout) — and the machine's moves for several seats in one step): everything a GAME
+// keeps after it (DealRequest.Chips, SeatPayout), the table list of a game that lists its tables one by one
+// (TableListing.EveryTable) — and the machine's moves for several seats in one step): everything a GAME
 // implements. Nothing here knows a card, a turn or a trick, and nothing a game implements knows a socket, the ledger or
 // the database: the frame owns seats, the table's owner, readiness, the start, the hold, the clocks, bindings, resumes,
 // leaving, the settlement and the lobby; a game brings its deal, its own room commands, its frames, its snapshot of a
@@ -138,6 +139,14 @@ internal enum TableListing
     /// every stake and size the game serves, nobody seated in it included.
     /// </summary>
     EveryStake = 2,
+
+    /// <summary>
+    /// The client of a game that buys in lists TABLES (Liêng: TableListView.ts:321-353) — a row a table, its own id as
+    /// <c>rid</c>, booked (cmd 315) before it is joined — and adds a "create a table" row of its own for every stake a row
+    /// names: a row is sent for every open table, and for every stake and size the game serves that has none, its pool's
+    /// number (the booking finds or opens a table of it). Only for a game whose <see cref="TableRules.BuyIn"/> is set.
+    /// </summary>
+    EveryTable = 3,
 }
 
 /// <summary>A seat dealt in, and the player in it — who stays in it until the round has ended.</summary>

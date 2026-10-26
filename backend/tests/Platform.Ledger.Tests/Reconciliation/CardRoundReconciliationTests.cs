@@ -75,7 +75,11 @@ public sealed class CardRoundReconciliationTests(PostgresFixture fixture)
         var played = await PlayAsync(db);
         await played.World.StrandAsync(played.Ann, 5);
 
-        await AssertBrokenAsync(db, (ReconciliationCheck.CardTableStackHoldsItsLiveHolds, played.Ann.Id));
+        // And the transfer that put it there is no card table's: only the tables move a table stack.
+        await AssertBrokenAsync(
+            db,
+            (ReconciliationCheck.CardTableStackHoldsItsLiveHolds, played.Ann.Id),
+            (ReconciliationCheck.CardStackMovesOnlyAtTheTables, await StrandedByAsync(db)));
     }
 
     /// <summary>The other way: a stack drained below the hold of the round its player plays — the hold is no longer there to return.</summary>
@@ -86,7 +90,10 @@ public sealed class CardRoundReconciliationTests(PostgresFixture fixture)
         var played = await PlayAsync(db);
         await played.World.StrandAsync(played.Hal, -1);
 
-        await AssertBrokenAsync(db, (ReconciliationCheck.CardTableStackHoldsItsLiveHolds, played.Hal.Id));
+        await AssertBrokenAsync(
+            db,
+            (ReconciliationCheck.CardTableStackHoldsItsLiveHolds, played.Hal.Id),
+            (ReconciliationCheck.CardStackMovesOnlyAtTheTables, await StrandedByAsync(db)));
     }
 
     /// <summary>V27's own case: a hold that took A's main account twice and B's not at all — every total still right.</summary>
@@ -290,6 +297,10 @@ public sealed class CardRoundReconciliationTests(PostgresFixture fixture)
 
         return report;
     }
+
+    /// <summary>The ledger transaction the last <see cref="CardTableWorld.StrandAsync"/> posted.</summary>
+    private static Task<long> StrandedByAsync(TestDatabase db) =>
+        db.ScalarAsync<long>("SELECT id FROM ledger.transaction WHERE idempotency_key LIKE 'test:strand:%' ORDER BY id DESC LIMIT 1");
 
     private static async Task<long> TransactionOfAsync(TestDatabase db, long roundId, TransactionKind kind) =>
         await db.ScalarAsync<long>(

@@ -24,11 +24,13 @@ namespace Platform.GameHost.Realtime;
 /// <item>a seat the player holds: its own table, on the slot that holds it — whichever tile was tapped — while that
 ///   table lives; otherwise d, never a room at a dead table;</item>
 /// <item>table money with no seat: v, and an Error line;</item>
-/// <item>a balance below what the table holds for a round: a;</item>
+/// <item>a balance below what sitting there takes — a round's hold, or the least buy-in of a game that buys in: a;</item>
 /// <item>no table server can take a new seat now: d;</item>
 /// <item>the POOL of that game, stake and size (<see cref="PoolNumber"/>; "create" for 308) on the table server that
 ///   takes new seats.</item>
 /// </list>
+/// <para>A room of a game that buys in carries the least and the most a sitting buys there (<c>mMBI</c>, <c>MMBI</c>):
+/// its page BOOKS it (cmd 315) before it joins (TableViewController.ts:425-433).</para>
 /// <para>Steps 1, 4, 5 and 6 come from ONE read of where the player stands (<see cref="LobbyTables.StandingAsync"/>);
 /// steps 2 and 7 from the lobby's shared read of the slots and switches. A read that fails answers d. Nothing here
 /// decides money: the join and the hold read again.</para>
@@ -123,11 +125,11 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
         {
             if (lastRoom is { } room)
             {
-                return (Found(new TableTicket(room.RoomId, room.ServerId, room.GameId, seat.Stake, seat.Seats)), null);
+                return (Found(SeatTicket(room.RoomId, room.ServerId, seat)), null);
             }
 
             return seat.Slot != tables.OwnSlot && LobbyTables.SeatLives(serving, seat)
-                ? (Found(new TableTicket(seat.Key.TableId, seat.Slot, seat.GameId, seat.Stake, seat.Seats)), null)
+                ? (Found(SeatTicket(seat.Key.TableId, seat.Slot, seat)), null)
                 : (Words(TableWords.Busy), null);
         }
 
@@ -138,8 +140,8 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
             return (Words(TableWords.StrandedStack), null);
         }
 
-        // 6. What the table holds for a round, refused early on a read; the hold decides.
-        var toSit = game.HoldFor(stake, seats);
+        // 6. What sitting there takes, refused early on a read; the hold, or the buy-in, decides.
+        var toSit = game.ToSit(stake, seats);
         if (standing.Balances.Gold < toSit)
         {
             return (Words(TableWords.NeedsAtLeast(toSit, stake)), null);
@@ -153,10 +155,15 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
 
         // 8. The pool.
         var pool = new PoolNumber(game.GameId, stakeIndex, seats, CreateNew: command == TableWire.CreateTable).Encode();
-        return (Found(new TableTicket(pool, slot, game.GameId, stake, seats)), null);
+        return (Found(game.Ticket(pool, slot, stake, seats)), null);
     }
 
     private JsonArray Found(TableTicket ticket) => TableFrames.TableFound(command, ticket);
+
+    /// <summary>The room of the player's own seat — of the seat's game, whichever tile was tapped.</summary>
+    private TableTicket SeatTicket(long roomId, long serverId, SeatRow seat) =>
+        tables.Game(seat.GameId)?.Ticket(roomId, serverId, seat.Stake, seat.Seats)
+            ?? new TableTicket(roomId, serverId, seat.GameId, seat.Stake, seat.Seats);
 
     private JsonArray Words(string words) => ServerFrames.NoTable(command, words);
 }
@@ -169,8 +176,9 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
 /// the client of Tiến Lên and Sâm draws a tile for each of the fifteen stakes of the size chosen whatever the list holds,
 /// and adds the rows' <c>uC</c> to them (TableListView.ts:414-441) — a row for a pool somebody sits in; the client of Mậu
 /// Binh and Phỏm draws a tile for a stake a row names and for no other (TableListView.ts:390-412) — a row for every
-/// stake and size the game serves, <c>uC</c> 0 included. A row is sent only for a stake and a size the game serves. A
-/// game the host's tables do not serve: <c>rs: []</c>, as before.
+/// stake and size the game serves, <c>uC</c> 0 included. A row is sent only for a stake and a size the game serves. The
+/// client of a game that buys in lists TABLES (<see cref="TableListing.EveryTable"/>; Liêng): see
+/// <see cref="EveryTableAsync"/>. A game the host's tables do not serve: <c>rs: []</c>, as before.
 /// </summary>
 internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandler
 {
@@ -179,6 +187,11 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
         if (!FrameValues.TryInteger(request.Body["gid"], out var gameId) || tables.Game(gameId) is not { } game)
         {
             return request.Reply(ServerFrames.TableList([]));
+        }
+
+        if (game.Rules.Listing == TableListing.EveryTable)
+        {
+            return request.Reply(ServerFrames.TableList(await EveryTableAsync(game, cancellationToken)));
         }
 
         var counted = await tables.PoolsAsync(game.GameId, cancellationToken);
@@ -207,6 +220,106 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
                 IsBigTable: false,
                 ChanModes: null));
         return request.Reply(ServerFrames.TableList(rows));
+    }
+
+    /// <summary>
+    /// The rows of a game that lists its tables (docs/HOP-DONG-LIENG.md §2.2): each OPEN table at a table server that lives
+    /// — its own id, its slot, its seats taken; the page books it there — and, for each stake and size the game serves
+    /// that no listed table has, its pool's number on the table server that takes new seats, nobody seated (the booking
+    /// finds or opens a table of it). By stake, size, then table: the page's own "create a table" row of a stake takes the
+    /// size of its first row (TableListView.ts:321-345). Every row carries the least and the most a sitting buys there
+    /// (<c>mMBI</c>, <c>MMBI</c>, above 0) and <c>mM</c> the least.
+    /// </summary>
+    private async Task<IEnumerable<TableRow>> EveryTableAsync(ITableGame game, CancellationToken cancellationToken)
+    {
+        var buyIn = game.Rules.BuyIn ?? throw new InvalidOperationException($"Game {game.GameId} lists its tables one by one and buys no chips in.");
+        var open = await tables.TablesAsync(game.GameId, cancellationToken);
+        var serving = await tables.ServingAsync(cancellationToken);
+        var server = (serving is null ? null : LobbyTables.SlotForNewSeats(serving)) ?? tables.OwnSlot;
+        var listed = open
+            .Where(table => game.Rules.Stakes.Contains(table.Stake)
+                && game.Rules.TableSizes.Contains(table.Seats)
+                && (serving is null || LobbyTables.SlotLives(serving, table.Slot)))
+            .Select(table => (table.Stake, table.Seats, Row: Row(game.GameId, buyIn, table.TableId, table.Stake, table.Slot, table.Seats, table.Seated)))
+            .ToList();
+        var unlisted = game.Rules.Stakes
+            .SelectMany(stake => game.Rules.TableSizes.Select(seats => (Stake: stake, Seats: seats)))
+            .Where(pool => !listed.Any(table => table.Stake == pool.Stake && table.Seats == pool.Seats))
+            .Select(pool => (pool.Stake, pool.Seats, Row: Row(
+                game.GameId,
+                buyIn,
+                new PoolNumber(game.GameId, game.Rules.Stakes.IndexOf(pool.Stake), pool.Seats, CreateNew: false).Encode(),
+                pool.Stake,
+                server,
+                pool.Seats,
+                seated: 0)));
+        return listed.Concat(unlisted)
+            .OrderBy(row => row.Stake)
+            .ThenBy(row => row.Seats)
+            .ThenBy(row => row.Row.RoomId)
+            .Select(row => row.Row);
+    }
+
+    private static TableRow Row(int gameId, BuyInRules buyIn, long roomId, long stake, long server, int seats, int seated) => new(
+        Inc: 0,
+        gameId,
+        roomId,
+        stake,
+        server,
+        seats,
+        seated,
+        MinMoney: buyIn.LeastBuyIn(stake),
+        MinBuyIn: buyIn.LeastBuyIn(stake),
+        MaxBuyIn: buyIn.MostBuyIn(stake),
+        HasPassword: false,
+        IsBigTable: false,
+        ChanModes: null);
+}
+
+/// <summary>
+/// A BOOK_ROOM, <c>[6,"Simms","channelPlugin",{cmd:315,rid}]</c> (GamePlayManager.ts:44-92), on a host that holds card
+/// tables: a page of a game that buys in books a place before it joins — from a row of its table list, or from the
+/// <c>ri</c> of 307, 308 or 313 (docs/HOP-DONG-LIENG.md §2.3; docs/THIET-KE-VI-BAN.md §8 K4). ALWAYS answered — the page
+/// says the room is gone after 10 s without one (AloneBookRoomView.ts:76-91): with the booking
+/// (<c>{cmd:315, tfb, rid, …}</c>; <see cref="ITableRooms.BookAsync"/>), or with words — <c>[5,{cmd:1, mgs}]</c>, a toast at
+/// the table list (TableViewController.ts:445). Over its budget, or from a zone not logged in, answered too.
+/// </summary>
+internal sealed class BookRoomCommand(LobbyTables tables) : IZoneCommandHandler, IZoneCommandRefusal
+{
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        if (!FrameValues.TryInteger(request.Body["rid"], out var roomId) || roomId <= 0)
+        {
+            return request.Reply(TableFrames.Error(TableWords.TableGone));
+        }
+
+        return request.Reply(await tables.Rooms.Rooms.BookAsync(new RoomBookRequest(request.Session!, roomId), cancellationToken) switch
+        {
+            RoomBooking.Booked booked => TableFrames.Booked(booked.Ticket, booked.For),
+            RoomBooking.Refused refused => TableFrames.Error(refused.Words),
+            var other => throw new InvalidOperationException($"A booking answered {other.GetType().Name}."),
+        });
+    }
+
+    public Closing? Refuse(ZoneRequest request, Unserved why) =>
+        request.Reply(TableFrames.Error(why == Unserved.NotLoggedIn ? IdentityMessages.SessionEnded : TableWords.Busy));
+}
+
+/// <summary>
+/// A CANCEL_BOOKING_ROOM, <c>[6,"Simms","channelPlugin",{cmd:316,rid}]</c> (AloneBookRoomView.ts:141-146): the popup of a
+/// booking was closed without joining — the place is given back (<see cref="ITableRooms.Unbook"/>). Never answered: the
+/// page waits for nothing.
+/// </summary>
+internal sealed class CancelBookingCommand(LobbyTables tables) : IZoneCommandHandler
+{
+    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        if (FrameValues.TryInteger(request.Body["rid"], out var roomId))
+        {
+            tables.Rooms.Rooms.Unbook(request.Session!.PlayerId, roomId);
+        }
+
+        return Task.FromResult<Closing?>(null);
     }
 }
 

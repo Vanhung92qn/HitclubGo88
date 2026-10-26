@@ -5,6 +5,90 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-27 — Gói khung `p6-framework-2`: món 4 VÍ BÀN (mua chip vào bàn) + §8 K1–K4 + đối soát R1–R4 (nhánh `framework/p6`)
+
+Theo thiết kế đã duyệt `THIET-KE-VI-BAN.md` (Q-A…Q-G); chỗ mã khác bản thiết kế ghi ở §13 của tệp đó (D1–D9). Game đầu tiên dùng:
+Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` (actor + mối nối 2 + vá vòng soát 1), commit này
+(sảnh K4 + mối nối 3 + đối soát + tài liệu).
+
+- **Kho — năm thao tác** (`CardTableStore.Stack.cs`, `V050`, `V059`):
+  - **T1 mua chip** — một giao dịch sổ kép `tx:card-buyin:{dòng ghế}:{n}` (kind 24, tham chiếu `CardSeat` 10): ví chính → ví bàn.
+    Kiểm dưới khoá theo thứ tự hợp đồng: công tắc game, bàn mở, dòng ghế mở đúng người, **không ván 1/4 nào có người này (B2)**,
+    chip 0 ⇒ ≥ `mMBI`, chip sau ≤ `MMBI` (vượt ⇒ từ chối CẢ lệnh, C4), ví chính đủ. Câu trả lời (kể cả lời từ chối) nhớ theo
+    `(dòng ghế, n)` trong `game.card_buy_in` **kèm SHA-256 ý định**: gửi lại ⇒ cùng câu trả lời; cùng `n` khác ý định ⇒ `Conflict`.
+  - **T2 chia** — không bút toán; khoá câu trả lời theo mã ván (`card_hold_answer.intent`), khoá ví bàn các ghế (tăng dần) rồi mới
+    chốt bàn; chip < mức cược ⇒ `CannotCover`; ghế mà ván sống/cách ly khác đang giữ chip ⇒ `StrandedStack`.
+    `card_round_seat.hold` = chip lúc chia từng ghế, `card_round.hold` = chip lớn nhất, `money_model = 2`.
+  - **T3 kết ván** — MỘT giao dịch `tx:card-settle:{ván}` (tham chiếu `TableStackRound` 9): ví bàn ±ròng, phế vào tài khoản phế chờ
+    gom. Phanh dưới khoá: ví bàn = chip lúc chia (B3), ròng ≥ −chip, Σ = 0, phế trong cận, gốc ≤ Σ chip − chip nhỏ nhất.
+    Không ròng nào ≠ 0 và phế 0 ⇒ chỉ chuyển trạng thái ván (sổ cái không nhận giao dịch rỗng).
+  - **Huỷ** — không tiền: `status 1 → 3` có điều kiện; mỗi ghế nhận `RoundVoidedChipsKept` (câu Q-E).
+  - **T4 trả chip** — trong CÙNG giao dịch kết thúc dòng ghế (`EndSeatAsync`), `tx:card-cashout:{dòng ghế}` (kind 25); ván 1/4 còn
+    giữ ⇒ chỉ kết thúc dòng, chip chờ. Bộ trả chip mắc kẹt (`CashOutStrandedAsync`, nhịp 15 s cùng bộ gỡ ván còn ngờ) và bước
+    T4 trong quét slot (`SweepEarlierEpochsAsync`) trả chip của lần ngồi CUỐI; bỏ qua lần ngồi đã áp khoá trả chip.
+- **Actor (K1–K3)**: `699` là lệnh của khung (chỉ game mua chip); giữa ván từ ghế đã có chip ⇒ trả lại số chip, không toast (Q-C);
+  chỉ chia ghế chip ≥ mức cược; ghế thiếu chip ở bàn chờ giữ chỗ 30 s rồi mời ra (câu Q-D) + T4; dòng `200`/`202` do game dựng
+  (`GameRow`); `SeatPayout.Chips`, `DealRequest.Chips`, `RoundStep.Moved.MachineMovesAlsoFor` (mối nối 2 sửa đổi 4).
+- **Sảnh (K4)**: `300` của game `TableListing.EveryTable` = một dòng mỗi bàn mở (ở máy chủ bàn còn sống; `rid` = id bàn, `sid` =
+  slot của bàn, `mM`/`mMBI` = 10 mức, `MMBI` = 100 mức) + một dòng BỂ `uC 0` cho mỗi (mức, cỡ) chưa có bàn (D7). `315` (Ordered,
+  ngân sách của ô) ⇒ `BookAsync`: đặt chỗ ở bàn được chọn, hoặc bàn chờ / bàn mới của bể; trả `{cmd:315, tfb 15000, rid = id bàn…}`
+  hoặc `[5,{cmd:1,mgs}]`. Chỗ giữ sống `Booking` 15 s + `BookingGrace` 5 s; mỗi người một chỗ đặt; `316` trả chỗ ngay; JoinRoom id
+  bàn đã đặt ⇒ ghi dòng ghế + xác nhận chỗ giữ (từ chối thì có câu — trang đang ở danh sách bàn). `307/308/313` của game mua chip
+  trả `ri` có `mMBI/MMBI` (client đặt phòng trước khi vào). Mối nối 3 sửa đổi 3: `ITableRooms.BookAsync/Unbook`, `RoomBookRequest`,
+  `RoomBooking`; mối nối 1: `ISeatRegistry.ReadTablesAsync` + `TableCount`. `JoinPoolAsync` tách hai phần dùng chung với đặt
+  phòng (`ReadToSitAsync`, `ReserveInPoolAsync`) — hành vi giữ nguyên (Tiến Lên không đổi byte).
+- **Đối soát R1–R4** (`LedgerReconciler.CardTables.cs`): mô hình của một ví bàn = mô hình của LẦN NGỒI CUỐI. R4: kiểm cũ
+  "ví bàn = tiền giữ ván sống" chỉ cho ví bàn mô hình 1; R1 `CardStackIsExplained`: ví bàn > 0 phải có ghế mở / ván sống giữ / lần
+  ngồi (hoặc ván cuối) vừa kết thúc < 2 phút; R2: bút toán kết ván mô hình 2 = ròng từng ví bàn + phế, `chips_after` = chip + ròng
+  = số dư ví bàn sau bút toán, ván mô hình 2 không có giữ/huỷ trên sổ, phế chờ gom nhận cả tham chiếu 9; R3
+  `CardSittingPaysBackItsChips`: lần ngồi đã xong trả đúng Σ mua + Σ ròng.
+- **Soát đối kháng vòng 1** (agent độc lập, đường tiền): không HIGH; vá M1 (NOT VALID + V059), M2 (khoá trả chip đã áp / không bao
+  giờ áp được — không còn kẹt cửa slot hay bộ ghi sổ ghế), L3, L4, L5, L6, L8, L10, L11; L7 = đối soát R1–R4 (làm ở trên); L9 ghi
+  nhận.
+- **Soát đối kháng vòng 2** (agent độc lập, soi lại chính bản vá vòng 1 + R1–R4 + đặt phòng): không HIGH; sáu bản vá vòng 1 được
+  xác nhận đúng (thứ tự khoá, ba loại lỗi). Đã vá:
+  - **M1** đối soát không thấy phía ví chính của giao dịch tham chiếu lần ngồi (10): thêm `CardStackMovesOnlyAtTheTables` (bút toán
+    nào trên ví bàn cũng phải của ván bài / kết ván giữa các ví bàn / mua–trả chip) và `CardSittingMovesItsPlayersOwnChips` (giao
+    dịch tham chiếu 10 = đúng hai bút toán giữa ví chính và ví bàn CỦA người ngồi, đúng chiều theo loại); R3 chỉ cộng bút toán trên
+    ví bàn của chính người ngồi.
+  - **L1** quét trả chip lấy lại trang đầu mỗi lượt ⇒ 200 lần ngồi hỏng vĩnh viễn che hết phần sau, cửa slot đóng mãi; trừ "giao
+    người" theo SỐ LƯỢNG ⇒ trừ hai lần: giờ mỗi lượt đi hết các trang theo id, phép đếm loại ĐÚNG các id đã giao người.
+  - **L2** lời từ chối chia bài theo mã ván (mô hình 2) giờ cũng nhớ kèm ý định: cùng mã, ván khác ⇒ `Conflict` (V050: `intent` được
+    phép trên dòng từ chối).
+  - **L3** JoinRoom của bàn đã đặt qua lại cổng vào trên một lần đọc mới (ghế nơi khác, ví bàn ≠ 0, số dư) — từ chối thì trả chỗ.
+  - **L4** chỗ đặt có hạn (`Booking` + `BookingGrace`): hết hạn ⇒ không còn là chỗ đặt (JoinRoom là vào lại: nhận hoặc đóng socket,
+    không bao giờ từ chối), được quên ở lần đặt sau.
+  - **L5** R1 so khớp CHÍNH XÁC ví bàn của lần ngồi đang mở = Σ mua + Σ ròng các ván đã kết của nó (không ân hạn) — ví bàn sai bị bắt
+    ngay, không phải chờ lần ngồi kết thúc.
+  - **L6** `V051` trùng số với Sâm (`V051_samloc.sql`) ⇒ bước VALIDATE đổi thành **`V059`** (EF `20261027000100`, vẫn chạy trước
+    migration của Sâm `20261027010000`). Khung giữ `V050` + `V059`; Sâm `V051`–`V058`.
+  - Ghi lại, chưa làm: **L7** R1/R3/R4 quét toàn bộ lịch sử `card_seat` mỗi lần đối soát (chi phí lớn dần — cần mốc thời gian / chỉ
+    mục khi bàn có bot nhiều lên).
+- **Kiểm (PG 18.6 `C:\pg-test`)**: Ledger `Tables` + `Reconciliation` **323/323** (gồm 9 bài đối soát ví bàn có dữ liệu biết trước
+  và bài 201 lần ngồi mắc kẹt trong một lượt quét), `LiveMigrationTests` **11/11** (V050, V059 cạnh V090–V092), Architecture
+  **31/31** (ba mối nối khớp bản liệt kê), GameHost Tables + Rooms + TienLen **722/722**, khung vàng **38/38** (mới: `699`, `315`, `ri` có `mMBI/MMBI`, dòng `300` của game mua
+  chip — byte MessagePack tính bằng bộ mã hoá viết riêng theo đặc tả, khớp khung `313` cũ), ZoneCommands + SocketProtocol +
+  LobbyPush **223/223**, bộ sinh tải bàn bài 1/1. Đi thật đầu–cuối hai bộ mã: `315 → JoinRoom → 202 → 699 → 316`, lỗi `cmd 1`.
+- **Đột biến** (đều ĐỎ rồi khôi phục): M1 bỏ `CHECK` ví bàn ≥ 0 · M2 tách T3 thành hai giao dịch · M3 bỏ bước T4 của quét · M4 bỏ
+  phanh ròng < −chip · M5 kết ván không cần `status = 1` · M6/M7 T1/T4 không kiểm ván sống · M8 lời từ chối không được nhớ ·
+  M9 T2 đọc chip ngoài khoá · M10 T2 bỏ kiểm ghế bị ván khác giữ · M11 quét đếm cả lần ngồi đã áp khoá trả chip · M12 bỏ so ý
+  định lần mua · M13 `EndSeat` giữ dòng khi trả chip không áp được · đối soát: R1 bỏ ân hạn / tắt R1 · R3 quên ròng · R2 bỏ kiểm
+  bút toán mô hình 2 / bỏ so `chips_after` / kiểm giao dịch mù mô hình / phế chỉ nhận tham chiếu 3 · R4 mù mô hình · vòng 2: lời từ
+  chối chia bài không so ý định · quét trả chip chỉ một trang · tắt kiểm "chỉ bàn bài động vào ví bàn" · giao dịch lần ngồi mù chủ ·
+  R3 mù chủ bút toán · tắt R1 chính xác cho lần ngồi đang mở.
+- **Câu chữ mới người chơi thấy** (chờ chủ dự án duyệt; Q-D, Q-E đã duyệt): "Bàn đã đủ người." (đặt phòng bàn hết chỗ) · "Bạn
+  không đủ tiền để mua chip." · "Lần mua chip đầu tiên cần ít nhất X." · "Chip trên bàn không được vượt quá X." · "Ván đã bị huỷ để
+  nâng cấp máy chủ. Chip của bạn được giữ nguyên." · "Bàn đã được đóng để bảo trì. Chip của bạn được giữ nguyên."
+- **Chưa làm / cần quyết**: `307` "chơi ngay" của Liêng chưa chọn mức cược (vẫn "Chưa có bàn chơi cho game này."); lịch sử chơi và
+  nén sổ cái ván mô hình 2 làm sau (Q-F — `ledger.compactable_rounds` / `report.round_positions` chỉ lấy mô hình 1).
+- **Cạm bẫy**: (1) kiểm "token cho token" của mối nối cấm cả `static ` — hằng số `MostTablesListed` phải sống ở `CardTableStore`;
+  (2) `DealtSeat` không được thêm trường — Tiến Lên so `Seats.Contains(new DealtSeat(seat, player))` ⇒ chip đi bằng
+  `DealRequest.Chips`; (3) lời từ chối mua chip nhớ theo số thứ tự: thiếu ý định thì cùng số khác tiền âm thầm trả lời cũ;
+  (4) `MarkSwept` ném lỗi khi còn ví bàn làm host khởi động lại mãi nếu một ví bàn được giải phóng sau lần đếm; (5) popup đặt phòng
+  không gửi `316` khi ví < `mMBI` ⇒ chỗ giữ phải tự hết hạn; (6) client chỉ thêm dòng "tạo bàn" cho mức có trong `rs` ⇒ cần dòng bể
+  cho mức chưa có bàn. **Lỗi có sẵn không thuộc gói**: 2 bài `SocketGatewayTests` hũ Bầu Cua chờ `ba` 40.000.000 nhưng `V049`
+  (`06557e4`, làn Bầu Cua) đã nâng seed gid 16 lên 50.000.000 — báo làn đó, không sửa ở đây.
+
 ## 2026-10-26 — Gói khung `p6-framework`: món 1–3 + danh sách `300` mỗi mức cược (nhánh `framework/p6`)
 
 Lead tạm của gói khung (4 làn Sâm / Liêng / Phỏm / Mậu Binh rebase lên tag `p6-framework`). Món 1 (`c615c07`, đã trên main): game

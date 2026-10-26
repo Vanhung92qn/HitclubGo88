@@ -8,7 +8,9 @@ using Platform.Protocol.Tables;
 namespace Platform.GameHost.Tables;
 
 // SEAM 3 of the card-table frame (docs/THIET-KE-P6.md §5.9, §5.4; frozen at P6.0c, REVISION 2 of 2026-10-10 by the lead's
-// decision - ISeatWatch.SinceLastPing and SlotPathAnswer.HoldLogIn; and four sentences made exact): where the socket gateway
+// decision - ISeatWatch.SinceLastPing and SlotPathAnswer.HoldLogIn; and four sentences made exact; REVISION 3 of 2026-10-27,
+// the p6-framework-2 pack - the booking of a table of a game that buys in, cmd 315 and 316: ITableRooms.BookAsync and
+// Unbook, RoomBookRequest, RoomBooking; docs/THIET-KE-VI-BAN.md §8 K4): where the socket gateway
 // (Platform.GameHost/Realtime) and the tables (Platform.GameHost/Tables) meet. The gateway implements ISeatWatch; the
 // tables implement ITableRooms and ITableDoor. Neither side sees more of the other.
 //
@@ -163,9 +165,10 @@ internal abstract record RoomJoin
     public sealed record Joined(RoomBinding Binding, RoomCommandTable Commands) : RoomJoin;
 
     /// <summary>
-    /// <c>[3, false, 0, 0, Words]</c>. Only for a join that named a POOL: its page is at the table list, which shows the
-    /// words. A join that named a table's own id is never refused — its page may be AT that table, where the answer is
-    /// not read at all and a refusal leaves the table blank for good.
+    /// <c>[3, false, 0, 0, Words]</c>. Only for a join that named a POOL, or a table the player BOOKED
+    /// (<see cref="ITableRooms.BookAsync"/>): its page is at the table list, which shows the words. Any other join that named
+    /// a table's own id is never refused — its page may be AT that table, where the answer is not read at all and a refusal
+    /// leaves the table blank for good.
     /// </summary>
     public sealed record Refused(string Words) : RoomJoin;
 
@@ -175,6 +178,30 @@ internal abstract record RoomJoin
     /// reconnects, and its cmd 100 tells it where it stands.
     /// </summary>
     public sealed record Close : RoomJoin;
+}
+
+/// <summary>
+/// A BOOK_ROOM, <c>[6,"Simms","channelPlugin",{cmd:315,rid}]</c>, as the zone's handler passes it on: sent by a page of a
+/// game that buys in, on the socket of the table server the room is at (AloneBookRoomView.ts:76-91; GamePlayManager.ts:
+/// 44-92), from a row of its table list or from the <c>ri</c> of 307, 308 or 313 (TableViewController.ts:418-433).
+/// </summary>
+/// <param name="Session">The session logged in to the socket's "Simms" zone.</param>
+/// <param name="RoomId"><c>rid</c>: a table's own id (a row of the table list), or a pool number (a <c>ri</c>; a row of a stake no table serves).</param>
+internal sealed record RoomBookRequest(Session Session, long RoomId);
+
+/// <summary>What the zone's handler answers a BOOK_ROOM with.</summary>
+internal abstract record RoomBooking
+{
+    /// <summary>
+    /// <c>{cmd:315, tfb, rid, b, MMBI, mMBI, sid, hpwd}</c>: a place is kept for the player at the ticket's table — its own
+    /// id, whatever the request named — for at least <paramref name="For"/> (<c>tfb</c>, how long the page's popup
+    /// stands), and the page's "VÀO BÀN" joins that id. A seat the player already has there is "booked" as it is: its join
+    /// is a join back.
+    /// </summary>
+    public sealed record Booked(TableTicket Ticket, TimeSpan For) : RoomBooking;
+
+    /// <summary><c>[5,{cmd:1, mgs: Words}]</c>: the page is at the table list, which shows them (TableViewController.ts:445).</summary>
+    public sealed record Refused(string Words) : RoomBooking;
 }
 
 /// <summary>A LeaveRoom as the socket's work loop passes it on.</summary>
@@ -265,6 +292,25 @@ internal interface ITableRooms
     /// before its join failed.
     /// </remarks>
     ValueTask<RoomJoin> JoinAsync(RoomJoinRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A BOOK_ROOM: a place is reserved for the player — at the table named, or at a table of the pool named, found or
+    /// opened as a join into a pool finds one — and KEPT for the booking's time, so that the page's JoinRoom of that
+    /// table's own id takes it (<see cref="JoinAsync"/>); or refused with words. A player has one booking at most: a new
+    /// one gives the earlier place back. Only for a game whose rules buy in (<see cref="TableRules.BuyIn"/>).
+    /// </summary>
+    /// <remarks>
+    /// Work loop; the socket waits, 5 s at most for each table it asks. Nothing here decides money: the join reads the
+    /// player again, and the buy-in that follows (699) is the store's, under its lock.
+    /// </remarks>
+    ValueTask<RoomBooking> BookAsync(RoomBookRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A CANCEL_BOOKING_ROOM, <c>{cmd:316, rid}</c> (AloneBookRoomView.ts:141-146): the place the player booked at that
+    /// table is given back. Never answered; a booking that is not there is nothing.
+    /// </summary>
+    /// <remarks>Work loop; never waits.</remarks>
+    void Unbook(long playerId, long roomId);
 
     /// <summary>A LeaveRoom, from a bound socket or not: decided by the seat's game (it may refuse in mid-round).</summary>
     /// <remarks>Work loop; the socket waits, 5 s at most. On <see cref="RoomLeave.Left"/> the socket's binding is over.</remarks>

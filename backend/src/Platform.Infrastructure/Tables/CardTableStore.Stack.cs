@@ -77,9 +77,14 @@ public sealed partial class CardTableStore
                     await injected(request.RoundId, cancellationToken).ConfigureAwait(false);
                 }
 
-                if (await RememberRefusalAsync(request.RoundId, refused.Why, cancellationToken).ConfigureAwait(false) is { } answered)
+                switch (await RememberRefusalAsync(request.RoundId, refused.Why, intent, cancellationToken).ConfigureAwait(false))
                 {
-                    return new MoneyOutcome<HeldRound, HoldRefusal>.Refused(answered);
+                    case { Conflicting: true }:
+                        return new MoneyOutcome<HeldRound, HoldRefusal>.Conflict(AppliedTransactionId: 0);
+                    case { Refusal: { } answered }:
+                        return new MoneyOutcome<HeldRound, HoldRefusal>.Refused(answered);
+                    default:
+                        break;
                 }
 
                 // Another attempt of the id applied the deal between this one's rollback and its refusal: the id is
@@ -223,9 +228,9 @@ public sealed partial class CardTableStore
     }
 
     /// <summary>
-    /// The round id was answered before — by a transaction that has committed (ON CONFLICT waited for it): its refusal is
-    /// repeated; a deal of THIS intent is a replay, read back from the rows it wrote; anything else applied under the id —
-    /// another deal, or a hold of the other model, whose answer keeps no intent — is a conflict.
+    /// The round id was answered before — by a transaction that has committed (ON CONFLICT waited for it): a refusal of THIS
+    /// intent is repeated, and a deal of this intent is a replay, read back from the rows it wrote; anything else under the
+    /// id — another deal, refused or applied, or a hold of the other model, whose answer keeps no intent — is a conflict.
     /// </summary>
     private static async Task<MoneyOutcome<HeldRound, HoldRefusal>> AnsweredDealAsync(
         Func<string, NpgsqlCommand> command, long roundId, byte[] intent, CancellationToken cancellationToken)
@@ -247,16 +252,16 @@ public sealed partial class CardTableStore
             stored = await reader.IsDBNullAsync(2, cancellationToken).ConfigureAwait(false) ? null : (byte[])reader.GetValue(2);
         }
 
+        if (stored is null || !stored.AsSpan().SequenceEqual(intent))
+        {
+            return new MoneyOutcome<HeldRound, HoldRefusal>.Conflict(AppliedTransactionId: 0);
+        }
+
         if (!applied)
         {
             throw new HoldRefusedException(
                 DecodeRefusal(refusal ?? throw new InvalidOperationException($"Round id {roundId} is answered refused with no reason.")),
                 remembered: true);
-        }
-
-        if (stored is null || !stored.AsSpan().SequenceEqual(intent))
-        {
-            return new MoneyOutcome<HeldRound, HoldRefusal>.Conflict(AppliedTransactionId: 0);
         }
 
         // A replay: each seat's chips as the deal wrote them, and its main balance as it is now (to show only).
@@ -1190,35 +1195,66 @@ public sealed partial class CardTableStore
 
     public async Task<StoreAnswer<StackSweep>> CashOutStrandedAsync(CancellationToken cancellationToken)
     {
-        if (await StrandedSittingsAsync(slot: null, epoch: null, cancellationToken).ConfigureAwait(false) is not StoreAnswer<ImmutableArray<(long Sitting, long Player)>>.Done { Value: var sittings })
+        if (await CashOutStrandedPagesAsync(slot: null, epoch: null, cancellationToken).ConfigureAwait(false) is not var (cashedOut, forAPerson))
         {
             return new StoreAnswer<StackSweep>.Unavailable();
         }
 
-        var (cashedOut, forAPerson) = await CashOutEachAsync(sittings, cancellationToken).ConfigureAwait(false);
-        return await CountStrandedAsync(slot: null, epoch: null, cancellationToken).ConfigureAwait(false) is StoreAnswer<long>.Done { Value: var left }
-            ? new StoreAnswer<StackSweep>.Done(new StackSweep(cashedOut, Left(left, forAPerson)))
+        return await CountStrandedAsync(slot: null, epoch: null, forAPerson, cancellationToken).ConfigureAwait(false) is StoreAnswer<long>.Done { Value: var left }
+            ? new StoreAnswer<StackSweep>.Done(new StackSweep(cashedOut, checked((int)left)))
             : new StoreAnswer<StackSweep>.Unavailable();
     }
 
     /// <summary>
-    /// What a pass leaves for the next: the database's count — less the stacks THIS pass handed to a person (a cash-out
-    /// that can never apply: invalid, or its key another intent's). Those are an operator's, said as an Error; counted as
-    /// left, they would keep a slot's door shut for good, as a void that cannot apply would without its quarantine
-    /// (review rs-vb1, M2).
+    /// The cash-out of EVERY stranded stack the predicate names — a page at a time, by sitting: each asked once a pass,
+    /// however many of them can never apply (a pass that took the same first page again would starve the rest behind
+    /// it for good: review round 2, L1). How many moved coins, and the sittings handed to a person — a cash-out that can
+    /// never apply: invalid, or its key another intent's. Those are an operator's, said as an Error; the count of what is
+    /// left leaves exactly them out — counted as left they would keep a slot's door shut for good, as a void that cannot
+    /// apply would without its quarantine (review rs-vb1, M2). Null: a page could not be read; what the pass did stands
+    /// (each cash-out has its key), and the pass is sent again.
     /// </summary>
-    private static int Left(long counted, int forAPerson) => checked((int)Math.Max(0, counted - forAPerson));
+    private async Task<(int CashedOut, ImmutableArray<long> ForAPerson)?> CashOutStrandedPagesAsync(int? slot, long? epoch, CancellationToken cancellationToken)
+    {
+        var cashedOut = 0;
+        var forAPerson = ImmutableArray.CreateBuilder<long>();
+        var after = 0L;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            if (await StrandedSittingsAsync(slot, epoch, after, cancellationToken).ConfigureAwait(false) is not StoreAnswer<ImmutableArray<(long Sitting, long Player)>>.Done { Value: var page })
+            {
+                return null;
+            }
+
+            var (moved, handed) = await CashOutEachAsync(page, cancellationToken).ConfigureAwait(false);
+            cashedOut += moved;
+            forAPerson.AddRange(handed);
+            if (page.Length < StackSweepPage)
+            {
+                break;
+            }
+
+            after = page[^1].Sitting;
+        }
+
+        return (cashedOut, forAPerson.ToImmutable());
+    }
 
     /// <summary>
-    /// The sittings whose stacks nobody uses — one a player: its LAST sitting, at a table of the table-stack model; its
-    /// stack above 0; no open seat of the player; no round playing or quarantined holding the player. With a slot and an
-    /// epoch, only the sittings at that slot's tables of the epochs before it (a slot's sweep).
+    /// The sittings whose stacks nobody uses, a page after <paramref name="after"/> — one a player: its LAST sitting, at a
+    /// table of the table-stack model; its stack above 0; no open seat of the player; no round playing or quarantined
+    /// holding the player. With a slot and an epoch, only the sittings at that slot's tables of the epochs before it (a
+    /// slot's sweep).
     /// </summary>
-    private Task<StoreAnswer<ImmutableArray<(long Sitting, long Player)>>> StrandedSittingsAsync(int? slot, long? epoch, CancellationToken cancellationToken) =>
+    private Task<StoreAnswer<ImmutableArray<(long Sitting, long Player)>>> StrandedSittingsAsync(int? slot, long? epoch, long after, CancellationToken cancellationToken) =>
         AskAsync(
-            $"SELECT stranded.sitting, stranded.player FROM ({StrandedSql("$1", "$2")}) AS stranded ORDER BY stranded.sitting LIMIT {StackSweepPage}",
+            $"SELECT stranded.sitting, stranded.player FROM ({StrandedSql("$1", "$2")}) AS stranded WHERE stranded.sitting > $3 ORDER BY stranded.sitting LIMIT {StackSweepPage}",
             Read,
-            parameters => AddStrandedScope(parameters, slot, epoch),
+            parameters =>
+            {
+                AddStrandedScope(parameters, slot, epoch);
+                parameters.Add(Bigint(after));
+            },
             async (reader, token) =>
             {
                 var sittings = ImmutableArray.CreateBuilder<(long Sitting, long Player)>();
@@ -1231,17 +1267,27 @@ public sealed partial class CardTableStore
             },
             cancellationToken);
 
-    private Task<StoreAnswer<long>> CountStrandedAsync(int? slot, long? epoch, CancellationToken cancellationToken) =>
-        AskAsync($"SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded", Read, parameters => AddStrandedScope(parameters, slot, epoch), ReadLongAsync, cancellationToken);
+    /// <summary>The stranded stacks the predicate still names, but those handed to a person (<paramref name="handed"/>).</summary>
+    private Task<StoreAnswer<long>> CountStrandedAsync(int? slot, long? epoch, ImmutableArray<long> handed, CancellationToken cancellationToken) =>
+        AskAsync(
+            $"SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded WHERE stranded.sitting <> ALL($3)",
+            Read,
+            parameters =>
+            {
+                AddStrandedScope(parameters, slot, epoch);
+                parameters.Add(Bigints(handed));
+            },
+            ReadLongAsync,
+            cancellationToken);
 
     /// <summary>
-    /// Each sitting's cash-out, one transaction each: how many moved coins, and how many can never move — handed to a person.
+    /// Each sitting's cash-out, one transaction each: how many moved coins, and which can never move — handed to a person.
     /// One that got no answer is the next pass's.
     /// </summary>
-    private async Task<(int CashedOut, int ForAPerson)> CashOutEachAsync(ImmutableArray<(long Sitting, long Player)> sittings, CancellationToken cancellationToken)
+    private async Task<(int CashedOut, ImmutableArray<long> ForAPerson)> CashOutEachAsync(ImmutableArray<(long Sitting, long Player)> sittings, CancellationToken cancellationToken)
     {
         var cashedOut = 0;
-        var forAPerson = 0;
+        var forAPerson = ImmutableArray.CreateBuilder<long>();
         foreach (var (sitting, player) in sittings)
         {
             if (cancellationToken.IsCancellationRequested)
@@ -1263,11 +1309,11 @@ public sealed partial class CardTableStore
                     // It moved on since it was named — a seat, a round, a cash-out of its own: not this pass's.
                     break;
                 case MoneyOutcome<long, CashOutRefusal>.Invalid invalid:
-                    forAPerson++;
+                    forAPerson.Add(sitting);
                     Log.StackNotCashedOut(logger, sitting, invalid.Detail);
                     break;
                 case MoneyOutcome<long, CashOutRefusal>.Conflict conflict:
-                    forAPerson++;
+                    forAPerson.Add(sitting);
                     Log.StackNotCashedOut(logger, sitting, string.Create(CultureInfo.InvariantCulture, $"its key is applied by another intent (ledger transaction {conflict.AppliedTransactionId})"));
                     break;
                 case var unanswered:
@@ -1276,7 +1322,7 @@ public sealed partial class CardTableStore
             }
         }
 
-        return (cashedOut, forAPerson);
+        return (cashedOut, forAPerson.ToImmutable());
     }
 
     private static void AddStrandedScope(NpgsqlParameterCollection parameters, int? slot, long? epoch)

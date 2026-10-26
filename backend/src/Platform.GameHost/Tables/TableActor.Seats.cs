@@ -15,8 +15,9 @@ internal sealed partial class TableActor
     private bool IsBound(Seat seat) => _audience.Of(seat.Place) is not null;
 
     /// <summary>
-    /// A join asks for a place: the lowest one neither taken nor reserved, kept for it until its deadline. Answered at
-    /// once — a table never waits for the row the join goes on to write. Nobody sees a reservation, and it is never dealt in.
+    /// A join asks for a place: the lowest one neither taken nor reserved, kept for it until its deadline — a join's own
+    /// time, or a booking's (cmd 315). Answered at once — a table never waits for the row the join goes on to write.
+    /// Nobody sees a reservation, and it is never dealt in.
     /// </summary>
     private void OnReserve(Reserve ask)
     {
@@ -39,7 +40,7 @@ internal sealed partial class TableActor
         }
 
         var id = ++_lastReservation;
-        _reservations[id] = new Reserved(place, ask.ForPlayer, _clock.Schedule(this, _policy.Reservation));
+        _reservations[id] = new Reserved(place, ask.ForPlayer, _clock.Schedule(this, ask.Kept ?? _policy.Reservation));
         Answer(ask.Reply, new Reservation(id, place));
     }
 

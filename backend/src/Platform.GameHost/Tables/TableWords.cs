@@ -128,6 +128,9 @@ internal static class TableWords
     /// </summary>
     public const string NotEnoughChips = "Bạn đã rời bàn vì không đủ chip cho ván tiếp theo.";
 
+    /// <summary>A booking (cmd 315) of a table with no place left.</summary>
+    public const string TableFull = "Bàn đã đủ người.";
+
     /// <summary>The table stack: a buy-in above what the main balance holds.</summary>
     public const string BuyInCannotCover = "Bạn không đủ tiền để mua chip.";
 

@@ -200,7 +200,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V050, after it: the card tables' table-stack money model (mua chip vào bàn) — columns with a constant default or none (no rewrite) and their checks NOT VALID (no scan), a small new table, two transaction kinds, grants, trigger functions and three report functions replaced; no lock a running round holds.</summary>
     private const string CardTableStack = "20261027000000_CardTableStack";
 
-    /// <summary>V051, after it: V050's checks validated (SHARE UPDATE EXCLUSIVE: the round tables' writers go on) and the index of a player's sittings built (SHARE on card_seat: a seat taken or ended waits for one pass).</summary>
+    /// <summary>V059, after it: V050's checks validated (SHARE UPDATE EXCLUSIVE: the round tables' writers go on) and the index of a player's sittings built (SHARE on card_seat: a seat taken or ended waits for one pass).</summary>
     private const string CardTableStackValidate = "20261027000100_CardTableStackValidate";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);

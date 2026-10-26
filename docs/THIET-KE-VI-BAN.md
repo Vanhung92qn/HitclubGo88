@@ -2,10 +2,11 @@
 
 Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-26** (lead/chủ dự án, mọi câu §11): đường tiền "mua chip vào bàn"
 của khung bàn bài — món 4 của gói khung, ra cùng tag `p6-framework-2`. Game đầu tiên dùng: **Liêng** (gid 5); sau này Poker (6),
-Xì Tố (7). Đang viết mã.
+Xì Tố (7). **Đã làm** (nhánh `framework/p6`, tag `p6-framework-2`) — chỗ mã khác bản thiết kế: §13.
 
 **Mục lục.** 1 Đã chốt · 2 Mô hình · 3 Năm thao tác tiền · 4 Vì sao đúng · 5 Khởi động lại, quét, ván còn ngờ · 6 Lược đồ `V050`
-· 7 Mối nối · 8 Phần không chạm tiền Liêng cần · 9 Đối soát · 10 Kiểm và đột biến · 11 Câu hỏi cho chủ dự án · 12 Thứ tự làm.
+· 7 Mối nối · 8 Phần không chạm tiền Liêng cần · 9 Đối soát · 10 Kiểm và đột biến · 11 Câu hỏi cho chủ dự án · 12 Thứ tự làm
+· 13 Đã làm — khác bản thiết kế ở đâu.
 
 Nguồn: đề xuất của làn Liêng (`THIET-KE-LIENG.md` §5, §7 — nhánh `game/lieng`), hợp đồng dây `HOP-DONG-LIENG.md`, khung P6
 (`THIET-KE-P6.md` §5.1 hàng "Liêng, Poker, Xì Tố"), mã đường tiền hiện có (`CardTableStore.Money.cs`, `V013_card_tables.sql`).
@@ -159,3 +160,26 @@ Soát đối kháng đường tiền 1–2 vòng sau khi xanh (`CLAUDE.md` §3.3
 3. Sảnh K4 → test sảnh.
 4. Đối soát R1–R4 → test có dữ liệu biết trước.
 5. Soát đối kháng 1–2 vòng (`CLAUDE.md` §3.3) → `NHAT-KY` → tag `p6-framework-2` → báo làn Liêng.
+
+## 13. Đã làm — khác bản thiết kế ở đâu (2026-10-27)
+
+Mã: `CardTableStore.Stack.cs` (T1–T4, quét, bộ trả chip mắc kẹt), `V050` + `V059`, actor `TableActor.Stack.cs` (K1–K3), sảnh
+`TableRooms.cs` / `TableTileCommand.cs` / `LobbyTables.cs` (K4), đối soát `LedgerReconciler.CardTables.cs` (R1–R4). Chi tiết và
+số đo kiểm: `NHAT-KY.md` mục 2026-10-27.
+
+| # | Thiết kế nói | Mã làm | Vì sao |
+|---|---|---|---|
+| D1 | `card_seat.buy_ins` đếm lần mua, `UPDATE … WHERE buy_ins = n` (§3 T1, §6) | Bảng **`game.card_buy_in (seat_row_id, n)`** giữ **câu trả lời** của từng lần mua kèm **SHA-256 ý định** (số tiền, giới hạn, ghế…); `n` do actor đếm (`Seat.BuyIns`), lời từ chối được nhớ theo `(dòng ghế, n)` | Lời từ chối phải được nhớ theo khoá như lần giữ (`card_hold_answer`): một lần mua bị bỏ dở rồi tới muộn không được áp dụng. Cùng `n` khác ý định ⇒ **`Conflict`**, không bao giờ trả lời của lần mua khác (quy tắc 3; soát vòng 1 L6) |
+| D2 | T3 luôn là một giao dịch sổ cái | Kết ván **không di chuyển chip nào** (mọi ròng 0, phế 0) ⇒ chỉ chuyển trạng thái ván, **không** giao dịch sổ cái | Sổ cái từ chối giao dịch không bút toán; ván hoà vẫn có kết quả từng ghế (`chips_after`) |
+| D3 | Ràng buộc mới thêm thẳng trong `V050` | `CHECK` trên bảng lớn (`card_round`, `card_round_seat`, `card_hold_answer`) thêm `NOT VALID`; **`V059`** (ban đầu đặt `V051` — trùng số với Sâm, đổi ở vòng soát 2) `VALIDATE` + chỉ mục `card_seat (player_id, id DESC)` cho bộ trả chip mắc kẹt | Luật migration chạy khi hệ đang sống (EF chạy mỗi migration trong một giao dịch; soát vòng 1 M1) |
+| D4 | T2 kiểm "chip ≥ mức cược" | Thêm: ghế mà **một ván sống/cách ly khác** đang giữ chip của người đó ⇒ từ chối ghế (`StrandedStack`) | Hai ván không bao giờ giữ cùng một ví bàn (B2 ở phía chia; soát vòng 1 L5) |
+| D5 | Slot chỉ được đánh dấu đã quét khi 0 ván sống **và** 0 ví bàn mắc kẹt (§5) | `MarkSwept` chỉ so **ván sống**; host chờ `SlotSweep.StacksLeft == 0` của chính lần quét | Một ví bàn do huỷ ván cách ly giải phóng SAU lần đếm thì là việc của bộ trả chip 15 s — ném lỗi ở `MarkSwept` làm host khởi động lại mãi (soát vòng 1 L3) |
+| D6 | — | Bộ quét **bỏ qua** lần ngồi mà khoá trả chip đã áp dụng; lần trả chip **không bao giờ áp dụng được** (Invalid / khoá thuộc ý định khác) ⇒ Error, giao người, **không** tính là "còn lại"; `EndSeat` gặp lỗi đó ⇒ kết thúc dòng ghế một mình | Đếm chúng là "còn lại" thì cửa slot đóng mãi; giữ dòng ghế mở thì bộ ghi sổ ghế dừng mọi bàn sau nó (soát vòng 1 M2) |
+| D7 | K4: `300` một dòng một bàn thật | Một dòng mỗi bàn mở (ở máy chủ bàn còn sống) **và** một dòng **bể** (`uC 0`, `rid` = số bể) cho mỗi (mức, cỡ) chưa có bàn nào | Client chỉ thêm dòng "tạo bàn" cho mức **có** trong `rs` (TLV:321-345): không có dòng bể thì hệ mới không có bàn nào để bấm. Bấm dòng bể ⇒ `315` đặt chỗ ở bàn đang chờ của bể, hoặc mở bàn mới |
+| D8 | K4: `315` giữ chỗ 15 s | `tfb` = 15 s (`TablePolicy.Booking`); chỗ giữ sống thêm **5 s ân hạn** (`BookingGrace`) cho cú bấm "VÀO BÀN" giây cuối, rồi **hết hạn** (JoinRoom sau đó là vào lại, không phải vào chỗ đặt); mỗi người tối đa một chỗ đặt (đặt mới trả chỗ cũ); `316` trả chỗ ngay; JoinRoom chỗ đặt qua **lại** cổng vào trên một lần đọc mới; đặt lại chính bàn mình đang ngồi ⇒ trả `315` không giữ gì, JoinRoom là vào lại | Popup tự đóng mà không gửi `316` khi ví < `mMBI` (BRV:114) ⇒ chỗ giữ phải tự hết hạn (soát vòng 2 L3, L4) |
+| D9 | R1–R4 | R4 = `CardTableStackHoldsItsLiveHolds` chỉ cho ví bàn có **lần ngồi cuối** ở bàn mô hình 1 (hoặc chưa ngồi); R1 = `CardStackIsExplained`: lần ngồi cuối **đang mở** ⇒ ví bàn **đúng bằng** Σ mua + Σ ròng các ván đã kết của nó (không ân hạn); đã kết thúc ⇒ ví bàn > 0 chỉ khi ván sống/cách ly giữ, hoặc trong **2 phút** sau khi lần ngồi — hoặc ván cuối giữ nó — kết thúc (`CardStackStrandedAfter`); R2 = `CardRoundPostsWhatItsRowsSay` / `CardRoundRowsAddUp` / `CardRoundHasExactlyItsTransactions` / `CardRakeIsAccountedFor` hiểu mô hình 2; R3 = `CardSittingPaysBackItsChips` (chỉ bút toán trên ví bàn của chính người ngồi). Thêm (soát vòng 2 M1): `CardStackMovesOnlyAtTheTables`, `CardSittingMovesItsPlayersOwnChips` | Mô hình của một ví bàn = mô hình của lần ngồi CUỐI (một người một ghế tại một thời điểm) |
+| D10 | Lời từ chối nhớ theo mã ván (như lần giữ) | Lời từ chối **chia bài** của mô hình 2 nhớ **kèm ý định**: cùng mã ván, ván khác ⇒ `Conflict` (V050 cho phép `intent` trên dòng từ chối) | Quy tắc 3: cùng khoá khác nội dung không bao giờ được trả lời cũ (soát vòng 2 L2). Mô hình 1 giữ như P6 |
+| D11 | Bộ trả chip mắc kẹt xử lý theo trang | Mỗi lượt đi **hết** các trang (theo id lần ngồi); lần ngồi không bao giờ trả được (Invalid / khoá của ý định khác) bị loại khỏi phép đếm **theo id** | Lấy lại trang đầu mỗi lượt thì 200 lần ngồi hỏng che hết phần sau và cửa slot đóng mãi; trừ theo số lượng thì trừ hai lần (soát vòng 2 L1) |
+
+**Chưa làm, cần chủ dự án quyết:** `307` "chơi ngay" của Liêng (`{gid, aid:1}`, không có mức cược) vẫn trả câu "Chưa có bàn chơi cho
+game này." như mọi game P6 — chọn mức nào (thấp nhất đủ tiền? bàn đang chờ đông nhất?) là quyết định nghiệp vụ.
