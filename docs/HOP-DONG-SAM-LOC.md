@@ -318,7 +318,7 @@ ngoài X1, X2 là lỗi.
 
 ---
 
-## 9. Câu chữ người chơi thấy (đề xuất — chờ chủ dự án duyệt)
+## 9. Câu chữ người chơi thấy (chủ dự án duyệt 2026-10-26)
 
 | # | Khi | Câu |
 |---|---|---|

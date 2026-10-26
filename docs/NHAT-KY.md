@@ -111,7 +111,7 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   bằng 2, mất 15 × (n − 1)) trong khi bỏ lượt không mất gì — nay chỉ giữ cửa khi ghế kế chưa bỏ lượt, và không bao giờ đánh lá cuối
   là 2 khi được bỏ lượt (2 test + 2 đột biến). Nhỏ: `Decode` ném `ArgumentException` cho câu trả lời mang bit máy — nay
   `FormatException` (test + đột biến). Ghi nhận không sửa: nhãn `lt` 3/4 bị client ẩn khi tiền chặt làm ròng dương (chỉ hiển thị).
-  Hỏi chủ dự án: S7 có phạt cả khi người giữ cửa **theo** bằng lá nhỏ hơn lá lớn nhất không (`THIET-KE-SAM-LOC.md` §8).
+  Chủ dự án chốt (2026-10-26): S7 **giữ đúng hai trường hợp** — người giữ cửa **theo** bằng lá nhỏ hơn lá lớn nhất không bị phạt.
 - **Đột biến (đều ĐỎ)**: 12 luật/tiền (chất quyết định lá lẻ · A không bao giờ thấp · bỏ lượt không ra vòng · trần người giữ cửa
   tính 2 lần chặt · bỏ khoản chặt · chặn người báo mà ván không dừng · phế làm tròn lên · lỗi giữ cửa thắng lá 2 · giữ cửa không cần
   "đúng 1 lá" · bỏ chốt tiền giữ · cóng tính 10 · loại ăn trắng thắng thứ tự đánh); 2 máy đối chứng; 3 khung vàng (`lt`→`lT`,
@@ -138,7 +138,9 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   thư mục Tiến Lên hoặc tham số hoá theo game. (b) Sâm cần ô **`tfbs` = 10.000 trong MỌI `202`** của bàn gid 2 (probe P2). (c) Bước
   cắm sẽ thêm dòng ở `CardTableHosting.cs`, `Dockerfile`, `LiveMigrationTests` (V051), `Games.tsx`,
   `DependencyRulesTests.AllowedForHosts`.
-- **Chờ chủ dự án**: câu chữ từ chối mới (`HOP-DONG-SAM-LOC.md` §9 d–g).
+- **Câu chữ** từ chối mới (`HOP-DONG-SAM-LOC.md` §9 d–g): chủ dự án **duyệt** 2026-10-26. `TienLenPlugInTests`: lead sửa trong gói
+  `p6-framework`.
+
 ## 2026-10-26 — Gói khung `p6-framework`: món 1–3 + danh sách `300` mỗi mức cược (nhánh `framework/p6`)
 
 Lead tạm của gói khung (4 làn Sâm / Liêng / Phỏm / Mậu Binh rebase lên tag `p6-framework`). Món 1 (`c615c07`, đã trên main): game

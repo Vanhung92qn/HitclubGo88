@@ -3,7 +3,7 @@
 Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — Sâm Lốc lắp vào khung bàn bài: luật đã chốt, tiền giữ, đồng hồ, máy đánh hộ, lớp cắm.
 
 **Mục lục:** 1. Phạm vi và trạng thái · 2. Luật và tiền đã chốt · 3. Tiền giữ · 4. Đồng hồ · 5. Máy đánh hộ · 6. Lớp cắm vào
-khung · 7. Kiểm chứng · 8. Còn mở.
+khung · 7. Kiểm chứng · 8. Còn mở, và đã chốt.
 
 Hợp đồng dây: `docs/HOP-DONG-SAM-LOC.md`. Khung bàn bài (đường tiền giữ-theo-ván, quyết toán / huỷ / cách ly, sảnh, nối lại):
 `docs/THIET-KE-P6.md` — Sâm dùng lại nguyên, **không viết đường tiền mới**.
@@ -100,10 +100,10 @@ báo. Hai điều kiện in đậm là sửa sau vòng soát đối kháng (bả
 `e2e/sam-probes` (6 probe × 2 bộ mã). Đột biến đã chạy: 12 luật/tiền, 2 máy đối chứng, 3 khung vàng, 2 probe — đều ĐỎ. Chi tiết:
 `docs/NHAT-KY.md` mục 2026-10-26 Sâm Lốc.
 
-## 8. Còn mở
+## 8. Còn mở, và đã chốt
 
-- Câu chữ từ chối mới (`HOP-DONG-SAM-LOC.md` §9 d–g) — chờ chủ dự án duyệt.
-- **Câu hỏi cho chủ dự án (S7 mở rộng?)** — S7 như đã duyệt chỉ phạt người giữ cửa khi nó **đi đầu** lá lẻ không phải lớn nhất,
-  hoặc **bỏ lượt** khi chặn được. Nó **theo** một lá lẻ bằng lá **nhỏ hơn** lá lớn nhất của mình (vẫn chặn được bàn) rồi ghế kế về
-  thì không bị phạt. Luật "báo 1" truyền thống thường phạt cả trường hợp này (phải đánh lá lớn nhất). Giữ như đã duyệt, hay mở rộng?
 - Bot ở bàn Sâm: chưa (bàn Tiến Lên cũng chưa có bot).
+
+**Đã chốt sau vòng soát (chủ dự án, 2026-10-26):** câu chữ từ chối `HOP-DONG-SAM-LOC.md` §9 d–g **duyệt**; S7 **giữ đúng hai trường
+hợp** (đi đầu lá lẻ không lớn nhất / bỏ lượt dù chặn được) — người giữ cửa **theo** bằng lá nhỏ hơn lá lớn nhất của mình **không**
+bị phạt.
