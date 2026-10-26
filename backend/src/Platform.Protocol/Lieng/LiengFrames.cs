@@ -1,0 +1,262 @@
+using System.Text.Json.Nodes;
+using Platform.Protocol.Tables;
+
+namespace Platform.Protocol.Lieng;
+
+/// <summary>
+/// Liêng's frames of a round, each spelled exactly as the client reads it. Contract: docs/HOP-DONG-LIENG.md §7. Client
+/// sources: LMM = Client/assets/lieng/_restored_scripts/r000/AloneLiengMessageManager.ts, LFS = …/AloneLiengFullScreenGameView.ts,
+/// BBG = Client/assets/poker/_restored_scripts/r000/AlonePokerFullScreenGameView.ts (class BaseBettingGame). Every name is
+/// written out — no naming policy: <c>tP</c>, <c>fP</c>, <c>cb</c>, <c>mb</c>, <c>mX</c>, <c>rM</c>, <c>rh</c> are case-exact.
+/// </summary>
+/// <remarks>
+/// <para>HIDDEN CARDS. A frame here has room for ONE hand at most: 700 is the receiver's own hand (or none), 709 the cards a
+/// seat turned up itself, and a result row carries cards only as a <see cref="LiengShownHand"/> — given for the seats whose
+/// hands the round's end made public and for no other. This assembly references no project and cannot see the rules: whose
+/// hand a 700 is, and which hands are public at the end, is decided where the frame is made (the game, from ONE seat's view
+/// and from the rules' outcome) and sent (the table: a seat's frame to that seat's socket only).</para>
+/// <para>MONEY. The client computes nothing but the ante at the deal (LFS:79-84): <c>m</c> is a seat's chips, <c>cb</c> what
+/// it has in the round, <c>mb</c> the table's bet, <c>mX</c> its net of the round, <c>rM</c> its main balance plus its chips
+/// (docs/HOP-DONG-LIENG.md §9) — each an absolute number, never a difference. A 702 goes once the settlement is committed and
+/// says what it wrote. Every amount is an integer a JavaScript number holds exactly.</para>
+/// <para>Cards go on the wire in the order given: the client shows a hand as it arrives.</para>
+/// </remarks>
+public static class LiengFrames
+{
+    private const long MaxSafeAmount = 9_007_199_254_740_991;
+
+    /// <summary>
+    /// 700, the deal, to ONE receiver (LMM:150-152; BBG:982-1064): <c>cs</c> its three cards — none for a seat not dealt in,
+    /// which then watches —, <c>lpi</c> every player dealt in: the client gives each of them three card backs and takes the
+    /// ante off their chips itself. A 700 that finds the client playing makes it reconnect (LMM:151).
+    /// </summary>
+    public static JsonArray Deal(IReadOnlyList<int> hand, IReadOnlyList<long> dealtPlayerIds)
+    {
+        ArgumentNullException.ThrowIfNull(hand);
+        ArgumentNullException.ThrowIfNull(dealtPlayerIds);
+        if (hand.Count is not (0 or LiengWire.HandSize))
+        {
+            throw new ArgumentException($"A dealt hand is {LiengWire.HandSize} cards, or none for a seat not dealt in.", nameof(hand));
+        }
+
+        return Extension(new JsonObject
+        {
+            ["cmd"] = Int(LiengWire.Deal),
+            ["cs"] = Cards(hand),
+            ["lpi"] = Players(dealtPlayerIds),
+        });
+    }
+
+    /// <summary>
+    /// 701 WITHOUT <c>fP</c>: the squeeze is over — the client turns its own cards up — and <c>tP.uid</c> bets first (LMM:164).
+    /// </summary>
+    public static JsonArray BettingOpened(long firstPlayerId) =>
+        Extension(new JsonObject { ["cmd"] = Int(LiengWire.Turn), ["tP"] = Player(firstPlayerId) });
+
+    /// <summary>
+    /// 701 with <c>fP</c>: a seat acted and the round goes on (LMM:153-163). <c>fP</c> is the move as the client applies it —
+    /// <c>pS</c> what it did, <c>cb</c> its whole bet now, <c>m</c> its chips left —, <c>tP.uid</c> who acts next, <c>mb</c> the
+    /// table's bet. The server never echoes 704 / 705 / 706 / 710: this frame is the answer to every one of them.
+    /// </summary>
+    public static JsonArray Acted(LiengMove move, long nextPlayerId, long maxBet)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+        if (maxBet < move.Bet)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxBet), maxBet, "The table's bet is at least the bet of the seat that acted.");
+        }
+
+        return Extension(new JsonObject
+        {
+            ["cmd"] = Int(LiengWire.Turn),
+            ["fP"] = MoveOf(move),
+            ["tP"] = Player(nextPlayerId),
+            ["mb"] = Int(Amount(maxBet, minimum: 1, nameof(maxBet))),
+        });
+    }
+
+    /// <summary>709 to everybody, the seat that showed included: <c>uid</c> turned <c>cs</c> face up (LFS:548-569).</summary>
+    public static JsonArray Shown(long playerId, IReadOnlyList<int> cards)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        if (cards.Count is 0 or > LiengWire.MostShown)
+        {
+            throw new ArgumentException($"A show is one or {LiengWire.MostShown} cards.", nameof(cards));
+        }
+
+        return Extension(new JsonObject { ["cmd"] = Int(LiengWire.Show), ["uid"] = TableWire.Uid(playerId), ["cs"] = Cards(cards) });
+    }
+
+    /// <summary>
+    /// 702, the end of a round (LMM:165-173; BBG:1065-1193). <c>fP</c> is the move that ended it AND its seat's result row;
+    /// <c>ps</c> a row for every OTHER seat dealt in — the client handles <c>ps</c> and then <c>fP</c>, so a seat in both would
+    /// be shown twice; no <c>fP</c> when the round ended with no move (nobody could bet). <c>pots</c>: each pot, its amount
+    /// and who takes it — the client sends the pot's chips to that seat (LFS:140-198).
+    /// </summary>
+    public static JsonArray Finished(LiengLastMove? last, IReadOnlyList<LiengSeatResult> others, IReadOnlyList<LiengPot> pots)
+    {
+        ArgumentNullException.ThrowIfNull(others);
+        ArgumentNullException.ThrowIfNull(pots);
+        var seen = new HashSet<long>();
+        var payload = new JsonObject { ["cmd"] = Int(LiengWire.Finish) };
+        if (last is not null)
+        {
+            ArgumentNullException.ThrowIfNull(last.Result);
+            seen.Add(last.Result.PlayerId);
+            var row = MoveOf(new LiengMove(last.Result.PlayerId, last.Status, last.Bet, last.Result.Chips));
+            Result(row, last.Result);
+            payload["fP"] = row;
+        }
+
+        var rows = new JsonArray();
+        foreach (var other in others)
+        {
+            ArgumentNullException.ThrowIfNull(other);
+            if (!seen.Add(other.PlayerId))
+            {
+                throw new ArgumentException("Each seat dealt in has one result row, fP's seat included.", nameof(others));
+            }
+
+            var row = new JsonObject { ["uid"] = TableWire.Uid(other.PlayerId), ["m"] = Int(Amount(other.Chips, minimum: 0, nameof(others))) };
+            Result(row, other);
+            rows.Add(row);
+        }
+
+        if (seen.Count is < LiengWire.MinimumPlayers or > LiengWire.MaximumPlayers)
+        {
+            throw new ArgumentException($"A round ends with {LiengWire.MinimumPlayers} to {LiengWire.MaximumPlayers} seats dealt in.", nameof(others));
+        }
+
+        if (pots.Count is 0 or > LiengWire.MaximumPlayers)
+        {
+            throw new ArgumentException("A round ends with one pot or more, one for each level a seat still in stopped at at the most.", nameof(pots));
+        }
+
+        var list = new JsonArray();
+        for (var i = 0; i < pots.Count; i++)
+        {
+            var pot = pots[i];
+            if (!seen.Contains(pot.WinnerId))
+            {
+                throw new ArgumentException("A pot goes to a seat dealt in.", nameof(pots));
+            }
+
+            list.Add(new JsonObject
+            {
+                ["id"] = Int(i),
+                ["m"] = Int(Amount(pot.Amount, minimum: 1, nameof(pots))),
+                ["uid"] = TableWire.Uid(pot.WinnerId),
+            });
+        }
+
+        payload["ps"] = rows;
+        payload["pots"] = list;
+        return Extension(payload);
+    }
+
+    // fP of a 701, and the head of fP of a 702.
+    private static JsonObject MoveOf(LiengMove move)
+    {
+        if (move.Status is < LiengSeatStatus.Fold or > LiengSeatStatus.AllIn)
+        {
+            throw new ArgumentOutOfRangeException(nameof(move), move.Status, "A move's pS is 1 (fold) to 5 (all in).");
+        }
+
+        return new JsonObject
+        {
+            ["uid"] = TableWire.Uid(move.PlayerId),
+            ["pS"] = Int((long)move.Status),
+            ["cb"] = Int(Amount(move.Bet, minimum: 1, nameof(move))),
+            ["m"] = Int(Amount(move.Chips, minimum: 0, nameof(move))),
+        };
+    }
+
+    // The rest of a result row (BBG:1100-1189): mX, rM, and — for a hand made public — rh and cs.
+    private static void Result(JsonObject row, LiengSeatResult result)
+    {
+        row["mX"] = Int(Math.Abs(result.Net) <= MaxSafeAmount ? result.Net : throw new ArgumentOutOfRangeException(nameof(result), result.Net, "mX is an integer a JavaScript number holds."));
+        row["rM"] = Int(Amount(result.RealMoney, minimum: 0, nameof(result)));
+        if (result.Shown is { } shown)
+        {
+            ArgumentNullException.ThrowIfNull(shown.Cards);
+            if (shown.Label is < 0 or > LiengWire.HighestLabel || shown.Cards.Count != LiengWire.HandSize)
+            {
+                throw new ArgumentException($"A shown hand is {LiengWire.HandSize} cards with a label from 0 to {LiengWire.HighestLabel}.", nameof(result));
+            }
+
+            row["rh"] = Int(shown.Label);
+            row["cs"] = Cards(shown.Cards);
+        }
+    }
+
+    private static JsonObject Player(long playerId) => new() { ["uid"] = TableWire.Uid(playerId) };
+
+    private static JsonArray Players(IReadOnlyList<long> playerIds)
+    {
+        if (playerIds.Count is < LiengWire.MinimumPlayers or > LiengWire.MaximumPlayers || playerIds.Distinct().Count() != playerIds.Count)
+        {
+            throw new ArgumentException($"{LiengWire.MinimumPlayers} to {LiengWire.MaximumPlayers} players are dealt in, each once.", nameof(playerIds));
+        }
+
+        var list = new JsonArray();
+        foreach (var playerId in playerIds)
+        {
+            list.Add(TableWire.Uid(playerId));
+        }
+
+        return list;
+    }
+
+    private static JsonArray Cards(IReadOnlyList<int> codes)
+    {
+        ArgumentNullException.ThrowIfNull(codes);
+        var cards = new JsonArray();
+        var seen = 0UL;
+        foreach (var code in codes)
+        {
+            if (code is < 0 or >= LiengWire.DeckSize || (seen & (1UL << code)) != 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(codes), code, "A card is a code from 0 to 51, once.");
+            }
+
+            seen |= 1UL << code;
+            cards.Add(Int(code));
+        }
+
+        return cards;
+    }
+
+    private static long Amount(long amount, long minimum, string name) =>
+        amount >= minimum && amount <= MaxSafeAmount
+            ? amount
+            : throw new ArgumentOutOfRangeException(name, amount, $"An amount here is {minimum} to 2^53 - 1.");
+
+    private static JsonArray Extension(JsonObject payload) => [Int(TableWire.ExtensionResponse), payload];
+
+    // Integers always as long: the codec writes a long in its smallest MessagePack form and as a JSON number.
+    private static JsonValue Int(long value) => JsonValue.Create(value);
+}
+
+/// <summary><c>fP</c> of a 701: a seat's move as the client applies it (LMM:155-161).</summary>
+/// <param name="Status"><c>pS</c>: 1 fold, 2 call, 3 check, 4 raise, 5 all in.</param>
+/// <param name="Bet"><c>cb</c>: the seat's whole bet in the round now, the ante included.</param>
+/// <param name="Chips"><c>m</c>: the seat's chips left on the table.</param>
+public sealed record LiengMove(long PlayerId, LiengSeatStatus Status, long Bet, long Chips);
+
+/// <summary>A seat's result row in a 702 (BBG:1100-1189).</summary>
+/// <param name="Chips"><c>m</c>: the seat's chips after the settlement.</param>
+/// <param name="RealMoney"><c>rM</c>: the player's main balance plus its chips (docs/HOP-DONG-LIENG.md §9.2).</param>
+/// <param name="Net"><c>mX</c>: what the round gave (+) or took (−); above 0 the client plays the win.</param>
+/// <param name="Shown">The hand, when the round's end made it public; null for a seat that folded or won alone.</param>
+public sealed record LiengSeatResult(long PlayerId, long Chips, long RealMoney, long Net, LiengShownHand? Shown);
+
+/// <summary>A hand made public at the end: <c>rh</c> its label, <c>cs</c> its three cards.</summary>
+public sealed record LiengShownHand(int Label, IReadOnlyList<int> Cards);
+
+/// <summary><c>fP</c> of a 702: the move that ended the round, and its seat's result.</summary>
+/// <param name="Status"><c>pS</c> of the move.</param>
+/// <param name="Bet"><c>cb</c>: the seat's whole bet in the round.</param>
+public sealed record LiengLastMove(LiengSeatStatus Status, long Bet, LiengSeatResult Result);
+
+/// <summary>A pot of a 702: its amount and who takes it. Its <c>id</c> is its place in the list, the main pot 0.</summary>
+public sealed record LiengPot(long Amount, long WinnerId);

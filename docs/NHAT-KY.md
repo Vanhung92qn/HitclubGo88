@@ -220,6 +220,13 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
   ngược 15 s; (5) lệnh trùng / sai lượt: **lead xử ở mối nối** (game nhận lệnh theo thứ tự tới; cần thì khung cấp số nhận lệnh) —
   luật cược giả định lệnh tới đúng thứ tự, `Games.Lieng` không đổi. Lead dựng ví bàn + StartPolicy #2 trong `p6-framework` theo
   §5/§7. Có tag ⇒ rebase, cắm Liêng, V060; test PostgreSQL trên `C:\pg-test` (chuỗi kết nối qua biến môi trường, không vào repo).
+- **Trước tag, không đụng khung:** `backend/src/Platform.Protocol/Lieng/` — `LiengWire` + `LiengFrames` (`700`, `701` có/không
+  `fP`, `709`, `702`; tên ô viết tay từng chữ). Khung vàng hai bộ mã `Platform.GameHost.Tests/LiengFramesTests` (13 bài; byte
+  MessagePack mong đợi tính bằng bộ mã JS độc lập `e2e/stub/msgpack.mjs`, không bằng bộ mã đang kiểm). Đột biến: `rM` → `rm` ⇒ 3 bài
+  đỏ; luôn ghi `rh` cho dòng chưa lộ bài ⇒ 2 bài đỏ. Test kiến trúc 31/31 xanh. Phần riêng `202`, `699`, `204/708` chờ khung mới.
+- **HANDOFF: cần lead gộp (gói khung):** `TablePhase.Playing = 3` nhưng màn bàn Liêng chỉ coi `gS == 4` là đang chơi (LMM:90) ⇒
+  với 3, người nối lại giữa ván không dựng lại được ván. Tiến Lên nhận cả 3 và 4 ⇒ đề xuất `Playing = 4` cho mọi game của khung
+  (Mậu Binh cùng họ `BaseBettingGame`: kiểm cùng chỗ). Chi tiết: `THIET-KE-LIENG.md` §7.
 
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 

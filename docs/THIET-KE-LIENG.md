@@ -181,6 +181,16 @@ Ví bàn (§5) và StartPolicy #2 do lead dựng trong gói `p6-framework` theo 
 làn Liêng đã đặt tiền tố tên game (`LiengRoundState`, `LiengRoundTranscript`) để không đụng, đề xuất giới hạn phép dò vào không gian
 tên `Games.TienLen` (`NHAT-KY.md` 2026-10-26).
 
+**HANDOFF: cần lead gộp (gói khung)** — `TablePhase.Playing = 3` (`Platform.Protocol/Tables/TableWire.cs`), nhưng màn bàn Liêng
+**chỉ coi `gS == 4` là đang chơi** (LMM:90: `4 === gS ? VIEWING : WAITING`); với `3`, người nối lại giữa ván bị đưa về pha chờ và
+không dựng lại ván. Tiến Lên nhận cả 3 lẫn 4 (`HOP-DONG-TIEN-LEN.md` F15), nên đề xuất: `Playing = 4` cho mọi game của khung, hoặc
+giá trị theo game. Mậu Binh (cùng họ `BaseBettingGame`) nên kiểm cùng chỗ trong client của nó.
+
+**Đã làm trước tag (không đụng khung):** `Platform.Protocol/Lieng` — `LiengWire` (mã lệnh, hằng của client) và `LiengFrames`
+(`700`, `701` có / không `fP`, `709`, `702`; các bản ghi `LiengMove`, `LiengSeatResult`, `LiengShownHand`, `LiengLastMove`,
+`LiengPot`). Khung vàng hai bộ mã: `Platform.GameHost.Tests/LiengFramesTests` (13 bài). Phần riêng của `202`, `699`, `204/708` chờ
+khung mới (`TableSnapshot` phải mang chip, `rM`, `As` và `gS` 4).
+
 ## 8. Lộ trình
 
 1. ✅ Luật thuần + máy đối chứng + hợp đồng dây + probe stub (làn này).
