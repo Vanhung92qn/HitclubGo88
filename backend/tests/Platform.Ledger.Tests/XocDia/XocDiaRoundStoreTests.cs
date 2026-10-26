@@ -1,4 +1,5 @@
 using Games.XocDia;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Ledger.Tests.Infrastructure;
@@ -53,6 +54,96 @@ public sealed class XocDiaRoundStoreTests(PostgresFixture fixture)
             + $"status = 3, settled_at = clock_timestamp() WHERE id = {closed.Id}");
         var blocked = await Assert.ThrowsAsync<PostgresException>(() => rewrite.ExecuteNonQueryAsync(Ct));
         Assert.Equal("GAM02", blocked.SqlState);
+    }
+
+    [Fact]
+    public async Task A_pending_set_cau_override_forces_the_coins_at_the_close_in_a_room()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XocDiaWorld.CreateAsync(db, Ct);
+        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaWorld.GameId, XocDiaWorld.Rooms, LabClosed);
+        var lease = await store.TryAcquireLeaseAsync("host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct) ?? throw new InvalidOperationException("The lease is held elsewhere.");
+
+        // Opened all-red (rt 0) in a non-jackpot room (the plain close path); the admin forces all-white (rt 4).
+        var round = await store.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
+            ?? throw new InvalidOperationException("The round did not open.");
+        await SetOverrideAsync(db, XocDiaWorld.HoaChuTuoc, 1, 1, 1, 1);
+        await world.ShiftAsync(round.Id, TimeSpan.FromMinutes(5), Ct);
+
+        Assert.True(await store.CloseAsync(lease, round.Id, Ct));
+
+        Assert.Equal(4, await db.ScalarAsync<int>($"SELECT (coin1 + coin2 + coin3 + coin4)::int FROM game.xocdia_round WHERE id = {round.Id}"));
+        // The md5 was rewritten to match the forced coins, so ck_xocdia_round_commitment still holds.
+        Assert.Equal(
+            await db.ScalarAsync<string>($"SELECT md5('1-1-1-1|' || result_key) FROM game.xocdia_round WHERE id = {round.Id}"),
+            await db.ScalarAsync<string>($"SELECT md5 FROM game.xocdia_round WHERE id = {round.Id}"));
+        Assert.Equal(1, await db.ScalarAsync<int>(
+            $"SELECT count(*)::int FROM game.xocdia_result_override WHERE game_id = {XocDiaWorld.GameId} AND room = {XocDiaWorld.HoaChuTuoc} AND status = 2 AND applied_round_id = {round.Id} AND applied_at IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task Auto_thua_forces_the_house_least_loss_coins_when_a_wallet_bets()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XocDiaWorld.CreateAsync(db, Ct);
+        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaWorld.GameId, XocDiaWorld.Rooms, LabClosed);
+        var lease = await store.TryAcquireLeaseAsync("host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct) ?? throw new InvalidOperationException("The lease is held elsewhere.");
+        await ArmAutoLoseAsync(db, 100);
+        var player = await world.Players.PlayerAsync(100_000_000, Ct);
+
+        var round = await store.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
+            ?? throw new InvalidOperationException("The round did not open.");
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(6), Ct);
+        await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (Even, 5_000_000L)));
+        await world.ShiftAsync(round.Id, TimeSpan.FromMinutes(5), Ct);
+
+        Assert.True(await store.CloseAsync(lease, round.Id, Ct));
+
+        // Even (rt 0/2/4) was backed heavily, so auto-thua forces an ODD count — Even loses, the house keeps the stake.
+        Assert.Equal(1, await db.ScalarAsync<int>($"SELECT (coin1 + coin2 + coin3 + coin4) % 2 FROM game.xocdia_round WHERE id = {round.Id}"));
+    }
+
+    [Fact]
+    public async Task Set_cau_takes_precedence_over_auto_thua()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XocDiaWorld.CreateAsync(db, Ct);
+        var store = new XocDiaRoundStore(db.App, db.Ledger, TimeProvider.System, XocDiaWorld.GameId, XocDiaWorld.Rooms, LabClosed);
+        var lease = await store.TryAcquireLeaseAsync("host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct) ?? throw new InvalidOperationException("The lease is held elsewhere.");
+        await ArmAutoLoseAsync(db, 100);
+        var player = await world.Players.PlayerAsync(100_000_000, Ct);
+
+        var round = await store.OpenAsync(lease, XocDiaWorld.HoaChuTuoc, RoundSchedule.Default, XocDiaWorld.MinimumStake, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct)
+            ?? throw new InvalidOperationException("The round did not open.");
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(6), Ct);
+        await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(player, (Even, 5_000_000L)));
+        await world.ShiftAsync(round.Id, TimeSpan.FromMinutes(5), Ct);
+        // Auto-thua would force an ODD count (Even loses); set-cầu forces rt 4 (EVEN) and must win.
+        await SetOverrideAsync(db, XocDiaWorld.HoaChuTuoc, 1, 1, 1, 1);
+
+        Assert.True(await store.CloseAsync(lease, round.Id, Ct));
+
+        Assert.Equal(4, await db.ScalarAsync<int>($"SELECT (coin1 + coin2 + coin3 + coin4)::int FROM game.xocdia_round WHERE id = {round.Id}"));
+    }
+
+    private static readonly IConfiguration LabClosed = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
+        .Build();
+
+    /// <summary>A pending set-cầu override for a Xóc Đĩa room, written as the OWNER (the admin service's write path has its own tests).</summary>
+    private static async Task SetOverrideAsync(TestDatabase db, short room, int coin1, int coin2, int coin3, int coin4)
+    {
+        await using var insert = db.Admin.CreateCommand(
+            $"INSERT INTO game.xocdia_result_override (game_id, room, coin1, coin2, coin3, coin4, created_by) VALUES ({XocDiaWorld.GameId}, {room}, {coin1}, {coin2}, {coin3}, {coin4}, 'admin:tester')");
+        await insert.ExecuteNonQueryAsync(Ct);
+    }
+
+    /// <summary>Arms auto-thua for the version at <paramref name="percent"/>%, written as the OWNER.</summary>
+    private static async Task ArmAutoLoseAsync(TestDatabase db, int percent)
+    {
+        await using var insert = db.Admin.CreateCommand(
+            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({XocDiaWorld.GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
+        await insert.ExecuteNonQueryAsync(Ct);
     }
 
     // ---- Opening ----

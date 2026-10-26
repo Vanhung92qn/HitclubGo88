@@ -1,4 +1,5 @@
 using Games.XocDia;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.GameHost.Realtime;
@@ -27,7 +28,8 @@ internal static class XocDiaHosting
                 provider.GetRequiredService<PostgresLedger>(),
                 provider.GetRequiredService<TimeProvider>(),
                 gameId,
-                rooms))
+                rooms,
+                provider.GetService<IConfiguration>()))
             .AddKeyedSingleton<IXocDiaChat>(gameId, (provider, _) => new XocDiaChatStore(provider.GetRequiredService<NpgsqlDataSource>(), gameId))
             .AddKeyedSingleton(gameId, (provider, _) => new XocDiaBetWriter(
                 provider.GetRequiredKeyedService<IXocDiaRoundStore>(gameId),

@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Games.XocDia;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -29,7 +30,7 @@ namespace Platform.Infrastructure.Games.XocDia;
 /// </remarks>
 /// <param name="gameId">The version's gid: the rounds' game_id, and its rows in game.lease and game.game_switch.</param>
 /// <param name="rooms">The version's rooms, indexes 0 to <paramref name="rooms"/> − 1 of game.xocdia_round.room.</param>
-public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, short rooms) : IXocDiaRoundStore
+public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, short rooms, IConfiguration? configuration = null) : IXocDiaRoundStore
 {
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -39,6 +40,9 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
     /// <summary>How many rooms the version plays: indexes 0 to Rooms − 1.</summary>
     public short Rooms { get; } = rooms > 0 ? rooms : throw new ArgumentOutOfRangeException(nameof(rooms), rooms, "A version plays one room at least.");
+
+    /// <summary>The cryptographic source for admin auto-thua — its percentage roll and its tie-break (CLAUDE.md rule 15).</summary>
+    private static readonly CryptoRandomSource AutoLoseRandom = new();
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The lease (shared by the version's rooms)
@@ -343,21 +347,38 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         return opened;
     }
 
-    /// <summary>Closes betting (1 → 2) at the close time — no money moves, the result is in the row since the open. False when
-    /// not open, not yet due, the lease is not held, or it was taken only after the close time (the round is refunded).</summary>
+    /// <summary>
+    /// Closes betting (1 → 2) at the close time. No ledger money moves (the settlement is separate); the result is the
+    /// row's since the open UNLESS the admin forces it HERE — set-cầu or auto-thua, finalised at this close while sign-up
+    /// is closed (docs/THIET-KE-ADMIN-CAN-THIEP.md). False when not open, not yet due, the lease is not held, or it was
+    /// taken only after the close time (the round is refunded). Tests without config take the plain single-UPDATE close.
+    /// </summary>
     public async Task<bool> CloseAsync(XocDiaLease lease, long roundId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
-        await using var command = dataSource.CreateCommand(
-            $"""
-            UPDATE game.xocdia_round AS r
-               SET status = {(short)XocDiaRoundStatus.Closed}, closed_at = clock_timestamp()
-             WHERE r.id = $4 AND r.status = {(short)XocDiaRoundStatus.Open} AND r.closes_at <= clock_timestamp()
-               AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
-            """);
-        AddLease(command, lease);
-        command.Parameters.Add(Bigint(roundId));
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        if (configuration is null)
+        {
+            await using var command = dataSource.CreateCommand(
+                $"""
+                UPDATE game.xocdia_round AS r
+                   SET status = {(short)XocDiaRoundStatus.Closed}, closed_at = clock_timestamp()
+                 WHERE r.id = $4 AND r.status = {(short)XocDiaRoundStatus.Open} AND r.closes_at <= clock_timestamp()
+                   AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
+                """);
+            AddLease(command, lease);
+            command.Parameters.Add(Bigint(roundId));
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        if (!(await CloseWithinAsync(connection, transaction, lease, roundId, cancellationToken).ConfigureAwait(false)).Closed)
+        {
+            return false;
+        }
+
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>
@@ -379,43 +400,174 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        var outcome = await CloseWithinAsync(connection, transaction, lease, roundId, cancellationToken).ConfigureAwait(false);
+        if (!outcome.Closed)
+        {
+            return false;
+        }
+
+        // The jackpot pops only on an EMPTY round, and never when the admin forced a result (the forced coins win; the
+        // ask waits for a later empty round) — so a forced result counts as "not empty" here.
+        await JackpotStore.CloseRoundWithinAsync(
+                connection, transaction, GameId, roundId, outcome.Gn, outcome.WalletStake, outcome.AnyWallet || outcome.Forced is not null, jackpot, resultsOf, cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Closes a round (1 → 2) WITHIN an open transaction, finalising the admin result control for its room: the round is
+    /// locked FOR UPDATE (that waits for every bet batch holding it FOR SHARE, and none can follow), its positions are
+    /// read, then — while sign-up is closed — a pending set-cầu override (precedence) or auto-thua forces the four coins,
+    /// their commitment key's md5 kept consistent (V090 lets the result change at this 1 → 2 close). Returns whether it
+    /// closed, the number, the wallet stake and whether any wallet bet, and the forced coins if any. The caller commits
+    /// (and, for the jackpot room, decides the jackpot in the same transaction).
+    /// </summary>
+    private async Task<(bool Closed, long Gn, long WalletStake, bool AnyWallet, Coins? Forced)> CloseWithinAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, XocDiaLease lease, long roundId, CancellationToken cancellationToken)
+    {
         long gn;
-        await using (var close = new NpgsqlCommand(
+        short room;
+        await using (var locking = new NpgsqlCommand(
             $"""
-            UPDATE game.xocdia_round AS r
-               SET status = {(short)XocDiaRoundStatus.Closed}, closed_at = clock_timestamp()
+            SELECT r.gn, r.room
+              FROM game.xocdia_round AS r
              WHERE r.id = $4 AND r.status = {(short)XocDiaRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
-            RETURNING r.gn
+               FOR UPDATE OF r
             """,
             connection,
             transaction))
         {
-            AddLease(close, lease);
-            close.Parameters.Add(Bigint(roundId));
-            if (await close.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long closed)
+            AddLease(locking, lease);
+            locking.Parameters.Add(Bigint(roundId));
+            await using var reader = await locking.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                return false;
+                return (false, 0, 0, false, null);
             }
 
-            gn = closed;
+            gn = reader.GetInt64(0);
+            room = reader.GetInt16(1);
         }
 
+        // A fresh statement: every batch the lock waited for has committed, and none can follow it.
         long walletStake;
-        bool wallets;
+        bool anyWallet;
         await using (var positions = new NpgsqlCommand(
             "SELECT count(*), coalesce(sum(p.stake), 0)::bigint FROM game.xocdia_round_player AS p WHERE p.round_id = $1", connection, transaction))
         {
             positions.Parameters.Add(Bigint(roundId));
             await using var reader = await positions.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-            wallets = reader.GetInt64(0) > 0;
+            anyWallet = reader.GetInt64(0) > 0;
             walletStake = reader.GetInt64(1);
         }
 
-        await JackpotStore.CloseRoundWithinAsync(connection, transaction, GameId, roundId, gn, walletStake, wallets, jackpot, resultsOf, cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return true;
+        var (forced, overrideId) = await ForceAtCloseAsync(connection, transaction, room, roundId, anyWallet, cancellationToken).ConfigureAwait(false);
+
+        var laid = forced is null
+            ? string.Empty
+            : ", coin1 = $5, coin2 = $6, coin3 = $7, coin4 = $8, md5 = md5($5::text || '-' || $6::text || '-' || $7::text || '-' || $8::text || '|' || r.result_key)";
+        await using (var close = new NpgsqlCommand(
+            $"""
+            UPDATE game.xocdia_round AS r
+               SET status = {(short)XocDiaRoundStatus.Closed}, closed_at = clock_timestamp(){laid}
+             WHERE r.id = $4 AND r.status = {(short)XocDiaRoundStatus.Open} AND r.closes_at <= clock_timestamp()
+               AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
+            """,
+            connection,
+            transaction))
+        {
+            AddLease(close, lease);
+            close.Parameters.Add(Bigint(roundId));
+            if (forced is { } f)
+            {
+                close.Parameters.Add(Smallint((short)(int)f.First));
+                close.Parameters.Add(Smallint((short)(int)f.Second));
+                close.Parameters.Add(Smallint((short)(int)f.Third));
+                close.Parameters.Add(Smallint((short)(int)f.Fourth));
+            }
+
+            if (await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new InvalidOperationException($"Xóc Đĩa round {roundId} was locked to close and did not close.");
+            }
+        }
+
+        if (overrideId is { } id)
+        {
+            await using var mark = new NpgsqlCommand(
+                "UPDATE game.xocdia_result_override SET status = 2, applied_round_id = $2, applied_at = clock_timestamp() WHERE id = $1",
+                connection,
+                transaction);
+            mark.Parameters.Add(Bigint(id));
+            mark.Parameters.Add(Bigint(roundId));
+            await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return (true, gn, walletStake, anyWallet, forced);
+    }
+
+    /// <summary>
+    /// The admin result control for a room at the close (docs/THIET-KE-ADMIN-CAN-THIEP.md), finalised HERE before the
+    /// client is shown anything and only while sign-up is closed: a pending set-cầu override (precedence), else auto-thua
+    /// — the four coins that keep the house the most over the bets — and only with wallet bets on the table (never an
+    /// empty round, so it never races a jackpot pop). Any trouble reading the dial leaves the roll (CLAUDE.md rule 16).
+    /// </summary>
+    private async Task<(Coins? Forced, long? OverrideId)> ForceAtCloseAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, short room, long roundId, bool anyWallet, CancellationToken cancellationToken)
+    {
+        if (configuration is null || !IdentityOptions.RegistrationClosed(configuration))
+        {
+            return (null, null);
+        }
+
+        Coins? forced = null;
+        long? overrideId = null;
+        await using (var pending = new NpgsqlCommand(
+            "SELECT id, coin1, coin2, coin3, coin4 FROM game.xocdia_result_override WHERE game_id = $1 AND room = $2 AND status = 1 FOR UPDATE SKIP LOCKED",
+            connection,
+            transaction))
+        {
+            pending.Parameters.Add(Smallint(GameId));
+            pending.Parameters.Add(Smallint(room));
+            await using var row = await pending.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await row.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                overrideId = row.GetInt64(0);
+                forced = new Coins((CoinFace)row.GetInt16(1), (CoinFace)row.GetInt16(2), (CoinFace)row.GetInt16(3), (CoinFace)row.GetInt16(4));
+            }
+        }
+
+        if (forced is null && anyWallet)
+        {
+            int percent;
+            await using (var control = new NpgsqlCommand(
+                "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
+            {
+                control.Parameters.Add(Smallint(GameId));
+                // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+                percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            }
+
+            if (AutoLose.Strikes(percent, AutoLoseRandom.NextBelow(100)))
+            {
+                var bets = new List<PlacedBet>();
+                await using var betCommand = new NpgsqlCommand(
+                    "SELECT b.id, b.player_id, b.gate, b.amount FROM game.xocdia_bet AS b WHERE b.round_id = $1 ORDER BY b.id", connection, transaction);
+                betCommand.Parameters.Add(Bigint(roundId));
+                await using var reader = await betCommand.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    bets.Add(new PlacedBet(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt16(2), reader.GetInt64(3)));
+                }
+
+                forced = AutoLose.Worst(bets, AutoLoseRandom);
+            }
+        }
+
+        return (forced, overrideId);
     }
 
     /// <summary>Freezes an open round to void it (1 → 5) when the game stops with nobody to hand it to, while NOT yet due to close.</summary>
