@@ -39,7 +39,7 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `VA-CLIENT.md` | Nhật ký vá client (sửa ở nguồn `Client/`, build lại) |
 | `HOP-DONG-*.md` (×10) | **Hợp đồng giao thức client**: TONG-QUAN (bản đồ), DANG-NHAP, DUAL, PHONG-NHA, TAI-KHOAN-SANH, TAI-XIU, SICBO, BAU-CUA, XOC-DIA, TIEN-LEN |
 | `THIET-KE-BAU-CUA / -SICBO / -XOC-DIA.md` | Thiết kế 3 game nhà cái đang chạy |
-| `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L6) + thiết kế (luật đã chốt, đề xuất đường tiền ví bàn cho gói khung `p6-framework`) — chưa có server |
+| `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L7) + thiết kế (luật đã chốt, cắm khung trên tag `p6-framework-2`, migration V060 — game đóng sẵn); còn probe với server thật |
 | `THIET-KE-BOT-CHUNG.md` | **Nguồn sự thật về bot** (v3: bot ví chỉ game bài; Tài Xỉu/ghế toàn ảo) |
 | `THIET-KE-HU.md` | Khung hũ chung (Mô hình A — hũ ảo, admin set nổ) |
 | `THIET-KE-ADMIN-CAN-THIEP.md` | **Móng can thiệp admin** (set-cầu/auto/nổ hũ/bonus dùng chung mọi game) — đọc trước khi thêm lever cho game mới |

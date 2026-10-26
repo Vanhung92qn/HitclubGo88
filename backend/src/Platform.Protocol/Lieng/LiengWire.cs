@@ -53,6 +53,12 @@ public static class LiengWire
 
     /// <summary>The client's own squeeze countdown after its deal animation: 8 s (AloneLiengFullScreenGameView.ts:434).</summary>
     public const long SqueezeMilliseconds = 8_000;
+
+    /// <summary><c>gS</c> of a 202 at a waiting table: anything but 4 makes the page WAIT (AloneLiengMessageManager.ts:90).</summary>
+    public const long WaitingState = 1;
+
+    /// <summary><c>gS</c> of a 202 while a round is played: the page VIEWS it, or resumes it with <c>re</c> (AloneLiengMessageManager.ts:90, 117-121).</summary>
+    public const long PlayingState = 4;
 }
 
 /// <summary>

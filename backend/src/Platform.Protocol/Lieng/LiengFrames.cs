@@ -154,6 +154,137 @@ public static class LiengFrames
         return Extension(payload);
     }
 
+    /// <summary>
+    /// 202 of a Liêng table for a page that does not resume a round (LMM:88-131): the table's plain snapshot with Liêng's
+    /// state (<c>gS</c> 1 waiting, 4 playing), the buy-in's bounds (<c>mMBI</c>, <c>MMBI</c>) and its own rows. While a round
+    /// is played, <paramref name="round"/> says what this page may be told of it — every seat dealt in, none other — and
+    /// the frame adds <c>mb</c> and <c>pots</c> (none are gathered before the end: a 701 carries none).
+    /// </summary>
+    /// <param name="leastBuyIn"><c>mMBI</c>: the least a sitting with no chips buys. Above 0.</param>
+    /// <param name="mostBuyIn"><c>MMBI</c>: the most a sitting holds after a buy-in. At least <paramref name="leastBuyIn"/>.</param>
+    /// <param name="round">The round as the table shows it: null exactly when no round is played.</param>
+    public static JsonArray Snapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, LiengRoundOnTable? round) =>
+        Snapshot(table, leastBuyIn, mostBuyIn, round, resume: null);
+
+    /// <summary>
+    /// 202 with <c>re: 1</c> for ONE seat that comes back to its round (LMM:117-127): the rows as in a snapshot of a round,
+    /// and in the receiver's own row its three cards (<c>cs</c>) — no other row carries any; <c>rmT</c> is what is left of
+    /// the bar of the seat in turn (<c>pS</c> 6), 0 when nobody is.
+    /// </summary>
+    public static JsonArray ResumeSnapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, LiengRoundOnTable round, LiengResume resume)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        ArgumentNullException.ThrowIfNull(resume);
+        return Snapshot(table, leastBuyIn, mostBuyIn, round, resume);
+    }
+
+    private static JsonArray Snapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, LiengRoundOnTable? round, LiengResume? resume)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        if (leastBuyIn <= 0 || mostBuyIn < leastBuyIn || mostBuyIn > MaxSafeAmount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(mostBuyIn), "A buy-in's least is above 0 and its most at least that.");
+        }
+
+        if ((round is null) != (table.Phase == TablePhase.Waiting))
+        {
+            throw new ArgumentException("A snapshot shows a round exactly while one is played.", nameof(round));
+        }
+
+        var inRound = new Dictionary<long, LiengSeatInRound>();
+        if (round is not null)
+        {
+            ArgumentNullException.ThrowIfNull(round.Seats);
+            foreach (var seat in round.Seats)
+            {
+                ArgumentNullException.ThrowIfNull(seat);
+                ArgumentNullException.ThrowIfNull(seat.Shown);
+                if (!inRound.TryAdd(seat.PlayerId, seat) || seat.Bet > round.MaxBet || seat.Shown.Count > LiengWire.MostShown)
+                {
+                    throw new ArgumentException("A seat of the round is told once, with a bet within the table's and two shown cards at the most.", nameof(round));
+                }
+            }
+
+            if (!table.Players.Where(player => player.Dealt).Select(player => player.PlayerId).Order().SequenceEqual(inRound.Keys.Order())
+                || inRound.Values.Count(seat => seat.Status == LiengSeatStatus.ToAct) > 1)
+            {
+                throw new ArgumentException("The round's seats are the seats dealt in, one of them in turn at the most.", nameof(round));
+            }
+        }
+
+        if (resume is not null)
+        {
+            ArgumentNullException.ThrowIfNull(resume.Hand);
+            if (!inRound.ContainsKey(resume.PlayerId) || resume.Hand.Count != LiengWire.HandSize
+                || resume.TurnMilliseconds is < 0 or > LiengWire.TurnBarMilliseconds)
+            {
+                throw new ArgumentException("A seat resumes a round it was dealt into, with its three cards and a bar of 20 s at the most.", nameof(resume));
+            }
+        }
+
+        var rows = new JsonArray();
+        foreach (var player in table.Players)
+        {
+            rows.Add(SeatRow(player, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume.Hand : null));
+        }
+
+        var extras = new JsonObject
+        {
+            ["mMBI"] = Int(leastBuyIn),
+            ["MMBI"] = Int(mostBuyIn),
+            ["ps"] = rows,
+        };
+        if (round is not null)
+        {
+            extras["mb"] = Int(Amount(round.MaxBet, minimum: 1, nameof(round)));
+            extras["pots"] = new JsonArray();
+        }
+
+        if (resume is not null)
+        {
+            extras["rmT"] = Int(resume.TurnMilliseconds);
+            extras["re"] = Int(1);
+        }
+
+        return TableFrames.Snapshot(table, round is null ? LiengWire.WaitingState : LiengWire.PlayingState, extras);
+    }
+
+    // A row of ps (LMM:95-116; PPV:140-156): m the chips — left after the bet, in a round —, rM the main balance and the
+    // chips together, As an OBJECT the page hangs rM on (LMM:112), pi dealt into the round, pS / cb / fc its state in it,
+    // cs the receiver's own cards when it resumes.
+    private static JsonObject SeatRow(TableSeat player, LiengSeatInRound? inRound, IReadOnlyList<int>? hand)
+    {
+        ArgumentNullException.ThrowIfNull(player.DisplayName);
+        ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
+        var row = new JsonObject
+        {
+            ["uid"] = TableWire.Uid(player.PlayerId),
+            ["sit"] = Int(player.Seat),
+            ["dn"] = player.DisplayName,
+            ["m"] = Int(Amount(inRound?.ChipsLeft ?? player.Chips, minimum: 0, nameof(player))),
+            ["C"] = player.IsOwner,
+            ["a"] = player.AvatarUrl,
+            ["r"] = player.IsReady,
+            ["pid"] = Int(0),
+            ["As"] = new JsonObject(),
+            ["rM"] = Int(Amount(checked(player.Balance + player.Chips), minimum: 0, nameof(player))),
+            ["pS"] = Int((long)(inRound?.Status ?? LiengSeatStatus.None)),
+            ["cb"] = Int(inRound is null ? 0 : Amount(inRound.Bet, minimum: 1, nameof(inRound))),
+            ["pi"] = inRound is not null,
+        };
+        if (inRound is { Shown.Count: > 0 })
+        {
+            row["fc"] = Cards(inRound.Shown);
+        }
+
+        if (hand is not null)
+        {
+            row["cs"] = Cards(hand);
+        }
+
+        return row;
+    }
+
     // fP of a 701, and the head of fP of a 702.
     private static JsonObject MoveOf(LiengMove move)
     {
@@ -260,3 +391,16 @@ public sealed record LiengLastMove(LiengSeatStatus Status, long Bet, LiengSeatRe
 
 /// <summary>A pot of a 702: its amount and who takes it. Its <c>id</c> is its place in the list, the main pot 0.</summary>
 public sealed record LiengPot(long Amount, long WinnerId);
+
+/// <summary>A round as a 202 shows it (LMM:113-127): the table's bet (<c>mb</c>) and every seat dealt in.</summary>
+public sealed record LiengRoundOnTable(long MaxBet, IReadOnlyList<LiengSeatInRound> Seats);
+
+/// <summary>A seat dealt into the round, in a 202: what anybody at the table may know of it.</summary>
+/// <param name="Status"><c>pS</c>: its last action, or 6 for the seat in turn (PPV:155).</param>
+/// <param name="Bet"><c>cb</c>: its whole bet in the round, the ante included.</param>
+/// <param name="ChipsLeft"><c>m</c>: its chips left after that bet.</param>
+/// <param name="Shown"><c>fc</c>: the cards it turned up for the table.</param>
+public sealed record LiengSeatInRound(long PlayerId, LiengSeatStatus Status, long Bet, long ChipsLeft, IReadOnlyList<int> Shown);
+
+/// <summary>What a 202 with <c>re: 1</c> adds for the seat that resumes: its own cards and what is left of the turn's bar.</summary>
+public sealed record LiengResume(long PlayerId, IReadOnlyList<int> Hand, long TurnMilliseconds);

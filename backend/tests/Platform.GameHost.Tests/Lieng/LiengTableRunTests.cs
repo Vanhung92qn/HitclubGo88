@@ -1,0 +1,497 @@
+using System.Text.Json.Nodes;
+using Games.Lieng;
+using Platform.GameHost.Games.Lieng;
+using Platform.GameHost.Tables;
+using Platform.GameHost.Tests.Tables;
+using Platform.Infrastructure.Tables;
+using Platform.Protocol.Lieng;
+using Platform.Protocol.Tables;
+using static Platform.GameHost.Tests.Lieng.LiengKit;
+
+namespace Platform.GameHost.Tests.Lieng;
+
+/// <summary>
+/// Liêng at real tables (docs/THIET-KE-LIENG.md §6): the real <see cref="TableActor"/> with the fake store of the table
+/// stack and a recording socket for every binding. A round played as the client plays it — chips bought, "ready", the
+/// countdown, the deal, the squeeze, the bets, the 702 after the settlement; then rounds by the hundred at random — seats
+/// that bet, show, send garbage, run out of time, come back on new sockets, sit down in mid-round — and after each round
+/// everything every socket was told is read:
+/// <list type="bullet">
+/// <item><b>hidden cards</b>: every card a frame shows a socket is a card of that socket's own seat, a card its seat
+/// turned up (709, <c>fc</c>), or — in the 702 — a hand the round's showdown made public; no frame of any other kind
+/// carries a card at all;</item>
+/// <item><b>money</b>: what the table handed the store is the rules' outcome of the round's own record (played again
+/// here), every coin is where it was (main accounts, stacks and the house together), and the 702 says what the store
+/// wrote — each seat's chips, its net, its main balance with its chips.</item>
+/// </list>
+/// </summary>
+public sealed class LiengTableRunTests
+{
+    private const long Stake = 100;
+    private const long Balance = 1_000_000;
+
+    private static readonly TimeSpan Countdown = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Squeeze = TimeSpan.FromMilliseconds(10_500);
+    private static readonly TimeSpan Turn = TimeSpan.FromSeconds(21);
+    private static readonly TimeSpan ResultPhase = TimeSpan.FromMilliseconds(8_500);
+
+    private static async Task<TableWorld> WorldAsync(IRandomSource random, int seats = 5)
+    {
+        var world = await TableWorld.CreateAsync(new LiengGame(), Stake, seats, random: random);
+        world.Store.StackGames.Add(LiengWire.GameId);
+        return world;
+    }
+
+    private static Task BuyAsync(TableWorld world, TestSeat seat, long amount) =>
+        world.SayAsync(seat, TableWire.BuyIn, new JsonObject { ["m"] = amount });
+
+    private static long[] Cards(JsonNode? cards) => [.. cards!.AsArray().Select(card => (long)card!)];
+
+    private static long[] Codes(int[] cards) => [.. cards.Select(card => (long)card)];
+
+    [Fact]
+    public async Task A_round_is_bought_into_counted_down_dealt_squeezed_bet_and_settled_between_the_stacks()
+    {
+        int[] triple = H("7♠ 7♣ 7♥");
+        int[] six = H("2♣ 5♥ 9♠");
+        await using var world = await WorldAsync(Dealing([triple, six], first: 0));
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        var viewer = await world.SitAsync(1003);
+        var total = world.Store.Total;
+
+        // 699: chips bought from the main account, told to the whole table after the commit — m absolute.
+        await BuyAsync(world, owner, 5_000);
+        await BuyAsync(world, guest, 1_000);
+        Assert.Equal([5_000L, 1_000L], viewer.Watch.Of(TableWire.BuyIn).Select(body => (long)body["m"]!));
+        Assert.Equal((995_000L, 5_000L), (world.Store.MainOf(1001), world.Store.StackOf(1001)));
+
+        // Two seats ready: the countdown (708, T in ms); when it runs out the ready seats are dealt — the viewer is not.
+        await world.PastQuietAsync();
+        await world.ReadyAsync(owner);
+        await world.ReadyAsync(guest);
+        Assert.Equal(15_000L, (long)viewer.Watch.Of(LiengWire.BettingCountdown)[^1]["T"]!);
+        await world.AdvanceAsync(Countdown);
+
+        Assert.Equal(Codes(triple), Cards(Assert.Single(owner.Watch.Of(LiengWire.Deal))["cs"]));
+        Assert.Equal(Codes(six), Cards(Assert.Single(guest.Watch.Of(LiengWire.Deal))["cs"]));
+        var watched = Assert.Single(viewer.Watch.Of(LiengWire.Deal));
+        Assert.Equal("""{"cmd":700,"cs":[],"lpi":["1001","1002"]}""", Text(watched));
+        Assert.DoesNotContain(viewer.Watch.Of(TableWire.Snapshot), body => (long)body["gS"]! == LiengWire.PlayingState);
+
+        // The squeeze ends: 1001 bets first (drawn: the table's first round).
+        await world.AdvanceAsync(Squeeze);
+        Assert.Equal("""{"cmd":701,"tP":{"uid":"1001"}}""", Text(viewer.Watch.Of(LiengWire.Turn)[^1]));
+
+        // A bet out of turn reads its words; 1001 raises 200, 1002 calls: the round is over.
+        await world.SayAsync(guest, LiengWire.Call);
+        Assert.Equal([LiengWords.NotYourTurn], guest.Errors);
+        await world.SayAsync(owner, LiengWire.Raise, new JsonObject { ["b"] = 200L });
+        Assert.Equal("""{"cmd":701,"fP":{"uid":"1001","pS":4,"cb":300,"m":4700},"tP":{"uid":"1002"},"mb":300}""", Text(viewer.Watch.Of(LiengWire.Turn)[^1]));
+        await world.SayAsync(guest, LiengWire.Call);
+
+        // One pot of 600, 1001's (Sáp): 2 % of the 300 it took from 1002. The settlement moved the stacks alone.
+        Assert.Equal((5_294L, 700L, 6L), (world.Store.StackOf(1001), world.Store.StackOf(1002), world.Store.HouseRake));
+        Assert.Equal((995_000L, 999_000L), (world.Store.MainOf(1001), world.Store.MainOf(1002)));
+        Assert.Equal(total, world.Store.Total);
+        Assert.Equal(
+            """{"cmd":702,"fP":{"uid":"1002","pS":2,"cb":300,"m":700,"mX":-300,"rM":999700,"rh":6,"cs":[5,19,32]},"ps":"""
+            + """[{"uid":"1001","m":5294,"mX":294,"rM":1000294,"rh":12,"cs":[24,25,27]}],"pots":[{"id":0,"m":600,"uid":"1001"}]}""",
+            Text(Assert.Single(viewer.Watch.Of(LiengWire.Finish))));
+        Assert.Equal(Text(Assert.Single(owner.Watch.Of(LiengWire.Finish))), Text(Assert.Single(viewer.Watch.Of(LiengWire.Finish))));
+
+        // The result shown, every seat is invited to the next round (204) — its one invitation of the round.
+        var invited = viewer.Watch.Of(TableWire.ReadyInvite).Count;
+        await world.AdvanceAsync(ResultPhase);
+        Assert.Equal(invited + 1, viewer.Watch.Of(TableWire.ReadyInvite).Count);
+        Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
+        Assert.Empty(world.Ended);
+    }
+
+    [Fact]
+    public async Task A_page_that_comes_back_in_mid_round_reads_its_own_cards_and_a_page_that_sits_down_reads_none()
+    {
+        int[] triple = H("7♠ 7♣ 7♥");
+        int[] six = H("2♣ 5♥ 9♠");
+        await using var world = await WorldAsync(Dealing([triple, six], first: 1));
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        await BuyAsync(world, owner, 2_000);
+        await BuyAsync(world, guest, 3_000);
+        await world.PastQuietAsync();
+        await world.ReadyAsync(owner);
+        await world.ReadyAsync(guest);
+        await world.AdvanceAsync(Countdown);
+        await world.AdvanceAsync(Squeeze);
+        await world.SayAsync(guest, LiengWire.Show, new JsonObject { ["cs"] = new JsonArray(JsonValue.Create(19L)) });
+
+        // 1002 is to act; its page comes back on a new socket: re 1, its cards in its own row, pS 6, its bar.
+        var back = await world.RejoinAsync(guest);
+        var resumed = Assert.Single(back.Watch.Of(TableWire.Snapshot));
+        Assert.Equal((4L, 1L), ((long)resumed["gS"]!, (long)resumed["re"]!));
+        var rows = resumed["ps"]!.AsArray();
+        Assert.Equal(Codes(six), Cards(rows[1]!["cs"]));
+        Assert.Null(rows[0]!["cs"]);
+        Assert.Equal(6L, (long)rows[1]!["pS"]!);
+        Assert.Equal([19L], Cards(rows[1]!["fc"]));
+        Assert.InRange((long)resumed["rmT"]!, 1, 20_000);
+
+        // A player who sits down now watches: its 202 shows the round (gS 4) and no card, and it buys its chips at once.
+        var late = await world.SitAsync(1004);
+        var drawn = Assert.Single(late.Watch.Of(TableWire.Snapshot));
+        Assert.Equal(4L, (long)drawn["gS"]!);
+        Assert.Null(drawn["re"]);
+        Assert.DoesNotContain(drawn["ps"]!.AsArray(), row => row!["cs"] is not null);
+        await BuyAsync(world, late, 1_000);
+        Assert.Equal(1_000L, world.Store.StackOf(1004));
+
+        // A seat of the round may not leave it.
+        Assert.False((await world.LeaveAsync(owner)).Answer.Left);
+        Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
+    }
+
+    /// <summary>Tables played at random; each plays <see cref="RoundsATable"/> rounds.</summary>
+    private const int Tables = 120;
+
+    private const int RoundsATable = 4;
+
+    [Fact]
+    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say()
+    {
+        var seen = new Dictionary<string, int>();
+        for (var table = 0; table < Tables; table++)
+        {
+            await using var run = await RandomTable.OpenAsync(20261027 + table, seen);
+            await run.PlayAsync(RoundsATable);
+        }
+
+        // The run reached what it is meant to reach.
+        Assert.True(seen.GetValueOrDefault("round") >= Tables * 2, $"{seen.GetValueOrDefault("round")} rounds settled");
+        foreach (var what in new[] { "showdown", "alone", "side pot", "machine", "resume", "show", "viewer joined", "refused", "top-up" })
+        {
+            Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
+        }
+    }
+
+    /// <summary>One table of the random run, and its checks.</summary>
+    private sealed class RandomTable : IAsyncDisposable
+    {
+        private readonly TableWorld _world;
+        private readonly Random _random;
+        private readonly Dictionary<string, int> _seen;
+        private readonly Dictionary<long, TestSeat> _current = [];
+        private readonly List<(long Player, TestSeat Seat)> _sockets = [];
+        private readonly Dictionary<RecordingWatch, int> _scanned = [];
+        private long _total;
+        private long _nextPlayer = 2_000;
+
+        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen)
+        {
+            _world = world;
+            _random = random;
+            _seen = seen;
+            _total = world.Store.Total;
+        }
+
+        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen)
+        {
+            var random = new Random(seed);
+            var world = await WorldAsync(new SeededRandom(seed), seats: random.Next(2) == 0 ? 5 : 9);
+            var table = new RandomTable(world, random, seen);
+            for (var i = 2 + random.Next(Math.Min(world.Places, 5) - 1); i > 0; i--)
+            {
+                await table.SitAsync();
+            }
+
+            return table;
+        }
+
+        public async Task PlayAsync(int rounds)
+        {
+            await _world.PastQuietAsync();
+
+            for (var round = 0; round < rounds && !Closed; round++)
+            {
+                await TopUpAsync();
+                await PlayRoundAsync();
+            }
+
+            // A table ends only when everybody has left it — the machine played for every seat of a round — never for a fault.
+            Assert.Equal(0, _world.Meter.Sum("tables.command.faults") + _world.Meter.Sum("tables.actor.faults"));
+            Assert.All(_world.Ended, ended => Assert.False(ended.Fenced));
+            Assert.True(_world.Ended.Count == 0 || _world.Table.Glance.Seated.IsEmpty, "The table ended with seats in it.");
+            if (Closed)
+            {
+                Saw("emptied");
+            }
+        }
+
+        public ValueTask DisposeAsync() => _world.DisposeAsync();
+
+        private void Saw(string what) => _seen[what] = _seen.GetValueOrDefault(what) + 1;
+
+        private async Task SitAsync()
+        {
+            var player = ++_nextPlayer;
+            var seat = await _world.TrySitAsync(player, Balance);
+
+            // The world funds the player whether it found a place or not.
+            _total += Balance;
+            if (seat is not null)
+            {
+                _current[player] = seat;
+                _sockets.Add((player, seat));
+            }
+        }
+
+        /// <summary>Seats the table took away — a round played by the machine alone, a seat idle or short too long — are gone from the run.</summary>
+        private void Prune()
+        {
+            foreach (var player in _current.Keys.Where(player => !_world.Table.Glance.Seated.Contains(player)).ToList())
+            {
+                _current.Remove(player);
+                Saw("taken away");
+            }
+        }
+
+        private bool Closed => _world.Table.Glance.Closed;
+
+        private async Task TopUpAsync()
+        {
+            Prune();
+            while (_current.Count < 2 && !Closed)
+            {
+                await SitAsync();
+            }
+
+            await _world.PastQuietAsync();
+            foreach (var (player, seat) in _current.ToList())
+            {
+                var chips = _world.Store.StackOf(player);
+                if (chips < Stake * 2 || _random.Next(8) == 0)
+                {
+                    await BuyAsync(_world, seat, Stake * (10 + _random.Next(60)));
+                    if (_world.Store.StackOf(player) > chips)
+                    {
+                        Saw("top-up");
+                    }
+                }
+            }
+        }
+
+        private int Settled => _world.Store.Calls.Count(call => call.What == "settle");
+
+        // Deals told: a 700 to any socket the run ever had.
+        private int Dealt => _sockets.Sum(socket => socket.Seat.Watch.Of(LiengWire.Deal).Count);
+
+        private async Task PlayRoundAsync()
+        {
+            Prune();
+            if (Closed)
+            {
+                return;
+            }
+
+            await _world.PastQuietAsync();
+            var settledBefore = Settled;
+            var dealtBefore = Dealt;
+            foreach (var seat in _current.Values.ToList())
+            {
+                if (_random.Next(6) != 0)
+                {
+                    await _world.ReadyAsync(seat);
+                }
+            }
+
+            await _world.AdvanceAsync(Countdown);
+            if (Dealt == dealtBefore)
+            {
+                // Fewer than two seats were ready with chips: no round.
+                await ScanAsync(round: null);
+                return;
+            }
+
+            for (var step = 0; step < 400 && Settled == settledBefore; step++)
+            {
+                await ActAsync();
+            }
+
+            Assert.True(Settled == settledBefore + 1, "The round did not end:\n" + string.Join('\n', _sockets[0].Seat.Watch.Frames.TakeLast(40).Select(Text)));
+            Saw("round");
+            var settle = (SettleRequest)_world.Store.Calls.Last(call => call.What == "settle").Request!;
+            var hold = (HoldRequest)_world.Store.Calls.Last(call => call.What == "hold" && ((HoldRequest)call.Request!).RoundId == settle.RoundId).Request!;
+            await ScanAsync((settle, hold));
+            await _world.AdvanceAsync(ResultPhase);
+        }
+
+        private async Task ActAsync()
+        {
+            Prune();
+            if (_current.Count == 0)
+            {
+                await _world.AdvanceAsync(Turn);
+                return;
+            }
+
+            var roll = _random.Next(100);
+            var players = _current.Keys.ToList();
+            var player = players[_random.Next(players.Count)];
+            if (roll < 14)
+            {
+                await _world.AdvanceAsync(Turn);
+            }
+            else if (roll < 19)
+            {
+                _current[player] = await _world.RejoinAsync(_current[player]);
+                _sockets.Add((player, _current[player]));
+            }
+            else if (roll < 21 && !Closed && _world.Table.Glance.Seated.Length < _world.Places)
+            {
+                await SitAsync();
+                Saw("viewer joined");
+            }
+            else if (roll < 30)
+            {
+                var deals = _current[player].Watch.Of(LiengWire.Deal);
+                var hand = deals.Count > 0 ? deals[^1]["cs"]?.AsArray() : null;
+                var code = hand is { Count: > 0 } && _random.Next(4) != 0 ? (long)hand[_random.Next(hand.Count)]! : _random.Next(52);
+                await _world.SayAsync(_current[player], LiengWire.Show, new JsonObject { ["cs"] = new JsonArray(JsonValue.Create(code)) });
+            }
+            else
+            {
+                // Mostly the seat in turn, by the last 701 its page read; any seat otherwise.
+                var turn = _current.Values.SelectMany(seat => seat.Watch.Of(LiengWire.Turn).TakeLast(1)).LastOrDefault()?["tP"]?["uid"]?.GetValue<string>();
+                if (turn is not null && _random.Next(10) < 8 && _current.ContainsKey(long.Parse(turn, System.Globalization.CultureInfo.InvariantCulture)))
+                {
+                    player = long.Parse(turn, System.Globalization.CultureInfo.InvariantCulture);
+                }
+
+                var (command, body) = _random.Next(5) switch
+                {
+                    0 => (LiengWire.Raise, new JsonObject { ["b"] = Stake * _random.Next(0, 40) }),
+                    1 => (LiengWire.Fold, new JsonObject()),
+                    2 => (LiengWire.Check, new JsonObject()),
+                    _ => (LiengWire.Call, new JsonObject()),
+                };
+                await _world.SayAsync(_current[player], command, body);
+            }
+        }
+
+        /// <summary>Every frame told since the last scan, to every socket the run ever had — after a round, with its truth.</summary>
+        private async Task ScanAsync((SettleRequest Settle, HoldRequest Hold)? round)
+        {
+            await Task.CompletedTask;
+            Dictionary<long, long[]> hands = [];
+            HashSet<long> shown = [];
+            LiengRoundState? replayed = null;
+            if (round is { } truth)
+            {
+                // The table handed the store the rules' outcome of its own record.
+                var record = LiengRoundTranscript.Decode(truth.Settle.Record.Span);
+                replayed = record.Replay();
+                var outcome = replayed.Outcome!;
+                Assert.Equal(outcome.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), truth.Settle.Seats.Select(seat => (seat.Seat, seat.Net, seat.Rake)));
+                Assert.Equal((outcome.Collected, outcome.Rake), (truth.Settle.Collected, truth.Settle.Rake));
+                Assert.Equal(_total, _world.Store.Total);
+                var playerOf = truth.Hold.Seats.ToDictionary(seat => seat.Seat, seat => seat.PlayerId);
+                foreach (var dealt in record.Setup.Deal.Hands)
+                {
+                    hands[playerOf[dealt.Seat]] = [.. dealt.Hand.Cards.Select(card => (long)card.Code)];
+                }
+
+                foreach (var hand in outcome.Shown)
+                {
+                    shown.Add(playerOf[hand.Seat]);
+                }
+
+                Saw(outcome.Showdown ? "showdown" : "alone");
+                if (outcome.Pots.Length > 1)
+                {
+                    Saw("side pot");
+                }
+
+                if (truth.Settle.Seats.Any(seat => seat.MachineTurns > 0))
+                {
+                    Saw("machine");
+                }
+            }
+
+            foreach (var (player, seat) in _sockets)
+            {
+                var frames = seat.Watch.Frames;
+                for (var at = _scanned.GetValueOrDefault(seat.Watch); at < frames.Count; at++)
+                {
+                    Scan(player, frames[at], hands, shown);
+                }
+
+                _scanned[seat.Watch] = frames.Count;
+            }
+        }
+
+        private void Scan(long receiver, JsonNode frame, Dictionary<long, long[]> hands, HashSet<long> shown)
+        {
+            if (frame[1] is not JsonObject body)
+            {
+                return;
+            }
+
+            var text = Text(frame);
+            switch (Cmd(frame))
+            {
+                case LiengWire.Deal:
+                    Assert.Equal(hands.TryGetValue(receiver, out var own) ? own : [], Cards(body["cs"]));
+                    break;
+                case TableWire.Snapshot:
+                    foreach (var row in body["ps"]!.AsArray())
+                    {
+                        var uid = long.Parse(row!["uid"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture);
+                        if (row["cs"] is { } cards)
+                        {
+                            Assert.True(uid == receiver && (long?)body["re"] == 1, $"a 202 to {receiver} carries the cards of {uid}");
+                            Assert.Equal(hands[uid], Cards(cards));
+                            Saw("resume");
+                        }
+
+                        if (row["fc"] is { } turnedUp)
+                        {
+                            Assert.All(Cards(turnedUp), card => Assert.Contains(card, hands[uid]));
+                        }
+                    }
+
+                    break;
+                case LiengWire.Show:
+                    var showing = long.Parse(body["uid"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture);
+                    Assert.All(Cards(body["cs"]), card => Assert.Contains(card, hands[showing]));
+                    Saw("show");
+                    break;
+                case LiengWire.Finish:
+                    foreach (var row in body["ps"]!.AsArray().Append(body["fP"]).OfType<JsonObject>())
+                    {
+                        var uid = long.Parse(row["uid"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture);
+                        if (row["cs"] is { } cards)
+                        {
+                            Assert.Contains(uid, shown);
+                            Assert.Equal(hands[uid], Cards(cards));
+                        }
+                        else
+                        {
+                            Assert.DoesNotContain(uid, shown);
+                        }
+
+                        // What the store wrote: the chips after, the net, the main balance with the chips.
+                        Assert.Equal(_world.Store.StackOf(uid), (long)row["m"]!);
+                        Assert.Equal(_world.Store.MainOf(uid) + _world.Store.StackOf(uid), (long)row["rM"]!);
+                    }
+
+                    break;
+                case TableWire.Error:
+                    Saw("refused");
+                    break;
+                default:
+                    Assert.DoesNotContain("\"cs\"", text, StringComparison.Ordinal);
+                    Assert.DoesNotContain("\"fc\"", text, StringComparison.Ordinal);
+                    break;
+            }
+        }
+    }
+}

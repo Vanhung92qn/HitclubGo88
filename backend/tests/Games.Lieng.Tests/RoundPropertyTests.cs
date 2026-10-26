@@ -153,6 +153,9 @@ public sealed class RoundPropertyTests
         Assert.True(outcome.Seats.Sum(s => s.Net) + outcome.Rake == 0, $"{context}: Σ net + rake ≠ 0");
         Assert.Equal(totalChips, outcome.Seats.Sum(s => s.ChipsAfter) + outcome.Rake);
         Assert.True(outcome.Rake <= (long)((Int128)outcome.Collected * setup.RakeBasisPoints / RoundSetup.BasisPointsWhole), context);
+
+        // The rake's base is within what the OTHER seats brought: the frame refuses an end that says more (seam 2, RoundEnd).
+        Assert.True(outcome.Collected >= 0 && outcome.Collected <= totalChips - setup.Chips.Values.Min(), $"{context}: the rake's base {outcome.Collected}");
         foreach (var result in outcome.Seats)
         {
             Assert.True(result.Net >= -result.Bet && result.ChipsAfter >= 0, $"{context}: seat {result.Seat} net {result.Net}");

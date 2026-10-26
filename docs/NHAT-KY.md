@@ -5,6 +5,61 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-27 — Liêng (gid 5), làn `game/lieng`: cắm vào khung bàn bài (tag `p6-framework-2`) + migration V060
+
+- **Rebase** `game/lieng` lên tag `p6-framework-2` (`f007850`): xung đột chỉ ở `CLAUDE.md` (bảng thuật ngữ) và đầu
+  `docs/NHAT-KY.md` — giữ cả hai bên (của `main` trước). Biên dịch cả solution 0 lỗi / 0 cảnh báo.
+- **Lớp game** `backend/src/Platform.GameHost/Games/Lieng/` (mối nối sửa đổi 4, không đổi chữ ký nào của khung):
+  `LiengGame` (`ITableGame`: ghế {5, 9}, 15 mức cược, ≥ 2 người, `ReadyThenCountdown(708, 15 s)`, phế 200, `tfeg` 7 s,
+  `TableListing.EveryTable`, `BuyInRules(10, 100)`; `RoomCommands` {704, 705, 706, 709, 710} — `699` của khung; `HoldFor` ném
+  `NotSupportedException` vì khung không hỏi game ví bàn; `Deal` lấy chip từng ghế từ `DealRequest.Chips`; trí nhớ bàn =
+  `LiengMemory(PreviousWinnerSeat)`, `ParametersOf` = `{"previousWinner":n|null}`), `LiengRound` (giá trị bất biến; nặn bài =
+  đồng hồ cả bàn 10,5 s ⇒ `701` không `fP`; lượt 21 s ⇒ nước máy xem/úp; `709` giữ đồng hồ đang chạy; kết ván ⇒ `RoundEnd` với
+  ròng/phế/gốc phế của `RoundOutcome`, bản chép `LiengRoundTranscript` định dạng 1, pha kết quả 8,5 s), `LiengFrameTypes` (khung
+  ghế `DealFrame`/`ResumeFrame` chỉ từ `RoundView`; khung cả bàn `UndealtFrame` — `700 cs []` qua `Narration.Undealt` —,
+  `BettingOpenedFrame`, `ActedFrame`, `ShownFrame`, `ResultFrame` chỉ từ sự kiện của luật; `702` lấy `m`/`mX`/`rM` từ DÒNG SỔ của
+  quyết toán, `rM` = ví chính + chip sau), `LiengClock`, `LiengWords`. `Platform.Protocol/Lieng`: `LiengFrames.Snapshot` /
+  `ResumeSnapshot` (`202` của Liêng: `gS` 1/4, dòng `{uid, sit, dn, m, C, a, r, pid, As {}, rM, pS, cb, pi, fc?, cs?}`, `mMBI`/`MMBI`,
+  `mb`/`pots []` khi đang chơi, `re 1` + `rmT` thanh lượt khi nối lại), `LiengWire.WaitingState/PlayingState`.
+- **Migration V060** `20261027020000_Lieng` (`Sql/V060_lieng.sql`): `game_switch(5)` **ĐÓNG** (mở bằng `game-switch 5 open`),
+  `card_game(5, money_model 2)`. Hai dòng dữ liệu tham chiếu, không khoá dòng nào game đang chạy giữ.
+- **Tệp dùng chung — chỉ thêm dòng Liêng:** `CardTableHosting` (một `AddSingleton<ITableGame, LiengGame>`), hai `.csproj` (tham
+  chiếu `Games.Lieng`), `DependencyRulesTests.AllowedForHosts` (+ `Games.Lieng`), `LiveMigrationTests` (hằng `Lieng` sau
+  `CardTableStackValidate` ở cả 4 mảng), bảng thuật ngữ `CLAUDE.md` (2 dòng), `docs/README.md` (một dòng). **Sửa số đếm** (lead đã
+  báo trước): `GameSwitchTests` 7 ⇒ 8 dòng công tắc (+ khẳng định game 5 đóng), `CardTableSchemaTests` `card_game` "1" ⇒
+  "1:1,5:2" (kèm mô hình tiền). Mậu Binh thêm dòng của nó vào cùng chỗ ⇒ lead gộp số đếm.
+- **Test mới** (tất cả xanh): `Platform.GameHost.Tests/Lieng/LiengGameTests` (13 bài qua `ITableGame`/`ITableRound` — khung vàng
+  `700`/`701`/`709`/`702`/`202` waiting/viewing/resume viết tay từng chữ, đồng hồ, lời từ chối, nước máy, nồi phụ, một mình, không ai
+  cược được, bản chép phát lại; 300 ván thân lệnh thù địch không ném), `LiengTableRunTests` (ván kịch bản đầu–cuối qua `TableActor`
+  thật: mua chip → sẵn sàng → `708` → chia → nặn → cược → `702` sau quyết toán → `204`; nối lại giữa ván; người vào giữa ván xem rồi
+  mua; **120 bàn ngẫu nhiên ~430 ván**: quét MỌI khung tới MỌI socket — lá chỉ của ghế mình / lá đã lật / bài so ở `702`, khung khác
+  không có `cs`/`fc`; tiền: kết ván = kết quả luật phát lại từ bản chép, Σ tiền không đổi, `702` = sổ), `LiengOnPostgresTests` (24 ván
+  qua `CardTableStore` trên PostgreSQL thật dưới dòng V060, chip mua/nạp, rời bàn trả chip, đối soát sổ cái khớp, không đồng nào
+  sinh/mất), `Platform.Architecture.Tests/LiengPlugInTests` (5 bài cấu trúc như Tiến Lên: trạng thái ván chỉ ở luật + `LiengRound.cs`,
+  khung ghế chỉ từ `RoundView`, khung cả bàn không giữ view/tay, `702` chỉ lấy `Outcome.Shown`, tệp ván không đọc tay bài, không log,
+  không với tới socket/sổ). `RoundPropertyTests` thêm bất biến khung: gốc phế ≤ Σ chip − chip ít nhất (100.000 ván).
+- **Đột biến** (script tạm ở scratchpad, thay một chỗ, chạy test, khôi phục): host 5/5 đỏ — `cs` của người nối lại vào mọi dòng
+  `202`, gốc phế nói sai +1, ròng lệch phế, `rM` thiếu chip, `m` lấy chip lúc chia; cấu trúc 2/2 đỏ — khung cả bàn mang `RoundView`,
+  tệp ván đọc `.Hand`; V060 `money_model` 1 ⇒ `LiengOnPostgresTests` và `CardTableSchemaTests` đỏ.
+- **Chạy:** `Games.Lieng.Tests` 66/66; `Platform.Architecture.Tests` 36/36; `Platform.Ledger.Tests` (lọc: LiveMigration, GameSwitch,
+  CardTableSchema, CardTableStack*, GameStatusCoverage) 87/87 trên `C:\pg-test`, 0 bỏ qua; `Platform.GameHost.Tests` trọn bộ (có DB) 2.622/2.633 xanh, 8 bỏ qua (benchmark),
+  **3 đỏ có sẵn trên `main`, không do làn này**: `SocketGatewayTests.BauCuaJackpot` đòi hũ Bầu Cua 40 tr trong khi V049 (`06557e4`)
+  đặt hạt giống 50 tr — làn không chạm hai tệp đó. **HANDOFF: cần lead gộp** (sửa số mong đợi của test theo V049).
+- **Quyết định khi cắm / cạm bẫy:**
+  - `202` cho người **chỉ xem** vào giữa ván: `ITableGame.Snapshot` không thấy ván ⇒ mỗi ghế được chia vẽ như lúc chia (`cb` = tiền
+    sàn, `m` = chip − tiền sàn); `701` sau đó sửa từng ghế. **HANDOFF: cần lead gộp** (nếu muốn đúng ngay): mối nối cho game một
+    "góc nhìn công khai" của ván khi vẽ ảnh chụp cả bàn (Mậu Binh có thể cần cùng thứ).
+  - `[4]` giữa ván của ghế được chia ⇒ khung trả câu "Bạn không thể rời phòng khi đang chơi" (client nối lại, BBG:339), không phải
+    `[4,true,0,0,3,""]` của bản vẽ đầu (khung chưa có lối "rời sau ván"; client đang ngồi vốn không gửi `[4]` giữa ván).
+  - Khung tự mời ghế đi khi cả ván chỉ có nước máy (`PlayedNoMove`) — áp cho Liêng như Tiến Lên; client Liêng tự rời sau 3 ván
+    không thao tác. Giữ hành vi khung, ghi lại để chủ dự án biết.
+  - Bộ mã trong test: thân lệnh dựng bằng `JsonValue.Create(int)` không đọc được bằng `FrameValues.TryInteger` (chỉ `long`/số JSON) —
+    test phải dựng `long` như codec giải ra (bài trên PostgreSQL đi hẳn qua `WireCodec`).
+  - Tên gọi của kho giả là `"settle"`, không phải `"settlement"` (một vòng lặp test chạy 400 bước "không xong ván" vì đếm sai tên).
+- **Lời từ chối `LiengWords` (8 câu) chờ chủ dự án duyệt chữ** (`HOP-DONG-LIENG.md` §11). Còn lại: probe L1–L7 với **server thật**
+  (V5) — chạy trên VPS bằng `e2e/run.sh`, bước cuối, lần lượt từng làn; client có tên "Liêng" ở `InvitePopup.ts` — `HistoryWords.ServiceOf`
+  (lịch sử chơi) chưa có dòng gid 5, đang hiện "Game bài": **HANDOFF: cần lead gộp** nếu muốn thêm `5 => "Liêng"`.
+
 ## 2026-10-27 — Gói khung `p6-framework-2`: món 4 VÍ BÀN (mua chip vào bàn) + §8 K1–K4 + đối soát R1–R4 (nhánh `framework/p6`)
 
 Theo thiết kế đã duyệt `THIET-KE-VI-BAN.md` (Q-A…Q-G); chỗ mã khác bản thiết kế ghi ở §13 của tệp đó (D1–D9). Game đầu tiên dùng:

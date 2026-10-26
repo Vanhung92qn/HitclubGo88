@@ -1,8 +1,9 @@
 # Hợp đồng dây — Liêng (gid 5)
 
-Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa client Liêng (họ màn bàn `BaseBettingGame`) và server.
-Bản đầu: **chưa có server** — ví bàn mua chip và cách bắt đầu `204/708/698` thuộc gói khung `p6-framework` của lead
-(`THIET-KE-LIENG.md` §4–§5). Những dòng gắn **[Ln]** đã thấy chạy trên client thật (bản build `Client/build/web-mobile`) với máy
+Ngày: 2026-10-26 (server 2026-10-27) · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa client Liêng (họ màn bàn
+`BaseBettingGame`) và server. **Server đã có** (làn `game/lieng`, trên tag `p6-framework-2`): ví bàn, `699`, `204/708/698`, sảnh
+`300/315/316` là của khung; ván, `202` của Liêng và mọi khung `700`–`709`/`702` là của `Platform.GameHost/Games/Lieng`
+(`THIET-KE-LIENG.md` §4). Những dòng gắn **[Ln]** đã thấy chạy trên client thật (bản build `Client/build/web-mobile`) với máy
 chủ giả `e2e/stub/lieng-world.mjs`, cả MessagePack lẫn JSON (`e2e/probes-lieng`, §15).
 
 **Ký hiệu.** [ĐỌC] đọc mã client, dẫn `tệp:dòng` · **[Ln]** đã thấy chạy ở probe Ln · [ĐỊNH NGHĨA] client không đọc giá trị
@@ -93,6 +94,10 @@ khác, các mục sau nói đủ.
   đặt cờ `_forcedToLeaveRoom`: client rời khi hết ván (BBG:1307); khác ⇒ rời ngay.
 - `ok = false`: câu **"Bạn không thể rời phòng khi đang chơi"** ⇒ client nối lại và vào lại (`forceRefresh`); câu khác ⇒ client
   vẫn rời (BBG:339).
+- [SERVER] Ghế đang được chia gửi `[4]` giữa ván ⇒ khung trả `[4,false,0,0,0,"Bạn không thể rời phòng khi đang chơi"]` (như Tiến
+  Lên; `ITableRound.MayLeave` của Liêng là `false` khi ghế được chia) ⇒ client nối lại, dựng lại ván bằng `202 re 1`. Không dùng
+  `[4,true,0,0,3,""]` ("rời sau ván"): khung chưa có lối đó, và client đang ngồi vốn không gửi `[4]` giữa ván (dòng dưới). Ghế không
+  được chia, hoặc bàn đang chờ / đang hiện kết quả ⇒ rời ngay `[4,true,0,0,0,""]`.
 - 🔴 Client **không gửi LeaveRoom giữa ván** khi đã ngồi: nút thoát chỉ bật/tắt cờ "rời sau ván" trên máy người chơi, với toast
   "Bạn sẽ rời phòng khi kết thúc ván." / "Bạn sẽ ở lại chơi tiếp." (SP:103-112); hết ván `handlePendingPlayers` mới gửi `[4]`
   (BBG:1309). Server vì thế thường nhận `[4]` ở pha chờ.
@@ -133,6 +138,11 @@ khác, các mục sau nói đủ.
 - Dòng của mình có `m == 0`, `cb == 0` và không `re` ⇒ **tự gửi `699 {m: moneyBuyIn}`** (LMM:115) [L1]; người xem vào giữa ván
   (`VIEWING`, không `re`) cũng mua (LMM:121). Dòng của mình có chip ⇒ không gửi [L1, đối chứng]. Có `re` ⇒ không gửi [L6].
 - `WAITING` ⇒ đếm ngược bàn `rmT` (LMM:130). `VIEWING` ⇒ cược từng ghế, `mb`, `pots`; `re` ⇒ bài mình, lượt mình nếu `pS 6` [L6].
+- [SERVER] `202` server gửi: dòng `{uid, sit, dn, m, C, a, r, pid 0, As {}, rM, pS, cb, pi, fc?, cs?}` (không gửi `id`: client không
+  dùng — PPV:140-156); `mMBI`/`MMBI` mọi `202`; khi đang chơi thêm `mb` và `pots []` (nồi chỉ gom ở `702`). Người **chỉ xem** vào
+  giữa ván (ngồi xuống lúc ván chạy) nhận `gS 4` không `re`, mỗi ghế được chia vẽ **như lúc chia** (`cb` = tiền sàn, `m` = chip −
+  tiền sàn, `pS 0`, `mb` = mức cược): khung không đưa ván cho ảnh chụp cả bàn; `701` sau đó cập nhật từng ghế bằng số tuyệt đối,
+  `702` chốt. Người nối lại ván của mình nhận `re 1` với số thật của từng ghế (`THIET-KE-LIENG.md` §4).
 - 🔴 **`202 gS 4` KHÔNG `re` tới một ghế ĐÃ CÓ CHIP ⇒ client tự gửi `699 {m}`, `m` = số của lần mua trước** (LMM:121 →
   `buyIn()` → `sendBuyIn`, BBG:460-467, BMC:36-41) [L7] — một lần mua không ai bấm. Vì vậy: ghế ngồi mà **không được chia**
   được báo ván mới bằng **`700` với `cs []`** (client chỉ ngồi xem, không mua gì [L7]), **không** bằng `202` như người xem của
@@ -278,6 +288,19 @@ Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` §3.13). Client **không
 - `106` "Báo quây": client tự dựng câu xác nhận "Báo quây sẽ tạm không thu tiền. Bạn sẽ được tặng tối thiểu là 1×b … 10×b nếu
   thông tin chính xác." (OP:52-58); trả lời `{cmd:106, mgs}` ⇒ popup (LMM:180-186). Cùng chính sách với Tiến Lên (chỉ ghi nhận).
 - `1` `{mgs}` ⇒ toast (LMM:180). `7` `{t:3, message}` ⇒ toast; ngoài ván ⇒ rời bàn; trong ván ⇒ rời sau ván (LMM:84-87).
+- [ĐỊNH NGHĨA — **chờ chủ dự án duyệt chữ**] Lời từ chối lệnh trong ván (`[5,{cmd:1, mgs}]`, chỉ người gửi; `LiengWords`). Nút của
+  client chỉ cho bấm điều luật nhận (§7.4), nên các câu này chỉ tới trang gửi muộn (sau khi máy đã đánh hộ) hoặc không phải client:
+
+  | Khi | Câu |
+  |---|---|
+  | cược khi chưa tới lượt | "Chưa tới lượt của bạn." (như Tiến Lên) |
+  | cược lúc nặn bài | "Đang nặn bài, chưa tới lúc cược." |
+  | xem khi còn thiếu mức bàn | "Bạn phải Theo hoặc Úp." |
+  | tố ngoài khoảng / không được tố / `b` không phải số nguyên dương | "Mức tố không hợp lệ." |
+  | lật lá không giữ, đã lật, `cs` hỏng | "Không lật được lá bài này." |
+  | lật lá thứ ba | "Bạn chỉ được lật tối đa 2 lá." |
+  | lệnh của ghế đã úp | "Bạn đã úp bài." |
+  | lệnh khác | "Lệnh không hợp lệ." |
 
 ## 12. Luật
 
@@ -326,4 +349,5 @@ theo client (L1).
 chip (§9.2); nạp vượt `MMBI` ⇒ từ chối (§6); `tfeg` 7 s, `tfb` 15 s, `708.T` 15 s (§10); lệnh trùng / sai lượt do khung xếp thứ tự
 và từ chối (luật giả định lệnh tới đúng thứ tự); `701` không mang `pots` giữa ván.
 
-**Còn chưa biết:** câu chữ từ chối của từng lệnh (soạn khi cắm khung, chủ dự án duyệt chữ như Tiến Lên).
+**Còn chưa biết:** chủ dự án duyệt câu chữ từ chối (§11 — đã soạn khi cắm khung). Probe L1–L7 chạy lại với **server thật**
+thay stub (`THIET-KE-LIENG.md` §6 V5).
