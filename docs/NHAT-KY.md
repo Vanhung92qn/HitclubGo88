@@ -139,6 +139,11 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   (2026-10-27): mời ra **mọi** ghế treo máy; `p6-framework-2` thêm `RoundStep.Moved.MachineMovesAlsoFor` (không phá chữ ký) ⇒ khi
   có tag đó, đổi `MauBinhRound.Close` (ghế thấp nhất + các ghế còn lại) và chỗ `idle` của `PlayTableAsync`. Tới lúc đó giữ hành vi
   hiện tại (test mô hình đúng: 197 lần mời ra trong 900 ván).
+- **Soát đối kháng đường tiền (1 vòng, người soát độc lập):** không lỗi tiền — hold = `MaximumLoss` chặt (So Binh 100 chi ≥ chi
+  17 + sập 3 + sập hết 6), Σ ròng + phế = 0, `Collected` và phế trong phanh của kho, `checked`/Int128, 602 lấy số từ dòng kho sau
+  `COMMIT`, không lộ lá. Ghi chú không chạm tiền: lủng theo hàm so của client (K-Q-8 vs K-Q-9 "hoà", đã chấp nhận §2.1);
+  `MachineMoveFor` một ghế (lead sửa ở `p6-framework-2`); `Handle` tra người chơi trước khi luật từ chối ghế không được chia — không
+  tới được (khung bỏ lệnh của ghế ngoài ván, TableActor.Round.cs:70).
 - 🔴 **HANDOFF: cần lead gộp** — `tests/Platform.Ledger.Tests/Tables/CardTableSchemaTests.cs:54` kỳ vọng danh sách `game.card_game`:
   nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. `LiveMigrationTests` (4 mảng) chỉ nối
   `MauBinh` vào cuối — các lane khác cũng nối cuối ⇒ gộp theo thứ tự mốc thời gian.
