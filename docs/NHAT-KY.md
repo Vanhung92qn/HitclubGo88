@@ -50,9 +50,10 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
   ngược trước khi hết giờ (test ghế im đã tách thời điểm để chắc đi đúng nhánh hết giờ). Tự soát trước commit bắt được một chỗ
   thừa: `698` bị từ chối khi KHÔNG có đếm ngược từng kể lại cả bàn (202 + 204) vô ích — giờ đếm ngược chỉ kết thúc khi ván bắt
   đầu, khi hết giờ, hoặc khi một lần bắt đầu bị từ chối lúc đang đếm.
-- **Món 4 (ví bàn, đường tiền)**: thiết kế ở `docs/THIET-KE-VI-BAN.md` — ⏳ **CHỜ chủ dự án duyệt**, chưa có mã. Gộp `main` + tag
-  chờ: (1) chủ dự án chọn gắn tag ngay sau món 3 hay sau món 4; (2) làn admin Xóc Đĩa commit `V090`–`V092` lên `main` (đang làm
-  trực tiếp trên `main`, chưa commit) để rebase một lần, giữ cả hai trong `LiveMigrationTests`.
+- **Món 4 (ví bàn, đường tiền)**: thiết kế `docs/THIET-KE-VI-BAN.md` — **ĐÃ DUYỆT** (lead/chủ dự án, Q-A…Q-G §11), cùng hai điều
+  chỉnh của món 3 so với handoff. **Tag**: `p6-framework` = món 1–3 + `300`, gắn ngay sau khi rebase lên `main` (đã có admin Xóc
+  Đĩa `V090`–`V092`; món 1–3 không có migration nên không đụng `LiveMigrationTests`); món 4 + phần không-tiền §8 ⇒
+  `p6-framework-2` (khi đó giữ CẢ `V050` LẪN `V090`–`V092` trong các mảng của `LiveMigrationTests`).
 
 ## 2026-10-26 — Xóc Đĩa chỉnh cầu + auto thua + nổ hũ, PER PHÒNG (game nhà cái, multi-room)
 

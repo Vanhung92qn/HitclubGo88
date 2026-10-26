@@ -1,7 +1,8 @@
 # Thiết kế ví bàn — mô hình tiền thứ hai của khung bàn bài (mua chip vào bàn)
 
-Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — **ĐỀ XUẤT, CHỜ CHỦ DỰ ÁN DUYỆT** (món 4 của gói khung `p6-framework`): đường tiền
-"mua chip vào bàn" của khung bàn bài. Game đầu tiên dùng: **Liêng** (gid 5); sau này Poker (6), Xì Tố (7). Chưa có dòng mã nào.
+Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-26** (lead/chủ dự án, mọi câu §11): đường tiền "mua chip vào bàn"
+của khung bàn bài — món 4 của gói khung, ra cùng tag `p6-framework-2`. Game đầu tiên dùng: **Liêng** (gid 5); sau này Poker (6),
+Xì Tố (7). Đang viết mã.
 
 **Mục lục.** 1 Đã chốt · 2 Mô hình · 3 Năm thao tác tiền · 4 Vì sao đúng · 5 Khởi động lại, quét, ván còn ngờ · 6 Lược đồ `V050`
 · 7 Mối nối · 8 Phần không chạm tiền Liêng cần · 9 Đối soát · 10 Kiểm và đột biến · 11 Câu hỏi cho chủ dự án · 12 Thứ tự làm.
@@ -138,22 +139,23 @@ mã ván của `HoldAsync`; lời hợp đồng của `EndSeatAsync` thêm T4; `
 
 Soát đối kháng đường tiền 1–2 vòng sau khi xanh (`CLAUDE.md` §3.3), soi lại cả bản vá.
 
-## 11. Câu hỏi cho chủ dự án
+## 11. Câu hỏi đã chốt (lead / chủ dự án, 2026-10-26)
 
-| # | Câu hỏi | Đề xuất |
+| # | Câu hỏi | Chốt |
 |---|---|---|
-| Q-A | Duyệt đường tiền §2–§6 (năm thao tác, khoá, điều kiện; trong ván không bút toán; kết ván mô hình 2 dưới tham chiếu mới) | duyệt |
-| Q-B | Mức nạp: lần mua đầu (chip 0) ≥ `mMBI` (như thanh trượt client); các lần nạp sau ≥ 1, tổng ≤ `MMBI` | như vậy |
-| Q-C | `699` giữa ván từ ghế đã có chip: bỏ qua im lặng, trả lại số chip cũ | như vậy |
+| Q-A | Đường tiền §2–§6 (năm thao tác, khoá, điều kiện; trong ván không bút toán; kết ván mô hình 2 dưới tham chiếu mới) | **DUYỆT.** Khi code giữ đúng §3: RÀNG BUỘC số dư ví bàn ≥ 0 (`CHECK`); không ghế nào dưới −chip lúc chia; T3 là MỘT giao dịch sổ kép tổng 0, phế vào tài khoản có tên; huỷ = không di chuyển tiền; T1/T4 bị từ chối dưới khoá khi ván sống / còn ngờ |
+| Q-B | Mức nạp: lần mua đầu (chip 0) ≥ `mMBI` (như thanh trượt client); các lần nạp sau ≥ 1, tổng ≤ `MMBI` | đồng ý |
+| Q-C | `699` giữa ván từ ghế đã có chip: bỏ qua im lặng, trả lại số chip hiện tại | đồng ý |
 | Q-D | Ghế không đủ chip cho ván kế: giữ chỗ 30 s rồi mời ra với câu **"Bạn đã rời bàn vì không đủ chip cho ván tiếp theo."** | duyệt câu chữ |
 | Q-E | Câu khi ván Liêng bị huỷ (không đồng nào đã đi): **"Ván vừa rồi đã bị huỷ do sự cố máy chủ. Chip của bạn được giữ nguyên."** | duyệt câu chữ |
 | Q-F | Lịch sử chơi (popup hồ sơ) cho ván Liêng và nén sổ cái (P7b) ván mô hình 2 | làm **sau** gói này |
-| Q-G | Tag: gắn `p6-framework` NGAY với món 1–3 + `300` (mở khoá Phỏm, Sâm, Mậu Binh hôm nay), món 4 thành `p6-framework-2` (chỉ Liêng chờ) — hay chờ đủ cả bốn món? | gắn ngay |
+| Q-G | Thời điểm tag | `p6-framework` gắn NGAY với món 1–3 + `300` (Phỏm, Sâm, Mậu Binh rebase); món 4 + §8 ⇒ `p6-framework-2` (chỉ Liêng chờ) |
 
-## 12. Thứ tự làm (sau khi duyệt)
+## 12. Thứ tự làm
 
-1. `V050` + kho: T2, T3, huỷ, T1, T4 + quét + bộ trả chip mắc kẹt → test PG + đột biến từng giao dịch.
+1. `V050` + kho: T2, T3, huỷ, T1, T4 + quét + bộ trả chip mắc kẹt → test PG + đột biến từng giao dịch (lead nêu đích danh: bỏ
+   `CHECK` ví bàn ≥ 0, tách T3 thành hai giao dịch, bỏ bước quét trả chip, ròng < −chip lúc chia không bị chặn).
 2. Mối nối sửa đổi 4 + actor (K1–K3) → test khung.
 3. Sảnh K4 → test sảnh.
 4. Đối soát R1–R4 → test có dữ liệu biết trước.
-5. Soát đối kháng 1–2 vòng → `NHAT-KY` → tag → báo làn Liêng.
+5. Soát đối kháng 1–2 vòng (`CLAUDE.md` §3.3) → `NHAT-KY` → tag `p6-framework-2` → báo làn Liêng.
