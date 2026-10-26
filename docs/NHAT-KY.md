@@ -157,7 +157,14 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. Cùng hình dạng (bỏ sót tới
   2026-10-27, bắt được khi quét lại sau rebase): `tests/Platform.Ledger.Tests/TaiXiu/GameSwitchTests.cs:40, 135` đếm
   `game.game_switch` = 7 ⇒ V080 làm **8** (đỏ `Expected 7 Actual 8` trước khi sửa; thêm kiểm công tắc gid 4 đóng) — lead cộng số
-  của các làn lúc gộp. `LiveMigrationTests` (4 mảng) chỉ nối
+  của các làn lúc gộp.
+- **`backend/Dockerfile` thiếu dòng restore `Games.MauBinh`** (lead bắt được khi gộp khô, 2026-10-27): `Platform.GameHost` tham
+  chiếu dự án mới nhưng bước build ảnh chỉ restore các `.csproj` được `COPY` riêng rồi publish `--no-restore` ⇒ `NETSDK1004`.
+  Build solution và `dotnet test` **không** thấy lỗi này. Vá một dòng `COPY src/Games.MauBinh/…` sau XocDia (Sâm chèn cùng chỗ —
+  lead xếp theo gid lúc gộp). Kiểm: `python -B tools/test_service_tags.py` đỏ trước (`[] != ['Games.MauBinh']`) → xanh 14/14 sau;
+  không có Docker trên máy này nên dựng lại bước build của ảnh trong thư mục tạm (chỉ các `.csproj` được `COPY` → restore → chép
+  `src/` → publish `--no-restore`): bỏ dòng ⇒ `NETSDK1004`; có dòng ⇒ publish ra `Games.MauBinh.dll`. **Bài học:** thêm một dự
+  game ⇒ thêm dòng ở `Platform.slnx` VÀ `backend/Dockerfile`, chạy `tools/test_service_tags.py`. `LiveMigrationTests` (4 mảng) chỉ nối
   `MauBinh` vào cuối — các lane khác cũng nối cuối ⇒ gộp theo thứ tự mốc thời gian.
 - **Tệp dùng chung đã chạm (chỉ thêm dòng Mậu Binh):** `backend/Platform.slnx`, `DependencyRulesTests.GameRuleProjects`,
   `GameRulesPurityTests` (một dòng kiểm "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`, `docs/README.md`, tệp này; sau rebase thêm
