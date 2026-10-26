@@ -154,7 +154,10 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   Lead đã kiểm `d1a0200` (không đổi tệp nào của khung); gộp main chờ lệnh chủ dự án — lúc gộp lead sửa `CardTableSchemaTests` và
   `GameSwitchTests` cho đủ các làn. `re` trong pha kết quả: mối nối 2 sửa đổi 5, để sau (chỉ là hiển thị).
 - 🔴 **HANDOFF: cần lead gộp** — `tests/Platform.Ledger.Tests/Tables/CardTableSchemaTests.cs:54` kỳ vọng danh sách `game.card_game`:
-  nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. `LiveMigrationTests` (4 mảng) chỉ nối
+  nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. Cùng hình dạng (bỏ sót tới
+  2026-10-27, bắt được khi quét lại sau rebase): `tests/Platform.Ledger.Tests/TaiXiu/GameSwitchTests.cs:40, 135` đếm
+  `game.game_switch` = 7 ⇒ V080 làm **8** (đỏ `Expected 7 Actual 8` trước khi sửa; thêm kiểm công tắc gid 4 đóng) — lead cộng số
+  của các làn lúc gộp. `LiveMigrationTests` (4 mảng) chỉ nối
   `MauBinh` vào cuối — các lane khác cũng nối cuối ⇒ gộp theo thứ tự mốc thời gian.
 - **Tệp dùng chung đã chạm (chỉ thêm dòng Mậu Binh):** `backend/Platform.slnx`, `DependencyRulesTests.GameRuleProjects`,
   `GameRulesPurityTests` (một dòng kiểm "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`, `docs/README.md`, tệp này; sau rebase thêm
