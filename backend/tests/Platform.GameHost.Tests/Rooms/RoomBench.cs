@@ -409,6 +409,8 @@ internal sealed class ScriptedServing : ITableSlots
 
     public Task<StoreAnswer<bool>> MarkSweptAsync(int slot, long epoch, CancellationToken cancellationToken) => throw NotServed();
 
+    public Task<StoreAnswer<StackSweep>> CashOutStrandedAsync(CancellationToken cancellationToken) => throw NotServed();
+
     public Task<StoreAnswer<SlotBeat>> BeatAsync(SlotClaim claim, CancellationToken cancellationToken) => throw NotServed();
 
     public Task<StoreAnswer<bool>> MarkStoppedAsync(SlotClaim claim, CancellationToken cancellationToken) => throw NotServed();

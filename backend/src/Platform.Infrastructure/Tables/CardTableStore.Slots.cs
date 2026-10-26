@@ -129,19 +129,33 @@ public sealed partial class CardTableStore
             return new StoreAnswer<SlotSweep>.Unavailable();
         }
 
-        // 4. What is left, COUNTED by the database: the slot is swept only at 0 — compared, never assumed.
+        // 4. The table stacks those sittings leave (docs/THIET-KE-VI-BAN.md §5): each cashed out under its sitting's key,
+        //    one transaction each — not one a round of B2 still holds: that round's end comes first, then the cash-out of
+        //    stacks nobody uses. The old system's lesson: the stranded chips are swept BEFORE the door opens.
+        if (await StrandedSittingsAsync(slot, epoch, cancellationToken).ConfigureAwait(false) is not StoreAnswer<ImmutableArray<(long Sitting, long Player)>>.Done { Value: var stranded })
+        {
+            return new StoreAnswer<SlotSweep>.Unavailable();
+        }
+
+        var stacksCashedOut = await CashOutEachAsync(stranded, cancellationToken).ConfigureAwait(false);
+
+        // 5. What is left, COUNTED by the database: the slot is swept only at 0 of both — compared, never assumed.
         var left = await AskAsync(
             $"""
-            SELECT count(*)
-              FROM game.card_round AS r
-             WHERE r.host_slot = $1 AND r.status = {(short)CardRoundStatus.Playing} AND r.host_epoch < {EarlierThan("$1", "$2")}
+            SELECT (SELECT count(*)
+                      FROM game.card_round AS r
+                     WHERE r.host_slot = $1 AND r.status = {(short)CardRoundStatus.Playing} AND r.host_epoch < {EarlierThan("$1", "$2")}),
+                   (SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded)
             """,
             Read,
             parameters => AddSlotAndEpoch(parameters, slot, epoch),
-            ReadLongAsync,
+            async (reader, token) => await reader.ReadAsync(token).ConfigureAwait(false)
+                ? (Rounds: reader.GetInt64(0), Stacks: reader.GetInt64(1))
+                : throw new InvalidOperationException("A statement that answers two counts returned no row."),
             cancellationToken).ConfigureAwait(false);
-        return left is StoreAnswer<long>.Done { Value: var liveRounds }
-            ? new StoreAnswer<SlotSweep>.Done(new SlotSweep(checked((int)tablesClosed), rounds.Voided, rounds.Quarantined, checked((int)seatsEnded), checked((int)liveRounds)))
+        return left is StoreAnswer<(long Rounds, long Stacks)>.Done { Value: var (liveRounds, stacksLeft) }
+            ? new StoreAnswer<SlotSweep>.Done(new SlotSweep(
+                checked((int)tablesClosed), rounds.Voided, rounds.Quarantined, checked((int)seatsEnded), checked((int)liveRounds), stacksCashedOut, checked((int)stacksLeft)))
             : new StoreAnswer<SlotSweep>.Unavailable();
     }
 
@@ -312,30 +326,33 @@ public sealed partial class CardTableStore
             $"""
             WITH asked AS (
                 SELECT (SELECT count(*) FROM game.card_round AS r
-                         WHERE r.host_slot = $1 AND r.status = {(short)CardRoundStatus.Playing} AND r.host_epoch < $2) AS live
+                         WHERE r.host_slot = $1 AND r.status = {(short)CardRoundStatus.Playing} AND r.host_epoch < $2) AS live,
+                       (SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded) AS stacks
             ), marked AS (
                 UPDATE game.card_host AS h
                    SET ready_at = coalesce(h.ready_at, clock_timestamp())
                   FROM asked
-                 WHERE h.slot = $1 AND h.epoch = $2 AND asked.live = 0
+                 WHERE h.slot = $1 AND h.epoch = $2 AND asked.live = 0 AND asked.stacks = 0
                 RETURNING h.slot
             )
             SELECT EXISTS (SELECT 1 FROM marked), asked.live,
-                   EXISTS (SELECT 1 FROM game.card_host AS h WHERE h.slot = $1 AND h.epoch = $2)
+                   EXISTS (SELECT 1 FROM game.card_host AS h WHERE h.slot = $1 AND h.epoch = $2),
+                   asked.stacks
               FROM asked
             """,
-            Quick,
+            Read,
             parameters => AddSlotAndEpoch(parameters, slot, epoch),
             async (reader, token) =>
             {
                 await reader.ReadAsync(token).ConfigureAwait(false);
 
-                // Fails closed (CLAUDE.md rule 16): a slot whose earlier epochs still have a round playing is NOT swept,
-                // whatever its caller believed — "compared, never assumed" is the database's to keep too.
+                // Fails closed (CLAUDE.md rule 16): a slot whose earlier epochs still have a round playing — or a table
+                // stack a sweep would cash out — is NOT swept, whatever its caller believed: "compared, never assumed" is
+                // the database's to keep too.
                 return reader.GetBoolean(0) || !reader.GetBoolean(2)
                     ? reader.GetBoolean(0)
                     : throw new InvalidOperationException(
-                        $"Slot {slot} cannot be marked swept: {reader.GetInt64(1)} rounds of its earlier epochs are still playing. Sweep until none is left.");
+                        $"Slot {slot} cannot be marked swept: {reader.GetInt64(1)} rounds of its earlier epochs are still playing and {reader.GetInt64(3)} table stacks of their tables are not cashed out. Sweep until none is left.");
             },
             cancellationToken);
 

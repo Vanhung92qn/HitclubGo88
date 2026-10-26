@@ -1,4 +1,4 @@
-// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9). SEAM 1 - the store's contract: the slots, the seat registry, the money of a round.
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-26, the p6-framework-2 pack (the table stack: docs/THIET-KE-VI-BAN.md). SEAM 1 - the store's contract: the slots, the seat registry, the money of a round.
 // The code of backend/src/Platform.Infrastructure/Tables/TableStoreContract.cs without its comments.
 // Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
 // lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
@@ -18,6 +18,11 @@ public abstract record MoneyOutcome<TDone, TRefusal>
     public sealed record Unknown(UnknownOutcomeCause Cause) : MoneyOutcome<TDone, TRefusal>;
     public sealed record Unavailable : MoneyOutcome<TDone, TRefusal>;
     public sealed record Conflict(long AppliedTransactionId) : MoneyOutcome<TDone, TRefusal>;
+}
+public enum CardMoneyModel : short
+{
+    HoldPerRound = 1,
+    TableStack = 2,
 }
 public enum CardRoundStatus : short
 {
@@ -52,12 +57,14 @@ public abstract record SlotBeat
     public sealed record Fenced : SlotBeat;
 }
 public sealed record SweepNotices(string RoundVoided, string RoundQuarantined, string TableClosed);
-public sealed record SlotSweep(int TablesClosed, int RoundsVoided, int RoundsQuarantined, int SeatsEnded, int LiveRoundsLeft);
+public sealed record SlotSweep(int TablesClosed, int RoundsVoided, int RoundsQuarantined, int SeatsEnded, int LiveRoundsLeft, int StacksCashedOut, int StacksLeft);
+public sealed record StackSweep(int CashedOut, int Left);
 public sealed record DoubtSweep(int RoundsVoided, int RoundsQuarantined, int RoundsLeft);
 public interface ITableSlots
 {
     Task<StoreAnswer<SlotClaimed>> ClaimAsync(int slot, Guid incarnation, CancellationToken cancellationToken);
     Task<StoreAnswer<SlotSweep>> SweepEarlierEpochsAsync(int slot, long epoch, SweepNotices notices, CancellationToken cancellationToken);
+    Task<StoreAnswer<StackSweep>> CashOutStrandedAsync(CancellationToken cancellationToken);
     Task<StoreAnswer<DoubtSweep>> SweepRoundsInDoubtAsync(TimeSpan closedFor, string voidedNotice, string quarantinedNotice, CancellationToken cancellationToken);
     Task<StoreAnswer<bool>> MarkSweptAsync(int slot, long epoch, CancellationToken cancellationToken);
     Task<StoreAnswer<SlotBeat>> BeatAsync(SlotClaim claim, CancellationToken cancellationToken);
@@ -110,8 +117,9 @@ public sealed record HoldRequest(
     int RakeBasisPoints,
     int RulesVersion,
     string Parameters,
-    ImmutableArray<HeldSeat> Seats);
-public readonly record struct SeatFunds(int Seat, long PlayerId, long Balance);
+    ImmutableArray<HeldSeat> Seats,
+    CardMoneyModel Model);
+public readonly record struct SeatFunds(int Seat, long PlayerId, long Balance, long Chips);
 public sealed record HeldRound(ImmutableArray<SeatFunds> Seats);
 public enum SeatHoldFault
 {
@@ -136,7 +144,7 @@ public sealed record SettleRequest(
     long Rake,
     short RecordFormat,
     ReadOnlyMemory<byte> Record);
-public readonly record struct SettledSeat(int Seat, long PlayerId, long Net, long Rake, long BalanceAfter);
+public readonly record struct SettledSeat(int Seat, long PlayerId, long Net, long Rake, long BalanceAfter, long Chips);
 public sealed record SettledRound(ImmutableArray<SettledSeat> Seats);
 public enum SettleRefusal
 {
@@ -146,6 +154,28 @@ public enum SettleRefusal
     NoSuchRound = 4,
 }
 public sealed record VoidedRound(ImmutableArray<SeatFunds> Seats);
+public sealed record BuyInRequest(
+    SlotClaim Host,
+    long TableId,
+    int GameId,
+    long SeatRowId,
+    int Seat,
+    long PlayerId,
+    int Number,
+    long Amount,
+    long Least,
+    long Most);
+public sealed record BoughtIn(long Chips, long Balance);
+public enum BuyInRefusal : short
+{
+    GameClosed = 1,
+    TableNotOpen = 2,
+    SittingNotOpen = 3,
+    InRound = 4,
+    BelowLeast = 5,
+    AboveMost = 6,
+    CannotCover = 7,
+}
 public enum VoidRefusal
 {
     RoundSettled = 1,
@@ -156,6 +186,7 @@ public interface ITableMoney
 {
     Task<StoreAnswer<RoundIdBlock>> DrawRoundIdsAsync(int count, CancellationToken cancellationToken);
     Task<MoneyOutcome<HeldRound, HoldRefusal>> HoldAsync(HoldRequest request, CancellationToken cancellationToken);
+    Task<MoneyOutcome<BoughtIn, BuyInRefusal>> BuyInAsync(BuyInRequest request, CancellationToken cancellationToken);
     Task<MoneyOutcome<SettledRound, SettleRefusal>> SettleAsync(SettleRequest request, CancellationToken cancellationToken);
     Task<MoneyOutcome<VoidedRound, VoidRefusal>> VoidAsync(long roundId, VoidReason reason, string notice, CancellationToken cancellationToken);
     Task<StoreAnswer<CardRoundStatus>> QuarantineAsync(long roundId, string notice, CancellationToken cancellationToken);

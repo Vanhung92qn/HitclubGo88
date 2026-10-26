@@ -350,7 +350,8 @@ internal sealed partial class TableActor
                 var rules = _game.Rules;
                 var holding = new HoldRequest(
                     _host, roundId, TableId, _game.GameId, _stake, hold, rules.RakeBasisPoints, rules.RulesVersion, _game.ParametersOf(request),
-                    [.. dealing.Select(seat => new HeldSeat(seat.Place, seat.PlayerId, seat.LoginId))]);
+                    [.. dealing.Select(seat => new HeldSeat(seat.Place, seat.PlayerId, seat.LoginId))],
+                    CardMoneyModel.HoldPerRound);
 
                 var began = Now;
                 _deal = deal;

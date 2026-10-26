@@ -69,12 +69,16 @@ public sealed partial class CardTableStore
         if (request.Seats.IsDefault || request.Hold <= 0 || request.Hold < request.Stake || request.Seats.Length < 2
             || request.Seats.Any(seat => seat.Seat is < 0 or >= MostSeats)
             || request.Seats.Select(seat => seat.Seat).Distinct().Count() != request.Seats.Length
-            || request.Seats.Select(seat => seat.PlayerId).Distinct().Count() != request.Seats.Length)
+            || request.Seats.Select(seat => seat.PlayerId).Distinct().Count() != request.Seats.Length
+            || !Enum.IsDefined(request.Model))
         {
-            throw new ArgumentException("A hold of nothing, of one seat, of a place no table has, or of a seat or a player twice.", nameof(request));
+            throw new ArgumentException("A hold of nothing, of one seat, of a place no table has, of a seat or a player twice, or under no money model.", nameof(request));
         }
 
-        return await WithinBudgetAsync<HeldRound, HoldRefusal>(budget => HoldWithinAsync(request, budget), cancellationToken).ConfigureAwait(false);
+        return await WithinBudgetAsync<HeldRound, HoldRefusal>(
+                budget => request.Model == CardMoneyModel.TableStack ? HoldStackWithinAsync(request, budget) : HoldWithinAsync(request, budget),
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<MoneyOutcome<HeldRound, HoldRefusal>> HoldWithinAsync(HoldRequest request, CancellationToken cancellationToken)
@@ -105,9 +109,9 @@ public sealed partial class CardTableStore
                 }
 
                 // Applied by this call, or by an earlier attempt: the same value on both paths — each seat's main balance
-                // as the hold's own entry left it, read from what the transaction wrote.
+                // and table stack as the hold's own entries left them, read from what the transaction wrote.
                 return new MoneyOutcome<HeldRound, HoldRefusal>.Applied(
-                    new HeldRound(FundsAfter(request.RoundId, request.Seats.Select(seat => (seat.Seat, seat.PlayerId, accounts[seat.PlayerId].Main)), posted)),
+                    new HeldRound(FundsAfter(request.RoundId, request.Seats.Select(seat => (seat.Seat, seat.PlayerId, accounts[seat.PlayerId].Main, accounts[seat.PlayerId].Stack)), posted)),
                     posted.Status == PostingStatus.AlreadyApplied,
                     posted.TransactionId);
             }
@@ -238,7 +242,9 @@ public sealed partial class CardTableStore
         {
             // The main balance of EVERY seat as this transaction's lock found it: what the table shows from now on.
             throw new HoldRefusedException(
-                new HoldRefusal.Seats(refused.ToImmutable(), [.. request.Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, balances[accounts[seat.PlayerId].Main]))]),
+                new HoldRefusal.Seats(
+                    refused.ToImmutable(),
+                    [.. request.Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, balances[accounts[seat.PlayerId].Main], balances[accounts[seat.PlayerId].Stack]))]),
                 remembered: false);
         }
 
@@ -415,6 +421,12 @@ public sealed partial class CardTableStore
             text.Append(CultureInfo.InvariantCulture, $" {seat.Seat}:{seat.PlayerId}:{seat.LoginId}");
         }
 
+        // The table stack's deal says so (the hold's text is unchanged: a key of the hold model keeps its intent).
+        if (request.Model == CardMoneyModel.TableStack)
+        {
+            text.Append("|table stack");
+        }
+
         // Last, and whole: nothing in the parameters' text can be taken for another field.
         return text.Append("|parameters ").Append(request.Parameters).ToString();
     }
@@ -452,6 +464,7 @@ public sealed partial class CardTableStore
                         json.WriteNumber("seat", fund.Seat);
                         json.WriteNumber("player", fund.PlayerId);
                         json.WriteNumber("balance", fund.Balance);
+                        json.WriteNumber("chips", fund.Chips);
                         json.WriteEndObject();
                     }
 
@@ -481,8 +494,12 @@ public sealed partial class CardTableStore
                 return new HoldRefusal.Seats(
                     [.. root.GetProperty("refused").EnumerateArray().Select(refused =>
                         new SeatHoldRefusal(refused.GetProperty("seat").GetInt32(), (SeatHoldFault)refused.GetProperty("fault").GetInt32()))],
-                    [.. root.GetProperty("funds").EnumerateArray().Select(fund =>
-                        new SeatFunds(fund.GetProperty("seat").GetInt32(), fund.GetProperty("player").GetInt64(), fund.GetProperty("balance").GetInt64()))]);
+                    // A refusal remembered before V050 has no "chips": read as 0 — a number to show, never one decided on.
+                    [.. root.GetProperty("funds").EnumerateArray().Select(fund => new SeatFunds(
+                        fund.GetProperty("seat").GetInt32(),
+                        fund.GetProperty("player").GetInt64(),
+                        fund.GetProperty("balance").GetInt64(),
+                        fund.TryGetProperty("chips", out var chips) ? chips.GetInt64() : 0))]);
             default:
                 throw new InvalidOperationException("A remembered refusal of a kind this store does not know.");
         }
@@ -520,6 +537,11 @@ public sealed partial class CardTableStore
         if (await ReadRoundAsync(request.RoundId, cancellationToken).ConfigureAwait(false) is not { } round)
         {
             return new MoneyOutcome<SettledRound, SettleRefusal>.Refused(SettleRefusal.NoSuchRound);
+        }
+
+        if (round.Model == CardMoneyModel.TableStack)
+        {
+            return await SettleStackAsync(request, round, cancellationToken).ConfigureAwait(false);
         }
 
         // The rake is booked on the pending account the round's id names — one of sixteen, never the house's one row,
@@ -743,8 +765,9 @@ public sealed partial class CardTableStore
 
     private async Task<ImmutableArray<SettledSeat>> ReadSettledAsync(long roundId, CancellationToken cancellationToken)
     {
+        // Chips after it: the table stack's own (V050), 0 for a round of the hold model — its stacks are empty after it.
         await using var command = dataSource.CreateCommand(
-            "SELECT s.seat, s.player_id, s.net, s.rake, s.balance_after FROM game.card_round_seat AS s WHERE s.round_id = $1 ORDER BY s.seat",
+            "SELECT s.seat, s.player_id, s.net, s.rake, s.balance_after, coalesce(s.chips_after, 0) FROM game.card_round_seat AS s WHERE s.round_id = $1 ORDER BY s.seat",
             Read);
         command.Parameters.Add(Bigint(roundId));
         var seats = ImmutableArray.CreateBuilder<SettledSeat>();
@@ -756,7 +779,7 @@ public sealed partial class CardTableStore
                 throw new InvalidOperationException($"Round {roundId}: its settlement is applied and seat {reader.GetInt16(0)} has no result.");
             }
 
-            seats.Add(new SettledSeat(reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)));
+            seats.Add(new SettledSeat(reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5)));
         }
 
         return seats.Count > 0 ? seats.ToImmutable() : throw new InvalidOperationException($"Round {roundId}: its settlement is applied and it has no seat.");
@@ -786,6 +809,13 @@ public sealed partial class CardTableStore
             return new MoneyOutcome<VoidedRound, VoidRefusal>.Refused(VoidRefusal.NoSuchRound);
         }
 
+        if (round.Model == CardMoneyModel.TableStack)
+        {
+            // No coin moved under it: nothing to give back, and its seats read that their chips are kept — whatever words
+            // the caller brought for a refund.
+            return await VoidStackAsync(round, reason, byHand, cancellationToken).ConfigureAwait(false);
+        }
+
         // The intent is the round id ALONE: two honest voiders with two reasons meet as a replay, not as a conflict.
         var (posted, outcome) = await PostAsync<VoidedRound, VoidRefusal>(() => ledger.PostWithinLockedAsync(
                 VoidKey(roundId),
@@ -799,7 +829,7 @@ public sealed partial class CardTableStore
         return posted is null
             ? outcome!
             : new MoneyOutcome<VoidedRound, VoidRefusal>.Applied(
-                new VoidedRound(FundsAfter(roundId, round.Seats.Select(seat => (seat.Seat, seat.PlayerId, seat.Main)), posted)),
+                new VoidedRound(FundsAfter(roundId, round.Seats.Select(seat => (seat.Seat, seat.PlayerId, seat.Main, seat.Stack)), posted)),
                 posted.Status == PostingStatus.AlreadyApplied,
                 posted.TransactionId);
     }
@@ -1126,10 +1156,16 @@ public sealed partial class CardTableStore
     /// A round's status, and whether <paramref name="host"/>'s claim still holds it — read on the transaction that is
     /// about to refuse. With <paramref name="locking"/> the round's row is locked first: whoever is moving it is waited for.
     /// </summary>
+    private static Task<(CardRoundStatus Status, bool Ours)> ReadRoundStandingAsync(
+        LedgerTransactionContext context, long roundId, SlotClaim? host, bool locking, CancellationToken cancellationToken) =>
+        ReadRoundStandingAsync(context.CreateCommand, roundId, host, locking, cancellationToken);
+
+    /// <inheritdoc cref="ReadRoundStandingAsync(LedgerTransactionContext, long, SlotClaim?, bool, CancellationToken)"/>
+    /// <param name="createCommand">A command on the transaction that is about to refuse: the ledger's, or one that posts nothing.</param>
     private static async Task<(CardRoundStatus Status, bool Ours)> ReadRoundStandingAsync(
-        LedgerTransactionContext context, long roundId, SlotClaim? host, bool locking, CancellationToken cancellationToken)
+        Func<string, NpgsqlCommand> createCommand, long roundId, SlotClaim? host, bool locking, CancellationToken cancellationToken)
     {
-        await using var command = context.CreateCommand(
+        await using var command = createCommand(
             $"""
             SELECT r.status, r.host_slot = $2 AND r.host_epoch = $3 AND {Fence("$2", "$3", "$4")}
               FROM game.card_round AS r
@@ -1156,7 +1192,8 @@ public sealed partial class CardTableStore
             $"""
             SELECT r.hold, r.dealt, r.rake_bp, s.seat, s.player_id, s.hold, main.id, stack.id,
                    (SELECT pending.id FROM ledger.account AS pending
-                     WHERE pending.kind = {(short)AccountKind.HouseRakePending} AND pending.owner_id = mod(r.id, {RakeShards}) AND pending.asset = 1)
+                     WHERE pending.kind = {(short)AccountKind.HouseRakePending} AND pending.owner_id = mod(r.id, {RakeShards}) AND pending.asset = 1),
+                   r.money_model
               FROM game.card_round AS r
               JOIN game.card_round_seat AS s ON s.round_id = r.id
               LEFT JOIN ledger.account AS main ON main.kind = {(short)AccountKind.PlayerMain} AND main.owner_id = s.player_id AND main.asset = 1
@@ -1170,6 +1207,7 @@ public sealed partial class CardTableStore
         long hold = 0;
         var dealt = 0;
         var rate = 0;
+        var model = CardMoneyModel.HoldPerRound;
         AccountId? pending = null;
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -1186,17 +1224,19 @@ public sealed partial class CardTableStore
             rate = reader.GetInt32(2);
             seats.Add(new SeatFacts(reader.GetInt16(3), reader.GetInt64(4), reader.GetInt64(5), new AccountId(reader.GetInt64(6)), new AccountId(reader.GetInt64(7))));
             pending = new AccountId(reader.GetInt64(8));
+            model = (CardMoneyModel)reader.GetInt16(9);
         }
 
-        return pending is { } rakePending ? new RoundFacts(roundId, hold, dealt, rate, seats.ToImmutable(), rakePending) : null;
+        return pending is { } rakePending ? new RoundFacts(roundId, hold, dealt, rate, seats.ToImmutable(), rakePending, model) : null;
     }
 
     /// <summary>
-    /// Each seat's main balance as the transaction's entry on it left it — read from what the transaction WROTE, the
-    /// same for a first application and for a replay (then it is the balance the first application left, not today's).
-    /// A hold and a void post on every seat's main account: the entry is always there.
+    /// Each seat's main balance and table stack as the transaction's entries on them left them — read from what the
+    /// transaction WROTE, the same for a first application and for a replay (then they are the balances the first
+    /// application left, not today's). A hold and a void of the hold model post on every seat's two accounts: the entries
+    /// are always there.
     /// </summary>
-    private static ImmutableArray<SeatFunds> FundsAfter(long roundId, IEnumerable<(int Seat, long PlayerId, AccountId Main)> seats, PostingResult posted)
+    private static ImmutableArray<SeatFunds> FundsAfter(long roundId, IEnumerable<(int Seat, long PlayerId, AccountId Main, AccountId Stack)> seats, PostingResult posted)
     {
         var after = posted.Entries.ToDictionary(entry => entry.Account, entry => entry.BalanceAfter);
         return [.. seats.Select(seat => new SeatFunds(
@@ -1204,18 +1244,22 @@ public sealed partial class CardTableStore
             seat.PlayerId,
             after.TryGetValue(seat.Main, out var balance)
                 ? balance
-                : throw new InvalidOperationException($"Round {roundId}: ledger transaction {posted.TransactionId} has no entry on the main account of seat {seat.Seat}.")))];
+                : throw new InvalidOperationException($"Round {roundId}: ledger transaction {posted.TransactionId} has no entry on the main account of seat {seat.Seat}."),
+            after.TryGetValue(seat.Stack, out var chips)
+                ? chips
+                : throw new InvalidOperationException($"Round {roundId}: ledger transaction {posted.TransactionId} has no entry on the table stack of seat {seat.Seat}.")))];
     }
 
     /// <summary>The main account and the table stack of one player.</summary>
     private readonly record struct SeatAccounts(AccountId Main, AccountId Stack);
 
     /// <summary>A seat of a round, as its hold wrote it, with the two accounts its money moves between.</summary>
+    /// <param name="Hold">The round's hold — or, under <see cref="CardMoneyModel.TableStack"/>, the seat's chips at the deal.</param>
     private sealed record SeatFacts(int Seat, long PlayerId, long Hold, AccountId Main, AccountId Stack);
 
     /// <summary>What a round was dealt under: fixed from its hold on.</summary>
     /// <param name="RakePending">The account a settlement of this round books its rake on (<see cref="RakeShardOf"/>).</param>
-    private sealed record RoundFacts(long Id, long Hold, int Dealt, int RakeBasisPoints, ImmutableArray<SeatFacts> Seats, AccountId RakePending);
+    private sealed record RoundFacts(long Id, long Hold, int Dealt, int RakeBasisPoints, ImmutableArray<SeatFacts> Seats, AccountId RakePending, CardMoneyModel Model);
 
     /// <summary>A hold examined and refused, or found refused before: the ledger's transaction rolls back.</summary>
     /// <param name="remembered">The refusal was read from the round id's answer: it is committed already.</param>

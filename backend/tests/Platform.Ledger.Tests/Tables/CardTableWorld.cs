@@ -133,7 +133,7 @@ internal sealed class CardTableWorld
     /// <summary>The hold of a round for the players at places 0, 1, 2… of the table.</summary>
     public HoldRequest HoldOf(long roundId, long tableId, params TestPlayer[] players) =>
         new(Host, roundId, tableId, Game, Stake, Hold, Rate, RulesVersion: 1, """{"opening":true}""",
-            [.. players.Select((player, seat) => new HeldSeat(seat, player.Id, player.LoginId))]);
+            [.. players.Select((player, seat) => new HeldSeat(seat, player.Id, player.LoginId))], CardMoneyModel.HoldPerRound);
 
     /// <summary>A table of these players and a round of theirs whose hold is applied.</summary>
     public async Task<(long TableId, long RoundId)> HeldAsync(params TestPlayer[] players)

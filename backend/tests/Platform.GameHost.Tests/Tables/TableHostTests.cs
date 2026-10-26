@@ -853,6 +853,9 @@ internal sealed class ScriptedSlots(FakeTableStore store) : ITableSlots
     /// <summary>What each pass of the sweep says is still playing, in order; nothing left: 0.</summary>
     public ConcurrentQueue<int> LiveRoundsLeft { get; } = new();
 
+    /// <summary>What each pass of the sweep says is left of the table stacks to cash out, in order; nothing left: 0.</summary>
+    public ConcurrentQueue<int> StacksLeft { get; } = new();
+
     /// <summary>The mark's answer: false is "the slot's epoch has moved on".</summary>
     public bool MarkAnswer { get; set; } = true;
 
@@ -886,7 +889,7 @@ internal sealed class ScriptedSlots(FakeTableStore store) : ITableSlots
     {
         Called("sweep");
         Sweeps.Enqueue((slot, epoch, notices));
-        return Task.FromResult<StoreAnswer<SlotSweep>>(new StoreAnswer<SlotSweep>.Done(new SlotSweep(1, 1, 0, 2, LiveRoundsLeft.TryDequeue(out var left) ? left : 0)));
+        return Task.FromResult<StoreAnswer<SlotSweep>>(new StoreAnswer<SlotSweep>.Done(new SlotSweep(1, 1, 0, 2, LiveRoundsLeft.TryDequeue(out var left) ? left : 0, StacksCashedOut: 0, StacksLeft: StacksLeft.TryDequeue(out var stacks) ? stacks : 0)));
     }
 
     public Task<StoreAnswer<bool>> MarkSweptAsync(int slot, long epoch, CancellationToken cancellationToken)
@@ -900,6 +903,9 @@ internal sealed class ScriptedSlots(FakeTableStore store) : ITableSlots
         Resolves.Enqueue((closedFor, voidedNotice, quarantinedNotice));
         return store.SweepRoundsInDoubtAsync(closedFor, voidedNotice, quarantinedNotice, cancellationToken);
     }
+
+    public Task<StoreAnswer<StackSweep>> CashOutStrandedAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<StoreAnswer<StackSweep>>(new StoreAnswer<StackSweep>.Done(new StackSweep(0, 0)));
 
     public async Task<StoreAnswer<SlotBeat>> BeatAsync(SlotClaim claim, CancellationToken cancellationToken)
     {

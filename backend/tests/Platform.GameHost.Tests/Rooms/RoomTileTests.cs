@@ -640,6 +640,8 @@ public sealed class RoomTileTests
 
         public Task<StoreAnswer<bool>> MarkSweptAsync(int slot, long epoch, CancellationToken cancellationToken) => slots.MarkSweptAsync(slot, epoch, cancellationToken);
 
+        public Task<StoreAnswer<StackSweep>> CashOutStrandedAsync(CancellationToken cancellationToken) => slots.CashOutStrandedAsync(cancellationToken);
+
         public Task<StoreAnswer<SlotBeat>> BeatAsync(SlotClaim claim, CancellationToken cancellationToken) => slots.BeatAsync(claim, cancellationToken);
 
         public Task<StoreAnswer<bool>> MarkStoppedAsync(SlotClaim claim, CancellationToken cancellationToken) => slots.MarkStoppedAsync(claim, cancellationToken);

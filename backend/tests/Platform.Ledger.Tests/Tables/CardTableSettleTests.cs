@@ -32,7 +32,7 @@ public sealed class CardTableSettleTests(PostgresFixture fixture)
 
         Assert.False(settled.Replayed);
         Assert.Equal(
-            [new SettledSeat(0, ann.Id, -7_000, 0, 493_000), new SettledSeat(1, bob.Id, 6_860, 140, 306_860)],
+            [new SettledSeat(0, ann.Id, -7_000, 0, 493_000, 0), new SettledSeat(1, bob.Id, 6_860, 140, 306_860, 0)],
             settled.Value.Seats);
         Assert.Equal((493_000, 0), (await world.MainAsync(ann), await world.StackAsync(ann)));
         Assert.Equal((306_860, 0), (await world.MainAsync(bob), await world.StackAsync(bob)));
@@ -77,7 +77,7 @@ public sealed class CardTableSettleTests(PostgresFixture fixture)
         Assert.True(again.Replayed);
         Assert.Equal(first.TransactionId, again.TransactionId);
         Assert.Equal(first.Value.Seats, again.Value.Seats);
-        Assert.Equal([new SettledSeat(0, ann.Id, 12_740, 260, 1_012_740), new SettledSeat(1, bob.Id, -13_000, 0, 987_000)], again.Value.Seats);
+        Assert.Equal([new SettledSeat(0, ann.Id, 12_740, 260, 1_012_740, 0), new SettledSeat(1, bob.Id, -13_000, 0, 987_000, 0)], again.Value.Seats);
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
     }
 
@@ -98,7 +98,7 @@ public sealed class CardTableSettleTests(PostgresFixture fixture)
         var first = Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await world.Store.SettleAsync(request, Ct));
         var again = Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await world.Store.SettleAsync(request, Ct));
 
-        SettledSeat[] expected = [new(0, winner.Id, 98_000, 2_000, 348_000), new(1, loser.Id, -100_000, 0, 330_000)];
+        SettledSeat[] expected = [new(0, winner.Id, 98_000, 2_000, 348_000, 0), new(1, loser.Id, -100_000, 0, 330_000, 0)];
         Assert.Equal(expected, first.Value.Seats);
         Assert.Equal(expected, again.Value.Seats);
         Assert.Equal((330_000, 0), (await world.MainAsync(loser), await world.StackAsync(loser)));

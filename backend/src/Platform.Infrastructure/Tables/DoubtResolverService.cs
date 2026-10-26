@@ -11,7 +11,9 @@ namespace Platform.Infrastructure.Tables;
 /// its own key (<c>tx:card-void:{id}</c>, the same intent for every voider) and its status moves on its row once — the
 /// second voider is answered as a replay, or waits for the first and is told the round has moved; the words of a void are
 /// written only by the void that applies, and a quarantine moves only a round still playing. Nothing is fenced here:
-/// fencing a slot by its heartbeat's age is the reaper's other half, not built (M2).
+/// fencing a slot by its heartbeat's age is the reaper's other half, not built (M2). On the same period, right after it,
+/// THE CASH-OUT OF TABLE STACKS NOBODY USES (<see cref="ITableSlots.CashOutStrandedAsync"/>, docs/THIET-KE-VI-BAN.md §5):
+/// a round this pass ended may have been the last thing holding a sitting's chips.
 /// </summary>
 public sealed partial class DoubtResolverService(ITableSlots slots, TimeProvider time, ILogger<DoubtResolverService> logger) : BackgroundService
 {
@@ -41,6 +43,28 @@ public sealed partial class DoubtResolverService(ITableSlots slots, TimeProvider
         return answer;
     }
 
+    /// <summary>One pass of the cash-out of table stacks nobody uses: each under its sitting's key, and the pass says what it did.</summary>
+    public async Task<StoreAnswer<StackSweep>> CashOutPassAsync(CancellationToken cancellationToken)
+    {
+        var answer = await slots.CashOutStrandedAsync(cancellationToken).ConfigureAwait(false);
+        switch (answer)
+        {
+            case StoreAnswer<StackSweep>.Done { Value: var pass } when pass.Left > 0:
+                Log.StacksLeft(logger, pass.CashedOut, pass.Left);
+                break;
+            case StoreAnswer<StackSweep>.Done { Value: var pass } when pass.CashedOut > 0:
+                Log.StacksCashedOut(logger, pass.CashedOut);
+                break;
+            case StoreAnswer<StackSweep>.Done:
+                break;
+            default:
+                Log.StacksNotAnswered(logger, Period);
+                break;
+        }
+
+        return answer;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(Period, time);
@@ -56,6 +80,15 @@ public sealed partial class DoubtResolverService(ITableSlots slots, TimeProvider
                 {
                     // A pass that could not run leaves the rounds in doubt for the next: said every time.
                     Log.Failed(logger, ex, Period);
+                }
+
+                try
+                {
+                    await CashOutPassAsync(stoppingToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+                {
+                    Log.StacksFailed(logger, ex, Period);
                 }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
@@ -80,5 +113,17 @@ public sealed partial class DoubtResolverService(ITableSlots slots, TimeProvider
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Rounds in doubt: the resolver's pass failed; the next in {Period}")]
         public static partial void Failed(ILogger logger, Exception exception, TimeSpan period);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Table stacks nobody uses: {CashedOut} cashed out by the worker")]
+        public static partial void StacksCashedOut(ILogger logger, int cashedOut);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Table stacks nobody uses: {CashedOut} cashed out, {Left} left for the next pass")]
+        public static partial void StacksLeft(ILogger logger, int cashedOut, int left);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Table stacks nobody uses: the database did not answer the pass; the next in {Period}")]
+        public static partial void StacksNotAnswered(ILogger logger, TimeSpan period);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Table stacks nobody uses: the pass failed; the next in {Period}")]
+        public static partial void StacksFailed(ILogger logger, Exception exception, TimeSpan period);
     }
 }

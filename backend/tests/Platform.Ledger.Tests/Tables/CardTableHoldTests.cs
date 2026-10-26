@@ -29,7 +29,7 @@ public sealed class CardTableHoldTests(PostgresFixture fixture)
 
         Assert.False(held.Replayed);
         Assert.Equal(
-            [new SeatFunds(0, ann.Id, 900_000), new SeatFunds(1, bob.Id, 400_000), new SeatFunds(2, cho.Id, 0)],
+            [new SeatFunds(0, ann.Id, 900_000, 100_000), new SeatFunds(1, bob.Id, 400_000, 100_000), new SeatFunds(2, cho.Id, 0, 100_000)],
             held.Value.Seats);
         Assert.Equal((900_000, 100_000), (await world.MainAsync(ann), await world.StackAsync(ann)));
         Assert.Equal((400_000, 100_000), (await world.MainAsync(bob), await world.StackAsync(bob)));
@@ -77,7 +77,7 @@ public sealed class CardTableHoldTests(PostgresFixture fixture)
         Assert.True(again.Replayed);
         Assert.Equal(first.TransactionId, again.TransactionId);
         Assert.Equal(first.Value.Seats, again.Value.Seats);
-        Assert.Equal([new SeatFunds(0, ann.Id, 900_000), new SeatFunds(1, bob.Id, 900_000)], again.Value.Seats);
+        Assert.Equal([new SeatFunds(0, ann.Id, 900_000, 100_000), new SeatFunds(1, bob.Id, 900_000, 100_000)], again.Value.Seats);
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
         Assert.Equal(1L, await world.CountAsync("game.card_round"));
     }
@@ -101,7 +101,7 @@ public sealed class CardTableHoldTests(PostgresFixture fixture)
 
         var refusal = Assert.IsType<HoldRefusal.Seats>(Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Refused>(outcome).Why);
         Assert.Equal([new SeatHoldRefusal(1, SeatHoldFault.CannotCover)], refusal.Refused);
-        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000), new SeatFunds(1, poor.Id, 99_999), new SeatFunds(2, cho.Id, 100_000)], refusal.Funds);
+        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000, 0), new SeatFunds(1, poor.Id, 99_999, 0), new SeatFunds(2, cho.Id, 100_000, 0)], refusal.Funds);
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
         Assert.Null(await world.RoundAsync(round));
         Assert.Equal(0L, await world.CountAsync("game.card_round_seat"));
@@ -212,7 +212,7 @@ public sealed class CardTableHoldTests(PostgresFixture fixture)
 
         var refusal = Assert.IsType<HoldRefusal.Seats>(Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Refused>(outcome).Why);
         Assert.Equal([new SeatHoldRefusal(1, SeatHoldFault.StrandedStack)], refusal.Refused);
-        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000), new SeatFunds(1, stuck.Id, 900_000)], refusal.Funds);
+        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000, 0), new SeatFunds(1, stuck.Id, 900_000, 100_000)], refusal.Funds);
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
         Assert.Equal(100_000, await world.StackAsync(stuck));
     }
@@ -470,7 +470,7 @@ public sealed class CardTableHoldTests(PostgresFixture fixture)
 
         Assert.Equal([new SeatHoldRefusal(1, SeatHoldFault.CannotCover)], first.Refused);
         Assert.Equal(first.Refused, again.Refused);
-        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000), new SeatFunds(1, poor.Id, 70_000)], again.Funds);
+        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000, 0), new SeatFunds(1, poor.Id, 70_000, 0)], again.Funds);
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
         Assert.Equal(0L, await world.CountAsync("game.card_round"));
     }

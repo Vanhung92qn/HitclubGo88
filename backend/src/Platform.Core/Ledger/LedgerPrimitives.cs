@@ -53,6 +53,12 @@ public enum TransactionKind : short
 
     /// <summary>A card round's hold at the deal: each seat's main account pays the round's hold into the SAME player's table stack.</summary>
     TableHold = 23,
+
+    /// <summary>A buy-in of a sitting at a table of the table-stack model: the player's main account pays its table stack (V050).</summary>
+    TableBuyIn = 24,
+
+    /// <summary>A sitting's end at a table of the table-stack model: the WHOLE table stack back to the player's main account (V050).</summary>
+    TableCashOut = 25,
 }
 
 /// <summary>One leg of a ledger transaction: negative debits the account, positive credits it.</summary>
@@ -106,6 +112,16 @@ public static class LedgerReferenceKind
     /// player's (<c>identity.player.id</c>). It refers to no round, so it is never compacted (docs/THIET-KE-P7B.md §2).
     /// </summary>
     public const short SafeTransfer = 8;
+
+    /// <summary>
+    /// A round at a card table of the TABLE-STACK model (<c>game.card_round.id</c>, money model 2): its settlement, between
+    /// the table stacks of its seats (docs/THIET-KE-VI-BAN.md). Never <see cref="TableRound"/>: what the hold model's
+    /// compaction, reconciliation and history read of a card round is a hold and its return on the main accounts.
+    /// </summary>
+    public const short TableStackRound = 9;
+
+    /// <summary>A sitting at a card table of the table-stack model (<c>game.card_seat.id</c>): its buy-ins and its cash-out.</summary>
+    public const short CardSeat = 10;
 }
 
 public static class MoneyLimits

@@ -28,7 +28,7 @@ public sealed class CardTableVoidTests(PostgresFixture fixture)
         var voided = Assert.IsType<MoneyOutcome<VoidedRound, VoidRefusal>.Applied>(await world.Store.VoidAsync(round, VoidReason.RetireLimit, CardTableWorld.Refunded, Ct));
 
         Assert.False(voided.Replayed);
-        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000), new SeatFunds(1, bob.Id, 300_000), new SeatFunds(2, cho.Id, 100_000)], voided.Value.Seats);
+        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000, 0), new SeatFunds(1, bob.Id, 300_000, 0), new SeatFunds(2, cho.Id, 100_000, 0)], voided.Value.Seats);
         Assert.Equal((1_000_000, 0), (await world.MainAsync(ann), await world.StackAsync(ann)));
         Assert.Equal((300_000, 0), (await world.MainAsync(bob), await world.StackAsync(bob)));
         Assert.Equal((100_000, 0), (await world.MainAsync(cho), await world.StackAsync(cho)));
@@ -69,7 +69,7 @@ public sealed class CardTableVoidTests(PostgresFixture fixture)
         Assert.True(again.Replayed);
         Assert.Equal(first.TransactionId, again.TransactionId);
         Assert.Equal(first.Value.Seats, again.Value.Seats);
-        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000), new SeatFunds(1, bob.Id, 1_000_000)], again.Value.Seats);
+        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000, 0), new SeatFunds(1, bob.Id, 1_000_000, 0)], again.Value.Seats);
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
         Assert.Equal(VoidReason.HostDied, (await world.RoundAsync(round))!.Reason);
         Assert.Equal([CardTableWorld.Refunded], await world.NoticesAsync(ann));

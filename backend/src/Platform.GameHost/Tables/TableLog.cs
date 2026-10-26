@@ -65,11 +65,11 @@ internal static partial class TableLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "Table-server slot {Slot}: {What} has no answer after {Attempts} attempt(s): the database did not answer. The same statement is sent again; the slot's door stays shut.")]
     public static partial void SlotNotAnswered(ILogger logger, int slot, string what, int attempts);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Table-server slot {Slot}, epoch {Epoch}: {LiveRoundsLeft} round(s) of its earlier epochs are still playing after {Passes} pass(es) of the sweep. It sweeps again; the slot's door stays shut.")]
-    public static partial void SlotNotSwept(ILogger logger, int slot, long epoch, int liveRoundsLeft, int passes);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Table-server slot {Slot}, epoch {Epoch}: {LiveRoundsLeft} round(s) of its earlier epochs are still playing and {StacksLeft} table stack(s) of their tables are not cashed out after {Passes} pass(es) of the sweep. It sweeps again; the slot's door stays shut.")]
+    public static partial void SlotNotSwept(ILogger logger, int slot, long epoch, int liveRoundsLeft, int stacksLeft, int passes);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Table-server slot {Slot}, epoch {Epoch}: swept in {Passes} pass(es) - {TablesClosed} table(s) closed, {RoundsVoided} round(s) voided, {RoundsQuarantined} quarantined, {SeatsEnded} seat(s) ended.")]
-    public static partial void SlotSwept(ILogger logger, int slot, long epoch, int passes, int tablesClosed, int roundsVoided, int roundsQuarantined, int seatsEnded);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Table-server slot {Slot}, epoch {Epoch}: swept in {Passes} pass(es) - {TablesClosed} table(s) closed, {RoundsVoided} round(s) voided, {RoundsQuarantined} quarantined, {SeatsEnded} seat(s) ended, {StacksCashedOut} table stack(s) cashed out.")]
+    public static partial void SlotSwept(ILogger logger, int slot, long epoch, int passes, int tablesClosed, int roundsVoided, int roundsQuarantined, int seatsEnded, int stacksCashedOut);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Table-server slot {Slot}, epoch {Epoch}: the door is open - this host serves its tables.")]
     public static partial void DoorOpened(ILogger logger, int slot, long epoch);

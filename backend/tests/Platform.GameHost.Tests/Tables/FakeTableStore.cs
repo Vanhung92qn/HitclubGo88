@@ -329,6 +329,10 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         }
     }
 
+    /// <summary>The table stack's buy-in is not faked yet: the store's tests prove it on PostgreSQL (docs/THIET-KE-VI-BAN.md).</summary>
+    public Task<MoneyOutcome<BoughtIn, BuyInRefusal>> BuyInAsync(BuyInRequest request, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("The table stack's buy-in is not faked.");
+
     public async Task<MoneyOutcome<HeldRound, HoldRefusal>> HoldAsync(HoldRequest request, CancellationToken cancellationToken)
     {
         // What the contract says throws: an argument that cannot be.
@@ -447,6 +451,8 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
     public Task<StoreAnswer<SlotSweep>> SweepEarlierEpochsAsync(int slot, long epoch, SweepNotices notices, CancellationToken cancellationToken) => throw NotFaked();
 
     public Task<StoreAnswer<bool>> MarkSweptAsync(int slot, long epoch, CancellationToken cancellationToken) => throw NotFaked();
+
+    public Task<StoreAnswer<StackSweep>> CashOutStrandedAsync(CancellationToken cancellationToken) => throw NotFaked();
 
     public Task<StoreAnswer<SlotBeat>> BeatAsync(SlotClaim claim, CancellationToken cancellationToken) => throw NotFaked();
 
@@ -786,7 +792,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
 
         if (refused.Count > 0)
         {
-            return Refuse(request, new HoldRefusal.Seats(refused.ToImmutable(), [.. request.Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, _accounts[seat.PlayerId].Main))]));
+            return Refuse(request, new HoldRefusal.Seats(refused.ToImmutable(), [.. request.Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, _accounts[seat.PlayerId].Main, _accounts[seat.PlayerId].Stack))]));
         }
 
         if (_rounds.Values.Any(round => round.TableId == request.TableId && round.Status == CardRoundStatus.Playing))
@@ -800,7 +806,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
             _accounts[seat.PlayerId] = account with { Main = account.Main - request.Hold, Stack = account.Stack + request.Hold, Sequence = account.Sequence + 1 };
         }
 
-        ImmutableArray<SeatFunds> funds = [.. request.Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, _accounts[seat.PlayerId].Main))];
+        ImmutableArray<SeatFunds> funds = [.. request.Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, _accounts[seat.PlayerId].Main, _accounts[seat.PlayerId].Stack))];
         var transaction = ++_lastTransaction;
         _keys[key] = request;
         _rounds[request.RoundId] = new RoundRow(request.TableId, request.Host.Epoch, request.Hold, request.RakeBasisPoints, request.Seats, CardRoundStatus.Playing, funds, transaction);
@@ -870,7 +876,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
                 Main = account.Main + round.Hold + result.Net,
                 Sequence = account.Sequence + (round.Hold + result.Net == 0 ? 0 : 1),
             };
-            settled.Add(new SettledSeat(seat.Seat, seat.PlayerId, result.Net, result.Rake, account.Main));
+            settled.Add(new SettledSeat(seat.Seat, seat.PlayerId, result.Net, result.Rake, account.Main, Chips: 0));
         }
 
         HouseRake += request.Rake;
@@ -900,7 +906,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         if (_keys.ContainsKey(key))
         {
             return new MoneyOutcome<VoidedRound, VoidRefusal>.Applied(
-                new VoidedRound([.. _rounds[roundId].Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, _accounts[seat.PlayerId].Main))]), Replayed: true, _rounds[roundId].EndTransaction);
+                new VoidedRound([.. _rounds[roundId].Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, _accounts[seat.PlayerId].Main, _accounts[seat.PlayerId].Stack))]), Replayed: true, _rounds[roundId].EndTransaction);
         }
 
         if (!_rounds.TryGetValue(roundId, out var round))
@@ -923,7 +929,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         {
             var account = _accounts[seat.PlayerId];
             _accounts[seat.PlayerId] = account = account with { Stack = account.Stack - round.Hold, Main = account.Main + round.Hold, Sequence = account.Sequence + 1 };
-            funds.Add(new SeatFunds(seat.Seat, seat.PlayerId, account.Main));
+            funds.Add(new SeatFunds(seat.Seat, seat.PlayerId, account.Main, account.Stack));
             _notices.Add((seat.PlayerId, notice));
         }
 

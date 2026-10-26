@@ -293,8 +293,9 @@ internal sealed class TableHost(
 
     /// <summary>
     /// The start-up, in the order nothing may change: a slot a live process holds is waited for; the claim; the sweep of
-    /// the slot's earlier epochs until the database counts none of their rounds still playing; the mark that the slot is
-    /// swept; then the tables. Null when the mark finds the slot taken meanwhile: fenced.
+    /// the slot's earlier epochs until the database counts none of their rounds still playing and none of their table stacks
+    /// left to cash out; the mark that the slot is swept; then the tables. Null when the mark finds the slot taken
+    /// meanwhile: fenced.
     /// </summary>
     private async Task<ServedTables?> RecoverAsync(CancellationToken stop)
     {
@@ -308,7 +309,7 @@ internal sealed class TableHost(
         // The words the sweep leaves: "refunded" for a round it voided (written by the void that committed), "under
         // review" for one it could not void, and the plain sentence of a table that is gone for every other seat.
         var notices = new SweepNotices(TableWords.RoundVoidedByFault, TableWords.RoundUnderReview, TableWords.TableGone);
-        var (passes, closed, voided, quarantined, ended) = (0, 0, 0, 0, 0);
+        var (passes, closed, voided, quarantined, ended, cashedOut) = (0, 0, 0, 0, 0, 0);
         while (true)
         {
             var pass = await UntilAnsweredAsync("the sweep of its earlier epochs", token => slots.SweepEarlierEpochsAsync(slot, claim.Epoch, notices, token), stop);
@@ -317,14 +318,16 @@ internal sealed class TableHost(
             voided += pass.RoundsVoided;
             quarantined += pass.RoundsQuarantined;
             ended += pass.SeatsEnded;
+            cashedOut += pass.StacksCashedOut;
 
-            // COMPARED, never assumed: only the database's own count of rounds still playing ends the sweep.
-            if (pass.LiveRoundsLeft == 0)
+            // COMPARED, never assumed: only the database's own counts — of rounds still playing, of table stacks not
+            // cashed out (docs/THIET-KE-VI-BAN.md §5) — end the sweep.
+            if (pass.LiveRoundsLeft == 0 && pass.StacksLeft == 0)
             {
                 break;
             }
 
-            TableLog.SlotNotSwept(logger, slot, claim.Epoch, pass.LiveRoundsLeft, passes);
+            TableLog.SlotNotSwept(logger, slot, claim.Epoch, pass.LiveRoundsLeft, pass.StacksLeft, passes);
             await Task.Delay(services.Jitter.Spread(RetryFirst), _time, stop);
         }
 
@@ -334,7 +337,7 @@ internal sealed class TableHost(
             return null;
         }
 
-        TableLog.SlotSwept(logger, slot, claim.Epoch, passes, closed, voided, quarantined, ended);
+        TableLog.SlotSwept(logger, slot, claim.Epoch, passes, closed, voided, quarantined, ended, cashedOut);
         var directory = new TableDirectory(claim, _games, services);
         var rooms = new TableRooms(directory, registry, services.Registry, IsReady, _time, services.Policy, _metrics, logger);
         return new ServedTables(claim, directory, rooms);

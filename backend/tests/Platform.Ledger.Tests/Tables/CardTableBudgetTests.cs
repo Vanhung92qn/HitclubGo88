@@ -206,7 +206,7 @@ public sealed class CardTableBudgetTests(PostgresFixture fixture)
         Assert.Equal(CardRoundStatus.Settled, committed);
         var applied = Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(second);
         Assert.True(applied.Replayed);
-        Assert.Equal([new SettledSeat(0, ann.Id, -7_000, 0, 993_000), new SettledSeat(1, bob.Id, 6_860, 140, 1_006_860)], applied.Value.Seats);
+        Assert.Equal([new SettledSeat(0, ann.Id, -7_000, 0, 993_000, 0), new SettledSeat(1, bob.Id, 6_860, 140, 1_006_860, 0)], applied.Value.Seats);
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
         Assert.Equal([TransactionKind.TableHold, TransactionKind.Settle], await world.TransactionsOfAsync(round));
     }

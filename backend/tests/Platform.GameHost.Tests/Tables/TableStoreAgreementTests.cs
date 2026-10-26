@@ -100,7 +100,7 @@ public sealed class TableStoreAgreementTests(PostgresFixture fixture)
 
         Assert.Equal((false, true), (first.Replayed, again.Replayed));
         Assert.Equal(first.TransactionId, again.TransactionId);
-        Assert.Equal([new SeatFunds(0, ann.Id, 900_000), new SeatFunds(1, bob.Id, 0)], first.Value.Seats);
+        Assert.Equal([new SeatFunds(0, ann.Id, 900_000, 100_000), new SeatFunds(1, bob.Id, 0, 100_000)], first.Value.Seats);
         Assert.Equal(first.Value.Seats, again.Value.Seats);
         Assert.Equal(((900_000L, 100_000L), (0L, 100_000L)), (await world.MoneyAsync(ann), await world.MoneyAsync(bob)));
         Assert.Equal(CardRoundStatus.Playing, await world.StatusAsync(request.RoundId));
@@ -134,7 +134,7 @@ public sealed class TableStoreAgreementTests(PostgresFixture fixture)
             ],
             refusal.Refused);
         Assert.Equal(
-            [new SeatFunds(0, fine.Id, 1_000_000), new SeatFunds(1, noRow.Id, 5), new SeatFunds(2, noLogin.Id, 5), new SeatFunds(3, stranded.Id, 50_000), new SeatFunds(4, poor.Id, 99_999)],
+            [new SeatFunds(0, fine.Id, 1_000_000, 0), new SeatFunds(1, noRow.Id, 5, 0), new SeatFunds(2, noLogin.Id, 5, 0), new SeatFunds(3, stranded.Id, 50_000, 100_000), new SeatFunds(4, poor.Id, 99_999, 0)],
             refusal.Funds);
         Assert.Equal(((1_000_000L, 0L), (50_000L, 100_000L)), (await world.MoneyAsync(fine), await world.MoneyAsync(stranded)));
         Assert.Null(await world.StatusAsync(request.RoundId));
@@ -164,7 +164,7 @@ public sealed class TableStoreAgreementTests(PostgresFixture fixture)
         var again = Assert.IsType<HoldRefusal.Seats>(Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Refused>(shortAgain).Why);
         Assert.Equal([new SeatHoldRefusal(1, SeatHoldFault.CannotCover)], first.Refused);
         Assert.Equal(first.Refused, again.Refused);
-        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000), new SeatFunds(1, poor.Id, 70_000)], again.Funds);
+        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000, 0), new SeatFunds(1, poor.Id, 70_000, 0)], again.Funds);
         Assert.Equal(((500_000L, 0L), (570_000L, 0L)), (await world.MoneyAsync(ann), await world.MoneyAsync(poor)));
         Assert.Null(await world.StatusAsync(closed.RoundId));
         Assert.Null(await world.StatusAsync(short70.RoundId));
@@ -226,7 +226,7 @@ public sealed class TableStoreAgreementTests(PostgresFixture fixture)
         Assert.Equal((false, true), (first.Replayed, again.Replayed));
         Assert.Equal(first.TransactionId, again.TransactionId);
         Assert.Equal(
-            [new SettledSeat(0, winner.Id, 104_900, 2_100, 354_900), new SettledSeat(1, loser.Id, -100_000, 0, 330_000), new SettledSeat(2, third.Id, -7_000, 0, 293_000)],
+            [new SettledSeat(0, winner.Id, 104_900, 2_100, 354_900, 0), new SettledSeat(1, loser.Id, -100_000, 0, 330_000, 0), new SettledSeat(2, third.Id, -7_000, 0, 293_000, 0)],
             first.Value.Seats);
         Assert.Equal(first.Value.Seats, again.Value.Seats);
         Assert.Equal(first.TransactionId, Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Conflict>(otherBase).AppliedTransactionId);
@@ -333,7 +333,7 @@ public sealed class TableStoreAgreementTests(PostgresFixture fixture)
 
         Assert.Equal((false, true), (first.Replayed, again.Replayed));
         Assert.Equal(first.TransactionId, again.TransactionId);
-        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000), new SeatFunds(1, bob.Id, 300_000)], first.Value.Seats);
+        Assert.Equal([new SeatFunds(0, ann.Id, 1_000_000, 0), new SeatFunds(1, bob.Id, 300_000, 0)], first.Value.Seats);
         Assert.Equal(VoidRefusal.RoundSettled, Assert.IsType<MoneyOutcome<VoidedRound, VoidRefusal>.Refused>(ofTheSettled).Why);
         Assert.Equal(VoidRefusal.NoSuchRound, Assert.IsType<MoneyOutcome<VoidedRound, VoidRefusal>.Refused>(ofNone).Why);
         Assert.Equal(SettleRefusal.RoundVoided, Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Refused>(settleAfter).Why);
@@ -503,7 +503,7 @@ public sealed class TableStoreAgreementTests(PostgresFixture fixture)
 
     private static HoldRequest HoldOf(IStoreWorld world, long roundId, long tableId, params StorePlayer[] players) =>
         new(world.Host, roundId, tableId, Game, Stake, Hold, CardTableWorld.Rate, RulesVersion: 1, """{"opening":true}""",
-            [.. players.Select((player, seat) => new HeldSeat(seat, player.Id, player.LoginId))]);
+            [.. players.Select((player, seat) => new HeldSeat(seat, player.Id, player.LoginId))], CardMoneyModel.HoldPerRound);
 
     private static async Task<(long Table, long Round)> HeldAtAsync(IStoreWorld world, params StorePlayer[] players)
     {

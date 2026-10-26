@@ -363,7 +363,8 @@ public sealed class CardSettlementBenchmarkTests(PostgresFixture fixture)
                 table.RoundId = roundId;
                 var request = new HoldRequest(
                     _claim, roundId, table.Id, Game, Stake, Hold, RakeBasisPoints, RulesVersion: 1, """{"opening":false}""",
-                    [new HeldSeat(0, table.First.Id, table.First.LoginId), new HeldSeat(1, table.Second.Id, table.Second.LoginId)]);
+                    [new HeldSeat(0, table.First.Id, table.First.LoginId), new HeldSeat(1, table.Second.Id, table.Second.LoginId)],
+                    CardMoneyModel.HoldPerRound);
                 await gate.WaitAsync(Ct);
                 try
                 {

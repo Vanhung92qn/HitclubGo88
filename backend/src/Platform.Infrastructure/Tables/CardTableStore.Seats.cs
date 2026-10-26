@@ -176,7 +176,48 @@ public sealed partial class CardTableStore
         await ledger.EnsureAccountAsync(AccountKind.PlayerTableStack, playerId, cancellationToken).ConfigureAwait(false);
     }
 
-    public Task<StoreAnswer<bool>> EndSeatAsync(long seatRowId, CancellationToken cancellationToken) =>
+    public async Task<StoreAnswer<bool>> EndSeatAsync(long seatRowId, CancellationToken cancellationToken)
+    {
+        // ONE statement ends a sitting of the hold model. A sitting of the table stack it only READS — open, and whose: it
+        // ends with its cash-out, in the ledger transaction that moves its chips (T4, docs/THIET-KE-VI-BAN.md §3).
+        var read = await AskAsync(
+            EndSeatSql,
+            Quick,
+            parameters => parameters.Add(Bigint(seatRowId)),
+            async (reader, token) => await reader.ReadAsync(token).ConfigureAwait(false)
+                ? (Ended: reader.GetBoolean(0), StackOpen: reader.GetBoolean(1), Player: reader.GetInt64(2))
+                : (Ended: false, StackOpen: false, Player: 0L),
+            cancellationToken).ConfigureAwait(false);
+        return read switch
+        {
+            StoreAnswer<(bool Ended, bool StackOpen, long Player)>.Done { Value.StackOpen: true } sitting =>
+                await EndStackSittingAsync(seatRowId, sitting.Value.Player, cancellationToken).ConfigureAwait(false),
+            StoreAnswer<(bool Ended, bool StackOpen, long Player)>.Done sitting => new StoreAnswer<bool>.Done(sitting.Value.Ended),
+            _ => new StoreAnswer<bool>.Unavailable(),
+        };
+    }
+
+    // $1 sitting. Ended here when its table is of the hold model; only read — open, and whose — when of the table stack.
+    private static readonly string EndSeatSql = $"""
+        WITH sitting AS (
+            SELECT s.id, s.player_id, s.left_at IS NULL AS is_open, g.money_model
+              FROM game.card_seat AS s
+              JOIN game.card_table AS t ON t.id = s.table_id
+              JOIN game.card_game AS g ON g.game_id = t.game_id
+             WHERE s.id = $1
+        ), ended AS (
+            UPDATE game.card_seat AS s
+               SET left_at = clock_timestamp()
+              FROM sitting
+             WHERE s.id = sitting.id AND s.left_at IS NULL AND sitting.money_model = {(short)CardMoneyModel.HoldPerRound}
+            RETURNING s.id
+        )
+        SELECT EXISTS (SELECT 1 FROM ended), sitting.is_open AND sitting.money_model = {(short)CardMoneyModel.TableStack}, sitting.player_id
+          FROM sitting
+        """;
+
+    /// <summary>Ends the row alone: a sitting of the table stack whose cash-out has nothing to move, or nothing YET.</summary>
+    private Task<StoreAnswer<bool>> EndRowAsync(long seatRowId, CancellationToken cancellationToken) =>
         AskAsync(
             "UPDATE game.card_seat AS s SET left_at = clock_timestamp() WHERE s.id = $1 AND s.left_at IS NULL RETURNING s.id",
             Quick,

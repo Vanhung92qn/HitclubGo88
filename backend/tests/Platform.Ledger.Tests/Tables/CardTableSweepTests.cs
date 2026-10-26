@@ -53,8 +53,8 @@ public sealed class CardTableSweepTests(PostgresFixture fixture)
         var marked = Assert.IsType<StoreAnswer<bool>.Done>(await world.Store.MarkSweptAsync(1, next.Epoch, Ct)).Value;
         var swept = Assert.IsType<StoreAnswer<TableServing>.Done>(await world.Store.ReadServingAsync(Ct)).Value.Slots.Single(slot => slot.Slot == 1);
 
-        Assert.Equal(new SlotSweep(TablesClosed: 5, RoundsVoided: 1, RoundsQuarantined: 0, SeatsEnded: 8, LiveRoundsLeft: 0), sweep);
-        Assert.Equal(new SlotSweep(0, 0, 0, 0, 0), again);
+        Assert.Equal(new SlotSweep(TablesClosed: 5, RoundsVoided: 1, RoundsQuarantined: 0, SeatsEnded: 8, LiveRoundsLeft: 0, StacksCashedOut: 0, StacksLeft: 0), sweep);
+        Assert.Equal(new SlotSweep(0, 0, 0, 0, 0, 0, 0), again);
         Assert.True(marked);
         Assert.Equal((next.Epoch, true, false), (unswept.Epoch, unswept.Held, unswept.Swept));
         Assert.Equal((next.Epoch, true, true, 0), (swept.Epoch, swept.Held, swept.Swept, swept.OpenTables));
@@ -174,7 +174,7 @@ public sealed class CardTableSweepTests(PostgresFixture fixture)
         Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Applied>(await hold);
         var pass = Assert.IsType<StoreAnswer<SlotSweep>.Done>(await sweep).Value;
         Assert.True(waiting >= 1 && sweepWasWaiting, "The sweep did not wait for the hold in flight: nothing latched the table.");
-        Assert.Equal(new SlotSweep(TablesClosed: 1, RoundsVoided: 1, RoundsQuarantined: 0, SeatsEnded: 2, LiveRoundsLeft: 0), pass);
+        Assert.Equal(new SlotSweep(TablesClosed: 1, RoundsVoided: 1, RoundsQuarantined: 0, SeatsEnded: 2, LiveRoundsLeft: 0, StacksCashedOut: 0, StacksLeft: 0), pass);
         Assert.Equal(VoidReason.HostDied, (await world.RoundAsync(request.RoundId))!.Reason);
         Assert.Equal((1_000_000, 0), (await world.MainAsync(ann), await world.StackAsync(ann)));
         Assert.Equal((1_000_000, 0), (await world.MainAsync(bob), await world.StackAsync(bob)));
@@ -199,9 +199,9 @@ public sealed class CardTableSweepTests(PostgresFixture fixture)
         var own = Assert.IsType<StoreAnswer<SlotSweep>.Done>(await world.Store.SweepEarlierEpochsAsync(1, world.Host.Epoch, CardTableWorld.Notices, Ct)).Value;
         var other = Assert.IsType<StoreAnswer<SlotSweep>.Done>(await world.Store.SweepEarlierEpochsAsync(2, 1_000, CardTableWorld.Notices, Ct)).Value;
 
-        Assert.Equal(new SlotSweep(0, 0, 0, 0, 0), beyond);
-        Assert.Equal(new SlotSweep(0, 0, 0, 0, 0), own);
-        Assert.Equal(new SlotSweep(0, 0, 0, 0, 0), other);
+        Assert.Equal(new SlotSweep(0, 0, 0, 0, 0, 0, 0), beyond);
+        Assert.Equal(new SlotSweep(0, 0, 0, 0, 0, 0, 0), own);
+        Assert.Equal(new SlotSweep(0, 0, 0, 0, 0, 0, 0), other);
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
         Assert.Equal(CardRoundStatus.Playing, (await world.RoundAsync(round))!.Status);
         Assert.Equal(1L, await world.CountAsync($"game.card_table WHERE id = {table} AND status = 1"));
@@ -229,7 +229,7 @@ public sealed class CardTableSweepTests(PostgresFixture fixture)
 
         // (The seats of the quarantined round's table were ended by its quarantine, with its table: the pass's own
         // statement ended the other two.)
-        Assert.Equal(new SlotSweep(TablesClosed: 2, RoundsVoided: 1, RoundsQuarantined: 1, SeatsEnded: 2, LiveRoundsLeft: 0), sweep);
+        Assert.Equal(new SlotSweep(TablesClosed: 2, RoundsVoided: 1, RoundsQuarantined: 1, SeatsEnded: 2, LiveRoundsLeft: 0, StacksCashedOut: 0, StacksLeft: 0), sweep);
         Assert.True(marked);
         Assert.Equal(0L, await world.CountAsync("game.card_seat WHERE left_at IS NULL"));
         Assert.Equal(CardRoundStatus.Quarantined, (await world.RoundAsync(stuck))!.Status);
@@ -288,7 +288,7 @@ public sealed class CardTableSweepTests(PostgresFixture fixture)
         Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await settle);
         var pass = Assert.IsType<StoreAnswer<SlotSweep>.Done>(await sweep).Value;
         Assert.True(waiting >= 1, "The sweep's void did not wait for the settlement in flight.");
-        Assert.Equal(new SlotSweep(TablesClosed: 1, RoundsVoided: 0, RoundsQuarantined: 0, SeatsEnded: 2, LiveRoundsLeft: 0), pass);
+        Assert.Equal(new SlotSweep(TablesClosed: 1, RoundsVoided: 0, RoundsQuarantined: 0, SeatsEnded: 2, LiveRoundsLeft: 0, StacksCashedOut: 0, StacksLeft: 0), pass);
         Assert.Equal(CardRoundStatus.Settled, (await world.RoundAsync(round))!.Status);
         Assert.Equal([TransactionKind.TableHold, TransactionKind.Settle], await world.TransactionsOfAsync(round));
         Assert.Equal((993_000, 1_006_860, 140), (await world.MainAsync(ann), await world.MainAsync(bob), await world.HouseRakeAsync()));

@@ -115,7 +115,7 @@ public sealed class CardTableOperatorTests(PostgresFixture fixture)
         var row = (await world.RoundAsync(round))!;
 
         Assert.Equal((false, true, first.TransactionId), (first.Replayed, again.Replayed, again.TransactionId));
-        Assert.Equal([new SeatFunds(0, ann.Id, CardTableWorld.Funds), new SeatFunds(1, bob.Id, CardTableWorld.Funds)], first.Value.Seats);
+        Assert.Equal([new SeatFunds(0, ann.Id, CardTableWorld.Funds, 0), new SeatFunds(1, bob.Id, CardTableWorld.Funds, 0)], first.Value.Seats);
         Assert.Equal((CardRoundStatus.Voided, VoidReason.Operator, true, true), (row.Status, row.Reason, row.Ended, row.Quarantined));
         Assert.Equal(((CardTableWorld.Funds, 0L), (CardTableWorld.Funds, 0L)), ((await world.MainAsync(ann), await world.StackAsync(ann)), (await world.MainAsync(bob), await world.StackAsync(bob))));
         Assert.Equal([CardTableWorld.UnderReview, SlotCommands.OperatorVoidNotice], await world.NoticesAsync(ann));
