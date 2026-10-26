@@ -45,6 +45,20 @@ public static class TableWire
     public const long Snapshot = 202;
     public const long OwnerChange = 203;
 
+    /// <summary>
+    /// 204, INGAME_SEND_READY_TO_COUNT_DOWN (DEF:1186): the invitation to say "ready" at a table of the client's family
+    /// <c>BaseBettingGame</c> (Mậu Binh, Liêng). Its page, seated, answers with cmd 5 by itself when it is the owner's or
+    /// has "auto ready" on, and shows its ready button otherwise — the ONE frame that shows that button — then clears the
+    /// round before (AloneBinhMessageManager.ts:136-141; AloneLiengMessageManager.ts:174-179).
+    /// </summary>
+    public const long ReadyInvite = 204;
+
+    /// <summary>
+    /// 698, the owner's START at a table of the family <c>BaseBettingGame</c>: <c>sendReady(this._autoReady ? 698 :
+    /// undefined)</c> (AlonePokerFullScreenGameView.ts:1951, 1954) — 698 for every game of the family but Phỏm.
+    /// </summary>
+    public const long StartNow = 698;
+
     /// <summary><c>aid</c>: the asset a table plays in. The client sends 1 everywhere (GPM:165, 180, 194, 518) and reads none back.</summary>
     public const long Asset = 1;
 

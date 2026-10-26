@@ -118,9 +118,12 @@ internal sealed partial class TableActor : IClockTarget
     private TableGlance _glance;
     private long _handled;
 
-    // Of the turn in progress: the places told a snapshot in it, and whether a "ready" the table knew of was taken back.
+    // Of the turn in progress: the places told a snapshot in it, the places invited to say "ready" (204) in it, whether a
+    // "ready" the table knew of was taken back, and whether a countdown the pages show ended without a deal.
     private readonly HashSet<int> _toldSnapshot = [];
+    private readonly HashSet<int> _invited = [];
     private bool _readyTakenBack;
+    private bool _countdownEnded;
 
     /// <param name="closed">Called once, from the table's loop, when the table has closed; true when it stopped because its host was fenced.</param>
     public TableActor(TableIdentity identity, TableServices services, Action<TableActor, bool> closed)
@@ -132,6 +135,11 @@ internal sealed partial class TableActor : IClockTarget
         if (!rules.TableSizes.Contains(identity.Seats) || !rules.Stakes.Contains(identity.Stake) || rules.MinimumPlayers < 2 || rules.ResultDisplay <= TimeSpan.Zero)
         {
             throw new ArgumentException($"Game {identity.Game.GameId} serves no table of {identity.Seats} seats at stake {identity.Stake}.", nameof(identity));
+        }
+
+        if (rules.Start is not (StartPolicy.OwnerStarts or StartPolicy.ReadyThenCountdown { CountdownCommand: > 0, Countdown.Ticks: > 0 }))
+        {
+            throw new ArgumentException($"Game {identity.Game.GameId} names no way to start a round, or a countdown with no frame or no time.", nameof(identity));
         }
 
         TableId = identity.TableId;
@@ -158,7 +166,12 @@ internal sealed partial class TableActor : IClockTarget
         _metrics.Opened();
     }
 
-    /// <summary>The phases of a table (docs/THIET-KE-P6.md §5.2). It waits for the ledger in Dealing and Settling only, where no move is valid.</summary>
+    /// <summary>
+    /// The phases of a table (docs/THIET-KE-P6.md §5.2). It waits for the ledger in Dealing and Settling only, where no
+    /// move is valid. A table of a game that counts down to its rounds (<see cref="StartPolicy.ReadyThenCountdown"/>)
+    /// counts down while it is Waiting: a countdown is a waiting table with a clock on it, every rule of a waiting table
+    /// still its rule (<see cref="_countdown"/>).
+    /// </summary>
     private enum Stage
     {
         Waiting,
@@ -260,7 +273,9 @@ internal sealed partial class TableActor : IClockTarget
         }
 
         _toldSnapshot.Clear();
+        _invited.Clear();
         _readyTakenBack = false;
+        _countdownEnded = false;
         if (message is PlayerMessage fromPlayer)
         {
             try
@@ -365,9 +380,11 @@ internal sealed partial class TableActor : IClockTarget
 
     /// <summary>
     /// What every turn ends with: a seat whose watch refused a frame is unbound (its socket is closing; nothing was skipped
-    /// for a seat that stays bound), a table nobody sits at closes, a waiting table whose owner has nobody behind it
-    /// passes the ownership on, a waiting table at which a "ready" was taken back is told afresh — and a waiting table's
-    /// idle policy is applied (<see cref="ApplyPolicyAsync"/>) and its next look at itself is armed.
+    /// for a seat that stays bound), a table nobody sits at closes, a countdown that can no longer deal ends, a waiting
+    /// table whose owner has nobody behind it passes the ownership on, a waiting table at which a "ready" was taken back
+    /// or a countdown ended is told afresh — and a waiting table's idle policy is applied (<see cref="ApplyPolicyAsync"/>),
+    /// a countdown starts where enough seats are ready (<see cref="StartCountdown"/>), and the table's next look at
+    /// itself is armed.
     /// </summary>
     private async ValueTask UpkeepAsync(CancellationToken stop)
     {
@@ -385,12 +402,19 @@ internal sealed partial class TableActor : IClockTarget
                 return;
             }
 
-            if (_stage == Stage.Waiting && !EnsureOwner(fresh: null) && _readyTakenBack)
+            // Before anything is told afresh: what this turn tells the pages must not show a countdown that is over.
+            if (_countdown is not null && (_stage != Stage.Waiting || ReadyCount() < _game.Rules.MinimumPlayers))
+            {
+                EndCountdown();
+            }
+
+            if (_stage == Stage.Waiting && !EnsureOwner(fresh: null) && (_readyTakenBack || _countdownEnded))
             {
                 TellWaitingAfresh();
             }
 
             _readyTakenBack = false;
+            _countdownEnded = false;
 
             // Whatever the policy changed — a seat gone, a mark taken back, the table given to another seat — the table
             // is looked at again as it now stands.
@@ -405,6 +429,7 @@ internal sealed partial class TableActor : IClockTarget
             }
         }
 
+        StartCountdown();
         ArmPolicy();
     }
 
@@ -446,8 +471,11 @@ internal sealed partial class TableActor : IClockTarget
             _audience.Tell(place, Protocol.Tables.TableFrames.Error(TableWords.Busy));
 
             // The owner's start that failed leaves the table waiting, and its page without a start button: as after
-            // every refused start, the owner is told the ready marks again (RefuseStart; review FC-1).
-            if (received.Command == Protocol.Tables.TableWire.Ready && _stage == Stage.Waiting && place == _owner && _seats[place] is { } owner)
+            // every refused start, the owner is told the ready marks again (RefuseStart; review FC-1). (A start that
+            // consumed a countdown ended it already: the table is told afresh in this turn's upkeep.)
+            var start = received.Command == Protocol.Tables.TableWire.StartNow
+                || (received.Command == Protocol.Tables.TableWire.Ready && _game.Rules.Start is StartPolicy.OwnerStarts);
+            if (start && _stage == Stage.Waiting && place == _owner && _seats[place] is { } owner)
             {
                 ReplayReady(owner);
             }

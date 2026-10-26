@@ -5,6 +5,55 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-26 — Gói khung `p6-framework`: món 1–3 + danh sách `300` mỗi mức cược (nhánh `framework/p6`)
+
+Lead tạm của gói khung (4 làn Sâm / Liêng / Phỏm / Mậu Binh rebase lên tag `p6-framework`). Món 1 (`c615c07`, đã trên main): game
+một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc không gửi) + `TienLenPlugInTests` chỉ soi tệp Tiến Lên. Món 2
+(`e985af2`): `ITableGame.Snapshot(TableSnapshot)` — game tự dựng `202` (gS + ô riêng); Tiến Lên trả bản trơn, không đổi byte.
+
+- **Mối nối đóng băng — sửa đổi 3** (`TableGame.cs` + `TableGame.frozen.txt` CÙNG commit; lead của gói quyết):
+  - `StartPolicy` từ enum thành union như các kiểu khác của seam: `OwnerStarts` | `ReadyThenCountdown(CountdownCommand,
+    Countdown)`. Số lệnh đếm ngược (Mậu Binh 607, Liêng 708) và thời lượng (7 s / 15 s) là **dữ liệu**; khung tự dựng `{cmd:204}`
+    và `{cmd:N, T}` — cả bốn client họ `BaseBettingGame` chỉ đọc `T` (AloneBinhMessageManager.ts:136, AloneLiengMessageManager.ts:174,
+    AlonePokerMessageManager.ts:194, AloneXitoMessageManager.ts:185). **Khác bản handoff** (thêm `ReadyInvite()/Countdown(left)/
+    CountdownFor` vào `ITableGame`): game `OwnerStarts` (Tiến Lên, Sâm, Phỏm) sẽ phải cài ba thành viên vô nghĩa; và đơn vị `T`
+    (MILI GIÂY — bẫy Go88 "gửi giây") do khung tính một chỗ.
+  - `TableRules.Listing`: `PoolsWithPlayers` (Tiến Lên/Sâm: client tự vẽ 15 mức, TableListView.ts:414-441) | `EveryStake`
+    (Binh/Phỏm: client CHỈ vẽ mức có dòng, TableListView.ts:390-412 — đã đọc lại mã client: nhánh này gộp theo `b` và **không**
+    lọc `maxUser`, khác ghi chú cũ ở `HOP-DONG-PHOM.md` §2).
+  - `Narration.Undealt(TableFrame)`: lời cho mọi ghế KHÔNG được chia. Ván mà `Begin` có lời này thì khung **không** gửi `202`
+    trơn cho người xem lúc chia: Mậu Binh cần `600 {cs:[]}` (THIET-KE-MAU-BINH §4.1.5), Liêng cần `700 cs []` vì `202 gS 4` không
+    `re` tới ghế có chip làm client **tự mua chip** (AloneLiengMessageManager.ts:121, probe L7 — câu Q7 của làn Liêng).
+- **Bàn `ReadyThenCountdown`** (`TableActor.Countdown.cs` mới; đếm ngược = bàn **Waiting có đồng hồ**, không thêm `Stage` — mọi
+  luật bàn chờ vẫn áp, không phải sửa hàng chục chỗ `_stage == Waiting`):
+  - `204` là khung DUY NHẤT hiện nút SẴN SÀNG của client (PK:1718-1762 + message manager) và `202` xoá nút đó ⇒ mời: mọi ghế ở
+    cuối pha kết quả (một lần/ván); ghế CHƯA sẵn sàng sau mỗi `202` của bàn chờ (vào bàn, nối lại, đổi chủ, kể lại). Không mời
+    nhiều hơn: client Liêng đếm mỗi `204` không thao tác là "một ván không chơi", lần thứ tư **tự rời bàn** (PK:1308-1314).
+  - `5` = dấu sẵn sàng từ MỌI ghế kể cả chủ bàn; đủ `MinimumPlayers` dấu (và game mở theo host, còn mã ván) ⇒ đếm ngược, gửi cả
+    bàn. Hết giờ ⇒ chia cho các ghế sẵn sàng còn người đứng sau (không "người khởi"); không đủ ⇒ không chia, kể lại bàn. Game
+    đóng lúc hết giờ ⇒ không gửi giữ tiền, các ghế sẵn sàng đọc câu b.
+  - `698` (lệnh của khung, chỉ có ở bàn đếm ngược; không game nào được giành) = chủ bàn chia NGAY: chủ bàn + các ghế sẵn sàng.
+  - Đếm ngược hết hiệu lực (ghế sẵn sàng tụt dưới ngưỡng, một lần bắt đầu không chia được) ⇒ kể lại bàn bằng `202` (rmT 0):
+    client không có khung nào khác tắt đếm ngược (PK:237-239). `202` lúc đang đếm mang `rmT` = ms còn lại (làm tròn LÊN —
+    rmT 0 là "không đếm").
+  - Đổi chủ bàn ở bàn đếm ngược GIỮ dấu sẵn sàng (bỏ dấu có thể huỷ một đếm ngược hai ghế còn chờ); luật "chủ bàn không bấm
+    15 s ⇒ mất bàn" KHÔNG áp (đếm ngược tự chia).
+- **`300`**: `TablePoolsCommand` gửi một dòng cho mỗi (mức, cỡ) game phục vụ, kể cả `uC 0`, khi `Listing = EveryStake`.
+- **Tiến Lên không đổi byte**: `OwnerStarts`, không `204`, `202` `rmT` 0 (khung vàng cũ xanh).
+- **Kiểm (cục bộ, PG 18.6 `C:\pg-test`)**: `TableCountdownTests` 15/15; khung vàng hai bộ mã cho `204`, `607`, `708`, `202 rmT`;
+  `RoomTileTests` thêm `300` mỗi mức; Architecture 31/31 (FrozenSeams khớp bản liệt kê mới; `TableFrameCoreTests` đếm tệp partial
+  5→6 — tệp mới cũng bị soi `await`). Hồi quy vùng: Tables + Rooms + TienLen **698/698** (gồm test PostgreSQL thật), Frames +
+  SocketProtocol **225/225**.
+  **Đột biến** (lá úp mới): `Undealt` giao cả ghế được chia ⇒ ĐỎ; bỏ ngưỡng số ghế sẵn sàng của đếm ngược ⇒ ĐỎ; đã khôi phục.
+- **Cạm bẫy**: một deadline của đồng hồ host không huỷ được ⇒ đếm ngược nhận diện bằng mã deadline của chính nó; deadline cũ
+  tới muộn không làm gì. Test có bàn "đi qua" deadline giữ chỗ cũ (5 s) — lượt đó chạy chính sách bàn chờ, có thể kết thúc đếm
+  ngược trước khi hết giờ (test ghế im đã tách thời điểm để chắc đi đúng nhánh hết giờ). Tự soát trước commit bắt được một chỗ
+  thừa: `698` bị từ chối khi KHÔNG có đếm ngược từng kể lại cả bàn (202 + 204) vô ích — giờ đếm ngược chỉ kết thúc khi ván bắt
+  đầu, khi hết giờ, hoặc khi một lần bắt đầu bị từ chối lúc đang đếm.
+- **Món 4 (ví bàn, đường tiền)**: thiết kế ở `docs/THIET-KE-VI-BAN.md` — ⏳ **CHỜ chủ dự án duyệt**, chưa có mã. Gộp `main` + tag
+  chờ: (1) chủ dự án chọn gắn tag ngay sau món 3 hay sau món 4; (2) làn admin Xóc Đĩa commit `V090`–`V092` lên `main` (đang làm
+  trực tiếp trên `main`, chưa commit) để rebase một lần, giữ cả hai trong `LiveMigrationTests`.
+
 ## 2026-10-26 — Xóc Đĩa chỉnh cầu + auto thua + nổ hũ, PER PHÒNG (game nhà cái, multi-room)
 
 - **Bối cảnh:** Xóc Đĩa 4 xu (kết quả = rt, số xu trắng 0–4), 7 cửa, nhà cái cầm cái, kết quả rút lúc MỞ ván, PER PHÒNG

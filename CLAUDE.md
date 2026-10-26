@@ -391,5 +391,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | hộp thư của người chơi / một thư (xoá = ẩn) | `LobbyMailbox` / `MailItem` (`lobby.mail`) | | tin tức sảnh / một tin / thu hồi tin | `LobbyNews` / `NewsItem` / `RetractAsync` (`lobby.news`) |
 | chuông thư + chấm tin mới của một sảnh (cmd 104 `ur`, `na`) / đọc chúng sau LogIn (hàng có trần, làn nền) | `InboxBadge` (`UnreadMail`, `NewNews`) / `BadgeQueue` (`LobbyBadges`) | | sự kiện bus: chuông của một người / có tin mới / NOTIFY trong giao dịch ghi | `player.inbox` (`PlayerInboxChanged`) / `lobby.news` (`LobbyNewsPublished`) / `TransactionalNotify` |
 | lịch sử chơi (popup hồ sơ: mọi ván mọi game — KHÁC popup lịch sử cược trong từng game) / một dòng (một ván) | `GameHistory` / `HistoryLine` | | thời gian lưu lịch sử (0/2/15/60 phút) / xoá lịch sử | keep time (`KeepMinutes`, `history_keep_minutes`) / `HideAll` (`history_hidden_before`) |
+| cách bắt đầu ván: chủ bàn bắt đầu / sẵn sàng rồi đếm ngược (họ `BaseBettingGame`) | `StartPolicy.OwnerStarts` / `StartPolicy.ReadyThenCountdown` | | mời sẵn sàng (204) / đếm ngược tới ván (`START_BETTING {T}`: 607, 708) / chủ bàn chia ngay (698) | `ReadyInvite` / `Countdown` / `StartNow` |
+| danh sách bàn `300`: dòng theo bể có người / một dòng mỗi mức cược | `TableListing.PoolsWithPlayers` / `TableListing.EveryStake` | | lời kể cho các ghế KHÔNG được chia (người xem) | `Narration.Undealt` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

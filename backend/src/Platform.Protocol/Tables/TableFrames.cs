@@ -74,8 +74,9 @@ public static class TableFrames
     /// 202, the table as it stands: what a page draws its seats from (TLFS:658-714). Sent after every accepted JoinRoom.
     /// <c>ps</c> is required (TypeError without it), and the receiver must be one of its rows: the client places every
     /// other seat relative to its own (TLFS:676-678, 1385-1387). <c>tfeg</c> is required: every later result is shown for
-    /// that long (TLFS:671-673). <c>rmT</c> is 0 here and <c>hpwd</c> false; a game that resumes a seat adds what its own
-    /// client reads to this frame (<c>re</c>, <c>rmT</c>, and its cards — Platform.Protocol.TienLen).
+    /// that long (TLFS:671-673). <c>rmT</c> is what is left of a countdown to a round (0 when none runs, and always at
+    /// Tiến Lên's tables) and <c>hpwd</c> false; a game that resumes a seat adds what its own client reads to this frame
+    /// (<c>re</c>, <c>rmT</c>, and its cards — Platform.Protocol.TienLen).
     /// </summary>
     public static JsonArray Snapshot(TableSnapshot snapshot)
     {
@@ -103,6 +104,11 @@ public static class TableFrames
             throw new ArgumentOutOfRangeException(nameof(snapshot), "A table has a stake, two seats or more and a result time.");
         }
 
+        if (snapshot.CountdownMilliseconds < 0 || (snapshot.CountdownMilliseconds > 0 && snapshot.Phase != TablePhase.Waiting))
+        {
+            throw new ArgumentOutOfRangeException(nameof(snapshot), snapshot.CountdownMilliseconds, "A countdown runs only at a waiting table, and has no time below zero.");
+        }
+
         var players = new JsonArray();
         var seats = new HashSet<int>();
         var ids = new HashSet<long>();
@@ -121,7 +127,7 @@ public static class TableFrames
             ["cmd"] = Int(TableWire.Snapshot),
             ["b"] = Int(snapshot.Stake),
             ["gS"] = Int(gameState),
-            ["rmT"] = Int(0),
+            ["rmT"] = Int(snapshot.CountdownMilliseconds),
             ["aid"] = Int(TableWire.Asset),
             ["Mu"] = Int(snapshot.Seats),
             ["hpwd"] = false,
@@ -174,6 +180,34 @@ public static class TableFrames
     /// </summary>
     public static JsonArray Ready(long playerId) =>
         Extension(new JsonObject { ["cmd"] = Int(TableWire.Ready), ["uid"] = TableWire.Uid(playerId) });
+
+    /// <summary>
+    /// 204, the invitation to say "ready" at a table of the family <c>BaseBettingGame</c> (<see cref="TableWire.ReadyInvite"/>):
+    /// no field is read. A seated page answers with cmd 5 by itself (the owner's, or "auto ready") or shows its ready
+    /// button, and clears the round before. A Liêng page counts each one its player answered with nothing pressed as a
+    /// round not played, and LEAVES by itself at the fourth (AloneLiengMessageManager.ts:178;
+    /// AlonePokerFullScreenGameView.ts:1308-1314) — so it is sent once a round, and otherwise only to a seat whose page
+    /// has no other way to show its button.
+    /// </summary>
+    public static JsonArray ReadyInvite() => Extension(new JsonObject { ["cmd"] = Int(TableWire.ReadyInvite) });
+
+    /// <summary>
+    /// The countdown to a round, <c>{cmd: START_BETTING, T}</c>: <c>T</c> in MILLISECONDS — every page of the family reads
+    /// <c>startBetting(T / 1000)</c> and nothing else of it (AloneBinhMessageManager.ts:136; AloneLiengMessageManager.ts:174;
+    /// AlonePokerMessageManager.ts:194; AloneXitoMessageManager.ts:185). A page that sees one seat or none stops its
+    /// countdown instead (AlonePokerFullScreenGameView.ts:677-689). No frame takes a countdown back: a fresh 202 does.
+    /// </summary>
+    /// <param name="command">The game's START_BETTING (Mậu Binh 607, Liêng 708).</param>
+    /// <param name="left">What is left of the countdown: above zero.</param>
+    public static JsonArray Countdown(long command, TimeSpan left)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(command);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(left, TimeSpan.Zero);
+        return Extension(new JsonObject { ["cmd"] = Int(command), ["T"] = Int(Milliseconds(left)) });
+    }
+
+    /// <summary>A span on the wire: whole milliseconds, rounded UP — a countdown that is still running never reads 0, which every page takes for "none".</summary>
+    public static long Milliseconds(TimeSpan span) => span <= TimeSpan.Zero ? 0 : (span.Ticks + TimeSpan.TicksPerMillisecond - 1) / TimeSpan.TicksPerMillisecond;
 
     /// <summary>
     /// 102, a chat line of a seat (TLFS:560-564) — to everybody, the writer included: the client shows nothing of its own
@@ -300,7 +334,11 @@ public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long
 /// <param name="Seats"><c>Mu</c>: 2 draws one opponent and no "Báo quây" button (TLFS:1366-1370).</param>
 /// <param name="ResultMilliseconds"><c>tfeg</c>: how long the client shows a result (TLFS:671-673, 996).</param>
 /// <param name="Players"><c>ps</c>: everybody seated, the receiver among them.</param>
-public sealed record TableSnapshot(long Stake, TablePhase Phase, int Seats, long ResultMilliseconds, IReadOnlyList<TableSeat> Players);
+/// <param name="CountdownMilliseconds">
+/// <c>rmT</c> of a waiting table: what is left of its countdown to a round, 0 when none runs. A page of the family
+/// <c>BaseBettingGame</c> restarts its countdown from it (AloneBinhMessageManager.ts:103; AloneLiengMessageManager.ts:130).
+/// </param>
+public sealed record TableSnapshot(long Stake, TablePhase Phase, int Seats, long ResultMilliseconds, IReadOnlyList<TableSeat> Players, long CountdownMilliseconds = 0);
 
 /// <summary><c>ri</c> of 307 / 308 / 313: where to join (TVC:420-424).</summary>
 /// <param name="RoomId"><c>rid</c>: a pool number, or the id of the table the player already sits at.</param>

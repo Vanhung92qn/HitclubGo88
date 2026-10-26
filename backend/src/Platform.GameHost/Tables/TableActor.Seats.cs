@@ -251,8 +251,8 @@ internal sealed partial class TableActor
     /// that is merely bound keeps the table, and one that is not gives it to the next seat that is bound — so that
     /// whoever comes back first, or sits down next, finds a table that names an owner (and takes it over, being there).
     /// NEVER while a round is played or shown (the lead's ruling, 2026-10-10): the snapshot that must follow an owner's
-    /// change wipes the hand of a seat that holds cards (docs/HOP-DONG-TIEN-LEN.md §4.3). The new owner is not "ready":
-    /// an owner starts.
+    /// change wipes the hand of a seat that holds cards (docs/HOP-DONG-TIEN-LEN.md §4.3). The new owner is not "ready"
+    /// where an owner starts (<see cref="GiveOwnership"/>).
     /// </summary>
     /// <remarks>
     /// Asked at the end of every turn of a waiting table, at a seat's arrival and at the end of a result phase — never by
@@ -309,13 +309,21 @@ internal sealed partial class TableActor
         return true;
     }
 
-    /// <summary>The table is <paramref name="next"/>'s from now: not "ready" — an owner starts — and everybody with a socket is told.</summary>
+    /// <summary>
+    /// The table is <paramref name="next"/>'s from now, and everybody with a socket is told. Not "ready" where an owner
+    /// starts; at a table that counts down the owner says "ready" as every seat does, and keeps the mark it has — a mark
+    /// taken there could end a countdown that two seats still wait for.
+    /// </summary>
     private void GiveOwnership(Seat next, Seat? fresh)
     {
         _owner = next.Place;
         _lastOwner = next.Place;
-        next.Ready = false;
-        next.ReadyTold = false;
+        if (_game.Rules.Start is StartPolicy.OwnerStarts)
+        {
+            next.Ready = false;
+            next.ReadyTold = false;
+        }
+
         _ownerIdleSince = null;
         TellOwnerChanged(next, fresh);
     }
@@ -374,6 +382,14 @@ internal sealed partial class TableActor
             // Never "resume" in a result phase: the client would wait in mid-game for a result that never comes.
             TellPlain(seat, TablePhase.Waiting, answersJoin, quiet);
             ReplayReady(seat);
+
+            // A page of a table that counts down shows its ready button at an invitation and nowhere else, and a snapshot
+            // takes the button away: a seat that is not ready is invited after every snapshot of a waiting table. (The
+            // end of a result phase invites everybody.)
+            if (_stage == Stage.Waiting && _game.Rules.Start is StartPolicy.ReadyThenCountdown && !seat.Ready)
+            {
+                Invite(seat);
+            }
         }
         else if (seat.Dealt && _round is not null)
         {
@@ -434,7 +450,8 @@ internal sealed partial class TableActor
         phase,
         _seats.Length,
         (long)_game.Rules.ResultDisplay.TotalMilliseconds,
-        [.. Seated().Select(Row)]);
+        [.. Seated().Select(Row)],
+        CountdownMilliseconds: phase == TablePhase.Waiting && _countdown is { } countdown ? TableFrames.Milliseconds(_time.GetElapsedTime(Now, countdown.DueAt)) : 0);
 
     /// <summary>
     /// A seat as a snapshot draws it. The money under the name is what the player OWNS at this table: the main balance

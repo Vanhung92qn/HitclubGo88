@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Platform.Core.Identity;
 using Platform.GameHost.Tables;
+using Platform.Infrastructure.Tables;
 using Platform.Protocol.Tables;
 using Log = Platform.GameHost.Realtime.SocketLog;
 
@@ -162,11 +163,14 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
 
 /// <summary>
 /// The table list, <c>[6,"Simms","channelPlugin",{cmd:300,gid,aid}]</c> (GamePlayManager.ts:513-523), on a host that
-/// holds card tables (docs/THIET-KE-P6.md §5.8; docs/HOP-DONG-TIEN-LEN.md §2.2): a row a POOL — stake and size — with
-/// players seated, over every table server: <c>uC</c> its seats taken, <c>mM</c> what its table holds for a round, its
-/// pool's number and the table server that takes new seats. The client draws a tile for each of the fifteen stakes of
-/// the size chosen whatever the list holds, and adds the rows' <c>uC</c> to them (TableListView.ts:408-453): a row is
-/// sent only for a stake and a size the game serves. A game the host's tables do not serve: <c>rs: []</c>, as before.
+/// holds card tables (docs/THIET-KE-P6.md §5.8; docs/HOP-DONG-TIEN-LEN.md §2.2): a row a POOL — stake and size —, over
+/// every table server: <c>uC</c> its seats taken, <c>mM</c> what its table holds for a round, its pool's number and the
+/// table server that takes new seats. Which pools get a row is the game's client's to say (<see cref="TableRules.Listing"/>):
+/// the client of Tiến Lên and Sâm draws a tile for each of the fifteen stakes of the size chosen whatever the list holds,
+/// and adds the rows' <c>uC</c> to them (TableListView.ts:414-441) — a row for a pool somebody sits in; the client of Mậu
+/// Binh and Phỏm draws a tile for a stake a row names and for no other (TableListView.ts:390-412) — a row for every
+/// stake and size the game serves, <c>uC</c> 0 included. A row is sent only for a stake and a size the game serves. A
+/// game the host's tables do not serve: <c>rs: []</c>, as before.
 /// </summary>
 internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandler
 {
@@ -177,11 +181,15 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
             return request.Reply(ServerFrames.TableList([]));
         }
 
-        var pools = await tables.PoolsAsync(game.GameId, cancellationToken);
+        var counted = await tables.PoolsAsync(game.GameId, cancellationToken);
         var serving = await tables.ServingAsync(cancellationToken);
         var server = (serving is null ? null : LobbyTables.SlotForNewSeats(serving)) ?? tables.OwnSlot;
+        IEnumerable<PoolCount> pools = game.Rules.Listing == TableListing.EveryStake
+            ? game.Rules.Stakes.SelectMany(stake => game.Rules.TableSizes.Select(seats => new PoolCount(
+                stake, seats, counted.Where(pool => pool.Stake == stake && pool.Seats == seats).Sum(pool => pool.Seated))))
+            : counted.Where(pool => pool.Seated > 0);
         var rows = pools
-            .Where(pool => pool.Seated > 0 && game.Rules.TableSizes.Contains(pool.Seats) && game.Rules.Stakes.Contains(pool.Stake))
+            .Where(pool => game.Rules.TableSizes.Contains(pool.Seats) && game.Rules.Stakes.Contains(pool.Stake))
             .OrderBy(pool => pool.Stake)
             .ThenBy(pool => pool.Seats)
             .Select(pool => new TableRow(

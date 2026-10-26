@@ -5,7 +5,9 @@ using Platform.Protocol.Tables;
 namespace Platform.GameHost.Tables;
 
 // SEAM 2 of the card-table frame (docs/THIET-KE-P6.md §5.1; frozen at P6.0c, REVISION 2 of 2026-10-10 by the lead's
-// decision — its point 8: a finished round says its rake's base): everything a GAME implements. Nothing here
+// decision — its point 8: a finished round says its rake's base; REVISION 3 of 2026-10-26, the p6-framework pack: the
+// game's table snapshot, the second start policy, the table list, the narration to the seats not dealt in): everything
+// a GAME implements. Nothing here
 // knows a card, a turn or a trick, and nothing a game implements knows a socket, the ledger or the database: the frame
 // owns seats, the table's owner, readiness, the start, the hold, the clocks, bindings, resumes, leaving, the settlement
 // and the lobby; a game brings its deal, its own room commands, its frames, its snapshot of a seat and its result.
@@ -65,12 +67,14 @@ internal interface ITableGame
 /// <param name="TableSizes">The seat counts a table may have (the client's <c>Mu</c>): Tiến Lên 2 and 4.</param>
 /// <param name="Stakes">The stakes served, ascending.</param>
 /// <param name="MinimumPlayers">A round is dealt to this many seats or more.</param>
+/// <param name="Start">Whose word deals a round at a table of the game.</param>
 /// <param name="RulesVersion">Stored with every round: its record is replayed under the rules it was played under.</param>
 /// <param name="RakeBasisPoints">Stored with every round. The game itself computes the rake of a result.</param>
 /// <param name="ResultDisplay">
 /// How long the CLIENT shows a result: told to it in every table snapshot (<c>tfeg</c>), so it is known before any round.
 /// How long the table waits before its next deal is each result's own <see cref="RoundEnd.ResultPhase"/>.
 /// </param>
+/// <param name="Listing">What the client's table list (cmd 300) of the game needs the server to send.</param>
 internal sealed record TableRules(
     ImmutableArray<int> TableSizes,
     ImmutableArray<long> Stakes,
@@ -78,13 +82,43 @@ internal sealed record TableRules(
     StartPolicy Start,
     int RulesVersion,
     int RakeBasisPoints,
-    TimeSpan ResultDisplay);
+    TimeSpan ResultDisplay,
+    TableListing Listing);
 
-/// <summary>Who starts a round at a table of the game.</summary>
-internal enum StartPolicy
+/// <summary>Whose word deals a round at a table of the game: one of two ways, each a family of the client's table pages.</summary>
+internal abstract record StartPolicy
 {
-    /// <summary>The table's owner, once another seat is ready: Tiến Lên, Sâm (the owner's "start" is the ready command).</summary>
-    OwnerStarts = 1,
+    /// <summary>
+    /// The table's owner deals, once another seat is ready: Tiến Lên, Sâm, Phỏm (the owner's "start" is the ready
+    /// command). Nothing counts down; the frame never invites (204).
+    /// </summary>
+    public sealed record OwnerStarts : StartPolicy;
+
+    /// <summary>
+    /// The client's family <c>BaseBettingGame</c> (Mậu Binh, Liêng): the frame invites every seat to say "ready" (204);
+    /// "ready" (5) is a mark from EVERY seat, the owner's too; once <see cref="TableRules.MinimumPlayers"/> seats are
+    /// ready the frame counts down (<c>{cmd: CountdownCommand, T}</c>), and deals the ready seats somebody is behind when
+    /// it runs out — or at once, when the owner presses START (698).
+    /// </summary>
+    /// <param name="CountdownCommand">The game's START_BETTING: the cmd of the countdown frame (Mậu Binh 607, Liêng 708).</param>
+    /// <param name="Countdown">How long the countdown runs (Mậu Binh 7 s, Liêng 15 s). Above zero.</param>
+    public sealed record ReadyThenCountdown(long CountdownCommand, TimeSpan Countdown) : StartPolicy;
+}
+
+/// <summary>What the client's table list (cmd 300) of a game needs the server to send (TableListView.ts:297-445).</summary>
+internal enum TableListing
+{
+    /// <summary>
+    /// The client draws a tile for each of its fifteen stakes itself and adds the players of the rows to them (Tiến Lên,
+    /// Sâm: TableListView.ts:414-441): a row is sent for a pool somebody sits in.
+    /// </summary>
+    PoolsWithPlayers = 1,
+
+    /// <summary>
+    /// The client draws a tile only for a stake a row names (Mậu Binh, Phỏm: TableListView.ts:390-412): a row is sent for
+    /// every stake and size the game serves, nobody seated in it included.
+    /// </summary>
+    EveryStake = 2,
 }
 
 /// <summary>A seat dealt in, and the player in it — who stays in it until the round has ended.</summary>
@@ -192,7 +226,7 @@ internal abstract record RoundStep
         RoundEnd? Finished) : RoundStep;
 }
 
-/// <summary>The three ways a round may speak. The frame decides nothing about who hears what beyond these.</summary>
+/// <summary>The four ways a round may speak. The frame decides nothing about who hears what beyond these.</summary>
 internal abstract record Narration
 {
     /// <summary>To every seat of the table and every viewer: the same frame for all.</summary>
@@ -207,6 +241,13 @@ internal abstract record Narration
 
     /// <summary>To everybody but <paramref name="Seat"/> — which gets its own, fuller frame beside it (a card drawn: the cards to one, the fact to the rest).</summary>
     public sealed record AllExcept(int Seat, TableFrame Frame) : Narration;
+
+    /// <summary>
+    /// To every seat that is NOT of the deal — those that only watch the round —, the same frame for all: Mậu Binh's 600
+    /// and Liêng's 700 with no card. A round whose <see cref="ITableRound.Begin"/> says one speaks to those seats itself:
+    /// the frame then sends them no snapshot of its own at the deal.
+    /// </summary>
+    public sealed record Undealt(TableFrame Frame) : Narration;
 }
 
 /// <summary>

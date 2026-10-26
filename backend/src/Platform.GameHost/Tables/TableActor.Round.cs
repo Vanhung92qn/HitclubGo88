@@ -54,6 +54,9 @@ internal sealed partial class TableActor
             case TableWire.Ready:
                 await OnReadyAsync(seat, stop);
                 return;
+            case TableWire.StartNow:
+                await OnStartNowAsync(seat, stop);
+                return;
             case TableWire.Chat:
                 OnChat(seat, received.Body);
                 return;
@@ -162,7 +165,9 @@ internal sealed partial class TableActor
     }
 
     /// <summary>
-    /// "Ready" — and, from the owner of a waiting table, "start": the client sends one command for both. A seat's
+    /// "Ready" — and, from the owner of a waiting table of a game whose owner starts (<see cref="StartPolicy.OwnerStarts"/>),
+    /// "start": the client sends one command for both. At a table that counts down it is a mark from every seat, the
+    /// owner's too, and the countdown follows the marks (<see cref="StartCountdown"/>). A seat's
     /// readiness belongs to the socket bound NOW (it is lost with the binding), so only a seat with somebody behind it is
     /// ever dealt in. It is told to the whole table, the sender included: its own echo is what makes a client count
     /// itself in for the next round. Said AGAIN by a seat every page already shows as ready, it changes nothing: its
@@ -180,11 +185,12 @@ internal sealed partial class TableActor
     /// </remarks>
     private ValueTask OnReadyAsync(Seat seat, CancellationToken stop)
     {
+        var ownerStarts = _game.Rules.Start is StartPolicy.OwnerStarts;
         switch (_stage)
         {
-            case Stage.Waiting when seat.Place == _owner:
+            case Stage.Waiting when ownerStarts && seat.Place == _owner:
                 return DealAsync(seat, stop);
-            case Stage.Showing when seat.Place == _owner:
+            case Stage.Showing when ownerStarts && seat.Place == _owner:
                 // No deal in a result phase: the clients are still showing the result (docs/THIET-KE-P6.md §5.10). The
                 // owner's marks come when the phase ends.
                 _audience.Tell(seat.Place, TableFrames.Error(TableWords.Busy));
@@ -263,17 +269,24 @@ internal sealed partial class TableActor
     }
 
     /// <summary>
-    /// The owner's start, and the deal (docs/THIET-KE-P6.md §5.6, §5.10): the HOLD first — one ledger transaction for
-    /// every seat dealt in, awaited inside this turn — and a card only after its COMMIT. A refusal debits nobody: the
-    /// seats it names are stood up with their words and the rest are held again under a NEW round id; a hold whose
-    /// outcome is not known is sent again, unchanged, until it is. Who is dealt is asked before EACH attempt — the owner
-    /// and every ready seat that somebody is behind, each asked once — and once more when the hold is known applied: a
-    /// seat that lost its socket or fell silent meanwhile means the round is voided before any card. A ready seat found
-    /// with nobody behind it, at either moment, loses its mark there and then (<see cref="TakeReadyBack"/>).
+    /// A start, and the deal (docs/THIET-KE-P6.md §5.6, §5.10): the HOLD first — one ledger transaction for every seat
+    /// dealt in, awaited inside this turn — and a card only after its COMMIT. A refusal debits nobody: the seats it names
+    /// are stood up with their words and the rest are held again under a NEW round id; a hold whose outcome is not known
+    /// is sent again, unchanged, until it is. Who is dealt is asked before EACH attempt — the starter and every ready
+    /// seat that somebody is behind, each asked once — and once more when the hold is known applied: a seat that lost
+    /// its socket or fell silent meanwhile means the round is voided before any card. A ready seat found with nobody
+    /// behind it, at either moment, loses its mark there and then (<see cref="TakeReadyBack"/>).
     /// </summary>
-    private async ValueTask DealAsync(Seat owner, CancellationToken stop)
+    /// <param name="starter">
+    /// The owner that pressed its start — dealt in, ready or not, and the one told why a start that deals nothing did
+    /// not. Null when a countdown ran out (<see cref="CountdownRanOutAsync"/>): only the ready seats are dealt, and a
+    /// start that deals nothing tells nobody — every page is told the table afresh — but a game closed meanwhile, which
+    /// the seats that were ready read.
+    /// </param>
+    private async ValueTask DealAsync(Seat? starter, CancellationToken stop)
     {
-        // The owner pressed: whatever becomes of this start, its fifteen seconds of idleness begin anew after it.
+        // A start: whatever becomes of it, the owner's fifteen seconds of idleness begin anew after it. A countdown that
+        // runs is over once the round begins, or once this start deals nothing (BackToWaiting).
         _ownerIdleSince = null;
         _stage = Stage.Dealing;
         Publish();
@@ -283,7 +296,7 @@ internal sealed partial class TableActor
         {
             while (true)
             {
-                if (_seats[owner.Place] != owner)
+                if (starter is not null && _seats[starter.Place] != starter)
                 {
                     // The owner itself was stood up by a refusal: it read its leave frame; there is nobody to tell.
                     BackToWaiting();
@@ -293,9 +306,9 @@ internal sealed partial class TableActor
                 // An owner nobody is behind deals nothing — however its "start" arrived (a hidden page sends none as the
                 // owner; one sent before the page knew the table was its own may still be on its way). Asked ONCE a
                 // lap: the owner that passes here is in this lap's hold, whatever its watch says a moment later.
-                if (!IsAlive(owner))
+                if (starter is not null && !IsAlive(starter))
                 {
-                    RefuseStart(owner, TableWords.Busy);
+                    RefuseStart(starter, TableWords.Busy);
                     return;
                 }
 
@@ -304,7 +317,7 @@ internal sealed partial class TableActor
                 var dealing = new List<Seat>(_seats.Length);
                 foreach (var seat in Seated().ToList())
                 {
-                    if (seat == owner || (seat.Ready && IsAlive(seat)))
+                    if (seat == starter || (seat.Ready && IsAlive(seat)))
                     {
                         dealing.Add(seat);
                     }
@@ -316,13 +329,13 @@ internal sealed partial class TableActor
 
                 if (dealing.Count < _game.Rules.MinimumPlayers)
                 {
-                    RefuseStart(owner, TableWords.NobodyReady);
+                    RefuseStart(starter, TableWords.NobodyReady);
                     return;
                 }
 
                 if (!_roundIds.TryTake(out roundId))
                 {
-                    RefuseStart(owner, TableWords.Busy);
+                    RefuseStart(starter, TableWords.Busy);
                     return;
                 }
 
@@ -366,12 +379,12 @@ internal sealed partial class TableActor
                         var gone = dealing.Where(seat => !IsAlive(seat)).ToList();
                         if (gone.Count > 0)
                         {
-                            foreach (var seat in gone.Where(seat => seat != owner))
+                            foreach (var seat in gone.Where(seat => seat != starter))
                             {
                                 TakeReadyBack(seat);
                             }
 
-                            await VoidUndealtAsync(owner, stop);
+                            await VoidUndealtAsync(starter, stop);
                             return;
                         }
 
@@ -380,12 +393,17 @@ internal sealed partial class TableActor
                     case MoneyOutcome<HeldRound, HoldRefusal>.Refused { Why: HoldRefusal.GameClosed }:
                         sent = false;
                         _metrics.HoldRefused("game closed");
-                        RefuseStart(owner, TableWords.GameClosed);
+                        RefuseStart(starter, TableWords.GameClosed);
+                        if (starter is null)
+                        {
+                            TellTheReady(TableWords.GameClosed);
+                        }
+
                         return;
                     case MoneyOutcome<HeldRound, HoldRefusal>.Refused { Why: HoldRefusal.TableNotOpen }:
                         sent = false;
                         _metrics.HoldRefused("table not open");
-                        RefuseStart(owner, TableWords.Busy);
+                        RefuseStart(starter, TableWords.Busy);
                         return;
                     case MoneyOutcome<HeldRound, HoldRefusal>.Refused { Why: HoldRefusal.Seats refusal }:
                         sent = false;
@@ -440,11 +458,19 @@ internal sealed partial class TableActor
         }
     }
 
-    /// <summary>The table waits again: no round is in progress and none is being dealt.</summary>
+    /// <summary>
+    /// The table waits again: no round is in progress and none is being dealt. A countdown the pages show is over: a
+    /// start that deals nothing now could deal nothing at its end either. They are told the table afresh at the end of
+    /// this turn, and a new countdown starts there if enough seats are still ready.
+    /// </summary>
     private void BackToWaiting()
     {
         _stage = Stage.Waiting;
         _deal = [];
+        if (_countdown is not null)
+        {
+            EndCountdown();
+        }
     }
 
     /// <summary>
@@ -452,15 +478,15 @@ internal sealed partial class TableActor
     /// page HID its start button on the click, and looks at it again at only three moments, one of which is a "ready" of
     /// somebody else ARRIVING (TienLenFullScreenGameView.ts:244-255, 631; probe S11): without the replay the owner has no
     /// button, the ready seats have none either, and a table whose start was refused once could never start
-    /// (docs/THIET-KE-P6.md §5.10; review FC-1).
+    /// (docs/THIET-KE-P6.md §5.10; review FC-1). A countdown's start that deals nothing has nobody to tell.
     /// </summary>
-    private void RefuseStart(Seat owner, string words)
+    private void RefuseStart(Seat? starter, string words)
     {
         BackToWaiting();
-        if (_seats[owner.Place] == owner)
+        if (starter is not null && _seats[starter.Place] == starter)
         {
-            _audience.Tell(owner.Place, TableFrames.Error(words));
-            ReplayReady(owner);
+            _audience.Tell(starter.Place, TableFrames.Error(words));
+            ReplayReady(starter);
         }
     }
 
@@ -471,14 +497,14 @@ internal sealed partial class TableActor
     /// is VOIDED BEFORE ANY CARD (<see cref="VoidReason.NotDealt"/>), every hold goes back, and the table waits again —
     /// but only for a void that is APPLIED. Any other outcome of that void closes the table, by the rungs it went down.
     /// </summary>
-    private async ValueTask VoidUndealtAsync(Seat owner, CancellationToken stop)
+    private async ValueTask VoidUndealtAsync(Seat? starter, CancellationToken stop)
     {
         var roundId = _liveRound ?? throw new InvalidOperationException("No round is held.");
         var fate = await VoidAsync(roundId, VoidReason.NotDealt, stop);
         if (fate == RoundFate.Voided)
         {
             _liveRound = null;
-            RefuseStart(owner, TableWords.Busy);
+            RefuseStart(starter, TableWords.Busy);
             return;
         }
 
@@ -551,6 +577,8 @@ internal sealed partial class TableActor
     {
         try
         {
+            // A countdown that ran is over: the deal stops it on every page (AlonePokerFullScreenGameView.ts:1016).
+            _countdown = null;
             _end = null;
             _ownerIdleSince = null;
             _aloneSince = null;
@@ -576,7 +604,15 @@ internal sealed partial class TableActor
 
             var telling = Checked(begun);
             _stage = Stage.Playing;
-            TellViewers(TablePhase.Playing);
+
+            // A round that speaks to the seats it did not deal speaks to them itself (Mậu Binh's 600 and Liêng's 700 with
+            // no card: a Liêng page that reads a snapshot of a round on, with chips and no seat in it, BUYS IN again by
+            // itself — AloneLiengMessageManager.ts:121, probe L7).
+            if (!begun.Tell.Any(told => told is Narration.Undealt))
+            {
+                TellViewers(TablePhase.Playing);
+            }
+
             Commit(begun, telling, mover: null);
         }
         catch (Exception fault) when (!Ended(fault, stop))
@@ -757,7 +793,7 @@ internal sealed partial class TableActor
         return left <= TimeSpan.Zero ? TimeSpan.Zero : left < clock.Asked ? left : clock.Asked;
     }
 
-    /// <summary>A deadline of this table came due: a reservation's, the round's clock, or the end of a result phase. Any other is stale and changes nothing.</summary>
+    /// <summary>A deadline of this table came due: a reservation's, the round's clock, the end of a result phase, or a countdown's. Any other is stale and changes nothing.</summary>
     private async ValueTask OnClockDueAsync(long deadline, CancellationToken stop)
     {
         if (_reservations.FirstOrDefault(held => held.Value.Deadline == deadline) is { Value.Deadline: > 0 } lapsed)
@@ -782,6 +818,10 @@ internal sealed partial class TableActor
         else if (_stage == Stage.Showing && deadline == _showingDeadline)
         {
             await EndShowingAsync(stop);
+        }
+        else if (_countdown is { } countdown && deadline == countdown.Deadline)
+        {
+            await CountdownRanOutAsync(stop);
         }
         else if (deadline == _policyDeadline)
         {
@@ -923,8 +963,9 @@ internal sealed partial class TableActor
     /// <summary>
     /// The result phase is over (docs/THIET-KE-P6.md §5.10). In this order: the seats that must leave are unbound and
     /// taken away, each reading its words in one leave frame; a retiring host's table closes; the ownership passes on if
-    /// the owner is gone or has no socket; the seats that watched get a fresh waiting snapshot; and the "ready" said
-    /// during the phase is told.
+    /// the owner is gone or has no socket; the seats that watched get a fresh waiting snapshot; the "ready" said
+    /// during the phase is told — and at a table that counts down, every seat is invited to say "ready" for the next
+    /// round, its ONE invitation of the round (the page that played clears the round then).
     /// </summary>
     private async ValueTask EndShowingAsync(CancellationToken stop)
     {
@@ -970,6 +1011,14 @@ internal sealed partial class TableActor
             }
 
             TellViewers(TablePhase.Waiting);
+        }
+
+        if (_game.Rules.Start is StartPolicy.ReadyThenCountdown)
+        {
+            foreach (var seat in Seated().Where(IsBound).ToList())
+            {
+                Invite(seat);
+            }
         }
 
         foreach (var seat in Seated())

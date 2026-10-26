@@ -11,7 +11,7 @@ namespace Platform.GameHost.Tables;
 /// </summary>
 internal static class TableCommands
 {
-    /// <summary>"Ready" and the owner's "start" (the same command): 3 at once, then one a second, per player.</summary>
+    /// <summary>"Ready" and the owner's "start" (one command, or 698 for a game that counts down): 3 at once, then one a second, per player.</summary>
     public static readonly RequestBudget ReadyBudget = new("table.ready", Burst: 3, TimeSpan.FromSeconds(1), PerPlayer: true);
 
     /// <summary>A move of a game: 4 at once, then two a second, per player. Over it a frame is a flood, not a move.</summary>
@@ -30,13 +30,14 @@ internal static class TableCommands
     /// </summary>
     public static readonly RequestBudget ReportBudget = new("table.report", Burst: 2, TimeSpan.FromSeconds(5), PerPlayer: true);
 
-    /// <summary>The room commands no game may claim: ready / start, chat, report.</summary>
-    private static readonly long[] Own = [TableWire.Ready, TableWire.Chat, TableWire.Report];
+    /// <summary>The room commands no game may claim: ready / start, the owner's start of a game that counts down, chat, report.</summary>
+    private static readonly long[] Own = [TableWire.Ready, TableWire.StartNow, TableWire.Chat, TableWire.Report];
 
     /// <summary>
-    /// The table of <paramref name="game"/>. "Ready" and every command of the game are <see cref="QueueClass.Ordered"/>:
-    /// a move dropped because a socket's work queue was busy is a turn lost, and money with it. A chat line and a report
-    /// are <see cref="QueueClass.Droppable"/>: nothing of a round hangs on either.
+    /// The table of <paramref name="game"/>. "Ready", the owner's START (698, only at a game that counts down) and every
+    /// command of the game are <see cref="QueueClass.Ordered"/>: a move dropped because a socket's work queue was busy is
+    /// a turn lost, and money with it. A chat line and a report are <see cref="QueueClass.Droppable"/>: nothing of a
+    /// round hangs on either.
     /// </summary>
     public static RoomCommandTable For(ITableGame game)
     {
@@ -52,6 +53,11 @@ internal static class TableCommands
             [TableWire.Chat] = new(TableWire.Chat, QueueClass.Droppable, ChatBudget),
             [TableWire.Report] = new(TableWire.Report, QueueClass.Droppable, ReportBudget),
         };
+        if (game.Rules.Start is StartPolicy.ReadyThenCountdown)
+        {
+            commands[TableWire.StartNow] = new(TableWire.StartNow, QueueClass.Ordered, ReadyBudget);
+        }
+
         foreach (var command in game.RoomCommands)
         {
             commands[command] = new RoomCommand(command, QueueClass.Ordered, MoveBudget);

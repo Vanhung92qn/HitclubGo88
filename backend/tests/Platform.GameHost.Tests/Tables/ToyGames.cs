@@ -64,6 +64,9 @@ internal sealed class ToyFaults
     /// <summary>The 202 the game builds for the table, in place of the plain one, when this is set: for a game with its own fields or gS.</summary>
     public Func<TableSnapshot, JsonArray>? SnapshotAs { get; set; }
 
+    /// <summary>What a round of the low-card game says at its first step after its own words, when this is set: for a game that speaks to the seats it did not deal.</summary>
+    public Func<ImmutableArray<Narration>>? BeginAlso { get; set; }
+
     /// <summary>Every move the turn game took, in order: the seat, its points, and whether the machine made it.</summary>
     public List<(int Seat, int Points, bool Machine)> Taken { get; } = [];
 
@@ -106,7 +109,7 @@ internal sealed class LowCardPays(ToyFaults? faults = null) : ITableGame
 
     public int GameId => Id;
 
-    private static readonly TableRules Own = new([2, 4], [100, 500], MinimumPlayers: 2, StartPolicy.OwnerStarts, RulesVersion: 1, RakeBasisPoints: 0, ResultDisplay);
+    private static readonly TableRules Own = new([2, 4], [100, 500], MinimumPlayers: 2, new StartPolicy.OwnerStarts(), RulesVersion: 1, RakeBasisPoints: 0, ResultDisplay, TableListing.PoolsWithPlayers);
 
     public TableRules Rules => Faults.RulesAs?.Invoke(Own) ?? Own;
 
@@ -140,7 +143,10 @@ internal sealed class LowCardPays(ToyFaults? faults = null) : ITableGame
             ToyFaults.Throw(Game.Faults.Begin?.Invoke());
             return new RoundStep.Moved(
                 this,
-                [.. Cards.Select(held => (Narration)new Narration.Private(new ToySeatFrame(held.Seat, new JsonObject { ["cmd"] = Hand, ["card"] = held.Card })))],
+                [
+                    .. Cards.Select(held => (Narration)new Narration.Private(new ToySeatFrame(held.Seat, new JsonObject { ["cmd"] = Hand, ["card"] = held.Card }))),
+                    .. Game.Faults.BeginAlso?.Invoke() ?? [],
+                ],
                 new ClockRequest.For(Seat: null, TableClock, OnlyClock),
                 MachineMoveFor: null,
                 Finished: null);
@@ -246,7 +252,7 @@ internal sealed class TakeTurns(ToyFaults? faults = null) : ITableGame
 
     public int GameId => Id;
 
-    private static readonly TableRules Own = new([2, 4], [100, 1_000], MinimumPlayers: 2, StartPolicy.OwnerStarts, RulesVersion: 3, RakeBasisPoints: 200, ResultDisplay);
+    private static readonly TableRules Own = new([2, 4], [100, 1_000], MinimumPlayers: 2, new StartPolicy.OwnerStarts(), RulesVersion: 3, RakeBasisPoints: 200, ResultDisplay, TableListing.PoolsWithPlayers);
 
     public TableRules Rules => Faults.RulesAs?.Invoke(Own) ?? Own;
 

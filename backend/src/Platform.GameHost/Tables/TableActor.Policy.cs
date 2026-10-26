@@ -35,7 +35,9 @@ internal sealed partial class TableActor
     /// Somebody waits for it all that time — the owner: this runs after <see cref="EnsureOwner"/>, so at a table where
     /// anybody is there the owner is. Never the owner: an owner starts.</item>
     /// <item>THE OWNER that could start — somebody else is ready and there — and has not for
-    /// <see cref="TablePolicy.OwnerIdle"/>: the table goes to the next seat somebody is behind. Not while the frame
+    /// <see cref="TablePolicy.OwnerIdle"/>, where an owner starts (<see cref="StartPolicy.OwnerStarts"/>; at a table that
+    /// counts down the countdown deals, and the owner has nothing to be idle at): the table goes to the next seat
+    /// somebody is behind. Not while the frame
     /// itself would refuse the start whoever pressed it (the game's switch closed as the host last read it, no round
     /// id left): that is not the owner's idleness, and passing the table round every fifteen seconds would tell
     /// everybody a new owner and a new snapshot for nothing. (An owner that is SILENT gives the table up at this very
@@ -109,7 +111,7 @@ internal sealed partial class TableActor
             return true;
         }
 
-        if (_owner is { } place && _seats[place] is { } owner && there.Contains(owner) && there.Any(seat => seat != owner && seat.Ready))
+        if (_game.Rules.Start is StartPolicy.OwnerStarts && _owner is { } place && _seats[place] is { } owner && there.Contains(owner) && there.Any(seat => seat != owner && seat.Ready))
         {
             if (_ownerIdleSince is not { } idle || _idleOwner != place)
             {

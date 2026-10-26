@@ -49,10 +49,11 @@ internal sealed class TienLenGame : ITableGame
         [.. TableSizes],
         [.. Stakes],
         TienLenRules.Deal.MinimumPlayers,
-        StartPolicy.OwnerStarts,
+        new StartPolicy.OwnerStarts(),
         RulesVersion,
         Settlement.DefaultRakeBasisPoints,
-        TienLenClock.ResultDisplay);
+        TienLenClock.ResultDisplay,
+        TableListing.PoolsWithPlayers);
 
     /// <summary>253 plays cards, 254 passes (GamePlayManager.ts:345-360). The frame makes each an ordered move of the player's budget.</summary>
     public IReadOnlySet<long> RoomCommands { get; } = FrozenSet.Create(TienLenWire.Play, TienLenWire.Pass);

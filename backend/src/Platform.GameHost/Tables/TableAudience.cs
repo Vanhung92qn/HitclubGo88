@@ -13,8 +13,9 @@ namespace Platform.GameHost.Tables;
 /// two <c>Prepare</c> methods alone, and both take its recipient from the frame itself (<see cref="SeatFrame.Seat"/>):
 /// there is no way to say "this seat's frame, to that seat";</item>
 /// <item>a <see cref="Narration.Private"/> is told to the binding of its seat and to nobody else, a
-/// <see cref="Narration.AllExcept"/> to every binding but its seat's, a <see cref="Narration.Public"/> to all — in
-/// ONE function, <see cref="Prepare(ImmutableArray{Narration}, ImmutableArray{DealtSeat})"/>;</item>
+/// <see cref="Narration.AllExcept"/> to every binding but its seat's, a <see cref="Narration.Undealt"/> to every binding
+/// of a seat that is not of the deal, a <see cref="Narration.Public"/> to all — in ONE function,
+/// <see cref="Prepare(ImmutableArray{Narration}, ImmutableArray{DealtSeat})"/>;</item>
 /// <item>every other method takes a frame the table built itself (Platform.Protocol.Tables: seats, owner, readiness,
 /// words — no builder there has a field for a card). A game's frame is turned into bytes in this file only
 /// (Platform.Architecture.Tests: <c>ToWire()</c> is called nowhere else under Tables/).</item>
@@ -110,12 +111,15 @@ internal sealed class TableAudience(long tableId, int places)
                 case Narration.AllExcept told:
                     items.Add(new Told(Reach.AllBut, told.Seat, Encode(told.Frame.ToWire())));
                     break;
+                case Narration.Undealt told:
+                    items.Add(new Told(Reach.Undealt, Seat: -1, Encode(told.Frame.ToWire())));
+                    break;
                 default:
                     throw new InvalidOperationException($"A narration of an unknown kind: {narration.GetType().Name}.");
             }
         }
 
-        return new Telling(items);
+        return new Telling(items, [.. deal.Select(dealt => dealt.Seat)]);
     }
 
     /// <summary>Tells what <see cref="Prepare(ImmutableArray{Narration}, ImmutableArray{DealtSeat})"/> made ready, in order. Cannot fail.</summary>
@@ -130,6 +134,16 @@ internal sealed class TableAudience(long tableId, int places)
                     break;
                 case Reach.AllBut:
                     SendAllBut(told.Seat, told.Frame);
+                    break;
+                case Reach.Undealt:
+                    for (var seat = 0; seat < _lines.Length; seat++)
+                    {
+                        if (!telling.Dealt.Contains(seat))
+                        {
+                            Send(seat, told.Frame);
+                        }
+                    }
+
                     break;
                 default:
                     SendAllBut(seat: -1, told.Frame);
@@ -239,6 +253,7 @@ internal sealed class TableAudience(long tableId, int places)
         Everybody,
         Only,
         AllBut,
+        Undealt,
     }
 
     internal readonly record struct Told(Reach Reach, int Seat, WireFrame Frame);
@@ -257,7 +272,10 @@ internal sealed class SeatView
 /// <summary>What a step of a round says, encoded and addressed: made by <see cref="TableAudience.Prepare(ImmutableArray{Narration}, ImmutableArray{DealtSeat})"/> alone.</summary>
 internal sealed class Telling
 {
-    internal Telling(List<TableAudience.Told> items) => Items = items;
+    internal Telling(List<TableAudience.Told> items, ImmutableArray<int> dealt) => (Items, Dealt) = (items, dealt);
 
     internal List<TableAudience.Told> Items { get; }
+
+    /// <summary>The places of the round's deal when it was prepared: whom a narration to the seats not dealt in leaves out.</summary>
+    internal ImmutableArray<int> Dealt { get; }
 }

@@ -346,6 +346,35 @@ public sealed class RoomTileTests
 
     [Theory]
     [MemberData(nameof(Codecs))]
+    public async Task The_table_list_of_a_game_whose_client_draws_only_the_stakes_it_is_sent_has_a_row_for_every_stake_it_serves(bool json)
+    {
+        // Mậu Binh and Phỏm: the client draws a tile for a stake a row names and for no other (TableListView.ts:390-412) —
+        // a stake nobody sits at is a row with uC 0, or no tile at all.
+        var everyStake = new LowCardPays(new ToyFaults { RulesAs = rules => rules with { TableSizes = [4], Listing = TableListing.EveryStake } });
+        await using var host = await RoomHost.StartAsync(tiles: true, games: [everyStake]);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+        host.Bench.Book.Pools = game => game == LowCardPays.Id
+            ? [new PoolCount(500, 4, 3), new PoolCount(100, 2, 1), new PoolCount(1_000, 4, 2)]
+            : [];
+
+        var hundred = new PoolNumber(LowCardPays.Id, StakeIndex: 0, Seats: 4, CreateNew: false).Encode();
+        var fiveHundred = new PoolNumber(LowCardPays.Id, StakeIndex: 1, Seats: 4, CreateNew: false).Encode();
+        string Rows(int atHundred, int atFiveHundred) =>
+            $$$"""{"cmd":300,"rs":[{"inc":0,"gid":98,"rid":{{{hundred}}},"b":100,"sid":1,"Mu":4,"uC":{{{atHundred}}},"mM":300,"mMBI":0,"MMBI":0,"hpwd":false,"hg":false},{"inc":0,"gid":98,"rid":{{{fiveHundred}}},"b":500,"sid":1,"Mu":4,"uC":{{{atFiveHundred}}},"mM":1500,"mMBI":0,"MMBI":0,"hpwd":false,"hg":false}]}""";
+
+        // Every stake of the size served, in order; what is counted at a size or a stake the game does not serve is not.
+        await lobby.SendAsync(TableList(LowCardPays.Id));
+        Assert.Equal(Rows(0, 3), (await lobby.NextAsync(300)).ToJsonString());
+
+        // Nobody seated anywhere: a row a stake all the same.
+        host.Clock.Advance(LobbyTables.PoolsFor);
+        host.Bench.Book.Pools = _ => [];
+        await lobby.SendAsync(TableList(LowCardPays.Id));
+        Assert.Equal(Rows(0, 0), (await lobby.NextAsync(300)).ToJsonString());
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
     public async Task The_invitation_list_is_always_answered_empty_logged_in_or_not(bool json)
     {
         await using var host = await RoomHost.StartAsync(tiles: true);

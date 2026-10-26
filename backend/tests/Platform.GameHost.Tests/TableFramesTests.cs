@@ -162,6 +162,71 @@ public sealed class TableFramesTests
         // 2 and 4 are not sent: the client would take 4 for "playing" (TienLenFullScreenGameView.ts:669).
         Assert.ThrowsAny<ArgumentException>(() => TableFrames.Snapshot(Table((TablePhase)4, Owner)));
         Assert.ThrowsAny<ArgumentException>(() => TableFrames.Snapshot(Table(TablePhase.Waiting, Owner) with { ResultMilliseconds = 0 }));
+
+        // A countdown runs at a waiting table only, and never below zero.
+        Assert.ThrowsAny<ArgumentException>(() => TableFrames.Snapshot(Table(TablePhase.Playing, Owner) with { CountdownMilliseconds = 4_200 }));
+        Assert.ThrowsAny<ArgumentException>(() => TableFrames.Snapshot(Table(TablePhase.Waiting, Owner) with { CountdownMilliseconds = -1 }));
+    }
+
+    [Fact]
+    public void A_waiting_table_that_counts_down_says_what_is_left_of_it_in_rmT_and_nothing_else_changes()
+    {
+        // AloneBinhMessageManager.ts:103, AloneLiengMessageManager.ts:130: a waiting page restarts its countdown from rmT.
+        var frame = TableFrames.Snapshot(new TableSnapshot(Stake: 1_000, TablePhase.Waiting, Seats: 2, ResultMilliseconds: 5_000, [Owner], CountdownMilliseconds: 4_200));
+        FrameAssert.Golden(
+            """[5,{"cmd":202,"b":1000,"gS":1,"rmT":4200,"aid":1,"Mu":2,"hpwd":false,"tfeg":5000,"ps":[{"uid":"1001","sit":0,"dn":"player01","m":500000,"C":true,"a":"/a/03.png","r":false}]}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "89-"  // map of 9
+            + "A3-63-6D-64-CC-CA-"  // "cmd":202
+            + "A1-62-CD-03-E8-"  // "b":1000
+            + "A2-67-53-01-"  // "gS":1
+            + "A3-72-6D-54-CD-10-68-"  // "rmT":4200
+            + "A3-61-69-64-01-"  // "aid":1
+            + "A2-4D-75-02-"  // "Mu":2
+            + "A4-68-70-77-64-C2-"  // "hpwd":false
+            + "A4-74-66-65-67-CD-13-88-"  // "tfeg":5000
+            + "A2-70-73-91-"  // "ps": array of 1
+            + "87-A3-75-69-64-A4-31-30-30-31-A3-73-69-74-00-A2-64-6E-A8-70-6C-61-79-65-72-30-31-A1-6D-CE-00-07-A1-20-A1-43-C3-A1-61-A9-2F-61-2F-30-33-2E-70-6E-67-A1-72-C2",  // {"uid":"1001","sit":0,"dn":"player01","m":500000,"C":true,"a":"/a/03.png","r":false}
+            frame);
+    }
+
+    [Fact]
+    public void The_invitation_to_say_ready_and_a_countdown_in_milliseconds_spell_their_names()
+    {
+        // 204 carries nothing but its cmd (AloneBinhMessageManager.ts:136-141).
+        FrameAssert.Golden(
+            """[5,{"cmd":204}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "81-"  // map of 1
+            + "A3-63-6D-64-CC-CC",  // "cmd":204
+            TableFrames.ReadyInvite());
+
+        // START_BETTING: T in MILLISECONDS (startBetting(T / 1000)) — Mậu Binh's 607 of 7 s, Liêng's 708 of 15 s.
+        FrameAssert.Golden(
+            """[5,{"cmd":607,"T":7000}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "82-"  // map of 2
+            + "A3-63-6D-64-CD-02-5F-"  // "cmd":607
+            + "A1-54-CD-1B-58",  // "T":7000
+            TableFrames.Countdown(607, TimeSpan.FromSeconds(7)));
+        FrameAssert.Golden(
+            """[5,{"cmd":708,"T":15000}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "82-"  // map of 2
+            + "A3-63-6D-64-CD-02-C4-"  // "cmd":708
+            + "A1-54-CD-3A-98",  // "T":15000
+            TableFrames.Countdown(708, TimeSpan.FromSeconds(15)));
+
+        // What is left of a countdown is rounded UP: one that still runs never reads 0, which every page takes for "none".
+        Assert.Equal(1L, TableFrames.Milliseconds(TimeSpan.FromTicks(1)));
+        Assert.Equal(4_200L, TableFrames.Milliseconds(TimeSpan.FromMilliseconds(4_200)));
+        Assert.Equal(0L, TableFrames.Milliseconds(TimeSpan.FromTicks(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TableFrames.Countdown(607, TimeSpan.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TableFrames.Countdown(0, TimeSpan.FromSeconds(7)));
     }
 
     [Fact]

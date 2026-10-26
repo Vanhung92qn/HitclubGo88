@@ -1,4 +1,4 @@
-// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9). SEAM 2 - what a game implements: ITableGame, ITableRound and what they speak in.
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-26, the p6-framework pack (snapshot, start policy, table list, undealt narration). SEAM 2 - what a game implements: ITableGame, ITableRound and what they speak in.
 // The code of backend/src/Platform.GameHost/Tables/Abstractions/TableGame.cs without its comments.
 // Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
 // lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
@@ -23,10 +23,17 @@ internal sealed record TableRules(
     StartPolicy Start,
     int RulesVersion,
     int RakeBasisPoints,
-    TimeSpan ResultDisplay);
-internal enum StartPolicy
+    TimeSpan ResultDisplay,
+    TableListing Listing);
+internal abstract record StartPolicy
 {
-    OwnerStarts = 1,
+    public sealed record OwnerStarts : StartPolicy;
+    public sealed record ReadyThenCountdown(long CountdownCommand, TimeSpan Countdown) : StartPolicy;
+}
+internal enum TableListing
+{
+    PoolsWithPlayers = 1,
+    EveryStake = 2,
 }
 internal readonly record struct DealtSeat(int Seat, long PlayerId);
 internal sealed record DealRequest(ImmutableArray<DealtSeat> Seats, long Stake, object? Memory);
@@ -58,6 +65,7 @@ internal abstract record Narration
     public sealed record Public(TableFrame Frame) : Narration;
     public sealed record Private(SeatFrame Frame) : Narration;
     public sealed record AllExcept(int Seat, TableFrame Frame) : Narration;
+    public sealed record Undealt(TableFrame Frame) : Narration;
 }
 internal abstract record TableFrame
 {
