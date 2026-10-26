@@ -73,8 +73,12 @@ public sealed class MauBinhGameTests
         Assert.Equal(1, rules.RulesVersion);
         Assert.Equal(200, rules.RakeBasisPoints);
         Assert.Equal(TimeSpan.FromSeconds(7), rules.ResultDisplay);
+        // The BaseBettingGame start: the frame invites (204), counts down with this game's 607 for 7 s, and takes 698 itself.
+        Assert.Equal(new StartPolicy.ReadyThenCountdown(607, TimeSpan.FromSeconds(7)), rules.Start);
+        Assert.Equal(TableListing.EveryStake, rules.Listing);
+        Assert.DoesNotContain(698L, Game.RoomCommands);
         Assert.Equal([603L, 604L, 605L, 606L], Game.RoomCommands.Order());
-        Assert.Equal([5L, 102L, 106L, 603L, 604L, 605L, 606L], TableCommands.For(Game).Commands.Keys.Order());
+        Assert.Equal([5L, 102L, 106L, 603L, 604L, 605L, 606L, 698L], TableCommands.For(Game).Commands.Keys.Order()); // 698 is the frame's, at a countdown table
         Assert.Equal("{}", Game.ParametersOf(Request(1_000, 0, 1)));
     }
 
@@ -91,9 +95,11 @@ public sealed class MauBinhGameTests
     public void The_deal_tells_each_seat_its_own_thirteen_and_asks_for_one_clock_for_the_whole_table()
     {
         var begun = Begun();
-        Assert.Equal(2, begun.Tell.Length);
+        Assert.Equal(3, begun.Tell.Length);
         var zero = Assert.IsType<Narration.Private>(begun.Tell[0]);
         var one = Assert.IsType<Narration.Private>(begun.Tell[1]);
+        var watching = Assert.IsType<Narration.Undealt>(begun.Tell[2]);
+        Assert.Equal("""[5,{"cmd":600,"cs":[],"lpi":["1001","1002"]}]""", Json(watching.Frame));
         Assert.Equal((0, 1), (zero.Frame.Seat, one.Frame.Seat));
         Assert.Equal($$"""[5,{"cmd":600,"cs":[{{string.Join(',', Codes(Dragon))}}],"lpi":["1001","1002"]}]""", Json(zero.Frame));
         Assert.Equal($$"""[5,{"cmd":600,"cs":[{{string.Join(',', Codes(Plain))}}],"lpi":["1001","1002"]}]""", Json(one.Frame));
@@ -103,6 +109,16 @@ public sealed class MauBinhGameTests
         Assert.Equal(TimeSpan.FromSeconds(63), clock.After);
         Assert.Null(begun.Finished);
         Assert.IsType<RoundStep.Unchanged>(begun.Next.Begin());
+    }
+
+    [Fact]
+    public void The_tables_snapshot_is_gS_1_while_waiting_its_countdown_the_frames_and_gS_4_while_a_round_is_on()
+    {
+        var waiting = Table() with { Phase = TablePhase.Waiting, CountdownMilliseconds = 4_200 };
+        var json = FrameAssert.Json(Game.Snapshot(waiting));
+        Assert.StartsWith("""[5,{"cmd":202,"b":1000,"gS":1,"rmT":4200,""", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"cs\"", json, StringComparison.Ordinal);
+        Assert.StartsWith("""[5,{"cmd":202,"b":1000,"gS":4,"rmT":0,""", FrameAssert.Json(Game.Snapshot(Table())), StringComparison.Ordinal);
     }
 
     [Fact]

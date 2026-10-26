@@ -22,6 +22,12 @@ internal sealed record DealFrame(int OwnSeat, SeatArranging Own, ImmutableArray<
     public override JsonArray ToWire() => MauBinhFrames.Deal([.. Own.Hand.Select(card => card.Code)], Dealt);
 }
 
+/// <summary>600 with no card, to every seat that is not of the deal: the round is on, and who is in it.</summary>
+internal sealed record WatchedDealFrame(ImmutableArray<long> Dealt) : TableFrame
+{
+    public override JsonArray ToWire() => MauBinhFrames.Deal([], Dealt);
+}
+
 /// <summary>603 to everybody: a player is done arranging, or arranging again. No card, no code.</summary>
 internal sealed record ArrangedFrame(long PlayerId, bool Done) : TableFrame
 {

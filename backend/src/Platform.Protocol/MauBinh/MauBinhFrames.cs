@@ -24,9 +24,6 @@ public static class MauBinhFrames
     private const int MaximumPlayers = 4;
     private const int Rows = 3;
 
-    /// <summary><c>gS</c> of a table whose round is arranged [this server's own value, HOP-DONG §2.1].</summary>
-    private const long Arranging = 4;
-
     /// <summary>
     /// 600, the deal, to ONE receiver (BM:133-135, BV:516-691): <c>cs</c> its thirteen cards in wire order — or none, for
     /// a seat not dealt in, which then watches — and <c>lpi</c> everybody dealt in. Never sent to a client still showing
@@ -279,7 +276,7 @@ public static class MauBinhFrames
             throw new ArgumentException("The player a snapshot is for sits at the table.", nameof(resume));
         }
 
-        payload["gS"] = Int(Arranging);
+        payload["gS"] = Int(MauBinhWire.TableArranging);
         payload["rmT"] = Int(resume.MillisecondsLeft);
         payload["re"] = JsonValue.Create(true);
         return frame;

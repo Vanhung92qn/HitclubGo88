@@ -1,6 +1,8 @@
 using System.Collections.Frozen;
+using System.Text.Json.Nodes;
 using Platform.GameHost.Tables;
 using Platform.Protocol.MauBinh;
+using Platform.Protocol.Tables;
 using MauBinhRules = Games.MauBinh;
 
 namespace Platform.GameHost.Games.MauBinh;
@@ -11,9 +13,9 @@ namespace Platform.GameHost.Games.MauBinh;
 /// <c>Games.MauBinh</c>'s. One instance serves every table: it holds nothing.
 /// </summary>
 /// <remarks>
-/// Not registered with the host yet: it waits for the table frame's start of the BaseBettingGame family (the lead's
-/// p6-framework package — 204, cmd 5 as "ready" from every seat, 698, 607), without which the owner's cmd 5 would start
-/// a round the client calls "ready". <see cref="TableRules.Start"/> says <see cref="StartPolicy.OwnerStarts"/> until then.
+/// The table frame starts its rounds the BaseBettingGame way (<see cref="StartPolicy.ReadyThenCountdown"/>, the p6-framework
+/// package): it invites (204), takes "ready" (5) from every seat, counts down with this game's 607 and deals the ready
+/// seats, or at once on the owner's 698 — a command of the frame, not of this game.
 /// </remarks>
 internal sealed class MauBinhGame : ITableGame
 {
@@ -32,10 +34,11 @@ internal sealed class MauBinhGame : ITableGame
         [.. TableSizes],
         [.. Stakes],
         MauBinhRules.Settlement.MinimumPlayers,
-        StartPolicy.OwnerStarts,
+        new StartPolicy.ReadyThenCountdown(MauBinhWire.Countdown, MauBinhClock.Countdown),
         RulesVersion,
         MauBinhRules.Settlement.DefaultRakeBasisPoints,
-        MauBinhClock.ResultDisplay);
+        MauBinhClock.ResultDisplay,
+        TableListing.EveryStake);
 
     /// <summary>603 done, 604 arranging again, 605 Báo Binh, 606 a card moved (AloneBinhMessageCode.ts:16-22).</summary>
     public IReadOnlySet<long> RoomCommands { get; } = FrozenSet.Create(MauBinhWire.Arranged, MauBinhWire.Rearrange, MauBinhWire.Declare, MauBinhWire.Update);
@@ -52,6 +55,17 @@ internal sealed class MauBinhGame : ITableGame
     {
         ArgumentNullException.ThrowIfNull(request);
         return "{}";
+    }
+
+    /// <summary>
+    /// The table's 202 between rounds and to a viewer during one (HOP-DONG-MAU-BINH §2): <c>gS</c> 1 at a waiting table —
+    /// <c>rmT</c> the countdown the frame runs —, 4 while a round is on: the client reads 4 and 5 as "a round is on" and
+    /// Tiến Lên's 3 as "waiting" (BM:66). No card: a seat of the round comes back through <see cref="MauBinhRound.ViewOf"/>.
+    /// </summary>
+    public JsonArray Snapshot(TableSnapshot table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return TableFrames.Snapshot(table, table.Phase == TablePhase.Playing ? MauBinhWire.TableArranging : MauBinhWire.TableWaiting, extras: null);
     }
 
     /// <summary>Shuffles and deals, every choice drawn from the frame's source (51 draws; an answer outside its bound deals nothing).</summary>

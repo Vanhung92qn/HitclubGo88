@@ -9,6 +9,9 @@ namespace Platform.GameHost.Games.MauBinh;
 /// </summary>
 internal static class MauBinhClock
 {
+    /// <summary>The countdown before a deal (607 <c>T</c>): 7 s, as Go88's wire measured it (HOP-DONG-MAU-BINH §4).</summary>
+    public static readonly TimeSpan Countdown = TimeSpan.FromSeconds(7);
+
     /// <summary>The arranging clock the client draws: a literal 60 s, taken from no frame (AloneBinhFullScreenGameView.ts:690).</summary>
     public static readonly TimeSpan ArrangeBar = TimeSpan.FromMilliseconds(MauBinhWire.ArrangeMilliseconds);
 

@@ -38,6 +38,15 @@ public static class MauBinhWire
     /// <summary>The <c>c</c> of the <c>cmd 1</c> the client reads as "Báo Binh không thành công!" (AloneBinhMessageManager.ts:144).</summary>
     public const long DeclareRefusedCode = 600;
 
+    /// <summary><c>gS</c> of a waiting table, a countdown running or not [this server's own value, HOP-DONG §2.1].</summary>
+    public const long TableWaiting = 1;
+
+    /// <summary>
+    /// <c>gS</c> of a table whose round is arranged: the client reads 4 and 5 as "a round is on" (AloneBinhMessageManager.ts:66),
+    /// and Tiến Lên's 3 as "waiting" — a resume told 3 leaves the client waiting (probe B3, mutation gs3-while-arranging).
+    /// </summary>
+    public const long TableArranging = 4;
+
     public const int HandSize = 13;
 
     /// <summary>Cards are codes 0 to 51 (MauBinh_CardLib.ts:46-52): <c>(face − 1) × 4 + suit</c>.</summary>

@@ -75,8 +75,12 @@ internal sealed class MauBinhRound : ITableRound
         var next = With(_round, begun: true, clock: _clock + 1);
         var dealt = _seats.Select(seat => seat.PlayerId).ToImmutableArray();
 
-        // To each seat its own hand, from its own standing in the round: nobody is told another's.
-        var tell = _seats.Select(seat => (Narration)new Narration.Private(new DealFrame(seat.Seat, _round.SeatOf(seat.Seat), dealt))).ToImmutableArray();
+        // To each seat its own hand, from its own standing in the round: nobody is told another's. To every seat that only
+        // watches, the same 600 with no card: without it the client stays "waiting" and draws no card of the round
+        // (BV:555-576, 698-719) — and the frame sends those seats nothing of its own at the deal.
+        var tell = _seats.Select(seat => (Narration)new Narration.Private(new DealFrame(seat.Seat, _round.SeatOf(seat.Seat), dealt)))
+            .Append(new Narration.Undealt(new WatchedDealFrame(dealt)))
+            .ToImmutableArray();
         return new RoundStep.Moved(next, tell, new ClockRequest.For(null, MauBinhClock.Arrange, new ClockToken(next._clock)), MachineMoveFor: null, Finished: null);
     }
 
