@@ -1,6 +1,8 @@
 using System.Collections.Frozen;
+using System.Text.Json.Nodes;
 using Games.TienLen;
 using Platform.GameHost.Tables;
+using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
 using TienLenRules = Games.TienLen;
 
@@ -76,6 +78,9 @@ internal sealed class TienLenGame : ITableGame
         var deal = TienLenRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random));
         return TienLenRound.Dealt(request, deal, IsOpening(request), Rules.RakeBasisPoints);
     }
+
+    /// <summary>Tiến Lên's table snapshot is the plain one: no field of its own beyond what a resuming seat's frame adds.</summary>
+    public JsonArray Snapshot(TableSnapshot table) => TableFrames.Snapshot(table);
 
     /// <summary>The table's first round: the frame hands a game no memory before it has dealt once.</summary>
     private static bool IsOpening(DealRequest request)

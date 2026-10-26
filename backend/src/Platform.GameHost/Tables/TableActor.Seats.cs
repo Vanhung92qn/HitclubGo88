@@ -406,7 +406,7 @@ internal sealed partial class TableActor
 
     private void TellPlain(Seat seat, TablePhase phase, bool answersJoin, TimeSpan quiet)
     {
-        var snapshot = TableFrames.Snapshot(Plain(phase));
+        var snapshot = _game.Snapshot(Plain(phase));
         if (answersJoin)
         {
             _audience.TellSnapshot(seat.Place, snapshot, quiet);

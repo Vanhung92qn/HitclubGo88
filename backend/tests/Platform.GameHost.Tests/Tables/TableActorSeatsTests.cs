@@ -46,6 +46,24 @@ public sealed class TableActorSeatsTests
     }
 
     [Fact]
+    public async Task A_game_renders_its_table_snapshot_with_its_own_state_number_and_fields()
+    {
+        // Sâm's tfbs, Mậu Binh's gS: the game builds the table 202 (ITableGame.Snapshot) with its own gS and extra fields.
+        var faced = new LowCardPays(new ToyFaults
+        {
+            SnapshotAs = table => TableFrames.Snapshot(table, gameState: 7, extras: new JsonObject { ["tfbs"] = 10_000 }),
+        });
+        await using var world = await TableWorld.CreateAsync(faced, stake: 100, seats: 2);
+        await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+
+        var snapshot = guest.Watch.Of(TableWire.Snapshot)[^1];
+        Assert.Equal(7L, (long)snapshot["gS"]!);
+        Assert.Equal(10_000L, (long)snapshot["tfbs"]!);
+        Assert.Equal(100L, (long)snapshot["b"]!);
+    }
+
+    [Fact]
     public async Task At_a_table_of_two_the_owner_reads_nobody_is_ready_once_the_ready_seat_has_no_socket_and_the_seat_comes_back_not_ready()
     {
         await using var world = await TableWorld.CreateAsync(new LowCardPays(), stake: 100, seats: 2);

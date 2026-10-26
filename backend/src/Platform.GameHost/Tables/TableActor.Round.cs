@@ -601,7 +601,7 @@ internal sealed partial class TableActor
     {
         foreach (var seat in Seated().Where(seat => !seat.Dealt && IsBound(seat)).ToList())
         {
-            _audience.Tell(seat.Place, TableFrames.Snapshot(Plain(phase)));
+            _audience.Tell(seat.Place, _game.Snapshot(Plain(phase)));
             if (phase == TablePhase.Waiting)
             {
                 ReplayReady(seat);

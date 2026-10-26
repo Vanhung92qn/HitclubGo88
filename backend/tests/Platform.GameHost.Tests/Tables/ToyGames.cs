@@ -61,6 +61,9 @@ internal sealed class ToyFaults
     /// </summary>
     public Func<TableRules, TableRules>? RulesAs { get; set; }
 
+    /// <summary>The 202 the game builds for the table, in place of the plain one, when this is set: for a game with its own fields or gS.</summary>
+    public Func<TableSnapshot, JsonArray>? SnapshotAs { get; set; }
+
     /// <summary>Every move the turn game took, in order: the seat, its points, and whether the machine made it.</summary>
     public List<(int Seat, int Points, bool Machine)> Taken { get; } = [];
 
@@ -110,6 +113,8 @@ internal sealed class LowCardPays(ToyFaults? faults = null) : ITableGame
     public IReadOnlySet<long> RoomCommands { get; } = FrozenSet.Create(Show);
 
     public long HoldFor(long stake, int dealt) => Faults.HoldFor?.Invoke(stake, dealt) ?? stake * (dealt - 1);
+
+    public JsonArray Snapshot(TableSnapshot table) => Faults.SnapshotAs?.Invoke(table) ?? TableFrames.Snapshot(table);
 
     public string ParametersOf(DealRequest request)
     {
@@ -248,6 +253,8 @@ internal sealed class TakeTurns(ToyFaults? faults = null) : ITableGame
     public IReadOnlySet<long> RoomCommands { get; } = FrozenSet.Create(Take);
 
     public long HoldFor(long stake, int dealt) => Faults.HoldFor?.Invoke(stake, dealt) ?? stake * 3;
+
+    public JsonArray Snapshot(TableSnapshot table) => Faults.SnapshotAs?.Invoke(table) ?? TableFrames.Snapshot(table);
 
     public string ParametersOf(DealRequest request) => """{"turns":2}""";
 

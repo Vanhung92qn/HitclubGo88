@@ -80,6 +80,19 @@ public static class TableFrames
     public static JsonArray Snapshot(TableSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        return Snapshot(snapshot, (long)snapshot.Phase, extras: null);
+    }
+
+    /// <summary>
+    /// 202 for a game that names its own table state (<c>gS</c>) and adds its own fields (docs/THIET-KE-P6.md §5.10):
+    /// the frame's plain data, <paramref name="gameState"/> as <c>gS</c> in place of the coarse phase's number, and
+    /// <paramref name="extras"/> merged in after the standard fields (a game's key overwrites a standard one — Mậu Binh's
+    /// <c>rmT</c> by phase; Sâm's <c>tfbs</c>). <see cref="TableSnapshot.Phase"/> still says whether a round is on; this is
+    /// only the wire number. Pure.
+    /// </summary>
+    public static JsonArray Snapshot(TableSnapshot snapshot, long gameState, JsonObject? extras)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
         if (!Enum.IsDefined(snapshot.Phase))
         {
             throw new ArgumentOutOfRangeException(nameof(snapshot), snapshot.Phase, "gS is 1 (waiting) or 3 (playing).");
@@ -103,18 +116,27 @@ public static class TableFrames
             players.Add(Seat(player));
         }
 
-        return Extension(new JsonObject
+        var body = new JsonObject
         {
             ["cmd"] = Int(TableWire.Snapshot),
             ["b"] = Int(snapshot.Stake),
-            ["gS"] = Int((long)snapshot.Phase),
+            ["gS"] = Int(gameState),
             ["rmT"] = Int(0),
             ["aid"] = Int(TableWire.Asset),
             ["Mu"] = Int(snapshot.Seats),
             ["hpwd"] = false,
             ["tfeg"] = Int(snapshot.ResultMilliseconds),
             ["ps"] = players,
-        });
+        };
+        if (extras is not null)
+        {
+            foreach (var field in extras)
+            {
+                body[field.Key] = field.Value?.DeepClone();
+            }
+        }
+
+        return Extension(body);
     }
 
     /// <summary>

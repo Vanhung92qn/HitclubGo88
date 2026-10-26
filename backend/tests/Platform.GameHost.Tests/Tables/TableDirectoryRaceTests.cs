@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Tables;
+using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.Tests.Tables;
 
@@ -89,6 +91,8 @@ public sealed class TableDirectoryRaceTests
         public string ParametersOf(DealRequest request) => _game.ParametersOf(request);
 
         public ITableRound Deal(DealRequest request, IRandomSource random) => _game.Deal(request, random);
+
+        public JsonArray Snapshot(TableSnapshot table) => _game.Snapshot(table);
     }
 
     private sealed class Host : IDisposable

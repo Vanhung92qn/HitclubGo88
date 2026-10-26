@@ -14,6 +14,7 @@ internal interface ITableGame
     long HoldFor(long stake, int dealt);
     string ParametersOf(DealRequest request);
     ITableRound Deal(DealRequest request, IRandomSource random);
+    JsonArray Snapshot(TableSnapshot table);
 }
 internal sealed record TableRules(
     ImmutableArray<int> TableSizes,

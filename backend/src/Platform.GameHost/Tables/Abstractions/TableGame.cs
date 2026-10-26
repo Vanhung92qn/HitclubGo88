@@ -50,6 +50,15 @@ internal interface ITableGame
     /// choice of the round comes from <paramref name="random"/> and from nowhere else.
     /// </summary>
     ITableRound Deal(DealRequest request, IRandomSource random);
+
+    /// <summary>
+    /// The table's snapshot (202) the frame sends to a seat between rounds and to a viewer during one: built from the
+    /// plain data the frame owns (<paramref name="table"/>) and the game's own fields and state number (<c>gS</c>). The
+    /// per-seat snapshot of a round in progress is <see cref="ITableRound.ViewOf"/>; this is the table-wide one and
+    /// carries no card. Tiến Lên returns <c>TableFrames.Snapshot(table)</c> unchanged (Sâm adds <c>tfbs</c>, Mậu Binh its
+    /// own <c>gS</c> and fields). Pure.
+    /// </summary>
+    JsonArray Snapshot(TableSnapshot table);
 }
 
 /// <summary>What a game states about its tables. Data: the frame reads it, the lobby lists from it.</summary>
