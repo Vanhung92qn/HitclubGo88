@@ -95,7 +95,10 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   hai bên cùng thêm dòng (thuật ngữ `CLAUDE.md`, mục nhật ký, mảng thứ tự migration). Sửa theo mối nối đóng băng sửa đổi 3:
   `TableRules` thêm `TableListing.PoolsWithPlayers` (client Sâm tự vẽ 15 ô, cộng người từ dòng có người — TableListView.ts:414-441),
   `new StartPolicy.OwnerStarts()`, `SamLocGame.Snapshot` = `SamLocFrames.Snapshot` (nay dùng `TableFrames.Snapshot(table, gS, extras)`
-  của lead, byte như cũ). Không dùng `Narration.Undealt` (người xem Sâm nhận `202` trơn như Tiến Lên).
+  của lead, byte như cũ). Không dùng `Narration.Undealt` (người xem Sâm nhận `202` trơn như Tiến Lên). Rồi rebase tiếp lên
+  `p6-framework-2` (f007850: ví bàn, sảnh K4, đối soát R1–R4): mối nối chỉ thêm (`TableRules.BuyIn` mặc định null ⇒ Sâm giữ tiền theo
+  ván như cũ), không sửa mã Sâm; `SamLoc` đứng sau `CardTableStackValidate` trong 4 mảng của `LiveMigrationTests`. Kiểm lại: kiến trúc
+  36/36, luật 155, game host 553/553 (có DB), migration / schema / công tắc 70/70, khung / sảnh 44/44.
 - **Tệp chính**: `Platform.GameHost/Games/SamLoc/` — `SamLocGame` (gid 2, bàn 2/5 ghế, 15 mức cược, phế 2%, tiền giữ 45–90 lá,
   bộ nhớ = người thắng ván trước), `SamLocRound` (ván như giá trị; hai đồng hồ hỏi; máy đánh hộ; quyết toán), `SamLocFrameTypes`
   (`DealFrame`, `ResumeFrame` là khung riêng một ghế; `DeclinedFrame`, `OpenedFrame`, `PlayedFrame`, `PassedFrame`, `ResultFrame` là
