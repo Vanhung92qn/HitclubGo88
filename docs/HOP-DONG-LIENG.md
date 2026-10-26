@@ -124,7 +124,7 @@ khác, các mục sau nói đủ.
 | `cb` | tổng cược của ghế trong ván đang chơi, gồm tiền sàn (`VIEWING`, LMM:114) |
 | `pS` | 0 chưa gì · 1 Úp · 2 Theo · 3 Xem · 4 Tố · 5 Tất tay (PMC:30-37) · **6 = đang tới lượt** (đồng hồ bật khi `pS > 5`, PPV:155) [L6] |
 | `pi` | ghế **được chia** ván đang chơi; ở `VIEWING` ghế không `pi` là "chờ ván sau" (LMM:113) |
-| `rM`, `As` | ví thật — client **gắn `rM` vào `As`** (LMM:112) rồi đọc `As.rM` (PPV:153): 🔴 `As` phải là **object**, thiếu `As` là mất `rM` (§9.2) |
+| `rM`, `As` | ví chính + chip trên bàn (§9.2) — client **gắn `rM` vào `As`** (LMM:112) rồi đọc `As.rM` (PPV:153): 🔴 `As` phải là **object**, thiếu `As` là mất `rM` (§9.2) |
 | `cs` | 3 mã bài — **chỉ ở dòng của chính người nhận**, chỉ khi `re 1` (LMM:119-121) [L6] |
 | `fc` | các lá ghế đó đã lật cho cả bàn (LMM:122-127) [L6] |
 
@@ -146,8 +146,8 @@ khác, các mục sau nói đủ.
 - **`708`** `{T}` ms ⇒ đếm ngược bàn `T/1000` s; chủ bàn thấy BẮT ĐẦU; bàn ≤ 1 người ⇒ không đếm (BBG:677-689) [L2].
 - **`698`** C→S `{cmd:698}`: chủ bàn bấm BẮT ĐẦU (BBG:1943-1959; `_autoReady` bật cho mọi game trừ Phỏm, BBG:272) [L2]. Có người
   chưa sẵn sàng ⇒ client hỏi "Có người chưa sẵn sàng. Bạn có muốn chơi trước không?" rồi vẫn gửi `698`.
-- [CHƯA BIẾT — gói khung] Hết đếm ngược `708` mà chủ bàn chưa bấm: server tự chia? Đề xuất **có** (đúng nghĩa "đếm ngược do
-  server phát"; `THIET-KE-LIENG.md` §4).
+- Hết đếm ngược `708` mà chủ bàn chưa bấm (lead chốt 2026-10-26, StartPolicy #2 của gói khung, dùng chung Mậu Binh): **đủ người ⇒
+  server tự chia** (`700`); **không đủ ⇒ huỷ lượt bắt đầu**, gửi `202` chờ (`gS` khác 4 ⇒ client về `WAITING`, LMM:90, 130).
 
 ## 6. `699` — mua chip / nạp thêm
 
@@ -156,7 +156,8 @@ khác, các mục sau nói đủ.
   `showIngame`, tự đóng sau `tfeg` s) [L5]; nút "Rút tiền" — thật ra là **nạp thêm** (BBG:2011-2016).
 - **S→C** `{cmd:699, uid, m}` — `m` = **chip của ghế sau lần mua** (số tuyệt đối: `_money = m`, BBG:742-747) [L1, L5]; gửi cả bàn.
 - 🔴 **Không có lệnh rút chip về ví.** Chip về ví khi rời bàn — server tự làm (`THIET-KE-LIENG.md` §5).
-- [ĐỊNH NGHĨA, chờ lead duyệt — `THIET-KE-LIENG.md` §5] `m` của C→S là số chip **mua thêm** (cộng vào), chip sau lần mua ≤ `MMBI`.
+- [ĐỊNH NGHĨA, lead chốt 2026-10-26 — `THIET-KE-LIENG.md` §5, §7 Q3] `m` của C→S là số chip **mua thêm** (cộng vào). Chip sau lần
+  mua vượt `MMBI` ⇒ **từ chối cả lệnh** bằng `[5,{cmd:1, mgs}]`, không cắt ngầm số tiền đã chọn; chip của ghế giữ nguyên.
 - Popup chặn "không đủ tiền" bằng `userInfo.gold` (BRV:114, 121): `310`/`100` đặt nó = ví (LMM:73-83); `702` đặt nó = `rM` (§9.2).
 
 ## 7. Ván
@@ -210,7 +211,7 @@ khác, các mục sau nói đủ.
 - `fP`: **nước cuối VÀ dòng kết quả** của ghế đó — `{uid, pS, cb, m, mX, rM, rh, cs}`. Không `fP` khi ván xong mà không ai hành
   động (client bỏ qua dòng rỗng, BBG:1104).
 - 🔴 Ghế của `fP` **không lặp** trong `ps` (client xử `ps + [fP]`, LMM:173).
-- Một dòng: `m` = chip sau quyết toán; `rM` = ví thật (người nhận: `userInfo.gold = rM`); `mX` = lãi/lỗ của ván — `mX > 0` ⇒
+- Một dòng: `m` = chip sau quyết toán; `rM` = ví chính + chip sau quyết toán (người nhận: `userInfo.gold = rM`); `mX` = lãi/lỗ của ván — `mX > 0` ⇒
   hoạt cảnh thắng [L5]; `rh` 0–12 ⇒ nhãn `rankToText` (LFS:134-138: "n Điểm", "Bộ Đội", "Liêng", "Sáp") [L5]; `cs` ⇒ lật bài
   ghế đó [L5]. Thiếu `rh` ⇒ không nhãn; thiếu `cs` ⇒ không lật — không lỗi (BBG:1124, 1183).
 - `pots[{id, m, uid}]` ⇒ chip nồi bay về `uid` (BBG:1454-1717; LFS:140-198) [L5].
@@ -239,19 +240,20 @@ không bao giờ thành công khai (`Games.Lieng.RoundOutcome.Shown`, có đột
 | `mb` | mức cược cao nhất của ván | `202`, `701` |
 | `mX` | lãi (+) / lỗ (−) của ván | `702` |
 | `pots[].m` | tiền một nồi; `uid` người lấy | `202`, `701?`, `702` |
-| `rM` | ví thật | `202` / `200` (qua `As`), `702` |
+| `rM` | ví chính + chip trên bàn (§9.2) | `202` / `200` (qua `As`), `702` |
 | `mMBI`, `MMBI` | mua chip ít / nhiều nhất | `202`, `300`, `315`, `ri` |
 
 Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` §3.13). Client **không tính** tiền: mọi con số đọc từ server — trừ tiền sàn lúc chia
 (§7.1).
 
-### 9.2 [CHƯA BIẾT → đề xuất] `rM` là gì
+### 9.2 `rM` là gì — lead chốt 2026-10-26: **ví chính + chip trên bàn** (phương án b dưới đây)
 
 - Client đọc `rM` ở PPV:153 (`202`/`200` qua `As`) và BBG:1120-1121 (`702`; người nhận: `userInfo.gold = rM`). Client **dùng** nó:
   BBG:917 ẩn TỐ khi `rM == 0` [L6]; qua `userInfo.gold` — popup nạp thêm hiện ví và chặn "không đủ tiền" (BRV:103, 121).
 - (a) `rM` = **ví chính**: đúng cho popup; nhưng ai mang **hết** ví lên bàn (ví 0) **mất nút TỐ** dù còn chip [L6].
 - (b) `rM` = **ví + chip trên bàn**: TỐ luôn đúng; popup nạp thêm hiện dư tới `310` kế tiếp (server từ chối mua quá ví).
-- Đề xuất **(b)** — nút TỐ là luật chơi, popup chỉ là hiển thị. Chủ dự án / lead chốt (`THIET-KE-LIENG.md` §7).
+- Chốt **(b)** — nút TỐ là luật chơi, popup chỉ là hiển thị (`THIET-KE-LIENG.md` §7 Q1). `rM` gửi ở `202`/`200` (trong `As`) và
+  `702`, đọc trong giao dịch (quy tắc 12).
 
 ## 10. Thời gian
 
@@ -260,9 +262,9 @@ Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` §3.13). Client **không
 | Lượt | 20 s, cứng | client (BBG:889) | [L4] |
 | Hoạt cảnh chia | ~1,4 s | client | [L3: 1,37 s] |
 | Nặn bài | 8 s sau hoạt cảnh | client (LFS:434); server mở cược bằng `701` | [L3] |
-| Pha kết quả | `tfeg` ms (đề xuất 7.000) | server báo, client chờ | [L5] |
-| Đếm ngược tới ván | `708.T` ms | server | [L2] |
-| Popup đặt phòng | `315.tfb` ms | server báo, client đóng | |
+| Pha kết quả | `tfeg` = **7.000 ms** (lead chốt) | server báo, client chờ | [L5] |
+| Đếm ngược tới ván | `708.T` = **15.000 ms** (lead chốt) | server | [L2] |
+| Popup đặt phòng | `315.tfb` = **15.000 ms** (lead chốt) | server báo, client đóng | |
 | Popup nạp thêm | `tfeg` s | client | [L5] |
 
 ## 11. Chat, báo quây, lỗi
@@ -314,5 +316,8 @@ theo client (L1).
 | L5 | `702`: chip, `rM`, nhãn `rh`, bài, hoạt cảnh thắng, nồi; `tfeg`; popup nạp thêm + `699` | 11 |
 | L6 | rớt mạng ⇒ tự nối lại, `lr` ⇒ JoinRoom; `202 re 1` dựng bài, lượt (`pS 6`, `rmT`), `fc`; `rM 0` ẩn TỐ | 9 |
 
-**Còn chưa biết** (chờ quyết, `THIET-KE-LIENG.md` §7): ai chia khi hết `708`; nghĩa `rM` (§9.2); câu chữ từ chối của từng lệnh;
-giá trị `tfeg`, `tfb`, `708.T`; `701` có mang `pots` giữa ván hay không (đề xuất: không — một vòng cược, nồi chỉ ở `702`).
+**Đã chốt** (lead 2026-10-26, `THIET-KE-LIENG.md` §7): hết `708` — đủ người tự chia, không đủ huỷ và `202` chờ (§5); `rM` = ví +
+chip (§9.2); nạp vượt `MMBI` ⇒ từ chối (§6); `tfeg` 7 s, `tfb` 15 s, `708.T` 15 s (§10); lệnh trùng / sai lượt do khung xếp thứ tự
+và từ chối (luật giả định lệnh tới đúng thứ tự); `701` không mang `pots` giữa ván.
+
+**Còn chưa biết:** câu chữ từ chối của từng lệnh (soạn khi cắm khung, chủ dự án duyệt chữ như Tiến Lên).

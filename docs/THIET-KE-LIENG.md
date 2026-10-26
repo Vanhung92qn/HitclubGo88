@@ -1,8 +1,8 @@
 # Thiết kế — Liêng (gid 5)
 
 Ngày: 2026-10-26 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server của Liêng: luật đã chốt và đã viết (`Games.Lieng`), cách cắm vào khung
-bàn bài, và **đề xuất đường tiền ví bàn (buy-in) gửi lead** để gộp vào thiết kế gói khung `p6-framework` — chờ **duyệt lần 2**
-trước khi lead viết mã tiền. Hợp đồng dây: `HOP-DONG-LIENG.md`. Khung nền: `THIET-KE-P6.md`.
+bàn bài, và **đề xuất đường tiền ví bàn (buy-in) gửi lead** — lead nhận ngày 2026-10-26 và dựng ví bàn + StartPolicy #2 trong gói
+khung `p6-framework` theo §5 và các chốt ở §7. Hợp đồng dây: `HOP-DONG-LIENG.md`. Khung nền: `THIET-KE-P6.md`.
 
 **Mục lục.** 1 Phạm vi và trạng thái · 2 Sự thật nền · 3 Luật đã chốt · 4 Cắm vào khung · 5 Đường tiền ví bàn (đề xuất cho lead)
 · 6 Kiểm chứng · 7 Câu hỏi còn mở · 8 Lộ trình.
@@ -16,7 +16,7 @@ trước khi lead viết mã tiền. Hợp đồng dây: `HOP-DONG-LIENG.md`. Kh
 | Luật thuần `Games.Lieng` (chấm, so, máy cược, nồi phụ, quyết toán, máy đánh hộ, bản chép ván) | làn `game/lieng` | ✅ xong, 65 test (100.000 ván), đột biến 15/15 |
 | Máy đối chứng nhãn bài với client (`tools/lieng-diff`) | làn `game/lieng` | ✅ 22.100 bộ, 0 lệch |
 | Hợp đồng dây `HOP-DONG-LIENG.md` + 6 probe client thật (`e2e/probes-lieng`) | làn `game/lieng` | ✅ L1–L6, hai bộ mã |
-| **Ví bàn buy-in** + **cách bắt đầu `204/708/698`** (mối nối, kho, khôi phục, đối soát, migration) | **lead**, gói `p6-framework` (Liêng và Mậu Binh dùng chung) | ⏳ chờ — §5 là đề xuất |
+| **Ví bàn buy-in** + **cách bắt đầu `204/708/698`** (mối nối, kho, khôi phục, đối soát, migration) | **lead**, gói `p6-framework` (Liêng và Mậu Binh dùng chung) | ⏳ lead đang dựng theo §5 + §7 |
 | Cắm Liêng vào khung (`Platform.GameHost/Games/Lieng`, `Platform.Protocol/Lieng`, sảnh, migration V060) | làn `game/lieng`, **sau tag `p6-framework`** | ⏳ chờ — §4 là bản vẽ |
 | Bot Liêng; can thiệp admin (bias chia, set kết quả) | — | ngoài bản đầu (B1); được phép (`TINH-NANG-CHO-PHEP.md`), đề xuất sau |
 
@@ -75,13 +75,13 @@ theo gói khung; dưới đây là thứ Liêng cần từ nó và thứ Liêng 
 | Liêng cần khung làm | Liêng tự viết (`Platform.GameHost/Games/Lieng/`, `Platform.Protocol/Lieng/`) |
 |---|---|
 | Sảnh dạng dòng: `300` một dòng một bàn thật, `315/316` đặt phòng (giữ chỗ — `TableActor` đã có `Reservation`), `307/308/313` trả `ri` có `MMBI/mMBI` | khai `Rules`: ghế {5, 9}, 15 mức cược, ít nhất 2 người, phế 200, `tfeg` 7 s, mua chip 10×/100× |
-| `202`/`200` với ô của họ ván cược: `m`, `rM`, `cb`, `pS`, `pi`, `fc`, `mb`, `pots`, `mMBI`, `MMBI` (`HOP-DONG-LIENG.md` §4) | phần riêng ván của `202 re 1` (`cs` của mình, `pS 6`, `cb`, `fc`, `mb`, `pots`) từ `RoundView` |
-| `204` mời, `5`, `708 {T}` đếm ngược, `698` của chủ bàn, hết đếm ngược tự chia | — |
+| `202`/`200` với ô của họ ván cược: `m`, `rM` (= ví chính + chip, §7 Q1), `cb`, `pS`, `pi`, `fc`, `mb`, `pots`, `mMBI`, `MMBI` (`HOP-DONG-LIENG.md` §4) | phần riêng ván của `202 re 1` (`cs` của mình, `pS 6`, `cb`, `fc`, `mb`, `pots`) từ `RoundView` |
+| StartPolicy #2: `204` mời, `5`, `708 {T}` đếm ngược 15 s, `698` của chủ bàn; hết đếm ngược: đủ người ⇒ tự chia, không đủ ⇒ huỷ và `202` chờ (§7 Q2) | — |
 | `699` mua chip / nạp thêm giữa hai ván (§5 T1), trả `699 {uid, m}` sau `COMMIT` | — |
 | Giữ ghế rời giữa ván ⇒ `[4,true,0,0,3,""]`; trả chip khi ghế kết thúc (§5 T3) | `MayLeave(ghế)` = false khi ghế được chia |
 | Đồng hồ: một đồng hồ cho cả bàn hoặc cho một ghế (`ClockRequest`) | **nặn bài**: đồng hồ cả bàn ≈ 1,4 s hoạt cảnh + 8 s + biên (đo L3) ⇒ `OpenBetting` ⇒ `701` không `fP`; **lượt**: 20 s + biên cho ghế tới lượt ⇒ hết giờ `TimeoutMove` (nước máy) |
 | Lệnh của ván định tuyến theo bàn → game | `RoomCommands = {704, 705, 706, 709, 710}`; đọc thân lệnh bằng hàm toàn phần (`b` số nguyên an toàn, `cs` mảng 1–2 mã 0…51; còn lại là từ chối) |
-| Kể chuyện ba loại lời | `700` **riêng từng ghế** (bài từ `RoundView`; ghế không được chia `cs []`), `701` / `709` công khai, `702` sau quyết toán (`m` = chip sau, `rM` theo §7 Q1, `cs`/`rh` chỉ ghế trong `RoundOutcome.Shown`) |
+| Kể chuyện ba loại lời | `700` **riêng từng ghế** (bài từ `RoundView`; ghế không được chia `cs []`), `701` / `709` công khai, `702` sau quyết toán (`m` = chip sau, `rM` = ví chính + chip sau, `cs`/`rh` chỉ ghế trong `RoundOutcome.Shown`) |
 | Bộ nhớ bàn (`Memory`) | ghế thắng nồi chính ván trước (L4) |
 | Biên bản ván | `LiengRoundTranscript` định dạng 1 |
 
@@ -89,7 +89,7 @@ theo gói khung; dưới đây là thứ Liêng cần từ nó và thứ Liêng 
 không bao giờ vào khung gửi cho ai chưa được xem; bộ soi bất-can-thiệp của P6 (đổi lá người khác ⇒ khung tới X giống từng byte) áp
 cho Liêng như Tiến Lên.
 
-## 5. Đường tiền ví bàn — ĐỀ XUẤT CHO LEAD (gói `p6-framework`; duyệt lần 2 trước khi viết mã tiền)
+## 5. Đường tiền ví bàn — ĐỀ XUẤT CHO LEAD (gói `p6-framework`; lead nhận 2026-10-26)
 
 **Ý chính (phương án A, chủ dự án chọn 2026-10-26):** chip là tiền thật nằm trong **ví bàn** của người chơi
 (`player_table_stack`, loại 3 — đã có từ P1, không âm, mỗi người một ví cho mọi bàn); nó vào ví bàn khi mua, ở đó qua nhiều ván,
@@ -100,7 +100,7 @@ chip lúc chia; kết ván là MỘT giao dịch giữa các ví bàn. Một tà
 
 | Bước | Khi | Tiền | Khoá chống trùng | Điều kiện — đọc **trong** giao dịch, dưới khoá dòng tài khoản (quy tắc 11, 18) |
 |---|---|---|---|---|
-| **T1 Mua chip / nạp thêm** | `699 {m}` giữa hai ván (lúc vào bàn hoặc sau ván) | ví chính → ví bàn: `a` | `buyin:<seatRowId>:<n>` — `n` là bộ đếm lần mua **của dòng ghế trong DB**, tăng bằng `UPDATE … WHERE buyins = n` cùng giao dịch | dòng ghế mở, của đúng người; **không có ván sống (status 1) hay ván còn ngờ có ghế này**; `a ≥ 1`; chip sau ≤ `MMBI` (Q3); ví chính ≥ `a` (`CHECK`) |
+| **T1 Mua chip / nạp thêm** | `699 {m}` giữa hai ván (lúc vào bàn hoặc sau ván) | ví chính → ví bàn: `a` | `buyin:<seatRowId>:<n>` — `n` là bộ đếm lần mua **của dòng ghế trong DB**, tăng bằng `UPDATE … WHERE buyins = n` cùng giao dịch | dòng ghế mở, của đúng người; **không có ván sống (status 1) hay ván còn ngờ có ghế này**; `a ≥ 1`; chip sau ≤ `MMBI`, vượt thì **từ chối cả lệnh** (§7 Q3); ví chính ≥ `a` (`CHECK`) |
 | **T2 Chia** (không tiền) | khi bàn chia | — | `deal:<roundId>` (khung đã có mã ván từ chuỗi DB) | khoá ví bàn các ghế được chia theo id tăng dần; **đọc số dư ví bàn dưới khoá** và ghi nó thành `chips_at_deal` của dòng ghế-ván; ghế có số dư < tiền sàn ⇒ không được chia; công tắc game mở; ghi dòng ván status 1 — tất cả MỘT giao dịch, `COMMIT` trước khi có lá nào (như "giữ trước, xáo sau" của P6) |
 | **T3 Kết ván** | ván xong | giữa các ví bàn: ròng từng ghế; phế → `house_rake` | `settle:<roundId>` | `UPDATE game.card_round SET status = 2 WHERE id = … AND status = 1` ⇒ đúng 1 dòng; phanh: Σ ròng + phế = 0; ròng ≥ −`chips_at_deal`; 0 ≤ phế ≤ ⌊gốc × tỉ lệ / 10.000⌋; số dư ví bàn mỗi ghế lúc này = `chips_at_deal` (không ai đổi được nó giữa ván — T1/T4 bị chặn); dòng kết quả từng ghế + biên bản ván cùng giao dịch |
 | **T4 Trả chip** | ghế kết thúc: rời giữa hai ván, bị mời ra, bàn đóng, host nghỉ, bộ quét | ví bàn → ví chính: **toàn bộ** số dư đọc dưới khoá (`PostComputedAsync`) | `cashout:<seatRowId>` | không có ván sống / còn ngờ có ghế này (xem T1); số dư 0 ⇒ không giao dịch tiền, chỉ đóng dòng ghế |
@@ -164,16 +164,18 @@ phép đối soát phải biết mô hình của bàn (R1). Mậu Binh (giữ-th
 | V5 | Probe L1–L6 chạy với **server thật** thay stub, cả hai bộ mã | — |
 | V6 | E2E ba người: tất tay + nồi phụ; rời bàn ⇒ chip về ví; đối soát 0 lệch, `COUNT` giao dịch đúng số | — |
 
-## 7. Câu hỏi còn mở
+## 7. Câu hỏi đã chốt (lead, 2026-10-26)
 
-| # | Câu hỏi | Đề xuất | Ai |
-|---|---|---|---|
-| Q1 | `rM` là ví chính hay ví + chip? (`HOP-DONG-LIENG.md` §9.2: `rM 0` ẩn TỐ dù còn chip [L6]) | **ví + chip trên bàn** | chủ dự án / lead |
-| Q2 | Hết đếm ngược `708` mà chủ bàn chưa bấm: tự chia? | **có**, chia cho chủ bàn + ghế sẵn sàng | lead (gói khung) |
-| Q3 | Nạp thêm vượt `MMBI`: cắt xuống phần còn chỗ hay từ chối? | **từ chối** kèm câu "Số chip trên bàn tối đa là …" — không đổi số tiền người chơi chọn | chủ dự án |
-| Q4 | `tfeg`, `315.tfb`, `708.T` | 7.000 ms (đủ hoạt cảnh nồi ~5 s), 15.000 ms, 15.000 ms | chủ dự án |
-| Q5 | Chống lệnh trùng khi lượt quay vòng nhanh: client có "theo tất / xem–úp" tự gửi ngay khi tới lượt và không chống bấm đúp; một lệnh đúp tới sau khi lượt đã vòng lại là một nước mới. Hệ cũ chặn bằng khoảng thời gian (`LiengBetting.cs`); `ITableRound.Handle` không có thời điểm | khung cho game biết **thời điểm nhận** lệnh, hoặc một chính sách "khoảng tối thiểu giữa hai lệnh có thứ tự của một ghế" | lead (mối nối) |
-| Q6 | `701` có mang `pots` giữa ván không | **không** (một vòng cược; nồi chỉ ở `702`) | làn Liêng — đã chọn |
+| # | Câu hỏi | Chốt |
+|---|---|---|
+| Q1 | `rM` là ví chính hay ví + chip? (`HOP-DONG-LIENG.md` §9.2: `rM 0` ẩn TỐ dù còn chip [L6]) | **ví chính + chip trên bàn** của người đó |
+| Q2 | Hết đếm ngược `708` mà chủ bàn chưa bấm | **đủ người ⇒ server tự chia**; **không đủ ⇒ huỷ lượt bắt đầu**, gửi `202` chờ (bàn về "chờ phiên mới"). Đây là **StartPolicy #2** của gói khung, dùng chung với Mậu Binh |
+| Q3 | Nạp thêm vượt `MMBI` | **TỪ CHỐI** cả lệnh — không cắt ngầm số tiền người chơi chọn |
+| Q4 | Thời gian | pha kết quả `tfeg` **7.000 ms**; popup đặt phòng `315.tfb` **15.000 ms**; đếm ngược `708.T` **15.000 ms** |
+| Q5 | Chống lệnh trùng khi lượt quay vòng nhanh | **lead xử ở mối nối**: game nhận lệnh `Handle` **theo đúng thứ tự tới**, từ chối sai lượt / trùng; cần thì khung cấp **số nhận lệnh**. Luật cược của Liêng giả định lệnh tới đúng thứ tự — `Games.Lieng.Round` đã vậy (sai lượt ⇒ `NotYourTurn`, không đổi gì) |
+| Q6 | `701` có mang `pots` giữa ván không | **không** (một vòng cược; nồi chỉ ở `702`) — làn Liêng chọn |
+
+Ví bàn (§5) và StartPolicy #2 do lead dựng trong gói `p6-framework` theo các chốt trên.
 
 **HANDOFF: cần lead gộp** — `TienLenPlugInTests` dò **tên trần** `RoundState`/`RoundTranscript` trên mọi tệp ngoài `Games.TienLen`;
 làn Liêng đã đặt tiền tố tên game (`LiengRoundState`, `LiengRoundTranscript`) để không đụng, đề xuất giới hạn phép dò vào không gian
@@ -182,6 +184,8 @@ tên `Games.TienLen` (`NHAT-KY.md` 2026-10-26).
 ## 8. Lộ trình
 
 1. ✅ Luật thuần + máy đối chứng + hợp đồng dây + probe stub (làn này).
-2. ⏳ Lead: gói `p6-framework` (ví bàn §5, cách bắt đầu `204/708/698`) — **duyệt lần 2** §5 trước khi viết mã tiền.
+2. ⏳ Lead: gói `p6-framework` (ví bàn §5, StartPolicy #2 `204/708/698` — §7 Q2).
 3. Sau tag: rebase `game/lieng`, migration **V060** (dòng `game_switch` Liêng đóng sẵn; tham chiếu của bàn Liêng), cắm §4, chạy §6.
+   Test PostgreSQL trên `C:\pg-test` (chuỗi kết nối qua biến môi trường `ConnectionStrings__PlatformTest`, lead cấp — không ghi
+   vào repo); VPS chỉ ở bước cuối, lần lượt từng làn.
 4. Soát đối kháng đường tiền 1–2 vòng; e2e client thật với server thật; chủ dự án mở game bằng `game-switch`.

@@ -214,6 +214,12 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
 - **Phát hiện cần quyết** (`THIET-KE-LIENG.md` §7): `rM = 0` **ẩn nút TỐ** dù ghế còn chip (BBG:917, L6) ⇒ đề xuất `rM` = ví +
   chip; lỗi sẵn của client: sau `202 re 1` đồng hồ lượt tắt sau ~1 s (tween 1 s của `addInfo`, PPV:155) — ghi lại, không sửa; chống
   lệnh trùng khi lượt quay vòng nhanh cần thời điểm nhận lệnh từ khung (Q5, lead).
+- **Lead chốt (2026-10-26)**, đã ghi vào `THIET-KE-LIENG.md` §7 và `HOP-DONG-LIENG.md`: (1) `rM` = **ví chính + chip**; (2) hết
+  đếm ngược `708` mà chủ bàn chưa bấm ⇒ **đủ người tự chia**, không đủ ⇒ **huỷ, gửi `202` chờ** — **StartPolicy #2** của gói khung,
+  dùng chung Mậu Binh; (3) nạp thêm vượt `MMBI` ⇒ **từ chối cả lệnh**, không cắt ngầm; (4) `tfeg` 7 s, popup đặt phòng 15 s, đếm
+  ngược 15 s; (5) lệnh trùng / sai lượt: **lead xử ở mối nối** (game nhận lệnh theo thứ tự tới; cần thì khung cấp số nhận lệnh) —
+  luật cược giả định lệnh tới đúng thứ tự, `Games.Lieng` không đổi. Lead dựng ví bàn + StartPolicy #2 trong `p6-framework` theo
+  §5/§7. Có tag ⇒ rebase, cắm Liêng, V060; test PostgreSQL trên `C:\pg-test` (chuỗi kết nối qua biến môi trường, không vào repo).
 
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 
