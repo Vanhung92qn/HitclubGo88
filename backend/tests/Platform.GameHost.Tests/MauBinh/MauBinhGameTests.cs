@@ -7,8 +7,7 @@ using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Protocol.MauBinh;
 using Platform.Protocol.Tables;
-using MauBinhRules = Games.MauBinh;
-using TableRandom = Platform.GameHost.Tables.IRandomSource;
+using static Platform.GameHost.Tests.MauBinh.MauBinhKit;
 
 namespace Platform.GameHost.Tests.MauBinh;
 
@@ -28,32 +27,11 @@ public sealed class MauBinhGameTests
 
     private static string Uid(int seat) => PlayerAt(seat).ToString(CultureInfo.InvariantCulture);
 
-    private static Card[] Cards(string hand)
-    {
-        var faces = new Dictionary<char, int> { ['A'] = 14, ['K'] = 13, ['Q'] = 12, ['J'] = 11, ['T'] = 10 };
-        var suits = new Dictionary<char, Suit> { ['s'] = Suit.Spades, ['c'] = Suit.Clubs, ['d'] = Suit.Diamonds, ['h'] = Suit.Hearts };
-        return [.. hand.Replace("|", " ", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(c => Card.Of(faces.TryGetValue(c[0], out var face) ? face : c[0] - '0', suits[c[1]]))];
-    }
-
-    private static int[] Codes(string hand) => [.. Cards(hand).Select(c => c.Code)];
-
     private static DealRequest Request(long stake = 1_000, params int[] seats) =>
         new([.. seats.Select(seat => new DealtSeat(seat, PlayerAt(seat)))], stake, Memory: null);
 
     private static RoundStep.Moved Begun(long stake = 1_000) =>
-        Assert.IsType<RoundStep.Moved>(Game.Deal(Request(stake, 0, 1), new Planned(Cards(Dragon), Cards(Plain))).Begin());
-
-    private static JsonObject Body(long command, int[]? cs = null)
-    {
-        var body = new JsonObject { ["cmd"] = command };
-        if (cs is not null)
-        {
-            body["cs"] = new JsonArray([.. cs.Select(c => (JsonNode)(long)c)]); // as the codecs read them: whole numbers are longs
-        }
-
-        return body;
-    }
+        Assert.IsType<RoundStep.Moved>(Game.Deal(Request(stake, 0, 1), new PlannedShuffle(Cards(Dragon), Cards(Plain))).Begin());
 
     private static RoundStep.Moved Step(ITableRound round, int seat, long command, int[]? cs = null) =>
         Assert.IsType<RoundStep.Moved>(round.Handle(seat, command, Body(command, cs)));
@@ -239,7 +217,7 @@ public sealed class MauBinhGameTests
 
         Assert.IsType<RoundStep.Refused>(round.Handle(1, MauBinhWire.Rearrange, Body(MauBinhWire.Rearrange)));   // not done yet
         Assert.IsType<RoundStep.Refused>(round.Handle(1, 698, Body(698)));
-        Assert.IsType<RoundStep.Refused>(Game.Deal(Request(1_000, 0, 1), new Planned(Cards(Dragon), Cards(Plain))).Handle(1, MauBinhWire.Arranged, Body(MauBinhWire.Arranged, Codes(Plain))));
+        Assert.IsType<RoundStep.Refused>(Game.Deal(Request(1_000, 0, 1), new PlannedShuffle(Cards(Dragon), Cards(Plain))).Handle(1, MauBinhWire.Arranged, Body(MauBinhWire.Arranged, Codes(Plain))));
 
         var done = Step(round, 1, MauBinhWire.Arranged, Codes(Plain));
         Assert.IsType<RoundStep.Unchanged>(done.Next.Handle(1, MauBinhWire.Update, Body(MauBinhWire.Update, Codes(Plain))));  // a late 606
@@ -265,32 +243,4 @@ public sealed class MauBinhGameTests
     // A four-seat table: seats 0 and 1 dealt in, seat 2 watching.
     private static TableSnapshot Table() => new(1_000, TablePhase.Playing, 4, 7_000,
         [.. Enumerable.Range(0, 3).Select(seat => new TableSeat(PlayerAt(seat), seat, $"p{seat}", 500_000, seat == 0, "/a/01.png", false))]);
-
-    /// <summary>
-    /// A source that makes <c>Deal.Shuffle</c> give these hands, in this order, to the seats in order: each answer is where
-    /// the card wanted at that place lies at that moment. A draw that was not planned throws.
-    /// </summary>
-    private sealed class Planned : TableRandom
-    {
-        private readonly Queue<(int Answer, int Bound)> _answers = new();
-
-        public Planned(params Card[][] hands)
-        {
-            List<int> wanted = [.. hands.SelectMany(hand => hand).Select(card => card.Code)];
-            wanted.AddRange(Enumerable.Range(0, Card.DeckSize).Except(wanted).ToList());
-            List<int> deck = [.. Enumerable.Range(0, Card.DeckSize)];
-            for (var last = deck.Count - 1; last > 0; last--)
-            {
-                var at = deck.IndexOf(wanted[last], 0, last + 1);
-                _answers.Enqueue((at, last + 1));
-                (deck[last], deck[at]) = (deck[at], deck[last]);
-            }
-        }
-
-        public int NextBelow(int exclusiveUpperBound)
-        {
-            var (answer, bound) = _answers.Dequeue();
-            return bound == exclusiveUpperBound ? answer : throw new InvalidOperationException($"Drawn below {exclusiveUpperBound}, planned below {bound}.");
-        }
-    }
 }
