@@ -205,6 +205,47 @@ public static class MauBinhFrames
     }
 
     /// <summary>
+    /// 202 as every seat of the table reads it (BM:64-104) — not a resume: no <c>re</c>, and no card but a result's.
+    /// <c>gS</c> is 1 at a waiting table (<c>rmT</c> what is left of the countdown), 4 while a round is arranged, 5 while
+    /// its result shows: then <c>fi</c> is the 602 everybody read and <c>rmT</c> what is left of the phase, and the page
+    /// replays the result from there (BM:102). Every row has <c>pi</c> — dealt into the round on, or into the one shown
+    /// (an undealt row joins the next round's queue, BM:83) — and <c>pS</c>: 0 not dealt in, 3 when the result shows, 2
+    /// while the round is on (the table does not say who is done; a seat reads as arranging until its next 603).
+    /// </summary>
+    public static JsonArray TableSnapshot(TableSnapshot table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        JsonObject? extras = null;
+        if (table.Result is { } shown)
+        {
+            if (table.Phase != TablePhase.Waiting || table.ResultLeftMilliseconds < 0
+                || shown.Count != 2 || shown[1] is not JsonObject result
+                || result["cmd"] is not JsonValue command || !command.TryGetValue<long>(out var cmd) || cmd != MauBinhWire.Finish
+                || result["ps"] is not JsonArray { Count: >= MinimumPlayers })
+            {
+                throw new ArgumentException("A result phase is told as a waiting table with the 602 it showed and the time left of it.", nameof(table));
+            }
+
+            extras = new JsonObject { ["rmT"] = Int(table.ResultLeftMilliseconds), ["fi"] = result.DeepClone() };
+        }
+
+        var state = extras is not null ? MauBinhWire.TableShowing
+            : table.Phase == TablePhase.Playing ? MauBinhWire.TableArranging
+            : MauBinhWire.TableWaiting;
+        var frame = TableFrames.Snapshot(table, state, extras);
+        var rows = (JsonArray)((JsonObject)frame[1]!)["ps"]!;
+        for (var i = 0; i < table.Players.Count; i++)
+        {
+            var dealt = table.Players[i].Dealt;
+            var row = (JsonObject)rows[i]!;
+            row["pi"] = JsonValue.Create(dealt);
+            row["pS"] = Int(!dealt ? 0 : extras is not null ? 3 : 2);
+        }
+
+        return frame;
+    }
+
+    /// <summary>
     /// 202 for ONE dealt seat that comes back while the round is arranged (BM:64-104; HOP-DONG §2): the table's snapshot
     /// with the Binh fields — <c>gS: 4</c> (the client reads 4 and 5 as "a round is on", never Tiến Lên's 3), <c>rmT</c>
     /// what is left of the client's 60 s, <c>re: true</c>, on every row <c>pi</c> (dealt in) and <c>pS</c> (2 arranging, 3

@@ -128,7 +128,8 @@ internal sealed class MauBinhRound : ITableRound
 
     /// <summary>
     /// The table's clock ran out: the round closes, every seat still arranging laid out by the rules (owner, L6). The
-    /// machine's move is named for the first such seat — the step has room for one (docs/THIET-KE-MAU-BINH.md §4).
+    /// machine's move is named for every such seat: the first in <c>MachineMoveFor</c>, the others in
+    /// <c>MachineMovesAlsoFor</c> (seam 2 revision 4) — each a seat the frame stands up if it made no move of its own.
     /// </summary>
     public RoundStep Elapsed(ClockToken token) =>
         !_begun || _closed || token.Value != _clock ? new RoundStep.Unchanged() : Close(this, machineMoveFor: null, byClock: true);
@@ -170,7 +171,10 @@ internal sealed class MauBinhRound : ITableRound
             new MauBinhRoundResult(closed, _seats));
         var finished = new MauBinhRound(_seats, _stake, _rakeBasisPoints, round._round, begun: true, closed: true, round._clock);
         var machine = byClock && !closed.Arranged.IsEmpty ? closed.Arranged[0] : machineMoveFor;
-        return new RoundStep.Moved(finished, [], new ClockRequest.None(), machine, end);
+        return new RoundStep.Moved(finished, [], new ClockRequest.None(), machine, end)
+        {
+            MachineMovesAlsoFor = byClock ? [.. closed.Arranged.Skip(1)] : [],
+        };
     }
 
     /// <summary>

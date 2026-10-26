@@ -47,6 +47,12 @@ public static class MauBinhWire
     /// </summary>
     public const long TableArranging = 4;
 
+    /// <summary>
+    /// <c>gS</c> of a table showing a round's result [this server's own value, HOP-DONG §2.1]: a page told 5 with <c>fi</c>
+    /// replays that result from where <c>rmT</c> says (AloneBinhMessageManager.ts:66, 102).
+    /// </summary>
+    public const long TableShowing = 5;
+
     public const int HandSize = 13;
 
     /// <summary>Cards are codes 0 to 51 (MauBinh_CardLib.ts:46-52): <c>(face − 1) × 4 + suit</c>.</summary>

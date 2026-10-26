@@ -166,43 +166,123 @@ public sealed class MauBinhFramesTests
         Seat(1002, Other, 1001, chi: -1, scoop: -3, total: -6, code: null, net: -600, balance: 299_400),
     ]);
 
+    // The 602 of Scooped — its body as JSON and as MessagePack (a map of 6) — for the result, and for the 202 that replays it.
+    private const string ScoopedJson =
+        """{"cmd":602,"hb":false,"hsc":true,"hsh":true,"hsl":false,"ps":["""
+        + """{"uid":"1001","cs":[6,18,34,42,50,44,45,11,25,28,0,13,23],"gr":[[{"sc":1,"uid":"1002"}],[{"sc":1,"uid":"1002"}],[{"sc":1,"uid":"1002"}]],"psh":3,"psl":0,"rp":0,"tp":6,"mX":588,"m":500588},"""
+        + """{"uid":"1002","cs":[1,2,3,4,5,7,8,9,10,12,14,15,16],"gr":[[{"sc":-1,"uid":"1001"}],[{"sc":-1,"uid":"1001"}],[{"sc":-1,"uid":"1001"}]],"psh":-3,"psl":0,"rp":0,"tp":-6,"mX":-600,"m":299400}]}""";
+
+    private const string CellA = "91-82-A2-73-63-01-A3-75-69-64-A4-31-30-30-32-";  // [{"sc":1,"uid":"1002"}]
+    private const string CellB = "91-82-A2-73-63-FF-A3-75-69-64-A4-31-30-30-31-";  // [{"sc":-1,"uid":"1001"}]
+
+    private const string ScoopedHex =
+        "86-"  // map of 6
+        + "A3-63-6D-64-CD-02-5A-"  // "cmd":602
+        + "A2-68-62-C2-"  // "hb":false
+        + "A3-68-73-63-C3-"  // "hsc":true
+        + "A3-68-73-68-C3-"  // "hsh":true
+        + "A3-68-73-6C-C2-"  // "hsl":false
+        + "A2-70-73-92-"  // "ps": array of 2
+        + "89-"  // map of 9
+        + "A3-75-69-64-A4-31-30-30-31-"  // "uid":"1001"
+        + "A2-63-73-9D-06-12-22-2A-32-2C-2D-0B-19-1C-00-0D-17-"  // "cs"
+        + "A2-67-72-93-" + CellA + CellA + CellA  // "gr"
+        + "A3-70-73-68-03-"  // "psh":3
+        + "A3-70-73-6C-00-"  // "psl":0
+        + "A2-72-70-00-"  // "rp":0
+        + "A2-74-70-06-"  // "tp":6
+        + "A2-6D-58-CD-02-4C-"  // "mX":588
+        + "A1-6D-CE-00-07-A3-6C-"  // "m":500588
+        + "89-"
+        + "A3-75-69-64-A4-31-30-30-32-"  // "uid":"1002"
+        + "A2-63-73-9D-01-02-03-04-05-07-08-09-0A-0C-0E-0F-10-"
+        + "A2-67-72-93-" + CellB + CellB + CellB
+        + "A3-70-73-68-FD-"  // "psh":-3
+        + "A3-70-73-6C-00-"
+        + "A2-72-70-00-"
+        + "A2-74-70-FA-"  // "tp":-6
+        + "A2-6D-58-D1-FD-A8-"  // "mX":-600
+        + "A1-6D-CE-00-04-91-88";  // "m":299400
+
     [Fact]
-    public void A_result_is_every_seats_cards_cells_scoops_totals_and_money()
+    public void A_result_is_every_seats_cards_cells_scoops_totals_and_money() =>
+        FrameAssert.Golden("[5," + ScoopedJson + "]", "92-05-" + ScoopedHex, MauBinhFrames.Finished(Scooped));
+
+    /// <summary>The table in its result phase, as the frame tells it: waiting, the 602 it showed, 2.5 s of the phase left; 1003 sat down since.</summary>
+    private static readonly TableSnapshot Showing = new(
+        Stake: 1_000,
+        TablePhase.Waiting,
+        Seats: 4,
+        ResultMilliseconds: 7_000,
+        [
+            new TableSeat(1001, Seat: 0, "p1", 500_000, IsOwner: true, "/a/03.png", IsReady: false, Dealt: true),
+            new TableSeat(1002, Seat: 1, "p2", 300_000, IsOwner: false, "/a/07.png", IsReady: false, Dealt: true),
+            new TableSeat(1003, Seat: 2, "p3", 100_000, IsOwner: false, "/a/05.png", IsReady: false),
+        ],
+        Result: MauBinhFrames.Finished(Scooped),
+        ResultLeftMilliseconds: 2_500);
+
+    [Fact]
+    public void A_table_showing_a_result_is_gS_5_the_602_as_fi_and_the_time_left_and_every_row_says_whether_it_played()
     {
-        const string cellA = "91-82-A2-73-63-01-A3-75-69-64-A4-31-30-30-32-";  // [{"sc":1,"uid":"1002"}]
-        const string cellB = "91-82-A2-73-63-FF-A3-75-69-64-A4-31-30-30-31-";  // [{"sc":-1,"uid":"1001"}]
         FrameAssert.Golden(
-            """[5,{"cmd":602,"hb":false,"hsc":true,"hsh":true,"hsl":false,"ps":["""
-            + """{"uid":"1001","cs":[6,18,34,42,50,44,45,11,25,28,0,13,23],"gr":[[{"sc":1,"uid":"1002"}],[{"sc":1,"uid":"1002"}],[{"sc":1,"uid":"1002"}]],"psh":3,"psl":0,"rp":0,"tp":6,"mX":588,"m":500588},"""
-            + """{"uid":"1002","cs":[1,2,3,4,5,7,8,9,10,12,14,15,16],"gr":[[{"sc":-1,"uid":"1001"}],[{"sc":-1,"uid":"1001"}],[{"sc":-1,"uid":"1001"}]],"psh":-3,"psl":0,"rp":0,"tp":-6,"mX":-600,"m":299400}]}]""",
-            "92-05-86-"  // array of 2, 5, map of 6
-            + "A3-63-6D-64-CD-02-5A-"  // "cmd":602
-            + "A2-68-62-C2-"  // "hb":false
-            + "A3-68-73-63-C3-"  // "hsc":true
-            + "A3-68-73-68-C3-"  // "hsh":true
-            + "A3-68-73-6C-C2-"  // "hsl":false
-            + "A2-70-73-92-"  // "ps": array of 2
-            + "89-"  // map of 9
-            + "A3-75-69-64-A4-31-30-30-31-"  // "uid":"1001"
-            + "A2-63-73-9D-06-12-22-2A-32-2C-2D-0B-19-1C-00-0D-17-"  // "cs"
-            + "A2-67-72-93-" + cellA + cellA + cellA  // "gr"
-            + "A3-70-73-68-03-"  // "psh":3
-            + "A3-70-73-6C-00-"  // "psl":0
-            + "A2-72-70-00-"  // "rp":0
-            + "A2-74-70-06-"  // "tp":6
-            + "A2-6D-58-CD-02-4C-"  // "mX":588
-            + "A1-6D-CE-00-07-A3-6C-"  // "m":500588
-            + "89-"
-            + "A3-75-69-64-A4-31-30-30-32-"  // "uid":"1002"
-            + "A2-63-73-9D-01-02-03-04-05-07-08-09-0A-0C-0E-0F-10-"
-            + "A2-67-72-93-" + cellB + cellB + cellB
-            + "A3-70-73-68-FD-"  // "psh":-3
-            + "A3-70-73-6C-00-"
-            + "A2-72-70-00-"
-            + "A2-74-70-FA-"  // "tp":-6
-            + "A2-6D-58-D1-FD-A8-"  // "mX":-600
-            + "A1-6D-CE-00-04-91-88",  // "m":299400
-            MauBinhFrames.Finished(Scooped));
+            """[5,{"cmd":202,"b":1000,"gS":5,"rmT":2500,"aid":1,"Mu":4,"hpwd":false,"tfeg":7000,"ps":["""
+            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"/a/03.png","r":false,"pi":true,"pS":3},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"/a/07.png","r":false,"pi":true,"pS":3},"""
+            + """{"uid":"1003","sit":2,"dn":"p3","m":100000,"C":false,"a":"/a/05.png","r":false,"pi":false,"pS":0}],"fi":"""
+            + ScoopedJson + "}]",
+            "92-05-8A-"  // array of 2, 5, map of 10
+            + "A3-63-6D-64-CC-CA-"  // "cmd":202
+            + "A1-62-CD-03-E8-"  // "b":1000
+            + "A2-67-53-05-"  // "gS":5
+            + "A3-72-6D-54-CD-09-C4-"  // "rmT":2500
+            + "A3-61-69-64-01-"  // "aid":1
+            + "A2-4D-75-04-"  // "Mu":4
+            + "A4-68-70-77-64-C2-"  // "hpwd":false
+            + "A4-74-66-65-67-CD-1B-58-"  // "tfeg":7000
+            + "A2-70-73-93-"  // "ps": array of 3
+            + "89-A3-75-69-64-A4-31-30-30-31-A3-73-69-74-00-A2-64-6E-A2-70-31-A1-6D-CE-00-07-A1-20-A1-43-C3-"
+            + "A1-61-A9-2F-61-2F-30-33-2E-70-6E-67-A1-72-C2-"
+            + "A2-70-69-C3-A2-70-53-03-"  // "pi":true,"pS":3
+            + "89-A3-75-69-64-A4-31-30-30-32-A3-73-69-74-01-A2-64-6E-A2-70-32-A1-6D-CE-00-04-93-E0-A1-43-C2-"
+            + "A1-61-A9-2F-61-2F-30-37-2E-70-6E-67-A1-72-C2-"
+            + "A2-70-69-C3-A2-70-53-03-"
+            + "89-A3-75-69-64-A4-31-30-30-33-A3-73-69-74-02-A2-64-6E-A2-70-33-A1-6D-CE-00-01-86-A0-A1-43-C2-"
+            + "A1-61-A9-2F-61-2F-30-35-2E-70-6E-67-A1-72-C2-"
+            + "A2-70-69-C2-A2-70-53-00-"  // "pi":false,"pS":0
+            + "A2-66-69-" + ScoopedHex,  // "fi": the 602's body
+            MauBinhFrames.TableSnapshot(Showing));
+    }
+
+    [Fact]
+    public void A_table_snapshot_is_gS_1_waiting_and_gS_4_while_a_round_is_on_with_pi_and_pS_and_no_card_nor_re()
+    {
+        var waiting = FrameAssert.Json(MauBinhFrames.TableSnapshot(Showing with
+        {
+            Result = null,
+            ResultLeftMilliseconds = 0,
+            CountdownMilliseconds = 4_200,
+            Players = [.. Showing.Players.Select(player => player with { Dealt = false })],
+        }));
+        Assert.StartsWith("""[5,{"cmd":202,"b":1000,"gS":1,"rmT":4200,""", waiting, StringComparison.Ordinal);
+        Assert.Equal(3, waiting.Split("\"pi\":false,\"pS\":0").Length - 1);
+
+        // A viewer in mid-round: the rows dealt in read as arranging (the table does not say who is done), and nothing else.
+        var playing = MauBinhFrames.TableSnapshot(Showing with { Phase = TablePhase.Playing, Result = null, ResultLeftMilliseconds = 0 });
+        var json = FrameAssert.Json(playing);
+        Assert.StartsWith("""[5,{"cmd":202,"b":1000,"gS":4,"rmT":0,""", json, StringComparison.Ordinal);
+        Assert.Equal(2, json.Split("\"pi\":true,\"pS\":2}").Length - 1);
+        Assert.Contains("\"uid\":\"1003\",\"sit\":2,\"dn\":\"p3\",\"m\":100000,\"C\":false,\"a\":\"/a/05.png\",\"r\":false,\"pi\":false,\"pS\":0}", json, StringComparison.Ordinal);
+        var keys = FrameAssert.Keys(playing);
+        Assert.DoesNotContain(keys, key => key.EndsWith("cs", StringComparison.Ordinal) || key == "re" || key == "fi");
+    }
+
+    [Fact]
+    public void A_result_phase_is_told_with_the_602_it_showed_and_nothing_else()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => MauBinhFrames.TableSnapshot(Showing with { Phase = TablePhase.Playing }));
+        Assert.ThrowsAny<ArgumentException>(() => MauBinhFrames.TableSnapshot(Showing with { Result = MauBinhFrames.Countdown(7_000) }));
+        Assert.ThrowsAny<ArgumentException>(() => MauBinhFrames.TableSnapshot(Showing with { ResultLeftMilliseconds = -1 }));
     }
 
     [Fact]

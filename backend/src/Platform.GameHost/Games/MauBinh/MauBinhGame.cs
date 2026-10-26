@@ -58,15 +58,12 @@ internal sealed class MauBinhGame : ITableGame
     }
 
     /// <summary>
-    /// The table's 202 between rounds and to a viewer during one (HOP-DONG-MAU-BINH §2): <c>gS</c> 1 at a waiting table —
-    /// <c>rmT</c> the countdown the frame runs —, 4 while a round is on: the client reads 4 and 5 as "a round is on" and
-    /// Tiến Lên's 3 as "waiting" (BM:66). No card: a seat of the round comes back through <see cref="MauBinhRound.ViewOf"/>.
+    /// The table's 202 between rounds, to a viewer during one, and to anybody during a result (HOP-DONG-MAU-BINH §2):
+    /// <c>gS</c> 1 waiting, 4 while a round is on, 5 with the result to replay (<c>fi</c>) — the client reads 4 and 5 as
+    /// "a round is on" and Tiến Lên's 3 as "waiting" (BM:66) —, <c>pi</c>/<c>pS</c> on every row. No card but the
+    /// result's: a seat of a round in progress comes back through <see cref="MauBinhRound.ViewOf"/>.
     /// </summary>
-    public JsonArray Snapshot(TableSnapshot table)
-    {
-        ArgumentNullException.ThrowIfNull(table);
-        return TableFrames.Snapshot(table, table.Phase == TablePhase.Playing ? MauBinhWire.TableArranging : MauBinhWire.TableWaiting, extras: null);
-    }
+    public JsonArray Snapshot(TableSnapshot table) => MauBinhFrames.TableSnapshot(table);
 
     /// <summary>Shuffles and deals, every choice drawn from the frame's source (51 draws; an answer outside its bound deals nothing).</summary>
     public ITableRound Deal(DealRequest request, IRandomSource random)

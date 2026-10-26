@@ -106,7 +106,7 @@ public sealed class MauBinhTableTests
     }
 
     [Fact]
-    public async Task The_clock_lays_out_every_seat_still_arranging_and_the_round_is_paid_within_the_hold()
+    public async Task The_clock_lays_out_every_seat_still_arranging_the_round_is_paid_within_the_hold_and_every_idle_seat_is_stood_up()
     {
         var dealing = new PlannedShuffle();
         await using var world = await TableWorld.CreateAsync(new MauBinhGame(), Stake, seats: 4, random: dealing);
@@ -120,18 +120,26 @@ public sealed class MauBinhTableTests
         await world.SayAsync(owner, TableWire.StartNow);
         Assert.Equal([1001L, 1002L], Assert.Single(Holds(world)).Seats.Select(seat => seat.PlayerId));
 
-        // Somebody moved a card: that is nobody else's business, and it does not end the round.
-        var moved = Codes(Flushes);
+        // The owner moved a card: that is nobody else's business, and it does not end the round. The guest does nothing.
+        var moved = Codes(Plain);
         (moved[0], moved[12]) = (moved[12], moved[0]);
-        await world.SayAsync(guest, MauBinhWire.Update, Body(MauBinhWire.Update, moved));
-        Assert.Empty(owner.Watch.Of(MauBinhWire.Arranged));
+        await world.SayAsync(owner, MauBinhWire.Update, Body(MauBinhWire.Update, moved));
+        Assert.Empty(guest.Watch.Of(MauBinhWire.Arranged));
 
-        // The page's 60 s and the margin: nothing before 63 s, the result at 63 s.
+        // A viewer sits down in mid-round: the two rows of the round read as arranging, its own as not dealt in, no card.
+        var viewer = await world.SitAsync(1003);
+        var watched = viewer.Watch.Of(TableWire.Snapshot)[^1];
+        Assert.Equal((4L, 0L), (Number(watched["gS"]), Number(watched["rmT"])));
+        Assert.Equal(["1001:True:2", "1002:True:2", "1003:False:0"], Rows(watched));
+        Assert.Empty(CardArrays(watched));
+        Assert.Null(watched["re"]);
+
+        // The page's 60 s and the margin: nothing before 63 s, the result at 63 s — to the viewer too.
         await world.AdvanceAsync(TimeSpan.FromSeconds(63) - Instant);
         Assert.Empty(owner.Watch.Of(MauBinhWire.Finish));
         await world.AdvanceAsync(Instant);
         var result = Assert.Single(owner.Watch.Of(MauBinhWire.Finish));
-        Assert.Equal(result.ToJsonString(), Assert.Single(guest.Watch.Of(MauBinhWire.Finish)).ToJsonString());
+        Assert.All(new[] { guest, viewer }, seat => Assert.Equal(result.ToJsonString(), Assert.Single(seat.Watch.Of(MauBinhWire.Finish)).ToJsonString()));
 
         // Laid out by the server: each seat's own cards, rows that are not fouled (no rr 1), and the money within the hold.
         foreach (var (seat, hand) in new[] { (owner, Plain), (guest, Flushes) })
@@ -143,9 +151,35 @@ public sealed class MauBinhTableTests
             Assert.True(Number(row["mX"]) >= -100 * Stake);
         }
 
-        Assert.Equal(coins, world.Store.Total);
+        // In the result phase, a newcomer and a seat of the round that comes back both read gS 5 and the 602 to replay
+        // (fi), from where the phase is.
+        var phase = MauBinhClock.ResultPhase(Settlement.Settle(
+            [new SeatPlay(0, AutoArrange.Best(Cards(Plain)), null), new SeatPlay(1, AutoArrange.Best(Cards(Flushes)), null)], Stake));
+        phase = phase > TimeSpan.FromSeconds(7) ? phase : TimeSpan.FromSeconds(7);
+        await world.AdvanceAsync(TimeSpan.FromSeconds(1));
+        var newcomer = await world.SitAsync(1004);
+        await world.DetachAsync(owner);
+        owner = await world.RejoinAsync(owner);
+        foreach (var seat in new[] { newcomer, owner })
+        {
+            var told = seat.Watch.Of(TableWire.Snapshot)[^1];
+            Assert.Equal((5L, (long)(phase - TimeSpan.FromSeconds(1)).TotalMilliseconds), (Number(told["gS"]), Number(told["rmT"])));
+            Assert.Equal(((JsonObject)result).ToJsonString(), told["fi"]!.ToJsonString());
+            Assert.Equal(["1001:True:3", "1002:True:3", "1003:False:0", "1004:False:0"], Rows(told));
+        }
+
+        // The phase over: the guest, laid out by the machine and with no move of its own, is stood up — though it was not
+        // the first seat the clock laid out; the owner, who moved a card, stays.
+        await world.AdvanceAsync(phase - TimeSpan.FromSeconds(1));
+        Assert.Equal(TableWords.PlayedNoMove, guest.LeaveWords);
+        Assert.All(new[] { owner, viewer, newcomer }, seat => Assert.Null(seat.LeaveWords));
+        Assert.Equal(coins + (2 * 1_000_000), world.Store.Total);
         Assert.Empty(world.Log.Errors);
     }
+
+    /// <summary>Each row of a 202 as "uid:pi:pS".</summary>
+    private static string[] Rows(JsonObject snapshot) =>
+        [.. snapshot["ps"]!.AsArray().Select(row => $"{(string)row!["uid"]!}:{(bool)row["pi"]!}:{Number(row["pS"])}")];
 
     /// <summary>Tables played in one run, and rounds at each.</summary>
     private const int Tables = 300;
@@ -188,7 +222,7 @@ public sealed class MauBinhTableTests
         }
 
         TestContext.Current.TestOutputHelper?.WriteLine(tally.ToString());
-        Assert.Equal(Tables * RoundsATable, tally.Rounds);
+        Assert.Equal(Tables * RoundsATable, tally.Rounds + tally.Unplayed);
         Assert.All(
             new (string What, int Count)[]
             {
@@ -196,7 +230,7 @@ public sealed class MauBinhTableTests
                 ("watched rounds", tally.Watched), ("started by the owner", tally.Started), ("cards moved", tally.Moved),
                 ("declared", tally.Declared), ("declarations refused", tally.Refused), ("arranged again", tally.Rearranged),
                 ("laid out by the clock", tally.ByClock), ("fouled", tally.Fouled), ("scoops", tally.Scoops),
-                ("scoops of all", tally.ScoopsOfAll), ("sockets back", tally.Back), ("seats stood up", tally.StoodUp), ("card arrays read", tally.CardArrays),
+                ("scoops of all", tally.ScoopsOfAll), ("sockets back", tally.Back), ("seats stood up", tally.StoodUp), ("seats stood up not the first laid out", tally.StoodUpNotFirst), ("card arrays read", tally.CardArrays),
             },
             seen => Assert.True(seen.Count > 0, $"The run saw no {seen.What}: {tally}"));
     }
@@ -285,28 +319,45 @@ public sealed class MauBinhTableTests
                 Scan(socket, seats.TryGetValue(socket.PlayerId, out var state) ? state.Hand : [], from, tally);
             }
 
-            // The frame stands up a seat of the round that the machine moved for and that made no move of its own
-            // (TableWords.PlayedNoMove). The machine's move is named for ONE seat a round: the first the clock laid out.
-            var idle = byClock ? seats.Values.Where(seat => !seat.Done).MinBy(seat => seat.Socket.Place) : null;
+            // The frame stands up every seat of the round that the machine moved for and that made no move of its own
+            // (TableWords.PlayedNoMove): each seat the clock laid out — the first named as the machine's move, the others
+            // as its moves also made in that step (seam 2 revision 4).
+            var laidOut = byClock ? seats.Values.Where(seat => !seat.Done).OrderBy(seat => seat.Socket.Place).ToList() : [];
+            var stoodUp = 0;
             foreach (var socket in sockets.ToList())
             {
-                if (idle is { Moved: false } && socket == idle.Socket)
+                if (laidOut.FirstOrDefault(seat => seat.Socket == socket) is { Moved: false } idle)
                 {
                     Assert.Equal(TableWords.PlayedNoMove, socket.LeaveWords);
                     sockets.Remove(socket);
-                    sockets.Add(await world.SitAsync(nextPlayer++, balance: Funds));
-                    coins += Funds;
+                    stoodUp++;
                     tally.StoodUp++;
+                    tally.StoodUpNotFirst += idle == laidOut[0] ? 0 : 1;
                 }
                 else
                 {
                     Assert.Null(socket.LeaveWords);
                 }
             }
+
+            tally.Rounds++;
+            if (sockets.Count == 0)
+            {
+                // Everybody was stood up: the table is empty, and an empty table closes. Its run ends here.
+                Assert.True(world.Table.Glance.Closed);
+                tally.Emptied++;
+                tally.Unplayed += RoundsATable - round - 1;
+                break;
+            }
+
+            for (; stoodUp > 0; stoodUp--)
+            {
+                sockets.Add(await world.SitAsync(nextPlayer++, balance: Funds));
+                coins += Funds;
+            }
         }
 
         Assert.Empty(world.Log.Errors);
-        tally.Rounds += RoundsATable;
     }
 
     /// <summary>The seats do what pages do, in a random order, until the round is shown or the clock is left to it.</summary>
@@ -553,12 +604,18 @@ public sealed class MauBinhTableTests
 
         public int StoodUp { get; set; }
 
+        public int StoodUpNotFirst { get; set; }
+
+        public int Emptied { get; set; }
+
+        public int Unplayed { get; set; }
+
         public int CardArrays { get; set; }
 
         public override string ToString() => new StringBuilder()
             .Append(CultureInfo.InvariantCulture, $"rounds {Rounds} (2: {Dealt[2]}, 3: {Dealt[3]}, 4: {Dealt[4]}), watched {Watched}, started by the owner {Started}, ")
             .Append(CultureInfo.InvariantCulture, $"moved {Moved}, declared {Declared}, refused {Refused}, arranged again {Rearranged}, by the clock {ByClock} ({Laid} seats laid out), ")
-            .Append(CultureInfo.InvariantCulture, $"fouled {Fouled}, scoops {Scoops}, scoops of all {ScoopsOfAll}, sockets back {Back}, stood up {StoodUp}, card arrays read {CardArrays}")
+            .Append(CultureInfo.InvariantCulture, $"fouled {Fouled}, scoops {Scoops}, scoops of all {ScoopsOfAll}, sockets back {Back}, stood up {StoodUp} ({StoodUpNotFirst} not the first laid out, {Emptied} tables emptied, {Unplayed} rounds unplayed), card arrays read {CardArrays}")
             .ToString();
     }
 }

@@ -189,12 +189,28 @@ public sealed class MauBinhGameTests
         Assert.IsType<RoundStep.Unchanged>(done.Next.Elapsed(new ClockToken(token.Value + 1)));
         var elapsed = Assert.IsType<RoundStep.Moved>(done.Next.Elapsed(token));
         Assert.Equal(1, elapsed.MachineMoveFor);
+        Assert.Empty(elapsed.MachineMovesAlsoFor);
         Assert.Empty(elapsed.Tell);
         var end = Assert.IsType<RoundEnd>(elapsed.Finished);
         Assert.Equal(0, end.Seats.Sum(s => s.Net) + end.Rake);
         var record = RoundTranscript.Decode(end.Record.Bytes.Span)!;
         Assert.Equal([1], record.Arranged);
         Assert.False(record.Plays[1].Arrangement.IsFouled);
+    }
+
+    [Fact]
+    public void The_clock_names_every_seat_it_laid_out_the_first_as_the_machines_move_the_rest_as_its_moves_also_made()
+    {
+        var begun = Begun();
+        var elapsed = Assert.IsType<RoundStep.Moved>(begun.Next.Elapsed(Assert.IsType<ClockRequest.For>(begun.Clock).Token));
+        Assert.Equal(0, elapsed.MachineMoveFor);
+        Assert.Equal([1], elapsed.MachineMovesAlsoFor);
+        Assert.Equal([0, 1], RoundTranscript.Decode(elapsed.Finished!.Record.Bytes.Span)!.Arranged);
+
+        // The last seat done ends the round with no machine's move at all.
+        var last = Step(Step(begun.Next, 0, MauBinhWire.Arranged, Codes(Dragon)).Next, 1, MauBinhWire.Arranged, Codes(Plain));
+        Assert.Null(last.MachineMoveFor);
+        Assert.Empty(last.MachineMovesAlsoFor);
     }
 
     [Fact]
