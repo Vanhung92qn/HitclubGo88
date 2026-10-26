@@ -224,22 +224,6 @@ public sealed class PhomFramesTests
     }
 
     [Fact]
-    public void A_refusal_carries_the_code_the_client_has_words_for_and_the_words()
-    {
-        FrameAssert.Golden(
-            """[5,{"cmd":1,"c":406,"mgs":"Ph\u1EA3i h\u1EA1 tr\u01B0\u1EDBc khi \u0111\u00E1nh b\u00E0i!"}]""",
-            "92-"  // array of 2
-            + "05-"  // 5
-            + "83-"  // map of 3
-            + "A3-63-6D-64-01-"  // "cmd":1
-            + "A1-63-CD-01-96-"  // "c":406
-            + "A3-6D-67-73-D9-25-50-68-E1-BA-A3-69-20-68-E1-BA-A1-20-74-72-C6-B0-E1-BB-9B-63-20-6B-68-69-20-C4-91-C3-A1-6E-68-20-62-C3-A0-69-21",  // "mgs":"Ph\u1EA3i h\u1EA1 tr\u01B0\u1EDBc khi \u0111\u00E1nh b\u00E0i!"
-            PhomFrames.Refused(PhomRefusalCode.LayFirst, "Phải hạ trước khi đánh bài!"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => PhomFrames.Refused((PhomRefusalCode)404, "x"));
-        Assert.ThrowsAny<ArgumentException>(() => PhomFrames.Refused(PhomRefusalCode.Eat, ""));
-    }
-
-    [Fact]
     public void A_resume_snapshot_draws_every_dealt_seat_and_carries_one_hand_the_receivers()
     {
         var resume = new PhomResume(

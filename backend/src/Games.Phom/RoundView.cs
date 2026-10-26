@@ -97,4 +97,13 @@ public sealed class RoundView
 
     /// <summary>The hand in the order to show it (<c>sAC</c>): the melds that leave the fewest points, then the rest.</summary>
     public ImmutableArray<Card> Arranged { get; }
+
+    /// <summary>The last discard while it lies where it was thrown, and its seat: public — the card the seat to act may eat.</summary>
+    public (int Seat, Card Card)? LastDiscard { get; internal init; }
+
+    /// <summary>The card this seat's last move drew, in its turn: this seat's alone. Null after any other move.</summary>
+    public Card? Drawn { get; internal init; }
+
+    /// <summary>This seat's eat, when its last move in its turn was one: public, like every eat.</summary>
+    public Eat? LastEat { get; internal init; }
 }

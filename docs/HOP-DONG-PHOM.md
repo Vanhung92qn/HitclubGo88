@@ -42,9 +42,9 @@ Không có hợp đồng hệ cũ / Go88 nào cho Phỏm (`HOP-DONG-CLIENT-TONG-
 
 | Lệnh | Phỏm gửi gì | Hệ quả cho server | Nguồn |
 |---|---|---|---|
-| `313` ô mức cược | `{cmd:313,gid:8,aid:1,b}` — **không có `Mu`** (chỉ Sâm, TLMN, Binh có) | khung hôm nay từ chối thiếu `Mu` (`TableTileCommand.cs:95`) ⇒ lead sửa: "`Mu` vắng ⇒ cỡ bàn duy nhất của game" | GPM:161-173 |
+| `313` ô mức cược | `{cmd:313,gid:8,aid:1,b}` — **không có `Mu`** (chỉ Sâm, TLMN, Binh có) | gói `p6-framework` (món 1): game một cỡ bàn lấy luôn cỡ đó, có `Mu` hay không | GPM:161-173 |
 | `308` tạo bàn | `Mu: 4` | như TLMN | GPM:189-203; CTP:177 |
-| `300` danh sách | ô theo 15 mức cược client tự dựng; gộp dòng server có `maxUser == getMaxUser()` — với Phỏm `getMaxUser()` = **0** | dòng `Mu: 4` bị lọc ⇒ số người trên ô luôn 0 (chỉ hiển thị). Muốn đếm đúng: khung gửi `Mu: 0` cho game không gửi `Mu` — **lead quyết** | TLV:285-292, 305, 414-441 |
+| `300` danh sách | nhánh riêng của Binh/Phỏm: gộp dòng server theo `b`, cộng `uC`, **không lọc `maxUser`**, và **chỉ vẽ ô cho mức có dòng** (client không tự thêm 15 mức như TLMN) | gói `p6-framework`: `TableRules.Listing = TableListing.EveryStake` ⇒ một dòng cho mỗi mức cược, kể cả `uC 0`. *(Bản trước của mục này đọc nhầm sang nhánh 15 mức của TLMN — lead đọc lại và sửa, 2026-10-26.)* | TLV:390-412 |
 | nút "chơi nhanh" Binh/Phỏm | mở popup **vào bàn theo số** (không gửi `307`) | như TLMN: chưa phục vụ vào bàn theo số | TLV:204-207, 472 |
 
 ## 3. Khung dùng chung của bàn
@@ -184,19 +184,22 @@ Client dùng chung `PlayerState` của Poker (APMC:30-37), các tên ở đó kh
 | 6 | (chỉ ở `855.fP`) đã báo ù | — |
 | 7 | vừa gửi | nút ĐÁNH |
 
-## 7. Lỗi — `cmd 1 {c, mgs}` chỉ tới người gửi
+## 7. Lỗi — `cmd 1 {mgs}` chỉ tới người gửi
 
-Client tự có câu cho sáu mã (PMM:198-201); mã khác thì hiện `mgs`.
+Client có câu riêng cho sáu mã `c` (PMM:198-201) và hiện `mgs` khi không có mã. Lời từ chối của một ván đi đường chung của khung
+(`RoundStep.Refused(Words)` ⇒ `TableFrames.Error`: `{cmd:1, mgs}`, không `c`), nên server gửi **chính câu của client** làm `mgs`:
+màn hình như nhau. (Bước 2 từng có hàm dựng khung `{cmd:1, c, mgs}`; nó không có đường nào dùng tới nên đã gỡ khi cắm host.)
 
-| `c` | Câu client hiện | `MoveRefusal` của luật |
+| Câu (`mgs`) | Nguồn câu | Khi nào (`MoveRefusal` của luật, theo lệnh) |
 |---|---|---|
-| 400 | Ăn bài không hợp lệ! | `NothingToEat`, `CannotEat`; `AlreadyTook` của một nước ăn |
-| 401 | Ù không hợp lệ! | `CannotDeclare` |
-| 402 | Hạ phỏm không hợp lệ! | `NotLayingTurn`, `CannotLay` |
-| 403 | Gửi bài không hợp lệ! | `CannotSend` |
-| 405 | Đánh bài không hợp lệ! | `CannotDiscard`, `NotOneCard`, `CardNotHeld`, `UnknownCard`, `RepeatedCard` |
-| 406 | Phải hạ trước khi đánh bài! | `MustLayFirst` |
-| khác | `mgs` (câu do server viết — chủ dự án duyệt ở bước cắm game) | `NotYourTurn`, `MustTakeFirst`, `AlreadyTook` của nước bốc, `RoundFinished`, `NotInRound` |
+| Ăn bài không hợp lệ! | client, mã 400 | `853` bị từ chối (`NothingToEat`, `CannotEat`, `AlreadyTook`, `MustTakeFirst`…) |
+| Ù không hợp lệ! | client, mã 401 | `858` bị từ chối |
+| Hạ phỏm không hợp lệ! | client, mã 402 | `854` bị từ chối |
+| Gửi bài không hợp lệ! | client, mã 403 | `856` bị từ chối |
+| Đánh bài không hợp lệ! | client, mã 405 | `857` bị từ chối, trừ `MustLayFirst` |
+| Phải hạ trước khi đánh bài! | client, mã 406 | `MustLayFirst` |
+| Chưa tới lượt của bạn. | câu h đã duyệt của TLMN | `NotYourTurn`, ở mọi lệnh |
+| **Bốc bài không hợp lệ!** | **mới — viết theo lối câu của client, chờ chủ dự án duyệt** | `852` bị từ chối vì lý do khác lượt (vd. bốc lần hai) |
 
 ## 8. Luật đã chốt — chủ dự án, 2026-10-26
 
@@ -270,8 +273,20 @@ Mã: `backend/src/Games.Phom/` — mỗi luật ghim bằng test (`backend/tests
 
 ## 10. Đồng hồ
 - Client vẽ thanh **20 s** mỗi lượt (`startCountDown(20)`, PFS:466); nối lại chặn `rmT` ở 20 s (PFS:983). **Một** đồng hồ cho cả lượt
-  (bốc/ăn, hạ, gửi, đánh). Server: như TLMN, 20 s + phần dư sau thanh (`TurnMargin`) — con số chốt ở bước cắm game.
-- `tfeg` (độ dài màn kết quả) — chốt ở bước cắm game.
+  (bốc/ăn, hạ, gửi, đánh): nước của chính ghế (ăn, hạ, gửi) **không** đặt lại đồng hồ; chỉ lượt mới mới có đồng hồ mới.
+- Số đã chốt khi cắm game (`Platform.GameHost/Games/Phom/PhomClock.cs`, cùng lối TLMN — server chỉ đi sau khi cái client vẽ đã hết):
+
+| Tên | Bao lâu | Nguồn |
+|---|---|---|
+| Lượt (`Turn`) | thanh 20 s + `TurnMargin` 1 s = **21 s** | PFS:466 |
+| Lượt đầu ván (`FirstTurn`) | hoạt cảnh chia 2,5 s + 21 s | lá thứ mười bay sau 0,92 s + 1,2 s (PFS:903-962); bằng số của TLMN |
+| `tfeg` (`ResultDisplay`) | **5 s**, gửi trong mọi ảnh chụp | như TLMN |
+| Pha kết quả, ván chơi hết | 5 s + 1,5 s = **6,5 s** | client hiện kết quả `tfeg` (PFS:568-570) |
+| Pha kết quả, ván ù | 1,3 s + 5 s + 1,5 s = **7,8 s** | client bày phỏm người ù, chờ 0,8 s, rồi hiện `tfeg` + 0,5 s (PFS:1818-1824, 2188) |
+
+- Hết giờ: máy đánh nốt **cả lượt** của ghế đó trong một bước (`TimeoutMove` lặp tới khi đánh một lá hoặc ván kết), đánh dấu từng nước
+  "máy đánh" trong biên bản; khung đếm lượt máy (ghế chỉ có nước máy mà không có nước nào của mình trong ván ⇒ rời bàn sau ván, câu
+  chung của khung).
 
 ## 11. Lá úp — ai thấy gì
 - Tay bài của một ghế: chỉ ghế đó (`850.cs`, `202.cs` dòng của mình, lá bốc `852.cs`).
@@ -287,19 +302,28 @@ Mã: `backend/src/Games.Phom/` — mỗi luật ghim bằng test (`backend/tests
 | 1 | `313` không `Mu` ⇒ cỡ bàn duy nhất (§2) | **lead đã làm** trong gói `p6-framework` (2026-10-26): game một cỡ lấy luôn cỡ đó; `Mu: 0` hay thiếu `Mu` đều vào bàn |
 | 2 | `300` của Phỏm đếm người (§2) | **lead đã làm** trong gói `p6-framework`: `300` gửi một dòng mỗi mức cược cho game kiểu Phỏm/Binh |
 | 3 | `TienLenPlugInTests` quét tên `RoundState` / `RoundTranscript` trên **mọi** `src/` ⇒ đỏ khi có luật thuần thứ hai | **lead đã sửa** trong gói `p6-framework`: test chỉ soi tệp Tiến Lên; mỗi game đặt tên trong luật của nó và tệp `*Round.cs` của nó |
-| 4 | Người ngồi xem giữa ván (§4) | e2e ở bước cắm game |
-| 5 | Câu `mgs` cho các lời từ chối không có mã riêng (§7), `tfeg`, `TurnMargin` | bước cắm game, chủ dự án duyệt câu chữ |
+| 4 | Người ngồi xem giữa ván (§4) | e2e client thật (sau khi gộp) |
+| 5 | Câu `mgs` "Bốc bài không hợp lệ!" (§7) | **chờ chủ dự án duyệt**; `tfeg`, `TurnMargin` đã chốt (§10) |
 | 6 | Bot ví cho bàn Phỏm | sau bản nguyên xi (`THIET-KE-BOT-CHUNG.md` §3.4) |
+| 7 | Ba bài kiểm dùng chung đếm cứng danh sách game: `CardTableSchemaTests` (`card_game` = "1"), `GameSwitchTests` ×2 (7 công tắc) | **HANDOFF lead** — V070 làm chúng thành "1,8" / 8; làn không sửa dòng dùng chung (`NHAT-KY.md`) |
 
 ## 13. Mã hiện thực
 - Luật thuần: `backend/src/Games.Phom/` — `Card`, `CardSet`, `Meld` (+ `Melds`: xếp bài, chia phỏm, gửi), `Deal`, `Round`
   (máy trạng thái, nước máy, `ViewOf`), `RoundView`, `Settlement`, `RoundTranscript`.
 - Test: `backend/tests/Games.Phom.Tests/` — 10.000 ván ngẫu nhiên có hạt giống (`RoundPropertyTests`), kịch bản từng luật
   (`RoundTests`, `MaximumLossTests`), đối chiếu vét cạn của phép xếp bài (`MeldsTests`), tiền (`SettlementTests`), biên bản, góc nhìn.
-- Khung dây: `backend/src/Platform.Protocol/Phom/` — `PhomWire` (số lệnh, `PhomSeatStatus` = `pS`, `PhomRefusalCode` = `c`),
+- Khung dây: `backend/src/Platform.Protocol/Phom/` — `PhomWire` (số lệnh, `PhomSeatStatus` = `pS`),
   `PhomFrames` (mỗi khung một hàm; hàm nào mang bài chỉ có chỗ cho MỘT tay bài; gợi ý rỗng thì bỏ khoá). Khung vàng:
   `backend/tests/Platform.GameHost.Tests/PhomFramesTests.cs` — từng ký tự JSON, từng byte MessagePack (byte viết theo đặc tả bằng
   một bộ ghi khác bộ ghi của server).
 - e2e: `e2e/phom-rules.mjs`, `e2e/phom-frames.mjs` (+ `*.test.mjs`, `node --test`; `phom-frames.test.mjs` đọc lại mọi khung vàng
   của server ở chỗ chúng được viết), `e2e/phom-flow.mjs` (khung chờ host).
-- Chưa có: `Platform.GameHost/Games/Phom/`, migration V070 (`game.card_game (8)` + công tắc gid 8 ĐÓNG).
+- Lớp game (cắm vào khung P6): `backend/src/Platform.GameHost/Games/Phom/` — `PhomGame` (`ITableGame`: luật bàn, `HoldFor` =
+  `Settlement.MaximumLoss`, chia, bộ nhớ "người thắng ván trước"), `PhomRound` (`ITableRound`; tệp DUY NHẤT ngoài luật giữ trạng thái
+  ván và biên bản, cả hai là trường riêng), `PhomFrameTypes` (khung cho MỘT ghế dựng từ góc nhìn của ghế đó; khung cho cả bàn chỉ từ sự
+  kiện công khai của luật — không bao giờ từ `CardDrawn`), `PhomClock`, `PhomWords`. Đăng ký: `CardTableHosting`.
+- Migration **V070** (`Persistence/Sql/V070_phom.sql`, `20261027030000_Phom`): công tắc gid 8 chèn **ĐÓNG** + dòng `game.card_game (8)`.
+  Nhà vận hành mở bằng trang admin (`Games.tsx` có tên "Phỏm"); lịch sử chơi gọi tên "Phỏm" (`HistoryRounds`).
+- Test lớp game: `backend/tests/Platform.GameHost.Tests/Phom/` — `PhomGameTests` (luật bàn, chia, một ván kịch bản từng khung, máy
+  đánh hộ, nối lại, ù), `PhomTableRunTests` (720 ván ở bàn thật qua `TableActor` — §11 và tiền, xem `NHAT-KY.md`), `PhomOnPostgresTests`
+  (một ván trên sổ cái PostgreSQL thật); kiến trúc: `backend/tests/Platform.Architecture.Tests/PhomPlugInTests.cs`.

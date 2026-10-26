@@ -83,28 +83,3 @@ public enum PhomSeatStatus
     /// <summary>To act, has sent this turn.</summary>
     Sent = 7,
 }
-
-/// <summary>
-/// <c>c</c> of cmd 1 at a Phỏm table: the six codes the client has words of its own for (AlonePhomMessageManager.ts:198-201).
-/// Any other refusal is sent with words only.
-/// </summary>
-public enum PhomRefusalCode
-{
-    /// <summary>"Ăn bài không hợp lệ!"</summary>
-    Eat = 400,
-
-    /// <summary>"Ù không hợp lệ!"</summary>
-    Declare = 401,
-
-    /// <summary>"Hạ phỏm không hợp lệ!"</summary>
-    Lay = 402,
-
-    /// <summary>"Gửi bài không hợp lệ!"</summary>
-    Send = 403,
-
-    /// <summary>"Đánh bài không hợp lệ!"</summary>
-    Discard = 405,
-
-    /// <summary>"Phải hạ trước khi đánh bài!"</summary>
-    LayFirst = 406,
-}

@@ -50,8 +50,8 @@ public readonly record struct SettlementLine(SettlementReason Reason, int Count,
 /// <para>
 /// THE GUARD AT THE HOLD is here: a seat that owes more than <see cref="Settlement.MaximumOwedInStakes"/> cannot be built,
 /// as a round that does not balance cannot (<see cref="RoundSettlement"/>). What the server held at the deal would not
-/// cover it, so it stops here, before any money moves. It cannot fire while that maximum is the maximum, which
-/// MaximumLossTests proves; it is there for the day a rule changes and the proof was not run again.
+/// cover it, so it stops here, before any money moves. It cannot fire while that maximum is the maximum (the argument at
+/// <see cref="Settlement.MaximumOwedInStakes"/>); it is there for the day a rule changes and the argument was not made again.
 /// </para>
 /// </summary>
 public sealed record SeatSettlement
@@ -182,7 +182,9 @@ public static class Settlement
     /// <summary>
     /// The most a seat can OWE in a round of <paramref name="players"/> seats, in stakes: every other seat eats three of its
     /// cards, one of them the final card, and it then covers the table for a win, <c>5 × (players − 1)</c> — more than the
-    /// four of a seat that never laid. MaximumLossTests proves no round owes more.
+    /// four of a seat that never laid. The bound is an argument, not a search: a seat eats at most three cards (one per
+    /// meld), never after it laid, and at most one of them final; the winner ate at most three, so one seat at most covers.
+    /// MaximumLossTests reaches it exactly at two seats; no random round of RoundPropertyTests goes beyond it.
     /// </summary>
     public static int MaximumOwedInStakes(int players)
     {

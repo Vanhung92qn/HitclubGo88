@@ -219,11 +219,12 @@ public readonly record struct SeatResult(int Seat, CardSet Hand, int Points, Res
 public sealed record RoundOutcome
 {
     internal RoundOutcome(
-        RoundEnding ending, int winnerSeat, int? coveringSeat, ImmutableArray<Meld> winningMelds, Card? lastDiscard,
+        RoundEnding ending, int winnerSeat, int finishingSeat, int? coveringSeat, ImmutableArray<Meld> winningMelds, Card? lastDiscard,
         ImmutableArray<SeatResult> seats, ImmutableArray<Eat> eats, ImmutableArray<LaidMeld> table)
     {
         Ending = ending;
         WinnerSeat = winnerSeat;
+        FinishingSeat = finishingSeat;
         CoveringSeat = coveringSeat;
         WinningMelds = winningMelds;
         LastDiscard = lastDiscard;
@@ -236,6 +237,9 @@ public sealed record RoundOutcome
 
     /// <summary>"Nhất", or the seat that declared.</summary>
     public int WinnerSeat { get; }
+
+    /// <summary>The seat whose move ended the round: the one that declared, or the one that threw the last card.</summary>
+    public int FinishingSeat { get; }
 
     /// <summary>
     /// The seat that pays the whole table's share of a win ("đền làng", owner decision 2026-10-26): the seat three of whose
@@ -269,9 +273,10 @@ public sealed class RoundState
 {
     internal RoundState(
         ImmutableArray<SeatState> seats, int? turnSeat, TurnStep step, bool layingTurn, MoveKind? lastMove, ImmutableArray<Card> stock,
-        ImmutableArray<LaidMeld> table, (int Seat, Card Card)? lastDiscard, ImmutableArray<Eat> eats, RoundOutcome? outcome)
+        ImmutableArray<LaidMeld> table, (int Seat, Card Card)? lastDiscard, ImmutableArray<Eat> eats, RoundOutcome? outcome, Card? drawn = null)
     {
         Seats = seats;
+        Drawn = drawn;
         TurnSeat = turnSeat;
         Step = step;
         IsLayingTurn = layingTurn;
@@ -311,6 +316,9 @@ public sealed class RoundState
 
     /// <summary>Every eat so far, in order.</summary>
     public ImmutableArray<Eat> Eats { get; }
+
+    /// <summary>The card the last move drew, when it was a draw: the drawer's alone to see. Null after any other move.</summary>
+    public Card? Drawn { get; }
 
     public RoundOutcome? Outcome { get; }
 
@@ -604,9 +612,15 @@ public static class Round
         var sendable = myTurn && state.Step == TurnStep.Act && own.HasLaid ? Melds.Sendable(OthersMelds(state, seat), own.Hand) : CardSet.Empty;
         ImmutableArray<Card> arranged = best is null ? [.. own.Hand] : [.. best.Melds.SelectMany(m => m.Cards), .. best.Deadwood];
 
+        var lastMove = myTurn ? state.LastMove : null;
         return new RoundView(
             seat, own.Hand, own.Eaten, own.Discards, own.HasLaid, others.MoveToImmutable(), state.Table, state.Stock.Length, state.TurnSeat,
-            state.Step, state.IsLayingTurn, myTurn ? state.LastMove : null, mayEat, !own.HasActed && Melds.IsDryWin(own.Hand), toLay, sendable, arranged);
+            state.Step, state.IsLayingTurn, lastMove, mayEat, !own.HasActed && Melds.IsDryWin(own.Hand), toLay, sendable, arranged)
+        {
+            LastDiscard = state.LastDiscard,
+            Drawn = lastMove == MoveKind.Draw ? state.Drawn : null,
+            LastEat = lastMove == MoveKind.Eat ? state.Eats[^1] : null,
+        };
     }
 
     /// <summary>The winning arrangement of a hand that has not laid — at most one card out of a meld — or null.</summary>
@@ -662,7 +676,7 @@ public static class Round
         var hand = own.Hand.With(card);
         var noMeld = state.IsLayingTurn && own.Eaten.IsEmpty && Melds.Best(hand, CardSet.Empty) is { Melds.IsEmpty: true };
         var seats = Replace(state.Seats, own with { Hand = hand, HasActed = true });
-        var after = With(state, seats: seats, step: TurnStep.Act, lastMove: MoveKind.Draw, stock: state.Stock.RemoveAt(0), lastDiscard: null);
+        var after = With(state, seats: seats, step: TurnStep.Act, lastMove: MoveKind.Draw, stock: state.Stock.RemoveAt(0), lastDiscard: null, drawn: card);
         return Taken(after, new CardDrawn(seat, card, after.Stock.Length, noMeld));
     }
 
@@ -807,7 +821,7 @@ public static class Round
         var seats = Replace(state.Seats, own with { Hand = own.Hand.Without(card), Discards = own.Discards.Add(card), HasActed = true });
         if (NextToPlay(seats, seat) is not { } next)
         {
-            return FinishPlayed(state, seats, card);
+            return FinishPlayed(state, seats, card, seat);
         }
 
         var nextSeat = seats[IndexOf(seats, next)];
@@ -834,9 +848,9 @@ public static class Round
     }
 
     // Every seat played its turns: the fewest points wins; equal points, the seat that laid first. A seat that never laid
-    // is "móm" and comes after every seat that did; when no seat laid, the fewest points wins all the same, the seats in
-    // the order of play from the first seat breaking a tie.
-    private static MoveResult FinishPlayed(RoundState state, ImmutableArray<SeatState> seats, Card lastDiscard)
+    // is "móm" and comes after every seat that did; when no seat laid, the fewest points wins all the same, the lower seat
+    // number breaking a tie (docs/HOP-DONG-PHOM.md §8.7).
+    private static MoveResult FinishPlayed(RoundState state, ImmutableArray<SeatState> seats, Card lastDiscard, int lastSeat)
     {
         var laid = seats.Where(s => s.HasLaid).OrderBy(s => s.Hand.Points).ThenBy(s => s.LaidOrder).ToList();
         int winner;
@@ -858,7 +872,7 @@ public static class Round
 
         ImmutableArray<SeatResult> results =
             [.. seats.Select(s => new SeatResult(s.Seat, s.Hand, s.Hand.Points, places.GetValueOrDefault(s.Seat, ResultPlace.NoMeld), s.HasLaid))];
-        var outcome = new RoundOutcome(RoundEnding.Played, winner, coveringSeat: null, [], lastDiscard, results, state.Eats, state.Table);
+        var outcome = new RoundOutcome(RoundEnding.Played, winner, lastSeat, coveringSeat: null, [], lastDiscard, results, state.Eats, state.Table);
         var after = new RoundState(seats, turnSeat: null, state.Step, state.IsLayingTurn, MoveKind.Discard, state.Stock, state.Table, lastDiscard: null, state.Eats, outcome);
         return Taken(after, new RoundFinished(outcome));
     }
@@ -884,7 +898,7 @@ public static class Round
             : full ? ResultPlace.FullWin : ResultPlace.Win;
         ImmutableArray<SeatResult> results = [.. state.Seats.Select(s => new SeatResult(
             s.Seat, s.Hand, s.Hand.Points, s.Seat == seat ? winnerPlace : s.Seat == covering ? ResultPlace.CoversTable : ResultPlace.None, s.HasLaid))];
-        var outcome = new RoundOutcome(ending, seat, covering, melds, lastDiscard: null, results, state.Eats, state.Table);
+        var outcome = new RoundOutcome(ending, seat, seat, covering, melds, lastDiscard: null, results, state.Eats, state.Table);
         var seats = Replace(state.Seats, own with { HasActed = true });
         var after = new RoundState(seats, turnSeat: null, state.Step, state.IsLayingTurn, MoveKind.Declare, state.Stock, state.Table, lastDiscard: null, state.Eats, outcome);
         return Taken(after, new RoundFinished(outcome));
@@ -895,10 +909,10 @@ public static class Round
     private static RoundState With(
         RoundState state, ImmutableArray<SeatState>? seats = null, int? turnSeat = null, TurnStep? step = null, bool? layingTurn = null,
         MoveKind? lastMove = null, ImmutableArray<Card>? stock = null, ImmutableArray<LaidMeld>? table = null,
-        (int Seat, Card Card)? lastDiscard = null, ImmutableArray<Eat>? eats = null) =>
+        (int Seat, Card Card)? lastDiscard = null, ImmutableArray<Eat>? eats = null, Card? drawn = null) =>
         new(
             seats ?? state.Seats, turnSeat ?? state.TurnSeat, step ?? state.Step, layingTurn ?? state.IsLayingTurn, lastMove, stock ?? state.Stock,
-            table ?? state.Table, lastDiscard, eats ?? state.Eats, outcome: null);
+            table ?? state.Table, lastDiscard, eats ?? state.Eats, outcome: null, drawn);
 
     private static ImmutableArray<SeatState> Replace(ImmutableArray<SeatState> seats, SeatState seat) => seats.SetItem(IndexOf(seats, seat.Seat), seat);
 

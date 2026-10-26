@@ -206,21 +206,6 @@ public static class PhomFrames
         Finished(new JsonObject { ["uid"] = TableWire.Uid(playerId), ["pS"] = Int(EndedOnDiscard), ["cs"] = Int(Card(card)) }, playerId, rows);
 
     /// <summary>
-    /// 1, a refused move with the client's code (PMM:198-201): for 400-406 the client shows its own words and not
-    /// <c>mgs</c>; <c>mgs</c> is still sent — a page that left the table reads it (Tables.TableFrames.Error).
-    /// </summary>
-    public static JsonArray Refused(PhomRefusalCode code, string words)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(words);
-        if (!Enum.IsDefined(code))
-        {
-            throw new ArgumentOutOfRangeException(nameof(code), code, "A code the client has words for: 400 to 406.");
-        }
-
-        return Extension(new JsonObject { ["cmd"] = Int(TableWire.Error), ["c"] = Int((long)code), ["mgs"] = words });
-    }
-
-    /// <summary>
     /// 202 with <c>re: 1</c>, for ONE dealt seat that comes back to a running round (PMM:75-99; PFS:981-1352): the table's
     /// snapshot plus <c>re</c>, <c>rmT</c> (what is left of the turn, 20,000 at the most), <c>cP</c> the seat to act,
     /// <c>ns</c> the cards left to draw, <c>mes</c> every meld on the table; on every row <c>pi</c> — a dealt seat without it

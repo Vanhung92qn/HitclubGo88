@@ -281,6 +281,7 @@ internal static class HistoryWords
         14 => "Xóc Dĩa Tứ Linh",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
+        8 => "Phỏm",
         _ => "Game bài",
     };
 

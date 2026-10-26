@@ -18,6 +18,8 @@
     <ProjectReference Include="..\Platform.Protocol\Platform.Protocol.csproj" />
     <!-- Tiến Lên's pure rules: the game class behind the card tables (Games/TienLen) puts them at a table. -->
     <ProjectReference Include="..\Games.TienLen\Games.TienLen.csproj" />
+    <!-- Phỏm's pure rules, put at a table by Games/Phom. -->
+    <ProjectReference Include="..\Games.Phom\Games.Phom.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -29,10 +29,10 @@ test('every golden frame of the server reads the same from its bytes and from it
     bytes: [...found[2].replace(/\/\/.*$/gm, '').matchAll(/"([0-9A-F-]*)"/g)].map((piece) => piece[1]).join('').split('-').map((byte) => parseInt(byte, 16)),
   }));
   assert.equal(golden.length, (source.match(/FrameAssert\.Golden\(/g) ?? []).length, 'every golden frame read');
-  assert.ok(golden.length >= 13, `${golden.length} golden frames`);
+  assert.ok(golden.length >= 12, `${golden.length} golden frames`);
 
   const readers = { [CMD.DEAL]: readDeal, [CMD.TURN]: readTurn, [CMD.DRAW]: readDraw, [CMD.EAT]: readEat, [CMD.LAY]: readLay, [CMD.SEND]: readSend,
-    [CMD.RESULT]: readResult, [CMD.ERROR]: readError, [CMD.SNAPSHOT]: readPhomSnapshot };
+    [CMD.RESULT]: readResult, [CMD.SNAPSHOT]: readPhomSnapshot };
   const seen = new Set();
   for (const frame of golden) {
     const fromText = decode(frame.text);
@@ -44,7 +44,7 @@ test('every golden frame of the server reads the same from its bytes and from it
     seen.add(fromText[1].cmd);
   }
 
-  assert.deepEqual([...seen].sort((a, b) => a - b), [CMD.ERROR, CMD.SNAPSHOT, CMD.DEAL, CMD.TURN, CMD.DRAW, CMD.EAT, CMD.LAY, CMD.RESULT, CMD.SEND]);
+  assert.deepEqual([...seen].sort((a, b) => a - b), [CMD.SNAPSHOT, CMD.DEAL, CMD.TURN, CMD.DRAW, CMD.EAT, CMD.LAY, CMD.RESULT, CMD.SEND]);
 });
 
 test('851: the discard is ONE number — a list would be read as A♠ — and the eat button only when said', () => {

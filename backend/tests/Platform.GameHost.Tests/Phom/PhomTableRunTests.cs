@@ -1,0 +1,525 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Games.Phom;
+using Platform.GameHost.Games.Phom;
+using Platform.GameHost.Realtime;
+using Platform.GameHost.Tests.Tables;
+using Platform.Infrastructure.Tables;
+using Platform.Protocol;
+using Platform.Protocol.Phom;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Tests.Phom;
+
+/// <summary>
+/// The real game at real tables: hundreds of rounds through the real <see cref="Tables.TableActor"/>, with the fake store
+/// and a recording socket for every seat — two, three and four players, who draw, eat when the button shows, lay in
+/// their laying turn, send, throw, declare a win, and leave turns to the machine. Each player reads ONLY its own socket,
+/// as a page does, and plays from what it read. When a round is settled, everything every socket was told in it is read
+/// against the round's own record (the deal, the stock, every move, as the table handed it to the store):
+/// <list type="bullet">
+/// <item><b>hidden cards</b> — the deal a socket reads is its seat's hand and no other; a drawn card reaches the drawer's
+/// socket alone, and it is the card the stock gave; no frame to another socket has room for it; a seat's suggestions
+/// (<c>ssc</c>, <c>sMs</c>, <c>sAMC</c>, <c>sAC</c>) reach that seat alone and hold only cards it has held; every frame is
+/// the same frame in both codecs;</item>
+/// <item><b>money</b> — what the table handed the store is the rules' settlement of the round the record plays again to,
+/// seat by seat, with the rake's base; the store took it; every main balance moved by the seat's net.</item>
+/// </list>
+/// </summary>
+public sealed class PhomTableRunTests
+{
+    private const int Tables = 240;
+
+    private const int RoundsATable = 3;
+
+    private const long Stake = 1_000;
+
+    // What a frame may hold for one seat alone: the eat button and the suggestions; in a snapshot's row also the hand.
+    private static readonly string[] SuggestionKeys = ["ssc", "sMs", "sAMC", "sAC"];
+
+    private static readonly string[] OwnRowKeys = ["cs", "ssc", "puid", "sMs", "sAMC", "sAC"];
+
+    [Fact]
+    public async Task Rounds_at_real_tables_tell_each_socket_only_its_own_cards_and_pay_what_the_rules_say()
+    {
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var table = 0; table < Tables; table++)
+        {
+            var random = new Random(20261027 + table);
+            await using var world = await TableWorld.CreateAsync(new PhomGame(), Stake, 4, random: new SeededRandom(random.Next()));
+            var players = new List<Player>();
+            for (var i = 0; i < 2 + (table % 3); i++)
+            {
+                players.Add(new Player(1001 + i, await world.SitAsync(1001 + i, balance: 10_000_000)));
+            }
+
+            await world.AdvanceAsync(TimeSpan.FromSeconds(1));
+            for (var round = 0; round < RoundsATable && players.Count >= 2; round++)
+            {
+                await PlayRoundAsync(world, players, random, seen, $"table {table}, round {round}");
+                await world.AdvanceAsync(PhomClock.WinResultPhase + TimeSpan.FromSeconds(1));
+                foreach (var gone in players.Where(player => player.Seat.LeaveWords is not null))
+                {
+                    seen[$"left: {gone.Seat.LeaveWords}"] = seen.GetValueOrDefault($"left: {gone.Seat.LeaveWords}") + 1;
+                }
+
+                players.RemoveAll(player => player.Seat.LeaveWords is not null);
+            }
+
+            Assert.True(world.Log.Errors.Count == 0, $"table {table}: {string.Join(" | ", world.Log.Errors)}");
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Join(Environment.NewLine, seen.OrderBy(kind => kind.Key, StringComparer.Ordinal).Select(kind => $"{kind.Key}: {kind.Value}")));
+
+        // A check that never saw what it guards proves nothing.
+        string[] mustSee = ["round of 2", "round of 3", "round of 4", "ending Played", "ending Win", "eat", "final eat", "lay", "send", "draw",
+            "declare", "machine turn", "came back", "snapshot checked", "drawn card checked", "suggestion checked", "eat button checked", "refused out of turn",
+            $"refused eat: {PhomWords.BadEat}", $"refused discard: {PhomWords.BadDiscard}", $"refused discard: {PhomWords.LayFirst}"];
+        Assert.All(mustSee, kind => Assert.True(seen.ContainsKey(kind), $"no round had \"{kind}\"; seen: {string.Join(", ", seen.Keys.Order(StringComparer.Ordinal))}"));
+    }
+
+    private static async Task PlayRoundAsync(TableWorld world, List<Player> players, Random random, Dictionary<string, int> seen, string where)
+    {
+        void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
+
+        var holds = world.Store.Calls.Count(call => call.What == "hold");
+        foreach (var player in players)
+        {
+            player.StartRound();
+        }
+
+        // Everybody else says ready; the owner — the first seated — starts with the same command.
+        foreach (var player in players.Skip(1))
+        {
+            await world.SayAsync(player.Seat, TableWire.Ready);
+        }
+
+        await world.SayAsync(players[0].Seat, TableWire.Ready);
+        var hold = (HoldRequest)Assert.Single(world.Store.Calls.Where(call => call.What == "hold").Skip(holds)).Request!;
+        Saw($"round of {hold.Seats.Length}");
+
+        for (var steps = 0; !Settled(world, hold.RoundId); steps++)
+        {
+            Assert.True(steps < 1_000, $"{where}: the round does not end");
+            foreach (var player in players)
+            {
+                player.Model.Read(player.Seat.Watch);
+            }
+
+            if (random.Next(40) == 0)
+            {
+                // A page that lost its socket comes back on a new one and plays on from the snapshot alone.
+                var back = players[random.Next(players.Count)];
+                back.ComeBack(await world.RejoinAsync(back.Seat));
+                await world.PastQuietAsync();
+                Saw("came back");
+                continue;
+            }
+
+            var turn = players[0].Model.Turn ?? throw new Xunit.Sdk.XunitException($"{where}: nobody is to act");
+            var actor = players.Single(player => player.Model.Uid == turn);
+            if (random.Next(20) == 0 && players.Find(player => player != actor && player.Model.AnyCard is not null) is { } early)
+            {
+                // A page that throws out of its turn is told so, and nothing moves.
+                var errors = early.Seat.Errors.Count;
+                await world.SayAsync(early.Seat, PhomWire.Discard, new JsonObject { ["cs"] = early.Model.AnyCard!.Value.Code });
+                Assert.True(early.Seat.Errors.Count == errors + 1 && early.Seat.Errors[^1] == PhomWords.NotYourTurn, $"{where}: a discard out of turn");
+                Saw("refused out of turn");
+                continue;
+            }
+
+            var choice = actor.OwnMoves > 0 && random.Next(7) == 0 ? null : actor.Model.Choose(random);
+            if (choice is not { } move)
+            {
+                // The turn is left to the machine: its clock runs out.
+                Saw("machine turn");
+                await world.AdvanceAsync(PhomClock.FirstTurn + TimeSpan.FromSeconds(1));
+                continue;
+            }
+
+            var before = actor.Seat.Errors.Count;
+            await world.SayAsync(actor.Seat, move.Command, move.Body);
+            actor.OwnMoves++;
+            var name = move.Command switch
+            {
+                PhomWire.Draw => "draw",
+                PhomWire.Eat => "eat",
+                PhomWire.Lay => "lay",
+                PhomWire.Send => "send",
+                PhomWire.Declare => "declare",
+                _ => "discard",
+            };
+
+            // The page knew from what it read whether the move breaks a rule; the table says the same, in the same words.
+            var refused = actor.Seat.Errors.Count > before ? actor.Seat.Errors[^1] : null;
+            Assert.True(refused == move.Refusal, $"{where}: {name} {move.Body.ToJsonString()} — the page expected \"{move.Refusal}\", the table said \"{refused}\"");
+            if (refused is not null)
+            {
+                Saw("refused");
+                Saw($"refused {name}: {refused}");
+                await world.AdvanceAsync(PhomClock.FirstTurn + TimeSpan.FromSeconds(1));
+            }
+            else
+            {
+                Saw(name);
+            }
+        }
+
+        Check(world, players, hold, seen, where);
+    }
+
+    // The round as the store took it, and everything every socket was told in it.
+    private static void Check(TableWorld world, List<Player> players, HoldRequest hold, Dictionary<string, int> seen, string where)
+    {
+        void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
+
+        // The money: the rules' settlement of the round the record plays again to, seat by seat.
+        var settle = (SettleRequest)world.Store.Calls.Last(call => call.What == "settle" && ((SettleRequest)call.Request!).RoundId == hold.RoundId).Request!;
+        Assert.Equal(RoundTranscript.Format, settle.RecordFormat);
+        var record = RoundTranscript.Decode(settle.RecordFormat, settle.Record.Span);
+        var outcome = record.Replay().Outcome ?? throw new Xunit.Sdk.XunitException($"{where}: the record does not end the round");
+        Saw($"ending {outcome.Ending}");
+        Saw(outcome.Eats.Any(eat => eat.IsFinal) ? "final eat" : "no final eat");
+        var paid = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints);
+        Assert.Equal(paid.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), settle.Seats.Select(seat => (seat.Seat, seat.Net, seat.Rake)));
+        Assert.True((paid.Collected, paid.Rake) == (settle.Collected, settle.Rake), $"{where}: the rake's base and the rake");
+        Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(hold.RoundId));
+        Assert.Equal(0, paid.Seats.Sum(seat => seat.Net) + paid.Rake);
+        Assert.Equal(Settlement.MaximumLoss(Stake, hold.Seats.Length), hold.Hold);
+
+        // What each seat ever held: its deal, the cards the stock gave it, the cards it ate.
+        var seatOf = hold.Seats.ToDictionary(seat => seat.PlayerId, seat => seat.Seat);
+        var held = record.Deal.Hands.ToDictionary(hand => hand.Seat, hand => hand.Hand);
+        var draws = new List<(int Seat, Card Card)>();
+        var drawn = 0;
+        foreach (var (seat, move, _) in record.Moves)
+        {
+            if (move.Kind == MoveKind.Draw)
+            {
+                draws.Add((seat, record.Deal.Stock[drawn++]));
+                held[seat] = held[seat].With(draws[^1].Card);
+            }
+        }
+
+        foreach (var eat in outcome.Eats)
+        {
+            held[eat.EaterSeat] = held[eat.EaterSeat].With(eat.Card);
+        }
+
+        foreach (var player in players)
+        {
+            var me = player.Model.Uid;
+            var seat = seatOf[player.PlayerId];
+            var draw = 0;
+            var finishes = 0;
+            foreach (var (watch, index) in player.Sockets.SelectMany(socket => Enumerable.Range(socket.From, socket.Watch.Frames.Count - socket.From).Select(index => (socket.Watch, index))))
+            {
+                // Each frame is one frame in both codecs.
+                Assert.Equal(
+                    FrameAssert.Json(WireCodec.DecodeMessagePack(watch.Bytes[index], 4096)!),
+                    FrameAssert.Json(WireCodec.DecodeJson(watch.JsonBytes[index], 4096)!));
+                if (watch.Frames[index][1] is not JsonObject body || !FrameValues.TryInteger(body["cmd"], out var cmd))
+                {
+                    continue;
+                }
+
+                var own = cmd switch
+                {
+                    PhomWire.Deal => true,
+                    PhomWire.Draw or PhomWire.Lay => Text(body["uid"]) == me,
+                    PhomWire.Eat => Text(body["fP"]?["uid"]) == me,
+                    PhomWire.Turn => Text(body["tP"]?["uid"]) == me,
+                    _ => false,
+                };
+                foreach (var key in SuggestionKeys)
+                {
+                    if (body.ContainsKey(key))
+                    {
+                        Assert.True(own, $"{where}: {key} reached player {me} in a frame that is not its own: {body.ToJsonString()}");
+                        Assert.True(held[seat].ContainsAll(Codes(body[key])), $"{where}: {key} shows player {me} a card it never held");
+                        Saw(key == "ssc" ? "eat button checked" : "suggestion checked");
+                    }
+                }
+
+                switch (cmd)
+                {
+                    case PhomWire.Deal:
+                        Assert.Equal(record.Deal.Hands.Single(hand => hand.Seat == seat).Hand, Codes(body["cs"]));
+                        break;
+                    case PhomWire.Draw:
+                        var (drawer, card) = draws[draw++];
+                        Assert.Equal(seatOf[long.Parse(Text(body["uid"])!, CultureInfo.InvariantCulture)], drawer);
+                        if (drawer == seat)
+                        {
+                            Assert.True(FrameValues.TryInteger(body["cs"], out var code) && code == card.Code, $"{where}: the drawer was told another card");
+                            Saw("drawn card checked");
+                        }
+                        else
+                        {
+                            Assert.False(body.ContainsKey("cs"), $"{where}: player {me} was told a card another seat drew");
+                        }
+
+                        break;
+                    case TableWire.Snapshot when body.ContainsKey("re"):
+                        // The one row with a hand and suggestions is the player's own, and they are cards it held.
+                        foreach (var row in body["ps"]!.AsArray().Select(row => row!.AsObject()))
+                        {
+                            var mine = Text(row["uid"]) == me;
+                            Assert.True(!mine || row.ContainsKey("cs"), $"{where}: a snapshot without {me}'s own hand");
+                            foreach (var key in OwnRowKeys.Where(row.ContainsKey))
+                            {
+                                Assert.True(mine, $"{where}: a snapshot shows {me} the {key} of player {Text(row["uid"])}");
+                                Assert.True(held[seat].ContainsAll(Codes(row[key])), $"{where}: a snapshot shows {me} a card it never held ({key})");
+                            }
+                        }
+
+                        Saw("snapshot checked");
+                        break;
+                    case PhomWire.Finish:
+                        finishes++;
+                        break;
+                }
+            }
+
+            Assert.Equal(draws.Count, draw);
+            Assert.True(finishes == 1, $"{where}: player {me} was told the end {finishes} times");
+        }
+    }
+
+    private static bool Settled(TableWorld world, long roundId) =>
+        world.Store.Calls.Any(call => call.What == "settle" && ((SettleRequest)call.Request!).RoundId == roundId);
+
+    private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static CardSet Codes(JsonNode? node)
+    {
+        var cards = CardSet.Empty;
+        if (node is JsonArray list)
+        {
+            foreach (var item in list)
+            {
+                if (FrameValues.TryInteger(item, out var code))
+                {
+                    cards = cards.With(new Card((int)code));
+                }
+            }
+        }
+
+        return cards;
+    }
+
+    private sealed class Player(long playerId, TestSeat seat)
+    {
+        public long PlayerId { get; } = playerId;
+
+        public TestSeat Seat { get; private set; } = seat;
+
+        public SeatModel Model { get; } = new(playerId);
+
+        /// <summary>The sockets of this round, in order, each with where the round's frames start in it.</summary>
+        public List<(RecordingWatch Watch, int From)> Sockets { get; } = [];
+
+        public int OwnMoves { get; set; }
+
+        public void StartRound()
+        {
+            Sockets.Clear();
+            Sockets.Add((Seat.Watch, Seat.Watch.Frames.Count));
+            Model.Reset(Seat.Watch.Frames.Count);
+            OwnMoves = 0;
+        }
+
+        /// <summary>The player is back on a new socket: its page knows nothing but what that socket tells it.</summary>
+        public void ComeBack(TestSeat seat)
+        {
+            Seat = seat;
+            Sockets.Add((seat.Watch, 0));
+            Model.Reset(0);
+        }
+    }
+
+    /// <summary>
+    /// A player's page, as far as a test needs one: what its own socket told it of its hand, its eaten cards, its discards
+    /// on the table, the melds, whose turn it is and whether it may eat — and a random move it would make from that.
+    /// </summary>
+    private sealed class SeatModel(long playerId)
+    {
+        private readonly Dictionary<int, (string Owner, CardSet Cards)> _melds = [];
+        private CardSet _hand;
+        private CardSet _eaten;
+        private int _discards;
+        private bool _laid;
+        private bool _toTake;
+        private bool _mayEat;
+        private int _read;
+
+        public string Uid { get; } = playerId.ToString(CultureInfo.InvariantCulture);
+
+        public string? Turn { get; private set; }
+
+        public void Reset(int from)
+        {
+            _read = from;
+            _melds.Clear();
+            (_hand, _eaten, _discards, _laid, _toTake, _mayEat, Turn) = (CardSet.Empty, CardSet.Empty, 0, false, false, false, null);
+        }
+
+        public void Read(RecordingWatch watch)
+        {
+            for (; _read < watch.Frames.Count; _read++)
+            {
+                if (watch.Frames[_read][1] is not JsonObject body || !FrameValues.TryInteger(body["cmd"], out var cmd))
+                {
+                    continue;
+                }
+
+                switch (cmd)
+                {
+                    case TableWire.Snapshot when body.ContainsKey("re"):
+                        var row = body["ps"]!.AsArray().Select(row => row!.AsObject()).Single(row => Text(row["uid"]) == Uid);
+                        _melds.Clear();
+                        foreach (var meld in body["mes"]!.AsArray())
+                        {
+                            _melds[(int)(long)meld!["meid"]!] = (Text(meld["uid"])!, Codes(meld["cs"]));
+                        }
+
+                        (_hand, _eaten, _discards) = (Codes(row["cs"]), Codes(row["sCs"]), row["dCs"]!.AsArray().Count);
+                        _laid = _melds.Values.Any(meld => meld.Owner == Uid);
+                        Turn = Text(body["cP"]);
+                        _toTake = Turn == Uid && (long)row["pS"]! == (long)PhomSeatStatus.ToTake && _hand.Count <= Deal.HandSize;
+                        _mayEat = row["ssc"] is JsonValue resumeEat && resumeEat.GetValue<bool>();
+                        break;
+                    case PhomWire.Deal:
+                        _hand = Codes(body["cs"]);
+                        Turn = Text(body["tP"]?["uid"]);
+                        _toTake = Turn == Uid && _hand.Count == Deal.HandSize;
+                        break;
+                    case PhomWire.Turn:
+                        if (Text(body["fP"]?["uid"]) == Uid && FrameValues.TryInteger(body["fP"]?["dCs"], out var thrown))
+                        {
+                            _hand = _hand.Without(new Card((int)thrown));
+                            _discards++;
+                        }
+
+                        Turn = Text(body["tP"]?["uid"]);
+                        _toTake = Turn == Uid;
+                        _mayEat = body["ssc"] is JsonValue ssc && ssc.GetValue<bool>();
+                        break;
+                    case PhomWire.Draw:
+                        if (FrameValues.TryInteger(body["cs"], out var card))
+                        {
+                            _hand = _hand.With(new Card((int)card));
+                            _toTake = false;
+                        }
+
+                        break;
+                    case PhomWire.Eat:
+                        var eaten = new Card((int)(long)body["cs"]!);
+                        if (Text(body["fP"]?["uid"]) == Uid)
+                        {
+                            (_hand, _eaten, _toTake) = (_hand.With(eaten), _eaten.With(eaten), false);
+                        }
+
+                        if (Text(body["fP"]?["puid"]) == Uid)
+                        {
+                            _discards--;
+                        }
+
+                        break;
+                    case PhomWire.Lay:
+                        foreach (var meld in body["mes"]!.AsArray())
+                        {
+                            _melds[(int)(long)meld!["meid"]!] = (Text(body["uid"])!, Codes(meld["cs"]));
+                        }
+
+                        if (Text(body["uid"]) == Uid)
+                        {
+                            (_hand, _eaten, _laid) = (_hand.Except(_melds.Values.Where(meld => meld.Owner == Uid).Aggregate(CardSet.Empty, (all, meld) => all.Union(meld.Cards))), CardSet.Empty, true);
+                        }
+
+                        break;
+                    case PhomWire.Send:
+                        foreach (var sent in body["aMs"]!.AsArray())
+                        {
+                            var id = (int)(long)sent!["meid"]!;
+                            var code = new Card((int)(long)sent["cs"]!);
+                            _melds[id] = (_melds[id].Owner, _melds[id].Cards.With(code));
+                            if (Text(body["uid"]) == Uid)
+                            {
+                                _hand = _hand.Without(code);
+                            }
+                        }
+
+                        break;
+                    case PhomWire.Finish:
+                        Turn = null;
+                        break;
+                }
+            }
+        }
+
+        /// <summary>A card in this page's hand, or null before the deal.</summary>
+        public Card? AnyCard => _hand.IsEmpty ? null : _hand.Lowest;
+
+        /// <summary>
+        /// A move this page would make now, with the words it expects the table to refuse it with (null when the move
+        /// keeps the rules); null when it is not sure of its hand (the machine then plays).
+        /// </summary>
+        public PageMove? Choose(Random random)
+        {
+            if (Turn != Uid || !_hand.ContainsAll(_eaten))
+            {
+                return null;
+            }
+
+            if (_toTake)
+            {
+                // The eat button shows exactly when an eat keeps the rules; now and then a page eats without it.
+                return _mayEat && random.Next(3) != 0 ? new(PhomWire.Eat, [], null)
+                    : !_mayEat && random.Next(10) == 0 ? new(PhomWire.Eat, [], PhomWords.BadEat)
+                    : new(PhomWire.Draw, [], null);
+            }
+
+            if (!_laid && Melds.Tightest(_hand, _eaten) is { } tightest && tightest.Deadwood.Count <= 1 && random.Next(4) != 0)
+            {
+                return new(PhomWire.Declare, [], null);
+            }
+
+            var layingTurn = !_laid && _discards == Deal.TurnsPerSeat - 1;
+            var best = Melds.Best(_hand, _eaten);
+            if (layingTurn && best is { Melds.IsEmpty: false } && random.Next(6) != 0)
+            {
+                // A lay that would leave nothing to throw is no lay: that hand is a win, to declare.
+                return new(PhomWire.Lay, new JsonObject { ["cs"] = random.Next(2) == 0 ? new JsonArray() : List(best.Melded) },
+                    best.Melded == _hand ? PhomWords.BadLay : null);
+            }
+
+            if (_laid && random.Next(2) == 0)
+            {
+                var targets = _melds.Where(meld => meld.Value.Owner != Uid).Select(meld => new LaidMeld(meld.Key, 0, Meld.Classify(meld.Value.Cards)!)).ToList();
+                if (Melds.Sendable(targets, _hand) is { IsEmpty: false } sendable)
+                {
+                    return new(PhomWire.Send, new JsonObject { ["cs"] = List(sendable) },
+                        sendable.Count >= _hand.Count || Melds.Place(targets, sendable) is null ? PhomWords.BadSend : null);
+                }
+            }
+
+            var throwable = _hand.Except(_eaten).ToList();
+            if (throwable.Count == 0)
+            {
+                return null;
+            }
+
+            // Laying comes before the last throw; a card an eaten card needs to stay in a meld stays in the hand.
+            var card = throwable[random.Next(throwable.Count)];
+            return new(PhomWire.Discard, new JsonObject { ["cs"] = card.Code },
+                layingTurn && best is { Melds.IsEmpty: false } ? PhomWords.LayFirst
+                : !Melds.CanLayEaten(_hand.Without(card), _eaten) ? PhomWords.BadDiscard
+                : null);
+        }
+
+        private static JsonArray List(CardSet cards) => [.. cards.Select(card => (JsonNode?)JsonValue.Create((long)card.Code))];
+    }
+
+    private readonly record struct PageMove(long Command, JsonObject Body, string? Refusal);
+}

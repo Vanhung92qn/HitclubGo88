@@ -398,5 +398,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | bốc / ăn / hạ / gửi / đánh / báo ù (Phỏm) | `Draw` / `Eat` / `Lay` / `Send` / `Discard` / `Declare` (`MoveKind`) | | lượt hạ (lượt bắt đầu với 3 lá trên chiếu) / cây chốt (ăn trong lượt hạ) | `LayingTurn` (`IsLayingTurn`) / final eat (`Eat.IsFinal`) |
 | phỏm trên bàn (số `meid`) / một lá gửi | `LaidMeld` / `SentCard` | | cạ (đôi, hoặc hai lá cùng chất cách 1–2) / ù khan | partial meld (`Melds.HasPartialMeld`) / `DryWin` |
 | ù / ù tròn / ù đền / đền làng (một ghế trả thay cả bàn) | `Win` / `FullWin` / `CoveredWin` / `CoversTable` (`CoveringSeat`) | | móm / Nhất · Nhì · Ba · Bét / Xào Khan (chưa định nghĩa, không gửi) | `NoMeld` / `First` · `Second` · `Third` · `Last` / `ResultPlace.Undecided` |
+| người thắng ván trước (bộ nhớ bàn Phỏm: đi đầu ván sau) / ghế đánh lá cuối (`855`) | `LastWinner` / `FinishingSeat` | | lá vừa bốc / nước ăn vừa rồi (chỉ trong góc nhìn của chính ghế đó) | `RoundView.Drawn` / `RoundView.LastEat` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

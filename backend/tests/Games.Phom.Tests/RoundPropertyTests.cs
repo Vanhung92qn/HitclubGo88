@@ -150,8 +150,12 @@ public sealed class RoundPropertyTests
 
         // The checks above looked at every kind of round: a check that never saw what it guards proves nothing.
         string[] mustSee = ["Eat", "final eat", "Lay", "Send", "Discard", "Declare", "machine Draw", "machine Discard", "machine Lay", "móm drawn",
-            "laying turn", "turn after laying", "ending Played", "ending Win", "win", "móm", "everybody laid"];
+            "laying turn", "turn after laying", "ending Played", "ending Win", "ending DryWin", "win", "móm", "everybody laid"];
         Assert.All(mustSee, what => Assert.True(seen.ContainsKey(what), $"{players} players: no round had \"{what}\"; seen: {string.Join(", ", seen.Keys.Order())}"));
+
+        // A covered win needs a winner that ate three cards of one seat: the random rounds of three and four seats reach
+        // it; at two seats it is MaximumLossTests' scripted round, the one that owes the whole hold.
+        Assert.True(players == 2 || seen.ContainsKey("covered win"), $"{players} players: no round had a covered win");
     }
 
     // Everything a seat may see stays apart: each of the 52 cards is in one hand, one pile, one meld, the stock, or the
