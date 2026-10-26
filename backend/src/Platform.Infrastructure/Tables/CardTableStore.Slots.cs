@@ -137,7 +137,7 @@ public sealed partial class CardTableStore
             return new StoreAnswer<SlotSweep>.Unavailable();
         }
 
-        var stacksCashedOut = await CashOutEachAsync(stranded, cancellationToken).ConfigureAwait(false);
+        var (stacksCashedOut, stacksForAPerson) = await CashOutEachAsync(stranded, cancellationToken).ConfigureAwait(false);
 
         // 5. What is left, COUNTED by the database: the slot is swept only at 0 of both — compared, never assumed.
         var left = await AskAsync(
@@ -155,7 +155,7 @@ public sealed partial class CardTableStore
             cancellationToken).ConfigureAwait(false);
         return left is StoreAnswer<(long Rounds, long Stacks)>.Done { Value: var (liveRounds, stacksLeft) }
             ? new StoreAnswer<SlotSweep>.Done(new SlotSweep(
-                checked((int)tablesClosed), rounds.Voided, rounds.Quarantined, checked((int)seatsEnded), checked((int)liveRounds), stacksCashedOut, checked((int)stacksLeft)))
+                checked((int)tablesClosed), rounds.Voided, rounds.Quarantined, checked((int)seatsEnded), checked((int)liveRounds), stacksCashedOut, Left(stacksLeft, stacksForAPerson)))
             : new StoreAnswer<SlotSweep>.Unavailable();
     }
 
@@ -326,33 +326,33 @@ public sealed partial class CardTableStore
             $"""
             WITH asked AS (
                 SELECT (SELECT count(*) FROM game.card_round AS r
-                         WHERE r.host_slot = $1 AND r.status = {(short)CardRoundStatus.Playing} AND r.host_epoch < $2) AS live,
-                       (SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded) AS stacks
+                         WHERE r.host_slot = $1 AND r.status = {(short)CardRoundStatus.Playing} AND r.host_epoch < $2) AS live
             ), marked AS (
                 UPDATE game.card_host AS h
                    SET ready_at = coalesce(h.ready_at, clock_timestamp())
                   FROM asked
-                 WHERE h.slot = $1 AND h.epoch = $2 AND asked.live = 0 AND asked.stacks = 0
+                 WHERE h.slot = $1 AND h.epoch = $2 AND asked.live = 0
                 RETURNING h.slot
             )
             SELECT EXISTS (SELECT 1 FROM marked), asked.live,
-                   EXISTS (SELECT 1 FROM game.card_host AS h WHERE h.slot = $1 AND h.epoch = $2),
-                   asked.stacks
+                   EXISTS (SELECT 1 FROM game.card_host AS h WHERE h.slot = $1 AND h.epoch = $2)
               FROM asked
             """,
-            Read,
+            Quick,
             parameters => AddSlotAndEpoch(parameters, slot, epoch),
             async (reader, token) =>
             {
                 await reader.ReadAsync(token).ConfigureAwait(false);
 
-                // Fails closed (CLAUDE.md rule 16): a slot whose earlier epochs still have a round playing — or a table
-                // stack a sweep would cash out — is NOT swept, whatever its caller believed: "compared, never assumed" is
-                // the database's to keep too.
+                // Fails closed (CLAUDE.md rule 16): a slot whose earlier epochs still have a round playing is NOT swept,
+                // whatever its caller believed — "compared, never assumed" is the database's to keep too. (The table
+                // stacks those epochs left are compared by the sweep's own count, which the host waits on: a stack that a
+                // quarantine's void frees AFTER that count is the cash-out of stacks nobody uses', every fifteen seconds —
+                // not a reason to throw here: review rs-vb1, L3.)
                 return reader.GetBoolean(0) || !reader.GetBoolean(2)
                     ? reader.GetBoolean(0)
                     : throw new InvalidOperationException(
-                        $"Slot {slot} cannot be marked swept: {reader.GetInt64(1)} rounds of its earlier epochs are still playing and {reader.GetInt64(3)} table stacks of their tables are not cashed out. Sweep until none is left.");
+                        $"Slot {slot} cannot be marked swept: {reader.GetInt64(1)} rounds of its earlier epochs are still playing. Sweep until none is left.");
             },
             cancellationToken);
 

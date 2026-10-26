@@ -27,6 +27,7 @@ internal sealed class TableMetrics
     private readonly UpDownCounter<long> _registryPending;
     private readonly Counter<long> _registryResends;
     private readonly Counter<long> _reports;
+    private readonly Counter<long> _buyIns;
     private readonly Histogram<double> _hold;
     private readonly Histogram<double> _settle;
 
@@ -55,6 +56,7 @@ internal sealed class TableMetrics
         _policy = meter.CreateCounter<long>("tables.idle.policy", description: "What the idle policy of waiting tables did, by what: seat absent, seat silent, seat not ready (each a seat removed), owner idle (the table given to another seat), table alone (a table closed)");
         _chat = meter.CreateCounter<long>("tables.chat", description: "Chat lines that reached a table, by outcome: told, dropped (blank, or not one line of text)");
         _reports = meter.CreateCounter<long>("tables.reports", description: "'Báo quây' reports, by outcome: recorded, answered only (the player's second within a minute)");
+        _buyIns = meter.CreateCounter<long>("tables.buyins", description: "Buy-ins at tables of the table stack (699), by outcome: applied, refused (by why), echoed (a round on), invalid, conflict — the last two never normal");
         _hold = meter.CreateHistogram<double>("tables.hold.duration", "ms", "From a hold's first send to its outcome known, resends included");
         _settle = meter.CreateHistogram<double>("tables.settle.duration", "ms", "From a settlement's first send to its outcome known, resends included");
     }
@@ -105,6 +107,8 @@ internal sealed class TableMetrics
     public void RegistryResend(string what) => _registryResends.Add(1, Tag("what", what));
 
     public void Report(string outcome) => _reports.Add(1, Tag("outcome", outcome));
+
+    public void BuyIn(string outcome) => _buyIns.Add(1, Tag("outcome", outcome));
 
     public void Held(TimeSpan took) => _hold.Record(took.TotalMilliseconds);
 

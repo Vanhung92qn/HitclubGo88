@@ -659,6 +659,8 @@ public sealed class TableHostTests
             store.MarkNoticesShownAsync(noticeIds, cancellationToken);
 
         public Task<StoreAnswer<ImmutableArray<PoolCount>>> ReadPoolsAsync(int gameId, CancellationToken cancellationToken) => store.ReadPoolsAsync(gameId, cancellationToken);
+
+        public Task<StoreAnswer<ImmutableArray<TableCount>>> ReadTablesAsync(int gameId, CancellationToken cancellationToken) => store.ReadTablesAsync(gameId, cancellationToken);
     }
 
     /// <summary>

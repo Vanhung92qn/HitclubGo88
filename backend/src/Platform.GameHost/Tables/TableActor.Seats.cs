@@ -76,7 +76,7 @@ internal sealed partial class TableActor
             EnsureOwner(fresh: seat);
         }
 
-        _audience.TellOthers(seat.Place, TableFrames.SeatJoined(Row(seat)));
+        _audience.TellOthers(seat.Place, TableFrames.SeatJoined(GameRow(seat)));
         TellSnapshot(seat, answersJoin: true);
         Answer(confirm.Reply, new RoomJoin.Joined(binding, _commands));
     }
@@ -451,18 +451,24 @@ internal sealed partial class TableActor
         _seats.Length,
         (long)_game.Rules.ResultDisplay.TotalMilliseconds,
         [.. Seated().Select(Row)],
-        CountdownMilliseconds: phase == TablePhase.Waiting && _countdown is { } countdown ? TableFrames.Milliseconds(_time.GetElapsedTime(Now, countdown.DueAt)) : 0);
+        CountdownMilliseconds: phase == TablePhase.Waiting && _countdown is { } countdown ? TableFrames.Milliseconds(_time.GetElapsedTime(Now, countdown.DueAt)) : 0,
+        Result: _stage == Stage.Showing && _shownResult is { } shown ? TableAudience.Public(shown) : null,
+        ResultLeftMilliseconds: _stage == Stage.Showing && _shownResult is not null ? TableFrames.Milliseconds(_time.GetElapsedTime(Now, _showingUntil)) : 0);
 
     /// <summary>
-    /// A seat as a snapshot draws it. The money under the name is what the player OWNS at this table: the main balance
-    /// plus what the round in progress holds of it — so the number does not jump at the deal (docs/THIET-KE-P6.md §5.7).
+    /// A seat as a snapshot draws it. Holding per round, the money under the name is what the player OWNS at this table:
+    /// the main balance plus what the round in progress holds of it — so the number does not jump at the deal
+    /// (docs/THIET-KE-P6.md §5.7). At a table of the table stack the game draws the chips (<see cref="TableSeat.Chips"/>)
+    /// beside the main balance.
     /// </summary>
     private TableSeat Row(Seat seat) => new(
         seat.PlayerId,
         seat.Place,
         seat.DisplayName,
-        seat.Shown.Gold + (seat.Dealt && _liveRound is not null ? _hold : 0),
+        _buyIn is null ? seat.Shown.Gold + (seat.Dealt && _liveRound is not null ? _hold : 0) : seat.Shown.Gold,
         seat.Place == _owner,
         Avatars.UrlFor(seat.PlayerId),
-        seat.Ready);
+        seat.Ready,
+        Chips: _buyIn is null ? 0 : seat.Chips,
+        Dealt: seat.Dealt);
 }

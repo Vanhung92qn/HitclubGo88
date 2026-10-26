@@ -271,6 +271,9 @@ internal sealed class StandingBook(FakeTableStore store) : ISeatRegistry
 
     public Task<StoreAnswer<long>> RecordReportAsync(TableReport report, CancellationToken cancellationToken) => store.RecordReportAsync(report, cancellationToken);
 
+    public Task<StoreAnswer<ImmutableArray<TableCount>>> ReadTablesAsync(int gameId, CancellationToken cancellationToken) =>
+        store.ReadTablesAsync(gameId, cancellationToken);
+
     public Task<StoreAnswer<ImmutableArray<PoolCount>>> ReadPoolsAsync(int gameId, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _poolReads);

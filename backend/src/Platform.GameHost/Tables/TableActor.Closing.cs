@@ -116,7 +116,7 @@ internal sealed partial class TableActor
 
         var roundWords = fate switch
         {
-            RoundFate.Voided => RefundedBy(cause),
+            RoundFate.Voided => _buyIn is null ? RefundedBy(cause) : ChipsKeptBy(cause),
             RoundFate.Settled => ResultStands(cause),
             RoundFate.Quarantined or RoundFate.InDoubt => TableWords.RoundUnderReview,
             _ => null,
@@ -178,6 +178,7 @@ internal sealed partial class TableActor
         _end = null;
         _owner = null;
         _deal = [];
+        _dealChips = [];
         _mailbox.Close();
         Publish();
         _closed(this, fenced);
@@ -316,6 +317,17 @@ internal sealed partial class TableActor
         CloseCause.RetireLimit => TableWords.RoundVoidedForUpgrade,
         CloseCause.Operator => TableWords.ClosedByOperatorRefunded,
         _ => TableWords.RoundVoidedByFault,
+    };
+
+    /// <summary>
+    /// What a seat of a round of the TABLE STACK reads when the table closes and the round's void has committed: no coin
+    /// moved under it, nothing was refunded — its chips are kept (§11 Q-E), and its sitting's end takes them home.
+    /// </summary>
+    private static string ChipsKeptBy(CloseCause cause) => cause switch
+    {
+        CloseCause.RetireLimit => TableWords.RoundVoidedForUpgradeChipsKept,
+        CloseCause.Operator => TableWords.ClosedByOperatorChipsKept,
+        _ => TableWords.RoundVoidedChipsKept,
     };
 
     /// <summary>What a seat of a round reads when the table closes and the round is SETTLED: never a refund.</summary>

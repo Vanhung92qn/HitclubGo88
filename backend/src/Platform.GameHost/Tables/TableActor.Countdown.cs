@@ -17,7 +17,7 @@ internal sealed partial class TableActor
     private RunningCountdown? _countdown;
 
     /// <summary>The seats whose pages show them ready: what a countdown follows. The deal asks who is there.</summary>
-    private int ReadyCount() => Seated().Count(seat => seat.Ready);
+    private int ReadyCount() => Seated().Count(seat => seat.Ready && Dealable(seat));
 
     /// <summary>
     /// At a waiting table of a game that counts down, once <see cref="TableRules.MinimumPlayers"/> seats are ready and no

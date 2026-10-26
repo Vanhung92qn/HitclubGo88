@@ -16,6 +16,9 @@ public sealed partial class CardTableStore
     /// <summary>Notices one read of a player's standing carries at most, oldest first: the rest come with the next read.</summary>
     public const int MostNoticesARead = 32;
 
+    /// <summary>The most tables one read of a game's open tables names (<see cref="ReadTablesAsync"/>): the lobby lists no more.</summary>
+    public const int MostTablesListed = 300;
+
     public async Task<TableOpening> OpenTableAsync(SlotClaim claim, int gameId, long stake, int seats, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(claim);
@@ -344,6 +347,31 @@ public sealed partial class CardTableStore
                 parameters => parameters.Add(Bigints(noticeIds)),
                 async (reader, token) => checked((int)await ReadLongAsync(reader, token).ConfigureAwait(false)),
                 cancellationToken);
+
+    public Task<StoreAnswer<ImmutableArray<TableCount>>> ReadTablesAsync(int gameId, CancellationToken cancellationToken) =>
+        AskAsync(
+            $"""
+            SELECT t.id, t.stake, t.seats, t.host_slot, count(s.id)
+              FROM game.card_table AS t
+              LEFT JOIN game.card_seat AS s ON s.table_id = t.id AND s.left_at IS NULL
+             WHERE t.status = 1 AND t.game_id = $1
+             GROUP BY t.id
+             ORDER BY t.stake, t.id
+             LIMIT {MostTablesListed}
+            """,
+            Read,
+            parameters => parameters.Add(Smallint(gameId)),
+            async (reader, token) =>
+            {
+                var tables = ImmutableArray.CreateBuilder<TableCount>();
+                while (await reader.ReadAsync(token).ConfigureAwait(false))
+                {
+                    tables.Add(new TableCount(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt16(2), reader.GetInt16(3), checked((int)reader.GetInt64(4))));
+                }
+
+                return tables.ToImmutable();
+            },
+            cancellationToken);
 
     public Task<StoreAnswer<ImmutableArray<PoolCount>>> ReadPoolsAsync(int gameId, CancellationToken cancellationToken) =>
         AskAsync(

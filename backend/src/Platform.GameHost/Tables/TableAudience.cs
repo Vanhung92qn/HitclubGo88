@@ -159,6 +159,16 @@ internal sealed class TableAudience(long tableId, int places)
         return Encode(frame.ToWire());
     }
 
+    /// <summary>
+    /// A PUBLIC frame of a game — the result everybody at the table was told — as its page reads it, to be drawn again into
+    /// the game's own snapshot of a result phase (<c>TableSnapshot.Result</c>). Built anew at each call.
+    /// </summary>
+    public static System.Text.Json.Nodes.JsonArray Public(TableFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        return frame.ToWire();
+    }
+
     /// <summary>A frame already encoded, to everybody bound.</summary>
     public void TellAll(WireFrame frame) => SendAllBut(seat: -1, frame);
 

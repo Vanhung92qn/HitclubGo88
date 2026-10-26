@@ -20,9 +20,17 @@ internal sealed partial class TableActor
     private RoundClock? _roundClock;
     private long _showingDeadline;
 
+    // In a result phase: the frame that told the result, and when the phase ends (the host's clock) — what a seat that
+    // comes back meanwhile is shown (TableSnapshot.Result).
+    private TableFrame? _shownResult;
+    private long _showingUntil;
+
     // The seats of the round this table last sent a hold for: the round in progress, or the one whose result is shown.
     // Empty while the table waits. It says which seats a round's words are ABOUT when the table closes.
     private ImmutableArray<DealtSeat> _deal = [];
+
+    // What each seat of _deal brought to the round, in its order, once the hold is applied: the most it can lose.
+    private ImmutableArray<long> _dealChips = [];
 
     // The round whose hold is known to be applied — or was sent and is in doubt — and that is neither settled nor voided,
     // as far as this table knows.
@@ -62,6 +70,9 @@ internal sealed partial class TableActor
                 return;
             case TableWire.Report:
                 OnReport(seat);
+                return;
+            case TableWire.BuyIn when _buyIn is not null:
+                await OnBuyInAsync(seat, received.Body, stop);
                 return;
             default:
                 break;
@@ -314,16 +325,23 @@ internal sealed partial class TableActor
 
                 // A seat that is not ready holds nothing back: it watches the round (probe S3). Neither does a ready
                 // seat nobody is behind: it is not dealt in, and its mark goes — every page then shows what is dealt.
+                // At a table of the table stack a seat short of chips is not dealt in either (K2): it keeps its mark, and
+                // its place for the rule of a short seat.
                 var dealing = new List<Seat>(_seats.Length);
                 foreach (var seat in Seated().ToList())
                 {
-                    if (seat == starter || (seat.Ready && IsAlive(seat)))
+                    if (seat != starter && !seat.Ready)
                     {
-                        dealing.Add(seat);
+                        continue;
                     }
-                    else if (seat.Ready)
+
+                    if (seat != starter && !IsAlive(seat))
                     {
                         TakeReadyBack(seat);
+                    }
+                    else if (Dealable(seat))
+                    {
+                        dealing.Add(seat);
                     }
                 }
 
@@ -341,7 +359,10 @@ internal sealed partial class TableActor
 
                 ImmutableArray<DealtSeat> deal = [.. dealing.Select(seat => new DealtSeat(seat.Place, seat.PlayerId))];
                 var request = new DealRequest(deal, _stake, _memory);
-                var hold = _game.HoldFor(_stake, deal.Length);
+
+                // Holding per round, what each seat of the deal may lose at most; at a table of the table stack, the least
+                // chips a seat must bring — a stake: what each seat of the round puts in first. Its chips are what it holds.
+                var hold = _buyIn is null ? _game.HoldFor(_stake, deal.Length) : _stake;
                 if (hold < _stake || hold <= 0 || hold > MostHold)
                 {
                     throw new InvalidOperationException($"Game {_game.GameId} holds {hold} at stake {_stake}: a hold covers the stake at least, and fits a frame.");
@@ -351,10 +372,11 @@ internal sealed partial class TableActor
                 var holding = new HoldRequest(
                     _host, roundId, TableId, _game.GameId, _stake, hold, rules.RakeBasisPoints, rules.RulesVersion, _game.ParametersOf(request),
                     [.. dealing.Select(seat => new HeldSeat(seat.Place, seat.PlayerId, seat.LoginId))],
-                    CardMoneyModel.HoldPerRound);
+                    _buyIn is null ? CardMoneyModel.HoldPerRound : CardMoneyModel.TableStack);
 
                 var began = Now;
                 _deal = deal;
+                _dealChips = [];
                 sent = true;
                 var (outcome, attempts) = await UntilKnownAsync("hold", roundId, () => _money.HoldAsync(holding, stop), stop);
 
@@ -376,6 +398,11 @@ internal sealed partial class TableActor
                         _hold = hold;
                         _rate = holding.RakeBasisPoints;
                         sent = false;
+
+                        // What each seat brings to the round, as the hold's own transaction read or wrote it: the hold,
+                        // or — the table stack — its chips at the deal, read under the lock of its stack.
+                        _dealChips = [.. deal.Select(dealt => _buyIn is null ? hold : ChipsOf(applied.Value, dealt.Seat))];
+                        request = request with { Chips = _dealChips };
                         _metrics.Held(_time.GetElapsedTime(began));
                         var gone = dealing.Where(seat => !IsAlive(seat)).ToList();
                         if (gone.Count > 0)
@@ -409,6 +436,7 @@ internal sealed partial class TableActor
                     case MoneyOutcome<HeldRound, HoldRefusal>.Refused { Why: HoldRefusal.Seats refusal }:
                         sent = false;
                         _deal = [];
+                        _dealChips = [];
                         if (!await StandUpAsync(refusal, stop))
                         {
                             return;
@@ -419,6 +447,7 @@ internal sealed partial class TableActor
                         // Nothing was written and nobody was debited: no round exists, and none is voided.
                         sent = false;
                         _deal = [];
+                        _dealChips = [];
                         SayMoneyFault(roundId, "hold", "invalid", invalid.Detail);
                         await CloseAsync(CloseCause.Fault, stop);
                         return;
@@ -468,6 +497,7 @@ internal sealed partial class TableActor
     {
         _stage = Stage.Waiting;
         _deal = [];
+        _dealChips = [];
         if (_countdown is not null)
         {
             EndCountdown();
@@ -537,6 +567,20 @@ internal sealed partial class TableActor
                 continue;
             }
 
+            if (refused.Fault == SeatHoldFault.CannotCover && _buyIn is not null)
+            {
+                // Fewer chips than a stake under the lock (the table's own number was older): the seat stays, NOT dealt
+                // in — the rule of a short seat decides when it leaves (K3). Its funds, refreshed above, say so; funds that
+                // would deal it again are no progress, and counted as none.
+                _metrics.HoldRefused("short of chips");
+                if (!Dealable(seat))
+                {
+                    stoodUp++;
+                }
+
+                continue;
+            }
+
             stoodUp++;
             switch (refused.Fault)
             {
@@ -596,7 +640,7 @@ internal sealed partial class TableActor
                 seat.Settled = null;
             }
 
-            Refresh(held.Seats, posted: true);
+            Refresh(held.Seats, posted: _buyIn is null);
             var round = _game.Deal(request, _random) ?? throw new InvalidOperationException("A game dealt no round.");
             if (round.Begin() is not RoundStep.Moved begun)
             {
@@ -674,6 +718,13 @@ internal sealed partial class TableActor
             throw new InvalidOperationException("A machine's move for a seat that is not of the deal.");
         }
 
+        if (!step.MachineMovesAlsoFor.IsDefault
+            && (step.MachineMovesAlsoFor.Any(other => !IsOfDeal(other) || other == step.MachineMoveFor)
+                || step.MachineMovesAlsoFor.Distinct().Count() != step.MachineMovesAlsoFor.Length))
+        {
+            throw new InvalidOperationException("The machine's moves for a seat that is not of the deal, or for one seat twice.");
+        }
+
         if (step.Finished is { } end)
         {
             CheckEnd(end);
@@ -706,9 +757,9 @@ internal sealed partial class TableActor
         long rake = 0;
         foreach (var seat in end.Seats)
         {
-            if (seat.Net < -_hold || seat.RakePaid < 0)
+            if (seat.Net < -ChipsOf(seat.Seat) || seat.RakePaid < 0)
             {
-                throw new InvalidOperationException("A round's end takes more than the hold of a seat, or a rake below zero.");
+                throw new InvalidOperationException("A round's end takes more than a seat brought to it, or a rake below zero.");
             }
 
             sum = checked(sum + seat.Net);
@@ -720,13 +771,31 @@ internal sealed partial class TableActor
             throw new InvalidOperationException("A round's end does not balance: its nets and its rake must sum to zero.");
         }
 
-        if (end.Collected < 0 || end.Collected > checked((_deal.Length - 1) * _hold) || rake > (long)((Int128)end.Collected * _rate / 10_000))
+        // The base is within what the OTHER seats brought: Σ of the deal − the least of it ((seats − 1) × hold, holding per round).
+        var others = _dealChips.Aggregate(Int128.Zero, (all, chips) => all + chips) - _dealChips.Min();
+        if (end.Collected < 0 || end.Collected > others || rake > (long)((Int128)end.Collected * _rate / 10_000))
         {
             throw new InvalidOperationException("A round's end takes a rake above the round's rate of its base, or names a base the other seats cannot have paid.");
         }
     }
 
     private bool IsOfDeal(int place) => _deal.Any(dealt => dealt.Seat == place);
+
+    /// <summary>What a seat of the deal brought to the round: the most it can lose.</summary>
+    private long ChipsOf(int place) =>
+        _dealChips.Length == _deal.Length && _deal.Select((dealt, at) => (dealt, at)).SingleOrDefault(found => found.dealt.Seat == place) is { dealt.PlayerId: > 0 } seat
+            ? _dealChips[seat.at]
+            : throw new InvalidOperationException($"Seat {place} is not of the deal, or the deal's chips are not known.");
+
+    /// <summary>A seat's chips at the deal, as the hold's transaction read them under its lock.</summary>
+    private static long ChipsOf(HeldRound held, int place) =>
+        held.Seats.SingleOrDefault(funds => funds.Seat == place) is { PlayerId: > 0 } funds
+            ? funds.Chips
+            : throw new InvalidOperationException($"The deal's answer has no row for seat {place}.");
+
+    /// <summary>The seats the machine played for in a step: <see cref="RoundStep.Moved.MachineMoveFor"/> and the others with it.</summary>
+    private static IEnumerable<int> MachineSeats(RoundStep.Moved step) =>
+        (step.MachineMoveFor is { } first ? [first] : Enumerable.Empty<int>()).Concat(step.MachineMovesAlsoFor.IsDefault ? [] : step.MachineMovesAlsoFor);
 
     /// <summary>The seat is a seat of the round this table last sent a hold for: whom a round's words are about.</summary>
     private bool IsOfTheRound(Seat seat) => _deal.Any(dealt => dealt.Seat == seat.Place && dealt.PlayerId == seat.PlayerId);
@@ -739,12 +808,18 @@ internal sealed partial class TableActor
     {
         _audience.Deliver(telling);
         _round = step.Next;
-        if (step.MachineMoveFor is { } place && _seats[place] is { } played)
+        var machine = false;
+        foreach (var place in MachineSeats(step))
         {
-            played.MachineMoves++;
-            _metrics.MachineTurn();
+            if (_seats[place] is { } played)
+            {
+                played.MachineMoves++;
+                _metrics.MachineTurn();
+                machine = true;
+            }
         }
-        else if (mover is not null)
+
+        if (!machine && mover is not null)
         {
             mover.OwnMoves++;
         }
@@ -940,15 +1015,26 @@ internal sealed partial class TableActor
             throw new InvalidOperationException("The settlement's rows are not the seats of the deal.");
         }
 
-        var result = TableAudience.Encode(end.Result.Tell([.. settled.Seats.Select(row => new SeatPayout(row.Seat, row.Net, row.BalanceAfter))]));
+        var told = end.Result.Tell([.. settled.Seats.Select(row => new SeatPayout(row.Seat, row.Net, row.BalanceAfter, row.Chips))]);
+        var result = TableAudience.Encode(told);
         foreach (var row in settled.Seats)
         {
             if (_seats[row.Seat] is { } seat && seat.PlayerId == row.PlayerId)
             {
                 // What the seat shows from now on, and — kept apart, where no news of the bus can reach it — the number
                 // the end of the result phase judges the seat on.
-                seat.Shown = Posted(seat.Shown, row.BalanceAfter);
-                seat.Settled = row.BalanceAfter;
+                if (_buyIn is null)
+                {
+                    seat.Shown = Posted(seat.Shown, row.BalanceAfter);
+                    seat.Settled = row.BalanceAfter;
+                }
+                else
+                {
+                    // The settlement posted on the stacks alone: the main balance is what its lock found.
+                    seat.Shown = seat.Shown with { Gold = row.BalanceAfter };
+                    seat.Chips = row.Chips;
+                    seat.Settled = row.Chips;
+                }
             }
         }
 
@@ -956,9 +1042,11 @@ internal sealed partial class TableActor
         _round = null;
         _end = null;
         _stage = Stage.Showing;
+        _shownResult = told;
         _audience.TellAll(result);
         var phase = end.ResultPhase > _game.Rules.ResultDisplay ? end.ResultPhase : _game.Rules.ResultDisplay;
         _showingDeadline = _clock.Schedule(this, phase);
+        _showingUntil = After(phase);
     }
 
     /// <summary>
@@ -972,18 +1060,21 @@ internal sealed partial class TableActor
     {
         _stage = Stage.Waiting;
         _showingDeadline = 0;
+        _shownResult = null;
         _deal = [];
-        var toSit = _game.HoldFor(_stake, _seats.Length);
+        _dealChips = [];
+        var toSit = _buyIn is null ? _game.HoldFor(_stake, _seats.Length) : 0;
         foreach (var seat in Seated().ToList())
         {
             // A seat of the round is judged on the balance ITS SETTLEMENT wrote, kept apart from what the seat shows:
             // news of the bus may have changed that meanwhile, and may be older than the settlement. A seat that watched
-            // is not judged here at all: the next hold decides for it, under its lock.
+            // is not judged here at all: the next hold decides for it, under its lock. At a table of the table stack a
+            // seat short of chips stays: the rule of a short seat gives it time to buy (K3).
             if (seat.Leaving)
             {
                 RemoveSeat(seat, words: null);
             }
-            else if (seat.Dealt && seat.Settled is { } balance && balance < toSit)
+            else if (_buyIn is null && seat.Dealt && seat.Settled is { } balance && balance < toSit)
             {
                 RemoveSeat(seat, TableWords.CannotCoverNextRound);
             }
@@ -1044,6 +1135,7 @@ internal sealed partial class TableActor
             if (_seats[fund.Seat] is { } seat && seat.PlayerId == fund.PlayerId)
             {
                 seat.Shown = posted ? Posted(seat.Shown, fund.Balance) : seat.Shown with { Gold = fund.Balance };
+                seat.Chips = fund.Chips;
             }
         }
     }

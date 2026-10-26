@@ -436,5 +436,7 @@ public sealed class RegistryWriterTests
         public Task<StoreAnswer<int>> MarkNoticesShownAsync(System.Collections.Immutable.ImmutableArray<long> noticeIds, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<StoreAnswer<System.Collections.Immutable.ImmutableArray<PoolCount>>> ReadPoolsAsync(int gameId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<StoreAnswer<System.Collections.Immutable.ImmutableArray<TableCount>>> ReadTablesAsync(int gameId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

@@ -93,6 +93,7 @@ public sealed record SeatRow(long Id, SeatKey Key, int GameId, long Stake, int S
 public readonly record struct PlayerNotice(long Id, string Body);
 public sealed record PlayerStanding(PlayerBalances Balances, long TableStack, SeatRow? Seat, ImmutableArray<PlayerNotice> Notices);
 public readonly record struct PoolCount(long Stake, int Seats, int Seated);
+public readonly record struct TableCount(long TableId, long Stake, int Seats, int Slot, int Seated);
 public sealed record TableReport(long TableId, long? RoundId, long ReporterId, ImmutableArray<SeatKey> Seated);
 public interface ISeatRegistry
 {
@@ -104,6 +105,7 @@ public interface ISeatRegistry
     Task<StoreAnswer<PlayerStanding>> ReadStandingAsync(long playerId, CancellationToken cancellationToken);
     Task<StoreAnswer<int>> MarkNoticesShownAsync(ImmutableArray<long> noticeIds, CancellationToken cancellationToken);
     Task<StoreAnswer<ImmutableArray<PoolCount>>> ReadPoolsAsync(int gameId, CancellationToken cancellationToken);
+    Task<StoreAnswer<ImmutableArray<TableCount>>> ReadTablesAsync(int gameId, CancellationToken cancellationToken);
 }
 public readonly record struct RoundIdBlock(long First, int Count);
 public readonly record struct HeldSeat(int Seat, long PlayerId, long LoginId);

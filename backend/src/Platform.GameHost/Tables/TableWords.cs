@@ -110,6 +110,33 @@ internal static class TableWords
     /// <summary>x — an operator closed the table under a round: ONLY once its refund has committed.</summary>
     public const string ClosedByOperatorRefunded = "Bàn đã được đóng để bảo trì. Tiền của bạn đã được hoàn lại đầy đủ.";
 
+    /// <summary>
+    /// The table stack (docs/THIET-KE-VI-BAN.md §11 Q-E, the owner's words): a round voided on a fault moved no coin — every
+    /// seat keeps the chips it had at the deal. Equal to <c>TableNotices.RoundVoidedChipsKept</c>, the store's notice.
+    /// </summary>
+    public const string RoundVoidedChipsKept = "Ván vừa rồi đã bị huỷ do sự cố máy chủ. Chip của bạn được giữ nguyên.";
+
+    /// <summary>The table stack: q's case — a round voided at the limit of an upgrade; nothing moved.</summary>
+    public const string RoundVoidedForUpgradeChipsKept = "Ván đã bị huỷ để nâng cấp máy chủ. Chip của bạn được giữ nguyên.";
+
+    /// <summary>The table stack: x's case — an operator closed the table under a round; nothing moved.</summary>
+    public const string ClosedByOperatorChipsKept = "Bàn đã được đóng để bảo trì. Chip của bạn được giữ nguyên.";
+
+    /// <summary>
+    /// The table stack (docs/THIET-KE-VI-BAN.md §11 Q-D, the owner's words): a seat with fewer chips than a stake did not
+    /// buy within its time at a waiting table (K3).
+    /// </summary>
+    public const string NotEnoughChips = "Bạn đã rời bàn vì không đủ chip cho ván tiếp theo.";
+
+    /// <summary>The table stack: a buy-in above what the main balance holds.</summary>
+    public const string BuyInCannotCover = "Bạn không đủ tiền để mua chip.";
+
+    /// <summary>The table stack: a first buy-in of a sitting below the least it buys (<c>mMBI</c>).</summary>
+    public static string BuyInBelowLeast(long least) => $"Lần mua chip đầu tiên cần ít nhất {Coins(least)}.";
+
+    /// <summary>The table stack: a buy-in that would take the seat's chips above the most it holds (<c>MMBI</c>) — refused whole (§1 C4).</summary>
+    public static string BuyInAboveMost(long most) => $"Chip trên bàn không được vượt quá {Coins(most)}.";
+
     /// <summary>a — the balance is below what the table asks of a player who sits down.</summary>
     public static string NeedsAtLeast(long minimum, long stake) =>
         $"Bạn cần tối thiểu {Coins(minimum)} để vào bàn mức cược {Coins(stake)}.";

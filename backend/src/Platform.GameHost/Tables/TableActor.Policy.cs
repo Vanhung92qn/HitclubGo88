@@ -86,6 +86,10 @@ internal sealed partial class TableActor
                     changed = true;
                 }
             }
+            else if (_buyIn is not null && ApplyShortRule(seat, now))
+            {
+                changed = true;
+            }
             else
             {
                 seat.SilentSince = null;
@@ -201,6 +205,7 @@ internal sealed partial class TableActor
             Sooner(seat.AbsentSince, _policy.AbsentSeatKept);
             Sooner(seat.SilentSince, _policy.SilentSeatKept);
             Sooner(seat.NotReadySince, _policy.NotReadyKept);
+            Sooner(seat.ShortSince, _policy.ShortSeatKept);
         }
 
         Sooner(_ownerIdleSince, _policy.OwnerIdle);

@@ -9,7 +9,9 @@
 -- and the sitting under kind 10 (C#: LedgerReferenceKind) — never kind 3, so nothing of the hold model's compaction,
 -- reconciliation and history ever meets a transaction of this model.
 --
--- Live: two columns with a constant default and one nullable column (no rewrite), a new small table, transaction kinds,
+-- Live: columns with a constant default or none (no rewrite) and their checks added NOT VALID on the round tables — enforced
+-- from now on, the rows already there validated by V051 in a transaction of its own, which reads them without stopping
+-- their writers (docs/VAN-HANH.md, "Migration trên bảng lớn"; review rs-vb1, M1) —, a new small table, transaction kinds,
 -- grants, trigger functions and three report functions replaced (CREATE OR REPLACE keeps owners and grants).
 
 -- ---------------------------------------------------------------------------------------------------
@@ -24,12 +26,16 @@ ALTER TABLE game.card_game
 -- deal, at least the stake; the round's hold is the largest of them (so ck_card_round_hold and ck_card_round_money hold as
 -- written: the rake's base within (dealt − 1) × the largest chips — the store's brake asks the exact Σ chips − least chips).
 ALTER TABLE game.card_round
-    ADD COLUMN money_model smallint NOT NULL DEFAULT 1 CONSTRAINT ck_card_round_money_model CHECK (money_model IN (1, 2));
+    ADD COLUMN money_model smallint NOT NULL DEFAULT 1;
+ALTER TABLE game.card_round
+    ADD CONSTRAINT ck_card_round_money_model CHECK (money_model IN (1, 2)) NOT VALID;
 
 -- Model 2, settled: the seat's table stack right after the settlement — its chips at the deal and its net (the deferred
 -- trigger below). NULL for every seat of a hold-per-round round, whose table stack is 0 after its settlement.
 ALTER TABLE game.card_round_seat
-    ADD COLUMN chips_after bigint CONSTRAINT ck_card_round_seat_chips_after CHECK (chips_after IS NULL OR chips_after BETWEEN 0 AND 9007199254740991);
+    ADD COLUMN chips_after bigint;
+ALTER TABLE game.card_round_seat
+    ADD CONSTRAINT ck_card_round_seat_chips_after CHECK (chips_after IS NULL OR chips_after BETWEEN 0 AND 9007199254740991) NOT VALID;
 
 -- A round is inserted under its game's model: a hold-per-round round of a stack game, or the reverse, is a fault of the
 -- caller. Assert-only (CLAUDE.md §8).
@@ -180,13 +186,17 @@ $$;
 -- A model-2 deal posts nothing, so the ledger keeps no intent for its round id: its answer keeps the SHA-256 of what the
 -- deal stated. The same id asked again with the same intent is a replay; with another, a conflict — never a second round.
 ALTER TABLE game.card_hold_answer
-    ADD COLUMN intent bytea CONSTRAINT ck_card_hold_answer_intent CHECK (intent IS NULL OR (applied AND length(intent) = 32));
+    ADD COLUMN intent bytea;
+ALTER TABLE game.card_hold_answer
+    ADD CONSTRAINT ck_card_hold_answer_intent CHECK (intent IS NULL OR (applied AND length(intent) = 32)) NOT VALID;
 
 -- What became of buy-in n of a sitting — said once, for good, as the answer of a round id (card_hold_answer):
 --   applied  the buy-in's ledger transaction committed (written in that transaction, claimed before any of its checks);
 --   refused  it was examined and refused: no money moved, and n is SPENT. Every attempt of (sitting, n), whenever its
 --            bytes reach the database, reads this refusal — an attempt the host gave up on a connection is executed when it
 --            arrives, and would otherwise commit a buy-in its table took as refused (review of the frame, FM2-3).
+-- With the SHA-256 of what the buy-in stated: the same (sitting, n) asked with another intent is a conflict, never the old
+-- answer (CLAUDE.md rule 3; review rs-vb1, L6).
 -- The table counts its sittings' buy-ins in memory; a sitting is a row, a new sitting a new row, so (sitting, n) never
 -- repeats across a restart (the lesson of the old system: a key holding a counter of the process, back at 1 after it).
 CREATE TABLE game.card_buy_in (
@@ -195,10 +205,12 @@ CREATE TABLE game.card_buy_in (
     applied      boolean     NOT NULL,
     -- Refused: why (C#: BuyInRefusal).
     refusal      smallint,
+    intent       bytea       NOT NULL,
     answered_at  timestamptz NOT NULL DEFAULT clock_timestamp(),
     PRIMARY KEY (seat_row_id, n),
     CONSTRAINT ck_card_buy_in_n CHECK (n >= 0),
-    CONSTRAINT ck_card_buy_in_refusal CHECK (applied = (refusal IS NULL) AND (refusal IS NULL OR refusal BETWEEN 1 AND 99))
+    CONSTRAINT ck_card_buy_in_refusal CHECK (applied = (refusal IS NULL) AND (refusal IS NULL OR refusal BETWEEN 1 AND 99)),
+    CONSTRAINT ck_card_buy_in_intent CHECK (length(intent) = 32)
 );
 
 INSERT INTO ledger.transaction_kind (code, name) VALUES (24, 'table_buy_in'), (25, 'table_cash_out');
@@ -211,7 +223,7 @@ GRANT INSERT (money_model) ON game.card_round TO platform_app;
 GRANT UPDATE (chips_after) ON game.card_round_seat TO platform_app;
 GRANT INSERT (intent) ON game.card_hold_answer TO platform_app;
 GRANT SELECT ON game.card_buy_in TO platform_app;
-GRANT INSERT (seat_row_id, n, applied, refusal) ON game.card_buy_in TO platform_app;
+GRANT INSERT (seat_row_id, n, applied, refusal, intent) ON game.card_buy_in TO platform_app;
 
 -- ---------------------------------------------------------------------------------------------------
 -- Statistics and compaction keep to the hold-per-round model (docs/THIET-KE-VI-BAN.md §11 Q-F: the table stack's history

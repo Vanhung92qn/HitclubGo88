@@ -156,9 +156,12 @@ public sealed partial class CardTableStore
             var refused = ImmutableArray.CreateBuilder<SeatHoldRefusal>();
             foreach (var seat in request.Seats)
             {
-                var (seated, loginLive) = found[seat.Seat];
+                // B2 as T1 and T4 keep it: chips another round playing or quarantined holds are dealt into no round —
+                // its settlement would find the stack moved under it (review rs-vb1, L5).
+                var (seated, loginLive, held) = found[seat.Seat];
                 SeatHoldFault? fault = !seated ? SeatHoldFault.NoOpenSeat
                     : !loginLive ? SeatHoldFault.LoginNotLive
+                    : held ? SeatHoldFault.StrandedStack
                     : chips[accounts[seat.PlayerId].Stack] < request.Hold ? SeatHoldFault.CannotCover
                     : null;
                 if (fault is { } why)
@@ -283,14 +286,15 @@ public sealed partial class CardTableStore
     /// <summary>
     /// The table latched <c>FOR SHARE</c> — whoever closes it waits for this deal, and every deal after the close finds it
     /// closed — and, in ONE statement as a hold's (<c>HoldCheckSql</c>): the game's switch, the table under the host's
-    /// epoch, each seat's open row, each seat's own live login.
+    /// epoch, each seat's open row, each seat's own live login — and whether a round playing or quarantined holds the
+    /// seat's player (read after the stacks' locks, as T1 and T4 read it).
     /// </summary>
-    private static async Task<(bool GameOpen, bool TableOpen, Dictionary<int, (bool Seated, bool LoginLive)> Found)> CheckDealAsync(
+    private static async Task<(bool GameOpen, bool TableOpen, Dictionary<int, (bool Seated, bool LoginLive, bool Held)> Found)> CheckDealAsync(
         Func<string, NpgsqlCommand> command, HoldRequest request, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var gameOpen = false;
         var tableOpen = false;
-        var found = new Dictionary<int, (bool Seated, bool LoginLive)>(request.Seats.Length);
+        var found = new Dictionary<int, (bool Seated, bool LoginLive, bool Held)>(request.Seats.Length);
         await using (var check = command(StackDealCheckSql))
         {
             check.Parameters.Add(Smallint(request.GameId));
@@ -306,7 +310,7 @@ public sealed partial class CardTableStore
             {
                 gameOpen = reader.GetBoolean(0);
                 tableOpen = reader.GetBoolean(1);
-                found[reader.GetInt16(2)] = (reader.GetBoolean(3), reader.GetBoolean(4));
+                found[reader.GetInt16(2)] = (reader.GetBoolean(3), reader.GetBoolean(4), reader.GetBoolean(5));
             }
         }
 
@@ -328,7 +332,8 @@ public sealed partial class CardTableStore
                v.seat,
                EXISTS (SELECT 1 FROM game.card_seat AS s
                         WHERE s.table_id = $2 AND s.seat = v.seat AND s.player_id = v.player_id AND s.left_at IS NULL),
-               live.id IS NOT NULL
+               live.id IS NOT NULL,
+               {HeldByARound("v.player_id")}
           FROM unnest($6::smallint[], $7::bigint[], $8::bigint[]) AS v(seat, player_id, login_id)
           LEFT JOIN LATERAL (SELECT l.id
                                FROM identity.login AS l
@@ -803,6 +808,8 @@ public sealed partial class CardTableStore
     {
         var pair = (await HoldAccountsAsync([request.PlayerId], cancellationToken).ConfigureAwait(false))[request.PlayerId];
         var key = BuyInKey(request.SeatRowId, request.Number);
+        var intent = BuyInIntent(request);
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(intent));
         for (var lap = 0; ; lap++)
         {
             try
@@ -811,9 +818,9 @@ public sealed partial class CardTableStore
                         key,
                         TransactionKind.TableBuyIn,
                         SittingReferenceOf(request.SeatRowId),
-                        BuyInIntent(request),
+                        intent,
                         [pair.Main, pair.Stack],
-                        (context, balances, token) => BuyInWorkAsync(context, balances, request, pair, token),
+                        (context, balances, token) => BuyInWorkAsync(context, balances, request, hash, pair, token),
                         cancellationToken))
                     .ConfigureAwait(false);
                 if (posted is null)
@@ -826,6 +833,11 @@ public sealed partial class CardTableStore
                 return new MoneyOutcome<BoughtIn, BuyInRefusal>.Applied(
                     new BoughtIn(after[pair.Stack], after[pair.Main]), posted.Status == PostingStatus.AlreadyApplied, posted.TransactionId);
             }
+            catch (BuyInConflictException)
+            {
+                // (sitting, n) is answered — refused — for ANOTHER buy-in: never that answer for this one (CLAUDE.md rule 3).
+                return new MoneyOutcome<BoughtIn, BuyInRefusal>.Conflict(AppliedTransactionId: 0);
+            }
             catch (BuyInRefusedException refused)
             {
                 if (refused.Remembered)
@@ -834,9 +846,14 @@ public sealed partial class CardTableStore
                 }
 
                 // A REFUSAL IS REMEMBERED FOR ITS KEY, as a hold's: committed under the buy-in's answer, on its own.
-                if (await RememberBuyInRefusalAsync(request.SeatRowId, request.Number, refused.Why, cancellationToken).ConfigureAwait(false) is { } answered)
+                switch (await RememberBuyInRefusalAsync(request.SeatRowId, request.Number, refused.Why, hash, cancellationToken).ConfigureAwait(false))
                 {
-                    return new MoneyOutcome<BoughtIn, BuyInRefusal>.Refused(answered);
+                    case { Conflicting: true }:
+                        return new MoneyOutcome<BoughtIn, BuyInRefusal>.Conflict(AppliedTransactionId: 0);
+                    case { Refusal: { } answered }:
+                        return new MoneyOutcome<BoughtIn, BuyInRefusal>.Refused(answered);
+                    default:
+                        break;
                 }
 
                 if (lap > 0)
@@ -856,11 +873,13 @@ public sealed partial class CardTableStore
         LedgerTransactionContext context,
         IReadOnlyDictionary<AccountId, long> balances,
         BuyInRequest request,
+        byte[] intent,
         SeatAccounts pair,
         CancellationToken cancellationToken)
     {
         bool claimed;
         short? remembered;
+        byte[]? stored;
         bool gameOpen;
         bool tableOpen;
         bool stackModel;
@@ -876,6 +895,7 @@ public sealed partial class CardTableStore
             AddClaim(check.Parameters, request.Host);
             check.Parameters.Add(Smallint(request.Seat));
             check.Parameters.Add(Bigint(request.PlayerId));
+            check.Parameters.Add(Bytes(intent));
             await using var reader = await check.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -884,6 +904,7 @@ public sealed partial class CardTableStore
 
             claimed = reader.GetBoolean(0);
             remembered = await reader.IsDBNullAsync(1, cancellationToken).ConfigureAwait(false) ? null : reader.GetInt16(1);
+            stored = await reader.IsDBNullAsync(7, cancellationToken).ConfigureAwait(false) ? null : (byte[])reader.GetValue(7);
             gameOpen = reader.GetBoolean(2);
             tableOpen = reader.GetBoolean(3);
             stackModel = reader.GetBoolean(4);
@@ -894,8 +915,18 @@ public sealed partial class CardTableStore
         if (!claimed)
         {
             // The buy-in's answer is there already — and is not "applied": an applied buy-in holds the ledger's key, and
-            // this transaction has just claimed that key. A refusal, then: whatever this attempt would find, n is spent.
-            remembered ??= await ReadRememberedBuyInAsync(context, request.SeatRowId, request.Number, cancellationToken).ConfigureAwait(false);
+            // this transaction has just claimed that key. A refusal, then: whatever this attempt would find, n is spent —
+            // for THIS buy-in; one that states anything else is another under the same number.
+            if (remembered is null)
+            {
+                (remembered, stored) = await ReadRememberedBuyInAsync(context, request.SeatRowId, request.Number, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (stored is null || !stored.AsSpan().SequenceEqual(intent))
+            {
+                throw new BuyInConflictException();
+            }
+
             throw new BuyInRefusedException(
                 (BuyInRefusal)(remembered ?? throw new InvalidOperationException(
                     $"Buy-in {request.Number} of sitting {request.SeatRowId} is answered 'applied' and the ledger does not hold its key: the two were written apart.")),
@@ -925,14 +956,16 @@ public sealed partial class CardTableStore
         return [new Posting(pair.Main, -request.Amount), new Posting(pair.Stack, request.Amount)];
     }
 
-    // $1 sitting · $2 n · $3 table · $4 game · $5 slot · $6 epoch · $7 incarnation · $8 place · $9 player. ONE statement:
-    //   * the buy-in's ANSWER is claimed (game.card_buy_in): nothing is claimed when (sitting, n) is answered already;
+    // $1 sitting · $2 n · $3 table · $4 game · $5 slot · $6 epoch · $7 incarnation · $8 place · $9 player · $10 intent. ONE
+    // statement:
+    //   * the buy-in's ANSWER is claimed (game.card_buy_in) with its intent: nothing is claimed when (sitting, n) is answered
+    //     already — and then what answered it, and for which intent;
     //   * the table's row is read FOR SHARE — whoever closes it waits for this buy-in, and every buy-in after finds it closed;
     //   * the switch, the table under the host's epoch, its game's model, the sitting, and whether a round playing or
     //     quarantined holds the player — read under the lock of the player's stack, which every deal and settlement takes.
     private static readonly string BuyInCheckSql = $"""
         WITH claimed AS (
-            INSERT INTO game.card_buy_in (seat_row_id, n, applied) VALUES ($1, $2, true)
+            INSERT INTO game.card_buy_in (seat_row_id, n, applied, intent) VALUES ($1, $2, true, $10)
             ON CONFLICT (seat_row_id, n) DO NOTHING
             RETURNING n
         ), latched AS MATERIALIZED (
@@ -949,7 +982,8 @@ public sealed partial class CardTableStore
                EXISTS (SELECT 1 FROM game.card_game AS g WHERE g.game_id = $4 AND g.money_model = {(short)CardMoneyModel.TableStack}),
                EXISTS (SELECT 1 FROM game.card_seat AS s
                         WHERE s.id = $1 AND s.table_id = $3 AND s.seat = $8 AND s.player_id = $9 AND s.left_at IS NULL),
-               {HeldByARound("$9")}
+               {HeldByARound("$9")},
+               (SELECT b.intent FROM game.card_buy_in AS b WHERE b.seat_row_id = $1 AND b.n = $2)
         """;
 
     /// <summary>A round playing or quarantined holds <paramref name="player"/>'s chips — or holds: B2's condition, one text everywhere.</summary>
@@ -959,25 +993,30 @@ public sealed partial class CardTableStore
                  WHERE dealt.player_id = {player} AND r.status IN ({(short)CardRoundStatus.Playing}, {(short)CardRoundStatus.Quarantined}))
         """;
 
-    private static async Task<short?> ReadRememberedBuyInAsync(LedgerTransactionContext context, long seatRowId, int number, CancellationToken cancellationToken)
+    private static async Task<(short? Refusal, byte[]? Intent)> ReadRememberedBuyInAsync(LedgerTransactionContext context, long seatRowId, int number, CancellationToken cancellationToken)
     {
-        await using var command = context.CreateCommand("SELECT b.refusal FROM game.card_buy_in AS b WHERE b.seat_row_id = $1 AND b.n = $2");
+        await using var command = context.CreateCommand("SELECT b.refusal, b.intent FROM game.card_buy_in AS b WHERE b.seat_row_id = $1 AND b.n = $2");
         command.CommandTimeout = Seconds(MoneyStatement);
         command.Parameters.Add(Bigint(seatRowId));
         command.Parameters.Add(Integer(number));
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short refusal ? refusal : null;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? (await reader.IsDBNullAsync(0, cancellationToken).ConfigureAwait(false) ? null : reader.GetInt16(0), (byte[])reader.GetValue(1))
+            : (null, null);
     }
 
     /// <summary>
-    /// Commits a buy-in's refusal under (sitting, n) — a transaction of its own, one statement. Returns the refusal it is
-    /// answered with (this one, or the one an earlier attempt wrote first), or null when it is answered "applied": a buy-in
-    /// of the key committed meanwhile, and nothing is refused.
+    /// Commits a buy-in's refusal under (sitting, n) with its intent — a transaction of its own, one statement. Answers the
+    /// refusal it is answered with (this one, or the one an earlier attempt of THIS buy-in wrote first); conflicting when
+    /// (sitting, n) is answered for another intent; neither when it is answered "applied": a buy-in of the key committed
+    /// meanwhile, and nothing is refused.
     /// </summary>
-    private async Task<BuyInRefusal?> RememberBuyInRefusalAsync(long seatRowId, int number, BuyInRefusal why, CancellationToken cancellationToken)
+    private async Task<(BuyInRefusal? Refusal, bool Conflicting)> RememberBuyInRefusalAsync(
+        long seatRowId, int number, BuyInRefusal why, byte[] intent, CancellationToken cancellationToken)
     {
         await using (var write = dataSource.CreateCommand(
             """
-            INSERT INTO game.card_buy_in (seat_row_id, n, applied, refusal) VALUES ($1, $2, false, $3)
+            INSERT INTO game.card_buy_in (seat_row_id, n, applied, refusal, intent) VALUES ($1, $2, false, $3, $4)
             ON CONFLICT (seat_row_id, n) DO NOTHING
             """,
             Quick))
@@ -985,13 +1024,14 @@ public sealed partial class CardTableStore
             write.Parameters.Add(Bigint(seatRowId));
             write.Parameters.Add(Integer(number));
             write.Parameters.Add(Smallint((short)why));
+            write.Parameters.Add(Bytes(intent));
             if (await write.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1)
             {
-                return why;
+                return (why, false);
             }
         }
 
-        await using var read = dataSource.CreateCommand("SELECT b.applied, b.refusal FROM game.card_buy_in AS b WHERE b.seat_row_id = $1 AND b.n = $2", Quick);
+        await using var read = dataSource.CreateCommand("SELECT b.applied, b.refusal, b.intent FROM game.card_buy_in AS b WHERE b.seat_row_id = $1 AND b.n = $2", Quick);
         read.Parameters.Add(Bigint(seatRowId));
         read.Parameters.Add(Integer(number));
         await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -1000,7 +1040,12 @@ public sealed partial class CardTableStore
             throw new InvalidOperationException($"Buy-in {number} of sitting {seatRowId} conflicted with an answer that is not there.");
         }
 
-        return reader.GetBoolean(0) ? null : (BuyInRefusal)reader.GetInt16(1);
+        if (!((byte[])reader.GetValue(2)).AsSpan().SequenceEqual(intent))
+        {
+            return (null, true);
+        }
+
+        return reader.GetBoolean(0) ? (null, false) : ((BuyInRefusal)reader.GetInt16(1), false);
     }
 
     /// <summary>Everything a buy-in states — all of it its intent: the same (sitting, n) with one value different is a conflict.</summary>
@@ -1034,7 +1079,11 @@ public sealed partial class CardTableStore
                 // Its caller sends it again until answered — the same sitting, the same key: an applied cash-out is a replay.
                 return new StoreAnswer<bool>.Unavailable();
             case var other:
-                throw new InvalidOperationException($"Sitting {seatRowId}: the cash-out that ends it answered {other}.");
+                // Invalid or its key another intent's: nothing it can do moves the stack. The row is ended alone — the seat is
+                // gone from memory, and a writer stopped here would stop every table's writes behind it (review rs-vb1, M2) —
+                // and the stack is a person's, said as an Error and by reconciliation (R1).
+                Log.StackNotCashedOut(logger, seatRowId, other.ToString());
+                return await EndRowAsync(seatRowId, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -1146,11 +1195,19 @@ public sealed partial class CardTableStore
             return new StoreAnswer<StackSweep>.Unavailable();
         }
 
-        var cashedOut = await CashOutEachAsync(sittings, cancellationToken).ConfigureAwait(false);
+        var (cashedOut, forAPerson) = await CashOutEachAsync(sittings, cancellationToken).ConfigureAwait(false);
         return await CountStrandedAsync(slot: null, epoch: null, cancellationToken).ConfigureAwait(false) is StoreAnswer<long>.Done { Value: var left }
-            ? new StoreAnswer<StackSweep>.Done(new StackSweep(cashedOut, checked((int)left)))
+            ? new StoreAnswer<StackSweep>.Done(new StackSweep(cashedOut, Left(left, forAPerson)))
             : new StoreAnswer<StackSweep>.Unavailable();
     }
+
+    /// <summary>
+    /// What a pass leaves for the next: the database's count — less the stacks THIS pass handed to a person (a cash-out
+    /// that can never apply: invalid, or its key another intent's). Those are an operator's, said as an Error; counted as
+    /// left, they would keep a slot's door shut for good, as a void that cannot apply would without its quarantine
+    /// (review rs-vb1, M2).
+    /// </summary>
+    private static int Left(long counted, int forAPerson) => checked((int)Math.Max(0, counted - forAPerson));
 
     /// <summary>
     /// The sittings whose stacks nobody uses — one a player: its LAST sitting, at a table of the table-stack model; its
@@ -1177,10 +1234,14 @@ public sealed partial class CardTableStore
     private Task<StoreAnswer<long>> CountStrandedAsync(int? slot, long? epoch, CancellationToken cancellationToken) =>
         AskAsync($"SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded", Read, parameters => AddStrandedScope(parameters, slot, epoch), ReadLongAsync, cancellationToken);
 
-    /// <summary>Each sitting's cash-out, one transaction each: how many moved coins. One that did not is the next pass's.</summary>
-    private async Task<int> CashOutEachAsync(ImmutableArray<(long Sitting, long Player)> sittings, CancellationToken cancellationToken)
+    /// <summary>
+    /// Each sitting's cash-out, one transaction each: how many moved coins, and how many can never move — handed to a person.
+    /// One that got no answer is the next pass's.
+    /// </summary>
+    private async Task<(int CashedOut, int ForAPerson)> CashOutEachAsync(ImmutableArray<(long Sitting, long Player)> sittings, CancellationToken cancellationToken)
     {
         var cashedOut = 0;
+        var forAPerson = 0;
         foreach (var (sitting, player) in sittings)
         {
             if (cancellationToken.IsCancellationRequested)
@@ -1194,17 +1255,19 @@ public sealed partial class CardTableStore
                     cashedOut++;
                     Log.StackCashedOut(logger, sitting, applied.Value, applied.TransactionId);
                     break;
-                case MoneyOutcome<long, CashOutRefusal>.Applied applied:
-                    // Its key was applied before, and its stack holds chips again: nothing explains them (R1). Left for a person.
-                    Log.StackCashedOutBefore(logger, sitting, applied.TransactionId);
+                case MoneyOutcome<long, CashOutRefusal>.Applied:
+                    // Applied before — by another pass, or an old host's end of the sitting, between this pass's read and its
+                    // cash-out: nothing more to do (a stack that holds chips AFTER its cash-out is not named: R1 says it).
                     break;
                 case MoneyOutcome<long, CashOutRefusal>.Refused:
                     // It moved on since it was named — a seat, a round, a cash-out of its own: not this pass's.
                     break;
                 case MoneyOutcome<long, CashOutRefusal>.Invalid invalid:
+                    forAPerson++;
                     Log.StackNotCashedOut(logger, sitting, invalid.Detail);
                     break;
                 case MoneyOutcome<long, CashOutRefusal>.Conflict conflict:
+                    forAPerson++;
                     Log.StackNotCashedOut(logger, sitting, string.Create(CultureInfo.InvariantCulture, $"its key is applied by another intent (ledger transaction {conflict.AppliedTransactionId})"));
                     break;
                 case var unanswered:
@@ -1213,7 +1276,7 @@ public sealed partial class CardTableStore
             }
         }
 
-        return cashedOut;
+        return (cashedOut, forAPerson);
     }
 
     private static void AddStrandedScope(NpgsqlParameterCollection parameters, int? slot, long? epoch)
@@ -1224,7 +1287,9 @@ public sealed partial class CardTableStore
 
     /// <summary>
     /// Each player's stranded table stack, as a SELECT of (sitting, player): its LAST sitting at a table of the table-stack
-    /// model, its stack above 0, no open seat of the player, no round of B2. <paramref name="slot"/> and
+    /// model, its stack above 0, no open seat of the player, no round of B2 — and that sitting's cash-out NOT applied: a
+    /// stack that holds chips after its sitting's cash-out was credited by something else than a round, and is a
+    /// person's (R1), never this sweep's to move or to wait for (review rs-vb1, M2). <paramref name="slot"/> and
     /// <paramref name="epoch"/> (both NULL: every slot): only sittings at that slot's tables of the epochs before it.
     /// </summary>
     private static string StrandedSql(string slot, string epoch) => $"""
@@ -1241,6 +1306,7 @@ public sealed partial class CardTableStore
            AND ({slot}::smallint IS NULL OR (t.host_slot = {slot} AND t.host_epoch < {EarlierThan(slot, epoch)}))
            AND NOT EXISTS (SELECT 1 FROM game.card_seat AS seated WHERE seated.player_id = stack.owner_id AND seated.left_at IS NULL)
            AND NOT {HeldByARound("stack.owner_id")}
+           AND NOT EXISTS (SELECT 1 FROM ledger.transaction AS cashed WHERE cashed.idempotency_key = 'tx:card-cashout:' || last.id)
         """;
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -1337,6 +1403,9 @@ public sealed partial class CardTableStore
         public bool Remembered { get; } = remembered;
     }
 
+    /// <summary>(sitting, n) is answered — refused — for another buy-in than this one: the ledger's transaction rolls back.</summary>
+    private sealed class BuyInConflictException() : Exception("The buy-in's number is answered for another buy-in.");
+
     /// <summary>A table-stack round found settled: by a settlement that moved no chip, the one kind no ledger key records.</summary>
     private sealed class SettledApartException() : Exception("The round is settled already.");
 
@@ -1344,9 +1413,6 @@ public sealed partial class CardTableStore
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "Table stack of sitting {SeatRowId}: {Amount} cashed out by a sweep (ledger transaction {TransactionId})")]
         public static partial void StackCashedOut(ILogger logger, long seatRowId, long amount, long transactionId);
-
-        [LoggerMessage(Level = LogLevel.Error, Message = "Table stack of sitting {SeatRowId} holds chips again though its cash-out is applied (ledger transaction {TransactionId}): nothing explains them. A person must look")]
-        public static partial void StackCashedOutBefore(ILogger logger, long seatRowId, long transactionId);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Table stack of sitting {SeatRowId} could not be cashed out: {Why}. It stays where it is; a person must look")]
         public static partial void StackNotCashedOut(ILogger logger, long seatRowId, string why);

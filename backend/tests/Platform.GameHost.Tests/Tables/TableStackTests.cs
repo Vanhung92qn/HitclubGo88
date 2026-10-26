@@ -1,0 +1,293 @@
+using System.Text.Json.Nodes;
+using Platform.GameHost.Tables;
+using Platform.Infrastructure.Tables;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Tests.Tables;
+
+/// <summary>
+/// A table of the TABLE STACK (docs/THIET-KE-VI-BAN.md §8 K1–K3; seam 2 revision 4): a seat buys chips with 699 under its
+/// sitting's next number and the table is told them after the COMMIT; a seat of the round in play buys nothing and reads
+/// its chips; only seats with a stake of chips are dealt, each with its chips, and the round settles between the stacks;
+/// a short seat at a waiting table keeps its place thirty seconds; a seat that leaves has its chips cashed out by its
+/// sitting's end; a round voided moves no coin and its seats read that their chips are kept.
+/// </summary>
+public sealed class TableStackTests
+{
+    private const long Stake = 100;
+    private const long StartBetting = 708;
+
+    private static readonly TimeSpan CountdownFor = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Instant = TimeSpan.FromMilliseconds(1);
+    private static readonly TablePolicy Policy = TablePolicy.Default;
+
+    /// <summary>The low-card game at tables of the table stack, counting down as Liêng does: chips from 10 to 100 stakes.</summary>
+    private static async Task<TableWorld> WorldAsync(ToyFaults? faults = null)
+    {
+        faults ??= new ToyFaults();
+        faults.RulesAs = rules => rules with
+        {
+            Start = new StartPolicy.ReadyThenCountdown(StartBetting, CountdownFor),
+            BuyIn = new BuyInRules(LeastStakes: 10, MostStakes: 100),
+        };
+        var world = await TableWorld.CreateAsync(new LowCardPays(faults), Stake, seats: 4);
+        world.Store.StackGames.Add(LowCardPays.Id);
+        return world;
+    }
+
+    private static Task BuyAsync(TableWorld world, TestSeat seat, long amount) =>
+        world.SayAsync(seat, TableWire.BuyIn, new JsonObject { ["m"] = amount });
+
+    private static BuyInRequest[] BuyIns(TableWorld world) =>
+        [.. world.Store.Calls.Where(call => call.What == "buy-in").Select(call => (BuyInRequest)call.Request!)];
+
+    private static HoldRequest[] Holds(TableWorld world) =>
+        [.. world.Store.Calls.Where(call => call.What == "hold").Select(call => (HoldRequest)call.Request!)];
+
+    private static long[] ChipsTold(TestSeat to) => [.. to.Watch.Of(TableWire.BuyIn).Select(frame => (long)frame["m"]!)];
+
+    private static bool Seated(TableWorld world, TestSeat seat) => world.Table.Glance.Seated.Contains(seat.Session.PlayerId);
+
+    [Fact]
+    public async Task A_seat_buys_chips_under_its_sittings_next_number_and_the_table_is_told_its_chips_after_the_commit()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+
+        await BuyAsync(world, owner, 5_000);
+        await BuyAsync(world, owner, 3_000);
+
+        // 8,000 and 3,000 more is above the most a sitting holds (100 stakes): the WHOLE buy-in is refused (§1 C4).
+        await BuyAsync(world, owner, 3_000);
+
+        Assert.Equal([(0, 5_000L), (1, 3_000L), (2, 3_000L)], BuyIns(world).Select(buy => (buy.Number, buy.Amount)));
+        Assert.All(BuyIns(world), buy => Assert.Equal((1_000L, 10_000L), (buy.Least, buy.Most)));
+        Assert.Equal([5_000L, 8_000L], ChipsTold(owner));
+        Assert.Equal([5_000L, 8_000L], ChipsTold(guest));
+        Assert.Equal([TableWords.BuyInAboveMost(10_000)], owner.Errors);
+        Assert.Equal((992_000L, 8_000L), (world.Store.MainOf(1001), world.Store.StackOf(1001)));
+        Assert.Equal(3, world.Meter.Sum("tables.buyins"));
+    }
+
+    [Fact]
+    public async Task A_first_buy_in_below_the_least_and_one_the_main_balance_cannot_cover_are_refused_with_their_words_and_spend_their_numbers()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var poor = await world.SitAsync(1002, balance: 500);
+
+        await BuyAsync(world, owner, 999);
+        await BuyAsync(world, poor, 1_000);
+        await BuyAsync(world, owner, 1_000);
+
+        Assert.Equal([TableWords.BuyInBelowLeast(1_000)], owner.Errors);
+        Assert.Equal([TableWords.BuyInCannotCover], poor.Errors);
+        Assert.Equal([0, 1], BuyIns(world).Where(buy => buy.PlayerId == 1001).Select(buy => buy.Number));
+        Assert.Equal([1_000L], ChipsTold(poor));
+        Assert.Equal(0, world.Store.StackOf(1002));
+    }
+
+    /// <summary>§11 Q-C: a page sends 699 by itself at a snapshot of a round on (probe L7) — it is answered, and nothing moves.</summary>
+    [Fact]
+    public async Task A_buy_in_from_a_seat_of_the_round_in_play_moves_nothing_and_its_sender_alone_reads_its_chips()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        await BuyAsync(world, owner, 5_000);
+        await BuyAsync(world, guest, 2_000);
+        await world.ReadyAsync(owner);
+        await world.ReadyAsync(guest);
+        await world.AdvanceAsync(CountdownFor);
+        Assert.Single(Holds(world));
+        var viewer = await world.SitAsync(1003);
+        var (ownerTold, guestTold) = (ChipsTold(owner).Length, ChipsTold(guest).Length);
+
+        await BuyAsync(world, owner, 5_000);
+
+        Assert.Equal(2, BuyIns(world).Length);
+        Assert.Equal(ownerTold + 1, ChipsTold(owner).Length);
+        Assert.Equal(5_000L, ChipsTold(owner)[^1]);
+        Assert.Equal(guestTold, ChipsTold(guest).Length);
+        Assert.Empty(owner.Errors);
+        Assert.Equal(1, world.Meter.Sum("tables.buyins", "echoed: a round on"));
+
+        // A seat with NO chips that only watches the round buys: no round holds it.
+        await BuyAsync(world, viewer, 1_000);
+        Assert.Equal(3, BuyIns(world).Length);
+        Assert.Equal(1_000L, ChipsTold(guest)[^1]);
+        Assert.Equal(1_000L, world.Store.StackOf(1003));
+    }
+
+    [Fact]
+    public async Task Only_seats_with_a_stake_of_chips_are_dealt_each_with_its_chips_and_the_round_settles_between_the_stacks()
+    {
+        await using var world = await WorldAsync();
+        var first = await world.SitAsync(1001);
+        var second = await world.SitAsync(1002);
+        var empty = await world.SitAsync(1003);
+        await BuyAsync(world, first, 5_000);
+        await BuyAsync(world, second, 2_000);
+        foreach (var seat in new[] { first, second, empty })
+        {
+            await world.ReadyAsync(seat);
+        }
+
+        await world.AdvanceAsync(CountdownFor);
+
+        // The seat with no chips is not dealt in; the deal asks a stake of chips of each seat, and posts nothing.
+        var hold = Assert.Single(Holds(world));
+        Assert.Equal((CardMoneyModel.TableStack, Stake), (hold.Model, hold.Hold));
+        Assert.Equal([1001L, 1002L], hold.Seats.Select(seat => seat.PlayerId));
+        Assert.Empty(empty.Watch.Of(LowCardPays.Hand));
+        Assert.Equal((995_000L, 998_000L), (world.Store.MainOf(1001), world.Store.MainOf(1002)));
+
+        // The table's clock: the lowest card pays the other seat a stake — between the stacks; the mains do not move.
+        await world.AdvanceAsync(LowCardPays.TableClock);
+        var settle = (SettleRequest)Assert.Single(world.Store.Calls, call => call.What == "settle").Request!;
+        Assert.Equal(0, settle.Seats.Sum(seat => seat.Net));
+        Assert.Equal(7_000L, world.Store.StackOf(1001) + world.Store.StackOf(1002));
+        Assert.NotEqual(5_000L, world.Store.StackOf(1001));
+        Assert.Equal((995_000L, 998_000L), (world.Store.MainOf(1001), world.Store.MainOf(1002)));
+
+        // The seat with no chips watched, and stays through the result: a short seat has a rule of its own.
+        await world.AdvanceAsync(LowCardPays.ResultPhaseOf(1));
+        Assert.True(Seated(world, empty));
+    }
+
+    /// <summary>K3: thirty seconds for the page's top-up, then the seat leaves with the owner's words (§11 Q-D).</summary>
+    [Fact]
+    public async Task A_seat_short_of_chips_at_a_waiting_table_keeps_its_place_thirty_seconds_and_then_leaves_with_its_words()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var shorty = await world.SitAsync(1002);
+        var buyer = await world.SitAsync(1003);
+        await BuyAsync(world, owner, 5_000);
+
+        await world.AdvanceAsync(TimeSpan.FromSeconds(20));
+        await BuyAsync(world, buyer, 1_000);
+        await world.AdvanceAsync(Policy.ShortSeatKept - TimeSpan.FromSeconds(20) - Instant);
+        Assert.True(Seated(world, shorty));
+        await world.AdvanceAsync(Instant);
+
+        Assert.False(Seated(world, shorty));
+        Assert.Equal(TableWords.NotEnoughChips, shorty.LeaveWords);
+        Assert.True(Seated(world, buyer));
+        Assert.True(Seated(world, owner));
+        Assert.Equal(1, world.Meter.Sum("tables.idle.policy", "seat short of chips"));
+    }
+
+    [Fact]
+    public async Task A_seat_that_leaves_a_waiting_table_has_its_chips_cashed_out_by_its_sittings_end()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        await BuyAsync(world, owner, 1_000);
+        await BuyAsync(world, guest, 3_000);
+
+        Assert.True((await world.LeaveAsync(guest)).Answer.Left);
+
+        var row = Assert.Single(world.Writes.RowsEnded);
+        Assert.Equal([(row, 3_000L)], world.Store.CashedOut);
+        Assert.Equal((CardTableWorldFunds, 0L), (world.Store.MainOf(1002), world.Store.StackOf(1002)));
+    }
+
+    /// <summary>§11 Q-E: no coin moved under a round of the table stack — its void refunds nothing, and its seats read so.</summary>
+    [Fact]
+    public async Task A_table_that_closes_under_a_round_of_the_table_stack_voids_it_and_its_seats_read_that_their_chips_are_kept()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        await BuyAsync(world, owner, 5_000);
+        await BuyAsync(world, guest, 2_000);
+        await world.ReadyAsync(owner);
+        await world.ReadyAsync(guest);
+        await world.AdvanceAsync(CountdownFor);
+        var round = Assert.Single(Holds(world)).RoundId;
+
+        world.Table.Post(new CloseRequested());
+        await world.DrainAsync();
+
+        Assert.Equal(CardRoundStatus.Voided, world.Store.StatusOf(round));
+        Assert.Equal(TableWords.ClosedByOperatorChipsKept, owner.LeaveWords);
+        Assert.Equal(TableWords.ClosedByOperatorChipsKept, guest.LeaveWords);
+        Assert.Contains((1001L, TableNotices.RoundVoidedChipsKept), world.Store.Notices);
+        Assert.Equal(7_000L, world.Store.CashedOut.Sum(cashed => cashed.Amount));
+        Assert.Equal((CardTableWorldFunds, CardTableWorldFunds), (world.Store.MainOf(1001), world.Store.MainOf(1002)));
+    }
+
+    /// <summary>
+    /// Seam revision 4, for Mậu Binh: ONE step in which the machine moved for several seats (a clock that ran out for every
+    /// hand not yet arranged) counts a machine's turn for EACH of them — so the rule "the machine played every turn"
+    /// removes every seat it is true of, not the first alone.
+    /// </summary>
+    [Fact]
+    public async Task A_step_in_which_the_machine_moved_for_several_seats_counts_a_machine_turn_for_each()
+    {
+        var faults = new ToyFaults();
+        var fired = false;
+        faults.ElapsedStep = round =>
+        {
+            if (fired)
+            {
+                return null;
+            }
+
+            fired = true;
+            return new RoundStep.Moved(round, [], new ClockRequest.For(Seat: null, TakeTurns.Turn, new ClockToken(99)), MachineMoveFor: 0, Finished: null)
+            {
+                MachineMovesAlsoFor = [1],
+            };
+        };
+        await using var world = await TableWorld.CreateAsync(new TakeTurns(faults), Stake, seats: 2);
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        await world.ReadyAsync(guest);
+        await world.ReadyAsync(owner);
+        Assert.Single(world.Store.Calls, call => call.What == "hold");
+
+        await world.AdvanceAsync(TakeTurns.Turn + TimeSpan.FromSeconds(1));
+
+        Assert.True(fired);
+        Assert.Equal(2, world.Meter.Sum("tables.machine.turns"));
+    }
+
+    /// <summary>The others the machine moved for are seats of the deal, each once, never the first itself: else the step is a fault of the table.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task A_step_that_names_the_machines_other_seats_wrongly_closes_the_table_on_a_fault(int other)
+    {
+        var faults = new ToyFaults();
+        faults.ElapsedStep = round => new RoundStep.Moved(round, [], new ClockRequest.For(Seat: null, TakeTurns.Turn, new ClockToken(99)), MachineMoveFor: 0, Finished: null)
+        {
+            // 3: no seat of the deal; 0: the first seat again; -1: the other seat twice.
+            MachineMovesAlsoFor = other < 0 ? [1, 1] : [other],
+        };
+        await using var world = await TableWorld.CreateAsync(new TakeTurns(faults), Stake, seats: 2);
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        await world.ReadyAsync(guest);
+        await world.ReadyAsync(owner);
+
+        await world.AdvanceAsync(TakeTurns.Turn + TimeSpan.FromSeconds(1));
+
+        Assert.True(world.Table.Glance.Closed);
+        Assert.Equal(0, world.Meter.Sum("tables.machine.turns"));
+    }
+
+    /// <summary>The words of the frame and of the store say one thing: a test of the host holds them equal (docs/THIET-KE-P6.md §12).</summary>
+    [Fact]
+    public void The_tables_words_for_a_round_whose_chips_are_kept_are_the_stores_notice()
+    {
+        Assert.Equal(TableNotices.RoundVoidedChipsKept, TableWords.RoundVoidedChipsKept);
+    }
+
+    /// <summary>What a seat of the world is funded with: <see cref="TableWorld.SitAsync"/>'s default balance.</summary>
+    private const long CardTableWorldFunds = 1_000_000;
+}

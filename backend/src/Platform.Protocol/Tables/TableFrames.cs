@@ -152,7 +152,34 @@ public static class TableFrames
     public static JsonArray SeatJoined(TableSeat player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        return Extension(new JsonObject { ["cmd"] = Int(TableWire.SeatChange), ["t"] = Int(1), ["p"] = Seat(player) });
+        return SeatJoined(Seat(player));
+    }
+
+    /// <summary>
+    /// 200 with <c>t: 1</c> from the row a GAME draws for the seat in its own snapshot (202): a page of the family
+    /// <c>BaseBettingGame</c> reads the same fields in both (Liêng's <c>As</c>, <c>rM</c> — AloneLiengMessageManager.ts:132-149).
+    /// For a game that draws the plain row it is <see cref="SeatJoined(TableSeat)"/>, byte for byte.
+    /// </summary>
+    public static JsonArray SeatJoined(JsonObject row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (row["uid"] is null)
+        {
+            throw new ArgumentException("A seat's row names its player.", nameof(row));
+        }
+
+        return Extension(new JsonObject { ["cmd"] = Int(TableWire.SeatChange), ["t"] = Int(1), ["p"] = row.DeepClone() });
+    }
+
+    /// <summary>
+    /// 699 to the table: a seat's chips after a buy-in, as its transaction wrote them (<c>m</c>, absolute) — or, to its sender
+    /// alone, the chips it HAS for a buy-in the table did not take: one its page sent by itself while a round is on (probe
+    /// L7; docs/THIET-KE-VI-BAN.md §11 Q-C). No toast either way.
+    /// </summary>
+    public static JsonArray BoughtIn(long playerId, long chips)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(chips);
+        return Extension(new JsonObject { ["cmd"] = Int(TableWire.BuyIn), ["uid"] = TableWire.Uid(playerId), ["m"] = Int(chips) });
     }
 
     /// <summary>
@@ -251,17 +278,47 @@ public static class TableFrames
             throw new ArgumentOutOfRangeException(nameof(command), command, "A room is the answer to 307, 308 or 313.");
         }
 
+        var ri = new JsonObject
+        {
+            ["rid"] = Int(ticket.RoomId),
+            ["sid"] = Int(ticket.ServerId),
+            ["gid"] = Int(ticket.GameId),
+            ["b"] = Int(ticket.Stake),
+            ["Mu"] = Int(ticket.Seats),
+        };
+        if (ticket.MostBuyIn > 0)
+        {
+            // A game that buys in BOOKS the room first, with min(MMBI, its balance) as its buy-in (TVC:426-431).
+            ri["mMBI"] = Int(ticket.LeastBuyIn);
+            ri["MMBI"] = Int(ticket.MostBuyIn);
+        }
+
+        return Extension(new JsonObject { ["cmd"] = Int(command), ["ri"] = ri });
+    }
+
+    /// <summary>
+    /// 315, a place BOOKED at a table of a game that buys in: the client opens its slider from <c>mMBI</c> to <c>MMBI</c> in
+    /// steps of <c>b</c> for <c>tfb</c> ms, and "VÀO BÀN" sends JoinRoom(<c>rid</c>, <c>sid</c>) — the table's own id, whatever
+    /// the 315 named (TableViewController.ts:446-460; AloneBookRoomView.ts:96-160). <c>mMBI</c> and <c>MMBI</c> above 0.
+    /// </summary>
+    public static JsonArray Booked(TableTicket ticket, TimeSpan booking)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+        if (ticket.RoomId <= 0 || ticket.RoomId >= TableWire.FirstPoolNumber || ticket.LeastBuyIn <= 0 || ticket.MostBuyIn < ticket.LeastBuyIn)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ticket), "A booking names a table's own id, and a game that buys in.");
+        }
+
         return Extension(new JsonObject
         {
-            ["cmd"] = Int(command),
-            ["ri"] = new JsonObject
-            {
-                ["rid"] = Int(ticket.RoomId),
-                ["sid"] = Int(ticket.ServerId),
-                ["gid"] = Int(ticket.GameId),
-                ["b"] = Int(ticket.Stake),
-                ["Mu"] = Int(ticket.Seats),
-            },
+            ["cmd"] = Int(TableWire.BookRoom),
+            ["tfb"] = Int(Milliseconds(booking)),
+            ["rid"] = Int(ticket.RoomId),
+            ["b"] = Int(ticket.Stake),
+            ["MMBI"] = Int(ticket.MostBuyIn),
+            ["mMBI"] = Int(ticket.LeastBuyIn),
+            ["sid"] = Int(ticket.ServerId),
+            ["hpwd"] = false,
         });
     }
 
@@ -326,7 +383,13 @@ public static class TableFrames
 /// <param name="IsOwner"><c>C</c>: the table's owner, who starts a game.</param>
 /// <param name="AvatarUrl"><c>a</c>: an image the client can load.</param>
 /// <param name="IsReady"><c>r</c>: stored by the client and never shown — its ready marks come from cmd 5 alone (TLFS:1433).</param>
-public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long Balance, bool IsOwner, string AvatarUrl, bool IsReady);
+/// <param name="Chips">
+/// At a table of the table stack: the seat's chips as the table last learnt them (<c>m</c> of the family
+/// <c>BaseBettingGame</c>; the game draws it — <see cref="Balance"/> is then the MAIN balance, and Liêng's <c>rM</c> is the
+/// two together). 0 at a table that holds per round.
+/// </param>
+/// <param name="Dealt">The seat is dealt into the round in progress, or the one whose result is shown (<c>pi</c>).</param>
+public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long Balance, bool IsOwner, string AvatarUrl, bool IsReady, long Chips = 0, bool Dealt = false);
 
 /// <summary>Everything a plain 202 carries (TLFS:658-698).</summary>
 /// <param name="Stake"><c>b</c>.</param>
@@ -338,12 +401,28 @@ public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long
 /// <c>rmT</c> of a waiting table: what is left of its countdown to a round, 0 when none runs. A page of the family
 /// <c>BaseBettingGame</c> restarts its countdown from it (AloneBinhMessageManager.ts:103; AloneLiengMessageManager.ts:130).
 /// </param>
-public sealed record TableSnapshot(long Stake, TablePhase Phase, int Seats, long ResultMilliseconds, IReadOnlyList<TableSeat> Players, long CountdownMilliseconds = 0);
+/// <param name="Result">
+/// In a RESULT PHASE: the frame that told the round's result (Tiến Lên's 252, Mậu Binh's 602), as everybody read it — the
+/// phase is told as waiting, and a game whose page can replay a result draws it from this (Mậu Binh: <c>gS 5</c>, <c>fi</c>).
+/// Null otherwise. Public: every seat of the table read it.
+/// </param>
+/// <param name="ResultLeftMilliseconds">With <see cref="Result"/>: what is left of the result phase, in milliseconds.</param>
+public sealed record TableSnapshot(
+    long Stake,
+    TablePhase Phase,
+    int Seats,
+    long ResultMilliseconds,
+    IReadOnlyList<TableSeat> Players,
+    long CountdownMilliseconds = 0,
+    JsonArray? Result = null,
+    long ResultLeftMilliseconds = 0);
 
 /// <summary><c>ri</c> of 307 / 308 / 313: where to join (TVC:420-424).</summary>
 /// <param name="RoomId"><c>rid</c>: a pool number, or the id of the table the player already sits at.</param>
 /// <param name="ServerId"><c>sid</c>: the table server's slot.</param>
-public sealed record TableTicket(long RoomId, long ServerId, long GameId, long Stake, long Seats);
+/// <param name="LeastBuyIn"><c>mMBI</c> of a game that buys in (Liêng); 0 for one that holds per round.</param>
+/// <param name="MostBuyIn"><c>MMBI</c> of a game that buys in; 0 for one that holds per round — and then <c>ri</c> names neither.</param>
+public sealed record TableTicket(long RoomId, long ServerId, long GameId, long Stake, long Seats, long LeastBuyIn = 0, long MostBuyIn = 0);
 
 /// <summary><c>lr</c> of cmd 100: the table a player has a seat at, and the table server that holds it.</summary>
 public sealed record TableLastRoom(long RoomId, long ServerId, long GameId);

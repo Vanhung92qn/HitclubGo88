@@ -32,8 +32,9 @@ namespace Platform.Infrastructure.Tables;
 // REVISION 3 (2026-10-26, the p6-framework pack, item 4 — docs/THIET-KE-VI-BAN.md) adds the card tables' second money
 // model, the TABLE STACK (CardMoneyModel): HoldRequest.Model; the chips of a seat beside its main balance (SeatFunds,
 // SettledSeat); the buy-in (ITableMoney.BuyInAsync, T1); the cash-out of a sitting at its end, in the transaction that ends
-// it (the words of ISeatRegistry.EndSeatAsync, T4) and of the stacks nobody uses (ITableSlots.CashOutStrandedAsync); and the
-// stacks a slot's sweep leaves (SlotSweep.StacksCashedOut, SlotSweep.StacksLeft).
+// it (the words of ISeatRegistry.EndSeatAsync, T4) and of the stacks nobody uses (ITableSlots.CashOutStrandedAsync); the
+// stacks a slot's sweep leaves (SlotSweep.StacksCashedOut, SlotSweep.StacksLeft); and the table list of a game that lists
+// its tables one by one (ISeatRegistry.ReadTablesAsync, TableCount).
 
 /// <summary>
 /// What a statement that moves NO money answered: a read, or a write that may be sent again.
@@ -251,16 +252,18 @@ public sealed record SweepNotices(string RoundVoided, string RoundQuarantined, s
 /// <param name="StacksCashedOut">Table stacks of the sittings this pass ended (or found ended) that it cashed out.</param>
 /// <param name="StacksLeft">
 /// Table stacks of sittings at those tables still above 0 AFTER this pass whose player no round playing or quarantined
-/// holds — a cash-out that got no answer — counted by the database. The slot is swept only at 0 here too: the old
-/// system's lesson, "sweep the stranded chips at start-up BEFORE the door opens, and COMPARE at the end".
+/// holds and whose sitting's cash-out is not applied — a cash-out that got no answer — counted by the database, less the
+/// ones this pass handed to a person (a cash-out that can never apply: invalid, or its key another intent's; an Error is
+/// logged). The slot is swept only at 0 here too: the old system's lesson, "sweep the stranded chips at start-up BEFORE the
+/// door opens, and COMPARE at the end".
 /// </param>
 public sealed record SlotSweep(int TablesClosed, int RoundsVoided, int RoundsQuarantined, int SeatsEnded, int LiveRoundsLeft, int StacksCashedOut, int StacksLeft);
 
 /// <summary>What one pass of the cash-out of table stacks nobody uses did (<see cref="ITableSlots.CashOutStrandedAsync"/>).</summary>
 /// <param name="CashedOut">Stacks this pass moved back to their players' main accounts.</param>
 /// <param name="Left">
-/// Stacks the pass's predicate still names AFTER it, counted by the database: a cash-out that got no answer. The next
-/// pass's work.
+/// Stacks the pass's predicate still names AFTER it, counted by the database — less the ones this pass handed to a person,
+/// as <see cref="SlotSweep.StacksLeft"/>: a cash-out that got no answer. The next pass's work.
 /// </param>
 public sealed record StackSweep(int CashedOut, int Left);
 
@@ -305,8 +308,8 @@ public interface ITableSlots
     /// worker's reaper, after it fenced a slot nobody restarts. Idempotent: every void has its round's key, every cash-out
     /// its sitting's, every other write is conditional. Call again until <see cref="SlotSweep.LiveRoundsLeft"/> and
     /// <see cref="SlotSweep.StacksLeft"/> are 0 — on <see cref="StoreAnswer{T}.Unavailable"/> too; a round that cannot be
-    /// voided leaves the count (it is quarantined), and so does the stack it holds, so the loop always ends. The door stays
-    /// shut meanwhile.
+    /// voided leaves the count (it is quarantined), and so does the stack it holds; a stack whose cash-out can never apply
+    /// leaves it too (a person's), so the loop ends once the database answers. The door stays shut meanwhile.
     /// </remarks>
     Task<StoreAnswer<SlotSweep>> SweepEarlierEpochsAsync(int slot, long epoch, SweepNotices notices, CancellationToken cancellationToken);
 
@@ -371,8 +374,9 @@ public interface ITableSlots
     /// <returns>False when the epoch has moved on: somebody else has the slot.</returns>
     /// <remarks>
     /// Idempotent; after <see cref="StoreAnswer{T}.Unavailable"/> call again. Fails closed — it THROWS — while the database
-    /// still counts a round of the earlier epochs playing, or a table stack of their tables that
-    /// <see cref="SweepEarlierEpochsAsync"/> would cash out (<see cref="SlotSweep.StacksLeft"/>): compared, never assumed.
+    /// still counts a round of the earlier epochs playing: compared, never assumed. The table stacks are compared by the
+    /// sweep's own count, which the caller waits on (<see cref="SlotSweep.StacksLeft"/>): a stack a quarantine's void
+    /// frees after that count is <see cref="CashOutStrandedAsync"/>'s, never a reason to throw here.
     /// </remarks>
     Task<StoreAnswer<bool>> MarkSweptAsync(int slot, long epoch, CancellationToken cancellationToken);
 
@@ -500,6 +504,11 @@ public sealed record PlayerStanding(PlayerBalances Balances, long TableStack, Se
 /// <param name="Seated">Open seats over every open table of the pool, whatever slot holds them.</param>
 public readonly record struct PoolCount(long Stake, int Seats, int Seated);
 
+/// <summary>An OPEN table of a game: one row of the lobby's table list of a game that lists its tables one by one (Liêng).</summary>
+/// <param name="Slot">The table server that holds it: the client books it on that slot's socket.</param>
+/// <param name="Seated">Its open seats.</param>
+public readonly record struct TableCount(long TableId, long Stake, int Seats, int Slot, int Seated);
+
 /// <summary>A "Báo quây" report: recorded, nothing else. (Who sat where is told by place and player: a record, not a sitting to end.)</summary>
 /// <param name="RoundId">The round running at the table then, if any.</param>
 /// <param name="Seated">Who sat where when it was sent.</param>
@@ -593,6 +602,14 @@ public interface ISeatRegistry
     /// <summary>The pools of <paramref name="gameId"/> that have players seated, for the table list (cmd 300).</summary>
     /// <remarks>Caller: the lobby, at most once every 2 s a game, shared by everybody who asks.</remarks>
     Task<StoreAnswer<ImmutableArray<PoolCount>>> ReadPoolsAsync(int gameId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The OPEN tables of <paramref name="gameId"/>, whatever slot holds them, each with its open seats — by stake, then
+    /// by id. For the table list (cmd 300) of a game that lists its tables one by
+    /// one (Liêng, the client's buy-in games). <c>CardTableStore.MostTablesListed</c> at most.
+    /// </summary>
+    /// <remarks>Caller: the lobby, at most once every 2 s a game, shared by everybody who asks.</remarks>
+    Task<StoreAnswer<ImmutableArray<TableCount>>> ReadTablesAsync(int gameId, CancellationToken cancellationToken);
 }
 
 /// <summary>Round ids drawn from the database's sequence: <paramref name="First"/> and the <paramref name="Count"/> − 1 after it.</summary>
@@ -657,8 +674,9 @@ public enum SeatHoldFault
     CannotCover = 1,
 
     /// <summary>
-    /// <see cref="CardMoneyModel.HoldPerRound"/> only: its table stack, under lock, is not 0 — money stranded by a fault. An
-    /// Error is logged; an operator resolves it.
+    /// <see cref="CardMoneyModel.HoldPerRound"/>: its table stack, under lock, is not 0 — money stranded by a fault. An Error
+    /// is logged; an operator resolves it. <see cref="CardMoneyModel.TableStack"/>: a round playing or quarantined holds its
+    /// chips (B2) — a round at another table, which nothing of this deal may touch.
     /// </summary>
     StrandedStack = 2,
 
@@ -902,13 +920,14 @@ public interface ITableMoney
     /// known to be applied (a hold of that key that commits all the same is a round "playing" under a table whose row is
     /// closed: the resolver's).
     /// <para>UNDER <see cref="CardMoneyModel.TableStack"/> (T2) no ledger transaction is posted and none is kept: the round
-    /// id's ANSWER is the key, claimed first in the deal's own transaction with the SHA-256 of its intent; then the table
-    /// is latched, the switch, the table, every seat's row and login checked as above, every seat's table stack LOCKED
-    /// (ascending, the ledger's own lock) and read — below <see cref="HoldRequest.Hold"/> it is
-    /// <see cref="SeatHoldFault.CannotCover"/> — and the round and its seats written, each seat holding its chips. A
-    /// replay with the same intent is <see cref="MoneyOutcome{TDone, TRefusal}.Applied"/> with <c>Replayed</c> (and
-    /// transaction id 0); with another, <see cref="MoneyOutcome{TDone, TRefusal}.Conflict"/> (0). A refusal is remembered
-    /// exactly as above.</para>
+    /// id's ANSWER is the key, claimed first in the deal's own transaction with the SHA-256 of its intent; then every seat's
+    /// table stack LOCKED (ascending, the ledger's own lock — accounts first, as every transaction of the tables takes
+    /// them) and read; then the table latched, the switch, the table, every seat's row and login checked as above, and
+    /// whether a round playing or quarantined holds a seat's player (<see cref="SeatHoldFault.StrandedStack"/>) — chips
+    /// below <see cref="HoldRequest.Hold"/> are <see cref="SeatHoldFault.CannotCover"/> — and the round and its seats
+    /// written, each seat holding its chips. A replay with the same intent is
+    /// <see cref="MoneyOutcome{TDone, TRefusal}.Applied"/> with <c>Replayed</c> (and transaction id 0); with another,
+    /// <see cref="MoneyOutcome{TDone, TRefusal}.Conflict"/> (0). A refusal is remembered exactly as above.</para>
     /// </remarks>
     Task<MoneyOutcome<HeldRound, HoldRefusal>> HoldAsync(HoldRequest request, CancellationToken cancellationToken);
 
@@ -924,9 +943,11 @@ public interface ITableMoney
     /// <remarks>
     /// Caller: the table actor, in its turn — never while its own round is being dealt or settled. Idempotent by the key:
     /// sent again it answers <see cref="MoneyOutcome{TDone, TRefusal}.Applied"/> with <c>Replayed</c>. Retried, unchanged,
-    /// only on Unknown and Unavailable. A REFUSAL IS REMEMBERED FOR ITS KEY, as a hold's: every attempt of that number
-    /// answers it, whenever its bytes arrive — and the sitting's next buy-in takes the next number. The chips and the
-    /// balance it answers are read from what it wrote; nothing is told before its COMMIT (CLAUDE.md rule 19).
+    /// only on Unknown and Unavailable. A REFUSAL IS REMEMBERED FOR ITS KEY, as a hold's, with the buy-in's intent: every
+    /// attempt of that buy-in answers it, whenever its bytes arrive; another buy-in under the same number is a
+    /// <see cref="MoneyOutcome{TDone, TRefusal}.Conflict"/> (0), never that answer (CLAUDE.md rule 3) — and the sitting's
+    /// next buy-in takes the next number. The chips and the balance it answers are read from what it wrote; nothing is
+    /// told before its COMMIT (CLAUDE.md rule 19).
     /// </remarks>
     Task<MoneyOutcome<BoughtIn, BuyInRefusal>> BuyInAsync(BuyInRequest request, CancellationToken cancellationToken);
 
@@ -983,8 +1004,9 @@ public interface ITableMoney
     /// operator's command alone, which is not part of this contract.
     /// <para>UNDER <see cref="CardMoneyModel.TableStack"/> no coin moves and no ledger transaction is posted: the round
     /// moves from playing to voided on its row (the move that excludes its settlement), its seats are read and each left
-    /// <paramref name="notice"/>, in one transaction. A round found voided already is a replay (transaction id 0). Every
-    /// seat keeps the chips it had at the deal — its notice says so, never "refunded".</para>
+    /// <see cref="TableNotices.RoundVoidedChipsKept"/> — not <paramref name="notice"/>, which says "refunded" — in one
+    /// transaction. A round found voided already is a replay (transaction id 0). Every seat keeps the chips it had at the
+    /// deal.</para>
     /// </remarks>
     Task<MoneyOutcome<VoidedRound, VoidRefusal>> VoidAsync(long roundId, VoidReason reason, string notice, CancellationToken cancellationToken);
 

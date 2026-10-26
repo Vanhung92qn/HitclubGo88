@@ -14,6 +14,9 @@ internal static class TableCommands
     /// <summary>"Ready" and the owner's "start" (one command, or 698 for a game that counts down): 3 at once, then one a second, per player.</summary>
     public static readonly RequestBudget ReadyBudget = new("table.ready", Burst: 3, TimeSpan.FromSeconds(1), PerPlayer: true);
 
+    /// <summary>A buy-in at a table of the table stack (699): 3 at once, then one a second, per player.</summary>
+    public static readonly RequestBudget BuyInBudget = new("table.buyin", Burst: 3, TimeSpan.FromSeconds(1), PerPlayer: true);
+
     /// <summary>A move of a game: 4 at once, then two a second, per player. Over it a frame is a flood, not a move.</summary>
     public static readonly RequestBudget MoveBudget = new("table.move", Burst: 4, TimeSpan.FromMilliseconds(500), PerPlayer: true);
 
@@ -56,6 +59,18 @@ internal static class TableCommands
         if (game.Rules.Start is StartPolicy.ReadyThenCountdown)
         {
             commands[TableWire.StartNow] = new(TableWire.StartNow, QueueClass.Ordered, ReadyBudget);
+        }
+
+        // The buy-in is the frame's at a table of the table stack — money, so never dropped; at any other table the number
+        // is free for a game (Sâm's 699 is not a buy-in).
+        if (game.Rules.BuyIn is not null)
+        {
+            if (game.RoomCommands.Contains(TableWire.BuyIn))
+            {
+                throw new InvalidOperationException($"Game {game.GameId} buys in at its tables and claims room command {TableWire.BuyIn}, which is the frame's buy-in.");
+            }
+
+            commands[TableWire.BuyIn] = new(TableWire.BuyIn, QueueClass.Ordered, BuyInBudget);
         }
 
         foreach (var command in game.RoomCommands)

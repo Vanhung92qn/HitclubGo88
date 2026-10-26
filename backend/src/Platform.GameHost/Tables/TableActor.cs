@@ -109,6 +109,9 @@ internal sealed partial class TableActor : IClockTarget
     private readonly SlotClaim _host;
     private readonly long _stake;
 
+    // Set at a table of the table stack (docs/THIET-KE-VI-BAN.md): how its seats buy their chips.
+    private readonly BuyInRules? _buyIn;
+
     private Stage _stage = Stage.Waiting;
     private int? _owner;
     private int _lastOwner = -1;
@@ -142,10 +145,16 @@ internal sealed partial class TableActor : IClockTarget
             throw new ArgumentException($"Game {identity.Game.GameId} names no way to start a round, or a countdown with no frame or no time.", nameof(identity));
         }
 
+        if (rules.BuyIn is { } buyIn && (buyIn.LeastStakes <= 0 || buyIn.MostStakes < buyIn.LeastStakes || (Int128)buyIn.MostStakes * identity.Stake > MostHold))
+        {
+            throw new ArgumentException($"Game {identity.Game.GameId} buys chips from {buyIn.LeastStakes} to {buyIn.MostStakes} stakes: a sitting buys one at least, and holds what a frame carries.", nameof(identity));
+        }
+
         TableId = identity.TableId;
         _game = identity.Game;
         _stake = identity.Stake;
         _host = identity.Host;
+        _buyIn = rules.BuyIn;
         _seats = new Seat?[identity.Seats];
         _audience = new TableAudience(identity.TableId, identity.Seats);
         _commands = TableCommands.For(identity.Game);
@@ -603,5 +612,17 @@ internal sealed partial class TableActor : IClockTarget
         /// hold is in the round — but for its player the seat is GONE: no login is sent back to it, no join back takes it.
         /// </summary>
         public bool Leaving { get; set; }
+
+        /// <summary>
+        /// At a table of the table stack: the seat's chips as the last transaction of its money read or wrote them — to
+        /// SHOW, and to leave a short seat out of a deal; the deal itself reads them under the lock (CLAUDE.md rule 12).
+        /// </summary>
+        public long Chips { get; set; }
+
+        /// <summary>At a table of the table stack: the number of the sitting's next buy-in — every known answer spends one.</summary>
+        public int BuyIns { get; set; }
+
+        /// <summary>Since when a waiting table has found the seat SHORT — fewer chips than a stake (<see cref="TablePolicy.ShortSeatKept"/>).</summary>
+        public long? ShortSince { get; set; }
     }
 }

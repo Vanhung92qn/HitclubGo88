@@ -60,6 +60,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
     private readonly Dictionary<long, RoundRow> _rounds = [];
     private readonly Dictionary<string, object> _keys = [];
     private readonly Dictionary<long, HoldRefusal> _refusedHolds = [];
+    private readonly Dictionary<(long SeatRowId, int Number), object> _buyIns = [];
     private readonly HashSet<long> _deadLogins = [];
     private readonly Dictionary<int, bool> _switches = [];
     private readonly Dictionary<string, Queue<Scripted>> _scripts = [];
@@ -234,6 +235,9 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
 
     public void SetSwitch(int gameId, bool open) => _switches[gameId] = open;
 
+    /// <summary>The games of the TABLE STACK (V050: <c>card_game.money_model = 2</c>): at their tables a sitting ends with its cash-out.</summary>
+    public HashSet<int> StackGames { get; } = [];
+
     public void EndLogin(long loginId) => _deadLogins.Add(loginId);
 
     /// <summary>The slot's epoch moves on: every claim of an earlier epoch is fenced from now.</summary>
@@ -279,6 +283,9 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
     public IReadOnlyList<long> Rounds => [.. _rounds.Keys.Order()];
 
     public bool HasOpenSeat(long playerId) => _seats.Any(seat => seat.Key.PlayerId == playerId && seat.Open);
+
+    /// <summary>The sittings of the table stack whose end cashed their chips out, and how many, in order.</summary>
+    public List<(long SeatRowId, long Amount)> CashedOut { get; } = [];
 
     public int OpenSeats => _seats.Count(seat => seat.Open);
 
@@ -329,9 +336,64 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         }
     }
 
-    /// <summary>The table stack's buy-in is not faked yet: the store's tests prove it on PostgreSQL (docs/THIET-KE-VI-BAN.md).</summary>
-    public Task<MoneyOutcome<BoughtIn, BuyInRefusal>> BuyInAsync(BuyInRequest request, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("The table stack's buy-in is not faked.");
+    public async Task<MoneyOutcome<BoughtIn, BuyInRefusal>> BuyInAsync(BuyInRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Amount <= 0 || request.Number < 0 || request.Least <= 0 || request.Most < request.Least)
+        {
+            throw new ArgumentException("A buy-in of nothing, of a negative number, or with limits that cannot be.", nameof(request));
+        }
+
+        await AtTheGateAsync("buy-in", request.SeatRowId);
+        lock (_lock)
+        {
+            _calls.Add(new StoreCall("buy-in", request.SeatRowId, request));
+            return Answered<BoughtIn, BuyInRefusal>("buy-in", () => BuyIn(request));
+        }
+    }
+
+    /// <summary>
+    /// T1 as the contract words it (docs/THIET-KE-VI-BAN.md): (sitting, number) is answered ONCE — applied, or refused and
+    /// remembered —; the switch, the table, the sitting, no round of the player playing or quarantined, then the numbers.
+    /// </summary>
+    private MoneyOutcome<BoughtIn, BuyInRefusal> BuyIn(BuyInRequest request)
+    {
+        var key = (request.SeatRowId, request.Number);
+        if (_buyIns.TryGetValue(key, out var answered))
+        {
+            // Answered once, for good, with its intent: the same buy-in reads its answer; another under the number conflicts.
+            return answered switch
+            {
+                (BuyInRequest first, BuyInRefusal refused) when first == request => new MoneyOutcome<BoughtIn, BuyInRefusal>.Refused(refused),
+                BuyInRequest first when first == request => new MoneyOutcome<BoughtIn, BuyInRefusal>.Applied(
+                    new BoughtIn(_accounts[request.PlayerId].Stack, _accounts[request.PlayerId].Main), Replayed: true, TransactionId: 0),
+                _ => new MoneyOutcome<BoughtIn, BuyInRefusal>.Conflict(AppliedTransactionId: 0),
+            };
+        }
+
+        var account = _accounts[request.PlayerId];
+        BuyInRefusal? why = !_switches.GetValueOrDefault(request.GameId, true) ? BuyInRefusal.GameClosed
+            : request.Host.Epoch != _epoch || !_tables.TryGetValue(request.TableId, out var table) || !table.Open ? BuyInRefusal.TableNotOpen
+            : !_seats.Any(row => row.Id == request.SeatRowId && row.Open && row.Key == new SeatKey(request.TableId, request.Seat, request.PlayerId)) ? BuyInRefusal.SittingNotOpen
+            : HeldByARound(request.PlayerId) ? BuyInRefusal.InRound
+            : account.Stack == 0 && request.Amount < request.Least ? BuyInRefusal.BelowLeast
+            : account.Stack + request.Amount > request.Most ? BuyInRefusal.AboveMost
+            : account.Main < request.Amount ? BuyInRefusal.CannotCover
+            : null;
+        if (why is { } refusal)
+        {
+            _buyIns[key] = (request, refusal);
+            return new MoneyOutcome<BoughtIn, BuyInRefusal>.Refused(refusal);
+        }
+
+        _accounts[request.PlayerId] = account = account with { Main = account.Main - request.Amount, Stack = account.Stack + request.Amount, Sequence = account.Sequence + 1 };
+        _buyIns[key] = request;
+        return new MoneyOutcome<BoughtIn, BuyInRefusal>.Applied(new BoughtIn(account.Stack, account.Main), Replayed: false, ++_lastTransaction);
+    }
+
+    /// <summary>B2: a round playing or quarantined holds the player's chips.</summary>
+    private bool HeldByARound(long playerId) =>
+        _rounds.Values.Any(round => round.Status is CardRoundStatus.Playing or CardRoundStatus.Quarantined && round.Seats.Any(seat => seat.PlayerId == playerId));
 
     public async Task<MoneyOutcome<HeldRound, HoldRefusal>> HoldAsync(HoldRequest request, CancellationToken cancellationToken)
     {
@@ -572,6 +634,13 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
             if (row is not null)
             {
                 row.Open = false;
+
+                // A sitting of the table stack ends with its cash-out (T4) — unless a round still holds its chips.
+                if (StackGames.Contains(_tables[row.Key.TableId].GameId) && !HeldByARound(row.Key.PlayerId) && _accounts[row.Key.PlayerId] is { Stack: > 0 } account)
+                {
+                    _accounts[row.Key.PlayerId] = account with { Main = account.Main + account.Stack, Stack = 0, Sequence = account.Sequence + 1 };
+                    CashedOut.Add((seatRowId, account.Stack));
+                }
             }
 
             return Task.FromResult<StoreAnswer<bool>>(new StoreAnswer<bool>.Done(row is not null));
@@ -627,6 +696,21 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
 
     public Task<StoreAnswer<int>> MarkNoticesShownAsync(ImmutableArray<long> noticeIds, CancellationToken cancellationToken) =>
         Task.FromResult<StoreAnswer<int>>(new StoreAnswer<int>.Done(noticeIds.Length));
+
+    public Task<StoreAnswer<ImmutableArray<TableCount>>> ReadTablesAsync(int gameId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            _calls.Add(new StoreCall("tables", 0, gameId));
+            return Task.FromResult<StoreAnswer<ImmutableArray<TableCount>>>(new StoreAnswer<ImmutableArray<TableCount>>.Done([
+                .. _tables
+                    .Where(table => table.Value.Open && table.Value.GameId == gameId)
+                    .OrderBy(table => table.Value.Stake)
+                    .ThenBy(table => table.Key)
+                    .Select(table => new TableCount(table.Key, table.Value.Stake, table.Value.Seats, table.Value.Slot, _seats.Count(seat => seat.Open && seat.Key.TableId == table.Key))),
+            ]));
+        }
+    }
 
     public Task<StoreAnswer<ImmutableArray<PoolCount>>> ReadPoolsAsync(int gameId, CancellationToken cancellationToken) =>
         Task.FromResult<StoreAnswer<ImmutableArray<PoolCount>>>(new StoreAnswer<ImmutableArray<PoolCount>>.Done([]));
@@ -768,6 +852,7 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
             return Refuse(request, new HoldRefusal.TableNotOpen());
         }
 
+        var stack = request.Model == CardMoneyModel.TableStack;
         var refused = ImmutableArray.CreateBuilder<SeatHoldRefusal>();
         foreach (var seat in request.Seats)
         {
@@ -780,11 +865,15 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
             {
                 refused.Add(new SeatHoldRefusal(seat.Seat, SeatHoldFault.LoginNotLive));
             }
-            else if (account.Stack != 0)
+            else if (stack && HeldByARound(seat.PlayerId))
             {
                 refused.Add(new SeatHoldRefusal(seat.Seat, SeatHoldFault.StrandedStack));
             }
-            else if (account.Main < request.Hold)
+            else if (stack ? account.Stack < request.Hold : account.Stack != 0)
+            {
+                refused.Add(new SeatHoldRefusal(seat.Seat, stack ? SeatHoldFault.CannotCover : SeatHoldFault.StrandedStack));
+            }
+            else if (!stack && account.Main < request.Hold)
             {
                 refused.Add(new SeatHoldRefusal(seat.Seat, SeatHoldFault.CannotCover));
             }
@@ -800,16 +889,20 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
             return new MoneyOutcome<HeldRound, HoldRefusal>.Invalid("a second live round at the table");
         }
 
-        foreach (var seat in request.Seats)
+        // The table stack's deal moves no coin: each seat holds its chips, the round's hold is the largest of them.
+        foreach (var seat in stack ? [] : request.Seats)
         {
             var account = _accounts[seat.PlayerId];
             _accounts[seat.PlayerId] = account with { Main = account.Main - request.Hold, Stack = account.Stack + request.Hold, Sequence = account.Sequence + 1 };
         }
 
         ImmutableArray<SeatFunds> funds = [.. request.Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, _accounts[seat.PlayerId].Main, _accounts[seat.PlayerId].Stack))];
-        var transaction = ++_lastTransaction;
+        var transaction = stack ? 0 : ++_lastTransaction;
         _keys[key] = request;
-        _rounds[request.RoundId] = new RoundRow(request.TableId, request.Host.Epoch, request.Hold, request.RakeBasisPoints, request.Seats, CardRoundStatus.Playing, funds, transaction);
+        _rounds[request.RoundId] = new RoundRow(request.TableId, request.Host.Epoch, stack ? funds.Max(seat => seat.Chips) : request.Hold, request.RakeBasisPoints, request.Seats, CardRoundStatus.Playing, funds, transaction)
+        {
+            Model = request.Model,
+        };
         return new MoneyOutcome<HeldRound, HoldRefusal>.Applied(new HeldRound(funds), Replayed: false, transaction);
     }
 
@@ -846,6 +939,11 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         if (request.Host.Epoch != _epoch || request.Host.Epoch != round.Epoch)
         {
             return new MoneyOutcome<SettledRound, SettleRefusal>.Refused(SettleRefusal.Fenced);
+        }
+
+        if (round.Model == CardMoneyModel.TableStack)
+        {
+            return SettleStacks(request, round, key);
         }
 
         if (!request.Seats.Select(seat => seat.Seat).Order().SequenceEqual(round.Seats.Select(seat => seat.Seat).Order())
@@ -886,6 +984,40 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         return new MoneyOutcome<SettledRound, SettleRefusal>.Applied(new SettledRound(SettledRowsAs?.Invoke(settled.ToImmutable()) ?? settled.ToImmutable()), Replayed: false, transaction);
     }
 
+    /// <summary>
+    /// T3 as the contract words it: between the stacks — each EXACTLY its chips at the deal (B3), no net below −those
+    /// chips, Σ = 0, the rake's base within Σ chips − the least — and each seat's chips after it.
+    /// </summary>
+    private MoneyOutcome<SettledRound, SettleRefusal> SettleStacks(SettleRequest request, RoundRow round, string key)
+    {
+        var chips = round.FundsAtHold.ToDictionary(seat => seat.Seat, seat => seat.Chips);
+        if (!request.Seats.Select(seat => seat.Seat).Order().SequenceEqual(round.Seats.Select(seat => seat.Seat).Order())
+            || request.Seats.Sum(seat => seat.Net) + request.Rake != 0
+            || request.Seats.Sum(seat => seat.Rake) != request.Rake
+            || request.Seats.Any(seat => seat.Net < -chips[seat.Seat] || seat.Rake < 0)
+            || round.Seats.Any(seat => _accounts[seat.PlayerId].Stack != chips[seat.Seat])
+            || request.Collected < 0 || request.Collected > chips.Values.Sum() - chips.Values.Min()
+            || request.Rake > (long)((Int128)request.Collected * round.RakeBasisPoints / 10_000))
+        {
+            return new MoneyOutcome<SettledRound, SettleRefusal>.Invalid("the settlement's brake");
+        }
+
+        var settled = ImmutableArray.CreateBuilder<SettledSeat>();
+        foreach (var seat in round.Seats.OrderBy(seat => seat.Seat))
+        {
+            var result = request.Seats.Single(row => row.Seat == seat.Seat);
+            var account = _accounts[seat.PlayerId];
+            _accounts[seat.PlayerId] = account = account with { Stack = account.Stack + result.Net };
+            settled.Add(new SettledSeat(seat.Seat, seat.PlayerId, result.Net, result.Rake, account.Main, account.Stack));
+        }
+
+        HouseRake += request.Rake;
+        var transaction = request.Rake == 0 && request.Seats.All(seat => seat.Net == 0) ? 0 : ++_lastTransaction;
+        _keys[key] = request;
+        _rounds[request.RoundId] = round with { Status = CardRoundStatus.Settled, Settled = settled.ToImmutable(), EndTransaction = transaction, Collected = request.Collected };
+        return new MoneyOutcome<SettledRound, SettleRefusal>.Applied(new SettledRound(SettledRowsAs?.Invoke(settled.ToImmutable()) ?? settled.ToImmutable()), Replayed: false, transaction);
+    }
+
     /// <summary>The key of the round's void is applied by ANOTHER intent: no void of that round can ever answer for it.</summary>
     public void VoidKeyTakenByAnother(long roundId)
     {
@@ -917,6 +1049,20 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         if (round.Status != CardRoundStatus.Playing)
         {
             return new MoneyOutcome<VoidedRound, VoidRefusal>.Refused(round.Status == CardRoundStatus.Settled ? VoidRefusal.RoundSettled : VoidRefusal.RoundQuarantined);
+        }
+
+        if (round.Model == CardMoneyModel.TableStack)
+        {
+            // No coin moved under it: nothing to give back, every seat keeps its chips — and reads so, whatever the words brought.
+            _keys[key] = roundId;
+            _rounds[roundId] = round with { Status = CardRoundStatus.Voided, Reason = reason, EndTransaction = 0 };
+            foreach (var seat in round.Seats)
+            {
+                _notices.Add((seat.PlayerId, TableNotices.RoundVoidedChipsKept));
+            }
+
+            return new MoneyOutcome<VoidedRound, VoidRefusal>.Applied(
+                new VoidedRound([.. round.Seats.Select(seat => new SeatFunds(seat.Seat, seat.PlayerId, _accounts[seat.PlayerId].Main, _accounts[seat.PlayerId].Stack))]), Replayed: false, 0);
         }
 
         if (round.Seats.Any(seat => _accounts[seat.PlayerId].Stack < round.Hold))
@@ -967,6 +1113,8 @@ internal sealed class FakeTableStore(TimeProvider? time = null) : ITableMoney, I
         ImmutableArray<SeatFunds> FundsAtHold,
         long HoldTransaction)
     {
+        public CardMoneyModel Model { get; init; } = CardMoneyModel.HoldPerRound;
+
         public ImmutableArray<SettledSeat> Settled { get; init; }
 
         public long EndTransaction { get; init; }

@@ -6,14 +6,19 @@ namespace Platform.GameHost.Tables;
 
 // SEAM 2 of the card-table frame (docs/THIET-KE-P6.md §5.1; frozen at P6.0c, REVISION 2 of 2026-10-10 by the lead's
 // decision — its point 8: a finished round says its rake's base; REVISION 3 of 2026-10-26, the p6-framework pack: the
-// game's table snapshot, the second start policy, the table list, the narration to the seats not dealt in): everything
-// a GAME implements. Nothing here
-// knows a card, a turn or a trick, and nothing a game implements knows a socket, the ledger or the database: the frame
-// owns seats, the table's owner, readiness, the start, the hold, the clocks, bindings, resumes, leaving, the settlement
-// and the lobby; a game brings its deal, its own room commands, its frames, its snapshot of a seat and its result.
+// game's table snapshot, the second start policy, the table list, the narration to the seats not dealt in; REVISION 4
+// of 2026-10-27, the p6-framework-2 pack: the table stack — TableRules.BuyIn, the chips a seat brings to a round and
+// keeps after it (DealRequest.Chips, SeatPayout) — and the machine's moves for several seats in one step): everything a GAME
+// implements. Nothing here knows a card, a turn or a trick, and nothing a game implements knows a socket, the ledger or
+// the database: the frame owns seats, the table's owner, readiness, the start, the hold, the clocks, bindings, resumes,
+// leaving, the settlement and the lobby; a game brings its deal, its own room commands, its frames, its snapshot of a
+// seat and its result.
 //
-// The money model is hold-per-round: at the deal each seat dealt in has HoldFor(...) taken from its main balance; the
-// round's end gives each seat a net of either sign, never below −hold, and between two rounds nothing is held.
+// Two money models (docs/THIET-KE-VI-BAN.md). HOLD-PER-ROUND (TableRules.BuyIn null): at the deal each seat dealt in has
+// HoldFor(...) taken from its main balance; the round's end gives each seat a net of either sign, never below −hold, and
+// between two rounds nothing is held. THE TABLE STACK (TableRules.BuyIn set — Liêng): a seat's chips are bought into its
+// player's table stack and stay there across rounds; a seat is dealt in with the chips it has, and the round's end
+// gives it a net never below −those chips.
 //
 // Changing a signature of this file turns Platform.Architecture.Tests red (FrozenSeamsTests): it goes through the lead.
 
@@ -75,6 +80,11 @@ internal interface ITableGame
 /// How long the table waits before its next deal is each result's own <see cref="RoundEnd.ResultPhase"/>.
 /// </param>
 /// <param name="Listing">What the client's table list (cmd 300) of the game needs the server to send.</param>
+/// <param name="BuyIn">
+/// Null: the game's money is HELD PER ROUND (<see cref="ITableGame.HoldFor"/>). Set: its tables are of the TABLE STACK —
+/// a seat buys chips (cmd 699, served by the frame), is dealt in when it has a stake of them at least, and keeps what it
+/// has across rounds; <see cref="ITableGame.HoldFor"/> is never asked.
+/// </param>
 internal sealed record TableRules(
     ImmutableArray<int> TableSizes,
     ImmutableArray<long> Stakes,
@@ -83,7 +93,16 @@ internal sealed record TableRules(
     int RulesVersion,
     int RakeBasisPoints,
     TimeSpan ResultDisplay,
-    TableListing Listing);
+    TableListing Listing,
+    BuyInRules? BuyIn = null);
+
+/// <summary>
+/// How a seat buys its chips at a table of the table stack (docs/THIET-KE-VI-BAN.md §3 T1), in stakes of the table. The
+/// client's slider reads both numbers (<c>mMBI</c>, <c>MMBI</c>) from every frame that carries them.
+/// </summary>
+/// <param name="LeastStakes">A sitting with no chips buys this many stakes at least (Liêng: 10 — <c>mMBI</c>). Above 0.</param>
+/// <param name="MostStakes">A sitting holds this many stakes at most after a buy-in (Liêng: 100 — <c>MMBI</c>); above it the WHOLE buy-in is refused.</param>
+internal sealed record BuyInRules(int LeastStakes, int MostStakes);
 
 /// <summary>Whose word deals a round at a table of the game: one of two ways, each a family of the client's table pages.</summary>
 internal abstract record StartPolicy
@@ -131,7 +150,15 @@ internal readonly record struct DealtSeat(int Seat, long PlayerId);
 /// What the game returned with its previous round at this table (<see cref="RoundEnd.Memory"/>); null at the table's
 /// first deal. Opaque to the frame. Tiến Lên keeps "a round was dealt here".
 /// </param>
-internal sealed record DealRequest(ImmutableArray<DealtSeat> Seats, long Stake, object? Memory);
+internal sealed record DealRequest(ImmutableArray<DealtSeat> Seats, long Stake, object? Memory)
+{
+    /// <summary>
+    /// What each seat of <see cref="Seats"/> brings to the round, in the same order, as the hold's transaction read or wrote
+    /// it: the hold (hold-per-round) or its chips at the deal (the table stack) — the most that seat can lose. Known only
+    /// once the hold is applied: the request <see cref="ITableGame.ParametersOf"/> reads has none.
+    /// </summary>
+    public ImmutableArray<long> Chips { get; init; } = [];
+}
 
 /// <summary>
 /// Where a round's chance comes from. The frame owns the one implementation that serves players — the operating system's
@@ -223,7 +250,15 @@ internal abstract record RoundStep
         ImmutableArray<Narration> Tell,
         ClockRequest Clock,
         int? MachineMoveFor,
-        RoundEnd? Finished) : RoundStep;
+        RoundEnd? Finished) : RoundStep
+    {
+        /// <summary>
+        /// The OTHER seats the round made its default move for in this same step — a clock that ran out for several
+        /// seats at once (Mậu Binh arranges every hand not yet arranged): each is counted as <see cref="MachineMoveFor"/>
+        /// is. Each a seat of the deal, once, never <see cref="MachineMoveFor"/> itself.
+        /// </summary>
+        public ImmutableArray<int> MachineMovesAlsoFor { get; init; } = [];
+    }
 }
 
 /// <summary>The four ways a round may speak. The frame decides nothing about who hears what beyond these.</summary>
@@ -322,8 +357,9 @@ internal sealed record RoundRecord(short Format, ReadOnlyMemory<byte> Bytes);
 
 /// <summary>What a seat's row of the settlement says, once it has committed.</summary>
 /// <param name="Net">As the settlement stored it: the seat's <see cref="SeatResult.Net"/>.</param>
-/// <param name="BalanceAfter">The player's main balance right after the settlement.</param>
-internal readonly record struct SeatPayout(int Seat, long Net, long BalanceAfter);
+/// <param name="BalanceAfter">The player's main balance right after the settlement (the table stack: as the settlement's lock found it — it posts nothing there).</param>
+/// <param name="Chips">The table stack: the seat's chips right after the settlement (Liêng's <c>m</c>). Hold-per-round: 0.</param>
+internal readonly record struct SeatPayout(int Seat, long Net, long BalanceAfter, long Chips = 0);
 
 /// <summary>The result of a finished round, told when its settlement has committed and not before.</summary>
 internal interface IRoundResult
@@ -335,13 +371,14 @@ internal interface IRoundResult
 
 /// <summary>A finished round.</summary>
 /// <param name="Seats">
-/// Every seat of the deal, once. Σ Net + <paramref name="Rake"/> = 0, and no Net is below −hold. A net is of either sign
-/// WHOEVER the seat is — the seat that went out first too (Tiến Lên: a winner that was chopped ends below zero).
+/// Every seat of the deal, once. Σ Net + <paramref name="Rake"/> = 0, and no Net is below −what its seat brought
+/// (<see cref="DealRequest.Chips"/>: the hold). A net is of either sign WHOEVER the seat is — the seat that went out first
+/// too (Tiến Lên: a winner that was chopped ends below zero).
 /// </param>
 /// <param name="Collected">
 /// THE RAKE'S BASE: what the rake was taken from, as the game computed it. It is SAID, never derived — the nets cannot
 /// say it (Tiến Lên: the bills of the end of the round, <c>RoundSettlement.Collected</c>; chop money is no part of it and
-/// pays no rake). 0 ≤ Collected ≤ (seats − 1) × hold.
+/// pays no rake). 0 ≤ Collected ≤ Σ chips of the deal − the least of them ((seats − 1) × hold, holding per round).
 /// </param>
 /// <param name="Rake">
 /// Σ of the seats' <see cref="SeatResult.RakePaid"/>: what the house receives.

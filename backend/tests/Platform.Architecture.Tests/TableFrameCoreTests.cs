@@ -43,10 +43,11 @@ public sealed partial class TableFrameCoreTests
     [Fact]
     public void A_table_waits_for_its_own_rounds_money_for_its_mail_and_for_nothing_else()
     {
-        // TableActor.cs and its parts: Round, Seats, Closing — and Policy (the idle policy of a waiting table, P6.4b), and
-        // Countdown (the second way a round starts: the p6-framework pack).
+        // TableActor.cs and its parts: Round, Seats, Closing — and Policy (the idle policy of a waiting table, P6.4b),
+        // Countdown (the second way a round starts: the p6-framework pack) and Stack (the table stack's buy-in and short
+        // seats: the p6-framework-2 pack).
         var actor = Actor.ToList();
-        Assert.Equal(6, actor.Count);
+        Assert.Equal(7, actor.Count);
         var code = string.Join('\n', actor.Select(file => file.Value));
 
         // Everything a table's loop awaits: its mail, a request of its round's money (and the pause before it is sent
@@ -59,10 +60,11 @@ public sealed partial class TableFrameCoreTests
         var strangers = awaited.Where(target => !own.Contains(target) && !outside.Contains(target)).Distinct().ToList();
         Assert.True(strangers.Count == 0, "A table awaits something that is neither its mail nor its round's money: " + string.Join(", ", strangers));
 
-        // The pause is the one before a money request is sent again, on the injected clock; the money is these four calls.
+        // The pause is the one before a money request is sent again, on the injected clock; the money is these five calls
+        // (a buy-in: a seat's own money at a table of the table stack, in the table's turn).
         Assert.All(Delays().Matches(code), found => Assert.Equal("Task.Delay(_jitter.Spread(pause), _time, stop)", found.Value));
         Assert.Equal(
-            ["HoldAsync", "QuarantineAsync", "SettleAsync", "VoidAsync"],
+            ["BuyInAsync", "HoldAsync", "QuarantineAsync", "SettleAsync", "VoidAsync"],
             MoneyCalls().Matches(code).Select(found => found.Groups[1].Value).Distinct().Order());
 
         // And it is HANDED nothing else of the store: no seat registry, no slots, no ledger, no database, no bus.

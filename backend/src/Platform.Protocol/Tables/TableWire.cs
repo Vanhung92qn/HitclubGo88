@@ -36,6 +36,18 @@ public static class TableWire
     public const long RefreshMoney = 310;
     public const long QuickPlayWithBet = 313;
 
+    /// <summary>
+    /// 315, BOOK_ROOM (TableItemView.ts:175-187; GamePlayManager.ts:44-92): C→S <c>{cmd, rid}</c> on the socket of the slot
+    /// that holds the table — a table's own id from a row of the list, or the pool of a <c>ri</c> of a game that buys in
+    /// (TableViewController.ts:418-433); S→C <c>{cmd, tfb, rid, b, MMBI, mMBI, sid, hpwd}</c> opens the buy-in slider for
+    /// <c>tfb</c> ms and its "VÀO BÀN" sends JoinRoom(<c>rid</c>, <c>sid</c>) (TableViewController.ts:446-460;
+    /// AloneBookRoomView.ts:96-160).
+    /// </summary>
+    public const long BookRoom = 315;
+
+    /// <summary>316, CANCEL_BOOKING_ROOM (AloneBookRoomView.ts:141-146): C→S <c>{cmd, rid}</c>, the slider closed without a join. Nothing answers it.</summary>
+    public const long CancelBooking = 316;
+
     // Room commands of every table (DEF:1156, 1166, 1181-1185).
     public const long Error = 1;
     public const long Ready = 5;
@@ -58,6 +70,14 @@ public static class TableWire
     /// undefined)</c> (AlonePokerFullScreenGameView.ts:1951, 1954) — 698 for every game of the family but Phỏm.
     /// </summary>
     public const long StartNow = 698;
+
+    /// <summary>
+    /// 699, BUY_IN of the family <c>BaseBettingGame</c> (BaseMessageClass.ts:36-41): C→S <c>{cmd, m}</c> — the chips the
+    /// player buys ON TOP of what the seat has, a choice of the slider from <c>mMBI</c> to <c>MMBI</c>; S→C <c>{cmd, uid, m}</c>
+    /// — the seat's chips after it, absolute (<c>_money = m</c>, AlonePokerFullScreenGameView.ts:742-747). The frame's own
+    /// command at a table of the table stack (docs/THIET-KE-VI-BAN.md §8 K1).
+    /// </summary>
+    public const long BuyIn = 699;
 
     /// <summary><c>aid</c>: the asset a table plays in. The client sends 1 everywhere (GPM:165, 180, 194, 518) and reads none back.</summary>
     public const long Asset = 1;

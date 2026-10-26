@@ -127,7 +127,20 @@ internal sealed class LobbyTables(
                         throw new TimeoutException("The seat registry gave no answer.");
                     }
 
-                    return (standing, standing.Seat is null ? null : await rooms.Rooms.LastRoomAsync(standing, token));
+                    if (standing.Seat is null)
+                    {
+                        return (standing, null);
+                    }
+
+                    // A row sent back nowhere may have been garbage, ended in that call — at a table of the table stack with
+                    // its chips cashed out: what the player stands on is read again (review rs-vb1, L8).
+                    var lastRoom = await rooms.Rooms.LastRoomAsync(standing, token);
+                    if (lastRoom is null && await rooms.Registry.ReadStandingAsync(playerId, token) is StoreAnswer<PlayerStanding>.Done { Value: var after })
+                    {
+                        standing = after;
+                    }
+
+                    return (standing, lastRoom);
                 },
                 cancellationToken);
             metrics.StandingRead(StandingReadOutcome.Read);

@@ -184,11 +184,23 @@ internal sealed class TableRooms(
             return new RoomJoin.Refused(TableWords.Busy);
         }
 
-        if (standing.Seat is { } row && (IsHeld(row) || await registry.EndSeatAsync(row.Id, cancellationToken) is not StoreAnswer<bool>.Done))
+        if (standing.Seat is { } row)
         {
-            // A seat somebody really holds — here, on another slot, or under another epoch of this one (not this host's
-            // to end) — or a garbage row that could not be ended just now.
-            return new RoomJoin.Refused(TableWords.SeatedElsewhere);
+            if (IsHeld(row) || await registry.EndSeatAsync(row.Id, cancellationToken) is not StoreAnswer<bool>.Done)
+            {
+                // A seat somebody really holds — here, on another slot, or under another epoch of this one (not this
+                // host's to end) — or a garbage row that could not be ended just now.
+                return new RoomJoin.Refused(TableWords.SeatedElsewhere);
+            }
+
+            // The garbage row is ended — at a table of the table stack, with its chips cashed out: what the player stands
+            // on is read again, not judged on the stack it had (review rs-vb1, L8).
+            if (await registry.ReadStandingAsync(player, cancellationToken) is not StoreAnswer<PlayerStanding>.Done { Value: var after })
+            {
+                return new RoomJoin.Refused(TableWords.Busy);
+            }
+
+            standing = after;
         }
 
         // Refused early, on a read: the hold decides money, under its lock (docs/THIET-KE-P6.md §5.6).

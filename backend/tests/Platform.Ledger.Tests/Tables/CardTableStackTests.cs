@@ -69,20 +69,24 @@ public sealed class CardTableStackTests(PostgresFixture fixture)
         Assert.Equal(BuyInRefusal.CannotCover, Refused(await BuyAsync(rows[2], 2, poor, 0, CardTableStackWorld.Least)));
         Assert.Equal(BuyInRefusal.SittingNotOpen, Refused(await BuyAsync(rows[1], 0, bob, 1, CardTableStackWorld.Least)));
 
-        // The game closed: refused, and the number is SPENT. Opened again, that number answers that refusal, whatever it
-        // asks now — an attempt the host gave up on a connection, arriving late, commits nothing (FM2-3).
+        // The game closed: refused, and the number is SPENT. Opened again, that number answers that refusal — an attempt
+        // the host gave up on a connection, arriving late, commits nothing (FM2-3). The number asked for ANOTHER buy-in is
+        // a conflict, never the earlier refusal passed off as its answer (CLAUDE.md rule 3; review rs-vb1, L6).
         await world.SwitchAsync(open: false);
         Assert.Equal(BuyInRefusal.GameClosed, Refused(await BuyAsync(rows[1], 1, bob, 2, CardTableStackWorld.Least)));
         await world.SwitchAsync(open: true);
         Assert.Equal(BuyInRefusal.GameClosed, Refused(await BuyAsync(rows[1], 1, bob, 2, CardTableStackWorld.Least)));
-        Assert.Equal(BuyInRefusal.GameClosed, Refused(await BuyAsync(rows[1], 1, bob, 2, 20_000)));
-        Assert.Equal(BuyInRefusal.BelowLeast, Refused(await BuyAsync(rows[0], 0, ann, 0, CardTableStackWorld.Least)));
+        Assert.Equal(0L, Conflicted(await BuyAsync(rows[1], 1, bob, 2, 20_000)));
+        Assert.Equal(0L, Conflicted(await BuyAsync(rows[0], 0, ann, 0, CardTableStackWorld.Least)));
         LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
         Assert.Equal(5L, await world.Cards.CountAsync("game.card_buy_in WHERE NOT applied"));
 
-        // The next numbers apply.
+        // The next numbers apply — and one that applied answers another intent under it with a conflict too.
         Assert.Equal(new BoughtIn(CardTableStackWorld.Least, CardTableWorld.Funds - CardTableStackWorld.Least), await world.BuyAsync(table, rows[0], 0, ann, 1, CardTableStackWorld.Least));
         Assert.Equal(new BoughtIn(20_000, CardTableWorld.Funds - 20_000), await world.BuyAsync(table, rows[1], 1, bob, 3, 20_000));
+        Assert.Equal(
+            await db.ScalarAsync<long>($"SELECT id FROM ledger.transaction WHERE idempotency_key = 'tx:card-buyin:{rows[1]}:3'"),
+            Conflicted(await BuyAsync(rows[1], 1, bob, 3, 30_000)));
 
         // A table that closed takes no buy-in.
         Assert.IsType<StoreAnswer<bool>.Done>(await world.Store.CloseTableAsync(table, Ct));
@@ -198,6 +202,36 @@ public sealed class CardTableStackTests(PostgresFixture fixture)
         var (dealt, held) = await world.DealtAsync(table, ann, bob);
         Assert.Equal([new SeatFunds(0, ann.Id, 950_000, 50_000), new SeatFunds(1, bob.Id, 970_000, 30_000)], held.Seats);
         Assert.Equal(CardRoundStatus.Playing, (await world.Cards.RoundAsync(dealt))!.Status);
+    }
+
+    /// <summary>
+    /// B2 at the deal: a player whose sitting ended while a round held its chips, seated at another table before that
+    /// round ended, is refused by that table's deal (StrandedStack) — two rounds never hold one stack — until the round has
+    /// ended, and then dealt with the chips it left (review rs-vb1, L5).
+    /// </summary>
+    [Fact]
+    public async Task A_deal_refuses_a_seat_whose_chips_another_round_holds_until_that_round_has_ended()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CardTableStackWorld.CreateAsync(db);
+        var (ann, bob, cho) = (await world.PlayerAsync(), await world.PlayerAsync(), await world.PlayerAsync());
+        var (table, rows) = await world.TableOfAsync(ann, bob);
+        await world.BuyAsync(table, rows[0], 0, ann, 0, 50_000);
+        await world.BuyAsync(table, rows[1], 1, bob, 0, 30_000);
+        var (round, _) = await world.DealtAsync(table, ann, bob);
+        Assert.True(Done(await world.Store.EndSeatAsync(rows[0], Ct)));
+        var (other, otherRows) = await world.TableOfAsync(ann, cho);
+        await world.BuyAsync(other, otherRows[1], 1, cho, 0, 20_000);
+        var request = world.DealOf(await world.Cards.RoundIdAsync(), other, ann, cho);
+
+        var refused = Assert.IsType<HoldRefusal.Seats>(Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Refused>(await world.Store.HoldAsync(request, Ct)).Why);
+
+        Assert.Equal([new SeatHoldRefusal(0, SeatHoldFault.StrandedStack)], refused.Refused);
+        Assert.Null(await world.Cards.RoundAsync(request.RoundId));
+
+        Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await world.Store.SettleAsync(world.Cards.SettlementOf(round, 10_000, 10_000, -10_000), Ct));
+        var (_, held) = await world.DealtAsync(other, ann, cho);
+        Assert.Equal([new SeatFunds(0, ann.Id, 950_000, 59_800), new SeatFunds(1, cho.Id, 980_000, 20_000)], held.Seats);
     }
 
     /// <summary>§4: a buy-in and a deal sent at once — whichever locks the stack first, the deal's chips are the stack's.</summary>
@@ -602,28 +636,85 @@ public sealed class CardTableStackTests(PostgresFixture fixture)
         await LedgerProbe.AssertReconciledAsync(db, (await LedgerProbe.SnapshotAsync(db, Ct)).Transactions, Ct);
     }
 
+    /// <summary>
+    /// A sitting ended by a hand that did not cash it out — what no statement of the store leaves, and a fault may: the
+    /// next sweep of its slot names it, cashes it out and counts it. Marking the slot swept compares the ROUNDS alone: the
+    /// stacks are the sweep's count, which the host waits on (review rs-vb1, L3).
+    /// </summary>
     [Fact]
-    public async Task A_slot_whose_earlier_epochs_left_a_stack_to_cash_out_cannot_be_marked_swept()
+    public async Task A_stack_a_hand_ended_without_its_cash_out_is_cashed_out_by_the_next_sweep_of_its_slot()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CardTableStackWorld.CreateAsync(db);
         var (ann, bob) = (await world.PlayerAsync(), await world.PlayerAsync());
         var (table, rows) = await world.TableOfAsync(ann, bob);
         await world.BuyAsync(table, rows[0], 0, ann, 0, 50_000);
-
-        // A sitting ended by a hand that did not cash it out: what no statement of the store leaves, and a fault may.
         await world.Cards.AsOwnerAsync($"UPDATE game.card_seat SET left_at = now() WHERE id = {rows[0]}");
         var next = await world.Cards.ClaimAsync();
         world.Cards.HostIs(next);
 
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.MarkSweptAsync(1, next.Epoch, Ct));
+        var sweep = Assert.IsType<StoreAnswer<SlotSweep>.Done>(await world.Store.SweepEarlierEpochsAsync(1, next.Epoch, CardTableWorld.Notices, Ct)).Value;
 
-        Assert.Contains("0 rounds of its earlier epochs are still playing and 1 table stacks", refused.Message, StringComparison.Ordinal);
-        Assert.Equal(
-            new SlotSweep(TablesClosed: 1, RoundsVoided: 0, RoundsQuarantined: 0, SeatsEnded: 1, LiveRoundsLeft: 0, StacksCashedOut: 1, StacksLeft: 0),
-            Assert.IsType<StoreAnswer<SlotSweep>.Done>(await world.Store.SweepEarlierEpochsAsync(1, next.Epoch, CardTableWorld.Notices, Ct)).Value);
+        Assert.Equal(new SlotSweep(TablesClosed: 1, RoundsVoided: 0, RoundsQuarantined: 0, SeatsEnded: 1, LiveRoundsLeft: 0, StacksCashedOut: 1, StacksLeft: 0), sweep);
         Assert.True(Assert.IsType<StoreAnswer<bool>.Done>(await world.Store.MarkSweptAsync(1, next.Epoch, Ct)).Value);
         Assert.Equal((CardTableWorld.Funds, 0L), (await world.Cards.MainAsync(ann), await world.Cards.StackAsync(ann)));
+        Assert.Equal([TransactionKind.TableBuyIn, TransactionKind.TableCashOut], await world.TransactionsOfSittingAsync(rows[0]));
+    }
+
+    /// <summary>
+    /// R1: a stack that holds chips AFTER its last sitting's cash-out applied was credited by something no round explains.
+    /// It is a person's: no sweep names it, moves it or waits on it — counted as left, it would keep a slot's door shut for
+    /// good (review rs-vb1, M2).
+    /// </summary>
+    [Fact]
+    public async Task A_stack_credited_after_its_sittings_cash_out_is_left_to_a_person_and_never_counted_as_left()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CardTableStackWorld.CreateAsync(db);
+        var (ann, bob) = (await world.PlayerAsync(), await world.PlayerAsync());
+        var (table, rows) = await world.TableOfAsync(ann, bob);
+        await world.BuyAsync(table, rows[0], 0, ann, 0, 50_000);
+        Assert.True(Done(await world.Store.EndSeatAsync(rows[0], Ct)));
+        await world.Cards.StrandAsync(ann, 7_000);
+        var next = await world.Cards.ClaimAsync();
+        world.Cards.HostIs(next);
+        var before = await LedgerProbe.SnapshotAsync(db, Ct);
+
+        var stranded = Assert.IsType<StoreAnswer<StackSweep>.Done>(await world.Store.CashOutStrandedAsync(Ct)).Value;
+        var sweep = Assert.IsType<StoreAnswer<SlotSweep>.Done>(await world.Store.SweepEarlierEpochsAsync(1, next.Epoch, CardTableWorld.Notices, Ct)).Value;
+
+        Assert.Equal(new StackSweep(0, 0), stranded);
+        Assert.Equal((0, 0), (sweep.StacksCashedOut, sweep.StacksLeft));
+        Assert.Equal(7_000, await world.Cards.StackAsync(ann));
+        LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
+    }
+
+    /// <summary>
+    /// A sitting whose cash-out can never apply — its key taken by another intent — ends ALONE: the seat is not kept open
+    /// by money that cannot move, and its stack is a person's, which no sweep counts as left (review rs-vb1, M2).
+    /// </summary>
+    [Fact]
+    public async Task A_sitting_whose_cash_out_can_never_apply_ends_alone_and_leaves_its_stack_to_a_person()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CardTableStackWorld.CreateAsync(db);
+        var (ann, bob) = (await world.PlayerAsync(), await world.PlayerAsync());
+        var (table, rows) = await world.TableOfAsync(ann, bob);
+        await world.BuyAsync(table, rows[0], 0, ann, 0, 50_000);
+        await db.Ledger.PostAsync(
+            LedgerCommand.Create(
+                IdempotencyKey.From($"tx:card-cashout:{rows[0]}"),
+                TransactionKind.Transfer,
+                [new Posting(ann.Main, -1), new Posting(bob.Main, 1)]),
+            Ct);
+        var before = await LedgerProbe.SnapshotAsync(db, Ct);
+
+        Assert.True(Done(await world.Store.EndSeatAsync(rows[0], Ct)));
+
+        Assert.False(await world.OpenAsync(rows[0]));
+        Assert.Equal(50_000, await world.Cards.StackAsync(ann));
+        Assert.Equal(new StackSweep(0, 0), Assert.IsType<StoreAnswer<StackSweep>.Done>(await world.Store.CashOutStrandedAsync(Ct)).Value);
+        LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -655,6 +746,9 @@ public sealed class CardTableStackTests(PostgresFixture fixture)
 
     private static BuyInRefusal Refused(MoneyOutcome<BoughtIn, BuyInRefusal> outcome) =>
         Assert.IsType<MoneyOutcome<BoughtIn, BuyInRefusal>.Refused>(outcome).Why;
+
+    private static long Conflicted(MoneyOutcome<BoughtIn, BuyInRefusal> outcome) =>
+        Assert.IsType<MoneyOutcome<BoughtIn, BuyInRefusal>.Conflict>(outcome).AppliedTransactionId;
 
     private static bool Done(StoreAnswer<bool> answer) => Assert.IsType<StoreAnswer<bool>.Done>(answer).Value;
 }
