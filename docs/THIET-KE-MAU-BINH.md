@@ -131,7 +131,8 @@ chia qua `Narration.Undealt`. Đăng ký DI, V080, admin, lịch sử, trang lu�
 - **Mời ra mọi ghế treo máy** (lead quyết 2026-10-27, mối nối 2 sửa đổi 4): hết 63 s, `Close` đặt ghế thấp nhất được server
   tự xếp vào `MachineMoveFor`, các ghế còn lại vào `MachineMovesAlsoFor`; khung mời ra mọi ghế trong số đó không tự thao tác
   (`TableWords.PlayedNoMove`). Bàn mà mọi ghế đều bị mời ra thì trống và đóng.
-- Câu từ chối `MauBinhWords.BadCommand` = "Thao tác không hợp lệ." — **chờ chủ dự án duyệt** (client gốc không bao giờ gửi lệnh bị từ chối).
+- Câu từ chối `MauBinhWords.BadCommand` = "Thao tác không hợp lệ." — **chủ dự án duyệt 2026-10-28** (client gốc không bao giờ gửi lệnh
+  bị từ chối nên không có câu gốc).
 
 ## 6. Kiểm
 

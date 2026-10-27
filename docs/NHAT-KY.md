@@ -119,7 +119,7 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   (`fb46a28`, 14 bài, 4 đột biến đỏ); `MauBinhGame`/`MauBinhRound` viết theo seam hiện tại, **chưa đăng ký host** (`f94856e`;
   `MauBinhGameTests` 11/11, 6 đột biến đỏ); `Round` thuần thành giá trị bất biến; bản chép ván format 1 (đọc lại một cách viết,
   phát lại đúng quyết toán). Solution build sạch. **Đỏ có chủ ý tới khi rebase:** `TienLenPlugInTests` (quét mọi mã nguồn —
-  lead sửa trong gói khung). Chờ duyệt: câu từ chối "Thao tác không hợp lệ.".
+  lead sửa trong gói khung). Câu từ chối "Thao tác không hợp lệ.": chủ dự án duyệt 2026-10-28.
 - 🔴 **HANDOFF: cần lead gộp** — cách bắt đầu ván thứ hai (`204` / `5` = sẵn sàng / `607` / `698`), móc `202` theo họ
   (`gS` 1/4/5, `rmT` theo pha, `re` boolean, `fi`, `pi`, `r` được hiện), khung `600` cho người KHÔNG được chia, `Mu: 0` ở `313`,
   `300` đủ dòng mỗi mức: **`docs/THIET-KE-MAU-BINH.md` §4** (chủ dự án giao lead làm trong gói `p6-framework`; nhánh này không đụng
@@ -153,6 +153,8 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   B1–B3 6/6 hai bộ mã. 5 đột biến mới đều đỏ. PG thật (0 skipped): sổ cái 68 + 57, host 155, kiến trúc 31, luật 97.
   Lead đã kiểm `d1a0200` (không đổi tệp nào của khung); gộp main chờ lệnh chủ dự án — lúc gộp lead sửa `CardTableSchemaTests` và
   `GameSwitchTests` cho đủ các làn. `re` trong pha kết quả: mối nối 2 sửa đổi 5, để sau (chỉ là hiển thị).
+- **Chủ dự án (2026-10-28):** duyệt câu "Thao tác không hợp lệ."; đồng ý gộp `game/maubinh` vào main (lead gộp cả bốn làn
+  theo thứ tự gid); sau gộp: VPS tuần tự (báo lead trước), rồi thử client thật với host thật.
 - 🔴 **HANDOFF: cần lead gộp** — `tests/Platform.Ledger.Tests/Tables/CardTableSchemaTests.cs:54` kỳ vọng danh sách `game.card_game`:
   nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. Cùng hình dạng (bỏ sót tới
   2026-10-27, bắt được khi quét lại sau rebase): `tests/Platform.Ledger.Tests/TaiXiu/GameSwitchTests.cs:40, 135` đếm
