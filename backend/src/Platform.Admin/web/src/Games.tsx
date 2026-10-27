@@ -9,6 +9,7 @@ const GAMES: Record<number, string> = {
   1: 'Tiến Lên Miền Nam',
   2: 'Sâm Lốc',
   4: 'Mậu Binh',
+  8: 'Phỏm',
   9: 'Xóc Đĩa thường',
   12: 'Bầu Cua thường',
   14: 'Xóc Đĩa Tứ Linh',

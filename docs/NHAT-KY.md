@@ -342,6 +342,69 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   `DependencyRulesTests.AllowedForHosts`.
 - **Câu chữ** từ chối mới (`HOP-DONG-SAM-LOC.md` §9 d–g): chủ dự án **duyệt** 2026-10-26. `TienLenPlugInTests`: lead sửa trong gói
   `p6-framework`.
+## 2026-10-26 — Phỏm (gid 8), bước 3: cắm vào khung P6 + migration V070 (nhánh `game/phom` rebase trên tag `p6-framework` — CHƯA gộp)
+
+- **Rebase** lên tag `p6-framework` (main `6ba0f17`) theo lệnh lead: `TableRules` thêm `TableListing.EveryStake`; `new
+  StartPolicy.OwnerStarts()`; `ITableGame.Snapshot` = `TableFrames.Snapshot(table)` (bàn chờ của Phỏm không có ô riêng). Không
+  sửa gì ở khung.
+- **Lớp game** `backend/src/Platform.GameHost/Games/Phom/`:
+  - `PhomGame`: bàn 4 chỗ, 15 mức cược của TLMN, `HoldFor = Settlement.MaximumLoss` (11 × (n − 1) mức), phế 2 %, bộ nhớ bàn
+    `LastWinner` ⇒ người thắng ván trước đi đầu nếu còn được chia.
+  - `PhomRound`: trạng thái ván + biên bản là trường riêng. Hết giờ ⇒ máy đánh nốt cả lượt (lặp `TimeoutMove` tới lá đánh hoặc
+    kết ván), mỗi nước ghi "máy đánh". Đồng hồ: nước của chính ghế giữ đồng hồ (`Keep`); lượt mới ⇒ đồng hồ mới có mã mới.
+  - `PhomFrameTypes`: 6 khung một ghế (dựng từ `RoundView` của ghế đó) và 6 khung cả bàn (chỉ từ sự kiện công khai của luật). Khung
+    `852` cho người khác dựng từ (người chơi, cờ móm), **không** từ `CardDrawn`.
+  - `PhomClock` (bảng ở `HOP-DONG-PHOM.md` §10), `PhomWords` (câu từ chối = câu của client, §7).
+- **Luật thuần thêm (cho khung, không đổi luật):** `RoundOutcome.FinishingSeat` (`855` lá đánh cuối nói ai đánh); `RoundView`
+  thêm `LastDiscard`, `Drawn` (chỉ với người vừa bốc, trong lượt của họ), `LastEat` (chỉ với người vừa ăn).
+- **Gỡ mã chết bước 2:** `PhomFrames.Refused` + `PhomRefusalCode` (`{cmd:1, c}`): lời từ chối của ván đi đường chung
+  `RoundStep.Refused(Words)` ⇒ `{cmd:1, mgs}`, nên server gửi đúng câu client tự có cho mã đó (màn hình như nhau). Câu mới
+  **"Bốc bài không hợp lệ!"** (bốc khi không được bốc) — **chủ dự án duyệt 2026-10-28**, cùng lúc đồng ý gộp `game/phom` vào
+  main (lead gộp; rebase lên main hay gộp 3-way do lead quyết).
+- **Migration V070** (`Sql/V070_phom.sql`, `20261027030000_Phom`): công tắc gid 8 chèn **đóng** + `game.card_game (8)`; hai dòng,
+  không khoá bảng nào ván đang chạy giữ.
+- **Tệp dùng chung — chỉ THÊM dòng Phỏm:** `CardTableHosting` (đăng ký), `Platform.GameHost.csproj` (tham chiếu), `Dockerfile` (1
+  dòng `COPY`), `DependencyRulesTests.AllowedForHosts`, `LiveMigrationTests` (hằng `Phom` + cuối 4 mảng thứ tự), admin
+  `Games.tsx` (`8: 'Phỏm'`), `HistoryRounds` (`8 => "Phỏm"`).
+- 🔴 **HANDOFF: cần lead gộp** — ba bài dùng chung đếm cứng danh sách game, **ĐỎ trên nhánh này đúng thiết kế** (V070 thêm game 8):
+  `CardTableSchemaTests.The_migration_leaves_game_1_closed_…` (`card_game` "1" ⇒ "1,8"), `GameSwitchTests.The_migration_leaves_tai_xiu_open`
+  và `…Setting_the_switch_writes_who_and_when_once_…` (7 công tắc ⇒ 8). Không sửa vì đó là dòng chung của mọi làn: các làn Sâm / Mậu Binh
+  cũng sẽ đổi đúng các dòng này, và hai nhánh cùng đổi `7` thành `8` thì git gộp **im lặng** ra `8` (sai — phải là 7 + số game mới).
+  Lead đặt số tổng một lần khi gộp (hoặc đổi các bài đó sang đếm theo danh sách game đã biết).
+- **Kiểm (cục bộ; PostgreSQL 18 `C:\pg-test`, `PLATFORM_REQUIRE_DATABASE=1`):**
+  - `PhomTableRunTests`: **720 ván** ở bàn thật (`TableActor` + store giả), 240 bàn × 3 ván, 2/3/4 người; mỗi người chơi chỉ đọc socket
+    của mình và chơi từ đó (ăn khi nút hiện, hạ ở lượt hạ, gửi, đánh, báo ù, bỏ lượt cho máy), **475 lần rớt mạng vào lại giữa ván và
+    chơi tiếp chỉ từ ảnh chụp `202`**. Trang tự đoán trước MỌI lời từ chối (945 lần, 5 loại câu kể cả đánh khi chưa tới lượt) và bàn
+    nói đúng câu đó. Sau mỗi ván, đọc lại biên bản bàn giao cho store: phát lại ra đúng kết cục; quyết toán của luật = cái bàn gửi store
+    từng ghế (ròng, phế, gốc phế); lá úp: `850` = đúng tay chia của ghế, `852.cs` chỉ tới người bốc và đúng lá nọc trao, gợi ý chỉ trong
+    khung của chính ghế và chỉ gồm lá ghế từng cầm, ảnh chụp chỉ có tay bài / gợi ý ở dòng của mình; mỗi khung giống hệt nhau ở hai bộ mã.
+  - `PhomOnPostgresTests`: một ván 3 người trên sổ cái thật — giữ 22.000 mỗi ghế, có ăn và **ăn chốt**, quyết toán MỘT giao dịch
+    (`TableHold`, `Settle`); mọi số trong DB (ròng, phế, số dư sau, gốc phế, phế nhà cái) = quyết toán của luật trên biên bản DB giữ; tổng
+    xu toàn hệ không đổi; `855` của mọi socket nói đúng số dư DB.
+  - `PhomPlugInTests` (kiến trúc, 5 bài): sự kiện/kết cục chỉ luật tạo được; trạng thái ván chỉ ở `PhomRound.cs`, riêng; khung một ghế =
+    góc nhìn + giá trị không chứa bài; khung cả bàn không có `RoundView`/`CardDrawn`/`RoundStarted`; tệp ván không đọc tay bài/nọc,
+    không lấy lá từ `CardDrawn`, chỉ hỏi luật về ván của chính nó; không log, không chạm socket/sổ cái.
+  - Xanh: `Games.Phom.Tests` 56/56 · nhóm `Phom` của GameHost 11/11 · `PhomFramesTests` 8/8 · Architecture **36/36** · GameHost `Tables`
+    **427/427** (gồm test PostgreSQL thật) + công tắc/nhà cái/đồng hồ 43/43 · Identity admin 129/129 · `LiveMigrationTests` +
+    `CardTableSchemaTests` (trừ bài HANDOFF) · e2e `node --test` 18/18. Đỏ: đúng 3 bài HANDOFF ở trên.
+- **Đột biến: 9/9 ĐỎ, khôi phục từng byte** — lớp game (6, chạy bộ `Phom` của GameHost): `ssc` trong `851` tới mọi ghế khác; khung
+  `852` có lá gửi nhầm ghế; ảnh chụp nối lại ghi tay bài vào dòng ghế khác; bỏ phế khỏi dòng quyết toán; nước máy không vào biên bản;
+  giữ đồng hồ khi chuyển lượt. Kiến trúc (3): khung cả bàn của nước bốc dựng từ `CardDrawn`; trạng thái ván mở `internal`; tệp ván lấy
+  lá từ `drawn.Card`.
+- **Soát đối kháng đường tiền (1 vòng, agent độc lập, chỉ đọc):** không lỗi mất tiền / lệch sổ / sai dòng ghế. Nó kiểm từng giả thiết
+  của trần tiền giữ trong mã (một lá ăn mỗi phỏm, không ăn sau khi hạ, tối đa một cây chốt mỗi người ăn, tối đa một ghế đền), nọc không
+  cạn, nước máy không ném lỗi, phát lại tất định, `End` một dòng mỗi ghế; và tự fuzz 60.000 ván kiểu tấn công (ghế bị ăn luôn mớm bài,
+  người khác luôn ăn): ~1.190 ván ù đền, nợ lớn nhất 11 / 16 / 21 mức cho trần 11 / 22 / 33, không ghế nào vượt. Ba điểm nhỏ đã sửa: comment
+  phá hoà "không ai hạ" nói sai (mã và §8.7 đúng: ghế số nhỏ hơn); comment "MaximumLossTests chứng minh" quá lời (trần là lập luận, test
+  chỉ chạm ở 2 người); bộ đếm của 10.000 ván không đòi ù khan / ù đền ⇒ giờ đòi ù khan ở mọi số người và ù đền ở 3–4 người (ở 2 người
+  ván ngẫu nhiên không ra ù đền — ván kịch bản `MaximumLossTests` ghim nó). Ghi nhận cho chủ dự án: trần 11 × (n − 1) chỉ khít ở 2
+  người (giữ dư ở 3–4 người là an toàn, chỉ đòi số dư ngồi cao hơn: 33 mức ở bàn 4); phế 2 % lấy trên phần cuối ván người thắng thu kể
+  cả khi người đó âm ròng vì bị ăn bài (đúng §8.3).
+- **Cạm bẫy:** (1) khung giữ khung gửi tới socket vừa vào lại trong `SnapshotQuiet` (600 ms) — test phải qua quãng đó rồi mới đọc. (2)
+  luật "ghế chỉ có nước máy ⇒ rời bàn" của khung (`PlayedNoMove`) đếm lời từ chối không phải nước của mình — test bỏ người rời khỏi bàn
+  thay vì giả định họ còn. (3) Lời từ chối "Đánh bài không hợp lệ!" gộp ba lý do (không cầm lá, nhiều lá, lá ăn cần) — bản đoán của trang
+  phải theo luật "lá mà lá ăn cần thì không đánh được", không chỉ "không đánh lá ăn".
+- **Chưa làm:** e2e client thật (cả hai bộ mã) — sau khi lead gộp và triển khai; VPS bước cuối, tuần tự (chỉ thị chủ dự án).
 
 ## 2026-10-26 — Gói khung `p6-framework`: món 1–3 + danh sách `300` mỗi mức cược (nhánh `framework/p6`)
 
@@ -501,6 +564,74 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
   với `gS 4`, `As{rM}`, `mMBI/MMBI`). **Q7 đã chốt** (Q-C: `699` giữa ván từ ghế có chip ⇒ bỏ qua im lặng, trả chip hiện tại).
   HANDOFF `TienLenPlugInTests` **lead đã xử** (`c615c07`). Lead xác nhận mối nối sửa đổi 4 sẽ có: `DealtSeat` mang chip lúc chia;
   `SeatPayout` mang chip sau + ví chính; `TableSeat` mang chip + ví chính. Có tag `-2` ⇒ lead nhắn kèm hướng dẫn rebase.
+
+## 2026-10-26 — Phỏm (gid 8), bước 2: khung dây `Platform.Protocol/Phom` + khung vàng hai bộ mã (nhánh `game/phom` — CHƯA gộp, chưa cắm host)
+
+- **Lead nhận cả ba HANDOFF** của bước 0–1 vào gói `p6-framework` (chưa có tag lúc ghi): `TienLenPlugInTests` chỉ soi tệp Tiến Lên;
+  `313` thiếu `Mu` / `Mu: 0` vào được bàn game một cỡ; `300` gửi một dòng mỗi mức cược cho game kiểu Phỏm/Binh. Chủ dự án duyệt các
+  chỗ luật agent tự chọn (`HOP-DONG-PHOM.md` §8.7). Trong lúc chờ tag, làm bước 2 (chỉ tệp mới, không đụng khung) theo lệnh "tiếp tục".
+- **Tệp:** `backend/src/Platform.Protocol/Phom/{PhomWire,PhomFrames}.cs`; `backend/tests/Platform.GameHost.Tests/PhomFramesTests.cs`
+  (tệp mới trong dự án test dùng chung). `PhomFrames`: `Deal` (850), `Turn` (851, `ssc` chỉ khi được đưa — cho ghế tới lượt),
+  `Drawn` / `DrawnToDrawer` (852: khung cho người khác KHÔNG có chỗ cho lá), `Eaten` (853, gợi ý chỉ khi được đưa — cho người ăn),
+  `Laid` (854), `Sent` (856), `Declared` / `LastDiscard` (855), `Refused` (cmd 1 có `c`), `ResumeSnapshot` (202 `re:1`).
+- **Phát hiện khi viết:** ảnh chụp dùng chung (`TableFrames.Snapshot`) không có `pi`, mà client Phỏm ở `VIEWING` chỉ vẽ ngay ghế có `pi`
+  (PMM:84, 95) ⇒ ảnh chụp nối lại của Phỏm tự thêm `pi` (true cho ghế được chia, false cho ghế không). `850` không gửi `ps` (như `250`
+  của TLMN: nhãn tiền không nhảy lúc chia). Gợi ý rỗng thì BỎ khoá: client coi `[]` là có (PMM:145 gọi `goiYHaPhom([])`, bỏ chọn bài).
+- **Kiểm:** `PhomFramesTests` **9/9** — 13 khung vàng, từng ký tự JSON và từng byte MessagePack; byte sinh bằng một bộ ghi MessagePack
+  viết lại theo đặc tả (Python, ngoài repo), không bằng `WireCodec`; dữ liệu mẫu là một ván có thật theo luật (ghế 1002 ăn 4♦ vào 4-5-6♦).
+  e2e `node --test` **18/18**: `phom-frames.test.mjs` đọc MỌI khung vàng ở `PhomFramesTests.cs` và cho từng bộ đọc JS (viết độc lập từ
+  hợp đồng) đọc nó; bộ ghi JS tái tạo đúng từng byte.
+- **Đột biến: 8/8 ĐỎ, khôi phục từng byte:** lá bốc đổi tên ô; lá đánh thành mảng; tay bài ở mọi dòng ghế được chia; bỏ `pi`; gợi ý tới
+  mọi người thấy nước ăn; gửi chữ "Xào Khan"; `rmT` không chặn 20 s; `mes` viết `Mes`.
+- **Cạm bẫy:** heredoc của Git Bash nuốt `\\` (đã có trong nhật ký, gặp lại hai lần) — tệp có `\` viết bằng công cụ ghi tệp. Dữ liệu mẫu
+  đầu tiên tự mâu thuẫn (một lá vừa trên chiếu vừa trên tay; điểm sai) — bộ dựng khung không kiểm chéo được, nên soát tay theo luật.
+- **Chưa làm:** lớp game `Platform.GameHost/Games/Phom/`, đăng ký host, migration V070, test tiền trên `C:\pg-test` (đã chạy, cổng 55433),
+  e2e client thật — chờ tag `p6-framework`, rồi rebase.
+
+## 2026-10-26 — Phỏm (gid 8), bước 0–1: hợp đồng dây + luật thuần `Games.Phom` + e2e stub (nhánh `game/phom` — CHƯA gộp, chưa cắm host)
+
+- **Chủ dự án duyệt plan (2026-10-26):** bắt đầu ván = `OwnerStarts` như Tiến Lên (client Phỏm gửi `cmd 5` cả cho BẮT ĐẦU vì
+  `_autoReady = gameID !== Phom`, BBG:272; server KHÔNG gửi `204` — client của chủ bàn sẽ tự bắt đầu, PMM:192-197). "`Mu` tuỳ chọn" để
+  lead làm trong gói `p6-framework`. Luật "theo đề xuất" (ù đền, định nghĩa ù khan; Xào Khan giữ cờ, không gửi). **Không chuyển bài**
+  (chủ dự án chọn qua câu hỏi riêng: plan chưa có đề xuất cho câu đó). Đầy đủ: `docs/HOP-DONG-PHOM.md` §8.
+- **Giao thức lấy từ nguồn** (`docs/HOP-DONG-PHOM.md`, mọi ô có `tệp:dòng`): gid 8 (`AloneConfig.ts:27`); lệnh 850–858
+  (`AlonePhomMessageCode.ts:16-24`); thân lệnh lên (`857 {cs: một số}`, `854`/`856 {cs:[…]}` phẳng); hình từng khung xuống; `fT` 0…13;
+  mã lỗi 400–406; `pS` suy từ cách dùng (client mượn enum của Poker). Client không có bảng luật Phỏm (nút luật mở URL ngoài).
+- **Luật thuần** `backend/src/Games.Phom/` (chỉ `Platform.Core`, không I/O / đồng hồ / RNG tự tạo): `Card` (mã như TLMN, A thấp),
+  `CardSet`, `Meld` + `Melds` (xếp ít điểm / ít lá, chia phỏm chính xác, gửi có quay lui, cạ), `Deal` (9 lá, 10 cho người đi đầu, nọc
+  `4n − 1`, người thắng ván trước đi đầu), `Round` (máy trạng thái toàn phần, `TimeoutMove`, `ViewOf`), `RoundView`, `Settlement`,
+  `RoundTranscript` (định dạng 1, phát lại được). Tiền giữ `MaximumLoss = 11 × (n − 1) × mức cược` (ăn 1+1+4 bởi mỗi ghế khác + đền 5(n−1)).
+- **Kiểm:** `Games.Phom.Tests` **56/56** (≈8 s): `RoundPropertyTests` **10.000 ván** có hạt giống (3.000 / 3.000 / 4.000 ván 2/3/4 người;
+  sau MỖI nước: đủ 52 lá mỗi lá một chỗ, lá ăn vẫn hạ được, chiếu ≤ 4, đầu lượt luôn còn lá bốc; cuối ván: chơi hết thì nọc hết và mọi
+  chiếu đủ 4, xếp hạng đúng luật, sổ cân `Σ ròng + phế = 0`, không ghế nào nợ quá tiền giữ, biên bản đọc lại và phát lại ra đúng kết cục;
+  bộ đếm đòi đã thấy đủ 17 loại tình huống — trong lần chạy: ù đền 7, ù khan 37, ăn chốt 2.625, móm, máy hạ/gửi). Kịch bản tay từng luật
+  (`RoundTests`), chạm trần tiền giữ đúng 11 ở bàn 2 người (`MaximumLossTests`), đối chiếu VÉT CẠN phép xếp bài trên 5.000 bàn tay
+  (`MeldsTests`), tiền (`SettlementTests`), biên bản, góc nhìn. e2e `node --test`: **17/17**.
+- **Đột biến: 12/12 ĐỎ, khôi phục từng byte** (`git status` sạch sau mỗi phép): phế trên tiền ăn; cây chốt giá 1; tiền giữ thiếu 1 cược;
+  2 cây đã đền; sảnh vòng qua K; hai lá ăn chung phỏm; đánh được lá mà lá ăn cần; lượt hạ sớm một lá; góc nhìn lộ tay ghế khác; ghế bị ăn
+  không được chơi liền lượt; ù dư 2 lá; móm trả 3. Lần đầu **2 phép sống sót** ("2 cây đã đền", "ù dư 2 lá") ⇒ thêm hai test, chạy lại: đỏ.
+- **e2e stub:** `e2e/phom-rules.mjs` (đọc luật độc lập, cùng số tiền với test C#), `e2e/phom-frames.mjs` (bộ đọc khung theo hợp đồng: từ chối
+  `204`, `cmc`, `fT` 13, lá đánh dạng mảng…), `e2e/phom-flow.mjs` (khung luồng Playwright: thoát 2 tới khi có host).
+- **Tệp dùng chung — chỉ THÊM dòng Phỏm:** `Platform.slnx` (2 dòng), `DependencyRulesTests.GameRuleProjects`, `GameRulesPurityTests` (mốc
+  "đã thấy tệp"), bảng thuật ngữ `CLAUDE.md` (5 dòng), `docs/README.md` (1 dòng).
+- 🔴 **HANDOFF: cần lead gộp** — `Platform.Architecture.Tests.TienLenPlugInTests.Every_hand_of_a_round_is_named_in_the_rules_and_in_the_rounds_own_file_and_nowhere_else`
+  **ĐỎ trên nhánh này** (30/31 bài kiến trúc xanh): nó quét tên trần `\bRoundState\b|\bRoundTranscript\b` trên MỌI tệp `src/` ngoài
+  `Games.TienLen/`, nên bắt nhầm luật thuần của Phỏm (và sẽ bắt Mậu Binh). Tên đúng bảng thuật ngữ ⇒ không đổi tên. Đề xuất sửa một dòng:
+  thay `!file.Key.StartsWith(Rules, …)` bằng `!file.Key.StartsWith("backend/src/Games.", …)` (luật thuần nào cũng chỉ tham chiếu
+  `Platform.Core` — `DependencyRulesTests` — nên không thể gọi tên trạng thái của Tiến Lên). Khi lớp game Phỏm vào `Platform.GameHost/Games/Phom/`,
+  bài đó và `A_frame_for_one_seat_takes_its_cards_from_that_seats_view_…` (đếm mọi `SeatFrame` / `TableFrame` của `src/`) phải giới hạn
+  theo thư mục Tiến Lên hoặc tham số hoá theo game. Theo chỉ thị, tôi KHÔNG sửa dòng của Tiến Lên.
+- **Việc của lead (gói `p6-framework`):** `313` của Phỏm không có `Mu` (GPM:161-173) mà `TableTileCommand.cs:95` đòi `Mu`; ô `300` của
+  Phỏm lọc dòng theo `maxUser == 0` (TLV:285-292, 414-441) nên số người luôn hiện 0 — lead quyết có gửi `Mu: 0` không.
+- **Chưa làm (bước sau, khi có tag `p6-framework`: rebase rồi cắm):** `Platform.Protocol/Phom/` (khung + khung vàng hai bộ mã),
+  `Platform.GameHost/Games/Phom/` (`ITableGame`/`ITableRound`; `AllExcept` cho `852`/`853`/`854`, `ssc` riêng ghế tới lượt ở `851`),
+  migration **V070** (`game.card_game (8)` + công tắc gid 8 ĐÓNG, mốc từ `20261027030000`) + 4 mảng `LiveMigrationTests`, đăng ký host, danh
+  sách game admin, test đường tiền trên PostgreSQL thật (`C:\pg-test` do lead cài), e2e client thật.
+- **Cạm bẫy:** (1) Hai test đầu tiên sai ở chính kỳ vọng tay (hàng 2♥…7♥ là sáu lá, không phải năm; bàn tay "ít lá ≠ ít điểm" tôi dựng
+  lại xếp kín được) — dò máy 200.000 bàn tay ngẫu nhiên không thấy ca nào hai phép xếp lệch nhau về số lá, nên thay ví dụ bằng đối chiếu vét
+  cạn. (2) Trong ván 2 người, lượt hạ của người đi đầu tới TRƯỚC người kia ⇒ kịch bản "gửi vào phỏm của người khác" phải cho người kia đi đầu.
+  (3) Không chuyển bài ⇒ ghế bị ăn có thêm lượt và ván kết khi MỌI chiếu đủ 4 lá; đã chứng minh (và test đòi) nọc `4n − 1` vừa đủ.
+  (4) `ImmutableArray` trong record không so bằng giá trị — test so phần tử. (5) Máy này chưa có `C:\pg-test`, Docker không chạy.
 
 ## 2026-10-26 — Bầu Cua set cầu + nổ hũ (bước 2b)
 

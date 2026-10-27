@@ -416,5 +416,11 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | chip trên bàn của một ghế lúc chia (Liêng) | `Chips` (`RoundSetup.Chips`) | | người tranh một nồi / phần thắng từ người khác (gốc phế của nồi) | `Pot.Contenders` / `Pot.Take` |
 | trí nhớ bàn Liêng (ghế thắng nồi chính ván trước) / pha nặn bài tính từ lúc chia (đồng hồ cả bàn) | `LiengMemory` (`PreviousWinnerSeat`) / `LiengClock.SqueezePhase` | | khung chia cho ghế không được chia (`700 cs []`) / khung mở cược (`701` không `fP`) / khung một nước cược (`701` có `fP`) | `UndealtFrame` / `BettingOpenedFrame` / `ActedFrame` |
 | ván như `202` vẽ (mức bàn + mọi ghế được chia) / một ghế trong ván ở `202` / phần thêm của `202 re 1` | `LiengRoundOnTable` / `LiengSeatInRound` / `LiengResume` | | lời từ chối lệnh trong ván Liêng | `LiengWords` |
+| Phỏm / Tá Lả (gid 8) / phỏm (bộ bài hạ được) | `Phom` / `Meld` (`MeldKind`) | | bộ ba–bốn cùng mặt / sảnh cùng chất (Phỏm — KHÁC `Straight` của TLMN) | `MeldKind.Set` / `MeldKind.Run` |
+| bài rác (lá ngoài phỏm) / cách xếp bài (ít điểm nhất / ít lá dư nhất) | `Deadwood` / `Arrangement` (`Melds.Best` / `Melds.Tightest`) | | nọc (bài để bốc) / chiếu (lá đã đánh còn trên bàn) | `Stock` (`Deal.StockSize`) / `Discards` |
+| bốc / ăn / hạ / gửi / đánh / báo ù (Phỏm) | `Draw` / `Eat` / `Lay` / `Send` / `Discard` / `Declare` (`MoveKind`) | | lượt hạ (lượt bắt đầu với 3 lá trên chiếu) / cây chốt (ăn trong lượt hạ) | `LayingTurn` (`IsLayingTurn`) / final eat (`Eat.IsFinal`) |
+| phỏm trên bàn (số `meid`) / một lá gửi | `LaidMeld` / `SentCard` | | cạ (đôi, hoặc hai lá cùng chất cách 1–2) / ù khan | partial meld (`Melds.HasPartialMeld`) / `DryWin` |
+| ù / ù tròn / ù đền / đền làng (một ghế trả thay cả bàn) | `Win` / `FullWin` / `CoveredWin` / `CoversTable` (`CoveringSeat`) | | móm / Nhất · Nhì · Ba · Bét / Xào Khan (chưa định nghĩa, không gửi) | `NoMeld` / `First` · `Second` · `Third` · `Last` / `ResultPlace.Undecided` |
+| người thắng ván trước (bộ nhớ bàn Phỏm: đi đầu ván sau) / ghế đánh lá cuối (`855`) | `LastWinner` / `FinishingSeat` | | lá vừa bốc / nước ăn vừa rồi (chỉ trong góc nhìn của chính ghế đó) | `RoundView.Drawn` / `RoundView.LastEat` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

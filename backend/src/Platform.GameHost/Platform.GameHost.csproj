@@ -24,6 +24,8 @@
     <ProjectReference Include="..\Games.MauBinh\Games.MauBinh.csproj" />
     <!-- Liêng's pure rules: the game class behind the card tables (Games/Lieng) puts them at a table. -->
     <ProjectReference Include="..\Games.Lieng\Games.Lieng.csproj" />
+    <!-- Phỏm's pure rules, put at a table by Games/Phom. -->
+    <ProjectReference Include="..\Games.Phom\Games.Phom.csproj" />
   </ItemGroup>
 
   <ItemGroup>

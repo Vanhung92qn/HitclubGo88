@@ -40,6 +40,7 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `HOP-DONG-*.md` (×10) | **Hợp đồng giao thức client**: TONG-QUAN (bản đồ), DANG-NHAP, DUAL, PHONG-NHA, TAI-KHOAN-SANH, TAI-XIU, SICBO, BAU-CUA, XOC-DIA, TIEN-LEN |
 | `HOP-DONG-SAM-LOC.md` | Hợp đồng dây **Sâm Lốc** (gid 2): phần riêng của Sâm; khung bàn bài dùng chung ở `HOP-DONG-TIEN-LEN.md` |
 | `THIET-KE-SAM-LOC.md` | Thiết kế server **Sâm Lốc**: luật tiền đã chốt (S1–S13), tiền giữ 45/60/75/90 lá, đồng hồ báo sâm, máy đánh hộ, lớp cắm |
+| `HOP-DONG-PHOM.md` | Hợp đồng client **Phỏm** (gid 8) + luật chủ dự án chốt 2026-10-26 — luật thuần `Games.Phom` đã có; chưa cắm host (chờ gói `p6-framework`) |
 | `THIET-KE-BAU-CUA / -SICBO / -XOC-DIA.md` | Thiết kế 3 game nhà cái đang chạy |
 | `HOP-DONG-MAU-BINH.md` · `THIET-KE-MAU-BINH.md` | Mậu Binh (gid 4): hợp đồng dây + thiết kế (luật đã chốt, yêu cầu gói khung `p6-framework`) — nhánh `game/maubinh`, chưa LIVE |
 | `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L7) + thiết kế (luật đã chốt, cắm khung trên tag `p6-framework-2`, migration V060 — game đóng sẵn); còn probe với server thật |

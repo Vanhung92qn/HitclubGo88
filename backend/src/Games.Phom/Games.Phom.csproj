@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Phỏm's rules, pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The shuffle's source is injected;
+       the one used for money draws with RandomNumberGenerator. Only Platform.Core: enforced by Platform.Architecture.Tests.
+       The rules were decided by the owner on 2026-10-26 (docs/HOP-DONG-PHOM.md §8): the client has no rule sheet. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A round's outcome and its events are made by the rules alone (internal constructors), as for Tiến Lên
+         (docs/THIET-KE-P6.md §5.4): the rules' own tests may build outcomes no round ends in, nobody else may. -->
+    <InternalsVisibleTo Include="Games.Phom.Tests" />
+  </ItemGroup>
+
+</Project>
