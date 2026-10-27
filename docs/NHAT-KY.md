@@ -22,7 +22,8 @@ Mục mới nhất ở trên cùng.
   thêm `LastDiscard`, `Drawn` (chỉ với người vừa bốc, trong lượt của họ), `LastEat` (chỉ với người vừa ăn).
 - **Gỡ mã chết bước 2:** `PhomFrames.Refused` + `PhomRefusalCode` (`{cmd:1, c}`): lời từ chối của ván đi đường chung
   `RoundStep.Refused(Words)` ⇒ `{cmd:1, mgs}`, nên server gửi đúng câu client tự có cho mã đó (màn hình như nhau). Câu mới
-  **"Bốc bài không hợp lệ!"** (bốc khi không được bốc) — **chờ chủ dự án duyệt**.
+  **"Bốc bài không hợp lệ!"** (bốc khi không được bốc) — **chủ dự án duyệt 2026-10-28**, cùng lúc đồng ý gộp `game/phom` vào
+  main (lead gộp; rebase lên main hay gộp 3-way do lead quyết).
 - **Migration V070** (`Sql/V070_phom.sql`, `20261027030000_Phom`): công tắc gid 8 chèn **đóng** + `game.card_game (8)`; hai dòng,
   không khoá bảng nào ván đang chạy giữ.
 - **Tệp dùng chung — chỉ THÊM dòng Phỏm:** `CardTableHosting` (đăng ký), `Platform.GameHost.csproj` (tham chiếu), `Dockerfile` (1

@@ -28,6 +28,6 @@ internal static class PhomWords
     /// <summary>Tiến Lên's approved sentence h: any move while another seat is to act.</summary>
     public const string NotYourTurn = "Chưa tới lượt của bạn.";
 
-    /// <summary>A draw refused for anything but the turn (a second draw). NEW, in the client's manner — for the owner to approve.</summary>
+    /// <summary>A draw refused for anything but the turn (a second draw). New, in the client's manner; the owner approved it (2026-10-28).</summary>
     public const string BadDraw = "Bốc bài không hợp lệ!";
 }

@@ -199,7 +199,7 @@ màn hình như nhau. (Bước 2 từng có hàm dựng khung `{cmd:1, c, mgs}`;
 | Đánh bài không hợp lệ! | client, mã 405 | `857` bị từ chối, trừ `MustLayFirst` |
 | Phải hạ trước khi đánh bài! | client, mã 406 | `MustLayFirst` |
 | Chưa tới lượt của bạn. | câu h đã duyệt của TLMN | `NotYourTurn`, ở mọi lệnh |
-| **Bốc bài không hợp lệ!** | **mới — viết theo lối câu của client, chờ chủ dự án duyệt** | `852` bị từ chối vì lý do khác lượt (vd. bốc lần hai) |
+| Bốc bài không hợp lệ! | mới, theo lối câu của client — **chủ dự án duyệt 2026-10-28** | `852` bị từ chối vì lý do khác lượt (vd. bốc lần hai) |
 
 ## 8. Luật đã chốt — chủ dự án, 2026-10-26
 
@@ -303,7 +303,7 @@ Mã: `backend/src/Games.Phom/` — mỗi luật ghim bằng test (`backend/tests
 | 2 | `300` của Phỏm đếm người (§2) | **lead đã làm** trong gói `p6-framework`: `300` gửi một dòng mỗi mức cược cho game kiểu Phỏm/Binh |
 | 3 | `TienLenPlugInTests` quét tên `RoundState` / `RoundTranscript` trên **mọi** `src/` ⇒ đỏ khi có luật thuần thứ hai | **lead đã sửa** trong gói `p6-framework`: test chỉ soi tệp Tiến Lên; mỗi game đặt tên trong luật của nó và tệp `*Round.cs` của nó |
 | 4 | Người ngồi xem giữa ván (§4) | e2e client thật (sau khi gộp) |
-| 5 | Câu `mgs` "Bốc bài không hợp lệ!" (§7) | **chờ chủ dự án duyệt**; `tfeg`, `TurnMargin` đã chốt (§10) |
+| 5 | Câu `mgs` "Bốc bài không hợp lệ!" (§7) | **xong** — chủ dự án duyệt 2026-10-28; `tfeg`, `TurnMargin` đã chốt (§10) |
 | 6 | Bot ví cho bàn Phỏm | sau bản nguyên xi (`THIET-KE-BOT-CHUNG.md` §3.4) |
 | 7 | Ba bài kiểm dùng chung đếm cứng danh sách game: `CardTableSchemaTests` (`card_game` = "1"), `GameSwitchTests` ×2 (7 công tắc) | **HANDOFF lead** — V070 làm chúng thành "1,8" / 8; làn không sửa dòng dùng chung (`NHAT-KY.md`) |
 
