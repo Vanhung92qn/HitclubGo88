@@ -90,7 +90,7 @@ bàn: `UndealtFrame`, `BettingOpenedFrame`, `ActedFrame`, `ShownFrame`, `ResultF
 | `202` cho người **chỉ xem** giữa ván (ngồi xuống giữa ván) | mỗi ghế được chia vẽ **như lúc chia**: `cb` = tiền sàn, `m` = chip − tiền sàn, `pS 0`, `mb` = mức cược, `pots []` | `ITableGame.Snapshot` không thấy ván (mối nối); các `701` sau đó cập nhật từng ghế bằng số tuyệt đối, `702` chốt lại. Cần đúng từng ghế ngay thì mối nối phải cho game một "góc nhìn công khai" của ván — **HANDOFF: cần lead gộp** nếu muốn |
 | `202 re 1` (nối lại) | dòng của mình có `cs`; mọi ghế được chia có `pS` (6 cho ghế tới lượt), `cb`, `m` còn lại, `fc`; `rmT` = phần còn của thanh lượt (≤ 20 s), 0 lúc nặn bài | LMM:117-127, PPV:155 |
 | `rM` | ví chính + chip (Q1) — chip lúc chia trong ván, chip sau quyết toán ở `702` (từ dòng sổ của quyết toán) | §7 Q1 |
-| Lời từ chối | `LiengWords` (8 câu) — **chờ chủ dự án duyệt chữ** (`HOP-DONG-LIENG.md` §11) | chỉ tới trang gửi lệnh muộn hoặc không phải client |
+| Lời từ chối | `LiengWords` (8 câu) — **chủ dự án đã duyệt 2026-10-28** (`HOP-DONG-LIENG.md` §11) | chỉ tới trang gửi lệnh muộn hoặc không phải client |
 
 Bản vẽ ban đầu (giữ để đối chiếu):
 

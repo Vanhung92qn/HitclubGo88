@@ -59,6 +59,11 @@ Mục mới nhất ở trên cùng.
 - **Lời từ chối `LiengWords` (8 câu) chờ chủ dự án duyệt chữ** (`HOP-DONG-LIENG.md` §11). Còn lại: probe L1–L7 với **server thật**
   (V5) — chạy trên VPS bằng `e2e/run.sh`, bước cuối, lần lượt từng làn; client có tên "Liêng" ở `InvitePopup.ts` — `HistoryWords.ServiceOf`
   (lịch sử chơi) chưa có dòng gid 5, đang hiện "Game bài": **HANDOFF: cần lead gộp** nếu muốn thêm `5 => "Liêng"`.
+- **Chủ dự án chốt (2026-10-28):** đồng ý đẩy ép `game/lieng` sau rebase (đã đẩy, `origin/game/lieng` = `7d39851`); **duyệt cả 8
+  câu từ chối** §11; probe L1–L7 với server thật chạy **sau khi lead gộp**, trên VPS bằng `e2e/run.sh`, tuần tự, báo lead trước.
+  Ghi nhận và chấp nhận: người xem vào giữa ván thấy "như lúc chia" tới `701` kế (mối nối đóng băng); lịch sử hiện "Game bài"
+  (bản nguyên xi — bỏ HANDOFF `HistoryWords`); câu "không thể rời phòng khi đang chơi" + nối lại thay "rời sau ván" (hiếm). 3 bài
+  hũ Bầu Cua đỏ do V049: chủ dự án xử riêng, không thuộc làn Liêng.
 
 ## 2026-10-27 — Gói khung `p6-framework-2`: món 4 VÍ BÀN (mua chip vào bàn) + §8 K1–K4 + đối soát R1–R4 (nhánh `framework/p6`)
 

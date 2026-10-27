@@ -288,7 +288,7 @@ Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` §3.13). Client **không
 - `106` "Báo quây": client tự dựng câu xác nhận "Báo quây sẽ tạm không thu tiền. Bạn sẽ được tặng tối thiểu là 1×b … 10×b nếu
   thông tin chính xác." (OP:52-58); trả lời `{cmd:106, mgs}` ⇒ popup (LMM:180-186). Cùng chính sách với Tiến Lên (chỉ ghi nhận).
 - `1` `{mgs}` ⇒ toast (LMM:180). `7` `{t:3, message}` ⇒ toast; ngoài ván ⇒ rời bàn; trong ván ⇒ rời sau ván (LMM:84-87).
-- [ĐỊNH NGHĨA — **chờ chủ dự án duyệt chữ**] Lời từ chối lệnh trong ván (`[5,{cmd:1, mgs}]`, chỉ người gửi; `LiengWords`). Nút của
+- [ĐỊNH NGHĨA — **chủ dự án đã duyệt cả 8 câu, 2026-10-28**] Lời từ chối lệnh trong ván (`[5,{cmd:1, mgs}]`, chỉ người gửi; `LiengWords`). Nút của
   client chỉ cho bấm điều luật nhận (§7.4), nên các câu này chỉ tới trang gửi muộn (sau khi máy đã đánh hộ) hoặc không phải client:
 
   | Khi | Câu |
@@ -349,5 +349,5 @@ theo client (L1).
 chip (§9.2); nạp vượt `MMBI` ⇒ từ chối (§6); `tfeg` 7 s, `tfb` 15 s, `708.T` 15 s (§10); lệnh trùng / sai lượt do khung xếp thứ tự
 và từ chối (luật giả định lệnh tới đúng thứ tự); `701` không mang `pots` giữa ván.
 
-**Còn chưa biết:** chủ dự án duyệt câu chữ từ chối (§11 — đã soạn khi cắm khung). Probe L1–L7 chạy lại với **server thật**
-thay stub (`THIET-KE-LIENG.md` §6 V5).
+**Còn lại:** probe L1–L7 chạy lại với **server thật** thay stub (`THIET-KE-LIENG.md` §6 V5) — chủ dự án chốt 2026-10-28: sau khi
+lead gộp, trên VPS bằng `e2e/run.sh`, tuần tự, báo lead trước. Câu chữ từ chối §11: đã duyệt.
