@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Mậu Binh's rules, pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The shuffle's source is
+       injected; the one used for money draws with RandomNumberGenerator. Only Platform.Core: enforced by
+       Platform.Architecture.Tests. The table, the sockets and the ledger around these rules live elsewhere. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The client's own rule code is transcribed into an internal class; its tests judge it against the frozen client
+         verdicts (tools/maubinh-diff) and nobody else calls it. -->
+    <InternalsVisibleTo Include="Games.MauBinh.Tests" />
+  </ItemGroup>
+
+</Project>

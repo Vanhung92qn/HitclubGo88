@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TienLen;
@@ -89,6 +90,7 @@ internal static class CardTableHosting
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.AddSingleton<ITableGame, TienLenGame>();
         services.AddSingleton<ITableGame, SamLocGame>();
+        services.AddSingleton<ITableGame, MauBinhGame>();
         services.AddSingleton(TablePolicy.Default);
         services.AddSingleton<TableMetrics>();
         services.AddSingleton<TableClock>();

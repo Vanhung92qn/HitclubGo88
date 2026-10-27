@@ -14,6 +14,7 @@
     <Project Path="src/Games.BauCua/Games.BauCua.csproj" />
     <Project Path="src/Games.XocDia/Games.XocDia.csproj" />
     <Project Path="src/Games.SamLoc/Games.SamLoc.csproj" />
+    <Project Path="src/Games.MauBinh/Games.MauBinh.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -28,5 +29,6 @@
     <Project Path="tests/Games.BauCua.Tests/Games.BauCua.Tests.csproj" />
     <Project Path="tests/Games.XocDia.Tests/Games.XocDia.Tests.csproj" />
     <Project Path="tests/Games.SamLoc.Tests/Games.SamLoc.Tests.csproj" />
+    <Project Path="tests/Games.MauBinh.Tests/Games.MauBinh.Tests.csproj" />
   </Folder>
 </Solution>

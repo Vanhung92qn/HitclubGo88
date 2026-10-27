@@ -20,6 +20,8 @@
     <ProjectReference Include="..\Games.TienLen\Games.TienLen.csproj" />
     <!-- Sâm Lốc's pure rules: the game class behind the card tables (Games/SamLoc) puts them at a table. -->
     <ProjectReference Include="..\Games.SamLoc\Games.SamLoc.csproj" />
+    <!-- Mậu Binh's pure rules: the game class behind the card tables (Games/MauBinh) puts them at a table. -->
+    <ProjectReference Include="..\Games.MauBinh\Games.MauBinh.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -405,5 +405,10 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | tới trắng Sâm: đồng hoa / tứ quý 2 / 3 xám / 5 đôi / sảnh rồng / sảnh rồng đồng hoa (`wcr` 1–6) | `SameColor` / `FourTwos` / `ThreeTriples` / `FivePairs` / `DragonStraight` / `SameColorDragonStraight` | | | |
 | hai đồng hồ của việc hỏi "Báo Sâm?": hoạt cảnh chia / phần còn lại của thanh | `Asking` (`Animation` / `Rest`; `SamLocClock.DealAnimation` / `AskingRest` / `AskingCeiling`) | | một nhịp thanh báo Sâm (0,8 s) / phần còn lại của thanh khi nối lại (`rmT`, `gS 3`) | `DeclareBarStep` / `DeclareBarLeft` |
 | người thắng ván trước (bộ nhớ bàn Sâm: ghế + người) | `Winner` (`SamLocGame.Remember` / `PreviousWinner`) | | nhãn một ghế trong `701` (ghế + `lt`) | `SeatMark` |
+| Mậu Binh (gid 4) / chi (một hàng bài) / vị trí chi: "Chi 1" (5 lá mạnh nhất, `cs[0..4]`) · "Chi 2" · "Chi 3" (3 lá) | `MauBinh` / `Row` / `RowPosition` (`Back` · `Middle` · `Front`) | | điểm chi của client (`getMark`) / loại chi | `RowMark` / `RowKind` |
+| mậu thầu / thú / thùng / cù lũ / thùng phá sảnh | `HighCard` / `TwoPair` / `Flush` / `FullHouse` / `StraightFlush` | | thưởng chi (số chi một chi thắng) / so chi giữa hai người | `RowMark.Multiplier` / `RowContest` |
+| cách xếp 13 lá (thứ tự dây) / tự xếp lúc hết giờ | `Arrangement` / `AutoArrange` | | xếp xong (`603`) / xếp lại (`604`) / báo binh (`605`) | `Submit` / `Rearrange` / `Declare` |
+| Mậu Binh (ăn trắng, mã `rr`) / binh lủng | `Natural` (`NaturalKind`) / `Fouled` | | sập hầm / sập làng / so binh (`rp`) | `Scoop` / `ScoopAll` / `Showdown` |
+| bản chép nguyên văn luật của client (kể cả lỗi gốc) | `ClientRules` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

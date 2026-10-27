@@ -88,6 +88,95 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   không gửi `316` khi ví < `mMBI` ⇒ chỗ giữ phải tự hết hạn; (6) client chỉ thêm dòng "tạo bàn" cho mức có trong `rs` ⇒ cần dòng bể
   cho mức chưa có bàn. **Lỗi có sẵn không thuộc gói**: 2 bài `SocketGatewayTests` hũ Bầu Cua chờ `ba` 40.000.000 nhưng `V049`
   (`06557e4`, làn Bầu Cua) đã nâng seed gid 16 lên 50.000.000 — báo làn đó, không sửa ở đây.
+## 2026-10-27 — Mậu Binh (gid 4): luật thuần + đối chứng client + hợp đồng/thiết kế (nhánh `game/maubinh`)
+
+- **Lane riêng:** worktree `C:\game-maubinh`, nhánh `game/maubinh` cắt từ `main` `6e5cff4`; **không gộp main**. Migration để dành
+  V080–V089 / mốc từ `20261027040000` (chưa dùng). Chủ dự án duyệt plan + bảng luật L1–L8 (L1 = bảng thưởng chi của **client
+  Sunwin** 3/2/7/9/4/5, không phải số Go88); tiền giữ 300× cược ở bàn 4 được chấp nhận.
+- **Trinh sát client** (`HOP-DONG-MAU-BINH.md`): Binh kế thừa `BaseBettingGame` (bundle poker), KHÔNG cùng họ màn bàn với Tiến
+  Lên ⇒ `202` khác (`gS` 4/5 = đang chơi, `re` boolean, `fi`, `r` được hiện, `pi`), `cmd 5` của chủ bàn là **sẵn sàng**, bắt đầu
+  là `698`, server phát `204`/`607`. Lệnh lên `603/604/605/606`, xuống `600/602/603/607`, `{cmd:1,c:600}` báo binh hỏng. `rr`
+  4/5 đảo so với Go88. Bảng thưởng chi Sunwin có ở HAI chỗ độc lập (`getSpecialCard` + khoá nhãn `binh_*+N`).
+- **Luật thuần `backend/src/Games.MauBinh`** (`f5cc2b2`): `ClientRules` chép nguyên văn luật của view `AloneBinhFullScreenGameView`
+  (kể cả lỗi); `RowMark`/`RowContest` (so giữa hai người = điểm client rồi phá hoà chuẩn — hàm so của client gọi K-Q-9 vs K-Q-8 là
+  hoà), `Arrangement.IsFouled` (đúng hàm client), `Naturals` (+ Rồng đồng hoa mà client tự không nhận ra), `Settlement` (L1–L4,
+  L7; bất biến tự kiểm, đóng khi sai), `AutoArrange` (L6, 72.072 cách, tra điểm theo mặt nạ bit), `Deal`, `Round`.
+- **Đối chứng `tools/maubinh-diff`**: chạy `binh.js` gốc headless (cắt từng hàm theo tên, `vm` rỗng) ⇒ đóng băng SHA-256 điểm của
+  **mọi** 2.598.960 tay 5 lá + 22.100 tay 3 lá, luồng mulberry32 có hạt (so 5–5, 3–3, 600.000 tay 13 lá) và 33.600 tay dựng sẵn
+  Mậu Binh/suýt. Phân bố loại chi của client khớp tổ hợp chuẩn (Mậu thầu 1.302.540 … TPS 40). `check` sinh lại **đúng từng byte**.
+- **Kiểm:** `Games.MauBinh.Tests` **94/94** (12 s) · `Platform.Architecture.Tests` 31/31 (thêm dự án vào danh sách luật thuần).
+  **Đột biến 24 phép, tất cả ĐỎ** (ghi trong commit): 11 ở bộ chấm/so của client, 12 ở đường tiền, 1 ở nhận bài. S6 ("hai nhà lủng
+  trả nhau") **sống sót lần đầu** ⇒ thêm kịch bản hai nhà cùng lủng ⇒ đỏ. Một phép **tương đương** ghi nhận: xám chi giữa = xám
+  chi 3 cùng hạng (cần 6 lá một hạng, không xảy ra).
+- **Phép thử client thật trên server giả** (`52f195c`, `node e2e/probes/binh-run.mjs`; stub `e2e/stub/maubinh-world.mjs` kế thừa
+  thế giới Tiến Lên, không sửa tệp nào của nó): **6/6 lượt AS RECORDED ở hai bộ mã**, 32 hành vi — B1 sảnh gid 4 (`313` gửi
+  `Mu: 0`) → `204` (chủ bàn tự `5`) → BẮT ĐẦU = `698` → `607` → `600` → kéo thả thật = `606` → `603`/`604` → `605` hỏng/được;
+  B2 thời lượng màn kết quả **đo 29,818 s / công thức 29,8 s** và **7,003 s / 7 s**; B3 nối lại lúc xếp (`re`, `cs`, `pS`, `rr`,
+  `rmT`) và trong pha kết quả (`fi`). 4 đột biến stub đều bị bắt — `gS 3` kiểu Tiến Lên làm client về `WAITING` ⇒ móc `gS` của lead
+  là bắt buộc. Phát hiện thêm: client **tự sắp lại thứ tự lá trong từng chi** trước `603`/`605` (`sapXepBai`); báo binh bị từ
+  chối một lần thì nút xám tới hết ván.
+- **Trong lúc chờ tag `p6-framework`** (lead đã nhận spec §4): khung dây `Platform.Protocol/MauBinh` + khung vàng hai bộ mã
+  (`fb46a28`, 14 bài, 4 đột biến đỏ); `MauBinhGame`/`MauBinhRound` viết theo seam hiện tại, **chưa đăng ký host** (`f94856e`;
+  `MauBinhGameTests` 11/11, 6 đột biến đỏ); `Round` thuần thành giá trị bất biến; bản chép ván format 1 (đọc lại một cách viết,
+  phát lại đúng quyết toán). Solution build sạch. **Đỏ có chủ ý tới khi rebase:** `TienLenPlugInTests` (quét mọi mã nguồn —
+  lead sửa trong gói khung). Câu từ chối "Thao tác không hợp lệ.": chủ dự án duyệt 2026-10-28.
+- 🔴 **HANDOFF: cần lead gộp** — cách bắt đầu ván thứ hai (`204` / `5` = sẵn sàng / `607` / `698`), móc `202` theo họ
+  (`gS` 1/4/5, `rmT` theo pha, `re` boolean, `fi`, `pi`, `r` được hiện), khung `600` cho người KHÔNG được chia, `Mu: 0` ở `313`,
+  `300` đủ dòng mỗi mức: **`docs/THIET-KE-MAU-BINH.md` §4** (chủ dự án giao lead làm trong gói `p6-framework`; nhánh này không đụng
+  `Platform.GameHost/Tables`). Có tag `p6-framework` ⇒ rebase, cắm game (§5: host, khung dây vàng hai bộ mã, V080, đăng ký).
+- **Sau tag `p6-framework`** (rebase lên `6ba0f17`, force-push có lease): plug-in theo mối nối mới (`ReadyThenCountdown(607, 7 s)`,
+  `TableListing.EveryStake`, `Narration.Undealt` cho `600 {cs:[]}`, `Snapshot` gS 1/4); **đăng ký** DI một dòng
+  (`CardTableHosting`), **V080** (`20261027040000_MauBinh`: công tắc gid 4 **đóng** + dòng `game.card_game`), admin `Games.tsx`,
+  `HistoryWords.ServiceOf`, trang luật `deploy/caddy/rules/4.{html,png}`. Test bàn thật `MauBinhTableTests` (ván kịch bản có số
+  tiền tính tay; hết giờ; **900 ván ngẫu nhiên** 2–4 ghế quét mọi `cs` mọi socket trước `602`, đối chiếu từng `mX`/`m` với luật và
+  kho, bảo toàn xu) + `MauBinhOnPostgresTests` (một ván trên sổ cái thật: giữ 200 mức/ghế, phanh của kho nhận, biên bản phát lại
+  đúng số ròng). **Đột biến 9 phép, tất cả ĐỎ:** chia nhầm tay, lá trong `600` của người xem, vào lại thấy hàng ghế khác, đảo số
+  ròng (kho giả và PostgreSQL), server xếp lại hàng đã gửi, tiền giữ thiếu một mức, gốc phế = 0 (phanh PostgreSQL), và về
+  `card_game = "1"` (đỏ: `Actual "1,4"`). PG thật trên `C:\pg-test`, **0 skipped**: LiveMigration+CardTableSchema+GameStatusCoverage
+  25/25, bàn của host 109/109, đường tiền bàn bài 100/100, admin 129/129, Mậu Binh 30/30.
+- **Phát hiện khi chạy 900 ván:** khung mời ra khỏi bàn ghế "máy đánh hộ mà không tự thao tác" (`PlayedNoMove`); mối nối chỉ
+  mang **một** `MachineMoveFor` ⇒ hết giờ mà nhiều ghế được server tự xếp thì chỉ ghế số nhỏ nhất bị mời ra. Lead quyết
+  (2026-10-27): mời ra **mọi** ghế treo máy; `p6-framework-2` thêm `RoundStep.Moved.MachineMovesAlsoFor` (không phá chữ ký) ⇒ khi
+  có tag đó, đổi `MauBinhRound.Close` (ghế thấp nhất + các ghế còn lại) và chỗ `idle` của `PlayTableAsync`. Tới lúc đó giữ hành vi
+  hiện tại (test mô hình đúng: 197 lần mời ra trong 900 ván).
+- **Soát đối kháng đường tiền (1 vòng, người soát độc lập):** không lỗi tiền — hold = `MaximumLoss` chặt (So Binh 100 chi ≥ chi
+  17 + sập 3 + sập hết 6), Σ ròng + phế = 0, `Collected` và phế trong phanh của kho, `checked`/Int128, 602 lấy số từ dòng kho sau
+  `COMMIT`, không lộ lá. Ghi chú không chạm tiền: lủng theo hàm so của client (K-Q-8 vs K-Q-9 "hoà", đã chấp nhận §2.1);
+  `MachineMoveFor` một ghế (lead sửa ở `p6-framework-2`); `Handle` tra người chơi trước khi luật từ chối ghế không được chia — không
+  tới được (khung bỏ lệnh của ghế ngoài ván, TableActor.Round.cs:70).
+- **Sau tag `p6-framework-2`** (rebase lên `f007850`; `LiveMigrationTests` nối `MauBinh` sau `CardTableStackValidate` ở cả 4
+  mảng): (1) hết giờ ⇒ `MachineMoveFor` = ghế thấp nhất được xếp hộ + `MachineMovesAlsoFor` = các ghế còn lại ⇒ khung mời ra MỌI
+  ghế treo máy (lượt chạy 900 ván: 293 ghế, 96 không phải ghế đầu; bàn mà cả bàn bị mời ra thì đóng — lượt chạy dừng bàn đó);
+  (2) `MauBinhFrames.TableSnapshot`: `gS 1/4/5`, `pi` từ `TableSeat.Dealt`, `pS` 0/2/3, pha kết quả `fi` = `602` + `rmT` còn lại,
+  không `re` — khung vàng hai bộ mã. **Probe client thật bắt được:** không `re` thì client phát lại kết quả nhưng để số dưới tên
+  theo `m` của dòng `202` ⇒ kiểm thêm ở `MauBinhTableTests` rằng `m` = số dư sau quyết toán (đúng); stub sửa cho khớp server ⇒
+  B1–B3 6/6 hai bộ mã. 5 đột biến mới đều đỏ. PG thật (0 skipped): sổ cái 68 + 57, host 155, kiến trúc 31, luật 97.
+  Lead đã kiểm `d1a0200` (không đổi tệp nào của khung); gộp main chờ lệnh chủ dự án — lúc gộp lead sửa `CardTableSchemaTests` và
+  `GameSwitchTests` cho đủ các làn. `re` trong pha kết quả: mối nối 2 sửa đổi 5, để sau (chỉ là hiển thị).
+- **Chủ dự án (2026-10-28):** duyệt câu "Thao tác không hợp lệ."; đồng ý gộp `game/maubinh` vào main (lead gộp cả bốn làn
+  theo thứ tự gid); sau gộp: VPS tuần tự (báo lead trước), rồi thử client thật với host thật.
+- 🔴 **HANDOFF: cần lead gộp** — `tests/Platform.Ledger.Tests/Tables/CardTableSchemaTests.cs:54` kỳ vọng danh sách `game.card_game`:
+  nhánh này đổi `"1"` → `"1,4"`; Phỏm/Sâm sẽ sửa **cùng dòng** ⇒ gộp thành danh sách đủ. Cùng hình dạng (bỏ sót tới
+  2026-10-27, bắt được khi quét lại sau rebase): `tests/Platform.Ledger.Tests/TaiXiu/GameSwitchTests.cs:40, 135` đếm
+  `game.game_switch` = 7 ⇒ V080 làm **8** (đỏ `Expected 7 Actual 8` trước khi sửa; thêm kiểm công tắc gid 4 đóng) — lead cộng số
+  của các làn lúc gộp.
+- **`backend/Dockerfile` thiếu dòng restore `Games.MauBinh`** (lead bắt được khi gộp khô, 2026-10-27): `Platform.GameHost` tham
+  chiếu dự án mới nhưng bước build ảnh chỉ restore các `.csproj` được `COPY` riêng rồi publish `--no-restore` ⇒ `NETSDK1004`.
+  Build solution và `dotnet test` **không** thấy lỗi này. Vá một dòng `COPY src/Games.MauBinh/…` sau XocDia (Sâm chèn cùng chỗ —
+  lead xếp theo gid lúc gộp). Kiểm: `python -B tools/test_service_tags.py` đỏ trước (`[] != ['Games.MauBinh']`) → xanh 14/14 sau;
+  không có Docker trên máy này nên dựng lại bước build của ảnh trong thư mục tạm (chỉ các `.csproj` được `COPY` → restore → chép
+  `src/` → publish `--no-restore`): bỏ dòng ⇒ `NETSDK1004`; có dòng ⇒ publish ra `Games.MauBinh.dll`. **Bài học:** thêm một dự
+  game ⇒ thêm dòng ở `Platform.slnx` VÀ `backend/Dockerfile`, chạy `tools/test_service_tags.py`. `LiveMigrationTests` (4 mảng) chỉ nối
+  `MauBinh` vào cuối — các lane khác cũng nối cuối ⇒ gộp theo thứ tự mốc thời gian.
+- **Tệp dùng chung đã chạm (chỉ thêm dòng Mậu Binh):** `backend/Platform.slnx`, `DependencyRulesTests.GameRuleProjects`,
+  `GameRulesPurityTests` (một dòng kiểm "đã nhìn thấy tệp"), bảng thuật ngữ `CLAUDE.md`, `docs/README.md`, tệp này; sau rebase thêm
+  `Platform.GameHost.csproj` (tham chiếu), `CardTableHosting.cs` (DI), `LiveMigrationTests.cs` (4 mảng), `Games.tsx`,
+  `HistoryRounds.cs` (`ServiceOf`), `CardTableSchemaTests.cs` (dòng HANDOFF trên). Harness `RealTable` của
+  `TableActorOnPostgresTests` ghi cứng Tiến Lên ⇒ chép bản gọn vào `MauBinhOnPostgresTests.cs` thay vì sửa tệp chung.
+- **Cạm bẫy:** (1) hai tài liệu Go88 cũ trong `_ke-thua/` hiệu chỉnh theo client **Go88** — đừng bê số; (2) "Chi 3" của client là
+  chi **3 lá** (đánh số ngược cách nói thường); (3) `605` được nhận là **cuối cùng** — client ẩn nút Xếp lại khi `r > 0`, nên server
+  không bao giờ gửi `r:1` lúc "Xếp xong"; (4) chạy Python ghi tệp bằng `newline='\n'`; đường tạm của Python trên Windows phải là
+  `C:/…`, không phải `/c/…`.
 
 ## 2026-10-26 — Sâm Lốc (gid 2), đợt 2: lớp cắm vào khung bàn bài, migration V051, test PostgreSQL (nhánh `game/sam`, CHƯA gộp)
 
