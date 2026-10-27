@@ -50,9 +50,12 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
             await db.ScalarAsync<string>("SELECT concat_ws(':', count(*), min(id), max(id), sum(balance)) FROM ledger.account WHERE kind = 32 AND id = 7000000000003200 + owner_id"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_table"));
 
-        // The schema says which games are hosted by their tables: game 1, Sâm Lốc (2, V051), and not Tài Xỉu (the rollout's
-        // probe asks it).
-        Assert.Equal("1,2", await db.ScalarAsync<string>("SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM game.card_game"));
+        // The schema says which games are hosted by their tables, each with its money model: game 1, Sâm Lốc (2, V051), Mậu
+        // Binh (4, V080) and Phỏm (8, V070) hold per round (1); Liêng (5, V060) plays from the table stack (2); not Tài Xỉu
+        // (the rollout's probe asks it).
+        Assert.Equal(
+            "1:1,2:1,4:1,5:2,8:1",
+            await db.ScalarAsync<string>("SELECT string_agg(game_id::text || ':' || money_model::text, ',' ORDER BY game_id) FROM game.card_game"));
     }
 
     /// <summary>
