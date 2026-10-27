@@ -237,8 +237,8 @@ internal sealed class ZoneCommands
     /// With card tables (docs/THIET-KE-P6.md §5.8): the table list counts the pools — or lists the tables of a game that
     /// buys in; a tile (313) and a new table (308) are <see cref="QueueClass.Ordered"/> with their player's own budget and
     /// ALWAYS answered — over it too; so is a booking (315), from the same budget; a booking given back (316) is answered
-    /// with nothing; the invitation list (303) is answered, always empty. Quick play (307) has no button in Tiến Lên and is
-    /// answered as before.
+    /// with nothing; the invitation list (303) is answered, always empty. Quick play (307 — Liêng's button; none in Tiến
+    /// Lên) is a tile whose stake the balance chooses: as a tile, from the same budget.
     /// <para>With house games (docs/HOP-DONG-PHONG-NHA.md §4): 300, 307 and 308 naming a house game's gid — one of
     /// <paramref name="houseGames"/>, when given — go to that game; how each waits and what it spends stay the lobby's.</para>
     /// </remarks>
@@ -260,8 +260,7 @@ internal sealed class ZoneCommands
                 LobbyQuery,
                 RequiresLogin: true,
                 ForHouses(300, tables is null ? new TableListCommand() : new TablePoolsCommand(tables), houses, houseGames)),
-            new ZoneCommand(
-                "Simms", "channelPlugin", 307, QueueClass.Foldable, LobbyQuery, RequiresLogin: true, ForHouses(307, new NoTableYetCommand(307), houses, houseGames)),
+            Tile(307, tables, houses, houseGames),
             Tile(308, tables, houses, houseGames),
             Tile(313, tables),
             .. tables is null

@@ -441,6 +441,56 @@ public sealed class RoomTileTests
 
     [Theory]
     [MemberData(nameof(Codecs))]
+    public async Task Quick_play_of_a_game_that_buys_in_is_the_pool_of_the_highest_stake_whose_least_buy_in_the_balance_covers(bool json)
+    {
+        // Liêng's "chơi ngay" (docs/HOP-DONG-LIENG.md §2.3): {cmd:307, gid, aid:1} — no stake, no size. The answer is the ri
+        // of a pool with its mMBI and MMBI, which the page books (315) as a row tapped (TableViewController.ts:418-433).
+        await using var host = await RoomHost.StartAsync(tiles: true, games: [BuysIn()]);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+
+        // A balance that covers the least buy-in of both stakes (1.000 and 5.000): the higher.
+        await lobby.SendAsync(QuickPlay(LowCardPays.Id));
+        await lobby.NextAsync(TableWire.QuickPlay);
+        Assert.Equal(
+            Encoded(TableFrames.TableFound(TableWire.QuickPlay, new TableTicket(BuyInPool(1), 1, LowCardPays.Id, 500, 4, LeastBuyIn: 5_000, MostBuyIn: 50_000)), json),
+            lobby.SeenBytes[^1]);
+
+        // One short of the higher's least: the lower; short of every least: sentence a, with the lowest stake's.
+        host.Bench.Store.Fund(1001, 4_999);
+        await lobby.SendAsync(QuickPlay(LowCardPays.Id));
+        Assert.Equal(BuyInPool(0), (long)(await lobby.NextAsync(TableWire.QuickPlay))["ri"]!["rid"]!);
+        host.Bench.Store.Fund(1001, 999);
+        await lobby.SendAsync(QuickPlay(LowCardPays.Id));
+        Assert.Equal(TableWords.NeedsAtLeast(1_000, 100), (string)(await lobby.NextAsync(TableWire.QuickPlay))["mgs"]!);
+        Assert.Empty(host.Logs.Errors);
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
+    public async Task Quick_play_takes_the_size_Mu_names_or_the_games_first_and_the_highest_stake_whose_hold_the_balance_covers(bool json)
+    {
+        // Sâm and Tiến Lên send Mu with 307 (GamePlayManager.ts:182-184); the others do not. The hold of the toy game is
+        // the stake for each other seat: 100 and 500 at a table of two, 300 and 1.500 at a table of four.
+        await using var host = await RoomHost.StartAsync(tiles: true);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+        host.Bench.Store.Fund(1001, 1_499);
+
+        await lobby.SendAsync(QuickPlay(LowCardPays.Id, seats: 4));
+        await lobby.NextAsync(TableWire.QuickPlay);
+        var four = new PoolNumber(LowCardPays.Id, StakeIndex: 0, Seats: 4, CreateNew: false).Encode();
+        Assert.Equal(Encoded(TableFrames.TableFound(TableWire.QuickPlay, new TableTicket(four, 1, LowCardPays.Id, 100, 4)), json), lobby.SeenBytes[^1]);
+
+        await lobby.SendAsync(QuickPlay(LowCardPays.Id));
+        var two = new PoolNumber(LowCardPays.Id, StakeIndex: 1, Seats: 2, CreateNew: false).Encode();
+        Assert.Equal(two, (long)(await lobby.NextAsync(TableWire.QuickPlay))["ri"]!["rid"]!);
+
+        // A size the game does not serve is sentence c, as on a tile.
+        await lobby.SendAsync(QuickPlay(LowCardPays.Id, seats: 3));
+        Assert.Equal(TableWords.StakeNotOpen, (string)(await lobby.NextAsync(TableWire.QuickPlay))["mgs"]!);
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
     public async Task The_invitation_list_is_always_answered_empty_logged_in_or_not(bool json)
     {
         await using var host = await RoomHost.StartAsync(tiles: true);
@@ -519,6 +569,12 @@ public sealed class RoomTileTests
     /// <summary>The "create a table" popup's frame (GamePlayManager.ts:189-203).</summary>
     private static JsonArray NewTable(int gameId, long stake, int seats, string password = "") =>
         [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = 308, ["gid"] = gameId, ["aid"] = 1, ["b"] = stake, ["Mu"] = seats, ["pwd"] = password, ["iJ"] = false }];
+
+    /// <summary>Quick play's frame (GamePlayManager.ts:175-187): gid, aid 1 — and Mu from Sâm and Tiến Lên only.</summary>
+    private static JsonArray QuickPlay(int gameId, int? seats = null) =>
+        [6, TableWire.Zone, "channelPlugin", seats is { } mu
+            ? new JsonObject { ["cmd"] = 307, ["gid"] = gameId, ["aid"] = 1, ["Mu"] = mu }
+            : new JsonObject { ["cmd"] = 307, ["gid"] = gameId, ["aid"] = 1 }];
 
     /// <summary>The table list's frame (GamePlayManager.ts:513-523).</summary>
     private static JsonArray TableList(int gameId) => [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = 300, ["gid"] = gameId, ["aid"] = 1 }];

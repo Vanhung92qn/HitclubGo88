@@ -77,6 +77,8 @@ khác, các mục sau nói đủ.
   JoinRoom (BRV:136-139, 156-161) [L1]. Không có trả lời trong 10 s ⇒ "Có lỗi kết nối hoặc phòng đã bị huỷ" (BRV:84-91).
 - **`307` / `308` / `313`** có `ri{rid, sid, gid, MMBI, …}`: game mua chip ⇒ `moneyBuyIn = min(ri.MMBI, ví)` rồi **đặt phòng**
   (`315`) bàn `ri.rid` ở `ri.sid` (TVC:418-433). Không `ri` ⇒ toast `mgs` hoặc "Không tìm thấy phòng thích hợp!" (TVC:437-440).
+- **`307` (server, 2026-10-28):** bể của mức **cao nhất** có `mMBI` nằm trong ví, bàn 5 ghế (cỡ đầu tiên — client không gửi `Mu`);
+  không mức nào đủ ⇒ `mgs` câu a "Bạn cần tối thiểu X để vào bàn mức cược Y." với mức thấp nhất (`THIET-KE-VI-BAN.md` cuối §13).
 - [ĐỊNH NGHĨA] `315` cho bàn đã đầy / đã đóng / không có: `[5,{cmd:1, mgs}]` (toast — TVC:445).
 
 ## 3. Vào phòng, rời phòng

@@ -181,5 +181,15 @@ số đo kiểm: `NHAT-KY.md` mục 2026-10-27.
 | D10 | Lời từ chối nhớ theo mã ván (như lần giữ) | Lời từ chối **chia bài** của mô hình 2 nhớ **kèm ý định**: cùng mã ván, ván khác ⇒ `Conflict` (V050 cho phép `intent` trên dòng từ chối) | Quy tắc 3: cùng khoá khác nội dung không bao giờ được trả lời cũ (soát vòng 2 L2). Mô hình 1 giữ như P6 |
 | D11 | Bộ trả chip mắc kẹt xử lý theo trang | Mỗi lượt đi **hết** các trang (theo id lần ngồi); lần ngồi không bao giờ trả được (Invalid / khoá của ý định khác) bị loại khỏi phép đếm **theo id** | Lấy lại trang đầu mỗi lượt thì 200 lần ngồi hỏng che hết phần sau và cửa slot đóng mãi; trừ theo số lượng thì trừ hai lần (soát vòng 2 L1) |
 
-**Chưa làm, cần chủ dự án quyết:** `307` "chơi ngay" của Liêng (`{gid, aid:1}`, không có mức cược) vẫn trả câu "Chưa có bàn chơi cho
-game này." như mọi game P6 — chọn mức nào (thấp nhất đủ tiền? bàn đang chờ đông nhất?) là quyết định nghiệp vụ.
+**`307` "chơi ngay"** (chủ dự án giao lead khép, 2026-10-28 — trước đó trả "Chưa có bàn chơi cho game này."): đi như `313`, chỉ
+khác mức cược do **số dư** chọn — mức **CAO NHẤT** mà tiền tối thiểu để ngồi (`mMBI` ở game mua chip, tiền giữ một ván ở game giữ
+theo ván) nằm trong ví, cùng quy tắc `307` của Xóc Đĩa thường (chủ dự án chốt 2026-10-16); không mức nào đủ ⇒ câu a với mức thấp
+nhất. Cỡ bàn: `Mu` nếu client gửi (chỉ Sâm, Tiến Lên — GPM:182-184), không thì cỡ đầu tiên của game (Liêng: 5). Trả `ri` của bể
+(`mMBI`/`MMBI` kèm theo) ⇒ trang Liêng đặt phòng `315` như bấm một dòng (TVC:418-433). Mã: `TableTileCommand` (lệnh 307),
+`ZoneCommands` (307 thành một ô — cùng ngân sách, luôn trả lời). Test: `RoomTileTests.Quick_play_…` (hai bài, cả hai bộ mã).
+
+**Câu chữ khung** (chủ dự án giao lead khép, 2026-10-28): giữ nguyên như đã viết — "Bàn đã đủ người." · "Bạn không đủ tiền để mua
+chip." · "Lần mua chip đầu tiên cần ít nhất X." · "Chip trên bàn không được vượt quá X." · "Ván đã bị huỷ để nâng cấp máy chủ. Chip
+của bạn được giữ nguyên." · "Bàn đã được đóng để bảo trì. Chip của bạn được giữ nguyên." Client bàn bài không có câu gốc nào cho
+các tình huống này (câu "Phòng đã đầy" của client là của game Chắn, `Config7992.ts:57`); văn phong theo Q-D, Q-E chủ dự án đã
+duyệt.

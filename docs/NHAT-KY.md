@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Khung bàn bài: `307` "chơi ngay" + khép câu chữ khung (chủ dự án giao lead)
+
+- **`307`** (`{cmd:307, gid, aid:1}` — `Mu` chỉ từ Sâm, Tiến Lên; GPM:175-187): trước trả "Chưa có bàn chơi cho game này." Giờ đi
+  như ô `313` (`TableTileCommand`, `ZoneCommands`: cùng hàng, cùng ngân sách, luôn trả lời), chỉ khác **mức cược do số dư chọn**:
+  mức cao nhất mà tiền tối thiểu để ngồi (`mMBI` ở game mua chip, tiền giữ một ván ở game giữ theo ván) nằm trong ví — cùng quy
+  tắc `307` của Xóc Đĩa thường (chủ dự án 2026-10-16); không mức nào đủ ⇒ câu a với mức thấp nhất. Cỡ bàn: `Mu` nếu có, không thì
+  cỡ đầu tiên (Liêng: 5). Trả `ri` của bể ⇒ trang Liêng đặt phòng `315` như bấm một dòng. Host không có bàn bài: như cũ.
+- **Câu chữ khung**: giữ nguyên sáu câu (ghi ở `THIET-KE-VI-BAN.md` cuối §13); client bàn bài không có câu gốc nào cho các tình huống đó.
+- **Test**: `RoomTileTests.Quick_play_of_a_game_that_buys_in_…` và `…_takes_the_size_Mu_names_…` (cả hai bộ mã). Chạy: `RoomTileTests`
+  + `ZoneCommandsTests` + `SocketProtocolTests` + `TableFramesTests` **283/283**; bài `307` của gateway (host không bàn bài) **2/2**.
+  `SocketGatewayTests.BauCuaJackpot` 3 bài đỏ có sẵn trên `main` (V049 đặt hạt giống 50 tr, test đòi 40 tr) — chủ dự án xử riêng.
+- **Triển khai** (chủ dự án 2026-10-28, nếp lab): bỏ CI dài trên VPS và probe e2e từng làn — `tools/vps.sh deploy --without-staging
+  --without-ci`, dựa vào cổng của deploy (migrator, game-probe, `/health/version`); chủ dự án mở bốn game trong admin rồi test tay.
+
 ## 2026-10-28 — Gộp bốn game bài vào `main`: Sâm Lốc (2), Mậu Binh (4), Liêng (5), Phỏm (8)
 
 - **Lệnh chủ dự án (2026-10-28):** gộp cả bốn, theo gid; đặt số đếm dùng chung MỘT lần; trước khi đẩy `main` chạy lại các bài

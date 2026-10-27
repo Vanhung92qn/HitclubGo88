@@ -9,9 +9,11 @@ namespace Platform.GameHost.Realtime;
 
 /// <summary>
 /// A stake's tile, <c>[6,"Simms","channelPlugin",{cmd:313,gid,aid,b,Mu}]</c> (QUICK_PLAY_WITH_BET, GamePlayManager.ts:
-/// 161-173), and the "create a table" popup, <c>{cmd:308,gid,aid,b,Mu,pwd,iJ}</c> (CREATE_TABLE, GamePlayManager.ts:
-/// 189-203), on a host that holds card tables (docs/THIET-KE-P6.md §5.8; docs/HOP-DONG-TIEN-LEN.md §2.1, §2.3). ALWAYS
-/// answered — the client's overlay has no deadline: with where to join (<c>ri</c>), or with words (<c>mgs</c>).
+/// 161-173), the "create a table" popup, <c>{cmd:308,gid,aid,b,Mu,pwd,iJ}</c> (CREATE_TABLE, GamePlayManager.ts:
+/// 189-203), and quick play, <c>{cmd:307,gid,aid}</c> (QUICK_PLAY, GamePlayManager.ts:175-187 — <c>Mu</c> only from Sâm
+/// and Tiến Lên, no stake), on a host that holds card tables (docs/THIET-KE-P6.md §5.8; docs/HOP-DONG-TIEN-LEN.md §2.1,
+/// §2.3; docs/HOP-DONG-LIENG.md §2.3). ALWAYS answered — the client's overlay has no deadline: with where to join
+/// (<c>ri</c>), or with words (<c>mgs</c>).
 /// </summary>
 /// <remarks>
 /// <para>In the design's order, the first that applies:</para>
@@ -19,12 +21,16 @@ namespace Platform.GameHost.Realtime;
 /// <item>a notice the player has not read: its words — marked shown; the next tap goes on;</item>
 /// <item>a game this host's tables do not serve: the words of a game without tables, as before them; a game closed by
 ///   its switch: sentence b;</item>
-/// <item>a size a game of a choice (2 or 4 seats) does not serve — a game with ONE size takes it whatever Mu says —, a
-///   stake off the game's list, a value that is no number: c; a password on a new table: f;</item>
+/// <item>a size a game of a choice (2 or 4 seats) does not serve — a game with ONE size takes it whatever Mu says; quick
+///   play with no Mu takes the game's first —, a stake off the game's list, a value that is no number: c; a password on a
+///   new table: f;</item>
 /// <item>a seat the player holds: its own table, on the slot that holds it — whichever tile was tapped — while that
 ///   table lives; otherwise d, never a room at a dead table;</item>
 /// <item>table money with no seat: v, and an Error line;</item>
-/// <item>a balance below what sitting there takes — a round's hold, or the least buy-in of a game that buys in: a;</item>
+/// <item>a balance below what sitting there takes — a round's hold, or the least buy-in of a game that buys in: a. Quick
+///   play names no stake: it takes the HIGHEST stake whose least the balance covers — the rule of Xóc Đĩa's quick play
+///   (owner, 2026-10-16), which the owner left to the lead for the card tables (2026-10-28) —, or reads a with the
+///   lowest stake's least;</item>
 /// <item>no table server can take a new seat now: d;</item>
 /// <item>the POOL of that game, stake and size (<see cref="PoolNumber"/>; "create" for 308) on the table server that
 ///   takes new seats.</item>
@@ -36,7 +42,7 @@ namespace Platform.GameHost.Realtime;
 /// decides money: the join and the hold read again.</para>
 /// <para>Over its budget, or from a zone not logged in, a tile is answered too (<see cref="Refuse"/>) — never dropped.</para>
 /// </remarks>
-/// <param name="command">313 or 308.</param>
+/// <param name="command">313, 308 or 307.</param>
 internal sealed class TableTileCommand(LobbyTables tables, long command) : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>A PLAYER's tiles and new tables together: five at once, then one a second (docs/THIET-KE-P6.md §5.8).</summary>
@@ -106,15 +112,23 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
         {
             seats = (int)size;
         }
+        else if (command == TableWire.QuickPlay && body["Mu"] is null)
+        {
+            seats = game.Rules.TableSizes[0];
+        }
         else
         {
             return (Words(TableWords.StakeNotOpen), null);
         }
 
-        if (!FrameValues.TryInteger(body["b"], out var stake) || game.Rules.Stakes.IndexOf(stake) is var stakeIndex && stakeIndex < 0)
+        // The stake a tile or a new table names; quick play names none — it is chosen at step 6, from the balance.
+        var stakeIndex = -1;
+        if (command != TableWire.QuickPlay
+            && (!FrameValues.TryInteger(body["b"], out var asked) || (stakeIndex = game.Rules.Stakes.IndexOf(asked)) < 0))
         {
             return (Words(TableWords.StakeNotOpen), null);
         }
+
         if (command == TableWire.CreateTable && body["pwd"] is { } password && (!FrameValues.TryText(password, out var text) || text.Length > 0))
         {
             return (Words(PasswordNotServed), null);
@@ -140,7 +154,14 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
             return (Words(TableWords.StrandedStack), null);
         }
 
-        // 6. What sitting there takes, refused early on a read; the hold, or the buy-in, decides.
+        // 6. What sitting there takes, refused early on a read; the hold, or the buy-in, decides. Quick play: the highest
+        //    stake whose least the balance covers, or the lowest — whose least the words then name.
+        if (command == TableWire.QuickPlay)
+        {
+            stakeIndex = HighestCovered(game, seats, standing.Balances.Gold);
+        }
+
+        var stake = game.Rules.Stakes[stakeIndex];
         var toSit = game.ToSit(stake, seats);
         if (standing.Balances.Gold < toSit)
         {
@@ -156,6 +177,20 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
         // 8. The pool.
         var pool = new PoolNumber(game.GameId, stakeIndex, seats, CreateNew: command == TableWire.CreateTable).Encode();
         return (Found(game.Ticket(pool, slot, stake, seats)), null);
+    }
+
+    /// <summary>The index of the highest stake whose least <paramref name="gold"/> covers at that size, or the lowest's when it covers none.</summary>
+    private static int HighestCovered(ITableGame game, int seats, long gold)
+    {
+        for (var index = game.Rules.Stakes.Length - 1; index > 0; index--)
+        {
+            if (gold >= game.ToSit(game.Rules.Stakes[index], seats))
+            {
+                return index;
+            }
+        }
+
+        return 0;
     }
 
     private JsonArray Found(TableTicket ticket) => TableFrames.TableFound(command, ticket);
