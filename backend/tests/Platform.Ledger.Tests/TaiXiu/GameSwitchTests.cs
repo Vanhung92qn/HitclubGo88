@@ -43,6 +43,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(14, Ct))!.Open);
         Assert.False((await switches.ReadAsync(12, Ct))!.Open);
         Assert.False((await switches.ReadAsync(9, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(5, Ct))!.Open);
     }
 
     /// <summary>

@@ -410,5 +410,11 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | cách xếp 13 lá (thứ tự dây) / tự xếp lúc hết giờ | `Arrangement` / `AutoArrange` | | xếp xong (`603`) / xếp lại (`604`) / báo binh (`605`) | `Submit` / `Rearrange` / `Declare` |
 | Mậu Binh (ăn trắng, mã `rr`) / binh lủng | `Natural` (`NaturalKind`) / `Fouled` | | sập hầm / sập làng / so binh (`rp`) | `Scoop` / `ScoopAll` / `Showdown` |
 | bản chép nguyên văn luật của client (kể cả lỗi gốc) | `ClientRules` | | | |
+| Liêng (bộ ba lá liên tiếp) / Sáp (bộ ba) / Ảnh, "Bộ Đội" (ba lá J/Q/K có đôi) / điểm (Liêng) | `HandKind.Straight` / `Triple` / `Pictures` / `Points` | | lá có chất cao nhất (so khi bằng bộ) / nhãn bài client (`rh` 0–12) | `Hand.BestCard` / `Hand.Label` |
+| tiền sàn (Liêng) / nặn bài (pha xem bài trước vòng cược) | `Ante` / `Squeeze` (`RoundPhase.Squeeze`, `Round.OpenBetting`) | | xem / tất tay (Liêng) | `Check` / `AllIn` (`SeatAction`) |
+| lật bài cho cả bàn xem (709, tối đa 2 lá) | `Show` / `CardsShown` (`SeatState.Shown`) | | khoảng tố được phép (tối thiểu / tối đa trên mức theo) | `RaiseRange` (`Least`, `Most`) |
+| chip trên bàn của một ghế lúc chia (Liêng) | `Chips` (`RoundSetup.Chips`) | | người tranh một nồi / phần thắng từ người khác (gốc phế của nồi) | `Pot.Contenders` / `Pot.Take` |
+| trí nhớ bàn Liêng (ghế thắng nồi chính ván trước) / pha nặn bài tính từ lúc chia (đồng hồ cả bàn) | `LiengMemory` (`PreviousWinnerSeat`) / `LiengClock.SqueezePhase` | | khung chia cho ghế không được chia (`700 cs []`) / khung mở cược (`701` không `fP`) / khung một nước cược (`701` có `fP`) | `UndealtFrame` / `BettingOpenedFrame` / `ActedFrame` |
+| ván như `202` vẽ (mức bàn + mọi ghế được chia) / một ghế trong ván ở `202` / phần thêm của `202 re 1` | `LiengRoundOnTable` / `LiengSeatInRound` / `LiengResume` | | lời từ chối lệnh trong ván Liêng | `LiengWords` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

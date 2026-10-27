@@ -26,6 +26,8 @@
     <ProjectReference Include="..\..\src\Platform.LoadGen\Platform.LoadGen.csproj" />
     <!-- The fit check of the table seams puts Tiến Lên's pure rules behind them (Tables/TableGameFitTests). -->
     <ProjectReference Include="..\..\src\Games.TienLen\Games.TienLen.csproj" />
+    <!-- Liêng's rounds are played behind the table seams with its pure rules (Lieng/). -->
+    <ProjectReference Include="..\..\src\Games.Lieng\Games.Lieng.csproj" />
   </ItemGroup>
 
   <ItemGroup>
