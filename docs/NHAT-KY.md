@@ -107,7 +107,7 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   đang chạy giữ).
 - **Nghiệp vụ / quyết định** (`THIET-KE-SAM-LOC.md` §4, §6, §8): việc hỏi = đồng hồ cả bàn **2,5 s** (không bao giờ mở ván sớm hơn —
   P1-b) rồi **9,8 s** (muộn nhất 12,3 s sau `700`); trong đồng hồ 2 câu trả lời làm xong việc hỏi mở ván ngay; lượt 21 s; kết quả
-  6,5 s / ăn trắng 11 s. Ván sau: người thắng đi đầu **nếu cùng người cùng ghế** được chia lại. **Lựa chọn agent — báo chủ dự án**:
+  6,5 s / ăn trắng 11 s. Ván sau: người thắng đi đầu **nếu cùng người cùng ghế** được chia lại. **Lựa chọn agent — chủ dự án xác nhận cả bốn, 2026-10-28**:
   về bằng 2 ⇒ không ai thắng ⇒ ván sau rút ngẫu nhiên; báo Sâm trong hoạt cảnh chia ⇒ ai nối lại lúc ấy chưa thấy "Báo Sâm";
   `rmT` khi nối lại lúc hỏi đổi theo nhịp 0,8 s của thanh client.
 - **Kiểm** (đều xanh): `SamLocGameTests` 19 (có bài đọc 704/705/706 từ cả hai bộ mã); `SamLocTableRunTests` 4 — 1.600 ván qua `TableActor` thật (2/3/4/5 ghế: 572/304/413/311;

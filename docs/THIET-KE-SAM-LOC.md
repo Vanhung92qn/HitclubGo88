@@ -82,7 +82,7 @@ hồ 2, câu trả lời cuối cùng mở ván ngay. Câu trả lời lúc đ�
 Đi đầu: lá nhỏ nhất. Theo: bỏ lượt. **Trừ** ván không báo mà ghế kế còn đúng 1 lá **và chưa bỏ lượt trong vòng**: đi đầu thì lá
 **lớn nhất**; theo một lá lẻ mà có lá lớn hơn thì đánh lá **lớn nhất** — để máy không bao giờ gây lỗi người giữ cửa (S7, đền 15 × số
 người thua) thay người vắng. Và **không bao giờ đánh lá cuối là lá 2 khi được bỏ lượt** (về bằng 2 mất 15 × (n − 1), bỏ lượt thì không
-mất gì hoặc mất bằng). Lựa chọn của agent (không có trong ảnh luật), báo chủ dự án. Máy **không bao giờ** báo Sâm; hết giờ hỏi = không
+mất gì hoặc mất bằng). Lựa chọn của agent (không có trong ảnh luật) — **chủ dự án duyệt 2026-10-28**. Máy **không bao giờ** báo Sâm; hết giờ hỏi = không
 báo. Hai điều kiện in đậm là sửa sau vòng soát đối kháng (bản đầu bỏ qua chúng: máy từng về bằng 2 thay vì bỏ lượt miễn phí).
 
 ## 6. Lớp cắm vào khung
@@ -116,7 +116,7 @@ lá úp khác ⇒ mọi khung người xem nhận trước kết quả giống t
 ## 8. Còn mở, và đã chốt
 
 - Bot ở bàn Sâm: chưa (bàn Tiến Lên cũng chưa có bot).
-- **Lựa chọn của agent ở lớp cắm — báo chủ dự án**: (a) ván **về bằng 2** không có người thắng ⇒ ván sau rút ngẫu nhiên người đi đầu;
+- **Lựa chọn của agent ở lớp cắm — chủ dự án xác nhận cả bốn (a)–(d) "theo đề xuất", 2026-10-28**: (a) ván **về bằng 2** không có người thắng ⇒ ván sau rút ngẫu nhiên người đi đầu;
   (b) báo Sâm **trong** hoạt cảnh chia: ván mở khi hoạt cảnh xong (không sớm hơn — P1-b); ai nối lại trong quãng đó thấy `gS 3` mà
   chưa thấy "Báo Sâm" ở dòng người báo — **và cả thanh**: thanh chỉ rút ngắn theo điều ghế đó biết (nó tự báo, hoặc nó đã trả lời
   và mọi ghế khác đều "Không Sâm" — mỗi câu có `702`), không theo lời báo còn giấu (vòng soát lớp cắm, điểm 1); (c) `rmT` khi nối lại
@@ -130,3 +130,7 @@ lá úp khác ⇒ mọi khung người xem nhận trước kết quả giống t
 **Đã chốt sau vòng soát (chủ dự án, 2026-10-26):** câu chữ từ chối `HOP-DONG-SAM-LOC.md` §9 d–g **duyệt**; S7 **giữ đúng hai trường
 hợp** (đi đầu lá lẻ không lớn nhất / bỏ lượt dù chặn được) — người giữ cửa **theo** bằng lá nhỏ hơn lá lớn nhất của mình **không**
 bị phạt.
+
+**Đã chốt (chủ dự án, 2026-10-28):** bốn lựa chọn (a)–(d) ở trên và máy đánh hộ §5 (không về bằng 2 khi được bỏ lượt, không gây
+lỗi người giữ cửa) — **đồng ý theo đề xuất**. Gộp `game/sam` vào `main`: **đồng ý** (lead gộp). Probe trên VPS: sau gộp, báo lead
+trước.

@@ -289,7 +289,7 @@ ván có đánh:  [5,{"cmd":701,"fP":{"uid":"1002","dCs":[44],"m":512000,"mX":98
 
 Máy đánh hộ (ghế hết giờ): đi đầu ⇒ lá thấp nhất; theo ⇒ bỏ lượt — **trừ** khi ghế kế còn một lá, chưa bỏ lượt, trong ván không
 ai báo: đi đầu thì lá cao nhất, theo một lá lẻ mà có lá lớn hơn thì đánh lá cao nhất — để máy không bao giờ gây lỗi "người giữ cửa"
-thay người vắng; và không bao giờ đánh lá cuối là lá 2 khi được bỏ lượt (lựa chọn của agent, `Round.TimeoutMove`;
+thay người vắng; và không bao giờ đánh lá cuối là lá 2 khi được bỏ lượt (lựa chọn của agent, chủ dự án duyệt 2026-10-28; `Round.TimeoutMove`;
 `THIET-KE-SAM-LOC.md` §5). Máy không báo Sâm.
 
 ---
