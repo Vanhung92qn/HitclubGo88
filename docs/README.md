@@ -4,7 +4,7 @@ Nền tảng game **sandbox xu ảo** (nghiên cứu kỹ thuật), backend .NET
 phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc: **`../CLAUDE.md`** (gốc repo). Quy ước viết docs/memory:
 **`QUY-UOC-TAI-LIEU.md`**. Tệp này chỉ là **bản đồ**.
 
-## 0. Trạng thái (2026-10-25)
+## 0. Trạng thái (2026-10-28)
 
 - **Hậu bàn giao** (đóng băng 2026-10-24): team dev cũ giao mã nguồn cho chủ dự án trên máy mới này.
 - **VPS**: `51.79.193.45` / `varder4.online` — bị reset rồi **dựng lại từ đầu 2026-10-25, đang chạy** (client `6bb84afdeadcbba9`,
@@ -13,6 +13,8 @@ phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc:
 - **Git** (cả hai PRIVATE): backend `origin` = `github.com/Vanhung92qn/SoucreCode.git`; **client repo riêng** `github.com/Vanhung92qn/SoucreCode_Client.git` (`Client/` gitignored khỏi repo backend). `main` cả hai đã push (2026-10-25/26).
 - **Đã LIVE**: Tài Xỉu (100), Tiến Lên (1), Sicbo (407), Bầu Cua (16/12), Xóc Đĩa (14/9), bot + đám đông ảo, hũ Mô hình A,
   tài khoản sảnh. **Đang làm**: trang quản trị **P8**.
+- **Đã gộp `main`, chưa LIVE (2026-10-28)**: bốn game bài cắm khung bàn bài — Sâm Lốc (2), Mậu Binh (4), Liêng (5, ví bàn),
+  Phỏm (8). Migration để công tắc ĐÓNG; mở từng game sau khi probe với server thật trên VPS (tuần tự từng làn).
 
 ## 1. 🔴 Chính sách sandbox — đọc trước khi nghĩ tới "chặn/hỏi lại"
 
@@ -40,10 +42,10 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `HOP-DONG-*.md` (×10) | **Hợp đồng giao thức client**: TONG-QUAN (bản đồ), DANG-NHAP, DUAL, PHONG-NHA, TAI-KHOAN-SANH, TAI-XIU, SICBO, BAU-CUA, XOC-DIA, TIEN-LEN |
 | `HOP-DONG-SAM-LOC.md` | Hợp đồng dây **Sâm Lốc** (gid 2): phần riêng của Sâm; khung bàn bài dùng chung ở `HOP-DONG-TIEN-LEN.md` |
 | `THIET-KE-SAM-LOC.md` | Thiết kế server **Sâm Lốc**: luật tiền đã chốt (S1–S13), tiền giữ 45/60/75/90 lá, đồng hồ báo sâm, máy đánh hộ, lớp cắm |
-| `HOP-DONG-PHOM.md` | Hợp đồng client **Phỏm** (gid 8) + luật chủ dự án chốt 2026-10-26 — luật thuần `Games.Phom` đã có; chưa cắm host (chờ gói `p6-framework`) |
+| `HOP-DONG-PHOM.md` | Hợp đồng client **Phỏm** (gid 8) + luật chủ dự án chốt 2026-10-26 — luật thuần `Games.Phom`, lớp cắm khung + V070; đã gộp `main` 2026-10-28, chưa LIVE |
 | `THIET-KE-BAU-CUA / -SICBO / -XOC-DIA.md` | Thiết kế 3 game nhà cái đang chạy |
-| `HOP-DONG-MAU-BINH.md` · `THIET-KE-MAU-BINH.md` | Mậu Binh (gid 4): hợp đồng dây + thiết kế (luật đã chốt, yêu cầu gói khung `p6-framework`) — nhánh `game/maubinh`, chưa LIVE |
-| `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L7) + thiết kế (luật đã chốt, cắm khung trên tag `p6-framework-2`, migration V060 — game đóng sẵn); còn probe với server thật |
+| `HOP-DONG-MAU-BINH.md` · `THIET-KE-MAU-BINH.md` | Mậu Binh (gid 4): hợp đồng dây + thiết kế (luật đã chốt, yêu cầu gói khung `p6-framework`) — đã gộp `main` 2026-10-28, chưa LIVE |
+| `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L7) + thiết kế (luật đã chốt, cắm khung trên tag `p6-framework-2`, migration V060 — game đóng sẵn); đã gộp `main` 2026-10-28; còn probe với server thật |
 | `THIET-KE-BOT-CHUNG.md` | **Nguồn sự thật về bot** (v3: bot ví chỉ game bài; Tài Xỉu/ghế toàn ảo) |
 | `THIET-KE-HU.md` | Khung hũ chung (Mô hình A — hũ ảo, admin set nổ) |
 | `THIET-KE-ADMIN-CAN-THIEP.md` | **Móng can thiệp admin** (set-cầu/auto/nổ hũ/bonus dùng chung mọi game) — đọc trước khi thêm lever cho game mới |

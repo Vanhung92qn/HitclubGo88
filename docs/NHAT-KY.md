@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Gộp bốn game bài vào `main`: Sâm Lốc (2), Mậu Binh (4), Liêng (5), Phỏm (8)
+
+- **Lệnh chủ dự án (2026-10-28):** gộp cả bốn, theo gid; đặt số đếm dùng chung MỘT lần; trước khi đẩy `main` chạy lại các bài
+  đếm và phép kiểm Dockerfile trên PostgreSQL thử; Phỏm (còn trên tag cũ `6ba0f17`) để lead chọn rebase hay gộp 3 chiều.
+- **Cách gộp** (nhánh `framework/p6`, rồi tua nhanh `main`): mỗi làn một commit gộp `--no-ff` theo thứ tự gid — `game/sam`
+  `19f9ebe`, `game/maubinh` `7601bee`, `game/lieng` `ac60a11`, `game/phom` `0f6aa7f`. Phỏm **gộp 3 chiều**, không rebase: nhánh
+  làn đã đẩy, rebase thì phải đẩy ép (mỗi lần cần chủ dự án duyệt) mà không mua được gì — chỗ va gỡ ngay trong commit gộp.
+- **Cổng đường cấm** (`tools/protected_paths.py BASE TIP`, BASE = nơi làn cắt ra): mỗi làn chỉ **thêm** đúng 3 tệp migration của
+  dải số riêng (`V051`, `V080`, `V060`, `V070` + EF), không sửa tệp nào của sổ cái / định danh / cổng / khung.
+- **Chỗ va** đều là hai bên cùng chèn dòng vào một chỗ (`Dockerfile`, `Platform.slnx`, `GameHost.csproj`, `CardTableHosting`,
+  `Games.tsx`, `HistoryRounds`, `DependencyRulesTests`, `GameRulesPurityTests`, `LiveMigrationTests`, bảng thuật ngữ, README,
+  nhật ký): giữ cả hai, xếp theo gid (`using` của C# theo chữ cái); `LiveMigrationTests` xếp migration theo mốc
+  (`CardTableStack`, `CardTableStackValidate`, `SamLoc`, `Lieng`, `Phom`, `MauBinh`). Bộ gỡ va là script tạm, mỗi khúc một cách
+  gỡ khai báo trước, dòng một-dòng thì kiểm hai chiều (bỏ phần của mỗi bên phải ra đúng dòng của bên kia).
+- **Số đếm đặt một lần** (commit cuối, HANDOFF của các làn): `GameSwitchTests` 11 dòng công tắc (7 + mỗi làn một), bốn game đóng;
+  `CardTableSchemaTests` `card_game` kèm mô hình tiền `"1:1,2:1,4:1,5:2,8:1"`. Trang quản trị (`Games.tsx`) thêm tên `5: 'Liêng'`.
+- 🔴 **Cạm bẫy — Dockerfile**: thêm một dự án game mà host tham chiếu ⇒ phải thêm dòng `COPY src/Games.X/Games.X.csproj
+  src/Games.X/` (bước build restore từng `.csproj` rồi publish `--no-restore`). Build solution và `dotnet test` **không** thấy;
+  chỉ build ảnh thấy (`NETSDK1004`, staging từng dừng 2026-10-10). Mậu Binh (`dabf9ab`) và Liêng (`ac60a11`) đều sót:
+  `tools/test_service_tags.py` ĐỎ (`[] != ['Games.MauBinh']`, rồi `['Games.Lieng']` trên commit gộp) — Mậu Binh vá ở làn
+  (`7601bee`), Liêng vá ở `3e83265`. Người gộp chạy `python -B tools/test_service_tags.py` trên mỗi làn trước khi gộp.
+- **Kiểm (PG 18.6 `C:\pg-test`)**: build solution 0 cảnh báo; `GameSwitchTests` + `CardTableSchemaTests` + `LiveMigrationTests`
+  **59/59**; Architecture **46/46**; GameHost (SamLoc, MauBinh, Lieng, Phom, Tables, Rooms, TienLen) **793/793**; khung dây bốn game
+  + `TableFrames` + `ZoneCommands` **78/78**; `tools/test_service_tags.py` **14/14**.
+- **Còn lại:** `307` "chơi ngay" của Liêng và các câu chữ khung (lead khép); deploy VPS rồi probe với server thật — tuần tự từng
+  làn, lead điều phối; mở công tắc từng game sau probe của nó.
+
 ## 2026-10-27 — Liêng (gid 5), làn `game/lieng`: cắm vào khung bàn bài (tag `p6-framework-2`) + migration V060
 
 - **Rebase** `game/lieng` lên tag `p6-framework-2` (`f007850`): xung đột chỉ ở `CLAUDE.md` (bảng thuật ngữ) và đầu
