@@ -89,6 +89,111 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   cho mức chưa có bàn. **Lỗi có sẵn không thuộc gói**: 2 bài `SocketGatewayTests` hũ Bầu Cua chờ `ba` 40.000.000 nhưng `V049`
   (`06557e4`, làn Bầu Cua) đã nâng seed gid 16 lên 50.000.000 — báo làn đó, không sửa ở đây.
 
+## 2026-10-26 — Sâm Lốc (gid 2), đợt 2: lớp cắm vào khung bàn bài, migration V051, test PostgreSQL (nhánh `game/sam`, CHƯA gộp)
+
+- **Phạm vi**: viết trên nền `main` cũ (06557e4), rồi — khi lead báo tag `p6-framework` (6ba0f17) — **rebase** lên tag. Xung đột chỉ là
+  hai bên cùng thêm dòng (thuật ngữ `CLAUDE.md`, mục nhật ký, mảng thứ tự migration). Sửa theo mối nối đóng băng sửa đổi 3:
+  `TableRules` thêm `TableListing.PoolsWithPlayers` (client Sâm tự vẽ 15 ô, cộng người từ dòng có người — TableListView.ts:414-441),
+  `new StartPolicy.OwnerStarts()`, `SamLocGame.Snapshot` = `SamLocFrames.Snapshot` (nay dùng `TableFrames.Snapshot(table, gS, extras)`
+  của lead, byte như cũ). Không dùng `Narration.Undealt` (người xem Sâm nhận `202` trơn như Tiến Lên). Rồi rebase tiếp lên
+  `p6-framework-2` (f007850: ví bàn, sảnh K4, đối soát R1–R4): mối nối chỉ thêm (`TableRules.BuyIn` mặc định null ⇒ Sâm giữ tiền theo
+  ván như cũ), không sửa mã Sâm; `SamLoc` đứng sau `CardTableStackValidate` trong 4 mảng của `LiveMigrationTests`. Kiểm lại: kiến trúc
+  36/36, luật 155, game host 553/553 (có DB), migration / schema / công tắc 70/70, khung / sảnh 44/44.
+- **Tệp chính**: `Platform.GameHost/Games/SamLoc/` — `SamLocGame` (gid 2, bàn 2/5 ghế, 15 mức cược, phế 2%, tiền giữ 45–90 lá,
+  bộ nhớ = người thắng ván trước), `SamLocRound` (ván như giá trị; hai đồng hồ hỏi; máy đánh hộ; quyết toán), `SamLocFrameTypes`
+  (`DealFrame`, `ResumeFrame` là khung riêng một ghế; `DeclinedFrame`, `OpenedFrame`, `PlayedFrame`, `PassedFrame`, `ResultFrame` là
+  khung cả bàn), `SamLocClock`, `SamLocWords` (câu chữ §9 a–g đã duyệt); `Platform.Protocol/SamLoc/SamLocFrames.Snapshot` (202 thường
+  + `tfbs`); migration **V051** `20261027010000_SamLoc` (`game_switch` 2 **đóng**, `card_game` 2 — hai INSERT, không khoá gì ván
+  đang chạy giữ).
+- **Nghiệp vụ / quyết định** (`THIET-KE-SAM-LOC.md` §4, §6, §8): việc hỏi = đồng hồ cả bàn **2,5 s** (không bao giờ mở ván sớm hơn —
+  P1-b) rồi **9,8 s** (muộn nhất 12,3 s sau `700`); trong đồng hồ 2 câu trả lời làm xong việc hỏi mở ván ngay; lượt 21 s; kết quả
+  6,5 s / ăn trắng 11 s. Ván sau: người thắng đi đầu **nếu cùng người cùng ghế** được chia lại. **Lựa chọn agent — chủ dự án xác nhận cả bốn, 2026-10-28**:
+  về bằng 2 ⇒ không ai thắng ⇒ ván sau rút ngẫu nhiên; báo Sâm trong hoạt cảnh chia ⇒ ai nối lại lúc ấy chưa thấy "Báo Sâm";
+  `rmT` khi nối lại lúc hỏi đổi theo nhịp 0,8 s của thanh client.
+- **Kiểm** (đều xanh): `SamLocGameTests` 19 (có bài đọc 704/705/706 từ cả hai bộ mã); `SamLocTableRunTests` 4 — 1.600 ván qua `TableActor` thật (2/3/4/5 ghế: 572/304/413/311;
+  đủ 6 kiểu kết ván; 217 ván báo; 2.241 lần nối lại; 1.184 lượt ngồi xem), sau MỖI thao tác soi lá úp 270.000 khung cả hai bộ mã,
+  khung game khớp từng chữ, tiền = quyết toán của luật, biên bản phát lại đúng; 109 lần phát lại với lá úp khác (1.773 lá đổi) ⇒
+  3.472 khung giống từng byte; `SamLocOnPostgresTests` 3 trên `C:\pg-test` (giữ 45 lá → quyết toán có chặt + phế; chặn Sâm ở 3 ghế
+  và `parameters` ván sau; dừng lúc hỏi → huỷ-hoàn); `SamLocPlugInTests` 5. Chạy lại cạnh đó: khung bàn bài + Tiến Lên + Sâm 516/516
+  (có DB), migration / schema / công tắc 70/70, admin game 129/129, luật 155/155. **Sau rebase**: kiến trúc 36/36, luật 155/155,
+  game host (Sâm + khung bàn bài + Tiến Lên, có DB) 533/533, migration / schema / công tắc 70/70, khung / sảnh 44/44; bộ chạy bàn
+  nay kiểm **mọi `202`** của bàn Sâm mang `tfbs` = 10.000 (đột biến: `Snapshot` trả `202` trơn ⇒ ĐỎ ở bộ chạy bàn và bài giá trị).
+- **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã + đường của khung): **không lỗi tiền / lá úp / giao thức**. (1) Nhỏ, đã sửa:
+  nối lại trong hoạt cảnh chia, `rmT` = 0 khi có người đã báo ⇒ lộ "có người báo" trước `703` — nay thanh chỉ rút ngắn theo điều
+  ghế đó biết (`SettledAsKnownTo`), test + đột biến. (2) Câu trả lời "Báo Sâm?" được khung đếm là một nước của ghế — ghi thành quyết
+  định (`THIET-KE-SAM-LOC.md` §8 d). (3) Chặn dưới 2,5 s không cộng quãng yên lặng sau ảnh chụp của ghế vừa vào: còn biên 0,48 s —
+  ghi thành rủi ro có tên (§8). (4) `202` thường chưa có `tfbs` trước rebase — đã biết; trên `framework/p6` mọi `202` thường đi qua
+  `TellPlain` / `TellViewers`, cả hai gọi `_game.Snapshot`.
+- **Đột biến (đều ĐỎ, đúng bài)**: lớp cắm 8 — `rmT` theo `DeclaringSettled` của cả ván (bản trước vòng soát), lộ lá úp vào `tfeg` của ảnh chụp nối lại (bộ soi **b** bắt), khung bỏ lượt mang tay ghế
+  sau (bộ soi **a** bắt), phế dồn vào ròng, hỏi mở sau 0,4 s, câu trả lời mở ván trong hoạt cảnh, nước máy không đánh dấu máy, người
+  thắng nhận theo ghế bỏ qua người; kiến trúc 4 — tệp ván đọc tay, khung cả bàn giữ lá, trạng thái ván có tên ở tệp khác, hỏi luật về
+  trạng thái không phải của ván; migration 2 — bỏ dòng `card_game`, công tắc chèn MỞ.
+- **Cạm bẫy / phép kiểm nói dối mới**: (1) chạy đột biến bằng `subprocess` từ `C:\game-sam` (không phải `backend/`) ⇒ `dotnet test`
+  không thấy `global.json`, **lỗi VSTest** mà mã thoát ≠ 0 ⇒ cả 7 đột biến "ĐỎ" **giả** — bắt được vì đòi in bài đỏ và `total:`;
+  nay bộ chạy đột biến đặt `cwd=backend` và chỉ tính ĐỎ khi có bài `failed` cụ thể (đã có trong CLAUDE.md §4: chạy ngoài `backend/`
+  = 0 bài). (2) `StagedClock` chỉ bắn hạn **ở cuối** một lần `Advance` ⇒ nhảy qua hạn 2,5 s một lần dài thì đồng hồ 2 bắt đầu muộn
+  ⇒ test bước đúng tới từng hạn. (3) `JsonValue<long>` của khung ghi lại **không** ép được `(int)` ⇒ đọc `(long)`.
+- **Tệp dùng chung**: chỉ THÊM dòng Sâm ở `CardTableHosting.cs` (1 + using), `Platform.GameHost.csproj` (1), `Dockerfile` (1),
+  `DependencyRulesTests.AllowedForHosts` (1 phần tử), `Games.tsx` (1), thuật ngữ `CLAUDE.md` (2 dòng).
+- 🔴 **HANDOFF: cần lead gộp** — (a) `LiveMigrationTests`: 4 mảng thứ tự nằm trên MỘT dòng ⇒ phải nối `, SamLoc` vào cuối dòng
+  (sau `XocDiaAdminTable` của V090–V092, đã có trên tag); làn Phỏm / Mậu Binh / Liêng cũng nối vào đúng các dòng này. (b) Thêm V051 đổi
+  số đếm của test chung: `GameSwitchTests` 7 → 8 dòng `game_switch` (2 chỗ, + kiểm game 2 đóng), `CardTableSchemaTests` `card_game`
+  "1" → "1,2" — nhánh game khác thêm công tắc / `card_game` cũng đổi đúng các số này. (c) Công cụ đường cấm: chỉ 3 tệp migration V051
+  (phần được giao của làn).
+- **Còn lại**: kiểm trên VPS — bước cuối, tuần tự, **báo lead trước** khi chạy `tools/vps.sh test`.
+
+## 2026-10-26 — Sâm Lốc (gid 2), đợt 1: luật thuần, máy đối chứng, hợp đồng, khung dây, probe client thật (nhánh `game/sam`, CHƯA gộp)
+
+- **Phạm vi** (chủ dự án duyệt plan + chỉ thị lead cùng ngày): chỉ phần không chạm khung / đường cấm. **Chưa có**: lớp cắm
+  `Platform.GameHost/Games/SamLoc`, migration **V051** (`game_switch` 2 đóng + `card_game` 2), đăng ký host, `Games.tsx`, dòng
+  `Dockerfile`, test PostgreSQL — chờ tag `p6-framework` (điểm cắm ô game của `202`; Sâm khai `tfbs` qua đó). Thiết kế:
+  `docs/THIET-KE-SAM-LOC.md`; hợp đồng: `docs/HOP-DONG-SAM-LOC.md`.
+- **Luật thuần** `backend/src/Games.SamLoc` (chỉ `Platform.Core`; lá bài riêng, chép từ Tiến Lên): bảng chặn đúng `Sam_CardLib`
+  (lá lẻ so hạng không so chất · heo chỉ tứ quý · đôi heo chỉ hai tứ quý · sảnh A23 < … < QKA, không vòng K-A-2 · không đôi thông ·
+  hai tứ quý không đi đầu); chia 10 lá 2–5 ghế (nguồn tiêm, 52 lần hỏi); hỏi "Báo Sâm?" (`Answer` / `DeclaringSettled` /
+  `OpenPlay`); bỏ lượt = ra khỏi vòng; hết ván khi người đầu tiên hết bài, hoặc ngay khi người báo bị chặn; chặt 2; người giữ
+  cửa; 6 ăn trắng; biên bản phát lại được.
+- **Tiền** (S1–S13 "theo đề xuất", bảng ở `THIET-KE-SAM-LOC.md` §2). **Tiền giữ 45 / 60 / 75 / 90 lá** cho 2–5 ghế (dựa vào: bốn
+  lá 2 là ăn trắng ⇒ ván đánh không ai từng giữ quá 3 lá 2). Máy đánh hộ không bao giờ gây lỗi người giữ cửa (lựa chọn agent, §5).
+- **Kiểm**: `Games.SamLoc.Tests` 155 bài — gồm **10.000 ván ngẫu nhiên** 2–5 ghế (ván luôn hết, giữ đủ 52 lá, bộ đếm bỏ lượt của
+  client khớp mọi lần server reset vòng, Σ ròng + phế = 0, không ghế nào quá tiền giữ, biên bản ghi–đọc–phát lại ra đúng kết cục,
+  gặp đủ 6 cách kết ván) và ván chơi thật chạm đúng trần tiền giữ ở 2 và 5 ghế.
+- **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã, bộ thử riêng 230.000 ván với người chơi "cố tình xấu"): **không lỗi sổ
+  cái** — không ván kẹt, không lệch Σ, không ghế vượt tiền giữ (cao nhất thấy 45/50/75/80 lá cho 2–5 ghế), phát lại khớp 100%.
+  **Một lỗi làm sai tiền ở máy đánh hộ — đã sửa**: `TimeoutMove` "giữ cửa" cả khi ghế kế đã bỏ lượt, và đánh lá cuối là lá 2 (về
+  bằng 2, mất 15 × (n − 1)) trong khi bỏ lượt không mất gì — nay chỉ giữ cửa khi ghế kế chưa bỏ lượt, và không bao giờ đánh lá cuối
+  là 2 khi được bỏ lượt (2 test + 2 đột biến). Nhỏ: `Decode` ném `ArgumentException` cho câu trả lời mang bit máy — nay
+  `FormatException` (test + đột biến). Ghi nhận không sửa: nhãn `lt` 3/4 bị client ẩn khi tiền chặt làm ròng dương (chỉ hiển thị).
+  Chủ dự án chốt (2026-10-26): S7 **giữ đúng hai trường hợp** — người giữ cửa **theo** bằng lá nhỏ hơn lá lớn nhất không bị phạt.
+- **Đột biến (đều ĐỎ)**: 12 luật/tiền (chất quyết định lá lẻ · A không bao giờ thấp · bỏ lượt không ra vòng · trần người giữ cửa
+  tính 2 lần chặt · bỏ khoản chặt · chặn người báo mà ván không dừng · phế làm tròn lên · lỗi giữ cửa thắng lá 2 · giữ cửa không cần
+  "đúng 1 lá" · bỏ chốt tiền giữ · cóng tính 10 · loại ăn trắng thắng thứ tự đánh); 2 máy đối chứng; 3 khung vàng (`lt`→`lT`,
+  `tfbs`→`tfBs`, `ib:false`); 2 probe (stub gửi `ib:false`, chia 9 lá); 3 cho bản vá sau soát.
+- **Máy đối chứng** `tools/sam-diff`: chạy `MauBinh_CardLib` + `Sam_CardLib` cắt từ bundle `base` đã phát hành (không chép mã
+  client); bản đầy đủ 60.000 ván thử / 642.502 bộ lá / ~49 triệu nước: **0 khác biệt** ngoài X1 (theo một lá client chỉ so độ dài)
+  và X2 (hai tứ quý đi đầu). Corpus đóng băng (6.000 ván thử, ~0,97 MB) chạy trong CI; bundle gốc cho **cùng phán quyết**.
+- **Khung dây** `Platform.Protocol/SamLoc` + `SamLocFramesTests` (12 khung vàng, byte MessagePack viết tay).
+- **Probe client thật** `e2e/sam-probes` + `e2e/stub/sam-world.mjs` (kế thừa thế giới Tiến Lên, không sửa nó): 6 probe × 2 bộ
+  mã = **12/12 AS RECORDED**. Đo: lá thứ 10 hạ **1,42 s** sau `700`; thanh báo Sâm cạn **8,8 s**; kết quả 5,4 s; ăn trắng 8,8 s.
+  Phát hiện: `703` mở ván tới **trước** lá thứ 10 ⇒ nút Sâm bật lại đè ĐÁNH BÀI và **sót sang ván sau** ⇒ server không bao giờ
+  mở ván sớm hơn hoạt cảnh chia; `202` thiếu `tfbs` ⇒ thanh NaN; `gS 3` gửi lúc đang đánh ⇒ nút Sâm bật lại ⇒ nối lại lúc đánh
+  phải `gS 4`.
+- **Cạm bẫy / phép kiểm nói dối mới**: (1) một đột biến mà **bản build hỏng** thì test chạy lại **binary cũ** và báo theo đột biến
+  trước (máy đối chứng, lần 1) — luôn đọc mã thoát của build trước khi đọc kết quả test; (2) bộ sinh corpus có lỗi (hạng trùng ⇒
+  "bàn" có lá lặp) sinh ra khác biệt giả — thêm chốt "không lá trùng" ngay trong bộ sinh; (3) tay test 2-3-…-J vô tình là sảnh
+  rồng (luật bắt đúng); (4) Python in tiếng Việt ra console Windows (cp1252) ⇒ `UnicodeEncodeError` — đặt `PYTHONIOENCODING=utf-8`.
+- **Tệp dùng chung — chỉ THÊM dòng Sâm**: `Platform.slnx` (2), `DependencyRulesTests.GameRuleProjects` (1), `GameRulesPurityTests`
+  (1), bảng thuật ngữ `CLAUDE.md` (5), `docs/README.md` (2).
+- 🔴 **HANDOFF: cần lead gộp** — (a) `TienLenPlugInTests.Every_hand_of_a_round_is_named…` dò tên trần `RoundState` /
+  `RoundTranscript` trên mọi tệp ngoài `Games.TienLen` ⇒ Sâm đặt tiền tố như `BauCuaPhase` (`SamLocRoundState`,
+  `SamLocRoundTranscript`) để nhánh xanh; đề xuất giới hạn phép dò vào `Games.TienLen` (cùng đề xuất với nhánh Liêng, Phỏm). Khi
+  lớp cắm Sâm vào, `A_frame_for_one_seat_takes_its_cards…` (đếm mọi `SeatFrame` / `TableFrame` của `src/`) cũng phải giới hạn theo
+  thư mục Tiến Lên hoặc tham số hoá theo game. (b) Sâm cần ô **`tfbs` = 10.000 trong MỌI `202`** của bàn gid 2 (probe P2). (c) Bước
+  cắm sẽ thêm dòng ở `CardTableHosting.cs`, `Dockerfile`, `LiveMigrationTests` (V051), `Games.tsx`,
+  `DependencyRulesTests.AllowedForHosts`.
+- **Câu chữ** từ chối mới (`HOP-DONG-SAM-LOC.md` §9 d–g): chủ dự án **duyệt** 2026-10-26. `TienLenPlugInTests`: lead sửa trong gói
+  `p6-framework`.
+
 ## 2026-10-26 — Gói khung `p6-framework`: món 1–3 + danh sách `300` mỗi mức cược (nhánh `framework/p6`)
 
 Lead tạm của gói khung (4 làn Sâm / Liêng / Phỏm / Mậu Binh rebase lên tag `p6-framework`). Món 1 (`c615c07`, đã trên main): game

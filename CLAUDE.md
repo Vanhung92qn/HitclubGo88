@@ -398,5 +398,12 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | chip lúc chia / chip sau ván (của một ghế) | `DealRequest.Chips` / `chips_after` (`SeatPayout.Chips`) | | ghế thiếu chip ở bàn chờ (giữ chỗ chờ nạp) | short seat (`ShortSince`, `ShortSeatKept`) |
 | điều kiện vào bàn (số dư tối thiểu, phiếu vào bàn có mMBI/MMBI) | `TableEntry` (`ToSit`, `Ticket`) | | danh sách bàn `300` từng bàn một (game mua chip) / một bàn mở trong danh sách | `TableListing.EveryTable` / `TableCount` (`ReadTablesAsync`) |
 | đặt phòng (`315`) / trả chỗ đặt (`316`) / chỗ đã đặt | `BookAsync` (`RoomBookRequest`, `RoomBooking`) / `Unbook` / `Booking` (`TablePolicy.Booking`, `BookingGrace`) | | đối soát ví bàn: ví bàn được giải thích (R1) / lần ngồi trả đủ chip (R3) / chỉ bàn bài động vào ví bàn / giao dịch lần ngồi là tiền của chính người ngồi | `CardStackIsExplained` / `CardSittingPaysBackItsChips` (`CardStackStrandedAfter`) / `CardStackMovesOnlyAtTheTables` / `CardSittingMovesItsPlayersOwnChips` |
+| Sâm Lốc (gid 2; họ game, một bản) | `SamLoc` (`Games.SamLoc`) | | hỏi "Báo Sâm?" sau chia / báo sâm / không sâm (`704 {ib}`) | `Declaring` / `Declare` (`SamDeclared`) / `Decline` (`SamDeclined`) |
+| người báo sâm / mở ván đánh (hết hỏi, `703` không `fP`) | `DeclarerSeat` / `OpenPlay` (`PlayOpened`) | | ăn sâm / chặn sâm / bị bắt sâm | `SamWon` / `SamBlocked` / `SamCaught` |
+| người giữ cửa (ghế liền trước người báo 1) / đền (trả thay) | `Gatekeeper` (`GatekeeperAtFault`) / `Compensates` | | về bằng 2 (về nhất mà nước cuối có lá 2) | `WentOutOnTwo` |
+| hai tứ quý đánh một lần (chặt đôi 2) | `TwoFoursOfAKind` | | nhãn kết quả dưới ghế (`lt` của `701`) | `ResultMark` |
+| tới trắng Sâm: đồng hoa / tứ quý 2 / 3 xám / 5 đôi / sảnh rồng / sảnh rồng đồng hoa (`wcr` 1–6) | `SameColor` / `FourTwos` / `ThreeTriples` / `FivePairs` / `DragonStraight` / `SameColorDragonStraight` | | | |
+| hai đồng hồ của việc hỏi "Báo Sâm?": hoạt cảnh chia / phần còn lại của thanh | `Asking` (`Animation` / `Rest`; `SamLocClock.DealAnimation` / `AskingRest` / `AskingCeiling`) | | một nhịp thanh báo Sâm (0,8 s) / phần còn lại của thanh khi nối lại (`rmT`, `gS 3`) | `DeclareBarStep` / `DeclareBarLeft` |
+| người thắng ván trước (bộ nhớ bàn Sâm: ghế + người) | `Winner` (`SamLocGame.Remember` / `PreviousWinner`) | | nhãn một ghế trong `701` (ghế + `lt`) | `SeatMark` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
