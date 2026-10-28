@@ -36,7 +36,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // Tài Xỉu's row, and the rows of game 1 that V013 brings, of Sicbo (407) that V014 brings, of Bầu Cua (16) that V021
         // brings, of Xóc Đĩa Tứ Linh (14) that V023 brings, of the classic Xóc Đĩa (9) that V027 brings, of Bầu Cua Classic
         // (12) that V028 brings, and of the five card games of the lanes — Sâm Lốc (2, V051), Mậu Binh (4, V080), Liêng (5,
-        // V060), Phỏm (8, V070), Xì Tố (7, V100) — all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc
+        // V060), Phỏm (8, V070), Xì Tố (7, V110) — all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc
         // Đĩa's and the card games' here: each opens with its game-switch open).
         Assert.Equal(12L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
@@ -137,7 +137,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Null(unknown);
 
         // No row was added for the game it does not know: Tài Xỉu's, game 1's (V013), Sicbo's (V014), Bầu Cua's two (V021,
-        // V028), Xóc Đĩa's two (V023, V027) and the five card games' of the lanes (V051, V080, V060, V070, V100), as before.
+        // V028), Xóc Đĩa's two (V023, V027) and the five card games' of the lanes (V051, V080, V060, V070, V110), as before.
         Assert.Equal(12L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 

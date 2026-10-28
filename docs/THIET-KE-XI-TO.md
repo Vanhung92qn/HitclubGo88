@@ -15,7 +15,7 @@ kế hoạch từng bước của làn `game/xito`. Hợp đồng dây: `HOP-DON
 | Phần | Bản đầu | Trạng thái (2026-10-28) |
 |---|---|---|
 | Luật thuần `Games.XiTo` (bộ 32 lá, chấm & so 5 lá, bài ngửa → người tố trước, lật bài tẩy, 4 vòng cược, nồi phụ, phế, máy đánh hộ, bản chép ván) | ✅ | ✅ `9f41cd2` — 39 test (201.376 bộ 5 lá, 100.000 ván), đột biến 10/10 |
-| Lớp cắm `Platform.GameHost/Games/XiTo` + khung dây `Platform.Protocol/XiTo` + migration | ✅ | ✅ `a215a52` — V100; khung vàng hai bộ mã + một ván qua mối nối + quét bàn qua `TableActor` với bất-can-thiệp (40 test); kiến trúc 51/51. Còn: chạy bài PostgreSQL thật (đã viết, chưa có chuỗi kết nối test) |
+| Lớp cắm `Platform.GameHost/Games/XiTo` + khung dây `Platform.Protocol/XiTo` + migration | ✅ | ✅ `a215a52` — V110; khung vàng hai bộ mã + một ván qua mối nối + quét bàn qua `TableActor` với bất-can-thiệp (40 test); kiến trúc 51/51. Còn: chạy bài PostgreSQL thật (đã viết, chưa có chuỗi kết nối test) |
 | Can thiệp admin (bias chia + set bài một ván) qua `ISteerableDeal` | ✅ | ✅ sức bài = khoá so 5 lá (chính xác); `straight_flush`, `four_of_a_kind`; tên game 7 ở trang admin |
 | Bot Xì Tố | ❌ | sau, theo `THIET-KE-BOT-GAME-BAI.md` |
 | Lịch sử chơi (popup hồ sơ) ván mô hình 2 | ❌ | khung để sau cho cả Liêng (`THIET-KE-VI-BAN.md` §11 Q-F) |
@@ -67,8 +67,8 @@ Chỉ **thêm** tệp của game; mỗi tệp dùng chung chỉ thêm dòng Xì 
 | `src/Platform.Protocol/XiTo/` (mới) | `XiToWire` (mã lệnh, hằng client), `XiToFrames` (`801`, `802`, `803` hai dạng, `804`, `202`) |
 | `src/Platform.GameHost/Games/XiTo/` (mới) | `XiToGame` (`ITableGame` + `ISteerableDeal`: gid 7, ghế {5}, 15 mức, ≥ 2 người, `ReadyThenCountdown(800, 15 s)`, phế 200, `tfeg` 7 s, `EveryTable`, `BuyInRules(10, 100)`, `RoomCommands` {805, 808, 809, 810, 811}, `HoldFor` ném `NotSupportedException`), `XiToRound` (`ITableRound`), `XiToFrameTypes` (khung ghế chỉ dựng từ `RoundView`; khung cả bàn chỉ dựng từ sự kiện của luật), `XiToClock`, `XiToWords` |
 | `CardTableHosting.cs` | một dòng `AddSingleton<ITableGame, XiToGame>()` |
-| `Sql/V100_xito.sql` + migration EF | `game_switch(7)` **đóng**, `card_game(7, money_model 2)` — y khuôn `V060_lieng.sql`; dải đề xuất **V100–V109**, mốc `20261029000000` trở lên (lead xác nhận) |
-| `Dockerfile`, `Platform.slnx`, `LiveMigrationTests` | dòng `COPY`/dự án/đăng ký V100 (bài học: hai làn quên `COPY` — chạy `tools/test_service_tags.py`) |
+| `Sql/V110_xito.sql` + migration EF | `game_switch(7)` **đóng**, `card_game(7, money_model 2)` — y khuôn `V060_lieng.sql`; dải đề xuất **V110–V119**, mốc `20261029000000` trở lên (lead xác nhận) |
+| `Dockerfile`, `Platform.slnx`, `LiveMigrationTests` | dòng `COPY`/dự án/đăng ký V110 (bài học: hai làn quên `COPY` — chạy `tools/test_service_tags.py`) |
 | Admin `Games.tsx`, `CardDeal.tsx` | tên game 7, hai bài đích danh |
 | Client (repo riêng `Client/`): `poker/_restored_scripts/r000/AlonePokerRaisePopup.ts` | X9: khi màn bàn là Xì Tố (`gameID == 7`), thanh trượt tố chỉ có các nấc `b … 20b` và **nấc cuối = trần** (tố tất); Liêng, Poker không đổi. Ghi `docs/VA-CLIENT.md`, build lại bằng quy trình phát hành client |
 
@@ -132,14 +132,14 @@ Agent chạy test **vùng của mình**, không chạy trọn bộ.
    X giống từng byte cho tới lúc lá đó công khai; `XiToPlugInTests` (kiến trúc: tệp ván không đọc tay bài, khung ghế chỉ từ
    `RoundView`); `XiToOnPostgresTests` trên **PostgreSQL thật**: mua chip/nạp, ~20 ván (có tất tay + nồi phụ), rời bàn trả chip,
    đối soát sổ cái 0 lệch, `COUNT` giao dịch đúng số, không đồng nào sinh/mất; `dotnet build` cả solution; `python -B
-   tools/test_service_tags.py`. Đột biến (3): V100 `money_model 1` ⇒ đỏ · gửi tẩy ghế khác trong `803` ⇒ quét đỏ · `804.cs` cho
+   tools/test_service_tags.py`. Đột biến (3): V110 `money_model 1` ⇒ đỏ · gửi tẩy ghế khác trong `803` ⇒ quét đỏ · `804.cs` cho
    ghế đã úp ⇒ đỏ.
 5. **Soát đối kháng 1 vòng** (agent chỉ-đọc) trên `Settlement`, `Round` và kể chuyện của lớp cắm — chỉ đường tiền và lá úp; vòng 2
    chỉ khi vòng 1 có lỗi cao, chỉ đọc bản sửa.
 6. **Ghi sổ**: `NHAT-KY.md` (việc, tệp, cạm bẫy, đột biến đã làm), thuật ngữ mới vào bảng cuối `CLAUDE.md` (tẩy `HoleCard`, lá ngửa
    `UpCard`, vòng `Street`, lật bài tẩy `Reveal`, người tố trước `Opener`…), `README.md`; commit tiếng Anh; push `game/xito`.
 7. **Gộp + deploy lab** (lead gộp; deploy `tools/vps.sh deploy --without-staging` theo lệnh chủ dự án) → verify: `/health/version`
-   đúng commit, migrator chạy V100, công tắc 7 **đóng**; mở công tắc cho phiên thử; lái **cockpit** (thêm gid 7) hai ghế qua X1–X7
+   đúng commit, migrator chạy V110, công tắc 7 **đóng**; mở công tắc cho phiên thử; lái **cockpit** (thêm gid 7) hai ghế qua X1–X7
    (`HOP-DONG-XI-TO.md` §10), đo các mốc [ĐO] và chỉnh `XiToClock` nếu cần; `e2e/cockpit/verify.sh 7` sổ cái 0 lệch; log 0 Error.
    Chủ dự án thử tay rồi quyết mở hẳn.
 
@@ -156,4 +156,4 @@ Câu trả lời: "Cứ bám theo ảnh luật của client, còn lại chốt t
 | 5 | X11 mọi người tất tay | so bài ngay bằng `804` (đề xuất) |
 | 6 | X13/X14 | như Liêng (đề xuất) |
 | 7 | X16 câu từ chối | 7 câu `HOP-DONG-XI-TO.md` §8 (đề xuất) |
-| 8 | Dải migration V100–V109 | chờ lead xác nhận (prompt chủ dự án chuyển, `NHAT-KY.md` 2026-10-28) |
+| 8 | Dải migration V110–V119 | chờ lead xác nhận (prompt chủ dự án chuyển, `NHAT-KY.md` 2026-10-28) |

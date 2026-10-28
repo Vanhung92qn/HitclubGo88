@@ -5,12 +5,12 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-10-28 — Xì Tố (gid 7): luật thuần, khung dây, lớp cắm, V100 (làn `game/xito`)
+## 2026-10-28 — Xì Tố (gid 7): luật thuần, khung dây, lớp cắm, V110 (làn `game/xito`)
 
 - **Việc** (`THIET-KE-XI-TO.md` §7 bước 1, 3, 4 phần đầu): `Games.XiTo` (bộ 32 lá, chấm 5 lá theo ảnh luật — Cù lũ trên Thùng,
   A chỉ đứng đầu sảnh, chất ♠ > ♥ > ♦ > ♣ —, bài ngửa chọn người tố trước, lật bài tẩy, 4 vòng cược với trần tố thêm 20 × mức
   cược trừ tố tất, nồi phụ + phế 2 %/nồi như Liêng, bản chép ván định dạng 1); `Platform.Protocol/XiTo` (`801/802/803/804/202`);
-  `Platform.GameHost/Games/XiTo` (`XiToGame` + `ISteerableDeal`, `XiToRound`, kiểu khung, đồng hồ, 7 câu từ chối); V100
+  `Platform.GameHost/Games/XiTo` (`XiToGame` + `ISteerableDeal`, `XiToRound`, kiểu khung, đồng hồ, 7 câu từ chối); V110
   (`20261029000000_XiTo`: công tắc 7 đóng, `card_game(7, 2)`). Commit `9f41cd2`, `a215a52`.
 - **Chọn khi viết** (trong khuôn thiết kế): một lần chọn lá lật không kể gì và giữ đồng hồ đang chạy (`ClockRequest.Keep`); hết
   đồng hồ chọn ⇒ máy lật cho mọi ghế chưa chọn trong MỘT bước (`MachineMoveFor` + `MachineMovesAlsoFor`); lượt đầu vòng 2–4 dài
@@ -40,6 +40,8 @@ Mục mới nhất ở trên cùng.
   **CHƯA chạy**: phiên này không có `ConnectionStrings__PlatformTest` (bài tự `Skip` như Liêng). Đột biến của các bộ này: 5 lộ bài /
   tiền (tẩy trong `803`, lá vòng 4 trong `801`, lá đã chọn trong `202` trước `802`, bài ghế úp trong `804`, `rM` thiếu chip) và 5 kiến
   trúc — đều đỏ đúng bài. Kết quả: GameHost (Xì Tố) 40/41 + 1 bỏ qua, kiến trúc 51/51, luật thuần 39/39.
+- **Số migration**: ban đầu đặt V100 — trùng V100/V101 của làn Rồng Hổ (`4a3aeab`, mốc `20261028100000`) ⇒ đổi sang **V110** (dải đề xuất
+  V110–V119; mốc EF `20261029000000` không đổi, không trùng). Lead xác nhận lúc gộp.
 - **Còn**: chạy `XiToOnPostgresTests` trên PostgreSQL thật; bước 2 (`tools/xito-diff` — nhãn client so nhãn server), 3b (vá thanh
   trượt tố của client cho gid 7), 5 (soát đối kháng), 7 (gộp + deploy + cockpit).
 
@@ -54,7 +56,7 @@ Mục mới nhất ở trên cùng.
   và không bao giờ trao lượt (XFS:461-497, 479-486); `802.cs` phải là **số** — thiếu thì client lật A♠ (XMM:156, 161);
   `_ke-thua/CardGame-rules` **không có** luật Xì Tố (chỉ ảnh luật + client là nguồn); ảnh luật có lớp nhiễu alpha 1 — lọc
   `alpha ≥ 100` là đọc được.
-- **HANDOFF: cần lead** (prompt chủ dự án chuyển): (1) xác nhận dải migration **V100–V109**, mốc `20261029000000`+; (2) tuỳ chọn
+- **HANDOFF: cần lead** (prompt chủ dự án chuyển): (1) xác nhận dải migration **V110–V119**, mốc `20261029000000`+; (2) tuỳ chọn
   mối nối 2 sửa đổi 5 — `Snapshot` có góc nhìn công khai của ván (người xem vào giữa ván, cùng chỗ Liêng); (3) số dùng chung lúc
   gộp: công tắc 11 → 12, `card_game` thêm `7:2`; (4) `HistoryRounds.ServiceOf` thiếu 5 và 7; (5) `CardBotSettingsTests`
   `[1, 2, 4, 5, 8]` — bot Xì Tố chưa có.

@@ -20,7 +20,7 @@ namespace Platform.GameHost.Tests.XiTo;
 
 /// <summary>
 /// XÌ TỐ THROUGH THE REAL TABLE OVER THE REAL STORE (docs/THIET-KE-XI-TO.md §7 step 4): one <see cref="TableActor"/> of the
-/// real <see cref="XiToGame"/> whose money is <see cref="CardTableStore"/> on PostgreSQL, under game 7's own rows as V100
+/// real <see cref="XiToGame"/> whose money is <see cref="CardTableStore"/> on PostgreSQL, under game 7's own rows as V110
 /// wrote them (its switch, closed, opened here as an operator would; its card game row of money model 2) — nothing faked
 /// below the seam. Rounds by the dozen, played at random from what each page reads — the cards chosen or turned up by the
 /// machine, four streets of bets — with chips bought and topped up between them, and one round driven to an all-in under
@@ -48,7 +48,7 @@ public sealed class XiToOnPostgresTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        // Game 7 as V100 left it: its switch closed, its card game row of the table stack.
+        // Game 7 as V110 left it: its switch closed, its card game row of the table stack.
         Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 7"));
         Assert.Equal((short)2, await db.ScalarAsync<short>("SELECT money_model FROM game.card_game WHERE game_id = 7"));
 
