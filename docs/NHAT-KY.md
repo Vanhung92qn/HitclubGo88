@@ -41,6 +41,18 @@ Mục mới nhất ở trên cùng.
   `CardDealLeversTests` (PostgreSQL thật: thay lệnh chờ, UNIQUE, áp một lần, cổng đăng ký, nhãn hiệu lực), `LiveMigrationTests`.
   Các test bàn bài + 5 game có sẵn: 608 xanh, 0 đỏ. Đột biến (đều đỏ đúng bài rồi khôi phục): đảo mạnh/yếu ở set một ván; bỏ thứ
   hạng nhãn ở bias; đảo trọng số loại/chiều cao điểm Liêng; bỏ UNIQUE lệnh chờ.
+- **Kiểm sống trên production** (deploy `639fe11`, `--without-staging --without-ci`; migrator áp V093, game-probe PASS; buồng lái
+  `e2e/cockpit/`, cần gạt đặt bằng psql với `updated_by = 'worker:cockpit'`): **Liêng bias 100%**, 4 ghế, `admingame4` = TEST —
+  #770, #771, #772 đều bị lái (ứng viên đầu tiên đã đúng hạng), TEST có sức bài cao nhất và thắng nồi mọi ván (+12.446, +2.940,
+  +686) tới khi 3 ghế USER hết chip; #769 (mới 2 ghế USER ngồi) không bị lái — đúng "bàn một hạng". **Set một ván Tiến Lên "ăn
+  trắng"** cho `admingame3`: #773 (ván khởi đầu) chọn trong 34 bộ, Tứ quý 3, ván xong trong 53 ms (+2.548 / −2.600, phế 52), lệnh
+  1 → 2 với `applied_round_id` 773; #774 chơi thường. `verify.sh` Liêng 6/6, Tiến Lên 3/3 tổng 0; log gamehost 0 Error. Bias
+  Liêng trả về 0 sau kiểm.
+- 🔴 **Cạm bẫy deploy**: `tools/vps.sh` từ chối cây làm việc có tệp chưa track (`.codex/`, `AGENTS.md` của chủ dự án ở
+  `C:\SourceCode`) ⇒ deploy từ worktree tạm sạch của `main` (`git worktree add --force C:/deploy-main main`, chạy `vps.sh` ở đó,
+  `git worktree remove` ngay sau) — không đụng tệp của chủ dự án, không sửa cổng.
+- **Buồng lái — chưa điều tra**: bàn Tiến Lên 4 người khi một ghế vào muộn (vừa rời bàn Liêng) rơi vào vòng "BẮT ĐẦU → popup
+  chưa sẵn sàng → Huỷ" ở từng ghế lần lượt làm chủ, chủ đầu bị mời ra, không ván nào chia; bàn 2 người chạy bình thường.
 
 ## 2026-10-28 — Buồng lái: bàn 4 người + não chơi khá hơn (`e2e/cockpit/`)
 
