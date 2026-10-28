@@ -304,6 +304,22 @@ thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
   +1.597 xu/ván ở cược 1.000 (Mới tập −173 tới −720); bàn 2 +360 xu/ván.
 - **Cao thủ** (đọc đối thủ, tố lừa có tính toán) còn lại; "Cao thủ" tạm cược như Mốc.
 
+**Đã làm (2026-10-29) — Cao thủ Liêng** (`Games.Lieng`: `HandStrength`, `ExpertBrain` trong `Brains.cs`, `LiengOdds.WinChance` có
+trọng số; host: `LiengBotPlayer` đếm `Opponent.Raises`; bước 6 của §9):
+
+| Phần | Cách làm |
+|---|---|
+| Sức bài | `HandStrength`: 22.100 tay xếp theo CHÍNH `Hand.Strength` của luật, tỉ lệ tay nó thắng (0 = yếu nhất, 1 = Sáp A) |
+| Đọc bàn | Mỗi cách chia lá chưa thấy (800 lần) được tính nặng theo khả năng các ghế còn trong cược như đã cược với bài đó: mỗi lần **tố** ⇒ × sức³, đã bỏ vào hơn tiền sàn mà không tố (theo một cú tố) ⇒ × sức¹, chỉ xem ⇒ × 1 |
+| Cược | Khung của Mốc trên xác suất đã đọc: ≥ 62 % ⇒ tố 1/2/4 mức (tối đa 2 lần); không phải theo ⇒ xem; theo khi xác suất × (nồi + phần theo) ≥ phần theo, không thì úp |
+| Lần tố | Bộ đọc khung đếm mỗi 701 có `cb` vượt mức bàn trước đó (tố, hoặc tất tay vượt mức) — công khai; vào lại ván ⇒ chưa biết ai đã tố (0) |
+
+- **Sàn đấu** (600 ván mỗi cỡ bàn, cùng bộ bài cho mọi vòng xoay ghế, ghế đi đầu cố định mỗi bộ, 50 mức cược mỗi ghế): bàn 2
+  **+460 ± 116** xu/ván ở cược 1.000; bàn 5 **+467 ± 189**. Số ván thắng ngang nhau — bài quyết định ai thắng; tiền khác vì Cao thủ
+  úp sớm trước cú tố của bài mạnh và cú tố lấy giá trị của nó được Mốc (không đọc) trả. Đột biến "bỏ đọc bàn" (mọi trọng số 1) ⇒
+  +7 và −35 xu/ván ⇒ sàn đấu đỏ.
+- **Chỗ khác thiết kế:** chưa tố lừa, chưa nhớ thói quen từng người qua nhiều ván (chỉ đọc hành động trong ván) — đã hơn Mốc rõ.
+
 ### 5.5 Phỏm (gid 8)
 
 - **Mốc:**
@@ -439,6 +455,8 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   bàn 2 và 4; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn. Prod: ván #1281–#1284 bot mức 3 `machine_turns = 0`.
 - **Bước 4 XONG + kiểm sống (2026-10-29, prod `605f505`):** Cao thủ Sâm (§5.2 "Đã làm") — hơn Mốc quá 2,9 sai số chuẩn ở bàn 2
   và 5; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn. Prod: ván #1409–#1411 bot mức 3 `machine_turns = 0`.
+- **Bước 6 XONG (2026-10-29):** Cao thủ Liêng (§5.4 "Đã làm") — đọc lần tố của từng ghế; hơn Mốc quá 2,4 sai số chuẩn ở bàn 2 và 5;
+  đột biến "bỏ đọc bàn" ⇒ sàn đấu đỏ.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

@@ -440,7 +440,8 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | bot Sâm ở một bàn (đọc khung 700–703) / bot của game Sâm | `SamLocBotPlayer` / `SamLocBotGame` | | | |
 | cách bot xếp 13 lá Mậu Binh (+ Mậu Binh báo) / bộ xếp của bot | `ArrangedHand` / `IArranger` (`NoviceArranger`, `BaselineArranger`, `ExpertArranger`) | | tìm Mậu Binh và cách xếp làm nó thành Mậu Binh | `NaturalSearch` |
 | bot Mậu Binh ở một bàn (đọc khung 204/600/603/602) / bot của game Mậu Binh | `MauBinhBotPlayer` / `MauBinhBotGame` | | | |
-| xác suất thắng một tay Liêng (chia ngẫu nhiên bài chưa thấy cho các ghế còn trong) | `LiengOdds.WinChance` | | bot Liêng ở một bàn (mua chip 699, đọc 700/701/709/702) / bot của game Liêng | `LiengBotPlayer` / `LiengBotGame` |
+| sức bài Liêng (tỉ lệ trong 22.100 tay mà tay đó thắng) / số lần một ghế đẩy mức bàn lên (tố, tất tay vượt mức) | `HandStrength` / `Opponent.Raises` | | | |
+| xác suất thắng một tay Liêng (chia ngẫu nhiên bài chưa thấy cho các ghế còn trong; có trọng số = đọc bàn) | `LiengOdds.WinChance` | | bot Liêng ở một bàn (mua chip 699, đọc 700/701/709/702) / bot của game Liêng | `LiengBotPlayer` / `LiengBotGame` |
 | bot Phỏm ở một bàn (đọc 850–856) / bot của game Phỏm | `PhomBotPlayer` / `PhomBotGame` | | | |
 | vai trò NOLOGIN chủ các hàm đọc của trang admin (bảng game, cổng set-result) / chủ các hàm hỏi nổ hũ | `admin_board_reader` / `jackpot_asker` (V140) | | | |
 | Baccarat (họ game) / Baccarat Kim Tài (gid 420, cc30 dịch vụ `"3971"`) | `Baccarat` (`Games.Baccarat`) / `KimTai` | | cửa Con / Cái / Hoà / Con đôi / Cái đôi (Baccarat, `type` 1..5) | `Gate.Player` / `Banker` / `Tie` / `PlayerPair` / `BankerPair` |

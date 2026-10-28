@@ -169,8 +169,11 @@ public sealed class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
-    [Fact]
-    public async Task At_a_lieng_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled()
+    /// <param name="skill">2 the baseline · 3 the expert, reading every seat's raises from the real frames.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task At_a_lieng_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled(short skill)
     {
         await using var world = await World.StartAsync(new LiengGame(), new LiengBotGame(), seats: 5);
         var person = await world.JoinAsync(Person);
@@ -181,7 +184,7 @@ public sealed class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var director = world.Director(botsPerTable: 3);
+        var director = world.Director(botsPerTable: 3, skill);
 
         // The person buys chips and says "ready" as its page does; each bot books the table, joins it, buys its chips and
         // says "ready"; the table counts down and deals the ready seats; everybody bets; the round settles.
