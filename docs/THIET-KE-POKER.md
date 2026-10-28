@@ -186,6 +186,12 @@ B8. NHAT-KY, bảng thuật ngữ CLAUDE.md, README; commit; push nhánh; HANDOF
 | Q8 | Can thiệp bản đầu | **Có** `ISteerableDeal`: bias theo nhãn chính xác (5 lá chung rút lúc chia), set bài mạnh / yếu nhất, đích danh "tứ quý", "thùng phá sảnh" |
 | Q9 | Câu từ chối | 6 câu ở `HOP-DONG-POKER.md` §11 |
 
+**Câu hỏi mới — CHƯA CHỐT (soát B7, 2026-10-29):**
+
+| # | Câu hỏi | Lựa chọn |
+|---|---|---|
+| Q10 | Nhiều lần tất tay nhỏ **cộng lại** đủ một lần tố (≥ `b`) có mở lại quyền tố cho người đã hành động không? Ví dụ mức 100: A cược 100, B theo, C tất tay lên 150 (+50), D tất tay lên 210 (+60) — tới lượt A lại, A phải theo thêm 110. | **(A) Không** — đúng câu chữ R10 đã duyệt, mã hiện tại: A chỉ Theo hoặc Úp. **(B) Có** — luật TDA mà R10 dẫn: người đã hành động được tố lại khi mức bàn đã tăng ≥ một lần tố đầy kể từ lúc họ hành động (A được Tố). Không đổi đồng nào ở cả hai; (B) sửa `Round.RaiseRangeOf` + test luật + bản đọc JS + corpus. Client không biết quy tắc này: ở (A) nó vẫn hiện nút TỐ và server trả "Mức tố không hợp lệ." |
+
 ## 9. Thuật ngữ đề xuất (thêm vào bảng `CLAUDE.md` cùng commit mã đầu tiên)
 
 | Tiếng Việt | Trong mã | | Tiếng Việt | Trong mã |

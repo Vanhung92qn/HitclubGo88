@@ -552,7 +552,15 @@ Mục mới nhất ở trên cùng.
   của khung mà V110 đổi: `LiveMigrationTests` (V110 áp sống, đúng thứ tự) + `CardTableSchemaTests` + `GameSwitchTests` 59/59.
   **Đột biến PG 2/2 ĐỎ**: V110 ghi `card_game (6, 1)` (bài PG đỏ — trigger V050 từ chối chia ván khác mô hình — và bài đếm đỏ) ·
   `rM` thiếu chip (bài PG đỏ). Khôi phục đúng byte; template DB mỗi lần chạy là mới (GUID) nên không bị nhiễm — chạy lại xanh.
-- **Còn lại**: B7 soát đối kháng 1 vòng (tiền + lá úp), B8 (bàn giao lead, push / deploy khi chủ dự án cho).
+- **B7 soát đối kháng 1 vòng (2026-10-29, agent mới, chỉ đọc, ~0,29 triệu token)**: **không có lỗi CAO / VỪA** ở tiền, lá úp, hay
+  đường làm ván không kết thúc / `Begin`–`Elapsed` ném lỗi. Bên soát tự viết bộ fuzz 300.000 ván (2–9 ghế, cả 15 mức, chip từ đúng 2b
+  tới 1.000 mức, ba kiểu đánh) dựng mọi 750 / 751 / 753 / 752 / 202 nối lại qua chính `PokerFrames`: 0 lỗi; nồi của `753` giữ `id`, chỉ
+  tăng, không bao giờ nhiều hơn `752`; trần tố = công thức thanh trượt client ở mọi lượt; chặn trên `Collected` của khung đúng vì khung
+  không chia ghế dưới 2b. Hai điểm THẤP: (1) **R10 — nhiều lần tất tay nhỏ cộng lại đủ một lần tố không mở lại quyền tố** (mã đúng câu
+  chữ R10 đã duyệt; luật TDA mà R10 dẫn thì mở lại) ⇒ câu hỏi Q10 cho chủ dự án (`THIET-KE-POKER.md` §8), không đổi đồng nào; (2) số
+  tiền trên dây > 2^53 − 1 làm `PokerFrames` ném lỗi (đóng bàn nếu từ `Elapsed`) — không thể xảy ra (một bàn phải dồn ~4,5 triệu lần
+  mua chip tối đa), cùng chốt với Liêng; giữ nguyên. Ghi chú: `DealSteered` ghi sức bài cuối vào nhật ký can thiệp (DB, chỉ admin).
+- **Còn lại**: Q10 (chủ dự án), B8 (rebase lên `main` mới, bàn giao lead, push / deploy khi chủ dự án cho).
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
