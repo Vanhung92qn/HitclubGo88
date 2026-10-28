@@ -20,4 +20,9 @@
     <ProjectReference Include="..\..\src\Games.Poker\Games.Poker.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The rounds the e2e harness's own money module replays (e2e/poker-rules.test.mjs), kept true by MoneyCorpusTests. -->
+    <None Include="..\..\..\e2e\testdata\poker-money.jsonl" Link="TestData\poker-money.jsonl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
