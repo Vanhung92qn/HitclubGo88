@@ -1,7 +1,8 @@
 # Hợp đồng dây — Poker Texas Hold'em (gid 6)
 
 Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa màn bàn Poker của client (họ `BaseBettingGame`) và server.
-**Chủ dự án duyệt theo đề xuất 2026-10-28** (làn `game/poker`); server chưa có. Thiết kế + plan: `THIET-KE-POKER.md`. Khung dùng chung
+**Chủ dự án duyệt theo đề xuất 2026-10-28** (làn `game/poker`); server: lớp cắm khung xong trên nhánh (B5, 2026-10-29: `Platform.Protocol/Poker`,
+`Platform.GameHost/Games/Poker`, V110), chưa gộp `main`. Thiết kế + plan: `THIET-KE-POKER.md`. Khung dùng chung
 (sảnh, đặt phòng, ví bàn `699`, `204/5/698`, `200/203`, chat) giống hệt Liêng — chỉ ghi chỗ khác; phần chung đọc ở
 `HOP-DONG-LIENG.md` (§1–§3, §5, §6, §11) và `THIET-KE-VI-BAN.md`.
 

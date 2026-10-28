@@ -14,7 +14,7 @@ public sealed class DependencyRulesTests
         "src/Platform.LoadGen/Platform.LoadGen.csproj",
     ];
 
-    private static readonly string[] AllowedForHosts = ["Platform.Core", "Platform.Infrastructure", "Platform.Protocol", "Games.TaiXiu", "Games.TienLen", "Games.SamLoc", "Games.MauBinh", "Games.Lieng", "Games.Phom"];
+    private static readonly string[] AllowedForHosts = ["Platform.Core", "Platform.Infrastructure", "Platform.Protocol", "Games.TaiXiu", "Games.TienLen", "Games.SamLoc", "Games.MauBinh", "Games.Lieng", "Games.Phom", "Games.Poker"];
 
     /// <summary>A game's pure rules (CLAUDE.md section 8): no I/O, no clock, no randomness of their own.</summary>
     private static readonly string[] GameRuleProjects =

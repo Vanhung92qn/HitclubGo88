@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.Phom;
+using Platform.GameHost.Games.Poker;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Tables;
@@ -10,6 +11,7 @@ using Platform.Infrastructure.Backoffice;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
 using PhomRules = Games.Phom;
+using PokerRules = Games.Poker;
 using TienLenRules = Games.TienLen;
 
 namespace Platform.GameHost.Tests.Tables;
@@ -20,7 +22,7 @@ namespace Platform.GameHost.Tests.Tables;
 /// </summary>
 public sealed class SteerableGamesTests
 {
-    public static TheoryData<string> Games => ["TienLen", "TienLenAfter", "SamLoc", "MauBinh", "Lieng", "Phom"];
+    public static TheoryData<string> Games => ["TienLen", "TienLenAfter", "SamLoc", "MauBinh", "Lieng", "Phom", "Poker", "PokerAfter"];
 
     [Theory]
     [MemberData(nameof(Games))]
@@ -61,6 +63,35 @@ public sealed class SteerableGamesTests
 
                 Assert.Equal(deal.HandOf(a.Seat).Kind == LiengRules.HandKind.Triple, game.Holds(drawn, a.Seat, LiengGame.TripleHand));
                 Assert.Equal(deal.HandOf(a.Seat).Kind == LiengRules.HandKind.Straight, game.Holds(drawn, a.Seat, LiengGame.StraightHand));
+            }
+        }
+
+        Assert.Equal(400 * 6 * 5, compared);
+    }
+
+    [Fact]
+    public void Poker_strengths_compare_exactly_as_the_final_hands_do_at_a_showdown()
+    {
+        var game = new PokerGame();
+        var request = new DealRequest([new(0, 1), new(1, 2), new(3, 3), new(4, 4), new(6, 5), new(8, 6)], 1_000, Memory: null) { Chips = [50_000, 50_000, 50_000, 50_000, 50_000, 50_000] };
+        var compared = 0;
+        for (var seed = 1; seed <= 400; seed++)
+        {
+            var drawn = game.Draw(request, new SeededRandom(seed));
+            var deal = PokerRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new PokerShuffle(new SeededRandom(seed)));
+            PokerRules.HandValue Final(int seat) => PokerRules.HandEvaluator.Evaluate([.. deal.HoleOf(seat).Cards, .. deal.Board]);
+            foreach (var a in request.Seats)
+            {
+                foreach (var b in request.Seats.Where(b => b.Seat != a.Seat))
+                {
+                    Assert.Equal(Math.Sign(Final(a.Seat).CompareTo(Final(b.Seat))), Math.Sign(game.Strength(drawn, a.Seat).CompareTo(game.Strength(drawn, b.Seat))));
+                    compared++;
+                }
+
+                Assert.Equal(Final(a.Seat).Category == PokerRules.HandCategory.FourOfAKind, game.Holds(drawn, a.Seat, PokerGame.FourOfAKindHand));
+                Assert.Equal(
+                    Final(a.Seat).Category is PokerRules.HandCategory.StraightFlush or PokerRules.HandCategory.RoyalFlush,
+                    game.Holds(drawn, a.Seat, PokerGame.StraightFlushHand));
             }
         }
 
@@ -136,6 +167,8 @@ public sealed class SteerableGamesTests
         "MauBinh" => (new MauBinhGame(), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
         "Lieng" => (new LiengGame(), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 10_000, 10_000] }),
         "Phom" => (new PhomGame(), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
+        "Poker" => (new PokerGame(), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [40_000, 2_000, 200_000] }),
+        "PokerAfter" => (new PokerGame(), new DealRequest([new(1, 1), new(5, 2)], 1_000, new PokerMemory(5)) { Chips = [40_000, 40_000] }),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such game."),
     };
 
@@ -166,6 +199,11 @@ public sealed class SteerableGamesTests
     private static ImmutableArray<MauBinhRules.Card> MauBinhHand(string cards) => [.. cards.Split(' ').Select(card => new MauBinhRules.Card(Code(card)))];
 
     private static PhomRules.Card PhomCard(string card) => new(Code(card));
+
+    private sealed class PokerShuffle(IRandomSource random) : PokerRules.IShuffleSource
+    {
+        public int NextBelow(int exclusiveUpperBound) => random.NextBelow(exclusiveUpperBound);
+    }
 
     private sealed class LiengShuffle(IRandomSource random) : LiengRules.IShuffleSource
     {

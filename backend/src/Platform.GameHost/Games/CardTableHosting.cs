@@ -5,6 +5,7 @@ using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.Phom;
+using Platform.GameHost.Games.Poker;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TienLen;
@@ -101,6 +102,7 @@ internal static class CardTableHosting
         services.AddSingleton<ITableGame, MauBinhGame>();
         services.AddSingleton<ITableGame, LiengGame>();
         services.AddSingleton<ITableGame, PhomGame>();
+        services.AddSingleton<ITableGame, PokerGame>();
         services.AddSingleton(TablePolicy.Default);
         services.AddSingleton<TableMetrics>();
         services.AddSingleton<TableClock>();

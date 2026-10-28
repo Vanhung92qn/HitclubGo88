@@ -517,7 +517,35 @@ Mục mới nhất ở trên cùng.
   `e2e/node_modules`: dùng junction sang `C:\game-lieng\e2e\node_modules` (bị gitignore).
 - **Lead (2026-10-29)**: chủ dự án duyệt F1; tag **`p6-framework-3` = `0b0b4a5`** (con `326e4f1`); `BuyInRules(40, 200, DealtFromStakes: 2)`,
   ngưỡng `TableEntry.LeastDealt`; V110–V119 vẫn của Poker (Xì Tố sang V120–V129); F4 thêm `HistoryWords.ServiceOf` (gid 6).
-- **Còn lại**: B5 cắm khung (rebase lên `p6-framework-3`), B6 PostgreSQL thật, B7 soát, B8.
+- **B5 cắm khung (2026-10-29, trên tag `p6-framework-3`)**: `game/poker` rebase lên `0b0b4a5` (giải xung đột README / slnx /
+  DependencyRules / NHAT-KY bằng giữ cả hai phía; tệp riêng của làn giống hệt trước rebase). Khung dây `Platform.Protocol/Poker`
+  (`PokerWire`, `PokerFrames`: 750 / 751 / 753 / 752 / 202 chờ – xem – nối lại, mọi tên viết tường minh, số tiền ≤ 2^53 − 1, lá
+  không trùng giữa tay / bàn / `ph`); lớp cắm `Platform.GameHost/Games/Poker` (`PokerGame` = `ITableGame` + `ISteerableDeal`:
+  `BuyInRules(40, 200, DealtFromStakes: 2)`, `ReadyThenCountdown(754, 15 s)`, phế 200 bp, bài đích danh `four_of_a_kind` /
+  `straight_flush`; `PokerRound`; `PokerFrameTypes`; `PokerClock` từ số đo B4; `PokerWords` 6 câu đã duyệt; `PokerMemory`);
+  đăng ký ở `CardTableHosting`, `Dockerfile`; migration **V110** `20261029100000_Poker` (công tắc 6 ĐÓNG + `card_game (6, 2)`);
+  `HistoryWords.ServiceOf` gid 6 = "Poker" (`AloneInvitePopup.ts:132`).
+- **Thiết kế đáng nhớ**: sự kiện chia `RoundDealt` giữ MỌI lá úp ⇒ `750` cho người xem không giữ sự kiện mà chỉ số ghế
+  (`DealMarks`: nút, mù, người đi đầu); đồng hồ lượt = hoạt cảnh của thứ vừa chia (chia / lật lá) + 20 s + 1 s, chạy bài = đồng hồ
+  cả bàn (hoạt cảnh + 1,5 s), không có `Keep` nào.
+- **Kiểm**: `PokerGameTests` 12 (mọi khung JSON từng chữ tính tay từ luật — ròng, phế, `rh`, `ph` — đều đúng ngay lần đầu),
+  `PokerFramesTests` 13 (khung vàng JSON + MessagePack từng byte từ codec của máy chủ giả e2e), `PokerTableRunTests` 4 (một ván
+  đầy đủ qua `TableActor` thật; nối lại giữa ván; **bất-can-thiệp**: cùng ván, cùng nước, đổi lá úp ghế khác và lá chung chưa
+  lật ⇒ khung tới lúc lá đó lật giống từng byte; 120 bàn × 4 ván ngẫu nhiên quét mọi khung — lá úp, `cmc` là tiền tố của bàn
+  và chỉ thêm một vòng mỗi `753`, `ph` ⊂ tay ∪ bàn, tiền như kho ghi — và đòi thấy đủ: so bài, một mình, nồi phụ, chia nồi,
+  chạy bài, river, máy đánh hộ, nối lại, người xem vào, từ chối, nạp), `SteerableGamesTests` +3 (Poker / Poker sau ván /
+  sức bài = so bài thật trên 400 bộ chia), `PokerPlugInTests` 5 (cấu trúc). Build 0 cảnh báo; kiến trúc 52/52;
+  `test_service_tags.py` 14/14; host + phòng 94/94.
+- **Đột biến**: lớp cắm 8/8 ĐỎ (753 mang lá vòng sau · nối lại từ view ghế khác · `sb` dạng chuỗi ở 750 · `cb` cộng dồn cả ván ·
+  `rM` thiếu chip · gốc phế ×2 · quên nút · chia từ 1 mức); bài cấu trúc 5/5 ĐỎ (ván lộ trạng thái · 750 người xem giữ sự kiện
+  chia · hỏi luật về trạng thái cũ · bàn tay 752 ngoài showdown · khung ghế nhận sự kiện bàn). Mọi tệp khôi phục đúng từng byte
+  (md5). Hai chốt chỉ một bài bắt: "chia từ 1 mức" (ngưỡng 2b có bài riêng của khung, `TableStackTests` bàn hệ số 2) và "quên
+  nút" (xoay nút có test ở luật thuần B1).
+- **Tệp dùng chung làn đã sửa — lead gộp** (F4): `CardTableSchemaTests` "…,5:2,6:2,8:1", `GameSwitchTests` 12 → 13 + công tắc 6
+  đóng, `LiveMigrationTests` thêm `20261029100000_Poker` vào 4 danh sách, `SteerableGamesTests` thêm Poker, `DependencyRulesTests`
+  `Games.Poker` cho host. **Chưa làm (lead làm lúc gộp)**: `CardDealAdmin.NamedHands` gid 6 + test giữ khớp + nhãn `CardDeal.tsx`,
+  tên game 6 ở admin `Games.tsx`; dòng `ServiceOf` 2 / 5 lead vừa thêm trên `main` sẽ nằm cạnh dòng 6.
+- **Còn lại**: B6 PostgreSQL thật (`PokerOnPostgresTests`, chạy các test trên đụng PG), B7 soát, B8.
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
