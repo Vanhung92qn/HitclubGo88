@@ -282,6 +282,24 @@ public enum ReconciliationCheck
 
     /// <summary>No Rồng Hổ round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     RongHoGameKeepsItsSchedule,
+
+    /// <summary>A Baccarat round settled or refunded has emptied its escrow (docs/THIET-KE-BACCARAT.md §4.9).</summary>
+    BaccaratEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Baccarat round's escrow, its bets and its positions hold the same stakes.</summary>
+    BaccaratLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Baccarat position is the sum of its player's bets in the round, and no bet is without its position.</summary>
+    BaccaratPositionsEqualTheirBets,
+
+    /// <summary>
+    /// A settled Baccarat round credited each player the return it stored (a tie's Player and Banker refunds included), a
+    /// refunded one each player's stake, and a live one neither stored nor paid anything.
+    /// </summary>
+    BaccaratRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Baccarat round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    BaccaratGameKeepsItsSchedule,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -302,6 +320,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BauCuaGameKeepsItsSchedule
         or ReconciliationCheck.XocDiaGameKeepsItsSchedule
         or ReconciliationCheck.RongHoGameKeepsItsSchedule
+        or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

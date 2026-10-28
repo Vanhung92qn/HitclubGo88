@@ -50,7 +50,7 @@ nhắc), bốn bản 316/504/324/328, nặn bài (tuỳ chọn hiển thị cụ
 
 ```
                          PostgreSQL — sự thật duy nhất
-  game.lease(420) · game.game_switch(420) · game.baccarat_round · game.baccarat_bet · game.baccarat_position · ledger.*
+  game.lease(420) · game.game_switch(420) · game.baccarat_round · game.baccarat_bet · game.baccarat_round_player · ledger.*
         ▲ chuyển pha có điều kiện        ▲ lô cược (1 giao dịch / lô)               ▲ đọc 4 lần/s
   ┌─────┴──────── gamehost giữ quyền lái 420 ─┴───────────────────────────┐   ┌──── gamehost khác ────┐
   │ BaccaratDriver: mở (xáo + chia + MD5) · khoá (+can thiệp) · quyết toán │   │ BaccaratBetWriter     │
@@ -154,12 +154,17 @@ Server nhận cược tới `closes_at` (= `nt` khai báo của pha 1); client t
 
 | Bảng | Khoá | Cột chính | Ràng buộc |
 |---|---|---|---|
-| `game.baccarat_round` | `id` identity | `game_id`, `gn`, `status`, `opens_at`, `betting_at`, `closes_at`, `reveals_at`, `settles_at`, `ends_at`, `player_cards smallint[]`, `banker_cards smallint[]`, `key_r`, `key` (37 ký tự), `key_index`, `md5`, `min_stake`, `stake_total`, `returned_total`, `settled_at`, `voided_at` | `UNIQUE(game_id, gn)`; một ván sống mỗi game (chỉ mục duy nhất từng phần); lá `0..51`, mỗi bên 2–3 lá; **trigger khẳng định bài đúng luật rút lá** (đối soát chạy lại luật thuần — trigger chỉ kiểm hình dạng); `md5` 32 hex; chuyển trạng thái 1→2→3, 1→5→4; bài + `key_r` + mốc 3 pha cuối chỉ đổi ở 1→2 (khuôn V046 Bầu Cua); số ván, lịch tới lúc khoá bất biến |
-| `game.baccarat_bet` | `id` identity | `request_key` (người, gn, idx) UNIQUE, `round_id`, `player_id`, `login_id`, `gate`, `amount`, `placed_at` | `gate` 1..5; `amount` bội 1.000, 1..2^53−1; chỉ chèn khi ván status 1 |
-| `game.baccarat_position` | `(round_id, player_id, gate)` | `stake`, `returned` | `CHECK ≥ 0`; trần kiểm trong C# dưới khoá |
-| `game.baccarat_result_override` | `game_id` | kết quả một ván admin đặt (bên thắng, đôi) | như `*_result_override` của Bầu Cua / Xóc Đĩa |
+| `game.baccarat_round` | `id` identity | `game_id`, `gn`, `status`, `opens_at`, `betting_at`, `closes_at`, `reveals_at`, `settles_at`, `ends_at`, `player_cards smallint[]`, `banker_cards smallint[]`, `result_key` (37 ký tự), `key_index`, `md5`, `steered`, `min_stake`, `closed_at`, `settled_at`, `voided_at` | `UNIQUE(game_id, gn)`; một ván sống mỗi game (chỉ mục duy nhất từng phần); mỗi bên 2–3 lá `0..51`, không NULL (CHECK — đúng luật rút lá là việc của luật thuần: mọi lần đọc ván dựng `Coup`, lá sai luật thì đọc **ném lỗi**, không ván nào trả tiền được); 🔴 **CHECK `md5 = md5(key[..keyI] ‖ keyR ‖ key[keyI+1..])`** (công thức client) trừ ván `steered`; chuyển trạng thái 1→2→3, 1→5→4; số ván, lịch tới lúc lộ, khoá, `key_index`, `md5` bất biến; bài + `settles_at`/`ends_at` + `steered` chỉ đổi ở 1→2 **và phải đánh dấu `steered`** (trigger khẳng định); chỉ ván 2/3 mới `steered` |
+| `game.baccarat_round_player` | `(round_id, player_id)` | `stake`, `returned` (gồm phần hoàn khi Hoà) | khuôn Sicbo/Rồng Hổ: chỉ tăng khi ván mở, `returned` ghi một lần lúc quyết toán |
+| `game.baccarat_round_gate` | `(round_id, gate)` | `stake` (`tbd`) | `gate` 1..5; chỉ ghi khi ván mở |
+| `game.baccarat_bet` | `id` identity | `request_id`, `round_id`, `player_id`, `login_id`, `idx`, `gate`, `amount` | `UNIQUE(round_id, player_id, idx, gate)` (khoá yêu cầu gửi lại), `UNIQUE(request_id, gate)`; `amount` **bội 1.000**, 1.000..2^53−1; chỉ chèn khi ván mở |
+| `game.baccarat_result_override` | `id` identity | `game_id`, `winner` 1..3, `player_pair`, `banker_pair`, `status` 1 chờ / 2 đã áp / 3 huỷ, `applied_round_id` | một dòng chờ mỗi game; admin ghi **lớp kết quả**, không ghi lá (như `baucua_result_override` V047) |
 | `ledger.account_kind` + 1 dòng | — | `24 baccarat_round_escrow` (không âm) | — |
-| `game.lease`, `game.game_switch`, `game.result_control` + dòng 420 | — | switch chèn **ĐÓNG** | như V014 |
+| `game.lease`, `game.game_switch` + dòng 420 | — | switch chèn **ĐÓNG** | như V014; `result_control` không cần dòng (admin upsert) |
+
+Lệch so với bản duyệt (chốt khi viết mã 2026-10-29, cùng ý): vị thế giữ khuôn **mỗi người một dòng** + tổng theo cửa + từng cược của
+Sicbo/Rồng Hổ (thay cho `baccarat_position` theo cửa) — để nén P7b, `report.round_positions`, lịch sử chơi và đối soát dùng nguyên
+khuôn; `keyR` không lưu (suy từ lá — CHECK MD5 dựng lại nó trong SQL).
 
 `AccountKind.BaccaratRoundEscrow = 24`, `LedgerReferenceKind.BaccaratRound = 11` (Core, chỉ thêm). Quyền `platform_app` theo cột, không
 `DELETE`. Cột `key` không bao giờ vào khung trước pha 3 (test khung).
@@ -207,9 +212,12 @@ trước pha 3. `keyR` đề xuất: `"p1,p2[,p3]-b1,b2[,b3]"` (mã lá của §
 
 ### 4.9 Đối soát
 
-`LedgerReconciler.Baccarat.cs` (partial, như `.Sicbo.cs`): escrow ván đã đóng = 0, ván sống = Σ cược; tổng trả = `RoundRules.Settle` tính lại
-từ bài đã lưu; **bài đúng luật rút lá** (chạy luật thuần); `house_capital` khớp; ván RNG: MD5 lưu = MD5(chuỗi chèn khoá) — ván bị can thiệp
-được đánh dấu và miễn kiểm MD5 (không miễn gì khác); lịch ván không đứng yên. `ClosedSwitchSql` học bảng `game.baccarat_round`.
+`LedgerReconciler.Baccarat.cs` (partial, khuôn `.RongHo.cs`): năm phép kiểm — escrow ván đã đóng = 0; ván sống: escrow = Σ cược = Σ vị thế;
+vị thế = tổng cược của người đó; sổ cái trả mỗi người đúng `returned` (ván quyết toán) / `stake` (ván huỷ); lịch ván không đứng yên.
+`ClosedSwitchSql` và kiểm mồ côi của nén học bảng `game.baccarat_round`. Hai điều bản duyệt giao cho đối soát nằm ở chỗ chặt hơn
+(chốt khi viết mã): **MD5** là CHECK của V150 (ván không `steered` không thể ghi với MD5 sai); **bài đúng luật rút lá** do `Coup` từ chối
+khi đọc — một ván sai luật làm mọi lần đọc ném lỗi, không trả được đồng nào (phanh hỏng thì đóng). `returned` = `RoundRules.Settle` tính
+lúc quyết toán; lịch sử người chơi tính lại và đòi khớp (`BaccaratHistoryStore`).
 
 ### 4.10 Công tắc, vận hành, P7b, lịch sử chơi
 

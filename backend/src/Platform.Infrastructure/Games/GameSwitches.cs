@@ -249,8 +249,8 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // ends_at, but in FOUR rooms at once, each numbering its own rounds: its newest round is the one opened last in any room
     // (the highest id, not the highest gn), and gn — the number players see in its room — is shown. Its rooms share one
     // schedule, so that round's ends_at is the latest any room's next round is due at. Rồng Hổ's (V100) are in
-    // game.rongho_round, in Bầu Cua's shape. A game with a round table of its own
-    // is read here, or it does not move for the probe (GameStatusCoverageTests).
+    // game.rongho_round, in Bầu Cua's shape; Baccarat's (V150) in game.baccarat_round, in the same shape. A game with a round
+    // table of its own is read here, or it does not move for the probe (GameStatusCoverageTests).
     internal const string StatusSql = $"""
         WITH clock AS (SELECT clock_timestamp() AS at)
         SELECT {Columns}, clock.at,
@@ -286,6 +286,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     UNION ALL
                     (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
                        FROM game.rongho_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.baccarat_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     LIMIT 1) AS r ON true
          WHERE s.game_id = $1
         """;

@@ -3,6 +3,10 @@ using System.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using BaccaratCard = Games.Baccarat.Card;
+using BaccaratCoup = Games.Baccarat.Coup;
+using BaccaratGates = Games.Baccarat.Gates;
+using BaccaratOutcome = Games.Baccarat.OutcomeClass;
 using RongHoCard = Games.RongHo.Card;
 using RongHoCoup = Games.RongHo.Coup;
 using RongHoGates = Games.RongHo.Gates;
@@ -68,6 +72,9 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.RongHoRound:
                     played.AddRange(await RongHoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.BaccaratRound:
+                    played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -228,6 +235,39 @@ internal static class HistoryRounds
             0))];
     }
 
+    // Baccarat (game.baccarat_round: Kim Tài 420): the gates bet, and the gates the coup won. Faces holds the Player's cards,
+    // then the Banker's, after how many the Player has.
+    private static async Task<List<PlayedRound>> BaccaratAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, cardinality(r.player_cards)::smallint, r.player_cards || r.banker_cards, b.gate, sum(b.amount)::bigint
+              FROM game.baccarat_round AS r
+              JOIN game.baccarat_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.player_cards, r.banker_cards, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round =>
+        {
+            var cards = round.Faces.Select(code => new BaccaratCard(code)).ToList();
+            var coup = new BaccaratCoup(cards[..round.Room], cards[round.Room..]);
+            return new PlayedRound(
+                new RoundRef(LedgerReferenceKind.BaccaratRound, round.Id),
+                HistoryWords.ServiceOf(round.Game),
+                "BA" + Number(round.Number),
+                Played(round, HistoryWords.BaccaratGate),
+                string.Join(", ", BaccaratGates.Winning(BaccaratOutcome.Of(coup)).Select(gate => HistoryWords.BaccaratGate((short)gate))),
+                0);
+        })];
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -315,6 +355,7 @@ internal static class HistoryWords
         12 => "Bầu Cua",
         14 => "Xóc Dĩa Tứ Linh",
         507 => "Rồng Hổ",
+        420 => "Baccarat",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
@@ -341,6 +382,21 @@ internal static class HistoryWords
         6 => "Rồng Đỏ",
         7 => "Hổ Đỏ",
         _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Rồng Hổ gate is 1 to 7."),
+    };
+
+    /// <summary>
+    /// Config3971.ts BET_IDS 1..5: Player, Banker, Tie, Player pair, Banker pair — in the words the client's own chat uses for
+    /// them (Config3971.ts:77 CHAT_SUGGEST: "Con", "Cái", "Hoà", "Đôi"); the client names no gate in its history popup (it
+    /// draws them, PopupHistory3971.ts:407).
+    /// </summary>
+    public static string BaccaratGate(short gate) => gate switch
+    {
+        1 => "Con",
+        2 => "Cái",
+        3 => "Hoà",
+        4 => "Con Đôi",
+        5 => "Cái Đôi",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Baccarat gate is 1 to 5."),
     };
 
     /// <summary>BauCuaController.ts:1710-1726: 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm.</summary>
