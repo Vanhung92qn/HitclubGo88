@@ -104,13 +104,14 @@ Mỗi số trong vé thắng độc lập (trừ `AllOf`/`NoneOf`: cả vé mộ
 `NoneOf` có n = 1) — đúng công thức client (hợp đồng §2.6).
 
 ### 4.3 Tỷ lệ (tính chính xác, bảng giải đều) — đã chốt (§15 Q5)
-`RTP` = tiền trả kỳ vọng / tiền cược. Nhà cái có lợi ở **mọi** loại (RTP < 100 %).
+`RTP` = tiền trả kỳ vọng / tiền cược. Nhà cái có lợi ở **mọi** loại (RTP < 100 %). Số tính bằng phân số chính xác và ghim trong
+`Games.LoDe.Tests/PaytableTests.cs` (bản đầu của bảng này làm tròn tay lệch 0,1 điểm ở Xiên 4 Bắc và Đá 3 — đã sửa theo test).
 
 | Loại | Bắc (303, 302 Bắc): `pay_number` · tỷ lệ · RTP | Trung/Nam: `pay_number` · tỷ lệ · RTP |
 |---|---|---|
 | Lô 2 số | 27 · 98 · 98,0 % | 18 · 98 · 98,0 % |
 | Lô 3 số | 23 · 950 · 95,0 % | 17 · 950 · 95,0 % |
-| Xiên/Đá 2 · 3 · 4 | 1 · 17 · 93,3 % — 1 · 75 · 92,2 % — 1 · 350 · 93,5 % | 1 · 36 · 94,0 % — 1 · 240 · 93,8 % — 1 · 1.700 · 94,4 % |
+| Xiên/Đá 2 · 3 · 4 | 1 · 17 · 93,3 % — 1 · 75 · 92,2 % — 1 · 350 · 93,4 % | 1 · 36 · 94,0 % — 1 · 240 · 93,9 % — 1 · 1.700 · 94,4 % |
 | Trượt 4 · 8 · 10 | 1 · 2,9 · 96,3 % — 1 · 9 · 94,7 % — 1 · 16 · 93,0 % | 1 · 2 · 95,9 % — 1 · 4,3 · 95,9 % — 1 · 6,4 · 96,1 % |
 | Đầu / Đuôi | 1 · 9,8 · 98,0 % | như Bắc |
 | Đề ĐB · Đề Đầu | 1 · 98 · 98,0 % | như Bắc; Đầu-Đuôi (Nam) 2 · 98 · 98,0 % (cả ba con `de` Nam **cùng tỷ lệ** — lỗi L4) |
@@ -267,7 +268,7 @@ Kiểm: e2e ngồi > 16 phút vẫn đặt vé; ép WS báo 500 ⇒ `localStorag
 ## 13. Kế hoạch từng bước (đã duyệt 2026-10-28)
 Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đường tiền, đột biến chỉ ở mã tiền mới, agent không chạy trọn bộ test.
 
-1. **Luật thuần `Games.LoDe` + test** → verify: `Games.LoDe.Tests` xanh (khuôn bảng giải, 23 sub-mode ⇒ `BetKind`, xét vé, quyết toán
+1. ✅ (2026-10-28) **Luật thuần `Games.LoDe` + test** → verify: `Games.LoDe.Tests` xanh (khuôn bảng giải, 23 sub-mode ⇒ `BetKind`, xét vé, quyết toán
    theo từng loại, RTP §4.3 ghim bằng **phân số chính xác**) + đột biến: đưa G7 vào Lô 3 số Bắc ⇒ test RTP/số lô ĐỎ; trả `AllOf` theo nháy ⇒ ĐỎ.
 2. **Migration + `LoDeDrawStore`** (đặt vé, đóng+rút, quyết toán, huỷ) → verify trên **PostgreSQL thật**: tổng bút toán = 0 mỗi giao
    dịch; vé sau `closes_at` bị trigger chặn; quyết toán hai lần ⇒ lần hai 0 dòng; cùng `request_key` khác nội dung ⇒ lỗi to; hai luồng

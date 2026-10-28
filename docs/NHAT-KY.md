@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Lô Đề (302) + Lô Đề Nhanh (303): duyệt thiết kế, bước 1 luật thuần `Games.LoDe`
+
+- **Việc**: làn `game/lode` (worktree `C:\game-lode`). Hợp đồng dây `HOP-DONG-LO-DE.md` đọc từ mã client của hai bundle (REST +
+  WS chat riêng, `{command:…}`, không Simms; 302 thêm WS live). Thiết kế `THIET-KE-LO-DE.md` **chủ dự án duyệt** (§15): 303 trước;
+  303 server tự quay RNG mật mã, ba dòng kỳ 1/3/5 phút, quay 18 s; **302 lấy kết quả xổ số kiến thiết thật** (lần trả lời thứ hai —
+  thay "tự quay" của lần đầu), chốt sổ 15 phút trước giờ xổ, không can thiệp P8; tỷ lệ, nghĩa loại cược, trần client, không bot —
+  theo đề xuất.
+- **Bước 1 xong**: `backend/src/Games.LoDe` — `SheetLayout` (Bắc 27 số, Trung–Nam 18 số), `PrizeSheet` (kiểm khuôn chặt, rút từng
+  chữ số bằng `IRandomSource`), 16 `BetKind` (nghĩa §4.2, `BetKinds.Coverage`/`FaceOf`), `Paytable.Approved` (§4.3, phần vạn),
+  `TicketAdmission` (mọi kiểm của client + tổng đúng từng đồng + số trùng + trần 2⁵³ − 1), `Settlement` (làm tròn xuống, phần lẻ ở
+  lại nhà cái trong cùng bút toán), `DrawStreamSchedule` (kỳ theo ngày nghiệp vụ VN qua `BusinessCalendar`, mã `yyyyMMdd-NNNN`).
+  Đăng ký `Platform.slnx` + hai bài kiến trúc (chỉ Core; không đồng hồ/IO/`Random`).
+- **Nguồn kết quả 302** (thử 2026-10-28 18:53 bằng `curl`, WebSearch/WebFetch lỗi phía công cụ): RSS `xskt.com.vn/rss-feed/…` và
+  trang `minhngoc.net.vn/ket-qua-xo-so/…` **khớp từng số**; khuôn đúng §4.1; lịch đài 5/7 ngày (CN → thứ Tư) chưa đổi sau sáp nhập
+  tỉnh 2025. RSS Trung/Nam dính chữ `"7: 0438: 59"` (= G7 `043` + G8 `59`).
+- **Kiểm**: `Games.LoDe.Tests` **127/127** (hai bảng giải thật 28/10/2026 tính tay; 3.000 kỳ ngẫu nhiên so với một bộ đọc độc lập;
+  RTP mọi giá **phân số chính xác**, ghim 4 chữ số, tất cả < 100 %); `Platform.Architecture.Tests` 46/46. **Đột biến** (đều đỏ rồi
+  khôi phục): Lô 3 số đọc cả G7 (6 bài đỏ) · Xiên trả theo nháy (5) · nhận số trùng (2) · giải đầu Bắc = G7 (9) · làm tròn lên (2) ·
+  nhận tổng lệch (2) · dòng kỳ trễ một kỳ (4) · `DateTime.UtcNow` trong `Games.LoDe` ⇒ bài "luật thuần" đỏ.
+- 🔴 **Cạm bẫy**: (1) Bảng RTP đầu tiên của thiết kế làm tròn tay lệch 0,1 điểm ở hai dòng — test phân số bắt, đã sửa tài liệu.
+  (2) Đột biến `if (false)` không chứng minh gì: CS0162 + cảnh báo-là-lỗi làm build hỏng — dùng điều kiện luôn sai mà vẫn biên dịch.
+  (3) Số dòng client phải lấy từ `grep -n`/đọc gốc — hai lần đọc có lọc dòng trống/nối tệp đã cho 44 dẫn chứng sai, sửa trước commit.
+  (4) Client tách khoá live và `sessionId` bằng `split("-")` ⇒ mã đài 302 không được có "-".
+- **Tiếp**: bước 2 — migration (`game.lode_draw`, `lode_ticket`, `lode_category`, ký quỹ + tham chiếu sổ cái, công tắc 302/303
+  đóng) + `LoDeDrawStore` trên PostgreSQL thật.
+
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
 - **Việc** (chủ dự án duyệt `THIET-KE-CAN-THIEP-GAME-BAI.md` §11 "theo đề xuất"): hai cần gạt cho 5 game bài trên khung bàn

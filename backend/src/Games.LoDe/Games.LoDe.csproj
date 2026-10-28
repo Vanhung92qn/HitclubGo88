@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lô Đề's rules, the family layer shared by both variants (gid 302 lode, gid 303 lodesieutoc): sheets, bet kinds,
+       admission, settlement, the draw streams' schedule. Pure: no I/O, no clock, no randomness of their own (CLAUDE.md
+       §8) — the random source is injected; the one used for money draws with RandomNumberGenerator. Only Platform.Core:
+       enforced by Platform.Architecture.Tests. Design: docs/THIET-KE-LO-DE.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>
