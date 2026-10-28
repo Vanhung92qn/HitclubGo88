@@ -1,5 +1,6 @@
 using Games.LoDe;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.TaiXiu;
@@ -142,6 +143,66 @@ public sealed class LoDeSieuTocDriverTests(PostgresFixture fixture)
         Assert.Equal(3, (await world.Store.ReadLiveDrawsAsync(LoDeWorld.Nhanh, Ct)).Draws.Count);
     }
 
+    [Fact]
+    public async Task A_draw_of_a_stream_the_game_no_longer_has_is_closed_when_due_settled_and_followed_by_none()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        await using var driver = Driver(world, "host-x", Long);
+        await driver.TurnAsync(Ct);
+        // A two-minute stream an earlier version had, its draw still open with a ticket on it (review of step 3, LOW 2).
+        var retired = await world.OpenAsync(driver.Lease!, LoDeWorld.Plan(754, "120"), Ct);
+        var player = await world.Players.PlayerAsync(10_000, Ct);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, retired.Id, DeDacBiet, 1_000, 1_000, "75"), Ct)).IsSold);
+        await world.MakeDueAsync(retired.Id, TimeSpan.FromSeconds(30), Ct);
+
+        await driver.TurnAsync(Ct);
+
+        Assert.Equal(LoDeDrawStatus.Closed, (await world.Store.ReadDrawAsync(retired.Id, Ct))!.Status);
+        Assert.DoesNotContain((await world.Store.ReadLiveDrawsAsync(LoDeWorld.Nhanh, Ct)).Draws, draw => draw is { Stream: "120", Status: LoDeDrawStatus.Open });
+
+        await world.MakeDueAsync(retired.Id, cancellationToken: Ct);
+        await driver.TurnAsync(Ct);
+
+        Assert.Equal(LoDeDrawStatus.Settled, (await world.Store.ReadDrawAsync(retired.Id, Ct))!.Status);
+        Assert.Equal("20:1 21:1", await world.TransactionsAsync(retired.Id));
+        Assert.Equal(9_000 + 98_000, await world.BalanceAsync(player.Main, Ct));
+    }
+
+    [Fact]
+    public async Task A_settlement_waiting_on_a_lock_holds_up_no_close_of_the_turn()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        await using var driver = Driver(world, "host-x", Long);
+        await driver.TurnAsync(Ct);
+        var settling = await world.OpenAsync(driver.Lease!, LoDeWorld.Plan(754, "60"), Ct);
+        var closing = await world.OpenAsync(driver.Lease!, LoDeWorld.Plan(100, "180"), Ct);
+        var player = await world.Players.PlayerAsync(10_000, Ct);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, settling.Id, DeDacBiet, 1_000, 1_000, "75"), Ct)).IsSold);
+        await world.MakeDueAsync(settling.Id, TimeSpan.FromSeconds(30), Ct);
+        await driver.TurnAsync(Ct);
+        Assert.Equal(LoDeDrawStatus.Closed, (await world.Store.ReadDrawAsync(settling.Id, Ct))!.Status);
+        await world.MakeDueAsync(settling.Id, cancellationToken: Ct);
+        await world.MakeDueAsync(closing.Id, TimeSpan.FromSeconds(30), Ct);
+
+        // The buyer's account held by another transaction: the settlement of draw 754 waits on its lock (review of step 3, LOW 3).
+        await using var connection = await db.Admin.OpenConnectionAsync(Ct);
+        await using var holding = await connection.BeginTransactionAsync(Ct);
+        await using (var hold = new NpgsqlCommand($"SELECT 1 FROM ledger.account WHERE id = {player.Main.Value} FOR UPDATE", connection, holding))
+        {
+            await hold.ExecuteScalarAsync(Ct);
+        }
+
+        var turn = driver.TurnAsync(Ct);
+
+        // The three-minute stream's due draw is closed meanwhile: closes come before settlements.
+        await WaitUntilAsync(async () => (await world.Store.ReadDrawAsync(closing.Id, Ct))!.Status == LoDeDrawStatus.Closed, TimeSpan.FromSeconds(3));
+        Assert.False(turn.IsCompleted, "the settlement was not waiting on the lock: the test proves nothing");
+        await holding.RollbackAsync(Ct);
+        await turn;
+    }
+
     private static LoDeSieuTocDriver Driver(LoDeWorld world, string host, LeaseTiming timing, IGameSwitches? switches = null) =>
         new(
             world.Store,
@@ -154,9 +215,9 @@ public sealed class LoDeSieuTocDriverTests(PostgresFixture fixture)
             timing,
             switches);
 
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan? within = null)
     {
-        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(30);
+        var deadline = DateTimeOffset.UtcNow + (within ?? TimeSpan.FromSeconds(30));
         while (!await condition())
         {
             Assert.True(DateTimeOffset.UtcNow < deadline, "the condition never held");

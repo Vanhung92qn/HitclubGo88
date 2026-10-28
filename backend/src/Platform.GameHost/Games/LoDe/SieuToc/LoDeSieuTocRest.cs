@@ -269,9 +269,12 @@ internal static partial class LoDeSieuTocRest
     /// <summary>
     /// The sale of <paramref name="order"/>, asked under ITS request id until its outcome is known: a COMMIT without an answer,
     /// a database gone, a budget out — none says whether the ticket was sold, so the same order goes again (its key finds what
-    /// an attempt applied) and never under a new id (CLAUDE.md rule 10). Not the client's to cancel: a sale begun is seen to
-    /// its end within <paramref name="budget"/>, the page there or not. Null once the budget is out with the outcome still
-    /// unknown. <paramref name="sell"/> is one sale of the order it is handed — every attempt is handed the same one.
+    /// an attempt applied) and never under a new id (CLAUDE.md rule 10). Once <paramref name="budget"/> is out, ONE last attempt
+    /// is made on its own — bounded by the database door alone — and says what the earlier ones did. Not the client's to
+    /// cancel: a sale begun is seen to its end, the page there or not. Null — "not known", never "not sold" — when that last
+    /// attempt cannot tell either, or when an attempt fails in a way the ledger's contract names no outcome for (any fault but
+    /// the named ones, CLAUDE.md §3.3): answered "try again", the player would buy a second ticket while the first may stand
+    /// (review of step 3, LOW 1). <paramref name="sell"/> is one sale of the order it is handed; every attempt is handed this one.
     /// </summary>
     internal static async Task<LoDeSale?> SellAsync(
         Func<LoDeTicketOrder, CancellationToken, Task<LoDeSale>> sell, LoDeTicketOrder order, TimeSpan budget, TimeProvider time, ILogger logger)
@@ -281,19 +284,27 @@ internal static partial class LoDeSieuTocRest
         using var left = new CancellationTokenSource(budget, time);
         while (true)
         {
+            // The budget's token, while it lasts; the last attempt's own, after (review of step 3, LOW 4: on the spent token it
+            // never reached the database).
+            var last = left.IsCancellationRequested;
             try
             {
-                return await sell(order, left.Token);
+                return await sell(order, last ? CancellationToken.None : left.Token);
             }
             catch (Exception ex) when (ex is LedgerOutcomeUnknownException or LedgerUnavailableException || DatabaseWork.IsTransient(ex))
             {
-                if (left.IsCancellationRequested)
+                if (last)
                 {
                     Log.SaleUnknown(logger, order.RequestId, order.PlayerId, order.DrawId, DatabaseWork.Describe(ex));
                     return null;
                 }
 
                 Log.SaleAskedAgain(logger, order.RequestId, DatabaseWork.Describe(ex));
+            }
+            catch (Exception ex)
+            {
+                Log.SaleFaulted(logger, ex, order.RequestId, order.PlayerId, order.DrawId);
+                return null;
             }
 
             try
@@ -302,7 +313,7 @@ internal static partial class LoDeSieuTocRest
             }
             catch (OperationCanceledException)
             {
-                // The budget ran out in the pause: one last attempt says what the earlier ones did.
+                // The budget ran out in the pause: the last attempt follows.
             }
         }
     }
@@ -780,6 +791,9 @@ internal static partial class LoDeSieuTocRest
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề Nhanh: the sale of request {RequestId} (player {PlayerId}, draw {DrawId}) is still unknown after its budget: {Reason}; the ticket exists in game.lode_ticket with that request id or nothing was sold")]
         public static partial void SaleUnknown(ILogger logger, Guid requestId, long playerId, long drawId, string reason);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề Nhanh: the sale of request {RequestId} (player {PlayerId}, draw {DrawId}) failed in a way that tells nothing of its outcome; answered as not known: the ticket exists in game.lode_ticket with that request id or nothing was sold")]
+        public static partial void SaleFaulted(ILogger logger, Exception exception, Guid requestId, long playerId, long drawId);
     }
 }
 

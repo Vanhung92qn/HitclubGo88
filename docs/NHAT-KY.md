@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề bước 3a: soát đối kháng 1 vòng (đường tiền) — 0 HIGH, 0 MEDIUM, 4 LOW đã sửa
+
+- **Việc**: một agent độc lập soát `bd1871d` (người lái, đặt vé, cách hai thứ đó dùng kho tiền). Đã kiểm và thấy đúng: rào epoch khi hai
+  màu cùng chạy, một bảng giải mỗi lần đóng, không vé nào sau giờ đóng, mở kỳ kế bằng đồng hồ cũ vẫn an toàn (INSERT kiểm lại trên đồng
+  hồ DB), `SellAsync` cùng khoá mọi lần + COMMIT gửi với `CancellationToken.None`, Caddy không gửi lại POST, không lộ bảng giải trước
+  `settles_at`, thứ tự khoá không có vòng.
+- **Sửa** (mỗi cái có test + đột biến ĐỎ):
+  - LOW 1 (đường tiền): sau một lần "không rõ", lỗi lạ ở lần thử sau bị trả 500 "Đã có lỗi xảy ra, vui lòng thử lại sau!" — đọc như "chưa
+    bán" ⇒ người chơi đặt vé thứ hai trong khi vé đầu có thể đã ghi. Giờ mọi lỗi mà hợp đồng sổ cái không gọi tên ⇒ "chưa rõ" (503 + log
+    Error mã yêu cầu), không bao giờ "thử lại".
+  - LOW 4: "lần thử cuối" sau khi hết 10 s đi bằng token đã huỷ nên không tới DB. Giờ đi bằng token riêng (chỉ ngân sách 5 s của cửa DB).
+  - LOW 3: một lần quyết toán chờ khoá (5 s `lock_timeout`) làm trễ bước đóng của các dòng kỳ sau trong cùng nhịp. Giờ mỗi nhịp làm hết
+    đóng/mở trước, quyết toán sau; quyết toán hỏng chờ `SettleBackoff` (5 s) mới thử lại.
+  - LOW 2: kỳ của một dòng kỳ không còn trong cấu hình không bao giờ được đóng/quyết toán (tiền kẹt ký quỹ; lease chào không ai nhận được
+    vì "kỳ mở quá giờ"). Giờ đóng khi tới giờ (không mở kỳ kế), quyết toán như mọi kỳ.
+- **Kiểm**: người lái 6 + bán 14 = 20/20 trên PG thật (test mới: dòng kỳ đã bỏ; quyết toán đang chờ khoá mà kỳ dòng 180 vẫn đóng trong 3 s;
+  lỗi lạ sau "không rõ" ⇒ chưa rõ; lần thử cuối trả lời được); cả namespace `Platform.GameHost.Tests.LoDe` 41/41 một lượt tuần tự.
+  Đột biến, đều ĐỎ rồi khôi phục: M6 quyết toán trước đóng ⇒ test chờ khoá; M7 bỏ dòng kỳ đã bỏ ⇒ test dòng kỳ "120"; M8 ném lại lỗi lạ
+  ⇒ 2 test; M9 lần cuối trên token đã huỷ ⇒ test lần cuối.
+
 ## 2026-10-29 — Lô Đề bước 3a: người lái Lô Đề Nhanh (303), REST `/lodesieutoc/*`, chat, `lodeConfigs`, Caddy
 
 - **Việc**: Lô Đề Nhanh chạy được trong gamehost, đúng hợp đồng §2 — `THIET-KE-LO-DE.md` §5.1, §8, §13 bước 3. Trước đó gộp `main` vào

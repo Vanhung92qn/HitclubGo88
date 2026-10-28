@@ -43,6 +43,9 @@ internal sealed partial class LoDeSieuTocDriver : BackgroundService, IDrainParti
     internal static readonly TimeSpan DisposalWait = RoundDriver.DisposalWait;
     private static readonly TimeSpan Recheck = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan AfterFailure = TimeSpan.FromSeconds(1);
+
+    /// <summary>A settlement that failed is not asked again before this: its next attempt may wait out a lock again.</summary>
+    internal static readonly TimeSpan SettleBackoff = TimeSpan.FromSeconds(5);
     internal static readonly TimeSpan PausedPoll = RoundDriver.PausedPoll;
 
     private readonly LoDeDrawStore _store;
@@ -63,6 +66,9 @@ internal sealed partial class LoDeSieuTocDriver : BackgroundService, IDrainParti
     // Recheck (a draw of that key exists already — voided, say — and no other can open before the schedule moves on).
     // The step loop's alone: the drain steps only after that loop has ended.
     private readonly Dictionary<string, string> _refused = new(StringComparer.Ordinal);
+
+    // When each closed draw whose settlement failed may be asked again (host timestamps). The step loop's alone, as _refused.
+    private readonly Dictionary<long, long> _settleAgainAt = [];
     private LoDeLease? _lease;
     private long _renewedAt;
     private int _fenced;
@@ -395,91 +401,117 @@ internal sealed partial class LoDeSieuTocDriver : BackgroundService, IDrainParti
         return await query(bounded.Token);
     }
 
-    /// <summary>Every stream's due steps, on the database's clock as the read of the draws saw it; how long until the next is due.</summary>
+    /// <summary>
+    /// Every due step, on the database's clock as the read of the draws saw it; how long until the next is due. Every close and
+    /// every opening first — a settlement that waits on a lock holds none of them up — then every settlement due, whatever stream
+    /// its draw is of (review of step 3, LOW 3). A draw of a stream the options no longer have is closed when due and never
+    /// followed, and settled as any: no ticket's money is left in an escrow because its stream was retired (LOW 2).
+    /// </summary>
     private async Task<TimeSpan> StepAsync(LoDeLease lease, CancellationToken stop)
     {
         var live = await _store.ReadLiveDrawsAsync(GameId, stop);
         var wait = _timing.Renew;
         foreach (var stream in _options.Streams)
         {
-            TimeSpan due;
-            try
-            {
-                due = await StepStreamAsync(lease, stream, live, stop);
-            }
-            catch (Exception ex) when (!stop.IsCancellationRequested)
-            {
-                // One stream's failure leaves the others to go on; it is asked again after a pause.
-                if (_failures.TryWrite(out var heldBack))
-                {
-                    Log.StreamFailed(_logger, ex, stream.Id, heldBack);
-                }
+            wait = Min(wait, await GuardedAsync(stream.Key, () => DriveStreamAsync(lease, stream, live, stop), stop));
+        }
 
-                due = AfterFailure;
-            }
+        foreach (var retired in live.Draws.Where(draw => draw.Status == LoDeDrawStatus.Open && _options.Streams.All(stream => stream.Key != draw.Stream)))
+        {
+            wait = Min(wait, await GuardedAsync(retired.Stream, () => CloseRetiredAsync(lease, retired, live.Now, stop), stop));
+        }
 
-            if (due < wait)
-            {
-                wait = due;
-            }
+        // A draw no longer closed is no longer waited for.
+        foreach (var gone in _settleAgainAt.Keys.Where(id => !live.Draws.Any(draw => draw.Id == id && draw.Status == LoDeDrawStatus.Closed)).ToList())
+        {
+            _settleAgainAt.Remove(gone);
+        }
+
+        foreach (var closed in live.Draws.Where(draw => draw.Status == LoDeDrawStatus.Closed))
+        {
+            wait = Min(wait, await SettleAsync(lease, closed, live.Now, stop));
         }
 
         return wait;
     }
 
-    private async Task<TimeSpan> StepStreamAsync(LoDeLease lease, LoDeSieuTocStream stream, LoDeLiveDraws live, CancellationToken stop)
+    /// <summary>One stream's step; a failure leaves the other streams to go on, and is asked again after a pause.</summary>
+    private async Task<TimeSpan> GuardedAsync(string stream, Func<Task<TimeSpan>> step, CancellationToken stop)
+    {
+        try
+        {
+            return await step();
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested)
+        {
+            if (_failures.TryWrite(out var heldBack))
+            {
+                Log.StreamFailed(_logger, ex, stream, heldBack);
+            }
+
+            return AfterFailure;
+        }
+    }
+
+    /// <summary>The stream's open draw closed and drawn when due, and its next opened in the same turn — or its first, when it has none.</summary>
+    private async Task<TimeSpan> DriveStreamAsync(LoDeLease lease, LoDeSieuTocStream stream, LoDeLiveDraws live, CancellationToken stop)
     {
         var now = live.Now;
-        var wait = TimeSpan.MaxValue;
-        LoDeDrawRecord? open = null;
-        foreach (var draw in live.Draws)
-        {
-            if (draw.Stream != stream.Key)
-            {
-                continue;
-            }
-
-            if (draw.Status == LoDeDrawStatus.Open)
-            {
-                open = draw;
-            }
-            else if (now < draw.SettlesAt)
-            {
-                wait = Min(wait, draw.SettlesAt - now);
-            }
-            else
-            {
-                wait = Min(wait, await SettleAsync(lease, stream, draw, stop));
-            }
-        }
-
-        if (open is not null)
+        if (live.Draws.FirstOrDefault(draw => draw.Stream == stream.Key && draw.Status == LoDeDrawStatus.Open) is { } open)
         {
             if (now < open.ClosesAt)
             {
-                return Min(wait, open.ClosesAt - now);
+                return open.ClosesAt - now;
             }
 
             if (!await _store.CloseAsync(lease, open.Id, _chooser, stop))
             {
-                return Min(wait, Recheck);
+                return Recheck;
             }
 
-            Log.Closed(_logger, stream.Id, open.DrawKey);
+            Log.Closed(_logger, stream.Key, open.DrawKey);
         }
 
         // The stream has no open draw — or just closed its last: the one the schedule has open now, in this same turn.
-        return Min(wait, await OpenAsync(lease, stream, now, stop));
+        return await OpenAsync(lease, stream, now, stop);
+    }
+
+    /// <summary>An open draw of a stream the options no longer have: closed and drawn when due, as any, and followed by none.</summary>
+    private async Task<TimeSpan> CloseRetiredAsync(LoDeLease lease, LoDeDrawRecord draw, DateTimeOffset now, CancellationToken stop)
+    {
+        if (now < draw.ClosesAt)
+        {
+            return draw.ClosesAt - now;
+        }
+
+        if (!await _store.CloseAsync(lease, draw.Id, _chooser, stop))
+        {
+            return Recheck;
+        }
+
+        Log.ClosedRetired(_logger, draw.Stream, draw.DrawKey);
+        return TimeSpan.MaxValue;
     }
 
     /// <summary>
-    /// Settles a closed draw whose reveal window is over — held to the database's clock by the statement: a turn ahead of it is
-    /// told "not yet" and comes back. A settlement that fails (the escrow refused it, CLAUDE.md rule 16; a database gone) holds
-    /// nothing else of the stream up: its open draw is still closed and its next one opened, and it is asked again after a
-    /// pause, said each time the throttle lets a line through.
+    /// Settles a closed draw once its reveal window is over — held to the database's clock by the statement: a turn ahead of it
+    /// is told "not yet" and comes back. A settlement that fails (the escrow refused it, CLAUDE.md rule 16; a lock not had; a
+    /// database gone) is not asked again before <see cref="SettleBackoff"/> — each attempt may wait out a lock — and is said
+    /// each time the throttle lets a line through; it holds up nothing else of the turn, which has made its closes already.
     /// </summary>
-    private async Task<TimeSpan> SettleAsync(LoDeLease lease, LoDeSieuTocStream stream, LoDeDrawRecord draw, CancellationToken stop)
+    private async Task<TimeSpan> SettleAsync(LoDeLease lease, LoDeDrawRecord draw, DateTimeOffset now, CancellationToken stop)
     {
+        if (now < draw.SettlesAt)
+        {
+            return draw.SettlesAt - now;
+        }
+
+        var at = _time.GetTimestamp();
+        if (_settleAgainAt.TryGetValue(draw.Id, out var again) && at < again)
+        {
+            return _time.GetElapsedTime(at, again);
+        }
+
         try
         {
             if (!await _store.SettleAsync(lease, draw.Id, stop))
@@ -487,17 +519,19 @@ internal sealed partial class LoDeSieuTocDriver : BackgroundService, IDrainParti
                 return Recheck;
             }
 
-            Log.Settled(_logger, stream.Id, draw.DrawKey);
+            _settleAgainAt.Remove(draw.Id);
+            Log.Settled(_logger, draw.Stream, draw.DrawKey);
             return TimeSpan.MaxValue;
         }
         catch (Exception ex) when (!stop.IsCancellationRequested)
         {
+            _settleAgainAt[draw.Id] = _time.GetTimestamp() + (long)(SettleBackoff.TotalSeconds * _time.TimestampFrequency);
             if (_failures.TryWrite(out var heldBack))
             {
-                Log.SettlementFailed(_logger, ex, stream.Id, draw.DrawKey, heldBack);
+                Log.SettlementFailed(_logger, ex, draw.Stream, draw.DrawKey, SettleBackoff, heldBack);
             }
 
-            return AfterFailure;
+            return SettleBackoff;
         }
     }
 
@@ -533,10 +567,10 @@ internal sealed partial class LoDeSieuTocDriver : BackgroundService, IDrainParti
         _refused.Remove(stream.Key);
         if (Interlocked.Exchange(ref _paused, 0) == 1)
         {
-            Log.GoesOn(_logger, stream.Id, opened.DrawKey);
+            Log.GoesOn(_logger, stream.Key, opened.DrawKey);
         }
 
-        Log.Opened(_logger, stream.Id, opened.DrawKey, opened.Id);
+        Log.Opened(_logger, stream.Key, opened.DrawKey, opened.Id);
         return TimeSpan.Zero;
     }
 
@@ -591,13 +625,16 @@ internal sealed partial class LoDeSieuTocDriver : BackgroundService, IDrainParti
         public static partial void NoSuccessor(ILogger logger, long epoch, TimeSpan wait);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Lô Đề Nhanh: stream {Stream} opened draw {DrawKey} (id {DrawId})")]
-        public static partial void Opened(ILogger logger, int stream, string drawKey, long drawId);
+        public static partial void Opened(ILogger logger, string stream, string drawKey, long drawId);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Lô Đề Nhanh: stream {Stream} closed draw {DrawKey}")]
-        public static partial void Closed(ILogger logger, int stream, string drawKey);
+        public static partial void Closed(ILogger logger, string stream, string drawKey);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Lô Đề Nhanh: draw {DrawKey} of stream {Stream}, which the game no longer has, closed; no draw follows it")]
+        public static partial void ClosedRetired(ILogger logger, string stream, string drawKey);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Lô Đề Nhanh: stream {Stream} settled draw {DrawKey}")]
-        public static partial void Settled(ILogger logger, int stream, string drawKey);
+        public static partial void Settled(ILogger logger, string stream, string drawKey);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Lô Đề Nhanh: paused — the game's switch was closed by {By} at {At:o} ({Note}); no draw is opened until it is opened again, and this host asks every {Poll}")]
         public static partial void Paused(ILogger logger, string by, DateTimeOffset at, string note, TimeSpan poll);
@@ -606,13 +643,13 @@ internal sealed partial class LoDeSieuTocDriver : BackgroundService, IDrainParti
         public static partial void NoSwitch(ILogger logger, short gameId);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Lô Đề Nhanh: the game's switch is open again; stream {Stream} goes on with draw {DrawKey}")]
-        public static partial void GoesOn(ILogger logger, int stream, string drawKey);
+        public static partial void GoesOn(ILogger logger, string stream, string drawKey);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề Nhanh: stream {Stream} could not settle draw {DrawKey}; it is asked again in a second, under the same key, and its stream goes on; {HeldBack} more since the last line")]
-        public static partial void SettlementFailed(ILogger logger, Exception exception, int stream, string drawKey, long heldBack);
+        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề Nhanh: stream {Stream} could not settle draw {DrawKey}; it is asked again in {Backoff}, under the same key, and the game goes on; {HeldBack} more since the last line")]
+        public static partial void SettlementFailed(ILogger logger, Exception exception, string stream, string drawKey, TimeSpan backoff, long heldBack);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề Nhanh: stream {Stream}'s step failed; the other streams go on, and it is asked again in a second; {HeldBack} more since the last line")]
-        public static partial void StreamFailed(ILogger logger, Exception exception, int stream, long heldBack);
+        public static partial void StreamFailed(ILogger logger, Exception exception, string stream, long heldBack);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Lô Đề Nhanh: the driver's turn could not reach the database: {Reason}; {HeldBack} more since the last line")]
         public static partial void Unavailable(ILogger logger, string reason, long heldBack);

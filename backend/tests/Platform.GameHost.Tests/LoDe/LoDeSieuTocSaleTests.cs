@@ -90,10 +90,41 @@ public sealed class LoDeSieuTocSaleTests
     }
 
     [Fact]
-    public async Task A_fault_that_is_no_unknown_outcome_is_not_asked_again()
+    public async Task Once_the_budget_is_out_one_last_attempt_is_made_on_its_own_and_its_answer_stands()
     {
+        // The database is back just after the budget: the last attempt — not on the spent token — finds the ticket sold.
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        var tokens = new List<CancellationToken>();
+        var selling = LoDeSieuTocRest.SellAsync(
+            (_, token) =>
+            {
+                tokens.Add(token);
+                return token.IsCancellationRequested || token.CanBeCanceled
+                    ? throw new LedgerUnavailableException(IdempotencyKey.From("ld:bet:x"), new TimeoutException())
+                    : Task.FromResult(LoDeSale.Sold(9, 27_000, null));
+            },
+            Order,
+            TimeSpan.FromSeconds(1),
+            time,
+            NullLogger.Instance);
+
+        while (!selling.IsCompleted)
+        {
+            time.Advance(TimeSpan.FromMilliseconds(250));
+            await Task.Delay(10, Ct);
+        }
+
+        Assert.True((await selling) is { IsSold: true, TicketId: 9 });
+        Assert.False(tokens[^1].CanBeCanceled);
+        Assert.Single(tokens, token => !token.CanBeCanceled);
+    }
+
+    [Fact]
+    public async Task A_fault_the_ledger_names_no_outcome_for_is_not_asked_again_and_is_answered_not_known()
+    {
+        // Answered "try again", a player whose ticket may stand would buy a second one: it is "not known", never "not sold".
         var attempts = 0;
-        await Assert.ThrowsAsync<IdempotencyConflictException>(() => LoDeSieuTocRest.SellAsync(
+        var sale = await LoDeSieuTocRest.SellAsync(
             (_, _) =>
             {
                 attempts++;
@@ -102,9 +133,34 @@ public sealed class LoDeSieuTocSaleTests
             Order,
             TimeSpan.FromSeconds(10),
             TimeProvider.System,
-            NullLogger.Instance));
+            NullLogger.Instance);
 
+        Assert.Null(sale);
         Assert.Equal(1, attempts);
+    }
+
+    [Fact]
+    public async Task After_an_outcome_not_known_a_fault_of_another_kind_is_answered_not_known_never_not_sold()
+    {
+        // Attempt 1's COMMIT went unanswered (it may have applied); attempt 2 meets a fault that says nothing (review of step 3, LOW 1).
+        var attempts = 0;
+        var sale = await LoDeSieuTocRest.SellAsync(
+            (_, _) =>
+            {
+                if (++attempts == 1)
+                {
+                    throw new LedgerOutcomeUnknownException(IdempotencyKey.From("ld:bet:x"), new TimeoutException());
+                }
+
+                throw new ObjectDisposedException("NpgsqlDataSource");
+            },
+            Order,
+            TimeSpan.FromSeconds(10),
+            TimeProvider.System,
+            NullLogger.Instance);
+
+        Assert.Null(sale);
+        Assert.Equal(2, attempts);
     }
 
     [Theory]
