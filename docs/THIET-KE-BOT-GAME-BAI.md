@@ -401,6 +401,8 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 - **Bot Mậu Binh cả ba mức (§5.3, 2026-10-28):** Cao thủ (kỳ vọng tiền bằng quyết toán thật) làm luôn vì rẻ và rõ lợi.
 - **Bot Liêng mức Mốc (§5.4, 2026-10-28):** thêm vào hạ tầng bot: ghế đặt bàn (315) theo id rồi vào; `ICardBotGame.NewPlayer`
   nhận số chip mua; director tính tiền theo mức mua chip với game ngăn chip (`HoldFor` của Liêng không dùng được).
+- **Bước 2 XONG + kiểm sống (2026-10-29, prod `6ee5257`):** trần lỗ ngày + gỡ lỗ (§12.5), VIP về hạng 0. Ván #1219–#1222 gỡ
+  bằng `recover:light` (trần thử 1.000), bot ra gỡ khi net ngày ≥ 0; `verify.sh` PASS. Chi tiết: `docs/NHAT-KY.md`.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

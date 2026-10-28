@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Bot game bài bước 2: trần lỗ ngày + gỡ lỗ (Nhẹ / Mạnh), VIP về hạng 0 — XONG, kiểm sống (prod `6ee5257`)
+
+- **Việc**: bước 2 của `THIET-KE-BOT-GAME-BAI.md` (§12; chủ dự án chốt 2026-10-28: trần ~500K/ngày là NGƯỠNG kích hoạt gỡ, mặc
+  định Nhẹ, gỡ tới hoà). Bot có net ngày (các ván bài đã quyết toán từ 00:00 VN) ≤ −trần của game đang chia thì từ ván sau được
+  chia bài tốt hơn tới khi net ngày ≥ ngưỡng ra. **Nhẹ**: ứng viên đầu tiên mà bài bot mạnh hơn mọi ghế không gỡ (vẫn phải
+  đánh). **Mạnh**: mạnh nhất trong 200 bộ cho bot lỗ sâu nhất. Ưu tiên: set bài tay > gỡ lỗ > bias > RNG. Chỉ ở bàn có người
+  (mặc định); mọi ghế đều đang gỡ thì không. Kèm: hạng VIP về 0 (TEST > BOT > USER, chủ dự án 2026-10-28).
+- **Tệp chính**: `Tables/BotRecovery.cs` (vào/ra theo thứ tự ván), `Tables/DealLevers.cs` (mỗi lần đọc 2 s: quy tắc từ
+  `CardBotDirector.Settings()`, net từ `ICardDealLevers.NetsSinceAsync` — không giữ gì trong RAM), `Tables/TableDealer.cs`
+  (`DealLever.Recovery` = 3, `RecoveryMode`, `DealRecovery`), `CardDealLevers.cs` (câu đọc net giới hạn ở ván của ngày qua
+  `ix_card_round_ended` + `ix_card_round_seat_player`), V096 `20261029020000_CardBotRecovery` (CHECK nhật ký: cần gạt 3 ⟺ mục
+  tiêu `recover:light|strong`); admin `CardBots.tsx` (bảng "Trần lỗ ngày và gỡ lỗ"; bỏ nhãn cũ "bot chưa chơi game này" ở 4
+  game), `CardDeal.tsx` (tên mục tiêu gỡ). Chỗ khác thiết kế: §12.5.
+- **Kiểm**: `BotRecoveryTests` 6 + `DealLeversTests` (+9) + `TableDealerTests` (+3) = 44 xanh; `CardDealLeversTests` (CHECK nhật
+  ký trên PG thật), `CardRecoveryNetsTests` (net trên ván giữ + quyết toán thật: chỉ ván đã quyết toán, đúng thứ tự),
+  `LiveMigrationTests` 11; bot game bài 42, host bàn 57. **Đột biến** (đỏ rồi khôi phục): gỡ mãi không ra ⇒ 2 bài đỏ · đọc net
+  lỗi mà giữ trạng thái gỡ cũ ⇒ 1 · cộng dồn net trong RAM qua các lần đọc ⇒ 1.
+- **Kiểm sống** (deploy `6ee5257`, migrator chạy V096, game-probe PASS 12): lúc đó 01:10 VN, chưa ván bài nào trong ngày ⇒ tạm hạ
+  trần Tiến Lên còn 1.000 (psql `worker:cockpit`), buồng lái vào bàn 1K 4 ghế (bàn 33). Ván #1218 hai bot −2.000 ⇒ #1219–#1222
+  chia bằng cần gạt 3 `recover:light`, `reached` cả 4, sức bài bot đang gỡ cao hơn mọi ghế khác. `tranvanthang2003` thắng ở #1219
+  (net ngày +19.560) ⇒ từ #1220 không còn được ưu tiên (sức bài thấp nhất bàn); `tudovanan650` thắng #1221 nhưng còn −5.220 ⇒
+  vẫn gỡ (trễ vào/ra đúng). `verify.sh 1 7` PASS; log gamehost 0 lỗi, 4 dòng `dealt by … (recover:light)`. Trần trả về 500.000.
+- 🔴 **Cạm bẫy**: (1) test DI của host (`TableHostTests`) dựng `AddCardTables` không có `BusinessCalendar` ⇒ `DealLevers` lấy bằng
+  `GetService` (thiếu thì không gỡ). (2) PG test dùng chung với phiên khác: `CREATE DATABASE … TEMPLATE` vượt 30 s ⇒ thêm
+  `Command Timeout=600` vào chuỗi kết nối test (chỉ biến môi trường). (3) Chế độ Nhẹ không chắc thắng ở Tiến Lên: bot đang gỡ
+  thua #1219, #1220 dù bài đẹp nhất bàn — đúng ý "gỡ từ từ"; muốn nhanh thì chọn Mạnh.
+
 ## 2026-10-29 — V140: sáu hàm SECURITY DEFINER của trang admin có chủ NOLOGIN riêng (hết vi phạm `CLAUDE.md` §3.3)
 
 - **Việc**: phiên bot báo, đã tra `pg_proc` trên prod: sáu hàm định nghĩa ở V037–V092 thuộc `platform_owner` (SUPERUSER), vì vai
