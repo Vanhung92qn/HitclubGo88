@@ -13,13 +13,20 @@ const GAMES: Record<number, string> = {
   8: 'Phỏm',
 }
 
-// The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): the others come one by one.
-const PLAYING = new Set([1])
+// The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): all five card games since 2026-10-28.
+const PLAYING = new Set([1, 2, 4, 5, 8])
 
 const SKILLS: ReadonlyArray<{ value: number; label: string }> = [
   { value: 3, label: 'Cao thủ' },
   { value: 2, label: 'Mốc' },
   { value: 1, label: 'Mới tập' },
+]
+
+// recoveryMode (V094; docs/THIET-KE-BOT-GAME-BAI.md §12): 1 light (the bias) · 2 strong (the strongest of many deals) · 0 off.
+const RECOVERY: ReadonlyArray<{ value: number; label: string }> = [
+  { value: 1, label: 'Nhẹ: bài đẹp nhất bàn' },
+  { value: 2, label: 'Mạnh: bài mạnh nhất' },
+  { value: 0, label: 'Tắt' },
 ]
 
 const REFRESH_MS = 5000
@@ -92,7 +99,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
     } else if (r.error === 'forbidden') {
       setError('Cần quyền Super Admin.')
     } else if (r.error === 'out_of_bounds') {
-      setError('Có giá trị ngoài giới hạn (vd. nghĩ ít nhất 0,2 giây; số bot 0–8; khoảng "từ" không lớn hơn "đến").')
+      setError('Có giá trị ngoài giới hạn (vd. nghĩ ít nhất 0,2 giây; số bot 0–8; khoảng "từ" không lớn hơn "đến"; "gỡ tới" phải trên −trần lỗ).')
     } else {
       setError('Không lưu được.')
     }
@@ -211,10 +218,70 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
       </div>
       <p className="page-sub" style={{ marginTop: '.75rem' }}>
         Bot chỉ vào bàn có người không phải bot đang chờ; "Bot mỗi bàn" là số tối đa (8 = lấp đầy). Bot nghĩ trong khoảng đã đặt,
-        không bao giờ quá thanh lượt của game. "Cao thủ" hiện đánh như "Mốc" cho tới khi não cao thủ của từng game xong.
+        không bao giờ quá thanh lượt của game. "Cao thủ": Mậu Binh đã có não riêng; các game khác hiện đánh như "Mốc" cho tới
+        khi não cao thủ của game đó xong.
         "Hiện ở danh sách bàn": số người ô chọn bàn hiện thêm lúc đông nhất — chỉ là con số, không bàn nào mở, không bot nào chơi
         khi chưa có người; ít hơn ở mức cược cao và lúc vắng (rạng sáng); chỉ hiện ở game đang bật bot.
       </p>
+
+      <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Trần lỗ ngày và gỡ lỗ</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        Một bot lỗ trong ngày (giờ Việt Nam, tính từ sổ: các ván đã quyết toán) chạm trần thì từ ván sau nó được chia bài tốt
+        hơn, tới khi net ngày của nó lên lại ngưỡng "gỡ tới". Nhẹ: bài của nó đẹp nhất bàn nhưng vẫn phải đánh để thắng — gỡ từ
+        từ. Mạnh: bài mạnh nhất trong 200 bộ chia — gỡ nhanh. Set bài tay ở trang Can thiệp game bài luôn được ưu tiên; mỗi ván gỡ
+        hiện ở bảng "Ván đã can thiệp" của trang đó. Trần 0 = không bao giờ gỡ.
+      </p>
+      <div className="table-wrap reveal d1">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Game</th>
+              <th>Trần lỗ ngày (xu)</th>
+              <th>Chế độ gỡ</th>
+              <th>Gỡ tới: net ngày ≥ (xu)</th>
+              <th>Chỉ ở bàn có người</th>
+              <th style={{ textAlign: 'right' }}>Lưu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(page?.settings ?? []).map((saved) => {
+              const s = draft[saved.gameId] ?? saved
+              return (
+                <tr key={s.gameId}>
+                  <td>
+                    <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
+                    <div className="id">đang lưu: trần {money(saved.lossCap)} · {RECOVERY.find((k) => k.value === saved.recoveryMode)?.label ?? saved.recoveryMode}</div>
+                  </td>
+                  <td>
+                    <input className="input" style={{ maxWidth: '9rem' }} type="number" min={0} step={50000} value={s.lossCap} disabled={busy}
+                      onChange={(e) => edit(s.gameId, { lossCap: Math.round(Number(e.target.value)) })} />
+                  </td>
+                  <td>
+                    <select className="input" value={s.recoveryMode} disabled={busy} onChange={(e) => edit(s.gameId, { recoveryMode: Number(e.target.value) })}>
+                      {RECOVERY.map((k) => (
+                        <option key={k.value} value={k.value}>{k.label}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <input className="input" style={{ maxWidth: '9rem' }} type="number" step={50000} value={s.recoveryExit} disabled={busy}
+                      title="0 = gỡ tới hoà; −100000 = gỡ tới còn lỗ 100.000"
+                      onChange={(e) => edit(s.gameId, { recoveryExit: Math.round(Number(e.target.value)) })} />
+                  </td>
+                  <td>
+                    <input type="checkbox" checked={s.recoverWithPeopleOnly} disabled={busy}
+                      title="Bàn toàn bot thì gỡ là lấy của bot khác — vô ích"
+                      onChange={(e) => edit(s.gameId, { recoverWithPeopleOnly: e.target.checked })} />
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </>
   )
 }

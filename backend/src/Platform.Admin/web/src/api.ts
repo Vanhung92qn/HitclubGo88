@@ -396,8 +396,9 @@ export async function getXocDiaTable(id: number, room: number): Promise<Result<X
 // Card-game intervention (P8 LAB, docs/THIET-KE-CAN-THIEP-GAME-BAI.md): a per-game bias dial — the % of deals steered by
 // the seats' labels, TEST > BOT > VIP > everybody else — and a one-round set hand for a player (kind 'strongest',
 // 'weakest' or 'named:<hand>'). The game host applies both only while sign-up is closed (labClosed).
-// setHands[].status: 1 pending · 2 applied · 3 cancelled. steered[].lever: 1 bias · 2 set hand. steered[].roundStatus:
-// 1 playing · 2 settled · 3 voided · 4 quarantined. seats[].rank: 3 TEST · 2 BOT · 1 VIP · 0 others; net once settled.
+// setHands[].status: 1 pending · 2 applied · 3 cancelled. steered[].lever: 1 bias · 2 set hand · 3 a bot's recovery
+// (goal recover:light / recover:strong). steered[].roundStatus: 1 playing · 2 settled · 3 voided · 4 quarantined.
+// seats[].rank: 3 TEST · 2 BOT · 0 others (1 VIP in rounds before 2026-10-29); net once settled.
 export interface CardDealPage {
   labClosed: boolean
   bias: Array<{ gameId: number; percent: number; updatedBy: string | null; updatedAt: string | null }>

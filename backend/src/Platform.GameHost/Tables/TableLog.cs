@@ -119,6 +119,9 @@ internal static partial class TableLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "The admin's levers over the card deals could not be read ({Failures} time(s) in a row): {Fault}. No deal is steered until they are.")]
     public static partial void LeversNotRead(ILogger logger, int failures, string fault);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The seated bots' nets for the business day could not be read ({Failures} time(s) in a row): {Fault}. No bot recovers until they are; the other levers stand.")]
+    public static partial void RecoveryNotRead(ILogger logger, int failures, string fault);
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Steered round {RoundId} could not be written down after {Attempts} attempt(s): {Fault}. Its journal line is lost; a set hand it applied stays pending in the database and is spent in this host's memory only.")]
     public static partial void SteeredNotWritten(ILogger logger, long roundId, int attempts, string fault);
 }
