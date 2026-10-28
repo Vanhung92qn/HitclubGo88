@@ -146,7 +146,7 @@ xoá bằng **`docker rm -f -v`**. Image `postgres` khai báo `VOLUME`; xoá thi
 - `rollout.sh`: build image **còn thiếu** (mỗi nhãn một lần; staging và production dùng chung kho image trên VPS) →
   `compose up --no-build --wait postgres` → **`migrator` chạy MỘT MÌNH, tới khi xong** (`up -d --no-build --no-deps
   migrator`; log của nó được in ra với tiền tố `migrator: `; mã thoát lấy bằng `docker wait`) — hỏng thì **dừng ngay ở
-  đó, chưa đụng tới thứ gì đang phục vụ** → `compose up --no-build --no-deps --wait api worker caddy` (Compose chỉ tạo lại
+  đó, chưa đụng tới thứ gì đang phục vụ** → `compose up --no-build --no-deps --wait api worker admin caddy` (Compose chỉ tạo lại
   dịch vụ đổi nhãn/cấu hình; **không bao giờ** `--remove-orphans`) → `caddy reload` (không đổi gì thì không làm gì) →
   `gamehost.sh deploy` → `verify-revision.sh` → **`game-probe.sh`** (game có CHẠY không — mục ngay dưới).
   **Vì sao đúng thứ tự đó** (soát P5.6 vòng 3, M3-1; sửa 2026-10-10). Trước đó cả năm dịch vụ đi trong MỘT lệnh `up`.
@@ -163,7 +163,7 @@ xoá bằng **`docker rm -f -v`**. Image `postgres` khai báo `VOLUME`; xoá thi
   máy viết code**; bài `tools/vps.sh migrator-drill` trên staging cho thấy tận mắt. Phần về thứ tự lệnh của `rollout.sh`
   có test (`tools/test_rollout.py`).
   Ba điều phải giữ khi sửa script này: (1) `migrator` không bao giờ đứng chung một lệnh `up` với dịch vụ đang phục vụ;
-  (2) lệnh `up` của `api worker caddy` phải có `--no-deps` — thiếu nó, Compose chạy lại `migrator` lúc `api`/`worker` cũ
+  (2) lệnh `up` của `api worker admin caddy` phải có `--no-deps` — thiếu nó, Compose chạy lại `migrator` lúc `api`/`worker` cũ
   đã bị dừng, và `migrator` hỏng lúc đó lại bỏ chúng ở `Created` (`depends_on` trong `compose.yml` vẫn để nguyên, cho
   những lệnh `up` không phải của script); (3) `migrator` chạy bằng `up`, không bằng `run --rm`: container
   `…-migrator-1` (đã thoát, đúng nhãn) phải còn lại — `stage.sh` ghi image của nó vào bản ghi PASS (đủ sáu image), và

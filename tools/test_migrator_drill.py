@@ -138,9 +138,9 @@ class MigratorDrillTests(unittest.TestCase):
         for image in ("platform/api:" + PROBE_API, "platform/worker:" + PROBE_WORKER):
             self.assertLess(migrators[1], self.place("image rm " + image)[0])
         self.assertIn("rollout: the migrator did not complete (exit 134)", (self.out() / "rollout.log").read_text(encoding="utf-8"))
-        # Nothing that serves was asked for by the failed rollout: the one `up` of api, worker and Caddy is the way back's.
-        self.assertEqual(1, len(self.place("up -d --no-build --no-deps --wait api worker caddy")))
-        self.assertGreater(self.place("up -d --no-build --no-deps --wait api worker caddy")[0], migrators[1])
+        # Nothing that serves was asked for by the failed rollout: the one `up` of api, worker, admin and Caddy is the way back's.
+        self.assertEqual(1, len(self.place("up -d --no-build --no-deps --wait api worker admin caddy")))
+        self.assertGreater(self.place("up -d --no-build --no-deps --wait api worker admin caddy")[0], migrators[1])
         # It looked, before, during and after.
         looks = [line.split() for line in (self.out() / "samples.txt").read_text(encoding="utf-8").splitlines()]
         self.assertGreaterEqual(len(looks), 5)
@@ -151,8 +151,8 @@ class MigratorDrillTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("PASS migrator-drill --old-order", result.stdout)
         self.assertEqual([SAID, STAYED, ANSWERED], [line[5:].split(":")[0].split(",")[0] for line in self.failed()], "\n".join(self.verdict()))
-        # The rollout played was the one of before: the five in one `up`, and nothing asked of the migrator itself.
-        self.assertEqual(1, len(self.place("up -d --no-build --wait postgres migrator api worker caddy")))
+        # The rollout played was the one of before: the six in one `up`, and nothing asked of the migrator itself.
+        self.assertEqual(1, len(self.place("up -d --no-build --wait postgres migrator api worker admin caddy")))
         self.assertEqual(1, len(self.place("wait %s-migrator-1" % PROJECT)))
         self.assertStagingAsItWas()
 
@@ -234,7 +234,7 @@ class MigratorDrillTests(unittest.TestCase):
         before = subprocess.run(argv("sed", program, (REPO / "deploy" / "scripts" / "rollout.sh").as_posix()), capture_output=True, text=True,
                                 encoding="utf-8").stdout.splitlines()
         code = [line for line in before if line and not line.startswith("#")]
-        self.assertEqual(['"${compose[@]}" up -d --no-build --wait postgres migrator api worker caddy'], [line for line in code if " up " in line])
+        self.assertEqual(['"${compose[@]}" up -d --no-build --wait postgres migrator api worker admin caddy'], [line for line in code if " up " in line])
         self.assertEqual([], [line for line in code if "docker wait" in line or "docker logs" in line or "migrator did not complete" in line])
         self.assertIn('bash deploy/scripts/gamehost.sh deploy "$project" "$state" "$GAMEHOST_TAG" -- "${compose[@]}"', code)
         self.assertEqual(0, subprocess.run(argv("bash", "-n"), input="\n".join(before) + "\n", capture_output=True, text=True, encoding="utf-8").returncode)
