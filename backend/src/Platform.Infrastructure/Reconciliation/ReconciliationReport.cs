@@ -264,6 +264,24 @@ public enum ReconciliationCheck
     /// ledger transaction.
     /// </summary>
     CardSittingMovesItsPlayersOwnChips,
+
+    /// <summary>A Rồng Hổ round settled or refunded has emptied its escrow (docs/THIET-KE-RONG-HO.md §9).</summary>
+    RongHoEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Rồng Hổ round's escrow, its bets and its positions hold the same stakes.</summary>
+    RongHoLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Rồng Hổ position is the sum of its player's bets in the round, and no bet is without its position.</summary>
+    RongHoPositionsEqualTheirBets,
+
+    /// <summary>
+    /// A settled Rồng Hổ round credited each player the return it stored (a tie's refunds included), a refunded one each
+    /// player's stake, and a live one neither stored nor paid anything.
+    /// </summary>
+    RongHoRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Rồng Hổ round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    RongHoGameKeepsItsSchedule,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -283,6 +301,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.SicboGameKeepsItsSchedule
         or ReconciliationCheck.BauCuaGameKeepsItsSchedule
         or ReconciliationCheck.XocDiaGameKeepsItsSchedule
+        or ReconciliationCheck.RongHoGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

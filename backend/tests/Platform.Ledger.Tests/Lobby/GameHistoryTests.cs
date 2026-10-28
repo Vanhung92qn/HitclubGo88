@@ -8,6 +8,7 @@ using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Correctness;
+using Platform.Ledger.Tests.RongHo;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Sicbo;
 using Platform.Ledger.Tests.Tables;
@@ -151,6 +152,29 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
         Assert.Equal(115_000, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(
             [(service, $"#BC{round.Gn} - Đặt Nai(10,000), Bầu(5,000), Kết quả : Nai,Nai,Cua, Thắng 15,000", 15_000L, 115_000L)],
+            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
+    }
+
+    /// <summary>The Dragon's black king against the Tiger's nine of hearts: Rồng and Rồng Đen win, Hổ is lost.</summary>
+    [Fact]
+    public async Task A_rong_ho_round_is_one_line_with_its_gates_and_the_gates_it_won()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var history = new GameHistory(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, RongHoWorld.Deal("ks", "9h"), Ct);
+        await world.BetAsync(
+            round.Id,
+            Ct,
+            RongHoWorld.Request(player, 1, (Games.RongHo.Gate.Tiger, 5_000), (Games.RongHo.Gate.Dragon, 10_000), (Games.RongHo.Gate.DragonBlack, 2_000)));
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        // 10,000 x 2 + 2,000 x 4 = 28,000 back on 17,000.
+        Assert.Equal(111_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(
+            [("Rồng Hổ", $"#RH{round.Gn} - Đặt Rồng(10,000), Hổ(5,000), Rồng Đen(2,000), Kết quả : Rồng, Rồng Đen, Thắng 11,000", 11_000L, 111_000L)],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 

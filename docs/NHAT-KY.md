@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Rồng Hổ bước 4: bộ lưu ván + quyết toán, lịch sử, đối soát, nén, lịch sử sảnh
+
+- **Việc:** `Platform.Infrastructure/Games/RongHo/` — `RongHoRoundStore` (khuôn `BauCuaRoundStore`: lease + rào epoch, mở ván kèm hai lá + 5
+  viên ngọc, khoá 1→2, đóng băng/huỷ-hoàn, quyết toán MỘT giao dịch nhiều bút toán qua `PostWithinLockedAsync`, lô cược cộng thêm với khoá
+  chống trùng `rh:bet:{ván}:{lô}` + phát hiện gửi lại theo (ván, người, idx), khoá `rh:settle`/`rh:void`), **auto-lose ở bước khoá** qua
+  bảng dùng chung `game.result_control` (chỉ khi đăng ký đóng, chỉ khi có cược; `AutoLose.Worst` → `Shoe.DealOf` lớp kết cục); bỏ nhánh hũ
+  và set kết quả (giai đoạn 2). `RongHoHistoryStore` (kết quả đã lật cho soi cầu, lịch sử 1954 tính lại bằng `RoundRules.Settle` và đối
+  chiếu số đã ghi, vinh danh ngày, người cược lớn, tên đám đông). `LedgerReconciler.RongHo.cs` (5 kiểm như Bầu Cua, nối CUỐI enum).
+  `SlotGems` (luật thuần: 5 viên 1..5, không bao giờ 5 viên cùng màu khi không nổ hũ). Lịch sử chơi ở sảnh (`HistoryRounds`,
+  `GameHistory.RoundRef`): "Rồng Hổ", mã `RH`, kết quả = các cửa thắng như popup của game (VC:707-711).
+- **Test (PostgreSQL thật):** `RongHoRoundStoreTests` (15: ván Rồng thắng tính tay tới từng đồng, Hòa hoàn + 10×, quyết toán một lần,
+  đúng giờ, gửi lại một lần, cược sau giờ khoá, 20 lô song song, huỷ-hoàn, phanh ký quỹ hai kiểu, auto-lose 100 % / 0 %, lịch sử không lộ
+  bài trước giờ lật), `RongHoReconciliationTests` (7), `RongHoCompactionTests` (1), `GameHistoryTests` +1. `Compaction` + `Reconciliation`
+  + `RongHo` 184/184; luật thuần 102/102; solution build sạch.
+- **Đột biến mã tiền** (10, cuối cùng 10/10 đỏ): dấu phần nhà cái · quyết toán đảo lá · bỏ kiểm ký quỹ · khoá cược thiếu khoá lô · không
+  nhận ra gửi lại · nhận cược sau giờ khoá · auto-lose không bao giờ đánh · ghi lá ép bị đảo · đối soát đọc giao dịch Bầu Cua · lộ bài trước
+  giờ lật. 🔴 **Hai đột biến SỐNG SÓT lượt đầu** (bỏ kiểm ký quỹ; lộ bài lúc đã khoá chưa lật) — bộ test có lỗ: bài ký quỹ cũ làm lệch
+  vị thế nên bị kiểm "cược ≠ vị thế" bắt thay; bài lịch sử chỉ xem lúc ván MỞ (bị lọc theo trạng thái). Thêm hai bài → đỏ.
+- 🔴 **Báo (không sửa, ngoài phạm vi):** test Bầu Cua nhiều khả năng có cùng lỗ "bỏ kiểm ký quỹ vẫn xanh"
+  (`BauCuaRoundStoreTests.An_escrow_that_does_not_hold_the_stakes…` cũng làm lệch vị thế).
+- **Quét cùng hình dạng (§4):** `CompactionWorld` (`AgeAsync` + `BalancesAsync`) thiếu bảng/ký quỹ Rồng Hổ → test nén đỏ "0 ván" → đã
+  thêm. Còn `Backoffice/JackpotPopAdmin.cs` — giai đoạn 2.
+
 ## 2026-10-28 — Rồng Hổ bước 3: migration V100 + V101 (bảng ván, ký quỹ 25, tham chiếu 12, nén P7b)
 
 - **Việc:** `V100_rongho.sql` (khuôn V021 ở hình dạng cuối kiểu V046): `game.rongho_round` (lá Rồng/Hổ là mã lá 0..51, 5 viên ngọc

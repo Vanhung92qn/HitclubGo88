@@ -3,6 +3,9 @@ using System.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using RongHoCard = Games.RongHo.Card;
+using RongHoCoup = Games.RongHo.Coup;
+using RongHoGates = Games.RongHo.Gates;
 using SicboGateKind = Games.Sicbo.GateKind;
 using SicboGates = Games.Sicbo.Gates;
 
@@ -62,6 +65,9 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.XocDiaRound:
                     played.AddRange(await XocDiaAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.RongHoRound:
+                    played.AddRange(await RongHoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -193,6 +199,35 @@ internal static class HistoryRounds
             0))];
     }
 
+    // Rồng Hổ (game.rongho_round: 507): the gates bet, and the gates the two cards won.
+    private static async Task<List<PlayedRound>> RongHoAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.dragon_card, r.tiger_card]::smallint[], b.gate, sum(b.amount)::bigint
+              FROM game.rongho_round AS r
+              JOIN game.rongho_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.dragon_card, r.tiger_card, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.RongHoRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "RH" + Number(round.Number),
+            Played(round, HistoryWords.RongHoGate),
+            // RHViewController.ts:707-711: the gates the round won, by name, joined by ", ".
+            string.Join(", ", RongHoGates.Winning(new RongHoCoup(RongHoCard.OfKind(round.Faces[0]), RongHoCard.OfKind(round.Faces[1])))
+                .Select(gate => HistoryWords.RongHoGate((short)gate))),
+            0))];
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -279,6 +314,7 @@ internal static class HistoryWords
         16 => "Bầu Cua Lộc Thú",
         12 => "Bầu Cua",
         14 => "Xóc Dĩa Tứ Linh",
+        507 => "Rồng Hổ",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         4 => "Mậu Binh",    // the client's own name for the game (textclient.ts:271, binh_name)
@@ -291,6 +327,19 @@ internal static class HistoryWords
 
     /// <summary>TaiXiuGameView.ts:70-71: 1 Tài, 2 Xỉu.</summary>
     public static string TaiXiuSide(short side) => side == 1 ? "Tài" : "Xỉu";
+
+    /// <summary>RHViewController.ts:732-751: 1 Rồng, 2 Hổ, 3 Hòa, 4 Rồng Đen, 5 Hổ Đen, 6 Rồng Đỏ, 7 Hổ Đỏ.</summary>
+    public static string RongHoGate(short gate) => gate switch
+    {
+        1 => "Rồng",
+        2 => "Hổ",
+        3 => "Hòa",
+        4 => "Rồng Đen",
+        5 => "Hổ Đen",
+        6 => "Rồng Đỏ",
+        7 => "Hổ Đỏ",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Rồng Hổ gate is 1 to 7."),
+    };
 
     /// <summary>BauCuaController.ts:1710-1726: 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm.</summary>
     public static string BauCuaAnimal(short face) => face switch

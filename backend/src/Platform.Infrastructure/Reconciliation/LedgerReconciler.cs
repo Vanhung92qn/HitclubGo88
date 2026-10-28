@@ -502,6 +502,18 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaGameKeepsItsSchedule, XocDiaScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
+            // Rồng Hổ (LedgerReconciler.RongHo.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoEndedRoundEscrowIsEmpty, RongHoEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoLiveRoundEscrowHoldsItsBets, RongHoLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoPositionsEqualTheirBets, RongHoPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoRoundPaidEachPlayerItsReturn, RongHoRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoGameKeepsItsSchedule, RongHoScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)
                 .ConfigureAwait(false);

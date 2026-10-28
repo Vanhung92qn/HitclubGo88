@@ -210,6 +210,7 @@ internal sealed class CompactionWorld
             "game.sicbo_round", "game.sicbo_round_player", "game.sicbo_bet",
             "game.baucua_round", "game.baucua_round_player", "game.baucua_bet",
             "game.xocdia_round", "game.xocdia_round_player", "game.xocdia_bet",
+            "game.rongho_round", "game.rongho_round_player", "game.rongho_bet",
             "game.card_round", "game.card_hold_answer",
             "ledger.transaction", "ledger.entry",
         ];
@@ -266,7 +267,7 @@ internal sealed class CompactionWorld
     {
         var balances = new Dictionary<long, long>();
         await using var command = Db.Admin.CreateCommand(
-            $"SELECT id, balance FROM ledger.account WHERE kind NOT IN ({(short)AccountKind.RoundEscrow}, {(short)AccountKind.SicboRoundEscrow}, {(short)AccountKind.BauCuaRoundEscrow}, {(short)AccountKind.XocDiaRoundEscrow}) ORDER BY id");
+            $"SELECT id, balance FROM ledger.account WHERE kind NOT IN ({(short)AccountKind.RoundEscrow}, {(short)AccountKind.SicboRoundEscrow}, {(short)AccountKind.BauCuaRoundEscrow}, {(short)AccountKind.XocDiaRoundEscrow}, {(short)AccountKind.RongHoRoundEscrow}) ORDER BY id");
         await using var reader = await command.ExecuteReaderAsync(Ct);
         while (await reader.ReadAsync(Ct))
         {
