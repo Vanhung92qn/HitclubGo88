@@ -5,6 +5,14 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Rồng Hổ bước 7: vá client #12 + danh mục 507; gộp `main`
+
+- **Client** (`C:\SourceCode\Client`, `main` = `4917ada3`): `RongHoNetworkHandler.ts:49-51` — socket Rồng Hổ mở URL Dual của get-bid (cắt
+  `?token=` cũ) khi `rongho.wsURL` rỗng (`docs/VA-CLIENT.md` #12). Build bằng `tools/build-web.ps1` từ cây đã commit. Repo client CHƯA push.
+- **Danh mục** `deploy/client/available-games.json`: icon Rồng Hổ gid 15 → 507 (`5f5a75b`).
+- **Gộp `main`** (`7e3ffed`, V095 bot game bài) vào làn: `aa95226`; xung đột chỉ ở danh sách migration / thuật ngữ / nhật ký, giữ cả hai.
+  Sau gộp: solution build sạch; `LiveMigrationTests` + `GameStatusCoverageTests` 12/12; khán giả + compose 13/13.
+
 ## 2026-10-28 — Rồng Hổ bước 5–6: tầng host (người lái, người kể, lệnh trên cổng Dual) + bàn ảo, bot chat, Vinh danh ảo; soát đối kháng
 
 - **Việc:** `Platform.GameHost/Games/RongHo/` — sinh bằng script thay tên từ Bầu Cua (tầng họ + Lộc Thú) rồi vá tay chỗ khác nghĩa:
