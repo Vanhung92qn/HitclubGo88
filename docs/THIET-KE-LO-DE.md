@@ -1,7 +1,7 @@
 # Thiết kế — Lô Đề (gid 302) và Lô Đề Nhanh / Siêu Tốc (gid 303)
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐỀ XUẤT; chủ dự án đã chốt Q1, Q2, Q3 (phần 303), Q5 — còn chờ Q3 (phần 302),
-Q4, Q6, Q7 và lệnh bắt đầu** (§15); hợp đồng dây:
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-28** (§15: Q2 đổi sang **kết quả xổ số thật** cho 302; còn
+lại theo đề xuất); hợp đồng dây:
 `HOP-DONG-LO-DE.md`. Làn `game/lode`, worktree `C:\game-lode`.
 
 ## Mục lục
@@ -22,15 +22,18 @@ Không cân cửa, không phế. Hai bản cùng họ:
 | Kỳ | 3 dòng kỳ máy quay, id = số giây (đề xuất 60 / 180 / 300) | mỗi **đài** (tỉnh) mỗi **ngày**, 3 miền |
 | Bảng giải | khuôn Bắc, 27 số | Bắc 27 số; Trung/Nam 18 số (có G8) |
 | Đặt | một bước, chỉ kỳ đang mở | hai bước (xem trước + xác nhận), tới 6 ngày trước |
-| Nguồn kết quả | **RNG mật mã của server** (máy quay — không có gì để lấy từ ngoài) | **RNG mật mã, tự quay theo lịch thật** (chủ dự án chốt 2026-10-28, §15 Q2) |
-| Live | trong `/time-left` | WS live riêng |
+| Nguồn kết quả | **RNG mật mã của server** (máy quay — không có gì để lấy từ ngoài) | **kết quả xổ số kiến thiết thật**, lấy từ hai nguồn công khai, chỉ quyết toán khi hai nguồn khớp (§5.2) |
+| Chốt sổ | lúc kỳ đóng | **15 phút trước giờ xổ** (Nam 16:00, Trung 17:00, Bắc 18:00 — theo chữ của client, hợp đồng §3.3) |
+| Live | trong `/time-left` | WS live riêng, chuyển tiếp từ nguồn |
+| Can thiệp P8 | có (§11) | **không** — kết quả là của nhà nước |
 
-Năm quyết định đề xuất:
-1. **Làm 303 trước** (tự chứa, giống Sicbo: kỳ máy, RNG, không phụ thuộc ngoài), **302 sau** khi chốt nguồn kết quả.
+Năm quyết định:
+1. **Làm 303 trước** (tự chứa, giống Sicbo: kỳ máy, RNG, không phụ thuộc ngoài), **302 sau**.
 2. **DB là sự thật + người lái thuê quyền** đúng khuôn Sicbo/Tài Xỉu: bảng kỳ + vé riêng (`game.lode_*`), `game.lease`, chuyển trạng
    thái có điều kiện, trigger chỉ khẳng định.
-3. **Kết quả rút lúc ĐÓNG kỳ**, trong giao dịch đóng (sau khi tập vé đã đóng băng) — như Tài Xỉu, nên can thiệp P8 nhìn được tiền
-   cược; không có MD5 (client 302 có `/md5` nhưng không gọi — `HOP-DONG-LO-DE.md` §3.1).
+3. **303: kết quả rút lúc ĐÓNG kỳ**, trong giao dịch đóng (sau khi tập vé đã đóng băng) — như Tài Xỉu, nên can thiệp P8 nhìn được
+   tiền cược; không có MD5 (client có `/md5` nhưng không gọi — `HOP-DONG-LO-DE.md` §3.1). **302: kỳ đóng lúc chốt sổ, bảng giải tới
+   sau từ nguồn ngoài** (§5.2).
 4. **Tiền:** mỗi vé = một giao dịch `Bet` (ví → ký quỹ của kỳ); mỗi kỳ = MỘT giao dịch `Settle` (ký quỹ → người thắng, phần còn lại
    ↔ `house_capital`), **chỉ sau khi client đã diễn xong kết quả** — số dư `310` không lộ kết quả sớm.
 5. **Tỷ lệ, `pay_number`, chữ hướng dẫn là DỮ LIỆU server** (client không ghi cứng số nào): bảng `game.lode_category`, tỷ lệ chụp
@@ -40,9 +43,10 @@ Năm quyết định đề xuất:
 
 **Trong (bước 1–4):** 303 chơi đầu–cuối với client thật: chọn dòng kỳ, 13 loại cược, đặt vé, máy quay, lịch sử vé thắng/thua/huỷ,
 kết quả các kỳ, thống kê số, top thắng ngày, chat, số dư sảnh; công tắc game; đối soát; nén sổ cái.
-**Trong (bước 5):** 302 theo §15 Q2–Q3.
-**Ngoài (đề xuất làm sau, có bước riêng):** can thiệp P8 (§11, bước 6); bot/tên ảo chat + top (THIET-KE-BOT-CHUNG §1 — bản 1 chỉ người
-thật); dòng Lô Đề trong popup "Lịch sử chơi" của sảnh; vé phòng `lode_ticket` (client không vẽ).
+**Trong (bước 5):** 302 với kết quả xổ số thật (§5.2): ba miền theo lịch đài thật, đặt hai bước tới +6 ngày, chốt sổ, lấy và đối
+chiếu bảng giải, live chuyển tiếp, quyết toán, huỷ-hoàn khi không có kết quả.
+**Ngoài (làm sau, có bước riêng):** can thiệp P8 cho 303 (§11, bước 6); bot/tên ảo chat + top (THIET-KE-BOT-CHUNG §1 — bản 1 chỉ
+người thật, chủ dự án chốt Q7); dòng Lô Đề trong popup "Lịch sử chơi" của sảnh; vé phòng `lode_ticket` (client không vẽ).
 
 ## 2. Họ game và bản game (`CLAUDE.md §2`)
 
@@ -79,7 +83,7 @@ thật); dòng Lô Đề trong popup "Lịch sử chơi" của sảnh; vé phòn
 (số giải × số chữ số). Khuôn Bắc khớp scene 303 (G7 4 · G6 3 · G5 6 · G4 4 · G3 6 · G2 2 · G1 1, hợp đồng §2.3). Rút bảng giải =
 mỗi chữ số đều 0–9 từ `IRandomSource` (nguồn mật mã ở host, `RandomNumberGenerator`).
 
-### 4.2 Loại cược (`BetKind`) — nghĩa đề xuất, chờ chốt (§15 Q4)
+### 4.2 Loại cược (`BetKind`) — đã chốt (§15 Q4)
 "Lô" của một giải = 2 (hay 3) chữ số cuối của giải đó. "Nháy" = số lần khớp.
 
 | `BetKind` | Mã client | Số | Thắng khi | Trả |
@@ -99,7 +103,7 @@ mỗi chữ số đều 0–9 từ `IRandomSource` (nguồn mật mã ở host, 
 Mỗi số trong vé thắng độc lập (trừ `AllOf`/`NoneOf`: cả vé một kết cục). Chi phí vé = `đơn vị × pay_number × n` (n = số con; `AllOf`,
 `NoneOf` có n = 1) — đúng công thức client (hợp đồng §2.6).
 
-### 4.3 Tỷ lệ đề xuất (tính chính xác, bảng giải đều) — chờ duyệt (§15 Q5)
+### 4.3 Tỷ lệ (tính chính xác, bảng giải đều) — đã chốt (§15 Q5)
 `RTP` = tiền trả kỳ vọng / tiền cược. Nhà cái có lợi ở **mọi** loại (RTP < 100 %).
 
 | Loại | Bắc (303, 302 Bắc): `pay_number` · tỷ lệ · RTP | Trung/Nam: `pay_number` · tỷ lệ · RTP |
@@ -122,7 +126,7 @@ Mỗi số trong vé thắng độc lập (trừ `AllOf`/`NoneOf`: cả vé mộ
 ### 4.4 Xét nhận vé (`TicketAdmission`) — server kiểm lại mọi thứ client đã kiểm
 Đúng độ dài chữ số, không trùng, số con trong [ít nhất; nhiều nhất] của loại (hợp đồng §2.12); `amount_one` nguyên ≥ 1.000;
 `amount == amount_one × pay_number × n` **đúng từng đồng** (lệch ⇒ từ chối, không tự sửa); tổng ≤ 900.000.000; `category_id` thuộc
-danh mục đúng miền/bản; kỳ còn mở theo **đồng hồ DB**. Đề xuất không thêm trần theo số mỗi kỳ (§15 Q6).
+danh mục đúng miền/bản; kỳ còn mở theo **đồng hồ DB**. Không thêm trần theo số mỗi kỳ (§15 Q6).
 
 ### 4.5 Quyết toán (`Settlement`)
 `Settle(sheet, tickets) → {mỗi vé: nháy, số về (numbers_win), giải trúng (resultWin), tiền trả}` + `HouseNet = Σcost − Σtrả`.
@@ -131,7 +135,7 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
 ## 5. Kỳ quay và lịch
 
 ### 5.1 Lô Đề Nhanh (303)
-- Dòng kỳ `P` giây (đề xuất 60/180/300 — §15 Q3). Kỳ thứ k của ngày nghiệp vụ D (`Asia/Ho_Chi_Minh`, qua `BusinessCalendar`) đóng
+- Dòng kỳ `P` giây (60/180/300 — §15 Q3). Kỳ thứ k của ngày nghiệp vụ D (`Asia/Ho_Chi_Minh`, qua `BusinessCalendar`) đóng
   lúc `đầu ngày D + k·P`; mã kỳ `D:yyyyMMdd + "-" + k:0000` (vd `20261028-0754`).
 - Vé cho kỳ k nhận từ lúc kỳ k−1 đóng tới lúc kỳ k đóng (`clock_timestamp() < closes_at`, kiểm trong trigger chèn vé).
 - **Đóng** (một giao dịch): `status 1 → 2`, rút bảng giải (thứ tự ưu tiên P8 §11 > RNG), lưu bảng. **Cửa sổ quay** `R = 18 s`
@@ -142,25 +146,60 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
   Huỷ-hoàn (`2 → 4` hoặc `1 → 4`) chỉ khi lỗi không sửa được hoặc admin ra lệnh.
 - ~2.208 kỳ/ngày (1.440 + 480 + 288): kỳ không có vé đóng/quyết toán **không** ghi sổ cái (chỉ đổi trạng thái).
 
-### 5.2 Lô Đề (302) — phụ thuộc §15 Q2/Q3
-- Danh mục đài theo thứ trong tuần (`game.lode_station`: mã, tên, miền, các thứ, giờ xổ); kỳ = (ngày, đài); người lái giữ sẵn các kỳ
-  `[hôm nay; hôm nay + 6]` ở trạng thái mở (client cho đặt tới +6 ngày).
-- **Phương án A — tự quay theo lịch thật** (✅ chủ dự án chọn 2026-10-28; B và C dưới đây chỉ còn là hồ sơ): giờ xổ Nam 16:15, Trung 17:15, Bắc 18:15; đóng = giờ xổ (giờ đóng: §15 Q3);
-  rút bảng giải lúc đóng; WS live **diễn dần** từng số (G8/G7 → G1 → ĐB, ~15 phút); `/results` trả "chưa có" cho tới khi diễn xong;
-  quyết toán lúc diễn xong.
-- **Phương án B — kết quả xổ số thật**: đóng ở giờ xổ; lấy bảng giải từ một nguồn công khai sau khi đài xổ xong; live = chuyển tiếp
-  dần theo nguồn; nguồn hỏng/chậm ⇒ kỳ đứng ở `2` (vé "Đang chờ") rồi quyết toán khi có, quá hạn (vd 24 h) ⇒ huỷ-hoàn. Thêm phụ thuộc
-  mạng ngoài + bộ đọc phải chống giả/nhầm (kiểm khuôn, hai nguồn khớp nhau); can thiệp P8 không áp được.
-- **Phương án C** — A và B có công tắc mỗi miền.
+### 5.2 Lô Đề (302) — kết quả xổ số kiến thiết thật (chủ dự án chốt 2026-10-28)
+
+**Lịch và kỳ.**
+- Đài theo thứ trong tuần: bảng `game.lode_station` (mã **không có "-"** — hợp đồng §3.3; tên như nguồn; miền; các thứ; giờ xổ).
+  Seed theo lịch hiện hành, đã đối chiếu 5/7 ngày với nguồn (24–28/10/2026, CN → thứ Tư: chưa đổi sau sáp nhập tỉnh 2025); thứ
+  Năm, thứ Sáu theo lịch đã biết. Hệ thống tự đối chiếu mỗi ngày: đài có trong lịch mà nguồn không có ⇒ báo + huỷ-hoàn kỳ đó; đài
+  nguồn có mà lịch không có ⇒ báo.
+
+  | Thứ | Nam (xổ 16:15) | Trung (xổ 17:15) |
+  |---|---|---|
+  | CN | Tiền Giang, Kiên Giang, Lâm Đồng (Đà Lạt) | Kon Tum, Khánh Hòa, Thừa Thiên Huế |
+  | 2 | Hồ Chí Minh, Đồng Tháp, Cà Mau | Phú Yên, Thừa Thiên Huế |
+  | 3 | Bến Tre, Vũng Tàu, Bạc Liêu | Đắk Lắk, Quảng Nam |
+  | 4 | Đồng Nai, Cần Thơ, Sóc Trăng | Đà Nẵng, Khánh Hòa |
+  | 5 | Tây Ninh, An Giang, Bình Thuận | Bình Định, Quảng Trị, Quảng Bình |
+  | 6 | Vĩnh Long, Bình Dương, Trà Vinh | Gia Lai, Ninh Thuận |
+  | 7 | Hồ Chí Minh, Long An, Bình Phước, Hậu Giang | Đà Nẵng, Quảng Ngãi, Đắk Nông |
+
+  Bắc: một kỳ mỗi ngày, xổ 18:15, tên đài "Miền Bắc" (agent chọn — nguồn không ghi tỉnh).
+- Kỳ = (ngày, đài). Người lái giữ sẵn kỳ mở cho `[hôm nay; hôm nay + 6]` (client cho đặt tới +6 ngày).
+- **Chốt sổ** = giờ xổ − 15 phút (Nam 16:00, Trung 17:00, Bắc 18:00): kỳ `1 → 2`, chưa có bảng giải. Đặt sau mốc đó ⇒ bước 1 của
+  `/order` trả `note` + ngày kế — đúng nhãn có sẵn của client (hợp đồng §3.3).
+
+**Nguồn và đối chiếu.**
+- Hai nguồn công khai, độc lập; thử 2026-10-28 lúc 18:53: cả hai đã có bảng của ngày và **khớp từng số** (Bắc ĐB 74175; Cần Thơ ĐB
+  155455, G7 043, G8 59):
+  - **Chính — RSS của xskt.com.vn**: `https://xskt.com.vn/rss-feed/mien-bac-xsmb.rss`, `…/mien-nam-xsmn.rss`, `…/mien-trung-xsmt.rss`
+    (XML, 5–9 ngày gần nhất, số nối `" - "`, đài trong `[...]`). Lỗi dính chữ ở Trung/Nam: `"7: 0438: 59"` = G7 `043` + G8 `59`.
+  - **Đối chiếu — Minh Ngọc**: `https://www.minhngoc.net.vn/ket-qua-xo-so/mien-bac.html` (`mien-nam`, `mien-trung`; trang theo
+    ngày `/kqxs/<miền>/DD-MM-YYYY.html`). HTML có lớp `giaidb`, `giai1`…`giai8`, mỗi số một `<div>`, tên đài ở `td.tinh`.
+- Bộ đọc mỗi nguồn trả **bảng giải đã kiểm khuôn** (đúng số giải × số chữ số, §4.1) hoặc lỗi — không bao giờ trả bảng thiếu hay mặc
+  định (quy tắc 20). Mỗi lần đọc ghi `game.lode_sheet_fetch` (kỳ, nguồn, bảng, lúc đọc, băm thân trả lời) để tra lại.
+- **Chỉ quyết toán khi hai nguồn trả CÙNG một bảng** (so từng số). Lệch nhau ⇒ kỳ đứng ở `2`, báo; không bao giờ tự chọn một bên
+  (phanh hỏng thì đóng, quy tắc 16). Lệnh vận hành có audit để chủ dự án xác nhận tay một bảng khi một nguồn chết lâu.
+- Không có bảng khớp sau **24 giờ** kể từ giờ xổ ⇒ huỷ-hoàn kỳ (vé "Huỷ vé").
+- Nhịp đọc (lịch sự với nguồn): trong cửa sổ xổ của miền (giờ xổ → +45 phút) mỗi nguồn 20 s một lần; ngoài cửa sổ mà còn kỳ chờ thì 10
+  phút một lần; không kỳ nào chờ thì không đọc. Có timeout, User-Agent rõ ràng, không thử dồn.
+- Bảng giải ghi vào kỳ **một lần** (NULL → giá trị, trigger khẳng định) rồi quyết toán ngay — kết quả đã công khai, không cần cửa sổ
+  diễn như 303.
+
+**Live.** Trong cửa sổ xổ, `live-schedule` báo `RUNNING` cho đài đang xổ; WS live đẩy những số đã có trên trang nguồn — chỉ để xem,
+không quyết toán theo đó. Nếu nguồn chỉ có bảng khi đã đủ thì live hiện một lần lúc đủ (kiểm khả năng đọc dần ở bước 5).
+
+Phương án tự quay bằng RNG cho 302 đã cân và bỏ (2026-10-28): chủ dự án muốn đúng kết quả thật như người Việt vẫn chơi.
 
 ## 6. Lược đồ (một migration, số thứ tự sau mọi migration trên `main` lúc gộp — hiện `main` tới V094)
 
 | Bảng | Khoá | Cột chính | Ràng buộc |
 |---|---|---|---|
-| `game.lode_draw` | `id` identity | `game_id` (302/303), `stream` (303: 60/180/300; 302: mã đài), `draw_key`, `business_day`, `status` (1 mở · 2 đã rút · 3 quyết toán · 4 huỷ), `opens_at`, `closes_at`, `reveal_ends_at`, `sheet` (mảng số theo khuôn), `drawn_by` (rng/override/auto_lose), `stake_total`, `returned_total`, `settled_at`, `voided_at` | `UNIQUE(game_id, stream, draw_key)`; một kỳ mở mỗi (game, stream, draw_key); `sheet` NULL ⇔ status 1; khuôn đúng số giải/chữ số (trigger khẳng định); chuyển 1→2→3, 1→4, 2→4 (trigger như V006) |
+| `game.lode_draw` | `id` identity | `game_id` (302/303), `stream` (303: 60/180/300; 302: mã đài), `draw_key`, `business_day`, `status` (1 mở · 2 đã đóng · 3 quyết toán · 4 huỷ), `opens_at`, `closes_at`, `reveal_ends_at`, `sheet` (mảng số theo khuôn), `sheet_from` (rng / override / auto_lose / sources / confirmed), `stake_total`, `returned_total`, `settled_at`, `voided_at` | `UNIQUE(game_id, stream, draw_key)`; `sheet` chỉ ghi **một lần** (NULL → giá trị); 303: status ≥ 2 ⇒ có `sheet`; status 3 ⇒ có `sheet`; khuôn đúng số giải/chữ số (trigger khẳng định); chuyển 1→2→3, 1→4, 2→4 (trigger như V006) |
 | `game.lode_ticket` | `id` identity | `draw_id`, `player_id`, `login_id`, `category_id`, `bet_kind`, `numbers text[]`, `unit`, `cost`, `rate_bp`, `pay_number`, `request_key uuid` UNIQUE, `placed_at`, `hits`, `returned` | chỉ chèn khi kỳ status 1 và `clock_timestamp() < closes_at` (trigger); `cost = unit × pay_number × n` (CHECK); `unit ≥ 1000`; số đúng độ dài; `hits/returned` ghi một lần ở quyết toán |
-| `game.lode_category` | `(game_id, region, id)` | `type`, `code`, `name`, `ord`, `bet_kind`, `pay_number`, `rate_bp`, `guide`, `enabled` | seed theo §4.3 sau khi duyệt; `platform_app` chỉ đọc (admin sửa sau ở P8) |
-| `game.lode_station` (302) | `code` | `name`, `region`, `weekdays`, `draw_time` | seed theo §15 Q3 |
+| `game.lode_category` | `(game_id, region, id)` | `type`, `code`, `name`, `ord`, `bet_kind`, `pay_number`, `rate_bp`, `guide`, `enabled` | seed theo §4.3; `platform_app` chỉ đọc (admin sửa sau ở P8) |
+| `game.lode_station` (302) | `code` | `name`, `region`, `weekdays`, `draw_time` | `code` không có "-"; seed theo bảng §5.2 |
+| `game.lode_sheet_fetch` (302) | `id` identity | `draw_id`, `source`, `sheet`, `fetched_at`, `body_sha256` | chỉ chèn; nhật ký mọi lần đọc nguồn |
 | `ledger.account_kind` + 1 dòng | — | `LoDeDrawEscrow` (không âm, không singleton) | như V014 |
 | `game.lease`, `game.game_switch` + dòng 302, 303 | — | switch chèn **ĐÓNG** | V012 |
 
@@ -213,7 +252,9 @@ Móc sẵn từ bước 2: bảng giải quyết **trong giao dịch đóng** th
 - **Set kết quả**: admin nhập ĐB (và tuỳ chọn cả bảng) cho kỳ kế của một dòng kỳ/đài; phần thiếu rút RNG.
 - **Auto thua**: không gian bảng giải quá lớn để quét ⇒ rút **K bảng ứng viên** bằng RNG mật mã (như "K bộ chia ứng viên" của
   `THIET-KE-CAN-THIEP-GAME-BAI.md`), chấm `HouseNet` bằng `Settlement`, lấy lớn nhất; bảng nhìn tự nhiên vì là bảng RNG thật.
-- Phanh hỏng ⇒ RNG (quy tắc 16); chỉ áp khi đăng ký đóng; audit cùng giao dịch. Phương án B của 302 không có can thiệp.
+- Phanh hỏng ⇒ RNG (quy tắc 16); chỉ áp khi đăng ký đóng; audit cùng giao dịch.
+- **302 không có can thiệp** (kết quả là của nhà nước, chủ dự án chốt 2026-10-28); chỉ có lệnh vận hành xác nhận tay một bảng khi nguồn
+  chết lâu (§5.2, có audit).
 
 ## 12. Vá client (`CLAUDE.md §7` — kỹ thuật, người chơi không thấy khác; ghi `VA-CLIENT.md`)
 | # | Vá | Vì sao |
@@ -223,7 +264,7 @@ Móc sẵn từ bước 2: bảng giải quyết **trong giao dịch đóng** th
 | V2 | đường lỗi WS hai bản đọc `data.accessToken` thay `data.assToken` (L2) | đang ghi `"undefined"` vào `localStorage.user_token` |
 Kiểm: e2e ngồi > 16 phút vẫn đặt vé; ép WS báo 500 ⇒ `localStorage.user_token` vẫn là token thật.
 
-## 13. Kế hoạch từng bước (sau khi duyệt)
+## 13. Kế hoạch từng bước (đã duyệt 2026-10-28)
 Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đường tiền, đột biến chỉ ở mã tiền mới, agent không chạy trọn bộ test.
 
 1. **Luật thuần `Games.LoDe` + test** → verify: `Games.LoDe.Tests` xanh (khuôn bảng giải, 23 sub-mode ⇒ `BetKind`, xét vé, quyết toán
@@ -239,8 +280,11 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 4. **Vá client V0–V2 + build lại + deploy lab + e2e client thật** (buồng lái Chrome `e2e/cockpit/`) → verify: vào 303 từ sảnh, đặt đủ
    13 mã, xem máy quay, lịch sử thắng/thua/trượt, số dư `310` chỉ đổi sau cửa sổ quay, `/health/version` đúng commit, đối soát sạch, 0
    lỗi console; mở công tắc 303 khi chủ dự án cho.
-5. **302** theo Q2/Q3 (đài, danh mục ba miền, đặt hai bước, live, `/results`, `/history`, `/winner-list`) → verify như bước 3–4 cho
-   từng miền + live diễn dần đủ 27/18 số.
+5. **302 — kết quả thật** (§5.2: lịch đài, danh mục ba miền, đặt hai bước + chốt sổ, hai bộ đọc nguồn + đối chiếu, live, `/results`,
+   `/history`, `/winner-list`) → verify: bộ đọc chạy trên **bản lưu thật** của hai nguồn (đủ 3 miền, nhiều ngày, gồm ca dính chữ
+   `"7: 0438: 59"`) ra đúng bảng; hai nguồn lệch một số ⇒ không quyết toán; nguồn trả trang lỗi/thiếu giải ⇒ bộ đọc ném lỗi, không trả
+   bảng; 24 h không khớp ⇒ huỷ-hoàn; như bước 3–4 cho từng miền + một ngày thật: vé đặt trước 18:00, quyết toán theo kết quả nhà nước
+   + đột biến: bỏ phép so hai nguồn ⇒ test "lệch không quyết toán" ĐỎ; nới kiểm khuôn ⇒ test "trang thiếu giải" ĐỎ.
 6. **Can thiệp P8** (§11 + trang admin) → verify: set ĐB ⇒ kỳ ra đúng ĐB, sổ cân; auto thua 100 % ⇒ `HouseNet` ≥ mọi ứng viên; phanh
    đọc lỗi ⇒ RNG + đột biến: đảo dấu `HouseNet` ⇒ ĐỎ.
 7. Mỗi bước: `NHAT-KY.md`, bảng thuật ngữ `CLAUDE.md` (§17), `VAN-HANH.md` (công tắc, đối soát), `README.md`, commit tiếng Anh.
@@ -248,24 +292,21 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 ## 14. Rủi ro
 - Hợp đồng chỉ đọc từ mã (không bắt gói được bản gốc) ⇒ năm điểm còn mở (hợp đồng §5) phải chốt bằng e2e client thật ở bước 4.
 - 2.208 kỳ/ngày tạo dòng `lode_draw` dù không ai chơi (~800 nghìn dòng/năm) ⇒ nén P7b/xoá kỳ trống cũ vào bước 3.
-- 302 phương án B: phụ thuộc mạng ngoài, dữ liệu sai = trả sai tiền thật trong sổ ⇒ cần hai nguồn đối chiếu.
+- 302: phụ thuộc mạng ngoài và hai trang công khai có thể đổi khuôn bất cứ lúc nào ⇒ bộ đọc kiểm khuôn chặt + hai nguồn phải khớp +
+  24 h thì huỷ-hoàn; đổi khuôn = kỳ đứng "Đang chờ" và có báo, không bao giờ trả sai.
+- 302: lịch đài thứ Năm/thứ Sáu chưa thấy trong cửa sổ feed (5 ngày) ⇒ tuần đầu chạy thật phải xem báo đối chiếu lịch.
 
-## 15. Câu hỏi cho chủ dự án
-
-### 15.1 Chủ dự án đã chốt (2026-10-28)
-- **Q1** ✅ **303 trước, 302 sau.**
-- **Q2** ✅ **302 tự quay RNG mật mã theo lịch thật** (phương án A, §5.2) — có can thiệp P8.
-- **Q3 (phần 303)** ✅ **ba dòng kỳ 1 / 3 / 5 phút** (id 60/180/300), cửa sổ quay 18 s.
-- **Q5** ✅ **bảng tỷ lệ + `pay_number` theo đề xuất §4.3.**
-
-### 15.2 Còn chờ
-- **Q3 (phần 302)** Đủ 3 miền theo lịch đài thật hay rút gọn (vd mỗi miền một đài/ngày)? Đóng cược đúng giờ xổ hay trước 15 phút?
-  (Chỉ cần trước bước 5.)
-- **Q4** Nghĩa từng loại cược ở §4.2 (nhất là Đề Đầu, Đầu-Đuôi, Lô Đá, Xỉu Chủ, 3 Càng Trung) — 303 chỉ dùng phần khuôn Bắc
-  (Lô 2/3 số, Xiên, Trượt, Đầu/Đuôi, Đề Đầu = G1, Đề ĐB, 3 Càng).
-- **Q6** Trần: chỉ trần client (≥ 1.000/con, ≤ 900 tr/vé) hay thêm trần mỗi số mỗi kỳ?
-- **Q7** Bot/tên ảo trong chat + top: bản 1 không có (đề xuất), bàn riêng sau.
-- **Lệnh bắt đầu** bước 1–4 (§13).
+## 15. Quyết định của chủ dự án (2026-10-28)
+- **Q1** ✅ 303 trước, 302 sau.
+- **Q2** ✅ 303: server tự sinh kết quả (RNG mật mã). **302: kết quả xổ số kiến thiết thật**, lấy từ nguồn công khai (lần trả lời thứ
+  hai — thay cho "tự quay RNG" của lần đầu cùng ngày). Agent chọn nguồn + cách đối chiếu (§5.2).
+- **Q3** ✅ 303: ba dòng kỳ 1 / 3 / 5 phút (id 60/180/300), cửa sổ quay 18 s. 302: đủ ba miền theo lịch đài thật; chốt sổ 15 phút
+  trước giờ xổ (bằng chứng: nhãn `LbTimeoutNote` của client, hợp đồng §3.3).
+- **Q4** ✅ nghĩa loại cược theo §4.2.
+- **Q5** ✅ bảng tỷ lệ + `pay_number` theo §4.3.
+- **Q6** ✅ chỉ trần của client (≥ 1.000/con, ≤ 900 tr/vé), không thêm trần mỗi số mỗi kỳ.
+- **Q7** ✅ bản 1 không bot / tên ảo; chat và top chỉ người thật.
+- ✅ Bắt đầu theo §13.
 
 ## 16. Tệp dùng chung bị đụng (báo lead trước khi gộp)
 `Platform.Core/Ledger/LedgerPrimitives.cs` (thêm enum) · `Platform.Api/ClientConfig/BootWireModels.cs` + `ClientConfigEndpoints.cs` + test
@@ -283,3 +324,5 @@ vàng boot · `Platform.GameHost/Program.cs` · `deploy/caddy/Caddyfile` + `cadd
 | tiền mỗi con / số lô thanh toán / tỷ lệ "1 ăn N" / nháy | `UnitStake` / `PayCount` / `Rate` (`rate_bp`) / `Hits` |
 | cửa sổ quay (diễn kết quả) | `RevealWindow` (`reveal_ends_at`) |
 | xét nhận vé | `TicketAdmission` |
+| chốt sổ (302, 15 phút trước giờ xổ) | `Cutoff` |
+| nguồn kết quả (302) / bộ đọc một nguồn / hai nguồn khớp | `SheetSource` / `SheetReader` / `SheetAgreement` |

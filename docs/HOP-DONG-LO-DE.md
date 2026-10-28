@@ -234,8 +234,12 @@ Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
 ### 3.3 `/cities` → `rows[] {name, code, region, second_left}`
 - `name` hiện ở ô chọn đài, `code` gửi lên làm `city_code`/`city`, `region` ∈ `"bac" "trung" "nam"` (`ChannelPicker.ts:68-78`;
   LC:303-305; U3:17-18).
+- 🔴 `code` **không được chứa "-"**: client tách khoá live và `sessionId` bằng `split("-")` rồi lấy phần cuối (LC:99, 805-806, 811-814).
 - `second_left` chuỗi **`"HH:MM:SS"`** — đếm ngược tới giờ xổ của đài đầu danh sách khi gọi kèm `region` (LC:311; `Timer.ts:60-102`
   hiện "Đài X sẽ bắt đầu xổ trong …").
+- **Chốt sổ 15 phút trước giờ xổ**: khi đếm ngược còn < 15 phút (hoặc đã quá giờ — đồng hồ quay về 23:xx), client hiện nhãn scene
+  `LbTimeoutNote` = *"\*Đã hết thời gian chốt sổ hôm nay. Vé cược sẽ được tính cho ngày hôm sau"* (`Timer.ts:102`;
+  `lode/LoDe.scene`, nút `LbTimeoutNote`) — khớp đường `note` + ngày kế của `/order` (§3.5).
 
 ### 3.4 `/categories/{mien}` → `rows[] {type, name, children[]}`
 - Nút nhóm lấy **`name`** (`ModePicker.ts:88-105`) rồi tra ngược bằng chữ: `name` phải là một trong **"Bao Lô", "Lô Xiên",
@@ -313,4 +317,4 @@ Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
 2. Số chữ số của `NNNN` trong mã kỳ (client chỉ cắt ở ký tự thứ 8) — đề xuất 4 chữ số, đếm từ 0001 theo ngày nghiệp vụ.
 3. Dạng `date` của `/history` 302 (`DD/MM/YYYY`?) và `city.region` dạng số (L6).
 4. Số ô mỗi giải ở bảng live 302 (đọc scene `lode/LoDe.scene`) — khuôn Bắc 27 số, Trung/Nam 18 số.
-5. Chữ của `timeoutNote` (scene) — cảnh báo khi còn < 15 phút (`Timer.ts:102`) — để chọn giờ đóng cược 302.
+5. ~~Chữ của `timeoutNote`~~ — đã đọc (§3.3): chốt sổ 15 phút trước giờ xổ.
