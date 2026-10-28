@@ -104,6 +104,11 @@ CardBotSettings  (game.card_bot_settings) ← trang admin "Bot game bài"
    chờ đủ thời gian nghĩ → `Command`. Lệnh bị từ chối (cmd 1) là lỗi, ghi log Error; đồng hồ của bàn đánh hộ lượt đó.
 4. **Rời bàn.** Sau số ván ngẫu nhiên trong dải; hoặc tiền dưới mức; hoặc bàn hết người thật (trừ bàn mồi); hoặc admin tắt.
    `LeaveAsync`; bị từ chối giữa ván thì rời sau ván.
+   - **Bàn chỉ còn bot** (sửa 2026-10-29, sau ván #1540 trên prod: người rời giữa hai ván, một bot thành chủ bàn và bắt đầu 0,5 s
+     sau đó — trước lần nhìn kế tiếp của director, mỗi giây một lần): ghế bot tự đọc ai đang ngồi từ CHÍNH khung của nó (202 rồi
+     mỗi 200) và hỏi director ai là bot (`CardBotSeat.Alone`). Bàn chỉ còn bot ⇒ không nói lời nào (không "sẵn sàng", không bắt
+     đầu) và rời ngay khi không ở trong ván. Lần nhìn của director vẫn là lưới thứ hai. Chưa có ảnh chụp đầu tiên ⇒ coi là chưa
+     biết, không phải "chỉ còn bot".
 5. **Host dừng hoặc khởi động lại.** Bot là người chơi như mọi người: khung bàn đã lo ván và ghế; director mới bắt đầu sạch.
 
 ### 4.3 Bàn toàn bot (mồi) — tuỳ chọn

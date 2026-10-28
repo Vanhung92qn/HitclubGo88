@@ -1,9 +1,12 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Platform.Core.Identity;
+using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Tables;
 using Platform.Protocol;
+using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.CardBots;
 
@@ -15,7 +18,9 @@ internal sealed record CardBotTiming(TimeSpan ThinkLeast, TimeSpan ThinkMost, Ti
 /// (seam 3) with its own session; it IS its seat's watch, so the table tells it its seat's frames — the bytes a client reads,
 /// and nothing else (CLAUDE.md rule 17); it sends room commands through the rooms, the doors a page uses; and its money moves
 /// only on the players' paths. Its loop reads the frames to its player, sends what the player wants once a person would have
-/// thought it over, and leaves when asked — at the end of a round it plays, never in one.
+/// thought it over, and leaves when asked — at the end of a round it plays, never in one. It also leaves by itself the moment
+/// the table's own frames (202, 200) show nobody but bots seated, and says no word before it goes — no "ready", no start: a
+/// round of bots alone is never begun (the owner's rule, §4.2), not even in the second before the director looks.
 /// </summary>
 /// <remarks>
 /// As <see cref="ISeatWatch"/> asks, every member a table calls may be called from any thread, never waits and never throws.
@@ -49,6 +54,7 @@ internal sealed class CardBotSeat : ISeatWatch
     private readonly ICardBotPlayer _player;
     private readonly ITableRooms _rooms;
     private readonly CardBotTiming _timing;
+    private readonly Func<long, bool> _isBot;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -62,6 +68,10 @@ internal sealed class CardBotSeat : ISeatWatch
     private RoomBinding? _binding;
     private DateTimeOffset _leaveAgainAt;
 
+    // The players seated at the table as its frames say — its snapshot, then every seat change — this seat's own among them.
+    private readonly HashSet<long> _seated = [];
+    private bool _seatsKnown;
+
     private long _tableId;
     private int _rounds;
     private int _leave;
@@ -70,6 +80,7 @@ internal sealed class CardBotSeat : ISeatWatch
     /// <param name="roomId">What the seat joins: a pool's number (the director's table is the one waiting in it), or the table's own id when it books it.</param>
     /// <param name="plannedTable">The table the director meant: counted there until the join has its own.</param>
     /// <param name="book">The seat books <paramref name="roomId"/> (315) before it joins it, as the page of a game of the table stack does.</param>
+    /// <param name="isBot">Whether a player is a bot: the director's word, safe from any thread.</param>
     public CardBotSeat(
         CardBotRow bot,
         int gameId,
@@ -81,6 +92,7 @@ internal sealed class CardBotSeat : ISeatWatch
         ITableRooms rooms,
         CardBotTiming timing,
         int roundsTarget,
+        Func<long, bool> isBot,
         TimeProvider time,
         ILogger logger)
     {
@@ -95,6 +107,7 @@ internal sealed class CardBotSeat : ISeatWatch
         _player = player;
         _rooms = rooms;
         _timing = timing;
+        _isBot = isBot;
         _time = time;
         _logger = logger;
     }
@@ -208,7 +221,7 @@ internal sealed class CardBotSeat : ISeatWatch
             }
 
             var now = _time.GetUtcNow();
-            var leaving = Volatile.Read(ref _leave) == 1;
+            var leaving = Volatile.Read(ref _leave) == 1 || Alone;
             if (leaving && !_player.InRound && now >= _leaveAgainAt)
             {
                 switch (await _rooms.LeaveAsync(new RoomLeaveRequest(_session, joined.Binding, joined.Binding.TableId), stop).ConfigureAwait(false))
@@ -268,12 +281,55 @@ internal sealed class CardBotSeat : ISeatWatch
 
             if (JsonNode.Parse(told.Frame.Json) is JsonArray frame)
             {
+                Follow(frame);
                 _player.Read(frame);
             }
         }
 
         Volatile.Write(ref _rounds, _player.RoundsPlayed);
     }
+
+    // Nobody but bots sits at the table, by its own frames; unknown — not alone — until its first snapshot.
+    private bool Alone => _seatsKnown && _seated.All(_isBot);
+
+    // Who sits at the table, as the table vocabulary every game shares tells every page: the snapshot's rows (202), then each
+    // seat taken (200, t 1) and left (200, t 2).
+    private void Follow(JsonArray frame)
+    {
+        if (frame.Count < 2 || !FrameValues.TryInteger(frame[0], out var type) || type != TableWire.ExtensionResponse
+            || frame[1] is not JsonObject payload || !FrameValues.TryInteger(payload["cmd"], out var command))
+        {
+            return;
+        }
+
+        if (command == TableWire.Snapshot)
+        {
+            _seated.Clear();
+            foreach (var row in (payload["ps"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (PlayerOf(row["uid"]) is { } player)
+                {
+                    _seated.Add(player);
+                }
+            }
+
+            _seatsKnown = true;
+        }
+        else if (command == TableWire.SeatChange && payload["p"] is JsonObject seat && PlayerOf(seat["uid"]) is { } player)
+        {
+            if (FrameValues.TryInteger(payload["t"], out var change) && change == 2)
+            {
+                _seated.Remove(player);
+            }
+            else
+            {
+                _seated.Add(player);
+            }
+        }
+    }
+
+    private static long? PlayerOf(JsonNode? uid) =>
+        uid is JsonValue value && value.TryGetValue(out string? text) && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var player) ? player : null;
 
     /// <summary>Until a frame arrives, or <paramref name="wait"/> has passed on the host's clock.</summary>
     private async Task WaitAsync(TimeSpan wait, CancellationToken stop)

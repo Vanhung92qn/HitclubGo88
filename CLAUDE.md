@@ -444,6 +444,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | xác suất thắng một tay Liêng (chia ngẫu nhiên bài chưa thấy cho các ghế còn trong; có trọng số = đọc bàn) | `LiengOdds.WinChance` | | bot Liêng ở một bàn (mua chip 699, đọc 700/701/709/702) / bot của game Liêng | `LiengBotPlayer` / `LiengBotGame` |
 | bot Phỏm ở một bàn (đọc 850–856) / bot của game Phỏm | `PhomBotPlayer` / `PhomBotGame` | | | |
 | cả bàn Phỏm như mọi ghế thấy (đánh số từ ghế mình) / một ghế trong đó / bộ đọc theo dõi cả bàn từ lúc chia (mất dấu ⇒ không có bàn) | `SeenTable` / `SeenSeat` / `PhomBotPlayer.TableSight` | | ngưỡng Cao thủ Phỏm bỏ nước của Mốc (mức cược mỗi cách chia) | `ExpertBrain.DefaultMargin` |
+| bàn chỉ còn bot (theo khung 202/200 của chính ghế bot ⇒ không nói lời nào, rời ngay) / tập bot director công bố cho các ghế | `CardBotSeat.Alone` (`Follow`) / `CardBotDirector.IsSeatedBot` | | | |
 | vai trò NOLOGIN chủ các hàm đọc của trang admin (bảng game, cổng set-result) / chủ các hàm hỏi nổ hũ | `admin_board_reader` / `jackpot_asker` (V140) | | | |
 | Baccarat (họ game) / Baccarat Kim Tài (gid 420, cc30 dịch vụ `"3971"`) | `Baccarat` (`Games.Baccarat`) / `KimTai` | | cửa Con / Cái / Hoà / Con đôi / Cái đôi (Baccarat, `type` 1..5) | `Gate.Player` / `Banker` / `Tie` / `PlayerPair` / `BankerPair` |
 | bên thắng một ván Baccarat / bộ lá một ván (bài Con + bài Cái, thứ tự chia) | `Winner` / `Coup` | | luật rút lá thứ 3 / thắng tự nhiên (8–9 trên hai lá) | `ThirdCardRule` / `Natural` (`IsNatural`) |
