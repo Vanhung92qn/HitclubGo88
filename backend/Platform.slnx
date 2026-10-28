@@ -18,6 +18,7 @@
     <Project Path="src/Games.Lieng/Games.Lieng.csproj" />
     <Project Path="src/Games.Phom/Games.Phom.csproj" />
     <Project Path="src/Games.RongHo/Games.RongHo.csproj" />
+    <Project Path="src/Games.Poker/Games.Poker.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -36,5 +37,6 @@
     <Project Path="tests/Games.Lieng.Tests/Games.Lieng.Tests.csproj" />
     <Project Path="tests/Games.Phom.Tests/Games.Phom.Tests.csproj" />
     <Project Path="tests/Games.RongHo.Tests/Games.RongHo.Tests.csproj" />
+    <Project Path="tests/Games.Poker.Tests/Games.Poker.Tests.csproj" />
   </Folder>
 </Solution>
