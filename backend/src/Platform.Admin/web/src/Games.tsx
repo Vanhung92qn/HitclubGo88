@@ -17,6 +17,7 @@ const GAMES: Record<number, string> = {
   16: 'Bầu Cua Lộc Thú',
   100: 'Tài Xỉu',
   407: 'Sicbo',
+  420: 'Baccarat Kim Tài',
 }
 const ICON: Record<number, string> = { 9: 'coins', 14: 'coins' }
 

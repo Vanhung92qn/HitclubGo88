@@ -289,6 +289,44 @@ export async function clearBauCuaResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Baccarat set-result (chỉnh cầu): a class of coup — winner 1 Con · 2 Cái · 3 Hoà, and whether each hand opens on a pair.
+export interface BaccaratResult {
+  winner: number
+  playerPair: boolean
+  bankerPair: boolean
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getBaccaratResult(id: number): Promise<Result<BaccaratResult | null>> {
+  const res = await fetch(`/api/admin/games/${id}/baccarat-result`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: BaccaratResult | null }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setBaccaratResult(id: number, winner: number, playerPair: boolean, bankerPair: boolean, note: string | null): Promise<Result<BaccaratResult>> {
+  const res = await fetch(`/api/admin/games/${id}/baccarat-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ winner, playerPair, bankerPair, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: BaccaratResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearBaccaratResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/baccarat-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // The live Bầu Cua table the redesigned board shows (round + countdown + per-gate stakes + history + pending + jackpot).
 // round.status: 1 open · 2 closed (result revealed) · 5 frozen. die1..3 are null until the round is closed.
 export interface BauCuaTable {

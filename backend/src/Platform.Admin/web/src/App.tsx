@@ -7,6 +7,7 @@ import GameResultPage from './GameResult'
 import AutoLosePage from './AutoLose'
 import BauCuaPage from './BauCua'
 import XocDiaPage from './XocDia'
+import BaccaratPage from './Baccarat'
 import CardDealPage from './CardDeal'
 import CardBotsPage from './CardBots'
 import * as api from './api'
@@ -234,7 +235,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'sicbo' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'sicbo' | 'baccarat' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -242,6 +243,7 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'baucua', label: 'Bầu Cua', icon: 'bug' },
   { view: 'xocdia', label: 'Xóc Đĩa', icon: 'disc' },
   { view: 'sicbo', label: 'Sicbo', icon: 'cube' },
+  { view: 'baccarat', label: 'Baccarat', icon: 'cube' },
 ]
 
 interface NavItem {
@@ -474,6 +476,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <BauCuaPage onExpired={onSignedOut} />
           ) : view === 'xocdia' ? (
             <XocDiaPage onExpired={onSignedOut} />
+          ) : view === 'baccarat' ? (
+            <BaccaratPage onExpired={onSignedOut} />
           ) : view === 'sicbo' ? (
             <Placeholder title="Sicbo (chỉnh cầu)" icon="dice" />
           ) : (

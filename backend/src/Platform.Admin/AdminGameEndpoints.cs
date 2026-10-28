@@ -26,6 +26,7 @@ public static class AdminGameEndpoints
     public const string XocDiaResultPath = "/api/admin/games/{id:int}/xocdia-result";
     public const string XocDiaTablePath = "/api/admin/games/{id:int}/xocdia-table";
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
+    public const string BaccaratResultPath = "/api/admin/games/{id:int}/baccarat-result";
 
     private const int MaxNoteLength = 500;
 
@@ -50,6 +51,9 @@ public static class AdminGameEndpoints
         app.MapPost(XocDiaResultPath, SetXocDiaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(XocDiaResultPath, ClearXocDiaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(JackpotPopPath, PopJackpotAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BaccaratResultPath, GetBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BaccaratResultPath, SetBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(BaccaratResultPath, ClearBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -483,6 +487,88 @@ public static class AdminGameEndpoints
         };
     }
 
+    // ---- Baccarat set-result (chỉnh cầu: a class of coup — winner 1..3, a pair on each hand or not); superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetBaccaratResultAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return TypedResults.Ok(new BaccaratResultResponse(ToBaccaratDto(await baccarat.PendingAsync((short)id, ct).ConfigureAwait(false))));
+    }
+
+    private static async Task<IResult> SetBaccaratResultAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        SetBaccaratResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetBaccaratResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is not { Winner: >= 1 and <= 3, PlayerPair: { } playerPair, BankerPair: { } bankerPair } || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await baccarat.SetAsync(
+            (short)id, request.Winner.Value, playerPair, bankerPair,
+            session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            BaccaratResultSetResult.Ok => TypedResults.Ok(new BaccaratResultResponse(ToBaccaratDto(outcome.Pending))),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearBaccaratResultAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        var cleared = await baccarat.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
+    private static BaccaratResultDto? ToBaccaratDto(BaccaratResultOverrideRow? row) =>
+        row is null ? null : new BaccaratResultDto(row.Winner, row.PlayerPair, row.BankerPair, row.CreatedBy, row.CreatedAt, row.Note);
+
     private static bool IsAnimal(int? value) => value is >= 0 and <= 5;
 
     private static BauCuaResultDto? ToBauCuaDto(BauCuaResultOverrideRow? row) =>
@@ -533,4 +619,10 @@ public static class AdminGameEndpoints
     public sealed record PopJackpotRequest(int? Gate, int? Room, string? Note);
 
     public sealed record JackpotPopResponse(string Status);
+
+    public sealed record SetBaccaratResultRequest(int? Winner, bool? PlayerPair, bool? BankerPair, string? Note);
+
+    public sealed record BaccaratResultDto(int Winner, bool PlayerPair, bool BankerPair, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record BaccaratResultResponse(BaccaratResultDto? Result);
 }
