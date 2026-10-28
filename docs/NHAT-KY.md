@@ -31,6 +31,28 @@ Mục mới nhất ở trên cùng.
 - **CI VPS lần 1 đỏ đúng chỗ**: `tools/test_service_tags.py` — image game host không chứa `Games.Baccarat` (host chưa tham chiếu)
   ⇒ danh sách đầu vào mong đợi ghi thêm dòng loại trừ; bước E (host tham chiếu luật) bài này sẽ đỏ lại và gỡ dòng đó.
 - **Kế tiếp**: CI trên VPS (đụng socket/token), gộp `main`, deploy, `e2e/sicbo-flow` trên production — rồi mới bước D (V150, tiền).
+## 2026-10-29 — Bot game bài bước 3: Cao thủ Tiến Lên — XONG, kiểm sống; deploy `main` `14176bf` cả gói của lead
+
+- **Việc**: bước 3 của `THIET-KE-BOT-GAME-BAI.md` (§5.0, §5.1, §6). Mức "Cao thủ" ở Tiến Lên không còn là Mốc: `ExpertBrain` xét nước
+  của Mốc, bỏ lượt (khi theo) và các bộ để lại ít lượt nhất (tối đa 6 nước), mỗi nước trên 16 cách chia lá chưa thấy cho đối thủ
+  (đúng số lá mỗi người); mỗi cách chia dựng lại ván từ trí nhớ của ghế, cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả bằng
+  CHÍNH `Settlement.Settle` (thối, cóng, chặt, đút 3 bích). Hết bài được thì đánh luôn; vào lại ván mà không biết ai đánh bộ trên
+  bàn ⇒ nước của Mốc. Chi tiết + chỗ khác thiết kế: §5.1 "Đã làm".
+- **Tệp chính**: `Games.TienLen/ExpertBrain.cs`; `Games/TienLen/TienLenBotGame.cs` (Cao thủ = `ExpertBrain`); test
+  `Games.TienLen.Tests/BotBrainTests.cs` (`BrainArena` thêm `duplicate` — cùng bộ bài cho mọi vòng xoay ghế — và `netsOf`),
+  `CardBotTableTests` (bàn Tiến Lên mức 2 và 3); admin `CardBots.tsx` (câu về Cao thủ).
+- **Đo** (120 ván mỗi cỡ bàn, cược 1.000): bàn 2 **+2.833 ± 905** xu/ván (thắng 67/120); bàn 4 **+6.283 ± 1.780** (thắng 41/120,
+  chia đều là 30) — cả hai quá 3 sai số chuẩn. Release p99 60–125 ms một quyết định (Debug dưới cả bộ test chậm ~8 lần — ngưỡng thời
+  gian trong test chỉ để bắt bùng nổ: 3 s). **Đột biến**: Cao thủ trả nước của Mốc ⇒ sàn đấu đỏ ở cả hai cỡ bàn (net đúng 0).
+  Luật Tiến Lên 390 xanh; bot game bài 43 (3 lượt); kiến trúc 47 (trừ 3 tệp CRLF có sẵn trong `docs/lich-su/BACKUPMEMORY`).
+- **Deploy** (chủ dự án duyệt "deploy cả gói"): `main` `14176bf` gồm cả các commit lead đã gộp mà chưa deploy — F1 mối nối 2 sửa
+  đổi 5 (`0b0b4a5`), tên Sâm/Liêng ở lịch sử chơi (`7aefb3a`), `77ec691`, V140 chủ hàm definer (`93237b5`). Migrator áp
+  `20261029030000_AdminDefinerOwners` (64 migration); game-probe PASS 12; hàm SECURITY DEFINER thuộc superuser: **0** (trước 6 — sáu
+  hàm admin giờ thuộc `admin_board_reader` / `jackpot_asker`, NOLOGIN); reconcile sạch (5.025 tài khoản, 184.961 giao dịch); log
+  4 dịch vụ 0 lỗi.
+- **Kiểm sống** (bot Tiến Lên mức 3 trên prod): bàn 34 cược 1K — ván **#1281** (2 ghế), **#1282–#1284** (4 ghế), **mọi ghế bot
+  `machine_turns = 0`**, `verify.sh 1 4` PASS, log gamehost 0 lỗi, 0 lệnh bị từ chối.
+
 ## 2026-10-29 — Bot game bài bước 2: trần lỗ ngày + gỡ lỗ (Nhẹ / Mạnh), VIP về hạng 0 — XONG, kiểm sống (prod `6ee5257`)
 
 - **Việc**: bước 2 của `THIET-KE-BOT-GAME-BAI.md` (§12; chủ dự án chốt 2026-10-28: trần ~500K/ngày là NGƯỠNG kích hoạt gỡ, mặc
@@ -64,7 +86,7 @@ Mục mới nhất ở trên cùng.
   trò chạy migration tạo ra chúng. Đó là `game.taixiu_admin_table`, `baucua_admin_table`, `xocdia_admin_table`,
   `live_round_has_real_bettor`, `admin_ask_baucua_jackpot`, `admin_ask_xocdia_jackpot` — đúng sáu "kẻ vi phạm" làm đỏ
   `LedgerBypassTests.No_security_definer_function_is_owned_by_a_superuser`.
-- **Tệp**: `Sql/V140_admin_definer_owners.sql`, migration `20261028200000_AdminDefinerOwners`, test
+- **Tệp**: `Sql/V140_admin_definer_owners.sql`, migration `20261029030000_AdminDefinerOwners`, test
   `Security/AdminDefinerTests.cs`, bốn danh sách `LiveMigrationTests`.
 - **Nghiệp vụ**: hai vai trò NOLOGIN (khuôn V017: tạo nếu chưa có, từ chối to nếu có thành viên theo cả hai chiều, hạ quyền
   tường minh, `NOINHERIT`). `admin_board_reader` giữ bốn hàm đọc: SELECT các bảng ván/cửa/kết quả chờ/hũ của ba game, cột
@@ -82,6 +104,12 @@ Mục mới nhất ở trên cùng.
   **Đột biến** (đỏ đúng lý do, đã khôi phục, `cmp` khớp bản gốc): bỏ quyền đọc của `player_lifetime` ⇒ `permission denied for
   table rollup_day` · bỏ INSERT của `jackpot_asker` ⇒ `permission denied for table jackpot_pop` (cả Bầu Cua và Xóc Đĩa) · bỏ
   đổi chủ `xocdia_admin_table` ⇒ bài chủ hàm đỏ.
+- **Prod** (LIVE trong `main` `14176bf`, phiên bot deploy; lead kiểm 2026-10-28 19:06 UTC qua `psql` của `platform_owner`, mỗi
+  hàm chạy dưới `SET LOCAL ROLE backoffice_app` như trang admin): sáu hàm thuộc `admin_board_reader` / `jackpot_asker`, không
+  superuser. Bảng Tài Xỉu 100 (ván 4327), Bầu Cua 16 và 12, Xóc Đĩa 14/0 và 9/0 đều trả dữ liệu; cổng set-result trả `f`. Hai
+  lệnh hỏi hũ (16; 14 phòng 0) INSERT thật — ra id 15, 16 — trong `BEGIN … ROLLBACK`: sau đó 0 dòng `asked_by = 'lead-check'`
+  (chỉ tốn hai số identity). Lúc kiểm, Tài Xỉu không có người thật cược ⇒ nhánh lãi/lỗ trọn đời chưa chạy trên prod; test
+  `AdminDefinerTests` phủ nhánh đó.
 - **Cạm bẫy / nợ**: game mới mà ván của nó nối vào `report.round_positions` phải GRANT SELECT cho `admin_board_reader` trong
   cùng migration, không thì bảng Tài Xỉu của admin vỡ "permission denied" (bài TX của `AdminDefinerTests` bắt). Hàm definer
   mới của làn nào cũng phải `ALTER FUNCTION … OWNER TO` một vai trò NOLOGIN — chốt superuser bắt. Trong MTP,
@@ -125,6 +153,9 @@ Mục mới nhất ở trên cùng.
   `Lieng` của `Platform.GameHost.Tests` 706/706 trên PG thử. **Đột biến** (mỗi phép đỏ đúng bài, đã khôi phục): `Dealable` về
   `>= _stake` · `Hold` T2 về `_stake` · bỏ cận trên `DealtFromStakes > LeastStakes` · tệp đóng băng thiếu tham số mới ⇒
   `FrozenSeamsTests` đỏ (6/6 xanh sau khôi phục).
+- **Prod**: LIVE trong `main` `14176bf`. Tới 2026-10-28 19:06 UTC chưa có ván Liêng nào sau deploy (ván cuối #1098 lúc 16:22
+  UTC; 10 ván trong 6 giờ trước đó, 57 ghế, ghế nào cũng giữ ≥ mức cược); log gamehost 20 phút đầu: 0 lỗi, không câu từ chối
+  dựng bàn nào. Đường F1 của Liêng trên prod chờ ván Liêng đầu tiên (chủ dự án chơi tay).
 - **Cạm bẫy**: luật K3 chỉ chạy ở bàn **chờ** — bản test đầu có hai ghế khác vẫn được chia nên bàn đang chơi, ghế thiếu chip
   không rời; test dùng bàn hai ghế để bàn quay về chờ. Mục `re` của Mậu Binh vốn gọi "sửa đổi 5" dời thành 6. Bot Liêng
   (`LiengBotPlayer`) mua chip khi dưới một mức cược — đúng cho Liêng; bot Poker sau này phải dùng `LeastDealt`.
