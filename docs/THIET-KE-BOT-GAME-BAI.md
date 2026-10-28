@@ -347,6 +347,30 @@ trọng số; host: `LiengBotPlayer` đếm `Opponent.Raises`; bước 6 của �
 - **Sàn đấu** (`Games.Phom.Tests/BotBrainTests`, 300 ván qua `Round` + quyết toán thật): bàn 4 Mốc thắng 221/300, +5.983 xu/ván ở
   cược 1.000; bàn 2 thắng 250/300, +2.290 xu/ván.
 
+**Đã làm (2026-10-29) — Cao thủ Phỏm** (`Games.Phom/ExpertBrain.cs`, `SeenTable`/`SeenSeat` trong `Brains.cs`; host:
+`PhomBotPlayer.TableSight`; bước 7 của §9):
+
+| Phần | Cách làm |
+|---|---|
+| Quyết định | Hai việc mỗi lượt: ăn hay bốc (khi máy chủ báo được ăn), và đánh lá nào. Báo ù, hạ, gửi vẫn là nước của Mốc (nước của luật) |
+| Nước ứng viên | Nước của Mốc trước; được ăn thì thêm "bốc"; khi đánh thì thêm các lá được phép đánh khác — lá rác trước, điểm cao trước — tối đa **6** |
+| Bàn đã thấy | `SeenTable`: mỗi ghế số lá, cây đã ăn chưa hạ, lá trên chiếu, thứ tự hạ, đã đi chưa; mọi phỏm trên bàn (cả lá gửi), số lá nọc, lá vừa đánh, mọi lần ăn (giá, cây chốt). Bộ đọc khung (`PhomBotPlayer.TableSight`) dựng từ 850–856, đánh số từ chính ghế đó theo thứ tự đánh (`lpi` xếp theo ghế; mỗi 851 kiểm người tới lượt đúng là ghế kế còn lượt) |
+| Lấy mẫu | **32** cách chia các lá chưa thấy (`ExpertBrain.Unseen`: phải khớp ĐÚNG số lá ẩn — tay các ghế khác trừ cây đã ăn, nọc, và ở bàn dưới 4 người các lá không chia). Tay mỗi ghế khác được rút sao cho hạ được các cây nó đã ăn, không là ù khan khi nó chưa đi, và — khi nó chưa hạ — **không ăn được lá nào nó đã để qua** (lá của ghế trước nó còn trên chiếu: Mốc ăn mỗi khi được) |
+| Chấm | Mỗi nước × mỗi cách chia: dựng lại ván (`RoundState`), cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả bằng CHÍNH `Settlement.Settle` (điểm, móm, ù, đền làng, mọi lần ăn) |
+| Ngưỡng | Chỉ bỏ nước của Mốc khi nước khác hơn **0,5 mức cược mỗi cách chia** (đo 2026-10-29: không ngưỡng thì chơi theo nhiễu và thua ở bàn 2) |
+| Không đủ biết | Vào lại ván (không biết các lần ăn đã qua), hay một khung không khớp điều đã biết ⇒ không có bàn tới hết ván ⇒ nước của Mốc |
+
+- **Sàn đấu** (cùng bộ bài cho mọi vòng xoay ghế, cược 1.000): bàn 2 **+203 ± 98** xu/ván (1.200 ván — ván hai người ngắn, nọc 7
+  lá, hên xui lấn át); bàn 4 **+622 ± 225** (600 ván). Release p99 5–11 ms một quyết định. Đột biến "Cao thủ luôn trả nước của
+  Mốc" ⇒ 0 ± 95 và 0 ± 213 xu/ván ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
+- **Bộ đọc** (`PhomBotPlayerTests`): 150 ván 2–4 ghế (số ghế có lỗ) qua CHÍNH `PhomRound` và khung của server, ghế nào cũng là
+  bot; ở mỗi quyết định điều bot biết đúng bằng điều trạng thái luật cho thấy (hơn 3.000 quyết định, có ăn, ăn chốt, hạ, gửi).
+  Đột biến: không bỏ lá bị ăn khỏi chiếu ⇒ đỏ; thứ tự hạ luôn 0 ⇒ đỏ.
+- **Chỗ khác thiết kế:** không viết tay "giữ cạ" hay "không nuôi người sau" — mô phỏng chấm thay (lá đánh ra mà người sau ăn được
+  thì ván mô phỏng mất tiền ăn). Suy luận "để qua" là xấp xỉ: xét bằng tay HIỆN GIỜ (không biết tay lúc lá được đưa — lá bốc là
+  bài úp) và giả định ghế khác ăn mỗi khi được; người thật có thể không ăn ⇒ cách chia nào không rút được tay khớp thì bỏ cách
+  chia đó.
+
 ## 6. Đo "cao thủ": sàn đấu
 
 - **Chạy như bàn thật.** Mỗi game một sàn đấu ngoài tuyến chạy CHÍNH `ITableRound` của game (`Begin`, `Handle`, `Elapsed` — một giá

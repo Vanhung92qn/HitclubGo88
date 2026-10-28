@@ -211,8 +211,11 @@ public sealed class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
-    [Fact]
-    public async Task At_a_phom_table_the_bots_draw_eat_lay_and_throw_a_round_the_table_takes_and_leave_once_played()
+    /// <param name="skill">2 the baseline · 3 the expert, weighing its eats and throws over the whole table it read from the real frames.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task At_a_phom_table_the_bots_draw_eat_lay_and_throw_a_round_the_table_takes_and_leave_once_played(short skill)
     {
         await using var world = await World.StartAsync(new PhomGame(), new PhomBotGame(), seats: 4);
         var person = await world.JoinAsync(Person);
@@ -223,7 +226,7 @@ public sealed class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var director = world.Director(botsPerTable: 3);
+        var director = world.Director(botsPerTable: 3, skill);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
         // The person — the owner — starts, and the round is played to its end: every bot draws or eats and throws its cards.
