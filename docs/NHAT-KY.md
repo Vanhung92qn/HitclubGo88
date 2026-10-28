@@ -5,6 +5,42 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — V140: sáu hàm SECURITY DEFINER của trang admin có chủ NOLOGIN riêng (hết vi phạm `CLAUDE.md` §3.3)
+
+- **Việc**: phiên bot báo, đã tra `pg_proc` trên prod: sáu hàm định nghĩa ở V037–V092 thuộc `platform_owner` (SUPERUSER), vì vai
+  trò chạy migration tạo ra chúng. Đó là `game.taixiu_admin_table`, `baucua_admin_table`, `xocdia_admin_table`,
+  `live_round_has_real_bettor`, `admin_ask_baucua_jackpot`, `admin_ask_xocdia_jackpot` — đúng sáu "kẻ vi phạm" làm đỏ
+  `LedgerBypassTests.No_security_definer_function_is_owned_by_a_superuser`.
+- **Tệp**: `Sql/V140_admin_definer_owners.sql`, migration `20261028200000_AdminDefinerOwners`, test
+  `Security/AdminDefinerTests.cs`, bốn danh sách `LiveMigrationTests`.
+- **Nghiệp vụ**: hai vai trò NOLOGIN (khuôn V017: tạo nếu chưa có, từ chối to nếu có thành viên theo cả hai chiều, hạ quyền
+  tường minh, `NOINHERIT`). `admin_board_reader` giữ bốn hàm đọc: SELECT các bảng ván/cửa/kết quả chờ/hũ của ba game, cột
+  tên–loại–nhãn của `identity.player`, cột IP của `identity.login`, cột `owner_id, kind, balance` của `ledger.account`, EXECUTE
+  `round_has_blocking_stake`, và những gì `report.player_lifetime` (hàm INVOKER) đọc qua `report.round_positions` — bảng ván
+  của MỌI game. `jackpot_asker` giữ hai hàm hỏi hũ: đọc ván đang nhận cược, INSERT đúng các cột của lệnh hỏi vào
+  `game.jackpot_pop` (+ SELECT cột của `RETURNING id` và trọng tài `ON CONFLICT`). Thân hàm và quyền EXECUTE (chỉ
+  `backoffice_app`) không đổi. Số V140 thuộc dải của lead (V140–V149); mốc EF `20261029030000` đứng sau mọi migration trên
+  `main` lúc gộp (V096 `20261029020000` của phiên bot). Mốc của các làn (Xì Tố `20261029000000`) có thể đứng trước một
+  migration đã áp trên prod: EF vẫn áp mọi migration còn thiếu, theo thứ tự mã — không có chốt thứ tự.
+- **Kiểm**: trước đây KHÔNG bài nào chạy thật sáu hàm này (chỉ có một bài `has_function_privilege`). `AdminDefinerTests`
+  chạy từng hàm bằng `backoffice_app` trên ván thật để MỌI câu lệnh trong hàm đều chạy — thiếu quyền chỉ lộ khi câu cần nó chạy
+  (lãi/lỗ trọn đời của người cược Tài Xỉu; INSERT của lệnh hỏi khi có ván nhận cược). 16/16: chốt superuser (trước đỏ 6) +
+  4 bài mới + 11 `LiveMigrationTests`; `BackofficeSchemaTests` + `PlayerDirectoryTests` 127/127; Architecture 47/47.
+  **Đột biến** (đỏ đúng lý do, đã khôi phục, `cmp` khớp bản gốc): bỏ quyền đọc của `player_lifetime` ⇒ `permission denied for
+  table rollup_day` · bỏ INSERT của `jackpot_asker` ⇒ `permission denied for table jackpot_pop` (cả Bầu Cua và Xóc Đĩa) · bỏ
+  đổi chủ `xocdia_admin_table` ⇒ bài chủ hàm đỏ.
+- **Cạm bẫy / nợ**: game mới mà ván của nó nối vào `report.round_positions` phải GRANT SELECT cho `admin_board_reader` trong
+  cùng migration, không thì bảng Tài Xỉu của admin vỡ "permission denied" (bài TX của `AdminDefinerTests` bắt). Hàm definer
+  mới của làn nào cũng phải `ALTER FUNCTION … OWNER TO` một vai trò NOLOGIN — chốt superuser bắt. Trong MTP,
+  `--filter-class` và `--filter-method` cùng lúc là **AND** (0 bài chạy, exit 8) — gộp nhiều lớp thì dùng `--filter-method
+  "Ns.Class.*"`.
+
+## 2026-10-29 — Bài đỏ có sẵn: `PlayerDirectoryTests` đặt nhãn 4 đã bị V042 xoá
+
+- **Việc**: V042 (`drop_marketing_label`) xoá nhãn 4 khỏi `identity.player_label`; `Sets_clears_and_audits_a_label` vẫn đặt
+  nhãn 4 ⇒ vi phạm khoá ngoại. Đổi sang 7 (VIP); quét cùng hình dạng: bài người chơi không tồn tại cũng đổi 4 → 7 (nó xanh nhờ
+  không có dòng nào, không phải nhờ nhãn có thật). `PlayerDirectoryTests` xanh trong 127/127 ở trên.
+
 ## 2026-10-29 — Lịch sử chơi: tên Sâm Lốc (gid 2) và Liêng (gid 5) thay vì "Game bài"
 
 - **Việc**: lỗi trên prod do phiên bot báo. Popup "Lịch sử chơi" ghi ván của hai game bài đang LIVE là "Game bài", vì
