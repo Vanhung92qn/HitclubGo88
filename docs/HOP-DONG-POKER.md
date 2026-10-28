@@ -1,7 +1,7 @@
 # Hợp đồng dây — Poker Texas Hold'em (gid 6)
 
 Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa màn bàn Poker của client (họ `BaseBettingGame`) và server.
-**Bản đề xuất, chờ chủ dự án duyệt** (làn `game/poker`); server chưa có. Thiết kế + plan: `THIET-KE-POKER.md`. Khung dùng chung
+**Chủ dự án duyệt theo đề xuất 2026-10-28** (làn `game/poker`); server chưa có. Thiết kế + plan: `THIET-KE-POKER.md`. Khung dùng chung
 (sảnh, đặt phòng, ví bàn `699`, `204/5/698`, `200/203`, chat) giống hệt Liêng — chỉ ghi chỗ khác; phần chung đọc ở
 `HOP-DONG-LIENG.md` (§1–§3, §5, §6, §11) và `THIET-KE-VI-BAN.md`.
 
@@ -220,7 +220,7 @@ Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` §3.13). Client không t
 
 ## 11. Chat, báo quây, lỗi
 
-Như Liêng (`HOP-DONG-LIENG.md` §11; PMM:74, 85-88, 200-206); câu chat sẵn của Poker ở PFS:2080. [ĐỊNH NGHĨA — **chờ duyệt**] Lời từ
+Như Liêng (`HOP-DONG-LIENG.md` §11; PMM:74, 85-88, 200-206); câu chat sẵn của Poker ở PFS:2080. [ĐỊNH NGHĨA — **chủ dự án đã duyệt, 2026-10-28**] Lời từ
 chối lệnh trong ván (`[5,{cmd:1, mgs}]`, chỉ người gửi; `PokerWords`) — chỉ tới trang gửi muộn hoặc không phải client:
 
 | Khi | Câu |
@@ -234,7 +234,7 @@ chối lệnh trong ván (`[5,{cmd:1, mgs}]`, chỉ người gửi; `PokerWords`
 
 ## 12. Luật
 
-Luật đề xuất ở `THIET-KE-POKER.md` §3 (chờ duyệt). Client **không** quyết ai thắng: nó chỉ tự chấm **nhãn bài của chính mình** sau
+Luật đã chốt ở `THIET-KE-POKER.md` §3. Client **không** quyết ai thắng: nó chỉ tự chấm **nhãn bài của chính mình** sau
 mỗi lần lật lá chung (tổ hợp 5 trong 2 + lá chung, `getMark`, PFS:2427-2447; ACL:325-336) — server đối chiếu nhãn đó trên **cả
 2.598.960** bộ 5 lá bằng `tools/poker-diff` (như `tools/lieng-diff`); chỗ lệch là lỗi client, ghi ở §13, không đổi luật.
 
@@ -271,5 +271,6 @@ Probe với client thật (bản build `Client/build/web-mobile`) và máy chủ
 | P7 | rớt mạng ⇒ `202 re 1`: `cmc`, `D/sb/bb` chuỗi, `pots`, `pS 6`, `rmT`, bài mình; người xem giữa ván (`gS 4` không `re`) |
 | P8 | chạy bài: `753` không `tP` ×2 rồi `752` — có treo / vẽ sai không; phương án dự phòng `752` đủ 5 lá |
 
-**Còn mở** (đề xuất ở `THIET-KE-POKER.md` §6, §8): mức tố nhỏ nhất (Q2); chip tối thiểu để được chia = `2b` cần khung (F1); `202`
-của người xem giữa ván (F2); cách chạy bài (P8); `tfeg` (P6); câu từ chối §11.
+**Đã chốt** (chủ dự án 2026-10-28, "theo đề xuất" — `THIET-KE-POKER.md` §8): tố ít nhất theo client (≥ `b`); chạy bài từng vòng bằng
+`753` không `tP` (P8 xác nhận); `tfeg` 7 s (P6 đo); câu từ chối §11. **Còn mở:** chip tối thiểu để được chia = `2b` cần khung (F1, chờ
+lead); `202` của người xem giữa ván (F2, tuỳ chọn).

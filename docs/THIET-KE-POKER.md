@@ -1,7 +1,7 @@
 # Thiết kế — Poker Texas Hold'em (gid 6)
 
 Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + plan của Poker trên khung bàn bài, mô hình ví bàn.
-**Đề xuất, chờ chủ dự án duyệt §3 và §8; chờ lead trả lời §6** (làn `game/poker`, worktree `C:\game-poker`). Hợp đồng dây:
+**Chủ dự án DUYỆT §3 và §8 "theo đề xuất" (2026-10-28); chờ lead trả lời §6** (làn `game/poker`, worktree `C:\game-poker`). Hợp đồng dây:
 `HOP-DONG-POKER.md`. Khung nền: `THIET-KE-P6.md`, `THIET-KE-VI-BAN.md`; mẫu gần nhất: Liêng (`THIET-KE-LIENG.md`).
 
 **Mục lục.** 1 Phạm vi · 2 Sự thật nền · 3 Luật đề xuất · 4 Cắm vào khung · 5 Đường tiền · 6 Đề xuất cho lead · 7 Plan ·
@@ -37,7 +37,7 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + 
   Poker trong chú thích) ⇒ bộ chấm 7 lá viết mới; đối chứng bằng **số tổ hợp sách giáo khoa** (§7 B1) + một bản đọc JS độc lập (B2) +
   nhãn của client (B3).
 
-## 3. Luật đề xuất (No-Limit Texas Hold'em) — chờ duyệt
+## 3. Luật đã chốt (No-Limit Texas Hold'em) — chủ dự án 2026-10-28: "theo đề xuất"
 
 | # | Luật | Đề xuất | Nguồn / lý do |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + 
 | `backend/src/Games.Poker/` (chỉ tham chiếu `Platform.Core`) | `Card`, `HandValue` + `HandEvaluator` (5 tốt nhất trong 7, giá trị so được một số `long`, nhãn 0–9, `BestFive`), `Deal` (xáo 52 lá qua `IShuffleSource`: 2 lá mỗi ghế + 5 lá chung; người chia, mù), `Round` (bất biến; `Start`, `Apply`, `Elapsed`-friendly `TimeoutMove`, `RaiseRange`, `RunOut`), `Settlement` (nồi phụ, chia nồi, chip lẻ, phế), `RoundView` (góc nhìn một ghế: bài mình + lá chung đã lật), `PokerRoundTranscript` |
 | `backend/src/Platform.Protocol/Poker/` | `PokerWire` (gid 6, mã lệnh, hằng client), `PokerFrames` (`750`, `751`, `753`, `752`, `202` chờ / xem / nối lại) |
 | `backend/src/Platform.GameHost/Games/Poker/` | `PokerGame` (`ITableGame` + `ISteerableDeal`: gid 6, `Rules` = ghế {5, 9}, 15 mức, ≥ 2 người, `ReadyThenCountdown(754, 15 s)`, phế, `tfeg`, `EveryTable`, `BuyInRules`; `RoomCommands` = {757, 758, 759, 760}; `HoldFor` ném như Liêng; `ParametersOf` = `{"button":n|null}`), `PokerRound` (`ITableRound`), `PokerFrameTypes` (khung ghế chỉ dựng từ `RoundView`; khung cả bàn chỉ dựng từ sự kiện luật), `PokerClock`, `PokerWords`, `PokerMemory` (ghế người chia ván trước) |
-| Đăng ký | một dòng `CardTableHosting`; `COPY` Dockerfile; `Platform.slnx`; migration **V100** (`game_switch(6)` **đóng**, `card_game(6, money_model 2)`) |
+| Đăng ký | một dòng `CardTableHosting`; `COPY` Dockerfile; `Platform.slnx`; migration **V110** (`game_switch(6)` **đóng**, `card_game(6, money_model 2)`) |
 
 **Sự kiện luật → khung** (một đổi một, như Liêng):
 
@@ -110,7 +110,7 @@ bao giờ chạy trước thanh 20 s của client.
 |---|---|---|---|
 | **F1** | Chip tối thiểu để được chia = **2 × mức cược** (mù lớn) | Sửa đổi 5 của mối nối 2: `BuyInRules` thêm `DealtFromStakes` (mặc định 1; Poker 2) ⇒ `TableActor.Stack.Dealable` (`:19`), số `Hold` của yêu cầu chia T2 (`CardTableStore.Stack.cs:170` so `request.Hold`), giữ chỗ ghế thiếu chip K3 (cùng `Dealable`). Liêng, Xì Tố không đổi | Poker tự đặt mù lớn thiếu thành tất tay (luật chuẩn) ⇒ client đã tự trừ `2b` nên **hiện chip âm** ở ghế BB tới `752`; khung không mời ghế chip ∈ [`b`, `2b`) nạp thêm dù client đã mở popup |
 | F2 | `202` cho người **chỉ xem** vào giữa ván | (tuỳ chọn, cùng HANDOFF của Liêng) cho game một "góc nhìn công khai" của ván khi dựng `202`: lá chung đã lật, D/SB/BB, nồi, cược vòng | bản đầu chấp nhận: `202` đó không có lá chung / nồi; `753` / `752` tự vẽ lại (`HOP-DONG-POKER.md` §4.3) |
-| F3 | Số migration | dành **V100–V109**, mã thời gian từ `20261029000000` | — |
+| F3 | Số migration | dành **V110–V119**, mã thời gian từ `20261029100000` (V100–V109 làn Xì Tố đã xin) | — |
 | F4 | Phần dùng chung lúc gộp | số công tắc + `card_game` "…,6:2" của test đếm; tên game 6 ở admin `Games.tsx` và lịch sử chơi; trang "Can thiệp game bài" nhận gid 6 + bài đích danh; `tools/test_service_tags.py` | — |
 | — | Xác nhận | nồi phụ / chia nồi / 4 vòng / chạy bài nằm **trong game**, mối nối không đổi (§2) | — |
 
@@ -139,19 +139,19 @@ B3. tools/poker-diff: getMark của client (ACL) vs loại bài của server tr�
 B4. Probe client thật + máy chủ giả (e2e/probes-poker P1–P8, e2e/stub/poker-world.mjs), cả hai bộ mã
     → verify: mỗi probe ghi hành vi; đo hoạt cảnh chia / lật lá / tfeg; chốt cách chạy bài (P8); mỗi probe có một đột biến tự kiểm
       phải CHANGED.
-B5. Khung dây + cắm khung (Platform.Protocol/Poker, Platform.GameHost/Games/Poker, CardTableHosting, Dockerfile, slnx, V100)
+B5. Khung dây + cắm khung (Platform.Protocol/Poker, Platform.GameHost/Games/Poker, CardTableHosting, Dockerfile, slnx, V110)
     → verify: khung vàng viết tay từng chữ, cả hai bộ mã (750, 751, 753, 752, 202 chờ / xem / nối lại); quét ~120 bàn qua TableActor
       thật: bất-can-thiệp lá úp — đổi lá ghế khác và lá chung CHƯA lật ⇒ khung tới X giống từng byte; PokerPlugInTests (kiến trúc);
       python -B tools/test_service_tags.py.
     + đột biến phải đỏ: 753 gửi lá của vòng sau · bài ghế khác vào 750 / 202 · sb dạng chuỗi ở 750 · cb cộng dồn cả ván.
 B6. PostgreSQL thật: PokerOnPostgresTests (≥ 24 ván qua CardTableStore: mua / nạp, nồi phụ, chia nồi, rời bàn trả chip)
-    → verify: đối soát sổ cái 0 lệch, COUNT giao dịch đúng số, không đồng nào sinh / mất; LiveMigrationTests có V100.
+    → verify: đối soát sổ cái 0 lệch, COUNT giao dịch đúng số, không đồng nào sinh / mất; LiveMigrationTests có V110.
 B7. Soát đối kháng 1 vòng (tiền + lá úp); vòng 2 chỉ khi vòng 1 có lỗi cao trên đường tiền, chỉ đọc bản sửa.
 B8. NHAT-KY, bảng thuật ngữ CLAUDE.md, README; commit; push nhánh; HANDOFF cho lead (gộp, F4); deploy lab, công tắc ĐÓNG;
     chủ dự án mở game ở admin, thử bằng client thật (buồng lái e2e/cockpit).
 ```
 
-## 8. Câu hỏi cho chủ dự án
+## 8. Câu hỏi cho chủ dự án — ĐÃ CHỐT 2026-10-28: cả 9 câu "theo đề xuất" (cột Đề xuất là câu chốt)
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
