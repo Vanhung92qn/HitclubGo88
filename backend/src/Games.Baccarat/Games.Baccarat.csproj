@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Baccarat's rules, the game family's shared core (CLAUDE.md §2 "game family"; first variant Kim Tài, gid 420, client
+       bundle cc30-bacc-kimtai-3971), pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The random source
+       is injected; the one used for money draws with RandomNumberGenerator. Only Platform.Core: enforced by
+       Platform.Architecture.Tests. Design: docs/THIET-KE-BACCARAT.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

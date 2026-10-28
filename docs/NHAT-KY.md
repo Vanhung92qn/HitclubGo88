@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Baccarat Kim Tài (gid 420), làn `game/baccarat`: hợp đồng + thiết kế (ĐÃ DUYỆT) + bước B luật thuần `Games.Baccarat`
+
+- **Việc**: đọc 5 bundle Baccarat của client — chỉ **Kim Tài 420** (cc30, cùng khung cc-common với Sicbo 407, sảnh bật) làm được
+  ngay; 324/328 (C5) và 316/504 (Livestream) cần cổng mới + video người chia. Viết `HOP-DONG-BACCARAT.md` + `THIET-KE-BACCARAT.md`.
+  Chủ dự án **chốt theo mọi đề xuất** (Q0–Q9, `THIET-KE-BACCARAT.md` §10) và cho **game Livestream để sau** (chờ luồng Livestream).
+- **Sự thật nền rút được** (dẫn dòng ở hợp đồng): lá `chất×13 + hạng−1`, chất ♥0 ♦1 ♣2 ♠3 (đọc skin spine + atlas của bundle — KHÁC
+  game bài Simms); `cr` mang điểm do server tính (client không có luật); luật rút lá 3 chỉ có trong **ảnh luật**; MD5 chèn `keyR`
+  vào giữa khoá sau ký tự `keyI` (khác Sicbo); `getStatisticBaccarat` gọi **không token**; `getTablePlayers` đọc `totalHits`
+  (khác Sicbo); `getLastResult` không được gọi; client dừng cược trước `nt` 3 s (Sicbo 2 s).
+- **Bước B — `backend/src/Games.Baccarat`** (thuần, chỉ `Platform.Core`): `Card`, `Coup` + `ThirdCardRule` (bộ lá một ván không đúng
+  luật rút lá thì không tạo được), `Shoe` (8 bộ, xáo mới mỗi ván, rút đều trong số lá còn lại), `Gate`/`OutcomeClass` (12 lớp: bên
+  thắng × đôi Con × đôi Cái — tiền của ván chỉ phụ thuộc lớp), `Paytable` (phần vạn: Con 2 · Cái 1,95 · Hoà 9 · Đôi 12; Hoà hoàn
+  Con/Cái), `RoundRules` (quyết toán; cược phải bội 1.000 ⇒ 1,95× luôn nguyên, phần dư ném lỗi chứ không làm tròn mất),
+  `BetAdmission` (chép khuôn Sicbo: TỔNG trên cửa, `remains`, + bội 1.000), `RoundSchedule` (9/25/3/6–12/8 s; mốc lộ trở đi phụ
+  thuộc số lá), `RoundDraw`/`Commitment` (MD5 có `keyI`, `keyR = "p1,p2[,p3]-b1,b2[,b3]"`), `Levers.cs` (`CoupSearch` chia shoe mới
+  tới khi trúng lớp — tối đa 100.000 lần, không thấy thì trả null để giữ bài RNG; `AutoLose.Worst` trả MỌI lớp `HouseNet` lớn nhất
+  để chọn theo xác suất tự nhiên, không đều — chọn đều thì "Hoà + hai đôi" ra 1/12 ván).
+- **Kiểm**: `tests/Games.Baccarat.Tests` 102 bài xanh. Xác suất **ghim bằng số đếm chính xác** trên 416·415·…·411 cách chia (đếm
+  qua chính luật production, đối chiếu số Python độc lập): Con 44,6247 % · Cái 45,8597 % · Hoà 9,5156 % · mỗi đôi 31/415; tiền về
+  mỗi cửa < 1 (98,76 / 98,94 / 85,64 / 89,64 %). Bảng rút lá 3 kiểm đủ 8×13×6 ô (gõ lại từ ảnh, không từ mã). 200.000 ván hạt giống
+  trong 5σ. Kiến trúc 46/46 (thêm `Games.Baccarat` vào luật phụ thuộc + quét thuần khiết).
+- **Đột biến 12/12 ĐỎ** (kịch bản tạm, đã khôi phục): Cái 3 rút cả khi lá 3 Con là 8 · Cái 6 rút với 5 · Con rút ở 6 · đôi theo điểm
+  · Cái trả 2 · Hoà không hoàn Con · tách khoá lệch 1 · shoe chọn lệch 1 · nhận cược lẻ phỉnh · quyết toán cược lẻ phỉnh · auto thua
+  giữ một lớp hoà · tìm ván trả bừa.
+- **Cạm bẫy / đánh đổi**: "đôi" trong ảnh luật ghi "giống điểm" — chốt **cùng hạng** (10-K không phải đôi). Xác suất pin theo "xáo
+  mới mỗi ván" — đổi sang shoe nhiều ván thì các số này đổi. Chưa có bản live để đo ⇒ thời lượng/tỷ lệ là đề xuất đã duyệt, không
+  phải số đo.
+- **Kế tiếp**: bước C — tách đường cắm cc30 khỏi Sicbo (không đổi hành vi), deploy + e2e Sicbo TRƯỚC mọi mã Baccarat.
+
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
 - **Việc** (chủ dự án duyệt `THIET-KE-CAN-THIEP-GAME-BAI.md` §11 "theo đề xuất"): hai cần gạt cho 5 game bài trên khung bàn

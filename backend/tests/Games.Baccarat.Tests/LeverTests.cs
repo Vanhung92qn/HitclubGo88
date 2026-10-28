@@ -1,0 +1,79 @@
+namespace Games.Baccarat.Tests;
+
+/// <summary>The admin levers' pieces: a coup of a chosen class, and the classes that keep the house the most.</summary>
+public sealed class LeverTests
+{
+    private const int Player = (int)Gate.Player;
+    private const int Banker = (int)Gate.Banker;
+    private const int Tie = (int)Gate.Tie;
+    private const int PlayerPair = (int)Gate.PlayerPair;
+    private const int BankerPair = (int)Gate.BankerPair;
+
+    private static PlacedBet Bet(long id, int gate, long amount) => new(id, 7, gate, amount);
+
+    [Fact]
+    public void A_search_finds_a_coup_of_every_class_even_the_rarest()
+    {
+        var random = new SeededSource(7);
+        foreach (var target in OutcomeClass.All)
+        {
+            var coup = CoupSearch.Find([target], random);
+            Assert.NotNull(coup);
+            Assert.Equal(target, OutcomeClass.Of(coup));
+        }
+    }
+
+    [Fact]
+    public void A_search_that_runs_out_finds_nothing_rather_than_making_a_coup_up()
+    {
+        // One deal only, of a natural Player win: no tie in it.
+        var source = new ScriptedSource(Deals.DrawsFor(Deals.C(9), Deals.C(3), Deals.C(13), Deals.C(4)));
+        Assert.Null(CoupSearch.Find([new OutcomeClass(Winner.Tie, false, false)], source, mostDeals: 1));
+        Assert.Throws<ArgumentException>(() => CoupSearch.Find([], new SeededSource(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CoupSearch.Find(OutcomeClass.All, new SeededSource(1), mostDeals: 0));
+    }
+
+    [Fact]
+    public void Auto_lose_lets_the_gate_with_the_least_money_win()
+    {
+        // 10,000 on Player, 1,000 on Banker: a Banker win keeps 10,000 − 950 = 9,050; a tie gives both back and keeps 0.
+        var worst = AutoLose.Worst([Bet(1, Player, 10_000), Bet(2, Banker, 1_000)]);
+        Assert.Equal(
+            [new OutcomeClass(Winner.Banker, false, false), new OutcomeClass(Winner.Banker, false, true), new OutcomeClass(Winner.Banker, true, false), new OutcomeClass(Winner.Banker, true, true)],
+            worst);
+        Assert.All(worst, outcome => Assert.Equal(9_050, RoundRules.Settle([Bet(1, Player, 10_000), Bet(2, Banker, 1_000)], outcome).HouseNet));
+    }
+
+    [Fact]
+    public void Auto_lose_keeps_pairs_off_when_a_pair_is_backed()
+    {
+        var worst = AutoLose.Worst([Bet(1, Banker, 10_000), Bet(2, PlayerPair, 1_000), Bet(3, BankerPair, 1_000)]);
+        Assert.Equal([new OutcomeClass(Winner.Player, false, false)], worst);
+    }
+
+    [Fact]
+    public void Auto_lose_over_every_gate_gives_the_houses_least_loss_and_over_nothing_every_class()
+    {
+        PlacedBet[] all = [Bet(1, Player, 5_000), Bet(2, Banker, 5_000), Bet(3, Tie, 5_000), Bet(4, PlayerPair, 5_000), Bet(5, BankerPair, 5_000)];
+        var worst = AutoLose.Worst(all);
+        var best = worst.Select(outcome => RoundRules.Settle(all, outcome).HouseNet).Distinct().Single();
+        Assert.All(OutcomeClass.All, outcome => Assert.True(RoundRules.Settle(all, outcome).HouseNet <= best));
+        // A Banker win without pairs keeps 25,000 − 9,750 = 15,250; a Player win 25,000 − 10,000 = 15,000; a tie loses 30,000.
+        Assert.Equal([new OutcomeClass(Winner.Banker, false, false)], worst);
+
+        // Nobody bet: every class keeps 0 — all twelve go to the search, which draws among them by their natural odds.
+        Assert.Equal(OutcomeClass.All, AutoLose.Worst([]));
+    }
+
+    [Theory]
+    [InlineData(0, 0, false)]
+    [InlineData(-5, 0, false)]
+    [InlineData(100, 99, true)]
+    [InlineData(150, 99, true)]
+    [InlineData(30, 29, true)]
+    [InlineData(30, 30, false)]
+    public void A_percentage_strikes_when_the_roll_is_under_it(int percent, int roll, bool strikes)
+    {
+        Assert.Equal(strikes, AutoLose.Strikes(percent, roll));
+    }
+}

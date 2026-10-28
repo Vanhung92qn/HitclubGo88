@@ -426,5 +426,9 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | cần gạt can thiệp chia bài (cấp host, đọc mỗi 2 s) / người chia của bàn | `DealLevers` (`IDealLevers`) / `TableDealer` (`DealChoice`) | | game chia bài lái được / bộ chia ứng viên / sức bài / bài đích danh | `ISteerableDeal` / `Draw` / `Strength` / `NamedHands` (`Holds`) |
 | bias chia bài theo nhãn / set bài một ván (mạnh nhất, yếu nhất, đích danh) | `DealLever.Bias` (`card_deal_bias`) / `SetHand` (`SetHandKind.Strongest`·`Weakest`·`Named`, `card_deal_override`) | | hạng nhãn (TEST 3 · BOT 2 · VIP 1 · còn lại 0) / ván đã bị can thiệp (nhật ký) | `Rank` (`DealLevers.RankOf`) / `DealSteered` (`card_deal_rigging`) |
 | cài đặt bot game bài (một dòng mỗi game) / sức chơi của bot (mới tập · mốc · cao thủ) | `CardBotSettings` (`game.card_bot_settings`) / `Skill` (1 · 2 · 3) | | trần lỗ ngày của một bot (ngưỡng kích hoạt gỡ) / chế độ gỡ lỗ (tắt · nhẹ = bias · mạnh = set bài) / ngưỡng ra gỡ | `LossCap` / `RecoveryMode` (0 · 1 · 2) / `RecoveryExit` |
+| Baccarat (họ game) / Baccarat Kim Tài (gid 420, cc30 dịch vụ `"3971"`) | `Baccarat` (`Games.Baccarat`) / `KimTai` | | cửa Con / Cái / Hoà / Con đôi / Cái đôi (Baccarat, `type` 1..5) | `Gate.Player` / `Banker` / `Tie` / `PlayerPair` / `BankerPair` |
+| bên thắng một ván Baccarat / bộ lá một ván (bài Con + bài Cái, thứ tự chia) | `Winner` / `Coup` | | luật rút lá thứ 3 / thắng tự nhiên (8–9 trên hai lá) | `ThirdCardRule` / `Natural` (`IsNatural`) |
+| điểm (Baccarat: tổng bỏ hàng chục) / điểm hai lá đầu | `Points` / `TwoCardPoints` | | shoe (8 bộ bài, xáo mới mỗi ván) | `Shoe` |
+| lớp kết quả (bên thắng × có đôi Con × có đôi Cái — 12 lớp) / tìm ván theo lớp (cho can thiệp) | `OutcomeClass` / `CoupSearch` | | chỗ chèn kết quả vào khoá MD5 (`keyI`) / đơn vị cược nhỏ nhất (phỉnh 1.000) | `KeyIndex` / `StakeUnit` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
