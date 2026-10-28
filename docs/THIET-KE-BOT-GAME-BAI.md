@@ -1,6 +1,6 @@
 # Thiết kế: Bot game bài — bot ví chơi như cao thủ + bảng điều khiển bot trong admin
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt §10 (2026-10-28)**; còn chờ gật hai thiết kế mới (nhãn VIP §11, chế độ gỡ lỗ §12) trước khi code. Chưa có dòng mã nào.
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Đang làm bước 1 (§9).
 
 ## Mục lục
 
@@ -214,7 +214,7 @@ Theo từng game:
 | Bàn toàn bot (mồi) | 0 |
 | Liêng: mua chip (số mức cược) | 20–60 |
 | **Trần lỗ ngày** (xu) | 500.000 (§12) |
-| **Chế độ gỡ lỗ** | Mạnh: set bài mỗi ván khi đang gỡ (§12) |
+| **Chế độ gỡ lỗ** | Nhẹ: chỉ bài đẹp hơn (bias), gỡ từ từ (§12) |
 | **Gỡ tới đâu** | hoà (net ngày ≥ 0) |
 
 - **Phần xem:**
@@ -331,9 +331,10 @@ tốt, hay ăn trắng gì đó để gỡ lại số tiền đã lỗ."
    luật 12) — đọc rẻ, có index theo người + thời gian.
 2. **Vào gỡ.** Net ngày ≤ −(trần lỗ) ⇒ bot vào trạng thái "đang gỡ".
 3. **Khi đang gỡ, ở các ván bot đó tham gia**, `TableDealer` đẩy bộ chia theo cấu hình (reuse đúng cơ chế V093, không đường tiền mới):
-   - **Nhẹ (bias):** bot được hạng cao nhất bàn ⇒ bài đẹp nhất. Gỡ từ từ; TLMN/Sâm/Phỏm không chắc thắng.
-   - **Mạnh (set bài — mặc định):** mỗi ván tự set cho bot bài mạnh nhất; nơi có "tới trắng / ăn trắng" thì set cái đó. Thắng chắc
-     ⇒ gỡ nhanh. Đây là "ăn trắng" chủ dự án nói.
+   - **Nhẹ (bias — MẶC ĐỊNH, chủ dự án chốt 2026-10-28):** bot được hạng cao nhất bàn ⇒ bài đẹp nhất, nhưng vẫn phải chơi để
+     thắng. Gỡ từ từ, kín; TLMN/Sâm/Phỏm không chắc thắng. Chủ dự án: "gỡ từ từ thôi, đừng gỡ bất chấp".
+   - **Mạnh (set bài):** mỗi ván tự set cho bot bài mạnh nhất; nơi có "tới trắng / ăn trắng" thì set cái đó. Thắng chắc, gỡ nhanh —
+     chỉ bật khi muốn gỡ gấp.
 4. **Ra gỡ.** Net ngày ≥ ngưỡng ra (mặc định ≥ 0 — gỡ tới hoà). Admin chỉnh được (vd. "gỡ tới còn lỗ 100K").
 5. **Ưu tiên:** set bài admin tự nhập (một ván) > gỡ lỗ > bias đứng > RNG. Lệnh tay của admin luôn thắng.
 
@@ -347,5 +348,5 @@ tốt, hay ăn trắng gì đó để gỡ lại số tiền đã lỗ."
 
 ### 12.4 Ô admin (trong trang "Bot game bài", §7.1)
 
-Trần lỗ ngày (xu, mặc định 500.000) · Chế độ gỡ (Tắt / Nhẹ / Mạnh, mặc định Mạnh) · Gỡ tới đâu (net ngày ngưỡng ra, mặc định 0) ·
+Trần lỗ ngày (xu, mặc định 500.000) · Chế độ gỡ (Tắt / Nhẹ / Mạnh, **mặc định Nhẹ**) · Gỡ tới đâu (net ngày ngưỡng ra, mặc định 0) ·
 Chỉ gỡ ở bàn có người thật (mặc định bật). Mỗi cột CHECK trần trên trong DB.
