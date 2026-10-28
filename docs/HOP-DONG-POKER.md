@@ -99,7 +99,7 @@ Như Liêng (`HOP-DONG-LIENG.md` §4.2) — `As` phải là object, client gắn
 - [ĐỊNH NGHĨA] Người **chỉ xem** vào giữa ván nhận `gS 4` không `re`: mối nối không cho `ITableGame.Snapshot` thấy ván, nên `202` đó
   **không có** `cmc`, `D/sb/bb`, `pots`; mỗi ghế được chia vẽ `cb 0`, `m` = chip lúc chia, `pS 0`. Tự lành: `751` cập nhật từng ghế bằng
   số tuyệt đối; `753` mang **toàn bộ** lá chung (client vẽ phần còn thiếu từ `_communityCards.length`, PFS:2367) và nồi; `752` chốt.
-  Muốn đúng ngay ⇒ đề xuất F2 cho lead (`THIET-KE-POKER.md` §6).
+  Muốn đúng ngay ⇒ đề xuất F2 cho lead (`THIET-KE-POKER.md` §6). **[P7 ✅]** người xem tự gửi `699` (mua chip lần đầu) và vẽ đủ lá ở `753` kế tiếp.
 
 ## 5. Ghế, chủ bàn, sẵn sàng, bắt đầu
 
@@ -124,7 +124,8 @@ nạp thêm sau ván: **chip < `2b`** (BBG:1384, `betRatio() = 2`). **[P1, P6]**
   Hai người: người chia **là** SB (luật Hold'em) — `D` = `sb.uid`, dấu hiện là SB.
 - `tP` = người hành động đầu tiên trước flop (ghế sau BB; hai người: SB). Client trao lượt **sau hoạt cảnh chia** (`finishPhatBai(tP)`,
   PFS:2247-2251, 2308-2312; BBG:1243-1251). [ĐỊNH NGHĨA] Không ai hành động được (mọi ghế, hoặc mọi ghế trừ một, đã tất tay vì mù)
-  ⇒ `tP` vắng ⇒ không lượt, server chạy bài (§7.3). **[P3]**
+  ⇒ `tP` vắng ⇒ không lượt, server chạy bài (§7.3). Với F1 (khung chỉ chia ghế có ≥ `2b`) điều này **không xảy ra**: mù nhỏ còn ≥ `b`
+  sau khi đặt mù nên luôn hành động được — luật giữ nhánh đó làm phòng thủ. **[P3 ✅]**
 
 ### 7.2 `751` — đổi lượt trong vòng (PMM:161-168)
 
@@ -144,16 +145,18 @@ nạp thêm sau ván: **chip < `2b`** (BBG:1384, `betRatio() = 2`). **[P1, P6]**
 - `pots`: số **tích luỹ** sau khi gom vòng; `id` **ổn định**: 0 = nồi chính, rồi nồi phụ theo mức tất tay tăng dần — nồi mới chỉ
   thêm vào cuối, nồi cũ chỉ tăng (vì mức tất tay sau luôn ≥ mức trước: mọi ghế còn bài đã theo tới mức trước). Client tạo nồi khi gặp
   `id` mới (BBG:1605-1703). Phần cược không ai theo nổi là một nồi chỉ ghế đó tranh (về lại ghế đó lúc `752`) — như Liêng.
-- **Chạy bài** khi không còn ai cược được (mọi ghế còn bài, hoặc mọi ghế trừ một, đã tất tay): [CHƯA BIẾT → P8] đề xuất mỗi vòng còn
-  lại một `753` **không `tP`** (client chỉ vẽ lá, không trao lượt — nhánh `e.length > 0` ở PFS:2398 sai), cách nhau một đồng hồ cả bàn
-  ≈ 1,5 s, rồi `752`. Phương án dự phòng: một `752` mang đủ 5 lá (client tự vẽ phần thiếu, PMM:182).
+- **Chạy bài** khi không còn ai cược được (mọi ghế còn bài, hoặc mọi ghế trừ một, đã tất tay): mỗi vòng còn lại một `753` **không
+  `tP`** (client chỉ vẽ lá, không trao lượt — nhánh `e.length > 0` ở PFS:2398 sai), cách nhau một đồng hồ cả bàn ≈ 1,5 s, rồi `752`
+  không `fP`. **[P8 ✅ 2026-10-29]**: lá chung lớn dần 3 → 4 → 5, không `nextTurn`, không nút, không đồng hồ, không treo; `752` không
+  `fP` chốt ván, không vẽ trùng lá. Trong lúc chạy bài client **không** tự chấm nhãn bài của mình (chỉ chấm khi có `tP`, PFS:2427).
+  Phương án dự phòng — một `752` mang đủ 5 lá sau tất tay trước flop, không `753` nào — cũng chạy (client vẽ cả 5 lá, PMM:182).
 
 ### 7.4 Lệnh của ghế tới lượt (PMM:18-34; nút: BBG:880-932, 1987-2022)
 
 | cmd | Thân | Nút | Client cho bấm khi |
 |---|---|---|---|
 | `760` | `{cmd}` | XEM | cược vòng của mình = mức bàn (BBG:916) |
-| `758` | `{cmd}` | THEO — nhãn = mức bàn − cược mình; "tất tay" khi không đủ (BBG:926) | cược mình < mức bàn |
+| `758` | `{cmd}` | THEO — client ghi nhãn = mức bàn − cược mình, "tất tay" khi không đủ (BBG:926), nhưng **không ai thấy** (§13.5): nút chỉ hiện chữ "THEO" | cược mình < mức bàn |
 | `757` | `{cmd, b}` | TỐ | `b` = phần **THÊM trên mức theo** (`sendRaise(_currentBetMoneyOnSlider)`, BBG:1999). Giá trị thanh trượt: bội của bước `r` (`r` = `b` của bàn, tăng tới khi ≤ 100 nấc) tới trần, và **chính trần** (RP:82-101); trần = chip mình sau khi theo, nhưng là ghế giàu nhất thì = chip-sau-khi-theo lớn **thứ hai** của các ghế còn bài (RP:151-164) |
 | `759` | `{cmd}` | ÚP | luôn có |
 
@@ -211,11 +214,12 @@ Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` §3.13). Client không t
 
 | Mốc | Giá trị | Nguồn | |
 |---|---|---|---|
-| Lượt | 20 s, cứng | BBG:889 | [P4] |
-| Hoạt cảnh chia (lá cuối của người chia cuối) | ≈ 0,8 + 0,18 × (2n − 1) s với n ghế được chia (2 ghế 1,3 s · 5 ghế 2,4 s · 9 ghế 3,9 s) | PFS:2236-2251, 2310 (`e` = 0,6 từ BBG:1059) | **[P3 đo]** |
-| Hoạt cảnh lật lá chung | flop ≈ 0,65 s · turn/river ≈ 0,5 s rồi mới bắt đầu lượt | PFS:2387-2408 | **[P5 đo]** |
-| Pha kết quả | `tfeg` — đề xuất **7.000 ms** như Liêng | server báo | **[P6 đo]** — nồi bay ~5–6 s (PFS:2139-2172) |
-| Đếm ngược tới ván | `754.T` — đề xuất **15.000 ms** | server | [P2] |
+| Lượt | 20 s, cứng | BBG:889 | [P4 ✅] |
+| Hoạt cảnh chia (tới lúc trao lượt) | **0,8 + 0,18 × (2n − 1) s** với n ghế được chia (2 ghế 1,34 s · 5 ghế 2,42 s · 9 ghế 3,86 s) — là trang chậm nhất trong các ghế được chia: ghế `sit` nhỏ nhất (client chia từ `sit` lớn nhất xuống, PFS:2200-2219); ghế khác xong sớm hơn. [ĐỌC] Trang của ghế ngồi mà không được chia tự tính mình vào thứ tự ⇒ xong muộn hơn 0,36 s — không đổi đồng hồ server (ghế đó không có lượt) | PFS:2236-2251, 2310 (`e` = 0,6 từ BBG:1059) | **P3 đo**: 2 ghế 1.353 ms · 4 ghế 2.069 ms |
+| Hoạt cảnh lật lá chung (tới lúc trao lượt) | flop ≈ 0,65 s · turn / river ≈ 0,49 s | PFS:2387-2408 | **P5 đo**: flop 669 ms · turn 501 ms · river 495 ms |
+| Pha kết quả | `tfeg` **7.000 ms** như Liêng: client xoá bài ở `tfeg − 1` s, chờ ván mới ở `tfeg`; nồi bay xong trong ~5–6 s (PFS:2139-2172) | server báo | **P6 đo**: xoá bài 6.035 ms · chờ lại 7.035 ms |
+| Chạy bài | một `753` không `tP` mỗi ≈ 1,5 s | server | P8 ✅ |
+| Đếm ngược tới ván | `754.T` — **15.000 ms** | server | [P2 ✅] |
 | Popup đặt phòng | `315.tfb` 15.000 ms (khung) | | |
 
 ## 11. Chat, báo quây, lỗi
@@ -250,7 +254,13 @@ chấm của client chỉ có "THÙNG PHÁ SẢNH"; "TPS Thượng" chỉ hiện
    `rM` = ví + chip (`HOP-DONG-LIENG.md` §9.2).
 3. ~~Nhãn bài tự chấm của client có thể lệch luật chuẩn~~ — **không lệch** (2026-10-28, §12): `tools/poker-diff` chạy chính mã client
    (bundle tham chiếu và bản build phục vụ `index.45d34.js`) trên cả 2.598.960 bộ 5 lá: nhãn client trùng loại bài của server ở mọi bộ.
-4. `753` có `tP` mà không có lá mới thì không ai được lượt (PFS:2398) — server không bao giờ gửi như vậy (§7.3).
+4. `753` có `tP` mà không có lá mới thì không ai được lượt (PFS:2398) — server không bao giờ gửi như vậy (§7.3). P5 xác nhận: không
+   `nextTurn`, mọi nút tắt.
+5. Nút THEO **không bao giờ hiện số tiền theo hay chữ "tất tay"** (P4, P8, 2026-10-29): BBG:926 ghi nhãn và bật đúng phần, nhưng cả hai
+   nằm dưới node `btn_call > moving` mà `poker/data/prefab_poker.prefab` để `_active: false` — người chơi chỉ thấy chữ "THEO". Số tiền
+   phải theo chỉ đọc được từ phỉnh cược trên bàn. Muốn hiện là thay đổi người chơi **thấy** ⇒ đề xuất riêng (`CLAUDE.md` §7), không làm.
+6. `handleMessage` của màn bàn **nuốt mọi lỗi** của bộ xử lý khung (`try … catch (e) {}`, BBG:372-378): một khung server làm bộ xử lý
+   ném lỗi sẽ để trang nửa cập nhật mà không báo gì. Probe bọc bộ xử lý để ghi lại lỗi trước khi bị nuốt (P1–P8: không có lỗi nào).
 
 ## 14. Đừng nhầm với Poker AOF (gid 426)
 
@@ -261,20 +271,25 @@ XOR như Sicbo — `THIET-KE-SICBO.md` §4.7), chỉ **tất tay hoặc úp** tr
 
 ## 15. Probe và điều còn chưa biết
 
-Probe với client thật (bản build `Client/build/web-mobile`) và máy chủ giả `e2e/stub/poker-world.mjs`, cả hai bộ mã — như
-`e2e/probes-lieng`. Mỗi probe có một phép tự kiểm đột biến (vd. `--mutation sb-as-string-in-750` phải CHANGED).
+Probe với client thật (bản build `Client/build/web-mobile`, client `4917ada`) và máy chủ giả `e2e/stub/poker-world.mjs`, cả hai bộ mã — cùng
+khuôn `e2e/probes-lieng`. Chạy: `node e2e/probes-poker/run.mjs [P1 …] [--codec msgpack|json|both]`; tự kiểm: `--mutation <tên>`. Mỗi
+probe ghi lại hành vi client mà hợp đồng dựa vào: bản client mới đổi một điều thì probe báo CHANGED và chỉ đúng điều đó.
 
-| Probe | Điều ghi lại |
-|---|---|
-| P1 | dòng bàn + dòng "tạo bàn"; `315`; popup `mMBI…MMBI` bước `b`; JoinRoom 4 ô; `699` tự gửi; popup nạp thêm khi chip < `2b` |
-| P2 | `204` ⇒ chủ bàn tự `5`; `754` đếm ngược; BẮT ĐẦU = `698` |
-| P3 | `750`: 2 lá mình + 2 lá úp mỗi ghế khác; dấu D/SB/BB; client tự trừ `b`/`2b`; **đo hoạt cảnh chia** theo n; lượt `tP` sau hoạt cảnh; `cs []` ⇒ ngồi xem, không mua |
-| P4 | `751`: nút theo tình huống; trần tố hai nhánh; `757.b` = phần thêm; mức nhỏ nhất thanh trượt; BB option trước flop |
-| P5 | `753`: flop/turn/river, `cb` về 0, nồi gom, `id` mới tạo nồi mới; **đo hoạt cảnh lá chung**; lượt chỉ sau lá cuối; nhãn tự chấm |
-| P6 | `752`: so bài, `cs`/`rh`/`ph`, `wns` hai người (chia nồi), nồi phụ, `mX`, `rM`; `tfeg`; popup nạp thêm |
-| P7 | rớt mạng ⇒ `202 re 1`: `cmc`, `D/sb/bb` chuỗi, `pots`, `pS 6`, `rmT`, bài mình; người xem giữa ván (`gS 4` không `re`) |
-| P8 | chạy bài: `753` không `tP` ×2 rồi `752` — có treo / vẽ sai không; phương án dự phòng `752` đủ 5 lá |
+**Kết quả 2026-10-29: cả 8 probe × 2 bộ mã khớp như ghi** (103 điều ghi lại mỗi bộ mã; P2 phải chạy lại một lần vì máy đang bận — trang thứ
+hai không khởi động kịp 120 s, không phải hành vi client).
 
-**Đã chốt** (chủ dự án 2026-10-28, "theo đề xuất" — `THIET-KE-POKER.md` §8): tố ít nhất theo client (≥ `b`); chạy bài từng vòng bằng
-`753` không `tP` (P8 xác nhận); `tfeg` 7 s (P6 đo); câu từ chối §11. **Còn mở:** chip tối thiểu để được chia = `2b` cần khung (F1, chờ
-lead); `202` của người xem giữa ván (F2, tuỳ chọn).
+| Probe | Điều ghi lại | Đột biến tự kiểm (phải CHANGED) |
+|---|---|---|
+| P1 | dòng bàn + dòng "tạo bàn" ("40K/200K", "1/5"); `315` trên socket máy chủ bàn; popup `mMBI…MMBI` bước `b`; JoinRoom 4 ô; `699` tự gửi = lựa chọn của popup; tiêu đề "Bàn: … - Cược: 1K" (`b`); đối chứng `202` có chip ⇒ không `699` | `no-auto-buy-in` |
+| P2 | `204` ⇒ chủ bàn tự `5`, khách SẴN SÀNG; `754 {T}` ⇒ đếm ngược T/1000 s; BẮT ĐẦU = `698` | — |
+| P3 | `750`: 2 lá mình theo thứ tự gửi + 2 lá úp mỗi ghế khác; dấu một ghế một dấu (BB > SB > D; hai người: người chia hiện SB); client tự trừ `b`/`2b`, mức bàn `2b`; lượt `tP` chỉ sau hoạt cảnh chia (đo §10); không tới lượt ⇒ hai ô "Theo tất" / "Xem–Úp"; `cs []` ⇒ xem, không mua | `blinds-not-taken` |
+| P4 | BB option (XEM, TỐ, ÚP); popup tố: bước `b`, trần = min(chip mình sau theo, chip sau theo của ghế giàu nhất còn lại), nấc nhỏ nhất `b` (lớn dần tới ≤ 100 nấc); `757 {cmd, b}` = phần thêm; `751.fP` tuyệt đối; THEO + nhãn (không hiện, §13.5); `760` / `759` chỉ `cmd`; ghế còn lại tất tay ⇒ không TỐ | `raise-uncapped` |
+| P5 | `753`: `cb` mọi ghế và mức bàn về 0; lá mới = `cmc` trừ phần đã vẽ; nồi gom, `id` mới = nồi mới; lượt `tP` sau lá cuối (đo §10); nhãn tự chấm "ĐÔI" → "THÚ" → "CÙ LŨ"; `753` có `tP` không lá mới ⇒ không ai có lượt (§13.4) | — |
+| P6 | `752`: `m`, `rM` (ví = `rM`), `cs` lật, `rh` ⇒ "Thú", hoạt cảnh thắng khi `mX > 0`, `ph` sáng đúng 5 lá của từng người thắng, hai nồi `wns` hai người; xoá bài ở `tfeg − 1` s, chờ lại ở `tfeg`; còn 1,5b (< `2b`) ⇒ popup nạp thêm tự mở, OK = `699` | `top-up-at-b` |
+| P7 | rớt mạng ⇒ tự JoinRoom (`lr`); `202 re 1`: bài mình, `cmc` vẽ không hoạt cảnh, D/sb/bb chuỗi, `pots`, `cb`/`mb`, lượt `pS 6` (đồng hồ 1 s rồi `rmT`), không `699`; người vào xem giữa ván: `gS 4` không `re` ⇒ xem + tự `699`, không lá chung / dấu / nồi, ghế được chia hiện chip lúc chia; `753` kế tiếp ⇒ vẽ đủ lá chung | `resume-without-board` |
+| P8 | THEO khi tất tay lớn hơn chip mình: cờ "tất tay" bật (không hiện), không TỐ; `758` chỉ `cmd`; chạy bài `753` không `tP` ×3 rồi `752` không `fP`; dự phòng `752` đủ 5 lá | — |
+
+Đột biến chỉ ở probe tiền / lá úp (quy tắc chi phí test). **Đã chốt** (chủ dự án 2026-10-28, "theo đề xuất" — `THIET-KE-POKER.md` §8):
+tố ít nhất theo client (≥ `b`); chạy bài từng vòng bằng `753` không `tP` (P8 ✅); `tfeg` 7 s (P6 ✅); câu từ chối §11. F1 (chia khi chip ≥
+`2b`) — chủ dự án duyệt, khung có từ tag `p6-framework-3` (2026-10-29). **Còn mở:** `202` của người xem giữa ván đủ lá chung / dấu / nồi
+(F2, sửa đổi 6 của khung — bản đầu chấp nhận như P7 ghi).

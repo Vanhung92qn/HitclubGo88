@@ -87,7 +87,9 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + 
 | Ván kết | `RoundEnd` ⇒ khung quyết toán rồi kể `752` (`cs`/`rh`/`ph` chỉ ghế lúc so bài) | `tfeg` + 1,5 s |
 
 Số "hoạt cảnh" lấy từ mã (`HOP-DONG-POKER.md` §10) và **đo bằng probe P3/P5** trước khi chốt — nguyên tắc như Liêng: đồng hồ server không
-bao giờ chạy trước thanh 20 s của client.
+bao giờ chạy trước thanh 20 s của client. **Đã đo (B4, 2026-10-29), khớp mã trong 20 ms:** chia = 0,8 + 0,18 × (2n − 1) s (2 ghế 1.353 ms,
+4 ghế 2.069 ms); lật lá tới lúc trao lượt: flop 669 ms, một lá ≈ 500 ms; `tfeg` 7 s: client xoá bài ở 6 s, chờ lại ở 7 s. ⇒ `PokerClock`:
+`DealAnimation(n)` như công thức, `Flop` 0,7 s, `OneCard` 0,5 s, cộng biên 1 s sau thanh 20 s như Liêng.
 
 **`ISteerableDeal`** (Q8): `Draw` = xáo cả bộ (gồm 5 lá chung) bằng nguồn của bàn; `Strength(drawn, ghế)` = **giá trị bài cuối** của ghế với
 đủ 5 lá chung — **chính xác** (cùng hàm so bài lúc so); `Holds` = bài đích danh `four_of_a_kind`, `straight_flush`; `Deal = Round(Draw)`.
@@ -119,9 +121,17 @@ bao giờ chạy trước thanh 20 s của client.
   `BuyInRules.DealtFromStakes` mặc định 1, ngưỡng `b × DealtFromStakes` ở phép xét chia, xét sẵn sàng, giữ chỗ ghế thiếu chip và bước
   chia T2 (`TableActor.Round.cs:365`); **khung từ chối dựng bàn khi hệ số ngoài 1 … `LeastStakes`** (Poker 2 ≤ 40); không migration,
   không đổi số tiền nào (T2 chỉ dùng nó làm ngưỡng); tag **`p6-framework-3`**, tua nhanh `main`, rồi làn rebase. Luật Poker vẫn giữ
-  đường mù lớn thiếu → tất tay làm phòng thủ (khung sẽ không bao giờ chia như vậy).
+  đường mù lớn thiếu → tất tay làm phòng thủ (khung sẽ không bao giờ chia như vậy). **Chủ dự án duyệt kế hoạch F1 của lead nguyên văn
+  (2026-10-29)**; lead làm và nhắn làn Poker khi có tag — B5 bắt đầu từ tag đó, gộp `main` mới (prod lúc đó: `main` `22e7042`).
 - **F2** — chấp nhận cho bản đầu; gộp với mục `re` của Mậu Binh ở sửa đổi 6 khi chủ dự án muốn.
 - **F3** — cấp **V110–V119**, mốc từ `20261029100000` (Xì Tố V100–V109; Lô Đề chưa giữ; Baccarat tạm V095); thứ tự áp theo mốc thời gian.
+  (2026-10-29: Xì Tố lỡ đặt V110 — trùng dải này; lead cấp cho Xì Tố V120–V129, **V110–V119 vẫn của Poker**.)
+- **Tag `p6-framework-3` = `0b0b4a5`** (con của `main` `326e4f1`, 2026-10-29): `BuyInRules(LeastStakes: 40, MostStakes: 200,
+  DealtFromStakes: 2)`; khung dùng một số `TableEntry.LeastDealt` = `b × DealtFromStakes` cho chọn ghế chia, đếm sẵn sàng / đếm ngược,
+  ghế thiếu chip K3 và `Hold` của T2; dựng bàn ném `ArgumentException` khi hệ số ngoài 1 … `LeastStakes`; `TableGame.frozen.txt`
+  REVISION 5. F2 ghi vào sửa đổi 6 (cùng `re` của Mậu Binh). F4 thêm: lịch sử chơi `HistoryWords.ServiceOf` (`HistoryRounds.cs`) —
+  làn thêm `6` ⇒ tên client dùng (tra `textclient.ts`, dẫn `tệp:dòng`); số đếm trên `main`: 12 công tắc, Xì Tố +1, Poker +1, `card_game`
+  thêm "6:2"; bot Poker mua chip theo `LeastDealt` (2b), không theo 1 mức như `LiengBotPlayer`.
 - **F4** — đúng danh sách, thêm: bài đích danh ở `CardDealAdmin.NamedHands` (có test giữ khớp) + nhãn ở `CardDeal.tsx`; khi Poker có bot,
   ngưỡng tự nạp của bot là **2b**. Lead soát mã luật Poker lúc gộp.
 
@@ -148,8 +158,8 @@ B2. Bản đọc tiền thứ hai: e2e/poker-rules.mjs (JS, bộ chấm + bóc n
 B3. tools/poker-diff: getMark của client (ACL) vs loại bài của server trên cả 2.598.960 bộ 5 lá
     → verify: đếm đủ 2.598.960 bộ đã so; danh sách lệch ghi vào HOP-DONG-POKER §13.
 B4. Probe client thật + máy chủ giả (e2e/probes-poker P1–P8, e2e/stub/poker-world.mjs), cả hai bộ mã
-    → verify: mỗi probe ghi hành vi; đo hoạt cảnh chia / lật lá / tfeg; chốt cách chạy bài (P8); mỗi probe có một đột biến tự kiểm
-      phải CHANGED.
+    → verify: mỗi probe ghi hành vi; đo hoạt cảnh chia / lật lá / tfeg; chốt cách chạy bài (P8); đột biến tự kiểm phải CHANGED — chỉ ở
+      các probe tiền / lá úp (P1 mua chip, P3 trừ mù, P4 trần tố, P6 ngưỡng nạp 2b, P7 lá chung khi nối lại), theo quy tắc chi phí test.
 B5. Khung dây + cắm khung (Platform.Protocol/Poker, Platform.GameHost/Games/Poker, CardTableHosting, Dockerfile, slnx, V110)
     → verify: khung vàng viết tay từng chữ, cả hai bộ mã (750, 751, 753, 752, 202 chờ / xem / nối lại); quét ~120 bàn qua TableActor
       thật: bất-can-thiệp lá úp — đổi lá ghế khác và lá chung CHƯA lật ⇒ khung tới X giống từng byte; PokerPlugInTests (kiến trúc);

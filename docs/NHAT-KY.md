@@ -499,7 +499,25 @@ Mục mới nhất ở trên cùng.
 - **Lead trả lời F1–F4** (chủ dự án chuyển): đồng ý cả bốn; F1 thành sửa đổi 5 (`DealtFromStakes`, khung từ chối hệ số ngoài 1 …
   `LeastStakes`), tag `p6-framework-3` — **chờ chủ dự án duyệt kế hoạch F1 của lead**; F3 cấp V110–V119; F4 thêm `CardDealAdmin.NamedHands`
   + `CardDeal.tsx`, bot Poker tự nạp ở 2b (`THIET-KE-POKER.md` §6).
-- **Còn lại**: B4 probe client thật + máy chủ giả, B5 cắm khung (sau tag `p6-framework-3`), B6 PostgreSQL thật, B7 soát.
+- **B4 probe client thật (2026-10-29)**: `e2e/stub/poker-world.mjs` (máy chủ giả: sảnh, đặt phòng, `750/751/753/752/754`, `202` nối lại và
+  `202` người xem như khung gửi) + `e2e/probes-poker/` (P1–P8, cùng khuôn `probes-lieng`; tai trong trang bọc thêm bộ xử lý khung vì
+  `handleMessage` của client nuốt lỗi). **Cả 8 probe × MessagePack + JSON khớp như ghi** (103 điều mỗi bộ mã). Số đo khớp mã trong 20 ms:
+  chia 0,8 + 0,18 × (2n − 1) s (2 ghế 1.351–1.360 ms, 4 ghế 2.069–2.078 ms lúc máy rảnh), lật flop 666–669 ms, một lá 495–503 ms, `tfeg`:
+  xoá bài 6,03 s, chờ lại 7,03 s ⇒ chốt đồng hồ `PokerClock` (`THIET-KE-POKER.md` §4). P8 chốt cách chạy bài (`753` không `tP` từng vòng)
+  và xác nhận phương án dự phòng. Đột biến tự kiểm ở 5 probe tiền / lá úp — **5/5 CHANGED đúng điều nhắm tới**: `no-auto-buy-in` (P1: không
+  `699`) · `blinds-not-taken` (P3: chip không trừ mù) · `raise-uncapped` (P4: trần = chip mình thay vì 69K của ghế nghèo hơn) ·
+  `top-up-at-b` (P6: 1,5b không mở popup) · `resume-without-board` (P7: `202 re 1` không vẽ lá chung). Đã soát nhánh client của Xì Tố
+  `xito/raise-slider` (`f0c8b570`, sửa `AlonePokerRaisePopup` dùng chung): chỉ đổi khi `gameID == 7` ⇒ Poker không đổi; P4 sẽ bắt nếu khác.
+- **Sự thật mới của client** (`HOP-DONG-POKER.md` §13.5–§13.6): nút THEO **không bao giờ hiện số tiền / "tất tay"** — phần đó nằm dưới
+  `btn_call > moving` mà `prefab_poker.prefab` để tắt (người chơi chỉ thấy chữ "THEO"; ảnh chụp P7); client không tự chấm nhãn bài lúc
+  chạy bài; F1 làm `750` không `tP` thành không thể xảy ra.
+- **Cạm bẫy**: (1) lấy mốc `seq` ngay sau khi gửi `751` rồi đợi `nextTurn` ⇒ bắt nhầm lượt của chính `751` đó (đo ra −14 ms) — chỉ tính
+  sau `newTurnRound` của `753`. (2) Máy bận (Chrome của phiên khác) làm trang thứ hai khởi động quá 120 s: P2 "không chạy tới cuối" ở lần
+  chạy trọn bộ, chạy lại xanh; số đo hoạt cảnh lệch tới ~220 ms lúc bận — biên của probe là 250–400 ms. (3) Worktree không có
+  `e2e/node_modules`: dùng junction sang `C:\game-lieng\e2e\node_modules` (bị gitignore).
+- **Lead (2026-10-29)**: chủ dự án duyệt F1; tag **`p6-framework-3` = `0b0b4a5`** (con `326e4f1`); `BuyInRules(40, 200, DealtFromStakes: 2)`,
+  ngưỡng `TableEntry.LeastDealt`; V110–V119 vẫn của Poker (Xì Tố sang V120–V129); F4 thêm `HistoryWords.ServiceOf` (gid 6).
+- **Còn lại**: B5 cắm khung (rebase lên `p6-framework-3`), B6 PostgreSQL thật, B7 soát, B8.
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
