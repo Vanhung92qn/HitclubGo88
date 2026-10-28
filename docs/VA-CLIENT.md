@@ -209,6 +209,20 @@ Build: worktree `C:\client-lode` (nhánh `lode/client`), `tools/build-web.ps1` �
 6a2cf47a1e1fbb38 → 076c8f98a29f0cbe`, 10 object mới; site thật trả `endpoints.json` mới và `bundle_config` `lodesieutoc` `baddf`.
 `main` của repo client tua thẳng tới `f86f43e9` (đã push) để bản phát hành kế của mọi phiên giữ vá này.
 
+## Baccarat Kim Tài — vá client #15: chat ở mọi số dư (2026-10-29, client `main` = `e0e94008`, phát hành `17e38f6259349f84`)
+
+Chủ dự án duyệt cùng thiết kế Baccarat (2026-10-28, `THIET-KE-BACCARAT.md` §10.Q8): như Sicbo (vá #7). Người chơi thấy khác: hết dòng
+"Số dư của bạn phải từ 20K để có thể chat".
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `e0e94008` | `assets/cc30-bacc-kimtai-3971/_restored_scripts/r000/Config3971.ts` (`defineConfig`, sau `CHAT_SUGGEST`) | Thêm `CHAT_CONFIG: { LIMIT_CHAT_MONEY: -1 }` | `cc-common/…/r025/BTConfig.ts:260` đặt ngưỡng 20K; `ChatPopup3971.ts:498` (gửi) và `:691` (kiểm) chặn khi số dư < ngưỡng. **-1, không phải 0**: `injectConfig` (BTConfig.ts:284-291) giữ khoá của game chỉ khi nó truthy, 0 sẽ thành 20K; `CHAT_DELAY_IN_SECONDS` vẫn lấy của nền | Bản build: `assets/cc30-bacc-kimtai-3971/index.c4810.js` chứa `LIMIT_CHAT_MONEY:-1`; site thật trả `bundle_config` `cc30-bacc-kimtai-3971` `c4810` và tệp đó có chuỗi trên |
+
+Build: worktree `C:\client-baccarat` (nhánh `baccarat/chat-any-balance` trên `main` `f86f43e9` — giữ vá #14), `tools/build-web.ps1` — 1.624 s,
+cây sạch, 2 lỗi atlas cc30 đã biết (`cc30-xi-hoang-gia-3966` cards.plist). Chép `library/` từ `C:\SourceCode\Client` trước khi build
+(robocopy 1,7 GB): lần này build xong ngay lần đầu. Phát hành `--without-staging --by owner` (chủ dự án: "CI sơ sơ, test để chủ"):
+`current 076c8f98a29f0cbe → 17e38f6259349f84`, 11 object mới (3 MB). `main` của repo client tua thẳng tới `e0e94008` (đã push).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
