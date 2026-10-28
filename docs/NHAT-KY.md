@@ -461,6 +461,122 @@ Mục mới nhất ở trên cùng.
   (`phieubatking1990`, `tranhieu1998`, `anh1986xx`) vào bàn 22 ghế 1–3, sẵn sàng; chủ bàn bắt đầu; ván **#833** (bot thắng +17.640) và
   **#834** (bot thắng +19.720) — **mọi ghế bot `machine_turns = 0`**, 8–10 lượt tự đánh mỗi ván. `verify.sh 1 2` PASS. `admingame`
   rời ⇒ 3 bot rời "after 2 round(s)", 0 ghế bot còn mở; log gamehost 0 Error. **Bot Tiến Lên để BẬT** cho chủ dự án thử.
+## 2026-10-28 — Poker (gid 6), làn `game/poker`: hợp đồng dây + thiết kế được duyệt, luật thuần `Games.Poker` (B1)
+
+- **Việc**: làn mới, worktree `C:\game-poker`, nhánh `game/poker` (từ `main` `57687a9`). Hợp đồng dây `HOP-DONG-POKER.md` đọc từ
+  client (`poker/_restored_scripts`, họ `BaseBettingGame`: `750` chia · `751` đổi lượt · `753` sang vòng mang lá chung `cmc` · `752`
+  kết, nồi `wns` chia nhiều người · `754` đếm ngược · `757/758/759/760`; client tự trừ mù `b`/`2b`; `cb` là cược của VÒNG). Thiết kế +
+  plan `THIET-KE-POKER.md`. **Chủ dự án duyệt cả 9 câu "theo đề xuất"** (tố ít nhất `b` như thanh trượt client, mua chip 40b–200b,
+  phế 2 % từng nồi trên phần lấy từ người khác, bàn 5/9, chạy bài từng vòng, `ISteerableDeal`, 6 câu từ chối). Poker AOF (gid 426,
+  cc30) là game khác — làn riêng sau. `_ke-thua` **không có** mã Poker.
+- **Luật thuần** `backend/src/Games.Poker/` (chỉ `Platform.Core`): `HandEvaluator` (5 tốt nhất trong 5–7 lá → một số so được, nhãn
+  `rh` 0–9, `BestFive` cho `ph`), `Deal` (2 lá mỗi ghế + 5 lá chung từ MỘT lần xáo, nút), `Round` (mù, BB option, 4 vòng, tố ≥ `b` và
+  ≤ phần ghế giàu nhất khác trả lời được, tất tay thiếu không mở lại quyền tố — `FullBet`/`ActedAt`, chạy bài `RunOut`), `Settlement`
+  (nồi phụ cắt ở mọi mức tất tay, hoà chia đều, **chip lẻ cho người hoà đầu tiên sau nút**, phế trên `Take` từng phần, tiền ghế úp ở
+  lại nồi, nồi trên cùng lấy hết phần trên mức cuối), `RoundView`, `PokerRoundTranscript` (định dạng 1).
+- **Kiểm** (`Games.Poker.Tests`, 59 bài, 13–17 s): duyệt hết **2.598.960** bộ 5 lá và **133.784.560** bộ 7 lá — số mỗi loại khớp sách
+  (7 lá: TPS 41.584 gồm 4.324 TPS Thượng · tứ quý 224.848 · cù lũ 3.473.184 · thùng 4.047.644 · sảnh 6.180.020 · xám 6.461.620 · thú
+  31.433.400 · đôi 58.627.800 · mậu thầu 23.294.460); đúng **7.462** giá trị bộ 5 lá, xếp thứ tự trùng một bộ chấm thứ hai viết kiểu
+  khác (sắp-nhóm); 200.000 bộ 5–7 lá = tốt nhất trong các tổ hợp 5; ca viết tay; **100.000 ván** ngẫu nhiên 2–9 ghế với mọi bất biến
+  tiền (Σ ròng + phế = 0, Σ nồi = Σ cược, Σ phần chia = tiền nồi, phế = ⌊Take × tỉ lệ⌋, người lấy nồi = tay mạnh nhất, chip lẻ đúng
+  thứ tự, ghế úp không bao giờ lấy nồi / bị lật, gốc phế ≤ Σ chip − chip nhỏ nhất) và đòi gặp đủ ca (mù lớn thiếu, chạy bài, chia nồi,
+  chip lẻ, nồi phụ, cược không ai theo, tố dưới `b`, quyền tố đã đóng, đủ 4 vòng).
+- **Đột biến (11/11 ĐỎ, đã khôi phục)**: bỏ chip lẻ · phế trên cả phần chia · chia nồi cho một người · nồi phụ bỏ mức tất tay · ghế úp
+  được lấy nồi · bỏ lá phụ của đôi · thiếu sảnh A-2-3-4-5 · bỏ trần tố · tất tay thiếu mở lại quyền tố · bỏ BB option · góc nhìn lộ lá
+  chung chưa lật. "Bỏ trần tố" chỉ đỏ nhờ ca `A_raise_goes_no_higher_than…` thêm sau lần đầu (các ca cũ có trần trùng chip mình).
+- 🔴 **Cạm bẫy**: (1) sửa tệp bằng Python chế độ văn bản trên Windows **đổi LF → CRLF** — `RepositoryHygieneTests` bắt được; ghi tệp
+  nhị phân. (2) Mù lớn = 2 × mức cược nhưng khung chỉ chia cho ghế chip ≥ mức cược (`TableActor.Stack.cs:19`) ⇒ luật tự xử mù lớn thiếu
+  thành tất tay (mức bàn vẫn là mù lớn đủ, như client); đề xuất F1 cho lead (`BuyInRules.DealtFromStakes`) để client không hiện chip âm.
+  (3) Xì Tố đã xin V100–V109 ⇒ Poker xin **V110–V119**.
+- **B2 bản đọc tiền thứ hai**: `MoneyCorpusTests` ghi `e2e/testdata/poker-money.jsonl` (1.600 ván: 1.000 ngẫu nhiên + 100 mỗi loại dễ sai —
+  chạy bài từ lúc chia, chip lẻ, tố dưới `b`, chia nồi, ≥ 3 nồi, một ghế còn lại sau tố), giữ đúng từng byte; `e2e/poker-rules.mjs` viết
+  từ quyết định chủ dự án (chấm mỗi bộ 5 bằng sắp-nhóm, nồi BÓC dần) phát lại từng dòng: **khớp từng đồng** cược, ròng, nồi, phần chia,
+  phế, nhãn, 5 lá `ph`, bài chung đã lật. Đột biến JS 3/3 đỏ (bỏ chip lẻ · phế trên phần chia · mọi lần tố đều mở lại).
+- **B3 đối chiếu nhãn client**: `tools/poker-diff` chạy chính `AloneCardLib.getMark` + `GameCard.decodeCard` của client (vm, nhập khẩu
+  giả) và ngưỡng đặt tên chép từ PFS:2444 (bundle phải chứa đúng đoạn đó, không thì dừng): **0 lệch** trên 2.598.960 bộ 5 lá, cả bundle
+  tham chiếu lẫn bản build phục vụ `index.45d34.js`; corpus giữ SHA-256 chuỗi nhãn (chuỗi 2,6 MB không vào repo), `ClientLabelsTests` so
+  với server. Đột biến: đổi tên TPS Thượng ở test ⇒ đỏ; sửa băm corpus ⇒ `check` thoát 1.
+- **Lead trả lời F1–F4** (chủ dự án chuyển): đồng ý cả bốn; F1 thành sửa đổi 5 (`DealtFromStakes`, khung từ chối hệ số ngoài 1 …
+  `LeastStakes`), tag `p6-framework-3` — **chờ chủ dự án duyệt kế hoạch F1 của lead**; F3 cấp V110–V119; F4 thêm `CardDealAdmin.NamedHands`
+  + `CardDeal.tsx`, bot Poker tự nạp ở 2b (`THIET-KE-POKER.md` §6).
+- **B4 probe client thật (2026-10-29)**: `e2e/stub/poker-world.mjs` (máy chủ giả: sảnh, đặt phòng, `750/751/753/752/754`, `202` nối lại và
+  `202` người xem như khung gửi) + `e2e/probes-poker/` (P1–P8, cùng khuôn `probes-lieng`; tai trong trang bọc thêm bộ xử lý khung vì
+  `handleMessage` của client nuốt lỗi). **Cả 8 probe × MessagePack + JSON khớp như ghi** (103 điều mỗi bộ mã). Số đo khớp mã trong 20 ms:
+  chia 0,8 + 0,18 × (2n − 1) s (2 ghế 1.351–1.360 ms, 4 ghế 2.069–2.078 ms lúc máy rảnh), lật flop 666–669 ms, một lá 495–503 ms, `tfeg`:
+  xoá bài 6,03 s, chờ lại 7,03 s ⇒ chốt đồng hồ `PokerClock` (`THIET-KE-POKER.md` §4). P8 chốt cách chạy bài (`753` không `tP` từng vòng)
+  và xác nhận phương án dự phòng. Đột biến tự kiểm ở 5 probe tiền / lá úp — **5/5 CHANGED đúng điều nhắm tới**: `no-auto-buy-in` (P1: không
+  `699`) · `blinds-not-taken` (P3: chip không trừ mù) · `raise-uncapped` (P4: trần = chip mình thay vì 69K của ghế nghèo hơn) ·
+  `top-up-at-b` (P6: 1,5b không mở popup) · `resume-without-board` (P7: `202 re 1` không vẽ lá chung). Đã soát nhánh client của Xì Tố
+  `xito/raise-slider` (`f0c8b570`, sửa `AlonePokerRaisePopup` dùng chung): chỉ đổi khi `gameID == 7` ⇒ Poker không đổi; P4 sẽ bắt nếu khác.
+- **Sự thật mới của client** (`HOP-DONG-POKER.md` §13.5–§13.6): nút THEO **không bao giờ hiện số tiền / "tất tay"** — phần đó nằm dưới
+  `btn_call > moving` mà `prefab_poker.prefab` để tắt (người chơi chỉ thấy chữ "THEO"; ảnh chụp P7); client không tự chấm nhãn bài lúc
+  chạy bài; F1 làm `750` không `tP` thành không thể xảy ra.
+- **Cạm bẫy**: (1) lấy mốc `seq` ngay sau khi gửi `751` rồi đợi `nextTurn` ⇒ bắt nhầm lượt của chính `751` đó (đo ra −14 ms) — chỉ tính
+  sau `newTurnRound` của `753`. (2) Máy bận (Chrome của phiên khác) làm trang thứ hai khởi động quá 120 s: P2 "không chạy tới cuối" ở lần
+  chạy trọn bộ, chạy lại xanh; số đo hoạt cảnh lệch tới ~220 ms lúc bận — biên của probe là 250–400 ms. (3) Worktree không có
+  `e2e/node_modules`: dùng junction sang `C:\game-lieng\e2e\node_modules` (bị gitignore).
+- **Lead (2026-10-29)**: chủ dự án duyệt F1; tag **`p6-framework-3` = `0b0b4a5`** (con `326e4f1`); `BuyInRules(40, 200, DealtFromStakes: 2)`,
+  ngưỡng `TableEntry.LeastDealt`; V110–V119 vẫn của Poker (Xì Tố sang V120–V129); F4 thêm `HistoryWords.ServiceOf` (gid 6).
+- **B5 cắm khung (2026-10-29, trên tag `p6-framework-3`)**: `game/poker` rebase lên `0b0b4a5` (giải xung đột README / slnx /
+  DependencyRules / NHAT-KY bằng giữ cả hai phía; tệp riêng của làn giống hệt trước rebase). Khung dây `Platform.Protocol/Poker`
+  (`PokerWire`, `PokerFrames`: 750 / 751 / 753 / 752 / 202 chờ – xem – nối lại, mọi tên viết tường minh, số tiền ≤ 2^53 − 1, lá
+  không trùng giữa tay / bàn / `ph`); lớp cắm `Platform.GameHost/Games/Poker` (`PokerGame` = `ITableGame` + `ISteerableDeal`:
+  `BuyInRules(40, 200, DealtFromStakes: 2)`, `ReadyThenCountdown(754, 15 s)`, phế 200 bp, bài đích danh `four_of_a_kind` /
+  `straight_flush`; `PokerRound`; `PokerFrameTypes`; `PokerClock` từ số đo B4; `PokerWords` 6 câu đã duyệt; `PokerMemory`);
+  đăng ký ở `CardTableHosting`, `Dockerfile`; migration **V110** `20261029100000_Poker` (công tắc 6 ĐÓNG + `card_game (6, 2)`);
+  `HistoryWords.ServiceOf` gid 6 = "Poker" (`AloneInvitePopup.ts:132`).
+- **Thiết kế đáng nhớ**: sự kiện chia `RoundDealt` giữ MỌI lá úp ⇒ `750` cho người xem không giữ sự kiện mà chỉ số ghế
+  (`DealMarks`: nút, mù, người đi đầu); đồng hồ lượt = hoạt cảnh của thứ vừa chia (chia / lật lá) + 20 s + 1 s, chạy bài = đồng hồ
+  cả bàn (hoạt cảnh + 1,5 s), không có `Keep` nào.
+- **Kiểm**: `PokerGameTests` 12 (mọi khung JSON từng chữ tính tay từ luật — ròng, phế, `rh`, `ph` — đều đúng ngay lần đầu),
+  `PokerFramesTests` 13 (khung vàng JSON + MessagePack từng byte từ codec của máy chủ giả e2e), `PokerTableRunTests` 4 (một ván
+  đầy đủ qua `TableActor` thật; nối lại giữa ván; **bất-can-thiệp**: cùng ván, cùng nước, đổi lá úp ghế khác và lá chung chưa
+  lật ⇒ khung tới lúc lá đó lật giống từng byte; 120 bàn × 4 ván ngẫu nhiên quét mọi khung — lá úp, `cmc` là tiền tố của bàn
+  và chỉ thêm một vòng mỗi `753`, `ph` ⊂ tay ∪ bàn, tiền như kho ghi — và đòi thấy đủ: so bài, một mình, nồi phụ, chia nồi,
+  chạy bài, river, máy đánh hộ, nối lại, người xem vào, từ chối, nạp), `SteerableGamesTests` +3 (Poker / Poker sau ván /
+  sức bài = so bài thật trên 400 bộ chia), `PokerPlugInTests` 5 (cấu trúc). Build 0 cảnh báo; kiến trúc 52/52;
+  `test_service_tags.py` 14/14; host + phòng 94/94.
+- **Đột biến**: lớp cắm 8/8 ĐỎ (753 mang lá vòng sau · nối lại từ view ghế khác · `sb` dạng chuỗi ở 750 · `cb` cộng dồn cả ván ·
+  `rM` thiếu chip · gốc phế ×2 · quên nút · chia từ 1 mức); bài cấu trúc 5/5 ĐỎ (ván lộ trạng thái · 750 người xem giữ sự kiện
+  chia · hỏi luật về trạng thái cũ · bàn tay 752 ngoài showdown · khung ghế nhận sự kiện bàn). Mọi tệp khôi phục đúng từng byte
+  (md5). Hai chốt chỉ một bài bắt: "chia từ 1 mức" (ngưỡng 2b có bài riêng của khung, `TableStackTests` bàn hệ số 2) và "quên
+  nút" (xoay nút có test ở luật thuần B1).
+- **Tệp dùng chung làn đã sửa — lead gộp** (F4): `CardTableSchemaTests` "…,5:2,6:2,8:1", `GameSwitchTests` 12 → 13 + công tắc 6
+  đóng, `LiveMigrationTests` thêm `20261029100000_Poker` vào 4 danh sách, `SteerableGamesTests` thêm Poker, `DependencyRulesTests`
+  `Games.Poker` cho host. **Chưa làm (lead làm lúc gộp)**: `CardDealAdmin.NamedHands` gid 6 + test giữ khớp + nhãn `CardDeal.tsx`,
+  tên game 6 ở admin `Games.tsx`; dòng `ServiceOf` 2 / 5 lead vừa thêm trên `main` sẽ nằm cạnh dòng 6.
+- **B6 PostgreSQL thật (2026-10-29, `C:\pg-test` cổng 55433)**: `PokerOnPostgresTests` — một `TableActor` của `PokerGame` thật trên
+  `CardTableStore` / PostgreSQL, dưới chính các dòng V110 (công tắc 6 mở như nhà vận hành mở), 24 ván ngẫu nhiên với chồng chip lệch
+  nhau: mỗi `752` nói đúng `m` / `rM` sổ cái đang giữ; bài tự đòi đã thấy so bài VÀ nồi phụ qua sổ cái thật; mọi ván `status 2`,
+  `money_model 2`, `game_id 6`; ghế rời được trả đủ chip; tổng xu bảo toàn; `LedgerProbe` đối soát sạch (6,8 s). Cùng chạy các bài
+  của khung mà V110 đổi: `LiveMigrationTests` (V110 áp sống, đúng thứ tự) + `CardTableSchemaTests` + `GameSwitchTests` 59/59.
+  **Đột biến PG 2/2 ĐỎ**: V110 ghi `card_game (6, 1)` (bài PG đỏ — trigger V050 từ chối chia ván khác mô hình — và bài đếm đỏ) ·
+  `rM` thiếu chip (bài PG đỏ). Khôi phục đúng byte; template DB mỗi lần chạy là mới (GUID) nên không bị nhiễm — chạy lại xanh.
+- **B7 soát đối kháng 1 vòng (2026-10-29, agent mới, chỉ đọc, ~0,29 triệu token)**: **không có lỗi CAO / VỪA** ở tiền, lá úp, hay
+  đường làm ván không kết thúc / `Begin`–`Elapsed` ném lỗi. Bên soát tự viết bộ fuzz 300.000 ván (2–9 ghế, cả 15 mức, chip từ đúng 2b
+  tới 1.000 mức, ba kiểu đánh) dựng mọi 750 / 751 / 753 / 752 / 202 nối lại qua chính `PokerFrames`: 0 lỗi; nồi của `753` giữ `id`, chỉ
+  tăng, không bao giờ nhiều hơn `752`; trần tố = công thức thanh trượt client ở mọi lượt; chặn trên `Collected` của khung đúng vì khung
+  không chia ghế dưới 2b. Hai điểm THẤP: (1) **R10 — nhiều lần tất tay nhỏ cộng lại đủ một lần tố không mở lại quyền tố** (mã đúng câu
+  chữ R10 đã duyệt; luật TDA mà R10 dẫn thì mở lại) ⇒ câu hỏi Q10 cho chủ dự án (`THIET-KE-POKER.md` §8), không đổi đồng nào; (2) số
+  tiền trên dây > 2^53 − 1 làm `PokerFrames` ném lỗi (đóng bàn nếu từ `Elapsed`) — không thể xảy ra (một bàn phải dồn ~4,5 triệu lần
+  mua chip tối đa), cùng chốt với Liêng; giữ nguyên. Ghi chú: `DealSteered` ghi sức bài cuối vào nhật ký can thiệp (DB, chỉ admin).
+- **B8 (2026-10-29)**: rebase lên `main` `0c63865` (V096 gỡ lỗ bot, V140 chủ hàm definer, bot Tiến Lên cao thủ, tên Sâm / Liêng
+  trong lịch sử chơi). Xung đột giải: bảng thuật ngữ (hợp — rồi bỏ một dòng "bias…" trùng vì `main` đã sửa chữ dòng đó),
+  `ServiceOf` (2 / 4 / 5 của `main` + 6 "Poker"), `LiveMigrationTests` (V096, V140 rồi V110 — đúng mốc thời gian). Tệp riêng của làn
+  giống hệt trước rebase; build 0 cảnh báo; luật 61/61, kiến trúc 52/52, host Poker (cả PG) 44/44, khung trên PG 59/59. Bàn giao
+  lead: gộp `game/poker` (chưa push — cùng kho nên lead đọc được nhánh), làm phần F4 còn lại (`CardDealAdmin.NamedHands` gid 6 =
+  `four_of_a_kind`, `straight_flush` + test giữ khớp + nhãn `CardDeal.tsx`; tên game 6 ở admin `Games.tsx`), soát luật lúc gộp.
+- **Q10 chốt (chủ dự án, 2026-10-29): "làm theo luật dân gian hoặc bám theo client"** ⇒ R10 = **theo client**: ghế tới lượt được tố
+  đúng khi client hiện TỐ (còn hơn mức theo, còn ghế khác đủ chip đáp lại), không còn quy tắc khép quyền tố sau tất tay nhỏ — rộng
+  hơn cả phương án TDA. `Round.cs`: bỏ `PokerRoundState.FullBet`; `SeatState.ActedAt` (mức bàn lúc hành động) thành `HasActed`
+  (chỉ còn dùng để biết vòng đã đóng chưa); `RaiseRangeOf` chỉ còn trần R8 và mức ít nhất R9. Không đổi đồng nào ở luật quyết toán.
+  Kiểm: `RoundPropertyTests` thêm bất biến "luật cho tố ⇔ client hiện TỐ" ở MỌI lượt của 100.000 ván và đòi thấy "tố lại sau tất tay
+  nhỏ"; bài viết tay mới (tất tay +50 rồi ghế đã hành động tố lại 100; nồi 1.350 / 200); corpus `poker-money.jsonl` sinh lại (707 /
+  1.600 ván đổi) và bản đọc JS — viết lại độc lập, bài mới chơi tới so bài — khớp từng đồng; **trước khi sửa JS, bản cũ ĐỎ trên corpus
+  mới** (chứng minh corpus có lần tố lại). Đột biến: gài lại quy tắc khép kiểu TDA ⇒ 3 bài ĐỎ (luật, bất biến, corpus); khôi phục md5
+  khớp. Luật 61/61, kiến trúc 52/52, host Poker cả PG 44/44, JS 6/6, build 0 cảnh báo. Lớp cắm không đổi (hỏi luật qua `RaiseRange`).
+- **Còn lại**: push + deploy (công tắc 6 ĐÓNG) khi chủ dự án cho, lead gộp, chủ dự án mở 6 và thử bằng client thật; bot Poker là
+  việc sau (mua chip ở `LeastDealt` = 2b).
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 

@@ -28,6 +28,8 @@
     <ProjectReference Include="..\..\src\Games.TienLen\Games.TienLen.csproj" />
     <!-- Liêng's rounds are played behind the table seams with its pure rules (Lieng/). -->
     <ProjectReference Include="..\..\src\Games.Lieng\Games.Lieng.csproj" />
+    <!-- Poker's rounds are played behind the table seams with its pure rules (Poker/). -->
+    <ProjectReference Include="..\..\src\Games.Poker\Games.Poker.csproj" />
   </ItemGroup>
 
   <ItemGroup>
