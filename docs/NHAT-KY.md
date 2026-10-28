@@ -5,6 +5,48 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Baccarat Kim Tài (gid 420) bước D–I: tiền, game trên cc30, admin, vá chat — production `5320af6`, công tắc 420 còn ĐÓNG
+
+- **Việc**: hết lộ trình `THIET-KE-BACCARAT.md` §7 trừ việc mở công tắc. Commit: `6ac5f92` (D) · `587510c`/`64cc9f8` (khung dây, làm song
+  song ở worktree `C:\game-baccarat-wire`) · `b25c5bf` (F) · `6f74b4f` (E) · `08e7201` (gộp main: Lô Đề, Rồng Hổ gđ 2) · `5320af6`.
+- **D — tiền** (`V150_baccarat.sql`, `V151_baccarat_compaction.sql`, `Infrastructure/Games/Baccarat/`):
+  - `game.baccarat_round` mang bộ lá (`player_cards`/`banker_cards smallint[]`), khoá, `key_index`, MD5 từ lúc MỞ; 🔴 **CHECK MD5 theo công
+    thức client** (`md5(key[..keyI] ‖ keyR ‖ key[keyI+1..])`, `keyR` dựng lại trong SQL từ lá) trừ ván `steered`. Trigger chỉ cho đổi bài
+    + `settles_at`/`ends_at` ở lần khoá 1→2 **và phải đánh dấu `steered`**. Cược bội 1.000 (CHECK). Bảng giữ khuôn Sicbo/Rồng Hổ (vị thế
+    mỗi người một dòng + tổng cửa + từng cược) thay cho `baccarat_position` của bản duyệt — để nén, `report.round_positions`, lịch sử,
+    đối soát dùng nguyên khuôn (ghi ở thiết kế §4.3).
+  - `BaccaratRoundStore`: cược theo TỔNG như Sicbo; khoá: khi đăng ký đóng, set kết quả (lớp kết quả, `FOR UPDATE SKIP LOCKED`, đánh
+    dấu đã áp) rồi auto thua — bộ lá ván đã chia đúng lớp thì GIỮ (MD5 còn khớp), khác thì `CoupSearch` chia shoe mới tới khi ra lớp;
+    lỗi đọc cần gạt ⇒ savepoint, khoá bằng bài đã chia. Đối soát: 5 phép kiểm khuôn Rồng Hổ; "bài đúng luật" không là truy vấn —
+    `Coup` từ chối khi ĐỌC nên ván sai luật không trả được đồng nào (thiết kế §4.9).
+  - Test PG thật: 40 bài schema + store, đối soát, nén, lịch sử sảnh. **Đột biến 8/8 đỏ**: bỏ CHECK lá; `UNIQUE` yêu cầu thêm
+    `request_id`; trigger cho đổi bài sau khoá; tắt CHECK MD5; khoá lái không đánh dấu `steered`; nhà cái không trả khi ván trả hơn thu;
+    set kết quả đã khớp vẫn lái; yêu cầu trùng số xin thêm bị coi là gửi lại.
+- **E — game trên socket cc30** (`GameHost/Games/Baccarat/`, `Protocol/Baccarat/`): `ICc30Game` dịch vụ 3971 cạnh Sicbo; người lái /
+  bộ ghi cược chép Sicbo; người kể đọc lại bộ lá ở pha 3 (bộ lá bị lái là bộ được kể). 🔴 **Ván huỷ-hoàn giữ ở pha 2**, không bao giờ
+  pha 3/4: client đọc lá của bàn pha 4 không kiểm (GD:737-750). REST: `getStatisticBaccarat` KHÔNG token (client không gửi), lịch sử
+  người chơi theo `gameId` trên đường chung, top ngày, `getTablePlayers` `{totalHits, players}`. Khung dây (agent, đọc lại mã client):
+  `pwr` phải có cả dòng của người nhận, tiền hoàn Hoà phải có trong `prd`, `keyI` là số, `feav` chỉ ở `nlr`/`mst` —
+  `HOP-DONG-BACCARAT.md` §12. Test: 25 khung (đột biến 8/8 đỏ), 3 đầu–cuối host thật (cược 2 cửa gửi 2 lần lấy 1, MD5 mở bằng khoá,
+  ván set kết quả hiện và trả đúng lớp, REST); hồi quy Sicbo/cc30 100/100. Đột biến người kể (pse ngay khi ván khoá ở pha 2) ⇒ đỏ.
+- **F — admin**: `BaccaratResultAdmin` (backoffice_app, cổng lab, audit; không được đánh dấu đã áp — kiểm quyền), endpoint
+  `/api/admin/games/{id}/baccarat-result`, trang "Chỉnh cầu → Baccarat", 420 ở "Auto thua" và danh sách game; `tsc` sạch.
+- **G — client**: vá #15 chat mọi số dư (`VA-CLIENT.md`), build 1.624 s, phát hành `17e38f6259349f84`, `main` client `e0e94008`.
+- **Gộp main**: Lô Đề đã lấy mã EF `20261029100000/101000` ⇒ migration Baccarat đổi thành **`20261029120000_Baccarat`,
+  `20261029121000_BaccaratCompaction`** (tệp SQL giữ V150/V151); 🔴 V151 dựng lại từ **V131** (định nghĩa mới nhất của 5 hàm nén) thêm
+  nhánh Baccarat — làn nào thay các hàm này sau phải dựng từ V151. `CardTableSchemaTests`/`GameSwitchTests` (đỏ trên main từ Lô Đề)
+  đếm thêm kind 24/26 và 3 công tắc.
+- **CI** (`08e7201`, một lượt theo ý chủ dự án): python 756/759; backend 6319/6347, 16 đỏ: 3 đếm ở trên (đã sửa `5320af6`); 11 có sẵn
+  về hũ (hạt giống Bầu Cua 40 tr ↔ 50 tr của V049, lệnh/endpoint hũ, 3 bài hũ của `SocketGatewayTests`); 2 bài quét login của
+  `SocketProtocolTests` đỏ khi DB của CI từ chối kết nối, chạy riêng ở máy viết code xanh 3/3 ⇒ coi là chập chờn.
+- **Deploy** từ bản clone `C:\deploy-baccarat` (`checkout -B main 5320af6`), `--without-staging --without-ci`: migrator áp V150/V151,
+  game host xanh `08e72017`, `live api revision … (commit 5320af6)`, **game-probe PASS 15 game**, 420 "paused on purpose … driven
+  (epoch 1), which honours the switch"; log game host 0 Error/Critical; `getStatisticBaccarat` không token ⇒ 200 rỗng; `reconcile` sạch
+  (5.278 tài khoản, 194.811 giao dịch, outbox 0).
+- 🔴 **Chưa làm — chờ chủ dự án**: mở công tắc (`docker exec platform-worker-1 dotnet Platform.Worker.dll game-switch 420 open --by
+  <tên> --note <lý do>`; lệnh của agent bị chặn quyền) rồi chơi thử bằng client thật. Sau đó: bàn ảo + bot chat (Q7), 4 bản
+  Livestream/C5 (chờ luồng Livestream).
+
 ## 2026-10-29 — Lô Đề bước 4: lên production (main `519aa6d`), vá client #14 của 303 — công tắc 303 còn ĐÓNG
 
 - **Chủ dự án giao agent quyết** hai câu còn treo ("Tùy bạn hãy quyết giúp tôi cho hợp lý") — `THIET-KE-LO-DE.md` §15:
