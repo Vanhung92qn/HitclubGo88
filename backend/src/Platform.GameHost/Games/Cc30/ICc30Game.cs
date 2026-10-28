@@ -1,0 +1,34 @@
+using System.Text.Json.Nodes;
+using Platform.Core.Ledger;
+
+namespace Platform.GameHost.Games.Cc30;
+
+/// <summary>
+/// One game of the cc30 framework on the host's one <c>/socket.io/</c> (docs/THIET-KE-BACCARAT.md §3.1): its requests are
+/// the ones naming its <see cref="ServiceId"/> (as <c>serviceId</c>, or as a chat request's <c>chatServiceId</c>). A socket
+/// gets the game's <see cref="ICc30Seat"/> at its first request of the game, and plays that game only.
+/// </summary>
+internal interface ICc30Game
+{
+    /// <summary>The client's service id (Config3979.ts:36 "3979", Config3971.ts:37 "3971"): every request names it, every message carries it.</summary>
+    string ServiceId { get; }
+
+    /// <summary>The game's part of <paramref name="socket"/>.</summary>
+    ICc30Seat Seat(Cc30Session socket);
+
+    /// <summary>A player's balances, from the bus or read: whatever the game keeps of them (its table's copy).</summary>
+    void Offer(PlayerBalances balances);
+}
+
+/// <summary>A game's part of one socket: what the socket hands it of the client's requests.</summary>
+internal interface ICc30Seat
+{
+    /// <summary>At the table: the socket's token is renewed while it is (<see cref="Cc30Tokens.RenewWhileSeatedAsync"/>).</summary>
+    bool Seated { get; }
+
+    /// <summary>A request of the game, on the socket's loop, its token already checked.</summary>
+    Task HandleAsync(string eventName, JsonObject data, string? commandId, CancellationToken stop);
+
+    /// <summary>The socket ended: give up what the game holds of it (its place at the table).</summary>
+    void Released();
+}

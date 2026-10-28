@@ -1,6 +1,7 @@
 using Platform.GameHost.Games;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Sicbo;
@@ -23,6 +24,9 @@ builder.Services.AddCardTables(builder.Configuration);
 builder.Services.AddSicbo(builder.Configuration);
 builder.Services.AddSicboBots(builder.Configuration);
 builder.Services.AddSicboRest();
+// After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
+builder.Services.AddCc30(builder.Configuration);
+builder.Services.AddCc30Rest();
 builder.Services.AddBauCuaLocThu(builder.Configuration);
 builder.Services.AddBauCuaClassic(builder.Configuration);
 builder.Services.AddXocDiaTuLinh();
@@ -34,7 +38,8 @@ var app = builder.Build();
 app.UsePlatformForwardedHeaders();
 app.MapPlatformHealth();
 app.MapRealtimeEndpoints();
-app.MapSicbo();
+app.MapCc30();
+app.MapCc30Rest();
 app.MapSicboRest();
 app.MapLoDeSieuToc();
 

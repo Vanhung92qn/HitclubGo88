@@ -17,6 +17,7 @@
     <Project Path="src/Games.MauBinh/Games.MauBinh.csproj" />
     <Project Path="src/Games.Lieng/Games.Lieng.csproj" />
     <Project Path="src/Games.Phom/Games.Phom.csproj" />
+    <Project Path="src/Games.Baccarat/Games.Baccarat.csproj" />
     <Project Path="src/Games.RongHo/Games.RongHo.csproj" />
     <Project Path="src/Games.LoDe/Games.LoDe.csproj" />
   </Folder>
@@ -36,6 +37,7 @@
     <Project Path="tests/Games.MauBinh.Tests/Games.MauBinh.Tests.csproj" />
     <Project Path="tests/Games.Lieng.Tests/Games.Lieng.Tests.csproj" />
     <Project Path="tests/Games.Phom.Tests/Games.Phom.Tests.csproj" />
+    <Project Path="tests/Games.Baccarat.Tests/Games.Baccarat.Tests.csproj" />
     <Project Path="tests/Games.RongHo.Tests/Games.RongHo.Tests.csproj" />
     <Project Path="tests/Games.LoDe.Tests/Games.LoDe.Tests.csproj" />
   </Folder>

@@ -181,6 +181,76 @@ Mục mới nhất ở trên cùng.
   đóng) + `LoDeDrawStore` trên PostgreSQL thật.
 
 ## 2026-10-28 — Bot Phỏm (gid 8) mức Mốc — XONG, CHƯA deploy (main có Rồng Hổ chờ chủ dự án)
+## 2026-10-29 — Bot game bài bước 6: Cao thủ Liêng (đọc lần tố của từng ghế) — XONG, kiểm sống (prod `be548af`)
+
+- **Việc**: bước 6 của `THIET-KE-BOT-GAME-BAI.md` (§5.4 "Đã làm"). Liêng là game cược, không phải game chọn nước đánh, nên Cao thủ
+  không mô phỏng nước đi mà **đọc bàn**: mỗi cách chia lá chưa thấy (800 lần) tính nặng theo khả năng các ghế còn trong cược như đã
+  cược với bài đó — mỗi lần tố ⇒ × sức³, theo một cú tố ⇒ × sức¹ (sức = `HandStrength`, tỉ lệ trong 22.100 tay mà tay đó thắng, xếp
+  bằng CHÍNH `Hand.Strength`). Cược theo khung của Mốc trên xác suất đã đọc.
+- **Tệp chính**: `Games.Lieng/HandStrength.cs`, `Brains.cs` (`ExpertBrain`), `SeatMemory.cs` (`Opponent.Raises`, `LiengOdds.WinChance`
+  có trọng số — bản cũ giữ đúng dãy rút, số sàn đấu Mốc/Mới tập không đổi); host `LiengBotPlayer` đếm mỗi 701 có `cb` vượt mức bàn
+  trước đó (tố, tất tay vượt mức; vào lại ván ⇒ chưa biết ai đã tố), `LiengBotGame` (Cao thủ = `ExpertBrain`).
+- **Đo** (600 ván mỗi cỡ bàn, cùng bộ bài, ghế đi đầu cố định mỗi bộ, 50 mức cược mỗi ghế): bàn 2 **+460 ± 116** xu/ván ở cược
+  1.000; bàn 5 **+467 ± 189**. Số ván thắng ngang nhau (bài quyết định ai thắng); tiền khác ở cược. **Đột biến** "bỏ đọc bàn" (mọi
+  trọng số 1) ⇒ +7 / −35 xu/ván ⇒ sàn đấu đỏ, bài "tố = bài mạnh" đỏ. Luật Liêng 75 xanh (lớp bot 9 — đếm ở bản Debug); bot game
+  bài 46 (3 lượt: thêm bài đọc lần tố và bàn Liêng mức 3); kiến trúc 47 (trừ 3 tệp CRLF có sẵn).
+- **Kiểm sống** (bot Liêng mức 3, buồng lái `admingame3`): bàn 38 cược 1K — ván **#1473** (2 ghế), **#1474–#1475** (5 ghế), **mọi
+  ghế bot `machine_turns = 0`**, `verify.sh 5 3` PASS, log gamehost 0 lỗi; deploy `be548af`: game-probe PASS 12, reconcile sạch.
+- **Chưa làm** (ghi ở §5.4): tố lừa, nhớ thói quen từng người qua nhiều ván.
+
+## 2026-10-29 — Bot game bài bước 4: Cao thủ Sâm — XONG, kiểm sống (prod `605f505`)
+
+- **Việc**: bước 4 của `THIET-KE-BOT-GAME-BAI.md` (§5.2 "Đã làm"). Khuôn Cao thủ Tiến Lên đổi sang Sâm (`Games.SamLoc/ExpertBrain.cs`):
+  ở ván **không ai báo sâm**, nước của Mốc + bỏ lượt + các bộ ít lượt nhất (tối đa 6) được chấm trên 16 cách chia lá chưa thấy, dựng
+  lại ván (`SamLocRoundState` pha đánh, không ai báo, người giữ cửa chưa lỗi), cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả
+  bằng CHÍNH `Settlement.Settle` (thối 2, về bằng 2, cóng, Báo 1, chặt 2). Báo Sâm, ván có người báo và vào lại ván ⇒ như Mốc
+  (người báo dẫn theo kế hoạch của nó; nhà khác chặn ngay — chặn là ván hết, người báo đền).
+- **Đo** (150 ván mỗi cỡ bàn, cùng bộ bài cho mọi vòng xoay ghế, cược 1.000): bàn 2 **+3.347 ± 850** xu/ván (thắng 81/150); bàn 5
+  **+5.380 ± 1.847** (thắng 40/150, chia đều là 30). Release p99 28–29 ms. **Đột biến** Cao thủ = Mốc ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
+  Luật Sâm 193 xanh (Debug build lại — một lượt trước chạy bản Debug CŨ: 190 bài, không bài Cao thủ nào, bắt được nhờ đếm số bài);
+  bot game bài 44 (3 lượt, bàn Sâm mức 2 và 3).
+- **Gộp**: `main` đã có Baccarat bước C (cc30, `ccdee4e`, làn đó đã deploy) ⇒ commit đặt lại lên trên (`605f505`), build + test lại
+  trên nền mới, rồi deploy: gamehost `605f505`, game-probe PASS 12, reconcile sạch.
+- **Kiểm sống** (bot Sâm mức 3, tài khoản `admingame3` ở trang riêng — trang mặc định đang được phiên Lô Đề lái): bàn 37 cược 1K —
+  ván **#1409** (2 ghế), **#1410–#1411** (5 ghế), **mọi ghế bot `machine_turns = 0`**, `verify.sh 2 3` PASS, log gamehost 0 lỗi.
+- **Kèm** (cho lead soát F1): hai ván Liêng sau deploy, cùng buồng lái — **#1285** (2 ghế), **#1286** (5 ghế), bàn 35, `verify.sh` PASS.
+
+## 2026-10-29 — Baccarat bước C: đường cắm cc30 dùng chung tách khỏi Sicbo — XONG, production `ccdee4e`
+
+- **Việc**: cổng cc30 (`/socket.io/` + REST `/cc30/`) thành `Platform.GameHost/Games/Cc30/` để Kim Tài 420 cắm cùng cổng với Sicbo
+  mà hai game không biết nhau (`THIET-KE-BACCARAT.md` §3.1b). **Dây Sicbo không đổi**: không sửa khung vàng nào.
+- **Tệp chính**: `Cc30Connection` (dời nguyên), `Cc30Tokens` ← `SicboTokens`, `Cc30Clock` ← `SicboClock`, `Cc30Session` (token mọi
+  lệnh, `exTkn`/gia hạn, ví, định tuyến `serviceId` → `ICc30Seat`; chat theo `chatServiceId`, không có thì game của socket, host một
+  game thì game đó), `ICc30Game`/`ICc30Seat`, `Cc30Sockets` (sổ socket + xả), `Cc30Bus` (bus số dư / hết phiên), `Cc30Hosting`
+  (host không lên nếu không có game hoặc hai game cùng `ServiceId`), `Cc30Rest` (`config.json`, login, hai đường lịch sử chung định
+  tuyến theo `gameId` qua `ICc30History`); `Platform.Protocol/Cc30/Cc30Wire.cs` (hằng số chung, `SicboWire` giữ `"3979"` + bí danh).
+  Sicbo: `SicboGame : ICc30Game`, `SicboSession : ICc30Seat`, `SicboHistory : ICc30History`.
+- **Cạm bẫy (bản đầu của chính bước này)**: `Cc30Sockets` giữ danh sách game ⇒ vòng DI `Cc30Sockets → Cc30Games → SicboGame →
+  SicboServices → SicboNarrator → Cc30Sockets`. Các đăng ký qua lambda nhà máy nên DI **không phát hiện**: host **treo** lúc khởi động,
+  `SicboGatewayTests` treo hàng giờ chứ không đỏ (test định tuyến dựng tay, không qua DI, nên xanh). Sửa: sổ socket không phụ thuộc
+  game nào, phần bus tách ra `Cc30Bus`; narrator báo phòng của nó + `Tell` (đúng như `SicboSockets.Offer` cũ). Bài học: tách một lớp
+  khỏi game thì kiểm cả **đồ thị phụ thuộc**, không chỉ chữ ký.
+- **Kiểm** (PG thử cục bộ): `Cc30RoutingTests` 6 · `Cc30TokensTests` 6 · `Cc30CodecTests` 43 · `SicboChatComposerTests` 5 ·
+  `SicboRestTests` 7 · `SicboBotChatterTests` 10 · `SicboRoomTests` 9 · `SicboVirtualTableTests` 9 xanh; `SicboGatewayTests` 15/15 xanh
+  qua ba lần chạy — các bài đỏ ở hai lần đầu đều vì PG thử quá tải (các làn khác chạy test cùng lúc: `CREATE DATABASE` / mở kết nối
+  timeout ⇒ kiểm token lúc mở socket hết hạn ⇒ 503), chạy lại riêng thì xanh. Kiến trúc 46/46. Cả solution build 0 cảnh báo.
+- **Đột biến 4/4 ĐỎ** (kịch bản tạm, đã khôi phục, băm khớp): lệnh của game khác tới game đó (bỏ "một socket một game") · chat không
+  tên game tới game đầu khi host có hai · lệnh mang token khác tới game · hai game cùng `ServiceId` vẫn lên.
+- **Số migration**: thiết kế ghi V095 — `main` đã dùng V095 (bot game bài) rồi V140 (bản vá bảo mật) trong lúc làn chạy ⇒ Baccarat
+  lấy dải **V150–V159** (đã quét mọi làn: chưa ai dùng). AccountKind 24 / LedgerReferenceKind 11 vẫn trống (Rồng Hổ 25 / 12).
+- **CI VPS lần 1 đỏ đúng chỗ**: `tools/test_service_tags.py` — image game host không chứa `Games.Baccarat` (host chưa tham chiếu)
+  ⇒ danh sách đầu vào mong đợi ghi thêm dòng loại trừ; bước E (host tham chiếu luật) bài này sẽ đỏ lại và gỡ dòng đó.
+- **CI VPS lần 2** (`937db86`): Python 759 xanh; backend 5977/6004 — **không bài Sicbo/cc30 nào đỏ**; 15 bài đỏ đều có sẵn trên `main`
+  lúc đó: chủ hàm SECURITY DEFINER + `PlayerDirectoryTests` (`main` đã sửa: V140, `77ec691`), hũ Bầu Cua (test còn chờ quỹ khởi
+  điểm 40 tr, V049 đã đổi 50 tr: `BauCuaJackpotTests`, `JackpotCommandsTests`, `JackpotEndpointContractTests`, ba bài hũ của
+  `SocketGatewayTests`), bot Phỏm (`CardBotTableTests`: "Collection was modified"), `SocketProtocolTests` quét trên DB lỗi.
+- **Deploy** (chủ dự án: "CI sơ sơ thôi, còn test thì tôi sẽ test" ⇒ bỏ staging `sicbo-flow`, bỏ lượt CI thứ hai): `main`
+  fast-forward `ccdee4e` (gộp `c81bc08`, chỉ thêm tài liệu so với `a84cf10` đã build), `deploy --without-staging --without-ci` từ một
+  **bản clone tạm** `C:\deploy-baccarat` (không phải worktree: `C:\SourceCode` đang có thay đổi chưa commit của phiên bot Sâm — không
+  dời `main` dưới chân nó). Game host green chạy `a84cf10`; `game-probe` PASS 12 game, Sicbo 407 chạy ván; `/cc30/config.json` 200
+  đúng hình; log host 3 phút không có Error. **Chủ dự án tự test Sicbo trên client.**
+- **Kế tiếp**: bước D (V150, bộ lưu ván + quyết toán, đối soát; game mới nối `report.round_positions` thì GRANT SELECT cho
+  `admin_board_reader` — nợ V140).
 ## 2026-10-29 — Bot game bài bước 3: Cao thủ Tiến Lên — XONG, kiểm sống; deploy `main` `14176bf` cả gói của lead
 
 - **Việc**: bước 3 của `THIET-KE-BOT-GAME-BAI.md` (§5.0, §5.1, §6). Mức "Cao thủ" ở Tiến Lên không còn là Mốc: `ExpertBrain` xét nước
@@ -338,6 +408,34 @@ Mục mới nhất ở trên cùng.
   - Số migration xin lead xác nhận (đề xuất V102–V109; V110–V119 của Poker, V130–V139 của Lô Đề).
   - Deploy giai đoạn 2 chờ chủ dự án thử xong lõi.
 
+## 2026-10-28 — Baccarat Kim Tài (gid 420), làn `game/baccarat`: hợp đồng + thiết kế (ĐÃ DUYỆT) + bước B luật thuần `Games.Baccarat`
+
+- **Việc**: đọc 5 bundle Baccarat của client — chỉ **Kim Tài 420** (cc30, cùng khung cc-common với Sicbo 407, sảnh bật) làm được
+  ngay; 324/328 (C5) và 316/504 (Livestream) cần cổng mới + video người chia. Viết `HOP-DONG-BACCARAT.md` + `THIET-KE-BACCARAT.md`.
+  Chủ dự án **chốt theo mọi đề xuất** (Q0–Q9, `THIET-KE-BACCARAT.md` §10) và cho **game Livestream để sau** (chờ luồng Livestream).
+- **Sự thật nền rút được** (dẫn dòng ở hợp đồng): lá `chất×13 + hạng−1`, chất ♥0 ♦1 ♣2 ♠3 (đọc skin spine + atlas của bundle — KHÁC
+  game bài Simms); `cr` mang điểm do server tính (client không có luật); luật rút lá 3 chỉ có trong **ảnh luật**; MD5 chèn `keyR`
+  vào giữa khoá sau ký tự `keyI` (khác Sicbo); `getStatisticBaccarat` gọi **không token**; `getTablePlayers` đọc `totalHits`
+  (khác Sicbo); `getLastResult` không được gọi; client dừng cược trước `nt` 3 s (Sicbo 2 s).
+- **Bước B — `backend/src/Games.Baccarat`** (thuần, chỉ `Platform.Core`): `Card`, `Coup` + `ThirdCardRule` (bộ lá một ván không đúng
+  luật rút lá thì không tạo được), `Shoe` (8 bộ, xáo mới mỗi ván, rút đều trong số lá còn lại), `Gate`/`OutcomeClass` (12 lớp: bên
+  thắng × đôi Con × đôi Cái — tiền của ván chỉ phụ thuộc lớp), `Paytable` (phần vạn: Con 2 · Cái 1,95 · Hoà 9 · Đôi 12; Hoà hoàn
+  Con/Cái), `RoundRules` (quyết toán; cược phải bội 1.000 ⇒ 1,95× luôn nguyên, phần dư ném lỗi chứ không làm tròn mất),
+  `BetAdmission` (chép khuôn Sicbo: TỔNG trên cửa, `remains`, + bội 1.000), `RoundSchedule` (9/25/3/6–12/8 s; mốc lộ trở đi phụ
+  thuộc số lá), `RoundDraw`/`Commitment` (MD5 có `keyI`, `keyR = "p1,p2[,p3]-b1,b2[,b3]"`), `Levers.cs` (`CoupSearch` chia shoe mới
+  tới khi trúng lớp — tối đa 100.000 lần, không thấy thì trả null để giữ bài RNG; `AutoLose.Worst` trả MỌI lớp `HouseNet` lớn nhất
+  để chọn theo xác suất tự nhiên, không đều — chọn đều thì "Hoà + hai đôi" ra 1/12 ván).
+- **Kiểm**: `tests/Games.Baccarat.Tests` 102 bài xanh. Xác suất **ghim bằng số đếm chính xác** trên 416·415·…·411 cách chia (đếm
+  qua chính luật production, đối chiếu số Python độc lập): Con 44,6247 % · Cái 45,8597 % · Hoà 9,5156 % · mỗi đôi 31/415; tiền về
+  mỗi cửa < 1 (98,76 / 98,94 / 85,64 / 89,64 %). Bảng rút lá 3 kiểm đủ 8×13×6 ô (gõ lại từ ảnh, không từ mã). 200.000 ván hạt giống
+  trong 5σ. Kiến trúc 46/46 (thêm `Games.Baccarat` vào luật phụ thuộc + quét thuần khiết).
+- **Đột biến 12/12 ĐỎ** (kịch bản tạm, đã khôi phục): Cái 3 rút cả khi lá 3 Con là 8 · Cái 6 rút với 5 · Con rút ở 6 · đôi theo điểm
+  · Cái trả 2 · Hoà không hoàn Con · tách khoá lệch 1 · shoe chọn lệch 1 · nhận cược lẻ phỉnh · quyết toán cược lẻ phỉnh · auto thua
+  giữ một lớp hoà · tìm ván trả bừa.
+- **Cạm bẫy / đánh đổi**: "đôi" trong ảnh luật ghi "giống điểm" — chốt **cùng hạng** (10-K không phải đôi). Xác suất pin theo "xáo
+  mới mỗi ván" — đổi sang shoe nhiều ván thì các số này đổi. Chưa có bản live để đo ⇒ thời lượng/tỷ lệ là đề xuất đã duyệt, không
+  phải số đo.
+- **Kế tiếp**: bước C — tách đường cắm cc30 khỏi Sicbo (không đổi hành vi), deploy + e2e Sicbo TRƯỚC mọi mã Baccarat.
 ## 2026-10-28 — Deploy `main` `22e7042` lên prod: Rồng Hổ (gid 507, công tắc đóng) + bot Phỏm
 
 - **Việc**: chủ dự án duyệt "Chấp nhận deploy hết những gì đã xong". Đã xong = `main` — mọi làn đã gộp (Poker, Xì Tố, Lô Đề,

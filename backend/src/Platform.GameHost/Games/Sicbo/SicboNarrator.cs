@@ -1,11 +1,12 @@
-using System.Text.Json.Nodes;
 using Games.Sicbo;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
-using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Hosting;
 using Platform.Protocol.Cc30;
 using Platform.Protocol.Sicbo;
+using System.Text.Json.Nodes;
 
 namespace Platform.GameHost.Games.Sicbo;
 
@@ -38,8 +39,8 @@ internal sealed partial class SicboNarrator(
     SicboCrowd crowd,
     SicboVirtualTable shown,
     SicboBotChatter chatter,
-    SicboSockets sockets,
-    SicboClock clock,
+    Cc30Sockets sockets,
+    Cc30Clock clock,
     SicboOptions options,
     TimeProvider time,
     ILogger<SicboNarrator> logger) : BackgroundService, IAsyncDisposable
@@ -470,7 +471,8 @@ internal sealed partial class SicboNarrator(
         {
             foreach (var balances in await database.BackgroundBalancesAsync(chunk, stop))
             {
-                sockets.Offer(balances);
+                room.Offer(balances);
+                sockets.Tell(balances);
             }
         }
     }

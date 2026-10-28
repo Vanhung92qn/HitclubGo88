@@ -12,7 +12,18 @@ internal sealed class PhomBotGame : ICardBotGame
     /// <summary>The client's turn bar is 20 s and the table's turn a margin longer: a bot never thinks past 12 s over one move.</summary>
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
 
-    /// <remarks>"Cao thủ" plays the baseline until Phỏm's expert brain is built (step 7 of the design's plan).</remarks>
+    /// <remarks>
+    /// "Cao thủ" weighs its eats and throws over deals of the unseen cards, from the whole table its seat followed
+    /// (<see cref="ExpertBrain"/>, step 7 of the design's plan).
+    /// </remarks>
     public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-        new PhomBotPlayer(playerId, skill == CardBotSkill.Novice ? new NoviceBrain() : new BaselineBrain(), new CryptoShuffleSource());
+        new PhomBotPlayer(
+            playerId,
+            skill switch
+            {
+                CardBotSkill.Novice => new NoviceBrain(),
+                CardBotSkill.Baseline => new BaselineBrain(),
+                _ => new ExpertBrain(),
+            },
+            new CryptoShuffleSource());
 }

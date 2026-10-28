@@ -440,8 +440,10 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | bot Sâm ở một bàn (đọc khung 700–703) / bot của game Sâm | `SamLocBotPlayer` / `SamLocBotGame` | | | |
 | cách bot xếp 13 lá Mậu Binh (+ Mậu Binh báo) / bộ xếp của bot | `ArrangedHand` / `IArranger` (`NoviceArranger`, `BaselineArranger`, `ExpertArranger`) | | tìm Mậu Binh và cách xếp làm nó thành Mậu Binh | `NaturalSearch` |
 | bot Mậu Binh ở một bàn (đọc khung 204/600/603/602) / bot của game Mậu Binh | `MauBinhBotPlayer` / `MauBinhBotGame` | | | |
-| xác suất thắng một tay Liêng (chia ngẫu nhiên bài chưa thấy cho các ghế còn trong) | `LiengOdds.WinChance` | | bot Liêng ở một bàn (mua chip 699, đọc 700/701/709/702) / bot của game Liêng | `LiengBotPlayer` / `LiengBotGame` |
+| sức bài Liêng (tỉ lệ trong 22.100 tay mà tay đó thắng) / số lần một ghế đẩy mức bàn lên (tố, tất tay vượt mức) | `HandStrength` / `Opponent.Raises` | | | |
+| xác suất thắng một tay Liêng (chia ngẫu nhiên bài chưa thấy cho các ghế còn trong; có trọng số = đọc bàn) | `LiengOdds.WinChance` | | bot Liêng ở một bàn (mua chip 699, đọc 700/701/709/702) / bot của game Liêng | `LiengBotPlayer` / `LiengBotGame` |
 | bot Phỏm ở một bàn (đọc 850–856) / bot của game Phỏm | `PhomBotPlayer` / `PhomBotGame` | | | |
+| cả bàn Phỏm như mọi ghế thấy (đánh số từ ghế mình) / một ghế trong đó / bộ đọc theo dõi cả bàn từ lúc chia (mất dấu ⇒ không có bàn) | `SeenTable` / `SeenSeat` / `PhomBotPlayer.TableSight` | | ngưỡng Cao thủ Phỏm bỏ nước của Mốc (mức cược mỗi cách chia) | `ExpertBrain.DefaultMargin` |
 | vai trò NOLOGIN chủ các hàm đọc của trang admin (bảng game, cổng set-result) / chủ các hàm hỏi nổ hũ | `admin_board_reader` / `jackpot_asker` (V140) | | | |
 | Lô Đề (họ game) / Lô Đề thường (gid 302, xổ số thật) / Lô Đề Nhanh – Siêu Tốc (gid 303, server tự quay) | `LoDe` (`Games.LoDe`) / `Classic` / `SieuToc` | | miền (BAC 1, TRUNG 2, NAM 3) / khuôn bảng giải (Bắc 27 số; Trung–Nam 18 số) | `Region` (`North`, `Central`, `South`) / `SheetLayout` (`North`, `CentralAndSouth`, `PrizeTier`) |
 | bảng giải của một kỳ / giải (ĐB, G1…G8) / một số trên bảng giải | `PrizeSheet` / `Prize` (`Special`, `First`…`Eighth`) / `SheetPosition` | | giải đầu ("đề đầu": G1 ở Bắc, G8 ở Trung–Nam) | `SheetLayout.HeadPrize` |
@@ -455,5 +457,10 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | REST Lô Đề Nhanh / kỳ đang diễn ra (khung `/time-left`) / quy ước trả lời REST của họ Lô Đề (thân `{msg}`) | `LoDeSieuTocRest` / `TimeLeftOf` (`TimeLeft`) / `LoDeAnswers` (`LoDeAnswer`, `LoDeMessage`) | | bán lại cùng đơn, cùng mã khi kết quả không rõ / tỷ lệ phần vạn ghi thành số thập phân | `LoDeSieuTocRest.SellAsync` / `LoDeRateConverter` |
 | kho đọc REST Lô Đề (dòng kỳ, kết quả, vé của một người, top ngày) / một vé trong lịch sử | `LoDeHistoryStore` (`LoDeStreamView`, `LoDeDrawPage`, `LoDeTicketPage`, `LoDeWinner`) / `LoDeTicketLine` (`HistoryRowOf`) | | thống kê số (Chưa Về · Xuất hiện nhiều · Xuất hiện ít) / số kỳ từ lần về gần nhất / số lần về + chênh | `LoDeSieuTocAnalytics` (`LongestOut`, `Most`, `Least`) / `NumberGap` / `NumberCount` |
 | phòng chat Lô Đề (trong bộ nhớ host) / socket chat / một dòng chat như client đọc | `LoDeChatRoom` / `LoDeChatSocket` / `LoDeChatLine` | | | |
+| Baccarat (họ game) / Baccarat Kim Tài (gid 420, cc30 dịch vụ `"3971"`) | `Baccarat` (`Games.Baccarat`) / `KimTai` | | cửa Con / Cái / Hoà / Con đôi / Cái đôi (Baccarat, `type` 1..5) | `Gate.Player` / `Banker` / `Tie` / `PlayerPair` / `BankerPair` |
+| bên thắng một ván Baccarat / bộ lá một ván (bài Con + bài Cái, thứ tự chia) | `Winner` / `Coup` | | luật rút lá thứ 3 / thắng tự nhiên (8–9 trên hai lá) | `ThirdCardRule` / `Natural` (`IsNatural`) |
+| điểm (Baccarat: tổng bỏ hàng chục) / điểm hai lá đầu | `Points` / `TwoCardPoints` | | shoe (8 bộ bài, xáo mới mỗi ván) | `Shoe` |
+| lớp kết quả (bên thắng × có đôi Con × có đôi Cái — 12 lớp) / tìm ván theo lớp (cho can thiệp) | `OutcomeClass` / `CoupSearch` | | chỗ chèn kết quả vào khoá MD5 (`keyI`) / đơn vị cược nhỏ nhất (phỉnh 1.000) | `KeyIndex` / `StakeUnit` |
+| game trên cổng cc30 / phần của game đó trên một socket (tạo ở lệnh đầu tiên của game) | `ICc30Game` / `ICc30Seat` | | phần chung của một socket cc30 (token, ví, định tuyến `serviceId`) / sổ socket cc30 + xả / bus của cổng cc30 | `Cc30Session` / `Cc30Sockets` / `Cc30Bus` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

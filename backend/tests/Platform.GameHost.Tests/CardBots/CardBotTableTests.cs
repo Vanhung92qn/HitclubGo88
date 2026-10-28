@@ -78,8 +78,11 @@ public sealed class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
-    [Fact]
-    public async Task At_a_sam_table_the_bots_answer_bao_sam_play_a_round_the_table_takes_and_leave_once_played()
+    /// <param name="skill">2 the baseline · 3 the expert, through the real frames and the bot's own reader.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task At_a_sam_table_the_bots_answer_bao_sam_play_a_round_the_table_takes_and_leave_once_played(short skill)
     {
         await using var world = await World.StartAsync(new SamLocGame(), new SamLocBotGame(), seats: 5);
         var person = await world.JoinAsync(Person);
@@ -90,7 +93,7 @@ public sealed class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var director = world.Director(botsPerTable: 3);
+        var director = world.Director(botsPerTable: 3, skill);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
         var client = new SamLocBotPlayer(Person, new SamLocRules.NoviceBrain(), new SamLocRules.CryptoShuffleSource());
@@ -166,8 +169,11 @@ public sealed class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
-    [Fact]
-    public async Task At_a_lieng_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled()
+    /// <param name="skill">2 the baseline · 3 the expert, reading every seat's raises from the real frames.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task At_a_lieng_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled(short skill)
     {
         await using var world = await World.StartAsync(new LiengGame(), new LiengBotGame(), seats: 5);
         var person = await world.JoinAsync(Person);
@@ -178,7 +184,7 @@ public sealed class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var director = world.Director(botsPerTable: 3);
+        var director = world.Director(botsPerTable: 3, skill);
 
         // The person buys chips and says "ready" as its page does; each bot books the table, joins it, buys its chips and
         // says "ready"; the table counts down and deals the ready seats; everybody bets; the round settles.
@@ -205,8 +211,11 @@ public sealed class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
-    [Fact]
-    public async Task At_a_phom_table_the_bots_draw_eat_lay_and_throw_a_round_the_table_takes_and_leave_once_played()
+    /// <param name="skill">2 the baseline · 3 the expert, weighing its eats and throws over the whole table it read from the real frames.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task At_a_phom_table_the_bots_draw_eat_lay_and_throw_a_round_the_table_takes_and_leave_once_played(short skill)
     {
         await using var world = await World.StartAsync(new PhomGame(), new PhomBotGame(), seats: 4);
         var person = await world.JoinAsync(Person);
@@ -217,7 +226,7 @@ public sealed class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var director = world.Director(botsPerTable: 3);
+        var director = world.Director(botsPerTable: 3, skill);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
         // The person — the owner — starts, and the round is played to its end: every bot draws or eats and throws its cards.

@@ -1,9 +1,10 @@
-using System.Globalization;
-using System.Text.Json.Nodes;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Protocol.Cc30;
 using Platform.Protocol.Sicbo;
+using System.Globalization;
+using System.Text.Json.Nodes;
 
 namespace Platform.GameHost.Games.Sicbo;
 
@@ -20,13 +21,13 @@ internal readonly record struct SicboGuest(long PlayerId, string DisplayName, lo
 /// alike, chosen anew each round (owner, 2026-10-14: "người với bot như nhau, ai nhiều tiền thì được ngồi ghế" — it replaces
 /// the players-first rule of 2026-10-13, under which a player poorer than the guests sat) — and a player who joins among the
 /// seven richest sits at once, in an empty seat or a poorer guest's. A player's
-/// balances come from the join's or the round's read and from the bus (<see cref="SicboSockets"/>), newest kept; a guest's
+/// balances come from the join's or the round's read and from the bus (<see cref="Cc30Sockets"/>), newest kept; a guest's
 /// money is the virtual table's alone, which no balance of the bus touches — a guest is a real bot, whose real wallet may move
 /// in another game. Every member is a socket of this host: a player on two hosts is counted by each — only one colour serves
 /// at a time.
 /// The chat is this host's too: a line reaches the sockets of the host that tells it (<see cref="Tell"/>).
 /// </summary>
-internal sealed class SicboRoom(SicboClock clock)
+internal sealed class SicboRoom(Cc30Clock clock)
 {
     /// <summary>The table's id: its presence channel is presence-&lt;id&gt;, opened as /p-&lt;id&gt; (BTGameStateTable.ts:104-107).</summary>
     public const string TableId = SicboWire.ServiceId + "000001";

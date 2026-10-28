@@ -218,8 +218,8 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
       </div>
       <p className="page-sub" style={{ marginTop: '.75rem' }}>
         Bot chỉ vào bàn có người không phải bot đang chờ; "Bot mỗi bàn" là số tối đa (8 = lấp đầy). Bot nghĩ trong khoảng đã đặt,
-        không bao giờ quá thanh lượt của game. "Cao thủ": Tiến Lên và Mậu Binh đã có não riêng; các game khác hiện đánh như "Mốc"
-        cho tới khi não cao thủ của game đó xong.
+        không bao giờ quá thanh lượt của game. "Cao thủ": cả năm game đều có não riêng — Tiến Lên, Sâm Lốc, Phỏm thử từng nước
+        trên nhiều cách chia lá chưa thấy, Mậu Binh thử từng cách xếp, Liêng đọc lần tố của từng người.
         "Hiện ở danh sách bàn": số người ô chọn bàn hiện thêm lúc đông nhất — chỉ là con số, không bàn nào mở, không bot nào chơi
         khi chưa có người; ít hơn ở mức cược cao và lúc vắng (rạng sáng); chỉ hiện ở game đang bật bot.
       </p>

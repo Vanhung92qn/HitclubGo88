@@ -94,6 +94,33 @@ public sealed class LiengBotPlayerTests
     }
 
     [Fact]
+    public void It_reads_each_other_seats_raises_from_the_moves_a_bet_above_the_tables_bet_and_nothing_else()
+    {
+        // The other seat checks: no raise.
+        var quiet = new RecordingBrain();
+        var bot = new LiengBotPlayer(Me, quiet, new CryptoShuffleSource(), BuyIn);
+        bot.Read(Wire(Snapshot(myChips: BuyIn)));
+        bot.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
+        bot.Read(Wire(LiengFrames.BettingOpened(Other)));
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Check, Stake, BuyIn - Stake), Me, maxBet: Stake)));
+        bot.Want(Now);
+        Assert.Equal(0, Assert.Single(quiet.Seen).Opponents.Single().Raises);
+
+        // It raises the table's bet, this seat calls, it raises again: two raises — the call between them none.
+        var reading = new RecordingBrain();
+        bot = new LiengBotPlayer(Me, reading, new CryptoShuffleSource(), BuyIn);
+        bot.Read(Wire(Snapshot(myChips: BuyIn)));
+        bot.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
+        bot.Read(Wire(LiengFrames.BettingOpened(Other)));
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Raise, 3_000, BuyIn - 3_000), Me, maxBet: 3_000)));
+        bot.Sent(bot.Want(Now)!, Now);
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Me, LiengSeatStatus.Call, 3_000, BuyIn - 3_000), Other, maxBet: 3_000)));
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Raise, 6_000, BuyIn - 6_000), Me, maxBet: 6_000)));
+        bot.Want(Now.AddSeconds(5));
+        Assert.Equal([1, 2], reading.Seen.Select(memory => memory.Opponents.Single().Raises));
+    }
+
+    [Fact]
     public void The_end_of_a_round_counts_it_and_a_seat_left_short_buys_again()
     {
         var bot = Bot();
@@ -119,6 +146,18 @@ public sealed class LiengBotPlayerTests
     }
 
     private static LiengBotPlayer Bot() => new(Me, new BaselineBrain(), new CryptoShuffleSource(), BuyIn);
+
+    /// <summary>A brain that calls (or checks) and keeps every memory it was asked with.</summary>
+    private sealed class RecordingBrain : ISeatBrain
+    {
+        public List<SeatMemory> Seen { get; } = [];
+
+        public Move Decide(SeatMemory memory, IShuffleSource random)
+        {
+            Seen.Add(memory);
+            return memory.ToCall == 0 ? Move.Check : Move.Call;
+        }
+    }
 
     private static JsonArray Snapshot(long myChips) => LiengFrames.Snapshot(Table(TablePhase.Waiting, myChips), 10 * Stake, 100 * Stake, round: null);
 

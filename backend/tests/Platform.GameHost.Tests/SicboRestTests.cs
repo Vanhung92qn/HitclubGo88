@@ -13,6 +13,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Realtime;
 using Platform.Ledger.Tests.Infrastructure;
@@ -339,7 +340,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
         var identity = new TokenIdentity();
-        var room = new SicboRoom(new SicboClock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
         await using var app = await StartAsync(db, identity, room);
         using var client = app.GetTestClient();
         var token = identity.TokenOf(await world.Players.PlayerAsync(1_000_000, Ct));
@@ -445,8 +446,9 @@ public sealed class SicboRestTests(PostgresFixture fixture)
             .AddSingleton<RealtimeMetrics>()
             .AddSingleton<DatabaseGate>()
             .AddSingleton<DatabaseWork>()
-            .AddSingleton(room ?? new SicboRoom(new SicboClock(TimeProvider.System)))
-            .AddSicboRest();
+            .AddSingleton(room ?? new SicboRoom(new Cc30Clock(TimeProvider.System)))
+            .AddSicboRest()
+            .AddCc30Rest();
         if (virtualTable)
         {
             // As Sicbo's bots register them (SicboBotHosting): the options, and the crowd names' split.
@@ -462,6 +464,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         }
 
         var app = builder.Build();
+        app.MapCc30Rest();
         app.MapSicboRest();
         await app.StartAsync(Ct);
         return app;

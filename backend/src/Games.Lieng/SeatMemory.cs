@@ -4,9 +4,10 @@ namespace Games.Lieng;
 
 /// <summary>
 /// Another seat of the round as one seat knows it: what it had on the table at the deal, what it has put in, whether it
-/// folded, and the cards it turned face up — never the others.
+/// folded, the cards it turned face up — never the others — and how many times it raised the table's bet.
 /// </summary>
-public readonly record struct Opponent(long PlayerId, long Chips, long Bet, bool Folded, ImmutableArray<Card> Shown);
+/// <param name="Raises">Its moves this round that put the table's bet up — a raise, or an all-in above the bet: every seat sees them.</param>
+public readonly record struct Opponent(long PlayerId, long Chips, long Bet, bool Folded, ImmutableArray<Card> Shown, int Raises = 0);
 
 /// <summary>
 /// What ONE seat knows of the round it plays, and nothing wider (CLAUDE.md rule 17): its own three cards, and what the whole
@@ -78,21 +79,7 @@ public static class LiengOdds
             var beaten = true;
             foreach (var opponent in still)
             {
-                var cards = new Card[Hand.Size];
-                var at = 0;
-                foreach (var shown in opponent.Shown)
-                {
-                    cards[at++] = shown;
-                }
-
-                for (; at < Hand.Size; at++)
-                {
-                    var chosen = drawn + random.NextBelow(pool.Length - drawn);
-                    (pool[drawn], pool[chosen]) = (pool[chosen], pool[drawn]);
-                    cards[at] = pool[drawn++];
-                }
-
-                if (Hand.Compare(hand, new Hand(cards)) < 0)
+                if (Hand.Compare(hand, Draw(opponent, pool, ref drawn, random)) < 0)
                 {
                     beaten = false;
                     break;
@@ -103,5 +90,65 @@ public static class LiengOdds
         }
 
         return wins / (double)deals;
+    }
+
+    /// <summary>
+    /// How often the hand wins when each deal counts as often as <paramref name="weight"/> says the seats still in would have
+    /// bet as they did with the hands it gave them — the product of every seat's weight. A deal no seat's weight allows
+    /// counts nothing; when no deal counts at all, the even chance of <see cref="WinChance(Hand, IReadOnlyList{Opponent}, int, IShuffleSource)"/>.
+    /// </summary>
+    public static double WinChance(Hand hand, IReadOnlyList<Opponent> opponents, int deals, IShuffleSource random, Func<Opponent, Hand, double> weight)
+    {
+        ArgumentNullException.ThrowIfNull(hand);
+        ArgumentNullException.ThrowIfNull(opponents);
+        ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(weight);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(deals);
+        var still = opponents.Where(opponent => !opponent.Folded).ToArray();
+        if (still.Length == 0)
+        {
+            return 1;
+        }
+
+        var seen = hand.Cards.Concat(opponents.SelectMany(opponent => opponent.Shown)).Select(card => card.Code).ToHashSet();
+        var pool = Enumerable.Range(0, Card.DeckSize).Where(code => !seen.Contains(code)).Select(code => new Card(code)).ToArray();
+        double won = 0, counted = 0;
+        for (var deal = 0; deal < deals; deal++)
+        {
+            var drawn = 0;
+            var beaten = true;
+            var counts = 1.0;
+            foreach (var opponent in still)
+            {
+                var theirs = Draw(opponent, pool, ref drawn, random);
+                counts *= weight(opponent, theirs);
+                beaten &= Hand.Compare(hand, theirs) > 0;
+            }
+
+            counted += counts;
+            won += beaten ? counts : 0;
+        }
+
+        return counted > 0 ? won / counted : WinChance(hand, opponents, deals, random);
+    }
+
+    // One seat's three cards of a deal: those it showed, and the rest drawn from what is left of the pool.
+    private static Hand Draw(Opponent opponent, Card[] pool, ref int drawn, IShuffleSource random)
+    {
+        var cards = new Card[Hand.Size];
+        var at = 0;
+        foreach (var shown in opponent.Shown)
+        {
+            cards[at++] = shown;
+        }
+
+        for (; at < Hand.Size; at++)
+        {
+            var chosen = drawn + random.NextBelow(pool.Length - drawn);
+            (pool[drawn], pool[chosen]) = (pool[chosen], pool[drawn]);
+            cards[at] = pool[drawn++];
+        }
+
+        return new Hand(cards);
     }
 }
