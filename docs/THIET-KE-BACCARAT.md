@@ -150,7 +150,7 @@ Server nhận cược tới `closes_at` (= `nt` khai báo của pha 1); client t
 - Gửi `tsu` pha 0 mỗi ván (như Sicbo ta làm), có `md5`.
 - Số giây: đề xuất — chưa đo bản live (§10.Q6: có muốn đo như Sicbo không).
 
-### 4.3 Lược đồ (migration `V140_baccarat.sql`, nén P7b `V141` — dải V140–V149 của Baccarat; V095 đã thuộc bot game bài, V100–V139 thuộc Rồng Hổ / Poker / Xì Tố / Lô Đề)
+### 4.3 Lược đồ (migration `V150_baccarat.sql`, nén P7b `V151` — dải V150–V159 của Baccarat; V095 thuộc bot game bài, V100–V139 thuộc Rồng Hổ / Poker / Xì Tố / Lô Đề, V140 thuộc bản vá bảo mật trang admin)
 
 | Bảng | Khoá | Cột chính | Ràng buộc |
 |---|---|---|---|

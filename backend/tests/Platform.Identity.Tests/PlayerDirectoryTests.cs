@@ -78,10 +78,10 @@ public sealed class PlayerDirectoryTests(PostgresFixture fixture)
         var actor = await h.InsertAdminAsync();
         await h.InsertPlayerAsync(1, kind: 1, label: null, status: 1, main: 0, safe: 0);
 
-        Assert.True(await h.Directory.SetLabelAsync(1, label: 4, actorUserId: actor, Ip, Ct));
+        Assert.True(await h.Directory.SetLabelAsync(1, label: 7, actorUserId: actor, Ip, Ct));
         var afterSet = (await h.Directory.ListAsync(new PlayerFilter(null, null, null, null, 1, 50), Ct)).Items.Single();
-        Assert.Equal((short)4, afterSet.Label);
-        Assert.Equal((short)4, afterSet.EffectiveLabel);
+        Assert.Equal((short)7, afterSet.Label);
+        Assert.Equal((short)7, afterSet.EffectiveLabel);
 
         Assert.True(await h.Directory.SetLabelAsync(1, label: null, actorUserId: actor, Ip, Ct));   // clear -> inherit from kind
         var afterClear = (await h.Directory.ListAsync(new PlayerFilter(null, null, null, null, 1, 50), Ct)).Items.Single();
@@ -97,7 +97,7 @@ public sealed class PlayerDirectoryTests(PostgresFixture fixture)
         await using var h = await Harness.CreateAsync(fixture);
         var actor = await h.InsertAdminAsync();
 
-        Assert.False(await h.Directory.SetLabelAsync(999, label: 4, actorUserId: actor, Ip, Ct));
+        Assert.False(await h.Directory.SetLabelAsync(999, label: 7, actorUserId: actor, Ip, Ct));
         Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'player.label.set'"));
     }
 

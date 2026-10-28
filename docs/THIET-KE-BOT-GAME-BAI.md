@@ -193,6 +193,25 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
 - **Mốc:** logic `_ke-thua`: ít lượt nhất, dẫn bài rác, chặn người còn 1 lá khi còn 2 người, giữ heo và hàng để chặt.
 - **Cao thủ:** mốc + lấy mẫu thế giới, đếm bài, suy luận từ bỏ lượt. Tính cả tiền thối heo/hàng, cóng, chặt chồng.
 
+**Đã làm (2026-10-29) — Cao thủ Tiến Lên** (`Games.TienLen/ExpertBrain.cs`; bước 3 của §9):
+
+| Phần | Cách làm |
+|---|---|
+| Nước ứng viên | Nước của Mốc, bỏ lượt (khi theo), rồi các bộ để lại ít lượt nhất, lá yếu trước — tối đa **6** |
+| Lấy mẫu | **16** cách chia các lá chưa thấy (`SeatMemory.Unseen`) cho đối thủ, đúng số lá mỗi người, mọi cách đều như nhau |
+| Chấm | Mỗi nước × mỗi cách chia: dựng lại ván (`RoundState`: tay mình, tay mẫu, ai đã bỏ lượt, bộ trên bàn và người đánh nó), cả bàn đánh tiếp bằng Mốc tới hết ván qua CHÍNH `Round.Apply`, trả bằng CHÍNH `Settlement.Settle` (thối, cóng, chặt, đút 3 bích). Chọn tổng lớn nhất; hoà thì nước của Mốc |
+| Ra ngay | Nước hết bài thì đánh luôn |
+| Vào lại ván | Ghế không biết ai đánh bộ trên bàn ⇒ không dựng lại được vòng ⇒ nước của Mốc |
+| Ngân sách | Số đếm (16 × 6), không theo đồng hồ — não vẫn là hàm thuần |
+
+- **Sàn đấu** (`Games.TienLen.Tests/BotBrainTests`, 120 ván mỗi cỡ bàn, cùng bộ bài cho mọi ghế xoay vòng): bàn 2 Cao thủ thắng 67/120,
+  **+2.833 ± 905** xu/ván ở cược 1.000; bàn 4 thắng 41/120 (chia đều là 25 %), **+6.283 ± 1.780** — cả hai quá 3 sai số chuẩn.
+  Thời gian một quyết định (bản Release, máy viết mã): p50 1–2 ms, **p99 60–125 ms**, max 150 ms.
+- **Chỗ khác thiết kế:** (1) chưa suy luận từ bỏ lượt (mọi cách chia như nhau) — đã hơn Mốc rõ; (2) đo sức trên luật thuần với ĐÚNG
+  `SeatMemory` mà bộ đọc khung dựng (cùng các trường), còn đường đi thật (khung dây → `TienLenBotPlayer` → não) được kiểm ở
+  `CardBotTableTests` bàn Tiến Lên mức Cao thủ — không dựng sàn đấu thứ hai ở tầng host; (3) các lần chặt trước quyết định bị bỏ
+  khỏi ván mô phỏng: mỗi lần chặt là một khoản nợ riêng, cộng như nhau cho mọi nước.
+
 ### 5.2 Sâm Lốc (gid 2)
 
 - Như Tiến Lên.
@@ -401,6 +420,10 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 - **Bot Mậu Binh cả ba mức (§5.3, 2026-10-28):** Cao thủ (kỳ vọng tiền bằng quyết toán thật) làm luôn vì rẻ và rõ lợi.
 - **Bot Liêng mức Mốc (§5.4, 2026-10-28):** thêm vào hạ tầng bot: ghế đặt bàn (315) theo id rồi vào; `ICardBotGame.NewPlayer`
   nhận số chip mua; director tính tiền theo mức mua chip với game ngăn chip (`HoldFor` của Liêng không dùng được).
+- **Bước 2 XONG + kiểm sống (2026-10-29, prod `6ee5257`):** trần lỗ ngày + gỡ lỗ (§12.5), VIP về hạng 0. Ván #1219–#1222 gỡ
+  bằng `recover:light` (trần thử 1.000), bot ra gỡ khi net ngày ≥ 0; `verify.sh` PASS. Chi tiết: `docs/NHAT-KY.md`.
+- **Bước 3 XONG (2026-10-29):** Cao thủ Tiến Lên (§5.1 "Đã làm") — hơn Mốc quá 3 sai số chuẩn ở bàn 2 và 4; đột biến "Cao thủ =
+  Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 
