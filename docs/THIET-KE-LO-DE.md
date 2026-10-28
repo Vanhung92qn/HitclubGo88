@@ -1,6 +1,7 @@
 # Thiết kế — Lô Đề (gid 302) và Lô Đề Nhanh / Siêu Tốc (gid 303)
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐỀ XUẤT, CHỜ CHỦ DỰ ÁN DUYỆT** (câu hỏi ở §15); hợp đồng dây:
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐỀ XUẤT; chủ dự án đã chốt Q1, Q2, Q3 (phần 303), Q5 — còn chờ Q3 (phần 302),
+Q4, Q6, Q7 và lệnh bắt đầu** (§15); hợp đồng dây:
 `HOP-DONG-LO-DE.md`. Làn `game/lode`, worktree `C:\game-lode`.
 
 ## Mục lục
@@ -21,7 +22,7 @@ Không cân cửa, không phế. Hai bản cùng họ:
 | Kỳ | 3 dòng kỳ máy quay, id = số giây (đề xuất 60 / 180 / 300) | mỗi **đài** (tỉnh) mỗi **ngày**, 3 miền |
 | Bảng giải | khuôn Bắc, 27 số | Bắc 27 số; Trung/Nam 18 số (có G8) |
 | Đặt | một bước, chỉ kỳ đang mở | hai bước (xem trước + xác nhận), tới 6 ngày trước |
-| Nguồn kết quả | **RNG mật mã của server** (máy quay — không có gì để lấy từ ngoài) | **chờ chủ dự án chọn** (§15 Q2) |
+| Nguồn kết quả | **RNG mật mã của server** (máy quay — không có gì để lấy từ ngoài) | **RNG mật mã, tự quay theo lịch thật** (chủ dự án chốt 2026-10-28, §15 Q2) |
 | Live | trong `/time-left` | WS live riêng |
 
 Năm quyết định đề xuất:
@@ -144,7 +145,7 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
 ### 5.2 Lô Đề (302) — phụ thuộc §15 Q2/Q3
 - Danh mục đài theo thứ trong tuần (`game.lode_station`: mã, tên, miền, các thứ, giờ xổ); kỳ = (ngày, đài); người lái giữ sẵn các kỳ
   `[hôm nay; hôm nay + 6]` ở trạng thái mở (client cho đặt tới +6 ngày).
-- **Phương án A (đề xuất) — tự quay theo lịch thật**: giờ xổ Nam 16:15, Trung 17:15, Bắc 18:15; đóng = giờ xổ (giờ đóng: §15 Q3);
+- **Phương án A — tự quay theo lịch thật** (✅ chủ dự án chọn 2026-10-28; B và C dưới đây chỉ còn là hồ sơ): giờ xổ Nam 16:15, Trung 17:15, Bắc 18:15; đóng = giờ xổ (giờ đóng: §15 Q3);
   rút bảng giải lúc đóng; WS live **diễn dần** từng số (G8/G7 → G1 → ĐB, ~15 phút); `/results` trả "chưa có" cho tới khi diễn xong;
   quyết toán lúc diễn xong.
 - **Phương án B — kết quả xổ số thật**: đóng ở giờ xổ; lấy bảng giải từ một nguồn công khai sau khi đài xổ xong; live = chuyển tiếp
@@ -250,14 +251,21 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 - 302 phương án B: phụ thuộc mạng ngoài, dữ liệu sai = trả sai tiền thật trong sổ ⇒ cần hai nguồn đối chiếu.
 
 ## 15. Câu hỏi cho chủ dự án
-- **Q1** Thứ tự: 303 trước rồi 302 (đề xuất) — hay chỉ một bản?
-- **Q2** Nguồn kết quả 302: A tự quay theo lịch thật (đề xuất) · B kết quả xổ số thật (nguồn nào?) · C cả hai có công tắc.
-- **Q3** Lịch: 303 ba dòng kỳ 60/180/300 s, cửa sổ quay 18 s (đề xuất)? 302 (nếu A): đủ 3 miền theo lịch đài thật hay rút gọn
-  (vd mỗi miền một đài/ngày)? Đóng cược đúng giờ xổ hay trước 15 phút?
-- **Q4** Nghĩa từng loại cược ở §4.2 (nhất là Đề Đầu, Đầu-Đuôi, Lô Đá, Xỉu Chủ, 3 Càng Trung).
-- **Q5** Bảng tỷ lệ + `pay_number` §4.3.
+
+### 15.1 Chủ dự án đã chốt (2026-10-28)
+- **Q1** ✅ **303 trước, 302 sau.**
+- **Q2** ✅ **302 tự quay RNG mật mã theo lịch thật** (phương án A, §5.2) — có can thiệp P8.
+- **Q3 (phần 303)** ✅ **ba dòng kỳ 1 / 3 / 5 phút** (id 60/180/300), cửa sổ quay 18 s.
+- **Q5** ✅ **bảng tỷ lệ + `pay_number` theo đề xuất §4.3.**
+
+### 15.2 Còn chờ
+- **Q3 (phần 302)** Đủ 3 miền theo lịch đài thật hay rút gọn (vd mỗi miền một đài/ngày)? Đóng cược đúng giờ xổ hay trước 15 phút?
+  (Chỉ cần trước bước 5.)
+- **Q4** Nghĩa từng loại cược ở §4.2 (nhất là Đề Đầu, Đầu-Đuôi, Lô Đá, Xỉu Chủ, 3 Càng Trung) — 303 chỉ dùng phần khuôn Bắc
+  (Lô 2/3 số, Xiên, Trượt, Đầu/Đuôi, Đề Đầu = G1, Đề ĐB, 3 Càng).
 - **Q6** Trần: chỉ trần client (≥ 1.000/con, ≤ 900 tr/vé) hay thêm trần mỗi số mỗi kỳ?
 - **Q7** Bot/tên ảo trong chat + top: bản 1 không có (đề xuất), bàn riêng sau.
+- **Lệnh bắt đầu** bước 1–4 (§13).
 
 ## 16. Tệp dùng chung bị đụng (báo lead trước khi gộp)
 `Platform.Core/Ledger/LedgerPrimitives.cs` (thêm enum) · `Platform.Api/ClientConfig/BootWireModels.cs` + `ClientConfigEndpoints.cs` + test
