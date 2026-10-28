@@ -5,6 +5,46 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Xì Tố (gid 7): PostgreSQL thật, `tools/xito-diff`, vá thanh trượt client, soát đối kháng (làn `game/xito`)
+
+- **Việc** (chủ dự án duyệt làm tiếp, 2026-10-29; `THIET-KE-XI-TO.md` §7 bước 2, 3b, 4 phần PG, 5): commit `2f6595d`, `b3cca8d`,
+  `62cb507` + mục này; client nhánh `xito/raise-slider` = `f0c8b570`. Chưa push, chưa gộp.
+- **PostgreSQL thật** (`C:\pg-test`, cổng 55433, mật khẩu nháp của `VAN-HANH.md` §5 đặt trong lệnh): `XiToOnPostgresTests` 1/1 (20 ván,
+  tất tay + nồi phụ, mua/nạp chip, rời bàn trả chip, đối soát). 🔴 Lần chạy đầu tiên làm lộ **4 bài dùng chung vẫn lấy gid 7 làm
+  "game không có"** — `GameSwitchTests` (lệnh `switch` / `status`), `CardTableSchemaTests` (khoá ngoại `card_game`), `CardTableSeatTests`
+  (game thứ hai do bài tự chèn) — V110 cho gid 7 dòng thật ⇒ đọc ra công tắc thật / đụng `card_game_pkey`. Chuyển sang gid 3 (Ba Cây,
+  client không có). Không có DB thì các bài này tự bỏ qua — vì vậy hôm qua không thấy. `LiveMigration` + `CardTableSchema` +
+  `GameSwitch` + `CardTableSeat` 69/69. Đột biến: người thắng nhận cả nồi (in phần phế) ⇒ `XiToOnPostgresTests` đỏ (bàn đóng thay vì
+  quyết toán), khôi phục.
+- **Bước 2 — `tools/xito-diff`** (như `lieng-diff`): chạy `getMark` ĐÃ PHÁT HÀNH của client (`AloneCardLib.ts` trong bundle `poker`,
+  view lấy nó qua `AlonePokerHand.ts:32-33`; `GameCard` của bundle `base`, `decodeCard(…, 7)`) trên cả 201.376 bộ 5 lá × 120 thứ tự,
+  kiểm bundle `xito` còn đúng chuỗi ngưỡng chữ (`AloneXitoFullScreenGameView.ts:507-516`). Bộ dữ liệu đóng băng: một ký tự một bộ
+  (`Games.XiTo.Tests/TestData/client-labels.txt`, 205 KB); `ClientLabelsTests` so với `Hand.Label`. **Kết quả: 0 bộ lệch, 0 bộ phụ thuộc
+  thứ tự lá**; khác duy nhất là chữ — 10-J-Q-K-A cùng chất: trang mình ghi "THÙNG PHÁ SẢNH", kết quả `804` ghi "TPS Thượng" (`rh` 9).
+  `check` khớp cả bundle tham chiếu lẫn bản build đang phục vụ (`poker/index.45d34.js`, `xito/index.ef17d.js`). Đột biến: A-7-8-9-10 là
+  sảnh · Thùng trên Cù lũ ⇒ `ClientLabelsTests` đỏ cả hai.
+- **Bước 3b — vá client #13** (`VA-CLIENT.md`): popup tố dùng chung, chỉ khi `gameID == 7`, dừng ở `b … 20b` rồi trần.
+  `tools/xito-diff/raise-slider.mjs` cắt hai hàm từ nguồn chạy trên bàn giả: gid 7 đúng các nấc server nhận; gid 5, 6 trùng từng nấc
+  với tệp gốc; đưa tệp gốc vào ⇒ gid 7 đỏ (gốc cho 21b…; trần 300b thì nhảy 3b một nấc). Chưa build — phát hành cùng deploy.
+- **Lời lead** (qua phiên bot, chủ dự án chuyển): `HistoryWords.ServiceOf` thêm `7 => "Xì Tố"` (`textclient.ts:243`); `CardBotSettingsTests`
+  không cần sửa; dải **V110–V119 đã của Poker** ⇒ chờ lead xác nhận V120–V129 rồi đổi số (`THIET-KE-XI-TO.md` §6 H5).
+- **Bước 5 — soát đối kháng 1 vòng** (agent chỉ-đọc, tự dựng bộ chạy từ `git archive`): không lỗi cao. Nó chạy 500.000 cặp tay so một
+  bộ chấm viết lại (0 lệch), 300.000 ván quyết toán so mô hình nồi phụ tự viết (0 lệch `ChipsAfter`/`RakePaid`/`Rake`/`Collected`), 16
+  mức tố dò ở mọi quyết định (0 lệch với X9), 60.000 cặp ván đổi một lá ẩn (chỉ khác ở lúc lật hợp lệ — trừ mục 1). Kết quả:
+  1. **Lộ một phần tẩy qua quy tắc X6** (thấp–vừa, quyết định luật): máy lật lá THẤP hơn, và `802` đi ngay khi mọi ghế chọn xong, còn
+     không thì chờ hết 12,5 s ⇒ ghế đã chọn biết ghế kia để máy lật ⇒ tẩy của nó LỚN hơn lá ngửa. → **hỏi chủ dự án**.
+  2. **Nhị phân trong `bin/` là bản ĐỘT BIẾN** (quy trình): `mutate.py` khôi phục + `touch` nhưng không dựng lại; lần đột biến phế làm tay
+     dựng `Platform.GameHost.Tests` rồi chỉ dựng lại `Games.XiTo.Tests` ⇒ mọi lần `--no-build` sau đó chạy bản đột biến. Các kết quả xanh
+     đã báo đều lấy TRƯỚC đột biến; đã dựng lại cả solution rồi chạy lại: luật thuần 40/40, GameHost Xì Tố 41/41 (có PG, 0 bỏ qua),
+     kiến trúc 51/51. `mutate.py` giờ dựng lại ngay sau khôi phục.
+  3. Câu chữ X13 "nồi một người tranh không phế" sai khi nồi đó giữ tiền ghế úp — mã đúng như Liêng M3, **sửa câu chữ**.
+  4. Server nhận mọi số nguyên trong `[b … 20b]` (vd. 150 ở bàn 100), client chỉ gửi bội số — như Liêng. → nêu cho chủ dự án.
+- 🔴 **Cạm bẫy**: (1) đột biến xong phải **dựng lại mọi dự án mà lần đột biến đã dựng**, không chỉ `touch` — chạy `--no-build` sau đó
+  thử bản đột biến mà vẫn có thể xanh; (2) PostgreSQL cục bộ dùng chung với các làn khác: fixture có lúc hết giờ ở bước mở kết nối khi
+  nhiều bộ test cùng chạy (41 bài đỏ một lượt, chạy lại xanh) — đọc lỗi trước khi kết luận; (3) Git Bash biến đối số `/assets/…` của
+  `git sparse-checkout` thành `C:/Program Files/Git/assets/…` ⇒ `MSYS_NO_PATHCONV=1`; (4) bản build client nối chuỗi ngưỡng bằng `,`,
+  bản tham chiếu bằng `;` — máy so chấp nhận cả hai.
+
 ## 2026-10-28 — Xì Tố (gid 7): luật thuần, khung dây, lớp cắm, V110 (làn `game/xito`)
 
 - **Việc** (`THIET-KE-XI-TO.md` §7 bước 1, 3, 4 phần đầu): `Games.XiTo` (bộ 32 lá, chấm 5 lá theo ảnh luật — Cù lũ trên Thùng,

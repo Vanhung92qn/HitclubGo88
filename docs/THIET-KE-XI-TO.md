@@ -50,7 +50,7 @@ kiếm lỗi), chỗ nào dựa vào nó thì ghi rõ ở cột Nguồn.
 | X10 | Tất tay | ở **mọi** vòng; theo/tố hết chip ⇒ `pS 5`, không hành động nữa, vẫn tranh phần mình đã đặt | IMG không giới hạn vòng; client không chặn theo vòng |
 | X11 | Không còn ai cược được mà còn lá chưa chia (mọi ghế, hoặc mọi ghế trừ một, đã tất tay) | **chia nốt và so bài ngay**: `804` mang đủ 5 lá các ghế so bài (client dựng lại hàng bài từ `cs`, XFS:98-160) | dân gian: chia nốt rồi lật; hiện một lần bằng `804` cho ít khung (đề xuất đã duyệt) |
 | X12 | Úp hết còn một | ghế đó lấy mọi nồi nó tranh, **không lật** | như Liêng |
-| X13 | Nồi phụ, phế | như Liêng: cắt cược ở mỗi mức một ghế còn lại dừng; nồi về tay mạnh nhất trong người tranh; tiền ghế úp ở lại nồi; **phế 2 % (200 phần vạn) từng nồi trên phần người thắng lấy từ người khác**, làm tròn xuống, dư ở lại người thắng; nồi chỉ một người tranh về lại người đó, không phế | `THIET-KE-LIENG.md` §3 M3 |
+| X13 | Nồi phụ, phế | như Liêng: cắt cược ở mỗi mức một ghế còn lại dừng; nồi về tay mạnh nhất trong người tranh; tiền ghế úp ở lại nồi; **phế 2 % (200 phần vạn) từng nồi trên phần người thắng lấy từ người khác**, làm tròn xuống, dư ở lại người thắng; nồi chỉ một người tranh về lại người đó, và chỉ chịu phế trên phần **tiền của ghế đã úp** nằm trong nó (lần tố không ai theo, không ai úp trong mức đó ⇒ không phế; vd. C tất tay 1.000 ở vòng 1, A tố 500 B theo, vòng 3 A tố 1.000 B úp ⇒ nồi trên mức 1.000 chỉ A tranh, giữ 500 của B ⇒ phế 10) — đúng như mã (`Settlement.Settle`) và Liêng M3; soát đối kháng 2026-10-29 sửa câu chữ, mã không đổi | `THIET-KE-LIENG.md` §3 M3 |
 | X14 | Thông số bàn | như Liêng: **15 mức** (100 … 10 tr); mua chip `mMBI` **10 ×**, `MMBI` **100 ×** mức cược; `tfeg` 7 s; `800.T` 15 s; `315.tfb` 15 s; chip < tiền sàn ⇒ giữ chỗ 30 s rồi mời ra (khung) | `THIET-KE-VI-BAN.md` C5, Q-D |
 | X15 | Hết giờ lượt / rớt mạng | máy: **Xem** nếu đủ mức vòng, không thì **Úp**; ghế được chia giữ tới hết ván, không rời giữa ván | như Liêng L5, L6 |
 | X16 | Lời từ chối | 7 câu `HOP-DONG-XI-TO.md` §8 | văn phong các câu Liêng đã duyệt |
@@ -102,9 +102,10 @@ Bất biến luật thuần phải giữ (khung còn kiểm lại trước khi g
 | # | Việc | Vì sao |
 |---|---|---|
 | H1 | Mối nối 2 sửa đổi 5 (tuỳ chọn): `ITableGame.Snapshot` nhận **góc nhìn công khai** của ván đang chạy (lá ngửa, `cb`, `mb`, nồi) | người xem vào giữa ván thấy lá ngửa đầu của mỗi ghế còn úp tới `804` (`HOP-DONG-XI-TO.md` §3.2); Liêng đã nêu cùng chỗ. Bản đầu sống được không cần |
-| H2 | Các con số dùng chung đặt lúc gộp: số công tắc 11 → 12, danh sách `card_game` thêm `7:2` | lead đặt một lần cho cả cây khi gộp (như `87ab4d1`) |
-| H3 | `HistoryRounds.ServiceOf` thiếu `5 => "Liêng"`, cũng sẽ thiếu `7 => "Xì Tố"` | lịch sử ván mô hình 2 vốn để sau (Q-F) |
-| H4 | `CardBotSettingsTests` cố định `[1, 2, 4, 5, 8]` | bot Xì Tố chưa có ⇒ không thêm dòng 7 vào `V094`; làn bot quyết |
+| H2 | Các con số dùng chung đặt lúc gộp: số công tắc (làn đặt 12 trên `main` cũ; `main` nay đã 12 vì Rồng Hổ ⇒ gộp xong là 13), danh sách `card_game` thêm `7:2` | lead đặt một lần cho cả cây khi gộp (như `87ab4d1`). Các bài từng lấy gid 7 làm "game không có" (`GameSwitchTests`, `CardTableSchemaTests`, `CardTableSeatTests`) làn đã chuyển sang gid 3 — chạy trên PostgreSQL thật mới lộ (`2f6595d`) |
+| H3 | `HistoryRounds.ServiceOf` thiếu `2` và `5` (lead sửa) | `7 => "Xì Tố"` làn đã tự thêm theo lời lead (2026-10-29, `textclient.ts:243` `xito_name`) |
+| H4 | ~~`CardBotSettingsTests` cố định `[1, 2, 4, 5, 8]`~~ — **không cần sửa** (phiên bot, 2026-10-29) | `V094` chỉ gieo `card_bot_settings` một lần; game thêm sau chỉ có dòng khi lưu ở trang admin, lúc đọc trang admin không tự thêm |
+| H5 | Dải migration: **V110–V119 đã cấp cho Poker** (`THIET-KE-POKER.md` F3) — phiên bot đề xuất lead cấp **V120–V129** cho Xì Tố | chờ lead xác nhận rồi đổi: tên tệp `V110_xito.sql`, `EmbeddedSql.Read` trong `20261029000000_XiTo.cs`, `LiveMigrationTests`, các tài liệu. Mốc EF `20261029000000` giữ nguyên |
 
 ## 7. Kế hoạch từng bước
 
