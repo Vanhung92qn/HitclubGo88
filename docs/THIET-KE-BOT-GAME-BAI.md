@@ -1,6 +1,6 @@
 # Thiết kế: Bot game bài — bot ví chơi như cao thủ + bảng điều khiển bot trong admin
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **đề xuất, CHỜ chủ dự án duyệt §10**; chưa có dòng mã nào.
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt §10 (2026-10-28)**; còn chờ gật hai thiết kế mới (nhãn VIP §11, chế độ gỡ lỗ §12) trước khi code. Chưa có dòng mã nào.
 
 ## Mục lục
 
@@ -13,7 +13,9 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **đề xuất, CHỜ 
 7. Admin
 8. An toàn và chốt kiểm
 9. Kế hoạch từng bước
-10. Câu hỏi cho chủ dự án
+10. Câu hỏi cho chủ dự án — đã chốt
+11. Nhãn VIP (thiết kế theo yêu cầu chủ dự án)
+12. Trần lỗ ngày + chế độ gỡ lỗ (thiết kế theo yêu cầu chủ dự án)
 
 ## 1. Yêu cầu
 
@@ -111,12 +113,17 @@ trong sổ (bot đấu bot, phế về nhà), tốn ghi DB như ván thật.
 
 ### 4.4 Tiền và kho bot
 
-- **Kho:** `create-bots N vốn` (đã có). Đề xuất 300 bot — đủ cho 5 game, bàn 4–9 ghế.
-- **Vốn:** lệnh hiện cho mọi bot cùng một số; một bàn có 3 người cùng 200.000.000 là lộ. Đề xuất thêm tham số rải vốn (log-normal
-  20 tr–500 tr, theo id). Vẫn là một bút toán phát xu mỗi bot, qua đúng đường cũ (§10 câu 5).
+- **Kho:** `create-bots N vốn` (đã có; production hiện 0 bot). Chủ dự án chốt **300 bot**.
+- **Tên bot:** lệnh đã đặt tên theo đúng quy tắc cũ (`LifelikeNames` / `BotNames`, hiệu chỉnh theo 722 người thật của hệ cũ) và
+  đã **tránh trùng**: provision qua đường đăng ký nên trùng tên bị từ chối, và `LifelikeNames` đổi tên như người thật khi đụng
+  (`VAN-HANH.md` "Tạo bot Tài Xỉu"). Lệnh chỉ tạo phần thiếu nên chạy lại an toàn, không đụng bot đang có. ⇒ Không cần mã mới cho
+  việc đặt tên.
+- **Vốn:** lệnh hiện cho mọi bot cùng một số; một bàn có 3 bot cùng 200.000.000 là lộ. **Thêm tham số rải vốn** (log-normal
+  20 tr–500 tr, theo id — chốt). Vẫn là một bút toán phát xu mỗi bot, qua đúng đường cũ.
 - **Bù ví:** chưa làm ở bước đầu. Bot hết tiền thì không ngồi; cần thì nạp hay thu bằng đường điều chỉnh sẵn có.
-- **Báo cáo:** lãi/lỗ bot theo game theo ngày, đọc từ `game.card_round_seat` của kind 2. Doanh thu thật vẫn chỉ tính phế của kind 1
-  không phải tài khoản thử (`THIET-KE-BOT-CHUNG.md` §1.3).
+- **Báo cáo:** lãi/lỗ bot theo game theo ngày, đọc từ `game.card_round_seat` của kind 2 (có `net`, `player_id`; ngày nghiệp vụ qua
+  `Platform.Core/Time/BusinessCalendar.cs`). Doanh thu thật vẫn chỉ tính phế của kind 1 không phải tài khoản thử
+  (`THIET-KE-BOT-CHUNG.md` §1.3).
 
 ### 4.5 Thời gian nghĩ
 
@@ -203,9 +210,12 @@ Theo từng game:
 | Mức cược bot được ngồi | mọi mức |
 | Số ván ngồi rồi rời | 5–30 |
 | Thời gian nghĩ (giây), riêng Mậu Binh xếp bài | theo §4.5 |
-| Sức chơi | Cao thủ |
+| Sức chơi | Cao thủ (thêm 2 mức thấp để so sánh: Mốc, Mới tập) |
 | Bàn toàn bot (mồi) | 0 |
 | Liêng: mua chip (số mức cược) | 20–60 |
+| **Trần lỗ ngày** (xu) | 500.000 (§12) |
+| **Chế độ gỡ lỗ** | Mạnh: set bài mỗi ván khi đang gỡ (§12) |
+| **Gỡ tới đâu** | hoà (net ngày ≥ 0) |
 
 - **Phần xem:**
   - bot đang ngồi (bàn, ghế, tiền, số ván);
@@ -217,17 +227,21 @@ Theo từng game:
 
 ### 7.2 "Can thiệp game bài": chọn ai được bài đẹp
 
-- Hôm nay thứ tự cố định TEST > BOT > VIP > USER.
+- Hôm nay thứ tự cố định TEST > BOT > VIP > USER (`DealLevers.RankOf`: test 6→3, bot 2→2, vip 7→1, còn lại 0).
+- **Chủ dự án chốt 2026-10-28: VIP vẫn là user ⇒ thứ tự là TEST > BOT > USER.** VIP bỏ khỏi thang hạng (vip → 0, như admin và
+  tài khoản chưa gắn nhãn). Nhãn VIP chuyển thành thứ khác — xem §11.
 - Thêm ô chọn cho mỗi game:
-  - **TEST trước** (như nay);
-  - **BOT trước** (BOT > TEST > VIP > USER);
-  - **Tuỳ chỉnh** (hạng 0–3 cho từng nhãn).
+  - **TEST trước** (mặc định, như nay nhưng không còn hạng VIP);
+  - **BOT trước** (BOT > TEST > USER);
+  - **Tuỳ chỉnh** (gán hạng 0–4 cho từng nhãn — chỗ DUY NHẤT VIP có thể được một hạng, nếu chủ dự án muốn mô phỏng đại gia thắng nhiều).
 - "Ngẫu nhiên cả test cả bot cả user" = đưa % về 0 (đã có).
 - Lưu một cột thứ tự nhãn trong `game.card_deal_bias`; `DealLevers.RankOf` đọc theo game. Thay đổi nhỏ, chung migration với §7.1.
 
 ## 8. An toàn và chốt kiểm
 
 Không có đường tiền mới, nên các chốt kiểm tiền đang có bao luôn bot: giữ tiền, quyết toán, R1–R4 ví bàn, `verify.sh`.
+Chế độ gỡ lỗ (§12) **chỉ đổi bộ chia** qua đúng cơ chế V093 đã có — quyết toán vẫn sổ kép tổng bằng 0, không ghi số dư thẳng. Mọi
+ván bị gỡ đều vào nhật ký `card_deal_rigging` (mục tiêu `recover:bot`), hiện ở bảng "Ván đã can thiệp".
 
 Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 
@@ -237,6 +251,8 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 3. **Thời gian nghĩ.** Luôn > 0, luôn xong trước thanh lượt ít nhất 2 s, có tản ra. Đột biến: trả 0 ⇒ đỏ.
 4. **Sàn đấu.** Mốc thắng ngẫu nhiên cách biệt. Đột biến: thay não mốc bằng ngẫu nhiên ⇒ đỏ.
 5. **Hỏng thì đóng.** Đọc cài đặt lỗi ⇒ 0 bot mới vào bàn. Đột biến: mở ⇒ đỏ.
+6. **Gỡ lỗ đọc từ sổ.** Net ngày của bot tính từ ván đã quyết toán, không từ bộ đếm RAM; làm mới cả ở đường lỗi (CLAUDE.md luật 12).
+   Đột biến: cho nguồn là bộ đếm RAM cộng dồn ⇒ đỏ. Và: ra khỏi gỡ lỗ khi net ngày ≥ ngưỡng ra; đột biến giữ gỡ mãi ⇒ đỏ.
 
 **Kiểm sống mỗi game:**
 - anh (hoặc tài khoản thử) ngồi một bàn, bot vào trong vài giây;
@@ -248,26 +264,88 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 
 | # | Bước | Kiểm |
 |---|---|---|
-| 1 | Kho bot (`create-bots`, rải vốn) + V094 (cài đặt bot, thứ tự nhãn) + `CardBotDirector` + `BotSeat` + reader và não mốc **Tiến Lên** + admin tối thiểu (bật, số bot, thời gian nghĩ) | prod: anh ngồi bàn Tiến Lên ⇒ bot vào, ≥ 10 ván, `verify.sh` sạch, 0 lệnh bị từ chối; chốt kiểm 1, 2, 3, 5 đột biến đỏ |
-| 2 | Sàn đấu Tiến Lên (`ITableRound` thật + reader) + não cao thủ Tiến Lên | sàn đấu: cao thủ hơn mốc có ý nghĩa ở bàn 2 và 4 ghế; p99 dưới ngân sách; chốt kiểm 4 đỏ khi đột biến; deploy, anh chơi thử |
-| 3 | Sâm | như bước 2, thêm Báo Sâm |
-| 4 | Mậu Binh | như bước 2 |
-| 5 | Liêng | như bước 2, thêm mua chip và nồi phụ |
-| 6 | Phỏm | như bước 2 |
-| 7 | Admin đầy đủ: bot đang ngồi, lãi/lỗ, bàn mồi, "BOT trước" | gọi endpoint thật; đổi cài đặt có hiệu lực ≤ 2 s |
+| 1 | Kho bot (`create-bots` + rải vốn) + V094 (cài đặt bot, thứ tự nhãn, trần lỗ) + `CardBotDirector` + `BotSeat` + reader và não mốc **Tiến Lên** + admin tối thiểu (bật, số bot, thời gian nghĩ) | prod: anh ngồi bàn Tiến Lên ⇒ bot vào, ≥ 10 ván, `verify.sh` sạch, 0 lệnh bị từ chối; chốt kiểm 1, 2, 3, 5 đột biến đỏ |
+| 2 | **Trần lỗ ngày + chế độ gỡ lỗ** (§12): đọc net ngày của bot, tự đẩy set bài/bias qua `TableDealer` khi quá ngưỡng, ra khi gỡ xong + ô admin | prod: ép một bot lỗ quá 500K ⇒ các ván sau nó được set bài tới khi net ngày ≥ 0; nhật ký `card_deal_rigging` ghi `recover:bot`; `verify.sh` sạch; chốt kiểm 6 đột biến đỏ |
+| 3 | Sàn đấu Tiến Lên (`ITableRound` thật + reader) + não cao thủ Tiến Lên | sàn đấu: cao thủ hơn mốc có ý nghĩa ở bàn 2 và 4 ghế; p99 dưới ngân sách; chốt kiểm 4 đỏ khi đột biến; deploy, anh chơi thử |
+| 4 | Sâm | như bước 3, thêm Báo Sâm |
+| 5 | Mậu Binh | như bước 3 |
+| 6 | Liêng | như bước 3, thêm mua chip và nồi phụ |
+| 7 | Phỏm | như bước 3 |
+| 8 | Admin đầy đủ: bot đang ngồi, lãi/lỗ, bàn mồi, "BOT trước" + §11 (nhãn VIP) | gọi endpoint thật; đổi cài đặt có hiệu lực ≤ 2 s |
 
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 
-## 10. Câu hỏi cho chủ dự án
+## 10. Câu hỏi cho chủ dự án — đã chốt (2026-10-28)
 
-1. **Bot vào bàn khi nào?** Đề xuất: khi có người không phải bot đang chờ ở bàn còn ghế. Bàn toàn bot (mồi) mặc định tắt, bật
-   trong admin.
-2. **Mặc định lấp đầy bàn hay chừa một ghế?** Đề xuất: lấp đầy; chỉnh trong admin.
-3. **Sức chơi:** chỉ cao thủ (như quyết định 11/10), hay thêm 2 mức thấp (Mốc, Mới tập) để anh so sánh? Đề xuất: thêm, mặc định
-   Cao thủ.
-4. **Thứ tự game:** Tiến Lên → Sâm → Mậu Binh → Liêng → Phỏm?
-5. **Kho bot:** 300 bot, vốn rải 20 tr–500 tr (cần thêm tham số rải vốn cho `create-bots`)?
-6. **Ai được bài đẹp:** thêm "BOT trước" và "Tuỳ chỉnh" như §7.2? VIP giữ hạng riêng (như nay) hay gộp vào USER?
-7. **Trần lỗ bot mỗi ngày:** đề xuất không (sandbox); trang admin có lãi/lỗ để theo dõi.
-8. **Chat và biểu cảm của bot trong bàn bài:** đề xuất làm sau, khi bot đã chơi ổn.
+1. **Bot vào bàn khi nào?** ✅ Theo đề xuất: khi có người không phải bot đang chờ ở bàn còn ghế. Bàn mồi mặc định tắt.
+2. **Lấp đầy bàn?** ✅ Theo đề xuất: lấp đầy; chỉnh trong admin.
+3. **Sức chơi:** ✅ Theo đề xuất: thêm 2 mức thấp (Mốc, Mới tập), mặc định Cao thủ.
+4. **Thứ tự game:** ✅ Theo đề xuất: Tiến Lên → Sâm → Mậu Binh → Liêng → Phỏm.
+5. **Kho bot:** ✅ 300 bot, vốn rải 20 tr–500 tr (thêm tham số rải vốn). Tên theo quy tắc cũ, tránh trùng — đã có sẵn (§4.4).
+6. **Ai được bài đẹp:** ✅ **TEST > BOT > USER**; VIP vẫn là user (§7.2). Thêm "BOT trước" và "Tuỳ chỉnh". Nhãn VIP thiết kế lại ở §11.
+7. **Trần lỗ bot:** ✅ **CÓ, ~500K/ngày**, nhưng không phải để dừng bot mà để **kích hoạt chế độ gỡ lỗ** — bot ăn bài đẹp / ăn trắng
+   tới khi gỡ xong. Thiết kế ở §12.
+8. **Chat bot trong bàn bài:** ✅ Theo đề xuất: làm sau.
+
+## 11. Nhãn VIP (thiết kế theo yêu cầu chủ dự án)
+
+**Vấn đề chủ dự án nêu (2026-10-28):** "nhãn vip chỉ là nhãn chỉ user đó là đại gia… nếu set user nhãn vip thì nó cũng như nhãn
+user thôi tác dụng gì đâu… chưa rõ mục đích làm nhãn vip ở đây tác dụng gì."
+
+**Kiểm 2026-10-28:**
+- Nhãn là một danh sách đóng (`identity.player_label`, V034): user/bot/crowd 1–3 (trùng `kind`), marketing/admin/test/vip 4–7.
+- Chỗ DUY NHẤT nhãn có tác dụng hôm nay là **bias chia bài** (`DealLevers.RankOf`). VIP ở hạng 1 (giữa BOT và USER).
+- **Client KHÔNG có hệ thống hạng VIP** — grep `Client/assets/_restored_scripts` không có `vipLevel`/`vipPoint`/`vipExp`; chỉ có
+  `vipLiveChatUrl` (một URL chat, không liên quan). Vậy "VIP" ở nền tảng mới chưa có nghĩa gì ngoài cái tag.
+
+**Thiết kế (đề xuất):** tách VIP làm **hai thứ khác hẳn nhau**, đừng trộn:
+
+1. **Nhãn VIP (admin tag)** — giữ như một nhãn để lọc/nhận dạng "đại gia" trong trang Người chơi. Trong bias nó = USER (hạng 0).
+   Nếu một ngày chủ dự án muốn "đại gia thắng nhiều", dùng ô **Tuỳ chỉnh** ở §7.2 để gán cho nhãn VIP một hạng — không mặc định.
+2. **Hạng VIP (hệ thống riêng, tương lai — V1, V2, V3…)** — đây mới là "mục đích" chủ dự án mơ hồ. Là một **thang bậc theo hoạt
+   động** (turnover / tổng cược tích luỹ), mỗi bậc một quyền lợi (huy hiệu sảnh, hoàn trả, quà mốc…). Đây là tính năng riêng, cần:
+   - thiết kế riêng (`THIET-KE-VIP.md` khi làm) — công thức lên hạng, quyền lợi, reset;
+   - hầu như chắc chắn phải **thêm UI client** (client chưa có màn VIP) ⇒ việc lớn, không nằm trong làn bot này;
+   - nguồn sự thật là turnover trong sổ; kind 3 (ảo) không bao giờ vào (`THIET-KE-BOT-CHUNG.md` §1.2).
+
+**Chốt đề xuất:** làn bot này chỉ làm (1) — bỏ VIP khỏi thang bias mặc định. (2) để riêng, làm khi chủ dự án muốn hệ thống hạng
+thật. Như vậy trả lời đúng câu "set nhãn vip giờ chả tác dụng gì": đúng vậy, và nó sẽ có tác dụng khi (2) được xây.
+
+## 12. Trần lỗ ngày + chế độ gỡ lỗ (thiết kế theo yêu cầu chủ dự án)
+
+**Yêu cầu (2026-10-28):** "có đặt trần lỗ bot mỗi ngày khoảng 500K, mà… nếu chạm lỗ 500K thì bot sẽ kích hoạt chế độ ăn user bài
+tốt, hay ăn trắng gì đó để gỡ lại số tiền đã lỗ."
+
+### 12.1 Ý nghĩa
+
+- **Trần lỗ 500K là NGƯỠNG KÍCH HOẠT GỠ, không phải mức bot không bao giờ lỗ quá.** Một bot đang lỗ 400K rồi thua một ván 200K vẫn
+  xuống −600K; từ ván SAU nó mới vào chế độ gỡ. Muốn trần cứng (bot không ván nào làm nó quá −500K) thì phải chặn mức cược hoặc
+  không cho ngồi — xâm phạm hơn; đề xuất dùng nghĩa "ngưỡng kích hoạt" như chủ dự án mô tả.
+- "Mỗi ngày" = ngày nghiệp vụ `Asia/Ho_Chi_Minh` (`BusinessCalendar`). Qua 00:00 VN, net ngày về 0, gỡ lỗ tự tắt.
+
+### 12.2 Cơ chế
+
+1. **Đo.** `CardBotDirector` (đã đọc DB mỗi 2 s) tính **net ngày** của mỗi bot nó đang cho ngồi: `SUM(net)` trên
+   `game.card_round_seat` của bot đó, các ván đã quyết toán trong ngày nghiệp vụ. Nguồn là SỔ, không phải bộ đếm RAM (CLAUDE.md
+   luật 12) — đọc rẻ, có index theo người + thời gian.
+2. **Vào gỡ.** Net ngày ≤ −(trần lỗ) ⇒ bot vào trạng thái "đang gỡ".
+3. **Khi đang gỡ, ở các ván bot đó tham gia**, `TableDealer` đẩy bộ chia theo cấu hình (reuse đúng cơ chế V093, không đường tiền mới):
+   - **Nhẹ (bias):** bot được hạng cao nhất bàn ⇒ bài đẹp nhất. Gỡ từ từ; TLMN/Sâm/Phỏm không chắc thắng.
+   - **Mạnh (set bài — mặc định):** mỗi ván tự set cho bot bài mạnh nhất; nơi có "tới trắng / ăn trắng" thì set cái đó. Thắng chắc
+     ⇒ gỡ nhanh. Đây là "ăn trắng" chủ dự án nói.
+4. **Ra gỡ.** Net ngày ≥ ngưỡng ra (mặc định ≥ 0 — gỡ tới hoà). Admin chỉnh được (vd. "gỡ tới còn lỗ 100K").
+5. **Ưu tiên:** set bài admin tự nhập (một ván) > gỡ lỗ > bias đứng > RNG. Lệnh tay của admin luôn thắng.
+
+### 12.3 An toàn
+
+- Chỉ đổi bộ chia; quyết toán vẫn sổ kép tổng 0. Mọi ván gỡ vào `card_deal_rigging` (mục tiêu `recover:bot`), hiện ở "Ván đã can thiệp".
+- Bàn toàn bot: gỡ lỗ là nước lờ (lấy của bot khác, tổng trong quỹ bot = 0). Đề xuất chỉ gỡ ở bàn có ghế không phải bot; bàn mồi thì
+  bỏ qua.
+- Hỏng thì đóng: đọc net lỗi ⇒ coi như chưa tới ngưỡng (không tự ý bật gỡ trên dữ liệu không chắc) **và** ghi log; không bao giờ
+  đoán "chắc lỗ rồi" mà bật.
+
+### 12.4 Ô admin (trong trang "Bot game bài", §7.1)
+
+Trần lỗ ngày (xu, mặc định 500.000) · Chế độ gỡ (Tắt / Nhẹ / Mạnh, mặc định Mạnh) · Gỡ tới đâu (net ngày ngưỡng ra, mặc định 0) ·
+Chỉ gỡ ở bàn có người thật (mặc định bật). Mỗi cột CHECK trần trên trong DB.
