@@ -1,5 +1,5 @@
 # Thiết kế — Baccarat (họ game) · bản "Kim Tài" (gid 420), đi hết đường tiền
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **đề xuất, CHỜ chủ dự án duyệt §10**; thiết kế server của họ Baccarat, bản đầu Kim Tài. Hợp đồng dây: `HOP-DONG-BACCARAT.md`.
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-28** (§10); thiết kế server của họ Baccarat, bản đầu Kim Tài. Hợp đồng dây: `HOP-DONG-BACCARAT.md`.
 
 ## Mục lục
 0. Tóm tắt · 1. Phạm vi · 2. Họ game và bản · 3. Kiến trúc (đường cắm cc30) · 4. Thiết kế chi tiết · 5. Vá client · 6. Kiểm chứng ·
@@ -280,5 +280,10 @@ Mỗi vá ghi `VA-CLIENT.md`, build lại bằng quy trình tái lập.
 | Q8 | Vá client cho chat ở mọi số dư (như Sicbo)? | có |
 | Q9 | Can thiệp admin (set kết quả + auto thua) trong bản 1? | có (bước F) |
 
-### Chủ dự án đã chốt
-*(trống — chờ duyệt)*
+### Chủ dự án đã chốt (2026-10-28)
+- **"Chốt theo những đề xuất của bạn"** — Q0–Q9 đúng cột "Đề xuất" ở bảng trên: Kim Tài 420 trước · tỷ lệ Con 2 · Cái 1,95 · Hoà 9 ·
+  Đôi 12 · đôi theo **cùng hạng** · tối thiểu 1.000, trần Con/Cái 1 tỷ, Hoà 120 tr, mỗi Đôi 120 tr · cho cược cả Con lẫn Cái · `feav` 1,
+  `keyR = "p1,p2[,p3]-b1,b2[,b3]"` · thời lượng 9 / 25 / 3 / 6–12 / 8 s · bàn ảo + bot chat ngay sau khi đường tiền chạy trên production ·
+  vá chat mọi số dư · set kết quả + auto thua trong bản 1.
+- **Game Livestream để sau** — "sau này có luồng Livestream mới làm game Livestream được": bản 316/504 và cả C5 324/328 (đều cần video
+  người chia, `HOP-DONG-BACCARAT.md` Phụ lục A) chờ luồng Livestream.

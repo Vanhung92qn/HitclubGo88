@@ -1,5 +1,5 @@
 # Hợp đồng dây — Baccarat (họ game) · bản "Kim Tài" (gid 420, bundle `cc30-bacc-kimtai-3971`)
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **bản nháp, CHỜ chủ dự án duyệt**; hợp đồng dây client của họ Baccarat (bản đầu: Kim Tài), thiết kế ở `THIET-KE-BACCARAT.md`.
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-28** (cùng THIET-KE §10); hợp đồng dây client của họ Baccarat (bản đầu: Kim Tài), thiết kế ở `THIET-KE-BACCARAT.md`.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client). Ký hiệu như `HOP-DONG-SICBO.md`:
 - **[TỰ ĐỌC]** — người lập tự mở dòng đó ngày 2026-10-28;
