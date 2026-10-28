@@ -179,6 +179,7 @@ internal static class CardTableHosting
         services.AddSingleton<ICardBotGame, SamLocBotGame>();
         services.AddSingleton<ICardBotGame, MauBinhBotGame>();
         services.AddSingleton<ICardBotGame, LiengBotGame>();
+        services.AddSingleton<ICardBotGame, PhomBotGame>();
         services.AddSingleton(provider => new CardBotDirector(
             provider.GetRequiredService<ICardBotSettings>(),
             provider.GetRequiredService<ICardBotReserve>(),

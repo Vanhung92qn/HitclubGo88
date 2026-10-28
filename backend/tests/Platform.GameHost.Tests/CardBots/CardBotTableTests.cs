@@ -5,6 +5,7 @@ using Platform.Core.Identity;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
+using Platform.GameHost.Games.Phom;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TienLen;
@@ -15,11 +16,13 @@ using Platform.Infrastructure.Tables;
 using Platform.Protocol;
 using Platform.Protocol.Lieng;
 using Platform.Protocol.MauBinh;
+using Platform.Protocol.Phom;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
+using PhomRules = Games.Phom;
 using SamLocRules = Games.SamLoc;
 
 namespace Platform.GameHost.Tests.CardBots;
@@ -195,6 +198,39 @@ public sealed class CardBotTableTests
             "the bots gone, their chips cashed out");
         Assert.All(world.Store.Rounds, round => Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(round)));
         Assert.Equal(coins, world.Store.Total);
+        Assert.Empty(world.Log.Errors);
+    }
+
+    [Fact]
+    public async Task At_a_phom_table_the_bots_draw_eat_lay_and_throw_a_round_the_table_takes_and_leave_once_played()
+    {
+        await using var world = await World.StartAsync(new PhomGame(), new PhomBotGame(), seats: 4);
+        var person = await world.JoinAsync(Person);
+        var tableId = person.Binding.TableId;
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var coins = world.Store.Total;
+        var director = world.Director(botsPerTable: 3);
+        await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
+
+        // The person — the owner — starts, and the round is played to its end: every bot draws or eats and throws its cards.
+        var client = new PhomBotPlayer(Person, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
+        await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(PhomWire.Finish), "the round's result");
+
+        Assert.Empty(world.Log.Errors);
+        Assert.Contains(PhomWire.Deal, Commands(person.Watch));
+        var thrownBy = Payloads(person.Watch)
+            .Where(payload => payload["cmd"]?.GetValue<long>() == PhomWire.Turn && payload["fP"] is JsonObject)
+            .Select(payload => PlayerOf(payload["fP"]!["uid"]!))
+            .ToHashSet();
+        Assert.Superset(Bots.ToHashSet(), thrownBy);
+        Assert.Equal(coins, world.Store.Total);
+
+        await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");
+        Assert.All(world.Store.Rounds, round => Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(round)));
         Assert.Empty(world.Log.Errors);
     }
 

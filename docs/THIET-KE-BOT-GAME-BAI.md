@@ -281,6 +281,24 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
   - hạ và gửi sao cho ít điểm nhất; ù khi được.
 - **Cao thủ:** lấy mẫu thế giới cho quyết định ăn hay bốc, và đánh lá nào.
 
+**Đã làm (2026-10-28) — bot Phỏm mức Mốc** (`Games.Phom/Brains.cs`: `SeatMemory`, `ISeatBrain`, `BaselineBrain`, `NoviceBrain`; host:
+`Games/Phom/PhomBotPlayer.cs`, `PhomBotGame.cs`):
+
+| Việc | Cách Mốc làm (khuôn `Round.TimeoutMove` của luật + ăn) |
+|---|---|
+| Ù khan (`cfl` lúc chia) | Báo (858) trước nước đầu tiên, tới lượt hay không |
+| Đầu lượt | Máy chủ báo ăn được (`ssc`) ⇒ ăn (853); không thì bốc (852). Người đi đầu cầm 10 lá: đánh luôn |
+| Ù | Cách xếp ít lá dư nhất còn ≤ 1 lá ⇒ báo ù |
+| Lượt hạ (3 lá của mình trên chiếu, chưa hạ) | Hạ các phỏm để ít điểm nhất (854) |
+| Đã hạ | Gửi từng lá vào phỏm nhà khác (856), rồi đánh lá cao nhất |
+| Đánh | Lá rác cao nhất — không bao giờ lá đã ăn hay lá mà phỏm có cây ăn cần |
+| Mới tập | Bốc (ăn một nửa số lần được ăn), hạ khi luật bắt, không gửi, đánh ngẫu nhiên một lá được phép |
+
+- **Bộ đọc khung** tự theo dõi: bài, cây đã ăn, số lá của mình trên chiếu (giảm khi bị ăn ⇒ lượt hạ lùi), phỏm nhà khác (lớn
+  dần theo lá gửi), một nước một lần — nước sau khi bàn đã kể nước trước. Đánh bài gửi `{cs: code}` MỘT số (client cũng vậy).
+- **Sàn đấu** (`Games.Phom.Tests/BotBrainTests`, 300 ván qua `Round` + quyết toán thật): bàn 4 Mốc thắng 221/300, +5.983 xu/ván ở
+  cược 1.000; bàn 2 thắng 250/300, +2.290 xu/ván.
+
 ## 6. Đo "cao thủ": sàn đấu
 
 - **Chạy như bàn thật.** Mỗi game một sàn đấu ngoài tuyến chạy CHÍNH `ITableRound` của game (`Begin`, `Handle`, `Elapsed` — một giá
