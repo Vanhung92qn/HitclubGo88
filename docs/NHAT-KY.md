@@ -5,6 +5,34 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Rồng Hổ (gid 507) kiểm trên prod — bước 8 XONG
+
+- **Việc**: phần riêng của làn sau deploy `22e7042` (mục ngay dưới; số liệu deploy không chép lại). Kiểm bằng `psql` chỉ đọc trên DB
+  prod lúc 2026-10-28 17:04 UTC.
+- **Công tắc**: 507 **đã mở**, do chủ dự án mở trên trang admin (`admin:admin`, ghi chú "mo", 16:46:01 UTC). Ván #1 mở ngay giây đó.
+- **Lược đồ**: hai migration `RongHo` + `RongHoCompaction`; bốn bảng `game.rongho_*`; loại tài khoản 25 `rong_ho_round_escrow`
+  (`allow_negative = f`). Quyền lái 507 epoch 1 nằm ở gamehost xanh dương và được gia hạn đều.
+- **Ván**: #1–#33 đã quyết toán, #34 đang mở (ván hiện tại). Kết quả: Rồng 12, Hổ 20, Hòa 1.
+- **Tiền**:
+  - Chủ dự án chơi 2 ván, 45 dòng cược ở 4 cửa: cược 3.150.000, nhận về 5.820.000.
+  - Mỗi lần ngồi được **tính lại từ hai lá đã lưu**, bằng SQL độc lập với mã C# (hạng = `kind / 4`, A thấp; chất 0–1 đen; bảng trả
+    §3.2 `THIET-KE-RONG-HO.md`). Kết quả: 0 lệch `returned`, 0 lệch `stake`.
+  - 4 dòng tổng cửa khớp Σ cược. 2 tài khoản ký quỹ 25 đều về 0.
+  - Bàn ảo: chỉ một người chơi có dòng ở bảng tiền, khách ảo 0 dòng.
+  - `reconcile` sạch: 4.916 tài khoản, 180.499 giao dịch, 367.776 bút toán, outbox 0.
+- **Log**: gamehost 40 phút, 0 dòng Warning/Error của Rồng Hổ. Dòng Warning duy nhất là dòng đã biết của hũ Tứ Linh.
+- **Dọn**:
+  - Đã xoá `C:/deploy-main`.
+  - Repo client: `4917ada3` + `c00cd275` đã push (`4efa9553..c00cd275`, chủ dự án cho push).
+- 🔴 **Bẫy** (gặp khi dọn):
+  - Worktree tạm checkout **nhánh** `main` (deploy đòi đúng nhánh). Khi `main` tiến lên trong `C:\SourceCode`, `git status` của
+    worktree tạm hiện 12 "thay đổi đã stage" (xoá bot Phỏm…). Thật ra đó chỉ là chênh giữa cây cũ và nhánh mới, không phải việc dở của ai.
+  - Trước khi xoá phải kiểm `git write-tree` = cây của commit cũ (`a98b047`) và không có tệp chưa stage / tệp lạ. Đủ điều kiện mới
+    `worktree remove --force`.
+- **Tiếp**: giai đoạn 2 (§8: set kết quả một ván + auto-lose + trang admin, rồi hũ Mô hình A) trên `game/rongho`.
+  - Số migration xin lead xác nhận (đề xuất V102–V109; V110–V119 của Poker, V130–V139 của Lô Đề).
+  - Deploy giai đoạn 2 chờ chủ dự án thử xong lõi.
+
 ## 2026-10-28 — Deploy `main` `22e7042` lên prod: Rồng Hổ (gid 507, công tắc đóng) + bot Phỏm
 
 - **Việc**: chủ dự án duyệt "Chấp nhận deploy hết những gì đã xong". Đã xong = `main` — mọi làn đã gộp (Poker, Xì Tố, Lô Đề,
