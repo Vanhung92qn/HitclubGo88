@@ -132,6 +132,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               <th>Ngồi bao nhiêu ván</th>
               <th>Nghĩ (giây)</th>
               <th>Sức chơi</th>
+              <th>Hiện ở danh sách bàn</th>
               <th style={{ textAlign: 'right' }}>Lưu</th>
             </tr>
           </thead>
@@ -194,6 +195,11 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                       ))}
                     </select>
                   </td>
+                  <td>
+                    <input className="input" style={{ maxWidth: '5rem' }} type="number" min={0} max={500} value={s.listPeak} disabled={busy}
+                      title="Số người hiện thêm trên ô chọn bàn lúc đông nhất (tối, mức cược đông nhất); 0 = tắt"
+                      onChange={(e) => edit(s.gameId, { listPeak: Math.round(Number(e.target.value)) })} />
+                  </td>
                   <td style={{ textAlign: 'right' }}>
                     <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
                   </td>
@@ -206,6 +212,8 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
       <p className="page-sub" style={{ marginTop: '.75rem' }}>
         Bot chỉ vào bàn có người không phải bot đang chờ; "Bot mỗi bàn" là số tối đa (8 = lấp đầy). Bot nghĩ trong khoảng đã đặt,
         không bao giờ quá thanh lượt của game. "Cao thủ" hiện đánh như "Mốc" cho tới khi não cao thủ của từng game xong.
+        "Hiện ở danh sách bàn": số người ô chọn bàn hiện thêm lúc đông nhất — chỉ là con số, không bàn nào mở, không bot nào chơi
+        khi chưa có người; ít hơn ở mức cược cao và lúc vắng (rạng sáng); chỉ hiện ở game đang bật bot.
       </p>
     </>
   )

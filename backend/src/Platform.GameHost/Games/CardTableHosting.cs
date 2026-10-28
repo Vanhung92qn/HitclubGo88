@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.Core.Time;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
@@ -185,6 +186,13 @@ internal static class CardTableHosting
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILoggerFactory>().CreateLogger(BotLogCategory)));
         services.AddHostedService(provider => provider.GetRequiredService<CardBotDirector>());
+
+        // What the table list shows of the bots (§4.6): a number from the settings the director read, by the business
+        // day's hour — no table, no seat, no statement of its own.
+        services.AddSingleton<ICardBotPresence>(provider => new CardBotPresence(
+            provider.GetRequiredService<CardBotDirector>().SettingsOf,
+            provider.GetServices<ICardBotGame>(),
+            provider.GetRequiredService<BusinessCalendar>().TimeZone));
         return services;
     }
 

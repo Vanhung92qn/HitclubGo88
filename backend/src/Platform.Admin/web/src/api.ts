@@ -479,6 +479,8 @@ export interface CardBotSettings {
   recoveryMode: number
   recoveryExit: number
   recoverWithPeopleOnly: boolean
+  // How many players the table list shows besides those seated, at the evening peak at the busiest stake; 0 none.
+  listPeak: number
 }
 
 export interface CardBotsPage {

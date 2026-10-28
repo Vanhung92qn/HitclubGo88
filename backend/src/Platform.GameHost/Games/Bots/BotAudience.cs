@@ -67,13 +67,18 @@ internal static class BotAudience
     public static double Fullness(long gameId, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        if (!HasAudience(gameId))
-        {
-            return 0;
-        }
+        return HasAudience(gameId) ? OfDay(now, zone) : 0;
+    }
 
+    /// <summary>
+    /// The day's shape at <paramref name="now"/>, in the local <paramref name="zone"/>: 0.28 in the small hours to 1 at 21–22h,
+    /// interpolated within the hour — continuous across hh:00, no step. What <see cref="Fullness"/> is for a game with an
+    /// audience, and what the card bots' table list scales by (CardBotPresence).
+    /// </summary>
+    public static double OfDay(DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
         var local = TimeZoneInfo.ConvertTime(now, zone);
-        // Linear interpolation between this hour's anchor and the next: continuous across hh:00, no step.
         var hour = local.Hour;
         var frac = (local.Minute * 60 + local.Second) / 3600.0;
         return Day[hour] + ((Day[(hour + 1) % 24] - Day[hour]) * frac);

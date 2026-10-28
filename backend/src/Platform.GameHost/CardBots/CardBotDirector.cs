@@ -54,6 +54,12 @@ internal sealed class CardBotDirector(
     /// <summary>The bots this director has seated, or is seating, now.</summary>
     public IReadOnlyCollection<CardBotSeat> Seats => _seats.Values;
 
+    /// <summary>
+    /// A game's settings as the director last read them; null for a game without a row, and for every game while they cannot
+    /// be read (closed). Any thread: a read replaces the whole map, never changes one.
+    /// </summary>
+    public CardBotSettingsRow? SettingsOf(int gameId) => Volatile.Read(ref _settings).GetValueOrDefault(gameId);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _stopping = stoppingToken;
@@ -186,13 +192,13 @@ internal sealed class CardBotDirector(
             _settingsDue = now + SettingsEvery;
             try
             {
-                _settings = (await settings.ReadAsync(stop).ConfigureAwait(false)).ToDictionary(row => (int)row.GameId);
+                Volatile.Write(ref _settings, (await settings.ReadAsync(stop).ConfigureAwait(false)).ToDictionary(row => (int)row.GameId));
                 _settingsFailures = 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
             {
                 // Closed: no game's bots are on while the admin's word cannot be read.
-                _settings = [];
+                Volatile.Write(ref _settings, []);
                 if (BitOperations.IsPow2(++_settingsFailures))
                 {
                     CardBotLog.SettingsNotRead(logger, _settingsFailures, TableLog.Describe(ex));

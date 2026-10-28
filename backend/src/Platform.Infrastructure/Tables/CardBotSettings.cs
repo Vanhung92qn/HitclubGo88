@@ -13,6 +13,7 @@ namespace Platform.Infrastructure.Tables;
 /// <param name="RecoveryMode">0 off · 1 light (the bias) · 2 strong (a set hand at every round).</param>
 /// <param name="RecoveryExit">Recovery ends once the bot's business-day net is back at this.</param>
 /// <param name="RecoverWithPeopleOnly">Recover only at a table where a person sits.</param>
+/// <param name="ListPeak">How many players the game's table list shows besides those seated, at the evening peak at its busiest stake; 0 none (V095).</param>
 public sealed record CardBotSettingsRow(
     short GameId,
     bool Enabled,
@@ -34,7 +35,8 @@ public sealed record CardBotSettingsRow(
     long LossCap,
     short RecoveryMode,
     long RecoveryExit,
-    bool RecoverWithPeopleOnly);
+    bool RecoverWithPeopleOnly,
+    short ListPeak);
 
 /// <summary>What the GAME HOST reads of the bots' settings, connected as platform_app: every period, never on a table's loop.</summary>
 public interface ICardBotSettings
@@ -49,7 +51,7 @@ public sealed class CardBotSettingsStore(NpgsqlDataSource dataSource) : ICardBot
     public const string Columns =
         "game_id, enabled, bots_per_table, join_min_ms, join_max_ms, stake_min, stake_max, rounds_min, rounds_max, "
         + "think_min_ms, think_max_ms, arrange_min_ms, arrange_max_ms, skill, decoy_tables, buy_in_min_stakes, "
-        + "buy_in_max_stakes, loss_cap, recovery_mode, recovery_exit, recover_with_people_only";
+        + "buy_in_max_stakes, loss_cap, recovery_mode, recovery_exit, recover_with_people_only, list_peak";
 
     private const string SelectAll = "SELECT " + Columns + " FROM game.card_bot_settings ORDER BY game_id";
 
@@ -91,6 +93,7 @@ public sealed class CardBotSettingsStore(NpgsqlDataSource dataSource) : ICardBot
             reader.GetInt64(17),
             reader.GetInt16(18),
             reader.GetInt64(19),
-            reader.GetBoolean(20));
+            reader.GetBoolean(20),
+            reader.GetInt16(21));
     }
 }

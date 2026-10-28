@@ -30,10 +30,10 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
         Assert.Equal([1, 2, 4, 5, 8], settings.Select(row => (int)row.GameId));
         Assert.Equal(new CardBotReserveSummary(2, 25_000_000), await admin.ReserveAsync(Ct));
 
-        var tienLen = settings[0] with { Enabled = true, BotsPerTable = 3, ThinkMinMs = 800, ThinkMaxMs = 3_000 };
+        var tienLen = settings[0] with { Enabled = true, BotsPerTable = 3, ThinkMinMs = 800, ThinkMaxMs = 3_000, ListPeak = 120 };
         Assert.Equal(CardBotSetResult.Ok, await admin.SetAsync(tienLen, actor, "smokeadmin", Ip, Ct));
         var stored = (await admin.SettingsAsync(Ct))[0];
-        Assert.Equal((true, (short)3, 800, 3_000), (stored.Enabled, stored.BotsPerTable, stored.ThinkMinMs, stored.ThinkMaxMs));
+        Assert.Equal((true, (short)3, 800, 3_000, (short)120), (stored.Enabled, stored.BotsPerTable, stored.ThinkMinMs, stored.ThinkMaxMs, stored.ListPeak));
         Assert.Equal(1L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'card.bots.set' AND target = 'game:1'"));
         Assert.Equal("admin:smokeadmin", await h.Db.ScalarAsync<string>("SELECT updated_by FROM game.card_bot_settings WHERE game_id = 1"));
 

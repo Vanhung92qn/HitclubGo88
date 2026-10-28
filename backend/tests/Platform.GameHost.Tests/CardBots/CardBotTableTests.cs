@@ -140,7 +140,7 @@ public sealed class CardBotTableTests
             var settings = new CardBotSettingsRow(
                 TienLenWire.GameId, Enabled: true, botsPerTable, JoinMinMs: 500, JoinMaxMs: 500, StakeMin: null, StakeMax: null, RoundsMin: 1, RoundsMax: 1,
                 ThinkMinMs: 200, ThinkMaxMs: 400, ArrangeMinMs: 15_000, ArrangeMaxMs: 45_000, Skill: 2, DecoyTables: 0, BuyInMinStakes: 20, BuyInMaxStakes: 60,
-                LossCap: 500_000, RecoveryMode: 1, RecoveryExit: 0, RecoverWithPeopleOnly: true);
+                LossCap: 500_000, RecoveryMode: 1, RecoveryExit: 0, RecoverWithPeopleOnly: true, ListPeak: 40);
             IReadOnlyList<CardBotRow> reserve = [.. Bots.Select(bot => new CardBotRow(bot, 5_000 + bot, "bot" + bot, "Bot " + bot, 10_000_000))];
             var director = new CardBotDirector(
                 new FixedSettings([settings]), new FixedReserve(reserve), Directory.Look, Rooms, [new TienLenGame()], [new TienLenBotGame()], Time, Log);
