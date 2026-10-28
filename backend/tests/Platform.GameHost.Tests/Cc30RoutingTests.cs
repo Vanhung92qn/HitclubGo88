@@ -1,0 +1,174 @@
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Platform.Core.Identity;
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.Cc30;
+using Platform.Protocol.Cc30;
+
+namespace Platform.GameHost.Tests;
+
+/// <summary>
+/// The cc30 socket's routing (docs/THIET-KE-BACCARAT.md §3.1): a request goes to the game its <c>serviceId</c> names — a
+/// chat request's game is its <c>chatServiceId</c>, or the socket's —, a socket plays the game of its first game request
+/// only, a request under another token goes nowhere, and two games with one service id do not start.
+/// </summary>
+public sealed class Cc30RoutingTests
+{
+    private const string Token = "token-1";
+
+    [Fact]
+    public async Task A_request_goes_to_the_game_its_service_names_and_the_socket_keeps_that_game()
+    {
+        var (a, b) = (new FakeGame("3979"), new FakeGame("3971"));
+        await using var socket = Socket(a, b);
+
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3971", ["token"] = Token });
+        await socket.SendAsync("glt", new JsonObject { ["serviceId"] = "3979", ["token"] = Token });
+        await socket.SendAsync("client-betting-request", new JsonObject { ["serviceId"] = "3971", ["token"] = Token });
+
+        Assert.Equal(["client-join-game-request", "client-betting-request"], b.Requests);
+        Assert.Empty(a.Requests);
+        Assert.Equal(1, b.Seats);
+    }
+
+    [Fact]
+    public async Task A_chat_request_goes_to_its_chat_service_or_to_the_sockets_game()
+    {
+        var (a, b) = (new FakeGame("3979"), new FakeGame("3971"));
+        await using var socket = Socket(a, b);
+
+        // Unbound, and naming no game: two games, so none.
+        await socket.SendAsync("get-chat-history", new JsonObject { ["serviceId"] = "chat-service", ["token"] = Token });
+        await socket.SendAsync("get-chat-history", new JsonObject { ["serviceId"] = "chat-service", ["chatServiceId"] = "3979", ["token"] = Token });
+        await socket.SendAsync("chat-message", new JsonObject { ["serviceId"] = "chat-service", ["token"] = Token });
+        await socket.SendAsync("chat-message", new JsonObject { ["serviceId"] = "chat-service", ["chatServiceId"] = "3971", ["token"] = Token });
+
+        Assert.Equal(["get-chat-history", "chat-message"], a.Requests);
+        Assert.Empty(b.Requests);
+    }
+
+    [Fact]
+    public async Task On_a_host_of_one_game_a_chat_naming_none_is_that_games()
+    {
+        var a = new FakeGame("3979");
+        await using var socket = Socket(a);
+
+        await socket.SendAsync("get-chat-history", new JsonObject { ["serviceId"] = "chat-service", ["token"] = Token });
+
+        Assert.Equal(["get-chat-history"], a.Requests);
+    }
+
+    [Fact]
+    public async Task A_request_under_another_token_or_of_no_game_goes_nowhere()
+    {
+        var a = new FakeGame("3979");
+        await using var socket = Socket(a);
+
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3979", ["token"] = "token-2" });
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3979" });
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "9999", ["token"] = Token });
+
+        Assert.Empty(a.Requests);
+        Assert.Equal(0, a.Seats);
+    }
+
+    [Fact]
+    public async Task The_socket_is_seated_while_its_games_seat_is_and_releases_it_at_the_end()
+    {
+        var a = new FakeGame("3979");
+        await using var socket = Socket(a);
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3979", ["token"] = Token });
+
+        socket.Session.Released();
+
+        Assert.True(a.Released);
+    }
+
+    [Fact]
+    public void Two_games_with_one_service_or_none_at_all_do_not_start()
+    {
+        Assert.Throws<InvalidOperationException>(() => Cc30Hosting.Games([new FakeGame("3979"), new FakeGame("3979")]));
+        Assert.Throws<InvalidOperationException>(() => Cc30Hosting.Games([]));
+        Assert.Equal(["3979", "3971"], Cc30Hosting.Games([new FakeGame("3979"), new FakeGame("3971")]).All.Select(g => g.ServiceId));
+    }
+
+    private static Harness Socket(params ICc30Game[] games)
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56));
+        var session = new Cc30Session(
+            new Cc30Connection(null!, "socket-1", time, NullLogger.Instance),
+            new Session(7, 1, "player7", "Player 7"),
+            Token,
+            new Cc30Services(null!, null!, new Cc30Clock(time), time, null!),
+            games,
+            NullLogger.Instance);
+        return new Harness(session);
+    }
+
+    private sealed class Harness : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task _loop;
+
+        public Harness(Cc30Session session)
+        {
+            Session = session;
+            _loop = session.RunAsync(_stop.Token);
+        }
+
+        public Cc30Session Session { get; }
+
+        /// <summary>Queues a request and gives the socket's loop — in memory, no database — time to handle it.</summary>
+        public async Task SendAsync(string eventName, JsonObject data)
+        {
+            Assert.Null(Session.OnRequest(new Cc30Request("m", eventName, data, JsonValue.Create(1))));
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            await _loop;
+            _stop.Dispose();
+        }
+    }
+
+    private sealed class FakeGame(string serviceId) : ICc30Game
+    {
+        public List<string> Requests { get; } = [];
+
+        public int Seats { get; private set; }
+
+        public bool Released { get; private set; }
+
+        public string ServiceId => serviceId;
+
+        public ICc30Seat Seat(Cc30Session socket)
+        {
+            Seats++;
+            return new FakeSeat(this);
+        }
+
+        public void Offer(PlayerBalances balances)
+        {
+        }
+
+        private sealed class FakeSeat(FakeGame game) : ICc30Seat
+        {
+            public bool Seated => game.Requests.Count > 0;
+
+            public Task HandleAsync(string eventName, JsonObject data, string? commandId, CancellationToken stop)
+            {
+                lock (game.Requests)
+                {
+                    game.Requests.Add(eventName);
+                }
+
+                return Task.CompletedTask;
+            }
+
+            public void Released() => game.Released = true;
+        }
+    }
+}

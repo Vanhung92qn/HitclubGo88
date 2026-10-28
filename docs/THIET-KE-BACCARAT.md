@@ -74,6 +74,27 @@ Một đường `/socket.io/` cho mọi bundle cc30; hôm nay `SicboSession` / `
 Như `HOP-DONG-PHONG-NHA.md` (đường cắm nhà cái Simms) và `HOP-DONG-DUAL.md`: kiểm khởi động (hai game cùng `ServiceId` / `HistoryGameId`
 ⇒ host không lên), lệnh của `serviceId` lạ ⇒ bỏ + đếm + một dòng debug, không đóng socket; một socket ràng buộc tối đa một game.
 
+### 3.1b Cách cắt (bước C — chốt khi đọc mã 2026-10-28, KHÔNG đổi dây Sicbo)
+
+Thư mục mới `Platform.GameHost/Games/Cc30/` (namespace `…Games.Cc30`):
+- **dời nguyên** `Cc30Connection` (+ `ICc30Protocol`) — vận chuyển, đã không biết Sicbo; `SicboTokens` → `Cc30Tokens`; `SicboClock` →
+  `Cc30Clock` (đồng hồ DB + bộ đếm phiên bản dòng người chơi — một cái cho mọi game cc30: cùng DB, bộ đếm chung vẫn tăng ngặt mỗi socket).
+- **`Cc30Session`** (phần chung tách khỏi `SicboSession`): hàng việc của socket, kiểm token mọi lệnh, `exTkn`/gia hạn token, ví
+  (`client-state-request` → `state-pushed`, `wallet-updated`), `LoginEnded`, đóng; định tuyến lệnh theo `serviceId` (chat theo
+  `chatServiceId`) tới **ghế** của game (`ICc30Seat`), tạo ở lệnh đầu tiên của game đó — một socket một game (lệnh game khác ⇒ bỏ + log).
+- **`Cc30Sockets`** ← `SicboSockets`: sổ socket + xả, **không phụ thuộc game nào** (`Tell` báo ví từng socket, `EndLogins`/`EndPlayer`).
+  Đăng ký SAU mọi game (xả: ván trao trước, socket đóng sau — như hôm nay). **`Cc30Bus`**: bus (`player.balance` ⇒
+  `ICc30Game.Offer` của mọi game + `Tell`; `login.ended`/`player.locked` ⇒ `LoginEnded`). Tách hai vì narrator của game cần sổ
+  socket mà game lại cần narrator: sổ socket giữ danh sách game ⇒ vòng phụ thuộc DI (qua các lambda nhà máy, DI không phát hiện) ⇒
+  host **treo** lúc khởi động — bản đầu của bước C bị đúng vậy (`SicboGatewayTests` treo, không đỏ). Narrator đọc lại số dư cuối ván
+  thì báo phòng của chính nó + `Tell` (như `SicboSockets.Offer` cũ).
+- **`Cc30Hosting`**: `/socket.io/` (nhận socket như `SicboHosting.ServeAsync`), giới hạn mở theo địa chỉ; **`Cc30Rest`**: `config.json`,
+  `auth/token/login`, và hai đường chung `history/getLastResult` / `history/getUserHistory` định tuyến theo `gameId` (lạ ⇒ như hôm nay).
+- **Sicbo** thành một `ICc30Game` (`SicboGame`, dịch vụ `"3979"`); `SicboSession` giữ tên, chỉ còn phần Sicbo (vào bàn/glt, cược, rời,
+  chat) và gửi qua `Cc30Session`. `SicboRoom`/`SicboNarrator`/`SicboBetWriter` không đổi ngoài tên kiểu.
+- Kiểm: `SicboGatewayTests` + `SicboRestTests` + `Cc30TokensTests` + `Cc30CodecTests` xanh **không sửa khung vàng nào**; test định
+  tuyến mới (serviceId lạ không tới Sicbo, trùng `ServiceId` ⇒ host không lên).
+
 ### 3.2 Mã
 
 - `Games.Baccarat` (thuần, mới): `Card`, `Hand`, `Shoe` (xáo bằng `IRandomSource`), `ThirdCardRule`, `Coup` (một ván: lá + điểm + bên

@@ -430,5 +430,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | bên thắng một ván Baccarat / bộ lá một ván (bài Con + bài Cái, thứ tự chia) | `Winner` / `Coup` | | luật rút lá thứ 3 / thắng tự nhiên (8–9 trên hai lá) | `ThirdCardRule` / `Natural` (`IsNatural`) |
 | điểm (Baccarat: tổng bỏ hàng chục) / điểm hai lá đầu | `Points` / `TwoCardPoints` | | shoe (8 bộ bài, xáo mới mỗi ván) | `Shoe` |
 | lớp kết quả (bên thắng × có đôi Con × có đôi Cái — 12 lớp) / tìm ván theo lớp (cho can thiệp) | `OutcomeClass` / `CoupSearch` | | chỗ chèn kết quả vào khoá MD5 (`keyI`) / đơn vị cược nhỏ nhất (phỉnh 1.000) | `KeyIndex` / `StakeUnit` |
+| game trên cổng cc30 / phần của game đó trên một socket (tạo ở lệnh đầu tiên của game) | `ICc30Game` / `ICc30Seat` | | phần chung của một socket cc30 (token, ví, định tuyến `serviceId`) / sổ socket cc30 + xả / bus của cổng cc30 | `Cc30Session` / `Cc30Sockets` / `Cc30Bus` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

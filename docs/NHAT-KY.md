@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Baccarat bước C: đường cắm cc30 dùng chung tách khỏi Sicbo (làn `game/baccarat`, chưa gộp)
+
+- **Việc**: cổng cc30 (`/socket.io/` + REST `/cc30/`) thành `Platform.GameHost/Games/Cc30/` để Kim Tài 420 cắm cùng cổng với Sicbo
+  mà hai game không biết nhau (`THIET-KE-BACCARAT.md` §3.1b). **Dây Sicbo không đổi**: không sửa khung vàng nào.
+- **Tệp chính**: `Cc30Connection` (dời nguyên), `Cc30Tokens` ← `SicboTokens`, `Cc30Clock` ← `SicboClock`, `Cc30Session` (token mọi
+  lệnh, `exTkn`/gia hạn, ví, định tuyến `serviceId` → `ICc30Seat`; chat theo `chatServiceId`, không có thì game của socket, host một
+  game thì game đó), `ICc30Game`/`ICc30Seat`, `Cc30Sockets` (sổ socket + xả), `Cc30Bus` (bus số dư / hết phiên), `Cc30Hosting`
+  (host không lên nếu không có game hoặc hai game cùng `ServiceId`), `Cc30Rest` (`config.json`, login, hai đường lịch sử chung định
+  tuyến theo `gameId` qua `ICc30History`); `Platform.Protocol/Cc30/Cc30Wire.cs` (hằng số chung, `SicboWire` giữ `"3979"` + bí danh).
+  Sicbo: `SicboGame : ICc30Game`, `SicboSession : ICc30Seat`, `SicboHistory : ICc30History`.
+- **Cạm bẫy (bản đầu của chính bước này)**: `Cc30Sockets` giữ danh sách game ⇒ vòng DI `Cc30Sockets → Cc30Games → SicboGame →
+  SicboServices → SicboNarrator → Cc30Sockets`. Các đăng ký qua lambda nhà máy nên DI **không phát hiện**: host **treo** lúc khởi động,
+  `SicboGatewayTests` treo hàng giờ chứ không đỏ (test định tuyến dựng tay, không qua DI, nên xanh). Sửa: sổ socket không phụ thuộc
+  game nào, phần bus tách ra `Cc30Bus`; narrator báo phòng của nó + `Tell` (đúng như `SicboSockets.Offer` cũ). Bài học: tách một lớp
+  khỏi game thì kiểm cả **đồ thị phụ thuộc**, không chỉ chữ ký.
+- **Kiểm** (PG thử cục bộ): `Cc30RoutingTests` 6 · `Cc30TokensTests` 6 · `Cc30CodecTests` 43 · `SicboChatComposerTests` 5 ·
+  `SicboRestTests` 7 · `SicboBotChatterTests` 10 · `SicboRoomTests` 9 · `SicboVirtualTableTests` 9 xanh; `SicboGatewayTests` 15/15 xanh
+  qua ba lần chạy — các bài đỏ ở hai lần đầu đều vì PG thử quá tải (các làn khác chạy test cùng lúc: `CREATE DATABASE` / mở kết nối
+  timeout ⇒ kiểm token lúc mở socket hết hạn ⇒ 503), chạy lại riêng thì xanh. Kiến trúc 46/46. Cả solution build 0 cảnh báo.
+- **Đột biến 4/4 ĐỎ** (kịch bản tạm, đã khôi phục, băm khớp): lệnh của game khác tới game đó (bỏ "một socket một game") · chat không
+  tên game tới game đầu khi host có hai · lệnh mang token khác tới game · hai game cùng `ServiceId` vẫn lên.
+- **Kế tiếp**: CI trên VPS (đụng socket/token), gộp `main`, deploy, `e2e/sicbo-flow` trên production — rồi mới bước D (V095, tiền).
+
 ## 2026-10-28 — Baccarat Kim Tài (gid 420), làn `game/baccarat`: hợp đồng + thiết kế (ĐÃ DUYỆT) + bước B luật thuần `Games.Baccarat`
 
 - **Việc**: đọc 5 bundle Baccarat của client — chỉ **Kim Tài 420** (cc30, cùng khung cc-common với Sicbo 407, sảnh bật) làm được
