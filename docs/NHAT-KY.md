@@ -5,11 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề: gộp main lần 2 (V096, V140) — migration của làn xếp sau V140, quyền cho `admin_board_reader`
+
+- **Việc**: main có thêm V096 (`20261029020000_CardBotRecovery`) và V140 (`20261029030000_AdminDefinerOwners`: các hàm SECURITY DEFINER
+  của trang admin có chủ NOLOGIN riêng). V140 ghi quy tắc: game nào nhập `report.round_positions` phải cấp `admin_board_reader` quyền đọc
+  bảng của nó **trong cùng migration** — `game.taixiu_admin_table` đọc thống kê trọn đời của từng người cược qua `report.player_lifetime`
+  (soát V131 chỉ ra: thiếu thì bảng admin Tài Xỉu báo "permission denied for table lode_draw" ngay khi có người cược).
+- **Sửa**: V131 cấp `SELECT ON game.lode_draw, game.lode_ticket TO admin_board_reader`. Role do V140 tạo ⇒ migration của làn phải chạy
+  SAU V140: đổi dấu `20261028130000_LoDe` → `20261029100000_LoDe`, `20261028131000_LoDeCompaction` → `20261029101000_LoDeCompaction` (tên
+  tệp SQL V130/V131 giữ nguyên; chưa từng áp lên production nên đổi được). `LiveMigrationTests`: thứ tự `…, CardBotRecovery,
+  AdminDefinerOwners, LoDe, LoDeCompaction`.
+- **Xung đột** đã gỡ: `LiveMigrationTests` (hằng + 4 danh sách), `README` (Mậu Binh/Liêng của main đã LIVE + dòng Lô Đề), bảng thuật ngữ,
+  nhật ký.
+- **Kiểm** (PG thật, bản gộp): `AdminDefinerTests` + migration + smoke + đối soát Lô Đề và ván 84/84; nén + Lô Đề + bảo mật 162/162; kiến
+  trúc 47/47; gamehost Lô Đề 41/41; get-bid 29/29; cả solution build sạch. Đột biến C4: bỏ `GRANT … TO admin_board_reader` ⇒
+  `AdminDefinerTests` ĐỎ ("permission denied for table lode_draw"), khôi phục.
+
 ## 2026-10-29 — Lô Đề bước 3b: nén P7b cho Lô Đề (V131)
 
 - **Việc**: kỳ Lô Đề đã kết thúc quá 30 ngày đi trọn như ván Rồng Hổ — vé, mọi giao dịch sổ cái gắn kỳ (tham chiếu 13), ký quỹ (kind 26) —
   và thống kê đếm chúng trước khi chi tiết đi (`THIET-KE-P7B.md` §2, `THIET-KE-LO-DE.md` §10, §13 bước 3).
-- **Tệp chính**: `V131_lode_compaction.sql` (dấu `20261028131000_LoDeCompaction`, sau V130) — **sinh từ V101 bằng script**: năm hàm chép
+- **Tệp chính**: `V131_lode_compaction.sql` (dấu `20261029101000_LoDeCompaction` — sau V130 và sau V140 của main, xem mục gộp) — **sinh từ V101 bằng script**: năm hàm chép
   nguyên văn + nhánh Lô Đề (diff chỉ có các dòng thêm). `LedgerCompactor.cs` (loại `(LoDeDraw, "lode")`, kỳ kết thúc sớm nhất); test
   `Compaction/LoDeCompactionTests.cs`; `CompactionWorld` (lùi giờ `lode_draw`/`lode_ticket`, bỏ ký quỹ 26 khỏi ảnh số dư),
   `LedgerCompactionTests` (thêm một loại), `LiveMigrationTests` (V131).
@@ -165,6 +181,180 @@ Mục mới nhất ở trên cùng.
   đóng) + `LoDeDrawStore` trên PostgreSQL thật.
 
 ## 2026-10-28 — Bot Phỏm (gid 8) mức Mốc — XONG, CHƯA deploy (main có Rồng Hổ chờ chủ dự án)
+## 2026-10-29 — Bot game bài bước 3: Cao thủ Tiến Lên — XONG, kiểm sống; deploy `main` `14176bf` cả gói của lead
+
+- **Việc**: bước 3 của `THIET-KE-BOT-GAME-BAI.md` (§5.0, §5.1, §6). Mức "Cao thủ" ở Tiến Lên không còn là Mốc: `ExpertBrain` xét nước
+  của Mốc, bỏ lượt (khi theo) và các bộ để lại ít lượt nhất (tối đa 6 nước), mỗi nước trên 16 cách chia lá chưa thấy cho đối thủ
+  (đúng số lá mỗi người); mỗi cách chia dựng lại ván từ trí nhớ của ghế, cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả bằng
+  CHÍNH `Settlement.Settle` (thối, cóng, chặt, đút 3 bích). Hết bài được thì đánh luôn; vào lại ván mà không biết ai đánh bộ trên
+  bàn ⇒ nước của Mốc. Chi tiết + chỗ khác thiết kế: §5.1 "Đã làm".
+- **Tệp chính**: `Games.TienLen/ExpertBrain.cs`; `Games/TienLen/TienLenBotGame.cs` (Cao thủ = `ExpertBrain`); test
+  `Games.TienLen.Tests/BotBrainTests.cs` (`BrainArena` thêm `duplicate` — cùng bộ bài cho mọi vòng xoay ghế — và `netsOf`),
+  `CardBotTableTests` (bàn Tiến Lên mức 2 và 3); admin `CardBots.tsx` (câu về Cao thủ).
+- **Đo** (120 ván mỗi cỡ bàn, cược 1.000): bàn 2 **+2.833 ± 905** xu/ván (thắng 67/120); bàn 4 **+6.283 ± 1.780** (thắng 41/120,
+  chia đều là 30) — cả hai quá 3 sai số chuẩn. Release p99 60–125 ms một quyết định (Debug dưới cả bộ test chậm ~8 lần — ngưỡng thời
+  gian trong test chỉ để bắt bùng nổ: 3 s). **Đột biến**: Cao thủ trả nước của Mốc ⇒ sàn đấu đỏ ở cả hai cỡ bàn (net đúng 0).
+  Luật Tiến Lên 390 xanh; bot game bài 43 (3 lượt); kiến trúc 47 (trừ 3 tệp CRLF có sẵn trong `docs/lich-su/BACKUPMEMORY`).
+- **Deploy** (chủ dự án duyệt "deploy cả gói"): `main` `14176bf` gồm cả các commit lead đã gộp mà chưa deploy — F1 mối nối 2 sửa
+  đổi 5 (`0b0b4a5`), tên Sâm/Liêng ở lịch sử chơi (`7aefb3a`), `77ec691`, V140 chủ hàm definer (`93237b5`). Migrator áp
+  `20261029030000_AdminDefinerOwners` (64 migration); game-probe PASS 12; hàm SECURITY DEFINER thuộc superuser: **0** (trước 6 — sáu
+  hàm admin giờ thuộc `admin_board_reader` / `jackpot_asker`, NOLOGIN); reconcile sạch (5.025 tài khoản, 184.961 giao dịch); log
+  4 dịch vụ 0 lỗi.
+- **Kiểm sống** (bot Tiến Lên mức 3 trên prod): bàn 34 cược 1K — ván **#1281** (2 ghế), **#1282–#1284** (4 ghế), **mọi ghế bot
+  `machine_turns = 0`**, `verify.sh 1 4` PASS, log gamehost 0 lỗi, 0 lệnh bị từ chối.
+
+## 2026-10-29 — Bot game bài bước 2: trần lỗ ngày + gỡ lỗ (Nhẹ / Mạnh), VIP về hạng 0 — XONG, kiểm sống (prod `6ee5257`)
+
+- **Việc**: bước 2 của `THIET-KE-BOT-GAME-BAI.md` (§12; chủ dự án chốt 2026-10-28: trần ~500K/ngày là NGƯỠNG kích hoạt gỡ, mặc
+  định Nhẹ, gỡ tới hoà). Bot có net ngày (các ván bài đã quyết toán từ 00:00 VN) ≤ −trần của game đang chia thì từ ván sau được
+  chia bài tốt hơn tới khi net ngày ≥ ngưỡng ra. **Nhẹ**: ứng viên đầu tiên mà bài bot mạnh hơn mọi ghế không gỡ (vẫn phải
+  đánh). **Mạnh**: mạnh nhất trong 200 bộ cho bot lỗ sâu nhất. Ưu tiên: set bài tay > gỡ lỗ > bias > RNG. Chỉ ở bàn có người
+  (mặc định); mọi ghế đều đang gỡ thì không. Kèm: hạng VIP về 0 (TEST > BOT > USER, chủ dự án 2026-10-28).
+- **Tệp chính**: `Tables/BotRecovery.cs` (vào/ra theo thứ tự ván), `Tables/DealLevers.cs` (mỗi lần đọc 2 s: quy tắc từ
+  `CardBotDirector.Settings()`, net từ `ICardDealLevers.NetsSinceAsync` — không giữ gì trong RAM), `Tables/TableDealer.cs`
+  (`DealLever.Recovery` = 3, `RecoveryMode`, `DealRecovery`), `CardDealLevers.cs` (câu đọc net giới hạn ở ván của ngày qua
+  `ix_card_round_ended` + `ix_card_round_seat_player`), V096 `20261029020000_CardBotRecovery` (CHECK nhật ký: cần gạt 3 ⟺ mục
+  tiêu `recover:light|strong`); admin `CardBots.tsx` (bảng "Trần lỗ ngày và gỡ lỗ"; bỏ nhãn cũ "bot chưa chơi game này" ở 4
+  game), `CardDeal.tsx` (tên mục tiêu gỡ). Chỗ khác thiết kế: §12.5.
+- **Kiểm**: `BotRecoveryTests` 6 + `DealLeversTests` (+9) + `TableDealerTests` (+3) = 44 xanh; `CardDealLeversTests` (CHECK nhật
+  ký trên PG thật), `CardRecoveryNetsTests` (net trên ván giữ + quyết toán thật: chỉ ván đã quyết toán, đúng thứ tự),
+  `LiveMigrationTests` 11; bot game bài 42, host bàn 57. **Đột biến** (đỏ rồi khôi phục): gỡ mãi không ra ⇒ 2 bài đỏ · đọc net
+  lỗi mà giữ trạng thái gỡ cũ ⇒ 1 · cộng dồn net trong RAM qua các lần đọc ⇒ 1.
+- **Kiểm sống** (deploy `6ee5257`, migrator chạy V096, game-probe PASS 12): lúc đó 01:10 VN, chưa ván bài nào trong ngày ⇒ tạm hạ
+  trần Tiến Lên còn 1.000 (psql `worker:cockpit`), buồng lái vào bàn 1K 4 ghế (bàn 33). Ván #1218 hai bot −2.000 ⇒ #1219–#1222
+  chia bằng cần gạt 3 `recover:light`, `reached` cả 4, sức bài bot đang gỡ cao hơn mọi ghế khác. `tranvanthang2003` thắng ở #1219
+  (net ngày +19.560) ⇒ từ #1220 không còn được ưu tiên (sức bài thấp nhất bàn); `tudovanan650` thắng #1221 nhưng còn −5.220 ⇒
+  vẫn gỡ (trễ vào/ra đúng). `verify.sh 1 7` PASS; log gamehost 0 lỗi, 4 dòng `dealt by … (recover:light)`. Trần trả về 500.000.
+- 🔴 **Cạm bẫy**: (1) test DI của host (`TableHostTests`) dựng `AddCardTables` không có `BusinessCalendar` ⇒ `DealLevers` lấy bằng
+  `GetService` (thiếu thì không gỡ). (2) PG test dùng chung với phiên khác: `CREATE DATABASE … TEMPLATE` vượt 30 s ⇒ thêm
+  `Command Timeout=600` vào chuỗi kết nối test (chỉ biến môi trường). (3) Chế độ Nhẹ không chắc thắng ở Tiến Lên: bot đang gỡ
+  thua #1219, #1220 dù bài đẹp nhất bàn — đúng ý "gỡ từ từ"; muốn nhanh thì chọn Mạnh.
+
+## 2026-10-29 — V140: sáu hàm SECURITY DEFINER của trang admin có chủ NOLOGIN riêng (hết vi phạm `CLAUDE.md` §3.3)
+
+- **Việc**: phiên bot báo, đã tra `pg_proc` trên prod: sáu hàm định nghĩa ở V037–V092 thuộc `platform_owner` (SUPERUSER), vì vai
+  trò chạy migration tạo ra chúng. Đó là `game.taixiu_admin_table`, `baucua_admin_table`, `xocdia_admin_table`,
+  `live_round_has_real_bettor`, `admin_ask_baucua_jackpot`, `admin_ask_xocdia_jackpot` — đúng sáu "kẻ vi phạm" làm đỏ
+  `LedgerBypassTests.No_security_definer_function_is_owned_by_a_superuser`.
+- **Tệp**: `Sql/V140_admin_definer_owners.sql`, migration `20261029030000_AdminDefinerOwners`, test
+  `Security/AdminDefinerTests.cs`, bốn danh sách `LiveMigrationTests`.
+- **Nghiệp vụ**: hai vai trò NOLOGIN (khuôn V017: tạo nếu chưa có, từ chối to nếu có thành viên theo cả hai chiều, hạ quyền
+  tường minh, `NOINHERIT`). `admin_board_reader` giữ bốn hàm đọc: SELECT các bảng ván/cửa/kết quả chờ/hũ của ba game, cột
+  tên–loại–nhãn của `identity.player`, cột IP của `identity.login`, cột `owner_id, kind, balance` của `ledger.account`, EXECUTE
+  `round_has_blocking_stake`, và những gì `report.player_lifetime` (hàm INVOKER) đọc qua `report.round_positions` — bảng ván
+  của MỌI game. `jackpot_asker` giữ hai hàm hỏi hũ: đọc ván đang nhận cược, INSERT đúng các cột của lệnh hỏi vào
+  `game.jackpot_pop` (+ SELECT cột của `RETURNING id` và trọng tài `ON CONFLICT`). Thân hàm và quyền EXECUTE (chỉ
+  `backoffice_app`) không đổi. Số V140 thuộc dải của lead (V140–V149); mốc EF `20261029030000` đứng sau mọi migration trên
+  `main` lúc gộp (V096 `20261029020000` của phiên bot). Mốc của các làn (Xì Tố `20261029000000`) có thể đứng trước một
+  migration đã áp trên prod: EF vẫn áp mọi migration còn thiếu, theo thứ tự mã — không có chốt thứ tự.
+- **Kiểm**: trước đây KHÔNG bài nào chạy thật sáu hàm này (chỉ có một bài `has_function_privilege`). `AdminDefinerTests`
+  chạy từng hàm bằng `backoffice_app` trên ván thật để MỌI câu lệnh trong hàm đều chạy — thiếu quyền chỉ lộ khi câu cần nó chạy
+  (lãi/lỗ trọn đời của người cược Tài Xỉu; INSERT của lệnh hỏi khi có ván nhận cược). 16/16: chốt superuser (trước đỏ 6) +
+  4 bài mới + 11 `LiveMigrationTests`; `BackofficeSchemaTests` + `PlayerDirectoryTests` 127/127; Architecture 47/47.
+  **Đột biến** (đỏ đúng lý do, đã khôi phục, `cmp` khớp bản gốc): bỏ quyền đọc của `player_lifetime` ⇒ `permission denied for
+  table rollup_day` · bỏ INSERT của `jackpot_asker` ⇒ `permission denied for table jackpot_pop` (cả Bầu Cua và Xóc Đĩa) · bỏ
+  đổi chủ `xocdia_admin_table` ⇒ bài chủ hàm đỏ.
+- **Prod** (LIVE trong `main` `14176bf`, phiên bot deploy; lead kiểm 2026-10-28 19:06 UTC qua `psql` của `platform_owner`, mỗi
+  hàm chạy dưới `SET LOCAL ROLE backoffice_app` như trang admin): sáu hàm thuộc `admin_board_reader` / `jackpot_asker`, không
+  superuser. Bảng Tài Xỉu 100 (ván 4327), Bầu Cua 16 và 12, Xóc Đĩa 14/0 và 9/0 đều trả dữ liệu; cổng set-result trả `f`. Hai
+  lệnh hỏi hũ (16; 14 phòng 0) INSERT thật — ra id 15, 16 — trong `BEGIN … ROLLBACK`: sau đó 0 dòng `asked_by = 'lead-check'`
+  (chỉ tốn hai số identity). Lúc kiểm, Tài Xỉu không có người thật cược ⇒ nhánh lãi/lỗ trọn đời chưa chạy trên prod; test
+  `AdminDefinerTests` phủ nhánh đó.
+- **Cạm bẫy / nợ**: game mới mà ván của nó nối vào `report.round_positions` phải GRANT SELECT cho `admin_board_reader` trong
+  cùng migration, không thì bảng Tài Xỉu của admin vỡ "permission denied" (bài TX của `AdminDefinerTests` bắt). Hàm definer
+  mới của làn nào cũng phải `ALTER FUNCTION … OWNER TO` một vai trò NOLOGIN — chốt superuser bắt. Trong MTP,
+  `--filter-class` và `--filter-method` cùng lúc là **AND** (0 bài chạy, exit 8) — gộp nhiều lớp thì dùng `--filter-method
+  "Ns.Class.*"`.
+
+## 2026-10-29 — Bài đỏ có sẵn: `PlayerDirectoryTests` đặt nhãn 4 đã bị V042 xoá
+
+- **Việc**: V042 (`drop_marketing_label`) xoá nhãn 4 khỏi `identity.player_label`; `Sets_clears_and_audits_a_label` vẫn đặt
+  nhãn 4 ⇒ vi phạm khoá ngoại. Đổi sang 7 (VIP); quét cùng hình dạng: bài người chơi không tồn tại cũng đổi 4 → 7 (nó xanh nhờ
+  không có dòng nào, không phải nhờ nhãn có thật). `PlayerDirectoryTests` xanh trong 127/127 ở trên.
+
+## 2026-10-29 — Lịch sử chơi: tên Sâm Lốc (gid 2) và Liêng (gid 5) thay vì "Game bài"
+
+- **Việc**: lỗi trên prod do phiên bot báo. Popup "Lịch sử chơi" ghi ván của hai game bài đang LIVE là "Game bài", vì
+  `HistoryWords.ServiceOf` (`Lobby/HistoryRounds.cs`) chưa có gid 2 và 5. Thêm đúng tên client dùng: `sam_name: "Sâm Lốc"`
+  (`binh/…/textclient.ts:311`), `lieng_name: "Liêng"` (`:266`), cạnh `binh_name` (`:271`). Gid 7 (Xì Tố) làn tự thêm.
+- **Kiểm**: `GameHistoryTests.A_card_game_is_named_by_its_clients_name_in_the_history` (1, 2, 4, 5, 8; gid 3 không có tên ⇒
+  "Game bài") + bài ván bài TL: 7/7 trên PG thử.
+- **Cạm bẫy**: lần chạy cả lớp đầu tiên 8/31 đỏ, đều là `Timeout during reading attempt` ở `CREATE DATABASE` của fixture
+  (`PostgresFixture.cs:252`), vì một phiên khác chạy test cùng lúc trên cụm `C:\pg-test` (chờ `CheckpointDone`, 31 DB thử còn
+  sót). Không phải lỗi mã — chạy lại các bài liên quan thì xanh. Nhiều làn dùng chung một cụm PG thử ⇒ chạy song song là chậm
+  và chập chờn.
+
+## 2026-10-29 — Khung bàn bài: sửa đổi 5 của mối nối 2 — `BuyInRules.DealtFromStakes` (Poker F1), tag `p6-framework-3`
+
+- **Việc**: làn Poker (gid 6) xin, chủ dự án duyệt kế hoạch của lead. Mù lớn Poker = 2b: client tự trừ 2b khỏi chip ghế BB lúc
+  nhận `750` và tự mở popup nạp khi chip < `betRatio() × b` với `betRatio() = 2` (`AlonePokerFullScreenGameView.ts:2086-2093`,
+  `:1384`, `:2094`); Liêng, Xì Tố, Phỏm, Mậu Binh đều `betRatio() = 1`. Khung cũ chia cho ghế chip ≥ b ⇒ ghế chip trong
+  [b, 2b) được chia và client hiện chip âm ở ghế BB.
+- **Tệp**: `Tables/Abstractions/TableGame.cs` (`BuyInRules(LeastStakes, MostStakes, DealtFromStakes = 1)`),
+  `FrozenSeams/TableGame.frozen.txt` (REVISION 5), `TableEntry.LeastDealt`, `TableActor.Stack.cs` (`Dealable`),
+  `TableActor.Round.cs` (`Hold` của T2), `TableActor.cs` (kiểm lúc dựng bàn), `THIET-KE-VI-BAN.md` §8.
+- **Nghiệp vụ**: một con số `b × DealtFromStakes` cho bốn chỗ — chọn ghế để chia, đếm sẵn sàng (đếm ngược), luật ghế thiếu chip
+  K3, `Hold` của T2 (kho so chip dưới khoá với nó). Dựng bàn bị từ chối khi `DealtFromStakes` ngoài 1…`LeastStakes`. Liêng giữ
+  1 ⇒ không đổi hành vi, kể cả ý định (SHA-256) của T2.
+- **Vì sao an toàn cho tiền**: ở mô hình 2, `Hold` của T2 chỉ là ngưỡng kiểm — tiền giữ của ván là chip lớn nhất các ghế, mỗi
+  ghế giữ chip của chính nó; ràng buộc V050 `chip giữ ≥ mức cược` vẫn đúng khi ngưỡng tăng. Không migration.
+- **Kiểm**: `TableStackTests` 15/15 (2 bài mới: bàn hệ số 2 — T2 hỏi 2b, ghế 150 dưới khoá bị từ chối "short of chips",
+  không ai được chia, ghế đó rời sau `ShortSeatKept` với câu Q-D; hệ số 0 và 11 không dựng được bàn); vùng `Tables` + `Rooms` +
+  `Lieng` của `Platform.GameHost.Tests` 706/706 trên PG thử. **Đột biến** (mỗi phép đỏ đúng bài, đã khôi phục): `Dealable` về
+  `>= _stake` · `Hold` T2 về `_stake` · bỏ cận trên `DealtFromStakes > LeastStakes` · tệp đóng băng thiếu tham số mới ⇒
+  `FrozenSeamsTests` đỏ (6/6 xanh sau khôi phục).
+- **Prod**: LIVE trong `main` `14176bf`. Tới 2026-10-28 19:06 UTC chưa có ván Liêng nào sau deploy (ván cuối #1098 lúc 16:22
+  UTC; 10 ván trong 6 giờ trước đó, 57 ghế, ghế nào cũng giữ ≥ mức cược); log gamehost 20 phút đầu: 0 lỗi, không câu từ chối
+  dựng bàn nào. Đường F1 của Liêng trên prod chờ ván Liêng đầu tiên (chủ dự án chơi tay).
+- **Cạm bẫy**: luật K3 chỉ chạy ở bàn **chờ** — bản test đầu có hai ghế khác vẫn được chia nên bàn đang chơi, ghế thiếu chip
+  không rời; test dùng bàn hai ghế để bàn quay về chờ. Mục `re` của Mậu Binh vốn gọi "sửa đổi 5" dời thành 6. Bot Liêng
+  (`LiengBotPlayer`) mua chip khi dưới một mức cược — đúng cho Liêng; bot Poker sau này phải dùng `LeastDealt`.
+
+## 2026-10-29 — Rồng Hổ (gid 507) kiểm trên prod — bước 8 XONG
+
+- **Việc**: phần riêng của làn sau deploy `22e7042` (mục ngay dưới; số liệu deploy không chép lại). Kiểm bằng `psql` chỉ đọc trên DB
+  prod lúc 2026-10-28 17:04 UTC.
+- **Công tắc**: 507 **đã mở**, do chủ dự án mở trên trang admin (`admin:admin`, ghi chú "mo", 16:46:01 UTC). Ván #1 mở ngay giây đó.
+- **Lược đồ**: hai migration `RongHo` + `RongHoCompaction`; bốn bảng `game.rongho_*`; loại tài khoản 25 `rong_ho_round_escrow`
+  (`allow_negative = f`). Quyền lái 507 epoch 1 nằm ở gamehost xanh dương và được gia hạn đều.
+- **Ván**: #1–#33 đã quyết toán, #34 đang mở (ván hiện tại). Kết quả: Rồng 12, Hổ 20, Hòa 1.
+- **Tiền**:
+  - Chủ dự án chơi 2 ván, 45 dòng cược ở 4 cửa: cược 3.150.000, nhận về 5.820.000.
+  - Mỗi lần ngồi được **tính lại từ hai lá đã lưu**, bằng SQL độc lập với mã C# (hạng = `kind / 4`, A thấp; chất 0–1 đen; bảng trả
+    §3.2 `THIET-KE-RONG-HO.md`). Kết quả: 0 lệch `returned`, 0 lệch `stake`.
+  - 4 dòng tổng cửa khớp Σ cược. 2 tài khoản ký quỹ 25 đều về 0.
+  - Bàn ảo: chỉ một người chơi có dòng ở bảng tiền, khách ảo 0 dòng.
+  - `reconcile` sạch: 4.916 tài khoản, 180.499 giao dịch, 367.776 bút toán, outbox 0.
+- **Log**: gamehost 40 phút, 0 dòng Warning/Error của Rồng Hổ. Dòng Warning duy nhất là dòng đã biết của hũ Tứ Linh.
+- **Dọn**:
+  - Đã xoá `C:/deploy-main`.
+  - Repo client: `4917ada3` + `c00cd275` đã push (`4efa9553..c00cd275`, chủ dự án cho push).
+- 🔴 **Bẫy** (gặp khi dọn):
+  - Worktree tạm checkout **nhánh** `main` (deploy đòi đúng nhánh). Khi `main` tiến lên trong `C:\SourceCode`, `git status` của
+    worktree tạm hiện 12 "thay đổi đã stage" (xoá bot Phỏm…). Thật ra đó chỉ là chênh giữa cây cũ và nhánh mới, không phải việc dở của ai.
+  - Trước khi xoá phải kiểm `git write-tree` = cây của commit cũ (`a98b047`) và không có tệp chưa stage / tệp lạ. Đủ điều kiện mới
+    `worktree remove --force`.
+- **Tiếp**: giai đoạn 2 (§8: set kết quả một ván + auto-lose + trang admin, rồi hũ Mô hình A) trên `game/rongho`.
+  - Số migration xin lead xác nhận (đề xuất V102–V109; V110–V119 của Poker, V130–V139 của Lô Đề).
+  - Deploy giai đoạn 2 chờ chủ dự án thử xong lõi.
+
+## 2026-10-28 — Deploy `main` `22e7042` lên prod: Rồng Hổ (gid 507, công tắc đóng) + bot Phỏm
+
+- **Việc**: chủ dự án duyệt "Chấp nhận deploy hết những gì đã xong". Đã xong = `main` — mọi làn đã gộp (Poker, Xì Tố, Lô Đề,
+  Baccarat chưa gộp: còn đang làm). `tools/vps.sh deploy --without-staging --without-ci` từ worktree tạm riêng `C:/deploy-bots`
+  (đã xoá); `C:/deploy-main` là của làn Rồng Hổ, không đụng.
+- **Hiện vật**: api / worker / admin / migrator chạy ảnh `aa95226` (gắn theo nội dung: commit cuối chạm đầu vào của chúng), gamehost
+  xanh dương `57b240a`, xanh lá `4ff355d` đã xả; `/health/version` = `aa95226` cho commit `22e7042`. Migrator chạy
+  `20261028100000_RongHo` + `20261028101000_RongHoCompaction`. game-probe PASS 12 công tắc — 507 "paused on purpose" (V100 đóng).
+  `reconcile` sạch: 4.880 tài khoản, 179.144 giao dịch, 364.988 bút toán, outbox 0. Log 15 phút đầu của gamehost / api / worker /
+  admin: 0 dòng Error/Critical (1 Warning đã biết: hũ Tứ Linh "LAB ONLY").
+- **Còn lại**: làn Rồng Hổ kiểm phần game của mình, ghi nhật ký, xoá `C:/deploy-main`; chủ dự án mở `game-switch 507 open` rồi tự
+  thử. Bot Phỏm: bật + kiểm sống — mục dưới.
+- 🔴 **Va số migration** (thấy khi đọc tin các làn): lead đã cấp **V110–V119** cho Poker (mốc EF từ `20261029100000`, F3 của
+  `docs/THIET-KE-POKER.md` trên `game/poker`), trong khi Xì Tố đổi V100 → `V110_xito.sql` (`20261029000000_XiTo`, `f3b5cff`) và xin
+  lead xác nhận đúng dải đó. Lead cần cấp cho Xì Tố một dải khác — V120–V129 còn trống (V100–V101 Rồng Hổ, V130–V139 Lô Đề).
+
+## 2026-10-28 — Bot Phỏm (gid 8) mức Mốc — XONG, kiểm sống (lên prod cùng Rồng Hổ, `22e7042`)
 
 - **Việc**: bot Phỏm, game cuối của danh sách. Thiết kế + bảng hành vi: `THIET-KE-BOT-GAME-BAI.md` §5.5.
 - **Tệp chính**: `Games.Phom/Brains.cs` (`SeatMemory` + `IsLayingTurn` theo đúng điều kiện của luật, `ISeatBrain`,
@@ -175,9 +365,13 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: `Games.Phom` `BotBrainTests` 5 (sàn đấu: bàn 4 Mốc thắng 221/300, +5.983 xu/ván; bàn 2 thắng 250/300, +2.290),
   `PhomBotPlayerTests` 4, `CardBotTableTests` bàn Phỏm thật (mọi bot đánh lá của mình, ván quyết toán, tổng xu bảo toàn, bot rời;
   5 lần xanh), `CardBotSightTests` quét cả bot Phỏm; toàn bộ 42 test bot xanh trên nền main mới.
-- **Chưa deploy, có chủ ý**: `main` = `a98b047` (làn Rồng Hổ gộp sau `13adff8`) + `57b240a`. Làn Rồng Hổ ghi deploy của họ "bị
-  auto mode chặn ⇒ chủ dự án chạy (hoặc cho phép)"; deploy `main` lúc này sẽ đưa Rồng Hổ lên prod qua chốt đó. Khi chủ dự án deploy
-  `main`, bot Phỏm lên cùng; sau đó bật (`game_id = 8`) và kiểm sống bằng buồng lái + `verify.sh 8`.
+- **Deploy**: lúc xong, `main` đã có Rồng Hổ (`a98b047`) mà làn đó chờ chủ dự án deploy ⇒ giữ lại; chủ dự án duyệt "deploy hết
+  những gì đã xong" ⇒ lên prod cùng `22e7042` (mục trên).
+- **Kiểm sống** (bật bot Phỏm, psql `worker:cockpit`): danh sách Phỏm hiện 100 → 18, 1K → 24, 2K → 29, 10K → 18, 100K → 3,
+  200K → 1, từ 500K → 0. Buồng lái vào ô 1K ⇒ bàn 32, 3 bot; ván **#1153** (2 ghế), **#1154**, **#1155** (4 ghế) — **mọi ghế bot
+  `machine_turns = 0`**; `verify.sh 8 3` PASS. Người rời ⇒ ba bot rời cùng giây (16:36:51), 0 ghế mở ở mọi bàn bài, không ván nào sau.
+- **Ghi chú**: "Bàn: Giấu Mặt" + mọi đối thủ "Ẩn Danh" lúc chờ là hành vi GỐC của client Phỏm — bàn không mật khẩu thì ẩn danh
+  (`AlonePhomMessageManager.ts:98`, `!re && !hpwd`), tên hiện lúc chia (`AlonePhomFullScreenGameView.ts:820`), ẩn lại sau ván (dòng 714).
 
 ## 2026-10-28 — Rồng Hổ bước 8: CI trên VPS, phát hành client, triển khai
 

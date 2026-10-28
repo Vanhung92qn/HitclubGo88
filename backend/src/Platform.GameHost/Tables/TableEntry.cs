@@ -15,6 +15,9 @@ internal static class TableEntry
     /// <summary>What a sitting may hold at most after a buy-in (<c>MMBI</c>).</summary>
     public static long MostBuyIn(this BuyInRules rules, long stake) => checked(rules.MostStakes * stake);
 
+    /// <summary>The least chips a seat is dealt in with (K2), and short below (K3): what the deal asks of each seat under the stacks' locks.</summary>
+    public static long LeastDealt(this BuyInRules rules, long stake) => checked(rules.DealtFromStakes * stake);
+
     /// <summary>
     /// The least main balance a player is asked for before it is seated at a table of <paramref name="seats"/> seats at
     /// <paramref name="stake"/> — early, on a read: the hold, or the buy-in, decides under its lock.

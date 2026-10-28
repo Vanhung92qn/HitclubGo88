@@ -21,7 +21,8 @@
 -- draw (refused before an account is touched) and its ticket's foreign key would fail; a settlement or a void is a
 -- transition conditional on the draw's row, which is gone. Draw ids are never reused (GENERATED ALWAYS AS IDENTITY).
 --
--- Live: a CHECK widened on a table of a few rows, an index on game.lode_draw, grants, functions replaced.
+-- Live: a CHECK widened on a table of a few rows, an index on game.lode_draw, grants (to ledger_compactor, and to V140's
+-- admin_board_reader), functions replaced.
 
 ALTER TABLE ledger.compaction_batch
     DROP CONSTRAINT ck_compaction_batch_kind,
@@ -32,6 +33,11 @@ CREATE INDEX ix_lode_draw_ended ON game.lode_draw ((coalesce(settled_at, voided_
 
 GRANT SELECT ON game.lode_draw, game.lode_ticket TO ledger_compactor;
 GRANT DELETE ON game.lode_draw, game.lode_ticket TO ledger_compactor;
+
+-- report.round_positions reads Lô Đề's draws and tickets from now on. admin_board_reader owns game.taixiu_admin_table, which reads
+-- each bettor's lifetime through report.player_lifetime (V140): it reads them too, as V140 says a game joining round_positions
+-- must — or the Tài Xỉu admin board fails "permission denied" once a real player bets. Hence V131 is stamped after V140.
+GRANT SELECT ON game.lode_draw, game.lode_ticket TO admin_board_reader;
 
 CREATE OR REPLACE FUNCTION report.round_positions(p_from timestamptz, p_until timestamptz, p_players bigint[] DEFAULT NULL)
     RETURNS TABLE (player_id bigint, game_id smallint, reference_kind smallint, round_id bigint, ended_at timestamptz,

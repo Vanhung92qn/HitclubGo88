@@ -67,7 +67,8 @@ viên; không thấy ⇒ dùng ứng viên mạnh nhất + ghi lại "không tì
 
 ### 4.3 Thứ tự + cổng
 `set bài một ván` > `bias %` > `RNG mật mã` (như `THIET-KE-ADMIN-CAN-THIEP.md` §3.3). Chỉ áp khi đăng ký đóng
-(`IdentityOptions.RegistrationClosed`, như các can thiệp khác).
+(`IdentityOptions.RegistrationClosed`, như các can thiệp khác). **Từ 2026-10-29** có thêm cần gạt thứ ba giữa hai bậc đầu —
+**gỡ lỗ bot** (`THIET-KE-BOT-GAME-BAI.md` §12): `set bài một ván` > `gỡ lỗ bot` > `bias %` > `RNG mật mã`.
 
 ## 5. Điểm chấm tay bài từng game
 
@@ -134,7 +135,8 @@ Mỗi game một hàm thuần `điểm(tay bài lúc chia)` — số càng lớn
 ## 11. Câu hỏi đã chốt (chủ dự án, 2026-10-28: "theo đề xuất")
 
 1. Làm **cả hai** cần gạt (bias % theo nhãn + set bài một ván). ✅
-2. Thứ hạng nhãn: **TEST > BOT > VIP > USER**; admin và tài khoản chưa gắn nhãn = USER. ✅
+2. Thứ hạng nhãn: **TEST > BOT > VIP > USER**; admin và tài khoản chưa gắn nhãn = USER. ✅ → **Đổi** (chủ dự án 2026-10-28,
+   làm 2026-10-29): **TEST > BOT > USER** — VIP vẫn là user, hạng 0 (`THIET-KE-BOT-GAME-BAI.md` §7.2, §11).
 3. Tiến Lên / Sâm / Phỏm: bias chỉ cho "bài đẹp hơn", không bảo đảm thắng; muốn chắc thắng thì set một ván "ăn trắng / tới
    trắng". ✅
 4. Bài đích danh như §5: Liêng Sáp + Liêng · Mậu Binh tới trắng · Tiến Lên ăn trắng · Sâm tới trắng · Phỏm không có. ✅
@@ -150,6 +152,7 @@ Mỗi game một hàm thuần `điểm(tay bài lúc chia)` — số càng lớn
 | Mậu Binh tới trắng | Tìm các loại chỉ cần lá (6 đôi, 5 đôi 1 xám, đồng hoa, sảnh rồng…) + 3 thùng (chia theo chất 5-5-3). **Không tìm 3 sảnh** | 3 sảnh phải thử cách xếp; hiếm. Người chơi vẫn phải tự báo binh (luật L5) |
 | Điểm Mậu Binh "sức thế xếp tốt nhất" | Xếp tham lam: 5 lá mạnh nhất, 5 lá mạnh nhất còn lại, 3 lá cuối (~1.350 lần chấm, không phải 72.072 của `AutoArrange`) | Thời gian: bias Mậu Binh ~50 ms, set mạnh nhất ~110 ms, tìm bài đích danh không thấy ~300 ms (đo bản Release trên máy viết code) |
 | Đọc cần gạt lỗi ⇒ RNG | Như thiết kế; thêm: lái bài ném lỗi ⇒ chia RNG thường + dòng log `DealNotSteered`, không đóng bàn | Cần gạt không phải phanh |
+| Hai cần gạt (§4) | 2026-10-29: cần gạt thứ ba **gỡ lỗ bot** — nhật ký `lever` 3, mục tiêu `recover:light` / `recover:strong` (V096); hạng VIP về 0 | `THIET-KE-BOT-GAME-BAI.md` §12 (chủ dự án chốt 2026-10-28) |
 
 **Tệp chính:** khung `Tables/TableDealer.cs` (bộ chọn + `DealChoice`), `Tables/DealLevers.cs` (cache + ghi nhật ký nền),
 `TableActor.Round.cs:644` (một dòng), `TableServices.Dealer`; game `Games/*/…Game.cs` + `TienLenStrength`, `SamLocStrength`,

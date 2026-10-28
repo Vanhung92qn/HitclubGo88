@@ -21,14 +21,14 @@ public sealed class TableStackTests
     private static readonly TimeSpan Instant = TimeSpan.FromMilliseconds(1);
     private static readonly TablePolicy Policy = TablePolicy.Default;
 
-    /// <summary>The low-card game at tables of the table stack, counting down as Liêng does: chips from 10 to 100 stakes.</summary>
-    private static async Task<TableWorld> WorldAsync(ToyFaults? faults = null)
+    /// <summary>The low-card game at tables of the table stack, counting down as Liêng does: chips from 10 to 100 stakes, dealt from one (or <paramref name="buyIn"/>).</summary>
+    private static async Task<TableWorld> WorldAsync(ToyFaults? faults = null, BuyInRules? buyIn = null)
     {
         faults ??= new ToyFaults();
         faults.RulesAs = rules => rules with
         {
             Start = new StartPolicy.ReadyThenCountdown(StartBetting, CountdownFor),
-            BuyIn = new BuyInRules(LeastStakes: 10, MostStakes: 100),
+            BuyIn = buyIn ?? new BuyInRules(LeastStakes: 10, MostStakes: 100),
         };
         var world = await TableWorld.CreateAsync(new LowCardPays(faults), Stake, seats: 4);
         world.Store.StackGames.Add(LowCardPays.Id);
@@ -177,6 +177,54 @@ public sealed class TableStackTests
         Assert.True(Seated(world, buyer));
         Assert.True(Seated(world, owner));
         Assert.Equal(1, world.Meter.Sum("tables.idle.policy", "seat short of chips"));
+    }
+
+    /// <summary>
+    /// Seam 2 revision 5 (Poker: the big blind is two stakes, and its page opens the top-up below two): the deal asks each
+    /// seat two stakes of chips under the stacks' locks; a seat found there with one stake and a half is not dealt — short
+    /// by the table's own count too, so the table waits, the seat keeps its place for the top-up and then leaves, as a
+    /// seat with no stake would.
+    /// </summary>
+    [Fact]
+    public async Task A_game_dealt_from_two_stakes_asks_two_of_each_seat_and_a_seat_with_less_is_short()
+    {
+        await using var world = await WorldAsync(buyIn: new BuyInRules(LeastStakes: 10, MostStakes: 100, DealtFromStakes: 2));
+        var first = await world.SitAsync(1001);
+        var shorty = await world.SitAsync(1002);
+        await BuyAsync(world, first, 1_000);
+        await BuyAsync(world, shorty, 1_000);
+
+        // Under the lock the stack holds one stake and a half: the table's own number (1,000) is older.
+        world.Store.SetStack(1002, 150);
+        await world.ReadyAsync(first);
+        await world.ReadyAsync(shorty);
+        await world.AdvanceAsync(CountdownFor);
+
+        var hold = Assert.Single(Holds(world));
+        Assert.Equal((CardMoneyModel.TableStack, 2 * Stake), (hold.Model, hold.Hold));
+        Assert.Equal([1001L, 1002L], hold.Seats.Select(seat => seat.PlayerId));
+        Assert.Equal(1, world.Meter.Sum("tables.hold.refused", "short of chips"));
+        Assert.True(Seated(world, shorty));
+        Assert.Empty(shorty.Watch.Of(LowCardPays.Hand));
+
+        // One stake and a half deals nobody in: no second hold, and the short seat's time runs out at the waiting table.
+        await world.AdvanceAsync(Policy.ShortSeatKept + Policy.PolicyTick);
+
+        Assert.Single(Holds(world));
+        Assert.False(Seated(world, shorty));
+        Assert.Equal(TableWords.NotEnoughChips, shorty.LeaveWords);
+        Assert.Equal(1, world.Meter.Sum("tables.idle.policy", "seat short of chips"));
+        Assert.True(Seated(world, first));
+    }
+
+    /// <summary>A game dealt from no stake, or from more than its least buy-in (a sitting that buys the least would never be dealt), opens no table.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(11)]
+    public async Task A_game_dealt_from_no_stake_or_from_more_than_its_least_buy_in_opens_no_table(int dealtFrom)
+    {
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => WorldAsync(buyIn: new BuyInRules(LeastStakes: 10, MostStakes: 100, DealtFromStakes: dealtFrom)));
+        Assert.Contains("deals from", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

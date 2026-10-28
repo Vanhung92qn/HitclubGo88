@@ -15,7 +15,7 @@ public sealed record CardSetHandRow(long Id, short GameId, long PlayerId, string
 public sealed record CardDealLeverRows(IReadOnlyList<CardDealBiasRow> Bias, IReadOnlyList<CardSetHandRow> SetHands);
 
 /// <summary>A steered deal as it is written down (<c>game.card_deal_rigging</c>).</summary>
-/// <param name="Lever">1 the bias, 2 a set hand.</param>
+/// <param name="Lever">1 the bias, 2 a set hand, 3 a bot's recovery (V096).</param>
 /// <param name="SeatsJson">Every seat of the deal, a JSON array of <c>{seat, player, rank, strength}</c>: strengths only, never a card.</param>
 public sealed record CardDealSteeredRow(long RoundId, short GameId, short Lever, long? SetHandId, string Goal, int Candidates, bool Reached, string SeatsJson);
 
@@ -30,6 +30,13 @@ public interface ICardDealLevers
 
     /// <summary>The effective label (<c>coalesce(label, kind)</c>, V034) of each of <paramref name="players"/> that exists.</summary>
     Task<IReadOnlyDictionary<long, short>> LabelsAsync(IReadOnlyCollection<long> players, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The nets of the card rounds each of <paramref name="players"/> sat in that were SETTLED at or after
+    /// <paramref name="since"/>, in the order they ended — the ledger's own figures (docs/THIET-KE-BOT-GAME-BAI.md §12.2). A
+    /// player with no such round is left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<long, IReadOnlyList<long>>> NetsSinceAsync(IReadOnlyCollection<long> players, DateTimeOffset since, CancellationToken cancellationToken);
 
     /// <summary>
     /// One transaction: the journal line (once — a line written before for the round is kept), and the set hand it applied
@@ -85,6 +92,52 @@ public sealed class CardDealLeverStore(NpgsqlDataSource dataSource) : ICardDealL
         }
 
         return labels;
+    }
+
+    public async Task<IReadOnlyDictionary<long, IReadOnlyList<long>>> NetsSinceAsync(
+        IReadOnlyCollection<long> players, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+        var nets = new Dictionary<long, IReadOnlyList<long>>(players.Count);
+        if (players.Count == 0)
+        {
+            return nets;
+        }
+
+        // The first round that ended since then bounds each player's walk down its own rounds (ix_card_round_seat_player)
+        // to the day's; a settled seat always has its net (ck_card_round_seat_net), and a NULL one fails the read.
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(
+            """
+            WITH day AS (SELECT min(id) AS first FROM game.card_round WHERE status IN (2, 3) AND ended_at >= $2)
+            SELECT s.player_id, s.net
+              FROM day, game.card_round_seat AS s
+              JOIN game.card_round AS r ON r.id = s.round_id
+             WHERE s.player_id = ANY ($1) AND s.round_id >= day.first AND r.status = 2 AND r.ended_at >= $2
+             ORDER BY s.player_id, r.ended_at, r.id
+            """,
+            connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = players.ToArray() });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var rows = new Dictionary<long, List<long>>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var player = reader.GetInt64(0);
+            if (!rows.TryGetValue(player, out var own))
+            {
+                rows[player] = own = [];
+            }
+
+            own.Add(reader.GetInt64(1));
+        }
+
+        foreach (var (player, own) in rows)
+        {
+            nets[player] = own;
+        }
+
+        return nets;
     }
 
     public async Task WriteSteeredAsync(CardDealSteeredRow row, CancellationToken cancellationToken)

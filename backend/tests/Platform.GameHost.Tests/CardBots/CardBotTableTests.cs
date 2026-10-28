@@ -41,8 +41,12 @@ public sealed class CardBotTableTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Bots_sit_by_a_person_play_a_round_the_table_takes_keep_the_books_whole_and_leave_once_played()
+    /// <param name="skill">2 the baseline · 3 the expert, its moves weighed over deals of what its seat has not seen — both fed
+    /// by the real frames through the bot's own reader.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Bots_sit_by_a_person_play_a_round_the_table_takes_keep_the_books_whole_and_leave_once_played(short skill)
     {
         await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
         var person = await world.JoinAsync(Person);
@@ -53,7 +57,7 @@ public sealed class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var director = world.Director(botsPerTable: 3);
+        var director = world.Director(botsPerTable: 3, skill);
 
         // One at a time, after a person's pause, three bots sit down and say "ready".
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
@@ -322,11 +326,11 @@ public sealed class CardBotTableTests
             return (Assert.IsType<RoomJoin.Joined>(join).Binding, watch);
         }
 
-        public CardBotDirector Director(short botsPerTable)
+        public CardBotDirector Director(short botsPerTable, short skill = 2)
         {
             var settings = new CardBotSettingsRow(
                 (short)_game.GameId, Enabled: true, botsPerTable, JoinMinMs: 500, JoinMaxMs: 500, StakeMin: null, StakeMax: null, RoundsMin: 1, RoundsMax: 1,
-                ThinkMinMs: 200, ThinkMaxMs: 400, ArrangeMinMs: 15_000, ArrangeMaxMs: 45_000, Skill: 2, DecoyTables: 0, BuyInMinStakes: 20, BuyInMaxStakes: 60,
+                ThinkMinMs: 200, ThinkMaxMs: 400, ArrangeMinMs: 15_000, ArrangeMaxMs: 45_000, skill, DecoyTables: 0, BuyInMinStakes: 20, BuyInMaxStakes: 60,
                 LossCap: 500_000, RecoveryMode: 1, RecoveryExit: 0, RecoverWithPeopleOnly: true, ListPeak: 40);
             IReadOnlyList<CardBotRow> reserve = [.. Bots.Select(bot => new CardBotRow(bot, 5_000 + bot, "bot" + bot, "Bot " + bot, 10_000_000))];
             var director = new CardBotDirector(

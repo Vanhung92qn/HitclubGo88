@@ -6,17 +6,17 @@ using Platform.Protocol.Tables;
 namespace Platform.GameHost.Tables;
 
 // A table of the TABLE STACK (docs/THIET-KE-VI-BAN.md §8 K1–K3; Liêng): a seat's chips are bought into its player's table
-// stack (699) and stay there across rounds; a seat is dealt in with a stake of chips at least; a seat short of that at a
-// waiting table keeps its place a while — its page opens the top-up by itself — and then leaves, its sitting's end
-// cashing its chips out (the store's EndSeatAsync, from the registry writer).
+// stack (699) and stay there across rounds; a seat is dealt in with the game's least chips to be dealt at least (a stake;
+// Poker two); a seat short of that at a waiting table keeps its place a while — its page opens the top-up by itself — and
+// then leaves, its sitting's end cashing its chips out (the store's EndSeatAsync, from the registry writer).
 internal sealed partial class TableActor
 {
     /// <summary>
     /// The seat may be dealt in, by its money as the table last learnt it: always at a table that holds per round (the hold
-    /// decides, under its lock); with a stake of chips at least at one of the table stack (the deal decides again, under
-    /// the stacks' locks).
+    /// decides, under its lock); with the least chips to be dealt (<see cref="TableEntry.LeastDealt"/>) at one of the table
+    /// stack (the deal decides again, under the stacks' locks).
     /// </summary>
-    private bool Dealable(Seat seat) => _buyIn is null || seat.Chips >= _stake;
+    private bool Dealable(Seat seat) => _buyIn is not { } buyIn || seat.Chips >= buyIn.LeastDealt(_stake);
 
     /// <summary>
     /// A buy-in (699, K1): ONE ledger transaction (<see cref="ITableMoney.BuyInAsync"/>) under the sitting's next number,
@@ -103,7 +103,7 @@ internal sealed partial class TableActor
     };
 
     /// <summary>
-    /// K3, the rule of a SHORT seat at a waiting table of the table stack — fewer chips than a stake: it keeps its place
+    /// K3, the rule of a SHORT seat at a waiting table of the table stack — fewer chips than the least dealt: it keeps its place
     /// <see cref="TablePolicy.ShortSeatKept"/> from the moment the table found it so, for its page's top-up; then it
     /// leaves with its words (§11 Q-D), and its sitting's end cashes its chips out. A buy-in that makes it whole ends the count.
     /// </summary>

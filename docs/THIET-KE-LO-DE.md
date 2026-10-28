@@ -196,7 +196,8 @@ Phương án tự quay bằng RNG cho 302 đã cân và bỏ (2026-10-28): chủ
 
 ## 6. Lược đồ — `V130_lode.sql` (✅ bước 2, 2026-10-28)
 
-Số **V130** là của làn (V100–V119 đã có làn khác giữ), dấu thời gian `20261028130000_LoDe` ⇒ áp sau V094. Ba bảng của bước 2; hai
+Số **V130** là của làn (V100–V119 đã có làn khác giữ), dấu thời gian `20261029100000_LoDe` ⇒ áp sau V140 của main (đổi từ
+`20261028130000` khi gộp main 2026-10-29: V131 phải cấp quyền cho `admin_board_reader` mà V140 tạo); V131 `20261029101000_LoDeCompaction`. Ba bảng của bước 2; hai
 bảng của 302 (`lode_station`, `lode_sheet_fetch`) vào migration của bước 5.
 
 | Bảng | Khoá | Cột chính | Ràng buộc (V130) |

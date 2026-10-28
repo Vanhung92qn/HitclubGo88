@@ -81,7 +81,7 @@ internal sealed record TablePolicy
     public TimeSpan OwnerIdle { get; init; } = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// A seat at a waiting table of the table stack with fewer chips than a stake keeps its place this long from the
+    /// A seat at a waiting table of the table stack with fewer chips than the least dealt keeps its place this long from the
     /// moment the table found it so — its page opens the top-up by itself — and then leaves (docs/THIET-KE-LIENG.md M4:
     /// 30 s; docs/THIET-KE-VI-BAN.md §8 K3).
     /// </summary>

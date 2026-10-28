@@ -317,7 +317,9 @@ internal static class HistoryWords
         507 => "Rồng Hổ",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
-        4 => "Mậu Binh",    // the client's own name for the game (textclient.ts:271, binh_name)
+        2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
+        4 => "Mậu Binh",
+        5 => "Liêng",
         8 => "Phỏm",
         _ => "Game bài",
     };

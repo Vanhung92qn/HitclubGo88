@@ -110,10 +110,19 @@ mã ván của `HoldAsync`; lời hợp đồng của `EndSeatAsync` thêm T4; `
 | # | Việc | Nguồn |
 |---|---|---|
 | K1 | `699` là lệnh của khung ở bàn mua-chip: T1 trong lượt actor; `699 {uid, m}` cho cả bàn sau `COMMIT`; lời từ chối cho người gửi; ca Q7 | `HOP-DONG-LIENG.md` §6 |
-| K2 | Ai được chia: sẵn sàng, còn người đứng sau, **chip ≥ mức cược** | §7.1 |
-| K3 | Ghế chip < mức cược ở bàn chờ: giữ chỗ **30 s** cho popup nạp (client tự mở), rồi mời ra + T4 | `THIET-KE-LIENG.md` §3 M4 |
+| K2 | Ai được chia: sẵn sàng, còn người đứng sau, **chip ≥ mức cược × `DealtFromStakes`** (Liêng 1, Poker 2) | §7.1 |
+| K3 | Ghế chip < mức cược × `DealtFromStakes` ở bàn chờ: giữ chỗ **30 s** cho popup nạp (client tự mở), rồi mời ra + T4 | `THIET-KE-LIENG.md` §3 M4 |
 | K4 | Sảnh: `300` **một dòng một bàn thật** (`rid` = id bàn, `mMBI`/`MMBI`); `315` đặt phòng (giữ chỗ — `Reservation` đã có) / `316` huỷ; `307`/`308`/`313` trả `ri` có `MMBI`/`mMBI` | `HOP-DONG-LIENG.md` §2 |
 | K5 | Rời giữa ván: client **không gửi** `[4]` giữa ván (cờ "rời sau ván" nằm ở client, BBG:1307-1309) ⇒ khung không đổi | §3.2 |
+
+**Sửa đổi 5 của mối nối 2** (2026-10-29, làn Poker F1, chủ dự án duyệt; tag `p6-framework-3`): `BuyInRules.DealtFromStakes`
+(mặc định 1) — ghế được chia khi có ít nhất `DealtFromStakes` mức cược chip (`TableEntry.LeastDealt`). Poker đặt 2: mù lớn
+là 2b, client tự trừ 2b khỏi chip ghế BB lúc nhận `750` và tự mở popup nạp khi chip < `betRatio() × b`, `betRatio() = 2`
+(`poker/…/AlonePokerFullScreenGameView.ts:2086-2093`, `:1384`, `:2094`); Liêng, Xì Tố, Phỏm, Mậu Binh: `betRatio() = 1`. Một con
+số cho cả bốn chỗ: chọn ghế để chia, đếm sẵn sàng, luật ghế thiếu chip K3, và `Hold` của T2 (kho so chip dưới khoá với nó —
+`Hold` ở mô hình 2 chỉ là ngưỡng: tiền giữ của ván vẫn là chip lớn nhất, ràng buộc V050 "chip giữ ≥ mức cược" vẫn đúng; không
+migration). Dựng bàn bị từ chối nếu `DealtFromStakes` ngoài khoảng 1…`LeastStakes` (mua đúng mức tối thiểu phải được chia).
+`mMBI`/`MMBI` và `307` không đổi. Mục `re` trong pha kết quả (Mậu Binh) dời thành sửa đổi 6.
 
 ## 9. Đối soát (thay luật "ví bàn ≠ 0 ⇒ có ván sống" cho mô hình 2)
 
