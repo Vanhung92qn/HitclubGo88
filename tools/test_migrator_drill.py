@@ -25,8 +25,8 @@ MIGRATION = "20261009230000_TaiXiuLeaseAcquiredAt"
 TAGS = """api=%s; worker=%s
 [ ! -f backend/src/Platform.Api/migrator-drill-probe.txt ] || api=%s
 [ ! -f backend/src/Platform.Worker/migrator-drill-probe.txt ] || worker=%s
-export API_TAG=$api WORKER_TAG=$worker GAMEHOST_TAG=%s MIGRATOR_TAG=%s LOADGEN_TAG=%s GAMEHOST_BLUE_TAG=%s GAMEHOST_GREEN_TAG=%s
-""" % ((TAG, TAG, PROBE_API, PROBE_WORKER) + (TAG,) * 5)
+export API_TAG=$api WORKER_TAG=$worker GAMEHOST_TAG=%s MIGRATOR_TAG=%s ADMIN_TAG=%s LOADGEN_TAG=%s GAMEHOST_BLUE_TAG=%s GAMEHOST_GREEN_TAG=%s
+""" % ((TAG, TAG, PROBE_API, PROBE_WORKER) + (TAG,) * 6)
 GAVE_UP = ["Pending migrations: 1 [%s]" % MIGRATION] + [
     "The migration gave way to a session that holds what it must lock (attempt %d of 60): 55P03 canceling statement due to lock timeout" % n
     for n in (1, 2)] + ["Unhandled exception. System.InvalidOperationException: The migration gave way 60 times to sessions that hold what it must lock"]
