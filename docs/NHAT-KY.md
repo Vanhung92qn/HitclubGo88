@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Bot Phỏm (gid 8) mức Mốc — XONG, CHƯA deploy (main có Rồng Hổ chờ chủ dự án)
+
+- **Việc**: bot Phỏm, game cuối của danh sách. Thiết kế + bảng hành vi: `THIET-KE-BOT-GAME-BAI.md` §5.5.
+- **Tệp chính**: `Games.Phom/Brains.cs` (`SeatMemory` + `IsLayingTurn` theo đúng điều kiện của luật, `ISeatBrain`,
+  `BaselineBrain` = khuôn `Round.TimeoutMove` + ăn khi được, `NoviceBrain`); host — `Games/Phom/PhomBotPlayer.cs` (đọc
+  202/200/203/5/850–856/1), `PhomBotGame.cs`, đăng ký ở `CardTableHosting`.
+- 🔴 **Cạm bẫy**: (1) người đi đầu cầm 10 lá, lượt đầu là ĐÁNH, không bốc. (2) Lá của mình bị ăn thì số lá trên chiếu giảm ⇒ lượt hạ
+  lùi một lượt. (3) Đánh bài là `{cs: code}` MỘT số, không phải mảng. (4) Ù khan báo được cả khi chưa tới lượt, trước nước đầu.
+- **Kiểm**: `Games.Phom` `BotBrainTests` 5 (sàn đấu: bàn 4 Mốc thắng 221/300, +5.983 xu/ván; bàn 2 thắng 250/300, +2.290),
+  `PhomBotPlayerTests` 4, `CardBotTableTests` bàn Phỏm thật (mọi bot đánh lá của mình, ván quyết toán, tổng xu bảo toàn, bot rời;
+  5 lần xanh), `CardBotSightTests` quét cả bot Phỏm; toàn bộ 42 test bot xanh trên nền main mới.
+- **Chưa deploy, có chủ ý**: `main` = `a98b047` (làn Rồng Hổ gộp sau `13adff8`) + `57b240a`. Làn Rồng Hổ ghi deploy của họ "bị
+  auto mode chặn ⇒ chủ dự án chạy (hoặc cho phép)"; deploy `main` lúc này sẽ đưa Rồng Hổ lên prod qua chốt đó. Khi chủ dự án deploy
+  `main`, bot Phỏm lên cùng; sau đó bật (`game_id = 8`) và kiểm sống bằng buồng lái + `verify.sh 8`.
+
 ## 2026-10-28 — Rồng Hổ bước 8: CI trên VPS, phát hành client, triển khai
 
 - **CI VPS** (`tools/vps.sh test`) ba lượt. Lượt 1 (`ac60886`): 11 bài Python đỏ.
