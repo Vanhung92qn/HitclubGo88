@@ -1,0 +1,273 @@
+# Thiết kế: Bot game bài — bot ví chơi như cao thủ + bảng điều khiển bot trong admin
+
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **đề xuất, CHỜ chủ dự án duyệt §10**; chưa có dòng mã nào.
+
+## Mục lục
+
+1. Yêu cầu
+2. Hiện trạng (kiểm 2026-10-28)
+3. Nguyên tắc
+4. Kiến trúc
+5. Não "cao thủ" từng game
+6. Đo "cao thủ": sàn đấu
+7. Admin
+8. An toàn và chốt kiểm
+9. Kế hoạch từng bước
+10. Câu hỏi cho chủ dự án
+
+## 1. Yêu cầu
+
+Chủ dự án, 2026-10-28:
+- "phần bot này rất quan trọng cần bot chơi thật thông minh như một cao thủ thực thụ";
+- "điều chỉnh bot trong admin có thể cho bot nghĩ, tăng giảm số lượng bot v,v,v, bật chế độ bot siêu bài bot hay test siêu bài
+  tốt, hoặc để ngẫu nhiên cả test cả bot cả user".
+
+Quyết định cũ còn hiệu lực:
+- 11/10: một mức khó, bot chơi hết sức, không bao giờ hơn người về thông tin; được có bàn toàn bot làm mồi
+  (`docs/soat/p5/findings.md:1002`).
+- 16/10: bot ví (kind 2) có não, cược tiền thật qua đường tiền của game như người chơi. Đây là chỗ duy nhất dùng bot ví
+  (`THIET-KE-BOT-CHUNG.md` §3.4).
+- 28/10: bias chia bài theo nhãn + set bài một ván đã chạy (`THIET-KE-CAN-THIEP-GAME-BAI.md`).
+
+Phạm vi: Tiến Lên (gid 1), Sâm (2), Mậu Binh (4), Liêng (5), Phỏm (8). Ngoài phạm vi: chat bot trong bàn bài (§10 câu 8), Ba Cây
+(đã dừng, không có client).
+
+## 2. Hiện trạng (kiểm 2026-10-28)
+
+| Thứ | Hiện trạng | Bằng chứng |
+|---|---|---|
+| Bot ngồi bàn bài | **Chưa có.** Backend chỉ có bot của Tài Xỉu và Sicbo | grep `BotBrain\|IBotBrain\|CardBot\|BotSeat\|BotDirector` trong `backend/src`: chỉ ra `TaiXiuBotDirector`, `SicboBotDirector`, `BotSeats` (dải tiền ghế ảo) |
+| Kho bot trên production | **0 tài khoản kind 2.** DB dựng lại 25/10, chỉ còn 4 kind 1 + 15.002 tên kind 3 | đếm `identity.player` theo `kind` trên prod |
+| Tạo bot | Có sẵn `create-bots <total> <starting-balance>`: tài khoản + ví + vốn phát từ `coin_issuance` + phiên đăng nhập, tên giống người | `Platform.Worker/CreateBotsCommand.cs`; `VAN-HANH.md` mục "Tạo bot Tài Xỉu" |
+| Giữ đăng nhập bot | `BotLoginKeeper` trên worker, 30 phút một lần | `Platform.Infrastructure/Identity/BotLoginKeeper.cs` |
+| Bias chia bài + set bài | Đang chạy (V093). Bot (kind 2) tự mang hạng BOT | `Tables/DealLevers.cs` (`RankOf`) |
+| Cửa cho bot ngồi bàn | Mối nối 3: socket gắn ghế bằng `ITableRooms.JoinAsync(Session, RoomId, ISeatWatch)`, gửi lệnh bằng `ITableRooms.Command`; mọi khung của ghế đi qua `ISeatWatch.Tell`. Một `ISeatWatch` không phải socket đã có trong test | `Tables/Abstractions/RoomGateway.cs:78, 272-340`; `tests/Platform.GameHost.Tests/Tables/RecordingWatch.cs:29` |
+| Ghép bàn | Vào một bể thì được đưa tới bàn đang chờ đông nhất trước ⇒ bot vào bể của bàn có người đang chờ thường rơi đúng vào bàn đó | `Tables/TableDirectory.cs:141-175` |
+| Đọc khung như client | Bộ sinh tải có mô hình ghế Tiến Lên dựng từ khung (chơi hợp lệ, không thông minh) | `Platform.LoadGen/TienLenLoad.cs:725` (`SeatModel`) |
+
+### 2.1 `_ke-thua` — có gì, dùng được gì
+
+Nguồn gốc: luật + test của lần xây lại trước (namespace `CardGame.Server`), không phải mã của nhà vận hành cũ.
+
+| Tệp | Là gì | Đánh giá | Dùng lại |
+|---|---|---|---|
+| `CardGame-rules/TienLen/TienLenBotBrain.cs`, `TienLenBrainOptions.cs` | Bot Tiến Lên viết tay. 3 năng lực sống sót sau đo: chọn nước để lại ít lượt nhất, dẫn bài rác, chặn người còn 1 lá khi ván còn 2 người. Các ý bị loại đều ghi số đo | Tốt nhất trong `_ke-thua`: hơn mốc +953..+1.157 chip/ván. Chính tác giả kết luận viết tay "đã cạn", muốn mạnh hơn phải lấy mẫu bài đối thủ rồi mô phỏng | Viết lại LOGIC trên `Games.TienLen` (luật và namespace cũ khác) làm não mốc + chính sách mô phỏng cho não cao thủ |
+| `CardGame-tests/TienLenArena.cs`, `TienLenAbilityTests.cs` | Sàn đấu bot với bot qua engine thật: xoay ghế, quyết toán thật, bot ngẫu nhiên làm sàn tham chiếu, mỗi năng lực phải tự chứng minh bằng số | Phương pháp đáng giữ: không xoay ghế thì hai bản sao y hệt ra 53,3 / 46,7 (vị trí đáng ~3 điểm thắng) | Dựng lại cho cả 5 game trên luật mới (§6) |
+| `CardGame-rules/Lieng/LiengBotBrain.cs` | Chấm bài 0–100 rồi so tỉ lệ nồi, cộng ±12 ngẫu nhiên | Cố ý không chơi giỏi ("Bot giỏi hơn người thật là một kiểu gian lận khác", `:20-22`), ngược yêu cầu hôm nay | Chỉ làm đối thủ yếu trong sàn đấu |
+| `CardGame-rules/MauBinh/Rules/MauBinhTuXep.cs` | Duyệt hết 72.072 cách chia 5-5-3, chọn mạnh nhất theo thứ tự chi 1 → chi 2 → chi 3 | Hợp lệ nhưng mục tiêu sai với cao thủ: dồn bài vào chi 1, không tính kỳ vọng thắng từng chi | Giữ ý duyệt hết; đổi mục tiêu sang kỳ vọng tiền (§5.3) |
+| `CardGame-tests/BotTests.cs` | Chốt "góc nhìn bot không chứa bài của ai" bằng danh sách cho phép có lý do; thời gian nghĩ phải tản ra, nghiêng về nhanh | Ý tốt | Ý cho chốt kiểm (§8) và thời gian nghĩ (§4.5) |
+| `CardGame-rules/BaCay/BaCayBotBrain.cs` | Lật bài | Ba Cây đã dừng | Không |
+| — | **Không có**: Sâm, Phỏm; khung điều phối bot, ví bot, chỗ ngồi (`IBotBrain`, `BotPolicy`, `BotView` không nằm trong `_ke-thua` — `docs/soat/p6/recon-tlmn-sources.md:28`) | | Làm mới |
+
+Số đo và kết luận của sàn đấu cũ: `docs/lich-su/BACKUPMEMORY/memory/tlmn-bot-arena.md` (dòng 26, 40, 65-69).
+
+## 3. Nguyên tắc
+
+1. **Bot là người chơi kind 2 không có socket.** Ngồi, sẵn sàng, mua chip, đánh, rời đều đi qua ĐÚNG các cửa của mối nối 3 mà
+   socket dùng (`JoinAsync`, `BookAsync`, `Command`, `LeaveAsync`). Không sửa 3 tệp mối nối đóng băng.
+2. **Không có đường tiền mới.** Tiền bot đi đúng đường của người chơi: giữ tiền lúc chia, quyết toán, phế, mua chip và trả chip
+   Liêng. Sổ cái mỗi ván vẫn tổng bằng 0 như hôm nay (`verify.sh`).
+3. **Bot chỉ thấy đúng thứ ghế đó thấy, bằng cấu tạo.** Thứ duy nhất bot nhận là các khung bàn gửi cho ghế của nó qua
+   `ISeatWatch` của nó — cùng byte client nhận. Nó không giữ tham chiếu nào tới ván, bộ bài hay ghế khác (CLAUDE.md luật 17).
+4. **Lợi thế của bot có hai nguồn, đều có công tắc:** chơi giỏi (não cao thủ), và bias chia bài khi admin chọn "BOT trước" (§7.2).
+   Không có chế độ bot nhìn bài.
+5. **Não bot là hàm thuần** trong dự án luật của game: không I/O, không đồng hồ, ngẫu nhiên tiêm vào. Nhờ vậy chạy được hàng chục
+   nghìn ván ngoài tuyến.
+6. **Hỏng thì đóng.** Đọc cài đặt lỗi ⇒ không bot mới nào vào bàn; bot đang ngồi chơi nốt ván rồi rời. Não lỗi hoặc chậm ⇒ đồng hồ
+   lượt của bàn đánh hộ như với người vắng (`MachineMoveFor`), bàn không bao giờ kẹt; ghế không tự đánh lượt nào bị khung bàn mời ra.
+
+## 4. Kiến trúc
+
+### 4.1 Các phần
+
+```
+CardBotDirector  (mỗi host bàn bài)  đọc cài đặt mỗi 2 s, nhìn các bàn của host, quyết bot nào vào hay rời bàn nào
+  └─ BotSeat     (một bot đang ngồi)  ISeatWatch riêng + gửi lệnh qua ITableRooms
+       ├─ SeatReader<game>             khung dây (JSON) → góc nhìn của ghế, như client (mẫu: SeatModel của LoadGen)
+       └─ Brain<game>  (dự án luật)    góc nhìn + nguồn ngẫu nhiên + ngân sách → nước đi
+CardBotSettings  (game.card_bot_settings) ← trang admin "Bot game bài"
+```
+
+`SinceLastPing` của watch bot luôn gần 0 khi bot còn chạy, nên bàn không coi bot là ghế im.
+
+### 4.2 Vòng đời một bot
+
+1. **Vào bàn.** Director thấy một bàn có người (không phải bot của nó) đang chờ, còn ghế, game bật bot, mức cược trong dải. Sau
+   2–8 s ngẫu nhiên, nó chọn một bot rảnh đủ tiền ngồi (tiền tối thiểu của bàn; Liêng: đủ mua chip) rồi `JoinAsync` vào bể của bàn
+   đó. Liêng: `BookAsync` đúng id bàn rồi `JoinAsync`.
+2. **Sẵn sàng.** Game chủ bàn bắt đầu (Tiến Lên, Sâm, Phỏm): bot khách bấm sẵn sàng sau 0,5–2 s; bot làm chủ bàn bắt đầu khi đủ
+   người sẵn sàng. Game sẵn sàng rồi đếm ngược (Mậu Binh, Liêng): bot sẵn sàng khi được mời (204). Liêng: mua chip (699) trong
+   [mMBI; MMBI].
+3. **Trong ván.** Mỗi khung → reader cập nhật góc nhìn → đến lượt thì não chạy trên luồng nền (giới hạn số bot nghĩ cùng lúc) →
+   chờ đủ thời gian nghĩ → `Command`. Lệnh bị từ chối (cmd 1) là lỗi, ghi log Error; đồng hồ của bàn đánh hộ lượt đó.
+4. **Rời bàn.** Sau số ván ngẫu nhiên trong dải; hoặc tiền dưới mức; hoặc bàn hết người thật (trừ bàn mồi); hoặc admin tắt.
+   `LeaveAsync`; bị từ chối giữa ván thì rời sau ván.
+5. **Host dừng hoặc khởi động lại.** Bot là người chơi như mọi người: khung bàn đã lo ván và ghế; director mới bắt đầu sạch.
+
+### 4.3 Bàn toàn bot (mồi) — tuỳ chọn
+
+Director cho một bot vào bể chưa có ai (khung mở bàn mới), rồi cho bot khác vào cùng bàn. Mặc định 0 bàn. Ván ở bàn mồi là ván thật
+trong sổ (bot đấu bot, phế về nhà), tốn ghi DB như ván thật.
+
+### 4.4 Tiền và kho bot
+
+- **Kho:** `create-bots N vốn` (đã có). Đề xuất 300 bot — đủ cho 5 game, bàn 4–9 ghế.
+- **Vốn:** lệnh hiện cho mọi bot cùng một số; một bàn có 3 người cùng 200.000.000 là lộ. Đề xuất thêm tham số rải vốn (log-normal
+  20 tr–500 tr, theo id). Vẫn là một bút toán phát xu mỗi bot, qua đúng đường cũ (§10 câu 5).
+- **Bù ví:** chưa làm ở bước đầu. Bot hết tiền thì không ngồi; cần thì nạp hay thu bằng đường điều chỉnh sẵn có.
+- **Báo cáo:** lãi/lỗ bot theo game theo ngày, đọc từ `game.card_round_seat` của kind 2. Doanh thu thật vẫn chỉ tính phế của kind 1
+  không phải tài khoản thử (`THIET-KE-BOT-CHUNG.md` §1.3).
+
+### 4.5 Thời gian nghĩ
+
+- Không bao giờ 0 ms; tản ra, nghiêng về nhanh (bình phương một số ngẫu nhiên đều, như `_ke-thua`).
+- Mặc định: nước bắt buộc hay hiển nhiên 0,6–1,5 s; nước khó 1,5–5 s; Mậu Binh xếp bài 15–45 s. Luôn xong trước khi hết thanh lượt
+  ít nhất 2 s.
+- Admin chỉnh dải theo game.
+- **Thời gian nghĩ khác độ sâu suy nghĩ.** Độ sâu là ngân sách tính toán, tức sức chơi (§5). Việc tính chạy song song trong lúc
+  chờ, không cộng thêm thời gian.
+
+## 5. Não "cao thủ" từng game
+
+### 5.0 Cách chung
+
+- **Lấy mẫu thế giới (PIMC).** Bài úp nên bot không biết bài đối thủ. Nó rút S cách chia các lá chưa thấy cho đối thủ sao cho khớp
+  mọi điều đã công khai: số lá mỗi người, lá đã đánh/ăn/hạ, ai bỏ lượt trước bộ nào (làm trọng số mềm).
+- **Chấm từng nước.** Với mỗi nước ứng viên (lọc còn K nước hợp lý), cho cả bàn đánh tiếp tới hết ván bằng não mốc. Chấm bằng hàm
+  quyết toán THẬT của game, kể cả phạt thối, cóng, đền. Bot chọn nước có kỳ vọng tiền cao nhất. Đây đúng là hướng `_ke-thua` kết
+  luận phải đi tiếp.
+- **Ngân sách:** tính bằng số mẫu × số nước, không theo đồng hồ, để não vẫn là hàm thuần. Cỡ 100–300 ms CPU mỗi quyết định.
+- **Ba não mỗi game:** ngẫu nhiên-hợp lệ (sàn tham chiếu), mốc (viết tay), cao thủ (mô phỏng/kỳ vọng). Ô "Sức chơi" trong admin
+  chọn một (§10 câu 3).
+
+### 5.1 Tiến Lên (gid 1)
+
+- **Mốc:** logic `_ke-thua`: ít lượt nhất, dẫn bài rác, chặn người còn 1 lá khi còn 2 người, giữ heo và hàng để chặt.
+- **Cao thủ:** mốc + lấy mẫu thế giới, đếm bài, suy luận từ bỏ lượt. Tính cả tiền thối heo/hàng, cóng, chặt chồng.
+
+### 5.2 Sâm Lốc (gid 2)
+
+- Như Tiến Lên.
+- **Báo Sâm?** Ước xác suất đánh hết mà không ai chặn, mô phỏng đối thủ cố chặn. Báo khi kỳ vọng dương, tính bằng tiền ăn Sâm và
+  tiền đền khi bị bắt theo luật đã chốt.
+- **Có người báo Sâm** ⇒ ưu tiên chặn. Luật giữ cửa (báo 1) đi theo luật bàn.
+
+### 5.3 Mậu Binh (gid 4)
+
+- Duyệt mọi cách xếp hợp lệ (≤ 72.072) và lọc nhanh. Rồi chấm kỳ vọng tiền trước S tay đối thủ rút ngẫu nhiên (mỗi tay xếp bằng bộ
+  xếp mốc), bằng quyết toán thật: thưởng chi, sập hầm, sập làng, binh lủng, tới trắng.
+- Có tới trắng thì báo binh (605).
+- Đây là game bot giỏi hơn người dễ thấy nhất: người hay dồn bài mạnh vào chi 1.
+
+### 5.4 Liêng (gid 5)
+
+- **Sức bài:** chính xác, có sẵn ở luật. Từ đó tính xác suất thắng trước N tay ngẫu nhiên.
+- **Thu hẹp bài đối thủ** theo hành động của từng người (tố, theo, xem; lá đã lật 709), tỉ lệ nồi, chip còn lại, nồi phụ.
+- **Cược:** tố lấy giá trị theo sức bài; tố lừa với tần suất có tính toán; úp bài rác trước cú tố lớn.
+- **Đọc đối thủ:** nhớ thói quen từng người trong phiên (hung hăng, hay úp), chỉ từ hành động công khai.
+- Mua chip theo dải admin.
+
+### 5.5 Phỏm (gid 8)
+
+- **Mốc:**
+  - giữ phỏm, và cạ có khả năng thành cao nhất theo lá chưa thấy;
+  - đánh lá an toàn: không nuôi người sau, suy từ lá họ ăn, không ăn, hay đánh;
+  - ăn khi lợi lớn hơn rủi ro (cây chốt);
+  - hạ và gửi sao cho ít điểm nhất; ù khi được.
+- **Cao thủ:** lấy mẫu thế giới cho quyết định ăn hay bốc, và đánh lá nào.
+
+## 6. Đo "cao thủ": sàn đấu
+
+- **Chạy như bàn thật.** Mỗi game một sàn đấu ngoài tuyến chạy CHÍNH `ITableRound` của game (`Begin`, `Handle`, `Elapsed` — một giá
+  trị bất biến, không I/O). Khung đi qua CHÍNH `SeatReader`, nên não được nuôi đúng như trên bàn thật. Bài học `_ke-thua`: thước đo
+  nuôi não ít hơn bàn thật thì phán quyết sai mà vẫn tự tin.
+- **Giảm nhiễu:** xoay ghế, và đánh lại cùng bộ chia với ghế hoán vị. Quyết toán thật, đã trừ phế.
+- **Thước đo phải tự được đo:**
+  - mốc thắng ngẫu nhiên cách biệt;
+  - cao thủ thắng mốc có ý nghĩa thống kê ở mọi cỡ bàn;
+  - 0 nước sai luật;
+  - p99 thời gian quyết định dưới ngân sách.
+- **Cuối cùng:** anh chơi thật với bot (tắt bias) và xem số ván, lãi lỗ.
+
+## 7. Admin
+
+### 7.1 Trang mới "Bot game bài" (menu Quản lý)
+
+Theo từng game:
+
+| Nút | Mặc định đề xuất |
+|---|---|
+| Bật bot | tắt (bật từng game khi game đó xong) |
+| Số bot tối đa ở một bàn có người | lấp đủ bàn (Tiến Lên 4 ghế: 3 bot; Liêng tới 9 ghế) |
+| Bot vào bàn sau (giây) | 2–8 |
+| Mức cược bot được ngồi | mọi mức |
+| Số ván ngồi rồi rời | 5–30 |
+| Thời gian nghĩ (giây), riêng Mậu Binh xếp bài | theo §4.5 |
+| Sức chơi | Cao thủ |
+| Bàn toàn bot (mồi) | 0 |
+| Liêng: mua chip (số mức cược) | 20–60 |
+
+- **Phần xem:**
+  - bot đang ngồi (bàn, ghế, tiền, số ván);
+  - kho bot (số tài khoản, tổng xu, bao nhiêu bot đủ tiền ngồi ở từng mức);
+  - lãi/lỗ bot hôm nay theo game.
+- **Nút "Gọi bot rời hết":** bot rời sau ván đang chơi.
+- **Audit:** mỗi lần đổi ghi audit, như trang "Can thiệp game bài".
+- **Lưu:** `game.card_bot_settings`, một dòng mỗi game, mỗi cột có CHECK trần trên (như V019, V093). Host đọc lại mỗi 2 s.
+
+### 7.2 "Can thiệp game bài": chọn ai được bài đẹp
+
+- Hôm nay thứ tự cố định TEST > BOT > VIP > USER.
+- Thêm ô chọn cho mỗi game:
+  - **TEST trước** (như nay);
+  - **BOT trước** (BOT > TEST > VIP > USER);
+  - **Tuỳ chỉnh** (hạng 0–3 cho từng nhãn).
+- "Ngẫu nhiên cả test cả bot cả user" = đưa % về 0 (đã có).
+- Lưu một cột thứ tự nhãn trong `game.card_deal_bias`; `DealLevers.RankOf` đọc theo game. Thay đổi nhỏ, chung migration với §7.1.
+
+## 8. An toàn và chốt kiểm
+
+Không có đường tiền mới, nên các chốt kiểm tiền đang có bao luôn bot: giữ tiền, quyết toán, R1–R4 ví bàn, `verify.sh`.
+
+Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
+
+1. **Kiến trúc.** Mã bot ở GameHost (director, seat, reader) không nhắc tới `ITableRound`, `RoundState`, `RoundTranscript` hay bộ chia;
+   não chỉ nhận góc nhìn reader dựng. Đột biến: cho reader đọc một trường của ván ⇒ đỏ.
+2. **Đúng người nhận.** Khung gửi tới binding khác ⇒ bot bỏ, đếm, log Error (như kiểm người nhận của socket).
+3. **Thời gian nghĩ.** Luôn > 0, luôn xong trước thanh lượt ít nhất 2 s, có tản ra. Đột biến: trả 0 ⇒ đỏ.
+4. **Sàn đấu.** Mốc thắng ngẫu nhiên cách biệt. Đột biến: thay não mốc bằng ngẫu nhiên ⇒ đỏ.
+5. **Hỏng thì đóng.** Đọc cài đặt lỗi ⇒ 0 bot mới vào bàn. Đột biến: mở ⇒ đỏ.
+
+**Kiểm sống mỗi game:**
+- anh (hoặc tài khoản thử) ngồi một bàn, bot vào trong vài giây;
+- chơi ≥ 10 ván, `verify.sh` sạch;
+- 0 lệnh bot bị từ chối;
+- bot rời khi anh rời.
+
+## 9. Kế hoạch từng bước
+
+| # | Bước | Kiểm |
+|---|---|---|
+| 1 | Kho bot (`create-bots`, rải vốn) + V094 (cài đặt bot, thứ tự nhãn) + `CardBotDirector` + `BotSeat` + reader và não mốc **Tiến Lên** + admin tối thiểu (bật, số bot, thời gian nghĩ) | prod: anh ngồi bàn Tiến Lên ⇒ bot vào, ≥ 10 ván, `verify.sh` sạch, 0 lệnh bị từ chối; chốt kiểm 1, 2, 3, 5 đột biến đỏ |
+| 2 | Sàn đấu Tiến Lên (`ITableRound` thật + reader) + não cao thủ Tiến Lên | sàn đấu: cao thủ hơn mốc có ý nghĩa ở bàn 2 và 4 ghế; p99 dưới ngân sách; chốt kiểm 4 đỏ khi đột biến; deploy, anh chơi thử |
+| 3 | Sâm | như bước 2, thêm Báo Sâm |
+| 4 | Mậu Binh | như bước 2 |
+| 5 | Liêng | như bước 2, thêm mua chip và nồi phụ |
+| 6 | Phỏm | như bước 2 |
+| 7 | Admin đầy đủ: bot đang ngồi, lãi/lỗ, bàn mồi, "BOT trước" | gọi endpoint thật; đổi cài đặt có hiệu lực ≤ 2 s |
+
+- Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
+- Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
+
+## 10. Câu hỏi cho chủ dự án
+
+1. **Bot vào bàn khi nào?** Đề xuất: khi có người không phải bot đang chờ ở bàn còn ghế. Bàn toàn bot (mồi) mặc định tắt, bật
+   trong admin.
+2. **Mặc định lấp đầy bàn hay chừa một ghế?** Đề xuất: lấp đầy; chỉnh trong admin.
+3. **Sức chơi:** chỉ cao thủ (như quyết định 11/10), hay thêm 2 mức thấp (Mốc, Mới tập) để anh so sánh? Đề xuất: thêm, mặc định
+   Cao thủ.
+4. **Thứ tự game:** Tiến Lên → Sâm → Mậu Binh → Liêng → Phỏm?
+5. **Kho bot:** 300 bot, vốn rải 20 tr–500 tr (cần thêm tham số rải vốn cho `create-bots`)?
+6. **Ai được bài đẹp:** thêm "BOT trước" và "Tuỳ chỉnh" như §7.2? VIP giữ hạng riêng (như nay) hay gộp vào USER?
+7. **Trần lỗ bot mỗi ngày:** đề xuất không (sandbox); trang admin có lãi/lỗ để theo dõi.
+8. **Chat và biểu cảm của bot trong bàn bài:** đề xuất làm sau, khi bot đã chơi ổn.

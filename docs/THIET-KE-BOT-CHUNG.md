@@ -353,6 +353,8 @@ Tới bước 4, bot mặt (5% số tên, cá mập ×100) vẫn chạy như hô
 
 - Bot ví có "não" (`BotBrain`), cược tiền thật qua writer của game, như người chơi — nơi DUY NHẤT dùng bot ví (chủ dự án 16/10).
 - Dùng kho §2.4. Nhóm, lượt, bù ví thiết kế khi làm (lõi nhóm server-17 đã cất). Hũ: A/B ở §3.3.
+- Thiết kế chi tiết (đề xuất 2026-10-28): `docs/THIET-KE-BOT-GAME-BAI.md`. Kho §2.4 không còn trên production sau lần dựng lại DB
+  25/10 (0 tài khoản kind 2, kiểm 28/10).
 
 ## 4. Số liệu từng game
 

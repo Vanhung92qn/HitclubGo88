@@ -47,6 +47,7 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `HOP-DONG-MAU-BINH.md` · `THIET-KE-MAU-BINH.md` | Mậu Binh (gid 4): hợp đồng dây + thiết kế (luật đã chốt, yêu cầu gói khung `p6-framework`) — đã gộp `main` 2026-10-28, chưa LIVE |
 | `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L7) + thiết kế (luật đã chốt, cắm khung trên tag `p6-framework-2`, migration V060 — game đóng sẵn); đã gộp `main` 2026-10-28; còn probe với server thật |
 | `THIET-KE-BOT-CHUNG.md` | **Nguồn sự thật về bot** (v3: bot ví chỉ game bài; Tài Xỉu/ghế toàn ảo) |
+| `THIET-KE-BOT-GAME-BAI.md` | **Bot game bài** — bot ví ngồi bàn qua mối nối 3 như socket, não "cao thủ" (lấy mẫu thế giới + sàn đấu đo), trang admin "Bot game bài", chọn "ai được bài đẹp". **Đề xuất, chờ chủ dự án duyệt §10** (2026-10-28) |
 | `THIET-KE-HU.md` | Khung hũ chung (Mô hình A — hũ ảo, admin set nổ) |
 | `THIET-KE-ADMIN-CAN-THIEP.md` | **Móng can thiệp admin** (set-cầu/auto/nổ hũ/bonus dùng chung mọi game) — đọc trước khi thêm lever cho game mới |
 | `THIET-KE-CAN-THIEP-GAME-BAI.md` | **Can thiệp game bài** — bias chia bài theo nhãn TEST > BOT > VIP > USER + set bài một ván (chọn trong K bộ chia ứng viên), trang admin "Can thiệp game bài". **Đã làm** 2026-10-28 (V093; chỗ khác thiết kế: §12) |
