@@ -44,7 +44,8 @@ public sealed partial class LedgerCompactor(
     /// <summary>The session advisory lock of a run ("COMPACT1").</summary>
     public const long LockKey = 0x434F_4D50_4143_5431;
 
-    /// <summary>The kinds of round, in the order a run compacts them: Tài Xỉu, Sicbo, card games, Bầu Cua (V022), Xóc Đĩa (V024).</summary>
+    /// <summary>The kinds of round, in the order a run compacts them: Tài Xỉu, Sicbo, card games, Bầu Cua (V022), Xóc Đĩa (V024),
+    /// Rồng Hổ (V101).</summary>
     private static readonly (short Kind, string Game)[] Kinds =
     [
         (LedgerReferenceKind.GameRound, "taixiu"),
@@ -52,6 +53,7 @@ public sealed partial class LedgerCompactor(
         (LedgerReferenceKind.TableRound, "cards"),
         (LedgerReferenceKind.BauCuaRound, "baucua"),
         (LedgerReferenceKind.XocDiaRound, "xocdia"),
+        (LedgerReferenceKind.RongHoRound, "rongho"),
     ];
 
     /// <summary>Candidates a batch is cut from, in the order they ended.</summary>

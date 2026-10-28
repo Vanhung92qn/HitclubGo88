@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Rồng Hổ bước 3: migration V100 + V101 (bảng ván, ký quỹ 25, tham chiếu 12, nén P7b)
+
+- **Việc:** `V100_rongho.sql` (khuôn V021 ở hình dạng cuối kiểu V046): `game.rongho_round` (lá Rồng/Hổ là mã lá 0..51, 5 viên ngọc
+  1..5, lưu lúc MỞ; trigger: chỉ 4 bước chuyển, số ván + lịch bất biến, **bài và viên ngọc chỉ đổi ở bước khoá 1→2** — chỗ set kết quả /
+  auto-lose / nổ hũ của giai đoạn 2 đặt bài), `rongho_round_player` / `_round_gate` (gate 1..7) / `rongho_bet`, các trigger "chỉ ghi khi
+  ván mở" như V021; `account_kind (25, 'rong_ho_round_escrow')`; lease 507; công tắc 507 **ĐÓNG**; quyền `platform_app` theo cột.
+  `V101_rongho_compaction.sql`: sinh bằng script từ bản MỚI NHẤT của 5 hàm (V050: `round_positions`, `compactable_rounds`,
+  `overdue_rounds`; V024: `compact_rounds`, `sweep_orphan_escrows`) + nhánh Rồng Hổ — `diff` với bản gốc chỉ ra đúng các dòng thêm.
+  EF `20261028100000_RongHo`, `20261028101000_RongHoCompaction`. C#: `AccountKind.RongHoRoundEscrow = 25`,
+  `LedgerReferenceKind.RongHoRound = 12`, `LedgerCompactor.Kinds`, `GameSwitchStore.StatusSql`, bộ đối soát (thông báo game đóng, giao
+  dịch / ký quỹ mồ côi).
+- **Số V100/V101** (dải riêng của làn) và **25/12** — làn Baccarat (chưa gộp) đã đề xuất V095 và 24/11; ai gộp sau đánh lại.
+- **Test:** `RongHoSchemaTests` (11, PostgreSQL thật, vai trò runtime) + test ghim cập nhật (`LiveMigrationTests`, `GameStatusCoverageTests`,
+  `LedgerCompactionTests` 6 loại, `RoundReconciliationTests` 6 bảng ván — bài này **tự đỏ** khi có bảng ván mới, đúng như nó được viết).
+  Chạy: lớp ghim 24/24, `Compaction` + `Reconciliation` 151/151, lược đồ 11/11.
+- **Đột biến V100** (6/6 đỏ rồi khôi phục): bài cứng cả lúc khoá (5 đỏ: trigger chặn trước CHECK) · bài đổi được sau khoá · bỏ chỉ mục một ván
+  sống · gate 0 lọt · công tắc chèn MỞ · bỏ trigger cược-khi-mở.
+- **Còn (cùng hình dạng, để đúng bước):** lịch sử chơi ở sảnh (`Lobby/GameHistory.cs`, `HistoryRounds.cs`) — bước 4 cùng bộ lưu lịch sử;
+  `Backoffice/JackpotPopAdmin.cs` — giai đoạn 2 (hũ). `RongHoCompactionTests` cần bộ lưu ván — bước 4.
+
 ## 2026-10-28 — Rồng Hổ bước 2: khung dây `Platform.Protocol/RongHo` (`f6bff5d`)
 
 - **Việc:** `RongHoWire` (gid 507, plugin `DragonTigerPlugin`, 900/901/904/907/908/1969/310/369, 11 chip Q2) + `RongHoFrames` — mọi khung
