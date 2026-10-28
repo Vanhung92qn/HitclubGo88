@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lead gộp Poker (gid 6) — merge `d53ac65` (tip `f10403a`) + phần dùng chung F4 `6f27c97`; chưa push
+
+- **Việc**: làn Poker bàn giao B1–B8 (nhánh `game/poker`, dựng trên `main` `c81bc08`), cộng `f10403a` — Q10 chủ dự án chốt
+  "theo client": ghế tới lượt tố được mỗi khi client hiện "Tố" (bỏ `FullBet`, `ActedAt` → `HasActed`; quyết toán không đổi).
+  Gộp `--no-ff` không xung đột. Cổng của lead: `tools/protected_paths.py` chỉ báo ba tệp migration V110 của chính Poker (V110
+  chỉ đóng công tắc 6 + `card_game (6, 2)`); ba tệp đóng băng không đổi; `tools/test_service_tags.py` OK (Dockerfile có
+  `COPY Games.Poker`).
+- **Phần dùng chung (F4, lead làm)**: `CardDealAdmin.NamedHands[6] = ["four_of_a_kind", "straight_flush"]`, giữ khớp với
+  `PokerGame.NamedHands` bởi `SteerableGamesTests` (thêm `PokerGame`); nhãn "Tứ Quý" / "Thùng Phá Sảnh" ở `CardDeal.tsx` theo chữ
+  client (`AlonePokerFullScreenGameView.ts:2118`); tên "Poker" ở `Games.tsx`, `CardDeal.tsx`, `CardBots.tsx` (tập `PLAYING`
+  không có 6: Poker chưa có bot); theory tên lịch sử thêm `6 => "Poker"`. Đột biến: bỏ `NamedHands[6]` ⇒ bài trang admin đỏ.
+- **Kiểm trên bản gộp**: build cả solution 0 cảnh báo; luật Poker 61/61; kiến trúc 52/52; GameHost (lớp Poker kể cả PG,
+  `PokerFramesTests`, `SteerableGamesTests`, `TableStackTests`) 59/59; JS 6/6; Ledger (`LiveMigrationTests`,
+  `CardTableSchemaTests`, `GameSwitchTests`, chốt superuser, `AdminDefinerTests`, tên lịch sử) 71/71 — lần này trên bản gộp
+  `9bd255b`; `f10403a` không chạm tệp dùng chung nào ngoài docs/`CLAUDE.md`.
+- **Soát độc lập** (agent của lead, ở `9bd255b`, chỉ đọc + bài dò thuần đã xoá): đường tiền và lá úp **không lỗi cao / vừa**.
+  Ba bài dò xanh: heads-up với mù lớn đúng 2b; ba lần tất tay khác cỡ + một ghế úp đã góp (nồi phụ hoà chia theo thứ tự sau
+  nút); 60.000 ván ngẫu nhiên 2–9 ghế đối chiếu với một bản quyết toán tự tính (Σ ròng + phế = 0, gốc phế ≤ Σ chip − chip nhỏ
+  nhất, không ván kẹt). Lá úp: `750` riêng từng ghế, người xem chỉ nhận số ghế, `752` chỉ lật ghế còn trong ván ở showdown.
+  **Một điểm thấp, không tới được ở bàn thật**: trước flop, mức của bàn là trọn mù lớn kể cả khi BB đăng thiếu
+  (`Round.cs` ~420/564) — luật thuần thì SB đã phủ tất tay vẫn bị hỏi theo, hết giờ bị úp. Ở bàn thật ghế chỉ được chia với
+  ≥ 2b (`DealtFromStakes = 2`, cả số của bàn lẫn T2 dưới khoá) ⇒ BB không bao giờ thiếu. Chỉ cần sửa nếu ngưỡng hạ dưới 2.
+- **Cạm bẫy**: `PokerFramesTests` ở namespace gốc của `Platform.GameHost.Tests` — lọc `Platform.GameHost.Tests.Poker.*` bỏ sót
+  nó (đếm 46 thay vì 59). Worktree cách ly tự động của Agent bị từ chối (đường dẫn bị chuyển hướng) và để lại một worktree khoá
+  — đã gỡ; dùng worktree tạo tay `C:\review-poker` (đã xoá).
+
 ## 2026-10-29 — Bot game bài bước 3: Cao thủ Tiến Lên — XONG, kiểm sống; deploy `main` `14176bf` cả gói của lead
 
 - **Việc**: bước 3 của `THIET-KE-BOT-GAME-BAI.md` (§5.0, §5.1, §6). Mức "Cao thủ" ở Tiến Lên không còn là Mốc: `ExpertBrain` xét nước
