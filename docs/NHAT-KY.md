@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Rồng Hổ bước 8: CI trên VPS, phát hành client, triển khai
+
+- **CI VPS** (`tools/vps.sh test`) ba lượt. Lượt 1 (`ac60886`): 11 bài Python đỏ.
+  - `test_client_release`: danh mục phải là bản chép nguyên byte của fixture client ⇒ sửa
+    `Client/_TAI_LIEU/mock/tro_choi_san_co.json` thành 507 (client `c00cd275`) + ghim lại sha256.
+  - 10 bài `test_migrator_drill` đỏ **có sẵn từ trước** (không do làn): `rollout.sh:30` đòi `ADMIN_TAG` từ khi có dịch vụ admin,
+    `tags.sh` giả của test không có ⇒ mọi lượt diễn tập dừng ở dòng 30 và bị đọc thành "migrator nhường 60 lần". Thêm `ADMIN_TAG`
+    (`40885fe`); lượt 2 còn 2 bài cùng gốc: chương trình `--old-order` của `migrator-drill.sh` + test vẫn viết `api worker caddy`,
+    `rollout.sh` giờ `up … api worker admin caddy` ⇒ sửa cả kịch bản, test, hai dòng `VAN-HANH.md` (`0d7f43b`).
+  - Lượt 3: Python 756/759 (3 bỏ qua có chủ đích), backend 17 đỏ. **2 của làn** — `GameSwitchTests` đếm 12 công tắc (507 đóng),
+    `CardTableSchemaTests` có loại tài khoản 25 — đã sửa. **15 bài có sẵn trên `main`** (chạy lại trên `7e3ffed` sạch: đỏ y hệt):
+    hũ Bầu Cua 40 tr ⇄ 50 tr (V049, ghi ở mục bot game bài: chủ dự án xử riêng), `No_security_definer_function_is_owned_by_a_superuser`
+    (6), `PlayerDirectoryTests` khoá ngoại nhãn, `JackpotEndpointContractTests`, `SocketProtocolTests` quét phiên (chập chờn đã biết).
+- **Gộp `main`** hai lần (`aadcd44` ← `18bb337` bot Sâm + Mậu Binh; `f656b40` ← `13adff8` bot Liêng): xung đột chỉ ở thuật ngữ /
+  nhật ký, giữ cả hai. Sau gộp: build sạch; `Games.RongHo.Tests` 102, kiến trúc 47, `Ledger.Tests.RongHo` 27, công tắc 35, bàn bài
+  13, migration sống 11, đối soát Rồng Hổ 7, nén 20, lịch sử sảnh 25, host/khung/khán giả 37, gateway đầu–cuối Rồng Hổ 7 — 0 đỏ.
+- **Client**: build `4917ada3` (cây sạch, 2 lỗi atlas cc30 đã biết) ⇒ phát hành `6a2cf47a1e1fbb38`
+  (`--without-staging --by owner`, dòng owner's word trong `/srv/client/without-staging.log`; `current 6bb84afd… → 6a2cf47a…`,
+  13 object mới).
+- **Triển khai**: `deploy --without-staging --without-ci` theo nếp lab chủ dự án chốt hôm nay cho từng làn (mục bot game bài),
+  dựa vào cổng của deploy (migrator, game-probe, `/health/version`). Công tắc 507 để ĐÓNG — chủ dự án mở.
+
 ## 2026-10-28 — Rồng Hổ bước 7: vá client #12 + danh mục 507; gộp `main`
 
 - **Client** (`C:\SourceCode\Client`, `main` = `4917ada3`): `RongHoNetworkHandler.ts:49-51` — socket Rồng Hổ mở URL Dual của get-bid (cắt
