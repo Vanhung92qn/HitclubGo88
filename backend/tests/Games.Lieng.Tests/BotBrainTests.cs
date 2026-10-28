@@ -66,6 +66,73 @@ public sealed class BotBrainTests(ITestOutputHelper output)
         Assert.Equal(Move.Call, brain.Decide(strong with { MaxBet = 3_000, Opponents = [opponent with { Bet = 3_000 }], Raises = 2 }, new SeededShuffleSource(7)));
     }
 
+    [Fact]
+    public void A_hands_strength_is_its_place_in_the_rules_own_order()
+    {
+        Assert.Equal(1.0, HandStrength.Of(H("A♠ A♣ A♦")), 3);
+        Assert.True(HandStrength.Of(H("2♠ 3♦ 5♣")) < 0.15);
+
+        // On pairs of hands drawn at random: the stronger by the rules is never the weaker by the table.
+        var random = new SeededShuffleSource(11);
+        var pairs = 0;
+        for (var i = 0; i < 3_000; i++)
+        {
+            var deal = Deal.Shuffle([0, 1], random);
+            var (a, b) = (deal.Hands[0].Hand, deal.Hands[1].Hand);
+            var byRules = Math.Sign(Hand.Compare(a, b));
+            var byTable = Math.Sign(HandStrength.Of(a).CompareTo(HandStrength.Of(b)));
+            Assert.True(byRules == byTable || byTable == 0, $"{a.Kind} {a.Height} vs {b.Kind} {b.Height}");
+            pairs++;
+        }
+
+        Assert.Equal(3_000, pairs);
+    }
+
+    [Fact]
+    public void A_seat_that_raised_is_read_as_holding_more_and_a_hand_wins_less_against_it()
+    {
+        var hand = H("Q♠ Q♣ 9♦");
+        var quiet = new Opponent(1, 50_000, 1_000, Folded: false, []);
+        var raised = quiet with { Bet = 4_000, Raises = 1 };
+        var twice = quiet with { Bet = 8_000, Raises = 2 };
+        double Chance(Opponent opponent, int seed) =>
+            LiengOdds.WinChance(hand, [opponent], 4_000, new SeededShuffleSource(seed), (seat, theirs) => ExpertBrain.Weight(seat, theirs, ante: 1_000));
+
+        var even = LiengOdds.WinChance(hand, [quiet], 4_000, new SeededShuffleSource(12));
+        Assert.Equal(even, Chance(quiet, 12), 2);
+        Assert.True(Chance(raised, 13) < even - 0.15, $"{Chance(raised, 13)} against a raise, {even} at random");
+        Assert.True(Chance(twice, 14) < Chance(raised, 13), "Two raises read no stronger than one.");
+    }
+
+    /// <summary>
+    /// The expert against the baseline, on the same deals with every seat rotated (§6): its money a round must be above 0 by
+    /// more than twice its standard error at two seats and at five.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public void The_expert_beats_the_baseline_beyond_chance_through_the_real_rules_and_settlement(int seats)
+    {
+        List<(string, ISeatBrain)> contestants = [("expert", new ExpertBrain())];
+        for (var i = 1; i < seats; i++)
+        {
+            contestants.Add(($"baseline{i}", new BaselineBrain()));
+        }
+
+        var expertNets = new List<long>();
+        var standings = BrainArena.Run(contestants, rounds: 600, seed: 20261029, duplicate: true, netsOf: nets => expertNets.Add(nets[0]));
+        var mean = expertNets.Average();
+        var error = Math.Sqrt(expertNets.Sum(net => (net - mean) * (net - mean)) / (expertNets.Count - 1) / expertNets.Count);
+        foreach (var standing in standings)
+        {
+            output.WriteLine($"{seats} seats · {standing.Name}: won {standing.Wins}/{standing.Rounds}, net {standing.Net / (double)standing.Rounds:N0} a round");
+        }
+
+        output.WriteLine($"expert: {mean:N0} ± {error:N0} a round");
+        Assert.True(mean > 2 * error, $"The expert's {mean:N0} a round is not beyond chance (± {error:N0}).");
+        Assert.True(standings.Skip(1).All(baseline => baseline.Net < standings[0].Net), "The expert does not take the most money.");
+    }
+
     [Theory]
     [InlineData(2)]
     [InlineData(5)]
@@ -100,46 +167,69 @@ internal static class BrainArena
     private const long Chips = 50 * Stake;
     private const int MostMovesInARound = 200;
 
-    public static ArenaStanding[] Run(IReadOnlyList<(string Name, ISeatBrain Brain)> contestants, int rounds, int seed)
+    /// <param name="duplicate">Each deal is played as many times as there are contestants, each time with every contestant one
+    /// seat further on and the same seat first to act — the same cards for all of them (docs/THIET-KE-BOT-GAME-BAI.md §6).</param>
+    /// <param name="netsOf">Told each round's net of every contestant, in their order.</param>
+    public static ArenaStanding[] Run(
+        IReadOnlyList<(string Name, ISeatBrain Brain)> contestants, int rounds, int seed, bool duplicate = false, Action<long[]>? netsOf = null)
     {
         var count = contestants.Count;
         var wins = new int[count];
         var net = new long[count];
         var random = new SeededShuffleSource(seed);
+        Deal? deal = null;
         for (var round = 0; round < rounds; round++)
         {
             int ContestantAt(int seat) => (((seat - round) % count) + count) % count;
-            var deal = Deal.Shuffle([.. Enumerable.Range(0, count)], random);
+            if (!duplicate || round % count == 0)
+            {
+                deal = Deal.Shuffle([.. Enumerable.Range(0, count)], random);
+            }
+
+            var first = duplicate ? round / count % count : round % count;
             var chips = Enumerable.Range(0, count).ToImmutableDictionary(seat => seat, _ => Chips);
-            var state = Round.OpenBetting(Round.Start(new RoundSetup(deal, chips, Stake, 0, round % count)).State).State;
+            var state = Round.OpenBetting(Round.Start(new RoundSetup(deal!, chips, Stake, 0, first)).State).State;
+
+            // A seat's own raises, as its reader counts them (its raise commands), and the moves of every seat that put the
+            // table's bet up — a raise or an all-in above it — as every other seat sees them.
             var raises = new int[count];
+            var betUps = new int[count];
             for (var moves = 0; !state.IsFinished; moves++)
             {
                 Assert.True(moves < MostMovesInARound, "A round that does not end.");
                 var seat = state.TurnSeat!.Value;
                 var (name, brain) = contestants[ContestantAt(seat)];
-                var move = brain.Decide(MemoryOf(state, seat, raises[seat]), random);
+                var move = brain.Decide(MemoryOf(state, seat, raises[seat], betUps), random);
                 var result = Round.Apply(state, seat, move);
                 Assert.True(result.Accepted, $"{name} made a move the rules refuse: {move} {result.Refusal}");
                 raises[seat] += move.Kind == MoveKind.Raise ? 1 : 0;
+                betUps[seat] += result.State.MaxBet > state.MaxBet ? 1 : 0;
                 state = result.State;
             }
 
+            var nets = new long[count];
             foreach (var seat in state.Outcome!.Seats)
             {
-                net[ContestantAt(seat.Seat)] += seat.Net;
+                nets[ContestantAt(seat.Seat)] += seat.Net;
             }
 
+            for (var contestant = 0; contestant < count; contestant++)
+            {
+                net[contestant] += nets[contestant];
+            }
+
+            netsOf?.Invoke(nets);
             wins[ContestantAt(state.Outcome.Winner)]++;
         }
 
         return [.. Enumerable.Range(0, count).Select(contestant => new ArenaStanding(contestants[contestant].Name, rounds, wins[contestant], net[contestant]))];
     }
 
-    public static SeatMemory MemoryOf(LiengRoundState state, int seat, int raises)
+    public static SeatMemory MemoryOf(LiengRoundState state, int seat, int raises, int[]? betUps = null)
     {
         var own = state.SeatOf(seat);
-        ImmutableArray<Opponent> opponents = [.. state.Seats.Where(other => other.Seat != seat).Select(other => new Opponent(other.Seat, other.Chips, other.Bet, other.Folded, other.Shown))];
+        ImmutableArray<Opponent> opponents = [.. state.Seats.Where(other => other.Seat != seat)
+            .Select(other => new Opponent(other.Seat, other.Chips, other.Bet, other.Folded, other.Shown, betUps?[other.Seat] ?? 0))];
         return new SeatMemory(own.Hand, own.Chips, own.Bet, state.Setup.Stake, state.MaxBet, opponents, raises);
     }
 }

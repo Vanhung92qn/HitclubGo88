@@ -1,4 +1,5 @@
 using Games.RongHo;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.RongHo;
 
@@ -25,6 +26,9 @@ public interface IRongHoRoundStore
     Task<RongHoRoundRecord?> OpenAsync(RongHoLease lease, RoundSchedule schedule, long minimumStake, Coup coup, SlotGems gems, CancellationToken cancellationToken);
 
     Task<bool> CloseAsync(RongHoLease lease, long roundId, CancellationToken cancellationToken);
+
+    /// <summary>The close deciding the game's jackpot ask in its transaction (model A): what the virtual table showed goes with it.</summary>
+    Task<RongHoClose> CloseAsync(RongHoLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken);
 
     Task<bool> FreezeForVoidAsync(RongHoLease lease, long roundId, CancellationToken cancellationToken);
 

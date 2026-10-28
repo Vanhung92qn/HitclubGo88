@@ -1,4 +1,5 @@
 using Games.RongHo;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RongHo;
 
 namespace Platform.GameHost.Games.RongHo;
@@ -191,6 +192,70 @@ internal sealed class RongHoVirtualTable(RongHoCrowd crowd)
         lock (_gate)
         {
             return _roundId == roundId && _round is { } plan ? Count(plan.Frames.Count) : [];
+        }
+    }
+
+    /// <summary>
+    /// What round <paramref name="roundId"/> shows staked by its close — the frames counted so far and those still to come,
+    /// counted as <see cref="Close"/> will count them (the same guests, money and floors), on copies: nothing here changes.
+    /// The jackpot's close takes it (docs/THIET-KE-HU.md model A, as Bầu Cua's): the table's whole stake, and on each gate the
+    /// names it shows betting it, with how much — exactly those, so that a pop is shared to names the table showed on the
+    /// gate. Nothing for a round this table has not begun.
+    /// </summary>
+    public JackpotClose ShownToTheClose(long roundId)
+    {
+        lock (_gate)
+        {
+            if (_roundId != roundId || _round is not { } plan)
+            {
+                return JackpotClose.Nothing;
+            }
+
+            var money = new Dictionary<long, long>(_money);
+            var stakes = _stakes.ToDictionary(guest => guest.Key, guest => new Dictionary<int, long>(guest.Value));
+            for (var k = _counted; k < plan.Frames.Count; k++)
+            {
+                foreach (var bet in plan.Frames[k])
+                {
+                    if (!Affords(bet, money, out var left))
+                    {
+                        continue;
+                    }
+
+                    money[bet.PlayerId] = left - bet.Amount;
+                    if (!stakes.TryGetValue(bet.PlayerId, out var gates))
+                    {
+                        gates = [];
+                        stakes[bet.PlayerId] = gates;
+                    }
+
+                    gates[bet.Gate] = gates.GetValueOrDefault(bet.Gate) + bet.Amount;
+                }
+            }
+
+            long staked = 0;
+            var byGate = new Dictionary<int, List<JackpotStake>>();
+            foreach (var (guestId, gates) in stakes)
+            {
+                if (!_present.TryGetValue(guestId, out var guest))
+                {
+                    continue;
+                }
+
+                foreach (var (gate, amount) in gates)
+                {
+                    staked += amount;
+                    if (!byGate.TryGetValue(gate, out var names))
+                    {
+                        names = [];
+                        byGate[gate] = names;
+                    }
+
+                    names.Add(new JackpotStake(guestId, guest.DisplayName, amount));
+                }
+            }
+
+            return new JackpotClose(staked, byGate.ToDictionary(gate => gate.Key, gate => (IReadOnlyList<JackpotStake>)gate.Value));
         }
     }
 

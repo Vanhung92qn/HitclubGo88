@@ -33,6 +33,12 @@ public enum AccountKind : short
 
     /// <summary>A Rong Ho round's escrow (gid 507): owned by its <c>game.rongho_round.id</c> (V100). (24 is Baccarat's.)</summary>
     RongHoRoundEscrow = 25,
+
+    /// <summary>
+    /// A Lô Đề draw's escrow (gid 302, 303): owned by its <c>game.lode_draw.id</c> (V130). (24 and 25 are other lanes':
+    /// Baccarat's and Rồng Hổ's.)
+    /// </summary>
+    LoDeDrawEscrow = 26,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -134,6 +140,12 @@ public static class LedgerReferenceKind
 
     /// <summary>A Rong Ho round (<c>game.rongho_round.id</c>): its bets, its settlement or its void. (11 is Baccarat's.)</summary>
     public const short RongHoRound = 12;
+
+    /// <summary>
+    /// A Lô Đề draw (<c>game.lode_draw.id</c>, gid 302 or 303): its tickets, its settlement or its void. (11 and 12 are other
+    /// lanes': Baccarat's and Rồng Hổ's.)
+    /// </summary>
+    public const short LoDeDraw = 13;
 }
 
 public static class MoneyLimits

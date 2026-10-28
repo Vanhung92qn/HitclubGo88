@@ -37,7 +37,7 @@ public sealed record GetBidData(
 
 /// <summary>
 /// <c>data.config</c> of get-bid, in the order BEC reads it. Keys that BEC null-checks and that the boot does not
-/// need are left out on purpose (the other livestream URLs, use2FA, lodeConfigs, webUploadComplain): the client then keeps
+/// need are left out on purpose (the other livestream URLs, use2FA, webUploadComplain): the client then keeps
 /// its own defaults, which point at <c>*.invalid</c> or stay unused.
 /// </summary>
 public sealed record BackendConfig(
@@ -79,6 +79,9 @@ public sealed record BackendConfig(
     [property: JsonPropertyName("isShowEventPopup")] bool IsShowEventPopup,
     // BEC:394-401 -> IDdomainURL, SAdomainURL, CTTdomainURL, MissionDomainURL, CAdomainURL.
     [property: JsonPropertyName("services")] BootServices Services,
+    // BEC:406-410 -> LDSTdomainURL, LDdomainURL, LDLivedomainURL (GCM:40-46, default ""): where both Lô Đề clients send
+    // their REST calls and 302 opens its live socket (docs/HOP-DONG-LO-DE.md §1.2). Absent, their REST went to "".
+    [property: JsonPropertyName("lodeConfigs")] LodeConfigs LodeConfigs,
     // BEC:413-416 -> sdbWsURL (GCM:78 default "", fed to new URL() at LP:421,466).
     [property: JsonPropertyName("dragon_ball_ws_url")] string DragonBallWsUrl,
     // BEC:417-420 -> sportWSDomainURL (GCM:80 default "", fed to new URL() at LP:421,470).
@@ -120,6 +123,17 @@ public sealed record CardGameServer2(
     [property: JsonPropertyName("id")] int Id,
     // BEC:350 -> BCWSURL (GameConfigManager.ts:66, ?token= set at LoginPopup.ts:463).
     [property: JsonPropertyName("websocketEndpoint")] string WebsocketEndpoint);
+
+/// <summary>The Lô Đề clients' bases (docs/HOP-DONG-LO-DE.md §1.2), each read by its bundle's config when the game opens.</summary>
+public sealed record LodeConfigs(
+    // BEC:409 -> LDdomainURL -> Lô Đề's Config.LoDeURL (lode/…/r001/Config.ts:36). It ENDS with "/": the 302 client appends
+    // "user" and "live-schedule" with none (CallApi.ts:28, 229) and every other path with one, which its prefix folds.
+    [property: JsonPropertyName("lodeEndpoint")] string LodeEndpoint,
+    // BEC:408 -> LDSTdomainURL -> LDSTConfig.LoDeURL (lodesieutoc/…/r001/LDSTConfig.ts:39). No "/" at the end: the 303 client
+    // starts every path with one (LDSTCallApi.ts:26-193).
+    [property: JsonPropertyName("lodesieutocEndpoint")] string LodesieutocEndpoint,
+    // BEC:410 -> LDLivedomainURL -> Config.LodeLiveWS (lode/…/r001/Config.ts:37): the 302 client's live results socket.
+    [property: JsonPropertyName("lodeWsEndpoint")] string LodeWsEndpoint);
 
 public sealed record MiniGameServer(
     // BEC:342-343: used when the page URL has ?useWSJson=true (GCM:326-331).

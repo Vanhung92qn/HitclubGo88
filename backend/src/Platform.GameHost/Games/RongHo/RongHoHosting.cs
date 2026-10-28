@@ -5,6 +5,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RongHo;
 using Platform.Infrastructure.Ledger;
 
@@ -45,6 +46,8 @@ internal static class RongHoHosting
         services.TryAddSingleton(CrowdUses.From(configuration));
         services.TryAddSingleton<RongHoInstruments>();
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
+        // The shared jackpot core's store (LAB ONLY): whichever game with a jackpot comes first registers it.
+        services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return services
             .AddKeyedSingleton(gameId, options)
             .AddKeyedSingleton(gameId, RongHoBotOptions.FromConfiguration(configuration, botsSection))
@@ -79,6 +82,7 @@ internal static class RongHoHosting
                 provider.GetRequiredService<IRandomSource>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredKeyedService<RongHoMetrics>(gameId),
+                provider.GetRequiredKeyedService<RongHoJackpot>(gameId),
                 provider.GetRequiredService<ILogger<RongHoDriver>>()))
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<RongHoDriver>(gameId))
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<RongHoDriver>(gameId))
@@ -88,6 +92,16 @@ internal static class RongHoHosting
                 provider.GetRequiredService<CrowdUses>(),
                 provider.GetRequiredService<BusinessCalendar>()))
             .AddKeyedSingleton(gameId, (provider, _) => new RongHoVirtualTable(provider.GetRequiredKeyedService<RongHoCrowd>(gameId)))
+            // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
+            .AddKeyedSingleton(gameId, (provider, _) => new RongHoJackpot(
+                gameId,
+                JackpotSwitch.Asked(configuration, gameId),
+                JackpotSwitch.Read(configuration, gameId),
+                provider.GetRequiredService<JackpotStore>(),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredKeyedService<RongHoVirtualTable>(gameId),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<RongHoJackpot>>()))
             .AddKeyedSingleton(gameId, (provider, _) => new RongHoBotChatter(
                 provider.GetRequiredKeyedService<RongHoBotOptions>(gameId),
                 voice,

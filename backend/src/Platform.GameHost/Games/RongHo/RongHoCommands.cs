@@ -378,13 +378,29 @@ internal sealed class RongHoTop(
 }
 
 /// <summary>
-/// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (RongHoJackpotHistoryView.ts:138-183): no jackpot yet (docs/THIET-KE-RONG-HO.md §8)
-/// — answered empty: the popup's overlay waits for an answer, any answer.
+/// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (RongHoJackpotHistoryView.ts:138-183; the client asks 4 a page, skip 4 × (page − 1)):
+/// a page of the game's pops, newest first, each with its largest shares (docs/HOP-DONG-RONG-HO.md §8) — empty while the
+/// jackpot is off, or when the page cannot be read: the popup's overlay waits for an answer, any answer.
 /// </summary>
-internal sealed class RongHoJackpotHistoryCommand : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class RongHoJackpotHistoryCommand([FromKeyedServices(RongHoGame.GameId)] RongHoJackpot jackpot) : IZoneCommandHandler, IZoneCommandRefusal
 {
-    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
-        Task.FromResult(request.Reply(RongHoFrames.NoJackpotHistory()));
+    /// <summary>The most pops a page holds (the client asks 4).</summary>
+    public const int MaxPage = 10;
+
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        var take = FrameValues.TryInteger(request.Body["limit"], out var limit) ? (int)Math.Clamp(limit, 1, MaxPage) : 4;
+        var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, 100_000) : 0;
+        try
+        {
+            var (pops, count) = await jackpot.HistoryAsync(take, skip, cancellationToken);
+            return request.Reply(RongHoFrames.JackpotHistory(pops, count));
+        }
+        catch (Exception ex) when (DatabaseWork.IsTransient(ex))
+        {
+            return request.Reply(RongHoFrames.NoJackpotHistory());
+        }
+    }
 
     public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(RongHoFrames.NoJackpotHistory()) : null;
 }

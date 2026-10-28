@@ -147,6 +147,31 @@ public enum ReconciliationCheck
     /// <summary>No Sicbo round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     SicboGameKeepsItsSchedule,
 
+    /// <summary>A Lô Đề draw settled or refunded has emptied its escrow (docs/THIET-KE-LO-DE.md §10).</summary>
+    LoDeEndedDrawEscrowIsEmpty,
+
+    /// <summary>A live Lô Đề draw's escrow holds exactly what its tickets cost.</summary>
+    LoDeLiveDrawEscrowHoldsItsTickets,
+
+    /// <summary>
+    /// A settled Lô Đề draw credited each buyer the returns its tickets store, a refunded one each buyer its tickets' cost, and a
+    /// live one nobody anything.
+    /// </summary>
+    LoDeDrawPaidEachBuyerItsReturn,
+
+    /// <summary>No Lô Đề draw is still live past its settlement time (Lô Đề: the 24 hours its results may take) and the grace.</summary>
+    LoDeGameKeepsItsSchedule,
+
+    /// <summary>A settled Lô Đề draw gave house_capital exactly what its tickets cost less what they got back.</summary>
+    LoDeHouseTookWhatTheDrawLeft,
+
+    /// <summary>
+    /// The returns a settled Lô Đề draw stored are the ones its stored sheet gives, the family's rules run again
+    /// (<see cref="Games.LoDe.Settlement"/>): a reading of the sheet gone wrong — or a lever that wrote what it should not —
+    /// shows here, where the checks against the stored returns cannot see it.
+    /// </summary>
+    LoDeTicketsGotWhatTheirSheetSays,
+
     /// <summary>A Bầu Cua round settled or refunded has emptied its escrow (docs/THIET-KE-BAU-CUA.md §4.9).</summary>
     BauCuaEndedRoundEscrowIsEmpty,
 
@@ -320,6 +345,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BauCuaGameKeepsItsSchedule
         or ReconciliationCheck.XocDiaGameKeepsItsSchedule
         or ReconciliationCheck.RongHoGameKeepsItsSchedule
+        or ReconciliationCheck.LoDeGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt

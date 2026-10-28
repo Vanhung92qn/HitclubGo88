@@ -247,6 +247,15 @@ thắng hiện ~3,7 s sau 907; lá biến mất 7 s sau đó (AN:354-376). 908 �
   luật trong SCN: **"5 màu giống nhau và trùng với cửa thắng sẽ nổ hũ"** [AGENT] — cách ghép màu ↔ cửa client không nói ⇒ chốt ở
   THIET-KE §8 (giai đoạn 2).
 - Chưa có hũ (giai đoạn 1): KHÔNG gửi 206/207; 1963 trả `{items:[],count:0}`; `dice` = 5 viên ngẫu nhiên **không** cùng màu.
+- **Có hũ (giai đoạn 2b, chủ dự án chốt Q5 2026-10-29; chỉ khi `Jackpot:Games:507:Enabled` bật VÀ đăng ký đóng):**
+  - Ghép màu ↔ cửa: **4 vàng ↔ 1 Rồng, 3 tím ↔ 2 Hổ, 5 xanh ↔ 3 Hòa**. Đen / đỏ không bao giờ nổ.
+  - `207 {ba}` đi kèm ảnh chụp bàn (sau 202, và sau 901 khi đang cược) và kèm mỗi START_GAME (904).
+  - Ván nổ: `907` mang cặp lá bên thắng và `dice` 5 viên cùng màu cửa nổ. `206 {ba, wns:[{uid, mX}]}` đi ngay sau `PAY_MONEY`;
+    `ba` là hũ sau lần nổ (về mầm).
+  - 1963 trả trang thật: `items[]` = `{timestamp, jackpotAmount, results:[màu ×5], blacks: cửa nổ 1..3, winners}`. Tối đa 10 lần nổ
+    một trang (client hỏi 4).
+  - Không gửi 10000 (§9).
+  - Kiểm: `SocketGatewayTests.RongHoJackpot.cs` (JSON + MessagePack), `RongHoFramesTests`.
 
 ## 9. Không gửi
 `USER_INFO` 100 (L7 cổng Dual), 303 (§4), 205, 10000 (`JACKPOT_IN_GAME_DUAL` — chỉ có nghĩa với `DualSocket`), 900-series nhà cái bán cửa

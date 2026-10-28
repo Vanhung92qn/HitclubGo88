@@ -2124,6 +2124,30 @@ của worker.
 và DB là **giả định theo thiết kế**, kể cả ba giá trị của `switch_unknown_to_driver` (viết theo luật của vòng soát 5, khi
 nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói được hệ thật làm gì.
 
+### Lô Đề Nhanh (gid 303) — công tắc, người lái, tuyến (2026-10-29, `THIET-KE-LO-DE.md` §5.1, §8)
+
+- **V130 chèn công tắc 303 ĐÓNG** (production từ 2026-10-29, main `519aa6d`: người lái lấy lease, game-probe "paused on purpose").
+  Mở khi chủ dự án cho — trang admin, hoặc (lệnh bị auto mode của agent chặn: "Feature Flag Writes" — chủ dự án chạy):
+  `docker exec platform-worker-1 dotnet Platform.Worker.dll game-switch 303 open --by <tên> --note "<lý do>"`.
+  Nén P7b cho Lô Đề (V131) đã ở production cùng lượt: ~2.200 kỳ/ngày. `ledger-compact` nén kỳ đã kết thúc quá 30 ngày (dòng `"lode"`
+  trong kết quả), giữ kỳ mới nhất của từng dòng kỳ.
+- **Đóng công tắc:** không mở kỳ mới; kỳ đang mở của mỗi dòng kỳ (1/3/5 phút) vẫn bán tới giờ đóng, được rút và quyết toán như
+  thường — không vé nào bị huỷ. Người chơi: đồng hồ vẫn đếm theo lịch, máy quay mở lúc đóng kỳ rồi tự tắt (không có kỳ để hiện),
+  đặt vé nhận "Trò chơi đang bảo trì". `game-status 303` đọc kỳ mở sau cùng (`sid` = id của kỳ), kỳ kế tới hạn lúc kỳ đó đóng.
+- **Người lái** (gamehost, một lease cho cả ba dòng kỳ): log `Lô Đề Nhanh: this host (…) drives the draws now (lease epoch N)`;
+  mở/đóng/quyết toán từng kỳ ở mức Debug (~6.600 dòng/ngày nếu bật); bất thường ở Warning/Error, có chặn log dồn (mỗi 10 s):
+  `stream S could not settle draw K` (vd. phanh ký quỹ — kỳ đứng ở "đã đóng", đối soát `LoDeGameKeepsItsSchedule` báo sau 60 s).
+  Server chết thì không có huỷ-hoàn: lên lại là đóng muộn + rút + quyết toán bù (DB không nhận vé sau giờ đóng, nên đóng muộn vẫn
+  công bằng); kỳ của những phút host vắng mặt không có (không có dòng).
+- **Tuyến Caddy:** `/lodesieutoc/*` → gamehost (REST `/lodesieutoc/user`, `/order/60`…, cấu hình `/lodesieutoc/config`, socket chat
+  `/lodesieutoc/ws`). get-bid trả `lodeConfigs` (`lodesieutocEndpoint` = `https://<host>/lodesieutoc`). Client: vá #14
+  (`VA-CLIENT.md` — endpoints.json `lodesieutoc.RemoteConfigURL` = `/lodesieutoc/config` tương đối, gia hạn token khi 401, V2).
+  `caddy-selftest.sh` có 11 phép kiểm `/lodesieutoc/` (tổng 133).
+- **Chat:** phòng trong bộ nhớ của từng gamehost (như Sicbo): lúc chuyển màu, người ở hai màu không thấy chat của nhau; khởi động lại
+  là phòng trống.
+- **Đặt vé không rõ kết quả** (log Error `the sale of request <uuid> … is still unknown after its budget`): tra
+  `SELECT * FROM game.lode_ticket WHERE request_id = '<uuid>'` — có dòng là vé đã bán (tiền đã ở ký quỹ), không có là không có gì.
+
 ## 16. Slot của máy chủ bàn bài: xem, đổi slot phục vụ (P6.2b)
 
 Mỗi màu giữ một slot bàn bài (xanh lam slot 1, xanh lá slot 2; `game.card_host`). Một slot **phục vụ** (state 1) nhận bàn và
@@ -2729,7 +2753,7 @@ hứa; gạch đi (kèm commit) khi xong.
 - **Xóc Đĩa (gid 14):** quyết top ảo trước tiền thật — `XocDia__Virtual__TopEnabled` trong `deploy/compose.yml` (số tiền bịa CHỈ ở
   1960 của 4 phòng; tắt riêng được, như Sicbo/Bầu Cua).
 
-## 20. Hũ Bầu Cua + Xóc Đĩa Tứ Linh — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
+## 20. Hũ Bầu Cua + Xóc Đĩa Tứ Linh + Rồng Hổ — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
 
 Hũ chỉ chạy khi **cả hai**: `Jackpot__Games__<gid>__Enabled=true` (khối `&app-env` của `deploy/compose.yml`) VÀ đăng ký đóng
 (`Identity__RegistrationOpen=false`, cùng khối). Thiếu một ⇒ hũ TẮT: không đồng hồ, không nổ, lịch sử rỗng; game host log
@@ -2763,4 +2787,16 @@ Chẵn 6, 3 Trắng 3, 4 Trắng 4, Lẻ 1); bát (xu) KHÔNG đổi. Lệnh áp
 ```bash
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 14 --gate 2 --by hung --note "thử nổ Chẵn"
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 14
+```
+
+**Rồng Hổ (gid 507):** mầm 50 tr, không trần, góp 6,5% tổng cược ván (người thật + bàn ảo) — chủ dự án chốt 2026-10-29 (Q7).
+- Chỉ nổ ở ba cửa: **1 Rồng** (5 viên vàng), **2 Hổ** (5 viên tím), **3 Hòa** (5 viên xanh). Cửa màu và cửa 0 bị từ chối.
+- Ván nổ: một cặp lá bên đó thắng (rút đều trên mọi cặp của bên đó), 5 viên cùng màu. Hũ chia cho tên bàn ảo cược **đúng cửa nổ**
+  (Q8).
+- Ngoài cổng như trên, ván đã được **đặt kết quả** (chỉnh cầu) cũng huỷ lệnh nổ, với lý do riêng.
+- Nút trên trang admin "Rồng Hổ" gọi cùng chỗ (hàm `game.admin_ask_rongho_jackpot`).
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 507 --gate 2 --by hung --note "thử nổ Hổ"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 507
 ```

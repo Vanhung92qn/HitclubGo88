@@ -21,7 +21,29 @@ public sealed record SeatMemory(
 {
     /// <summary>The turn that starts with three of its discards on the table, before it has laid: the round's rule (<see cref="RoundState.IsLayingTurn"/>).</summary>
     public bool IsLayingTurn => Discards == Deal.TurnsPerSeat - 1 && !HasLaid;
+
+    /// <summary>The whole table as every seat sees it, when the seat followed the round from its deal; null when it does not know it all (a resume, a frame that did not fit).</summary>
+    public SeenTable? Table { get; init; }
 }
+
+/// <summary>A seat as the whole table sees it: how many cards it holds, the cards it ate and has not laid, its discards on the table, when it laid, whether it has moved.</summary>
+/// <param name="Cards">The cards it holds, its eaten cards included.</param>
+/// <param name="LaidOrder">The place of its lay among the round's lays, 0 first; null until it lays.</param>
+public readonly record struct SeenSeat(int Cards, CardSet Eaten, ImmutableArray<Card> Discards, int? LaidOrder, bool HasActed);
+
+/// <summary>
+/// What the whole table sees of a round (docs/THIET-KE-BOT-GAME-BAI.md §5.5) — and of the seat itself, the last move of its
+/// turn and the card it drew. Seats are numbered from the seat that sees: 0 itself, then 1, 2… in the order of play — in
+/// <see cref="Seats"/>, in the melds, the discard and the eats alike.
+/// </summary>
+/// <param name="Melds">Every meld laid, sends included, by its number.</param>
+/// <param name="Stock">The cards left to draw.</param>
+/// <param name="LastDiscard">The last discard, until the seat after its thrower draws or eats: at the start of this seat's turn, the card it may eat.</param>
+/// <param name="Eats">Every eat of the round, in order.</param>
+/// <param name="LastMove">The seat's last move in this turn; null before its first.</param>
+/// <param name="Drawn">The card it drew, when its last move was a draw.</param>
+public sealed record SeenTable(
+    ImmutableArray<SeenSeat> Seats, ImmutableArray<LaidMeld> Melds, int Stock, (int Seat, Card Card)? LastDiscard, ImmutableArray<Eat> Eats, MoveKind? LastMove, Card? Drawn);
 
 /// <summary>A bot's way of playing Phỏm: from what its seat knows, its move when it is to act. Pure; every random choice from <paramref name="random"/>.</summary>
 public interface ISeatBrain

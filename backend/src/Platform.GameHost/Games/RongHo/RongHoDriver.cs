@@ -3,6 +3,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RongHo;
 using Platform.Infrastructure.Hosting;
 
@@ -52,6 +53,7 @@ internal sealed partial class RongHoDriver : BackgroundService, IDrainParticipan
     private readonly IRandomSource _random;
     private readonly TimeProvider _time;
     private readonly RongHoMetrics _metrics;
+    private readonly RongHoJackpot? _jackpot;
     private readonly ILogger _logger;
     private readonly string _host;
     private readonly LeaseTiming _timing;
@@ -75,7 +77,7 @@ internal sealed partial class RongHoDriver : BackgroundService, IDrainParticipan
     private int _disposed;
 
     public RongHoDriver(
-        IRongHoRoundStore store, IGameSwitches switches, RongHoOptions options, IRandomSource random, TimeProvider time, RongHoMetrics metrics, ILogger<RongHoDriver> logger)
+        IRongHoRoundStore store, IGameSwitches switches, RongHoOptions options, IRandomSource random, TimeProvider time, RongHoMetrics metrics, RongHoJackpot jackpot, ILogger<RongHoDriver> logger)
         : this(
             store,
             options,
@@ -85,11 +87,13 @@ internal sealed partial class RongHoDriver : BackgroundService, IDrainParticipan
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)))
+            switches ?? throw new ArgumentNullException(nameof(switches)),
+            jackpot ?? throw new ArgumentNullException(nameof(jackpot)))
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="jackpot">The game's jackpot, its asks decided at the close while it runs; null in tests: the close without it.</param>
     internal RongHoDriver(
         IRongHoRoundStore store,
         RongHoOptions options,
@@ -99,10 +103,12 @@ internal sealed partial class RongHoDriver : BackgroundService, IDrainParticipan
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        RongHoJackpot? jackpot = null)
     {
         _store = store;
         _switches = switches;
+        _jackpot = jackpot;
         _options = options;
         _random = random;
         _time = time;
@@ -559,9 +565,36 @@ internal sealed partial class RongHoDriver : BackgroundService, IDrainParticipan
         return false;
     }
 
-    /// <summary>The close: the store takes it whole, auto-lose included (RongHoRoundStore.CloseAsync).</summary>
-    private Task<bool> CloseAsync(RongHoLease lease, RongHoRoundRecord round, CancellationToken cancellationToken) =>
-        _store.CloseAsync(lease, round.Id, cancellationToken);
+    /// <summary>
+    /// The close: the store takes it whole, the admin's levers included (RongHoRoundStore.CloseAsync) — and, while the game's
+    /// jackpot runs, its ask decided in the same transaction, with what the virtual table showed on each gate (docs/THIET-KE-HU.md
+    /// model A). A failing jackpot part never stops the close: the plain close follows, and the next close's sweep cancels the ask.
+    /// </summary>
+    private async Task<bool> CloseAsync(RongHoLease lease, RongHoRoundRecord round, CancellationToken cancellationToken)
+    {
+        if (_jackpot is not { On: true } jackpot)
+        {
+            return await _store.CloseAsync(lease, round.Id, cancellationToken);
+        }
+
+        RongHoClose closed;
+        try
+        {
+            closed = await _store.CloseAsync(lease, round.Id, jackpot.ShownToTheClose(round.Id), cancellationToken);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            Log.JackpotFailed(_logger, failure, _options.GameId, round.Gn);
+            return await _store.CloseAsync(lease, round.Id, cancellationToken);
+        }
+
+        if (closed.Jackpot is { } decided)
+        {
+            Log.JackpotDecided(_logger, _options.GameId, round.Gn, decided.Id, decided.Status, decided.Amount ?? 0, decided.Reason ?? string.Empty);
+        }
+
+        return closed.Closed;
+    }
 
     /// <summary>The one step due now, if any; returns how long until the next one.</summary>
     private async Task<TimeSpan> StepAsync(RongHoLease lease, CancellationToken stop)
@@ -826,6 +859,12 @@ internal sealed partial class RongHoDriver : BackgroundService, IDrainParticipan
 
         [LoggerMessage(Level = LogLevel.Information, Message = "RongHo {GameId}: round #{Gn} closed")]
         public static partial void Closed(ILogger logger, short gameId, long gn);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "RongHo {GameId}: round #{Gn}'s jackpot ask #{PopId} {Status} ({Amount}) {Reason}")]
+        public static partial void JackpotDecided(ILogger logger, short gameId, long gn, long popId, JackpotPopStatus status, long amount, string reason);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "RongHo {GameId}: round #{Gn}'s close could not decide its jackpot; it closes plainly, and the next close cancels the ask")]
+        public static partial void JackpotFailed(ILogger logger, Exception exception, short gameId, long gn);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "RongHo {GameId}: round #{Gn} settled")]
         public static partial void Settled(ILogger logger, short gameId, long gn);
