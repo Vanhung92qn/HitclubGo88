@@ -1,0 +1,486 @@
+// The agent's cockpit: the hands and the brains that play a live card table through the REAL web client, injected with
+// chrome-devtools MCP (evaluate_script, format "script") as part of dist/cockpit.js — see README.md. It stands on the
+// e2e harness's own eyes, which build.mjs puts before it: window.__e2e (login-flow.mjs PAGE_HELPERS), window.__p6
+// (probes/page-probe.mjs + probes/binh-page-probe.mjs), window.__tl (tienlen-flow.mjs installTableHands), window.__sam
+// (sam-probes/sam-page-probe.mjs) and window.__lg (probes-lieng/page-probe.mjs, renamed from window.__p6).
+// A tap goes through the engine's own input path: mouse events on #GameCanvas at a point the node's hit test takes — the
+// client's listeners run as for a player (cc.Button clickEvents included). A drag is the same with mouse moves between.
+// No credential lives here: login() takes them as arguments, from the owner, at call time.
+// Plain script, no imports: it runs in the page.
+(function installCockpit() {
+  const GAME = Object.freeze({ TIEN_LEN: 1, SAM: 2, MAU_BINH: 4, LIENG: 5, PHOM: 8 });
+  const cls = (name) => (window.cc && cc.js && cc.js.getClassByName ? cc.js.getClassByName(name) : null);
+  const instanceOf = (name) => { const c = cls(name); const v = c && (c.instance || c._instance || (c.getInstance && c.getInstance())); return v && v.node && v.node.isValid ? v : null; };
+  const on = (button) => Boolean(button && button.node && button.node.activeInHierarchy && button.interactable !== false);
+  const FACES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const SUITS = ['♠', '♣', '♦', '♥'];
+
+  const d = window.__drive || {};
+  window.__drive = d;
+  Object.assign(d, {
+    GAME,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    async until(fn, ms, every = 150) {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        try { const v = fn(); if (v) return v; } catch (error) { /* not there yet */ }
+        await d.sleep(every);
+      }
+      return false;
+    },
+    // Card code = (face − 1) × 4 + suit, face 1 = A … 13 = K, suit ♠ ♣ ♦ ♥ — every card game of the client.
+    name(code) { return code === null || code === undefined || code < 0 ? '?' : FACES[Math.floor(code / 4)] + SUITS[code % 4]; },
+    look() {
+      const l = window.__p6.look();
+      return { scene: l.scene, view: l.view, toast: l.toast && l.toast.on ? l.toast.text : null, popup: l.popup, hidden: l.hidden, paused: l.paused };
+    },
+
+    // ---- hands ----------------------------------------------------------------------------------------------------------
+    tap(pt) {
+      const canvas = document.getElementById('GameCanvas');
+      if (!pt || !canvas) return false;
+      const base = { clientX: pt.x, clientY: pt.y, screenX: pt.x, screenY: pt.y, bubbles: true, cancelable: true, view: window, button: 0 };
+      canvas.dispatchEvent(new MouseEvent('mousedown', { ...base, buttons: 1 }));
+      canvas.dispatchEvent(new MouseEvent('mouseup', { ...base, buttons: 0 }));
+      return true;
+    },
+    tapNode(node) { return d.tap(window.__p6.screenPoint(node)); },
+    async drag(a, b, steps = 8) {
+      const canvas = document.getElementById('GameCanvas');
+      if (!a || !b || !canvas) return false;
+      const ev = (type, p, buttons) => canvas.dispatchEvent(new MouseEvent(type, { clientX: p.x, clientY: p.y, screenX: p.x, screenY: p.y, bubbles: true, cancelable: true, view: window, button: 0, buttons }));
+      ev('mousedown', a, 1);
+      await d.sleep(50);
+      for (let k = 1; k <= steps; k += 1) { ev('mousemove', { x: a.x + (b.x - a.x) * k / steps, y: a.y + (b.y - a.y) * k / steps }, 1); await d.sleep(25); }
+      ev('mouseup', b, 0);
+      return true;
+    },
+    // A point where cards[idx] is the card on top: a later card of a fanned hand is drawn over the earlier ones.
+    cardPointAt(cards, idx) {
+      const canvas = document.getElementById('GameCanvas');
+      if (!canvas || !cards || !cards[idx]) return null;
+      const ui = (item) => item.node.getComponent('cc.UITransform');
+      const mine = ui(cards[idx]);
+      const over = cards.slice(idx + 1).map(ui);
+      const r = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      let hits = 0; let sx = 0; let sy = 0;
+      for (let y = r.top + 2; y < r.bottom; y += 4) {
+        for (let x = r.left + 2; x < r.right; x += 4) {
+          const p = new cc.Vec2((x - r.left) * dpr, (r.bottom - y) * dpr);
+          if (mine.hitTest(p) && !over.some((o) => o.hitTest(p))) { hits += 1; sx += x; sy += y; }
+        }
+      }
+      return hits ? { x: sx / hits, y: sy / hits } : null;
+    },
+    cardPoint(cards, code) { return d.cardPointAt(cards, (cards || []).findIndex((c) => c && c.getCode && c.getCode() === code)); },
+
+    // ---- login ----------------------------------------------------------------------------------------------------------
+    // Through LoginPopup, as e2e/login-flow.mjs signIn does.
+    async login(user, pass, ms = 20000) {
+      const lobbyReady = () => { try { return window.__e2e.state().lobbyReady; } catch (error) { return false; } };
+      if (!(await d.until(lobbyReady, 60000))) return { ok: false, why: 'lobby-not-ready' };
+      if (window.__e2e.state().loggedIn) return { ok: true, already: true, name: window.__e2e.state().name };
+      const lobby = window.__e2e.lobby();
+      lobby.btn_login.node.emit('click', lobby.btn_login);
+      if (!(await d.until(() => window.__e2e.component('LoginPopup'), 10000))) return { ok: false, why: 'no-login-popup' };
+      const popup = window.__e2e.component('LoginPopup');
+      popup.is_logging = false;
+      popup.edtBox_username.string = user;
+      popup.edtBox_password.string = pass;
+      popup.loginAcc();
+      const ok = await d.until(() => window.__e2e.state().loggedIn, ms);
+      const s = window.__e2e.state();
+      return { ok: Boolean(ok), name: s.name, gold: s.gold, toast: window.__e2e.toast() };
+    },
+
+    // ---- where the page is, and getting to a table ----------------------------------------------------------------------
+    onLobby() { return window.__p6.look().view === 'LobbyViewController'; },
+    atList() { const l = window.__p6.look(); const list = window.__p6.component('TableListView'); return l.scene === 'scene_tableView' && Boolean(list && list.root && list.root.active) && window.__p6.components('TableItemView').length > 0; },
+    listGame() { const list = window.__p6.component('TableListView'); return list ? Number(list.gameID) : null; },
+    // The room this page joined last: the probe hears every GamePlayManager.joinRoom(rid, sid).
+    currentRoom() { const call = [...(window.__p6.calls || [])].reverse().find((c) => c.fn === 'GamePlayManager.joinRoom'); return call ? call.rid : null; },
+    // 🔴 The real leave: GamePlayManager.leaveRoom sends [4,"Simms",roomId], what the options popups' leave ends in. The
+    // view's own leaveRoom() of BaseFullScreenGameView only moves the CLIENT back: the server keeps the seat and the lobby's
+    // "lr" brings the player back to it.
+    leaveTable() {
+      if (d.onLobby() || d.atList()) return false;
+      const gpm = cls('GamePlayManager');
+      if (!gpm || typeof gpm.leaveRoom !== 'function') return false;
+      gpm.leaveRoom();
+      return true;
+    },
+    async toLobby() {
+      if (d.onLobby()) return true;
+      await d.until(() => d.atList(), 10000);
+      await d.sleep(1800);                                    // the list's own transition: a tap before it ends is lost
+      const list = window.__p6.component('TableListView');
+      // Liêng's list keeps its back button outside the list cell (btn_trove); the other games use btn_trove_in_list_cell.
+      const back = () => [list && list.btn_trove_in_list_cell, list && list.btn_trove].find((b) => b && b.node && b.node.activeInHierarchy);
+      for (let i = 0; i < 3 && !d.onLobby(); i += 1) {
+        const b = back();
+        if (b) d.tapNode(b.node);
+        await d.until(() => d.onLobby(), 7000);
+      }
+      return d.onLobby();
+    },
+    // Lobby → GAME BÀI → the game's icon, only once the lobby is still (a tap while it fades hits whatever moves under it);
+    // a list of another game is never taken for this one (TableListView.gameID).
+    async openGame(gameId, tries = 2) {
+      for (let i = 0; i < tries; i += 1) {
+        if (!(await d.toLobby())) return { ok: false, why: 'no-lobby', look: d.look() };
+        await d.sleep(1500);
+        d.tap(window.__tl.lobbyPoint('tab'));
+        await d.sleep(1800);
+        const icon = window.__tl.lobbyPoint('icon', gameId);
+        if (!icon) return { ok: false, why: 'no-icon' };
+        d.tap(icon);
+        await d.until(() => window.__p6.look().scene === 'scene_tableView' && window.__p6.components('TableItemView').length > 0, 15000);
+        await d.sleep(800);
+        if (d.listGame() === gameId) return { ok: true };
+      }
+      return { ok: false, why: 'wrong-list', gameID: d.listGame() };
+    },
+    async sitTile(stake, gameId, ms = 20000) {
+      if (d.listGame() !== gameId) return { ok: false, why: 'not-on-the-list', gameID: d.listGame() };
+      if (!(await d.until(() => window.__p6.point('tile', stake), 6000))) return { ok: false, why: 'no-tile', stake };
+      d.tap(window.__p6.point('tile', stake));
+      const ok = await d.until(() => d.game(gameId).seated(), ms);
+      return { ok: Boolean(ok), room: d.currentRoom() };
+    },
+    // Liêng: a table's row (315) → the buy-in popup → VÀO BÀN → JoinRoom → 202; the client sends the buy-in (699) itself.
+    liengRows(stake) {
+      return window.__p6.components('TableItemView').filter((t) => Number(t.bet) === stake && t.roomID).map((t) => {
+        const users = t.line_lbl_user && t.line_lbl_user.string ? t.line_lbl_user.string.split('/').map(Number) : [null, null];
+        return { room: t.roomID, seated: users[0], seats: users[1] };
+      });
+    },
+    async sitRow(room, ms = 20000) {
+      const pt = window.__lg.point('row', room);
+      if (!pt) return { ok: false, why: 'row-not-tappable', room };
+      d.tap(pt);
+      if (!(await d.until(() => { const b = window.__lg.bookRoom(); return b && b.open; }, 10000))) return { ok: false, why: 'no-buy-in-popup', toast: (window.__lg.toast() || {}).text };
+      const offer = window.__lg.bookRoom();
+      await d.sleep(700);
+      d.tap(window.__lg.point('book-ok'));
+      const ok = await d.until(() => d.game(GAME.LIENG).seated(), ms);
+      return { ok: Boolean(ok), room: d.currentRoom(), buyIn: { least: offer.min, most: offer.max, step: offer.step, chosen: offer.choice } };
+    },
+    // Leave wherever the page sits, open the game's list, sit. opts: { stake } — Liêng also { room } to join a table a
+    // first seat opened (its currentRoom()); without it, the first open table of the stake.
+    async goTo(gameId, opts = {}) {
+      const stake = opts.stake || 100;
+      const left = d.leaveTable();
+      const opened = await d.openGame(gameId);
+      if (!opened.ok) return { ok: false, step: 'list', left, ...opened };
+      if (gameId === GAME.LIENG) {
+        const room = opts.room || (d.liengRows(stake).find((r) => r.seated === 0) || {}).room;
+        if (!room) return { ok: false, step: 'row', why: 'no-open-table', stake };
+        return { left, ...(await d.sitRow(room)) };
+      }
+      // Tiến Lên's list has two sizes: "Bàn Solo" (2 seats) and "Bàn 4/4"; opts.seats picks one.
+      if (gameId === GAME.TIEN_LEN && opts.seats) {
+        const list = window.__p6.component('TableListView');
+        const toggle = list && (opts.seats === 4 ? list.tog_4_mode : list.tog_solo_mode);
+        if (toggle && !toggle.isChecked) { d.tap(window.__p6.point(opts.seats === 4 ? 'four-seats' : 'solo')); await d.sleep(1500); }
+      }
+      return { left, ...(await d.sitTile(stake, gameId)) };
+    },
+
+    // ---- one game's eyes and brain: seated(), playing(), turn(allowStart), status() ------------------------------------
+    game(gameId) {
+      const g = d.games[gameId];
+      if (!g) throw new Error(`no brain for game ${gameId}`);
+      return g;
+    },
+    games: {},
+
+    // ---- autoplay: a game's turn() on a timer, starting at most `rounds` rounds (SẴN SÀNG / BẮT ĐẦU) -------------------
+    autoplay(gameId, opts = {}) {
+      if (d._auto) { clearInterval(d._auto.timer); d._auto = null; }
+      if (gameId === null || gameId === undefined) return 'stopped';
+      const { rounds = 1, everyMs = 600, cooldownMs = 1500 } = opts;
+      const g = d.game(gameId);
+      const auto = { gameId, roundsLeft: rounds, wasPlaying: false, busy: false, last: 0, log: [] };
+      auto.timer = setInterval(async () => {
+        if (auto.busy || Date.now() - auto.last < cooldownMs) return;
+        auto.busy = true;
+        try {
+          const playing = g.playing();
+          if (auto.wasPlaying && !playing) auto.roundsLeft -= 1;
+          auto.wasPlaying = playing;
+          const r = await g.turn(auto.roundsLeft > 0);
+          if (r.acted) { auto.last = Date.now(); auto.log.push({ at: Date.now(), ...r }); }
+        } catch (error) {
+          auto.log.push({ at: Date.now(), error: String(error && error.message ? error.message : error) });
+        }
+        auto.busy = false;
+      }, everyMs);
+      d._auto = auto;
+      return 'started';
+    },
+    log(n = 12) { return d._auto ? d._auto.log.slice(-n) : []; },
+    status(gameId) { return { look: d.look(), ...d.game(gameId).status(), roundsLeft: d._auto ? d._auto.roundsLeft : null, log: d.log() }; },
+  });
+
+  // ---- Tiến Lên (gid 1): lead the lowest card, beat a single with the lowest higher one, pass over anything else --------
+  const tlStrength = (c) => { const ri = Math.floor(c / 4); return (ri >= 2 ? ri - 2 : ri + 11) * 4 + (c % 4); };   // 3 … K, A, 2; then suit
+  d.games[GAME.TIEN_LEN] = {
+    seated() { const t = window.__p6.table(); return Boolean(t && t.shown && t.me && t.me.name); },
+    playing() { const t = window.__p6.table(); return Boolean(t && t.state === 'PLAYING'); },
+    async turn(allowStart) {
+      const t = window.__p6.table();
+      if (!t) return { acted: false, why: 'no-table' };
+      if (t.state !== 'PLAYING') {
+        if (allowStart && t.buttons.ready) { d.tap(window.__p6.point('ready')); return { acted: true, move: 'ready' }; }
+        if (allowStart && t.buttons.start) { d.tap(window.__p6.point('start')); return { acted: true, move: 'start' }; }
+        return { acted: false, why: `waiting:${t.state}` };
+      }
+      if (!(t.buttons.play || t.buttons.pass)) return { acted: false, why: 'not-my-turn' };
+      const hand = [...t.hand].sort((a, b) => tlStrength(a) - tlStrength(b));
+      const onTable = t.onTable || [];
+      let pick = null;
+      if (!t.buttons.pass || onTable.length === 0) pick = hand[0];
+      else if (onTable.length === 1) pick = hand.find((c) => tlStrength(c) > tlStrength(onTable[0])) ?? null;
+      const over = onTable.map(d.name);
+      if (pick === null) { d.tap(window.__p6.point('pass')); return { acted: true, move: 'pass', over }; }
+      const pt = window.__tl.cardPoint(pick);
+      if (!pt) return { acted: false, why: 'card-not-tappable', card: d.name(pick) };
+      d.tap(pt);
+      await d.sleep(350);
+      d.tap(window.__p6.point('play'));
+      return { acted: true, move: 'play', card: d.name(pick), over };
+    },
+    status() {
+      const t = window.__p6.table();
+      return t ? { state: t.state, label: t.label, hand: t.hand.map(d.name).join(' '), onTable: t.onTable.map(d.name), me: { money: t.me.money, amount: t.me.amount }, others: t.others.filter((o) => !o.empty).map((o) => ({ cards: o.cards, amount: o.amount })) } : { state: null };
+    },
+  };
+
+  // ---- Sâm Lốc (gid 2): "Không Sâm" at the asking; ranks only (3 … K, A, 2), otherwise as Tiến Lên ----------------------
+  const samRank = (c) => { const ri = Math.floor(c / 4); return ri >= 2 ? ri - 2 : ri + 11; };
+  const samView = () => { const v = instanceOf('SamFullScreenGameView'); return v && v.root ? v : null; };
+  d.games[GAME.SAM] = {
+    seated() { const t = window.__sam.table(); return Boolean(t && t.shown && t.me && t.me.name); },
+    playing() { const t = window.__sam.table(); return Boolean(t && t.state === 'PLAYING'); },
+    async turn(allowStart) {
+      const t = window.__sam.table();
+      if (!t) return { acted: false, why: 'no-table' };
+      if (t.buttons.noSam) { d.tap(window.__sam.point('no-sam')); return { acted: true, move: 'no-sam' }; }
+      if (t.state !== 'PLAYING') {
+        if (allowStart && t.buttons.ready) { d.tap(window.__sam.point('ready')); return { acted: true, move: 'ready' }; }
+        if (allowStart && t.buttons.start) { d.tap(window.__sam.point('start')); return { acted: true, move: 'start' }; }
+        return { acted: false, why: `waiting:${t.state}` };
+      }
+      if (!(t.buttons.play || t.buttons.pass)) return { acted: false, why: 'not-my-turn' };
+      const hand = [...t.hand].sort((a, b) => samRank(a) - samRank(b) || a - b);
+      const onTable = t.onTable || [];
+      let pick = null;
+      if (!t.buttons.pass || onTable.length === 0) pick = hand[0];
+      else if (onTable.length === 1) pick = hand.find((c) => samRank(c) > samRank(onTable[0])) ?? null;
+      const over = onTable.map(d.name);
+      if (pick === null) { d.tap(window.__sam.point('pass')); return { acted: true, move: 'pass', over }; }
+      const v = samView();
+      const pt = v && v.my_info ? d.cardPoint(v.my_info.cards, pick) : null;
+      if (!pt) return { acted: false, why: 'card-not-tappable', card: d.name(pick) };
+      d.tap(pt);
+      await d.sleep(350);
+      d.tap(window.__sam.point('play'));
+      return { acted: true, move: 'play', card: d.name(pick), over };
+    },
+    status() {
+      const t = window.__sam.table();
+      return t ? { state: t.state, label: t.label, hand: t.hand.map(d.name).join(' '), onTable: t.onTable.map(d.name), me: t.me && { amount: t.me.amount, words: t.me.words }, others: t.others.filter((o) => o && !o.empty).map((o) => ({ cards: o.cards, amount: o.amount })) } : { state: null };
+    },
+  };
+
+  // ---- Phỏm (gid 8): draw, lay the best melds in the laying turn, throw the highest deadwood, declare Ù when offered ----
+  // AlonePhomFullScreenGameView.ts: onBocBaiClick 852, onHaPhomClick 854 (the chosen cards), onDanhBaiClick 857 (exactly
+  // one chosen card), onBaoUClick 858; a card is chosen by a touch on selectCard (its TOUCH_START, PFS:174).
+  const phomView = () => instanceOf('AlonePhomFullScreenGameView');
+  const face = (c) => Math.floor(c / 4) + 1;
+  const meldsBy = (codes, runsFirst) => {
+    const left = new Set(codes.filter((c) => c >= 0));
+    const melds = [];
+    const runs = () => {
+      for (let s = 0; s < 4; s += 1) {
+        const faces = [...left].filter((c) => c % 4 === s).map(face).sort((a, b) => a - b);
+        let run = [];
+        const flush = () => { if (run.length >= 3) { const m = run.map((f) => (f - 1) * 4 + s); melds.push(m); m.forEach((c) => left.delete(c)); } run = []; };
+        for (const f of faces) { if (run.length && f === run[run.length - 1] + 1) run.push(f); else { flush(); run = [f]; } }
+        flush();
+      }
+    };
+    const sets = () => { for (let f = 1; f <= 13; f += 1) { const same = [...left].filter((c) => face(c) === f); if (same.length >= 3) { melds.push(same); same.forEach((c) => left.delete(c)); } } };
+    if (runsFirst) { runs(); sets(); } else { sets(); runs(); }
+    const deadwood = [...left];
+    return { melds, deadwood, points: deadwood.reduce((p, c) => p + face(c), 0) };
+  };
+  const bestMelds = (codes) => { const a = meldsBy(codes, true); const b = meldsBy(codes, false); return a.points <= b.points ? a : b; };
+  const phomChoose = async (codes) => {
+    const v = phomView();
+    const chosen = () => (v._choosingCards || []).map((c) => c.getCode());
+    const via = [];
+    for (const code of codes) {
+      if (chosen().includes(code)) continue;
+      const pt = d.cardPoint(v._thisPlayerCards, code);
+      if (pt) { d.tap(pt); await d.sleep(160); }
+      if (chosen().includes(code)) { via.push('tap'); continue; }
+      const card = v._thisPlayerCards.find((c) => c.getCode() === code);   // what selectCard's TOUCH_START does
+      if (card) { card.node.setPosition(card.node.position.x, card.node.position.y + 20); v._choosingCards.push(card); via.push('direct'); }
+    }
+    return via;
+  };
+  const phomClear = () => { const v = phomView(); if (v && v._choosingCards && v._choosingCards.length) v.onBoChonClick(); };
+  const phomPress = (name) => { const v = phomView(); const b = v && v[name]; return b && b.node ? d.tapNode(b.node) : false; };
+  d.games[GAME.PHOM] = {
+    seated() { const v = phomView(); return Boolean(v && v.node.activeInHierarchy); },
+    playing() { const v = phomView(); return Boolean(v && v._state === 1); },
+    read() {
+      const v = phomView();
+      if (!v) return null;
+      return { state: v._state, dealing: Boolean(v._dangPhatBai), myTurn: Boolean(v._isThisPlayerTurn), hand: (v._thisPlayerCards || []).map((c) => c.getCode()),
+        b: { ready: on(v.readyBtn), start: on(v.startBtn), draw: on(v.bocBaiBtn), eat: on(v.anBaiBtn), lay: on(v.haPhomBtn), send: on(v.guiBaiBtn), discard: on(v.danhBaiBtn), u: on(v.baoUBtn) } };
+    },
+    async turn(allowStart) {
+      const r = this.read();
+      if (!r) return { acted: false, why: 'no-table' };
+      if (r.state !== 1) {
+        if (allowStart && r.b.ready) { phomPress('readyBtn'); return { acted: true, move: 'ready' }; }
+        if (allowStart && r.b.start) { phomPress('startBtn'); return { acted: true, move: 'start' }; }
+        return { acted: false, why: `state:${r.state}` };
+      }
+      if (r.dealing || !r.myTurn) return { acted: false, why: r.dealing ? 'dealing' : 'not-my-turn' };
+      if (r.b.u) { phomPress('baoUBtn'); return { acted: true, move: 'u' }; }
+      if (r.b.draw) { phomPress('bocBaiBtn'); return { acted: true, move: 'draw' }; }
+      const best = bestMelds(r.hand);
+      if (r.b.lay && best.melds.length) {
+        phomClear();
+        const via = await phomChoose(best.melds.flat());
+        await d.sleep(250);
+        phomPress('haPhomBtn');
+        return { acted: true, move: 'lay', melds: best.melds.map((m) => m.map(d.name).join(' ')), via };
+      }
+      if (r.b.discard) {
+        const pool = (best.deadwood.length ? best.deadwood : r.hand.filter((c) => c >= 0)).slice().sort((a, b) => face(b) - face(a));
+        phomClear();
+        const via = await phomChoose([pool[0]]);
+        await d.sleep(250);
+        phomPress('danhBaiBtn');
+        return { acted: true, move: 'discard', card: d.name(pool[0]), via };
+      }
+      return { acted: false, why: 'no-action', b: r.b };
+    },
+    status() { const r = this.read(); return r ? { state: r.state, myTurn: r.myTurn, hand: r.hand.map(d.name).join(' '), buttons: r.b } : { state: null }; },
+  };
+
+  // ---- Mậu Binh (gid 4): find rows bottom ≥ middle ≥ top, put them in place by DRAGS, then XẾP XONG ---------------------
+  // AloneBinhFullScreenGameView.ts: client order 0–2 = the 3-card top row (_chi1), 3–7 = middle (_chi2), 8–12 = the 5-card
+  // bottom row (_chi3) (BV:236-240); a card moves by a drag on movingCard onto another card, which the client swaps, then
+  // relabels the rows and sends its own update (BV:167-253).
+  const binhView = () => instanceOf('AloneBinhFullScreenGameView');
+  const pkFace = (c) => { const f = face(c); return f === 1 ? 14 : f; };
+  const pkEval = (cards) => {
+    const faces = cards.map(pkFace).sort((a, b) => b - a);
+    const counts = {};
+    faces.forEach((f) => { counts[f] = (counts[f] || 0) + 1; });
+    const groups = Object.entries(counts).map(([f, n]) => [n, +f]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+    if (cards.length === 5) {
+      const flush = cards.every((c) => c % 4 === cards[0] % 4);
+      const uniq = [...new Set(faces)];
+      let high = 0;
+      if (uniq.length === 5) { if (uniq[0] - uniq[4] === 4) high = uniq[0]; else if (uniq.join(',') === '14,5,4,3,2') high = 5; }
+      if (high && flush) return [8, high];
+      if (groups[0][0] === 4) return [7, groups[0][1], groups[1][1]];
+      if (groups[0][0] === 3 && groups[1][0] === 2) return [6, groups[0][1], groups[1][1]];
+      if (flush) return [5, ...faces];
+      if (high) return [4, high];
+      if (groups[0][0] === 3) return [3, groups[0][1], ...groups.slice(1).map((g) => g[1])];
+      if (groups[0][0] === 2 && groups[1][0] === 2) return [2, groups[0][1], groups[1][1], groups[2][1]];
+      if (groups[0][0] === 2) return [1, groups[0][1], ...groups.slice(1).map((g) => g[1])];
+      return [0, ...faces];
+    }
+    if (groups[0][0] === 3) return [3, groups[0][1]];
+    if (groups[0][0] === 2) return [1, groups[0][1], groups[1][1]];
+    return [0, ...faces];
+  };
+  const pkCmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i += 1) { const x = a[i] ?? -1; const y = b[i] ?? -1; if (x !== y) return x - y; } return 0; };
+  const combos = (arr, k) => { const out = []; const rec = (s, cur) => { if (cur.length === k) { out.push(cur.slice()); return; } for (let i = s; i < arr.length; i += 1) { cur.push(arr[i]); rec(i + 1, cur); cur.pop(); } }; rec(0, []); return out; };
+  const binhPlan = (cards) => {
+    const backs = combos(cards, 5).map((c) => ({ c, e: pkEval(c) })).sort((a, b) => pkCmp(b.e, a.e));
+    for (const back of backs.slice(0, 60)) {
+      const rest = cards.filter((x) => !back.c.includes(x));
+      const mids = combos(rest, 5).map((c) => ({ c, e: pkEval(c) })).sort((a, b) => pkCmp(b.e, a.e));
+      for (const mid of mids) {
+        if (pkCmp(back.e, mid.e) < 0) continue;
+        const front = rest.filter((x) => !mid.c.includes(x));
+        if (pkCmp(mid.e, pkEval(front)) >= 0) return { back: back.c, middle: mid.c, front };
+      }
+    }
+    return null;
+  };
+  const binhArrange = async () => {
+    const v = binhView();
+    if (!v) return { ok: false, why: 'no-view' };
+    const codes = () => v._thisPlayerCards.map((c) => c.getCode());
+    const plan = binhPlan(codes());
+    if (!plan) return { ok: false, why: 'no-plan' };
+    const target = [...plan.front, ...plan.middle, ...plan.back];
+    let drags = 0; let misses = 0;
+    for (let i = 0; i < 13; i += 1) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const cur = codes();
+        if (cur[i] === target[i]) break;
+        const j = cur.indexOf(target[i]);
+        await d.drag(d.cardPointAt(v._thisPlayerCards, j), d.cardPointAt(v._thisPlayerCards, i));
+        await d.sleep(320);                                   // the swap tween (0.1 s) and the client's drag lock (0.1 s)
+        drags += 1;
+        if (codes()[i] !== target[i]) misses += 1;
+      }
+    }
+    return { ok: codes().every((c, i) => c === target[i]), drags, misses, top: plan.front.map(d.name).join(' '), middle: plan.middle.map(d.name).join(' '), bottom: plan.back.map(d.name).join(' ') };
+  };
+  d.games[GAME.MAU_BINH] = {
+    seated() { const b = window.__p6.binh(); return Boolean(b && b.shown); },
+    playing() { const b = window.__p6.binh(); return Boolean(b && b.state === 'PLAYING'); },
+    async turn(allowStart) {
+      const b = window.__p6.binh();
+      if (!b) return { acted: false, why: 'no-table' };
+      if (b.state !== 'PLAYING') {
+        this.arranged = null;
+        if (allowStart && b.buttons.ready) { d.tap(window.__p6.binhPoint('ready')); return { acted: true, move: 'ready' }; }
+        if (allowStart && b.buttons.start) { d.tap(window.__p6.binhPoint('start')); return { acted: true, move: 'start' }; }
+        return { acted: false, why: `waiting:${b.state}` };
+      }
+      if (!(b.buttons.done && !(b.me && b.me.done))) return { acted: false, why: 'nothing' };
+      const key = b.hand.slice().sort((x, y) => x - y).join(',');
+      if (this.arranged !== key) { const r = await binhArrange(); this.arranged = key; return { acted: true, move: 'arrange', ...r }; }
+      const labels = window.__p6.binh().labels;
+      const rows = [labels.chi1, labels.chi2, labels.chi3];
+      // The client writes "Binh Lủng" into a row's label; the probe's binhLungStateLb flag does not always follow.
+      if (labels.fouled || rows.some((t) => t && /Lủng/i.test(t))) return { acted: false, why: 'fouled-left-to-the-timer', rows };
+      d.tap(window.__p6.binhPoint('done'));
+      return { acted: true, move: 'submit', rows };
+    },
+    status() { const b = window.__p6.binh(); return b ? { state: b.state, table: b.table, remaining: b.remaining, labels: b.labels, hand: b.hand.map(d.name).join(' '), me: b.me && { done: b.me.done, fouled: b.me.fouled, points: b.me.points } } : { state: null }; },
+  };
+
+  // ---- Liêng (gid 5): check when it costs nothing, call otherwise; never raise, never fold -----------------------------
+  d.games[GAME.LIENG] = {
+    seated() { const t = window.__lg.table(); return Boolean(t && t.shown && t.me); },
+    playing() { const t = window.__lg.table(); return Boolean(t && t.state === 'PLAYING'); },
+    async turn(allowStart) {
+      const t = window.__lg.table();
+      if (!t) return { acted: false, why: 'no-table' };
+      if (t.state !== 'PLAYING') {
+        if (allowStart && t.buttons.ready) { d.tap(window.__lg.point('ready')); return { acted: true, move: 'ready' }; }
+        if (allowStart && t.buttons.start) { d.tap(window.__lg.point('start')); return { acted: true, move: 'start' }; }
+        return { acted: false, why: `waiting:${t.state}` };
+      }
+      if (t.buttons.check) { d.tap(window.__lg.point('check')); return { acted: true, move: 'check' }; }
+      if (t.buttons.call) { d.tap(window.__lg.point('call')); return { acted: true, move: 'call', label: t.callLabel }; }
+      return { acted: false, why: 'not-my-turn' };
+    },
+    status() { const t = window.__lg.table(); return t ? { state: t.state, bet: t.bet, hand: t.hand.map(d.name).join(' '), me: t.me && { chips: t.me.money, bet: t.me.bet }, players: t.players.map((p) => p && { uid: p.uid, chips: p.money, bet: p.bet }), pots: t.pots } : { state: null }; },
+  };
+}());

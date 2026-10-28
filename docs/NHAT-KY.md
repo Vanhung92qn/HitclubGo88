@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Buồng lái Agent: chơi game bài trên client thật (`e2e/cockpit/`)
+
+- **Việc** (chủ dự án chọn 2026-10-28: tự động hoá tối đa, Agent thao tác, chủ dự án xem qua cửa sổ Chrome): Agent lái client web
+  thật (`varder4.online`) bằng chrome-devtools MCP, mỗi ghế một cửa sổ (`isolatedContext`); chủ dự án xem ván diễn ra. Đóng gói ở
+  `e2e/cockpit/`: `build.mjs` ghép `dist/cockpit.js` (không commit) từ **chính source harness** — import `installPageProbe`,
+  `installBinhPageProbe`, `installSamProbe`, `installLiengProbe` (đổi `window.__p6` → `window.__lg` để không đè probe chung); đọc
+  từ tệp `PAGE_HELPERS` (`login-flow.mjs`) và `installTableHands` (`tienlen-flow.mjs`) vì hai tệp đó là script, import là chạy
+  harness. Thiếu mảnh ⇒ dừng build; bundle không parse ⇒ không ghi. `drive.js` (`window.__drive`): chạm/kéo bằng sự kiện chuột trên
+  `#GameCanvas` tại điểm hit-test của node (listener của client chạy như người bấm), đăng nhập, điều hướng, não 5 game,
+  `autoplay(gid, { rounds })`. `verify.sh`: báo cáo chỉ đọc qua SSH. Cách dùng: `e2e/cockpit/README.md`.
+- **Kiểm bằng hiện vật (DB thật)** — 5 game, 2 ghế `admingame` + `admingame2`, mọi ván tổng net + phế = 0, ví = `balance_after`,
+  `machine_turns = 0`: Tiến Lên #707 và #719 (#719 chỉ bằng bundle đóng gói, trên trang tải lại sạch) · Phỏm #708–709 (bốc, đánh,
+  hạ phỏm) · Sâm #710–711 ("Không Sâm") · Mậu Binh #712–716 (nộp thế chưa xếp: cả hai lủng 0/0, một bên lủng −600/+588) và #717
+  (Agent tự xếp 3 chi bằng **kéo-thả** thật: 9–10 lần kéo, 0 trượt) · Liêng #718 (mua chip 5.500 → quyết toán trên ví bàn kind 3
+  → rời bàn trả chip về kind 1, ví bàn về 0). Kiểm kèm: mời rời vì chưa sẵn sàng, tiền giữ trong ván (Sâm #711), `lr` kéo về bàn cũ.
+- **`verify.sh` đột biến thử** (§4): game không có ván nào (999) ⇒ FAIL exit 1; tổng cộng lệch 1 (bản sao tạm) ⇒ FAIL exit 1; ván
+  thật ⇒ PASS exit 0. Kết luận đọc từ tệp kết quả, không qua pipe.
+- 🔴 **Cạm bẫy — rời bàn**: `leaveRoom()` của `BaseFullScreenGameView` chỉ phát sự kiện điều hướng phía client
+  (`INTEGRATION_BACK_TO_LOBBY`) — server giữ ghế, sảnh (`lr`) kéo người chơi vào lại bàn cũ. Lệnh thật là
+  `GamePlayManager.leaveRoom()` (`[4,"Simms",rid]`), cái các popup tuỳ chọn đi tới qua `leaveRoom(false)` của từng bàn.
+- **Cạm bẫy khác**: chạm tab GAME BÀI khi sảnh còn chuyển cảnh trúng icon khác (từng vào nhầm danh sách Phỏm) ⇒ chờ sảnh đứng yên,
+  kiểm `TableListView.gameID` trước khi chạm ô cược; nút về của danh sách Liêng là `btn_trove`; bàn mở của bể Liêng (`2000010250`)
+  đổi sang mã bàn thật (`10`) khi có người ngồi — `currentRoom()` đọc từ `GamePlayManager.joinRoom` mà probe nghe; Mậu Binh: chữ
+  "Binh Lủng" nằm ở nhãn chi trong khi cờ `binhLungStateLb` của probe không bật (báo làn Mậu Binh); khách không bấm SẴN SÀNG kịp bị
+  mời ra ⇒ bật `autoplay` ở mọi ghế trước khi khách vào.
+- **Tài khoản**: DB chỉ có `admingame`, `admingame2`, `admingame3`, `admingame4` — **không có `admingame1`** ("sai mật khẩu" lúc
+  đầu là username không tồn tại). Mật khẩu không vào repo; `login()` nhận lúc gọi.
+- **Đánh đổi**: não chơi còn đơn giản (đủ chạy hết luồng; chưa đánh đôi/sảnh, chưa ăn bài Phỏm, chưa tố Liêng — bước kế). Không sửa
+  harness hay probe của làn nào: buồng lái đọc chúng, không chép.
+
 ## 2026-10-28 — Khung bàn bài: `307` "chơi ngay" + khép câu chữ khung (chủ dự án giao lead)
 
 - **`307`** (`{cmd:307, gid, aid:1}` — `Mu` chỉ từ Sâm, Tiến Lên; GPM:175-187): trước trả "Chưa có bàn chơi cho game này." Giờ đi
