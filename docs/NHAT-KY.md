@@ -5,6 +5,17 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Rồng Hổ bước 2: khung dây `Platform.Protocol/RongHo` (`f6bff5d`)
+
+- **Việc:** `RongHoWire` (gid 507, plugin `DragonTigerPlugin`, 900/901/904/907/908/1969/310/369, 11 chip Q2) + `RongHoFrames` — mọi khung
+  qua `DualFrames.Extension(507, …)`: 1950, 202, 200, 904 `{sid}`, 901 (`ets` đủ 7, eid 1..7), 907 `{rs:{dra,tig},gr,wS:0,dice}`, 908, 900,
+  1953, 1954 (`rs` là CHUỖI), 1960 (`dN`), 1963 rỗng, 102 `{uid,dn,mgs}`, 1969 `{d:[{dn,mgs}]}`, 310, 369, lỗi. Khung tự chặn thứ client vỡ
+  khi gặp: 202 chờ mà thiếu bài, `gr` ngoài 1..3, lá sai hình, viên ngọc ngoài 1..5, `ets` ≠ 7.
+- **Test** `RongHoFramesTests` (25 xanh): khung vàng JSON + MessagePack, 4 khung ngắn so từng byte viết tay theo đặc tả MessagePack.
+- **Đột biến** (5/5 đỏ rồi khôi phục): `dN→dn` · `As→as` · eid của `ets` từ 0 · `gr` nhận 4..7 · `rmT` tính giây.
+- **Cạm bẫy:** bộ mã JSON thoát ký tự ngoài ASCII thành dãy "gạch chéo u + 4 chữ số hex" — client `JSON.parse` đọc lại đúng; test ghim
+  dạng thoát. Công cụ sửa tệp của agent (và heredoc qua công cụ) đổi dãy đó thành ký tự thật / nuốt gạch chéo — ghi bằng script `chr(92)`.
+
 ## 2026-10-28 — Rồng Hổ bước 1: luật thuần `Games.RongHo`
 
 - **Việc:** dự án luật thuần mới (chỉ tham chiếu `Platform.Core`): `Card` (dây `"as"…"kh"`, mã lá = mã client), `Shoe` (8 bộ, cặp có thứ

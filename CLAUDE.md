@@ -429,6 +429,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | vốn khởi đầu của một bot game bài (rải đều theo log, tròn nghìn) | `BotGrants.Spread` (`create-bots <total> <least> <most>`) | | | |
 | Rồng Hổ (gid 507; họ game, một bản) / lá Rồng / lá Hổ / một ván chia (hai lá) | `RongHo` (`Games.RongHo`) / `DragonCard` / `TigerCard` / `Coup` | | cửa Rồng / Hổ / Hòa / Rồng Đen / Hổ Đen / Rồng Đỏ / Hổ Đỏ (eid 1..7) | `Gate.Dragon` / `Tiger` / `Tie` / `DragonBlack` / `TigerBlack` / `DragonRed` / `TigerRed` |
 | bên thắng (Rồng / Hổ / Hòa) / mã kết quả trên dây (`gr` 1/2/3) | `Winner` (`Winner.Dragon` / `Tiger` / `Tie`) / `ResultCode` | | hoàn vốn khi Hòa (sáu cửa không phải Hòa) / 8 bộ bài (416 lá, xáo mới mỗi ván) | `TieRefund` / `Shoe` |
-| viên ngọc máy xèng Rồng Hổ (5 cuộn, mã 1..5: đen, đỏ, tím, vàng, xanh) | `SlotGems` | | | |
+| viên ngọc máy xèng Rồng Hổ (5 cuộn, mã 1..5: đen, đỏ, tím, vàng, xanh) | `RongHoSlotGems` (dây `dice.d1..d5`) | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
