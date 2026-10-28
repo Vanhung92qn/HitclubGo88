@@ -1,0 +1,220 @@
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Platform.Core.Identity;
+using Platform.GameHost.Games.LoDe.SieuToc;
+using Platform.Infrastructure.Identity;
+using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.TaiXiu;
+
+namespace Platform.GameHost.Tests.LoDe;
+
+/// <summary>
+/// Lô Đề Nhanh's chat end to end — the real game host pipeline, a real database, players signed up and logged in for real,
+/// the socket spoken as LDSTWebSocketHandler.ts speaks it (docs/HOP-DONG-LO-DE.md §2.11): every frame compared WHOLE with
+/// what the client parses.
+/// </summary>
+public sealed class LoDeChatTests(PostgresFixture fixture)
+{
+    private const string Room = "lodesieutoc_new";
+
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_logged_in_player_reads_the_room_and_a_line_reaches_everybody_in_it_its_writer_too()
+    {
+        await using var host = await HostAsync();
+        var anh = await host.SignUpAsync("lodechat01", "anhlode");
+        var binh = await host.SignUpAsync("lodechat02", "binhlode");
+        await using var one = await host.ConnectAsync();
+        await using var two = await host.ConnectAsync();
+
+        await one.SendAsync($$"""{"command":"login","accessToken":"{{anh.Tokens.AccessToken}}"}""");
+        Assert.Equal("""{"command":"login"}""", await one.ReceiveAsync());
+        await two.SendAsync($$"""{"command":"login","accessToken":"{{binh.Tokens.AccessToken}}"}""");
+        Assert.Equal("""{"command":"login"}""", await two.ReceiveAsync());
+
+        await one.SendAsync("""{"command":"fetchChatBox","roomName":"lodesieutoc_new"}""");
+        Assert.Equal("""{"command":"fetchChatBox","roomName":"lodesieutoc_new","messages":[]}""", await one.ReceiveAsync());
+
+        // As LDSTChatView.ts:152 writes a line: its text inside JSON inside the frame; a ping between, answered by nothing.
+        await one.SendAsync("""{"c":"p","id":1}""");
+        await one.SendAsync(Line("  Chào cả nhà  "));
+        var told = Unescaped("""{"command":"chat","roomName":"lodesieutoc_new","fromUser":"anhlode","message":"{\"chatContent\":\"Chào cả nhà\"}"}""");
+        Assert.Equal(told, Unescaped(await one.ReceiveAsync()));
+        Assert.Equal(told, Unescaped(await two.ReceiveAsync()));
+
+        // A second line within the second is dropped, as the client would have kept it (LDSTChatView.ts:150).
+        await one.SendAsync(Line("quá nhanh"));
+        await Task.Delay(TimeSpan.FromSeconds(1.1), Ct);
+        await one.SendAsync(Line("lô 79"));
+        Assert.Contains("lô 79", Unescaped(await two.ReceiveAsync()), StringComparison.Ordinal);
+
+        await two.SendAsync("""{"command":"fetchChatBox","roomName":"lodesieutoc_new"}""");
+        Assert.Equal(
+            Unescaped("""{"command":"fetchChatBox","roomName":"lodesieutoc_new","messages":[{"fromUser":"anhlode","message":"{\"chatContent\":\"Chào cả nhà\"}"},{"fromUser":"anhlode","message":"{\"chatContent\":\"lô 79\"}"}]}"""),
+            Unescaped(await two.ReceiveAsync()));
+    }
+
+    [Fact]
+    public async Task A_token_that_names_no_login_is_told_the_error_both_clients_read_and_the_socket_is_closed()
+    {
+        await using var host = await HostAsync();
+        await using var socket = await host.ConnectAsync();
+
+        await socket.SendAsync("""{"command":"login","accessToken":"not-a-token"}""");
+
+        Assert.Equal("""{"command":"error","status":500,"code":500}""", await socket.ReceiveAsync());
+        await socket.ExpectClosedAsync();
+    }
+
+    [Fact]
+    public async Task A_line_of_a_player_below_20000_is_not_told_nor_one_before_the_login_nor_one_of_another_room()
+    {
+        await using var host = await HostAsync();
+        var rich = await host.SignUpAsync("lodechat03", "richlode");
+        var poor = await new TaiXiuWorld(host.Db).PlayerAsync(19_999, Ct);
+        var poorToken = await host.Identity.IssueAccessTokenAsync(poor.LoginId, Ct);
+        Assert.NotNull(poorToken);
+        await using var listener = await host.ConnectAsync();
+        await using var speaker = await host.ConnectAsync();
+        await listener.SendAsync($$"""{"command":"login","accessToken":"{{rich.Tokens.AccessToken}}"}""");
+        Assert.Equal("""{"command":"login"}""", await listener.ReceiveAsync());
+
+        await speaker.SendAsync(Line("chưa đăng nhập"));
+        await speaker.SendAsync($$"""{"command":"login","accessToken":"{{poorToken}}"}""");
+        Assert.Equal("""{"command":"login"}""", await speaker.ReceiveAsync());
+        await speaker.SendAsync(Line("dưới hai mươi nghìn"));
+        await speaker.SendAsync(Line("phòng khác").Replace(Room, "lode", StringComparison.Ordinal));
+
+        // The listener speaks last: its own line is the first it hears — nothing of the speaker came before it.
+        await listener.SendAsync(Line("chỉ dòng này"));
+        Assert.Contains("chỉ dòng này", Unescaped(await listener.ReceiveAsync()), StringComparison.Ordinal);
+        Assert.Contains("chỉ dòng này", Unescaped(await speaker.ReceiveAsync()), StringComparison.Ordinal);
+    }
+
+    private static string Line(string text) =>
+        new JsonObject
+        {
+            ["command"] = "chat",
+            ["roomName"] = Room,
+            ["message"] = new JsonObject { ["chatContent"] = text }.ToJsonString(),
+        }.ToJsonString();
+
+    /// <summary>A frame parsed and written again with its letters unescaped — and its message's own JSON too.</summary>
+    private static string Unescaped(string frame)
+    {
+        var options = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        var node = JsonNode.Parse(frame)!.AsObject();
+        if (node["message"] is JsonValue message)
+        {
+            node["message"] = JsonNode.Parse(message.GetValue<string>())!.ToJsonString(options);
+        }
+
+        if (node["messages"] is JsonArray lines)
+        {
+            foreach (var line in lines)
+            {
+                line!["message"] = JsonNode.Parse(line["message"]!.GetValue<string>())!.ToJsonString(options);
+            }
+        }
+
+        return node.ToJsonString(options);
+    }
+
+    private async Task<ChatHost> HostAsync() => new(await fixture.CreateDatabaseAsync());
+
+    /// <summary>The real game host on an in-memory server and a fresh database (Lô Đề Nhanh's switch closed: its driver idles).</summary>
+    private sealed class ChatHost : WebApplicationFactory<Program>
+    {
+        public ChatHost(TestDatabase db)
+        {
+            Db = db;
+            var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
+                .Build());
+            Identity = new PostgresIdentityService(
+                db.App, db.Ledger, new PasswordHashing(), new SignInThrottle(TimeProvider.System), options,
+                new Platform.Infrastructure.Cluster.PostgresClusterBus(db.App, TimeProvider.System, NullLogger<Platform.Infrastructure.Cluster.PostgresClusterBus>.Instance, TestMeterFactory.Shared),
+                TimeProvider.System,
+                NullLogger<PostgresIdentityService>.Instance);
+        }
+
+        public TestDatabase Db { get; }
+
+        public PostgresIdentityService Identity { get; }
+
+        public async Task<SignedIn> SignUpAsync(string username, string displayName)
+        {
+            var result = await Identity.SignUpAsync(new SignupRequest(username, "secret123", displayName, null, new ClientInfo("device-lode", 4, System.Net.IPAddress.Loopback, "test-agent/1.0")), Ct);
+            Assert.True(result.Succeeded, result.Error?.Message);
+            return result.Value!;
+        }
+
+        public async Task<ChatClient> ConnectAsync()
+        {
+            var client = Server.CreateWebSocketClient();
+            return new ChatClient(await client.ConnectAsync(new Uri(Server.BaseAddress, LoDeSieuTocRest.SocketPath), Ct));
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
+            builder.UseSetting("Identity:SignupGrant", "10000000");
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            await Db.DisposeAsync();
+        }
+    }
+
+    /// <summary>The client's side of the chat socket: one JSON object a text message.</summary>
+    private sealed class ChatClient(WebSocket socket) : IAsyncDisposable
+    {
+        public Task SendAsync(string json) =>
+            socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, endOfMessage: true, Ct);
+
+        public async Task<string> ReceiveAsync()
+        {
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            patience.CancelAfter(Patience);
+            var buffer = new byte[16 * 1024];
+            var length = 0;
+            ValueWebSocketReceiveResult received;
+            do
+            {
+                received = await socket.ReceiveAsync(buffer.AsMemory(length), patience.Token);
+                Assert.NotEqual(WebSocketMessageType.Close, received.MessageType);
+                length += received.Count;
+            }
+            while (!received.EndOfMessage);
+
+            return Encoding.UTF8.GetString(buffer, 0, length);
+        }
+
+        public async Task ExpectClosedAsync()
+        {
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            patience.CancelAfter(Patience);
+            var buffer = new byte[1024];
+            var received = await socket.ReceiveAsync(buffer.AsMemory(), patience.Token);
+            Assert.Equal(WebSocketMessageType.Close, received.MessageType);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            socket.Abort();
+            socket.Dispose();
+            await Task.CompletedTask;
+        }
+    }
+}

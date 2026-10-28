@@ -124,6 +124,39 @@ public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger le
         return await ReadDrawAsync(command, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The game's draws still to end — open or closed, every stream or station — oldest first, and the database's clock as
+    /// the same statement read it: what the driver steps from. A closed draw left behind (its settlement refused) is in it as
+    /// much as the newest.
+    /// </summary>
+    public async Task<LoDeLiveDraws> ReadLiveDrawsAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            WITH clock AS (SELECT clock_timestamp() AS at)
+            SELECT {DrawColumns}, clock.at
+              FROM clock
+              LEFT JOIN game.lode_draw AS d
+                ON d.game_id = $1 AND d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Closed})
+             ORDER BY d.id
+            """,
+            QuickStatement);
+        command.Parameters.Add(Smallint(gameId));
+        var draws = new List<LoDeDrawRecord>();
+        DateTimeOffset? now = null;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            now = reader.GetFieldValue<DateTimeOffset>(DrawColumnCount);
+            if (!reader.IsDBNull(0))
+            {
+                draws.Add(ReadDraw(reader));
+            }
+        }
+
+        return new LoDeLiveDraws(now ?? throw new InvalidOperationException("The clock row was not read."), draws);
+    }
+
     public async Task<LoDeDrawRecord?> ReadDrawAsync(long drawId, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand($"{SelectDraw} WHERE d.id = $1", QuickStatement);
@@ -738,42 +771,53 @@ public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger le
     // Rows
     // ---------------------------------------------------------------------------------------------------------------------
 
-    private const string DrawColumns =
+    /// <summary>A draw's columns, alias <c>d</c>, in the order <see cref="ReadDraw"/> reads them.</summary>
+    internal const string DrawColumns =
         "d.id, d.game_id, d.stream, d.draw_key, d.business_day, d.region, d.status, d.opens_at, d.closes_at, d.settles_at, "
         + "d.closed_at, d.settled_at, d.voided_at, d.sheet, d.sheet_from, d.drawn_at";
 
+    /// <summary>How many columns <see cref="DrawColumns"/> is: the first column after them.</summary>
+    internal const int DrawColumnCount = 16;
+
+    /// <summary>A ticket's columns, alias <c>t</c>, in the order <see cref="ReadTicket"/> reads them.</summary>
+    internal const string TicketColumns =
+        "t.id, t.request_id, t.draw_id, t.player_id, t.login_id, t.category_id, t.bet_kind, t.numbers, t.unit_stake, "
+        + "t.pay_count, t.rate_bp, t.cost, t.placed_at, t.hits, t.returned";
+
+    /// <summary>How many columns <see cref="TicketColumns"/> is.</summary>
+    internal const int TicketColumnCount = 15;
+
     private const string SelectDraw = $"SELECT {DrawColumns} FROM game.lode_draw AS d";
 
-    private const string SelectTicket =
-        "SELECT t.id, t.request_id, t.draw_id, t.player_id, t.login_id, t.category_id, t.bet_kind, t.numbers, t.unit_stake, "
-        + "t.pay_count, t.rate_bp, t.cost, t.placed_at, t.hits, t.returned FROM game.lode_ticket AS t";
+    private const string SelectTicket = $"SELECT {TicketColumns} FROM game.lode_ticket AS t";
 
     private static async Task<LoDeDrawRecord?> ReadDrawAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            return null;
-        }
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadDraw(reader) : null;
+    }
 
-        var region = (Region)reader.GetInt16(5);
+    /// <summary>The draw of the row, its <see cref="DrawColumns"/> from column <paramref name="at"/>; a sheet that does not fit its region throws.</summary>
+    internal static LoDeDrawRecord ReadDraw(NpgsqlDataReader reader, int at = 0)
+    {
+        var region = (Region)reader.GetInt16(at + 5);
         return new LoDeDrawRecord(
-            reader.GetInt64(0),
-            reader.GetInt16(1),
-            reader.GetString(2),
-            reader.GetString(3),
-            reader.GetFieldValue<DateOnly>(4),
+            reader.GetInt64(at),
+            reader.GetInt16(at + 1),
+            reader.GetString(at + 2),
+            reader.GetString(at + 3),
+            reader.GetFieldValue<DateOnly>(at + 4),
             region,
-            (LoDeDrawStatus)reader.GetInt16(6),
-            reader.GetFieldValue<DateTimeOffset>(7),
-            reader.GetFieldValue<DateTimeOffset>(8),
-            reader.GetFieldValue<DateTimeOffset>(9),
-            reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
-            reader.IsDBNull(11) ? null : reader.GetFieldValue<DateTimeOffset>(11),
-            reader.IsDBNull(12) ? null : reader.GetFieldValue<DateTimeOffset>(12),
-            reader.IsDBNull(13) ? null : new PrizeSheet(SheetLayout.Of(region), reader.GetFieldValue<string[]>(13)),
-            reader.IsDBNull(14) ? null : (LoDeSheetSource)reader.GetInt16(14),
-            reader.IsDBNull(15) ? null : reader.GetFieldValue<DateTimeOffset>(15));
+            (LoDeDrawStatus)reader.GetInt16(at + 6),
+            reader.GetFieldValue<DateTimeOffset>(at + 7),
+            reader.GetFieldValue<DateTimeOffset>(at + 8),
+            reader.GetFieldValue<DateTimeOffset>(at + 9),
+            reader.IsDBNull(at + 10) ? null : reader.GetFieldValue<DateTimeOffset>(at + 10),
+            reader.IsDBNull(at + 11) ? null : reader.GetFieldValue<DateTimeOffset>(at + 11),
+            reader.IsDBNull(at + 12) ? null : reader.GetFieldValue<DateTimeOffset>(at + 12),
+            reader.IsDBNull(at + 13) ? null : new PrizeSheet(SheetLayout.Of(region), reader.GetFieldValue<string[]>(at + 13)),
+            reader.IsDBNull(at + 14) ? null : (LoDeSheetSource)reader.GetInt16(at + 14),
+            reader.IsDBNull(at + 15) ? null : reader.GetFieldValue<DateTimeOffset>(at + 15));
     }
 
     private static async Task<IReadOnlyList<LoDeTicketRecord>> ReadTicketsAsync(NpgsqlCommand command, CancellationToken cancellationToken)
@@ -782,25 +826,28 @@ public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger le
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            tickets.Add(new LoDeTicketRecord(
-                reader.GetInt64(0),
-                reader.GetGuid(1),
-                reader.GetInt64(2),
-                reader.GetInt64(3),
-                reader.GetInt64(4),
-                reader.GetInt16(5),
-                (BetKind)reader.GetInt16(6),
-                reader.GetFieldValue<string[]>(7),
-                reader.GetInt64(8),
-                new Price(reader.GetInt16(9), reader.GetInt64(10)),
-                reader.GetInt64(11),
-                reader.GetFieldValue<DateTimeOffset>(12),
-                reader.IsDBNull(13) ? null : reader.GetInt32(13),
-                reader.IsDBNull(14) ? null : reader.GetInt64(14)));
+            tickets.Add(ReadTicket(reader));
         }
 
         return tickets;
     }
+
+    /// <summary>The ticket of the row, its <see cref="TicketColumns"/> from column <paramref name="at"/>.</summary>
+    internal static LoDeTicketRecord ReadTicket(NpgsqlDataReader reader, int at = 0) => new(
+        reader.GetInt64(at),
+        reader.GetGuid(at + 1),
+        reader.GetInt64(at + 2),
+        reader.GetInt64(at + 3),
+        reader.GetInt64(at + 4),
+        reader.GetInt16(at + 5),
+        (BetKind)reader.GetInt16(at + 6),
+        reader.GetFieldValue<string[]>(at + 7),
+        reader.GetInt64(at + 8),
+        new Price(reader.GetInt16(at + 9), reader.GetInt64(at + 10)),
+        reader.GetInt64(at + 11),
+        reader.GetFieldValue<DateTimeOffset>(at + 12),
+        reader.IsDBNull(at + 13) ? null : reader.GetInt32(at + 13),
+        reader.IsDBNull(at + 14) ? null : reader.GetInt64(at + 14));
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The fence and parameters

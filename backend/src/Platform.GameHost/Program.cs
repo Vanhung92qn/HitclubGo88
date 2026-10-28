@@ -1,6 +1,7 @@
 using Platform.GameHost.Games;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
+using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.XocDia.Classic;
@@ -27,6 +28,7 @@ builder.Services.AddBauCuaClassic(builder.Configuration);
 builder.Services.AddXocDiaTuLinh();
 builder.Services.AddXocDiaClassic();
 builder.Services.AddRongHo(builder.Configuration);
+builder.Services.AddLoDeSieuToc(builder.Configuration);
 
 var app = builder.Build();
 app.UsePlatformForwardedHeaders();
@@ -34,6 +36,7 @@ app.MapPlatformHealth();
 app.MapRealtimeEndpoints();
 app.MapSicbo();
 app.MapSicboRest();
+app.MapLoDeSieuToc();
 
 await app.RunAsync();
 return 0;

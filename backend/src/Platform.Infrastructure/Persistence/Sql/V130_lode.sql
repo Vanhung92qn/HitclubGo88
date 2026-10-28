@@ -100,6 +100,13 @@ CREATE UNIQUE INDEX uq_lode_draw_open_stream ON game.lode_draw (game_id, stream)
 -- A stream's draws, newest first: what the client's time-left, results and analytics read.
 CREATE INDEX ix_lode_draw_stream ON game.lode_draw (game_id, stream, id DESC);
 
+-- A game's draws still to end, open or closed: what its driver reads every turn, and the reconciliation's live checks. A few
+-- rows of a table that grows by two thousand a day.
+CREATE INDEX ix_lode_draw_live ON game.lode_draw (game_id, id) WHERE status IN (1, 2);
+
+-- A game's draws of one business day: the day's top winners.
+CREATE INDEX ix_lode_draw_day ON game.lode_draw (game_id, business_day);
+
 -- Every UPDATE of a draw is a transition — or, on a closed draw of Lô Đề, the writing of its sheet — and nothing it was
 -- opened with changes; a sheet once written never changes. A close is not before closes_at and a settlement not before
 -- settles_at, on the database's clock. Assert-only: it decides nothing, it refuses (CLAUDE.md §8).

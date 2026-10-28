@@ -5,6 +5,43 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề bước 3a: người lái Lô Đề Nhanh (303), REST `/lodesieutoc/*`, chat, `lodeConfigs`, Caddy
+
+- **Việc**: Lô Đề Nhanh chạy được trong gamehost, đúng hợp đồng §2 — `THIET-KE-LO-DE.md` §5.1, §8, §13 bước 3. Trước đó gộp `main` vào
+  làn (`e385310`: Rồng Hổ V100/V101 + V095) — mọi danh sách dùng chung giữ cả hai game; kiểm 278 + 12 + 47 bài xanh trên PG thật.
+- **Tệp chính** (`backend/src/Platform.GameHost/Games/LoDe/`):
+  - `SieuToc/LoDeSieuTocDriver.cs` — một lease cho ba dòng kỳ (60/180/300 s). Mỗi nhịp đọc các kỳ còn sống cùng đồng hồ DB
+    (`LoDeDrawStore.ReadLiveDrawsAsync`); trong từng dòng kỳ: quyết toán kỳ đã qua cửa sổ quay; đóng + rút kỳ tới giờ rồi **mở kỳ kế trong
+    cùng nhịp**; mở kỳ lịch đang mở khi dòng kỳ chưa có kỳ nào mở. Lỗi của một dòng kỳ (hay của một lần quyết toán) không chặn phần còn lại.
+    Rút êm: chào lease, vẫn lái tới khi host khác nhận hoặc hết 3 s — không huỷ-hoàn gì (đóng muộn vẫn công bằng).
+  - `SieuToc/LoDeSieuTocRest.cs` — `/config` (base64), `/user`, `/categories`, `/game-list`, `/time-left/{gid}`, `/order/{gid}`,
+    `/results/{gid}`, `/history/{gid}`, `/analytics/{gid}`, `/winner-list`. `TimeLeftOf` thuần (test được không cần DB). Đặt vé: mã yêu cầu
+    sinh một lần, `SellAsync` gửi lại **cùng đơn** khi kết quả không rõ (tối đa 10 s, không theo việc client còn chờ).
+  - `SieuToc/LoDeSieuTocAnalytics.cs` (thống kê thuần), `SieuToc/LoDeSieuTocHosting.cs`, `SieuToc/LoDeSieuTocOptions.cs`.
+  - Tầng họ (cho 302 dùng lại): `LoDeAnswers.cs` (mọi từ chối là JSON có `msg`), `LoDeChatRoom.cs` + `LoDeChatSocket.cs`.
+  - `Platform.Infrastructure/Games/LoDe/LoDeHistoryStore.cs` (đọc REST); V130 thêm `ix_lode_draw_live`, `ix_lode_draw_day`.
+  - get-bid: `lodeConfigs` (`BootWireModels.cs`, `ClientConfigEndpoints.cs`) + test vàng + test quy tắc (gốc 302 có "/" cuối, 303 không).
+  - Caddy `handle /lodesieutoc/*` + 4 phép kiểm trong `caddy-selftest.sh` (chạy trên VPS ở bước 4).
+- **Nghiệp vụ đã chốt từ mã + scene client** (hợp đồng §2.3, 2.6, 2.8, 2.9, 2.11):
+  - `status 1` chỉ khi kỳ đã rút mới nhất còn trong cửa sổ quay; `timeleft` làm tròn lên; `last` ≤ 5 (ô chọn kỳ 6 chỗ, client nối "Xem Tất Cả").
+  - Lịch sử: `status 1` khi nhận về > giá vé, `amount_win` = số ròng có dấu; `numbers_win`/`resultWin` từ `Settlement.SettleOne` trên bảng đã lưu.
+  - Thống kê: gán tiêu đề theo **vị trí trong scene** (LongTimes x = −410 dưới "Chưa Về"…); nghĩa `existed`/`change`/`longtimes` là của server.
+  - Chat: phòng **trong bộ nhớ host** (như Sicbo) — không dùng `game.chat_message`: bảng chặn 50 ký tự, EditBox client cho 150. Server kiểm lại
+    ≥ 20.000 xu, ≤ 1 dòng/s, ≤ 150 ký tự. Token sai ⇒ khung `error` (`status` + `code` 500) rồi đóng socket — **cần vá client V2** (bước 4).
+- **Kiểm** (PostgreSQL thật): `Platform.GameHost.Tests.LoDe` 37/37 (thuần: kỳ đang diễn ra 6, thống kê 3, bán lại cùng đơn + tỷ lệ 12; REST
+  vàng 9; người lái 4: mở theo lịch, đóng + mở kế cùng nhịp + chưa quyết toán trước cửa sổ quay, **chết giữa cửa sổ quay ⇒ người kế quyết toán
+  đúng một lần, kẻ cũ bị rào epoch**, công tắc đóng; chat đầu–cuối 3 trên gamehost thật, người chơi đăng ký thật); get-bid 5 + 24 bài.
+- **Đột biến** (đều ĐỎ rồi khôi phục): M1 `JsonPropertyName("timeleft")` → `timeLeft` ⇒ 3 test vàng; M2 bỏ điều kiện "còn trong cửa sổ quay"
+  ⇒ test kỳ quá cửa sổ; M3 vòng thử lại đổi sang mã yêu cầu mới ⇒ 2 test bán lại; M4 `msg` thành công lệch một ký tự
+  ("…thành côn") ⇒ test đặt vé (8 bài REST còn lại xanh); M5 người lái không mở kỳ kế trong cùng nhịp ⇒ 2 test người lái.
+- **Cạm bẫy**:
+  (1) Chuỗi thô nội suy `$$"""` mà nội dung kết thúc bằng `}}` ngay sau lỗ `{{x}}` ⇒ CS9007: dùng `$$$` và `{{{x}}}`.
+  (2) Đánh dấu tài khoản thử đòi tên `e2e` + 9 số (`ck_player_test_account_is_harness`, V011); đăng ký đưa tên hiển thị về chữ thường.
+  (3) Máy này lại còn ~2 GB bộ nhớ ảo trống: một lượt test đỏ 4 bài vì `Timeout during reading attempt` lúc fixture tạo DB
+  (`PostgresFixture.cs:252`) — môi trường; chạy lại tuần tự 12/12 xanh.
+  (4) Muốn đột biến "thử lại bằng mã mới" có test bắt được thì vòng thử lại phải tự trao đơn cho từng lần bán (test ghi lại đơn từng lần nhận).
+- **Tiếp**: 3b nén P7b cho Lô Đề (V131: hàm của V101 + nhánh Lô Đề, `LedgerCompactor` + test) — trước khi mở công tắc 303; rồi bước 4.
+
 ## 2026-10-28 — Lô Đề bước 2: migration V130, `LoDeDrawStore`, đối soát (PostgreSQL thật)
 
 - **Việc**: lược đồ + kho tiền của họ Lô Đề (dùng chung 302/303, gid là tham số) — `THIET-KE-LO-DE.md` §6, §7, §10.

@@ -1,7 +1,9 @@
 # Hợp đồng dây — Lô Đề (gid 302) và Lô Đề Nhanh / Siêu Tốc (gid 303)
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **bản nháp, chờ chủ dự án duyệt** cùng `THIET-KE-LO-DE.md`; đọc từ mã client,
-chưa bắt gói (bản gốc `api100.azhkthg1.net/lt-api/` không còn để đo).
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-28** cùng `THIET-KE-LO-DE.md`; đọc từ mã client, chưa bắt gói
+(bản gốc `api100.azhkthg1.net/lt-api/` không còn để đo). Bước 3 (2026-10-29) chốt thêm từ mã + scene client: §2.3 (làm tròn, kỳ chưa
+mở, `last` ≤ 5), §2.6 (chữ từ chối), §2.8 (`status`/`amount_win`), §2.9 (gán tiêu đề theo vị trí scene), §2.11 (lỗi token, kiểm
+phía server, phòng trong bộ nhớ host).
 
 Viết tắt (gốc `Client/assets/`): **LC** `lode/_restored_scripts/r004/LoDeController.ts` · **CA** `lode/…/r006/CallApi.ts` ·
 **GHM** `lode/…/r005/GameHTTPManager.ts` · **WSH** `lode/…/r006/WebSocketHandler.ts` · **U3** `lode/…/r009/Utils3.ts` ·
@@ -128,6 +130,14 @@ Không theo phong bì Simms (`HOP-DONG-CLIENT-TONG-QUAN.md:101`): mỗi bản c�
 - Trong `result[]`: `times` **không gạch** (vd `202610281234`); `special` chuỗi **5 chữ số** (5 bóng, mỗi ký tự một bóng, SLR:224-228);
   `prize1` chuỗi; `prize2`…`prize7` là **mảng chuỗi** (đánh chỉ số `[o]`, SLR:190-218). Số ô mỗi giải (scene): G7 4 · G6 3 · G5 6 ·
   G4 4 · G3 6 · G2 2 · G1 1 · ĐB 1 = **27 số, khuôn Miền Bắc**.
+- **Server trả (bước 3, `LoDeSieuTocRest.TimeLeftOf`):**
+  - `status 1` khi kỳ đã rút mới nhất còn trong cửa sổ quay (`clock < settles_at`); kỳ quá giờ đóng mà chưa rút **không bao giờ**
+    là `status 1` (vẫn `0`, `timeleft 0`, `next` = kỳ đó — client hỏi lại mỗi 0,5 s).
+  - Không có kỳ mở (công tắc đóng, người lái chưa tới) ⇒ `next` = kỳ mà lịch đang mở lúc này, `timeleft` tới giờ đóng của nó.
+  - `timeleft` làm tròn **lên** (client không bao giờ hỏi lại trước lúc đổi trạng thái).
+  - `last` = tối đa **5** kỳ đã rút mới nhất (ô chọn kỳ của scene có 6 chỗ, client tự nối "Xem Tất Cả" — `ComboResultSessionPicker`
+    6 mục); `current` = `last[0]`, hoặc `""` khi dòng kỳ chưa có kỳ nào được rút (client bọc `try`, SRH:93-103).
+  - `result[]` chứa đúng các kỳ của `last`, theo thứ tự đó.
 
 ### 2.4 Cửa sổ quay (suy từ hoạt cảnh)
 - Client tính `l = clamp(timeleft + 2, 0, 20)` (SC:752 cộng 1, SLR:236 cộng 1). `l > 10` (⇒ `timeleft ≥ 9`) chạy hoạt cảnh đầy
@@ -155,6 +165,12 @@ Không theo phong bì Simms (`HOP-DONG-CLIENT-TONG-QUAN.md:101`): mỗi bản c�
   `amount_one` nguyên ≥ **1.000**, tổng ≤ **900.000.000** (SC:374, 805, 822-825). Server kiểm lại cả ba.
 - Thành công: client đòi `success` truthy **và** `msg === "Đánh đề thành công"` đúng từng ký tự (SC:183); khác đi thì hiện `msg`
   (SC:194). Không có ô nào khác được đọc.
+- **Từ chối (bước 3):** HTTP 4xx, thân `{"success":false,"msg":…}` (đường lỗi POST đọc `msg` không bọc, SHM:194). Chữ: của chính client
+  khi nó có — "Vui lòng chọn số!", "Bạn cần chọn N số!", "Bạn chỉ được chọn tối đa N số!" (`LDSTNumberEditBox.ts:114, 116`), "Tiền
+  cược tối thiểu cho 1 con là 1,000", "Tổng cược tối đa là 900,000,000", "Số dư trong tài khoản không đủ!" (SC:158, 805, 822) —
+  còn lại của server: "Tổng tiền cược không khớp, vui lòng đặt lại!", "Loại cược không hợp lệ!", "Kỳ quay đã đóng, vui lòng đặt kỳ
+  tiếp theo!", "Trò chơi đang bảo trì" (công tắc đóng và kỳ không nhận vé), "Dữ liệu không hợp lệ!", 401 "Token Không được xác thực".
+  Kết quả không rõ sau 10 s gửi lại cùng mã yêu cầu ⇒ 503 "Chưa rõ kết quả đặt vé, vui lòng xem lịch sử cược trước khi đặt lại!".
 - Client **không tự gửi lại** (XHR một lần); bấm hai lần = hai vé (như bản gốc).
 
 ### 2.7 `/results/{gid}`
@@ -174,10 +190,22 @@ Không theo phong bì Simms (`HOP-DONG-CLIENT-TONG-QUAN.md:101`): mỗi bản c�
 | `resultWin` | `{SPECIAL, PRIZE1 … PRIZE7}` | mỗi ô: danh sách **số đầy đủ** của giải đã trúng, nối "," (`LDSTResultNumber.ts:40`); không được null ở đường thắng (SBH:267) |
 | `status` | int | `1` "Thắng" (+amount_win) · `2` "Thua" (đỏ) · `3` "Huỷ vé" · khác "Đang chờ" (nút chi tiết tắt) |
 
+**Server trả (bước 3, `LoDeSieuTocRest.HistoryRowOf`):** `status 1` khi vé đã quyết toán nhận về **nhiều hơn** giá vé, `2` khi không;
+`3` kỳ bị huỷ; `0` khi kỳ chưa quyết toán. `amount_win` = nhận về − giá vé (âm khi thua: dòng "Thua" in số trần, dòng "Thắng" in "+"
+trước nó; bộ cộng dồn bỏ dở của client `getBettingHistoryLiveTime` cũng cộng nó như số ròng có dấu). `numbers_win` = các số của vé đã
+về, `resultWin` = các giải chúng về, mỗi ô là **số đầy đủ** nối "," (`LDSTResultNumber.ts:39-44`) — cả hai lấy từ `Settlement` của
+họ chạy lại trên bảng giải đã lưu, chỉ khi kỳ đã quyết toán; không bao giờ `null` (SBH:254-319 đọc không kiểm). Vé trượt thắng có
+`numbers_win` rỗng ⇒ client mở khuôn "không số nào về" (SBH:254) — đúng nghĩa thắng của vé trượt.
+
 ### 2.9 `/analytics/{gid}?limit=100|300` → `rows {longtimes[], inc[], aba[]}`
 - Mỗi danh sách hiện ≤ 10 mục `{number, existed, change}` (`LDSTAnalytics.ts:110-121`, `LDSTAnalyticsItem.ts:43-44`); `existed`
-  falsy thì hiện `longtimes`. Tiêu đề scene: "Chưa Về" / "Xuất hiện nhiều" / "Xuất hiện ít" — **gán tiêu đề ↔ khoá theo thứ tự
-  scene là suy luận** (§5).
+  falsy thì hiện `longtimes`. Tiêu đề scene: "Chưa Về" / "Xuất hiện nhiều" / "Xuất hiện ít".
+- **Gán tiêu đề ↔ khoá: đã đọc scene (bước 3).** Nút `LongTimes` ở x = −410 nằm dưới "Chưa Về" (x = −410), `Inc` ở x = 0 dưới "Xuất hiện
+  nhiều", `Aba` ở x = 410 dưới "Xuất hiện ít" (`lodesieutoc.scene`, panel `Layout`).
+- **Nghĩa server chọn** (client chỉ vẽ "N lần" + mũi tên theo dấu `change`): một số = lô (2 số cuối) của **mỗi** giải nó về, như Lô 2
+  số trả. `existed` = số lần về trong `limit` kỳ đã hiện mới nhất; `change` = `existed` trừ số lần về trong `limit` kỳ ngay trước đó;
+  `longtimes` = số kỳ đã qua (mới nhất trước) trước lần về gần nhất — cả `limit` khi không về lần nào. `aba` bỏ số chưa về lần nào
+  (`existed` 0 sẽ hiện ô trống): số đó nằm ở "Chưa Về".
 
 ### 2.10 `/winner-list` → `{rows[] {displayName, amount}}` (≤ 10 dòng, `LDSTRankingPanel.ts:54`). Không tham số ⇒ trong ngày nghiệp vụ.
 
@@ -194,6 +222,18 @@ Không theo phong bì Simms (`HOP-DONG-CLIENT-TONG-QUAN.md:101`): mỗi bản c�
 | xuống | `{"command":"error","status":500,"code":500}` — token hết hạn | SWS:85-98 |
 
 `message` là **chuỗi JSON** `{"chatContent":"…"}`. Client tự chặn: số dư < 20.000 không chat, ≤ 1 tin/s (`LDSTChatView.ts:148-157`).
+
+**Server (bước 3, `LoDeChatSocket` + `LoDeChatRoom`):**
+- URL `wss://<host>/lodesieutoc/ws`; đăng nhập bằng khung đầu (không trong URL), trong 10 s, không thì đóng. Tin chat chỉ xử lý sau đăng nhập,
+  đúng phòng `lodesieutoc_new`; ping `{"c":"p"}` không trả lời.
+- Token không gắn với login nào còn sống ⇒ khung `{"command":"error","status":500,"code":500}` rồi **đóng socket** — client gia hạn
+  token và mở socket mới (`reconnect()` trên socket còn mở không gửi lại `login`, SWS:53). **Cần vá V2**: client đọc `data.assToken`
+  (không có) ở đường này. Ở 303, `LDSTGameInfos.access_token` chỉ là biến tĩnh (không ghi localStorage — `LDSTGameInfos.ts:30`):
+  hậu quả của L2 là token trong bộ nhớ thành `undefined` tới lần gia hạn định kỳ (≤ 900 s).
+- Server kiểm lại như client: số dư chính (đọc sổ cái) ≥ 20.000, ≤ 1 dòng/s/socket, 1–**150** ký tự (EditBox `_maxLength` 150 của
+  scene), dòng hiển thị được (`TaiXiuChatCommand.Line`); sai ⇒ bỏ dòng, không trả lời. Dòng được phát cho **mọi** socket trong phòng,
+  cả người viết (client không tự hiện dòng của mình). `fetchChatBox` trả 30 dòng gần nhất, cũ → mới.
+- Phòng nằm trong **bộ nhớ host** (như chat bàn của Sicbo): không dùng `game.chat_message` — bảng đó chặn 50 ký tự, client cho 150.
 
 ### 2.12 Luật nhập số (SU:81-216, `LDSTNumberEditBox.ts:111`, `LDSTNumberPicker.ts:53-69`)
 Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
@@ -313,7 +353,7 @@ Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
 | L7 | `getLoDeToken` (303) rỗng, `BaseURL` không dùng | SC:609-611 | bỏ qua |
 
 ## 5. Còn mở — phải kiểm bằng client thật (e2e)
-1. Gán tiêu đề analytics ↔ `longtimes/inc/aba` và nghĩa của `change` (§2.9).
+1. ~~Gán tiêu đề analytics ↔ `longtimes/inc/aba`~~ — đã đọc scene (§2.9). Nghĩa `change` là lựa chọn của server (§2.9), kiểm hiển thị e2e.
 2. Số chữ số của `NNNN` trong mã kỳ (client chỉ cắt ở ký tự thứ 8) — đề xuất 4 chữ số, đếm từ 0001 theo ngày nghiệp vụ.
 3. Dạng `date` của `/history` 302 (`DD/MM/YYYY`?) và `city.region` dạng số (L6).
 4. Số ô mỗi giải ở bảng live 302 (đọc scene `lode/LoDe.scene`) — khuôn Bắc 27 số, Trung/Nam 18 số.

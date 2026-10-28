@@ -209,8 +209,10 @@ bảng của 302 (`lode_station`, `lode_sheet_fetch`) vào migration của bư�
 
 `AccountKind.LoDeDrawEscrow = 26`, `LedgerReferenceKind.LoDeDraw = 13` (11, 12 là của Baccarat, Rồng Hổ — người gộp xếp lại nếu
 cần). Quyền `platform_app`: `SELECT`; `INSERT`/`UPDATE` theo cột; không `DELETE`. `game-status` (`GameSwitchStore.StatusSql`) và
-thông báo công tắc đóng (`ClosedSwitchSql`) đọc `game.lode_draw`; kiểm mồ côi của nén sổ cái học kind 26 và tham chiếu 13. Chat dùng
-lại `game.chat_message` (`game_id` 302/303 — kiểm lại trần 50 ký tự khi soạn bước 3).
+thông báo công tắc đóng (`ClosedSwitchSql`) đọc `game.lode_draw`; kiểm mồ côi của nén sổ cái học kind 26 và tham chiếu 13. Chat
+**không** dùng `game.chat_message` (đã kiểm ở bước 3: bảng chặn 50 ký tự, EditBox chat của client cho 150) — phòng chat nằm trong bộ nhớ
+host như chat bàn Sicbo (§8). Bước 3 thêm hai chỉ mục vào V130 (chưa từng áp lên production): `ix_lode_draw_live` (kỳ còn sống — người
+lái đọc mỗi nhịp, đối soát đọc) và `ix_lode_draw_day` (kỳ của một ngày nghiệp vụ — top thắng).
 
 ## 7. Đường tiền (`CLAUDE.md §3`)
 
@@ -239,9 +241,15 @@ lại `game.chat_message` (`game_id` 302/303 — kiểm lại trần 50 ký tự
   đọc DB qua `DatabaseWork.BoundedAsync`; mọi ô `[JsonPropertyName]`, khung vàng mỗi trả lời.
 - Cấu hình từ xa: `GET /lodesieutoc/config` và `GET /lode/config` = base64 của `{sport_domain, ws_sport_domain, api_domain}`.
 - get-bid: thêm `lodeConfigs {lodeEndpoint, lodesieutocEndpoint, lodeWsEndpoint}` vào `BootWireModels` (`Platform.Api`) + test vàng.
-- WS chat: `/lodesieutoc/ws`, `/lode/ws` — `login` xác thực một lần, sau đó quét phiên như `LoginSweep`; phát lại tin trong phòng;
-  bỏ qua `{c:"p"}`. WS live 302: `/lode/live`.
-- Công tắc đóng ⇒ người lái không mở kỳ mới; `POST /order` trả `{msg}` "Trò chơi đang bảo trì"; đọc vẫn chạy.
+- WS chat: `/lodesieutoc/ws`, `/lode/ws` — `login` xác thực một lần (khung đầu, trong 10 s), sau đó phiên theo bus (`login.ended`,
+  `player.locked` ⇒ đóng socket — chat không đụng tiền); phát lại tin cho mọi socket trong phòng, cả người viết; bỏ qua `{c:"p"}`.
+  Phòng và 30 dòng gần nhất nằm **trong bộ nhớ host** (`LoDeChatRoom`, như `SicboRoom`): dòng chỉ tới socket của host nói ra nó,
+  khởi động lại là phòng trống. WS live 302: `/lode/live`.
+- Công tắc đóng ⇒ người lái không mở kỳ mới (kỳ đang mở vẫn bán tới giờ đóng, được rút và quyết toán như thường); `POST /order` cho một
+  kỳ không nhận vé trả "Trò chơi đang bảo trì" khi công tắc đóng; đọc vẫn chạy (`/time-left` báo kỳ theo lịch).
+- **Đặt vé (bước 3):** mã yêu cầu sinh MỘT lần khi POST tới; kết quả không rõ (COMMIT không trả lời, DB mất, hết ngân sách một lần đọc)
+  ⇒ `LoDeSieuTocRest.SellAsync` gửi lại **cùng đơn, cùng mã** tới khi biết (tối đa 10 s), không gắn với việc client còn chờ hay không;
+  hết 10 s vẫn không rõ ⇒ 503 và log mã yêu cầu (vé có trong `game.lode_ticket` với mã đó, hoặc không có gì được bán).
 
 ## 9. Live, chat, xếp hạng
 - `/winner-list`: lãi ròng trong ngày nghiệp vụ (303) / khoảng ngày (302) từ vé đã quyết toán — **chỉ người thật** (kind 1; bỏ tài
@@ -289,10 +297,11 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
    dịch; vé sau `closes_at` bị trigger chặn; quyết toán hai lần ⇒ lần hai 0 dòng; cùng `request_key` khác nội dung ⇒ lỗi to; hai luồng
    đặt song song không âm ví; đếm `COUNT(*)` vé/bút toán sau mỗi kịch bản + đột biến: bỏ trigger giờ đóng ⇒ test ĐỎ; bỏ điều kiện
    `status = 2` ⇒ test trả hai lần ĐỎ; quyết toán trước `reveal_ends_at` ⇒ ĐỎ.
-3. **303: người lái + REST + WS chat + cấu hình** (`Games/LoDe/SieuToc`, get-bid `lodeConfigs`, Caddy + `caddy-selftest.sh`) → verify:
-   test vàng từng trả lời đúng hợp đồng §2 (tên ô, kiểu, `" - "`, id 11/12/13, đúng 6 nhóm); test người lái (lease, chết giữa cửa sổ quay
-   ⇒ quyết toán đúng một lần; `status 1` không bao giờ thiếu `result[0]`) + đột biến: đổi `JsonPropertyName("timeleft")` ⇒ test vàng ĐỎ;
-   `msg` lệch một ký tự ⇒ e2e ĐỎ.
+3. ✅ (2026-10-29, phần 3a) **303: người lái + REST + WS chat + cấu hình** (`Games/LoDe/SieuToc`, get-bid `lodeConfigs`, Caddy +
+   `caddy-selftest.sh`) → verify: test vàng từng trả lời đúng hợp đồng §2 (tên ô, kiểu, `" - "`, id 11/12/13, đúng 6 nhóm); test người
+   lái (lease, chết giữa cửa sổ quay ⇒ quyết toán đúng một lần; `status 1` không bao giờ thiếu `result[0]`) + đột biến: đổi
+   `JsonPropertyName("timeleft")` ⇒ test vàng ĐỎ; `msg` lệch một ký tự ⇒ ĐỎ. **Còn (phần 3b): nén P7b cho Lô Đề (V131)** — trước khi mở
+   công tắc 303.
 4. **Vá client V0–V2 + build lại + deploy lab + e2e client thật** (buồng lái Chrome `e2e/cockpit/`) → verify: vào 303 từ sảnh, đặt đủ
    13 mã, xem máy quay, lịch sử thắng/thua/trượt, số dư `310` chỉ đổi sau cửa sổ quay, `/health/version` đúng commit, đối soát sạch, 0
    lỗi console; mở công tắc 303 khi chủ dự án cho.
@@ -326,8 +335,10 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 
 ## 16. Tệp dùng chung bị đụng (báo lead trước khi gộp)
 `Platform.Core/Ledger/LedgerPrimitives.cs` (thêm enum) · `Platform.Api/ClientConfig/BootWireModels.cs` + `ClientConfigEndpoints.cs` + test
-vàng boot · `Platform.GameHost/Program.cs` · `deploy/caddy/Caddyfile` + `caddy-selftest.sh` · `LedgerReconciler.cs` (dòng gọi) ·
-`ClosedSwitchSql` · lệnh `game-status` · nén P7b · repo client `build-templates/web-mobile/endpoints.json` + mã 2 bundle (V1–V2).
+vàng boot + `BootRouteContractTests` · `Platform.GameHost/Program.cs` · `deploy/caddy/Caddyfile` + `caddy-selftest.sh` · `LedgerReconciler.cs`
+(dòng gọi) · `ClosedSwitchSql` · lệnh `game-status` · nén P7b · `tests/Platform.GameHost.Tests/Platform.GameHost.Tests.csproj` (liên kết
+`LoDeWorld.cs`) · repo client `build-templates/web-mobile/endpoints.json` + mã 2 bundle (V1–V2). Đã gộp `main` vào làn 2026-10-28
+(`e385310`: Rồng Hổ V100/V101, V095) — mọi danh sách dùng chung giữ cả hai game.
 
 ## 17. Thuật ngữ mới (thêm vào bảng cuối `CLAUDE.md` cùng commit mã)
 | Tiếng Việt | Trong mã |

@@ -68,6 +68,9 @@ public sealed record LoDeDrawRecord(
     public SheetLayout Layout => SheetLayout.Of(Region);
 }
 
+/// <summary>A game's draws still to end, oldest first, and the database's clock as the statement that read them saw it.</summary>
+public sealed record LoDeLiveDraws(DateTimeOffset Now, IReadOnlyList<LoDeDrawRecord> Draws);
+
 /// <summary>A sub-mode a game sells in a region: what the client's /categories show and what a ticket is sold at.</summary>
 public sealed record LoDeCategory(
     short GameId,

@@ -8,6 +8,7 @@
 #   /ws/cardgame-s2*               -> gamehost-green, then gamehost-blue   (P6.6: table server 2's sockets)
 #   /ws/*                          -> gamehost   (P3: lobby and minigame sockets; P4.3: whichever colours run)
 #   /socket.io/*  /cc30/*          -> gamehost   (Sicbo, gid 407: the cc30 client's socket.io and its REST)
+#   /lodesieutoc/*                 -> gamehost   (Lô Đề Nhanh, gid 303: its REST and its chat socket)
 #   /health/live  /health/version  -> api        (/health/ready: inside only — it asks the database)
 #   /rules/<gid>                   -> deploy/caddy/rules/<gid>.html (+ <gid>.png): a card game's rules sheet
 #   everything else                -> the client release in /srv/client/current (public: the owner removed the lab gate
@@ -167,6 +168,26 @@
 			}
 			lb_try_duration 5s
 			fail_duration 2s
+		}
+	}
+
+	# Lô Đề Nhanh (docs/THIET-KE-LO-DE.md §8): get-bid's lodesieutocEndpoint and the remote configuration point here — the REST
+	# calls (/lodesieutoc/user, /order/60…, the raw access token in Authorization), the configuration (/lodesieutoc/config) and
+	# the chat socket (/lodesieutoc/ws), all the game host's (Platform.GameHost/Games/LoDe), whichever colours run, with the
+	# socket settings of /ws/* (they apply to the socket only).
+	handle /lodesieutoc/* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy {
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
 		}
 	}
 

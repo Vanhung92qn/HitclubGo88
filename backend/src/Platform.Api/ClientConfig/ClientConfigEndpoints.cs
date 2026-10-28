@@ -194,6 +194,10 @@ public sealed class BootReplies
                 Paygate: origin.Https("/gw/paygate/"),
                 Mission: origin.Https("/gw/mission"),
                 Ca: origin.Https("/gw/ca/")),
+            LodeConfigs: new LodeConfigs(
+                LodeEndpoint: origin.Https("/lode/"),
+                LodesieutocEndpoint: origin.Https("/lodesieutoc"),
+                LodeWsEndpoint: origin.Wss("/lode/live")),
             DragonBallWsUrl: origin.Wss("/ws/dragonball"),
             WsSportDomain: origin.Wss("/ws/sport"),
             C5Config: new EmptyObject(),
