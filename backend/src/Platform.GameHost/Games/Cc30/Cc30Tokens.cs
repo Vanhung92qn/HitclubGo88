@@ -1,7 +1,7 @@
-namespace Platform.GameHost.Games.Sicbo;
+namespace Platform.GameHost.Games.Cc30;
 
 /// <summary>
-/// The access tokens one Sicbo socket answers to: the one it opened with, renewed while its login lives
+/// The access tokens one cc30 socket answers to: the one it opened with, renewed while its login lives
 /// (<c>IIdentityService.IssueAccessTokenAsync</c>), and the one before the newest while the client switches — no other. A
 /// renewal at most once every <see cref="RenewEvery"/> (owner 2026-10-13, "Gia hạn như live"; server-b6's conditions).
 /// The client never asks for one: its 300 s <c>exTkn</c> timer (game-network.ts:876-890) is defined but nothing starts it —
@@ -10,7 +10,7 @@ namespace Platform.GameHost.Games.Sicbo;
 /// its player acted within <see cref="ActivityWindow"/> (<see cref="RenewWhileSeatedAsync"/>): at most six tokens an hour,
 /// one more at a join or a glt. Thread-safe.
 /// </summary>
-internal sealed class SicboTokens(string token, TimeProvider time)
+internal sealed class Cc30Tokens(string token, TimeProvider time)
 {
     /// <summary>The least time between two renewals of a socket's token.</summary>
     public static readonly TimeSpan RenewEvery = TimeSpan.FromMinutes(4);

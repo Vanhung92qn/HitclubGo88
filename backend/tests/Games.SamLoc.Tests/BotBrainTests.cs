@@ -174,10 +174,79 @@ public sealed class BotBrainTests(ITestOutputHelper output)
         Assert.Equal(0, standings.Sum(standing => standing.Net));
     }
 
+    /// <summary>
+    /// The expert against the baseline it plays its rounds out with, on the same deals with every seat rotated (§6): its
+    /// money a round must be above 0 by more than twice its standard error at two seats and at five — and its decisions, timed,
+    /// well inside a bot's think time (the clock bound only catches a blow-up; the budget is a count).
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public void The_expert_beats_the_baseline_beyond_chance_through_the_real_rules_and_settlement(int seats)
+    {
+        var timed = new TimedBrain(new ExpertBrain());
+        List<(string, ISeatBrain)> contestants = [("expert", timed)];
+        for (var i = 1; i < seats; i++)
+        {
+            contestants.Add(($"baseline{i}", new BaselineBrain()));
+        }
+
+        var expertNets = new List<long>();
+        var standings = BrainArena.Run(contestants, rounds: 150, seed: 20261029, duplicate: true, netsOf: nets => expertNets.Add(nets[0]));
+        var mean = expertNets.Average();
+        var error = Math.Sqrt(expertNets.Sum(net => (net - mean) * (net - mean)) / (expertNets.Count - 1) / expertNets.Count);
+        foreach (var standing in standings)
+        {
+            output.WriteLine($"{seats} seats · {standing.Name}: won {standing.Wins}/{standing.Rounds}, net {standing.Net / (double)standing.Rounds:N0} a round");
+        }
+
+        output.WriteLine($"expert: {mean:N0} ± {error:N0} a round; {timed.Times.Count} decisions, p50 {timed.Percentile(0.50):N1} ms, " +
+            $"p99 {timed.Percentile(0.99):N1} ms, max {timed.Times.Max():N1} ms");
+        Assert.True(mean > 2 * error, $"The expert's {mean:N0} a round is not beyond chance (± {error:N0}).");
+        Assert.True(standings.Skip(1).All(baseline => baseline.Net < standings[0].Net), "The expert does not take the most money.");
+        Assert.True(timed.Percentile(0.99) < 3_000, $"The expert's p99 is {timed.Percentile(0.99):N0} ms.");
+    }
+
+    [Fact]
+    public void The_expert_plays_a_declared_round_and_a_trick_it_cannot_rebuild_as_the_baseline_does()
+    {
+        var expert = new ExpertBrain();
+        foreach (var memory in new[]
+        {
+            Memory("3s 3c 9d Jh 2h", onTable: "8s", opponents: [9], declared: Declaration.Another),
+            Memory("3s 5c 8d 9h 2h", onTable: "10s", opponents: [6, 9]) with { OnTableBy = null },
+        })
+        {
+            Assert.Equal(new BaselineBrain().Decide(memory, NoRandom), expert.Decide(memory, NoRandom));
+        }
+    }
+
     private static string Played(SeatMemory memory)
     {
         var move = new BaselineBrain().Decide(memory, NoRandom);
         return move.IsPass ? "pass" : Text(move.Cards);
+    }
+
+    /// <summary>A brain whose every decision of a play is timed.</summary>
+    private sealed class TimedBrain(ISeatBrain inner) : ISeatBrain
+    {
+        public List<double> Times { get; } = [];
+
+        public bool Declares(CardSet hand, int players, IShuffleSource random) => inner.Declares(hand, players, random);
+
+        public Move Decide(SeatMemory memory, IShuffleSource random)
+        {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var move = inner.Decide(memory, random);
+            Times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            return move;
+        }
+
+        public double Percentile(double share)
+        {
+            var sorted = Times.Order().ToArray();
+            return sorted[Math.Min(sorted.Length - 1, (int)Math.Floor(share * sorted.Length))];
+        }
     }
 
     private static SeatMemory Memory(string hand, string? onTable = null, int[]? opponents = null, bool hasPlayed = true, Declaration declared = Declaration.None)
@@ -198,7 +267,11 @@ internal static class BrainArena
 {
     private const int MostMovesInARound = 400;
 
-    public static ArenaStanding[] Run(IReadOnlyList<(string Name, ISeatBrain Brain)> contestants, int rounds, int seed, long stake = 1_000)
+    /// <param name="duplicate">Each deal is played as many times as there are contestants, each time with every contestant one
+    /// seat further on — the same cards for all of them, so what tells them apart is their play (docs/THIET-KE-BOT-GAME-BAI.md §6).</param>
+    /// <param name="netsOf">Told each round's net of every contestant, in their order.</param>
+    public static ArenaStanding[] Run(
+        IReadOnlyList<(string Name, ISeatBrain Brain)> contestants, int rounds, int seed, long stake = 1_000, bool duplicate = false, Action<long[]>? netsOf = null)
     {
         var count = contestants.Count;
         var seats = Enumerable.Range(0, count).ToArray();
@@ -207,10 +280,16 @@ internal static class BrainArena
         var declared = new int[count];
         var through = new int[count];
         var random = new SeededShuffleSource(seed);
+        Deal? deal = null;
         for (var round = 0; round < rounds; round++)
         {
             int ContestantAt(int seat) => (((seat - round) % count) + count) % count;
-            var state = Round.Start(Deal.Shuffle(seats, random, previousWinner: null)).State;
+            if (!duplicate || round % count == 0)
+            {
+                deal = Deal.Shuffle(seats, random, previousWinner: null);
+            }
+
+            var state = Round.Start(deal!).State;
             if (!state.IsFinished)
             {
                 foreach (var seat in seats)
@@ -239,11 +318,18 @@ internal static class BrainArena
                 }
             }
 
+            var nets = new long[count];
             foreach (var seat in Settlement.Settle(state.Outcome!, stake, rakeBasisPoints: 0).Seats)
             {
-                net[ContestantAt(seat.Seat)] += seat.Net;
+                nets[ContestantAt(seat.Seat)] += seat.Net;
             }
 
+            for (var contestant = 0; contestant < count; contestant++)
+            {
+                net[contestant] += nets[contestant];
+            }
+
+            netsOf?.Invoke(nets);
             if (state.Outcome!.WinnerSeat is { } winner)
             {
                 wins[ContestantAt(winner)]++;

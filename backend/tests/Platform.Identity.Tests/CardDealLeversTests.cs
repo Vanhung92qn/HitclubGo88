@@ -81,6 +81,30 @@ public sealed class CardDealLeversTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task The_journal_takes_a_bots_recovery_and_a_recovery_goal_under_no_other_lever()
+    {
+        await using var h = await Harness.CreateAsync(fixture);
+        const string seats = """[{"seat":0,"player":1,"rank":2,"strength":9}]""";
+
+        // V096: lever 3, no set hand, one of the two recovery goals.
+        await h.Host.WriteSteeredAsync(new CardDealSteeredRow(6_000_001, Lieng, 3, null, "recover:light", 64, true, seats), Ct);
+        await h.Host.WriteSteeredAsync(new CardDealSteeredRow(6_000_002, Lieng, 3, null, "recover:strong", 200, true, seats), Ct);
+        Assert.Equal(2, await h.CountAsync("SELECT count(*) FROM game.card_deal_rigging WHERE lever = 3"));
+        Assert.Equal(["recover:light", "recover:strong"], (await h.Admin.SteeredAsync(10, Ct)).Select(round => round.Goal).Order());
+
+        // A recovery's goal under the bias, the bias's goal under a recovery, a goal no lever has.
+        var round = 6_000_010L;
+        foreach (var (lever, goal) in new[] { ((short)1, "recover:light"), ((short)3, "bias"), ((short)3, "recover:fast") })
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(
+                () => h.Host.WriteSteeredAsync(new CardDealSteeredRow(round++, Lieng, lever, null, goal, 1, true, seats), Ct));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+        }
+
+        Assert.Equal(2, await h.CountAsync("SELECT count(*) FROM game.card_deal_rigging"));
+    }
+
+    [Fact]
     public async Task A_set_hand_is_refused_while_sign_up_is_open()
     {
         await using var h = await Harness.CreateAsync(fixture, registrationOpen: true);

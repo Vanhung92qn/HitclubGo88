@@ -14,9 +14,10 @@ namespace Platform.GameHost.Games.Phom;
 /// (docs/HOP-DONG-PHOM.md): who sits, who owns the table and who said "ready" (202, 200, 203, 5); its own cards and whether
 /// its hand is a dry win (850, or the 202 of a resume); every card thrown, whose turn it is and whether it may eat (851); the
 /// card it drew (852); every eat (853), lay (854) and send (856); the round's end (855); a refusal (1). From them it keeps
-/// what its seat knows (<see cref="SeatMemory"/>) and on its turn asks its brain for a move — one move at a time, the next
-/// once the table has told the last. Between two rounds it says "ready" — or, owning the table, starts once every other seat
-/// is ready (the table's start policy, <c>StartPolicy.OwnerStarts</c>).
+/// what its seat knows (<see cref="SeatMemory"/>) — from the deal on, the whole table as every seat sees it too
+/// (<see cref="TableSight"/>) — and on its turn asks its brain for a move — one move at a time, the next once the table has
+/// told the last. Between two rounds it says "ready" — or, owning the table, starts once every other seat is ready (the
+/// table's start policy, <c>StartPolicy.OwnerStarts</c>).
 /// </summary>
 internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random) : ICardBotPlayer
 {
@@ -46,6 +47,9 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     private TurnStep _step;
     private bool _mayEat;
     private readonly Dictionary<int, LaidMeld> _othersMelds = [];
+
+    // The whole table, when the seat followed the round from its deal; null after a resume — the seat knows less then.
+    private TableSight? _table;
 
     // This move: decided once, sent once; the next once the table has told it.
     private CardBotIntent? _move;
@@ -93,18 +97,13 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
 
                 break;
             case PhomWire.Deal:
-                Deal(payload);
+                Dealt(payload);
                 break;
             case PhomWire.Turn:
                 Thrown(payload);
                 break;
             case PhomWire.Draw:
-                if (Text(payload["uid"]) == _me && TryInteger(payload["cs"], out var drawn))
-                {
-                    _hand = _hand.With(new Card((int)drawn));
-                    Acted();
-                }
-
+                Drew(payload);
                 break;
             case PhomWire.Eat:
                 Eaten(payload);
@@ -185,6 +184,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         _others.Clear();
         _ready.Clear();
         _readyEchoed = false;
+        _table = null;
         _playing = TryInteger(payload["gS"], out var phase) && phase == (long)TablePhase.Playing;
         var resume = _playing && TryInteger(payload["re"], out var again) && again == 1;
         JsonObject? mine = null;
@@ -282,7 +282,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         }
     }
 
-    private void Deal(JsonObject payload)
+    private void Dealt(JsonObject payload)
     {
         _playing = true;
         _ready.Clear();
@@ -298,6 +298,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         _dryWin = IsTrue(payload["cfl"]);
         _othersMelds.Clear();
         _turn = payload["tP"] is JsonObject first ? Text(first["uid"]) : null;
+        _table = _dealt ? TableSight.Dealt(payload["lpi"] as JsonArray, _turn, _me) : null;
 
         // The seat that plays first holds its tenth card from the deal: it acts, it does not draw.
         _step = TurnStep.Act;
@@ -308,18 +309,37 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     private void Thrown(JsonObject payload)
     {
         _playing = true;
-        if (payload["fP"] is JsonObject thrown && Text(thrown["uid"]) == _me && TryInteger(thrown["dCs"], out var card))
+        _turn = payload["tP"] is JsonObject next ? Text(next["uid"]) : null;
+        if (payload["fP"] is JsonObject thrown && TryInteger(thrown["dCs"], out var code))
         {
-            _hand = _hand.Without(new Card((int)card));
-            _discards++;
-            _moved = true;
+            var card = new Card((int)code);
+            var thrower = Text(thrown["uid"]);
+            if (thrower == _me)
+            {
+                _hand = _hand.Without(card);
+                _discards++;
+                _moved = true;
+            }
+
+            _table?.Threw(thrower, card, _turn);
         }
 
-        _turn = payload["tP"] is JsonObject next ? Text(next["uid"]) : null;
         _step = TurnStep.Take;
         _mayEat = _turn == _me && IsTrue(payload["ssc"]);
         _answerAwaited = false;
         NewMove();
+    }
+
+    private void Drew(JsonObject payload)
+    {
+        var drawer = Text(payload["uid"]);
+        Card? card = TryInteger(payload["cs"], out var code) ? new Card((int)code) : null;
+        _table?.Drew(drawer, drawer == _me ? card : null);
+        if (drawer == _me && card is { } drawn)
+        {
+            _hand = _hand.With(drawn);
+            Acted();
+        }
     }
 
     private void Eaten(JsonObject payload)
@@ -330,6 +350,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         }
 
         var card = new Card((int)code);
+        _table?.Ate(Text(eat["uid"]), Text(eat["puid"]), card, IsTrue(payload["ic"]));
         if (Text(eat["puid"]) == _me)
         {
             // One of this seat's discards left the table with the eat: its laying turn comes a turn later.
@@ -346,12 +367,14 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
 
     private void Laid(JsonObject payload)
     {
-        var mineLaid = Text(payload["uid"]) == _me;
+        var layer = Text(payload["uid"]);
+        var mineLaid = layer == _me;
+        var laid = new List<(int Id, CardSet Cards)>();
         foreach (var meld in (payload["mes"] as JsonArray ?? []).OfType<JsonObject>())
         {
+            var cards = Cards(meld["cs"] as JsonArray);
             if (mineLaid)
             {
-                var cards = Cards(meld["cs"] as JsonArray);
                 _hand = _hand.Except(cards);
                 _eaten = _eaten.Except(cards);
             }
@@ -359,8 +382,11 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
             {
                 Remember(meld);
             }
+
+            laid.Add((TryInteger(meld["meid"], out var id) ? (int)id : 0, cards));
         }
 
+        _table?.Laid(layer, laid);
         if (mineLaid)
         {
             _hasLaid = true;
@@ -370,7 +396,9 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
 
     private void Sent(JsonObject payload)
     {
-        var mineSent = Text(payload["uid"]) == _me;
+        var sender = Text(payload["uid"]);
+        var mineSent = sender == _me;
+        var sent = new List<(int Id, Card Card)>();
         foreach (var row in (payload["aMs"] as JsonArray ?? []).OfType<JsonObject>())
         {
             if (!TryInteger(row["meid"], out var id) || !TryInteger(row["cs"], out var code))
@@ -389,8 +417,11 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
             {
                 _othersMelds[(int)id] = target with { Meld = grown };
             }
+
+            sent.Add(((int)id, card));
         }
 
+        _table?.Sent(sender, sent);
         if (mineSent)
         {
             Acted();
@@ -433,6 +464,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         _hand = CardSet.Empty;
         _eaten = CardSet.Empty;
         _othersMelds.Clear();
+        _table = null;
         _turn = null;
         _readyEchoed = false;
         _ready.Clear();
@@ -449,7 +481,10 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
 
     private CardBotIntent Decide()
     {
-        var memory = new SeatMemory(_hand, _eaten, _hasLaid, _discards, _step, _mayEat, _dryWin && !_moved, [.. _othersMelds.Values.OrderBy(meld => meld.Id)]);
+        var memory = new SeatMemory(_hand, _eaten, _hasLaid, _discards, _step, _mayEat, _dryWin && !_moved, [.. _othersMelds.Values.OrderBy(meld => meld.Id)])
+        {
+            Table = _table?.Seen,
+        };
         var move = brain.Decide(memory, random);
         var codes = move.Cards.Select(card => card.Code).ToArray();
         var key = move.Kind + ":" + string.Join(',', codes.Select(code => code.ToString(CultureInfo.InvariantCulture)));
@@ -496,4 +531,193 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     private static string? Text(JsonNode? node) => node is JsonValue text && text.TryGetValue(out string? value) ? value : null;
 
     private static bool IsTrue(JsonNode? node) => node?.GetValueKind() == JsonValueKind.True;
+
+    /// <summary>
+    /// The whole table as every seat sees it, followed from the deal (<see cref="SeenTable"/>, docs/THIET-KE-BOT-GAME-BAI.md
+    /// §5.5): each seat's count of cards, the cards it ate and has not laid, its discards on the table, the place of its lay,
+    /// whether it has moved; every meld, the stock, the last discard, every eat; this seat's last move and the card it drew —
+    /// the seats numbered from this one, in the order of play. A frame that does not fit what it knows — a player not dealt
+    /// in, an eat of a card that is not the last discard, a meld numbered out of turn, a turn that is not the next seat's —
+    /// loses the table for the rest of the round: the seat knows less, never something wrong.
+    /// </summary>
+    private sealed class TableSight
+    {
+        private readonly string[] _order;
+        private readonly SeenSeat[] _seats;
+        private readonly SortedDictionary<int, LaidMeld> _melds = [];
+        private readonly List<Eat> _eats = [];
+        private int _stock;
+        private (int Seat, Card Card)? _lastDiscard;
+        private MoveKind? _lastMove;
+        private Card? _drawn;
+        private bool _lost;
+
+        private TableSight(string[] order, string first)
+        {
+            _order = order;
+            _seats = [.. order.Select(player => new SeenSeat(player == first ? Deal.HandSize + 1 : Deal.HandSize, CardSet.Empty, [], LaidOrder: null, HasActed: false))];
+            _stock = Deal.StockSize(order.Length);
+        }
+
+        /// <summary>The table, or null once a frame did not fit it.</summary>
+        public SeenTable? Seen => _lost ? null : new SeenTable([.. _seats], [.. _melds.Values], _stock, _lastDiscard, [.. _eats], _lastMove, _drawn);
+
+        /// <summary>
+        /// The table of a deal: <c>lpi</c> names every player dealt in by seat, which is the order of play (the frame's own
+        /// builder sorts it, <c>DealFrame</c>; the turn every 851 passes checks it). Null when the deal does not name this
+        /// seat and the one that plays first among two to four players, each once.
+        /// </summary>
+        public static TableSight? Dealt(JsonArray? dealt, string? first, string me)
+        {
+            var players = (dealt ?? []).Select(Text).ToList();
+            var at = players.IndexOf(me);
+            if (players.Count is < Deal.MinimumPlayers or > Deal.MaximumPlayers || at < 0 || first is null || !players.Contains(first)
+                || players.Contains(null) || players.Distinct(StringComparer.Ordinal).Count() != players.Count)
+            {
+                return null;
+            }
+
+            return new TableSight([.. players.Skip(at).Concat(players.Take(at)).Select(player => player!)], first);
+        }
+
+        /// <summary>851: a card onto its thrower's discards — the card the next seat may eat — and the turn to the next seat with a turn left.</summary>
+        public void Threw(string? thrower, Card card, string? next)
+        {
+            if (SeatOf(thrower) is not { } at)
+            {
+                return;
+            }
+
+            var seat = _seats[at];
+            _seats[at] = seat with { Cards = seat.Cards - 1, Discards = seat.Discards.Add(card), HasActed = true };
+            _lastDiscard = (at, card);
+            _lastMove = null;
+            _drawn = null;
+            if (SeatOf(next) is { } turn && turn != NextToPlay(at))
+            {
+                _lost = true;
+            }
+        }
+
+        /// <summary>852: a card from the stock — which, to the drawer alone.</summary>
+        public void Drew(string? drawer, Card? card)
+        {
+            if (SeatOf(drawer) is not { } at)
+            {
+                return;
+            }
+
+            var seat = _seats[at];
+            _seats[at] = seat with { Cards = seat.Cards + 1, HasActed = true };
+            _stock--;
+            Moved(at, MoveKind.Draw, card);
+            _lost |= _stock < 0;
+        }
+
+        /// <summary>853: the last discard eaten — off its thrower's discards, into the eater's eaten cards — at the rules' price.</summary>
+        public void Ate(string? eater, string? victim, Card card, bool isFinal)
+        {
+            if (SeatOf(eater) is not { } at || SeatOf(victim) is not { } from)
+            {
+                return;
+            }
+
+            var thrower = _seats[from];
+            if (_lastDiscard is not { } discard || discard != (from, card) || thrower.Discards.IsEmpty || thrower.Discards[^1] != card)
+            {
+                _lost = true;
+                return;
+            }
+
+            _seats[from] = thrower with { Discards = thrower.Discards.RemoveAt(thrower.Discards.Length - 1) };
+            var seat = _seats[at];
+            _seats[at] = seat with { Cards = seat.Cards + 1, Eaten = seat.Eaten.With(card), HasActed = true };
+            _eats.Add(new Eat(at, from, card, isFinal, isFinal ? Round.FinalEatStakes : Round.EatStakes));
+            Moved(at, MoveKind.Eat);
+        }
+
+        /// <summary>854: a seat's melds onto the table, numbered on from the last, its eaten cards in them; the place of its lay.</summary>
+        public void Laid(string? layer, List<(int Id, CardSet Cards)> melds)
+        {
+            if (SeatOf(layer) is not { } at)
+            {
+                return;
+            }
+
+            var seat = _seats[at];
+            var place = _seats.Count(other => other.LaidOrder is not null);
+            var laid = 0;
+            foreach (var (id, cards) in melds)
+            {
+                if (id != _melds.Count + 1 || Meld.Classify(cards) is not { } meld)
+                {
+                    _lost = true;
+                    return;
+                }
+
+                _melds.Add(id, new LaidMeld(id, at, meld));
+                laid += cards.Count;
+            }
+
+            _seats[at] = seat with { Cards = seat.Cards - laid, Eaten = CardSet.Empty, LaidOrder = place };
+            Moved(at, MoveKind.Lay);
+            _lost |= seat.LaidOrder is not null || melds.Count == 0;
+        }
+
+        /// <summary>856: cards sent onto other seats' melds, each growing its meld.</summary>
+        public void Sent(string? sender, List<(int Id, Card Card)> cards)
+        {
+            if (SeatOf(sender) is not { } at)
+            {
+                return;
+            }
+
+            foreach (var (id, card) in cards)
+            {
+                if (!_melds.TryGetValue(id, out var target) || target.Seat == at || target.Meld.Extend(card) is not { } grown)
+                {
+                    _lost = true;
+                    return;
+                }
+
+                _melds[id] = target with { Meld = grown };
+            }
+
+            var seat = _seats[at];
+            _seats[at] = seat with { Cards = seat.Cards - cards.Count };
+            Moved(at, MoveKind.Send);
+            _lost |= seat.LaidOrder is null || cards.Count == 0;
+        }
+
+        // A move of a seat in its turn: no discard is left to eat; this seat's own move is its last, and a draw its card.
+        private void Moved(int at, MoveKind kind, Card? drawn = null)
+        {
+            _lastDiscard = null;
+            _lastMove = at == 0 ? kind : null;
+            _drawn = at == 0 ? drawn : null;
+        }
+
+        // A player of the round, numbered from this seat; null — and the table lost — for anybody else, or once it is lost.
+        private int? SeatOf(string? player)
+        {
+            var at = _lost || player is null ? -1 : Array.IndexOf(_order, player);
+            _lost |= at < 0;
+            return at < 0 ? null : at;
+        }
+
+        // The rules' next seat: on around from the one that threw, the first with a turn left.
+        private int? NextToPlay(int from)
+        {
+            for (var step = 1; step <= _seats.Length; step++)
+            {
+                var at = (from + step) % _seats.Length;
+                if (_seats[at].Discards.Length < Deal.TurnsPerSeat)
+                {
+                    return at;
+                }
+            }
+
+            return null;
+        }
+    }
 }

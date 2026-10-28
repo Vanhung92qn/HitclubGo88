@@ -11,7 +11,12 @@
 -- board: the read-only SECURITY DEFINER window the admin page polls (round, countdown, gate totals, recent results, the
 --   pending override, a jackpot pool once the game has one); display only.
 --
--- Live-safe: a new table, a new function, grants; no lock a running round holds. Numbered V102 (V100-V101 are the game's).
+-- The board belongs to admin_board_reader (V140: an admin page's SECURITY DEFINER function belongs to a NOLOGIN role of its own,
+-- never to the role that migrates - CLAUDE.md section 3.3), given here the two Rong Ho tables V140 did not grant it; the round
+-- and its players it reads already (V140).
+--
+-- Live-safe: a new table, a new function, grants; no lock a running round holds. Numbered V102 (V100-V101 are the game's),
+-- stamped after V140 (20261029040000) so a new database and production run it in the same order.
 
 -- ---------------------------------------------------------------------------------------------------
 -- set result: the pending / applied overrides (at most one pending per game).
@@ -123,3 +128,6 @@ $$;
 
 REVOKE ALL ON FUNCTION game.rongho_admin_table(smallint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION game.rongho_admin_table(smallint) TO backoffice_app;
+
+GRANT SELECT ON game.rongho_round_gate, game.rongho_result_override TO admin_board_reader;
+ALTER FUNCTION game.rongho_admin_table(smallint) OWNER TO admin_board_reader;

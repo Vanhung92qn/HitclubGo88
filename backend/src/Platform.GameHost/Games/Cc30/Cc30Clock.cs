@@ -1,11 +1,11 @@
-namespace Platform.GameHost.Games.Sicbo;
+namespace Platform.GameHost.Games.Cc30;
 
 /// <summary>
 /// The database's clock as this host sees it, and the versions of what the host tells the clients. A round's instants are
 /// the database's (they were written on its clock), and the client counts each phase as <c>nt − svt</c>
 /// (BTGameState.ts:1547-1552): so <c>svt</c> is read on the same clock — the host's own, shifted by the offset last seen.
 /// </summary>
-internal sealed class SicboClock(TimeProvider time)
+internal sealed class Cc30Clock(TimeProvider time)
 {
     private long _offsetTicks;
     private long _lastVersion;

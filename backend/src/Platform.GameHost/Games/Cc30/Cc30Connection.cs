@@ -4,9 +4,9 @@ using System.Threading.Channels;
 using Platform.GameHost.Realtime;
 using Platform.Protocol.Cc30;
 
-namespace Platform.GameHost.Games.Sicbo;
+namespace Platform.GameHost.Games.Cc30;
 
-/// <summary>What a cc30 socket does with what its connection has read; <see cref="SicboSession"/> is the one implementation.</summary>
+/// <summary>What a cc30 socket does with what its connection has read; <see cref="Cc30Session"/> is the one implementation.</summary>
 internal interface ICc30Protocol
 {
     /// <summary>A <c>q52</c> request, already acknowledged. On the read loop: it must never wait. Null to read on; otherwise how to close.</summary>
@@ -233,7 +233,7 @@ internal sealed partial class Cc30Connection
                 }
                 catch (Exception ex)
                 {
-                    SicboLog.HandlerFailed(_logger, ex);
+                    Log.HandlerFailed(_logger, ex);
                     closing = Closing.ServerError;
                 }
 
@@ -245,7 +245,7 @@ internal sealed partial class Cc30Connection
         }
         catch (Exception ex) when (ex is WebSocketException or IOException)
         {
-            SicboLog.Dropped(_logger, ex.Message);
+            Log.Dropped(_logger, ex.Message);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -262,7 +262,7 @@ internal sealed partial class Cc30Connection
     {
         if (!_messages.TryTake())
         {
-            SicboLog.OverBudget(_logger);
+            Log.OverBudget(_logger);
             return Closing.TooManyFrames;
         }
 
@@ -276,7 +276,7 @@ internal sealed partial class Cc30Connection
                 return null;
 
             case Cc30Rejected rejected:
-                SicboLog.Rejected(_logger, rejected.Reason);
+                Log.Rejected(_logger, rejected.Reason);
                 return Closing.Malformed;
 
             case SocketIoPacket { Type: SocketIoPacketType.Connect, Namespace: SocketIoEncoder.Root }:
@@ -308,7 +308,7 @@ internal sealed partial class Cc30Connection
             case SocketIoPacket packet:
                 if (!Cc30Envelope.TryReadRequest(packet, Key, out var request, out var rejection))
                 {
-                    SicboLog.RejectedPacket(_logger, rejection, packet.Type, packet.Namespace.Length <= 64 ? packet.Namespace : packet.Namespace[..64]);
+                    Log.RejectedPacket(_logger, rejection, packet.Type, packet.Namespace.Length <= 64 ? packet.Namespace : packet.Namespace[..64]);
                     return Closing.Malformed;
                 }
 
@@ -317,7 +317,7 @@ internal sealed partial class Cc30Connection
                 return Enqueue([SocketIoEncoder.Ack(SocketIoEncoder.Root, packet.Id!.Value)]) ?? protocol.OnRequest(request);
 
             default:
-                SicboLog.Rejected(_logger, Cc30Rejection.NotARequest);
+                Log.Rejected(_logger, Cc30Rejection.NotARequest);
                 return Closing.Malformed;
         }
     }
@@ -363,7 +363,7 @@ internal sealed partial class Cc30Connection
         {
             if (length >= MaxMessageBytes)
             {
-                SicboLog.TooBig(_logger);
+                Log.TooBig(_logger);
                 await CloseOrAwaitAsync(Closing.FrameTooBig);
                 return null;
             }
@@ -403,12 +403,12 @@ internal sealed partial class Cc30Connection
         var cancelled = stop.CancelAsync();
         _socket.Abort();
         await cancelled;
-        SicboLog.CutOff(_logger);
+        Log.CutOff(_logger);
     }
 
     private readonly record struct Message(WebSocketMessageType Codec, int Length);
 
-    private static partial class SicboLog
+    private static partial class Log
     {
         [LoggerMessage(Level = LogLevel.Error, Message = "A cc30 message could not be handled: the socket is closed with 1011")]
         public static partial void HandlerFailed(ILogger logger, Exception exception);

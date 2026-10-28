@@ -11,7 +11,7 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261028103000_RongHoJackpot")]
+    [Migration("20261029041000_RongHoJackpot")]
     partial class RongHoJackpot
     {
         /// <inheritdoc />

@@ -152,9 +152,10 @@ class RealRepositoryTests(unittest.TestCase):
     def test_the_gamehost_is_built_from_the_source_tree_but_the_projects_it_does_not_reach_and_the_common_files(self):
         # Games.TienLen was out of every image while no host served the game. Since step P6.5a the game host references
         # it (the game class behind the card tables): the rules are in its image, and a change of them moves its tag.
+        # Games.Baccarat is out the same way until its table plugs into the host (docs/THIET-KE-BACCARAT.md §7, step E).
         self.assertEqual(
-            ["backend/src", ":(exclude)backend/src/Platform.Admin", ":(exclude)backend/src/Platform.Api",
-             ":(exclude)backend/src/Platform.LoadGen", ":(exclude)backend/src/Platform.Migrator",
+            ["backend/src", ":(exclude)backend/src/Games.Baccarat", ":(exclude)backend/src/Platform.Admin",
+             ":(exclude)backend/src/Platform.Api", ":(exclude)backend/src/Platform.LoadGen", ":(exclude)backend/src/Platform.Migrator",
              ":(exclude)backend/src/Platform.Worker"] + st.COMMON,
             st.inputs(str(REPOSITORY), "gamehost"))
         # No other host reaches them: the api, the worker and the migrator are built without the game's rules.

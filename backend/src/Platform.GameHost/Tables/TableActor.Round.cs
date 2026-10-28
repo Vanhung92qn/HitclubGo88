@@ -361,8 +361,9 @@ internal sealed partial class TableActor
                 var request = new DealRequest(deal, _stake, _memory);
 
                 // Holding per round, what each seat of the deal may lose at most; at a table of the table stack, the least
-                // chips a seat must bring — a stake: what each seat of the round puts in first. Its chips are what it holds.
-                var hold = _buyIn is null ? _game.HoldFor(_stake, deal.Length) : _stake;
+                // chips a seat must bring — what each seat of the round may have to put in first (a stake; Poker's big blind
+                // two). Its chips are what it holds.
+                var hold = _buyIn is { } buyIn ? buyIn.LeastDealt(_stake) : _game.HoldFor(_stake, deal.Length);
                 if (hold < _stake || hold <= 0 || hold > MostHold)
                 {
                     throw new InvalidOperationException($"Game {_game.GameId} holds {hold} at stake {_stake}: a hold covers the stake at least, and fits a frame.");
@@ -569,7 +570,7 @@ internal sealed partial class TableActor
 
             if (refused.Fault == SeatHoldFault.CannotCover && _buyIn is not null)
             {
-                // Fewer chips than a stake under the lock (the table's own number was older): the seat stays, NOT dealt
+                // Fewer chips than the least dealt under the lock (the table's own number was older): the seat stays, NOT dealt
                 // in — the rule of a short seat decides when it leaves (K3). Its funds, refreshed above, say so; funds that
                 // would deal it again are no progress, and counted as none.
                 _metrics.HoldRefused("short of chips");

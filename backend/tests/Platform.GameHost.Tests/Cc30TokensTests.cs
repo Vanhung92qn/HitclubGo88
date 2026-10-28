@@ -1,18 +1,18 @@
 using Microsoft.Extensions.Time.Testing;
-using Platform.GameHost.Games.Sicbo;
+using Platform.GameHost.Games.Cc30;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// The tokens a Sicbo socket answers to (owner 2026-10-13, "Gia hạn như live"): its newest and the one before it, no other;
+/// The tokens a cc30 socket answers to (owner 2026-10-13, "Gia hạn như live"): its newest and the one before it, no other;
 /// a renewal at most once every four minutes — about a dozen tokens an hour a socket at most.
 /// </summary>
-public sealed class SicboTokensTests
+public sealed class Cc30TokensTests
 {
     [Fact]
     public void A_socket_answers_to_its_newest_token_and_the_one_before_it_only()
     {
-        var tokens = new SicboTokens("a", new FakeTimeProvider());
+        var tokens = new Cc30Tokens("a", new FakeTimeProvider());
         Assert.True(tokens.Accepts("a"));
         Assert.False(tokens.Accepts("b"));
         Assert.False(tokens.Accepts(null));
@@ -32,15 +32,15 @@ public sealed class SicboTokensTests
     public void A_renewal_starts_at_most_once_every_four_minutes_whether_it_issued_or_not()
     {
         var time = new FakeTimeProvider();
-        var tokens = new SicboTokens("a", time);
+        var tokens = new Cc30Tokens("a", time);
 
         Assert.True(tokens.TryStartRenewal());
         Assert.False(tokens.TryStartRenewal());
-        time.Advance(SicboTokens.RenewEvery - TimeSpan.FromSeconds(1));
+        time.Advance(Cc30Tokens.RenewEvery - TimeSpan.FromSeconds(1));
         Assert.False(tokens.TryStartRenewal());
         time.Advance(TimeSpan.FromSeconds(1));
         Assert.True(tokens.TryStartRenewal());
-        Assert.Equal(TimeSpan.FromMinutes(4), SicboTokens.RenewEvery);
+        Assert.Equal(TimeSpan.FromMinutes(4), Cc30Tokens.RenewEvery);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class SicboTokensTests
         await schedule.RenewsAsync();
 
         Assert.Equal(["tick", "renew", "tick", "renew"], await schedule.EndAsync());
-        Assert.Equal(TimeSpan.FromMinutes(10), SicboTokens.RenewalPeriod);
+        Assert.Equal(TimeSpan.FromMinutes(10), Cc30Tokens.RenewalPeriod);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class SicboTokensTests
         await schedule.RenewsAsync();
 
         Assert.Equal(["tick", "renew", "tick", "renew", "tick", "renew", "tick", "tick", "renew"], await schedule.EndAsync());
-        Assert.Equal(TimeSpan.FromMinutes(30), SicboTokens.ActivityWindow);
+        Assert.Equal(TimeSpan.FromMinutes(30), Cc30Tokens.ActivityWindow);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class SicboTokensTests
         await schedule.RenewsAsync();
         // Ended on its own: no period after it looks again.
         await schedule.Loop.WaitAsync(Patience, TestContext.Current.CancellationToken);
-        schedule.Time.Advance(SicboTokens.RenewalPeriod * 3);
+        schedule.Time.Advance(Cc30Tokens.RenewalPeriod * 3);
 
         Assert.Equal(["tick", "renew"], await schedule.EndAsync());
     }
@@ -122,7 +122,7 @@ public sealed class SicboTokensTests
 
         public Schedule()
         {
-            Tokens = new SicboTokens("a", Time);
+            Tokens = new Cc30Tokens("a", Time);
             Loop = Tokens.RenewWhileSeatedAsync(
                 () =>
                 {
@@ -144,7 +144,7 @@ public sealed class SicboTokensTests
 
         public FakeTimeProvider Time { get; } = new();
 
-        public SicboTokens Tokens { get; }
+        public Cc30Tokens Tokens { get; }
 
         public Task Loop { get; }
 
@@ -153,12 +153,12 @@ public sealed class SicboTokensTests
         public bool LoginLives { get; init; } = true;
 
         /// <summary>Run as a period begins (its number, from 1), before it looks at the player's activity.</summary>
-        public Action<SicboTokens, int>? OnPeriod { get; init; }
+        public Action<Cc30Tokens, int>? OnPeriod { get; init; }
 
         /// <summary>The clock on a period, which looks; whatever it decides, the clock moving on can only make it renew less.</summary>
         public async Task LooksAsync()
         {
-            Time.Advance(SicboTokens.RenewalPeriod);
+            Time.Advance(Cc30Tokens.RenewalPeriod);
             Assert.True(await _ticks.WaitAsync(Patience, TestContext.Current.CancellationToken), "the period was never looked at");
         }
 

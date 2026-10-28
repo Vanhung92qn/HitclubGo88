@@ -22,7 +22,8 @@ const NAMED: Record<string, string> = {
   '5:straight': 'Liêng',
 }
 
-// A seat's rank in the bias (V034 effective label): 3 TEST · 2 BOT · 1 VIP · 0 everybody else.
+// A seat's rank in the bias (V034 effective label): 3 TEST · 2 BOT · 0 everybody else — a VIP too since 2026-10-29
+// (owner: a VIP is a user); rank 1 only in the journal's older rounds.
 const RANKS: Record<number, { name: string; cls: string }> = {
   3: { name: 'TEST', cls: 'test' },
   2: { name: 'BOT', cls: 'bot' },
@@ -46,7 +47,10 @@ function kindName(gameId: number, kind: string): string {
 }
 
 function goalName(gameId: number, goal: string): string {
-  return goal === 'bias' ? 'Bias theo nhãn' : `Set bài: ${kindName(gameId, goal)}`
+  if (goal === 'bias') return 'Bias theo nhãn'
+  if (goal === 'recover:light') return 'Gỡ lỗ bot: nhẹ (bài đẹp nhất bàn)'
+  if (goal === 'recover:strong') return 'Gỡ lỗ bot: mạnh (bài mạnh nhất)'
+  return `Set bài: ${kindName(gameId, goal)}`
 }
 
 function time(at: string | null): string {
@@ -169,8 +173,8 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
         <div>
           <h1 className="page-title reveal">Can thiệp game bài</h1>
           <p className="page-sub reveal d1">
-            Server rút nhiều bộ chia bằng chính hàm chia của game (RNG mật mã) rồi chọn một bộ. Set bài một ván được ưu tiên
-            hơn bias. Không đụng tiền: ván chọn ra quyết toán như mọi ván.
+            Server rút nhiều bộ chia bằng chính hàm chia của game (RNG mật mã) rồi chọn một bộ. Thứ tự ưu tiên: set bài một ván,
+            rồi gỡ lỗ bot (trang Bot game bài), rồi bias. Không đụng tiền: ván chọn ra quyết toán như mọi ván.
           </p>
         </div>
         <div className="page-actions reveal d2">
@@ -188,8 +192,8 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
 
       <h2 className="t-h reveal" style={{ margin: '0 0 .5rem' }}>Bias chia bài theo nhãn</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
-        % số ván server chọn bộ chia xếp tay bài theo nhãn: TEST mạnh nhất, rồi BOT, rồi VIP, rồi những người còn lại (admin,
-        chưa gắn nhãn). 0 = tắt · 100 = mọi ván. Bàn chỉ có một hạng nhãn thì không có gì để nghiêng. Gắn nhãn ở trang Người chơi.
+        % số ván server chọn bộ chia xếp tay bài theo nhãn: TEST mạnh nhất, rồi BOT, rồi những người còn lại (VIP vẫn là
+        user; admin; chưa gắn nhãn). 0 = tắt · 100 = mọi ván. Bàn chỉ có một hạng nhãn thì không có gì để nghiêng. Gắn nhãn ở trang Người chơi.
       </p>
       <div className="table-wrap reveal d1" style={{ marginBottom: '1.5rem' }}>
         <table className="tbl">

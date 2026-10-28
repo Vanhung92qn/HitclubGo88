@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Threading.Channels;
+using Platform.Core.Time;
 using Platform.Infrastructure.Tables;
 
 namespace Platform.GameHost.Tables;
@@ -21,13 +22,21 @@ namespace Platform.GameHost.Tables;
 /// host is offered it — and the writer stamps its row applied (status 1 → 2, under that condition). Until a read no
 /// longer finds it pending, the mark stands.</para>
 /// <para><b>Ranks.</b> A player's rank is its effective label (<c>coalesce(label, kind)</c>, V034), read for the players
-/// this host's tables seat: TEST 3, BOT 2, VIP 1, everybody else — the admin, a player with no label — 0 (owner,
-/// 2026-10-28). A player seated less than a period ago may not be read yet: it ranks 0 until it is.</para>
+/// this host's tables seat: TEST 3, BOT 2, everybody else — a VIP (a user, owner 2026-10-28), the admin, a player with no
+/// label — 0. A player seated less than a period ago may not be read yet: it ranks 0 until it is.</para>
+/// <para><b>A bot's recovery</b> (docs/THIET-KE-BOT-GAME-BAI.md §12). For a game whose bots are on with a loss cap and a
+/// recovery mode, every read also reads the nets of the seated bots' card rounds settled since the business day began
+/// (<see cref="BotRecovery"/>): a recovering bot's deals at that game are steered before the bias, after a set hand. The
+/// figures are the ledger's at each read, never a count kept here; a read of them that fails recovers nobody until one
+/// succeeds, and leaves the other levers as they are.</para>
 /// </remarks>
 /// <param name="players">The players this host's tables seat or keep a place for, now.</param>
 /// <param name="labClosed">Whether public sign-up is closed: the lab gate, asked at every read.</param>
+/// <param name="botSettings">Every card game's bot settings as the bots' director last read them — none while it cannot: what tells a game's recovery. Null: no recovery.</param>
+/// <param name="calendar">The business day a recovery counts a bot's rounds in. Null: no recovery.</param>
 internal sealed class DealLevers(
-    ICardDealLevers store, Func<IEnumerable<long>> players, Func<bool> labClosed, TimeProvider time, ILogger logger) : IDealLevers
+    ICardDealLevers store, Func<IEnumerable<long>> players, Func<bool> labClosed, TimeProvider time, ILogger logger,
+    Func<IEnumerable<CardBotSettingsRow>>? botSettings = null, BusinessCalendar? calendar = null) : IDealLevers
 {
     /// <summary>How often the levers are read: a change reaches the next deals within it.</summary>
     public static readonly TimeSpan Period = TimeSpan.FromSeconds(2);
@@ -40,21 +49,20 @@ internal sealed class DealLevers(
 
     private const int TestLabel = 6;
     private const int BotLabel = 2;
-    private const int VipLabel = 7;
 
     private readonly ConcurrentDictionary<long, byte> _spent = new();
     private readonly Channel<DealSteered> _toWrite = Channel.CreateUnbounded<DealSteered>(new UnboundedChannelOptions { SingleReader = true });
     private volatile Levers _now = Levers.None;
 
-    // The read loop's own: reads that failed in a row.
+    // The read loop's own: reads that failed in a row, and reads of the bots' nets that failed in a row.
     private int _failures;
+    private int _recoveryFailures;
 
-    /// <summary>The rank of an effective label: TEST 3, BOT 2, VIP 1, any other 0.</summary>
+    /// <summary>The rank of an effective label: TEST 3, BOT 2, any other 0 — a VIP's included (owner, 2026-10-28: a VIP is a user).</summary>
     public static int RankOf(int effectiveLabel) => effectiveLabel switch
     {
         TestLabel => 3,
         BotLabel => 2,
-        VipLabel => 1,
         _ => 0,
     };
 
@@ -76,13 +84,14 @@ internal sealed class DealLevers(
             }
         }
 
+        var recovery = setHand is null ? RecoveryOf(now, gameId, seats) : null;
         var bias = now.Bias.GetValueOrDefault(gameId);
-        if (setHand is null && bias <= 0)
+        if (setHand is null && recovery is null && bias <= 0)
         {
             return null;
         }
 
-        return new DealSteer(bias, [.. seats.Select(dealt => now.Ranks.GetValueOrDefault(dealt.PlayerId))], setHand);
+        return new DealSteer(bias, [.. seats.Select(dealt => RankOf(now.Labels.GetValueOrDefault(dealt.PlayerId)))], setHand, recovery);
     }
 
     public void Steered(DealSteered steered)
@@ -121,16 +130,18 @@ internal sealed class DealLevers(
             }
 
             var bias = rows.Bias.Where(row => row.Percent > 0).ToFrozenDictionary(row => (int)row.GameId, row => (int)row.Percent);
-            FrozenDictionary<long, int> ranks = FrozenDictionary<long, int>.Empty;
-            if (bias.Count > 0 || setHands.Count > 0)
+            var rules = RecoveryRules();
+            FrozenDictionary<long, int> labels = FrozenDictionary<long, int>.Empty;
+            if (bias.Count > 0 || setHands.Count > 0 || rules.Length > 0)
             {
                 var seated = players().Distinct().ToArray();
                 if (seated.Length > 0)
                 {
-                    var labels = await store.LabelsAsync(seated, stop);
-                    ranks = labels.ToFrozenDictionary(label => label.Key, label => RankOf(label.Value));
+                    labels = (await store.LabelsAsync(seated, stop)).ToFrozenDictionary(label => label.Key, label => (int)label.Value);
                 }
             }
+
+            var recovering = rules.Length > 0 ? await RecoveringAsync(rules, labels, stop) : FrozenDictionary<int, GameRecovery>.Empty;
 
             // A set hand no longer pending in the database was stamped applied (or cancelled): its mark here is done.
             var pending = rows.SetHands.Select(row => row.Id).ToHashSet();
@@ -139,7 +150,7 @@ internal sealed class DealLevers(
                 _spent.TryRemove(id, out _);
             }
 
-            _now = new Levers(Read: true, bias, setHands.ToImmutable(), ranks);
+            _now = new Levers(Read: true, bias, setHands.ToImmutable(), labels, recovering);
             _failures = 0;
         }
         catch (Exception fault) when (fault is not OperationCanceledException || !stop.IsCancellationRequested)
@@ -151,6 +162,82 @@ internal sealed class DealLevers(
                 TableLog.LeversNotRead(logger, failures, TableLog.Describe(fault));
             }
         }
+    }
+
+    /// <summary>
+    /// The deal's recovering bots at <paramref name="gameId"/>, the deepest loss first: none at a deal of bots alone while
+    /// the game recovers only where a person sits, and none when every seat of the deal recovers — nobody to take from.
+    /// </summary>
+    private static DealRecovery? RecoveryOf(Levers now, int gameId, ImmutableArray<DealtSeat> seats)
+    {
+        if (!now.Recovering.TryGetValue(gameId, out var game))
+        {
+            return null;
+        }
+
+        // A person: a seat whose label was read and is not BOT. A player not read yet is nobody yet — the closed side.
+        if (game.PeopleOnly && !seats.Any(dealt => now.Labels.TryGetValue(dealt.PlayerId, out var label) && label != BotLabel))
+        {
+            return null;
+        }
+
+        var recovering = new List<(int At, long Net)>();
+        for (var at = 0; at < seats.Length; at++)
+        {
+            if (game.Nets.TryGetValue(seats[at].PlayerId, out var net))
+            {
+                recovering.Add((at, net));
+            }
+        }
+
+        return recovering.Count == 0 || recovering.Count == seats.Length
+            ? null
+            : new DealRecovery(game.Mode, [.. recovering.OrderBy(seat => seat.Net).Select(seat => seat.At)]);
+    }
+
+    /// <summary>The games whose bots recover: on, with a loss cap above 0 and a mode the dealer knows. None without the director's settings or a calendar.</summary>
+    private CardBotSettingsRow[] RecoveryRules() =>
+        botSettings is null || calendar is null
+            ? []
+            : [.. botSettings().Where(row => row.Enabled && row.LossCap > 0 && row.RecoveryMode is (short)RecoveryMode.Light or (short)RecoveryMode.Strong)];
+
+    /// <summary>
+    /// The seated bots that are recovering, by game, with their nets for the day — from the ledger, at this read. A read of
+    /// the nets that fails recovers nobody (closed: never "it surely lost" on figures not read), and is logged.
+    /// </summary>
+    private async Task<FrozenDictionary<int, GameRecovery>> RecoveringAsync(CardBotSettingsRow[] rules, FrozenDictionary<long, int> labels, CancellationToken stop)
+    {
+        var bots = labels.Where(label => label.Value == BotLabel).Select(label => label.Key).ToArray();
+        if (bots.Length == 0)
+        {
+            return FrozenDictionary<int, GameRecovery>.Empty;
+        }
+
+        IReadOnlyDictionary<long, IReadOnlyList<long>> nets;
+        try
+        {
+            var day = calendar!.BusinessDayOf(time.GetUtcNow());
+            nets = await store.NetsSinceAsync(bots, calendar.StartOf(day), stop);
+            _recoveryFailures = 0;
+        }
+        catch (Exception fault) when (fault is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            var failures = ++_recoveryFailures;
+            if (int.IsPow2(failures))
+            {
+                TableLog.RecoveryNotRead(logger, failures, TableLog.Describe(fault));
+            }
+
+            return FrozenDictionary<int, GameRecovery>.Empty;
+        }
+
+        IReadOnlyList<long> NetsOf(long bot) => nets.TryGetValue(bot, out var own) ? own : [];
+        return rules.ToFrozenDictionary(
+            rule => (int)rule.GameId,
+            rule => new GameRecovery(
+                (RecoveryMode)rule.RecoveryMode,
+                rule.RecoverWithPeopleOnly,
+                bots.Where(bot => BotRecovery.IsRecovering(NetsOf(bot), rule.LossCap, rule.RecoveryExit)).ToFrozenDictionary(bot => bot, bot => NetsOf(bot).Sum())));
     }
 
     /// <summary>A set hand's kind as its row says it (<c>strongest</c>, <c>weakest</c>, <c>named:&lt;hand&gt;</c>); null for a kind this host does not know.</summary>
@@ -249,9 +336,15 @@ internal sealed class DealLevers(
     /// <summary>A set hand waiting, and its game.</summary>
     private sealed record WaitingHand(int GameId, SetHand Hand);
 
+    /// <summary>One game's recovery as a read found it.</summary>
+    /// <param name="Nets">Each recovering bot seated now, and its net for the business day.</param>
+    private sealed record GameRecovery(RecoveryMode Mode, bool PeopleOnly, FrozenDictionary<long, long> Nets);
+
     /// <summary>The levers as one read found them; <see cref="None"/> before the first read, after a failed one, and while the lab gate is open.</summary>
-    private sealed record Levers(bool Read, FrozenDictionary<int, int> Bias, ImmutableArray<WaitingHand> SetHands, FrozenDictionary<long, int> Ranks)
+    /// <param name="Labels">The effective label of each seated player that was read.</param>
+    private sealed record Levers(
+        bool Read, FrozenDictionary<int, int> Bias, ImmutableArray<WaitingHand> SetHands, FrozenDictionary<long, int> Labels, FrozenDictionary<int, GameRecovery> Recovering)
     {
-        public static Levers None { get; } = new(false, FrozenDictionary<int, int>.Empty, [], FrozenDictionary<long, int>.Empty);
+        public static Levers None { get; } = new(false, FrozenDictionary<int, int>.Empty, [], FrozenDictionary<long, int>.Empty, FrozenDictionary<int, GameRecovery>.Empty);
     }
 }

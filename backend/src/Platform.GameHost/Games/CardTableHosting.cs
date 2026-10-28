@@ -115,14 +115,17 @@ internal static class CardTableHosting
 
         // The admin's levers over the deals (docs/THIET-KE-CAN-THIEP-GAME-BAI.md), on the platform's pool: read every two
         // seconds off the tables' loops — the labels of the players the HOST seats (asked of it at each read, as the
-        // registry writer asks it) — and behind the lab gate every intervention shares.
+        // registry writer asks it) — and behind the lab gate every intervention shares. A bot's recovery
+        // (docs/THIET-KE-BOT-GAME-BAI.md §12) takes its rule from the settings the bots' director read, asked at each read.
         services.AddSingleton<ICardDealLevers>(provider => new CardDealLeverStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddSingleton(provider => new DealLevers(
             provider.GetRequiredService<ICardDealLevers>(),
             () => provider.GetRequiredService<TableHost>().Players(),
             () => IdentityOptions.RegistrationClosed(configuration),
             provider.GetRequiredService<TimeProvider>(),
-            Log(provider)));
+            Log(provider),
+            () => provider.GetRequiredService<CardBotDirector>().Settings(),
+            provider.GetService<BusinessCalendar>()));
         services.AddSingleton(provider => new TableDealer(provider.GetRequiredService<DealLevers>(), Log(provider)));
 
         // The writer asks the garbage rule's question of the tables the HOST holds — once its slot is swept; the host is

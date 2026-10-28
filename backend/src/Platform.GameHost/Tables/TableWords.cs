@@ -123,7 +123,7 @@ internal static class TableWords
     public const string ClosedByOperatorChipsKept = "Bàn đã được đóng để bảo trì. Chip của bạn được giữ nguyên.";
 
     /// <summary>
-    /// The table stack (docs/THIET-KE-VI-BAN.md §11 Q-D, the owner's words): a seat with fewer chips than a stake did not
+    /// The table stack (docs/THIET-KE-VI-BAN.md §11 Q-D, the owner's words): a seat with fewer chips than the least dealt did not
     /// buy within its time at a waiting table (K3).
     /// </summary>
     public const string NotEnoughChips = "Bạn đã rời bàn vì không đủ chip cho ván tiếp theo.";

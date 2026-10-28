@@ -12,7 +12,11 @@
 -- the row the worker's jackpot-pop writes. Only the three sides pop (1 Rong, 2 Ho, 3 Hoa; Q5: gold, purple, green); any
 -- other gate, a game without a pool, no round taking bets, or an ask already standing for the round returns NULL.
 --
--- Live-safe: one row, a new function, grants; no lock a running round holds. Numbered V103 (V100-V102 are the game's).
+-- The ask belongs to jackpot_asker (V140, as Bau Cua's and Xoc Dia's asks), given here the columns of the Rong Ho round it
+-- reads; the pool's game and the ask itself (game.jackpot_pop) it has already (V140).
+--
+-- Live-safe: one row, a new function, grants; no lock a running round holds. Numbered V103 (V100-V102 are the game's),
+-- stamped after V140 (20261029041000).
 
 INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, cap, updated_at) VALUES (507, 50000000, 50000000, 650, NULL, now());
 
@@ -55,3 +59,6 @@ $$;
 
 REVOKE ALL ON FUNCTION game.admin_ask_rongho_jackpot(smallint, smallint, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION game.admin_ask_rongho_jackpot(smallint, smallint, text, text) TO backoffice_app;
+
+GRANT SELECT (id, gn, game_id, status, closes_at) ON game.rongho_round TO jackpot_asker;
+ALTER FUNCTION game.admin_ask_rongho_jackpot(smallint, smallint, text, text) OWNER TO jackpot_asker;

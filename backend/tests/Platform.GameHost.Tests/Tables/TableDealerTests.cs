@@ -184,6 +184,59 @@ public sealed class TableDealerTests
     }
 
     [Fact]
+    public void A_light_recovery_puts_the_recovering_bots_cards_on_top_at_every_deal_with_or_without_a_bias()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(0, [0, 2, 2, 2], null, new DealRecovery(RecoveryMode.Light, [2])));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(12);
+
+        for (var deal = 0; deal < 200; deal++)
+        {
+            var strengths = ((StrengthRound)dealer.Deal(game, 1, deal, FourSeats, random)).Strengths;
+            Assert.True(strengths[2] > strengths.Where((_, at) => at != 2).Max(), $"deal {deal}: {string.Join(',', strengths)}");
+        }
+
+        Assert.Equal(0, game.Deals);
+        Assert.Equal(200, levers.Steered.Count);
+        Assert.All(levers.Steered, steered => Assert.True(steered is { Lever: DealLever.Recovery, Goal: "recover:light", Reached: true, SetHand: null }));
+
+        // The journal keeps the seats' own ranks: who was a bot, not who was helped.
+        Assert.Equal([0, 2, 2, 2], levers.Steered[0].Seats.Select(seat => seat.Rank));
+    }
+
+    [Fact]
+    public void A_strong_recovery_deals_its_deepest_loss_the_strongest_of_many_deals()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(0, [0, 2, 2, 2], null, new DealRecovery(RecoveryMode.Strong, [3, 1])));
+
+        var top = ((StrengthRound)new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 8, FourSeats, new SeededRandom(13))).Strengths;
+
+        Assert.True(top[3] > top.Where((_, at) => at != 3).Max());
+        Assert.True(top[3] > 950_000, $"{top[3]}");
+        Assert.True(levers.Steered.Single() is { Lever: DealLever.Recovery, Goal: "recover:strong", Reached: true, Candidates: TableDealer.SetHandCandidates, SetHand: null });
+    }
+
+    [Fact]
+    public void A_recovery_comes_after_a_set_hand_and_before_the_bias()
+    {
+        var game = new StrengthGame();
+
+        // The bias wants seat 0 (TEST) on top, the recovery seat 1: the recovery wins.
+        var overBias = new FixedLevers(new DealSteer(100, [3, 2], null, new DealRecovery(RecoveryMode.Light, [1])));
+        var round = (StrengthRound)new TableDealer(overBias, NullLogger.Instance).Deal(game, 1, 14, TwoSeats, new SeededRandom(14));
+        Assert.True(round.Strengths[1] > round.Strengths[0]);
+        Assert.Equal(DealLever.Recovery, overBias.Steered.Single().Lever);
+
+        // The levers never offer both; were they to, the set hand would come first.
+        var underSetHand = new FixedLevers(new DealSteer(0, [0, 2], new SetHand(17, 101, SetHandKind.Weakest, null), new DealRecovery(RecoveryMode.Light, [0])));
+        var weakest = (StrengthRound)new TableDealer(underSetHand, NullLogger.Instance).Deal(game, 1, 15, TwoSeats, new SeededRandom(15));
+        Assert.True(weakest.Strengths[0] < weakest.Strengths[1]);
+        Assert.Equal(DealLever.SetHand, underSetHand.Steered.Single().Lever);
+    }
+
+    [Fact]
     public void Steering_that_throws_deals_the_games_own_round_and_steers_nothing()
     {
         var game = new StrengthGame { StrengthThrows = true };

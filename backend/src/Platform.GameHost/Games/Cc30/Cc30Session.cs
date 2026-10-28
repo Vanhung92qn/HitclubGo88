@@ -1,0 +1,386 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using Platform.Core.Identity;
+using Platform.Core.Ledger;
+using Platform.GameHost.Realtime;
+using Platform.Protocol.Cc30;
+
+namespace Platform.GameHost.Games.Cc30;
+
+/// <summary>What every cc30 socket of the host shares.</summary>
+internal sealed record Cc30Services(
+    ILedgerAccounts Ledger,
+    DatabaseWork Database,
+    Cc30Clock Clock,
+    TimeProvider Time,
+    IIdentityService Identity);
+
+/// <summary>
+/// One cc30 socket of a logged-in player (docs/HOP-DONG-SICBO.md §3–5, docs/THIET-KE-BACCARAT.md §3.1): its requests answered
+/// one after the other on its own loop, each naming the socket's token or dropped. What is no game's is answered here — the
+/// wallet, the token's renewal, the login's end; a game's request goes to the game's seat (<see cref="ICc30Seat"/>), made at
+/// the socket's first request of that game: the game a request names by its <c>serviceId</c> — a chat request by its
+/// <c>chatServiceId</c>, and one that names none goes to the socket's game. A socket plays one game: a request of another is
+/// dropped. BGS = cc-common/_restored_scripts/r023/BTGameState.ts, BGT = …/BTGameStateTable.ts.
+/// </summary>
+internal sealed partial class Cc30Session : ICc30Protocol
+{
+    /// <summary>The <c>v</c> of every server message (live "v4"); the client reads it and drops it (GN:928).</summary>
+    public const string MessageVersion = "v4";
+
+    /// <summary>Requests waiting for the socket's loop; one more closes the socket (the client sends a few a second at most).</summary>
+    public const int QueueCapacity = 32;
+
+    private readonly Cc30Connection _connection;
+    private readonly Session _player;
+    private readonly Cc30Tokens _tokens;
+    private readonly Cc30Services _services;
+    private readonly Dictionary<string, ICc30Game> _games;
+    private readonly ICc30Game _firstGame;
+    private readonly ILogger _logger;
+    private readonly Channel<Cc30Request> _work = Channel.CreateBounded<Cc30Request>(
+        new BoundedChannelOptions(QueueCapacity) { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
+
+    private readonly Lock _lock = new();
+
+    // Held while a private message is built and queued: its version and its place in the queue go together.
+    private readonly Lock _sending = new();
+    private ICc30Game? _game;
+    private ICc30Seat? _seat;
+    private long _walletSeq = -1;
+
+    /// <param name="games">The host's cc30 games, in the order they were registered; at least one.</param>
+    public Cc30Session(Cc30Connection connection, Session player, string token, Cc30Services services, IReadOnlyList<ICc30Game> games, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentException.ThrowIfNullOrEmpty(token);
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(games);
+        if (games.Count == 0)
+        {
+            throw new ArgumentException("A cc30 socket serves at least one game.", nameof(games));
+        }
+
+        _connection = connection;
+        _player = player;
+        _tokens = new Cc30Tokens(token, services.Time);
+        _services = services;
+        _games = games.ToDictionary(game => game.ServiceId, StringComparer.Ordinal);
+        _firstGame = games[0];
+        _logger = logger;
+    }
+
+    public long PlayerId => _player.PlayerId;
+
+    public long LoginId => _player.LoginId;
+
+    public string DisplayName => _player.DisplayName;
+
+    /// <summary>The player's id as the client knows it: its user id (auth/token/login), the key of its row in nlr and mst.</summary>
+    public string UserId => _player.PlayerId.ToString(CultureInfo.InvariantCulture);
+
+    public Cc30Services Services => _services;
+
+    /// <summary>A message id or event id: the client drops one it saw among its last 1,000 (GN:401, 472, 702, 928).</summary>
+    public static string NewId() => Guid.NewGuid().ToString("N");
+
+    public Closing? OnRequest(Cc30Request request) =>
+        _work.Writer.TryWrite(request) ? null : Closing.TooManyRequests;
+
+    public async Task RunAsync(CancellationToken stop)
+    {
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var renewing = _tokens.RenewWhileSeatedAsync(Seated, RenewOnScheduleAsync, ended.Token);
+        try
+        {
+            await foreach (var request in _work.Reader.ReadAllAsync(stop))
+            {
+                try
+                {
+                    await HandleAsync(request, stop);
+                }
+                catch (Exception ex) when (!stop.IsCancellationRequested)
+                {
+                    // A database that failed or did not answer: no answer, and the client asks again — its wait times out
+                    // into its panic mode, whose glt reads everything afresh (BGT:367-411).
+                    Log.RequestFailed(_logger, ex, request.Event);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // The socket ended.
+        }
+        finally
+        {
+            await ended.CancelAsync();
+            await renewing;
+        }
+    }
+
+    // At the table of its game: joined, or back by a glt, and not left since.
+    private bool Seated()
+    {
+        lock (_lock)
+        {
+            return _seat?.Seated ?? false;
+        }
+    }
+
+    public void Released()
+    {
+        ICc30Seat? seat;
+        lock (_lock)
+        {
+            seat = _seat;
+        }
+
+        seat?.Released();
+    }
+
+    /// <summary>A private message, XOR this socket's key, on its root (live "2" on "/").</summary>
+    public void SendPrivate(string eventName, JsonNode data, string serviceId)
+    {
+        Closing? closing;
+        lock (_sending)
+        {
+            closing = EnqueuePrivate(eventName, data, serviceId);
+        }
+
+        if (closing is { } close)
+        {
+            Close(close);
+        }
+    }
+
+    /// <summary>
+    /// A private message of the player's own row — nlr, mst, cbr, pse, pfe — built under a version taken as it is queued:
+    /// the client drops a row whose version is not above the one it holds (BTGameStateTable.ts:248-263, 356-363), so two
+    /// of them queued from two threads must reach it in the order of their versions.
+    /// </summary>
+    public void SendVersioned(string eventName, string serviceId, Func<long, JsonNode> build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        Closing? closing;
+        lock (_sending)
+        {
+            closing = EnqueuePrivate(eventName, build(_services.Clock.NextVersion()), serviceId);
+        }
+
+        if (closing is { } close)
+        {
+            Close(close);
+        }
+    }
+
+    private Closing? EnqueuePrivate(string eventName, JsonNode data, string serviceId)
+    {
+        var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
+            NewId(), eventName, Cc30Wire.Private, _services.Clock.NowMilliseconds, serviceId, NewId(), data, MessageVersion));
+        return _connection.Enqueue([.. Cc30Envelope.EncodeXor(SocketIoEncoder.Root, json, _connection.Key)]);
+    }
+
+    /// <summary>A message of a channel, encoded once for all: queued only once the client opened that channel's namespace.</summary>
+    public void SendChannel(string namespaceName, Cc30WireMessage[] group)
+    {
+        if (_connection.HasOpened(namespaceName) && _connection.Enqueue(group) is { } closing)
+        {
+            Close(closing);
+        }
+    }
+
+    public void Close(Closing closing) => _ = _connection.CloseAsync(closing);
+
+    /// <summary>The player's balances: <c>wallet-updated</c> when newer than the last this socket was told.</summary>
+    public void BalanceChanged(PlayerBalances balances)
+    {
+        lock (_lock)
+        {
+            if (balances.GoldSeq <= _walletSeq)
+            {
+                return;
+            }
+
+            _walletSeq = balances.GoldSeq;
+        }
+
+        SendPrivate(Cc30Wire.WalletUpdated, Wallet(balances), Cc30Wire.WalletServiceId);
+    }
+
+    /// <summary>The login ended: the client leaves the game (<c>0033</c>, BGT:178-183), and the socket is closed.</summary>
+    public void LoginEnded()
+    {
+        ICc30Game game;
+        lock (_lock)
+        {
+            game = _game ?? _firstGame;
+        }
+
+        SendPrivate(Cc30Wire.Error, Cc30Frames.Error(Cc30Wire.LoginGone, null), game.ServiceId);
+        Close(Closing.LoginEnded);
+    }
+
+    private Task HandleAsync(Cc30Request request, CancellationToken stop)
+    {
+        if (request.Event == Cc30Wire.ExtendToken && request.Data is JsonObject extend && _tokens.Accepts(Text(extend, "tkn")))
+        {
+            // exTkn {tkn, cId, sId:"0000"} (GN:876-890): its token is "tkn", not "token".
+            return RenewTokenAsync(stop);
+        }
+
+        if (request.Data is not JsonObject data || !_tokens.Accepts(Text(data, "token")))
+        {
+            // Not the client's (it names its token on every request, BGS:580-612), or another login's token on this socket.
+            Log.Dropped(_logger, request.Event);
+            return Task.CompletedTask;
+        }
+
+        // The player's client asked something: the host keeps renewing its token while it does (Cc30Tokens.ActivityWindow).
+        _tokens.Acted();
+        var commandId = Text(data, "commandId");
+        var serviceId = Text(data, "serviceId");
+        if ((request.Event, serviceId) == (Cc30Wire.StateRequest, Cc30Wire.WalletServiceId))
+        {
+            return WalletAsync(commandId, stop);
+        }
+
+        var named = serviceId == Cc30Wire.ChatServiceId ? Text(data, "chatServiceId") : serviceId;
+        return SeatFor(named, serviceId == Cc30Wire.ChatServiceId) is { } seat
+            ? seat.HandleAsync(request.Event, data, commandId, stop)
+            : Ignored(request.Event);
+    }
+
+    /// <summary>
+    /// The seat of the game <paramref name="named"/>, made at the socket's first request of it — or, for a chat request that
+    /// names no game of the host, the socket's game (the only game, while the socket has none). Null: a request of no game
+    /// of the host, or of another game than the socket's.
+    /// </summary>
+    private ICc30Seat? SeatFor(string? named, bool chat)
+    {
+        lock (_lock)
+        {
+            ICc30Game? game = named is not null && _games.TryGetValue(named, out var found)
+                ? found
+                : chat ? _game ?? (_games.Count == 1 ? _firstGame : null) : null;
+            if (game is null || (_game is not null && !ReferenceEquals(game, _game)))
+            {
+                return null;
+            }
+
+            if (_seat is null)
+            {
+                _game = game;
+                _seat = game.Seat(this);
+            }
+
+            return _seat;
+        }
+    }
+
+    /// <summary>
+    /// A new access token for the socket's login while it lives (<see cref="IIdentityService.IssueAccessTokenAsync"/>), told as
+    /// <c>update-token {token}</c> on "/" (GN:1338-1345): the client sends it from then on — in its requests and the URL it
+    /// reconnects with (GN:937-940, 1504-1508), and in its popups' calls, which read the same holder as they go
+    /// (PlayerInfoStateManager.getInstance(): BTGameState.ts:32, 212, 1655-1791; BTRestAPI.ts:22, 66, 103). At a game's join
+    /// and glt (its seat asks), on the host's own schedule (<see cref="Cc30Tokens.RenewWhileSeatedAsync"/>), and on an
+    /// <c>exTkn</c> should a client ever send one — at most once every <see cref="Cc30Tokens.RenewEvery"/>; the socket answers
+    /// to the new token and the one before it. Before (owner's decision 2026-10-13, "Gia hạn như live"), the lobby's 15-minute
+    /// token ran out under a seated player: its popups were refused, and a reconnect — every deploy's drain — lost it the table.
+    /// </summary>
+    /// <returns>False once the login is gone (no token for it): its sweep tells the socket (<see cref="LoginEnded"/>).</returns>
+    public async Task<bool> RenewTokenAsync(CancellationToken stop)
+    {
+        if (!_tokens.TryStartRenewal())
+        {
+            return true;
+        }
+
+        if (await _services.Database.BoundedAsync(token => _services.Identity.IssueAccessTokenAsync(LoginId, token), stop) is not { } renewed)
+        {
+            return false;
+        }
+
+        _tokens.Renewed(renewed);
+        if (_connection.Enqueue([SocketIoEncoder.Event(SocketIoEncoder.Root, Cc30Wire.UpdateToken, new JsonObject { ["token"] = renewed })]) is { } closing)
+        {
+            Close(closing);
+        }
+
+        return true;
+    }
+
+    /// <summary>A renewal on the host's own schedule: a failure (the database) is logged, and the next period tries again.</summary>
+    private async Task<bool> RenewOnScheduleAsync(CancellationToken stop)
+    {
+        try
+        {
+            return await RenewTokenAsync(stop);
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested)
+        {
+            Log.RenewalFailed(_logger, ex);
+            return true;
+        }
+    }
+
+    private Task Ignored(string eventName)
+    {
+        Log.Ignored(_logger, eventName);
+        return Task.CompletedTask;
+    }
+
+    /// <summary><c>state-pushed</c>: the wallet, with the request's commandId (live, docs/HOP-DONG-SICBO.md §5.7).</summary>
+    private async Task WalletAsync(string? commandId, CancellationToken stop)
+    {
+        var balances = await _services.Database.BoundedAsync(token => _services.Ledger.ReadPlayerBalancesAsync([PlayerId], token), stop);
+        if (Own(balances) is { } balance)
+        {
+            var wallet = Wallet(balance);
+            wallet["commandId"] = commandId ?? string.Empty;
+            SendPrivate(Cc30Wire.StatePushed, wallet, Cc30Wire.WalletServiceId);
+        }
+    }
+
+    /// <summary>The player's own among <paramref name="balances"/>; none when it is not there.</summary>
+    public PlayerBalances? Own(IReadOnlyList<PlayerBalances> balances)
+    {
+        ArgumentNullException.ThrowIfNull(balances);
+        return balances.Where(b => b.PlayerId == PlayerId).Select(b => (PlayerBalances?)b).FirstOrDefault();
+    }
+
+    private JsonObject Wallet(PlayerBalances balances) =>
+        Cc30Frames.Wallet(Cc30Wallet.Amount(balances.Gold), balances.GoldSeq, _services.Clock.NowMilliseconds);
+
+    /// <summary>A request's text field; null when it is absent or not text.</summary>
+    public static string? Text(JsonObject data, string key)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return data[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "cc30 request {Event} failed; the client asks again")]
+        public static partial void RequestFailed(ILogger logger, Exception exception, string @event);
+
+        [LoggerMessage(Level = LogLevel.Debug, Message = "cc30 request {Event} dropped: no data, or not the socket's token")]
+        public static partial void Dropped(ILogger logger, string @event);
+
+        [LoggerMessage(Level = LogLevel.Debug, Message = "cc30 request {Event} ignored: no game of the host, or not the socket's game")]
+        public static partial void Ignored(ILogger logger, string @event);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "A cc30 socket's scheduled token renewal failed; the next period tries again")]
+        public static partial void RenewalFailed(ILogger logger, Exception exception);
+    }
+}
+
+/// <summary>
+/// The wallet's amount on the cc30 wire. Whole coins until the client's reading of it is confirmed (the REST agent's
+/// report on EnumCurrency / the wallet code): the one place to change if it reads hundredths.
+/// </summary>
+internal static class Cc30Wallet
+{
+    public static long Amount(long gold) => gold;
+}

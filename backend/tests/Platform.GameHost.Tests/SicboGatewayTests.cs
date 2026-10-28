@@ -13,6 +13,7 @@ using Npgsql;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Sicbo;
@@ -347,7 +348,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
     /// <summary>
     /// A socket back by a glt — the client's catch-up on a new socket after a reconnect, without a join (BGT:367-411) — renews
     /// its token as a join does: the one it came back with may be near its end, and the client never asks for one (its exTkn
-    /// timer is never started, SicboTokens). Once: a glt again within four minutes renews nothing.
+    /// timer is never started, Cc30Tokens). Once: a glt again within four minutes renews nothing.
     /// </summary>
     [Fact]
     public async Task A_socket_back_by_a_glt_renews_its_token_once()
@@ -790,7 +791,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         {
             var client = Server.CreateWebSocketClient();
             var query = $"?token={Uri.EscapeDataString(token)}&sv=v5&env=portal&games=all&ssid={Uri.EscapeDataString(token)}&EIO=3&transport=websocket&t=x";
-            var socket = await client.ConnectAsync(new Uri(Server.BaseAddress, SicboHosting.SocketPath + query), Ct);
+            var socket = await client.ConnectAsync(new Uri(Server.BaseAddress, Cc30Hosting.SocketPath + query), Ct);
             var cc30 = new Cc30Client(socket);
             await cc30.OpenAsync();
             return cc30;
