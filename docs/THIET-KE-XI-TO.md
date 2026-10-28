@@ -12,10 +12,10 @@ kế hoạch từng bước của làn `game/xito`. Hợp đồng dây: `HOP-DON
 
 ## 1. Phạm vi
 
-| Phần | Bản đầu | Trạng thái (2026-10-28) |
+| Phần | Bản đầu | Trạng thái (2026-10-29) |
 |---|---|---|
-| Luật thuần `Games.XiTo` (bộ 32 lá, chấm & so 5 lá, bài ngửa → người tố trước, lật bài tẩy, 4 vòng cược, nồi phụ, phế, máy đánh hộ, bản chép ván) | ✅ | ✅ `9f41cd2` — 39 test (201.376 bộ 5 lá, 100.000 ván), đột biến 10/10 |
-| Lớp cắm `Platform.GameHost/Games/XiTo` + khung dây `Platform.Protocol/XiTo` + migration | ✅ | ✅ `a215a52` — V110; khung vàng hai bộ mã + một ván qua mối nối + quét bàn qua `TableActor` với bất-can-thiệp (40 test); kiến trúc 51/51. Còn: chạy bài PostgreSQL thật (đã viết, chưa có chuỗi kết nối test) |
+| Luật thuần `Games.XiTo` (bộ 32 lá, chấm & so 5 lá, bài ngửa → người tố trước, lật bài tẩy, 4 vòng cược, nồi phụ, phế, máy đánh hộ, bản chép ván) | ✅ | ✅ `9f41cd2` — 39 test (201.376 bộ 5 lá, 100.000 ván), đột biến 10/10; `tools/xito-diff` (`b3cca8d`): nhãn `getMark` của client = `Hand.Label` trên cả 201.376 bộ |
+| Lớp cắm `Platform.GameHost/Games/XiTo` + khung dây `Platform.Protocol/XiTo` + migration | ✅ | ✅ `a215a52` — V120 (ban đầu V100 rồi V110; lead cấp dải V120–V129); khung vàng hai bộ mã + một ván qua mối nối + quét bàn qua `TableActor` với bất-can-thiệp (40 test); kiến trúc 51/51; PostgreSQL thật 2026-10-29: `XiToOnPostgresTests` 1/1, bài dùng chung 69/69 |
 | Can thiệp admin (bias chia + set bài một ván) qua `ISteerableDeal` | ✅ | ✅ sức bài = khoá so 5 lá (chính xác); `straight_flush`, `four_of_a_kind`; tên game 7 ở trang admin |
 | Bot Xì Tố | ❌ | sau, theo `THIET-KE-BOT-GAME-BAI.md` |
 | Lịch sử chơi (popup hồ sơ) ván mô hình 2 | ❌ | khung để sau cho cả Liêng (`THIET-KE-VI-BAN.md` §11 Q-F) |
@@ -43,10 +43,10 @@ kiếm lỗi), chỗ nào dựa vào nó thì ghi rõ ở cột Nguồn.
 | X3 | Thứ hạng bộ | **Thùng phá sảnh > Tứ quý > Cù lũ > Thùng > Sảnh > Xám > Thú > Đôi > Mậu thầu**; "TPS Thượng" (Sảnh Rồng 10-J-Q-K-A đồng chất) chỉ là **nhãn** `rh 9` của TPS cao nhất | IMG + `rankToText` (XFS:162-166) cùng thứ tự — giữ Cù lũ > Thùng dù bộ 32 lá Thùng hiếm hơn |
 | X4 | Sảnh có A thấp (A-7-8-9-10)? | **Không**: sảnh thấp nhất 7-8-9-10-J, cao nhất 10-J-Q-K-A | IMG không nói (chỉ "A cao nhất, 7 thấp nhất"); dân gian: A chỉ đứng đầu sảnh; `getMark` client cũng không bao giờ gọi A-7-8-9-10 là sảnh (A thấp chỉ kiểu A-2-3-4-5, ACL:101-111) |
 | X5 | So hai tay cùng bộ | so **số** theo thứ tự quan trọng (nhóm lớn trước: tứ/xám/đôi cao, rồi đôi thấp, rồi lá lẻ từ cao xuống; sảnh/thùng/mậu thầu: từ lá cao xuống); số **bằng hết** ⇒ so **chất của lá quan trọng nhất** (lá cao nhất của nhóm chính). **Không bao giờ hoà** (hai người không thể giữ cùng một lá) | IMG: "Chỉ sử dụng phần chất để so sánh khi mà phần số … giống nhau"; cách chọn "lá quan trọng nhất" là đề xuất |
-| X6 | Lật bài tẩy | sau chia 2 lá, mỗi ghế chọn **1 lá lật** trong 10 s (`805`); server lật **đồng loạt** bằng **một** `802` khi mọi ghế đã chọn hoặc hết giờ; **hết giờ ⇒ máy lật lá THẤP hơn** (giữ lá cao làm tẩy) | client (XFS:399-410, 670-736); dân gian: mỗi người tự chọn lá ngửa, lật cùng lúc; hết giờ là chuyện bản trên mạng ⇒ đề xuất đã duyệt |
+| X6 | Lật bài tẩy | sau chia 2 lá, mỗi ghế chọn **1 lá lật** trong 10 s (`805`); server lật **đồng loạt** bằng **một** `802` khi mọi ghế đã chọn hoặc hết giờ; **hết giờ ⇒ máy lật lá THẤP hơn** (giữ lá cao làm tẩy). Hệ quả **đã chấp nhận** (soát đối kháng 2026-10-29, chốt theo đề xuất): `802` đi ngay khi mọi ghế đã chọn, còn không thì chờ hết giờ ⇒ ghế đã chọn suy ra ghế kia để máy lật, tức tẩy của ghế đó **lớn hơn** lá ngửa; ghế hết giờ ở pha này gần như luôn là ghế vắng (máy xem/úp hộ nó suốt ván) nên thông tin này gần như vô dụng. Muốn bịt thì: máy chọn ngẫu nhiên (đổi luật + bản chép ván), hoặc luôn chờ hết giờ mới gửi `802` (ván nào cũng chậm) | client (XFS:399-410, 670-736); dân gian: mỗi người tự chọn lá ngửa, lật cùng lúc; hết giờ là chuyện bản trên mạng ⇒ đề xuất đã duyệt |
 | X7 | Ai tố trước mỗi vòng | ghế có **bài ngửa mạnh nhất** trong các ghế còn cược được (vòng 1: một lá — số rồi chất; vòng 2–4: tứ/xám/thú/đôi trên bài ngửa, rồi lá cao, rồi chất); sau đó theo thứ tự ghế | dân gian ("bài ngửa lớn nhất nói trước"); client không quyết, chỉ vẽ `tP` |
 | X8 | Tiền sàn | mỗi ghế được chia đặt **đúng mức cược**; tiền sàn **là cược vòng 1** (vòng 1 mở với mức = `b`, XEM được) | client (XFS:61-66, BBG:1017) |
-| X9 | Tố | mỗi vòng tố lại **không giới hạn số lần**. Phần **tố thêm** (`808.b`, trên mức theo) hợp lệ khi: **từ 1 × tới 20 × mức cược bàn**, không vượt **trần** = min(chip mình sau khi theo, chip-sau-khi-theo lớn nhất của ghế khác chưa úp) — **hoặc đúng bằng trần** (**tố tất**, không chịu giới hạn 20 ×). Trần < mức cược ⇒ chỉ tố được đúng trần. Ngoài khoảng ⇒ "Mức tố không hợp lệ." | IMG "Số tiền tố thêm giới hạn từ 1-20 lần tiền cược của bàn" + "Tố tất cả (All IN)" là quyền riêng; trần = popup client (RP:154-160). Client **không** có giới hạn 20 × ⇒ **vá thanh trượt cho gid 7** (§7 bước 3b) |
+| X9 | Tố | mỗi vòng tố lại **không giới hạn số lần**. Phần **tố thêm** (`808.b`, trên mức theo) hợp lệ khi: **từ 1 × tới 20 × mức cược bàn**, không vượt **trần** = min(chip mình sau khi theo, chip-sau-khi-theo lớn nhất của ghế khác chưa úp) — **hoặc đúng bằng trần** (**tố tất**, không chịu giới hạn 20 ×). Trần < mức cược ⇒ chỉ tố được đúng trần. Ngoài khoảng ⇒ "Mức tố không hợp lệ." Trong khoảng, phần tố thêm là **số nguyên bất kỳ** (vd. 150 ở bàn 100) — như Liêng; client chỉ gửi bội số mức cược (soát 2026-10-29: giữ, chốt theo đề xuất) | IMG "Số tiền tố thêm giới hạn từ 1-20 lần tiền cược của bàn" + "Tố tất cả (All IN)" là quyền riêng; trần = popup client (RP:154-160). Client **không** có giới hạn 20 × ⇒ **vá thanh trượt cho gid 7** (§7 bước 3b) |
 | X10 | Tất tay | ở **mọi** vòng; theo/tố hết chip ⇒ `pS 5`, không hành động nữa, vẫn tranh phần mình đã đặt | IMG không giới hạn vòng; client không chặn theo vòng |
 | X11 | Không còn ai cược được mà còn lá chưa chia (mọi ghế, hoặc mọi ghế trừ một, đã tất tay) | **chia nốt và so bài ngay**: `804` mang đủ 5 lá các ghế so bài (client dựng lại hàng bài từ `cs`, XFS:98-160) | dân gian: chia nốt rồi lật; hiện một lần bằng `804` cho ít khung (đề xuất đã duyệt) |
 | X12 | Úp hết còn một | ghế đó lấy mọi nồi nó tranh, **không lật** | như Liêng |
@@ -67,8 +67,8 @@ Chỉ **thêm** tệp của game; mỗi tệp dùng chung chỉ thêm dòng Xì 
 | `src/Platform.Protocol/XiTo/` (mới) | `XiToWire` (mã lệnh, hằng client), `XiToFrames` (`801`, `802`, `803` hai dạng, `804`, `202`) |
 | `src/Platform.GameHost/Games/XiTo/` (mới) | `XiToGame` (`ITableGame` + `ISteerableDeal`: gid 7, ghế {5}, 15 mức, ≥ 2 người, `ReadyThenCountdown(800, 15 s)`, phế 200, `tfeg` 7 s, `EveryTable`, `BuyInRules(10, 100)`, `RoomCommands` {805, 808, 809, 810, 811}, `HoldFor` ném `NotSupportedException`), `XiToRound` (`ITableRound`), `XiToFrameTypes` (khung ghế chỉ dựng từ `RoundView`; khung cả bàn chỉ dựng từ sự kiện của luật), `XiToClock`, `XiToWords` |
 | `CardTableHosting.cs` | một dòng `AddSingleton<ITableGame, XiToGame>()` |
-| `Sql/V110_xito.sql` + migration EF | `game_switch(7)` **đóng**, `card_game(7, money_model 2)` — y khuôn `V060_lieng.sql`; dải đề xuất **V110–V119**, mốc `20261029000000` trở lên (lead xác nhận) |
-| `Dockerfile`, `Platform.slnx`, `LiveMigrationTests` | dòng `COPY`/dự án/đăng ký V110 (bài học: hai làn quên `COPY` — chạy `tools/test_service_tags.py`) |
+| `Sql/V120_xito.sql` + migration EF | `game_switch(7)` **đóng**, `card_game(7, money_model 2)` — y khuôn `V060_lieng.sql`; dải **V120–V129** (lead cấp 2026-10-29; V110–V119 của Poker), mốc EF `20261029000000` |
+| `Dockerfile`, `Platform.slnx`, `LiveMigrationTests` | dòng `COPY`/dự án/đăng ký V120 (bài học: hai làn quên `COPY` — chạy `tools/test_service_tags.py`) |
 | Admin `Games.tsx`, `CardDeal.tsx` | tên game 7, hai bài đích danh |
 | Client (repo riêng `Client/`): `poker/_restored_scripts/r000/AlonePokerRaisePopup.ts` | X9: khi màn bàn là Xì Tố (`gameID == 7`), thanh trượt tố chỉ có các nấc `b … 20b` và **nấc cuối = trần** (tố tất); Liêng, Poker không đổi. Ghi `docs/VA-CLIENT.md`, build lại bằng quy trình phát hành client |
 
@@ -102,10 +102,10 @@ Bất biến luật thuần phải giữ (khung còn kiểm lại trước khi g
 | # | Việc | Vì sao |
 |---|---|---|
 | H1 | Mối nối 2 sửa đổi 5 (tuỳ chọn): `ITableGame.Snapshot` nhận **góc nhìn công khai** của ván đang chạy (lá ngửa, `cb`, `mb`, nồi) | người xem vào giữa ván thấy lá ngửa đầu của mỗi ghế còn úp tới `804` (`HOP-DONG-XI-TO.md` §3.2); Liêng đã nêu cùng chỗ. Bản đầu sống được không cần |
-| H2 | Các con số dùng chung đặt lúc gộp: số công tắc (làn đặt 12 trên `main` cũ; `main` nay đã 12 vì Rồng Hổ ⇒ gộp xong là 13), danh sách `card_game` thêm `7:2` | lead đặt một lần cho cả cây khi gộp (như `87ab4d1`). Các bài từng lấy gid 7 làm "game không có" (`GameSwitchTests`, `CardTableSchemaTests`, `CardTableSeatTests`) làn đã chuyển sang gid 3 — chạy trên PostgreSQL thật mới lộ (`2f6595d`) |
+| H2 | Các con số dùng chung đặt lúc gộp: số công tắc (làn đặt 12 trên `main` cũ; `main` nay đã 12 vì Rồng Hổ ⇒ gộp xong là 13), danh sách `card_game` thêm `7:2`; 4 danh sách của `LiveMigrationTests` (xếp theo `MigrationId`): `XiTo` (`20261029000000`) đứng giữa `RongHoCompaction` và `CardBotRecovery` | lead đặt một lần cho cả cây khi gộp (như `87ab4d1`). Trên prod V096/V140 đã chạy trước mốc nhỏ hơn này: migrator lấy `GetPendingMigrationsAsync` (mọi mốc chưa có trong lịch sử, `Platform.Migrator/Program.cs:41`) nên vẫn chạy nó. Các bài từng lấy gid 7 làm "game không có" (`GameSwitchTests`, `CardTableSchemaTests`, `CardTableSeatTests`) làn đã chuyển sang gid 3 — chạy trên PostgreSQL thật mới lộ (`2f6595d`) |
 | H3 | `HistoryRounds.ServiceOf` thiếu `2` và `5` (lead sửa) | `7 => "Xì Tố"` làn đã tự thêm theo lời lead (2026-10-29, `textclient.ts:243` `xito_name`) |
 | H4 | ~~`CardBotSettingsTests` cố định `[1, 2, 4, 5, 8]`~~ — **không cần sửa** (phiên bot, 2026-10-29) | `V094` chỉ gieo `card_bot_settings` một lần; game thêm sau chỉ có dòng khi lưu ở trang admin, lúc đọc trang admin không tự thêm |
-| H5 | Dải migration: **V110–V119 đã cấp cho Poker** (`THIET-KE-POKER.md` F3) — phiên bot đề xuất lead cấp **V120–V129** cho Xì Tố | chờ lead xác nhận rồi đổi: tên tệp `V110_xito.sql`, `EmbeddedSql.Read` trong `20261029000000_XiTo.cs`, `LiveMigrationTests`, các tài liệu. Mốc EF `20261029000000` giữ nguyên |
+| H5 | ~~Dải migration~~ — **xong**: V110–V119 là của Poker; lead cấp **V120–V129** cho Xì Tố (`THIET-KE-POKER.md` F3, 2026-10-29) | làn đã đổi: tên tệp `V120_xito.sql`, `EmbeddedSql.Read` trong `20261029000000_XiTo.cs`, chú thích các bài, tài liệu. Mốc EF `20261029000000` giữ nguyên (EF chạy mọi mốc còn thiếu, kể cả mốc nhỏ hơn V096/V140 đã chạy) |
 
 ## 7. Kế hoạch từng bước
 
@@ -133,14 +133,14 @@ Agent chạy test **vùng của mình**, không chạy trọn bộ.
    X giống từng byte cho tới lúc lá đó công khai; `XiToPlugInTests` (kiến trúc: tệp ván không đọc tay bài, khung ghế chỉ từ
    `RoundView`); `XiToOnPostgresTests` trên **PostgreSQL thật**: mua chip/nạp, ~20 ván (có tất tay + nồi phụ), rời bàn trả chip,
    đối soát sổ cái 0 lệch, `COUNT` giao dịch đúng số, không đồng nào sinh/mất; `dotnet build` cả solution; `python -B
-   tools/test_service_tags.py`. Đột biến (3): V110 `money_model 1` ⇒ đỏ · gửi tẩy ghế khác trong `803` ⇒ quét đỏ · `804.cs` cho
+   tools/test_service_tags.py`. Đột biến (3): V120 `money_model 1` ⇒ đỏ · gửi tẩy ghế khác trong `803` ⇒ quét đỏ · `804.cs` cho
    ghế đã úp ⇒ đỏ.
 5. **Soát đối kháng 1 vòng** (agent chỉ-đọc) trên `Settlement`, `Round` và kể chuyện của lớp cắm — chỉ đường tiền và lá úp; vòng 2
    chỉ khi vòng 1 có lỗi cao, chỉ đọc bản sửa.
 6. **Ghi sổ**: `NHAT-KY.md` (việc, tệp, cạm bẫy, đột biến đã làm), thuật ngữ mới vào bảng cuối `CLAUDE.md` (tẩy `HoleCard`, lá ngửa
    `UpCard`, vòng `Street`, lật bài tẩy `Reveal`, người tố trước `Opener`…), `README.md`; commit tiếng Anh; push `game/xito`.
 7. **Gộp + deploy lab** (lead gộp; deploy `tools/vps.sh deploy --without-staging` theo lệnh chủ dự án) → verify: `/health/version`
-   đúng commit, migrator chạy V110, công tắc 7 **đóng**; mở công tắc cho phiên thử; lái **cockpit** (thêm gid 7) hai ghế qua X1–X7
+   đúng commit, migrator chạy V120, công tắc 7 **đóng**; mở công tắc cho phiên thử; lái **cockpit** (thêm gid 7) hai ghế qua X1–X7
    (`HOP-DONG-XI-TO.md` §10), đo các mốc [ĐO] và chỉnh `XiToClock` nếu cần; `e2e/cockpit/verify.sh 7` sổ cái 0 lệch; log 0 Error.
    Chủ dự án thử tay rồi quyết mở hẳn.
 
@@ -152,9 +152,9 @@ Câu trả lời: "Cứ bám theo ảnh luật của client, còn lại chốt t
 |---|---|---|
 | 1 | X2 thứ tự chất | ♠ > ♥ > ♦ > ♣ (ảnh luật) |
 | 2 | X4 A-7-8-9-10 | không là sảnh (ảnh không nói ⇒ dân gian) |
-| 3 | X6 hết giờ chọn lá | máy lật lá thấp hơn (đề xuất) |
-| 4 | X9 trần 20 × | **ÁP** — ảnh luật thắng đề xuất ban đầu "không trần"; tố tất (đúng bằng trần) không chịu giới hạn; vá thanh trượt client cho gid 7 |
+| 3 | X6 hết giờ chọn lá | máy lật lá thấp hơn (đề xuất); lộ một phần tẩy khi có ghế hết giờ — **chấp nhận**, ghi ở X6 (2026-10-29) |
+| 4 | X9 trần 20 × | **ÁP** — ảnh luật thắng đề xuất ban đầu "không trần"; tố tất (đúng bằng trần) không chịu giới hạn; vá thanh trượt client cho gid 7; trong khoảng nhận số nguyên bất kỳ, như Liêng (2026-10-29) |
 | 5 | X11 mọi người tất tay | so bài ngay bằng `804` (đề xuất) |
 | 6 | X13/X14 | như Liêng (đề xuất) |
 | 7 | X16 câu từ chối | 7 câu `HOP-DONG-XI-TO.md` §8 (đề xuất) |
-| 8 | Dải migration V110–V119 | chờ lead xác nhận (prompt chủ dự án chuyển, `NHAT-KY.md` 2026-10-28) |
+| 8 | Dải migration | **V120–V129** — lead cấp 2026-10-29 (V110–V119 của Poker) |

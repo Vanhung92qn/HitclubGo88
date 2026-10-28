@@ -216,7 +216,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     private const string CardDealLevers = "20261028000000_CardDealLevers";
     /// <summary>V094, after it: the card-game bots' settings — a new table, a row per card game and grants, no lock a running round holds.</summary>
     private const string CardBotSettings = "20261028010000_CardBotSettings";
-    /// <summary>V110, after it: Xì Tố (gid 7) — a row in game.game_switch (closed) and one in game.card_game (money model 2); new rows of reference data, no lock a running round holds.</summary>
+    /// <summary>V120, after it: Xì Tố (gid 7) — a row in game.game_switch (closed) and one in game.card_game (money model 2); new rows of reference data, no lock a running round holds.</summary>
     private const string XiTo = "20261029000000_XiTo";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);

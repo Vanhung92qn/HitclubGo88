@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Xì Tố (gid 7): migration thành V120, chốt hai điểm của vòng soát (làn `game/xito`)
+
+- **Số migration**: lead cấp **V120–V129** cho Xì Tố (`THIET-KE-POKER.md:128` trên `game/poker`/`merge/poker`; V110–V119 vẫn của Poker).
+  `V110_xito.sql` → `V120_xito.sql` (`git mv`), `EmbeddedSql.Read` trong `20261029000000_XiTo.cs`, `changed_by` của công tắc
+  (`'migration V120'`), chú thích trong `LiveMigrationTests`, `CardTableSchemaTests`, `GameSwitchTests`, `XiToOnPostgresTests`; mốc EF
+  `20261029000000` giữ nguyên. Dải V120–V129 trống trên mọi nhánh (kiểm `git ls-tree` từng nhánh). Verify: solution build 0 cảnh báo;
+  PostgreSQL thật — bài dùng chung 69/69, GameHost Xì Tố 41/41, luật thuần 40/40, 0 bỏ qua (thiếu tệp nhúng ⇒ migration ném ⇒ mọi bài
+  PG đỏ; tệp rỗng ⇒ không có `card_game(7, 2)` ⇒ ván game 7 bị trigger V050 từ chối ⇒ `XiToOnPostgresTests` đỏ).
+- **Việc cho lead lúc gộp** (`THIET-KE-XI-TO.md` §6 H2): 4 danh sách của `LiveMigrationTests` xếp theo `MigrationId` ⇒ `XiTo` đứng giữa
+  `RongHoCompaction` và `CardBotRecovery`. Trên prod V096/V140 đã chạy trước mốc nhỏ hơn này — migrator lấy mọi mốc chưa có trong lịch
+  sử (`Platform.Migrator/Program.cs:41`) nên vẫn chạy nó.
+- **Hai điểm của vòng soát, chốt theo đề xuất** (chủ dự án: "duyệt theo đề xuất", rồi "tiếp tục"): (1) X6 — lộ một phần tẩy khi có ghế
+  hết giờ chọn lá: **chấp nhận và ghi vào luật** (ghế hết giờ ở pha này gần như luôn là ghế vắng); hai cách bịt còn để ngỏ ở X6.
+  (4) X9 — trong `[b … 20b]` nhận **số nguyên bất kỳ**, như Liêng. Không đổi mã.
+
 ## 2026-10-29 — Xì Tố (gid 7): PostgreSQL thật, `tools/xito-diff`, vá thanh trượt client, soát đối kháng (làn `game/xito`)
 
 - **Việc** (chủ dự án duyệt làm tiếp, 2026-10-29; `THIET-KE-XI-TO.md` §7 bước 2, 3b, 4 phần PG, 5): commit `2f6595d`, `b3cca8d`,
