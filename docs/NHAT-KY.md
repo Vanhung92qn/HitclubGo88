@@ -5,6 +5,44 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Xì Tố (gid 7): luật thuần, khung dây, lớp cắm, V100 (làn `game/xito`)
+
+- **Việc** (`THIET-KE-XI-TO.md` §7 bước 1, 3, 4 phần đầu): `Games.XiTo` (bộ 32 lá, chấm 5 lá theo ảnh luật — Cù lũ trên Thùng,
+  A chỉ đứng đầu sảnh, chất ♠ > ♥ > ♦ > ♣ —, bài ngửa chọn người tố trước, lật bài tẩy, 4 vòng cược với trần tố thêm 20 × mức
+  cược trừ tố tất, nồi phụ + phế 2 %/nồi như Liêng, bản chép ván định dạng 1); `Platform.Protocol/XiTo` (`801/802/803/804/202`);
+  `Platform.GameHost/Games/XiTo` (`XiToGame` + `ISteerableDeal`, `XiToRound`, kiểu khung, đồng hồ, 7 câu từ chối); V100
+  (`20261029000000_XiTo`: công tắc 7 đóng, `card_game(7, 2)`). Commit `9f41cd2`, `a215a52`.
+- **Chọn khi viết** (trong khuôn thiết kế): một lần chọn lá lật không kể gì và giữ đồng hồ đang chạy (`ClockRequest.Keep`); hết
+  đồng hồ chọn ⇒ máy lật cho mọi ghế chưa chọn trong MỘT bước (`MachineMoveFor` + `MachineMovesAlsoFor`); lượt đầu vòng 2–4 dài
+  22 s (thêm hoạt cảnh lá mới), các lượt khác 21 s; bộ chia rút 5 lá liền nhau cho mỗi ghế từ bộ xáo (công bằng như chia vòng, và
+  ghế úp không đổi lá người sau); nồi giữa ván cắt như lúc quyết toán nên số nồi (`id`) không đổi và chỉ tăng.
+- 🔴 **Cạm bẫy**: (1) **khôi phục tệp từ bản sao giữ mốc giờ cũ ⇒ MSBuild coi như đã dựng, test chạy nhị phân CÒN ĐỘT BIẾN** — sau
+  khôi phục phải chạm (`touch`) tệp rồi dựng lại (bắt được vì 2 test đỏ trên "mã gốc"); (2) "không bao giờ hoà" chỉ đúng giữa hai
+  tay **cùng một ván** — hai tay chung lá quyết định có thể cùng khoá (phép kiểm 201.376 bộ đòi đúng điều đó, không đòi khoá duy
+  nhất toàn cục); (3) `ToString()` tự sinh của `record struct` gọi mọi thuộc tính — một thuộc tính ném lỗi (thứ tự so bài khi chưa
+  lật) làm hỏng cả thông báo test ⇒ đổi thành phương thức; (4) `GameSwitchTests` dùng gid 7 làm ví dụ "game không có" ⇒ đổi sang 3
+  (Ba Cây, client không có game).
+- **Kiểm**: `Games.XiTo.Tests` 39/39 (cả 201.376 bộ 5 lá: số bộ mỗi hạng khớp tính tay; 100.000 ván 2–5 ghế: tiền cân, không lá ẩn
+  nào trong sự kiện công khai, nồi chỉ tăng, bản chép phát lại + mã hoá khứ hồi); `XiToFramesTests` + `XiToGameTests` 22/22 (khung
+  vàng JSON + MessagePack, byte tính bằng codec stub `e2e/stub/msgpack.mjs`); kiến trúc 46/46; cả solution biên dịch 0 cảnh báo.
+- **Đột biến** (10/10 đỏ rồi khôi phục): phế trên cả nồi · không cắt nồi phụ · ghế úp tranh nồi · Thùng trên Cù lũ · đảo thứ tự chất
+  · A-7-8-9-10 là sảnh · lá tẩy đi kèm `803` · lá vòng sau lộ sớm · ghế đầu mở vòng thay bài ngửa tốt nhất · bỏ trần 20 ×.
+- 🔴 **Lỗi lộ bài bộ quét bắt được (đã vá)**: ghế ĐÃ ÚP vẫn "nhận" lá ngửa của các vòng sau trong góc nhìn (`RoundView`) ⇒ `202`
+  nối lại của người khác (và của chính nó) mang lá chưa bao giờ được chia ngửa (vd. úp ở vòng 2, `202` vòng 3 có `cs:[51,46,29]`).
+  Sự kiện công khai (`803`, `804`) vốn đúng — lỗi chỉ ở `Round.ViewOf`/`SeatState.UpCards`/`DealtBy`, nơi bộ thuộc tính luật thuần
+  chưa soi. Vá: `SeatState.FoldedInStreet` ghi ở nước úp; lá của ghế úp dừng ở vòng đó. Thêm phép kiểm luật thuần độc lập
+  (`SeesNothingHidden`: mỗi bước, góc nhìn một ghế ngẫu nhiên tính lại từ lá của ghế + vòng úp) — đột biến bỏ ghi vòng úp ⇒ đỏ ngay
+  ván 2 ("seat 54 sees 9♥ 7♣ of seat 78"), khôi phục ⇒ xanh.
+- **Bước 4 (phần còn)**: `XiToPlugInTests` (5, kiến trúc lớp cắm: trạng thái ván private, khung ghế chỉ từ `RoundView`, khung cả bàn
+  không giữ view, tệp ván chỉ đọc đúng lá ghế vừa chọn lật, không log/socket/sổ cái); `XiToTableRunTests` (18, qua `TableActor`
+  thật: ván vàng đủ 4 vòng + tất tay + nồi phụ, nối lại trước/sau khi chọn lá, 15 biến thể bất-can-thiệp so từng byte cả hai bộ mã —
+  tẩy, lá vòng sau kể cả của chính mình, lá đã chọn trước `802`, lá ghế úp —, 120 bàn ngẫu nhiên); `XiToOnPostgresTests` (1) —
+  **CHƯA chạy**: phiên này không có `ConnectionStrings__PlatformTest` (bài tự `Skip` như Liêng). Đột biến của các bộ này: 5 lộ bài /
+  tiền (tẩy trong `803`, lá vòng 4 trong `801`, lá đã chọn trong `202` trước `802`, bài ghế úp trong `804`, `rM` thiếu chip) và 5 kiến
+  trúc — đều đỏ đúng bài. Kết quả: GameHost (Xì Tố) 40/41 + 1 bỏ qua, kiến trúc 51/51, luật thuần 39/39.
+- **Còn**: chạy `XiToOnPostgresTests` trên PostgreSQL thật; bước 2 (`tools/xito-diff` — nhãn client so nhãn server), 3b (vá thanh
+  trượt tố của client cho gid 7), 5 (soát đối kháng), 7 (gộp + deploy + cockpit).
+
 ## 2026-10-28 — Xì Tố (gid 7): hợp đồng dây + thiết kế, chủ dự án duyệt (làn `game/xito`)
 
 - **Việc**: đọc client Xì Tố (`AloneXito*` trên `BaseBettingGame`) và ảnh luật `lc_xito.png` ⇒ `HOP-DONG-XI-TO.md` (dây, dẫn

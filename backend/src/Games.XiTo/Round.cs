@@ -129,19 +129,31 @@ public readonly record struct SeatState(
     /// <summary>It may still act: in, and with chips left.</summary>
     public bool CanBet => !Folded && Committed < Chips;
 
+    /// <summary>
+    /// The street it folded in; null while it is in. A seat that folded gets no card of a later street: its cards of those
+    /// streets stay in the deck of the round, never dealt — to anybody, itself included.
+    /// </summary>
+    public int? FoldedInStreet { get; init; }
+
     /// <summary>Its hole card ("tẩy"): the one of its two first cards it did not turn up. Null until it chose.</summary>
     public Card? Hole => Revealed is { } up ? (Cards[0] == up ? Cards[1] : Cards[0]) : null;
 
-    /// <summary>The cards it has face up in <paramref name="street"/> (1 to 4): the one it turned, then one a street after the first.</summary>
+    /// <summary>
+    /// The cards it has face up in <paramref name="street"/> (1 to 4): the one it turned, then one a street after the first
+    /// — up to the street it folded in.
+    /// </summary>
     public ImmutableArray<Card> UpCards(int street) =>
-        Revealed is { } up ? [up, .. Cards.Skip(Deal.DealtFirst).Take(street - 1)] : [];
+        Revealed is { } up ? [up, .. Cards.Skip(Deal.DealtFirst).Take(Reached(street) - 1)] : [];
 
-    /// <summary>The cards it got so far in <paramref name="street"/>, in the order it got them: never a card of a later street.</summary>
-    public ImmutableArray<Card> DealtBy(int street) => [.. Cards.Take(Deal.DealtFirst + street - 1)];
+    /// <summary>The cards it got so far in <paramref name="street"/>, in the order it got them: never a card of a later street, nor of a street after it folded.</summary>
+    public ImmutableArray<Card> DealtBy(int street) => [.. Cards.Take(Deal.DealtFirst + Reached(street) - 1)];
 
     /// <summary>Its five cards as a showdown lays them: the hole card, then the cards face up in the order they came.</summary>
     public ImmutableArray<Card> ShowdownCards() =>
         Hole is { } hole && Revealed is { } up ? [hole, up, .. Cards.Skip(Deal.DealtFirst)] : throw new InvalidOperationException($"Seat {Seat} never turned a card up.");
+
+    // The last street it got a card in.
+    private int Reached(int street) => FoldedInStreet is { } folded && folded < street ? folded : street;
 }
 
 /// <summary>
@@ -559,7 +571,7 @@ public static class Round
         switch (move.Kind)
         {
             case MoveKind.Fold:
-                after = acting with { Folded = true, Action = SeatAction.Fold, HasActed = true };
+                after = acting with { Folded = true, Action = SeatAction.Fold, HasActed = true, FoldedInStreet = state.Street };
                 break;
 
             case MoveKind.Raise:

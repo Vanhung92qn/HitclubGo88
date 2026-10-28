@@ -1,7 +1,8 @@
 # Hợp đồng dây — Xì Tố (gid 7)
 
 Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa client Xì Tố (họ màn bàn `BaseBettingGame`, cùng Liêng) và
-server, đọc từ mã client. **Chưa có server** — bản này là đầu vào của `THIET-KE-XI-TO.md` (chủ dự án **duyệt 2026-10-28**).
+server, đọc từ mã client (chủ dự án **duyệt 2026-10-28**). **Server đã có** trên làn `game/xito`: khung dây
+`Platform.Protocol/XiTo`, ván `Platform.GameHost/Games/XiTo` (`THIET-KE-XI-TO.md` §4) — chưa chạy với client thật (§10).
 Phần dùng chung với Liêng (sảnh, đặt phòng, ví bàn `699`, `204/5/698`, `[3]`/`[4]`, chat) **không chép lại** — trỏ về
 `HOP-DONG-LIENG.md`; tệp này chỉ viết chỗ Xì Tố khác.
 

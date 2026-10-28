@@ -30,6 +30,7 @@ public sealed class RoundPropertyTests
             var state = Round.Start(setup).State;
             var transcript = new XiToRoundTranscript(setup);
             var pots = ImmutableArray<PotSoFar>.Empty;
+            var foldedIn = new Dictionary<int, int>();
             var steps = 0;
             while (!state.IsFinished)
             {
@@ -79,6 +80,10 @@ public sealed class RoundPropertyTests
                     {
                         Saw(move.Kind.ToString());
                         transcript = transcript.With(RecordedStep.Of(turn, move, byMachine));
+                        if (move.Kind == MoveKind.Fold)
+                        {
+                            foldedIn[turn] = state.Street;
+                        }
                     }
                 }
 
@@ -92,13 +97,14 @@ public sealed class RoundPropertyTests
 
                 pots = TellsNothingHidden(state, result, pots, context, Saw);
                 state = result.State;
+                SeesNothingHidden(state, seats[random.Next(players)], foldedIn, context, Saw);
             }
 
             Settled(state, transcript, pots, context, Saw);
         }
 
         // The run saw every path it claims to check.
-        foreach (var path in new[] { "reveal timeout", "Raise", "Fold", "Check", "Call", "refused", "street 4", "showdown", "left alone", "dealt out", "side pots", "rake" })
+        foreach (var path in new[] { "reveal timeout", "Raise", "Fold", "Check", "Call", "refused", "street 4", "showdown", "left alone", "dealt out", "side pots", "rake", "folded seat seen" })
         {
             Assert.True(seen.GetValueOrDefault(path) > 0, $"no round took the path {path}");
         }
@@ -127,6 +133,37 @@ public sealed class RoundPropertyTests
             if (!turn.CanBet || (state.Seats.Count(s => s.CanBet) < 2 && turn.StreetBet == state.MaxBet))
             {
                 Assert.Fail($"{context}: seat {turn.Seat} is to act and cannot, or has nobody to bet against");
+            }
+        }
+    }
+
+    // What one seat may see of the round, worked out here from the seats' own cards and from the street each folded in — not
+    // from the rules' helpers: its own cards dealt so far, the others' cards face up, a folded seat's only up to its fold.
+    private static void SeesNothingHidden(XiToRoundState state, int viewer, Dictionary<int, int> foldedIn, string context, Action<string> saw)
+    {
+        int Reached(int seat) => Math.Min(state.Street, foldedIn.GetValueOrDefault(seat, state.Street));
+
+        var view = Round.ViewOf(state, viewer);
+        var own = state.SeatOf(viewer);
+        if (!view.Dealt.SequenceEqual(own.Cards[..(Deal.DealtFirst + Reached(viewer) - 1)]))
+        {
+            Assert.Fail($"{context}: seat {viewer} sees {string.Join(' ', view.Dealt)} of its own");
+        }
+
+        foreach (var other in view.Others)
+        {
+            var seat = state.SeatOf(other.Seat);
+            ImmutableArray<Card> faceUp = state.Phase == RoundPhase.Reveal
+                ? []
+                : [seat.Revealed!.Value, .. seat.Cards[Deal.DealtFirst..(Deal.DealtFirst + Reached(other.Seat) - 1)]];
+            if (!faceUp.SequenceEqual(other.UpCards))
+            {
+                Assert.Fail($"{context}: seat {viewer} sees {string.Join(' ', other.UpCards)} of seat {other.Seat}");
+            }
+
+            if (seat.Folded && Reached(other.Seat) < state.Street)
+            {
+                saw("folded seat seen");
             }
         }
     }

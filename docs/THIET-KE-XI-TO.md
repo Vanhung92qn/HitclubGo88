@@ -12,11 +12,11 @@ kế hoạch từng bước của làn `game/xito`. Hợp đồng dây: `HOP-DON
 
 ## 1. Phạm vi
 
-| Phần | Bản đầu | Ghi chú |
+| Phần | Bản đầu | Trạng thái (2026-10-28) |
 |---|---|---|
-| Luật thuần `Games.XiTo` (bộ 32 lá, chấm & so 5 lá, bài ngửa → người tố trước, lật bài tẩy, 4 vòng cược, nồi phụ, phế, máy đánh hộ, bản chép ván) | ✅ | tiêm nguồn ngẫu nhiên, không I/O, không đồng hồ |
-| Lớp cắm `Platform.GameHost/Games/XiTo` + khung dây `Platform.Protocol/XiTo` + migration | ✅ | chỉ **thêm** game; 3 tệp mối nối đóng băng không đổi |
-| Can thiệp admin (bias chia + set bài một ván) qua `ISteerableDeal` | ✅ | được phép (`TINH-NANG-CHO-PHEP.md`) — rẻ: chỉ chấm sức bài |
+| Luật thuần `Games.XiTo` (bộ 32 lá, chấm & so 5 lá, bài ngửa → người tố trước, lật bài tẩy, 4 vòng cược, nồi phụ, phế, máy đánh hộ, bản chép ván) | ✅ | ✅ `9f41cd2` — 39 test (201.376 bộ 5 lá, 100.000 ván), đột biến 10/10 |
+| Lớp cắm `Platform.GameHost/Games/XiTo` + khung dây `Platform.Protocol/XiTo` + migration | ✅ | ✅ `a215a52` — V100; khung vàng hai bộ mã + một ván qua mối nối + quét bàn qua `TableActor` với bất-can-thiệp (40 test); kiến trúc 51/51. Còn: chạy bài PostgreSQL thật (đã viết, chưa có chuỗi kết nối test) |
+| Can thiệp admin (bias chia + set bài một ván) qua `ISteerableDeal` | ✅ | ✅ sức bài = khoá so 5 lá (chính xác); `straight_flush`, `four_of_a_kind`; tên game 7 ở trang admin |
 | Bot Xì Tố | ❌ | sau, theo `THIET-KE-BOT-GAME-BAI.md` |
 | Lịch sử chơi (popup hồ sơ) ván mô hình 2 | ❌ | khung để sau cho cả Liêng (`THIET-KE-VI-BAN.md` §11 Q-F) |
 
