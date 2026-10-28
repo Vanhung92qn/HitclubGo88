@@ -192,6 +192,19 @@ mọi nút của Hồ sơ dẫn tới popup có ô giờ lưu đều đóng Hồ
 Kèm (repo backend, không phải bản build): `deploy/client/available-games.json:10` `gameID` 15 → **507** — icon mở gid 507, tra bảo trì / live
 theo 507 (FullScreenGameItemView.ts:119-121).
 
+## Lô Đề Nhanh — vá client #14: cấu hình từ xa trên origin này, token bị từ chối thì gia hạn một lần (2026-10-29, client nhánh `lode/client` = `f86f43e9` trên `main` `c00cd275`)
+
+Số #13 đã thuộc làn Xì Tố (nhánh `xito/raise-slider`). Thiết kế: `docs/THIET-KE-LO-DE.md` §12 (V0, V2, V3 của 303; vá của 302 đi cùng bước 5).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `f86f43e9` | `build-templates/web-mobile/endpoints.json:124` (+ bản trong `_TAI_LIEU/lop-client/…`, giữ giống hệt) | `"lodesieutoc.RemoteConfigURL": ""` → `"/lodesieutoc/config"` (V0) | Bundle 303 tải cấu hình từ xa (base64 của `{sport_domain, ws_sport_domain, api_domain}`, `LDSTCallApi.ts:37-45`) rồi mới lấy REST từ get-bid `lodeConfigs` và WS chat từ cấu hình; rỗng ⇒ `khong-cau-hinh.invalid` ⇒ không vào được. Tương đối như `mock.REMOTE_CONFIG_URL_FULL` của cc30 (`__EP.url` trả nguyên chuỗi, `diem-cuoi.js:50-55`) — không ghi tên miền vào bản build | Client thật vào 303: `GET /lodesieutoc/config` 200 cùng origin |
+| 2 | `f86f43e9` | `assets/lodesieutoc/_restored_scripts/r001/LDSTGameHTTPManager.ts:14-42, 79-99, 218-239` | GET/POST có token bị **401** ⇒ `renewAccessToken`: một lần `RefreshTokenURL + refresh_token` (đọc lại `localStorage.refresh_token` — sảnh giữ nó mới nhất), ghi token mới vào `LDSTGameInfos.access_token` + `localStorage.user_token` (như `LDSTController.ts:91`), gửi lại lời gọi với token mới, cờ `renewed` chặn vòng lặp; các lời gọi cùng bị 401 chờ chung một lần gia hạn; gia hạn hỏng ⇒ lỗi cũ (V3) | Lỗi L8 (hợp đồng §4): bundle chỉ gia hạn mỗi 900 s tính từ lúc vào game (`LDSTController.ts:458`) mà token sống 15 phút — token sảnh mang vào, hay token lúc tab ẩn, hết hạn giữa hai lần gia hạn ⇒ mọi lời gọi có token (`/user`, `/order`, `/history`, `/results`, `/analytics`) lỗi "Token Không được xác thực". Lời gọi bị 401 chưa làm gì ở server (xác thực trước mọi việc) ⇒ gửi lại không bán hai lần; lệnh `refreshToken` không xoay refresh token (`RefreshAccessTokenAsync`) | Client thật: vào 303 bằng token đã hết hạn ⇒ một lần gia hạn, lời gọi đi tiếp |
+| 3 | `f86f43e9` | `assets/lodesieutoc/_restored_scripts/r002/LDSTWebSocketHandler.ts:91-93` | `s.data.assToken` → `s.data.accessToken` (V2) | Ô `assToken` không tồn tại: sau `error 500` socket đăng nhập lại bằng `undefined`, bị từ chối, gia hạn, lặp mãi (lỗi L2) | Ép server từ chối token đăng nhập ⇒ socket đăng nhập lại bằng token thật |
+
+Build: worktree `C:\client-lode` (thư mục `library/` chép từ `C:\SourceCode\Client` bằng robocopy để khỏi import lại 61 nghìn tài nguyên),
+`tools/build-web.ps1`.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

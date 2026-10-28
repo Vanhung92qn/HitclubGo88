@@ -345,12 +345,13 @@ Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
 | # | Lỗi | Nguồn | Xử lý |
 |---|---|---|---|
 | L1 | 302 không gia hạn token định kỳ ⇒ sau 15 phút mọi REST lỗi | LC (không có `GetTokenInterval`) | vá client (thiết kế §12 V1) |
-| L2 | Đường lỗi WS đọc `data.assToken` (không tồn tại) rồi **ghi `"undefined"` vào `localStorage.user_token`** | WSH:115, SWS:91 | vá client V2; server không gửi `error 500` khi chưa vá |
+| L2 | Đường lỗi WS đọc `data.assToken` (không tồn tại) rồi **ghi `"undefined"` vào `localStorage.user_token`** (302) / đăng nhập lại bằng `undefined` mãi (303) | WSH:115, SWS:91 | vá client V2 — 303 ✅ bước 4 (server 303 gửi `error 500` rồi đóng socket khi token đăng nhập bị từ chối); 302 cùng bước 5, server 302 không gửi `error 500` khi chưa vá |
 | L3 | 302 sau gia hạn gán `z.access_token = n.data.access_token` (sai tên) — tự lành vì `refresh()` đọc lại localStorage | LC:224 | vá cùng V1 |
 | L4 | Nhãn "1 ăn N" của nhóm Đề ở **Nam** lấy con [0]/[1]/[2] khác con thật sự được chọn | LC:1215-1228 vs 1090-1108 | server cho ba con `de` của Nam **cùng `rate`** |
 | L5 | Nhóm "3 Càng" ở **Nam** rơi xuống danh sách Lô Trượt (thiếu `return`) | U3:70-74 | catalog Nam **không có** `3cang` |
 | L6 | Chi tiết lịch sử so `city.region` với số 1 | BH:169 → `ResultHistory.ts:52` | gửi `city.region` **dạng số** ở `/history` (1/2/3) — kiểm e2e |
 | L7 | `getLoDeToken` (303) rỗng, `BaseURL` không dùng | SC:609-611 | bỏ qua |
+| L8 | 303 gia hạn token mỗi 900 s **tính từ lúc vào game** (SC:458) — token sảnh mang vào có thể đã cũ, bộ hẹn dừng khi tab ẩn ⇒ token sống 15 phút hết hạn giữa hai lần gia hạn, mọi REST có token trả 401 tới lần kế; lúc gia hạn còn xoá token trước khi có token mới (SCA:79) | SC:458, 523-545; SCA:78-88 | vá client V3 (thiết kế §12): 401 ⇒ gia hạn một lần rồi gửi lại |
 
 ## 5. Còn mở — phải kiểm bằng client thật (e2e)
 1. ~~Gán tiêu đề analytics ↔ `longtimes/inc/aba`~~ — đã đọc scene (§2.9). Nghĩa `change` là lựa chọn của server (§2.9), kiểm hiển thị e2e.

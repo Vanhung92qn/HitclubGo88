@@ -285,12 +285,15 @@ Móc sẵn từ bước 2: bảng giải quyết **trong giao dịch đóng** th
   chết lâu (§5.2, có audit).
 
 ## 12. Vá client (`CLAUDE.md §7` — kỹ thuật, người chơi không thấy khác; ghi `VA-CLIENT.md`)
-| # | Vá | Vì sao |
-|---|---|---|
-| V0 | `endpoints.json`: `lode.RemoteConfigURL`, `lodesieutoc.RemoteConfigURL` = `https://<host>/lode/config`, `…/lodesieutoc/config` | điểm cắm có sẵn |
-| V1 | 302 tự gia hạn token mỗi 900 s như 303 (SC:458) và đọc đúng `data.accessToken` (L1, L3) | token 15 phút ⇒ quá 15 phút mọi lệnh lỗi |
-| V2 | đường lỗi WS hai bản đọc `data.accessToken` thay `data.assToken` (L2) | đang ghi `"undefined"` vào `localStorage.user_token` |
-Kiểm: e2e ngồi > 16 phút vẫn đặt vé; ép WS báo 500 ⇒ `localStorage.user_token` vẫn là token thật.
+| # | Vá | Vì sao | Bước |
+|---|---|---|---|
+| V0 | `endpoints.json`: `lodesieutoc.RemoteConfigURL` = `/lodesieutoc/config` ✅ (client `f86f43e9`); `lode.RemoteConfigURL` = `/lode/config` — đường **tương đối**, không ghi tên miền vào bản build (như `mock.REMOTE_CONFIG_URL_FULL` của cc30; `__EP.url` trả nguyên chuỗi, `diem-cuoi.js:50-55`) | điểm cắm có sẵn | 303: 4 · 302: 5 |
+| V1 | 302 gia hạn token như V3 của 303 (một chỗ trong bộ HTTP, không thêm bộ hẹn) và đọc đúng `data.accessToken` (L1, L3) | token 15 phút ⇒ quá 15 phút mọi lệnh lỗi | 5 |
+| V2 | đường lỗi WS đọc `data.accessToken` thay `data.assToken` (L2) — 303 ✅ (`LDSTWebSocketHandler.ts:91-93`), 302 (WSH:115) | 303: socket đăng nhập lại bằng `undefined`, bị từ chối, gia hạn, lặp mãi; 302: ghi `"undefined"` vào `localStorage.user_token` | 303: 4 · 302: 5 |
+| V3 | 303 ✅: lời gọi REST có token bị **401** ⇒ gia hạn token MỘT lần (refresh token sảnh đang giữ trong `localStorage` — lệnh `refreshToken` không xoay nó, `PostgresIdentityService.cs` `RefreshAccessTokenAsync`) rồi gửi lại với token mới; các lời gọi cùng bị 401 chờ chung một lần gia hạn (`LDSTGameHTTPManager.ts`) | L8: 303 chỉ gia hạn mỗi 900 s **tính từ lúc vào game** mà token sống 15 phút ⇒ token sảnh mang vào (hay token lúc tab ẩn — bộ hẹn Cocos dừng) hết hạn giữa hai lần gia hạn, mọi lời gọi có token lỗi tới lần kế. Lời gọi bị 401 chưa làm gì ở server ⇒ gửi lại an toàn | 4 |
+
+Vá của 302 đi cùng bước 5: chỉ kiểm được đầu–cuối khi server 302 đã có. Kiểm: e2e vào game bằng token sảnh đã cũ / ngồi > 16 phút vẫn
+đặt vé (V3, V1); ép WS báo 500 ⇒ socket đăng nhập lại bằng token thật, `localStorage.user_token` vẫn là token thật (V2).
 
 ## 13. Kế hoạch từng bước (đã duyệt 2026-10-28)
 Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đường tiền, đột biến chỉ ở mã tiền mới, agent không chạy trọn bộ test.
@@ -307,16 +310,19 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
    `JsonPropertyName("timeleft")` ⇒ test vàng ĐỎ; `msg` lệch một ký tự ⇒ ĐỎ. ✅ (2026-10-29, phần 3b) **nén P7b cho Lô Đề (V131)**: kỳ đã
    kết thúc quá 30 ngày đi trọn (vé, giao dịch sổ cái, ký quỹ), giữ kỳ mới nhất của từng dòng kỳ/đài; thống kê đếm vé của mỗi người
    trong mỗi kỳ là một vị thế — phải triển khai V131 trước khi mở công tắc 303.
-4. **Vá client V0–V2 + build lại + deploy lab + e2e client thật** (buồng lái Chrome `e2e/cockpit/`) → verify: vào 303 từ sảnh, đặt đủ
-   13 mã, xem máy quay, lịch sử thắng/thua/trượt, số dư `310` chỉ đổi sau cửa sổ quay, `/health/version` đúng commit, đối soát sạch, 0
-   lỗi console; mở công tắc 303 khi chủ dự án cho.
+4. **Vá client của 303 (V0, V2, V3 — §12) + build lại + deploy lab + e2e client thật** (buồng lái Chrome `e2e/cockpit/`) → verify: vào
+   303 từ sảnh, đặt đủ 13 mã, xem máy quay, lịch sử thắng/thua/trượt, số dư `310` chỉ đổi sau cửa sổ quay, `/health/version` đúng commit,
+   đối soát sạch, 0 lỗi console; mở công tắc 303 khi chủ dự án cho. Triển khai (Q8): gộp `game/lode` vào `main`, `deploy
+   --without-staging --without-ci` từ một bản clone tạm — như làn Baccarat 2026-10-29.
 5. **302 — kết quả thật** (§5.2: lịch đài, danh mục ba miền, đặt hai bước + chốt sổ, hai bộ đọc nguồn + đối chiếu, live, `/results`,
    `/history`, `/winner-list`) → verify: bộ đọc chạy trên **bản lưu thật** của hai nguồn (đủ 3 miền, nhiều ngày, gồm ca dính chữ
    `"7: 0438: 59"`) ra đúng bảng; hai nguồn lệch một số ⇒ không quyết toán; nguồn trả trang lỗi/thiếu giải ⇒ bộ đọc ném lỗi, không trả
    bảng; 24 h không khớp ⇒ huỷ-hoàn; như bước 3–4 cho từng miền + một ngày thật: vé đặt trước 18:00, quyết toán theo kết quả nhà nước
    + đột biến: bỏ phép so hai nguồn ⇒ test "lệch không quyết toán" ĐỎ; nới kiểm khuôn ⇒ test "trang thiếu giải" ĐỎ.
-   Lưu ý (soát V131): nén P7b xoá kỳ 302 quá 30 ngày cùng bảng giải của nó ⇒ `/results?date=` chỉ còn 30 ngày gần nhất (+ kỳ mới nhất mỗi
-   đài) — đủ cho client hay phải giữ bảng giải riêng: chốt ở bước 5.
+   Bảng giải 302 (Q9): **một bảng riêng theo (đài, ngày xổ), không thuộc kỳ ⇒ nén P7b không xoá, giữ mãi** (~8 dòng/ngày); kỳ 302 và vé
+   vẫn nén sau 30 ngày như 303. Vì lịch tra kết quả của client không có cận dưới (`ComboDatePicker.ts:50`: chế độ `GET_RESULT` chỉ khoá
+   ngày sau `lastdate`) — xoá bảng giải sau 30 ngày thì ngày cũ hiện "chưa có kết quả" dù nhà nước đã xổ. Đối soát
+   `LoDeTicketsGotWhatTheirSheetSays` của 302 đọc bảng đó.
 6. **Can thiệp P8** (§11 + trang admin) → verify: set ĐB ⇒ kỳ ra đúng ĐB, sổ cân; auto thua 100 % ⇒ `HouseNet` ≥ mọi ứng viên; phanh
    đọc lỗi ⇒ RNG + đột biến: đảo dấu `HouseNet` ⇒ ĐỎ.
 7. Mỗi bước: `NHAT-KY.md`, bảng thuật ngữ `CLAUDE.md` (§17), `VAN-HANH.md` (công tắc, đối soát), `README.md`, commit tiếng Anh.
@@ -340,6 +346,11 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 - **Q6** ✅ chỉ trần của client (≥ 1.000/con, ≤ 900 tr/vé), không thêm trần mỗi số mỗi kỳ.
 - **Q7** ✅ bản 1 không bot / tên ảo; chat và top chỉ người thật.
 - ✅ Bắt đầu theo §13.
+- 2026-10-29 — chủ dự án giao agent quyết ("Tùy bạn hãy quyết giúp tôi cho hợp lý"):
+  - **Q8** ✅ triển khai bước 4: agent gộp `game/lode` vào `main` rồi deploy từ `main` (bản clone tạm, `--without-staging
+    --without-ci`), không deploy từ nhánh làn: production chạy chung mọi game, lần deploy kế của làn khác từ `main` sẽ gỡ mã Lô Đề trong
+    khi V130/V131 đã áp vào DB.
+  - **Q9** ✅ bảng giải 302 giữ mãi trong bảng riêng (bước 5, lý do ở bước 5 §13).
 
 ## 16. Tệp dùng chung bị đụng (báo lead trước khi gộp)
 `Platform.Core/Ledger/LedgerPrimitives.cs` (thêm enum) · `Platform.Api/ClientConfig/BootWireModels.cs` + `ClientConfigEndpoints.cs` + test
