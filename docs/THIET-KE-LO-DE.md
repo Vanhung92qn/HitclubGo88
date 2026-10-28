@@ -272,7 +272,7 @@ lái đọc mỗi nhịp, đối soát đọc) và `ix_lode_draw_day` (kỳ củ
 | `LoDeGameKeepsItsSchedule` (vận hành) | kỳ còn sống quá `settles_at` (302: + 24 h) + 60 s |
 
 `ClosedSwitchSql`, `game-status` (`StatusSql`) và hai kiểm mồ côi của nén sổ cái (giao dịch / ký quỹ không có kỳ) học `game.lode_draw`,
-kind 26, tham chiếu 13. Nén P7b cho Lô Đề: bước 3 (trước khi mở 303).
+kind 26, tham chiếu 13. Nén P7b cho Lô Đề: ✅ V131 (bước 3b) — `THIET-KE-P7B.md` §2.
 
 ## 11. Can thiệp (P8, bước 6 — `TINH-NANG-CHO-PHEP.md`, `THIET-KE-ADMIN-CAN-THIEP.md`)
 Móc sẵn từ bước 2: bảng giải quyết **trong giao dịch đóng** theo thứ tự `set kết quả (một kỳ)` > `auto thua (thanh %)` > `RNG`.
@@ -303,8 +303,9 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 3. ✅ (2026-10-29, phần 3a) **303: người lái + REST + WS chat + cấu hình** (`Games/LoDe/SieuToc`, get-bid `lodeConfigs`, Caddy +
    `caddy-selftest.sh`) → verify: test vàng từng trả lời đúng hợp đồng §2 (tên ô, kiểu, `" - "`, id 11/12/13, đúng 6 nhóm); test người
    lái (lease, chết giữa cửa sổ quay ⇒ quyết toán đúng một lần; `status 1` không bao giờ thiếu `result[0]`) + đột biến: đổi
-   `JsonPropertyName("timeleft")` ⇒ test vàng ĐỎ; `msg` lệch một ký tự ⇒ ĐỎ. **Còn (phần 3b): nén P7b cho Lô Đề (V131)** — trước khi mở
-   công tắc 303.
+   `JsonPropertyName("timeleft")` ⇒ test vàng ĐỎ; `msg` lệch một ký tự ⇒ ĐỎ. ✅ (2026-10-29, phần 3b) **nén P7b cho Lô Đề (V131)**: kỳ đã
+   kết thúc quá 30 ngày đi trọn (vé, giao dịch sổ cái, ký quỹ), giữ kỳ mới nhất của từng dòng kỳ/đài; thống kê đếm vé của mỗi người
+   trong mỗi kỳ là một vị thế — phải triển khai V131 trước khi mở công tắc 303.
 4. **Vá client V0–V2 + build lại + deploy lab + e2e client thật** (buồng lái Chrome `e2e/cockpit/`) → verify: vào 303 từ sảnh, đặt đủ
    13 mã, xem máy quay, lịch sử thắng/thua/trượt, số dư `310` chỉ đổi sau cửa sổ quay, `/health/version` đúng commit, đối soát sạch, 0
    lỗi console; mở công tắc 303 khi chủ dự án cho.
@@ -313,13 +314,16 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
    `"7: 0438: 59"`) ra đúng bảng; hai nguồn lệch một số ⇒ không quyết toán; nguồn trả trang lỗi/thiếu giải ⇒ bộ đọc ném lỗi, không trả
    bảng; 24 h không khớp ⇒ huỷ-hoàn; như bước 3–4 cho từng miền + một ngày thật: vé đặt trước 18:00, quyết toán theo kết quả nhà nước
    + đột biến: bỏ phép so hai nguồn ⇒ test "lệch không quyết toán" ĐỎ; nới kiểm khuôn ⇒ test "trang thiếu giải" ĐỎ.
+   Lưu ý (soát V131): nén P7b xoá kỳ 302 quá 30 ngày cùng bảng giải của nó ⇒ `/results?date=` chỉ còn 30 ngày gần nhất (+ kỳ mới nhất mỗi
+   đài) — đủ cho client hay phải giữ bảng giải riêng: chốt ở bước 5.
 6. **Can thiệp P8** (§11 + trang admin) → verify: set ĐB ⇒ kỳ ra đúng ĐB, sổ cân; auto thua 100 % ⇒ `HouseNet` ≥ mọi ứng viên; phanh
    đọc lỗi ⇒ RNG + đột biến: đảo dấu `HouseNet` ⇒ ĐỎ.
 7. Mỗi bước: `NHAT-KY.md`, bảng thuật ngữ `CLAUDE.md` (§17), `VAN-HANH.md` (công tắc, đối soát), `README.md`, commit tiếng Anh.
 
 ## 14. Rủi ro
 - Hợp đồng chỉ đọc từ mã (không bắt gói được bản gốc) ⇒ năm điểm còn mở (hợp đồng §5) phải chốt bằng e2e client thật ở bước 4.
-- 2.208 kỳ/ngày tạo dòng `lode_draw` dù không ai chơi (~800 nghìn dòng/năm) ⇒ nén P7b/xoá kỳ trống cũ vào bước 3.
+- 2.208 kỳ/ngày tạo dòng `lode_draw` dù không ai chơi (~800 nghìn dòng/năm) ⇒ ✅ nén P7b (V131, bước 3b) xoá kỳ quá 30 ngày, kể cả kỳ
+  trống: còn ~66 nghìn dòng (30 ngày × 2.208).
 - 302: phụ thuộc mạng ngoài và hai trang công khai có thể đổi khuôn bất cứ lúc nào ⇒ bộ đọc kiểm khuôn chặt + hai nguồn phải khớp +
   24 h thì huỷ-hoàn; đổi khuôn = kỳ đứng "Đang chờ" và có báo, không bao giờ trả sai.
 - 302: lịch đài thứ Năm/thứ Sáu chưa thấy trong cửa sổ feed (5 ngày) ⇒ tuần đầu chạy thật phải xem báo đối chiếu lịch.

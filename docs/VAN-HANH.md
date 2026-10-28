@@ -2128,7 +2128,8 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 
 - **V130 chèn công tắc 303 ĐÓNG.** Mở khi chủ dự án cho (bước 4, sau e2e client thật):
   `docker exec platform-worker-1 dotnet Platform.Worker.dll game-switch 303 open --by <tên> --note "<lý do>"`.
-  Phải có nén P7b cho Lô Đề (V131, bước 3b) trên production **trước** khi mở: ~2.200 kỳ/ngày.
+  Nén P7b cho Lô Đề (V131) đi cùng nhánh — phải ở trên production **trước** khi mở: ~2.200 kỳ/ngày. `ledger-compact` nén kỳ đã kết thúc
+  quá 30 ngày (dòng `"lode"` trong kết quả), giữ kỳ mới nhất của từng dòng kỳ.
 - **Đóng công tắc:** không mở kỳ mới; kỳ đang mở của mỗi dòng kỳ (1/3/5 phút) vẫn bán tới giờ đóng, được rút và quyết toán như
   thường — không vé nào bị huỷ. Người chơi: đồng hồ vẫn đếm theo lịch, máy quay mở lúc đóng kỳ rồi tự tắt (không có kỳ để hiện),
   đặt vé nhận "Trò chơi đang bảo trì". `game-status 303` đọc kỳ mở sau cùng (`sid` = id của kỳ), kỳ kế tới hạn lúc kỳ đó đóng.

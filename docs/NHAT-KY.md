@@ -5,6 +5,41 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề bước 3b: nén P7b cho Lô Đề (V131)
+
+- **Việc**: kỳ Lô Đề đã kết thúc quá 30 ngày đi trọn như ván Rồng Hổ — vé, mọi giao dịch sổ cái gắn kỳ (tham chiếu 13), ký quỹ (kind 26) —
+  và thống kê đếm chúng trước khi chi tiết đi (`THIET-KE-P7B.md` §2, `THIET-KE-LO-DE.md` §10, §13 bước 3).
+- **Tệp chính**: `V131_lode_compaction.sql` (dấu `20261028131000_LoDeCompaction`, sau V130) — **sinh từ V101 bằng script**: năm hàm chép
+  nguyên văn + nhánh Lô Đề (diff chỉ có các dòng thêm). `LedgerCompactor.cs` (loại `(LoDeDraw, "lode")`, kỳ kết thúc sớm nhất); test
+  `Compaction/LoDeCompactionTests.cs`; `CompactionWorld` (lùi giờ `lode_draw`/`lode_ticket`, bỏ ký quỹ 26 khỏi ảnh số dư),
+  `LedgerCompactionTests` (thêm một loại), `LiveMigrationTests` (V131).
+- **Nghiệp vụ**: ba chỗ Lô Đề khác dạng ván, mỗi chỗ ghi ngay ở chỗ dùng:
+  - không có bảng vị thế: vị thế của một người trong một kỳ = tổng vé của người đó (`report.round_positions`, LATERAL theo kỳ);
+  - kỳ thuộc một dòng kỳ (303) hay đài (302), mỗi cái một dãy riêng: giữ kỳ mới nhất của **từng** (game, dòng kỳ) — như Xóc Đĩa giữ từng
+    phòng (`/time-left` của dòng kỳ đọc kỳ đó);
+  - vé gắn kỳ bằng `draw_id`: vòng xoá con của `compact_rounds` xoá vé theo cột đó.
+  Gửi lại sau khi nén không đi tiền: bán vé hỏng ở bước tìm kỳ (trước khi chạm tài khoản nào), quyết toán/huỷ là chuyển trạng thái có điều
+  kiện trên dòng kỳ đã mất — có test.
+- **Kiểm** (PG thật): `Compaction` 31/31 (gồm bài Lô Đề: một kỳ quyết toán, một kỳ huỷ, một kỳ không ai mua, kỳ mới nhất của hai dòng kỳ
+  được giữ; số dư và thống kê trọn đời không đổi một đồng; gửi lại bán/quyết toán/huỷ không đổi gì) + kho Lô Đề 19 = 50/50; đối soát Lô Đề
+  + ván + migration + smoke 80/80; kiến trúc 47/47; cả solution build sạch.
+- **Đột biến** (ĐỎ rồi khôi phục): C1 giữ kỳ mới nhất theo game thay vì theo dòng kỳ ⇒ test kỳ mới nhất của dòng 1 phút; C2 xoá vé theo
+  `round_id` ⇒ lô nén hỏng (cột không có); C3 thống kê tính kỳ huỷ như kỳ thua ⇒ chính phép kiểm trong giao dịch nén từ chối (LDG08 "tiền
+  không đi như các dòng nói").
+- **Soát đối kháng 1 vòng** (agent độc lập): không lỗi đường tiền (chỉ xoá kỳ 3/4 quá mốc, không phải kỳ mới nhất của dòng kỳ; số dư, thống
+  kê không đổi; gửi lại sau nén không đi tiền; mọi trạng thái hợp lệ — kỳ không vé, bán bị từ chối để lại ký quỹ rỗng, huỷ từ lúc mở, kỳ
+  302 huỷ không bảng — đều nén được). Ba điểm:
+  - MEDIUM (hiệu năng, đã sửa): nhánh Lô Đề của `round_positions` dò `lode_ticket` một lần MỖI KỲ trong cửa sổ, kể cả khi gọi cho một
+    người — viết lại thành JOIN + GROUP BY, lọc `p_players` trên `t.player_id` (đi từ `ix_lode_ticket_player`). Đột biến C3 làm lại trên
+    nhánh mới: ĐỎ.
+  - LOW (đã sửa): `deploy/scripts/compaction-drill.sh` (cổng trước khi bật lịch nén) chưa biết Lô Đề — **và Rồng Hổ, đã ở main**: ảnh số
+    dư chỉ bỏ ký quỹ 20–23, tham chiếu 12/13 bị tính là "không gắn ván", không làm già `rongho_round`/`lode_draw`. Sửa cả hai game (cùng
+    các dòng), kiểm tra "chỉ còn kỳ mới nhất" chia theo dòng kỳ Lô Đề. Chỉ kiểm được cú pháp ở đây (`bash -n`): chạy thật trên VPS.
+  - MEDIUM (xử lý khi gộp main kế tiếp): V140 của main (`admin_board_reader`, chủ của `game.taixiu_admin_table`, đọc
+    `report.player_lifetime`) đòi game nào nhập `round_positions` phải cấp SELECT cho role đó trong cùng migration — V131 phải xếp SAU V140.
+- **Cạm bẫy**: `CompactionWorld.BalancesAsync` liệt kê tường minh các loại ký quỹ cần bỏ — quên kind 26 thì ảnh số dư "đổi" vì ký quỹ đã
+  xoá (đúng thiết kế) biến khỏi danh sách.
+
 ## 2026-10-29 — Lô Đề bước 3a: soát đối kháng 1 vòng (đường tiền) — 0 HIGH, 0 MEDIUM, 4 LOW đã sửa
 
 - **Việc**: một agent độc lập soát `bd1871d` (người lái, đặt vé, cách hai thứ đó dùng kho tiền). Đã kiểm và thấy đúng: rào epoch khi hai
