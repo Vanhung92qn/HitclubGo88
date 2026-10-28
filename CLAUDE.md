@@ -425,5 +425,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | chơi ngay (`307`: mức cược do số dư chọn — mức cao nhất có tiền tối thiểu để ngồi nằm trong ví) | `TableWire.QuickPlay` (`TableTileCommand.HighestCovered`) | | | |
 | cần gạt can thiệp chia bài (cấp host, đọc mỗi 2 s) / người chia của bàn | `DealLevers` (`IDealLevers`) / `TableDealer` (`DealChoice`) | | game chia bài lái được / bộ chia ứng viên / sức bài / bài đích danh | `ISteerableDeal` / `Draw` / `Strength` / `NamedHands` (`Holds`) |
 | bias chia bài theo nhãn / set bài một ván (mạnh nhất, yếu nhất, đích danh) | `DealLever.Bias` (`card_deal_bias`) / `SetHand` (`SetHandKind.Strongest`·`Weakest`·`Named`, `card_deal_override`) | | hạng nhãn (TEST 3 · BOT 2 · VIP 1 · còn lại 0) / ván đã bị can thiệp (nhật ký) | `Rank` (`DealLevers.RankOf`) / `DealSteered` (`card_deal_rigging`) |
+| cài đặt bot game bài (một dòng mỗi game) / sức chơi của bot (mới tập · mốc · cao thủ) | `CardBotSettings` (`game.card_bot_settings`) / `Skill` (1 · 2 · 3) | | trần lỗ ngày của một bot (ngưỡng kích hoạt gỡ) / chế độ gỡ lỗ (tắt · nhẹ = bias · mạnh = set bài) / ngưỡng ra gỡ | `LossCap` / `RecoveryMode` (0 · 1 · 2) / `RecoveryExit` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

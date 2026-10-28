@@ -264,7 +264,7 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 
 | # | Bước | Kiểm |
 |---|---|---|
-| 1 | Kho bot (`create-bots` + rải vốn) + V094 (cài đặt bot, thứ tự nhãn, trần lỗ) + `CardBotDirector` + `BotSeat` + reader và não mốc **Tiến Lên** + admin tối thiểu (bật, số bot, thời gian nghĩ) | prod: anh ngồi bàn Tiến Lên ⇒ bot vào, ≥ 10 ván, `verify.sh` sạch, 0 lệnh bị từ chối; chốt kiểm 1, 2, 3, 5 đột biến đỏ |
+| 1 | Kho bot (`create-bots` + rải vốn) + V094 (cài đặt bot + trần lỗ — **xong 2026-10-28**; thứ tự nhãn đi cùng bước 8) + `CardBotDirector` + `BotSeat` + reader và não mốc **Tiến Lên** + admin tối thiểu (bật, số bot, thời gian nghĩ) | prod: anh ngồi bàn Tiến Lên ⇒ bot vào, ≥ 10 ván, `verify.sh` sạch, 0 lệnh bị từ chối; chốt kiểm 1, 2, 3, 5 đột biến đỏ |
 | 2 | **Trần lỗ ngày + chế độ gỡ lỗ** (§12): đọc net ngày của bot, tự đẩy set bài/bias qua `TableDealer` khi quá ngưỡng, ra khi gỡ xong + ô admin | prod: ép một bot lỗ quá 500K ⇒ các ván sau nó được set bài tới khi net ngày ≥ 0; nhật ký `card_deal_rigging` ghi `recover:bot`; `verify.sh` sạch; chốt kiểm 6 đột biến đỏ |
 | 3 | Sàn đấu Tiến Lên (`ITableRound` thật + reader) + não cao thủ Tiến Lên | sàn đấu: cao thủ hơn mốc có ý nghĩa ở bàn 2 và 4 ghế; p99 dưới ngân sách; chốt kiểm 4 đỏ khi đột biến; deploy, anh chơi thử |
 | 4 | Sâm | như bước 3, thêm Báo Sâm |
