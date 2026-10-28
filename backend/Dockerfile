@@ -18,6 +18,7 @@ COPY src/Games.SamLoc/Games.SamLoc.csproj src/Games.SamLoc/
 COPY src/Games.MauBinh/Games.MauBinh.csproj src/Games.MauBinh/
 COPY src/Games.Lieng/Games.Lieng.csproj src/Games.Lieng/
 COPY src/Games.Phom/Games.Phom.csproj src/Games.Phom/
+COPY src/Games.LoDe/Games.LoDe.csproj src/Games.LoDe/
 COPY src/Platform.Infrastructure/Platform.Infrastructure.csproj src/Platform.Infrastructure/
 COPY src/Platform.Protocol/Platform.Protocol.csproj src/Platform.Protocol/
 COPY src/Platform.Api/Platform.Api.csproj src/Platform.Api/

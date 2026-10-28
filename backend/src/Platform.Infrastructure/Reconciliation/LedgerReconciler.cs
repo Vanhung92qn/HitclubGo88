@@ -334,10 +334,10 @@ public sealed partial class LedgerReconciler(
         """;
 
     // A game closed by its switch for longer than the notice threshold, that has had a round: (game, what to say).
-    // "A round" is a row of one of the FIVE tables of rounds there are: game.round (a game driven by a lease: Tài Xỉu),
+    // "A round" is a row of one of the SIX tables of rounds there are: game.round (a game driven by a lease: Tài Xỉu),
     // game.card_round (a game hosted by its tables: V013), game.sicbo_round (Sicbo, V014), game.baucua_round (Bầu Cua,
-    // V021) and game.xocdia_round (Xóc Đĩa, V023). A game whose rounds live in a sixth must be looked for there too, or its
-    // forgotten pause is never told:
+    // V021), game.xocdia_round (Xóc Đĩa, V023) and game.lode_draw (Lô Đề's draws, V130). A game whose rounds live in a
+    // seventh must be looked for there too, or its forgotten pause is never told:
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
     private static readonly string ClosedSwitchSql = $$"""
@@ -353,7 +353,8 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.card_round AS c WHERE c.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.sicbo_round AS b WHERE b.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.baucua_round AS bc WHERE bc.game_id = s.game_id)
-                OR EXISTS (SELECT 1 FROM game.xocdia_round AS x WHERE x.game_id = s.game_id))
+                OR EXISTS (SELECT 1 FROM game.xocdia_round AS x WHERE x.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.lode_draw AS ld WHERE ld.game_id = s.game_id))
          ORDER BY s.game_id
          LIMIT $1
         """;
@@ -499,6 +500,19 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaGameKeepsItsSchedule, XocDiaScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+
+            // Lô Đề (LedgerReconciler.LoDe.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeLiveDrawEscrowHoldsItsTickets, LoDeLiveDrawEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeDrawPaidEachBuyerItsReturn, LoDeDrawPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeGameKeepsItsSchedule, LoDeScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeHouseTookWhatTheDrawLeft, LoDeHouseSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectLoDeResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)

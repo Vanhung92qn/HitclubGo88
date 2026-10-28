@@ -216,6 +216,9 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     private const string CardDealLevers = "20261028000000_CardDealLevers";
     /// <summary>V094, after it: the card-game bots' settings — a new table, a row per card game and grants, no lock a running round holds.</summary>
     private const string CardBotSettings = "20261028010000_CardBotSettings";
+    /// <summary>V130, after it (the lane's number, stamped after V094): Lô Đề (gid 302, 303) — three new tables, a row of
+    /// ledger.account_kind, two lease rows and two closed switches; no lock a running round holds.</summary>
+    private const string LoDe = "20261028130000_LoDe";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
@@ -254,7 +257,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
             pause.Fire();
 
             Assert.Equal(2, await applying.WaitAsync(Patience, Ct));
-            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, LoDe], await AppliedAfterAsync(owner, BeforeTheGuards));
             Assert.True(await LeaseHasAcquiredAtAsync(owner));
             Assert.Single(log.Written);
         });
@@ -304,7 +307,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
             var gaveWay = Assert.Single(log.Written);
             Assert.Contains(PostgresErrorCodes.LockNotAvailable, gaveWay.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(PostgresErrorCodes.DeadlockDetected, gaveWay.Message, StringComparison.Ordinal);
-            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, LoDe], await AppliedAfterAsync(owner, BeforeTheGuards));
             Assert.Equal(5_000L, await ScalarAsync<long>(owner, "SELECT refund FROM game.round_player WHERE round_id = 1"));
             Assert.Equal(5_000L, await ScalarAsync<long>(owner, "SELECT refund FROM game.bet WHERE round_id = 1"));
         });
@@ -428,7 +431,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         await ExecuteAsync(db.Admin, $"""DROP SCHEMA lobby CASCADE; DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = '{LobbyAccount}'""");
         Assert.False(await ScalarAsync<bool>(db.Admin, "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'lobby')"));
-        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings], await AppliedAfterAsync(db.Admin, PlayerLabel));
+        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, LoDe], await AppliedAfterAsync(db.Admin, PlayerLabel));
         var clock = new HeldClock();
         var log = new Lines();
         await using var services = Migrator(db.Admin);
@@ -439,7 +442,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
 
         Assert.Equal(1, await LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, Ct).WaitAsync(Patience, Ct));
 
-        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings], await AppliedAfterAsync(db.Admin, PlayerLabel));
+        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, LoDe], await AppliedAfterAsync(db.Admin, PlayerLabel));
         Assert.True(await ScalarAsync<bool>(db.Admin, "SELECT has_table_privilege('platform_app', 'lobby.mail', 'SELECT')"));
         Assert.Empty(log.Written);
     }

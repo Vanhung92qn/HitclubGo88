@@ -5,6 +5,47 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Lô Đề bước 2: migration V130, `LoDeDrawStore`, đối soát (PostgreSQL thật)
+
+- **Việc**: lược đồ + kho tiền của họ Lô Đề (dùng chung 302/303, gid là tham số) — `THIET-KE-LO-DE.md` §6, §7, §10.
+  - `V130_lode.sql` (số của làn; dấu `20261028130000_LoDe`, áp sau V094): `game.lode_draw`, `game.lode_ticket`,
+    `game.lode_category` (seed 13 dòng của 303, id 11/12/13 = trượt, giá = `Paytable.Approved`), ký quỹ kind **26**
+    `lo_de_draw_escrow`, lease + công tắc 302/303 **đóng**. Trigger chỉ khẳng định: vé chỉ vào kỳ mở và **trước `closes_at` theo
+    đồng hồ DB** (người lái trễ vẫn không lọt vé), vé đúng giá dòng danh mục; kỳ chuyển 1→2→3, 1→4, 2→4, bảng giải ghi một lần,
+    đóng không trước `closes_at`, **quyết toán không trước `settles_at`** (số dư không lộ kết quả trước màn diễn). CHECK: bảng giải
+    vừa khuôn miền, 303 đóng phải có bảng giải, 302 chỉ nhận bảng giải từ nguồn / xác nhận tay, cost = stake × pay × n.
+  - `LoDeDrawStore`: bán vé = MỘT giao dịch `Bet` (khoá `ld:bet:{request_id}`, mã do server sinh khi POST tới; intent gồm mọi ô
+    của lệnh ⇒ cùng mã khác vé là `IdempotencyConflictException`); đóng + rút bảng giải sau khi khoá kỳ `FOR UPDATE` (tập vé đã
+    đóng băng); ghi bảng giải của 302; quyết toán = MỘT giao dịch `Settle` (`ld:settle:{draw}`, phanh ký quỹ = Σcost, tính bằng
+    `Settlement.Settle`); huỷ-hoàn = MỘT `VoidRefund`.
+  - Đối soát 6 phép kiểm (§10), có **chạy lại luật thuần** trên bảng giải đã lưu và kiểm phần `house_capital`.
+  - Chạm chung (báo người gộp): `LedgerPrimitives.cs` (kind 26, tham chiếu **13** — 24/25 và 11/12 đã có Baccarat, Rồng Hổ giữ),
+    `GameSwitchStore.StatusSql`, `ClosedSwitchSql`, hai kiểm mồ côi của nén sổ cái, `ReconciliationReport.cs`,
+    `Platform.Infrastructure.csproj`, `Dockerfile` (`COPY Games.LoDe`), danh sách migration của `LiveMigrationTests`.
+- **Soát đối kháng vòng 1** (một agent đọc mã, không được xem kết luận của tôi): **1 HIGH, 1 MEDIUM, 4 LOW — đã sửa cả 6**.
+  - HIGH: huỷ kỳ đang mở chưa ai mua bằng MỘT câu `UPDATE … NOT EXISTS (vé)`: ảnh chụp của câu có trước lúc nó chờ khoá `FOR SHARE`
+    của lần bán đầu tiên, và một khoá (không phải một cập nhật) không bị kiểm lại sau khi chờ ⇒ kỳ bị huỷ đè lên vé vừa commit, tiền
+    nằm trong ký quỹ mãi mãi. Sicbo không dính vì huỷ qua bước đóng băng 1→5. Sửa: khoá kỳ `FOR UPDATE` trước, câu lệnh thứ hai mới
+    nhìn lại (`EndWithoutTicketsAsync`); test dựng đúng cuộc đua (lần bán dở giữ khoá, `pg_blocking_pids` chờ phiên huỷ bị chặn).
+  - MEDIUM: đối soát chưa tính lại tiền trả từ bảng giải (§10 đã hứa) ⇒ thêm `LoDeTicketsGotWhatTheirSheetSays` +
+    `LoDeHouseTookWhatTheDrawLeft`. LOW: giá vé không buộc theo danh mục (trigger GAM06); `sheet_from` không buộc theo game (CHECK);
+    `opens_at` tương lai làm kỳ không huỷ được (không mở kỳ trước giờ mở); lịch Lô Đề chưa là phép kiểm vận hành (một kỳ trễ sẽ
+    chặn nén sổ cái của mọi game).
+- **Kiểm** (PostgreSQL 18 thật, `C:\pg-test`, vai trò runtime): kho **19** + đối soát **9** = 28/28; các lớp bị chạm (đối soát Sicbo,
+  vòng ván, migration sống, `game-status`, smoke) **104/104**; nén sổ cái **29/29**.
+- **Đột biến** (đỏ rồi khôi phục): trigger quên đồng hồ · kho bán quên giờ đóng · trigger cho quyết toán sớm · không phanh ký quỹ ·
+  intent quên dãy số · không kiểm số dư dưới khoá · huỷ chỉ hoàn một vé mỗi người · cho số trùng — mỗi cái ≥ 1 bài đỏ; "kho quyết
+  toán trước màn diễn" chỉ đỏ khi gỡ CẢ HAI lớp chặn của kho (`NotYetDue` + điều kiện của câu chuyển trạng thái), lớp thứ ba là
+  trigger. Đối soát: bỏ "kỳ quyết toán phải đủ kết quả" · bỏ "kỳ huỷ phải hoàn" ⇒ đỏ. Bản vá của vòng soát: đường tắt huỷ không khoá `FOR UPDATE` ⇒ bài dựng cuộc đua đỏ · trigger không buộc giá ⇒ đỏ · bỏ
+  CHECK "302 chỉ nhận kết quả nhà nước" ⇒ đỏ · đối soát không tính lại ⇒ 3 bài đỏ · không kiểm phần nhà cái ⇒ 2 bài đỏ.
+- 🔴 **Cạm bẫy**: (1) PostgreSQL **cấm truy vấn con trong CHECK** ⇒ kiểm dãy số qua hàm `IMMUTABLE` (`lode_numbers_fit`).
+  (2) Tên loại tài khoản phải là snake_case của tên enum (`LoDeDrawEscrow` ⇒ `lo_de_draw_escrow`, `LedgerSmokeTests`).
+  (3) Bộ chạy xUnit v3: `-class` và `-namespace` cùng lúc là **GIAO** ⇒ `Total: 0`, mã thoát 0 — chạy riêng từng lượt.
+  (4) Cụm PostgreSQL thử dùng chung với các làn khác: một tiến trình con bị Windows giết `0xC000012D` (hết bộ nhớ ảo), cả cụm
+  phục hồi giữa lúc chạy test ⇒ 27 bài đỏ "connection forcibly closed" — môi trường, chạy lại là xanh.
+- **Tiếp**: bước 3 — người lái 303 (ba dòng kỳ; đóng k + mở k+1 trong một nhịp, xem §5.1), REST `/lodesieutoc/*`, WS chat, cấu hình
+  từ xa + `lodeConfigs` của get-bid, Caddy, nén P7b cho Lô Đề.
+
 ## 2026-10-28 — Lô Đề (302) + Lô Đề Nhanh (303): duyệt thiết kế, bước 1 luật thuần `Games.LoDe`
 
 - **Việc**: làn `game/lode` (worktree `C:\game-lode`). Hợp đồng dây `HOP-DONG-LO-DE.md` đọc từ mã client của hai bundle (REST +

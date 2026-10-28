@@ -146,6 +146,8 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
 - Server chết: sống lại ⇒ đóng + rút + quyết toán bù theo thứ tự; không có "huỷ-hoàn vì lỡ giờ" (khác Sicbo — Sicbo rút lúc mở).
   Huỷ-hoàn (`2 → 4` hoặc `1 → 4`) chỉ khi lỗi không sửa được hoặc admin ra lệnh.
 - ~2.208 kỳ/ngày (1.440 + 480 + 288): kỳ không có vé đóng/quyết toán **không** ghi sổ cái (chỉ đổi trạng thái).
+- Mỗi dòng kỳ chỉ một kỳ mở (V130) ⇒ người lái đóng kỳ k rồi mở k+1 **ngay trong cùng nhịp** (bước 3): lệnh mua rơi vào khe vài ms
+  giữa hai việc bị từ chối "kỳ chưa mở" (client hiện `msg`), không mất tiền.
 
 ### 5.2 Lô Đề (302) — kết quả xổ số kiến thiết thật (chủ dự án chốt 2026-10-28)
 
@@ -192,21 +194,23 @@ không quyết toán theo đó. Nếu nguồn chỉ có bảng khi đã đủ th
 
 Phương án tự quay bằng RNG cho 302 đã cân và bỏ (2026-10-28): chủ dự án muốn đúng kết quả thật như người Việt vẫn chơi.
 
-## 6. Lược đồ (một migration, số thứ tự sau mọi migration trên `main` lúc gộp — hiện `main` tới V094)
+## 6. Lược đồ — `V130_lode.sql` (✅ bước 2, 2026-10-28)
 
-| Bảng | Khoá | Cột chính | Ràng buộc |
+Số **V130** là của làn (V100–V119 đã có làn khác giữ), dấu thời gian `20261028130000_LoDe` ⇒ áp sau V094. Ba bảng của bước 2; hai
+bảng của 302 (`lode_station`, `lode_sheet_fetch`) vào migration của bước 5.
+
+| Bảng | Khoá | Cột chính | Ràng buộc (V130) |
 |---|---|---|---|
-| `game.lode_draw` | `id` identity | `game_id` (302/303), `stream` (303: 60/180/300; 302: mã đài), `draw_key`, `business_day`, `status` (1 mở · 2 đã đóng · 3 quyết toán · 4 huỷ), `opens_at`, `closes_at`, `reveal_ends_at`, `sheet` (mảng số theo khuôn), `sheet_from` (rng / override / auto_lose / sources / confirmed), `stake_total`, `returned_total`, `settled_at`, `voided_at` | `UNIQUE(game_id, stream, draw_key)`; `sheet` chỉ ghi **một lần** (NULL → giá trị); 303: status ≥ 2 ⇒ có `sheet`; status 3 ⇒ có `sheet`; khuôn đúng số giải/chữ số (trigger khẳng định); chuyển 1→2→3, 1→4, 2→4 (trigger như V006) |
-| `game.lode_ticket` | `id` identity | `draw_id`, `player_id`, `login_id`, `category_id`, `bet_kind`, `numbers text[]`, `unit`, `cost`, `rate_bp`, `pay_number`, `request_key uuid` UNIQUE, `placed_at`, `hits`, `returned` | chỉ chèn khi kỳ status 1 và `clock_timestamp() < closes_at` (trigger); `cost = unit × pay_number × n` (CHECK); `unit ≥ 1000`; số đúng độ dài; `hits/returned` ghi một lần ở quyết toán |
-| `game.lode_category` | `(game_id, region, id)` | `type`, `code`, `name`, `ord`, `bet_kind`, `pay_number`, `rate_bp`, `guide`, `enabled` | seed theo §4.3; `platform_app` chỉ đọc (admin sửa sau ở P8) |
-| `game.lode_station` (302) | `code` | `name`, `region`, `weekdays`, `draw_time` | `code` không có "-"; seed theo bảng §5.2 |
-| `game.lode_sheet_fetch` (302) | `id` identity | `draw_id`, `source`, `sheet`, `fetched_at`, `body_sha256` | chỉ chèn; nhật ký mọi lần đọc nguồn |
-| `ledger.account_kind` + 1 dòng | — | `LoDeDrawEscrow` (không âm, không singleton) | như V014 |
+| `game.lode_draw` | `id` identity | `game_id` (302/303), `stream` (303: `60`/`180`/`300`; 302: mã đài), `draw_key` (303 `yyyyMMdd-NNNN`, 302 `yyyyMMdd`), `business_day`, `region` (1/2/3), `status` (1 mở · 2 đã đóng · 3 quyết toán · 4 huỷ), `opens_at`, `closes_at`, `settles_at`, `closed_at`, `settled_at`, `voided_at`, `sheet text[]`, `sheet_from` (1 rút · 2 admin đặt · 3 auto thua · 4 nguồn · 5 xác nhận tay), `drawn_at` | `UNIQUE(game_id, stream, draw_key)`; một kỳ mở mỗi dòng kỳ 303 (chỉ mục duy nhất từng phần); `sheet` vừa khuôn miền (`lode_sheet_fits`); không có `sheet` khi đang mở; 303 đã đóng ⇒ có `sheet`; quyết toán ⇒ có `sheet`; trigger khẳng định: chuyển 1→2→3, 1→4, 2→4 (2→2 chỉ để ghi `sheet` lần đầu), không đổi khoá/lịch, `sheet` ghi một lần, **đóng không trước `closes_at`, quyết toán không trước `settles_at`** (GAM05) |
+| `game.lode_ticket` | `id` identity | `request_id uuid` UNIQUE, `draw_id`, `player_id`, `login_id`, `category_id`, `bet_kind`, `numbers text[]`, `unit_stake`, `pay_count`, `rate_bp`, `cost`, `placed_at`, `hits`, `returned` | chỉ chèn khi kỳ mở **và** `clock_timestamp() < closes_at` (trigger, khoá kỳ FOR SHARE — người lái trễ vẫn không lọt vé); `cost = unit_stake × pay_count × n` (CHECK; n = 1 cho kind 3–8); 1–10 số, cùng độ dài, không trùng (`lode_numbers_fit`); kết quả ghi một lần, chỉ khi kỳ đã quyết toán (trigger) |
+| `game.lode_category` | `(game_id, region, id)` | `type`, `type_ord`, `group_name`, `code`, `name`, `ord`, `bet_kind`, `pay_count`, `rate_bp`, `guide`, `enabled` | seed 13 dòng của 303 (id 11/12/13 = trượt) theo §4.3; 302 seed ở bước 5; `platform_app` chỉ đọc |
+| `ledger.account_kind` + 1 dòng | — | `26 lo_de_draw_escrow` (không âm, không singleton) | 24, 25 là của Baccarat, Rồng Hổ |
 | `game.lease`, `game.game_switch` + dòng 302, 303 | — | switch chèn **ĐÓNG** | V012 |
 
-`AccountKind` + `LoDeDrawEscrow`, `LedgerReferenceKind` + `LoDeDraw` (Core, chỉ thêm, số kế tiếp lúc gộp). Quyền `platform_app`:
-`SELECT/INSERT`, `UPDATE` theo cột, không `DELETE`. Chat dùng lại `game.chat_message` (`game_id` 302/303 — kiểm lại trần 50 ký tự
-khi soạn bước 3).
+`AccountKind.LoDeDrawEscrow = 26`, `LedgerReferenceKind.LoDeDraw = 13` (11, 12 là của Baccarat, Rồng Hổ — người gộp xếp lại nếu
+cần). Quyền `platform_app`: `SELECT`; `INSERT`/`UPDATE` theo cột; không `DELETE`. `game-status` (`GameSwitchStore.StatusSql`) và
+thông báo công tắc đóng (`ClosedSwitchSql`) đọc `game.lode_draw`; kiểm mồ côi của nén sổ cái học kind 26 và tham chiếu 13. Chat dùng
+lại `game.chat_message` (`game_id` 302/303 — kiểm lại trần 50 ký tự khi soạn bước 3).
 
 ## 7. Đường tiền (`CLAUDE.md §3`)
 
@@ -221,6 +225,8 @@ khi soạn bước 3).
   thử lại bằng khoá mới (quy tắc 10). Bấm hai lần = hai vé (đúng bản gốc).
 - Giao dịch vé: `SELECT … FOR SHARE` kỳ, kiểm còn giờ (đồng hồ DB), login còn sống, số dư dưới khoá ⇒ chèn vé + bút toán (quy tắc 2, 11).
   Trả `"Đánh đề thành công"` **sau COMMIT** (quy tắc 19). Thiếu tiền / hết giờ / sai luật ⇒ HTTP 4xx `{msg}` tiếng Việt, chưa ghi gì.
+- Kỳ không có ai mua (đường tắt không đụng sổ cái): khoá kỳ `FOR UPDATE` TRƯỚC — chờ mọi lần bán đang bay — rồi câu lệnh thứ hai mới
+  nhìn lại "không có vé" (soát vòng 1, HIGH: một câu duy nhất có ảnh chụp từ trước lúc chờ khoá, huỷ kỳ đè lên vé đầu tiên).
 - Quyết toán: câu đầu là `UPDATE … SET status = 3 WHERE id = $1 AND status = 2 AND now ≥ reveal_ends_at` (quy tắc 18); phanh trong
   giao dịch: escrow dưới khoá = Σcost; tính lại bằng `Games.LoDe.Settlement` từ bảng giải đã lưu; `Σtrả + house_delta = Σcost`.
 - Khoá dòng tăng dần `account_id`; `house_capital` sau mọi người chơi (một dòng nóng, ≤ ~1 quyết toán/giây khi đủ ba dòng kỳ có vé).
@@ -243,10 +249,19 @@ khi soạn bước 3).
 - `/analytics`: tính từ N bảng giải gần nhất của dòng kỳ (chỉ đọc DB).
 - Chat: người thật; client chặn < 20.000 xu và 1 tin/s, server chặn lại y hệt (đừng tin client).
 
-## 10. Đối soát (`LedgerReconciler.LoDe.cs`, partial như `.Sicbo.cs`)
-Escrow kỳ đã kết thúc = 0; escrow kỳ mở/đã rút = Σcost; tổng trả quyết toán = `Settlement` tính lại từ bảng giải đã lưu; delta
-`house_capital` khớp; mọi vé của kỳ đã quyết toán có `returned`; lịch kỳ không đứng (kỳ quá `reveal_ends_at` + 60 s mà chưa quyết
-toán ⇒ báo). `ClosedSwitchSql` + `game-status` học bảng `game.lode_draw`; nén P7b học `LoDeDraw`.
+## 10. Đối soát (`LedgerReconciler.LoDe.cs`, partial như `.Sicbo.cs`) — ✅ bước 2
+
+| Phép kiểm (`ReconciliationCheck`) | Bắt gì |
+|---|---|
+| `LoDeEndedDrawEscrowIsEmpty` | kỳ đã quyết toán / huỷ mà ký quỹ còn tiền |
+| `LoDeLiveDrawEscrowHoldsItsTickets` | kỳ mở / đã đóng: ký quỹ ≠ Σ cost vé |
+| `LoDeDrawPaidEachBuyerItsReturn` | tiền ghi có cho từng người mua ≠ Σ `returned` (quyết toán) / Σ cost (huỷ) / 0 (còn sống); vé thiếu kết quả |
+| `LoDeHouseTookWhatTheDrawLeft` | phần `house_capital` của kỳ ≠ Σcost − Σtrả (quyết toán) hoặc ≠ 0 (kỳ khác) |
+| `LoDeTicketsGotWhatTheirSheetSays` | **chạy lại `Settlement.Settle`** từ bảng giải + vé đã lưu (kỳ quyết toán trong 2 ngày): kết quả lưu ≠ kết quả của bảng giải — thứ duy nhất thấy được lỗi đọc bảng giải hay một cần gạt ghi sai |
+| `LoDeGameKeepsItsSchedule` (vận hành) | kỳ còn sống quá `settles_at` (302: + 24 h) + 60 s |
+
+`ClosedSwitchSql`, `game-status` (`StatusSql`) và hai kiểm mồ côi của nén sổ cái (giao dịch / ký quỹ không có kỳ) học `game.lode_draw`,
+kind 26, tham chiếu 13. Nén P7b cho Lô Đề: bước 3 (trước khi mở 303).
 
 ## 11. Can thiệp (P8, bước 6 — `TINH-NANG-CHO-PHEP.md`, `THIET-KE-ADMIN-CAN-THIEP.md`)
 Móc sẵn từ bước 2: bảng giải quyết **trong giao dịch đóng** theo thứ tự `set kết quả (một kỳ)` > `auto thua (thanh %)` > `RNG`.
@@ -270,7 +285,7 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 
 1. ✅ (2026-10-28) **Luật thuần `Games.LoDe` + test** → verify: `Games.LoDe.Tests` xanh (khuôn bảng giải, 23 sub-mode ⇒ `BetKind`, xét vé, quyết toán
    theo từng loại, RTP §4.3 ghim bằng **phân số chính xác**) + đột biến: đưa G7 vào Lô 3 số Bắc ⇒ test RTP/số lô ĐỎ; trả `AllOf` theo nháy ⇒ ĐỎ.
-2. **Migration + `LoDeDrawStore`** (đặt vé, đóng+rút, quyết toán, huỷ) → verify trên **PostgreSQL thật**: tổng bút toán = 0 mỗi giao
+2. ✅ (2026-10-28) **Migration + `LoDeDrawStore`** (đặt vé, đóng+rút, quyết toán, huỷ) + **đối soát** (§10) → verify trên **PostgreSQL thật**: tổng bút toán = 0 mỗi giao
    dịch; vé sau `closes_at` bị trigger chặn; quyết toán hai lần ⇒ lần hai 0 dòng; cùng `request_key` khác nội dung ⇒ lỗi to; hai luồng
    đặt song song không âm ví; đếm `COUNT(*)` vé/bút toán sau mỗi kịch bản + đột biến: bỏ trigger giờ đóng ⇒ test ĐỎ; bỏ điều kiện
    `status = 2` ⇒ test trả hai lần ĐỎ; quyết toán trước `reveal_ends_at` ⇒ ĐỎ.

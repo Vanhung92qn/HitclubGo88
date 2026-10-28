@@ -248,8 +248,11 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // same way once it was opened (2026-10-15). Xóc Đĩa's (V023) are in game.xocdia_round, the same codes and the same
     // ends_at, but in FOUR rooms at once, each numbering its own rounds: its newest round is the one opened last in any room
     // (the highest id, not the highest gn), and gn — the number players see in its room — is shown. Its rooms share one
-    // schedule, so that round's ends_at is the latest any room's next round is due at. A game with a round table of its own
-    // is read here, or it does not move for the probe (GameStatusCoverageTests).
+    // schedule, so that round's ends_at is the latest any room's next round is due at. Lô Đề's draws (V130) are in
+    // game.lode_draw, the same codes but no 5 (a draw is voided straight from 1 or 2), in several streams or stations at
+    // once: its newest is the draw opened last (the highest id, which stands for the session), and the next is due at its
+    // close — a stream opens its next draw as one closes. A game with a round table of its own is read here, or it does
+    // not move for the probe (GameStatusCoverageTests).
     internal const string StatusSql = $"""
         WITH clock AS (SELECT clock_timestamp() AS at)
         SELECT {Columns}, clock.at,
@@ -282,6 +285,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     UNION ALL
                     (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
                        FROM game.xocdia_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.id, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.closes_at
+                       FROM game.lode_draw AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     LIMIT 1) AS r ON true
          WHERE s.game_id = $1
         """;

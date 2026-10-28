@@ -27,6 +27,12 @@ public enum AccountKind : short
 
     /// <summary>A Bau Cua round's escrow (gid 16): owned by its <c>game.baucua_round.id</c> (V021). (22 is Xoc Dia's.)</summary>
     BauCuaRoundEscrow = 23,
+
+    /// <summary>
+    /// A Lô Đề draw's escrow (gid 302, 303): owned by its <c>game.lode_draw.id</c> (V130). (24 and 25 are other lanes':
+    /// Baccarat's and Rồng Hổ's.)
+    /// </summary>
+    LoDeDrawEscrow = 26,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -122,6 +128,12 @@ public static class LedgerReferenceKind
 
     /// <summary>A sitting at a card table of the table-stack model (<c>game.card_seat.id</c>): its buy-ins and its cash-out.</summary>
     public const short CardSeat = 10;
+
+    /// <summary>
+    /// A Lô Đề draw (<c>game.lode_draw.id</c>, gid 302 or 303): its tickets, its settlement or its void. (11 and 12 are other
+    /// lanes': Baccarat's and Rồng Hổ's.)
+    /// </summary>
+    public const short LoDeDraw = 13;
 }
 
 public static class MoneyLimits
