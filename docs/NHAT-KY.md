@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Bot Liêng (gid 5) mức Mốc: đặt bàn, mua chip, cược theo xác suất — XONG, kiểm sống
+
+- **Việc**: bot Liêng — game ngăn chip đầu tiên có bot. Thiết kế + bảng hành vi: `THIET-KE-BOT-GAME-BAI.md` §5.4.
+- **Hạ tầng bot đổi**: director tính tiền theo mức mua chip (dải admin `buy_in_min/max_stakes` trong [mMBI; MMBI], ví ≥ 2 lần) vì
+  `LiengGame.HoldFor` ném lỗi (không giữ theo ván); ghế đặt đúng id bàn (315) rồi vào bằng id đó — danh sách Liêng liệt kê từng
+  bàn; `ICardBotGame.NewPlayer(…, buyIn)`.
+- **Tệp chính**: `Games.Lieng/SeatMemory.cs` (`Opponent`, `SeatMemory` + `RaiseRange`, `ISeatBrain`, `LiengOdds`),
+  `Brains.cs` (`BaselineBrain`, `NoviceBrain`), `CryptoShuffleSource`; host — `Games/Lieng/LiengBotPlayer.cs`, `LiengBotGame.cs`;
+  `CardBotDirector`, `CardBotSeat`.
+- 🔴 **Cạm bẫy**: (1) `RaiseRange` phải tính đúng như luật từ thông tin công khai (chip lúc chia = `cb + m` của 701; `m` của 202
+  trong ván là chip CÒN LẠI) — test so với `Round.RaiseRange` trên hơn 300 trạng thái. (2) Trả chip về ví xảy ra khi bộ ghi sổ
+  ghế đóng dòng ghế, sau khi ghế rời bộ nhớ bàn — kiểm phải chờ; kho giả chỉ trả chip với game trong `StackGames`. (3) Suýt deploy
+  nhầm commit cũ: phiên khác để sẵn `C:/deploy-main` tách rời ở `7e3ffed`, `worktree add … | tail` nuốt lỗi "already exists" ⇒
+  deploy chạy trong cây cũ, chỉ thoát nhờ script đòi "deploy only from main". Từ nay làn bot dùng `C:/deploy-bots`.
+- **Kiểm**: `Games.Lieng` `BotBrainTests` 5 (sàn đấu: Mốc +1.597 xu/ván ở bàn 5, +360 ở bàn 2), `LiengBotPlayerTests` 6,
+  `CardBotTableTests` bàn Liêng thật (đặt bàn, mua chip, cược, rời, chip về ví, tổng xu bảo toàn; 5 lần xanh).
+- **Kiểm sống** (deploy `4ff355d`; bật bot Liêng, psql `worker:cockpit`): danh sách Liêng hiện dòng bể "4/5", "8/9" ở mức thấp.
+  Buồng lái vào bể bàn 5 cược 1K (mua 55K) ⇒ bàn 29, 4 bot mua 29K–52K; ván **#1089** (2 ghế), **#1090** (5 ghế: bot theo cú tố 26K
+  và thắng +54.880), **#1091** — **mọi ghế bot `machine_turns = 0`**; `verify.sh 5 3` PASS. Rời bàn ⇒ bàn đóng, **mọi ngăn chip
+  (kind 3) về 0**, log bot 0 lỗi.
+
 ## 2026-10-28 — Bot Mậu Binh (gid 4) cả ba mức, Cao thủ chấm bằng quyết toán thật — XONG, kiểm sống
 
 - **Việc**: bot Mậu Binh ngồi bàn qua mối nối 3. Thiết kế + bảng ba mức: `THIET-KE-BOT-GAME-BAI.md` §5.3.
