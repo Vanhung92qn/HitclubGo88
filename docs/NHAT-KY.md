@@ -34,6 +34,9 @@ Mục mới nhất ở trên cùng.
   mỗi 900 s **tính từ lúc vào game** mà token sống 15 phút ⇒ token sảnh mang vào (hay token lúc tab ẩn) hết hạn giữa hai lần gia
   hạn; 401 trên lời gọi có token giờ gia hạn MỘT lần rồi gửi lại (lệnh `refreshToken` không xoay refresh token; lời gọi bị 401 chưa
   làm gì ở server); V2 `data.accessToken`. Vá của 302 (V0/V1/V2) dời sang bước 5 — chỉ kiểm đầu–cuối được khi server 302 đã có.
+  Build 1.868 s (cây sạch; chép `library/` không đỡ — Cocos import lại vì mốc giờ tệp của worktree mới), **phát hành
+  `076c8f98a29f0cbe`** (`--without-staging --by owner`; 10 object mới); site thật trả `endpoints.json` mới và bundle `lodesieutoc`
+  `baddf` (có `renewAccessToken`, 0 `assToken`). `main` của repo client = `f86f43e9` (đã push).
 - 🔴 **Mở công tắc 303 bị auto mode chặn** (`game-switch 303 open`, "Feature Flag Writes") ⇒ chủ dự án mở trong trang admin. e2e
   client thật (đặt đủ 13 mã, xem quay, lịch sử, số dư sau cửa sổ quay) chờ công tắc mở + một tài khoản.
 
