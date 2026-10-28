@@ -461,6 +461,35 @@ Mục mới nhất ở trên cùng.
   (`phieubatking1990`, `tranhieu1998`, `anh1986xx`) vào bàn 22 ghế 1–3, sẵn sàng; chủ bàn bắt đầu; ván **#833** (bot thắng +17.640) và
   **#834** (bot thắng +19.720) — **mọi ghế bot `machine_turns = 0`**, 8–10 lượt tự đánh mỗi ván. `verify.sh 1 2` PASS. `admingame`
   rời ⇒ 3 bot rời "after 2 round(s)", 0 ghế bot còn mở; log gamehost 0 Error. **Bot Tiến Lên để BẬT** cho chủ dự án thử.
+## 2026-10-28 — Poker (gid 6), làn `game/poker`: hợp đồng dây + thiết kế được duyệt, luật thuần `Games.Poker` (B1)
+
+- **Việc**: làn mới, worktree `C:\game-poker`, nhánh `game/poker` (từ `main` `57687a9`). Hợp đồng dây `HOP-DONG-POKER.md` đọc từ
+  client (`poker/_restored_scripts`, họ `BaseBettingGame`: `750` chia · `751` đổi lượt · `753` sang vòng mang lá chung `cmc` · `752`
+  kết, nồi `wns` chia nhiều người · `754` đếm ngược · `757/758/759/760`; client tự trừ mù `b`/`2b`; `cb` là cược của VÒNG). Thiết kế +
+  plan `THIET-KE-POKER.md`. **Chủ dự án duyệt cả 9 câu "theo đề xuất"** (tố ít nhất `b` như thanh trượt client, mua chip 40b–200b,
+  phế 2 % từng nồi trên phần lấy từ người khác, bàn 5/9, chạy bài từng vòng, `ISteerableDeal`, 6 câu từ chối). Poker AOF (gid 426,
+  cc30) là game khác — làn riêng sau. `_ke-thua` **không có** mã Poker.
+- **Luật thuần** `backend/src/Games.Poker/` (chỉ `Platform.Core`): `HandEvaluator` (5 tốt nhất trong 5–7 lá → một số so được, nhãn
+  `rh` 0–9, `BestFive` cho `ph`), `Deal` (2 lá mỗi ghế + 5 lá chung từ MỘT lần xáo, nút), `Round` (mù, BB option, 4 vòng, tố ≥ `b` và
+  ≤ phần ghế giàu nhất khác trả lời được, tất tay thiếu không mở lại quyền tố — `FullBet`/`ActedAt`, chạy bài `RunOut`), `Settlement`
+  (nồi phụ cắt ở mọi mức tất tay, hoà chia đều, **chip lẻ cho người hoà đầu tiên sau nút**, phế trên `Take` từng phần, tiền ghế úp ở
+  lại nồi, nồi trên cùng lấy hết phần trên mức cuối), `RoundView`, `PokerRoundTranscript` (định dạng 1).
+- **Kiểm** (`Games.Poker.Tests`, 59 bài, 13–17 s): duyệt hết **2.598.960** bộ 5 lá và **133.784.560** bộ 7 lá — số mỗi loại khớp sách
+  (7 lá: TPS 41.584 gồm 4.324 TPS Thượng · tứ quý 224.848 · cù lũ 3.473.184 · thùng 4.047.644 · sảnh 6.180.020 · xám 6.461.620 · thú
+  31.433.400 · đôi 58.627.800 · mậu thầu 23.294.460); đúng **7.462** giá trị bộ 5 lá, xếp thứ tự trùng một bộ chấm thứ hai viết kiểu
+  khác (sắp-nhóm); 200.000 bộ 5–7 lá = tốt nhất trong các tổ hợp 5; ca viết tay; **100.000 ván** ngẫu nhiên 2–9 ghế với mọi bất biến
+  tiền (Σ ròng + phế = 0, Σ nồi = Σ cược, Σ phần chia = tiền nồi, phế = ⌊Take × tỉ lệ⌋, người lấy nồi = tay mạnh nhất, chip lẻ đúng
+  thứ tự, ghế úp không bao giờ lấy nồi / bị lật, gốc phế ≤ Σ chip − chip nhỏ nhất) và đòi gặp đủ ca (mù lớn thiếu, chạy bài, chia nồi,
+  chip lẻ, nồi phụ, cược không ai theo, tố dưới `b`, quyền tố đã đóng, đủ 4 vòng).
+- **Đột biến (11/11 ĐỎ, đã khôi phục)**: bỏ chip lẻ · phế trên cả phần chia · chia nồi cho một người · nồi phụ bỏ mức tất tay · ghế úp
+  được lấy nồi · bỏ lá phụ của đôi · thiếu sảnh A-2-3-4-5 · bỏ trần tố · tất tay thiếu mở lại quyền tố · bỏ BB option · góc nhìn lộ lá
+  chung chưa lật. "Bỏ trần tố" chỉ đỏ nhờ ca `A_raise_goes_no_higher_than…` thêm sau lần đầu (các ca cũ có trần trùng chip mình).
+- 🔴 **Cạm bẫy**: (1) sửa tệp bằng Python chế độ văn bản trên Windows **đổi LF → CRLF** — `RepositoryHygieneTests` bắt được; ghi tệp
+  nhị phân. (2) Mù lớn = 2 × mức cược nhưng khung chỉ chia cho ghế chip ≥ mức cược (`TableActor.Stack.cs:19`) ⇒ luật tự xử mù lớn thiếu
+  thành tất tay (mức bàn vẫn là mù lớn đủ, như client); đề xuất F1 cho lead (`BuyInRules.DealtFromStakes`) để client không hiện chip âm.
+  (3) Xì Tố đã xin V100–V109 ⇒ Poker xin **V110–V119**.
+- **Còn lại**: lead trả lời F1–F4 (prompt nhờ chủ dự án chuyển — không xác định được phiên lead); B2 bản đọc tiền JS, B3 đối chiếu nhãn
+  client, B4 probe client thật + máy chủ giả, B5 cắm khung (chờ F1), B6 PostgreSQL thật, B7 soát.
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
