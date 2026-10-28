@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Danh sách bàn thấy bot (hiện diện ảo, V095) — XONG, kiểm sống
+
+- **Việc** (chủ dự án, kèm ảnh danh sách bàn Tiến Lên toàn 0): "không có người thì bot không chơi nhưng chọn bàn phải thấy bot".
+  Danh sách bàn (cmd 300) cộng vào `uC` mỗi bể **một con số** (`CardBotPresence`) — không mở bàn, không cho bot ngồi, không ghi
+  DB ⇒ sảnh không ai chơi thì server tốn 0. Thiết kế: `THIET-KE-BOT-GAME-BAI.md` §4.6.
+- **Nghiệp vụ**: chỉ hiện ở game có bot chơi được (hiện Tiến Lên), đang bật, `list_peak > 0`, mức cược trong dải admin; cài đặt
+  đọc lỗi ⇒ 0. Hình dạng: đỉnh `list_peak` (V095, mặc định 40, 0–500, ô "Hiện ở danh sách bàn" ở trang "Bot game bài", có
+  audit) lúc 21–22 h ở mức đông nhất; chuông theo mức cược; bàn nhỏ 45%; theo giờ (`BotAudience.OfDay`); nhấp nháy ±15%.
+  Hàm thuần của (giờ, bể) ⇒ mọi host cùng số, trôi từng người một. Liêng (danh sách từng bàn): chỉ cộng vào dòng bể chưa có
+  bàn, tối đa ghế − 1; bàn đang mở hiện số thật.
+- **Tệp chính**: `CardBots/CardBotPresence.cs`, `CardBotDirector.SettingsOf` (đọc `Volatile`), `Realtime/LobbyTables.cs`
+  (`Shown`), `Realtime/TableTileCommand.cs` (`TablePoolsCommand`), `Games/Bots/BotAudience.cs` (`OfDay` tách khỏi `Fullness`),
+  `V095_card_bot_list_peak.sql`, `CardBotSettings.cs`/`CardBotAdmin.cs`/`AdminCardBotEndpoints.cs`/`CardBots.tsx`.
+- **Đánh đổi**: người bấm ô "36 người" được ghép vào bàn mới, ngồi một mình vài giây rồi bot vào (ảo giác hiển thị có chủ đích
+  của sandbox). Mức cao (≥ 500K ở Tiến Lên) hiện 0 — bot cũng không đủ tiền ngồi đó (cần 300 mức cược).
+- **Kiểm**: `CardBotPresenceTests` 4 (điều kiện tắt, hình dạng, 3.600 giây liên tiếp mỗi bước chênh ≤ 1, director đọc lỗi ⇒ 0),
+  `RoomTileTests` +3 bài cmd 300 qua socket thật × MessagePack/JSON (PoolsWithPlayers / EveryStake / EveryTable), `CardBotSettingsTests`
+  (CHECK `list_peak = 501` bị từ chối, mặc định 40), `CardBotAdminTests` (ghi `list_peak`), `LiveMigrationTests` 11. Chỉ hiển thị,
+  không chạm đường tiền ⇒ không chạy đột biến (quy tắc chi phí test của chủ dự án).
+- **Kiểm sống** (deploy `0fb1db2`, migrator áp V095): DB prod `list_peak = 40` cả 5 game. Client thật (buồng lái, bàn 4/4 Tiến Lên,
+  ~20 h): 100 → 24 · 500 → 32 · 1K → 36 · 2K → 37 · 5K → 38 · 10K → 24 · 20K → 14 · 50K → 8 · 100K → 4 · 200K → 2 · ≥ 500K → 0.
+  Lúc đó **0 bàn mở, 0 bàn mở mới** sau deploy. Bấm ô 1K ⇒ bàn 24, 3 bot ngồi đủ sau ~15 s; rời ⇒ bàn đóng, 0 ghế còn mở; log
+  gamehost 0 lỗi.
+
 ## 2026-10-28 — Bot game bài, bước 1: bot ngồi bàn Tiến Lên qua mối nối 3 (V094) — XONG, kiểm sống
 
 - **Việc** (chủ dự án duyệt `THIET-KE-BOT-GAME-BAI.md` §10–§12, "BẮT ĐẦU TRIỂN KHAI"; gỡ lỗ mặc định **Nhẹ**): bước 1 của §9 —
