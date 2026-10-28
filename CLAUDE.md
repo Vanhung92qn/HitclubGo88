@@ -434,5 +434,9 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | Rồng Hổ (gid 507; họ game, một bản) / lá Rồng / lá Hổ / một ván chia (hai lá) | `RongHo` (`Games.RongHo`) / `DragonCard` / `TigerCard` / `Coup` | | cửa Rồng / Hổ / Hòa / Rồng Đen / Hổ Đen / Rồng Đỏ / Hổ Đỏ (eid 1..7) | `Gate.Dragon` / `Tiger` / `Tie` / `DragonBlack` / `TigerBlack` / `DragonRed` / `TigerRed` |
 | bên thắng (Rồng / Hổ / Hòa) / mã kết quả trên dây (`gr` 1/2/3) | `Winner` (`Winner.Dragon` / `Tiger` / `Tie`) / `ResultCode` | | hoàn vốn khi Hòa (sáu cửa không phải Hòa) / 8 bộ bài (416 lá, xáo mới mỗi ván) | `TieRefund` / `Shoe` |
 | viên ngọc máy xèng Rồng Hổ (5 cuộn, mã 1..5: đen, đỏ, tím, vàng, xanh) | `RongHoSlotGems` (dây `dice.d1..d5`) | | | |
+| ai báo Sâm (như một ghế biết: không ai / mình / nhà khác) | `Declaration` (`None` / `Mine` / `Another`) | | xác suất Báo Sâm qua (chia ngẫu nhiên bài chưa thấy) / cách chia tay của người báo + tỉ lệ qua | `SamOdds` (`CanBeat`, `Best`) / `SamPlan` (`Plays`, `Odds`) |
+| bot Sâm ở một bàn (đọc khung 700–703) / bot của game Sâm | `SamLocBotPlayer` / `SamLocBotGame` | | | |
+| cách bot xếp 13 lá Mậu Binh (+ Mậu Binh báo) / bộ xếp của bot | `ArrangedHand` / `IArranger` (`NoviceArranger`, `BaselineArranger`, `ExpertArranger`) | | tìm Mậu Binh và cách xếp làm nó thành Mậu Binh | `NaturalSearch` |
+| bot Mậu Binh ở một bàn (đọc khung 204/600/603/602) / bot của game Mậu Binh | `MauBinhBotPlayer` / `MauBinhBotGame` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

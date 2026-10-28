@@ -200,12 +200,54 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
   tiền đền khi bị bắt theo luật đã chốt.
 - **Có người báo Sâm** ⇒ ưu tiên chặn. Luật giữ cửa (báo 1) đi theo luật bàn.
 
+**Đã làm (2026-10-28) — bot Mốc của Sâm** (`Games.SamLoc`: `HandAnalysis`, `SeatMemory`, `SamOdds`, `BaselineBrain`,
+`NoviceBrain`; host: `Games/SamLoc/SamLocBotPlayer.cs`, `SamLocBotGame.cs`):
+
+| Việc | Cách Mốc làm |
+|---|---|
+| Báo Sâm | Chỉ xét tay ≤ 3 nước (`SamOdds.MostPlays`). Chia 300 lần các lá chưa thấy cho các nhà khác (10 lá mỗi nhà, nguồn mật mã); một cách chia tay "qua" khi không nhà nào chặn được nước nào trừ nước cuối (ván hết ngay khi lá cuối xuống). Báo khi ≥ 70% lần chia qua (`DeclareOdds`) — ăn 20 lá mỗi nhà, mất bằng ấy, và tay mạnh thế không báo cũng thường thắng |
+| Mình báo | Dẫn theo cách chia qua nhiều nhất, nước dễ bị chặn nhất để cuối |
+| Nhà khác báo | Chặn ngay bằng nước rẻ nhất chặn được (chặn = thắng 20 lá mỗi nhà từ người báo) |
+| Về bằng 2 | Không về bằng nước có lá 2, trừ khi giữ lại còn đắt hơn (15 × số nhà khác < số lá + 10 × số lá 2) |
+| Gần cuối | Tay ≤ 2 nước và có lá 2: đánh lá 2 trước, để còn nước khác mà về |
+| Báo 1 (nhà kế còn 1 lá) | Dẫn bộ nhiều lá; chỉ có lá lẻ thì dẫn lá cao nhất; lá lẻ trên bàn mà chặn được thì chặn bằng lá cao nhất |
+| Chặt 2 | Tứ quý chặt lá 2, hai tứ quý chặt đôi 2: chặt ngay |
+| Giữ 2 và tứ quý | Khi tay > 4 lá và chưa ai ≤ 4 lá; sau đó tiêu (thối 2 mất 10 lá mỗi lá) |
+| Cóng | Chưa đánh lá nào mà có nhà ≤ 4 lá ⇒ đánh nước rẻ nhất được phép |
+
+- **Câu trả lời "Báo Sâm?"**: sau 1 s nhìn bài (client hiện nút ở 1,42 s), đi nhịp **nước đi** (thời gian nghĩ admin), không nhịp
+  lời: bot đang rời bàn vẫn trả lời, vì đó là một phần của ván. Câu trả lời bị từ chối (nhà khác báo trước, hoặc pha hỏi đã đóng)
+  không phải lỗi của bot ⇒ không ghi Error.
+- **Sàn đấu** (`Games.SamLoc.Tests/BotBrainTests`, 300 ván qua `Round` + quyết toán thật, có pha hỏi Báo Sâm): bàn 5 — Mốc thắng
+  179/300, mỗi Mới tập 20–37, Mốc +16.187 xu/ván ở cược 1.000; bàn 2 — 267/300, +5.823 xu/ván. Mốc báo 4 lần mỗi lượt chạy, cả 4
+  đều ăn.
+- **Cao thủ** (lấy mẫu thế giới + mô phỏng nước đi) còn lại; "Cao thủ" tạm đánh như Mốc.
+
 ### 5.3 Mậu Binh (gid 4)
 
 - Duyệt mọi cách xếp hợp lệ (≤ 72.072) và lọc nhanh. Rồi chấm kỳ vọng tiền trước S tay đối thủ rút ngẫu nhiên (mỗi tay xếp bằng bộ
   xếp mốc), bằng quyết toán thật: thưởng chi, sập hầm, sập làng, binh lủng, tới trắng.
 - Có tới trắng thì báo binh (605).
 - Đây là game bot giỏi hơn người dễ thấy nhất: người hay dồn bài mạnh vào chi 1.
+
+**Đã làm (2026-10-28) — bot Mậu Binh cả ba mức** (`Games.MauBinh/Arrangers.cs`; host: `Games/MauBinh/MauBinhBotPlayer.cs`,
+`MauBinhBotGame.cs`):
+
+| Mức | Cách xếp |
+|---|---|
+| Mới tập (`NoviceArranger`) | Xáo ngẫu nhiên tới khi ra cách xếp không lủng; không bao giờ báo binh |
+| Mốc (`BaselineArranger`) | Báo binh nếu có (`NaturalSearch`); không thì bộ xếp sẵn của server (`AutoArrange.Best`: chi 1 mạnh nhất, rồi chi 2, rồi chi 3) |
+| Cao thủ (`ExpertArranger`) | Báo binh nếu có; không thì: rút 24 tay từ 39 lá chưa thấy, mỗi tay xếp như Mốc. Mọi chi 5 lá và 3 lá của tay mình chấm một lần với chi cùng vị trí của các tay rút (thắng thì cộng thưởng chi của mình, thua thì trừ thưởng chi của họ — so như `RowContest`). Xếp mọi cách chia theo điểm đó, lấy 16 cách không lủng cao nhất (cộng cách xếp của server), rồi tính tiền từng cách với 24 tay rút bằng **quyết toán thật** (chi, thưởng chi, sập hầm, lủng, Mậu Binh). Chọn cách nhiều tiền nhất |
+
+- **`NaturalSearch`**: Mậu Binh theo lá (6 đôi, 5 đôi 1 xám, đồng hoa, sảnh rồng) hiện ở mọi cách xếp; 3 sảnh và 3 thùng chỉ ở một số
+  cách ⇒ thử mọi chi 3 lá có thể là sảnh/thùng với mọi chi 5 lá còn lại có thể là sảnh/thùng; phán quyết là `Naturals.Of` (của
+  client). Chọn loại trả nhiều nhất.
+- **Nhịp**: bot nói "sẵn sàng" khi được mời (204) — kể cả chủ bàn, vì bàn đếm ngược chia cho các ghế sẵn sàng; được chia thì xếp
+  một lần, gửi 603 (hoặc 605) sau thời gian xếp của admin, **chặn trần 50 s** (`MostThink`; đồng hồ client 60 s, server xếp hộ ở
+  63 s). Báo binh bị từ chối (`{cmd:1, c:600}`) ⇒ ghi lỗi một lần, gửi lại bằng cách xếp của server.
+- **Sàn đấu** (`BotArrangerTests`, quyết toán thật, 60 ván 2 ghế): Cao thủ +46 chi trước Mốc; Mốc +254 chi trước Mới tập. Chi phí
+  một quyết định Cao thủ ~0,2 s CPU.
+- 🔴 **Bàn đóng ngay khi ghế cuối nói "Xếp Xong" và không kể 603 của ghế đó** (602 đến thẳng) — kiểm "bot tự xếp" phải tính điều này.
 
 ### 5.4 Liêng (gid 5)
 
@@ -319,6 +361,9 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   (`c358154`) · bot ngồi bàn qua mối nối 3 (`561a3ac`) · trang admin "Bot game bài" (`679f2c3`). Production `679f2c3`: 300 bot,
   ván #833–#834 với 3 bot, `machine_turns = 0`, `verify.sh` PASS; bot Tiến Lên đang BẬT. Chi tiết: `docs/NHAT-KY.md`.
 - **Danh sách bàn thấy bot (§4.6, 2026-10-28):** V095 `list_peak` + `CardBotPresence`; chỉ hiển thị, không ván, không DB.
+- **Bot Sâm mức Mốc (§5.2, 2026-10-28):** chủ dự án "Làm tiếp các game tiếp theo" ⇒ làm bot Mốc cho từng game còn lại trước (Sâm
+  xong), cao thủ từng game làm sau theo bước 3–7.
+- **Bot Mậu Binh cả ba mức (§5.3, 2026-10-28):** Cao thủ (kỳ vọng tiền bằng quyết toán thật) làm luôn vì rẻ và rõ lợi.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

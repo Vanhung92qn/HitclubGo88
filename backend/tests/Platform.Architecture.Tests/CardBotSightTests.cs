@@ -30,6 +30,8 @@ public sealed partial class CardBotSightTests
         Assert.Contains(files, file => file.Path == Bots + "CardBotSeat.cs");
         Assert.Contains(files, file => file.Path == Bots + "CardBotDirector.cs");
         Assert.Contains(files, file => file.Path == Games + "TienLen/TienLenBotPlayer.cs");
+        Assert.Contains(files, file => file.Path == Games + "SamLoc/SamLocBotPlayer.cs");
+        Assert.Contains(files, file => file.Path == Games + "MauBinh/MauBinhBotPlayer.cs");
 
         var wider = files.SelectMany(file => Wider().Matches(file.Code).Select(found => $"{file.Path}: {found.Value}")).ToList();
         Assert.True(wider.Count == 0, "A bot names more than its seat is told:\n" + string.Join('\n', wider));
@@ -37,6 +39,7 @@ public sealed partial class CardBotSightTests
         // The seat hands its player the bytes the table encoded for it, and the player reads a frame as the client does.
         Assert.Contains("told.Frame.Json", files.Single(file => file.Path == Bots + "CardBotSeat.cs").Code, StringComparison.Ordinal);
         Assert.Contains("public void Read(JsonArray frame)", files.Single(file => file.Path == Games + "TienLen/TienLenBotPlayer.cs").Code, StringComparison.Ordinal);
+        Assert.Contains("public void Read(JsonArray frame)", files.Single(file => file.Path == Games + "SamLoc/SamLocBotPlayer.cs").Code, StringComparison.Ordinal);
     }
 
     // A round, a view of one, a frame before it is encoded, a narration, a hand read out of a round's state, a table actor.

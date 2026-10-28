@@ -1,0 +1,288 @@
+using System.Collections.Immutable;
+using static Games.SamLoc.Tests.TestCards;
+
+namespace Games.SamLoc.Tests;
+
+/// <summary>
+/// The Sâm Lốc bots' rules side (docs/THIET-KE-BOT-GAME-BAI.md §5.2): what a hand can play and how few plays it needs
+/// (<see cref="HandAnalysis"/>), what another seat could beat a declarer with and the odds of a declaration
+/// (<see cref="SamOdds"/>), what the hand-written bot does in the spots it is written for (<see cref="BaselineBrain"/>), and —
+/// through the real rules, the asking and the real settlement — that it beats the random floor (<see cref="NoviceBrain"/>) by
+/// far: a measurement that cannot tell the two apart measures nothing.
+/// </summary>
+public sealed class BotBrainTests(ITestOutputHelper output)
+{
+    private static readonly IShuffleSource NoRandom = new ScriptedShuffleSource(_ => throw new Xunit.Sdk.XunitException("The baseline drew a random number."));
+
+    [Theory]
+    [InlineData("3s 4c 5d", 1)]
+    [InlineData("As 2c 3d", 1)]
+    [InlineData("Ks Ac 2d", 3)]
+    [InlineData("3s 3c 9d", 2)]
+    [InlineData("3s 4c 5d 6h 7s 8c 9d 10h Js Qc", 1)]
+    [InlineData("3s 3c 3d 3h 9s", 2)]
+    [InlineData("3s 3c 3d 3h 4s 4c 4d 4h", 2)]
+    [InlineData("3s 5c 7d 9h Js", 5)]
+    public void A_hand_needs_the_fewest_plays_its_best_split_makes(string hand, int turns)
+    {
+        Assert.Equal(turns, new HandAnalysis(Cards(hand)).Turns);
+    }
+
+    [Fact]
+    public void Two_fours_of_a_kind_answer_a_pair_of_twos_and_never_lead()
+    {
+        var hand = new HandAnalysis(Cards("3s 3c 3d 3h 4s 4c 4d 4h 9s"));
+        Assert.DoesNotContain(hand.Legal(null), play => play.Kind == CombinationKind.TwoFoursOfAKind);
+        Assert.Equal(["3s 3c 3d 3h 4s 4c 4d 4h"], hand.Legal(Combo("2s 2c")).Select(play => Text(play.Cards)));
+        Assert.Equal(2, hand.TurnsAfter(Cards("9s")));
+        Assert.All(hand.FewestSplits(10), split => Assert.Equal(3, split.Length));
+    }
+
+    [Theory]
+    [InlineData("Ks", "As 3c", true)]
+    [InlineData("Ks", "Kc Qd 3h", false)]
+    [InlineData("2s", "Ac Ad Ah", false)]
+    [InlineData("2s", "5s 5c 5d 5h", true)]
+    [InlineData("2s 2c", "5s 5c 5d 5h 9s", false)]
+    [InlineData("2s 2c", "5s 5c 5d 5h 6s 6c 6d 6h", true)]
+    [InlineData("2s 2c 2d", "5s 5c 5d 5h 6s 6c 6d 6h", false)]
+    [InlineData("9s 9c", "10s 10c", true)]
+    [InlineData("9s 9c", "8s 8c 8d", false)]
+    [InlineData("3s 4c 5d", "4s 5c 6d", true)]
+    [InlineData("3s 4c 5d", "3h 4h 5h", false)]
+    [InlineData("As 2c 3d", "2s 3c 4d", true)]
+    [InlineData("Qs Kc Ad", "2s 3c 4d 5s Jc Qd Kh Ac", false)]
+    public void Another_seat_beats_a_play_only_with_what_the_rules_let_it_play_on_it(string play, string cards, bool beats)
+    {
+        Assert.Equal(beats, SamOdds.CanBeat(Cards(cards), Combo(play)));
+    }
+
+    [Fact]
+    public void A_hand_that_goes_through_is_declared_and_one_that_cannot_is_not()
+    {
+        var brain = new BaselineBrain();
+
+        // A straight of nine nobody holds the like of, and a two that comes last: the round is over when it is down.
+        var strong = Cards("5s 6c 7d 8h 9s 10c Jd Qh Ks 2s");
+        var plan = SamOdds.Best(strong, CardSet.FullDeck.Except(strong), opponents: 3, deals: 300, new SeededShuffleSource(1));
+        Assert.True(plan.Odds > 0.9, $"Odds {plan.Odds}");
+        Assert.Equal("2s", Text(plan.Plays[^1].Cards));
+        Assert.True(brain.Declares(strong, players: 4, new SeededShuffleSource(2)));
+
+        // Four plays and more, or three plays anybody beats (two low straights of three and a short one): never declared.
+        Assert.False(brain.Declares(Cards("3s 3c 5d 7h 9s Jc Kd 4h 8s 10c"), players: 4, new SeededShuffleSource(3)));
+        var weak = Cards("3s 3c 4d 4h 5s 5c 7d 8h 9s 10c");
+        Assert.True(SamOdds.Best(weak, CardSet.FullDeck.Except(weak), opponents: 4, deals: 300, new SeededShuffleSource(4)).Odds < 0.2);
+        Assert.False(brain.Declares(weak, players: 5, new SeededShuffleSource(4)));
+        Assert.False(new NoviceBrain().Declares(strong, players: 4, new SeededShuffleSource(5)));
+    }
+
+    [Fact]
+    public void The_baseline_goes_out_in_one_play_when_it_can()
+    {
+        Assert.Equal("5s 6c 7d", Played(Memory("5s 6c 7d")));
+    }
+
+    [Fact]
+    public void The_baseline_goes_out_on_a_two_only_when_holding_it_costs_more()
+    {
+        // A two left alone, two other seats: out on it is 15 to each, held it is 1 + 10 to the one who goes out.
+        Assert.Equal("pass", Played(Memory("2s", onTable: "Ks", opponents: [6, 6])));
+
+        // A pair of twos, one other seat: out on them is 15, held they are 2 + 20.
+        Assert.Equal("2s 2c", Played(Memory("2s 2c", onTable: "Ks Kc", opponents: [6])));
+    }
+
+    [Fact]
+    public void Near_the_end_the_baseline_leads_its_two_first_while_something_else_is_left_to_go_out_on()
+    {
+        Assert.Equal("2s", Played(Memory("9d 2s", opponents: [6])));
+    }
+
+    [Fact]
+    public void The_baseline_never_leads_a_single_to_a_player_holding_one_card_when_it_holds_more()
+    {
+        Assert.Equal("3s 3c", Played(Memory("3s 3c 9d Jh", opponents: [1])));
+
+        // Singles only: its highest ("Báo 1": a lower single led to the seat after it is this seat's to pay).
+        Assert.Equal("Jh", Played(Memory("3s 9d Jh", opponents: [1])));
+    }
+
+    [Fact]
+    public void The_baseline_beats_a_single_with_its_highest_when_the_seat_after_it_holds_one_card()
+    {
+        Assert.Equal("Kh", Played(Memory("3c 5s 7h 10d Kh", onTable: "9s", opponents: [1, 6])));
+    }
+
+    [Fact]
+    public void The_baseline_chops_a_two_at_once()
+    {
+        Assert.Equal("7s 7c 7d 7h", Played(Memory("7s 7c 7d 7h 9d Jh Qs", onTable: "2s")));
+    }
+
+    [Fact]
+    public void The_baseline_keeps_a_two_back_while_its_hand_is_long_and_spends_it_when_short()
+    {
+        Assert.Equal("pass", Played(Memory("3s 5c 8d 9h 2h", onTable: "10s")));
+        Assert.Equal("2h", Played(Memory("8d 2h", onTable: "10s")));
+    }
+
+    [Fact]
+    public void A_seat_that_never_played_plays_anything_once_somebody_is_nearly_out()
+    {
+        // Only the two beats the king; kept back while the hand is long — but fifteen cards for "cóng" outweigh it.
+        const string Ten = "3s 3c 4d 5h 6s 7c 8d 9h 10s 2h";
+        Assert.Equal("pass", Played(Memory(Ten, onTable: "Ks", opponents: [8], hasPlayed: false)));
+        Assert.Equal("2h", Played(Memory(Ten, onTable: "Ks", opponents: [3], hasPlayed: false)));
+    }
+
+    [Fact]
+    public void Against_a_declaration_the_baseline_beats_the_declarer_the_moment_it_can()
+    {
+        Assert.Equal("As", Played(Memory("3c 5d As 2h", onTable: "Ks", declared: Declaration.Another)));
+        Assert.Equal("pass", Played(Memory("3c 5d 9s", onTable: "Ks", declared: Declaration.Another)));
+    }
+
+    [Fact]
+    public void A_declarer_leads_its_way_through_with_the_play_most_often_beaten_last()
+    {
+        var memory = Memory("5s 6c 7d 8h 9s 10c Jd Qh Ks 2s", opponents: [10, 10, 10], declared: Declaration.Mine);
+        var move = new BaselineBrain().Decide(memory, new SeededShuffleSource(7));
+        Assert.Equal("5s 6c 7d 8h 9s 10c Jd Qh Ks", Text(move.Cards));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public void The_baseline_beats_the_novice_by_far_through_the_real_rules_and_settlement(int seats)
+    {
+        List<(string, ISeatBrain)> contestants = [("baseline", new BaselineBrain())];
+        for (var i = 1; i < seats; i++)
+        {
+            contestants.Add(($"novice{i}", new NoviceBrain()));
+        }
+
+        var standings = BrainArena.Run(contestants, rounds: 300, seed: 20261028);
+        foreach (var standing in standings)
+        {
+            output.WriteLine($"{seats} seats · {standing.Name}: won {standing.Wins}/{standing.Rounds}, declared {standing.Declared} (through {standing.DeclaredThrough}), net {standing.Net / (double)standing.Rounds:N0} a round");
+        }
+
+        var baseline = standings[0];
+        Assert.True(baseline.Wins >= standings.Skip(1).Max(novice => novice.Wins) * 2, "The baseline does not win twice as often as any novice");
+        Assert.True(baseline.Net > 0 && standings.Skip(1).All(novice => novice.Net < baseline.Net), "The baseline does not take the most money");
+        Assert.Equal(0, standings.Sum(standing => standing.Net));
+    }
+
+    private static string Played(SeatMemory memory)
+    {
+        var move = new BaselineBrain().Decide(memory, NoRandom);
+        return move.IsPass ? "pass" : Text(move.Cards);
+    }
+
+    private static SeatMemory Memory(string hand, string? onTable = null, int[]? opponents = null, bool hasPlayed = true, Declaration declared = Declaration.None)
+    {
+        var others = (opponents ?? [10]).Select((count, index) => new Opponent(index + 1, count, HasPassed: false)).ToImmutableArray();
+        var table = onTable is null ? null : Combo(onTable);
+        return new SeatMemory(Cards(hand), hasPlayed, others, table, table is null ? null : 1, table?.Cards ?? CardSet.Empty, declared);
+    }
+}
+
+/// <summary>
+/// Brains playing whole rounds against each other through the real rules (<see cref="Round"/>) — the asking included — and
+/// the real settlement: a seat's memory is built as the game host's reader builds it — its own hand, the cards played face
+/// up, each opponent's count and pass, who declared — and nothing wider. Contestants rotate through the seats, round by
+/// round, so no seat's position favours one of them.
+/// </summary>
+internal static class BrainArena
+{
+    private const int MostMovesInARound = 400;
+
+    public static ArenaStanding[] Run(IReadOnlyList<(string Name, ISeatBrain Brain)> contestants, int rounds, int seed, long stake = 1_000)
+    {
+        var count = contestants.Count;
+        var seats = Enumerable.Range(0, count).ToArray();
+        var wins = new int[count];
+        var net = new long[count];
+        var declared = new int[count];
+        var through = new int[count];
+        var random = new SeededShuffleSource(seed);
+        for (var round = 0; round < rounds; round++)
+        {
+            int ContestantAt(int seat) => (((seat - round) % count) + count) % count;
+            var state = Round.Start(Deal.Shuffle(seats, random, previousWinner: null)).State;
+            if (!state.IsFinished)
+            {
+                foreach (var seat in seats)
+                {
+                    var declares = state.DeclarerSeat is null && contestants[ContestantAt(seat)].Brain.Declares(state.HandOf(seat), count, random);
+                    state = Accepted(Round.Answer(state, seat, declares), contestants[ContestantAt(seat)].Name).State;
+                    declared[ContestantAt(seat)] += declares ? 1 : 0;
+                }
+
+                state = Round.OpenPlay(state).State;
+            }
+
+            var played = CardSet.Empty;
+            var hasPlayed = new bool[count];
+            for (var moves = 0; !state.IsFinished; moves++)
+            {
+                Assert.True(moves < MostMovesInARound, "A round that does not end.");
+                var seat = state.TurnSeat!.Value;
+                var (name, brain) = contestants[ContestantAt(seat)];
+                var move = brain.Decide(MemoryOf(state, seat, hasPlayed[seat], played), random);
+                state = Accepted(Round.Apply(state, seat, move), name).State;
+                if (!move.IsPass)
+                {
+                    played = played.Union(move.Cards);
+                    hasPlayed[seat] = true;
+                }
+            }
+
+            foreach (var seat in Settlement.Settle(state.Outcome!, stake, rakeBasisPoints: 0).Seats)
+            {
+                net[ContestantAt(seat.Seat)] += seat.Net;
+            }
+
+            if (state.Outcome!.WinnerSeat is { } winner)
+            {
+                wins[ContestantAt(winner)]++;
+            }
+
+            if (state.Outcome.Ending == RoundEnding.SamWon)
+            {
+                through[ContestantAt(state.Outcome.DeclarerSeat!.Value)]++;
+            }
+        }
+
+        return [.. Enumerable.Range(0, count).Select(contestant => new ArenaStanding(contestants[contestant].Name, rounds, wins[contestant], net[contestant], declared[contestant], through[contestant]))];
+    }
+
+    private static MoveResult Accepted(MoveResult result, string name)
+    {
+        Assert.True(result.Accepted, $"{name} made a move the rules refuse: {result.Refusal}");
+        return result;
+    }
+
+    private static SeatMemory MemoryOf(SamLocRoundState state, int seat, bool hasPlayed, CardSet played)
+    {
+        var index = 0;
+        while (state.Seats[index].Seat != seat)
+        {
+            index++;
+        }
+
+        var opponents = ImmutableArray.CreateBuilder<Opponent>(state.Seats.Length - 1);
+        for (var step = 1; step < state.Seats.Length; step++)
+        {
+            var other = state.Seats[(index + step) % state.Seats.Length];
+            opponents.Add(new Opponent(other.Seat, other.Hand.Count, other.HasPassed));
+        }
+
+        var declared = state.DeclarerSeat is not { } declarer ? Declaration.None : declarer == seat ? Declaration.Mine : Declaration.Another;
+        return new SeatMemory(state.HandOf(seat), hasPlayed, opponents.MoveToImmutable(), state.OnTable, state.OnTableSeat, played, declared);
+    }
+}
+
+/// <summary>One contestant's result over a run.</summary>
+internal sealed record ArenaStanding(string Name, int Rounds, int Wins, long Net, int Declared, int DeclaredThrough);
