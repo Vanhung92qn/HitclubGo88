@@ -79,6 +79,23 @@ x-app: &app
     # its virtual table on (above). The family's words in the classic game's voice: lines its chat box takes (150), no word that
     # names Lộc Thú. Lines an hour keep the code default (15, the whole table).
     BauCua__Classic__Bots__ChatEnabled: "${BAUCUA_CLASSIC_BOTS_CHAT_ENABLED:-true}"
+    # Rồng Hổ's virtual table (game 507; owner Q3 2026-10-28: as Bầu Cua Lộc Thú's, docs/THIET-KE-RONG-HO.md §7): display only —
+    # the crowd's names (kind 3) at the table, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON,
+    # written here and not in .env, with game 507's Crowd__Uses lines below it (change them together, in one commit — off is
+    # "false" and those lines gone). Lộc Thú's numbers for six seats: 11 seat names, ~14 minutes each, 20-200 M; standing 90 at
+    # the evening's peak scaled by the hour (BotAudience 507), ~6.4 minutes each; racers of the virtual top: 20 a day. 507 is
+    # the highest gid with crowd lines: it moves no other game's names (CrowdNames orders the places by gid).
+    RongHo__Bots__Enabled: "true"
+    Crowd__Uses__507__Seats__Size: "11"
+    Crowd__Uses__507__Seats__StayMinutes: "14"
+    Crowd__Uses__507__Guests__Size: "90"
+    Crowd__Uses__507__Guests__StayMinutes: "6.4"
+    Crowd__Uses__507__Racers__Size: "20"
+    # Rồng Hổ bot chat (owner Q3: as Lộc Thú's, sparse): ON unless RONGHO_BOTS_CHAT_ENABLED=false; needs its virtual table on.
+    RongHo__Bots__ChatEnabled: "${RONGHO_BOTS_CHAT_ENABLED:-true}"
+    # Rồng Hổ's virtual top winners (owner Q3): ON unless RONGHO_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented
+    # amounts in Rồng Hổ's top answer (1960) only.
+    RongHo__Bots__VirtualTopEnabled: "${RONGHO_VIRTUAL_TOP_ENABLED:-true}"
     # Bầu Cua's jackpots, Lộc Thú (16) and thường (12) (owner 2026-10-18, docs/THIET-KE-HU.md model A — LAB ONLY): never popped
     # by themselves — only on an operator's jackpot-pop (docs/VAN-HANH.md §20), in a round no wallet bet in, shared to the
     # crowd's names each game's virtual table (above) showed on the gate: display only, no ledger. ON, written here and not in

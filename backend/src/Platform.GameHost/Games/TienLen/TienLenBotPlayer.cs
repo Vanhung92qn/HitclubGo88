@@ -1,0 +1,443 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Games.TienLen;
+using Platform.GameHost.CardBots;
+using Platform.Protocol.Tables;
+using Platform.Protocol.TienLen;
+
+namespace Platform.GameHost.Games.TienLen;
+
+/// <summary>
+/// ONE Tiến Lên bot at ONE table, made of the frames its seat is told and nothing else — the frames a client reads
+/// (docs/HOP-DONG-TIEN-LEN.md): who sits, who owns the table and who said "ready" (202, 200, 203, 5); its own hand (250, or
+/// the 202 of a resume); every play and pass, and whose turn it is (251); the round's end (252); a refusal (1). From them it
+/// keeps what its seat knows of the round (<see cref="SeatMemory"/>) and asks its brain for a move on its turn, once. Between
+/// two rounds it says "ready" — or, owning the table, starts once every other seat is ready, as the client's owner does: the
+/// same cmd 5 (the table's start policy, <c>StartPolicy.OwnerStarts</c>).
+/// </summary>
+internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random) : ICardBotPlayer
+{
+    // fP.pS of a 251 (TienLenFrames): 1 a play, 2 a pass.
+    private const long PlayedCards = 1;
+    private const long PassedTurn = 2;
+
+    // A "ready" or a start the table did not echo is said again after this.
+    private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
+
+    private readonly string _me = TableWire.Uid(playerId);
+    private readonly HashSet<string> _others = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _passed = new(StringComparer.Ordinal);
+
+    private string? _owner;
+    private bool _readyEchoed;
+    private DateTimeOffset? _wordSentAt;
+    private bool _playing;
+    private bool _justFinished;
+    private DateTimeOffset? _finishedAt;
+
+    // The round, when the seat was dealt into it.
+    private bool _dealt;
+    private CardSet _hand;
+    private bool _hasPlayed;
+    private CardSet _played;
+    private ImmutableArray<string> _order = [];
+    private Combination? _onTable;
+    private string? _onTableBy;
+    private string? _turn;
+
+    // This turn's move: decided once, sent once.
+    private CardBotIntent? _move;
+    private bool _moveSent;
+    private bool _answerAwaited;
+    private string? _refusal;
+
+    public bool InRound => _playing && _dealt;
+
+    public int RoundsPlayed { get; private set; }
+
+    public void Read(JsonArray frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (frame.Count < 2 || !TryInteger(frame[0], out var type) || type != TableWire.ExtensionResponse
+            || frame[1] is not JsonObject payload || !TryInteger(payload["cmd"], out var command))
+        {
+            return;
+        }
+
+        switch (command)
+        {
+            case TableWire.Snapshot:
+                Snapshot(payload);
+                break;
+            case TableWire.SeatChange:
+                SeatChanged(payload);
+                break;
+            case TableWire.OwnerChange:
+                _owner = Text(payload["uid"]) ?? _owner;
+                break;
+            case TableWire.Ready:
+                Ready(payload);
+                break;
+            case TienLenWire.Deal:
+                Deal(payload);
+                break;
+            case TienLenWire.Move:
+                Moved(payload);
+                break;
+            case TienLenWire.Finish:
+                EndRound(played: true);
+                break;
+            case TableWire.Error:
+                if (_answerAwaited)
+                {
+                    _refusal = Text(payload["mgs"]) ?? "";
+                    _answerAwaited = false;
+                }
+
+                break;
+        }
+    }
+
+    public CardBotIntent? Want(DateTimeOffset now)
+    {
+        if (_justFinished)
+        {
+            _justFinished = false;
+            _finishedAt = now;
+        }
+
+        if (InRound)
+        {
+            return _turn == _me && !_moveSent && !_hand.IsEmpty ? _move ??= Decide() : null;
+        }
+
+        // A round this seat watches, the result of the last one still on the table, or a word just said.
+        if (_playing
+            || (_finishedAt is { } finished && now < finished + TienLenClock.ResultDisplay)
+            || (_wordSentAt is { } said && now - said < SayAgain))
+        {
+            return null;
+        }
+
+        if (_owner == _me)
+        {
+            return _others.Count > 0 && _others.IsSubsetOf(_ready) ? Word("start") : null;
+        }
+
+        return _readyEchoed ? null : Word("ready");
+    }
+
+    public void Sent(CardBotIntent intent, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        _answerAwaited = true;
+        if (intent.Pace == CardBotPace.Word)
+        {
+            _wordSentAt = now;
+        }
+        else
+        {
+            _moveSent = true;
+        }
+    }
+
+    public string? TakeRefusal()
+    {
+        var words = _refusal;
+        _refusal = null;
+        return words;
+    }
+
+    private void Snapshot(JsonObject payload)
+    {
+        _others.Clear();
+        _ready.Clear();
+        _readyEchoed = false;
+        _counts.Clear();
+        _passed.Clear();
+        _turn = null;
+        _playing = TryInteger(payload["gS"], out var phase) && phase == (long)TablePhase.Playing;
+        var resume = _playing && TryInteger(payload["re"], out var again) && again == 1;
+        var dealt = ImmutableArray.CreateBuilder<string>();
+        foreach (var row in (payload["ps"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (Text(row["uid"]) is not { } uid)
+            {
+                continue;
+            }
+
+            if (IsTrue(row["C"]))
+            {
+                _owner = uid;
+            }
+
+            if (uid == _me)
+            {
+                _readyEchoed = IsTrue(row["r"]);
+            }
+            else
+            {
+                _others.Add(uid);
+                if (IsTrue(row["r"]))
+                {
+                    _ready.Add(uid);
+                }
+            }
+
+            if (resume && TryInteger(row["pS"], out var status) && status != (long)TienLenSeatStatus.NotDealt)
+            {
+                dealt.Add(uid);
+                _counts[uid] = TryInteger(row["rmC"], out var left) ? (int)left : 0;
+                if (status == (long)TienLenSeatStatus.Passed)
+                {
+                    _passed.Add(uid);
+                }
+                else if (status == (long)TienLenSeatStatus.ToAct)
+                {
+                    _turn = uid;
+                }
+
+                if (uid == _me && row["cs"] is JsonArray cards)
+                {
+                    _hand = Cards(cards);
+                }
+            }
+        }
+
+        if (resume && dealt.Contains(_me))
+        {
+            // Back in a running round: the hand, the play on the table and the turn — not who played what is on the table,
+            // nor the cards played before. The seat knows less after a resume, never more.
+            _dealt = true;
+            _order = dealt.ToImmutable();
+            _onTable = payload["ldc"] is JsonArray onTable && onTable.Count > 0 ? Combination.Classify(Cards(onTable)) : null;
+            _onTableBy = null;
+            _played = CardSet.Empty;
+            _hasPlayed = _hand.Count < TienLenWire.HandSize;
+            NewTurn();
+        }
+        else if (!_playing)
+        {
+            EndRound(played: false);
+        }
+        else
+        {
+            // A round this seat watches.
+            _dealt = false;
+        }
+    }
+
+    private void SeatChanged(JsonObject payload)
+    {
+        if (payload["p"] is not JsonObject seat || Text(seat["uid"]) is not { } uid || uid == _me)
+        {
+            return;
+        }
+
+        if (TryInteger(payload["t"], out var change) && change == 2)
+        {
+            _others.Remove(uid);
+            _ready.Remove(uid);
+            return;
+        }
+
+        _others.Add(uid);
+        if (IsTrue(seat["C"]))
+        {
+            _owner = uid;
+        }
+
+        if (IsTrue(seat["r"]))
+        {
+            _ready.Add(uid);
+        }
+    }
+
+    private void Ready(JsonObject payload)
+    {
+        if (Text(payload["uid"]) is not { } uid)
+        {
+            return;
+        }
+
+        if (uid == _me)
+        {
+            _readyEchoed = true;
+            _answerAwaited = false;
+        }
+        else
+        {
+            _ready.Add(uid);
+        }
+    }
+
+    private void Deal(JsonObject payload)
+    {
+        _playing = true;
+        _ready.Clear();
+        _readyEchoed = false;
+        _wordSentAt = null;
+        _answerAwaited = false;
+        _dealt = payload["cs"] is JsonArray cards && cards.Count > 0;
+        _hand = _dealt ? Cards((JsonArray)payload["cs"]!) : CardSet.Empty;
+        _order = [.. (payload["lpi"] as JsonArray ?? []).Select(Text).OfType<string>()];
+        _counts.Clear();
+        foreach (var uid in _order)
+        {
+            _counts[uid] = TienLenWire.HandSize;
+        }
+
+        _passed.Clear();
+        _onTable = null;
+        _onTableBy = null;
+        _played = CardSet.Empty;
+        _hasPlayed = false;
+        _turn = payload["tP"] is JsonObject first ? Text(first["uid"]) : null;
+        NewTurn();
+    }
+
+    private void Moved(JsonObject payload)
+    {
+        _playing = true;
+        if (payload["fP"] is JsonObject moved && Text(moved["uid"]) is { } uid && TryInteger(moved["pS"], out var kind))
+        {
+            if (kind == PlayedCards && moved["dCs"] is JsonArray codes)
+            {
+                var cards = Cards(codes);
+                _onTable = Combination.Classify(cards);
+                _onTableBy = uid;
+                _played = _played.Union(cards);
+                if (uid == _me)
+                {
+                    _hand = _hand.Except(cards);
+                    _hasPlayed = true;
+                }
+                else if (_counts.TryGetValue(uid, out var left))
+                {
+                    _counts[uid] = Math.Max(0, left - cards.Count);
+                }
+            }
+            else if (kind == PassedTurn)
+            {
+                _passed.Add(uid);
+
+                // Everybody else passed: the trick is over, and the seat that played last leads anything.
+                if (_order.Length > 0 && _passed.Count >= _order.Length - 1)
+                {
+                    _onTable = null;
+                    _onTableBy = null;
+                    _passed.Clear();
+                }
+            }
+        }
+
+        if (payload["tP"] is JsonObject next && Text(next["uid"]) is { } turn)
+        {
+            _turn = turn;
+        }
+
+        _answerAwaited = false;
+        NewTurn();
+    }
+
+    private void EndRound(bool played)
+    {
+        if (played)
+        {
+            if (_dealt)
+            {
+                RoundsPlayed++;
+            }
+
+            _justFinished = true;
+        }
+
+        _playing = false;
+        _dealt = false;
+        _hand = CardSet.Empty;
+        _order = [];
+        _counts.Clear();
+        _passed.Clear();
+        _onTable = null;
+        _onTableBy = null;
+        _turn = null;
+        _played = CardSet.Empty;
+        _readyEchoed = false;
+        _ready.Clear();
+        _wordSentAt = null;
+        _answerAwaited = false;
+        NewTurn();
+    }
+
+    private void NewTurn()
+    {
+        _move = null;
+        _moveSent = false;
+    }
+
+    private CardBotIntent Decide()
+    {
+        var move = brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played), random);
+        if (move.IsPass)
+        {
+            return new CardBotIntent("pass", TienLenWire.Pass, new JsonObject { ["cmd"] = TienLenWire.Pass }, CardBotPace.Move);
+        }
+
+        return new CardBotIntent(
+            "play:" + string.Join(',', move.Cards.Select(card => card.Code.ToString(CultureInfo.InvariantCulture))),
+            TienLenWire.Play,
+            new JsonObject { ["cmd"] = TienLenWire.Play, ["cs"] = new JsonArray([.. move.Cards.Select(card => (JsonNode)card.Code)]) },
+            CardBotPace.Move);
+    }
+
+    // The other players dealt in, in the order of play from the seat after this one.
+    private ImmutableArray<Opponent> Opponents()
+    {
+        var me = _order.IndexOf(_me);
+        var opponents = ImmutableArray.CreateBuilder<Opponent>(Math.Max(0, _order.Length - 1));
+        for (var step = 1; step < _order.Length; step++)
+        {
+            var uid = _order[(Math.Max(me, 0) + step) % _order.Length];
+            if (uid != _me)
+            {
+                opponents.Add(new Opponent(PlayerOf(uid) ?? 0, _counts.GetValueOrDefault(uid), _passed.Contains(uid)));
+            }
+        }
+
+        return opponents.ToImmutable();
+    }
+
+    private static CardBotIntent Word(string key) =>
+        new(key, TableWire.Ready, new JsonObject { ["cmd"] = TableWire.Ready }, CardBotPace.Word);
+
+    private static CardSet Cards(JsonArray codes)
+    {
+        var cards = CardSet.Empty;
+        foreach (var node in codes)
+        {
+            if (TryInteger(node, out var code) && code is >= 0 and < TienLenWire.DeckSize)
+            {
+                cards = cards.Union(CardSet.Of(new Card((int)code)));
+            }
+        }
+
+        return cards;
+    }
+
+    private static long? PlayerOf(string? uid) =>
+        long.TryParse(uid, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    private static bool TryInteger(JsonNode? node, out long value)
+    {
+        value = 0;
+        return node is JsonValue number && number.TryGetValue(out value);
+    }
+
+    private static string? Text(JsonNode? node) => node is JsonValue text && text.TryGetValue(out string? value) ? value : null;
+
+    private static bool IsTrue(JsonNode? node) => node?.GetValueKind() == JsonValueKind.True;
+}

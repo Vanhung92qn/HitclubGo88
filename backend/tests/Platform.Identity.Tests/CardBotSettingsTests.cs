@@ -30,6 +30,7 @@ public sealed class CardBotSettingsTests(PostgresFixture fixture)
             Assert.Equal((500_000L, (short)1, 0L), (row.LossCap, row.RecoveryMode, row.RecoveryExit));
             Assert.True(row.RecoverWithPeopleOnly);
             Assert.Equal((null, null), (row.StakeMin, row.StakeMax));
+            Assert.Equal(40, row.ListPeak);
         });
     }
 
@@ -47,6 +48,7 @@ public sealed class CardBotSettingsTests(PostgresFixture fixture)
             "recovery_mode = 3",
             "loss_cap = 500000, recovery_exit = -500000",
             "stake_min = 1000, stake_max = 500",
+            "list_peak = 501",
         })
         {
             var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(db.Admin, $"UPDATE game.card_bot_settings SET {set} WHERE game_id = 1"));

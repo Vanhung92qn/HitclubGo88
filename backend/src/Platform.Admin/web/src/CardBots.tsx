@@ -1,0 +1,220 @@
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Icon } from './icons'
+import * as api from './api'
+import type { CardBotSettings, CardBotsPage } from './api'
+
+// The card games the tables host: gid -> name (game.card_game carries no name).
+const GAMES: Record<number, string> = {
+  1: 'Tiến Lên',
+  2: 'Sâm Lốc',
+  4: 'Mậu Binh',
+  5: 'Liêng',
+  8: 'Phỏm',
+}
+
+// The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): the others come one by one.
+const PLAYING = new Set([1])
+
+const SKILLS: ReadonlyArray<{ value: number; label: string }> = [
+  { value: 3, label: 'Cao thủ' },
+  { value: 2, label: 'Mốc' },
+  { value: 1, label: 'Mới tập' },
+]
+
+const REFRESH_MS = 5000
+
+function money(n: number): string {
+  return n.toLocaleString('vi-VN')
+}
+
+function seconds(ms: number): string {
+  return String(Math.round(ms / 100) / 10)
+}
+
+export default function CardBots({ onExpired }: { onExpired: () => void }): ReactNode {
+  const [page, setPage] = useState<CardBotsPage | null>(null)
+  const [draft, setDraft] = useState<Record<number, CardBotSettings>>({})
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    function load(first: boolean): void {
+      api.getCardBots().then((r) => {
+        if (!alive) {
+          return
+        }
+        if (r.ok) {
+          setPage(r.value)
+          if (first) {
+            setDraft(Object.fromEntries(r.value.settings.map((s) => [s.gameId, s])))
+          }
+        } else if (r.status === 401) {
+          onExpired()
+        } else {
+          setError('Không tải được trang bot game bài.')
+        }
+      })
+    }
+    load(true)
+    const timer = setInterval(() => load(false), REFRESH_MS)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [reload, onExpired])
+
+  function edit(gameId: number, change: Partial<CardBotSettings>): void {
+    setDraft((d) => ({ ...d, [gameId]: { ...d[gameId], ...change } }))
+  }
+
+  // A number typed in seconds, kept in milliseconds.
+  function ms(text: string): number {
+    const n = Number(text)
+    return Number.isFinite(n) ? Math.round(n * 1000) : 0
+  }
+
+  async function save(gameId: number): Promise<void> {
+    const row = draft[gameId]
+    if (!row) {
+      return
+    }
+    setBusy(true)
+    setError('')
+    const r = await api.setCardBots(row)
+    setBusy(false)
+    if (r.ok) {
+      setReload((x) => x + 1)
+    } else if (r.status === 401) {
+      onExpired()
+    } else if (r.error === 'forbidden') {
+      setError('Cần quyền Super Admin.')
+    } else if (r.error === 'out_of_bounds') {
+      setError('Có giá trị ngoài giới hạn (vd. nghĩ ít nhất 0,2 giây; số bot 0–8; khoảng "từ" không lớn hơn "đến").')
+    } else {
+      setError('Không lưu được.')
+    }
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title reveal">Bot game bài</h1>
+          <p className="page-sub reveal d1">
+            Bot là người chơi không có trình duyệt: vào bàn có người đang chờ, sẵn sàng, đánh, rời — qua đúng các cửa của trình duyệt,
+            tiền đi đúng đường của người chơi, chỉ thấy đúng bài của ghế mình. Đổi cài đặt có hiệu lực trong khoảng 2 giây.
+          </p>
+        </div>
+        <div className="page-actions reveal d2">
+          {page ? (
+            <span className={`pill ${page.reserve.bots > 0 ? 'ok' : 'fail'}`}>
+              Kho bot: {money(page.reserve.bots)} tài khoản · {money(page.reserve.coins)} xu
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {error ? (
+        <div className="card card-pad reveal" style={{ color: 'var(--danger)', marginBottom: '1rem' }} role="alert">{error}</div>
+      ) : null}
+
+      <div className="table-wrap reveal d1">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Game</th>
+              <th>Bật</th>
+              <th>Bot mỗi bàn</th>
+              <th>Vào sau (giây)</th>
+              <th>Ngồi bao nhiêu ván</th>
+              <th>Nghĩ (giây)</th>
+              <th>Sức chơi</th>
+              <th>Hiện ở danh sách bàn</th>
+              <th style={{ textAlign: 'right' }}>Lưu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(page?.settings ?? []).map((saved) => {
+              const s = draft[saved.gameId] ?? saved
+              const playing = PLAYING.has(s.gameId)
+              return (
+                <tr key={s.gameId}>
+                  <td>
+                    <div className="acct">
+                      <span className="av"><Icon name="bot" /></span>
+                      <div>
+                        <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
+                        <div className="id">#{s.gameId}{playing ? '' : ' · bot chưa chơi game này'}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <label className="row-confirm">
+                      <input type="checkbox" checked={s.enabled} disabled={busy} onChange={(e) => edit(s.gameId, { enabled: e.target.checked })} />
+                      <span className={`pill ${saved.enabled ? 'ok' : 'wait'}`}>{saved.enabled ? 'Đang bật' : 'Tắt'}</span>
+                    </label>
+                  </td>
+                  <td>
+                    <input className="input" style={{ maxWidth: '4.5rem' }} type="number" min={0} max={8} value={s.botsPerTable} disabled={busy}
+                      onChange={(e) => edit(s.gameId, { botsPerTable: Math.round(Number(e.target.value)) })} />
+                  </td>
+                  <td>
+                    <span className="row-confirm">
+                      <input className="input" style={{ maxWidth: '4.5rem' }} type="number" min={0} step={0.5} value={seconds(s.joinMinMs)} disabled={busy}
+                        onChange={(e) => edit(s.gameId, { joinMinMs: ms(e.target.value) })} />
+                      –
+                      <input className="input" style={{ maxWidth: '4.5rem' }} type="number" min={0} step={0.5} value={seconds(s.joinMaxMs)} disabled={busy}
+                        onChange={(e) => edit(s.gameId, { joinMaxMs: ms(e.target.value) })} />
+                    </span>
+                  </td>
+                  <td>
+                    <span className="row-confirm">
+                      <input className="input" style={{ maxWidth: '4.5rem' }} type="number" min={1} value={s.roundsMin} disabled={busy}
+                        onChange={(e) => edit(s.gameId, { roundsMin: Math.round(Number(e.target.value)) })} />
+                      –
+                      <input className="input" style={{ maxWidth: '4.5rem' }} type="number" min={1} value={s.roundsMax} disabled={busy}
+                        onChange={(e) => edit(s.gameId, { roundsMax: Math.round(Number(e.target.value)) })} />
+                    </span>
+                  </td>
+                  <td>
+                    <span className="row-confirm">
+                      <input className="input" style={{ maxWidth: '4.5rem' }} type="number" min={0.2} step={0.1} value={seconds(s.thinkMinMs)} disabled={busy}
+                        onChange={(e) => edit(s.gameId, { thinkMinMs: ms(e.target.value) })} />
+                      –
+                      <input className="input" style={{ maxWidth: '4.5rem' }} type="number" min={0.2} step={0.1} value={seconds(s.thinkMaxMs)} disabled={busy}
+                        onChange={(e) => edit(s.gameId, { thinkMaxMs: ms(e.target.value) })} />
+                    </span>
+                  </td>
+                  <td>
+                    <select className="input" value={s.skill} disabled={busy} onChange={(e) => edit(s.gameId, { skill: Number(e.target.value) })}>
+                      {SKILLS.map((k) => (
+                        <option key={k.value} value={k.value}>{k.label}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <input className="input" style={{ maxWidth: '5rem' }} type="number" min={0} max={500} value={s.listPeak} disabled={busy}
+                      title="Số người hiện thêm trên ô chọn bàn lúc đông nhất (tối, mức cược đông nhất); 0 = tắt"
+                      onChange={(e) => edit(s.gameId, { listPeak: Math.round(Number(e.target.value)) })} />
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="page-sub" style={{ marginTop: '.75rem' }}>
+        Bot chỉ vào bàn có người không phải bot đang chờ; "Bot mỗi bàn" là số tối đa (8 = lấp đầy). Bot nghĩ trong khoảng đã đặt,
+        không bao giờ quá thanh lượt của game. "Cao thủ" hiện đánh như "Mốc" cho tới khi não cao thủ của từng game xong.
+        "Hiện ở danh sách bàn": số người ô chọn bàn hiện thêm lúc đông nhất — chỉ là con số, không bàn nào mở, không bot nào chơi
+        khi chưa có người; ít hơn ở mức cược cao và lúc vắng (rạng sáng); chỉ hiện ở game đang bật bot.
+      </p>
+    </>
+  )
+}

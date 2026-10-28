@@ -32,10 +32,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
-# rollout.sh as it was before the migrator ran alone: one `up` for the five, and nothing asked of the migrator itself.
-old_order_program='s/^"\${compose\[@\]}" up -d --no-build --wait postgres$/"${compose[@]}" up -d --no-build --wait postgres migrator api worker caddy/
+# rollout.sh as it was before the migrator ran alone: one `up` for the six, and nothing asked of the migrator itself.
+old_order_program='s/^"\${compose\[@\]}" up -d --no-build --wait postgres$/"${compose[@]}" up -d --no-build --wait postgres migrator api worker admin caddy/
 /^migrator="\$project-migrator-1"$/,/^fi$/d
-/^"\${compose\[@\]}" up -d --no-build --no-deps --wait api worker caddy$/d'
+/^"\${compose\[@\]}" up -d --no-build --no-deps --wait api worker admin caddy$/d'
 old_order=false
 case "${1:-}" in
   --old-order-program) echo "$old_order_program"; exit 0 ;;

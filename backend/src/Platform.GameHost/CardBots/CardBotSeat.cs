@@ -1,0 +1,364 @@
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using Platform.Core.Identity;
+using Platform.GameHost.Tables;
+using Platform.Infrastructure.Tables;
+using Platform.Protocol;
+
+namespace Platform.GameHost.CardBots;
+
+/// <summary>How long a bot thinks: the admin's ranges as its seat took them when it sat down.</summary>
+internal sealed record CardBotTiming(TimeSpan ThinkLeast, TimeSpan ThinkMost, TimeSpan ArrangeLeast, TimeSpan ArrangeMost);
+
+/// <summary>
+/// ONE bot at ONE table, sitting there as a page does (docs/THIET-KE-BOT-GAME-BAI.md §3, §4.2): it joins through the rooms
+/// (seam 3) with its own session; it IS its seat's watch, so the table tells it its seat's frames — the bytes a client reads,
+/// and nothing else (CLAUDE.md rule 17); it sends room commands through the rooms, the doors a page uses; and its money moves
+/// only on the players' paths. Its loop reads the frames to its player, sends what the player wants once a person would have
+/// thought it over, and leaves when asked — at the end of a round it plays, never in one.
+/// </summary>
+/// <remarks>
+/// As <see cref="ISeatWatch"/> asks, every member a table calls may be called from any thread, never waits and never throws.
+/// A seat that falls behind — <see cref="Capacity"/> frames waiting — is dead, as a socket's would close, and its binding is
+/// let go (<see cref="ITableRooms.Detached"/>): the table plays its turns as it plays an absent seat's.
+/// </remarks>
+internal sealed class CardBotSeat : ISeatWatch
+{
+    /// <summary>The most frames that wait for the seat's loop.</summary>
+    public const int Capacity = 256;
+
+    // A word at the table ("ready", "start") comes after half a second to two.
+    private static readonly TimeSpan WordLeast = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan WordMost = TimeSpan.FromSeconds(2);
+
+    // How often a seat with nothing to do looks again: for a leave the director asked for.
+    private static readonly TimeSpan Recheck = TimeSpan.FromMilliseconds(500);
+
+    private const int Live = 0;
+    private const int Sealed = 1;
+    private const int Dead = 2;
+
+    private readonly Channel<(RoomBinding To, WireFrame Frame)> _frames = Channel.CreateBounded<(RoomBinding, WireFrame)>(
+        new BoundedChannelOptions(Capacity) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
+
+    private readonly Lock _gate = new();
+    private readonly Session _session;
+    private readonly long _roomId;
+    private readonly bool _book;
+    private readonly ICardBotGame _game;
+    private readonly ICardBotPlayer _player;
+    private readonly ITableRooms _rooms;
+    private readonly CardBotTiming _timing;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+
+    // Written under _gate, read anywhere.
+    private int _state;
+
+    // The table ended the binding itself (cancelled or sealed it): nothing to let go.
+    private volatile bool _endedByTable;
+
+    // The loop's own.
+    private RoomBinding? _binding;
+    private DateTimeOffset _leaveAgainAt;
+
+    private long _tableId;
+    private int _rounds;
+    private int _leave;
+    private int _gone;
+
+    /// <param name="roomId">What the seat joins: a pool's number (the director's table is the one waiting in it), or the table's own id when it books it.</param>
+    /// <param name="plannedTable">The table the director meant: counted there until the join has its own.</param>
+    /// <param name="book">The seat books <paramref name="roomId"/> (315) before it joins it, as the page of a game of the table stack does.</param>
+    public CardBotSeat(
+        CardBotRow bot,
+        int gameId,
+        long plannedTable,
+        long roomId,
+        bool book,
+        ICardBotGame game,
+        ICardBotPlayer player,
+        ITableRooms rooms,
+        CardBotTiming timing,
+        int roundsTarget,
+        TimeProvider time,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(bot);
+        _session = new Session(bot.PlayerId, bot.LoginId, bot.Username, bot.DisplayName);
+        GameId = gameId;
+        PlannedTable = plannedTable;
+        RoundsTarget = roundsTarget;
+        _roomId = roomId;
+        _book = book;
+        _game = game;
+        _player = player;
+        _rooms = rooms;
+        _timing = timing;
+        _time = time;
+        _logger = logger;
+    }
+
+    public long PlayerId => _session.PlayerId;
+
+    public int GameId { get; }
+
+    public long PlannedTable { get; }
+
+    /// <summary>How many rounds the bot plays at its table before it leaves.</summary>
+    public int RoundsTarget { get; }
+
+    /// <summary>The table the seat is at; 0 until its join is answered. Any thread.</summary>
+    public long TableId => Volatile.Read(ref _tableId);
+
+    /// <summary>Rounds the bot was dealt into that have ended. Any thread.</summary>
+    public int RoundsPlayed => Volatile.Read(ref _rounds);
+
+    /// <summary>The seat's loop has ended: the bot sits nowhere through it any more. Any thread.</summary>
+    public bool Gone => Volatile.Read(ref _gone) == 1;
+
+    /// <summary>The table's own number: a live seat is a page that just pinged.</summary>
+    public TimeSpan SinceLastPing => Volatile.Read(ref _state) == Live ? TimeSpan.Zero : TimeSpan.MaxValue;
+
+    /// <summary>The director asks the bot to leave: at the end of the round it plays, or now when it plays none. Any thread.</summary>
+    public void Leave() => Volatile.Write(ref _leave, 1);
+
+    public bool Tell(RoomBinding to, WireFrame frame) => Take(to, frame, last: false);
+
+    /// <summary>A bot has no scene to change: a snapshot's quiet holds nothing back.</summary>
+    public bool TellSnapshot(RoomBinding to, WireFrame snapshot, TimeSpan quiet) => Take(to, snapshot, last: false);
+
+    public void Seal(RoomBinding to, WireFrame last)
+    {
+        _endedByTable = true;
+        Take(to, last, last: true);
+    }
+
+    public void Cancel()
+    {
+        _endedByTable = true;
+        Kill();
+    }
+
+    /// <summary>The seat's whole life: the join, the play, the leave. Ends with the host's stop; never throws.</summary>
+    public async Task RunAsync(CancellationToken stop)
+    {
+        try
+        {
+            await PlayAsync(stop).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // The host is stopping: its tables end their rounds by themselves.
+        }
+        catch (Exception ex)
+        {
+            CardBotLog.SeatFaulted(_logger, PlayerId, TableId, TableLog.Describe(ex));
+        }
+        finally
+        {
+            Kill();
+            if (_binding is { } binding && !_endedByTable)
+            {
+                // As a socket that ended: the seat stays, the table plays its turns, its policies take it away.
+                _rooms.Detached(binding);
+            }
+
+            Volatile.Write(ref _gone, 1);
+        }
+    }
+
+    private async Task PlayAsync(CancellationToken stop)
+    {
+        if (_book && await _rooms.BookAsync(new RoomBookRequest(_session, _roomId), stop).ConfigureAwait(false) is not RoomBooking.Booked)
+        {
+            // Nothing booked, nothing joined: the director plans another bot for the table, or none.
+            _endedByTable = true;
+            CardBotLog.JoinRefused(_logger, PlayerId, _roomId, "not booked");
+            return;
+        }
+
+        var join = await _rooms.JoinAsync(new RoomJoinRequest(_session, _roomId, this), stop).ConfigureAwait(false);
+        if (join is not RoomJoin.Joined joined)
+        {
+            _endedByTable = true;
+            CardBotLog.JoinRefused(_logger, PlayerId, _roomId, join is RoomJoin.Refused refused ? refused.Words : "closed");
+            return;
+        }
+
+        _binding = joined.Binding;
+        Volatile.Write(ref _tableId, joined.Binding.TableId);
+        CardBotLog.Joined(_logger, PlayerId, joined.Binding.TableId, joined.Binding.Seat);
+
+        (CardBotIntent Intent, DateTimeOffset Due)? pending = null;
+        while (true)
+        {
+            stop.ThrowIfCancellationRequested();
+            Drain(joined.Binding);
+            var state = Volatile.Read(ref _state);
+            if (state == Dead || (state == Sealed && !_frames.Reader.TryPeek(out _)))
+            {
+                CardBotLog.SeatEnded(_logger, PlayerId, joined.Binding.TableId, _endedByTable ? "taken away by its table" : "behind");
+                return;
+            }
+
+            if (_player.TakeRefusal() is { } words)
+            {
+                CardBotLog.CommandRefused(_logger, PlayerId, joined.Binding.TableId, words);
+            }
+
+            var now = _time.GetUtcNow();
+            var leaving = Volatile.Read(ref _leave) == 1;
+            if (leaving && !_player.InRound && now >= _leaveAgainAt)
+            {
+                switch (await _rooms.LeaveAsync(new RoomLeaveRequest(_session, joined.Binding, joined.Binding.TableId), stop).ConfigureAwait(false))
+                {
+                    case RoomLeave.Left:
+                        _endedByTable = true;
+                        CardBotLog.Left(_logger, PlayerId, joined.Binding.TableId, _player.RoundsPlayed);
+                        return;
+                    case RoomLeave.RefusedWhilePlaying:
+                        // Dealt into a round that began meanwhile: after it.
+                        _leaveAgainAt = now + Recheck;
+                        break;
+                    default:
+                        // The table did not answer in time: the seat is let go as a socket's would be.
+                        return;
+                }
+            }
+
+            var want = _player.Want(now);
+            if (leaving && want is { Pace: CardBotPace.Word })
+            {
+                // A bot on its way out starts no new round; it plays the turns of the one it is in.
+                want = null;
+            }
+
+            if (want is null)
+            {
+                pending = null;
+            }
+            else if (pending is not { } held || held.Intent.Key != want.Key)
+            {
+                pending = (want, now + Think(want));
+            }
+
+            if (pending is { } due && now >= due.Due)
+            {
+                _rooms.Command(joined.Binding, due.Intent.Command, AsDecoded(due.Intent.Body));
+                _player.Sent(due.Intent, now);
+                pending = null;
+                continue;
+            }
+
+            await WaitAsync(pending is { } next ? next.Due - now : Recheck, stop).ConfigureAwait(false);
+        }
+    }
+
+    private void Drain(RoomBinding binding)
+    {
+        while (_frames.Reader.TryRead(out var told))
+        {
+            if (!ReferenceEquals(told.To, binding))
+            {
+                // Every frame a table tells names the binding it is for: one for another is a fault of the code, never a way things go.
+                CardBotLog.Misdirected(_logger, PlayerId, told.To.TableId, told.To.Seat, told.To.PlayerId);
+                continue;
+            }
+
+            if (JsonNode.Parse(told.Frame.Json) is JsonArray frame)
+            {
+                _player.Read(frame);
+            }
+        }
+
+        Volatile.Write(ref _rounds, _player.RoundsPlayed);
+    }
+
+    /// <summary>Until a frame arrives, or <paramref name="wait"/> has passed on the host's clock.</summary>
+    private async Task WaitAsync(TimeSpan wait, CancellationToken stop)
+    {
+        if (wait <= TimeSpan.Zero || _frames.Reader.TryPeek(out _))
+        {
+            return;
+        }
+
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var frame = _frames.Reader.WaitToReadAsync(either.Token).AsTask();
+        var passed = Task.Delay(wait, _time, either.Token);
+        await Task.WhenAny(frame, passed).ConfigureAwait(false);
+        await either.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(frame, passed).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The one that lost the race, cancelled here; a stop of the host is read by the loop.
+        }
+    }
+
+    // A command as a socket's work loop hands it to the rooms: decoded from the client's codec (MessagePack, its default) —
+    // the same nodes every table reads a client's body from, not the ones a bot built in memory.
+    private static JsonObject AsDecoded(JsonObject body) =>
+        WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(body)) as JsonObject
+            ?? throw new InvalidOperationException("A bot's command did not come back from the wire codec as an object.");
+
+    // Never past the game's own clock: the admin's ranges may be longer than the bar the client draws.
+    private TimeSpan Think(CardBotIntent intent) => intent.Pace switch
+    {
+        CardBotPace.Word => Between(WordLeast, WordMost),
+        CardBotPace.Arrange => Min(Between(_timing.ArrangeLeast, _timing.ArrangeMost), _game.MostThink),
+        _ => Min(Between(_timing.ThinkLeast, _timing.ThinkMost), _game.MostThink),
+    };
+
+    // Most decisions quick, a long one now and then: the square of a uniform draw (the earlier rebuild's shape). Never zero
+    // while the least is above it — an instant answer is the plainest tell of a machine.
+    private static TimeSpan Between(TimeSpan least, TimeSpan most)
+    {
+        var drawn = Random.Shared.NextDouble();
+        return least + ((most - least) * (drawn * drawn));
+    }
+
+    private static TimeSpan Min(TimeSpan left, TimeSpan right) => left < right ? left : right;
+
+    private bool Take(RoomBinding to, WireFrame frame, bool last)
+    {
+        if (to is null || frame is null)
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            if (_state != Live)
+            {
+                return false;
+            }
+
+            if (!_frames.Writer.TryWrite((to, frame)))
+            {
+                // Behind: the seat is dead, as a socket that falls behind is closed.
+                _state = Dead;
+                _frames.Writer.TryComplete();
+                return false;
+            }
+
+            if (last)
+            {
+                _state = Sealed;
+            }
+        }
+
+        return true;
+    }
+
+    private void Kill()
+    {
+        lock (_gate)
+        {
+            _state = Dead;
+            _frames.Writer.TryComplete();
+        }
+    }
+}

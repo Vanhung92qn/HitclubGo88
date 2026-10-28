@@ -454,6 +454,54 @@ export async function setCardHand(gameId: number, username: string, kind: string
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Card-game bots (docs/THIET-KE-BOT-GAME-BAI.md §7.1): each card game's settings — times in ms, a null stake bound is no
+// bound — and the bots' reserve at a glance. skill: 1 novice · 2 baseline · 3 expert. recoveryMode: 0 off · 1 light (the
+// bias) · 2 strong (a set hand). The game host reads the settings every two seconds.
+export interface CardBotSettings {
+  gameId: number
+  enabled: boolean
+  botsPerTable: number
+  joinMinMs: number
+  joinMaxMs: number
+  stakeMin: number | null
+  stakeMax: number | null
+  roundsMin: number
+  roundsMax: number
+  thinkMinMs: number
+  thinkMaxMs: number
+  arrangeMinMs: number
+  arrangeMaxMs: number
+  skill: number
+  decoyTables: number
+  buyInMinStakes: number
+  buyInMaxStakes: number
+  lossCap: number
+  recoveryMode: number
+  recoveryExit: number
+  recoverWithPeopleOnly: boolean
+  // How many players the table list shows besides those seated, at the evening peak at the busiest stake; 0 none.
+  listPeak: number
+}
+
+export interface CardBotsPage {
+  settings: CardBotSettings[]
+  reserve: { bots: number; coins: number }
+}
+
+export async function getCardBots(): Promise<Result<CardBotsPage>> {
+  const res = await fetch('/api/admin/card-bots', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardBotsPage } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setCardBots(settings: CardBotSettings): Promise<Result<CardBotSettings>> {
+  const res = await fetch(`/api/admin/card-bots/${settings.gameId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(settings),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as CardBotSettings } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 export async function cancelCardHand(id: number): Promise<Result<boolean>> {
   const res = await fetch(`/api/admin/card-deal/set-hand/${id}`, {
     method: 'DELETE',

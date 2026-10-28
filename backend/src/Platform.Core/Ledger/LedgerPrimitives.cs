@@ -29,6 +29,12 @@ public enum AccountKind : short
     BauCuaRoundEscrow = 23,
 
     /// <summary>
+    /// A Rong Ho round's escrow (gid 507): owned by its <c>game.rongho_round.id</c> (V100). 25, not 24: the Baccarat lane
+    /// (not merged) proposed 24 — whichever merges second renumbers.
+    /// </summary>
+    RongHoRoundEscrow = 25,
+
+    /// <summary>
     /// A Lô Đề draw's escrow (gid 302, 303): owned by its <c>game.lode_draw.id</c> (V130). (24 and 25 are other lanes':
     /// Baccarat's and Rồng Hổ's.)
     /// </summary>
@@ -128,6 +134,12 @@ public static class LedgerReferenceKind
 
     /// <summary>A sitting at a card table of the table-stack model (<c>game.card_seat.id</c>): its buy-ins and its cash-out.</summary>
     public const short CardSeat = 10;
+
+    /// <summary>
+    /// A Rong Ho round (<c>game.rongho_round.id</c>): its bets, its settlement or its void. 12, not 11: the Baccarat lane (not
+    /// merged) proposed 11 — whichever merges second renumbers.
+    /// </summary>
+    public const short RongHoRound = 12;
 
     /// <summary>
     /// A Lô Đề draw (<c>game.lode_draw.id</c>, gid 302 or 303): its tickets, its settlement or its void. (11 and 12 are other

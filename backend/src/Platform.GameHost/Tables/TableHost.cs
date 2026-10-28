@@ -174,6 +174,9 @@ internal sealed class TableHost(
     /// <summary>The players this host's tables seat or keep a place for, as their glances say: whose labels the deal levers read.</summary>
     public IEnumerable<long> Players() => _serving?.Directory.Players() ?? [];
 
+    /// <summary>The tables this host holds, as anybody may look at them: none before its slot is swept. What the card bots' director reads.</summary>
+    public IReadOnlyList<TableLook> Look() => _serving?.Directory.Look() ?? [];
+
     /// <summary>Started and supervised from HERE, before the host serves: since .NET 10 ExecuteAsync starts later, on the thread pool.</summary>
     public override Task StartAsync(CancellationToken cancellationToken)
     {

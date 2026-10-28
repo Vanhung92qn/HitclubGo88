@@ -183,6 +183,15 @@ mọi nút của Hồ sơ dẫn tới popup có ô giờ lưu đều đóng Hồ
 (`base-popup/_restored_scripts/r001/ProfilesPopup.ts:350-361`) — và mỗi lần mở Hồ sơ đều đọc lại giờ lưu (`fetchInfo` →
 `getTimePrivacy`: `lobby/_restored_scripts/r003/PopupController.ts:610-626`, `base-tableview/_restored_scripts/r000/TableViewController.ts:127-136`).
 
+## Rồng Hổ — vá client #12: socket của Rồng Hổ mở đường Dual (2026-10-28, client `main` = `4917ada3`)
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `4917ada3` | `assets/rongho/_restored_scripts/r000/RongHoNetworkHandler.ts:49-51` | Khoá `rongho.wsURL` rỗng ⇒ dùng `GameConfigManager.DualWSURL` (get-bid `shakedisk_ws_url`) cắt phần `?token=` mà `setToken` đã gắn (NetworkStandaloneBrigde.ts:78), rồi nối `?token=` như cũ | Rồng Hổ nói đúng giao thức cổng Dual (zone ShakeDisk, plugin DragonTigerPlugin) và server phục vụ nó ở `/ws/dual` (docs/HOP-DONG-RONG-HO.md §2, §10); khoá Tier-2 `rongho.wsURL` không có khoá backend ⇒ trước đây trỏ `wss://khong-cau-hinh.invalid/…`. Không ghi tên miền vào bản build | Client thật mở Rồng Hổ: socket tới `wss://<origin>/ws/dual?token=…`, LogIn `[1,true]`, 1950 → 202 |
+
+Kèm (repo backend, không phải bản build): `deploy/client/available-games.json:10` `gameID` 15 → **507** — icon mở gid 507, tra bảo trì / live
+theo 507 (FullScreenGameItemView.ts:119-121).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

@@ -1,0 +1,542 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Games.SamLoc;
+using Platform.GameHost.CardBots;
+using Platform.Protocol.SamLoc;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Games.SamLoc;
+
+/// <summary>
+/// ONE Sâm Lốc bot at ONE table, made of the frames its seat is told and nothing else — the frames a client reads
+/// (docs/HOP-DONG-SAM-LOC.md): who sits, who owns the table and who said "ready" (202, 200, 203, 5); its own hand (700, or the
+/// 202 of a resume); who said "Không Sâm" (702); who leads and whether that seat declared, every play and pass, and whose turn
+/// it is (703); the round's end (701); a refusal (1). From them it keeps what its seat knows of the round
+/// (<see cref="SeatMemory"/>); it answers "Báo Sâm?" once, after looking at its cards a while; and on its turn it asks its
+/// brain for a move, once. Between two rounds it says "ready" — or, owning the table, starts once every other seat is ready,
+/// as the client's owner does: the same cmd 5 (the table's start policy, <c>StartPolicy.OwnerStarts</c>).
+/// </summary>
+internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random) : ICardBotPlayer
+{
+    // fP.pS of a 703 (SamLocFrames): 1 a play, 2 a pass.
+    private const long PlayedCards = 1;
+    private const long PassedTurn = 2;
+
+    // gS of a resume snapshot (SamLocFrames): 3 while the seats are asked "Báo Sâm?".
+    private const long Asked = 3;
+
+    // A "ready" or a start the table did not echo is said again after this.
+    private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
+
+    // The client shows its two Sâm buttons 1.42 s after the 700 (SamLocClock.DealAnimation): a bot looks at its cards about
+    // as long before its answer is thought over.
+    private static readonly TimeSpan LookAtTheHand = TimeSpan.FromSeconds(1);
+
+    // How long the client shows a result before the table waits again: a win at the deal is dealt by the client first, then
+    // shown two seconds longer (SamLocClock).
+    private static readonly TimeSpan ResultShown = SamLocClock.ResultDisplay;
+    private static readonly TimeSpan InstantWinShown = SamLocClock.DealAnimation + SamLocClock.ResultDisplay + SamLocClock.InstantWinDisplay;
+
+    private readonly string _me = TableWire.Uid(playerId);
+    private readonly HashSet<string> _others = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _passed = new(StringComparer.Ordinal);
+
+    private string? _owner;
+    private bool _readyEchoed;
+    private DateTimeOffset? _wordSentAt;
+    private bool _playing;
+    private bool _justFinished;
+    private TimeSpan _resultShown = ResultShown;
+    private DateTimeOffset? _finishedAt;
+
+    // The round, when the seat was dealt into it.
+    private bool _dealt;
+    private bool _justDealt;
+    private DateTimeOffset? _dealtAt;
+    private bool _asking;
+    private bool _answered;
+    private Declaration _declared;
+    private CardSet _hand;
+    private bool _hasPlayed;
+    private CardSet _played;
+    private ImmutableArray<string> _order = [];
+    private Combination? _onTable;
+    private string? _onTableBy;
+    private string? _turn;
+
+    // This turn's move, and the answer to "Báo Sâm?": each decided once, sent once.
+    private CardBotIntent? _move;
+    private CardBotIntent? _answer;
+    private bool _moveSent;
+    private bool _answerAwaited;
+    private bool _lastWasAnAnswer;
+    private string? _refusal;
+
+    public bool InRound => _playing && _dealt;
+
+    public int RoundsPlayed { get; private set; }
+
+    public void Read(JsonArray frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (frame.Count < 2 || !TryInteger(frame[0], out var type) || type != TableWire.ExtensionResponse
+            || frame[1] is not JsonObject payload || !TryInteger(payload["cmd"], out var command))
+        {
+            return;
+        }
+
+        switch (command)
+        {
+            case TableWire.Snapshot:
+                Snapshot(payload);
+                break;
+            case TableWire.SeatChange:
+                SeatChanged(payload);
+                break;
+            case TableWire.OwnerChange:
+                _owner = Text(payload["uid"]) ?? _owner;
+                break;
+            case TableWire.Ready:
+                Ready(payload);
+                break;
+            case SamLocWire.Deal:
+                Deal(payload);
+                break;
+            case SamLocWire.Declined:
+                if (Text(payload["uid"]) == _me)
+                {
+                    _answerAwaited = false;
+                }
+
+                break;
+            case SamLocWire.Turn:
+                Turned(payload);
+                break;
+            case SamLocWire.Finish:
+                // A win at the deal comes with no 700 before it, a row for every seat dealt in, and no fP.
+                var instantWin = payload["fP"] is null;
+                EndRound(played: true, dealtIn: _dealt || (instantWin && Rows(payload).Contains(_me)), instantWin);
+                break;
+            case TableWire.Error:
+                if (_answerAwaited)
+                {
+                    // An answer to "Báo Sâm?" refused is no fault of the bot: another seat declared first, or the asking
+                    // ended while the answer was on its way — the table goes on without it.
+                    _refusal = _lastWasAnAnswer ? null : Text(payload["mgs"]) ?? "";
+                    _answerAwaited = false;
+                }
+
+                break;
+        }
+    }
+
+    public CardBotIntent? Want(DateTimeOffset now)
+    {
+        if (_justFinished)
+        {
+            _justFinished = false;
+            _finishedAt = now;
+        }
+
+        if (_justDealt)
+        {
+            _justDealt = false;
+            _dealtAt = now;
+        }
+
+        if (InRound)
+        {
+            if (_asking)
+            {
+                return !_answered && _dealtAt is { } dealt && now - dealt >= LookAtTheHand ? _answer ??= Answer() : null;
+            }
+
+            return _turn == _me && !_moveSent && !_hand.IsEmpty ? _move ??= Decide() : null;
+        }
+
+        // A round this seat watches, the result of the last one still on the table, or a word just said.
+        if (_playing
+            || (_finishedAt is { } finished && now < finished + _resultShown)
+            || (_wordSentAt is { } said && now - said < SayAgain))
+        {
+            return null;
+        }
+
+        if (_owner == _me)
+        {
+            return _others.Count > 0 && _others.IsSubsetOf(_ready) ? Word("start") : null;
+        }
+
+        return _readyEchoed ? null : Word("ready");
+    }
+
+    public void Sent(CardBotIntent intent, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        _answerAwaited = true;
+        _lastWasAnAnswer = intent.Command == SamLocWire.Declare;
+        if (_lastWasAnAnswer)
+        {
+            _answered = true;
+        }
+        else if (intent.Pace == CardBotPace.Word)
+        {
+            _wordSentAt = now;
+        }
+        else
+        {
+            _moveSent = true;
+        }
+    }
+
+    public string? TakeRefusal()
+    {
+        var words = _refusal;
+        _refusal = null;
+        return words;
+    }
+
+    private void Snapshot(JsonObject payload)
+    {
+        _others.Clear();
+        _ready.Clear();
+        _readyEchoed = false;
+        _counts.Clear();
+        _passed.Clear();
+        _turn = null;
+
+        // A resume (re 1) says gS 3 while the seats are asked and 4 while they play; a plain snapshot says the table's phase.
+        var resume = TryInteger(payload["re"], out var again) && again == 1;
+        var phase = TryInteger(payload["gS"], out var told) ? told : 0;
+        _playing = resume || phase == (long)TablePhase.Playing;
+        var dealt = ImmutableArray.CreateBuilder<string>();
+        string? declarer = null;
+        foreach (var row in (payload["ps"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (Text(row["uid"]) is not { } uid)
+            {
+                continue;
+            }
+
+            if (IsTrue(row["C"]))
+            {
+                _owner = uid;
+            }
+
+            if (uid == _me)
+            {
+                _readyEchoed = IsTrue(row["r"]);
+            }
+            else
+            {
+                _others.Add(uid);
+                if (IsTrue(row["r"]))
+                {
+                    _ready.Add(uid);
+                }
+            }
+
+            if (resume && TryInteger(row["pS"], out var status) && status != (long)SamLocSeatStatus.NotDealt)
+            {
+                dealt.Add(uid);
+                _counts[uid] = TryInteger(row["rmC"], out var left) ? (int)left : 0;
+                if (status == (long)SamLocSeatStatus.Passed)
+                {
+                    _passed.Add(uid);
+                }
+                else if (status == (long)SamLocSeatStatus.ToAct)
+                {
+                    _turn = uid;
+                }
+
+                if (IsTrue(row["ib"]))
+                {
+                    declarer = uid;
+                }
+
+                if (uid == _me)
+                {
+                    _hand = row["cs"] is JsonArray cards ? Cards(cards) : CardSet.Empty;
+                    _answered = IsTrue(row["icbs"]);
+                }
+            }
+        }
+
+        if (resume && dealt.Contains(_me))
+        {
+            // Back in a running round: the hand, the asking or the play on the table and the turn — not who played what is on
+            // the table, nor the cards played before. The seat knows less after a resume, never more.
+            _dealt = true;
+            _asking = phase == Asked;
+            _dealtAt = null;
+            _justDealt = _asking;
+            _declared = declarer is null ? Declaration.None : declarer == _me ? Declaration.Mine : Declaration.Another;
+            _order = dealt.ToImmutable();
+            _onTable = payload["ldc"] is JsonArray onTable && onTable.Count > 0 ? Combination.Classify(Cards(onTable)) : null;
+            _onTableBy = null;
+            _played = CardSet.Empty;
+            _hasPlayed = _hand.Count < SamLocWire.HandSize;
+            NewTurn();
+        }
+        else if (!_playing)
+        {
+            EndRound(played: false, dealtIn: false, instantWin: false);
+        }
+        else
+        {
+            // A round this seat watches.
+            _dealt = false;
+        }
+    }
+
+    private void SeatChanged(JsonObject payload)
+    {
+        if (payload["p"] is not JsonObject seat || Text(seat["uid"]) is not { } uid || uid == _me)
+        {
+            return;
+        }
+
+        if (TryInteger(payload["t"], out var change) && change == 2)
+        {
+            _others.Remove(uid);
+            _ready.Remove(uid);
+            return;
+        }
+
+        _others.Add(uid);
+        if (IsTrue(seat["C"]))
+        {
+            _owner = uid;
+        }
+
+        if (IsTrue(seat["r"]))
+        {
+            _ready.Add(uid);
+        }
+    }
+
+    private void Ready(JsonObject payload)
+    {
+        if (Text(payload["uid"]) is not { } uid)
+        {
+            return;
+        }
+
+        if (uid == _me)
+        {
+            _readyEchoed = true;
+            _answerAwaited = false;
+        }
+        else
+        {
+            _ready.Add(uid);
+        }
+    }
+
+    private void Deal(JsonObject payload)
+    {
+        _playing = true;
+        _ready.Clear();
+        _readyEchoed = false;
+        _wordSentAt = null;
+        _answerAwaited = false;
+        _dealt = payload["cs"] is JsonArray cards && cards.Count > 0;
+        _hand = _dealt ? Cards((JsonArray)payload["cs"]!) : CardSet.Empty;
+        _order = [.. (payload["lpi"] as JsonArray ?? []).Select(Text).OfType<string>()];
+        _counts.Clear();
+        foreach (var uid in _order)
+        {
+            _counts[uid] = SamLocWire.HandSize;
+        }
+
+        _passed.Clear();
+        _onTable = null;
+        _onTableBy = null;
+        _played = CardSet.Empty;
+        _hasPlayed = false;
+        _turn = null;
+        _asking = _dealt;
+        _answered = false;
+        _answer = null;
+        _declared = Declaration.None;
+        _justDealt = _dealt;
+        _dealtAt = null;
+        NewTurn();
+    }
+
+    private void Turned(JsonObject payload)
+    {
+        _playing = true;
+        if (payload["fP"] is not JsonObject moved)
+        {
+            // The asking is over: who leads, and whether that seat declared (the key alone says it).
+            _asking = false;
+            var leader = payload["tP"] is JsonObject first ? Text(first["uid"]) : null;
+            _declared = payload["tP"] is JsonObject told && told.ContainsKey("ib")
+                ? leader == _me ? Declaration.Mine : Declaration.Another
+                : Declaration.None;
+        }
+        else if (Text(moved["uid"]) is { } uid && TryInteger(moved["pS"], out var kind))
+        {
+            if (kind == PlayedCards && moved["dCs"] is JsonArray codes)
+            {
+                var cards = Cards(codes);
+                _onTable = Combination.Classify(cards);
+                _onTableBy = uid;
+                _played = _played.Union(cards);
+                if (uid == _me)
+                {
+                    _hand = _hand.Except(cards);
+                    _hasPlayed = true;
+                }
+                else if (_counts.TryGetValue(uid, out var left))
+                {
+                    _counts[uid] = Math.Max(0, left - cards.Count);
+                }
+            }
+            else if (kind == PassedTurn)
+            {
+                _passed.Add(uid);
+
+                // Everybody else passed: the trick is over, and the seat that played last leads anything.
+                if (_order.Length > 0 && _passed.Count >= _order.Length - 1)
+                {
+                    _onTable = null;
+                    _onTableBy = null;
+                    _passed.Clear();
+                }
+            }
+        }
+
+        if (payload["tP"] is JsonObject next && Text(next["uid"]) is { } turn)
+        {
+            _turn = turn;
+        }
+
+        _answerAwaited = false;
+        NewTurn();
+    }
+
+    private void EndRound(bool played, bool dealtIn, bool instantWin)
+    {
+        if (played)
+        {
+            if (dealtIn)
+            {
+                RoundsPlayed++;
+            }
+
+            _justFinished = true;
+            _resultShown = instantWin ? InstantWinShown : ResultShown;
+        }
+
+        _playing = false;
+        _dealt = false;
+        _justDealt = false;
+        _dealtAt = null;
+        _asking = false;
+        _answered = false;
+        _answer = null;
+        _declared = Declaration.None;
+        _hand = CardSet.Empty;
+        _order = [];
+        _counts.Clear();
+        _passed.Clear();
+        _onTable = null;
+        _onTableBy = null;
+        _turn = null;
+        _played = CardSet.Empty;
+        _readyEchoed = false;
+        _ready.Clear();
+        _wordSentAt = null;
+        _answerAwaited = false;
+        NewTurn();
+    }
+
+    private void NewTurn()
+    {
+        _move = null;
+        _moveSent = false;
+    }
+
+    // The answer to "Báo Sâm?": part of the round, so paced as a move — a bot on its way out still answers.
+    private CardBotIntent Answer()
+    {
+        var declare = brain.Declares(_hand, _order.Length, random);
+        return new CardBotIntent(
+            declare ? "declare" : "decline",
+            SamLocWire.Declare,
+            new JsonObject { ["cmd"] = SamLocWire.Declare, ["ib"] = declare },
+            CardBotPace.Move);
+    }
+
+    private CardBotIntent Decide()
+    {
+        var move = brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played, _declared), random);
+        if (move.IsPass)
+        {
+            return new CardBotIntent("pass", SamLocWire.Pass, new JsonObject { ["cmd"] = SamLocWire.Pass }, CardBotPace.Move);
+        }
+
+        return new CardBotIntent(
+            "play:" + string.Join(',', move.Cards.Select(card => card.Code.ToString(CultureInfo.InvariantCulture))),
+            SamLocWire.Play,
+            new JsonObject { ["cmd"] = SamLocWire.Play, ["cs"] = new JsonArray([.. move.Cards.Select(card => (JsonNode)card.Code)]) },
+            CardBotPace.Move);
+    }
+
+    // The other players dealt in, in the order of play from the seat after this one.
+    private ImmutableArray<Opponent> Opponents()
+    {
+        var me = _order.IndexOf(_me);
+        var opponents = ImmutableArray.CreateBuilder<Opponent>(Math.Max(0, _order.Length - 1));
+        for (var step = 1; step < _order.Length; step++)
+        {
+            var uid = _order[(Math.Max(me, 0) + step) % _order.Length];
+            if (uid != _me)
+            {
+                opponents.Add(new Opponent(PlayerOf(uid) ?? 0, _counts.GetValueOrDefault(uid), _passed.Contains(uid)));
+            }
+        }
+
+        return opponents.ToImmutable();
+    }
+
+    // The players a 701 names: fP and every row.
+    private static IEnumerable<string> Rows(JsonObject payload) =>
+        (payload["ps"] as JsonArray ?? []).OfType<JsonObject>().Append(payload["fP"] as JsonObject ?? new JsonObject()).Select(row => Text(row["uid"])).OfType<string>();
+
+    private static CardBotIntent Word(string key) =>
+        new(key, TableWire.Ready, new JsonObject { ["cmd"] = TableWire.Ready }, CardBotPace.Word);
+
+    private static CardSet Cards(JsonArray codes)
+    {
+        var cards = CardSet.Empty;
+        foreach (var node in codes)
+        {
+            if (TryInteger(node, out var code) && code is >= 0 and < SamLocWire.DeckSize)
+            {
+                cards = cards.Union(CardSet.Of(new Card((int)code)));
+            }
+        }
+
+        return cards;
+    }
+
+    private static long? PlayerOf(string? uid) =>
+        long.TryParse(uid, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    private static bool TryInteger(JsonNode? node, out long value)
+    {
+        value = 0;
+        return node is JsonValue number && number.TryGetValue(out value);
+    }
+
+    private static string? Text(JsonNode? node) => node is JsonValue text && text.TryGetValue(out string? value) ? value : null;
+
+    private static bool IsTrue(JsonNode? node) => node?.GetValueKind() == JsonValueKind.True;
+}
