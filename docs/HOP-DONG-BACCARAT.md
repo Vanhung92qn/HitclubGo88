@@ -276,6 +276,28 @@ CFG:55-61, 234-240 [TỰ ĐỌC]. Tham chiếu tỷ lệ của **chính client n
 - Hũ (`ANIM_HIGHLIGHT_JACKPOT`, `JP_HISTORY`, chữ "Chúc mừng … đã trúng" trong `R3971L.scene`): client có, ảnh luật không nhắc ⇒ không gửi.
 - `TYPE_RESULT {3:"TÀI",4:"XỈU",11:"BÃO"}` trong CFG:72-76 là đồ thừa chép từ Sicbo — không dùng cho Baccarat.
 
+
+## 12. Đính chính khi cài (2026-10-29 — đọc lại mã client lúc viết khung, `Platform.Protocol/Baccarat/BaccaratFrames.cs`)
+
+Mã nguồn thắng; các mục trên giữ nguyên chữ, đọc kèm mục này:
+- 🔴 **Vào bàn ở pha 4 mà hàng người không có `cr` ⇒ client ném lỗi**: GW:153-170 luôn gọi `_showCardResult`, GD:737-750 đọc
+  `cardResult.playerResult` không kiểm. ⇒ ván **huỷ-hoàn không bao giờ được kể ở pha 3/4**: server giữ nó ở pha 2 (khoá) tới khi ván sau
+  mở (`BaccaratNarration.Shown`) — khác Sicbo (kể ván huỷ là "pha 4 không kết quả"). Bộ dựng khung từ chối bàn pha 3/4 đi với hàng
+  không kết quả và ngược lại.
+- `keyI` (khung) và `keyIndex` (lịch sử) phải là **số** JSON: client tính `keyI + 1` (MD53971.ts:100-103; PH:427, 499) — chuỗi `"5"` thành `"51"`.
+- `pwr` phải có **cả dòng của chính người nhận** khi người đó có cược: client chỉ dựng dòng của mình (`+wam`, chữ "hoàn", hoạt cảnh nhà
+  cái) khi `pwr` khác rỗng (GW:655, 675-680; FS2:192-210) — §5.7 ghi "người khác" là thiếu.
+- Tiền **hoàn khi Hoà phải có trong `prd`**: FS2:123 xoá mọi phỉnh trên bàn trước khi bay phỉnh `prd` — phần hoàn Con/Cái thiếu ở `prd`
+  sẽ biến mất thay vì bay về người.
+- `feav` chỉ được đọc ở bàn của `nlr`/`mst` (GW:110, 342), không ở `tsu` (GW:424-492) ⇒ chỉ gửi ở đó.
+- `winAmount` của top thắng phải là **số**, không thì client in "..." (RankItem3971.ts:61).
+- Các dòng [AGENT] còn lại đã đọc lại và đúng: thứ tự đôi `rh2` "Cái;Con", `"0"` = không (BigRoadMiniItem3971.ts:72-83); cửa chuỗi `== 1`
+  là Con (ChainResults3971.ts:57-66); `tp` "1".."5" (PopupAnalytic3971.prefab:3435-3479); thiếu một cửa trong `mxa` ⇒ "Cannot found
+  BettingGate" (bt-betting-gate-manager.ts:51-52); `getTablePlayers` đọc `data.data.totalHits/players` (PW:68-89).
+- Lựa chọn của server (client không quy định, test ghim): chuỗi kết quả bỏ qua Hoà (không đếm, không cắt); không có chuỗi thì
+  `latestGate`/`countLatestGate` = 0/0; `per` là số làm tròn nửa lên 2 chữ số; `brs` chỉ liệt kê ô có trả (dạng Sicbo); không gửi `er`,
+  `bam`, `ti`, `gc`.
+
 ---
 
 ## Phụ lục A — các bản khác (chưa làm; tóm tắt trinh sát [AGENT] 2026-10-28)
