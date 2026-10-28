@@ -144,6 +144,41 @@ auto-lose, hũ Mô hình A.
   (**chủ dự án chốt 2026-10-29, Q5**): vàng ↔ Rồng, tím ↔ Hổ, xanh ↔ Hòa (màu tranh của ba ô cược); ván nổ hiện 5 viên cùng màu cửa thắng, ván
   thường không bao giờ 5 viên cùng màu.
 
+- **2b — plan hũ Mô hình A (2026-10-29, chờ chủ dự án duyệt).** Chép đúng lõi chung `JackpotStore` / `JackpotShares` / `JackpotSwitch`
+  (Bầu Cua 16 / 12, Tứ Linh 14). Hũ là con số trong `game.jackpot_pool`: không sổ cái, không đồng nào đi. Chỉ nổ khi admin đặt lệnh, và
+  chỉ ở ván **không có cược ví** và **không bị ép kết quả**. Chia cho tên khách ảo đã hiện cược đúng cửa nổ.
+  1. **V103** (số xin lead): thêm dòng quỹ 507 (mầm / góp / trần theo chủ dự án chốt) và hàm `game.admin_ask_rongho_jackpot`
+     (SECURITY DEFINER, khuôn V091). → kiểm trên PG: có dòng quỹ; vai trò runtime không đổi được mầm / góp / trần; không có ván mở
+     ⇒ NULL.
+  2. **Luật thuần** `RongHoJackpotPattern`: cửa nổ 1 Rồng / 2 Hổ / 3 Hòa ↔ viên 4 vàng / 3 tím / 5 xanh (Q5).
+     - Ván nổ: một cặp lá bên đó thắng, rút đều trên mọi cặp của Rồng (đen ∪ đỏ), của Hổ, hoặc của Hòa; năm viên cùng màu.
+     - Ván thường: vẫn không bao giờ ra 5 viên cùng màu (`SlotGems.Draw` đã đảm bảo).
+     - → kiểm vét cạn: bên thắng của mọi cặp rút ra = cửa nổ. Đột biến: đổi màu ↔ cửa ⇒ đỏ.
+  3. **Bước khoá**: `CloseAsync` nhận `JackpotClose?` và đọc vị thế ví sau câu khoá, gọi `JackpotStore.CloseRoundWithinAsync`
+     (`anyWallet || forced`). Nếu nổ thì đặt bài + 5 viên lên dòng ván. Phần hũ nằm trong savepoint riêng: lỗi ⇒ ván khoá thường,
+     lệnh bị huỷ ở ván sau.
+     - → kiểm trên PG: ván trống nổ đúng mẫu, tổng suất = hũ, hũ về mầm, 0 giao dịch sổ cái; cược ví hoặc set kết quả ⇒ huỷ lệnh, bài
+       giữ nguyên; góp đúng một lần mỗi ván. Đột biến: bỏ cổng ví ⇒ đỏ.
+  4. **Host**:
+     - `RongHoVirtualTable.ShownToTheClose`: tổng cược của bàn ảo và tên theo cửa, phát lại phần kế hoạch còn lại, không ghi gì.
+     - `RongHoJackpot`: đọc hũ / lần nổ / lịch sử, mỗi lần tối đa 1 s.
+     - Người lái truyền nó vào bước khoá; lỗi thì khoá thường.
+     - Hosting đọc `Jackpot:Games:507:Enabled` + đăng ký đóng, log cảnh báo "LAB ONLY" như Tứ Linh.
+  5. **Dây** (hợp đồng §8):
+     - `207 {ba}` trong ảnh chụp bàn và mỗi START_GAME.
+     - `206 {ba, wns}` ngay sau khung trả tiền của ván nổ.
+     - `1963`: `blacks` = cửa nổ, `results:[màu]`; bỏ dòng `jackpotWin == 0`; tối đa 25 người.
+     - Không gửi 10000.
+     - → kiểm: test vàng JSON + MessagePack; một bài đầu–cuối qua cổng (vào bàn ⇒ 207, nổ ⇒ 206, trang 1963).
+  6. **Lệnh nổ**:
+     - Worker: `RongHoJackpotAsker` trong `jackpot-pop`.
+     - Admin: `JackpotPopAdmin` thêm đường cho 507; endpoint nhận cửa 1..3 cho 507.
+     - SPA: đồng hồ hũ + nút "Nổ hũ Rồng / Hổ / Hòa" trên trang Rồng Hổ.
+     - Compose: `Jackpot__Games__507__Enabled: "true"`.
+     - → kiểm: bài admin trên PG (`backoffice_app`); test compose liệt kê `[12, 14, 16, 507]`.
+  7. Nhật ký + docs. Deploy cùng 2a sau khi chủ dự án thử xong lõi (Q6).
+  - **Không làm** trigger chặn ở DB cho lần nổ: V100 đã cho đổi bài ở bước khoá, và Bầu Cua hiện cũng không có chốt này (V046 thay V032).
+
 ## 9. Kiểm chứng
 - **Luật thuần:** vét cạn §3.3 (phân số chính xác), quyết toán từng kết cục, `Shoe` không trùng chỉ số; đột biến: đổi bảng trả, bỏ hoàn khi
   Hòa, đảo màu chất, A lớn nhất ⇒ test phải đỏ.
