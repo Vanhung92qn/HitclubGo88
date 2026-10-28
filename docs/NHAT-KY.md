@@ -5,6 +5,56 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Rồng Hổ giai đoạn 2 (set kết quả + admin, hũ Mô hình A): gộp `main`, deploy `74dfa7e`, kiểm sống
+
+- **Việc**: chủ dự án thử xong lõi và cho "gộp main và deploy" (Q6). Lead chưa xác nhận số V102 / V103; chủ dự án cho đi. Hai số này
+  không đụng dải của làn khác: V110–V119 Poker, V120–V129 Xì Tố, V130–V139 Lô Đề, V140 khung, V150–V159 Baccarat.
+- **Gộp**: hai lần, vì `main` tiến hai lần trong một giờ (`6aae05b`, rồi `7d89e4d`); `74dfa7e` kéo thêm tệp kiểm Caddy.
+  - **Đóng dấu lại hai migration.** Prod đã chạy `20261029020000_CardBotRecovery`, `20261029030000_AdminDefinerOwners` (V140),
+    rồi `20261029100000_LoDe` và `20261029101000_LoDeCompaction`. Dấu cũ `20261028102000` / `103000` sẽ chạy TRƯỚC chúng ở DB mới
+    nhưng SAU chúng ở prod. Dấu mới: `20261029110000_RongHoResultOverride`, `20261029111000_RongHoJackpot`.
+  - **Chủ hàm theo V140** (hàm SECURITY DEFINER của trang admin thuộc vai trò NOLOGIN riêng):
+    - `game.rongho_admin_table` thuộc `admin_board_reader`, cấp thêm SELECT `rongho_round_gate` và `rongho_result_override`.
+    - `game.admin_ask_rongho_jackpot` thuộc `jackpot_asker`, cấp SELECT năm cột của `rongho_round` nó đọc.
+    - `AdminDefinerTests` thêm tên hai hàm, và một bài chạy bảng + lệnh nổ dưới backoffice trên ván đang nhận cược.
+  - **Xung đột**: `LiveMigrationTests` (hằng + bốn danh sách đã áp) và nhật ký (giữ cả hai phía).
+- **Kiểm trước deploy** (PG cục bộ, 1 luồng, bản gộp cuối), đều xanh:
+  - Kiến trúc 47, luật thuần 107, ledger Rồng Hổ 42, lõi hũ + Xóc Đĩa 21, `LiveMigrationTests` 11, admin 5.
+  - Khung + compose 28, đầu–cuối 11.
+  - Security 23 (`AdminDefinerTests` + `LedgerBypassTests`), gồm `No_security_definer_function_is_owned_by_a_superuser`.
+  - Build 0 lỗi / 0 cảnh báo; SPA build qua.
+- **Đột biến**: bỏ quyền `rongho_round_gate` của `admin_board_reader` ⇒ bài bảng Rồng Hổ ĐỎ
+  `42501: permission denied for table rongho_round_gate`. Khôi phục: blob `048bf97`, đúng bản đã kiểm.
+- **Deploy**: `tools/vps.sh deploy --without-staging --without-ci` từ worktree tạm `C:/deploy-rongho` (đã xoá).
+  - `live api revision = 7d89e4d… (commit 74dfa7e)`; gamehost green chạy ảnh `7d89e4d`.
+  - Migrator: 2 pending, áp đủ cả hai.
+  - game-probe PASS 14 công tắc (507 moves).
+- **Kiểm sống** (prod, 2026-10-28 21:31–21:37 UTC):
+  - **Migration và chủ hàm**: lịch sử migration có hai dấu mới; chủ hai hàm đúng như trên; hàm definer của superuser = 0.
+  - **Quỹ hũ 507**: mầm 50 tr, 650 phần vạn, không trần; góp ngay từ ván đầu (50.077.740 sau ván #536).
+  - **Set kết quả**: lệnh #1 (Hòa, `worker:verify`) ghi bằng psql chủ DB, vào đúng bảng trang admin ghi.
+    - Áp ở ván #538: lá 10 / 9 (cùng là lá 3) ⇒ Hòa.
+    - 0 cược ví.
+  - **Nổ hũ**: `jackpot-pop 507 --gate 2 --by verify` ⇒ lệnh #17, ván #543, NỔ.
+    - Rồng lá 2 / Hổ lá 8 (Hổ thắng), 5 viên tím `{3,3,3,3,3}`.
+    - 50.509.340 chia cho 14 tên ảo cược Hổ, tổng chia đúng bằng hũ.
+    - Quỹ về mầm 50.000.000; 0 cược ví.
+  - **Ba lần hỏi đầu bị từ chối** "không có ván đang nhận cược":
+    - Ván chỉ nhận cược 20 s trong chu kỳ 32 s, và worker khởi động mất vài giây, nên lời hỏi rơi vào giữa hai ván.
+    - Lời từ chối đã bảo thử lại. Lần canh ngay sau lúc ván mở thì qua.
+  - **Bảng admin** đọc dưới `backoffice_app`: ván #545, hũ 50.088.660, 20 dòng lịch sử.
+  - **Đối soát và log**:
+    - Đối soát sạch: 5191 tài khoản, 191190 giao dịch.
+    - Log api / worker / admin / gamehost: 0 Error / Critical; gamehost ghi "jackpot is ON — LAB ONLY" cho 507.
+- **Cạm bẫy**:
+  - Dấu migration của làn phải xếp sau MỌI migration prod đã chạy. Kiểm `__EFMigrationsHistory` của prod ngay trước khi gộp, không
+    chỉ trước khi viết.
+  - Khôi phục sau đột biến bằng `git checkout -- <tệp>` lấy bản INDEX ⇒ mọi sửa chưa stage của tệp đó mất (đã làm lại, kiểm blob
+    khớp). Stage trước khi đột biến.
+- **Còn**: Bầu Cua / Xóc Đĩa vẫn báo lý do "có người thật vào cược" khi ván bị ép kết quả (ghi ở mục 2b, chưa sửa).
+
+---
+
 ## 2026-10-29 — Rồng Hổ giai đoạn 2b: hũ Mô hình A — XONG trên làn, CHƯA deploy
 
 - **Việc**: hũ ảo của 507, theo plan chủ dự án duyệt (§8 `THIET-KE-RONG-HO.md`).

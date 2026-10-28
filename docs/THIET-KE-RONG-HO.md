@@ -124,7 +124,7 @@ auto-lose, hũ Mô hình A.
   mật mã tới khi khớp lớp, thay bài đã lưu lúc mở — trong cùng giao dịch khoá. Ép kết quả chỉ đổi kết cục, không đổi cách ghi sổ.
 - **Auto-lose** qua `game.result_control(507)` dùng chung: `AutoLose.Worst` chọn trong K cặp ứng viên cặp có `HouseNet` lớn nhất.
 - Trang admin (khuôn `BauCuaResultAdmin` + `baucua_admin_table`): bảng ván hiện tại, tổng cửa, đặt lệnh.
-- **2a — đã làm trên làn (2026-10-29, chưa deploy; chỗ khác thiết kế ghi rõ):**
+- **2a — đã làm (2026-10-29, deploy `74dfa7e` cùng ngày; chỗ khác thiết kế ghi rõ):**
   - **Migration V102** (`20261029110000_RongHoResultOverride`, đóng dấu sau V140 và V130 / V131 của Lô Đề lúc gộp `main`). Gồm hai phần:
     - Bảng `game.rongho_result_override`: `coup_kind` 0..4 (`CoupKind`) **hoặc** `dragon_card` + `tiger_card` 0..51.
       `CHECK` bắt đúng một trong hai. Mỗi game chỉ một lệnh chờ. `backoffice_app` ghi lệnh, `platform_app` chỉ đóng dấu đã áp.
@@ -144,7 +144,7 @@ auto-lose, hũ Mô hình A.
   (**chủ dự án chốt 2026-10-29, Q5**): vàng ↔ Rồng, tím ↔ Hổ, xanh ↔ Hòa (màu tranh của ba ô cược); ván nổ hiện 5 viên cùng màu cửa thắng, ván
   thường không bao giờ 5 viên cùng màu.
 
-- **2b — hũ Mô hình A: đã làm trên làn 2026-10-29, chưa deploy (chủ dự án DUYỆT plan, Q7–Q8). Chỗ khác plan:**
+- **2b — hũ Mô hình A: đã làm 2026-10-29, deploy `74dfa7e` cùng ngày (chủ dự án DUYỆT plan, Q7–Q8). Chỗ khác plan:**
   - Ván có lệnh set kết quả cũng huỷ lệnh nổ, với lý do riêng: thêm overload `JackpotStore.CloseRoundWithinAsync(…, forced, …)` +
     `Reasons.ForcedAtClose`. Chữ ký cũ cho Bầu Cua / Xóc Đĩa giữ nguyên.
   - `Shoe.DealOfAny` gom phép rút đều trên nhiều lớp (auto-lose dùng chung).
