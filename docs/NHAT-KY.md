@@ -5,6 +5,38 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề bước 4: lên production (main `519aa6d`), vá client #14 của 303 — công tắc 303 còn ĐÓNG
+
+- **Chủ dự án giao agent quyết** hai câu còn treo ("Tùy bạn hãy quyết giúp tôi cho hợp lý") — `THIET-KE-LO-DE.md` §15:
+  - **Q8** gộp `game/lode` vào `main` rồi deploy từ `main`, không deploy từ nhánh làn: production chạy chung mọi game, lần deploy kế
+    của làn khác từ `main` sẽ gỡ mã Lô Đề trong khi V130/V131 đã áp vào DB.
+  - **Q9** bảng giải 302 giữ mãi trong một bảng riêng (đài, ngày) — làm ở bước 5: lịch tra kết quả của client không có cận dưới
+    (`ComboDatePicker.ts:50`), xoá sau 30 ngày thì ngày cũ hiện "chưa có kết quả" dù nhà nước đã xổ.
+- **Gộp main** lần 3 (`5f3ef91`: đường cắm cc30, luật Baccarat, não Cao thủ; trùng chỉ là hai bên thêm cạnh nhau) và lần 4 (`519aa6d`:
+  "không ván nào chỉ có bot"). Lần 4 sửa luôn một vết của lần gộp 2 (`1dd6678`): bản "giữ cả hai" của nhật ký giữ lại tiêu đề CŨ
+  của mục "Bot Phỏm mức Mốc" mà main đã đổi tên — một dòng tiêu đề không thân. Giờ phần của main trong nhật ký trùng từng byte với
+  main. Kiểm bản gộp: build 0 cảnh báo; kiến trúc 47/47; gamehost Lô Đề 41/41 (gồm bài khởi động `Program` thật cùng cc30); nhãn
+  image (`tools/test_service_tags.py`) 14/14.
+- **Deploy** `deploy --without-staging --without-ci` từ bản clone tạm `C:\deploy-lode` (main `519aa6d`): gamehost blue `519aa6d`;
+  api/worker/migrator `63361b9`; migrator áp `20261029100000_LoDe` + `20261029101000_LoDeCompaction`; game-probe PASS 14 game — 303
+  "paused on purpose" (lease đã lấy, epoch 1, theo công tắc), 302 "closed and not driven yet" (chưa có mã: bước 5). Kiểm bằng hiện
+  vật: `__EFMigrationsHistory` có hai migration; 0 kỳ; năm hàm nén đều có nhánh Lô Đề (chủ như cũ); `admin_board_reader` có SELECT
+  `lode_draw`/`lode_ticket`; `reconcile` sạch (5.173 tài khoản); log gamehost/api/worker 0 Error. Gọi thật qua Caddy: `/lodesieutoc/config`
+  (base64 → `{sport_domain, ws_sport_domain: wss://…/lodesieutoc/ws, api_domain}`), `game-list` (60/180/300), `time-left/60`
+  (`status 0`, `current ""`, `next` = kỳ lịch đang mở), `categories`, `winner-list`; `user`, `history` không token ⇒ 401
+  `{"msg":"Token Không được xác thực"}`; get-bid `lodeConfigs` (302 có "/" cuối, 303 không).
+- **`caddy-selftest.sh` đỏ trên VPS — đúng việc của nó**: 133 phép kiểm, 0 hỏng, FAIL vì `expected_checks=122`. Bước 3a thêm 11 phép
+  Lô Đề mà quên nâng số, và lúc đó chỉ kiểm cú pháp (`bash -n`). Sửa 133; chạy bản sửa trên VPS với Caddyfile production: PASS 133
+  (`3361eab`, chỉ script của CI — không cần deploy lại). Đây cũng là phép đột biến tự nhiên của chốt đếm: thêm phép kiểm mà không
+  dời số ⇒ đỏ.
+- **Vá client #14** (`VA-CLIENT.md`; nhánh client `lode/client` = `f86f43e9`, worktree `C:\client-lode`): V0
+  `lodesieutoc.RemoteConfigURL = /lodesieutoc/config` (tương đối); V3 — lỗi L8 mới tìm ra khi đọc lại luồng token: bundle chỉ gia hạn
+  mỗi 900 s **tính từ lúc vào game** mà token sống 15 phút ⇒ token sảnh mang vào (hay token lúc tab ẩn) hết hạn giữa hai lần gia
+  hạn; 401 trên lời gọi có token giờ gia hạn MỘT lần rồi gửi lại (lệnh `refreshToken` không xoay refresh token; lời gọi bị 401 chưa
+  làm gì ở server); V2 `data.accessToken`. Vá của 302 (V0/V1/V2) dời sang bước 5 — chỉ kiểm đầu–cuối được khi server 302 đã có.
+- 🔴 **Mở công tắc 303 bị auto mode chặn** (`game-switch 303 open`, "Feature Flag Writes") ⇒ chủ dự án mở trong trang admin. e2e
+  client thật (đặt đủ 13 mã, xem quay, lịch sử, số dư sau cửa sổ quay) chờ công tắc mở + một tài khoản.
+
 ## 2026-10-29 — Lô Đề: gộp main lần 2 (V096, V140) — migration của làn xếp sau V140, quyền cho `admin_board_reader`
 
 - **Việc**: main có thêm V096 (`20261029020000_CardBotRecovery`) và V140 (`20261029030000_AdminDefinerOwners`: các hàm SECURITY DEFINER

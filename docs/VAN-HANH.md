@@ -2126,10 +2126,11 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 
 ### Lô Đề Nhanh (gid 303) — công tắc, người lái, tuyến (2026-10-29, `THIET-KE-LO-DE.md` §5.1, §8)
 
-- **V130 chèn công tắc 303 ĐÓNG.** Mở khi chủ dự án cho (bước 4, sau e2e client thật):
+- **V130 chèn công tắc 303 ĐÓNG** (production từ 2026-10-29, main `519aa6d`: người lái lấy lease, game-probe "paused on purpose").
+  Mở khi chủ dự án cho — trang admin, hoặc (lệnh bị auto mode của agent chặn: "Feature Flag Writes" — chủ dự án chạy):
   `docker exec platform-worker-1 dotnet Platform.Worker.dll game-switch 303 open --by <tên> --note "<lý do>"`.
-  Nén P7b cho Lô Đề (V131) đi cùng nhánh — phải ở trên production **trước** khi mở: ~2.200 kỳ/ngày. `ledger-compact` nén kỳ đã kết thúc
-  quá 30 ngày (dòng `"lode"` trong kết quả), giữ kỳ mới nhất của từng dòng kỳ.
+  Nén P7b cho Lô Đề (V131) đã ở production cùng lượt: ~2.200 kỳ/ngày. `ledger-compact` nén kỳ đã kết thúc quá 30 ngày (dòng `"lode"`
+  trong kết quả), giữ kỳ mới nhất của từng dòng kỳ.
 - **Đóng công tắc:** không mở kỳ mới; kỳ đang mở của mỗi dòng kỳ (1/3/5 phút) vẫn bán tới giờ đóng, được rút và quyết toán như
   thường — không vé nào bị huỷ. Người chơi: đồng hồ vẫn đếm theo lịch, máy quay mở lúc đóng kỳ rồi tự tắt (không có kỳ để hiện),
   đặt vé nhận "Trò chơi đang bảo trì". `game-status 303` đọc kỳ mở sau cùng (`sid` = id của kỳ), kỳ kế tới hạn lúc kỳ đó đóng.
@@ -2139,8 +2140,9 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
   Server chết thì không có huỷ-hoàn: lên lại là đóng muộn + rút + quyết toán bù (DB không nhận vé sau giờ đóng, nên đóng muộn vẫn
   công bằng); kỳ của những phút host vắng mặt không có (không có dòng).
 - **Tuyến Caddy:** `/lodesieutoc/*` → gamehost (REST `/lodesieutoc/user`, `/order/60`…, cấu hình `/lodesieutoc/config`, socket chat
-  `/lodesieutoc/ws`). get-bid trả `lodeConfigs` (`lodesieutocEndpoint` = `https://<host>/lodesieutoc`). Client cần vá V0 (endpoints.json
-  `lodesieutoc.RemoteConfigURL` = `https://<host>/lodesieutoc/config`) + V2 — bước 4.
+  `/lodesieutoc/ws`). get-bid trả `lodeConfigs` (`lodesieutocEndpoint` = `https://<host>/lodesieutoc`). Client: vá #14
+  (`VA-CLIENT.md` — endpoints.json `lodesieutoc.RemoteConfigURL` = `/lodesieutoc/config` tương đối, gia hạn token khi 401, V2).
+  `caddy-selftest.sh` có 11 phép kiểm `/lodesieutoc/` (tổng 133).
 - **Chat:** phòng trong bộ nhớ của từng gamehost (như Sicbo): lúc chuyển màu, người ở hai màu không thấy chat của nhau; khởi động lại
   là phòng trống.
 - **Đặt vé không rõ kết quả** (log Error `the sale of request <uuid> … is still unknown after its budget`): tra
