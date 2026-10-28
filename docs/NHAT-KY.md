@@ -545,7 +545,14 @@ Mục mới nhất ở trên cùng.
   đóng, `LiveMigrationTests` thêm `20261029100000_Poker` vào 4 danh sách, `SteerableGamesTests` thêm Poker, `DependencyRulesTests`
   `Games.Poker` cho host. **Chưa làm (lead làm lúc gộp)**: `CardDealAdmin.NamedHands` gid 6 + test giữ khớp + nhãn `CardDeal.tsx`,
   tên game 6 ở admin `Games.tsx`; dòng `ServiceOf` 2 / 5 lead vừa thêm trên `main` sẽ nằm cạnh dòng 6.
-- **Còn lại**: B6 PostgreSQL thật (`PokerOnPostgresTests`, chạy các test trên đụng PG), B7 soát, B8.
+- **B6 PostgreSQL thật (2026-10-29, `C:\pg-test` cổng 55433)**: `PokerOnPostgresTests` — một `TableActor` của `PokerGame` thật trên
+  `CardTableStore` / PostgreSQL, dưới chính các dòng V110 (công tắc 6 mở như nhà vận hành mở), 24 ván ngẫu nhiên với chồng chip lệch
+  nhau: mỗi `752` nói đúng `m` / `rM` sổ cái đang giữ; bài tự đòi đã thấy so bài VÀ nồi phụ qua sổ cái thật; mọi ván `status 2`,
+  `money_model 2`, `game_id 6`; ghế rời được trả đủ chip; tổng xu bảo toàn; `LedgerProbe` đối soát sạch (6,8 s). Cùng chạy các bài
+  của khung mà V110 đổi: `LiveMigrationTests` (V110 áp sống, đúng thứ tự) + `CardTableSchemaTests` + `GameSwitchTests` 59/59.
+  **Đột biến PG 2/2 ĐỎ**: V110 ghi `card_game (6, 1)` (bài PG đỏ — trigger V050 từ chối chia ván khác mô hình — và bài đếm đỏ) ·
+  `rM` thiếu chip (bài PG đỏ). Khôi phục đúng byte; template DB mỗi lần chạy là mới (GUID) nên không bị nhiễm — chạy lại xanh.
+- **Còn lại**: B7 soát đối kháng 1 vòng (tiền + lá úp), B8 (bàn giao lead, push / deploy khi chủ dự án cho).
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
