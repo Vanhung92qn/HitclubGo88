@@ -60,7 +60,7 @@ Mục mới nhất ở trên cùng.
   trò chạy migration tạo ra chúng. Đó là `game.taixiu_admin_table`, `baucua_admin_table`, `xocdia_admin_table`,
   `live_round_has_real_bettor`, `admin_ask_baucua_jackpot`, `admin_ask_xocdia_jackpot` — đúng sáu "kẻ vi phạm" làm đỏ
   `LedgerBypassTests.No_security_definer_function_is_owned_by_a_superuser`.
-- **Tệp**: `Sql/V140_admin_definer_owners.sql`, migration `20261028200000_AdminDefinerOwners`, test
+- **Tệp**: `Sql/V140_admin_definer_owners.sql`, migration `20261029030000_AdminDefinerOwners`, test
   `Security/AdminDefinerTests.cs`, bốn danh sách `LiveMigrationTests`.
 - **Nghiệp vụ**: hai vai trò NOLOGIN (khuôn V017: tạo nếu chưa có, từ chối to nếu có thành viên theo cả hai chiều, hạ quyền
   tường minh, `NOINHERIT`). `admin_board_reader` giữ bốn hàm đọc: SELECT các bảng ván/cửa/kết quả chờ/hũ của ba game, cột
@@ -78,6 +78,12 @@ Mục mới nhất ở trên cùng.
   **Đột biến** (đỏ đúng lý do, đã khôi phục, `cmp` khớp bản gốc): bỏ quyền đọc của `player_lifetime` ⇒ `permission denied for
   table rollup_day` · bỏ INSERT của `jackpot_asker` ⇒ `permission denied for table jackpot_pop` (cả Bầu Cua và Xóc Đĩa) · bỏ
   đổi chủ `xocdia_admin_table` ⇒ bài chủ hàm đỏ.
+- **Prod** (LIVE trong `main` `14176bf`, phiên bot deploy; lead kiểm 2026-10-28 19:06 UTC qua `psql` của `platform_owner`, mỗi
+  hàm chạy dưới `SET LOCAL ROLE backoffice_app` như trang admin): sáu hàm thuộc `admin_board_reader` / `jackpot_asker`, không
+  superuser. Bảng Tài Xỉu 100 (ván 4327), Bầu Cua 16 và 12, Xóc Đĩa 14/0 và 9/0 đều trả dữ liệu; cổng set-result trả `f`. Hai
+  lệnh hỏi hũ (16; 14 phòng 0) INSERT thật — ra id 15, 16 — trong `BEGIN … ROLLBACK`: sau đó 0 dòng `asked_by = 'lead-check'`
+  (chỉ tốn hai số identity). Lúc kiểm, Tài Xỉu không có người thật cược ⇒ nhánh lãi/lỗ trọn đời chưa chạy trên prod; test
+  `AdminDefinerTests` phủ nhánh đó.
 - **Cạm bẫy / nợ**: game mới mà ván của nó nối vào `report.round_positions` phải GRANT SELECT cho `admin_board_reader` trong
   cùng migration, không thì bảng Tài Xỉu của admin vỡ "permission denied" (bài TX của `AdminDefinerTests` bắt). Hàm definer
   mới của làn nào cũng phải `ALTER FUNCTION … OWNER TO` một vai trò NOLOGIN — chốt superuser bắt. Trong MTP,
@@ -121,6 +127,9 @@ Mục mới nhất ở trên cùng.
   `Lieng` của `Platform.GameHost.Tests` 706/706 trên PG thử. **Đột biến** (mỗi phép đỏ đúng bài, đã khôi phục): `Dealable` về
   `>= _stake` · `Hold` T2 về `_stake` · bỏ cận trên `DealtFromStakes > LeastStakes` · tệp đóng băng thiếu tham số mới ⇒
   `FrozenSeamsTests` đỏ (6/6 xanh sau khôi phục).
+- **Prod**: LIVE trong `main` `14176bf`. Tới 2026-10-28 19:06 UTC chưa có ván Liêng nào sau deploy (ván cuối #1098 lúc 16:22
+  UTC; 10 ván trong 6 giờ trước đó, 57 ghế, ghế nào cũng giữ ≥ mức cược); log gamehost 20 phút đầu: 0 lỗi, không câu từ chối
+  dựng bàn nào. Đường F1 của Liêng trên prod chờ ván Liêng đầu tiên (chủ dự án chơi tay).
 - **Cạm bẫy**: luật K3 chỉ chạy ở bàn **chờ** — bản test đầu có hai ghế khác vẫn được chia nên bàn đang chơi, ghế thiếu chip
   không rời; test dùng bàn hai ghế để bàn quay về chờ. Mục `re` của Mậu Binh vốn gọi "sửa đổi 5" dời thành 6. Bot Liêng
   (`LiengBotPlayer`) mua chip khi dưới một mức cược — đúng cho Liêng; bot Poker sau này phải dùng `LeastDealt`.
