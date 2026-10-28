@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lịch sử chơi: tên Sâm Lốc (gid 2) và Liêng (gid 5) thay vì "Game bài"
+
+- **Việc**: lỗi trên prod do phiên bot báo. Popup "Lịch sử chơi" ghi ván của hai game bài đang LIVE là "Game bài", vì
+  `HistoryWords.ServiceOf` (`Lobby/HistoryRounds.cs`) chưa có gid 2 và 5. Thêm đúng tên client dùng: `sam_name: "Sâm Lốc"`
+  (`binh/…/textclient.ts:311`), `lieng_name: "Liêng"` (`:266`), cạnh `binh_name` (`:271`). Gid 7 (Xì Tố) làn tự thêm.
+- **Kiểm**: `GameHistoryTests.A_card_game_is_named_by_its_clients_name_in_the_history` (1, 2, 4, 5, 8; gid 3 không có tên ⇒
+  "Game bài") + bài ván bài TL: 7/7 trên PG thử.
+- **Cạm bẫy**: lần chạy cả lớp đầu tiên 8/31 đỏ, đều là `Timeout during reading attempt` ở `CREATE DATABASE` của fixture
+  (`PostgresFixture.cs:252`), vì một phiên khác chạy test cùng lúc trên cụm `C:\pg-test` (chờ `CheckpointDone`, 31 DB thử còn
+  sót). Không phải lỗi mã — chạy lại các bài liên quan thì xanh. Nhiều làn dùng chung một cụm PG thử ⇒ chạy song song là chậm
+  và chập chờn.
+
 ## 2026-10-29 — Khung bàn bài: sửa đổi 5 của mối nối 2 — `BuyInRules.DealtFromStakes` (Poker F1), tag `p6-framework-3`
 
 - **Việc**: làn Poker (gid 6) xin, chủ dự án duyệt kế hoạch của lead. Mù lớn Poker = 2b: client tự trừ 2b khỏi chip ghế BB lúc
