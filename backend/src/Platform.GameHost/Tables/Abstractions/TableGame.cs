@@ -83,8 +83,8 @@ internal interface ITableGame
 /// <param name="Listing">What the client's table list (cmd 300) of the game needs the server to send.</param>
 /// <param name="BuyIn">
 /// Null: the game's money is HELD PER ROUND (<see cref="ITableGame.HoldFor"/>). Set: its tables are of the TABLE STACK —
-/// a seat buys chips (cmd 699, served by the frame), is dealt in when it has a stake of them at least, and keeps what it
-/// has across rounds; <see cref="ITableGame.HoldFor"/> is never asked.
+/// a seat buys chips (cmd 699, served by the frame), is dealt in when it has <see cref="BuyInRules.DealtFromStakes"/>
+/// stakes of them at least, and keeps what it has across rounds; <see cref="ITableGame.HoldFor"/> is never asked.
 /// </param>
 internal sealed record TableRules(
     ImmutableArray<int> TableSizes,
@@ -103,7 +103,12 @@ internal sealed record TableRules(
 /// </summary>
 /// <param name="LeastStakes">A sitting with no chips buys this many stakes at least (Liêng: 10 — <c>mMBI</c>). Above 0.</param>
 /// <param name="MostStakes">A sitting holds this many stakes at most after a buy-in (Liêng: 100 — <c>MMBI</c>); above it the WHOLE buy-in is refused.</param>
-internal sealed record BuyInRules(int LeastStakes, int MostStakes);
+/// <param name="DealtFromStakes">
+/// A seat is dealt in with this many stakes of chips at least, and is short below it (K3): Liêng 1; Poker 2 — the big
+/// blind is two stakes, and its page opens the top-up below <c>betRatio() × b</c> (seam 2 revision 5). From 1 to
+/// <paramref name="LeastStakes"/>, so that the least buy-in is always dealt in.
+/// </param>
+internal sealed record BuyInRules(int LeastStakes, int MostStakes, int DealtFromStakes = 1);
 
 /// <summary>Whose word deals a round at a table of the game: one of two ways, each a family of the client's table pages.</summary>
 internal abstract record StartPolicy

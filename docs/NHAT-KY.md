@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Khung bàn bài: sửa đổi 5 của mối nối 2 — `BuyInRules.DealtFromStakes` (Poker F1), tag `p6-framework-3`
+
+- **Việc**: làn Poker (gid 6) xin, chủ dự án duyệt kế hoạch của lead. Mù lớn Poker = 2b: client tự trừ 2b khỏi chip ghế BB lúc
+  nhận `750` và tự mở popup nạp khi chip < `betRatio() × b` với `betRatio() = 2` (`AlonePokerFullScreenGameView.ts:2086-2093`,
+  `:1384`, `:2094`); Liêng, Xì Tố, Phỏm, Mậu Binh đều `betRatio() = 1`. Khung cũ chia cho ghế chip ≥ b ⇒ ghế chip trong
+  [b, 2b) được chia và client hiện chip âm ở ghế BB.
+- **Tệp**: `Tables/Abstractions/TableGame.cs` (`BuyInRules(LeastStakes, MostStakes, DealtFromStakes = 1)`),
+  `FrozenSeams/TableGame.frozen.txt` (REVISION 5), `TableEntry.LeastDealt`, `TableActor.Stack.cs` (`Dealable`),
+  `TableActor.Round.cs` (`Hold` của T2), `TableActor.cs` (kiểm lúc dựng bàn), `THIET-KE-VI-BAN.md` §8.
+- **Nghiệp vụ**: một con số `b × DealtFromStakes` cho bốn chỗ — chọn ghế để chia, đếm sẵn sàng (đếm ngược), luật ghế thiếu chip
+  K3, `Hold` của T2 (kho so chip dưới khoá với nó). Dựng bàn bị từ chối khi `DealtFromStakes` ngoài 1…`LeastStakes`. Liêng giữ
+  1 ⇒ không đổi hành vi, kể cả ý định (SHA-256) của T2.
+- **Vì sao an toàn cho tiền**: ở mô hình 2, `Hold` của T2 chỉ là ngưỡng kiểm — tiền giữ của ván là chip lớn nhất các ghế, mỗi
+  ghế giữ chip của chính nó; ràng buộc V050 `chip giữ ≥ mức cược` vẫn đúng khi ngưỡng tăng. Không migration.
+- **Kiểm**: `TableStackTests` 15/15 (2 bài mới: bàn hệ số 2 — T2 hỏi 2b, ghế 150 dưới khoá bị từ chối "short of chips",
+  không ai được chia, ghế đó rời sau `ShortSeatKept` với câu Q-D; hệ số 0 và 11 không dựng được bàn); vùng `Tables` + `Rooms` +
+  `Lieng` của `Platform.GameHost.Tests` 706/706 trên PG thử. **Đột biến** (mỗi phép đỏ đúng bài, đã khôi phục): `Dealable` về
+  `>= _stake` · `Hold` T2 về `_stake` · bỏ cận trên `DealtFromStakes > LeastStakes` · tệp đóng băng thiếu tham số mới ⇒
+  `FrozenSeamsTests` đỏ (6/6 xanh sau khôi phục).
+- **Cạm bẫy**: luật K3 chỉ chạy ở bàn **chờ** — bản test đầu có hai ghế khác vẫn được chia nên bàn đang chơi, ghế thiếu chip
+  không rời; test dùng bàn hai ghế để bàn quay về chờ. Mục `re` của Mậu Binh vốn gọi "sửa đổi 5" dời thành 6. Bot Liêng
+  (`LiengBotPlayer`) mua chip khi dưới một mức cược — đúng cho Liêng; bot Poker sau này phải dùng `LeastDealt`.
+
 ## 2026-10-28 — Deploy `main` `22e7042` lên prod: Rồng Hổ (gid 507, công tắc đóng) + bot Phỏm
 
 - **Việc**: chủ dự án duyệt "Chấp nhận deploy hết những gì đã xong". Đã xong = `main` — mọi làn đã gộp (Poker, Xì Tố, Lô Đề,

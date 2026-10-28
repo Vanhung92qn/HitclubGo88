@@ -152,9 +152,11 @@ internal sealed partial class TableActor : IClockTarget
             throw new ArgumentException($"Game {identity.Game.GameId} names no way to start a round, or a countdown with no frame or no time.", nameof(identity));
         }
 
-        if (rules.BuyIn is { } buyIn && (buyIn.LeastStakes <= 0 || buyIn.MostStakes < buyIn.LeastStakes || (Int128)buyIn.MostStakes * identity.Stake > MostHold))
+        if (rules.BuyIn is { } buyIn
+            && (buyIn.LeastStakes <= 0 || buyIn.MostStakes < buyIn.LeastStakes || (Int128)buyIn.MostStakes * identity.Stake > MostHold
+                || buyIn.DealtFromStakes < 1 || buyIn.DealtFromStakes > buyIn.LeastStakes))
         {
-            throw new ArgumentException($"Game {identity.Game.GameId} buys chips from {buyIn.LeastStakes} to {buyIn.MostStakes} stakes: a sitting buys one at least, and holds what a frame carries.", nameof(identity));
+            throw new ArgumentException($"Game {identity.Game.GameId} buys chips from {buyIn.LeastStakes} to {buyIn.MostStakes} stakes and deals from {buyIn.DealtFromStakes}: a sitting buys one at least, holds what a frame carries, and its least buy-in is dealt in.", nameof(identity));
         }
 
         TableId = identity.TableId;
@@ -630,7 +632,7 @@ internal sealed partial class TableActor : IClockTarget
         /// <summary>At a table of the table stack: the number of the sitting's next buy-in — every known answer spends one.</summary>
         public int BuyIns { get; set; }
 
-        /// <summary>Since when a waiting table has found the seat SHORT — fewer chips than a stake (<see cref="TablePolicy.ShortSeatKept"/>).</summary>
+        /// <summary>Since when a waiting table has found the seat SHORT — fewer chips than the least dealt (<see cref="TablePolicy.ShortSeatKept"/>).</summary>
         public long? ShortSince { get; set; }
     }
 }
