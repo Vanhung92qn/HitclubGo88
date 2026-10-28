@@ -1,7 +1,7 @@
 # Hợp đồng dây — Xì Tố (gid 7)
 
 Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa client Xì Tố (họ màn bàn `BaseBettingGame`, cùng Liêng) và
-server, đọc từ mã client. **Chưa có server** — bản này là đầu vào của `THIET-KE-XI-TO.md` (đề xuất, **chờ chủ dự án duyệt**).
+server, đọc từ mã client. **Chưa có server** — bản này là đầu vào của `THIET-KE-XI-TO.md` (chủ dự án **duyệt 2026-10-28**).
 Phần dùng chung với Liêng (sảnh, đặt phòng, ví bàn `699`, `204/5/698`, `[3]`/`[4]`, chat) **không chép lại** — trỏ về
 `HOP-DONG-LIENG.md`; tệp này chỉ viết chỗ Xì Tố khác.
 
@@ -151,7 +151,9 @@ có `ps` ⇒ `newTurnRound(tP, ps)`, không ⇒ `nextTurn(tP)`; rồi `updatePot
 
 - Đồng hồ lượt **20 s** cứng ở client (BBG:889). "Theo tất" / "Xem–Úp" tự gửi `809`/`811`/`810` ngay khi tới lượt (BBG:891-896).
 - `pS 2` mà `cb` không đổi ⇒ client hiện "Xem" (BBG:646).
-- Ảnh luật nói "Số tiền tố thêm giới hạn từ 1-20 lần tiền cược của bàn" — **client không có trần 20×** (RP:154-160) ⇒ câu hỏi X9.
+- Ảnh luật: "Số tiền tố thêm giới hạn từ 1-20 lần tiền cược của bàn"; "Tố tất cả (All IN)" là quyền riêng. **Client không có
+  trần 20×** (RP:82-101, 154-160). Chốt (`THIET-KE-XI-TO.md` X9): server nhận `b` trong `[b bàn … 20 × b bàn]` (không vượt trần)
+  **hoặc đúng bằng trần** (tố tất); client được vá cho gid 7 để thanh trượt chỉ có các nấc đó (`docs/VA-CLIENT.md`).
 
 ### 4.5 `804` — kết ván (XMM:176-184 → BBG:1065-1193, XFS:98-160, 168-226)
 
@@ -206,7 +208,7 @@ Mọi số nguyên ≤ 2^53 − 1. Client không tính tiền — trừ tiền s
 | Pha kết quả `tfeg` | đề xuất **7.000 ms** như Liêng [ĐO: hoạt cảnh nồi `t + 2 + 0,07n + 2,5` s, XFS:187-197] | server báo |
 | Đếm ngược `800.T` · popup đặt phòng `315.tfb` | đề xuất **15.000 ms** · **15.000 ms** như Liêng | server |
 
-## 8. Lời từ chối lệnh trong ván — [ĐỊNH NGHĨA, chờ duyệt câu chữ]
+## 8. Lời từ chối lệnh trong ván — [ĐỊNH NGHĨA, chủ dự án duyệt 2026-10-28]
 
 `[5,{cmd:1, mgs}]`, chỉ người gửi (`XiToWords`). Nút client chỉ cho bấm điều luật nhận (§4.4) ⇒ các câu chỉ tới trang gửi muộn
 (sau khi máy đã đánh hộ) hoặc không phải client. Giữ nguyên văn phong các câu Liêng chủ dự án đã duyệt:

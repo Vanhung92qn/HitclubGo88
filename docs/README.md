@@ -46,7 +46,7 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `THIET-KE-BAU-CUA / -SICBO / -XOC-DIA.md` | Thiết kế 3 game nhà cái đang chạy |
 | `HOP-DONG-MAU-BINH.md` · `THIET-KE-MAU-BINH.md` | Mậu Binh (gid 4): hợp đồng dây + thiết kế (luật đã chốt, yêu cầu gói khung `p6-framework`) — đã gộp `main` 2026-10-28, chưa LIVE |
 | `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L7) + thiết kế (luật đã chốt, cắm khung trên tag `p6-framework-2`, migration V060 — game đóng sẵn); đã gộp `main` 2026-10-28; còn probe với server thật |
-| `HOP-DONG-XI-TO.md` · `THIET-KE-XI-TO.md` | **Xì Tố (gid 7)**, làn `game/xito`: hợp đồng dây đọc từ client (32 lá, 5 lá/người, lật bài tẩy `805/802`, 4 vòng cược `803`, `804`) + thiết kế (luật X1–X17, cắm khung ví bàn như Liêng, kế hoạch 7 bước). **Đề xuất, chờ chủ dự án duyệt** (2026-10-28) |
+| `HOP-DONG-XI-TO.md` · `THIET-KE-XI-TO.md` | **Xì Tố (gid 7)**, làn `game/xito`: hợp đồng dây đọc từ client (32 lá, 5 lá/người, lật bài tẩy `805/802`, 4 vòng cược `803`, `804`) + thiết kế (luật X1–X17, cắm khung ví bàn như Liêng, kế hoạch 7 bước). **Đã duyệt 2026-10-28** (bám ảnh luật client, còn lại luật dân gian); đang làm |
 | `THIET-KE-BOT-CHUNG.md` | **Nguồn sự thật về bot** (v3: bot ví chỉ game bài; Tài Xỉu/ghế toàn ảo) |
 | `THIET-KE-BOT-GAME-BAI.md` | **Bot game bài** — bot ví ngồi bàn qua mối nối 3 như socket, não "cao thủ" (lấy mẫu thế giới + sàn đấu đo), trang admin "Bot game bài", chọn "ai được bài đẹp". **Đề xuất, chờ chủ dự án duyệt §10** (2026-10-28) |
 | `THIET-KE-HU.md` | Khung hũ chung (Mô hình A — hũ ảo, admin set nổ) |

@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Xì Tố (gid 7): hợp đồng dây + thiết kế, chủ dự án duyệt (làn `game/xito`)
+
+- **Việc**: đọc client Xì Tố (`AloneXito*` trên `BaseBettingGame`) và ảnh luật `lc_xito.png` ⇒ `HOP-DONG-XI-TO.md` (dây, dẫn
+  `tệp:dòng`) + `THIET-KE-XI-TO.md` (luật X1–X17, cắm khung ví bàn như Liêng, kế hoạch 7 bước). Chưa có mã.
+- **Chốt** (chủ dự án): "bám theo ảnh luật của client, còn lại chốt theo luật dân gian", duyệt các đề xuất. Khác đề xuất ban đầu
+  đúng một chỗ: **trần tố thêm 20 × mức cược** của ảnh luật được áp (tố tất không chịu trần) ⇒ thêm việc vá thanh trượt client
+  cho gid 7 (`THIET-KE-XI-TO.md` X9, bước 3b).
+- 🔴 **Cạm bẫy đã thấy khi đọc client**: `803.ps[].cs` phải là **mọi lá ngửa tính tới giờ** — gửi riêng lá mới thì client không vẽ
+  và không bao giờ trao lượt (XFS:461-497, 479-486); `802.cs` phải là **số** — thiếu thì client lật A♠ (XMM:156, 161);
+  `_ke-thua/CardGame-rules` **không có** luật Xì Tố (chỉ ảnh luật + client là nguồn); ảnh luật có lớp nhiễu alpha 1 — lọc
+  `alpha ≥ 100` là đọc được.
+- **HANDOFF: cần lead** (prompt chủ dự án chuyển): (1) xác nhận dải migration **V100–V109**, mốc `20261029000000`+; (2) tuỳ chọn
+  mối nối 2 sửa đổi 5 — `Snapshot` có góc nhìn công khai của ván (người xem vào giữa ván, cùng chỗ Liêng); (3) số dùng chung lúc
+  gộp: công tắc 11 → 12, `card_game` thêm `7:2`; (4) `HistoryRounds.ServiceOf` thiếu 5 và 7; (5) `CardBotSettingsTests`
+  `[1, 2, 4, 5, 8]` — bot Xì Tố chưa có.
+
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
 - **Việc** (chủ dự án duyệt `THIET-KE-CAN-THIEP-GAME-BAI.md` §11 "theo đề xuất"): hai cần gạt cho 5 game bài trên khung bàn

@@ -1,7 +1,8 @@
 # Thiết kế — Xì Tố (gid 7)
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐỀ XUẤT, chờ chủ dự án duyệt §3 và §7**: luật Xì Tố cho server, cách cắm vào khung
-bàn bài (mô hình tiền **ví bàn**, như Liêng) và kế hoạch từng bước của làn `game/xito`. Hợp đồng dây: `HOP-DONG-XI-TO.md`. Khung:
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-28** (chủ dự án: "bám theo ảnh luật của client, còn lại chốt theo
+luật dân gian", duyệt các đề xuất — §8): luật Xì Tố cho server, cách cắm vào khung bàn bài (mô hình tiền **ví bàn**, như Liêng) và
+kế hoạch từng bước của làn `game/xito`. Hợp đồng dây: `HOP-DONG-XI-TO.md`. Khung:
 `THIET-KE-P6.md`, `THIET-KE-VI-BAN.md`; mẫu gần nhất: `THIET-KE-LIENG.md`.
 
 **Mục lục.** 1 Phạm vi · 2 Sự thật nền · 3 Luật — đề xuất, chờ chốt · 4 Cắm vào khung · 5 Đường tiền · 6 Việc cho lead (HANDOFF)
@@ -28,23 +29,26 @@ bàn bài (mô hình tiền **ví bàn**, như Liêng) và kế hoạch từng b
 - Mọi thứ không chạm luật đã có ở khung (tag `p6-framework-2`, đã ở `main`): ví bàn T1–T4, `699`, `204/5/800/698`, sảnh
   `300/315/316/307`, giữ ghế, nối lại, đồng hồ, kể chuyện ba loại lời, cần gạt chia bài.
 
-## 3. Luật — đề xuất, chờ chốt
+## 3. Luật — đã chốt
 
-Cột "Nguồn": IMG = ảnh luật, mã client theo `HOP-DONG-XI-TO.md`. **Đề xuất** = điều làn này sẽ code nếu chủ dự án nói "theo đề xuất".
+Cột "Nguồn": IMG = ảnh luật, mã client theo `HOP-DONG-XI-TO.md`. Thứ bậc nguồn (chủ dự án 2026-10-28): **ảnh luật client** trước;
+chỗ ảnh không nói ⇒ **luật dân gian**; chỗ dân gian không có (chỉ có ở bản chơi trên mạng: hết giờ, máy đánh hộ, phế) ⇒ đề xuất của
+làn, đã duyệt. "Luật dân gian" ở đây là hiểu biết của làn về cách chơi Xì Tố phổ biến — **không tra được web** lúc chốt (công cụ tìm
+kiếm lỗi), chỗ nào dựa vào nó thì ghi rõ ở cột Nguồn.
 
 | # | Chủ đề | Đề xuất | Nguồn / lý do |
 |---|---|---|---|
 | X1 | Bộ bài, ghế | **32 lá 7…A**; bàn **5 ghế**; 2–5 người một ván; mỗi người 5 lá | IMG; client chỉ có bàn 5 (ACT:97) |
 | X2 | Thứ tự chất | **♠ > ♥ > ♦ > ♣** (khác Liêng ♦ > ♥ > ♣ > ♠) | IMG "Về phần chất sẽ từ ♠ > ♥ > ♦ > ♣"; chỉ dùng khi số bằng nhau |
 | X3 | Thứ hạng bộ | **Thùng phá sảnh > Tứ quý > Cù lũ > Thùng > Sảnh > Xám > Thú > Đôi > Mậu thầu**; "TPS Thượng" (Sảnh Rồng 10-J-Q-K-A đồng chất) chỉ là **nhãn** `rh 9` của TPS cao nhất | IMG + `rankToText` (XFS:162-166) cùng thứ tự — giữ Cù lũ > Thùng dù bộ 32 lá Thùng hiếm hơn |
-| X4 | Sảnh có A thấp (A-7-8-9-10)? | **Không**: sảnh thấp nhất 7-8-9-10-J, cao nhất 10-J-Q-K-A | IMG không nói; `getMark` client chỉ biết A thấp kiểu A-2-3-4-5 (ACL:101-111) ⇒ với bộ 7…A client không bao giờ gọi A-7-8-9-10 là sảnh |
+| X4 | Sảnh có A thấp (A-7-8-9-10)? | **Không**: sảnh thấp nhất 7-8-9-10-J, cao nhất 10-J-Q-K-A | IMG không nói (chỉ "A cao nhất, 7 thấp nhất"); dân gian: A chỉ đứng đầu sảnh; `getMark` client cũng không bao giờ gọi A-7-8-9-10 là sảnh (A thấp chỉ kiểu A-2-3-4-5, ACL:101-111) |
 | X5 | So hai tay cùng bộ | so **số** theo thứ tự quan trọng (nhóm lớn trước: tứ/xám/đôi cao, rồi đôi thấp, rồi lá lẻ từ cao xuống; sảnh/thùng/mậu thầu: từ lá cao xuống); số **bằng hết** ⇒ so **chất của lá quan trọng nhất** (lá cao nhất của nhóm chính). **Không bao giờ hoà** (hai người không thể giữ cùng một lá) | IMG: "Chỉ sử dụng phần chất để so sánh khi mà phần số … giống nhau"; cách chọn "lá quan trọng nhất" là đề xuất |
-| X6 | Lật bài tẩy | sau chia 2 lá, mỗi ghế chọn **1 lá lật** trong 10 s (`805`); server lật **đồng loạt** bằng **một** `802` khi mọi ghế đã chọn hoặc hết giờ; **hết giờ ⇒ máy lật lá THẤP hơn** (giữ lá cao làm tẩy) | client (XFS:399-410, 670-736); cách máy chọn là đề xuất (khác: ngẫu nhiên) |
-| X7 | Ai tố trước mỗi vòng | ghế có **bài ngửa mạnh nhất** trong các ghế còn cược được (vòng 1: một lá — số rồi chất; vòng 2–4: tứ/xám/thú/đôi trên bài ngửa, rồi lá cao, rồi chất); sau đó theo thứ tự ghế | luật Xì Tố quen thuộc; client không quyết, chỉ vẽ `tP` |
+| X6 | Lật bài tẩy | sau chia 2 lá, mỗi ghế chọn **1 lá lật** trong 10 s (`805`); server lật **đồng loạt** bằng **một** `802` khi mọi ghế đã chọn hoặc hết giờ; **hết giờ ⇒ máy lật lá THẤP hơn** (giữ lá cao làm tẩy) | client (XFS:399-410, 670-736); dân gian: mỗi người tự chọn lá ngửa, lật cùng lúc; hết giờ là chuyện bản trên mạng ⇒ đề xuất đã duyệt |
+| X7 | Ai tố trước mỗi vòng | ghế có **bài ngửa mạnh nhất** trong các ghế còn cược được (vòng 1: một lá — số rồi chất; vòng 2–4: tứ/xám/thú/đôi trên bài ngửa, rồi lá cao, rồi chất); sau đó theo thứ tự ghế | dân gian ("bài ngửa lớn nhất nói trước"); client không quyết, chỉ vẽ `tP` |
 | X8 | Tiền sàn | mỗi ghế được chia đặt **đúng mức cược**; tiền sàn **là cược vòng 1** (vòng 1 mở với mức = `b`, XEM được) | client (XFS:61-66, BBG:1017) |
-| X9 | Tố | mỗi vòng tố lại **không giới hạn số lần**; tố ít nhất = mức cược bàn (hoặc toàn bộ phần còn trả lời được khi nhỏ hơn); nhiều nhất = **trần popup client** min(chip mình sau khi theo, chip-sau-khi-theo lớn nhất của ghế khác chưa úp). **Không** đặt trần "20 × mức cược" của ảnh luật | client không có trần 20× (RP:154-160): server chặn thêm thì thanh trượt vẫn cho chọn rồi bị từ chối |
-| X10 | Tất tay | ở **mọi** vòng; theo/tố hết chip ⇒ `pS 5`, không hành động nữa, vẫn tranh phần mình đã đặt | client không chặn theo vòng |
-| X11 | Không còn ai cược được mà còn lá chưa chia (mọi ghế, hoặc mọi ghế trừ một, đã tất tay) | **chia nốt và so bài ngay**: `804` mang đủ 5 lá các ghế so bài (client dựng lại hàng bài từ `cs`, XFS:98-160) | đơn giản, ít khung; khác: phát từng lá bằng `803` (đẹp hơn, chậm hơn, nhiều khung hơn) |
+| X9 | Tố | mỗi vòng tố lại **không giới hạn số lần**. Phần **tố thêm** (`808.b`, trên mức theo) hợp lệ khi: **từ 1 × tới 20 × mức cược bàn**, không vượt **trần** = min(chip mình sau khi theo, chip-sau-khi-theo lớn nhất của ghế khác chưa úp) — **hoặc đúng bằng trần** (**tố tất**, không chịu giới hạn 20 ×). Trần < mức cược ⇒ chỉ tố được đúng trần. Ngoài khoảng ⇒ "Mức tố không hợp lệ." | IMG "Số tiền tố thêm giới hạn từ 1-20 lần tiền cược của bàn" + "Tố tất cả (All IN)" là quyền riêng; trần = popup client (RP:154-160). Client **không** có giới hạn 20 × ⇒ **vá thanh trượt cho gid 7** (§7 bước 3b) |
+| X10 | Tất tay | ở **mọi** vòng; theo/tố hết chip ⇒ `pS 5`, không hành động nữa, vẫn tranh phần mình đã đặt | IMG không giới hạn vòng; client không chặn theo vòng |
+| X11 | Không còn ai cược được mà còn lá chưa chia (mọi ghế, hoặc mọi ghế trừ một, đã tất tay) | **chia nốt và so bài ngay**: `804` mang đủ 5 lá các ghế so bài (client dựng lại hàng bài từ `cs`, XFS:98-160) | dân gian: chia nốt rồi lật; hiện một lần bằng `804` cho ít khung (đề xuất đã duyệt) |
 | X12 | Úp hết còn một | ghế đó lấy mọi nồi nó tranh, **không lật** | như Liêng |
 | X13 | Nồi phụ, phế | như Liêng: cắt cược ở mỗi mức một ghế còn lại dừng; nồi về tay mạnh nhất trong người tranh; tiền ghế úp ở lại nồi; **phế 2 % (200 phần vạn) từng nồi trên phần người thắng lấy từ người khác**, làm tròn xuống, dư ở lại người thắng; nồi chỉ một người tranh về lại người đó, không phế | `THIET-KE-LIENG.md` §3 M3 |
 | X14 | Thông số bàn | như Liêng: **15 mức** (100 … 10 tr); mua chip `mMBI` **10 ×**, `MMBI` **100 ×** mức cược; `tfeg` 7 s; `800.T` 15 s; `315.tfb` 15 s; chip < tiền sàn ⇒ giữ chỗ 30 s rồi mời ra (khung) | `THIET-KE-VI-BAN.md` C5, Q-D |
@@ -66,6 +70,7 @@ Chỉ **thêm** tệp của game; mỗi tệp dùng chung chỉ thêm dòng Xì 
 | `Sql/V100_xito.sql` + migration EF | `game_switch(7)` **đóng**, `card_game(7, money_model 2)` — y khuôn `V060_lieng.sql`; dải đề xuất **V100–V109**, mốc `20261029000000` trở lên (lead xác nhận) |
 | `Dockerfile`, `Platform.slnx`, `LiveMigrationTests` | dòng `COPY`/dự án/đăng ký V100 (bài học: hai làn quên `COPY` — chạy `tools/test_service_tags.py`) |
 | Admin `Games.tsx`, `CardDeal.tsx` | tên game 7, hai bài đích danh |
+| Client (repo riêng `Client/`): `poker/_restored_scripts/r000/AlonePokerRaisePopup.ts` | X9: khi màn bàn là Xì Tố (`gameID == 7`), thanh trượt tố chỉ có các nấc `b … 20b` và **nấc cuối = trần** (tố tất); Liêng, Poker không đổi. Ghi `docs/VA-CLIENT.md`, build lại bằng quy trình phát hành client |
 
 **Đồng hồ** (`XiToClock`; [ĐO] ở cockpit rồi chỉnh): chọn lá lật = đồng hồ **cả bàn** 1,5 s hoạt cảnh + 10 s + 1 s = **12,5 s** ⇒
 hết thì máy lật hộ mọi ghế chưa chọn trong **một** bước (`MachineMoveFor` + `MachineMovesAlsoFor`, sửa đổi 4 của mối nối); lượt =
@@ -119,6 +124,9 @@ Agent chạy test **vùng của mình**, không chạy trọn bộ.
 3. **Khung dây `Platform.Protocol/XiTo`** → verify: `XiToFramesTests` khung vàng **hai bộ mã** (MessagePack, JSON) viết tay từng chữ
    cho `801`, `802` (có/không `tP`), `803` (trong vòng / hết vòng), `804`, `202` (chờ / xem / nối lại lúc chọn lá / nối lại giữa
    vòng). Đột biến (3): `fc` → `FC` · `802.cs` thành mảng · `803.ps.cs` chỉ lá mới.
+3b. **Vá thanh trượt tố của client cho gid 7** (X9, §4) ở nguồn `Client/`, ghi `docs/VA-CLIENT.md` → verify: build lại bằng quy trình
+   tái lập được; cockpit đọc các nấc của thanh trượt ở bàn Xì Tố (≤ 20b rồi trần) và ở bàn Liêng (không đổi). Phát hành client
+   cùng lần deploy của bước 7.
 4. **Lớp cắm + migration + dòng dùng chung** (§4) → verify: `XiToGameTests` (khung vàng qua lớp cắm); `XiToTableRunTests` quét
    ~100 bàn qua `TableActor` thật — **bộ soi bất-can-thiệp**: đổi tẩy của ghế khác / lá chưa tới vòng của bất kỳ ai ⇒ mọi khung tới
    X giống từng byte cho tới lúc lá đó công khai; `XiToPlugInTests` (kiến trúc: tệp ván không đọc tay bài, khung ghế chỉ từ
@@ -135,15 +143,17 @@ Agent chạy test **vùng của mình**, không chạy trọn bộ.
    (`HOP-DONG-XI-TO.md` §10), đo các mốc [ĐO] và chỉnh `XiToClock` nếu cần; `e2e/cockpit/verify.sh 7` sổ cái 0 lệch; log 0 Error.
    Chủ dự án thử tay rồi quyết mở hẳn.
 
-## 8. Câu hỏi cho chủ dự án
+## 8. Đã chốt (chủ dự án 2026-10-28)
 
-Trả lời "theo đề xuất" là chốt cả §3. Những câu có lựa chọn thật:
+Câu trả lời: "Cứ bám theo ảnh luật của client, còn lại chốt theo luật dân gian. Và duyệt theo các yêu cầu đề xuất của bạn."
 
-1. **X2** thứ tự chất ♠ > ♥ > ♦ > ♣ theo ảnh luật (khác Liêng)?
-2. **X4** A-7-8-9-10 **không** là sảnh?
-3. **X6** hết 10 s chưa chọn ⇒ máy lật lá **thấp** (giữ lá cao làm tẩy)? Hay ngẫu nhiên?
-4. **X9** **không** áp trần "tố thêm tối đa 20 × mức cược" của ảnh luật (client không có trần đó)?
-5. **X11** mọi người tất tay ⇒ so bài ngay bằng `804` (không phát từng lá)?
-6. **X13/X14** phế 2 %/nồi, mua chip 10×/100×, 15 mức — như Liêng?
-7. **X16** 7 câu từ chối (`HOP-DONG-XI-TO.md` §8)?
-8. Dải migration **V100–V109** (lead xác nhận).
+| # | Câu hỏi | Chốt |
+|---|---|---|
+| 1 | X2 thứ tự chất | ♠ > ♥ > ♦ > ♣ (ảnh luật) |
+| 2 | X4 A-7-8-9-10 | không là sảnh (ảnh không nói ⇒ dân gian) |
+| 3 | X6 hết giờ chọn lá | máy lật lá thấp hơn (đề xuất) |
+| 4 | X9 trần 20 × | **ÁP** — ảnh luật thắng đề xuất ban đầu "không trần"; tố tất (đúng bằng trần) không chịu giới hạn; vá thanh trượt client cho gid 7 |
+| 5 | X11 mọi người tất tay | so bài ngay bằng `804` (đề xuất) |
+| 6 | X13/X14 | như Liêng (đề xuất) |
+| 7 | X16 câu từ chối | 7 câu `HOP-DONG-XI-TO.md` §8 (đề xuất) |
+| 8 | Dải migration V100–V109 | chờ lead xác nhận (prompt chủ dự án chuyển, `NHAT-KY.md` 2026-10-28) |
