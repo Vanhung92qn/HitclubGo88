@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Rồng Hổ (gid 507): hợp đồng dây + thiết kế, chủ dự án duyệt (làn `game/rongho`, `C:\game-rongho`)
+
+- **Việc:** đọc client `rongho` (NetworkHandler, ViewController, RHAnim, soi cầu, ô cược, ảnh luật) + 3 lượt trinh sát (khung phụ,
+  bản livestream 320, cách nối server). Viết `docs/HOP-DONG-RONG-HO.md` + `docs/THIET-KE-RONG-HO.md`. Chủ dự án duyệt plan và chốt Q1–Q4
+  (THIET-KE §12): luật trả theo ảnh `Ig_hd.png` (Rồng/Hổ 1:2, Hòa 1:10, cửa màu 1:4, Hòa hoàn sáu cửa khác), mức cược như Bầu Cua, bàn ảo
+  đủ như Lộc Thú, set kết quả + auto-lose + hũ cùng đợt sau lõi.
+- **Sự thật quyết định thiết kế:** gid thật là **507** (icon + `GameID`), danh mục sảnh ghi 15 chỉ để bật icon; client nói đúng giao
+  thức cổng Dual trên socket riêng `rongho.wsURL` và **không lọc gid** ⇒ cắm `/ws/dual` như `IDualGame`, vá client một chỗ (khoá Tier-2
+  không có khoá backend). Bản livestream 320 là họ C5 — ngoài phạm vi.
+- 🔴 **Cạm bẫy ghi trong hợp đồng §7:** 907 `gr` chỉ 1/2/3 (4–7 làm sáng nhầm ô Hòa); 202 nhánh không cược bắt buộc `dice/dra/tig`; `ets`
+  đủ 7; tổng cửa 202 = tổng `b` người liệt kê (gửi 901 `ets` sau 202); soi cầu cộng dồn; 1960 client tự gửi mỗi 202/200/907; không gửi 303.
+- **Đánh đổi:** số ký quỹ/tham chiếu tạm 25/12 vì làn Baccarat (chưa gộp) đã đề xuất 24/11 — ai gộp sau đánh lại. RTP cửa chính = đúng
+  100 % theo luật chủ dự án chọn; biên nhà cái chỉ ở Hòa (62/83).
+
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
 - **Việc** (chủ dự án duyệt `THIET-KE-CAN-THIEP-GAME-BAI.md` §11 "theo đề xuất"): hai cần gạt cho 5 game bài trên khung bàn

@@ -427,5 +427,8 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | bias chia bài theo nhãn / set bài một ván (mạnh nhất, yếu nhất, đích danh) | `DealLever.Bias` (`card_deal_bias`) / `SetHand` (`SetHandKind.Strongest`·`Weakest`·`Named`, `card_deal_override`) | | hạng nhãn (TEST 3 · BOT 2 · VIP 1 · còn lại 0) / ván đã bị can thiệp (nhật ký) | `Rank` (`DealLevers.RankOf`) / `DealSteered` (`card_deal_rigging`) |
 | cài đặt bot game bài (một dòng mỗi game) / sức chơi của bot (mới tập · mốc · cao thủ) | `CardBotSettings` (`game.card_bot_settings`) / `Skill` (1 · 2 · 3) | | trần lỗ ngày của một bot (ngưỡng kích hoạt gỡ) / chế độ gỡ lỗ (tắt · nhẹ = bias · mạnh = set bài) / ngưỡng ra gỡ | `LossCap` / `RecoveryMode` (0 · 1 · 2) / `RecoveryExit` |
 | vốn khởi đầu của một bot game bài (rải đều theo log, tròn nghìn) | `BotGrants.Spread` (`create-bots <total> <least> <most>`) | | | |
+| Rồng Hổ (gid 507; họ game, một bản) / lá Rồng / lá Hổ / một ván chia (hai lá) | `RongHo` (`Games.RongHo`) / `DragonCard` / `TigerCard` / `Coup` | | cửa Rồng / Hổ / Hòa / Rồng Đen / Hổ Đen / Rồng Đỏ / Hổ Đỏ (eid 1..7) | `Gate.Dragon` / `Tiger` / `Tie` / `DragonBlack` / `TigerBlack` / `DragonRed` / `TigerRed` |
+| bên thắng (Rồng / Hổ / Hòa) / mã kết quả trên dây (`gr` 1/2/3) | `Winner` (`Winner.Dragon` / `Tiger` / `Tie`) / `ResultCode` | | hoàn vốn khi Hòa (sáu cửa không phải Hòa) / 8 bộ bài (416 lá, xáo mới mỗi ván) | `TieRefund` / `Shoe` |
+| viên ngọc máy xèng Rồng Hổ (5 cuộn, mã 1..5: đen, đỏ, tím, vàng, xanh) | `SlotGems` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
