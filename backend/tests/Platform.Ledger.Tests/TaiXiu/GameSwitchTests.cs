@@ -274,11 +274,11 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         using var output = new StringWriter();
         using var errors = new StringWriter();
 
-        var exit = await GameCommands.SwitchAsync(new GameSwitchStore(db.App), ["7", "close", "--by", "hung"], output, errors, Ct);
+        var exit = await GameCommands.SwitchAsync(new GameSwitchStore(db.App), ["3", "close", "--by", "hung"], output, errors, Ct);
 
         Assert.Equal(GameCommands.UnknownGame, exit);
         Assert.Empty(Lines(output));
-        Assert.Contains("game 7 has no switch", Assert.Single(Lines(errors)), StringComparison.Ordinal);
+        Assert.Contains("game 3 has no switch", Assert.Single(Lines(errors)), StringComparison.Ordinal);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch WHERE open"));
     }
 
@@ -767,11 +767,11 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         using var output = new StringWriter();
         using var errors = new StringWriter();
 
-        var exit = await GameCommands.StatusAsync(new GameSwitchStore(db.App), ["7"], output, errors, Ct);
+        var exit = await GameCommands.StatusAsync(new GameSwitchStore(db.App), ["3"], output, errors, Ct);
 
         Assert.Equal(GameCommands.UnknownGame, exit);
         Assert.Empty(Lines(output));
-        Assert.Contains("game 7 has no switch", Assert.Single(Lines(errors)), StringComparison.Ordinal);
+        Assert.Contains("game 3 has no switch", Assert.Single(Lines(errors)), StringComparison.Ordinal);
     }
 
     private static List<string> Lines(StringWriter writer) =>
