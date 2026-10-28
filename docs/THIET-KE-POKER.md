@@ -114,6 +114,17 @@ bao giờ chạy trước thanh 20 s của client.
 | F4 | Phần dùng chung lúc gộp | số công tắc + `card_game` "…,6:2" của test đếm; tên game 6 ở admin `Games.tsx` và lịch sử chơi; trang "Can thiệp game bài" nhận gid 6 + bài đích danh; `tools/test_service_tags.py` | — |
 | — | Xác nhận | nồi phụ / chia nồi / 4 vòng / chạy bài nằm **trong game**, mối nối không đổi (§2) | — |
 
+**Lead trả lời (2026-10-28, chủ dự án chuyển):** đồng ý cả bốn.
+- **F1** — làm thành **sửa đổi 5 của mối nối 2** (mục `re` của Mậu Binh dời sang sửa đổi 6), chờ chủ dự án duyệt kế hoạch của lead:
+  `BuyInRules.DealtFromStakes` mặc định 1, ngưỡng `b × DealtFromStakes` ở phép xét chia, xét sẵn sàng, giữ chỗ ghế thiếu chip và bước
+  chia T2 (`TableActor.Round.cs:365`); **khung từ chối dựng bàn khi hệ số ngoài 1 … `LeastStakes`** (Poker 2 ≤ 40); không migration,
+  không đổi số tiền nào (T2 chỉ dùng nó làm ngưỡng); tag **`p6-framework-3`**, tua nhanh `main`, rồi làn rebase. Luật Poker vẫn giữ
+  đường mù lớn thiếu → tất tay làm phòng thủ (khung sẽ không bao giờ chia như vậy).
+- **F2** — chấp nhận cho bản đầu; gộp với mục `re` của Mậu Binh ở sửa đổi 6 khi chủ dự án muốn.
+- **F3** — cấp **V110–V119**, mốc từ `20261029100000` (Xì Tố V100–V109; Lô Đề chưa giữ; Baccarat tạm V095); thứ tự áp theo mốc thời gian.
+- **F4** — đúng danh sách, thêm: bài đích danh ở `CardDealAdmin.NamedHands` (có test giữ khớp) + nhãn ở `CardDeal.tsx`; khi Poker có bot,
+  ngưỡng tự nạp của bot là **2b**. Lead soát mã luật Poker lúc gộp.
+
 ## 7. Plan — mỗi bước một tiêu chí kiểm bằng hiện vật + đột biến
 
 Test chạy **vùng của làn** (`Games.Poker.Tests`, lớp Poker trong `Platform.GameHost.Tests`), PostgreSQL thật ở `C:\pg-test` (cổng
