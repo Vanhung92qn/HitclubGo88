@@ -45,6 +45,10 @@ internal sealed class CardBotDirector(
     private Dictionary<int, CardBotSettingsRow> _settings = [];
     private IReadOnlyList<CardBotRow> _reserve = [];
     private HashSet<long> _bots = [];
+
+    // Every bot this director knows — the reserve's and the seats' — as one set never changed once written: what its seats
+    // ask from their own threads (IsSeatedBot).
+    private HashSet<long> _known = [];
     private DateTimeOffset _settingsDue;
     private DateTimeOffset _reserveDue;
     private int _settingsFailures;
@@ -102,6 +106,7 @@ internal sealed class CardBotDirector(
             _seats.Remove(gone.PlayerId);
         }
 
+        Volatile.Write(ref _known, [.. _bots, .. _seats.Keys]);
         _running.RemoveAll(task => task.IsCompleted);
         var looks = tables();
         var byTable = looks.ToDictionary(look => look.TableId);
@@ -196,6 +201,7 @@ internal sealed class CardBotDirector(
             rooms,
             new CardBotTiming(Milliseconds(on.ThinkMinMs), Milliseconds(on.ThinkMaxMs), Milliseconds(on.ArrangeMinMs), Milliseconds(on.ArrangeMaxMs)),
             Random.Shared.Next(on.RoundsMin, on.RoundsMax + 1),
+            IsSeatedBot,
             time,
             logger);
         _seats[bot.PlayerId] = seat;
@@ -247,6 +253,9 @@ internal sealed class CardBotDirector(
         _settings.TryGetValue(gameId, out on) && on.Enabled;
 
     private bool IsBot(long playerId) => _bots.Contains(playerId) || _seats.ContainsKey(playerId);
+
+    // IsBot as the director last wrote it: for its seats, from any thread.
+    private bool IsSeatedBot(long playerId) => Volatile.Read(ref _known).Contains(playerId);
 
     // Somebody who is not a bot sits at the table, or has a place kept there.
     private int PeopleAt(TableLook look) => look.Glance.Seated.Concat(look.Glance.Reserved).Distinct().Count(player => !IsBot(player));
