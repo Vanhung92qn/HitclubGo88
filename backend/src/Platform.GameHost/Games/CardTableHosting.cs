@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.Phom;
@@ -21,6 +22,9 @@ internal static class CardTableHosting
 {
     /// <summary>The category every line of the tables is written under.</summary>
     private const string LogCategory = "Platform.GameHost.Tables";
+
+    /// <summary>The category every line of the card-game bots is written under.</summary>
+    private const string BotLogCategory = "Platform.GameHost.CardBots";
 
     /// <summary>
     /// The key of the store the GATEWAY reads where a player stands through (a LogIn's <c>lr</c> and notices): the
@@ -164,6 +168,23 @@ internal static class CardTableHosting
             var host = provider.GetRequiredService<TableHost>();
             return new RoomServices(new TableHostRooms(host), provider.GetRequiredKeyedService<ISeatRegistry>(StandingKey), host);
         });
+
+        // The card-game bots (docs/THIET-KE-BOT-GAME-BAI.md): the admin's settings and the bots' reserve, read on the
+        // platform's pool off every table's loop; the games whose bots play; and the director that seats them — each bot a
+        // page without a socket, joining through the rooms the sockets use.
+        services.AddSingleton<ICardBotSettings>(provider => new CardBotSettingsStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        services.AddSingleton<ICardBotReserve>(provider => new CardBotReserveStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<ICardBotGame, TienLenBotGame>();
+        services.AddSingleton(provider => new CardBotDirector(
+            provider.GetRequiredService<ICardBotSettings>(),
+            provider.GetRequiredService<ICardBotReserve>(),
+            () => provider.GetRequiredService<TableHost>().Look(),
+            provider.GetRequiredService<RoomServices>().Rooms,
+            provider.GetServices<ITableGame>(),
+            provider.GetServices<ICardBotGame>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger(BotLogCategory)));
+        services.AddHostedService(provider => provider.GetRequiredService<CardBotDirector>());
         return services;
     }
 

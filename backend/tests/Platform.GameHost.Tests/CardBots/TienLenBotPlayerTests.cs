@@ -1,0 +1,152 @@
+using System.Collections.Immutable;
+using System.Text.Json.Nodes;
+using Games.TienLen;
+using Platform.GameHost.CardBots;
+using Platform.GameHost.Games.TienLen;
+using Platform.Protocol.Tables;
+using Platform.Protocol.TienLen;
+
+namespace Platform.GameHost.Tests.CardBots;
+
+/// <summary>
+/// A Tiến Lên bot made of the frames its seat is told (docs/THIET-KE-BOT-GAME-BAI.md §4.2, §5.1): the frames are built by the
+/// server's own frame builders and travel as JSON, as the seat receives them; what the bot wants is what a client would send
+/// — "ready" as a guest, the start as the owner once everybody else is ready, its brain's move on its turn, once.
+/// </summary>
+public sealed class TienLenBotPlayerTests
+{
+    private const long Me = 9;
+    private const long Other = 7;
+    private static readonly DateTimeOffset Now = new(2026, 10, 28, 9, 0, 0, TimeSpan.Zero);
+
+    // 3s 4c 5d 6h 7s 8c 9d 10h Js Qc Kd Ah, and 2s: a straight of twelve and a two.
+    private static readonly int[] Hand = [8, 13, 18, 23, 24, 29, 34, 39, 40, 45, 50, 3, 4];
+
+    [Fact]
+    public void A_guest_says_ready_after_the_snapshot_and_not_again_once_the_table_echoes_it()
+    {
+        var bot = Bot();
+        bot.Read(Wire(TableFrames.Snapshot(Snapshot(TablePhase.Waiting, owner: Other))));
+
+        var ready = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(("ready", TableWire.Ready, CardBotPace.Word), (ready.Key, ready.Command, ready.Pace));
+        bot.Sent(ready, Now);
+        Assert.Null(bot.Want(Now.AddSeconds(1)));
+
+        bot.Read(Wire(TableFrames.Ready(Me)));
+        Assert.Null(bot.Want(Now.AddSeconds(10)));
+    }
+
+    [Fact]
+    public void An_owner_starts_once_every_other_seat_is_ready()
+    {
+        var bot = Bot();
+        bot.Read(Wire(TableFrames.Snapshot(Snapshot(TablePhase.Waiting, owner: Me))));
+        Assert.Null(bot.Want(Now));
+
+        bot.Read(Wire(TableFrames.Ready(Other)));
+        var start = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(("start", TableWire.Ready), (start.Key, start.Command));
+    }
+
+    [Fact]
+    public void On_its_turn_it_plays_its_brains_move_once_and_not_on_anybody_elses_turn()
+    {
+        var bot = Bot();
+        bot.Read(Wire(TableFrames.Snapshot(Snapshot(TablePhase.Waiting, owner: Other))));
+        bot.Read(Wire(TienLenFrames.Deal(new TienLenDeal(Hand, FirstPlayerId: Me, DealtPlayerIds: [Other, Me]))));
+        Assert.True(bot.InRound);
+
+        var move = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        var expected = new BaselineBrain().Decide(
+            new SeatMemory(CardsOf(Hand), HasPlayed: false, [new Opponent(Other, 13, HasPassed: false)], OnTable: null, OnTableBy: null, CardSet.Empty),
+            new CryptoShuffleSource());
+        Assert.Equal(TienLenWire.Play, move.Command);
+        Assert.Equal(Codes(expected.Cards), Codes(move.Body));
+        Assert.Same(move, bot.Want(Now.AddSeconds(1)));
+
+        bot.Sent(move, Now);
+        Assert.Null(bot.Want(Now.AddSeconds(2)));
+        bot.Read(Wire(TienLenFrames.Played(Me, Codes(move.Body), nextPlayerId: Other)));
+        Assert.Null(bot.Want(Now.AddSeconds(3)));
+    }
+
+    [Fact]
+    public void A_trick_everybody_else_passed_on_is_cleared_and_the_bot_leads_anything()
+    {
+        var bot = Bot();
+        bot.Read(Wire(TienLenFrames.Deal(new TienLenDeal(Hand, FirstPlayerId: Other, DealtPlayerIds: [Other, Me]))));
+        bot.Read(Wire(TienLenFrames.Played(Other, [9], nextPlayerId: Me)));
+        var follow = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(TienLenWire.Play, follow.Command);
+        bot.Sent(follow, Now);
+        bot.Read(Wire(TienLenFrames.Played(Me, Codes(follow.Body), nextPlayerId: Other)));
+
+        bot.Read(Wire(TienLenFrames.Passed(Other, nextPlayerId: Me)));
+
+        // Nothing on the table now: a lead, which is never a pass.
+        Assert.Equal(TienLenWire.Play, Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(5))).Command);
+    }
+
+    [Fact]
+    public void A_resume_gives_back_the_hand_and_the_turn()
+    {
+        var bot = Bot();
+        var table = Snapshot(TablePhase.Playing, owner: Other, players: [Other, Me]);
+        bot.Read(Wire(TienLenFrames.ResumeSnapshot(
+            table,
+            new TienLenResume(Me, Hand[..5], [], 10_000, [new TienLenSeatProgress(Other, TienLenSeatStatus.InRound, 10), new TienLenSeatProgress(Me, TienLenSeatStatus.ToAct, 5)]))));
+
+        Assert.True(bot.InRound);
+        var move = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(TienLenWire.Play, move.Command);
+        Assert.All(Codes(move.Body), code => Assert.Contains(code, Hand[..5]));
+    }
+
+    [Fact]
+    public void The_end_of_a_round_counts_it_and_the_next_ready_waits_out_the_result()
+    {
+        var bot = Bot();
+        bot.Read(Wire(TienLenFrames.Deal(new TienLenDeal(Hand, FirstPlayerId: Other, DealtPlayerIds: [Other, Me]))));
+        bot.Read(Wire(TienLenFrames.Finished(
+            new TienLenFinisher(Other, [9], Balance: 1_000_000, Net: 13_000),
+            [new TienLenSeatResult(Me, 987_000, -13_000, Hand)])));
+
+        Assert.Equal((1, false), (bot.RoundsPlayed, bot.InRound));
+        Assert.Null(bot.Want(Now));
+        Assert.Equal("ready", Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(6))).Key);
+    }
+
+    [Fact]
+    public void A_round_it_only_watches_asks_nothing_of_it_and_a_refusal_of_what_it_sent_is_told_once()
+    {
+        var watcher = Bot();
+        watcher.Read(Wire(TableFrames.Snapshot(Snapshot(TablePhase.Playing, owner: Other))));
+        Assert.Equal((false, (CardBotIntent?)null), (watcher.InRound, watcher.Want(Now)));
+
+        var bot = Bot();
+        bot.Read(Wire(TableFrames.Snapshot(Snapshot(TablePhase.Waiting, owner: Other))));
+        bot.Sent(bot.Want(Now)!, Now);
+        bot.Read(Wire(TableFrames.Error("Bàn đang bận")));
+        Assert.Equal("Bàn đang bận", bot.TakeRefusal());
+        Assert.Null(bot.TakeRefusal());
+    }
+
+    private static TienLenBotPlayer Bot() => new(Me, new BaselineBrain(), new CryptoShuffleSource());
+
+    private static TableSnapshot Snapshot(TablePhase phase, long owner, long[]? players = null) => new(
+        Stake: 1_000,
+        Phase: phase,
+        Seats: 4,
+        ResultMilliseconds: 5_000,
+        Players: [.. (players ?? [Other, Me]).Select((player, seat) => new TableSeat(player, seat, "player" + player, 1_000_000, IsOwner: player == owner, "1", IsReady: false))]);
+
+    // As the seat receives a frame: the JSON the table encoded, read back.
+    private static JsonArray Wire(JsonArray frame) => (JsonArray)JsonNode.Parse(frame.ToJsonString())!;
+
+    private static CardSet CardsOf(IEnumerable<int> codes) => CardSet.Of([.. codes.Select(code => new Card(code))]);
+
+    private static int[] Codes(CardSet cards) => [.. cards.Select(card => card.Code).Order()];
+
+    private static int[] Codes(JsonObject body) => [.. ((JsonArray)JsonNode.Parse(body["cs"]!.ToJsonString())!).Select(node => node!.GetValue<int>()).Order()];
+}
