@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Bot game bài bước 4: Cao thủ Sâm — XONG, kiểm sống (prod `605f505`)
+
+- **Việc**: bước 4 của `THIET-KE-BOT-GAME-BAI.md` (§5.2 "Đã làm"). Khuôn Cao thủ Tiến Lên đổi sang Sâm (`Games.SamLoc/ExpertBrain.cs`):
+  ở ván **không ai báo sâm**, nước của Mốc + bỏ lượt + các bộ ít lượt nhất (tối đa 6) được chấm trên 16 cách chia lá chưa thấy, dựng
+  lại ván (`SamLocRoundState` pha đánh, không ai báo, người giữ cửa chưa lỗi), cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả
+  bằng CHÍNH `Settlement.Settle` (thối 2, về bằng 2, cóng, Báo 1, chặt 2). Báo Sâm, ván có người báo và vào lại ván ⇒ như Mốc
+  (người báo dẫn theo kế hoạch của nó; nhà khác chặn ngay — chặn là ván hết, người báo đền).
+- **Đo** (150 ván mỗi cỡ bàn, cùng bộ bài cho mọi vòng xoay ghế, cược 1.000): bàn 2 **+3.347 ± 850** xu/ván (thắng 81/150); bàn 5
+  **+5.380 ± 1.847** (thắng 40/150, chia đều là 30). Release p99 28–29 ms. **Đột biến** Cao thủ = Mốc ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
+  Luật Sâm 193 xanh (Debug build lại — một lượt trước chạy bản Debug CŨ: 190 bài, không bài Cao thủ nào, bắt được nhờ đếm số bài);
+  bot game bài 44 (3 lượt, bàn Sâm mức 2 và 3).
+- **Gộp**: `main` đã có Baccarat bước C (cc30, `ccdee4e`, làn đó đã deploy) ⇒ commit đặt lại lên trên (`605f505`), build + test lại
+  trên nền mới, rồi deploy: gamehost `605f505`, game-probe PASS 12, reconcile sạch.
+- **Kiểm sống** (bot Sâm mức 3, tài khoản `admingame3` ở trang riêng — trang mặc định đang được phiên Lô Đề lái): bàn 37 cược 1K —
+  ván **#1409** (2 ghế), **#1410–#1411** (5 ghế), **mọi ghế bot `machine_turns = 0`**, `verify.sh 2 3` PASS, log gamehost 0 lỗi.
+- **Kèm** (cho lead soát F1): hai ván Liêng sau deploy, cùng buồng lái — **#1285** (2 ghế), **#1286** (5 ghế), bàn 35, `verify.sh` PASS.
+
 ## 2026-10-29 — Baccarat bước C: đường cắm cc30 dùng chung tách khỏi Sicbo — XONG, production `ccdee4e`
 
 - **Việc**: cổng cc30 (`/socket.io/` + REST `/cc30/`) thành `Platform.GameHost/Games/Cc30/` để Kim Tài 420 cắm cùng cổng với Sicbo
