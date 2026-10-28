@@ -31,18 +31,19 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.NotNull(row);
         Assert.True(row.Open);
         Assert.Equal("migration V012", row.ChangedBy);
-        Assert.Null(await switches.ReadAsync(7, Ct));
+        Assert.Null(await switches.ReadAsync(3, Ct));   // Ba Cây: a gid the client has no game for
 
         // Tài Xỉu's row, and the rows of game 1 that V013 brings, of Sicbo (407) that V014 brings, of Bầu Cua (16) that V021
         // brings, of Xóc Đĩa Tứ Linh (14) that V023 brings, of the classic Xóc Đĩa (9) that V027 brings, of Bầu Cua Classic
-        // (12) that V028 brings, and of the four card games of the lanes — Sâm Lốc (2, V051), Mậu Binh (4, V080), Liêng (5,
-        // V060), Phỏm (8, V070) — all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc Đĩa's and the card
-        // games' here: each opens with its game-switch open).
-        Assert.Equal(11L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // (12) that V028 brings, and of the five card games of the lanes — Sâm Lốc (2, V051), Mậu Binh (4, V080), Liêng (5,
+        // V060), Phỏm (8, V070), Xì Tố (7, V100) — all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc
+        // Đĩa's and the card games' here: each opens with its game-switch open).
+        Assert.Equal(12L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
         Assert.False((await switches.ReadAsync(5, Ct))!.Open);
         Assert.False((await switches.ReadAsync(8, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(7, Ct))!.Open);
         Assert.False((await switches.ReadAsync(16, Ct))!.Open);
         Assert.False((await switches.ReadAsync(14, Ct))!.Open);
         Assert.False((await switches.ReadAsync(12, Ct))!.Open);
@@ -121,7 +122,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
 
         var closed = await switches.SetAsync(TaiXiu, open: false, "  the operator ", "  maintenance  ", Ct);
         var again = await switches.SetAsync(TaiXiu, open: false, "somebody else", "another note", Ct);
-        var unknown = await switches.SetAsync(7, open: false, "the operator", null, Ct);
+        var unknown = await switches.SetAsync(3, open: false, "the operator", null, Ct);
 
         Assert.NotNull(closed);
         Assert.True(closed.Value.Before.Open);
@@ -136,8 +137,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Null(unknown);
 
         // No row was added for the game it does not know: Tài Xỉu's, game 1's (V013), Sicbo's (V014), Bầu Cua's two (V021,
-        // V028), Xóc Đĩa's two (V023, V027) and the four card games' of the lanes (V051, V080, V060, V070), as before.
-        Assert.Equal(11L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // V028), Xóc Đĩa's two (V023, V027) and the five card games' of the lanes (V051, V080, V060, V070, V100), as before.
+        Assert.Equal(12L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>
