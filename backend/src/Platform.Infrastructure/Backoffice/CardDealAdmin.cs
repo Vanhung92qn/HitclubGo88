@@ -19,7 +19,7 @@ public sealed record CardSetHandAdminRow(
 /// <summary>One seat of a steered round: its rank (3 TEST, 2 BOT, 1 VIP, 0 others), its strength, and its net once settled.</summary>
 public sealed record CardSteeredSeat(int Seat, long PlayerId, string? Username, int Rank, long Strength, long? Net);
 
-/// <summary>A steered round as the journal has it. Lever: 1 the bias · 2 a set hand. RoundStatus: 1 playing · 2 settled · 3 voided · 4 quarantined; null once compacted.</summary>
+/// <summary>A steered round as the journal has it. Lever: 1 the bias · 2 a set hand · 3 a bot's recovery (V096). RoundStatus: 1 playing · 2 settled · 3 voided · 4 quarantined; null once compacted.</summary>
 public sealed record CardSteeredRound(
     long RoundId, short GameId, short Lever, long? SetHandId, string Goal, int Candidates, bool Reached, DateTimeOffset At, short? RoundStatus,
     IReadOnlyList<CardSteeredSeat> Seats);

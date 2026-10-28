@@ -60,6 +60,9 @@ internal sealed class CardBotDirector(
     /// </summary>
     public CardBotSettingsRow? SettingsOf(int gameId) => Volatile.Read(ref _settings).GetValueOrDefault(gameId);
 
+    /// <summary>Every game's settings as the director last read them; none while they cannot be read (closed). Any thread.</summary>
+    public IReadOnlyCollection<CardBotSettingsRow> Settings() => Volatile.Read(ref _settings).Values;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _stopping = stoppingToken;

@@ -344,8 +344,9 @@ Theo từng game:
 
 ### 7.2 "Can thiệp game bài": chọn ai được bài đẹp
 
-- Hôm nay thứ tự cố định TEST > BOT > VIP > USER (`DealLevers.RankOf`: test 6→3, bot 2→2, vip 7→1, còn lại 0).
-- **Chủ dự án chốt 2026-10-28: VIP vẫn là user ⇒ thứ tự là TEST > BOT > USER.** VIP bỏ khỏi thang hạng (vip → 0, như admin và
+- Trước 2026-10-29 thứ tự cố định TEST > BOT > VIP > USER (`DealLevers.RankOf`: test 6→3, bot 2→2, vip 7→1, còn lại 0).
+- **Chủ dự án chốt 2026-10-28: VIP vẫn là user ⇒ thứ tự là TEST > BOT > USER** (✅ làm 2026-10-29 cùng bước 2: `RankOf` vip → 0).
+  VIP bỏ khỏi thang hạng (vip → 0, như admin và
   tài khoản chưa gắn nhãn). Nhãn VIP chuyển thành thứ khác — xem §11.
 - Thêm ô chọn cho mỗi game:
   - **TEST trước** (mặc định, như nay nhưng không còn hạng VIP);
@@ -358,7 +359,8 @@ Theo từng game:
 
 Không có đường tiền mới, nên các chốt kiểm tiền đang có bao luôn bot: giữ tiền, quyết toán, R1–R4 ví bàn, `verify.sh`.
 Chế độ gỡ lỗ (§12) **chỉ đổi bộ chia** qua đúng cơ chế V093 đã có — quyết toán vẫn sổ kép tổng bằng 0, không ghi số dư thẳng. Mọi
-ván bị gỡ đều vào nhật ký `card_deal_rigging` (mục tiêu `recover:bot`), hiện ở bảng "Ván đã can thiệp".
+ván bị gỡ đều vào nhật ký `card_deal_rigging` (cần gạt 3, mục tiêu `recover:light` / `recover:strong`, V096), hiện ở bảng "Ván
+đã can thiệp".
 
 Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 
@@ -382,7 +384,7 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 | # | Bước | Kiểm |
 |---|---|---|
 | 1 | Kho bot (`create-bots` + rải vốn) + V094 (cài đặt bot + trần lỗ — **xong 2026-10-28**; thứ tự nhãn đi cùng bước 8) + `CardBotDirector` + `BotSeat` + reader và não mốc **Tiến Lên** + admin tối thiểu (bật, số bot, thời gian nghĩ) | prod: anh ngồi bàn Tiến Lên ⇒ bot vào, ≥ 10 ván, `verify.sh` sạch, 0 lệnh bị từ chối; chốt kiểm 1, 2, 3, 5 đột biến đỏ |
-| 2 | **Trần lỗ ngày + chế độ gỡ lỗ** (§12): đọc net ngày của bot, tự đẩy set bài/bias qua `TableDealer` khi quá ngưỡng, ra khi gỡ xong + ô admin | prod: ép một bot lỗ quá 500K ⇒ các ván sau nó được set bài tới khi net ngày ≥ 0; nhật ký `card_deal_rigging` ghi `recover:bot`; `verify.sh` sạch; chốt kiểm 6 đột biến đỏ |
+| 2 | **Trần lỗ ngày + chế độ gỡ lỗ** (§12): đọc net ngày của bot, tự đẩy set bài/bias qua `TableDealer` khi quá ngưỡng, ra khi gỡ xong + ô admin | prod: ép một bot lỗ quá 500K ⇒ các ván sau nó được set bài tới khi net ngày ≥ 0; nhật ký `card_deal_rigging` ghi `recover:light` / `recover:strong`; `verify.sh` sạch; chốt kiểm 6 đột biến đỏ |
 | 3 | Sàn đấu Tiến Lên (`ITableRound` thật + reader) + não cao thủ Tiến Lên | sàn đấu: cao thủ hơn mốc có ý nghĩa ở bàn 2 và 4 ghế; p99 dưới ngân sách; chốt kiểm 4 đỏ khi đột biến; deploy, anh chơi thử |
 | 4 | Sâm | như bước 3, thêm Báo Sâm |
 | 5 | Mậu Binh | như bước 3 |
@@ -466,7 +468,8 @@ tốt, hay ăn trắng gì đó để gỡ lại số tiền đã lỗ."
 
 ### 12.3 An toàn
 
-- Chỉ đổi bộ chia; quyết toán vẫn sổ kép tổng 0. Mọi ván gỡ vào `card_deal_rigging` (mục tiêu `recover:bot`), hiện ở "Ván đã can thiệp".
+- Chỉ đổi bộ chia; quyết toán vẫn sổ kép tổng 0. Mọi ván gỡ vào `card_deal_rigging` (cần gạt 3, `recover:light` / `recover:strong`),
+  hiện ở "Ván đã can thiệp".
 - Bàn toàn bot: gỡ lỗ là nước lờ (lấy của bot khác, tổng trong quỹ bot = 0). Đề xuất chỉ gỡ ở bàn có ghế không phải bot; bàn mồi thì
   bỏ qua.
 - Hỏng thì đóng: đọc net lỗi ⇒ coi như chưa tới ngưỡng (không tự ý bật gỡ trên dữ liệu không chắc) **và** ghi log; không bao giờ
@@ -476,3 +479,21 @@ tốt, hay ăn trắng gì đó để gỡ lại số tiền đã lỗ."
 
 Trần lỗ ngày (xu, mặc định 500.000) · Chế độ gỡ (Tắt / Nhẹ / Mạnh, **mặc định Nhẹ**) · Gỡ tới đâu (net ngày ngưỡng ra, mặc định 0) ·
 Chỉ gỡ ở bàn có người thật (mặc định bật). Mỗi cột CHECK trần trên trong DB.
+
+### 12.5 Đã làm (2026-10-29) — chỗ khác thiết kế
+
+| Thiết kế ghi | Mã làm | Vì sao |
+|---|---|---|
+| Director tính net ngày (§12.2.1) | `DealLevers` (cấp host, đọc DB mỗi 2 s) đọc net: `ICardDealLevers.NetsSinceAsync` — các ván đã quyết toán (status 2) của bot đang ngồi, từ 00:00 VN (`BusinessCalendar`), theo thứ tự kết thúc; quy tắc lấy từ cài đặt director đã đọc (`CardBotDirector.Settings()`) | Bộ chia hỏi `DealLevers` đồng bộ, không chờ; một chỗ đọc DB cho mọi cần gạt. Director đọc cài đặt lỗi ⇒ không còn cài đặt ⇒ không gỡ (đóng) |
+| Net ngày = `SUM(net)` | Đi theo thứ tự ván: vào khi net ≤ −trần, ra khi net ≥ ngưỡng ra, ở giữa giữ nguyên (`BotRecovery.IsRecovering`) | Cần trạng thái trễ (vào −500K, ra 0) mà không giữ gì trong RAM: tính lại từ sổ mỗi lần đọc |
+| Net "của bot" | Mọi game bài trong ngày; quy tắc (trần, chế độ, ngưỡng ra, chỉ bàn có người) là của game đang chia, và chỉ khi bot game đó đang bật | Ví bot là một; cài đặt theo game |
+| Nhẹ = bias | MỌI ván của bot đang gỡ (không theo %): ứng viên đầu tiên mà bot mạnh hơn mọi ghế không gỡ (`DealChoice.Biased`, 64 ứng viên) | "Bài đẹp nhất bàn, vẫn phải đánh" — gỡ từ từ |
+| Mạnh = set bài / ăn trắng | Mạnh nhất trong 200 bộ chia cho bot lỗ sâu nhất bàn (`DealChoice.Strongest`) — không tìm bài đích danh | Một luật cho cả 5 game; điểm mạnh của từng game đã xếp ăn trắng / tới trắng cao nhất |
+| Nhật ký `recover:bot` | Cần gạt 3, mục tiêu `recover:light` / `recover:strong`; CHECK `(lever = 3) = (goal ~ '^recover:')` (V096) | Phân biệt hai chế độ ở "Ván đã can thiệp" |
+| Đọc net lỗi ⇒ coi như chưa tới ngưỡng | Như thiết kế, và chỉ phần gỡ tắt: bias + set bài vẫn chạy (log `RecoveryNotRead`) | Lỗi một câu đọc không tắt các cần gạt khác |
+| Chỉ gỡ ở bàn có người | Ghế "có người" = nhãn đã đọc và khác BOT; người vừa ngồi < 2 s (chưa đọc nhãn) chưa tính; mọi ghế đều đang gỡ ⇒ không gỡ | Phía đóng: không chắc có người thì không gỡ |
+
+**Tệp chính:** `Tables/BotRecovery.cs`, `Tables/DealLevers.cs` (`RecoveryOf`, `RecoveringAsync`), `Tables/TableDealer.cs`
+(`DealLever.Recovery`, `RecoveryMode`, `DealRecovery`, nhánh gỡ giữa set bài và bias), `CardBots/CardBotDirector.cs` (`Settings()`),
+`Platform.Infrastructure/Tables/CardDealLevers.cs` (`NetsSinceAsync`), `V096_card_bot_recovery.sql`; admin `web/src/CardBots.tsx`
+(bảng "Trần lỗ ngày và gỡ lỗ"), `web/src/CardDeal.tsx` (tên mục tiêu gỡ).
