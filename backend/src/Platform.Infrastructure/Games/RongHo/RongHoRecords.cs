@@ -1,4 +1,5 @@
 using Games.RongHo;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.RongHo;
 
@@ -37,6 +38,9 @@ public sealed record RongHoRoundRecord(
 
 /// <summary>The newest round, if any, with the database's clock at the instant it was read.</summary>
 public sealed record RongHoRoundSeen(RongHoRoundRecord? Round, DateTimeOffset Clock);
+
+/// <summary>A close: whether the round closed, and its jackpot ask as the close decided it (none when it had none).</summary>
+public sealed record RongHoClose(bool Closed, JackpotPop? Jackpot);
 
 /// <summary>The lease's row and the newest round, read in one statement.</summary>
 public sealed record RongHoStanding(

@@ -375,6 +375,94 @@ public sealed class RongHoRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(110_000, await world.BalanceAsync(p1.Main, Ct));
     }
 
+    // ---- The admin's set result at the close (V102) ----
+
+    /// <summary>
+    /// A pending coup kind beats auto-lose at full strength: the close deals a pair of that kind, the round is settled
+    /// against it, and the override is stamped applied to this round — so it forces one round only.
+    /// </summary>
+    [Fact]
+    public async Task A_pending_coup_kind_is_dealt_at_the_close_ahead_of_auto_lose_and_stamped_applied()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct, RongHoWorld.SignUpClosed);
+        await world.ArmAutoLoseAsync(100, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Tiger, 10_000), (Gate.TigerRed, 5_000)));
+        var set = await world.SetResultAsync(CoupKind.TigerRed, null, Ct);
+
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        var settled = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
+        Assert.Equal(CoupKind.TigerRed, settled.Coup.Kind);
+        Assert.Equal(RongHoWorld.Gems, settled.Gems);
+        // Tiger 1:2 and Tiger red 1:4 both win: 100 000 − 15 000 + 20 000 + 20 000.
+        Assert.Equal(125_000, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(((short)2, (long?)round.Id), await world.OverrideAsync(set, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.rongho_result_override WHERE status = 1"));
+    }
+
+    [Fact]
+    public async Task Two_named_cards_are_laid_as_they_are_on_a_round_nobody_bet()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct, RongHoWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var named = RongHoWorld.Deal("7d", "7d");
+        var set = await world.SetResultAsync(null, named, Ct);
+
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        Assert.Equal(named, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Coup);
+        Assert.Equal(((short)2, (long?)round.Id), await world.OverrideAsync(set, Ct));
+    }
+
+    /// <summary>The lab gate: with public sign-up open the close is the plain one, and the override keeps waiting.</summary>
+    [Fact]
+    public async Task A_set_result_waits_while_sign_up_is_open()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var set = await world.SetResultAsync(CoupKind.Tie, null, Ct);
+
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        Assert.Equal(DragonOnABlackKing, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Coup);
+        Assert.Equal(((short)1, (long?)null), await world.OverrideAsync(set, Ct));
+    }
+
+    /// <summary>
+    /// The override cannot be read (its grant gone): the round still closes, on the shoe's deal, and the override is left
+    /// pending — the lever undone to its savepoint, never the round left open past its time.
+    /// </summary>
+    [Fact]
+    public async Task An_override_that_cannot_be_read_closes_the_round_on_the_shoes_deal_and_stays_pending()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct, RongHoWorld.SignUpClosed);
+        var set = await world.SetResultAsync(CoupKind.TigerBlack, null, Ct);
+        await using (var revoke = db.Admin.CreateCommand("REVOKE SELECT ON game.rongho_result_override FROM platform_app"))
+        {
+            await revoke.ExecuteNonQueryAsync(Ct);
+        }
+
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Dragon, 10_000)));
+
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        Assert.Equal(DragonOnABlackKing, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Coup);
+        Assert.Equal(110_000, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(((short)1, (long?)null), await world.OverrideAsync(set, Ct));
+    }
+
     // ---- History ----
 
     [Fact]

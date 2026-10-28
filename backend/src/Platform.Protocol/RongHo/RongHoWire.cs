@@ -116,6 +116,16 @@ public sealed record RongHoPaidGate(int Gate, IReadOnlyList<long> PlayerIds);
 /// <param name="WinningGates">The gates the round won, ascending (<c>rs</c> "1,4"; a tie "3").</param>
 public sealed record RongHoHistoryItem(long RoundNumber, long BetAtUnixMilliseconds, IReadOnlyList<RongHoStake> Stakes, long Net, IReadOnlyList<int> WinningGates);
 
+/// <summary>
+/// One pop of the jackpot as FETCH_JP_HISTORY shows it (RongHoJackpotHistoryView.ts:154-183): when, the pool that popped, the
+/// gate it popped on (<c>blacks</c>), the gems the round laid (<c>results</c>; the client paints all five with the first) and
+/// its largest shares.
+/// </summary>
+public sealed record RongHoJackpotPopShown(DateTimeOffset At, long Amount, int Gate, IReadOnlyList<int> Results, IReadOnlyList<RongHoJackpotWinnerShown> Winners);
+
+/// <summary>A name a pop was shared to, as the history shows it: its share and its stake on the popped gate.</summary>
+public readonly record struct RongHoJackpotWinnerShown(string DisplayName, long Won, long Stake);
+
 /// <summary>One line of the top winners (FETCH_TOP): rank from 1, display name, amount.</summary>
 public readonly record struct RongHoRank(int Rank, string DisplayName, long Amount);
 

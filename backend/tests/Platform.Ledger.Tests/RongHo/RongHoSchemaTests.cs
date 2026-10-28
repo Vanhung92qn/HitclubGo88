@@ -120,6 +120,47 @@ public sealed class RongHoSchemaTests(PostgresFixture fixture)
 
     /// <summary>A round opened now by the runtime role, its schedule the default's (32 s), the Dragon's king of hearts against
     /// the Tiger's nine of spades.</summary>
+    /// <summary>
+    /// V102: an override names a coup kind OR two cards, never both, never neither, nothing out of range; one pending per
+    /// game; the runtime role may not write one, and the admin role may not read the rounds behind the board.
+    /// </summary>
+    [Theory]
+    [InlineData("0, 1, 2")]
+    [InlineData("NULL, NULL, NULL")]
+    [InlineData("NULL, 3, NULL")]
+    [InlineData("5, NULL, NULL")]
+    [InlineData("NULL, 52, 0")]
+    public async Task An_override_names_a_coup_kind_or_two_cards_and_nothing_else(string choice)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var insert = db.Admin.CreateCommand(
+            $"INSERT INTO game.rongho_result_override (game_id, coup_kind, dragon_card, tiger_card, created_by) VALUES (507, {choice}, 'admin:tester')");
+
+        Assert.Equal("23514", (await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync(Ct))).SqlState);
+    }
+
+    [Fact]
+    public async Task One_override_is_pending_per_game_and_only_the_admin_role_writes_one()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        const string Insert = "INSERT INTO game.rongho_result_override (game_id, coup_kind, created_by) VALUES (507, 4, 'admin:tester')";
+        await using (var first = db.Admin.CreateCommand(Insert))
+        {
+            await first.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using (var second = db.Admin.CreateCommand(Insert))
+        {
+            Assert.Equal("23505", (await Assert.ThrowsAsync<PostgresException>(() => second.ExecuteNonQueryAsync(Ct))).SqlState);
+        }
+
+        Assert.Equal("42501", (await Refused(db, Insert)).SqlState);
+
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        await using var peek = backoffice.CreateCommand("SELECT count(*) FROM game.rongho_round");
+        Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => peek.ExecuteScalarAsync(Ct))).SqlState);
+    }
+
     private static async Task<long> OpenAsync(TestDatabase db, long gn)
     {
         await using var command = db.App.CreateCommand(
