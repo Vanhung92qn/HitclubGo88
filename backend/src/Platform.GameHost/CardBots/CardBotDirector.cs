@@ -160,11 +160,24 @@ internal sealed class CardBotDirector(
             return;
         }
 
-        var hold = checked(tableGame.HoldFor(look.Stake, look.Places) * HoldsInWallet);
-        var free = _reserve.Where(bot => !_seats.ContainsKey(bot.PlayerId) && !look.Glance.Holds(bot.PlayerId) && bot.Balance >= hold).ToList();
+        // A game of the table stack holds nothing per round: the bot buys chips — the admin's number of stakes, within the
+        // table's bounds — and comes with twice that, for a top-up. It books the very table (315), as its page does.
+        long buyIn = 0;
+        long need;
+        if (tableGame.Rules.BuyIn is { } rules)
+        {
+            buyIn = Math.Clamp(checked(look.Stake * Random.Shared.Next(on.BuyInMinStakes, on.BuyInMaxStakes + 1)), rules.LeastBuyIn(look.Stake), rules.MostBuyIn(look.Stake));
+            need = checked(buyIn * 2);
+        }
+        else
+        {
+            need = checked(tableGame.HoldFor(look.Stake, look.Places) * HoldsInWallet);
+        }
+
+        var free = _reserve.Where(bot => !_seats.ContainsKey(bot.PlayerId) && !look.Glance.Holds(bot.PlayerId) && bot.Balance >= need).ToList();
         if (free.Count == 0)
         {
-            CardBotLog.NoBotWithMoney(logger, look.TableId, hold);
+            CardBotLog.NoBotWithMoney(logger, look.TableId, need);
             return;
         }
 
@@ -173,9 +186,10 @@ internal sealed class CardBotDirector(
             bot,
             look.GameId,
             look.TableId,
-            new PoolNumber(look.GameId, stakeIndex, look.Places, CreateNew: false).Encode(),
+            buyIn > 0 ? look.TableId : new PoolNumber(look.GameId, stakeIndex, look.Places, CreateNew: false).Encode(),
+            book: buyIn > 0,
             botGame,
-            botGame.NewPlayer(bot.PlayerId, (CardBotSkill)on.Skill),
+            botGame.NewPlayer(bot.PlayerId, (CardBotSkill)on.Skill, buyIn),
             rooms,
             new CardBotTiming(Milliseconds(on.ThinkMinMs), Milliseconds(on.ThinkMaxMs), Milliseconds(on.ArrangeMinMs), Milliseconds(on.ArrangeMaxMs)),
             Random.Shared.Next(on.RoundsMin, on.RoundsMax + 1),

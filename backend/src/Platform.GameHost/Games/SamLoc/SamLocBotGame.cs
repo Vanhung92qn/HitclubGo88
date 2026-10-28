@@ -13,6 +13,6 @@ internal sealed class SamLocBotGame : ICardBotGame
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
 
     /// <remarks>"Cao thủ" plays the baseline until Sâm's expert brain is built (step 4 of the design's plan).</remarks>
-    public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill) =>
+    public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
         new SamLocBotPlayer(playerId, skill == CardBotSkill.Novice ? new NoviceBrain() : new BaselineBrain(), new CryptoShuffleSource());
 }

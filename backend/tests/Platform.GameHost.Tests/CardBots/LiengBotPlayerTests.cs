@@ -1,0 +1,138 @@
+using System.Text.Json.Nodes;
+using Games.Lieng;
+using Platform.GameHost.CardBots;
+using Platform.GameHost.Games.Lieng;
+using Platform.Protocol.Lieng;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Tests.CardBots;
+
+/// <summary>
+/// A Liêng bot made of the frames its seat is told (docs/THIET-KE-BOT-GAME-BAI.md §4.2, §5.4): the frames are built by the
+/// server's own frame builders and travel as JSON, as the seat receives them; what the bot wants is what a client would send
+/// — its chips bought when it has fewer than a stake (and again when it runs short), "ready" when invited and holding chips,
+/// its brain's bet on its turn, once.
+/// </summary>
+public sealed class LiengBotPlayerTests
+{
+    private const long Me = 9;
+    private const long Other = 7;
+    private const long Stake = 1_000;
+    private const long BuyIn = 30_000;
+    private static readonly DateTimeOffset Now = new(2026, 10, 28, 9, 0, 0, TimeSpan.Zero);
+
+    // A♠ A♣ A♦ — a triple of aces: always raised. 2♠ 3♦ 5♣ — points of nothing.
+    private static readonly int[] Aces = [0, 1, 2];
+    private static readonly int[] Nothing = [4, 10, 17];
+
+    [Fact]
+    public void Sat_down_with_no_chips_it_buys_them_then_says_ready()
+    {
+        var bot = Bot();
+        bot.Read(Wire(Snapshot(myChips: 0)));
+        var buy = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(("buy-in", TableWire.BuyIn, BuyIn), (buy.Key, buy.Command, buy.Body["m"]!.GetValue<long>()));
+        bot.Sent(buy, Now);
+        Assert.Null(bot.Want(Now.AddSeconds(1)));
+
+        bot.Read(Wire(TableFrames.BoughtIn(Me, BuyIn)));
+        var ready = Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(2)));
+        Assert.Equal("ready", ready.Key);
+        bot.Sent(ready, Now.AddSeconds(2));
+        bot.Read(Wire(TableFrames.Ready(Me)));
+        Assert.Null(bot.Want(Now.AddSeconds(10)));
+    }
+
+    [Fact]
+    public void A_buy_in_refused_twice_is_not_asked_again()
+    {
+        var bot = Bot();
+        bot.Read(Wire(Snapshot(myChips: 0)));
+        for (var i = 0; i < 2; i++)
+        {
+            bot.Sent(bot.Want(Now.AddSeconds(10 * i))!, Now.AddSeconds(10 * i));
+            bot.Read(Wire(TableFrames.Error("Số dư không đủ.")));
+            Assert.NotNull(bot.TakeRefusal());
+        }
+
+        Assert.Null(bot.Want(Now.AddSeconds(30)));
+    }
+
+    [Fact]
+    public void On_its_turn_it_bets_its_brains_move_once_and_reads_the_table_bet_from_every_move()
+    {
+        var bot = Bot();
+        bot.Read(Wire(Snapshot(myChips: BuyIn)));
+        bot.Read(Wire(LiengFrames.Deal(Aces, [Other, Me])));
+        Assert.True(bot.InRound);
+        Assert.Null(bot.Want(Now));
+
+        // The other seat bets first, and raises.
+        bot.Read(Wire(LiengFrames.BettingOpened(Other)));
+        Assert.Null(bot.Want(Now));
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Raise, 3_000, BuyIn - 3_000), Me, maxBet: 3_000)));
+
+        // A triple of aces raises again: above the call, within what both seats can answer.
+        var raise = Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(1)));
+        Assert.Equal(LiengWire.Raise, raise.Command);
+        var extra = raise.Body["b"]!.GetValue<long>();
+        Assert.InRange(extra, Stake, BuyIn - 3_000);
+        Assert.Same(raise, bot.Want(Now.AddSeconds(2)));
+        bot.Sent(raise, Now.AddSeconds(2));
+        Assert.Null(bot.Want(Now.AddSeconds(3)));
+    }
+
+    [Fact]
+    public void Points_of_nothing_fold_against_a_big_raise()
+    {
+        var bot = Bot();
+        bot.Read(Wire(Snapshot(myChips: BuyIn)));
+        bot.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
+        bot.Read(Wire(LiengFrames.BettingOpened(Other)));
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Raise, 20_000, BuyIn - 20_000), Me, maxBet: 20_000)));
+        Assert.Equal(LiengWire.Fold, Assert.IsType<CardBotIntent>(bot.Want(Now)).Command);
+    }
+
+    [Fact]
+    public void The_end_of_a_round_counts_it_and_a_seat_left_short_buys_again()
+    {
+        var bot = Bot();
+        bot.Read(Wire(Snapshot(myChips: BuyIn)));
+        bot.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
+        bot.Read(Wire(LiengFrames.Finished(
+            new LiengLastMove(LiengSeatStatus.AllIn, BuyIn, new LiengSeatResult(Other, 2 * BuyIn, 1_000_000, BuyIn, Shown: null)),
+            [new LiengSeatResult(Me, 0, 970_000, -BuyIn, Shown: null)],
+            [new LiengPot(2 * BuyIn, Other)])));
+
+        Assert.Equal((1, false), (bot.RoundsPlayed, bot.InRound));
+        var buy = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(TableWire.BuyIn, buy.Command);
+    }
+
+    [Fact]
+    public void A_round_it_only_watches_asks_nothing_of_it()
+    {
+        var bot = Bot();
+        var table = Table(TablePhase.Playing, myChips: BuyIn);
+        bot.Read(Wire(LiengFrames.Snapshot(table, 10 * Stake, 100 * Stake, new LiengRoundOnTable(Stake, [new LiengSeatInRound(Other, LiengSeatStatus.None, Stake, 2 * BuyIn - Stake, [])]))));
+        Assert.Equal((false, (CardBotIntent?)null), (bot.InRound, bot.Want(Now)));
+    }
+
+    private static LiengBotPlayer Bot() => new(Me, new BaselineBrain(), new CryptoShuffleSource(), BuyIn);
+
+    private static JsonArray Snapshot(long myChips) => LiengFrames.Snapshot(Table(TablePhase.Waiting, myChips), 10 * Stake, 100 * Stake, round: null);
+
+    private static TableSnapshot Table(TablePhase phase, long myChips) => new(
+        Stake: Stake,
+        Phase: phase,
+        Seats: 5,
+        ResultMilliseconds: 5_000,
+        Players:
+        [
+            new TableSeat(Other, 0, "player7", 1_000_000, IsOwner: true, "1", IsReady: false, Chips: 2 * BuyIn, Dealt: phase == TablePhase.Playing),
+            new TableSeat(Me, 1, "player9", 1_000_000, IsOwner: false, "1", IsReady: false, Chips: myChips, Dealt: false),
+        ]);
+
+    // As the seat receives a frame: the JSON the table encoded, read back.
+    private static JsonArray Wire(JsonArray frame) => (JsonArray)JsonNode.Parse(frame.ToJsonString())!;
+}

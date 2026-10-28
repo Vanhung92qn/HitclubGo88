@@ -435,5 +435,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | bot Sâm ở một bàn (đọc khung 700–703) / bot của game Sâm | `SamLocBotPlayer` / `SamLocBotGame` | | | |
 | cách bot xếp 13 lá Mậu Binh (+ Mậu Binh báo) / bộ xếp của bot | `ArrangedHand` / `IArranger` (`NoviceArranger`, `BaselineArranger`, `ExpertArranger`) | | tìm Mậu Binh và cách xếp làm nó thành Mậu Binh | `NaturalSearch` |
 | bot Mậu Binh ở một bàn (đọc khung 204/600/603/602) / bot của game Mậu Binh | `MauBinhBotPlayer` / `MauBinhBotGame` | | | |
+| xác suất thắng một tay Liêng (chia ngẫu nhiên bài chưa thấy cho các ghế còn trong) | `LiengOdds.WinChance` | | bot Liêng ở một bàn (mua chip 699, đọc 700/701/709/702) / bot của game Liêng | `LiengBotPlayer` / `LiengBotGame` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

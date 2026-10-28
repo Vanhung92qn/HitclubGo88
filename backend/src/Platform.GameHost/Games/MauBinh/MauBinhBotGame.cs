@@ -12,7 +12,7 @@ internal sealed class MauBinhBotGame : ICardBotGame
     /// <summary>The client's arranging bar is 60 s and the table lays out a seat 3 s after it: a bot is done by 50 s.</summary>
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(50);
 
-    public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill) => new MauBinhBotPlayer(
+    public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) => new MauBinhBotPlayer(
         playerId,
         skill switch
         {

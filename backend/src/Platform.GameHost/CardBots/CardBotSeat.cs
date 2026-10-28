@@ -44,6 +44,7 @@ internal sealed class CardBotSeat : ISeatWatch
     private readonly Lock _gate = new();
     private readonly Session _session;
     private readonly long _roomId;
+    private readonly bool _book;
     private readonly ICardBotGame _game;
     private readonly ICardBotPlayer _player;
     private readonly ITableRooms _rooms;
@@ -66,13 +67,15 @@ internal sealed class CardBotSeat : ISeatWatch
     private int _leave;
     private int _gone;
 
-    /// <param name="roomId">What the seat joins: a pool's number (the director's table is the one waiting in it).</param>
+    /// <param name="roomId">What the seat joins: a pool's number (the director's table is the one waiting in it), or the table's own id when it books it.</param>
     /// <param name="plannedTable">The table the director meant: counted there until the join has its own.</param>
+    /// <param name="book">The seat books <paramref name="roomId"/> (315) before it joins it, as the page of a game of the table stack does.</param>
     public CardBotSeat(
         CardBotRow bot,
         int gameId,
         long plannedTable,
         long roomId,
+        bool book,
         ICardBotGame game,
         ICardBotPlayer player,
         ITableRooms rooms,
@@ -87,6 +90,7 @@ internal sealed class CardBotSeat : ISeatWatch
         PlannedTable = plannedTable;
         RoundsTarget = roundsTarget;
         _roomId = roomId;
+        _book = book;
         _game = game;
         _player = player;
         _rooms = rooms;
@@ -166,6 +170,14 @@ internal sealed class CardBotSeat : ISeatWatch
 
     private async Task PlayAsync(CancellationToken stop)
     {
+        if (_book && await _rooms.BookAsync(new RoomBookRequest(_session, _roomId), stop).ConfigureAwait(false) is not RoomBooking.Booked)
+        {
+            // Nothing booked, nothing joined: the director plans another bot for the table, or none.
+            _endedByTable = true;
+            CardBotLog.JoinRefused(_logger, PlayerId, _roomId, "not booked");
+            return;
+        }
+
         var join = await _rooms.JoinAsync(new RoomJoinRequest(_session, _roomId, this), stop).ConfigureAwait(false);
         if (join is not RoomJoin.Joined joined)
         {

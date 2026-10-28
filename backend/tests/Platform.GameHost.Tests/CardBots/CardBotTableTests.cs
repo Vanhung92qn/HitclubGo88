@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Games.TienLen;
 using Platform.Core.Identity;
 using Platform.GameHost.CardBots;
+using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TaiXiu;
@@ -12,10 +13,12 @@ using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
 using Platform.Infrastructure.Tables;
 using Platform.Protocol;
+using Platform.Protocol.Lieng;
 using Platform.Protocol.MauBinh;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
+using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
 using SamLocRules = Games.SamLoc;
 
@@ -156,6 +159,45 @@ public sealed class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
+    [Fact]
+    public async Task At_a_lieng_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled()
+    {
+        await using var world = await World.StartAsync(new LiengGame(), new LiengBotGame(), seats: 5);
+        var person = await world.JoinAsync(Person);
+        var tableId = person.Binding.TableId;
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var coins = world.Store.Total;
+        var director = world.Director(botsPerTable: 3);
+
+        // The person buys chips and says "ready" as its page does; each bot books the table, joins it, buys its chips and
+        // says "ready"; the table counts down and deals the ready seats; everybody bets; the round settles.
+        var client = new LiengBotPlayer(Person, new LiengRules.NoviceBrain(), new LiengRules.CryptoShuffleSource(), buyIn: 3_000);
+        await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(LiengWire.Finish), "the round's result");
+
+        Assert.Empty(world.Log.Errors);
+        var boughtIn = Payloads(person.Watch).Where(payload => payload["cmd"]?.GetValue<long>() == TableWire.BuyIn).Select(payload => PlayerOf(payload["uid"]!)).ToHashSet();
+        var deal = Payloads(person.Watch).First(payload => payload["cmd"]?.GetValue<long>() == LiengWire.Deal);
+        var dealtBots = deal["lpi"]!.AsArray().Select(uid => PlayerOf(uid!)).Where(Bots.Contains).ToHashSet();
+        Assert.NotEmpty(dealtBots);
+        Assert.Superset(dealtBots, boughtIn);
+        Assert.Contains(MovesIn(person.Watch, LiengWire.Turn), move => Bots.Contains(move.Player));
+        Assert.Equal(coins, world.Store.Total);
+
+        // Their round played, the bots leave — and their chips go back to their wallets when their sittings' rows end.
+        await world.RunAsync(
+            director,
+            person: null,
+            () => !world.Seated(tableId).Any(Bots.Contains) && dealtBots.All(bot => world.Store.StackOf(bot) == 0),
+            "the bots gone, their chips cashed out");
+        Assert.All(world.Store.Rounds, round => Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(round)));
+        Assert.Equal(coins, world.Store.Total);
+        Assert.Empty(world.Log.Errors);
+    }
+
     private static IEnumerable<JsonObject> Payloads(RecordingWatch watch) => watch.Frames.OfType<JsonArray>().Select(frame => frame[1] as JsonObject).OfType<JsonObject>();
 
     private static IEnumerable<long> Commands(RecordingWatch watch) =>
@@ -192,6 +234,12 @@ public sealed class CardBotTableTests
             _botGame = botGame;
             _seats = seats;
             Store = new FakeTableStore(Time);
+            if (game.Rules.BuyIn is not null)
+            {
+                // A game of the table stack (card_game.money_model 2): a sitting ends with its cash-out.
+                Store.StackGames.Add(game.GameId);
+            }
+
             Clock = new TableClock(Time);
             Ids = new RoundIdPool(Store, RetryJitter.None, Time, Log);
             var writes = new RecordingWrites(Store, row => Directory!.HeldAs(row));
