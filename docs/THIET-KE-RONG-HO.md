@@ -125,7 +125,7 @@ auto-lose, hũ Mô hình A.
 - **Auto-lose** qua `game.result_control(507)` dùng chung: `AutoLose.Worst` chọn trong K cặp ứng viên cặp có `HouseNet` lớn nhất.
 - Trang admin (khuôn `BauCuaResultAdmin` + `baucua_admin_table`): bảng ván hiện tại, tổng cửa, đặt lệnh.
 - **2a — đã làm trên làn (2026-10-29, chưa deploy; chỗ khác thiết kế ghi rõ):**
-  - **Migration V102** (`20261029040000_RongHoResultOverride`, đóng dấu sau V140 lúc gộp `main`). Gồm hai phần:
+  - **Migration V102** (`20261029110000_RongHoResultOverride`, đóng dấu sau V140 và V130 / V131 của Lô Đề lúc gộp `main`). Gồm hai phần:
     - Bảng `game.rongho_result_override`: `coup_kind` 0..4 (`CoupKind`) **hoặc** `dragon_card` + `tiger_card` 0..51.
       `CHECK` bắt đúng một trong hai. Mỗi game chỉ một lệnh chờ. `backoffice_app` ghi lệnh, `platform_app` chỉ đóng dấu đã áp.
     - Hàm `game.rongho_admin_table` (SECURITY DEFINER, chỉ đọc). Lá bài chỉ hiện khi ván đã khoá (status 2).

@@ -16,7 +16,8 @@
 -- and its players it reads already (V140).
 --
 -- Live-safe: a new table, a new function, grants; no lock a running round holds. Numbered V102 (V100-V101 are the game's),
--- stamped after V140 (20261029040000) so a new database and production run it in the same order.
+-- stamped after V140 and Lo De's V130 / V131 (20261029110000), which production ran first, so a new database runs them in
+-- production's order.
 
 -- ---------------------------------------------------------------------------------------------------
 -- set result: the pending / applied overrides (at most one pending per game).

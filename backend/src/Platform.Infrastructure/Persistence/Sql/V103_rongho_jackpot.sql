@@ -16,7 +16,7 @@
 -- reads; the pool's game and the ask itself (game.jackpot_pop) it has already (V140).
 --
 -- Live-safe: one row, a new function, grants; no lock a running round holds. Numbered V103 (V100-V102 are the game's),
--- stamped after V140 (20261029041000).
+-- stamped after V140 and Lo De's V130 / V131 (20261029111000).
 
 INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, cap, updated_at) VALUES (507, 50000000, 50000000, 650, NULL, now());
 

@@ -104,6 +104,11 @@ CardBotSettings  (game.card_bot_settings) ← trang admin "Bot game bài"
    chờ đủ thời gian nghĩ → `Command`. Lệnh bị từ chối (cmd 1) là lỗi, ghi log Error; đồng hồ của bàn đánh hộ lượt đó.
 4. **Rời bàn.** Sau số ván ngẫu nhiên trong dải; hoặc tiền dưới mức; hoặc bàn hết người thật (trừ bàn mồi); hoặc admin tắt.
    `LeaveAsync`; bị từ chối giữa ván thì rời sau ván.
+   - **Bàn chỉ còn bot** (sửa 2026-10-29, sau ván #1540 trên prod: người rời giữa hai ván, một bot thành chủ bàn và bắt đầu 0,5 s
+     sau đó — trước lần nhìn kế tiếp của director, mỗi giây một lần): ghế bot tự đọc ai đang ngồi từ CHÍNH khung của nó (202 rồi
+     mỗi 200) và hỏi director ai là bot (`CardBotSeat.Alone`). Bàn chỉ còn bot ⇒ không nói lời nào (không "sẵn sàng", không bắt
+     đầu) và rời ngay khi không ở trong ván. Lần nhìn của director vẫn là lưới thứ hai. Chưa có ảnh chụp đầu tiên ⇒ coi là chưa
+     biết, không phải "chỉ còn bot".
 5. **Host dừng hoặc khởi động lại.** Bot là người chơi như mọi người: khung bàn đã lo ván và ghế; director mới bắt đầu sạch.
 
 ### 4.3 Bàn toàn bot (mồi) — tuỳ chọn
@@ -481,6 +486,10 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   và 5; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn. Prod: ván #1409–#1411 bot mức 3 `machine_turns = 0`.
 - **Bước 6 XONG + kiểm sống (2026-10-29, prod `be548af`):** Cao thủ Liêng (§5.4 "Đã làm") — đọc lần tố của từng ghế; hơn Mốc quá
   2,4 sai số chuẩn ở bàn 2 và 5; đột biến "bỏ đọc bàn" ⇒ sàn đấu đỏ. Prod: ván #1473–#1475 bot mức 3 `machine_turns = 0`.
+- **Bước 7 XONG + kiểm sống (2026-10-29, prod `367d02c`):** Cao thủ Phỏm (§5.5 "Đã làm") — bộ đọc theo dõi cả bàn (`SeenTable`);
+  hơn Mốc quá 2 sai số chuẩn ở bàn 2 và 4; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ. Prod: ván #1537 (2 ghế), #1538–#1539 (4 ghế)
+  bot mức 3 `machine_turns = 0`. Lúc kiểm, bắt được ván #1540 ba bot tự chơi sau khi người rời ⇒ sửa "bàn chỉ còn bot" (§4.2,
+  prod `fd41f16`): kiểm lại ván #1601, người rời ⇒ ba bot rời trong 6 ms, không ván nào mở.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 
