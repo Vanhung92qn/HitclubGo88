@@ -139,9 +139,9 @@ auto-lose, hũ Mô hình A.
     - API: `GET/POST/DELETE /api/admin/games/507/rongho-result` và `GET …/rongho-table`. Id khác 507 trả 404. Superadmin + CSRF
       + audit `rongho.result.set` / `.set.refused` / `.clear`.
     - SPA: trang "Rồng Hổ" trong nhóm Chỉnh cầu (chọn theo kết cục hoặc hai lá đích danh). 507 có thêm ở trang "Auto thua".
-  - **Chưa làm**: hũ (2b) — chờ chủ dự án chốt ghép màu viên ↔ cửa.
+  - **Chưa làm**: hũ (2b) — màu viên đã chốt (Q5).
 - **Hũ Mô hình A** (`THIET-KE-HU.md`): quỹ hũ ảo 507, chỉ nổ khi admin set; khung 207/206/1963 (hợp đồng §8). Ghép màu viên ↔ cửa
-  (đề xuất, chốt khi làm): vàng ↔ Rồng, tím ↔ Hổ, xanh ↔ Hòa (màu tranh của ba ô cược); ván nổ hiện 5 viên cùng màu cửa thắng, ván
+  (**chủ dự án chốt 2026-10-29, Q5**): vàng ↔ Rồng, tím ↔ Hổ, xanh ↔ Hòa (màu tranh của ba ô cược); ván nổ hiện 5 viên cùng màu cửa thắng, ván
   thường không bao giờ 5 viên cùng màu.
 
 ## 9. Kiểm chứng
@@ -182,6 +182,11 @@ Không đụng `Realtime/**` (đường cấm).
 - **Q2 — Mức cược:** như Bầu Cua — tối thiểu 1.000, 11 chip `1K 5K 10K 50K 100K 500K 1tr 5tr 10tr 20tr 50tr`, trần 100 tr mỗi cửa/người/ván.
 - **Q3 — Bàn ảo:** đủ như Lộc Thú — bàn ảo + bot chat + Vinh danh ảo, mỗi thứ một công tắc (§7).
 - **Q4 — Can thiệp + hũ:** cùng đợt, sau lõi: set kết quả + auto-lose, rồi hũ Mô hình A (§8).
+
+### Chủ dự án đã chốt (2026-10-29)
+- **Q5 — Ghép màu viên ↔ cửa của hũ:** theo màu tranh ô cược — **vàng ↔ Rồng, tím ↔ Hổ, xanh ↔ Hòa**. Ván nổ hiện 5 viên cùng
+  màu bên thắng; đen / đỏ không bao giờ thành ván nổ (§8).
+- **Q6 — Deploy giai đoạn 2a:** chờ chủ dự án thử xong lõi rồi mới gộp `main` + deploy.
 
 ### Agent tự chọn (kỹ thuật)
 - Cắm cổng Dual có sẵn + vá client một chỗ, thay vì đường socket riêng (đường riêng phải sửa `Realtime/**` — đường cấm).
