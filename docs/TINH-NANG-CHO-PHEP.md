@@ -30,7 +30,7 @@ KHÔNG áp dụng ở dự án này.**
 | **Hũ / Jackpot ẢO + admin set nổ** | Hũ hiển thị; admin bấm cho "nổ"; chia cho danh tính ảo |
 | **Set / điều chỉnh quỹ** | Đặt số dư quỹ bot, nhà cái, quỹ đám đông |
 | **Thao túng cầu hiển thị** | Sửa lịch sử cầu / kết quả mà client hiển thị |
-| **Bias chia bài** (game bài) | Ưu tiên chia bài đẹp theo nhãn tài khoản: **TEST > BOT > USER** (TEST = tài khoản thử/demo của chủ dự án, nhận bài đẹp nhất — thay nhãn "marketing" đã bỏ 2026-10-26, V042) |
+| **Bias chia bài** (game bài) | Ưu tiên chia bài đẹp theo nhãn tài khoản: **TEST > BOT > VIP > USER** (admin và tài khoản chưa gắn nhãn = USER; TEST = tài khoản thử/demo của chủ dự án, nhận bài đẹp nhất — thay nhãn "marketing" đã bỏ 2026-10-26, V042). **Đã làm 2026-10-28** cùng "set bài một ván" — trang admin "Can thiệp game bài", `docs/THIET-KE-CAN-THIEP-GAME-BAI.md` |
 
 Gặp một tính năng **cùng loại** (can thiệp kết quả / quỹ / cầu / tỉ lệ) nhưng chưa có tên ở trên:
 **vẫn được phép** — bản chất giống nhau.

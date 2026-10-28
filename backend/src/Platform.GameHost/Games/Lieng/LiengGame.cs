@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Lieng;
@@ -20,8 +21,20 @@ namespace Platform.GameHost.Games.Lieng;
 /// clocks, the readiness and the countdown (204 / 5 / 708 / 698) and tells the frames; this class and its round only say
 /// WHAT is dealt, told, asked and paid.
 /// </remarks>
-internal sealed class LiengGame : ITableGame
+internal sealed class LiengGame : ITableGame, ISteerableDeal
 {
+    /// <summary>The named hands of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): "Sáp", three of a face; "Liêng", three in a row.</summary>
+    public const string TripleHand = "triple";
+
+    public const string StraightHand = "straight";
+
+    // A strength: the kind above every height, the height above every best card (a height is 14 at the most; a card is
+    // one of 4 × 13: its suit's strength, then its rank from the two).
+    private const long KindWeight = 1_000_000;
+    private const long HeightWeight = 1_000;
+    private const int Ranks = 13;
+    private const int LowestRank = 2;
+
     /// <summary>
     /// The rules a round is played and, later, played again under: stored with every round. It moves when a rule of
     /// <c>Games.Lieng</c> that decides who may bet what, who wins or what is paid changes.
@@ -76,7 +89,11 @@ internal sealed class LiengGame : ITableGame
     /// in; <c>Deal.ChooseFirstSeat</c> once more at a table's first round), each seat with the chips it brings
     /// (<see cref="DealRequest.Chips"/>: what its stack held at the deal, under its lock).
     /// </summary>
-    public ITableRound Deal(DealRequest request, IRandomSource random)
+    public ITableRound Deal(DealRequest request, IRandomSource random) => Round(request, Draw(request, random));
+
+    public ImmutableArray<string> NamedHands { get; } = [TripleHand, StraightHand];
+
+    public object Draw(DealRequest request, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
@@ -87,10 +104,34 @@ internal sealed class LiengGame : ITableGame
 
         var shuffle = new Shuffle(random);
         var deal = LiengRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], shuffle);
-        var first = LiengRules.Deal.ChooseFirstSeat(deal, PreviousWinner(request), shuffle);
+        return new Drawn(deal, LiengRules.Deal.ChooseFirstSeat(deal, PreviousWinner(request), shuffle));
+    }
+
+    public ITableRound Round(DealRequest request, object drawn)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (deal, first) = (Drawn)drawn;
         var chips = request.Seats.Select((dealt, at) => (dealt.Seat, Chips: request.Chips[at])).ToDictionary(seat => seat.Seat, seat => seat.Chips);
         return LiengRound.Dealt(request, new RoundSetup(deal, chips, request.Stake, Rules.RakeBasisPoints, first));
     }
+
+    /// <summary>
+    /// EXACT: two seats' strengths compare as their hands do at a showdown (<see cref="Hand.Compare"/>) — the kind, then
+    /// the height within it, then the best card (suit first, then rank: 52 ranks of a card).
+    /// </summary>
+    public long Strength(object drawn, int seat)
+    {
+        var hand = ((Drawn)drawn).Deal.HandOf(seat);
+        var best = hand.BestCard;
+        return ((long)hand.Kind * KindWeight) + ((long)hand.Height * HeightWeight) + (best.SuitStrength * Ranks) + (best.Rank - LowestRank);
+    }
+
+    public bool Holds(object drawn, int seat, string named) => (named, ((Drawn)drawn).Deal.HandOf(seat).Kind) switch
+    {
+        (TripleHand, HandKind.Triple) => true,
+        (StraightHand, HandKind.Straight) => true,
+        _ => false,
+    };
 
     /// <summary>
     /// 202 for a page that does not resume a round (docs/HOP-DONG-LIENG.md §4): the table, each seat's chips (<c>m</c>) and
@@ -126,6 +167,9 @@ internal sealed class LiengGame : ITableGame
     {
         public int NextBelow(int exclusiveUpperBound) => random.NextBelow(exclusiveUpperBound);
     }
+
+    /// <summary>A deal not yet a round, and the seat that bets first in it.</summary>
+    private sealed record Drawn(LiengRules.Deal Deal, int FirstSeat);
 }
 
 /// <summary>What a Liêng table remembers from one round to the next (<see cref="DealRequest.Memory"/>): the seat that won its main pot.</summary>

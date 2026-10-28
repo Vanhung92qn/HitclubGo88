@@ -1,0 +1,155 @@
+using System.Collections.Immutable;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Platform.GameHost.Tables;
+using Platform.Infrastructure.Tables;
+
+namespace Platform.GameHost.Tests.Tables;
+
+/// <summary>
+/// The levers as the host keeps them (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §6–7): read behind the lab gate, the players'
+/// labels made ranks, a set hand offered until a deal spends it, trouble taken as "no lever", and a steered deal written
+/// down as a journal line.
+/// </summary>
+public sealed class DealLeversTests
+{
+    private static readonly ImmutableArray<DealtSeat> Seats = [new(0, 101), new(1, 102), new(2, 103), new(3, 104)];
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task While_sign_up_is_open_nothing_is_read_and_nothing_steered()
+    {
+        var store = new FakeStore { Bias = [new(5, 100)] };
+        var levers = Levers(store, labClosed: false);
+
+        await levers.ReadAsync(Ct);
+
+        Assert.Null(levers.SteerFor(5, Seats));
+        Assert.Equal(0, store.Reads);
+    }
+
+    [Fact]
+    public async Task A_read_ranks_the_seated_players_by_their_labels()
+    {
+        // TEST 6, BOT 2, VIP 7, ADMIN 5 (ranks like everybody else), and a player not read yet.
+        var store = new FakeStore { Bias = [new(5, 40)], Labels = { [101] = 6, [102] = 2, [103] = 7, [104] = 5 } };
+        var levers = Levers(store);
+
+        await levers.ReadAsync(Ct);
+        var steer = levers.SteerFor(5, [.. Seats, new DealtSeat(4, 105)]);
+
+        Assert.NotNull(steer);
+        Assert.Equal(40, steer.BiasPercent);
+        Assert.Equal([3, 2, 1, 0, 0], steer.Ranks);
+        Assert.Null(steer.SetHand);
+        Assert.Null(levers.SteerFor(1, Seats));
+        Assert.Equal([101L, 102, 103, 104], store.LabelsAskedFor.Order());
+    }
+
+    [Fact]
+    public async Task A_set_hand_is_offered_for_its_players_deals_at_its_game_until_a_deal_spends_it()
+    {
+        var store = new FakeStore { SetHands = [new(21, 4, 103, "named:natural"), new(22, 4, 104, "weakest")] };
+        var levers = Levers(store);
+        await levers.ReadAsync(Ct);
+
+        // The oldest set hand of a player of the deal; none at another game, none for a deal without its players.
+        Assert.Equal(new SetHand(21, 103, SetHandKind.Named, "natural"), levers.SteerFor(4, Seats)?.SetHand);
+        Assert.Null(levers.SteerFor(5, Seats));
+        Assert.Null(levers.SteerFor(4, [new(0, 101), new(1, 102)]));
+
+        levers.Steered(Steered(roundId: 900, new SetHand(21, 103, SetHandKind.Named, "natural")));
+        Assert.Equal(22, levers.SteerFor(4, Seats)?.SetHand?.Id);
+
+        // A read that still finds it pending (the journal line is not written yet) does not offer it again.
+        await levers.ReadAsync(Ct);
+        Assert.Equal(22, levers.SteerFor(4, Seats)?.SetHand?.Id);
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_is_no_lever_until_one_succeeds()
+    {
+        var store = new FakeStore { Bias = [new(2, 100)] };
+        var levers = Levers(store);
+        await levers.ReadAsync(Ct);
+        Assert.NotNull(levers.SteerFor(2, Seats));
+
+        store.Fails = true;
+        await levers.ReadAsync(Ct);
+        Assert.Null(levers.SteerFor(2, Seats));
+
+        store.Fails = false;
+        await levers.ReadAsync(Ct);
+        Assert.NotNull(levers.SteerFor(2, Seats));
+    }
+
+    [Fact]
+    public void A_steered_deal_is_written_down_with_its_seats_as_JSON_and_its_set_hand()
+    {
+        var row = DealLevers.RowOf(Steered(roundId: 901, new SetHand(23, 101, SetHandKind.Strongest, null)));
+
+        Assert.Equal(901, row.RoundId);
+        Assert.Equal(2, row.Lever);
+        Assert.Equal(23, row.SetHandId);
+        Assert.Equal("strongest", row.Goal);
+        var seats = Assert.IsType<JsonArray>(JsonNode.Parse(row.SeatsJson));
+        Assert.Equal("""{"seat":0,"player":101,"rank":3,"strength":120}""", seats[0]!.ToJsonString());
+        Assert.Equal(2, seats.Count);
+    }
+
+    [Theory]
+    [InlineData("strongest", 1, null)]
+    [InlineData("weakest", 2, null)]
+    [InlineData("named:triple", 3, "triple")]
+    public void A_set_hands_kind_is_read_from_its_row(string kind, int expected, string? named)
+    {
+        Assert.Equal(new SetHand(1, 2, (SetHandKind)expected, named), DealLevers.Parse(new CardSetHandRow(1, 5, 2, kind)));
+    }
+
+    [Theory]
+    [InlineData("named:")]
+    [InlineData("best")]
+    [InlineData("")]
+    public void A_kind_this_host_does_not_know_is_no_set_hand(string kind)
+    {
+        Assert.Null(DealLevers.Parse(new CardSetHandRow(1, 5, 2, kind)));
+    }
+
+    private static DealLevers Levers(FakeStore store, bool labClosed = true) =>
+        new(store, () => [101, 102, 103, 104, 101], () => labClosed, new FakeTimeProvider(), NullLogger.Instance);
+
+    private static DealSteered Steered(long roundId, SetHand setHand) =>
+        new(roundId, 4, DealLever.SetHand, setHand, "strongest", 200, true, [new(0, 101, 3, 120), new(1, 102, 0, 80)]);
+
+    private sealed class FakeStore : ICardDealLevers
+    {
+        public List<CardDealBiasRow> Bias { get; init; } = [];
+
+        public List<CardSetHandRow> SetHands { get; init; } = [];
+
+        public Dictionary<long, short> Labels { get; } = [];
+
+        public bool Fails { get; set; }
+
+        public int Reads { get; private set; }
+
+        public List<long> LabelsAskedFor { get; } = [];
+
+        public Task<CardDealLeverRows> ReadAsync(CancellationToken cancellationToken)
+        {
+            Reads++;
+            return Fails ? throw new TimeoutException("The database did not answer.") : Task.FromResult(new CardDealLeverRows(Bias, SetHands));
+        }
+
+        public Task<IReadOnlyDictionary<long, short>> LabelsAsync(IReadOnlyCollection<long> players, CancellationToken cancellationToken)
+        {
+            LabelsAskedFor.Clear();
+            LabelsAskedFor.AddRange(players);
+            return Task.FromResult<IReadOnlyDictionary<long, short>>(players.Where(Labels.ContainsKey).ToDictionary(player => player, player => Labels[player]));
+        }
+
+        public Task WriteSteeredAsync(CardDealSteeredRow row, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}

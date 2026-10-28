@@ -109,4 +109,16 @@ internal static partial class TableLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The switch of game {GameId} could not be read ({Failures} time(s) in a row): {Fault}. What the host knew of it stands; no money is decided on it.")]
     public static partial void SwitchNotRead(ILogger logger, int gameId, int failures, string fault);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Table {TableId}, round {RoundId}: dealt by the admin's lever ({Goal}), one of {Candidates} deal(s) drawn; goal met: {Reached}.")]
+    public static partial void DealSteered(ILogger logger, long tableId, long roundId, string goal, int candidates, bool reached);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Table {TableId}, round {RoundId}: steering the deal by the admin's levers threw {Fault}. The round is dealt as any round is.")]
+    public static partial void DealNotSteered(ILogger logger, long tableId, long roundId, string fault);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The admin's levers over the card deals could not be read ({Failures} time(s) in a row): {Fault}. No deal is steered until they are.")]
+    public static partial void LeversNotRead(ILogger logger, int failures, string fault);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Steered round {RoundId} could not be written down after {Attempts} attempt(s): {Fault}. Its journal line is lost; a set hand it applied stays pending in the database and is spent in this host's memory only.")]
+    public static partial void SteeredNotWritten(ILogger logger, long roundId, int attempts, string fault);
 }

@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Platform.GameHost.Tables;
 using Platform.Protocol.MauBinh;
@@ -17,8 +18,11 @@ namespace Platform.GameHost.Games.MauBinh;
 /// package): it invites (204), takes "ready" (5) from every seat, counts down with this game's 607 and deals the ready
 /// seats, or at once on the owner's 698 — a command of the frame, not of this game.
 /// </remarks>
-internal sealed class MauBinhGame : ITableGame
+internal sealed class MauBinhGame : ITableGame, ISteerableDeal
 {
+    /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): a Mậu Binh the seat can declare.</summary>
+    public const string NaturalHand = "natural";
+
     /// <summary>The rules a round is played and, later, settled again under: stored with every round.</summary>
     public const int RulesVersion = 1;
 
@@ -66,13 +70,25 @@ internal sealed class MauBinhGame : ITableGame
     public JsonArray Snapshot(TableSnapshot table) => MauBinhFrames.TableSnapshot(table);
 
     /// <summary>Shuffles and deals, every choice drawn from the frame's source (51 draws; an answer outside its bound deals nothing).</summary>
-    public ITableRound Deal(DealRequest request, IRandomSource random)
+    public ITableRound Deal(DealRequest request, IRandomSource random) => Round(request, Draw(request, random));
+
+    public ImmutableArray<string> NamedHands { get; } = [NaturalHand];
+
+    public object Draw(DealRequest request, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
-        var deal = MauBinhRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random));
-        return MauBinhRound.Dealt(request, deal, Rules.RakeBasisPoints);
+        return MauBinhRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random));
     }
+
+    public ITableRound Round(DealRequest request, object drawn) => MauBinhRound.Dealt(request, (MauBinhRules.Deal)drawn, Rules.RakeBasisPoints);
+
+    public long Strength(object drawn, int seat) => MauBinhStrength.Of(CardsOf(drawn, seat));
+
+    /// <summary>A Mậu Binh the seat can declare ("tới trắng" — the player still declares it: one nobody declares plays as rows, owner's L5).</summary>
+    public bool Holds(object drawn, int seat, string named) => named == NaturalHand && MauBinhStrength.NaturalOf(CardsOf(drawn, seat)) is not null;
+
+    private static ImmutableArray<MauBinhRules.Card> CardsOf(object drawn, int seat) => ((MauBinhRules.Deal)drawn).Hands.Single(hand => hand.Seat == seat).Cards;
 
     /// <summary>The frame's one source of chance, as the rules ask for theirs.</summary>
     private sealed class Shuffle(IRandomSource random) : MauBinhRules.IRandomSource

@@ -9,6 +9,7 @@ using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
@@ -107,6 +108,18 @@ internal static class CardTableHosting
             provider.GetRequiredService<TimeProvider>(),
             Log(provider)));
 
+        // The admin's levers over the deals (docs/THIET-KE-CAN-THIEP-GAME-BAI.md), on the platform's pool: read every two
+        // seconds off the tables' loops — the labels of the players the HOST seats (asked of it at each read, as the
+        // registry writer asks it) — and behind the lab gate every intervention shares.
+        services.AddSingleton<ICardDealLevers>(provider => new CardDealLeverStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        services.AddSingleton(provider => new DealLevers(
+            provider.GetRequiredService<ICardDealLevers>(),
+            () => provider.GetRequiredService<TableHost>().Players(),
+            () => IdentityOptions.RegistrationClosed(configuration),
+            provider.GetRequiredService<TimeProvider>(),
+            Log(provider)));
+        services.AddSingleton(provider => new TableDealer(provider.GetRequiredService<DealLevers>(), Log(provider)));
+
         // The writer asks the garbage rule's question of the tables the HOST holds — once its slot is swept; the host is
         // asked for them at each look, not when the writer is built (the host is built with the writer).
         services.AddSingleton(provider => new RegistryWriter(
@@ -132,6 +145,7 @@ internal static class CardTableHosting
             // ONE rule for a chat line on the platform: the one game #1 learnt in its reviews.
             ChatLine = TaiXiuChatCommand.Line,
             GameIsOpen = provider.GetRequiredService<GameSwitchCache>().IsOpen,
+            Dealer = provider.GetRequiredService<TableDealer>(),
         });
         services.AddSingleton(provider => new TableHost(
             slot,

@@ -7,6 +7,7 @@ import GameResultPage from './GameResult'
 import AutoLosePage from './AutoLose'
 import BauCuaPage from './BauCua'
 import XocDiaPage from './XocDia'
+import CardDealPage from './CardDeal'
 import * as api from './api'
 import type { AdminUser } from './api'
 
@@ -232,7 +233,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'baucua' | 'xocdia' | 'sicbo' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'baucua' | 'xocdia' | 'sicbo' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -254,6 +255,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'players', icon: 'users', label: 'Người chơi', group: 'Quản lý' },
   { view: 'games', icon: 'dice', label: 'Đóng/mở game', group: 'Quản lý' },
   { view: 'autolose', icon: 'bolt', label: 'Auto thua', group: 'Quản lý' },
+  { view: 'carddeal', icon: 'trophy', label: 'Can thiệp game bài', group: 'Quản lý' },
   { view: 'cashflow', icon: 'wallet', label: 'Nạp / rút', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
@@ -462,6 +464,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <GameResultPage onExpired={onSignedOut} />
           ) : view === 'autolose' ? (
             <AutoLosePage onExpired={onSignedOut} />
+          ) : view === 'carddeal' ? (
+            <CardDealPage onExpired={onSignedOut} />
           ) : view === 'baucua' ? (
             <BauCuaPage onExpired={onSignedOut} />
           ) : view === 'xocdia' ? (

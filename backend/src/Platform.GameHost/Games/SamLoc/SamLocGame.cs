@@ -19,8 +19,11 @@ namespace Platform.GameHost.Games.SamLoc;
 /// It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns
 /// the clocks and tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.
 /// </remarks>
-internal sealed class SamLocGame : ITableGame
+internal sealed class SamLocGame : ITableGame, ISteerableDeal
 {
+    /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): the seat WINS at the deal ("tới trắng").</summary>
+    public const string InstantWinHand = "instant_win";
+
     /// <summary>
     /// The rules a round is played and, later, played again under: stored with every round. It moves when a rule of
     /// <c>Games.SamLoc</c> that decides who may play what, who wins or what is paid changes.
@@ -72,13 +75,24 @@ internal sealed class SamLocGame : ITableGame
     /// cards, one for a seat to lead — used when the previous winner is not dealt in; an answer outside its bound deals
     /// nothing).
     /// </summary>
-    public ITableRound Deal(DealRequest request, IRandomSource random)
+    public ITableRound Deal(DealRequest request, IRandomSource random) => Round(request, Draw(request, random));
+
+    public ImmutableArray<string> NamedHands { get; } = [InstantWinHand];
+
+    public object Draw(DealRequest request, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
-        var deal = SamLocRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random), PreviousWinner(request));
-        return SamLocRound.Dealt(request, deal, Rules.RakeBasisPoints);
+        return SamLocRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random), PreviousWinner(request));
     }
+
+    public ITableRound Round(DealRequest request, object drawn) => SamLocRound.Dealt(request, (SamLocRules.Deal)drawn, Rules.RakeBasisPoints);
+
+    public long Strength(object drawn, int seat) => SamLocStrength.Of(((SamLocRules.Deal)drawn).Hands.Single(hand => hand.Seat == seat).Hand);
+
+    /// <summary>The instant win of a set hand is the seat that WINS at the deal (the first in the order of play among several).</summary>
+    public bool Holds(object drawn, int seat, string named) =>
+        named == InstantWinHand && InstantWins.Winner((SamLocRules.Deal)drawn) is { } winner && winner.Seat == seat;
 
     /// <summary>
     /// 202 between rounds, and to a viewer during one: the frame's plain snapshot with <c>tfbs</c> — the client times every

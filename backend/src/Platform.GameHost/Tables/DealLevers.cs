@@ -1,0 +1,257 @@
+using System.Collections.Concurrent;
+using System.Collections.Frozen;
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Threading.Channels;
+using Platform.Infrastructure.Tables;
+
+namespace Platform.GameHost.Tables;
+
+/// <summary>
+/// The admin's levers over the card deals as this HOST keeps them (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §6–7): read from
+/// the database every <see cref="Period"/>, off every table's loop, and the deals they steered written down in the
+/// background. A table asks <see cref="SteerFor"/> and is told at once; it never waits for any of this.
+/// </summary>
+/// <remarks>
+/// <para><b>The lab gate.</b> Nothing is steered while public sign-up is open (<c>IdentityOptions.RegistrationClosed</c>,
+/// as every other intervention): the levers are not even read then.</para>
+/// <para><b>Trouble is "no lever".</b> A read that fails leaves the deals to the cryptographic shuffle until a read
+/// succeeds — the auto-lose's rule: a lever that cannot be read forces nothing.</para>
+/// <para><b>A set hand is spent once.</b> The deal that applies it marks it spent HERE at once — no later deal of this
+/// host is offered it — and the writer stamps its row applied (status 1 → 2, under that condition). Until a read no
+/// longer finds it pending, the mark stands.</para>
+/// <para><b>Ranks.</b> A player's rank is its effective label (<c>coalesce(label, kind)</c>, V034), read for the players
+/// this host's tables seat: TEST 3, BOT 2, VIP 1, everybody else — the admin, a player with no label — 0 (owner,
+/// 2026-10-28). A player seated less than a period ago may not be read yet: it ranks 0 until it is.</para>
+/// </remarks>
+/// <param name="players">The players this host's tables seat or keep a place for, now.</param>
+/// <param name="labClosed">Whether public sign-up is closed: the lab gate, asked at every read.</param>
+internal sealed class DealLevers(
+    ICardDealLevers store, Func<IEnumerable<long>> players, Func<bool> labClosed, TimeProvider time, ILogger logger) : IDealLevers
+{
+    /// <summary>How often the levers are read: a change reaches the next deals within it.</summary>
+    public static readonly TimeSpan Period = TimeSpan.FromSeconds(2);
+
+    /// <summary>The pause before a journal line that got no answer is written again, doubled each time.</summary>
+    public static readonly TimeSpan WriteRetryFirst = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Attempts at one journal line before it is given up (logged).</summary>
+    public const int WriteAttempts = 6;
+
+    private const int TestLabel = 6;
+    private const int BotLabel = 2;
+    private const int VipLabel = 7;
+
+    private readonly ConcurrentDictionary<long, byte> _spent = new();
+    private readonly Channel<DealSteered> _toWrite = Channel.CreateUnbounded<DealSteered>(new UnboundedChannelOptions { SingleReader = true });
+    private volatile Levers _now = Levers.None;
+
+    // The read loop's own: reads that failed in a row.
+    private int _failures;
+
+    /// <summary>The rank of an effective label: TEST 3, BOT 2, VIP 1, any other 0.</summary>
+    public static int RankOf(int effectiveLabel) => effectiveLabel switch
+    {
+        TestLabel => 3,
+        BotLabel => 2,
+        VipLabel => 1,
+        _ => 0,
+    };
+
+    public DealSteer? SteerFor(int gameId, ImmutableArray<DealtSeat> seats)
+    {
+        var now = _now;
+        if (!now.Read)
+        {
+            return null;
+        }
+
+        SetHand? setHand = null;
+        foreach (var waiting in now.SetHands)
+        {
+            if (waiting.GameId == gameId && !_spent.ContainsKey(waiting.Hand.Id) && seats.Any(dealt => dealt.PlayerId == waiting.Hand.PlayerId))
+            {
+                setHand = waiting.Hand;
+                break;
+            }
+        }
+
+        var bias = now.Bias.GetValueOrDefault(gameId);
+        if (setHand is null && bias <= 0)
+        {
+            return null;
+        }
+
+        return new DealSteer(bias, [.. seats.Select(dealt => now.Ranks.GetValueOrDefault(dealt.PlayerId))], setHand);
+    }
+
+    public void Steered(DealSteered steered)
+    {
+        if (steered.SetHand is { } setHand)
+        {
+            _spent.TryAdd(setHand.Id, 0);
+        }
+
+        // Unbounded: a write is refused only once the channel is completed, and nothing completes it.
+        _toWrite.Writer.TryWrite(steered);
+    }
+
+    public Task RunAsync(CancellationToken stop) => Task.WhenAll(ReadEveryPeriodAsync(stop), WriteAsync(stop));
+
+    /// <summary>ONE read of the levers. The read loop's body; tests take it by hand.</summary>
+    internal async Task ReadAsync(CancellationToken stop)
+    {
+        try
+        {
+            if (!labClosed())
+            {
+                _now = Levers.None;
+                _failures = 0;
+                return;
+            }
+
+            var rows = await store.ReadAsync(stop);
+            var setHands = ImmutableArray.CreateBuilder<WaitingHand>(rows.SetHands.Count);
+            foreach (var row in rows.SetHands.OrderBy(row => row.Id))
+            {
+                if (Parse(row) is { } hand)
+                {
+                    setHands.Add(new WaitingHand(row.GameId, hand));
+                }
+            }
+
+            var bias = rows.Bias.Where(row => row.Percent > 0).ToFrozenDictionary(row => (int)row.GameId, row => (int)row.Percent);
+            FrozenDictionary<long, int> ranks = FrozenDictionary<long, int>.Empty;
+            if (bias.Count > 0 || setHands.Count > 0)
+            {
+                var seated = players().Distinct().ToArray();
+                if (seated.Length > 0)
+                {
+                    var labels = await store.LabelsAsync(seated, stop);
+                    ranks = labels.ToFrozenDictionary(label => label.Key, label => RankOf(label.Value));
+                }
+            }
+
+            // A set hand no longer pending in the database was stamped applied (or cancelled): its mark here is done.
+            var pending = rows.SetHands.Select(row => row.Id).ToHashSet();
+            foreach (var id in _spent.Keys.Where(id => !pending.Contains(id)))
+            {
+                _spent.TryRemove(id, out _);
+            }
+
+            _now = new Levers(Read: true, bias, setHands.ToImmutable(), ranks);
+            _failures = 0;
+        }
+        catch (Exception fault) when (fault is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            _now = Levers.None;
+            var failures = ++_failures;
+            if (int.IsPow2(failures))
+            {
+                TableLog.LeversNotRead(logger, failures, TableLog.Describe(fault));
+            }
+        }
+    }
+
+    /// <summary>A set hand's kind as its row says it (<c>strongest</c>, <c>weakest</c>, <c>named:&lt;hand&gt;</c>); null for a kind this host does not know.</summary>
+    internal static SetHand? Parse(CardSetHandRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        const string named = "named:";
+        return row.Kind switch
+        {
+            "strongest" => new SetHand(row.Id, row.PlayerId, SetHandKind.Strongest, null),
+            "weakest" => new SetHand(row.Id, row.PlayerId, SetHandKind.Weakest, null),
+            var kind when kind.Length > named.Length && kind.StartsWith(named, StringComparison.Ordinal) =>
+                new SetHand(row.Id, row.PlayerId, SetHandKind.Named, kind[named.Length..]),
+            _ => null,
+        };
+    }
+
+    /// <summary>The line a steered deal is written down as.</summary>
+    internal static CardDealSteeredRow RowOf(DealSteered steered)
+    {
+        ArgumentNullException.ThrowIfNull(steered);
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartArray();
+            foreach (var seat in steered.Seats)
+            {
+                json.WriteStartObject();
+                json.WriteNumber("seat", seat.Seat);
+                json.WriteNumber("player", seat.PlayerId);
+                json.WriteNumber("rank", seat.Rank);
+                json.WriteNumber("strength", seat.Strength);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+        }
+
+        return new CardDealSteeredRow(
+            steered.RoundId, (short)steered.GameId, (short)steered.Lever, steered.SetHand?.Id, steered.Goal, steered.Candidates, steered.Reached,
+            System.Text.Encoding.UTF8.GetString(buffer.ToArray()));
+    }
+
+    private async Task ReadEveryPeriodAsync(CancellationToken stop)
+    {
+        try
+        {
+            while (true)
+            {
+                await ReadAsync(stop);
+                await Task.Delay(Period, time, stop);
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // The host ended.
+        }
+    }
+
+    /// <summary>Every steered deal, in turn: written, or given up after <see cref="WriteAttempts"/> (logged). Lines still waiting when the host ends are lost.</summary>
+    private async Task WriteAsync(CancellationToken stop)
+    {
+        try
+        {
+            await foreach (var steered in _toWrite.Reader.ReadAllAsync(stop))
+            {
+                var row = RowOf(steered);
+                var pause = WriteRetryFirst;
+                for (var attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        await store.WriteSteeredAsync(row, stop);
+                        break;
+                    }
+                    catch (Exception fault) when (fault is not OperationCanceledException || !stop.IsCancellationRequested)
+                    {
+                        if (attempt >= WriteAttempts)
+                        {
+                            TableLog.SteeredNotWritten(logger, steered.RoundId, attempt, TableLog.Describe(fault));
+                            break;
+                        }
+                    }
+
+                    await Task.Delay(pause, time, stop);
+                    pause *= 2;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // The host ended.
+        }
+    }
+
+    /// <summary>A set hand waiting, and its game.</summary>
+    private sealed record WaitingHand(int GameId, SetHand Hand);
+
+    /// <summary>The levers as one read found them; <see cref="None"/> before the first read, after a failed one, and while the lab gate is open.</summary>
+    private sealed record Levers(bool Read, FrozenDictionary<int, int> Bias, ImmutableArray<WaitingHand> SetHands, FrozenDictionary<long, int> Ranks)
+    {
+        public static Levers None { get; } = new(false, FrozenDictionary<int, int>.Empty, [], FrozenDictionary<long, int>.Empty);
+    }
+}

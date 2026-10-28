@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.TienLen;
 using Platform.GameHost.Tables;
@@ -17,8 +18,11 @@ namespace Platform.GameHost.Games.TienLen;
 /// It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns
 /// the clocks and tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.
 /// </remarks>
-internal sealed class TienLenGame : ITableGame
+internal sealed class TienLenGame : ITableGame, ISteerableDeal
 {
+    /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): the seat WINS at the deal ("ăn trắng").</summary>
+    public const string InstantWinHand = "instant_win";
+
     /// <summary>
     /// The rules a round is played and, later, played again under: stored with every round. It moves when a rule of
     /// <c>Games.TienLen</c> that decides who may play what, who wins or what is paid changes.
@@ -72,12 +76,34 @@ internal sealed class TienLenGame : ITableGame
     /// Shuffles and deals, every choice drawn from the frame's source (<c>Deal.Shuffle</c> asks it 52 times: 51 for the
     /// cards, one for the seat that plays first; an answer outside its bound deals nothing).
     /// </summary>
-    public ITableRound Deal(DealRequest request, IRandomSource random)
+    public ITableRound Deal(DealRequest request, IRandomSource random) => Round(request, Draw(request, random));
+
+    public ImmutableArray<string> NamedHands { get; } = [InstantWinHand];
+
+    public object Draw(DealRequest request, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
         var deal = TienLenRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random));
-        return TienLenRound.Dealt(request, deal, IsOpening(request), Rules.RakeBasisPoints);
+        return new Drawn(deal, IsOpening(request) ? InstantWins.OpeningRound : InstantWins.OtherRounds);
+    }
+
+    public ITableRound Round(DealRequest request, object drawn)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return TienLenRound.Dealt(request, ((Drawn)drawn).Deal, IsOpening(request), Rules.RakeBasisPoints);
+    }
+
+    public long Strength(object drawn, int seat)
+    {
+        var (deal, inForce) = (Drawn)drawn;
+        return TienLenStrength.Of(deal.Hands.Single(hand => hand.Seat == seat).Hand, inForce);
+    }
+
+    public bool Holds(object drawn, int seat, string named)
+    {
+        var (deal, inForce) = (Drawn)drawn;
+        return named == InstantWinHand && InstantWins.Winner(deal, inForce) is { } winner && winner.Seat == seat;
     }
 
     /// <summary>Tiến Lên's table snapshot is the plain one: no field of its own beyond what a resuming seat's frame adds.</summary>
@@ -100,4 +126,7 @@ internal sealed class TienLenGame : ITableGame
     {
         public override string ToString() => "a round was dealt here";
     }
+
+    /// <summary>A deal not yet a round, and the instant wins in force for it.</summary>
+    private sealed record Drawn(TienLenRules.Deal Deal, ImmutableArray<InstantWinKind> InForce);
 }

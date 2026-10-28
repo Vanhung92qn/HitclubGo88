@@ -49,7 +49,7 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `THIET-KE-BOT-CHUNG.md` | **Nguồn sự thật về bot** (v3: bot ví chỉ game bài; Tài Xỉu/ghế toàn ảo) |
 | `THIET-KE-HU.md` | Khung hũ chung (Mô hình A — hũ ảo, admin set nổ) |
 | `THIET-KE-ADMIN-CAN-THIEP.md` | **Móng can thiệp admin** (set-cầu/auto/nổ hũ/bonus dùng chung mọi game) — đọc trước khi thêm lever cho game mới |
-| `THIET-KE-CAN-THIEP-GAME-BAI.md` | **Can thiệp game bài** — bias chia bài theo nhãn TEST > BOT > USER + set bài một ván (chọn trong K bộ chia ứng viên). **Đề xuất, chờ duyệt** (2026-10-28) |
+| `THIET-KE-CAN-THIEP-GAME-BAI.md` | **Can thiệp game bài** — bias chia bài theo nhãn TEST > BOT > VIP > USER + set bài một ván (chọn trong K bộ chia ứng viên), trang admin "Can thiệp game bài". **Đã làm** 2026-10-28 (V093; chỗ khác thiết kế: §12) |
 | `THIET-KE-VI-BAN.md` | **Ví bàn** — mô hình tiền thứ hai của khung bàn bài (mua chip vào bàn: Liêng, sau là Poker/Xì Tố). Đã duyệt 2026-10-26; **đã làm** (tag `p6-framework-2`; chỗ khác thiết kế: §13) |
 
 ## 4. 📐 Hồ sơ kiến trúc nền (vẫn ở top-level — lịch sử của hệ ĐANG chạy, đọc khi cần hiểu "vì sao")

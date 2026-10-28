@@ -641,7 +641,7 @@ internal sealed partial class TableActor
             }
 
             Refresh(held.Seats, posted: _buyIn is null);
-            var round = _game.Deal(request, _random) ?? throw new InvalidOperationException("A game dealt no round.");
+            var round = _dealer.Deal(_game, TableId, _liveRound ?? 0, request, _random) ?? throw new InvalidOperationException("A game dealt no round.");
             if (round.Begin() is not RoundStep.Moved begun)
             {
                 throw new InvalidOperationException("A round did not begin.");

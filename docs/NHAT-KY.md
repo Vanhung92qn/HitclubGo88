@@ -5,6 +5,43 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
+
+- **Việc** (chủ dự án duyệt `THIET-KE-CAN-THIEP-GAME-BAI.md` §11 "theo đề xuất"): hai cần gạt cho 5 game bài trên khung bàn
+  (Tiến Lên 1, Sâm 2, Mậu Binh 4, Liêng 5, Phỏm 8). **Bias %** mỗi game: tỉ lệ ván server chọn bộ chia xếp tay bài theo nhãn
+  **TEST > BOT > VIP > còn lại** (admin, chưa gắn nhãn). **Set bài một ván** cho một tài khoản ở một game: mạnh nhất / yếu nhất
+  / bài đích danh (Liêng Sáp, Liêng · Mậu Binh tới trắng · Tiến Lên ăn trắng · Sâm tới trắng). Set một ván > bias > RNG; chỉ áp
+  khi đăng ký đóng. Trang admin mới "Can thiệp game bài" (`/api/admin/card-deal`).
+- **Cách làm**: không ép hoán vị. Game rút **nhiều bộ chia ứng viên** bằng chính hàm xáo của luật thuần (nguồn mật mã của bàn),
+  chấm sức bài từng ghế, bàn chơi **một** bộ, bỏ phần còn lại — không ai nhận khung của bộ bị bỏ. Bias lấy bộ **đầu tiên** xếp
+  đúng mọi cặp hạng (bài chỉ đẹp hơn, nhìn tự nhiên); set một ván lấy mạnh/yếu nhất trong 200 bộ; bài đích danh tìm trong 20.000
+  bộ, không thấy thì lấy bộ mạnh nhất và ghi "không đạt". Điểm sức bài: Liêng **chính xác** theo luật so bài; Mậu Binh tới trắng
+  rồi tổng điểm 3 chi xếp tham lam; Tiến Lên / Sâm ăn trắng rồi heuristic (heo, tứ quý, đôi thông, sảnh, lá lẻ); Phỏm điểm rác.
+- **Tệp chính**: khung `Tables/Abstractions/DealSteering.cs` (`ISteerableDeal`: `Draw`, `Strength`, `Holds`, `Round` —
+  tệp mới, 3 tệp đóng băng không đổi), `Tables/TableDealer.cs` (bộ chọn, `DealChoice`), `Tables/DealLevers.cs` (cache cần gạt
+  cấp host đọc mỗi 2 s + ghi nhật ký nền), `TableActor.Round.cs:644` (một dòng: `_dealer.Deal(...)`), `TableServices.Dealer`
+  (mặc định `TableDealer.Plain` = không cần gạt), vòng lặp `services.Dealer.RunAsync` của `TableHost`; 5 lớp `…Game.cs` tách
+  `Deal = Round(Draw)` + `TienLenStrength`, `SamLocStrength`, `MauBinhStrength`; `Platform.Infrastructure/Tables/CardDealLevers.cs`
+  (platform_app), `Backoffice/CardDealAdmin.cs` (backoffice_app), `V093_card_deal_levers.sql` (`card_deal_bias`,
+  `card_deal_override` + UNIQUE "một lệnh chờ mỗi (game, tài khoản)", `card_deal_rigging` = nhật ký, không khoá ngoại tới
+  `card_round` vì nén sổ cái xoá ván cũ); admin `AdminCardDealEndpoints.cs` + `web/src/CardDeal.tsx`.
+- **Đường tiền không đổi**: giữ tiền đã commit trước khi chia; ván được chọn quyết toán như mọi ván. Nhật ký chỉ ghi điểm sức
+  bài, không ghi lá. Set một ván áp đúng một lần: bàn đánh dấu "đã dùng" trong bộ nhớ host ngay, bộ ghi đổi trạng thái 1 → 2 có
+  điều kiện cùng giao dịch với dòng nhật ký (gửi lại vô hại).
+- 🔴 **Cạm bẫy / đánh đổi**: (1) Thiết kế định "đọc cần gạt bất đồng bộ trước lúc chia" — **không được**: `TableFrameCoreTests`
+  cấm bàn chờ bất cứ gì ngoài tiền của chính ván ⇒ cache cấp host (giống `GameSwitchCache`); đổi cần gạt có hiệu lực ≤ 2 s; người
+  vừa ngồi < 2 s chưa có nhãn ⇒ hạng 0. (2) Thiết kế định `Score(ITableRound, seat)` — **không được**: tệp ván của từng game bị
+  chốt "không đọc tay bài" ⇒ game chấm bộ chia của luật thuần trước khi thành ván. (3) Thời gian trong vòng lặp bàn (Release,
+  máy viết code): Tiến Lên / Liêng / Phỏm vài ms; Mậu Binh bias ~50 ms, mạnh nhất ~110 ms, tìm bài đích danh không thấy ~300 ms.
+  (4) Mậu Binh tới trắng không tìm "3 sảnh" (phải thử cách xếp); người chơi vẫn phải tự báo binh. (5) Trang admin hiện điểm sức
+  bài của mọi ghế khi ván còn đang chơi — chấp nhận ở sandbox (admin = người chơi duy nhất).
+- **Kiểm**: `TableDealerTests` (13: bias 100% / 0% / 30%, một hạng, mạnh/yếu nhất, bài đích danh, không thấy, set một ván thắng
+  bias, lái bài ném lỗi ⇒ chia thường), `SteerableGamesTests` (`Deal == Round(Draw)` từng game, cùng seed cùng khung; Liêng 12.000
+  cặp so khớp `Hand.Compare`; tới trắng Mậu Binh; ăn trắng Tiến Lên; Phỏm; danh sách bài đích danh admin = game), `DealLeversTests`,
+  `CardDealLeversTests` (PostgreSQL thật: thay lệnh chờ, UNIQUE, áp một lần, cổng đăng ký, nhãn hiệu lực), `LiveMigrationTests`.
+  Các test bàn bài + 5 game có sẵn: 608 xanh, 0 đỏ. Đột biến (đều đỏ đúng bài rồi khôi phục): đảo mạnh/yếu ở set một ván; bỏ thứ
+  hạng nhãn ở bias; đảo trọng số loại/chiều cao điểm Liêng; bỏ UNIQUE lệnh chờ.
+
 ## 2026-10-28 — Buồng lái: bàn 4 người + não chơi khá hơn (`e2e/cockpit/`)
 
 - **Bàn 4 người** (`admingame` … `admingame4`, 4 cửa sổ cô lập, cả 4 đều chạy 86–146 khung/giây): Tiến Lên 4/4 #720, #723,

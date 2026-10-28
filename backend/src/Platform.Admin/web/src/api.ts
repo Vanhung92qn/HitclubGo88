@@ -392,3 +392,74 @@ export async function getXocDiaTable(id: number, room: number): Promise<Result<X
   const res = await fetch(`/api/admin/games/${id}/xocdia-table?room=${room}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as XocDiaTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// Card-game intervention (P8 LAB, docs/THIET-KE-CAN-THIEP-GAME-BAI.md): a per-game bias dial — the % of deals steered by
+// the seats' labels, TEST > BOT > VIP > everybody else — and a one-round set hand for a player (kind 'strongest',
+// 'weakest' or 'named:<hand>'). The game host applies both only while sign-up is closed (labClosed).
+// setHands[].status: 1 pending · 2 applied · 3 cancelled. steered[].lever: 1 bias · 2 set hand. steered[].roundStatus:
+// 1 playing · 2 settled · 3 voided · 4 quarantined. seats[].rank: 3 TEST · 2 BOT · 1 VIP · 0 others; net once settled.
+export interface CardDealPage {
+  labClosed: boolean
+  bias: Array<{ gameId: number; percent: number; updatedBy: string | null; updatedAt: string | null }>
+  namedHands: Record<string, string[]>
+  setHands: Array<{
+    id: number
+    gameId: number
+    playerId: number
+    username: string
+    kind: string
+    status: number
+    createdBy: string
+    createdAt: string
+    note: string | null
+    appliedRoundId: number | null
+    appliedAt: string | null
+  }>
+  steered: Array<{
+    roundId: number
+    gameId: number
+    lever: number
+    setHandId: number | null
+    goal: string
+    candidates: number
+    reached: boolean
+    at: string
+    roundStatus: number | null
+    seats: Array<{ seat: number; playerId: number; username: string | null; rank: number; strength: number; net: number | null }>
+  }>
+}
+
+export async function getCardDeal(): Promise<Result<CardDealPage>> {
+  const res = await fetch('/api/admin/card-deal', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardDealPage } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setCardBias(gameId: number, percent: number): Promise<Result<number>> {
+  const res = await fetch(`/api/admin/card-deal/bias/${gameId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ percent }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { percent: number }).percent }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setCardHand(gameId: number, username: string, kind: string, note: string | null): Promise<Result<null>> {
+  const res = await fetch('/api/admin/card-deal/set-hand', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gameId, username, kind, note }),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function cancelCardHand(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/card-deal/set-hand/${id}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cancelled: boolean }).cancelled }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}

@@ -171,6 +171,9 @@ internal sealed class TableHost(
     /// <summary>The garbage rule's question, for the registry writer's looks: nothing is this host's before its slot is swept, or once it was taken.</summary>
     public RowHeld HeldAs(SeatRow row) => _serving?.Directory.HeldAs(row) ?? RowHeld.NotOurs;
 
+    /// <summary>The players this host's tables seat or keep a place for, as their glances say: whose labels the deal levers read.</summary>
+    public IEnumerable<long> Players() => _serving?.Directory.Players() ?? [];
+
     /// <summary>Started and supervised from HERE, before the host serves: since .NET 10 ExecuteAsync starts later, on the thread pool.</summary>
     public override Task StartAsync(CancellationToken cancellationToken)
     {
@@ -178,7 +181,7 @@ internal sealed class TableHost(
         _loops =
         [
             services.Clock.RunAsync(stop), services.RoundIds.RunAsync(stop), writer.RunAsync(stop), switches.RunAsync(stop),
-            ReadSlotsAsync(stop), ServeAsync(stop), BeatAsync(stop),
+            services.Dealer.RunAsync(stop), ReadSlotsAsync(stop), ServeAsync(stop), BeatAsync(stop),
         ];
         _supervised = BackgroundLoops.SuperviseAsync("the card tables' host", stop, _loops);
         return base.StartAsync(cancellationToken);

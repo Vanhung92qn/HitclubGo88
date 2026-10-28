@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Phom;
@@ -18,8 +19,15 @@ namespace Platform.GameHost.Games.Phom;
 /// It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns
 /// the clocks and tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.
 /// </remarks>
-internal sealed class PhomGame : ITableGame
+internal sealed class PhomGame : ITableGame, ISteerableDeal
 {
+    // A strength: what ten cards of the most points (130) left over still keep above zero, ten a point, a meld worth a
+    // few points, a "cạ" worth less.
+    private const long DeadwoodFloor = 2_000;
+    private const int PerPointLeft = 10;
+    private const int PerMeld = 40;
+    private const int PartialMeld = 15;
+
     /// <summary>
     /// The rules a round is played and, later, played again under: stored with every round. It moves when a rule of
     /// <c>Games.Phom</c> that decides who may play what, who wins or what is paid changes.
@@ -77,13 +85,33 @@ internal sealed class PhomGame : ITableGame
     /// Shuffles and deals, every choice drawn from the frame's source (<c>Deal.Shuffle</c> asks it 51 times for the
     /// cards, and once more for the seat that plays first unless the last winner is dealt in).
     /// </summary>
-    public ITableRound Deal(DealRequest request, IRandomSource random)
+    public ITableRound Deal(DealRequest request, IRandomSource random) => Round(request, Draw(request, random));
+
+    /// <summary>Phỏm names no hand a set hand could ask for: its rounds are won in the play (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5).</summary>
+    public ImmutableArray<string> NamedHands { get; } = [];
+
+    public object Draw(DealRequest request, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
-        var deal = PhomRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], FirstSeat(request), new Shuffle(random));
-        return PhomRound.Dealt(request, deal, Rules.RakeBasisPoints);
+        return PhomRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], FirstSeat(request), new Shuffle(random));
     }
+
+    public ITableRound Round(DealRequest request, object drawn) => PhomRound.Dealt(request, (PhomRules.Deal)drawn, Rules.RakeBasisPoints);
+
+    /// <summary>
+    /// The fewer points left over once the dealt cards are laid as well as they can be, the stronger (the rules' own
+    /// search, <see cref="Melds.Best"/>); a meld made already, and a "cạ" that a card would make one of, count too. A
+    /// heuristic that only orders hands for the levers.
+    /// </summary>
+    public long Strength(object drawn, int seat)
+    {
+        var hand = ((PhomRules.Deal)drawn).Hands.Single(dealt => dealt.Seat == seat).Hand;
+        var best = Melds.Best(hand, CardSet.Empty) ?? throw new InvalidOperationException("A hand with nothing eaten always has an arrangement.");
+        return DeadwoodFloor - (PerPointLeft * best.Deadwood.Points) + (PerMeld * best.Melds.Length) + (Melds.HasPartialMeld(best.Deadwood) ? PartialMeld : 0);
+    }
+
+    public bool Holds(object drawn, int seat, string named) => false;
 
     /// <summary>Phỏm's table snapshot is the plain one: a resuming seat's own frame adds the round (<c>pi</c>, cards, melds).</summary>
     public JsonArray Snapshot(TableSnapshot table) => TableFrames.Snapshot(table);

@@ -1,6 +1,6 @@
 # Thiết kế: Can thiệp game bài — bias chia bài theo nhãn + set bài một ván
 
-> **Trạng thái: ĐỀ XUẤT — chờ chủ dự án duyệt (2026-10-28). Chưa có dòng mã nào.** Câu hỏi cần chốt: §11.
+> **Trạng thái: ĐÃ LÀM (2026-10-28).** Chủ dự án duyệt §11 "theo đề xuất" cùng ngày. Mã khác thiết kế ở đâu: **§12**.
 
 ## Mục lục
 1. Mục tiêu & phạm vi
@@ -13,7 +13,8 @@
 8. An toàn đường tiền
 9. Kiểm thử
 10. Kế hoạch từng bước
-11. Câu hỏi chờ chủ dự án
+11. Câu hỏi đã chốt
+12. Đã làm — chỗ khác thiết kế
 
 ## 1. Mục tiêu & phạm vi
 
@@ -130,12 +131,30 @@ Mỗi game một hàm thuần `điểm(tay bài lúc chia)` — số càng lớn
 | 4 | Endpoint admin + trang "Can thiệp game bài" | test endpoint + mở trang |
 | 5 | Deploy + kiểm sống bằng buồng lái | `verify.sh` + đếm ván thắng |
 
-## 11. Câu hỏi chờ chủ dự án
+## 11. Câu hỏi đã chốt (chủ dự án, 2026-10-28: "theo đề xuất")
 
-1. Làm **cả hai** cần gạt (bias % theo nhãn + set bài một ván)? — *đề xuất: cả hai.*
-2. Thứ hạng nhãn: TEST > BOT > USER. Nhãn khác (VIP, admin, không nhãn) xếp vào đâu? — *đề xuất: VIP ngay dưới BOT; admin
-   và không nhãn = USER.*
+1. Làm **cả hai** cần gạt (bias % theo nhãn + set bài một ván). ✅
+2. Thứ hạng nhãn: **TEST > BOT > VIP > USER**; admin và tài khoản chưa gắn nhãn = USER. ✅
 3. Tiến Lên / Sâm / Phỏm: bias chỉ cho "bài đẹp hơn", không bảo đảm thắng; muốn chắc thắng thì set một ván "ăn trắng / tới
-   trắng". Đồng ý?
-4. Danh sách bài đích danh ở §5 đủ chưa, muốn thêm bộ nào?
-5. Phần móc nằm trong khung bàn (của lead), không sửa 3 tệp đóng băng — để tôi làm và báo lead?
+   trắng". ✅
+4. Bài đích danh như §5: Liêng Sáp + Liêng · Mậu Binh tới trắng · Tiến Lên ăn trắng · Sâm tới trắng · Phỏm không có. ✅
+5. Phiên chính làm phần móc trong khung bàn (không sửa 3 tệp đóng băng) rồi báo lead. ✅
+
+## 12. Đã làm — chỗ khác thiết kế
+
+| Thiết kế ghi | Mã làm | Vì sao |
+|---|---|---|
+| `IDealScorer.Score(ITableRound round, int seat)` (§6) | `ISteerableDeal` (`Tables/Abstractions/DealSteering.cs`): `Draw` · `Strength` · `Holds` · `Round`; `Deal = Round(Draw)` ở cả 5 game | `ITableRound` không lộ tay bài và tệp ván của từng game bị chốt kiểm "không đọc tay bài" (`TienLenPlugInTests`…). Game chấm chính bộ chia của luật thuần **trước khi** thành ván — không tệp ván nào phải đổi |
+| Bộ chia "đọc cần gạt (bất đồng bộ, trước lúc chia)" (§6) | `DealLevers` cấp host đọc DB **mỗi 2 giây** ngoài vòng lặp bàn; bàn hỏi đồng bộ, không chờ | `TableFrameCoreTests`: bàn chỉ được chờ tiền của chính ván mình. Đổi cần gạt có hiệu lực trong ≤ 2 s; người vừa ngồi < 2 s có thể chưa có nhãn (hạng 0) |
+| Bias chọn ứng viên "khớp thứ hạng nhất" | Lấy ứng viên **đầu tiên** xếp đúng mọi cặp hạng (nhìn tự nhiên: bài chỉ đẹp hơn, không phải bài khủng); không có thì lấy ứng viên đúng nhiều cặp nhất | Bias 100% mà ván nào TEST cũng có Sáp thì lộ. Muốn bài khủng: set một ván "mạnh nhất" (lấy mạnh nhất trong 200 bộ) |
+| Mậu Binh tới trắng | Tìm các loại chỉ cần lá (6 đôi, 5 đôi 1 xám, đồng hoa, sảnh rồng…) + 3 thùng (chia theo chất 5-5-3). **Không tìm 3 sảnh** | 3 sảnh phải thử cách xếp; hiếm. Người chơi vẫn phải tự báo binh (luật L5) |
+| Điểm Mậu Binh "sức thế xếp tốt nhất" | Xếp tham lam: 5 lá mạnh nhất, 5 lá mạnh nhất còn lại, 3 lá cuối (~1.350 lần chấm, không phải 72.072 của `AutoArrange`) | Thời gian: bias Mậu Binh ~50 ms, set mạnh nhất ~110 ms, tìm bài đích danh không thấy ~300 ms (đo bản Release trên máy viết code) |
+| Đọc cần gạt lỗi ⇒ RNG | Như thiết kế; thêm: lái bài ném lỗi ⇒ chia RNG thường + dòng log `DealNotSteered`, không đóng bàn | Cần gạt không phải phanh |
+
+**Tệp chính:** khung `Tables/TableDealer.cs` (bộ chọn + `DealChoice`), `Tables/DealLevers.cs` (cache + ghi nhật ký nền),
+`TableActor.Round.cs:644` (một dòng), `TableServices.Dealer`; game `Games/*/…Game.cs` + `TienLenStrength`, `SamLocStrength`,
+`MauBinhStrength`; hạ tầng `Platform.Infrastructure/Tables/CardDealLevers.cs` (platform_app),
+`Backoffice/CardDealAdmin.cs` (backoffice_app); `V093_card_deal_levers.sql`; admin `AdminCardDealEndpoints.cs` + `web/src/CardDeal.tsx`.
+**Kiểm:** `TableDealerTests`, `SteerableGamesTests`, `DealLeversTests` (GameHost) · `CardDealLeversTests` (PostgreSQL thật) ·
+`LiveMigrationTests` (V093 trong thứ tự). Đột biến (đều đỏ rồi khôi phục): đảo mạnh/yếu ở set một ván; bỏ thứ hạng nhãn ở bias;
+đảo trọng số loại/chiều cao của điểm Liêng; bỏ UNIQUE "một lệnh chờ".

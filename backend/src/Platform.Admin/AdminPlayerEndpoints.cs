@@ -11,7 +11,8 @@ namespace Platform.Admin;
 /// <item><c>POST /api/admin/players/{id}/label</c> — {label: 1..7 | null} sets or clears the label. Needs a session, a
 ///   superadmin, and the CSRF token. Audited.</item>
 /// </list>
-/// No bias — reading the label to steer dealing is Cấp 2, out of this phase. Shared plumbing: <see cref="AdminHttp"/>.
+/// The label steers the card deals elsewhere (the game host's deal levers; the admin's dial: <see cref="AdminCardDealEndpoints"/>).
+/// Shared plumbing: <see cref="AdminHttp"/>.
 /// </summary>
 public static class AdminPlayerEndpoints
 {

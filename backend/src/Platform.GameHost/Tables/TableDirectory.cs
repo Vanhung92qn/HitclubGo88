@@ -95,6 +95,19 @@ internal sealed class TableDirectory : IDisposable
 
     public TableActor? Find(long tableId) => _tables.TryGetValue(tableId, out var held) ? held.Table : null;
 
+    /// <summary>The players seated or with a place kept at the tables open now, as each table's glance says. Any thread.</summary>
+    public IEnumerable<long> Players()
+    {
+        foreach (var held in _tables.Values)
+        {
+            var glance = held.Table.Glance;
+            foreach (var player in glance.Seated.Concat(glance.Reserved))
+            {
+                yield return player;
+            }
+        }
+    }
+
     /// <summary>
     /// THE GARBAGE RULE's one question (docs/THIET-KE-P6.md §5.8), asked of ONE look at the table: a seat row of this
     /// host's slot UNDER THIS HOST'S EPOCH is ended only when NO seat in memory keeps its id AND its player has no place

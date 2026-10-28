@@ -35,6 +35,12 @@ internal sealed record TableServices(
     /// default would have been a table whose chat is silently dead — or a second rule.
     /// </summary>
     public required Func<string, string?> ChatLine { get; init; }
+
+    /// <summary>
+    /// Who deals a round: the game's own deal, or one the admin's levers chose among the game's deals
+    /// (docs/THIET-KE-CAN-THIEP-GAME-BAI.md). A host that gives none deals every round the game's own way.
+    /// </summary>
+    public TableDealer Dealer { get; init; } = TableDealer.Plain;
 }
 
 /// <summary>Which table: its row's id, its game, its stake, its size, and the claim of the host that opened it.</summary>
@@ -98,6 +104,7 @@ internal sealed partial class TableActor : IClockTarget
     private readonly RoundIdPool _roundIds;
     private readonly TableClock _clock;
     private readonly IRandomSource _random;
+    private readonly TableDealer _dealer;
     private readonly IRegistryWrites _registry;
     private readonly RetryJitter _jitter;
     private readonly TimeProvider _time;
@@ -162,6 +169,7 @@ internal sealed partial class TableActor : IClockTarget
         _roundIds = services.RoundIds;
         _clock = services.Clock;
         _random = services.Random;
+        _dealer = services.Dealer;
         _registry = services.Registry;
         _jitter = services.Jitter;
         _time = services.Time;

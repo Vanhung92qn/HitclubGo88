@@ -1,0 +1,349 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Icon } from './icons'
+import * as api from './api'
+import type { CardDealPage } from './api'
+
+// The card games the tables host: gid -> name (game.card_game carries no name).
+const GAMES: Record<number, string> = {
+  1: 'Tiến Lên',
+  2: 'Sâm Lốc',
+  4: 'Mậu Binh',
+  5: 'Liêng',
+  8: 'Phỏm',
+}
+
+// A named hand of a set hand, as the owner calls it, by game: the server's codes (ISteerableDeal.NamedHands).
+const NAMED: Record<string, string> = {
+  '1:instant_win': 'Ăn trắng',
+  '2:instant_win': 'Tới trắng',
+  '4:natural': 'Mậu Binh tới trắng',
+  '5:triple': 'Sáp',
+  '5:straight': 'Liêng',
+}
+
+// A seat's rank in the bias (V034 effective label): 3 TEST · 2 BOT · 1 VIP · 0 everybody else.
+const RANKS: Record<number, { name: string; cls: string }> = {
+  3: { name: 'TEST', cls: 'test' },
+  2: { name: 'BOT', cls: 'bot' },
+  1: { name: 'VIP', cls: 'vip' },
+  0: { name: 'USER', cls: 'user' },
+}
+
+const STATUS: Record<number, { name: string; cls: string }> = {
+  1: { name: 'Đang chờ', cls: 'wait' },
+  2: { name: 'Đã áp', cls: 'ok' },
+  3: { name: 'Đã huỷ', cls: 'fail' },
+}
+
+const REFRESH_MS = 5000
+
+function kindName(gameId: number, kind: string): string {
+  if (kind === 'strongest') return 'Mạnh nhất'
+  if (kind === 'weakest') return 'Yếu nhất'
+  const named = kind.startsWith('named:') ? kind.slice('named:'.length) : kind
+  return NAMED[`${gameId}:${named}`] ?? named
+}
+
+function goalName(gameId: number, goal: string): string {
+  return goal === 'bias' ? 'Bias theo nhãn' : `Set bài: ${kindName(gameId, goal)}`
+}
+
+function time(at: string | null): string {
+  return at ? new Date(at).toLocaleString('vi-VN') : '—'
+}
+
+function money(n: number): string {
+  return n.toLocaleString('vi-VN')
+}
+
+export default function CardDeal({ onExpired }: { onExpired: () => void }): ReactNode {
+  const [page, setPage] = useState<CardDealPage | null>(null)
+  const [draft, setDraft] = useState<Record<number, string>>({})
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [reload, setReload] = useState(0)
+  const [game, setGame] = useState(5)
+  const [username, setUsername] = useState('')
+  const [kind, setKind] = useState('strongest')
+  const [note, setNote] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    function load(first: boolean): void {
+      api.getCardDeal().then((r) => {
+        if (!alive) {
+          return
+        }
+        if (r.ok) {
+          setPage(r.value)
+          if (first) {
+            setDraft(Object.fromEntries(r.value.bias.map((b) => [b.gameId, String(b.percent)])))
+          }
+        } else if (r.status === 401) {
+          onExpired()
+        } else {
+          setError('Không tải được trang can thiệp game bài.')
+        }
+      })
+    }
+    load(true)
+    const timer = setInterval(() => load(false), REFRESH_MS)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [reload, onExpired])
+
+  function failed(r: { error: string; status: number }, what: string): void {
+    if (r.status === 401) {
+      onExpired()
+    } else if (r.error === 'forbidden') {
+      setError('Cần quyền Super Admin.')
+    } else if (r.error === 'disabled') {
+      setError('Đăng ký đang mở: server không áp can thiệp (chỉ áp khi đăng ký đóng).')
+    } else if (r.error === 'no_such_player') {
+      setError('Không có tài khoản này.')
+    } else {
+      setError(`Không ${what} được.`)
+    }
+  }
+
+  async function saveBias(gameId: number): Promise<void> {
+    const n = Math.round(Number(draft[gameId]))
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      setError('Nhập số 0–100.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    const r = await api.setCardBias(gameId, n)
+    setBusy(false)
+    if (r.ok) {
+      setReload((x) => x + 1)
+    } else {
+      failed(r, 'lưu bias')
+    }
+  }
+
+  async function setHand(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (!username.trim()) {
+      setError('Nhập tên đăng nhập.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    const r = await api.setCardHand(game, username.trim(), kind, note.trim() || null)
+    setBusy(false)
+    if (r.ok) {
+      setNote('')
+      setReload((x) => x + 1)
+    } else {
+      failed(r, 'đặt bài')
+    }
+  }
+
+  async function cancel(id: number): Promise<void> {
+    setBusy(true)
+    setError('')
+    const r = await api.cancelCardHand(id)
+    setBusy(false)
+    if (r.ok) {
+      setReload((x) => x + 1)
+    } else {
+      failed(r, 'huỷ')
+    }
+  }
+
+  const named = page?.namedHands[String(game)] ?? []
+  const kinds: ReadonlyArray<{ value: string; label: string }> = [
+    { value: 'strongest', label: 'Mạnh nhất' },
+    { value: 'weakest', label: 'Yếu nhất' },
+    ...named.map((n) => ({ value: `named:${n}`, label: NAMED[`${game}:${n}`] ?? n })),
+  ]
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title reveal">Can thiệp game bài</h1>
+          <p className="page-sub reveal d1">
+            Server rút nhiều bộ chia bằng chính hàm chia của game (RNG mật mã) rồi chọn một bộ. Set bài một ván được ưu tiên
+            hơn bias. Không đụng tiền: ván chọn ra quyết toán như mọi ván.
+          </p>
+        </div>
+        <div className="page-actions reveal d2">
+          {page ? (
+            <span className={`pill ${page.labClosed ? 'ok' : 'fail'}`}>
+              {page.labClosed ? 'Đang áp (đăng ký đóng)' : 'Không áp: đăng ký đang mở'}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {error ? (
+        <div className="card card-pad reveal" style={{ color: 'var(--danger)', marginBottom: '1rem' }} role="alert">{error}</div>
+      ) : null}
+
+      <h2 className="t-h reveal" style={{ margin: '0 0 .5rem' }}>Bias chia bài theo nhãn</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        % số ván server chọn bộ chia xếp tay bài theo nhãn: TEST mạnh nhất, rồi BOT, rồi VIP, rồi những người còn lại (admin,
+        chưa gắn nhãn). 0 = tắt · 100 = mọi ván. Bàn chỉ có một hạng nhãn thì không có gì để nghiêng. Gắn nhãn ở trang Người chơi.
+      </p>
+      <div className="table-wrap reveal d1" style={{ marginBottom: '1.5rem' }}>
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Game</th>
+              <th>Bias hiện tại</th>
+              <th>Sửa lần cuối</th>
+              <th style={{ textAlign: 'right' }}>Đổi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(page?.bias ?? []).map((b) => (
+              <tr key={b.gameId}>
+                <td>
+                  <div className="acct">
+                    <span className="av"><Icon name="trophy" /></span>
+                    <div>
+                      <div className="nm">{GAMES[b.gameId] ?? `Game ${b.gameId}`}</div>
+                      <div className="id">#{b.gameId}</div>
+                    </div>
+                  </div>
+                </td>
+                <td><span className={`pill ${b.percent > 0 ? 'wait' : 'ok'}`}>{b.percent > 0 ? `Nghiêng ${b.percent}%` : 'Tắt (0%)'}</span></td>
+                <td className="muted-sm">{b.updatedBy ? `${b.updatedBy} · ${time(b.updatedAt)}` : '—'}</td>
+                <td style={{ textAlign: 'right' }}>
+                  <span className="row-confirm">
+                    <input
+                      className="input"
+                      style={{ maxWidth: '5rem' }}
+                      type="number"
+                      min={0}
+                      max={100}
+                      inputMode="numeric"
+                      value={draft[b.gameId] ?? ''}
+                      disabled={busy}
+                      onChange={(e) => setDraft((d) => ({ ...d, [b.gameId]: e.target.value }))}
+                    />
+                    <span className="muted-sm">%</span>
+                    <button type="button" className="btn sm primary" disabled={busy} onClick={() => saveBias(b.gameId)}>Lưu</button>
+                  </span>
+                </td>
+              </tr>
+            ))}
+            {page === null ? <tr><td colSpan={4} className="tbl-empty">Đang tải…</td></tr> : null}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="t-h reveal" style={{ margin: '0 0 .5rem' }}>Set bài một ván</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        Áp đúng một lần, ở ván kế tiếp tài khoản đó được chia ở game đó. Mạnh/yếu nhất: chọn trong 200 bộ chia. Bài đích danh:
+        tìm trong 20.000 bộ; không thấy thì lấy bộ mạnh nhất và ghi "không đạt". Mậu Binh tới trắng: người chơi vẫn phải báo binh.
+      </p>
+      <form className="card card-pad reveal d1" style={{ marginBottom: '1rem' }} onSubmit={setHand}>
+        <div className="toolbar" style={{ marginBottom: 0 }}>
+          <select className="select" aria-label="Game" value={game} onChange={(e) => { setGame(Number(e.target.value)); setKind('strongest') }}>
+            {Object.entries(GAMES).map(([id, name]) => (
+              <option key={id} value={id}>{name}</option>
+            ))}
+          </select>
+          <div className="input-ic">
+            <Icon name="user" />
+            <input className="input" placeholder="Tên đăng nhập (vd admingame4)" value={username} onChange={(e) => setUsername(e.target.value)} />
+          </div>
+          <select className="select" aria-label="Kiểu" value={kind} onChange={(e) => setKind(e.target.value)}>
+            {kinds.map((k) => (
+              <option key={k.value} value={k.value}>{k.label}</option>
+            ))}
+          </select>
+          <input className="input" style={{ maxWidth: '14rem' }} placeholder="Ghi chú (tuỳ chọn)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button type="submit" className="btn primary" disabled={busy || page?.labClosed === false}>Đặt bài</button>
+        </div>
+      </form>
+      <div className="table-wrap reveal d2" style={{ marginBottom: '1.5rem' }}>
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Game</th>
+              <th>Tài khoản</th>
+              <th>Kiểu</th>
+              <th>Trạng thái</th>
+              <th>Tạo lúc</th>
+              <th>Ván đã áp</th>
+              <th style={{ textAlign: 'right' }} />
+            </tr>
+          </thead>
+          <tbody>
+            {(page?.setHands ?? []).map((h) => (
+              <tr key={h.id}>
+                <td className="num">{h.id}</td>
+                <td>{GAMES[h.gameId] ?? h.gameId}</td>
+                <td>{h.username}</td>
+                <td>{kindName(h.gameId, h.kind)}{h.note ? <div className="muted-sm">{h.note}</div> : null}</td>
+                <td><span className={`pill ${STATUS[h.status]?.cls ?? ''}`}>{STATUS[h.status]?.name ?? h.status}</span></td>
+                <td className="muted-sm">{time(h.createdAt)}</td>
+                <td className="num">{h.appliedRoundId ?? '—'}</td>
+                <td style={{ textAlign: 'right' }}>
+                  {h.status === 1 ? (
+                    <button type="button" className="btn sm" disabled={busy} onClick={() => cancel(h.id)}>Huỷ</button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+            {page !== null && page.setHands.length === 0 ? <tr><td colSpan={8} className="tbl-empty">Chưa có lệnh nào.</td></tr> : null}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="t-h reveal" style={{ margin: '0 0 .5rem' }}>Ván đã can thiệp</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        Mỗi ván server chọn bộ chia: các ghế, hạng nhãn, điểm sức bài (không lộ lá bài) và tiền thắng/thua khi ván đã quyết toán.
+        Tự làm mới mỗi 5 giây.
+      </p>
+      <div className="table-wrap reveal d3">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Ván</th>
+              <th>Lúc</th>
+              <th>Game</th>
+              <th>Cần gạt</th>
+              <th>Đạt</th>
+              <th>Các ghế (hạng · sức bài · thắng/thua)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(page?.steered ?? []).map((r) => (
+              <tr key={r.roundId}>
+                <td className="num">{r.roundId}</td>
+                <td className="muted-sm">{time(r.at)}</td>
+                <td>{GAMES[r.gameId] ?? r.gameId}</td>
+                <td>{goalName(r.gameId, r.goal)}<div className="muted-sm">{r.candidates} bộ chia</div></td>
+                <td><span className={`pill ${r.reached ? 'ok' : 'fail'}`}>{r.reached ? 'Đạt' : 'Không đạt'}</span></td>
+                <td>
+                  {r.seats.map((s) => (
+                    <div key={s.seat} style={{ whiteSpace: 'nowrap' }}>
+                      <span className={`tag ${RANKS[s.rank]?.cls ?? 'user'}`}>{RANKS[s.rank]?.name ?? s.rank}</span>{' '}
+                      {s.username ?? `#${s.playerId}`} · <span className="muted-sm">{money(s.strength)}</span>
+                      {s.net !== null ? (
+                        <b style={{ marginLeft: '.4rem', color: s.net > 0 ? 'var(--success)' : s.net < 0 ? 'var(--danger)' : undefined }}>
+                          {s.net > 0 ? '+' : ''}{money(s.net)}
+                        </b>
+                      ) : r.roundStatus === 1 ? <span className="muted-sm"> · đang chơi</span> : null}
+                    </div>
+                  ))}
+                </td>
+              </tr>
+            ))}
+            {page !== null && page.steered.length === 0 ? <tr><td colSpan={6} className="tbl-empty">Chưa có ván nào bị can thiệp.</td></tr> : null}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}

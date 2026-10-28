@@ -1,0 +1,284 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Platform.GameHost.Tables;
+using Platform.GameHost.Tests.Lieng;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Tests.Tables;
+
+/// <summary>
+/// The deal of a round under the admin's levers (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §4): the dealer against a game whose
+/// "cards" are each seat's strength, drawn from the table's source — so every choice a lever makes can be read off the
+/// round it returns.
+/// </summary>
+public sealed class TableDealerTests
+{
+    private static readonly DealRequest TwoSeats = new([new(0, 101), new(2, 102)], 1_000, Memory: null);
+    private static readonly DealRequest FourSeats = new([new(0, 101), new(1, 102), new(2, 103), new(3, 104)], 1_000, Memory: null);
+
+    [Fact]
+    public void A_dealer_no_lever_reaches_deals_the_games_own_round()
+    {
+        var game = new StrengthGame();
+
+        var round = TableDealer.Plain.Deal(game, tableId: 1, roundId: 7, FourSeats, new SeededRandom(1));
+
+        Assert.IsType<StrengthRound>(round);
+        Assert.Equal(1, game.Deals);
+    }
+
+    [Fact]
+    public void Without_a_lever_for_the_deal_the_game_deals_its_own_round()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(null);
+
+        new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 7, FourSeats, new SeededRandom(1));
+
+        Assert.Equal(1, game.Deals);
+        Assert.Empty(levers.Steered);
+    }
+
+    [Fact]
+    public void The_bias_at_100_percent_puts_the_TEST_seat_on_top_at_every_deal()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(100, [0, 3, 0, 0], null));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(2026);
+
+        for (var deal = 0; deal < 200; deal++)
+        {
+            var strengths = ((StrengthRound)dealer.Deal(game, 1, deal, FourSeats, random)).Strengths;
+            Assert.True(strengths[1] > strengths.Where((_, at) => at != 1).Max(), $"deal {deal}: {string.Join(',', strengths)}");
+        }
+
+        Assert.Equal(0, game.Deals);
+        Assert.Equal(200, levers.Steered.Count);
+        Assert.All(levers.Steered, steered => Assert.True(steered is { Lever: DealLever.Bias, Goal: "bias", Reached: true, SetHand: null }));
+    }
+
+    [Fact]
+    public void The_bias_orders_every_rank_and_takes_the_first_deal_that_does()
+    {
+        // TEST, then BOT, then VIP, then the rest: one random order in 24 is right, so 64 deals nearly always hold one.
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(100, [1, 0, 3, 2], null));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(7);
+        var reached = 0;
+
+        for (var deal = 0; deal < 300; deal++)
+        {
+            var strengths = ((StrengthRound)dealer.Deal(game, 1, deal, FourSeats, random)).Strengths;
+            var steered = levers.Steered[^1];
+            if (steered.Reached)
+            {
+                reached++;
+                Assert.True(strengths[2] > strengths[3] && strengths[3] > strengths[0] && strengths[0] > strengths[1], string.Join(',', strengths));
+                Assert.InRange(steered.Candidates, 1, TableDealer.BiasCandidates);
+            }
+            else
+            {
+                Assert.Equal(TableDealer.BiasCandidates, steered.Candidates);
+            }
+
+            Assert.Equal(strengths, steered.Seats.Select(seat => seat.Strength));
+        }
+
+        Assert.True(reached >= 270, $"{reached} of 300 deals ordered every rank");
+    }
+
+    [Fact]
+    public void The_bias_at_0_percent_or_at_a_table_of_one_rank_steers_nothing()
+    {
+        var game = new StrengthGame();
+        var off = new FixedLevers(new DealSteer(0, [3, 0], null));
+        var oneRank = new FixedLevers(new DealSteer(100, [3, 3], null));
+
+        for (var deal = 0; deal < 50; deal++)
+        {
+            new TableDealer(off, NullLogger.Instance).Deal(game, 1, deal, TwoSeats, new SeededRandom(deal));
+            new TableDealer(oneRank, NullLogger.Instance).Deal(game, 1, deal, TwoSeats, new SeededRandom(deal));
+        }
+
+        Assert.Equal(100, game.Deals);
+        Assert.Empty(off.Steered);
+        Assert.Empty(oneRank.Steered);
+    }
+
+    [Fact]
+    public void A_bias_between_steers_about_its_share_of_the_deals()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(30, [3, 0], null));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(30);
+
+        for (var deal = 0; deal < 2_000; deal++)
+        {
+            dealer.Deal(game, 1, deal, TwoSeats, random);
+        }
+
+        Assert.InRange(levers.Steered.Count, 500, 700);
+        Assert.Equal(2_000 - levers.Steered.Count, game.Deals);
+    }
+
+    [Fact]
+    public void A_set_hand_for_the_strongest_or_the_weakest_puts_its_seat_at_that_end_of_the_table()
+    {
+        var game = new StrengthGame();
+        var strongest = new FixedLevers(new DealSteer(0, [0, 0, 0, 0], new SetHand(11, 103, SetHandKind.Strongest, null)));
+        var weakest = new FixedLevers(new DealSteer(0, [0, 0, 0, 0], new SetHand(12, 102, SetHandKind.Weakest, null)));
+
+        var top = ((StrengthRound)new TableDealer(strongest, NullLogger.Instance).Deal(game, 1, 8, FourSeats, new SeededRandom(3))).Strengths;
+        var bottom = ((StrengthRound)new TableDealer(weakest, NullLogger.Instance).Deal(game, 1, 9, FourSeats, new SeededRandom(4))).Strengths;
+
+        Assert.True(top[2] > top.Where((_, at) => at != 2).Max());
+        Assert.True(bottom[1] < bottom.Where((_, at) => at != 1).Min());
+        Assert.True(strongest.Steered.Single() is { Lever: DealLever.SetHand, Goal: "strongest", Reached: true, Candidates: TableDealer.SetHandCandidates, SetHand.Id: 11 });
+        Assert.True(weakest.Steered.Single() is { Lever: DealLever.SetHand, Goal: "weakest", Reached: true, SetHand.Id: 12 });
+
+        // The strongest of 200 deals: far above what one deal gives a seat on average.
+        Assert.True(top[2] > 950_000, $"{top[2]}");
+        Assert.Equal(0, game.Deals);
+    }
+
+    [Fact]
+    public void A_named_set_hand_deals_its_seat_that_hand()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(0, [0, 0], new SetHand(13, 101, SetHandKind.Named, StrengthGame.Lucky)));
+
+        var round = (StrengthRound)new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 10, TwoSeats, new SeededRandom(5));
+
+        Assert.True(StrengthGame.IsLucky(round.Strengths[0]));
+        Assert.True(levers.Steered.Single() is { Goal: "named:lucky", Reached: true });
+    }
+
+    [Fact]
+    public void A_named_hand_never_dealt_falls_back_to_the_strongest_and_says_so()
+    {
+        var game = new StrengthGame { LuckyEver = false };
+        var levers = new FixedLevers(new DealSteer(0, [0, 0], new SetHand(14, 102, SetHandKind.Named, StrengthGame.Lucky)));
+
+        var round = (StrengthRound)new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 11, TwoSeats, new SeededRandom(6));
+
+        Assert.True(round.Strengths[1] > round.Strengths[0]);
+        Assert.True(levers.Steered.Single() is { Goal: "named:lucky", Reached: false, Candidates: TableDealer.NamedCandidates });
+    }
+
+    [Fact]
+    public void A_set_hand_comes_before_the_bias()
+    {
+        var game = new StrengthGame();
+
+        // The bias wants seat 0 on top; the set hand wants it at the bottom: the set hand wins.
+        var levers = new FixedLevers(new DealSteer(100, [3, 0], new SetHand(15, 101, SetHandKind.Weakest, null)));
+        var round = (StrengthRound)new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 12, TwoSeats, new SeededRandom(8));
+
+        Assert.True(round.Strengths[0] < round.Strengths[1]);
+        Assert.Equal(DealLever.SetHand, levers.Steered.Single().Lever);
+    }
+
+    [Fact]
+    public void Steering_that_throws_deals_the_games_own_round_and_steers_nothing()
+    {
+        var game = new StrengthGame { StrengthThrows = true };
+        var levers = new FixedLevers(new DealSteer(100, [3, 0], new SetHand(16, 101, SetHandKind.Strongest, null)));
+
+        var round = new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 13, TwoSeats, new SeededRandom(9));
+
+        Assert.IsType<StrengthRound>(round);
+        Assert.Equal(1, game.Deals);
+        Assert.Empty(levers.Steered);
+    }
+
+    [Fact]
+    public void A_steered_deal_is_told_with_every_seat_its_player_its_rank_and_its_strength()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(100, [3, 0], null));
+
+        var round = (StrengthRound)new TableDealer(levers, NullLogger.Instance).Deal(game, tableId: 4, roundId: 812, TwoSeats, new SeededRandom(10));
+
+        var steered = levers.Steered.Single();
+        Assert.Equal(812, steered.RoundId);
+        Assert.Equal(StrengthGame.Id, steered.GameId);
+        Assert.Equal([new SteeredSeat(0, 101, 3, round.Strengths[0]), new SteeredSeat(2, 102, 0, round.Strengths[1])], steered.Seats);
+    }
+
+    /// <summary>The levers a test fixes: the same answer for every deal, and every steered deal kept.</summary>
+    private sealed class FixedLevers(DealSteer? steer) : IDealLevers
+    {
+        public List<DealSteered> Steered { get; } = [];
+
+        public DealSteer? SteerFor(int gameId, ImmutableArray<DealtSeat> seats) => steer;
+
+        void IDealLevers.Steered(DealSteered steered) => Steered.Add(steered);
+
+        public Task RunAsync(CancellationToken stop) => Task.CompletedTask;
+    }
+
+    /// <summary>A round that is nothing but each seat's strength, in the request's order.</summary>
+    private sealed record StrengthRound(long[] Strengths) : ITableRound
+    {
+        public RoundStep Begin() => throw new NotSupportedException();
+
+        public RoundStep Handle(int seat, long command, JsonObject body) => throw new NotSupportedException();
+
+        public RoundStep Elapsed(ClockToken token) => throw new NotSupportedException();
+
+        public bool MayLeave(int seat) => true;
+
+        public SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft) => throw new NotSupportedException();
+    }
+
+    /// <summary>A game whose deal draws one strength a seat (0 to 999,999) and names one hand: a strength ending in 007.</summary>
+    private sealed class StrengthGame : ITableGame, ISteerableDeal
+    {
+        public const int Id = 99;
+        public const string Lucky = "lucky";
+
+        public int Deals { get; private set; }
+
+        public bool LuckyEver { get; init; } = true;
+
+        public bool StrengthThrows { get; init; }
+
+        public int GameId => Id;
+
+        public TableRules Rules { get; } = new([2, 4], [1_000], 2, new StartPolicy.OwnerStarts(), 1, 0, TimeSpan.FromSeconds(1), TableListing.PoolsWithPlayers);
+
+        public IReadOnlySet<long> RoomCommands { get; } = FrozenSet<long>.Empty;
+
+        public ImmutableArray<string> NamedHands { get; } = [Lucky];
+
+        public static bool IsLucky(long strength) => strength % 1_000 == 7;
+
+        public long HoldFor(long stake, int dealt) => stake;
+
+        public string ParametersOf(DealRequest request) => "{}";
+
+        public ITableRound Deal(DealRequest request, IRandomSource random)
+        {
+            Deals++;
+            return Round(request, Draw(request, random));
+        }
+
+        public JsonArray Snapshot(TableSnapshot table) => [];
+
+        public object Draw(DealRequest request, IRandomSource random) =>
+            request.Seats.ToDictionary(dealt => dealt.Seat, _ => (long)random.NextBelow(1_000_000));
+
+        public long Strength(object drawn, int seat) =>
+            StrengthThrows ? throw new InvalidOperationException("A game's strength that breaks.") : ((Dictionary<int, long>)drawn)[seat];
+
+        public bool Holds(object drawn, int seat, string named) => LuckyEver && named == Lucky && IsLucky(((Dictionary<int, long>)drawn)[seat]);
+
+        public ITableRound Round(DealRequest request, object drawn) =>
+            new StrengthRound([.. request.Seats.Select(dealt => ((Dictionary<int, long>)drawn)[dealt.Seat])]);
+    }
+}

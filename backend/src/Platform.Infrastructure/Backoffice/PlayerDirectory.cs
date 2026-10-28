@@ -25,8 +25,8 @@ public sealed record PlayerFilter(string? Search, short? Kind, short? Label, sho
 /// <summary>
 /// The admin panel's player directory over V034, connected as backoffice_app: a filtered, paged list with each player's
 /// balance (the sum of its ledger.account rows of kind 1 + 2, as BotReportQuery), and setting a player's label. Reads the
-/// non-secret player columns only (the role has no grant on password_hash). No bias — reading the label to steer dealing
-/// is Cấp 2, out of this phase.
+/// non-secret player columns only (the role has no grant on password_hash). The label steers the card deals elsewhere: the
+/// game host reads it for its deal levers (<see cref="CardDealAdmin"/> sets their dial).
 /// </summary>
 public sealed class PlayerDirectory(NpgsqlDataSource dataSource)
 {
