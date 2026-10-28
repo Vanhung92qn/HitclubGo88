@@ -78,8 +78,11 @@ public sealed class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
-    [Fact]
-    public async Task At_a_sam_table_the_bots_answer_bao_sam_play_a_round_the_table_takes_and_leave_once_played()
+    /// <param name="skill">2 the baseline · 3 the expert, through the real frames and the bot's own reader.</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task At_a_sam_table_the_bots_answer_bao_sam_play_a_round_the_table_takes_and_leave_once_played(short skill)
     {
         await using var world = await World.StartAsync(new SamLocGame(), new SamLocBotGame(), seats: 5);
         var person = await world.JoinAsync(Person);
@@ -90,7 +93,7 @@ public sealed class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var director = world.Director(botsPerTable: 3);
+        var director = world.Director(botsPerTable: 3, skill);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
         var client = new SamLocBotPlayer(Person, new SamLocRules.NoviceBrain(), new SamLocRules.CryptoShuffleSource());

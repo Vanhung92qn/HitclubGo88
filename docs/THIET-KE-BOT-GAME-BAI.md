@@ -242,6 +242,19 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
   đều ăn.
 - **Cao thủ** (lấy mẫu thế giới + mô phỏng nước đi) còn lại; "Cao thủ" tạm đánh như Mốc.
 
+**Đã làm (2026-10-29) — Cao thủ Sâm** (`Games.SamLoc/ExpertBrain.cs`; bước 4 của §9): khuôn Cao thủ Tiến Lên (§5.1 "Đã làm")
+— nước của Mốc + bỏ lượt + các bộ ít lượt nhất (tối đa 6), mỗi nước trên 16 cách chia lá chưa thấy, dựng lại ván
+(`SamLocRoundState`, pha đánh, không ai báo, người giữ cửa chưa lỗi), cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả bằng
+CHÍNH `Settlement.Settle` (thối 2, về bằng 2, cóng, Báo 1, chặt 2). Chỉ lấy mẫu ở ván **không ai báo sâm**:
+- **Báo Sâm?** như Mốc (`SamOdds`, 300 lần chia).
+- **Mình báo** ⇒ kế hoạch của Mốc.
+- **Nhà khác báo** ⇒ mọi bộ trên bàn là của người báo, chặn được là ván hết và người báo đền ⇒ như Mốc: chặn ngay.
+- **Vào lại ván** không biết ai đánh bộ trên bàn ⇒ nước của Mốc.
+
+Sàn đấu (150 ván mỗi cỡ bàn, cùng bộ bài cho mọi vòng xoay ghế, cược 1.000): bàn 2 **+3.347 ± 850** xu/ván (thắng 81/150); bàn 5
+**+5.380 ± 1.847** (thắng 40/150, chia đều là 30). Release p99 28–29 ms một quyết định (tay 10 lá nhẹ hơn Tiến Lên). Đột biến "Cao
+thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
+
 ### 5.3 Mậu Binh (gid 4)
 
 - Duyệt mọi cách xếp hợp lệ (≤ 72.072) và lọc nhanh. Rồi chấm kỳ vọng tiền trước S tay đối thủ rút ngẫu nhiên (mỗi tay xếp bằng bộ
@@ -424,6 +437,8 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   bằng `recover:light` (trần thử 1.000), bot ra gỡ khi net ngày ≥ 0; `verify.sh` PASS. Chi tiết: `docs/NHAT-KY.md`.
 - **Bước 3 XONG + kiểm sống (2026-10-29, prod `14176bf`):** Cao thủ Tiến Lên (§5.1 "Đã làm") — hơn Mốc quá 3 sai số chuẩn ở
   bàn 2 và 4; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn. Prod: ván #1281–#1284 bot mức 3 `machine_turns = 0`.
+- **Bước 4 XONG (2026-10-29):** Cao thủ Sâm (§5.2 "Đã làm") — hơn Mốc quá 2,9 sai số chuẩn ở bàn 2 và 5; đột biến "Cao thủ = Mốc"
+  ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 
