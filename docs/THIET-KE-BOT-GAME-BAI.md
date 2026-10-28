@@ -200,6 +200,29 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
   tiền đền khi bị bắt theo luật đã chốt.
 - **Có người báo Sâm** ⇒ ưu tiên chặn. Luật giữ cửa (báo 1) đi theo luật bàn.
 
+**Đã làm (2026-10-28) — bot Mốc của Sâm** (`Games.SamLoc`: `HandAnalysis`, `SeatMemory`, `SamOdds`, `BaselineBrain`,
+`NoviceBrain`; host: `Games/SamLoc/SamLocBotPlayer.cs`, `SamLocBotGame.cs`):
+
+| Việc | Cách Mốc làm |
+|---|---|
+| Báo Sâm | Chỉ xét tay ≤ 3 nước (`SamOdds.MostPlays`). Chia 300 lần các lá chưa thấy cho các nhà khác (10 lá mỗi nhà, nguồn mật mã); một cách chia tay "qua" khi không nhà nào chặn được nước nào trừ nước cuối (ván hết ngay khi lá cuối xuống). Báo khi ≥ 70% lần chia qua (`DeclareOdds`) — ăn 20 lá mỗi nhà, mất bằng ấy, và tay mạnh thế không báo cũng thường thắng |
+| Mình báo | Dẫn theo cách chia qua nhiều nhất, nước dễ bị chặn nhất để cuối |
+| Nhà khác báo | Chặn ngay bằng nước rẻ nhất chặn được (chặn = thắng 20 lá mỗi nhà từ người báo) |
+| Về bằng 2 | Không về bằng nước có lá 2, trừ khi giữ lại còn đắt hơn (15 × số nhà khác < số lá + 10 × số lá 2) |
+| Gần cuối | Tay ≤ 2 nước và có lá 2: đánh lá 2 trước, để còn nước khác mà về |
+| Báo 1 (nhà kế còn 1 lá) | Dẫn bộ nhiều lá; chỉ có lá lẻ thì dẫn lá cao nhất; lá lẻ trên bàn mà chặn được thì chặn bằng lá cao nhất |
+| Chặt 2 | Tứ quý chặt lá 2, hai tứ quý chặt đôi 2: chặt ngay |
+| Giữ 2 và tứ quý | Khi tay > 4 lá và chưa ai ≤ 4 lá; sau đó tiêu (thối 2 mất 10 lá mỗi lá) |
+| Cóng | Chưa đánh lá nào mà có nhà ≤ 4 lá ⇒ đánh nước rẻ nhất được phép |
+
+- **Câu trả lời "Báo Sâm?"**: sau 1 s nhìn bài (client hiện nút ở 1,42 s), đi nhịp **nước đi** (thời gian nghĩ admin), không nhịp
+  lời: bot đang rời bàn vẫn trả lời, vì đó là một phần của ván. Câu trả lời bị từ chối (nhà khác báo trước, hoặc pha hỏi đã đóng)
+  không phải lỗi của bot ⇒ không ghi Error.
+- **Sàn đấu** (`Games.SamLoc.Tests/BotBrainTests`, 300 ván qua `Round` + quyết toán thật, có pha hỏi Báo Sâm): bàn 5 — Mốc thắng
+  179/300, mỗi Mới tập 20–37, Mốc +16.187 xu/ván ở cược 1.000; bàn 2 — 267/300, +5.823 xu/ván. Mốc báo 4 lần mỗi lượt chạy, cả 4
+  đều ăn.
+- **Cao thủ** (lấy mẫu thế giới + mô phỏng nước đi) còn lại; "Cao thủ" tạm đánh như Mốc.
+
 ### 5.3 Mậu Binh (gid 4)
 
 - Duyệt mọi cách xếp hợp lệ (≤ 72.072) và lọc nhanh. Rồi chấm kỳ vọng tiền trước S tay đối thủ rút ngẫu nhiên (mỗi tay xếp bằng bộ
@@ -319,6 +342,8 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   (`c358154`) · bot ngồi bàn qua mối nối 3 (`561a3ac`) · trang admin "Bot game bài" (`679f2c3`). Production `679f2c3`: 300 bot,
   ván #833–#834 với 3 bot, `machine_turns = 0`, `verify.sh` PASS; bot Tiến Lên đang BẬT. Chi tiết: `docs/NHAT-KY.md`.
 - **Danh sách bàn thấy bot (§4.6, 2026-10-28):** V095 `list_peak` + `CardBotPresence`; chỉ hiển thị, không ván, không DB.
+- **Bot Sâm mức Mốc (§5.2, 2026-10-28):** chủ dự án "Làm tiếp các game tiếp theo" ⇒ làm bot Mốc cho từng game còn lại trước (Sâm
+  xong), cao thủ từng game làm sau theo bước 3–7.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

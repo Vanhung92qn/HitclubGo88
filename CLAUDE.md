@@ -431,5 +431,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | người điều phối bot game bài (mỗi host) / ghế của một bot (chính nó là watch của ghế) | `CardBotDirector` / `CardBotSeat` | | bot của một game / một bot ở một bàn (đọc khung, muốn gửi gì) | `ICardBotGame` / `ICardBotPlayer` (`TienLenBotPlayer`) |
 | điều bot muốn gửi / nhịp nghĩ (lời ở bàn · nước đi · xếp bài) | `CardBotIntent` / `CardBotPace` (`Word` · `Move` · `Arrange`) | | kho bot (bot có phiên sống + số dư ví chính) / cái nhìn một bàn (game, mức cược, số ghế, glance — không lá nào) | `CardBotReserve` (`CardBotRow`) / `TableLook` (`TableHost.Look`) |
 | số người bot hiện ở danh sách bàn (chỉ con số: không bàn, không ghế) / đỉnh số đó lúc cao điểm (ô admin) | `CardBotPresence` (`LobbyTables.Shown`) / `ListPeak` (`list_peak`) | | hình dạng ngày (0,28 lúc rạng sáng → 1 lúc 21–22 h) | `BotAudience.OfDay` |
+| ai báo Sâm (như một ghế biết: không ai / mình / nhà khác) | `Declaration` (`None` / `Mine` / `Another`) | | xác suất Báo Sâm qua (chia ngẫu nhiên bài chưa thấy) / cách chia tay của người báo + tỉ lệ qua | `SamOdds` (`CanBeat`, `Best`) / `SamPlan` (`Plays`, `Odds`) |
+| bot Sâm ở một bàn (đọc khung 700–703) / bot của game Sâm | `SamLocBotPlayer` / `SamLocBotGame` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
