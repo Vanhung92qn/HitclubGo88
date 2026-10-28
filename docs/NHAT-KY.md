@@ -5,6 +5,40 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Bot game bài bước 7: Cao thủ Phỏm — XONG, kiểm sống (prod `367d02c`); sửa "bàn chỉ còn bot" (prod `fd41f16`)
+
+- **Việc**: bước 7 của `THIET-KE-BOT-GAME-BAI.md` (§5.5 "Đã làm"). Cao thủ Phỏm chấm hai quyết định mỗi lượt — ăn hay bốc, đánh
+  lá nào — trên 32 cách chia lá chưa thấy: tay mỗi ghế khác rút sao cho hạ được cây nó đã ăn, không là ù khan khi chưa đi, và
+  (chưa hạ) không ăn được lá nào nó đã để qua. Mỗi nước ứng viên (nước của Mốc trước, tối đa 6) được cả bàn đánh tiếp bằng Mốc
+  qua CHÍNH `Round.Apply`, trả bằng CHÍNH `Settlement.Settle`. Chỉ bỏ nước của Mốc khi nước khác hơn 0,5 mức cược mỗi cách chia.
+  Báo ù, hạ, gửi vẫn là của Mốc.
+- **Bộ đọc khung mở rộng**: trước chỉ biết ghế mình; giờ `PhomBotPlayer.TableSight` theo dõi cả bàn từ lúc chia (850–856) thành
+  `SeenTable` (mỗi ghế: số lá, cây đã ăn, lá trên chiếu, thứ tự hạ, đã đi chưa; mọi phỏm, nọc, lá vừa đánh, mọi lần ăn), đánh số
+  từ chính ghế đó theo thứ tự đánh (`lpi` xếp theo ghế; mỗi 851 kiểm người tới lượt). Vào lại ván, hay một khung không khớp ⇒ không
+  có bàn tới hết ván ⇒ nước của Mốc.
+- **Tệp chính**: `Games.Phom/ExpertBrain.cs`, `Brains.cs` (`SeenTable`, `SeenSeat`, `SeatMemory.Table`); host `PhomBotPlayer`
+  (`TableSight`; đổi tên `Deal` → `Dealt` để kiểu `Deal` của luật dùng được trong lớp lồng), `PhomBotGame` (Cao thủ = `ExpertBrain`).
+- **Đo** (cùng bộ bài mọi vòng xoay ghế, cược 1.000): bàn 2 **+203 ± 98** xu/ván (1.200 ván), bàn 4 **+622 ± 225** (600 ván);
+  Release p99 5–11 ms. **Đột biến** "Cao thủ luôn trả nước của Mốc" ⇒ 0 ± 95 / 0 ± 213 ⇒ sàn đấu đỏ.
+- **Bộ đọc**: 150 ván 2–4 ghế (số ghế có lỗ) qua CHÍNH `PhomRound` và khung của server, ghế nào cũng là bot; ở mỗi quyết định điều bot
+  biết = điều trạng thái luật cho thấy (hơn 3.000 quyết định; đòi có ăn, ăn chốt, hạ, gửi). **Đột biến**: lá bị ăn không rời chiếu ⇒
+  đỏ; thứ tự hạ luôn 0 ⇒ đỏ. Luật Phỏm 65 xanh; bot game bài 50 (3 lượt); kiến trúc 46/47 (3 tệp CRLF có sẵn).
+- **Kiểm sống** (bot Phỏm mức 3, `admingame3`): bàn 39 cược 1K — ván **#1537** (2 ghế), **#1538–#1539** (4 ghế), **75 lượt của bot
+  đều `machine_turns = 0`**, `verify.sh 8 3` PASS; deploy `367d02c`: game-probe PASS 12, reconcile sạch, log 0 lỗi.
+- 🔴 **Lỗi bắt được lúc kiểm — ván #1540**: người (chủ bàn) rời giữa hai ván khi ba bot đã sẵn sàng; bàn trao chủ cho một bot, bot
+  đó bắt đầu **0,54 s** sau — trước lần nhìn kế của director (mỗi giây) ⇒ ba bot chơi một ván không có người, trái luật chủ dự
+  án. Ván tự quyết toán đúng (cộng về 0) rồi bot rời. Lỗi có sẵn từ bước 1: xác suất ~1/5 mỗi lần người rời giữa hai ván ở game
+  chủ bàn bắt đầu (lời bắt đầu chờ 0,5–2 s, nghiêng về thấp; lần nhìn của director rơi đều trong 1 s).
+  - **Sửa** (`fd41f16`): `CardBotSeat` tự theo ai đang ngồi từ CHÍNH khung của nó (202, rồi mỗi 200) và hỏi director ai là bot
+    (`IsSeatedBot`: kho bot + các ghế, một tập ghi mỗi nhịp, đọc được từ mọi luồng). Bàn chỉ còn bot ⇒ không nói lời nào và rời
+    ngay khi không ở trong ván. Chưa có ảnh chụp đầu tiên ⇒ chưa biết (không coi là "chỉ còn bot").
+  - **Test**: `CardBotTableTests` — người rời giữa hai ván khi bot đã sẵn sàng, director KHÔNG nhìn lần nào ⇒ không ván thứ hai, bot
+    tự rời. **Đột biến** `Alone` luôn sai ⇒ hai ván (ván thứ hai của riêng bot) ⇒ đỏ.
+  - **Kiểm sống lại** (prod `fd41f16`, gamehost green): ván **#1601** (bàn 40), người rời 04:09:01.440 ⇒ ba bot rời lúc
+    .444–.446, không ván nào mở; `verify.sh 8 1` PASS, reconcile sạch, log 0 lỗi.
+- **Cạm bẫy**: một lượt chạy test dùng bản exe CŨ còn đột biến (đã khôi phục mã nhưng chưa build lại) ⇒ đỏ giả; bắt được nhờ đếm
+  số bài (23 thay vì 24) — luôn build lại trước khi chạy và đếm số bài.
+
 ## 2026-10-29 — Bot game bài bước 6: Cao thủ Liêng (đọc lần tố của từng ghế) — XONG, kiểm sống (prod `be548af`)
 
 - **Việc**: bước 6 của `THIET-KE-BOT-GAME-BAI.md` (§5.4 "Đã làm"). Liêng là game cược, không phải game chọn nước đánh, nên Cao thủ
