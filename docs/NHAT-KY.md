@@ -5,6 +5,42 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Bot game bài, bước 1: bot ngồi bàn Tiến Lên qua mối nối 3 (V094) — XONG, kiểm sống
+
+- **Việc** (chủ dự án duyệt `THIET-KE-BOT-GAME-BAI.md` §10–§12, "BẮT ĐẦU TRIỂN KHAI"; gỡ lỗ mặc định **Nhẹ**): bước 1 của §9 —
+  kho bot, cài đặt, bot vào bàn có người đang chờ, chơi, rời; Tiến Lên trước với não Mốc; trang admin "Bot game bài".
+- **Bot là người chơi không có socket**: vào bàn bằng `ITableRooms.JoinAsync` với phiên của chính nó, **chính nó là
+  `ISeatWatch` của ghế** (được kể đúng byte khung client nhận, không hơn — luật 17), gửi lệnh bằng `Command`, rời bằng
+  `LeaveAsync`; ghế chết/lỗi thì `Detached` như socket. Tiền đi đúng đường người chơi. **3 tệp đóng băng không đổi.**
+- **Tệp chính**: `Platform.GameHost/CardBots/` (`CardBotDirector` — dịch vụ nền mỗi host, mỗi giây nhìn `TableHost.Look()`; bàn
+  có người chờ + còn chỗ + game bật ⇒ một bot sau 2–8 s, từng con một tới số admin đặt; bot đủ ván / bàn hết người / game tắt
+  ⇒ rời sau ván. `CardBotSeat` — vòng của một bot: đọc khung → người chơi → gửi sau thời gian nghĩ. `CardBotGame.cs` —
+  `ICardBotGame`/`ICardBotPlayer`/`CardBotIntent`), `Games/TienLen/TienLenBotGame.cs` + `TienLenBotPlayer.cs` (đọc
+  202/200/203/5/250/251/252/1 thành `SeatMemory`, hỏi não một lần mỗi lượt, sẵn sàng / chủ bàn bắt đầu), `Games.TienLen/`
+  `HandAnalysis` (mọi tổ hợp + ít lượt nhất, quy hoạch động trên 8.192 tập con) + `SeatMemory` + `BaselineBrain` + `NoviceBrain`,
+  `Infrastructure/Tables/CardBotSettings.cs` + `CardBotReserve.cs`, `Backoffice/CardBotAdmin.cs`, `Admin/AdminCardBotEndpoints.cs`
+  + `web/src/CardBots.tsx`, `V094_card_bot_settings.sql`; `TableDirectory.Look()`/`TableHost.Look()`; `create-bots N least most`
+  (`BotGrants.Spread` — vốn rải đều theo log, RNG mật mã; mức cấp đi vào đúng giao dịch `signup:<id>`).
+- 🔴 **Cạm bẫy**: (1) Lệnh của bot **phải đi một vòng codec dây** (MessagePack) trước `ITableRooms.Command` — như work loop của
+  socket trao thân lệnh đã giải mã. Bỏ vòng đó thì bàn **không nhận một nước đánh nào** của bot, ván chỉ hết nhờ máy đánh hộ khi
+  hết giờ (đột biến M5, test bàn thật bắt được). (2) Bộ luật ván của hệ mới **dừng khi người đầu tiên hết bài** và **cóng phạt 26
+  lá** — khác `_ke-thua` (ván chạy tới hết thứ hạng), nên số đo của sàn đấu cũ không chuyển thẳng; não Mốc thêm "không đánh lẻ cho
+  người còn 1 lá" và "chưa đánh lá nào thì đánh bất cứ gì khi có người sắp hết bài". (3) `--logger` với runner xunit v3 chạy 0 bài
+  (đã biết) — chạy không có cờ đó, xem số đo bằng `--output Detailed`. (4) Kho 2.000 bot cũ **mất khi DB dựng lại 25/10** ⇒ tạo lại.
+- **Kiểm** (PostgreSQL thật khi có tiền/quyền): `CardBotSettingsTests` 3, `CardBotReserveTests` 1, `CardBotAdminTests` 1,
+  `BotProvisioningTests` + `BotGrantsTests` (72 bài đăng ký/bot/phiên xanh), `BotBrainTests` 14 (sàn đấu nhỏ qua `Round` +
+  quyết toán thật: Mốc thắng 285/300 ở bàn 2, 245/300 ở bàn 4 trước Mới tập), `TienLenBotPlayerTests` 7 (khung dựng bằng hàm thật),
+  `CardBotTableTests` (bàn Tiến Lên thật + kho giả: 3 bot ngồi, sẵn sàng, chơi trọn ván bàn nhận, `Store.Total` không đổi, rời
+  sau ván), `CardBotSightTests` (mã bot không nhắc ván/góc nhìn/khung có kiểu/TableActor), `LiveMigrationTests` 11. Đột biến (đỏ rồi
+  khôi phục): M1 bỏ mức cấp riêng · M2 bỏ kiểm biên mức cấp · M3 thay Mốc bằng Mới tập ở sàn đấu · M4 bot nhắc `RoundView` · M5 bỏ
+  vòng codec.
+- **Kiểm sống trên production** (deploy `679f2c3`, migrator áp V094, game-probe PASS): `create-bots 300 20000000 500000000` ⇒ 300
+  bot, vốn 20,59 tr – 494,1 tr (trung vị 105,6 tr), **300 ví khác nhau**, 300 phiên, tổng 45.451.073.000 xu, tổng mọi số dư sổ
+  cái = 0. Bật bot Tiến Lên (psql, `updated_by = 'worker:cockpit'`). Buồng lái: `admingame` ngồi bàn 4 ghế cược 1K ⇒ 3 bot
+  (`phieubatking1990`, `tranhieu1998`, `anh1986xx`) vào bàn 22 ghế 1–3, sẵn sàng; chủ bàn bắt đầu; ván **#833** (bot thắng +17.640) và
+  **#834** (bot thắng +19.720) — **mọi ghế bot `machine_turns = 0`**, 8–10 lượt tự đánh mỗi ván. `verify.sh 1 2` PASS. `admingame`
+  rời ⇒ 3 bot rời "after 2 round(s)", 0 ghế bot còn mở; log gamehost 0 Error. **Bot Tiến Lên để BẬT** cho chủ dự án thử.
+
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
 - **Việc** (chủ dự án duyệt `THIET-KE-CAN-THIEP-GAME-BAI.md` §11 "theo đề xuất"): hai cần gạt cho 5 game bài trên khung bàn
