@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Bot game bài bước 3: Cao thủ Tiến Lên — XONG, kiểm sống; deploy `main` `14176bf` cả gói của lead
+
+- **Việc**: bước 3 của `THIET-KE-BOT-GAME-BAI.md` (§5.0, §5.1, §6). Mức "Cao thủ" ở Tiến Lên không còn là Mốc: `ExpertBrain` xét nước
+  của Mốc, bỏ lượt (khi theo) và các bộ để lại ít lượt nhất (tối đa 6 nước), mỗi nước trên 16 cách chia lá chưa thấy cho đối thủ
+  (đúng số lá mỗi người); mỗi cách chia dựng lại ván từ trí nhớ của ghế, cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả bằng
+  CHÍNH `Settlement.Settle` (thối, cóng, chặt, đút 3 bích). Hết bài được thì đánh luôn; vào lại ván mà không biết ai đánh bộ trên
+  bàn ⇒ nước của Mốc. Chi tiết + chỗ khác thiết kế: §5.1 "Đã làm".
+- **Tệp chính**: `Games.TienLen/ExpertBrain.cs`; `Games/TienLen/TienLenBotGame.cs` (Cao thủ = `ExpertBrain`); test
+  `Games.TienLen.Tests/BotBrainTests.cs` (`BrainArena` thêm `duplicate` — cùng bộ bài cho mọi vòng xoay ghế — và `netsOf`),
+  `CardBotTableTests` (bàn Tiến Lên mức 2 và 3); admin `CardBots.tsx` (câu về Cao thủ).
+- **Đo** (120 ván mỗi cỡ bàn, cược 1.000): bàn 2 **+2.833 ± 905** xu/ván (thắng 67/120); bàn 4 **+6.283 ± 1.780** (thắng 41/120,
+  chia đều là 30) — cả hai quá 3 sai số chuẩn. Release p99 60–125 ms một quyết định (Debug dưới cả bộ test chậm ~8 lần — ngưỡng thời
+  gian trong test chỉ để bắt bùng nổ: 3 s). **Đột biến**: Cao thủ trả nước của Mốc ⇒ sàn đấu đỏ ở cả hai cỡ bàn (net đúng 0).
+  Luật Tiến Lên 390 xanh; bot game bài 43 (3 lượt); kiến trúc 47 (trừ 3 tệp CRLF có sẵn trong `docs/lich-su/BACKUPMEMORY`).
+- **Deploy** (chủ dự án duyệt "deploy cả gói"): `main` `14176bf` gồm cả các commit lead đã gộp mà chưa deploy — F1 mối nối 2 sửa
+  đổi 5 (`0b0b4a5`), tên Sâm/Liêng ở lịch sử chơi (`7aefb3a`), `77ec691`, V140 chủ hàm definer (`93237b5`). Migrator áp
+  `20261029030000_AdminDefinerOwners` (64 migration); game-probe PASS 12; hàm SECURITY DEFINER thuộc superuser: **0** (trước 6 — sáu
+  hàm admin giờ thuộc `admin_board_reader` / `jackpot_asker`, NOLOGIN); reconcile sạch (5.025 tài khoản, 184.961 giao dịch); log
+  4 dịch vụ 0 lỗi.
+- **Kiểm sống** (bot Tiến Lên mức 3 trên prod): bàn 34 cược 1K — ván **#1281** (2 ghế), **#1282–#1284** (4 ghế), **mọi ghế bot
+  `machine_turns = 0`**, `verify.sh 1 4` PASS, log gamehost 0 lỗi, 0 lệnh bị từ chối.
+
 ## 2026-10-29 — Bot game bài bước 2: trần lỗ ngày + gỡ lỗ (Nhẹ / Mạnh), VIP về hạng 0 — XONG, kiểm sống (prod `6ee5257`)
 
 - **Việc**: bước 2 của `THIET-KE-BOT-GAME-BAI.md` (§12; chủ dự án chốt 2026-10-28: trần ~500K/ngày là NGƯỠNG kích hoạt gỡ, mặc
