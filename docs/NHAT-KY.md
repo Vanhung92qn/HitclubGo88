@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Bot Mậu Binh (gid 4) cả ba mức, Cao thủ chấm bằng quyết toán thật — XONG, kiểm sống
+
+- **Việc**: bot Mậu Binh ngồi bàn qua mối nối 3. Thiết kế + bảng ba mức: `THIET-KE-BOT-GAME-BAI.md` §5.3.
+- **Tệp chính**: `Games.MauBinh/Arrangers.cs` (`IArranger`, `ArrangedHand`, `NoviceArranger`, `BaselineArranger`,
+  `ExpertArranger`, `NaturalSearch`); host — `Games/MauBinh/MauBinhBotPlayer.cs` (đọc 202/204/5/600/603/602/1),
+  `MauBinhBotGame.cs`; `CardBotSeat.Think` chặn trần nhịp xếp bài bằng `MostThink` của game (Mậu Binh 50 s).
+- **Nghiệp vụ**: Cao thủ = rút 24 tay từ lá chưa thấy (xếp như Mốc), chấm mọi chi của tay mình với chi cùng vị trí, lấy 16 cách
+  xếp không lủng tốt nhất + cách xếp của server, tính tiền bằng `Settlement.Settle` thật, chọn cách nhiều tiền nhất (~0,2 s CPU).
+  Có Mậu Binh thì báo (605); bị từ chối thì ghi lỗi và nộp cách xếp của server.
+- 🔴 **Cạm bẫy**: (1) Ghế cuối nói "Xếp Xong" làm ván đóng ngay và **603 của ghế đó không được kể** (602 đến thẳng) — test "bot
+  tự xếp" phải tính. (2) DB cho thời gian xếp tới 120 s, đồng hồ client 60 s ⇒ chặn trần ở `CardBotSeat`. (3) Client chủ bàn Mậu
+  Binh **tự sẵn sàng khi được mời (204) và tự nộp khi thanh còn < 1 s** ⇒ người ngồi yên thì ván cứ chạy tiếp; muốn rời phải rời
+  lúc bàn đang chờ (rời giữa ván bị từ chối). Hành vi gốc của client, không phải lỗi bot.
+- **Kiểm**: `BotArrangerTests` 3 (tìm Mậu Binh; mọi bộ xếp ra tay không lủng đúng 13 lá; quyết toán thật 60 ván: Cao thủ +46 chi
+  trước Mốc, Mốc +254 trước Mới tập), `MauBinhBotPlayerTests` 5, `CardBotTableTests` bàn Mậu Binh thật (5 lần xanh).
+- **Kiểm sống** (deploy `b1b7a9d`; bật bot Mậu Binh mức Cao thủ, psql `worker:cockpit`): danh sách hiện 26–39 người ở mức thấp.
+  Bàn 28 cược 1K: ván **#1025** (2 người) tới **#1029** (4 người) — **mọi ghế bot `machine_turns = 0`**; `verify.sh 4 5` PASS. Ba
+  bot cộng +29.880 trong 5 ván; rời bàn ⇒ bàn đóng, 0 ghế mở, log bot 0 lỗi.
+
 ## 2026-10-28 — Bot Sâm Lốc (gid 2) mức Mốc, Báo Sâm bằng lấy mẫu — XONG, kiểm sống
 
 - **Việc** (chủ dự án: "Làm tiếp các game tiếp theo"): bot Sâm ngồi bàn qua mối nối 3 như bot Tiến Lên. Thiết kế + bảng
