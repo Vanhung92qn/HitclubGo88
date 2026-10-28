@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-10-29 — Baccarat bước C: đường cắm cc30 dùng chung tách khỏi Sicbo (làn `game/baccarat`, chưa gộp)
+## 2026-10-29 — Baccarat bước C: đường cắm cc30 dùng chung tách khỏi Sicbo — XONG, production `ccdee4e`
 
 - **Việc**: cổng cc30 (`/socket.io/` + REST `/cc30/`) thành `Platform.GameHost/Games/Cc30/` để Kim Tài 420 cắm cùng cổng với Sicbo
   mà hai game không biết nhau (`THIET-KE-BACCARAT.md` §3.1b). **Dây Sicbo không đổi**: không sửa khung vàng nào.
@@ -30,7 +30,17 @@ Mục mới nhất ở trên cùng.
   lấy dải **V150–V159** (đã quét mọi làn: chưa ai dùng). AccountKind 24 / LedgerReferenceKind 11 vẫn trống (Rồng Hổ 25 / 12).
 - **CI VPS lần 1 đỏ đúng chỗ**: `tools/test_service_tags.py` — image game host không chứa `Games.Baccarat` (host chưa tham chiếu)
   ⇒ danh sách đầu vào mong đợi ghi thêm dòng loại trừ; bước E (host tham chiếu luật) bài này sẽ đỏ lại và gỡ dòng đó.
-- **Kế tiếp**: CI trên VPS (đụng socket/token), gộp `main`, deploy, `e2e/sicbo-flow` trên production — rồi mới bước D (V150, tiền).
+- **CI VPS lần 2** (`937db86`): Python 759 xanh; backend 5977/6004 — **không bài Sicbo/cc30 nào đỏ**; 15 bài đỏ đều có sẵn trên `main`
+  lúc đó: chủ hàm SECURITY DEFINER + `PlayerDirectoryTests` (`main` đã sửa: V140, `77ec691`), hũ Bầu Cua (test còn chờ quỹ khởi
+  điểm 40 tr, V049 đã đổi 50 tr: `BauCuaJackpotTests`, `JackpotCommandsTests`, `JackpotEndpointContractTests`, ba bài hũ của
+  `SocketGatewayTests`), bot Phỏm (`CardBotTableTests`: "Collection was modified"), `SocketProtocolTests` quét trên DB lỗi.
+- **Deploy** (chủ dự án: "CI sơ sơ thôi, còn test thì tôi sẽ test" ⇒ bỏ staging `sicbo-flow`, bỏ lượt CI thứ hai): `main`
+  fast-forward `ccdee4e` (gộp `c81bc08`, chỉ thêm tài liệu so với `a84cf10` đã build), `deploy --without-staging --without-ci` từ một
+  **bản clone tạm** `C:\deploy-baccarat` (không phải worktree: `C:\SourceCode` đang có thay đổi chưa commit của phiên bot Sâm — không
+  dời `main` dưới chân nó). Game host green chạy `a84cf10`; `game-probe` PASS 12 game, Sicbo 407 chạy ván; `/cc30/config.json` 200
+  đúng hình; log host 3 phút không có Error. **Chủ dự án tự test Sicbo trên client.**
+- **Kế tiếp**: bước D (V150, bộ lưu ván + quyết toán, đối soát; game mới nối `report.round_positions` thì GRANT SELECT cho
+  `admin_board_reader` — nợ V140).
 ## 2026-10-29 — Bot game bài bước 3: Cao thủ Tiến Lên — XONG, kiểm sống; deploy `main` `14176bf` cả gói của lead
 
 - **Việc**: bước 3 của `THIET-KE-BOT-GAME-BAI.md` (§5.0, §5.1, §6). Mức "Cao thủ" ở Tiến Lên không còn là Mốc: `ExpertBrain` xét nước
