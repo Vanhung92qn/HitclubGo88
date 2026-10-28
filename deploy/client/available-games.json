@@ -7,7 +7,7 @@
   {"gameID": 506, "prefabName": "data/prefabs/ico_sunphung", "position": 0, "type": 1, "isEnable": true},
   {"gameID": 313, "prefabName": "data/prefabs/ico_volta", "position": 0, "type": 1, "isEnable": true},
   {"gameID": 325, "prefabName": "data/prefabs/ico_volta-balance", "position": 0, "type": 1, "isEnable": true},
-  {"gameID": 15, "prefabName": "data/prefabs/ico_rongho", "position": 0, "type": 1, "isEnable": true, "isLandscape": false},
+  {"gameID": 507, "prefabName": "data/prefabs/ico_rongho", "position": 0, "type": 1, "isEnable": true, "isLandscape": false},
   {"gameID": 501, "prefabName": "data/prefabs/ico_superdragonball", "position": 0, "type": 1, "isEnable": true, "gameDisplayName": "Sun Rồng", "isLandscape": false},
   {"gameID": 407, "prefabName": "data/prefabs/ico_sicbo", "position": 0, "type": 1, "isEnable": true},
   {"gameID": 317, "prefabName": "data/prefabs/ico_xdtt-livestream", "position": 0, "type": 1, "isEnable": false, "isLandscape": false, "typeGame": 1, "isMaintain": true},

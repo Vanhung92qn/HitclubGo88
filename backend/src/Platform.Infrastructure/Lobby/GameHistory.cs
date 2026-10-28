@@ -261,5 +261,6 @@ internal readonly record struct RoundRef(short Kind, long Id)
     public static RoundRef? Of(short? kind, long? id) => kind is { } k && id is { } i && IsRound(k) ? new RoundRef(k, i) : null;
 
     private static bool IsRound(short kind) => kind is LedgerReferenceKind.GameRound or LedgerReferenceKind.TableRound
-        or LedgerReferenceKind.SicboRound or LedgerReferenceKind.XocDiaRound or LedgerReferenceKind.BauCuaRound;
+        or LedgerReferenceKind.SicboRound or LedgerReferenceKind.XocDiaRound or LedgerReferenceKind.BauCuaRound
+        or LedgerReferenceKind.RongHoRound;
 }

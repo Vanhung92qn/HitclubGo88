@@ -396,8 +396,9 @@ export async function getXocDiaTable(id: number, room: number): Promise<Result<X
 // Card-game intervention (P8 LAB, docs/THIET-KE-CAN-THIEP-GAME-BAI.md): a per-game bias dial — the % of deals steered by
 // the seats' labels, TEST > BOT > VIP > everybody else — and a one-round set hand for a player (kind 'strongest',
 // 'weakest' or 'named:<hand>'). The game host applies both only while sign-up is closed (labClosed).
-// setHands[].status: 1 pending · 2 applied · 3 cancelled. steered[].lever: 1 bias · 2 set hand. steered[].roundStatus:
-// 1 playing · 2 settled · 3 voided · 4 quarantined. seats[].rank: 3 TEST · 2 BOT · 1 VIP · 0 others; net once settled.
+// setHands[].status: 1 pending · 2 applied · 3 cancelled. steered[].lever: 1 bias · 2 set hand · 3 a bot's recovery
+// (goal recover:light / recover:strong). steered[].roundStatus: 1 playing · 2 settled · 3 voided · 4 quarantined.
+// seats[].rank: 3 TEST · 2 BOT · 0 others (1 VIP in rounds before 2026-10-29); net once settled.
 export interface CardDealPage {
   labClosed: boolean
   bias: Array<{ gameId: number; percent: number; updatedBy: string | null; updatedAt: string | null }>
@@ -452,6 +453,54 @@ export async function setCardHand(gameId: number, username: string, kind: string
     body: JSON.stringify({ gameId, username, kind, note }),
   })
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Card-game bots (docs/THIET-KE-BOT-GAME-BAI.md §7.1): each card game's settings — times in ms, a null stake bound is no
+// bound — and the bots' reserve at a glance. skill: 1 novice · 2 baseline · 3 expert. recoveryMode: 0 off · 1 light (the
+// bias) · 2 strong (a set hand). The game host reads the settings every two seconds.
+export interface CardBotSettings {
+  gameId: number
+  enabled: boolean
+  botsPerTable: number
+  joinMinMs: number
+  joinMaxMs: number
+  stakeMin: number | null
+  stakeMax: number | null
+  roundsMin: number
+  roundsMax: number
+  thinkMinMs: number
+  thinkMaxMs: number
+  arrangeMinMs: number
+  arrangeMaxMs: number
+  skill: number
+  decoyTables: number
+  buyInMinStakes: number
+  buyInMaxStakes: number
+  lossCap: number
+  recoveryMode: number
+  recoveryExit: number
+  recoverWithPeopleOnly: boolean
+  // How many players the table list shows besides those seated, at the evening peak at the busiest stake; 0 none.
+  listPeak: number
+}
+
+export interface CardBotsPage {
+  settings: CardBotSettings[]
+  reserve: { bots: number; coins: number }
+}
+
+export async function getCardBots(): Promise<Result<CardBotsPage>> {
+  const res = await fetch('/api/admin/card-bots', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardBotsPage } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setCardBots(settings: CardBotSettings): Promise<Result<CardBotSettings>> {
+  const res = await fetch(`/api/admin/card-bots/${settings.gameId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(settings),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as CardBotSettings } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function cancelCardHand(id: number): Promise<Result<boolean>> {

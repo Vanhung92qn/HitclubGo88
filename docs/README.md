@@ -12,9 +12,10 @@ phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc:
   KHÔNG để trong repo/docs (`CLAUDE.md §1`).
 - **Git** (cả hai PRIVATE): backend `origin` = `github.com/Vanhung92qn/SoucreCode.git`; **client repo riêng** `github.com/Vanhung92qn/SoucreCode_Client.git` (`Client/` gitignored khỏi repo backend). `main` cả hai đã push (2026-10-25/26).
 - **Đã LIVE**: Tài Xỉu (100), Tiến Lên (1), Sicbo (407), Bầu Cua (16/12), Xóc Đĩa (14/9), bot + đám đông ảo, hũ Mô hình A,
-  tài khoản sảnh. **Đang làm**: trang quản trị **P8**.
-- **Đã gộp `main`, chưa LIVE (2026-10-28)**: bốn game bài cắm khung bàn bài — Sâm Lốc (2), Mậu Binh (4), Liêng (5, ví bàn),
-  Phỏm (8). Migration để công tắc ĐÓNG; mở từng game sau khi probe với server thật trên VPS (tuần tự từng làn).
+  tài khoản sảnh; bốn game bài cắm khung bàn bài — Sâm Lốc (2), Mậu Binh (4), Liêng (5, ví bàn), Phỏm (8): chủ dự án mở công tắc
+  2026-10-28 (test tay); **bot game bài** ở cả năm game bài. **Đang làm**: trang quản trị **P8**.
+- **Rồng Hổ (507)**: deploy 2026-10-28 (`22e7042`), chủ dự án mở công tắc 2026-10-28 (test tay). Đã kiểm trên prod: 33 ván,
+  tiền tính lại khớp từng đồng. **Giai đoạn 2** (set kết quả, admin, hũ) đang làm trên `game/rongho`.
 
 ## 1. 🔴 Chính sách sandbox — đọc trước khi nghĩ tới "chặn/hỏi lại"
 
@@ -42,13 +43,14 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `HOP-DONG-*.md` (×10) | **Hợp đồng giao thức client**: TONG-QUAN (bản đồ), DANG-NHAP, DUAL, PHONG-NHA, TAI-KHOAN-SANH, TAI-XIU, SICBO, BAU-CUA, XOC-DIA, TIEN-LEN |
 | `HOP-DONG-SAM-LOC.md` | Hợp đồng dây **Sâm Lốc** (gid 2): phần riêng của Sâm; khung bàn bài dùng chung ở `HOP-DONG-TIEN-LEN.md` |
 | `THIET-KE-SAM-LOC.md` | Thiết kế server **Sâm Lốc**: luật tiền đã chốt (S1–S13), tiền giữ 45/60/75/90 lá, đồng hồ báo sâm, máy đánh hộ, lớp cắm |
-| `HOP-DONG-PHOM.md` | Hợp đồng client **Phỏm** (gid 8) + luật chủ dự án chốt 2026-10-26 — luật thuần `Games.Phom`, lớp cắm khung + V070; đã gộp `main` 2026-10-28, chưa LIVE |
+| `HOP-DONG-RONG-HO.md` · `THIET-KE-RONG-HO.md` | **Rồng Hổ (gid 507)**, làn `game/rongho`: hợp đồng dây (cắm cổng Dual `/ws/dual`, plugin `DragonTigerPlugin`) + thiết kế (luật trả theo ảnh client, chủ dự án duyệt 2026-10-28). Đã deploy prod 2026-10-28 (`22e7042`), chủ dự án đã mở; giai đoạn 2 đang làm |
+| `HOP-DONG-PHOM.md` | Hợp đồng client **Phỏm** (gid 8) + luật chủ dự án chốt 2026-10-26 — luật thuần `Games.Phom`, lớp cắm khung + V070; đã gộp `main` 2026-10-28, LIVE (công tắc mở 2026-10-28) |
 | `THIET-KE-BAU-CUA / -SICBO / -XOC-DIA.md` | Thiết kế 3 game nhà cái đang chạy |
-| `HOP-DONG-MAU-BINH.md` · `THIET-KE-MAU-BINH.md` | Mậu Binh (gid 4): hợp đồng dây + thiết kế (luật đã chốt, yêu cầu gói khung `p6-framework`) — đã gộp `main` 2026-10-28, chưa LIVE |
-| `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L7) + thiết kế (luật đã chốt, cắm khung trên tag `p6-framework-2`, migration V060 — game đóng sẵn); đã gộp `main` 2026-10-28; còn probe với server thật |
+| `HOP-DONG-MAU-BINH.md` · `THIET-KE-MAU-BINH.md` | Mậu Binh (gid 4): hợp đồng dây + thiết kế (luật đã chốt, yêu cầu gói khung `p6-framework`) — đã gộp `main` 2026-10-28, LIVE (công tắc mở 2026-10-28) |
+| `HOP-DONG-LIENG.md` · `THIET-KE-LIENG.md` | **Liêng (gid 5)**, làn `game/lieng`: hợp đồng dây (probe stub L1–L7) + thiết kế (luật đã chốt, cắm khung trên tag `p6-framework-2`, migration V060 — game đóng sẵn); đã gộp `main` 2026-10-28, LIVE (công tắc mở 2026-10-28) |
 | `HOP-DONG-BACCARAT.md` · `THIET-KE-BACCARAT.md` | **Baccarat** (họ game), bản đầu **Kim Tài** (gid 420, cc30 — cùng khung Sicbo), làn `game/baccarat`: hợp đồng dây (+ bản đồ 4 bản khác 316/504/324/328) + thiết kế (đường cắm cc30, luật, tiền, can thiệp). **Đã duyệt 2026-10-28**; game Livestream (316/504/324/328) để sau |
 | `THIET-KE-BOT-CHUNG.md` | **Nguồn sự thật về bot** (v3: bot ví chỉ game bài; Tài Xỉu/ghế toàn ảo) |
-| `THIET-KE-BOT-GAME-BAI.md` | **Bot game bài** — bot ví ngồi bàn qua mối nối 3 như socket, não "cao thủ" (lấy mẫu thế giới + sàn đấu đo), trang admin "Bot game bài", chọn "ai được bài đẹp". **Đã duyệt 2026-10-28**; game Livestream (316/504/324/328) để sau |
+| `THIET-KE-BOT-GAME-BAI.md` | **Bot game bài** — bot ví ngồi bàn qua mối nối 3 như socket, não "cao thủ" (lấy mẫu thế giới + sàn đấu đo), trang admin "Bot game bài", chọn "ai được bài đẹp", trần lỗ + gỡ lỗ. Chủ dự án duyệt 2026-10-28; **bước 1 xong + kiểm sống** (bot Tiến Lên, V094, prod `679f2c3`); **danh sách bàn thấy bot** (§4.6, V095, prod `0fb1db2`); **bot Sâm mức Mốc** (§5.2, prod `832775d`, bật); **bot Mậu Binh cả ba mức** (§5.3, prod `b1b7a9d`, bật); **bot Liêng mức Mốc** (§5.4, prod `4ff355d`, bật); **bot Phỏm mức Mốc** (§5.5, prod `57b240a` trong lượt deploy `22e7042`, bật + kiểm sống) |
 | `THIET-KE-HU.md` | Khung hũ chung (Mô hình A — hũ ảo, admin set nổ) |
 | `THIET-KE-ADMIN-CAN-THIEP.md` | **Móng can thiệp admin** (set-cầu/auto/nổ hũ/bonus dùng chung mọi game) — đọc trước khi thêm lever cho game mới |
 | `THIET-KE-CAN-THIEP-GAME-BAI.md` | **Can thiệp game bài** — bias chia bài theo nhãn TEST > BOT > VIP > USER + set bài một ván (chọn trong K bộ chia ứng viên), trang admin "Can thiệp game bài". **Đã làm** 2026-10-28 (V093; chỗ khác thiết kế: §12) |

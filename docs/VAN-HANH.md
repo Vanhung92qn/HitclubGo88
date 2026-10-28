@@ -146,7 +146,7 @@ xoá bằng **`docker rm -f -v`**. Image `postgres` khai báo `VOLUME`; xoá thi
 - `rollout.sh`: build image **còn thiếu** (mỗi nhãn một lần; staging và production dùng chung kho image trên VPS) →
   `compose up --no-build --wait postgres` → **`migrator` chạy MỘT MÌNH, tới khi xong** (`up -d --no-build --no-deps
   migrator`; log của nó được in ra với tiền tố `migrator: `; mã thoát lấy bằng `docker wait`) — hỏng thì **dừng ngay ở
-  đó, chưa đụng tới thứ gì đang phục vụ** → `compose up --no-build --no-deps --wait api worker caddy` (Compose chỉ tạo lại
+  đó, chưa đụng tới thứ gì đang phục vụ** → `compose up --no-build --no-deps --wait api worker admin caddy` (Compose chỉ tạo lại
   dịch vụ đổi nhãn/cấu hình; **không bao giờ** `--remove-orphans`) → `caddy reload` (không đổi gì thì không làm gì) →
   `gamehost.sh deploy` → `verify-revision.sh` → **`game-probe.sh`** (game có CHẠY không — mục ngay dưới).
   **Vì sao đúng thứ tự đó** (soát P5.6 vòng 3, M3-1; sửa 2026-10-10). Trước đó cả năm dịch vụ đi trong MỘT lệnh `up`.
@@ -163,7 +163,7 @@ xoá bằng **`docker rm -f -v`**. Image `postgres` khai báo `VOLUME`; xoá thi
   máy viết code**; bài `tools/vps.sh migrator-drill` trên staging cho thấy tận mắt. Phần về thứ tự lệnh của `rollout.sh`
   có test (`tools/test_rollout.py`).
   Ba điều phải giữ khi sửa script này: (1) `migrator` không bao giờ đứng chung một lệnh `up` với dịch vụ đang phục vụ;
-  (2) lệnh `up` của `api worker caddy` phải có `--no-deps` — thiếu nó, Compose chạy lại `migrator` lúc `api`/`worker` cũ
+  (2) lệnh `up` của `api worker admin caddy` phải có `--no-deps` — thiếu nó, Compose chạy lại `migrator` lúc `api`/`worker` cũ
   đã bị dừng, và `migrator` hỏng lúc đó lại bỏ chúng ở `Created` (`depends_on` trong `compose.yml` vẫn để nguyên, cho
   những lệnh `up` không phải của script); (3) `migrator` chạy bằng `up`, không bằng `run --rm`: container
   `…-migrator-1` (đã thoát, đúng nhãn) phải còn lại — `stage.sh` ghi image của nó vào bản ghi PASS (đủ sáu image), và
@@ -2196,13 +2196,18 @@ thiếu) nên chạy lại an toàn:
 
 ```bash
 docker exec platform-worker-1 dotnet Platform.Worker.dll create-bots <total> <starting-balance>
+docker exec platform-worker-1 dotnet Platform.Worker.dll create-bots <total> <least> <most>
 ```
 
 - `<total>`: số bot muốn có (1..10000). `<starting-balance>`: vốn mỗi bot (1..1.000.000.000, mint từ `coin_issuance`).
+- **Dạng ba số (kho bot game bài, 2026-10-28):** vốn MỖI bot rút riêng trong `[<least>; <most>]`, đều theo log, tròn nghìn, bằng RNG
+  mật mã (`BotGrants.Spread`) — để không bàn nào hiện ba bot cùng một số tròn (`docs/THIET-KE-BOT-GAME-BAI.md` §4.4). Kho đã chốt:
+  `create-bots 300 20000000 500000000`. Vẫn một giao dịch sổ cái mỗi bot (khoá `signup:<id>`, mức cấp nằm trong intent).
 - Tên bot sinh tự động **giống người thật** (`BotNames`, hiệu chỉnh theo thống kê 722 người chơi thật của hệ cũ — chỉ số tổng hợp,
   không chép tên nào): độ dài 6–15, ~57% không có số đuôi, số đuôi theo thói quen thật (năm sinh, số đẹp, lặp, dãy…), trộn tên
   riêng / họ tên / biệt danh / từ lóng / chất cờ bạc. Trùng tên thì đổi như người thật đổi (thêm số, nhân chữ, thêm `vn`…).
-- In **một dòng JSON**: `{"target":…,"existingBefore":…,"created":…,"failed":…,"totalNow":…}`. Mã thoát 0 = đạt đích, 1 = có bot tạo hụt, 2 = sai tham số.
+- In **một dòng JSON**: `{"target":…,"existingBefore":…,"created":…,"failed":…,"totalNow":…,"least":…,"most":…,"minted":…}`
+  (`minted` = tổng vốn của các bot vừa tạo). Mã thoát 0 = đạt đích, 1 = có bot tạo hụt, 2 = sai tham số.
 
 ### Đổi tên bot (một lần, trước khai trương — chủ dự án duyệt 2026-10-13)
 

@@ -3,15 +3,32 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Platform.GameHost.Tables;
 
-/// <summary>Which of the admin's two levers steered a deal (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §4).</summary>
+/// <summary>Which lever steered a deal: the admin's two (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §4), or a bot's recovery.</summary>
 internal enum DealLever
 {
-    /// <summary>The game's standing bias: the seats' labels ranked TEST, BOT, VIP, everybody else.</summary>
+    /// <summary>The game's standing bias: the seats' labels ranked TEST, BOT, everybody else.</summary>
     Bias = 1,
 
     /// <summary>A one-round set hand for one player.</summary>
     SetHand = 2,
+
+    /// <summary>A bot recovering from its business-day loss (docs/THIET-KE-BOT-GAME-BAI.md §12).</summary>
+    Recovery = 3,
 }
+
+/// <summary>How a game recovers its bots (<c>game.card_bot_settings.recovery_mode</c>, V094): 0 is off and never reaches a deal.</summary>
+internal enum RecoveryMode
+{
+    /// <summary>The bias: the recovering bot's cards the strongest of the table, a deal like any other — it still has to play them.</summary>
+    Light = 1,
+
+    /// <summary>The strongest of many deals for the recovering bot, as a set hand for the strongest would choose.</summary>
+    Strong = 2,
+}
+
+/// <summary>The recovering bots of one deal.</summary>
+/// <param name="Seats">Their indexes in the deal's request, the deepest loss of the day first; never every seat of the deal.</param>
+internal sealed record DealRecovery(RecoveryMode Mode, ImmutableArray<int> Seats);
 
 /// <summary>What a one-round set hand asks for its player's seat.</summary>
 internal enum SetHandKind
@@ -33,13 +50,14 @@ internal sealed record SetHand(long Id, long PlayerId, SetHandKind Kind, string?
 
 /// <summary>What the levers say of one deal, as the host last read them.</summary>
 /// <param name="BiasPercent">The game's bias, 0 to 100: the share of its deals steered by the seats' ranks.</param>
-/// <param name="Ranks">The rank of each seat of the request, in its order: 3 TEST, 2 BOT, 1 VIP, 0 everybody else.</param>
+/// <param name="Ranks">The rank of each seat of the request, in its order: 3 TEST, 2 BOT, 0 everybody else.</param>
 /// <param name="SetHand">The oldest set hand waiting for a player of the deal at this game, if one does.</param>
-internal sealed record DealSteer(int BiasPercent, ImmutableArray<int> Ranks, SetHand? SetHand);
+/// <param name="Recovery">The deal's recovering bots, when no set hand steers it and some are.</param>
+internal sealed record DealSteer(int BiasPercent, ImmutableArray<int> Ranks, SetHand? SetHand, DealRecovery? Recovery = null);
 
 /// <summary>A deal the levers steered, as it is written down (<c>game.card_deal_rigging</c>).</summary>
-/// <param name="SetHand">The set hand it applied; null for the bias.</param>
-/// <param name="Goal"><c>bias</c>, <c>strongest</c>, <c>weakest</c> or <c>named:&lt;hand&gt;</c>.</param>
+/// <param name="SetHand">The set hand it applied; null for the bias and for a recovery.</param>
+/// <param name="Goal"><c>bias</c>, <c>strongest</c>, <c>weakest</c>, <c>named:&lt;hand&gt;</c>, <c>recover:light</c> or <c>recover:strong</c>.</param>
 /// <param name="Candidates">How many deals were drawn to choose this one.</param>
 /// <param name="Reached">The goal was met: every pair of ranks the right way round; the player's seat the strongest or the weakest of the table; the named hand dealt.</param>
 internal sealed record DealSteered(
@@ -68,7 +86,8 @@ internal interface IDealLevers
 /// THE DEAL OF A ROUND, as the admin's levers have it (docs/THIET-KE-CAN-THIEP-GAME-BAI.md): a game the levers cannot
 /// steer, or a deal no lever steers, is the game's own <see cref="ITableGame.Deal"/>, untouched. Otherwise the game draws
 /// several deals (<see cref="ISteerableDeal.Draw"/>), each from the table's cryptographic source, and ONE is played —
-/// the set hand first, then the bias (§4.3); the others are dropped, and nobody ever hears of them.
+/// the set hand first, then a bot's recovery (docs/THIET-KE-BOT-GAME-BAI.md §12.2), then the bias (§4.3); the others are
+/// dropped, and nobody ever hears of them.
 /// </summary>
 /// <remarks>
 /// <para><b>No money is touched.</b> The hold has committed before; the round chosen is settled as any round is.</para>
@@ -127,6 +146,7 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
     }
 
     /// <summary>The lever that steers this deal and the deal it chose; null when none does (a bias not drawn this time, or seats of one rank).</summary>
+    /// <remarks>A recovery steers every deal of its bots, not a share of them: "light" only puts their cards on top of the table's.</remarks>
     private static Steered? Choose(ISteerableDeal game, DealRequest request, IRandomSource random, DealSteer steer)
     {
         if (steer.Ranks.Length != request.Seats.Length)
@@ -146,6 +166,19 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
                 _ => throw new InvalidOperationException("A set hand names a hand its game does not know."),
             };
             return new Steered(DealLever.SetHand, setHand, goal, chosen);
+        }
+
+        if (steer.Recovery is { } recovery)
+        {
+            return recovery.Mode switch
+            {
+                RecoveryMode.Light => new Steered(
+                    DealLever.Recovery, null, "recover:light",
+                    DealChoice.Biased(game, request, random, [.. request.Seats.Select((_, at) => recovery.Seats.Contains(at) ? 1 : 0)], BiasCandidates)),
+                RecoveryMode.Strong => new Steered(
+                    DealLever.Recovery, null, "recover:strong", DealChoice.Strongest(game, request, random, recovery.Seats[0], SetHandCandidates)),
+                _ => throw new InvalidOperationException("A recovery of a mode this host does not know."),
+            };
         }
 
         // The bias, drawn as auto-lose is drawn: a share of the game's deals, each decided by the table's cryptographic source.

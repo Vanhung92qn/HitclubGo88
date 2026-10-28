@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.GameHost.CardBots;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -462,6 +463,14 @@ internal sealed class ScriptedDoor : ITableDoor
         Slots.Enqueue(slot);
         return Answer;
     }
+}
+
+/// <summary>The players the table list shows besides those seated (<see cref="ICardBotPresence"/>), as a test sets them: by pool, none unless set.</summary>
+internal sealed class ScriptedPresence : ICardBotPresence
+{
+    public ConcurrentDictionary<(int GameId, long Stake, int Seats), int> Shows { get; } = new();
+
+    public int Shown(ITableGame game, long stake, int seats, DateTimeOffset now) => Shows.GetValueOrDefault((game.GameId, stake, seats));
 }
 
 /// <summary>

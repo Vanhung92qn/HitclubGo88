@@ -398,6 +398,68 @@ public sealed class RoomTileTests
 
     [Theory]
     [MemberData(nameof(Codecs))]
+    public async Task The_table_list_adds_the_players_the_bots_show_and_a_pool_that_shows_players_is_a_row_though_nobody_sits_there(bool json)
+    {
+        // docs/THIET-KE-BOT-GAME-BAI.md §4.6: a lobby nobody plays in still shows players — a number added to a pool's seats
+        // taken (LobbyTables.Shown), and no table opened for it.
+        await using var host = await RoomHost.StartAsync(tiles: true);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+        host.Bench.Book.Pools = game => game == LowCardPays.Id ? [new PoolCount(500, 4, 3)] : [];
+        host.Presence.Shows[(LowCardPays.Id, 100, 4)] = 5;
+        host.Presence.Shows[(LowCardPays.Id, 500, 4)] = 2;
+
+        await lobby.SendAsync(TableList(LowCardPays.Id));
+
+        var hundred = new PoolNumber(LowCardPays.Id, 0, 4, CreateNew: false).Encode();
+        var fiveHundred = new PoolNumber(LowCardPays.Id, 1, 4, CreateNew: false).Encode();
+        Assert.Equal(
+            $$$"""{"cmd":300,"rs":[{"inc":0,"gid":98,"rid":{{{hundred}}},"b":100,"sid":1,"Mu":4,"uC":5,"mM":300,"mMBI":0,"MMBI":0,"hpwd":false,"hg":false},{"inc":0,"gid":98,"rid":{{{fiveHundred}}},"b":500,"sid":1,"Mu":4,"uC":5,"mM":1500,"mMBI":0,"MMBI":0,"hpwd":false,"hg":false}]}""",
+            (await lobby.NextAsync(300)).ToJsonString());
+        Assert.Empty(host.Bench.Directory.Look());
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
+    public async Task A_game_that_lists_every_stake_adds_the_players_its_bots_show_to_the_rows_it_sends(bool json)
+    {
+        var everyStake = new LowCardPays(new ToyFaults { RulesAs = rules => rules with { TableSizes = [4], Listing = TableListing.EveryStake } });
+        await using var host = await RoomHost.StartAsync(tiles: true, games: [everyStake]);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+        host.Bench.Book.Pools = game => game == LowCardPays.Id ? [new PoolCount(500, 4, 3)] : [];
+        host.Presence.Shows[(LowCardPays.Id, 500, 4)] = 4;
+
+        await lobby.SendAsync(TableList(LowCardPays.Id));
+
+        var hundred = new PoolNumber(LowCardPays.Id, StakeIndex: 0, Seats: 4, CreateNew: false).Encode();
+        var fiveHundred = new PoolNumber(LowCardPays.Id, StakeIndex: 1, Seats: 4, CreateNew: false).Encode();
+        Assert.Equal(
+            $$$"""{"cmd":300,"rs":[{"inc":0,"gid":98,"rid":{{{hundred}}},"b":100,"sid":1,"Mu":4,"uC":0,"mM":300,"mMBI":0,"MMBI":0,"hpwd":false,"hg":false},{"inc":0,"gid":98,"rid":{{{fiveHundred}}},"b":500,"sid":1,"Mu":4,"uC":7,"mM":1500,"mMBI":0,"MMBI":0,"hpwd":false,"hg":false}]}""",
+            (await lobby.NextAsync(300)).ToJsonString());
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
+    public async Task A_game_that_lists_its_tables_shows_its_bots_players_on_a_pools_row_only_and_leaves_a_place_free(bool json)
+    {
+        // Liêng: a pool's row stands for a table not opened yet — what its bots show there, one place free for whoever taps
+        // it; a table that is open is listed as it is, its own seats taken.
+        await using var host = await RoomHost.StartAsync(tiles: true, games: [BuysIn()]);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+        host.Presence.Shows[(LowCardPays.Id, 100, 4)] = 9;
+        host.Presence.Shows[(LowCardPays.Id, 500, 4)] = 2;
+
+        await lobby.SendAsync(TableList(LowCardPays.Id));
+        Assert.Equal(BuyInRows((BuyInPool(0), 100, 3), (BuyInPool(1), 500, 2)), (await lobby.NextAsync(300)).ToJsonString());
+
+        var (first, firstTable) = await host.SitAsync(1002, LowCardPays.Id, json, seats: 4);
+        host.Clock.Advance(LobbyTables.PoolsFor);
+        await lobby.SendAsync(TableList(LowCardPays.Id));
+        Assert.Equal(BuyInRows((firstTable, 100, 1), (BuyInPool(1), 500, 2)), (await lobby.NextAsync(300)).ToJsonString());
+        first.Dispose();
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
     public async Task A_page_of_a_game_that_buys_in_books_on_the_table_servers_socket_joins_the_id_it_was_booked_buys_its_chips_and_gives_a_booking_back(bool json)
     {
         // Liêng's path (docs/HOP-DONG-LIENG.md §2.3, §4.3, §6): a row tapped — 315 on the table server's socket; the slider

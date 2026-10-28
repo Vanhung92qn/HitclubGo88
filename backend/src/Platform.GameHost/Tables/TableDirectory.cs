@@ -7,6 +7,9 @@ namespace Platform.GameHost.Tables;
 /// <summary>A pool: every table of one game at one stake and one size. What a stake tile of the lobby names.</summary>
 internal readonly record struct PoolKey(int GameId, long Stake, int Seats);
 
+/// <summary>A table as anybody may look at it from any thread: its game, its stake, its size and its glance — no card in it.</summary>
+internal readonly record struct TableLook(long TableId, int GameId, long Stake, int Places, TableGlance Glance);
+
 /// <summary>What this host's memory holds of a seat row (<see cref="TableDirectory.HeldAs"/>).</summary>
 internal enum RowHeld
 {
@@ -107,6 +110,10 @@ internal sealed class TableDirectory : IDisposable
             }
         }
     }
+
+    /// <summary>Every table open now, as anybody may look at it: what the card bots' director reads (docs/THIET-KE-BOT-GAME-BAI.md §4.2). Any thread.</summary>
+    public IReadOnlyList<TableLook> Look() =>
+        [.. _tables.Values.Select(held => new TableLook(held.Table.TableId, held.Table.GameId, held.Table.Stake, held.Table.Places, held.Table.Glance))];
 
     /// <summary>
     /// THE GARBAGE RULE's one question (docs/THIET-KE-P6.md §5.8), asked of ONE look at the table: a seat row of this

@@ -29,6 +29,7 @@ public sealed class DependencyRulesTests
         "src/Games.Lieng/Games.Lieng.csproj",
         "src/Games.Phom/Games.Phom.csproj",
         "src/Games.Baccarat/Games.Baccarat.csproj",
+        "src/Games.RongHo/Games.RongHo.csproj",
     ];
 
     [Fact]

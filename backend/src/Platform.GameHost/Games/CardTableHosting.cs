@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.Core.Time;
+using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.Phom;
@@ -21,6 +23,9 @@ internal static class CardTableHosting
 {
     /// <summary>The category every line of the tables is written under.</summary>
     private const string LogCategory = "Platform.GameHost.Tables";
+
+    /// <summary>The category every line of the card-game bots is written under.</summary>
+    private const string BotLogCategory = "Platform.GameHost.CardBots";
 
     /// <summary>
     /// The key of the store the GATEWAY reads where a player stands through (a LogIn's <c>lr</c> and notices): the
@@ -110,14 +115,17 @@ internal static class CardTableHosting
 
         // The admin's levers over the deals (docs/THIET-KE-CAN-THIEP-GAME-BAI.md), on the platform's pool: read every two
         // seconds off the tables' loops — the labels of the players the HOST seats (asked of it at each read, as the
-        // registry writer asks it) — and behind the lab gate every intervention shares.
+        // registry writer asks it) — and behind the lab gate every intervention shares. A bot's recovery
+        // (docs/THIET-KE-BOT-GAME-BAI.md §12) takes its rule from the settings the bots' director read, asked at each read.
         services.AddSingleton<ICardDealLevers>(provider => new CardDealLeverStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddSingleton(provider => new DealLevers(
             provider.GetRequiredService<ICardDealLevers>(),
             () => provider.GetRequiredService<TableHost>().Players(),
             () => IdentityOptions.RegistrationClosed(configuration),
             provider.GetRequiredService<TimeProvider>(),
-            Log(provider)));
+            Log(provider),
+            () => provider.GetRequiredService<CardBotDirector>().Settings(),
+            provider.GetService<BusinessCalendar>()));
         services.AddSingleton(provider => new TableDealer(provider.GetRequiredService<DealLevers>(), Log(provider)));
 
         // The writer asks the garbage rule's question of the tables the HOST holds — once its slot is swept; the host is
@@ -164,6 +172,34 @@ internal static class CardTableHosting
             var host = provider.GetRequiredService<TableHost>();
             return new RoomServices(new TableHostRooms(host), provider.GetRequiredKeyedService<ISeatRegistry>(StandingKey), host);
         });
+
+        // The card-game bots (docs/THIET-KE-BOT-GAME-BAI.md): the admin's settings and the bots' reserve, read on the
+        // platform's pool off every table's loop; the games whose bots play; and the director that seats them — each bot a
+        // page without a socket, joining through the rooms the sockets use.
+        services.AddSingleton<ICardBotSettings>(provider => new CardBotSettingsStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        services.AddSingleton<ICardBotReserve>(provider => new CardBotReserveStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<ICardBotGame, TienLenBotGame>();
+        services.AddSingleton<ICardBotGame, SamLocBotGame>();
+        services.AddSingleton<ICardBotGame, MauBinhBotGame>();
+        services.AddSingleton<ICardBotGame, LiengBotGame>();
+        services.AddSingleton<ICardBotGame, PhomBotGame>();
+        services.AddSingleton(provider => new CardBotDirector(
+            provider.GetRequiredService<ICardBotSettings>(),
+            provider.GetRequiredService<ICardBotReserve>(),
+            () => provider.GetRequiredService<TableHost>().Look(),
+            provider.GetRequiredService<RoomServices>().Rooms,
+            provider.GetServices<ITableGame>(),
+            provider.GetServices<ICardBotGame>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger(BotLogCategory)));
+        services.AddHostedService(provider => provider.GetRequiredService<CardBotDirector>());
+
+        // What the table list shows of the bots (§4.6): a number from the settings the director read, by the business
+        // day's hour — no table, no seat, no statement of its own.
+        services.AddSingleton<ICardBotPresence>(provider => new CardBotPresence(
+            provider.GetRequiredService<CardBotDirector>().SettingsOf,
+            provider.GetServices<ICardBotGame>(),
+            provider.GetRequiredService<BusinessCalendar>().TimeZone));
         return services;
     }
 
