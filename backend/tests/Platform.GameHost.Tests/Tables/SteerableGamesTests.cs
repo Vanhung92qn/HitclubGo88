@@ -150,7 +150,7 @@ public sealed class SteerableGamesTests
     [Fact]
     public void The_admin_page_offers_exactly_the_named_hands_each_game_knows()
     {
-        ITableGame[] games = [new TienLenGame(), new SamLocGame(), new MauBinhGame(), new LiengGame(), new PhomGame()];
+        ITableGame[] games = [new TienLenGame(), new SamLocGame(), new MauBinhGame(), new LiengGame(), new PokerGame(), new PhomGame()];
 
         Assert.Equal(games.Select(game => (short)game.GameId).Order(), CardDealAdmin.NamedHands.Keys.Order());
         foreach (var game in games)
