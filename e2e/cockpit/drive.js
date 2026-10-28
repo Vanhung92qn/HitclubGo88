@@ -174,12 +174,22 @@
       const opened = await d.openGame(gameId);
       if (!opened.ok) return { ok: false, step: 'list', left, ...opened };
       if (gameId === GAME.LIENG) {
-        const room = opts.room || (d.liengRows(stake).find((r) => r.seated === 0) || {}).room;
-        if (!room) return { ok: false, step: 'row', why: 'no-open-table', stake };
+        // room: a table id, 'occupied' (the table of the stake someone already sits at, not full), or none (an empty one).
+        // The list does not refresh by itself: a table opened a moment ago shows only after its btn_reload.
+        if (opts.room === 'occupied') {
+          const list = window.__p6.component('TableListView');
+          if (list && list.btn_reload && list.btn_reload.node.activeInHierarchy) d.tapNode(list.btn_reload.node);
+          await d.until(() => d.liengRows(stake).find((r) => r.seated >= 1 && r.seated < r.seats), 10000);
+        }
+        const rows = d.liengRows(stake);
+        const room = opts.room === 'occupied'
+          ? (rows.find((r) => r.seated >= 1 && r.seated < r.seats) || {}).room
+          : opts.room || (rows.find((r) => r.seated === 0) || {}).room;
+        if (!room) return { ok: false, step: 'row', why: opts.room === 'occupied' ? 'no-occupied-table' : 'no-open-table', stake, rows };
         return { left, ...(await d.sitRow(room)) };
       }
-      // Tiến Lên's list has two sizes: "Bàn Solo" (2 seats) and "Bàn 4/4"; opts.seats picks one.
-      if (gameId === GAME.TIEN_LEN && opts.seats) {
+      // Tiến Lên's and Sâm's lists have two sizes: "Bàn Solo" (2 seats) and "Bàn 4/4"; opts.seats picks one.
+      if (opts.seats) {
         const list = window.__p6.component('TableListView');
         const toggle = list && (opts.seats === 4 ? list.tog_4_mode : list.tog_solo_mode);
         if (toggle && !toggle.isChecked) { d.tap(window.__p6.point(opts.seats === 4 ? 'four-seats' : 'solo')); await d.sleep(1500); }
@@ -199,9 +209,9 @@
     autoplay(gameId, opts = {}) {
       if (d._auto) { clearInterval(d._auto.timer); d._auto = null; }
       if (gameId === null || gameId === undefined) return 'stopped';
-      const { rounds = 1, everyMs = 600, cooldownMs = 1500 } = opts;
+      const { rounds = 1, everyMs = 600, cooldownMs = 1500, players = 0 } = opts;
       const g = d.game(gameId);
-      const auto = { gameId, roundsLeft: rounds, wasPlaying: false, busy: false, last: 0, log: [] };
+      const auto = { gameId, roundsLeft: rounds, players, wasPlaying: false, busy: false, last: 0, log: [] };
       auto.timer = setInterval(async () => {
         if (auto.busy || Date.now() - auto.last < cooldownMs) return;
         auto.busy = true;
@@ -209,7 +219,7 @@
           const playing = g.playing();
           if (auto.wasPlaying && !playing) auto.roundsLeft -= 1;
           auto.wasPlaying = playing;
-          const r = await g.turn(auto.roundsLeft > 0);
+          const r = d.handlePopup() || await g.turn(auto.roundsLeft > 0);
           if (r.acted) { auto.last = Date.now(); auto.log.push({ at: Date.now(), ...r }); }
         } catch (error) {
           auto.log.push({ at: Date.now(), error: String(error && error.message ? error.message : error) });
@@ -220,79 +230,166 @@
       return 'started';
     },
     log(n = 12) { return d._auto ? d._auto.log.slice(-n) : []; },
+    // SẴN SÀNG / BẮT ĐẦU stay on screen until the server answers: one press per 4 s, not one per tick.
+    startish() { const now = Date.now(); if (now - (d._startishAt || 0) < 4000) return false; d._startishAt = now; return true; },
+    // BẮT ĐẦU waits for autoplay's `players` seats and for every other seat's SẴN SÀNG, so every seat can run autoplay and
+    // sit in any order. Pressed earlier, a table of four asks "Có người chơi chưa sẵn sàng, bạn có muốn chơi không?" — a
+    // popup that, left open, takes every later tap (and the owner who never answers loses the table).
+    mayStart(g) { const need = d._auto ? d._auto.players : 0; return (!need || g.seatedCount() >= need) && g.othersReady(); },
+    // A CommonPopup open over the table: the owner's start-without-the-unready question is declined (wait for them);
+    // any other popup is acknowledged, so that it does not swallow the taps behind it.
+    handlePopup() {
+      const text = window.__p6.look().popup;
+      if (!text) return null;
+      const decline = /chưa sẵn sàng/i.test(text);
+      const pt = window.__p6.point(decline ? 'popup-cancel' : 'popup-ok');
+      if (!pt) return null;
+      d.tap(pt);
+      return { acted: true, move: decline ? 'popup-decline' : 'popup-ok', text };
+    },
     status(gameId) { return { look: d.look(), ...d.game(gameId).status(), roundsLeft: d._auto ? d._auto.roundsLeft : null, log: d.log() }; },
   });
 
-  // ---- Tiến Lên (gid 1): lead the lowest card, beat a single with the lowest higher one, pass over anything else --------
-  const tlStrength = (c) => { const ri = Math.floor(c / 4); return (ri >= 2 ? ri - 2 : ri + 11) * 4 + (c % 4); };   // 3 … K, A, 2; then suit
-  d.games[GAME.TIEN_LEN] = {
-    seated() { const t = window.__p6.table(); return Boolean(t && t.shown && t.me && t.me.name); },
-    playing() { const t = window.__p6.table(); return Boolean(t && t.state === 'PLAYING'); },
-    async turn(allowStart) {
-      const t = window.__p6.table();
-      if (!t) return { acted: false, why: 'no-table' };
-      if (t.state !== 'PLAYING') {
-        if (allowStart && t.buttons.ready) { d.tap(window.__p6.point('ready')); return { acted: true, move: 'ready' }; }
-        if (allowStart && t.buttons.start) { d.tap(window.__p6.point('start')); return { acted: true, move: 'start' }; }
-        return { acted: false, why: `waiting:${t.state}` };
+  // ---- shedding games (Tiến Lên, Sâm): plays of one kind — single, pair, triple, straight — chosen and put down --------
+  // rank: 3 = 0 … K = 10, A = 11, 2 = 12. Tiến Lên ranks a card by rank then suit; Sâm by rank only. A straight is three
+  // or more consecutive ranks without a 2. A play beats the table's when it is of the same kind and length with a higher
+  // top. Bombs (tứ quý, đôi thông chặt heo) are not tried.
+  const shedRank = (c) => { const ri = Math.floor(c / 4); return ri >= 2 ? ri - 2 : ri + 11; };
+  const shedding = (bySuit) => {
+    const key = (c) => (bySuit ? shedRank(c) * 4 + (c % 4) : shedRank(c));
+    const kind = (cards) => {
+      const top = Math.max(...cards.map(key));
+      if (cards.length === 1) return { type: 'single', len: 1, top };
+      const ranks = cards.map(shedRank);
+      if (ranks.every((r) => r === ranks[0])) return { type: ['', '', 'pair', 'triple', 'quad'][cards.length] || 'other', len: cards.length, top };
+      const run = [...new Set(ranks)].sort((a, b) => a - b);
+      if (run.length === cards.length && !run.includes(12) && run.every((r, i) => i === 0 || r === run[i - 1] + 1)) return { type: 'straight', len: cards.length, top };
+      return { type: 'other', len: cards.length, top };
+    };
+    const plays = (hand) => {
+      const byRank = new Map();
+      for (const c of hand) { const r = shedRank(c); if (!byRank.has(r)) byRank.set(r, []); byRank.get(r).push(c); }
+      for (const cs of byRank.values()) cs.sort((a, b) => key(a) - key(b));
+      const out = [];
+      for (const cs of byRank.values()) {
+        cs.forEach((c) => out.push([c]));
+        if (cs.length >= 2) { out.push(cs.slice(0, 2)); out.push(cs.slice(-2)); }
+        if (cs.length >= 3) out.push(cs.slice(0, 3));
       }
-      if (!(t.buttons.play || t.buttons.pass)) return { acted: false, why: 'not-my-turn' };
-      const hand = [...t.hand].sort((a, b) => tlStrength(a) - tlStrength(b));
-      const onTable = t.onTable || [];
-      let pick = null;
-      if (!t.buttons.pass || onTable.length === 0) pick = hand[0];
-      else if (onTable.length === 1) pick = hand.find((c) => tlStrength(c) > tlStrength(onTable[0])) ?? null;
-      const over = onTable.map(d.name);
-      if (pick === null) { d.tap(window.__p6.point('pass')); return { acted: true, move: 'pass', over }; }
-      const pt = window.__tl.cardPoint(pick);
-      if (!pt) return { acted: false, why: 'card-not-tappable', card: d.name(pick) };
-      d.tap(pt);
-      await d.sleep(350);
-      d.tap(window.__p6.point('play'));
-      return { acted: true, move: 'play', card: d.name(pick), over };
-    },
-    status() {
-      const t = window.__p6.table();
-      return t ? { state: t.state, label: t.label, hand: t.hand.map(d.name).join(' '), onTable: t.onTable.map(d.name), me: { money: t.me.money, amount: t.me.amount }, others: t.others.filter((o) => !o.empty).map((o) => ({ cards: o.cards, amount: o.amount })) } : { state: null };
-    },
+      const ranks = [...byRank.keys()].filter((r) => r !== 12).sort((a, b) => a - b);
+      for (let i = 0; i < ranks.length; i += 1) {
+        const run = [ranks[i]];
+        for (let j = i + 1; j < ranks.length && ranks[j] === run[run.length - 1] + 1; j += 1) run.push(ranks[j]);
+        for (let len = 3; len <= run.length; len += 1) {
+          const low = run.slice(0, len - 1).map((r) => byRank.get(r)[0]);
+          const tops = byRank.get(run[len - 1]);
+          out.push([...low, tops[0]]);
+          if (tops.length > 1) out.push([...low, tops[tops.length - 1]]);
+        }
+      }
+      return out.map((cards) => ({ cards, k: kind(cards) }));
+    };
+    // Lead: the longest play holding my lowest card when that is a combination; when it would go alone, the longest play
+    // without a 2 (more of the multi-card frames get played). Holding 3♠ keeps it in the lead (a table's first round opens
+    // with it). Follow: the play of the table's kind and length with the lowest top that is still higher; none → pass.
+    const choose = (hand, onTable, mayPass, refused) => {
+      const all = plays(hand).filter((p) => !refused.has(p.cards.slice().sort((a, b) => a - b).join(',')));
+      if (!mayPass || onTable.length === 0) {
+        const longest = (a, b) => b.cards.length - a.cards.length || a.k.top - b.k.top;
+        const lowest = hand.slice().sort((a, b) => key(a) - key(b))[0];
+        const withLowest = all.filter((p) => p.cards.includes(lowest)).sort(longest);
+        if (hand.includes(8) || (withLowest[0] && withLowest[0].cards.length > 1)) return withLowest[0] || null;
+        const noTwo = all.filter((p) => !p.cards.some((c) => shedRank(c) === 12)).sort(longest);
+        return noTwo[0] || withLowest[0] || all.sort(longest)[0] || null;
+      }
+      const t = kind(onTable);
+      if (!['single', 'pair', 'triple', 'straight'].includes(t.type)) return null;
+      return all.filter((p) => p.k.type === t.type && p.k.len === t.len && p.k.top > t.top).sort((a, b) => a.k.top - b.k.top)[0] || null;
+    };
+    return { key, kind, choose };
+  };
+  // The choice rules themselves, for a check from the console: __drive._rules.tienLen.choose(hand, onTable, mayPass, new Set()).
+  d._rules = { tienLen: shedding(true), sam: shedding(false) };
+  // Choose exactly these cards in the view's hand, as a player does (a tap on each), then check what the client holds as
+  // chosen — its own tap logic may add or drop cards (it suggests straights and pairs) — and set it right with the cards'
+  // own selected(bool) when it differs. What ĐÁNH BÀI sends is my_info.getSelectedCards() (TLFS sendDanhBai).
+  const chooseCards = async (view, codes) => {
+    const items = view.my_info.cards;
+    const picked = () => view.my_info.getSelectedCards().map((c) => c.getCode());
+    const same = () => { const p = picked(); return p.length === codes.length && codes.every((c) => p.includes(c)); };
+    for (const it of items) if (it.selected && picked().includes(it.getCode()) && !codes.includes(it.getCode())) it.selected(false);
+    for (const code of codes) {
+      if (picked().includes(code)) continue;
+      const pt = d.cardPoint(view.my_info.cards, code);
+      if (pt) { d.tap(pt); await d.sleep(180); }
+    }
+    if (same()) return 'tap';
+    items.forEach((it) => { if (it.selected) it.selected(codes.includes(it.getCode())); });
+    await d.sleep(150);
+    return same() ? 'selected()' : 'failed';
+  };
+  // One brain for both games: a play refused by the server (the same hand and table seen again on my turn) is remembered
+  // for the rest of that turn and not tried again.
+  const sheddingBrain = (opts) => {
+    const rules = shedding(opts.bySuit);
+    return {
+      refused: new Set(),
+      lastTry: null,
+      seated() { const t = opts.table(); return Boolean(t && t.shown && t.me && t.me.name); },
+      playing() { const t = opts.table(); return Boolean(t && t.state === 'PLAYING'); },
+      seatedCount() { const t = opts.table(); return t ? 1 + t.others.filter((o) => o && !o.empty).length : 0; },
+      othersReady() { const t = opts.table(); return Boolean(t) && t.others.filter((o) => o && !o.empty).every((o) => o.ready); },
+      async turn(allowStart) {
+        const t = opts.table();
+        if (!t) return { acted: false, why: 'no-table' };
+        if (opts.before) { const r = opts.before(t); if (r) return r; }
+        if (t.state !== 'PLAYING') {
+          this.refused.clear(); this.lastTry = null;
+          if (allowStart && t.buttons.ready && d.startish()) { d.tap(opts.point('ready')); return { acted: true, move: 'ready' }; }
+          if (allowStart && t.buttons.start && d.mayStart(this) && d.startish()) { d.tap(opts.point('start')); return { acted: true, move: 'start' }; }
+          return { acted: false, why: `waiting:${t.state}` };
+        }
+        if (!(t.buttons.play || t.buttons.pass)) return { acted: false, why: 'not-my-turn' };
+        const onTable = t.onTable || [];
+        const seen = `${t.hand.slice().sort((a, b) => a - b).join(',')}|${onTable.join(',')}`;
+        if (this.lastTry && this.lastTry.seen === seen) this.refused.add(this.lastTry.play);
+        else if (!this.lastTry || this.lastTry.seen.split('|')[1] !== onTable.join(',')) this.refused.clear();
+        const pick = rules.choose(t.hand, onTable, t.buttons.pass, this.refused);
+        const over = onTable.map(d.name);
+        if (!pick) {
+          this.lastTry = null;
+          if (t.buttons.pass) { d.tap(opts.point('pass')); return { acted: true, move: 'pass', over }; }
+          return { acted: false, why: 'nothing-to-lead' };
+        }
+        const via = await chooseCards(opts.view(), pick.cards);
+        await d.sleep(250);
+        d.tap(opts.point('play'));
+        this.lastTry = { seen, play: pick.cards.slice().sort((a, b) => a - b).join(',') };
+        return { acted: true, move: pick.k.type, cards: pick.cards.map(d.name).join(' '), over, via };
+      },
+      status() {
+        const t = opts.table();
+        return t ? { state: t.state, label: t.label, hand: t.hand.map(d.name).join(' '), onTable: t.onTable.map(d.name), me: t.me && { money: t.me.money, amount: t.me.amount }, others: t.others.filter((o) => o && !o.empty).map((o) => ({ cards: o.cards, amount: o.amount })) } : { state: null };
+      },
+    };
   };
 
-  // ---- Sâm Lốc (gid 2): "Không Sâm" at the asking; ranks only (3 … K, A, 2), otherwise as Tiến Lên ----------------------
-  const samRank = (c) => { const ri = Math.floor(c / 4); return ri >= 2 ? ri - 2 : ri + 11; };
-  const samView = () => { const v = instanceOf('SamFullScreenGameView'); return v && v.root ? v : null; };
-  d.games[GAME.SAM] = {
-    seated() { const t = window.__sam.table(); return Boolean(t && t.shown && t.me && t.me.name); },
-    playing() { const t = window.__sam.table(); return Boolean(t && t.state === 'PLAYING'); },
-    async turn(allowStart) {
-      const t = window.__sam.table();
-      if (!t) return { acted: false, why: 'no-table' };
-      if (t.buttons.noSam) { d.tap(window.__sam.point('no-sam')); return { acted: true, move: 'no-sam' }; }
-      if (t.state !== 'PLAYING') {
-        if (allowStart && t.buttons.ready) { d.tap(window.__sam.point('ready')); return { acted: true, move: 'ready' }; }
-        if (allowStart && t.buttons.start) { d.tap(window.__sam.point('start')); return { acted: true, move: 'start' }; }
-        return { acted: false, why: `waiting:${t.state}` };
-      }
-      if (!(t.buttons.play || t.buttons.pass)) return { acted: false, why: 'not-my-turn' };
-      const hand = [...t.hand].sort((a, b) => samRank(a) - samRank(b) || a - b);
-      const onTable = t.onTable || [];
-      let pick = null;
-      if (!t.buttons.pass || onTable.length === 0) pick = hand[0];
-      else if (onTable.length === 1) pick = hand.find((c) => samRank(c) > samRank(onTable[0])) ?? null;
-      const over = onTable.map(d.name);
-      if (pick === null) { d.tap(window.__sam.point('pass')); return { acted: true, move: 'pass', over }; }
-      const v = samView();
-      const pt = v && v.my_info ? d.cardPoint(v.my_info.cards, pick) : null;
-      if (!pt) return { acted: false, why: 'card-not-tappable', card: d.name(pick) };
-      d.tap(pt);
-      await d.sleep(350);
-      d.tap(window.__sam.point('play'));
-      return { acted: true, move: 'play', card: d.name(pick), over };
-    },
-    status() {
-      const t = window.__sam.table();
-      return t ? { state: t.state, label: t.label, hand: t.hand.map(d.name).join(' '), onTable: t.onTable.map(d.name), me: t.me && { amount: t.me.amount, words: t.me.words }, others: t.others.filter((o) => o && !o.empty).map((o) => ({ cards: o.cards, amount: o.amount })) } : { state: null };
-    },
-  };
+  // ---- Tiến Lên (gid 1) ----------------------------------------------------------------------------------------------------
+  d.games[GAME.TIEN_LEN] = sheddingBrain({
+    bySuit: true,
+    table: () => window.__p6.table(),
+    point: (what) => window.__p6.point(what),
+    view: () => instanceOf('TienLenFullScreenGameView'),
+  });
+
+  // ---- Sâm Lốc (gid 2): "Không Sâm" at the asking, then as Tiến Lên with ranks only -------------------------------------
+  d.games[GAME.SAM] = sheddingBrain({
+    bySuit: false,
+    table: () => window.__sam.table(),
+    point: (what) => window.__sam.point(what),
+    view: () => { const v = instanceOf('SamFullScreenGameView'); return v && v.root ? v : null; },
+    before: (t) => (t.buttons.noSam ? (d.tap(window.__sam.point('no-sam')), { acted: true, move: 'no-sam' }) : null),
+  });
 
   // ---- Phỏm (gid 8): draw, lay the best melds in the laying turn, throw the highest deadwood, declare Ù when offered ----
   // AlonePhomFullScreenGameView.ts: onBocBaiClick 852, onHaPhomClick 854 (the chosen cards), onDanhBaiClick 857 (exactly
@@ -317,6 +414,7 @@
     return { melds, deadwood, points: deadwood.reduce((p, c) => p + face(c), 0) };
   };
   const bestMelds = (codes) => { const a = meldsBy(codes, true); const b = meldsBy(codes, false); return a.points <= b.points ? a : b; };
+  d._rules.phomMelds = bestMelds;
   const phomChoose = async (codes) => {
     const v = phomView();
     const chosen = () => (v._choosingCards || []).map((c) => c.getCode());
@@ -336,6 +434,8 @@
   d.games[GAME.PHOM] = {
     seated() { const v = phomView(); return Boolean(v && v.node.activeInHierarchy); },
     playing() { const v = phomView(); return Boolean(v && v._state === 1); },
+    seatedCount() { const v = phomView(); return v ? (v.players || []).filter((p) => p && p.getUID && p.getUID()).length : 0; },
+    othersReady() { const v = phomView(); return Boolean(v) && (v.players || []).filter((p) => p && p.getUID && p.getUID() && p !== v._thisPlayerView).every((p) => p._isReady); },
     read() {
       const v = phomView();
       if (!v) return null;
@@ -346,12 +446,14 @@
       const r = this.read();
       if (!r) return { acted: false, why: 'no-table' };
       if (r.state !== 1) {
-        if (allowStart && r.b.ready) { phomPress('readyBtn'); return { acted: true, move: 'ready' }; }
-        if (allowStart && r.b.start) { phomPress('startBtn'); return { acted: true, move: 'start' }; }
+        if (allowStart && r.b.ready && d.startish()) { phomPress('readyBtn'); return { acted: true, move: 'ready' }; }
+        if (allowStart && r.b.start && d.mayStart(this) && d.startish()) { phomPress('startBtn'); return { acted: true, move: 'start' }; }
         return { acted: false, why: `state:${r.state}` };
       }
       if (r.dealing || !r.myTurn) return { acted: false, why: r.dealing ? 'dealing' : 'not-my-turn' };
       if (r.b.u) { phomPress('baoUBtn'); return { acted: true, move: 'u' }; }
+      // ĂN: the client shows anBaiBtn only when the last discard completes a meld of this hand (853).
+      if (r.b.eat) { phomPress('anBaiBtn'); return { acted: true, move: 'eat' }; }
       if (r.b.draw) { phomPress('bocBaiBtn'); return { acted: true, move: 'draw' }; }
       const best = bestMelds(r.hand);
       if (r.b.lay && best.melds.length) {
@@ -419,6 +521,7 @@
     }
     return null;
   };
+  Object.assign(d._rules, { binhPlan, pkEval, pkCmp });
   const binhArrange = async () => {
     const v = binhView();
     if (!v) return { ok: false, why: 'no-view' };
@@ -443,13 +546,15 @@
   d.games[GAME.MAU_BINH] = {
     seated() { const b = window.__p6.binh(); return Boolean(b && b.shown); },
     playing() { const b = window.__p6.binh(); return Boolean(b && b.state === 'PLAYING'); },
+    seatedCount() { const b = window.__p6.binh(); return b ? (b.players || []).filter(Boolean).length : 0; },
+    othersReady() { const b = window.__p6.binh(); return Boolean(b) && (b.players || []).filter((p) => p && (!b.me || p.uid !== b.me.uid)).every((p) => p.ready); },
     async turn(allowStart) {
       const b = window.__p6.binh();
       if (!b) return { acted: false, why: 'no-table' };
       if (b.state !== 'PLAYING') {
         this.arranged = null;
-        if (allowStart && b.buttons.ready) { d.tap(window.__p6.binhPoint('ready')); return { acted: true, move: 'ready' }; }
-        if (allowStart && b.buttons.start) { d.tap(window.__p6.binhPoint('start')); return { acted: true, move: 'start' }; }
+        if (allowStart && b.buttons.ready && d.startish()) { d.tap(window.__p6.binhPoint('ready')); return { acted: true, move: 'ready' }; }
+        if (allowStart && b.buttons.start && d.mayStart(this) && d.startish()) { d.tap(window.__p6.binhPoint('start')); return { acted: true, move: 'start' }; }
         return { acted: false, why: `waiting:${b.state}` };
       }
       if (!(b.buttons.done && !(b.me && b.me.done))) return { acted: false, why: 'nothing' };
@@ -465,17 +570,32 @@
     status() { const b = window.__p6.binh(); return b ? { state: b.state, table: b.table, remaining: b.remaining, labels: b.labels, hand: b.hand.map(d.name).join(' '), me: b.me && { done: b.me.done, fouled: b.me.fouled, points: b.me.points } } : { state: null }; },
   };
 
-  // ---- Liêng (gid 5): check when it costs nothing, call otherwise; never raise, never fold -----------------------------
+  // ---- Liêng (gid 5): raise once a round (TỐ, the raise popup's own amount), else check, else call; never fold ---------
   d.games[GAME.LIENG] = {
+    raised: false,
     seated() { const t = window.__lg.table(); return Boolean(t && t.shown && t.me); },
     playing() { const t = window.__lg.table(); return Boolean(t && t.state === 'PLAYING'); },
+    seatedCount() { const t = window.__lg.table(); return t ? (t.players || []).filter(Boolean).length : 0; },
+    othersReady() { const t = window.__lg.table(); return Boolean(t) && (t.players || []).filter((p) => p && (!t.me || p.uid !== t.me.uid)).every((p) => p.ready); },
     async turn(allowStart) {
       const t = window.__lg.table();
       if (!t) return { acted: false, why: 'no-table' };
       if (t.state !== 'PLAYING') {
-        if (allowStart && t.buttons.ready) { d.tap(window.__lg.point('ready')); return { acted: true, move: 'ready' }; }
-        if (allowStart && t.buttons.start) { d.tap(window.__lg.point('start')); return { acted: true, move: 'start' }; }
+        this.raised = false;
+        if (allowStart && t.buttons.ready && d.startish()) { d.tap(window.__lg.point('ready')); return { acted: true, move: 'ready' }; }
+        if (allowStart && t.buttons.start && d.mayStart(this) && d.startish()) { d.tap(window.__lg.point('start')); return { acted: true, move: 'start' }; }
         return { acted: false, why: `waiting:${t.state}` };
+      }
+      if (!this.raised && t.buttons.raise && (t.buttons.check || t.buttons.call)) {
+        d.tap(window.__lg.point('raise'));
+        const open = await d.until(() => { const r = window.__lg.raise(); return r && r.open; }, 4000);
+        this.raised = true;
+        if (open) {
+          const offer = window.__lg.raise();
+          await d.sleep(400);
+          d.tap(window.__lg.point('raise-send'));
+          return { acted: true, move: 'raise', amount: offer.value, limit: offer.limit, step: offer.step };
+        }
       }
       if (t.buttons.check) { d.tap(window.__lg.point('check')); return { acted: true, move: 'check' }; }
       if (t.buttons.call) { d.tap(window.__lg.point('call')); return { acted: true, move: 'call', label: t.callLabel }; }

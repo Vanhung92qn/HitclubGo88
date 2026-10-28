@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Buồng lái: bàn 4 người + não chơi khá hơn (`e2e/cockpit/`)
+
+- **Bàn 4 người** (`admingame` … `admingame4`, 4 cửa sổ cô lập, cả 4 đều chạy 86–146 khung/giây): Tiến Lên 4/4 #720, #723,
+  #724 · Phỏm 4 ghế #721, #722 · Liêng 4 ghế #725 · Sâm 4 ghế #726 — mọi ván tổng net + phế = 0, cả 4 ghế `machine_turns = 0`.
+- **Não khá hơn**: Tiến Lên / Sâm đánh đôi, xám, sảnh (dẫn; đè cùng loại, cùng độ dài; nước bị server từ chối không lặp lại
+  trong lượt đó) — #724: 8 sảnh + 3 đôi được nhận; #726: đôi heo, sảnh Q-K-A. Phỏm ăn khi client cho ăn — #722: ăn ở cả 4 ghế,
+  hạ 2 phỏm một lượt. Liêng tố một lần mỗi ván — #725: tố chồng +2.700 / +1.400 / +700 rồi theo 4,8K / 2,1K / 700, nồi 14.700,
+  phế 294 (số tiền tố là phần thêm trên mức theo, đúng `HOP-DONG-LIENG.md` §7.4).
+- **Chọn nhiều lá**: chạm từng lá rồi kiểm `my_info.getSelectedCards()` (client tự gợi ý thêm/bớt lá theo sảnh, đôi); lệch thì
+  sửa bằng `selected()` của chính lá đó. Ở #724 không lần nào phải sửa.
+- 🔴 **Cạm bẫy — popup của bàn 4 người**: chủ bàn bấm BẮT ĐẦU khi khách chưa sẵn sàng hết ⇒ client hỏi "Có người chơi chưa sẵn
+  sàng, bạn có muốn chơi không?". Không ai trả lời ⇒ popup nuốt mọi cú chạm sau (SẴN SÀNG của ghế khác rơi vào nút BẮT ĐẦU cũ
+  còn trên màn hình), chủ bàn mất bàn — vai chủ chuyển ba lần (`admingame` → `admingame2` → `admingame3`), popup còn mở ở đúng ba
+  ghế từng làm chủ. Sửa: `autoplay` trả lời popup trước mọi nước (câu này: Huỷ — chờ đủ người; câu khác: OK); BẮT ĐẦU chỉ khi
+  đủ `players` ghế và mọi ghế khác đã sẵn sàng (`mayStart`); SẴN SÀNG / BẮT ĐẦU tối đa một lần mỗi 4 giây (`startish`).
+- **Khác**: danh sách Liêng không tự làm mới — bàn vừa mở chỉ hiện sau `btn_reload` (`goTo(5, { room: 'occupied' })` tự
+  bấm); Liêng là sẵn sàng → đếm ngược tự chia ⇒ cho mọi ghế `openGame` trước rồi ngồi liền nhau. Ở bàn Phỏm, chủ bàn không phải
+  ghế ngồi đầu (vai chủ còn từ ván trước) ⇒ `players` thay cho việc đoán ai là chủ.
+- **Bài kiểm luật chọn nước** `e2e/cockpit/drive.test.mjs` (7 bài, chạy `drive.js` trong sandbox không engine; Phỏm đối chiếu
+  `isMeld` của `e2e/phom-rules.mjs`). Đột biến (`COCKPIT_DRIVE=<bản đột biến>`): Sâm so cả chất ⇒ đỏ đúng bài; đôi chấm như mậu
+  thầu ⇒ đỏ đúng bài; bỏ phép kiểm thứ tự chi Mậu Binh ⇒ vẫn xanh — "5 lá mạnh nhất của 13, rồi 5 lá mạnh nhất phần còn lại" tự
+  nó không ra thứ tự sai, chốt chặn lúc chạy là nhãn "Binh Lủng" của client; đổi giá trị mặc định khi một chi ngắn hơn ⇒ vẫn xanh
+  (chỉ đổi kết quả khi hai chi trùng nhau hết phần ngắn hơn — chưa có ca).
+
 ## 2026-10-28 — Buồng lái Agent: chơi game bài trên client thật (`e2e/cockpit/`)
 
 - **Việc** (chủ dự án chọn 2026-10-28: tự động hoá tối đa, Agent thao tác, chủ dự án xem qua cửa sổ Chrome): Agent lái client web
