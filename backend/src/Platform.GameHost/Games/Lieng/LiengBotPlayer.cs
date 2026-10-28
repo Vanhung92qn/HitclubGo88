@@ -1,0 +1,355 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Games.Lieng;
+using Platform.GameHost.CardBots;
+using Platform.Protocol.Lieng;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Games.Lieng;
+
+/// <summary>
+/// ONE Liêng bot at ONE table, made of the frames its seat is told and nothing else — the frames a client reads
+/// (docs/HOP-DONG-LIENG.md): the table, every seat's chips, the buy-in's bounds (202); a seat's chips after a buy-in (699);
+/// the invitation to say "ready" (204); its own three cards and who was dealt in (700); the betting's start and every move,
+/// with the table's bet (701); cards shown (709); the round's end and each seat's chips after it (702); a refusal (1). It
+/// buys its chips when it has fewer than a stake — the director's amount, within the table's bounds — says "ready" when it
+/// is invited and has chips, and on its turn bets what its brain says, once.
+/// </summary>
+/// <param name="buyIn">The chips it buys when it sits down, and again when it runs short.</param>
+internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, long buyIn) : ICardBotPlayer
+{
+    // pS of a move (LiengSeatStatus): 1 a fold.
+    private const long Folded = (long)LiengSeatStatus.Fold;
+
+    // A word the table did not answer is said again after this.
+    private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
+
+    // Buy-ins refused before the bot stops asking: the table's rule for a short seat takes it away.
+    private const int MostRefusedBuyIns = 2;
+
+    private readonly string _me = TableWire.Uid(playerId);
+
+    // The table, as the seat knows it between rounds and through them.
+    private readonly Dictionary<string, long> _chips = new(StringComparer.Ordinal);
+    private long _stake;
+    private long _leastBuyIn;
+    private long _mostBuyIn;
+    private bool _invited;
+    private bool _readyEchoed;
+    private DateTimeOffset? _wordSentAt;
+    private bool _playing;
+    private bool _buyInAwaited;
+    private int _refusedBuyIns;
+
+    // The round, when the seat was dealt into it: each seat's chips at the deal, bet, fold and shown cards.
+    private bool _dealt;
+    private Hand? _hand;
+    private readonly Dictionary<string, (long Chips, long Bet, bool Folded, ImmutableArray<Card> Shown)> _seats = new(StringComparer.Ordinal);
+    private long _maxBet;
+    private string? _turn;
+    private int _raises;
+
+    // This turn's move: decided once, sent once.
+    private CardBotIntent? _move;
+    private bool _moveSent;
+    private bool _answerAwaited;
+    private string? _refusal;
+
+    public bool InRound => _playing && _dealt;
+
+    public int RoundsPlayed { get; private set; }
+
+    private long MyChips => _chips.GetValueOrDefault(_me);
+
+    public void Read(JsonArray frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (frame.Count < 2 || !TryInteger(frame[0], out var type) || type != TableWire.ExtensionResponse
+            || frame[1] is not JsonObject payload || !TryInteger(payload["cmd"], out var command))
+        {
+            return;
+        }
+
+        switch (command)
+        {
+            case TableWire.Snapshot:
+                Snapshot(payload);
+                break;
+            case TableWire.BuyIn:
+                if (Text(payload["uid"]) is { } bought && TryInteger(payload["m"], out var chips))
+                {
+                    _chips[bought] = chips;
+                    if (bought == _me)
+                    {
+                        _wordSentAt = null;
+                        _answerAwaited = false;
+                        _buyInAwaited = false;
+                    }
+                }
+
+                break;
+            case TableWire.ReadyInvite:
+                _invited = true;
+                _readyEchoed = false;
+                break;
+            case TableWire.Ready:
+                if (Text(payload["uid"]) == _me)
+                {
+                    _readyEchoed = true;
+                    _answerAwaited = false;
+                }
+
+                break;
+            case LiengWire.Deal:
+                Deal(payload);
+                break;
+            case LiengWire.Turn:
+                Turned(payload);
+                break;
+            case LiengWire.Show:
+                if (Text(payload["uid"]) is { } showing && _seats.TryGetValue(showing, out var seat))
+                {
+                    _seats[showing] = seat with { Shown = seat.Shown.AddRange(Cards(payload["cs"] as JsonArray)) };
+                }
+
+                break;
+            case LiengWire.Finish:
+                Finished(payload);
+                break;
+            case TableWire.Error:
+                if (_answerAwaited)
+                {
+                    _refusal = Text(payload["mgs"]) ?? "";
+                    _answerAwaited = false;
+                    _refusedBuyIns += _buyInAwaited ? 1 : 0;
+                    _buyInAwaited = false;
+                }
+
+                break;
+        }
+    }
+
+    public CardBotIntent? Want(DateTimeOffset now)
+    {
+        if (InRound)
+        {
+            return _turn == _me && !_moveSent && _hand is not null ? _move ??= Decide() : null;
+        }
+
+        if (_playing || (_wordSentAt is { } said && now - said < SayAgain))
+        {
+            return null;
+        }
+
+        // Fewer chips than a stake: buy — up to the most a sitting holds — before anything else.
+        if (_stake > 0 && MyChips < _stake)
+        {
+            var amount = Math.Min(Math.Max(buyIn, _leastBuyIn), _mostBuyIn - MyChips);
+            return amount > 0 && amount >= _leastBuyIn && _refusedBuyIns < MostRefusedBuyIns
+                ? new CardBotIntent("buy-in", TableWire.BuyIn, new JsonObject { ["cmd"] = TableWire.BuyIn, ["m"] = amount }, CardBotPace.Word)
+                : null;
+        }
+
+        return _invited && !_readyEchoed && _stake > 0
+            ? new CardBotIntent("ready", TableWire.Ready, new JsonObject { ["cmd"] = TableWire.Ready }, CardBotPace.Word)
+            : null;
+    }
+
+    public void Sent(CardBotIntent intent, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        _answerAwaited = true;
+        _buyInAwaited = intent.Command == TableWire.BuyIn;
+        if (intent.Pace == CardBotPace.Word)
+        {
+            _wordSentAt = now;
+        }
+        else
+        {
+            _moveSent = true;
+            _raises += intent.Command == LiengWire.Raise ? 1 : 0;
+        }
+    }
+
+    public string? TakeRefusal()
+    {
+        var words = _refusal;
+        _refusal = null;
+        return words;
+    }
+
+    private void Snapshot(JsonObject payload)
+    {
+        _stake = TryInteger(payload["b"], out var stake) ? stake : _stake;
+        _leastBuyIn = TryInteger(payload["mMBI"], out var least) ? least : _leastBuyIn;
+        _mostBuyIn = TryInteger(payload["MMBI"], out var most) ? most : _mostBuyIn;
+        var playing = TryInteger(payload["gS"], out var phase) && phase == LiengWire.PlayingState;
+        var resume = playing && TryInteger(payload["re"], out var again) && again == 1;
+        var rows = (payload["ps"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+        _readyEchoed = false;
+        foreach (var row in rows)
+        {
+            if (Text(row["uid"]) is not { } uid)
+            {
+                continue;
+            }
+
+            var chips = TryInteger(row["m"], out var m) ? m : 0;
+            var bet = TryInteger(row["cb"], out var cb) ? cb : 0;
+            _chips[uid] = playing && IsTrue(row["pi"]) ? chips + bet : chips;
+            if (uid == _me && IsTrue(row["r"]))
+            {
+                _readyEchoed = true;
+            }
+        }
+
+        _playing = playing;
+        if (resume && rows.Find(row => Text(row["uid"]) == _me) is { } mine && mine["cs"] is JsonArray cards && Cards(cards) is { Length: Hand.Size } hand)
+        {
+            // Back in a running round: its cards, every seat's chips, bet, fold and shown cards, the table's bet and the turn.
+            _dealt = true;
+            _hand = new Hand(hand);
+            _seats.Clear();
+            foreach (var row in rows.Where(row => IsTrue(row["pi"])))
+            {
+                var uid = Text(row["uid"])!;
+                var bet = TryInteger(row["cb"], out var cb) ? cb : 0;
+                _seats[uid] = (_chips[uid], bet, TryInteger(row["pS"], out var status) && status == Folded, [.. Cards(row["fc"] as JsonArray)]);
+                if (TryInteger(row["pS"], out var acting) && acting == (long)LiengSeatStatus.ToAct)
+                {
+                    _turn = uid;
+                }
+            }
+
+            _maxBet = TryInteger(payload["mb"], out var maxBet) ? maxBet : _stake;
+            NewTurn();
+        }
+        else if (!playing)
+        {
+            // A waiting table: a seat that sat down is invited by its snapshot.
+            _invited = true;
+            EndRound(dealtIn: false);
+        }
+        else
+        {
+            // A round this seat watches.
+            _dealt = false;
+        }
+    }
+
+    private void Deal(JsonObject payload)
+    {
+        _playing = true;
+        _invited = false;
+        _readyEchoed = false;
+        _wordSentAt = null;
+        _answerAwaited = false;
+        var cards = Cards(payload["cs"] as JsonArray);
+        _dealt = cards.Length == Hand.Size;
+        _hand = _dealt ? new Hand(cards) : null;
+        _seats.Clear();
+        foreach (var uid in (payload["lpi"] as JsonArray ?? []).Select(Text).OfType<string>())
+        {
+            // Every seat dealt in has put the ante in.
+            _seats[uid] = (_chips.GetValueOrDefault(uid), _stake, false, []);
+        }
+
+        _maxBet = _stake;
+        _turn = null;
+        _raises = 0;
+        NewTurn();
+    }
+
+    private void Turned(JsonObject payload)
+    {
+        _playing = true;
+        if (payload["fP"] is JsonObject moved && Text(moved["uid"]) is { } uid && _seats.TryGetValue(uid, out var seat))
+        {
+            var bet = TryInteger(moved["cb"], out var cb) ? cb : seat.Bet;
+            var left = TryInteger(moved["m"], out var m) ? m : seat.Chips - bet;
+            _seats[uid] = seat with { Chips = bet + left, Bet = bet, Folded = TryInteger(moved["pS"], out var status) && status == Folded };
+        }
+
+        if (TryInteger(payload["mb"], out var maxBet))
+        {
+            _maxBet = maxBet;
+        }
+
+        _turn = payload["tP"] is JsonObject next ? Text(next["uid"]) : null;
+        _answerAwaited = false;
+        NewTurn();
+    }
+
+    private void Finished(JsonObject payload)
+    {
+        foreach (var row in (payload["ps"] as JsonArray ?? []).OfType<JsonObject>().Append(payload["fP"] as JsonObject ?? new JsonObject()))
+        {
+            if (Text(row["uid"]) is { } uid && TryInteger(row["m"], out var chips))
+            {
+                _chips[uid] = chips;
+            }
+        }
+
+        EndRound(dealtIn: _dealt);
+    }
+
+    private void EndRound(bool dealtIn)
+    {
+        if (dealtIn)
+        {
+            RoundsPlayed++;
+        }
+
+        _playing = false;
+        _dealt = false;
+        _hand = null;
+        _seats.Clear();
+        _turn = null;
+        _raises = 0;
+        _answerAwaited = false;
+        _wordSentAt = null;
+        NewTurn();
+    }
+
+    private void NewTurn()
+    {
+        _move = null;
+        _moveSent = false;
+    }
+
+    private CardBotIntent Decide()
+    {
+        var mine = _seats.GetValueOrDefault(_me);
+        var opponents = _seats.Where(seat => seat.Key != _me)
+            .Select(seat => new Opponent(PlayerOf(seat.Key), seat.Value.Chips, seat.Value.Bet, seat.Value.Folded, seat.Value.Shown))
+            .ToImmutableArray();
+        var move = brain.Decide(new SeatMemory(_hand!, mine.Chips, mine.Bet, _stake, _maxBet, opponents, _raises), random);
+        return move.Kind switch
+        {
+            MoveKind.Raise => Intent("raise:" + move.Extra.ToString(CultureInfo.InvariantCulture), LiengWire.Raise, new JsonObject { ["cmd"] = LiengWire.Raise, ["b"] = move.Extra }),
+            MoveKind.Call => Intent("call", LiengWire.Call, new JsonObject { ["cmd"] = LiengWire.Call }),
+            MoveKind.Fold => Intent("fold", LiengWire.Fold, new JsonObject { ["cmd"] = LiengWire.Fold }),
+            _ => Intent("check", LiengWire.Check, new JsonObject { ["cmd"] = LiengWire.Check }),
+        };
+    }
+
+    private static CardBotIntent Intent(string key, long command, JsonObject body) => new(key, command, body, CardBotPace.Move);
+
+    private static Card[] Cards(JsonArray? codes) =>
+        [.. (codes ?? []).Select(node => TryInteger(node, out var code) && code is >= 0 and < LiengWire.DeckSize ? new Card((int)code) : (Card?)null).OfType<Card>()];
+
+    private static long PlayerOf(string uid) =>
+        long.TryParse(uid, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0;
+
+    private static bool TryInteger(JsonNode? node, out long value)
+    {
+        value = 0;
+        return node is JsonValue number && number.TryGetValue(out value);
+    }
+
+    private static string? Text(JsonNode? node) => node is JsonValue text && text.TryGetValue(out string? value) ? value : null;
+
+    private static bool IsTrue(JsonNode? node) => node?.GetValueKind() == JsonValueKind.True;
+}

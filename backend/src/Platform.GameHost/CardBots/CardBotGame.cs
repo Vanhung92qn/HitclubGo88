@@ -47,7 +47,8 @@ internal interface ICardBotGame
     /// <summary>The longest a bot thinks over a move — or arranges — whatever the admin set: well inside the game's clock.</summary>
     TimeSpan MostThink { get; }
 
-    ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill);
+    /// <param name="buyIn">At a game of the table stack: the chips the bot buys when it sits down, and again when it runs short; 0 at a game that holds per round.</param>
+    ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn);
 }
 
 /// <summary>

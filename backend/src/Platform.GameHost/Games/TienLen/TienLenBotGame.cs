@@ -13,6 +13,6 @@ internal sealed class TienLenBotGame : ICardBotGame
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
 
     /// <remarks>"Cao thủ" plays the baseline until Tiến Lên's expert brain is built (step 3 of the design's plan).</remarks>
-    public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill) =>
+    public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
         new TienLenBotPlayer(playerId, skill == CardBotSkill.Novice ? new NoviceBrain() : new BaselineBrain(), new CryptoShuffleSource());
 }

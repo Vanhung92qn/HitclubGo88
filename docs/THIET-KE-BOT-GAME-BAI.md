@@ -257,6 +257,21 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
 - **Đọc đối thủ:** nhớ thói quen từng người trong phiên (hung hăng, hay úp), chỉ từ hành động công khai.
 - Mua chip theo dải admin.
 
+**Đã làm (2026-10-28) — bot Liêng mức Mốc** (`Games.Lieng`: `SeatMemory` (+ `RaiseRange` tính từ thông tin công khai, khớp
+`Round.RaiseRange` trên mọi trạng thái thử), `LiengOdds`, `Brains.cs`; host: `Games/Lieng/LiengBotPlayer.cs`, `LiengBotGame.cs`):
+
+| Việc | Cách làm |
+|---|---|
+| Vào bàn | Director chọn số chip = dải admin (`buy_in_min/max_stakes`, mặc định 20–60 mức cược) trong [mMBI; MMBI]; bot cần ví ≥ 2 lần số đó. Ghế **đặt đúng id bàn (315) rồi vào** — như trang Liêng, vì danh sách liệt kê từng bàn |
+| Mua chip | Có ít hơn một mức cược ⇒ 699 {m}; sau ván thua hết thì mua lại; bị từ chối 2 lần thì thôi (luật "ghế thiếu chip" của bàn mời ra sau 30 s) |
+| Sẵn sàng | Khi được mời (204) và đã có chip — mọi ghế, kể cả chủ bàn |
+| Cược (Mốc) | Xác suất thắng = chia 400 lần bài chưa thấy cho các ghế còn trong (giữ lá họ đã lật). ≥ 62% ⇒ tố (1/2/4 mức cược theo độ chắc, tối đa 2 lần một ván); không phải theo ⇒ xem; còn lại theo nếu xác suất × (nồi + phần theo) ≥ phần theo, không thì úp. Không tố lừa |
+| Mới tập | Xem/theo phần lớn, thỉnh thoảng tố tối thiểu, úp 1/4 khi phải theo |
+
+- **Sàn đấu** (`Games.Lieng.Tests/BotBrainTests`, 300 ván qua `Round` + quyết toán thật, 50 mức cược mỗi ghế): bàn 5 Mốc
+  +1.597 xu/ván ở cược 1.000 (Mới tập −173 tới −720); bàn 2 +360 xu/ván.
+- **Cao thủ** (đọc đối thủ, tố lừa có tính toán) còn lại; "Cao thủ" tạm cược như Mốc.
+
 ### 5.5 Phỏm (gid 8)
 
 - **Mốc:**
@@ -364,6 +379,8 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 - **Bot Sâm mức Mốc (§5.2, 2026-10-28):** chủ dự án "Làm tiếp các game tiếp theo" ⇒ làm bot Mốc cho từng game còn lại trước (Sâm
   xong), cao thủ từng game làm sau theo bước 3–7.
 - **Bot Mậu Binh cả ba mức (§5.3, 2026-10-28):** Cao thủ (kỳ vọng tiền bằng quyết toán thật) làm luôn vì rẻ và rõ lợi.
+- **Bot Liêng mức Mốc (§5.4, 2026-10-28):** thêm vào hạ tầng bot: ghế đặt bàn (315) theo id rồi vào; `ICardBotGame.NewPlayer`
+  nhận số chip mua; director tính tiền theo mức mua chip với game ngăn chip (`HoldFor` của Liêng không dùng được).
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 
