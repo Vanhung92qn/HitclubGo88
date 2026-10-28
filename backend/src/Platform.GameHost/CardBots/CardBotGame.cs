@@ -24,7 +24,7 @@ internal enum CardBotPace
     /// <summary>A move: the admin's think time, never past the game's <see cref="ICardBotGame.MostThink"/>.</summary>
     Move = 2,
 
-    /// <summary>Mậu Binh's arranging of thirteen cards: the admin's arrange time.</summary>
+    /// <summary>Mậu Binh's arranging of thirteen cards: the admin's arrange time, never past the game's <see cref="ICardBotGame.MostThink"/>.</summary>
     Arrange = 3,
 }
 
@@ -44,7 +44,7 @@ internal interface ICardBotGame
     /// <summary>The client's <c>gid</c>.</summary>
     int GameId { get; }
 
-    /// <summary>The longest a bot thinks over a move, whatever the admin set: well inside the game's turn clock.</summary>
+    /// <summary>The longest a bot thinks over a move — or arranges — whatever the admin set: well inside the game's clock.</summary>
     TimeSpan MostThink { get; }
 
     ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill);

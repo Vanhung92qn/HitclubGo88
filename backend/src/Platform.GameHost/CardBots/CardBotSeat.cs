@@ -292,10 +292,11 @@ internal sealed class CardBotSeat : ISeatWatch
         WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(body)) as JsonObject
             ?? throw new InvalidOperationException("A bot's command did not come back from the wire codec as an object.");
 
+    // Never past the game's own clock: the admin's ranges may be longer than the bar the client draws.
     private TimeSpan Think(CardBotIntent intent) => intent.Pace switch
     {
         CardBotPace.Word => Between(WordLeast, WordMost),
-        CardBotPace.Arrange => Between(_timing.ArrangeLeast, _timing.ArrangeMost),
+        CardBotPace.Arrange => Min(Between(_timing.ArrangeLeast, _timing.ArrangeMost), _game.MostThink),
         _ => Min(Between(_timing.ThinkLeast, _timing.ThinkMost), _game.MostThink),
     };
 

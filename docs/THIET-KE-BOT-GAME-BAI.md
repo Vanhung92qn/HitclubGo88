@@ -230,6 +230,25 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
 - Có tới trắng thì báo binh (605).
 - Đây là game bot giỏi hơn người dễ thấy nhất: người hay dồn bài mạnh vào chi 1.
 
+**Đã làm (2026-10-28) — bot Mậu Binh cả ba mức** (`Games.MauBinh/Arrangers.cs`; host: `Games/MauBinh/MauBinhBotPlayer.cs`,
+`MauBinhBotGame.cs`):
+
+| Mức | Cách xếp |
+|---|---|
+| Mới tập (`NoviceArranger`) | Xáo ngẫu nhiên tới khi ra cách xếp không lủng; không bao giờ báo binh |
+| Mốc (`BaselineArranger`) | Báo binh nếu có (`NaturalSearch`); không thì bộ xếp sẵn của server (`AutoArrange.Best`: chi 1 mạnh nhất, rồi chi 2, rồi chi 3) |
+| Cao thủ (`ExpertArranger`) | Báo binh nếu có; không thì: rút 24 tay từ 39 lá chưa thấy, mỗi tay xếp như Mốc. Mọi chi 5 lá và 3 lá của tay mình chấm một lần với chi cùng vị trí của các tay rút (thắng thì cộng thưởng chi của mình, thua thì trừ thưởng chi của họ — so như `RowContest`). Xếp mọi cách chia theo điểm đó, lấy 16 cách không lủng cao nhất (cộng cách xếp của server), rồi tính tiền từng cách với 24 tay rút bằng **quyết toán thật** (chi, thưởng chi, sập hầm, lủng, Mậu Binh). Chọn cách nhiều tiền nhất |
+
+- **`NaturalSearch`**: Mậu Binh theo lá (6 đôi, 5 đôi 1 xám, đồng hoa, sảnh rồng) hiện ở mọi cách xếp; 3 sảnh và 3 thùng chỉ ở một số
+  cách ⇒ thử mọi chi 3 lá có thể là sảnh/thùng với mọi chi 5 lá còn lại có thể là sảnh/thùng; phán quyết là `Naturals.Of` (của
+  client). Chọn loại trả nhiều nhất.
+- **Nhịp**: bot nói "sẵn sàng" khi được mời (204) — kể cả chủ bàn, vì bàn đếm ngược chia cho các ghế sẵn sàng; được chia thì xếp
+  một lần, gửi 603 (hoặc 605) sau thời gian xếp của admin, **chặn trần 50 s** (`MostThink`; đồng hồ client 60 s, server xếp hộ ở
+  63 s). Báo binh bị từ chối (`{cmd:1, c:600}`) ⇒ ghi lỗi một lần, gửi lại bằng cách xếp của server.
+- **Sàn đấu** (`BotArrangerTests`, quyết toán thật, 60 ván 2 ghế): Cao thủ +46 chi trước Mốc; Mốc +254 chi trước Mới tập. Chi phí
+  một quyết định Cao thủ ~0,2 s CPU.
+- 🔴 **Bàn đóng ngay khi ghế cuối nói "Xếp Xong" và không kể 603 của ghế đó** (602 đến thẳng) — kiểm "bot tự xếp" phải tính điều này.
+
 ### 5.4 Liêng (gid 5)
 
 - **Sức bài:** chính xác, có sẵn ở luật. Từ đó tính xác suất thắng trước N tay ngẫu nhiên.
@@ -344,6 +363,7 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 - **Danh sách bàn thấy bot (§4.6, 2026-10-28):** V095 `list_peak` + `CardBotPresence`; chỉ hiển thị, không ván, không DB.
 - **Bot Sâm mức Mốc (§5.2, 2026-10-28):** chủ dự án "Làm tiếp các game tiếp theo" ⇒ làm bot Mốc cho từng game còn lại trước (Sâm
   xong), cao thủ từng game làm sau theo bước 3–7.
+- **Bot Mậu Binh cả ba mức (§5.3, 2026-10-28):** Cao thủ (kỳ vọng tiền bằng quyết toán thật) làm luôn vì rẻ và rõ lợi.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

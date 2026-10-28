@@ -433,5 +433,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | số người bot hiện ở danh sách bàn (chỉ con số: không bàn, không ghế) / đỉnh số đó lúc cao điểm (ô admin) | `CardBotPresence` (`LobbyTables.Shown`) / `ListPeak` (`list_peak`) | | hình dạng ngày (0,28 lúc rạng sáng → 1 lúc 21–22 h) | `BotAudience.OfDay` |
 | ai báo Sâm (như một ghế biết: không ai / mình / nhà khác) | `Declaration` (`None` / `Mine` / `Another`) | | xác suất Báo Sâm qua (chia ngẫu nhiên bài chưa thấy) / cách chia tay của người báo + tỉ lệ qua | `SamOdds` (`CanBeat`, `Best`) / `SamPlan` (`Plays`, `Odds`) |
 | bot Sâm ở một bàn (đọc khung 700–703) / bot của game Sâm | `SamLocBotPlayer` / `SamLocBotGame` | | | |
+| cách bot xếp 13 lá Mậu Binh (+ Mậu Binh báo) / bộ xếp của bot | `ArrangedHand` / `IArranger` (`NoviceArranger`, `BaselineArranger`, `ExpertArranger`) | | tìm Mậu Binh và cách xếp làm nó thành Mậu Binh | `NaturalSearch` |
+| bot Mậu Binh ở một bàn (đọc khung 204/600/603/602) / bot của game Mậu Binh | `MauBinhBotPlayer` / `MauBinhBotGame` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Games.TienLen;
 using Platform.Core.Identity;
 using Platform.GameHost.CardBots;
+using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TienLen;
@@ -11,9 +12,11 @@ using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
 using Platform.Infrastructure.Tables;
 using Platform.Protocol;
+using Platform.Protocol.MauBinh;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
+using MauBinhRules = Games.MauBinh;
 using SamLocRules = Games.SamLoc;
 
 namespace Platform.GameHost.Tests.CardBots;
@@ -99,6 +102,53 @@ public sealed class CardBotTableTests
         }
 
         Assert.Empty(world.Log.Errors);
+        Assert.Equal(coins, world.Store.Total);
+
+        await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");
+        Assert.All(world.Store.Rounds, round => Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(round)));
+        Assert.Empty(world.Log.Errors);
+    }
+
+    [Fact]
+    public async Task At_a_mau_binh_table_the_bots_say_ready_lay_out_their_rows_and_leave_once_the_round_is_settled()
+    {
+        await using var world = await World.StartAsync(new MauBinhGame(), new MauBinhBotGame(), seats: 4);
+        var person = await world.JoinAsync(Person);
+        var tableId = person.Binding.TableId;
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var coins = world.Store.Total;
+        var director = world.Director(botsPerTable: 3);
+
+        // The person — the owner, whose page says "ready" by itself when invited — and the bots, each ready as it sits: the
+        // table counts down and deals the ready seats; everybody lays out rows; the round settles.
+        var client = new MauBinhBotPlayer(Person, new MauBinhRules.BaselineArranger(), new MauBinhRules.CryptoRandomSource());
+        DateTimeOffset? dealtAt = null;
+        DateTimeOffset? settledAt = null;
+        await world.RunAsync(director, (person, client), () =>
+        {
+            var commands = Commands(person.Watch).ToList();
+            dealtAt ??= commands.Contains(MauBinhWire.Deal) ? world.Time.GetUtcNow() : null;
+            settledAt ??= commands.Contains(MauBinhWire.Finish) ? world.Time.GetUtcNow() : null;
+            return settledAt is not null;
+        }, "the round's result");
+
+        Assert.Empty(world.Log.Errors);
+
+        // Every bot dealt in said "Xếp Xong" itself: the round closed before its clock, when the last seat said it — whose
+        // 603 the table does not tell (the 602 follows at once); every other seat's it does.
+        Assert.True(settledAt - dealtAt < MauBinhClock.ArrangeBar, $"The round closed by its clock {settledAt - dealtAt} after the deal: a seat was laid out by the machine.");
+        var deal = Payloads(person.Watch).First(payload => payload["cmd"]?.GetValue<long>() == MauBinhWire.Deal);
+        var dealtBots = deal["lpi"]!.AsArray().Select(uid => PlayerOf(uid!)).Where(Bots.Contains).ToHashSet();
+        Assert.NotEmpty(dealtBots);
+        var done = Payloads(person.Watch)
+            .Where(payload => payload["cmd"]?.GetValue<long>() == MauBinhWire.Arranged && payload["iar"]?.GetValue<bool>() == true)
+            .Select(payload => PlayerOf(payload["uid"]!))
+            .ToHashSet();
+        Assert.True(dealtBots.Except(done).Count() <= 1, $"Bots dealt in: {string.Join(", ", dealtBots)}; done: {string.Join(", ", done)}.");
         Assert.Equal(coins, world.Store.Total);
 
         await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");

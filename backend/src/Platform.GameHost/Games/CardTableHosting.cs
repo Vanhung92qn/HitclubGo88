@@ -177,6 +177,7 @@ internal static class CardTableHosting
         services.AddSingleton<ICardBotReserve>(provider => new CardBotReserveStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<ICardBotGame, TienLenBotGame>();
         services.AddSingleton<ICardBotGame, SamLocBotGame>();
+        services.AddSingleton<ICardBotGame, MauBinhBotGame>();
         services.AddSingleton(provider => new CardBotDirector(
             provider.GetRequiredService<ICardBotSettings>(),
             provider.GetRequiredService<ICardBotReserve>(),
