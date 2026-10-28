@@ -236,7 +236,11 @@ chối lệnh trong ván (`[5,{cmd:1, mgs}]`, chỉ người gửi; `PokerWords`
 
 Luật đã chốt ở `THIET-KE-POKER.md` §3. Client **không** quyết ai thắng: nó chỉ tự chấm **nhãn bài của chính mình** sau
 mỗi lần lật lá chung (tổ hợp 5 trong 2 + lá chung, `getMark`, PFS:2427-2447; ACL:325-336) — server đối chiếu nhãn đó trên **cả
-2.598.960** bộ 5 lá bằng `tools/poker-diff` (như `tools/lieng-diff`); chỗ lệch là lỗi client, ghi ở §13, không đổi luật.
+2.598.960** bộ 5 lá bằng `tools/poker-diff` (như `tools/lieng-diff`): **0 lệch** — tally client = sách (TPS 40 · tứ quý 624 · cù lũ
+3.744 · thùng 5.108 · sảnh 10.200 · xám 54.912 · thú 123.552 · đôi 1.098.240 · mậu thầu 1.302.540); băm SHA-256 chuỗi nhãn giữ ở
+`backend/tests/Games.Poker.Tests/TestData/client-labels.txt`, `ClientLabelsTests` so với server. Bảy lá: điểm các loại của client nằm ở
+những khoảng không chồng nhau, nên điểm cao nhất trong 21 bộ 5 là loại cao nhất (công cụ kiểm thêm 100.000 bộ 7 lá lấy mẫu). Nhãn tự
+chấm của client chỉ có "THÙNG PHÁ SẢNH"; "TPS Thượng" chỉ hiện ở kết quả (`rh` 9).
 
 ## 13. Lỗi sẵn của client — ghi lại, không sửa
 
@@ -244,8 +248,8 @@ mỗi lần lật lá chung (tổ hợp 5 trong 2 + lá chung, `getMark`, PFS:24
    danh sách ghế, không từ SB (PFS:2204-2210). Chỉ là hình.
 2. Chung với Liêng: sau `202 re 1` đồng hồ ghế tới lượt tắt sau ~1 s (PPV:155) — lượt và nút vẫn còn; `rM == 0` ẩn TỐ (BBG:917) — lý do
    `rM` = ví + chip (`HOP-DONG-LIENG.md` §9.2).
-3. Nhãn bài tự chấm của client có thể lệch luật chuẩn ở vài bộ (A-2-3-4-5, ngưỡng điểm 68/bậc — ACL:65-180, 325-336) ⇒ danh sách
-   chính xác do `tools/poker-diff` đưa ra (§12).
+3. ~~Nhãn bài tự chấm của client có thể lệch luật chuẩn~~ — **không lệch** (2026-10-28, §12): `tools/poker-diff` chạy chính mã client
+   (bundle tham chiếu và bản build phục vụ `index.45d34.js`) trên cả 2.598.960 bộ 5 lá: nhãn client trùng loại bài của server ở mọi bộ.
 4. `753` có `tP` mà không có lá mới thì không ai được lượt (PFS:2398) — server không bao giờ gửi như vậy (§7.3).
 
 ## 14. Đừng nhầm với Poker AOF (gid 426)

@@ -488,8 +488,18 @@ Mục mới nhất ở trên cùng.
   nhị phân. (2) Mù lớn = 2 × mức cược nhưng khung chỉ chia cho ghế chip ≥ mức cược (`TableActor.Stack.cs:19`) ⇒ luật tự xử mù lớn thiếu
   thành tất tay (mức bàn vẫn là mù lớn đủ, như client); đề xuất F1 cho lead (`BuyInRules.DealtFromStakes`) để client không hiện chip âm.
   (3) Xì Tố đã xin V100–V109 ⇒ Poker xin **V110–V119**.
-- **Còn lại**: lead trả lời F1–F4 (prompt nhờ chủ dự án chuyển — không xác định được phiên lead); B2 bản đọc tiền JS, B3 đối chiếu nhãn
-  client, B4 probe client thật + máy chủ giả, B5 cắm khung (chờ F1), B6 PostgreSQL thật, B7 soát.
+- **B2 bản đọc tiền thứ hai**: `MoneyCorpusTests` ghi `e2e/testdata/poker-money.jsonl` (1.600 ván: 1.000 ngẫu nhiên + 100 mỗi loại dễ sai —
+  chạy bài từ lúc chia, chip lẻ, tố dưới `b`, chia nồi, ≥ 3 nồi, một ghế còn lại sau tố), giữ đúng từng byte; `e2e/poker-rules.mjs` viết
+  từ quyết định chủ dự án (chấm mỗi bộ 5 bằng sắp-nhóm, nồi BÓC dần) phát lại từng dòng: **khớp từng đồng** cược, ròng, nồi, phần chia,
+  phế, nhãn, 5 lá `ph`, bài chung đã lật. Đột biến JS 3/3 đỏ (bỏ chip lẻ · phế trên phần chia · mọi lần tố đều mở lại).
+- **B3 đối chiếu nhãn client**: `tools/poker-diff` chạy chính `AloneCardLib.getMark` + `GameCard.decodeCard` của client (vm, nhập khẩu
+  giả) và ngưỡng đặt tên chép từ PFS:2444 (bundle phải chứa đúng đoạn đó, không thì dừng): **0 lệch** trên 2.598.960 bộ 5 lá, cả bundle
+  tham chiếu lẫn bản build phục vụ `index.45d34.js`; corpus giữ SHA-256 chuỗi nhãn (chuỗi 2,6 MB không vào repo), `ClientLabelsTests` so
+  với server. Đột biến: đổi tên TPS Thượng ở test ⇒ đỏ; sửa băm corpus ⇒ `check` thoát 1.
+- **Lead trả lời F1–F4** (chủ dự án chuyển): đồng ý cả bốn; F1 thành sửa đổi 5 (`DealtFromStakes`, khung từ chối hệ số ngoài 1 …
+  `LeastStakes`), tag `p6-framework-3` — **chờ chủ dự án duyệt kế hoạch F1 của lead**; F3 cấp V110–V119; F4 thêm `CardDealAdmin.NamedHands`
+  + `CardDeal.tsx`, bot Poker tự nạp ở 2b (`THIET-KE-POKER.md` §6).
+- **Còn lại**: B4 probe client thật + máy chủ giả, B5 cắm khung (sau tag `p6-framework-3`), B6 PostgreSQL thật, B7 soát.
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
