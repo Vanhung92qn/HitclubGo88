@@ -5,6 +5,34 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Bot Sâm Lốc (gid 2) mức Mốc, Báo Sâm bằng lấy mẫu — XONG, kiểm sống
+
+- **Việc** (chủ dự án: "Làm tiếp các game tiếp theo"): bot Sâm ngồi bàn qua mối nối 3 như bot Tiến Lên. Thiết kế + bảng
+  hành vi: `THIET-KE-BOT-GAME-BAI.md` §5.2.
+- **Tệp chính**: `Games.SamLoc/` — `HandAnalysis` (mọi tổ hợp + ít nước nhất, 1.024 tập con; tứ quý đôi không dẫn nên không
+  tính bước), `SeatMemory` (+ `Declaration`), `SamOdds` (`CanBeat`, `Best`: chia 300 lần bài chưa thấy cho các nhà khác),
+  `BaselineBrain`, `NoviceBrain`, `CryptoShuffleSource`; host — `Games/SamLoc/SamLocBotPlayer.cs` (đọc 202/200/203/5/700/702/
+  703/701/1), `SamLocBotGame.cs`, đăng ký ở `CardTableHosting`.
+- **Nghiệp vụ**: Báo Sâm khi ≥ 70% lần chia không ai chặn được nước nào trừ nước cuối; người báo dẫn theo cách chia đó; nhà khác
+  báo thì chặn ngay; không về bằng lá 2 trừ khi giữ còn đắt hơn; báo 1; chặt 2; giữ 2/tứ quý khi tay dài; chống cóng.
+- 🔴 **Cạm bẫy**: (1) Câu trả lời "Báo Sâm?" phải đi **nhịp nước đi**, không nhịp lời: `CardBotSeat` bỏ ý định nhịp lời khi bot
+  đang rời bàn ⇒ bot đang rời sẽ không trả lời, pha hỏi kéo tới 12,3 s. (2) Câu trả lời bị từ chối (nhà khác báo trước, pha hỏi
+  đã đóng) là đua hợp lệ ⇒ không ghi Error. (3) Ván tới trắng không có 700 trước 701 ⇒ đếm ván theo dòng của 701, và chờ kết quả
+  dài hơn (hoạt cảnh chia + 5 s + 2 s) trước khi "sẵn sàng". (4) Test ở tầng host lấy số ngẫu nhiên mật mã: thứ tự dẫn khi hai
+  nước gần như không thể bị chặn là hòa ⇒ test kiểm tính chất bền, thứ tự được ghim ở test luật thuần (nguồn có hạt giống).
+- **Kiểm**: `BotBrainTests` (Sâm) 35 — sàn đấu qua `Round` + pha hỏi + quyết toán thật: bàn 5 Mốc thắng 179/300 (Mới tập
+  20–37), +16.187 xu/ván ở cược 1.000; bàn 2 267/300; báo 4 lần, ăn cả 4. `SamLocBotPlayerTests` 11, `CardBotTableTests` (bàn Sâm
+  5 ghế thật, chạy lặp 8 lần xanh), `CardBotSightTests` quét cả bot Sâm. Đột biến: bot Sâm nhắc `RoundView` ⇒ chốt kiểm đỏ; đã
+  khôi phục.
+- **Kiểm sống** (deploy `832775d`; bật bot Sâm bằng psql `updated_by = 'worker:cockpit'`): danh sách Sâm bàn 5 hiện 24–44 người
+  ở các mức thấp. Buồng lái `admingame` bàn 5 cược 1K ⇒ 4 bot vào (bàn 27); ván **#961** (2 người), **#962**, **#963** (5 người) —
+  **mọi ghế bot `machine_turns = 0`**, 9–16 lượt tự đánh mỗi ván; `verify.sh 2 3` PASS. Rời bàn ⇒ bot rời sau 2–3 ván, bàn đóng,
+  log bot 0 Error/Warning.
+- **Quan sát cho chủ dự án / lead** (luật khung bàn, không phải lỗi bot): bot sẵn sàng ngay khi ngồi, nên đồng hồ **chủ bàn chậm
+  bắt đầu 15 s** (`TablePolicy.OwnerIdle`) chạy từ lúc bot đầu tiên sẵn sàng. Chủ bàn đợi đủ người quá 15 s ⇒ chủ bàn chuyển sang
+  một bot; người kia thành khách và phải bấm SẴN SÀNG trong **60 s** (`NotReadyKept`) kẻo bị mời ra. Client Sâm sau khi mất chủ
+  bàn vẫn hiện cả nút BẮT ĐẦU (bấm ra hỏi "Có người chơi chưa sẵn sàng…"). Buồng lái lần đầu bị đúng chuyện này (bàn 25, 26).
+
 ## 2026-10-28 — Danh sách bàn thấy bot (hiện diện ảo, V095) — XONG, kiểm sống
 
 - **Việc** (chủ dự án, kèm ảnh danh sách bàn Tiến Lên toàn 0): "không có người thì bot không chơi nhưng chọn bàn phải thấy bot".
