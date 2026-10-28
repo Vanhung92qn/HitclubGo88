@@ -26,6 +26,11 @@ public static class AdminGameEndpoints
     public const string XocDiaResultPath = "/api/admin/games/{id:int}/xocdia-result";
     public const string XocDiaTablePath = "/api/admin/games/{id:int}/xocdia-table";
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
+    public const string RongHoResultPath = "/api/admin/games/{id:int}/rongho-result";
+    public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
+
+    /// <summary>Rồng Hổ's gid: its set result and board answer for it alone (one table, one game).</summary>
+    private const int RongHoGameId = 507;
 
     private const int MaxNoteLength = 500;
 
@@ -50,6 +55,10 @@ public static class AdminGameEndpoints
         app.MapPost(XocDiaResultPath, SetXocDiaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(XocDiaResultPath, ClearXocDiaResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(JackpotPopPath, PopJackpotAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RongHoTablePath, GetRongHoTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RongHoResultPath, GetRongHoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(RongHoResultPath, SetRongHoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(RongHoResultPath, ClearRongHoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -483,6 +492,124 @@ public static class AdminGameEndpoints
         };
     }
 
+    // ---- Rồng Hổ set result (a coup kind 0..4, or the two cards 0..51) + table; superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetRongHoTableAsync(int id, HttpContext http, BackofficeAuth auth, RongHoResultAdmin rongho, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != RongHoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await rongho.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> GetRongHoResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoResultAdmin rongho, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != RongHoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return TypedResults.Ok(new RongHoResultResponse(ToRongHoDto(await rongho.PendingAsync((short)id, ct).ConfigureAwait(false))));
+    }
+
+    private static async Task<IResult> SetRongHoResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoResultAdmin rongho, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != RongHoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        SetRongHoResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetRongHoResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        // Exactly one choice: a coup kind alone, or both cards alone.
+        var byKind = request?.CoupKind is >= 0 and <= 4 && request.DragonCard is null && request.TigerCard is null;
+        var byCards = request?.CoupKind is null && IsCard(request?.DragonCard) && IsCard(request?.TigerCard);
+        if (request is null || !(byKind || byCards) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await rongho.SetAsync(
+            (short)id, request.CoupKind, request.DragonCard, request.TigerCard,
+            session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            RongHoResultSetResult.Ok => TypedResults.Ok(new RongHoResultResponse(ToRongHoDto(outcome.Pending))),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearRongHoResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoResultAdmin rongho, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != RongHoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var cleared = await rongho.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
+    private static bool IsCard(int? value) => value is >= 0 and <= 51;
+
+    private static RongHoResultDto? ToRongHoDto(RongHoResultOverrideRow? row) =>
+        row is null ? null : new RongHoResultDto(row.CoupKind, row.DragonCard, row.TigerCard, row.CreatedBy, row.CreatedAt, row.Note);
+
     private static bool IsAnimal(int? value) => value is >= 0 and <= 5;
 
     private static BauCuaResultDto? ToBauCuaDto(BauCuaResultOverrideRow? row) =>
@@ -533,4 +660,10 @@ public static class AdminGameEndpoints
     public sealed record PopJackpotRequest(int? Gate, int? Room, string? Note);
 
     public sealed record JackpotPopResponse(string Status);
+
+    public sealed record SetRongHoResultRequest(int? CoupKind, int? DragonCard, int? TigerCard, string? Note);
+
+    public sealed record RongHoResultDto(int? CoupKind, int? DragonCard, int? TigerCard, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record RongHoResultResponse(RongHoResultDto? Result);
 }

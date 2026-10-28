@@ -157,4 +157,24 @@ internal sealed class RongHoWorld
             $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
         await insert.ExecuteNonQueryAsync(cancellationToken);
     }
+
+    /// <summary>Writes a pending set result as the OWNER — a coup kind, or the two cards — and returns its id.</summary>
+    public async Task<long> SetResultAsync(CoupKind? kind, Coup? cards, CancellationToken cancellationToken = default)
+    {
+        var values = kind is { } k
+            ? $"{(short)k}, NULL, NULL"
+            : $"NULL, {cards!.Value.DragonCard.Kind}, {cards.Value.TigerCard.Kind}";
+        await using var insert = Db.Admin.CreateCommand(
+            $"INSERT INTO game.rongho_result_override (game_id, coup_kind, dragon_card, tiger_card, created_by) VALUES ({GameId}, {values}, 'admin:tester') RETURNING id");
+        return (long)(await insert.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    /// <summary>An override's status (1 pending, 2 applied, 3 cancelled) and the round it was applied to.</summary>
+    public async Task<(short Status, long? AppliedRound)> OverrideAsync(long id, CancellationToken cancellationToken = default)
+    {
+        await using var read = Db.Admin.CreateCommand($"SELECT status, applied_round_id FROM game.rongho_result_override WHERE id = {id}");
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken);
+        Assert.True(await reader.ReadAsync(cancellationToken));
+        return (reader.GetInt16(0), reader.IsDBNull(1) ? null : reader.GetInt64(1));
+    }
 }

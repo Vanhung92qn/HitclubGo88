@@ -5,6 +5,43 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Rồng Hổ giai đoạn 2a: set kết quả một ván + trang admin — XONG trên làn, CHƯA deploy
+
+- **Việc**: lever "set kết quả" (§8 `THIET-KE-RONG-HO.md`, chủ dự án duyệt Q4). Auto-lose đã có trong lõi; lần này mở thêm 507 ở
+  trang "Auto thua".
+- **Tệp chính**:
+  - `Sql/V102_rongho_result_override.sql` + `20261028102000_RongHoResultOverride` — số V102 **xin lead xác nhận**.
+  - `RongHoRoundStore.CloseAsync` → `ApplyPendingResultAsync`.
+  - `Backoffice/RongHoResultAdmin.cs`, `AdminGameEndpoints.cs` (`rongho-result`, `rongho-table`).
+  - SPA: `RongHo.tsx`, `App.tsx`, `AutoLose.tsx`, `api.ts`.
+- **Nghiệp vụ**:
+  - Admin đặt **một lớp kết cục** (Rồng / Hổ thắng × lá đen / đỏ, hoặc Hòa) **hoặc hai lá đích danh**.
+  - Bước khoá ván kế tiếp áp lệnh **trước** auto-lose. Lớp kết cục được rút bằng `Shoe.DealOf(kind)` (RNG mật mã, một lần rút đều trên
+    mọi cặp của lớp); hai lá đích danh thì đặt nguyên.
+  - Lệnh được đóng dấu `applied` cho đúng ván đó, trong cùng giao dịch khoá. Áp cả khi không ai cược.
+  - Chỉ áp khi đăng ký đóng. Đọc lệnh lỗi ⇒ quay về savepoint `result_control`, khoá ván bằng bài của shoe, lệnh vẫn chờ.
+  - Tiền không đổi cách đi: quyết toán vẫn theo lá đã lưu.
+  - Bảng admin chỉ hiện lá khi ván đã khoá.
+- **Kiểm** (PostgreSQL cục bộ 55433):
+  - `RongHoRoundStoreTests` + `RongHoSchemaTests` 37/37 (10 bài mới).
+  - `RongHoResultAdminTests` 4/4 (kết nối bằng `backoffice_app`).
+  - `LiveMigrationTests` 11/11.
+  - SPA `tsc --noEmit` + vite build qua; build solution 0 lỗi / 0 cảnh báo.
+- **Đột biến** (đều ĐỎ đúng khẳng định của nó; khôi phục xong, mã băm hai tệp khớp bản trước):
+  1. Auto-lose chạy cả khi đã có lệnh ⇒ `Expected TigerRed, Actual DragonRed`.
+  2. Bỏ đóng dấu `applied` ⇒ hai bài thấy lệnh còn `(1, null)`.
+  3. Bỏ `ck_rro_choice` ⇒ 3 ca của theory lọt (cả hai, không gì, thiếu một lá).
+- 🔴 **Cạm bẫy**:
+  - PostgreSQL cục bộ bị ba làn dùng cùng lúc (Baccarat, Lô Đề, Rồng Hổ). `CREATE/DROP DATABASE` mất 15–30+ s, fixture hết hạn chờ
+    (`Timeout during reading attempt`, hoặc treo ở `LockClusterSetupAsync`). Lỗi đó KHÔNG phải của mã.
+  - Cách gỡ: chạy `--max-threads 1` khi máy rảnh hơn. Kiểm lỗi bằng đếm `Timeout during reading attempt` so với số bài đỏ.
+- **Ghi chú**: hàm `rongho_admin_table` là SECURITY DEFINER như khuôn Bầu Cua / Xóc Đĩa. Bài
+  `No_security_definer_function_is_owned_by_a_superuser` vốn đỏ sẵn trên CI (6 hàm của superuser, mục bước 8): nó vẫn đỏ, đếm thành 7.
+- **Chưa làm**: 2b hũ Mô hình A — chờ chủ dự án chốt ghép màu viên ↔ cửa (5 màu cho 7 cửa; client không nói).
+- **Deploy**: chờ chủ dự án thử xong lõi; gộp `main` khi được duyệt.
+
+---
+
 ## 2026-10-29 — Rồng Hổ (gid 507) kiểm trên prod — bước 8 XONG
 
 - **Việc**: phần riêng của làn sau deploy `22e7042` (mục ngay dưới; số liệu deploy không chép lại). Kiểm bằng `psql` chỉ đọc trên DB

@@ -124,6 +124,22 @@ auto-lose, hũ Mô hình A.
   mật mã tới khi khớp lớp, thay bài đã lưu lúc mở — trong cùng giao dịch khoá. Ép kết quả chỉ đổi kết cục, không đổi cách ghi sổ.
 - **Auto-lose** qua `game.result_control(507)` dùng chung: `AutoLose.Worst` chọn trong K cặp ứng viên cặp có `HouseNet` lớn nhất.
 - Trang admin (khuôn `BauCuaResultAdmin` + `baucua_admin_table`): bảng ván hiện tại, tổng cửa, đặt lệnh.
+- **2a — đã làm trên làn (2026-10-29, chưa deploy; chỗ khác thiết kế ghi rõ):**
+  - **Migration V102** (`20261028102000_RongHoResultOverride`; số xin lead xác nhận). Gồm hai phần:
+    - Bảng `game.rongho_result_override`: `coup_kind` 0..4 (`CoupKind`) **hoặc** `dragon_card` + `tiger_card` 0..51.
+      `CHECK` bắt đúng một trong hai. Mỗi game chỉ một lệnh chờ. `backoffice_app` ghi lệnh, `platform_app` chỉ đóng dấu đã áp.
+    - Hàm `game.rongho_admin_table` (SECURITY DEFINER, chỉ đọc). Lá bài chỉ hiện khi ván đã khoá (status 2).
+  - **Bước khoá** (`RongHoRoundStore.CloseAsync` → `ApplyPendingResultAsync`): lệnh chờ đi **trước** auto-lose, trong cùng savepoint
+    `result_control`. Lệnh được đóng dấu `applied` cho đúng ván đó trong cùng giao dịch khoá.
+    - Áp cả khi **không ai cược** (như Bầu Cua / Xóc Đĩa). Auto-lose thì vẫn chỉ áp khi có cược.
+    - Đọc lệnh lỗi ⇒ quay về savepoint, khoá ván bằng bài của shoe, lệnh vẫn chờ.
+  - **Khác thiết kế**: không "rút tới khi khớp lớp" mà dùng `Shoe.DealOf(kind)`: một lần rút đều trên mọi cặp của lớp, không vòng
+    thử. Phân phối như nhau, giống cách auto-lose rút.
+  - **Admin**:
+    - API: `GET/POST/DELETE /api/admin/games/507/rongho-result` và `GET …/rongho-table`. Id khác 507 trả 404. Superadmin + CSRF
+      + audit `rongho.result.set` / `.set.refused` / `.clear`.
+    - SPA: trang "Rồng Hổ" trong nhóm Chỉnh cầu (chọn theo kết cục hoặc hai lá đích danh). 507 có thêm ở trang "Auto thua".
+  - **Chưa làm**: hũ (2b) — chờ chủ dự án chốt ghép màu viên ↔ cửa.
 - **Hũ Mô hình A** (`THIET-KE-HU.md`): quỹ hũ ảo 507, chỉ nổ khi admin set; khung 207/206/1963 (hợp đồng §8). Ghép màu viên ↔ cửa
   (đề xuất, chốt khi làm): vàng ↔ Rồng, tím ↔ Hổ, xanh ↔ Hòa (màu tranh của ba ô cược); ván nổ hiện 5 viên cùng màu cửa thắng, ván
   thường không bao giờ 5 viên cùng màu.
