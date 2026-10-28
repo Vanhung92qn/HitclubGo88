@@ -50,7 +50,7 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + 
 | R7 | Kết một vòng | mọi ghế còn cược được đã hành động kể từ lần tố đủ cuối và bằng mức bàn; trước flop BB được lượt dù mọi người chỉ theo (option) | client hỗ trợ (BBG:916) |
 | R8 | Trần tố | tố nhiều nhất = chip mình sau khi theo, không vượt chip-sau-khi-theo lớn nhất của ghế còn bài khác — **trùng trần client** | RP:151-164; như Liêng |
 | R9 | Tố ít nhất | **Q2** — đề xuất theo client: `b` (hoặc cả trần khi trần < `b`) | RP:82-101 |
-| R10 | Mở lại quyền tố | tố ≥ mức tố ít nhất mở lại cho mọi người; tất tay nhỏ hơn thì **không** mở lại cho người đã hành động | chuẩn TDA |
+| R10 | Quyền tố | **theo client** (chủ dự án chốt Q10, 2026-10-29: "làm theo luật dân gian hoặc bám theo client"): ghế tới lượt được tố đúng khi client hiện TỐ — còn hơn mức theo, và còn ghế khác đủ chip đáp lại — dù trước đó có lần tất tay nhỏ hơn `b` hay không; không có quy tắc "tất tay nhỏ không mở lại" của TDA | BBG:915-925; RP:151-164 |
 | R11 | Theo không đủ | thành tất tay (`pS 5`) | client "tất tay" (BBG:926) |
 | R12 | Hết giờ / rớt mạng | máy đánh hộ: **Xem** nếu được, không thì **Úp**; ghế giữ tới hết ván | như Liêng L5 |
 | R13 | Rời giữa ván | ghế được chia không rời giữa ván (`MayLeave` false) | như Liêng L6 |
@@ -152,7 +152,7 @@ B1. Luật thuần Games.Poker + Games.Poker.Tests
       (c) 100.000 ván ngẫu nhiên — mọi bất biến §5; (d) ca viết tay: hai người (mù, thứ tự), BB option, tố ít nhất / mở lại, tất tay
       từ mù, nồi phụ 3 mức, chia nồi có chip lẻ, phần không ai theo, chạy bài; (e) bản chép phát lại đúng từng byte.
     + đột biến phải đỏ: bỏ chip lẻ · phế trên cả nồi · chia nồi cho một người · nồi phụ bỏ qua mức tất tay · bỏ lá phụ · thiếu sảnh
-      A-2-3-4-5 · ghế úp được lấy nồi · nhận tố vượt trần · tất tay nhỏ mở lại quyền tố · bỏ BB option.
+      A-2-3-4-5 · ghế úp được lấy nồi · nhận tố vượt trần · tất tay nhỏ mở lại quyền tố (trước Q10; nay luật mở theo client — đột biến ngược: gài lại quy tắc khép) · bỏ BB option.
 B2. Bản đọc tiền thứ hai: e2e/poker-rules.mjs (JS, bộ chấm + bóc nồi viết độc lập) phát lại e2e/testdata/poker-money.jsonl
     (≥ 1.500 ván từ B1) → verify: khớp từng đồng; + đột biến JS: chip lẻ, gốc phế.
 B3. tools/poker-diff: getMark của client (ACL) vs loại bài của server trên cả 2.598.960 bộ 5 lá
@@ -186,11 +186,11 @@ B8. NHAT-KY, bảng thuật ngữ CLAUDE.md, README; commit; push nhánh; HANDOF
 | Q8 | Can thiệp bản đầu | **Có** `ISteerableDeal`: bias theo nhãn chính xác (5 lá chung rút lúc chia), set bài mạnh / yếu nhất, đích danh "tứ quý", "thùng phá sảnh" |
 | Q9 | Câu từ chối | 6 câu ở `HOP-DONG-POKER.md` §11 |
 
-**Câu hỏi mới — CHƯA CHỐT (soát B7, 2026-10-29):**
+**Câu hỏi mới (soát B7) — ĐÃ CHỐT 2026-10-29:**
 
 | # | Câu hỏi | Lựa chọn |
 |---|---|---|
-| Q10 | Nhiều lần tất tay nhỏ **cộng lại** đủ một lần tố (≥ `b`) có mở lại quyền tố cho người đã hành động không? Ví dụ mức 100: A cược 100, B theo, C tất tay lên 150 (+50), D tất tay lên 210 (+60) — tới lượt A lại, A phải theo thêm 110. | **(A) Không** — đúng câu chữ R10 đã duyệt, mã hiện tại: A chỉ Theo hoặc Úp. **(B) Có** — luật TDA mà R10 dẫn: người đã hành động được tố lại khi mức bàn đã tăng ≥ một lần tố đầy kể từ lúc họ hành động (A được Tố). Không đổi đồng nào ở cả hai; (B) sửa `Round.RaiseRangeOf` + test luật + bản đọc JS + corpus. Client không biết quy tắc này: ở (A) nó vẫn hiện nút TỐ và server trả "Mức tố không hợp lệ." |
+| Q10 | Nhiều lần tất tay nhỏ **cộng lại** đủ một lần tố (≥ `b`) có mở lại quyền tố cho người đã hành động không? Ví dụ mức 100: A cược 100, B theo, C tất tay lên 150 (+50), D tất tay lên 210 (+60) — tới lượt A lại, A phải theo thêm 110. | **(A) Không** — đúng câu chữ R10 đã duyệt, mã hiện tại: A chỉ Theo hoặc Úp. **(B) Có** — luật TDA mà R10 dẫn: người đã hành động được tố lại khi mức bàn đã tăng ≥ một lần tố đầy kể từ lúc họ hành động (A được Tố). Không đổi đồng nào ở cả hai; (B) sửa `Round.RaiseRangeOf` + test luật + bản đọc JS + corpus. Client không biết quy tắc này: ở (A) nó vẫn hiện nút TỐ và server trả "Mức tố không hợp lệ." **Chốt: theo client** (rộng hơn cả B: không còn quy tắc nào khép quyền tố — R10). |
 
 ## 9. Thuật ngữ đề xuất (thêm vào bảng `CLAUDE.md` cùng commit mã đầu tiên)
 

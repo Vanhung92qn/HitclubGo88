@@ -21,10 +21,7 @@ public enum MoveRefusal
     /// <summary>A check while the seat's bet of the street is below the table's: it must call, raise or fold.</summary>
     MustCallOrFold = 5,
 
-    /// <summary>
-    /// A raise nobody could answer, with nothing left after the call, or by a seat whose action no full raise reopened since
-    /// it acted (<see cref="PokerRoundState.FullBet"/>).
-    /// </summary>
+    /// <summary>A raise nobody could answer, or with nothing left after the call: where the client shows no "Tố" (R10).</summary>
     CannotRaise = 6,
 
     /// <summary>A raise below the least or above the most the seat may raise now (<see cref="Round.RaiseRange"/>).</summary>
@@ -114,11 +111,8 @@ public enum RoundPhase : byte
 /// <param name="Chips">What the seat had on the table when the round was dealt: the most it can lose in it.</param>
 /// <param name="Committed">What it has put in so far over every street, its blind included.</param>
 /// <param name="StreetBet">What it has put in on the current street: the client's <c>cb</c> (docs/HOP-DONG-POKER.md §4.2).</param>
-/// <param name="ActedAt">
-/// The table's bet of the street when the seat last acted on it, null while it has not. A seat may raise only when it has
-/// not acted on the street or a FULL raise has lifted the table's bet above where it acted (<see cref="PokerRoundState.FullBet"/>).
-/// </param>
-public readonly record struct SeatState(int Seat, Hole Hole, long Chips, long Committed, long StreetBet, bool Folded, SeatAction Action, long? ActedAt)
+/// <param name="HasActed">It has acted on the current street: once every seat that can bet has, at the street's bet, the street closes.</param>
+public readonly record struct SeatState(int Seat, Hole Hole, long Chips, long Committed, long StreetBet, bool Folded, SeatAction Action, bool HasActed)
 {
     /// <summary>What it still has on the table: the client's <c>m</c> during the round.</summary>
     public long Remaining => Chips - Committed;
@@ -128,9 +122,6 @@ public readonly record struct SeatState(int Seat, Hole Hole, long Chips, long Co
 
     /// <summary>It may still act: in, and with chips left.</summary>
     public bool CanBet => !Folded && Remaining > 0;
-
-    /// <summary>It has acted on the current street.</summary>
-    public bool HasActed => ActedAt is not null;
 }
 
 /// <summary>
@@ -230,7 +221,7 @@ public sealed class RoundSetup
 /// </summary>
 public sealed class PokerRoundState
 {
-    internal PokerRoundState(RoundSetup setup, ImmutableArray<SeatState> seats, Street street, RoundPhase phase, int? turnSeat, long maxBet, long fullBet, RoundOutcome? outcome)
+    internal PokerRoundState(RoundSetup setup, ImmutableArray<SeatState> seats, Street street, RoundPhase phase, int? turnSeat, long maxBet, RoundOutcome? outcome)
     {
         Setup = setup;
         Seats = seats;
@@ -238,7 +229,6 @@ public sealed class PokerRoundState
         Phase = phase;
         TurnSeat = turnSeat;
         MaxBet = maxBet;
-        FullBet = fullBet;
         Outcome = outcome;
     }
 
@@ -256,12 +246,6 @@ public sealed class PokerRoundState
 
     /// <summary>The highest bet of the street: what a seat must reach to stay in — the client's <c>mb</c>. Before the flop it is the full big blind, short or not.</summary>
     public long MaxBet { get; }
-
-    /// <summary>
-    /// The table's bet of the street as the last FULL raise left it (a raise of the stake or more, R10), or as the street
-    /// opened: the big blind before the flop, 0 after. An all-in that raises by less moves <see cref="MaxBet"/> only.
-    /// </summary>
-    public long FullBet { get; }
 
     /// <summary>Set once the round is over.</summary>
     public RoundOutcome? Outcome { get; }
@@ -383,8 +367,8 @@ public readonly record struct RaiseRange(long Least, long Most);
 ///   the others only called; then three cards of the board, one, one, the first seat still in after the button acting
 ///   first; "Xem" (check), "Theo" (call), "Tố" (raise), "Úp" (fold), all its chips ("Tất tay") when a call or a raise takes them;</item>
 /// <item>a raise puts in the stake or more above the call (R9, as the client's slider offers), and at most what the richest
-///   other seat still in could answer (R8); a raise of less — only an all-in — does not reopen the raising to the seats
-///   that acted (R10);</item>
+///   other seat still in could answer (R8) — and a seat to act may raise whenever the client offers it "Tố", an all-in of
+///   less before it or not (R10, the owner's choice of 2026-10-29: as the client);</item>
 /// <item>a street ends when every seat that can bet has acted and has the table's bet; a seat left alone takes everything;
 ///   when fewer than two can bet the board runs out; after the river the hands are shown, and each pot goes to the best
 ///   hands among the seats that put in up to it, split when they tie (<see cref="Settlement"/>).</item>
@@ -413,7 +397,7 @@ public static class Round
                 var chips = setup.Chips[h.Seat];
                 var blind = h.Seat == setup.BigBlindSeat ? setup.BigBlind : h.Seat == setup.SmallBlindSeat ? setup.Stake : 0;
                 var posted = Math.Min(blind, chips);
-                return new SeatState(h.Seat, h.Hole, chips, posted, posted, Folded: false, SeatAction.None, ActedAt: null);
+                return new SeatState(h.Seat, h.Hole, chips, posted, posted, Folded: false, SeatAction.None, HasActed: false);
             }),
         ];
 
@@ -421,7 +405,7 @@ public static class Round
         // AlonePokerFullScreenGameView.ts:1017).
         var maxBet = setup.BigBlind;
         var turn = NextToAct(seats, IndexOf(seats, setup.BigBlindSeat), maxBet);
-        var state = new PokerRoundState(setup, seats, Street.Preflop, turn is null ? RoundPhase.RunOut : RoundPhase.Betting, turn, maxBet, fullBet: maxBet, outcome: null);
+        var state = new PokerRoundState(setup, seats, Street.Preflop, turn is null ? RoundPhase.RunOut : RoundPhase.Betting, turn, maxBet, outcome: null);
         return new RoundStart(state, [new RoundDealt(setup.Deal.Holes, setup.Button, setup.SmallBlindSeat, setup.BigBlindSeat, maxBet, turn)]);
     }
 
@@ -472,12 +456,11 @@ public static class Round
         var index = IndexOf(state.Seats, seat);
         var acting = state.Seats[index];
         var maxBet = state.MaxBet;
-        var fullBet = state.FullBet;
         SeatState after;
         switch (move.Kind)
         {
             case MoveKind.Fold:
-                after = acting with { Folded = true, Action = SeatAction.Fold, ActedAt = maxBet };
+                after = acting with { Folded = true, Action = SeatAction.Fold, HasActed = true };
                 break;
 
             case MoveKind.Raise:
@@ -488,13 +471,8 @@ public static class Round
                     Committed = acting.Committed + raise,
                     StreetBet = raisedTo,
                     Action = raise == acting.Remaining ? SeatAction.AllIn : SeatAction.Raise,
-                    ActedAt = raisedTo,
+                    HasActed = true,
                 };
-                if (move.Extra >= state.Setup.Stake)
-                {
-                    fullBet = raisedTo;
-                }
-
                 maxBet = raisedTo;
                 break;
 
@@ -505,12 +483,12 @@ public static class Round
                     Committed = acting.Committed + call,
                     StreetBet = acting.StreetBet + call,
                     Action = call == acting.Remaining ? SeatAction.AllIn : SeatAction.Call,
-                    ActedAt = maxBet,
+                    HasActed = true,
                 };
                 break;
 
             default:
-                after = acting with { Action = SeatAction.Check, ActedAt = maxBet };
+                after = acting with { Action = SeatAction.Check, HasActed = true };
                 break;
         }
 
@@ -518,19 +496,19 @@ public static class Round
         var made = new LastMove(seat, after.Action, after.StreetBet, after.Remaining, byMachine);
         if (seats.Count(s => !s.Folded) == 1)
         {
-            var alone = Finish(state.Setup, seats, state.Street, maxBet, fullBet, made);
+            var alone = Finish(state.Setup, seats, state.Street, maxBet, made);
             return new MoveResult(alone, Refusal: null, [new RoundFinished(alone.Outcome!)]);
         }
 
         if (NextToAct(seats, index, maxBet) is { } next)
         {
             return new MoveResult(
-                new PokerRoundState(state.Setup, seats, state.Street, RoundPhase.Betting, next, maxBet, fullBet, outcome: null),
+                new PokerRoundState(state.Setup, seats, state.Street, RoundPhase.Betting, next, maxBet, outcome: null),
                 Refusal: null,
                 [new SeatActed(made, maxBet, next)]);
         }
 
-        return NextStreet(state.Setup, seats, state.Street, maxBet, fullBet, made);
+        return NextStreet(state.Setup, seats, state.Street, maxBet, made);
     }
 
     /// <summary>
@@ -546,7 +524,7 @@ public static class Round
             throw new InvalidOperationException("Only a board nobody bets on any more runs out.");
         }
 
-        return NextStreet(state.Setup, state.Seats, state.Street, state.MaxBet, state.FullBet, closing: null);
+        return NextStreet(state.Setup, state.Seats, state.Street, state.MaxBet, closing: null);
     }
 
     /// <summary>
@@ -613,21 +591,21 @@ public static class Round
     // A street closed (closing: its last move) or a run-out turns the next: the bets are gathered, the next cards of the
     // board turned, and the first seat after the button that can bet acts — unless fewer than two can, and the board runs
     // out. After the river: the showdown.
-    private static MoveResult NextStreet(RoundSetup setup, ImmutableArray<SeatState> seats, Street street, long maxBet, long fullBet, LastMove? closing)
+    private static MoveResult NextStreet(RoundSetup setup, ImmutableArray<SeatState> seats, Street street, long maxBet, LastMove? closing)
     {
         if (street == Street.River)
         {
-            var shown = Finish(setup, seats, street, maxBet, fullBet, closing);
+            var shown = Finish(setup, seats, street, maxBet, closing);
             return new MoveResult(shown, Refusal: null, [new RoundFinished(shown.Outcome!)]);
         }
 
         var next = street + 1;
         ImmutableArray<SeatState> gathered =
         [
-            .. seats.Select(s => s with { StreetBet = 0, ActedAt = null, Action = s.Folded || s.IsAllIn ? s.Action : SeatAction.None }),
+            .. seats.Select(s => s with { StreetBet = 0, HasActed = false, Action = s.Folded || s.IsAllIn ? s.Action : SeatAction.None }),
         ];
         var turn = gathered.Count(s => s.CanBet) >= 2 ? NextToAct(gathered, IndexOf(gathered, setup.Button), maxBet: 0) : null;
-        var state = new PokerRoundState(setup, gathered, next, turn is null ? RoundPhase.RunOut : RoundPhase.Betting, turn, maxBet: 0, fullBet: 0, outcome: null);
+        var state = new PokerRoundState(setup, gathered, next, turn is null ? RoundPhase.RunOut : RoundPhase.Betting, turn, maxBet: 0, outcome: null);
         return new MoveResult(state, Refusal: null, [new StreetDealt(closing, next, state.Board, Pots(state), turn)]);
     }
 
@@ -659,15 +637,11 @@ public static class Round
 
     // The client offers what it computes in setBetsListView (AlonePokerRaisePopup.ts:151-164): above the call, up to what
     // the seat has after it — cut to what the richest other seat still in could answer — in steps of the stake, the most
-    // included (:82-101). The least is the stake, or the most when that is lower (R9). A seat whose raising no full raise
-    // reopened since it acted raises nothing (R10).
+    // included (:82-101). The least is the stake, or the most when that is lower (R9). Nothing else closes a seat's raising:
+    // the client offers "Tố" to the seat in turn whatever was raised by how much before it (BBG:880-932), and so do the
+    // rules (R10, the owner's choice: as the client).
     private static RaiseRange? RaiseRangeOf(PokerRoundState state, SeatState acting)
     {
-        if (acting.ActedAt is { } actedAt && actedAt >= state.FullBet)
-        {
-            return null;
-        }
-
         var afterCall = acting.Remaining - (state.MaxBet - acting.StreetBet);
         var answerable = state.Seats.Where(s => s.Seat != acting.Seat && !s.Folded).Select(s => s.Remaining - (state.MaxBet - s.StreetBet)).DefaultIfEmpty(0).Max();
         var most = Math.Min(afterCall, answerable);
@@ -708,10 +682,10 @@ public static class Round
         return null;
     }
 
-    private static PokerRoundState Finish(RoundSetup setup, ImmutableArray<SeatState> seats, Street street, long maxBet, long fullBet, LastMove? lastMove)
+    private static PokerRoundState Finish(RoundSetup setup, ImmutableArray<SeatState> seats, Street street, long maxBet, LastMove? lastMove)
     {
         var outcome = Settlement.Settle(setup, seats, setup.Deal.Board[..Revealed(street)], lastMove);
-        return new PokerRoundState(setup, seats, street, RoundPhase.Finished, turnSeat: null, maxBet, fullBet, outcome);
+        return new PokerRoundState(setup, seats, street, RoundPhase.Finished, turnSeat: null, maxBet, outcome);
     }
 
     private static int IndexOf(ImmutableArray<SeatState> seats, int seat)

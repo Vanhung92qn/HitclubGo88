@@ -62,12 +62,17 @@ test('tied hands split the pot and the chip left over goes to the first winner a
   assert.equal(round.rake, 2);
 });
 
-test('an all-in short of a full raise does not reopen the raising to the seats that acted', () => {
-  // Stake 100, button 0. Seat 1 has 250 left on the flop; seat 2 bets 200, seat 0 calls, seat 1 goes all in for 50 more.
+test('an all-in short of a full raise leaves the raising open to the seats that acted, as the client does', () => {
+  // Stake 100, button 0. Seat 1 has 250 left on the flop; seat 2 bets 200, seat 0 calls, seat 1 goes all in for 50 more —
+  // and seat 2, which acted, raises again (R10, the owner's choice of 2026-10-29). Checked down: aces win both pots.
   const setup = { stake: 100, rakeBp: 0, button: 0, board: cards('2c 7d 9h Js 4c'), seats: [seat(0, 10_000, 'As Ad'), seat(1, 450, 'Ks Kd'), seat(2, 10_000, 'Qs Qd')] };
   const flop = [['call', 0], ['call', 1], ['check', 2], ['check', 1], ['raise', 2, 200], ['call', 0], ['raise', 1, 50]];
-  assert.throws(() => playRound({ ...setup, steps: [...flop, ['raise', 2, 100]] }), /raising is closed/);
-  assert.throws(() => playRound({ ...setup, steps: [...flop, ['call', 2], ['raise', 0, 100]] }), /raising is closed/);
+  const round = playRound({ ...setup, steps: [...flop, ['raise', 2, 100], ['call', 0], ['check', 2], ['check', 0], ['check', 2], ['check', 0]] });
+  assert.deepEqual([...round.puts].sort((a, b) => a[0] - b[0]), [[0, 550], [1, 450], [2, 550]]);
+  assert.deepEqual(round.pots.map((pot) => [pot.amount, pot.contenders]), [[1_350, [0, 1, 2]], [200, [0, 2]]]);
+  assert.deepEqual([...round.nets].sort((a, b) => a[0] - b[0]), [[0, 1_000], [1, -450], [2, -550]]);
+  // A raise above what the other seat still able to answer has stays refused.
+  assert.throws(() => playRound({ ...setup, steps: [...flop, ['raise', 2, 9_551]] }), /outside 100…9550/);
 });
 
 test('the machine checks when it may and folds otherwise; a seat left alone takes everything and shows nothing', () => {

@@ -162,6 +162,9 @@ nạp thêm sau ván: **chip < `2b`** (BBG:1384, `betRatio() = 2`). **[P1, P6]**
 | `759` | `{cmd}` | ÚP | luôn có |
 
 - TỐ ẩn khi: không đủ để theo (BBG:915); `rM == 0` hoặc chip 0 (BBG:917); không ai khác còn trả lời được (BBG:918-925).
+  [ĐỊNH NGHĨA — chủ dự án chốt Q10, 2026-10-29: "bám theo client"] Server nhận `757` **đúng khi** client hiện TỐ và giá trị nằm trong
+  thanh trượt: không có quy tắc nào khép quyền tố của người đã hành động sau một lần tất tay nhỏ hơn `b` (khác TDA). Bất biến này được
+  kiểm trên 100.000 ván ngẫu nhiên (`RoundPropertyTests`).
 - "Theo tất" / "Xem–Úp" tự động: client tự gửi `758` / `760` / `759` ngay khi tới lượt (BBG:891-896).
 - 🔴 Mức tố nhỏ nhất client gửi được là **`b` = mù nhỏ** (hoặc toàn bộ trần khi trần < `b`) — xem câu hỏi Q2 ở `THIET-KE-POKER.md` §8:
   luật Hold'em chuẩn đòi ≥ mức tố trước (≥ mù lớn); muốn vậy thì phải sửa thanh trượt client.

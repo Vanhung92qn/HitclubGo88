@@ -31,6 +31,9 @@ public sealed class RoundPropertyTests
             var state = Round.Start(setup).State;
             var transcript = new PokerRoundTranscript(setup);
             var steps = 0;
+
+            // The street a raise below the stake — only an all-in — was made on: a seat that acted before it may raise again.
+            Street? shortAllInOn = null;
             while (!state.IsFinished)
             {
                 Assert.True(++steps <= 2_000, $"{context}: the round does not end");
@@ -74,10 +77,11 @@ public sealed class RoundPropertyTests
                 var range = Round.RaiseRange(state, turn);
                 var bad = Round.Apply(state, turn, Move.Raise(range is { } r ? r.Most + 1 + random.Next(3) : 1 + random.Next(1_000)));
                 Assert.True(bad.Refusal is MoveRefusal.RaiseOutOfRange or MoveRefusal.CannotRaise && ReferenceEquals(bad.State, state), context);
-                if (range is null && acting.ActedAt is { } actedAt && actedAt >= state.FullBet && acting.Remaining > state.MaxBet - acting.StreetBet)
-                {
-                    Saw("raising closed");
-                }
+                // R10, as the client (AlonePokerFullScreenGameView.ts:915-925): "Tố" for the seat in turn exactly when it has
+                // more than the call and another seat still in has more than its own — whatever was raised before, by how much.
+                var afterCall = acting.Remaining - (state.MaxBet - acting.StreetBet);
+                var answerable = state.Seats.Where(s => s.Seat != turn && !s.Folded).Max(s => s.Remaining - (state.MaxBet - s.StreetBet));
+                Assert.True((afterCall > 0 && answerable > 0) == range is not null, $"{context}: seat {turn} after a call {afterCall}, the others {answerable}, range {range}");
 
                 var (move, byMachine) = RandomRounds.Choose(state, turn, range, random);
                 var result = Round.Apply(state, turn, move, byMachine);
@@ -88,9 +92,15 @@ public sealed class RoundPropertyTests
                     Saw("machine");
                 }
 
+                if (move.Kind == MoveKind.Raise && acting.HasActed && shortAllInOn == state.Street)
+                {
+                    Saw("raise after a short all-in");
+                }
+
                 if (move.Kind == MoveKind.Raise && move.Extra < setup.Stake)
                 {
                     Saw("raise below the stake");
+                    shortAllInOn = state.Street;
                 }
 
                 var after = result.State;
@@ -141,7 +151,7 @@ public sealed class RoundPropertyTests
         foreach (var what in new[]
         {
             "Check", "Call", "Raise", "Fold", "machine", "showdown", "alone", "side pot", "split pot", "odd chip", "all in", "run out",
-            "short big blind", "raise below the stake", "raising closed", "Flop", "Turn", "River", "uncalled bet",
+            "short big blind", "raise below the stake", "raise after a short all-in", "Flop", "Turn", "River", "uncalled bet",
         })
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no round had a {what}");
@@ -154,7 +164,6 @@ public sealed class RoundPropertyTests
         Assert.All(state.Seats, s => Assert.True(s.StreetBet >= 0 && s.StreetBet <= s.Committed && s.Committed <= s.Chips, $"{context}: seat {s.Seat} {s.StreetBet}/{s.Committed}/{s.Chips}"));
         var highest = state.Seats.Max(s => s.StreetBet);
         Assert.Equal(state.Street == Street.Preflop ? Math.Max(highest, state.Setup.BigBlind) : highest, state.MaxBet);
-        Assert.True(state.FullBet <= state.MaxBet, context);
         Assert.True(state.Seats.Count(s => !s.Folded) >= 2, $"{context}: a round goes on with one seat in");
         Assert.Equal(state.Setup.Deal.Board[..Round.Revealed(state.Street)], state.Board);
         if (state.Phase == RoundPhase.RunOut)

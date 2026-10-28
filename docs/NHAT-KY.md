@@ -566,8 +566,17 @@ Mục mới nhất ở trên cùng.
   giống hệt trước rebase; build 0 cảnh báo; luật 61/61, kiến trúc 52/52, host Poker (cả PG) 44/44, khung trên PG 59/59. Bàn giao
   lead: gộp `game/poker` (chưa push — cùng kho nên lead đọc được nhánh), làm phần F4 còn lại (`CardDealAdmin.NamedHands` gid 6 =
   `four_of_a_kind`, `straight_flush` + test giữ khớp + nhãn `CardDeal.tsx`; tên game 6 ở admin `Games.tsx`), soát luật lúc gộp.
-- **Còn lại**: Q10 (chủ dự án chọn A / B), push + deploy (công tắc 6 ĐÓNG) khi chủ dự án cho, chủ dự án mở 6 và thử bằng client
-  thật; bot Poker là việc sau (mua chip ở `LeastDealt` = 2b).
+- **Q10 chốt (chủ dự án, 2026-10-29): "làm theo luật dân gian hoặc bám theo client"** ⇒ R10 = **theo client**: ghế tới lượt được tố
+  đúng khi client hiện TỐ (còn hơn mức theo, còn ghế khác đủ chip đáp lại), không còn quy tắc khép quyền tố sau tất tay nhỏ — rộng
+  hơn cả phương án TDA. `Round.cs`: bỏ `PokerRoundState.FullBet`; `SeatState.ActedAt` (mức bàn lúc hành động) thành `HasActed`
+  (chỉ còn dùng để biết vòng đã đóng chưa); `RaiseRangeOf` chỉ còn trần R8 và mức ít nhất R9. Không đổi đồng nào ở luật quyết toán.
+  Kiểm: `RoundPropertyTests` thêm bất biến "luật cho tố ⇔ client hiện TỐ" ở MỌI lượt của 100.000 ván và đòi thấy "tố lại sau tất tay
+  nhỏ"; bài viết tay mới (tất tay +50 rồi ghế đã hành động tố lại 100; nồi 1.350 / 200); corpus `poker-money.jsonl` sinh lại (707 /
+  1.600 ván đổi) và bản đọc JS — viết lại độc lập, bài mới chơi tới so bài — khớp từng đồng; **trước khi sửa JS, bản cũ ĐỎ trên corpus
+  mới** (chứng minh corpus có lần tố lại). Đột biến: gài lại quy tắc khép kiểu TDA ⇒ 3 bài ĐỎ (luật, bất biến, corpus); khôi phục md5
+  khớp. Luật 61/61, kiến trúc 52/52, host Poker cả PG 44/44, JS 6/6, build 0 cảnh báo. Lớp cắm không đổi (hỏi luật qua `RaiseRange`).
+- **Còn lại**: push + deploy (công tắc 6 ĐÓNG) khi chủ dự án cho, lead gộp, chủ dự án mở 6 và thử bằng client thật; bot Poker là
+  việc sau (mua chip ở `LeastDealt` = 2b).
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 

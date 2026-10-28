@@ -15,7 +15,7 @@ public sealed class RoundTests
 
         Assert.Equal((1, 2), (state.Setup.SmallBlindSeat, state.Setup.BigBlindSeat));
         Assert.Equal([0L, 100L, 200L], state.Seats.Select(s => s.Committed));
-        Assert.Equal((200L, 200L, 0), (state.MaxBet, state.FullBet, state.TurnSeat));
+        Assert.Equal((200L, 0), (state.MaxBet, state.TurnSeat));
         Assert.Empty(state.Board);
         var dealt = Assert.IsType<RoundDealt>(Assert.Single(start.Events));
         Assert.Equal((0, 1, 2, 0), (dealt.Button, dealt.SmallBlindSeat, dealt.BigBlindSeat, dealt.TurnSeat));
@@ -46,7 +46,7 @@ public sealed class RoundTests
         Assert.Equal((2, new RaiseRange(100, 9_800)), (state.TurnSeat!.Value, Round.RaiseRange(state, 2)!.Value));
 
         state = Do(state, 2, Move.Raise(300));
-        Assert.Equal((500L, 500L, 0), (state.MaxBet, state.FullBet, state.TurnSeat));
+        Assert.Equal((500L, 0), (state.MaxBet, state.TurnSeat));
         state = Do(state, 0, Move.Call);
         state = Do(state, 1, Move.Call);
         Assert.Equal((Street.Flop, 1), (state.Street, state.TurnSeat));
@@ -74,7 +74,7 @@ public sealed class RoundTests
     }
 
     [Fact]
-    public void An_all_in_that_raises_by_less_than_the_stake_does_not_reopen_the_raising_to_the_seats_that_acted()
+    public void An_all_in_that_raises_by_less_than_the_stake_leaves_the_raising_open_as_the_client_does()
     {
         // Seat 1 has 250 left after the flop; the others plenty.
         var chips = new Dictionary<int, long> { [0] = 10_000, [1] = 450, [2] = 10_000 };
@@ -85,19 +85,24 @@ public sealed class RoundTests
         Assert.Equal((Street.Flop, 1), (state.Street, state.TurnSeat));
 
         state = Do(state, 1, Move.Check);
-        state = Do(state, 2, Move.Raise(200)); // a bet: a full raise from nothing
+        state = Do(state, 2, Move.Raise(200));
         state = Do(state, 0, Move.Call);
-        Assert.Equal(new RaiseRange(50, 50), Round.RaiseRange(state, 1)); // the seat that checked faced a full raise since
+        Assert.Equal(new RaiseRange(50, 50), Round.RaiseRange(state, 1)); // all it has: 50 above the call
         state = Do(state, 1, Move.Raise(50));
-        Assert.Equal((250L, 200L, SeatAction.AllIn), (state.MaxBet, state.FullBet, state.SeatOf(1).Action));
+        Assert.Equal((250L, SeatAction.AllIn), (state.MaxBet, state.SeatOf(1).Action));
 
-        // Seats 2 and 0 acted at 200 and nothing above 200 was a full raise: they call or fold, they do not raise.
-        Assert.Null(Round.RaiseRange(state, 2));
-        Assert.Equal(MoveRefusal.CannotRaise, Round.Apply(state, 2, Move.Raise(100)).Refusal);
-        state = Do(state, 2, Move.Call);
-        Assert.Equal(MoveRefusal.CannotRaise, Round.Apply(state, 0, Move.Raise(100)).Refusal);
+        // Seats 2 and 0 acted at 200 and the all-in raised by 50 only: each may still raise, as its page offers it "Tố" (R10,
+        // the owner's choice of 2026-10-29) — the stake at least, what the other still able to answer has after a call at most.
+        Assert.Equal(new RaiseRange(100, 9_550), Round.RaiseRange(state, 2));
+        state = Do(state, 2, Move.Raise(100));
+        Assert.Equal((350L, 0), (state.MaxBet, state.TurnSeat));
+        Assert.Equal(new RaiseRange(100, 9_450), Round.RaiseRange(state, 0));
         state = Do(state, 0, Move.Call);
+
+        // The street closes: the all-in seat has nothing to say; the turn opens with the first seat after the button that can bet.
         Assert.Equal((Street.Turn, 2), (state.Street, state.TurnSeat));
+        // The all-in seat contests the main pot alone up to its 450; the raise above it is a side pot of the other two.
+        Assert.Equal([1_350L, 200L], Round.Pots(state));
     }
 
     [Fact]

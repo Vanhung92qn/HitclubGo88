@@ -126,5 +126,5 @@ public sealed class SettlementTests
     }
 
     private static SeatState Seat(int seat, string hole, long committed, bool folded = false) =>
-        new(seat, Hole(hole), Chips: committed, committed, StreetBet: 0, folded, folded ? SeatAction.Fold : SeatAction.AllIn, ActedAt: 0);
+        new(seat, Hole(hole), Chips: committed, committed, StreetBet: 0, folded, folded ? SeatAction.Fold : SeatAction.AllIn, HasActed: true);
 }

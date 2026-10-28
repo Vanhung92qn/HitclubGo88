@@ -85,7 +85,7 @@ export function playRound({ stake, rakeBp, button, seats, board, steps }) {
   const order = [...seats].sort((a, b) => a.seat - b.seat);
   const n = order.length;
   const at = (seat) => order.findIndex((x) => x.seat === seat);
-  const s = new Map(order.map((x) => [x.seat, { ...x, put: 0, street: 0, folded: false, actedAt: null }]));
+  const s = new Map(order.map((x) => [x.seat, { ...x, put: 0, street: 0, folded: false, acted: false }]));
   // R5: the small blind after the button — the button itself when two play — the big blind after it.
   const small = order[n === 2 ? at(button) : (at(button) + 1) % n].seat;
   const big = order[(at(small) + 1) % n].seat;
@@ -100,10 +100,9 @@ export function playRound({ stake, rakeBp, button, seats, board, steps }) {
 
   let street = 0;
   let maxBet = stake * BIG_BLIND_STAKES;   // the full big blind, short or not
-  let fullBet = maxBet;
   const left = (x) => x.chips - x.put;
   const canBet = (x) => !x.folded && left(x) > 0;
-  const owes = (x) => canBet(x) && (x.street < maxBet || (x.actedAt === null && [...s.values()].filter(canBet).length >= 2));
+  const owes = (x) => canBet(x) && (x.street < maxBet || (!x.acted && [...s.values()].filter(canBet).length >= 2));
   const nextAfter = (seat) => {
     for (let k = 1; k <= n; k++) {
       const x = s.get(order[(at(seat) + k) % n].seat);
@@ -122,10 +121,9 @@ export function playRound({ stake, rakeBp, button, seats, board, steps }) {
     }
     street++;
     maxBet = 0;
-    fullBet = 0;
     for (const x of s.values()) {
       x.street = 0;
-      x.actedAt = null;
+      x.acted = false;
     }
     turn = [...s.values()].filter(canBet).length >= 2 ? nextAfter(button) : null;
     phase = turn === null ? 'runout' : 'betting';
@@ -144,7 +142,6 @@ export function playRound({ stake, rakeBp, button, seats, board, steps }) {
     const x = s.get(seat);
     const machine = step.at(-1) === 'machine';
     if (machine && kind !== (x.street === maxBet ? 'check' : 'fold')) throw new Error(`${where}: the machine checks when it can and folds otherwise`);
-    const facing = maxBet;
     if (kind === 'check' || (kind === 'call' && x.street >= maxBet)) {
       if (x.street !== maxBet) throw new Error(`${where}: a check below the table's bet`);
     } else if (kind === 'call') {
@@ -155,18 +152,17 @@ export function playRound({ stake, rakeBp, button, seats, board, steps }) {
       x.folded = true;
     } else if (kind === 'raise') {
       const extra = step[2];
-      // R10: nobody reopened this seat's raising since it acted? R8: what the richest other seat still in could answer.
-      if (x.actedAt !== null && x.actedAt >= fullBet) throw new Error(`${where}: this seat's raising is closed`);
+      // R8: what the richest other seat still in could answer. R10 (the owner's choice: as the client): nothing else
+      // closes a seat's raising — an all-in of less before it or not.
       const answers = [...s.values()].filter((o) => o !== x && !o.folded).map((o) => left(o) - (maxBet - o.street));
       const most = Math.min(left(x) - (maxBet - x.street), Math.max(0, ...answers));
       if (most <= 0 || extra > most || extra < Math.min(stake, most)) throw new Error(`${where}: a raise of ${extra} outside ${Math.min(stake, most)}…${most}`);
       const to = maxBet + extra;
       x.put += to - x.street;
       x.street = to;
-      if (extra >= stake) fullBet = to;
       maxBet = to;
     } else throw new Error(`${where}: no such step`);
-    x.actedAt = kind === 'raise' ? maxBet : facing;
+    x.acted = true;
     lastMove = seat;
     if ([...s.values()].filter((o) => !o.folded).length === 1) {
       phase = 'over';
