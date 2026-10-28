@@ -65,8 +65,9 @@ auto-lose, hũ Mô hình A.
 - `BetAdmission` (Q2 = như Bầu Cua): tối thiểu **1.000** mỗi lần; trần **100.000.000 mỗi (người, cửa, ván)**; chỉ khi ván đang mở
   cược; `eid` ∈ 1..7; số ≤ 2^53 − 1. Lô 1953: nhận từng cửa theo thứ tự, cửa vượt trần/thiếu tiền ⇒ lỗi `{cmd:1,mgs}` cho cửa đó (như
   Bầu Cua — xác nhận lại `BauCuaBets` khi dựng).
-- `RoundSchedule` (hợp đồng §6): mở 0 s (904) → khoá **20 s** (907) → quyết toán + 908 ở **24 s** → ván kế **32 s**. Cấu hình, không
-  ghi cứng. Chưa có số đo live (Rồng Hổ Sunwin chưa bắt gói) — chỉnh khi thử với client thật.
+- `RoundSchedule.Default` (hợp đồng §6): mở 0 s (904) → nhận cược 2,5 → **20 s** → lộ bài 907 ở **20,5 s** → quyết toán + 908 ở
+  **24,5 s** → ván kế **32 s**. Lịch chép vào dòng ván lúc mở. Chưa có số đo live (Rồng Hổ Sunwin chưa bắt gói) — chỉnh khi thử với
+  client thật.
 
 ## 4. Lược đồ (migration `V0xx_rongho.sql` — số thật đánh lúc gộp, sau mọi migration trên `main`)
 - Bảng (khuôn V021 Bầu Cua, có `game_id`): `game.rongho_round` (máy trạng thái `open→closed→settled`, `open→voiding→voided`, trigger
@@ -83,7 +84,7 @@ auto-lose, hũ Mô hình A.
 - **Cược:** host gom lô; mỗi lô một giao dịch qua `PostWithinLockedAsync`: khoá `account_id` tăng dần, số dư đọc **trong** giao dịch có
   khoá, −stake `player_main` / +Σ `rong_ho_round_escrow(round)`, dòng `rongho_bet` + vị thế + tổng cửa, khoá chống trùng
   `rh:bet:{round}:{player}:{idx}` (idx 62 bit ngẫu nhiên do server sinh — bài học Bầu Cua). Ván phải còn `open` (UPDATE có điều kiện).
-- **Khoá** (20 s): `open → closed` có điều kiện, KHÔNG tiền. **Quyết toán** (cuối pha kết quả, ~23,5 s): `closed → settled` + MỘT giao
+- **Khoá** (20 s): `open → closed` có điều kiện, KHÔNG tiền. **Quyết toán** (cuối pha kết quả, 24,5 s): `closed → settled` + MỘT giao
   dịch nhiều bút toán: escrow → `player_main` từng người theo `RoundRules.Settle`; phần dư escrow ↔ `house_capital` theo `HouseNet`
   (âm thì nhà cái bù vào escrow); escrow về 0; tổng bút toán = 0 (ràng buộc hoãn tới COMMIT). Khoá `rh:settle:{round}`.
 - **Huỷ-hoàn:** lỡ giờ khoá / mất lease quá hạn ⇒ `open → voiding → voided`, hoàn đủ từng cược, khoá `rh:void:{round}`; client nhận 310.

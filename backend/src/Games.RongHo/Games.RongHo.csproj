@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Rồng Hổ's rules (Dragon Tiger: one card to the Dragon, one to the Tiger, the higher wins; client bundle rongho, gid
+       507), pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The random source is injected; money draws
+       use RandomNumberGenerator. Only Platform.Core: enforced by Platform.Architecture.Tests. Design:
+       docs/THIET-KE-RONG-HO.md, wire contract: docs/HOP-DONG-RONG-HO.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Rồng Hổ bước 1: luật thuần `Games.RongHo`
+
+- **Việc:** dự án luật thuần mới (chỉ tham chiếu `Platform.Core`): `Card` (dây `"as"…"kh"`, mã lá = mã client), `Shoe` (8 bộ, cặp có thứ
+  tự không hoàn lại, `DealOf(kind)` rút đều trong một lớp kết cục — một lần rút, không vòng thử lại), `Coup`/`Winner`/`CoupKind`, `Gate`
+  (eid 1..7), `Paytable` (Q1), `RoundRules.Settle`, `BetAdmission` + `GateLimits` (Q2), `RoundSchedule` (32 s), `AutoLose` (chọn trong 5
+  lớp kết cục rồi rút đều lá của lớp đó). Đăng ký: `Platform.slnx`, `Dockerfile`, `DependencyRulesTests.GameRuleProjects`.
+- **Test** (`Games.RongHo.Tests`, 98 xanh): bộ bài vét cạn **mọi** 416 × 415 lần rút (mỗi cặp lá ra đúng 64 / 56 lần); `DealOf` vét cạn
+  mọi lần rút của từng lớp; bảng trả đối chiếu oracle viết từ luật trên 52 × 52 × 7; RTP ghim bằng số nguyên: Rồng/Hổ/màu = 172.640 /
+  172.640, Hòa = 128.960 / 172.640 (62/83). Kiến trúc 46 xanh.
+- **Đột biến** (8/8 đỏ rồi khôi phục): Hòa không hoàn (9 đỏ) · Hòa trả 11× (5) · đảo màu chất (5) · A lớn nhất (13) · lá Hổ được trùng
+  lá Rồng (2) · cửa màu trả bất kể bên thắng (2) · trọng số cùng lá 8×8 (2) · trần cửa không tính phần đang giữ (2).
+- **Đổi so với thiết kế:** lịch 907 ở 20,5 s (không 20 s), quyết toán 24,5 s — nhận cược tới 20 s cho nửa giây dư sau khi client ngừng
+  đếm ở 19,5 s; docs đã sửa theo.
+
 ## 2026-10-28 — Rồng Hổ (gid 507): hợp đồng dây + thiết kế, chủ dự án duyệt (làn `game/rongho`, `C:\game-rongho`)
 
 - **Việc:** đọc client `rongho` (NetworkHandler, ViewController, RHAnim, soi cầu, ô cược, ảnh luật) + 3 lượt trinh sát (khung phụ,

@@ -213,9 +213,10 @@ thắng hiện ~3,7 s sau 907; lá biến mất 7 s sau đó (AN:354-376). 908 �
 | Mốc | Server |
 |---|---|
 | 0 s | mở ván (bài đã rút), 904 |
-| 20 s | khoá cược (0,5 s dư sau client), 907 |
-| 24 s | quyết toán xong (COMMIT) → 908 |
-| 32 s | ván kế |
+| 2,5 s → 20 s | nhận cược (client đếm 2,5 → 19,5 s; 0,5 s dư cho lệnh gửi lúc hết giờ) |
+| 20,5 s | lộ bài, 907 |
+| 24,5 s | quyết toán (COMMIT) → 908 — client đã lật xong hai lá (~3,7 s sau 907) |
+| 32 s | ván kế (`Games.RongHo.RoundSchedule.Default`) |
 
 ## 7. Bẫy (đọc trước khi dựng)
 
