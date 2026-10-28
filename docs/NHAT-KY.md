@@ -560,7 +560,14 @@ Mục mới nhất ở trên cùng.
   chữ R10 đã duyệt; luật TDA mà R10 dẫn thì mở lại) ⇒ câu hỏi Q10 cho chủ dự án (`THIET-KE-POKER.md` §8), không đổi đồng nào; (2) số
   tiền trên dây > 2^53 − 1 làm `PokerFrames` ném lỗi (đóng bàn nếu từ `Elapsed`) — không thể xảy ra (một bàn phải dồn ~4,5 triệu lần
   mua chip tối đa), cùng chốt với Liêng; giữ nguyên. Ghi chú: `DealSteered` ghi sức bài cuối vào nhật ký can thiệp (DB, chỉ admin).
-- **Còn lại**: Q10 (chủ dự án), B8 (rebase lên `main` mới, bàn giao lead, push / deploy khi chủ dự án cho).
+- **B8 (2026-10-29)**: rebase lên `main` `0c63865` (V096 gỡ lỗ bot, V140 chủ hàm definer, bot Tiến Lên cao thủ, tên Sâm / Liêng
+  trong lịch sử chơi). Xung đột giải: bảng thuật ngữ (hợp — rồi bỏ một dòng "bias…" trùng vì `main` đã sửa chữ dòng đó),
+  `ServiceOf` (2 / 4 / 5 của `main` + 6 "Poker"), `LiveMigrationTests` (V096, V140 rồi V110 — đúng mốc thời gian). Tệp riêng của làn
+  giống hệt trước rebase; build 0 cảnh báo; luật 61/61, kiến trúc 52/52, host Poker (cả PG) 44/44, khung trên PG 59/59. Bàn giao
+  lead: gộp `game/poker` (chưa push — cùng kho nên lead đọc được nhánh), làm phần F4 còn lại (`CardDealAdmin.NamedHands` gid 6 =
+  `four_of_a_kind`, `straight_flush` + test giữ khớp + nhãn `CardDeal.tsx`; tên game 6 ở admin `Games.tsx`), soát luật lúc gộp.
+- **Còn lại**: Q10 (chủ dự án chọn A / B), push + deploy (công tắc 6 ĐÓNG) khi chủ dự án cho, chủ dự án mở 6 và thử bằng client
+  thật; bot Poker là việc sau (mua chip ở `LeastDealt` = 2b).
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 
