@@ -455,8 +455,8 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   bàn 2 và 4; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn. Prod: ván #1281–#1284 bot mức 3 `machine_turns = 0`.
 - **Bước 4 XONG + kiểm sống (2026-10-29, prod `605f505`):** Cao thủ Sâm (§5.2 "Đã làm") — hơn Mốc quá 2,9 sai số chuẩn ở bàn 2
   và 5; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn. Prod: ván #1409–#1411 bot mức 3 `machine_turns = 0`.
-- **Bước 6 XONG (2026-10-29):** Cao thủ Liêng (§5.4 "Đã làm") — đọc lần tố của từng ghế; hơn Mốc quá 2,4 sai số chuẩn ở bàn 2 và 5;
-  đột biến "bỏ đọc bàn" ⇒ sàn đấu đỏ.
+- **Bước 6 XONG + kiểm sống (2026-10-29, prod `be548af`):** Cao thủ Liêng (§5.4 "Đã làm") — đọc lần tố của từng ghế; hơn Mốc quá
+  2,4 sai số chuẩn ở bàn 2 và 5; đột biến "bỏ đọc bàn" ⇒ sàn đấu đỏ. Prod: ván #1473–#1475 bot mức 3 `machine_turns = 0`.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

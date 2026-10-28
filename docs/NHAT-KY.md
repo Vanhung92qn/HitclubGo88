@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Bot game bài bước 6: Cao thủ Liêng (đọc lần tố của từng ghế) — XONG, kiểm sống (prod `be548af`)
+
+- **Việc**: bước 6 của `THIET-KE-BOT-GAME-BAI.md` (§5.4 "Đã làm"). Liêng là game cược, không phải game chọn nước đánh, nên Cao thủ
+  không mô phỏng nước đi mà **đọc bàn**: mỗi cách chia lá chưa thấy (800 lần) tính nặng theo khả năng các ghế còn trong cược như đã
+  cược với bài đó — mỗi lần tố ⇒ × sức³, theo một cú tố ⇒ × sức¹ (sức = `HandStrength`, tỉ lệ trong 22.100 tay mà tay đó thắng, xếp
+  bằng CHÍNH `Hand.Strength`). Cược theo khung của Mốc trên xác suất đã đọc.
+- **Tệp chính**: `Games.Lieng/HandStrength.cs`, `Brains.cs` (`ExpertBrain`), `SeatMemory.cs` (`Opponent.Raises`, `LiengOdds.WinChance`
+  có trọng số — bản cũ giữ đúng dãy rút, số sàn đấu Mốc/Mới tập không đổi); host `LiengBotPlayer` đếm mỗi 701 có `cb` vượt mức bàn
+  trước đó (tố, tất tay vượt mức; vào lại ván ⇒ chưa biết ai đã tố), `LiengBotGame` (Cao thủ = `ExpertBrain`).
+- **Đo** (600 ván mỗi cỡ bàn, cùng bộ bài, ghế đi đầu cố định mỗi bộ, 50 mức cược mỗi ghế): bàn 2 **+460 ± 116** xu/ván ở cược
+  1.000; bàn 5 **+467 ± 189**. Số ván thắng ngang nhau (bài quyết định ai thắng); tiền khác ở cược. **Đột biến** "bỏ đọc bàn" (mọi
+  trọng số 1) ⇒ +7 / −35 xu/ván ⇒ sàn đấu đỏ, bài "tố = bài mạnh" đỏ. Luật Liêng 75 xanh (lớp bot 9 — đếm ở bản Debug); bot game
+  bài 46 (3 lượt: thêm bài đọc lần tố và bàn Liêng mức 3); kiến trúc 47 (trừ 3 tệp CRLF có sẵn).
+- **Kiểm sống** (bot Liêng mức 3, buồng lái `admingame3`): bàn 38 cược 1K — ván **#1473** (2 ghế), **#1474–#1475** (5 ghế), **mọi
+  ghế bot `machine_turns = 0`**, `verify.sh 5 3` PASS, log gamehost 0 lỗi; deploy `be548af`: game-probe PASS 12, reconcile sạch.
+- **Chưa làm** (ghi ở §5.4): tố lừa, nhớ thói quen từng người qua nhiều ván.
+
 ## 2026-10-29 — Bot game bài bước 4: Cao thủ Sâm — XONG, kiểm sống (prod `605f505`)
 
 - **Việc**: bước 4 của `THIET-KE-BOT-GAME-BAI.md` (§5.2 "Đã làm"). Khuôn Cao thủ Tiến Lên đổi sang Sâm (`Games.SamLoc/ExpertBrain.cs`):
