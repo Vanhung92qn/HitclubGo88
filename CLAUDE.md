@@ -463,6 +463,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | Baccarat (họ game) / Baccarat Kim Tài (gid 420, cc30 dịch vụ `"3971"`) | `Baccarat` (`Games.Baccarat`) / `KimTai` | | cửa Con / Cái / Hoà / Con đôi / Cái đôi (Baccarat, `type` 1..5) | `Gate.Player` / `Banker` / `Tie` / `PlayerPair` / `BankerPair` |
 | bên thắng một ván Baccarat / bộ lá một ván (bài Con + bài Cái, thứ tự chia) | `Winner` / `Coup` | | luật rút lá thứ 3 / thắng tự nhiên (8–9 trên hai lá) | `ThirdCardRule` / `Natural` (`IsNatural`) |
 | điểm (Baccarat: tổng bỏ hàng chục) / điểm hai lá đầu | `Points` / `TwoCardPoints` | | shoe (8 bộ bài, xáo mới mỗi ván) | `Shoe` |
+| ván bị lái (lúc khoá cần gạt admin đặt bộ lá khác, MD5 không còn khớp) / cần gạt đã chạy ở một lần khoá | `steered` (`BaccaratRoundRecord.Steered`) / `BaccaratSteer` (`BaccaratLever.SetResult` · `AutoLose`) | | điều pha 3 lộ ra (hai tay bài, cửa thắng, khoá) / một ván như cầu vẽ (`rh2`, thống kê) | `BaccaratReveal` / `BaccaratRoadResult` |
 | lớp kết quả (bên thắng × có đôi Con × có đôi Cái — 12 lớp) / tìm ván theo lớp (cho can thiệp) | `OutcomeClass` / `CoupSearch` | | chỗ chèn kết quả vào khoá MD5 (`keyI`) / đơn vị cược nhỏ nhất (phỉnh 1.000) | `KeyIndex` / `StakeUnit` |
 | game trên cổng cc30 / phần của game đó trên một socket (tạo ở lệnh đầu tiên của game) | `ICc30Game` / `ICc30Seat` | | phần chung của một socket cc30 (token, ví, định tuyến `serviceId`) / sổ socket cc30 + xả / bus của cổng cc30 | `Cc30Session` / `Cc30Sockets` / `Cc30Bus` |
 
