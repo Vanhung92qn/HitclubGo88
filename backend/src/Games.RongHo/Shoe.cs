@@ -42,7 +42,19 @@ public static class Shoe
     public static Coup DealOf(CoupKind kind, IRandomSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var left = source.NextBelow(DealsOf(kind));
+        return DealAt(kind, source.NextBelow(DealsOf(kind)));
+    }
+
+    /// <summary>
+    /// The deal of <paramref name="kind"/> at <paramref name="index"/> among its <see cref="DealsOf"/>, in the walk's order
+    /// (the 52 × 52 card pairs, each as often as the shoe holds it): what <see cref="DealOf"/> and auto-lose's draw over several
+    /// kinds land on.
+    /// </summary>
+    public static Coup DealAt(CoupKind kind, int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, DealsOf(kind));
+        var left = index;
         for (var dragon = 0; dragon < Card.Kinds; dragon++)
         {
             for (var tiger = 0; tiger < Card.Kinds; tiger++)

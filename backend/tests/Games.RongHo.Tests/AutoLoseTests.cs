@@ -8,10 +8,10 @@ public sealed class AutoLoseTests
     {
         PlacedBet[] bets = [new(1, 10, (int)Gate.Dragon, 50_000), new(2, 20, (int)Gate.DragonRed, 10_000)];
 
-        // Two kinds keep the house everything: the Tiger winning on a black card or on a red one.
-        for (var draw = 0; draw < 2; draw++)
+        // Two kinds keep the house everything: the Tiger winning on a black card or on a red one — 79,872 deals between them.
+        foreach (var draw in new[] { 0, 39_935, 39_936, 79_871 })
         {
-            var coup = AutoLose.Worst(bets, new Scripted(draw, 0));
+            var coup = AutoLose.Worst(bets, new Scripted(draw));
             Assert.Equal(Winner.Tiger, coup.Winner);
             Assert.Equal(60_000, RoundRules.Settle(bets, coup).HouseNet);
         }
@@ -22,7 +22,7 @@ public sealed class AutoLoseTests
     {
         PlacedBet[] bets = [new(1, 10, (int)Gate.Tie, 1_000_000), new(2, 20, (int)Gate.Tiger, 1_000)];
 
-        var coup = AutoLose.Worst(bets, new Scripted(0, 0));
+        var coup = AutoLose.Worst(bets, new Scripted(0));
 
         Assert.Equal(Winner.Dragon, coup.Winner);
         Assert.Equal(1_001_000, RoundRules.Settle(bets, coup).HouseNet);
@@ -48,17 +48,19 @@ public sealed class AutoLoseTests
         }
     }
 
+    /// <summary>
+    /// No bets: every kind keeps the house exactly 0, and the forced deal is one draw over EVERY deal of the shoe — each kind as
+    /// wide as the shoe deals it: the tie only its 12,896 of the 172,640, as a plain deal (not one kind in five).
+    /// </summary>
     [Fact]
-    public void Ties_between_kinds_are_broken_by_the_source_and_stay_among_the_best()
+    public void Ties_between_kinds_draw_over_every_deal_of_them_each_kind_as_often_as_the_shoe_deals_it()
     {
-        // No bets: every kind keeps the house exactly 0, so any of the five may come — whichever the source names.
-        var kinds = new HashSet<CoupKind>();
-        for (var draw = 0; draw < 5; draw++)
-        {
-            kinds.Add(AutoLose.Worst([], new Scripted(draw, 0)).Kind);
-        }
-
-        Assert.Equal(5, kinds.Count);
+        Assert.Equal(CoupKind.DragonBlack, AutoLose.Worst([], new Scripted(0)).Kind);
+        Assert.Equal(CoupKind.DragonRed, AutoLose.Worst([], new Scripted(39_936)).Kind);
+        Assert.Equal(CoupKind.TigerRed, AutoLose.Worst([], new Scripted(172_640 - 12_896 - 1)).Kind);
+        Assert.Equal(CoupKind.Tie, AutoLose.Worst([], new Scripted(172_640 - 12_896)).Kind);
+        Assert.Equal(CoupKind.Tie, AutoLose.Worst([], new Scripted(172_640 - 1)).Kind);
+        Assert.Throws<InvalidOperationException>(() => AutoLose.Worst([], new Scripted(172_640)));
     }
 
     [Theory]

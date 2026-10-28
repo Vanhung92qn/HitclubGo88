@@ -26,6 +26,8 @@ internal static class BotAudience
         12 => 100,
         // Xóc Đĩa thường (9), whose tables show no count either — the curve sets how full they are (2026-10-17).
         9 => 100,
+        // Rồng Hổ (507) as Bầu Cua Lộc Thú: owner Q3 2026-10-28 ("đủ như Lộc Thú").
+        507 => 100,
         _ => 0,
     };
 

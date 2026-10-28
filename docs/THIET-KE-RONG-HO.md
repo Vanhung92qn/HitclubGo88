@@ -83,7 +83,8 @@ auto-lose, hũ Mô hình A.
 ## 5. Đường tiền (CLAUDE.md §3 — không thương lượng; khuôn `BauCuaRoundStore`)
 - **Cược:** host gom lô; mỗi lô một giao dịch qua `PostWithinLockedAsync`: khoá `account_id` tăng dần, số dư đọc **trong** giao dịch có
   khoá, −stake `player_main` / +Σ `rong_ho_round_escrow(round)`, dòng `rongho_bet` + vị thế + tổng cửa, khoá chống trùng
-  `rh:bet:{round}:{player}:{idx}` (idx 62 bit ngẫu nhiên do server sinh — bài học Bầu Cua). Ván phải còn `open` (UPDATE có điều kiện).
+  của lô `rh:bet:{round}:{batch key}` với intent ghi đủ nội dung lô (khuôn Bầu Cua); một yêu cầu gửi lại gặp (ván, người, idx)
+  đã có (`UNIQUE`), idx 62 bit ngẫu nhiên do server sinh — bài học Bầu Cua. Ván phải còn `open` (UPDATE có điều kiện).
 - **Khoá** (20 s): `open → closed` có điều kiện, KHÔNG tiền. **Quyết toán** (cuối pha kết quả, 24,5 s): `closed → settled` + MỘT giao
   dịch nhiều bút toán: escrow → `player_main` từng người theo `RoundRules.Settle`; phần dư escrow ↔ `house_capital` theo `HouseNet`
   (âm thì nhà cái bù vào escrow); escrow về 0; tổng bút toán = 0 (ràng buộc hoãn tới COMMIT). Khoá `rh:settle:{round}`.

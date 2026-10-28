@@ -33,6 +33,9 @@ public sealed record RongHoWinner(long PlayerId, string DisplayName, long Net);
 /// <summary>A player of one round and what it has staked in it, over every gate.</summary>
 public sealed record RongHoBettor(long PlayerId, string DisplayName, long Stake);
 
+/// <summary>A guest as the virtual table and the virtual top know it: its id and its name, never its money.</summary>
+public sealed record RongHoBot(long PlayerId, string DisplayName);
+
 /// <summary>A crowd name (kind 3) as read: its id, its name, and when it was made — what CrowdNames places it by.</summary>
 public readonly record struct RongHoCrowdName(long Id, string DisplayName, DateTimeOffset CreatedAt)
 {

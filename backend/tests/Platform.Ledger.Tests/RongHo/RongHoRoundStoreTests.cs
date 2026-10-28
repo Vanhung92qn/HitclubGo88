@@ -349,6 +349,32 @@ public sealed class RongHoRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(110_000, await world.BalanceAsync(p1.Main, Ct));
     }
 
+    /// <summary>
+    /// The dial cannot be read (its grant gone): the close still closes, on the shoe's deal — the lever is undone to its
+    /// savepoint, never the round left open past its time (the review of 2026-10-28).
+    /// </summary>
+    [Fact]
+    public async Task A_dial_that_cannot_be_read_closes_the_round_on_the_shoes_deal()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct, RongHoWorld.SignUpClosed);
+        await world.ArmAutoLoseAsync(100, Ct);
+        await using (var revoke = db.Admin.CreateCommand("REVOKE SELECT ON game.result_control FROM platform_app"))
+        {
+            await revoke.ExecuteNonQueryAsync(Ct);
+        }
+
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Dragon, 10_000)));
+
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        Assert.Equal(DragonOnABlackKing, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Coup);
+        Assert.Equal(110_000, await world.BalanceAsync(p1.Main, Ct));
+    }
+
     // ---- History ----
 
     [Fact]

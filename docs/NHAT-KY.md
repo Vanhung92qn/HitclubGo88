@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-28 — Rồng Hổ bước 5–6: tầng host (người lái, người kể, lệnh trên cổng Dual) + bàn ảo, bot chat, Vinh danh ảo; soát đối kháng
+
+- **Việc:** `Platform.GameHost/Games/RongHo/` — sinh bằng script thay tên từ Bầu Cua (tầng họ + Lộc Thú) rồi vá tay chỗ khác nghĩa:
+  `RongHoDriver` (mở = `Shoe.Deal` + `SlotGems.Draw`; khoá = store, auto-lose ở trong; bỏ hũ), `RoundView`, `BetWriter`, `Bets` (🔴 kẹp `eid`
+  sửa thành [0, Count+1] — bản chép Bầu Cua để `eid` 8 lọt qua bước đọc), `Metrics`, `Messages`, `Crowd`, `VirtualTable` (🔴 tổng theo
+  `eid − 1`; 6 ghế), `VirtualPlan` (cửa ảo `PickIndex + 1`), `LiveShape` (tỉ lệ cửa ảo đề xuất 38/38/6/4,5×4 ‰ — chưa có số đo live), `BotChatter`,
+  `Watcher`, `VirtualTop`, `Hosting` (DI theo khoá gid 507). Viết tay: `RongHoCommands` (`RongHoDualGame`: 1950/1951/900/1953/1954/1960/1963/
+  102 + **1969 mới**; 1950 khi công tắc đóng/không đọc được ⇒ 1950 + **369**), `RongHoNarrator` (202 lúc cược gửi kết quả socket chưa có, lúc
+  chờ gửi TRỌN — client xoá rồi đặt lại; 202 chờ chưa có ván lật ⇒ không gửi; 907 lá + `gr` 1/2/3 + 5 viên; 908 trả cả cửa được hoàn khi Hòa;
+  25 dòng chat gần nhất cho 1969, không lưu DB), `RongHoChatComposer` (kho câu Rồng Hổ, ≤ 65 ký tự, **không emoji cặp** — client cắt
+  chúng, RHChatItem:83-100), `RongHoGame`. `Program.cs` `AddRongHo`; `BotAudience` 507 = 100 (như Lộc Thú); `deploy/compose.yml` bàn ảo BẬT +
+  `Crowd__Uses__507__*` (11 ghế × 14', 90 khách × 6,4', 20 người đua; 507 là gid lớn nhất nên không dời tên game khác) + chat/top qua `.env`.
+- **Test:** `SocketGatewayTests.RongHo` (7, host thật + PG thật: một ván trọn JSON + MessagePack, bảng lúc chờ, công tắc đóng ⇒ 369, chat + 1969,
+  yêu cầu phụ, bàn ảo 0 dòng DB), `RongHoHostTests` (3), `CrowdComposeTests`/`BotAudienceTests` cập nhật; DI/Dual/Zone 67 xanh. Đột biến chỗ dời
+  chỉ số (3/3 đỏ): tổng bàn ảo theo `eid`, cửa ảo từ 0, tổng người kể từ eid 0.
+- **Soát đối kháng đường tiền (1 vòng, agent độc lập):** không lỗi tiền. Xử lý 5 phát hiện: (1) `LedgerCompactor.DaysToRollUpAsync` thiếu
+  `rongho_round` — DB mới chỉ có ván Rồng Hổ sẽ không roll-up / LDG07 ⇒ thêm; quét lại toàn `src`: không còn chỗ cùng hình dạng. (2) auto-lose
+  bốc ĐỀU theo lớp khi các lớp hoà ⇒ không ai cược thì Hòa 20 % thay vì 7,47 %, lộ trên soi cầu ⇒ một lần rút đều trên HỢP mọi ván của các lớp
+  tốt nhất (`Shoe.DealAt`). (3) đọc núm auto-lose lỗi làm hỏng giao dịch khoá ⇒ ván kẹt ⇒ `SAVEPOINT` quanh lệnh của auto-lose, lỗi thì quay về
+  và khoá bằng bài của bộ bài (test thu hồi quyền `game.result_control`; đột biến bỏ quay-về ⇒ đỏ). (4) lá của ván MỞ có trong bản ghi bộ nhớ —
+  đã đối chiếu: người kể chỉ kể 907 từ ván Khoá/Quyết toán sau `reveals_at`, bảng chỉ lấy kết quả qua `ReadLastResultsAsync` (lọc `reveals_at`)
+  ⇒ không đổi mã. (5) docs ghi khoá cược sai ⇒ sửa (`rh:bet:{ván}:{lô}`). 🔴 (3) cũng là hành vi của Bầu Cua/Xóc Đĩa (kế thừa) — báo, không sửa ở
+  làn này.
+- **Chưa làm:** mô phỏng độ đổi ghế bàn ảo 507 (số hiện tại theo tỉ lệ Lộc Thú); chép test người lái / bộ ghi cược (mã chép nguyên khuôn, phủ
+  bằng test đầu–cuối).
+
 ## 2026-10-28 — Rồng Hổ bước 4: bộ lưu ván + quyết toán, lịch sử, đối soát, nén, lịch sử sảnh
 
 - **Việc:** `Platform.Infrastructure/Games/RongHo/` — `RongHoRoundStore` (khuôn `BauCuaRoundStore`: lease + rào epoch, mở ván kèm hai lá + 5

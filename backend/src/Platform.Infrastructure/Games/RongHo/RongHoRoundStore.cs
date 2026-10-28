@@ -38,6 +38,9 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     /// <summary>The cryptographic source for admin "auto thua": the strike roll, the tie-break and the forced deal.</summary>
     private static readonly CryptoRandomSource AutoLoseRandom = new();
 
+    /// <summary>The close's savepoint before auto-lose's statements: refused, they are undone and the close goes on.</summary>
+    private const string AutoLoseSavepoint = "auto_lose";
+
     // ---------------------------------------------------------------------------------------------------------------------
     // The lease (as BauCuaRoundStore's, for its game and its own rounds)
     // ---------------------------------------------------------------------------------------------------------------------
@@ -279,25 +282,36 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             }
         }
 
-        // A fresh statement: every batch the lock waited for has committed, and none can follow it. Any trouble reading the
-        // dial leaves the shoe's deal (rule 16).
+        // A fresh statement: every batch the lock waited for has committed, and none can follow it. Auto-lose is a lever on
+        // top of the shoe's deal, never in the way of the close: a statement of it the database refuses (the dial unreadable,
+        // a grant gone) rolls back to the savepoint and the round closes on the shoe's deal — a refused statement would
+        // otherwise abort the whole transaction, and the round would stay open past its time (the review of 2026-10-28).
         Coup? forced = null;
-        var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
-        if (bets.Count > 0)
+        await transaction.SaveAsync(AutoLoseSavepoint, cancellationToken).ConfigureAwait(false);
+        try
         {
-            int percent;
-            await using (var control = new NpgsqlCommand(
-                "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
+            var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
+            if (bets.Count > 0)
             {
-                control.Parameters.Add(Smallint(GameId));
-                // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
-                percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
-            }
+                int percent;
+                await using (var control = new NpgsqlCommand(
+                    "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
+                {
+                    control.Parameters.Add(Smallint(GameId));
+                    // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+                    percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+                }
 
-            if (AutoLose.Strikes(percent, AutoLoseRandom.NextBelow(100)))
-            {
-                forced = AutoLose.Worst(bets, AutoLoseRandom);
+                if (AutoLose.Strikes(percent, AutoLoseRandom.NextBelow(100)))
+                {
+                    forced = AutoLose.Worst(bets, AutoLoseRandom);
+                }
             }
+        }
+        catch (PostgresException)
+        {
+            await transaction.RollbackAsync(AutoLoseSavepoint, cancellationToken).ConfigureAwait(false);
+            forced = null;
         }
 
         await using (var close = new NpgsqlCommand(

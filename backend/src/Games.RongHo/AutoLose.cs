@@ -3,9 +3,11 @@ namespace Games.RongHo;
 /// <summary>
 /// Admin "auto thua" for Rồng Hổ, a game banked by the house: the coup that makes the house keep the most. What a bet gets
 /// back depends only on the coup's <see cref="CoupKind"/> (who won, and the colour of the winner's card), so the five kinds
-/// are enough: the kind maximizing <see cref="RoundOutcome.HouseNet"/> over the round's bets is chosen — ties between kinds
-/// broken by a cryptographic source — and a deal of that kind is drawn from the shoe (<see cref="Shoe.DealOf"/>), every
-/// deal of the kind equally likely, so the forced cards look like any other deal. Pure (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2).
+/// are enough: the kinds maximizing <see cref="RoundOutcome.HouseNet"/> over the round's bets are found, and ONE deal is drawn
+/// uniformly among every deal of those kinds — each kind as often as the shoe deals it, not each kind alike: with every
+/// kind tied (nobody bet, or the bets cancel out) the forced deal is a plain deal of the shoe, a tie 7.47 % of the time and
+/// not 20 % (the review of 2026-10-28). So the forced cards look like any other deal. Pure
+/// (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2).
 /// </summary>
 public static class AutoLose
 {
@@ -35,7 +37,19 @@ public static class AutoLose
             }
         }
 
-        return Shoe.DealOf(kinds[source.NextBelow(kinds.Count)], source);
+        // One draw over the union of the best kinds' deals: kind by kind in enum order, each its DealsOf wide.
+        var left = source.NextBelow(kinds.Sum(Shoe.DealsOf));
+        foreach (var kind in kinds)
+        {
+            if (left < Shoe.DealsOf(kind))
+            {
+                return Shoe.DealAt(kind, left);
+            }
+
+            left -= Shoe.DealsOf(kind);
+        }
+
+        throw new InvalidOperationException("The draw over the best kinds' deals fell outside them.");
     }
 
     /// <summary>
