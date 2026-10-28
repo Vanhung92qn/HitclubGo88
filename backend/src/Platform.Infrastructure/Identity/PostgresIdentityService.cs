@@ -104,7 +104,7 @@ public sealed partial class PostgresIdentityService(
                 request.Client.Ip);
             try
             {
-                if (!await CreatePlayerAsync(player, cancellationToken).ConfigureAwait(false))
+                if (!await CreatePlayerAsync(player, options.SignupGrant, cancellationToken).ConfigureAwait(false))
                 {
                     return Fail<SignedIn>(IdentityFailure.Busy, IdentityMessages.Busy);
                 }
@@ -152,7 +152,17 @@ public sealed partial class PostgresIdentityService(
     }
 
     public Task<IdentityResult<long>> ProvisionBotAsync(string username, string displayName, CancellationToken cancellationToken) =>
-        ProvisionMachineAsync(BotKind, username, displayName, cancellationToken);
+        ProvisionMachineAsync(BotKind, username, displayName, options.SignupGrant, cancellationToken);
+
+    /// <summary>
+    /// A bot as <see cref="ProvisionBotAsync(string, string, CancellationToken)"/> makes one, funded with
+    /// <paramref name="grant"/> instead of the sign-up grant — the card-game bots' reserve, whose wallets must not all hold
+    /// the same sum (docs/THIET-KE-BOT-GAME-BAI.md §4.4). The same one ledger transaction, key and postings; the grant is
+    /// part of the key's intent. Not on <see cref="IIdentityService"/>: only the worker's create-bots runs it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The grant is not between 1 and <see cref="IdentityOptions.MaxSignupGrant"/>: nothing is written.</exception>
+    public Task<IdentityResult<long>> ProvisionBotAsync(string username, string displayName, long grant, CancellationToken cancellationToken) =>
+        ProvisionMachineAsync(BotKind, username, displayName, grant, cancellationToken);
 
     /// <summary>
     /// Creates a crowd POOL (P7c): a player of kind 3 that bets real money for the crowd of one side of a game — its ledger
@@ -160,7 +170,7 @@ public sealed partial class PostgresIdentityService(
     /// Not on <see cref="IIdentityService"/>, which no host serves it through: only the worker's create-crowd-pools runs it.
     /// </summary>
     public Task<IdentityResult<long>> ProvisionCrowdPoolAsync(string username, string displayName, CancellationToken cancellationToken) =>
-        ProvisionMachineAsync(CrowdKind, username, displayName, cancellationToken);
+        ProvisionMachineAsync(CrowdKind, username, displayName, options.SignupGrant, cancellationToken);
 
     /// <summary>
     /// Creates a crowd IDENTITY (P7c): a player of kind 3 whose name the display lends to the shares a pool chunk is shown as.
@@ -234,8 +244,12 @@ public sealed partial class PostgresIdentityService(
         }
     }
 
-    private async Task<IdentityResult<long>> ProvisionMachineAsync(short kind, string username, string displayName, CancellationToken cancellationToken)
+    private async Task<IdentityResult<long>> ProvisionMachineAsync(short kind, string username, string displayName, long grant, CancellationToken cancellationToken)
     {
+        // Before anything is drawn or written: coin_issuance must stay a JavaScript-safe integer (IdentityOptions).
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(grant);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(grant, IdentityOptions.MaxSignupGrant);
+
         var name = IdentityRules.NormalizeName(username ?? "");
         var display = IdentityRules.NormalizeName(displayName ?? "");
         if (!IdentityRules.IsValidUsername(name))
@@ -273,7 +287,7 @@ public sealed partial class PostgresIdentityService(
                 Ip: null);
             try
             {
-                if (!await CreatePlayerAsync(bot, cancellationToken).ConfigureAwait(false))
+                if (!await CreatePlayerAsync(bot, grant, cancellationToken).ConfigureAwait(false))
                 {
                     return Fail<long>(IdentityFailure.Busy, IdentityMessages.Busy);
                 }
@@ -730,13 +744,12 @@ public sealed partial class PostgresIdentityService(
     }
 
     /// <summary>
-    /// The player, its two ledger accounts and the sign-up grant, in ONE ledger transaction (key <c>signup:&lt;id&gt;</c>).
-    /// Returns false when the ledger could not answer after retries — the sign-up may or may not have happened; the
-    /// player is told to try again, and a second try of the same name then reports it taken.
+    /// The player, its two ledger accounts and its grant, in ONE ledger transaction (key <c>signup:&lt;id&gt;</c>, the grant
+    /// part of its intent). Returns false when the ledger could not answer after retries — the sign-up may or may not have
+    /// happened; the player is told to try again, and a second try of the same name then reports it taken.
     /// </summary>
-    private async Task<bool> CreatePlayerAsync(NewPlayer player, CancellationToken cancellationToken)
+    private async Task<bool> CreatePlayerAsync(NewPlayer player, long grant, CancellationToken cancellationToken)
     {
-        var grant = options.SignupGrant;
         var key = SignupKey(player.Id);
         var reference = new LedgerReference(LedgerReferenceKind.Player, player.Id);
         var intent = SignupIntent(player, grant);

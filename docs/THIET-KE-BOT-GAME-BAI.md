@@ -118,8 +118,9 @@ trong sổ (bot đấu bot, phế về nhà), tốn ghi DB như ván thật.
   đã **tránh trùng**: provision qua đường đăng ký nên trùng tên bị từ chối, và `LifelikeNames` đổi tên như người thật khi đụng
   (`VAN-HANH.md` "Tạo bot Tài Xỉu"). Lệnh chỉ tạo phần thiếu nên chạy lại an toàn, không đụng bot đang có. ⇒ Không cần mã mới cho
   việc đặt tên.
-- **Vốn:** lệnh hiện cho mọi bot cùng một số; một bàn có 3 bot cùng 200.000.000 là lộ. **Thêm tham số rải vốn** (log-normal
-  20 tr–500 tr, theo id — chốt). Vẫn là một bút toán phát xu mỗi bot, qua đúng đường cũ.
+- **Vốn:** lệnh từng cho mọi bot cùng một số; một bàn có 3 bot cùng 200.000.000 là lộ. **Đã thêm dạng ba số (2026-10-28):**
+  `create-bots 300 20000000 500000000` — vốn mỗi bot rút riêng, đều theo log, tròn nghìn, RNG mật mã (`BotGrants.Spread`). Vẫn
+  một giao dịch phát xu mỗi bot, qua đúng đường đăng ký (`ProvisionBotAsync(…, grant, …)`).
 - **Bù ví:** chưa làm ở bước đầu. Bot hết tiền thì không ngồi; cần thì nạp hay thu bằng đường điều chỉnh sẵn có.
 - **Báo cáo:** lãi/lỗ bot theo game theo ngày, đọc từ `game.card_round_seat` của kind 2 (có `net`, `player_id`; ngày nghiệp vụ qua
   `Platform.Core/Time/BusinessCalendar.cs`). Doanh thu thật vẫn chỉ tính phế của kind 1 không phải tài khoản thử

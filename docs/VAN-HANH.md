@@ -2196,13 +2196,18 @@ thiếu) nên chạy lại an toàn:
 
 ```bash
 docker exec platform-worker-1 dotnet Platform.Worker.dll create-bots <total> <starting-balance>
+docker exec platform-worker-1 dotnet Platform.Worker.dll create-bots <total> <least> <most>
 ```
 
 - `<total>`: số bot muốn có (1..10000). `<starting-balance>`: vốn mỗi bot (1..1.000.000.000, mint từ `coin_issuance`).
+- **Dạng ba số (kho bot game bài, 2026-10-28):** vốn MỖI bot rút riêng trong `[<least>; <most>]`, đều theo log, tròn nghìn, bằng RNG
+  mật mã (`BotGrants.Spread`) — để không bàn nào hiện ba bot cùng một số tròn (`docs/THIET-KE-BOT-GAME-BAI.md` §4.4). Kho đã chốt:
+  `create-bots 300 20000000 500000000`. Vẫn một giao dịch sổ cái mỗi bot (khoá `signup:<id>`, mức cấp nằm trong intent).
 - Tên bot sinh tự động **giống người thật** (`BotNames`, hiệu chỉnh theo thống kê 722 người chơi thật của hệ cũ — chỉ số tổng hợp,
   không chép tên nào): độ dài 6–15, ~57% không có số đuôi, số đuôi theo thói quen thật (năm sinh, số đẹp, lặp, dãy…), trộn tên
   riêng / họ tên / biệt danh / từ lóng / chất cờ bạc. Trùng tên thì đổi như người thật đổi (thêm số, nhân chữ, thêm `vn`…).
-- In **một dòng JSON**: `{"target":…,"existingBefore":…,"created":…,"failed":…,"totalNow":…}`. Mã thoát 0 = đạt đích, 1 = có bot tạo hụt, 2 = sai tham số.
+- In **một dòng JSON**: `{"target":…,"existingBefore":…,"created":…,"failed":…,"totalNow":…,"least":…,"most":…,"minted":…}`
+  (`minted` = tổng vốn của các bot vừa tạo). Mã thoát 0 = đạt đích, 1 = có bot tạo hụt, 2 = sai tham số.
 
 ### Đổi tên bot (một lần, trước khai trương — chủ dự án duyệt 2026-10-13)
 
