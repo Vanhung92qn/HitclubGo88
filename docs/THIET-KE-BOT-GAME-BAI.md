@@ -1,6 +1,6 @@
 # Thiết kế: Bot game bài — bot ví chơi như cao thủ + bảng điều khiển bot trong admin
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Đang làm bước 1 (§9).
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). **Bước 1 xong + kiểm sống (2026-10-28)**; tiếp bước 2 (§9).
 
 ## Mục lục
 
@@ -135,6 +135,46 @@ trong sổ (bot đấu bot, phế về nhà), tốn ghi DB như ván thật.
 - **Thời gian nghĩ khác độ sâu suy nghĩ.** Độ sâu là ngân sách tính toán, tức sức chơi (§5). Việc tính chạy song song trong lúc
   chờ, không cộng thêm thời gian.
 
+### 4.6 Danh sách bàn thấy bot (hiện diện ảo) — 2026-10-28
+
+**Yêu cầu** (chủ dự án, kèm ảnh danh sách bàn Tiến Lên toàn số 0): "ở ngoài chọn bàn luôn hiện 0, vậy nếu user thấy bàn không có
+người thì họ vào làm gì … không có người thì bot không chơi nhưng chọn bàn phải thấy bot".
+
+**Cách làm:** danh sách bàn (cmd 300) cộng vào `uC` của mỗi bể một **con số** (`CardBotPresence`). Không mở bàn, không cho bot
+ngồi, không ghi DB ⇒ sảnh không ai chơi thì server không tốn gì. Ván chỉ có khi người thật ngồi; bot đến ngồi cùng người đó như §4.2.
+
+**Chỉ hiện khi đủ cả bốn điều kiện** (thiếu một ⇒ 0, không hứa điều không ai giữ):
+- game có bot chơi được (hiện chỉ Tiến Lên);
+- cài đặt game đang bật (`enabled`) và `list_peak > 0`;
+- mức cược nằm trong dải `stake_min..stake_max` của admin;
+- cài đặt đọc được — đọc lỗi thì 0 (hỏng thì đóng, như director).
+
+**Hình dạng con số** — hàm thuần của (giờ, bể), nên mọi host hiện cùng một số và số trôi từng người một, không nhảy:
+
+| Yếu tố | Giá trị |
+|---|---|
+| Đỉnh | `list_peak` (cột mới V095, mặc định 40, 0–500; ô "Hiện ở danh sách bàn" trong trang admin) lúc tối cao điểm, ở mức cược đông nhất |
+| Theo mức cược | hình chuông theo thứ tự mức cược, đông nhất ở ~18% dải (Tiến Lên: 1K–2K), thưa dần về hai phía |
+| Theo cỡ bàn | bàn nhỏ hơn bàn lớn nhất của game: 45% |
+| Theo giờ | `BotAudience.OfDay`: 28% lúc 4–5 h sáng → 100% lúc 21–22 h, nội suy trong giờ |
+| Nhấp nháy | ±15%, riêng từng bể, hai sóng sin chu kỳ 9 và 27 phút |
+
+Ví dụ Tiến Lên, `list_peak` 40, bàn 4, 21 h 30: 100 → ~24 · 1K–2K → ~39 · 10K → ~25 · 100K → ~4 · từ 1M → 0. Bot cũng không đủ
+tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức cược).
+
+**Theo từng kiểu danh sách của client:**
+- `PoolsWithPlayers` (Tiến Lên, Sâm): bể có tổng (thật + hiện) > 0 thì có dòng;
+- `EveryStake` (Mậu Binh, Phỏm): cộng vào dòng của mọi mức;
+- `EveryTable` (Liêng): chỉ cộng vào dòng của bể **chưa có bàn**, tối đa số ghế − 1 (chừa một chỗ cho người bấm); bàn đang mở hiện
+  đúng số ghế thật.
+
+**Đánh đổi:** người bấm vào bể "39 người" được ghép vào một bàn mới, ngồi một mình 2–8 s (`join_min_ms..join_max_ms`) rồi bot vào.
+Đây là ảo giác hiển thị có chủ đích của sandbox xu ảo (`TINH-NANG-CHO-PHEP.md`).
+
+**Mã:** `CardBots/CardBotPresence.cs` · `Realtime/LobbyTables.cs` (`Shown`) · `Realtime/TableTileCommand.cs` (`TablePoolsCommand`) ·
+`V095_card_bot_list_peak.sql`. **Test:** `CardBotPresenceTests` (điều kiện, hình dạng, trôi ≤ 1 mỗi giây trong 3.600 giây, director
+đọc lỗi ⇒ 0) · `RoomTileTests` (3 bài cmd 300 qua socket thật, cả MessagePack và JSON).
+
 ## 5. Não "cao thủ" từng game
 
 ### 5.0 Cách chung
@@ -213,6 +253,7 @@ Theo từng game:
 | Thời gian nghĩ (giây), riêng Mậu Binh xếp bài | theo §4.5 |
 | Sức chơi | Cao thủ (thêm 2 mức thấp để so sánh: Mốc, Mới tập) |
 | Bàn toàn bot (mồi) | 0 |
+| **Hiện ở danh sách bàn** (số người ảo lúc cao điểm, §4.6) | 40 |
 | Liêng: mua chip (số mức cược) | 20–60 |
 | **Trần lỗ ngày** (xu) | 500.000 (§12) |
 | **Chế độ gỡ lỗ** | Nhẹ: chỉ bài đẹp hơn (bias), gỡ từ từ (§12) |
@@ -274,6 +315,10 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 | 7 | Phỏm | như bước 3 |
 | 8 | Admin đầy đủ: bot đang ngồi, lãi/lỗ, bàn mồi, "BOT trước" + §11 (nhãn VIP) | gọi endpoint thật; đổi cài đặt có hiệu lực ≤ 2 s |
 
+- **Bước 1 XONG + kiểm sống (2026-10-28):** cài đặt V094 (`57687a9`) · kho bot rải vốn (`3f7917c`) · não Mốc/Mới tập + sàn đấu nhỏ
+  (`c358154`) · bot ngồi bàn qua mối nối 3 (`561a3ac`) · trang admin "Bot game bài" (`679f2c3`). Production `679f2c3`: 300 bot,
+  ván #833–#834 với 3 bot, `machine_turns = 0`, `verify.sh` PASS; bot Tiến Lên đang BẬT. Chi tiết: `docs/NHAT-KY.md`.
+- **Danh sách bàn thấy bot (§4.6, 2026-10-28):** V095 `list_peak` + `CardBotPresence`; chỉ hiển thị, không ván, không DB.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

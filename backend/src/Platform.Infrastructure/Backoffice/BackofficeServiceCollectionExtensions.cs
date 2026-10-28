@@ -26,6 +26,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<XocDiaResultAdmin>();
         services.AddSingleton<JackpotPopAdmin>();
         services.AddSingleton<CardDealAdmin>();
+        services.AddSingleton<CardBotAdmin>();
         return services;
     }
 }

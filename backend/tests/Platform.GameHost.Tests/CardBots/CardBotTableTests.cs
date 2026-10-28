@@ -1,0 +1,234 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using Games.TienLen;
+using Platform.Core.Identity;
+using Platform.GameHost.CardBots;
+using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Games.TienLen;
+using Platform.GameHost.Realtime;
+using Platform.GameHost.Tables;
+using Platform.GameHost.Tests.Tables;
+using Platform.Infrastructure.Tables;
+using Platform.Protocol;
+using Platform.Protocol.Tables;
+using Platform.Protocol.TienLen;
+
+namespace Platform.GameHost.Tests.CardBots;
+
+/// <summary>
+/// The card-game bots at a REAL table (docs/THIET-KE-BOT-GAME-BAI.md §4.2, §8): Tiến Lên's game, its table actor and the
+/// rooms the sockets join through, over the fake store and a clock the test moves. A person sits down; the director seats
+/// bots beside them, one at a time, after a pause; each says "ready"; the person — the owner — starts; every bot plays its
+/// turns with moves the table takes; the round ends and settles with no coin made or lost; and the bots, their one round
+/// played, leave.
+/// </summary>
+public sealed class CardBotTableTests
+{
+    private const long Person = 1001;
+    private static readonly long[] Bots = [2001, 2002, 2003];
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Bots_sit_by_a_person_play_a_round_the_table_takes_keep_the_books_whole_and_leave_once_played()
+    {
+        await using var world = await World.StartAsync();
+        var person = await world.JoinAsync(Person);
+        var tableId = person.Binding.TableId;
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var coins = world.Store.Total;
+        var director = world.Director(botsPerTable: 3);
+
+        // One at a time, after a person's pause, three bots sit down and say "ready".
+        await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
+
+        // The person — the owner, played by a scripted client — starts, and the round is played out.
+        var client = new TienLenBotPlayer(Person, new NoviceBrain(), new CryptoShuffleSource());
+        await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(TienLenWire.Finish), "the round's result");
+
+        Assert.Contains(TienLenWire.Deal, Commands(person.Watch));
+        var botPlays = MovesIn(person.Watch).Where(move => Bots.Contains(move.Player) && move.Played).Select(move => move.Player).Distinct().ToList();
+        Assert.NotEmpty(botPlays);
+        Assert.Empty(world.Log.Errors);
+        Assert.Equal(coins, world.Store.Total);
+
+        // Their one round played, the bots leave the table to the person.
+        await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");
+        Assert.All(world.Store.Rounds, round => Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(round)));
+        Assert.Empty(world.Log.Errors);
+    }
+
+    private static IEnumerable<long> Commands(RecordingWatch watch) =>
+        watch.Frames.OfType<JsonArray>().Select(frame => frame[1] is JsonObject payload ? (long?)payload["cmd"]?.GetValue<long>() : null).OfType<long>();
+
+    private static IEnumerable<long> ReadyFrom(RecordingWatch watch) =>
+        watch.Frames.OfType<JsonArray>()
+            .Select(frame => frame[1] as JsonObject)
+            .Where(payload => payload?["cmd"]?.GetValue<long>() == TableWire.Ready)
+            .Select(payload => long.Parse(payload!["uid"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture));
+
+    private static IEnumerable<(long Player, bool Played)> MovesIn(RecordingWatch watch) =>
+        watch.Frames.OfType<JsonArray>()
+            .Select(frame => frame[1] as JsonObject)
+            .Where(payload => payload?["cmd"]?.GetValue<long>() == TienLenWire.Move && payload["fP"] is JsonObject)
+            .Select(payload => (long.Parse(payload!["fP"]!["uid"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture), payload["fP"]!["pS"]!.GetValue<long>() == 1));
+
+    /// <summary>One host's Tiến Lên tables over the fake store, the rooms, and a clock the test moves; and a director of bots over them.</summary>
+    private sealed class World : IAsyncDisposable
+    {
+        private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(250);
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Meters _meters = new();
+        private readonly List<CardBotDirector> _directors = [];
+        private long _lastLogin = 100;
+
+        private World()
+        {
+            Store = new FakeTableStore(Time);
+            Clock = new TableClock(Time);
+            Ids = new RoundIdPool(Store, RetryJitter.None, Time, Log);
+            var writes = new RecordingWrites(Store, row => Directory!.HeldAs(row));
+            var metrics = new TableMetrics(_meters);
+            var services = new TableServices(Store, Ids, Clock, new CryptoRandomSource(), writes, RetryJitter.None, Time, TablePolicy.Default, metrics, Log)
+            {
+                ChatLine = TaiXiuChatCommand.Line,
+            };
+            Directory = new TableDirectory(TableWorld.Host, [new TienLenGame()], services);
+            Rooms = new TableRooms(Directory, Store, writes, _ => false, Time, TablePolicy.Default, metrics, Log);
+            _ = Clock.RunAsync(_stop.Token);
+            _ = Ids.RunAsync(_stop.Token);
+        }
+
+        public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero));
+
+        public FakeTableStore Store { get; }
+
+        public TableClock Clock { get; }
+
+        public RoundIdPool Ids { get; }
+
+        public TableDirectory Directory { get; }
+
+        public TableRooms Rooms { get; }
+
+        public RecordingLogger Log { get; } = new();
+
+        public static async Task<World> StartAsync()
+        {
+            var world = new World();
+            await StagedClock.InRealTimeAsync(() => world.Ids.Left >= RoundIdPool.Block, () => "The pool of round ids was never filled.");
+            return world;
+        }
+
+        public System.Collections.Immutable.ImmutableArray<long> Seated(long tableId) => Directory.Find(tableId)?.Glance.Seated ?? [];
+
+        public async Task<(RoomBinding Binding, RecordingWatch Watch)> JoinAsync(long playerId)
+        {
+            Store.Fund(playerId, 10_000_000);
+            var watch = new RecordingWatch(Time);
+            var session = new Session(playerId, ++_lastLogin, "user" + playerId, "player" + playerId);
+            var join = await Rooms.JoinAsync(new RoomJoinRequest(session, new PoolNumber(TienLenWire.GameId, 0, 4, CreateNew: false).Encode(), watch), Ct);
+            return (Assert.IsType<RoomJoin.Joined>(join).Binding, watch);
+        }
+
+        public CardBotDirector Director(short botsPerTable)
+        {
+            var settings = new CardBotSettingsRow(
+                TienLenWire.GameId, Enabled: true, botsPerTable, JoinMinMs: 500, JoinMaxMs: 500, StakeMin: null, StakeMax: null, RoundsMin: 1, RoundsMax: 1,
+                ThinkMinMs: 200, ThinkMaxMs: 400, ArrangeMinMs: 15_000, ArrangeMaxMs: 45_000, Skill: 2, DecoyTables: 0, BuyInMinStakes: 20, BuyInMaxStakes: 60,
+                LossCap: 500_000, RecoveryMode: 1, RecoveryExit: 0, RecoverWithPeopleOnly: true, ListPeak: 40);
+            IReadOnlyList<CardBotRow> reserve = [.. Bots.Select(bot => new CardBotRow(bot, 5_000 + bot, "bot" + bot, "Bot " + bot, 10_000_000))];
+            var director = new CardBotDirector(
+                new FixedSettings([settings]), new FixedReserve(reserve), Directory.Look, Rooms, [new TienLenGame()], [new TienLenBotGame()], Time, Log);
+            _directors.Add(director);
+            return director;
+        }
+
+        /// <summary>
+        /// Until <paramref name="done"/>: the director looks every second of the clock, the scripted client (when there is one)
+        /// answers what its watch was told, and the clock moves a step at a time — each step once the loops it woke have run.
+        /// </summary>
+        public async Task RunAsync(CardBotDirector director, ((RoomBinding Binding, RecordingWatch Watch) Seat, TienLenBotPlayer Player)? person, Func<bool> done, string what)
+        {
+            var patience = Stopwatch.StartNew();
+            var until = Time.GetUtcNow() + TimeSpan.FromMinutes(10);
+            var nextLook = Time.GetUtcNow();
+            var read = 0;
+            while (!done())
+            {
+                if (Time.GetUtcNow() > until || patience.Elapsed > TimeSpan.FromSeconds(60))
+                {
+                    throw new Xunit.Sdk.XunitException($"Never: {what}. Errors: {string.Join(" | ", Log.Errors)}");
+                }
+
+                if (Time.GetUtcNow() >= nextLook)
+                {
+                    await director.TickAsync(Ct);
+                    nextLook = Time.GetUtcNow() + CardBotDirector.Tick;
+                }
+
+                if (person is { } scripted)
+                {
+                    var frames = scripted.Seat.Watch.Frames;
+                    for (; read < frames.Count; read++)
+                    {
+                        scripted.Player.Read((JsonArray)frames[read]);
+                    }
+
+                    if (scripted.Player.Want(Time.GetUtcNow()) is { } intent)
+                    {
+                        Rooms.Command(scripted.Seat.Binding, intent.Command, (JsonObject)WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(intent.Body))!);
+                        scripted.Player.Sent(intent, Time.GetUtcNow());
+                    }
+                }
+
+                Time.Advance(Step);
+                Clock.FireDue();
+                await Task.Delay(TimeSpan.FromMilliseconds(5), CancellationToken.None);
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            Directory.Dispose();
+            await _stop.CancelAsync();
+            _stop.Dispose();
+            _meters.Dispose();
+        }
+    }
+
+    private sealed class FixedSettings(IReadOnlyList<CardBotSettingsRow> rows) : ICardBotSettings
+    {
+        public Task<IReadOnlyList<CardBotSettingsRow>> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(rows);
+    }
+
+    private sealed class FixedReserve(IReadOnlyList<CardBotRow> rows) : ICardBotReserve
+    {
+        public Task<IReadOnlyList<CardBotRow>> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(rows);
+    }
+
+    /// <summary>The meters of one world of these tests.</summary>
+    private sealed class Meters : System.Diagnostics.Metrics.IMeterFactory
+    {
+        private readonly List<System.Diagnostics.Metrics.Meter> _meters = [];
+
+        public System.Diagnostics.Metrics.Meter Create(System.Diagnostics.Metrics.MeterOptions options)
+        {
+            var meter = new System.Diagnostics.Metrics.Meter(options);
+            _meters.Add(meter);
+            return meter;
+        }
+
+        public void Dispose()
+        {
+            foreach (var meter in _meters)
+            {
+                meter.Dispose();
+            }
+        }
+    }
+}

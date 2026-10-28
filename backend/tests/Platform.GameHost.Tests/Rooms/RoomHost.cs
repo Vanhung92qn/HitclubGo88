@@ -76,6 +76,9 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
     /// <summary>The slots and the games' switches as the lobby reads them (with <c>tiles</c>).</summary>
     public ScriptedServing Serving { get; } = new();
 
+    /// <summary>The players the table list shows besides those seated (with <c>tiles</c>): none until the test sets some.</summary>
+    public ScriptedPresence Presence { get; } = new();
+
     /// <summary>The games' switches as the house games read them: none has a row until the test sets one.</summary>
     public ScriptedSwitches Switches { get; } = new();
 
@@ -326,7 +329,8 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
                     provider.GetRequiredService<DatabaseWork>(),
                     provider.GetRequiredService<RealtimeMetrics>(),
                     Clock,
-                    Logs));
+                    Logs,
+                    Presence));
             }
         });
     }
