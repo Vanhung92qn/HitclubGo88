@@ -144,7 +144,11 @@ auto-lose, hũ Mô hình A.
   (**chủ dự án chốt 2026-10-29, Q5**): vàng ↔ Rồng, tím ↔ Hổ, xanh ↔ Hòa (màu tranh của ba ô cược); ván nổ hiện 5 viên cùng màu cửa thắng, ván
   thường không bao giờ 5 viên cùng màu.
 
-- **2b — plan hũ Mô hình A (2026-10-29, chờ chủ dự án duyệt).** Chép đúng lõi chung `JackpotStore` / `JackpotShares` / `JackpotSwitch`
+- **2b — hũ Mô hình A: đã làm trên làn 2026-10-29, chưa deploy (chủ dự án DUYỆT plan, Q7–Q8). Chỗ khác plan:**
+  - Ván có lệnh set kết quả cũng huỷ lệnh nổ, với lý do riêng: thêm overload `JackpotStore.CloseRoundWithinAsync(…, forced, …)` +
+    `Reasons.ForcedAtClose`. Chữ ký cũ cho Bầu Cua / Xóc Đĩa giữ nguyên.
+  - `Shoe.DealOfAny` gom phép rút đều trên nhiều lớp (auto-lose dùng chung).
+  - Plan ban đầu: Chép đúng lõi chung `JackpotStore` / `JackpotShares` / `JackpotSwitch`
   (Bầu Cua 16 / 12, Tứ Linh 14). Hũ là con số trong `game.jackpot_pool`: không sổ cái, không đồng nào đi. Chỉ nổ khi admin đặt lệnh, và
   chỉ ở ván **không có cược ví** và **không bị ép kết quả**. Chia cho tên khách ảo đã hiện cược đúng cửa nổ.
   1. **V103** (số xin lead): thêm dòng quỹ 507 (mầm / góp / trần theo chủ dự án chốt) và hàm `game.admin_ask_rongho_jackpot`
@@ -222,6 +226,9 @@ Không đụng `Realtime/**` (đường cấm).
 - **Q5 — Ghép màu viên ↔ cửa của hũ:** theo màu tranh ô cược — **vàng ↔ Rồng, tím ↔ Hổ, xanh ↔ Hòa**. Ván nổ hiện 5 viên cùng
   màu bên thắng; đen / đỏ không bao giờ thành ván nổ (§8).
 - **Q6 — Deploy giai đoạn 2a:** chờ chủ dự án thử xong lõi rồi mới gộp `main` + deploy.
+- **Q7 — Số hũ:** như Lộc Thú hiện tại (V049): mầm 50.000.000, góp 650 phần vạn tổng cược ván (gồm bàn ảo), không trần.
+- **Q8 — Ai được chia:** chỉ khách ảo cược đúng cửa nổ (1 Rồng / 2 Hổ / 3 Hòa), chia theo tỉ lệ cược (Phần 3 `THIET-KE-HU.md`).
+- **Plan 2b:** DUYỆT (2026-10-29).
 
 ### Agent tự chọn (kỹ thuật)
 - Cắm cổng Dual có sẵn + vá client một chỗ, thay vì đường socket riêng (đường riêng phải sửa `Realtime/**` — đường cấm).

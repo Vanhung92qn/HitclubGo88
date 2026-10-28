@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Platform.Protocol.Dual;
+using Platform.Protocol.Jackpot;
 
 namespace Platform.Protocol.RongHo;
 
@@ -287,6 +288,54 @@ public static class RongHoFrames
     /// </summary>
     public static JsonArray NoJackpotHistory() =>
         Frame(new JsonObject { ["cmd"] = Int(DualWire.JackpotHistory), ["items"] = new JsonArray(), ["count"] = Int(0) });
+
+    /// <summary>
+    /// FETCH_JP_HISTORY answered (RongHoJackpotHistoryView.ts:138-183; docs/HOP-DONG-RONG-HO.md §8): a page of the game's pops,
+    /// newest first — when (<c>timestamp</c>, milliseconds: the client builds a Date from it), the pool that popped
+    /// (<c>jackpotAmount</c>), the gems laid (<c>results</c>, 1..5; the first paints the five), the gate it popped on
+    /// (<c>blacks</c>, 1..7: the row's label) and who it was shared to, the largest share first (<c>winners</c>) — and how many
+    /// pops there are (<c>count</c>).
+    /// </summary>
+    public static JsonArray JackpotHistory(IReadOnlyList<RongHoJackpotPopShown> pops, long count)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        var items = new JsonArray();
+        foreach (var pop in pops)
+        {
+            var results = new JsonArray();
+            foreach (var result in pop.Results)
+            {
+                results.Add(Int(Gem(result)));
+            }
+
+            var winners = new JsonArray();
+            foreach (var winner in pop.Winners)
+            {
+                winners.Add(new JsonObject { ["displayName"] = winner.DisplayName, ["jackpotWin"] = Int(Amount(winner.Won, allowZero: true)), ["betAmount"] = Int(Amount(winner.Stake)) });
+            }
+
+            items.Add(new JsonObject
+            {
+                ["timestamp"] = Int(pop.At.ToUnixTimeMilliseconds()),
+                ["jackpotAmount"] = Int(Amount(pop.Amount)),
+                ["results"] = results,
+                ["blacks"] = Int(Gate(pop.Gate)),
+                ["winners"] = winners,
+            });
+        }
+
+        return Frame(new JsonObject { ["cmd"] = Int(DualWire.JackpotHistory), ["items"] = items, ["count"] = Int(count) });
+    }
+
+    /// <summary>The pool's meter (VC:880-891): pushed — the client never asks; its label runs to <paramref name="amount"/>.</summary>
+    public static JsonArray JackpotMeter(long amount) => Frame(JackpotFrames.MeterOf(amount));
+
+    /// <summary>
+    /// A pop (VC:873-919; RHNoHuView.ts:78-103): <paramref name="amount"/> the pool after it, and who won what — a name in
+    /// <c>wns</c> shows "+mX"; the player's own uid there opens the pop's popup.
+    /// </summary>
+    public static JsonArray JackpotPopped(long amount, IReadOnlyList<JackpotWinnerShown> winners) => Frame(JackpotFrames.PopOf(amount, winners));
 
     /// <summary>
     /// INGAME_USER_CHAT told (VC:842-846; RHChatController.ts:71-83): <c>uid</c> the writer — the bubble goes over the seat

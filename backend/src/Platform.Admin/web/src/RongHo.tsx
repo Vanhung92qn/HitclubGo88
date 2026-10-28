@@ -23,6 +23,12 @@ const GATES: ReadonlyArray<{ gate: number; name: string }> = [
   { gate: 5, name: 'Hổ Đen' },
   { gate: 7, name: 'Hổ Đỏ' },
 ]
+// The jackpot pops on the three sides only, each with its gem colour (owner Q5: gold Rồng, purple Hổ, green Hòa).
+const POPS: ReadonlyArray<{ gate: number; name: string; colour: string; css: string }> = [
+  { gate: 1, name: 'Rồng', colour: 'vàng', css: '#d4a017' },
+  { gate: 2, name: 'Hổ', colour: 'tím', css: '#7b3fa0' },
+  { gate: 3, name: 'Hòa', colour: 'xanh', css: '#2e9e5b' },
+]
 const KINDS: ReadonlyArray<{ kind: number; name: string }> = [
   { kind: 0, name: 'Rồng thắng · lá đen' },
   { kind: 1, name: 'Rồng thắng · lá đỏ' },
@@ -116,6 +122,7 @@ function describe(p: { coupKind: number | null; dragonCard: number | null; tiger
 export default function RongHo({ onExpired }: { onExpired: () => void }): ReactNode {
   const [table, setTable] = useState<api.RongHoTable | null>(null)
   const [mode, setMode] = useState<'kind' | 'cards'>('kind')
+  const [popGate, setPopGate] = useState(1)
   const [kind, setKind] = useState(-1) // -1 = chưa chọn
   const [dragon, setDragon] = useState(cardOf(13, 0))
   const [tiger, setTiger] = useState(cardOf(9, 3))
@@ -190,12 +197,25 @@ export default function RongHo({ onExpired }: { onExpired: () => void }): ReactN
     else toast('err', 'Không huỷ được.')
   }
 
+  async function pop(): Promise<void> {
+    const chosen = POPS.find((x) => x.gate === popGate) ?? POPS[0]
+    setBusy(true)
+    const r = await api.popJackpot(GID, chosen.gate, null)
+    setBusy(false)
+    if (r.ok) toast(r.value === 'asked' ? 'ok' : 'info', r.value === 'asked'
+      ? `Đã hẹn nổ hũ cửa ${chosen.name} — ván đang chạy nổ lúc chốt cược nếu không có cược ví và không bị đặt cầu.`
+      : 'Chưa nổ được (chưa có ván đang nhận cược / đã hẹn rồi).')
+    else if (r.status === 401) onExpired()
+    else if (r.error === 'disabled') toast('err', 'Chỉ nổ được khi đăng ký đóng.')
+    else toast('err', 'Không nổ được hũ.')
+  }
+
   return (
     <>
       <div className="page-head">
         <div>
-          <h1 className="page-title reveal">Rồng Hổ — chỉnh cầu</h1>
-          <p className="page-sub reveal d1">Ép kết quả ván đang chạy (áp lúc chốt cược, trước khi lật bài). Chỉ áp khi đăng ký đóng.</p>
+          <h1 className="page-title reveal">Rồng Hổ — chỉnh cầu & hũ</h1>
+          <p className="page-sub reveal d1">Ép kết quả ván đang chạy (áp lúc chốt cược, trước khi lật bài) và nổ hũ. Chỉ áp khi đăng ký đóng.</p>
         </div>
       </div>
 
@@ -204,6 +224,7 @@ export default function RongHo({ onExpired }: { onExpired: () => void }): ReactN
         <div className="bc-round">
           <div className="t-label">Phiên</div>
           <div className="bc-gn">#{round?.gn ?? '—'}</div>
+          {round ? <div className="muted-sm">{fmt(round.players)} người cược</div> : null}
           <span className={`pill ${open ? 'ok' : round?.status === 2 ? '' : 'fail'}`}>
             {open ? 'Đang cược' : round?.status === 2 ? 'Đang trả thưởng' : round ? 'Đang xử lý' : 'Chờ phiên mới'}
           </span>
@@ -213,8 +234,9 @@ export default function RongHo({ onExpired }: { onExpired: () => void }): ReactN
           <div className="bc-progress" aria-hidden><i style={{ width: `${(1 - left) * 100}%` }} /></div>
         </div>
         <div className="bc-jackpot">
-          <div className="t-label">Người cược ván này</div>
-          <div className="bc-pot">{round ? fmt(round.players) : '—'}</div>
+          <div className="t-label">🏆 Hũ hiện tại</div>
+          <div className="bc-pot">{table?.jackpot ? fmt(table.jackpot.pot) : '—'}</div>
+          {table?.jackpot ? <div className="muted-sm">mầm {fmt(table.jackpot.seed)}{table.jackpot.cap ? ` · trần ${fmt(table.jackpot.cap)}` : ' · không trần'}</div> : null}
         </div>
       </div>
 
@@ -272,6 +294,25 @@ export default function RongHo({ onExpired }: { onExpired: () => void }): ReactN
         <div className="muted-sm" style={{ marginTop: '.4rem' }}>
           {pending ? `Đang chờ: ${describe(pending)} (${pending.createdBy})` : 'Không có cầu chờ.'}
         </div>
+      </div>
+
+      {/* Nổ hũ */}
+      <div className="card card-pad reveal d2" style={{ marginTop: '1rem' }}>
+        <div className="bc-section-head">
+          <span className="t-h">🎰 Nổ hũ</span>
+        </div>
+        <p className="muted-sm">Chọn cửa rồi Nổ hũ: ván đang nhận cược nổ lúc chốt (5 viên cùng màu cửa, bài bên đó thắng) nếu không có cược ví và không bị đặt cầu; hũ chia cho tên ảo cược đúng cửa đó.</p>
+        <div className="bc-pickrow" style={{ marginTop: '.3rem', flexWrap: 'wrap' }}>
+          {POPS.map((g) => (
+            <button key={g.gate} type="button" className={`bc-chip${popGate === g.gate ? ' on' : ''}`} style={{ width: 'auto', padding: '0 .7rem' }} onClick={() => setPopGate(g.gate)}>
+              <span style={{ display: 'inline-block', width: '.7rem', height: '.7rem', borderRadius: '50%', background: g.css, marginRight: '.35rem' }} />
+              {g.name} ({g.colour})
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn danger" style={{ marginTop: '.6rem' }} disabled={busy || !table?.jackpot} onClick={pop}>
+          Nổ hũ cửa {(POPS.find((x) => x.gate === popGate) ?? POPS[0]).name}
+        </button>
       </div>
 
       <div className="toasts">

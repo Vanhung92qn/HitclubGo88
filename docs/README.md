@@ -15,7 +15,8 @@ phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc:
   tài khoản sảnh; bốn game bài cắm khung bàn bài — Sâm Lốc (2), Mậu Binh (4), Liêng (5, ví bàn), Phỏm (8): chủ dự án mở công tắc
   2026-10-28 (test tay); **bot game bài** ở cả năm game bài. **Đang làm**: trang quản trị **P8**.
 - **Rồng Hổ (507)**: deploy 2026-10-28 (`22e7042`), chủ dự án mở công tắc 2026-10-28 (test tay). Đã kiểm trên prod: 33 ván,
-  tiền tính lại khớp từng đồng. **Giai đoạn 2** (set kết quả, admin, hũ) đang làm trên `game/rongho`.
+  tiền tính lại khớp từng đồng. **Giai đoạn 2** (set kết quả + trang admin; hũ Mô hình A) xong trên `game/rongho`, chờ chủ dự án
+  thử lõi rồi gộp + deploy.
 
 ## 1. 🔴 Chính sách sandbox — đọc trước khi nghĩ tới "chặn/hỏi lại"
 
@@ -43,7 +44,7 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `HOP-DONG-*.md` (×10) | **Hợp đồng giao thức client**: TONG-QUAN (bản đồ), DANG-NHAP, DUAL, PHONG-NHA, TAI-KHOAN-SANH, TAI-XIU, SICBO, BAU-CUA, XOC-DIA, TIEN-LEN |
 | `HOP-DONG-SAM-LOC.md` | Hợp đồng dây **Sâm Lốc** (gid 2): phần riêng của Sâm; khung bàn bài dùng chung ở `HOP-DONG-TIEN-LEN.md` |
 | `THIET-KE-SAM-LOC.md` | Thiết kế server **Sâm Lốc**: luật tiền đã chốt (S1–S13), tiền giữ 45/60/75/90 lá, đồng hồ báo sâm, máy đánh hộ, lớp cắm |
-| `HOP-DONG-RONG-HO.md` · `THIET-KE-RONG-HO.md` | **Rồng Hổ (gid 507)**, làn `game/rongho`: hợp đồng dây (cắm cổng Dual `/ws/dual`, plugin `DragonTigerPlugin`) + thiết kế (luật trả theo ảnh client, chủ dự án duyệt 2026-10-28). Đã deploy prod 2026-10-28 (`22e7042`), chủ dự án đã mở; giai đoạn 2 đang làm |
+| `HOP-DONG-RONG-HO.md` · `THIET-KE-RONG-HO.md` | **Rồng Hổ (gid 507)**, làn `game/rongho`: hợp đồng dây (cắm cổng Dual `/ws/dual`, plugin `DragonTigerPlugin`) + thiết kế (luật trả theo ảnh client, chủ dự án duyệt 2026-10-28). Đã deploy prod 2026-10-28 (`22e7042`), chủ dự án đã mở; giai đoạn 2 (set kết quả, admin, hũ) xong trên làn, chưa deploy |
 | `HOP-DONG-PHOM.md` | Hợp đồng client **Phỏm** (gid 8) + luật chủ dự án chốt 2026-10-26 — luật thuần `Games.Phom`, lớp cắm khung + V070; đã gộp `main` 2026-10-28, LIVE (công tắc mở 2026-10-28) |
 | `THIET-KE-BAU-CUA / -SICBO / -XOC-DIA.md` | Thiết kế 3 game nhà cái đang chạy |
 | `HOP-DONG-MAU-BINH.md` · `THIET-KE-MAU-BINH.md` | Mậu Binh (gid 4): hợp đồng dây + thiết kế (luật đã chốt, yêu cầu gói khung `p6-framework`) — đã gộp `main` 2026-10-28, LIVE (công tắc mở 2026-10-28) |

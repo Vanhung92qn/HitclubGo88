@@ -41,6 +41,7 @@ internal sealed partial class RongHoNarrator(
     [FromKeyedServices(RongHoGame.GameId)] RongHoCrowd crowd,
     [FromKeyedServices(RongHoGame.GameId)] RongHoVirtualTable shown,
     [FromKeyedServices(RongHoGame.GameId)] RongHoBotChatter chatter,
+    [FromKeyedServices(RongHoGame.GameId)] RongHoJackpot jackpot,
     RetryJitter jitter,
     TimeProvider time,
     [FromKeyedServices(RongHoGame.GameId)] RongHoMetrics metrics,
@@ -201,6 +202,11 @@ internal sealed partial class RongHoNarrator(
         JsonArray[] frames = betting && thisRound
             ? [RongHoFrames.JoinTableInfo(table), RongHoFrames.OthersBet(told.Totals, [])]
             : [RongHoFrames.JoinTableInfo(table)];
+        if (told.Pot is { } pot)
+        {
+            // The jackpot's meter with the table: the client shows it only once told.
+            frames = [.. frames, RongHoFrames.JackpotMeter(pot)];
+        }
         if (last is { } shownResult)
         {
             watcher.Socket.Gave(shownResult.Gn);
@@ -425,6 +431,8 @@ internal sealed partial class RongHoNarrator(
         }
 
         var guests = await crowd.GuestsAtAsync(round, stop);
+        // The jackpot's meter for the round, read once (within its budget: past it, the meter as last shown).
+        var pot = await jackpot.PotAsync(Volatile.Read(ref _told)?.Pot, stop);
         // The players watching here sit among the guests by gold, as the client seats them (RongHoVirtualTable.Seat).
         var playersGold = crowd.Enabled
             ? await GoldsAsync([.. _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct()], stop)
@@ -438,7 +446,7 @@ internal sealed partial class RongHoNarrator(
         _realTotals = NoBets;
         shown.Begin(round, now, BetsTold, guests, [.. playersGold.Values]);
         var (arrived, left) = shown.TakeChanges();
-        Publish(new Told(round.Id, results, Merged(_realTotals, shown.Totals), [], GuestsAtTable()));
+        Publish(new Told(round.Id, results, Merged(_realTotals, shown.Totals), [], GuestsAtTable(), pot));
 
         // First seen mid-way (the host just started): nothing of what already happened is told — a zone's table shows it.
         _moment = first ? MomentOf(round, now) : Moment.None;
@@ -474,7 +482,10 @@ internal sealed partial class RongHoNarrator(
             return;
         }
 
-        OfferAll([RongHoFrames.StartGame(round.Gn)], staleAfter: Deadline(ToldLateAfter - late));
+        JsonArray[] start = Volatile.Read(ref _told)?.Pot is { } pot
+            ? [RongHoFrames.StartGame(round.Gn), RongHoFrames.JackpotMeter(pot)]
+            : [RongHoFrames.StartGame(round.Gn)];
+        OfferAll(start, staleAfter: Deadline(ToldLateAfter - late));
     }
 
     /// <summary>
@@ -576,6 +587,9 @@ internal sealed partial class RongHoNarrator(
             ? new Dictionary<long, IReadOnlyDictionary<int, long>>()
             : await database.BackgroundAsync(token => store.ReadPlayerStakesAsync(round.Id, watching, token), stop);
         var golds = stakes.Count == 0 ? new Dictionary<long, long>() : await GoldsAsync([.. stakes.Keys], stop);
+        // The round's pop, if it popped: told right after the payment (within its budget: past it, none — the meter is right
+        // at the next round).
+        var popped = await jackpot.PoppedAsync(round.Id, stop);
 
         // Nothing awaited from here: the guests are paid once, and told with the players.
         _moment = Moment.Paid;
@@ -609,6 +623,12 @@ internal sealed partial class RongHoNarrator(
             {
                 watcher.Offer(version, shared.For(watcher.Codec));
             }
+        }
+
+        if (popped is { } pop)
+        {
+            Publish(Volatile.Read(ref _told)! with { Pot = pop.PotAfter });
+            OfferAll([RongHoFrames.JackpotPopped(pop.PotAfter, pop.Winners)]);
         }
 
         chatter.Paid(round.Gn, [.. guestsPaid.Select(paid => new RongHoGuestResult(paid.PlayerId, paid.Returned - paid.Staked))]);
@@ -784,7 +804,7 @@ internal sealed partial class RongHoNarrator(
     /// <param name="Totals">The gates' totals of round <paramref name="RoundId"/> by index (eid − 1), players' and guests', as last told.</param>
     /// <param name="Bettors">Its bettors listed, as last told — their golds read where they are shown.</param>
     /// <param name="Guests">The virtual table's guests, as last told: their money and their stakes this round.</param>
-    private sealed record Told(long RoundId, ImmutableArray<ShownResult> Results, ImmutableArray<long> Totals, ImmutableArray<RongHoPlayer> Bettors, ImmutableArray<RongHoPlayer> Guests);
+    private sealed record Told(long RoundId, ImmutableArray<ShownResult> Results, ImmutableArray<long> Totals, ImmutableArray<RongHoPlayer> Bettors, ImmutableArray<RongHoPlayer> Guests, long? Pot);
 
     /// <summary>Frames, encoded once per frame type, for every zone of that type.</summary>
     private sealed class Encoded(JsonArray[] frames)

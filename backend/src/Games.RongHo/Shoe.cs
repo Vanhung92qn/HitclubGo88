@@ -46,6 +46,30 @@ public static class Shoe
     }
 
     /// <summary>
+    /// One deal among every physical deal of <paramref name="kinds"/> together, from <paramref name="source"/>: each kind as
+    /// often as the shoe deals it, not each kind alike — what auto-lose's best kinds and a jackpot's side (Rồng: black or red)
+    /// deal. One draw over the union, kind by kind in the order given, each its <see cref="DealsOf"/> wide.
+    /// </summary>
+    public static Coup DealOfAny(IReadOnlyList<CoupKind> kinds, IRandomSource source)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentOutOfRangeException.ThrowIfZero(kinds.Count);
+        var left = source.NextBelow(kinds.Sum(DealsOf));
+        foreach (var kind in kinds)
+        {
+            if (left < DealsOf(kind))
+            {
+                return DealAt(kind, left);
+            }
+
+            left -= DealsOf(kind);
+        }
+
+        throw new InvalidOperationException("The draw over the kinds' deals fell outside them.");
+    }
+
+    /// <summary>
     /// The deal of <paramref name="kind"/> at <paramref name="index"/> among its <see cref="DealsOf"/>, in the walk's order
     /// (the 52 × 52 card pairs, each as often as the shoe holds it): what <see cref="DealOf"/> and auto-lose's draw over several
     /// kinds land on.

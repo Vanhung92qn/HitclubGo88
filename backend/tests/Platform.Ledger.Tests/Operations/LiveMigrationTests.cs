@@ -224,6 +224,8 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     private const string RongHoCompaction = "20261028101000_RongHoCompaction";
     /// <summary>V102, after it: Rồng Hổ's admin set result (a new table and its grants) and its read-only board function; no lock a running round holds.</summary>
     private const string RongHoResultOverride = "20261028102000_RongHoResultOverride";
+    /// <summary>V103, after it: Rồng Hổ's jackpot pool row (model A) and the admin's ask function; one row, a function and grants, no lock a running round holds.</summary>
+    private const string RongHoJackpot = "20261028103000_RongHoJackpot";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
@@ -262,7 +264,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
             pause.Fire();
 
             Assert.Equal(2, await applying.WaitAsync(Patience, Ct));
-            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, CardBotListPeak, RongHo, RongHoCompaction, RongHoResultOverride], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, CardBotListPeak, RongHo, RongHoCompaction, RongHoResultOverride, RongHoJackpot], await AppliedAfterAsync(owner, BeforeTheGuards));
             Assert.True(await LeaseHasAcquiredAtAsync(owner));
             Assert.Single(log.Written);
         });
@@ -312,7 +314,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
             var gaveWay = Assert.Single(log.Written);
             Assert.Contains(PostgresErrorCodes.LockNotAvailable, gaveWay.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(PostgresErrorCodes.DeadlockDetected, gaveWay.Message, StringComparison.Ordinal);
-            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, CardBotListPeak, RongHo, RongHoCompaction, RongHoResultOverride], await AppliedAfterAsync(owner, BeforeTheGuards));
+            Assert.Equal([Guards, AcquiredAt, TestAccount, Switch, CardTables, Sicbo, OutboxPrune, Compaction, BotRename, BotLoginKeeping, Crowd, CrowdCompaction, BauCua, BauCuaCompaction, XocDia, XocDiaCompaction, XocDiaChat, CrowdBigEntries, XocDiaClassic, BauCuaClassic, XocDiaChatGameNamed, BackofficeAuthFoundation, PlayerLabel, Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, CardBotListPeak, RongHo, RongHoCompaction, RongHoResultOverride, RongHoJackpot], await AppliedAfterAsync(owner, BeforeTheGuards));
             Assert.Equal(5_000L, await ScalarAsync<long>(owner, "SELECT refund FROM game.round_player WHERE round_id = 1"));
             Assert.Equal(5_000L, await ScalarAsync<long>(owner, "SELECT refund FROM game.bet WHERE round_id = 1"));
         });
@@ -436,7 +438,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         await ExecuteAsync(db.Admin, $"""DROP SCHEMA lobby CASCADE; DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = '{LobbyAccount}'""");
         Assert.False(await ScalarAsync<bool>(db.Admin, "SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'lobby')"));
-        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, CardBotListPeak, RongHo, RongHoCompaction, RongHoResultOverride], await AppliedAfterAsync(db.Admin, PlayerLabel));
+        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, CardBotListPeak, RongHo, RongHoCompaction, RongHoResultOverride, RongHoJackpot], await AppliedAfterAsync(db.Admin, PlayerLabel));
         var clock = new HeldClock();
         var log = new Lines();
         await using var services = Migrator(db.Admin);
@@ -447,7 +449,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
 
         Assert.Equal(1, await LiveMigration.ApplyAsync(services.GetRequiredService<IServiceScopeFactory>(), clock, log, Ct).WaitAsync(Patience, Ct));
 
-        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, CardBotListPeak, RongHo, RongHoCompaction, RongHoResultOverride], await AppliedAfterAsync(db.Admin, PlayerLabel));
+        Assert.Equal([Jackpot, BauCuaJackpot, XocDiaJackpot, LobbyAccount, GameSwitchAdmin, TaiXiuResultOverride, TaiXiuAdminTable, TaiXiuAdminBoard, SetResultTestExemption, DropMarketingLabel, RelaxSetResultBlock, ResultControl, ResultControlPercent, BauCuaResultOverride, BauCuaSetResultJackpotAdmin, BauCuaAdminTable, BauCuaJackpotConfig, XocDiaResultOverride, XocDiaSetResultJackpotAdmin, XocDiaAdminTable, CardTableStack, CardTableStackValidate, SamLoc, Lieng, Phom, MauBinh, CardDealLevers, CardBotSettings, CardBotListPeak, RongHo, RongHoCompaction, RongHoResultOverride, RongHoJackpot], await AppliedAfterAsync(db.Admin, PlayerLabel));
         Assert.True(await ScalarAsync<bool>(db.Admin, "SELECT has_table_privilege('platform_app', 'lobby.mail', 'SELECT')"));
         Assert.Empty(log.Written);
     }

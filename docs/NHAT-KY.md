@@ -5,6 +5,61 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Rồng Hổ giai đoạn 2b: hũ Mô hình A — XONG trên làn, CHƯA deploy
+
+- **Việc**: hũ ảo của 507, theo plan chủ dự án duyệt (§8 `THIET-KE-RONG-HO.md`).
+  - Q5: nổ ở 1 Rồng / 2 Hổ / 3 Hòa ↔ 5 viên vàng / tím / xanh.
+  - Q7: mầm 50 tr, góp 650 phần vạn tổng cược ván, không trần.
+  - Q8: chia cho tên bàn ảo cược đúng cửa nổ.
+  - Chạy trên lõi chung `JackpotStore` / `JackpotShares` / `JackpotSwitch`: không sổ cái, không đồng nào đi.
+- **Tệp chính**:
+  - `Sql/V103_rongho_jackpot.sql` + `20261028103000_RongHoJackpot`: dòng quỹ 507 + hàm `game.admin_ask_rongho_jackpot`; số V103
+    **xin lead xác nhận**.
+  - `Games.RongHo/JackpotPattern.cs`; `Shoe.DealOfAny` (auto-lose dùng chung).
+  - `RongHoRoundStore.CloseAsync(…, JackpotClose?, …)` → `RongHoClose`.
+  - `RongHoJackpotAsker`; `RongHoVirtualTable.ShownToTheClose`; `GameHost/Games/RongHo/RongHoJackpot.cs`.
+  - Người lái / người kể / lệnh 1963; khung `RongHoFrames.JackpotMeter` / `JackpotPopped` / `JackpotHistory`.
+  - `JackpotPopAdmin` (đường 507), endpoint (cửa 1..3 cho 507), SPA (đồng hồ hũ + nút nổ), worker `jackpot-pop 507`.
+  - `deploy/compose.yml`: `Jackpot__Games__507__Enabled: "true"`.
+- **Nghiệp vụ** (bước khoá, cùng một giao dịch):
+  1. Khoá ván.
+  2. Lệnh can thiệp (set kết quả / auto-lose) trong savepoint riêng.
+  3. Đọc lại vị thế ví, rồi `JackpotStore.CloseRoundWithinAsync` trong savepoint `jackpot`:
+     - ván góp vào hũ (một lần);
+     - lệnh nổ bị huỷ nếu có cược ví, nếu ván **đã bị đặt kết quả** (lý do mới `ForcedAtClose`, qua overload — chữ ký cũ của
+       Bầu Cua / Xóc Đĩa giữ nguyên), hoặc nếu không ai của bàn ảo cược cửa đó;
+     - còn lại thì NỔ: đặt cặp lá bên thắng (rút đều trên mọi cặp của bên đó) + 5 viên cùng màu, hũ chia theo tỉ lệ cược và về mầm.
+  - Phần hũ bị DB từ chối ⇒ quay về savepoint, ván khoá thường, lệnh được dọn ở lần khoá sau. Lỗi khác ⇒ người lái khoá lại không
+    hũ.
+- **Dây**:
+  - `207 {ba}` kèm ảnh chụp bàn và mỗi START_GAME (904).
+  - `206 {ba, wns}` ngay sau PAY_MONEY (908).
+  - `1963` trang thật: `blacks` = cửa nổ, `results` = 5 viên. Tên ô đối chiếu `RongHoJackpotHistoryView.ts:154-181`.
+  - Không gửi 10000.
+- **Kiểm** (PG cục bộ, 1 luồng):
+  - Kiến trúc 47/47.
+  - Luật thuần 107/107 (`JackpotPatternTests` mới).
+  - Ledger Rồng Hổ 42/42 (`RongHoJackpotTests` 5 bài mới).
+  - Lõi hũ chung + Xóc Đĩa 21/21; `LiveMigrationTests` 11/11; admin 5/5 (`JackpotPopAdmin` đi đường 507).
+  - Khung + compose 28/28.
+  - Đầu–cuối 11/11: nổ thật qua asker; 207/206/1963 ở **cả hai** bộ mã; hũ tắt khi đăng ký chưa đóng.
+  - Build solution 0 lỗi / 0 cảnh báo; SPA build qua.
+- **Đột biến** (đều ĐỎ đúng khẳng định của nó; khôi phục xong, mã băm khớp):
+  1. Bỏ cổng ví ⇒ lệnh không bị huỷ.
+  2. Bỏ cổng "đã đặt kết quả" ⇒ lệnh không bị huỷ.
+  3. Đổi màu Rồng ↔ Hổ ⇒ bài viên đỏ.
+- 🔴 **Bắt được nhờ test**: V103 bản đầu chèn dòng quỹ thiếu `updated_at` (NOT NULL, không mặc định) ⇒ fixture dựng DB vỡ ngay, mọi bộ
+  test đỏ 0 ms. Sửa theo khuôn V032 / V033 (`updated_at = now()`).
+- **Ghi chú**:
+  - Hàm `admin_ask_rongho_jackpot` là SECURITY DEFINER như V047 / V091 ⇒ bài đỏ sẵn `No_security_definer_function_is_owned_by_a_superuser`
+    trên CI đếm thêm một hàm.
+  - Không làm trigger chặn lần nổ ở DB: Bầu Cua hiện cũng không có (V046 thay V032).
+  - Bầu Cua / Xóc Đĩa vẫn báo lý do "có người thật vào cược" khi ván bị ép kết quả (họ truyền `anyWallet || forced`). Chỉ ghi lại, không
+    sửa (ngoài phạm vi).
+- **Deploy**: cùng 2a, chờ chủ dự án thử xong lõi (Q6). Gộp `main` khi được duyệt; số V102 / V103 chờ lead.
+
+---
+
 ## 2026-10-29 — Rồng Hổ giai đoạn 2a: set kết quả một ván + trang admin — XONG trên làn, CHƯA deploy
 
 - **Việc**: lever "set kết quả" (§8 `THIET-KE-RONG-HO.md`, chủ dự án duyệt Q4). Auto-lose đã có trong lõi; lần này mở thêm 507 ở

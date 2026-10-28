@@ -87,7 +87,9 @@ public sealed class RongHoResultAdminTests(PostgresFixture fixture)
             var gate = Assert.Single(open.RootElement.GetProperty("gates").EnumerateArray());
             Assert.Equal((2, 15000L), (gate.GetProperty("gate").GetInt32(), gate.GetProperty("stake").GetInt64()));
             Assert.Equal(1, open.RootElement.GetProperty("pending").GetProperty("coupKind").GetInt32());
-            Assert.Equal(JsonValueKind.Null, open.RootElement.GetProperty("jackpot").ValueKind);
+            // The jackpot's pool (V103): the owner's seed, no cap.
+            Assert.Equal(50_000_000, open.RootElement.GetProperty("jackpot").GetProperty("pot").GetInt64());
+            Assert.Equal(JsonValueKind.Null, open.RootElement.GetProperty("jackpot").GetProperty("cap").ValueKind);
         }
 
         await h.OwnerAsync($"UPDATE game.rongho_round SET status = 2, closed_at = clock_timestamp() WHERE id = {roundId}");
@@ -95,6 +97,23 @@ public sealed class RongHoResultAdminTests(PostgresFixture fixture)
         using var closed = JsonDocument.Parse(await h.Admin.TableAsync(GameId, Ct));
         var shown = closed.RootElement.GetProperty("round");
         Assert.Equal((47, 3), (shown.GetProperty("dragonCard").GetInt32(), shown.GetProperty("tigerCard").GetInt32()));
+    }
+
+    /// <summary>The admin's pop of Rồng Hổ goes through its own function (V103): a side of the round taking bets, audited; a colour gate is not asked.</summary>
+    [Fact]
+    public async Task Asks_a_pop_of_the_round_taking_bets_on_a_side_through_its_own_function_and_audits_it()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var roundId = await h.OpenRoundAsync(gn: 9, dragonCard: 0, tigerCard: 4);
+        var pops = new JackpotPopAdmin(h.Backoffice, h.Configuration);
+
+        Assert.Equal(JackpotPopAskResult.NotAsked, await pops.AskAsync(GameId, 5, null, actor, "smokeadmin", null, Ip, Ct));
+        Assert.Equal(JackpotPopAskResult.Asked, await pops.AskAsync(GameId, 1, null, actor, "smokeadmin", "thử nổ", Ip, Ct));
+
+        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.jackpot_pop WHERE game_id = 507 AND round_id = {roundId} AND gate = 1 AND status = 1 AND asked_by = 'admin:smokeadmin'"));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.asked' AND target = 'game:507'"));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.not_asked' AND target = 'game:507'"));
     }
 
     private sealed class Harness : IAsyncDisposable
@@ -106,8 +125,11 @@ public sealed class RongHoResultAdminTests(PostgresFixture fixture)
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false" })
                 .Build();
+            Configuration = configuration;
             Admin = new RongHoResultAdmin(Backoffice, configuration);
         }
+
+        public IConfiguration Configuration { get; }
 
         public TestDatabase Db { get; }
 

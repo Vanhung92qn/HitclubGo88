@@ -7,6 +7,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
@@ -22,7 +23,7 @@ namespace Platform.Infrastructure.Games.RongHo;
 /// </summary>
 /// <remarks>
 /// The two cards are in the row from the OPEN, dealt by the caller from the cryptographic shoe; only the close may lay
-/// others (the admin's set result and auto-lose here; a jackpot pop later — V100's trigger keeps it to 1 -> 2), so nothing
+/// others (the admin's set result, auto-lose and a jackpot pop here — V100's trigger keeps it to 1 -> 2), so nothing
 /// changes once betting has stopped. The money is computed at the settlement from the frozen bets with
 /// <see cref="RoundRules.Settle"/>. A bet ADDS to a gate; a request names what it adds, and a resend is met by its (round,
 /// player, idx) already being in the round. Times that decide a round are the database's (<c>clock_timestamp()</c>).
@@ -40,6 +41,9 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
     /// <summary>The close's savepoint before the levers' statements (set result, auto-lose): refused, they are undone and the close goes on.</summary>
     private const string ResultControlSavepoint = "result_control";
+
+    /// <summary>The close's savepoint before the jackpot's statements: refused, they are undone, the round closes, the next close cancels the ask.</summary>
+    private const string JackpotSavepoint = "jackpot";
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The lease (as BauCuaRoundStore's, for its game and its own rounds)
@@ -246,10 +250,24 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     /// False when the round is not open, not yet due on the database's clock, the lease is not held — or was taken only AFTER
     /// the close time: no driver was there, and the round is refunded (<see cref="FreezeMissedCloseAsync"/>).
     /// </summary>
-    public async Task<bool> CloseAsync(RongHoLease lease, long roundId, CancellationToken cancellationToken)
+    public async Task<bool> CloseAsync(RongHoLease lease, long roundId, CancellationToken cancellationToken) =>
+        (await CloseAsync(lease, roundId, null, cancellationToken).ConfigureAwait(false)).Closed;
+
+    /// <summary>
+    /// The close (<see cref="CloseAsync(RongHoLease, long, CancellationToken)"/>) deciding the game's jackpot ask in its
+    /// transaction when <paramref name="jackpot"/> is given (docs/THIET-KE-HU.md model A; docs/THIET-KE-RONG-HO.md §8): after the
+    /// levers, the wallets' positions are read afresh — every batch the lock waited for is in — and
+    /// <see cref="JackpotStore.CloseRoundWithinAsync"/> adds the round to the pool and decides the ask: cancelled when a wallet
+    /// bet or a result was forced, or nobody of the virtual table was shown on the gate; popped otherwise, and the close then
+    /// lays the side's pair (<see cref="JackpotPattern.DealFor"/>) and five gems of the gate's colour. A statement of the
+    /// jackpot's the database refuses rolls back to its savepoint: the round closes without it, and the next close cancels the
+    /// ask (its sweep).
+    /// </summary>
+    public async Task<RongHoClose> CloseAsync(RongHoLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
-        if (configuration is null || !IdentityOptions.RegistrationClosed(configuration))
+        var levers = configuration is not null && IdentityOptions.RegistrationClosed(configuration);
+        if (!levers && jackpot is null)
         {
             await using var plain = dataSource.CreateCommand(
                 $"""
@@ -260,14 +278,15 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
                 """);
             AddLease(plain, lease);
             plain.Parameters.Add(Bigint(roundId));
-            return await plain.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+            return new RongHoClose(await plain.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1, null);
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        long gn;
         await using (var locking = new NpgsqlCommand(
             $"""
-            SELECT 1
+            SELECT r.gn
               FROM game.rongho_round AS r
              WHERE r.id = $4 AND r.status = {(short)RongHoRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
@@ -278,10 +297,12 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         {
             AddLease(locking, lease);
             locking.Parameters.Add(Bigint(roundId));
-            if (await locking.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
+            if (await locking.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long number)
             {
-                return false;
+                return new RongHoClose(false, null);
             }
+
+            gn = number;
         }
 
         // A fresh statement: every batch the lock waited for has committed, and none can follow it. The levers sit on top of
@@ -289,6 +310,98 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         // unreadable, a grant gone) rolls back to the savepoint and the round closes on the shoe's deal, the override left
         // pending — a refused statement would otherwise abort the whole transaction, and the round would stay open past its
         // time (the review of 2026-10-28).
+        Coup? forced = null;
+        if (levers)
+        {
+            forced = await ForceAtCloseAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
+        }
+
+        JackpotPop? decided = null;
+        Coup? popped = null;
+        SlotGems? popGems = null;
+        if (jackpot is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                long walletStake;
+                bool anyWallet;
+                await using (var positions = new NpgsqlCommand(
+                    "SELECT count(*), coalesce(sum(p.stake), 0)::bigint FROM game.rongho_round_player AS p WHERE p.round_id = $1", connection, transaction))
+                {
+                    positions.Parameters.Add(Bigint(roundId));
+                    await using var reader = await positions.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                    await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                    anyWallet = reader.GetInt64(0) > 0;
+                    walletStake = reader.GetInt64(1);
+                }
+
+                Coup? drawn = null;
+                decided = await JackpotStore.CloseRoundWithinAsync(
+                    connection, transaction, GameId, roundId, gn, walletStake, anyWallet, forced is not null, jackpot,
+                    gate =>
+                    {
+                        drawn = JackpotPattern.DealFor((Gate)gate, AutoLoseRandom);
+                        var gems = JackpotPattern.GemsOf((Gate)gate);
+                        return [gems.First, gems.Second, gems.Third, gems.Fourth, gems.Fifth];
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                if (decided is { Status: JackpotPopStatus.Popped } pop)
+                {
+                    popped = drawn;
+                    popGems = JackpotPattern.GemsOf((Gate)pop.Gate);
+                }
+            }
+            catch (PostgresException)
+            {
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                decided = null;
+                popped = null;
+                popGems = null;
+            }
+        }
+
+        var laid = popped ?? forced;
+        await using (var close = new NpgsqlCommand(
+            $"""
+            UPDATE game.rongho_round AS r
+               SET status = {(short)RongHoRoundStatus.Closed}, closed_at = clock_timestamp(){(laid is null ? string.Empty : ", dragon_card = $5, tiger_card = $6")}{(popGems is null ? string.Empty : ", gem1 = $7, gem2 = $7, gem3 = $7, gem4 = $7, gem5 = $7")}
+             WHERE r.id = $4 AND r.status = {(short)RongHoRoundStatus.Open} AND r.closes_at <= clock_timestamp()
+               AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
+            """,
+            connection,
+            transaction))
+        {
+            AddLease(close, lease);
+            close.Parameters.Add(Bigint(roundId));
+            if (laid is { } coup)
+            {
+                close.Parameters.Add(Smallint((short)coup.DragonCard.Kind));
+                close.Parameters.Add(Smallint((short)coup.TigerCard.Kind));
+            }
+
+            if (popGems is { } gems)
+            {
+                close.Parameters.Add(Smallint((short)gems.First));
+            }
+
+            if (await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new InvalidOperationException($"Rong Ho round {roundId} was locked to close and did not close.");
+            }
+        }
+
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return new RongHoClose(true, decided);
+    }
+
+    /// <summary>
+    /// The admin's levers in the close's transaction, while public sign-up is closed: a pending set result first, else
+    /// auto-lose — the coup laid, or null for the shoe's deal. A statement of theirs the database refuses rolls back to the
+    /// savepoint: the shoe's deal, the override left pending.
+    /// </summary>
+    private async Task<Coup?> ForceAtCloseAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, CancellationToken cancellationToken)
+    {
         Coup? forced = null;
         await transaction.SaveAsync(ResultControlSavepoint, cancellationToken).ConfigureAwait(false);
         try
@@ -320,32 +433,7 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             forced = null;
         }
 
-        await using (var close = new NpgsqlCommand(
-            $"""
-            UPDATE game.rongho_round AS r
-               SET status = {(short)RongHoRoundStatus.Closed}, closed_at = clock_timestamp(){(forced is null ? string.Empty : ", dragon_card = $5, tiger_card = $6")}
-             WHERE r.id = $4 AND r.status = {(short)RongHoRoundStatus.Open} AND r.closes_at <= clock_timestamp()
-               AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
-            """,
-            connection,
-            transaction))
-        {
-            AddLease(close, lease);
-            close.Parameters.Add(Bigint(roundId));
-            if (forced is { } coup)
-            {
-                close.Parameters.Add(Smallint((short)coup.DragonCard.Kind));
-                close.Parameters.Add(Smallint((short)coup.TigerCard.Kind));
-            }
-
-            if (await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
-            {
-                throw new InvalidOperationException($"Rong Ho round {roundId} was locked to close and did not close.");
-            }
-        }
-
-        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return true;
+        return forced;
     }
 
     /// <summary>

@@ -37,19 +37,8 @@ public static class AutoLose
             }
         }
 
-        // One draw over the union of the best kinds' deals: kind by kind in enum order, each its DealsOf wide.
-        var left = source.NextBelow(kinds.Sum(Shoe.DealsOf));
-        foreach (var kind in kinds)
-        {
-            if (left < Shoe.DealsOf(kind))
-            {
-                return Shoe.DealAt(kind, left);
-            }
-
-            left -= Shoe.DealsOf(kind);
-        }
-
-        throw new InvalidOperationException("The draw over the best kinds' deals fell outside them.");
+        // One draw over the union of the best kinds' deals, kind by kind in enum order.
+        return Shoe.DealOfAny(kinds, source);
     }
 
     /// <summary>

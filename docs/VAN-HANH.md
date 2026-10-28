@@ -2729,7 +2729,7 @@ hứa; gạch đi (kèm commit) khi xong.
 - **Xóc Đĩa (gid 14):** quyết top ảo trước tiền thật — `XocDia__Virtual__TopEnabled` trong `deploy/compose.yml` (số tiền bịa CHỈ ở
   1960 của 4 phòng; tắt riêng được, như Sicbo/Bầu Cua).
 
-## 20. Hũ Bầu Cua + Xóc Đĩa Tứ Linh — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
+## 20. Hũ Bầu Cua + Xóc Đĩa Tứ Linh + Rồng Hổ — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
 
 Hũ chỉ chạy khi **cả hai**: `Jackpot__Games__<gid>__Enabled=true` (khối `&app-env` của `deploy/compose.yml`) VÀ đăng ký đóng
 (`Identity__RegistrationOpen=false`, cùng khối). Thiếu một ⇒ hũ TẮT: không đồng hồ, không nổ, lịch sử rỗng; game host log
@@ -2763,4 +2763,16 @@ Chẵn 6, 3 Trắng 3, 4 Trắng 4, Lẻ 1); bát (xu) KHÔNG đổi. Lệnh áp
 ```bash
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 14 --gate 2 --by hung --note "thử nổ Chẵn"
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 14
+```
+
+**Rồng Hổ (gid 507):** mầm 50 tr, không trần, góp 6,5% tổng cược ván (người thật + bàn ảo) — chủ dự án chốt 2026-10-29 (Q7).
+- Chỉ nổ ở ba cửa: **1 Rồng** (5 viên vàng), **2 Hổ** (5 viên tím), **3 Hòa** (5 viên xanh). Cửa màu và cửa 0 bị từ chối.
+- Ván nổ: một cặp lá bên đó thắng (rút đều trên mọi cặp của bên đó), 5 viên cùng màu. Hũ chia cho tên bàn ảo cược **đúng cửa nổ**
+  (Q8).
+- Ngoài cổng như trên, ván đã được **đặt kết quả** (chỉnh cầu) cũng huỷ lệnh nổ, với lý do riêng.
+- Nút trên trang admin "Rồng Hổ" gọi cùng chỗ (hàm `game.admin_ask_rongho_jackpot`).
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 507 --gate 2 --by hung --note "thử nổ Hổ"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 507
 ```
