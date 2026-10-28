@@ -5,7 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-10-28 — Bot Phỏm (gid 8) mức Mốc — XONG, CHƯA deploy (main có Rồng Hổ chờ chủ dự án)
+## 2026-10-28 — Deploy `main` `22e7042` lên prod: Rồng Hổ (gid 507, công tắc đóng) + bot Phỏm
+
+- **Việc**: chủ dự án duyệt "Chấp nhận deploy hết những gì đã xong". Đã xong = `main` — mọi làn đã gộp (Poker, Xì Tố, Lô Đề,
+  Baccarat chưa gộp: còn đang làm). `tools/vps.sh deploy --without-staging --without-ci` từ worktree tạm riêng `C:/deploy-bots`
+  (đã xoá); `C:/deploy-main` là của làn Rồng Hổ, không đụng.
+- **Hiện vật**: api / worker / admin / migrator chạy ảnh `aa95226` (gắn theo nội dung: commit cuối chạm đầu vào của chúng), gamehost
+  xanh dương `57b240a`, xanh lá `4ff355d` đã xả; `/health/version` = `aa95226` cho commit `22e7042`. Migrator chạy
+  `20261028100000_RongHo` + `20261028101000_RongHoCompaction`. game-probe PASS 12 công tắc — 507 "paused on purpose" (V100 đóng).
+  `reconcile` sạch: 4.880 tài khoản, 179.144 giao dịch, 364.988 bút toán, outbox 0. Log 15 phút đầu của gamehost / api / worker /
+  admin: 0 dòng Error/Critical (1 Warning đã biết: hũ Tứ Linh "LAB ONLY").
+- **Còn lại**: làn Rồng Hổ kiểm phần game của mình, ghi nhật ký, xoá `C:/deploy-main`; chủ dự án mở `game-switch 507 open` rồi tự
+  thử. Bot Phỏm: bật + kiểm sống — mục dưới.
+- 🔴 **Va số migration** (thấy khi đọc tin các làn): lead đã cấp **V110–V119** cho Poker (mốc EF từ `20261029100000`, F3 của
+  `docs/THIET-KE-POKER.md` trên `game/poker`), trong khi Xì Tố đổi V100 → `V110_xito.sql` (`20261029000000_XiTo`, `f3b5cff`) và xin
+  lead xác nhận đúng dải đó. Lead cần cấp cho Xì Tố một dải khác — V120–V129 còn trống (V100–V101 Rồng Hổ, V130–V139 Lô Đề).
+
+## 2026-10-28 — Bot Phỏm (gid 8) mức Mốc — XONG, kiểm sống (lên prod cùng Rồng Hổ, `22e7042`)
 
 - **Việc**: bot Phỏm, game cuối của danh sách. Thiết kế + bảng hành vi: `THIET-KE-BOT-GAME-BAI.md` §5.5.
 - **Tệp chính**: `Games.Phom/Brains.cs` (`SeatMemory` + `IsLayingTurn` theo đúng điều kiện của luật, `ISeatBrain`,
@@ -16,9 +32,13 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: `Games.Phom` `BotBrainTests` 5 (sàn đấu: bàn 4 Mốc thắng 221/300, +5.983 xu/ván; bàn 2 thắng 250/300, +2.290),
   `PhomBotPlayerTests` 4, `CardBotTableTests` bàn Phỏm thật (mọi bot đánh lá của mình, ván quyết toán, tổng xu bảo toàn, bot rời;
   5 lần xanh), `CardBotSightTests` quét cả bot Phỏm; toàn bộ 42 test bot xanh trên nền main mới.
-- **Chưa deploy, có chủ ý**: `main` = `a98b047` (làn Rồng Hổ gộp sau `13adff8`) + `57b240a`. Làn Rồng Hổ ghi deploy của họ "bị
-  auto mode chặn ⇒ chủ dự án chạy (hoặc cho phép)"; deploy `main` lúc này sẽ đưa Rồng Hổ lên prod qua chốt đó. Khi chủ dự án deploy
-  `main`, bot Phỏm lên cùng; sau đó bật (`game_id = 8`) và kiểm sống bằng buồng lái + `verify.sh 8`.
+- **Deploy**: lúc xong, `main` đã có Rồng Hổ (`a98b047`) mà làn đó chờ chủ dự án deploy ⇒ giữ lại; chủ dự án duyệt "deploy hết
+  những gì đã xong" ⇒ lên prod cùng `22e7042` (mục trên).
+- **Kiểm sống** (bật bot Phỏm, psql `worker:cockpit`): danh sách Phỏm hiện 100 → 18, 1K → 24, 2K → 29, 10K → 18, 100K → 3,
+  200K → 1, từ 500K → 0. Buồng lái vào ô 1K ⇒ bàn 32, 3 bot; ván **#1153** (2 ghế), **#1154**, **#1155** (4 ghế) — **mọi ghế bot
+  `machine_turns = 0`**; `verify.sh 8 3` PASS. Người rời ⇒ ba bot rời cùng giây (16:36:51), 0 ghế mở ở mọi bàn bài, không ván nào sau.
+- **Ghi chú**: "Bàn: Giấu Mặt" + mọi đối thủ "Ẩn Danh" lúc chờ là hành vi GỐC của client Phỏm — bàn không mật khẩu thì ẩn danh
+  (`AlonePhomMessageManager.ts:98`, `!re && !hpwd`), tên hiện lúc chia (`AlonePhomFullScreenGameView.ts:820`), ẩn lại sau ván (dòng 714).
 
 ## 2026-10-28 — Rồng Hổ bước 8: CI trên VPS, phát hành client, triển khai
 
