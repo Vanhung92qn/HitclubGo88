@@ -337,7 +337,9 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
    ✅ (2026-10-29, phần 5a) bộ đọc hai nguồn trên bản lưu thật (`059f8f8`: 6 bài, hai nguồn khớp 35/35 đài-ngày chung). ✅ (2026-10-29,
    phần 5b) server: V132, `LoDeClassicDriver`, REST `/lode/*` (11 lệnh), chat `lode`, live `/lode/live`, Caddy `/lode/*` gộp `//` —
    test trên PostgreSQL thật (kho 4, người lái 8, REST 9 khung vàng, socket 2 trên host thật, lịch đài 1) + đột biến (`NHAT-KY.md`).
-   Còn: vá client 302 (§12), deploy, e2e một ngày thật.
+   ✅ (2026-10-29) vá client #17 (`ba0efdbd37bc97dd`), deploy `e3966ea`, công tắc MỞ; kỳ thật đầu tiên (Bắc 29/10): chốt 18:00:00, bảng
+   giữ 18:34:30 (hai nguồn khớp; xoso.com.vn, xosodaiphat.com trùng 27/27), quyết toán 5/5 vé khớp phép tính độc lập, ký quỹ về 0, đối
+   soát sạch (`NHAT-KY.md`).
 6. **Can thiệp P8** (§11 + trang admin) → verify: set ĐB ⇒ kỳ ra đúng ĐB, sổ cân; auto thua 100 % ⇒ `HouseNet` ≥ mọi ứng viên; phanh
    đọc lỗi ⇒ RNG + đột biến: đảo dấu `HouseNet` ⇒ ĐỎ.
 7. Mỗi bước: `NHAT-KY.md`, bảng thuật ngữ `CLAUDE.md` (§17), `VAN-HANH.md` (công tắc, đối soát), `README.md`, commit tiếng Anh.

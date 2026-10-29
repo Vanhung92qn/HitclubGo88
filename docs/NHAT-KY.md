@@ -5,6 +5,59 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề (gid 302) lên production, công tắc MỞ, kỳ thật đầu tiên (main `e3966ea`)
+
+- **Việc:** theo lựa chọn của chủ dự án ("Deploy, rồi mở 302 để thử"): phát hành vá client #17 trước (`ba0efdbd37bc97dd`, bắt buộc
+  vì L2), gộp `game/lode` vào `main`, một lượt CI trên VPS, deploy, mở công tắc, chơi thử một kỳ thật.
+- **CI** (`176408a`, một lượt): python 756/759, Caddy 149/149, backend 6583/6612 — 17 đỏ.
+  - 3 của làn này: `LiveMigrationTests` (bốn danh sách migration đã áp vẫn dừng ở `RongHoRunningRound`) ⇒ sửa ở `e3966ea`, 11/11 trên
+    PostgreSQL.
+  - 14 có sẵn trên `main` từ làn khác: 11 bài hũ (quỹ Bầu Cua 40 tr ↔ 50 tr của V049 — `BauCuaJackpotTests` 5, `JackpotCommandsTests` 2,
+    `JackpotEndpointContractTests` 1, ba bài hũ của `SocketGatewayTests`); `CardDealLeversTests` (danh sách game bài có thêm gid 6, 7
+    của Poker / Xì Tố); `TaiXiuNarrationTests.A_round_refunded…` và `SocketProtocolTests.The_sweep_finds_a_login_ended…` — chạy riêng
+    trên cây đã gộp xanh 2/2 ⇒ chập chờn dưới tải.
+  - Cổng `--without-staging` đòi CI PASS của đúng commit ⇒ auto mode chặn `--without-ci` khi agent tự làm ("CI Bypass"); **chủ dự án
+    duyệt `--without-ci`** (hỏi trong chat).
+- **Deploy** `--without-staging --without-ci` từ `C:\deploy-lode`: gamehost blue `906329c`, `live api revision = 906329c (commit
+  e3966ea)`; migrator áp `20261029163000_LoDeClassic`; game-probe PASS 17 game (302 "paused on purpose … driven (epoch 1), which
+  honours the switch"). Hiện vật: 36 đài, danh mục 13/15/16 (Bắc/Trung/Nam), trigger `trg_lode_draw_assert_kept_sheet` bật; log
+  gamehost/api/worker 0 Error; `reconcile` sạch.
+- **Công tắc 302 MỞ** 10:26:05 UTC (`game-switch 302 open --by owner`): người lái mở 47 kỳ (29/10 → 05/11). Kỳ Nam và Trung của hôm nay
+  không mở — đã quá giờ chốt lúc deploy xong (17:25).
+- **Chơi thử**, tài khoản thử `e2e314749981` (player 19007, 200 tr, đã đánh dấu thử; mật khẩu chỉ nằm trong tệp tạm của phiên, đã xoá):
+  - 5 vé kỳ Bắc 29/10 (kỳ 580) bằng đúng các lời gọi REST của client: Lô 2 số 27-68 (1K/con), Đề ĐB 35-79 (10K), Xiên 2 27-68 (10K),
+    Trượt Xiên 4 01-02-03-04 (10K), Lô 3 số 179 (1K) = 117.000. Bước 2 trả `{"success":true,"msg":"Đánh đề thành công"}`; ký quỹ
+    (kind 26) giữ 117.000.
+  - Bình Định hôm nay (đã quá giờ chốt): bước 1 trả `note` "*Đã hết thời gian chốt sổ hôm nay…" kèm `date 05-11-2026`; đặt lại theo ngày
+    đó được (kỳ 621) ⇒ vá LOW "giữ kỳ 8 ngày" chạy thật. Vé 18.000 này tự quyết toán ngày 05/11.
+  - `/lode//startdate` (dạng URL của client) qua Caddy: 200. WS live: `{"command":1}` ⇒ bảng, ping ⇒ PONG. WS chat: `login` ⇒
+    `{"command":"login"}`, `fetchChatBox lode` ⇒ `[]`, `lode_ticket` không trả lời.
+  - Client thật trong một Chrome headless riêng (hồ sơ tạm, cổng 9333, lái bằng giao thức DevTools + `e2e/cockpit/dist/cockpit.js`;
+    chrome-devtools MCP bị trình duyệt của một phiên khác giữ hồ sơ — không đụng): bấm `ico_lode` như người chơi ⇒ bundle `lode`
+    `a299c`, Miền Bắc 29-10-2026, đếm ngược tới 18:15, "1 ăn 98", chat mở — cả khi đăng nhập bằng form lẫn khi sảnh tự đăng nhập lúc
+    tải lại trang.
+- **Kỳ thật đầu tiên** (kỳ 580, Miền Bắc 29/10):
+  - Chốt sổ 18:00:00. Đọc hai nguồn từ 18:15:01, mỗi 30 s một cặp (80 lần đọc, 0 lỗi). Lúc 18:15:01 người lái giữ luôn bảng Bắc 22–28/10
+    mà cả hai trang cùng hiện (lịch tra kết quả của client).
+  - 18:34:30 hai nguồn cùng có bảng trọn và giống từng số ⇒ giữ (`sheet_from 4`), ghi vào kỳ; 18:34:31 quyết toán.
+  - Bảng (ĐB 53401 … G7 96-49-18-55) trùng 27/27, đúng thứ tự giải, với hai trang thứ ba không phải nguồn của server (xoso.com.vn,
+    xosodaiphat.com).
+  - Tiền: tính lại độc lập (Python, theo câu luật của danh mục) khớp 5/5 vé — Lô 2 số "27" về một nháy (G4 2827) ⇒ trả 98.000; các vé
+    khác 0 (Trượt Xiên 4 thua vì ĐB đuôi 01). Ký quỹ về 0; số dư 199.963.000 = 199.865.000 + 98.000; `/history` thắng +44.000, thua đủ
+    vé; `/results`, `/lastdate` đúng; `reconcile` sạch (5.994 tài khoản); gamehost 0 Error.
+  - `/winner-list` rỗng: đúng thiết kế — top ngày bỏ tài khoản thử và tên đám đông (`LoDeHistoryStore.cs:237`).
+- **Chủ dự án báo** client 302 hiện "Mất kết nối tới máy chủ!": chưa tái hiện được (client thật vào được Lô Đề trên cả hai đường đăng
+  nhập). Trước 17:25 server chưa có tuyến `/lode/` của 302 ⇒ client báo đúng câu này (không lấy được cấu hình, `LoDeController.ts:77`).
+  Trang của chủ dự án tải lại 11 lần từ 17:26 tới 17:39. Đã nhờ chủ dự án tải lại, còn lỗi thì gửi Console/Network.
+- 🔴 **Cạm bẫy:**
+  - `main` đang đỏ 14 bài của làn khác ⇒ `deploy --without-staging` (đòi CI PASS) không qua được tới khi các làn đó sửa; làn cần deploy
+    phải xin `--without-ci` — hỏi ngay khi CI xong: lượt chờ trả lời đã làm lỡ kỳ Nam và Trung của hôm nay.
+  - `POST /id login` tạo login mới và thu hồi login cũ của cùng người chơi (`revoke_reason 3`) ⇒ script REST đăng nhập lại sẽ đá phiên
+    trình duyệt đang mở của chính tài khoản đó (trang về sảnh, chưa đăng nhập).
+  - Git Bash đổi đối số bắt đầu bằng `/` (`/lode/user`) thành đường dẫn Windows khi gọi chương trình Windows (Python) ⇒
+    `MSYS_NO_PATHCONV=1`.
+- **Còn:** bước 6 (can thiệp P8); LOW huỷ / giữ chạy đua (`THIET-KE-LO-DE.md` §14).
+
 ## 2026-10-29 — Poker (gid 6) + Xì Tố (gid 7) trên production: deploy `d0e6c2e`, vá client #13 phát hành, công tắc 6/7 mở để thử
 
 - **Việc**: chủ dự án "Deploy xong bạn mở MCP devtools chrome test luôn như một user đang chơi" ⇒ lead push `main` `d0e6c2e`
