@@ -75,6 +75,39 @@ public sealed class CardBotAdminViewsTests(PostgresFixture fixture)
         Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'card.bots.stop'"));
     }
 
+    /// <summary>
+    /// The admin's "Hôm nay" counts no round of bots alone — staged for a person (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E;
+    /// the owner 2026-10-29) —; a round a person is dealt in counts, the bots' nets and rake of it alone.
+    /// </summary>
+    [Fact]
+    public async Task The_day_counts_no_round_of_bots_alone_and_counts_the_round_a_person_is_dealt_in()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CardTableWorld.CreateAsync(db);
+        var (ann, bob, cat) = (await world.PlayerAsync(), await world.PlayerAsync(), await world.PlayerAsync());
+        await world.AsOwnerAsync($"UPDATE identity.player SET kind = 2 WHERE id IN ({ann.Id}, {bob.Id})");
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var admin = new CardBotAdmin(backoffice);
+        var before = await ClockAsync(db, seconds: -60);
+
+        var table = await world.TableAsync(seats: 4);
+        await world.SitAsync(table, 0, ann);
+        await world.SitAsync(table, 1, bob);
+        var staged = await world.RoundIdAsync();
+        Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Applied>(await world.Store.HoldAsync(world.HoldOf(staged, table, ann, bob), Ct));
+        Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await world.Store.SettleAsync(world.SettlementOf(staged, 8_000, -8_000, 8_000), Ct));
+        Assert.Empty(await admin.DayAsync(before, Ct));
+
+        // The person cat in the next round: ann wins it (less the rake, 2 % of 6,000), bob and cat lose 3,000 each.
+        await world.SitAsync(table, 2, cat);
+        var played = await world.RoundIdAsync();
+        Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Applied>(await world.Store.HoldAsync(world.HoldOf(played, table, ann, bob, cat), Ct));
+        Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await world.Store.SettleAsync(world.SettlementOf(played, 6_000, 6_000, -3_000, -3_000), Ct));
+
+        var day = Assert.Single(await admin.DayAsync(before, Ct));
+        Assert.Equal((1L, 2L, 5_880L - 3_000, 120L), (day.Rounds, day.Bots, day.Net, day.Rake));
+    }
+
     // The database's own clock — the one that stamps a round's end — moved by some seconds.
     private static async Task<DateTimeOffset> ClockAsync(TestDatabase db, int seconds) =>
         DateTimeOffset.FromUnixTimeMilliseconds(await db.ScalarAsync<long>("SELECT (extract(epoch FROM clock_timestamp()) * 1000)::bigint") + (seconds * 1_000L));

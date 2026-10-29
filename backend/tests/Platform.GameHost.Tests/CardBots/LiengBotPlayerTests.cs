@@ -121,6 +121,24 @@ public sealed class LiengBotPlayerTests
     }
 
     [Fact]
+    public void Its_turn_is_near_the_end_once_every_other_seat_still_in_the_round_has_acted()
+    {
+        var bot = Bot();
+        bot.Read(Wire(Snapshot(myChips: BuyIn)));
+        bot.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
+        bot.Read(Wire(LiengFrames.BettingOpened(Other)));
+        Assert.False(bot.NearTheEnd);
+
+        // The other seat checks: this seat's turn may close the betting.
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Check, Stake, BuyIn - Stake), Me, maxBet: Stake)));
+        Assert.True(bot.NearTheEnd);
+
+        // It raises: the other seat's turn, not this one's.
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Me, LiengSeatStatus.Raise, 3_000, BuyIn - 3_000), Other, maxBet: 3_000)));
+        Assert.False(bot.NearTheEnd);
+    }
+
+    [Fact]
     public void The_end_of_a_round_counts_it_and_a_seat_left_short_buys_again()
     {
         var bot = Bot();

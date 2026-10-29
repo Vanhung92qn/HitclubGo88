@@ -53,7 +53,7 @@ internal sealed class TableHost(
     RegistryWriter writer,
     GameSwitchCache switches,
     IEnumerable<ITableGame> games,
-    ILogger logger) : BackgroundService, IDrainParticipant, ITableDoor, IAsyncDisposable
+    ILogger logger) : BackgroundService, IDrainParticipant, ITableDoor, ITableStaging, IAsyncDisposable
 {
     /// <summary>The pause before a statement of the start-up that got no answer is sent again: the first, and the most it grows to.</summary>
     public static readonly TimeSpan RetryFirst = TimeSpan.FromMilliseconds(200);
@@ -176,6 +176,14 @@ internal sealed class TableHost(
 
     /// <summary>The tables this host holds, as anybody may look at them: none before its slot is swept. What the card bots' director reads.</summary>
     public IReadOnlyList<TableLook> Look() => _serving?.Directory.Look() ?? [];
+
+    /// <summary>A permit for one round of machines alone at one of this host's tables (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E): none before the slot is swept.</summary>
+    public ValueTask<bool> StageAsync(long tableId, CancellationToken cancellationToken) =>
+        _serving is { } serving ? serving.Directory.StageAsync(tableId, cancellationToken) : ValueTask.FromResult(false);
+
+    /// <summary>A machine's ask to hold its staged round's clock for a person (part E): none before the slot is swept.</summary>
+    public ValueTask<bool> HoldAsync(long tableId, int place, long playerId, CancellationToken cancellationToken) =>
+        _serving is { } serving ? serving.Directory.HoldAsync(tableId, place, playerId, cancellationToken) : ValueTask.FromResult(false);
 
     /// <summary>Started and supervised from HERE, before the host serves: since .NET 10 ExecuteAsync starts later, on the thread pool.</summary>
     public override Task StartAsync(CancellationToken cancellationToken)

@@ -90,6 +90,24 @@ internal sealed record TablePolicy
     /// <summary>A table at which ONE seat has sat alone for this long is closed (the owner's answer 6: 15 minutes).</summary>
     public TimeSpan AloneKept { get; init; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// How long the card bots' director's permit lets the machines of a table no person sits at be dealt ONE round staged
+    /// for a person (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E): time for their "ready" and the start — or a countdown.
+    /// </summary>
+    public TimeSpan StagePermit { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The most a staged round's clock is held for a person (the owner 2026-10-29: 30 minutes): then the turn is played as
+    /// any turn whose clock ran out, and the machines play the round out.
+    /// </summary>
+    public TimeSpan StagedHold { get; init; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Of the joins into a pool that has a held table with a place free, the share sent there — in percent (the owner
+    /// 2026-10-29: about 30%, the rest to a table where the bots wait).
+    /// </summary>
+    public int HeldJoinPercent { get; init; } = 30;
+
     /// <summary>A player's "Báo quây" is RECORDED once in this long; every one is answered (docs/THIET-KE-P6.md §5.13).</summary>
     public TimeSpan ReportEvery { get; init; } = TimeSpan.FromSeconds(60);
 

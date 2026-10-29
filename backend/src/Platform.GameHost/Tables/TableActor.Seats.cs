@@ -75,6 +75,11 @@ internal sealed partial class TableActor
             Shown = confirm.Balances,
         };
         _seats[held.Place] = seat;
+        if (!seat.Machine)
+        {
+            PersonSat();
+        }
+
         var binding = _audience.Bind(seat.Place, seat.PlayerId, confirm.Watch);
         if (_stage == Stage.Waiting)
         {

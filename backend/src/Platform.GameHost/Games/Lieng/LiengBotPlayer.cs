@@ -52,6 +52,9 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
     private string? _turn;
     private int _raises;
 
+    // The seats that have bet, called, checked or folded in the round, as its 701 told: not known after a resume.
+    private readonly HashSet<string> _acted = new(StringComparer.Ordinal);
+
     // This turn's move: decided once, sent once.
     private CardBotIntent? _move;
     private bool _moveSent;
@@ -59,6 +62,12 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
     private string? _refusal;
 
     public bool InRound => _playing && _dealt;
+
+    /// <summary>
+    /// It is this seat's turn and every other seat still in the round has acted once at least: the turn may be the betting's
+    /// last (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E) — once every seat has acted, the betting may close with no turn left.
+    /// </summary>
+    public bool NearTheEnd => InRound && _turn == _me && _acted.Count > 0 && _seats.Where(seat => seat.Key != _me && !seat.Value.Folded).All(seat => _acted.Contains(seat.Key));
 
     public int RoundsPlayed { get; private set; }
 
@@ -213,6 +222,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
             _dealt = true;
             _hand = new Hand(hand);
             _seats.Clear();
+            _acted.Clear();
             foreach (var row in rows.Where(row => IsTrue(row["pi"])))
             {
                 var uid = Text(row["uid"])!;
@@ -261,6 +271,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         _maxBet = _stake;
         _turn = null;
         _raises = 0;
+        _acted.Clear();
         NewTurn();
     }
 
@@ -269,6 +280,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         _playing = true;
         if (payload["fP"] is JsonObject moved && Text(moved["uid"]) is { } uid && _seats.TryGetValue(uid, out var seat))
         {
+            _acted.Add(uid);
             var bet = TryInteger(moved["cb"], out var cb) ? cb : seat.Bet;
             var left = TryInteger(moved["m"], out var m) ? m : seat.Chips - bet;
             _seats[uid] = seat with
@@ -316,6 +328,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         _seats.Clear();
         _turn = null;
         _raises = 0;
+        _acted.Clear();
         _answerAwaited = false;
         _wordSentAt = null;
         NewTurn();

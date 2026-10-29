@@ -5,6 +5,67 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-30 — Bot game bài: ván dàn sẵn chờ người (phần E) — khoảng 30% lần vào gặp bot đang đánh dở gần hết
+
+- **Việc** (chủ dự án 2026-10-29: "kiểu 70% là bot ngồi chờ sẵn chưa chơi, còn 30% là vào thấy bot đang chơi … ván nó lở dở gần
+  hết nó đứng chờ người vào"). Kế hoạch được duyệt theo cả bốn đề xuất: cả 5 game một lượt; giữ ván tối đa 30 phút rồi bot đánh
+  nốt; ván chỉ có bot không tính vào lãi/lỗ ngày của bot (gỡ lỗ) và ô "Hôm nay"; tỉ lệ cố định 30%. Thiết kế:
+  `THIET-KE-BOT-GAME-BAI.md` §4.8; khung: `THIET-KE-P6.md` §5.10 "Ván dàn sẵn chờ người".
+- **Tệp chính**:
+  - lõi bàn: `Tables/TableActor.Staging.cs` (mới: giấy phép, giữ, thả), `TableActor.cs` (`Held`, `MachinesDealt`, `Retire` thả
+    giữ), `.Round.cs` (chốt chia ván nhận giấy phép; đồng hồ mới bỏ cờ giữ), `.Countdown.cs`, `.Seats.cs` (`PersonSat`),
+    `TableMessages.cs` (`StageRound`, `HoldRound`), `TableStaging.cs` (mới, `ITableStaging`), `TableDirectory.cs` (`Match` ưu tiên bàn
+    đang giữ 30%, hai lời hỏi bàn), `TableHost.cs`, `TablePolicy.cs` (`StagePermit`, `StagedHold`, `HeldJoinPercent`);
+  - bot: `CardBotDirector` (`StageRoundsAsync`, `KeepThePools` trả bể đang giữ), `CardBotSeat` (`Stage`, `HoldAsync`, `HoldMost`,
+    `RoundsPlayed` chỉ đếm ván bắt đầu khi có người), `ICardBotPlayer.NearTheEnd` + 5 bot game;
+  - tiền đọc: `CardDealLevers.NetsSinceAsync`, `CardBotAdmin.DayAsync` (chỉ ván có ghế không phải bot); DI `CardTableHosting.cs`.
+  - Ba tệp đóng băng (`RoomGateway.cs`, `TableGame.cs`, `TableStoreContract.cs`) không đổi.
+- **Nghiệp vụ đổi**:
+  - Mỗi bể bot đang ngồi chờ, bàn từ 3 ghế, giữ một ván dàn sẵn: director chọn bàn không người có ≥ 2 bot, bàn cấp giấy phép chia
+    một ván chỉ-máy (1 phút); bot sẵn sàng / bắt đầu như khi có người; tới "gần cuối" (TL/Sâm: ghế còn ≤ 3 lá · Phỏm: vòng bốc
+    cuối · MB: ghế cuối chưa xếp · Liêng: tới lượt mình, mọi ghế khác đã đi) bot giữ nước và xin bàn kéo đồng hồ thành 30 phút.
+  - Người bấm ô: khoảng 30% được gửi tới bàn đang giữ, ngồi xem; đồng hồ đủ thanh lại, bot đánh nốt rồi ván sau chia cả người.
+  - Không ai vào: bot thả sau 25 phút, đánh nốt bằng nước của mình; bàn đó không dàn nữa tới khi có người ngồi. Đổi bot và cắt bể
+    thừa không đụng bàn đang chơi ván dàn; bể về 0 / tắt game ⇒ bot của bàn đó cũng rời (thả ngay). Host nghỉ ⇒ bàn thả giữ.
+  - Gỡ lỗ và "Hôm nay" không tính ván chỉ có bot; bot ở bàn người không bị ván dàn sẵn làm rời sớm.
+  - Sửa kèm (lỗi có từ D): bot chủ bàn TL / Sâm / Phỏm đợi sau kết quả đúng pha kết quả của BÀN (5 s + 1,5 s; ăn trắng / ù dài
+    hơn), không chỉ 5 s client hiện — trước đó lời bắt đầu sớm bị từ chối "bàn đang bận" (log Error) rồi chậm thêm 3 s.
+- **Kiểm** (build cả solution):
+  - GameHost: Tables, Rooms, CardBots (số bài ở mục kiểm cuối dưới); `TableStagedRoundTests` 7 mới; `CardBotTableTests` 18 (3 mới
+    cho phần E, 3 bài của D sửa theo luật mới); `NearTheEnd` 5 game.
+  - PG thật: `CardRecoveryNetsTests` 2, `CardBotAdminViewsTests` 2 (mỗi lớp một bài mới).
+  - Đột biến, đều đỏ rồi khôi phục (đối chiếu băm từng tệp):
+    - M1 cấp giấy phép lần hai sau ván dàn;
+    - M2 người ngồi xuống không trả lại ván;
+    - M3 máy luôn được chia;
+    - M4 giữ khi có người;
+    - M5 người ngồi xuống không thả giữ;
+    - M6 thả mà vẫn giữ nửa giờ;
+    - M7 host nghỉ không thả;
+    - M8 ghép bàn bỏ qua bàn đang giữ;
+    - M9 giữ hai lần một ván;
+    - M10 gỡ lỗ tính ván chỉ-bot;
+    - M11 "Hôm nay" tính ván chỉ-bot;
+    - M12 bot giữ cả khi có người;
+    - M13 bot TL đợi lại 5 s sau kết quả (bài mốc đợi đỏ).
+- **Cạm bẫy và đánh đổi**:
+  - Liêng có hai cỡ bàn (5, 9) ⇒ hai bể ⇒ hai ván dàn cùng lúc — đúng thiết kế; bài test đầu giả định "một ván" là sai.
+  - "Mọi ghế đã đi" của Liêng chỉ đúng khi vòng cược đã khép, không còn lượt nào để giữ (3 ván trong 5 phút) ⇒ đổi thành "tới lượt
+    mình, mọi ghế KHÁC đã đi".
+  - Ván TL có thể kết thúc trước khi ai còn ≤ 3 lá (ăn trắng, một bộ lớn hết bài) ⇒ bể dàn ván khác: test tìm ván theo bàn đang
+    giữ, không giả định tổng số ván.
+  - Ván dàn sẵn được tính vào `RoundsTarget` ⇒ người vừa đến thì bot rời ngay sau ván dàn ⇒ chỉ đếm ván bắt đầu khi có người.
+  - Bot đã được bảo rời mà vẫn giữ ⇒ admin đặt bể về 0 thì bàn không trống tới 25 phút ⇒ bot đang rời thì thả.
+  - Đột biến bỏ hẳn một phép kiểm làm trường thành "không dùng" ⇒ cảnh báo thành lỗi biên dịch (M9 lần đầu): đột biến phải vô hiệu
+    phép kiểm mà vẫn đọc trường.
+  - `Match` rút ngẫu nhiên từ nguồn của bàn chỉ khi bể có bàn đang giữ: test cũ dùng nguồn kịch bản cho chia bài không lệch.
+  - Chạy cả vùng thì một bài đỏ chập chờn mà chạy riêng 10 lần không đỏ: (1) cắt bể thừa khi đường cong dao động chọn trúng bot của
+    bàn đang giữ ⇒ bot thả ván ⇒ "10 phút vẫn giữ" sai — giờ cắt / đổi bot bỏ qua bàn đang chơi; (2) bàn từ chối 5 lần lời của
+    bot 2013 (câu bị cắt trong báo lỗi, không bắt lại được nguyên văn): nhịp 3 s là lời ở bàn nói lại — khớp nhất với bắt đầu
+    trong pha kết quả ("bàn đang bận"), tức lỗi mốc đợi ở trên; đã sửa, rồi chạy lại cả vùng hai lượt (mục kiểm).
+  - Test kiến trúc `TableFrameCoreTests` đếm các phần của `TableActor` (7 → 8: `Staging`) để mỗi phần mới qua soát `await`.
+- **Chưa làm**: deploy, kiểm sống trên prod.
+
 ## 2026-10-29 — Lô Đề: trang admin — thống kê 302 + 303, set kết quả và auto thua của 303 (kế hoạch 6 bước, bước 6)
 
 - **Việc** (chủ dự án: "chưa có theo dõi thống kê trên admin … lô đề nhanh nếu được xây thêm phần set kết quả theo ý muốn"; chốt **set kết

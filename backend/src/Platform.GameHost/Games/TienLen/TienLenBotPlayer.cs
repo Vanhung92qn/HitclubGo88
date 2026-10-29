@@ -27,6 +27,9 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     // A "ready" or a start the table did not echo is said again after this.
     private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
 
+    // A seat dealt in that holds this many cards or fewer: the round is in its last tricks (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E).
+    private const int LastCards = 3;
+
     private readonly string _me = TableWire.Uid(playerId);
     private readonly HashSet<string> _others = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
@@ -42,6 +45,10 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     private bool _playing;
     private bool _justFinished;
     private DateTimeOffset? _finishedAt;
+
+    // How long the table shows the last result before an owner's start is taken (its result phase, not only the client's
+    // display: a start inside it is refused "busy"); an instant win's is longer.
+    private TimeSpan _resultShown = TienLenClock.ResultPhase;
 
     // The round, when the seat was dealt into it.
     private bool _dealt;
@@ -60,6 +67,9 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     private string? _refusal;
 
     public bool InRound => _playing && _dealt;
+
+    /// <summary>A seat of the round — this one, or another as its counts tell — holds <see cref="LastCards"/> cards or fewer.</summary>
+    public bool NearTheEnd => InRound && (_hand.Count <= LastCards || _counts.Any(seat => seat.Key != _me && seat.Value <= LastCards));
 
     public int RoundsPlayed { get; private set; }
 
@@ -93,6 +103,8 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
                 Moved(payload);
                 break;
             case TienLenWire.Finish:
+                // An instant win is the one 252 with no fP (TienLenFrames.InstantWin).
+                _resultShown = payload["fP"] is null ? TienLenClock.InstantWinResultPhase : TienLenClock.ResultPhase;
                 EndRound(played: true);
                 break;
             case TableWire.Error:
@@ -121,7 +133,7 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
 
         // A round this seat watches, the result of the last one still on the table, or a word just said.
         if (_playing
-            || (_finishedAt is { } finished && now < finished + TienLenClock.ResultDisplay)
+            || (_finishedAt is { } finished && now < finished + _resultShown)
             || (_wordSentAt is { } said && now - said < SayAgain))
         {
             return null;

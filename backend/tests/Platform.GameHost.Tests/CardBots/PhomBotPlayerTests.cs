@@ -93,6 +93,51 @@ public sealed class PhomBotPlayerTests
     }
 
     [Fact]
+    public void Its_round_is_near_the_end_once_the_stock_holds_a_draw_a_seat_or_fewer()
+    {
+        var hints = new PhomHints([], [], []);
+        var bot = Bot();
+        bot.Read(Wire(PhomFrames.Deal(new PhomDeal(Nine, FirstPlayerId: Other, [Other, Me], MayDeclare: false))));
+        Assert.False(bot.NearTheEnd);
+
+        // Two seats, a stock of seven: four draws leave three, the fifth two — the last lap.
+        bot.Read(Wire(PhomFrames.Turn(Other, 51, Me, mayEat: false)));
+        bot.Read(Wire(PhomFrames.DrawnToDrawer(Me, 27, noMeld: false, hints)));
+        bot.Read(Wire(PhomFrames.Turn(Me, 0, Other)));
+        bot.Read(Wire(PhomFrames.Drawn(Other, noMeld: false)));
+        bot.Read(Wire(PhomFrames.Turn(Other, 47, Me, mayEat: false)));
+        bot.Read(Wire(PhomFrames.DrawnToDrawer(Me, 26, noMeld: false, hints)));
+        bot.Read(Wire(PhomFrames.Turn(Me, 4, Other)));
+        bot.Read(Wire(PhomFrames.Drawn(Other, noMeld: false)));
+        bot.Read(Wire(PhomFrames.Turn(Other, 39, Me, mayEat: false)));
+        Assert.False(bot.NearTheEnd);
+        bot.Read(Wire(PhomFrames.DrawnToDrawer(Me, 25, noMeld: false, hints)));
+        Assert.True(bot.NearTheEnd);
+    }
+
+    [Fact]
+    public void The_next_ready_waits_out_the_tables_result_phase_and_a_declared_wins_longer_one()
+    {
+        PhomResultRow[] rows = [new(Other, 1_010_000, 10_000, Place: 2, Points: 0, [], []), new(Me, 990_000, -10_000, Place: 3, Points: 30, [0, 4], [])];
+
+        // Played out: the table's whole result phase — a word inside it is refused "busy" to an owner.
+        var bot = Bot();
+        bot.Read(Wire(PhomFrames.Deal(new PhomDeal(Nine, FirstPlayerId: Other, [Other, Me], MayDeclare: false))));
+        bot.Read(Wire(PhomFrames.LastDiscard(Other, 51, rows)));
+        Assert.Null(bot.Want(Now));
+        Assert.Null(bot.Want(Now + PhomClock.ResultPhase - TimeSpan.FromMilliseconds(1)));
+        Assert.Equal("ready", Assert.IsType<CardBotIntent>(bot.Want(Now + PhomClock.ResultPhase)).Key);
+
+        // A declared win lays the winner's melds out first: longer.
+        var won = Bot();
+        won.Read(Wire(PhomFrames.Deal(new PhomDeal(Nine, FirstPlayerId: Other, [Other, Me], MayDeclare: false))));
+        won.Read(Wire(PhomFrames.Declared(Other, [], rows)));
+        Assert.Null(won.Want(Now));
+        Assert.Null(won.Want(Now + PhomClock.WinResultPhase - TimeSpan.FromMilliseconds(1)));
+        Assert.Equal("ready", Assert.IsType<CardBotIntent>(won.Want(Now + PhomClock.WinResultPhase)).Key);
+    }
+
+    [Fact]
     public void A_dry_win_is_declared_before_any_move_whoever_is_to_act()
     {
         var bot = Bot();

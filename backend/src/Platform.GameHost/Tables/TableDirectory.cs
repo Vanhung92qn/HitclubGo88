@@ -40,7 +40,7 @@ internal enum RowHeld
 /// Any thread. What the directory reads of a table is its <see cref="TableGlance"/> — a moment old at the most; the table
 /// itself has the last word (a reservation it declines sends the join to the next table).
 /// </remarks>
-internal sealed class TableDirectory : IDisposable
+internal sealed class TableDirectory : ITableStaging, IDisposable
 {
     /// <summary>The most tables a host holds open unless told otherwise (docs/THIET-KE-P6.md §5.8, <c>Tables:MaxOpen</c>).</summary>
     public const int DefaultMostTables = 6_000;
@@ -148,7 +148,9 @@ internal sealed class TableDirectory : IDisposable
     /// <summary>
     /// The table of <paramref name="pool"/> a join should ask next, or null when a new one must be opened: a table that
     /// WAITS first, the fullest first (so that tables fill up and start); then a table in play with a free place, where
-    /// the newcomer watches until the next round. Never one of <paramref name="tried"/>.
+    /// the newcomer watches until the next round. Never one of <paramref name="tried"/>. Where the pool has a table whose
+    /// round is held for a person (<see cref="TableGlance.Held"/>; docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E), about one
+    /// join in three (<see cref="TablePolicy.HeldJoinPercent"/>) is sent there first — the fullest such table.
     /// </summary>
     public TableActor? Match(PoolKey pool, IReadOnlySet<long> tried)
     {
@@ -161,7 +163,9 @@ internal sealed class TableDirectory : IDisposable
             }
 
             TableActor? best = null;
+            TableActor? held = null;
             (bool InPlay, int Free, long TableId) rank = default;
+            (int Free, long TableId) heldRank = default;
             foreach (var table in tables)
             {
                 var glance = table.Glance;
@@ -175,10 +179,43 @@ internal sealed class TableDirectory : IDisposable
                 {
                     (best, rank) = (table, its);
                 }
+
+                if (glance.Held && (held is null || (glance.Free, table.TableId).CompareTo(heldRank) < 0))
+                {
+                    (held, heldRank) = (table, (glance.Free, table.TableId));
+                }
             }
 
-            return best;
+            // Drawn only where there is a held table to send the join to: a pool without one asks nothing of the source.
+            return held is not null && _services.Random.NextBelow(100) < _services.Policy.HeldJoinPercent ? held : best;
         }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<bool> StageAsync(long tableId, CancellationToken cancellationToken) =>
+        AskAsync(tableId, reply => new StageRound(reply), cancellationToken);
+
+    /// <inheritdoc/>
+    public ValueTask<bool> HoldAsync(long tableId, int place, long playerId, CancellationToken cancellationToken) =>
+        AskAsync(tableId, reply => new HoldRound(place, playerId, reply), cancellationToken);
+
+    // A question for one table's own lane, answered in its turn: false when the table is not here, is gone, said no, or did
+    // not take the question up within the policy's patience.
+    private async ValueTask<bool> AskAsync(long tableId, Func<TableAsk<bool>, InternalMessage> question, CancellationToken cancellationToken)
+    {
+        if (Find(tableId) is not { } table)
+        {
+            return false;
+        }
+
+        var reply = new TableAsk<bool>();
+        if (!table.Post(question(reply)))
+        {
+            return false;
+        }
+
+        var asked = await reply.WithinAsync(_services.Policy.AskPatience, _services.Time, cancellationToken);
+        return asked is { Answered: true, Answer: true };
     }
 
     /// <summary>

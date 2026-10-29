@@ -60,6 +60,15 @@ internal sealed record TableIdentity(long TableId, ITableGame Game, long Stake, 
 internal sealed record TableGlance(
     bool Closed, bool InPlay, bool TakesSeats, int Free, ImmutableArray<long> Seated, ImmutableArray<long> Reserved, ImmutableArray<long> Rows, ImmutableArray<long> LeavingRows)
 {
+    /// <summary>
+    /// The round in play was dealt to machines alone and its clock is held for a person (docs/THIET-KE-BOT-GAME-BAI.md
+    /// §4.7, part E): somebody who sits down now watches the machines play it out.
+    /// </summary>
+    public bool Held { get; init; }
+
+    /// <summary>Since a person last sat here, a round was dealt to machines alone: no other is, until a person sits (part E).</summary>
+    public bool MachinesDealt { get; init; }
+
     /// <summary>The player has a seat here, or a place kept: a room frame of an unbound socket of theirs is answered by closing it.</summary>
     public bool Holds(long playerId) => Seated.Contains(playerId) || Reserved.Contains(playerId);
 
@@ -376,7 +385,9 @@ internal sealed partial class TableActor : IClockTarget
 
                 return ValueTask.CompletedTask;
             case Retire:
+                // A round held for a person plays on: a retiring host waits for nobody.
                 _retiring = true;
+                LiftHold();
                 return _stage == Stage.Waiting ? CloseAsync(CloseCause.Retire, stop) : ValueTask.CompletedTask;
             case Unretire:
                 _retiring = false;
@@ -392,6 +403,12 @@ internal sealed partial class TableActor : IClockTarget
                 var round = _liveRound ?? 0;
                 Say(_metrics.ActorFault, () => TableLog.TableFault(_logger, TableId, round, "the host's clock", broke.Fault));
                 return CloseAsync(CloseCause.Fault, stop);
+            case StageRound stage:
+                OnStage(stage);
+                return ValueTask.CompletedTask;
+            case HoldRound hold:
+                OnHold(hold);
+                return ValueTask.CompletedTask;
             default:
                 throw new InvalidOperationException($"A message of the table's own of an unknown kind: {message.GetType().Name}.");
         }
@@ -422,7 +439,7 @@ internal sealed partial class TableActor : IClockTarget
             }
 
             // Before anything is told afresh: what this turn tells the pages must not show a countdown that is over.
-            if (_countdown is not null && (_stage != Stage.Waiting || ReadyCount() < _game.Rules.MinimumPlayers || !PersonReady()))
+            if (_countdown is not null && (_stage != Stage.Waiting || ReadyCount() < _game.Rules.MinimumPlayers || !(PersonReady() || StagePermitted())))
             {
                 EndCountdown();
             }
@@ -463,6 +480,12 @@ internal sealed partial class TableActor : IClockTarget
                 break;
             case PlayerMessage fromPlayer:
                 fromPlayer.Decline();
+                break;
+            case StageRound stage:
+                stage.Reply.Decline();
+                break;
+            case HoldRound hold:
+                hold.Reply.Decline();
                 break;
             default:
                 break;
@@ -543,7 +566,11 @@ internal sealed partial class TableActor : IClockTarget
             seated.ToImmutable(),
             [.. _reservations.Values.Select(reserved => reserved.PlayerId)],
             rows.ToImmutable(),
-            leaving.ToImmutable());
+            leaving.ToImmutable())
+        {
+            Held = _held && !closed,
+            MachinesDealt = _machinesDealt,
+        };
     }
 
     /// <summary>The host's clock could not tell this table of a deadline: the table is faulty.</summary>

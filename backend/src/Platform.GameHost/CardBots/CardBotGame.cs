@@ -60,6 +60,12 @@ internal interface ICardBotPlayer
     /// <summary>The seat is dealt into a round being played: it may not leave before the round's end.</summary>
     bool InRound { get; }
 
+    /// <summary>
+    /// The round the seat is dealt into is near its end, by what the seat's own frames told it: where a bot of a round staged
+    /// for a person holds it (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E). False out of a round.
+    /// </summary>
+    bool NearTheEnd { get; }
+
     /// <summary>Rounds the bot was dealt into that have ended since it sat down.</summary>
     int RoundsPlayed { get; }
 

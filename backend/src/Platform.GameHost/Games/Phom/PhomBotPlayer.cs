@@ -39,6 +39,10 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     private bool _justFinished;
     private DateTimeOffset? _finishedAt;
 
+    // How long the table shows the last result before an owner's start is taken (its result phase, not only the client's
+    // display: a start inside it is refused "busy"); a declared win's is longer.
+    private TimeSpan _resultShown = PhomClock.ResultPhase;
+
     // The round, when the seat was dealt into it.
     private bool _dealt;
     private CardSet _hand;
@@ -62,6 +66,9 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     private string? _refusal;
 
     public bool InRound => _playing && _dealt;
+
+    /// <summary>The stock holds a draw a seat or fewer: the round's last lap (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E). Not known after a resume.</summary>
+    public bool NearTheEnd => InRound && _table?.Seen is { } seen && seen.Stock <= seen.Seats.Length;
 
     public int RoundsPlayed { get; private set; }
 
@@ -119,6 +126,10 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
                 Sent(payload);
                 break;
             case PhomWire.Finish:
+                // A declared win (fP.pS 6) lays the winner's melds out before its result: its result phase is longer.
+                _resultShown = payload["fP"] is JsonObject ended && TryInteger(ended["pS"], out var how) && how == (long)PhomSeatStatus.Declared
+                    ? PhomClock.WinResultPhase
+                    : PhomClock.ResultPhase;
                 EndRound(played: true);
                 break;
             case TableWire.Error:
@@ -148,7 +159,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         }
 
         if (_playing
-            || (_finishedAt is { } finished && now < finished + PhomClock.ResultDisplay)
+            || (_finishedAt is { } finished && now < finished + _resultShown)
             || (_wordSentAt is { } said && now - said < SayAgain))
         {
             return null;

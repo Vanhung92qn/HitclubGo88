@@ -121,9 +121,38 @@ public sealed class TienLenBotPlayerTests
             new TienLenFinisher(Other, [9], Balance: 1_000_000, Net: 13_000),
             [new TienLenSeatResult(Me, 987_000, -13_000, Hand)])));
 
+        // The table's whole result phase, not only the client's display: a start inside it is refused "busy" to an owner.
         Assert.Equal((1, false), (bot.RoundsPlayed, bot.InRound));
         Assert.Null(bot.Want(Now));
-        Assert.Equal("ready", Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(6))).Key);
+        Assert.Null(bot.Want(Now + TienLenClock.ResultPhase - TimeSpan.FromMilliseconds(1)));
+        Assert.Equal("ready", Assert.IsType<CardBotIntent>(bot.Want(Now + TienLenClock.ResultPhase)).Key);
+
+        // An instant win — the 252 without fP — is shown longer.
+        var instant = Bot();
+        instant.Read(Wire(TienLenFrames.InstantWin(
+        [
+            new TienLenInstantWinRow(Other, 1_039_000, 39_000, [0, 1, 2, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16], InstantWinCode: 1),
+            new TienLenInstantWinRow(Me, 961_000, -39_000, Hand, InstantWinCode: null),
+        ])));
+        Assert.Null(instant.Want(Now));
+        Assert.Null(instant.Want(Now + TienLenClock.InstantWinResultPhase - TimeSpan.FromMilliseconds(1)));
+        Assert.Equal("ready", Assert.IsType<CardBotIntent>(instant.Want(Now + TienLenClock.InstantWinResultPhase)).Key);
+    }
+
+    [Fact]
+    public void Its_round_is_near_the_end_once_a_seat_of_it_holds_three_cards_or_fewer()
+    {
+        var bot = Bot();
+        Assert.False(bot.NearTheEnd);
+        bot.Read(Wire(TienLenFrames.Deal(new TienLenDeal(Hand, FirstPlayerId: Other, DealtPlayerIds: [Other, Me]))));
+        Assert.False(bot.NearTheEnd);
+
+        // The other seat plays a straight of ten, 3 to Q: three cards left to it.
+        bot.Read(Wire(TienLenFrames.Played(Other, [9, 14, 19, 20, 25, 30, 35, 36, 41, 46], nextPlayerId: Me)));
+        Assert.True(bot.NearTheEnd);
+
+        bot.Read(Wire(TienLenFrames.Finished(new TienLenFinisher(Other, [9], Balance: 1_000_000, Net: 13_000), [new TienLenSeatResult(Me, 987_000, -13_000, Hand)])));
+        Assert.False(bot.NearTheEnd);
     }
 
     [Fact]

@@ -36,12 +36,13 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
     private DateTimeOffset? _wordSentAt;
     private bool _playing;
 
-    // The round, when the seat was dealt into it.
+    // The round, when the seat was dealt into it — and the other seats of it that are done, as their 603 told.
     private bool _dealt;
     private ImmutableArray<Card> _hand = [];
     private int _players;
     private bool _done;
     private bool _declareRefused;
+    private readonly HashSet<string> _othersDone = new(StringComparer.Ordinal);
 
     // The rows: laid out once, sent once.
     private ArrangedHand? _laid;
@@ -51,6 +52,9 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
     private string? _refusal;
 
     public bool InRound => _playing && _dealt;
+
+    /// <summary>Every other seat of the round is done: this one, not yet, is the last (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E).</summary>
+    public bool NearTheEnd => InRound && !_done && _players > 1 && _othersDone.Count >= _players - 1;
 
     public int RoundsPlayed { get; private set; }
 
@@ -84,10 +88,23 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
                 Deal(payload);
                 break;
             case MauBinhWire.Arranged:
-                if (Text(payload["uid"]) == _me)
+                if (Text(payload["uid"]) is not { } arranged)
+                {
+                    break;
+                }
+
+                if (arranged == _me)
                 {
                     _done = IsTrue(payload["iar"]);
                     _answerAwaited = false;
+                }
+                else if (IsTrue(payload["iar"]))
+                {
+                    _othersDone.Add(arranged);
+                }
+                else
+                {
+                    _othersDone.Remove(arranged);
                 }
 
                 break;
@@ -170,11 +187,20 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
 
         if (resume && _playing && mine?["cs"] is JsonArray cards)
         {
-            // Back in a running round: its thirteen cards as last laid out, and whether it is done.
+            // Back in a running round: its thirteen cards as last laid out, whether it is done, and which other seats are.
             _dealt = true;
             _hand = Cards(cards);
             _players = rows.Count(row => IsTrue(row["pi"]));
             _done = TryInteger(mine["pS"], out var status) && status == Done;
+            _othersDone.Clear();
+            foreach (var row in rows.Where(row => row != mine && IsTrue(row["pi"]) && TryInteger(row["pS"], out var other) && other == Done))
+            {
+                if (Text(row["uid"]) is { } uid)
+                {
+                    _othersDone.Add(uid);
+                }
+            }
+
             NewRows();
         }
         else if (!_playing)
@@ -207,6 +233,7 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
         _players = (payload["lpi"] as JsonArray ?? []).Count;
         _done = false;
         _declareRefused = false;
+        _othersDone.Clear();
         NewRows();
     }
 
@@ -222,6 +249,7 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
         _hand = [];
         _done = false;
         _declareRefused = false;
+        _othersDone.Clear();
         _answerAwaited = false;
         _wordSentAt = null;
         NewRows();

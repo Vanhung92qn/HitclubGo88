@@ -194,6 +194,7 @@ internal static class CardTableHosting
             provider.GetRequiredService<ICardBotReserve>(),
             () => provider.GetRequiredService<TableHost>().Look(),
             provider.GetRequiredService<RoomServices>().Rooms,
+            provider.GetRequiredService<TableHost>(),
             provider.GetServices<ITableGame>(),
             provider.GetServices<ICardBotGame>(),
             new CardBotPresence(provider.GetServices<ICardBotGame>(), provider.GetRequiredService<BusinessCalendar>().TimeZone),

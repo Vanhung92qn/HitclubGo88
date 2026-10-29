@@ -111,6 +111,28 @@ public sealed class MauBinhBotPlayerTests
         Assert.Null(done.Want(Now));
     }
 
+    [Fact]
+    public void It_is_the_last_of_its_round_once_every_other_seat_is_done_and_not_once_it_is_done_itself()
+    {
+        var bot = Bot();
+        bot.Read(Wire(Deal(Plain)));
+        Assert.False(bot.NearTheEnd);
+
+        // The other seat says "Xếp Xong", then lays its rows out again, then is done once more.
+        bot.Read(Wire(MauBinhFrames.Arranged(Other, done: true)));
+        Assert.True(bot.NearTheEnd);
+        bot.Read(Wire(MauBinhFrames.Arranged(Other, done: false)));
+        Assert.False(bot.NearTheEnd);
+        bot.Read(Wire(MauBinhFrames.Arranged(Other, done: true)));
+        bot.Read(Wire(MauBinhFrames.Arranged(Me, done: true)));
+        Assert.False(bot.NearTheEnd);
+
+        // Back in a round after a resume: the seats the snapshot says are done count.
+        var resumed = Bot();
+        resumed.Read(Wire(MauBinhFrames.ResumeSnapshot(Snapshot(TablePhase.Playing, owner: Other), new MauBinhResume(Me, Plain, null, 40_000, [new MauBinhSeatState(Other, true, true), new MauBinhSeatState(Me, true, false)]))));
+        Assert.True(resumed.NearTheEnd);
+    }
+
     private static MauBinhBotPlayer Bot() => new(Me, new BaselineArranger(), new CryptoRandomSource());
 
     private static JsonArray Deal(int[] hand) => MauBinhFrames.Deal(hand, [Other, Me]);

@@ -44,10 +44,10 @@ public sealed partial class TableFrameCoreTests
     public void A_table_waits_for_its_own_rounds_money_for_its_mail_and_for_nothing_else()
     {
         // TableActor.cs and its parts: Round, Seats, Closing — and Policy (the idle policy of a waiting table, P6.4b),
-        // Countdown (the second way a round starts: the p6-framework pack) and Stack (the table stack's buy-in and short
-        // seats: the p6-framework-2 pack).
+        // Countdown (the second way a round starts: the p6-framework pack), Stack (the table stack's buy-in and short
+        // seats: the p6-framework-2 pack) and Staging (a round staged for a person: docs/THIET-KE-BOT-GAME-BAI.md §4.8).
         var actor = Actor.ToList();
-        Assert.Equal(7, actor.Count);
+        Assert.Equal(8, actor.Count);
         var code = string.Join('\n', actor.Select(file => file.Value));
 
         // Everything a table's loop awaits: its mail, a request of its round's money (and the pause before it is sent

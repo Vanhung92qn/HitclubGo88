@@ -110,8 +110,9 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
-    /// Each card game's bots in the rounds SETTLED at or after <paramref name="since"/> — the ledger's own nets — by game; a
-    /// game whose bots played none is left out.
+    /// Each card game's bots in the rounds SETTLED at or after <paramref name="since"/> that dealt a person in — the ledger's
+    /// own nets — by game; a game whose bots played none is left out. A round of bots alone, staged for a person
+    /// (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E), is not counted (the owner 2026-10-29), as the host's recovery does not.
     /// </summary>
     public async Task<IReadOnlyList<CardBotDay>> DayAsync(DateTimeOffset since, CancellationToken cancellationToken)
     {
@@ -124,6 +125,10 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
               JOIN game.card_round AS r ON r.id = rs.round_id
               JOIN identity.player AS p ON p.id = rs.player_id
              WHERE rs.round_id >= day.first AND r.status = 2 AND r.ended_at >= $1 AND p.kind = 2
+               AND EXISTS (SELECT 1
+                             FROM game.card_round_seat AS o
+                             JOIN identity.player AS op ON op.id = o.player_id
+                            WHERE o.round_id = r.id AND op.kind <> 2)
              GROUP BY r.game_id
              ORDER BY r.game_id
             """);

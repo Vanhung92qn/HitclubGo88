@@ -100,6 +100,20 @@ public sealed class SamLocBotPlayerTests
     }
 
     [Fact]
+    public void Its_round_is_near_the_end_once_the_play_is_open_and_a_seat_of_it_holds_three_cards_or_fewer()
+    {
+        var bot = Bot();
+        bot.Read(Wire(SamLocFrames.Deal(new SamLocDeal(Weak, [Other, Me]))));
+        Assert.False(bot.NearTheEnd);
+
+        // The play opens and the other seat leads a straight of seven, 3 to 9: three cards left to it.
+        bot.Read(Wire(SamLocFrames.Opened(Other, declared: false)));
+        Assert.False(bot.NearTheEnd);
+        bot.Read(Wire(SamLocFrames.Played(Other, [10, 13, 19, 20, 25, 30, 34], nextPlayerId: Me)));
+        Assert.True(bot.NearTheEnd);
+    }
+
+    [Fact]
     public void A_hand_that_goes_through_is_declared_and_the_declarer_leads_its_way_through()
     {
         var bot = Bot();
@@ -179,10 +193,11 @@ public sealed class SamLocBotPlayerTests
             new SamLocInstantWinRow(Me, 980_000, -20_000, Weak, InstantWinCode: null),
         ])));
 
+        // The table's whole result phase of a win at the deal: a word inside it is refused "busy" to an owner.
         Assert.Equal((1, false), (bot.RoundsPlayed, bot.InRound));
-        Assert.Null(bot.Want(Now.AddSeconds(1)));
-        Assert.Null(bot.Want(Now.AddSeconds(7)));
-        Assert.Equal("ready", Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(11))).Key);
+        Assert.Null(bot.Want(Now));
+        Assert.Null(bot.Want(Now + SamLocClock.InstantWinResultPhase - TimeSpan.FromMilliseconds(1)));
+        Assert.Equal("ready", Assert.IsType<CardBotIntent>(bot.Want(Now + SamLocClock.InstantWinResultPhase)).Key);
     }
 
     [Fact]
@@ -194,9 +209,11 @@ public sealed class SamLocBotPlayerTests
             new SamLocFinisher(Other, [44], [], Balance: 1_010_000, Net: 10_000, Mark: 0),
             [new SamLocSeatResult(Me, 990_000, -10_000, Weak, Mark: 0)])));
 
+        // The table's whole result phase: a word inside it is refused "busy" to an owner.
         Assert.Equal((1, false), (bot.RoundsPlayed, bot.InRound));
         Assert.Null(bot.Want(Now));
-        Assert.Equal("ready", Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(6))).Key);
+        Assert.Null(bot.Want(Now + SamLocClock.ResultPhase - TimeSpan.FromMilliseconds(1)));
+        Assert.Equal("ready", Assert.IsType<CardBotIntent>(bot.Want(Now + SamLocClock.ResultPhase)).Key);
     }
 
     [Fact]

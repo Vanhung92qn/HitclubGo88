@@ -346,8 +346,9 @@ internal sealed partial class TableActor
                 }
 
                 // Machines alone are never dealt a round (docs/THIET-KE-BOT-GAME-BAI.md §4.7): a round deals a person in,
-                // or it is not dealt — however the start, or the marks a countdown ran on, came about.
-                if (dealing.Count < _game.Rules.MinimumPlayers || dealing.TrueForAll(seat => seat.Machine))
+                // or it is not dealt — however the start, or the marks a countdown ran on, came about. The one exception is
+                // the round a director's permit lets them be dealt, staged for a person (part E: TableActor.Staging.cs).
+                if (dealing.Count < _game.Rules.MinimumPlayers || (dealing.TrueForAll(seat => seat.Machine) && !StagePermitted()))
                 {
                     RefuseStart(starter, TableWords.NobodyReady);
                     return;
@@ -630,6 +631,7 @@ internal sealed partial class TableActor
             _end = null;
             _ownerIdleSince = null;
             _aloneSince = null;
+            RoundStaged(dealing.TrueForAll(seat => seat.Machine));
             foreach (var seat in Seated())
             {
                 seat.Ready = false;
@@ -831,8 +833,11 @@ internal sealed partial class TableActor
         {
             case ClockRequest.None:
                 _roundClock = null;
+                _held = false;
                 break;
             case ClockRequest.For clock:
+                // A new clock in place of the running one: a hold for a person was the old clock's.
+                _held = false;
                 // The seat whose turn it is, still in the quiet after ITS snapshot, gets what is left of that quiet on
                 // top: its bar has not started. Nobody else's quiet lengthens a turn.
                 var after = clock.After;
@@ -851,6 +856,7 @@ internal sealed partial class TableActor
         {
             _end = end;
             _roundClock = null;
+            _held = false;
             _stage = Stage.Settling;
             Publish();
         }
@@ -881,8 +887,10 @@ internal sealed partial class TableActor
         }
         else if (_stage == Stage.Playing && _roundClock is { } clock && clock.Deadline == deadline && _round is { } round)
         {
-            // No player's input is behind this: whatever fails from here is the table's fault, and its round is voided.
+            // No player's input is behind this: whatever fails from here is the table's fault, and its round is voided. A
+            // clock held for a person that ran out is the end of the hold: the machine plays the turn as it would have.
             _roundClock = null;
+            _held = false;
             if (round.Elapsed(clock.Token) is not RoundStep.Moved moved)
             {
                 throw new InvalidOperationException("A round did not take the clock it asked for.");

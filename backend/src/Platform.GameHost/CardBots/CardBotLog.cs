@@ -38,4 +38,10 @@ internal static partial class CardBotLog
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Card bots: a look at the tables failed ({Fault})")]
     public static partial void TickFailed(ILogger logger, string fault);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Card bots: table {Table} deals its {Bots} bots a round staged for a person")]
+    public static partial void Staged(ILogger logger, long table, int bots);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Card bots: bot {Player} holds its staged round at table {Table} for a person")]
+    public static partial void Held(ILogger logger, long player, long table);
 }

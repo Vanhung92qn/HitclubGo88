@@ -1825,6 +1825,19 @@ không bắt đầu 15 s", "một ghế 15 phút" **không đếm**; ghế vắn
 sẵn sàng, và dừng khi không còn người sẵn sàng. Lần chia không chia nếu các ghế được chia toàn ghế máy (câu "chưa ai sẵn sàng" cho
 người bấm). Bàn có người: mọi dòng như trên, cho cả ghế máy. Test: `TableMachineSeatTests`.
 
+**Ván dàn sẵn chờ người** (2026-10-30, `docs/THIET-KE-BOT-GAME-BAI.md` §4.8, phần E; `TableActor.Staging.cs`):
+- **Giấy phép** (`StageRound`, director gửi qua `ITableStaging`): bàn đang chờ, không người, ≥ số người tối thiểu là ghế máy, còn
+  chỗ ⇒ ghế máy được chia **một** ván trong `TablePolicy.StagePermit` (1 phút). Chốt chia ván và đếm ngược nhận giấy phép như nhận
+  một người sẵn sàng. Từ lúc chia tới khi có người ngồi xuống, bàn không chia ván chỉ-máy nào nữa (`MachinesDealt`). Người ngồi xuống
+  ⇒ giấy phép mất.
+- **Giữ đồng hồ** (`HoldRound`): ghế máy được chia của ván đó, khi bàn không có người, xin một lần ⇒ đồng hồ đang chạy của ván kéo
+  dài thành `TablePolicy.StagedHold` (30 phút) từ lúc xin — đúng hợp đồng "khung được để đồng hồ chạy lâu hơn, không bao giờ ngắn
+  hơn" (`ClockRequest.For`). Người ngồi xuống (xem), hoặc host nghỉ ⇒ đồng hồ chạy lại đủ thanh (`Asked`) từ lúc đó; hết 30 phút ⇒
+  lượt đó máy đánh như mọi lượt hết giờ. `TableGlance.Held` báo bàn đang giữ.
+- **Ghép bàn:** `TableDirectory.Match` gửi khoảng `TablePolicy.HeldJoinPercent` (30%) số lần vào bể tới bàn đang giữ còn chỗ,
+  còn lại theo luật cũ. Chỉ rút số ngẫu nhiên khi bể có bàn đang giữ.
+- Bàn có người không bao giờ được giấy phép hay giữ đồng hồ. Test: `TableStagedRoundTests`.
+
 Trong ván và ở cuối ván (đã cài từ P6.4a, không đổi):
 
 | Tình huống | Server làm |

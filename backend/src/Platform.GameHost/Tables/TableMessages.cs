@@ -56,6 +56,15 @@ internal sealed record Stop : InternalMessage;
 /// <summary>An operator asked for the table to be closed: a round still running is voided (reason 5).</summary>
 internal sealed record CloseRequested : InternalMessage;
 
+/// <summary>
+/// The card bots' director lets a waiting table no person sits at deal its machines ONE round, staged for a person
+/// (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E). Answered true when granted.
+/// </summary>
+internal sealed record StageRound(TableAsk<bool> Reply) : InternalMessage;
+
+/// <summary>A machine of a staged round, near its end, asks the table to hold the round's clock for a person (part E). Answered true when held.</summary>
+internal sealed record HoldRound(int Place, long PlayerId, TableAsk<bool> Reply) : InternalMessage;
+
 /// <summary>A place kept for a join while its seat row is written. Nobody sees it and it is never dealt in.</summary>
 internal sealed record Reservation(long Id, int Seat);
 

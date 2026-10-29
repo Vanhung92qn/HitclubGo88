@@ -31,14 +31,18 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
     // A "ready" or a start the table did not echo is said again after this.
     private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
 
+    // A seat dealt in that holds this many cards or fewer: the round is in its last tricks (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E).
+    private const int LastCards = 3;
+
     // The client shows its two Sâm buttons 1.42 s after the 700 (SamLocClock.DealAnimation): a bot looks at its cards about
     // as long before its answer is thought over.
     private static readonly TimeSpan LookAtTheHand = TimeSpan.FromSeconds(1);
 
-    // How long the client shows a result before the table waits again: a win at the deal is dealt by the client first, then
-    // shown two seconds longer (SamLocClock).
-    private static readonly TimeSpan ResultShown = SamLocClock.ResultDisplay;
-    private static readonly TimeSpan InstantWinShown = SamLocClock.DealAnimation + SamLocClock.ResultDisplay + SamLocClock.InstantWinDisplay;
+    // How long the table shows a result before it waits again — its result phase, not only the client's display: an owner's
+    // start inside it is refused "busy". A win at the deal is dealt by the client first, then shown two seconds longer
+    // (SamLocClock).
+    private static readonly TimeSpan ResultShown = SamLocClock.ResultPhase;
+    private static readonly TimeSpan InstantWinShown = SamLocClock.InstantWinResultPhase;
 
     private readonly string _me = TableWire.Uid(playerId);
     private readonly HashSet<string> _others = new(StringComparer.Ordinal);
@@ -81,6 +85,9 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
     private string? _refusal;
 
     public bool InRound => _playing && _dealt;
+
+    /// <summary>The play is open, and a seat of the round — this one, or another as its counts tell — holds <see cref="LastCards"/> cards or fewer.</summary>
+    public bool NearTheEnd => InRound && !_asking && (_hand.Count <= LastCards || _counts.Any(seat => seat.Key != _me && seat.Value <= LastCards));
 
     public int RoundsPlayed { get; private set; }
 

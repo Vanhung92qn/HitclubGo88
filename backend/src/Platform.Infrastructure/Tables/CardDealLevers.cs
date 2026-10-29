@@ -52,8 +52,9 @@ public interface ICardDealLevers
 
     /// <summary>
     /// The nets of the card rounds each of <paramref name="players"/> sat in that were SETTLED at or after
-    /// <paramref name="since"/>, in the order they ended — the ledger's own figures (docs/THIET-KE-BOT-GAME-BAI.md §12.2). A
-    /// player with no such round is left out.
+    /// <paramref name="since"/>, in the order they ended — the ledger's own figures (docs/THIET-KE-BOT-GAME-BAI.md §12.2). Only
+    /// rounds that dealt a person in: a round of bots alone, staged for a person (§4.7, part E), is no bot's loss to recover
+    /// (the owner 2026-10-29). A player with no such round is left out.
     /// </summary>
     Task<IReadOnlyDictionary<long, IReadOnlyList<long>>> NetsSinceAsync(IReadOnlyCollection<long> players, DateTimeOffset since, CancellationToken cancellationToken);
 
@@ -126,7 +127,8 @@ public sealed class CardDealLeverStore(NpgsqlDataSource dataSource) : ICardDealL
         }
 
         // The first round that ended since then bounds each player's walk down its own rounds (ix_card_round_seat_player)
-        // to the day's; a settled seat always has its net (ck_card_round_seat_net), and a NULL one fails the read.
+        // to the day's; a settled seat always has its net (ck_card_round_seat_net), and a NULL one fails the read. A round
+        // counts when a seat of it is not a bot's (identity.player.kind 2): a person was dealt in.
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
             """
@@ -135,6 +137,10 @@ public sealed class CardDealLeverStore(NpgsqlDataSource dataSource) : ICardDealL
               FROM day, game.card_round_seat AS s
               JOIN game.card_round AS r ON r.id = s.round_id
              WHERE s.player_id = ANY ($1) AND s.round_id >= day.first AND r.status = 2 AND r.ended_at >= $2
+               AND EXISTS (SELECT 1
+                             FROM game.card_round_seat AS o
+                             JOIN identity.player AS p ON p.id = o.player_id
+                            WHERE o.round_id = r.id AND p.kind <> 2)
              ORDER BY s.player_id, r.ended_at, r.id
             """,
             connection);

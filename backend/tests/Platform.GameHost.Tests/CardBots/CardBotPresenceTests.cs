@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Time;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.TienLen;
+using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Tables;
 using Platform.Protocol.TienLen;
@@ -96,7 +97,7 @@ public sealed class CardBotPresenceTests
         var settings = new ScriptedSettings([Settings()]);
         var time = new StagedClock(Evening);
         using var director = new CardBotDirector(
-            settings, new NoReserve(), () => [], new ScriptedRooms(), [TienLen], [new TienLenBotGame()], Presence(), () => true, _ => true, time, NullLogger.Instance);
+            settings, new NoReserve(), () => [], new ScriptedRooms(), new NoStaging(), [TienLen], [new TienLenBotGame()], Presence(), () => true, _ => true, time, NullLogger.Instance);
 
         // Before the first read: nothing.
         Assert.Null(director.SettingsOf(TienLenWire.GameId));
@@ -131,5 +132,12 @@ public sealed class CardBotPresenceTests
     private sealed class NoReserve : ICardBotReserve
     {
         public Task<IReadOnlyList<CardBotRow>> ReadAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CardBotRow>>([]);
+    }
+
+    private sealed class NoStaging : ITableStaging
+    {
+        public ValueTask<bool> StageAsync(long tableId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
+        public ValueTask<bool> HoldAsync(long tableId, int place, long playerId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
     }
 }

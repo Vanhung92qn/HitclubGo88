@@ -21,6 +21,9 @@ internal sealed record CardBotTiming(TimeSpan ThinkLeast, TimeSpan ThinkMost, Ti
 /// thought it over, and leaves when asked — at the end of a round it plays, never in one. While the table's own frames (202,
 /// 200) show nobody but bots seated it says no "ready" and starts nothing: it sits and waits for a person (§4.7) — and the
 /// table, which knows it for a machine (<see cref="IMachineWatch"/>), deals no round that deals no person in, whatever a bot says.
+/// The one exception is a round the director stages for a person (§4.7, part E: <see cref="Stage"/>): the bot says its "ready"
+/// and starts for it, plays it, and — near its end, while still no person sits there — holds its move and asks the table to
+/// hold the round's clock, until a person sits down or <see cref="HoldMost"/> has passed.
 /// </summary>
 /// <remarks>
 /// As <see cref="ISeatWatch"/> asks, every member a table calls may be called from any thread, never waits and never throws.
@@ -39,6 +42,12 @@ internal sealed class CardBotSeat : IMachineWatch
     // How often a seat with nothing to do looks again: for a leave the director asked for.
     private static readonly TimeSpan Recheck = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>
+    /// The longest a bot holds its staged round for a person: a while before the table's own limit (TablePolicy.StagedHold, 30
+    /// minutes), so that the bot plays its move itself and the round is not finished by the machine's default moves.
+    /// </summary>
+    public static readonly TimeSpan HoldMost = TimeSpan.FromMinutes(25);
+
     private const int Live = 0;
     private const int Sealed = 1;
     private const int Dead = 2;
@@ -53,6 +62,7 @@ internal sealed class CardBotSeat : IMachineWatch
     private readonly ICardBotGame _game;
     private readonly ICardBotPlayer _player;
     private readonly ITableRooms _rooms;
+    private readonly ITableStaging _staging;
     private readonly CardBotTiming _timing;
     private readonly Func<long, bool> _isBot;
     private readonly TimeProvider _time;
@@ -77,10 +87,24 @@ internal sealed class CardBotSeat : IMachineWatch
     private int _leave;
     private int _gone;
 
+    // Until when (UTC ticks) the director lets the bot say "ready" and start where only bots sit (part E). Any thread.
+    private long _stagedUntil;
+
+    // The loop's own: the hold of the round in progress was asked for; the move held back meanwhile, and since when.
+    private bool _holdAsked;
+    private string? _heldMove;
+    private DateTimeOffset _heldSince;
+
+    // The loop's own: the round in progress began with nobody but bots here; the rounds of bots alone played so far.
+    private bool _wasInRound;
+    private bool _roundAlone;
+    private int _alone;
+
     /// <param name="pool">The game, stake and size of the table the seat is for.</param>
     /// <param name="plannedTable">The table the director meant: counted there until the join has its own; 0 for a new table.</param>
     /// <param name="roomId">What the seat joins: the table's own id, booked first; or a pool's number for a new table of it.</param>
     /// <param name="book">The seat books <paramref name="roomId"/> (315) before it joins it: the very table the director meant.</param>
+    /// <param name="staging">What the bot asks of its table beyond what a page may: the hold of a round staged for a person (part E).</param>
     /// <param name="sitUntil">When the bot leaves a table no person sits at, to make room for another (§4.7).</param>
     /// <param name="isBot">Whether a player is a bot: the director's word, safe from any thread.</param>
     public CardBotSeat(
@@ -92,6 +116,7 @@ internal sealed class CardBotSeat : IMachineWatch
         ICardBotGame game,
         ICardBotPlayer player,
         ITableRooms rooms,
+        ITableStaging staging,
         CardBotTiming timing,
         int roundsTarget,
         DateTimeOffset sitUntil,
@@ -110,6 +135,7 @@ internal sealed class CardBotSeat : IMachineWatch
         _game = game;
         _player = player;
         _rooms = rooms;
+        _staging = staging;
         _timing = timing;
         _isBot = isBot;
         _time = time;
@@ -137,7 +163,10 @@ internal sealed class CardBotSeat : IMachineWatch
     /// <summary>The table the seat is at; 0 until its join is answered. Any thread.</summary>
     public long TableId => Volatile.Read(ref _tableId);
 
-    /// <summary>Rounds the bot was dealt into that have ended. Any thread.</summary>
+    /// <summary>
+    /// Rounds the bot was dealt into that have ended and began with a person at the table: a round of bots alone, staged for
+    /// a person (§4.7, part E), is none of the rounds the bot plays at a person's table. Any thread.
+    /// </summary>
     public int RoundsPlayed => Volatile.Read(ref _rounds);
 
     /// <summary>The seat's loop has ended: the bot sits nowhere through it any more. Any thread.</summary>
@@ -148,6 +177,14 @@ internal sealed class CardBotSeat : IMachineWatch
 
     /// <summary>The director asks the bot to leave: at the end of the round it plays, or now when it plays none. Any thread.</summary>
     public void Leave() => Volatile.Write(ref _leave, 1);
+
+    /// <summary>
+    /// The director has let the bot's table deal its bots one round staged for a person (§4.7, part E): until
+    /// <paramref name="until"/> the bot says its "ready" and starts where only bots sit. Any thread.
+    /// </summary>
+    public void Stage(DateTimeOffset until) => Interlocked.Exchange(ref _stagedUntil, until.UtcTicks);
+
+    private bool Staging(DateTimeOffset now) => now.UtcTicks < Interlocked.Read(ref _stagedUntil);
 
     public bool Tell(RoomBinding to, WireFrame frame) => Take(to, frame, last: false);
 
@@ -254,16 +291,41 @@ internal sealed class CardBotSeat : IMachineWatch
             }
 
             var want = _player.Want(now);
+            if (!_player.InRound)
+            {
+                _holdAsked = false;
+                _heldMove = null;
+            }
+            else
+            {
+                // Dealt in: what the director staged is spent. A turn that went by while the bot held it — the table played
+                // it when its own hold ran out — holds nothing back any more.
+                Interlocked.Exchange(ref _stagedUntil, 0);
+                if (_heldMove is not null && want?.Key != _heldMove)
+                {
+                    _heldMove = null;
+                }
+            }
+
             if (leaving && want is { Pace: CardBotPace.Word })
             {
                 // A bot on its way out starts no new round; it plays the turns of the one it is in.
                 want = null;
             }
-            else if (Alone && want is { Command: TableWire.Ready or TableWire.StartNow })
+            else if (Alone && !Staging(now) && want is { Command: TableWire.Ready or TableWire.StartNow })
             {
-                // Bots alone wait for a person: no mark, no start — a table at rest. (Chips it may buy: a seat short of
-                // them is taken away by the table even where nobody waits.)
+                // Bots alone wait for a person: no mark, no start — a table at rest; but for the round the director stages
+                // for one (part E). (Chips it may buy: a seat short of them is taken away by the table even where nobody waits.)
                 want = null;
+            }
+            else if (Alone && want is { Pace: not CardBotPace.Word } move)
+            {
+                want = await HoldAsync(joined.Binding, move, now, stop).ConfigureAwait(false);
+            }
+            else if (!Alone)
+            {
+                // A person sat down: whatever the bot held back goes, after a person's while.
+                _heldMove = null;
             }
 
             if (want is null)
@@ -287,6 +349,40 @@ internal sealed class CardBotSeat : IMachineWatch
         }
     }
 
+    // A move in a round where only bots sit — a round staged for a person, the one way such a round is dealt (part E). Near its
+    // end the bot holds the move back and asks the table to hold the round's clock: until a person sits down (then the move
+    // goes, after a person's while), HoldMost has passed, or the director asks the bot to leave (it plays the round out
+    // first). Asked once a round; a table that does not hold gets the move as ever, and so does a round not near its end.
+    private async Task<CardBotIntent?> HoldAsync(RoomBinding binding, CardBotIntent move, DateTimeOffset now, CancellationToken stop)
+    {
+        if (_heldMove == move.Key)
+        {
+            if (now - _heldSince < HoldMost && !Leaving)
+            {
+                return null;
+            }
+
+            _heldMove = null;
+            return move;
+        }
+
+        if (_holdAsked || Leaving || !_player.NearTheEnd)
+        {
+            return move;
+        }
+
+        _holdAsked = true;
+        if (!await _staging.HoldAsync(binding.TableId, binding.Seat, PlayerId, stop).ConfigureAwait(false))
+        {
+            return move;
+        }
+
+        CardBotLog.Held(_logger, PlayerId, binding.TableId);
+        _heldMove = move.Key;
+        _heldSince = now;
+        return null;
+    }
+
     private void Drain(RoomBinding binding)
     {
         while (_frames.Reader.TryRead(out var told))
@@ -302,10 +398,28 @@ internal sealed class CardBotSeat : IMachineWatch
             {
                 Follow(frame);
                 _player.Read(frame);
+                CountRound();
             }
         }
 
-        Volatile.Write(ref _rounds, _player.RoundsPlayed);
+        Volatile.Write(ref _rounds, _player.RoundsPlayed - _alone);
+    }
+
+    // A round begins with nobody but bots at the table — dealt so only when staged for a person (part E) — or with a person
+    // there; ended, only the latter counts as a round played at a person's table.
+    private void CountRound()
+    {
+        var inRound = _player.InRound;
+        if (inRound && !_wasInRound)
+        {
+            _roundAlone = Alone;
+        }
+        else if (!inRound && _wasInRound && _roundAlone)
+        {
+            _alone++;
+        }
+
+        _wasInRound = inRound;
     }
 
     // Nobody but bots sits at the table, by its own frames; unknown — not alone — until its first snapshot. (It keeps a bot
