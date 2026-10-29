@@ -293,6 +293,7 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
     [InlineData(4, "Mậu Binh")]
     [InlineData(5, "Liêng")]
     [InlineData(6, "Poker")]
+    [InlineData(7, "Xì Tố")]
     [InlineData(8, "Phỏm")]
     [InlineData(3, "Game bài")]
     public void A_card_game_is_named_by_its_clients_name_in_the_history(long gameId, string service)
