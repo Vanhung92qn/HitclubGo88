@@ -345,7 +345,9 @@ internal sealed partial class TableActor
                     }
                 }
 
-                if (dealing.Count < _game.Rules.MinimumPlayers)
+                // Machines alone are never dealt a round (docs/THIET-KE-BOT-GAME-BAI.md §4.7): a round deals a person in,
+                // or it is not dealt — however the start, or the marks a countdown ran on, came about.
+                if (dealing.Count < _game.Rules.MinimumPlayers || dealing.TrueForAll(seat => seat.Machine))
                 {
                     RefuseStart(starter, TableWords.NobodyReady);
                     return;

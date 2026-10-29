@@ -36,11 +36,20 @@ public sealed class PhomBotPlayerTests
         guest.Read(Wire(TableFrames.Snapshot(Snapshot(owner: Other))));
         Assert.Equal("ready", Assert.IsType<CardBotIntent>(guest.Want(Now)).Key);
 
+        // A table of four, two seated: the owner waits for one more player, 4–9 s from the first "ready" it saw; a full table
+        // starts at once.
         var owner = Bot();
         owner.Read(Wire(TableFrames.Snapshot(Snapshot(owner: Me))));
         Assert.Null(owner.Want(Now));
         owner.Read(Wire(TableFrames.Ready(Other)));
-        Assert.Equal("start", Assert.IsType<CardBotIntent>(owner.Want(Now)).Key);
+        Assert.Null(owner.Want(Now));
+        Assert.Null(owner.Want(Now + CardBotOwnerPatience.Least - TimeSpan.FromMilliseconds(1)));
+        Assert.Equal("start", Assert.IsType<CardBotIntent>(owner.Want(Now + CardBotOwnerPatience.Most)).Key);
+
+        var full = Bot();
+        full.Read(Wire(TableFrames.Snapshot(Snapshot(owner: Me) with { Seats = 2 })));
+        full.Read(Wire(TableFrames.Ready(Other)));
+        Assert.Equal("start", Assert.IsType<CardBotIntent>(full.Want(Now)).Key);
     }
 
     [Fact]

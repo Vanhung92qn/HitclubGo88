@@ -84,7 +84,7 @@ internal static class BotAudience
     /// <summary>
     /// The day's shape at <paramref name="now"/>, in the local <paramref name="zone"/>: 0.28 in the small hours to 1 at 21–22h,
     /// interpolated within the hour — continuous across hh:00, no step. What <see cref="Fullness"/> is for a game with an
-    /// audience, and what the card bots' table list scales by (CardBotPresence).
+    /// audience, and what the card bots' pools scale by (CardBotPresence).
     /// </summary>
     public static double OfDay(DateTimeOffset now, TimeZoneInfo zone)
     {

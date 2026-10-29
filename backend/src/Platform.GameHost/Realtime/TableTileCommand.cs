@@ -206,8 +206,8 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
 /// <summary>
 /// The table list, <c>[6,"Simms","channelPlugin",{cmd:300,gid,aid}]</c> (GamePlayManager.ts:513-523), on a host that
 /// holds card tables (docs/THIET-KE-P6.md §5.8; docs/HOP-DONG-TIEN-LEN.md §2.2): a row a POOL — stake and size —, over
-/// every table server: <c>uC</c> its seats taken and the players the game's bots show there
-/// (<see cref="LobbyTables.Shown"/>; docs/THIET-KE-BOT-GAME-BAI.md §4.6), <c>mM</c> what its table holds for a round, its
+/// every table server: <c>uC</c> its seats taken — the game's bots that sit there among them, and nothing more
+/// (docs/THIET-KE-BOT-GAME-BAI.md §4.6) —, <c>mM</c> what its table holds for a round, its
 /// pool's number and the table server that takes new seats. Which pools get a row is the game's client's to say (<see cref="TableRules.Listing"/>):
 /// the client of Tiến Lên and Sâm draws a tile for each of the fifteen stakes of the size chosen whatever the list holds,
 /// and adds the rows' <c>uC</c> to them (TableListView.ts:414-441) — a row for a pool somebody sits in; the client of Mậu
@@ -234,11 +234,11 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
         var serving = await tables.ServingAsync(cancellationToken);
         var server = (serving is null ? null : LobbyTables.SlotForNewSeats(serving)) ?? tables.OwnSlot;
 
-        // Every pool the game serves: its seats taken, and the players its bots show there (LobbyTables.Shown).
+        // Every pool the game serves: its seats taken.
         var everyPool = game.Rules.Stakes.SelectMany(stake => game.Rules.TableSizes.Select(seats => new PoolCount(
             stake,
             seats,
-            counted.Where(pool => pool.Stake == stake && pool.Seats == seats).Sum(pool => pool.Seated) + tables.Shown(game, stake, seats))));
+            counted.Where(pool => pool.Stake == stake && pool.Seats == seats).Sum(pool => pool.Seated))));
         var rows = (game.Rules.Listing == TableListing.EveryStake ? everyPool : everyPool.Where(pool => pool.Seated > 0))
             .OrderBy(pool => pool.Stake)
             .ThenBy(pool => pool.Seats)
@@ -261,10 +261,10 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
 
     /// <summary>
     /// The rows of a game that lists its tables (docs/HOP-DONG-LIENG.md §2.2): each OPEN table at a table server that lives
-    /// — its own id, its slot, its seats taken; the page books it there — and, for each stake and size the game serves
-    /// that no listed table has, its pool's number on the table server that takes new seats, seated the players the
-    /// game's bots show there, a place left free (the booking finds or opens a table of it, and the bots come to whoever
-    /// sits). By stake, size, then table: the page's own "create a table" row of a stake takes the
+    /// — its own id, its slot, its seats taken, the game's bots that sit there among them; the page books it there — and,
+    /// for each stake and size the game serves that no listed table has, its pool's number on the table server that takes
+    /// new seats, nobody seated (the booking finds or opens a table of it, and the bots come to whoever sits). By stake,
+    /// size, then table: the page's own "create a table" row of a stake takes the
     /// size of its first row (TableListView.ts:321-345). Every row carries the least and the most a sitting buys there
     /// (<c>mMBI</c>, <c>MMBI</c>, above 0) and <c>mM</c> the least.
     /// </summary>
@@ -290,7 +290,7 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
                 pool.Stake,
                 server,
                 pool.Seats,
-                seated: Math.Min(tables.Shown(game, pool.Stake, pool.Seats), pool.Seats - 1))));
+                seated: 0)));
         return listed.Concat(unlisted)
             .OrderBy(row => row.Stake)
             .ThenBy(row => row.Seats)

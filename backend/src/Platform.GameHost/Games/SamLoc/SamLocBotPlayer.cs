@@ -15,8 +15,9 @@ namespace Platform.GameHost.Games.SamLoc;
 /// 202 of a resume); who said "Không Sâm" (702); who leads and whether that seat declared, every play and pass, and whose turn
 /// it is (703); the round's end (701); a refusal (1). From them it keeps what its seat knows of the round
 /// (<see cref="SeatMemory"/>); it answers "Báo Sâm?" once, after looking at its cards a while; and on its turn it asks its
-/// brain for a move, once. Between two rounds it says "ready" — or, owning the table, starts once every other seat is ready,
-/// as the client's owner does: the same cmd 5 (the table's start policy, <c>StartPolicy.OwnerStarts</c>).
+/// brain for a move, once. Between two rounds it says "ready" — or, owning the table, starts once every other seat is ready
+/// (at once at a full table, else after an owner's wait: <see cref="CardBotOwnerPatience"/>), as the client's owner does: the
+/// same cmd 5 (the table's start policy, <c>StartPolicy.OwnerStarts</c>).
 /// </summary>
 internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random) : ICardBotPlayer
 {
@@ -45,7 +46,10 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
     private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
     private readonly HashSet<string> _passed = new(StringComparer.Ordinal);
 
+    private readonly CardBotOwnerPatience _patience = new(random.NextBelow);
+
     private string? _owner;
+    private int _places;
     private bool _readyEchoed;
     private DateTimeOffset? _wordSentAt;
     private bool _playing;
@@ -168,7 +172,8 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
 
         if (_owner == _me)
         {
-            return _others.Count > 0 && _others.IsSubsetOf(_ready) ? Word("start") : null;
+            var allReady = _others.Count > 0 && _others.IsSubsetOf(_ready);
+            return _patience.Starts(now, _others.Overlaps(_ready), allReady, full: _places <= 0 || _others.Count + 1 >= _places) ? Word("start") : null;
         }
 
         return _readyEchoed ? null : Word("ready");
@@ -212,6 +217,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
         // A resume (re 1) says gS 3 while the seats are asked and 4 while they play; a plain snapshot says the table's phase.
         var resume = TryInteger(payload["re"], out var again) && again == 1;
         var phase = TryInteger(payload["gS"], out var told) ? told : 0;
+        _places = TryInteger(payload["Mu"], out var places) ? (int)places : _places;
         _playing = resume || phase == (long)TablePhase.Playing;
         var dealt = ImmutableArray.CreateBuilder<string>();
         string? declarer = null;

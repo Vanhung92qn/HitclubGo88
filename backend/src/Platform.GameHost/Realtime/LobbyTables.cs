@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
-using Platform.GameHost.CardBots;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Tables;
 using Platform.Protocol.Tables;
@@ -27,7 +26,6 @@ namespace Platform.GameHost.Realtime;
 /// <param name="slot">The table server this host is (<c>Tables:Slot</c>).</param>
 /// <param name="slots">The slots as the store reads them.</param>
 /// <param name="rooms">This host's tables and its slot's door; its registry reads a player's standing and a game's pools.</param>
-/// <param name="presence">The players a game's table list shows besides those seated (the card bots'); none without it.</param>
 internal sealed class LobbyTables(
     int slot,
     ITableSlots slots,
@@ -36,8 +34,7 @@ internal sealed class LobbyTables(
     DatabaseWork database,
     RealtimeMetrics metrics,
     TimeProvider time,
-    ILogger logger,
-    ICardBotPresence? presence = null)
+    ILogger logger)
 {
     /// <summary>How old the slots and switches a lobby answers from may be.</summary>
     public static readonly TimeSpan ServingFor = TimeSpan.FromSeconds(1);
@@ -60,12 +57,6 @@ internal sealed class LobbyTables(
 
     /// <summary>A game this host's tables serve, or null.</summary>
     public ITableGame? Game(long gameId) => _games.GetValueOrDefault(gameId);
-
-    /// <summary>
-    /// The players the table list shows in a pool besides those seated there, now: the card bots' presence
-    /// (docs/THIET-KE-BOT-GAME-BAI.md §4.6) — a number and nothing else; 0 without it.
-    /// </summary>
-    public int Shown(ITableGame game, long stake, int seats) => presence?.Shown(game, stake, seats, time.GetUtcNow()) ?? 0;
 
     /// <summary>The slots and the games' switches, no older than <see cref="ServingFor"/>; null when the store did not answer.</summary>
     public Task<TableServing?> ServingAsync(CancellationToken cancellationToken)

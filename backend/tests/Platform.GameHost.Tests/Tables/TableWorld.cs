@@ -449,7 +449,8 @@ internal sealed class TableWorld : IAsyncDisposable
     public Task PastQuietAsync() => AdvanceAsync(TablePolicy.Default.SnapshotQuiet);
 
     /// <summary>A player sits down as a join does it: a reservation, the seat's row, the confirmation. Null when the table had no place.</summary>
-    public async Task<TestSeat?> TrySitAsync(long playerId, long balance = 1_000_000, TableActor? at = null)
+    /// <param name="machine">One of the platform's bots sits down: its watch is a machine's (<see cref="IMachineWatch"/>).</param>
+    public async Task<TestSeat?> TrySitAsync(long playerId, long balance = 1_000_000, TableActor? at = null, bool machine = false)
     {
         var table = at ?? Table;
         Store.Fund(playerId, balance);
@@ -465,14 +466,15 @@ internal sealed class TableWorld : IAsyncDisposable
         var session = new Session(playerId, ++_lastLogin, "user" + playerId, "player" + playerId);
         var watch = new RecordingWatch(Time);
         var confirm = new TableAsk<RoomJoin.Joined>();
-        Assert.Equal(Delivery.Taken, table.TryPost(new Confirm(reservation.Id, seated.SeatRowId, session, new PlayerBalances(playerId, balance, 1, 0, 0), watch, confirm)));
+        ISeatWatch told = machine ? new RecordingMachineWatch(watch, playerId) : watch;
+        Assert.Equal(Delivery.Taken, table.TryPost(new Confirm(reservation.Id, seated.SeatRowId, session, new PlayerBalances(playerId, balance, 1, 0, 0), told, confirm)));
         await table.DrainAsync(_stop.Token);
         var joined = (await AnswerOfAsync(confirm)).Answer;
         return joined is null ? null : new TestSeat(session, joined.Binding, watch);
     }
 
-    public async Task<TestSeat> SitAsync(long playerId, long balance = 1_000_000, TableActor? at = null) =>
-        await TrySitAsync(playerId, balance, at) ?? throw new Xunit.Sdk.XunitException($"Player {playerId} found no place.");
+    public async Task<TestSeat> SitAsync(long playerId, long balance = 1_000_000, TableActor? at = null, bool machine = false) =>
+        await TrySitAsync(playerId, balance, at, machine) ?? throw new Xunit.Sdk.XunitException($"Player {playerId} found no place.");
 
     /// <summary>A room command from the seat's socket.</summary>
     public async Task SayAsync(TestSeat seat, long command, JsonObject? body = null, TableActor? at = null)

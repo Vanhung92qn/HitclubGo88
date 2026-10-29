@@ -1341,7 +1341,7 @@ public sealed class TableRoomsTests
     }
 
     [Fact]
-    public async Task A_booking_is_refused_with_its_words_for_a_table_that_is_not_here_a_game_that_does_not_buy_in_and_on_where_its_player_stands()
+    public async Task A_booking_is_refused_with_its_words_for_a_table_that_is_not_here_a_pool_of_a_game_that_does_not_buy_in_and_on_where_its_player_stands()
     {
         await using var host = await Host.StartAsync(games: [BuysIn(), new TakeTurns()]);
         var other = Assert.IsType<RoomJoin.Joined>((await host.TryJoinAsync(1001, game: TakeTurns.Id)).Join);
@@ -1354,14 +1354,39 @@ public sealed class TableRoomsTests
             Assert.IsType<RoomBooking.Refused>((await host.BookAsync(playerId, roomId)).Booking).Words;
 
         Assert.Equal(TableWords.TableGone, await WordsAsync(1003, 47_000));
-        Assert.Equal(TableWords.TableGone, await WordsAsync(1003, other.Binding.TableId));
         Assert.Equal(TableWords.StakeNotOpen, await WordsAsync(1003, PoolOf(TakeTurns.Id)));
+        Assert.Equal(TableWords.SeatedElsewhere, await WordsAsync(1002, other.Binding.TableId));
         Assert.Equal(TableWords.StakeNotOpen, await WordsAsync(1003, PoolOf(LowCardPays.Id, seats: 3)));
         Assert.Equal(TableWords.NeedsAtLeast(1_000, 100), await WordsAsync(1004, owner.Binding.TableId));
         Assert.Equal(TableWords.StrandedStack, await WordsAsync(1005, PoolOf(LowCardPays.Id)));
         Assert.Equal(TableWords.SeatedElsewhere, await WordsAsync(1001, owner.Binding.TableId));
         await host.QuietAsync();
         Assert.Equal(3, host.Directory.Find(owner.Binding.TableId)!.Glance.Free);
+    }
+
+    [Fact]
+    public async Task A_table_of_a_game_that_holds_per_round_is_booked_by_its_own_id_and_the_join_takes_that_place_though_a_fuller_table_waits()
+    {
+        // docs/THIET-KE-BOT-GAME-BAI.md §4.7: a bot is sent to ONE table — a person's — where a join into the pool would be
+        // matched to the fullest table that waits there, the bots' own.
+        await using var host = await Host.StartAsync(game: TakeTurns.Id, games: [new TakeTurns()]);
+        var person = await host.JoinAsync(1001, game: TakeTurns.Id);
+        var fuller = await host.JoinAsync(1002, game: TakeTurns.Id, createNew: true);
+        host.Store.Fund(1003, 1_000_000);
+        var (next, nextSession) = await host.BookAsync(1003, fuller.Binding.TableId);
+        Assert.IsType<RoomBooking.Booked>(next);
+        Assert.Equal(fuller.Binding.TableId, Assert.IsType<RoomJoin.Joined>((await host.JoinBackAsync(nextSession, fuller.Binding.TableId)).Join).Binding.TableId);
+        Assert.Equal(fuller.Binding.TableId, Assert.IsType<RoomJoin.Joined>((await host.TryJoinAsync(1004, game: TakeTurns.Id)).Join).Binding.TableId);
+
+        host.Store.Fund(1005, 1_000_000);
+        var (booking, session) = await host.BookAsync(1005, person.Binding.TableId);
+        Assert.Equal(person.Binding.TableId, Assert.IsType<RoomBooking.Booked>(booking).Ticket.RoomId);
+        var joined = Assert.IsType<RoomJoin.Joined>((await host.JoinBackAsync(session, person.Binding.TableId)).Join);
+
+        Assert.Equal((person.Binding.TableId, 1005L), (joined.Binding.TableId, joined.Binding.PlayerId));
+        await host.QuietAsync();
+        Assert.Equal([1001L, 1005], host.Directory.Find(person.Binding.TableId)!.Glance.Seated.Order());
+        await host.AssertBookAgreesWithMemoryAsync();
     }
 
     [Fact]

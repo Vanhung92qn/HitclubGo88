@@ -44,6 +44,9 @@ internal sealed partial class TableActor
     /// turn's <see cref="EnsureOwner"/>: the look that brings this turn is what finds it so.)</item>
     /// <item>ONE SEAT ALONE for <see cref="TablePolicy.AloneKept"/>: the table closes, with its words.</item>
     /// </list>
+    /// <para>Where NO PERSON sits — machines alone (<see cref="IMachineWatch"/>; docs/THIET-KE-BOT-GAME-BAI.md §4.7) —
+    /// nobody waits for anybody and no round can be dealt: the not-ready, the owner's and the alone rules count nothing
+    /// there, and only a seat nobody is behind (no socket, silent) is taken away.</para>
     /// <para>The counts are measured from what the table SAW: a table learns that a page fell silent only by looking,
     /// and it looks at the end of every turn and on a tick of its own (<see cref="ArmPolicy"/>).</para>
     /// </remarks>
@@ -53,6 +56,7 @@ internal sealed partial class TableActor
         var now = Now;
         var seats = Seated().ToList();
         var there = seats.Where(seat => IsBound(seat) && IsAlive(seat)).ToHashSet();
+        var person = PersonSeated();
         var changed = false;
         foreach (var seat in seats)
         {
@@ -93,7 +97,7 @@ internal sealed partial class TableActor
             else
             {
                 seat.SilentSince = null;
-                if (seat.Place == _owner || seat.Ready)
+                if (seat.Place == _owner || seat.Ready || !person)
                 {
                     seat.NotReadySince = null;
                 }
@@ -115,7 +119,7 @@ internal sealed partial class TableActor
             return true;
         }
 
-        if (_game.Rules.Start is StartPolicy.OwnerStarts && _owner is { } place && _seats[place] is { } owner && there.Contains(owner) && there.Any(seat => seat != owner && seat.Ready))
+        if (person && _game.Rules.Start is StartPolicy.OwnerStarts && _owner is { } place && _seats[place] is { } owner && there.Contains(owner) && there.Any(seat => seat != owner && seat.Ready))
         {
             if (_ownerIdleSince is not { } idle || _idleOwner != place)
             {
@@ -142,7 +146,7 @@ internal sealed partial class TableActor
             _ownerIdleSince = null;
         }
 
-        if (seats.Count == 1 && _reservations.Count == 0)
+        if (person && seats.Count == 1 && _reservations.Count == 0)
         {
             if (_aloneSince is not { } alone)
             {

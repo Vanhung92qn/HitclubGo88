@@ -40,8 +40,11 @@ public sealed class CardBotAdminViewsTests(PostgresFixture fixture)
         Assert.IsType<MoneyOutcome<HeldRound, HoldRefusal>.Applied>(await world.Store.HoldAsync(world.HoldOf(third, table, ann, cat), Ct));
         var alone = await world.TableOfAsync(bob);
 
+        // ann plays with a person; bob waits for one (docs/THIET-KE-BOT-GAME-BAI.md §4.7).
         var sittings = await admin.SittingsAsync(Ct);
-        Assert.Equal([(table, (short)0, ann.Id, 2L, 7_840L - 3_000), (alone, (short)0, bob.Id, 0L, 0L)], sittings.Select(s => (s.TableId, s.Seat, s.PlayerId, s.Rounds, s.Net)));
+        Assert.Equal(
+            [(table, (short)0, ann.Id, 2L, 7_840L - 3_000, false), (alone, (short)0, bob.Id, 0L, 0L, true)],
+            sittings.Select(s => (s.TableId, s.Seat, s.PlayerId, s.Rounds, s.Net, s.Waiting)));
         Assert.All(sittings, s => Assert.Equal((CardTableWorld.Game, CardTableWorld.Stake), ((int)s.GameId, s.Stake)));
         Assert.Equal(await world.MainAsync(ann), sittings[0].Balance);
 

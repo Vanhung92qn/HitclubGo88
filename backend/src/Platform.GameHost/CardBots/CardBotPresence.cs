@@ -5,43 +5,45 @@ using Platform.Infrastructure.Tables;
 
 namespace Platform.GameHost.CardBots;
 
-/// <summary>How many players a card game's table list shows in a pool besides those seated there.</summary>
-internal interface ICardBotPresence
-{
-    /// <summary>The players shown at <paramref name="stake"/> and <paramref name="seats"/> of <paramref name="game"/> at <paramref name="now"/>; 0 for none.</summary>
-    int Shown(ITableGame game, long stake, int seats, DateTimeOffset now);
-}
-
 /// <summary>
-/// The players a card game's table list shows besides those seated (docs/THIET-KE-BOT-GAME-BAI.md §4.6; the owner
-/// 2026-10-28: "không có người thì bot không chơi nhưng chọn bàn phải thấy bot"). A number in the lobby's answer and nothing
-/// else: no table opens, no bot sits, nothing is written — so a lobby nobody plays in costs the server nothing. Whoever taps a
-/// tile that shows players is matched into a table as always, and the bots of the game come and sit with them.
+/// How many bots SIT in a pool of a card game — a stake and a table size — and so how many players its table list shows
+/// there besides the people (docs/THIET-KE-BOT-GAME-BAI.md §4.6, §4.7; the owner 2026-10-29: "hiển thị bao nhiêu thì bot ngồi
+/// chờ sẵn bấy nhiêu"). The director seats that many, scaled to its reserve; the list counts the seats. Nothing here is shown
+/// that nobody sits in.
 /// </summary>
 /// <remarks>
-/// <para>Shown only for a game whose bots are on (the admin's settings, as the director last read them) and that has bots
-/// that play (<see cref="ICardBotGame"/>), at a stake its bots sit at — never a promise nobody keeps.</para>
+/// <para>None for a game whose bots are off (the admin's settings, as the director last read them) or do not play
+/// (<see cref="ICardBotGame"/>), nor at a stake or size its bots do not sit at.</para>
 /// <para>The shape: the admin's <c>list_peak</c> at the evening peak at the busiest stake; fewer toward the dearest stakes and
 /// the cheapest (a bell over the stakes' order), fewer at the smaller table size, fewer in the small hours (the day's curve,
 /// <see cref="BotAudience.OfDay"/>), and a slow shimmer of its own for each pool. A pure function of the time and the pool —
-/// no draw, no state — so every lobby of every host shows the same number, and a number drifts, never jumps.</para>
+/// no draw, no state — so that every host wants the same, and a number drifts, never jumps.</para>
 /// </remarks>
-internal sealed class CardBotPresence(Func<int, CardBotSettingsRow?> settingsOf, IEnumerable<ICardBotGame> botGames, TimeZoneInfo zone) : ICardBotPresence
+internal sealed class CardBotPresence(IEnumerable<ICardBotGame> botGames, TimeZoneInfo zone)
 {
     // Where the stakes are busiest, and how wide: a fraction of the way along the game's stakes (Tiến Lên: 1K–2K of 15).
     private const double BusiestAlong = 0.18;
     private const double WidthAlong = 0.18;
 
-    // A table smaller than the game's largest shows this share of its players: most play the full table.
+    // A table smaller than the game's largest holds this share of the bots: most play the full table.
     private const double SmallerTable = 0.45;
 
     private readonly FrozenSet<int> _playing = botGames.Select(game => game.GameId).ToFrozenSet();
 
-    public int Shown(ITableGame game, long stake, int seats, DateTimeOffset now)
+    /// <summary>The bots the pool holds at <paramref name="now"/>, before the director scales them to its reserve; 0 for none.</summary>
+    public double Wanted(ITableGame game, CardBotSettingsRow? on, long stake, int seats, DateTimeOffset now)
+    {
+        var peak = AtPeak(game, on, stake, seats);
+        return peak <= 0 ? 0 : peak * BotAudience.OfDay(now, zone) * Shimmer(game.GameId, game.Rules.Stakes.IndexOf(stake), seats, now);
+    }
+
+    /// <summary>The same at the evening's peak, with no shimmer: what the director measures its reserve against.</summary>
+    public double AtPeak(ITableGame game, CardBotSettingsRow? on, long stake, int seats)
     {
         ArgumentNullException.ThrowIfNull(game);
         if (!_playing.Contains(game.GameId)
-            || settingsOf(game.GameId) is not { Enabled: true, ListPeak: > 0 } on
+            || on is not { Enabled: true, ListPeak: > 0 }
+            || on.GameId != game.GameId
             || (on.StakeMin is { } least && stake < least)
             || (on.StakeMax is { } most && stake > most))
         {
@@ -60,12 +62,11 @@ internal sealed class CardBotPresence(Func<int, CardBotSettingsRow?> settingsOf,
         var width = Math.Max(1, WidthAlong * span);
         var byStake = Math.Exp(-((index - busiest) * (index - busiest)) / (2 * width * width));
         var bySize = seats == game.Rules.TableSizes.Max() ? 1 : SmallerTable;
-        var shown = on.ListPeak * byStake * bySize * BotAudience.OfDay(now, zone) * Shimmer(game.GameId, index, seats, now);
-        return Math.Max(0, (int)Math.Round(shown));
+        return on.ListPeak * byStake * bySize;
     }
 
     // Two slow sines, their phases from the pool: within about ±15%, and minutes to move a step. No HashCode: it is seeded per
-    // process, and every host must show the same number.
+    // process, and every host must want the same.
     private static double Shimmer(int gameId, int stakeIndex, int seats, DateTimeOffset now)
     {
         var t = now.ToUnixTimeMilliseconds() / 1000.0;

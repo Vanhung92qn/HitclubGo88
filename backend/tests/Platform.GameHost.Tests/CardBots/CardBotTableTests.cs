@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Games.TienLen;
 using Platform.Core.Identity;
+using Platform.Core.Time;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
@@ -80,11 +81,12 @@ public sealed class CardBotTableTests
 
     /// <summary>
     /// The person — the owner — leaves between two rounds, the bots ready for the next: the table passes to a bot, and no round
-    /// of bots alone begins. The bots' own frames stop them and they leave, with no look of the director at all (production
-    /// round 1540, 2026-10-29: a bot made the owner started 0.5 s after the person left, before the director's next look).
+    /// of bots alone begins (production round 1540, 2026-10-29: a bot made the owner started 0.5 s after the person left). The
+    /// bots' own frames keep them quiet — no start, so no refusal either — and they stay where they sit, waiting for a person
+    /// (docs/THIET-KE-BOT-GAME-BAI.md §4.7): nothing but the director makes a bot leave.
     /// </summary>
     [Fact]
-    public async Task When_the_person_leaves_between_rounds_the_bots_begin_no_round_alone_and_leave_by_themselves()
+    public async Task When_the_person_leaves_between_rounds_no_round_of_bots_alone_begins_and_the_bots_stay_to_wait_for_a_person()
     {
         await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
         var person = await world.JoinAsync(Person);
@@ -104,9 +106,110 @@ public sealed class CardBotTableTests
         Assert.Equal(RoomLeave.Left, await world.LeaveAsync(Person, person.Binding));
 
         var left = world.Time.GetUtcNow();
-        await world.RunAsync(director: null, person: null, () => !world.Seated(tableId).Any(Bots.Contains) || world.Time.GetUtcNow() > left + TimeSpan.FromSeconds(10), "the bots gone, or ten seconds");
+        await world.RunAsync(director: null, person: null, () => world.Time.GetUtcNow() > left + TimeSpan.FromMinutes(2), "two minutes");
         Assert.Single(world.Store.Rounds);
-        Assert.DoesNotContain(world.Seated(tableId), Bots.Contains);
+        Assert.Equal(3, world.Seated(tableId).Count(Bots.Contains));
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
+    /// A pool the bots are on at holds the bots the presence names for it, scaled to the reserve: they sit at tables of their
+    /// own number — from one to one fewer than the places, each table with a place left for a person — and wait; minutes of
+    /// the clock deal no round there (docs/THIET-KE-BOT-GAME-BAI.md §4.7; the owner 2026-10-29: "hiển thị bao nhiêu thì bot
+    /// ngồi chờ sẵn bấy nhiêu").
+    /// </summary>
+    [Fact]
+    public async Task The_bots_of_a_pool_sit_and_wait_at_tables_of_their_own_number_with_a_place_left_for_a_person_and_play_no_round()
+    {
+        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        world.FundBots(40);
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+
+        // 16:00 in Hồ Chí Minh City, the stake of 100 only: some 16 bots at the tables of four, some 7 at the tables of two.
+        await world.RunFor(director, TimeSpan.FromMinutes(5));
+
+        var tables = world.Tables();
+        Assert.All(tables.Where(table => table.Glance.Reserved.IsEmpty), table => Assert.InRange(table.Glance.Seated.Length, 1, table.Places - 1));
+        Assert.InRange(tables.Where(table => table.Places == 4).Sum(table => table.Glance.Seated.Length), 12, 20);
+        Assert.InRange(tables.Where(table => table.Places == 2).Sum(table => table.Glance.Seated.Length), 5, 9);
+        Assert.All(tables.SelectMany(table => table.Glance.Seated), player => Assert.Contains(player, World.Reserve(40)));
+        Assert.Empty(world.Store.Rounds);
+        Assert.Empty(world.Log.Errors);
+    }
+
+    [Fact]
+    public async Task A_pool_the_admin_sets_to_none_empties_a_few_bots_a_look_and_no_bot_sits_down_there_again()
+    {
+        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        world.FundBots(40);
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+        await world.RunFor(director, TimeSpan.FromMinutes(2));
+        Assert.NotEmpty(world.Tables());
+
+        // "Bot ngồi chờ" 0: what the list shows goes with the bots — within seconds, not after their time there.
+        world.Settings!.Rows = [.. world.Settings.Rows.Select(row => row with { ListPeak = 0 })];
+        await world.RunFor(director, TimeSpan.FromSeconds(30));
+        Assert.Empty(world.Tables());
+        Assert.Empty(world.Store.Rounds);
+        Assert.Empty(world.Log.Errors);
+    }
+
+    [Fact]
+    public async Task A_person_who_taps_the_pool_sits_down_with_the_bots_waiting_there_and_they_play_the_person_at_once()
+    {
+        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        world.FundBots(40);
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+        await world.RunFor(director, TimeSpan.FromMinutes(2));
+
+        // The fullest table that waits: its bots there in the person's very first snapshot.
+        var person = await world.JoinAsync(Person);
+        var coins = world.Store.Total;
+        var snapshot = Payloads(person.Watch).First(payload => payload["cmd"]?.GetValue<long>() == TableWire.Snapshot);
+        var there = snapshot["ps"]!.AsArray().Select(row => PlayerOf(row!["uid"]!)).Where(player => player != Person).ToList();
+        Assert.NotEmpty(there);
+        Assert.All(there, bot => Assert.Contains(bot, World.Reserve(40)));
+
+        var client = new TienLenBotPlayer(Person, new NoviceBrain(), new CryptoShuffleSource());
+        await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(TienLenWire.Finish), "the round's result");
+        Assert.Contains(TienLenWire.Deal, Commands(person.Watch));
+        Assert.Contains(MovesIn(person.Watch, TienLenWire.Move), move => move.Player != Person && move.Played);
+        Assert.Equal(coins, world.Store.Total);
+        Assert.Empty(world.Log.Errors);
+    }
+
+    [Fact]
+    public async Task A_bot_sent_to_the_table_a_person_opened_books_that_very_table_whatever_the_bots_own_tables_of_the_pool_wait()
+    {
+        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        world.FundBots(40);
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+        await world.RunFor(director, TimeSpan.FromMinutes(2));
+
+        // A new table of the person's own: a join into the pool would be matched to the older tables of the bots that wait.
+        var person = await world.JoinAsync(Person, createNew: true);
+        var tableId = person.Binding.TableId;
+        Assert.Contains(world.Tables(), table => table.Places == 4 && table.TableId != tableId);
+
+        await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(player => player != Person) == 3, "three bots at the person's table");
+        Assert.Empty(world.Log.Errors);
+    }
+
+    [Fact]
+    public async Task At_a_lieng_pool_the_bots_that_wait_buy_their_chips_keep_their_places_and_play_no_round()
+    {
+        await using var world = await World.StartAsync(new LiengGame(), new LiengBotGame(), seats: 5);
+        world.FundBots(40);
+        var coins = world.Store.Total;
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+
+        // A seat short of chips is taken away after 30 s even where nobody waits: the bots that wait buy theirs.
+        await world.RunFor(director, TimeSpan.FromMinutes(5));
+        var seated = world.Tables().SelectMany(table => table.Glance.Seated).ToList();
+        Assert.NotEmpty(seated);
+        Assert.All(seated, bot => Assert.True(world.Store.StackOf(bot) > 0, $"Bot {bot} waits with no chips."));
+        Assert.Empty(world.Store.Rounds);
+        Assert.Equal(coins, world.Store.Total);
         Assert.Empty(world.Log.Errors);
     }
 
@@ -360,33 +463,73 @@ public sealed class CardBotTableTests
 
         public System.Collections.Immutable.ImmutableArray<long> Seated(long tableId) => Directory.Find(tableId)?.Glance.Seated ?? [];
 
-        public async Task<(RoomBinding Binding, RecordingWatch Watch)> JoinAsync(long playerId)
+        /// <param name="createNew">The "create a table" popup: a new table, whatever tables wait in the pool.</param>
+        public async Task<(RoomBinding Binding, RecordingWatch Watch)> JoinAsync(long playerId, bool createNew = false)
         {
             Store.Fund(playerId, 10_000_000);
             var watch = new RecordingWatch(Time);
             var session = new Session(playerId, ++_lastLogin, "user" + playerId, "player" + playerId);
             _sessions[playerId] = session;
-            var join = await Rooms.JoinAsync(new RoomJoinRequest(session, new PoolNumber(_game.GameId, 0, _seats, CreateNew: false).Encode(), watch), Ct);
+            var join = await Rooms.JoinAsync(new RoomJoinRequest(session, new PoolNumber(_game.GameId, 0, _seats, createNew).Encode(), watch), Ct);
             return (Assert.IsType<RoomJoin.Joined>(join).Binding, watch);
+        }
+
+        /// <summary>The tables of the host now, as the director reads them.</summary>
+        public IReadOnlyList<TableLook> Tables() => Directory.Look();
+
+        /// <summary>The admin's rows the last director built reads: a test changes them as the admin page would.</summary>
+        public FixedSettings? Settings { get; private set; }
+
+        /// <summary>The first <paramref name="count"/> bots of the reserve, each with ten million.</summary>
+        public void FundBots(int count)
+        {
+            foreach (var bot in Reserve(count))
+            {
+                Store.Fund(bot, 10_000_000);
+            }
+        }
+
+        /// <summary>The director looks, the clock moves, for <paramref name="span"/> of the clock.</summary>
+        public Task RunFor(CardBotDirector director, TimeSpan span)
+        {
+            var until = Time.GetUtcNow() + span;
+            return RunAsync(director, person: null, () => Time.GetUtcNow() >= until, $"{span} of the clock");
         }
 
         /// <summary>The person leaves the table, as its page's leave does.</summary>
         public async Task<RoomLeave> LeaveAsync(long playerId, RoomBinding binding) =>
             await Rooms.LeaveAsync(new RoomLeaveRequest(_sessions[playerId], binding, binding.TableId), Ct);
 
-        /// <param name="rounds">How many rounds each bot plays before it leaves.</param>
-        public CardBotDirector Director(short botsPerTable, short skill = 2, short rounds = 1)
+        /// <param name="rounds">How many rounds each bot plays at a person's table before it leaves.</param>
+        /// <param name="listPeak">The admin's "Hiện ở danh sách bàn": the bots the pools hold; 0 for none.</param>
+        /// <param name="reserve">The bots of the reserve: the first three are <see cref="Bots"/>; the test funds them.</param>
+        /// <param name="onlyStake">The one stake the bots sit at (the admin's range), or every stake.</param>
+        public CardBotDirector Director(short botsPerTable, short skill = 2, short rounds = 1, short listPeak = 0, int reserve = 3, long? onlyStake = null)
         {
             var settings = new CardBotSettingsRow(
-                (short)_game.GameId, Enabled: true, botsPerTable, JoinMinMs: 500, JoinMaxMs: 500, StakeMin: null, StakeMax: null, RoundsMin: rounds, RoundsMax: rounds,
+                (short)_game.GameId, Enabled: true, botsPerTable, JoinMinMs: 500, JoinMaxMs: 500, StakeMin: onlyStake, StakeMax: onlyStake, RoundsMin: rounds, RoundsMax: rounds,
                 ThinkMinMs: 200, ThinkMaxMs: 400, ArrangeMinMs: 15_000, ArrangeMaxMs: 45_000, skill, DecoyTables: 0, BuyInMinStakes: 20, BuyInMaxStakes: 60,
-                LossCap: 500_000, RecoveryMode: 1, RecoveryExit: 0, RecoverWithPeopleOnly: true, ListPeak: 40);
-            IReadOnlyList<CardBotRow> reserve = [.. Bots.Select(bot => new CardBotRow(bot, 5_000 + bot, "bot" + bot, "Bot " + bot, 10_000_000))];
+                LossCap: 500_000, RecoveryMode: 1, RecoveryExit: 0, RecoverWithPeopleOnly: true, ListPeak: listPeak);
+            IReadOnlyList<CardBotRow> bots = [.. Reserve(reserve).Select(bot => new CardBotRow(bot, 5_000 + bot, "bot" + bot, "Bot " + bot, 10_000_000))];
+            Settings = new FixedSettings([settings]);
             var director = new CardBotDirector(
-                new FixedSettings([settings]), new FixedReserve(reserve), Directory.Look, Rooms, [_game], [_botGame], Time, Log);
+                Settings,
+                new FixedReserve(bots),
+                Directory.Look,
+                Rooms,
+                [_game],
+                [_botGame],
+                new CardBotPresence([_botGame], BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).TimeZone),
+                () => Directory.TakesSeats,
+                _ => true,
+                Time,
+                Log);
             _directors.Add(director);
             return director;
         }
+
+        /// <summary>The ids of a reserve of <paramref name="count"/> bots: 2001, 2002, …</summary>
+        public static IEnumerable<long> Reserve(int count) => Enumerable.Range(0, count).Select(index => Bots[0] + index);
 
         /// <summary>
         /// Until <paramref name="done"/>: the director (when there is one) looks every second of the clock, the scripted client
@@ -442,9 +585,12 @@ public sealed class CardBotTableTests
         }
     }
 
+    /// <summary>The admin's rows as a test sets them: what the director reads at its next read of the settings.</summary>
     private sealed class FixedSettings(IReadOnlyList<CardBotSettingsRow> rows) : ICardBotSettings
     {
-        public Task<IReadOnlyList<CardBotSettingsRow>> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(rows);
+        public IReadOnlyList<CardBotSettingsRow> Rows { get; set; } = rows;
+
+        public Task<IReadOnlyList<CardBotSettingsRow>> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(Rows);
     }
 
     private sealed class FixedReserve(IReadOnlyList<CardBotRow> rows) : ICardBotReserve

@@ -187,6 +187,8 @@ internal static class CardTableHosting
         services.AddSingleton<ICardBotGame, MauBinhBotGame>();
         services.AddSingleton<ICardBotGame, LiengBotGame>();
         services.AddSingleton<ICardBotGame, PhomBotGame>();
+        // How many bots sit in each pool (§4.6, §4.7) goes by the business day's hour; the director seats them only while the
+        // host's slot takes new seats, and only for a game its switch leaves open.
         services.AddSingleton(provider => new CardBotDirector(
             provider.GetRequiredService<ICardBotSettings>(),
             provider.GetRequiredService<ICardBotReserve>(),
@@ -194,16 +196,12 @@ internal static class CardTableHosting
             provider.GetRequiredService<RoomServices>().Rooms,
             provider.GetServices<ITableGame>(),
             provider.GetServices<ICardBotGame>(),
+            new CardBotPresence(provider.GetServices<ICardBotGame>(), provider.GetRequiredService<BusinessCalendar>().TimeZone),
+            () => provider.GetRequiredService<TableHost>().TakesNewSeats,
+            provider.GetRequiredService<GameSwitchCache>().IsOpen,
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILoggerFactory>().CreateLogger(BotLogCategory)));
         services.AddHostedService(provider => provider.GetRequiredService<CardBotDirector>());
-
-        // What the table list shows of the bots (§4.6): a number from the settings the director read, by the business
-        // day's hour — no table, no seat, no statement of its own.
-        services.AddSingleton<ICardBotPresence>(provider => new CardBotPresence(
-            provider.GetRequiredService<CardBotDirector>().SettingsOf,
-            provider.GetServices<ICardBotGame>(),
-            provider.GetRequiredService<BusinessCalendar>().TimeZone));
         return services;
     }
 

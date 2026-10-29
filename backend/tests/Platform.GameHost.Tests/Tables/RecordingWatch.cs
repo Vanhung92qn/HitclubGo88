@@ -273,3 +273,22 @@ internal sealed class RecordingWatch(TimeProvider? time = null) : ISeatWatch
         _dueAt.Add(held ? _quietUntil : 0);
     }
 }
+
+/// <summary>
+/// The watch of one of the platform's bots, as a test seats one (<see cref="IMachineWatch"/>): the table takes the seat for a
+/// machine's; every frame goes to <paramref name="inner"/>, which the test reads as it reads a page's.
+/// </summary>
+internal sealed class RecordingMachineWatch(RecordingWatch inner, long playerId) : IMachineWatch
+{
+    public long PlayerId => playerId;
+
+    public TimeSpan SinceLastPing => inner.SinceLastPing;
+
+    public bool Tell(RoomBinding to, WireFrame frame) => inner.Tell(to, frame);
+
+    public bool TellSnapshot(RoomBinding to, WireFrame snapshot, TimeSpan quiet) => inner.TellSnapshot(to, snapshot, quiet);
+
+    public void Seal(RoomBinding to, WireFrame last) => inner.Seal(to, last);
+
+    public void Cancel() => inner.Cancel();
+}

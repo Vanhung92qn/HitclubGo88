@@ -5,6 +5,57 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Bot game bài: bot ngồi chờ thật (hướng D) — số ở sảnh là bot ngồi thật, lõi bàn biết ghế máy
+
+- **Việc** (chủ dự án, kèm ảnh ô Tiến Lên 1K "14 người"): bấm vào thì bàn trống rồi bot mới vào ⇒ người để ý biết ngay là bot;
+  rồi "hiển thị nhiều mà vào có 1 người cũng lộ — hiển thị bao nhiêu thì bot ngồi chờ sẵn bấy nhiêu". Chốt: **hướng D** (thay hướng
+  A "mỗi bể một bot chờ, sảnh vẫn số ảo"), **giữ kho 300 bot**, bot chủ bàn chờ 4–9 s; **phần E** (~30% lần vào thấy bot đang chơi
+  dở gần hết, ván thật dàn sẵn rồi dừng chờ người) làm ngay sau, lần deploy riêng. Thiết kế: `THIET-KE-BOT-GAME-BAI.md` §4.6, §4.7.
+- **Tệp chính**:
+  - lõi bàn: `Tables/MachineWatch.cs` (`IMachineWatch`), `TableActor.Seats.cs` (`Seat.Machine` lúc ngồi, `PersonSeated`),
+    `TableActor.Policy.cs`, `TableActor.Countdown.cs` (`PersonReady`), `TableActor.Round.cs` (chốt chia ván), `TableActor.cs`;
+  - `TableRooms.BookTableAsync`: đặt chỗ đúng một bàn của mọi game (bể vẫn chỉ game mua chip); chú thích của
+    `ITableRooms.BookAsync` trong `RoomGateway.cs` sửa theo — chỉ chú thích, bản liệt kê đóng băng không đổi;
+  - bot: `CardBotDirector` (viết lại: `KeepThePools`, `SeatInPool`, `CapOf`, `SitUntil`, rời bể không còn giữ), `CardBotSeat`
+    (`IMachineWatch`; chỉ còn bot ⇒ im lặng, không tự rời), `CardBotPresence` (`Wanted`, `AtPeak` — số bot ngồi, không còn số
+    hiển thị), `CardBotOwnerPatience` (mới), bot Tiến Lên / Sâm / Phỏm (đọc `Mu` của 202);
+  - sảnh: `TablePoolsCommand` bỏ cộng số ảo (Liêng: dòng mức chưa có bàn hiện 0), `LobbyTables` bỏ `Shown`;
+  - admin: `CardBotAdmin.SittingsAsync` thêm `Waiting`, `AdminCardBotEndpoints`, `CardBots.tsx` (ô "Bot ngồi chờ (cao điểm)", cột
+    "Đang": Chờ người / Chơi), `api.ts`.
+- **Nghiệp vụ đổi**:
+  - Mỗi bể (mức cược × cỡ bàn) của game bật bot giữ số bot ngồi thật theo đường cong cũ, nhân hệ số để lúc cao điểm vừa kho trừ
+    phần để dành (một phần mười, ít nhất 10). Prod: ~270 bot ngồi lúc 21–22 h, ~80 lúc 4–5 h; ô Tiến Lên 1K bàn 4 ~8, Solo ~4.
+  - Mỗi bàn bot giữ 1 tới số ghế − 1 bot (rút một lần mỗi bàn), luôn chừa chỗ; bot ngồi 20–90 phút rồi nhường chỗ; tối đa 4 bot vào
+    và 4 bot rời mỗi giây.
+  - Người bấm ô ⇒ vào bàn bot đông nhất (luật ghép bàn sẵn có); bot ở bàn người được lấp thêm như cũ nhưng **đặt chỗ đúng bàn đó**.
+  - Lõi bàn: bàn chỉ có ghế máy thì không đếm "chưa sẵn sàng" / "chủ bàn không bắt đầu" / "một ghế 15 phút"; đếm ngược cần một
+    người sẵn sàng; không chia ván nếu các ghế được chia toàn ghế máy. Bàn có người: như cũ.
+  - Người rời bàn ⇒ bot ngồi lại chờ (thay cho "rời ngay" của `fd41f16`); bot chủ bàn: bàn đủ ⇒ bắt đầu ngay, còn chỗ ⇒ đợi 4–9 s
+    từ lần "sẵn sàng" đầu (dưới 15 s của `OwnerIdle`).
+- **Kiểm** (build cả solution, `tsc` của SPA):
+  - GameHost: namespace `CardBots`, `Tables`, `Rooms` — 772 bài xanh; `TableActorOnPostgresTests`, `TableHostOnPostgresTests`,
+    `TableStackOnPostgresTests` trên PG thật 7/7; Ledger `CardBotAdminViewsTests` trên PG thật (thêm `Waiting`); kiến trúc 57, đỏ
+    duy nhất là 3 bản sao lưu CRLF có sẵn trong thư mục làm việc (`docs/lich-su/BACKUPMEMORY/memory`), không phải tệp của lượt này.
+  - Mới: `TableMachineSeatTests` (4), `TableRoomsTests` đặt chỗ bàn game giữ tiền theo ván, `CardBotTableTests` (bể ngồi đúng số,
+    mỗi bàn chừa chỗ, 0 ván trong 5 phút; người vào gặp bot ngay ảnh chụp đầu rồi chơi; bot đặt đúng bàn người mở; Liêng bot chờ có
+    chip; số bot về 0 ⇒ bể trống trong 30 s; người rời ⇒ bot ở lại, không ván), bot Tiến Lên / Sâm / Phỏm (bàn đủ ⇒ ngay, còn chỗ
+    ⇒ đợi).
+  - Đột biến, đều đỏ rồi khôi phục (đối chiếu từng tệp với bản sao):
+    - bỏ chốt chia ván;
+    - bỏ `PersonReady` của đếm ngược;
+    - bỏ miễn "chưa sẵn sàng" ở bàn máy;
+    - bot vào bàn người qua bể thay vì đặt chỗ;
+    - bỏ "bot im lặng khi chỉ còn bot";
+    - bỏ việc rời bể không còn giữ.
+- **Cạm bẫy và đánh đổi**:
+  - Hai lớp chặn ván toàn bot (bot im lặng + lõi bàn) độc lập: gỡ một lớp thì lớp kia vẫn giữ — bài "người rời" bắt lớp bot bằng log
+    lỗi (bàn từ chối lời bắt đầu), lớp lõi có bài riêng.
+  - Bỏ số ảo ⇒ số ở sảnh nhỏ hơn trước (kho 300); muốn to hơn thì `create-bots`, hệ số tự lên.
+  - xUnit v3: `-class` và `-namespace` cùng một lệnh là AND ⇒ "Total: 0"; chạy riêng từng lệnh.
+  - Test: `World.JoinAsync` nạp tiền người chơi ⇒ lấy tổng xu SAU khi người vào; `Host.StartAsync` mặc định game LowCardPays ⇒ test
+    TakeTurns phải truyền `game:`.
+- **Chưa làm**: kiểm sống trên prod (bổ sung sau deploy); phần E.
+
 ## 2026-10-29 — Lô Đề (302) sau ngày thật đầu: live gửi đều, đọc đủ ba miền, ảnh thông báo, Vinh danh ảo (kế hoạch 6 bước, bước 1, 2, 4)
 
 - **Chủ dự án báo** (đã vào được 302): bảng live "load ~15 s" dù kết quả đã có; nhiều đài Trung/Nam không có kết quả; chỉ có Bắc;

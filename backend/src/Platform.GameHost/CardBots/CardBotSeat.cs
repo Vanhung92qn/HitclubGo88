@@ -18,16 +18,16 @@ internal sealed record CardBotTiming(TimeSpan ThinkLeast, TimeSpan ThinkMost, Ti
 /// (seam 3) with its own session; it IS its seat's watch, so the table tells it its seat's frames — the bytes a client reads,
 /// and nothing else (CLAUDE.md rule 17); it sends room commands through the rooms, the doors a page uses; and its money moves
 /// only on the players' paths. Its loop reads the frames to its player, sends what the player wants once a person would have
-/// thought it over, and leaves when asked — at the end of a round it plays, never in one. It also leaves by itself the moment
-/// the table's own frames (202, 200) show nobody but bots seated, and says no word before it goes — no "ready", no start: a
-/// round of bots alone is never begun (the owner's rule, §4.2), not even in the second before the director looks.
+/// thought it over, and leaves when asked — at the end of a round it plays, never in one. While the table's own frames (202,
+/// 200) show nobody but bots seated it says no "ready" and starts nothing: it sits and waits for a person (§4.7) — and the
+/// table, which knows it for a machine (<see cref="IMachineWatch"/>), deals no round that deals no person in, whatever a bot says.
 /// </summary>
 /// <remarks>
 /// As <see cref="ISeatWatch"/> asks, every member a table calls may be called from any thread, never waits and never throws.
 /// A seat that falls behind — <see cref="Capacity"/> frames waiting — is dead, as a socket's would close, and its binding is
 /// let go (<see cref="ITableRooms.Detached"/>): the table plays its turns as it plays an absent seat's.
 /// </remarks>
-internal sealed class CardBotSeat : ISeatWatch
+internal sealed class CardBotSeat : IMachineWatch
 {
     /// <summary>The most frames that wait for the seat's loop.</summary>
     public const int Capacity = 256;
@@ -77,13 +77,15 @@ internal sealed class CardBotSeat : ISeatWatch
     private int _leave;
     private int _gone;
 
-    /// <param name="roomId">What the seat joins: a pool's number (the director's table is the one waiting in it), or the table's own id when it books it.</param>
-    /// <param name="plannedTable">The table the director meant: counted there until the join has its own.</param>
-    /// <param name="book">The seat books <paramref name="roomId"/> (315) before it joins it, as the page of a game of the table stack does.</param>
+    /// <param name="pool">The game, stake and size of the table the seat is for.</param>
+    /// <param name="plannedTable">The table the director meant: counted there until the join has its own; 0 for a new table.</param>
+    /// <param name="roomId">What the seat joins: the table's own id, booked first; or a pool's number for a new table of it.</param>
+    /// <param name="book">The seat books <paramref name="roomId"/> (315) before it joins it: the very table the director meant.</param>
+    /// <param name="sitUntil">When the bot leaves a table no person sits at, to make room for another (§4.7).</param>
     /// <param name="isBot">Whether a player is a bot: the director's word, safe from any thread.</param>
     public CardBotSeat(
         CardBotRow bot,
-        int gameId,
+        PoolKey pool,
         long plannedTable,
         long roomId,
         bool book,
@@ -92,15 +94,17 @@ internal sealed class CardBotSeat : ISeatWatch
         ITableRooms rooms,
         CardBotTiming timing,
         int roundsTarget,
+        DateTimeOffset sitUntil,
         Func<long, bool> isBot,
         TimeProvider time,
         ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(bot);
         _session = new Session(bot.PlayerId, bot.LoginId, bot.Username, bot.DisplayName);
-        GameId = gameId;
+        Pool = pool;
         PlannedTable = plannedTable;
         RoundsTarget = roundsTarget;
+        SitUntil = sitUntil;
         _roomId = roomId;
         _book = book;
         _game = game;
@@ -114,12 +118,21 @@ internal sealed class CardBotSeat : ISeatWatch
 
     public long PlayerId => _session.PlayerId;
 
-    public int GameId { get; }
+    /// <summary>The game, stake and size of the table the seat is for.</summary>
+    public PoolKey Pool { get; }
+
+    public int GameId => Pool.GameId;
 
     public long PlannedTable { get; }
 
-    /// <summary>How many rounds the bot plays at its table before it leaves.</summary>
+    /// <summary>How many rounds the bot plays at a person's table before it leaves.</summary>
     public int RoundsTarget { get; }
+
+    /// <summary>When the bot leaves a table no person sits at (§4.7).</summary>
+    public DateTimeOffset SitUntil { get; }
+
+    /// <summary>The director has asked the bot to leave. Any thread.</summary>
+    public bool Leaving => Volatile.Read(ref _leave) == 1;
 
     /// <summary>The table the seat is at; 0 until its join is answered. Any thread.</summary>
     public long TableId => Volatile.Read(ref _tableId);
@@ -221,7 +234,7 @@ internal sealed class CardBotSeat : ISeatWatch
             }
 
             var now = _time.GetUtcNow();
-            var leaving = Volatile.Read(ref _leave) == 1 || Alone;
+            var leaving = Leaving;
             if (leaving && !_player.InRound && now >= _leaveAgainAt)
             {
                 switch (await _rooms.LeaveAsync(new RoomLeaveRequest(_session, joined.Binding, joined.Binding.TableId), stop).ConfigureAwait(false))
@@ -244,6 +257,12 @@ internal sealed class CardBotSeat : ISeatWatch
             if (leaving && want is { Pace: CardBotPace.Word })
             {
                 // A bot on its way out starts no new round; it plays the turns of the one it is in.
+                want = null;
+            }
+            else if (Alone && want is { Command: TableWire.Ready or TableWire.StartNow })
+            {
+                // Bots alone wait for a person: no mark, no start — a table at rest. (Chips it may buy: a seat short of
+                // them is taken away by the table even where nobody waits.)
                 want = null;
             }
 
@@ -289,7 +308,8 @@ internal sealed class CardBotSeat : ISeatWatch
         Volatile.Write(ref _rounds, _player.RoundsPlayed);
     }
 
-    // Nobody but bots sits at the table, by its own frames; unknown — not alone — until its first snapshot.
+    // Nobody but bots sits at the table, by its own frames; unknown — not alone — until its first snapshot. (It keeps a bot
+    // quiet; the table itself is what keeps bots alone from a round.)
     private bool Alone => _seatsKnown && _seated.All(_isBot);
 
     // Who sits at the table, as the table vocabulary every game shares tells every page: the snapshot's rows (202), then each

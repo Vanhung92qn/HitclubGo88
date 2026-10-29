@@ -7,17 +7,21 @@ using Platform.Infrastructure.Tables;
 namespace Platform.GameHost.CardBots;
 
 /// <summary>
-/// The card-game bots of ONE table host (docs/THIET-KE-BOT-GAME-BAI.md §4.1, §4.2). Every <see cref="Tick"/> it looks at the
-/// host's tables: where a person waits at a table with a free place, of a game whose bots are on, at a stake the admin
-/// allows, it sits a bot down after a person's pause — one at a time, up to the admin's number; and it asks a bot to leave,
-/// at the end of its round, once it has played its rounds, its table has nobody left, or its game is off. The settings are
-/// read every <see cref="SettingsEvery"/> and the reserve every <see cref="ReserveEvery"/>, off every table's loop.
+/// The card-game bots of ONE table host (docs/THIET-KE-BOT-GAME-BAI.md §4.1, §4.2, §4.7). Every <see cref="Tick"/> it looks at
+/// the host's tables and does two things. It keeps each POOL of a game whose bots are on — a stake and a table size, at a
+/// stake the admin allows — holding the bots the presence names for it (<see cref="CardBotPresence"/>, scaled so that the
+/// evening's peak fits the reserve): they sit at tables no person sits at, from one bot to one fewer than the table's places,
+/// each table its own number, and wait; a bot leaves such a table after its time there, and another sits down. And where a
+/// person sits at a table with a free place, it sits bots down beside them after a person's pause — one at a time, up to the
+/// admin's number —, each leaving once it has played its rounds. The settings are read every <see cref="SettingsEvery"/>
+/// and the reserve every <see cref="ReserveEvery"/>, off every table's loop.
 /// </summary>
 /// <remarks>
-/// It fails CLOSED: settings it cannot read are no game's — no new bot sits down and every seated bot leaves after its
-/// round; and before the reserve is read nobody can be told from a bot, so no bot sits down either. A bot is nothing but a
-/// player to the tables: it joins a pool as a page does (<see cref="CardBotSeat"/>), and the table decides — its money
-/// above all, read again under the table's own lock.
+/// It fails CLOSED: settings it cannot read are no game's — no new bot sits down and every seated bot leaves (at the end of
+/// its round); before the reserve is read nobody can be told from a bot, so no bot sits down either. A bot is nothing but a
+/// player to the tables: it books the very table it is sent to and joins it, or joins a pool for a new table of it
+/// (<see cref="CardBotSeat"/>); the table decides — its money above all, read again under the table's own lock — and, the bot
+/// being a machine (<see cref="IMachineWatch"/>), deals no round that deals no person in.
 /// </remarks>
 internal sealed class CardBotDirector(
     ICardBotSettings settings,
@@ -26,6 +30,9 @@ internal sealed class CardBotDirector(
     ITableRooms rooms,
     IEnumerable<ITableGame> tableGames,
     IEnumerable<ICardBotGame> botGames,
+    CardBotPresence presence,
+    Func<bool> takesNewSeats,
+    Func<int, bool> gameIsOpen,
     TimeProvider time,
     ILogger logger) : BackgroundService
 {
@@ -33,14 +40,40 @@ internal sealed class CardBotDirector(
     public static readonly TimeSpan SettingsEvery = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan ReserveEvery = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long a bot sits at a table no person sits at before it makes room for another: the least.</summary>
+    public static readonly TimeSpan SitLeast = TimeSpan.FromMinutes(20);
+
+    /// <inheritdoc cref="SitLeast"/>
+    public static readonly TimeSpan SitMost = TimeSpan.FromMinutes(90);
+
+    // Before a bot sits down in a pool: a pause, so that the pools do not fill in lockstep; a pool that no free bot of the
+    // reserve can sit at is asked again after a minute.
+    private static readonly TimeSpan PoolPauseLeast = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan PoolPauseMost = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan NoBotPause = TimeSpan.FromMinutes(1);
+
+    // The most bots that sit down in pools, and that leave tables no person sits at, in one look: a start-up fills the pools
+    // over a minute or two, not in one burst on the database.
+    private const int MostSeatedATick = 4;
+    private const int MostLeavingATick = 4;
+
+    // The bots of the reserve the pools never take, for the tables people sit at: a tenth, ten at least.
+    private const int SpareShare = 10;
+    private const int LeastSpare = 10;
+
     // A bot sits down with this many holds of its table in its wallet at least: a few rounds' worth.
     private const int HoldsInWallet = 3;
 
     private readonly FrozenDictionary<int, ITableGame> _tableGames = tableGames.ToFrozenDictionary(game => game.GameId);
     private readonly FrozenDictionary<int, ICardBotGame> _botGames = botGames.ToFrozenDictionary(game => game.GameId);
     private readonly Dictionary<long, CardBotSeat> _seats = [];
-    private readonly Dictionary<long, DateTimeOffset> _planned = [];
     private readonly List<Task> _running = [];
+
+    // A bot due to sit beside the person at a table, by the table; one due to sit in a pool, by the pool; and how many bots a
+    // table no person sits at is to hold, by the table — its own number, drawn when the director first sees it so.
+    private readonly Dictionary<long, DateTimeOffset> _planned = [];
+    private readonly Dictionary<PoolKey, DateTimeOffset> _pooled = [];
+    private readonly Dictionary<long, int> _caps = [];
 
     private Dictionary<int, CardBotSettingsRow> _settings = [];
     private IReadOnlyList<CardBotRow> _reserve = [];
@@ -110,14 +143,37 @@ internal sealed class CardBotDirector(
         _running.RemoveAll(task => task.IsCompleted);
         var looks = tables();
         var byTable = looks.ToDictionary(look => look.TableId);
+        foreach (var closed in _caps.Keys.Concat(_planned.Keys).Where(table => !byTable.ContainsKey(table)).ToList())
+        {
+            _caps.Remove(closed);
+            _planned.Remove(closed);
+        }
 
-        // A bot that has played its part leaves at the end of its round.
+        // A bot of a game that is off leaves; one at a person's table leaves once it has played its rounds there; one at a
+        // table no person sits at leaves after its time there, a few a look. Each at the end of its round, if it plays one.
+        var leaving = 0;
         foreach (var seat in _seats.Values)
         {
-            if (seat.TableId != 0
-                && (!IsOn(seat.GameId, out _) || !byTable.TryGetValue(seat.TableId, out var at) || PeopleAt(at) == 0 || seat.RoundsPlayed >= seat.RoundsTarget))
+            if (seat.TableId == 0 || seat.Leaving || !byTable.TryGetValue(seat.TableId, out var at))
+            {
+                continue;
+            }
+
+            if (!IsOn(seat.GameId, out _))
             {
                 seat.Leave();
+            }
+            else if (PeopleAt(at) > 0)
+            {
+                if (seat.RoundsPlayed >= seat.RoundsTarget)
+                {
+                    seat.Leave();
+                }
+            }
+            else if (now >= seat.SitUntil && leaving < MostLeavingATick)
+            {
+                seat.Leave();
+                leaving++;
             }
         }
 
@@ -131,13 +187,20 @@ internal sealed class CardBotDirector(
         {
             SeatABotAt(look, now);
         }
+
+        if (takesNewSeats())
+        {
+            KeepThePools(looks, now, leaving);
+        }
     }
 
+    /// <summary>A bot beside the person at <paramref name="look"/>: one at a time, after a person's pause, up to the admin's number.</summary>
     private void SeatABotAt(TableLook look, DateTimeOffset now)
     {
         if (!IsOn(look.GameId, out var on)
             || !_botGames.TryGetValue(look.GameId, out var botGame)
             || !_tableGames.TryGetValue(look.GameId, out var tableGame)
+            || !gameIsOpen(look.GameId)
             || look.Glance.Closed
             || !look.Glance.TakesSeats
             || look.Glance.Free <= 0
@@ -162,50 +225,214 @@ internal sealed class CardBotDirector(
         }
 
         _planned.Remove(look.TableId);
-        var stakeIndex = tableGame.Rules.Stakes.IndexOf(look.Stake);
-        if (stakeIndex < 0)
-        {
-            return;
-        }
-
-        // A game of the table stack holds nothing per round: the bot buys chips — the admin's number of stakes, within the
-        // table's bounds — and comes with twice that, for a top-up. It books the very table (315), as its page does.
-        long buyIn = 0;
-        long need;
-        if (tableGame.Rules.BuyIn is { } rules)
-        {
-            buyIn = Math.Clamp(checked(look.Stake * Random.Shared.Next(on.BuyInMinStakes, on.BuyInMaxStakes + 1)), rules.LeastBuyIn(look.Stake), rules.MostBuyIn(look.Stake));
-            need = checked(buyIn * 2);
-        }
-        else
-        {
-            need = checked(tableGame.HoldFor(look.Stake, look.Places) * HoldsInWallet);
-        }
-
-        var free = _reserve.Where(bot => !_seats.ContainsKey(bot.PlayerId) && !look.Glance.Holds(bot.PlayerId) && bot.Balance >= need).ToList();
-        if (free.Count == 0)
+        var pool = new PoolKey(look.GameId, look.Stake, look.Places);
+        if (FreeBot(tableGame, on, pool, out var buyIn, out var need) is not { } bot)
         {
             CardBotLog.NoBotWithMoney(logger, look.TableId, need);
             return;
         }
 
-        var bot = free[Random.Shared.Next(free.Count)];
+        Sit(bot, pool, look.TableId, look.TableId, book: true, botGame, on, buyIn, now);
+    }
+
+    /// <summary>
+    /// Each pool holds the bots the presence names for it now, the shape scaled so that the evening's peak fits the reserve
+    /// (less its spare): one more sits down in a pool that holds fewer, after a pause; one at a table no person sits at leaves
+    /// a pool that holds more than one too many.
+    /// </summary>
+    private void KeepThePools(IReadOnlyList<TableLook> looks, DateTimeOffset now, int leaving)
+    {
+        var pools = new List<(PoolKey Pool, double Now)>();
+        var peak = 0.0;
+        foreach (var (gameId, game) in _tableGames)
+        {
+            if (!_botGames.ContainsKey(gameId) || !IsOn(gameId, out var on) || !gameIsOpen(gameId))
+            {
+                continue;
+            }
+
+            foreach (var stake in game.Rules.Stakes)
+            {
+                foreach (var seats in game.Rules.TableSizes)
+                {
+                    var atPeak = presence.AtPeak(game, on, stake, seats);
+                    if (atPeak > 0)
+                    {
+                        peak += atPeak;
+                        pools.Add((new PoolKey(gameId, stake, seats), presence.Wanted(game, on, stake, seats, now)));
+                    }
+                }
+            }
+        }
+
+        var room = Math.Max(0, _reserve.Count - Math.Max(LeastSpare, _reserve.Count / SpareShare));
+        var scale = peak <= room ? 1.0 : room / peak;
+        var held = _seats.Values.CountBy(seat => seat.Pool).ToDictionary(count => count.Key, count => count.Value);
+        var wanted = new HashSet<PoolKey>();
+        foreach (var (pool, now0) in pools)
+        {
+            var want = (int)Math.Round(now0 * scale);
+            var have = held.GetValueOrDefault(pool);
+            if (want > 0)
+            {
+                wanted.Add(pool);
+            }
+
+            if (have < want)
+            {
+                _pooled.TryAdd(pool, now + Between(PoolPauseLeast, PoolPauseMost));
+            }
+            else
+            {
+                _pooled.Remove(pool);
+                if (have > want + 1 && leaving < MostLeavingATick && LongestSitting(pool, looks) is { } trimmed)
+                {
+                    trimmed.Leave();
+                    leaving++;
+                }
+            }
+        }
+
+        // A pool no longer wanted — its game's number set to 0, its switch closed, its stake out of the admin's range: nobody
+        // sits down there, and the bots that wait there go, a few a look.
+        foreach (var pool in _pooled.Keys.Where(pool => !wanted.Contains(pool)).ToList())
+        {
+            _pooled.Remove(pool);
+        }
+
+        var kept = pools.Select(wants => wants.Pool).ToHashSet();
+        foreach (var pool in held.Keys.Where(pool => !kept.Contains(pool)))
+        {
+            if (leaving < MostLeavingATick && LongestSitting(pool, looks) is { } unwanted)
+            {
+                unwanted.Leave();
+                leaving++;
+            }
+        }
+
+        var seated = 0;
+        foreach (var (pool, due) in _pooled.Where(plan => now >= plan.Value).ToList())
+        {
+            if (seated == MostSeatedATick)
+            {
+                break;
+            }
+
+            _pooled.Remove(pool);
+            if (SeatInPool(pool, looks, now))
+            {
+                seated++;
+            }
+            else
+            {
+                _pooled[pool] = now + NoBotPause;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A bot sits down in <paramref name="pool"/>: at a table of it no person sits at that holds fewer bots than its own
+    /// number — or, with none, at a new table of it. Never at a person's table (those fill by <see cref="SeatABotAt"/>), and
+    /// never so that a table no person sits at has no place left for one.
+    /// </summary>
+    private bool SeatInPool(PoolKey pool, IReadOnlyList<TableLook> looks, DateTimeOffset now)
+    {
+        if (!IsOn(pool.GameId, out var on) || !_botGames.TryGetValue(pool.GameId, out var botGame) || !_tableGames.TryGetValue(pool.GameId, out var game))
+        {
+            return true;
+        }
+
+        var stakeIndex = game.Rules.Stakes.IndexOf(pool.Stake);
+        if (stakeIndex < 0)
+        {
+            return true;
+        }
+
+        if (FreeBot(game, on, pool, out var buyIn, out var need) is not { } bot)
+        {
+            CardBotLog.NoBotForPool(logger, pool.GameId, pool.Stake, pool.Seats, need);
+            return false;
+        }
+
+        var open = looks
+            .Where(look => look.GameId == pool.GameId && look.Stake == pool.Stake && look.Places == pool.Seats
+                && !look.Glance.Closed && look.Glance.TakesSeats && !look.Glance.InPlay && look.Glance.Free > 1
+                && PeopleAt(look) == 0 && BotsAt(look) < CapOf(look))
+            .ToList();
+        if (open.Count > 0)
+        {
+            var at = open[Random.Shared.Next(open.Count)];
+            Sit(bot, pool, at.TableId, at.TableId, book: true, botGame, on, buyIn, now);
+        }
+        else
+        {
+            Sit(bot, pool, plannedTable: 0, new PoolNumber(pool.GameId, stakeIndex, pool.Seats, CreateNew: true).Encode(), book: false, botGame, on, buyIn, now);
+        }
+
+        return true;
+    }
+
+    // The bot of the pool that has sat longest at a table no person sits at, and is not leaving yet: the one to make room.
+    private CardBotSeat? LongestSitting(PoolKey pool, IReadOnlyList<TableLook> looks)
+    {
+        var waiting = looks.Where(look => PeopleAt(look) == 0).Select(look => look.TableId).ToHashSet();
+        return _seats.Values
+            .Where(seat => seat.Pool == pool && !seat.Leaving && seat.TableId != 0 && waiting.Contains(seat.TableId))
+            .MinBy(seat => seat.SitUntil);
+    }
+
+    // How many bots a table no person sits at is to hold: from one to one fewer than its places, drawn once for the table.
+    private int CapOf(TableLook look)
+    {
+        if (!_caps.TryGetValue(look.TableId, out var cap))
+        {
+            cap = Random.Shared.Next(1, Math.Max(2, look.Places));
+            _caps[look.TableId] = cap;
+        }
+
+        return cap;
+    }
+
+    private void Sit(CardBotRow bot, PoolKey pool, long plannedTable, long roomId, bool book, ICardBotGame botGame, CardBotSettingsRow on, long buyIn, DateTimeOffset now)
+    {
         var seat = new CardBotSeat(
             bot,
-            look.GameId,
-            look.TableId,
-            buyIn > 0 ? look.TableId : new PoolNumber(look.GameId, stakeIndex, look.Places, CreateNew: false).Encode(),
-            book: buyIn > 0,
+            pool,
+            plannedTable,
+            roomId,
+            book,
             botGame,
             botGame.NewPlayer(bot.PlayerId, (CardBotSkill)on.Skill, buyIn),
             rooms,
             new CardBotTiming(Milliseconds(on.ThinkMinMs), Milliseconds(on.ThinkMaxMs), Milliseconds(on.ArrangeMinMs), Milliseconds(on.ArrangeMaxMs)),
             Random.Shared.Next(on.RoundsMin, on.RoundsMax + 1),
+            now + Between(SitLeast, SitMost),
             IsSeatedBot,
             time,
             logger);
         _seats[bot.PlayerId] = seat;
         _running.Add(seat.RunAsync(_stopping));
+    }
+
+    // A bot of the reserve that sits nowhere, with what sitting in the pool takes; and the chips it buys at a game of the table
+    // stack — the admin's number of stakes, within the table's bounds — coming with twice that, for a top-up.
+    private CardBotRow? FreeBot(ITableGame game, CardBotSettingsRow on, PoolKey pool, out long buyIn, out long need)
+    {
+        var least = need = Need(game, on, pool, out buyIn);
+        var free = _reserve.Where(bot => !_seats.ContainsKey(bot.PlayerId) && bot.Balance >= least).ToList();
+        return free.Count == 0 ? null : free[Random.Shared.Next(free.Count)];
+    }
+
+    private static long Need(ITableGame game, CardBotSettingsRow on, PoolKey pool, out long buyIn)
+    {
+        if (game.Rules.BuyIn is { } rules)
+        {
+            buyIn = Math.Clamp(checked(pool.Stake * Random.Shared.Next(on.BuyInMinStakes, on.BuyInMaxStakes + 1)), rules.LeastBuyIn(pool.Stake), rules.MostBuyIn(pool.Stake));
+            return checked(buyIn * 2);
+        }
+
+        buyIn = 0;
+        return checked(game.HoldFor(pool.Stake, pool.Seats) * HoldsInWallet);
     }
 
     private async Task RefreshAsync(DateTimeOffset now, CancellationToken stop)
@@ -268,6 +495,8 @@ internal sealed class CardBotDirector(
             .Count();
 
     private static TimeSpan Between(int leastMs, int mostMs) => Milliseconds(Random.Shared.Next(leastMs, mostMs + 1));
+
+    private static TimeSpan Between(TimeSpan least, TimeSpan most) => least + ((most - least) * Random.Shared.NextDouble());
 
     private static TimeSpan Milliseconds(int ms) => TimeSpan.FromMilliseconds(ms);
 }

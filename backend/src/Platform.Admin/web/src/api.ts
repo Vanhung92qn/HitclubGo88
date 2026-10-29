@@ -681,12 +681,14 @@ export interface CardBotSettings {
   recoveryMode: number
   recoveryExit: number
   recoverWithPeopleOnly: boolean
-  // How many players the table list shows besides those seated, at the evening peak at the busiest stake; 0 none.
+  // How many bots sit and wait at the busiest stake at the evening peak — what its tile then shows; scaled down to what
+  // the reserve covers; 0 none.
   listPeak: number
 }
 
-// The bots at work: who sits where now (rounds and net: the rounds settled at its table since it sat down), each game's
-// bots since 00:00 Vietnam time (today.since), and the reserve by main balance (most null: no top).
+// The bots at work: who sits where now (rounds and net: the rounds settled at its table since it sat down; waiting: nobody
+// but bots sits at its table), each game's bots since 00:00 Vietnam time (today.since), and the reserve by main balance
+// (most null: no top).
 export interface CardBotsPage {
   settings: CardBotSettings[]
   reserve: { bots: number; coins: number }
@@ -703,6 +705,7 @@ export interface CardBotsPage {
     rounds: number
     net: number
     balance: number
+    waiting: boolean
   }>
   today: { since: string; games: Array<{ gameId: number; rounds: number; bots: number; net: number; rake: number }> }
 }

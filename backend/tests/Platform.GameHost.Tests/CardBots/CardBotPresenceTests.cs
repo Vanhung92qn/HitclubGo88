@@ -9,10 +9,9 @@ using Platform.Protocol.TienLen;
 namespace Platform.GameHost.Tests.CardBots;
 
 /// <summary>
-/// What a card game's table list shows of its bots (docs/THIET-KE-BOT-GAME-BAI.md §4.6; the owner 2026-10-28: "không có
-/// người thì bot không chơi nhưng chọn bàn phải thấy bot"): a number from the admin's settings as the director last read
-/// them and the business day's hour — 0 unless the game's bots are on and play, at a stake and size they sit at; the same on
-/// every host; and drifting, never jumping.
+/// How many bots sit in a pool of a card game (docs/THIET-KE-BOT-GAME-BAI.md §4.6, §4.7; the owner 2026-10-29: "hiển thị bao
+/// nhiêu thì bot ngồi chờ sẵn bấy nhiêu"): a number from the admin's settings and the business day's hour — none unless the
+/// game's bots are on and play, at a stake and size they sit at; the same on every host; and drifting, never jumping.
 /// </summary>
 public sealed class CardBotPresenceTests
 {
@@ -27,57 +26,64 @@ public sealed class CardBotPresenceTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void Nothing_is_shown_unless_the_games_bots_are_on_and_play_at_a_stake_and_size_they_sit_at()
+    public void No_bot_is_wanted_unless_the_games_bots_are_on_and_play_at_a_stake_and_size_they_sit_at()
     {
         var on = Settings();
-        Assert.True(Presence(on).Shown(TienLen, 1_000, 4, Evening) > 0);
+        Assert.True(Presence().Wanted(TienLen, on, 1_000, 4, Evening) > 0);
 
-        // No row for the game — or the settings not read: closed.
-        Assert.Equal(0, Presence(null).Shown(TienLen, 1_000, 4, Evening));
-        Assert.Equal(0, Presence(on with { Enabled = false }).Shown(TienLen, 1_000, 4, Evening));
-        Assert.Equal(0, Presence(on with { ListPeak = 0 }).Shown(TienLen, 1_000, 4, Evening));
-        Assert.Equal(0, Presence(on with { StakeMin = 2_000 }).Shown(TienLen, 1_000, 4, Evening));
-        Assert.Equal(0, Presence(on with { StakeMax = 500 }).Shown(TienLen, 1_000, 4, Evening));
+        // No row for the game — or the settings not read: closed. Another game's row is not this game's.
+        Assert.Equal(0, Presence().Wanted(TienLen, null, 1_000, 4, Evening));
+        Assert.Equal(0, Presence().Wanted(TienLen, on with { Enabled = false }, 1_000, 4, Evening));
+        Assert.Equal(0, Presence().Wanted(TienLen, on with { ListPeak = 0 }, 1_000, 4, Evening));
+        Assert.Equal(0, Presence().Wanted(TienLen, on with { StakeMin = 2_000 }, 1_000, 4, Evening));
+        Assert.Equal(0, Presence().Wanted(TienLen, on with { StakeMax = 500 }, 1_000, 4, Evening));
+        Assert.Equal(0, Presence().Wanted(TienLen, on with { GameId = 2 }, 1_000, 4, Evening));
 
         // A stake off the game's list, a size it does not serve, a game whose bots do not play yet.
-        Assert.Equal(0, Presence(on).Shown(TienLen, 1_500, 4, Evening));
-        Assert.Equal(0, Presence(on).Shown(TienLen, 1_000, 3, Evening));
-        Assert.Equal(0, new CardBotPresence(_ => on, [], Zone).Shown(TienLen, 1_000, 4, Evening));
+        Assert.Equal(0, Presence().Wanted(TienLen, on, 1_500, 4, Evening));
+        Assert.Equal(0, Presence().Wanted(TienLen, on, 1_000, 3, Evening));
+        Assert.Equal(0, new CardBotPresence([], Zone).Wanted(TienLen, on, 1_000, 4, Evening));
+        Assert.Equal(0, new CardBotPresence([], Zone).AtPeak(TienLen, on, 1_000, 4));
     }
 
     [Fact]
-    public void Most_are_shown_at_the_cheap_stakes_of_the_full_table_in_the_evening_about_the_admins_number()
+    public void Most_sit_at_the_cheap_stakes_of_the_full_table_in_the_evening_about_the_admins_number()
     {
-        var presence = Presence(Settings());
-        int At(long stake, int seats = 4, DateTimeOffset? now = null) => presence.Shown(TienLen, stake, seats, now ?? Evening);
+        var presence = Presence();
+        var on = Settings();
+        int At(long stake, int seats = 4, DateTimeOffset? now = null) => (int)Math.Round(presence.Wanted(TienLen, on, stake, seats, now ?? Evening));
 
-        // The busiest stake at the evening's peak: about the admin's list_peak (40), within the shimmer.
+        // The busiest stake at the evening's peak: about the admin's list_peak (40), within the shimmer — and its peak, with no
+        // shimmer, what the director measures its reserve against.
         Assert.InRange(At(1_000), 30, 46);
+        Assert.InRange(presence.AtPeak(TienLen, on, 1_000, 4), 38, 40);
 
         // Fewer toward the dearest stakes — none at the dearest, where no bot's wallet could sit —, fewer at the table of two,
-        // fewer in the small hours; and every stake of the cheap end shows somebody in the evening.
+        // fewer in the small hours; and every stake of the cheap end has somebody in the evening.
         Assert.InRange(At(100_000), 1, At(1_000) / 4);
         Assert.Equal(0, At(10_000_000));
         Assert.InRange(At(1_000, seats: 2), 1, At(1_000) * 2 / 3);
         Assert.InRange(At(1_000, now: SmallHours), 1, At(1_000) / 2);
-        Assert.All(new long[] { 100, 500, 1_000, 2_000, 5_000, 10_000, 20_000 }, stake => Assert.True(At(stake) > 0, $"Stake {stake} shows nobody."));
+        Assert.All(new long[] { 100, 500, 1_000, 2_000, 5_000, 10_000, 20_000 }, stake => Assert.True(At(stake) > 0, $"Stake {stake} wants nobody."));
     }
 
     [Fact]
-    public void Every_host_shows_the_same_number_and_it_drifts_a_player_at_a_time()
+    public void Every_host_wants_the_same_number_and_it_drifts_a_bot_at_a_time()
     {
-        var one = Presence(Settings());
-        var another = Presence(Settings());
+        var one = Presence();
+        var another = Presence();
+        var on = Settings();
         var seen = new HashSet<int>();
-        var last = one.Shown(TienLen, 2_000, 4, Evening);
+        int At(CardBotPresence presence, DateTimeOffset now) => (int)Math.Round(presence.Wanted(TienLen, on, 2_000, 4, now));
+        var last = At(one, Evening);
         for (var second = 1; second <= 3_600; second++)
         {
             var now = Evening.AddSeconds(second);
-            var shown = one.Shown(TienLen, 2_000, 4, now);
-            Assert.Equal(shown, another.Shown(TienLen, 2_000, 4, now));
-            Assert.InRange(shown - last, -1, 1);
-            seen.Add(shown);
-            last = shown;
+            var wanted = At(one, now);
+            Assert.Equal(wanted, At(another, now));
+            Assert.InRange(wanted - last, -1, 1);
+            seen.Add(wanted);
+            last = wanted;
         }
 
         // Alive: it moves within the hour.
@@ -89,26 +95,25 @@ public sealed class CardBotPresenceTests
     {
         var settings = new ScriptedSettings([Settings()]);
         var time = new StagedClock(Evening);
-        using var director = new CardBotDirector(settings, new NoReserve(), () => [], new ScriptedRooms(), [TienLen], [new TienLenBotGame()], time, NullLogger.Instance);
-        var presence = new CardBotPresence(director.SettingsOf, [new TienLenBotGame()], Zone);
+        using var director = new CardBotDirector(
+            settings, new NoReserve(), () => [], new ScriptedRooms(), [TienLen], [new TienLenBotGame()], Presence(), () => true, _ => true, time, NullLogger.Instance);
 
         // Before the first read: nothing.
-        Assert.Equal(0, presence.Shown(TienLen, 1_000, 4, Evening));
+        Assert.Null(director.SettingsOf(TienLenWire.GameId));
 
         await director.TickAsync(Ct);
         Assert.Equal<short?>(40, director.SettingsOf(TienLenWire.GameId)?.ListPeak);
         Assert.Null(director.SettingsOf(2));
-        Assert.True(presence.Shown(TienLen, 1_000, 4, Evening) > 0);
 
-        // The settings cannot be read: closed — no bot sits down, and the list shows none.
+        // The settings cannot be read: closed — no game's bots are on, and no bot sits down.
         settings.Fails = true;
         time.Advance(CardBotDirector.SettingsEvery);
         await director.TickAsync(Ct);
         Assert.Null(director.SettingsOf(TienLenWire.GameId));
-        Assert.Equal(0, presence.Shown(TienLen, 1_000, 4, Evening));
+        Assert.Empty(director.Settings());
     }
 
-    private static CardBotPresence Presence(CardBotSettingsRow? settings) => new(_ => settings, [new TienLenBotGame()], Zone);
+    private static CardBotPresence Presence() => new([new TienLenBotGame()], Zone);
 
     private static CardBotSettingsRow Settings() => new(
         TienLenWire.GameId, Enabled: true, BotsPerTable: 8, JoinMinMs: 2_000, JoinMaxMs: 8_000, StakeMin: null, StakeMax: null, RoundsMin: 5, RoundsMax: 30,
