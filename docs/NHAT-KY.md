@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Poker (gid 6) + Xì Tố (gid 7) trên production: deploy `d0e6c2e`, vá client #13 phát hành, công tắc 6/7 mở để thử
+
+- **Việc**: chủ dự án "Deploy xong bạn mở MCP devtools chrome test luôn như một user đang chơi" ⇒ lead push `main` `d0e6c2e`
+  (gộp Xì Tố, mục dưới), deploy `bash tools/vps.sh deploy --without-staging --without-ci` từ worktree tạm sạch. Hiện vật:
+  `/health/version` = `d0e6c2e`; migrator chạy `20261029000000_XiTo` (V120) và đã có `20261029140000_Poker`; game-probe PASS 17
+  công tắc, 6 và 7 ĐÓNG (V110, V120). Chủ dự án "mở Poker và Xì Tố để test" ⇒ `game-switch 6 open` + `7 open` (`changed_by =
+  owner`, 05:53 UTC). Các làn khác deploy sau đó (Lô Đề `906329c` lúc ghi mục này), đều chứa `d0e6c2e`.
+- **Vá client #13**: gộp `xito/raise-slider` vào `main` client, build, phát hành. 🔴 Bản đầu của lead (`23320cb012dab842`, cắt từ
+  `main` cũ `e0e94008`) đè mất vá #16 của Lô Đề vừa phát hành trong lúc build; `client-rollback` bị cổng staging từ chối. Sửa: gộp
+  `main` client vào nhánh phát hành (`d688694e`), làn Lô Đề build `817d27d5` (#13 + #16) và phát hành `bdc1054fb5919ead` — chi tiết ở
+  `VA-CLIENT.md` #16. Bản đang chạy (`ba0efdbd37bc97dd`, `main` client `10305ab5`) vẫn chứa `817d27d5`; bundle `poker` trên site có
+  `_mostSteps` và `7==e.gameID`. Bài học: ngay trước `tools/vps.sh client`, `git fetch` repo client, đòi commit build chứa
+  `origin/main` và chứa commit của bản đang chạy (`/srv/client/releases/<id>/build-info.json`).
+- **Thử trên client thật** (Chrome MCP, một ghế `admingamevn`): Poker — danh sách bàn (mức 100 ⇒ mua chip 4K–20K, bàn 5 và 9 ghế),
+  popup mua chip, ngồi bàn 141 với 12K. Xì Tố — biểu tượng ở cuối dải Game Bài (phải cuộn `cc.ScrollView`), danh sách bàn 5 ghế (mức
+  100, tối đa 10K), popup mua chip 1.000–10.000 bước 100, ngồi bàn 242 với 5.500. Ghế một mình được chính sách bàn chờ trả lại như
+  thiết kế. **Chưa chia ván nào** (`game.card_round` gid 6, 7: 0 dòng) — Poker / Xì Tố chưa có bot, cần tài khoản thứ hai.
+- **Còn**: hai ghế (chủ dự án đưa mật khẩu tài khoản thứ hai trong chat) — vài ván mỗi game (theo / tố / úp / xem; Xì Tố lật tẩy và
+  thanh trượt dừng ở 20 mức cược rồi trần), rồi `e2e/cockpit/verify.sh 6` và `7`.
+
 ## 2026-10-29 — Lô Đề (gid 302) bước 5b: người lái, REST, chat, bảng live trên kết quả hai nguồn (nhánh `game/lode`)
 
 - **Việc:** server 302 đủ mọi tuyến client dùng (`Games/LoDe/Classic`): người lái `LoDeClassicDriver` (giữ sẵn kỳ cả tuần của 36 đài,
@@ -158,7 +178,7 @@ Mục mới nhất ở trên cùng.
     hai phiên đang bận gộp client `main` trước khi phát hành, nếu không site mất vá Lô Đề.
   - `initScript` của `navigate_page` chỉ cài cho lần điều hướng URL đó; tải lại trang là mất bộ ghi khung WebSocket.
 
-## 2026-10-29 — Lead gộp Xì Tố (gid 7) ở máy: `merge/xito` (gộp `1dfaf7c` + dòng dùng chung `4ed883e`); CHƯA push
+## 2026-10-29 — Lead gộp Xì Tố (gid 7): `merge/xito` (gộp `1dfaf7c` + dòng dùng chung `4ed883e`); lên `main` `d0e6c2e` (deploy: mục Poker + Xì Tố trên production)
 
 - **Việc**: tip làn `game/xito` `3d70a6d` (V120, dải lead cấp) gộp `--no-ff` lên `main` `9020c87` (đã có Poker, Lô Đề, Baccarat).
   17 tệp xung đột, đều là "hai bên cùng thêm dòng" ⇒ giữ cả hai (Dockerfile, slnx, hai csproj, `CardTableHosting`, danh sách phụ
