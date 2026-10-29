@@ -54,7 +54,28 @@ Mục mới nhất ở trên cùng.
   - xUnit v3: `-class` và `-namespace` cùng một lệnh là AND ⇒ "Total: 0"; chạy riêng từng lệnh.
   - Test: `World.JoinAsync` nạp tiền người chơi ⇒ lấy tổng xu SAU khi người vào; `Host.StartAsync` mặc định game LowCardPays ⇒ test
     TakeTurns phải truyền `game:`.
-- **Chưa làm**: kiểm sống trên prod (bổ sung sau deploy); phần E.
+- **Lên production** trong lượt deploy của làn Lô Đề (gộp `abc824e`, mục Lô Đề bước 5): gamehost green từ 13:55 UTC; api / worker /
+  admin chạy ảnh `467fd24`. CI VPS của `467fd24`: Python 756/759 (3 bỏ qua có chủ đích), backend 6600/6625 — 13 đỏ đều có sẵn trên
+  `main`, đúng danh sách của CI `176408a`: 11 bài hũ (quỹ Bầu Cua 40 tr ↔ 50 tr của V049), `CardDealLeversTests` (thêm gid 6, 7),
+  `SocketProtocolTests` quét phiên (chập chờn). Không bài nào của `CardBots` / `Tables` / `Rooms` đỏ.
+- **Kiểm sống** (21:48–21:52 giờ VN, cao điểm):
+  - DB:
+    - 283 bot ngồi ở 159 bàn (Tiến Lên 66 bot / 48 bàn, Sâm 68 / 44, Mậu Binh 37 / 20, Liêng 66 / 25, Phỏm 46 / 22), cả 283 ở bàn chưa
+      có người;
+    - 0 bàn chỉ-bot đầy ghế, 0 ván chia từ lúc host mới chạy tới lúc người vào, 0 ghế mở ở bàn đã đóng;
+    - kho còn 17 bot rảnh: độ trễ ±1 mỗi bể ăn vào phần để dành; log không có dòng "no bot free".
+  - Log gamehost (49 phút): 0 Error / Critical; 413 lần bot ngồi, 130 lần rời.
+  - Sảnh Tiến Lên trên client thật (admingame3) khớp DB đọc cùng lúc:
+    - Solo: 100:2 · 500:3 · 1K:4 · 2K:4 · 5K:3 · 10K:2 · 20K:1 (DB 2 sau 15 s: một bot vừa vào) · 50K:1;
+    - bàn 4: 100:5 · 500:8 · 1K:8 · 2K:8 · 5K:7 · 10K:5 · 20K:3 · 50K:2 · 100K:1.
+  - Bấm ô 1K bàn 4:
+    - vào bàn 100, đã có 3 bot (ngồi từ 13:55:52–13:56:01, chờ 54 phút), hai bot đã sẵn sàng, một bot chủ bàn;
+    - bàn đủ ⇒ SẴN SÀNG xong khoảng 1 s là chia;
+    - ván #2497 quyết toán, `verify.sh 1 1` PASS (net + phế = 0), số dư khớp client;
+    - người rời ⇒ 3 bot ở lại chờ, không ván mới.
+  - `reconcile` sạch (6.416 tài khoản, 232.299 giao dịch, outbox 0).
+  - Bàn ẩn danh của client che tên **mọi** ghế tới lúc chia (`bg_igconito_name`, người lẫn bot) — hành vi gốc, không phải dấu lộ.
+- **Chưa làm**: phần E.
 
 ## 2026-10-29 — Lô Đề (302) sau ngày thật đầu: live gửi đều, đọc đủ ba miền, ảnh thông báo, Vinh danh ảo (kế hoạch 6 bước, bước 1, 2, 4)
 
