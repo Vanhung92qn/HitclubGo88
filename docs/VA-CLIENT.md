@@ -238,6 +238,23 @@ cây sạch, 2 lỗi atlas cc30 đã biết (`cc30-xi-hoang-gia-3966` cards.plis
 (robocopy 1,7 GB): lần này build xong ngay lần đầu. Phát hành `--without-staging --by owner` (chủ dự án: "CI sơ sơ, test để chủ"):
 `current 076c8f98a29f0cbe → 17e38f6259349f84`, 11 object mới (3 MB). `main` của repo client tua thẳng tới `e0e94008` (đã push).
 
+## Lô Đề Nhanh — vá client #16: gốc REST trước khi có cấu hình, lịch sử chat rỗng vẫn mở khung chat (2026-10-29, client `main` = `e8b256bb`, phát hành `6187ee2b9ee53a91`)
+
+Hai lỗi tìm ra khi agent chơi thử bằng client thật (chủ dự án: "test giúp tôi như người dùng, dùng MCP devtool chrome"), hợp đồng
+`HOP-DONG-LO-DE.md` §4 L9, L10.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `16a7ffc7` | `build-templates/web-mobile/endpoints.json:126` (+ bản trong `_TAI_LIEU/lop-client/…`, giữ giống hệt) | `"lodesieutoc.LoDeURL": ""` → `"/lodesieutoc"` | `LDSTController.onLoad` gọi `initConfig()` (chưa chờ) rồi `initDataContents()` ngay (SC:71): `/categories`, `/game-list`, `/time-left` (SC:568-600) đi bằng `LoDeURL` tĩnh của `endpoints.json` trước khi `parseConfig` thay ⇒ khoá rỗng ⇒ máy chủ giữ chỗ `khong-cau-hinh.invalid`, CSP chặn ⇒ lần vào đầu sau khi tải trang: tab trống, không đồng hồ (lần vào sau mới đúng: biến tĩnh đã được ghi) | Client thật sau phát hành: tải lại trang, vào lần đầu ⇒ 6 nhóm, 3 dòng kỳ; `/lodesieutoc/categories`, `/game-list`, `/time-left/60` 200 trên `varder4.online` |
+| 2 | `e8b256bb` | `assets/lodesieutoc/_restored_scripts/r000/LDSTChatController.ts:52-55` | `onFetchChatBox` gọi `loadChatHistory` cả khi lịch sử rỗng (bỏ `this.chatArray.length > 0 &&`) | `LDSTChatView` chỉ nhận dòng mới sau một lần tải lịch sử (`isUpdatable` cần `is_loaded_history`, do lượt xếp khung sau `loadChatHistory` đặt) ⇒ phòng rỗng lúc vào: mọi dòng, cả của chính mình, kẹt trong `chatArray` mãi | Trước vá, đo trên client thật: `is_loaded_history false`, dòng của mình nằm trong bộ đệm; lịch sử có một dòng thì hiện ngay. Bundle `index.f04be.js` có `loadChatHistory(this.chatArray)` không điều kiện |
+| 3 | `a9901b80` | `assets/lodesieutoc/_restored_scripts/r000/LDSTChatItemView.ts:50-55` | `isDirty()` = `IS_DIRTY && node.active` | Vá 2 chưa đủ: lượt xếp khung đầu tiên chờ MỌI dòng của bể 20 hết dirty, dòng chưa từng hiện (node tắt) không chạy `update()` ⇒ lịch sử < 20 dòng (sau mỗi lần khởi động gamehost) thì khung vẫn không nhận dòng mới | Sau deploy bot chat, client thật: 7 dòng lịch sử, 13 dòng bể dirty, `is_loaded_history false`; thay `isDirty` ngay trên trang ⇒ khung tải liền, 45 s sau đủ 20 dòng bot |
+
+Build: worktree `C:\client-lode` (nhánh `lode/client`, tua thẳng tới `main` `e0e94008` — giữ #14, #15), `tools/build-web.ps1` hai lần:
+1.596 s (vá 1) và 1.234 s (vá 2), cây sạch, 2 lỗi atlas cc30 đã biết. Phát hành `--without-staging --by owner` hai lần, như nhau:
+`17e38f6259349f84 → b908fd0a1c2c2f97` (vá 1, 7 object) → `6187ee2b9ee53a91` (vá 2, 7 object); site thật trả `endpoints.json` mới và
+`bundle_config` `lodesieutoc` `f04be`. `main` của repo client tua thẳng tới `e8b256bb` (đã push). 302 có cùng lỗi chat
+(`lode/…/r000/ChatController.ts:68`) — vá ở bước 5.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

@@ -5,6 +5,39 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề Nhanh: agent chơi thử bằng client thật, vá client #16, bot chat + Vinh danh ảo 303 — production `1e72f2f` (main `edd3f91`)
+
+- **Chơi thử như người dùng** (chủ dự án: "test giúp tôi như người dùng, dùng MCP devtool chrome"): tài khoản thử `e2e926866210`
+  (`thulode303`, đã đánh dấu thử, 200 tr — không lên top, không vào thống kê), Chrome MCP, bấm như người chơi: chọn nhóm → chọn số trên
+  bộ chọn (lưới 00–99; bộ 3 chữ số có nút trăm) → XÁC NHẬN → ĐẶT CƯỢC → popup ĐẶT CƯỢC.
+  - 16 vé, đủ 13 mã, dòng 1' và 5'. Tính lại độc lập từ bảng giải: giá vé, nháy, tiền trả khớp **16/16**; số dư client = DB (vd vé
+    lô 27-68 kỳ `0691`: 27 về hai giải Bảy ⇒ 2 nháy, 196.000).
+  - Đặt sau giờ đóng: "Kỳ quay đã đóng, vui lòng đặt kỳ tiếp theo!", không trừ đồng nào. V3 (token hỏng): `401` → `refreshToken` →
+    gửi lại → `200`, đúng 1 vé (đếm DB). V2 (socket đăng nhập bằng token hỏng): `error 500` → gia hạn → nối lại → lịch sử chat.
+  - Lịch sử cược, Kết quả, Thống kê đúng; log API 0 dòng `refreshToken=rt_` (phép đếm thấy 352 dòng định tuyến); reconcile sạch.
+- **Hai lỗi client → vá #16** (`VA-CLIENT.md`; hợp đồng L9, L10 — câu "chỉ `RemoteConfigURL` dùng thật" sai với 303, đã sửa):
+  - L9 — lần vào đầu sau khi tải trang: tab trống, không đồng hồ (`lodesieutoc.LoDeURL` rỗng, `/categories` gọi trước `parseConfig`)
+    ⇒ `/lodesieutoc` (`16a7ffc7`), phát hành `b908fd0a1c2c2f97`; client thật: lần vào đầu 6 nhóm, 3 dòng kỳ, các lệnh 200 trên origin.
+  - L10 — chat không nhận dòng mới khi lịch sử lúc vào ngắn hơn bể 20 dòng của khung: (a) `loadChatHistory` cả khi rỗng (`e8b256bb`,
+    phát hành `6187ee2b9ee53a91`); (b) `isDirty` chỉ tính dòng đang hiện (`a9901b80`) — tìm ra SAU deploy bot chat, đo trên client
+    thật (7 dòng, 13 dòng bể dirty, `is_loaded_history false`); thay `isDirty` ngay trên trang ⇒ khung tải liền, 45 s sau đủ 20 dòng.
+- **Bot chat + Vinh danh ảo 303** (chủ dự án "DUYỆT" kế hoạch: dẫn đầu 300 tr – 1 tỷ, ~10 dòng/phút; `THIET-KE-LO-DE.md` §18):
+  - `LoDeVirtualTop`, `LoDeChatComposer` (tầng họ), `LoDeSieuTocBotChatter` + vòng lặp + tuỳ chọn (bản 303),
+    `LoDeHistoryStore.ReadCrowdNamesAsync`, `BotAudience` 303 → 100, compose `Crowd__Uses__303__*` + hai công tắc (bật).
+  - 11 bài mới (thuần + REST trên PostgreSQL thật); 49 bài liên quan + 52 bài kiến trúc xanh. Đột biến: luật "lô" của `OutcomeOf` cho
+    luôn ăn ⇒ `A_calls_outcome_is_a_ticket_of_its_kind_and_numbers_settled_on_the_same_sheet` ĐỎ; khôi phục.
+  - Production: `main` `edd3f91` (sau các lần gộp Xì Tố, Baccarat V152, Poker), `--without-staging --without-ci` (bot hiển thị),
+    revision live `1e72f2f`. `/winner-list` 10 dòng (dẫn đầu 143,66 tr lúc ~12:35 giờ VN); log gamehost 0 Error; reconcile sạch 5.648
+    tài khoản; 0 vé của tên đám đông. Câu bot đối chiếu DB đều đúng: "3p giải nhất 28569" = G1 kỳ 3' `0249`; "3 càng 551" = ĐB kỳ
+    `0748`; "QUẤT BAO LÔ 61!" → "trượt 61 rồi", "Ba càng 718" → "3 càng tạch" — kỳ `0749` (không lô 61, càng 264).
+- **Cạm bẫy:**
+  - Hợp đồng đọc từ mã vẫn sai về THỨ TỰ: `initConfig()` không chờ mà `initDataContents()` chạy ngay — chỉ client thật lộ ra.
+  - Vá (a) của L10 đúng nhưng chưa đủ: điều kiện thật là "lịch sử ≥ 20 dòng" — hệ cũ luôn đủ nên không ai thấy. Đo trạng thái
+    trong trang (`is_loaded_history`, số dòng dirty) trước khi kết luận một vá đã xong.
+  - `build-web.ps1` từ chối khi có CocosCreator khác chạy (phiên Xì Tố build `C:\client-xito-release` `f2aeeb80` — THIẾU #16): đã nhắn
+    hai phiên đang bận gộp client `main` trước khi phát hành, nếu không site mất vá Lô Đề.
+  - `initScript` của `navigate_page` chỉ cài cho lần điều hướng URL đó; tải lại trang là mất bộ ghi khung WebSocket.
+
 ## 2026-10-29 — Lead gộp Xì Tố (gid 7) ở máy: `merge/xito` (gộp `1dfaf7c` + dòng dùng chung `4ed883e`); CHƯA push
 
 - **Việc**: tip làn `game/xito` `3d70a6d` (V120, dải lead cấp) gộp `--no-ff` lên `main` `9020c87` (đã có Poker, Lô Đề, Baccarat).

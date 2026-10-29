@@ -148,6 +148,7 @@ Chủ dự án, 2026-10-16:
 - **Đường cong giờ `BotAudience`** (đỉnh 407 → 1.000, 14 → 1.000, 16 → 100):
   - Sicbo, Xóc Đĩa: hiện thành số người xem.
   - Bầu Cua: KHÔNG hiện số người xem; đường cong chỉ là ĐỘ ĐẦY bàn (số khách = 100 × độ đầy, ≥ 40).
+  - Lô Đề Nhanh (303 → 100, 2026-10-29): không hiện số; đường cong là độ đầy phòng chat (số tên = 60 × độ đầy) và ngày của Vinh danh ảo.
 
 ### 2.3 Tiện ích hiển thị (mỗi cái một công tắc)
 
@@ -158,13 +159,17 @@ Chủ dự án, 2026-10-16:
     chính nó dẫn). Dẫn đầu = tên băm thấp nhất, đích = L của ngày (đúng dải cũ); tên khác hướng tới L × k^-Decay, k = max(2, (Size+1)
     × băm). Sicbo 407, Bầu Cua 16, Xóc Đĩa 14 (mỗi phòng Size ÷ 4) dùng chung; không dòng `Crowd__Uses__<gid>__Racers` ⇒ không người
     đua (`CrowdComposeTests` bắt compose có dòng đó cho mọi top ảo đang bật).
-  - CHỈ ở game KHÔNG cho xem lệnh của người khác theo tên: Sicbo (đỉnh cuối ngày 300 tr–1 tỷ), Bầu Cua (15–40 tr). Người đua không bao
-    giờ ngồi bàn của game đó.
+  - CHỈ ở game KHÔNG cho xem lệnh của người khác theo tên: Sicbo (đỉnh cuối ngày 300 tr–1 tỷ), Bầu Cua (15–40 tr), Lô Đề Nhanh 303
+    (300 tr–1 tỷ, chủ dự án duyệt 2026-10-29 — Lô Đề không cho xem vé của ai theo tên; `LoDeVirtualTop`). Người đua không bao giờ
+    ngồi bàn của game đó.
 - **Top từ lệnh thật (không bịa):** Tài Xỉu — người thật + đại gia ảo trên tiền quỹ (§3.2).
 - **Chat bot.**
   - Người nói lấy từ tên đang có mặt; mỗi host nói với người của nó; chỉ kể, không ghi DB — trừ chat Tài Xỉu, lưu theo playerId
     (`TaiXiuChatStore.cs:9`), tên kind 3 đăng được.
-  - Trần: Sicbo 20 dòng/phút/host, Bầu Cua 15 dòng/giờ, Xóc Đĩa 20 dòng/phút/phòng/host.
+  - Trần: Sicbo 20 dòng/phút/host, Bầu Cua 15 dòng/giờ, Xóc Đĩa 20 dòng/phút/phòng/host, Lô Đề Nhanh 10 dòng/phút/host.
+  - Lô Đề Nhanh (không bàn, không ghế — lệch mẫu loại 1, chủ dự án duyệt 2026-10-29, `THIET-KE-LO-DE.md` §18): người nói là khách
+    `Crowd__Uses__303__Guests`; nói cả khi phòng chưa ai (giữ 30 dòng cho người vào); lời gọi số là `BetKind` thật, câu ăn/trượt và câu
+    đọc bảng giải tính bằng luật của chính game trên bảng giải thật.
 
 ### 2.4 Kho bot ví (kind 2) — CHỈ cho game bài
 
