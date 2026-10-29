@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Bot game bài bước 8: admin đầy đủ — XONG (prod `3869425`); bàn mồi bỏ
+
+- **Việc**: bước 8 của `THIET-KE-BOT-GAME-BAI.md` (§7.1, §7.2 "Đã làm"). Chủ dự án duyệt kế hoạch 5 mục và **bỏ hẳn bàn mồi** (trái
+  luật "không có người thì bot không chơi"; §4.3 gạch bỏ, cột `decoy_tables` để 0, không mã nào đọc).
+  - **V097** (`20261029130000_CardBotAdminPage`, sau Baccarat): `game.card_deal_bias` thêm `rank_test/rank_bot/rank_vip/rank_other`
+    0–4 (CHECK), mặc định 3/2/0/0 = "TEST trước" ⇒ dòng cũ và game chưa có dòng xếp như trước. Host đọc cùng bias
+    (`CardLabelRanks`, `DealLevers.RankOf(nhãn, hạng của game)`). Trang "Can thiệp game bài": TEST trước / BOT trước / Tuỳ chỉnh,
+    `POST /api/admin/card-deal/ranks/{id}`, audit `card.ranks.set`; nhật ký ván hiện "hạng N".
+  - **Trang "Bot game bài"**: bot đang ngồi (lần ngồi mở của người chơi kind 2, số ván + net ở bàn đó từ lúc ngồi, ví); hôm nay theo
+    game từ 00:00 giờ VN (ván, số bot, net của sổ, phế bot trả — tiền người chơi không tính); kho bot theo 6 dải ví; nút "Gọi bot
+    rời hết" (`POST /api/admin/card-bots/stop`, một giao dịch tắt mọi game, audit `card.bots.stop`, bấm hai lần). Quyền V097: chỉ
+    đọc đúng cột cần, không lá bài / địa chỉ / thiết bị.
+  - "Bao nhiêu bot đủ tiền ngồi ở từng mức" thay bằng dải ví: tiền tối thiểu là luật game ở host, trang admin không có.
+- **Kiểm**: `DealLeversTests` (mỗi game xếp theo thứ tự của nó) + `TableDealerTests` 40; PG `CardDealLeversTests` + `CardBotAdminTests`
+  8, `CardBotAdminViewsTests` + `CardRecoveryNetsTests` + `LiveMigrationTests` 13 (ván thật qua store thật); kiến trúc 46/47 (3 tệp CRLF
+  có sẵn); SPA `tsc` + `vite build` sạch. **Đột biến**: CHECK hạng thành `true OR …` ⇒ hạng 5 được nhận ⇒ đỏ; khôi phục từng byte.
+- **Prod** (`3869425`, mọi container): migrator áp đủ 71, `ck_card_deal_bias_ranks` có; dòng cũ của Liêng mang 3/2/0/0; quyền đúng
+  cột (`card_round_seat.login_ip` KHÔNG được cấp). Ba truy vấn của trang chạy dưới `SET ROLE backoffice_app` trên số liệu thật: 0 bot
+  đang ngồi; hôm nay Phỏm 5 ván, 4 bot, net −1.300, phế 300 — khớp ván #1537–#1540, #1601; kho 300 bot ở 4 dải (20–50 tr: 75,
+  50–100: 72, 100–200: 68, 200–500: 85). Bốn tuyến mới trả 401 khi chưa đăng nhập; `/health/version` = `3869425`; game-probe PASS 15;
+  reconcile sạch; log gamehost 0 lỗi.
+- **Chưa kiểm sống**: một ván "BOT trước" thật. Đã đặt tạm Phỏm 100% "BOT trước" (`worker:cockpit`), nhưng công cụ trình duyệt mất kết
+  nối (hồ sơ Chrome bị giữ) ⇒ xoá ngay dòng đó (trước đó không có dòng); 0 ván Phỏm bị nghiêng, 0 ván được chơi trong lúc đó.
+
 ## 2026-10-29 — Baccarat Kim Tài (gid 420) bước D–I: tiền, game trên cc30, admin, vá chat — production `5320af6`, công tắc 420 còn ĐÓNG
 
 - **Việc**: hết lộ trình `THIET-KE-BACCARAT.md` §7 trừ việc mở công tắc. Commit: `6ac5f92` (D) · `587510c`/`64cc9f8` (khung dây, làm song

@@ -513,6 +513,10 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   hơn Mốc quá 2 sai số chuẩn ở bàn 2 và 4; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ. Prod: ván #1537 (2 ghế), #1538–#1539 (4 ghế)
   bot mức 3 `machine_turns = 0`. Lúc kiểm, bắt được ván #1540 ba bot tự chơi sau khi người rời ⇒ sửa "bàn chỉ còn bot" (§4.2,
   prod `fd41f16`): kiểm lại ván #1601, người rời ⇒ ba bot rời trong 6 ms, không ván nào mở.
+- **Bước 8 XONG (2026-10-29, prod `3869425`):** chủ dự án duyệt kế hoạch và **bỏ bàn mồi** (§4.3). V097 hạng nhãn theo game (§7.2
+  "Đã làm"); trang "Bot game bài" có bot đang ngồi, hôm nay, kho theo dải, "Gọi bot rời hết" (§7.1 "Đã làm"); §11 VIP không cần
+  thêm (VIP được hạng chỉ qua "Tuỳ chỉnh"). Prod: migration áp, ba truy vấn của trang chạy dưới `backoffice_app` trên số liệu thật,
+  bốn tuyến trả 401 khi chưa đăng nhập. Chưa có ván "BOT trước" thật: công cụ trình duyệt mất kết nối lúc kiểm.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 
