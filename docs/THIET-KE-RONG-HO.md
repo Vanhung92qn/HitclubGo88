@@ -114,8 +114,10 @@ auto-lose, hũ Mô hình A.
   Lộc Thú).
 - Cược ảo của khách (khách đứng cũng cược, như Lộc Thú): tỉ lệ cửa đề xuất Rồng 38 % · Hổ 38 % · Hòa 6 % · mỗi cửa màu 4,5 % (không có số
   đo live — chỉnh sau); mệnh giá theo bảng Lộc Thú; tiền thắng ảo tính bằng **kết cục thật** qua `Paytable`; sàn cược ghế như Lộc Thú.
-- Bot chat thưa (`RongHoChatVoice`: ≤ 65 ký tự, `emo_1..16`); Vinh danh ảo khuôn `BauCuaLocThuVirtualTop` — số bịa CHỈ trong 1960.
-- Công tắc `RongHo:Bots:Enabled / ChatEnabled / ChatPerHour / VirtualTopEnabled` mặc định TẮT trong mã; production bật trong
+- Bot chat (`RongHoChatVoice`: ≤ 65 ký tự, `emo_1..16`). Ban đầu thưa như Lộc Thú (Q3). **Từ 2026-10-29 sôi như Xóc Đĩa / Sicbo
+  (Q11)**: gọi cửa 30 %, phản ứng 40 %, câu vu vơ mỗi 3–6 s, trần `ChatPerMinute` 20 dòng/phút, dồn tối đa 5. Vinh danh ảo khuôn
+  `BauCuaLocThuVirtualTop` — số bịa CHỈ trong 1960.
+- Công tắc `RongHo:Bots:Enabled / ChatEnabled / ChatPerMinute / VirtualTopEnabled` mặc định TẮT trong mã; production bật trong
   `deploy/compose.yml` cùng commit với các dòng `Crowd__Uses__507__*`.
 
 ## 8. Giai đoạn 2 — cùng nhánh, sau khi lõi lên production (Q4, chủ dự án chốt 2026-10-28)
@@ -183,6 +185,32 @@ auto-lose, hũ Mô hình A.
   7. Nhật ký + docs. Deploy cùng 2a sau khi chủ dự án thử xong lõi (Q6).
   - **Không làm** trigger chặn ở DB cho lần nổ: V100 đã cho đổi bài ở bước khoá, và Bầu Cua hiện cũng không có chốt này (V046 thay V032).
 
+- **2c — cần gạt cho phiên đang chạy + giao diện riêng (chủ dự án duyệt 2026-10-29, Q9–Q12; migration V104
+  `20261029150000_RongHoRunningRound`, đóng dấu sau Poker):**
+  - **Chỉnh cầu gắn phiên.** Lệnh có cột `round_id` (phiên đang nhận cược lúc đặt). Chỉ lần khoá của đúng phiên đó áp lệnh; lần
+    khoá phiên khác huỷ lệnh, ghi lý do (cột `reason`). Admin không INSERT thẳng nữa mà gọi `game.admin_set_rongho_result`
+    (SECURITY DEFINER, vai trò NOLOGIN mới `result_setter`). Hàm từ chối khi không có phiên nhận cược, khi phiên còn dưới 1 s,
+    và khi phiên đã có lệnh nổ. Lệnh chờ từ trước V104 (không gắn phiên) bị huỷ lúc migrate.
+  - **Nổ hũ theo cửa (Q9).** Chỉ cược ví **đúng cửa nổ** (1/2/3, không tính cửa màu cùng phe — Q10) mới chặn:
+    - lúc hỏi: hàm admin (và worker) từ chối, kèm lý do;
+    - lúc khoá: lệnh bị huỷ (`Reasons.WalletOnGateAtClose`).
+    Cược ví ở cửa khác không chặn nữa: ván nổ, cặp lá của ván nổ quyết toán các cược đó như mọi kết quả (đường tiền không đổi,
+    như chỉnh cầu). `JackpotStore` có thêm bản khoá theo cửa; Bầu Cua / Xóc Đĩa giữ cổng chặt.
+  - **Thứ tự lúc khoá:** chỉnh cầu > nổ hũ > auto-lose. Store đọc trước điều hũ thấy (`SeeJackpotAsync`: tiền ví, các cửa ví
+    cược, lệnh của phiên). Nếu lệnh sẽ nổ thì auto-lose không chạy.
+  - **Chốt DB (GAM02, như V033 của Tứ Linh):** trigger chỉ khẳng định trên `game.jackpot_pop` của 507 — lần nổ chỉ ở cửa 1/2/3 mà
+    không ví nào cược trong ván.
+  - **Bảng admin:** mỗi cửa có tiền và số người thật, 5 viên khi đã khoá, hai cần gạt của phiên (`lever.result`, `lever.pop`,
+    kèm kết cục / lý do), 60 phiên cho bảng soi cầu.
+  - **Trang admin theo kiểu game (Q12):** ảnh của client (`Client/assets/rongho`, lá bài `Client/assets/base-card`, bỏ mặt sau vì
+    in thương hiệu chủ cũ) trong `web/public/rongho`.
+  - **Chat sôi (Q11)** — xem §7.
+  - Kiểm:
+    - test trên PG thật: RongHo* 62 + RongHoResultAdmin 7 + LiveMigration 11 + host 39 + chat 3 + kiến trúc 52;
+    - đột biến đỏ: bỏ kiểm theo cửa lúc khoá, bỏ quét lệnh cũ, auto-lose đè lệnh nổ, bỏ kiểm ví của hàm admin, đặt cầu khi đã
+      hẹn nổ, bỏ kiểm ví của trigger;
+    - 1 vòng soát đối kháng.
+
 ## 9. Kiểm chứng
 - **Luật thuần:** vét cạn §3.3 (phân số chính xác), quyết toán từng kết cục, `Shoe` không trùng chỉ số; đột biến: đổi bảng trả, bỏ hoàn khi
   Hòa, đảo màu chất, A lớn nhất ⇒ test phải đỏ.
@@ -229,6 +257,14 @@ Không đụng `Realtime/**` (đường cấm).
 - **Q7 — Số hũ:** như Lộc Thú hiện tại (V049): mầm 50.000.000, góp 650 phần vạn tổng cược ván (gồm bàn ảo), không trần.
 - **Q8 — Ai được chia:** chỉ khách ảo cược đúng cửa nổ (1 Rồng / 2 Hổ / 3 Hòa), chia theo tỉ lệ cược (Phần 3 `THIET-KE-HU.md`).
 - **Plan 2b:** DUYỆT (2026-10-29).
+
+### Chủ dự án đã chốt (2026-10-29, lượt 2)
+- **Q9 — Nổ hũ khi có người thật:** "Nếu có người thật đang đặt cược cửa set nổ hũ thì không cho set; nếu đã set trước mới có
+  người đặt thì lệnh bị huỷ" — chỉ cửa đó; cược ở cửa khác không chặn. Chỉnh cầu và nổ hũ đều cho **phiên đang chạy**.
+- **Q10 — "Cửa đó":** chỉ đúng cửa Rồng / Hổ / Hòa, không tính cửa màu cùng phe (khớp Q8).
+- **Q11 — Chat:** sôi như Xóc Đĩa / Baccarat.
+- **Q12 — Giao diện + deploy:** trang chỉnh cầu theo kiểu riêng của game, dùng ảnh client; deploy cả gói từ `main` (kéo theo
+  Poker, công tắc 6 vẫn đóng).
 
 ### Agent tự chọn (kỹ thuật)
 - Cắm cổng Dual có sẵn + vá client một chỗ, thay vì đường socket riêng (đường riêng phải sửa `Realtime/**` — đường cấm).

@@ -7,7 +7,7 @@
 | Bầu Cua Lộc Thú (16) | **A** — nổ do admin đặt | chủ dự án chốt 2026-10-18 ("không thiết kế tự nổ, chỉ nổ qua admin khi admin set, bám tài liệu"); **ở main từ 2026-10-22** — chủ dự án ra lệnh gộp + deploy (qua lead server-2d); cách áp: "Bầu Cua theo Mô hình A" dưới (server-74) |
 | Bầu Cua thường (12) | **A** — nổ do admin đặt | như trên |
 | Xóc Đĩa Tứ Linh (14, phòng Hoàng Kim Long) | **A** — nổ do admin đặt | chủ dự án duyệt (giữ A, hỏi lại 2026-10-18); ở main từ 2026-10-22 cùng đợt với Bầu Cua (server-39; chốt DB: trigger GAM02 trên `game.jackpot_pop`) |
-| Rồng Hổ (507) | **A** — nổ do admin đặt | chủ dự án duyệt 2026-10-28/29 (Q4, Q5, Q7, Q8 của `THIET-KE-RONG-HO.md`): nổ ở 1 Rồng / 2 Hổ / 3 Hòa ↔ 5 viên vàng / tím / xanh; số như Lộc Thú; ván bị đặt kết quả cũng huỷ lệnh; làn `game/rongho` |
+| Rồng Hổ (507) | **A** — nổ do admin đặt | chủ dự án duyệt 2026-10-28/29 (Q4, Q5, Q7, Q8 của `THIET-KE-RONG-HO.md`): nổ ở 1 Rồng / 2 Hổ / 3 Hòa ↔ 5 viên vàng / tím / xanh; số như Lộc Thú; ván bị đặt kết quả cũng huỷ lệnh; làn `game/rongho`. **2026-10-29 (Q9–Q10): cổng theo cửa** — chỉ cược thật đúng cửa nổ mới chặn (lúc hỏi: từ chối; lúc khoá: huỷ), cược thật cửa khác không chặn; DB chặn nổ trên cửa có ví (GAM02, V104) |
 
 Game hũ mới: theo Mô hình A (chủ dự án). Lead (server-2d, 2026-10-18) đã KHÔNG gộp mã hũ Mô hình A vào main — kể cả phần đồng
 hồ hũ, vì đó là nửa hiển thị của chính mô hình này: mã ở nhánh riêng của từng game, chủ dự án quyết đường deploy. 2026-10-22 chủ
