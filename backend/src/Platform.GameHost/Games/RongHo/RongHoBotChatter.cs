@@ -15,8 +15,8 @@ internal readonly record struct RongHoGuestResult(long PlayerId, long Net);
 internal readonly record struct RongHoGuestLine(long PlayerId, string Text);
 
 /// <summary>
-/// The guests of Rồng Hổ's virtual table talk at the table, SPARSELY (owner Q3, 2026-10-28: as Bầu Cua Lộc Thú's) in the
-/// game's <see cref="RongHoChatVoice"/>. The table's chat is each host's own — a line reaches the sockets watching on the host
+/// The guests of Rồng Hổ's virtual table talk at the table, as lively as Xóc Đĩa's and Sicbo's (the owner, 2026-10-29: "sôi như
+/// Xóc Đĩa/Baccarat"; Q3's sparse Lộc Thú pace of 2026-10-28 left the table silent) in the game's <see cref="RongHoChatVoice"/>. The table's chat is each host's own — a line reaches the sockets watching on the host
 /// that tells it (the narrator's TellChat) — so this runs on EVERY host, driven by its narrator: it hands over what the
 /// virtual table's bets and payments told every player (901 and 908), and asks at each
 /// tick what is to be said now. Each host's guests talk to its own players. Off unless the virtual table and its chat are both
@@ -31,35 +31,34 @@ internal readonly record struct RongHoGuestLine(long PlayerId, string Text);
 /// <item><b>Idle</b>: every <see cref="IdleEvery"/> or so, a guest at the table may say something about nothing in
 ///   particular.</item>
 /// </list>
-/// A guest has one chance of a call and one of a reaction a round, and the chances are low: a table of 40 to 100 guests
-/// (some 18 to 44 of them betting each 32-second round) asks for some 9 to 15 lines an hour, idle lines included — so lines
-/// come at a person's uneven pace, and the table's ceiling, <see cref="RongHoBotOptions.ChatPerHour"/> lines an hour with a
-/// burst of <see cref="MaxBurst"/>, holds however many guests there are. A call and a reaction come a moment after what they
+/// A guest has one chance of a call and one of a reaction a round, at Sicbo's odds; with idle lines every few seconds the
+/// table's ceiling, <see cref="RongHoBotOptions.ChatPerMinute"/> lines a minute with a burst of <see cref="MaxBurst"/> (Tài Xỉu's
+/// bucket), is what holds it, however many guests there are. A call and a reaction come a moment after what they
 /// answer, as a person's would; a call only while its round is still the one narrated. It reads only what the frames told
 /// every player, and nothing it does can fail the narrator that drives it: chat is decoration.
 /// </summary>
 internal sealed partial class RongHoBotChatter
 {
-    /// <summary>Between two idle lines: this, and up to as much again.</summary>
-    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(8);
+    /// <summary>Between two idle lines: this, and up to as much again (Sicbo's).</summary>
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(3);
 
-    /// <summary>The most lines the table says at once after a quiet while.</summary>
-    public const int MaxBurst = 2;
+    /// <summary>The most lines the table says at once after a quiet while (Tài Xỉu's).</summary>
+    public const int MaxBurst = 5;
 
-    /// <summary>How often a guest calls its gate at its first chips of a round (per mille).</summary>
-    private const int CallChance = 1;
+    /// <summary>How often a guest calls its gate at its first chips of a round (per mille; Sicbo's 30 %).</summary>
+    private const int CallChance = 300;
 
-    /// <summary>How often a guest that won or lost says so, a round (per mille).</summary>
-    private const int ReactionChance = 1;
+    /// <summary>How often a guest that won or lost says so, a round (per mille; Sicbo's 40 %).</summary>
+    private const int ReactionChance = 400;
 
-    // The share of calls, reactions and idle lines that are an emotion rather than words (per cent).
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
+    // The share of calls, reactions and idle lines that are an emotion rather than words (per cent): Sicbo's.
+    private const int CallEmotionShare = 25;
+    private const int ReactionEmotionShare = 50;
     private const int IdleEmotionShare = 30;
 
-    // How long after what they answer a call and a reaction come: at least, at most.
-    private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
-    private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4));
+    // How long after what they answer a call and a reaction come: at least, at most (Sicbo's).
+    private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(1_500));
+    private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
 
     private readonly RongHoBotOptions _options;
     private readonly RongHoChatVoice _voice;
@@ -212,7 +211,7 @@ internal sealed partial class RongHoBotChatter
 
     /// <summary>
     /// A narrator tick while round <paramref name="gn"/> is narrated: the lines due now — a call only while its round is still
-    /// this one —, said only by guests still <paramref name="present"/>, within the hour's budget, and every
+    /// this one —, said only by guests still <paramref name="present"/>, within the minute's budget, and every
     /// <see cref="IdleEvery"/> or so an idle line by one of them. None when no player watches here
     /// (<paramref name="anyViewer"/>), and what waits is dropped: it would be told to nobody.
     /// </summary>
@@ -299,18 +298,18 @@ internal sealed partial class RongHoBotChatter
         return new Line(now, speaker, text, Round: null);
     }
 
-    // Under _lock: ChatPerHour lines an hour, a burst of at most MaxBurst after a quiet while, refilled on the clock.
+    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
     private bool TakeToken(long now)
     {
-        var perHour = _options.ChatPerHour;
-        if (perHour <= 0)
+        var perMinute = _options.ChatPerMinute;
+        if (perMinute <= 0)
         {
             return false;
         }
 
-        var burst = Math.Clamp(perHour, 1, MaxBurst);
+        var burst = Math.Clamp(perMinute, 1, MaxBurst);
         _tokens = _filledAt is { } filledAt
-            ? Math.Min(burst, _tokens + (_time.GetElapsedTime(filledAt, now).TotalSeconds * perHour / 3_600.0))
+            ? Math.Min(burst, _tokens + (_time.GetElapsedTime(filledAt, now).TotalSeconds * perMinute / 60.0))
             : burst;
         _filledAt = now;
         if (_tokens < 1)
