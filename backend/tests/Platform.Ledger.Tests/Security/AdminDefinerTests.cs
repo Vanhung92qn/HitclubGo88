@@ -2,11 +2,14 @@ using System.Text.Json.Nodes;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Ledger.Tests.Baccarat;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.RongHo;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.XocDia;
+using BaccaratGate = Games.Baccarat.Gate;
+using BaccaratWinner = Games.Baccarat.Winner;
 using BauCuaAnimal = Games.BauCua.Animal;
 using BauCuaDice = Games.BauCua.Dice;
 using RongHoCoupKind = Games.RongHo.CoupKind;
@@ -18,7 +21,7 @@ namespace Platform.Ledger.Tests.Security;
 /// <summary>
 /// The admin pages' SECURITY DEFINER functions (V037–V092) belong to NOLOGIN roles of their own since V140 — admin_board_reader
 /// for the four reads, jackpot_asker for the two jackpot asks — never to the superuser that migrated them (CLAUDE.md §3.3);
-/// Rồng Hổ's board and ask (V102, V103) are made after V140 and given to the same two.
+/// Rồng Hổ's board and ask (V102, V103) and Baccarat's board (V152) are made after V140 and given to the same two.
 /// Each runs here as backoffice_app, the one role that may EXECUTE it, over live rounds that make EVERY statement of it run:
 /// a grant its owner lacks is "permission denied" only when the statement that needs it runs (Tài Xỉu's lifetime net of a
 /// bettor, through report.player_lifetime over every game's rounds; an ask's INSERT once a round takes bets).
@@ -34,7 +37,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
 
         Assert.Equal(
             "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
-            + "baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,rongho_admin_table:admin_board_reader,"
+            + "baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,rongho_admin_table:admin_board_reader,"
             + "taixiu_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
                 """
@@ -43,7 +46,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                  WHERE p.pronamespace = 'game'::regnamespace AND p.prosecdef
                    AND p.proname IN ('taixiu_admin_table', 'baucua_admin_table', 'xocdia_admin_table', 'live_round_has_real_bettor',
                                      'rongho_admin_table', 'admin_ask_baucua_jackpot', 'admin_ask_xocdia_jackpot',
-                                     'admin_ask_rongho_jackpot')
+                                     'admin_ask_rongho_jackpot', 'baccarat_admin_table')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
@@ -147,6 +150,57 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.NotNull(asked);
         Assert.Null(await ScalarAsync<long?>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 1::smallint, 'owner', NULL)", RongHoWorld.GameId));
         Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT round_id FROM game.jackpot_pop WHERE id = {asked} AND status = 1"));
+    }
+
+    /// <summary>
+    /// Baccarat's board (V152) as the backoffice reads it, over a round taking bets: its gates, its real bettor with its gates,
+    /// wallets, lifetime net and IP, the pending set result — and 🔴 no card while the bets are open (CLAUDE.md rule 17: the
+    /// coup dealt at the opening may still be steered at the close). Closed by the set result and settled: its cards, of the
+    /// class asked, the round marked steered, the bettor's return and net, the round first in the history the roads are drawn
+    /// from, nothing pending.
+    /// </summary>
+    [Fact]
+    public async Task The_baccarat_board_runs_as_the_backoffice_and_shows_a_rounds_cards_only_once_its_bets_are_closed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await BaccaratWorld.CreateAsync(db, Ct, BaccaratWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        // A Player natural 9 against the Banker's 5, no pair: what the close is asked to steer away from.
+        var round = await world.BettingAsync(lease, BaccaratWorld.Deal("9h Kc", "2s 3d"), Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await world.BetAsync(round.Id, Ct, BaccaratWorld.Request(player, 1, (BaccaratGate.Player, 6_000), (BaccaratGate.Tie, 1_000)));
+        await world.SetResultAsync(BaccaratWinner.Banker, playerPair: false, bankerPair: true);
+
+        var open = await BoardAsync(backoffice, "SELECT game.baccarat_admin_table($1)", BaccaratWorld.GameId);
+        Assert.Equal((round.Gn, 1), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!));
+        Assert.Null(open["round"]!["playerCards"]);
+        Assert.Null(open["round"]!["bankerCards"]);
+        Assert.Equal(
+            "1:6000:1,3:1000:1",
+            string.Join(',', open["gates"]!.AsArray().Select(gate => $"{(int)gate!["gate"]!}:{(long)gate["stake"]!}:{(long)gate["players"]!}")));
+        var bettor = Assert.Single(open["bettors"]!.AsArray())!;
+        Assert.Equal((player.Id, 7_000L, 93_000L, 0L), ((long)bettor["id"]!, (long)bettor["stake"]!, (long)bettor["balance"]!, (long)bettor["pnl"]!));
+        Assert.Null(bettor["returned"]);
+        Assert.Equal("1:6000,3:1000", string.Join(',', bettor["gates"]!.AsArray().Select(gate => $"{(int)gate!["gate"]!}:{(long)gate["stake"]!}")));
+        Assert.Equal(((int)BaccaratWinner.Banker, false, true), ((int)open["pending"]!["winner"]!, (bool)open["pending"]!["playerPair"]!, (bool)open["pending"]!["bankerPair"]!));
+        Assert.Empty(open["history"]!.AsArray());
+
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        var settled = await BoardAsync(backoffice, "SELECT game.baccarat_admin_table($1)", BaccaratWorld.GameId);
+        var shown = settled["round"]!;
+        Assert.Equal((round.Gn, 3, true), ((long)shown["gn"]!, (int)shown["status"]!, (bool)shown["steered"]!));
+        var coup = new Games.Baccarat.Coup(
+            [.. shown["playerCards"]!.AsArray().Select(card => new Games.Baccarat.Card((int)card!))],
+            [.. shown["bankerCards"]!.AsArray().Select(card => new Games.Baccarat.Card((int)card!))]);
+        Assert.Equal(new Games.Baccarat.OutcomeClass(BaccaratWinner.Banker, false, true), Games.Baccarat.OutcomeClass.Of(coup));
+        Assert.Null(settled["pending"]);
+        var paid = Assert.Single(settled["bettors"]!.AsArray())!;
+        Assert.Equal((0L, 93_000L, -7_000L), ((long)paid["returned"]!, (long)paid["balance"]!, (long)paid["pnl"]!));
+        var first = settled["history"]!.AsArray()[0]!;
+        Assert.Equal((round.Gn, true), ((long)first["gn"]!, (bool)first["steered"]!));
+        Assert.Equal(shown["playerCards"]!.ToJsonString(), first["playerCards"]!.ToJsonString());
     }
 
     private static async Task<JsonNode> BoardAsync(NpgsqlDataSource backoffice, string sql, short gameId) =>

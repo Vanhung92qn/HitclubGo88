@@ -37,7 +37,9 @@ game; đối soát; huỷ-hoàn khi server chết; nén sổ cái P7b + "lịch 
 
 **Bước tiếp (Q7, làm 2026-10-29 — §4.12):** bàn ảo + bot chat + vinh danh ảo, khuôn Sicbo.
 
-**Ngoài (để sau):** hũ (client có, ảnh luật không nhắc — chờ chủ dự án chọn luật), bốn bản 316/504/324/328 (chờ luồng Livestream),
+**Không làm:** hũ — **Kim Tài không có hũ** (chủ dự án chốt 2026-10-29; client có khung hũ nhưng ảnh luật không nhắc).
+
+**Ngoài (để sau):** bốn bản 316/504/324/328 (chờ luồng Livestream),
 nặn bài (tuỳ chọn hiển thị cục bộ — không cần server).
 
 ## 2. Họ game và bản (CLAUDE.md §2 — "Họ game và bản game")
@@ -238,6 +240,28 @@ nguồn `baccarat_round` (khuôn Sicbo).
   rồi `CoupSearch` lớp đó. Ưu tiên: set kết quả > auto thua > RNG.
 - Chỉ khi đăng ký đóng (lab-gate), đọc `result_control` trong giao dịch khoá, mọi bật/tắt ghi `audit.event`. Trang admin: thêm Baccarat vào
   trang "Chỉnh cầu" và "Auto thua" (đọc "game nào hỗ trợ"). MD5 lệch ở ván bị can thiệp: phải **kiểm client không vỡ** (e2e).
+- **Trang "Chỉnh cầu → Baccarat"** (chủ dự án 2026-10-29: "kiểu như trang chỉnh bầu cua, tài xỉu, xóc đĩa … mà đẹp hơn, có chất riêng";
+  kế hoạch "DUYỆT"). Asset của chủ dự án cắt từ client (`web/public/baccarat/`, 21 ảnh: bi / vòng / chấm / gạch / tam giác của bảng
+  cầu, chữ 5 tụ); bảng màu Kim Tài (Cái vàng kim, Con tím hồng, Hoà cam, Đôi xanh), bàn nỉ tím viền vàng.
+  - **Đọc** `game.baccarat_admin_table` (V152, chủ `admin_board_reader`, chỉ `backoffice_app` EXECUTE; `GET …/420/baccarat-table`):
+    ván MỚI NHẤT mọi trạng thái (pha theo đồng hồ DB; ván đã trả thưởng hiện kết quả tới ván sau, ván huỷ hiện "huỷ"), MD5, đã lái;
+    🔴 **lá bài chỉ khi ván đã khoá** (status 2/3 — như Rồng Hổ V102; đột biến "luôn trả lá" ⇒ `AdminDefinerTests` đỏ); tiền thật +
+    số người mỗi tụ; người cược thật (kind 1: nhãn, IP gần nhất, số dư, lãi/lỗ trọn đời qua `report.player_lifetime`, cược từng tụ,
+    tiền trả sau quyết toán); **200** ván đã trả thưởng (đúng cửa sổ popup của client) cho bảng cầu; cầu chờ.
+  - **Trang** (`Baccarat.tsx`, `baccarat.css`, `baccaratRoads.ts`): dải 5 pha + vòng đếm ngược; hai tay bài (úp tới khi khoá, ngửa sau
+    khoá — kèm "người chơi chưa thấy" trước giờ lật; lá thứ ba nằm ngang), huy chương kết quả, "Đã lái"; 5 tụ (nhãn client, "1 ăn N",
+    tiền, người, tỉ trọng, Thắng / Hoàn); bảng người cược thật. Cột phải: chọn bên thắng + đôi, **nhà cái dự tính** trên tiền thật
+    (`Paytable` chép sang TS: Con 2 · Cái 1,95 · Hoà 9 hoàn Con/Cái · Đôi 12), **bảng 12 kết quả** tô màu lời/lỗ (bấm để chọn, ♛ lời
+    nhất, viền đứt = kết quả ván này), nút nhanh "Nhà lời nhất / Theo cầu / Bẻ cầu", ghi chú, Đặt / Huỷ cầu, **auto thua** ngay trong
+    trang (API có sẵn). Dưới: **soi cầu** — bảng hạt 6×15, cầu lớn 6×29 (gạch Hoà + số, chấm đôi), cầu điểm, mắt to, cầu nhỏ, gián
+    6×14, **hỏi cầu** (cầu phụ thêm ô gì nếu ván tới ra Con / Cái), thống kê + chuỗi bệt; lịch sử 12 ván (lá, điểm, đôi, tự nhiên, lái).
+  - **Luật vẽ cầu chép đúng client** (`PopupAnalytic3971.ts`: `logicBeadPlate`, `logicBigRoad`, `logicScoreRoad`, `logicSpecialRoad`,
+    `formatDataBigRoad`, `formatDataByMaxCloumn`; cỡ bảng `Config3971.ts` CONFIG_TALBE; icon theo mảng `assets` của
+    `PopupAnalytic3971.prefab`: mắt to = vòng, cầu nhỏ = bi, gián = gạch, "đỏ" vẽ bằng ảnh Cái, "xanh" bằng ảnh Con). Kiểm đối chiếu:
+    chạy chính các hàm của client (lấy nguyên từ tệp, lodash giả tối thiểu) và của trang trên 3.000 dãy ngẫu nhiên — 1,64 triệu ô
+    khớp; đột biến (đảo đỏ/xanh; va chạm đuôi rồng về hàng 0) ⇒ báo LỆCH (một đột biến tương đương — rẽ đuôi ở đáy — được nhận ra và
+    thay).
+  - Không thêm can thiệp mới: vẫn ép theo lớp (bên thắng + đôi). "Lá bài đích danh" (như Rồng Hổ) đụng đường tiền lúc khoá — đề xuất riêng.
 
 ### 4.12 Bàn ảo + bot chat + Vinh danh ảo (Q7 — làm 2026-10-29, khuôn Sicbo §4.12)
 Chủ dự án chốt Q7 "ngay sau khi đường tiền chạy trên production" và giao "làm phần còn lại như bàn ảo, chat…" (2026-10-29). Đúng
@@ -364,4 +388,7 @@ Mỗi vá ghi `VA-CLIENT.md`, build lại bằng quy trình tái lập.
 
 ### Chủ dự án giao (2026-10-29)
 - "Tiếp tục làm phần còn lại như bàn ảo, chat … để hoàn thiện nốt" ⇒ §4.12 làm theo khuôn Sicbo. Số của `BaccaratVirtualShape` là đề
-  xuất của agent (không có số đo live Kim Tài), chờ chủ dự án xem thử rồi chỉnh. Hũ vẫn để ngỏ (ảnh luật không nhắc).
+  xuất của agent (không có số đo live Kim Tài), chờ chủ dự án xem thử rồi chỉnh.
+- "Baccarat kim tài hiện không có hũ, còn Baccarat livestream đợi sau này" ⇒ **không làm hũ** cho Kim Tài; Livestream chờ luồng live.
+- "Giờ bạn làm tiếp theo là trang chỉnh cầu cho baccarat kim tài … đẹp hơn có chất riêng" ⇒ kế hoạch (bảng ván V152 + trang mới + deploy)
+  — chủ dự án "DUYỆT" (§4.11).

@@ -33,7 +33,43 @@ Mục mới nhất ở trên cùng.
   chỉ là một khoá trong các `Record<number, string>`. Vá client #13 (`xito/raise-slider` `f0c8b570`) gộp sạch lên `main` client
   `e0e94008` (`git merge-tree`, `assets/poker` không ai sửa từ gốc chung) — phát hành cùng lần deploy Xì Tố (gộp vào `main` client,
   build từ worktree đầy đủ, `tools/vps.sh client …`); deploy backend trước client thì thanh trượt cũ vẫn cho nấc 21b…, server từ chối.
-- **Còn**: chủ dự án duyệt push `main` + deploy; mở công tắc 7 cho phiên thử; cockpit hai ghế, `e2e/cockpit/verify.sh 7`.
+- **Gộp lần hai**: lúc push, `origin/main` đã thêm trang set kết quả Baccarat (`cffb90f`, V152 `20261029150000_BaccaratAdminTable`) ⇒ gộp vào `merge/xito`; chỉ `LiveMigrationTests` (lấy 4 danh sách của `main`, chèn `XiTo` như trên) và nhật ký xung đột.
+- **Còn**: chủ dự án duyệt deploy (2026-10-29: "Deploy xong bạn mở MCP devtools chrome test luôn như một user đang chơi"); phát hành vá client #13; mở công tắc 6, 7 cho lượt thử; cockpit hai ghế, `e2e/cockpit/verify.sh 6` và `7`.
+## 2026-10-29 — Baccarat Kim Tài: trang "Chỉnh cầu" mới (bàn nỉ, 12 kết quả, 6 bảng cầu như game) + bảng ván V152
+
+- **Việc**: chủ dự án "làm giao diện kiểu như trang chỉnh bầu cua, tài xỉu, xóc đĩa … mà đẹp hơn, có chất riêng và sự mới mẻ hơn",
+  đưa 21 asset cắt từ client; kế hoạch "DUYỆT". Cùng lượt chủ dự án chốt: **Kim Tài không có hũ**; Livestream chờ luồng live.
+- **Tệp chính**:
+  - `V152_baccarat_admin_table.sql` + EF `20261029150000_BaccaratAdminTable` (sau `…140000_Poker`, mã đó Poker đã giữ):
+    `game.baccarat_admin_table`, chủ `admin_board_reader`, chỉ `backoffice_app` EXECUTE.
+  - `BaccaratResultAdmin.TableAsync`; `GET /api/admin/games/420/baccarat-table`.
+  - Admin web: `Baccarat.tsx` (viết lại), `baccarat.css`, `baccaratRoads.ts`, `public/baccarat/*.png`.
+- **Nghiệp vụ**: chỉ đọc; can thiệp vẫn theo lớp (bên thắng + đôi), auto thua dùng API có sẵn.
+  - 🔴 Lá bài của ván chỉ ra khỏi DB khi ván đã khoá (status 2/3).
+  - Người cược chỉ kind 1 (bàn ảo không ghi gì).
+  - Lịch sử 200 ván = đúng cửa sổ popup client, để cầu phụ vẽ khớp hệt game.
+- **Kiểm**:
+  - `AdminDefinerTests` (+1 bài: ván đang cược → không lá, cược từng tụ, số dư 93.000, cầu chờ; khoá bằng cầu → lá đúng lớp Cái + Cái
+    đôi, `steered`, trả 0, lãi/lỗ −7.000, lịch sử) + `LiveMigrationTests` 17/17; `BackofficeSchemaTests` + `BaccaratResultAdminTests`
+    125/125.
+  - Đột biến "luôn trả lá" ⇒ đỏ đúng dòng `Assert.Null(playerCards)`, khôi phục xanh.
+  - Luật cầu: đối chiếu trực tiếp với các hàm của client (lấy nguyên từ `PopupAnalytic3971.ts`, lodash giả tối thiểu) trên 3.000 dãy
+    ngẫu nhiên — 1.637.279 ô khớp ở 6 bảng; đột biến đảo đỏ/xanh và "va chạm về hàng 0" ⇒ LỆCH; một đột biến tương đương (rẽ đuôi ở đáy:
+    nhánh va chạm vẫn rẽ đúng) được nhận ra, thay bằng đột biến không tương đương.
+  - Giao diện: `tsc` + `vite build` sạch.
+  - Xem trước cục bộ (Vite trên chính mã admin, API giả, 6 kịch bản: đang cược, đã khoá, Hoà, đã lái, huỷ, chưa có ván) chụp bằng
+    Chrome headless sáng/tối, 1400px và khung 390px.
+  - Điều khiển bằng giao thức DevTools: "Nhà lời nhất" chọn Con thắng +1.670.000 (tính tay khớp), "Bẻ cầu" ra Cái sau Con bệt 4, Đặt
+    cầu / auto thua 55% ra toast, đồng hồ đếm 11 → 9, 296 ảnh 0 hỏng, 0 tràn ngang.
+- **Cạm bẫy**:
+  - Cột trái là lưới con không khai cột ⇒ lưới tự nới theo bảng người cược (min-width) và tràn dưới cột phải: phải
+    `grid-template-columns: minmax(0, 1fr)`.
+  - `@keyframes … to { transform: none }` + `fill-mode both` xoá `rotate(90deg)` của lá thứ ba ⇒ góc xoay đi qua biến `--rot`.
+  - Chrome headless không thu cửa sổ xuống 390px (chữ xuống dòng ở bề rộng lớn hơn) ⇒ xem điện thoại bằng iframe 390px.
+  - Hồ sơ Chrome của MCP DevTools đang bị một Chrome khác giữ ⇒ không tắt (có thể của phiên khác), chụp bằng Chrome headless hồ sơ riêng.
+  - CSP admin `default-src 'self'`: ảnh phải cùng nguồn (`public/`), CSS ở tệp riêng.
+
+---
 
 ## 2026-10-29 — Poker (gid 6) lên `main`: gộp main `9caaf5c` ở `cd52ba6`, migration thành `20261029140000_Poker`; CHƯA deploy
 

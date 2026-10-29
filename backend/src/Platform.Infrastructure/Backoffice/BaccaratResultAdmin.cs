@@ -34,6 +34,18 @@ public sealed class BaccaratResultAdmin(NpgsqlDataSource dataSource, IConfigurat
     private const string PendingSql =
         "SELECT game_id, winner, player_pair, banker_pair, created_by, created_at, note FROM game.baccarat_result_override WHERE game_id = $1 AND status = 1";
 
+    /// <summary>
+    /// The chỉnh cầu page's board (game.baccarat_admin_table, V152): the newest round — its cards only once closed —, its gates and
+    /// real bettors, the last settled rounds for the roads, the pending set result; JSON as the function writes it.
+    /// </summary>
+    public async Task<string> TableAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.baccarat_admin_table($1)::text", connection);
+        command.Parameters.Add(Smallint(gameId));
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
     public async Task<BaccaratResultOverrideRow?> PendingAsync(short gameId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
