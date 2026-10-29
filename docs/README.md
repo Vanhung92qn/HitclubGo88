@@ -19,7 +19,8 @@ phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc:
   sống: set kết quả ván #538, nổ hũ Hổ ván #543.
 - **Baccarat Kim Tài (420)**: deploy 2026-10-29 (`5320af6`, cc30 cạnh Sicbo; tiền, can thiệp admin, vá client #15 chat), game-probe
   PASS, đối soát sạch. Bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo; số hình dạng là đề xuất, chưa đo live) production
-  `2331010` cùng ngày. Công tắc 420 **MỞ** (chủ dự án test tay). Để sau: hũ (chờ chọn luật), 4 bản Livestream/C5.
+  `2331010` cùng ngày; trang admin "Chỉnh cầu → Baccarat" mới (bàn nỉ, 12 kết quả, 6 bảng cầu như game) production `cffb90f`.
+  Công tắc 420 **MỞ** (chủ dự án test tay). Kim Tài **không có hũ** (chủ dự án chốt). Để sau: 4 bản Livestream/C5.
 
 ## 1. 🔴 Chính sách sandbox — đọc trước khi nghĩ tới "chặn/hỏi lại"
 
