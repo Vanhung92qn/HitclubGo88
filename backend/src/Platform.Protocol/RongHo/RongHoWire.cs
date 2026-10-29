@@ -43,15 +43,17 @@ public static class RongHoWire
 
 /// <summary>
 /// <c>gS</c> of a table's state (VC:548): 4, 5 or 6 with time left, the client counts the bets down from <c>rmT</c>; anything
-/// else, it waits for START_GAME and lays the last round's cards and gems out. The server sends 4 or 1.
+/// else, it waits for START_GAME and lays the last round's cards and gems out. The server sends 5 or 1 — never 4: on a 4 the
+/// client lists the players first and starts counting 1.5 s later, and that start (<c>continue</c>, VC:1196-1206) empties its
+/// list of players (VC:1219); left empty, it drops the seats and asks the table again at every arrival or leave (VC:615).
 /// </summary>
 public enum RongHoTablePhase
 {
     /// <summary>No bets now: the client waits, the last round's cards on the table.</summary>
     Waiting = 1,
 
-    /// <summary>Taking bets: the client counts <c>rmT</c> down to the close.</summary>
-    Betting = 4,
+    /// <summary>Taking bets: the client counts <c>rmT</c> down at once, then lists the players.</summary>
+    Betting = 5,
 }
 
 /// <summary>One gate (eid 1..7: Rồng, Hổ, Hòa, Rồng Đen, Hổ Đen, Rồng Đỏ, Hổ Đỏ) and an amount on it.</summary>

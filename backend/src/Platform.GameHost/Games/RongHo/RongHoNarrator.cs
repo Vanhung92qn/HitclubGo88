@@ -124,7 +124,7 @@ internal sealed partial class RongHoNarrator(
     public void Leave(RongHoWatcher watcher) => _watchers.TryRemove(watcher, out _);
 
     /// <summary>
-    /// The table as it stands, for one zone (INGAME_JOIN_TABLE_INFOS, then the gates' totals while betting), in
+    /// The table as it stands, for one zone (the jackpot's meter, INGAME_JOIN_TABLE_INFOS, then the gates' totals while betting), in
     /// <paramref name="codec"/>: the player itself — its bets and gold read by key —, the other players watching here and the
     /// round's bettors with their golds read, the guests as last told, the totals as last told, the results. Null when nothing
     /// can be shown yet — no round, or a waiting table before any round was revealed (its cards are read unchecked, VC:556-582):
@@ -139,7 +139,8 @@ internal sealed partial class RongHoNarrator(
             return null;
         }
 
-        var betting = round.Status == RongHoRoundStatus.Open && now < round.Times.Closes;
+        // Betting while a client counting from START_GAME still counts: the seconds shown are the same on every client.
+        var betting = round.Status == RongHoRoundStatus.Open && now < round.Times.CountdownEnds;
         var last = told.Results.IsEmpty ? (ShownResult?)null : told.Results[^1];
         if (!betting && last is null)
         {
@@ -191,7 +192,7 @@ internal sealed partial class RongHoNarrator(
         var results = betting ? told.Results.Where(result => result.Gn > given) : told.Results;
         var table = new RongHoTable(
             betting ? RongHoTablePhase.Betting : RongHoTablePhase.Waiting,
-            betting ? (long)Math.Max(0, (round.Times.Closes - now).TotalMilliseconds) : 0,
+            betting ? (long)Math.Max(0, (round.Times.CountdownEnds - now).TotalMilliseconds) : 0,
             round.Gn,
             last?.Coup,
             [.. results.Select(result => result.Coup.ResultCode)],
@@ -204,8 +205,9 @@ internal sealed partial class RongHoNarrator(
             : [RongHoFrames.JoinTableInfo(table)];
         if (told.Pot is { } pot)
         {
-            // The jackpot's meter with the table: the client shows it only once told.
-            frames = [.. frames, RongHoFrames.JackpotMeter(pot)];
+            // The jackpot's meter BEFORE the table: the client shows a meter at once only until its first table, 5 s late after
+            // it (VC:886-891, firstTimeInGame cleared at VC:603).
+            frames = [RongHoFrames.JackpotMeter(pot), .. frames];
         }
         if (last is { } shownResult)
         {

@@ -14,6 +14,17 @@ public sealed class RoundScheduleTests
         Assert.Equal(TimeSpan.FromSeconds(20), times.Closes - Open);
     }
 
+    /// <summary>A table counts down to where a client counting from START_GAME stops: every client shows the same seconds.</summary>
+    [Fact]
+    public void The_countdown_ends_where_the_clients_own_count_stops_and_never_past_the_close()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(19.5), RoundSchedule.Default.TimesFrom(Open).CountdownEnds - Open);
+
+        var quick = new RoundSchedule(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        var times = quick.TimesFrom(Open);
+        Assert.Equal(times.Closes, times.CountdownEnds);
+    }
+
     [Fact]
     public void The_default_schedule_shows_the_cards_at_twenty_and_a_half_seconds_and_pays_four_seconds_later()
     {

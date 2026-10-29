@@ -46,8 +46,9 @@ public sealed class RongHoFramesTests
             ],
             HiddenPlayers: 0));
 
+        // gS 5: the client counts at once, then lists the players (on a 4 it counts 1.5 s later, and that empties its list).
         AssertBothCodecs(
-            """[5,{"cmd":202,"gS":4,"rmT":14250,"sid":77,"ps":["""
+            """[5,{"cmd":202,"gS":5,"rmT":14250,"sid":77,"ps":["""
             + """{"uid":"42","dn":"fakeshow","m":1250000,"a":"avatar_5.png","b":[{"eid":1,"v":10000},{"eid":7,"v":5000}]},"""
             + """{"uid":"44","dn":"othershow","m":9000000,"a":"avatar_2.png","b":[]}],"ruc":0,"gr":[1,3,2],""" + Coins
             + ""","dice":{"d1":1,"d2":2,"d3":3,"d4":4,"d5":5},"dra":"ks","tig":"9h","gid":507}]""",
@@ -72,7 +73,7 @@ public sealed class RongHoFramesTests
     public void A_betting_table_before_any_reveal_carries_no_cards()
     {
         var frame = RongHoFrames.JoinTableInfo(new RongHoTable(RongHoTablePhase.Betting, 17_000, 1, null, [], [], 0));
-        Assert.Equal("""[5,{"cmd":202,"gS":4,"rmT":17000,"sid":1,"ps":[],"ruc":0,"gr":[],""" + Coins + ""","gid":507}]""", Json(frame));
+        Assert.Equal("""[5,{"cmd":202,"gS":5,"rmT":17000,"sid":1,"ps":[],"ruc":0,"gr":[],""" + Coins + ""","gid":507}]""", Json(frame));
     }
 
     [Fact]

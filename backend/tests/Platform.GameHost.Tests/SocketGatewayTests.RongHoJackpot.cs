@@ -82,9 +82,13 @@ public sealed partial class SocketGatewayTests
         await using var host = await RongHoHostAsync(crowd: RongHoJackpotOn);
         var player = await host.SignUpAsync(json ? "rhjackpot02" : "rhjackpot03", json ? "rhjackshow02" : "rhjackshow03");
         await using var socket = await DualAsync(host, player, json);
-        await RongHoJoinAsync(socket);
 
-        Assert.Equal("""{"cmd":207,"ba":50000000,"gid":507}""", (await ReceiveUntilAsync(socket, JackpotFrames.Meter)).ToJsonString());
+        // The meter right BEFORE the table: the client shows a meter at once only until its first table (RHViewController.ts:
+        // 886-891), 5 s late after it.
+        await socket.SendAsync(Frame(6, "ShakeDisk", "DragonTigerPlugin", new JsonObject { ["cmd"] = 1950 }));
+        Assert.Equal("""[5,{"cmd":1950,"gid":507}]""", (await socket.ReceiveAsync()).ToJsonString());
+        Assert.Equal("""[5,{"cmd":207,"ba":50000000,"gid":507}]""", (await socket.ReceiveAsync()).ToJsonString());
+        Assert.Equal(202, (await socket.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
         var round = await RongHoNextRoundAsync(host, socket);
         Assert.Equal("""{"cmd":207,"ba":50000000,"gid":507}""", (await ReceiveUntilAsync(socket, JackpotFrames.Meter)).ToJsonString());
 
