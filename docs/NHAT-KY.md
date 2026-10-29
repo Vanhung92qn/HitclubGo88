@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề Nhanh (303): mở công tắc trên production theo lời chủ dự án — chủ dự án thử tay
+
+- Chủ dự án: "hãy mở lô đề để tôi test" ⇒ `game-switch 303 open --by owner` lúc **04:10:58 UTC** (`changed: true`, mã 0). Lần
+  agent tự mở trước đó bị auto mode chặn ("Feature Flag Writes"); có lời chủ dự án trong phiên thì lệnh chạy.
+- Hiện vật sau khi mở:
+  - Người lái (lease epoch 5, không đổi host) mở ngay kỳ của khung lịch đang chạy ở cả ba dòng kỳ (`60` 0671 · `180` 0224 ·
+    `300` 0135) — §5.1: vé cho kỳ k nhận tới giờ đóng của k. Kỳ 1 phút đầu chỉ còn ~2 s để bán; đóng 04:11:00, quyết toán
+    04:11:18 (0 vé).
+  - `game-status 303` có kỳ mở. `time-left/60|180|300` trả `current` = kỳ đã rút, `next` = kỳ đang bán — bảng giải của kỳ còn
+    bán không lộ; `/lodesieutoc/game-list` ba dòng kỳ.
+  - Log gamehost 0 Warning/Error từ 04:10; reconcile sạch (5.561 tài khoản, mã 0).
+- Chưa có: e2e bằng client thật (chủ dự án thử tay), 302 (bước 5), can thiệp P8 cho 303 (bước 6).
+
 ## 2026-10-29 — Rồng Hổ: đồng hồ đếm sai, ghế bot mất, nhãn hũ chậm — một gốc (`gS 4`), sửa + deploy `8db22a5`
 
 - **Việc**: chủ dự án thấy trên client thật ba lỗi: giây đếm ngược sai, nhãn hũ vào game không hiện ngay, không thấy bot ngồi

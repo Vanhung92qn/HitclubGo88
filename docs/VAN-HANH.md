@@ -2127,8 +2127,9 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 ### Lô Đề Nhanh (gid 303) — công tắc, người lái, tuyến (2026-10-29, `THIET-KE-LO-DE.md` §5.1, §8)
 
 - **V130 chèn công tắc 303 ĐÓNG** (production từ 2026-10-29, main `519aa6d`: người lái lấy lease, game-probe "paused on purpose").
-  Mở khi chủ dự án cho — trang admin, hoặc (lệnh bị auto mode của agent chặn: "Feature Flag Writes" — chủ dự án chạy):
-  `docker exec platform-worker-1 dotnet Platform.Worker.dll game-switch 303 open --by <tên> --note "<lý do>"`.
+  **Đã MỞ trên production 2026-10-29 04:10:58 UTC** (`--by owner`, chủ dự án thử tay). Mở/đóng: trang admin, hoặc
+  `docker exec platform-worker-1 dotnet Platform.Worker.dll game-switch 303 open --by <tên> --note "<lý do>"` — auto mode của
+  agent chặn lệnh này ("Feature Flag Writes") khi agent tự làm; chạy được khi chủ dự án yêu cầu trong phiên.
   Nén P7b cho Lô Đề (V131) đã ở production cùng lượt: ~2.200 kỳ/ngày. `ledger-compact` nén kỳ đã kết thúc quá 30 ngày (dòng `"lode"`
   trong kết quả), giữ kỳ mới nhất của từng dòng kỳ.
 - **Đóng công tắc:** không mở kỳ mới; kỳ đang mở của mỗi dòng kỳ (1/3/5 phút) vẫn bán tới giờ đóng, được rút và quyết toán như
