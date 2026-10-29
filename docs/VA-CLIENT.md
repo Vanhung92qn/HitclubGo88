@@ -238,7 +238,7 @@ cây sạch, 2 lỗi atlas cc30 đã biết (`cc30-xi-hoang-gia-3966` cards.plis
 (robocopy 1,7 GB): lần này build xong ngay lần đầu. Phát hành `--without-staging --by owner` (chủ dự án: "CI sơ sơ, test để chủ"):
 `current 076c8f98a29f0cbe → 17e38f6259349f84`, 11 object mới (3 MB). `main` của repo client tua thẳng tới `e0e94008` (đã push).
 
-## Lô Đề Nhanh — vá client #16: gốc REST trước khi có cấu hình, lịch sử chat rỗng vẫn mở khung chat (2026-10-29, client `main` = `e8b256bb`, phát hành `6187ee2b9ee53a91`)
+## Lô Đề Nhanh — vá client #16: gốc REST trước khi có cấu hình, lịch sử chat ngắn vẫn mở khung chat (2026-10-29, client `main` = `817d27d5` cùng #13, phát hành `bdc1054fb5919ead`)
 
 Hai lỗi tìm ra khi agent chơi thử bằng client thật (chủ dự án: "test giúp tôi như người dùng, dùng MCP devtool chrome"), hợp đồng
 `HOP-DONG-LO-DE.md` §4 L9, L10.
@@ -254,6 +254,14 @@ Build: worktree `C:\client-lode` (nhánh `lode/client`, tua thẳng tới `main`
 `17e38f6259349f84 → b908fd0a1c2c2f97` (vá 1, 7 object) → `6187ee2b9ee53a91` (vá 2, 7 object); site thật trả `endpoints.json` mới và
 `bundle_config` `lodesieutoc` `f04be`. `main` của repo client tua thẳng tới `e8b256bb` (đã push). 302 có cùng lỗi chat
 (`lode/…/r000/ChatController.ts:68`) — vá ở bước 5.
+
+Vá 3 và lần gộp với #13: lead phát hành `23320cb012dab842` (Xì Tố #13, cắt từ `e0e94008` trước khi #16 lên `main`) lúc ~05:59 UTC — thay
+`6187ee2b9ee53a91`, site mất #16. Lead gộp `main` vào nhánh phát hành của #13 (`d688694e`); làn này gộp nó vào `lode/client`, đẩy
+thành `main` `817d27d5` (#13 + ba commit #16), dừng bản build cũ của chính mình (`a9901b80`, thiếu #13 — chỉ cây tiến trình
+`--project C:\client-lode`), build lại một lần (1.173 s) và phát hành `23320cb012dab842 → bdc1054fb5919ead` (7 object): site thật trả
+`bundle_config` `lode 19a0b`, `lodesieutoc 1f820` (`IS_DIRTY&&this.node.active`, `loadChatHistory` không điều kiện), `poker c4532`
+(`_mostSteps`, `7==e.gameID` của #13). Bài học: `build-web.ps1` từ chối khi có Cocos khác chạy, nhưng hai worktree vẫn có thể
+dựng hai bản phát hành mà mỗi bản thiếu vá của bên kia — trước khi phát hành, gộp client `main` mới nhất vào nhánh build.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

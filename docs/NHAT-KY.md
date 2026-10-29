@@ -21,6 +21,8 @@ Mục mới nhất ở trên cùng.
   - L10 — chat không nhận dòng mới khi lịch sử lúc vào ngắn hơn bể 20 dòng của khung: (a) `loadChatHistory` cả khi rỗng (`e8b256bb`,
     phát hành `6187ee2b9ee53a91`); (b) `isDirty` chỉ tính dòng đang hiện (`a9901b80`) — tìm ra SAU deploy bot chat, đo trên client
     thật (7 dòng, 13 dòng bể dirty, `is_loaded_history false`); thay `isDirty` ngay trên trang ⇒ khung tải liền, 45 s sau đủ 20 dòng.
+    Phát hành cuối `bdc1054fb5919ead` = client `main` `817d27d5` (#13 của Xì Tố + ba commit #16): bản `23320cb012dab842` của lead
+    (cắt trước khi #16 lên `main`) đã đè `6187ee2b9ee53a91` lúc ~05:59 UTC; hai làn thống nhất một bản build từ `main` đã gộp (`VA-CLIENT.md` #16).
 - **Bot chat + Vinh danh ảo 303** (chủ dự án "DUYỆT" kế hoạch: dẫn đầu 300 tr – 1 tỷ, ~10 dòng/phút; `THIET-KE-LO-DE.md` §18):
   - `LoDeVirtualTop`, `LoDeChatComposer` (tầng họ), `LoDeSieuTocBotChatter` + vòng lặp + tuỳ chọn (bản 303),
     `LoDeHistoryStore.ReadCrowdNamesAsync`, `BotAudience` 303 → 100, compose `Crowd__Uses__303__*` + hai công tắc (bật).
