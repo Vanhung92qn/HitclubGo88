@@ -9,12 +9,15 @@ using Games.LoDe;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.LoDe;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -337,6 +340,89 @@ public sealed class LoDeClassicRestTests(PostgresFixture fixture)
             Readable(await GetAsync(client, token, "/lode/winner-list?from=2026-10-28&to=2026-10-28&brand=sun&limit=20")));
     }
 
+    /// <summary>
+    /// With the virtual top on (owner 2026-10-29: "Chưa có bảng xếp hạng ảo"), a day's ranking ranks its real winners among the
+    /// crowd's racers, each on a station of that day: every one of a day gone by, today only those whose station's sheet is kept
+    /// (at 15:00, Cần Thơ's), none of a day to come — a test account never, and nothing written for the crowd.
+    /// </summary>
+    [Fact]
+    public async Task With_the_virtual_top_on_a_day_s_ranking_ranks_its_real_winners_among_racers_each_on_a_station_of_that_day()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        var classic = new LoDeClassicStore(db.App);
+        var crowd = new List<TestPlayer>();
+        for (var i = 0; i < 30; i++)
+        {
+            crowd.Add(await world.Players.PlayerAsync(0, Ct));
+        }
+
+        await db.ScalarAsync<int>($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', crowd.Select(player => player.Id))}) RETURNING 1");
+        var identity = new TokenIdentity();
+        // The crowd's names split for a reserve no bigger than the racers: every crowd name races, twenty at most a day.
+        await using var app = await StartAsync(db, identity, new FakeTimeProvider(Afternoon), racingReserve: LoDeVirtualTop.Racers);
+        using var client = app.GetTestClient();
+        var stations = await classic.ReadStationsAsync(Ct);
+        HashSet<string> NamesOn(DateOnly day) => [.. stations.Where(station => station.DrawsOn(day)).Select(station => station.Name)];
+
+        // Today's real winner, on Cần Thơ: đề 55 at 2,000,000, 98 × back — a net of 194,000,000, among the racers' amounts.
+        var lease = await world.LeaseAsync(LoDeWorld.Classic, cancellationToken: Ct);
+        var canTho = await world.OpenAsync(lease, Plan("cantho"), Ct);
+        var winner = await world.Players.PlayerAsync(1_000_000_000, Ct);
+        var token = identity.TokenOf(winner);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(winner, canTho.Id, DeDacBiet, 2_000_000, 2_000_000, "55") with { GameId = LoDeWorld.Classic }, Ct)).IsSold);
+        await world.MakeDueAsync(canTho.Id, cancellationToken: Ct);
+        Assert.True(await world.Store.CloseAsync(lease, canTho.Id, chooser: null, Ct));
+        await classic.KeepSheetAsync("cantho", Region.South, Day, CanTho, LoDeSheetSource.Sources, Ct);
+        Assert.True(await world.Store.WriteSheetAsync(lease, canTho.Id, CanTho, LoDeSheetSource.Sources, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, canTho.Id, Ct));
+        var winnerName = await NameAsync(db, winner);
+        var crowdNames = new HashSet<string>();
+        foreach (var player in crowd)
+        {
+            crowdNames.Add(await NameAsync(db, player));
+        }
+
+        var rows = await db.ScalarAsync<long>("SELECT count(*) FROM identity.player");
+
+        // Yesterday: every racer, each on a station of its day, best first.
+        var yesterday = await RankingAsync(client, token, Day.AddDays(-1));
+        Assert.Equal(LoDeClassicRest.RankedPlayers, yesterday.Count);
+        Assert.Equal(Enumerable.Range(1, yesterday.Count), yesterday.Select(row => row.Rank));
+        Assert.Equal(yesterday.Select(row => row.Amount).OrderByDescending(amount => amount), yesterday.Select(row => row.Amount));
+        Assert.All(yesterday, row =>
+        {
+            Assert.Contains(row.Name, crowdNames);
+            Assert.Contains(row.City, NamesOn(Day.AddDays(-1)));
+            Assert.Equal(0, row.Amount % LoDeVirtualTop.Unit);
+        });
+
+        // Today at 15:00, only Cần Thơ's sheet kept: its racers, and the real winner with its own amount among them.
+        var today = await RankingAsync(client, token, Day);
+        Assert.All(today, row => Assert.Equal("Cần Thơ", row.City));
+        Assert.Contains((winnerName, 194_000_000L), today.Select(row => (row.Name, row.Amount)));
+        Assert.True(today.Count > 1, "no racer won on Cần Thơ: the test shows nothing of the racers today");
+
+        // Tomorrow: nobody yet.
+        Assert.Empty(await RankingAsync(client, token, Day.AddDays(1)));
+
+        // Display only: no row was written, no ticket is a crowd name's.
+        Assert.Equal(rows, await db.ScalarAsync<long>("SELECT count(*) FROM identity.player"));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.lode_ticket AS t JOIN identity.player AS p ON p.id = t.player_id WHERE p.kind = 3"));
+    }
+
+    /// <summary>A day's ranking as RankingPopup.ts:36-41 asks for it (YYYY-M-D, the same day twice): its rows.</summary>
+    private static async Task<IReadOnlyList<(int Rank, string Name, long Amount, string City)>> RankingAsync(HttpClient client, string token, DateOnly day)
+    {
+        var date = $"{day.Year}-{day.Month}-{day.Day}";
+        return [.. JsonNode.Parse(await GetAsync(client, token, $"/lode/winner-list?from={date}&to={date}&brand=sun&limit=20"))!["rows"]!.AsArray()
+            .Select(row => (
+                row!["rank"]!.GetValue<int>(),
+                row["displayName"]!.GetValue<string>(),
+                row["amount"]!.GetValue<long>(),
+                row["city_name"]!.GetValue<string>()))];
+    }
+
     [Fact]
     public async Task The_live_schedule_tells_each_station_of_today_waiting_running_from_its_draw_then_done()
     {
@@ -429,7 +515,8 @@ public sealed class LoDeClassicRestTests(PostgresFixture fixture)
     }
 
     /// <summary>The calls on a host of their own: what Program.cs gives them, the host's clock <paramref name="clock"/>, no driver.</summary>
-    private static async Task<WebApplication> StartAsync(TestDatabase db, IIdentityService identity, TimeProvider clock)
+    /// <param name="racingReserve">When above 0, the virtual top is on and the crowd's names are split (Crowd:Uses) for that many names, 302's top racing twenty of them a day.</param>
+    private static async Task<WebApplication> StartAsync(TestDatabase db, IIdentityService identity, TimeProvider clock, int racingReserve = 0)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -450,6 +537,29 @@ public sealed class LoDeClassicRestTests(PostgresFixture fixture)
             .AddSingleton<LoDeClassicStore>()
             .AddSingleton<IGameSwitches>(new GameSwitchStore(db.App))
             .AddSingleton(LoDeClassicOptions.Production);
+        if (racingReserve > 0)
+        {
+            // As LoDeClassicHosting registers them: the bots' options, the crowd names' split and 302's virtual top.
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [LoDeClassicBotOptions.VirtualTopEnabledKey] = "true",
+                    [CrowdUses.ReserveKey] = racingReserve.ToString(CultureInfo.InvariantCulture),
+                    [$"{CrowdUses.UsesKey}:{LoDeClassicOptions.GameId}:Racers:Size"] = LoDeVirtualTop.Racers.ToString(CultureInfo.InvariantCulture),
+                })
+                .Build();
+            var uses = CrowdUses.From(configuration);
+            builder.Services
+                .AddSingleton(LoDeClassicBotOptions.FromConfiguration(configuration))
+                .AddSingleton(uses)
+                .AddSingleton(provider => new LoDeClassicVirtualTop(
+                    provider.GetRequiredService<LoDeHistoryStore>(),
+                    provider.GetRequiredService<LoDeClassicStore>(),
+                    provider.GetRequiredService<DatabaseWork>(),
+                    provider.GetRequiredService<BusinessCalendar>(),
+                    uses));
+        }
+
         var app = builder.Build();
         app.MapLoDeClassicRest();
         await app.StartAsync(Ct);

@@ -131,6 +131,14 @@ x-app: &app
     # Lô Đề Nhanh's virtual top: ON unless LODE_SIEUTOC_VIRTUAL_TOP_ENABLED=false. Invented amounts in its ranking
     # (/lodesieutoc/winner-list) only — take it off alone before real money or a grand opening.
     LoDe__SieuToc__Bots__VirtualTopEnabled: "${LODE_SIEUTOC_VIRTUAL_TOP_ENABLED:-true}"
+    # Lô Đề's virtual top (game 302; owner 2026-10-29: "Chưa có bảng xếp hạng ảo", docs/THIET-KE-LO-DE.md §19): display only —
+    # the crowd's names (kind 3) win on its ranking, each on a station of its day once that station's sheet is kept, never a
+    # ticket, a row or a ledger entry. Racers: 20 a day. This line moved games 303, 407, 420 and 507's names once, at the deploy
+    # that brought it (CrowdNames orders the places by gid).
+    Crowd__Uses__302__Racers__Size: "20"
+    # Lô Đề's virtual top: ON unless LODE_CLASSIC_VIRTUAL_TOP_ENABLED=false. Invented amounts in its ranking (/lode/winner-list)
+    # only — take it off alone before real money or a grand opening.
+    LoDe__Classic__Bots__VirtualTopEnabled: "${LODE_CLASSIC_VIRTUAL_TOP_ENABLED:-true}"
     # Bầu Cua's jackpots, Lộc Thú (16) and thường (12) (owner 2026-10-18, docs/THIET-KE-HU.md model A — LAB ONLY): never popped
     # by themselves — only on an operator's jackpot-pop (docs/VAN-HANH.md §20), in a round no wallet bet in, shared to the
     # crowd's names each game's virtual table (above) showed on the gate: display only, no ledger. ON, written here and not in

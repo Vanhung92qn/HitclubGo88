@@ -5,6 +5,7 @@ using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
@@ -14,7 +15,8 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 
 /// <summary>
 /// Lô Đề (gid 302) in the game host (docs/THIET-KE-LO-DE.md §5.2, §8): the family's stores and the game's own (stations,
-/// kept sheets), the two sources over HTTP, the draw driver (a drain participant: it hands its lease over), the REST calls
+/// kept sheets), the two sources over HTTP, the draw driver (a drain participant: it hands its lease over), the bots'
+/// options and the ranking's virtual top (§19, <see cref="LoDeClassicBotOptions"/>), the REST calls
 /// under <see cref="LoDeClassicRest.Prefix"/>, the chat socket at <see cref="LoDeClassicRest.SocketPath"/> (its room "lode",
 /// this host's) and the live board's at <see cref="LoDeClassicRest.LivePath"/>. Requires the realtime services
 /// (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>): the database door, the sockets' cap, the drain, the bus.
@@ -37,6 +39,7 @@ internal static class LoDeClassicHosting
         services.TryAddSingleton<LoDeDrawStore>();
         services.TryAddSingleton<LoDeHistoryStore>();
         services.TryAddSingleton<LoDeClassicStore>();
+        services.TryAddSingleton(CrowdUses.From(configuration));
         services.AddHttpClient(LoDeSheetSources.ClientName, client =>
         {
             client.Timeout = LoDeSheetSources.Timeout;
@@ -44,6 +47,13 @@ internal static class LoDeClassicHosting
         });
         return services
             .AddSingleton(LoDeClassicOptions.Production)
+            .AddSingleton(LoDeClassicBotOptions.FromConfiguration(configuration))
+            .AddSingleton(provider => new LoDeClassicVirtualTop(
+                provider.GetRequiredService<LoDeHistoryStore>(),
+                provider.GetRequiredService<LoDeClassicStore>(),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<CrowdUses>()))
             .AddSingleton<ILoDeSheetSources, LoDeSheetSources>()
             .AddSingleton(provider => new LoDeClassicDriver(
                 provider.GetRequiredService<LoDeDrawStore>(),

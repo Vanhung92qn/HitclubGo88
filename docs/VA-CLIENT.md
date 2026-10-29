@@ -282,6 +282,23 @@ ghi `"undefined"` vào `localStorage.user_token` của sảnh (L2).
 
 Build: worktree `C:\client-lode` (nhánh `lode/client` = `10305ab5` trên client `main` `817d27d5` — giữ #13, #14, #15, #16), `tools/build-web.ps1` — 1.013 s, cây sạch, 2 lỗi atlas cc30 đã biết. Bản build kiểm bằng hiện vật: `endpoints.json` có `/lode/config` và `/lode/`; `assets/lode/index.a299c.js` có `renewAccessToken`, `IS_DIRTY&&this.node.active`, 0 lần `assToken`. Lệnh phát hành bị auto mode chặn khi agent tự làm; chủ dự án cho phép ("Deploy, rồi mở 302 để thử") ⇒ phát hành `--without-staging --by owner` TRƯỚC khi deploy server 302 (L2): `bdc1054fb5919ead → ba0efdbd37bc97dd`, 8 object mới; site thật trả `endpoints.json` có `/lode/config`, `/lode/` và `bundle_config` `lode a299c`, `lodesieutoc 1f820`, `poker c4532`. `main` của repo client tua thẳng tới `10305ab5` (đã push).
 
+## Lô Đề — vá client #18: thông báo đặt vé thành công mang ảnh thành công (2026-10-29, client `main` = `8995432d`, phát hành `02aa7cd7d93706f4`)
+
+Chủ dự án (ngày thật đầu tiên của 302): "Đặt cược thành công mà hiện ... ảnh messenger của thất bại". `FloatingMessage.show` của 302 chuyển
+mọi câu sang thông báo chung của sảnh (`NotiView.showMessage(t, null, GameID.LODE)`) mà không truyền ảnh ⇒ ảnh mặc định 2. Ba ảnh của
+`NotiView.sprFrame_type` (prefab `base/data/prefabs/persistent.prefab`, uuid → tệp): 0 `noti_normal.png`, 1 `noti_succeed.png`, 2
+`noti_error.png` (loa có dấu X đỏ). Lỗi có sẵn của client gốc; người chơi thấy ⇒ chủ dự án báo lỗi = duyệt sửa.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `8995432d` | `assets/lode/_restored_scripts/r009/FloatingMessage.ts:34-38` | `show(t)` → `show(t, kind = 2)`, truyền `kind` làm ảnh của `NotiView.showMessage` | câu nào cũng ảnh lỗi | bản build: `void 0===e&&(e=2),…showMessage(t,null,u.LODE,e)` |
+| 2 | `8995432d` | `assets/lode/_restored_scripts/r004/LoDeController.ts:506` | `show("Đặt cược thành công!")` → `show("Đặt cược thành công!", 1)`; mọi câu khác (lỗi, cảnh báo) giữ ảnh 2 | câu thành công duy nhất của bundle (grep cả `r000`, `r007`) | bản build có `"Đặt cược thành công!",1` |
+
+Build: worktree `C:\client-lode` (nhánh `lode/client` = `8995432d` trên client `main` `10305ab5`, bản đang chạy `ba0efdbd37bc97dd` dựng từ
+`10305ab5` — không bản vá nào của làn khác bị đè), `tools/build-web.ps1` — 919 s, cây sạch, 2 lỗi atlas cc30 đã biết. Phát hành `--without-staging
+--by owner` (chủ dự án duyệt kế hoạch 6 bước): `ba0efdbd37bc97dd → 02aa7cd7d93706f4`, 7 object mới; site thật trả `src/settings.4cf74.json`
+có `"lode":"8e65d"` và `assets/lode/index.8e65d.js` có vá. `main` của repo client tua thẳng tới `8995432d` (đã push).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

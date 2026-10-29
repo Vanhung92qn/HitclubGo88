@@ -430,3 +430,17 @@ Chỉ hiển thị: tên đám đông (kind 3) — 0 vé, 0 dòng DB, 0 bút to�
     phòng đang nói chuyện (khác Baccarat/Sicbo im khi bàn không người). Kỳ thấy lần đầu đã hiện quá 15 s (host vừa lên) ⇒ không phản ứng.
   - Công tắc `LoDe__SieuToc__Bots__ChatEnabled`; bật mà không có dòng Guests ⇒ Error lúc khởi động ("nobody talks").
 - **Không nhắm 302:** chat 302 theo lịch xổ thật (một kỳ/ngày/đài) — làm cùng bước 5 nếu chủ dự án muốn.
+
+## 19. Vinh danh ảo và bot chat của Lô Đề (302) — chủ dự án duyệt 2026-10-29 (kế hoạch 6 bước, bước 4–5)
+
+Chủ dự án (ngày thật đầu tiên): "Chưa có bảng xếp hạng ảo, chưa có chat ảo". Dùng lại phần của 303 (§18) trên lịch xổ thật. Chỉ hiển thị:
+tên đám đông (kind 3), 0 vé, 0 dòng DB, 0 bút toán (test REST đếm).
+
+- **Vinh danh ảo** (`LoDeClassicVirtualTop`, bản 302): người đua của ngày là tên `CrowdNames` cho top 302 (`Crowd__Uses__302__Racers`, 20 một
+  ngày), tổng tiền như 303 (`LoDeVirtualTop.RacersOf`: dẫn đầu 300 tr – 1 tỷ). Khác 303: xổ số trả thưởng **một lần, theo kết quả** ⇒ mỗi người
+  đua thắng trên **một đài của ngày** (băm ngày + id, đài theo mã), hiện **đủ** tổng tiền khi bảng của đài đó đã giữ; ngày đã qua hiện đủ mọi
+  người; ngày chưa tới không ai. Client hỏi từng ngày (`from` = `to`, `RankingPopup.ts:36-41`; trước 18:45 là hôm qua, LC:147) ⇒
+  `/lode/winner-list` của một ngày trộn người thắng thật (đã loại tài khoản thử, kind 3) với người đua theo số tiền, lấy 20, `city_name` là
+  tên đài. Công tắc riêng `LoDe__Classic__Bots__VirtualTopEnabled` (tắt trước khi có tiền thật / Grand Opening).
+- Thêm chỗ dùng tên cho 302 (gid nhỏ nhất trong các game có tên đám đông) ⇒ tên khách/người đua của 303, 407, 420, 507 xáo lại MỘT lần lúc
+  deploy, như lúc thêm 303.

@@ -326,6 +326,8 @@ Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
 
 ### 3.8 `/winner-list` → `{rows[] {rank, displayName, amount, city_name}}` — **≤ 20 dòng** (mảng ô cố định, thừa thì lỗi,
 `RankingPopup.ts:44-46`); `amount` không được null (`RankingItem.ts:47-50`); `rank`/`displayName` còn gắn nhãn "[TOP n]" trong chat (LC:153-163).
+- Client hỏi từng ngày: `from` = `to` = ngày chọn (`RankingPopup.ts:36-41`; lúc vào game trước 18:45 là hôm qua, LC:147). Top ảo 302
+  (`THIET-KE-LO-DE.md` §19) chỉ trộn vào câu trả lời của một ngày.
 
 ### 3.9 Live (WS `lodeWsEndpoint`)
 - `live-schedule` → `rows.cities[] {sessionId, status}`; `sessionId` kết thúc bằng `-<city_code>`; `status === "RUNNING"` ⇒ client bật

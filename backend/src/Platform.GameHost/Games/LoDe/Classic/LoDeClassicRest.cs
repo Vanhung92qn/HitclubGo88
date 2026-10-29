@@ -65,6 +65,9 @@ internal static partial class LoDeClassicRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<LoDeClassicOptions>(),
+            app.Services.GetService<LoDeClassicBotOptions>() is { VirtualTopEnabled: true }
+                ? app.Services.GetRequiredService<LoDeClassicVirtualTop>()
+                : null,
             app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeClassicRest)));
 
         // The answers are built outside the route handlers (the ASP0016 analyzer reads a nested lambda's Task as the handler's).
@@ -304,7 +307,9 @@ internal static partial class LoDeClassicRest
 
     /// <summary>
     /// CA:169-182 (the whole body), RankingPopup.ts:36-50: the best net winners of the draws of <c>from</c> to <c>to</c> (the
-    /// client sends YYYY-M-D), <c>{rank, displayName, amount, city_name}</c>, twenty at most — real players only.
+    /// client sends YYYY-M-D, the same day twice), <c>{rank, displayName, amount, city_name}</c>, twenty at most — real players
+    /// (<see cref="LoDeHistoryStore.ReadWinnersAsync"/>) and, with the virtual top on (<see cref="LoDeClassicBotOptions.VirtualTopEnabled"/>),
+    /// a day's ranked by amount among its virtual winners (<see cref="LoDeClassicVirtualTop"/>), each real one with its own amount.
     /// </summary>
     private static Task WinnersAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
@@ -316,9 +321,15 @@ internal static partial class LoDeClassicRest
         var (from, to) = span;
         var limit = Parameter(http.Request, "limit", RankedPlayers, 1, RankedPlayers);
         var stations = (await rest.Database.BoundedAsync(rest.Classic.ReadStationsAsync, cancellationToken)).ToDictionary(station => station.Code);
-        var winners = await rest.Database.BoundedAsync(
+        IEnumerable<LoDeStationWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadWinnersAsync(LoDeClassicOptions.GameId, from, to, limit, ct),
             cancellationToken);
+        if (rest.Top is { } top && from == to)
+        {
+            winners = winners.Concat(await top.StandingsAsync(from, [.. stations.Values], rest.Time.GetUtcNow(), cancellationToken))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(limit);
+        }
+
         return LoDeAnswer.Ok(new Rows<IReadOnlyList<WinnerRow>>([.. winners.Select((winner, index) => new WinnerRow(
             index + 1, winner.DisplayName, winner.Net, stations.GetValueOrDefault(winner.Station)?.Name ?? winner.Station))]));
     });
@@ -562,6 +573,7 @@ internal static partial class LoDeClassicRest
         BusinessCalendar Calendar,
         TimeProvider Time,
         LoDeClassicOptions Options,
+        LoDeClassicVirtualTop? Top,
         ILogger Logger);
 
     /// <summary>An order as the client wrote it, read but not yet decided.</summary>

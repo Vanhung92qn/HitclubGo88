@@ -2157,6 +2157,8 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 
 ### Lô Đề (gid 302) — công tắc, nguồn kết quả, bảng giải giữ mãi (2026-10-29, `THIET-KE-LO-DE.md` §5.2, §8)
 
+- **Vinh danh ảo 302** (`THIET-KE-LO-DE.md` §19): `LoDe__Classic__Bots__VirtualTopEnabled` (compose: BẬT trừ khi
+  `LODE_CLASSIC_VIRTUAL_TOP_ENABLED=false`) và `Crowd__Uses__302__Racers__Size` (20). Chỉ hiển thị — tắt riêng trước khi có tiền thật.
 - **Công tắc 302 MỞ** từ 2026-10-29 10:26 UTC (chủ dự án duyệt; V130 đưa game vào ĐÓNG). V132 (`20261029163000_LoDeClassic`) thêm lịch 36 đài (`game.lode_station`), bảng giải giữ mãi
   (`game.lode_sheet`), nhật ký đọc nguồn (`game.lode_sheet_fetch`) và danh mục ba miền. Mở/đóng như 303: `game-switch 302 open --by
   <tên> --note "<lý do>"`. Đóng: không mở kỳ mới; kỳ đang bán vẫn bán tới chốt sổ, vẫn được đọc kết quả và quyết toán.
