@@ -206,10 +206,14 @@ internal sealed class TableRooms(
             : new RoomBooking.Refused(TableWords.Busy);
     }
 
-    /// <summary>A booking of a table's own id (a row of the table list): a place at THAT table, or words.</summary>
+    /// <summary>
+    /// A booking of a table's own id (a row of the table list): a place at THAT table, or words. Of any game: a bot of a game
+    /// that holds per round books the very table it is sent to, which a join into the pool would leave to the matching
+    /// (docs/THIET-KE-BOT-GAME-BAI.md §4.7).
+    /// </summary>
     private async ValueTask<RoomBooking> BookTableAsync(RoomBookRequest request, CancellationToken cancellationToken)
     {
-        if (directory.Find(request.RoomId) is not { } table || directory.Game(table.GameId) is not { Rules.BuyIn: not null } game)
+        if (directory.Find(request.RoomId) is not { } table || directory.Game(table.GameId) is not { } game)
         {
             return new RoomBooking.Refused(TableWords.TableGone);
         }

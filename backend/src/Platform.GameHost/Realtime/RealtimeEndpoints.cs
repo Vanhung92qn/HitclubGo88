@@ -64,8 +64,7 @@ internal static partial class RealtimeEndpoints
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<ILoggerFactory>().CreateLogger<LobbyTables>(),
-                provider.GetService<CardBots.ICardBotPresence>()));
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger<LobbyTables>()));
         }
 
         return services

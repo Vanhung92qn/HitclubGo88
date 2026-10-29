@@ -33,6 +33,9 @@ internal static partial class CardBotLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "Card bots: no bot of the reserve has {Least} to sit at table {Table}")]
     public static partial void NoBotWithMoney(ILogger logger, long table, long least);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Card bots: no free bot of the reserve has {Least} to sit at stake {Stake} of game {Game} ({Seats} seats): asked again in a minute")]
+    public static partial void NoBotForPool(ILogger logger, int game, long stake, int seats, long least);
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Card bots: a look at the tables failed ({Fault})")]
     public static partial void TickFailed(ILogger logger, string fault);
 }

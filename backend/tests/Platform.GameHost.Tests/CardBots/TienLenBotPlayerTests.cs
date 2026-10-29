@@ -38,15 +38,24 @@ public sealed class TienLenBotPlayerTests
     }
 
     [Fact]
-    public void An_owner_starts_once_every_other_seat_is_ready()
+    public void An_owner_starts_once_every_other_seat_is_ready_at_once_at_a_full_table_and_after_an_owners_wait_at_one_with_a_place_left()
     {
+        // A table of four, two seated: the owner waits for one more player, 4–9 s from the first "ready" it saw.
         var bot = Bot();
         bot.Read(Wire(TableFrames.Snapshot(Snapshot(TablePhase.Waiting, owner: Me))));
         Assert.Null(bot.Want(Now));
 
         bot.Read(Wire(TableFrames.Ready(Other)));
-        var start = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Null(bot.Want(Now));
+        Assert.Null(bot.Want(Now + CardBotOwnerPatience.Least - TimeSpan.FromMilliseconds(1)));
+        var start = Assert.IsType<CardBotIntent>(bot.Want(Now + CardBotOwnerPatience.Most));
         Assert.Equal(("start", TableWire.Ready), (start.Key, start.Command));
+
+        // A full table: at once.
+        var full = Bot();
+        full.Read(Wire(TableFrames.Snapshot(Snapshot(TablePhase.Waiting, owner: Me) with { Seats = 2 })));
+        full.Read(Wire(TableFrames.Ready(Other)));
+        Assert.Equal("start", Assert.IsType<CardBotIntent>(full.Want(Now)).Key);
     }
 
     [Fact]

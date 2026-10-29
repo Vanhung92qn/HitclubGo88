@@ -19,11 +19,14 @@ internal sealed partial class TableActor
     /// <summary>The seats whose pages show them ready: what a countdown follows. The deal asks who is there.</summary>
     private int ReadyCount() => Seated().Count(seat => seat.Ready && Dealable(seat));
 
+    /// <summary>A PERSON is among them: a countdown of machines alone would deal nobody (<see cref="IMachineWatch"/>).</summary>
+    private bool PersonReady() => Seated().Any(seat => seat.Ready && Dealable(seat) && !seat.Machine);
+
     /// <summary>
-    /// At a waiting table of a game that counts down, once <see cref="TableRules.MinimumPlayers"/> seats are ready and no
-    /// countdown runs: one starts, and every page is told. Not while the frame itself would refuse the deal whoever
-    /// waited for it — the game's switch closed as the host last read it, no round id left —, nor at a table that is
-    /// closing or retiring: the turn that changes any of that ends here again.
+    /// At a waiting table of a game that counts down, once <see cref="TableRules.MinimumPlayers"/> seats are ready — a
+    /// person among them — and no countdown runs: one starts, and every page is told. Not while the frame itself would
+    /// refuse the deal whoever waited for it — the game's switch closed as the host last read it, no round id left —, nor
+    /// at a table that is closing or retiring: the turn that changes any of that ends here again.
     /// </summary>
     private void StartCountdown()
     {
@@ -33,6 +36,7 @@ internal sealed partial class TableActor
             || _retiring
             || _countdown is not null
             || ReadyCount() < _game.Rules.MinimumPlayers
+            || !PersonReady()
             || !_gameIsOpen(_game.GameId)
             || _roundIds.Left == 0)
         {

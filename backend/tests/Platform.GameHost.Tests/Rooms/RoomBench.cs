@@ -465,14 +465,6 @@ internal sealed class ScriptedDoor : ITableDoor
     }
 }
 
-/// <summary>The players the table list shows besides those seated (<see cref="ICardBotPresence"/>), as a test sets them: by pool, none unless set.</summary>
-internal sealed class ScriptedPresence : ICardBotPresence
-{
-    public ConcurrentDictionary<(int GameId, long Stake, int Seats), int> Shows { get; } = new();
-
-    public int Shown(ITableGame game, long stake, int seats, DateTimeOffset now) => Shows.GetValueOrDefault((game.GameId, stake, seats));
-}
-
 /// <summary>
 /// The identity service of these tests: the signature <c>sg_&lt;player&gt;</c> is player's login <c>9000 + player</c>, and
 /// <c>sg_&lt;player&gt;_&lt;login&gt;</c> another login of that player. A login a test ended is refused, with its reason.

@@ -16,8 +16,9 @@ namespace Platform.GameHost.Games.Phom;
 /// card it drew (852); every eat (853), lay (854) and send (856); the round's end (855); a refusal (1). From them it keeps
 /// what its seat knows (<see cref="SeatMemory"/>) — from the deal on, the whole table as every seat sees it too
 /// (<see cref="TableSight"/>) — and on its turn asks its brain for a move — one move at a time, the next once the table has
-/// told the last. Between two rounds it says "ready" — or, owning the table, starts once every other seat is ready (the
-/// table's start policy, <c>StartPolicy.OwnerStarts</c>).
+/// told the last. Between two rounds it says "ready" — or, owning the table, starts once every other seat is ready (at once at
+/// a full table, else after an owner's wait: <see cref="CardBotOwnerPatience"/>; the table's start policy,
+/// <c>StartPolicy.OwnerStarts</c>).
 /// </summary>
 internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random) : ICardBotPlayer
 {
@@ -28,7 +29,10 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     private readonly HashSet<string> _others = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
 
+    private readonly CardBotOwnerPatience _patience = new(random.NextBelow);
+
     private string? _owner;
+    private int _places;
     private bool _readyEchoed;
     private DateTimeOffset? _wordSentAt;
     private bool _playing;
@@ -152,7 +156,8 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
 
         if (_owner == _me)
         {
-            return _others.Count > 0 && _others.IsSubsetOf(_ready) ? Word("start") : null;
+            var allReady = _others.Count > 0 && _others.IsSubsetOf(_ready);
+            return _patience.Starts(now, _others.Overlaps(_ready), allReady, full: _places <= 0 || _others.Count + 1 >= _places) ? Word("start") : null;
         }
 
         return _readyEchoed ? null : Word("ready");
@@ -185,6 +190,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         _ready.Clear();
         _readyEchoed = false;
         _table = null;
+        _places = TryInteger(payload["Mu"], out var places) ? (int)places : _places;
         _playing = TryInteger(payload["gS"], out var phase) && phase == (long)TablePhase.Playing;
         var resume = _playing && TryInteger(payload["re"], out var again) && again == 1;
         JsonObject? mine = null;

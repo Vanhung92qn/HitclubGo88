@@ -1819,6 +1819,12 @@ sách này**: trong ván, máy đánh hộ người không có mặt, không ai 
 | Bàn không còn ai (và không chỗ giữ trước nào) | đóng ngay | — |
 | **Một** ghế ngồi một mình 15 phút, không chỗ giữ trước nào | đóng bàn, câu r. (Ghế một mình mà **im** hay **vắng** thì bị gỡ sau 30 s theo hai dòng đầu, và bàn đóng vì hết người) | `AloneKept` 15 phút |
 
+**Ghế máy** (2026-10-29, `docs/THIET-KE-BOT-GAME-BAI.md` §4.7): ghế ngồi bằng watch của bot (`IMachineWatch`) là ghế máy
+(`Seat.Machine`, cả lần ngồi). Bàn **không có người** (chỉ ghế máy) thì không ai chờ ai: ba dòng "chưa sẵn sàng 60 s", "chủ bàn
+không bắt đầu 15 s", "một ghế 15 phút" **không đếm**; ghế vắng / im vẫn bị gỡ như trên. Đếm ngược chỉ bắt đầu khi có **người**
+sẵn sàng, và dừng khi không còn người sẵn sàng. Lần chia không chia nếu các ghế được chia toàn ghế máy (câu "chưa ai sẵn sàng" cho
+người bấm). Bàn có người: mọi dòng như trên, cho cả ghế máy. Test: `TableMachineSeatTests`.
+
 Trong ván và ở cuối ván (đã cài từ P6.4a, không đổi):
 
 | Tình huống | Server làm |

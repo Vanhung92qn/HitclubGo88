@@ -182,7 +182,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               <th>Ngồi bao nhiêu ván</th>
               <th>Nghĩ (giây)</th>
               <th>Sức chơi</th>
-              <th>Hiện ở danh sách bàn</th>
+              <th>Bot ngồi chờ (cao điểm)</th>
               <th style={{ textAlign: 'right' }}>Lưu</th>
             </tr>
           </thead>
@@ -247,7 +247,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                   </td>
                   <td>
                     <input className="input" style={{ maxWidth: '5rem' }} type="number" min={0} max={500} value={s.listPeak} disabled={busy}
-                      title="Số người hiện thêm trên ô chọn bàn lúc đông nhất (tối, mức cược đông nhất); 0 = tắt"
+                      title="Số bot ngồi sẵn ở mức cược đông nhất lúc đông nhất (21–22 giờ); kho bot không đủ thì tự thu nhỏ; 0 = tắt"
                       onChange={(e) => edit(s.gameId, { listPeak: Math.round(Number(e.target.value)) })} />
                   </td>
                   <td style={{ textAlign: 'right' }}>
@@ -260,11 +260,14 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
         </table>
       </div>
       <p className="page-sub" style={{ marginTop: '.75rem' }}>
-        Bot chỉ vào bàn có người không phải bot đang chờ; "Bot mỗi bàn" là số tối đa (8 = lấp đầy). Bot nghĩ trong khoảng đã đặt,
-        không bao giờ quá thanh lượt của game. "Cao thủ": cả năm game đều có não riêng — Tiến Lên, Sâm Lốc, Phỏm thử từng nước
-        trên nhiều cách chia lá chưa thấy, Mậu Binh thử từng cách xếp, Liêng đọc lần tố của từng người.
-        "Hiện ở danh sách bàn": số người ô chọn bàn hiện thêm lúc đông nhất — chỉ là con số, không bàn nào mở, không bot nào chơi
-        khi chưa có người; ít hơn ở mức cược cao và lúc vắng (rạng sáng); chỉ hiện ở game đang bật bot.
+        "Bot ngồi chờ": bot ngồi thật ở bàn của từng mức cược, mỗi bàn từ 1 tới số ghế − 1 bot (luôn chừa chỗ cho người), và
+        danh sách bàn hiện đúng số người đang ngồi — không còn số ảo. Con số là lúc đông nhất ở mức cược đông nhất; ít hơn ở mức
+        cao và lúc vắng (rạng sáng); kho bot không đủ thì cả đường cong thu nhỏ theo kho. Bàn chưa có người thật thì không bao
+        giờ chia ván; người vào thì bot chơi cùng. Mỗi bot chờ ngồi 20–90 phút rồi nhường chỗ cho bot khác.
+        "Bot mỗi bàn": số bot tối đa lấp thêm vào bàn có người (8 = lấp đầy). Bot chủ bàn đợi 4–9 giây cho đủ người rồi mới bắt
+        đầu (bàn đủ người thì bắt đầu ngay). Bot nghĩ trong khoảng đã đặt, không bao giờ quá thanh lượt của game. "Cao thủ": cả
+        năm game đều có não riêng — Tiến Lên, Sâm Lốc, Phỏm thử từng nước trên nhiều cách chia lá chưa thấy, Mậu Binh thử từng
+        cách xếp, Liêng đọc lần tố của từng người.
       </p>
 
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Trần lỗ ngày và gỡ lỗ</h2>
@@ -361,8 +364,8 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
 
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Bot đang ngồi{page ? ` (${page.sittings.length})` : ''}</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
-        "Ván" và "Lãi/lỗ": các ván đã quyết toán ở bàn đó từ lúc bot ngồi xuống. "Ví": số dư ví chính lúc này (Liêng: chưa tính chip
-        đang trên bàn).
+        "Đang": chờ người — bàn chỉ có bot, không chia ván; chơi — có người thật ở bàn. "Ván" và "Lãi/lỗ": các ván đã quyết toán ở
+        bàn đó từ lúc bot ngồi xuống. "Ví": số dư ví chính lúc này (Liêng: chưa tính chip đang trên bàn).
       </p>
       <div className="table-wrap reveal d1">
         <table className="tbl">
@@ -373,6 +376,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               <th>Mức cược</th>
               <th>Ghế</th>
               <th>Bot</th>
+              <th>Đang</th>
               <th>Ngồi từ</th>
               <th>Ván</th>
               <th>Lãi/lỗ (xu)</th>
@@ -381,7 +385,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
           </thead>
           <tbody>
             {page && page.sittings.length === 0 ? (
-              <tr><td colSpan={9} className="muted-sm">Không bot nào đang ngồi.</td></tr>
+              <tr><td colSpan={10} className="muted-sm">Không bot nào đang ngồi.</td></tr>
             ) : null}
             {(page?.sittings ?? []).map((b) => (
               <tr key={b.playerId}>
@@ -390,6 +394,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                 <td>{money(b.stake)}</td>
                 <td>{b.seat}</td>
                 <td>{b.username}</td>
+                <td><span className={`pill ${b.waiting ? 'wait' : 'ok'}`}>{b.waiting ? 'Chờ người' : 'Chơi'}</span></td>
                 <td>{clock(b.seatedAt)}</td>
                 <td>{money(b.rounds)}</td>
                 <td><span className={`pill ${b.net >= 0 ? 'ok' : 'fail'}`}>{money(b.net)}</span></td>

@@ -53,7 +53,7 @@ public static class AdminCardBotEndpoints
             [.. bands.Select(band => new BandDto(band.Least, band.Most, band.Bots, band.Coins))],
             [.. sittings.Select(sitting => new SittingDto(
                 sitting.GameId, sitting.TableId, sitting.Stake, sitting.Seats, sitting.Seat, sitting.PlayerId, sitting.Username, sitting.SeatedAt, sitting.Rounds,
-                sitting.Net, sitting.Balance))],
+                sitting.Net, sitting.Balance, sitting.Waiting))],
             new DayDto(since, [.. day.Select(game => new DayGameDto(game.GameId, game.Rounds, game.Bots, game.Net, game.Rake))])));
     }
 
@@ -171,9 +171,9 @@ public static class AdminCardBotEndpoints
     /// <summary>The bots holding at least <c>Least</c> and under <c>Most</c> (null: no top) in their main wallets.</summary>
     public sealed record BandDto(long Least, long? Most, long Bots, long Coins);
 
-    /// <summary>A bot seated now; <c>Rounds</c> and <c>Net</c>: the rounds settled at its table since it sat down.</summary>
+    /// <summary>A bot seated now; <c>Rounds</c> and <c>Net</c>: the rounds settled at its table since it sat down; <c>Waiting</c>: nobody but bots sits there.</summary>
     public sealed record SittingDto(
-        short GameId, long TableId, long Stake, short Seats, short Seat, long PlayerId, string Username, DateTimeOffset SeatedAt, long Rounds, long Net, long Balance);
+        short GameId, long TableId, long Stake, short Seats, short Seat, long PlayerId, string Username, DateTimeOffset SeatedAt, long Rounds, long Net, long Balance, bool Waiting);
 
     /// <summary>A game's bots since the business day began: rounds settled with a bot dealt in, bots, their net and the rake they paid.</summary>
     public sealed record DayGameDto(short GameId, long Rounds, long Bots, long Net, long Rake);

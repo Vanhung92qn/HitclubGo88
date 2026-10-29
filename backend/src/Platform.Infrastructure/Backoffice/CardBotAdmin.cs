@@ -12,10 +12,11 @@ public sealed record CardBotReserveSummary(long Bots, long Coins);
 
 /// <summary>
 /// A bot seated now (an open sitting, <c>game.card_seat</c>): its game, table and seat, since when, its main balance, and
-/// the rounds settled at that table since it sat down with its net of them.
+/// the rounds settled at that table since it sat down with its net of them; <paramref name="Waiting"/> when nobody but bots
+/// sits at its table — a bot that waits for a person (docs/THIET-KE-BOT-GAME-BAI.md §4.7).
 /// </summary>
 public sealed record CardBotSitting(
-    short GameId, long TableId, long Stake, short Seats, short Seat, long PlayerId, string Username, DateTimeOffset SeatedAt, long Rounds, long Net, long Balance);
+    short GameId, long TableId, long Stake, short Seats, short Seat, long PlayerId, string Username, DateTimeOffset SeatedAt, long Rounds, long Net, long Balance, bool Waiting);
 
 /// <summary>One card game's bots since an instant: the rounds settled with a bot dealt in, how many bots, their net and the rake they paid.</summary>
 public sealed record CardBotDay(short GameId, long Rounds, long Bots, long Net, long Rake);
@@ -75,12 +76,16 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
         return new CardBotReserveSummary(reader.GetInt64(0), reader.GetInt64(1));
     }
 
-    /// <summary>Every bot seated now, by game, table and seat; what it played at its table since it sat down.</summary>
+    /// <summary>Every bot seated now, by game, table and seat; what it played at its table since it sat down; whether it waits for a person there.</summary>
     public async Task<IReadOnlyList<CardBotSitting>> SittingsAsync(CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             """
-            SELECT t.game_id, s.table_id, t.stake, t.seats, s.seat, p.id, p.username, s.seated_at, played.rounds, played.net, coalesce(a.balance, 0)::bigint
+            SELECT t.game_id, s.table_id, t.stake, t.seats, s.seat, p.id, p.username, s.seated_at, played.rounds, played.net, coalesce(a.balance, 0)::bigint,
+                   NOT EXISTS (SELECT 1
+                                 FROM game.card_seat AS o
+                                 JOIN identity.player AS op ON op.id = o.player_id
+                                WHERE o.table_id = s.table_id AND o.left_at IS NULL AND op.kind <> 2) AS waiting
               FROM game.card_seat AS s
               JOIN identity.player AS p ON p.id = s.player_id
               JOIN game.card_table AS t ON t.id = s.table_id
@@ -98,7 +103,7 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
         {
             rows.Add(new CardBotSitting(
                 reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt16(3), reader.GetInt16(4), reader.GetInt64(5), reader.GetString(6),
-                reader.GetFieldValue<DateTimeOffset>(7), reader.GetInt64(8), reader.GetInt64(9), reader.GetInt64(10)));
+                reader.GetFieldValue<DateTimeOffset>(7), reader.GetInt64(8), reader.GetInt64(9), reader.GetInt64(10), reader.GetBoolean(11)));
         }
 
         return rows;

@@ -14,6 +14,9 @@ internal sealed partial class TableActor
 
     private bool IsBound(Seat seat) => _audience.Of(seat.Place) is not null;
 
+    /// <summary>A person sits here — there or not: a seat that was not taken by a machine (<see cref="IMachineWatch"/>).</summary>
+    private bool PersonSeated() => Seated().Any(seat => !seat.Machine);
+
     /// <summary>
     /// A join asks for a place: the lowest one neither taken nor reserved, kept for it until its deadline — a join's own
     /// time, or a booking's (cmd 315). Answered at once — a table never waits for the row the join goes on to write.
@@ -66,6 +69,7 @@ internal sealed partial class TableActor
         _reservations.Remove(confirm.ReservationId);
         var seat = new Seat(held.Place, held.PlayerId, confirm.SeatRowId)
         {
+            Machine = confirm.Watch is IMachineWatch machine && machine.PlayerId == held.PlayerId,
             DisplayName = confirm.Session.DisplayName,
             LoginId = confirm.Session.LoginId,
             Shown = confirm.Balances,

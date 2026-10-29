@@ -297,7 +297,9 @@ internal interface ITableRooms
     /// A BOOK_ROOM: a place is reserved for the player — at the table named, or at a table of the pool named, found or
     /// opened as a join into a pool finds one — and KEPT for the booking's time, so that the page's JoinRoom of that
     /// table's own id takes it (<see cref="JoinAsync"/>); or refused with words. A player has one booking at most: a new
-    /// one gives the earlier place back. Only for a game whose rules buy in (<see cref="TableRules.BuyIn"/>).
+    /// one gives the earlier place back. A pool only for a game whose rules buy in (<see cref="TableRules.BuyIn"/>); a
+    /// table's own id at any game — the page of a game that holds per round never books, its bots book the very table
+    /// they are sent to (docs/THIET-KE-BOT-GAME-BAI.md §4.7).
     /// </summary>
     /// <remarks>
     /// Work loop; the socket waits, 5 s at most for each table it asks. Nothing here decides money: the join reads the

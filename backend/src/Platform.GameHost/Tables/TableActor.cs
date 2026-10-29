@@ -422,7 +422,7 @@ internal sealed partial class TableActor : IClockTarget
             }
 
             // Before anything is told afresh: what this turn tells the pages must not show a countdown that is over.
-            if (_countdown is not null && (_stage != Stage.Waiting || ReadyCount() < _game.Rules.MinimumPlayers))
+            if (_countdown is not null && (_stage != Stage.Waiting || ReadyCount() < _game.Rules.MinimumPlayers || !PersonReady()))
             {
                 EndCountdown();
             }
@@ -561,6 +561,9 @@ internal sealed partial class TableActor : IClockTarget
 
         /// <summary>The seat row of THIS sitting: what the registry writer is handed when the seat is given up.</summary>
         public long RowId { get; } = rowId;
+
+        /// <summary>A machine sits here, not a person: the seat was taken with a machine's watch (<see cref="IMachineWatch"/>). For the whole sitting.</summary>
+        public bool Machine { get; init; }
 
         public string DisplayName { get; set; } = "";
 
