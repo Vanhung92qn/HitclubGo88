@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.Json.Nodes;
 using Games.Baccarat;
 using Microsoft.AspNetCore.Hosting;
@@ -9,7 +10,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
+using Platform.Core.Ledger;
 using Platform.GameHost.Games.Baccarat;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Identity;
@@ -22,7 +25,7 @@ namespace Platform.GameHost.Tests;
 /// Baccarat Kim Tài end to end — the real game host pipeline beside Sicbo on the one cc30 socket path, a real database, the
 /// socket spoken as the client speaks it (docs/HOP-DONG-BACCARAT.md §3–5): rounds on a short schedule, a join, bets, the
 /// table's frames, the coup checked against the MD5 shown before the bets, the ledger after; the admin's set result laid at
-/// the close; the REST calls.
+/// the close; the REST calls; the virtual table shown and written nowhere, its guests' chat.
 /// </summary>
 public sealed class BaccaratGatewayTests(PostgresFixture fixture)
 {
@@ -171,6 +174,178 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         Assert.Equal(1, data["totalPage"]!.GetValue<int>());
     }
 
+    /// <summary>
+    /// The virtual table (docs/THIET-KE-BACCARAT.md §4.12, as Sicbo's) shown to a real socket and written nowhere: crowd names
+    /// (kind 3) in the seats, the richest first, nobody standing richer in the players list; the crowd's chips under "a" on
+    /// every gate, the table's money — the player's and the virtual table's — in tbd; the end of the round on its own coup with
+    /// the virtual table's wins in pfe. Then the database holds the player's rows alone: its bets, its round, the round's gates
+    /// and escrow its stake alone — and no ledger entry on any name's account but its sign-up grant.
+    /// </summary>
+    [Fact]
+    public async Task The_virtual_table_is_shown_to_the_player_and_the_database_holds_only_the_players_own()
+    {
+        const int Names = 40;
+        await using var host = await HostAsync(virtualTable: true, crowdNames: Names);
+        // Before the host starts: the names are read when it does. A crowd name holds no wallet on production; here they are
+        // signed-up players made kind 3, so that an entry on a name's account would show.
+        var names = new List<long>();
+        for (var i = 1; i <= Names; i++)
+        {
+            names.Add((await host.SignUpAsync($"bacccrowd{i:00}", $"bacccrowdshow{i:00}")).PlayerId);
+        }
+
+        await using (var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', names)})"))
+        {
+            await kind.ExecuteNonQueryAsync(Ct);
+        }
+
+        var player = await host.SignUpAsync("bacc004", "baccshow4");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(BaccaratRoom.TableNamespace);
+        var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+
+        // A round from its start: seven seats, names or the player, the richest first; a count above the people at the table.
+        var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
+        var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
+        Assert.Equal(BaccaratRoom.SeatCount, seats.Count);
+        var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
+        Assert.All(seats.Where(seat => seat[0] != id), seat => Assert.Contains(long.Parse(seat[0], CultureInfo.InvariantCulture), names));
+        Assert.True(start.Data["cp"]!.GetValue<int>() > BaccaratRoom.SeatCount, "the count holds the guests and the audience");
+
+        // The players list: names and the player only, nobody standing richer than a seat.
+        using var http = host.CreateClient();
+        using var ask = new HttpRequestMessage(HttpMethod.Post, BaccaratRest.TablePlayersPath)
+        {
+            Content = new StringContent("""{"from":0,"pageSize":100}""", Encoding.UTF8, "application/json"),
+        };
+        ask.Headers.TryAddWithoutValidation("Authorization", token);
+        using var listAnswer = await http.SendAsync(ask, Ct);
+        Assert.Equal(HttpStatusCode.OK, listAnswer.StatusCode);
+        var listed = JsonNode.Parse(await listAnswer.Content.ReadAsStringAsync(Ct))!["data"]!["players"]!.GetValue<string>().Split(',')
+            .Select(row => row.Split(':'))
+            .ToDictionary(row => long.Parse(row[0], CultureInfo.InvariantCulture), row => decimal.Parse(row[3], CultureInfo.InvariantCulture));
+        Assert.True(listed.Count > BaccaratRoom.SeatCount, "standing guests beside the seats");
+        Assert.All(listed.Keys, listedId => Assert.True(listedId == player.PlayerId || names.Contains(listedId), $"{listedId} is no name"));
+        var seated = seats.Select(seat => long.Parse(seat[0], CultureInfo.InvariantCulture)).ToHashSet();
+        var poorestSeat = seated.Min(seat => listed[seat]);
+        Assert.All(listed.Where(entry => !seated.Contains(entry.Key)), entry => Assert.True(entry.Value <= poorestSeat, $"standing {entry.Key} with {entry.Value}, a seat with {poorestSeat}"));
+
+        // The player bets; every tbr until the lock: the crowd's chips under "a", the seats' money within its bounds.
+        var gn = start.Data["gn"]!.GetValue<string>();
+        await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1 && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        var stakes = new JsonArray { new JsonObject { ["type"] = "1", ["betAmount"] = 10_000 }, new JsonObject { ["type"] = "3", ["betAmount"] = 5_000 } };
+        await client.RequestAsync("client-betting-request", Bet(token, gn, 1, stakes, "v-1"));
+        var crowdGates = new HashSet<int>();
+        JsonObject locked;
+        while (true)
+        {
+            var frame = await client.NextAsync(m => m.Event == "tbr" || (m.Event == "tsu" && Phase(m.Data) == 2), Ct);
+            if (frame.Event == "tsu")
+            {
+                locked = frame.Data;
+                break;
+            }
+
+            foreach (var entry in frame.Data["lbd"]!.AsArray().Select(item => item!.AsObject()).Where(item => item.ContainsKey("a")))
+            {
+                foreach (var gate in entry["a"]!.GetValue<string>().Split(','))
+                {
+                    crowdGates.Add(int.Parse(gate.Split(':')[0], CultureInfo.InvariantCulture));
+                }
+            }
+
+            Assert.All(frame.Data["psm"]!.GetValue<string>().Split(','), seat =>
+                Assert.InRange(decimal.Parse(seat.Split(':')[1], CultureInfo.InvariantCulture) * 100, BaccaratVirtualTable.LeastMoney, BotSeats.MaxSeatMoney));
+        }
+
+        Assert.NotEmpty(crowdGates);
+        // The lock's tbd: every frame of the virtual table counted — money on every gate, the player's in it.
+        var money = locked["tbd"]!.GetValue<string>().Split(',').ToDictionary(
+            gate => int.Parse(gate.Split(':')[0], CultureInfo.InvariantCulture), gate => decimal.Parse(gate.Split(':')[1], CultureInfo.InvariantCulture) * 100);
+        Assert.Equal([1, 2, 3, 4, 5], money.Keys.Order());
+        Assert.True(money[1] > 10_000 && money[3] > 5_000, "the table holds the player's money and the virtual table's");
+
+        // The end: the coup's winning gates paid to the crowd too — "a" in pwr, whatever the coup (one side or the tie always
+        // wins, and the crowd is on every gate).
+        var pfe = await client.NextAsync(m => m.Event == "pfe", Ct);
+        Assert.Contains(pfe.Data["pwr"]!.GetValue<string>().Split(','), entry => entry.StartsWith("a:", StringComparison.Ordinal));
+        Assert.Contains(pfe.Data["prd"]!.GetValue<string>().Split(','), entry => entry.StartsWith("a:", StringComparison.Ordinal));
+
+        // The player's rows alone: its bets and its round; the round's gates its stake alone, no other round's; the escrow took
+        // its stake and paid it out, no more; and no entry on a name's account but its sign-up grant.
+        Assert.Equal(2L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.baccarat_bet WHERE player_id = {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.baccarat_bet WHERE player_id <> {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.baccarat_round_player WHERE player_id <> {player.PlayerId}"));
+        var round = await host.Db.ScalarAsync<long>($"SELECT round_id FROM game.baccarat_bet WHERE player_id = {player.PlayerId} LIMIT 1");
+        Assert.Equal(15_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(stake), 0)::bigint FROM game.baccarat_round_gate WHERE round_id = {round}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.baccarat_round_gate WHERE round_id <> {round}"));
+        var escrows = $"FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id WHERE a.kind = {(short)AccountKind.BaccaratRoundEscrow}";
+        Assert.Equal(15_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0)::bigint {escrows}"));
+        Assert.Equal(-15_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(e.amount) FILTER (WHERE e.amount < 0), 0)::bigint {escrows}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(
+            $"""
+            SELECT count(*)
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+              JOIN ledger."transaction" AS t ON t.id = e.transaction_id
+             WHERE a.kind IN ({string.Join(',', new[] { AccountKind.PlayerMain, AccountKind.PlayerSafe, AccountKind.PlayerTableStack }.Select(kind => (short)kind))})
+               AND a.owner_id IN ({string.Join(',', names)})
+               AND (t.kind <> {(short)TransactionKind.CoinIssue} OR t.reference_kind = {LedgerReferenceKind.BaccaratRound})
+            """));
+    }
+
+    /// <summary>
+    /// A guest of the virtual table talks to the player at this host's table (§4.12, as Sicbo's): with the virtual table and
+    /// its chat on, a crowd name at the table says something to the player who joined, as a line of the table under its own
+    /// id written once, its name and its avatar: a line a player could have sent (BaccaratSession.ChatLine) that fits the
+    /// client's box, kept in the table's history.
+    /// </summary>
+    [Fact]
+    public async Task A_guest_of_the_virtual_table_talks_to_the_player_at_the_table_under_its_own_id()
+    {
+        const int Names = 10;
+        await using var host = await HostAsync(virtualTable: true, botChat: true, crowdNames: Names);
+        var names = new Dictionary<long, string>();
+        for (var i = 1; i <= Names; i++)
+        {
+            var name = $"bacctalk{i:00}";
+            names[(await host.SignUpAsync(name, name + "show")).PlayerId] = name + "show";
+        }
+
+        await using (var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', names.Keys)})"))
+        {
+            await kind.ExecuteNonQueryAsync(Ct);
+        }
+
+        var player = await host.SignUpAsync("bacc005", "baccshow5");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(BaccaratRoom.TableNamespace);
+
+        // The player says nothing: a line is a guest's.
+        var line = await client.NextAsync(m => m.Event == "chat-message", Ct);
+        var content = line.Data["content"]!.GetValue<string>();
+        var writer = long.Parse(content[..content.IndexOf(":::", StringComparison.Ordinal)], CultureInfo.InvariantCulture);
+        Assert.True(names.ContainsKey(writer), $"{writer} is no guest");
+        Assert.Equal((names[writer], BaccaratRoom.AvatarOf(writer), BaccaratRoom.TableId), (line.Data["senderName"]!.GetValue<string>(), line.Data["av"]!.GetValue<string>(), line.Data["groupId"]!.GetValue<string>()));
+        var id = writer.ToString(CultureInfo.InvariantCulture);
+        var text = content[(id.Length + 3)..];
+        Assert.DoesNotContain(":::", text, StringComparison.Ordinal);
+        Assert.Equal(text, BaccaratSession.ChatLine(content, id));
+        Assert.InRange(text.Length, 1, BaccaratChatComposer.MaxLength);
+
+        await client.RequestAsync("get-chat-history", new JsonObject
+        {
+            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3971", ["groupId"] = BaccaratRoom.TableId, ["numberRecord"] = 40,
+        });
+        var history = await client.NextAsync(m => m.Event == "chat-history", Ct);
+        Assert.Contains(content, history.Data["listMessageChat"]!.AsArray().Select(row => row!["content"]!.GetValue<string>()));
+    }
+
     private static int Phase(JsonObject data) => int.Parse(data["cs"]!.GetValue<string>().Split(':')[0], CultureInfo.InvariantCulture);
 
     /// <summary>The coup of a <c>cr</c>: "p1;p2[;p3]:two:final,b1;b2[;b3]:two:final" (GameWriter3971.ts:615-651).</summary>
@@ -214,22 +389,34 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         throw new InvalidOperationException("The table never opened.");
     }
 
-    private async Task<BaccaratHost> HostAsync(bool signUpClosed = false)
+    /// <param name="virtualTable">The virtual table on (Baccarat:Bots:Enabled): off by default.</param>
+    /// <param name="botChat">Its chat on too.</param>
+    /// <param name="crowdNames">
+    /// When above 0, the crowd's names split for that many (Crowd:Uses naming the game's seats and guests, each name in its
+    /// place for its whole stint).
+    /// </param>
+    private async Task<BaccaratHost> HostAsync(bool signUpClosed = false, bool virtualTable = false, bool botChat = false, int crowdNames = 0)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(420, open: true, "the tests", "open for the tests", Ct));
-        return new BaccaratHost(db, signUpClosed);
+        return new BaccaratHost(db, signUpClosed, virtualTable, botChat, crowdNames);
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, Baccarat on the short schedule.</summary>
     private sealed class BaccaratHost : WebApplicationFactory<Program>
     {
         private readonly bool _signUpClosed;
+        private readonly bool _virtualTable;
+        private readonly bool _botChat;
+        private readonly int _crowdNames;
 
-        public BaccaratHost(TestDatabase db, bool signUpClosed)
+        public BaccaratHost(TestDatabase db, bool signUpClosed, bool virtualTable, bool botChat, int crowdNames)
         {
             Db = db;
             _signUpClosed = signUpClosed;
+            _virtualTable = virtualTable;
+            _botChat = botChat;
+            _crowdNames = crowdNames;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -268,6 +455,26 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
             if (_signUpClosed)
             {
                 builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
+            }
+
+            if (_virtualTable)
+            {
+                builder.UseSetting(BaccaratBotOptions.EnabledKey, "true");
+                builder.UseSetting(BaccaratBotOptions.ChatEnabledKey, _botChat ? "true" : "false");
+            }
+
+            if (_crowdNames > 0)
+            {
+                // Two fifths of the names in the game's seats, two fifths among its guests at the audience's peak, each for its
+                // whole stint: of 40, ~16 candidates at any hour.
+                var place = $"{CrowdUses.UsesKey}:{BaccaratOptions.KimTai.GameId}";
+                var size = (_crowdNames * 2 / 5).ToString(CultureInfo.InvariantCulture);
+                var stay = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture);
+                builder.UseSetting(CrowdUses.ReserveKey, _crowdNames.ToString(CultureInfo.InvariantCulture));
+                builder.UseSetting($"{place}:Seats:Size", size);
+                builder.UseSetting($"{place}:Seats:StayMinutes", stay);
+                builder.UseSetting($"{place}:Guests:Size", size);
+                builder.UseSetting($"{place}:Guests:StayMinutes", stay);
             }
 
             builder.ConfigureServices(services =>

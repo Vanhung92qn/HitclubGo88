@@ -28,6 +28,9 @@ internal static class BotAudience
         9 => 100,
         // Rồng Hổ (507) as Bầu Cua Lộc Thú: owner Q3 2026-10-28 ("đủ như Lộc Thú").
         507 => 100,
+        // Baccarat Kim Tài (420) as Sicbo, the same cc30 table of seven seats and a count: owner Q7 2026-10-28 (its live count
+        // was never measured).
+        420 => 1_000,
         _ => 0,
     };
 

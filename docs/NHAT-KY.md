@@ -5,6 +5,47 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Baccarat Kim Tài (420): bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo)
+
+- **Việc**: chủ dự án "làm phần còn lại như bàn ảo, chat … để hoàn thiện nốt" (Q7 đã chốt "ngay sau khi đường tiền lên
+  production"). Đúng khuôn Sicbo §4.11–4.12: chỉ hiển thị, không cược, không dòng DB, không bút toán (`THIET-KE-BACCARAT.md` §4.12).
+- **Tệp chính** (`Platform.GameHost/Games/Baccarat/`):
+  - `BaccaratVirtualTable`, `BaccaratVirtualPlan`, `BaccaratVirtualShape`, `BaccaratChips`, `BaccaratCrowd`, `BaccaratBotOptions`.
+  - `BaccaratBotChatter`, `BaccaratChatComposer`, `BaccaratVirtualTop`.
+  - Phòng có khách (`BaccaratRoom`: 7 người giàu nhất ngồi, người hay khách như nhau); người kể gộp phần ảo vào `lbd`/`tbd`/`psm`/`pfe`.
+  - `BaccaratHistoryStore.ReadCrowdNamesAsync`; `BotAudience` 420 → 1.000.
+  - compose: `Baccarat__Bots__Enabled: "true"` + `Crowd__Uses__420__*` (Seats 13/5,5', Guests 90/5', Racers 20), chat và top ảo
+    mặc định bật (`BACCARAT_BOTS_CHAT_ENABLED`, `BACCARAT_VIRTUAL_TOP_ENABLED`).
+- **Nghiệp vụ**: tiền thật không đổi gì.
+  - Thắng ảo tính bằng chính `RoundRules.Settle` trên bộ bài thật của ván.
+  - Đám đông là người cược `CrowdBettor` (id 0, không ghế, không phải người nhận) ⇒ khung `prd`/`pwr`/`tbr` KHÔNG phải sửa: "a" tự
+    gộp, Hoà trả tiền Con/Cái của đám đông vào phần "hoàn".
+  - Auto thua / set kết quả vẫn chỉ nhìn cược thật.
+- **Khác Sicbo**:
+  - Không còn đường dự phòng roster bot kind 2.
+  - Phỉnh Kim Tài có 2M và tối đa **5** phỉnh một lượt (`Config3971.ts:63-68`; Sicbo 6) — bản sao riêng `BaccaratChips`.
+  - Khách ghế không bao giờ cược cả Con lẫn Cái.
+  - Hình dạng cược là **đề xuất** (không có số đo live Kim Tài): số live Sicbo của họ cửa cùng tính chất (Con/Cái ↔ Tài/Xỉu,
+    Hoà/Đôi ↔ Đôi N), tiền đám đông lúc khoá ở đỉnh Con 52 tr · Cái 58 tr · Hoà 4,5 tr · Đôi 1,8 tr. Chờ chủ dự án xem rồi chỉnh.
+- **Biểu cảm**: bàn 3971 có bộ `smiley_1..30` riêng (uuid khác sảnh) — so mã băm thì 22/30 trùng byte, 8 ảnh còn lại xem tận mắt:
+  cùng hình, chỉ nén lại ⇒ dùng nguyên bảng tâm trạng của Sicbo.
+- **Kiểm** (không đột biến: không phải mã tiền / lá úp — feedback chi phí test):
+  - build 0/0.
+  - Bài thuần 52 (bàn ảo 7, chat 4, compose, khán giả, khung dây, top ảo Sicbo).
+  - Kiến trúc 47.
+  - `BaccaratGatewayTests` 5/5 trên PostgreSQL thật: bàn ảo bật ⇒ tên đám đông ngồi ghế, danh sách người chơi không ai đứng giàu
+    hơn ghế, "a" trong `lbd`/`pwr`/`prd`, `tbd` lúc khoá đủ 5 cửa; DB chỉ có dòng của người chơi (2 cược, vị thế, tổng cửa 15.000,
+    ký quỹ ±15.000, 0 bút toán trên tài khoản tên); một khách nói dưới id của mình, có trong lịch sử chat.
+- **Cạm bẫy**:
+  - Bài "câu thắng/thua/vu vơ không chứa chữ cửa" bắt được "ngồi **hoà**i luôn" (chứa "hoà") ⇒ đổi "ngồi mãi luôn". Gợi ý gốc
+    "Còn cái nịt." chứa "cái" ⇒ bỏ khỏi câu thua.
+  - Lời gọi cửa: bỏ "nhà Cái" ("nhà cái" = nhà cái) và "soi cầu cái" (đọc như cầu Cái).
+  - `CrowdComposeTests` chỉ đọc các dòng compose có tiền tố đã biết ⇒ phải thêm `Baccarat` vào bộ lọc, nếu không công tắc top ảo
+    420 lọt khỏi phép kiểm "bật thì phải có người đua".
+  - Dòng `Crowd__Uses__420` dời tên của 507 một lần lúc ship (CrowdNames xếp chỗ theo gid) — chấp nhận, như game 9.
+
+---
+
 ## 2026-10-29 — Rồng Hổ: đồng hồ đếm sai, ghế bot mất, nhãn hũ chậm — một gốc (`gS 4`), sửa + deploy `8db22a5`
 
 - **Việc**: chủ dự án thấy trên client thật ba lỗi: giây đếm ngược sai, nhãn hũ vào game không hiện ngay, không thấy bot ngồi
