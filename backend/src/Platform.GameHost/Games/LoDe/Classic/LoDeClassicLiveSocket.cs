@@ -14,22 +14,26 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// live-schedule says RUNNING (LC:98-114), sends <c>{"command":1}</c> at its opening and <c>{"command":2}</c> every minute
 /// (WSH:283-296), answered <c>{"command":2,"data":"PONG"}</c>. Its board is today's stations whose sheet is kept,
 /// <c>{"command":1,"data":{"yyyyMMdd-mien-code":{"n","s","p1"…"p8"}}}</c> — each prize's numbers joined with ","
-/// (LC:803-846) —, sent at the opening, when asked, and when it changes (looked at every <see cref="PushEvery"/>). A station
-/// is shown once its two sources agreed (<see cref="LoDeClassicDriver"/>): the board shows the results, not the drawing. Read
-/// only; a draining host closes it with 1012 and the client opens another.
+/// (LC:803-846) —, sent at the opening, when asked, and again every <see cref="PushEvery"/>, changed or not: the client's popup
+/// clears its board a second after the socket opens (LC:921-928, LodeResultLive.ts:84-88) and each time it is opened again
+/// (LC:901-906), so a board sent once was lost until the next change (owner, 2026-10-29: "the live box loads for ~15 s"). A
+/// station is shown once its two sources agreed (<see cref="LoDeClassicDriver"/>): the board shows the results, not the
+/// drawing. Read only; a draining host closes it with 1012 and the client opens another.
 /// </summary>
 internal sealed partial class LoDeClassicLiveSocket(
     WebSocket socket, LoDeClassicStore classic, DatabaseWork database, BusinessCalendar calendar, SocketDrain drain, TimeProvider time, ILogger logger)
     : IDisposable
 {
-    public static readonly TimeSpan PushEvery = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan PushEvery = TimeSpan.FromSeconds(3);
 
     private const int MostFrame = 1024;
 
     private static readonly byte[] Pong = """{"command":2,"data":"PONG"}"""u8.ToArray();
 
     private readonly SemaphoreSlim _sending = new(1, 1);
-    private string? _sent;
+
+    // Read once: a socket lives a live window at most, and the calendar changes seldom.
+    private Dictionary<string, LoDeStation>? _stations;
 
     public void Dispose() => _sending.Dispose();
 
@@ -92,7 +96,7 @@ internal sealed partial class LoDeClassicLiveSocket(
                     break;
 
                 case 1:
-                    await ShowAsync(always: true, stop);
+                    await ShowAsync(stop);
                     break;
             }
         }
@@ -102,7 +106,7 @@ internal sealed partial class LoDeClassicLiveSocket(
     {
         try
         {
-            await ShowAsync(always: true, stop);
+            await ShowAsync(stop);
             while (!stop.IsCancellationRequested)
             {
                 await Task.Delay(PushEvery, time, stop);
@@ -112,7 +116,7 @@ internal sealed partial class LoDeClassicLiveSocket(
                     return;
                 }
 
-                await ShowAsync(always: false, stop);
+                await ShowAsync(stop);
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or WebSocketException)
@@ -121,14 +125,14 @@ internal sealed partial class LoDeClassicLiveSocket(
         }
     }
 
-    /// <summary>Today's board, sent when it differs from the last one sent — or <paramref name="always"/>.</summary>
-    private async Task ShowAsync(bool always, CancellationToken stop)
+    /// <summary>Today's board, read now and sent.</summary>
+    private async Task ShowAsync(CancellationToken stop)
     {
         string board;
         try
         {
             var today = calendar.BusinessDayOf(time.GetUtcNow());
-            var stations = (await database.BoundedAsync(classic.ReadStationsAsync, stop)).ToDictionary(station => station.Code);
+            var stations = _stations ??= (await database.BoundedAsync(classic.ReadStationsAsync, stop)).ToDictionary(station => station.Code);
             var sheets = await database.BoundedAsync(ct => classic.ReadSheetsOfDayAsync(today, ct), stop);
             var data = new JsonObject();
             foreach (var kept in sheets)
@@ -147,12 +151,6 @@ internal sealed partial class LoDeClassicLiveSocket(
             return;
         }
 
-        if (!always && board == _sent)
-        {
-            return;
-        }
-
-        _sent = board;
         await SendAsync(Encoding.UTF8.GetBytes(board), stop);
     }
 

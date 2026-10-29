@@ -47,10 +47,27 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
         await using var live = await host.ConnectAsync(LoDeClassicRest.LivePath);
         Assert.Equal(board, Readable(await live.ReceiveAsync()));
 
+        // The board comes again every few seconds on its own: any frame but the answer looked for is that board.
         await live.SendAsync("""{"command":2}""");
-        Assert.Equal("""{"command":2,"data":"PONG"}""", await live.ReceiveAsync());
+        Assert.Equal("""{"command":2,"data":"PONG"}""", await live.ReceiveOtherThanAsync(board));
         await live.SendAsync("""{"command":1}""");
         Assert.Equal(board, Readable(await live.ReceiveAsync()));
+    }
+
+    [Fact]
+    public async Task The_live_board_comes_again_unasked_every_few_seconds_for_the_popup_that_clears_it_when_it_opens()
+    {
+        await using var host = await HostAsync();
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        await new LoDeClassicStore(host.Db.App).KeepSheetAsync("mienbac", Region.North, today, LoDeWorld.North28Oct2026, LoDeSheetSource.Sources, Ct);
+        await using var live = await host.ConnectAsync(LoDeClassicRest.LivePath);
+        var first = await live.ReceiveAsync();
+
+        // Nothing asked, nothing changed: the client's popup cleared the first board a second after the socket opened
+        // (LodeResultLive.ts:84-88), and the same board comes again within the push's period.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(first, await live.ReceiveAsync(LoDeClassicLiveSocket.PushEvery * 2));
+        Assert.InRange(waited.Elapsed, LoDeClassicLiveSocket.PushEvery / 2, LoDeClassicLiveSocket.PushEvery * 2);
     }
 
     [Fact]
@@ -143,10 +160,23 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
         public Task SendAsync(string json) =>
             socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, endOfMessage: true, Ct);
 
-        public async Task<string> ReceiveAsync()
+        /// <summary>The first frame received that is not <paramref name="board"/> (as the client reads it).</summary>
+        public async Task<string> ReceiveOtherThanAsync(string board)
+        {
+            while (true)
+            {
+                var frame = await ReceiveAsync();
+                if (Readable(frame) != board)
+                {
+                    return frame;
+                }
+            }
+        }
+
+        public async Task<string> ReceiveAsync(TimeSpan? within = null)
         {
             using var patience = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-            patience.CancelAfter(Patience);
+            patience.CancelAfter(within ?? Patience);
             var buffer = new byte[16 * 1024];
             var length = 0;
             ValueWebSocketReceiveResult received;

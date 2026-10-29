@@ -17,9 +17,10 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// <item><b>Close</b> a draw at its cutoff (15 minutes before its station draws): its tickets frozen, no sheet yet.</item>
 /// <item><b>Open</b> the week's draws: every station's draw of today and the next seven days, as the stations' calendar has them
 ///   (game.lode_station), each on sale from its opening until its cutoff (<see cref="LoDeClassicOptions.DaysAhead"/>).</item>
-/// <item><b>Read the results</b> of a region whose draw time has come and that has a closed draw without its sheet: both
-///   sources (<see cref="ILoDeSheetSources"/>), every <see cref="LoDeClassicOptions.ReadEvery"/> in the reading window,
-///   every <see cref="LoDeClassicOptions.ReadLaterEvery"/> after it. A station's sheet is KEPT (game.lode_sheet, for good) only
+/// <item><b>Read the results</b> of a region whose draw time has come and that has a closed draw without its sheet, or — the
+///   game open — a station of its day without its sheet kept, drawn on or not (the results calendar shows them all): both sources
+///   (<see cref="ILoDeSheetSources"/>), every <see cref="LoDeClassicOptions.ReadEvery"/> in the reading window, every
+///   <see cref="LoDeClassicOptions.ReadLaterEvery"/> after it. A station's sheet is KEPT (game.lode_sheet, for good) only
 ///   when the two show it whole and the same (<see cref="SheetAgreement"/>); a draw's sheet is always the kept one.</item>
 /// <item><b>Settle</b> a closed draw that has its sheet.</item>
 /// <item><b>Void</b> and refund a closed draw <see cref="LoDeClassicOptions.VoidAfter"/> after its draw time with no sheet kept —
@@ -445,9 +446,20 @@ internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParti
             wait = Min(wait, await GuardedAsync(stale.Stream, () => VoidAsync(lease, stale, voided, stop), stop));
         }
 
-        // Last: the sources, over the network (review of step 5b, HIGH).
+        // Last: the sources, over the network (review of step 5b, HIGH). A region is read for its draws waiting for a sheet, and,
+        // the game open, on its own from its draw time until every station of its day has its sheet kept: the results calendar
+        // shows every station, drawn on or not (owner, 2026-10-29 — the South and Central had no draw on 302's first day). A
+        // game closed by its switch reads only for the draws it still has in play.
         var unread = waiting.Where(draw => !written.Contains(draw.Id) && !voided.Contains(draw.Id)).ToList();
-        foreach (var region in unread.Select(draw => draw.Region).Distinct().ToList())
+        var today = _calendar.BusinessDayOf(now);
+        var drawnToday = Enum.GetValues<Region>().Where(region => now >= _options.DrawTimeOf(region, today, _calendar)
+            && stations.Any(station => station.Region == region && station.DrawsOn(today) && !_kept.Contains((station.Code, today)))).ToList();
+        if (drawnToday.Count > 0 && await IsPausedAsync(stop))
+        {
+            drawnToday.Clear();
+        }
+
+        foreach (var region in unread.Select(draw => draw.Region).Concat(drawnToday).Distinct().ToList())
         {
             var ofRegion = unread.Where(draw => draw.Region == region).ToList();
             wait = Min(wait, await GuardedAsync($"the {region}'s results", () => ReadResultsAsync(lease, region, ofRegion, stations, now, written, stop), stop));

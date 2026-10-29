@@ -32,6 +32,18 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
     /// <summary>The sources read at every turn: a test needs no wait for the next reading.</summary>
     private static readonly LoDeClassicOptions Eager = LoDeClassicOptions.Production with { ReadEvery = TimeSpan.Zero, ReadLaterEvery = TimeSpan.Zero };
 
+    /// <summary>No region has drawn yet today, whatever the hour the test runs at: only the draws a test makes due are read for.</summary>
+    private static readonly LoDeClassicOptions NotYetDrawn = LoDeClassicOptions.Production with
+    {
+        DrawsAt = LoDeClassicOptions.Production.DrawsAt.ToDictionary(pair => pair.Key, _ => TimeOnly.MaxValue),
+    };
+
+    /// <summary>Every region drew at midnight: none of today's draws was ever on sale, and every region's results are due.</summary>
+    private static readonly LoDeClassicOptions DrawnAtMidnight = Eager with
+    {
+        DrawsAt = LoDeClassicOptions.Production.DrawsAt.ToDictionary(pair => pair.Key, _ => TimeOnly.MinValue),
+    };
+
     private static readonly DateOnly Day = new(2026, 10, 28);
 
     /// <summary>Cần Thơ's sheet of 28 October 2026 as published (special 155455).</summary>
@@ -86,7 +98,7 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await LoDeWorld.CreateAsync(db, Ct);
         var sources = new SetSources();
-        await using var driver = Driver(world, sources);
+        await using var driver = Driver(world, sources, NotYetDrawn);
         await driver.TurnAsync(Ct);
         var due = await world.OpenAsync(driver.Lease!, Plan("mienbac", Region.North), Ct);
         await world.MakeDueAsync(due.Id, TimeSpan.FromSeconds(30), Ct);
@@ -317,6 +329,38 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_region_is_read_from_its_draw_time_with_no_draw_waiting_until_every_station_of_its_day_has_its_sheet_kept()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        var classic = new LoDeClassicStore(db.App);
+        var switches = new GameSwitchStore(db.App);
+        Assert.NotNull(await switches.SetAsync(LoDeWorld.Classic, open: true, "the tests", "open", Ct));
+        var sources = new SetSources();
+        await using var driver = Driver(world, sources, DrawnAtMidnight, switches);
+        await driver.TurnAsync(Ct);
+        var today = Calendar.BusinessDayOf((await world.Store.ReadLiveDrawsAsync(LoDeWorld.Classic, Ct)).Now);
+        sources.Show(Region.North, new PublishedSheet(today, XsktSheetReader.NorthStation, LoDeWorld.North28Oct2026));
+
+        await driver.TurnAsync(Ct);   // the week opened, today's draws past their sale; every region read all the same
+
+        Assert.DoesNotContain((await world.Store.ReadLiveDrawsAsync(LoDeWorld.Classic, Ct)).Draws, draw => draw.BusinessDay == today);
+        Assert.Equal(new LoDeKeptSheet("mienbac", today, LoDeWorld.North28Oct2026, LoDeSheetSource.Sources), await classic.ReadSheetAsync("mienbac", today, Ct));
+        Assert.Equal(2, sources.ReadsOf(Region.North));
+        Assert.Equal(2, sources.ReadsOf(Region.South));
+
+        // Its one station kept, the North is read no more; the South, whose pages show none of today's stations, still is.
+        await driver.TurnAsync(Ct);
+        Assert.Equal(2, sources.ReadsOf(Region.North));
+        Assert.Equal(4, sources.ReadsOf(Region.South));
+
+        // Closed by its switch, the game reads on its own no more — nor does a test's host, its switch closed by V130.
+        Assert.NotNull(await switches.SetAsync(LoDeWorld.Classic, open: false, "the tests", "maintenance", Ct));
+        await driver.TurnAsync(Ct);
+        Assert.Equal(4, sources.ReadsOf(Region.South));
+    }
+
+    [Fact]
     public async Task A_source_that_does_not_answer_holds_up_no_settlement_of_the_turn()
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -407,9 +451,13 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
 internal sealed class SetSources : ILoDeSheetSources
 {
     private readonly Dictionary<(LoDeResultSource Source, Region Region), SourceReading?> _readings = [];
+    private readonly Dictionary<Region, int> _readsOf = [];
     private TaskCompletionSource? _held;
 
     public int Reads { get; private set; }
+
+    /// <summary>The pages of <paramref name="region"/> read so far, both sources'.</summary>
+    public int ReadsOf(Region region) => _readsOf.GetValueOrDefault(region);
 
     /// <summary>Every page asked from now on answers only once <see cref="Release"/> is called: a source that does not answer.</summary>
     public void Hold() => _held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -430,6 +478,7 @@ internal sealed class SetSources : ILoDeSheetSources
     public async Task<SourceReading?> ReadAsync(LoDeResultSource source, Region region, CancellationToken cancellationToken)
     {
         Reads++;
+        _readsOf[region] = ReadsOf(region) + 1;
         if (_held is { } held)
         {
             await held.Task.WaitAsync(cancellationToken);

@@ -12,7 +12,8 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// <see cref="Cutoff"/> before (the client's own "chốt sổ" label, HOP-DONG-LO-DE.md §3.3), on sale from today to seven days
 /// ahead (<see cref="DaysAhead"/>: the client's calendar sells six days ahead, and its cutoff note offers the station's next
 /// draw day — a week on for a station that draws once a week), the results read from two sources: every <see cref="ReadEvery"/>
-/// in the <see cref="ReadingWindow"/> from a region's draw, every <see cref="ReadLaterEvery"/> after it while a draw waits, and
+/// in the <see cref="ReadingWindow"/> from a region's draw, every <see cref="ReadLaterEvery"/> after it while a draw or a station
+/// of the day waits for its sheet, and
 /// a draw voided and refunded <see cref="VoidAfter"/> after its time with no sheet the two agree on. Not configurable: a
 /// change is the owner's decision.
 /// </summary>

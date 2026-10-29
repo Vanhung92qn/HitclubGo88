@@ -191,8 +191,11 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
   chính sau khi đã giữ ⇒ log Error, bảng đã giữ đứng nguyên (vé có thể đã quyết toán theo nó), các đài-ngày khác của miền đi tiếp.
 - Không có bảng khớp sau **24 giờ** kể từ giờ xổ ⇒ huỷ-hoàn kỳ (vé "Huỷ vé").
 - Nhịp đọc (lịch sự với nguồn): trong cửa sổ xổ của miền (giờ xổ → +45 phút) mỗi nguồn **30 s** một lần (đúng lời User-Agent
-  "twice a minute at most"; bản đầu ghi 20 s); ngoài cửa sổ mà còn kỳ chờ thì 10 phút một lần; không kỳ nào chờ thì không đọc. Timeout
-  20 s, tối đa 4 MB, User-Agent rõ ràng, không thử dồn.
+  "twice a minute at most"; bản đầu ghi 20 s); ngoài cửa sổ mà còn kỳ chờ thì 10 phút một lần. Game mở thì miền còn được đọc **cả
+  khi không có kỳ nào chờ**, từ giờ xổ tới khi mọi đài của ngày đều có bảng giữ: lịch kết quả của client hiện mọi đài, có kỳ hay không
+  (chủ dự án 2026-10-29 — ngày đầu 302 không có kỳ Nam/Trung nên không đài Nam/Trung nào có kết quả). Game đóng bằng công tắc thì chỉ
+  đọc cho kỳ còn dở (host trong test, công tắc đóng theo V130, không gọi nguồn thật). Timeout 20 s, tối đa 4 MB, User-Agent rõ ràng,
+  không thử dồn.
 - Bảng giải ghi vào kỳ **một lần** (NULL → giá trị, trigger khẳng định) rồi quyết toán ở lượt sau — kết quả đã công khai, không cần
   cửa sổ diễn như 303. Hai chốt ở DB (V132): kỳ 302 chỉ nhận **đúng bảng đã giữ** của đài-ngày đó và đúng nguồn của nó
   (`trg_lode_draw_assert_kept_sheet`, GAM02); kỳ 302 có bảng đã giữ **không huỷ được** (điều kiện nằm trong câu chuyển trạng thái của
@@ -200,7 +203,9 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
 
 **Live.** Trong cửa sổ xổ, `live-schedule` báo `RUNNING` cho đài đang xổ (giờ xổ → +45 phút, rồi `DONE`). WS live (`/lode/live`) chỉ
 hiện đài **đã giữ bảng** (hai nguồn khớp, đủ giải): bộ đọc chỉ trả bảng trọn, nên bảng hiện một lần lúc đủ, không hiện dần từng số; ô
-chưa có số giữ hoạt cảnh "…" của client. Gửi lúc mở, khi được hỏi (`command 1`) và khi đổi (xét mỗi 15 s); `command 2` ⇒ `PONG`.
+chưa có số giữ hoạt cảnh "…" của client. Gửi lúc mở, khi được hỏi (`command 1`) và **lại mỗi 3 s, đổi hay không**: popup live của
+  client xoá bảng về "…" một giây sau khi socket mở (LC:921-928, `LodeResultLive.ts:84-88`) và mỗi lần mở lại (LC:901-906) — bản đầu chỉ
+  gửi khi đổi nên bảng đã có vẫn hiện "…" tới khung kế (chủ dự án 2026-10-29: "load ~15 s"). `command 2` ⇒ `PONG`.
 
 Phương án tự quay bằng RNG cho 302 đã cân và bỏ (2026-10-28): chủ dự án muốn đúng kết quả thật như người Việt vẫn chơi.
 

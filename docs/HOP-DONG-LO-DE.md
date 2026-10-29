@@ -333,6 +333,8 @@ Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
 - WS live: lên `{"command":1}` khi mở, `{"command":2}` mỗi 60 s (WSH:283-296); xuống `{"command":2,"data":"PONG"}` cho ping.
   Khung kết quả: `{"command":<khác 2>,"data":{"YYYYMMDD-<mien>-<city_code>":{"n":"<tên đài>","s":…,"p1":…,…,"p8":…}}}` — mỗi `pN`
   là chuỗi các số nối "," (LC:803-846, 861-871). Thiếu số = ô giữ hoạt cảnh "…" (`LodeResultNumber.ts:54`) ⇒ gửi **dần từng số**.
+- Popup live mở 1 s SAU khi socket mở (`initWebSocketLive`, LC:921-928) và gọi `runPreEffect()` xoá mọi ô về "…" (`LodeResultLive.ts:84-88`);
+  mỗi lần mở lại (lượt `checkLive` 30 s, LC:901-906) cũng xoá ⇒ server phải **gửi lại bảng đều đặn** (302: mỗi 3 s), không chỉ khi đổi.
   `command 2` với `data` là **đối tượng** ⇒ client đóng-mở lại WS live (LC:804).
 
 ### 3.10 WS chat (URL = `ws_sport_domain` của cấu hình từ xa 302)
