@@ -169,8 +169,9 @@
 .bac-medal.tie { background: radial-gradient(circle at 34% 26%, #ffd3b0, var(--bac-tie) 72%); border-color: #fdba74; color: #fff; box-shadow: 0 0 0 5px rgba(var(--bac-tie-rgb), .22), 0 0 36px -4px rgba(var(--bac-tie-rgb), .95); }
 .bac-medal.void { color: #fecaca; border-color: rgba(248, 113, 113, .6); font-size: .72rem; }
 .bac-medal b { display: block; font-size: 1.35rem; font-family: var(--mono); letter-spacing: 0; }
-.bac-medal.live { font-size: 1.6rem; color: var(--bac-gold); letter-spacing: .08em; }
-.bac-medal.live small { display: block; font-size: .6rem; letter-spacing: .12em; color: var(--bac-felt-muted); margin-top: .1rem; }
+/* "vs", never "live": index.css's .live (the LIVE chip) is inline-flex, and it comes after this sheet in the bundle */
+.bac-medal.vs { font-size: 1.6rem; color: var(--bac-gold); letter-spacing: .08em; }
+.bac-medal.vs small { display: block; font-size: .6rem; letter-spacing: .12em; color: var(--bac-felt-muted); margin-top: .1rem; }
 .bac-steered { display: inline-flex; align-items: center; gap: .25rem; padding: .14rem .5rem; border-radius: 999px; font-size: .64rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: linear-gradient(135deg, #e11d48, #9f1239); box-shadow: 0 0 14px -3px rgba(225, 29, 72, .8); }
 .bac-early { font-size: .66rem; color: var(--bac-felt-muted); max-width: 120px; }
 @media (max-width: 620px) {
@@ -182,8 +183,8 @@
   .bac-medal { width: auto; min-width: 150px; height: 54px; border-radius: 999px; padding: 0 1rem; font-size: .74rem; }
   .bac-medal > span { display: inline-flex; align-items: baseline; gap: .45rem; white-space: nowrap; }
   .bac-medal b { display: inline; font-size: 1.05rem; }
-  .bac-medal.live { font-size: 1.2rem; }
-  .bac-medal.live small { display: inline; margin: 0; }
+  .bac-medal.vs { font-size: 1.2rem; }
+  .bac-medal.vs small { display: inline; margin: 0; }
 }
 
 /* the five boxes */
@@ -364,7 +365,8 @@
 .bac-ask .mk img { width: 16px; height: 16px; }
 
 /* ---------- the bettors ---------- */
-.bac-bettors .tbl { min-width: 600px; }
+/* .tbl.compact (index.css, after this sheet in the bundle) would win at one class less */
+.bac-bettors .tbl.compact { min-width: 600px; }
 .bac-bettors .ipcell { display: block; font-size: .72rem; margin-top: .15rem; }
 .bac-bets { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
 .bac-bet { --c-rgb: var(--bac-gold-rgb); display: inline-flex; gap: .25rem; align-items: baseline; padding: .1rem .45rem; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; background: rgba(var(--c-rgb), .12); border: 1px solid rgba(var(--c-rgb), .35); color: rgb(var(--c-rgb)); }

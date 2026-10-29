@@ -642,7 +642,7 @@ function Medal({ round, outcome, phase, loaded }: {
     )
   }
   return (
-    <div className="bac-medal live">
+    <div className="bac-medal vs">
       <span>VS<small>{phase && phase.index <= 1 ? 'bài úp' : 'đang chốt'}</small></span>
     </div>
   )
