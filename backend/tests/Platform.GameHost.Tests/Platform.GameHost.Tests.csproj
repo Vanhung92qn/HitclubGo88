@@ -56,6 +56,8 @@
     <!-- Rounds as the game tells and settles them, for the end-to-end harness's own money module to settle again
          (e2e/tienlen-rules.mjs): TienLenMoneyCorpusTests writes the file and keeps it true. -->
     <None Include="..\..\..\e2e\testdata\tienlen-money.jsonl" Link="TestData\tienlen-money.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The state lottery's results as the two sources served them (LoDeSheetReaderTests), gzipped byte for byte. -->
+    <None Update="LoDe\Classic\Pages\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

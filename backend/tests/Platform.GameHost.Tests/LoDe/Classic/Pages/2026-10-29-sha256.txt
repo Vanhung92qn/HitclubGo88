@@ -1,0 +1,6 @@
+ba9549f58de2708b477423f3b6aae26bf607488513a069b7ad8fd5b7449e2514 *minhngoc-mien-bac.html
+d42ed8ee8d95a38375ec76989cd2045b6daffcb1a26b935d96298a8354db0703 *minhngoc-mien-nam.html
+23cf1de3e2647db1acdabb8e6c23db9f57f174f27db2ead5c9e8fb6af94964f5 *minhngoc-mien-trung.html
+41e3488a70383151ddaa81107cc8de188c8693b34e5b085afd6902fe8e86d0d5 *xskt-mien-bac-xsmb.rss
+e9a45e2eaa511f3a01defe11db053babe40514ffc7211bdccd909d801f7a6d6e *xskt-mien-nam-xsmn.rss
+280a7074e5b8ca8ecb240e9247ff909c660e9c15b9d45b7966ba533a0a2518cb *xskt-mien-trung-xsmt.rss
