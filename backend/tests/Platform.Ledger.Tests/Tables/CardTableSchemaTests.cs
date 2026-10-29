@@ -51,10 +51,10 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_table"));
 
         // The schema says which games are hosted by their tables, each with its money model: game 1, Sâm Lốc (2, V051), Mậu
-        // Binh (4, V080) and Phỏm (8, V070) hold per round (1); Liêng (5, V060) and Poker (6, V110) play from the table stack
-        // (2); not Tài Xỉu (the rollout's probe asks it).
+        // Binh (4, V080) and Phỏm (8, V070) hold per round (1); Liêng (5, V060), Poker (6, V110) and Xì Tố (7, V120) play from
+        // the table stack (2); not Tài Xỉu (the rollout's probe asks it).
         Assert.Equal(
-            "1:1,2:1,4:1,5:2,6:2,8:1",
+            "1:1,2:1,4:1,5:2,6:2,7:2,8:1",
             await db.ScalarAsync<string>("SELECT string_agg(game_id::text || ':' || money_model::text, ',' ORDER BY game_id) FROM game.card_game"));
     }
 
@@ -185,7 +185,7 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
     private static readonly (string What, string Sql, string SqlState, string? Constraint)[] RefusedWhoeverAsks =
     [
         ("a table of a game that is not hosted by tables", "INSERT INTO game.card_table (game_id, host_slot, host_epoch, stake, seats) VALUES (100, 1, 1, 1000, 2)", "23503", "card_table_game_id_fkey"),
-        ("a game without a switch is said to be hosted by tables", "INSERT INTO game.card_game (game_id) VALUES (7)", "23503", "card_game_game_id_fkey"),
+        ("a game without a switch is said to be hosted by tables", "INSERT INTO game.card_game (game_id) VALUES (3)", "23503", "card_game_game_id_fkey"),
         ("a void by a table names somebody", "UPDATE game.card_round SET status = 3, void_reason = 4, ended_at = now(), voided_by = 'hung', void_note = 'why' WHERE id = {playing}", "23514", "ck_card_round_voided_by"),
         ("a quarantine names who voided", "UPDATE game.card_round SET status = 4, quarantined_at = now(), voided_by = 'hung', void_note = 'why' WHERE id = {playing}", "GAM12", null),
         ("a switch names nobody", "INSERT INTO game.card_host_switch (to_slot, retire_limit_ms, switched_by) VALUES (1, 0, ' ')", "23514", "ck_card_host_switch_by"),

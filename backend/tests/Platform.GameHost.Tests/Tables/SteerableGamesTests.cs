@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Phom;
 using Platform.GameHost.Games.Poker;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TienLen;
+using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Lieng;
 using Platform.Infrastructure.Backoffice;
@@ -22,7 +23,7 @@ namespace Platform.GameHost.Tests.Tables;
 /// </summary>
 public sealed class SteerableGamesTests
 {
-    public static TheoryData<string> Games => ["TienLen", "TienLenAfter", "SamLoc", "MauBinh", "Lieng", "Phom", "Poker", "PokerAfter"];
+    public static TheoryData<string> Games => ["TienLen", "TienLenAfter", "SamLoc", "MauBinh", "Lieng", "Phom", "Poker", "PokerAfter", "XiTo"];
 
     [Theory]
     [MemberData(nameof(Games))]
@@ -150,7 +151,7 @@ public sealed class SteerableGamesTests
     [Fact]
     public void The_admin_page_offers_exactly_the_named_hands_each_game_knows()
     {
-        ITableGame[] games = [new TienLenGame(), new SamLocGame(), new MauBinhGame(), new LiengGame(), new PokerGame(), new PhomGame()];
+        ITableGame[] games = [new TienLenGame(), new SamLocGame(), new MauBinhGame(), new LiengGame(), new PokerGame(), new XiToGame(), new PhomGame()];
 
         Assert.Equal(games.Select(game => (short)game.GameId).Order(), CardDealAdmin.NamedHands.Keys.Order());
         foreach (var game in games)
@@ -169,6 +170,7 @@ public sealed class SteerableGamesTests
         "Phom" => (new PhomGame(), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
         "Poker" => (new PokerGame(), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [40_000, 2_000, 200_000] }),
         "PokerAfter" => (new PokerGame(), new DealRequest([new(1, 1), new(5, 2)], 1_000, new PokerMemory(5)) { Chips = [40_000, 40_000] }),
+        "XiTo" => (new XiToGame(), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 2_000, 50_000] }),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such game."),
     };
 
