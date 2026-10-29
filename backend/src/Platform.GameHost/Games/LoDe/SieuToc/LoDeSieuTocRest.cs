@@ -86,7 +86,11 @@ internal static partial class LoDeSieuTocRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<LoDeSieuTocOptions>(),
-            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeSieuTocRest)));
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeSieuTocRest)),
+            // The virtual top, with its switch on (LoDeSieuTocBotOptions); a host without the bots' options has none.
+            app.Services.GetService<LoDeSieuTocBotOptions>() is { VirtualTopEnabled: true }
+                ? app.Services.GetRequiredKeyedService<LoDeVirtualTop>(LoDeSieuTocOptions.GameId)
+                : null);
 
         // The answers are built outside the route handlers (the ASP0016 analyzer reads a nested lambda's Task as the handler's).
         app.MapGet(ConfigPath, ConfigAsync);
@@ -407,14 +411,23 @@ internal static partial class LoDeSieuTocRest
 
     /// <summary>
     /// SCA:184-193 (the whole body), LDSTRankingPanel.ts:53-55: today's ten best net winners of the game — real players
-    /// (<see cref="LoDeHistoryStore.ReadWinnersAsync"/>), today the business day of now (Asia/Ho_Chi_Minh). No token.
+    /// (<see cref="LoDeHistoryStore.ReadWinnersAsync"/>), today the business day of now (Asia/Ho_Chi_Minh) — and, with the
+    /// virtual top on (<see cref="LoDeSieuTocBotOptions.VirtualTopEnabled"/>), ranked by amount among its racers
+    /// (<see cref="LoDeVirtualTop"/>), each real winner with its own amount. No token.
     /// </summary>
     private static Task WinnersAsync(HttpContext http, Rest rest) => LoDeAnswers.RespondAsync(http, rest.Logger, async cancellationToken =>
     {
-        var day = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
-        var winners = await rest.Database.BoundedAsync(
+        var now = rest.Time.GetUtcNow();
+        var day = rest.Calendar.BusinessDayOf(now);
+        IEnumerable<LoDeWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadWinnersAsync(LoDeSieuTocOptions.GameId, day, RankedPlayers, ct),
             cancellationToken);
+        if (rest.Top is { } top)
+        {
+            winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(RankedPlayers);
+        }
+
         return LoDeAnswer.Ok(new Rows<IReadOnlyList<WinnerRow>>([.. winners.Select(winner => new WinnerRow(winner.DisplayName, winner.Net))]));
     });
 
@@ -637,7 +650,8 @@ internal static partial class LoDeSieuTocRest
         BusinessCalendar Calendar,
         TimeProvider Time,
         LoDeSieuTocOptions Options,
-        ILogger Logger)
+        ILogger Logger,
+        LoDeVirtualTop? Top)
     {
         /// <summary>The stream a path's <c>{gid}</c> names; null for none.</summary>
         public LoDeSieuTocStream? StreamOf(string gid) =>

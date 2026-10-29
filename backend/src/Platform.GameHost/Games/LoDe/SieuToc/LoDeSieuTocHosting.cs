@@ -7,6 +7,7 @@ using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
@@ -17,7 +18,8 @@ namespace Platform.GameHost.Games.LoDe.SieuToc;
 /// <summary>
 /// Lô Đề Nhanh (gid 303) in the game host (docs/THIET-KE-LO-DE.md §3, §8): the family's stores, the draw driver (a drain
 /// participant: it hands its lease over), the REST calls under <see cref="LoDeSieuTocRest.Prefix"/> and the chat socket at
-/// <see cref="LoDeSieuTocRest.SocketPath"/>, its room this host's. Requires the realtime services
+/// <see cref="LoDeSieuTocRest.SocketPath"/>, its room this host's — and the bots that talk in it and race on the ranking
+/// (§18, <see cref="LoDeSieuTocBotOptions"/>). Requires the realtime services
 /// (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>): the database door, the sockets' cap, the drain, the bus.
 /// </summary>
 internal static class LoDeSieuTocHosting
@@ -39,7 +41,24 @@ internal static class LoDeSieuTocHosting
         // The family's stores, for both of its games: the game is a parameter of every call.
         services.TryAddSingleton<LoDeDrawStore>();
         services.TryAddSingleton<LoDeHistoryStore>();
+        // The crowd names' split, read from the same configuration whoever registers it first (BaccaratHosting, SicboBotHosting).
+        services.TryAddSingleton(CrowdUses.From(configuration));
         return services
+            // The bots, display-only (§18): the crowd's names talk in the room and race on the ranking, each by its switch.
+            .AddSingleton(LoDeSieuTocBotOptions.FromConfiguration(configuration))
+            .AddKeyedSingleton(LoDeSieuTocOptions.GameId, (provider, _) => new LoDeVirtualTop(
+                provider.GetRequiredService<LoDeHistoryStore>(),
+                provider.GetRequiredService<DatabaseWork>(),
+                LoDeSieuTocOptions.GameId,
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<CrowdUses>()))
+            .AddSingleton(provider => new LoDeSieuTocBotChatter(
+                provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeSieuTocOptions.GameId),
+                provider.GetRequiredService<LoDeSieuTocBotOptions>(),
+                provider.GetRequiredService<LoDeSieuTocOptions>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<CrowdUses>()))
+            .AddHostedService<LoDeSieuTocBotChatterLoop>()
             .AddSingleton(LoDeSieuTocOptions.Production)
             .AddSingleton(provider => new LoDeSieuTocDriver(
                 provider.GetRequiredService<LoDeDrawStore>(),

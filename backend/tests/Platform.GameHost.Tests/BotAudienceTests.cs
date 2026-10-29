@@ -66,6 +66,7 @@ public sealed class BotAudienceTests
         Assert.True(BotAudience.HasAudience(9));
         Assert.True(BotAudience.HasAudience(507));
         Assert.True(BotAudience.HasAudience(420));
+        Assert.True(BotAudience.HasAudience(303));
     }
 
     [Fact]

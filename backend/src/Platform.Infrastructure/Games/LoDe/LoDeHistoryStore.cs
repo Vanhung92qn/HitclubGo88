@@ -19,9 +19,13 @@ public sealed record LoDeTicketPage(IReadOnlyList<LoDeTicketLine> Lines, int Tot
 /// <summary>A player's net winnings over a business day's settled draws.</summary>
 public sealed record LoDeWinner(long PlayerId, string DisplayName, long Net);
 
+/// <summary>One of the crowd's names (kind 3) a Lô Đề screen may show: its id, its name, and when it was made.</summary>
+public sealed record LoDeCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
+
 /// <summary>
 /// What Lô Đề's REST calls read (docs/HOP-DONG-LO-DE.md §2): a stream's draws for its time-left, its results, a player's
-/// tickets, the sheets its statistics count, a day's winners. Read-only, as the runtime role, each one statement bounded by
+/// tickets, the sheets its statistics count, a day's winners — and the crowd's names its bot chat and virtual top show
+/// (docs/THIET-KE-LO-DE.md §18). Read-only, as the runtime role, each one statement bounded by
 /// <see cref="ReadStatement"/>. A sheet is only ever read here once the client has been shown it: a draw is <i>drawn</i> once
 /// it is closed or settled (voided draws are no draw to show), and <i>revealed</i> once its settlement time — the end of its
 /// reveal window — has come on the database's clock. The game is a parameter: the family's tables hold both games.
@@ -246,6 +250,32 @@ public sealed class LoDeHistoryStore(NpgsqlDataSource dataSource)
         }
 
         return winners;
+    }
+
+    /// <summary>
+    /// The crowd's names (kind 3) the chat and the virtual top may show, by id: no test account, no game's crowd pool — as
+    /// Sicbo's and Baccarat's read them. Names only, with when each was made (what CrowdNames splits them by).
+    /// </summary>
+    public async Task<IReadOnlyList<LoDeCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.display_name, p.created_at
+              FROM identity.player AS p
+             WHERE p.kind = 3
+               AND NOT p.is_test_account
+               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+             ORDER BY p.id
+            """,
+            ReadStatement);
+        var names = new List<LoDeCrowdName>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            names.Add(new LoDeCrowdName(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
+        }
+
+        return names;
     }
 
     private static async Task<IReadOnlyList<LoDeDrawRecord>> ReadDrawsAsync(NpgsqlCommand command, CancellationToken cancellationToken)

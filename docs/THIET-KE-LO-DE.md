@@ -357,7 +357,9 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 vàng boot + `BootRouteContractTests` · `Platform.GameHost/Program.cs` · `deploy/caddy/Caddyfile` + `caddy-selftest.sh` · `LedgerReconciler.cs`
 (dòng gọi) · `ClosedSwitchSql` · lệnh `game-status` · nén P7b · `tests/Platform.GameHost.Tests/Platform.GameHost.Tests.csproj` (liên kết
 `LoDeWorld.cs`) · repo client `build-templates/web-mobile/endpoints.json` + mã 2 bundle (V1–V2). Đã gộp `main` vào làn 2026-10-28
-(`e385310`: Rồng Hổ V100/V101, V095) — mọi danh sách dùng chung giữ cả hai game.
+(`e385310`: Rồng Hổ V100/V101, V095) — mọi danh sách dùng chung giữ cả hai game. Bot 303 (§18, 2026-10-29): `Games/Bots/BotAudience.cs`
+(đỉnh 303) · `deploy/compose.yml` (`Crowd__Uses__303__*`, `LoDe__SieuToc__Bots__*`) · `CrowdComposeTests` (6 công tắc top ảo, tiền tố
+`LoDe`) · `BotAudienceTests`.
 
 ## 17. Thuật ngữ mới (thêm vào bảng cuối `CLAUDE.md` cùng commit mã)
 | Tiếng Việt | Trong mã |
@@ -372,3 +374,30 @@ vàng boot + `BootRouteContractTests` · `Platform.GameHost/Program.cs` · `depl
 | xét nhận vé | `TicketAdmission` |
 | chốt sổ (302, 15 phút trước giờ xổ) | `Cutoff` |
 | nguồn kết quả (302) / bộ đọc một nguồn / hai nguồn khớp | `SheetSource` / `SheetReader` / `SheetAgreement` |
+
+## 18. Bot chat và Vinh danh ảo của Lô Đề Nhanh (303) — chủ dự án duyệt 2026-10-29
+
+Chủ dự án (e2e 2026-10-29): "Lô đề nhanh chưa thấy Xếp hạng, bot chat ảo" ⇒ kế hoạch (dùng lại bộ chung của Sicbo/Baccarat,
+`THIET-KE-BOT-CHUNG.md` §2) ⇒ **"DUYỆT"**, cùng hai con số: người dẫn đầu cuối ngày 300 tr – 1 tỷ, ~10 dòng chat/phút mỗi host.
+Chỉ hiển thị: tên đám đông (kind 3) — 0 vé, 0 dòng DB, 0 bút toán (test REST đếm). Lô Đề không cho xem vé của người khác theo tên
+⇒ số tiền bịa được phép trên bảng xếp hạng (`THIET-KE-BOT-CHUNG.md` §1.2), và CHỈ ở đó.
+
+- **Tên trong phòng và người đua:** `CrowdNames` cho 303 — `Crowd__Uses__303__Guests` (60 lúc đông nhất × độ đầy theo giờ, 15 phút
+  mỗi tên) và `Crowd__Uses__303__Racers` (20/ngày); một tên một nơi một lúc. `BotAudience` có đỉnh 303 (= 100, màn hình không hiện
+  số) chỉ để có hình dạng ngày — không có thì top ảo trống cả ngày và dòng Guests làm host không khởi động. Thêm chỗ dùng tên cho 303
+  (gid nhỏ hơn 407/420/507) ⇒ tên khách ở Sicbo/Baccarat/Rồng Hổ xáo lại MỘT lần lúc deploy (chủ dự án đã biết).
+- **Vinh danh ảo** (`LoDeVirtualTop`, tầng họ, gid là tham số): khuôn `BaccaratVirtualTop` — `CrowdRace` (đích theo băm ngày + id,
+  dẫn đầu 300 tr – 1 tỷ, hạng k × k^-1,2 ± 15 %, nhịp 0,6–1,6), phần ngày đã qua theo `BotAudience` 303, nhích ± 3 %/phút, tròn
+  nghìn. `/lodesieutoc/winner-list` trộn người thắng thật (đã loại tài khoản thử, kind 3) với người đua theo số tiền, lấy 10. Công
+  tắc riêng `LoDe__SieuToc__Bots__VirtualTopEnabled` (tắt trước khi có tiền thật / Grand Opening).
+- **Bot chat** (`LoDeSieuTocBotChatter` + `LoDeSieuTocBotChatterLoop`, mỗi host, nói với người của host đó):
+  - Gọi số: mỗi kỳ của mỗi dòng kỳ tối đa 2 lời gọi (60 % × độ đầy mỗi chỗ), trong cửa sổ mở của kỳ; kỳ 3/5 phút gắn "3p"/"5p".
+    Loại gọi: lô 40 · đề 25 · xiên 2 12 · 3 càng 8 · đầu 8 · đuôi 7 — đều là `BetKind` thật.
+  - Phản ứng: kỳ hiện xong (đóng + 18 s), vòng lặp đọc bảng giải của kỳ (như `/time-left`); 60 % người đã gọi nói mình ăn/trượt —
+    **tính bằng luật của chính game** (`BetKinds.FaceOf`/`MatchOf`, như `Settlement.SettleOne`; test so 2.000 bảng giải ngẫu nhiên với
+    vé thật, đột biến "lô luôn ăn" ⇒ ĐỎ). 50 % một tên đọc một số trên bảng ("đề về 75", "3 càng 175", "lô 41 về 2 nháy").
+  - Câu vu vơ: 8–16 s một lần lúc đông, thưa dần theo độ đầy (đêm ~ ¼); không câu nào nói số tiền hay điều bảng giải không có.
+  - Trần: `ChatPerMinute` (mặc định 10), dồn tối đa 5. Nói cả khi phòng chưa có ai: 30 dòng giữ lại của phòng luôn có ⇒ người vào thấy
+    phòng đang nói chuyện (khác Baccarat/Sicbo im khi bàn không người). Kỳ thấy lần đầu đã hiện quá 15 s (host vừa lên) ⇒ không phản ứng.
+  - Công tắc `LoDe__SieuToc__Bots__ChatEnabled`; bật mà không có dòng Guests ⇒ Error lúc khởi động ("nobody talks").
+- **Không nhắm 302:** chat 302 theo lịch xổ thật (một kỳ/ngày/đài) — làm cùng bước 5 nếu chủ dự án muốn.
