@@ -28,6 +28,8 @@
     <ProjectReference Include="..\Games.Phom\Games.Phom.csproj" />
     <!-- Poker's (Texas Hold'em) pure rules, put at a table by Games/Poker. -->
     <ProjectReference Include="..\Games.Poker\Games.Poker.csproj" />
+    <!-- Xì Tố's pure rules, put at a table by Games/XiTo. -->
+    <ProjectReference Include="..\Games.XiTo\Games.XiTo.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -305,8 +305,8 @@ public sealed class CardTableSeatTests(PostgresFixture fixture)
 
         // Another game hosted by its tables, as the migration that brings it would declare it: a switch, and its row.
         await world.AsOwnerAsync(
-            "INSERT INTO game.game_switch (game_id, open, changed_at, changed_by) VALUES (7, false, now(), 'the test'); INSERT INTO game.card_game (game_id) VALUES (7)");
-        var otherGame = await world.TableAsync(seats: 2, game: 7);
+            "INSERT INTO game.game_switch (game_id, open, changed_at, changed_by) VALUES (3, false, now(), 'the test'); INSERT INTO game.card_game (game_id) VALUES (3)");
+        var otherGame = await world.TableAsync(seats: 2, game: 3);
         await world.SitAsync(two, 0, players[0]);
         await world.SitAsync(four, 0, players[1]);
         await world.SitAsync(fourAgain, 3, players[2]);
@@ -340,7 +340,7 @@ public sealed class CardTableSeatTests(PostgresFixture fixture)
         // what the rows say — and among them, the two this test set up.
         Assert.Equal(await SwitchRowsAsync(db), serving.Games);
         Assert.Contains(new GameSwitch(CardTableWorld.Game, true), serving.Games);
-        Assert.Contains(new GameSwitch(7, false), serving.Games);
+        Assert.Contains(new GameSwitch(3, false), serving.Games);
         Assert.NotEqual(0, dear);
     }
 
