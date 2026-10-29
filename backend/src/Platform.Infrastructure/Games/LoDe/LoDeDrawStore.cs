@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Games.LoDe;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -25,10 +26,13 @@ namespace Platform.Infrastructure.Games.LoDe;
 /// ONE (the escrow → the winners, the rest to or from house_capital) with every ticket's result, computed by
 /// <see cref="Settlement.Settle"/> from the stored sheet; a void is ONE (the escrow → every buyer, cost for cost).
 /// </remarks>
-public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time)
+public sealed partial class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, ILogger<LoDeDrawStore>? logger = null)
 {
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Sicbo's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
+
+    // The close's reading of the admin's levers: undone alone when it fails (as Rồng Hổ's "result_control").
+    private const string LeversSavepoint = "levers";
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The lease (as SicboRoundStore's, for the game's own row)
@@ -215,7 +219,30 @@ public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger le
             tickets = await ReadTicketsAsync(read, cancellationToken).ConfigureAwait(false);
         }
 
-        var chosen = chooser?.Choose(draw, [.. tickets.Select(ticket => ticket.ToTicket())]);
+        IReadOnlyList<Ticket> ruled = [.. tickets.Select(ticket => ticket.ToTicket())];
+        LoDeLevers? levers = null;
+        if (chooser is ILoDeLeveredChooser { LeversOn: true })
+        {
+            await transaction.SaveAsync(LeversSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                levers = await ReadLeversAsync(connection, transaction, draw, ruled.Count > 0, cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException error)
+            {
+                // A lever that cannot be read forces nothing: the draw is drawn, a set result for it stays pending (the next close
+                // of its stream cancels it, saying so), and what the reading did is undone with it. Said as an error: one that
+                // lasts (a grant lost) silences every lever of every draw.
+                await transaction.RollbackAsync(LeversSavepoint, cancellationToken).ConfigureAwait(false);
+                levers = null;
+                if (logger is not null)
+                {
+                    Log.LeversUnread(logger, error, draw.DrawKey, draw.Stream, error.SqlState);
+                }
+            }
+        }
+
+        var chosen = chooser is ILoDeLeveredChooser levered ? levered.Choose(draw, ruled, levers) : chooser?.Choose(draw, ruled);
         if (chosen is { } decided && !ReferenceEquals(decided.Sheet.Layout, draw.Layout))
         {
             throw new InvalidOperationException($"Lô Đề draw {drawId} is a {draw.Layout} draw; the chooser gave a {decided.Sheet.Layout} sheet.");
@@ -246,8 +273,92 @@ public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger le
             }
         }
 
+        if (levers?.SetResult is { } set)
+        {
+            await EndSetResultAsync(connection, transaction, set, applied: chosen is { From: LoDeSheetSource.Set }, cancellationToken).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return true;
+    }
+
+    /// <summary>
+    /// A Lô Đề Nhanh draw's levers, in its close's transaction (docs/THIET-KE-LO-DE.md §11): a set result left pending for an
+    /// earlier draw of the stream (its close did not apply it) is cancelled, saying so; this draw's is locked; the auto-lose
+    /// lever's percent is read only when nothing is set and the draw has a ticket (auto-lose on nobody's ticket forces nothing).
+    /// </summary>
+    private static async Task<LoDeLevers> ReadLeversAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, LoDeDrawRecord draw, bool ticketed, CancellationToken cancellationToken)
+    {
+        await using (var stale = new NpgsqlCommand(
+            """
+            UPDATE game.lode_result_override AS o
+               SET status = 3,
+                   reason = 'Kỳ ' || coalesce((SELECT d.draw_key FROM game.lode_draw AS d WHERE d.id = o.draw_id), '?')
+                            || ' đã đóng khi lệnh chưa áp — lệnh bị huỷ, không tác dụng.'
+             WHERE o.id IN (SELECT s.id FROM game.lode_result_override AS s
+                             WHERE s.game_id = $1 AND s.stream = $2 AND s.status = 1 AND s.draw_id <> $3
+                               FOR UPDATE SKIP LOCKED)
+            """,
+            connection,
+            transaction))
+        {
+            stale.Parameters.Add(Smallint(draw.GameId));
+            stale.Parameters.Add(Text(draw.Stream));
+            stale.Parameters.Add(Bigint(draw.Id));
+            await stale.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        LoDeSetResult? set = null;
+        await using (var read = new NpgsqlCommand(
+            """
+            SELECT o.id, o.special, o.numbers FROM game.lode_result_override AS o
+             WHERE o.game_id = $1 AND o.stream = $2 AND o.draw_id = $3 AND o.status = 1
+               FOR UPDATE SKIP LOCKED
+            """,
+            connection,
+            transaction))
+        {
+            read.Parameters.Add(Smallint(draw.GameId));
+            read.Parameters.Add(Text(draw.Stream));
+            read.Parameters.Add(Bigint(draw.Id));
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                set = new LoDeSetResult(
+                    reader.GetInt64(0),
+                    reader.GetString(1),
+                    await reader.IsDBNullAsync(2, cancellationToken).ConfigureAwait(false) ? null : reader.GetFieldValue<string[]>(2));
+            }
+        }
+
+        if (set is not null || !ticketed)
+        {
+            return new LoDeLevers(set, 0);
+        }
+
+        await using var dial = new NpgsqlCommand(
+            "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction);
+        dial.Parameters.Add(Smallint(draw.GameId));
+        var percent = Convert.ToInt32(await dial.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
+        return new LoDeLevers(null, percent);
+    }
+
+    /// <summary>The draw's set result after its close: applied when its sheet was laid, else cancelled — its sheet did not read.</summary>
+    private static async Task EndSetResultAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, LoDeSetResult set, bool applied, CancellationToken cancellationToken)
+    {
+        await using var end = new NpgsqlCommand(
+            applied
+                ? "UPDATE game.lode_result_override SET status = 2, applied_at = clock_timestamp() WHERE id = $1 AND status = 1"
+                : "UPDATE game.lode_result_override SET status = 3, reason = 'Bảng giải của lệnh không đọc được — lệnh bị huỷ, kỳ quay bằng máy.' WHERE id = $1 AND status = 1",
+            connection,
+            transaction);
+        end.Parameters.Add(Bigint(set.Id));
+        if (await end.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new InvalidOperationException($"Lô Đề set result {set.Id} was locked pending and did not end.");
+        }
     }
 
     /// <summary>
@@ -908,5 +1019,11 @@ public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger le
     private sealed class SaleRefusedException(LoDeSale sale) : Exception($"The sale was refused: {sale.Refusal}.")
     {
         public LoDeSale Sale { get; } = sale;
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề draw {DrawKey} (stream {Stream}): its levers could not be read ({SqlState}); drawn by the generator — a set result for it waits, and the stream's next close cancels it")]
+        public static partial void LeversUnread(ILogger logger, Exception exception, string drawKey, string stream, string sqlState);
     }
 }

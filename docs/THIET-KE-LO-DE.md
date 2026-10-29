@@ -7,7 +7,8 @@ lại theo đề xuất); hợp đồng dây:
 ## Mục lục
 0. Tóm tắt · 1. Phạm vi · 2. Họ game và bản game · 3. Kiến trúc · 4. Luật thuần `Games.LoDe` · 5. Kỳ quay và lịch ·
 6. Lược đồ · 7. Đường tiền · 8. Cổng REST + WS · 9. Live, chat, xếp hạng · 10. Đối soát · 11. Can thiệp (P8) · 12. Vá client ·
-13. Kế hoạch từng bước · 14. Rủi ro · 15. Câu hỏi cho chủ dự án · 16. Tệp dùng chung bị đụng · 17. Thuật ngữ mới
+13. Kế hoạch từng bước · 14. Rủi ro · 15. Câu hỏi cho chủ dự án · 16. Tệp dùng chung bị đụng · 17. Thuật ngữ mới ·
+18. Bot chat và Vinh danh ảo (303) · 19. Vinh danh ảo và bot chat (302) · 20. Trang admin Lô Đề
 
 ---
 
@@ -291,9 +292,9 @@ lái đọc mỗi nhịp, đối soát đọc) và `ix_lode_draw_day` (kỳ củ
 `ClosedSwitchSql`, `game-status` (`StatusSql`) và hai kiểm mồ côi của nén sổ cái (giao dịch / ký quỹ không có kỳ) học `game.lode_draw`,
 kind 26, tham chiếu 13. Nén P7b cho Lô Đề: ✅ V131 (bước 3b) — `THIET-KE-P7B.md` §2.
 
-## 11. Can thiệp (P8, bước 6 — `TINH-NANG-CHO-PHEP.md`, `THIET-KE-ADMIN-CAN-THIEP.md`)
+## 11. Can thiệp (P8, bước 6 — `TINH-NANG-CHO-PHEP.md`, `THIET-KE-ADMIN-CAN-THIEP.md`) — ✅ 303 xong 2026-10-29, chi tiết §20
 Móc sẵn từ bước 2: bảng giải quyết **trong giao dịch đóng** theo thứ tự `set kết quả (một kỳ)` > `auto thua (thanh %)` > `RNG`.
-- **Set kết quả**: admin nhập ĐB (và tuỳ chọn cả bảng) cho kỳ kế của một dòng kỳ/đài; phần thiếu rút RNG.
+- **Set kết quả**: admin nhập ĐB (và tuỳ chọn cả bảng) cho **kỳ đang bán** của một dòng kỳ; phần thiếu rút RNG.
 - **Auto thua**: không gian bảng giải quá lớn để quét ⇒ rút **K bảng ứng viên** bằng RNG mật mã (như "K bộ chia ứng viên" của
   `THIET-KE-CAN-THIEP-GAME-BAI.md`), chấm `HouseNet` bằng `Settlement`, lấy lớn nhất; bảng nhìn tự nhiên vì là bảng RNG thật.
 - Phanh hỏng ⇒ RNG (quy tắc 16); chỉ áp khi đăng ký đóng; audit cùng giao dịch.
@@ -456,3 +457,80 @@ tên đám đông (kind 3), 0 vé, 0 dòng DB, 0 bút toán (test REST đếm).
   - Công tắc `LoDe__Classic__Bots__ChatEnabled`; bật mà không có dòng Guests ⇒ Error lúc khởi động ("nobody talks").
 - Thêm chỗ dùng tên cho 302 (gid nhỏ nhất trong các game có tên đám đông) ⇒ tên khách/người đua của 303, 407, 420, 507 xáo lại mỗi lần
   deploy thêm dòng Crowd:Uses của 302 (hai lần: top ảo, rồi chat), như lúc thêm 303.
+
+## 20. Trang admin Lô Đề — thống kê 302 + 303, set kết quả và auto thua của 303 (chủ dự án duyệt 2026-10-29, kế hoạch 6 bước, bước 6)
+
+Chủ dự án: "Chưa có theo dõi thống kê … trên admin, ví dụ như lô đề nhanh nếu được xây thêm phần set kết quả theo ý muốn"; chốt **set kết
+quả chỉ cho 303** (302 là kết quả nhà nước, §11). Migration `V133_lode_admin.sql` (`20261029180000_LoDeAdmin`).
+
+### 20.1 Thống kê (302 và 303)
+- Trang **Lô Đề** (SPA `web/src/LoDe.tsx`, nhóm "Điều khiển"): hai thẻ 302 / 303, khoảng ngày nghiệp vụ (tối đa 62 ngày), làm mới 3 s một lần.
+- Một lần đọc: `GET /api/admin/games/{302|303}/lode-board?from=yyyy-MM-dd&to=yyyy-MM-dd` ⇒ `game.lode_admin_board` (`SECURITY DEFINER`
+  của `admin_board_reader`, như V140). Gồm:
+  - **tổng**: kỳ đã quyết toán, vé, người, tiền vé, tiền trả; vé đang chờ; vé đã huỷ-hoàn;
+  - **theo loại cược**, **theo dòng kỳ** (303) / **đài** (302);
+  - **20 người** lãi/lỗ nhiều nhất (đánh dấu tài khoản thử);
+  - **30 kỳ quyết toán mới nhất**: ĐB và nguồn bảng giải (rút · admin đặt · auto thua · nguồn · xác nhận tay);
+  - riêng 303: các **kỳ đang bán** và **20 lệnh set kết quả** mới nhất.
+
+### 20.2 Set kết quả (303)
+- `POST /api/admin/games/303/lode-result {stream, special, numbers?, note?}` / `DELETE …?stream=` — superadmin + CSRF (`LoDeResultAdmin`).
+- Cho **kỳ đang bán** của một dòng kỳ (`60` / `180` / `300`). Hai cách:
+  - chỉ **ĐB** (5 chữ số): 26 số còn lại rút RNG mật mã lúc đóng (`AutoLose.WithSpecial`);
+  - **cả 27 số** (ĐB đứng đầu, đúng số chữ số từng giải miền Bắc: 10 × 5, 10 × 4, 3 × 3, 4 × 2).
+- Một lệnh chờ mỗi dòng; đặt lại ⇒ lệnh cũ huỷ ("Thay bằng lệnh mới."). Huỷ tay ⇒ "Admin huỷ lệnh.".
+- Từ chối:
+  - `closed`: giữa hai kỳ, hoặc còn ≤ 1 s tới giờ đóng;
+  - `special` / `numbers`: số không đọc được;
+  - `Disabled`: đăng ký công khai đang mở (cổng lab).
+- Mọi lần đặt / từ chối / huỷ ghi `audit.event` cùng giao dịch (`lode.result.set`, `lode.result.set.refused`, `lode.result.clear`).
+- Hàm ghi duy nhất `game.admin_set_lode_result` (`SECURITY DEFINER` của `result_setter`, như Rồng Hổ V104). `backoffice_app` chỉ đọc và
+  huỷ: không INSERT, không sửa số (test: 42501).
+- Trigger chỉ khẳng định, trên **mọi** UPDATE: lệnh chờ (1) chỉ sang đã áp (2) hoặc đã huỷ (3); lệnh đã xong không đổi gì nữa, kể cả
+  `reason` / `applied_at` (GAM01).
+- Đua nhau (soát đối kháng 2026-10-29):
+  - **Hai lần đặt cùng lúc trên một dòng**: khoá tư vấn theo dòng (`pg_advisory_xact_lock`, lớp `'LDRS'`) ⇒ lần sau chờ lần trước commit
+    rồi thay nó. Không khoá thì lần sau đụng chỉ mục "một lệnh chờ" ⇒ 23505 ⇒ admin nhận lỗi 500.
+  - **Kỳ bị đóng trong lúc đang ghi lệnh**: bước tìm kỳ không khoá gì. Từ INSERT, khoá ngoại của lệnh giữ kỳ (KEY SHARE) tới commit ⇒ lần
+    đóng (FOR UPDATE) chờ rồi áp lệnh. Nếu lần đóng giữ kỳ trước, INSERT chờ nó xong; hàm đọc lại kỳ sau INSERT, thấy đã đóng ⇒ huỷ chính
+    INSERT đó, trả `closed` (không bao giờ báo "đã đặt" cho một lệnh không lần đóng nào áp).
+
+### 20.3 Lúc đóng kỳ (`LoDeDrawStore.CloseAsync`, cùng giao dịch đóng)
+Chỉ khi chooser là `ILoDeLeveredChooser` và `LeversOn` (= đăng ký đóng). 303 dùng `LeveredSheets`; **302 đóng với `chooser: null`**
+(`LoDeClassicDriver.CloseAsync`) ⇒ không bao giờ chạm cần gạt.
+1. Lệnh chờ của **kỳ trước** cùng dòng (kỳ đó đóng mà chưa áp) ⇒ huỷ, lý do "Kỳ … đã đóng khi lệnh chưa áp".
+2. Khoá lệnh của **chính kỳ này** (`FOR UPDATE SKIP LOCKED`).
+3. Chỉ khi không có lệnh **và** kỳ có vé: đọc `game.result_control.auto_lose_percent`.
+
+Thứ tự của `LeveredSheets`: set > auto thua > RNG.
+- Đọc cần gạt nằm trong một **savepoint**: lỗi PostgreSQL ⇒ quay về savepoint, kỳ rút RNG, lệnh vẫn chờ (lần đóng sau của dòng huỷ nó, có lý
+  do). Phanh hỏng thì không ép gì (quy tắc 16). Ghi log **Error** (`Lô Đề draw … its levers could not be read (<SQLSTATE>)`): lỗi kéo dài
+  (vd. mất quyền) tắt lặng mọi cần gạt của mọi kỳ.
+- Bảng của lệnh không dựng được ⇒ lệnh huỷ ("Bảng giải của lệnh không đọc được"), kỳ rút RNG.
+- Sau UPDATE đóng: lệnh đã áp ⇒ `status 2` + `applied_at`. Phải đúng 1 dòng, không thì ném ⇒ cả giao dịch đóng lùi lại.
+- **Quyết toán không đổi**: đọc bảng giải đã ghi lúc đóng, trả từ ký quỹ kỳ như mọi kỳ. Cần gạt chỉ chọn **bảng nào được ghi**.
+
+### 20.4 Auto thua (303)
+- Thanh % chung của nền tảng (trang Auto thua, thêm 303). Mỗi kỳ có vé: trúng khi số RNG mật mã 0–99 `<` % (`AutoLose.Strikes`).
+- Trúng ⇒ rút **200 bảng ứng viên** bằng RNG mật mã, chấm `HouseNet` bằng `Settlement`, lấy bảng nhà cái giữ nhiều nhất (`AutoLose.Worst`;
+  hoà thì bảng đầu). Kỳ không vé không bao giờ bị auto thua.
+
+### 20.5 Kiểm
+- Test PG:
+  - `LoDeLeverTests` (8): set ĐB, cả bảng, cần gạt tắt + huỷ lệnh cũ, auto thua 100 % / 0 %, cần gạt đọc lỗi (+ log Error), bảng không
+    đọc được, lược đồ, **lần đóng chờ lệnh đang ghi rồi áp nó**.
+  - `LoDeResultAdminTests` (6): đặt / thay / huỷ + audit, từ chối, quyền `backoffice_app` (kể cả sửa lệnh đã xong), nội dung bảng thống
+    kê 303 và 302, **hai lần đặt cùng lúc**, **kỳ bị đóng trong lúc ghi lệnh**.
+- Test thuần: `AutoLoseTests` (8).
+- Đột biến đều đỏ:
+  - bỏ qua bảng của lệnh;
+  - `Worst` lấy bảng **ít** nhất;
+  - không đánh dấu lệnh đã áp;
+  - bỏ `catch` của savepoint;
+  - bỏ khoá tư vấn (23505 trên `uq_lode_result_override_pending`);
+  - bỏ bước đọc lại kỳ sau INSERT;
+  - trigger về `UPDATE OF status`;
+  - lần đóng khoá kỳ bằng `FOR NO KEY UPDATE` (không chờ KEY SHARE của lệnh);
+  - bỏ dòng log.
+- Còn để lại (soát đối kháng, không với tới ở số dư sandbox): một bảng ứng viên của auto thua có tổng trả > 2^53 làm `Settlement` ném ⇒ lần
+  đóng ném, người lái thử lại với lượt rút mới.

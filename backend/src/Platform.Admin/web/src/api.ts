@@ -744,3 +744,123 @@ export async function cancelCardHand(id: number): Promise<Result<boolean>> {
     ? { ok: true, value: ((await res.json()) as { cancelled: boolean }).cancelled }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---- Lô Đề (302) and Lô Đề Nhanh (303): the board over a span of business days; 303's set result (V133). ----
+
+export interface LoDeTotals {
+  draws: number
+  tickets: number
+  players: number
+  cost: number
+  returned: number
+  waitingTickets: number
+  waitingCost: number
+  voidedTickets: number
+  voidedCost: number
+}
+
+export interface LoDeKindRow {
+  betKind: number
+  name: string | null
+  tickets: number
+  cost: number
+  returned: number
+}
+
+// A stream of 303 ("60", "180", "300") or a station of 302 (its code, name).
+export interface LoDeStreamRow {
+  stream: string
+  name: string | null
+  draws: number
+  tickets: number
+  cost: number
+  returned: number
+}
+
+export interface LoDePlayerRow {
+  id: number
+  name: string
+  username: string
+  label: string | null
+  test: boolean
+  tickets: number
+  cost: number
+  returned: number
+}
+
+// from: how the sheet was decided (1 drawn, 2 set, 3 auto-lose, 4 the state's two sources, 5 confirmed by hand).
+export interface LoDeRecentDraw {
+  drawKey: string
+  stream: string
+  day: string
+  special: string | null
+  from: number | null
+  tickets: number
+  cost: number
+  returned: number
+}
+
+export interface LoDeLiveDraw {
+  stream: string
+  drawKey: string
+  closesAt: string
+  tickets: number
+  cost: number
+}
+
+// status: 1 pending, 2 applied, 3 cancelled (reason says why).
+export interface LoDeOverride {
+  stream: string
+  drawKey: string
+  special: string
+  whole: boolean
+  status: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+  appliedAt: string | null
+  reason: string | null
+}
+
+export interface LoDeBoard {
+  now: string
+  from: string
+  to: string
+  totals: LoDeTotals
+  kinds: LoDeKindRow[]
+  streams: LoDeStreamRow[]
+  players: LoDePlayerRow[]
+  recent: LoDeRecentDraw[]
+  live: LoDeLiveDraw[]
+  overrides: LoDeOverride[]
+}
+
+// from, to: yyyy-MM-dd business days, at most 62 of them.
+export async function getLoDeBoard(id: number, from: string, to: string): Promise<Result<LoDeBoard>> {
+  const res = await fetch(`/api/admin/games/${id}/lode-board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LoDeBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// A set is for the stream's draw on sale: refused with 409 'closed' (between two draws, or its last second), 409 'disabled'
+// (public sign-up open), 400 'bad_request' (the special or the whole sheet does not read). numbers: the whole sheet, the
+// North's 27 (the special first), or null — every other number drawn at the close.
+export async function setLoDeResult(stream: string, special: string, numbers: string[] | null, note: string | null): Promise<Result<{ stream: string; drawKey: string | null }>> {
+  const res = await fetch(`/api/admin/games/303/lode-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ stream, special, numbers, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { stream: string; drawKey: string | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearLoDeResult(stream: string): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/303/lode-result?stream=${stream}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}

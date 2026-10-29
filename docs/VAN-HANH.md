@@ -2187,6 +2187,22 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 - **Chat và live:** phòng `lode` trong bộ nhớ từng gamehost như 303; phòng vé `lode_ticket` (client gửi sau mỗi lần đặt) server bỏ
   qua. Bảng live chỉ hiện đài đã giữ bảng.
 
+### Lô Đề trên trang admin — thống kê 302 + 303, set kết quả và auto thua của 303 (2026-10-29, `THIET-KE-LO-DE.md` §20)
+- **Trang `Lô Đề`** (nhóm Điều khiển): thẻ 302 / 303, khoảng ngày (tối đa 62 ngày), tự làm mới 3 s. Đọc
+  `GET /api/admin/games/{302|303}/lode-board?from=&to=` (hàm `game.lode_admin_board`, V133).
+- **Set kết quả 303** (chỉ superadmin, khi đăng ký công khai ĐÓNG): chọn dòng kỳ 1p / 3p / 5p, nhập ĐB (26 số còn lại rút lúc đóng) hoặc
+  cả 27 số ⇒ áp cho **kỳ đang bán** của dòng đó, lúc kỳ đóng. Đặt lại thay lệnh cũ; nút huỷ huỷ lệnh chờ. Còn ≤ 1 s tới giờ đóng ⇒ từ chối
+  ("closed"), đặt lại cho kỳ sau.
+- **Auto thua 303**: trang Auto thua (đã có 303). Kỳ không vé không bị auto thua.
+- **Xem lệnh** bằng psql (vai trò chủ):
+  `SELECT id, stream, draw_id, special, numbers IS NOT NULL AS whole, status, created_by, applied_at, reason FROM game.lode_result_override ORDER BY id DESC LIMIT 20;`
+  — `status` 1 chờ · 2 đã áp · 3 đã huỷ (có lý do). Kỳ đã áp: `SELECT draw_key, sheet[1], sheet_from FROM game.lode_draw WHERE id = <draw_id>;`
+  (`sheet_from` 2 = admin đặt, 3 = auto thua, 1 = rút). Audit: `SELECT * FROM audit.event WHERE action LIKE 'lode.%' ORDER BY id DESC;`
+- **Lệnh chờ không áp:** kỳ của nó đóng lúc cần gạt đọc lỗi ⇒ kỳ rút RNG, lệnh còn chờ tới lần đóng sau của dòng (huỷ, lý do "Kỳ … đã đóng
+  khi lệnh chưa áp"). Đó là thiết kế (phanh hỏng thì không ép gì). Log gamehost có dòng **Error**
+  `Lô Đề draw <kỳ> (stream <dòng>): its levers could not be read (<SQLSTATE>)` — lặp lại mỗi kỳ ⇒ cần gạt đã tắt lặng (vd. mất quyền
+  `SELECT` trên `game.lode_result_override`): sửa quyền, đừng bỏ qua.
+
 ## 16. Slot của máy chủ bàn bài: xem, đổi slot phục vụ (P6.2b)
 
 Mỗi màu giữ một slot bàn bài (xanh lam slot 1, xanh lá slot 2; `game.card_host`). Một slot **phục vụ** (state 1) nhận bàn và

@@ -190,6 +190,72 @@ public sealed class DrawnSheets(IRandomSource source) : ILoDeSheetChooser
     }
 }
 
+/// <summary>A pending set result of a Lô Đề Nhanh draw (game.lode_result_override, V133): its special prize, and its whole sheet when one was set.</summary>
+public sealed record LoDeSetResult(long Id, string Special, IReadOnlyList<string>? Numbers);
+
+/// <summary>
+/// What the admin's levers say of a draw at its close, read in the close's transaction: its set result, when one is pending for
+/// it, and the auto-lose lever's percent (game.result_control; read only when nothing is set and the draw has a ticket).
+/// </summary>
+public sealed record LoDeLevers(LoDeSetResult? SetResult, int AutoLosePercent);
+
+/// <summary>
+/// A chooser the admin's levers steer (docs/THIET-KE-LO-DE.md §11): the close reads <see cref="LoDeLevers"/> for it while its
+/// levers are on (<see cref="LeversOn"/>), and hands them over — null when they could not be read: nothing is forced then.
+/// </summary>
+public interface ILoDeLeveredChooser : ILoDeSheetChooser
+{
+    bool LeversOn { get; }
+
+    (PrizeSheet Sheet, LoDeSheetSource From) Choose(LoDeDrawRecord draw, IReadOnlyList<Ticket> tickets, LoDeLevers? levers);
+}
+
+/// <summary>
+/// Lô Đề Nhanh's sheets with the admin's levers (docs/THIET-KE-LO-DE.md §11), in their order: a set result (its whole sheet, or
+/// its special prize with every other number drawn) > the auto-lose lever, when it strikes (of <see cref="Candidates"/> drawn
+/// sheets the one the house keeps most on) > the cryptographic generator. Levers are on only while public sign-up is closed (the
+/// lab gate, as every game's set result); off, every sheet is drawn and nothing is read. A set sheet that does not read (its
+/// numbers not the North's) is never laid: the draw is drawn, and the close cancels the set result.
+/// </summary>
+public sealed class LeveredSheets(IRandomSource source, bool leversOn) : ILoDeLeveredChooser
+{
+    /// <summary>How many drawn sheets the auto-lose lever chooses among: enough that the house's best of them is near its best of all.</summary>
+    public const int Candidates = 200;
+
+    public bool LeversOn => leversOn;
+
+    public (PrizeSheet Sheet, LoDeSheetSource From) Choose(LoDeDrawRecord draw, IReadOnlyList<Ticket> tickets) => Choose(draw, tickets, null);
+
+    public (PrizeSheet Sheet, LoDeSheetSource From) Choose(LoDeDrawRecord draw, IReadOnlyList<Ticket> tickets, LoDeLevers? levers)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        ArgumentNullException.ThrowIfNull(tickets);
+        if (levers?.SetResult is { } set && SheetOf(draw.Layout, set) is { } sheet)
+        {
+            return (sheet, LoDeSheetSource.Set);
+        }
+
+        if (levers is { AutoLosePercent: > 0 } && tickets.Count > 0 && AutoLose.Strikes(levers.AutoLosePercent, source.NextBelow(100)))
+        {
+            return (AutoLose.Worst(draw.Layout, tickets, Candidates, source), LoDeSheetSource.AutoLose);
+        }
+
+        return (PrizeSheet.Draw(draw.Layout, source), LoDeSheetSource.Drawn);
+    }
+
+    private PrizeSheet? SheetOf(SheetLayout layout, LoDeSetResult set)
+    {
+        try
+        {
+            return set.Numbers is { } numbers ? new PrizeSheet(layout, numbers) : AutoLose.WithSpecial(layout, set.Special, source);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+}
+
 /// <summary>A settlement or void found the escrow not adding up to the draw's tickets: nothing was paid (CLAUDE.md rule 16).</summary>
 public sealed class LoDeEscrowMismatchException(long drawId, string detail)
     : Exception($"Lô Đề draw {drawId}: {detail}; nothing was paid.")

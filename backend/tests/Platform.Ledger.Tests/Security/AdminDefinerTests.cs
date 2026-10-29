@@ -39,9 +39,9 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
 
         Assert.Equal(
             "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
-            + "admin_set_rongho_result:result_setter,"
-            + "baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,rongho_admin_table:admin_board_reader,"
-            + "taixiu_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
+            + "admin_set_lode_result:result_setter,admin_set_rongho_result:result_setter,"
+            + "baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,"
+            + "rongho_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
@@ -49,7 +49,8 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                  WHERE p.pronamespace = 'game'::regnamespace AND p.prosecdef
                    AND p.proname IN ('taixiu_admin_table', 'baucua_admin_table', 'xocdia_admin_table', 'live_round_has_real_bettor',
                                      'rongho_admin_table', 'admin_ask_baucua_jackpot', 'admin_ask_xocdia_jackpot',
-                                     'admin_ask_rongho_jackpot', 'baccarat_admin_table', 'admin_set_rongho_result')
+                                     'admin_ask_rongho_jackpot', 'baccarat_admin_table', 'admin_set_rongho_result',
+                                     'admin_set_lode_result', 'lode_admin_board')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """

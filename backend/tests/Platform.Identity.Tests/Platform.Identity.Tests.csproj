@@ -29,6 +29,8 @@
     <Compile Include="..\Platform.Ledger.Tests\Infrastructure\SeverableTcpProxy.cs" Link="Infrastructure\SeverableTcpProxy.cs" />
     <!-- Tài Xỉu rounds played through the real store: the lines of the game history's contract (HistoryEndpointContractTests). -->
     <Compile Include="..\Platform.Ledger.Tests\TaiXiu\TaiXiuWorld.cs" Link="Infrastructure\TaiXiuWorld.cs" />
+    <!-- Lô Đề draws played through the real store: what the admin page's board tells of them (LoDeResultAdminTests). -->
+    <Compile Include="..\Platform.Ledger.Tests\LoDe\LoDeWorld.cs" Link="Infrastructure\LoDeWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />
   </ItemGroup>

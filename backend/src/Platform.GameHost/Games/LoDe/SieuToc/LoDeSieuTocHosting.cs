@@ -12,6 +12,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Identity;
 
 namespace Platform.GameHost.Games.LoDe.SieuToc;
 
@@ -64,8 +65,9 @@ internal static class LoDeSieuTocHosting
                 provider.GetRequiredService<LoDeDrawStore>(),
                 provider.GetRequiredService<IGameSwitches>(),
                 provider.GetRequiredService<LoDeSieuTocOptions>(),
-                // The cryptographic generator (CLAUDE.md rule 15); the admin's levers come with P8 (§11).
-                new DrawnSheets(new CryptoRandomSource()),
+                // The cryptographic generator (CLAUDE.md rule 15), steered by the admin's levers (§11) only while public
+                // sign-up is closed — the lab gate of every game's set result.
+                new LeveredSheets(new CryptoRandomSource(), IdentityOptions.RegistrationClosed(configuration)),
                 provider.GetRequiredService<BusinessCalendar>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<ILogger<LoDeSieuTocDriver>>()))

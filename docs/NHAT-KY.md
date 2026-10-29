@@ -5,6 +5,55 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề: trang admin — thống kê 302 + 303, set kết quả và auto thua của 303 (kế hoạch 6 bước, bước 6)
+
+- **Việc** (chủ dự án: "chưa có theo dõi thống kê trên admin … lô đề nhanh nếu được xây thêm phần set kết quả theo ý muốn"; chốt **set kết
+  quả chỉ 303**). Chi tiết: `THIET-KE-LO-DE.md` §20; vận hành: `VAN-HANH.md` (mục Lô Đề trên trang admin).
+- **Tệp chính:**
+  - `V133_lode_admin.sql` (`20261029180000_LoDeAdmin`): bảng `game.lode_result_override` + trigger chỉ khẳng định chuyển trạng thái;
+    `game.admin_set_lode_result` (definer `result_setter`); `game.lode_admin_board` (definer `admin_board_reader`).
+  - `Games.LoDe/AutoLose.cs`: `Strikes`, `Worst`, `WithSpecial`.
+  - `LoDeRecords.cs` (`LoDeLevers`, `ILoDeLeveredChooser`, `LeveredSheets`); `LoDeDrawStore.CloseAsync` (savepoint, `ReadLeversAsync`,
+    `EndSetResultAsync`); `LoDeSieuTocHosting` (303 đóng bằng `LeveredSheets`, cần gạt bật khi đăng ký đóng).
+  - `Backoffice/LoDeResultAdmin.cs`; `AdminGameEndpoints` (`lode-board`, `lode-result`); SPA `LoDe.tsx` + 303 trên trang Auto thua.
+- **Nghiệp vụ đổi:**
+  - Kỳ 303 đóng theo thứ tự set > auto thua > RNG, trong chính giao dịch đóng. Quyết toán không đổi: trả theo bảng đã ghi lúc đóng.
+  - 302 vẫn đóng với `chooser: null` — không cần gạt nào chạm được.
+- **Đánh đổi:**
+  - Cần gạt đọc lỗi ⇒ kỳ rút RNG, không ép gì (quy tắc 16). Lệnh còn chờ thì lần đóng sau của dòng huỷ nó, có lý do. Không chặn việc đóng
+    kỳ vì cần gạt.
+  - Auto thua lấy bảng tốt nhất cho nhà cái trong 200 bảng RNG thật: bảng nhìn tự nhiên, không phải bảng tệ nhất tuyệt đối.
+  - Admin chỉ đặt được cho **kỳ đang bán**, còn > 1 s tới giờ đóng ⇒ không có lệnh nào "đặt cho kỳ sau".
+- **Soát đối kháng** (một vòng, agent riêng không neo vào kết luận của mình): không lỗi nào làm sai tiền hay kẹt kỳ. Vá cả bốn lỗi nhỏ
+  (V133 chưa deploy nên sửa thẳng migration):
+  - lệnh được báo "đã đặt" mà không bao giờ áp: kỳ bị đóng giữa bước tìm kỳ (không khoá) và INSERT ⇒ hàm đọc lại kỳ sau INSERT (lúc khoá
+    ngoại đã giữ kỳ), đã đóng thì huỷ INSERT trong khối con, trả `closed`;
+  - hai lần đặt cùng lúc trên một dòng ⇒ 23505 ⇒ lỗi 500: khoá tư vấn theo dòng, lần sau chờ rồi thay;
+  - cần gạt đọc lỗi bị nuốt im: giờ log Error (`LoDeDrawStore` nhận `ILogger` tuỳ chọn);
+  - lệnh đã xong vẫn sửa được `reason` / `applied_at` (trigger chỉ `UPDATE OF status`): trigger chạy trên mọi UPDATE.
+  - Để lại: bảng ứng viên auto thua có tổng trả > 2^53 làm lần đóng ném (người lái thử lại) — không với tới ở số dư sandbox.
+  - 🔴 **Cùng hình dạng ở làn khác — chưa sửa, báo chủ dự án:** Rồng Hổ `game.admin_set_rongho_result` (V104:97-132 không khoá tư vấn, không
+    đọc lại vòng sau INSERT; trigger V104:82 chỉ `UPDATE OF status`). Baccarat (V150:303-323, khuôn của Bầu Cua V047) chưa soát.
+- **Test (PG thật):**
+  - `LoDeLeverTests` 8 (thêm: lần đóng chờ lệnh đang ghi rồi áp nó; log Error khi cần gạt đọc lỗi);
+  - `LoDeResultAdminTests` 6 (vai trò `backoffice_app`; thêm: hai lần đặt cùng lúc, kỳ bị đóng trong lúc ghi lệnh, sửa lệnh đã xong ⇒ GAM01);
+  - `AutoLoseTests` 8;
+  - `AdminDefinerTests` và `LiveMigrationTests` biết hai hàm mới.
+  - Cụm Lô Đề: thuần 135, Ledger 34, GameHost 91; Ledger dùng chung 35; Identity 128; kiến trúc 57 — xanh. SPA: `npm run build` xanh.
+- **Đột biến** (đều ĐỎ rồi khôi phục, so `sha256`):
+  - bỏ qua bảng của lệnh ⇒ 2 bài Ledger + bài bảng thống kê đỏ;
+  - `Worst` lấy bảng ít nhất ⇒ bài thuần + bài auto thua 100 % đỏ;
+  - không kết thúc lệnh sau đóng ⇒ 3 bài Ledger + bài bảng thống kê đỏ;
+  - bỏ `catch` của savepoint ⇒ bài "cần gạt đọc lỗi" đỏ;
+  - bỏ khoá tư vấn ⇒ bài hai lần đặt đỏ (23505 trên `uq_lode_result_override_pending`, đúng như soát nói);
+  - bỏ bước đọc lại kỳ ⇒ bài kỳ bị đóng trong lúc ghi đỏ;
+  - trigger về `UPDATE OF status` ⇒ hai bài quyền đỏ;
+  - lần đóng khoá kỳ bằng `FOR NO KEY UPDATE` ⇒ bài lần đóng chờ lệnh đỏ (khoá đó chịu lực, giờ có test giữ);
+  - bỏ dòng log ⇒ bài cần gạt đọc lỗi đỏ.
+- 🔴 **Cạm bẫy:**
+  - `jsonb` giữ thứ tự khoá của nó, không theo thứ tự hàm viết ⇒ test so đối tượng sau khi xếp khoá.
+  - Chọn SQLSTATE riêng phải `grep` cả dòng `USING ERRCODE` tách dòng: GAM17, GAM18 đã có người dùng (V019…) ⇒ dùng GAM19.
+
 ## 2026-10-29 — Bot game bài: bot ngồi chờ thật (hướng D) — số ở sảnh là bot ngồi thật, lõi bàn biết ghế máy
 
 - **Việc** (chủ dự án, kèm ảnh ô Tiến Lên 1K "14 người"): bấm vào thì bàn trống rồi bot mới vào ⇒ người để ý biết ngay là bot;
