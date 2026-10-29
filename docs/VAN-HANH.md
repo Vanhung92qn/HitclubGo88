@@ -2827,8 +2827,15 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 14
 - Chỉ nổ ở ba cửa: **1 Rồng** (5 viên vàng), **2 Hổ** (5 viên tím), **3 Hòa** (5 viên xanh). Cửa màu và cửa 0 bị từ chối.
 - Ván nổ: một cặp lá bên đó thắng (rút đều trên mọi cặp của bên đó), 5 viên cùng màu. Hũ chia cho tên bàn ảo cược **đúng cửa nổ**
   (Q8).
-- Ngoài cổng như trên, ván đã được **đặt kết quả** (chỉnh cầu) cũng huỷ lệnh nổ, với lý do riêng.
-- Nút trên trang admin "Rồng Hổ" gọi cùng chỗ (hàm `game.admin_ask_rongho_jackpot`).
+- **Cổng của Rồng Hổ hẹp hơn cổng Chặt** (chủ dự án chốt 2026-10-29): chỉ cược tiền thật **đúng cửa nổ** (1/2/3, không tính cửa
+  màu) mới chặn. Lúc đặt lệnh mà đã có người thật cược cửa đó ⇒ từ chối. Đặt rồi mới có người cược cửa đó ⇒ huỷ lúc khoá ván.
+  Người thật cược cửa khác **không** chặn: ván vẫn nổ và lá của ván nổ quyết toán các cược đó như mọi ván. DB cũng chặn một lần
+  nổ trên cửa có ví cược (trigger `GAM02`, V104).
+- Ván đã được **đặt kết quả** (chỉnh cầu) thì không nhận lệnh nổ, và lệnh nổ đã có bị huỷ với lý do riêng. Thứ tự lúc khoá ván:
+  chỉnh cầu > nổ hũ > auto-lose (auto-lose không chạy đè lệnh nổ sẽ nổ).
+- Nút trên trang admin "Rồng Hổ" gọi cùng chỗ (hàm `game.admin_ask_rongho_jackpot`, trả lý do từ chối: `closed` · `wallet` ·
+  `forced` · `standing`). Chỉnh cầu trên trang đó cũng chỉ cho **phiên đang nhận cược** (hàm `game.admin_set_rongho_result`):
+  giữa hai ván hoặc trong giây cuối thì bị từ chối, và lệnh không áp sang phiên sau.
 
 ```bash
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 507 --gate 2 --by hung --note "thử nổ Hổ"

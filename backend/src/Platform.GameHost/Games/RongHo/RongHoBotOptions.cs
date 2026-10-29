@@ -6,7 +6,7 @@ namespace Platform.GameHost.Games.RongHo;
 /// Rồng Hổ's virtual table and what goes with it, read once at startup (docs/THIET-KE-RONG-HO.md §7; owner Q3, 2026-10-28).
 /// Display-only, as Sicbo's: the table's guests (<see cref="Enabled"/>) — the crowd's names (kind 3) at the table with money
 /// of the table's own, never a bet, a row or a ledger entry —, their chat (<see cref="ChatEnabled"/>,
-/// <see cref="ChatPerHour"/>) and the virtual top (<see cref="VirtualTopEnabled"/>), each with a switch of its own and every
+/// <see cref="ChatPerMinute"/>) and the virtual top (<see cref="VirtualTopEnabled"/>), each with a switch of its own and every
 /// one OFF unless set; chat and top only ever while the table is on. Which names are at the table is the bot layer's
 /// (CrowdNames over Crowd:Uses:&lt;gid&gt;, docs/THIET-KE-BOT-CHUNG.md §2.1; owner, 2026-10-16: no wallet bot at a seated table).
 /// The game reads <see cref="Section"/>.
@@ -18,19 +18,20 @@ internal sealed class RongHoBotOptions
 
     public const string EnabledKey = Section + ":Enabled";
     public const string ChatEnabledKey = Section + ":ChatEnabled";
-    public const string ChatPerHourKey = Section + ":ChatPerHour";
+    public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
     public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
 
     /// <summary>
-    /// Bot chat lines an hour at the table, every bot together: sparse, as Bầu Cua's — about one every four minutes.
+    /// Bot chat lines a minute at the table, every bot together: lively, as Xóc Đĩa's and Sicbo's (Tài Xỉu's bucket; the owner,
+    /// 2026-10-29: "sôi như Xóc Đĩa/Baccarat" — the sparse 15 an hour of 2026-10-28 left the table silent).
     /// </summary>
-    public const int DefaultChatPerHour = 15;
+    public const int DefaultChatPerMinute = 20;
 
-    private RongHoBotOptions(bool enabled, bool chatEnabled, int chatPerHour, bool virtualTopEnabled)
+    private RongHoBotOptions(bool enabled, bool chatEnabled, int chatPerMinute, bool virtualTopEnabled)
     {
         Enabled = enabled;
         ChatEnabled = Enabled && chatEnabled;
-        ChatPerHour = chatPerHour;
+        ChatPerMinute = chatPerMinute;
         VirtualTopEnabled = Enabled && virtualTopEnabled;
     }
 
@@ -40,8 +41,8 @@ internal sealed class RongHoBotOptions
     /// <summary>Whether the guests chat at the table: off unless set, and only while <see cref="Enabled"/>.</summary>
     public bool ChatEnabled { get; }
 
-    /// <summary>The ceiling on the guests' chat lines an hour, however many guests there are (<see cref="DefaultChatPerHour"/>).</summary>
-    public int ChatPerHour { get; }
+    /// <summary>The ceiling on the guests' chat lines a minute, however many guests there are (<see cref="DefaultChatPerMinute"/>).</summary>
+    public int ChatPerMinute { get; }
 
     /// <summary>
     /// Whether the day's top winners show the virtual top's racers beside the real winners: off unless set, and only while
@@ -60,7 +61,7 @@ internal sealed class RongHoBotOptions
         return new RongHoBotOptions(
             Flag(configuration, section + ":Enabled"),
             Flag(configuration, section + ":ChatEnabled"),
-            (int)WholeNumber(configuration, section + ":ChatPerHour", DefaultChatPerHour, 0, 3_600),
+            (int)WholeNumber(configuration, section + ":ChatPerMinute", DefaultChatPerMinute, 0, 600),
             Flag(configuration, section + ":VirtualTopEnabled"));
     }
 

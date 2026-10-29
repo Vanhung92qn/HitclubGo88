@@ -264,6 +264,9 @@ thắng hiện ~3,7 s sau 907; lá biến mất 7 s sau đó (AN:354-376). 908 �
     một trang (client hỏi 4).
   - Không gửi 10000 (§9).
   - Kiểm: `SocketGatewayTests.RongHoJackpot.cs` (JSON + MessagePack), `RongHoFramesTests`.
+- **Khi nào ván nổ (2c, chủ dự án chốt 2026-10-29 — Q9, Q10):** lệnh nổ của phiên đang chạy chỉ bị chặn bởi cược tiền thật
+  **đúng cửa nổ** (1/2/3). Ván nổ vẫn có thể có cược thật ở cửa khác: khung 907 / 908 của ván đó như mọi ván (cặp lá bên nổ thắng,
+  cược thật quyết toán theo cặp lá đó); 206 chỉ liệt kê tên ảo. Không đổi hình dạng khung nào.
 
 ## 9. Không gửi
 `USER_INFO` 100 (L7 cổng Dual), 303 (§4), 205, 10000 (`JACKPOT_IN_GAME_DUAL` — chỉ có nghĩa với `DualSocket`), 900-series nhà cái bán cửa

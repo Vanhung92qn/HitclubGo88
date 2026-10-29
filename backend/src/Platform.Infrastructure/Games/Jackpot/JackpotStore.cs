@@ -62,7 +62,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     /// Refused, nothing written, when the round already has an ask that stands, or the game has no jackpot. Otherwise written
     /// ASKED: the round's close decides. The caller commits.
     /// </summary>
-    public static async Task<JackpotAsked> AskWithinAsync(
+    public static Task<JackpotAsked> AskWithinAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         short gameId,
@@ -72,6 +72,24 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         string by,
         string? note,
         bool anyWallet,
+        CancellationToken cancellationToken) =>
+        AskWithinAsync(connection, transaction, gameId, roundId, gn, gate, by, note, anyWallet ? Reasons.WalletsAtAsk(gn) : null, cancellationToken);
+
+    /// <summary>
+    /// <see cref="AskWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, int, string, string?, bool, CancellationToken)"/>
+    /// for a family that says itself why the round cannot pop (Rồng Hổ: a wallet on the asked gate, a result set for the round):
+    /// a <paramref name="refusal"/> writes the ask CANCELLED at once, with it as the reason.
+    /// </summary>
+    public static async Task<JackpotAsked> AskWithinAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        int gate,
+        string by,
+        string? note,
+        string? refusal,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
@@ -87,12 +105,11 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
             }
         }
 
-        if (anyWallet)
+        if (refusal is not null)
         {
-            var reason = Reasons.WalletsAtAsk(gn);
-            var cancelled = await InsertAsync(connection, transaction, gameId, roundId, gn, gate, by, note, JackpotPopStatus.Cancelled, reason, cancellationToken).ConfigureAwait(false)
+            var cancelled = await InsertAsync(connection, transaction, gameId, roundId, gn, gate, by, note, JackpotPopStatus.Cancelled, refusal, cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidOperationException($"The jackpot ask of game {gameId} for round {roundId} was not written.");
-            return new JackpotAsked(cancelled, reason);
+            return new JackpotAsked(cancelled, refusal);
         }
 
         if (await InsertAsync(connection, transaction, gameId, roundId, gn, gate, by, note, JackpotPopStatus.Asked, null, cancellationToken).ConfigureAwait(false) is { } asked)
@@ -261,7 +278,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     /// for a game whose levers may force a round's result with nobody betting (Rồng Hổ's set result): a <paramref name="forced"/>
     /// round cancels its ask as a wallet bet does, with its own reason (<see cref="Reasons.ForcedAtClose"/>).
     /// </summary>
-    public static async Task<JackpotPop?> CloseRoundWithinAsync(
+    public static Task<JackpotPop?> CloseRoundWithinAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         short gameId,
@@ -269,6 +286,47 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         long gn,
         long walletStake,
         bool anyWallet,
+        bool forced,
+        JackpotClose jackpot,
+        Func<int, IReadOnlyList<int>> resultsOf,
+        CancellationToken cancellationToken) =>
+        CloseRoundWithinAsync(
+            connection, transaction, gameId, roundId, gn, walletStake, _ => anyWallet, Reasons.WalletsAtClose, forced, jackpot, resultsOf, cancellationToken);
+
+    /// <summary>
+    /// <see cref="CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, bool, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>
+    /// for a game whose ask a wallet cancels only on its own gate (Rồng Hổ, the owner 2026-10-29: "không nổ hũ khi có người thật
+    /// đặt cược cửa đó"): <paramref name="walletGates"/> are the gates a wallet bet in the round; an ask on any other gate pops
+    /// over the wallets' bets — the round's result, laid for the gate, settles them as any result does.
+    /// </summary>
+    public static Task<JackpotPop?> CloseRoundWithinAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        long walletStake,
+        IReadOnlySet<int> walletGates,
+        bool forced,
+        JackpotClose jackpot,
+        Func<int, IReadOnlyList<int>> resultsOf,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(walletGates);
+        return CloseRoundWithinAsync(
+            connection, transaction, gameId, roundId, gn, walletStake, walletGates.Contains, Reasons.WalletOnGateAtClose, forced, jackpot, resultsOf, cancellationToken);
+    }
+
+    // The close of both: walletOn says whether a wallet cancels an ask on a gate, walletReason what the operator is told then.
+    private static async Task<JackpotPop?> CloseRoundWithinAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        long walletStake,
+        Func<int, bool> walletOn,
+        Func<long, string> walletReason,
         bool forced,
         JackpotClose jackpot,
         Func<int, IReadOnlyList<int>> resultsOf,
@@ -320,10 +378,13 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         if (await ReadAskedAsync(connection, transaction, gameId, roundId, cancellationToken).ConfigureAwait(false) is { } ask)
         {
             var names = jackpot.NamesByGate.GetValueOrDefault(ask.Gate) ?? [];
-            var shares = anyWallet || forced ? [] : JackpotShares.Split(amount, names);
+            var wallet = walletOn(ask.Gate);
+            var shares = wallet || forced ? [] : JackpotShares.Split(amount, names);
             if (shares.Count == 0)
             {
-                var reason = anyWallet ? Reasons.WalletsAtClose(gn) : forced ? Reasons.ForcedAtClose(gn) : Reasons.NobodyOnTheGate(gn);
+                // Nobody on the gate before forced: a gate-scoped game's auto-lose may strike a round whose ask could not pop for
+                // want of names, and no result was set there (the review of 2026-10-29).
+                var reason = wallet ? walletReason(gn) : (names.Count == 0 || !forced) ? Reasons.NobodyOnTheGate(gn) : Reasons.ForcedAtClose(gn);
                 decided = await CancelAsync(connection, transaction, ask.Id, reason, cancellationToken).ConfigureAwait(false);
             }
             else
@@ -406,6 +467,17 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Bigint(roundId));
         return await ReadOneAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The ask of round <paramref name="roundId"/> not decided yet, locked, in the close's transaction — for a family whose levers
+    /// give way to it (Rồng Hổ's auto-lose does not run over an ask that will pop) — or null.
+    /// </summary>
+    public static Task<JackpotPop?> ReadAskedWithinAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, long roundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        return ReadAskedAsync(connection, transaction, gameId, roundId, cancellationToken);
     }
 
     private static async Task<JackpotPop?> ReadAskedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, long roundId, CancellationToken cancellationToken)
@@ -538,5 +610,11 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         public static string ForcedAtClose(long gn) => $"Ván #{Number(gn)} đã được đặt kết quả (chỉnh cầu) — lệnh nổ bị huỷ, không tác dụng.";
 
         public static string NobodyOnTheGate(long gn) => $"Ván #{Number(gn)} không có ai cược cửa nổ — lệnh nổ bị huỷ.";
+
+        public static string WalletOnGateAtAsk(long gn) => $"Ván #{Number(gn)} đang có người thật cược đúng cửa nổ — lệnh nổ bị huỷ, không tác dụng.";
+
+        public static string WalletOnGateAtClose(long gn) => $"Ván #{Number(gn)} có người thật cược đúng cửa nổ sau lệnh nổ — lệnh nổ bị huỷ, không tác dụng.";
+
+        public static string ForcedAtAsk(long gn) => $"Ván #{Number(gn)} đã được đặt kết quả (chỉnh cầu) — lệnh nổ bị huỷ, không tác dụng.";
     }
 }

@@ -255,10 +255,11 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
     /// <summary>
     /// The close (<see cref="CloseAsync(RongHoLease, long, CancellationToken)"/>) deciding the game's jackpot ask in its
-    /// transaction when <paramref name="jackpot"/> is given (docs/THIET-KE-HU.md model A; docs/THIET-KE-RONG-HO.md §8): after the
-    /// levers, the wallets' positions are read afresh — every batch the lock waited for is in — and
-    /// <see cref="JackpotStore.CloseRoundWithinAsync"/> adds the round to the pool and decides the ask: cancelled when a wallet
-    /// bet or a result was forced, or nobody of the virtual table was shown on the gate; popped otherwise, and the close then
+    /// transaction when <paramref name="jackpot"/> is given (docs/THIET-KE-HU.md model A; docs/THIET-KE-RONG-HO.md §8): the
+    /// wallets' positions are read afresh — every batch the lock waited for is in —, an ask that will pop holds auto-lose back,
+    /// and after the levers <see cref="JackpotStore.CloseRoundWithinAsync"/> adds the round to the pool and decides the ask:
+    /// cancelled when a wallet bet its gate or a result was set, or nobody of the virtual table was shown on the gate; popped
+    /// otherwise — over the wallets' bets on the other gates, which its result settles as any result —, and the close then
     /// lays the side's pair (<see cref="JackpotPattern.DealFor"/>) and five gems of the gate's colour. A statement of the
     /// jackpot's the database refuses rolls back to its savepoint: the round closes without it, and the next close cancels the
     /// ask (its sweep).
@@ -305,40 +306,47 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             gn = number;
         }
 
-        // A fresh statement: every batch the lock waited for has committed, and none can follow it. The levers sit on top of
-        // the shoe's deal, never in the way of the close: a statement of theirs the database refuses (the dial or the override
-        // unreadable, a grant gone) rolls back to the savepoint and the round closes on the shoe's deal, the override left
-        // pending — a refused statement would otherwise abort the whole transaction, and the round would stay open past its
-        // time (the review of 2026-10-28).
-        Coup? forced = null;
-        if (levers)
-        {
-            forced = await ForceAtCloseAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
-        }
-
-        JackpotPop? decided = null;
-        Coup? popped = null;
-        SlotGems? popGems = null;
+        // Fresh statements: every batch the lock waited for has committed, and none can follow it. First what the jackpot sees —
+        // the wallets' stake, the gates they bet, the round's ask: an ask on a gate no wallet bet, with names of the virtual table
+        // on it, will pop, and auto-lose gives way to it (the owner, 2026-10-29: the admin's set result, then the admin's
+        // jackpot, then the dial). A statement of the jackpot's the database refuses rolls back to its savepoint: the round
+        // closes without its jackpot, and the next close cancels the ask (its sweep).
+        JackpotSight? sight = null;
         if (jackpot is not null)
         {
             await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
             try
             {
-                long walletStake;
-                bool anyWallet;
-                await using (var positions = new NpgsqlCommand(
-                    "SELECT count(*), coalesce(sum(p.stake), 0)::bigint FROM game.rongho_round_player AS p WHERE p.round_id = $1", connection, transaction))
-                {
-                    positions.Parameters.Add(Bigint(roundId));
-                    await using var reader = await positions.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-                    await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-                    anyWallet = reader.GetInt64(0) > 0;
-                    walletStake = reader.GetInt64(1);
-                }
+                sight = await SeeJackpotAsync(connection, transaction, roundId, jackpot, cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException)
+            {
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                sight = null;
+            }
+        }
 
+        // The levers sit on top of the shoe's deal, never in the way of the close: a statement of theirs the database refuses
+        // (the dial or the override unreadable, a grant gone) rolls back to the savepoint and the round closes on the shoe's
+        // deal, the override left pending — a refused statement would otherwise abort the whole transaction, and the round
+        // would stay open past its time (the review of 2026-10-28).
+        Coup? forced = null;
+        if (levers)
+        {
+            forced = await ForceAtCloseAsync(connection, transaction, roundId, autoLose: sight is not { WillPop: true }, cancellationToken).ConfigureAwait(false);
+        }
+
+        JackpotPop? decided = null;
+        Coup? popped = null;
+        SlotGems? popGems = null;
+        if (jackpot is not null && sight is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
                 Coup? drawn = null;
                 decided = await JackpotStore.CloseRoundWithinAsync(
-                    connection, transaction, GameId, roundId, gn, walletStake, anyWallet, forced is not null, jackpot,
+                    connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.WalletGates, forced is not null, jackpot,
                     gate =>
                     {
                         drawn = JackpotPattern.DealFor((Gate)gate, AutoLoseRandom);
@@ -396,18 +404,54 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     }
 
     /// <summary>
-    /// The admin's levers in the close's transaction, while public sign-up is closed: a pending set result first, else
-    /// auto-lose — the coup laid, or null for the shoe's deal. A statement of theirs the database refuses rolls back to the
-    /// savepoint: the shoe's deal, the override left pending.
+    /// What the jackpot sees of a closing round, after the close's lock: the wallets' stake (it adds to the pool), the gates a
+    /// wallet bet (an ask on one of them is cancelled — the owner, 2026-10-29: only the asked gate, never a colour gate of its
+    /// side), and whether the round's ask will pop — on a gate no wallet bet, with names of the virtual table on it.
     /// </summary>
-    private async Task<Coup?> ForceAtCloseAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, CancellationToken cancellationToken)
+    private async Task<JackpotSight> SeeJackpotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, JackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        long walletStake;
+        await using (var positions = new NpgsqlCommand(
+            "SELECT coalesce(sum(p.stake), 0)::bigint FROM game.rongho_round_player AS p WHERE p.round_id = $1", connection, transaction))
+        {
+            positions.Parameters.Add(Bigint(roundId));
+            walletStake = (long)(await positions.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var walletGates = new HashSet<int>();
+        await using (var gates = new NpgsqlCommand(
+            "SELECT g.gate FROM game.rongho_round_gate AS g WHERE g.round_id = $1 AND g.stake > 0", connection, transaction))
+        {
+            gates.Parameters.Add(Bigint(roundId));
+            await using var reader = await gates.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                walletGates.Add(reader.GetInt16(0));
+            }
+        }
+
+        var ask = await JackpotStore.ReadAskedWithinAsync(connection, transaction, GameId, roundId, cancellationToken).ConfigureAwait(false);
+        var willPop = ask is not null && !walletGates.Contains(ask.Gate) && jackpot.NamesByGate.GetValueOrDefault(ask.Gate) is { Count: > 0 };
+        return new JackpotSight(walletStake, walletGates, willPop);
+    }
+
+    private sealed record JackpotSight(long WalletStake, IReadOnlySet<int> WalletGates, bool WillPop);
+
+    /// <summary>
+    /// The admin's levers in the close's transaction, while public sign-up is closed: the round's set result first, else
+    /// auto-lose — unless <paramref name="autoLose"/> is false, the round's jackpot ask about to lay its own result — the coup
+    /// laid, or null for the shoe's deal. A statement of theirs the database refuses rolls back to the savepoint: the shoe's
+    /// deal, the override left pending.
+    /// </summary>
+    private async Task<Coup?> ForceAtCloseAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, bool autoLose, CancellationToken cancellationToken)
     {
         Coup? forced = null;
         await transaction.SaveAsync(ResultControlSavepoint, cancellationToken).ConfigureAwait(false);
         try
         {
             forced = await ApplyPendingResultAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
-            var bets = forced is null
+            var bets = forced is null && autoLose
                 ? await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false)
                 : [];
             if (bets.Count > 0)
@@ -437,23 +481,43 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     }
 
     /// <summary>
-    /// The admin's pending set result for the game, taken for <paramref name="roundId"/> inside the close's transaction: the
-    /// coup it lays (a deal of the named kind from the cryptographic shoe, or the two named cards), with the override stamped
-    /// applied to this round. Null when none is pending — or its row is locked by the admin replacing or clearing it right now
-    /// (SKIP LOCKED: the close never waits on the admin; the override then waits for the next round) — or it cannot be taken
-    /// as it is (a kind V102's CHECK should have refused, the stamp not landing): a brake fails closed, the round is not forced
-    /// by it (CLAUDE.md rule 16).
+    /// The admin's set result for round <paramref name="roundId"/> — an override names the round it was set in (V104; the owner,
+    /// 2026-10-29: "set trong phiên đang chạy") — taken inside the close's transaction: the coup it lays (a deal of the named
+    /// kind from the cryptographic shoe, or the two named cards), with the override stamped applied to this round. A pending
+    /// override of any other round is cancelled with the reason: its round closed without it. Null when none is pending for
+    /// the round — or its row is locked by the admin clearing it right now (SKIP LOCKED: the close never waits on the admin; the
+    /// next close cancels it) — or it cannot be taken as it is (a kind V102's CHECK should have refused, the stamp not
+    /// landing): a brake fails closed, the round is not forced by it (CLAUDE.md rule 16).
     /// </summary>
     private async Task<Coup?> ApplyPendingResultAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, CancellationToken cancellationToken)
     {
+        await using (var stale = new NpgsqlCommand(
+            """
+            UPDATE game.rongho_result_override AS o
+               SET status = 3,
+                   reason = 'Phiên #' || coalesce((SELECT r.gn FROM game.rongho_round AS r WHERE r.id = o.round_id)::text, '?')
+                            || ' đã chốt khi lệnh chưa áp — lệnh bị huỷ, không tác dụng.'
+             WHERE o.id IN (SELECT s.id FROM game.rongho_result_override AS s
+                             WHERE s.game_id = $1 AND s.status = 1 AND s.round_id IS DISTINCT FROM $2
+                               FOR UPDATE SKIP LOCKED)
+            """,
+            connection,
+            transaction))
+        {
+            stale.Parameters.Add(Smallint(GameId));
+            stale.Parameters.Add(Bigint(roundId));
+            await stale.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         long overrideId;
         Coup coup;
         await using (var pending = new NpgsqlCommand(
-            "SELECT id, coup_kind, dragon_card, tiger_card FROM game.rongho_result_override WHERE game_id = $1 AND status = 1 FOR UPDATE SKIP LOCKED",
+            "SELECT id, coup_kind, dragon_card, tiger_card FROM game.rongho_result_override WHERE game_id = $1 AND status = 1 AND round_id = $2 FOR UPDATE SKIP LOCKED",
             connection,
             transaction))
         {
             pending.Parameters.Add(Smallint(GameId));
+            pending.Parameters.Add(Bigint(roundId));
             await using var row = await pending.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             if (!await row.ReadAsync(cancellationToken).ConfigureAwait(false))
             {

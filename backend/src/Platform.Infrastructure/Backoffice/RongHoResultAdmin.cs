@@ -1,5 +1,7 @@
 using System.Data;
+using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -17,16 +19,25 @@ public enum RongHoResultSetResult
 {
     Ok,
     Disabled,
+
+    /// <summary>No round is taking bets a second from its close: between two rounds, or about to close.</summary>
+    Closed,
+
+    /// <summary>The round running has a jackpot ask that stands: a pop lays its own result.</summary>
+    Popping,
 }
 
-public sealed record RongHoResultSetOutcome(RongHoResultSetResult Result, RongHoResultOverrideRow? Pending);
+/// <summary>What a set came to; <paramref name="Gn"/> is the round it is for (or was refused for), when there is one.</summary>
+public sealed record RongHoResultSetOutcome(RongHoResultSetResult Result, RongHoResultOverrideRow? Pending, long? Gn = null);
 
 /// <summary>
-/// The admin panel's set result (chỉnh cầu, P8) for Rồng Hổ, connected as backoffice_app. The game host applies a pending
-/// override at the CLOSE of the next round (RongHoRoundStore close, with precedence over auto-lose): a coup kind is dealt
-/// there from the cryptographic shoe, two named cards are laid as they are. A SET replaces any pending override; it is
-/// refused while public sign-up is open (the lab gate). Clearing cancels a pending override. Every set, refusal and clear
-/// writes an audit.event row in the same transaction. Mirrors <see cref="BauCuaResultAdmin"/> (docs/THIET-KE-RONG-HO.md §8).
+/// The admin panel's set result (chỉnh cầu, P8) for Rồng Hổ, connected as backoffice_app. A set is for the round running
+/// (V104; the owner, 2026-10-29: "set trong phiên đang chạy"): game.admin_set_rongho_result writes it for the round taking bets
+/// — refused between two rounds or in its last second, and while a jackpot ask stands for it — replacing any pending
+/// override, and only that round's CLOSE applies it (RongHoRoundStore close, with precedence over the jackpot and
+/// auto-lose): a coup kind is dealt there from the cryptographic shoe, two named cards are laid as they are. Refused while
+/// public sign-up is open (the lab gate). Clearing cancels a pending override. Every set, refusal and clear writes an
+/// audit.event row in the same transaction. Mirrors <see cref="BauCuaResultAdmin"/> (docs/THIET-KE-RONG-HO.md §8).
 /// </summary>
 public sealed class RongHoResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
@@ -51,8 +62,10 @@ public sealed class RongHoResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     }
 
     /// <summary>
-    /// Sets (or replaces) what the next close is forced to: a coup kind, or the two cards. The caller passes exactly one of
-    /// the two (V102's CHECK refuses anything else). Refused while sign-up is open.
+    /// Sets (or replaces) what the round running is forced to at its close: a coup kind, or the two cards. The caller passes
+    /// exactly one of the two (V102's CHECK refuses anything else). Refused while sign-up is open, when no round is taking bets
+    /// (<see cref="RongHoResultSetResult.Closed"/>), and while a jackpot ask stands for the round
+    /// (<see cref="RongHoResultSetResult.Popping"/>).
     /// </summary>
     public async Task<RongHoResultSetOutcome> SetAsync(
         short gameId, int? coupKind, int? dragonCard, int? tigerCard, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
@@ -71,23 +84,34 @@ public sealed class RongHoResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             return new RongHoResultSetOutcome(RongHoResultSetResult.Disabled, null);
         }
 
-        await CancelPendingAsync(connection, transaction, gameId, cancellationToken).ConfigureAwait(false);
-        await using (var insert = new NpgsqlCommand(
-            "INSERT INTO game.rongho_result_override (game_id, coup_kind, dragon_card, tiger_card, created_by, note) VALUES ($1, $2, $3, $4, $5, $6)",
-            connection,
-            transaction))
+        JsonElement answer;
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_rongho_result($1, $2, $3, $4, $5, $6)::text", connection, transaction))
         {
-            insert.Parameters.Add(Smallint(gameId));
-            insert.Parameters.Add(OptionalSmallint(coupKind));
-            insert.Parameters.Add(OptionalSmallint(dragonCard));
-            insert.Parameters.Add(OptionalSmallint(tigerCard));
-            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by });
-            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
-            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            set.Parameters.Add(Smallint(gameId));
+            set.Parameters.Add(OptionalSmallint(coupKind));
+            set.Parameters.Add(OptionalSmallint(dragonCard));
+            set.Parameters.Add(OptionalSmallint(tigerCard));
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
+            var text = (string?)await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("game.admin_set_rongho_result answered NULL.");
+            using var document = JsonDocument.Parse(text);
+            answer = document.RootElement.Clone();
+        }
+
+        long? gn = answer.TryGetProperty("gn", out var number) ? number.GetInt64() : null;
+        if (answer.TryGetProperty("refused", out var refused))
+        {
+            var why = refused.GetString();
+            await BackofficeAudit.WriteAsync(
+                connection, transaction, actorUserId, "rongho.result.set.refused", $"game:{gameId}",
+                $"{{{detail},\"reason\":\"{(why == "popping" ? "popping" : "closed")}\"}}", ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return new RongHoResultSetOutcome(why == "popping" ? RongHoResultSetResult.Popping : RongHoResultSetResult.Closed, null, gn);
         }
 
         await BackofficeAudit.WriteAsync(
-            connection, transaction, actorUserId, "rongho.result.set", $"game:{gameId}", $"{{{detail}}}", ip, cancellationToken).ConfigureAwait(false);
+            connection, transaction, actorUserId, "rongho.result.set", $"game:{gameId}", $"{{{detail},\"gn\":{gn?.ToString(CultureInfo.InvariantCulture) ?? "null"}}}", ip, cancellationToken).ConfigureAwait(false);
 
         RongHoResultOverrideRow? pending;
         await using (var read = new NpgsqlCommand(PendingSql, connection, transaction))
@@ -97,7 +121,7 @@ public sealed class RongHoResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         }
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new RongHoResultSetOutcome(RongHoResultSetResult.Ok, pending);
+        return new RongHoResultSetOutcome(RongHoResultSetResult.Ok, pending, gn);
     }
 
     public async Task<bool> ClearAsync(short gameId, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
@@ -118,7 +142,7 @@ public sealed class RongHoResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     private static async Task<int> CancelPendingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
-            "UPDATE game.rongho_result_override SET status = 3 WHERE game_id = $1 AND status = 1", connection, transaction);
+            "UPDATE game.rongho_result_override SET status = 3, reason = 'Admin huỷ lệnh.' WHERE game_id = $1 AND status = 1", connection, transaction);
         command.Parameters.Add(Smallint(gameId));
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }

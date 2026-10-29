@@ -497,10 +497,10 @@ public static class AdminGameEndpoints
         var result = await jackpot.AskAsync(
             (short)id, request.Gate.Value, request.Room, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
 
-        return result switch
+        return result.Result switch
         {
-            JackpotPopAskResult.Asked => TypedResults.Ok(new JackpotPopResponse("asked")),
-            JackpotPopAskResult.NotAsked => TypedResults.Ok(new JackpotPopResponse("not_asked")),
+            JackpotPopAskResult.Asked => TypedResults.Ok(new JackpotPopResponse("asked", null, result.Gn)),
+            JackpotPopAskResult.NotAsked => TypedResults.Ok(new JackpotPopResponse("not_asked", result.Refused, result.Gn)),
             _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
         };
     }
@@ -584,9 +584,13 @@ public static class AdminGameEndpoints
             (short)id, request.CoupKind, request.DragonCard, request.TigerCard,
             session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
 
+        // The set is for the round running: refused between two rounds or in its last second ("closed"), and while the round
+        // has a jackpot ask ("popping").
         return outcome.Result switch
         {
-            RongHoResultSetResult.Ok => TypedResults.Ok(new RongHoResultResponse(ToRongHoDto(outcome.Pending))),
+            RongHoResultSetResult.Ok => TypedResults.Ok(new RongHoResultResponse(ToRongHoDto(outcome.Pending), outcome.Gn)),
+            RongHoResultSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
+            RongHoResultSetResult.Popping => AdminHttp.Error(StatusCodes.Status409Conflict, "popping"),
             _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
         };
     }
@@ -770,13 +774,15 @@ public static class AdminGameEndpoints
 
     public sealed record PopJackpotRequest(int? Gate, int? Room, string? Note);
 
-    public sealed record JackpotPopResponse(string Status);
+    /// <summary><paramref name="Reason"/>: why Rồng Hổ's ask was not asked (JackpotPopAsked.Refused); <paramref name="Gn"/>: its round.</summary>
+    public sealed record JackpotPopResponse(string Status, string? Reason = null, long? Gn = null);
 
     public sealed record SetRongHoResultRequest(int? CoupKind, int? DragonCard, int? TigerCard, string? Note);
 
     public sealed record RongHoResultDto(int? CoupKind, int? DragonCard, int? TigerCard, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 
-    public sealed record RongHoResultResponse(RongHoResultDto? Result);
+    /// <summary><paramref name="Gn"/>: the round a set is for.</summary>
+    public sealed record RongHoResultResponse(RongHoResultDto? Result, long? Gn = null);
 
     public sealed record SetBaccaratResultRequest(int? Winner, bool? PlayerPair, bool? BankerPair, string? Note);
 

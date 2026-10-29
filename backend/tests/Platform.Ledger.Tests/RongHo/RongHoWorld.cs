@@ -158,16 +158,29 @@ internal sealed class RongHoWorld
         await insert.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    /// <summary>Writes a pending set result as the OWNER — a coup kind, or the two cards — and returns its id.</summary>
-    public async Task<long> SetResultAsync(CoupKind? kind, Coup? cards, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Writes a pending set result as the OWNER for the round taking bets (V104: an override names its round) — a coup kind, or
+    /// the two cards — and returns its id.
+    /// </summary>
+    public Task<long> SetResultAsync(CoupKind? kind, Coup? cards, CancellationToken cancellationToken = default) =>
+        SetResultForAsync(null, kind, cards, cancellationToken);
+
+    /// <summary>A pending set result for round <paramref name="roundId"/> — null: the round taking bets — written as the OWNER.</summary>
+    public async Task<long> SetResultForAsync(long? roundId, CoupKind? kind, Coup? cards, CancellationToken cancellationToken = default)
     {
         var values = kind is { } k
             ? $"{(short)k}, NULL, NULL"
             : $"NULL, {cards!.Value.DragonCard.Kind}, {cards.Value.TigerCard.Kind}";
+        var round = roundId is { } id
+            ? $"{id}"
+            : $"(SELECT r.id FROM game.rongho_round AS r WHERE r.game_id = {GameId} AND r.status = 1 ORDER BY r.gn DESC LIMIT 1)";
         await using var insert = Db.Admin.CreateCommand(
-            $"INSERT INTO game.rongho_result_override (game_id, coup_kind, dragon_card, tiger_card, created_by) VALUES ({GameId}, {values}, 'admin:tester') RETURNING id");
+            $"INSERT INTO game.rongho_result_override (game_id, round_id, coup_kind, dragon_card, tiger_card, created_by) VALUES ({GameId}, {round}, {values}, 'admin:tester') RETURNING id");
         return (long)(await insert.ExecuteScalarAsync(cancellationToken))!;
     }
+
+    /// <summary>An override's reason ("" unless cancelled with one).</summary>
+    public Task<string> OverrideReasonAsync(long id) => Db.ScalarAsync<string>($"SELECT coalesce(reason, '') FROM game.rongho_result_override WHERE id = {id}");
 
     /// <summary>An override's status (1 pending, 2 applied, 3 cancelled) and the round it was applied to.</summary>
     public async Task<(short Status, long? AppliedRound)> OverrideAsync(long id, CancellationToken cancellationToken = default)
