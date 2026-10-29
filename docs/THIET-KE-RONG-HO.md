@@ -186,7 +186,7 @@ auto-lose, hũ Mô hình A.
   - **Không làm** trigger chặn ở DB cho lần nổ: V100 đã cho đổi bài ở bước khoá, và Bầu Cua hiện cũng không có chốt này (V046 thay V032).
 
 - **2c — cần gạt cho phiên đang chạy + giao diện riêng (chủ dự án duyệt 2026-10-29, Q9–Q12; migration V104
-  `20261029150000_RongHoRunningRound`, đóng dấu sau Poker):**
+  `20261029160000_RongHoRunningRound`, đóng dấu sau V152 của Baccarat mà production đã chạy):**
   - **Chỉnh cầu gắn phiên.** Lệnh có cột `round_id` (phiên đang nhận cược lúc đặt). Chỉ lần khoá của đúng phiên đó áp lệnh; lần
     khoá phiên khác huỷ lệnh, ghi lý do (cột `reason`). Admin không INSERT thẳng nữa mà gọi `game.admin_set_rongho_result`
     (SECURITY DEFINER, vai trò NOLOGIN mới `result_setter`). Hàm từ chối khi không có phiên nhận cược, khi phiên còn dưới 1 s,

@@ -5,6 +5,123 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề Nhanh: agent chơi thử bằng client thật, vá client #16, bot chat + Vinh danh ảo 303 — production `1e72f2f` (main `edd3f91`)
+
+- **Chơi thử như người dùng** (chủ dự án: "test giúp tôi như người dùng, dùng MCP devtool chrome"): tài khoản thử `e2e926866210`
+  (`thulode303`, đã đánh dấu thử, 200 tr — không lên top, không vào thống kê), Chrome MCP, bấm như người chơi: chọn nhóm → chọn số trên
+  bộ chọn (lưới 00–99; bộ 3 chữ số có nút trăm) → XÁC NHẬN → ĐẶT CƯỢC → popup ĐẶT CƯỢC.
+  - 16 vé, đủ 13 mã, dòng 1' và 5'. Tính lại độc lập từ bảng giải: giá vé, nháy, tiền trả khớp **16/16**; số dư client = DB (vd vé
+    lô 27-68 kỳ `0691`: 27 về hai giải Bảy ⇒ 2 nháy, 196.000).
+  - Đặt sau giờ đóng: "Kỳ quay đã đóng, vui lòng đặt kỳ tiếp theo!", không trừ đồng nào. V3 (token hỏng): `401` → `refreshToken` →
+    gửi lại → `200`, đúng 1 vé (đếm DB). V2 (socket đăng nhập bằng token hỏng): `error 500` → gia hạn → nối lại → lịch sử chat.
+  - Lịch sử cược, Kết quả, Thống kê đúng; log API 0 dòng `refreshToken=rt_` (phép đếm thấy 352 dòng định tuyến); reconcile sạch.
+- **Hai lỗi client → vá #16** (`VA-CLIENT.md`; hợp đồng L9, L10 — câu "chỉ `RemoteConfigURL` dùng thật" sai với 303, đã sửa):
+  - L9 — lần vào đầu sau khi tải trang: tab trống, không đồng hồ (`lodesieutoc.LoDeURL` rỗng, `/categories` gọi trước `parseConfig`)
+    ⇒ `/lodesieutoc` (`16a7ffc7`), phát hành `b908fd0a1c2c2f97`; client thật: lần vào đầu 6 nhóm, 3 dòng kỳ, các lệnh 200 trên origin.
+  - L10 — chat không nhận dòng mới khi lịch sử lúc vào ngắn hơn bể 20 dòng của khung: (a) `loadChatHistory` cả khi rỗng (`e8b256bb`,
+    phát hành `6187ee2b9ee53a91`); (b) `isDirty` chỉ tính dòng đang hiện (`a9901b80`) — tìm ra SAU deploy bot chat, đo trên client
+    thật (7 dòng, 13 dòng bể dirty, `is_loaded_history false`); thay `isDirty` ngay trên trang ⇒ khung tải liền, 45 s sau đủ 20 dòng.
+- **Bot chat + Vinh danh ảo 303** (chủ dự án "DUYỆT" kế hoạch: dẫn đầu 300 tr – 1 tỷ, ~10 dòng/phút; `THIET-KE-LO-DE.md` §18):
+  - `LoDeVirtualTop`, `LoDeChatComposer` (tầng họ), `LoDeSieuTocBotChatter` + vòng lặp + tuỳ chọn (bản 303),
+    `LoDeHistoryStore.ReadCrowdNamesAsync`, `BotAudience` 303 → 100, compose `Crowd__Uses__303__*` + hai công tắc (bật).
+  - 11 bài mới (thuần + REST trên PostgreSQL thật); 49 bài liên quan + 52 bài kiến trúc xanh. Đột biến: luật "lô" của `OutcomeOf` cho
+    luôn ăn ⇒ `A_calls_outcome_is_a_ticket_of_its_kind_and_numbers_settled_on_the_same_sheet` ĐỎ; khôi phục.
+  - Production: `main` `edd3f91` (sau các lần gộp Xì Tố, Baccarat V152, Poker), `--without-staging --without-ci` (bot hiển thị),
+    revision live `1e72f2f`. `/winner-list` 10 dòng (dẫn đầu 143,66 tr lúc ~12:35 giờ VN); log gamehost 0 Error; reconcile sạch 5.648
+    tài khoản; 0 vé của tên đám đông. Câu bot đối chiếu DB đều đúng: "3p giải nhất 28569" = G1 kỳ 3' `0249`; "3 càng 551" = ĐB kỳ
+    `0748`; "QUẤT BAO LÔ 61!" → "trượt 61 rồi", "Ba càng 718" → "3 càng tạch" — kỳ `0749` (không lô 61, càng 264).
+- **Cạm bẫy:**
+  - Hợp đồng đọc từ mã vẫn sai về THỨ TỰ: `initConfig()` không chờ mà `initDataContents()` chạy ngay — chỉ client thật lộ ra.
+  - Vá (a) của L10 đúng nhưng chưa đủ: điều kiện thật là "lịch sử ≥ 20 dòng" — hệ cũ luôn đủ nên không ai thấy. Đo trạng thái
+    trong trang (`is_loaded_history`, số dòng dirty) trước khi kết luận một vá đã xong.
+  - `build-web.ps1` từ chối khi có CocosCreator khác chạy (phiên Xì Tố build `C:\client-xito-release` `f2aeeb80` — THIẾU #16): đã nhắn
+    hai phiên đang bận gộp client `main` trước khi phát hành, nếu không site mất vá Lô Đề.
+  - `initScript` của `navigate_page` chỉ cài cho lần điều hướng URL đó; tải lại trang là mất bộ ghi khung WebSocket.
+
+## 2026-10-29 — Lead gộp Xì Tố (gid 7) ở máy: `merge/xito` (gộp `1dfaf7c` + dòng dùng chung `4ed883e`); CHƯA push
+
+- **Việc**: tip làn `game/xito` `3d70a6d` (V120, dải lead cấp) gộp `--no-ff` lên `main` `9020c87` (đã có Poker, Lô Đề, Baccarat).
+  17 tệp xung đột, đều là "hai bên cùng thêm dòng" ⇒ giữ cả hai (Dockerfile, slnx, hai csproj, `CardTableHosting`, danh sách phụ
+  thuộc + luật thuần, tên game trang admin, nhãn bài đích danh, bảng thuật ngữ, nhật ký). Riêng: `HistoryWords.ServiceOf` giữ 2, 4, 5,
+  6 và thêm 7; README giữ dòng Mậu Binh / Liêng của `main` (mới hơn) rồi thêm dòng Xì Tố; `VA-CLIENT.md` đặt vá #13 giữa #12 và #14.
+- **Số dùng chung** (`THIET-KE-XI-TO.md` §6 H2): `LiveMigrationTests` — `XiTo` (`20261029000000`) giữa `RongHoCompaction` và
+  `CardBotRecovery` ở cả 4 danh sách (bài đọc `__EFMigrationsHistory ORDER BY 1`; migrator chạy mọi mốc còn thiếu, kể cả mốc nhỏ hơn
+  V096/V140 đã chạy ở prod); công tắc 16 → **17**; `card_game` `"1:1,2:1,4:1,5:2,6:2,7:2,8:1"`.
+- **Dòng dùng chung lead thêm** (`4ed883e`, như F4 của Poker): `CardDealAdmin.NamedHands[7] = straight_flush, four_of_a_kind` (đúng thứ
+  tự của `XiToGame`); `SteerableGamesTests` — `XiToGame` trong bài "trang admin đưa đúng bài đích danh" + ca `XiTo` của "chia = rút
+  rồi thành ván"; `CardBots.tsx` tên game 7 (`PLAYING` không đổi — chưa có bot Xì Tố); `GameHistoryTests` ca `(7, "Xì Tố")`.
+  Đột biến: bỏ dòng `[7]` ⇒ bài trang admin đỏ (1/1 hỏng), khôi phục ⇒ `SteerableGamesTests` 15/15.
+- **Cổng**: `tools/protected_paths.py` chỉ báo 3 tệp migration của làn (ngoại lệ đã biết); 3 tệp đóng băng không đổi;
+  `tools/test_service_tags.py` 14/14; `V120_xito.sql` LF, không BOM.
+- **Kiểm trên bản gộp** (0 bỏ qua): build cả solution 0 cảnh báo; luật Xì Tố 40/40; kiến trúc 57/57; GameHost (Xì Tố, khung dây,
+  `SteerableGames`, `TableStack`) 71/71, riêng `XiToOnPostgresTests` 1/1 trên PostgreSQL thật; Ledger (`LiveMigration`,
+  `CardTableSchema`, `CardTableSeat`, `GameSwitch`, `GameHistory`, `AdminDefiner`, hàm definer không thuộc superuser) 109/109.
+- **Soát độc lập** (agent chỉ-đọc, worktree tách, chỉ đường tiền + lá úp): **không lỗi** cao / vừa / thấp. Probe A: 300.000 ván luật
+  thuần (2–5 ghế, nhiều kiểu chip và phế) với mô hình bóng từng nước + quyết toán tính lại độc lập — khớp hết (42.805 ván có nồi phụ,
+  127.857 lần so bài, 76.117 lần tố tất vượt 20×); đột biến probe (đảo so chất, +1 phần lấy từ người khác) ⇒ đỏ ngay. Probe B: 40.000
+  ván qua lớp cắm, mọi lá trong `801`/`802`/`803`/`804`/`202` (kể cả `202 re 1` sau mọi bước, 1.084.594 khung) so với tập "đã ngửa"
+  ⇒ không lộ tẩy, không lộ lá chưa tới vòng, ghế úp không lộ ở `804`; không quyết toán nào bị bộ kiểm khung từ chối. Không kiểm:
+  PostgreSQL, T1–T4 của khung, vá client.
+- **Cạm bẫy / chưa kiểm**: trang admin (`*.tsx`) chỉ biên dịch lúc build image (`tsc --noEmit`) — máy này không có `node_modules`; đổi
+  chỉ là một khoá trong các `Record<number, string>`. Vá client #13 (`xito/raise-slider` `f0c8b570`) gộp sạch lên `main` client
+  `e0e94008` (`git merge-tree`, `assets/poker` không ai sửa từ gốc chung) — phát hành cùng lần deploy Xì Tố (gộp vào `main` client,
+  build từ worktree đầy đủ, `tools/vps.sh client …`); deploy backend trước client thì thanh trượt cũ vẫn cho nấc 21b…, server từ chối.
+- **Gộp lần hai**: lúc push, `origin/main` đã thêm trang set kết quả Baccarat (`cffb90f`, V152 `20261029150000_BaccaratAdminTable`) ⇒ gộp vào `merge/xito`; chỉ `LiveMigrationTests` (lấy 4 danh sách của `main`, chèn `XiTo` như trên) và nhật ký xung đột.
+- **Còn**: chủ dự án duyệt deploy (2026-10-29: "Deploy xong bạn mở MCP devtools chrome test luôn như một user đang chơi"); phát hành vá client #13; mở công tắc 6, 7 cho lượt thử; cockpit hai ghế, `e2e/cockpit/verify.sh 6` và `7`.
+## 2026-10-29 — Baccarat Kim Tài: trang "Chỉnh cầu" mới (bàn nỉ, 12 kết quả, 6 bảng cầu như game) + bảng ván V152 — production `cffb90f`
+
+- **Việc**: chủ dự án "làm giao diện kiểu như trang chỉnh bầu cua, tài xỉu, xóc đĩa … mà đẹp hơn, có chất riêng và sự mới mẻ hơn",
+  đưa 21 asset cắt từ client; kế hoạch "DUYỆT". Cùng lượt chủ dự án chốt: **Kim Tài không có hũ**; Livestream chờ luồng live.
+- **Tệp chính**:
+  - `V152_baccarat_admin_table.sql` + EF `20261029150000_BaccaratAdminTable` (sau `…140000_Poker`, mã đó Poker đã giữ):
+    `game.baccarat_admin_table`, chủ `admin_board_reader`, chỉ `backoffice_app` EXECUTE.
+  - `BaccaratResultAdmin.TableAsync`; `GET /api/admin/games/420/baccarat-table`.
+  - Admin web: `Baccarat.tsx` (viết lại), `baccarat.css`, `baccaratRoads.ts`, `public/baccarat/*.png`.
+- **Nghiệp vụ**: chỉ đọc; can thiệp vẫn theo lớp (bên thắng + đôi), auto thua dùng API có sẵn.
+  - 🔴 Lá bài của ván chỉ ra khỏi DB khi ván đã khoá (status 2/3).
+  - Người cược chỉ kind 1 (bàn ảo không ghi gì).
+  - Lịch sử 200 ván = đúng cửa sổ popup client, để cầu phụ vẽ khớp hệt game.
+- **Kiểm**:
+  - `AdminDefinerTests` (+1 bài: ván đang cược → không lá, cược từng tụ, số dư 93.000, cầu chờ; khoá bằng cầu → lá đúng lớp Cái + Cái
+    đôi, `steered`, trả 0, lãi/lỗ −7.000, lịch sử) + `LiveMigrationTests` 17/17; `BackofficeSchemaTests` + `BaccaratResultAdminTests`
+    125/125.
+  - Đột biến "luôn trả lá" ⇒ đỏ đúng dòng `Assert.Null(playerCards)`, khôi phục xanh.
+  - Luật cầu: đối chiếu trực tiếp với các hàm của client (lấy nguyên từ `PopupAnalytic3971.ts`, lodash giả tối thiểu) trên 3.000 dãy
+    ngẫu nhiên — 1.637.279 ô khớp ở 6 bảng; đột biến đảo đỏ/xanh và "va chạm về hàng 0" ⇒ LỆCH; một đột biến tương đương (rẽ đuôi ở đáy:
+    nhánh va chạm vẫn rẽ đúng) được nhận ra, thay bằng đột biến không tương đương.
+  - Giao diện: `tsc` + `vite build` sạch.
+  - Xem trước cục bộ (Vite trên chính mã admin, API giả, 6 kịch bản: đang cược, đã khoá, Hoà, đã lái, huỷ, chưa có ván) chụp bằng
+    Chrome headless sáng/tối, 1400px và khung 390px.
+  - Điều khiển bằng giao thức DevTools: "Nhà lời nhất" chọn Con thắng +1.670.000 (tính tay khớp), "Bẻ cầu" ra Cái sau Con bệt 4, Đặt
+    cầu / auto thua 55% ra toast, đồng hồ đếm 11 → 9, 296 ảnh 0 hỏng, 0 tràn ngang.
+- **Deploy** (chủ dự án: "Deploy cả gói, kèm Poker"): `main` `cffb90f` (= Poker `9020c87` + 2 commit này), `--without-staging
+  --without-ci` từ `C:\deploy-baccarat`.
+  - `live api revision = cffb90f`; game host xanh lam `cffb90f`, xanh lá đã xả.
+  - game-probe PASS 16: game 6 ĐÓNG do V110, 420 chạy ván #78.
+  - Admin `https://admin.<host>` revision `cffb90f`; bundle mới có trang.
+  - `/baccarat/*.png` 200 `image/png`, mã băm trùng ảnh của chủ dự án.
+  - `GET …/420/baccarat-table` chưa đăng nhập ⇒ 401.
+  - Hàm trên dữ liệu thật: ván #79 đang cược không có lá, lịch sử 78/78 ván đã trả thưởng.
+  - Chủ hàm `admin_board_reader`, SECURITY DEFINER; `backoffice_app` EXECUTE có, `platform_app` không.
+  - Log admin / game host / API / worker 15 phút: 0 Error.
+  - Đối soát sạch (5.638 tài khoản, 209.395 giao dịch).
+- **Sửa sau khi chủ dự án xem trên production** ("chỗ VS bài úp hơi bị lệch"):
+  - Huy chương mang lớp `live`, trùng lớp `.live` toàn cục của `index.css` (chip LIVE: `inline-flex`). Cùng độ ưu tiên ⇒ tệp đứng sau
+    thắng. `main.tsx` import `App` (kéo `baccarat.css`) TRƯỚC `index.css` ⇒ trên production `.live` thắng, chữ dồn trái.
+  - Harness xem trước import ngược (`index.css` trước) nên không thấy. Nay harness nạp đúng thứ tự `main.tsx`; tái hiện (tâm chữ
+    lệch 17,5px, `display: flex`) rồi sửa: lớp `vs` (tâm trùng 431,9px, `grid`).
+  - Quét CSS dùng chung tìm quy tắc trúng lớp của trang: chỉ `.live` ngoài ý muốn. Kèm `.tbl.compact` (`index.css`, cùng độ ưu tiên)
+    ⇒ quy tắc bảng người cược thêm một lớp.
+- **Cạm bẫy**:
+  - Cột trái là lưới con không khai cột ⇒ lưới tự nới theo bảng người cược (min-width) và tràn dưới cột phải: phải
+    `grid-template-columns: minmax(0, 1fr)`.
+  - `@keyframes … to { transform: none }` + `fill-mode both` xoá `rotate(90deg)` của lá thứ ba ⇒ góc xoay đi qua biến `--rot`.
+  - Chrome headless không thu cửa sổ xuống 390px (chữ xuống dòng ở bề rộng lớn hơn) ⇒ xem điện thoại bằng iframe 390px.
+  - Hồ sơ Chrome của MCP DevTools đang bị một Chrome khác giữ ⇒ không tắt (có thể của phiên khác), chụp bằng Chrome headless hồ sơ riêng.
+  - CSP admin `default-src 'self'`: ảnh phải cùng nguồn (`public/`), CSS ở tệp riêng.
+
+---
+
 ## 2026-10-29 — Poker (gid 6) lên `main`: gộp main `9caaf5c` ở `cd52ba6`, migration thành `20261029140000_Poker`; CHƯA deploy
 
 - **Việc**: chủ dự án bảo làn Poker đẩy lên `main`. Bản gộp của lead (`merge/poker` `95572a8`) đã lùi 57 commit so với
@@ -1281,6 +1398,116 @@ Mục mới nhất ở trên cùng.
   khớp. Luật 61/61, kiến trúc 52/52, host Poker cả PG 44/44, JS 6/6, build 0 cảnh báo. Lớp cắm không đổi (hỏi luật qua `RaiseRange`).
 - **Còn lại**: push + deploy (công tắc 6 ĐÓNG) khi chủ dự án cho, lead gộp, chủ dự án mở 6 và thử bằng client thật; bot Poker là
   việc sau (mua chip ở `LeastDealt` = 2b).
+## 2026-10-29 — Xì Tố (gid 7): migration thành V120, chốt hai điểm của vòng soát (làn `game/xito`)
+
+- **Số migration**: lead cấp **V120–V129** cho Xì Tố (`THIET-KE-POKER.md:128` trên `game/poker`/`merge/poker`; V110–V119 vẫn của Poker).
+  `V110_xito.sql` → `V120_xito.sql` (`git mv`), `EmbeddedSql.Read` trong `20261029000000_XiTo.cs`, `changed_by` của công tắc
+  (`'migration V120'`), chú thích trong `LiveMigrationTests`, `CardTableSchemaTests`, `GameSwitchTests`, `XiToOnPostgresTests`; mốc EF
+  `20261029000000` giữ nguyên. Dải V120–V129 trống trên mọi nhánh (kiểm `git ls-tree` từng nhánh). Verify: solution build 0 cảnh báo;
+  PostgreSQL thật — bài dùng chung 69/69, GameHost Xì Tố 41/41, luật thuần 40/40, 0 bỏ qua (thiếu tệp nhúng ⇒ migration ném ⇒ mọi bài
+  PG đỏ; tệp rỗng ⇒ không có `card_game(7, 2)` ⇒ ván game 7 bị trigger V050 từ chối ⇒ `XiToOnPostgresTests` đỏ).
+- **Việc cho lead lúc gộp** (`THIET-KE-XI-TO.md` §6 H2): 4 danh sách của `LiveMigrationTests` xếp theo `MigrationId` ⇒ `XiTo` đứng giữa
+  `RongHoCompaction` và `CardBotRecovery`. Trên prod V096/V140 đã chạy trước mốc nhỏ hơn này — migrator lấy mọi mốc chưa có trong lịch
+  sử (`Platform.Migrator/Program.cs:41`) nên vẫn chạy nó.
+- **Hai điểm của vòng soát, chốt theo đề xuất** (chủ dự án: "duyệt theo đề xuất", rồi "tiếp tục"): (1) X6 — lộ một phần tẩy khi có ghế
+  hết giờ chọn lá: **chấp nhận và ghi vào luật** (ghế hết giờ ở pha này gần như luôn là ghế vắng); hai cách bịt còn để ngỏ ở X6.
+  (4) X9 — trong `[b … 20b]` nhận **số nguyên bất kỳ**, như Liêng. Không đổi mã.
+
+## 2026-10-29 — Xì Tố (gid 7): PostgreSQL thật, `tools/xito-diff`, vá thanh trượt client, soát đối kháng (làn `game/xito`)
+
+- **Việc** (chủ dự án duyệt làm tiếp, 2026-10-29; `THIET-KE-XI-TO.md` §7 bước 2, 3b, 4 phần PG, 5): commit `2f6595d`, `b3cca8d`,
+  `62cb507` + mục này; client nhánh `xito/raise-slider` = `f0c8b570`. Chưa push, chưa gộp.
+- **PostgreSQL thật** (`C:\pg-test`, cổng 55433, mật khẩu nháp của `VAN-HANH.md` §5 đặt trong lệnh): `XiToOnPostgresTests` 1/1 (20 ván,
+  tất tay + nồi phụ, mua/nạp chip, rời bàn trả chip, đối soát). 🔴 Lần chạy đầu tiên làm lộ **4 bài dùng chung vẫn lấy gid 7 làm
+  "game không có"** — `GameSwitchTests` (lệnh `switch` / `status`), `CardTableSchemaTests` (khoá ngoại `card_game`), `CardTableSeatTests`
+  (game thứ hai do bài tự chèn) — V110 cho gid 7 dòng thật ⇒ đọc ra công tắc thật / đụng `card_game_pkey`. Chuyển sang gid 3 (Ba Cây,
+  client không có). Không có DB thì các bài này tự bỏ qua — vì vậy hôm qua không thấy. `LiveMigration` + `CardTableSchema` +
+  `GameSwitch` + `CardTableSeat` 69/69. Đột biến: người thắng nhận cả nồi (in phần phế) ⇒ `XiToOnPostgresTests` đỏ (bàn đóng thay vì
+  quyết toán), khôi phục.
+- **Bước 2 — `tools/xito-diff`** (như `lieng-diff`): chạy `getMark` ĐÃ PHÁT HÀNH của client (`AloneCardLib.ts` trong bundle `poker`,
+  view lấy nó qua `AlonePokerHand.ts:32-33`; `GameCard` của bundle `base`, `decodeCard(…, 7)`) trên cả 201.376 bộ 5 lá × 120 thứ tự,
+  kiểm bundle `xito` còn đúng chuỗi ngưỡng chữ (`AloneXitoFullScreenGameView.ts:507-516`). Bộ dữ liệu đóng băng: một ký tự một bộ
+  (`Games.XiTo.Tests/TestData/client-labels.txt`, 205 KB); `ClientLabelsTests` so với `Hand.Label`. **Kết quả: 0 bộ lệch, 0 bộ phụ thuộc
+  thứ tự lá**; khác duy nhất là chữ — 10-J-Q-K-A cùng chất: trang mình ghi "THÙNG PHÁ SẢNH", kết quả `804` ghi "TPS Thượng" (`rh` 9).
+  `check` khớp cả bundle tham chiếu lẫn bản build đang phục vụ (`poker/index.45d34.js`, `xito/index.ef17d.js`). Đột biến: A-7-8-9-10 là
+  sảnh · Thùng trên Cù lũ ⇒ `ClientLabelsTests` đỏ cả hai.
+- **Bước 3b — vá client #13** (`VA-CLIENT.md`): popup tố dùng chung, chỉ khi `gameID == 7`, dừng ở `b … 20b` rồi trần.
+  `tools/xito-diff/raise-slider.mjs` cắt hai hàm từ nguồn chạy trên bàn giả: gid 7 đúng các nấc server nhận; gid 5, 6 trùng từng nấc
+  với tệp gốc; đưa tệp gốc vào ⇒ gid 7 đỏ (gốc cho 21b…; trần 300b thì nhảy 3b một nấc). Chưa build — phát hành cùng deploy.
+- **Lời lead** (qua phiên bot, chủ dự án chuyển): `HistoryWords.ServiceOf` thêm `7 => "Xì Tố"` (`textclient.ts:243`); `CardBotSettingsTests`
+  không cần sửa; dải **V110–V119 đã của Poker** ⇒ chờ lead xác nhận V120–V129 rồi đổi số (`THIET-KE-XI-TO.md` §6 H5).
+- **Bước 5 — soát đối kháng 1 vòng** (agent chỉ-đọc, tự dựng bộ chạy từ `git archive`): không lỗi cao. Nó chạy 500.000 cặp tay so một
+  bộ chấm viết lại (0 lệch), 300.000 ván quyết toán so mô hình nồi phụ tự viết (0 lệch `ChipsAfter`/`RakePaid`/`Rake`/`Collected`), 16
+  mức tố dò ở mọi quyết định (0 lệch với X9), 60.000 cặp ván đổi một lá ẩn (chỉ khác ở lúc lật hợp lệ — trừ mục 1). Kết quả:
+  1. **Lộ một phần tẩy qua quy tắc X6** (thấp–vừa, quyết định luật): máy lật lá THẤP hơn, và `802` đi ngay khi mọi ghế chọn xong, còn
+     không thì chờ hết 12,5 s ⇒ ghế đã chọn biết ghế kia để máy lật ⇒ tẩy của nó LỚN hơn lá ngửa. → **hỏi chủ dự án**.
+  2. **Nhị phân trong `bin/` là bản ĐỘT BIẾN** (quy trình): `mutate.py` khôi phục + `touch` nhưng không dựng lại; lần đột biến phế làm tay
+     dựng `Platform.GameHost.Tests` rồi chỉ dựng lại `Games.XiTo.Tests` ⇒ mọi lần `--no-build` sau đó chạy bản đột biến. Các kết quả xanh
+     đã báo đều lấy TRƯỚC đột biến; đã dựng lại cả solution rồi chạy lại: luật thuần 40/40, GameHost Xì Tố 41/41 (có PG, 0 bỏ qua),
+     kiến trúc 51/51. `mutate.py` giờ dựng lại ngay sau khôi phục.
+  3. Câu chữ X13 "nồi một người tranh không phế" sai khi nồi đó giữ tiền ghế úp — mã đúng như Liêng M3, **sửa câu chữ**.
+  4. Server nhận mọi số nguyên trong `[b … 20b]` (vd. 150 ở bàn 100), client chỉ gửi bội số — như Liêng. → nêu cho chủ dự án.
+- 🔴 **Cạm bẫy**: (1) đột biến xong phải **dựng lại mọi dự án mà lần đột biến đã dựng**, không chỉ `touch` — chạy `--no-build` sau đó
+  thử bản đột biến mà vẫn có thể xanh; (2) PostgreSQL cục bộ dùng chung với các làn khác: fixture có lúc hết giờ ở bước mở kết nối khi
+  nhiều bộ test cùng chạy (41 bài đỏ một lượt, chạy lại xanh) — đọc lỗi trước khi kết luận; (3) Git Bash biến đối số `/assets/…` của
+  `git sparse-checkout` thành `C:/Program Files/Git/assets/…` ⇒ `MSYS_NO_PATHCONV=1`; (4) bản build client nối chuỗi ngưỡng bằng `,`,
+  bản tham chiếu bằng `;` — máy so chấp nhận cả hai.
+
+## 2026-10-28 — Xì Tố (gid 7): luật thuần, khung dây, lớp cắm, V110 (làn `game/xito`)
+
+- **Việc** (`THIET-KE-XI-TO.md` §7 bước 1, 3, 4 phần đầu): `Games.XiTo` (bộ 32 lá, chấm 5 lá theo ảnh luật — Cù lũ trên Thùng,
+  A chỉ đứng đầu sảnh, chất ♠ > ♥ > ♦ > ♣ —, bài ngửa chọn người tố trước, lật bài tẩy, 4 vòng cược với trần tố thêm 20 × mức
+  cược trừ tố tất, nồi phụ + phế 2 %/nồi như Liêng, bản chép ván định dạng 1); `Platform.Protocol/XiTo` (`801/802/803/804/202`);
+  `Platform.GameHost/Games/XiTo` (`XiToGame` + `ISteerableDeal`, `XiToRound`, kiểu khung, đồng hồ, 7 câu từ chối); V110
+  (`20261029000000_XiTo`: công tắc 7 đóng, `card_game(7, 2)`). Commit `9f41cd2`, `a215a52`.
+- **Chọn khi viết** (trong khuôn thiết kế): một lần chọn lá lật không kể gì và giữ đồng hồ đang chạy (`ClockRequest.Keep`); hết
+  đồng hồ chọn ⇒ máy lật cho mọi ghế chưa chọn trong MỘT bước (`MachineMoveFor` + `MachineMovesAlsoFor`); lượt đầu vòng 2–4 dài
+  22 s (thêm hoạt cảnh lá mới), các lượt khác 21 s; bộ chia rút 5 lá liền nhau cho mỗi ghế từ bộ xáo (công bằng như chia vòng, và
+  ghế úp không đổi lá người sau); nồi giữa ván cắt như lúc quyết toán nên số nồi (`id`) không đổi và chỉ tăng.
+- 🔴 **Cạm bẫy**: (1) **khôi phục tệp từ bản sao giữ mốc giờ cũ ⇒ MSBuild coi như đã dựng, test chạy nhị phân CÒN ĐỘT BIẾN** — sau
+  khôi phục phải chạm (`touch`) tệp rồi dựng lại (bắt được vì 2 test đỏ trên "mã gốc"); (2) "không bao giờ hoà" chỉ đúng giữa hai
+  tay **cùng một ván** — hai tay chung lá quyết định có thể cùng khoá (phép kiểm 201.376 bộ đòi đúng điều đó, không đòi khoá duy
+  nhất toàn cục); (3) `ToString()` tự sinh của `record struct` gọi mọi thuộc tính — một thuộc tính ném lỗi (thứ tự so bài khi chưa
+  lật) làm hỏng cả thông báo test ⇒ đổi thành phương thức; (4) `GameSwitchTests` dùng gid 7 làm ví dụ "game không có" ⇒ đổi sang 3
+  (Ba Cây, client không có game).
+- **Kiểm**: `Games.XiTo.Tests` 39/39 (cả 201.376 bộ 5 lá: số bộ mỗi hạng khớp tính tay; 100.000 ván 2–5 ghế: tiền cân, không lá ẩn
+  nào trong sự kiện công khai, nồi chỉ tăng, bản chép phát lại + mã hoá khứ hồi); `XiToFramesTests` + `XiToGameTests` 22/22 (khung
+  vàng JSON + MessagePack, byte tính bằng codec stub `e2e/stub/msgpack.mjs`); kiến trúc 46/46; cả solution biên dịch 0 cảnh báo.
+- **Đột biến** (10/10 đỏ rồi khôi phục): phế trên cả nồi · không cắt nồi phụ · ghế úp tranh nồi · Thùng trên Cù lũ · đảo thứ tự chất
+  · A-7-8-9-10 là sảnh · lá tẩy đi kèm `803` · lá vòng sau lộ sớm · ghế đầu mở vòng thay bài ngửa tốt nhất · bỏ trần 20 ×.
+- 🔴 **Lỗi lộ bài bộ quét bắt được (đã vá)**: ghế ĐÃ ÚP vẫn "nhận" lá ngửa của các vòng sau trong góc nhìn (`RoundView`) ⇒ `202`
+  nối lại của người khác (và của chính nó) mang lá chưa bao giờ được chia ngửa (vd. úp ở vòng 2, `202` vòng 3 có `cs:[51,46,29]`).
+  Sự kiện công khai (`803`, `804`) vốn đúng — lỗi chỉ ở `Round.ViewOf`/`SeatState.UpCards`/`DealtBy`, nơi bộ thuộc tính luật thuần
+  chưa soi. Vá: `SeatState.FoldedInStreet` ghi ở nước úp; lá của ghế úp dừng ở vòng đó. Thêm phép kiểm luật thuần độc lập
+  (`SeesNothingHidden`: mỗi bước, góc nhìn một ghế ngẫu nhiên tính lại từ lá của ghế + vòng úp) — đột biến bỏ ghi vòng úp ⇒ đỏ ngay
+  ván 2 ("seat 54 sees 9♥ 7♣ of seat 78"), khôi phục ⇒ xanh.
+- **Bước 4 (phần còn)**: `XiToPlugInTests` (5, kiến trúc lớp cắm: trạng thái ván private, khung ghế chỉ từ `RoundView`, khung cả bàn
+  không giữ view, tệp ván chỉ đọc đúng lá ghế vừa chọn lật, không log/socket/sổ cái); `XiToTableRunTests` (18, qua `TableActor`
+  thật: ván vàng đủ 4 vòng + tất tay + nồi phụ, nối lại trước/sau khi chọn lá, 15 biến thể bất-can-thiệp so từng byte cả hai bộ mã —
+  tẩy, lá vòng sau kể cả của chính mình, lá đã chọn trước `802`, lá ghế úp —, 120 bàn ngẫu nhiên); `XiToOnPostgresTests` (1) —
+  **CHƯA chạy**: phiên này không có `ConnectionStrings__PlatformTest` (bài tự `Skip` như Liêng). Đột biến của các bộ này: 5 lộ bài /
+  tiền (tẩy trong `803`, lá vòng 4 trong `801`, lá đã chọn trong `202` trước `802`, bài ghế úp trong `804`, `rM` thiếu chip) và 5 kiến
+  trúc — đều đỏ đúng bài. Kết quả: GameHost (Xì Tố) 40/41 + 1 bỏ qua, kiến trúc 51/51, luật thuần 39/39.
+- **Số migration**: ban đầu đặt V100 — trùng V100/V101 của làn Rồng Hổ (`4a3aeab`, mốc `20261028100000`) ⇒ đổi sang **V110** (dải đề xuất
+  V110–V119; mốc EF `20261029000000` không đổi, không trùng). Lead xác nhận lúc gộp.
+- **Còn**: chạy `XiToOnPostgresTests` trên PostgreSQL thật; bước 2 (`tools/xito-diff` — nhãn client so nhãn server), 3b (vá thanh
+  trượt tố của client cho gid 7), 5 (soát đối kháng), 7 (gộp + deploy + cockpit).
+
+## 2026-10-28 — Xì Tố (gid 7): hợp đồng dây + thiết kế, chủ dự án duyệt (làn `game/xito`)
+
+- **Việc**: đọc client Xì Tố (`AloneXito*` trên `BaseBettingGame`) và ảnh luật `lc_xito.png` ⇒ `HOP-DONG-XI-TO.md` (dây, dẫn
+  `tệp:dòng`) + `THIET-KE-XI-TO.md` (luật X1–X17, cắm khung ví bàn như Liêng, kế hoạch 7 bước). Chưa có mã.
+- **Chốt** (chủ dự án): "bám theo ảnh luật của client, còn lại chốt theo luật dân gian", duyệt các đề xuất. Khác đề xuất ban đầu
+  đúng một chỗ: **trần tố thêm 20 × mức cược** của ảnh luật được áp (tố tất không chịu trần) ⇒ thêm việc vá thanh trượt client
+  cho gid 7 (`THIET-KE-XI-TO.md` X9, bước 3b).
+- 🔴 **Cạm bẫy đã thấy khi đọc client**: `803.ps[].cs` phải là **mọi lá ngửa tính tới giờ** — gửi riêng lá mới thì client không vẽ
+  và không bao giờ trao lượt (XFS:461-497, 479-486); `802.cs` phải là **số** — thiếu thì client lật A♠ (XMM:156, 161);
+  `_ke-thua/CardGame-rules` **không có** luật Xì Tố (chỉ ảnh luật + client là nguồn); ảnh luật có lớp nhiễu alpha 1 — lọc
+  `alpha ≥ 100` là đọc được.
+- **HANDOFF: cần lead** (prompt chủ dự án chuyển): (1) xác nhận dải migration **V110–V119**, mốc `20261029000000`+; (2) tuỳ chọn
+  mối nối 2 sửa đổi 5 — `Snapshot` có góc nhìn công khai của ván (người xem vào giữa ván, cùng chỗ Liêng); (3) số dùng chung lúc
+  gộp: công tắc 11 → 12, `card_game` thêm `7:2`; (4) `HistoryRounds.ServiceOf` thiếu 5 và 7; (5) `CardBotSettingsTests`
+  `[1, 2, 4, 5, 8]` — bot Xì Tố chưa có.
 
 ## 2026-10-28 — Can thiệp game bài: bias chia bài theo nhãn + set bài một ván (V093)
 

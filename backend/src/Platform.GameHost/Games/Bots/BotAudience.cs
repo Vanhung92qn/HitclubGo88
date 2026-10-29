@@ -31,6 +31,9 @@ internal static class BotAudience
         // Baccarat Kim Tài (420) as Sicbo, the same cc30 table of seven seats and a count: owner Q7 2026-10-28 (its live count
         // was never measured).
         420 => 1_000,
+        // Lô Đề Nhanh (303), whose screen shows no count: the curve sets how many of the crowd's names are in its chat room
+        // and how its virtual top's day goes (owner 2026-10-29: "Xếp hạng, bot chat ảo").
+        303 => 100,
         _ => 0,
     };
 

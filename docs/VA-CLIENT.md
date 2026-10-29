@@ -192,6 +192,21 @@ mọi nút của Hồ sơ dẫn tới popup có ô giờ lưu đều đóng Hồ
 Kèm (repo backend, không phải bản build): `deploy/client/available-games.json:10` `gameID` 15 → **507** — icon mở gid 507, tra bảo trì / live
 theo 507 (FullScreenGameItemView.ts:119-121).
 
+## Xì Tố — vá client #13: thanh trượt tố dừng ở 1–20 mức cược rồi trần (2026-10-29, client nhánh `xito/raise-slider` = `f0c8b570` trên `main` `c00cd275`; CHƯA build/phát hành)
+
+Số #13 tính sau #12 của Rồng Hổ trên `main`; lead đánh lại số nếu làn khác gộp trước. Chủ dự án duyệt luật X9
+(`THIET-KE-XI-TO.md` §8, 2026-10-28): tố thêm **1–20 × mức cược bàn**, hoặc **đúng bằng trần** (tố tất), như ảnh luật của client.
+Popup tố dùng chung (Liêng, Poker, Xì Tố) không có giới hạn 20 × ⇒ ở bàn Xì Tố, các nấc 21b, 22b… gửi lên sẽ bị server từ chối
+("Mức tố không hợp lệ."). Đây là thay đổi người chơi **thấy**: chủ dự án đã duyệt nó trong bước 3b của kế hoạch.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `f0c8b570` | `assets/poker/_restored_scripts/r000/AlonePokerRaisePopup.ts` (trường mới `_mostSteps`; `getBetMoneyOnSliderWith`; `setBetsListView`) | `setBetsListView` ghi `_mostSteps = 7 == e.gameID ? 20 : 0`. Với `_mostSteps > 0`: bước không nới quá `b` (bỏ vòng "≤ 100 nấc"), các nấc dừng ở `b … 20b` khi còn dưới trần, nấc cuối là trần (`_betLimit`) | Ảnh luật "Số tiền tố thêm giới hạn từ 1-20 lần tiền cược của bàn" + "Tố tất cả" là quyền riêng; server nhận đúng các mức đó (`Round.RaiseRange`, `HOP-DONG-XI-TO.md` §4.4). `gameID` của màn Xì Tố = 7 (`AloneXitoFullScreenGameView.ts:46`); `e` của `setBetsListView` là màn game (`AlonePokerFullScreenGameView.ts:1996`). Trường thường, không `@property` ⇒ prefab không đổi | `node tools/xito-diff/raise-slider.mjs <tệp vá> <tệp gốc>` (repo backend): chạy hai hàm cắt ra từ nguồn trên bàn giả — gid 7 cho `0, 1b … 20b, trần` với trần 0,6b · 7b · 20b · 20,5b · 25b · 300b; gid 5 và 6 trùng từng nấc với tệp gốc. Đưa tệp gốc vào chỗ tệp vá ⇒ hai bàn gid 7 ĐỎ (gốc cho 21b…25b; trần 300b thì nhảy 3b một nấc). Sau build: cockpit đọc các nấc ở bàn Xì Tố và bàn Liêng (`THIET-KE-XI-TO.md` §7 bước 3b) |
+
+Phát hành: cùng lần deploy Xì Tố (bước 7): gộp `xito/raise-slider` vào `main` của Client, build từ worktree sạch bằng
+`tools/build-web.ps1`, lead chạy `tools/vps.sh client …`. Nhánh client hiện là worktree thưa `C:\client-xito` (chỉ checkout tệp
+này): đủ để commit, KHÔNG dùng để build.
+
 ## Lô Đề Nhanh — vá client #14: cấu hình từ xa trên origin này, token bị từ chối thì gia hạn một lần (2026-10-29, client `main` = `f86f43e9`, phát hành `076c8f98a29f0cbe`)
 
 Số #13 đã thuộc làn Xì Tố (nhánh `xito/raise-slider`). Thiết kế: `docs/THIET-KE-LO-DE.md` §12 (V0, V2, V3 của 303; vá của 302 đi cùng bước 5).
@@ -222,6 +237,23 @@ Build: worktree `C:\client-baccarat` (nhánh `baccarat/chat-any-balance` trên `
 cây sạch, 2 lỗi atlas cc30 đã biết (`cc30-xi-hoang-gia-3966` cards.plist). Chép `library/` từ `C:\SourceCode\Client` trước khi build
 (robocopy 1,7 GB): lần này build xong ngay lần đầu. Phát hành `--without-staging --by owner` (chủ dự án: "CI sơ sơ, test để chủ"):
 `current 076c8f98a29f0cbe → 17e38f6259349f84`, 11 object mới (3 MB). `main` của repo client tua thẳng tới `e0e94008` (đã push).
+
+## Lô Đề Nhanh — vá client #16: gốc REST trước khi có cấu hình, lịch sử chat rỗng vẫn mở khung chat (2026-10-29, client `main` = `e8b256bb`, phát hành `6187ee2b9ee53a91`)
+
+Hai lỗi tìm ra khi agent chơi thử bằng client thật (chủ dự án: "test giúp tôi như người dùng, dùng MCP devtool chrome"), hợp đồng
+`HOP-DONG-LO-DE.md` §4 L9, L10.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `16a7ffc7` | `build-templates/web-mobile/endpoints.json:126` (+ bản trong `_TAI_LIEU/lop-client/…`, giữ giống hệt) | `"lodesieutoc.LoDeURL": ""` → `"/lodesieutoc"` | `LDSTController.onLoad` gọi `initConfig()` (chưa chờ) rồi `initDataContents()` ngay (SC:71): `/categories`, `/game-list`, `/time-left` (SC:568-600) đi bằng `LoDeURL` tĩnh của `endpoints.json` trước khi `parseConfig` thay ⇒ khoá rỗng ⇒ máy chủ giữ chỗ `khong-cau-hinh.invalid`, CSP chặn ⇒ lần vào đầu sau khi tải trang: tab trống, không đồng hồ (lần vào sau mới đúng: biến tĩnh đã được ghi) | Client thật sau phát hành: tải lại trang, vào lần đầu ⇒ 6 nhóm, 3 dòng kỳ; `/lodesieutoc/categories`, `/game-list`, `/time-left/60` 200 trên `varder4.online` |
+| 2 | `e8b256bb` | `assets/lodesieutoc/_restored_scripts/r000/LDSTChatController.ts:52-55` | `onFetchChatBox` gọi `loadChatHistory` cả khi lịch sử rỗng (bỏ `this.chatArray.length > 0 &&`) | `LDSTChatView` chỉ nhận dòng mới sau một lần tải lịch sử (`isUpdatable` cần `is_loaded_history`, do lượt xếp khung sau `loadChatHistory` đặt) ⇒ phòng rỗng lúc vào: mọi dòng, cả của chính mình, kẹt trong `chatArray` mãi | Trước vá, đo trên client thật: `is_loaded_history false`, dòng của mình nằm trong bộ đệm; lịch sử có một dòng thì hiện ngay. Bundle `index.f04be.js` có `loadChatHistory(this.chatArray)` không điều kiện |
+| 3 | `a9901b80` | `assets/lodesieutoc/_restored_scripts/r000/LDSTChatItemView.ts:50-55` | `isDirty()` = `IS_DIRTY && node.active` | Vá 2 chưa đủ: lượt xếp khung đầu tiên chờ MỌI dòng của bể 20 hết dirty, dòng chưa từng hiện (node tắt) không chạy `update()` ⇒ lịch sử < 20 dòng (sau mỗi lần khởi động gamehost) thì khung vẫn không nhận dòng mới | Sau deploy bot chat, client thật: 7 dòng lịch sử, 13 dòng bể dirty, `is_loaded_history false`; thay `isDirty` ngay trên trang ⇒ khung tải liền, 45 s sau đủ 20 dòng bot |
+
+Build: worktree `C:\client-lode` (nhánh `lode/client`, tua thẳng tới `main` `e0e94008` — giữ #14, #15), `tools/build-web.ps1` hai lần:
+1.596 s (vá 1) và 1.234 s (vá 2), cây sạch, 2 lỗi atlas cc30 đã biết. Phát hành `--without-staging --by owner` hai lần, như nhau:
+`17e38f6259349f84 → b908fd0a1c2c2f97` (vá 1, 7 object) → `6187ee2b9ee53a91` (vá 2, 7 object); site thật trả `endpoints.json` mới và
+`bundle_config` `lodesieutoc` `f04be`. `main` của repo client tua thẳng tới `e8b256bb` (đã push). 302 có cùng lỗi chat
+(`lode/…/r000/ChatController.ts:68`) — vá ở bước 5.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

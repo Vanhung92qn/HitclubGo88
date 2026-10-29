@@ -22,6 +22,7 @@ COPY src/Games.RongHo/Games.RongHo.csproj src/Games.RongHo/
 COPY src/Games.LoDe/Games.LoDe.csproj src/Games.LoDe/
 COPY src/Games.Baccarat/Games.Baccarat.csproj src/Games.Baccarat/
 COPY src/Games.Poker/Games.Poker.csproj src/Games.Poker/
+COPY src/Games.XiTo/Games.XiTo.csproj src/Games.XiTo/
 COPY src/Platform.Infrastructure/Platform.Infrastructure.csproj src/Platform.Infrastructure/
 COPY src/Platform.Protocol/Platform.Protocol.csproj src/Platform.Protocol/
 COPY src/Platform.Api/Platform.Api.csproj src/Platform.Api/

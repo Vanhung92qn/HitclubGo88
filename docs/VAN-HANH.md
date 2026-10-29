@@ -2146,6 +2146,12 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
   `caddy-selftest.sh` có 11 phép kiểm `/lodesieutoc/` (tổng 133).
 - **Chat:** phòng trong bộ nhớ của từng gamehost (như Sicbo): lúc chuyển màu, người ở hai màu không thấy chat của nhau; khởi động lại
   là phòng trống.
+- **Bot chat + Vinh danh ảo** (2026-10-29, `THIET-KE-LO-DE.md` §18; chỉ hiển thị, 0 dòng DB): hai công tắc trong `deploy/compose.yml`,
+  bật mặc định — tắt riêng từng cái bằng `.env` rồi tạo lại gamehost: `LODE_SIEUTOC_BOTS_CHAT_ENABLED=false` (không tên nào nói),
+  `LODE_SIEUTOC_VIRTUAL_TOP_ENABLED=false` (bảng xếp hạng chỉ còn người thật). Nhịp chat `LoDe__SieuToc__Bots__ChatPerMinute` (mặc
+  định 10). Tên trong phòng / người đua: `Crowd__Uses__303__Guests__*` / `__Racers__Size` — đổi cùng công tắc trong một commit.
+  Chat bật mà thiếu dòng Guests ⇒ log Error lúc khởi động `… names no guests: nobody talks`; bước hỏng ⇒ Warning có chặn log dồn
+  (30 s) `Lô Đề Nhanh bot chat failed a step`, phòng vẫn chạy.
 - **Đặt vé không rõ kết quả** (log Error `the sale of request <uuid> … is still unknown after its budget`): tra
   `SELECT * FROM game.lode_ticket WHERE request_id = '<uuid>'` — có dòng là vé đã bán (tiền đã ở ký quỹ), không có là không có gì.
 

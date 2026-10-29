@@ -117,6 +117,20 @@ x-app: &app
     # virtual table on. Invented amounts in Baccarat's top answer (getTopWinnersInfo) only — take it off alone before real
     # money or a grand opening.
     Baccarat__Bots__VirtualTopEnabled: "${BACCARAT_VIRTUAL_TOP_ENABLED:-true}"
+    # Lô Đề Nhanh's bot chat and virtual top (game 303; owner 2026-10-29: "Xếp hạng, bot chat ảo", docs/THIET-KE-LO-DE.md
+    # §16): display only — the crowd's names (kind 3) talk in its chat room and race on its ranking, never a ticket, a row or
+    # a ledger entry. The room's names: 60 at the evening's peak scaled by the hour (BotAudience 303), 15 minutes each;
+    # racers of the virtual top: 20 a day. These lines moved games 407, 420 and 507's names once, at the deploy that brought
+    # them (CrowdNames orders the places by gid). Change them with the switches below, in one commit.
+    Crowd__Uses__303__Guests__Size: "60"
+    Crowd__Uses__303__Guests__StayMinutes: "15"
+    Crowd__Uses__303__Racers__Size: "20"
+    # Lô Đề Nhanh bot chat: ON unless LODE_SIEUTOC_BOTS_CHAT_ENABLED=false. Each gamehost's names talk in its own room, 10
+    # lines a minute (the code's default).
+    LoDe__SieuToc__Bots__ChatEnabled: "${LODE_SIEUTOC_BOTS_CHAT_ENABLED:-true}"
+    # Lô Đề Nhanh's virtual top: ON unless LODE_SIEUTOC_VIRTUAL_TOP_ENABLED=false. Invented amounts in its ranking
+    # (/lodesieutoc/winner-list) only — take it off alone before real money or a grand opening.
+    LoDe__SieuToc__Bots__VirtualTopEnabled: "${LODE_SIEUTOC_VIRTUAL_TOP_ENABLED:-true}"
     # Bầu Cua's jackpots, Lộc Thú (16) and thường (12) (owner 2026-10-18, docs/THIET-KE-HU.md model A — LAB ONLY): never popped
     # by themselves — only on an operator's jackpot-pop (docs/VAN-HANH.md §20), in a round no wallet bet in, shared to the
     # crowd's names each game's virtual table (above) showed on the gate: display only, no ledger. ON, written here and not in

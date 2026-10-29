@@ -299,6 +299,49 @@ export interface BaccaratResult {
   note: string | null
 }
 
+// Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
+// its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
+// · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.
+export interface BaccaratTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    endsAt: string
+    md5: string
+    steered: boolean
+    playerCards: number[] | null
+    bankerCards: number[] | null
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ gn: number; playerCards: number[]; bankerCards: number[]; steered: boolean }>
+  pending: { winner: number; playerPair: boolean; bankerPair: boolean; createdBy: string; createdAt: string; note: string | null } | null
+}
+
+export async function getBaccaratTable(id: number): Promise<Result<BaccaratTable>> {
+  const res = await fetch(`/api/admin/games/${id}/baccarat-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BaccaratTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 export async function getBaccaratResult(id: number): Promise<Result<BaccaratResult | null>> {
   const res = await fetch(`/api/admin/games/${id}/baccarat-result`, { headers: { Accept: 'application/json' } })
   return res.ok

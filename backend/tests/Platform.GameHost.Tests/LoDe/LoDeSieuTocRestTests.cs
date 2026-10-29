@@ -9,11 +9,13 @@ using Games.LoDe;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.LoDe;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Realtime;
@@ -327,6 +329,82 @@ public sealed class LoDeSieuTocRestTests(PostgresFixture fixture)
             Readable(await GetAsync(client, null, "/lodesieutoc/winner-list")));
     }
 
+    /// <summary>
+    /// With the virtual top on (owner 2026-10-29: "Xếp hạng ảo", docs/THIET-KE-LO-DE.md §18), the ranking ranks the day's real
+    /// winners among the crowd's racers by amount, ten rows: a real winner with its own amount, every other row a crowd name in
+    /// whole thousands, a test account never — and nothing is written for the crowd: no ticket of theirs, no row more.
+    /// </summary>
+    [Fact]
+    public async Task With_the_virtual_top_on_the_ranking_ranks_the_real_winners_among_the_crowds_racers()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        var crowd = new List<TestPlayer>();
+        for (var i = 0; i < 30; i++)
+        {
+            crowd.Add(await world.Players.PlayerAsync(0, Ct));
+        }
+
+        await db.ScalarAsync<int>($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', crowd.Select(player => player.Id))}) RETURNING 1");
+        // The crowd's names split for a reserve no bigger than the racers: every crowd name races today, twenty at most.
+        await using var app = await StartAsync(db, new TokenIdentity(), racingReserve: LoDeVirtualTop.Racers);
+        using var client = app.GetTestClient();
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
+        var today = calendar.BusinessDayOf(DateTimeOffset.UtcNow);
+        var winner = await world.Players.PlayerAsync(1_000_000_000, Ct);
+        var tester = await world.Players.PlayerAsync(1_000_000_000, Ct);
+        await db.ScalarAsync<int>($"UPDATE identity.player SET username = 'e2e' || lpad({tester.Id}::text, 9, '0'), is_test_account = true WHERE id = {tester.Id} RETURNING 1");
+        var rows = await db.ScalarAsync<long>("SELECT count(*) FROM identity.player");
+
+        // The winner: đề 75 at 2,000,000 a number on the 28 October sheet (special 74175), 98 × the stake back — a net of
+        // 194,000,000, inside the racers' amounts on any day; the tester wins as much and is never ranked.
+        var plan = LoDeWorld.Plan(1, "60");
+        var draw = await world.OpenAsync(lease, plan with { DrawKey = DrawStreamSchedule.KeyOf(today, 1), BusinessDay = today }, Ct);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(winner, draw.Id, DeDacBiet, 2_000_000, 2_000_000, "75"), Ct)).IsSold);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(tester, draw.Id, DeDacBiet, 2_000_000, 2_000_000, "75"), Ct)).IsSold);
+        await world.MakeDueAsync(draw.Id, cancellationToken: Ct);
+        Assert.True(await world.Store.CloseAsync(lease, draw.Id, new FixedSheet(LoDeWorld.North28Oct2026), Ct));
+        Assert.True(await world.Store.SettleAsync(lease, draw.Id, Ct));
+
+        var ranked = JsonNode.Parse(await GetAsync(client, null, "/lodesieutoc/winner-list"))!["rows"]!.AsArray()
+            .Select(row => (Name: row!["displayName"]!.GetValue<string>(), Amount: row["amount"]!.GetValue<long>()))
+            .ToList();
+
+        var winnerName = await NameAsync(db, winner);
+        var crowdNames = new HashSet<string>();
+        foreach (var player in crowd)
+        {
+            crowdNames.Add(await NameAsync(db, player));
+        }
+
+        Assert.InRange(ranked.Count, 1, LoDeSieuTocRest.RankedPlayers);
+        Assert.Equal(ranked.Select(row => row.Amount).OrderByDescending(amount => amount), ranked.Select(row => row.Amount));
+        Assert.DoesNotContain(await NameAsync(db, tester), ranked.Select(row => row.Name));
+        Assert.All(ranked.Where(row => row.Name != winnerName), row =>
+        {
+            Assert.Contains(row.Name, crowdNames);
+            Assert.Equal(0, row.Amount % LoDeVirtualTop.Unit);
+        });
+        // The real winner keeps its own amount, ranked where its amount puts it among the racers of now.
+        var racers = ranked.Where(row => row.Name != winnerName).Select(row => row.Amount).ToList();
+        if (racers.Count(amount => amount > 194_000_000) < LoDeSieuTocRest.RankedPlayers)
+        {
+            Assert.Contains((winnerName, 194_000_000L), ranked);
+        }
+
+        // Past the day's first minutes, the racers fill the board.
+        var day = calendar.BusinessDayOf(DateTimeOffset.UtcNow);
+        if (LoDeVirtualTop.DayShare(LoDeSieuTocOptions.GameId, calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), DateTimeOffset.UtcNow, calendar.TimeZone) > 0.01)
+        {
+            Assert.Equal(LoDeSieuTocRest.RankedPlayers, ranked.Count);
+        }
+
+        // Display only: no row was written, no ticket is a crowd name's.
+        Assert.Equal(rows, await db.ScalarAsync<long>("SELECT count(*) FROM identity.player"));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.lode_ticket AS t JOIN identity.player AS p ON p.id = t.player_id WHERE p.kind = 3"));
+    }
+
     [Fact]
     public async Task The_statistics_count_the_revealed_draws_lô_by_lô()
     {
@@ -390,7 +468,8 @@ public sealed class LoDeSieuTocRestTests(PostgresFixture fixture)
     /// The calls on a host of their own: what Program.cs gives them (the database, the ledger, the calendar, the clock, the
     /// database door, the family's stores, the switches), an identity that knows the tokens it handed out, no driver.
     /// </summary>
-    private static async Task<WebApplication> StartAsync(TestDatabase db, IIdentityService identity)
+    /// <param name="racingReserve">When above 0, the virtual top is on and the crowd's names are split (Crowd:Uses) for that many names, 303's top racing twenty of them a day.</param>
+    private static async Task<WebApplication> StartAsync(TestDatabase db, IIdentityService identity, int racingReserve = 0)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -410,6 +489,29 @@ public sealed class LoDeSieuTocRestTests(PostgresFixture fixture)
             .AddSingleton<LoDeHistoryStore>()
             .AddSingleton<IGameSwitches>(new GameSwitchStore(db.App))
             .AddSingleton(LoDeSieuTocOptions.Production);
+        if (racingReserve > 0)
+        {
+            // As LoDeSieuTocHosting registers them: the bots' options, the crowd names' split and 303's virtual top.
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [LoDeSieuTocBotOptions.VirtualTopEnabledKey] = "true",
+                    [CrowdUses.ReserveKey] = racingReserve.ToString(CultureInfo.InvariantCulture),
+                    [$"{CrowdUses.UsesKey}:{LoDeSieuTocOptions.GameId}:Racers:Size"] = LoDeVirtualTop.Racers.ToString(CultureInfo.InvariantCulture),
+                })
+                .Build();
+            var uses = CrowdUses.From(configuration);
+            builder.Services
+                .AddSingleton(LoDeSieuTocBotOptions.FromConfiguration(configuration))
+                .AddSingleton(uses)
+                .AddKeyedSingleton(LoDeSieuTocOptions.GameId, (provider, _) => new LoDeVirtualTop(
+                    provider.GetRequiredService<LoDeHistoryStore>(),
+                    provider.GetRequiredService<DatabaseWork>(),
+                    LoDeSieuTocOptions.GameId,
+                    provider.GetRequiredService<BusinessCalendar>(),
+                    uses));
+        }
+
         var app = builder.Build();
         app.MapLoDeSieuTocRest();
         await app.StartAsync(Ct);

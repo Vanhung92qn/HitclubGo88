@@ -19,8 +19,8 @@
 --
 -- A pending override from before names no round: it is cancelled here (the next close would have taken it for whatever
 -- round came). Live-safe: two columns without a default, CHECKs on a table of a few rows, a role, functions and grants; no
--- lock a running round holds. Numbered V104 (V100-V103 are the game's), stamped after Poker's 20261029140000
--- (20261029150000).
+-- lock a running round holds. Numbered V104 (V100-V103 are the game's), stamped after Baccarat's V152 (20261029150000),
+-- which production ran first (20261029160000).
 
 -- ---------------------------------------------------------------------------------------------------
 -- result_setter: the NOLOGIN owner of the set function (CLAUDE.md section 3.3), as V140's two, a member of nothing.
