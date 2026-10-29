@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -21,6 +22,13 @@ public enum JackpotPopAskResult
 }
 
 /// <summary>
+/// What an ask came to. Rồng Hổ's ask says why it was not asked (<paramref name="Refused"/>, V104): <c>closed</c> (no round
+/// taking bets a second from its close), <c>wallet</c> (a wallet bet the gate), <c>forced</c> (the round's result is set),
+/// <c>standing</c> (the round has an ask), <c>gate</c>, <c>no_pool</c>; <paramref name="Gn"/> the round, when there is one.
+/// </summary>
+public sealed record JackpotPopAsked(JackpotPopAskResult Result, string? Refused = null, long? Gn = null);
+
+/// <summary>
 /// The admin panel's "nổ hũ" (jackpot pop, P8, Model A LAB) for the jackpot games (Bầu Cua, Xóc Đĩa), connected as
 /// backoffice_app. It asks a pop of the game's open round through the narrow SECURITY DEFINER function
 /// <c>game.admin_ask_baucua_jackpot</c> (so this role never reads game.baucua_round or writes game.jackpot_pop itself); the
@@ -37,7 +45,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// <summary>Rồng Hổ's gid: its pops go through its own ask function (V103), on gates 1 Rồng, 2 Hổ, 3 Hòa.</summary>
     public const short RongHoGameId = 507;
 
-    public async Task<JackpotPopAskResult> AskAsync(
+    public async Task<JackpotPopAsked> AskAsync(
         short gameId, int gate, int? room, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
     {
         var by = $"admin:{actorUsername}";
@@ -50,14 +58,16 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
                 connection, transaction, actorUserId, "jackpot.pop.refused", $"game:{gameId}",
                 $"{{\"gate\":{gate},\"reason\":\"sign_up_open\"}}", ip, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-            return JackpotPopAskResult.Disabled;
+            return new JackpotPopAsked(JackpotPopAskResult.Disabled);
         }
 
         long? popId;
+        string? refused = null;
+        long? gn = null;
         await using (var ask = room is not null
             ? new NpgsqlCommand("SELECT game.admin_ask_xocdia_jackpot($1, $2, $3, $4, $5)", connection, transaction)
             : gameId == RongHoGameId
-                ? new NpgsqlCommand("SELECT game.admin_ask_rongho_jackpot($1, $2, $3, $4)", connection, transaction)
+                ? new NpgsqlCommand("SELECT game.admin_ask_rongho_jackpot($1, $2, $3, $4)::text", connection, transaction)
                 : new NpgsqlCommand("SELECT game.admin_ask_baucua_jackpot($1, $2, $3, $4)", connection, transaction))
         {
             ask.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
@@ -69,14 +79,27 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
             ask.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)gate });
             ask.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by });
             ask.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
-            popId = await ask.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long id ? id : null;
+            var answer = await ask.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            if (answer is string text)
+            {
+                // Rồng Hổ's ask answers in jsonb (V104): {"id", "gn"}, or {"refused", "gn"?}.
+                using var document = JsonDocument.Parse(text);
+                var root = document.RootElement;
+                popId = root.TryGetProperty("id", out var id) ? id.GetInt64() : null;
+                refused = root.TryGetProperty("refused", out var why) ? why.GetString() : null;
+                gn = root.TryGetProperty("gn", out var number) ? number.GetInt64() : null;
+            }
+            else
+            {
+                popId = answer is long id ? id : null;
+            }
         }
 
         await BackofficeAudit.WriteAsync(
             connection, transaction, actorUserId, popId is null ? "jackpot.pop.not_asked" : "jackpot.pop.asked", $"game:{gameId}",
-            $"{{\"gate\":{gate}{(room is { } rm ? $",\"room\":{rm}" : string.Empty)}{(popId is { } pid ? $",\"popId\":{pid.ToString(CultureInfo.InvariantCulture)}" : string.Empty)}}}", ip, cancellationToken).ConfigureAwait(false);
+            $"{{\"gate\":{gate}{(room is { } rm ? $",\"room\":{rm}" : string.Empty)}{(popId is { } pid ? $",\"popId\":{pid.ToString(CultureInfo.InvariantCulture)}" : string.Empty)}{(refused is null ? string.Empty : $",\"refused\":\"{refused}\"")}}}", ip, cancellationToken).ConfigureAwait(false);
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return popId is null ? JackpotPopAskResult.NotAsked : JackpotPopAskResult.Asked;
+        return new JackpotPopAsked(popId is null ? JackpotPopAskResult.NotAsked : JackpotPopAskResult.Asked, refused, gn);
     }
 }

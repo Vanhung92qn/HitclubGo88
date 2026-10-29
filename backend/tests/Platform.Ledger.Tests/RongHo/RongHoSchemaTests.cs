@@ -118,6 +118,9 @@ public sealed class RongHoSchemaTests(PostgresFixture fixture)
         Assert.Equal(PostgresErrorCodes.CheckViolation, (await Refused(db, $"UPDATE game.rongho_round SET status = 2, closed_at = now(), {change} WHERE id = {id}")).SqlState);
     }
 
+    // The CHECKs of an override's choice (V102).
+    private static readonly string[] ChoiceChecks = ["ck_rro_choice", "ck_rro_coup_kind", "ck_rro_cards"];
+
     /// <summary>A round opened now by the runtime role, its schedule the default's (32 s), the Dragon's king of hearts against
     /// the Tiger's nine of spades.</summary>
     /// <summary>
@@ -133,30 +136,43 @@ public sealed class RongHoSchemaTests(PostgresFixture fixture)
     public async Task An_override_names_a_coup_kind_or_two_cards_and_nothing_else(string choice)
     {
         await using var db = await fixture.CreateDatabaseAsync();
+        var roundId = await OpenAsync(db, 1);
         await using var insert = db.Admin.CreateCommand(
-            $"INSERT INTO game.rongho_result_override (game_id, coup_kind, dragon_card, tiger_card, created_by) VALUES (507, {choice}, 'admin:tester')");
+            $"INSERT INTO game.rongho_result_override (game_id, round_id, coup_kind, dragon_card, tiger_card, created_by) VALUES (507, {roundId}, {choice}, 'admin:tester')");
 
-        Assert.Equal("23514", (await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync(Ct))).SqlState);
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync(Ct));
+        Assert.Equal("23514", refused.SqlState);
+        Assert.Contains(refused.ConstraintName, ChoiceChecks);
     }
 
     [Fact]
-    public async Task One_override_is_pending_per_game_and_only_the_admin_role_writes_one()
+    public async Task One_override_is_pending_per_game_for_its_round_and_only_the_set_function_writes_one()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        const string Insert = "INSERT INTO game.rongho_result_override (game_id, coup_kind, created_by) VALUES (507, 4, 'admin:tester')";
-        await using (var first = db.Admin.CreateCommand(Insert))
+        var roundId = await OpenAsync(db, 1);
+        // V104: a pending override names the round it is for.
+        await using (var roundless = db.Admin.CreateCommand("INSERT INTO game.rongho_result_override (game_id, coup_kind, created_by) VALUES (507, 4, 'admin:tester')"))
+        {
+            Assert.Equal("23514", (await Assert.ThrowsAsync<PostgresException>(() => roundless.ExecuteNonQueryAsync(Ct))).SqlState);
+        }
+
+        var insert = $"INSERT INTO game.rongho_result_override (game_id, round_id, coup_kind, created_by) VALUES (507, {roundId}, 4, 'admin:tester')";
+        await using (var first = db.Admin.CreateCommand(insert))
         {
             await first.ExecuteNonQueryAsync(Ct);
         }
 
-        await using (var second = db.Admin.CreateCommand(Insert))
+        await using (var second = db.Admin.CreateCommand(insert))
         {
             Assert.Equal("23505", (await Assert.ThrowsAsync<PostgresException>(() => second.ExecuteNonQueryAsync(Ct))).SqlState);
         }
 
-        Assert.Equal("42501", (await Refused(db, Insert)).SqlState);
+        Assert.Equal("42501", (await Refused(db, insert)).SqlState);
 
+        // The admin host writes one only through game.admin_set_rongho_result (V104), and reads no round itself.
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        await using var write = backoffice.CreateCommand(insert);
+        Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync(Ct))).SqlState);
         await using var peek = backoffice.CreateCommand("SELECT count(*) FROM game.rongho_round");
         Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => peek.ExecuteScalarAsync(Ct))).SqlState);
     }

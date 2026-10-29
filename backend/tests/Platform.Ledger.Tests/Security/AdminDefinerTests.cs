@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Npgsql;
 using NpgsqlTypes;
@@ -18,7 +19,8 @@ namespace Platform.Ledger.Tests.Security;
 /// <summary>
 /// The admin pages' SECURITY DEFINER functions (V037–V092) belong to NOLOGIN roles of their own since V140 — admin_board_reader
 /// for the four reads, jackpot_asker for the two jackpot asks — never to the superuser that migrated them (CLAUDE.md §3.3);
-/// Rồng Hổ's board and ask (V102, V103) are made after V140 and given to the same two.
+/// Rồng Hổ's board and ask (V102, V103) are made after V140 and given to the same two, and its set result (V104) to a third,
+/// result_setter.
 /// Each runs here as backoffice_app, the one role that may EXECUTE it, over live rounds that make EVERY statement of it run:
 /// a grant its owner lacks is "permission denied" only when the statement that needs it runs (Tài Xỉu's lifetime net of a
 /// bettor, through report.player_lifetime over every game's rounds; an ask's INSERT once a round takes bets).
@@ -34,6 +36,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
 
         Assert.Equal(
             "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
+            + "admin_set_rongho_result:result_setter,"
             + "baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,rongho_admin_table:admin_board_reader,"
             + "taixiu_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
@@ -43,20 +46,20 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                  WHERE p.pronamespace = 'game'::regnamespace AND p.prosecdef
                    AND p.proname IN ('taixiu_admin_table', 'baucua_admin_table', 'xocdia_admin_table', 'live_round_has_real_bettor',
                                      'rongho_admin_table', 'admin_ask_baucua_jackpot', 'admin_ask_xocdia_jackpot',
-                                     'admin_ask_rongho_jackpot')
+                                     'admin_ask_rongho_jackpot', 'admin_set_rongho_result')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_roles
-             WHERE rolname IN ('admin_board_reader', 'jackpot_asker')
+             WHERE rolname IN ('admin_board_reader', 'jackpot_asker', 'result_setter')
                AND (rolcanlogin OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)
             """));
-        Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM pg_roles WHERE rolname IN ('admin_board_reader', 'jackpot_asker')"));
+        Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM pg_roles WHERE rolname IN ('admin_board_reader', 'jackpot_asker', 'result_setter')"));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_auth_members
-             WHERE member IN ('admin_board_reader'::regrole, 'jackpot_asker'::regrole)
-                OR roleid IN ('admin_board_reader'::regrole, 'jackpot_asker'::regrole)
+             WHERE member IN ('admin_board_reader'::regrole, 'jackpot_asker'::regrole, 'result_setter'::regrole)
+                OR roleid IN ('admin_board_reader'::regrole, 'jackpot_asker'::regrole, 'result_setter'::regrole)
             """));
     }
 
@@ -122,11 +125,13 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Rồng Hổ's board over the round taking bets — a stake on a gate, a result waiting to be laid, the jackpot — and the jackpot's
-    /// ask of it: one ask written, a second refused by the arbiter.
+    /// Rồng Hổ's set result, board and jackpot ask over the round taking bets, as the backoffice (V104): the set written for the
+    /// round; the board with a wallet's stake on a gate and its count, the result waiting to be laid, the jackpot; the ask refused
+    /// on the gate the wallet bet and while the result is set — each refusal read with its reason —, then, the result cleared,
+    /// written on another side, and a second refused by the arbiter; a set is then refused, the ask standing.
     /// </summary>
     [Fact]
-    public async Task The_rong_ho_board_and_its_jackpot_ask_run_as_the_backoffice_over_the_round_taking_bets()
+    public async Task The_rong_ho_set_result_board_and_jackpot_ask_run_as_the_backoffice_over_the_round_taking_bets()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
@@ -135,18 +140,33 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         var round = await world.BettingAsync(lease, RongHoWorld.Deal("ks", "9h"), Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await world.BetAsync(round.Id, Ct, RongHoWorld.Request(player, 1, (RongHoGate.Tiger, 6_000)));
-        await world.SetResultAsync(RongHoCoupKind.Tie, null, Ct);
+
+        var set = JsonNode.Parse((await ScalarAsync<string>(
+            backoffice, $"SELECT game.admin_set_rongho_result($1, {(short)RongHoCoupKind.Tie}::smallint, NULL, NULL, 'admin:owner', NULL)::text", RongHoWorld.GameId))!)!;
+        Assert.Equal(round.Gn, (long)set["gn"]!);
+        Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT round_id FROM game.rongho_result_override WHERE id = {(long)set["id"]!} AND status = 1"));
 
         var board = await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId);
         Assert.Equal(round.Gn, (long)board["round"]!["gn"]!);
-        Assert.Equal(6_000L, (long)Assert.Single(board["gates"]!.AsArray())!["stake"]!);
+        var gate = Assert.Single(board["gates"]!.AsArray())!;
+        Assert.Equal((6_000L, 1L), ((long)gate["stake"]!, (long)gate["players"]!));
         Assert.Equal((int)RongHoCoupKind.Tie, (int)board["pending"]!["coupKind"]!);
+        Assert.Equal((int)RongHoCoupKind.Tie, (int)board["lever"]!["result"]!["coupKind"]!);
         Assert.Equal(50_000_000L, (long)board["jackpot"]!["pot"]!);
 
-        var asked = await ScalarAsync<long?>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 2::smallint, 'owner', 'thử')", RongHoWorld.GameId);
-        Assert.NotNull(asked);
-        Assert.Null(await ScalarAsync<long?>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 1::smallint, 'owner', NULL)", RongHoWorld.GameId));
+        Assert.Equal("wallet", await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 2::smallint, 'owner', NULL) ->> 'refused'", RongHoWorld.GameId));
+        Assert.Equal("forced", await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 1::smallint, 'owner', NULL) ->> 'refused'", RongHoWorld.GameId));
+        await using (var clear = backoffice.CreateCommand("UPDATE game.rongho_result_override SET status = 3, reason = 'Admin huỷ lệnh.' WHERE game_id = 507 AND status = 1"))
+        {
+            Assert.Equal(1, await clear.ExecuteNonQueryAsync(Ct));
+        }
+
+        var asked = long.Parse((await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 1::smallint, 'owner', 'thử') ->> 'id'", RongHoWorld.GameId))!, CultureInfo.InvariantCulture);
+        Assert.Equal("standing", await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 3::smallint, 'owner', NULL) ->> 'refused'", RongHoWorld.GameId));
         Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT round_id FROM game.jackpot_pop WHERE id = {asked} AND status = 1"));
+        Assert.Equal("popping", await ScalarAsync<string>(
+            backoffice, "SELECT game.admin_set_rongho_result($1, 0::smallint, NULL, NULL, 'admin:owner', NULL) ->> 'refused'", RongHoWorld.GameId));
+        Assert.Equal((int)RongHoGate.Dragon, (int)(await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId))["lever"]!["pop"]!["gate"]!);
     }
 
     private static async Task<JsonNode> BoardAsync(NpgsqlDataSource backoffice, string sql, short gameId) =>
