@@ -27,11 +27,15 @@ public static class AdminGameEndpoints
     public const string XocDiaTablePath = "/api/admin/games/{id:int}/xocdia-table";
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
     public const string BaccaratResultPath = "/api/admin/games/{id:int}/baccarat-result";
+    public const string BaccaratTablePath = "/api/admin/games/{id:int}/baccarat-table";
     public const string RongHoResultPath = "/api/admin/games/{id:int}/rongho-result";
     public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
 
     /// <summary>Rồng Hổ's gid: its set result and board answer for it alone (one table, one game).</summary>
     private const int RongHoGameId = 507;
+
+    /// <summary>Baccarat's versions with a board: Kim Tài alone (docs/THIET-KE-BACCARAT.md — the live versions wait for the live stream).</summary>
+    private const int BaccaratKimTaiGameId = 420;
 
     private const int MaxNoteLength = 500;
 
@@ -60,6 +64,7 @@ public static class AdminGameEndpoints
         app.MapGet(RongHoResultPath, GetRongHoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(RongHoResultPath, SetRongHoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(RongHoResultPath, ClearRongHoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BaccaratTablePath, GetBaccaratTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(BaccaratResultPath, GetBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BaccaratResultPath, SetBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BaccaratResultPath, ClearBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -619,6 +624,22 @@ public static class AdminGameEndpoints
         row is null ? null : new RongHoResultDto(row.CoupKind, row.DragonCard, row.TigerCard, row.CreatedBy, row.CreatedAt, row.Note);
 
     // ---- Baccarat set-result (chỉnh cầu: a class of coup — winner 1..3, a pair on each hand or not); superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetBaccaratTableAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != BaccaratKimTaiGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await baccarat.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
 
     private static async Task<IResult> GetBaccaratResultAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
     {
