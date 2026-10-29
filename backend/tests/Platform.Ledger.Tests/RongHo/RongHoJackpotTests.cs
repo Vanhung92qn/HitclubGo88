@@ -167,6 +167,34 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop WHERE gate = 1 AND status = 1"));
     }
 
+    /// <summary>
+    /// The database's own guard (V104, GAM02, as Tứ Linh's V033): a pop of 507 on a side a wallet bet in its round is refused
+    /// whoever writes it — here the owner, past every check of the store; on the side no wallet bet it is taken.
+    /// </summary>
+    [Fact]
+    public async Task The_database_refuses_a_pop_on_a_side_a_wallet_bet()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Tiger, 10_000)));
+        string Popped(int gate) =>
+            $"""
+            INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
+            VALUES (507, {round.Id}, {round.Gn}, {gate}, now(), 'admin:tester', 2, now(), 50000000, ARRAY[4, 4, 4, 4, 4]::smallint[])
+            """;
+
+        await using (var tiger = db.Admin.CreateCommand(Popped((int)Gate.Tiger)))
+        {
+            Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => tiger.ExecuteNonQueryAsync(Ct))).SqlState);
+        }
+
+        await using var dragon = db.Admin.CreateCommand(Popped((int)Gate.Dragon));
+        Assert.Equal(1, await dragon.ExecuteNonQueryAsync(Ct));
+    }
+
     /// <summary>A set result for the round (sign-up closed): the forced cards are laid, and the ask is cancelled with its own reason.</summary>
     [Fact]
     public async Task A_set_result_cancels_the_ask_with_its_own_reason_and_lays_its_own_cards()

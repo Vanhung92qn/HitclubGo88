@@ -13,6 +13,9 @@
 --   gate a wallet bet in after it (RongHoRoundStore); wallets on the other gates no longer cancel it.
 -- board: game.rongho_admin_table also shows, for the round running, each gate's wallets, the five gems once closed, its
 --   set result and its jackpot ask with what came of them, and sixty settled rounds for the road.
+-- the database's own guard of a pop, as V033's for Tu Linh: a pop of game 507 is laid only on a side (1, 2, 3) no wallet bet
+--   in its round. With V100's guards (no bet, gate or position written once a round has left open), "popped => no wallet on
+--   its gate" is a fact of the database. Assert-only: it decides nothing, it refuses.
 --
 -- A pending override from before names no round: it is cancelled here (the next close would have taken it for whatever
 -- round came). Live-safe: two columns without a default, CHECKs on a table of a few rows, a role, functions and grants; no
@@ -283,6 +286,30 @@ AS $$
         )
     );
 $$;
+
+-- ---------------------------------------------------------------------------------------------------
+-- the guard of a pop (GAM02, as V033's): only a side no wallet bet. It reads as the role that pops (platform_app reads the
+-- gates already, V100); a BEFORE trigger with no side effect (CLAUDE.md section 3.3).
+-- ---------------------------------------------------------------------------------------------------
+CREATE FUNCTION game.rongho_jackpot_assert_pop() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF NEW.gate NOT IN (1, 2, 3)
+       OR EXISTS (SELECT 1 FROM game.rongho_round_gate AS g WHERE g.round_id = NEW.round_id AND g.gate = NEW.gate AND g.stake > 0) THEN
+        RAISE EXCEPTION 'rongho jackpot pop % pops only a side no wallet bet in its round', NEW.id
+            USING ERRCODE = 'GAM02';
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER trg_rongho_jackpot_assert_pop
+    BEFORE INSERT OR UPDATE OF status ON game.jackpot_pop
+    FOR EACH ROW
+    WHEN (NEW.game_id = 507 AND NEW.status = 2)
+    EXECUTE FUNCTION game.rongho_jackpot_assert_pop();
 
 GRANT SELECT (round_id, gate, player_id) ON game.rongho_bet TO admin_board_reader;
 GRANT SELECT (id, game_id, round_id, gate, asked_by, asked_at, status, reason, amount) ON game.jackpot_pop TO admin_board_reader;
