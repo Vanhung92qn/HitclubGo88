@@ -5,6 +5,41 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề (302) sau ngày thật đầu: live gửi đều, đọc đủ ba miền, ảnh thông báo, Vinh danh ảo (kế hoạch 6 bước, bước 1, 2, 4)
+
+- **Chủ dự án báo** (đã vào được 302): bảng live "load ~15 s" dù kết quả đã có; nhiều đài Trung/Nam không có kết quả; chỉ có Bắc;
+  chưa có xếp hạng ảo, chat ảo, admin thống kê + set kết quả; đặt thành công mà thông báo mang ảnh thất bại. Kế hoạch 6 bước chủ dự án
+  duyệt: làm 1→6; **set kết quả CHỈ 303** (giữ chốt 28/10: 302 không can thiệp); **cho deploy `--without-ci` cả đợt** (main đỏ sẵn
+  14 bài của làn khác — vẫn chạy nhóm test Lô Đề + kiến trúc trên PG thật trước mỗi lần).
+- **"Chỉ có Bắc?"**: chỉ hôm nay — deploy xong 17:25, sau giờ chốt Nam (16:00) và Trung (17:00); kỳ 30/10 → 05/11 đủ ba miền.
+- **Bước 1** (`3241f60`, deploy gamehost green):
+  - Live: đo trên `/lode/live` thật — server gửi bảng lúc +0,2 s (mở + trả lời `command 1`) rồi im vì bảng không đổi; popup client mở
+    1 s sau socket và `runPreEffect()` xoá mọi ô về "…" (`LodeResultLive.ts:84-88`, LC:921-928; mở lại mỗi lượt `checkLive` cũng xoá) ⇒
+    bảng hiện lại chỉ khi có khung mới. Sửa: gửi lại **mỗi 3 s, đổi hay không** (`LoDeClassicLiveSocket.PushEvery`). Sau deploy: khung
+    lúc +0,2 / +0,3 / +3,2 / +6,2 / +9,2 s.
+  - Đọc đủ ba miền: người lái chỉ đọc miền có kỳ chờ ⇒ ngày đầu không đài Nam/Trung nào có bảng. Giờ game mở thì miền được đọc cả khi
+    không có kỳ, từ giờ xổ tới khi mọi đài của ngày có bảng; game đóng công tắc thì chỉ đọc cho kỳ còn dở. Ngay sau deploy: giữ 12 bảng
+    Trung + 15 bảng Nam (25–29/10); 6 đài 29/10 khớp 18/18 số + ĐB với trang của đúng miền trên xoso.com.vn.
+  - 🔴 Bắt được nhờ test: bản đầu (không chặn theo công tắc) làm **host thật trong test** (công tắc 302 đóng theo V130) gọi nguồn thật trên
+    internet sau giờ xổ — bảng thật 29/10 đụng bảng của test ("NOT the one kept"). Chặn: game đóng ⇒ không tự đọc.
+  - Test: người lái 11 (bài mới: đọc miền không có kỳ, thôi đọc khi đài đã giữ, thôi khi công tắc đóng; bài đếm lần đọc cũ dùng giờ xổ
+    cuối ngày cho tất định), socket 3 (bài mới: bảng tới lại không cần hỏi trong `PushEvery`). Đột biến, đều ĐỎ rồi khôi phục: bỏ tự đọc
+    ⇒ bảng `null`; bỏ chặn công tắc ⇒ Nam đọc 6 lần thay 4; gửi bảng một lần ⇒ không khung thứ hai trong 6 s.
+- **Bước 2** (vá client #18, phát hành `02aa7cd7d93706f4`, `VA-CLIENT.md`): ảnh của `NotiView` 0 normal / 1 succeed / 2 error (tra uuid trong
+  prefab → tệp); `FloatingMessage.show` của 302 luôn để mặc định 2 ⇒ "Đặt cược thành công!" mang loa có dấu X đỏ. Sửa: `show(t, kind = 2)`,
+  câu thành công truyền 1.
+- **Bước 4** (`9a85b4a`, deploy gamehost blue): Vinh danh ảo 302 (`LoDeClassicVirtualTop`, `THIET-KE-LO-DE.md` §19) — người đua của 303
+  (`LoDeVirtualTop.RacersOf`, `Crowd__Uses__302__Racers` 20/ngày) trên lịch xổ thật: mỗi người thắng trên một đài của ngày, hiện đủ khi
+  bảng đài đó đã giữ. Sau deploy: 28/10 20 dòng (đài thứ Tư), 29/10 19 dòng (7 đài đã giữ), 30/10 0 dòng; log 0 Error. Test: thuần 2, REST 1
+  (hôm qua đủ, hôm nay chỉ đài đã giữ + người thắng thật giữ số của mình, ngày mai rỗng, 0 dòng ghi). Thêm chỗ dùng tên cho 302 ⇒ tên đám
+  đông của 303/407/420/507 xáo lại một lần lúc deploy này.
+- **Bước 3** (live hiện dần): bộ đọc chỉ trả bảng trọn; mẫu trang lưu trong test chụp lúc 12:54 (trước giờ xổ) ⇒ chưa biết hai nguồn hiện
+  bảng dở dang thế nào — không đoán. Đã đặt một script chụp tạm trên VPS (`/home/deploy/lode-capture/capture.sh`, tự dừng): hai trang của
+  miền đang xổ, 30 s một lần, 30/10 lúc Nam 16:14–16:45, Trung 17:14–17:45, Bắc 18:14–18:45 (giờ VN), cùng nhịp người lái đọc. Có mẫu
+  thật rồi mới viết bộ đọc số dở dang + test trên chính mẫu đó.
+- 🔴 **Cạm bẫy:** `python -I` không đưa thư mục hiện tại vào `sys.path` ⇒ test Python của repo chạy bằng `python -B -m unittest discover -s
+  tools -p <tệp>`. `test_rollout.py` (7) và `test_switch.py` (4) đỏ trên Windows cả ở `main` sạch — môi trường, không phải mã (trên VPS xanh).
+
 ## 2026-10-29 — Lô Đề (gid 302) lên production, công tắc MỞ, kỳ thật đầu tiên (main `e3966ea`)
 
 - **Việc:** theo lựa chọn của chủ dự án ("Deploy, rồi mở 302 để thử"): phát hành vá client #17 trước (`ba0efdbd37bc97dd`, bắt buộc
