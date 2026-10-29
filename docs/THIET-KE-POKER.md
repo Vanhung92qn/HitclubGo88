@@ -112,7 +112,7 @@ bao giờ chạy trước thanh 20 s của client. **Đã đo (B4, 2026-10-29), 
 |---|---|---|---|
 | **F1** | Chip tối thiểu để được chia = **2 × mức cược** (mù lớn) | Sửa đổi 5 của mối nối 2: `BuyInRules` thêm `DealtFromStakes` (mặc định 1; Poker 2) ⇒ `TableActor.Stack.Dealable` (`:19`), số `Hold` của yêu cầu chia T2 (`CardTableStore.Stack.cs:170` so `request.Hold`), giữ chỗ ghế thiếu chip K3 (cùng `Dealable`). Liêng, Xì Tố không đổi | Poker tự đặt mù lớn thiếu thành tất tay (luật chuẩn) ⇒ client đã tự trừ `2b` nên **hiện chip âm** ở ghế BB tới `752`; khung không mời ghế chip ∈ [`b`, `2b`) nạp thêm dù client đã mở popup |
 | F2 | `202` cho người **chỉ xem** vào giữa ván | (tuỳ chọn, cùng HANDOFF của Liêng) cho game một "góc nhìn công khai" của ván khi dựng `202`: lá chung đã lật, D/SB/BB, nồi, cược vòng | bản đầu chấp nhận: `202` đó không có lá chung / nồi; `753` / `752` tự vẽ lại (`HOP-DONG-POKER.md` §4.3) |
-| F3 | Số migration | dành **V110–V119**, mã thời gian từ `20261029100000` (V100–V109 làn Xì Tố đã xin) | — |
+| F3 | Số migration | dành **V110–V119**, mã thời gian từ `20261029100000` (V100–V109 làn Xì Tố đã xin) — lúc lên main mã EF thành `20261029140000_Poker` (Lô Đề đã giữ `20261029100000`), SQL vẫn V110 | — |
 | F4 | Phần dùng chung lúc gộp | số công tắc + `card_game` "…,6:2" của test đếm; tên game 6 ở admin `Games.tsx` và lịch sử chơi; trang "Can thiệp game bài" nhận gid 6 + bài đích danh; `tools/test_service_tags.py` | — |
 | — | Xác nhận | nồi phụ / chia nồi / 4 vòng / chạy bài nằm **trong game**, mối nối không đổi (§2) | — |
 
@@ -124,7 +124,7 @@ bao giờ chạy trước thanh 20 s của client. **Đã đo (B4, 2026-10-29), 
   đường mù lớn thiếu → tất tay làm phòng thủ (khung sẽ không bao giờ chia như vậy). **Chủ dự án duyệt kế hoạch F1 của lead nguyên văn
   (2026-10-29)**; lead làm và nhắn làn Poker khi có tag — B5 bắt đầu từ tag đó, gộp `main` mới (prod lúc đó: `main` `22e7042`).
 - **F2** — chấp nhận cho bản đầu; gộp với mục `re` của Mậu Binh ở sửa đổi 6 khi chủ dự án muốn.
-- **F3** — cấp **V110–V119**, mốc từ `20261029100000` (Xì Tố V100–V109; Lô Đề chưa giữ; Baccarat tạm V095); thứ tự áp theo mốc thời gian.
+- **F3** — cấp **V110–V119**, mốc từ `20261029100000` (Xì Tố V100–V109; Lô Đề chưa giữ; Baccarat tạm V095); thứ tự áp theo mốc thời gian. Lúc lên main (2026-10-29) mã EF đổi thành `20261029140000_Poker`, sau `20261029130000_CardBotAdminPage`.
   (2026-10-29: Xì Tố lỡ đặt V110 — trùng dải này; lead cấp cho Xì Tố V120–V129, **V110–V119 vẫn của Poker**.)
 - **Tag `p6-framework-3` = `0b0b4a5`** (con của `main` `326e4f1`, 2026-10-29): `BuyInRules(LeastStakes: 40, MostStakes: 200,
   DealtFromStakes: 2)`; khung dùng một số `TableEntry.LeastDealt` = `b × DealtFromStakes` cho chọn ghế chia, đếm sẵn sàng / đếm ngược,

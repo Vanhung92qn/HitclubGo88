@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Poker (gid 6) lên `main`: gộp main `9caaf5c` ở `cd52ba6`, migration thành `20261029140000_Poker`; CHƯA deploy
+
+- **Việc**: chủ dự án bảo làn Poker đẩy lên `main`. Bản gộp của lead (`merge/poker` `95572a8`) đã lùi 57 commit so với
+  `origin/main` (Lô Đề, Baccarat, Rồng Hổ giai đoạn 2, admin đầy đủ của bot) ⇒ gộp `origin/main` `9caaf5c` trong một worktree
+  riêng (`C:\merge-poker`, nhánh `merge/poker-main`; lead không đụng `merge/poker` trong lúc đó), rồi đẩy `HEAD:main`.
+- **Migration**: Lô Đề đã giữ mốc `20261029100000` (`20261029100000_LoDe`, đã áp ở prod) ⇒ migration Poker đổi mã thành
+  **`20261029140000_Poker`** (tên tệp + `[Migration]` ở Designer), sau `20261029130000_CardBotAdminPage` mới nhất của main;
+  SQL vẫn `V110_poker.sql` (main không có V110). Cùng cách Baccarat đã làm khi gộp sau Lô Đề.
+- **Xung đột** (8 tệp, giữ cả hai phía): dòng `COPY` của image, `Platform.slnx`, dự án luật host được dùng, tệp biết trước của
+  phép kiểm luật thuần, 5 chỗ của `LiveMigrationTests` (Poker cuối), `GameSwitchTests` 15 → **16**, `README`, nhật ký. Tệp git tự
+  gộp đã soát tay theo danh sách của lead: `NamedHands[6]`, `CardDeal.tsx` / `CardBots.tsx` / `Games.tsx` (6 'Poker'; `PLAYING`
+  không có 6), `ServiceOf` 6, `CardTableSchemaTests` "…,5:2,6:2,8:1".
+- **Kiểm trên `cd52ba6`**: `tools/protected_paths.py origin/main HEAD` chỉ báo ba tệp migration của Poker; ba tệp đóng băng không
+  đổi; `tools/test_service_tags.py` OK; build cả solution 0 cảnh báo; luật Poker 61/61; kiến trúc 52/52; GameHost (Poker, bài lái
+  được, ví bàn, can thiệp chia bài) 60/60; Ledger trên PostgreSQL thật (`LiveMigrationTests`, `CardTableSchemaTests`,
+  `GameSwitchTests`, lịch sử chơi, chủ hàm definer, can thiệp chia bài) 98/98 — trong đó 59 bài của ba lớp migration / công tắc /
+  `card_game` (đếm bằng `--list-tests`).
+- **Còn lại**: deploy chờ chủ dự án; lên prod công tắc 6 vẫn ĐÓNG (V110) tới khi chủ dự án mở trong admin. Số đếm cộng dồn cho Xì
+  Tố (công tắc 17, "7:2") tính từ commit này.
+
 ## 2026-10-29 — Lead gộp Poker (gid 6) — merge `d53ac65` (tip `f10403a`) + phần dùng chung F4 `6f27c97`; chưa push
 
 - **Việc**: làn Poker bàn giao B1–B8 (nhánh `game/poker`, dựng trên `main` `c81bc08`), cộng `f10403a` — Q10 chủ dự án chốt
@@ -1139,7 +1159,7 @@ Mục mới nhất ở trên cùng.
   không trùng giữa tay / bàn / `ph`); lớp cắm `Platform.GameHost/Games/Poker` (`PokerGame` = `ITableGame` + `ISteerableDeal`:
   `BuyInRules(40, 200, DealtFromStakes: 2)`, `ReadyThenCountdown(754, 15 s)`, phế 200 bp, bài đích danh `four_of_a_kind` /
   `straight_flush`; `PokerRound`; `PokerFrameTypes`; `PokerClock` từ số đo B4; `PokerWords` 6 câu đã duyệt; `PokerMemory`);
-  đăng ký ở `CardTableHosting`, `Dockerfile`; migration **V110** `20261029100000_Poker` (công tắc 6 ĐÓNG + `card_game (6, 2)`);
+  đăng ký ở `CardTableHosting`, `Dockerfile`; migration **V110** `20261029100000_Poker` (lên main thành `20261029140000_Poker`) (công tắc 6 ĐÓNG + `card_game (6, 2)`);
   `HistoryWords.ServiceOf` gid 6 = "Poker" (`AloneInvitePopup.ts:132`).
 - **Thiết kế đáng nhớ**: sự kiện chia `RoundDealt` giữ MỌI lá úp ⇒ `750` cho người xem không giữ sự kiện mà chỉ số ghế
   (`DealMarks`: nút, mù, người đi đầu); đồng hồ lượt = hoạt cảnh của thứ vừa chia (chia / lật lá) + 20 s + 1 s, chạy bài = đồng hồ
