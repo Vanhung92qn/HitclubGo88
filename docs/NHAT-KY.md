@@ -72,6 +72,13 @@ Mục mới nhất ở trên cùng.
   - Chủ hàm `admin_board_reader`, SECURITY DEFINER; `backoffice_app` EXECUTE có, `platform_app` không.
   - Log admin / game host / API / worker 15 phút: 0 Error.
   - Đối soát sạch (5.638 tài khoản, 209.395 giao dịch).
+- **Sửa sau khi chủ dự án xem trên production** ("chỗ VS bài úp hơi bị lệch"):
+  - Huy chương mang lớp `live`, trùng lớp `.live` toàn cục của `index.css` (chip LIVE: `inline-flex`). Cùng độ ưu tiên ⇒ tệp đứng sau
+    thắng. `main.tsx` import `App` (kéo `baccarat.css`) TRƯỚC `index.css` ⇒ trên production `.live` thắng, chữ dồn trái.
+  - Harness xem trước import ngược (`index.css` trước) nên không thấy. Nay harness nạp đúng thứ tự `main.tsx`; tái hiện (tâm chữ
+    lệch 17,5px, `display: flex`) rồi sửa: lớp `vs` (tâm trùng 431,9px, `grid`).
+  - Quét CSS dùng chung tìm quy tắc trúng lớp của trang: chỉ `.live` ngoài ý muốn. Kèm `.tbl.compact` (`index.css`, cùng độ ưu tiên)
+    ⇒ quy tắc bảng người cược thêm một lớp.
 - **Cạm bẫy**:
   - Cột trái là lưới con không khai cột ⇒ lưới tự nới theo bảng người cược (min-width) và tràn dưới cột phải: phải
     `grid-template-columns: minmax(0, 1fr)`.
