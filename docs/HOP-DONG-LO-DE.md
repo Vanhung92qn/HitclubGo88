@@ -34,8 +34,11 @@ Không theo phong bì Simms (`HOP-DONG-CLIENT-TONG-QUAN.md:101`): mỗi bản c�
 
 ### 1.2 URL — ba nguồn, theo thứ tự client đọc
 1. **`endpoints.json`** (build template của client, `Client/_TAI_LIEU/lop-client/build-templates/web-mobile/endpoints.json:118-128`):
-   chỉ **`lode.RemoteConfigURL`** và **`lodesieutoc.RemoteConfigURL`** thật sự dùng — các khoá còn lại bị `parseConfig` ghi đè
-   (`lode/…/r001/Config.ts:33-40`, `lodesieutoc/…/r001/LDSTConfig.ts:36-41`).
+   **`lode.RemoteConfigURL`** và **`lodesieutoc.RemoteConfigURL`** dùng thật; các khoá khác bị `parseConfig` ghi đè
+   (`lode/…/r001/Config.ts:33-40`, `lodesieutoc/…/r001/LDSTConfig.ts:36-41`) — **trừ `lodesieutoc.LoDeURL`** (e2e 2026-10-29, L9):
+   `onLoad` gọi `initConfig()` (chưa chờ) rồi `initDataContents()` ngay (SC:71), nên `/categories`, `/game-list` và `/time-left`
+   (SC:568-600) đi bằng `LoDeURL` tĩnh của `endpoints.json` trước khi `parseConfig` kịp thay. Khoá đó phải là `/lodesieutoc`.
+   302 kiểm cùng hình dạng ở bước 5.
 2. **Cấu hình từ xa** = `GET <RemoteConfigURL>`, thân là **base64 của JSON** (`sendGetHttpRequest(…, true)` ⇒ `atob`,
    GHM:19, CA:38-42, SCA:37-44):
 
@@ -352,6 +355,8 @@ Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
 | L6 | Chi tiết lịch sử so `city.region` với số 1 | BH:169 → `ResultHistory.ts:52` | gửi `city.region` **dạng số** ở `/history` (1/2/3) — kiểm e2e |
 | L7 | `getLoDeToken` (303) rỗng, `BaseURL` không dùng | SC:609-611 | bỏ qua |
 | L8 | 303 gia hạn token mỗi 900 s **tính từ lúc vào game** (SC:458) — token sảnh mang vào có thể đã cũ, bộ hẹn dừng khi tab ẩn ⇒ token sống 15 phút hết hạn giữa hai lần gia hạn, mọi REST có token trả 401 tới lần kế; lúc gia hạn còn xoá token trước khi có token mới (SCA:79) | SC:458, 523-545; SCA:78-88 | vá client V3 (thiết kế §12): 401 ⇒ gia hạn một lần rồi gửi lại |
+| L9 | 303 lần vào đầu sau khi tải trang: `/categories`, `/game-list`, `/time-left` đi tới máy chủ giữ chỗ `khong-cau-hinh.invalid` (CSP chặn) vì `lodesieutoc.LoDeURL` rỗng và các lời gọi đó chạy trước `parseConfig` ⇒ tab trống, không đồng hồ; lần vào sau mới đúng (biến tĩnh đã được ghi) | SC:71, 568-600; `LDSTConfig.ts:26, 39` | vá client #16: `lodesieutoc.LoDeURL` = `/lodesieutoc`. 302: `onLoad` chỉ gọi `initConfig()` (`LoDeController.ts:60`) — kiểm ở bước 5 |
+| L10 | Chat 303 không bao giờ hiện dòng nào khi lịch sử phòng **rỗng** lúc vào: `onFetchChatBox` chỉ gọi `loadChatHistory` khi có dòng, khung chỉ nhận dòng mới sau lần tải đó (`isUpdatable` cần `is_loaded_history`) — dòng mới, kể cả của chính mình, kẹt trong bộ đệm | `LDSTChatController.ts:49, 66-73`; `LDSTChatView.ts:115-116` | vá client #16: luôn gọi `loadChatHistory`, kể cả mảng rỗng. 302 cùng hình dạng (`lode/…/r000/ChatController.ts:68`) — vá ở bước 5 |
 
 ## 5. Còn mở — phải kiểm bằng client thật (e2e)
 1. ~~Gán tiêu đề analytics ↔ `longtimes/inc/aba`~~ — đã đọc scene (§2.9). Nghĩa `change` là lựa chọn của server (§2.9), kiểm hiển thị e2e.
