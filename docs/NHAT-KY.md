@@ -84,6 +84,16 @@ Mục mới nhất ở trên cùng.
   bảng đài đó đã giữ. Sau deploy: 28/10 20 dòng (đài thứ Tư), 29/10 19 dòng (7 đài đã giữ), 30/10 0 dòng; log 0 Error. Test: thuần 2, REST 1
   (hôm qua đủ, hôm nay chỉ đài đã giữ + người thắng thật giữ số của mình, ngày mai rỗng, 0 dòng ghi). Thêm chỗ dùng tên cho 302 ⇒ tên đám
   đông của 303/407/420/507 xáo lại một lần lúc deploy này.
+- **Bước 5** (`c2f0d66`, gộp `main` `abc824e` — kèm `467fd24` của làn bot game bài, chưa deploy trước đó —, deploy gamehost green): bot
+  chat 302 (`LoDeClassicBotChatter` + vòng lặp, `THIET-KE-LO-DE.md` §19) trong phòng `lode`: gọi số trên đài đang bán (Bắc nặng gấp 3, dày
+  gấp 2,5 trong 90 phút trước giờ chốt, không 3 càng cho đài Nam), phản ứng + đọc số khi bảng của đài được giữ (luật của chính game),
+  câu vu vơ của Lô Đề. Sau deploy (20:56, bán ngày thứ Sáu): "Vĩnh Long đánh lô 90 chắc kèo", "ninh thuận vào con 24 khung nàyyy",
+  "hóng miền bắc tối nay"; ~4 dòng/45 s; log 0 Error. Test 5 (chỉ tên đang trong phòng nói, trần dòng/phút; không 3 càng cho đài Nam,
+  không gọi đài hết giờ bán; đọc bảng có tên đài khớp số; đài đang bán = hôm nay trước giờ chốt rồi ngày kế).
+  - 🔴 Bắt được nhờ test: danh sách người trong phòng đệm 10 s ⇒ một tên vừa hết lượt ở còn nói tới 10 s ("MB ĐB 13!" của một tên đã đi).
+    Người nói giờ được kiểm với phòng đúng lúc nói; bot chat 303 cùng hình dạng ⇒ vá luôn (52/52 bài 303 xanh); bot chat làn khác không
+    dùng khuôn này (`grep PresentEvery`).
+  - Tài khoản thử mới `e2e903749956` (player 19008, 1 tr, đánh dấu thử) để đọc phòng chat bằng socket đã đăng nhập.
 - **Bước 3** (live hiện dần): bộ đọc chỉ trả bảng trọn; mẫu trang lưu trong test chụp lúc 12:54 (trước giờ xổ) ⇒ chưa biết hai nguồn hiện
   bảng dở dang thế nào — không đoán. Đã đặt một script chụp tạm trên VPS (`/home/deploy/lode-capture/capture.sh`, tự dừng): hai trang của
   miền đang xổ, 30 s một lần, 30/10 lúc Nam 16:14–16:45, Trung 17:14–17:45, Bắc 18:14–18:45 (giờ VN), cùng nhịp người lái đọc. Có mẫu
