@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lead gộp Xì Tố (gid 7) ở máy: `merge/xito` (gộp `1dfaf7c` + dòng dùng chung `4ed883e`); CHƯA push
+
+- **Việc**: tip làn `game/xito` `3d70a6d` (V120, dải lead cấp) gộp `--no-ff` lên `main` `9020c87` (đã có Poker, Lô Đề, Baccarat).
+  17 tệp xung đột, đều là "hai bên cùng thêm dòng" ⇒ giữ cả hai (Dockerfile, slnx, hai csproj, `CardTableHosting`, danh sách phụ
+  thuộc + luật thuần, tên game trang admin, nhãn bài đích danh, bảng thuật ngữ, nhật ký). Riêng: `HistoryWords.ServiceOf` giữ 2, 4, 5,
+  6 và thêm 7; README giữ dòng Mậu Binh / Liêng của `main` (mới hơn) rồi thêm dòng Xì Tố; `VA-CLIENT.md` đặt vá #13 giữa #12 và #14.
+- **Số dùng chung** (`THIET-KE-XI-TO.md` §6 H2): `LiveMigrationTests` — `XiTo` (`20261029000000`) giữa `RongHoCompaction` và
+  `CardBotRecovery` ở cả 4 danh sách (bài đọc `__EFMigrationsHistory ORDER BY 1`; migrator chạy mọi mốc còn thiếu, kể cả mốc nhỏ hơn
+  V096/V140 đã chạy ở prod); công tắc 16 → **17**; `card_game` `"1:1,2:1,4:1,5:2,6:2,7:2,8:1"`.
+- **Dòng dùng chung lead thêm** (`4ed883e`, như F4 của Poker): `CardDealAdmin.NamedHands[7] = straight_flush, four_of_a_kind` (đúng thứ
+  tự của `XiToGame`); `SteerableGamesTests` — `XiToGame` trong bài "trang admin đưa đúng bài đích danh" + ca `XiTo` của "chia = rút
+  rồi thành ván"; `CardBots.tsx` tên game 7 (`PLAYING` không đổi — chưa có bot Xì Tố); `GameHistoryTests` ca `(7, "Xì Tố")`.
+  Đột biến: bỏ dòng `[7]` ⇒ bài trang admin đỏ (1/1 hỏng), khôi phục ⇒ `SteerableGamesTests` 15/15.
+- **Cổng**: `tools/protected_paths.py` chỉ báo 3 tệp migration của làn (ngoại lệ đã biết); 3 tệp đóng băng không đổi;
+  `tools/test_service_tags.py` 14/14; `V120_xito.sql` LF, không BOM.
+- **Kiểm trên bản gộp** (0 bỏ qua): build cả solution 0 cảnh báo; luật Xì Tố 40/40; kiến trúc 57/57; GameHost (Xì Tố, khung dây,
+  `SteerableGames`, `TableStack`) 71/71, riêng `XiToOnPostgresTests` 1/1 trên PostgreSQL thật; Ledger (`LiveMigration`,
+  `CardTableSchema`, `CardTableSeat`, `GameSwitch`, `GameHistory`, `AdminDefiner`, hàm definer không thuộc superuser) 109/109.
+- **Soát độc lập** (agent chỉ-đọc, worktree tách, chỉ đường tiền + lá úp): **không lỗi** cao / vừa / thấp. Probe A: 300.000 ván luật
+  thuần (2–5 ghế, nhiều kiểu chip và phế) với mô hình bóng từng nước + quyết toán tính lại độc lập — khớp hết (42.805 ván có nồi phụ,
+  127.857 lần so bài, 76.117 lần tố tất vượt 20×); đột biến probe (đảo so chất, +1 phần lấy từ người khác) ⇒ đỏ ngay. Probe B: 40.000
+  ván qua lớp cắm, mọi lá trong `801`/`802`/`803`/`804`/`202` (kể cả `202 re 1` sau mọi bước, 1.084.594 khung) so với tập "đã ngửa"
+  ⇒ không lộ tẩy, không lộ lá chưa tới vòng, ghế úp không lộ ở `804`; không quyết toán nào bị bộ kiểm khung từ chối. Không kiểm:
+  PostgreSQL, T1–T4 của khung, vá client.
+- **Cạm bẫy / chưa kiểm**: trang admin (`*.tsx`) chỉ biên dịch lúc build image (`tsc --noEmit`) — máy này không có `node_modules`; đổi
+  chỉ là một khoá trong các `Record<number, string>`. Vá client #13 (`xito/raise-slider` `f0c8b570`) gộp sạch lên `main` client
+  `e0e94008` (`git merge-tree`, `assets/poker` không ai sửa từ gốc chung) — phát hành cùng lần deploy Xì Tố (gộp vào `main` client,
+  build từ worktree đầy đủ, `tools/vps.sh client …`); deploy backend trước client thì thanh trượt cũ vẫn cho nấc 21b…, server từ chối.
+- **Còn**: chủ dự án duyệt push `main` + deploy; mở công tắc 7 cho phiên thử; cockpit hai ghế, `e2e/cockpit/verify.sh 7`.
+
 ## 2026-10-29 — Poker (gid 6) lên `main`: gộp main `9caaf5c` ở `cd52ba6`, migration thành `20261029140000_Poker`; CHƯA deploy
 
 - **Việc**: chủ dự án bảo làn Poker đẩy lên `main`. Bản gộp của lead (`merge/poker` `95572a8`) đã lùi 57 commit so với
