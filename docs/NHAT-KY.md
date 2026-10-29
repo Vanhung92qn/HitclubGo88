@@ -5,6 +5,67 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Rồng Hổ 2c: cần gạt cho phiên đang chạy, hũ chặn theo cửa, chat sôi, trang admin theo kiểu game — prod `9861033`
+
+- **Việc** (chủ dự án duyệt plan, Q9–Q12 ở `THIET-KE-RONG-HO.md` §12):
+  - chỉnh cầu và nổ hũ đều áp cho **phiên đang chạy**;
+  - người thật cược **đúng cửa nổ** (1/2/3, không tính cửa màu) thì không hẹn được; hẹn trước rồi mới có người cược cửa đó thì lệnh
+    huỷ lúc khoá ván; cược thật ở cửa khác không chặn nữa;
+  - chat khách ảo sôi như Xóc Đĩa / Baccarat;
+  - trang chỉnh cầu làm lại theo kiểu của game, dùng ảnh client.
+- **Tệp chính**:
+  - `V104_rongho_running_round.sql` (`20261029160000_RongHoRunningRound` — đổi từ `…150000` vì prod đã chạy `150000_BaccaratAdminTable`);
+  - `RongHoRoundStore.CloseAsync` (`SeeJackpotAsync`, `ForceAtCloseAsync(autoLose)`, `ApplyPendingResultAsync`);
+  - `JackpotStore` (bản khoá theo cửa, `ReadAskedWithinAsync`, lý do mới), `RongHoJackpotAsker`, `RongHoResultAdmin`,
+    `JackpotPopAdmin`, `AdminGameEndpoints`;
+  - `RongHoBotChatter` / `RongHoBotOptions`;
+  - SPA: `RongHo.tsx`, `rongho.css`, `api.ts`, ảnh ở `web/public/rongho`.
+- **Nghiệp vụ đổi**:
+  - Lệnh cầu có `round_id`, chỉ ghi qua `game.admin_set_rongho_result`. Hàm này thuộc vai trò NOLOGIN mới `result_setter` và từ
+    chối khi: không có phiên nhận cược, phiên còn dưới 1 s, hoặc phiên đã có lệnh nổ. Lần khoá của phiên khác huỷ lệnh, ghi lý do.
+  - Hàm hẹn nổ trả lý do (`closed` / `wallet` / `forced` / `standing`).
+  - Thứ tự lúc khoá: chỉnh cầu > nổ hũ > auto-lose.
+  - Hai chốt DB chỉ khẳng định:
+    - GAM02: không nổ 507 trên cửa có ví cược;
+    - GAM01: lệnh cầu chỉ rời trạng thái chờ (1 → 2 hoặc 1 → 3).
+  - Bầu Cua / Xóc Đĩa giữ cổng chặt.
+  - Chat: gọi cửa 30 %, phản ứng 40 %, câu vu vơ mỗi 3–6 s, trần `RongHo:Bots:ChatPerMinute` 20/phút (thay `ChatPerHour` 15/giờ).
+- **Kiểm**:
+  - Test trên PG thật, sau khi gộp main: Ledger 75 (RongHo*, AdminDefiner, LiveMigration, hũ Xóc Đĩa), RongHoResultAdmin 7, host +
+    cổng Rồng Hổ 34 + 11, kiến trúc 57; build cả solution và SPA.
+  - Đột biến, đều đỏ:
+    - M1 bỏ kiểm theo cửa lúc khoá;
+    - M2b bỏ quét lệnh cũ;
+    - M3 auto-lose đè lệnh nổ;
+    - M4 bỏ kiểm ví của hàm hẹn nổ;
+    - M5 đặt cầu khi đã hẹn nổ;
+    - M6 bỏ kiểm ví của GAM02;
+    - M7 bỏ GAM01;
+    - M8 thứ tự lý do cũ.
+  - 1 vòng soát đối kháng (agent riêng, đọc diff không kèm kết luận): không có lỗi cao / trung bình. Hai lỗi thấp đã sửa: lệnh
+    cầu đã huỷ bật lại được (⇒ GAM01); lý do "đã chỉnh cầu" khi auto-lose đánh một ván không ai cược cửa nổ.
+  - Giao diện: trang thử với bảng giả ở 1280 px và 390 px, chụp bằng Chromium headless.
+- **Deploy**:
+  - `deploy --without-staging --without-ci` từ `C:/deploy-rongho2`; `/health/version` = `9861033`.
+  - Migrator áp đúng một migration; game-probe PASS 17 game.
+  - Trên DB prod: `result_setter` NOLOGIN, không thành viên; ba hàm đúng chủ; hai trigger có mặt; công tắc 507 mở.
+  - Log gamehost / admin 0 lỗi sau deploy. Admin phục vụ ảnh `/rongho/*` và bundle có trang mới.
+  - Worktree deploy đã xoá.
+- **Chưa kiểm sống**:
+  - Đặt cầu / hẹn nổ trên phiên thật: lệnh ghi DB prod qua SSH bị auto mode chặn ("Remote Shell Writes") ⇒ chủ dự án thử trên
+    trang admin.
+  - Chat trên client thật: trình duyệt MCP bị phiên khác giữ.
+- **Cạm bẫy / đánh đổi**:
+  - Hàm admin đọc phiên không khoá; dựa vào khe 1 s trước giờ khoá. Giao dịch admin treo quá 1 s thì lệnh có thể trượt phiên, rồi
+    bị huỷ có lý do — không bao giờ áp nhầm phiên.
+  - Lệnh nổ "sẽ nổ" mà phần hũ bị DB từ chối thì ván ra bài xáo, không auto-lose.
+  - Lúc deploy, admin cũ gọi hàm hẹn nổ mới thì báo "not_asked" dù lệnh đã ghi.
+  - Bảy bài Bầu Cua / `jackpot-pop` đỏ **có sẵn trên main** (chạy đối chứng trên `origin/main` chưa sửa: cùng 7 bài) — không
+    phải của làn, chưa sửa.
+  - Mặt sau lá `Card_bc` của client in thương hiệu chủ cũ ⇒ không chép vào admin.
+
+---
+
 ## 2026-10-29 — Lô Đề Nhanh: agent chơi thử bằng client thật, vá client #16, bot chat + Vinh danh ảo 303 — production `1e72f2f` (main `edd3f91`)
 
 - **Chơi thử như người dùng** (chủ dự án: "test giúp tôi như người dùng, dùng MCP devtool chrome"): tài khoản thử `e2e926866210`
