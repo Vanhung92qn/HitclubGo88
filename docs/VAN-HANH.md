@@ -2160,8 +2160,9 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 - **Công tắc 302 ĐÓNG** (V130). V132 (`20261029163000_LoDeClassic`) thêm lịch 36 đài (`game.lode_station`), bảng giải giữ mãi
   (`game.lode_sheet`), nhật ký đọc nguồn (`game.lode_sheet_fetch`) và danh mục ba miền. Mở/đóng như 303: `game-switch 302 open --by
   <tên> --note "<lý do>"`. Đóng: không mở kỳ mới; kỳ đang bán vẫn bán tới chốt sổ, vẫn được đọc kết quả và quyết toán.
-- **Người lái** (gamehost, một lease): giữ sẵn kỳ của mọi đài từ hôm nay tới +6 ngày (~46 kỳ); chốt sổ 15 phút trước giờ xổ (Nam 16:00,
-  Trung 17:00, Bắc 18:00); từ giờ xổ đọc hai nguồn của miền 30 s một lần trong 45 phút, rồi 10 phút một lần nếu còn kỳ chờ. Một đài
+- **Người lái** (gamehost, một lease): giữ sẵn kỳ của mọi đài từ hôm nay tới +7 ngày (~50 kỳ); chốt sổ 15 phút trước giờ xổ (Nam 16:00,
+  Trung 17:00, Bắc 18:00); từ giờ xổ đọc hai nguồn của miền 30 s một lần trong 45 phút, rồi 10 phút một lần nếu còn kỳ chờ — mỗi lần đọc
+  trọn trong 20 s, và sau mọi bước tiền của lượt (nguồn chậm không làm trễ chốt, quyết toán, huỷ). Một đài
   chỉ được giữ bảng khi hai nguồn cùng có bảng **đủ** và **giống từng số**; lượt đó ghi vào kỳ, lượt sau quyết toán. 24 giờ sau giờ xổ
   chưa có bảng ⇒ huỷ-hoàn.
 - **Log cần xem:** `the two sources agree on station X's sheet of D; kept` (Information) · `the two sources DIFFER on station …`

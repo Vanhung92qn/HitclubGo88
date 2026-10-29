@@ -15,8 +15,8 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// for the lease's epoch (<see cref="LoDeDrawStore"/>):
 /// <list type="bullet">
 /// <item><b>Close</b> a draw at its cutoff (15 minutes before its station draws): its tickets frozen, no sheet yet.</item>
-/// <item><b>Open</b> the week's draws: every station's draw of today and the next six days, as the stations' calendar has them
-///   (game.lode_station), each on sale from its opening until its cutoff — the client sells up to six days ahead.</item>
+/// <item><b>Open</b> the week's draws: every station's draw of today and the next seven days, as the stations' calendar has them
+///   (game.lode_station), each on sale from its opening until its cutoff (<see cref="LoDeClassicOptions.DaysAhead"/>).</item>
 /// <item><b>Read the results</b> of a region whose draw time has come and that has a closed draw without its sheet: both
 ///   sources (<see cref="ILoDeSheetSources"/>), every <see cref="LoDeClassicOptions.ReadEvery"/> in the reading window,
 ///   every <see cref="LoDeClassicOptions.ReadLaterEvery"/> after it. A station's sheet is KEPT (game.lode_sheet, for good) only
@@ -25,6 +25,8 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// <item><b>Void</b> and refund a closed draw <see cref="LoDeClassicOptions.VoidAfter"/> after its draw time with no sheet kept —
 ///   sources that never agreed, a station that did not draw. Never one whose sheet is kept.</item>
 /// </list>
+/// The readings come last in a turn, each bounded (<see cref="LoDeSheetSources.Timeout"/>): a source slow to answer delays no
+/// close, settlement or void.
 /// Two sources that differ on a number are never settled on, nor is one taken over the other (CLAUDE.md rule 16): said, and
 /// read again until they agree or the draw is voided. 302 has no lever (§11): its results are the state's.
 /// </summary>
@@ -427,13 +429,6 @@ internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParti
             wait = Min(wait, await GuardedAsync("the kept sheets", () => WriteKeptAsync(lease, waiting, written, stop), stop));
         }
 
-        var unwritten = waiting.Where(draw => !written.Contains(draw.Id)).ToList();
-        foreach (var region in unwritten.Select(draw => draw.Region).Distinct().ToList())
-        {
-            var ofRegion = unwritten.Where(draw => draw.Region == region).ToList();
-            wait = Min(wait, await GuardedAsync($"the {region}'s results", () => ReadResultsAsync(lease, region, ofRegion, stations, now, written, stop), stop));
-        }
-
         foreach (var gone in _settleAgainAt.Keys.Where(id => !live.Draws.Any(draw => draw.Id == id && draw.Status == LoDeDrawStatus.Closed)).ToList())
         {
             _settleAgainAt.Remove(gone);
@@ -444,9 +439,18 @@ internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParti
             wait = Min(wait, await SettleAsync(lease, closed, stop));
         }
 
+        var voided = new HashSet<long>();
         foreach (var stale in waiting.Where(draw => !written.Contains(draw.Id) && now >= draw.SettlesAt + _options.VoidAfter))
         {
-            wait = Min(wait, await GuardedAsync(stale.Stream, () => VoidAsync(lease, stale, stop), stop));
+            wait = Min(wait, await GuardedAsync(stale.Stream, () => VoidAsync(lease, stale, voided, stop), stop));
+        }
+
+        // Last: the sources, over the network (review of step 5b, HIGH).
+        var unread = waiting.Where(draw => !written.Contains(draw.Id) && !voided.Contains(draw.Id)).ToList();
+        foreach (var region in unread.Select(draw => draw.Region).Distinct().ToList())
+        {
+            var ofRegion = unread.Where(draw => draw.Region == region).ToList();
+            wait = Min(wait, await GuardedAsync($"the {region}'s results", () => ReadResultsAsync(lease, region, ofRegion, stations, now, written, stop), stop));
         }
 
         return written.Count > 0 ? Recheck : wait;
@@ -496,8 +500,9 @@ internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParti
     /// <summary>
     /// Every station's draw of today and the next <see cref="LoDeClassicOptions.DaysAhead"/> − 1 days that the database has not
     /// got, opened now: a draw whose cutoff passed is not (its day's sale is over). Refused because the game is closed by its
-    /// switch, asked again every <see cref="PausedPoll"/>; refused otherwise — the draw is there already, ended — never asked
-    /// again this run.
+    /// switch, asked again every <see cref="PausedPoll"/>; refused while the draw is there already, ended, never asked again
+    /// this run; refused otherwise — this host's lease lapsed for that instant — asked again at the next turn (review of step
+    /// 5b, MEDIUM: such a refusal was taken for "there already", and its station day never opened that run).
     /// </summary>
     private async Task<TimeSpan> OpenWeekAsync(LoDeLease lease, IReadOnlyList<LoDeStation> stations, LoDeLiveDraws live, DateTimeOffset now, CancellationToken stop)
     {
@@ -537,7 +542,14 @@ internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParti
                     return PausedPoll;
                 }
 
-                _known.Add(key);
+                if (await _store.ReadDrawAsync(GameId, station.Code, key.Item2, stop) is not null)
+                {
+                    _known.Add(key);
+                }
+                else if (_failures.TryWrite(out var heldBack))
+                {
+                    Log.OpenRefused(_logger, station.Code, key.Item2, heldBack);
+                }
             }
         }
 
@@ -700,13 +712,14 @@ internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParti
     /// A closed draw with no sheet a day after its time: voided and refunded — never when its station's sheet of its day is kept
     /// by now (the store refuses it, and the next turn writes that sheet).
     /// </summary>
-    private async Task<TimeSpan> VoidAsync(LoDeLease lease, LoDeDrawRecord draw, CancellationToken stop)
+    private async Task<TimeSpan> VoidAsync(LoDeLease lease, LoDeDrawRecord draw, HashSet<long> voided, CancellationToken stop)
     {
         if (!await _store.VoidAsync(lease, draw.Id, stop))
         {
             return Recheck;
         }
 
+        voided.Add(draw.Id);
         Log.Voided(_logger, draw.Stream, draw.DrawKey, _options.VoidAfter);
         return TimeSpan.MaxValue;
     }
@@ -763,6 +776,9 @@ internal sealed partial class LoDeClassicDriver : BackgroundService, IDrainParti
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Lô Đề: station {Station} opened draw {DrawKey} (id {DrawId})")]
         public static partial void Opened(ILogger logger, string station, string drawKey, long drawId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Lô Đề: the opening of station {Station}'s draw {DrawKey} was refused, the game open and no such draw there (this host's lease lapsed for that instant?); it is asked again at the next turn; {HeldBack} more since the last line")]
+        public static partial void OpenRefused(ILogger logger, string station, string drawKey, long heldBack);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Lô Đề: station {Station} closed draw {DrawKey} at its cutoff")]
         public static partial void Closed(ILogger logger, string station, string drawKey);

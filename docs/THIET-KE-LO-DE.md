@@ -169,7 +169,8 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
   | 7 | Hồ Chí Minh, Long An, Bình Phước, Hậu Giang | Đà Nẵng, Quảng Ngãi, Đắk Nông |
 
   Bắc: một kỳ mỗi ngày, xổ 18:15, tên đài "Miền Bắc" (agent chọn — nguồn không ghi tỉnh).
-- Kỳ = (ngày, đài). Người lái giữ sẵn kỳ mở cho `[hôm nay; hôm nay + 6]` (client cho đặt tới +6 ngày).
+- Kỳ = (ngày, đài). Người lái giữ sẵn kỳ mở cho `[hôm nay; hôm nay + 7]`: client cho chọn tới +6 ngày, còn câu "hết giờ chốt sổ"
+  của bước 1 `/order` mời đặt ngày xổ kế của đài — một tuần sau với đài xổ mỗi tuần một lần (soát bước 5b, LOW).
 - **Chốt sổ** = giờ xổ − 15 phút (Nam 16:00, Trung 17:00, Bắc 18:00): kỳ `1 → 2`, chưa có bảng giải. Đặt sau mốc đó ⇒ bước 1 của
   `/order` trả `note` + ngày kế — đúng nhãn có sẵn của client (hợp đồng §3.3).
 
@@ -348,6 +349,10 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 - 302: phụ thuộc mạng ngoài và hai trang công khai có thể đổi khuôn bất cứ lúc nào ⇒ bộ đọc kiểm khuôn chặt + hai nguồn phải khớp +
   24 h thì huỷ-hoàn; đổi khuôn = kỳ đứng "Đang chờ" và có báo, không bao giờ trả sai.
 - 302: lịch đài thứ Năm/thứ Sáu chưa thấy trong cửa sổ feed (5 ngày) ⇒ tuần đầu chạy thật phải xem báo đối chiếu lịch.
+- 302 (soát bước 5b, LOW, chưa sửa): một lần huỷ chạy đua với một lần giữ bảng đồng thời — chèn tay `sheet_from = 5` đúng mốc 24 h, hay
+  một host vừa mất lease còn giữa lượt (`KeepSheetAsync` không theo lease) — có thể huỷ-hoàn kỳ vừa có bảng: tiền hoàn đủ, sổ cân, chỉ
+  trái luật "không huỷ kỳ đã có bảng". Một người lái không gặp được (giữ → ghi → huỷ tuần tự). Sửa khi cần: câu huỷ khoá dòng kỳ ở câu
+  riêng trước khi chuyển trạng thái, `KeepSheetAsync` khoá FOR SHARE các kỳ của đài-ngày trong cùng giao dịch chèn.
 
 ## 15. Quyết định của chủ dự án (2026-10-28)
 - **Q1** ✅ 303 trước, 302 sau.

@@ -14,13 +14,13 @@ internal interface ILoDeSheetSources
 
 /// <summary>
 /// The two sources over HTTP (docs/THIET-KE-LO-DE.md §5.2): a plain GET of the region's page — at most <see cref="MostBytes"/>,
-/// within <see cref="Timeout"/>, under a User-Agent that says who reads —, read by the source's reader, and logged in
+/// the whole of it within <see cref="Timeout"/>, under a User-Agent that says who reads —, read by the source's reader, and logged in
 /// game.lode_sheet_fetch (the answer's status and sha256, the sheets read, the first problems), whatever came of it. A page that
 /// does not read gives no reading: nothing is taken from a page that lost its shape, and nothing is retried here — the driver
 /// reads again at its next time (no burst on the sources).
 /// </summary>
 internal sealed partial class LoDeSheetSources(
-    IHttpClientFactory clients, LoDeClassicStore store, DatabaseWork database, ILogger<LoDeSheetSources> logger) : ILoDeSheetSources
+    IHttpClientFactory clients, LoDeClassicStore store, DatabaseWork database, TimeProvider time, ILogger<LoDeSheetSources> logger) : ILoDeSheetSources
 {
     /// <summary>The named HttpClient (LoDeClassicHosting): its timeout and User-Agent.</summary>
     public const string ClientName = "lode-sources";
@@ -51,10 +51,15 @@ internal sealed partial class LoDeSheetSources(
         string? failure = null;
         try
         {
+            // The whole reading within Timeout, the page's body too: HttpClient's own stops at the headers when they are read
+            // first, and a page that sent its headers and then stalled held the driver's turn — every draw's close, settlement
+            // and void — for as long as its connection stayed up (review of step 5b, HIGH).
+            using var budget = new CancellationTokenSource(Timeout, time);
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.Token);
             using var request = new HttpRequestMessage(HttpMethod.Get, PageOf(source, region));
-            using var response = await clients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var response = await clients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, bounded.Token);
             status = (int)response.StatusCode;
-            var body = await BodyOfAsync(response.Content, cancellationToken);
+            var body = await BodyOfAsync(response.Content, bounded.Token);
             hash = SHA256.HashData(body);
             if (!response.IsSuccessStatusCode)
             {
@@ -68,7 +73,7 @@ internal sealed partial class LoDeSheetSources(
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            failure = $"{ex.GetType().Name}: {ex.Message}";
+            failure = ex is OperationCanceledException ? $"no whole answer within {Timeout}" : $"{ex.GetType().Name}: {ex.Message}";
             reading = null;
         }
 

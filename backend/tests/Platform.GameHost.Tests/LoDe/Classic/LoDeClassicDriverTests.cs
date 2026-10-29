@@ -42,7 +42,7 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_driver_opens_every_station_s_draw_of_today_and_the_next_six_days_but_those_past_their_cutoff()
+    public async Task The_driver_opens_every_station_s_draw_of_today_and_the_next_seven_days_but_those_past_their_cutoff()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await LoDeWorld.CreateAsync(db, Ct);
@@ -60,7 +60,8 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
         var after = OnSale(stations, live.Now);
         Assert.Subset(OnSale(stations, before), opened);
         Assert.Superset(after, opened);
-        Assert.InRange(after.Count, 38, 46);   // a week: 7 + 17 + 22 station days, today's past their cutoff left out
+        // Eight days: a week's 7 + 17 + 22 station days and today's weekday's again, today's past their cutoff left out.
+        Assert.InRange(after.Count, 46, 54);
         Assert.Contains(("mienbac", LoDeClassicOptions.KeyOf(Calendar.BusinessDayOf(live.Now).AddDays(1))), opened);
         foreach (var draw in live.Draws)
         {
@@ -292,7 +293,58 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
 
         Assert.NotNull(await switches.SetAsync(LoDeWorld.Classic, open: true, "the tests", "open again", Ct));
         await driver.TurnAsync(Ct);
-        Assert.InRange((await world.Store.ReadLiveDrawsAsync(LoDeWorld.Classic, Ct)).Draws.Count, 38, 46);
+        Assert.InRange((await world.Store.ReadLiveDrawsAsync(LoDeWorld.Classic, Ct)).Draws.Count, 46, 54);
+    }
+
+    [Fact]
+    public async Task An_opening_refused_while_the_lease_had_lapsed_is_asked_again_once_the_lease_is_renewed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        await using var driver = Driver(world, new SetSources());
+        await driver.TurnAsync(Ct);
+        Assert.NotNull(driver.Lease);
+
+        // The lease lapses for a while (a host paused past its expiry), as the owner: every opening of the turn is refused.
+        Assert.Equal(1, await db.ScalarAsync<int>("UPDATE game.lease SET expires_at = clock_timestamp() - interval '1 second' WHERE game_id = 302 RETURNING 1"));
+        await driver.TurnAsync(Ct);
+        Assert.Empty((await world.Store.ReadLiveDrawsAsync(LoDeWorld.Classic, Ct)).Draws);
+
+        // Renewed under the same epoch, as its keeper renews it: the week opens after all (review of step 5b, MEDIUM).
+        Assert.Equal(1, await db.ScalarAsync<int>("UPDATE game.lease SET expires_at = clock_timestamp() + interval '5 minutes' WHERE game_id = 302 RETURNING 1"));
+        await driver.TurnAsync(Ct);
+        Assert.InRange((await world.Store.ReadLiveDrawsAsync(LoDeWorld.Classic, Ct)).Draws.Count, 46, 54);
+    }
+
+    [Fact]
+    public async Task A_source_that_does_not_answer_holds_up_no_settlement_of_the_turn()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        var classic = new LoDeClassicStore(db.App);
+        var sources = new SetSources();
+        await using var driver = Driver(world, sources, Eager);
+        await driver.TurnAsync(Ct);
+        // Cần Thơ's sheet is kept, Đồng Nai still waits for its results: each turn reads the South.
+        var settling = await world.OpenAsync(driver.Lease!, Plan("cantho", Region.South), Ct);
+        var reading = await world.OpenAsync(driver.Lease!, Plan("dongnai", Region.South), Ct);
+        var player = await world.Players.PlayerAsync(10_000, Ct);
+        Assert.True((await world.Store.SellAsync(Order(player, settling.Id, SouthDe, "55"), Ct)).IsSold);
+        await world.MakeDueAsync(settling.Id, cancellationToken: Ct);
+        await world.MakeDueAsync(reading.Id, cancellationToken: Ct);
+        await driver.TurnAsync(Ct);   // both closed
+        await classic.KeepSheetAsync("cantho", Region.South, Day, CanTho, LoDeSheetSource.Sources, Ct);
+        await driver.TurnAsync(Ct);   // Cần Thơ's written
+        Assert.Equal(CanTho, (await world.Store.ReadDrawAsync(settling.Id, Ct))!.Sheet);
+
+        // The South's pages answer nothing: the settlement does not wait for them (review of step 5b, HIGH).
+        sources.Hold();
+        var turn = driver.TurnAsync(Ct);
+        await WaitUntilAsync(async () => (await world.Store.ReadDrawAsync(settling.Id, Ct))!.Status == LoDeDrawStatus.Settled, TimeSpan.FromSeconds(5));
+        Assert.False(turn.IsCompleted, "the turn did not wait on the sources: the test proves nothing");
+        sources.Release();
+        await turn;
+        Assert.Equal(9_000 + 98_000, await world.BalanceAsync(player.Main, Ct));
     }
 
     private static LoDeClassicDriver Driver(LoDeWorld world, ILoDeSheetSources sources, LoDeClassicOptions? options = null, IGameSwitches? switches = null) =>
@@ -323,7 +375,7 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
     {
         var today = Calendar.BusinessDayOf(now);
         var onSale = new HashSet<(string, string)>();
-        for (var day = today; day < today.AddDays(7); day = day.AddDays(1))
+        for (var day = today; day < today.AddDays(LoDeClassicOptions.Production.DaysAhead); day = day.AddDays(1))
         {
             foreach (var station in stations.Where(station => station.DrawsOn(day)))
             {
@@ -336,6 +388,16 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
 
         return onSale;
     }
+
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan within)
+    {
+        var deadline = DateTimeOffset.UtcNow + within;
+        while (!await condition())
+        {
+            Assert.True(DateTimeOffset.UtcNow < deadline, "the condition never held");
+            await Task.Delay(50, Ct);
+        }
+    }
 }
 
 /// <summary>
@@ -345,8 +407,14 @@ public sealed class LoDeClassicDriverTests(PostgresFixture fixture)
 internal sealed class SetSources : ILoDeSheetSources
 {
     private readonly Dictionary<(LoDeResultSource Source, Region Region), SourceReading?> _readings = [];
+    private TaskCompletionSource? _held;
 
     public int Reads { get; private set; }
+
+    /// <summary>Every page asked from now on answers only once <see cref="Release"/> is called: a source that does not answer.</summary>
+    public void Hold() => _held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public void Release() => _held?.TrySetResult();
 
     /// <summary>The same sheets on both sources' pages of <paramref name="region"/>, each under that source's name for its station.</summary>
     public void Show(Region region, params PublishedSheet[] sheets)
@@ -359,10 +427,15 @@ internal sealed class SetSources : ILoDeSheetSources
 
     public void Unread(LoDeResultSource source, Region region) => _readings[(source, region)] = null;
 
-    public Task<SourceReading?> ReadAsync(LoDeResultSource source, Region region, CancellationToken cancellationToken)
+    public async Task<SourceReading?> ReadAsync(LoDeResultSource source, Region region, CancellationToken cancellationToken)
     {
         Reads++;
-        return Task.FromResult(_readings.TryGetValue((source, region), out var reading) ? reading : new SourceReading([], []));
+        if (_held is { } held)
+        {
+            await held.Task.WaitAsync(cancellationToken);
+        }
+
+        return _readings.TryGetValue((source, region), out var reading) ? reading : new SourceReading([], []);
     }
 
     // The three stations Minh Ngọc names otherwise than the feed (V132).

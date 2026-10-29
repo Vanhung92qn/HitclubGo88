@@ -382,11 +382,14 @@ internal static partial class LoDeClassicRest
         return now < drawsAt ? drawsAt : rest.Options.DrawTimeOf(region, today.AddDays(1), rest.Calendar);
     }
 
-    /// <summary>The first day the station draws whose sale is still on: today while before its cutoff, then its next draw day.</summary>
+    /// <summary>
+    /// The first day the station draws whose sale is still on: today while before its cutoff, then its next draw day — within
+    /// the days the driver keeps open (<see cref="LoDeClassicOptions.DaysAhead"/>), so that the day offered takes the order.
+    /// </summary>
     private static DateOnly NextDrawDayOf(Rest rest, LoDeStation station, DateTimeOffset now)
     {
         var day = rest.Calendar.BusinessDayOf(now);
-        for (var k = 0; k < 8; k++, day = day.AddDays(1))
+        for (var k = 0; k < rest.Options.DaysAhead; k++, day = day.AddDays(1))
         {
             if (station.DrawsOn(day) && now < rest.Options.DrawTimeOf(station.Region, day, rest.Calendar) - rest.Options.Cutoff)
             {

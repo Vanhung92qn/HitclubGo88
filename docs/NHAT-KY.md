@@ -30,7 +30,7 @@ Mục mới nhất ở trên cùng.
     giả cố định chiều 28/10), socket 2 (host game thật: bảng live, chat `lode`), lịch đài 1 (V132 đối chiếu 40 đài-ngày trên trang lưu
     của hai nguồn, đủ 36 đài).
   - Bài 302 cũ sửa theo chốt mới.
-  - Cả bộ Lô Đề: kho + đối soát + nén 36, gamehost 78, kiến trúc 57 — xanh.
+  - Cả bộ Lô Đề: kho + đối soát + nén 36, gamehost 78, kiến trúc 57 — xanh (trước vòng soát; sau vòng soát: bộ lái 10, nguồn 1, REST 9 xanh).
 - **Đột biến (đều ĐỎ đúng chỗ, đã khôi phục):**
   - `SheetAgreement` coi lệch là khớp ⇒ "lệch không quyết toán" ĐỎ (bảng của xskt bị giữ).
   - Trigger bảng giữ không kích (`game_id = 999`) ⇒ "kỳ nhận bảng chưa giữ" ĐỎ.
@@ -39,6 +39,20 @@ Mục mới nhất ở trên cùng.
   - Cần Thơ sang thứ Năm ⇒ lịch đài ĐỎ.
 - **Hợp đồng sửa** (mã thắng): §3.10 "`fetchChatBox` phòng vé trả `[]`" → server không trả lời phòng vé. Client không chờ: hàng gửi không
   đợi trả lời (WSH:217-225).
+- **Soát đối kháng, 1 vòng** (một agent chỉ đọc, đường tiền 302). Không tìm ra đường nào quyết toán sai bảng, bán sau chốt, hay vừa
+  quyết toán vừa huỷ. Bốn lỗi:
+  - **HIGH** (tiền kẹt, không sai): trang nguồn gửi header rồi treo phần thân ⇒ lượt của người lái đứng mãi — `HttpClient.Timeout`
+    dừng ở header khi đọc kiểu `ResponseHeadersRead` — trong khi lease vẫn được gia hạn ⇒ mọi kỳ 302 kẹt.
+    Sửa: cả lần đọc trong `Timeout` trên `TimeProvider`; đọc nguồn dời xuống cuối lượt, sau chốt, ghi bảng, quyết toán, huỷ.
+  - **MEDIUM:** mở kỳ bị từ chối vì lease vừa hết hạn bị nhớ là "kỳ đã có" ⇒ đài-ngày đó không bao giờ mở trong lượt chạy.
+    Sửa: chỉ nhớ khi đọc lại thấy kỳ; không thấy thì hỏi lại lượt sau và báo (Warning, có chặn log dồn).
+  - **LOW:** xem trước sau chốt mời ngày xổ kế (+7 với đài xổ mỗi tuần một lần) mà kỳ chỉ mở tới +6 ⇒ xác nhận bị từ chối.
+    Sửa: giữ kỳ 8 ngày.
+  - **LOW, chưa sửa** (ghi ở thiết kế §14): huỷ chạy đua với một lần giữ bảng đồng thời (chèn tay đúng mốc 24 h, hay host vừa mất lease).
+  - Bài mới: trang treo phần thân bị bỏ trong hạn và được ghi nhật ký (đồng hồ giả); lượt không chờ nguồn mới quyết toán; mở kỳ lại
+    sau khi lease được gia hạn.
+  - Đột biến đều ĐỎ, đã khôi phục: đọc phần thân không hạn ⇒ `TimeoutException`; đọc nguồn trước quyết toán ⇒ "the condition never
+    held"; luôn nhớ phép mở bị từ chối ⇒ 0 kỳ.
 - **Cạm bẫy:**
   - Host thử `WebApplicationFactory` chỉ cho các bên xả lúc tắt khoảng 30 s ⇒ người lái 302, xả sau cùng, gặp nguồn DB đã đóng
     (Warning). Production cho 75 s, mỗi người lái chờ tối đa 3 s.

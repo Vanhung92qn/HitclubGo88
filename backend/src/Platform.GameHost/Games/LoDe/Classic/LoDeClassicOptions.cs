@@ -9,8 +9,9 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// <summary>
 /// What Lô Đề (gid 302) is played under (docs/THIET-KE-LO-DE.md §5.2, the owner's choices of 2026-10-28): the state lottery's
 /// draws — the South at 16:15, the Central at 17:15, the North at 18:15, Asia/Ho_Chi_Minh —, tickets until
-/// <see cref="Cutoff"/> before (the client's own "chốt sổ" label, HOP-DONG-LO-DE.md §3.3), on sale from today to six days
-/// ahead (the client's calendar, <see cref="DaysAhead"/>), the results read from two sources: every <see cref="ReadEvery"/>
+/// <see cref="Cutoff"/> before (the client's own "chốt sổ" label, HOP-DONG-LO-DE.md §3.3), on sale from today to seven days
+/// ahead (<see cref="DaysAhead"/>: the client's calendar sells six days ahead, and its cutoff note offers the station's next
+/// draw day — a week on for a station that draws once a week), the results read from two sources: every <see cref="ReadEvery"/>
 /// in the <see cref="ReadingWindow"/> from a region's draw, every <see cref="ReadLaterEvery"/> after it while a draw waits, and
 /// a draw voided and refunded <see cref="VoidAfter"/> after its time with no sheet the two agree on. Not configurable: a
 /// change is the owner's decision.
@@ -34,7 +35,7 @@ internal sealed record LoDeClassicOptions(
             [Region.North] = new(18, 15),
         },
         TimeSpan.FromMinutes(15),
-        7,
+        8,
         TimeSpan.FromMinutes(45),
         // Twice a minute at most, as the User-Agent tells the sources (LoDeSheetSources.UserAgent).
         TimeSpan.FromSeconds(30),
