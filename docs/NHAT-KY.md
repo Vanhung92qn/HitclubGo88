@@ -5,6 +5,43 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Rồng Hổ: đồng hồ đếm sai, ghế bot mất, nhãn hũ chậm — một gốc (`gS 4`), sửa + deploy `8db22a5`
+
+- **Việc**: chủ dự án thấy trên client thật ba lỗi: giây đếm ngược sai, nhãn hũ vào game không hiện ngay, không thấy bot ngồi
+  ghế / tổng người ảo. Xem bằng buồng lái Chrome (đã tắt Chrome của phiên cũ đang giữ hồ sơ MCP, chủ dự án cho phép).
+- **Bằng chứng trên prod** (ghi khung WebSocket `/ws/dual` + đọc `RHViewController` mỗi 250 ms):
+  - 202 lúc cược mang `gS 4`. Với 4, client vẽ người trong `ps` rồi 1,5 s sau mới `continue()`, mà `continue()` xoá
+    `_playerInfo` (VC:548, 584, 1196-1225) ⇒ chỉ còn ghế của mình, số online 0.
+  - Danh sách rỗng ⇒ mỗi khung 200 làm client gửi lại 1950 (VC:615): 5–6 lần mỗi đầu ván, server trả ba 202 (ngân sách 3).
+  - Mỗi 202 khởi động một đồng hồ, chồng lên đồng hồ 17 s của 904 ⇒ hai bộ đếm cùng trừ `current_count_down`: giây tụt 2/s,
+    xuống tới −18.
+  - 207 (số hũ) đi SAU 202; client chỉ cập nhật nhãn ngay khi `firstTimeInGame`, cờ tắt ở cuối 202 đầu (VC:603, 886-891) ⇒ 5 s.
+- **Sửa** (`06f4e0c`, gộp `main` `8db22a5`):
+  - `RongHoTablePhase.Betting` = **5** (`continue()` chạy trước, rồi mới thêm người).
+  - `rmT` đếm tới `RoundTimes.CountdownEnds` = mở cược + 17 s (đồng hồ client, không quá giờ khoá), không tới giờ khoá; hết
+    đồng hồ mà chưa khoá ⇒ 202 nhánh chờ.
+  - 207 gửi TRƯỚC 202.
+  - Hợp đồng `HOP-DONG-RONG-HO.md` §5.1 ghi lý do.
+- **Kiểm**: build 0/0; kiến trúc 47, luật 108 (thêm bài `CountdownEnds`), khung 25, gateway Rồng Hổ 11 (thêm: bàn đang cược là
+  `gS 5`; 207 đến ngay sau 1950, trước 202). Không đột biến (không phải mã tiền / lá úp).
+- **Deploy**: `--without-staging --without-ci` từ worktree tạm `C:/deploy-rongho` (đã xoá); `live api revision = 8db22a5`,
+  gamehost blue `8db22a5`, game-probe PASS 15 (507 moves), log gamehost 0 lỗi.
+- **Kiểm sống trên client thật**:
+  - Vào game: 207 → 202 `gS 5`; nhãn hũ hiện ở 0,57 s; 6 ghế bot ở 0,8 s; online 50.
+  - Không còn 1950 sau các khung 200.
+  - Một ván: 17 → 0 đều 1 s.
+  - Rời tab rồi quay lại giữa ván (1951 / 1950): 202 `gS 5` `rmT` 9,2 s, đếm 9 → 0, về 0 cùng lúc với đồng hồ cũ (lệch
+    < 0,5 s), trước giờ khoá ~0,5–0,9 s; ghế và số online giữ nguyên.
+- **Cạm bẫy**:
+  - Cửa sổ Chrome của MCP bị che / thu nhỏ ⇒ trang chạy ~1,3 khung hình/s, đồng hồ Cocos nhảy không đều — trông như lỗi game.
+    Đo `requestAnimationFrame` trước khi kết luận; `select_page bringToFront` đưa về ~140 khung/s.
+  - `git pull` trong worktree deploy dời ref `main` mà `C:\SourceCode` đang checkout ⇒ index ở đó lệch (thay đổi ngược đã stage).
+    Đưa về bằng `git read-tree -m -u <cũ> <mới>` khi thư mục làm việc trùng index.
+  - 202 khi khách bàn ảo có `m 0` là cố ý (20 % khách đứng 0 theo phân bố đo của Lộc Thú, `RongHoLiveShape`).
+- **Còn**: nhãn hũ mỗi ván vẫn đổi 5 s sau 904 — hành vi gốc của client (chờ hoạt cảnh "versus"), không sửa.
+
+---
+
 ## 2026-10-29 — Bot game bài bước 8: admin đầy đủ — XONG (prod `3869425`); bàn mồi bỏ
 
 - **Việc**: bước 8 của `THIET-KE-BOT-GAME-BAI.md` (§7.1, §7.2 "Đã làm"). Chủ dự án duyệt kế hoạch 5 mục và **bỏ hẳn bàn mồi** (trái
