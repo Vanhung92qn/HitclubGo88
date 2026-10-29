@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-10-29 — Baccarat Kim Tài (420): bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo)
+## 2026-10-29 — Baccarat Kim Tài (420): bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo) — production `2331010`, công tắc 420 MỞ
 
 - **Việc**: chủ dự án "làm phần còn lại như bàn ảo, chat … để hoàn thiện nốt" (Q7 đã chốt "ngay sau khi đường tiền lên
   production"). Đúng khuôn Sicbo §4.11–4.12: chỉ hiển thị, không cược, không dòng DB, không bút toán (`THIET-KE-BACCARAT.md` §4.12).
@@ -36,6 +36,16 @@ Mục mới nhất ở trên cùng.
   - `BaccaratGatewayTests` 5/5 trên PostgreSQL thật: bàn ảo bật ⇒ tên đám đông ngồi ghế, danh sách người chơi không ai đứng giàu
     hơn ghế, "a" trong `lbd`/`pwr`/`prd`, `tbd` lúc khoá đủ 5 cửa; DB chỉ có dòng của người chơi (2 cược, vị thế, tổng cửa 15.000,
     ký quỹ ±15.000, 0 bút toán trên tài khoản tên); một khách nói dưới id của mình, có trong lịch sử chat.
+- **Công tắc 420 MỞ** 2026-10-29 04:10 UTC theo lệnh chủ dự án ("hãy mở baccarat để tôi test"; `game-switch 420 open --by owner`):
+  ván #1 mở ngay, đối soát sạch.
+- **Deploy** (chủ dự án: "Cho phép commit và deploy bàn ảo, bot chat và Vinh danh ảo"): `--without-staging --without-ci` từ bản
+  clone `C:\deploy-baccarat`.
+  - `live api revision = 2331010`; game host xanh lá chạy `2331010`, xanh lam (`8db22a5`) đã xả.
+  - game-probe PASS 15 (420 moves, ván #7).
+  - `docker inspect`: `Baccarat__Bots__*` đều true, đủ `Crowd__Uses__420__*`.
+  - Log host 10 phút đầu: 0 Error/Critical.
+  - DB: 8 ván / 7 quyết toán, 11 cược đều của người thật, 0 cược và 0 vị thế của tên đám đông (15.002 tên).
+  - Đối soát sạch (5.566 tài khoản, 206.764 giao dịch).
 - **Cạm bẫy**:
   - Bài "câu thắng/thua/vu vơ không chứa chữ cửa" bắt được "ngồi **hoà**i luôn" (chứa "hoà") ⇒ đổi "ngồi mãi luôn". Gợi ý gốc
     "Còn cái nịt." chứa "cái" ⇒ bỏ khỏi câu thua.

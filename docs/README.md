@@ -18,8 +18,8 @@ phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc:
   tiền tính lại khớp từng đồng. **Giai đoạn 2** (set kết quả + trang admin; hũ Mô hình A) deploy 2026-10-29 (`74dfa7e`), kiểm
   sống: set kết quả ván #538, nổ hũ Hổ ván #543.
 - **Baccarat Kim Tài (420)**: deploy 2026-10-29 (`5320af6`, cc30 cạnh Sicbo; tiền, can thiệp admin, vá client #15 chat), game-probe
-  PASS, đối soát sạch. Bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo; số hình dạng là đề xuất, chưa đo live) cùng ngày.
-  Công tắc 420 **ĐÓNG** — chủ dự án mở (`game-switch 420 open`) rồi test tay. Để sau: hũ (chờ chọn luật), 4 bản Livestream/C5.
+  PASS, đối soát sạch. Bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo; số hình dạng là đề xuất, chưa đo live) production
+  `2331010` cùng ngày. Công tắc 420 **MỞ** (chủ dự án test tay). Để sau: hũ (chờ chọn luật), 4 bản Livestream/C5.
 
 ## 1. 🔴 Chính sách sandbox — đọc trước khi nghĩ tới "chặn/hỏi lại"
 
