@@ -21,9 +21,11 @@ namespace Platform.GameHost.Tables;
 /// <para><b>A set hand is spent once.</b> The deal that applies it marks it spent HERE at once — no later deal of this
 /// host is offered it — and the writer stamps its row applied (status 1 → 2, under that condition). Until a read no
 /// longer finds it pending, the mark stands.</para>
-/// <para><b>Ranks.</b> A player's rank is its effective label (<c>coalesce(label, kind)</c>, V034), read for the players
-/// this host's tables seat: TEST 3, BOT 2, everybody else — a VIP (a user, owner 2026-10-28), the admin, a player with no
-/// label — 0. A player seated less than a period ago may not be read yet: it ranks 0 until it is.</para>
+/// <para><b>Ranks.</b> A player's rank is what its game's bias gives its effective label (<c>coalesce(label, kind)</c>,
+/// V034; the ranks V097, docs/THIET-KE-BOT-GAME-BAI.md §7.2), read for the players this host's tables seat — by default
+/// TEST 3, BOT 2, everybody else — a VIP (a user, owner 2026-10-28), the admin, a player with no label — 0
+/// (<see cref="CardLabelRanks.TestFirst"/>). A player seated less than a period ago may not be read yet: it ranks as
+/// everybody else until it is.</para>
 /// <para><b>A bot's recovery</b> (docs/THIET-KE-BOT-GAME-BAI.md §12). For a game whose bots are on with a loss cap and a
 /// recovery mode, every read also reads the nets of the seated bots' card rounds settled since the business day began
 /// (<see cref="BotRecovery"/>): a recovering bot's deals at that game are steered before the bias, after a set hand. The
@@ -49,6 +51,7 @@ internal sealed class DealLevers(
 
     private const int TestLabel = 6;
     private const int BotLabel = 2;
+    private const int VipLabel = 7;
 
     private readonly ConcurrentDictionary<long, byte> _spent = new();
     private readonly Channel<DealSteered> _toWrite = Channel.CreateUnbounded<DealSteered>(new UnboundedChannelOptions { SingleReader = true });
@@ -58,12 +61,13 @@ internal sealed class DealLevers(
     private int _failures;
     private int _recoveryFailures;
 
-    /// <summary>The rank of an effective label: TEST 3, BOT 2, any other 0 — a VIP's included (owner, 2026-10-28: a VIP is a user).</summary>
-    public static int RankOf(int effectiveLabel) => effectiveLabel switch
+    /// <summary>The rank <paramref name="ranks"/> give an effective label: TEST, BOT and VIP their own, any other label the rest's.</summary>
+    public static int RankOf(int effectiveLabel, CardLabelRanks ranks) => effectiveLabel switch
     {
-        TestLabel => 3,
-        BotLabel => 2,
-        _ => 0,
+        TestLabel => ranks.Test,
+        BotLabel => ranks.Bot,
+        VipLabel => ranks.Vip,
+        _ => ranks.Other,
     };
 
     public DealSteer? SteerFor(int gameId, ImmutableArray<DealtSeat> seats)
@@ -85,13 +89,15 @@ internal sealed class DealLevers(
         }
 
         var recovery = setHand is null ? RecoveryOf(now, gameId, seats) : null;
-        var bias = now.Bias.GetValueOrDefault(gameId);
+        var game = now.Bias.GetValueOrDefault(gameId);
+        var bias = game?.Percent ?? 0;
         if (setHand is null && recovery is null && bias <= 0)
         {
             return null;
         }
 
-        return new DealSteer(bias, [.. seats.Select(dealt => RankOf(now.Labels.GetValueOrDefault(dealt.PlayerId)))], setHand, recovery);
+        var ranks = game?.Ranks ?? CardLabelRanks.TestFirst;
+        return new DealSteer(bias, [.. seats.Select(dealt => RankOf(now.Labels.GetValueOrDefault(dealt.PlayerId), ranks))], setHand, recovery);
     }
 
     public void Steered(DealSteered steered)
@@ -129,7 +135,7 @@ internal sealed class DealLevers(
                 }
             }
 
-            var bias = rows.Bias.Where(row => row.Percent > 0).ToFrozenDictionary(row => (int)row.GameId, row => (int)row.Percent);
+            var bias = rows.Bias.Where(row => row.Percent > 0).ToFrozenDictionary(row => (int)row.GameId);
             var rules = RecoveryRules();
             FrozenDictionary<long, int> labels = FrozenDictionary<long, int>.Empty;
             if (bias.Count > 0 || setHands.Count > 0 || rules.Length > 0)
@@ -343,8 +349,8 @@ internal sealed class DealLevers(
     /// <summary>The levers as one read found them; <see cref="None"/> before the first read, after a failed one, and while the lab gate is open.</summary>
     /// <param name="Labels">The effective label of each seated player that was read.</param>
     private sealed record Levers(
-        bool Read, FrozenDictionary<int, int> Bias, ImmutableArray<WaitingHand> SetHands, FrozenDictionary<long, int> Labels, FrozenDictionary<int, GameRecovery> Recovering)
+        bool Read, FrozenDictionary<int, CardDealBiasRow> Bias, ImmutableArray<WaitingHand> SetHands, FrozenDictionary<long, int> Labels, FrozenDictionary<int, GameRecovery> Recovering)
     {
-        public static Levers None { get; } = new(false, FrozenDictionary<int, int>.Empty, [], FrozenDictionary<long, int>.Empty, FrozenDictionary<int, GameRecovery>.Empty);
+        public static Levers None { get; } = new(false, FrozenDictionary<int, CardDealBiasRow>.Empty, [], FrozenDictionary<long, int>.Empty, FrozenDictionary<int, GameRecovery>.Empty);
     }
 }

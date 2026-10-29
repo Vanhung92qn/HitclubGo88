@@ -28,7 +28,7 @@ public sealed class DealLeversTests
     [Fact]
     public async Task While_sign_up_is_open_nothing_is_read_and_nothing_steered()
     {
-        var store = new FakeStore { Bias = [new(5, 100)] };
+        var store = new FakeStore { Bias = [new(5, 100, CardLabelRanks.TestFirst)] };
         var levers = Levers(store, labClosed: false);
 
         await levers.ReadAsync(Ct);
@@ -42,7 +42,7 @@ public sealed class DealLeversTests
     {
         // TEST 6, BOT 2, VIP 7 and ADMIN 5 (they rank like everybody else: a VIP is a user, owner 2026-10-28), and a
         // player not read yet.
-        var store = new FakeStore { Bias = [new(5, 40)], Labels = { [101] = 6, [102] = 2, [103] = 7, [104] = 5 } };
+        var store = new FakeStore { Bias = [new(5, 40, CardLabelRanks.TestFirst)], Labels = { [101] = 6, [102] = 2, [103] = 7, [104] = 5 } };
         var levers = Levers(store);
 
         await levers.ReadAsync(Ct);
@@ -55,6 +55,27 @@ public sealed class DealLeversTests
         Assert.Null(steer.Recovery);
         Assert.Null(levers.SteerFor(1, Seats));
         Assert.Equal([101L, 102, 103, 104], store.LabelsAskedFor.Order());
+    }
+
+    /// <summary>
+    /// Each game ranks by its own order of labels (V097, docs/THIET-KE-BOT-GAME-BAI.md §7.2): "BOT trước" at Liêng puts the
+    /// bot above the test; "Tuỳ chỉnh" at Tiến Lên may rank a VIP above everybody; a game set nothing ranks TEST first.
+    /// </summary>
+    [Fact]
+    public async Task Each_game_ranks_the_labels_in_its_own_order()
+    {
+        var store = new FakeStore
+        {
+            Bias = [new(5, 40, CardLabelRanks.BotFirst), new(1, 40, new CardLabelRanks(Test: 1, Bot: 0, Vip: 4, Other: 2)), new(2, 40, CardLabelRanks.TestFirst)],
+            Labels = { [101] = 6, [102] = 2, [103] = 7, [104] = 1 },
+        };
+        var levers = Levers(store);
+
+        await levers.ReadAsync(Ct);
+
+        Assert.Equal([2, 3, 0, 0], levers.SteerFor(5, Seats)!.Ranks);
+        Assert.Equal([1, 0, 4, 2], levers.SteerFor(1, Seats)!.Ranks);
+        Assert.Equal([3, 2, 0, 0], levers.SteerFor(2, Seats)!.Ranks);
     }
 
     [Fact]
@@ -114,7 +135,7 @@ public sealed class DealLeversTests
     public async Task A_read_of_the_nets_that_fails_recovers_nobody_and_leaves_the_other_levers_be()
     {
         var store = Bots(nets: new() { [102] = [-600_000] });
-        store.Bias.Add(new(1, 40));
+        store.Bias.Add(new(1, 40, CardLabelRanks.TestFirst));
         var levers = Recovering(store, [Rule(1)]);
         await levers.ReadAsync(Ct);
         Assert.NotNull(levers.SteerFor(1, Seats)?.Recovery);
@@ -215,7 +236,7 @@ public sealed class DealLeversTests
     [Fact]
     public async Task A_read_that_fails_is_no_lever_until_one_succeeds()
     {
-        var store = new FakeStore { Bias = [new(2, 100)] };
+        var store = new FakeStore { Bias = [new(2, 100, CardLabelRanks.TestFirst)] };
         var levers = Levers(store);
         await levers.ReadAsync(Ct);
         Assert.NotNull(levers.SteerFor(2, Seats));

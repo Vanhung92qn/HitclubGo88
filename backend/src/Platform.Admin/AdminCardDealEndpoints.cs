@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Tables;
 
 namespace Platform.Admin;
 
@@ -9,6 +10,8 @@ namespace Platform.Admin;
 /// <item><c>GET /api/admin/card-deal</c> — the page at once: the lab gate, each card game's bias, the named hands of each
 ///   game, the latest set hands and the latest steered rounds (each seat's rank, strength and net). Needs a session.</item>
 /// <item><c>POST /api/admin/card-deal/bias/{id}</c> — {percent} sets a card game's bias, 0–100.</item>
+/// <item><c>POST /api/admin/card-deal/ranks/{id}</c> — {test, bot, vip, other} sets the rank the game's bias gives each
+///   label, 0–4 (docs/THIET-KE-BOT-GAME-BAI.md §7.2); 400 <c>out_of_bounds</c> when the database refuses one.</item>
 /// <item><c>POST /api/admin/card-deal/set-hand</c> — {gameId, username, kind, note?} sets a one-round set hand (kind
 ///   <c>strongest</c>, <c>weakest</c> or <c>named:&lt;hand&gt;</c>); refused 409 while sign-up is open.</item>
 /// <item><c>DELETE /api/admin/card-deal/set-hand/{id}</c> — cancels a set hand that still waits.</item>
@@ -19,6 +22,7 @@ public static class AdminCardDealEndpoints
 {
     public const string PagePath = "/api/admin/card-deal";
     public const string BiasPath = "/api/admin/card-deal/bias/{id:int}";
+    public const string RanksPath = "/api/admin/card-deal/ranks/{id:int}";
     public const string SetHandPath = "/api/admin/card-deal/set-hand";
     public const string CancelPath = "/api/admin/card-deal/set-hand/{id:long}";
 
@@ -32,6 +36,7 @@ public static class AdminCardDealEndpoints
 
         app.MapGet(PagePath, PageAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BiasPath, SetBiasAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(RanksPath, SetRanksAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SetHandPath, SetHandAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(CancelPath, CancelAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
@@ -50,7 +55,7 @@ public static class AdminCardDealEndpoints
         var steered = await cards.SteeredAsync(Listed, ct).ConfigureAwait(false);
         return TypedResults.Ok(new PageResponse(
             cards.LabClosed,
-            [.. bias.Select(row => new BiasDto(row.GameId, row.Percent, row.UpdatedBy, row.UpdatedAt))],
+            [.. bias.Select(row => new BiasDto(row.GameId, row.Percent, row.UpdatedBy, row.UpdatedAt, RanksOf(row.Ranks)))],
             CardDealAdmin.NamedHands.ToDictionary(game => game.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), game => game.Value),
             [.. setHands.Select(row => new SetHandDto(
                 row.Id, row.GameId, row.PlayerId, row.Username, row.Kind, row.Status, row.CreatedBy, row.CreatedAt, row.Note, row.AppliedRoundId, row.AppliedAt))],
@@ -96,6 +101,52 @@ public static class AdminCardDealEndpoints
             (short)id, request.Percent.Value, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
         return set ? TypedResults.Ok(new BiasResponse(request.Percent.Value)) : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
+
+    private static async Task<IResult> SetRanksAsync(int id, HttpContext http, BackofficeAuth auth, CardDealAdmin cards, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        RanksDto? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<RanksDto>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        // The values that do not fit a smallint are a bad request; their bounds are the database's to say.
+        static bool Small(int value) => value is >= short.MinValue and <= short.MaxValue;
+        if (request is null || id is < short.MinValue or > short.MaxValue || !Small(request.Test) || !Small(request.Bot) || !Small(request.Vip) || !Small(request.Other))
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var ranks = new CardLabelRanks((short)request.Test, (short)request.Bot, (short)request.Vip, (short)request.Other);
+        return await cards.SetRanksAsync((short)id, ranks, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false) switch
+        {
+            CardRanksSetResult.Ok => TypedResults.Ok(RanksOf(ranks)),
+            CardRanksSetResult.NotACardGame => AdminHttp.Error(StatusCodes.Status404NotFound, "not_found"),
+            _ => AdminHttp.Error(StatusCodes.Status400BadRequest, "out_of_bounds"),
+        };
+    }
+
+    private static RanksDto RanksOf(CardLabelRanks ranks) => new(ranks.Test, ranks.Bot, ranks.Vip, ranks.Other);
 
     private static async Task<IResult> SetHandAsync(HttpContext http, BackofficeAuth auth, CardDealAdmin cards, CancellationToken ct)
     {
@@ -166,7 +217,10 @@ public static class AdminCardDealEndpoints
         return TypedResults.Ok(new CancelResponse(cancelled));
     }
 
-    public sealed record BiasDto(short GameId, short Percent, string? UpdatedBy, DateTimeOffset? UpdatedAt);
+    public sealed record BiasDto(short GameId, short Percent, string? UpdatedBy, DateTimeOffset? UpdatedAt, RanksDto Ranks);
+
+    /// <summary>The rank a game's bias gives each label, 0–4, on the wire both ways.</summary>
+    public sealed record RanksDto(int Test, int Bot, int Vip, int Other);
 
     public sealed record SetHandDto(
         long Id, short GameId, long PlayerId, string Username, string Kind, short Status, string CreatedBy, DateTimeOffset CreatedAt, string? Note,

@@ -10,6 +10,19 @@ namespace Platform.Infrastructure.Backoffice;
 /// <summary>The bots' reserve at a glance: how many bots there are, and the coins in their main wallets.</summary>
 public sealed record CardBotReserveSummary(long Bots, long Coins);
 
+/// <summary>
+/// A bot seated now (an open sitting, <c>game.card_seat</c>): its game, table and seat, since when, its main balance, and
+/// the rounds settled at that table since it sat down with its net of them.
+/// </summary>
+public sealed record CardBotSitting(
+    short GameId, long TableId, long Stake, short Seats, short Seat, long PlayerId, string Username, DateTimeOffset SeatedAt, long Rounds, long Net, long Balance);
+
+/// <summary>One card game's bots since an instant: the rounds settled with a bot dealt in, how many bots, their net and the rake they paid.</summary>
+public sealed record CardBotDay(short GameId, long Rounds, long Bots, long Net, long Rake);
+
+/// <summary>The bots whose main balance is at least <paramref name="Least"/> and under <paramref name="Most"/> (null: no top), and their coins.</summary>
+public sealed record CardBotBand(long Least, long? Most, long Bots, long Coins);
+
 public enum CardBotSetResult
 {
     Ok,
@@ -22,11 +35,16 @@ public enum CardBotSetResult
 /// <summary>
 /// The admin panel's card-game bots (docs/THIET-KE-BOT-GAME-BAI.md §7.1), connected as backoffice_app: every card game's
 /// settings (<c>game.card_bot_settings</c>, V094) and the reserve at a glance; one game's settings written in one
-/// transaction with its audit line. The database bounds every value; the game host reads the rows every two seconds.
+/// transaction with its audit line. The database bounds every value; the game host reads the rows every two seconds. And
+/// the bots at work, read from the tables and the rounds (V097): who sits where now, each game's money since the business
+/// day began, the reserve by balance; and every game's bots switched off at once.
 /// </summary>
 public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
 {
     private const string SelectAll = "SELECT " + CardBotSettingsStore.Columns + " FROM game.card_bot_settings ORDER BY game_id";
+
+    /// <summary>The bands of <see cref="BandsAsync"/>: the lower bound of each, in coins — the reserve was dealt 20 M to 500 M.</summary>
+    public static IReadOnlyList<long> BandFloors { get; } = [0, 20_000_000, 50_000_000, 100_000_000, 200_000_000, 500_000_000];
 
     /// <summary>Every card game's row, by game.</summary>
     public async Task<IReadOnlyList<CardBotSettingsRow>> SettingsAsync(CancellationToken cancellationToken)
@@ -55,6 +73,114 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         return new CardBotReserveSummary(reader.GetInt64(0), reader.GetInt64(1));
+    }
+
+    /// <summary>Every bot seated now, by game, table and seat; what it played at its table since it sat down.</summary>
+    public async Task<IReadOnlyList<CardBotSitting>> SittingsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT t.game_id, s.table_id, t.stake, t.seats, s.seat, p.id, p.username, s.seated_at, played.rounds, played.net, coalesce(a.balance, 0)::bigint
+              FROM game.card_seat AS s
+              JOIN identity.player AS p ON p.id = s.player_id
+              JOIN game.card_table AS t ON t.id = s.table_id
+              LEFT JOIN ledger.account AS a ON a.owner_id = p.id AND a.kind = 1
+             CROSS JOIN LATERAL (SELECT count(*) AS rounds, coalesce(sum(rs.net), 0)::bigint AS net
+                                   FROM game.card_round_seat AS rs
+                                   JOIN game.card_round AS r ON r.id = rs.round_id
+                                  WHERE rs.player_id = s.player_id AND r.table_id = s.table_id AND r.held_at >= s.seated_at AND r.status = 2) AS played
+             WHERE s.left_at IS NULL AND p.kind = 2
+             ORDER BY t.game_id, s.table_id, s.seat
+            """);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var rows = new List<CardBotSitting>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            rows.Add(new CardBotSitting(
+                reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt16(3), reader.GetInt16(4), reader.GetInt64(5), reader.GetString(6),
+                reader.GetFieldValue<DateTimeOffset>(7), reader.GetInt64(8), reader.GetInt64(9), reader.GetInt64(10)));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// Each card game's bots in the rounds SETTLED at or after <paramref name="since"/> — the ledger's own nets — by game; a
+    /// game whose bots played none is left out.
+    /// </summary>
+    public async Task<IReadOnlyList<CardBotDay>> DayAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        // The first round that ended since then bounds the walk to the day's (as the host's recovery reads it).
+        await using var command = dataSource.CreateCommand(
+            """
+            WITH day AS (SELECT min(id) AS first FROM game.card_round WHERE status IN (2, 3) AND ended_at >= $1)
+            SELECT r.game_id, count(DISTINCT r.id), count(DISTINCT rs.player_id), coalesce(sum(rs.net), 0)::bigint, coalesce(sum(rs.rake), 0)::bigint
+              FROM day, game.card_round_seat AS rs
+              JOIN game.card_round AS r ON r.id = rs.round_id
+              JOIN identity.player AS p ON p.id = rs.player_id
+             WHERE rs.round_id >= day.first AND r.status = 2 AND r.ended_at >= $1 AND p.kind = 2
+             GROUP BY r.game_id
+             ORDER BY r.game_id
+            """);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var rows = new List<CardBotDay>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            rows.Add(new CardBotDay(reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The bots (kind 2) by the main balance they hold, one row per band of <see cref="BandFloors"/>, every band given.</summary>
+    public async Task<IReadOnlyList<CardBotBand>> BandsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT width_bucket(coalesce(a.balance, 0), $1), count(*), coalesce(sum(a.balance), 0)::bigint
+              FROM identity.player AS p
+              LEFT JOIN ledger.account AS a ON a.owner_id = p.id AND a.kind = 1
+             WHERE p.kind = 2
+             GROUP BY 1
+            """);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = BandFloors.ToArray() });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var counted = new Dictionary<int, (long Bots, long Coins)>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            counted[reader.GetInt32(0)] = (reader.GetInt64(1), reader.GetInt64(2));
+        }
+
+        // width_bucket counts from 1 for the first floor; a balance below it (none: balances are never negative) is bucket 0.
+        return
+        [
+            .. BandFloors.Select((least, at) => new CardBotBand(
+                least, at + 1 < BandFloors.Count ? BandFloors[at + 1] : null, counted.GetValueOrDefault(at + 1).Bots, counted.GetValueOrDefault(at + 1).Coins)),
+        ];
+    }
+
+    /// <summary>
+    /// Every card game's bots switched off in one transaction ("Gọi bot rời hết"): each bot leaves its table at the end of
+    /// the round it plays, and no bot sits down. The number of games it switched off; audited <c>card.bots.stop</c>.
+    /// </summary>
+    public async Task<int> StopAllAsync(long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        int stopped;
+        await using (var stop = new NpgsqlCommand(
+            "UPDATE game.card_bot_settings SET enabled = false, updated_by = $1, updated_at = now() WHERE enabled", connection, transaction))
+        {
+            stop.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+            stopped = await stop.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await BackofficeAudit.WriteAsync(
+            connection, transaction, actorUserId, "card.bots.stop", "game:*", string.Create(CultureInfo.InvariantCulture, $"{{\"games\":{stopped}}}"), ip, cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return stopped;
     }
 
     /// <summary>
