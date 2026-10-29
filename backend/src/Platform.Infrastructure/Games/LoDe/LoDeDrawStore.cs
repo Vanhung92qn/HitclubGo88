@@ -285,7 +285,8 @@ public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger le
 
     /// <summary>
     /// Voids an open or closed draw (→ 4) and refunds every ticket its cost, in ONE ledger transaction, with the same escrow
-    /// check: a station that did not draw, sources that never agreed, an operator's order.
+    /// check: a station that did not draw, sources that never agreed, an operator's order. Never a Lô Đề draw whose station's
+    /// sheet of its day is kept (game.lode_sheet): that one is settled on it — false, as for a draw no longer open or closed.
     /// </summary>
     public Task<bool> VoidAsync(LoDeLease lease, long drawId, CancellationToken cancellationToken) =>
         PayOutAsync(lease, drawId, settle: false, cancellationToken);
@@ -303,6 +304,7 @@ public sealed class LoDeDrawStore(NpgsqlDataSource dataSource, PostgresLedger le
               UPDATE game.lode_draw AS d
                  SET status = {(short)LoDeDrawStatus.Voided}, voided_at = clock_timestamp(), closed_at = coalesce(d.closed_at, clock_timestamp())
                WHERE d.id = $4 AND d.status IN ({(short)LoDeDrawStatus.Open}, {(short)LoDeDrawStatus.Closed})
+                 AND NOT EXISTS (SELECT FROM game.lode_sheet AS s WHERE d.game_id = 302 AND s.station = d.stream AND s.day = d.business_day)
                  AND {HeldBy("d", "$1", "$2", "$3")}
               """;
 

@@ -108,7 +108,8 @@ public sealed class LoDeSheetReaderTests
         Assert.ThrowsAny<System.Xml.XmlException>(() => XsktSheetReader.Read(Region.North, "<html>502 Bad Gateway"));
     }
 
-    private static string Saved(string name)
+    /// <summary>A page as the source served it on 29 October 2026 (Pages/2026-10-29-*.gz).</summary>
+    internal static string Saved(string name)
     {
         using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "LoDe", "Classic", "Pages", "2026-10-29-" + name + ".gz"));
         using var unzipped = new GZipStream(file, CompressionMode.Decompress);

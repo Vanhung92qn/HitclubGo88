@@ -2155,6 +2155,32 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 - **Đặt vé không rõ kết quả** (log Error `the sale of request <uuid> … is still unknown after its budget`): tra
   `SELECT * FROM game.lode_ticket WHERE request_id = '<uuid>'` — có dòng là vé đã bán (tiền đã ở ký quỹ), không có là không có gì.
 
+### Lô Đề (gid 302) — công tắc, nguồn kết quả, bảng giải giữ mãi (2026-10-29, `THIET-KE-LO-DE.md` §5.2, §8)
+
+- **Công tắc 302 ĐÓNG** (V130). V132 (`20261029163000_LoDeClassic`) thêm lịch 36 đài (`game.lode_station`), bảng giải giữ mãi
+  (`game.lode_sheet`), nhật ký đọc nguồn (`game.lode_sheet_fetch`) và danh mục ba miền. Mở/đóng như 303: `game-switch 302 open --by
+  <tên> --note "<lý do>"`. Đóng: không mở kỳ mới; kỳ đang bán vẫn bán tới chốt sổ, vẫn được đọc kết quả và quyết toán.
+- **Người lái** (gamehost, một lease): giữ sẵn kỳ của mọi đài từ hôm nay tới +6 ngày (~46 kỳ); chốt sổ 15 phút trước giờ xổ (Nam 16:00,
+  Trung 17:00, Bắc 18:00); từ giờ xổ đọc hai nguồn của miền 30 s một lần trong 45 phút, rồi 10 phút một lần nếu còn kỳ chờ. Một đài
+  chỉ được giữ bảng khi hai nguồn cùng có bảng **đủ** và **giống từng số**; lượt đó ghi vào kỳ, lượt sau quyết toán. 24 giờ sau giờ xổ
+  chưa có bảng ⇒ huỷ-hoàn.
+- **Log cần xem:** `the two sources agree on station X's sheet of D; kept` (Information) · `the two sources DIFFER on station …`
+  (Warning: không giữ, không quyết toán, đọc lại) · `… shows a sheet of "…" … no station of game.lode_station draws then under that
+  name` (Warning: lịch đài sai, hoặc nguồn đổi tên ⇒ sửa lịch bằng migration) · `the two sources now agree on a sheet … that is NOT
+  the one kept` (Error: nguồn đính chính sau khi đã giữ; bảng đã giữ đứng nguyên — xem vé đã quyết toán theo nó) · `… voided and
+  refunded: no sheet the two sources agree on 1.00:00:00 after its time` (Warning).
+- **Nhật ký đọc:** `SELECT source, region, fetched_at, http_status, sheets, problems, failure FROM game.lode_sheet_fetch ORDER BY id DESC
+  LIMIT 20;` (source 1 xskt · 2 Minh Ngọc; `problems` = đài chưa đọc trọn, vd. đang xổ). Trang đổi khuôn ⇒ `failure` có `FormatException`,
+  không bảng nào được lấy từ trang đó. Bảng đã giữ: `SELECT station, day, sheet_from, recorded_at FROM game.lode_sheet WHERE day = '<ngày>';`
+  — không sửa, không xoá (vai trò runtime không có quyền; DB khẳng định kỳ 302 chỉ nhận đúng bảng đã giữ, và không huỷ kỳ đã có bảng).
+- **Một nguồn chết lâu:** chưa có lệnh vận hành. Xác nhận tay = chèn một dòng `game.lode_sheet` với `sheet_from = 5` bằng psql (vai trò
+  chủ, các số theo thứ tự khuôn của miền), ghi `NHAT-KY.md` lý do và trang đã xem; lượt sau người lái ghi vào kỳ và quyết toán. Chỉ làm
+  khi đã tự xem kết quả trên trang chính thức.
+- **Tuyến Caddy:** `/lode/*` → gamehost, gộp `//` (client ghép `"/lode/" + "/cities"`); `caddy-selftest.sh` thêm 16 phép kiểm `/lode/`
+  (tổng 149). get-bid: `lodeEndpoint` = `https://<host>/lode/`, `lodeWsEndpoint` = `wss://<host>/lode/live`.
+- **Chat và live:** phòng `lode` trong bộ nhớ từng gamehost như 303; phòng vé `lode_ticket` (client gửi sau mỗi lần đặt) server bỏ
+  qua. Bảng live chỉ hiện đài đã giữ bảng.
+
 ## 16. Slot của máy chủ bàn bài: xem, đổi slot phục vụ (P6.2b)
 
 Mỗi màu giữ một slot bàn bài (xanh lam slot 1, xanh lá slot 2; `game.card_host`). Một slot **phục vụ** (state 1) nhận bàn và

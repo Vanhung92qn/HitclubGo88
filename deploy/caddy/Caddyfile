@@ -9,6 +9,7 @@
 #   /ws/*                          -> gamehost   (P3: lobby and minigame sockets; P4.3: whichever colours run)
 #   /socket.io/*  /cc30/*          -> gamehost   (Sicbo, gid 407: the cc30 client's socket.io and its REST)
 #   /lodesieutoc/*                 -> gamehost   (Lô Đề Nhanh, gid 303: its REST and its chat socket)
+#   /lode/*                        -> gamehost   (Lô Đề, gid 302: its REST, its chat socket and its live board; "//" folded)
 #   /health/live  /health/version  -> api        (/health/ready: inside only — it asks the database)
 #   /rules/<gid>                   -> deploy/caddy/rules/<gid>.html (+ <gid>.png): a card game's rules sheet
 #   everything else                -> the client release in /srv/client/current (public: the owner removed the lab gate
@@ -177,6 +178,28 @@
 	# socket settings of /ws/* (they apply to the socket only).
 	handle /lodesieutoc/* {
 		request_header @labGateCredentials -Authorization
+		reverse_proxy {
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	# Lô Đề (docs/THIET-KE-LO-DE.md §8): get-bid's lodeEndpoint ("/lode/", its "/" kept) and lodeWsEndpoint, and the remote
+	# configuration point here — the REST calls (the raw access token in Authorization), the configuration (/lode/config), the
+	# chat socket (/lode/ws) and the live board's (/lode/live), all the game host's, as /lodesieutoc/*. The client joins most
+	# paths to that root with a "/" of its own ("/lode//cities", lode/…/r006/CallApi.ts:60-214): the matchers see the path
+	# cleaned, the proxy would pass it as it came, so its slashes are folded first (HOP-DONG-LO-DE.md §3.1).
+	handle /lode/* {
+		request_header @labGateCredentials -Authorization
+		uri path_regexp /{2,} /
 		reverse_proxy {
 			dynamic a {
 				name gamehost

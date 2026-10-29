@@ -339,7 +339,9 @@ Số là chuỗi có 0 đầu, không trùng, đúng độ dài.
 - Như §2.11 nhưng hai phòng: `"lode"` (chat; `message` = JSON `{chatContent}`) và `"lode_ticket"` (vé; `message` = JSON
   `{ticketContent:{gold, channel, betType, numbers}}`) (`Define2.ts:111`; WSH:101-108, 165-215; `ChatController.ts:57-85`).
 - Khung `chat` xuống chỉ xử lý phòng `"lode"` (WSH:107) và `JSON.parse(message)` **không bọc** ⇒ server chỉ phát lại tin hợp lệ.
-- Vé `lode_ticket` client chỉ cất, **không bao giờ vẽ** (LC:975-983) ⇒ `fetchChatBox` phòng vé trả `messages: []`.
+- Vé `lode_ticket` client chỉ cất, **không bao giờ vẽ** (LC:975-983) ⇒ server không giữ phòng vé: `chat` và `fetchChatBox` của
+  `lode_ticket` không được trả lời (2026-10-29, sửa câu "trả `messages: []`": client không chờ trả lời — hàng gửi `addQueue` không đợi,
+  WSH:217-225; `onFetchTicket` chỉ xoá rồi thêm thông báo vé, `ChatController.ts:72-79`).
 - `fromUser` = tên hiển thị; `"SystemWarning"` hiện màu xanh (`LoDeChatItem.ts:55`). Client chặn chat khi số dư < 20.000.
 
 ---

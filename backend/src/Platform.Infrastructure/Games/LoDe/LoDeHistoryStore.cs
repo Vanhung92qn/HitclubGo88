@@ -19,6 +19,9 @@ public sealed record LoDeTicketPage(IReadOnlyList<LoDeTicketLine> Lines, int Tot
 /// <summary>A player's net winnings over a business day's settled draws.</summary>
 public sealed record LoDeWinner(long PlayerId, string DisplayName, long Net);
 
+/// <summary>A player's net winnings over a span of days of Lô Đề's draws, and the station it made the most at.</summary>
+public sealed record LoDeStationWinner(long PlayerId, string DisplayName, long Net, string Station);
+
 /// <summary>One of the crowd's names (kind 3) a Lô Đề screen may show: its id, its name, and when it was made.</summary>
 public sealed record LoDeCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
 
@@ -250,6 +253,108 @@ public sealed class LoDeHistoryStore(NpgsqlDataSource dataSource)
         }
 
         return winners;
+    }
+
+    /// <summary>
+    /// The players whose settled tickets of the game's draws of the days <paramref name="from"/> to <paramref name="to"/> won
+    /// them more than they cost, best first, at most <paramref name="count"/> — each with the station it made the most at (Lô
+    /// Đề's ranking names one, HOP-DONG-LO-DE.md §3.8). Test accounts and the crowd's names are left out, as every top leaves them.
+    /// </summary>
+    public async Task<IReadOnlyList<LoDeStationWinner>> ReadWinnersAsync(
+        short gameId, DateOnly from, DateOnly to, int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        await using var command = dataSource.CreateCommand(
+            """
+            WITH made AS (
+                SELECT t.player_id, d.stream, sum(t.returned - t.cost)::bigint AS net
+                  FROM game.lode_draw AS d
+                  JOIN game.lode_ticket AS t ON t.draw_id = d.id
+                 WHERE d.game_id = $1 AND d.business_day BETWEEN $2 AND $3 AND d.status = 3
+                   AND NOT EXISTS (SELECT FROM identity.player AS p
+                                    WHERE p.id = t.player_id AND (p.is_test_account OR p.kind = 3))
+                 GROUP BY t.player_id, d.stream),
+            players AS (
+                SELECT player_id, sum(net)::bigint AS net,
+                       (array_agg(stream ORDER BY net DESC, stream))[1] AS best
+                  FROM made
+                 GROUP BY player_id
+                HAVING sum(net) > 0)
+            SELECT w.player_id, pl.display_name, w.net, w.best
+              FROM players AS w
+              JOIN identity.player AS pl ON pl.id = w.player_id
+             ORDER BY w.net DESC, w.player_id
+             LIMIT $4
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
+        command.Parameters.Add(Integer(count));
+        var winners = new List<LoDeStationWinner>(count);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            winners.Add(new LoDeStationWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.GetString(3)));
+        }
+
+        return winners;
+    }
+
+    /// <summary>A page of the player's tickets of the game's draws of the days <paramref name="from"/> to <paramref name="to"/>, newest first.</summary>
+    public async Task<LoDeTicketPage> ReadPlayerTicketsAsync(
+        short gameId, long playerId, DateOnly from, DateOnly to, int skip, int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        int total;
+        await using (var counted = dataSource.CreateCommand(
+            """
+            SELECT count(*)::integer
+              FROM game.lode_ticket AS t
+              JOIN game.lode_draw AS d ON d.id = t.draw_id
+             WHERE t.player_id = $1 AND d.game_id = $2 AND d.business_day BETWEEN $3 AND $4
+            """,
+            ReadStatement))
+        {
+            counted.Parameters.Add(Bigint(playerId));
+            counted.Parameters.Add(Smallint(gameId));
+            counted.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
+            counted.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
+            total = await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as int?
+                ?? throw new InvalidOperationException("The tickets were not counted.");
+        }
+
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT {LoDeDrawStore.TicketColumns}, {LoDeDrawStore.DrawColumns}, coalesce(c.name, '')
+              FROM game.lode_ticket AS t
+              JOIN game.lode_draw AS d ON d.id = t.draw_id
+              LEFT JOIN game.lode_category AS c ON c.game_id = d.game_id AND c.region = d.region AND c.id = t.category_id
+             WHERE t.player_id = $1 AND d.game_id = $2 AND d.business_day BETWEEN $3 AND $4
+             ORDER BY t.id DESC
+            OFFSET $5
+             LIMIT $6
+            """,
+            ReadStatement);
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
+        command.Parameters.Add(Integer(skip));
+        command.Parameters.Add(Integer(count));
+        var lines = new List<LoDeTicketLine>(count);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var drawAt = LoDeDrawStore.TicketColumnCount;
+            lines.Add(new LoDeTicketLine(
+                LoDeDrawStore.ReadTicket(reader),
+                LoDeDrawStore.ReadDraw(reader, drawAt),
+                reader.GetString(drawAt + LoDeDrawStore.DrawColumnCount)));
+        }
+
+        return new LoDeTicketPage(lines, total);
     }
 
     /// <summary>

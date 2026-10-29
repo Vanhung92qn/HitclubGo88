@@ -105,6 +105,9 @@ upstream() {
 authorization() {
   grep -o 'authorization=\[[^]]*\]' /tmp/b
 }
+upstream_path() {
+  grep -o 'path=[^ ]*' /tmp/b
+}
 same_as() {
   cmp -s /tmp/b "/store/current/$1" && echo same || echo different
 }
@@ -166,6 +169,21 @@ fetch -H "Authorization: raw-access-token" "$base/lodesieutoc/user"
 expect "the client's raw token reaches the game host's /lodesieutoc/" "$(authorization)" "authorization=[raw-access-token]"
 fetch "$base/lodesieutocx"
 expect "/lodesieutocx is not /lodesieutoc/: static, not found" "$status" 404
+# Lô Đề (gid 302): its REST, its configuration, its chat socket and its live board under /lode/, the game host's.
+for path in "/lode/config" "/lode/user" "/lode/ws" "/lode/live"; do
+  fetch -H "Authorization: Basic Zm9vOmJhcg==" "$base$path"
+  expect "$path: 200" "$status" 200
+  expect "$path: routed to gamehost" "$(upstream)" "upstream=127.0.0.2"
+  expect "$path: Basic credentials stripped" "$(authorization)" "authorization=[]"
+done
+fetch -H "Authorization: raw-access-token" "$base/lode/history"
+expect "the client's raw token reaches the game host's /lode/" "$(authorization)" "authorization=[raw-access-token]"
+# The client's root ends with "/" and most paths begin with one (CallApi.ts:60-214): the game host is given one "/".
+fetch "$base/lode//cities?date=1-11-2026"
+expect "/lode//cities: routed to gamehost" "$(upstream)" "upstream=127.0.0.2"
+expect "/lode//cities reaches the game host as /lode/cities" "$(upstream_path)" "path=/lode/cities"
+fetch "$base/lodex"
+expect "/lodex is not /lode/: static, not found" "$status" 404
 fetch "$base/socket.iox"
 expect "/socket.iox is not /socket.io/: static, not found" "$status" 404
 fetch "$base/identity"
@@ -259,7 +277,7 @@ CHECKS
 # checks). The summary line must also show that the checks really ran — exactly these: every loop runs over a fixed list, so
 # a check added without this number moved fails, as one deleted does (review P4.6 round 8: a floor let round 6's two new
 # checks go unprotected).
-expected_checks=133
+expected_checks=149
 status=0
 docker exec -i -e CSP="$csp" "$client" bash -s < "$work/checks.sh" \
   > "$work/results.txt" 2>&1 || status=$?

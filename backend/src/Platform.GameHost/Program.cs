@@ -3,6 +3,7 @@ using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Sicbo;
@@ -36,6 +37,7 @@ builder.Services.AddXocDiaTuLinh();
 builder.Services.AddXocDiaClassic();
 builder.Services.AddRongHo(builder.Configuration);
 builder.Services.AddLoDeSieuToc(builder.Configuration);
+builder.Services.AddLoDeClassic(builder.Configuration);
 
 var app = builder.Build();
 app.UsePlatformForwardedHeaders();
@@ -45,6 +47,7 @@ app.MapCc30();
 app.MapCc30Rest();
 app.MapSicboRest();
 app.MapLoDeSieuToc();
+app.MapLoDeClassic();
 app.MapBaccaratRest();
 
 await app.RunAsync();

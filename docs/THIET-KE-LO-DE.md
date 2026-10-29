@@ -154,8 +154,9 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
 **Lịch và kỳ.**
 - Đài theo thứ trong tuần: bảng `game.lode_station` (mã **không có "-"** — hợp đồng §3.3; tên như nguồn; miền; các thứ; giờ xổ).
   Seed theo lịch hiện hành, đã đối chiếu 5/7 ngày với nguồn (24–28/10/2026, CN → thứ Tư: chưa đổi sau sáp nhập tỉnh 2025); thứ
-  Năm, thứ Sáu theo lịch đã biết. Hệ thống tự đối chiếu mỗi ngày: đài có trong lịch mà nguồn không có ⇒ báo + huỷ-hoàn kỳ đó; đài
-  nguồn có mà lịch không có ⇒ báo.
+  Năm, thứ Sáu theo lịch đã biết — ✅ bản lưu 29/10 của Minh Ngọc đủ bảy ngày: test `LoDeStationCalendarTests` đối chiếu lịch V132
+  với mọi ngày hai nguồn hiện (40 đài-ngày, đủ 36 đài). Đài có trong lịch mà hai nguồn không cùng có bảng ⇒ 24 h sau giờ xổ huỷ-hoàn
+  (log Warning); bảng nguồn có dưới một tên không đài nào của lịch xổ hôm đó ⇒ log Warning, mỗi tên-ngày một lần (`Unlisted`).
 
   | Thứ | Nam (xổ 16:15) | Trung (xổ 17:15) |
   |---|---|---|
@@ -180,25 +181,34 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
   - **Đối chiếu — Minh Ngọc**: `https://www.minhngoc.net.vn/ket-qua-xo-so/mien-bac.html` (`mien-nam`, `mien-trung`; trang theo
     ngày `/kqxs/<miền>/DD-MM-YYYY.html`). HTML có lớp `giaidb`, `giai1`…`giai8`, mỗi số một `<div>`, tên đài ở `td.tinh`.
 - Bộ đọc mỗi nguồn trả **bảng giải đã kiểm khuôn** (đúng số giải × số chữ số, §4.1) hoặc lỗi — không bao giờ trả bảng thiếu hay mặc
-  định (quy tắc 20). Mỗi lần đọc ghi `game.lode_sheet_fetch` (kỳ, nguồn, bảng, lúc đọc, băm thân trả lời) để tra lại.
+  định (quy tắc 20). Mỗi lần đọc ghi `game.lode_sheet_fetch` (nguồn, miền, lúc đọc, mã HTTP, băm thân trả lời, số bảng đọc được,
+  10 vấn đề đầu) để tra lại.
 - **Chỉ quyết toán khi hai nguồn trả CÙNG một bảng** (so từng số). Lệch nhau ⇒ kỳ đứng ở `2`, báo; không bao giờ tự chọn một bên
-  (phanh hỏng thì đóng, quy tắc 16). Lệnh vận hành có audit để chủ dự án xác nhận tay một bảng khi một nguồn chết lâu.
+  (phanh hỏng thì đóng, quy tắc 16). Lệnh vận hành có audit để chủ dự án xác nhận tay một bảng khi một nguồn chết lâu — **chưa làm**;
+  tới khi có: chèn tay `sheet_from = 5` (`VAN-HANH.md`), người lái ghi vào kỳ và quyết toán ở lượt sau.
+- Bảng hai nguồn khớp được **giữ mãi** ở `game.lode_sheet` (một dòng một đài-ngày, chỉ chèn); kỳ luôn lấy bảng từ đó. Hai nguồn đính
+  chính sau khi đã giữ ⇒ log Error, bảng đã giữ đứng nguyên (vé có thể đã quyết toán theo nó), các đài-ngày khác của miền đi tiếp.
 - Không có bảng khớp sau **24 giờ** kể từ giờ xổ ⇒ huỷ-hoàn kỳ (vé "Huỷ vé").
-- Nhịp đọc (lịch sự với nguồn): trong cửa sổ xổ của miền (giờ xổ → +45 phút) mỗi nguồn 20 s một lần; ngoài cửa sổ mà còn kỳ chờ thì 10
-  phút một lần; không kỳ nào chờ thì không đọc. Có timeout, User-Agent rõ ràng, không thử dồn.
-- Bảng giải ghi vào kỳ **một lần** (NULL → giá trị, trigger khẳng định) rồi quyết toán ngay — kết quả đã công khai, không cần cửa sổ
-  diễn như 303.
+- Nhịp đọc (lịch sự với nguồn): trong cửa sổ xổ của miền (giờ xổ → +45 phút) mỗi nguồn **30 s** một lần (đúng lời User-Agent
+  "twice a minute at most"; bản đầu ghi 20 s); ngoài cửa sổ mà còn kỳ chờ thì 10 phút một lần; không kỳ nào chờ thì không đọc. Timeout
+  20 s, tối đa 4 MB, User-Agent rõ ràng, không thử dồn.
+- Bảng giải ghi vào kỳ **một lần** (NULL → giá trị, trigger khẳng định) rồi quyết toán ở lượt sau — kết quả đã công khai, không cần
+  cửa sổ diễn như 303. Hai chốt ở DB (V132): kỳ 302 chỉ nhận **đúng bảng đã giữ** của đài-ngày đó và đúng nguồn của nó
+  (`trg_lode_draw_assert_kept_sheet`, GAM02); kỳ 302 có bảng đã giữ **không huỷ được** (điều kiện nằm trong câu chuyển trạng thái của
+  `LoDeDrawStore.VoidAsync`, quy tắc 18). Bảng đã giữ (đọc trước, hay xác nhận tay) được ghi vào kỳ chờ ở mọi lượt, không chờ lượt đọc.
 
-**Live.** Trong cửa sổ xổ, `live-schedule` báo `RUNNING` cho đài đang xổ; WS live đẩy những số đã có trên trang nguồn — chỉ để xem,
-không quyết toán theo đó. Nếu nguồn chỉ có bảng khi đã đủ thì live hiện một lần lúc đủ (kiểm khả năng đọc dần ở bước 5).
+**Live.** Trong cửa sổ xổ, `live-schedule` báo `RUNNING` cho đài đang xổ (giờ xổ → +45 phút, rồi `DONE`). WS live (`/lode/live`) chỉ
+hiện đài **đã giữ bảng** (hai nguồn khớp, đủ giải): bộ đọc chỉ trả bảng trọn, nên bảng hiện một lần lúc đủ, không hiện dần từng số; ô
+chưa có số giữ hoạt cảnh "…" của client. Gửi lúc mở, khi được hỏi (`command 1`) và khi đổi (xét mỗi 15 s); `command 2` ⇒ `PONG`.
 
 Phương án tự quay bằng RNG cho 302 đã cân và bỏ (2026-10-28): chủ dự án muốn đúng kết quả thật như người Việt vẫn chơi.
 
 ## 6. Lược đồ — `V130_lode.sql` (✅ bước 2, 2026-10-28)
 
 Số **V130** là của làn (V100–V119 đã có làn khác giữ), dấu thời gian `20261029100000_LoDe` ⇒ áp sau V140 của main (đổi từ
-`20261028130000` khi gộp main 2026-10-29: V131 phải cấp quyền cho `admin_board_reader` mà V140 tạo); V131 `20261029101000_LoDeCompaction`. Ba bảng của bước 2; hai
-bảng của 302 (`lode_station`, `lode_sheet_fetch`) vào migration của bước 5.
+`20261028130000` khi gộp main 2026-10-29: V131 phải cấp quyền cho `admin_board_reader` mà V140 tạo); V131 `20261029101000_LoDeCompaction`. Ba bảng của bước 2; ba
+bảng của 302 (`lode_station`, `lode_sheet`, `lode_sheet_fetch`) + danh mục ba miền + chốt "kỳ chỉ nhận bảng đã giữ" ở **V132**
+`20261029163000_LoDeClassic` (bước 5).
 
 | Bảng | Khoá | Cột chính | Ràng buộc (V130) |
 |---|---|---|---|
@@ -323,6 +333,10 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
    vẫn nén sau 30 ngày như 303. Vì lịch tra kết quả của client không có cận dưới (`ComboDatePicker.ts:50`: chế độ `GET_RESULT` chỉ khoá
    ngày sau `lastdate`) — xoá bảng giải sau 30 ngày thì ngày cũ hiện "chưa có kết quả" dù nhà nước đã xổ. Đối soát
    `LoDeTicketsGotWhatTheirSheetSays` của 302 đọc bảng đó.
+   ✅ (2026-10-29, phần 5a) bộ đọc hai nguồn trên bản lưu thật (`059f8f8`: 6 bài, hai nguồn khớp 35/35 đài-ngày chung). ✅ (2026-10-29,
+   phần 5b) server: V132, `LoDeClassicDriver`, REST `/lode/*` (11 lệnh), chat `lode`, live `/lode/live`, Caddy `/lode/*` gộp `//` —
+   test trên PostgreSQL thật (kho 4, người lái 8, REST 9 khung vàng, socket 2 trên host thật, lịch đài 1) + đột biến (`NHAT-KY.md`).
+   Còn: vá client 302 (§12), deploy, e2e một ngày thật.
 6. **Can thiệp P8** (§11 + trang admin) → verify: set ĐB ⇒ kỳ ra đúng ĐB, sổ cân; auto thua 100 % ⇒ `HouseNet` ≥ mọi ứng viên; phanh
    đọc lỗi ⇒ RNG + đột biến: đảo dấu `HouseNet` ⇒ ĐỎ.
 7. Mỗi bước: `NHAT-KY.md`, bảng thuật ngữ `CLAUDE.md` (§17), `VAN-HANH.md` (công tắc, đối soát), `README.md`, commit tiếng Anh.
@@ -344,7 +358,8 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
 - **Q4** ✅ nghĩa loại cược theo §4.2.
 - **Q5** ✅ bảng tỷ lệ + `pay_number` theo §4.3.
 - **Q6** ✅ chỉ trần của client (≥ 1.000/con, ≤ 900 tr/vé), không thêm trần mỗi số mỗi kỳ.
-- **Q7** ✅ bản 1 không bot / tên ảo; chat và top chỉ người thật.
+- **Q7** ✅ bản 1 không bot / tên ảo; chat và top chỉ người thật. 303 đổi 2026-10-29 (bot chat + Vinh danh ảo, chủ dự án duyệt — §18);
+  302 vẫn chỉ người thật.
 - ✅ Bắt đầu theo §13.
 - 2026-10-29 — chủ dự án giao agent quyết ("Tùy bạn hãy quyết giúp tôi cho hợp lý"):
   - **Q8** ✅ triển khai bước 4: agent gộp `game/lode` vào `main` rồi deploy từ `main` (bản clone tạm, `--without-staging
@@ -373,7 +388,9 @@ vàng boot + `BootRouteContractTests` · `Platform.GameHost/Program.cs` · `depl
 | cửa sổ quay (diễn kết quả) | `RevealWindow` (`reveal_ends_at`) |
 | xét nhận vé | `TicketAdmission` |
 | chốt sổ (302, 15 phút trước giờ xổ) | `Cutoff` |
-| nguồn kết quả (302) / bộ đọc một nguồn / hai nguồn khớp | `SheetSource` / `SheetReader` / `SheetAgreement` |
+| nguồn kết quả (302) / bộ đọc một nguồn / hai nguồn khớp | `LoDeResultSource` / `XsktSheetReader` · `MinhNgocSheetReader` / `SheetAgreement` |
+| lịch đài / bảng giải đã giữ (giữ mãi) / một lần đọc trang miền | `LoDeStation` / `LoDeKeptSheet` / `LoDeSheetFetch` |
+| người lái / REST / bảng live / nguồn qua HTTP (302) | `LoDeClassicDriver` / `LoDeClassicRest` / `LoDeClassicLiveSocket` / `LoDeSheetSources` |
 
 ## 18. Bot chat và Vinh danh ảo của Lô Đề Nhanh (303) — chủ dự án duyệt 2026-10-29
 

@@ -324,10 +324,11 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_lo_de_draw_closes_without_a_sheet_and_takes_the_states_once()
+    public async Task A_lo_de_draw_closes_without_a_sheet_and_takes_its_station_s_kept_one_once()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await LoDeWorld.CreateAsync(db, Ct);
+        var classic = new LoDeClassicStore(db.App);
         var lease = await world.LeaseAsync(LoDeWorld.Classic, cancellationToken: Ct);
         var now = DateTimeOffset.UtcNow;
         var plan = new LoDeDrawPlan("cantho", "20261028", new DateOnly(2026, 10, 28), Region.South, now - TimeSpan.FromHours(1), now + TimeSpan.FromMinutes(5), now + TimeSpan.FromMinutes(5));
@@ -347,6 +348,14 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         // A northern sheet does not fit a southern draw: the database refuses it, loudly.
         var misfit = await Assert.ThrowsAsync<PostgresException>(() => world.Store.WriteSheetAsync(lease, draw.Id, LoDeWorld.North28Oct2026, LoDeSheetSource.Sources, Ct));
         Assert.Equal(PostgresErrorCodes.CheckViolation, misfit.SqlState);
+        // The state's results are its station's sheet of its day, kept (game.lode_sheet): none kept yet, refused loudly.
+        var unkept = await Assert.ThrowsAsync<PostgresException>(() => world.Store.WriteSheetAsync(lease, draw.Id, southern, LoDeSheetSource.Sources, Ct));
+        Assert.Equal("GAM02", unkept.SqlState);
+        await classic.KeepSheetAsync("cantho", Region.South, new DateOnly(2026, 10, 28), southern, LoDeSheetSource.Sources, Ct);
+        // Kept: not with a number changed, nor as kept from elsewhere.
+        var changed = new PrizeSheet(SheetLayout.CentralAndSouth, [.. southern.Numbers.Take(17), "60"]);
+        Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => world.Store.WriteSheetAsync(lease, draw.Id, changed, LoDeSheetSource.Sources, Ct))).SqlState);
+        Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => world.Store.WriteSheetAsync(lease, draw.Id, southern, LoDeSheetSource.Confirmed, Ct))).SqlState);
         Assert.True(await world.Store.WriteSheetAsync(lease, draw.Id, southern, LoDeSheetSource.Sources, Ct));
         Assert.False(await world.Store.WriteSheetAsync(lease, draw.Id, southern, LoDeSheetSource.Sources, Ct));   // once
         Assert.True(await world.Store.SettleAsync(lease, draw.Id, Ct));
@@ -543,5 +552,51 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         // The client's history tells trượt tickets by their ids (LDSTBettingHistory.ts:254).
         Assert.Equal([11, 12, 13], catalog.Where(c => c.Type == "lotruot").Select(c => (int)c.Id));
         Assert.Equal([BetKind.NoneOf4, BetKind.NoneOf8, BetKind.NoneOf10], catalog.Where(c => c.Type == "lotruot").Select(c => c.Kind));
+    }
+
+    public static TheoryData<Region, string[], string[], BetKind[]> ClassicCatalogs => new()
+    {
+        // The groups as each region's client shows them (docs/THIET-KE-LO-DE.md §4.3), every sub-mode in its group's order —
+        // the client picks one by its place (docs/HOP-DONG-LO-DE.md §3.4) — and its kind (§4.2).
+        {
+            Region.North,
+            ["loto", "loxien", "lotruot", "dauduoi", "de", "3cang"],
+            ["loto_2so", "loto_3so", "loxien_2so", "loxien_3so", "loxien_4so", "lotruot4", "lotruot8", "lotruot10", "dauduoi_dau", "dauduoi_duoi", "de_dau", "de_dacbiet", "3cang"],
+            [BetKind.AnyPrize2, BetKind.AnyPrize3, BetKind.AllOf2, BetKind.AllOf3, BetKind.AllOf4, BetKind.NoneOf4, BetKind.NoneOf8, BetKind.NoneOf10, BetKind.SpecialTens, BetKind.SpecialUnits, BetKind.Head2, BetKind.Special2, BetKind.Special3]
+        },
+        {
+            Region.Central,
+            ["loto", "loda", "lotruot", "dauduoi", "de", "3cang"],
+            ["loto_2so", "loto_3so", "loda_2so", "loda_3so", "loda_4so", "lotruot4", "lotruot8", "lotruot10", "dauduoi_dau", "dauduoi_duoi", "de_dau", "de_dacbiet", "3cang_dau", "3cang_duoi", "3cang_dauduoi"],
+            [BetKind.AnyPrize2, BetKind.AnyPrize3, BetKind.AllOf2, BetKind.AllOf3, BetKind.AllOf4, BetKind.NoneOf4, BetKind.NoneOf8, BetKind.NoneOf10, BetKind.SpecialTens, BetKind.SpecialUnits, BetKind.Head2, BetKind.Special2, BetKind.Head3, BetKind.Special3, BetKind.HeadAndSpecial3]
+        },
+        {
+            Region.South,
+            ["loto", "loda", "lotruot", "dauduoi", "de", "xiuchu"],
+            ["loto_2so", "loto_3so", "loda_2so", "loda_3so", "loda_4so", "lotruot4", "lotruot8", "lotruot10", "dauduoi_dau", "dauduoi_duoi", "de_dauduoi", "de_dau", "de_dacbiet", "xiuchu_dau", "xiuchu_duoi", "xiuchu_dauduoi"],
+            [BetKind.AnyPrize2, BetKind.AnyPrize3, BetKind.AllOf2, BetKind.AllOf3, BetKind.AllOf4, BetKind.NoneOf4, BetKind.NoneOf8, BetKind.NoneOf10, BetKind.SpecialTens, BetKind.SpecialUnits, BetKind.HeadAndSpecial2, BetKind.Head2, BetKind.Special2, BetKind.Head3, BetKind.Special3, BetKind.HeadAndSpecial3]
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ClassicCatalogs))]
+    public async Task The_catalog_of_lo_de_in_each_region_is_the_approved_one_in_the_clients_shape(Region region, string[] types, string[] codes, BetKind[] kinds)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var store = new LoDeDrawStore(db.App, db.Ledger, TimeProvider.System);
+
+        var catalog = await store.ReadCatalogAsync(302, region, Ct);
+
+        Assert.Equal(types, catalog.Select(c => c.Type).Distinct());
+        Assert.Equal(codes, catalog.Select(c => c.Code));
+        Assert.Equal(kinds, catalog.Select(c => c.Kind));
+        Assert.All(catalog, c =>
+        {
+            Assert.Equal(Paytable.Approved(c.Kind, SheetLayout.Of(region)), c.Price);
+            Assert.True(BetKinds.IsOffered(c.Kind, SheetLayout.Of(region)), $"{c.Code} is no kind of a {region} sheet");
+            Assert.Contains(". ", c.Guide, StringComparison.Ordinal);
+            Assert.Contains("{{ODDS}}", c.Guide, StringComparison.Ordinal);
+            Assert.True(c.Enabled);
+        });
     }
 }

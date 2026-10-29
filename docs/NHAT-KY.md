@@ -5,6 +5,49 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-29 — Lô Đề (gid 302) bước 5b: người lái, REST, chat, bảng live trên kết quả hai nguồn (nhánh `game/lode`)
+
+- **Việc:** server 302 đủ mọi tuyến client dùng (`Games/LoDe/Classic`): người lái `LoDeClassicDriver` (giữ sẵn kỳ cả tuần của 36 đài,
+  chốt sổ 15 phút trước giờ xổ, đọc hai nguồn từ giờ xổ, giữ bảng khi hai nguồn cùng có bảng trọn và giống từng số, ghi vào kỳ rồi
+  quyết toán, huỷ-hoàn sau 24 h); REST `/lode/*` 11 lệnh (`LoDeClassicRest`, đặt hai bước qua `LoDeSieuTocRest.SellAsync`); chat
+  phòng `lode`; bảng live `/lode/live` (`LoDeClassicLiveSocket`); hai nguồn qua HTTP (`LoDeSheetSources`, mỗi lần đọc một dòng
+  `game.lode_sheet_fetch`). V132 `20261029163000_LoDeClassic`: lịch đài, bảng giải giữ mãi, nhật ký đọc, danh mục ba miền đúng bảng
+  giá đã duyệt. `LoDeHistoryStore`: xếp hạng theo khoảng ngày kèm đài lãi nhất, lịch sử vé theo khoảng ngày. Caddy `/lode/*` gộp `//`.
+- **Hai chốt mới ở DB (đường tiền):**
+  - Kỳ 302 chỉ được ghi đúng bảng đã giữ của đài-ngày đó, đúng nguồn (`trg_lode_draw_assert_kept_sheet`, AFTER: bảng sai khuôn vẫn báo
+    là CHECK).
+  - Không huỷ được kỳ 302 khi đài-ngày đã có bảng giữ: điều kiện nằm trong chính câu chuyển trạng thái của `VoidAsync` (quy tắc 18),
+    thay cho lần đọc trước rồi mới huỷ của bản đầu.
+- **Bộ lái siết thêm khi viết test:**
+  - Bảng đã giữ (lần đọc trước, hay xác nhận tay) được ghi vào kỳ chờ ở mọi lượt, không chờ lượt đọc nguồn. Bản đầu chỉ ghi sau một lần
+    đọc nguồn thành công ⇒ bảng xác nhận tay lúc nguồn chết không bao giờ vào kỳ.
+  - Hai nguồn đính chính sau khi đã giữ ⇒ log Error, bảng giữ đứng nguyên, các đài-ngày khác của miền đi tiếp. Bản đầu ném lỗi giữa lần
+    đọc ⇒ một ngày cũ lệch chặn mọi ngày sau của miền, mãi mãi.
+  - Báo tên đài nguồn có mà lịch không có (thiết kế §5.2).
+  - Nhịp đọc 30 s, đúng lời User-Agent "twice a minute at most" (thiết kế ghi 20 s).
+- **Test (PostgreSQL thật):**
+  - Mới: kho 302 4 bài, người lái 8 (nguồn giả lập), REST 9 (khung vàng lấy từ hợp đồng §3, V132 và bảng giải thật 28/10; đồng hồ host
+    giả cố định chiều 28/10), socket 2 (host game thật: bảng live, chat `lode`), lịch đài 1 (V132 đối chiếu 40 đài-ngày trên trang lưu
+    của hai nguồn, đủ 36 đài).
+  - Bài 302 cũ sửa theo chốt mới.
+  - Cả bộ Lô Đề: kho + đối soát + nén 36, gamehost 78, kiến trúc 57 — xanh.
+- **Đột biến (đều ĐỎ đúng chỗ, đã khôi phục):**
+  - `SheetAgreement` coi lệch là khớp ⇒ "lệch không quyết toán" ĐỎ (bảng của xskt bị giữ).
+  - Trigger bảng giữ không kích (`game_id = 999`) ⇒ "kỳ nhận bảng chưa giữ" ĐỎ.
+  - Bỏ `NOT EXISTS` của huỷ ⇒ "kỳ có bảng giữ không bị huỷ" ĐỎ.
+  - Không bắt lệch-đã-giữ ⇒ "ngày khác của miền đi tiếp" ĐỎ.
+  - Cần Thơ sang thứ Năm ⇒ lịch đài ĐỎ.
+- **Hợp đồng sửa** (mã thắng): §3.10 "`fetchChatBox` phòng vé trả `[]`" → server không trả lời phòng vé. Client không chờ: hàng gửi không
+  đợi trả lời (WSH:217-225).
+- **Cạm bẫy:**
+  - Host thử `WebApplicationFactory` chỉ cho các bên xả lúc tắt khoảng 30 s ⇒ người lái 302, xả sau cùng, gặp nguồn DB đã đóng
+    (Warning). Production cho 75 s, mỗi người lái chờ tối đa 3 s.
+  - Đánh dấu tài khoản thử phải đổi tên `e2e` + 9 số (V011).
+- **Còn lại bước 5:**
+  - Vá client 302 (V0 `lode.RemoteConfigURL`, V1, V2, L10 của chat 302), build, phát hành.
+  - Deploy; e2e một ngày thật.
+  - Lệnh vận hành xác nhận tay (chưa làm; `VAN-HANH.md` ghi cách chèn tay).
+
 ## 2026-10-29 — Lô Đề Nhanh: agent chơi thử bằng client thật, vá client #16, bot chat + Vinh danh ảo 303 — production `1e72f2f` (main `edd3f91`)
 
 - **Chơi thử như người dùng** (chủ dự án: "test giúp tôi như người dùng, dùng MCP devtool chrome"): tài khoản thử `e2e926866210`
