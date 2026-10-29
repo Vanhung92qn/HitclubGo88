@@ -53,6 +53,18 @@ Mục mới nhất ở trên cùng.
 - 🔴 **Cạm bẫy:**
   - `jsonb` giữ thứ tự khoá của nó, không theo thứ tự hàm viết ⇒ test so đối tượng sau khi xếp khoá.
   - Chọn SQLSTATE riêng phải `grep` cả dòng `USING ERRCODE` tách dòng: GAM17, GAM18 đã có người dùng (V019…) ⇒ dùng GAM19.
+  - Tìm chuỗi trong DLL .NET bằng `grep` byte luôn ra 0: chuỗi hằng lưu UTF-16 ⇒ đếm `s.encode('utf-16-le')` bằng Python, kèm một chuỗi
+    biết chắc có (`rongho-result`) làm đối chứng — lần đầu chính phép đối chứng ra 0 mới lộ phép kiểm hỏng.
+- **Deploy** (`10babb6`, `main` `50486dc` sau khi gộp `d89c3c2` của làn bot — chỉ tài liệu; `--without-ci` theo phép "cả đợt";
+  gamehost blue): `game-probe` PASS (302, 303 chạy). Kiểm sống:
+  - V133 đã chạy; hai hàm `SECURITY DEFINER` của `result_setter` / `admin_board_reader`; trigger `BEFORE UPDATE` (mọi UPDATE).
+  - Bảng thống kê đọc bằng `backoffice_app`: 303 hôm nay 1.040 kỳ, 22 vé; 302 một kỳ (Bắc 29/10), 5 vé.
+  - **Set ĐB thật**: kỳ 1 phút `20261029-1351`, 0 vé, đặt `52569` (`worker:agent_check`, gọi hàm bằng psql — không qua trang nên không
+    có dòng audit) ⇒ kỳ đóng với ĐB `52569`, `sheet_from` 2, quyết toán; lệnh `status 2`, `applied_at` 15:31:00 UTC. Chứng minh cần gạt
+    BẬT trên production (đăng ký đóng).
+  - Đối soát sạch: 6.453 tài khoản, 234.132 giao dịch, 477.138 bút toán, outbox 0. Log gamehost 15 phút: 677 Information, 2 Warning (hũ
+    LAB ONLY lúc khởi động), 0 Error, 0 dòng "levers could not be read".
+  - DLL admin có tuyến `lode-board` / `lode-result`; SPA có trang. Chưa bấm thử trang bằng phiên admin (cần đăng nhập của chủ dự án).
 
 ## 2026-10-29 — Bot game bài: bot ngồi chờ thật (hướng D) — số ở sảnh là bot ngồi thật, lõi bàn biết ghế máy
 
