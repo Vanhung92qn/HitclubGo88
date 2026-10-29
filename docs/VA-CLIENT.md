@@ -263,6 +263,23 @@ thành `main` `817d27d5` (#13 + ba commit #16), dừng bản build cũ của ch�
 (`_mostSteps`, `7==e.gameID` của #13). Bài học: `build-web.ps1` từ chối khi có Cocos khác chạy, nhưng hai worktree vẫn có thể
 dựng hai bản phát hành mà mỗi bản thiếu vá của bên kia — trước khi phát hành, gộp client `main` mới nhất vào nhánh build.
 
+## Lô Đề — vá client #17: cấu hình từ xa và gốc REST trên origin này, token bị từ chối thì gia hạn một lần, chat mở khi lịch sử ngắn (2026-10-29, client `lode/client` = `10305ab5`; đã build, CHƯA phát hành)
+
+Thiết kế `THIET-KE-LO-DE.md` §12 (V0, V1, V2 của 302), hợp đồng `HOP-DONG-LO-DE.md` §4 L1, L2, L3, L10. Vá của 303 (#14, #16) làm mẫu.
+Phải phát hành TRƯỚC khi server 302 lên: socket chat của họ Lô Đề gửi `error 500` khi token đăng nhập bị từ chối, và client 302 chưa vá
+ghi `"undefined"` vào `localStorage.user_token` của sảnh (L2).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `10305ab5` | `build-templates/web-mobile/endpoints.json:118, 120` (+ bản trong `_TAI_LIEU/lop-client/…`, giữ giống hệt) | `"lode.RemoteConfigURL": ""` → `"/lode/config"`; `"lode.LoDeURL": ""` → `"/lode/"` (V0) | `initConfig` tải cấu hình từ xa rồi `parseConfig` lấy gốc REST từ get-bid `lodeEndpoint` (`Config.ts:33-39`); trước đó `checkLive` (lịch 30 s, `LoDeController.ts:744`) hay `initGameInfos(true)` khi tab hiện lại (`:1434`) có thể gọi gốc tĩnh ⇒ `khong-cau-hinh.invalid` (cùng hình dạng L9 của 303). Tương đối, không ghi tên miền vào bản build | Bản build: `endpoints.json` có `/lode/config`, `/lode/` |
+| 2 | `10305ab5` | `assets/lode/_restored_scripts/r005/GameHTTPManager.ts` (`renewAccessToken`, `sendGetHttpRequestWithAuthorization`, `sendPostHttpRequestWithAuthoriztion`) | GET/POST có token bị **401** ⇒ gia hạn một lần (`RefreshTokenURL` + `refresh_token` đọc lại từ `localStorage`), ghi `GameInfos.access_token` + `localStorage.user_token`, gửi lại lời gọi; các lời gọi cùng bị 401 chờ chung một lần; gia hạn hỏng ⇒ lỗi cũ (V1) | L1: 302 không gia hạn token bao giờ ⇒ 15 phút sau khi sảnh cấp token mọi lời gọi có token lỗi "Token Không được xác thực". Lời gọi bị 401 chưa làm gì ở server ⇒ gửi lại không bán hai lần | e2e: vào 302 bằng token đã hết hạn ⇒ một lần gia hạn, lời gọi đi tiếp |
+| 3 | `10305ab5` | `assets/lode/_restored_scripts/r006/WebSocketHandler.ts:115` | `i.data.assToken` → `i.data.accessToken` (V2) | L2: ô `assToken` không có ⇒ sau `error 500` client ghi `"undefined"` vào `user_token` của sảnh rồi nối lại bằng nó | Bản build không còn `assToken` |
+| 4 | `10305ab5` | `assets/lode/_restored_scripts/r004/LoDeController.ts:224` | `n.data.access_token` → `n.data.accessToken` | L3: token gia hạn ở đường lỗi `initContents` gán sai ô (tự lành nhờ `refresh()` đọc lại `localStorage`) | — |
+| 5 | `10305ab5` | `assets/lode/_restored_scripts/r000/ChatController.ts:68` | `onFetchChatBox` gọi `loadChatHistory` cả khi lịch sử rỗng | L10a, như #16.2 | e2e: phòng rỗng lúc vào, dòng mới vẫn hiện |
+| 6 | `10305ab5` | `assets/lode/_restored_scripts/r000/LoDeChatItem.ts:50-55` | `isDirty()` = `IS_DIRTY && node.active` | L10b, như #16.3: lượt xếp khung đầu chờ MỌI dòng của bể hết dirty, dòng chưa hiện không chạy `update()` | như trên |
+
+Build: worktree `C:\client-lode` (nhánh `lode/client` = `10305ab5` trên client `main` `817d27d5` — giữ #13, #14, #15, #16), `tools/build-web.ps1` — 1.013 s, cây sạch, 2 lỗi atlas cc30 đã biết. Bản build kiểm bằng hiện vật: `endpoints.json` có `/lode/config` và `/lode/`; `assets/lode/index.a299c.js` có `renewAccessToken`, `IS_DIRTY&&this.node.active`, 0 lần `assToken`. **Chưa phát hành:** lệnh phát hành bị auto mode của agent chặn khi agent tự làm — chờ chủ dự án cho phép; phát hành TRƯỚC khi deploy server 302 (L2).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
