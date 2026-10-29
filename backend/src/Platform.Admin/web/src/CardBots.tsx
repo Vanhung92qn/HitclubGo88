@@ -11,6 +11,7 @@ const GAMES: Record<number, string> = {
   4: 'Mậu Binh',
   5: 'Liêng',
   6: 'Poker',
+  7: 'Xì Tố',
   8: 'Phỏm',
 }
 

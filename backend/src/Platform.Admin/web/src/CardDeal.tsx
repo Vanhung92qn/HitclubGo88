@@ -11,6 +11,7 @@ const GAMES: Record<number, string> = {
   4: 'Mậu Binh',
   5: 'Liêng',
   6: 'Poker',
+  7: 'Xì Tố',
   8: 'Phỏm',
 }
 
@@ -23,6 +24,8 @@ const NAMED: Record<string, string> = {
   '5:straight': 'Liêng',
   '6:four_of_a_kind': 'Tứ Quý',
   '6:straight_flush': 'Thùng Phá Sảnh',
+  '7:straight_flush': 'Thùng phá sảnh',
+  '7:four_of_a_kind': 'Tứ quý',
 }
 
 // A seat's rank in the bias, as its game's ranks gave its effective label (V034; ranks V097, 0–4): by default 3 TEST ·

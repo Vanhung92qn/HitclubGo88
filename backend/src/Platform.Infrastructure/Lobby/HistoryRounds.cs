@@ -362,6 +362,7 @@ internal static class HistoryWords
         4 => "Mậu Binh",
         5 => "Liêng",
         6 => "Poker",       // the client's own name for the game (AloneInvitePopup.ts:132, InvitePopup.ts:91)
+        7 => "Xì Tố",       // the client's own name for the game (textclient.ts:243, xito_name)
         8 => "Phỏm",
         _ => "Game bài",
     };
