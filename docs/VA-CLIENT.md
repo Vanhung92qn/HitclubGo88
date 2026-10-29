@@ -263,7 +263,7 @@ thành `main` `817d27d5` (#13 + ba commit #16), dừng bản build cũ của ch�
 (`_mostSteps`, `7==e.gameID` của #13). Bài học: `build-web.ps1` từ chối khi có Cocos khác chạy, nhưng hai worktree vẫn có thể
 dựng hai bản phát hành mà mỗi bản thiếu vá của bên kia — trước khi phát hành, gộp client `main` mới nhất vào nhánh build.
 
-## Lô Đề — vá client #17: cấu hình từ xa và gốc REST trên origin này, token bị từ chối thì gia hạn một lần, chat mở khi lịch sử ngắn (2026-10-29, client `lode/client` = `10305ab5`; đã build, CHƯA phát hành)
+## Lô Đề — vá client #17: cấu hình từ xa và gốc REST trên origin này, token bị từ chối thì gia hạn một lần, chat mở khi lịch sử ngắn (2026-10-29, client `main` = `10305ab5`, phát hành `ba0efdbd37bc97dd`)
 
 Thiết kế `THIET-KE-LO-DE.md` §12 (V0, V1, V2 của 302), hợp đồng `HOP-DONG-LO-DE.md` §4 L1, L2, L3, L10. Vá của 303 (#14, #16) làm mẫu.
 Phải phát hành TRƯỚC khi server 302 lên: socket chat của họ Lô Đề gửi `error 500` khi token đăng nhập bị từ chối, và client 302 chưa vá
@@ -278,7 +278,7 @@ ghi `"undefined"` vào `localStorage.user_token` của sảnh (L2).
 | 5 | `10305ab5` | `assets/lode/_restored_scripts/r000/ChatController.ts:68` | `onFetchChatBox` gọi `loadChatHistory` cả khi lịch sử rỗng | L10a, như #16.2 | e2e: phòng rỗng lúc vào, dòng mới vẫn hiện |
 | 6 | `10305ab5` | `assets/lode/_restored_scripts/r000/LoDeChatItem.ts:50-55` | `isDirty()` = `IS_DIRTY && node.active` | L10b, như #16.3: lượt xếp khung đầu chờ MỌI dòng của bể hết dirty, dòng chưa hiện không chạy `update()` | như trên |
 
-Build: worktree `C:\client-lode` (nhánh `lode/client` = `10305ab5` trên client `main` `817d27d5` — giữ #13, #14, #15, #16), `tools/build-web.ps1` — 1.013 s, cây sạch, 2 lỗi atlas cc30 đã biết. Bản build kiểm bằng hiện vật: `endpoints.json` có `/lode/config` và `/lode/`; `assets/lode/index.a299c.js` có `renewAccessToken`, `IS_DIRTY&&this.node.active`, 0 lần `assToken`. **Chưa phát hành:** lệnh phát hành bị auto mode của agent chặn khi agent tự làm — chờ chủ dự án cho phép; phát hành TRƯỚC khi deploy server 302 (L2).
+Build: worktree `C:\client-lode` (nhánh `lode/client` = `10305ab5` trên client `main` `817d27d5` — giữ #13, #14, #15, #16), `tools/build-web.ps1` — 1.013 s, cây sạch, 2 lỗi atlas cc30 đã biết. Bản build kiểm bằng hiện vật: `endpoints.json` có `/lode/config` và `/lode/`; `assets/lode/index.a299c.js` có `renewAccessToken`, `IS_DIRTY&&this.node.active`, 0 lần `assToken`. Lệnh phát hành bị auto mode chặn khi agent tự làm; chủ dự án cho phép ("Deploy, rồi mở 302 để thử") ⇒ phát hành `--without-staging --by owner` TRƯỚC khi deploy server 302 (L2): `bdc1054fb5919ead → ba0efdbd37bc97dd`, 8 object mới; site thật trả `endpoints.json` có `/lode/config`, `/lode/` và `bundle_config` `lode a299c`, `lodesieutoc 1f820`, `poker c4532`. `main` của repo client tua thẳng tới `10305ab5` (đã push).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
