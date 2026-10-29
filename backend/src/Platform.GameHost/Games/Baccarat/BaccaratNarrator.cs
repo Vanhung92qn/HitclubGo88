@@ -11,17 +11,21 @@ using Platform.Protocol.Cc30;
 namespace Platform.GameHost.Games.Baccarat;
 
 /// <summary>
-/// Tells the table what happens to it (docs/THIET-KE-BACCARAT.md §4.8) — Sicbo's narrator without the virtual table: every
-/// <see cref="Tick"/> it reads the newest round and the database's clock — the database is the truth, whichever host drives
-/// the rounds — and:
+/// Tells the table what happens to it (docs/THIET-KE-BACCARAT.md §4.8) — Sicbo's narrator: every <see cref="Tick"/> it reads
+/// the newest round and the database's clock — the database is the truth, whichever host drives the rounds — and:
 /// <list type="bullet">
-/// <item>a new round: its seats (the seven richest at the table) before its first frame.</item>
+/// <item>a new round: its seats, before its first frame — the seven richest at the table, the players here and the virtual
+///   table's guests (<see cref="BaccaratVirtualTable"/>, §4.12) alike.</item>
 /// <item>a new phase: <c>tsu</c> on the table's channel; phase 0's carries the MD5 and the road. Phase 3: each player's
 ///   <c>pse</c> — the coup, read again at phase 3, so a coup a lever laid at the close is the one told. Phase 4 — only once
 ///   the round is settled — each player's <c>pfe</c>, and the balances of everybody at the table read again.</item>
 /// <item>while bets are taken: <c>tbr</c> every <see cref="BettingEvery"/> when bets came in, numbered 1, 2, … within the
-///   round: the client goes to panic on a jump (BTGameStateTable.ts:226-245).</item>
-/// <item>the seats or the count changed: <c>psu</c>, at most every <see cref="SeatsEvery"/>.</item>
+///   round: the client goes to panic on a jump (BTGameStateTable.ts:226-245). The virtual table's bets ride in them with the
+///   players': its seated guests' under their ids, its crowd's under "a", its money in <c>tbd</c>; never in a player's own row.</item>
+/// <item>the seats or the count changed: <c>psu</c>, at most every <see cref="SeatsEvery"/>; the count is the players with a
+///   socket here, the virtual table's guests and the audience (<see cref="BaccaratCrowd"/>).</item>
+/// <item>the bots' chat (<see cref="BaccaratBotChatter"/>): the seated bettors of each <c>tbr</c>, the wins of each <c>pfe</c>
+///   — the virtual table's with the players' —, and a tick at every read while a round plays.</item>
 /// </list>
 /// Nothing is told before the database holds it: no card, key or phase-3 end leaves before phase 3 (the frames cannot carry
 /// them before it), no win before the settlement has committed. A read that fails is tried at the next tick; the clients
@@ -33,6 +37,10 @@ internal sealed partial class BaccaratNarrator(
     IGameSwitches switches,
     DatabaseWork database,
     BaccaratRoom room,
+    BaccaratCrowd crowd,
+    BaccaratVirtualTable shown,
+    BaccaratBotChatter chatter,
+    BaccaratHistoryStore history,
     Cc30Sockets sockets,
     Cc30Clock clock,
     BaccaratOptions options,
@@ -43,6 +51,12 @@ internal sealed partial class BaccaratNarrator(
 
     /// <summary>The pace of <c>tbr</c> while bets are taken (Sicbo's live pace, docs/HOP-DONG-SICBO.md §5.3).</summary>
     public static readonly TimeSpan BettingEvery = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>
+    /// How often a <c>tbr</c> really goes while bets are taken: at the first tick at least <see cref="BettingEvery"/> after the
+    /// last one — every second tick. The virtual table's frames are this long: a <c>tbr</c> tells one (BaccaratVirtualPlan).
+    /// </summary>
+    public static readonly TimeSpan BettingFrame = Tick * Math.Ceiling(BettingEvery / Tick);
 
     public static readonly TimeSpan SeatsEvery = TimeSpan.FromSeconds(1);
 
@@ -64,6 +78,7 @@ internal sealed partial class BaccaratNarrator(
     private bool _betsPrimed;
     private string? _seatsText;
     private long _lastSeatsAt;
+    private long? _rosterReadAt;
     private Task? _loop;
     private Task? _switching;
     private Task? _supervised;
@@ -83,6 +98,11 @@ internal sealed partial class BaccaratNarrator(
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        if (crowd.Nameless)
+        {
+            Log.VirtualTableNameless(logger, options.GameId);
+        }
+
         _loop = NarrateAsync(_stop.Token);
         _switching = _switch.RunAsync(_stop.Token);
         _supervised = BackgroundLoops.SuperviseAsync("Baccarat's narrator", _stop.Token, _loop, _switching);
@@ -168,11 +188,15 @@ internal sealed partial class BaccaratNarrator(
             if (phase == BaccaratPhase.Betting && time.GetElapsedTime(_lastBettingAt) >= BettingEvery)
             {
                 _lastBettingAt = time.GetTimestamp();
-                // The new bets first: the totals read after them hold every one of them.
+                // The new bets first: the totals read after them hold every one of them. With them, the virtual table's frames
+                // over by now — its guests' money down by their bets before the seats' money (psm) is read.
                 var fresh = await database.BackgroundAsync(token => store.ReadBetsAfterAsync(round.Id, _lastBetId, token), stop);
-                var totals = await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+                var players = await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+                var virtualBets = shown.Take(round, clock.Now);
+                var totals = shown.Totals(players);
                 var seats = room.Seats();
-                var newBets = BaccaratNarration.NewBets(_betsPrimed ? fresh : [], [.. seats.Select(seat => seat.PlayerId)]);
+                var newBets = BaccaratNarration.NewBets(
+                    [.. _betsPrimed ? fresh : [], .. virtualBets.Guests], [.. seats.Select(seat => seat.PlayerId)], virtualBets.Crowd);
                 _betsPrimed = true;
                 if (fresh.Count > 0)
                 {
@@ -184,10 +208,23 @@ internal sealed partial class BaccaratNarrator(
                     view = view with { GateTotals = totals };
                     Broadcast(Cc30Wire.TableBetting, BaccaratFrames.TableBetting(BaccaratRoom.TableId, ++_tableBettingVersion, round.Gn, totals, newBets, seats));
                 }
+
+                chatter.Betting(round.Id, newBets);
+            }
+
+            if (round.Status is BaccaratRoundStatus.Voiding or BaccaratRoundStatus.Voided)
+            {
+                // Refunded while it is held locked (BaccaratNarration.Shown): the guests get their stakes back too.
+                shown.Refunded(round.Id);
             }
 
             Volatile.Write(ref _view, view);
             TellSeats();
+            if (playing)
+            {
+                chatter.Tick(round.Id);
+            }
+
             MaybeClose(round, phase);
             return playing;
         }
@@ -197,20 +234,26 @@ internal sealed partial class BaccaratNarrator(
         {
             // A round opened: the game is open again (the switch gates the round-opening statement).
             Volatile.Write(ref _closed, 0);
-            room.Seat();
+            await SeatAsync(round, stop);
             // Bets made before this host first saw the round (it started in the middle of one) are not told as new.
             _lastBetId = 0;
             _betsPrimed = phase == BaccaratPhase.Start;
         }
 
+        if (phase >= BaccaratPhase.EndBetting)
+        {
+            shown.Close(round.Id);
+        }
+
         var gateTotals = phase == BaccaratPhase.Start
             ? (IReadOnlyDictionary<int, long>)new Dictionary<int, long>()
-            : await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+            : shown.Totals(await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop));
         BaccaratRoundWins? wins = null;
         if (phase == BaccaratPhase.Finish && round.Status == BaccaratRoundStatus.Settled)
         {
+            // The players' wins as settled, and the virtual table's on the same coup.
             var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
-            wins = BaccaratNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)]);
+            wins = BaccaratNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)], shown.Bets(round.Id));
         }
 
         var next = new BaccaratView(round, phase, starts, end, gateTotals, _facts!, wins);
@@ -239,12 +282,23 @@ internal sealed partial class BaccaratNarrator(
                 session.SendVersioned(Cc30Wire.Finish, version => Finish(next, version, session.PlayerId));
             }
 
-            // After the frames: the view already holds this phase, so no later step tells it again.
+            // Before the read below, which may fail: the view already holds this phase, so no later step tells it again.
+            chatter.Finished(round.Id, wins);
+            shown.Paid(round);
             await RereadBalancesAsync(stop);
+        }
+        else if (round.Status is BaccaratRoundStatus.Voiding or BaccaratRoundStatus.Voided)
+        {
+            shown.Refunded(round.Id);
         }
 
         _seatsText = SeatsText(state.Seats, state.PlayerCount);
         _lastSeatsAt = time.GetTimestamp();
+        if (playing)
+        {
+            chatter.Tick(round.Id);
+        }
+
         MaybeClose(round, phase);
         return playing;
     }
@@ -283,7 +337,7 @@ internal sealed partial class BaccaratNarrator(
             BaccaratRoom.TableId,
             version,
             view.Round.Gn,
-            room.PlayerCount,
+            PlayerCount(),
             room.Seats(),
             (int)view.Phase,
             view.StartsMilliseconds,
@@ -344,13 +398,35 @@ internal sealed partial class BaccaratNarrator(
 
         _lastSeatsAt = time.GetTimestamp();
         var seats = room.Seats();
-        var count = room.PlayerCount;
+        var count = PlayerCount();
         var text = SeatsText(seats, count);
         if (text != _seatsText)
         {
             _seatsText = text;
             Broadcast(Cc30Wire.PlayerList, BaccaratFrames.PlayerList(clock.NextVersion(), seats, count));
         }
+    }
+
+    /// <summary>
+    /// <c>cp</c>: the players with a socket here, the virtual table's guests and the audience (<see cref="BaccaratCrowd"/>) — as
+    /// Sicbo's, whose live table counted ~1,100 at its peak.
+    /// </summary>
+    private int PlayerCount() => room.PlayerCount + room.GuestCount + crowd.Audience(time.GetUtcNow());
+
+    /// <summary>
+    /// A new round's seats (<see cref="BaccaratRoom.Seat"/>): the players at the table, then the virtual table's guests for the
+    /// round (<see cref="BaccaratVirtualTable.Begin"/>) — the crowd's names read again every <see cref="BaccaratCrowd.RosterEvery"/>.
+    /// No guest while the virtual table is off. No balance is read: a guest's money is the virtual table's.
+    /// </summary>
+    private async Task SeatAsync(BaccaratRoundRecord round, CancellationToken stop)
+    {
+        if (crowd.Enabled && (_rosterReadAt is not { } readAt || time.GetElapsedTime(readAt) >= BaccaratCrowd.RosterEvery))
+        {
+            crowd.Know(await database.BackgroundAsync(history.ReadCrowdNamesAsync, stop));
+            _rosterReadAt = time.GetTimestamp();
+        }
+
+        shown.Begin(round, clock.Now);
     }
 
     /// <summary>After a settlement every balance at the table moved or may have: read again, newer ones told (as the bus would).</summary>
@@ -395,5 +471,8 @@ internal sealed partial class BaccaratNarrator(
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "Baccarat's narrator could not read the table; it tries again at the next tick ({HeldBack} more failures since the last line)")]
         public static partial void StepFailed(ILogger logger, Exception exception, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Baccarat's virtual table is on and the crowd gives game {GameId} no name (Crowd:Uses:{GameId} is not set): the table shows nobody")]
+        public static partial void VirtualTableNameless(ILogger logger, short gameId);
     }
 }

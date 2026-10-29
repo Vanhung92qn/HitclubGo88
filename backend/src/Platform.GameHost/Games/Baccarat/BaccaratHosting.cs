@@ -2,6 +2,7 @@ using Games.Baccarat;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -12,9 +13,11 @@ namespace Platform.GameHost.Games.Baccarat;
 
 /// <summary>
 /// Baccarat Kim Tài in the game host (docs/THIET-KE-BACCARAT.md §3): its store, the round driver (a drain participant), the
-/// bet writer, the table and its narrator, and the game on the host's cc30 socket (<see cref="BaccaratGame"/>; the socket
-/// itself is <see cref="Cc30Hosting"/>'s, added after every cc30 game). Requires the realtime services and Sicbo's shared
-/// pieces it registers when it is not there (the switches, the random source, the cc30 clock).
+/// bet writer, the table and its narrator, the virtual table and its guests' chat (§4.12, <see cref="BaccaratBotOptions"/>,
+/// read NOW: a host with an invalid Baccarat:Bots setting dies at startup), and the game on the host's cc30 socket
+/// (<see cref="BaccaratGame"/>; the socket itself is <see cref="Cc30Hosting"/>'s, added after every cc30 game). Requires the
+/// realtime services and Sicbo's shared pieces it registers when it is not there (the switches, the random source, the cc30
+/// clock, the crowd names' split — <see cref="CrowdUses"/>, read from the same configuration whoever registers it first).
 /// </summary>
 internal static class BaccaratHosting
 {
@@ -22,8 +25,12 @@ internal static class BaccaratHosting
     {
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
+        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.TryAddSingleton(provider => new BaccaratHistoryStore(
+            provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<BaccaratOptions>().GameId));
         return services
             .AddSingleton(BaccaratOptions.KimTai)
+            .AddSingleton(BaccaratBotOptions.FromConfiguration(configuration))
             .AddSingleton<BaccaratMetrics>()
             .AddSingleton<IBaccaratRoundStore>(provider => new BaccaratRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
@@ -33,6 +40,9 @@ internal static class BaccaratHosting
                 configuration))
             .AddCc30Clock()
             .AddSingleton<BaccaratRoom>()
+            .AddSingleton<BaccaratCrowd>()
+            .AddSingleton<BaccaratVirtualTable>()
+            .AddSingleton<BaccaratBotChatter>()
             .AddSingleton<BaccaratDriver>()
             .AddHostedService(provider => provider.GetRequiredService<BaccaratDriver>())
             // Before the cc30 sockets' (AddCc30): the round is handed over first, then the sockets are told to go.

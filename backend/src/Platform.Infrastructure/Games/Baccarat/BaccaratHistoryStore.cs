@@ -27,6 +27,9 @@ public sealed record BaccaratPlayerHistoryPage(int Total, IReadOnlyList<Baccarat
 /// <summary>A player of the day's top winners: its net winnings over the window, always above 0.</summary>
 public sealed record BaccaratDayWinner(long PlayerId, string DisplayName, long Net);
 
+/// <summary>A name of the crowd (kind 3) — no wallet, no login —, with when it was made: what the virtual table shows.</summary>
+public sealed record BaccaratCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
+
 /// <summary>
 /// The reads behind a Baccarat version's popups (docs/THIET-KE-BACCARAT.md §4.7): the results the statistics and the road are
 /// drawn from, a player's settled rounds and the day's top winners. Read-only, as the runtime role, each one statement
@@ -213,6 +216,32 @@ public sealed class BaccaratHistoryStore(NpgsqlDataSource dataSource, short game
         }
 
         return winners;
+    }
+
+    /// <summary>
+    /// The crowd's names (kind 3) the virtual table and its top may show, by id: no test account, no game's crowd pool — as
+    /// Sicbo's and Rồng Hổ's read them. Names only, with when each was made (what CrowdNames splits them by).
+    /// </summary>
+    public async Task<IReadOnlyList<BaccaratCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.display_name, p.created_at
+              FROM identity.player AS p
+             WHERE p.kind = 3
+               AND NOT p.is_test_account
+               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+             ORDER BY p.id
+            """,
+            ReadStatement);
+        var names = new List<BaccaratCrowdName>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            names.Add(new BaccaratCrowdName(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
+        }
+
+        return names;
     }
 
     /// <summary>Closed (its result phase may have started) or settled: a round played to its result.</summary>
