@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Sicbo;
@@ -534,7 +535,7 @@ public sealed class SicboVirtualTableTests
                 .Build();
             Crowd = new SicboCrowd(SicboBotOptions.FromConfiguration(configuration), Calendar, CrowdUses.None);
             Crowd.Know([.. Enumerable.Range(1, bots).Select(id => new SicboBot(500 + id, $"bot{id}"))]);
-            Room = new SicboRoom(new SicboClock(TimeProvider.System));
+            Room = new SicboRoom(new Cc30Clock(TimeProvider.System));
             Shown = new SicboVirtualTable(Crowd, Room);
         }
 
@@ -546,7 +547,7 @@ public sealed class SicboVirtualTableTests
                 .Build();
             Crowd = new SicboCrowd(SicboBotOptions.FromConfiguration(configuration), Calendar, uses);
             Crowd.KnowNames(names);
-            Room = new SicboRoom(new SicboClock(TimeProvider.System));
+            Room = new SicboRoom(new Cc30Clock(TimeProvider.System));
             Shown = new SicboVirtualTable(Crowd, Room);
         }
 

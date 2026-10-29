@@ -75,6 +75,29 @@ public sealed class BootRouteContractTests
     }
 
     /// <summary>
+    /// BEConfigLoaderView.ts:406-410 (docs/HOP-DONG-LO-DE.md §1.2): the 302 client appends "user" and "live-schedule" to its
+    /// base with no "/" (lode CallApi.ts:28, 229), so its base ends with one; the 303 client starts every path with "/"
+    /// (LDSTCallApi.ts:26-193), so its base has none; the live socket is wss. All on our origin.
+    /// </summary>
+    [Fact]
+    public async Task The_lo_de_bases_end_as_each_client_joins_its_paths()
+    {
+        using var config = await GetBidConfigAsync();
+        var lode = config.RootElement.GetProperty("lodeConfigs");
+
+        Assert.Equal(["lodeEndpoint", "lodesieutocEndpoint", "lodeWsEndpoint"], lode.EnumerateObject().Select(p => p.Name));
+        var classic = lode.GetProperty("lodeEndpoint").GetString()!;
+        var quick = lode.GetProperty("lodesieutocEndpoint").GetString()!;
+        Assert.StartsWith(ApiHost.Origin + "/", classic, StringComparison.Ordinal);
+        Assert.EndsWith("/", classic, StringComparison.Ordinal);
+        Assert.StartsWith(ApiHost.Origin + "/", quick, StringComparison.Ordinal);
+        Assert.False(quick.EndsWith('/'), $"lodesieutocEndpoint = '{quick}' ends with '/': every path the client appends starts with one");
+        Assert.True(Uri.TryCreate(lode.GetProperty("lodeWsEndpoint").GetString(), UriKind.Absolute, out var live));
+        Assert.Equal("wss", live.Scheme);
+        Assert.Equal("lab.example", live.Authority);
+    }
+
+    /// <summary>
     /// BEConfigLoaderView.ts:376-377 turns an ABSENT isShowEventPopup into true; :372-375 the two livestream popups.
     /// </summary>
     [Fact]

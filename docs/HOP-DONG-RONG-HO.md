@@ -138,7 +138,15 @@ Không có lệnh lên nào cho 1106 (popup người online tự phân trang 12/
 {cmd:202, gS, rmT, sid, ps:[{uid,dn,m,a}], ruc, gr:[…], coins:[11 số], dice:{d1,d2,d3,d4,d5}, dra, tig}
 ```
 - `gS` ∈ {4,5,6} **và** `rmT > 0` ⇒ đang cược: `continue(rmT/1000)` (gS 4: sau 1,5 s); khác ⇒ `wait()` + vẽ kết quả ván vừa rồi.
-- `rmT` = **mili giây** còn lại của giờ cược (`o /= 1e3`, VC:548).
+  🔴 **Server gửi 5, không bao giờ 4** (sửa 2026-10-29 sau khi thấy trên prod): với 4, client vẽ người trong `ps` TRƯỚC, rồi 1,5 s sau
+  `continue()` gọi `resetAllPlayerViewAction()` xoá sạch `_playerInfo` (VC:1196-1225). Danh sách rỗng ⇒ ghế bot rơi, số online về 0,
+  và mỗi khung 200 làm client gửi lại 1950 (VC:615). Các 202 trả về khởi động đồng hồ thứ hai, chồng lên đồng hồ 17 s của 904, nên
+  hai bộ đếm cùng trừ `current_count_down` ⇒ số giây tụt 2/s, xuống âm. Với 5, `continue()` chạy TRƯỚC rồi mới thêm người (VC:548, 584).
+- `rmT` = **mili giây** còn lại tới lúc **đồng hồ của client hết** (`RoundTimes.CountdownEnds` = mở cược + 17 s, không quá giờ khoá),
+  không phải tới giờ khoá: client vào giữa ván hiện cùng số giây với client đếm từ 904 (`o /= 1e3`, VC:548). Hết đồng hồ client mà
+  chưa khoá (0,5 s dư) ⇒ 202 nhánh chờ.
+- **207 (số hũ) gửi TRƯỚC 202**: client chỉ cập nhật nhãn hũ ngay khi `firstTimeInGame` còn bật; cờ tắt ở cuối 202 đầu tiên
+  (VC:603), sau đó mọi số hũ chờ 5 s (VC:886-891).
 - `sid` = mã ván (so với `cacheID` để bật nút "Đặt lại"; VC:548, 606-607).
 - 🔴 Nhánh không cược đọc **bắt buộc** `dice.d1..d5`, `dra`, `tig` (không kiểm null — thiếu là vỡ, VC:556-582) và `gr[gr.length−1]`.
 - `ps` (chỉ xử lý khi KHÔNG cược hoặc lần đầu vào game, VC:584): `dn == "BC_Banker"` bị bỏ; `a` PHẢI là chuỗi ảnh đại diện (client lấy
@@ -247,6 +255,15 @@ thắng hiện ~3,7 s sau 907; lá biến mất 7 s sau đó (AN:354-376). 908 �
   luật trong SCN: **"5 màu giống nhau và trùng với cửa thắng sẽ nổ hũ"** [AGENT] — cách ghép màu ↔ cửa client không nói ⇒ chốt ở
   THIET-KE §8 (giai đoạn 2).
 - Chưa có hũ (giai đoạn 1): KHÔNG gửi 206/207; 1963 trả `{items:[],count:0}`; `dice` = 5 viên ngẫu nhiên **không** cùng màu.
+- **Có hũ (giai đoạn 2b, chủ dự án chốt Q5 2026-10-29; chỉ khi `Jackpot:Games:507:Enabled` bật VÀ đăng ký đóng):**
+  - Ghép màu ↔ cửa: **4 vàng ↔ 1 Rồng, 3 tím ↔ 2 Hổ, 5 xanh ↔ 3 Hòa**. Đen / đỏ không bao giờ nổ.
+  - `207 {ba}` đi kèm ảnh chụp bàn (sau 202, và sau 901 khi đang cược) và kèm mỗi START_GAME (904).
+  - Ván nổ: `907` mang cặp lá bên thắng và `dice` 5 viên cùng màu cửa nổ. `206 {ba, wns:[{uid, mX}]}` đi ngay sau `PAY_MONEY`;
+    `ba` là hũ sau lần nổ (về mầm).
+  - 1963 trả trang thật: `items[]` = `{timestamp, jackpotAmount, results:[màu ×5], blacks: cửa nổ 1..3, winners}`. Tối đa 10 lần nổ
+    một trang (client hỏi 4).
+  - Không gửi 10000 (§9).
+  - Kiểm: `SocketGatewayTests.RongHoJackpot.cs` (JSON + MessagePack), `RongHoFramesTests`.
 
 ## 9. Không gửi
 `USER_INFO` 100 (L7 cổng Dual), 303 (§4), 205, 10000 (`JACKPOT_IN_GAME_DUAL` — chỉ có nghĩa với `DualSocket`), 900-series nhà cái bán cửa

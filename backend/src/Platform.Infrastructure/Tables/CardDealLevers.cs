@@ -4,8 +4,27 @@ using NpgsqlTypes;
 
 namespace Platform.Infrastructure.Tables;
 
-/// <summary>A card game's standing bias (<c>game.card_deal_bias</c>, V093): the share of its deals steered by the seats' labels.</summary>
-public sealed record CardDealBiasRow(short GameId, short Percent);
+/// <summary>
+/// A card game's standing bias (<c>game.card_deal_bias</c>, V093): the share of its deals steered by the seats' labels, and
+/// the rank it gives each label (V097).
+/// </summary>
+public sealed record CardDealBiasRow(short GameId, short Percent, CardLabelRanks Ranks);
+
+/// <summary>
+/// The rank a card game's bias gives each effective label (V097, docs/THIET-KE-BOT-GAME-BAI.md §7.2): 0 to 4, the higher
+/// steered the better; <see cref="Other"/> for every label but TEST, BOT and VIP — a user, the admin, no label.
+/// </summary>
+public readonly record struct CardLabelRanks(short Test, short Bot, short Vip, short Other)
+{
+    /// <summary>The highest rank a label may have (<c>ck_card_deal_bias_ranks</c>).</summary>
+    public const short Highest = 4;
+
+    /// <summary>"TEST trước": TEST 3 > BOT 2 > a VIP and everybody else 0 — the columns' defaults, the order until V097, and a game's without a row.</summary>
+    public static CardLabelRanks TestFirst { get; } = new(3, 2, 0, 0);
+
+    /// <summary>"BOT trước": BOT 3 > TEST 2 > a VIP and everybody else 0.</summary>
+    public static CardLabelRanks BotFirst { get; } = new(2, 3, 0, 0);
+}
 
 /// <summary>A one-round set hand waiting for its player's next deal at its game (<c>game.card_deal_override</c>, status 1).</summary>
 /// <param name="Kind"><c>strongest</c>, <c>weakest</c> or <c>named:&lt;hand&gt;</c>.</param>
@@ -51,12 +70,14 @@ public sealed class CardDealLeverStore(NpgsqlDataSource dataSource) : ICardDealL
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         var bias = new List<CardDealBiasRow>();
-        await using (var command = new NpgsqlCommand("SELECT game_id, percent FROM game.card_deal_bias WHERE percent > 0", connection))
+        await using (var command = new NpgsqlCommand(
+            "SELECT game_id, percent, rank_test, rank_bot, rank_vip, rank_other FROM game.card_deal_bias WHERE percent > 0", connection))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                bias.Add(new CardDealBiasRow(reader.GetInt16(0), reader.GetInt16(1)));
+                bias.Add(new CardDealBiasRow(
+                    reader.GetInt16(0), reader.GetInt16(1), new CardLabelRanks(reader.GetInt16(2), reader.GetInt16(3), reader.GetInt16(4), reader.GetInt16(5))));
             }
         }
 

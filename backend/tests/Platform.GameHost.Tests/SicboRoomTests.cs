@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Sicbo;
@@ -24,7 +25,7 @@ public sealed class SicboRoomTests
     [Fact]
     public void A_round_seats_the_seven_richest_guests_the_richest_first()
     {
-        var room = new SicboRoom(new SicboClock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
 
         room.Seat([Guest(1, 50), Guest(2, 900), Guest(3, 10), Guest(5, 300), Guest(4, 300), Guest(6, 700), Guest(7, 20), Guest(8, 600), Guest(9, 5)]);
 
@@ -38,7 +39,7 @@ public sealed class SicboRoomTests
     [Fact]
     public void A_guests_money_is_the_virtual_tables_and_no_balance_of_the_bus_touches_it()
     {
-        var room = new SicboRoom(new SicboClock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
         room.Join(100, "player100", Money(100, 50));
         room.Seat([Guest(1, 70_000_000), Guest(2, 30_000_000)]);
 
@@ -84,7 +85,7 @@ public sealed class SicboRoomTests
     [Fact]
     public void The_seven_richest_sit_a_player_or_a_guest_alike()
     {
-        var room = new SicboRoom(new SicboClock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
         room.Join(100, "player100", Money(100, 50));
         room.Join(101, "player101", Money(101, 900));
         room.Join(102, "player102", Money(102, 100_000_005));
@@ -100,7 +101,7 @@ public sealed class SicboRoomTests
     [Fact]
     public void The_virtual_table_learns_how_many_guests_sit_and_the_most_a_standing_player_holds()
     {
-        var room = new SicboRoom(new SicboClock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
         room.Join(100, "player100", Money(100, 50_000_000));
         room.Join(101, "player101", Money(101, 1_000));
         SicboGuest[] guests =
@@ -119,7 +120,7 @@ public sealed class SicboRoomTests
     [Fact]
     public void A_player_who_joins_among_the_seven_richest_sits_at_once_in_an_empty_seat_or_a_poorer_guests()
     {
-        var room = new SicboRoom(new SicboClock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
         room.Seat([.. Enumerable.Range(1, 7).Select(id => Guest(id, id * 1_000))]);
         Assert.Equal([7L, 6, 5, 4, 3, 2, 1], room.Seats().Select(seat => seat.PlayerId));
 
@@ -147,7 +148,7 @@ public sealed class SicboRoomTests
     [Fact]
     public void A_seated_player_keeps_its_seat_through_the_round_and_a_richer_one_sits_from_the_next()
     {
-        var room = new SicboRoom(new SicboClock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
         foreach (var id in Enumerable.Range(101, 7))
         {
             room.Join(id, $"player{id}", Money(id, id * 10));
@@ -166,7 +167,7 @@ public sealed class SicboRoomTests
     [Fact]
     public void Everybody_at_the_table_is_listed_the_richest_first_players_and_guests()
     {
-        var room = new SicboRoom(new SicboClock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
         room.Join(100, "player100", Money(100, 700));
         room.Seat([Guest(1, 50), Guest(2, 900), Guest(3, 700)]);
 

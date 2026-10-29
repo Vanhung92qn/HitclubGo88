@@ -243,6 +243,24 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     /// an earlier round's close left undecided is cancelled. No ledger, no wallet, no bet. The decided ask, or null when the
     /// round had none (or the game has no jackpot, or the round is in already); the caller lays the result and commits.
     /// </summary>
+    public static Task<JackpotPop?> CloseRoundWithinAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        long walletStake,
+        bool anyWallet,
+        JackpotClose jackpot,
+        Func<int, IReadOnlyList<int>> resultsOf,
+        CancellationToken cancellationToken) =>
+        CloseRoundWithinAsync(connection, transaction, gameId, roundId, gn, walletStake, anyWallet, forced: false, jackpot, resultsOf, cancellationToken);
+
+    /// <summary>
+    /// <see cref="CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>
+    /// for a game whose levers may force a round's result with nobody betting (Rồng Hổ's set result): a <paramref name="forced"/>
+    /// round cancels its ask as a wallet bet does, with its own reason (<see cref="Reasons.ForcedAtClose"/>).
+    /// </summary>
     public static async Task<JackpotPop?> CloseRoundWithinAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -251,6 +269,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         long gn,
         long walletStake,
         bool anyWallet,
+        bool forced,
         JackpotClose jackpot,
         Func<int, IReadOnlyList<int>> resultsOf,
         CancellationToken cancellationToken)
@@ -301,10 +320,11 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         if (await ReadAskedAsync(connection, transaction, gameId, roundId, cancellationToken).ConfigureAwait(false) is { } ask)
         {
             var names = jackpot.NamesByGate.GetValueOrDefault(ask.Gate) ?? [];
-            var shares = anyWallet ? [] : JackpotShares.Split(amount, names);
+            var shares = anyWallet || forced ? [] : JackpotShares.Split(amount, names);
             if (shares.Count == 0)
             {
-                decided = await CancelAsync(connection, transaction, ask.Id, anyWallet ? Reasons.WalletsAtClose(gn) : Reasons.NobodyOnTheGate(gn), cancellationToken).ConfigureAwait(false);
+                var reason = anyWallet ? Reasons.WalletsAtClose(gn) : forced ? Reasons.ForcedAtClose(gn) : Reasons.NobodyOnTheGate(gn);
+                decided = await CancelAsync(connection, transaction, ask.Id, reason, cancellationToken).ConfigureAwait(false);
             }
             else
             {
@@ -514,6 +534,8 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         public static string WalletsAtAsk(long gn) => $"Ván #{Number(gn)} đang có người thật cược — lệnh nổ bị huỷ, không tác dụng.";
 
         public static string WalletsAtClose(long gn) => $"Ván #{Number(gn)} có người thật vào cược sau lệnh nổ — lệnh nổ bị huỷ, không tác dụng.";
+
+        public static string ForcedAtClose(long gn) => $"Ván #{Number(gn)} đã được đặt kết quả (chỉnh cầu) — lệnh nổ bị huỷ, không tác dụng.";
 
         public static string NobodyOnTheGate(long gn) => $"Ván #{Number(gn)} không có ai cược cửa nổ — lệnh nổ bị huỷ.";
     }

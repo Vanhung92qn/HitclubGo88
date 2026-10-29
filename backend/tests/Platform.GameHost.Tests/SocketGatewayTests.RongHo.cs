@@ -90,6 +90,12 @@ public sealed partial class SocketGatewayTests
             Assert.Equal(dealt.Coup.ResultCode, table["gr"]!.AsArray()[^1]!.GetValue<long>());
             Assert.Equal(5, table["dice"]!.AsObject().Count);
         }
+        else
+        {
+            // The next round taking bets already: 5, counted at once — on a 4 the client empties its list of players.
+            Assert.Equal(5, table["gS"]!.GetValue<long>());
+            Assert.True(table["rmT"]!.GetValue<long>() > 0);
+        }
 
         Assert.All(table["gr"]!.AsArray(), code => Assert.InRange(code!.GetValue<long>(), 1, 3));
         Assert.Equal(11, table["coins"]!.AsArray().Count);

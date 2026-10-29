@@ -49,6 +49,9 @@ public sealed record RoundSchedule
         reveal: TimeSpan.FromSeconds(4),
         finish: TimeSpan.FromMilliseconds(7_500));
 
+    /// <summary>The client's own count of the bets, from 2.5 s after START_GAME (RHViewController.ts:1183).</summary>
+    public static readonly TimeSpan ClientCountdown = TimeSpan.FromSeconds(17);
+
     public TimeSpan Start { get; }
 
     public TimeSpan Betting { get; }
@@ -94,6 +97,12 @@ public readonly record struct RoundTimes(
     DateTimeOffset Settles,
     DateTimeOffset Ends)
 {
+    /// <summary>
+    /// When a client counting from START_GAME stops — <see cref="RoundSchedule.ClientCountdown"/> into the betting, never past
+    /// the close: a table counts down to it, so that every client shows the same seconds.
+    /// </summary>
+    public DateTimeOffset CountdownEnds => Betting + RoundSchedule.ClientCountdown < Closes ? Betting + RoundSchedule.ClientCountdown : Closes;
+
     /// <summary>The phase at <paramref name="now"/>; Finish lasts until the next round opens.</summary>
     public PhaseWindow PhaseAt(DateTimeOffset now)
     {

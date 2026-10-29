@@ -41,6 +41,7 @@
     <Compile Include="..\Platform.Ledger.Tests\Sicbo\SicboWorld.cs" Link="Infrastructure\SicboWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\BauCua\BauCuaWorld.cs" Link="Infrastructure\BauCuaWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\XocDia\XocDiaWorld.cs" Link="Infrastructure\XocDiaWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\LoDe\LoDeWorld.cs" Link="Infrastructure\LoDeWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\LedgerProbe.cs" Link="Infrastructure\LedgerProbe.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />

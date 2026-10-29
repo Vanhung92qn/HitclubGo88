@@ -43,10 +43,11 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
     private bool _buyInAwaited;
     private int _refusedBuyIns;
 
-    // The round, when the seat was dealt into it: each seat's chips at the deal, bet, fold and shown cards.
+    // The round, when the seat was dealt into it: each seat's chips at the deal, bet, fold and shown cards, and the moves of
+    // it that put the table's bet up (a 701 whose cb is above the bet before it) — what the expert reads the table by.
     private bool _dealt;
     private Hand? _hand;
-    private readonly Dictionary<string, (long Chips, long Bet, bool Folded, ImmutableArray<Card> Shown)> _seats = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (long Chips, long Bet, bool Folded, ImmutableArray<Card> Shown, int Raises)> _seats = new(StringComparer.Ordinal);
     private long _maxBet;
     private string? _turn;
     private int _raises;
@@ -216,7 +217,8 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
             {
                 var uid = Text(row["uid"])!;
                 var bet = TryInteger(row["cb"], out var cb) ? cb : 0;
-                _seats[uid] = (_chips[uid], bet, TryInteger(row["pS"], out var status) && status == Folded, [.. Cards(row["fc"] as JsonArray)]);
+                // Who raised before the resume is not told: a resumed seat reads nobody's raises — it knows less, never more.
+                _seats[uid] = (_chips[uid], bet, TryInteger(row["pS"], out var status) && status == Folded, [.. Cards(row["fc"] as JsonArray)], 0);
                 if (TryInteger(row["pS"], out var acting) && acting == (long)LiengSeatStatus.ToAct)
                 {
                     _turn = uid;
@@ -253,7 +255,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         foreach (var uid in (payload["lpi"] as JsonArray ?? []).Select(Text).OfType<string>())
         {
             // Every seat dealt in has put the ante in.
-            _seats[uid] = (_chips.GetValueOrDefault(uid), _stake, false, []);
+            _seats[uid] = (_chips.GetValueOrDefault(uid), _stake, false, [], 0);
         }
 
         _maxBet = _stake;
@@ -269,7 +271,13 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         {
             var bet = TryInteger(moved["cb"], out var cb) ? cb : seat.Bet;
             var left = TryInteger(moved["m"], out var m) ? m : seat.Chips - bet;
-            _seats[uid] = seat with { Chips = bet + left, Bet = bet, Folded = TryInteger(moved["pS"], out var status) && status == Folded };
+            _seats[uid] = seat with
+            {
+                Chips = bet + left,
+                Bet = bet,
+                Folded = TryInteger(moved["pS"], out var status) && status == Folded,
+                Raises = seat.Raises + (bet > _maxBet ? 1 : 0),
+            };
         }
 
         if (TryInteger(payload["mb"], out var maxBet))
@@ -323,7 +331,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
     {
         var mine = _seats.GetValueOrDefault(_me);
         var opponents = _seats.Where(seat => seat.Key != _me)
-            .Select(seat => new Opponent(PlayerOf(seat.Key), seat.Value.Chips, seat.Value.Bet, seat.Value.Folded, seat.Value.Shown))
+            .Select(seat => new Opponent(PlayerOf(seat.Key), seat.Value.Chips, seat.Value.Bet, seat.Value.Folded, seat.Value.Shown, seat.Value.Raises))
             .ToImmutableArray();
         var move = brain.Decide(new SeatMemory(_hand!, mine.Chips, mine.Bet, _stake, _maxBet, opponents, _raises), random);
         return move.Kind switch

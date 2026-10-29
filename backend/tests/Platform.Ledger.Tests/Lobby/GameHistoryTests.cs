@@ -6,6 +6,7 @@ using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Tables;
+using Platform.Ledger.Tests.Baccarat;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.RongHo;
@@ -175,6 +176,29 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
         Assert.Equal(111_000, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(
             [("Rồng Hổ", $"#RH{round.Gn} - Đặt Rồng(10,000), Hổ(5,000), Rồng Đen(2,000), Kết quả : Rồng, Rồng Đen, Thắng 11,000", 11_000L, 111_000L)],
+            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
+    }
+
+    /// <summary>The Banker's natural 8 on two fours: Cái and Cái Đôi win, Con is lost — 43,500 back on 17,000.</summary>
+    [Fact]
+    public async Task A_baccarat_round_is_one_line_with_its_gates_and_the_gates_it_won()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BaccaratWorld.CreateAsync(db, Ct);
+        var history = new GameHistory(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, BaccaratWorld.Deal("2c 3d", "4h 4s"), Ct);
+        await world.BetAsync(
+            round.Id,
+            Ct,
+            BaccaratWorld.Request(player, 1, (Games.Baccarat.Gate.Banker, 10_000), (Games.Baccarat.Gate.Player, 5_000), (Games.Baccarat.Gate.BankerPair, 2_000)));
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        // 10,000 x 1.95 + 2,000 x 12 = 43,500 back on 17,000.
+        Assert.Equal(126_500, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(
+            [("Baccarat", $"#BA{round.Gn} - Đặt Con(5,000), Cái(10,000), Cái Đôi(2,000), Kết quả : Cái, Cái Đôi, Thắng 26,500", 26_500L, 126_500L)],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 

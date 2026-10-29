@@ -43,15 +43,17 @@ public static class RongHoWire
 
 /// <summary>
 /// <c>gS</c> of a table's state (VC:548): 4, 5 or 6 with time left, the client counts the bets down from <c>rmT</c>; anything
-/// else, it waits for START_GAME and lays the last round's cards and gems out. The server sends 4 or 1.
+/// else, it waits for START_GAME and lays the last round's cards and gems out. The server sends 5 or 1 — never 4: on a 4 the
+/// client lists the players first and starts counting 1.5 s later, and that start (<c>continue</c>, VC:1196-1206) empties its
+/// list of players (VC:1219); left empty, it drops the seats and asks the table again at every arrival or leave (VC:615).
 /// </summary>
 public enum RongHoTablePhase
 {
     /// <summary>No bets now: the client waits, the last round's cards on the table.</summary>
     Waiting = 1,
 
-    /// <summary>Taking bets: the client counts <c>rmT</c> down to the close.</summary>
-    Betting = 4,
+    /// <summary>Taking bets: the client counts <c>rmT</c> down at once, then lists the players.</summary>
+    Betting = 5,
 }
 
 /// <summary>One gate (eid 1..7: Rồng, Hổ, Hòa, Rồng Đen, Hổ Đen, Rồng Đỏ, Hổ Đỏ) and an amount on it.</summary>
@@ -115,6 +117,16 @@ public sealed record RongHoPaidGate(int Gate, IReadOnlyList<long> PlayerIds);
 /// <param name="Net">What the round gave back less what the player staked: negative for a loss.</param>
 /// <param name="WinningGates">The gates the round won, ascending (<c>rs</c> "1,4"; a tie "3").</param>
 public sealed record RongHoHistoryItem(long RoundNumber, long BetAtUnixMilliseconds, IReadOnlyList<RongHoStake> Stakes, long Net, IReadOnlyList<int> WinningGates);
+
+/// <summary>
+/// One pop of the jackpot as FETCH_JP_HISTORY shows it (RongHoJackpotHistoryView.ts:154-183): when, the pool that popped, the
+/// gate it popped on (<c>blacks</c>), the gems the round laid (<c>results</c>; the client paints all five with the first) and
+/// its largest shares.
+/// </summary>
+public sealed record RongHoJackpotPopShown(DateTimeOffset At, long Amount, int Gate, IReadOnlyList<int> Results, IReadOnlyList<RongHoJackpotWinnerShown> Winners);
+
+/// <summary>A name a pop was shared to, as the history shows it: its share and its stake on the popped gate.</summary>
+public readonly record struct RongHoJackpotWinnerShown(string DisplayName, long Won, long Stake);
 
 /// <summary>One line of the top winners (FETCH_TOP): rank from 1, display name, amount.</summary>
 public readonly record struct RongHoRank(int Rank, string DisplayName, long Amount);

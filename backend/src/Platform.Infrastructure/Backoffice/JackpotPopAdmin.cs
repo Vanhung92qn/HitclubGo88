@@ -34,6 +34,9 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// Bầu Cua's per-game ask. Both are narrow SECURITY DEFINER functions — this role reads no round and writes no
     /// jackpot_pop itself. Returns NotAsked when there is no open round or a pop was already asked/popped for it.
     /// </summary>
+    /// <summary>Rồng Hổ's gid: its pops go through its own ask function (V103), on gates 1 Rồng, 2 Hổ, 3 Hòa.</summary>
+    public const short RongHoGameId = 507;
+
     public async Task<JackpotPopAskResult> AskAsync(
         short gameId, int gate, int? room, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
     {
@@ -53,7 +56,9 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
         long? popId;
         await using (var ask = room is not null
             ? new NpgsqlCommand("SELECT game.admin_ask_xocdia_jackpot($1, $2, $3, $4, $5)", connection, transaction)
-            : new NpgsqlCommand("SELECT game.admin_ask_baucua_jackpot($1, $2, $3, $4)", connection, transaction))
+            : gameId == RongHoGameId
+                ? new NpgsqlCommand("SELECT game.admin_ask_rongho_jackpot($1, $2, $3, $4)", connection, transaction)
+                : new NpgsqlCommand("SELECT game.admin_ask_baucua_jackpot($1, $2, $3, $4)", connection, transaction))
         {
             ask.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
             if (room is { } theRoom)

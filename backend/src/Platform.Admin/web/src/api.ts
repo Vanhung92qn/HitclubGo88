@@ -289,6 +289,44 @@ export async function clearBauCuaResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Baccarat set-result (chỉnh cầu): a class of coup — winner 1 Con · 2 Cái · 3 Hoà, and whether each hand opens on a pair.
+export interface BaccaratResult {
+  winner: number
+  playerPair: boolean
+  bankerPair: boolean
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getBaccaratResult(id: number): Promise<Result<BaccaratResult | null>> {
+  const res = await fetch(`/api/admin/games/${id}/baccarat-result`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: BaccaratResult | null }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setBaccaratResult(id: number, winner: number, playerPair: boolean, bankerPair: boolean, note: string | null): Promise<Result<BaccaratResult>> {
+  const res = await fetch(`/api/admin/games/${id}/baccarat-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ winner, playerPair, bankerPair, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: BaccaratResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearBaccaratResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/baccarat-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // The live Bầu Cua table the redesigned board shows (round + countdown + per-gate stakes + history + pending + jackpot).
 // round.status: 1 open · 2 closed (result revealed) · 5 frozen. die1..3 are null until the round is closed.
 export interface BauCuaTable {
@@ -314,6 +352,69 @@ export interface BauCuaTable {
 export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
   const res = await fetch(`/api/admin/games/${id}/baucua-table`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as BauCuaTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Rồng Hổ set-result (chỉnh cầu, gid 507): EITHER a coup kind (0 Rồng thắng lá đen · 1 Rồng thắng lá đỏ · 2 Hổ thắng lá đen ·
+// 3 Hổ thắng lá đỏ · 4 Hòa — Games.RongHo.CoupKind; the close deals a pair of that kind) OR the two cards (card kind 0..51 =
+// 4 × (rank − 1) + suit; rank 1 = A … 13 = K; suit 0 bích · 1 tép · 2 rô · 3 cơ).
+export interface RongHoResult {
+  coupKind: number | null
+  dragonCard: number | null
+  tigerCard: number | null
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export type RongHoChoice = { coupKind: number } | { dragonCard: number; tigerCard: number }
+
+export async function setRongHoResult(id: number, choice: RongHoChoice, note: string | null): Promise<Result<RongHoResult>> {
+  const res = await fetch(`/api/admin/games/${id}/rongho-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ ...choice, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: RongHoResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearRongHoResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/rongho-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The live Rồng Hổ board (V102 game.rongho_admin_table). round.status: 1 open · 2 closed (cards shown) · 5 frozen;
+// dragonCard / tigerCard are null until the round is closed. Gates 1 Rồng · 2 Hổ · 3 Hòa · 4 Rồng Đen · 5 Hổ Đen ·
+// 6 Rồng Đỏ · 7 Hổ Đỏ.
+export interface RongHoTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    dragonCard: number | null
+    tigerCard: number | null
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number }>
+  history: Array<{ gn: number; dragonCard: number; tigerCard: number }>
+  pending: { coupKind: number | null; dragonCard: number | null; tigerCard: number | null; createdBy: string; createdAt: string; note: string | null } | null
+  jackpot: { pot: number; seed: number; cap: number | null } | null
+}
+
+export async function getRongHoTable(id: number): Promise<Result<RongHoTable>> {
+  const res = await fetch(`/api/admin/games/${id}/rongho-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as RongHoTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // Nổ hũ (jackpot pop, Model A LAB): ask a pop of the open round on a gate. room null → Bầu Cua (per game); a room number
@@ -394,14 +495,22 @@ export async function getXocDiaTable(id: number, room: number): Promise<Result<X
 }
 
 // Card-game intervention (P8 LAB, docs/THIET-KE-CAN-THIEP-GAME-BAI.md): a per-game bias dial — the % of deals steered by
-// the seats' labels, TEST > BOT > VIP > everybody else — and a one-round set hand for a player (kind 'strongest',
-// 'weakest' or 'named:<hand>'). The game host applies both only while sign-up is closed (labClosed).
+// the seats' labels — with the rank it gives each label (0–4, docs/THIET-KE-BOT-GAME-BAI.md §7.2: TEST 3 > BOT 2 > the
+// rest 0 by default), and a one-round set hand for a player (kind 'strongest', 'weakest' or 'named:<hand>'). The game host
+// applies both only while sign-up is closed (labClosed).
 // setHands[].status: 1 pending · 2 applied · 3 cancelled. steered[].lever: 1 bias · 2 set hand · 3 a bot's recovery
 // (goal recover:light / recover:strong). steered[].roundStatus: 1 playing · 2 settled · 3 voided · 4 quarantined.
-// seats[].rank: 3 TEST · 2 BOT · 0 others (1 VIP in rounds before 2026-10-29); net once settled.
+// seats[].rank: as the game's ranks gave it (1 VIP in rounds before 2026-10-29); net once settled.
+export interface CardRanks {
+  test: number
+  bot: number
+  vip: number
+  other: number
+}
+
 export interface CardDealPage {
   labClosed: boolean
-  bias: Array<{ gameId: number; percent: number; updatedBy: string | null; updatedAt: string | null }>
+  bias: Array<{ gameId: number; percent: number; updatedBy: string | null; updatedAt: string | null; ranks: CardRanks }>
   namedHands: Record<string, string[]>
   setHands: Array<{
     id: number
@@ -446,6 +555,15 @@ export async function setCardBias(gameId: number, percent: number): Promise<Resu
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+export async function setCardRanks(gameId: number, ranks: CardRanks): Promise<Result<CardRanks>> {
+  const res = await fetch(`/api/admin/card-deal/ranks/${gameId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(ranks),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as CardRanks } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 export async function setCardHand(gameId: number, username: string, kind: string, note: string | null): Promise<Result<null>> {
   const res = await fetch('/api/admin/card-deal/set-hand', {
     method: 'POST',
@@ -484,9 +602,37 @@ export interface CardBotSettings {
   listPeak: number
 }
 
+// The bots at work: who sits where now (rounds and net: the rounds settled at its table since it sat down), each game's
+// bots since 00:00 Vietnam time (today.since), and the reserve by main balance (most null: no top).
 export interface CardBotsPage {
   settings: CardBotSettings[]
   reserve: { bots: number; coins: number }
+  bands: Array<{ least: number; most: number | null; bots: number; coins: number }>
+  sittings: Array<{
+    gameId: number
+    tableId: number
+    stake: number
+    seats: number
+    seat: number
+    playerId: number
+    username: string
+    seatedAt: string
+    rounds: number
+    net: number
+    balance: number
+  }>
+  today: { since: string; games: Array<{ gameId: number; rounds: number; bots: number; net: number; rake: number }> }
+}
+
+// Every game's bots off at once: each leaves at the end of its round. The number of games that were on.
+export async function stopCardBots(): Promise<Result<number>> {
+  const res = await fetch('/api/admin/card-bots/stop', {
+    method: 'POST',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { stopped: number }).stopped }
+    : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getCardBots(): Promise<Result<CardBotsPage>> {

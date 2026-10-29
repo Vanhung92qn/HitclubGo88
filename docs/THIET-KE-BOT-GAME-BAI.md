@@ -104,12 +104,20 @@ CardBotSettings  (game.card_bot_settings) ← trang admin "Bot game bài"
    chờ đủ thời gian nghĩ → `Command`. Lệnh bị từ chối (cmd 1) là lỗi, ghi log Error; đồng hồ của bàn đánh hộ lượt đó.
 4. **Rời bàn.** Sau số ván ngẫu nhiên trong dải; hoặc tiền dưới mức; hoặc bàn hết người thật (trừ bàn mồi); hoặc admin tắt.
    `LeaveAsync`; bị từ chối giữa ván thì rời sau ván.
+   - **Bàn chỉ còn bot** (sửa 2026-10-29, sau ván #1540 trên prod: người rời giữa hai ván, một bot thành chủ bàn và bắt đầu 0,5 s
+     sau đó — trước lần nhìn kế tiếp của director, mỗi giây một lần): ghế bot tự đọc ai đang ngồi từ CHÍNH khung của nó (202 rồi
+     mỗi 200) và hỏi director ai là bot (`CardBotSeat.Alone`). Bàn chỉ còn bot ⇒ không nói lời nào (không "sẵn sàng", không bắt
+     đầu) và rời ngay khi không ở trong ván. Lần nhìn của director vẫn là lưới thứ hai. Chưa có ảnh chụp đầu tiên ⇒ coi là chưa
+     biết, không phải "chỉ còn bot".
 5. **Host dừng hoặc khởi động lại.** Bot là người chơi như mọi người: khung bàn đã lo ván và ghế; director mới bắt đầu sạch.
 
-### 4.3 Bàn toàn bot (mồi) — tuỳ chọn
+### 4.3 Bàn toàn bot (mồi) — ❌ BỎ (chủ dự án chốt 2026-10-29)
 
-Director cho một bot vào bể chưa có ai (khung mở bàn mới), rồi cho bot khác vào cùng bàn. Mặc định 0 bàn. Ván ở bàn mồi là ván thật
-trong sổ (bot đấu bot, phế về nhà), tốn ghi DB như ván thật.
+~~Director cho một bot vào bể chưa có ai (khung mở bàn mới), rồi cho bot khác vào cùng bàn. Mặc định 0 bàn. Ván ở bàn mồi là ván
+thật trong sổ (bot đấu bot, phế về nhà), tốn ghi DB như ván thật.~~
+
+Bỏ hẳn: trái luật "không có người thì bot không chơi" (§4.2). Danh sách bàn đã hiện người ảo (§4.6) thay cho việc này. Cột
+`decoy_tables` (V094) để nguyên ở 0; không mã nào đọc nó, trang admin không hiện ô này.
 
 ### 4.4 Tiền và kho bot
 
@@ -242,6 +250,19 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
   đều ăn.
 - **Cao thủ** (lấy mẫu thế giới + mô phỏng nước đi) còn lại; "Cao thủ" tạm đánh như Mốc.
 
+**Đã làm (2026-10-29) — Cao thủ Sâm** (`Games.SamLoc/ExpertBrain.cs`; bước 4 của §9): khuôn Cao thủ Tiến Lên (§5.1 "Đã làm")
+— nước của Mốc + bỏ lượt + các bộ ít lượt nhất (tối đa 6), mỗi nước trên 16 cách chia lá chưa thấy, dựng lại ván
+(`SamLocRoundState`, pha đánh, không ai báo, người giữ cửa chưa lỗi), cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả bằng
+CHÍNH `Settlement.Settle` (thối 2, về bằng 2, cóng, Báo 1, chặt 2). Chỉ lấy mẫu ở ván **không ai báo sâm**:
+- **Báo Sâm?** như Mốc (`SamOdds`, 300 lần chia).
+- **Mình báo** ⇒ kế hoạch của Mốc.
+- **Nhà khác báo** ⇒ mọi bộ trên bàn là của người báo, chặn được là ván hết và người báo đền ⇒ như Mốc: chặn ngay.
+- **Vào lại ván** không biết ai đánh bộ trên bàn ⇒ nước của Mốc.
+
+Sàn đấu (150 ván mỗi cỡ bàn, cùng bộ bài cho mọi vòng xoay ghế, cược 1.000): bàn 2 **+3.347 ± 850** xu/ván (thắng 81/150); bàn 5
+**+5.380 ± 1.847** (thắng 40/150, chia đều là 30). Release p99 28–29 ms một quyết định (tay 10 lá nhẹ hơn Tiến Lên). Đột biến "Cao
+thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
+
 ### 5.3 Mậu Binh (gid 4)
 
 - Duyệt mọi cách xếp hợp lệ (≤ 72.072) và lọc nhanh. Rồi chấm kỳ vọng tiền trước S tay đối thủ rút ngẫu nhiên (mỗi tay xếp bằng bộ
@@ -291,6 +312,22 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
   +1.597 xu/ván ở cược 1.000 (Mới tập −173 tới −720); bàn 2 +360 xu/ván.
 - **Cao thủ** (đọc đối thủ, tố lừa có tính toán) còn lại; "Cao thủ" tạm cược như Mốc.
 
+**Đã làm (2026-10-29) — Cao thủ Liêng** (`Games.Lieng`: `HandStrength`, `ExpertBrain` trong `Brains.cs`, `LiengOdds.WinChance` có
+trọng số; host: `LiengBotPlayer` đếm `Opponent.Raises`; bước 6 của §9):
+
+| Phần | Cách làm |
+|---|---|
+| Sức bài | `HandStrength`: 22.100 tay xếp theo CHÍNH `Hand.Strength` của luật, tỉ lệ tay nó thắng (0 = yếu nhất, 1 = Sáp A) |
+| Đọc bàn | Mỗi cách chia lá chưa thấy (800 lần) được tính nặng theo khả năng các ghế còn trong cược như đã cược với bài đó: mỗi lần **tố** ⇒ × sức³, đã bỏ vào hơn tiền sàn mà không tố (theo một cú tố) ⇒ × sức¹, chỉ xem ⇒ × 1 |
+| Cược | Khung của Mốc trên xác suất đã đọc: ≥ 62 % ⇒ tố 1/2/4 mức (tối đa 2 lần); không phải theo ⇒ xem; theo khi xác suất × (nồi + phần theo) ≥ phần theo, không thì úp |
+| Lần tố | Bộ đọc khung đếm mỗi 701 có `cb` vượt mức bàn trước đó (tố, hoặc tất tay vượt mức) — công khai; vào lại ván ⇒ chưa biết ai đã tố (0) |
+
+- **Sàn đấu** (600 ván mỗi cỡ bàn, cùng bộ bài cho mọi vòng xoay ghế, ghế đi đầu cố định mỗi bộ, 50 mức cược mỗi ghế): bàn 2
+  **+460 ± 116** xu/ván ở cược 1.000; bàn 5 **+467 ± 189**. Số ván thắng ngang nhau — bài quyết định ai thắng; tiền khác vì Cao thủ
+  úp sớm trước cú tố của bài mạnh và cú tố lấy giá trị của nó được Mốc (không đọc) trả. Đột biến "bỏ đọc bàn" (mọi trọng số 1) ⇒
+  +7 và −35 xu/ván ⇒ sàn đấu đỏ.
+- **Chỗ khác thiết kế:** chưa tố lừa, chưa nhớ thói quen từng người qua nhiều ván (chỉ đọc hành động trong ván) — đã hơn Mốc rõ.
+
 ### 5.5 Phỏm (gid 8)
 
 - **Mốc:**
@@ -317,6 +354,30 @@ tiền ngồi các mức cao đó (ngồi cần 3 lần tiền giữ = 300 mức
   dần theo lá gửi), một nước một lần — nước sau khi bàn đã kể nước trước. Đánh bài gửi `{cs: code}` MỘT số (client cũng vậy).
 - **Sàn đấu** (`Games.Phom.Tests/BotBrainTests`, 300 ván qua `Round` + quyết toán thật): bàn 4 Mốc thắng 221/300, +5.983 xu/ván ở
   cược 1.000; bàn 2 thắng 250/300, +2.290 xu/ván.
+
+**Đã làm (2026-10-29) — Cao thủ Phỏm** (`Games.Phom/ExpertBrain.cs`, `SeenTable`/`SeenSeat` trong `Brains.cs`; host:
+`PhomBotPlayer.TableSight`; bước 7 của §9):
+
+| Phần | Cách làm |
+|---|---|
+| Quyết định | Hai việc mỗi lượt: ăn hay bốc (khi máy chủ báo được ăn), và đánh lá nào. Báo ù, hạ, gửi vẫn là nước của Mốc (nước của luật) |
+| Nước ứng viên | Nước của Mốc trước; được ăn thì thêm "bốc"; khi đánh thì thêm các lá được phép đánh khác — lá rác trước, điểm cao trước — tối đa **6** |
+| Bàn đã thấy | `SeenTable`: mỗi ghế số lá, cây đã ăn chưa hạ, lá trên chiếu, thứ tự hạ, đã đi chưa; mọi phỏm trên bàn (cả lá gửi), số lá nọc, lá vừa đánh, mọi lần ăn (giá, cây chốt). Bộ đọc khung (`PhomBotPlayer.TableSight`) dựng từ 850–856, đánh số từ chính ghế đó theo thứ tự đánh (`lpi` xếp theo ghế; mỗi 851 kiểm người tới lượt đúng là ghế kế còn lượt) |
+| Lấy mẫu | **32** cách chia các lá chưa thấy (`ExpertBrain.Unseen`: phải khớp ĐÚNG số lá ẩn — tay các ghế khác trừ cây đã ăn, nọc, và ở bàn dưới 4 người các lá không chia). Tay mỗi ghế khác được rút sao cho hạ được các cây nó đã ăn, không là ù khan khi nó chưa đi, và — khi nó chưa hạ — **không ăn được lá nào nó đã để qua** (lá của ghế trước nó còn trên chiếu: Mốc ăn mỗi khi được) |
+| Chấm | Mỗi nước × mỗi cách chia: dựng lại ván (`RoundState`), cả bàn đánh tiếp bằng Mốc qua CHÍNH `Round.Apply`, trả bằng CHÍNH `Settlement.Settle` (điểm, móm, ù, đền làng, mọi lần ăn) |
+| Ngưỡng | Chỉ bỏ nước của Mốc khi nước khác hơn **0,5 mức cược mỗi cách chia** (đo 2026-10-29: không ngưỡng thì chơi theo nhiễu và thua ở bàn 2) |
+| Không đủ biết | Vào lại ván (không biết các lần ăn đã qua), hay một khung không khớp điều đã biết ⇒ không có bàn tới hết ván ⇒ nước của Mốc |
+
+- **Sàn đấu** (cùng bộ bài cho mọi vòng xoay ghế, cược 1.000): bàn 2 **+203 ± 98** xu/ván (1.200 ván — ván hai người ngắn, nọc 7
+  lá, hên xui lấn át); bàn 4 **+622 ± 225** (600 ván). Release p99 5–11 ms một quyết định. Đột biến "Cao thủ luôn trả nước của
+  Mốc" ⇒ 0 ± 95 và 0 ± 213 xu/ván ⇒ sàn đấu đỏ ở cả hai cỡ bàn.
+- **Bộ đọc** (`PhomBotPlayerTests`): 150 ván 2–4 ghế (số ghế có lỗ) qua CHÍNH `PhomRound` và khung của server, ghế nào cũng là
+  bot; ở mỗi quyết định điều bot biết đúng bằng điều trạng thái luật cho thấy (hơn 3.000 quyết định, có ăn, ăn chốt, hạ, gửi).
+  Đột biến: không bỏ lá bị ăn khỏi chiếu ⇒ đỏ; thứ tự hạ luôn 0 ⇒ đỏ.
+- **Chỗ khác thiết kế:** không viết tay "giữ cạ" hay "không nuôi người sau" — mô phỏng chấm thay (lá đánh ra mà người sau ăn được
+  thì ván mô phỏng mất tiền ăn). Suy luận "để qua" là xấp xỉ: xét bằng tay HIỆN GIỜ (không biết tay lúc lá được đưa — lá bốc là
+  bài úp) và giả định ghế khác ăn mỗi khi được; người thật có thể không ăn ⇒ cách chia nào không rút được tay khớp thì bỏ cách
+  chia đó.
 
 ## 6. Đo "cao thủ": sàn đấu
 
@@ -346,7 +407,7 @@ Theo từng game:
 | Số ván ngồi rồi rời | 5–30 |
 | Thời gian nghĩ (giây), riêng Mậu Binh xếp bài | theo §4.5 |
 | Sức chơi | Cao thủ (thêm 2 mức thấp để so sánh: Mốc, Mới tập) |
-| Bàn toàn bot (mồi) | 0 |
+| ~~Bàn toàn bot (mồi)~~ | bỏ (§4.3) |
 | **Hiện ở danh sách bàn** (số người ảo lúc cao điểm, §4.6) | 40 |
 | Liêng: mua chip (số mức cược) | 20–60 |
 | **Trần lỗ ngày** (xu) | 500.000 (§12) |
@@ -361,6 +422,19 @@ Theo từng game:
 - **Audit:** mỗi lần đổi ghi audit, như trang "Can thiệp game bài".
 - **Lưu:** `game.card_bot_settings`, một dòng mỗi game, mỗi cột có CHECK trần trên (như V019, V093). Host đọc lại mỗi 2 s.
 
+**Đã làm (2026-10-29, bước 8) — phần xem + "Gọi bot rời hết"** (`CardBotAdmin`, `GET /api/admin/card-bots`, V097 cấp quyền đọc):
+
+| Phần | Lấy từ đâu |
+|---|---|
+| Bot đang ngồi | Lần ngồi đang mở (`game.card_seat`, `left_at` rỗng) của người chơi kind 2: game, bàn, mức cược, ghế, ngồi từ; số ván và net = các ván ĐÃ quyết toán ở bàn đó từ lúc ngồi (`CardBotSitting`); ví chính lúc này |
+| Hôm nay | Các ván quyết toán từ 00:00 giờ VN (`BusinessCalendar`, như gỡ lỗ): theo game — số ván có bot, số bot, net của bot (số của sổ), phế bot trả (`CardBotDay`). Người chơi không tính vào |
+| Kho bot | Số bot và tổng xu theo dải ví chính: < 20 tr, 20–50, 50–100, 100–200, 200–500, ≥ 500 tr (`CardBotBand`). Thay cho "bao nhiêu bot đủ tiền ngồi ở từng mức": số tiền tối thiểu là luật của game ở host, trang admin không có — dải tiền đủ để thấy kho còn sức không |
+| Gọi bot rời hết | `POST /api/admin/card-bots/stop`: một giao dịch tắt `enabled` mọi game, audit `card.bots.stop`; bot rời sau ván đang chơi (director đọc trong 2 s) |
+
+- Quyền (V097): `backoffice_app` chỉ đọc đúng các cột cần — `card_table (id, game_id, stake, seats)`, `card_seat (table_id, seat,
+  player_id, seated_at, left_at)`, `card_round (table_id, game_id, held_at, ended_at)`, `card_round_seat (rake)`. Không lá bài, không
+  địa chỉ, không thiết bị.
+
 ### 7.2 "Can thiệp game bài": chọn ai được bài đẹp
 
 - Trước 2026-10-29 thứ tự cố định TEST > BOT > VIP > USER (`DealLevers.RankOf`: test 6→3, bot 2→2, vip 7→1, còn lại 0).
@@ -373,6 +447,13 @@ Theo từng game:
   - **Tuỳ chỉnh** (gán hạng 0–4 cho từng nhãn — chỗ DUY NHẤT VIP có thể được một hạng, nếu chủ dự án muốn mô phỏng đại gia thắng nhiều).
 - "Ngẫu nhiên cả test cả bot cả user" = đưa % về 0 (đã có).
 - Lưu một cột thứ tự nhãn trong `game.card_deal_bias`; `DealLevers.RankOf` đọc theo game. Thay đổi nhỏ, chung migration với §7.1.
+
+**Đã làm (2026-10-29, bước 8, V097):** `game.card_deal_bias` có bốn cột hạng `rank_test`, `rank_bot`, `rank_vip`, `rank_other` (0–4,
+CHECK; mặc định 3/2/0/0 = "TEST trước", nên dòng cũ và game chưa có dòng xếp như trước). Host đọc cùng bias mỗi 2 s
+(`CardLabelRanks`; `DealLevers.RankOf(nhãn, hạng của game)`). Trang "Can thiệp game bài" thêm cột "Thứ tự nhãn": **TEST trước**
+(3/2/0/0), **BOT trước** (2/3/0/0), **Tuỳ chỉnh** (bốn số 0–4); `POST /api/admin/card-deal/ranks/{id}`, audit `card.ranks.set`.
+Đặt hạng cho game chưa có dòng ⇒ tạo dòng với bias 0. Bảng "Ván đã can thiệp" giờ hiện "hạng N" (nhật ký giữ con số, không giữ
+nhãn: cùng hạng 3 có thể là TEST hôm nay, BOT ngày khác).
 
 ## 8. An toàn và chốt kiểm
 
@@ -424,6 +505,18 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   bằng `recover:light` (trần thử 1.000), bot ra gỡ khi net ngày ≥ 0; `verify.sh` PASS. Chi tiết: `docs/NHAT-KY.md`.
 - **Bước 3 XONG + kiểm sống (2026-10-29, prod `14176bf`):** Cao thủ Tiến Lên (§5.1 "Đã làm") — hơn Mốc quá 3 sai số chuẩn ở
   bàn 2 và 4; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn. Prod: ván #1281–#1284 bot mức 3 `machine_turns = 0`.
+- **Bước 4 XONG + kiểm sống (2026-10-29, prod `605f505`):** Cao thủ Sâm (§5.2 "Đã làm") — hơn Mốc quá 2,9 sai số chuẩn ở bàn 2
+  và 5; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ ở cả hai cỡ bàn. Prod: ván #1409–#1411 bot mức 3 `machine_turns = 0`.
+- **Bước 6 XONG + kiểm sống (2026-10-29, prod `be548af`):** Cao thủ Liêng (§5.4 "Đã làm") — đọc lần tố của từng ghế; hơn Mốc quá
+  2,4 sai số chuẩn ở bàn 2 và 5; đột biến "bỏ đọc bàn" ⇒ sàn đấu đỏ. Prod: ván #1473–#1475 bot mức 3 `machine_turns = 0`.
+- **Bước 7 XONG + kiểm sống (2026-10-29, prod `367d02c`):** Cao thủ Phỏm (§5.5 "Đã làm") — bộ đọc theo dõi cả bàn (`SeenTable`);
+  hơn Mốc quá 2 sai số chuẩn ở bàn 2 và 4; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ. Prod: ván #1537 (2 ghế), #1538–#1539 (4 ghế)
+  bot mức 3 `machine_turns = 0`. Lúc kiểm, bắt được ván #1540 ba bot tự chơi sau khi người rời ⇒ sửa "bàn chỉ còn bot" (§4.2,
+  prod `fd41f16`): kiểm lại ván #1601, người rời ⇒ ba bot rời trong 6 ms, không ván nào mở.
+- **Bước 8 XONG (2026-10-29, prod `3869425`):** chủ dự án duyệt kế hoạch và **bỏ bàn mồi** (§4.3). V097 hạng nhãn theo game (§7.2
+  "Đã làm"); trang "Bot game bài" có bot đang ngồi, hôm nay, kho theo dải, "Gọi bot rời hết" (§7.1 "Đã làm"); §11 VIP không cần
+  thêm (VIP được hạng chỉ qua "Tuỳ chỉnh"). Prod: migration áp, ba truy vấn của trang chạy dưới `backoffice_app` trên số liệu thật,
+  bốn tuyến trả 401 khi chưa đăng nhập. Chưa có ván "BOT trước" thật: công cụ trình duyệt mất kết nối lúc kiểm.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

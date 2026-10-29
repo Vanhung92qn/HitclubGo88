@@ -147,6 +147,31 @@ public enum ReconciliationCheck
     /// <summary>No Sicbo round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     SicboGameKeepsItsSchedule,
 
+    /// <summary>A Lô Đề draw settled or refunded has emptied its escrow (docs/THIET-KE-LO-DE.md §10).</summary>
+    LoDeEndedDrawEscrowIsEmpty,
+
+    /// <summary>A live Lô Đề draw's escrow holds exactly what its tickets cost.</summary>
+    LoDeLiveDrawEscrowHoldsItsTickets,
+
+    /// <summary>
+    /// A settled Lô Đề draw credited each buyer the returns its tickets store, a refunded one each buyer its tickets' cost, and a
+    /// live one nobody anything.
+    /// </summary>
+    LoDeDrawPaidEachBuyerItsReturn,
+
+    /// <summary>No Lô Đề draw is still live past its settlement time (Lô Đề: the 24 hours its results may take) and the grace.</summary>
+    LoDeGameKeepsItsSchedule,
+
+    /// <summary>A settled Lô Đề draw gave house_capital exactly what its tickets cost less what they got back.</summary>
+    LoDeHouseTookWhatTheDrawLeft,
+
+    /// <summary>
+    /// The returns a settled Lô Đề draw stored are the ones its stored sheet gives, the family's rules run again
+    /// (<see cref="Games.LoDe.Settlement"/>): a reading of the sheet gone wrong — or a lever that wrote what it should not —
+    /// shows here, where the checks against the stored returns cannot see it.
+    /// </summary>
+    LoDeTicketsGotWhatTheirSheetSays,
+
     /// <summary>A Bầu Cua round settled or refunded has emptied its escrow (docs/THIET-KE-BAU-CUA.md §4.9).</summary>
     BauCuaEndedRoundEscrowIsEmpty,
 
@@ -282,6 +307,24 @@ public enum ReconciliationCheck
 
     /// <summary>No Rồng Hổ round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     RongHoGameKeepsItsSchedule,
+
+    /// <summary>A Baccarat round settled or refunded has emptied its escrow (docs/THIET-KE-BACCARAT.md §4.9).</summary>
+    BaccaratEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Baccarat round's escrow, its bets and its positions hold the same stakes.</summary>
+    BaccaratLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Baccarat position is the sum of its player's bets in the round, and no bet is without its position.</summary>
+    BaccaratPositionsEqualTheirBets,
+
+    /// <summary>
+    /// A settled Baccarat round credited each player the return it stored (a tie's Player and Banker refunds included), a
+    /// refunded one each player's stake, and a live one neither stored nor paid anything.
+    /// </summary>
+    BaccaratRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Baccarat round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    BaccaratGameKeepsItsSchedule,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -302,6 +345,8 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BauCuaGameKeepsItsSchedule
         or ReconciliationCheck.XocDiaGameKeepsItsSchedule
         or ReconciliationCheck.RongHoGameKeepsItsSchedule
+        or ReconciliationCheck.LoDeGameKeepsItsSchedule
+        or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

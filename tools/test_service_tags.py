@@ -153,8 +153,8 @@ class RealRepositoryTests(unittest.TestCase):
         # Games.TienLen was out of every image while no host served the game. Since step P6.5a the game host references
         # it (the game class behind the card tables): the rules are in its image, and a change of them moves its tag.
         self.assertEqual(
-            ["backend/src", ":(exclude)backend/src/Platform.Admin", ":(exclude)backend/src/Platform.Api",
-             ":(exclude)backend/src/Platform.LoadGen", ":(exclude)backend/src/Platform.Migrator",
+            ["backend/src", ":(exclude)backend/src/Platform.Admin",
+             ":(exclude)backend/src/Platform.Api", ":(exclude)backend/src/Platform.LoadGen", ":(exclude)backend/src/Platform.Migrator",
              ":(exclude)backend/src/Platform.Worker"] + st.COMMON,
             st.inputs(str(REPOSITORY), "gamehost"))
         # No other host reaches them: the api, the worker and the migrator are built without the game's rules.

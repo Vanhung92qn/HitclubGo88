@@ -5,14 +5,14 @@ using Platform.Infrastructure.Games.Jackpot;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// Production's compose runs the model-A jackpots (docs/THIET-KE-HU.md — LAB ONLY): the switches of Bầu Cua's games 16 and 12
-/// and of Tứ Linh's 14 on, and sign-up closed — without which every jackpot is off — as
+/// Production's compose runs the model-A jackpots (docs/THIET-KE-HU.md — LAB ONLY): the switches of Bầu Cua's games 16 and 12,
+/// of Tứ Linh's 14 and of Rồng Hổ's 507 on, and sign-up closed — without which every jackpot is off — as
 /// the game hosts, the api and the worker read them (<see cref="JackpotSwitch.On"/>).
 /// </summary>
 public sealed partial class BauCuaLocThuComposeTests
 {
     [Fact]
-    public void Productions_compose_runs_the_jackpots_of_games_16_12_and_14_with_sign_up_closed()
+    public void Productions_compose_runs_the_jackpots_of_games_16_12_14_and_507_with_sign_up_closed()
     {
         var settings = new Dictionary<string, string?>();
         foreach (var line in File.ReadAllLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml")))
@@ -23,7 +23,7 @@ public sealed partial class BauCuaLocThuComposeTests
             }
         }
 
-        Assert.Equal([12, 14, 16], JackpotSwitch.On(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
+        Assert.Equal([12, 14, 16, 507], JackpotSwitch.On(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
     }
 
     [GeneratedRegex("""^\s+(?<key>Jackpot__\w+|Identity__RegistrationOpen):\s+"(?<value>[^"$]*)"\s*$""")]

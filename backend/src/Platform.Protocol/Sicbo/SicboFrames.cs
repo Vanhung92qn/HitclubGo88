@@ -1,84 +1,59 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using Platform.Protocol.Cc30;
 
 namespace Platform.Protocol.Sicbo;
 
-/// <summary>Sicbo's names on the cc30 wire (docs/HOP-DONG-SICBO.md §4–5), each as the client spells it.</summary>
+/// <summary>
+/// Sicbo's names on the cc30 wire (docs/HOP-DONG-SICBO.md §4–5), each as the client spells it: its service id and its room's
+/// channel, and the framework's names (<see cref="Cc30Wire"/>) under the names Sicbo's code has always used.
+/// </summary>
 public static class SicboWire
 {
     /// <summary>The game's service id (Config3979.ts:36): every request names it, every message carries it as <c>sid</c>.</summary>
     public const string ServiceId = "3979";
 
-    /// <summary>The service of the wallet's state (live capture): <c>client-state-request</c> names it.</summary>
-    public const string WalletServiceId = "wallet-service-id";
-
-    /// <summary>The service of the chat (BTGameState.ts:1428-1453).</summary>
-    public const string ChatServiceId = "chat-service";
-
-    /// <summary>
-    /// Between a chat line's writer and its text, "&lt;id&gt;:::&lt;text&gt;": the client writes its own id before every line
-    /// it sends (ChatPopup3979.ts:418-425), and splits a line it is told at the first one (GameWriter3979.ts:429-450).
-    /// </summary>
-    public const string ChatIdSeparator = ":::";
-
-    /// <summary>An emotion's text: "Emotion_" and its number, 1 to <see cref="TotalEmotions"/> (ChatPopup3979.ts:446-451, 375-416).</summary>
-    public const string EmotionPrefix = "Emotion_";
-
-    /// <summary>The client's emotions (Config3979.ts TOTAL_SMILEY).</summary>
-    public const int TotalEmotions = 30;
-
-    public const string Private = "private";
-    public const string Presence = "presence";
-
-    // Requests (BTKeyMapping.ts; BTGameState.ts:584-612, 1090, 1133, 1333-1343, 1428-1453).
-    public const string JoinGame = "client-join-game-request";
-    public const string Bet = "client-betting-request";
-    public const string LeaveTable = "client-leave-table-request";
-    public const string LatestState = "glt";
-    public const string SendChat = "chat-message";
-    public const string ReadChat = "get-chat-history";
-    public const string StateRequest = "client-state-request";
-    public const string ExtendToken = "exTkn";
-
-    /// <summary>A renewed access token for the client, a plain event on "/" {token} (game-network.ts:1338-1345).</summary>
-    public const string UpdateToken = "update-token";
-
-    // Messages (BTKeyMapping.ts:11-83; BTGameStateTable.ts:87-94 for the table's short names).
-    public const string JoinResult = "nlr";
-    public const string TableState = "tsu";
-    public const string TableBetting = "tbr";
-    public const string PlayerList = "psu";
-    public const string BetResult = "cbr";
-    public const string ShowResult = "pse";
-    public const string Finish = "pfe";
-    public const string MultiState = "mst";
-    public const string Error = "ep";
-    public const string LeaveTableResult = "client-leave-table-result";
-
-    /// <summary>Leaving the game (BTGameStateTable.ts:87-94 maps CLIENT_LEAVE_GAME_RESULT to it; live {groupId, serviceId, gc, cId}).</summary>
-    public const string LeaveGameResult = "lg";
-    public const string WalletUpdated = "wallet-updated";
-    public const string StatePushed = "state-pushed";
-    public const string ChatHistory = "chat-history";
+    public const string WalletServiceId = Cc30Wire.WalletServiceId;
+    public const string ChatServiceId = Cc30Wire.ChatServiceId;
+    public const string ChatIdSeparator = Cc30Wire.ChatIdSeparator;
+    public const string EmotionPrefix = Cc30Wire.EmotionPrefix;
+    public const int TotalEmotions = Cc30Wire.TotalEmotions;
+    public const string Private = Cc30Wire.Private;
+    public const string Presence = Cc30Wire.Presence;
+    public const string JoinGame = Cc30Wire.JoinGame;
+    public const string Bet = Cc30Wire.Bet;
+    public const string LeaveTable = Cc30Wire.LeaveTable;
+    public const string LatestState = Cc30Wire.LatestState;
+    public const string SendChat = Cc30Wire.SendChat;
+    public const string ReadChat = Cc30Wire.ReadChat;
+    public const string StateRequest = Cc30Wire.StateRequest;
+    public const string ExtendToken = Cc30Wire.ExtendToken;
+    public const string UpdateToken = Cc30Wire.UpdateToken;
+    public const string JoinResult = Cc30Wire.JoinResult;
+    public const string TableState = Cc30Wire.TableState;
+    public const string TableBetting = Cc30Wire.TableBetting;
+    public const string PlayerList = Cc30Wire.PlayerList;
+    public const string BetResult = Cc30Wire.BetResult;
+    public const string ShowResult = Cc30Wire.ShowResult;
+    public const string Finish = Cc30Wire.Finish;
+    public const string MultiState = Cc30Wire.MultiState;
+    public const string Error = Cc30Wire.Error;
+    public const string LeaveTableResult = Cc30Wire.LeaveTableResult;
+    public const string LeaveGameResult = Cc30Wire.LeaveGameResult;
+    public const string WalletUpdated = Cc30Wire.WalletUpdated;
+    public const string StatePushed = Cc30Wire.StatePushed;
+    public const string ChatHistory = Cc30Wire.ChatHistory;
 
     /// <summary>The channel of the game's room (BTGameState.ts:665): presence-3979; a table's is presence-&lt;table id&gt;.</summary>
     public const string RoomChannel = "presence-" + ServiceId;
 
-    /// <summary>The client opens a channel as the namespace <c>/&lt;channel&gt;</c> with "presence" written "p" (game-network.ts:1535-1552).</summary>
-    public static string NamespaceOf(string channel)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(channel);
-        return "/" + (channel.StartsWith("presence", StringComparison.Ordinal) ? "p" + channel["presence".Length..] : channel);
-    }
+    public static string NamespaceOf(string channel) => Cc30Wire.NamespaceOf(channel);
 
-    // Error codes (BTConfig.ts:60-90). Only the codes of BTGameStateTable.ts:295-297 make the client drop its pending bet.
-    public const string BettingActionFailed = "0031";
-    public const string ServerMaintain = "0099";
-    public const string KickedPanic = "0034";
-
-    /// <summary>The client leaves the game (BTGameStateTable.ts:178-183; live, when the login went elsewhere).</summary>
-    public const string LoginGone = "0033";
+    public const string BettingActionFailed = Cc30Wire.BettingActionFailed;
+    public const string ServerMaintain = Cc30Wire.ServerMaintain;
+    public const string KickedPanic = Cc30Wire.KickedPanic;
+    public const string LoginGone = Cc30Wire.LoginGone;
 }
 
 /// <summary>One of the seven seats (and the player's own row): <c>externalId:displayName:avatar:money:…</c> (PlayerWriter3979.ts:22-31).</summary>
@@ -539,36 +514,12 @@ public static class SicboFrames
             string.Join(';', gates.Where(g => g.Returned > 0).Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Gate}|{Hundredths(g.Returned)}")));
     }
 
-    /// <summary>
-    /// <c>ep</c>: an error, an array whose LAST element carries <c>code</c> and <c>commandId</c> (BTGameStateTable.ts:179-183,
-    /// 299-322: the client splits commandId on ";").
-    /// </summary>
-    public static JsonArray Error(string code, string? commandId) =>
-    [
-        new JsonObject { ["code"] = code, ["commandId"] = commandId ?? string.Empty },
-    ];
+    /// <summary><c>ep</c> (<see cref="Cc30Frames.Error"/>).</summary>
+    public static JsonArray Error(string code, string? commandId) => Cc30Frames.Error(code, commandId);
 
-    /// <summary>The wallet as the live game pushes it (wallet-updated, state-pushed): main only, no promotion wallet.</summary>
-    public static JsonObject Wallet(long amount, long version, long readAtMilliseconds, string? commandId = null)
-    {
-        var wallet = new JsonObject
-        {
-            ["amount"] = amount,
-            ["availableAmount"] = amount,
-            ["version"] = version,
-            ["pAmt"] = 0,
-            ["pAvaiAmt"] = 0,
-            ["pVer"] = version,
-            ["stateType"] = "wallet-type",
-            ["rt"] = readAtMilliseconds,
-        };
-        if (commandId is not null)
-        {
-            wallet["commandId"] = commandId;
-        }
-
-        return wallet;
-    }
+    /// <summary>The wallet (<see cref="Cc30Frames.Wallet"/>).</summary>
+    public static JsonObject Wallet(long amount, long version, long readAtMilliseconds, string? commandId = null) =>
+        Cc30Frames.Wallet(amount, version, readAtMilliseconds, commandId);
 
     /// <summary><c>mxa</c>, <c>gr</c>, <c>er</c>: the limits and the rates (BTGameState.ts:1814-1823; BTGameWriter.ts:140-150).</summary>
     private static void WriteRules(JsonObject table, SicboTableFacts facts)

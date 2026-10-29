@@ -9,8 +9,9 @@
 # or by hand on a throwaway restore-drill.sh left running:  compaction-drill.sh <restore-drill-container>
 #
 # 1. Refuse anything but a restore drill's throwaway (its label), a copy without V016, a copy rolled up already.
-# 2. Move the rounds of the copy DRILL_SHIFT_DAYS (default 32) days back — every instant of game.round, game.sicbo_round
-#    and game.card_round: when a round ended is all that makes it compactable and names its business day. As the owner,
+# 2. Move the rounds of the copy DRILL_SHIFT_DAYS (default 32) days back — every instant of game.round, game.sicbo_round,
+#    game.baucua_round, game.xocdia_round, game.rongho_round, game.lode_draw (Lô Đề's draws) and game.card_round: when a round
+#    ended is all that makes it compactable and names its business day. As the owner,
 #    triggers off — what no role of the platform can do. Only on the copy. (The ledger's and the bets' own times are left:
 #    nothing compaction decides reads them, and rewriting millions of rows would fill the copy's RAM with dead ones.)
 # 3. Read what must not change: every balance, every player's lifetime per game (report.player_lifetime), row counts.
@@ -97,7 +98,8 @@ BEGIN
           FROM information_schema.columns AS c
           JOIN information_schema.tables AS b ON b.table_schema = c.table_schema AND b.table_name = c.table_name
          WHERE b.table_type = 'BASE TABLE'
-           AND c.table_schema = 'game' AND c.table_name IN ('round', 'sicbo_round', 'baucua_round', 'xocdia_round', 'card_round')
+           AND c.table_schema = 'game'
+           AND c.table_name IN ('round', 'sicbo_round', 'baucua_round', 'xocdia_round', 'rongho_round', 'lode_draw', 'card_round')
            AND c.data_type = 'timestamp with time zone'
          GROUP BY c.table_schema, c.table_name
     LOOP
@@ -114,7 +116,7 @@ snapshot() {
   copy_psql <<'SQL'
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT 'balances', md5(coalesce(string_agg(id || ':' || balance, ',' ORDER BY id), ''))
-  FROM ledger.account WHERE kind NOT IN (20, 21, 22, 23);
+  FROM ledger.account WHERE kind NOT IN (20, 21, 22, 23, 25, 26);
 SELECT 'lifetimes', md5(coalesce(string_agg(concat_ws(':', p.id, l.game_id, l.rounds, l.voided_rounds, l.staked, l.voided,
                                                      l.refunded, l.won, l.lost, l.rake, l.table_stake), ',' ORDER BY p.id, l.game_id), ''))
   FROM identity.player AS p CROSS JOIN LATERAL report.player_lifetime(p.id) AS l;
@@ -124,6 +126,8 @@ SELECT 'taixiu rounds', count(*) FROM game.round;
 SELECT 'sicbo rounds', count(*) FROM game.sicbo_round;
 SELECT 'baucua rounds', count(*) FROM game.baucua_round;
 SELECT 'xocdia rounds', count(*) FROM game.xocdia_round;
+SELECT 'rongho rounds', count(*) FROM game.rongho_round;
+SELECT 'lode draws', count(*) FROM game.lode_draw;
 SELECT 'card rounds', count(*) FROM game.card_round;
 SELECT 'ledger transactions', count(*) FROM ledger.transaction;
 SELECT 'ledger entries', count(*) FROM ledger.entry;
@@ -131,7 +135,9 @@ SELECT 'taixiu bets', count(*) FROM game.bet;
 SELECT 'sicbo bets', count(*) FROM game.sicbo_bet;
 SELECT 'baucua bets', count(*) FROM game.baucua_bet;
 SELECT 'xocdia bets', count(*) FROM game.xocdia_bet;
-SELECT 'non-round transactions', count(*) FROM ledger.transaction WHERE reference_kind IS NULL OR reference_kind NOT IN (2, 3, 5, 6, 7);
+SELECT 'rongho bets', count(*) FROM game.rongho_bet;
+SELECT 'lode tickets', count(*) FROM game.lode_ticket;
+SELECT 'non-round transactions', count(*) FROM ledger.transaction WHERE reference_kind IS NULL OR reference_kind NOT IN (2, 3, 5, 6, 7, 12, 13);
 COMMIT;
 SQL
 }
@@ -200,14 +206,16 @@ for key in 'taixiu rounds' 'ledger transactions' 'ledger entries'; do
   fi
 done
 # At most the newest ended round of each game is left — of each ROOM of a Xóc Đĩa version: a version is its game_id, a room
-# an index within it (room 0 of game 9 is not room 0 of game 14). Counted per game and room from the copy's own rows, so no
-# game or room the copy holds needs naming here.
+# an index within it (room 0 of game 9 is not room 0 of game 14) — and of each STREAM (303) or station (302) of Lô Đề.
+# Counted per game and part from the copy's own rows, so no game, room or stream the copy holds needs naming here.
 left="$(copy_psql <<'SQL'
 WITH ended AS (
-    SELECT 'taixiu' AS game, r.game_id, 0::smallint AS room FROM game.round AS r WHERE r.status IN (3, 4)
-    UNION ALL SELECT 'sicbo', r.game_id, 0::smallint FROM game.sicbo_round AS r WHERE r.status IN (3, 4)
-    UNION ALL SELECT 'baucua', r.game_id, 0::smallint FROM game.baucua_round AS r WHERE r.status IN (3, 4)
-    UNION ALL SELECT 'xocdia', r.game_id, r.room FROM game.xocdia_round AS r WHERE r.status IN (3, 4)
+    SELECT 'taixiu' AS game, r.game_id, '0' AS room FROM game.round AS r WHERE r.status IN (3, 4)
+    UNION ALL SELECT 'sicbo', r.game_id, '0' FROM game.sicbo_round AS r WHERE r.status IN (3, 4)
+    UNION ALL SELECT 'baucua', r.game_id, '0' FROM game.baucua_round AS r WHERE r.status IN (3, 4)
+    UNION ALL SELECT 'xocdia', r.game_id, r.room::text FROM game.xocdia_round AS r WHERE r.status IN (3, 4)
+    UNION ALL SELECT 'rongho', r.game_id, '0' FROM game.rongho_round AS r WHERE r.status IN (3, 4)
+    UNION ALL SELECT 'lode', r.game_id, r.stream FROM game.lode_draw AS r WHERE r.status IN (3, 4)
 ), parts AS (
     SELECT e.game, e.game_id, e.room, count(*) AS left_over FROM ended AS e GROUP BY e.game, e.game_id, e.room
 )
@@ -219,9 +227,9 @@ SQL
 )"
 read -r kept parts over overlist <<<"$left"
 if [ "$over" = 0 ]; then
-  echo "  ok        ended rounds left: $kept, at most one in each of the $parts games and Xóc Đĩa rooms that have one (the newest)"
+  echo "  ok        ended rounds left: $kept, at most one in each of the $parts games, Xóc Đĩa rooms and Lô Đề streams that have one (the newest)"
 else
-  echo "  MISMATCH  ended rounds left: $kept in $parts games and Xóc Đĩa rooms; more than the newest in $over of them: $overlist" >&2
+  echo "  MISMATCH  ended rounds left: $kept in $parts games, Xóc Đĩa rooms and Lô Đề streams; more than the newest in $over of them: $overlist" >&2
   problems=1
 fi
 

@@ -49,6 +49,10 @@ public sealed class BootRouteGoldenTests
             "paygate":"https://lab.example/gw/paygate/",
             "mission":"https://lab.example/gw/mission",
             "ca":"https://lab.example/gw/ca/"},
+          "lodeConfigs":{
+            "lodeEndpoint":"https://lab.example/lode/",
+            "lodesieutocEndpoint":"https://lab.example/lodesieutoc",
+            "lodeWsEndpoint":"wss://lab.example/lode/live"},
           "dragon_ball_ws_url":"wss://lab.example/ws/dragonball",
           "ws_sport_domain":"wss://lab.example/ws/sport",
           "c5_config":{},

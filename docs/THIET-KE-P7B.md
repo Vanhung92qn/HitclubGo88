@@ -54,6 +54,7 @@ nén "một nửa ván", không bao giờ nén một giao dịch sổ lẻ.
 | Sicbo (gid 407) | `game.sicbo_round.status IN (3, 4)` | `game.sicbo_bet`, `game.sicbo_round_gate`, `game.sicbo_round_player`, `game.sicbo_round` | `reference_kind = 5 (SicboRound)` | `sicbo_round_escrow` (kind 21) — số dư 0 |
 | Bầu Cua Lộc Thú (gid 16; V022, 2026-10-15) | `game.baucua_round.status IN (3, 4)` | `game.baucua_bet`, `game.baucua_round_gate`, `game.baucua_round_player`, `game.baucua_round` | `reference_kind = 7 (BauCuaRound)` | `bau_cua_round_escrow` (kind 23) — số dư 0 |
 | Xóc Đĩa Tứ Linh (gid 14; V024, 2026-10-15) — giữ ván mới nhất của TỪNG PHÒNG (4 phòng, `gn` riêng mỗi phòng) | `game.xocdia_round.status IN (3, 4)` | `game.xocdia_bet`, `game.xocdia_round_gate`, `game.xocdia_round_player`, `game.xocdia_round` | `reference_kind = 6 (XocDiaRound)` | `xoc_dia_round_escrow` (kind 22) — số dư 0 |
+| Lô Đề (gid 302, 303; V131, 2026-10-29) — giữ kỳ mới nhất của TỪNG dòng kỳ (303: `60`/`180`/`300`) hay đài (302) | `game.lode_draw.status IN (3, 4)` | `game.lode_ticket` (xoá theo `draw_id`), `game.lode_draw` | `reference_kind = 13 (LoDeDraw)`: bán vé (bet 20), settle, void | `lo_de_draw_escrow` (kind 26, owner = draw id) — số dư 0 |
 | Bàn bài (gid 1, …) | `game.card_round.status IN (2 settled, 3 voided)` | `game.card_round_seat`, `game.card_round` (kể cả `record`) | `reference_kind = 3 (TableRound)`: hold, settle, void | — (bàn bài không có ký quỹ theo ván) |
 
 **Không bao giờ nén (giữ mãi):**

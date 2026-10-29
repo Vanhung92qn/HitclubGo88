@@ -7,6 +7,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.Sicbo;
@@ -367,7 +368,7 @@ public sealed class SicboBotChatterTests
             Roster = [.. Enumerable.Range(1, bots).Select(id => new SicboBot(id, $"bot{id}name"))];
             Crowd = new SicboCrowd(Options, Calendar, CrowdUses.None);
             Crowd.Know(Roster);
-            Room = new SicboRoom(new SicboClock(Clock));
+            Room = new SicboRoom(new Cc30Clock(Clock));
             Chatter = new SicboBotChatter(Room, Options, Clock, NullLogger.Instance, new Random(7));
         }
 
@@ -399,10 +400,16 @@ public sealed class SicboBotChatterTests
         /// <summary>A player's socket joins this host's table: a socket nobody sends for — what the table tells it, its history keeps.</summary>
         public void PlayerJoins()
         {
-            var clock = new SicboClock(Clock);
-            var services = new SicboServices(null!, null!, null!, Room, null!, null!, clock, null!, Clock, null!);
-            var session = new SicboSession(
-                new Cc30Connection(null!, "socket-1", Clock, NullLogger.Instance), new Session(PlayerId, 1, "player1", "playershow1"), "token-1", services, NullLogger.Instance);
+            var clock = new Cc30Clock(Clock);
+            var services = new SicboServices(null!, null!, null!, Room, null!, null!, clock, null!, Clock);
+            var socket = new Cc30Session(
+                new Cc30Connection(null!, "socket-1", Clock, NullLogger.Instance),
+                new Session(PlayerId, 1, "player1", "playershow1"),
+                "token-1",
+                new Cc30Services(null!, null!, clock, Clock, null!),
+                [new SicboGame(services, NullLoggerFactory.Instance)],
+                NullLogger.Instance);
+            var session = new SicboSession(socket, services, NullLogger.Instance);
             Room.Join(session, new PlayerBalances(PlayerId, 1_000_000, 1, 0, 1));
         }
 

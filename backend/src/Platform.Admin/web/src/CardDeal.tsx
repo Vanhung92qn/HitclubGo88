@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
-import type { CardDealPage } from './api'
+import type { CardDealPage, CardRanks } from './api'
 
 // The card games the tables host: gid -> name (game.card_game carries no name).
 const GAMES: Record<number, string> = {
@@ -25,13 +25,29 @@ const NAMED: Record<string, string> = {
   '6:straight_flush': 'Thùng Phá Sảnh',
 }
 
-// A seat's rank in the bias (V034 effective label): 3 TEST · 2 BOT · 0 everybody else — a VIP too since 2026-10-29
-// (owner: a VIP is a user); rank 1 only in the journal's older rounds.
-const RANKS: Record<number, { name: string; cls: string }> = {
-  3: { name: 'TEST', cls: 'test' },
-  2: { name: 'BOT', cls: 'bot' },
-  1: { name: 'VIP', cls: 'vip' },
-  0: { name: 'USER', cls: 'user' },
+// A seat's rank in the bias, as its game's ranks gave its effective label (V034; ranks V097, 0–4): by default 3 TEST ·
+// 2 BOT · 0 everybody else — a VIP too since 2026-10-29 (owner: a VIP is a user). The journal keeps the number, not the
+// label: the colour says how high, the label is the game's order of the day.
+const RANKS: Record<number, { cls: string }> = {
+  4: { cls: 'test' },
+  3: { cls: 'test' },
+  2: { cls: 'bot' },
+  1: { cls: 'vip' },
+  0: { cls: 'user' },
+}
+
+// The orders of labels the page offers (docs/THIET-KE-BOT-GAME-BAI.md §7.2); any other ranks are "Tuỳ chỉnh".
+const TEST_FIRST: CardRanks = { test: 3, bot: 2, vip: 0, other: 0 }
+const BOT_FIRST: CardRanks = { test: 2, bot: 3, vip: 0, other: 0 }
+
+function sameRanks(a: CardRanks, b: CardRanks): boolean {
+  return a.test === b.test && a.bot === b.bot && a.vip === b.vip && a.other === b.other
+}
+
+function ranksName(r: CardRanks): string {
+  if (sameRanks(r, TEST_FIRST)) return 'TEST trước'
+  if (sameRanks(r, BOT_FIRST)) return 'BOT trước'
+  return `Tuỳ chỉnh: TEST ${r.test} · BOT ${r.bot} · VIP ${r.vip} · còn lại ${r.other}`
 }
 
 const STATUS: Record<number, { name: string; cls: string }> = {
@@ -67,6 +83,8 @@ function money(n: number): string {
 export default function CardDeal({ onExpired }: { onExpired: () => void }): ReactNode {
   const [page, setPage] = useState<CardDealPage | null>(null)
   const [draft, setDraft] = useState<Record<number, string>>({})
+  const [ranks, setRanks] = useState<Record<number, CardRanks>>({})
+  const [custom, setCustom] = useState<Record<number, boolean>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
@@ -86,6 +104,8 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
           setPage(r.value)
           if (first) {
             setDraft(Object.fromEntries(r.value.bias.map((b) => [b.gameId, String(b.percent)])))
+            setRanks(Object.fromEntries(r.value.bias.map((b) => [b.gameId, b.ranks])))
+            setCustom(Object.fromEntries(r.value.bias.map((b) => [b.gameId, !sameRanks(b.ranks, TEST_FIRST) && !sameRanks(b.ranks, BOT_FIRST)])))
           }
         } else if (r.status === 401) {
           onExpired()
@@ -111,8 +131,37 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
       setError('Đăng ký đang mở: server không áp can thiệp (chỉ áp khi đăng ký đóng).')
     } else if (r.error === 'no_such_player') {
       setError('Không có tài khoản này.')
+    } else if (r.error === 'out_of_bounds') {
+      setError('Hạng của mỗi nhãn là số 0–4.')
     } else {
       setError(`Không ${what} được.`)
+    }
+  }
+
+  function choose(gameId: number, order: string): void {
+    setCustom((c) => ({ ...c, [gameId]: order === 'custom' }))
+    if (order === 'test') setRanks((r) => ({ ...r, [gameId]: TEST_FIRST }))
+    if (order === 'bot') setRanks((r) => ({ ...r, [gameId]: BOT_FIRST }))
+  }
+
+  function rank(gameId: number, label: keyof CardRanks, text: string): void {
+    const n = Math.round(Number(text))
+    setRanks((r) => ({ ...r, [gameId]: { ...(r[gameId] ?? TEST_FIRST), [label]: Number.isFinite(n) ? n : 0 } }))
+  }
+
+  async function saveRanks(gameId: number): Promise<void> {
+    const r0 = ranks[gameId]
+    if (!r0) {
+      return
+    }
+    setBusy(true)
+    setError('')
+    const r = await api.setCardRanks(gameId, r0)
+    setBusy(false)
+    if (r.ok) {
+      setReload((x) => x + 1)
+    } else {
+      failed(r, 'lưu thứ tự nhãn')
     }
   }
 
@@ -195,8 +244,10 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
 
       <h2 className="t-h reveal" style={{ margin: '0 0 .5rem' }}>Bias chia bài theo nhãn</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
-        % số ván server chọn bộ chia xếp tay bài theo nhãn: TEST mạnh nhất, rồi BOT, rồi những người còn lại (VIP vẫn là
-        user; admin; chưa gắn nhãn). 0 = tắt · 100 = mọi ván. Bàn chỉ có một hạng nhãn thì không có gì để nghiêng. Gắn nhãn ở trang Người chơi.
+        % số ván server chọn bộ chia xếp tay bài theo hạng của nhãn: hạng cao được bài mạnh hơn. Mặc định "TEST trước": TEST 3,
+        BOT 2, còn lại 0 (VIP vẫn là user; admin; chưa gắn nhãn). "BOT trước": BOT 3, TEST 2. "Tuỳ chỉnh": hạng 0–4 cho từng nhãn —
+        chỗ duy nhất VIP có thể được hạng. 0% = tắt · 100% = mọi ván. Bàn chỉ có một hạng thì không có gì để nghiêng. Gắn nhãn ở
+        trang Người chơi.
       </p>
       <div className="table-wrap reveal d1" style={{ marginBottom: '1.5rem' }}>
         <table className="tbl">
@@ -206,6 +257,7 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
               <th>Bias hiện tại</th>
               <th>Sửa lần cuối</th>
               <th style={{ textAlign: 'right' }}>Đổi</th>
+              <th>Thứ tự nhãn</th>
             </tr>
           </thead>
           <tbody>
@@ -239,9 +291,43 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
                     <button type="button" className="btn sm primary" disabled={busy} onClick={() => saveBias(b.gameId)}>Lưu</button>
                   </span>
                 </td>
+                <td>
+                  <div className="muted-sm" style={{ marginBottom: '.25rem' }}>Đang lưu: {ranksName(b.ranks)}</div>
+                  <span className="row-confirm">
+                    <select
+                      className="input"
+                      value={custom[b.gameId] ? 'custom' : sameRanks(ranks[b.gameId] ?? b.ranks, BOT_FIRST) ? 'bot' : 'test'}
+                      disabled={busy}
+                      onChange={(e) => choose(b.gameId, e.target.value)}
+                    >
+                      <option value="test">TEST trước</option>
+                      <option value="bot">BOT trước</option>
+                      <option value="custom">Tuỳ chỉnh</option>
+                    </select>
+                    {custom[b.gameId]
+                      ? (['test', 'bot', 'vip', 'other'] as const).map((label) => (
+                          <label key={label} className="muted-sm">
+                            {label === 'other' ? 'còn lại' : label.toUpperCase()}{' '}
+                            <input
+                              className="input"
+                              style={{ maxWidth: '3.5rem' }}
+                              type="number"
+                              min={0}
+                              max={4}
+                              inputMode="numeric"
+                              value={(ranks[b.gameId] ?? b.ranks)[label]}
+                              disabled={busy}
+                              onChange={(e) => rank(b.gameId, label, e.target.value)}
+                            />
+                          </label>
+                        ))
+                      : null}
+                    <button type="button" className="btn sm primary" disabled={busy} onClick={() => saveRanks(b.gameId)}>Lưu</button>
+                  </span>
+                </td>
               </tr>
             ))}
-            {page === null ? <tr><td colSpan={4} className="tbl-empty">Đang tải…</td></tr> : null}
+            {page === null ? <tr><td colSpan={5} className="tbl-empty">Đang tải…</td></tr> : null}
           </tbody>
         </table>
       </div>
@@ -335,7 +421,7 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
                 <td>
                   {r.seats.map((s) => (
                     <div key={s.seat} style={{ whiteSpace: 'nowrap' }}>
-                      <span className={`tag ${RANKS[s.rank]?.cls ?? 'user'}`}>{RANKS[s.rank]?.name ?? s.rank}</span>{' '}
+                      <span className={`tag ${RANKS[s.rank]?.cls ?? 'user'}`}>hạng {s.rank}</span>{' '}
                       {s.username ?? `#${s.playerId}`} · <span className="muted-sm">{money(s.strength)}</span>
                       {s.net !== null ? (
                         <b style={{ marginLeft: '.4rem', color: s.net > 0 ? 'var(--success)' : s.net < 0 ? 'var(--danger)' : undefined }}>
