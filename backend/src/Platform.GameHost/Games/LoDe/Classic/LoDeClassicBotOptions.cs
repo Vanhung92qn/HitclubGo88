@@ -4,7 +4,7 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 
 /// <summary>
 /// Lô Đề's bots (gid 302), read once at startup — display-only (docs/THIET-KE-LO-DE.md §19; owner 2026-10-29: "Chưa có bảng
-/// xếp hạng ảo, chưa có chat ảo"): the crowd's names talk in its chat room and win on
+/// xếp hạng ảo, chưa có chat ảo"): the crowd's names talk in its chat room (<see cref="LoDeClassicBotChatter"/>) and win on
 /// its ranking (<see cref="LoDeClassicVirtualTop"/>), each with a switch of its own. No bot buys a ticket, on or off.
 /// </summary>
 internal sealed class LoDeClassicBotOptions

@@ -143,7 +143,6 @@ internal sealed class LoDeSieuTocBotChatter
             PlanCalls(stream, now, present, fullness);
         }
 
-        var inRoom = present.Select(name => name.PlayerId).ToHashSet();
         var due = _waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
         _waiting.RemoveAll(line => line.DueAt <= now);
         if (IdleLine(present, now, fullness) is { } idle)
@@ -151,6 +150,10 @@ internal sealed class LoDeSieuTocBotChatter
             due.Add(idle);
         }
 
+        // A speaker is checked against the room as it is now: the names worked out up to PresentEvery ago may have gone.
+        var inRoom = due.Count == 0
+            ? []
+            : CrowdNames.InUse(_identities, LoDeSieuTocOptions.GameId, CrowdUseKind.Guests, now, _uses, _calendar).Select(identity => identity.Id).ToHashSet();
         foreach (var line in due)
         {
             // A call told once its draw closed would call nothing: dropped, with its reaction.

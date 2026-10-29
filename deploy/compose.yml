@@ -139,6 +139,13 @@ x-app: &app
     # Lô Đề's virtual top: ON unless LODE_CLASSIC_VIRTUAL_TOP_ENABLED=false. Invented amounts in its ranking (/lode/winner-list)
     # only — take it off alone before real money or a grand opening.
     LoDe__Classic__Bots__VirtualTopEnabled: "${LODE_CLASSIC_VIRTUAL_TOP_ENABLED:-true}"
+    # Lô Đề's bot chat (game 302; owner 2026-10-29: "Chưa có chat ảo", docs/THIET-KE-LO-DE.md §19): the crowd's names in its
+    # chat room — 40 at the evening's peak scaled by the hour (BotAudience 302), 15 minutes each — call stations on sale, say
+    # how they did once a station's sheet is kept, read its numbers. These two lines moved games 303, 407, 420 and 507's names
+    # once more, at the deploy that brought them. ON unless LODE_CLASSIC_BOTS_CHAT_ENABLED=false; 10 lines a minute a host.
+    Crowd__Uses__302__Guests__Size: "40"
+    Crowd__Uses__302__Guests__StayMinutes: "15"
+    LoDe__Classic__Bots__ChatEnabled: "${LODE_CLASSIC_BOTS_CHAT_ENABLED:-true}"
     # Bầu Cua's jackpots, Lộc Thú (16) and thường (12) (owner 2026-10-18, docs/THIET-KE-HU.md model A — LAB ONLY): never popped
     # by themselves — only on an operator's jackpot-pop (docs/VAN-HANH.md §20), in a round no wallet bet in, shared to the
     # crowd's names each game's virtual table (above) showed on the gate: display only, no ledger. ON, written here and not in

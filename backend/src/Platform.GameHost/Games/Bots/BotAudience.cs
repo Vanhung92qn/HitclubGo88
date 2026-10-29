@@ -34,6 +34,9 @@ internal static class BotAudience
         // Lô Đề Nhanh (303), whose screen shows no count: the curve sets how many of the crowd's names are in its chat room
         // and how its virtual top's day goes (owner 2026-10-29: "Xếp hạng, bot chat ảo").
         303 => 100,
+        // Lô Đề (302) as Lô Đề Nhanh: the curve sets how many of the crowd's names are in its chat room (owner 2026-10-29:
+        // "Chưa có chat ảo"); its virtual top goes by the stations' results, not by the day.
+        302 => 100,
         _ => 0,
     };
 

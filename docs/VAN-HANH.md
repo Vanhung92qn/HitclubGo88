@@ -2159,6 +2159,8 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 
 - **Vinh danh ảo 302** (`THIET-KE-LO-DE.md` §19): `LoDe__Classic__Bots__VirtualTopEnabled` (compose: BẬT trừ khi
   `LODE_CLASSIC_VIRTUAL_TOP_ENABLED=false`) và `Crowd__Uses__302__Racers__Size` (20). Chỉ hiển thị — tắt riêng trước khi có tiền thật.
+- **Bot chat 302** (§19): `LoDe__Classic__Bots__ChatEnabled` (BẬT trừ khi `LODE_CLASSIC_BOTS_CHAT_ENABLED=false`), `Crowd__Uses__302__Guests__*`
+  (40 tên lúc đông, 15 phút mỗi tên), 10 dòng/phút mỗi host. Log cần xem: `Lô Đề bot chat is on and Crowd:Uses:302 names no guests` (Error).
 - **Công tắc 302 MỞ** từ 2026-10-29 10:26 UTC (chủ dự án duyệt; V130 đưa game vào ĐÓNG). V132 (`20261029163000_LoDeClassic`) thêm lịch 36 đài (`game.lode_station`), bảng giải giữ mãi
   (`game.lode_sheet`), nhật ký đọc nguồn (`game.lode_sheet_fetch`) và danh mục ba miền. Mở/đóng như 303: `game-switch 302 open --by
   <tên> --note "<lý do>"`. Đóng: không mở kỳ mới; kỳ đang bán vẫn bán tới chốt sổ, vẫn được đọc kết quả và quyết toán.

@@ -172,10 +172,14 @@ internal static class LoDeChatComposer
     }
 
     /// <summary>An idle word: a greeting, a laugh, a wish — never a claim about the board.</summary>
-    public static string Idle(bool slang, Random random)
+    public static string Idle(bool slang, Random random) => Idle(IdleWords, slang, random);
+
+    /// <summary>An idle word of <paramref name="words"/> — a game's own (Lô Đề's speaks of stations, Lô Đề Nhanh's of streams) —, typed as a person types.</summary>
+    public static string Idle(IReadOnlyList<string> words, bool slang, Random random)
     {
+        ArgumentNullException.ThrowIfNull(words);
         ArgumentNullException.ThrowIfNull(random);
-        var core = slang && random.Next(100) < SlangShare ? Pick(IdleSlang, random) : Pick(IdleWords, random);
+        var core = slang && random.Next(100) < SlangShare ? Pick(IdleSlang, random) : words[random.Next(words.Count)];
         return Fit(Noise(Pick(IdlePrefixes, random) + core, random) + Pick(IdleTails, random), core);
     }
 

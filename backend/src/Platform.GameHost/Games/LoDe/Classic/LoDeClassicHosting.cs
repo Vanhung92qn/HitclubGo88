@@ -15,8 +15,8 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 
 /// <summary>
 /// Lô Đề (gid 302) in the game host (docs/THIET-KE-LO-DE.md §5.2, §8): the family's stores and the game's own (stations,
-/// kept sheets), the two sources over HTTP, the draw driver (a drain participant: it hands its lease over), the bots'
-/// options and the ranking's virtual top (§19, <see cref="LoDeClassicBotOptions"/>), the REST calls
+/// kept sheets), the two sources over HTTP, the draw driver (a drain participant: it hands its lease over), the bots —
+/// the chat room's names and the ranking's virtual top (§19, <see cref="LoDeClassicBotOptions"/>) —, the REST calls
 /// under <see cref="LoDeClassicRest.Prefix"/>, the chat socket at <see cref="LoDeClassicRest.SocketPath"/> (its room "lode",
 /// this host's) and the live board's at <see cref="LoDeClassicRest.LivePath"/>. Requires the realtime services
 /// (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>): the database door, the sockets' cap, the drain, the bus.
@@ -74,6 +74,12 @@ internal static class LoDeClassicHosting
             // Not AddHostedService: one hosted service an implementation type, and 303's room is a LoDeChatRoom too.
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
+            .AddSingleton(provider => new LoDeClassicBotChatter(
+                provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId),
+                provider.GetRequiredService<LoDeClassicBotOptions>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<CrowdUses>()))
+            .AddHostedService<LoDeClassicBotChatterLoop>()
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,
                 http => RateLimitPartition.GetTokenBucketLimiter(ClientAddress.PartitionOf(http), _ => RealtimeEndpoints.OpeningsBucket(realtime))));

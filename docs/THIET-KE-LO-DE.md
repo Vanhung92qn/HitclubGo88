@@ -442,5 +442,17 @@ tên đám đông (kind 3), 0 vé, 0 dòng DB, 0 bút toán (test REST đếm).
   người; ngày chưa tới không ai. Client hỏi từng ngày (`from` = `to`, `RankingPopup.ts:36-41`; trước 18:45 là hôm qua, LC:147) ⇒
   `/lode/winner-list` của một ngày trộn người thắng thật (đã loại tài khoản thử, kind 3) với người đua theo số tiền, lấy 20, `city_name` là
   tên đài. Công tắc riêng `LoDe__Classic__Bots__VirtualTopEnabled` (tắt trước khi có tiền thật / Grand Opening).
-- Thêm chỗ dùng tên cho 302 (gid nhỏ nhất trong các game có tên đám đông) ⇒ tên khách/người đua của 303, 407, 420, 507 xáo lại MỘT lần lúc
-  deploy, như lúc thêm 303.
+- **Bot chat** (`LoDeClassicBotChatter` + `LoDeClassicBotChatterLoop`, mỗi host, nói với người của host đó; phòng `lode`): tên của
+  `Crowd__Uses__302__Guests` (40 lúc đông nhất × độ đầy theo giờ — `BotAudience` 302 = 100 —, 15 phút mỗi tên).
+  - Gọi số: 20–40 s một lần lúc đông (thưa dần theo độ đầy), **dày gấp 2,5** trong 90 phút trước một giờ chốt; trên một đài **đang bán**
+    (hôm nay trước giờ chốt, hết thì của ngày kế), Miền Bắc nặng gấp 3; loại như 303 (`LoDeChatComposer.DrawCall`) nhưng **không bao giờ
+    3 càng cho đài miền Nam** (Nam không bán, L5); tên đài đứng đầu câu ("Bình Định đề 27 nào", Bắc là "MB"/"miền bắc").
+  - Phản ứng: vòng lặp đọc bảng giữ của hôm nay 10 s một lần; đài thấy lần đầu ⇒ 60 % người đã gọi đài đó nói mình ăn/trượt, **tính bằng
+    luật của chính game** (`LoDeChatComposer.OutcomeOf`); 50 % một tên đọc một số trên bảng, có tên đài. Bảng đã giữ trước lần nhìn đầu
+    của host (host vừa lên) ⇒ không phản ứng.
+  - Câu vu vơ của Lô Đề (không nói "1p/3p/5p" như 303), 12–24 s một lần lúc đông. Trần `ChatPerMinute` (mặc định 10), dồn tối đa 5.
+  - 🔴 Bắt được nhờ test: danh sách người trong phòng đệm 10 s ⇒ một tên vừa hết lượt ở còn nói tới 10 s. Giờ người nói được kiểm với phòng
+    **đúng lúc nói**; cùng hình dạng ở bot chat 303 ⇒ vá luôn (các bot chat của làn khác không dùng khuôn này).
+  - Công tắc `LoDe__Classic__Bots__ChatEnabled`; bật mà không có dòng Guests ⇒ Error lúc khởi động ("nobody talks").
+- Thêm chỗ dùng tên cho 302 (gid nhỏ nhất trong các game có tên đám đông) ⇒ tên khách/người đua của 303, 407, 420, 507 xáo lại mỗi lần
+  deploy thêm dòng Crowd:Uses của 302 (hai lần: top ảo, rồi chat), như lúc thêm 303.
