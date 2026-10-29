@@ -143,6 +143,32 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// An ask that cannot pop for want of names on its gate is told so, even when auto-lose then strikes the round (the review of
+    /// 2026-10-29): no result was set, so the set result's reason would be untrue.
+    /// </summary>
+    [Fact]
+    public async Task An_ask_with_nobody_on_its_gate_is_cancelled_for_that_even_when_auto_lose_strikes()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct, RongHoWorld.SignUpClosed);
+        await world.ArmAutoLoseAsync(100, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Dragon, 10_000)));
+        // The virtual table showed nobody on Hòa (gate 3).
+        Assert.True((await new RongHoJackpotAsker(db.App).AskAsync(507, (int)Gate.Tie, "the tests", null, Ct)).Stands);
+
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(32), Ct);
+        var closed = await world.Store.CloseAsync(lease, round.Id, Shown, Ct);
+
+        Assert.Equal(JackpotPopStatus.Cancelled, closed.Jackpot!.Status);
+        Assert.Equal(JackpotStore.Reasons.NobodyOnTheGate(round.Gn), closed.Jackpot.Reason);
+        // Auto-lose did strike: the wallet's Rồng lost.
+        Assert.NotEqual(Winner.Dragon, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Coup.Winner);
+    }
+
+    /// <summary>
     /// The worker's ask of a round a wallet already bet: on the asked gate it is written cancelled, with the reason; on another
     /// gate it stands (the owner, 2026-10-29: "nếu có người thật đang đặt cược cửa đó thì không cho set").
     /// </summary>

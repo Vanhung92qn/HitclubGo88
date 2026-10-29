@@ -177,6 +177,30 @@ public sealed class RongHoSchemaTests(PostgresFixture fixture)
         Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => peek.ExecuteScalarAsync(Ct))).SqlState);
     }
 
+    /// <summary>
+    /// V104: an override only ever leaves pending (1 -> 2, 1 -> 3); the admin role's UPDATE of status cannot bring a cancelled one
+    /// back past the set function's checks (the review of 2026-10-29).
+    /// </summary>
+    [Fact]
+    public async Task A_cancelled_override_is_never_pending_again()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var roundId = await OpenAsync(db, 1);
+        await using (var insert = db.Admin.CreateCommand($"INSERT INTO game.rongho_result_override (game_id, round_id, coup_kind, created_by) VALUES (507, {roundId}, 4, 'admin:tester')"))
+        {
+            await insert.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        await using (var cancel = backoffice.CreateCommand("UPDATE game.rongho_result_override SET status = 3, reason = 'Admin huỷ lệnh.' WHERE status = 1"))
+        {
+            Assert.Equal(1, await cancel.ExecuteNonQueryAsync(Ct));
+        }
+
+        await using var revive = backoffice.CreateCommand("UPDATE game.rongho_result_override SET status = 1, reason = NULL WHERE status = 3");
+        Assert.Equal("GAM01", (await Assert.ThrowsAsync<PostgresException>(() => revive.ExecuteNonQueryAsync(Ct))).SqlState);
+    }
+
     private static async Task<long> OpenAsync(TestDatabase db, long gn)
     {
         await using var command = db.App.CreateCommand(

@@ -63,6 +63,26 @@ ALTER TABLE game.rongho_result_override ADD CONSTRAINT ck_rro_reason CHECK (reas
 
 CREATE INDEX ix_rongho_result_override_round ON game.rongho_result_override (round_id) WHERE round_id IS NOT NULL;
 
+-- An override only ever leaves pending: 1 -> 2 (applied) or 1 -> 3 (cancelled), never back (the review of 2026-10-29: the admin
+-- role's UPDATE of status could otherwise revive a cancelled one past the set function's checks). Assert-only, no side effect.
+CREATE FUNCTION game.rongho_result_override_assert_transition() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF NEW.status IS DISTINCT FROM OLD.status AND NOT (OLD.status = 1 AND NEW.status IN (2, 3)) THEN
+        RAISE EXCEPTION 'rongho result override % cannot go from status % to %', OLD.id, OLD.status, NEW.status
+            USING ERRCODE = 'GAM01';
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER trg_rongho_result_override_assert_transition
+    BEFORE UPDATE OF status ON game.rongho_result_override
+    FOR EACH ROW
+    EXECUTE FUNCTION game.rongho_result_override_assert_transition();
+
 -- The admin host only cancels (clear); a new override is written by the set function alone.
 REVOKE INSERT ON game.rongho_result_override FROM backoffice_app;
 GRANT UPDATE (status, reason) ON game.rongho_result_override TO backoffice_app;

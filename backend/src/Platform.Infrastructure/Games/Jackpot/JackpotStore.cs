@@ -382,7 +382,9 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
             var shares = wallet || forced ? [] : JackpotShares.Split(amount, names);
             if (shares.Count == 0)
             {
-                var reason = wallet ? walletReason(gn) : forced ? Reasons.ForcedAtClose(gn) : Reasons.NobodyOnTheGate(gn);
+                // Nobody on the gate before forced: a gate-scoped game's auto-lose may strike a round whose ask could not pop for
+                // want of names, and no result was set there (the review of 2026-10-29).
+                var reason = wallet ? walletReason(gn) : (names.Count == 0 || !forced) ? Reasons.NobodyOnTheGate(gn) : Reasons.ForcedAtClose(gn);
                 decided = await CancelAsync(connection, transaction, ask.Id, reason, cancellationToken).ConfigureAwait(false);
             }
             else
