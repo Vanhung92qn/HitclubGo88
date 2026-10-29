@@ -35,7 +35,7 @@ Mục mới nhất ở trên cùng.
   build từ worktree đầy đủ, `tools/vps.sh client …`); deploy backend trước client thì thanh trượt cũ vẫn cho nấc 21b…, server từ chối.
 - **Gộp lần hai**: lúc push, `origin/main` đã thêm trang set kết quả Baccarat (`cffb90f`, V152 `20261029150000_BaccaratAdminTable`) ⇒ gộp vào `merge/xito`; chỉ `LiveMigrationTests` (lấy 4 danh sách của `main`, chèn `XiTo` như trên) và nhật ký xung đột.
 - **Còn**: chủ dự án duyệt deploy (2026-10-29: "Deploy xong bạn mở MCP devtools chrome test luôn như một user đang chơi"); phát hành vá client #13; mở công tắc 6, 7 cho lượt thử; cockpit hai ghế, `e2e/cockpit/verify.sh 6` và `7`.
-## 2026-10-29 — Baccarat Kim Tài: trang "Chỉnh cầu" mới (bàn nỉ, 12 kết quả, 6 bảng cầu như game) + bảng ván V152
+## 2026-10-29 — Baccarat Kim Tài: trang "Chỉnh cầu" mới (bàn nỉ, 12 kết quả, 6 bảng cầu như game) + bảng ván V152 — production `cffb90f`
 
 - **Việc**: chủ dự án "làm giao diện kiểu như trang chỉnh bầu cua, tài xỉu, xóc đĩa … mà đẹp hơn, có chất riêng và sự mới mẻ hơn",
   đưa 21 asset cắt từ client; kế hoạch "DUYỆT". Cùng lượt chủ dự án chốt: **Kim Tài không có hũ**; Livestream chờ luồng live.
@@ -61,6 +61,17 @@ Mục mới nhất ở trên cùng.
     Chrome headless sáng/tối, 1400px và khung 390px.
   - Điều khiển bằng giao thức DevTools: "Nhà lời nhất" chọn Con thắng +1.670.000 (tính tay khớp), "Bẻ cầu" ra Cái sau Con bệt 4, Đặt
     cầu / auto thua 55% ra toast, đồng hồ đếm 11 → 9, 296 ảnh 0 hỏng, 0 tràn ngang.
+- **Deploy** (chủ dự án: "Deploy cả gói, kèm Poker"): `main` `cffb90f` (= Poker `9020c87` + 2 commit này), `--without-staging
+  --without-ci` từ `C:\deploy-baccarat`.
+  - `live api revision = cffb90f`; game host xanh lam `cffb90f`, xanh lá đã xả.
+  - game-probe PASS 16: game 6 ĐÓNG do V110, 420 chạy ván #78.
+  - Admin `https://admin.<host>` revision `cffb90f`; bundle mới có trang.
+  - `/baccarat/*.png` 200 `image/png`, mã băm trùng ảnh của chủ dự án.
+  - `GET …/420/baccarat-table` chưa đăng nhập ⇒ 401.
+  - Hàm trên dữ liệu thật: ván #79 đang cược không có lá, lịch sử 78/78 ván đã trả thưởng.
+  - Chủ hàm `admin_board_reader`, SECURITY DEFINER; `backoffice_app` EXECUTE có, `platform_app` không.
+  - Log admin / game host / API / worker 15 phút: 0 Error.
+  - Đối soát sạch (5.638 tài khoản, 209.395 giao dịch).
 - **Cạm bẫy**:
   - Cột trái là lưới con không khai cột ⇒ lưới tự nới theo bảng người cược (min-width) và tràn dưới cột phải: phải
     `grid-template-columns: minmax(0, 1fr)`.
