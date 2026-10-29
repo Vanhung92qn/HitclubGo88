@@ -361,6 +361,7 @@ internal static class HistoryWords
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
         4 => "Mậu Binh",
         5 => "Liêng",
+        6 => "Poker",       // the client's own name for the game (AloneInvitePopup.ts:132, InvitePopup.ts:91)
         8 => "Phỏm",
         _ => "Game bài",
     };

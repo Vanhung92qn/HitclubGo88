@@ -9,12 +9,20 @@ using Platform.Protocol.Cc30;
 namespace Platform.GameHost.Games.Baccarat;
 
 /// <summary>
-/// The one Baccarat Kim Tài table as this host holds it — Sicbo's room without its virtual guests (the virtual table comes
-/// later, docs/THIET-KE-BACCARAT.md §4.12): the sockets that joined it, their players' balances, the seven seats and the
-/// table's chat. The seats go to the seven richest at the table, chosen anew each round; a player who joins among the seven
-/// richest sits at once in an empty seat. A player's balances come from the join's or the round's read and from the bus
-/// (<see cref="Cc30Bus"/>), newest kept. Every member is a socket of this host: a player on two hosts is counted by each —
-/// only one colour serves at a time. The chat is this host's too: a line reaches the sockets of the host that tells it.
+/// A guest of the virtual table for a round (<see cref="BaccaratVirtualTable"/>): a crowd name's id and name with the money the
+/// virtual table gives it — no socket, no wallet behind it.
+/// </summary>
+internal readonly record struct BaccaratGuest(long PlayerId, string DisplayName, long Money);
+
+/// <summary>
+/// The one Baccarat Kim Tài table as this host holds it — Sicbo's room: the sockets that joined it, their players' balances,
+/// the round's guests (the virtual table's crowd names, <see cref="BaccaratVirtualTable"/>), the seven seats and the table's
+/// chat. The seats go to the seven richest at the table, a player or a guest alike, chosen anew each round (Sicbo's rule of
+/// 2026-10-14: "người với bot như nhau, ai nhiều tiền thì được ngồi ghế"), and a player who joins among the seven richest sits
+/// at once, in an empty seat or a poorer guest's. A player's balances come from the join's or the round's read and from the
+/// bus (<see cref="Cc30Bus"/>), newest kept; a guest's money is the virtual table's alone, which no balance of the bus
+/// touches. Every member is a socket of this host: a player on two hosts is counted by each — only one colour serves at a
+/// time. The chat is this host's too: a line reaches the sockets of the host that tells it (<see cref="Tell"/>).
 /// </summary>
 internal sealed class BaccaratRoom(Cc30Clock clock)
 {
@@ -30,6 +38,7 @@ internal sealed class BaccaratRoom(Cc30Clock clock)
 
     private readonly Lock _lock = new();
     private readonly Dictionary<long, Member> _members = [];
+    private readonly Dictionary<long, BaccaratGuest> _guests = [];
     private readonly Queue<JsonObject> _chat = new(ChatKept);
     private long[] _seated = [];
 
@@ -41,6 +50,18 @@ internal sealed class BaccaratRoom(Cc30Clock clock)
             lock (_lock)
             {
                 return _members.Count;
+            }
+        }
+    }
+
+    /// <summary>The round's guests at the table: the virtual table's crowd names, none while it is off.</summary>
+    public int GuestCount
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _guests.Count;
             }
         }
     }
@@ -79,12 +100,36 @@ internal sealed class BaccaratRoom(Cc30Clock clock)
         }
     }
 
-    /// <summary>A player's balances, kept when newer than what the table holds; false for anybody else, or not newer.</summary>
+    /// <summary>The tests' own: the player without a socket leaves the table.</summary>
+    internal void Leave(long playerId)
+    {
+        lock (_lock)
+        {
+            _members.Remove(playerId);
+        }
+    }
+
+    /// <summary>
+    /// A player's balances, kept when newer than what the table holds; false for anybody else, or not newer. Never a guest's:
+    /// its money is the virtual table's (<see cref="Show"/>).
+    /// </summary>
     public bool Offer(PlayerBalances balances)
     {
         lock (_lock)
         {
             return _members.TryGetValue(balances.PlayerId, out var member) && member.Offer(balances);
+        }
+    }
+
+    /// <summary>A guest's money as the virtual table moved it (<see cref="BaccaratVirtualTable"/>); nothing for anybody else.</summary>
+    public void Show(long guestId, long money)
+    {
+        lock (_lock)
+        {
+            if (_guests.TryGetValue(guestId, out var guest))
+            {
+                _guests[guestId] = guest with { Money = money };
+            }
         }
     }
 
@@ -115,21 +160,71 @@ internal sealed class BaccaratRoom(Cc30Clock clock)
         }
     }
 
-    /// <summary>A round's seats: the seven richest at the table sit — ties to the lower id —, the richest first, for the round.</summary>
-    public void Seat()
+    /// <summary>
+    /// A round's seats: <paramref name="guests"/> are its guests from now on (the virtual table's, with their money). The seven
+    /// richest at the table sit, a player or a guest alike — by the money the table holds, ties to the lower id —, the richest
+    /// first. They keep their seats through the round; a player who leaves the table leaves an empty seat, which a player
+    /// joining among the seven richest takes.
+    /// </summary>
+    public void Seat(IReadOnlyList<BaccaratGuest> guests)
     {
+        ArgumentNullException.ThrowIfNull(guests);
         lock (_lock)
         {
-            _seated = [.. Ranked().Take(SeatCount).Select(member => member.PlayerId)];
+            _guests.Clear();
+            foreach (var guest in guests)
+            {
+                if (!_members.ContainsKey(guest.PlayerId))
+                {
+                    _guests.TryAdd(guest.PlayerId, guest);
+                }
+            }
+
+            _seated = [.. Ranked().Take(SeatCount).Select(entry => entry.PlayerId)];
         }
     }
 
-    /// <summary>Everybody at the table, the richest first (ties: the lower id): the players list (<c>getTablePlayers</c>).</summary>
+    /// <summary>
+    /// How <paramref name="guests"/> would sit beside the players at the table now (<see cref="Seat"/>): how many of them take a
+    /// seat — the richest of them —, and the most a player left standing holds (0 for none). What the virtual table plans the
+    /// seated guests' bets by: never below anybody standing.
+    /// </summary>
+    public (int Seats, long StandingPlayersMoney) SeatsFor(IReadOnlyList<BaccaratGuest> guests)
+    {
+        ArgumentNullException.ThrowIfNull(guests);
+        lock (_lock)
+        {
+            var everybody = _members.Values.Select(member => (member.PlayerId, Money: member.Balances.Gold, Guest: false))
+                .Concat(guests.Where(guest => !_members.ContainsKey(guest.PlayerId)).Select(guest => (guest.PlayerId, guest.Money, Guest: true)))
+                .OrderByDescending(entry => entry.Money)
+                .ThenBy(entry => entry.PlayerId)
+                .ToList();
+            return (everybody.Take(SeatCount).Count(entry => entry.Guest),
+                everybody.Skip(SeatCount).Where(entry => !entry.Guest).Select(entry => entry.Money).DefaultIfEmpty(0).Max());
+        }
+    }
+
+    /// <summary>The round's guests: the crowd names the virtual table has at the table now, with their money.</summary>
+    public IReadOnlyList<BaccaratGuest> Guests()
+    {
+        lock (_lock)
+        {
+            return [.. _guests.Values];
+        }
+    }
+
+    /// <summary>
+    /// Everybody at the table, the richest first (ties: the lower id): the players with a socket here and the round's guests,
+    /// each with the money the table holds — the players list of the table (<c>getTablePlayers</c>, BaccaratRest).
+    /// </summary>
     public IReadOnlyList<BaccaratSeat> Everybody()
     {
         lock (_lock)
         {
-            return [.. Ranked().Select(SeatOf)];
+            return [.. _members.Values.Select(SeatOf)
+                .Concat(_guests.Values.Where(guest => !_members.ContainsKey(guest.PlayerId)).Select(SeatOf))
+                .OrderByDescending(seat => seat.Money)
+                .ThenBy(seat => seat.PlayerId)];
         }
     }
 
@@ -138,14 +233,29 @@ internal sealed class BaccaratRoom(Cc30Clock clock)
     {
         lock (_lock)
         {
-            return [.. _seated.Where(_members.ContainsKey).Select(playerId => SeatOf(_members[playerId]))];
+            var seats = new List<BaccaratSeat>(_seated.Length);
+            foreach (var playerId in _seated)
+            {
+                if (_members.TryGetValue(playerId, out var member))
+                {
+                    seats.Add(SeatOf(member));
+                }
+                else if (_guests.TryGetValue(playerId, out var guest))
+                {
+                    seats.Add(SeatOf(guest));
+                }
+            }
+
+            return seats;
         }
     }
 
     /// <summary>
     /// A chat line of the table — <c>chat-message</c> on its channel ({senderName, content "&lt;id&gt;:::&lt;text&gt;", groupId,
     /// av}, as Sicbo's) — under its writer's id, written once: kept for the next <c>get-chat-history</c>, and queued, encoded
-    /// once, to every socket of this host that opened the channel.
+    /// once, to every socket of this host that opened the channel. The client splits it at the first ":::" and shows the text
+    /// over the writer's seat when the id is seated, in the chat box alone otherwise (GameWriter3971.ts:507-527). A player's
+    /// line (<see cref="BaccaratSession"/>) and a guest's (<see cref="BaccaratBotChatter"/>) alike.
     /// </summary>
     public void Tell(long writerId, string writerName, string text)
     {
@@ -199,29 +309,55 @@ internal sealed class BaccaratRoom(Cc30Clock clock)
         return member;
     }
 
-    // Everybody at the table, the richest first (ties: the lower id). Under the lock.
-    private IEnumerable<Member> Ranked() =>
-        _members.Values.OrderByDescending(member => member.Balances.Gold).ThenBy(member => member.PlayerId);
+    // Everybody at the table with the money the table holds, the richest first (ties: the lower id). Under the lock.
+    private IEnumerable<(long PlayerId, long Money)> Ranked() =>
+        _members.Values.Select(member => (member.PlayerId, Money: member.Balances.Gold))
+            .Concat(_guests.Values.Select(guest => (guest.PlayerId, guest.Money)))
+            .OrderByDescending(entry => entry.Money)
+            .ThenBy(entry => entry.PlayerId);
 
     private static BaccaratSeat SeatOf(Member member) => new(member.PlayerId, member.DisplayName, AvatarOf(member.PlayerId), member.Balances.Gold);
 
-    // A player without a seat sits at once in an empty seat — a seated player's who left — or a free one. A seated player keeps
-    // its seat through the round: the next round seats everybody anew. Under the lock.
+    private static BaccaratSeat SeatOf(BaccaratGuest guest) => new(guest.PlayerId, guest.DisplayName, AvatarOf(guest.PlayerId), guest.Money);
+
+    // A player without a seat sits at once when it is among the seven richest at the table: in an empty seat — a seated
+    // player's who left —, else in the poorest seated guest's when richer than it. A seated player keeps its seat through the
+    // round, a poorer one too: the next round seats everybody anew. Under the lock.
     private void SeatIfStanding(long playerId)
     {
-        if (Array.IndexOf(_seated, playerId) >= 0)
+        if (Array.IndexOf(_seated, playerId) >= 0 || !Ranked().Take(SeatCount).Any(entry => entry.PlayerId == playerId))
         {
             return;
         }
 
-        var empty = Array.FindIndex(_seated, id => !_members.ContainsKey(id));
+        var empty = Array.FindIndex(_seated, id => !_members.ContainsKey(id) && !_guests.ContainsKey(id));
         if (empty >= 0)
         {
             _seated[empty] = playerId;
+            return;
         }
-        else if (_seated.Length < SeatCount)
+
+        if (_seated.Length < SeatCount)
         {
             _seated = [.. _seated, playerId];
+            return;
+        }
+
+        var gold = _members[playerId].Balances.Gold;
+        var poorest = -1;
+        for (var seat = 0; seat < _seated.Length; seat++)
+        {
+            if (_guests.TryGetValue(_seated[seat], out var guest)
+                && (poorest < 0 || guest.Money < _guests[_seated[poorest]].Money
+                    || (guest.Money == _guests[_seated[poorest]].Money && guest.PlayerId > _seated[poorest])))
+            {
+                poorest = seat;
+            }
+        }
+
+        if (poorest >= 0 && (gold > _guests[_seated[poorest]].Money || (gold == _guests[_seated[poorest]].Money && playerId < _seated[poorest])))
+        {
+            _seated[poorest] = playerId;
         }
     }
 

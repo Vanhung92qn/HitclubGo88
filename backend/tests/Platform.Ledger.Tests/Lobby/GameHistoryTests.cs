@@ -285,13 +285,14 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
 
     /// <summary>
     /// Each card game on the tables is named as its client names it (textclient.ts:311 sam_name, :271 binh_name, :266
-    /// lieng_name); a card game the history does not know yet is "Game bài", never a blank.
+    /// lieng_name; AloneInvitePopup.ts:132 Poker); a card game the history does not know yet is "Game bài", never a blank.
     /// </summary>
     [Theory]
     [InlineData(1, "Tiến Lên MN")]
     [InlineData(2, "Sâm Lốc")]
     [InlineData(4, "Mậu Binh")]
     [InlineData(5, "Liêng")]
+    [InlineData(6, "Poker")]
     [InlineData(8, "Phỏm")]
     [InlineData(3, "Game bài")]
     public void A_card_game_is_named_by_its_clients_name_in_the_history(long gameId, string service)

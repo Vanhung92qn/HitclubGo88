@@ -35,8 +35,10 @@ Năm quyết định đề xuất:
 `310` sảnh, nối lại (`glt`/`mst`), 7 ghế, chat, lịch sử cược của mình, thống kê/cầu, top thắng ngày, danh sách người chơi; công tắc
 game; đối soát; huỷ-hoàn khi server chết; nén sổ cái P7b + "lịch sử chơi" sảnh; **set kết quả + auto thua** (móng admin có sẵn).
 
-**Ngoài (để sau, chờ chủ dự án chọn — §10.Q7):** bàn ảo + bot chat + vinh danh ảo (khuôn Sicbo §4.12), hũ (client có, ảnh luật không
-nhắc), bốn bản 316/504/324/328, nặn bài (tuỳ chọn hiển thị cục bộ — không cần server).
+**Bước tiếp (Q7, làm 2026-10-29 — §4.12):** bàn ảo + bot chat + vinh danh ảo, khuôn Sicbo.
+
+**Ngoài (để sau):** hũ (client có, ảnh luật không nhắc — chờ chủ dự án chọn luật), bốn bản 316/504/324/328 (chờ luồng Livestream),
+nặn bài (tuỳ chọn hiển thị cục bộ — không cần server).
 
 ## 2. Họ game và bản (CLAUDE.md §2 — "Họ game và bản game")
 
@@ -237,9 +239,52 @@ nguồn `baccarat_round` (khuôn Sicbo).
 - Chỉ khi đăng ký đóng (lab-gate), đọc `result_control` trong giao dịch khoá, mọi bật/tắt ghi `audit.event`. Trang admin: thêm Baccarat vào
   trang "Chỉnh cầu" và "Auto thua" (đọc "game nào hỗ trợ"). MD5 lệch ở ván bị can thiệp: phải **kiểm client không vỡ** (e2e).
 
-### 4.12 Bàn ảo + bot chat (để sau — §10.Q7)
-Khuôn Sicbo §4.12 / `THIET-KE-BOT-CHUNG.md` §3.1: khách kind 3 từ `CrowdNames`, tiền ảo chỉ trong bộ nhớ, 0 dòng DB; người kể trộn tiền
-ảo vào `tbd`/`lbd`/`prd`/`pwr`. Bản 1 chạy không bàn ảo (bàn chỉ có người thật) để đường tiền được kiểm riêng trước.
+### 4.12 Bàn ảo + bot chat + Vinh danh ảo (Q7 — làm 2026-10-29, khuôn Sicbo §4.12)
+Chủ dự án chốt Q7 "ngay sau khi đường tiền chạy trên production" và giao "làm phần còn lại như bàn ảo, chat…" (2026-10-29). Đúng
+khuôn Sicbo (`THIET-KE-SICBO.md` §4.11–4.12, `THIET-KE-BOT-CHUNG.md` §3.1 loại 1 "toàn ảo"): **chỉ hiển thị** — không cược, không dòng
+DB, không bút toán; tiền khách chỉ trong bộ nhớ từng host. Chỗ khác Sicbo ghi dưới đây.
+
+- **Khách** (`BaccaratCrowd`): tên đám đông kind 3 từ `CrowdNames(420, …)` lúc ván mở — không còn đường dự phòng roster bot kind 2
+  (Sicbo còn giữ). Compose: Seats 13 / 5,5 phút, Guests 90 / 5 phút, Racers 20 (số của Sicbo — cùng bàn cc30 7 ghế). Bật mà không có
+  dòng `Crowd__Uses__420` ⇒ bàn không có ai + một dòng Error lúc khởi động. Dòng 420 dời tên của game 507 một lần lúc ship (CrowdNames
+  xếp chỗ theo gid).
+- **Ghế** (`BaccaratRoom`): 7 người GIÀU NHẤT bàn, người thật hay khách như nhau (luật Sicbo 2026-10-14); người vào giữa ván lọt top 7
+  ngồi ngay vào ghế trống hoặc ghế khách nghèo nhất. Tiền ứng viên ghế đều theo log 20–200 tr (`BotSeats`), khách đứng log-chuẩn trung
+  vị 5 tr, σ 1,3, rút lại khi chạm 20 tr; thắng ảo chặn ở 200 tr. Bus số dư không chạm tiền khách.
+- **Khán giả** (`cp`): người có socket + khách + `BotAudience(420)`, đỉnh **1.000** như Sicbo (số live Kim Tài chưa đo).
+- **Một ván** (`BaccaratVirtualPlan`, thuần, hạt giống từ id ván ⇒ mọi host như nhau; khung 500 ms = một `tbr`):
+  - *Khách ngồi ghế cược* (khách đứng không cược): 92 % ván; ~3 mục/ván (Sicbo 5 trên 52 cửa; Kim Tài 5 cửa), mục 1 cửa 80 % · 2: 15 %
+    · 3: 5 %; 55 % đặt thêm cửa đang giữ; cửa mới Con 40 · Cái 46 · Hoà 8 · mỗi Đôi 3 (%); **không bao giờ cả Con lẫn Cái** (luật cho
+    phép — Q4 — nhưng người theo một cửa); tiền ý định trung vị 100K ở Con/Cái, 20K ở Hoà/Đôi (σ 1,8 như Sicbo, tối đa 30 tr), phỉnh
+    1–4 như ghế live Sicbo; không cược làm tiền mình xuống dưới khách đứng giàu nhất, người thật đứng giàu nhất hay 300 nghìn; không
+    quá trần cửa.
+  - *Đám đông "a"* trên CẢ 5 cửa mỗi ván: trung vị lúc khoá ở đỉnh Con 52 tr · Cái 58 tr · Hoà 4,5 tr · mỗi Đôi 1,8 tr (~118 tr; Tài +
+    Xỉu live Sicbo ~108 tr), × độ đầy; dao động giữa các ván, số phỉnh mỗi lượt, tỷ lệ lượt có phỉnh 1K/5K và tốc độ lượt lấy của họ
+    cửa Sicbo cùng tính chất — **Con/Cái ↔ Tài/Xỉu** (ăn 1), **Hoà/Đôi ↔ Đôi N** ("1 ăn 11", gần 9 và 12 nhất) —, bay 2/3 tốc độ live
+    (lệnh chủ dự án 2026-10-13); tiền dốc theo đường dốc live Sicbo. Mỗi lượt là tổng phỉnh của client (có phỉnh **2M**, tối đa **5**
+    phỉnh một lượt — `Config3971.ts:63-68` — Sicbo 6; `BaccaratChips`).
+  - 🔶 **Đề xuất của agent, chưa có số đo live Kim Tài** (Q6 "giữ đề xuất"): mọi con số của `BaccaratVirtualShape` — chủ dự án xem
+    thử rồi chỉnh.
+- **Kể** (`BaccaratNarrator`): `lbd` khách ghế dưới id, đám đông dưới "a"; `tbd` = tổng thật (DB) + ảo đã kể; `psm` tiền ảo. Khoá ⇒ đếm
+  hết khung. `pfe`: thắng ảo tính bằng CHÍNH `RoundRules.Settle` trên bộ bài thật của ván (kể cả ván bị lái) — khách ghế dưới id,
+  đám đông là một người cược `CrowdBettor` (id 0, không ghế, không bao giờ là người nhận) ⇒ khung `prd`/`pwr`/`tbr` không phải sửa
+  (Hoà: tiền Con/Cái của đám đông về dưới "a" phần "hoàn"). Ván huỷ ⇒ hoàn tiền ảo (cả khi bị giữ ở pha khoá).
+- **Không bao giờ** trong phần riêng của người chơi: lịch sử, ví, xếp hạng, dòng của chính nó trong `nlr`/`mst`/`cbr`/`pse`/`pfe` —
+  đều đọc DB. Auto thua / set kết quả chỉ nhìn cược thật (`AutoLose.Worst` trên cược đã khoá), không nhìn cược ảo.
+- **Bot chat** (`BaccaratBotChatter`, `BaccaratChatComposer`; mọi host): gọi cửa vừa cược (30 %, ¼ là biểu cảm "suy nghĩ"), phản ứng
+  đúng lãi/lỗ ròng của chính nó (40 %, ½ biểu cảm; hoà ròng ⇒ im), câu vu vơ mỗi 3–6 s; ngân sách 20 dòng/phút, dồn 5. Từ vựng Kim
+  Tài — Con, Cái, Hoà, Con đôi, Cái đôi — gieo từ `CHAT_SUGGEST` (`Config3971.ts:77`; bỏ "Còn cái nịt." vì chứa "cái"); ≤ 40 ký tự
+  (`ChatPopup3971.ts:39`). Câu thắng/thua/vu vơ không chứa chữ cửa nào (test giữ — đã bắt "ngồi hoài" chứa "hoà"). Biểu cảm: bàn
+  3971 có bộ `smiley_1..30` riêng nhưng CÙNG ảnh với sảnh (so từng ảnh, 2026-10-29) ⇒ dùng nguyên bảng tâm trạng của Sicbo.
+- **Vinh danh ảo** (`BaccaratVirtualTop`): khuôn Sicbo — 20 tên đua/ngày (`Crowd:Uses:420:Racers`), top 1 cuối ngày 300 tr–1 tỷ,
+  hạng k ≈ top 1 × k^-1,2; số bịa CHỈ trong `getTopWinnersInfo` của Baccarat; người thắng thật giữ đúng số của mình.
+- **Công tắc** (compose, viết thẳng như Rồng Hổ): `Baccarat__Bots__Enabled: "true"` + `Crowd__Uses__420__*` (đổi cùng một commit);
+  `BACCARAT_BOTS_CHAT_ENABLED`, `BACCARAT_VIRTUAL_TOP_ENABLED` mặc định bật (`.env` đặt `false` để tắt riêng). Mã mặc định TẮT.
+- **Kiểm:** `BaccaratVirtualTableTests` (rút như nhau mọi host; khách ghế trong tiền + trần, không cả hai bên; đám đông đủ 5 cửa, trung
+  vị ±25 %, tiền dốc; ghế 7 người giàu nhất, không ai đứng giàu hơn ghế; trả theo bộ bài thật, Hoà hoàn; hoàn khi huỷ; tắt ⇒ chỉ người
+  thật), `BaccaratChatComposerTests`, `CrowdComposeTests` (dòng 420); `BaccaratGatewayTests` trên PostgreSQL thật: tên đám đông ngồi
+  ghế, danh sách người chơi không ai đứng giàu hơn ghế, "a" trong `lbd`/`pwr`/`prd`, `tbd` khoá đủ 5 cửa, và DB **chỉ có dòng của
+  người chơi** (cược, vị thế, tổng cửa, ký quỹ, 0 bút toán trên tài khoản tên); khách nói chuyện dưới id của mình, có trong lịch sử chat.
 
 ## 5. Vá client
 
@@ -316,3 +361,7 @@ Mỗi vá ghi `VA-CLIENT.md`, build lại bằng quy trình tái lập.
   vá chat mọi số dư · set kết quả + auto thua trong bản 1.
 - **Game Livestream để sau** — "sau này có luồng Livestream mới làm game Livestream được": bản 316/504 và cả C5 324/328 (đều cần video
   người chia, `HOP-DONG-BACCARAT.md` Phụ lục A) chờ luồng Livestream.
+
+### Chủ dự án giao (2026-10-29)
+- "Tiếp tục làm phần còn lại như bàn ảo, chat … để hoàn thiện nốt" ⇒ §4.12 làm theo khuôn Sicbo. Số của `BaccaratVirtualShape` là đề
+  xuất của agent (không có số đo live Kim Tài), chờ chủ dự án xem thử rồi chỉnh. Hũ vẫn để ngỏ (ảnh luật không nhắc).

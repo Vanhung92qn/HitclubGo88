@@ -39,12 +39,12 @@ internal static class BaccaratRest
     /// <summary>The most bytes of a page's body read: the client's is about thirty.</summary>
     private const int PageBodyLimit = 256;
 
-    /// <summary>Baccarat's history reads, as Sicbo's (<c>AddSicboRest</c>): the database, the clock and the business calendar.</summary>
+    /// <summary>
+    /// Baccarat's history reads and its virtual top, as Sicbo's (<c>AddSicboRest</c>): the database, the clock and the business
+    /// calendar; the history store and the crowd names' split come with the game (<see cref="BaccaratHosting.AddBaccarat"/>).
+    /// </summary>
     public static IServiceCollection AddBaccaratRest(this IServiceCollection services) =>
-        services
-            .AddSingleton(provider => new BaccaratHistoryStore(
-                provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), provider.GetRequiredService<BaccaratOptions>().GameId))
-            .AddSingleton<ICc30History, BaccaratHistory>();
+        services.AddSingleton<BaccaratVirtualTop>().AddSingleton<ICc30History, BaccaratHistory>();
 
     public static WebApplication MapBaccaratRest(this WebApplication app)
     {
@@ -55,7 +55,11 @@ internal static class BaccaratRest
             app.Services.GetRequiredService<BaccaratHistoryStore>(),
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
-            app.Services.GetRequiredService<BaccaratRoom>());
+            app.Services.GetRequiredService<BaccaratRoom>(),
+            // The virtual top: with the virtual table on and its own switch (BaccaratBotOptions).
+            app.Services.GetRequiredService<BaccaratBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
+                ? app.Services.GetRequiredService<BaccaratVirtualTop>()
+                : null);
 
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own (as LobbyEndpoints).
@@ -78,15 +82,23 @@ internal static class BaccaratRest
 
     /// <summary>
     /// The day's top winners (BTPopupTopWinner.ts:87-99, 136-157; params size 100, c): the net winnings of today's business
-    /// day, above 0 only, best first — as Sicbo's.
+    /// day, above 0 only, best first — as Sicbo's: with the virtual top on (<see cref="BaccaratBotOptions.VirtualTopEnabled"/>),
+    /// ranked by amount among its racers (<see cref="BaccaratVirtualTop"/>), each real winner with its own amount.
     /// </summary>
     private static Task TopWinnersAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
     {
         var count = Cc30Rest.Parameter(http.Request, "size", PageLimit, 1, PageLimit);
-        var day = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
-        var winners = await rest.Database.BoundedAsync(
+        var now = rest.Time.GetUtcNow();
+        var day = rest.Calendar.BusinessDayOf(now);
+        IEnumerable<BaccaratDayWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.Store.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
+        if (rest.Top is { } top)
+        {
+            winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);
+        }
+
         return BaccaratRestBodies.TopWinners([.. winners.Select(winner => new BaccaratWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
     });
 
@@ -133,7 +145,8 @@ internal static class BaccaratRest
     }
 
     /// <summary>What the calls are answered from.</summary>
-    private sealed record Rest(Cc30RestServices Common, BaccaratHistoryStore Store, BusinessCalendar Calendar, TimeProvider Time, BaccaratRoom Room)
+    private sealed record Rest(
+        Cc30RestServices Common, BaccaratHistoryStore Store, BusinessCalendar Calendar, TimeProvider Time, BaccaratRoom Room, BaccaratVirtualTop? Top)
     {
         public DatabaseWork Database => Common.Database;
     }

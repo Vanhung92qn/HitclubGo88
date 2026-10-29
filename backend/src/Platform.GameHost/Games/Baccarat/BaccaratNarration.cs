@@ -38,6 +38,9 @@ internal static class BaccaratNarration
     /// </summary>
     public const int RoadLength = 100;
 
+    /// <summary>Who the virtual crowd's bets are settled as, within <see cref="Wins"/> only: no player's id (ids start at 1).</summary>
+    public const long CrowdBettor = 0;
+
     /// <summary>A phase held past its end (a settlement late, no next round yet) is told to end this much later.</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromSeconds(3);
 
@@ -114,13 +117,29 @@ internal static class BaccaratNarration
 
     /// <summary>
     /// What the round paid, gate by gate and player by player, from its bets and its coup — the settlement's own rules
-    /// (<see cref="RoundRules.Settle"/>), so the frames tell exactly what the ledger moved.
+    /// (<see cref="RoundRules.Settle"/>), so the frames tell exactly what the ledger moved. With what the virtual table showed
+    /// bet (<paramref name="shown"/>, <see cref="BaccaratVirtualTable"/>), settled by the same rules on the same coup: its
+    /// guests among the players, under their ids; its crowd as one more bettor, <see cref="CrowdBettor"/> — never seated,
+    /// never a recipient —, which the frames tell under "a" with every other player who is not seated.
     /// </summary>
-    public static BaccaratRoundWins Wins(BaccaratRoundRecord round, IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated)
+    public static BaccaratRoundWins Wins(
+        BaccaratRoundRecord round, IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated, BaccaratShownBets? shown = null)
     {
         ArgumentNullException.ThrowIfNull(round);
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(seated);
+        if (shown is { } virtualBets && (virtualBets.Guests.Count > 0 || virtualBets.Crowd.Count > 0))
+        {
+            // The virtual bets after the players', in their order: the rules take every bet once, in the order it was placed.
+            var next = bets.Count > 0 ? bets.Max(bet => bet.BetId) : 0;
+            bets =
+            [
+                .. bets,
+                .. virtualBets.Guests.Select(bet => bet with { BetId = ++next }),
+                .. virtualBets.Crowd.OrderBy(gate => gate.Key).Select(gate => new PlacedBet(++next, CrowdBettor, gate.Key, gate.Value)),
+            ];
+        }
+
         var outcome = RoundRules.Settle(bets, round.Coup);
         var players = outcome.Bets
             .GroupBy(bet => bet.PlayerId)
@@ -136,13 +155,14 @@ internal static class BaccaratNarration
 
     /// <summary>
     /// The bets placed since the table's last <c>tbr</c>, as its <c>lbd</c> tells them: a seated player's by gate under its id,
-    /// in seat order; everybody else's summed by gate.
+    /// in seat order; everybody else's summed by gate, with the virtual table's crowd (<paramref name="crowd"/>, by gate) — the
+    /// players' and the virtual table's guests' alike (<see cref="BaccaratVirtualTable"/>).
     /// </summary>
-    public static BaccaratNewBets NewBets(IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated)
+    public static BaccaratNewBets NewBets(IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated, IReadOnlyDictionary<int, long>? crowd = null)
     {
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(seated);
-        if (bets.Count == 0)
+        if (bets.Count == 0 && (crowd is null || crowd.Count == 0))
         {
             return BaccaratNewBets.None;
         }
@@ -164,6 +184,11 @@ internal static class BaccaratNarration
             }
 
             gates[bet.GateId] = gates.GetValueOrDefault(bet.GateId) + bet.Amount;
+        }
+
+        foreach (var (gate, amount) in crowd ?? new Dictionary<int, long>())
+        {
+            others[gate] = others.GetValueOrDefault(gate) + amount;
         }
 
         return new BaccaratNewBets(

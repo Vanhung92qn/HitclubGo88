@@ -1,0 +1,9 @@
+# poker-diff corpus v1
+# base base.js MauBinh_CardLib.ts sha256 c1a83452d0e259d001a47aab13fe1c405e133465f1c4fbfd9e460bd936e5a510
+# poker poker.js AloneCardLib.ts sha256 710117d7db3a04774accebb419f0e54725f7a00ce00d7e06406790e9c062c5b6; thresholds at AlonePokerFullScreenGameView.ts:2444 found
+# 100000 sampled sevens: the client names each by its best five
+# a five: its letter by the client's label — H mậu thầu, P đôi, T thú, X xám, S sảnh, F thùng, C cù lũ, Q tứ quý, R thùng phá sảnh
+# the letters of every five, ascending codes (a < b < c < d < e, the last code turning fastest), in one string:
+fives 2598960
+sha256 f6881d0f4776299a07dcaaa74b02566bbe5c625f1819faeb6da9ad4cfc5b0b6b
+tally C:3744 F:5108 H:1302540 P:1098240 Q:624 R:40 S:10200 T:123552 X:54912
