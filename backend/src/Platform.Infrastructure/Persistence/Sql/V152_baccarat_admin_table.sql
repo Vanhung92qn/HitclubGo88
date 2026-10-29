@@ -16,12 +16,13 @@
 --     recognise who is on the table, as Tài Xỉu's board: username, label, balance (main + safe), lifetime net
 --     (report.player_lifetime, never a scan of ledger.entry), the latest login's IP; and its stake on each gate, its total, what
 --     the settlement gave back (once settled).
---   * history: the newest 120 settled rounds' coups, newest first — the bead plate's 6 × 15 and the big road's columns and the
---     roads derived from it (the client's popup draws them from its 200, PopupAnalytic3971.ts), the page's statistics.
+--   * history: the newest 200 settled rounds' coups, newest first — the 200 the client's popup draws its roads from (the bead
+--     plate's 6 × 15, the big road and the roads derived from it: PopupAnalytic3971.ts over getStatisticBaccarat's 200,
+--     BaccaratRest.StatisticRounds), so the page draws them as a player sees them; and the page's statistics.
 --   * pending: the set result waiting for the next close.
 --
 -- Cheap on every refresh (the page polls no faster than every 2 s): the newest round by the (game_id, gn) key, its gates and
--- bets by round_id (ix_baccarat_bet_round), a handful of real bettors with keyed lookups, 120 settled rounds by the same key.
+-- bets by round_id (ix_baccarat_bet_round), a handful of real bettors with keyed lookups, 200 settled rounds by the same key.
 -- Live-safe (LiveMigration): one function, its grants and its owner — nothing a running round holds a lock on.
 
 CREATE FUNCTION game.baccarat_admin_table(p_game_id smallint)
@@ -109,7 +110,7 @@ AS $$
                   FROM game.baccarat_round AS r
                  WHERE r.game_id = p_game_id AND r.status = 3
                  ORDER BY r.gn DESC
-                 LIMIT 120
+                 LIMIT 200
               ) AS h
         ), '[]'::jsonb),
         'pending', (
