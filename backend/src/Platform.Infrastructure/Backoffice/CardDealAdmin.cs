@@ -5,18 +5,28 @@ using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Tables;
 
 namespace Platform.Infrastructure.Backoffice;
 
-/// <summary>A card game's bias dial: 0 when it has no row.</summary>
-public sealed record CardBiasAdminRow(short GameId, short Percent, string? UpdatedBy, DateTimeOffset? UpdatedAt);
+/// <summary>A card game's bias dial and the rank it gives each label: 0 and <see cref="CardLabelRanks.TestFirst"/> when it has no row.</summary>
+public sealed record CardBiasAdminRow(short GameId, short Percent, string? UpdatedBy, DateTimeOffset? UpdatedAt, CardLabelRanks Ranks);
+
+public enum CardRanksSetResult
+{
+    Ok,
+    NotACardGame,
+
+    /// <summary>A rank outside 0–4: the database's CHECK refused it, and nothing changed.</summary>
+    OutOfBounds,
+}
 
 /// <summary>A one-round set hand, pending or done. Status: 1 pending · 2 applied · 3 cancelled.</summary>
 public sealed record CardSetHandAdminRow(
     long Id, short GameId, long PlayerId, string Username, string Kind, short Status, string CreatedBy, DateTimeOffset CreatedAt, string? Note,
     long? AppliedRoundId, DateTimeOffset? AppliedAt);
 
-/// <summary>One seat of a steered round: its rank (3 TEST, 2 BOT, 1 VIP, 0 others), its strength, and its net once settled.</summary>
+/// <summary>One seat of a steered round: its rank as its game's bias gave it (by default 3 TEST, 2 BOT, 0 others), its strength, and its net once settled.</summary>
 public sealed record CardSteeredSeat(int Seat, long PlayerId, string? Username, int Rank, long Strength, long? Net);
 
 /// <summary>A steered round as the journal has it. Lever: 1 the bias · 2 a set hand · 3 a bot's recovery (V096). RoundStatus: 1 playing · 2 settled · 3 voided · 4 quarantined; null once compacted.</summary>
@@ -35,8 +45,9 @@ public enum CardSetHandResult
 
 /// <summary>
 /// The admin panel's card-game intervention (P8, LAB; docs/THIET-KE-CAN-THIEP-GAME-BAI.md), connected as backoffice_app:
-/// a per-game bias dial (0–100: the share of deals steered by the seats' labels, TEST > BOT > VIP > the rest) and the
-/// one-round set hand for a player (strongest / weakest / a named hand of the game). The game host reads both every two
+/// a per-game bias dial (0–100: the share of deals steered by the seats' labels) with the rank it gives each label (V097:
+/// TEST > BOT > the rest by default, BOT first, or any ranks), and the one-round set hand for a player (strongest /
+/// weakest / a named hand of the game). The game host reads both every two
 /// seconds and applies them only while public sign-up is closed (the lab gate): a set hand is refused while it is open, a
 /// bias may be set any time and does nothing until then — as auto-thua. Every change writes an audit.event row in its own
 /// transaction; the journal of steered rounds is read-only here.
@@ -60,13 +71,13 @@ public sealed class CardDealAdmin(NpgsqlDataSource dataSource, IConfiguration co
     /// <summary>Whether the game host applies the levers now: public sign-up is closed.</summary>
     public bool LabClosed => IdentityOptions.RegistrationClosed(configuration);
 
-    /// <summary>Every card game's bias, 0 for a game without a row.</summary>
+    /// <summary>Every card game's bias and ranks: 0 and <see cref="CardLabelRanks.TestFirst"/> for a game without a row.</summary>
     public async Task<IReadOnlyList<CardBiasAdminRow>> BiasAsync(CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
             """
-            SELECT g.game_id, coalesce(b.percent, 0::smallint), b.updated_by, b.updated_at
+            SELECT g.game_id, coalesce(b.percent, 0::smallint), b.updated_by, b.updated_at, b.rank_test, b.rank_bot, b.rank_vip, b.rank_other
               FROM game.card_game AS g LEFT JOIN game.card_deal_bias AS b ON b.game_id = g.game_id
              ORDER BY g.game_id
             """,
@@ -75,13 +86,62 @@ public sealed class CardDealAdmin(NpgsqlDataSource dataSource, IConfiguration co
         var rows = new List<CardBiasAdminRow>();
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
+            var hasRow = !await reader.IsDBNullAsync(2, cancellationToken).ConfigureAwait(false);
             rows.Add(new CardBiasAdminRow(
                 reader.GetInt16(0), reader.GetInt16(1),
-                await reader.IsDBNullAsync(2, cancellationToken).ConfigureAwait(false) ? null : reader.GetString(2),
-                await reader.IsDBNullAsync(3, cancellationToken).ConfigureAwait(false) ? null : reader.GetFieldValue<DateTimeOffset>(3)));
+                hasRow ? reader.GetString(2) : null,
+                hasRow ? reader.GetFieldValue<DateTimeOffset>(3) : null,
+                hasRow ? new CardLabelRanks(reader.GetInt16(4), reader.GetInt16(5), reader.GetInt16(6), reader.GetInt16(7)) : CardLabelRanks.TestFirst));
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// Sets the rank a card game's bias gives each label (upsert: a new row's bias is 0) and audits it. A rank outside 0–4 is
+    /// refused by the database and nothing changes.
+    /// </summary>
+    public async Task<CardRanksSetResult> SetRanksAsync(short gameId, CardLabelRanks ranks, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        if (!await IsCardGameAsync(connection, transaction, gameId, cancellationToken).ConfigureAwait(false))
+        {
+            return CardRanksSetResult.NotACardGame;
+        }
+
+        await using (var upsert = new NpgsqlCommand(
+            """
+            INSERT INTO game.card_deal_bias (game_id, percent, updated_by, rank_test, rank_bot, rank_vip, rank_other) VALUES ($1, 0, $2, $3, $4, $5, $6)
+            ON CONFLICT (game_id) DO UPDATE
+               SET rank_test = EXCLUDED.rank_test, rank_bot = EXCLUDED.rank_bot, rank_vip = EXCLUDED.rank_vip, rank_other = EXCLUDED.rank_other,
+                   updated_by = EXCLUDED.updated_by, updated_at = now()
+            """,
+            connection,
+            transaction))
+        {
+            upsert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+            upsert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+            foreach (var rank in new[] { ranks.Test, ranks.Bot, ranks.Vip, ranks.Other })
+            {
+                upsert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = rank });
+            }
+
+            try
+            {
+                await upsert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.CheckViolation)
+            {
+                return CardRanksSetResult.OutOfBounds;
+            }
+        }
+
+        await BackofficeAudit.WriteAsync(
+            connection, transaction, actorUserId, "card.ranks.set", $"game:{gameId}",
+            $"{{\"test\":{ranks.Test},\"bot\":{ranks.Bot},\"vip\":{ranks.Vip},\"other\":{ranks.Other}}}", ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return CardRanksSetResult.Ok;
     }
 
     /// <summary>Sets a card game's bias (clamped 0–100, upsert) and audits it. False for a game that is not a card game.</summary>

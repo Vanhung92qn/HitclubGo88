@@ -495,14 +495,22 @@ export async function getXocDiaTable(id: number, room: number): Promise<Result<X
 }
 
 // Card-game intervention (P8 LAB, docs/THIET-KE-CAN-THIEP-GAME-BAI.md): a per-game bias dial — the % of deals steered by
-// the seats' labels, TEST > BOT > VIP > everybody else — and a one-round set hand for a player (kind 'strongest',
-// 'weakest' or 'named:<hand>'). The game host applies both only while sign-up is closed (labClosed).
+// the seats' labels — with the rank it gives each label (0–4, docs/THIET-KE-BOT-GAME-BAI.md §7.2: TEST 3 > BOT 2 > the
+// rest 0 by default), and a one-round set hand for a player (kind 'strongest', 'weakest' or 'named:<hand>'). The game host
+// applies both only while sign-up is closed (labClosed).
 // setHands[].status: 1 pending · 2 applied · 3 cancelled. steered[].lever: 1 bias · 2 set hand · 3 a bot's recovery
 // (goal recover:light / recover:strong). steered[].roundStatus: 1 playing · 2 settled · 3 voided · 4 quarantined.
-// seats[].rank: 3 TEST · 2 BOT · 0 others (1 VIP in rounds before 2026-10-29); net once settled.
+// seats[].rank: as the game's ranks gave it (1 VIP in rounds before 2026-10-29); net once settled.
+export interface CardRanks {
+  test: number
+  bot: number
+  vip: number
+  other: number
+}
+
 export interface CardDealPage {
   labClosed: boolean
-  bias: Array<{ gameId: number; percent: number; updatedBy: string | null; updatedAt: string | null }>
+  bias: Array<{ gameId: number; percent: number; updatedBy: string | null; updatedAt: string | null; ranks: CardRanks }>
   namedHands: Record<string, string[]>
   setHands: Array<{
     id: number
@@ -547,6 +555,15 @@ export async function setCardBias(gameId: number, percent: number): Promise<Resu
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+export async function setCardRanks(gameId: number, ranks: CardRanks): Promise<Result<CardRanks>> {
+  const res = await fetch(`/api/admin/card-deal/ranks/${gameId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(ranks),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as CardRanks } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 export async function setCardHand(gameId: number, username: string, kind: string, note: string | null): Promise<Result<null>> {
   const res = await fetch('/api/admin/card-deal/set-hand', {
     method: 'POST',
@@ -585,9 +602,37 @@ export interface CardBotSettings {
   listPeak: number
 }
 
+// The bots at work: who sits where now (rounds and net: the rounds settled at its table since it sat down), each game's
+// bots since 00:00 Vietnam time (today.since), and the reserve by main balance (most null: no top).
 export interface CardBotsPage {
   settings: CardBotSettings[]
   reserve: { bots: number; coins: number }
+  bands: Array<{ least: number; most: number | null; bots: number; coins: number }>
+  sittings: Array<{
+    gameId: number
+    tableId: number
+    stake: number
+    seats: number
+    seat: number
+    playerId: number
+    username: string
+    seatedAt: string
+    rounds: number
+    net: number
+    balance: number
+  }>
+  today: { since: string; games: Array<{ gameId: number; rounds: number; bots: number; net: number; rake: number }> }
+}
+
+// Every game's bots off at once: each leaves at the end of its round. The number of games that were on.
+export async function stopCardBots(): Promise<Result<number>> {
+  const res = await fetch('/api/admin/card-bots/stop', {
+    method: 'POST',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { stopped: number }).stopped }
+    : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getCardBots(): Promise<Result<CardBotsPage>> {

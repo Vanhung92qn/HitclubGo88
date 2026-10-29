@@ -58,7 +58,8 @@ Gọi chính hàm `Deal` thuần của game **K lần**, mỗi lần một ngu�
 Như "auto thua": mỗi ván rút một số mật mã 0–99; `< X` ⇒ bias, ngược lại RNG thường. Khi bias: chọn ứng viên xếp tay bài các
 ghế **khớp thứ hạng nhãn nhất** — TEST mạnh nhất, rồi BOT, rồi USER (so theo điểm §5; ghế cùng hạng không ưu tiên nhau).
 `0` = tắt · `100` = mọi ván · ở giữa = nghiêng dần, nhìn tự nhiên. Bàn không có hai hạng nhãn khác nhau ⇒ không có gì để
-nghiêng ⇒ RNG thường.
+nghiêng ⇒ RNG thường. Từ 2026-10-29 (V097) thứ tự nhãn đặt được theo từng game: "TEST trước" (mặc định), "BOT trước", hay
+"Tuỳ chỉnh" hạng 0–4 cho TEST / BOT / VIP / còn lại (`THIET-KE-BOT-GAME-BAI.md` §7.2).
 
 ### 4.2 Set bài một ván (một lần, theo tài khoản + game)
 Admin chọn: game, tài khoản, kiểu — **mạnh nhất** / **yếu nhất** / **bài đích danh** (danh sách §5). Áp ở ván kế tiếp mà tài

@@ -39,11 +39,21 @@ function seconds(ms: number): string {
   return String(Math.round(ms / 100) / 10)
 }
 
+function millions(n: number): string {
+  return `${(n / 1_000_000).toLocaleString('vi-VN')} tr`
+}
+
+function clock(at: string): string {
+  return new Date(at).toLocaleString('vi-VN')
+}
+
 export default function CardBots({ onExpired }: { onExpired: () => void }): ReactNode {
   const [page, setPage] = useState<CardBotsPage | null>(null)
   const [draft, setDraft] = useState<Record<number, CardBotSettings>>({})
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [stopArmed, setStopArmed] = useState(false)
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
@@ -105,6 +115,30 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
     }
   }
 
+  // Two presses: the first arms the button, the second switches every game's bots off.
+  async function stopAll(): Promise<void> {
+    if (!stopArmed) {
+      setStopArmed(true)
+      return
+    }
+    setStopArmed(false)
+    setBusy(true)
+    setError('')
+    setNotice('')
+    const r = await api.stopCardBots()
+    setBusy(false)
+    if (r.ok) {
+      setNotice(r.value > 0 ? `Đã tắt bot ở ${r.value} game: mỗi bot rời bàn sau ván đang chơi, không bot nào vào thêm.` : 'Không game nào đang bật bot.')
+      setReload((x) => x + 1)
+    } else if (r.status === 401) {
+      onExpired()
+    } else if (r.error === 'forbidden') {
+      setError('Cần quyền Super Admin.')
+    } else {
+      setError('Không gọi được bot rời.')
+    }
+  }
+
   return (
     <>
       <div className="page-head">
@@ -121,11 +155,18 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               Kho bot: {money(page.reserve.bots)} tài khoản · {money(page.reserve.coins)} xu
             </span>
           ) : null}
+          <button type="button" className="btn danger" disabled={busy} onClick={() => void stopAll()} onBlur={() => setStopArmed(false)}
+            title="Tắt bot ở mọi game: mỗi bot rời bàn sau ván đang chơi">
+            {stopArmed ? 'Bấm lần nữa để tắt bot mọi game' : 'Gọi bot rời hết'}
+          </button>
         </div>
       </div>
 
       {error ? (
         <div className="card card-pad reveal" style={{ color: 'var(--danger)', marginBottom: '1rem' }} role="alert">{error}</div>
+      ) : null}
+      {notice ? (
+        <div className="card card-pad reveal" style={{ marginBottom: '1rem' }} role="status">{notice}</div>
       ) : null}
 
       <div className="table-wrap reveal d1">
@@ -279,6 +320,102 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                 </tr>
               )
             })}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Hôm nay</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        Từ 00:00 giờ Việt Nam{page ? ` (${clock(page.today.since)})` : ''}, các ván đã quyết toán có bot ngồi. Lãi/lỗ là số của sổ
+        cái: dương là bot thắng, âm là người chơi thắng bot. Cập nhật mỗi 5 giây.
+      </p>
+      <div className="table-wrap reveal d1">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Game</th>
+              <th>Ván</th>
+              <th>Bot đã chơi</th>
+              <th>Lãi/lỗ của bot (xu)</th>
+              <th>Phế bot trả (xu)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {page && page.today.games.length === 0 ? (
+              <tr><td colSpan={5} className="muted-sm">Chưa có ván nào có bot hôm nay.</td></tr>
+            ) : null}
+            {(page?.today.games ?? []).map((g) => (
+              <tr key={g.gameId}>
+                <td>{GAMES[g.gameId] ?? `Game ${g.gameId}`}</td>
+                <td>{money(g.rounds)}</td>
+                <td>{money(g.bots)}</td>
+                <td><span className={`pill ${g.net >= 0 ? 'ok' : 'fail'}`}>{money(g.net)}</span></td>
+                <td>{money(g.rake)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Bot đang ngồi{page ? ` (${page.sittings.length})` : ''}</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        "Ván" và "Lãi/lỗ": các ván đã quyết toán ở bàn đó từ lúc bot ngồi xuống. "Ví": số dư ví chính lúc này (Liêng: chưa tính chip
+        đang trên bàn).
+      </p>
+      <div className="table-wrap reveal d1">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Game</th>
+              <th>Bàn</th>
+              <th>Mức cược</th>
+              <th>Ghế</th>
+              <th>Bot</th>
+              <th>Ngồi từ</th>
+              <th>Ván</th>
+              <th>Lãi/lỗ (xu)</th>
+              <th>Ví (xu)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {page && page.sittings.length === 0 ? (
+              <tr><td colSpan={9} className="muted-sm">Không bot nào đang ngồi.</td></tr>
+            ) : null}
+            {(page?.sittings ?? []).map((b) => (
+              <tr key={b.playerId}>
+                <td>{GAMES[b.gameId] ?? `Game ${b.gameId}`}</td>
+                <td>#{b.tableId} · {b.seats} ghế</td>
+                <td>{money(b.stake)}</td>
+                <td>{b.seat}</td>
+                <td>{b.username}</td>
+                <td>{clock(b.seatedAt)}</td>
+                <td>{money(b.rounds)}</td>
+                <td><span className={`pill ${b.net >= 0 ? 'ok' : 'fail'}`}>{money(b.net)}</span></td>
+                <td>{money(b.balance)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Kho bot theo số dư ví</h2>
+      <div className="table-wrap reveal d1">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Số dư ví chính</th>
+              <th>Số bot</th>
+              <th>Tổng xu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(page?.bands ?? []).map((band) => (
+              <tr key={band.least}>
+                <td>{band.most === null ? `từ ${millions(band.least)}` : `${millions(band.least)} – dưới ${millions(band.most)}`}</td>
+                <td>{money(band.bots)}</td>
+                <td>{money(band.coins)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

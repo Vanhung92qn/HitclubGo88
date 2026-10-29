@@ -111,10 +111,13 @@ CardBotSettings  (game.card_bot_settings) ← trang admin "Bot game bài"
      biết, không phải "chỉ còn bot".
 5. **Host dừng hoặc khởi động lại.** Bot là người chơi như mọi người: khung bàn đã lo ván và ghế; director mới bắt đầu sạch.
 
-### 4.3 Bàn toàn bot (mồi) — tuỳ chọn
+### 4.3 Bàn toàn bot (mồi) — ❌ BỎ (chủ dự án chốt 2026-10-29)
 
-Director cho một bot vào bể chưa có ai (khung mở bàn mới), rồi cho bot khác vào cùng bàn. Mặc định 0 bàn. Ván ở bàn mồi là ván thật
-trong sổ (bot đấu bot, phế về nhà), tốn ghi DB như ván thật.
+~~Director cho một bot vào bể chưa có ai (khung mở bàn mới), rồi cho bot khác vào cùng bàn. Mặc định 0 bàn. Ván ở bàn mồi là ván
+thật trong sổ (bot đấu bot, phế về nhà), tốn ghi DB như ván thật.~~
+
+Bỏ hẳn: trái luật "không có người thì bot không chơi" (§4.2). Danh sách bàn đã hiện người ảo (§4.6) thay cho việc này. Cột
+`decoy_tables` (V094) để nguyên ở 0; không mã nào đọc nó, trang admin không hiện ô này.
 
 ### 4.4 Tiền và kho bot
 
@@ -404,7 +407,7 @@ Theo từng game:
 | Số ván ngồi rồi rời | 5–30 |
 | Thời gian nghĩ (giây), riêng Mậu Binh xếp bài | theo §4.5 |
 | Sức chơi | Cao thủ (thêm 2 mức thấp để so sánh: Mốc, Mới tập) |
-| Bàn toàn bot (mồi) | 0 |
+| ~~Bàn toàn bot (mồi)~~ | bỏ (§4.3) |
 | **Hiện ở danh sách bàn** (số người ảo lúc cao điểm, §4.6) | 40 |
 | Liêng: mua chip (số mức cược) | 20–60 |
 | **Trần lỗ ngày** (xu) | 500.000 (§12) |
@@ -419,6 +422,19 @@ Theo từng game:
 - **Audit:** mỗi lần đổi ghi audit, như trang "Can thiệp game bài".
 - **Lưu:** `game.card_bot_settings`, một dòng mỗi game, mỗi cột có CHECK trần trên (như V019, V093). Host đọc lại mỗi 2 s.
 
+**Đã làm (2026-10-29, bước 8) — phần xem + "Gọi bot rời hết"** (`CardBotAdmin`, `GET /api/admin/card-bots`, V097 cấp quyền đọc):
+
+| Phần | Lấy từ đâu |
+|---|---|
+| Bot đang ngồi | Lần ngồi đang mở (`game.card_seat`, `left_at` rỗng) của người chơi kind 2: game, bàn, mức cược, ghế, ngồi từ; số ván và net = các ván ĐÃ quyết toán ở bàn đó từ lúc ngồi (`CardBotSitting`); ví chính lúc này |
+| Hôm nay | Các ván quyết toán từ 00:00 giờ VN (`BusinessCalendar`, như gỡ lỗ): theo game — số ván có bot, số bot, net của bot (số của sổ), phế bot trả (`CardBotDay`). Người chơi không tính vào |
+| Kho bot | Số bot và tổng xu theo dải ví chính: < 20 tr, 20–50, 50–100, 100–200, 200–500, ≥ 500 tr (`CardBotBand`). Thay cho "bao nhiêu bot đủ tiền ngồi ở từng mức": số tiền tối thiểu là luật của game ở host, trang admin không có — dải tiền đủ để thấy kho còn sức không |
+| Gọi bot rời hết | `POST /api/admin/card-bots/stop`: một giao dịch tắt `enabled` mọi game, audit `card.bots.stop`; bot rời sau ván đang chơi (director đọc trong 2 s) |
+
+- Quyền (V097): `backoffice_app` chỉ đọc đúng các cột cần — `card_table (id, game_id, stake, seats)`, `card_seat (table_id, seat,
+  player_id, seated_at, left_at)`, `card_round (table_id, game_id, held_at, ended_at)`, `card_round_seat (rake)`. Không lá bài, không
+  địa chỉ, không thiết bị.
+
 ### 7.2 "Can thiệp game bài": chọn ai được bài đẹp
 
 - Trước 2026-10-29 thứ tự cố định TEST > BOT > VIP > USER (`DealLevers.RankOf`: test 6→3, bot 2→2, vip 7→1, còn lại 0).
@@ -431,6 +447,13 @@ Theo từng game:
   - **Tuỳ chỉnh** (gán hạng 0–4 cho từng nhãn — chỗ DUY NHẤT VIP có thể được một hạng, nếu chủ dự án muốn mô phỏng đại gia thắng nhiều).
 - "Ngẫu nhiên cả test cả bot cả user" = đưa % về 0 (đã có).
 - Lưu một cột thứ tự nhãn trong `game.card_deal_bias`; `DealLevers.RankOf` đọc theo game. Thay đổi nhỏ, chung migration với §7.1.
+
+**Đã làm (2026-10-29, bước 8, V097):** `game.card_deal_bias` có bốn cột hạng `rank_test`, `rank_bot`, `rank_vip`, `rank_other` (0–4,
+CHECK; mặc định 3/2/0/0 = "TEST trước", nên dòng cũ và game chưa có dòng xếp như trước). Host đọc cùng bias mỗi 2 s
+(`CardLabelRanks`; `DealLevers.RankOf(nhãn, hạng của game)`). Trang "Can thiệp game bài" thêm cột "Thứ tự nhãn": **TEST trước**
+(3/2/0/0), **BOT trước** (2/3/0/0), **Tuỳ chỉnh** (bốn số 0–4); `POST /api/admin/card-deal/ranks/{id}`, audit `card.ranks.set`.
+Đặt hạng cho game chưa có dòng ⇒ tạo dòng với bias 0. Bảng "Ván đã can thiệp" giờ hiện "hạng N" (nhật ký giữ con số, không giữ
+nhãn: cùng hạng 3 có thể là TEST hôm nay, BOT ngày khác).
 
 ## 8. An toàn và chốt kiểm
 
@@ -490,6 +513,10 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   hơn Mốc quá 2 sai số chuẩn ở bàn 2 và 4; đột biến "Cao thủ = Mốc" ⇒ sàn đấu đỏ. Prod: ván #1537 (2 ghế), #1538–#1539 (4 ghế)
   bot mức 3 `machine_turns = 0`. Lúc kiểm, bắt được ván #1540 ba bot tự chơi sau khi người rời ⇒ sửa "bàn chỉ còn bot" (§4.2,
   prod `fd41f16`): kiểm lại ván #1601, người rời ⇒ ba bot rời trong 6 ms, không ván nào mở.
+- **Bước 8 XONG (2026-10-29, prod `3869425`):** chủ dự án duyệt kế hoạch và **bỏ bàn mồi** (§4.3). V097 hạng nhãn theo game (§7.2
+  "Đã làm"); trang "Bot game bài" có bot đang ngồi, hôm nay, kho theo dải, "Gọi bot rời hết" (§7.1 "Đã làm"); §11 VIP không cần
+  thêm (VIP được hạng chỉ qua "Tuỳ chỉnh"). Prod: migration áp, ba truy vấn của trang chạy dưới `backoffice_app` trên số liệu thật,
+  bốn tuyến trả 401 khi chưa đăng nhập. Chưa có ván "BOT trước" thật: công cụ trình duyệt mất kết nối lúc kiểm.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

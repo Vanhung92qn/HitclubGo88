@@ -57,7 +57,7 @@ public sealed class CardDealLeversTests(PostgresFixture fixture)
         Assert.Equal(CardSetHandResult.Ok, await h.Admin.SetHandAsync(Lieng, "cardtest2", "weakest", null, actor, "smokeadmin", Ip, Ct));
 
         var levers = await h.Host.ReadAsync(Ct);
-        Assert.Equal([new CardDealBiasRow(Lieng, 70)], levers.Bias);
+        Assert.Equal([new CardDealBiasRow(Lieng, 70, CardLabelRanks.TestFirst)], levers.Bias);
         var waiting = Assert.Single(levers.SetHands);
         Assert.Equal((Lieng, player, "weakest"), (waiting.GameId, waiting.PlayerId, waiting.Kind));
 
@@ -132,6 +132,35 @@ public sealed class CardDealLeversTests(PostgresFixture fixture)
         Assert.Equal(CardSetHandResult.UnknownHand, await h.Admin.SetHandAsync(8, "cardtest4", "named:triple", null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(CardSetHandResult.NotACardGame, await h.Admin.SetHandAsync(100, "cardtest4", "strongest", null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(CardSetHandResult.NoSuchPlayer, await h.Admin.SetHandAsync(Lieng, "nobody_here", "strongest", null, actor, "smokeadmin", Ip, Ct));
+    }
+
+    /// <summary>
+    /// The rank a game's bias gives each label (V097, docs/THIET-KE-BOT-GAME-BAI.md §7.2): TEST first for a game set nothing
+    /// and for a row of before; the admin sets "BOT trước" or any ranks 0–4, audited, and the host reads them with the bias;
+    /// a rank above 4 is refused by the database and nothing changes.
+    /// </summary>
+    [Fact]
+    public async Task The_admin_orders_a_games_labels_within_0_to_4_and_the_host_reads_them_with_its_bias()
+    {
+        await using var h = await Harness.CreateAsync(fixture);
+        var actor = await h.InsertAdminAsync();
+        Assert.All(await h.Admin.BiasAsync(Ct), row => Assert.Equal(CardLabelRanks.TestFirst, row.Ranks));
+
+        // The ranks first, at a game with no row: its bias stays 0, and the host reads none of it until there is one.
+        Assert.Equal(CardRanksSetResult.Ok, await h.Admin.SetRanksAsync(Lieng, CardLabelRanks.BotFirst, actor, "smokeadmin", Ip, Ct));
+        Assert.Empty((await h.Host.ReadAsync(Ct)).Bias);
+        Assert.True(await h.Admin.SetBiasAsync(Lieng, 60, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal([new CardDealBiasRow(Lieng, 60, CardLabelRanks.BotFirst)], (await h.Host.ReadAsync(Ct)).Bias);
+
+        // A row written with its percent alone, as before V097: TEST first.
+        await h.ExecuteAsync($"INSERT INTO game.card_deal_bias (game_id, percent, updated_by) VALUES ({MauBinh}, 30, 'admin:smokeadmin')");
+        Assert.Equal(CardLabelRanks.TestFirst, (await h.Admin.BiasAsync(Ct)).Single(row => row.GameId == MauBinh).Ranks);
+
+        // A rank of 5: refused, Liêng's ranks as they were; a game that is no card game: none.
+        Assert.Equal(CardRanksSetResult.OutOfBounds, await h.Admin.SetRanksAsync(Lieng, new CardLabelRanks(5, 0, 0, 0), actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(CardLabelRanks.BotFirst, (await h.Admin.BiasAsync(Ct)).Single(row => row.GameId == Lieng).Ranks);
+        Assert.Equal(CardRanksSetResult.NotACardGame, await h.Admin.SetRanksAsync(100, CardLabelRanks.BotFirst, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'card.ranks.set'"));
     }
 
     [Fact]
