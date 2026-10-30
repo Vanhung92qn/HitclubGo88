@@ -38,6 +38,17 @@ Mục mới nhất ở trên cùng.
     `DeDacBiet` giữ nguyên — không sửa vùng lân cận).
 - **Đánh đổi**: phần "nhà cái giữ nếu ĐB = X" chỉ chính xác cho các vé chỉ nhìn ĐB; lô/xiên/trượt/đề đầu tuỳ 26 số máy quay, trang ghi rõ.
   Dự tính cả bảng (khi admin đặt đủ 27 số) cần một lời hỏi server nữa — chưa làm, đề xuất riêng nếu chủ cần.
+- **Lên prod 2026-10-30** (`bb9ec49`, `--without-staging --without-ci` chủ duyệt): game-probe PASS 17, `/health/version` = `bb9ec49`.
+  Kiểm sống:
+  - migration `20261030090000_LoDeAdminPages` đã áp; `lode_admin_board`, `lode_admin_exposure` thuộc `admin_board_reader` (definer);
+  - `backoffice_app` chạy được hàm mới, `platform_app` không, `backoffice_app` không đọc thẳng `game.lode_ticket`;
+  - dưới vai `backoffice_app`: lưới đọc đủ 3 dòng kỳ đang bán (0 vé lúc kiểm); bảng 303 có 30 kỳ, mỗi kỳ cả 27 số (số đầu = ĐB); bảng 302
+    (29–30/10) có 7 kỳ đã trả kèm tên đài + cả bảng, 46 kỳ đang bán, kỳ nào cũng có tên;
+  - HTTP thật: `GET /api/admin/games/303/lode-exposure` không phiên ⇒ 401 `unauthenticated` (tuyến đã gắn); ảnh `/lodesieutoc/*`,
+    `/lode/*` 200 đúng loại và cỡ; bundle chạy có hai trang, stylesheet có lớp mới;
+  - reconcile sạch (7.734 tài khoản, 291.631 giao dịch, 595.617 bút toán, outbox 0); log admin 0 Error, gamehost 0 Error (2 Warning khởi
+    động "hũ LAB ONLY" của làn khác).
+  - Chưa: chủ dự án tự mở hai trang bằng phiên admin của mình (agent không đăng nhập thay).
 
 ---
 
