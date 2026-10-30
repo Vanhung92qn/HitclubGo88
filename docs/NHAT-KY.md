@@ -33,6 +33,11 @@ Mục mới nhất ở trên cùng.
     33.982 · Sâm 46.012 · Mậu Binh 5.866 · Liêng 6.298 · Phỏm 10.302) — ~3 giờ từ khi phần E lên, khớp ước lượng ~800 nghìn/ngày của lead.
   - Bản JS admin đang phục vụ (`index-NOGu2qnV.js`) có bảng mới và đọc `today.staged`.
   - `reconcile` sạch (7.536 tài khoản, 282.176 giao dịch, outbox 0).
+- **Lead soát lại `4732cba`**: L1, L2, L3 đóng, không ý kiến thêm; tự chạy câu của `StagedDayAsync` dưới `backoffice_app` (giao dịch
+  chỉ đọc) ra đúng bảng trên; log `platform-admin-1` 2 giờ 0 lỗi. Đính chính một lý giải của lead ở L2: nhịp chính sách
+  (`PolicyTick`) KHÔNG chạy khi bàn đang chơi (`ArmPolicy` chỉ hẹn cho bàn chờ, `TableActor.Policy.cs:198`) — lượt bàn để
+  `UpkeepAsync` thả giữ đến từ nước đi của bot giữ ván sau khi director bảo nó rời (bể của game đóng không còn được giữ); bài
+  `A_game_closed_while_a_round_is_held_has_it_played_out_and_deals_no_other` chứng minh đường đó. Kết luận "đủ" vẫn đúng.
 
 ## 2026-10-30 — Bot game bài: ván dàn sẵn chờ người (phần E) — khoảng 30% lần vào gặp bot đang đánh dở gần hết
 
