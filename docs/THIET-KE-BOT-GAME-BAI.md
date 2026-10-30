@@ -247,8 +247,9 @@ không ai vào thì giữ ván tối đa 30 phút rồi bot đánh nốt; ván c
    (`CardBotDirector.StageRoundsAsync`).
 2. **Giấy phép của bàn** (`ITableStaging.StageAsync`): các ghế máy được chia **một** ván trong 1 phút (`TablePolicy.StagePermit`);
    người ngồi xuống ⇒ giấy phép mất; từ lúc chia tới khi có người ngồi, bàn không chia ván chỉ-máy nào nữa. Director báo các bot
-   của bàn (`CardBotSeat.Stage`, 50 s, trong hạn giấy phép): bot sẵn sàng / bắt đầu như khi có người. Game đếm ngược (Mậu Binh,
-   Liêng): giấy phép cho đếm ngược chạy với máy.
+   của bàn (`CardBotSeat.Stage`, 50 s, trong hạn giấy phép): bot sẵn sàng / bắt đầu như khi có người; bot thấy có người ngồi xuống
+   thì bỏ hạn đó ngay, như bàn bỏ giấy phép (người rời lại thì bot chờ, không bắt đầu một ván bàn sẽ từ chối). Game đếm ngược (Mậu
+   Binh, Liêng): giấy phép cho đếm ngược chạy với máy.
 3. **Gần cuối** — đọc từ chính khung bot nhận, đúng góc nhìn người chơi (`ICardBotPlayer.NearTheEnd`):
 
    | Game | Gần cuối |

@@ -64,7 +64,16 @@ Mục mới nhất ở trên cùng.
     bot 2013 (câu bị cắt trong báo lỗi, không bắt lại được nguyên văn): nhịp 3 s là lời ở bàn nói lại — khớp nhất với bắt đầu
     trong pha kết quả ("bàn đang bận"), tức lỗi mốc đợi ở trên; đã sửa, rồi chạy lại cả vùng hai lượt (mục kiểm).
   - Test kiến trúc `TableFrameCoreTests` đếm các phần của `TableActor` (7 → 8: `Staging`) để mỗi phần mới qua soát `await`.
-- **Chưa làm**: deploy, kiểm sống trên prod.
+- **Deploy** `50c4a3c` (chủ dự án duyệt "Deploy ngay" `--without-staging --without-ci`; auto mode chặn khi agent tự làm, lý do
+  "CI Bypass"). CI VPS của `50c4a3c`: Python 756/759, backend 6644/6670 — 14 đỏ: 13 có sẵn như ở D, cộng
+  `SocketProtocolTests.A_sweep_on_a_failing_database_kicks_nobody_and_the_next_one_does` — bài quét login thứ hai đã ghi là chập
+  chờn (làn Baccarat, CI `08e7201`); chạy riêng ở máy xanh 3/3. Không bài nào của `CardBots` / `Tables` / `Rooms` đỏ. Prod: gamehost
+  green, api / admin / worker `50c4a3c`, game-probe PASS 17 game. Hai phút sau: 17 ván dàn sẵn đang chơi, mỗi bể một, không nước máy.
+- **Lỗi bắt được lúc kiểm sống, đã vá** (bản sau `50c4a3c`): người ngồi vào một bàn vừa được cấp phép dàn ván (bàn thu giấy phép)
+  rồi rời trong 50 s hạn của bot ⇒ bot thấy chỉ còn bot, còn hạn ⇒ sẵn sàng + bắt đầu ⇒ bàn từ chối "chưa ai sẵn sàng", log Error
+  mỗi 3 s. Vá: ghế bot thấy có người thì tự bỏ hạn dàn ván (`CardBotSeat`, như bàn bỏ giấy phép). Test
+  `A_person_who_sits_down_at_a_table_its_bots_were_let_stage_and_leaves_again_leaves_bots_that_wait`; đột biến M14 bỏ dòng vá ⇒
+  đỏ 3/3 (đây cũng là mẫu "table … refused what bot … sent" ×5 của lần đỏ chập chờn khi chạy cả vùng).
 
 ## 2026-10-29 — Lô Đề: trang admin — thống kê 302 + 303, set kết quả và auto thua của 303 (kế hoạch 6 bước, bước 6)
 

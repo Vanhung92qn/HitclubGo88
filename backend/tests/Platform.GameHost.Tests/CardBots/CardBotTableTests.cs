@@ -35,7 +35,7 @@ namespace Platform.GameHost.Tests.CardBots;
 /// moves the table takes (and at Sâm answers "Báo Sâm?"); the round ends and settles with no coin made or lost; and the bots,
 /// their one round played, leave.
 /// </summary>
-public sealed class CardBotTableTests
+public sealed partial class CardBotTableTests
 {
     private const long Person = 1001;
     private static readonly long[] Bots = [2001, 2002, 2003];
@@ -67,9 +67,14 @@ public sealed class CardBotTableTests
         var client = new TienLenBotPlayer(Person, new NoviceBrain(), new CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(TienLenWire.Finish), "the round's result");
 
-        Assert.Contains(TienLenWire.Deal, Commands(person.Watch));
-        var botPlays = MovesIn(person.Watch, TienLenWire.Move).Where(move => Bots.Contains(move.Player) && move.Played).Select(move => move.Player).Distinct().ToList();
-        Assert.NotEmpty(botPlays);
+        // A win at the deal ends the round with ONE 252 — no 250, no move — one deal in a hundred or so.
+        if (!InstantWin(person.Watch))
+        {
+            Assert.Contains(TienLenWire.Deal, Commands(person.Watch));
+            var botPlays = MovesIn(person.Watch, TienLenWire.Move).Where(move => Bots.Contains(move.Player) && move.Played).Select(move => move.Player).Distinct().ToList();
+            Assert.NotEmpty(botPlays);
+        }
+
         Assert.Empty(world.Log.Errors);
         Assert.Equal(coins, world.Store.Total);
 
@@ -177,8 +182,12 @@ public sealed class CardBotTableTests
 
         var client = new TienLenBotPlayer(Person, new NoviceBrain(), new CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(TienLenWire.Finish), "the round's result");
-        Assert.Contains(TienLenWire.Deal, Commands(person.Watch));
-        Assert.Contains(MovesIn(person.Watch, TienLenWire.Move), move => move.Player != Person && move.Played);
+        if (!InstantWin(person.Watch))
+        {
+            Assert.Contains(TienLenWire.Deal, Commands(person.Watch));
+            Assert.Contains(MovesIn(person.Watch, TienLenWire.Move), move => move.Player != Person && move.Played);
+        }
+
         Assert.Equal(coins, world.Store.Total);
         Assert.Empty(world.Log.Errors);
     }
@@ -431,9 +440,9 @@ public sealed class CardBotTableTests
             (person, client),
             () => RoundAt(world, held.TableId) is var next && next != staged && world.Store.StatusOf(next) == CardRoundStatus.Settled,
             "the person's round settled");
-        var deal = Payloads(person.Watch).Last(payload => payload["cmd"]?.GetValue<long>() == TienLenWire.Deal);
-        Assert.NotEmpty(deal["cs"]!.AsArray());
-        Assert.Contains(deal["lpi"]!.AsArray(), uid => PlayerOf(uid!) != Person);
+        var dealtIn = DealtIn(world, RoundAt(world, held.TableId));
+        Assert.Contains(Person, dealtIn);
+        Assert.Contains(dealtIn, player => player != Person);
         Assert.Equal(coins, world.Store.Total);
         Assert.Empty(world.Log.Errors);
     }
@@ -463,6 +472,36 @@ public sealed class CardBotTableTests
     }
 
     /// <summary>
+    /// A person sits down at a table whose bots were just let stage a round, and leaves before it is dealt: the table took the
+    /// permit back with the person's arrival, and so did its bots — they wait again, and none starts a round the table would
+    /// refuse (production 2026-10-30: a tap that came and went in the bots' window).
+    /// </summary>
+    [Fact]
+    public async Task A_person_who_sits_down_at_a_table_its_bots_were_let_stage_and_leaves_again_leaves_bots_that_wait()
+    {
+        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        world.FundBots(40);
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+        long? staged = null;
+        await world.RunAsync(
+            director,
+            person: null,
+            () => (staged = world.Log.Lines.Select(line => StagedAt().Match(line.Line)).Where(match => match.Success).Select(match => (long?)long.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).FirstOrDefault()) is not null,
+            "a table let stage a round");
+
+        // In the bots' window, before their start: a person sits down there — long enough for the bots to say "ready" with a
+        // person there —, and leaves. No start of theirs is refused after.
+        var person = await world.JoinTableAsync(Person, staged!.Value);
+        await world.RunFor(director, TimeSpan.FromSeconds(3));
+        Assert.Equal(RoomLeave.Left, await world.LeaveAsync(Person, person.Binding));
+        await world.RunFor(director, TimeSpan.FromMinutes(1));
+        Assert.Empty(world.Log.Errors);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"table (\d+) deals its \d+ bots a round staged for a person")]
+    private static partial System.Text.RegularExpressions.Regex StagedAt();
+
+    /// <summary>
     /// Part E at tables that count down, of the table stack: the bots of a Liêng table, their chips bought, are let start a
     /// round — the countdown of bots alone — and hold it before what may be the betting's last turn; one such round a pool
     /// (the tables of five and of nine are two), held minutes on; nothing is made or lost.
@@ -488,6 +527,14 @@ public sealed class CardBotTableTests
     // The round a table last sent a hold for: the one in play there, or its last.
     private static long RoundAt(World world, long tableId) =>
         world.Store.Calls.Where(call => call.What == "hold" && ((HoldRequest)call.Request!).TableId == tableId).Select(call => call.RoundId).Last();
+
+    // Who a round dealt in, as its hold named them: a win at the deal shows the person no 250.
+    private static long[] DealtIn(World world, long roundId) =>
+        [.. ((HoldRequest)world.Store.Calls.First(call => call.What == "hold" && call.RoundId == roundId).Request!).Seats.Select(seat => seat.PlayerId)];
+
+    // The round the watch saw end was a win at the deal: its 252 has no fP (TienLenFrames.InstantWin).
+    private static bool InstantWin(RecordingWatch watch) =>
+        Payloads(watch).Last(payload => payload["cmd"]?.GetValue<long>() == TienLenWire.Finish)["fP"] is null;
 
     private static long TableOf(World world, long roundId) =>
         ((HoldRequest)world.Store.Calls.First(call => call.What == "hold" && call.RoundId == roundId).Request!).TableId;
@@ -585,6 +632,18 @@ public sealed class CardBotTableTests
             var session = new Session(playerId, ++_lastLogin, "user" + playerId, "player" + playerId);
             _sessions[playerId] = session;
             var join = await Rooms.JoinAsync(new RoomJoinRequest(session, new PoolNumber(_game.GameId, 0, _seats, createNew).Encode(), watch), Ct);
+            return (Assert.IsType<RoomJoin.Joined>(join).Binding, watch);
+        }
+
+        /// <summary>A person sits down at one table by its id: booked (315), then joined — as a page that taps a table's row.</summary>
+        public async Task<(RoomBinding Binding, RecordingWatch Watch)> JoinTableAsync(long playerId, long tableId)
+        {
+            Store.Fund(playerId, 10_000_000);
+            var watch = new RecordingWatch(Time);
+            var session = new Session(playerId, ++_lastLogin, "user" + playerId, "player" + playerId);
+            _sessions[playerId] = session;
+            Assert.IsType<RoomBooking.Booked>(await Rooms.BookAsync(new RoomBookRequest(session, tableId), Ct));
+            var join = await Rooms.JoinAsync(new RoomJoinRequest(session, tableId, watch), Ct);
             return (Assert.IsType<RoomJoin.Joined>(join).Binding, watch);
         }
 

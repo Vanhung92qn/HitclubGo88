@@ -291,6 +291,13 @@ internal sealed class CardBotSeat : IMachineWatch
             }
 
             var want = _player.Want(now);
+            if (!Alone)
+            {
+                // A person sat down: the table took the director's permit back (part E), and so does the bot — a person who
+                // leaves again finds bots that wait, not bots that start a round the table would refuse.
+                Interlocked.Exchange(ref _stagedUntil, 0);
+            }
+
             if (!_player.InRound)
             {
                 _holdAsked = false;
