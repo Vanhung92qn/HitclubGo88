@@ -24,7 +24,15 @@ Mục mới nhất ở trên cùng.
   (test ràng hằng số đỏ); M18 bảng "Ván dàn sẵn" đếm cả ván có người (PG đỏ).
 - **Kiểm** (máy viết code): GameHost Tables 524, Rooms 203, CardBots 66 xanh; PG `CardBotAdminViewsTests` 2; kiến trúc 57 (đỏ duy nhất
   là 3 bản sao lưu CRLF có sẵn); build cả solution; `tsc` sạch.
-- **Chưa làm**: deploy + kiểm sống (mục dưới khi xong).
+- **Deploy** `4732cba` (chủ dự án: "Deploy khi xong", `--without-staging --without-ci`): api / worker / admin / gamehost green
+  `4732cba`; game-probe PASS 17 game.
+- **Kiểm sống** (18:02–18:10 giờ VN):
+  - Host mới, 2,5 phút: 247 bot ngồi, 22 lần cấp phép, 13 bàn giữ; log 0 Error, 0 lần bàn từ chối lệnh bot; không bể nào có hai ván
+    chỉ-bot đang chơi, không bàn chỉ-bot nào đầy ghế, 0 nước máy.
+  - Câu SQL của bảng "Ván dàn sẵn hôm nay" chạy dưới `backoffice_app` trên prod: từ 00:00 VN 159 ván, phế 102.460 xu (Tiến Lên
+    33.982 · Sâm 46.012 · Mậu Binh 5.866 · Liêng 6.298 · Phỏm 10.302) — ~3 giờ từ khi phần E lên, khớp ước lượng ~800 nghìn/ngày của lead.
+  - Bản JS admin đang phục vụ (`index-NOGu2qnV.js`) có bảng mới và đọc `today.staged`.
+  - `reconcile` sạch (7.536 tài khoản, 282.176 giao dịch, outbox 0).
 
 ## 2026-10-30 — Bot game bài: ván dàn sẵn chờ người (phần E) — khoảng 30% lần vào gặp bot đang đánh dở gần hết
 
