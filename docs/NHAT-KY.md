@@ -74,6 +74,21 @@ Mục mới nhất ở trên cùng.
   mỗi 3 s. Vá: ghế bot thấy có người thì tự bỏ hạn dàn ván (`CardBotSeat`, như bàn bỏ giấy phép). Test
   `A_person_who_sits_down_at_a_table_its_bots_were_let_stage_and_leaves_again_leaves_bots_that_wait`; đột biến M14 bỏ dòng vá ⇒
   đỏ 3/3 (đây cũng là mẫu "table … refused what bot … sent" ×5 của lần đỏ chập chờn khi chạy cả vùng).
+- **Deploy bản vá** `2eaa6af` (chủ dự án duyệt lần nữa — duyệt một lần không kéo sang lần sau): gamehost blue `2eaa6af`; api / admin /
+  worker giữ ảnh `50c4a3c` (đầu vào của chúng không đổi); game-probe PASS 17 game.
+- **Kiểm sống** (17:16–17:23 giờ VN, trên `2eaa6af`):
+  - Host mới: 2 phút sau 236 bot ngồi; 6,5 phút sau 43 lần cấp phép, 42 lần giữ; log 0 Error, 0 lần bàn từ chối lệnh bot.
+  - DB: 41 ván chỉ-bot đang giữ (Tiến Lên 6, Sâm 7, Mậu Binh 6, Liêng 14, Phỏm 8), không bể nào có hai, 0 nước máy; không bàn chỉ-bot nào
+    đầy ghế; 245 bot ngồi.
+  - Client thật (admingame3), ô Tiến Lên 1K bàn 4: bấm 4 lần ⇒ lần 4 vào giữa ván (`VIEWING`) của bàn 1549 — ván #2753, 3 bot, chia
+    10:17:38, giữ ~2,5 phút không nước máy; người vào 10:20:45, ván xong 10:20:58 (13 s). Ván sau #2793 chia người cùng 3 bot khoảng 2 s
+    sau "sẵn sàng" (bàn đủ ⇒ bot chủ bàn bắt đầu ngay). Cả hai ván: net + phế = 0, `machine_turns` 0.
+  - Trên `50c4a3c` trước đó: 1/14 lần bấm vào giữa ván. Tổng 2/18 — thấp hơn 30% vì sau mỗi lần trúng, bàn đó hết ván dàn và bể cần
+    30 s–3 phút + một lúc đánh để dàn lại, trong khi tôi bấm liên tục; lúc bể có bàn giữ thì phép rút 30% chạy như test đã chứng minh.
+  - `reconcile` sạch (7.498 tài khoản, 280.224 giao dịch, outbox 0).
+  - `verify.sh 1 2` báo FAIL vì "2 ván mới nhất" giờ là ván dàn còn đang chơi (chưa quyết toán) — kiểm bằng truy vấn đúng hai ván ở
+    trên; `verify.sh` lấy ván theo thứ tự id, không biết ván dàn sẵn.
+- **Chưa làm**: —.
 
 ## 2026-10-29 — Lô Đề: trang admin — thống kê 302 + 303, set kết quả và auto thua của 303 (kế hoạch 6 bước, bước 6)
 

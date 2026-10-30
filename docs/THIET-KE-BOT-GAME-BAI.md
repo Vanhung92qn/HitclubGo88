@@ -629,6 +629,9 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   "Đã làm"); trang "Bot game bài" có bot đang ngồi, hôm nay, kho theo dải, "Gọi bot rời hết" (§7.1 "Đã làm"); §11 VIP không cần
   thêm (VIP được hạng chỉ qua "Tuỳ chỉnh"). Prod: migration áp, ba truy vấn của trang chạy dưới `backoffice_app` trên số liệu thật,
   bốn tuyến trả 401 khi chưa đăng nhập. Chưa có ván "BOT trước" thật: công cụ trình duyệt mất kết nối lúc kiểm.
+- **Bước 10 XONG + kiểm sống (2026-10-30, prod `2eaa6af`):** ván dàn sẵn chờ người (§4.8). 6,5 phút sau khi host chạy: 41 ván chỉ-bot
+  đang giữ, mỗi bể một, 0 nước máy, log 0 Error. Client thật ô Tiến Lên 1K bàn 4: lần bấm thứ 4 vào giữa ván #2753 (giữ ~2,5 phút), bot
+  đánh nốt 13 s; ván sau #2793 chia người cùng 3 bot; net + phế = 0; `reconcile` sạch. Chi tiết: `docs/NHAT-KY.md`.
 - **Bước 9 XONG + kiểm sống (2026-10-29, `467fd24`, lên prod trong lượt gộp `abc824e` của làn Lô Đề):** 21:48 giờ VN, 283 bot
   ngồi chờ ở 159 bàn, 0 bàn chỉ-bot đầy ghế, 0 ván không người; số ô Tiến Lên trên client thật = số ghế đang ngồi trong DB; bấm ô
   1K bàn 4 ⇒ bàn 100 đã có 3 bot (chờ 54 phút), bàn đủ ⇒ chia khoảng 1 s sau SẴN SÀNG; ván #2497 `verify.sh` PASS; người rời ⇒ bot
