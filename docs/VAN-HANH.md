@@ -2188,8 +2188,13 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
   qua. Bảng live chỉ hiện đài đã giữ bảng.
 
 ### Lô Đề trên trang admin — thống kê 302 + 303, set kết quả và auto thua của 303 (2026-10-29, `THIET-KE-LO-DE.md` §20)
-- **Trang `Lô Đề`** (nhóm Điều khiển): thẻ 302 / 303, khoảng ngày (tối đa 62 ngày), tự làm mới 3 s. Đọc
-  `GET /api/admin/games/{302|303}/lode-board?from=&to=` (hàm `game.lode_admin_board`, V133).
+- **Hai trang** (nhóm Chỉnh cầu, từ 2026-10-30, `THIET-KE-LO-DE.md` §20.6): **`Lô Đề`** (302, chỉ xem: lịch xổ ba miền, bảng giải, thống
+  kê) và **`Lô Đề Nhanh`** (303: ba máy, chỉnh kết quả, lưới tiền 00–99, auto thua, thống kê). Khoảng ngày tối đa 62 ngày, tự làm mới 3 s.
+  Đọc `GET /api/admin/games/{302|303}/lode-board?from=&to=` (hàm `game.lode_admin_board`, V133, V134) và, riêng 303,
+  `GET /api/admin/games/303/lode-exposure` (vé các kỳ đang bán qua `game.lode_admin_exposure`, V134; tính bằng `Games.LoDe.Exposure`).
+- **Lưới tiền 00–99 (303)**: ô đỏ đậm = đầu, đuôi, đề đặc biệt phải trả nhiều nếu 2 số cuối ĐB là số đó (chính xác theo luật quyết toán);
+  tab "Tiền lô" tô theo tiền lô 2 số. Bấm một ô ⇒ lấy số đó làm 2 số cuối ĐB đang nhập. Xem tay bằng psql (vai trò chủ):
+  `SELECT stream, draw_key, count(ticket_id), coalesce(sum(cost), 0) FROM game.lode_admin_exposure() GROUP BY 1, 2;`
 - **Set kết quả 303** (chỉ superadmin, khi đăng ký công khai ĐÓNG): chọn dòng kỳ 1p / 3p / 5p, nhập ĐB (26 số còn lại rút lúc đóng) hoặc
   cả 27 số ⇒ áp cho **kỳ đang bán** của dòng đó, lúc kỳ đóng. Đặt lại thay lệnh cũ; nút huỷ huỷ lệnh chờ. Còn ≤ 1 s tới giờ đóng ⇒ từ chối
   ("closed"), đặt lại cho kỳ sau.

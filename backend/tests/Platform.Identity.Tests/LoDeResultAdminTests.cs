@@ -17,14 +17,29 @@ namespace Platform.Identity.Tests;
 /// it, a second set at once waits for the first and replaces it), refused while public sign-up is open, between two draws, when
 /// its numbers do not read and when a close closed its draw while it was written —, cleared, every path audited; the role
 /// writes no set result past the function, nor rewrites a finished one; and the board of a span of business days, as the draws
-/// settled it — by kind, by stream, by player —, with 303's draws on sale and its set results. What the close does with a set
-/// result is proved against the store (LoDeLeverTests).
+/// settled it — by kind, by stream, by player, each newest draw with its whole sheet (V134) —, with 303's draws on sale and its
+/// set results, 302's draws on sale or awaiting results; and 303's draws on sale mapped number by number. What the close does
+/// with a set result is proved against the store (LoDeLeverTests).
 /// </summary>
 public sealed class LoDeResultAdminTests(PostgresFixture fixture)
 {
+    // Lô Đề Nhanh's catalog rows (V130), by the kind each sells: loto_2so, dauduoi_duoi, de_dau, de_dacbiet, 3cang.
+    private const short AnyPrize2Row = 1;
+    private const short SpecialUnitsRow = 7;
+    private const short Head2Row = 8;
     private const short DeDacBiet = 9;
+    private const short Special3Row = 10;
+
+    // The South's Đề Đặc Biệt row (V132).
+    private const short SouthSpecial2Row = 10;
+
     private static readonly IPAddress Ip = IPAddress.Parse("203.0.113.9");
     private static readonly DateOnly Day = new(2026, 10, 28);
+
+    /// <summary>Cần Thơ's sheet of 28 October 2026 as published (special 155455).</summary>
+    private static readonly PrizeSheet CanTho = new(
+        SheetLayout.CentralAndSouth,
+        ["155455", "71298", "81976", "02541", "36560", "63510", "35884", "14690", "59504", "54504", "43938", "42228", "2295", "7001", "1504", "3205", "043", "59"]);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -189,10 +204,16 @@ public sealed class LoDeResultAdminTests(PostgresFixture fixture)
         Assert.Equal(("60", 1), (stream.GetProperty("stream").GetString(), stream.GetProperty("draws").GetInt32()));
         var who = Assert.Single(root.GetProperty("players").EnumerateArray());
         Assert.Equal((player.Id, 1000L, 98000L, false), (who.GetProperty("id").GetInt64(), who.GetProperty("cost").GetInt64(), who.GetProperty("returned").GetInt64(), who.GetProperty("test").GetBoolean()));
+        Assert.Equal(1, stream.GetProperty("region").GetInt32());
         var recent = Assert.Single(root.GetProperty("recent").EnumerateArray());
         Assert.Equal((settled.DrawKey, "12345", 2), (recent.GetProperty("drawKey").GetString(), recent.GetProperty("special").GetString(), recent.GetProperty("from").GetInt32()));
+        // Its whole sheet as the close drew it (the special set, the other 26 drawn), as the draw keeps it.
+        var sheet = recent.GetProperty("sheet").EnumerateArray().Select(n => n.GetString()!).ToList();
+        Assert.Equal(await h.Db.ScalarAsync<string>($"SELECT array_to_string(sheet, ' ') FROM game.lode_draw WHERE id = {settled.Id}"), string.Join(' ', sheet));
+        Assert.Equal((27, "12345", 1, JsonValueKind.Null), (sheet.Count, sheet[0], recent.GetProperty("region").GetInt32(), recent.GetProperty("name").ValueKind));
         var live = Assert.Single(root.GetProperty("live").EnumerateArray());
         Assert.Equal(("60", onSale.DrawKey), (live.GetProperty("stream").GetString(), live.GetProperty("drawKey").GetString()));
+        Assert.Equal((1, 1, "2026-10-28"), (live.GetProperty("status").GetInt32(), live.GetProperty("region").GetInt32(), live.GetProperty("day").GetString()));
         Assert.Equal(
             $"{onSale.DrawKey} 54321 1 | {settled.DrawKey} 12345 2",
             string.Join(" | ", root.GetProperty("overrides").EnumerateArray().Select(o => $"{o.GetProperty("drawKey").GetString()} {o.GetProperty("special").GetString()} {o.GetProperty("status").GetInt32()}")));
@@ -202,6 +223,101 @@ public sealed class LoDeResultAdminTests(PostgresFixture fixture)
         Assert.Equal(0, classic.RootElement.GetProperty("totals").GetProperty("draws").GetInt32());
         Assert.Empty(classic.RootElement.GetProperty("live").EnumerateArray());
         Assert.Empty(classic.RootElement.GetProperty("overrides").EnumerateArray());
+    }
+
+    /// <summary>
+    /// Lô Đề's board (V134): a station's settled draw with its whole sheet and its station's name, and the draws not settled yet —
+    /// one closed waiting for the state's results, one on sale for the next day —, never a set result.
+    /// </summary>
+    [Fact]
+    public async Task Lo_de_s_board_tells_a_settled_draw_s_whole_sheet_and_station_and_the_draws_on_sale_or_awaiting_results()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var world = await LoDeWorld.CreateAsync(h.Db, Ct);
+        var classic = new LoDeClassicStore(h.Db.App);
+        var lease = await world.LeaseAsync(LoDeWorld.Classic, cancellationToken: Ct);
+        var sold = await world.OpenAsync(lease, ClassicPlan("cantho", Day), Ct);
+        var waiting = await world.OpenAsync(lease, ClassicPlan("dongnai", Day), Ct);
+        var tomorrow = await world.OpenAsync(lease, ClassicPlan("tayninh", Day.AddDays(1)), Ct);
+        var player = await world.Players.PlayerAsync(10_000, Ct);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, sold.Id, SouthSpecial2Row, 1_000, 1_000, "55") with { GameId = LoDeWorld.Classic }, Ct)).IsSold);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, tomorrow.Id, SouthSpecial2Row, 1_000, 2_000, "12", "34") with { GameId = LoDeWorld.Classic }, Ct)).IsSold);
+        foreach (var draw in new[] { sold, waiting })
+        {
+            await world.MakeDueAsync(draw.Id, cancellationToken: Ct);
+            Assert.True(await world.Store.CloseAsync(lease, draw.Id, chooser: null, Ct));
+        }
+
+        await classic.KeepSheetAsync("cantho", Region.South, Day, CanTho, LoDeSheetSource.Sources, Ct);
+        Assert.True(await world.Store.WriteSheetAsync(lease, sold.Id, CanTho, LoDeSheetSource.Sources, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, sold.Id, Ct));
+
+        using var board = JsonDocument.Parse(await h.Admin.BoardAsync(302, Day, Day.AddDays(1), Ct));
+        var root = board.RootElement;
+        var recent = Assert.Single(root.GetProperty("recent").EnumerateArray());
+        Assert.Equal(
+            ("cantho", "Cần Thơ", 3, "155455", 4, 98_000L),
+            (recent.GetProperty("stream").GetString(), recent.GetProperty("name").GetString(), recent.GetProperty("region").GetInt32(),
+             recent.GetProperty("special").GetString(), recent.GetProperty("from").GetInt32(), recent.GetProperty("returned").GetInt64()));
+        Assert.Equal(CanTho.Numbers, recent.GetProperty("sheet").EnumerateArray().Select(n => n.GetString()!));
+        var station = Assert.Single(root.GetProperty("streams").EnumerateArray());
+        Assert.Equal(("cantho", "Cần Thơ", 3), (station.GetProperty("stream").GetString(), station.GetProperty("name").GetString(), station.GetProperty("region").GetInt32()));
+        Assert.Equal(
+            $"dongnai Đồng Nai 3 {waiting.DrawKey} 2 0 0 | tayninh Tây Ninh 3 {tomorrow.DrawKey} 1 1 2000",
+            string.Join(" | ", root.GetProperty("live").EnumerateArray().Select(d =>
+                $"{d.GetProperty("stream").GetString()} {d.GetProperty("name").GetString()} {d.GetProperty("region").GetInt32()} {d.GetProperty("drawKey").GetString()} "
+                + $"{d.GetProperty("status").GetInt32()} {d.GetProperty("tickets").GetInt32()} {d.GetProperty("cost").GetInt64()}")));
+        Assert.Empty(root.GetProperty("overrides").EnumerateArray());
+    }
+
+    /// <summary>
+    /// Lô Đề Nhanh's draws on sale number by number (V134's game.lode_admin_exposure, Games.LoDe.Exposure), as backoffice_app —
+    /// which reads no ticket past the function: a stream's draw with its tickets, another's without, and nothing of a draw closed.
+    /// </summary>
+    [Fact]
+    public async Task Lo_de_nhanh_s_draws_on_sale_are_mapped_number_by_number_from_their_tickets_and_a_closed_draw_is_not()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var world = await LoDeWorld.CreateAsync(h.Db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var closed = await world.OpenAsync(lease, LoDeWorld.Plan(753, "300"), Ct);
+        var minute = await world.OpenAsync(lease, LoDeWorld.Plan(754, "60"), Ct);
+        var three = await world.OpenAsync(lease, LoDeWorld.Plan(755, "180"), Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        foreach (var (category, total, numbers) in new (short, long, string[])[]
+                 {
+                     (DeDacBiet, 1_000, ["45"]), (SpecialUnitsRow, 1_000, ["5"]), (AnyPrize2Row, 27_000, ["45"]), (Special3Row, 1_000, ["345"]), (Head2Row, 1_000, ["45"]),
+                 })
+        {
+            Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, minute.Id, category, 1_000, total, numbers), Ct)).IsSold);
+        }
+
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, closed.Id, DeDacBiet, 1_000, 1_000, "45"), Ct)).IsSold);
+        await world.MakeDueAsync(closed.Id, cancellationToken: Ct);
+        Assert.True(await world.Store.CloseAsync(lease, closed.Id, new LeveredSheets(new CryptoRandomSource(), leversOn: false), Ct));
+
+        var streams = await h.Admin.ExposureAsync(Ct);
+
+        Assert.Equal(["60", "180"], streams.Select(s => s.Stream));
+        var map = streams[0];
+        Assert.Equal((minute.DrawKey, 5, 31_000L, 2_000L, 1_000L), (map.DrawKey, map.Exposure.Tickets, map.Exposure.Cost, map.Exposure.SpecialCost, map.Exposure.TripleCost));
+        Assert.Equal(new NumberExposure("45", 1_000, 107_800, 27_000, 98_000), map.Exposure.Numbers.Single(n => n.Number == "45"));
+        Assert.Equal(new NumberExposure("15", 0, 9_800, 0, 0), map.Exposure.Numbers.Single(n => n.Number == "15"));
+        Assert.Equal(10, map.Exposure.Numbers.Count);
+        Assert.Equal([new TripleExposure("345", 1_000, 950_000)], map.Exposure.Triples);
+        Assert.Equal("AnyPrize2 SpecialUnits Special2 Head2 Special3", string.Join(' ', map.Exposure.Kinds.Select(k => k.Kind)));
+        Assert.Equal((three.DrawKey, 0, 0L), (streams[1].DrawKey, streams[1].Exposure.Tickets, streams[1].Exposure.Cost));
+        Assert.Empty(streams[1].Exposure.Numbers);
+
+        var read = await Assert.ThrowsAsync<PostgresException>(() => h.BackofficeAsync("SELECT count(*) FROM game.lode_ticket"));
+        Assert.Equal("42501", read.SqlState);
+    }
+
+    /// <summary>A station's draw of <paramref name="day"/>, on sale since an hour ago, closing in five minutes.</summary>
+    private static LoDeDrawPlan ClassicPlan(string station, DateOnly day)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new LoDeDrawPlan(station, day.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture), day, Region.South, now - TimeSpan.FromHours(1), now + TimeSpan.FromMinutes(5), now + TimeSpan.FromMinutes(5));
     }
 
     private static async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql)

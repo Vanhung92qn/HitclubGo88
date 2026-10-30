@@ -1,6 +1,7 @@
 using System.Data;
 using System.Net;
 using System.Text.Json;
+using Games.LoDe;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -22,6 +23,9 @@ public enum LoDeResultSetResult
 
 /// <summary>What a set came to; <paramref name="DrawKey"/> is the draw it is for, when it was set.</summary>
 public sealed record LoDeResultSetOutcome(LoDeResultSetResult Result, string? DrawKey = null);
+
+/// <summary>A Lô Đề Nhanh stream's draw on sale, and what its tickets stand to pay number by number.</summary>
+public sealed record LoDeStreamExposure(string Stream, string DrawKey, DateTimeOffset ClosesAt, DrawExposure Exposure);
 
 /// <summary>
 /// The admin panel's Lô Đề page, connected as backoffice_app (docs/THIET-KE-LO-DE.md §20; owner 2026-10-29: "theo dõi thống
@@ -47,6 +51,45 @@ public sealed class LoDeResultAdmin(NpgsqlDataSource dataSource, IConfiguration 
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>
+    /// Lô Đề Nhanh's draws on sale, a stream each, with what their tickets stand to pay number by number (V134's
+    /// game.lode_admin_exposure, mapped by <see cref="Exposure"/> on the North's layout — 303's sheet): the admin sets a special
+    /// prize by it. A stored ticket the rules cannot settle throws, as its settlement would (CLAUDE.md rule 20).
+    /// </summary>
+    public async Task<IReadOnlyList<LoDeStreamExposure>> ExposureAsync(CancellationToken cancellationToken)
+    {
+        var draws = new List<(string Stream, string DrawKey, DateTimeOffset ClosesAt, List<Ticket> Tickets)>();
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
+        await using (var command = new NpgsqlCommand(
+            "SELECT stream, draw_key, closes_at, ticket_id, player_id, bet_kind, numbers, unit_stake, pay_count, rate_bp, cost FROM game.lode_admin_exposure()",
+            connection))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var stream = reader.GetString(0);
+                if (draws.Count == 0 || draws[^1].Stream != stream)
+                {
+                    draws.Add((stream, reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2), []));
+                }
+
+                if (!reader.IsDBNull(3))
+                {
+                    draws[^1].Tickets.Add(new Ticket(
+                        reader.GetInt64(3),
+                        reader.GetInt64(4),
+                        (BetKind)reader.GetInt16(5),
+                        reader.GetFieldValue<string[]>(6),
+                        reader.GetInt64(7),
+                        new Price(reader.GetInt16(8), reader.GetInt64(9)),
+                        reader.GetInt64(10)));
+                }
+            }
+        }
+
+        return [.. draws.Select(draw => new LoDeStreamExposure(draw.Stream, draw.DrawKey, draw.ClosesAt, Exposure.Of(SheetLayout.North, draw.Tickets)))];
     }
 
     /// <summary>

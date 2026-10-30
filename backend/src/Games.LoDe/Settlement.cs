@@ -125,7 +125,8 @@ public static class Settlement
         return new TicketResult(ticket.TicketId, ticket.PlayerId, ticket.Cost, hits, won, Returned(ticket, hits), numbersOut, matched);
     }
 
-    private static long Returned(Ticket ticket, int hits)
+    /// <summary>What <paramref name="ticket"/> gets back for <paramref name="hits"/> matches (<see cref="Exposure"/> tells a lô number's per match).</summary>
+    internal static long Returned(Ticket ticket, int hits)
     {
         var returned = (Int128)ticket.UnitStake * ticket.Price.RateBp * hits / Price.RateScale;
         return returned <= MoneyLimits.MaxAbsoluteAmount

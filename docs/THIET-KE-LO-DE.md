@@ -464,7 +464,8 @@ Chủ dự án: "Chưa có theo dõi thống kê … trên admin, ví dụ như 
 quả chỉ cho 303** (302 là kết quả nhà nước, §11). Migration `V133_lode_admin.sql` (`20261029180000_LoDeAdmin`).
 
 ### 20.1 Thống kê (302 và 303)
-- Trang **Lô Đề** (SPA `web/src/LoDe.tsx`, nhóm "Điều khiển"): hai thẻ 302 / 303, khoảng ngày nghiệp vụ (tối đa 62 ngày), làm mới 3 s một lần.
+- Trang **Lô Đề** (SPA `web/src/LoDe.tsx`, nhóm "Điều khiển"; từ 2026-10-30 tách hai trang, §20.6): hai thẻ 302 / 303, khoảng ngày
+  nghiệp vụ (tối đa 62 ngày), làm mới 3 s một lần.
 - Một lần đọc: `GET /api/admin/games/{302|303}/lode-board?from=yyyy-MM-dd&to=yyyy-MM-dd` ⇒ `game.lode_admin_board` (`SECURITY DEFINER`
   của `admin_board_reader`, như V140). Gồm:
   - **tổng**: kỳ đã quyết toán, vé, người, tiền vé, tiền trả; vé đang chờ; vé đã huỷ-hoàn;
@@ -534,3 +535,64 @@ Thứ tự của `LeveredSheets`: set > auto thua > RNG.
   - bỏ dòng log.
 - Còn để lại (soát đối kháng, không với tới ở số dư sandbox): một bảng ứng viên của auto thua có tổng trả > 2^53 làm `Settlement` ném ⇒ lần
   đóng ném, người lái thử lại với lượt rút mới.
+
+### 20.6 Hai trang riêng, giao diện của chính game (chủ dự án duyệt 2026-10-30)
+Chủ dự án: "làm rõ ràng 2 trang lô đề, và lô đề nhanh tách ra … tìm asset nào phù hợp … học hỏi các trang chỉnh cầu khác như Baccarat,
+Rồng Hổ … có chất riêng của nó". Đã chốt: bố cục 303 "ba máy trên, chỉnh dưới"; **có** lưới tiền theo số 00–99; deploy `--without-ci`.
+Migration `V134_lode_admin_pages.sql` (`20261030090000_LoDeAdminPages`).
+
+**Hai trang** (nhóm "Chỉnh cầu"; SPA họ game `LoDeParts.tsx` + `lode.css`, bản game `LoDeClassic.tsx` / `LoDeSieuToc.tsx`; trang gộp
+`LoDe.tsx` bỏ):
+- **Lô Đề Nhanh (303)** — "máy quay siêu tốc":
+  - ba máy 1 / 3 / 5 phút (kỳ đang bán, đếm ngược trên đồng hồ của client, vé · tiền, lệnh chờ, số nặng nhất, kết quả vừa ra);
+  - dưới: bảng chỉnh (ĐB trên 5 bóng, nút ngẫu nhiên; hoặc cả 27 số xếp như popup kết quả của client) + dự tính nhà cái giữ + auto thua;
+  - cạnh đó: lưới tiền 00–99; rồi kết quả vừa quay (bấm xem cả bảng + lô tô) và thống kê khoảng ngày.
+- **Lô Đề (302)** — "bảng kết quả xổ số kiến thiết", chỉ xem:
+  - lịch xổ một ngày theo thứ tự xổ Nam → Trung → Bắc; mỗi đài: đang bán · chờ kết quả · đã trả (ĐB trên bóng đỏ, nguồn kết quả);
+  - bảng giải kỳ chọn với nhãn giải bằng ảnh của client + lô tô; các kỳ đang mở bán của các ngày sau; thống kê theo miền, đài, loại cược.
+
+**Dữ liệu (chỉ đọc, không chạm đường tiền; đặt kết quả giữ nguyên §20.2):**
+- `game.lode_admin_board` thay bằng `CREATE OR REPLACE` (chủ vẫn `admin_board_reader`, như V104 làm với `rongho_admin_table`):
+  - `recent[]` thêm `sheet` (cả bảng, ĐB đầu, thứ tự `SheetLayout`), `region`, `name` (tên đài 302);
+  - `streams[]` thêm `region`;
+  - `live` của 302: các kỳ **chưa trả** — đang bán (1) hoặc đã chốt chờ kết quả (2) — kèm đài, miền, ngày (trước đây rỗng); 303 như cũ.
+- Hàm mới `game.lode_admin_exposure()` (`SECURITY DEFINER` của `admin_board_reader`, `EXECUTE` cho `backoffice_app`): vé của các kỳ 303
+  **đang bán**, mỗi dòng một vé (kỳ chưa có vé: một dòng vé null). `backoffice_app` vẫn không đọc thẳng `game.lode_ticket` (test: 42501).
+- `GET /api/admin/games/303/lode-exposure` (phiên admin, như bảng thống kê) ⇒ `LoDeResultAdmin.ExposureAsync` ⇒ **`Games.LoDe.Exposure.Of`**
+  (luật thuần) cho từng dòng kỳ:
+  - mỗi số 00–99: `staked` (đề đặc biệt đặt trên số), **`paysIfSpecial`** — đầu, đuôi, đề đặc biệt trả bao nhiêu nếu 2 số cuối ĐB là số
+    đó: **chính xác**, vì quyết toán bằng `Settlement.SettleOne` trên một bảng có ĐB tận cùng như vậy (các loại này không nhìn giải nào
+    khác) —, `loStaked`, `loPaysPerMatch` (lô 2 số, trả mỗi nháy; ĐB về số đó là ít nhất một nháy);
+  - 3 càng: mỗi số 3 chữ số có vé, trả bao nhiêu nếu 3 số cuối ĐB là nó; `specialCost` / `tripleCost` (tiền thu của các loại đó);
+  - các loại khác (lô 3 số, xiên, trượt, đề đầu, đầu-đuôi, 3 càng đầu) nhìn giải mà ĐB không quyết ⇒ chỉ đếm vé và tiền.
+- Trang tính "nhà cái giữ nếu ĐB = X" = `specialCost + tripleCost − paysIfSpecial(2 số cuối) − 3 càng(3 số cuối)`: phép cộng trên số
+  server đã tính bằng luật thật, không chép luật sang TypeScript.
+
+**Ảnh lấy từ client** (chép nguyên, đổi tên cho đường dẫn không dấu cách; không dùng ảnh có logo nhà vận hành cũ "SUN" —
+`Logo_sun.png`, và ba ảnh thiết kế `LDN_v2e_1.png` / `KQ.png` / `Chonso.png` có logo đó chỉ để tham khảo bố cục):
+
+| `web/public/lodesieutoc/` | nguồn `Client/assets/lodesieutoc/` | | `web/public/lode/` | nguồn `Client/assets/lode/` |
+|---|---|---|---|---|
+| `logo.png` | `assets/auto_atlas/Logo.png` | | `logo.png` | `Images/AutoAtlas/reskin/ICON LO DE.png` |
+| `bg.jpg` | `assets/big_sprites/BG.png` (JPEG 1600 px, 49 KB) | | `bg.jpg` | `Images/BigImages/lb_bg.png` (vốn là JPEG) |
+| `clock.png` | `assets/auto_atlas/Oclock_1.png` | | `clock.png` | `Images/AutoAtlas/reskin/dong ho.png` |
+| `ball.png` | `assets/auto_atlas/Ball-001.png` | | `live.png` | `Images/AutoAtlas/reskin/Icon_Live.png` |
+| `dac_biet.png` | `assets/auto_atlas/Dacbiet.png` | | `giai_db.png`, `giai_1..8.png` | `Images/AutoAtlas/reskin/text_dac biet.png`, `text_giai 1..8.png` |
+| `thong_ke.png` | `assets/auto_atlas/Thong ke.png` | | `ket_qua.png` | `Images/AutoAtlas/reskin/text_ket qua_on.png` |
+| `title.png` | `assets/auto_atlas/Tittle.png` | | `title.png` | `Images/AutoAtlas/reskin/Tittle-001.png` |
+| `rank_1..3.png` | `assets/auto_atlas/1.png`, `2.png`, `3.png` | | `rank_1..3.png` | `Images/AutoAtlas/reskin/lb_icon_rank_1..3.png` |
+
+Tổng ~370 KB. Mặt game (sân khấu, bảng chỉnh, bảng giải) giữ màu game ở mọi theme admin như trang Rồng Hổ; phần thống kê là thẻ admin
+theo theme.
+
+**Kiểm:**
+- Test thuần `ExposureTests` (15): ví dụ tính tay; loại nào chỉ ĐB quyết; **300 kỳ ngẫu nhiên mỗi miền** — quyết toán bảng rút thật trả
+  đúng số lưới đã báo cho ĐB của bảng đó (đề/đầu/đuôi, 3 càng, và lô cộng theo nháy).
+- Test PG: `LoDeResultAdminTests` (8, thêm 2): bảng 303 có cả bảng giải + miền; bảng 302 có kỳ đã trả với cả bảng 18 số + tên đài, kỳ chờ
+  kết quả và kỳ đang bán của ngày sau; lưới 303 từ vé thật (kỳ đã chốt không lẫn vào), `backoffice_app` không đọc thẳng vé.
+  `AdminDefinerTests`, `LiveMigrationTests` thêm hàm/migration mới.
+- Đột biến đều đỏ: bỏ `sheet` khỏi `recent` (3 test đỏ); lưới đọc cả kỳ đã chốt; `live` 302 chỉ còn kỳ đang bán; loại nhìn cả giải đầu
+  tính như chỉ-ĐB (9 test đỏ); lô mỗi nháy tính gấp đôi (3 test đỏ).
+- Giao diện: harness cục bộ (khung admin thật, API giả) chụp bằng Chrome riêng qua CDP ở 1280 px và 390 px, theme sáng và tối; không
+  lỗi JS, không cuộn ngang. Bắt được nhờ chụp: lưới thống kê nở theo bảng 720 px ⇒ tràn mép điện thoại (sửa `minmax(0, 1fr)`, đúng lỗi
+  Baccarat từng có).

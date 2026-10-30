@@ -33,6 +33,7 @@ public static class AdminGameEndpoints
     public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
     public const string LoDeResultPath = "/api/admin/games/{id:int}/lode-result";
+    public const string LoDeExposurePath = "/api/admin/games/{id:int}/lode-exposure";
 
     /// <summary>Lô Đề's games with a board: Lô Đề (302) and Lô Đề Nhanh (303); only 303's results are set (302's are the state's).</summary>
     private const int LoDeClassicGameId = 302;
@@ -84,6 +85,7 @@ public static class AdminGameEndpoints
         app.MapGet(LoDeBoardPath, GetLoDeBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(LoDeResultPath, SetLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(LoDeExposurePath, GetLoDeExposureAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -756,6 +758,26 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new ClearResultResponse(cleared));
     }
 
+    // Lô Đề Nhanh's draws on sale, number by number: what a special prize would pay (the board's admins read it, as they read the board).
+    private static async Task<IResult> GetLoDeExposureAsync(int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != LoDeSieuTocGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var streams = await lode.ExposureAsync(ct).ConfigureAwait(false);
+        return TypedResults.Ok(new LoDeExposureResponse([.. streams.Select(s => new LoDeStreamExposureDto(
+            s.Stream, s.DrawKey, s.ClosesAt, s.Exposure.Tickets, s.Exposure.Cost, s.Exposure.SpecialCost, s.Exposure.TripleCost,
+            s.Exposure.Numbers, s.Exposure.Triples, [.. s.Exposure.Kinds.Select(k => new LoDeKindCountDto((int)k.Kind, k.Tickets, k.Cost))]))]));
+    }
+
     private static RongHoResultDto? ToRongHoDto(RongHoResultOverrideRow? row) =>
         row is null ? null : new RongHoResultDto(row.CoupKind, row.DragonCard, row.TigerCard, row.CreatedBy, row.CreatedAt, row.Note);
 
@@ -927,4 +949,25 @@ public static class AdminGameEndpoints
 
     /// <summary><paramref name="DrawKey"/>: the draw the set is for.</summary>
     public sealed record LoDeResultResponse(string Stream, string? DrawKey);
+
+    /// <summary>Lô Đề Nhanh's draws on sale, a stream each (Games.LoDe.Exposure: what each number would cost the house).</summary>
+    public sealed record LoDeExposureResponse(IReadOnlyList<LoDeStreamExposureDto> Streams);
+
+    /// <param name="SpecialCost">What the đầu, đuôi and đề đặc biệt tickets cost.</param>
+    /// <param name="TripleCost">What the 3 càng tickets cost.</param>
+    /// <param name="Numbers">The two-digit numbers some ticket stakes on or pays on; one not listed is all zero.</param>
+    public sealed record LoDeStreamExposureDto(
+        string Stream,
+        string DrawKey,
+        DateTimeOffset ClosesAt,
+        int Tickets,
+        long Cost,
+        long SpecialCost,
+        long TripleCost,
+        IReadOnlyList<Games.LoDe.NumberExposure> Numbers,
+        IReadOnlyList<Games.LoDe.TripleExposure> Triples,
+        IReadOnlyList<LoDeKindCountDto> Kinds);
+
+    /// <param name="Kind">Games.LoDe.BetKind's value (game.lode_ticket.bet_kind).</param>
+    public sealed record LoDeKindCountDto(int Kind, int Tickets, long Cost);
 }

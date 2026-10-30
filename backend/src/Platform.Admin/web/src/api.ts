@@ -750,7 +750,8 @@ export async function cancelCardHand(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// ---- Lô Đề (302) and Lô Đề Nhanh (303): the board over a span of business days; 303's set result (V133). ----
+// ---- Lô Đề (302) and Lô Đề Nhanh (303): the board over a span of business days (V133, V134); 303's set result (V133) and its
+// draws on sale mapped number by number (V134, Games.LoDe.Exposure). region: 1 Bắc, 2 Trung, 3 Nam (Games.LoDe.Region). ----
 
 export interface LoDeTotals {
   draws: number
@@ -776,6 +777,7 @@ export interface LoDeKindRow {
 export interface LoDeStreamRow {
   stream: string
   name: string | null
+  region: number
   draws: number
   tickets: number
   cost: number
@@ -786,7 +788,8 @@ export interface LoDePlayerRow {
   id: number
   name: string
   username: string
-  label: string | null
+  // identity.player.label (V034): 1 USER, 2 BOT, 3 CROWD, 5 ADMIN, 6 TEST, 7 VIP; null is a plain user.
+  label: number | null
   test: boolean
   tickets: number
   cost: number
@@ -794,20 +797,29 @@ export interface LoDePlayerRow {
 }
 
 // from: how the sheet was decided (1 drawn, 2 set, 3 auto-lose, 4 the state's two sources, 5 confirmed by hand).
+// sheet: every number, the special first, as Games.LoDe.SheetLayout orders them (27 in the North, 18 elsewhere).
 export interface LoDeRecentDraw {
   drawKey: string
   stream: string
+  name: string | null
+  region: number
   day: string
   special: string | null
+  sheet: string[]
   from: number | null
   tickets: number
   cost: number
   returned: number
 }
 
+// 303: a stream's draw on sale. 302: a station's draw not settled yet — status 1 on sale, 2 closed awaiting the results.
 export interface LoDeLiveDraw {
   stream: string
+  name: string | null
+  region: number
   drawKey: string
+  day: string
+  status: number
   closesAt: string
   tickets: number
   cost: number
@@ -857,6 +869,44 @@ export async function setLoDeResult(stream: string, special: string, numbers: st
   })
   return res.ok
     ? { ok: true, value: (await res.json()) as { stream: string; drawKey: string | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// A number of a draw on sale: what the Đề Đặc Biệt tickets staked on it; what the đầu, đuôi and đề đặc biệt tickets get back
+// if the special ends in it (exactly, as the settlement pays); what the Lô 2 số tickets staked on it and get back per match.
+export interface LoDeNumberExposure {
+  number: string
+  staked: number
+  paysIfSpecial: number
+  loStaked: number
+  loPaysPerMatch: number
+}
+
+// A 3 càng number: what it staked, and what it gets back if the special's last three are it.
+export interface LoDeTripleExposure {
+  number: string
+  staked: number
+  paysIfSpecial: number
+}
+
+// numbers: only those some ticket stakes on or pays on — one not listed is all zero. kind: Games.LoDe.BetKind.
+export interface LoDeStreamExposure {
+  stream: string
+  drawKey: string
+  closesAt: string
+  tickets: number
+  cost: number
+  specialCost: number
+  tripleCost: number
+  numbers: LoDeNumberExposure[]
+  triples: LoDeTripleExposure[]
+  kinds: { kind: number; tickets: number; cost: number }[]
+}
+
+export async function getLoDeExposure(): Promise<Result<LoDeStreamExposure[]>> {
+  const res = await fetch(`/api/admin/games/303/lode-exposure`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { streams: LoDeStreamExposure[] }).streams }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 

@@ -5,6 +5,42 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-30 — Lô Đề: hai trang admin riêng (302 · 303) trong giao diện của chính game, lưới tiền 00–99 của 303
+
+- **Việc**: chủ dự án "làm rõ ràng 2 trang lô đề, và lô đề nhanh tách ra … asset nào phù hợp thì thêm … học hỏi Baccarat, Rồng Hổ … có
+  chất riêng"; duyệt kế hoạch 4 bước + chốt: bố cục 303 "ba máy trên, chỉnh dưới", **có** lưới tiền theo số 00–99, deploy `--without-ci`.
+  Chi tiết: `THIET-KE-LO-DE.md` §20.6.
+- **Tệp chính**:
+  - luật thuần `Games.LoDe/Exposure.cs` (`Exposure.Of`, `NumberExposure`, `TripleExposure`, `KindExposure`); `Settlement.Returned` private ⇒ internal;
+  - `V134_lode_admin_pages.sql` (`20261030090000_LoDeAdminPages`): `lode_admin_board` thay bằng `CREATE OR REPLACE` (thêm `sheet`, `region`,
+    `name`; `live` của 302) + hàm mới `lode_admin_exposure()` (`admin_board_reader`);
+  - `LoDeResultAdmin.ExposureAsync`, `GET /api/admin/games/303/lode-exposure`;
+  - SPA: `LoDeParts.tsx` (họ), `LoDeClassic.tsx` (302), `LoDeSieuToc.tsx` (303), `lode.css`; `LoDe.tsx` bỏ; `App.tsx` hai mục menu;
+  - ảnh: 28 tệp (10 `web/public/lodesieutoc/` + 18 `web/public/lode/`) chép từ `Client/assets/lodesieutoc`, `Client/assets/lode` (bảng nguồn ở §20.6),
+    ~370 KB; nền 303 `BG.png` 890 KB ⇒ JPEG 1600 px 49 KB (WPF `JpegBitmapEncoder`, công cụ một lần trên máy này).
+- **Nghiệp vụ**: không đổi đường tiền. Đặt kết quả, auto thua giữ nguyên §20.2–20.4. Lưới tiền là phép xem: với mỗi số 00–99, đầu / đuôi
+  / đề đặc biệt trả bao nhiêu nếu 2 số cuối ĐB là số đó — tính bằng chính `Settlement.SettleOne` trên bảng có ĐB tận cùng như vậy, nên
+  đúng tới từng đồng; lô 2 số: tiền đặt và trả mỗi nháy; 3 càng theo 3 số cuối; các loại khác chỉ đếm (ĐB không quyết chúng).
+- **Kiểm**:
+  - `ExposureTests` 15 (gồm 300 kỳ ngẫu nhiên mỗi miền đối chiếu quyết toán thật); `LoDeResultAdminTests` 8 (thêm 2: bảng 302, lưới 303);
+    `AdminDefinerTests`, `LiveMigrationTests`, `LedgerBypassTests` 35; kho Lô Đề 34; luật Lô Đề 150; kiến trúc 57 — PG thử cổng 55433.
+  - Đột biến đều đỏ rồi khôi phục: bỏ `sheet` (3 đỏ); lưới đọc cả kỳ đã chốt; `live` 302 chỉ kỳ đang bán; `OnlyTheSpecial` dùng `Any` (9 đỏ);
+    lô mỗi nháy ×2 (3 đỏ).
+  - Giao diện: harness cục bộ (khung admin thật + API giả, không commit), Chrome headless riêng qua CDP (Node 22 có `WebSocket`): 1280 px,
+    390 px, sáng/tối; 0 lỗi JS, 0 cuộn ngang; thử gõ ĐB + mở chế độ cả bảng.
+- **Cạm bẫy**:
+  - **Lưới CSS nở theo con rộng nhất**: `.ld-stats` là grid chứa bảng `min-width: 720px` ⇒ cả khối rộng 720 px, `.app { overflow-x: clip }`
+    cắt mất ⇒ trang báo "không cuộn ngang" mà điện thoại vẫn mất nửa phải. Chỉ thấy khi **chụp từng phần** ở 390 px. Sửa
+    `grid-template-columns: minmax(0, 1fr)` (đúng lỗi Baccarat đã ghi ở `baccarat.css`).
+  - Ảnh `lb_bg.png` của bundle `lode` thực ra là JPEG (đầu `FF D8`) — trình đọc PNG báo 0×0; đổi đuôi là dùng được.
+  - `identity.player.label` là `smallint` (V034) mà kiểu TS cũ ghi `string` ⇒ trang cũ in số; giờ đọc thành nhãn (USER/BOT/VIP…).
+  - Tên hằng test theo bảng thuật ngữ (`AnyPrize2Row`, `SpecialUnitsRow`, …), không dùng tiếng Việt không dấu kiểu `Lo2So` (hằng cũ
+    `DeDacBiet` giữ nguyên — không sửa vùng lân cận).
+- **Đánh đổi**: phần "nhà cái giữ nếu ĐB = X" chỉ chính xác cho các vé chỉ nhìn ĐB; lô/xiên/trượt/đề đầu tuỳ 26 số máy quay, trang ghi rõ.
+  Dự tính cả bảng (khi admin đặt đủ 27 số) cần một lời hỏi server nữa — chưa làm, đề xuất riêng nếu chủ cần.
+
+---
+
 ## 2026-10-30 — Bot game bài: sửa sau soát của lead cho phần E (L1, L2, L3)
 
 - **Việc**: lead soát khung của `50c4a3c` + `2eaa6af` — không lỗi cao / vừa; ba điểm thấp, làn tự quyết; L3 hỏi chủ dự án ("Hiện một
