@@ -472,6 +472,29 @@ public sealed partial class CardBotTableTests
     }
 
     /// <summary>
+    /// The game's switch closes while a round is held for a person (the lead's review of part E, L2): its pools are held no
+    /// more, their bots are asked to leave a few a look — the one that holds the round lets it go —, the round is played out
+    /// with no machine's turn, and no other round is dealt or held.
+    /// </summary>
+    [Fact]
+    public async Task A_game_closed_while_a_round_is_held_has_it_played_out_and_deals_no_other()
+    {
+        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        world.FundBots(40);
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+        await world.RunAsync(director, person: null, () => world.Tables().Any(table => table.Glance.Held), "a round held for a person");
+        var held = Assert.Single(world.Tables(), table => table.Glance.Held);
+        var staged = RoundAt(world, held.TableId);
+
+        world.GameOpen = false;
+        await world.RunFor(director, TimeSpan.FromMinutes(1));
+        Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(staged));
+        Assert.All(SettledSeats(world, staged), seat => Assert.Equal(0, seat.MachineTurns));
+        Assert.DoesNotContain(world.Tables(), table => table.Glance.Held || table.Glance.InPlay);
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
     /// A person sits down at a table whose bots were just let stage a round, and leaves before it is dealt: the table took the
     /// permit back with the person's arrival, and so did its bots — they wait again, and none starts a round the table would
     /// refuse (production 2026-10-30: a tap that came and went in the bots' window).
@@ -593,6 +616,7 @@ public sealed partial class CardBotTableTests
             var services = new TableServices(Store, Ids, Clock, random, writes, RetryJitter.None, Time, TablePolicy.Default, metrics, Log)
             {
                 ChatLine = TaiXiuChatCommand.Line,
+                GameIsOpen = _ => GameOpen,
             };
             Directory = new TableDirectory(TableWorld.Host, [game], services);
             Rooms = new TableRooms(Directory, Store, writes, _ => false, Time, TablePolicy.Default, metrics, Log);
@@ -653,6 +677,9 @@ public sealed partial class CardBotTableTests
         /// <summary>The admin's rows the last director built reads: a test changes them as the admin page would.</summary>
         public FixedSettings? Settings { get; private set; }
 
+        /// <summary>The game's switch as the host reads it — the tables' and the director's: open unless a test closes it.</summary>
+        public bool GameOpen { get; set; } = true;
+
         /// <summary>The first <paramref name="count"/> bots of the reserve, each with ten million.</summary>
         public void FundBots(int count)
         {
@@ -700,7 +727,7 @@ public sealed partial class CardBotTableTests
                 [_botGame],
                 new CardBotPresence([_botGame], BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).TimeZone),
                 () => Directory.TakesSeats,
-                _ => true,
+                _ => GameOpen,
                 Time,
                 Log);
             _directors.Add(director);

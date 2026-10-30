@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+using Platform.GameHost.CardBots;
 using Platform.GameHost.Tables;
+using Platform.Infrastructure.Reconciliation;
 using Platform.Infrastructure.Tables;
 using Platform.Protocol.Tables;
 
@@ -227,6 +229,47 @@ public sealed class TableStagedRoundTests
         Assert.False(retiring.Table.Glance.Held);
         await retiring.AdvanceAsync(TakeTurns.Turn);
         Assert.Equal(before + 1, MachineTurns(game));
+    }
+
+    [Fact]
+    public async Task A_game_whose_switch_closes_holds_no_round_and_lets_a_held_one_play_on()
+    {
+        var game = new TakeTurns();
+        await using var world = await TableWorld.CreateAsync(game, stake: 100, seats: 4);
+        var owner = await world.SitAsync(2001, machine: true);
+        var guest = await world.SitAsync(2002, machine: true);
+        await world.ReadyAsync(guest);
+        Assert.True(await StageAsync(world));
+        await world.ReadyAsync(owner);
+        await world.PastQuietAsync();
+
+        // The switch closed as the host reads it: no hold.
+        world.GameSeenOpen = false;
+        Assert.False(await HoldAsync(world, owner));
+        world.GameSeenOpen = true;
+        Assert.True(await HoldAsync(world, owner));
+
+        // Held, then closed: the table's next turn — here a permit asked of a table in play, refused — lets the round play on.
+        world.GameSeenOpen = false;
+        Assert.False(await StageAsync(world));
+        Assert.False(world.Table.Glance.Held);
+        await world.AdvanceAsync(TakeTurns.Turn);
+        Assert.Equal(1, MachineTurns(game));
+    }
+
+    /// <summary>
+    /// A staged round lives its turns to near its end, its hold, and its last turns: half an hour and some minutes by design.
+    /// The reconciliation takes a round still playing after <see cref="LedgerReconciler.CardRoundOutlivesItsHostAfter"/> for a
+    /// host that hangs — and advises a restart, which voids it (the lead's review of part E, L1). And the bots let a round go
+    /// before the table would.
+    /// </summary>
+    [Fact]
+    public void A_held_round_ends_long_before_the_reconciliation_takes_a_round_that_old_for_a_hanging_host()
+    {
+        Assert.True(CardBotSeat.HoldMost < Policy.StagedHold, $"The bots hold {CardBotSeat.HoldMost}, the table {Policy.StagedHold}: the machine would play the held turn.");
+        Assert.True(
+            Policy.StagedHold + TimeSpan.FromMinutes(30) <= LedgerReconciler.CardRoundOutlivesItsHostAfter,
+            $"A round held {Policy.StagedHold}, with half an hour for its turns, may outlive {LedgerReconciler.CardRoundOutlivesItsHostAfter}: the reconciliation would report its host as hanging.");
     }
 
     [Fact]

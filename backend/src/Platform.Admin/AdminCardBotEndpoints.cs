@@ -47,6 +47,7 @@ public static class AdminCardBotEndpoints
         var sittings = await bots.SittingsAsync(ct).ConfigureAwait(false);
         var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
         var day = await bots.DayAsync(since, ct).ConfigureAwait(false);
+        var staged = await bots.StagedDayAsync(since, ct).ConfigureAwait(false);
         return TypedResults.Ok(new PageResponse(
             [.. settings.Select(Dto)],
             new ReserveDto(reserve.Bots, reserve.Coins),
@@ -54,7 +55,10 @@ public static class AdminCardBotEndpoints
             [.. sittings.Select(sitting => new SittingDto(
                 sitting.GameId, sitting.TableId, sitting.Stake, sitting.Seats, sitting.Seat, sitting.PlayerId, sitting.Username, sitting.SeatedAt, sitting.Rounds,
                 sitting.Net, sitting.Balance, sitting.Waiting))],
-            new DayDto(since, [.. day.Select(game => new DayGameDto(game.GameId, game.Rounds, game.Bots, game.Net, game.Rake))])));
+            new DayDto(
+                since,
+                [.. day.Select(game => new DayGameDto(game.GameId, game.Rounds, game.Bots, game.Net, game.Rake))],
+                [.. staged.Select(game => new StagedGameDto(game.GameId, game.Rounds, game.Rake))])));
     }
 
     private static async Task<IResult> StopAsync(HttpContext http, BackofficeAuth auth, CardBotAdmin bots, CancellationToken ct)
@@ -178,8 +182,11 @@ public static class AdminCardBotEndpoints
     /// <summary>A game's bots since the business day began: rounds settled with a bot dealt in, bots, their net and the rake they paid.</summary>
     public sealed record DayGameDto(short GameId, long Rounds, long Bots, long Net, long Rake);
 
-    /// <summary>The business day's games, and the instant it began (00:00 Vietnam time).</summary>
-    public sealed record DayDto(DateTimeOffset Since, IReadOnlyList<DayGameDto> Games);
+    /// <summary>A game's rounds of bots alone since the business day began (staged for a person, none of <see cref="DayGameDto"/>), and the rake the bots paid in them.</summary>
+    public sealed record StagedGameDto(short GameId, long Rounds, long Rake);
+
+    /// <summary>The business day's games, its rounds of bots alone, and the instant it began (00:00 Vietnam time).</summary>
+    public sealed record DayDto(DateTimeOffset Since, IReadOnlyList<DayGameDto> Games, IReadOnlyList<StagedGameDto> Staged);
 
     public sealed record PageResponse(
         IReadOnlyList<SettingsDto> Settings, ReserveDto Reserve, IReadOnlyList<BandDto> Bands, IReadOnlyList<SittingDto> Sittings, DayDto Today);

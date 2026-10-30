@@ -53,8 +53,9 @@ internal sealed partial class TableActor
 
     /// <summary>
     /// A machine of a staged round asks for the round's clock to be held for a person: only a machine dealt in, its own
-    /// seat, while no person sits here, the host does not retire, the round's clock runs, and it was not held before in this
-    /// round. The clock then runs on for <see cref="TablePolicy.StagedHold"/> from now. Answered true when held.
+    /// seat, while no person sits here, the host does not retire, the game's switch is open as the host reads it, the
+    /// round's clock runs, and it was not held before in this round. The clock then runs on for
+    /// <see cref="TablePolicy.StagedHold"/> from now. Answered true when held.
     /// </summary>
     private void OnHold(HoldRound ask)
     {
@@ -63,7 +64,7 @@ internal sealed partial class TableActor
             return;
         }
 
-        if (_stage != Stage.Playing || !_staged || _heldOnce || _retiring || _closing || PersonSeated()
+        if (_stage != Stage.Playing || !_staged || _heldOnce || _retiring || _closing || PersonSeated() || !_gameIsOpen(_game.GameId)
             || (uint)ask.Place >= (uint)_seats.Length || _seats[ask.Place] is not { Machine: true, Dealt: true } seat
             || seat.PlayerId != ask.PlayerId || _roundClock is not { } clock)
         {

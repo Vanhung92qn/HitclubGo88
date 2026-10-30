@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-30 — Bot game bài: sửa sau soát của lead cho phần E (L1, L2, L3)
+
+- **Việc**: lead soát khung của `50c4a3c` + `2eaa6af` — không lỗi cao / vừa; ba điểm thấp, làn tự quyết; L3 hỏi chủ dự án ("Hiện một
+  dòng chỉ đọc"; "Deploy khi xong"). Lead đo trên prod sau ~2 giờ: 94 ván chỉ-máy đã quyết toán, 38 đang giữ; ván dài nhất 26 phút 11
+  giây, trung vị ~25,5 phút — do `HoldMost` 25 phút của bot.
+- **L1** — đối soát coi ván chạy quá `LedgerReconciler.CardRoundOutlivesItsHostAfter` (90 phút) là host treo và khuyên khởi động
+  lại (huỷ ván): test `A_held_round_ends_long_before_the_reconciliation_takes_a_round_that_old_for_a_hanging_host` buộc
+  `HoldMost` < `StagedHold` và `StagedHold` + 30 phút ≤ 90 phút; ghi chú của phép đối soát nhắc ván dàn sẵn.
+- **L2** — công tắc đóng lúc đang giữ: `OnHold` từ chối khi host đọc công tắc đóng; `UpkeepAsync` thả giữ khi thấy công tắc đóng
+  (lượt kế của bàn). Phía bot sẵn có: bể của game đóng không còn được giữ ⇒ bot được bảo rời vài con mỗi lần nhìn ⇒ bot đang giữ thả
+  ngay. Test lõi `A_game_whose_switch_closes_holds_no_round_and_lets_a_held_one_play_on`; đầu–cuối
+  `A_game_closed_while_a_round_is_held_has_it_played_out_and_deals_no_other` (harness `World.GameOpen`).
+- **L3** — phế ván chỉ có bot: `CardBotAdmin.StagedDayAsync` (`CardBotStagedDay`: số ván, phế bot trả — cùng các cột
+  `backoffice_app` đã được đọc, không cấp quyền mới), `DayDto.Staged`, bảng "Ván dàn sẵn hôm nay" trên trang "Bot game bài"; câu cột
+  "Đang" sửa (bàn chờ người có thể đang giữ một ván dàn sẵn). PG `CardBotAdminViewsTests` (thêm phép kiểm bảng mới); `tsc` sạch.
+- **Đột biến** (đỏ rồi khôi phục, đối chiếu băm): M15 giữ khi công tắc đóng; M16 công tắc đóng không thả; M17 `StagedHold` 61 phút
+  (test ràng hằng số đỏ); M18 bảng "Ván dàn sẵn" đếm cả ván có người (PG đỏ).
+- **Kiểm** (máy viết code): GameHost Tables 524, Rooms 203, CardBots 66 xanh; PG `CardBotAdminViewsTests` 2; kiến trúc 57 (đỏ duy nhất
+  là 3 bản sao lưu CRLF có sẵn); build cả solution; `tsc` sạch.
+- **Chưa làm**: deploy + kiểm sống (mục dưới khi xong).
+
 ## 2026-10-30 — Bot game bài: ván dàn sẵn chờ người (phần E) — khoảng 30% lần vào gặp bot đang đánh dở gần hết
 
 - **Việc** (chủ dự án 2026-10-29: "kiểu 70% là bot ngồi chờ sẵn chưa chơi, còn 30% là vào thấy bot đang chơi … ván nó lở dở gần

@@ -424,6 +424,12 @@ internal sealed partial class TableActor : IClockTarget
     /// </summary>
     private async ValueTask UpkeepAsync(CancellationToken stop)
     {
+        // A round held for a person (part E) of a game whose switch the host reads closed plays on: nobody is sent there now.
+        if (_held && !_gameIsOpen(_game.GameId))
+        {
+            LiftHold();
+        }
+
         while (true)
         {
             while (_audience.TakeLost(out var place))

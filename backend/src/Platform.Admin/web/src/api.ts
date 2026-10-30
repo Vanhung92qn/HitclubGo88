@@ -687,8 +687,9 @@ export interface CardBotSettings {
 }
 
 // The bots at work: who sits where now (rounds and net: the rounds settled at its table since it sat down; waiting: nobody
-// but bots sits at its table), each game's bots since 00:00 Vietnam time (today.since), and the reserve by main balance
-// (most null: no top).
+// but bots sits at its table), each game's bots since 00:00 Vietnam time (today.since) — in rounds a person was dealt in
+// (games), and in rounds of bots alone staged for a person, with the rake they paid there (staged) — and the reserve by main
+// balance (most null: no top).
 export interface CardBotsPage {
   settings: CardBotSettings[]
   reserve: { bots: number; coins: number }
@@ -707,7 +708,11 @@ export interface CardBotsPage {
     balance: number
     waiting: boolean
   }>
-  today: { since: string; games: Array<{ gameId: number; rounds: number; bots: number; net: number; rake: number }> }
+  today: {
+    since: string
+    games: Array<{ gameId: number; rounds: number; bots: number; net: number; rake: number }>
+    staged: Array<{ gameId: number; rounds: number; rake: number }>
+  }
 }
 
 // Every game's bots off at once: each leaves at the end of its round. The number of games that were on.

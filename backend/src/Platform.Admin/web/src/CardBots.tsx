@@ -331,8 +331,9 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
 
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Hôm nay</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
-        Từ 00:00 giờ Việt Nam{page ? ` (${clock(page.today.since)})` : ''}, các ván đã quyết toán có bot ngồi. Lãi/lỗ là số của sổ
-        cái: dương là bot thắng, âm là người chơi thắng bot. Cập nhật mỗi 5 giây.
+        Từ 00:00 giờ Việt Nam{page ? ` (${clock(page.today.since)})` : ''}, các ván đã quyết toán có bot ngồi và có người chơi được
+        chia. Lãi/lỗ là số của sổ cái: dương là bot thắng, âm là người chơi thắng bot. Ván chỉ có bot (dàn sẵn chờ người) không tính
+        ở đây: xem bảng dưới. Cập nhật mỗi 5 giây.
       </p>
       <div className="table-wrap reveal d1">
         <table className="tbl">
@@ -362,9 +363,38 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
         </table>
       </div>
 
+      <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Ván dàn sẵn hôm nay</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        Ván chỉ có bot, đánh tới gần cuối rồi đứng chờ người vào xem (khoảng 30% lần bấm ô). Không tính vào bảng trên và không tính
+        vào gỡ lỗ; phế các ván này đi từ ví bot sang nhà cái. Chỉ đọc.
+      </p>
+      <div className="table-wrap reveal d1">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Game</th>
+              <th>Ván dàn sẵn</th>
+              <th>Phế bot trả (xu)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {page && page.today.staged.length === 0 ? (
+              <tr><td colSpan={3} className="muted-sm">Chưa có ván dàn sẵn nào quyết toán hôm nay.</td></tr>
+            ) : null}
+            {(page?.today.staged ?? []).map((g) => (
+              <tr key={g.gameId}>
+                <td>{GAMES[g.gameId] ?? `Game ${g.gameId}`}</td>
+                <td>{money(g.rounds)}</td>
+                <td>{money(g.rake)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Bot đang ngồi{page ? ` (${page.sittings.length})` : ''}</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
-        "Đang": chờ người — bàn chỉ có bot, không chia ván; chơi — có người thật ở bàn. "Ván" và "Lãi/lỗ": các ván đã quyết toán ở
+        "Đang": chờ người — bàn chỉ có bot (có thể đang giữ một ván dàn sẵn cho người); chơi — có người thật ở bàn. "Ván" và "Lãi/lỗ": các ván đã quyết toán ở
         bàn đó từ lúc bot ngồi xuống. "Ví": số dư ví chính lúc này (Liêng: chưa tính chip đang trên bàn).
       </p>
       <div className="table-wrap reveal d1">

@@ -507,7 +507,9 @@ public sealed partial class LedgerReconciler
 
     /// <summary>
     /// How long a card round may play before it is reported (§5.17, NoCardRoundOutlivesItsHost): no round of Tiến Lên lasts
-    /// near it — a round still playing then belongs to a host that hangs, its players and their holds with it.
+    /// near it — a round still playing then belongs to a host that hangs, its players and their holds with it. The longest
+    /// by design is a round staged for a person (docs/THIET-KE-BOT-GAME-BAI.md §4.8): held up to half an hour, and its turns
+    /// before and after — TableStagedRoundTests ties that hold to this number.
     /// </summary>
     public static readonly TimeSpan CardRoundOutlivesItsHostAfter = TimeSpan.FromMinutes(90);
 

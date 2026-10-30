@@ -277,6 +277,15 @@ không ai vào thì giữ ván tối đa 30 phút rồi bot đánh nốt; ván c
 **Chi phí:** tối đa một ván dàn sẵn mỗi bể từ 3 ghế; không ai vào thì mỗi bể 2–3 ván/giờ, phần lớn thời gian đứng chờ — CPU, DB gần
 0. Phế các ván này trừ vào ví bot.
 
+**Sau soát của lead (2026-10-30, không lỗi cao/vừa; ba điểm thấp):**
+- L1 — `LedgerReconciler.CardRoundOutlivesItsHostAfter` (90 phút) coi ván chạy lâu hơn là host treo và khuyên khởi động lại (huỷ
+  ván). Ván dàn sẵn dài nhất theo thiết kế ~30 phút + các lượt trước / sau: `TableStagedRoundTests` buộc `StagedHold` + 30 phút ≤ 90
+  phút, và `CardBotSeat.HoldMost` < `StagedHold`; ghi chú của phép đối soát nhắc ván dàn sẵn.
+- L2 — công tắc game đóng: bàn không giữ ván mới (`OnHold`), và lượt kế của bàn thả ván đang giữ (`UpkeepAsync`). Phía bot, bể của
+  game đóng không còn được giữ ⇒ bot được bảo rời vài con mỗi lần nhìn, bot đang giữ thả ngay ⇒ ván chơi nốt trong vài giây.
+- L3 — phế ván chỉ có bot (~800 nghìn xu/ngày theo nhịp hai giờ đầu) không hiện ở đâu: chủ dự án chọn **một bảng chỉ đọc** "Ván dàn
+  sẵn hôm nay" trên trang "Bot game bài" (§7.1). Không đổi đường tiền.
+
 **Sửa kèm** (lỗi có từ D, lộ ra ở test phần E): bot chủ bàn Tiến Lên / Sâm / Phỏm đợi sau kết quả đúng thời gian **client** hiện
 kết quả (5 s), trong khi bàn chỉ nhận lời bắt đầu sau cả **pha kết quả** của nó (5 s + 1,5 s; ăn trắng / ù dài hơn) ⇒ lời bắt đầu
 sớm bị từ chối "bàn đang bận", log Error, rồi bắt đầu chậm thêm 3 s. Giờ bot đợi đúng pha của bàn: `TienLenClock.ResultPhase` /
@@ -538,6 +547,7 @@ Theo từng game:
 |---|---|
 | Bot đang ngồi | Lần ngồi đang mở (`game.card_seat`, `left_at` rỗng) của người chơi kind 2: game, bàn, mức cược, ghế, ngồi từ; số ván và net = các ván ĐÃ quyết toán ở bàn đó từ lúc ngồi (`CardBotSitting`); ví chính lúc này; cột "Đang" (từ 2026-10-29): "Chờ người" khi bàn chỉ có bot, "Chơi" khi có người (`Waiting`) |
 | Hôm nay | Các ván quyết toán từ 00:00 giờ VN (`BusinessCalendar`, như gỡ lỗ): theo game — số ván có bot, số bot, net của bot (số của sổ), phế bot trả (`CardBotDay`). Người chơi không tính vào; ván chỉ có bot (dàn sẵn, §4.8) không tính |
+| Ván dàn sẵn hôm nay | Chỉ đọc (lead soát phần E, L3; chủ dự án 2026-10-30): theo game — số ván chỉ có bot đã quyết toán từ 00:00 VN và phế bot trả trong các ván đó (`CardBotStagedDay`, `CardBotAdmin.StagedDayAsync`): khoản đi từ ví bot sang nhà cái mà bảng trên không hiện |
 | Kho bot | Số bot và tổng xu theo dải ví chính: < 20 tr, 20–50, 50–100, 100–200, 200–500, ≥ 500 tr (`CardBotBand`). Thay cho "bao nhiêu bot đủ tiền ngồi ở từng mức": số tiền tối thiểu là luật của game ở host, trang admin không có — dải tiền đủ để thấy kho còn sức không |
 | Gọi bot rời hết | `POST /api/admin/card-bots/stop`: một giao dịch tắt `enabled` mọi game, audit `card.bots.stop`; bot rời sau ván đang chơi (director đọc trong 2 s) |
 

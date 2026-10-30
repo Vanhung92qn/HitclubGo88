@@ -98,6 +98,9 @@ public sealed class CardBotAdminViewsTests(PostgresFixture fixture)
         Assert.IsType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(await world.Store.SettleAsync(world.SettlementOf(staged, 8_000, -8_000, 8_000), Ct));
         Assert.Empty(await admin.DayAsync(before, Ct));
 
+        // It is the day's staged round, with the rake the bots paid in it (2 % of 8,000): read-only, the lead's L3.
+        Assert.Equal([((short)CardTableWorld.Game, 1L, 160L)], (await admin.StagedDayAsync(before, Ct)).Select(g => (g.GameId, g.Rounds, g.Rake)));
+
         // The person cat in the next round: ann wins it (less the rake, 2 % of 6,000), bob and cat lose 3,000 each.
         await world.SitAsync(table, 2, cat);
         var played = await world.RoundIdAsync();
@@ -106,6 +109,8 @@ public sealed class CardBotAdminViewsTests(PostgresFixture fixture)
 
         var day = Assert.Single(await admin.DayAsync(before, Ct));
         Assert.Equal((1L, 2L, 5_880L - 3_000, 120L), (day.Rounds, day.Bots, day.Net, day.Rake));
+        Assert.Equal([((short)CardTableWorld.Game, 1L, 160L)], (await admin.StagedDayAsync(before, Ct)).Select(g => (g.GameId, g.Rounds, g.Rake)));
+        Assert.Empty(await admin.StagedDayAsync(await ClockAsync(db, seconds: 60), Ct));
     }
 
     // The database's own clock — the one that stamps a round's end — moved by some seconds.
