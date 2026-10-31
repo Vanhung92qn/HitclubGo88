@@ -208,11 +208,11 @@ internal sealed class TableAudience(long tableId, int places)
     /// holds for the truth as it does for every frame. Unlike a frame it is not counted against the watch falling behind —
     /// it is dropped, never fatal — because a machine behind on the truth simply plays the round with what it last saw.
     /// </summary>
-    public void SeeTruth(int seat, ImmutableArray<SeatView> views)
+    public void SeeTruth(int seat, ImmutableArray<SeatView> views, bool give)
     {
         if ((uint)seat < (uint)_lines.Length && _lines[seat] is { } line && line.Watch is IMachineWatch machine)
         {
-            machine.SeeTruth(line.Binding, views);
+            machine.SeeTruth(line.Binding, views, give);
         }
     }
 

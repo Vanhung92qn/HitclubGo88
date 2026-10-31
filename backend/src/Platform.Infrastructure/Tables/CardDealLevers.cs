@@ -34,7 +34,7 @@ public sealed record CardSetHandRow(long Id, short GameId, long PlayerId, string
 public sealed record CardDealLeverRows(IReadOnlyList<CardDealBiasRow> Bias, IReadOnlyList<CardSetHandRow> SetHands);
 
 /// <summary>A steered deal as it is written down (<c>game.card_deal_rigging</c>).</summary>
-/// <param name="Lever">1 the bias, 2 a set hand, 3 a bot's recovery (V096).</param>
+/// <param name="Lever">1 the bias, 2 a set hand, 3 a bot's recovery (V096), 4 a round given away (V098).</param>
 /// <param name="SeatsJson">Every seat of the deal, a JSON array of <c>{seat, player, rank, strength}</c>: strengths only, never a card.</param>
 public sealed record CardDealSteeredRow(long RoundId, short GameId, short Lever, long? SetHandId, string Goal, int Candidates, bool Reached, string SeatsJson);
 

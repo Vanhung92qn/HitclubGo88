@@ -270,6 +270,51 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
         cách xếp, Liêng đọc lần tố của từng người.
       </p>
 
+      <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Nhả cho người</h2>
+      <p className="page-sub" style={{ marginTop: 0 }}>
+        Mọi bot là một não Siêu cao thủ nhìn thấy bài của cả bàn; ván thường bot đánh để thắng. "Mức nhả" là phần ván có người được
+        bốc làm ván nhả: người được chia bài đẹp nhất bàn, bot vẫn đánh như người giỏi nhưng chọn đường để người thắng và mất ít
+        nhất có thể. "Tự động": mức đó dành cho người chưa thắng chưa thua trong ngày; người càng lỗ, hoặc thua nhiều ván liền, thì
+        nhả càng nhiều (tối đa 90%); người lãi tới 40 lần mức cược thì không nhả nữa. Tắt tự động thì giữ đúng mức đã đặt. 0 = không
+        bao giờ nhả. Mỗi ván nhả hiện ở bảng "Ván đã can thiệp" của trang Can thiệp game bài.
+      </p>
+      <div className="table-wrap reveal d1">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Game</th>
+              <th>Mức nhả (%)</th>
+              <th>Tự động theo ngày của người</th>
+              <th style={{ textAlign: 'right' }}>Lưu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(page?.settings ?? []).map((saved) => {
+              const s = draft[saved.gameId] ?? saved
+              return (
+                <tr key={s.gameId}>
+                  <td>
+                    <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
+                    <div className="id">đang lưu: {saved.givePercent}%{saved.giveAuto ? ', tự động' : ''}</div>
+                  </td>
+                  <td>
+                    <input className="input" style={{ maxWidth: '5rem' }} type="number" min={0} max={100} value={s.givePercent} disabled={busy}
+                      onChange={(e) => edit(s.gameId, { givePercent: Math.round(Number(e.target.value)) })} />
+                  </td>
+                  <td>
+                    <input type="checkbox" checked={s.giveAuto} disabled={busy}
+                      onChange={(e) => edit(s.gameId, { giveAuto: e.target.checked })} />
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Trần lỗ ngày và gỡ lỗ</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
         Một bot lỗ trong ngày (giờ Việt Nam, tính từ sổ: các ván đã quyết toán) chạm trần thì từ ván sau nó được chia bài tốt

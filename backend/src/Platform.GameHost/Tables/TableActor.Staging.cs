@@ -17,6 +17,9 @@ internal sealed partial class TableActor
 
     // The round in progress (or shown) was dealt to machines alone; its clock is held for a person now; it was held once.
     private bool _staged;
+
+    // The dealer drew the round in play as one the bots give to the people at the table (part F): they are told with the truth.
+    private bool _giving;
     private bool _held;
     private bool _heldOnce;
 

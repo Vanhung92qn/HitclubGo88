@@ -1,6 +1,10 @@
+using System.Collections.Immutable;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
+using Platform.GameHost.Tests.Lieng;
 using Platform.Protocol;
 
 namespace Platform.GameHost.Tests.Tables;
@@ -44,6 +48,67 @@ public sealed class TableGodViewTests
         Assert.Null(person.Machine);
         Assert.Contains(person.Watch.Frames, frame => CardOf(frame) == 7L);
         Assert.DoesNotContain(person.Watch.Frames, frame => CardOf(frame) == 3L);
+        Assert.False(machine.Machine.Gives);
+    }
+
+    /// <summary>The machine reads "your turn" with the truth of that very turn in hand: the table shows it before it tells the step.</summary>
+    [Fact]
+    public async Task The_truth_of_a_step_comes_before_its_frames()
+    {
+        await using var world = await TableWorld.CreateAsync(new TakeTurns(), stake: 100, seats: 4, random: new ScriptedRandom(7, 3));
+        var person = await world.SitAsync(1001);
+        var machine = await world.SitAsync(2001, machine: true);
+        await world.ReadyAsync(machine);
+        await world.ReadyAsync(person);
+
+        // Every frame the machine was told by the time it was shown a truth: the secret of its deal was not among them yet.
+        Assert.Equal(1, machine.Machine!.TruthsBefore(TakeTurns.Secret));
+        Assert.Contains(machine.Watch.Frames, frame => CardOf(frame) is null && frame[1]?["secret"] is not null);
+    }
+
+    /// <summary>A view a game cannot build is the machines' loss alone (it never reaches the round): they are shown nothing, and the round goes on.</summary>
+    [Fact]
+    public async Task A_truth_that_cannot_be_built_costs_the_round_nothing()
+    {
+        var faults = new ToyFaults { ViewOf = _ => new InvalidOperationException("A view that cannot be built.") };
+        await using var world = await TableWorld.CreateAsync(new LowCardPays(faults), stake: 100, seats: 4, random: new ScriptedRandom(7, 3));
+        var person = await world.SitAsync(1001);
+        var machine = await world.SitAsync(2001, machine: true);
+        await world.ReadyAsync(machine);
+        await world.ReadyAsync(person);
+
+        Assert.Empty(machine.Machine!.Truths);
+        Assert.Contains(person.Watch.Frames, frame => CardOf(frame) == 7L);
+        Assert.Contains(world.Log.Errors, line => line.Contains("whole truth", StringComparison.Ordinal));
+        await world.SayAsync(person, LowCardPays.Show);
+        Assert.Single(machine.Watch.Of(LowCardPays.Shown));
+    }
+
+    [Fact]
+    public async Task A_round_the_dealer_drew_as_given_away_is_told_to_the_machines_with_the_truth()
+    {
+        var dealer = new TableDealer(new AlwaysGives(), NullLogger.Instance);
+        await using var world = await TableWorld.CreateAsync(new TienLenGame(), stake: 1_000, seats: 4, random: new SeededRandom(5), dealer: dealer);
+        var person = await world.SitAsync(1001);
+        var machine = await world.SitAsync(2001, machine: true);
+        await world.ReadyAsync(machine);
+        await world.ReadyAsync(person);
+
+        Assert.NotEmpty(machine.Machine!.Truths);
+        Assert.True(machine.Machine.Gives);
+    }
+
+    /// <summary>Every deal is a round given away to the deal's first seat.</summary>
+    private sealed class AlwaysGives : IDealLevers
+    {
+        public DealSteer? SteerFor(int gameId, ImmutableArray<DealtSeat> seats) =>
+            new(0, [.. seats.Select(_ => 0)], null, null, new DealGive(100, Auto: false, Net: 0, LostInARow: 0, [0]));
+
+        public void Steered(DealSteered steered)
+        {
+        }
+
+        public Task RunAsync(CancellationToken stop) => Task.CompletedTask;
     }
 
     [Fact]

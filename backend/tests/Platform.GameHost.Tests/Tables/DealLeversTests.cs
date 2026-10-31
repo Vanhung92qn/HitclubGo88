@@ -233,6 +233,75 @@ public sealed class DealLeversTests
         Assert.Equal(22, levers.SteerFor(4, Seats)?.SetHand?.Id);
     }
 
+    /// <summary>A share of a game's deals given away (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F): where people sit beside bots, with the people's day.</summary>
+    [Fact]
+    public async Task A_deal_of_people_beside_bots_may_be_given_away_with_the_peoples_day_and_no_other_deal()
+    {
+        var store = Bots(new() { [101] = [-5_000, 1_000, -2_000, -3_000], [102] = [90_000] });
+        var settings = new List<CardBotSettingsRow> { Rule(1, lossCap: 0) with { GivePercent = 30, GiveAuto = true }, Rule(2, lossCap: 0), Rule(4, enabled: false, lossCap: 0) with { GivePercent = 30 } };
+        var levers = Recovering(store, settings);
+
+        await levers.ReadAsync(Ct);
+
+        var give = levers.SteerFor(1, Seats)?.Give;
+        Assert.NotNull(give);
+        Assert.Equal((30, true, -9_000L, 2), (give.Percent, give.Auto, give.Net, give.LostInARow));
+        Assert.Equal([0], give.People);
+        Assert.Equal([101L], store.NetsAskedFor);
+
+        // A game that gives nothing, a game whose bots are off; bots alone; people alone; a player not read yet is nobody yet.
+        Assert.Null(levers.SteerFor(2, Seats));
+        Assert.Null(levers.SteerFor(4, Seats));
+        Assert.Null(levers.SteerFor(1, [new(1, 102), new(2, 103)]));
+        Assert.Null(levers.SteerFor(1, [new(0, 101)]));
+        Assert.Null(levers.SteerFor(1, [new(0, 105), new(1, 102)]));
+    }
+
+    [Fact]
+    public async Task A_share_that_does_not_follow_the_day_reads_no_nets_and_nets_that_cannot_be_read_give_nothing_away()
+    {
+        var store = Bots(new() { [101] = [-5_000] });
+        var settings = new List<CardBotSettingsRow> { Rule(1, lossCap: 0) with { GivePercent = 30, GiveAuto = false } };
+        var levers = Recovering(store, settings);
+
+        await levers.ReadAsync(Ct);
+        Assert.Equal((30, false, 0L), (levers.SteerFor(1, Seats)!.Give!.Percent, levers.SteerFor(1, Seats)!.Give!.Auto, levers.SteerFor(1, Seats)!.Give!.Net));
+        Assert.Equal(0, store.NetsReads);
+
+        settings[0] = settings[0] with { GiveAuto = true };
+        store.NetsFail = true;
+        await levers.ReadAsync(Ct);
+        Assert.Null(levers.SteerFor(1, Seats));
+
+        store.NetsFail = false;
+        await levers.ReadAsync(Ct);
+        Assert.Equal(-5_000, levers.SteerFor(1, Seats)!.Give!.Net);
+    }
+
+    [Fact]
+    public async Task A_set_hand_and_a_recovery_leave_the_deal_nothing_to_give_away()
+    {
+        var store = Bots(new() { [102] = [-600_000] });
+        store.SetHands.Add(new CardSetHandRow(31, 2, 101, "strongest"));
+        var settings = new List<CardBotSettingsRow> { Rule(1) with { GivePercent = 30 }, Rule(2, lossCap: 0) with { GivePercent = 30 } };
+        var levers = Recovering(store, settings);
+
+        await levers.ReadAsync(Ct);
+
+        Assert.NotNull(levers.SteerFor(1, Seats)!.Recovery);
+        Assert.Null(levers.SteerFor(1, Seats)!.Give);
+        Assert.NotNull(levers.SteerFor(2, Seats)!.SetHand);
+        Assert.Null(levers.SteerFor(2, Seats)!.Give);
+    }
+
+    [Fact]
+    public void A_round_given_away_is_written_down_as_lever_4_without_a_set_hand()
+    {
+        var row = DealLevers.RowOf(new DealSteered(903, 1, DealLever.Give, null, "give", 3, true, [new(0, 101, 0, 90), new(1, 102, 2, 10)]));
+
+        Assert.Equal((903L, (short)4, (long?)null, "give", 3), (row.RoundId, row.Lever, row.SetHandId, row.Goal, row.Candidates));
+    }
+
     [Fact]
     public async Task A_read_that_fails_is_no_lever_until_one_succeeds()
     {

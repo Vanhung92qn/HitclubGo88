@@ -14,6 +14,9 @@ internal enum DealLever
 
     /// <summary>A bot recovering from its business-day loss (docs/THIET-KE-BOT-GAME-BAI.md §12).</summary>
     Recovery = 3,
+
+    /// <summary>A round the bots give to the people at the table: the people's cards the strongest of it, and the bots told (§4.9, part F).</summary>
+    Give = 4,
 }
 
 /// <summary>How a game recovers its bots (<c>game.card_bot_settings.recovery_mode</c>, V094): 0 is off and never reaches a deal.</summary>
@@ -53,11 +56,20 @@ internal sealed record SetHand(long Id, long PlayerId, SetHandKind Kind, string?
 /// <param name="Ranks">The rank of each seat of the request, in its order: 3 TEST, 2 BOT, 0 everybody else.</param>
 /// <param name="SetHand">The oldest set hand waiting for a player of the deal at this game, if one does.</param>
 /// <param name="Recovery">The deal's recovering bots, when no set hand steers it and some are.</param>
-internal sealed record DealSteer(int BiasPercent, ImmutableArray<int> Ranks, SetHand? SetHand, DealRecovery? Recovery = null);
+/// <param name="Give">What the deal may give the people at the table, when no set hand and no recovery steers it.</param>
+internal sealed record DealSteer(int BiasPercent, ImmutableArray<int> Ranks, SetHand? SetHand, DealRecovery? Recovery = null, DealGive? Give = null);
+
+/// <summary>A share of a game's deals its bots give away (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F).</summary>
+/// <param name="Percent">The admin's share of the game's deals, 1 to 100.</param>
+/// <param name="Auto">The share follows the people's business day (<see cref="GiveShare"/>).</param>
+/// <param name="Net">The people's net for the business day, in coins.</param>
+/// <param name="LostInARow">The most rounds any of them has lost running, up to now.</param>
+/// <param name="People">The indexes in the deal's request of the seats that are people: at least one, never every seat.</param>
+internal sealed record DealGive(int Percent, bool Auto, long Net, int LostInARow, ImmutableArray<int> People);
 
 /// <summary>A deal the levers steered, as it is written down (<c>game.card_deal_rigging</c>).</summary>
 /// <param name="SetHand">The set hand it applied; null for the bias and for a recovery.</param>
-/// <param name="Goal"><c>bias</c>, <c>strongest</c>, <c>weakest</c>, <c>named:&lt;hand&gt;</c>, <c>recover:light</c> or <c>recover:strong</c>.</param>
+/// <param name="Goal"><c>bias</c>, <c>strongest</c>, <c>weakest</c>, <c>named:&lt;hand&gt;</c>, <c>recover:light</c>, <c>recover:strong</c> or <c>give</c>.</param>
 /// <param name="Candidates">How many deals were drawn to choose this one.</param>
 /// <param name="Reached">The goal was met: every pair of ranks the right way round; the player's seat the strongest or the weakest of the table; the named hand dealt.</param>
 internal sealed record DealSteered(
@@ -113,11 +125,16 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
     public Task RunAsync(CancellationToken stop) => levers.RunAsync(stop);
 
     /// <summary>The round of <paramref name="request"/>: called where the table would call <see cref="ITableGame.Deal"/>, once the hold has committed.</summary>
-    public ITableRound Deal(ITableGame game, long tableId, long roundId, DealRequest request, IRandomSource random)
+    public ITableRound Deal(ITableGame game, long tableId, long roundId, DealRequest request, IRandomSource random) =>
+        Deal(game, tableId, roundId, request, random, out _);
+
+    /// <summary>The round of <paramref name="request"/>, and whether it was drawn as one the bots give to the people at the table (<paramref name="give"/>).</summary>
+    public ITableRound Deal(ITableGame game, long tableId, long roundId, DealRequest request, IRandomSource random, out bool give)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
+        give = false;
         if (game is not ISteerableDeal steerable || levers.SteerFor(game.GameId, request.Seats) is not { } steer)
         {
             return game.Deal(request, random);
@@ -131,6 +148,7 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
             }
 
             var round = steerable.Round(request, steered.Chosen.Drawn);
+            give = steered.Lever == DealLever.Give;
             var told = new DealSteered(
                 roundId, game.GameId, steered.Lever, steered.SetHand, steered.Goal, steered.Chosen.Candidates, steered.Chosen.Reached,
                 [.. request.Seats.Select((dealt, at) => new SteeredSeat(dealt.Seat, dealt.PlayerId, steer.Ranks[at], steered.Chosen.Strengths[at]))]);
@@ -179,6 +197,15 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
                     DealLever.Recovery, null, "recover:strong", DealChoice.Strongest(game, request, random, recovery.Seats[0], SetHandCandidates)),
                 _ => throw new InvalidOperationException("A recovery of a mode this host does not know."),
             };
+        }
+
+        // A round the bots give away, drawn as auto-lose is drawn: the people's cards the strongest of the table, a deal like
+        // any other, so that what they win they seem to win by their cards.
+        if (steer.Give is { } give && random.NextBelow(Percent) < GiveShare.PercentOf(give, request.Stake))
+        {
+            return new Steered(
+                DealLever.Give, null, "give",
+                DealChoice.Biased(game, request, random, [.. request.Seats.Select((_, at) => give.People.Contains(at) ? 1 : 0)], BiasCandidates));
         }
 
         // The bias, drawn as auto-lose is drawn: a share of the game's deals, each decided by the table's cryptographic source.

@@ -19,8 +19,10 @@ internal interface IMachineWatch : ISeatWatch
     /// the owner asked for (CLAUDE.md §"Bối cảnh" 4; docs/TINH-NANG-CHO-PHEP.md), deliberately past rule 17's "a bot sees only
     /// its own view": the views are handed to this machine IN PROCESS and NEVER written to a socket — only a watch that is a
     /// machine is ever given them (<see cref="TableAudience.SeeTruth"/>), so no hidden card leaves the table on the wire. The
-    /// table pushes it at the deal and on a resume; a machine that does not want it ignores it.
+    /// table pushes it at the deal and at every step, BEFORE the step's frames: whoever reads "your turn" has already been shown
+    /// the hands as that turn finds them. A machine that does not want it ignores it.
     /// </summary>
     /// <param name="to">The binding the truth is for: a truth told to an old binding is dropped, as a frame is.</param>
-    void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views);
+    /// <param name="give">The table drew this round as one the bots give to the people at the table (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F).</param>
+    void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views, bool give);
 }

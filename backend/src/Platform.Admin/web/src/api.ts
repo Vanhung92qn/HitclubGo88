@@ -684,6 +684,10 @@ export interface CardBotSettings {
   // How many bots sit and wait at the busiest stake at the evening peak — what its tile then shows; scaled down to what
   // the reserve covers; 0 none.
   listPeak: number
+  // The share of the deals where a person sits that the bots give away, 0 to 100, and whether it follows the person's day
+  // (docs/THIET-KE-BOT-GAME-BAI.md §4.9, V098).
+  givePercent: number
+  giveAuto: boolean
 }
 
 // The bots at work: who sits where now (rounds and net: the rounds settled at its table since it sat down; waiting: nobody

@@ -1,0 +1,30 @@
+-- Card-game bots: how much of a game's rounds they give away (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F; the owner 2026-10-31:
+-- "vẫn có thể nhả cho user … tự động hoặc chỉnh tỉ lệ"). A share of the deals where a person sits and bots are dealt in is
+-- drawn, by the table's cryptographic source, as one the bots let a person win:
+--
+--   give_percent  the share of those deals, 0 to 100; 0 never.
+--   give_auto     the share follows the person's business day: more while the person is behind, or has lost several rounds
+--                 running; none once the person is well ahead. Off: the share as it is set.
+--
+-- The game host reads them with the other settings, every two seconds. The deal levers' journal names the fourth lever:
+--
+--   lever 4   a round given away: no set hand, the goal 'give' — the people's cards the strongest of the table.
+--
+-- Money never moves here: the round dealt holds and settles as any round does. Live-safe (LiveMigration): two columns with
+-- constant defaults and a CHECK on a table of one row a game; the journal's CHECKs replaced, each validated at once over its
+-- rows — a small table, written behind the deals by the game host alone, which writes a line that gave way again.
+
+ALTER TABLE game.card_bot_settings
+    ADD COLUMN give_percent smallint NOT NULL DEFAULT 25,
+    ADD COLUMN give_auto    boolean  NOT NULL DEFAULT true,
+    ADD CONSTRAINT ck_card_bot_settings_give CHECK (give_percent BETWEEN 0 AND 100);
+
+GRANT UPDATE (give_percent, give_auto) ON game.card_bot_settings TO backoffice_app;
+
+ALTER TABLE game.card_deal_rigging
+    DROP CONSTRAINT ck_cdr_lever,
+    DROP CONSTRAINT ck_cdr_goal,
+    ADD CONSTRAINT ck_cdr_lever CHECK (lever IN (1, 2, 3, 4) AND (lever = 2) = (set_hand_id IS NOT NULL)),
+    ADD CONSTRAINT ck_cdr_goal  CHECK (goal ~ '^(bias|strongest|weakest|named:[a-z_]{2,32}|recover:(light|strong)|give)$'),
+    -- A round given away has the goal of one, and only it has.
+    ADD CONSTRAINT ck_cdr_give  CHECK ((lever = 4) = (goal = 'give'));

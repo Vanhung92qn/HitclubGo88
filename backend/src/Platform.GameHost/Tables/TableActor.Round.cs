@@ -646,7 +646,7 @@ internal sealed partial class TableActor
             }
 
             Refresh(held.Seats, posted: _buyIn is null);
-            var round = _dealer.Deal(_game, TableId, _liveRound ?? 0, request, _random) ?? throw new InvalidOperationException("A game dealt no round.");
+            var round = _dealer.Deal(_game, TableId, _liveRound ?? 0, request, _random, out _giving) ?? throw new InvalidOperationException("A game dealt no round.");
             if (round.Begin() is not RoundStep.Moved begun)
             {
                 throw new InvalidOperationException("A round did not begin.");
@@ -811,8 +811,15 @@ internal sealed partial class TableActor
     /// </summary>
     private void Commit(RoundStep.Moved step, Telling telling, Seat? mover)
     {
-        _audience.Deliver(telling);
+        // The machines at the table are shown the whole truth BEFORE they are told the step (part F): a bot that reads "your
+        // turn" has already been shown the hands as that turn finds them. A finished round has nothing to show.
         _round = step.Next;
+        if (step.Finished is null)
+        {
+            ShowTruthToMachines();
+        }
+
+        _audience.Deliver(telling);
         var machine = false;
         foreach (var place in MachineSeats(step))
         {
@@ -860,10 +867,6 @@ internal sealed partial class TableActor
             _stage = Stage.Settling;
             Publish();
         }
-
-        // A round that goes on shows the machines at the table the whole truth again — the hands as this step left them
-        // (part F): the super-expert decides on the hands it can see, not on a guess. A finished round has nothing to show.
-        ShowTruthToMachines();
     }
 
     /// <summary>
@@ -872,7 +875,8 @@ internal sealed partial class TableActor
     /// table's own loop, where <see cref="ViewOf(Seat)"/> is safe, and handed in process to the machines' watches alone
     /// (<see cref="TableAudience.SeeTruth"/>) — a socket's watch is never a machine, so no hidden card leaves the table on
     /// the wire. Does nothing where no round is on or no machine is dealt in: an idle bot table and a human-only one pay
-    /// nothing.
+    /// nothing. A view that cannot be built is the bots' loss alone: they play on what their own frames say, and nothing that
+    /// goes wrong here reaches a round or its money — the step it follows has been decided.
     /// </summary>
     private void ShowTruthToMachines()
     {
@@ -887,10 +891,17 @@ internal sealed partial class TableActor
             return;
         }
 
-        var views = dealt.Select(ViewOf).ToImmutableArray();
-        foreach (var machine in dealt.Where(seat => seat.Machine && IsBound(seat)))
+        try
         {
-            _audience.SeeTruth(machine.Place, views);
+            var views = dealt.Select(ViewOf).ToImmutableArray();
+            foreach (var machine in dealt.Where(seat => seat.Machine && IsBound(seat)))
+            {
+                _audience.SeeTruth(machine.Place, views, _giving);
+            }
+        }
+        catch (Exception fault) when (fault is not OperationCanceledException)
+        {
+            Say(() => TableLog.TruthNotShown(_logger, TableId, _liveRound ?? 0, TableLog.Describe(fault)));
         }
     }
 

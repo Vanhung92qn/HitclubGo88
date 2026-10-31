@@ -236,6 +236,96 @@ public sealed class TableDealerTests
         Assert.Equal(DealLever.SetHand, underSetHand.Steered.Single().Lever);
     }
 
+    /// <summary>A round given away (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F): the people's cards the strongest of the table, the journal's lever 4, and the table told so.</summary>
+    [Fact]
+    public void A_round_given_away_puts_the_person_on_top_says_so_and_is_written_down()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(0, [0, 2, 2, 2], null, null, new DealGive(100, Auto: false, Net: 0, LostInARow: 0, [0])));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(31);
+
+        for (var deal = 0; deal < 100; deal++)
+        {
+            var strengths = ((StrengthRound)dealer.Deal(game, 1, deal, FourSeats, random, out var give)).Strengths;
+            Assert.True(give);
+            Assert.True(strengths[0] > strengths.Skip(1).Max(), $"deal {deal}: {string.Join(',', strengths)}");
+        }
+
+        Assert.All(levers.Steered, steered => Assert.True(steered is { Lever: DealLever.Give, Goal: "give", Reached: true, SetHand: null }));
+    }
+
+    [Fact]
+    public void A_share_of_the_deals_is_given_away_and_the_rest_are_the_games_own()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(0, [0, 2, 2, 2], null, null, new DealGive(25, Auto: false, Net: 0, LostInARow: 0, [0])));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(32);
+        var given = 0;
+
+        for (var deal = 0; deal < 2_000; deal++)
+        {
+            dealer.Deal(game, 1, deal, FourSeats, random, out var give);
+            given += give ? 1 : 0;
+        }
+
+        Assert.InRange(given, 400, 600);
+        Assert.Equal(given, levers.Steered.Count);
+        Assert.Equal(2_000 - given, game.Deals);
+    }
+
+    [Fact]
+    public void A_person_well_ahead_on_the_day_is_given_nothing_where_the_share_follows_the_day()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(0, [0, 2], null, null, new DealGive(100, Auto: true, Net: 40 * TwoSeats.Stake, LostInARow: 0, [0])));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(33);
+
+        for (var deal = 0; deal < 200; deal++)
+        {
+            dealer.Deal(game, 1, deal, TwoSeats, random, out var give);
+            Assert.False(give);
+        }
+    }
+
+    [Fact]
+    public void A_set_hand_and_a_recovery_come_before_a_round_given_away_and_it_before_the_bias()
+    {
+        var game = new StrengthGame();
+        var always = new DealGive(100, Auto: false, Net: 0, LostInARow: 0, [0]);
+
+        var underSetHand = new FixedLevers(new DealSteer(0, [0, 2], new SetHand(17, 102, SetHandKind.Strongest, null), null, always));
+        new TableDealer(underSetHand, NullLogger.Instance).Deal(game, 1, 1, TwoSeats, new SeededRandom(34), out var bySetHand);
+        Assert.False(bySetHand);
+        Assert.Equal(DealLever.SetHand, underSetHand.Steered.Single().Lever);
+
+        var underRecovery = new FixedLevers(new DealSteer(0, [0, 2], null, new DealRecovery(RecoveryMode.Light, [1]), always));
+        new TableDealer(underRecovery, NullLogger.Instance).Deal(game, 1, 2, TwoSeats, new SeededRandom(35), out var byRecovery);
+        Assert.False(byRecovery);
+        Assert.Equal(DealLever.Recovery, underRecovery.Steered.Single().Lever);
+
+        // The bias wants seat 1 (BOT) on top, the round given away seat 0: it is given away.
+        var overBias = new FixedLevers(new DealSteer(100, [0, 2], null, null, always));
+        var round = (StrengthRound)new TableDealer(overBias, NullLogger.Instance).Deal(game, 1, 3, TwoSeats, new SeededRandom(36), out var given);
+        Assert.True(given);
+        Assert.True(round.Strengths[0] > round.Strengths[1]);
+        Assert.Equal(DealLever.Give, overBias.Steered.Single().Lever);
+    }
+
+    [Fact]
+    public void Steering_that_throws_gives_nothing_away()
+    {
+        var game = new StrengthGame { StrengthThrows = true };
+        var levers = new FixedLevers(new DealSteer(0, [0, 2], null, null, new DealGive(100, Auto: false, Net: 0, LostInARow: 0, [0])));
+
+        new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 13, TwoSeats, new SeededRandom(9), out var give);
+
+        Assert.False(give);
+        Assert.Equal(1, game.Deals);
+    }
+
     [Fact]
     public void Steering_that_throws_deals_the_games_own_round_and_steers_nothing()
     {

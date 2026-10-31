@@ -199,7 +199,7 @@ internal sealed class CardBotSeat : IMachineWatch
     /// the player before its next decision. Never fatal: a full queue drops it (the bot plays with what it last saw), where a
     /// frame behind would kill the seat. Any thread, as the table's telling is.
     /// </summary>
-    public void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views)
+    public void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views, bool give)
     {
         if (to is null || views.IsDefault)
         {
@@ -210,7 +210,7 @@ internal sealed class CardBotSeat : IMachineWatch
         {
             if (_state == Live)
             {
-                _frames.Writer.TryWrite(new Incoming(to, Frame: null, views));
+                _frames.Writer.TryWrite(new Incoming(to, Frame: null, new CardBotSight(views, give, _isBot)));
             }
         }
     }
@@ -434,20 +434,9 @@ internal sealed class CardBotSeat : IMachineWatch
                     CountRound();
                 }
             }
-            else if (!told.Truth.IsDefault)
+            else if (told.Sight is { } sight)
             {
-                // The whole truth of the round (part F): every dealt seat's own view, each reading as that seat would — its
-                // cards in it. The player's super-brain sees every hand; a player that does not look at it ignores this.
-                var truth = ImmutableArray.CreateBuilder<(int Seat, JsonArray Frame)>(told.Truth.Length);
-                foreach (var view in told.Truth)
-                {
-                    if (JsonNode.Parse(view.Frame.Json) is JsonArray frame)
-                    {
-                        truth.Add((view.Seat, frame));
-                    }
-                }
-
-                _player.See(truth.ToImmutable());
+                _player.See(sight);
             }
         }
 
@@ -575,7 +564,7 @@ internal sealed class CardBotSeat : IMachineWatch
                 return false;
             }
 
-            if (!_frames.Writer.TryWrite(new Incoming(to, frame, Truth: default)))
+            if (!_frames.Writer.TryWrite(new Incoming(to, frame, Sight: null)))
             {
                 // Behind: the seat is dead, as a socket that falls behind is closed.
                 _state = Dead;
@@ -602,6 +591,6 @@ internal sealed class CardBotSeat : IMachineWatch
     }
 
     // One item of the seat's queue: a frame the table told (Frame set), or the whole truth of the round for a machine
-    // (Truth set — part F). Exactly one of the two is set; To is the binding either is for.
-    private readonly record struct Incoming(RoomBinding To, WireFrame? Frame, ImmutableArray<SeatView> Truth);
+    // (Sight set — part F). Exactly one of the two is set; To is the binding either is for.
+    private readonly record struct Incoming(RoomBinding To, WireFrame? Frame, CardBotSight? Sight);
 }

@@ -283,6 +283,9 @@ internal sealed class RecordingMachineWatch(RecordingWatch inner, long playerId)
 {
     private readonly List<IReadOnlyList<(int Seat, JsonNode Frame)>> _truths = [];
 
+    // How many frames the machine had been told when each truth was shown.
+    private readonly List<int> _firstFrameAtTruth = [];
+
     public long PlayerId => playerId;
 
     public TimeSpan SinceLastPing => inner.SinceLastPing;
@@ -298,8 +301,17 @@ internal sealed class RecordingMachineWatch(RecordingWatch inner, long playerId)
 
     public void Cancel() => inner.Cancel();
 
-    public void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views)
+    /// <summary>Whether the table told the machine, with its last truth, that the round is one to give away.</summary>
+    public bool Gives { get; private set; }
+
+    /// <summary>How many truths the machine was shown before it was told a frame of <paramref name="command"/>.</summary>
+    public int TruthsBefore(long command) =>
+        _firstFrameAtTruth.Where((frames, _) => inner.Commands.Take(frames).All(told => told != command)).Count();
+
+    public void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views, bool give)
     {
+        Gives = give;
+        _firstFrameAtTruth.Add(inner.Frames.Count);
         // Both codecs of every view must say the same thing, as a told frame must (the machine reads the MessagePack).
         var seen = new List<(int Seat, JsonNode Frame)>(views.Length);
         foreach (var view in views)

@@ -129,7 +129,7 @@ public static class AdminCardBotEndpoints
     {
         static bool Small(int value) => value is >= short.MinValue and <= short.MaxValue;
         if (!Small(dto.BotsPerTable) || !Small(dto.RoundsMin) || !Small(dto.RoundsMax) || !Small(dto.Skill) || !Small(dto.DecoyTables)
-            || !Small(dto.BuyInMinStakes) || !Small(dto.BuyInMaxStakes) || !Small(dto.RecoveryMode) || !Small(dto.ListPeak))
+            || !Small(dto.BuyInMinStakes) || !Small(dto.BuyInMaxStakes) || !Small(dto.RecoveryMode) || !Small(dto.ListPeak) || !Small(dto.GivePercent))
         {
             return null;
         }
@@ -137,13 +137,13 @@ public static class AdminCardBotEndpoints
         return new CardBotSettingsRow(
             gameId, dto.Enabled, (short)dto.BotsPerTable, dto.JoinMinMs, dto.JoinMaxMs, dto.StakeMin, dto.StakeMax, (short)dto.RoundsMin, (short)dto.RoundsMax,
             dto.ThinkMinMs, dto.ThinkMaxMs, dto.ArrangeMinMs, dto.ArrangeMaxMs, (short)dto.Skill, (short)dto.DecoyTables, (short)dto.BuyInMinStakes,
-            (short)dto.BuyInMaxStakes, dto.LossCap, (short)dto.RecoveryMode, dto.RecoveryExit, dto.RecoverWithPeopleOnly, (short)dto.ListPeak);
+            (short)dto.BuyInMaxStakes, dto.LossCap, (short)dto.RecoveryMode, dto.RecoveryExit, dto.RecoverWithPeopleOnly, (short)dto.ListPeak, (short)dto.GivePercent, dto.GiveAuto);
     }
 
     private static SettingsDto Dto(CardBotSettingsRow row) => new(
         row.GameId, row.Enabled, row.BotsPerTable, row.JoinMinMs, row.JoinMaxMs, row.StakeMin, row.StakeMax, row.RoundsMin, row.RoundsMax, row.ThinkMinMs,
         row.ThinkMaxMs, row.ArrangeMinMs, row.ArrangeMaxMs, row.Skill, row.DecoyTables, row.BuyInMinStakes, row.BuyInMaxStakes, row.LossCap, row.RecoveryMode,
-        row.RecoveryExit, row.RecoverWithPeopleOnly, row.ListPeak);
+        row.RecoveryExit, row.RecoverWithPeopleOnly, row.ListPeak, row.GivePercent, row.GiveAuto);
 
     /// <summary>One card game's settings, on the wire both ways. Times in milliseconds; a null stake bound is no bound.</summary>
     public sealed record SettingsDto(
@@ -168,7 +168,9 @@ public static class AdminCardBotEndpoints
         int RecoveryMode,
         long RecoveryExit,
         bool RecoverWithPeopleOnly,
-        int ListPeak);
+        int ListPeak,
+        int GivePercent,
+        bool GiveAuto);
 
     public sealed record ReserveDto(long Bots, long Coins);
 

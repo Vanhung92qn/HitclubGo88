@@ -14,6 +14,8 @@ namespace Platform.Infrastructure.Tables;
 /// <param name="RecoveryExit">Recovery ends once the bot's business-day net is back at this.</param>
 /// <param name="RecoverWithPeopleOnly">Recover only at a table where a person sits.</param>
 /// <param name="ListPeak">How many players the game's table list shows besides those seated, at the evening peak at its busiest stake; 0 none (V095).</param>
+/// <param name="GivePercent">The share of the deals where a person sits that the bots give away, 0 to 100; 0 never (V098).</param>
+/// <param name="GiveAuto">The share follows the person's business day (V098): more while behind, none once well ahead.</param>
 public sealed record CardBotSettingsRow(
     short GameId,
     bool Enabled,
@@ -36,7 +38,9 @@ public sealed record CardBotSettingsRow(
     short RecoveryMode,
     long RecoveryExit,
     bool RecoverWithPeopleOnly,
-    short ListPeak);
+    short ListPeak,
+    short GivePercent = 0,
+    bool GiveAuto = false);
 
 /// <summary>What the GAME HOST reads of the bots' settings, connected as platform_app: every period, never on a table's loop.</summary>
 public interface ICardBotSettings
@@ -51,7 +55,7 @@ public sealed class CardBotSettingsStore(NpgsqlDataSource dataSource) : ICardBot
     public const string Columns =
         "game_id, enabled, bots_per_table, join_min_ms, join_max_ms, stake_min, stake_max, rounds_min, rounds_max, "
         + "think_min_ms, think_max_ms, arrange_min_ms, arrange_max_ms, skill, decoy_tables, buy_in_min_stakes, "
-        + "buy_in_max_stakes, loss_cap, recovery_mode, recovery_exit, recover_with_people_only, list_peak";
+        + "buy_in_max_stakes, loss_cap, recovery_mode, recovery_exit, recover_with_people_only, list_peak, give_percent, give_auto";
 
     private const string SelectAll = "SELECT " + Columns + " FROM game.card_bot_settings ORDER BY game_id";
 
@@ -94,6 +98,8 @@ public sealed class CardBotSettingsStore(NpgsqlDataSource dataSource) : ICardBot
             reader.GetInt16(18),
             reader.GetInt64(19),
             reader.GetBoolean(20),
-            reader.GetInt16(21));
+            reader.GetInt16(21),
+            reader.GetInt16(22),
+            reader.GetBoolean(23));
     }
 }
