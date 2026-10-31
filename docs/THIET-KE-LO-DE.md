@@ -582,8 +582,16 @@ Migration `V134_lode_admin_pages.sql` (`20261030090000_LoDeAdminPages`).
 | `title.png` | `assets/auto_atlas/Tittle.png` | | `title.png` | `Images/AutoAtlas/reskin/Tittle-001.png` |
 | `rank_1..3.png` | `assets/auto_atlas/1.png`, `2.png`, `3.png` | | `rank_1..3.png` | `Images/AutoAtlas/reskin/lb_icon_rank_1..3.png` |
 
-Tổng ~370 KB. Mặt game (sân khấu, bảng chỉnh, bảng giải) giữ màu game ở mọi theme admin như trang Rồng Hổ; phần thống kê là thẻ admin
-theo theme.
+Tổng ~370 KB.
+
+**Màu nền theo theme** (chủ dự án 2026-10-31: "nên để màu nền sáng tối, theo hệ thống"): mọi mặt nền và chữ của hai trang dùng token của
+admin (sáng, tối, One Dark, theo hệ thống), không còn luôn tối như bản đầu. Chất game nằm ở ảnh và điểm nhấn: logo, bóng số, đồng hồ, thanh
+"KẾT QUẢ", huy chương, tab cam, viền vàng. Khác nhau giữa sáng và tối gom ở các token `--ld-*` đầu `lode.css`:
+- ảnh nền game (`bg.jpg`) chỉ hiện ở theme tối (ảnh vốn tối; `--ld-photo` 0 / .55);
+- chữ vàng dạng ảnh của client (`ĐẶC BIỆT`, `THỐNG KÊ`, nhãn giải) vẽ cho nền tối ⇒ ở theme sáng làm đậm bằng `filter` (`--ld-art`);
+- chữ vàng, màu ĐB, màu ba miền, chấm trên lưới: mỗi theme một màu đủ tương phản.
+Đo bằng màu tính ra trên trình duyệt: 16/16 tổ hợp (2 trang × 4 theme × hệ điều hành sáng/tối) đúng, panel bằng đúng `--surface`, kể cả
+chọn Sáng khi hệ điều hành tối.
 
 **Kiểm:**
 - Test thuần `ExposureTests` (15): ví dụ tính tay; loại nào chỉ ĐB quyết; **300 kỳ ngẫu nhiên mỗi miền** — quyết toán bảng rút thật trả

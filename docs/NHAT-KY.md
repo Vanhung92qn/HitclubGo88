@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-31 — Lô Đề: hai trang admin theo theme sáng/tối của hệ thống
+
+- **Việc**: chủ dự án xem bản đầu (luôn tối): "nên để màu nền sáng tối, theo hệ thống". Chỉ đổi `web/src/lode.css` (`THIET-KE-LO-DE.md` §20.6):
+  mọi mặt nền và chữ dùng token admin; khác biệt sáng/tối gom ở token `--ld-*` đầu tệp. Không đụng API, DB, đường tiền.
+- **Giữ chất game** bằng ảnh và điểm nhấn: logo, bóng, đồng hồ, thanh KẾT QUẢ, huy chương, tab cam, viền vàng; ảnh nền game chỉ ở theme tối.
+- **Kiểm**: `npm run build` sạch; harness cục bộ (không commit) chụp sáng, tối, One Dark, theo hệ thống, 390 px: 0 lỗi JS, 0 cuộn ngang. Đo
+  màu tính ra 16/16 tổ hợp (2 trang × 4 theme × hệ điều hành sáng/tối), gồm ca dễ sai: chọn Sáng khi hệ điều hành tối.
+- **Cạm bẫy**:
+  - Chữ vàng dạng ảnh của client vẽ cho nền tối: ở nền sáng gần như mất ⇒ `filter: brightness(.62) saturate(1.6)`; ở tối phải là
+    `brightness(1)`, không `none` (dễ ghép hỏng khi nối thêm hàm filter).
+  - Heredoc bash qua công cụ hỏng khi nội dung có dấu nháy đơn lẻ (`Đề's`), dù đã `<<'EOF'` ⇒ viết script ra tệp rồi chạy.
+
+---
+
 ## 2026-10-30 — Lô Đề: hai trang admin riêng (302 · 303) trong giao diện của chính game, lưới tiền 00–99 của 303
 
 - **Việc**: chủ dự án "làm rõ ràng 2 trang lô đề, và lô đề nhanh tách ra … asset nào phù hợp thì thêm … học hỏi Baccarat, Rồng Hổ … có
