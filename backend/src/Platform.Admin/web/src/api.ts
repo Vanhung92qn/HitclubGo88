@@ -688,6 +688,8 @@ export interface CardBotSettings {
   // (docs/THIET-KE-BOT-GAME-BAI.md §4.9, V098).
   givePercent: number
   giveAuto: boolean
+  // In the rounds not given away, the strongest cards of the table are a bot's.
+  winDeals: boolean
 }
 
 // The bots at work: who sits where now (rounds and net: the rounds settled at its table since it sat down; waiting: nobody

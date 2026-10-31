@@ -260,7 +260,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     private const string LoDeAdmin = "20261029180000_LoDeAdmin";
     /// <summary>V134, after it: Lô Đề's admin pages — the board replaced, one definer function more and its grants; no table touched.</summary>
     private const string LoDeAdminPages = "20261030090000_LoDeAdminPages";
-    /// <summary>V098, after it: how much of a card game's rounds its bots give away — two columns with defaults and a CHECK on a small table, the journal's CHECKs replaced; no lock a running round holds.</summary>
+    /// <summary>V098, after it: how much of a card game's rounds its bots give away — three columns with defaults and a CHECK on a small table, the journal's CHECKs replaced; no lock a running round holds.</summary>
     private const string CardBotGive = "20261031000000_CardBotGive";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);

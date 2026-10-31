@@ -246,6 +246,7 @@ public sealed class DealLeversTests
         var give = levers.SteerFor(1, Seats)?.Give;
         Assert.NotNull(give);
         Assert.Equal((30, true, -9_000L, 2), (give.Percent, give.Auto, give.Net, give.LostInARow));
+        Assert.False(give.WinDeals);
         Assert.Equal([0], give.People);
         Assert.Equal([101L], store.NetsAskedFor);
 
@@ -292,6 +293,19 @@ public sealed class DealLeversTests
         Assert.Null(levers.SteerFor(1, Seats)!.Give);
         Assert.NotNull(levers.SteerFor(2, Seats)!.SetHand);
         Assert.Null(levers.SteerFor(2, Seats)!.Give);
+    }
+
+    [Fact]
+    public async Task A_game_that_gives_nothing_may_still_deal_the_strongest_cards_to_a_bot_and_reads_no_nets()
+    {
+        var store = Bots(new() { [101] = [-5_000] });
+        var levers = Recovering(store, [Rule(1, lossCap: 0) with { GivePercent = 0, GiveAuto = true, WinDeals = true }]);
+
+        await levers.ReadAsync(Ct);
+
+        var give = levers.SteerFor(1, Seats)!.Give!;
+        Assert.Equal((0, true), (give.Percent, give.WinDeals));
+        Assert.Equal(0, store.NetsReads);
     }
 
     [Fact]

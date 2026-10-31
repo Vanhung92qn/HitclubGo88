@@ -13,8 +13,8 @@ internal sealed class PhomBotGame : ICardBotGame
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
 
     /// <remarks>
-    /// "Cao thủ" weighs its eats and throws over deals of the unseen cards, from the whole table its seat followed
-    /// (<see cref="ExpertBrain"/>, step 7 of the design's plan).
+    /// The one brain of the seated bots is the super-expert (<see cref="SuperExpertBrain"/>, docs/THIET-KE-BOT-GAME-BAI.md §4.9); the
+    /// admin's skill names the brain that decides only when the table showed no truth that fits.
     /// </remarks>
     public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
         new PhomBotPlayer(
@@ -25,5 +25,6 @@ internal sealed class PhomBotGame : ICardBotGame
                 CardBotSkill.Baseline => new BaselineBrain(),
                 _ => new ExpertBrain(),
             },
-            new CryptoShuffleSource());
+            new CryptoShuffleSource(),
+            new SuperExpertBrain());
 }

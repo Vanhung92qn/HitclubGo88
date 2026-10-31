@@ -265,7 +265,7 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
                SET enabled = $2, bots_per_table = $3, join_min_ms = $4, join_max_ms = $5, stake_min = $6, stake_max = $7,
                    rounds_min = $8, rounds_max = $9, think_min_ms = $10, think_max_ms = $11, arrange_min_ms = $12, arrange_max_ms = $13,
                    skill = $14, decoy_tables = $15, buy_in_min_stakes = $16, buy_in_max_stakes = $17, loss_cap = $18,
-                   recovery_mode = $19, recovery_exit = $20, recover_with_people_only = $21, list_peak = $23, give_percent = $24, give_auto = $25,
+                   recovery_mode = $19, recovery_exit = $20, recover_with_people_only = $21, list_peak = $23, give_percent = $24, give_auto = $25, win_deals = $26,
                    updated_by = $22, updated_at = now()
              WHERE game_id = $1
             """,
@@ -297,6 +297,7 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
             update.Parameters.Add(Smallint(row.ListPeak));
             update.Parameters.Add(Smallint(row.GivePercent));
             update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = row.GiveAuto });
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = row.WinDeals });
             try
             {
                 await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -315,7 +316,7 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
 
     private static string Audited(CardBotSettingsRow row) => string.Create(
         CultureInfo.InvariantCulture,
-        $"{{\"enabled\":{(row.Enabled ? "true" : "false")},\"botsPerTable\":{row.BotsPerTable},\"joinMs\":[{row.JoinMinMs},{row.JoinMaxMs}],\"rounds\":[{row.RoundsMin},{row.RoundsMax}],\"thinkMs\":[{row.ThinkMinMs},{row.ThinkMaxMs}],\"skill\":{row.Skill},\"lossCap\":{row.LossCap},\"recoveryMode\":{row.RecoveryMode},\"listPeak\":{row.ListPeak},\"givePercent\":{row.GivePercent},\"giveAuto\":{(row.GiveAuto ? "true" : "false")}}}");
+        $"{{\"enabled\":{(row.Enabled ? "true" : "false")},\"botsPerTable\":{row.BotsPerTable},\"joinMs\":[{row.JoinMinMs},{row.JoinMaxMs}],\"rounds\":[{row.RoundsMin},{row.RoundsMax}],\"thinkMs\":[{row.ThinkMinMs},{row.ThinkMaxMs}],\"skill\":{row.Skill},\"lossCap\":{row.LossCap},\"recoveryMode\":{row.RecoveryMode},\"listPeak\":{row.ListPeak},\"givePercent\":{row.GivePercent},\"giveAuto\":{(row.GiveAuto ? "true" : "false")},\"winDeals\":{(row.WinDeals ? "true" : "false")}}}");
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 

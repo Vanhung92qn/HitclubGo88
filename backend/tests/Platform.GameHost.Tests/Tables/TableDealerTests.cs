@@ -314,6 +314,43 @@ public sealed class TableDealerTests
         Assert.Equal(DealLever.Give, overBias.Steered.Single().Lever);
     }
 
+    /// <summary>A round the bots play to win (§4.9, part F): the best hand at the table is never the person's, the others as they fall.</summary>
+    [Fact]
+    public void A_round_not_given_away_deals_the_strongest_cards_to_a_bot_and_is_written_down()
+    {
+        var game = new StrengthGame();
+        var levers = new FixedLevers(new DealSteer(0, [0, 2, 2, 2], null, null, new DealGive(0, Auto: false, Net: 0, LostInARow: 0, [0], WinDeals: true)));
+        var dealer = new TableDealer(levers, NullLogger.Instance);
+        var random = new SeededRandom(41);
+        var seconds = 0;
+
+        for (var deal = 0; deal < 200; deal++)
+        {
+            var strengths = ((StrengthRound)dealer.Deal(game, 1, deal, FourSeats, random, out var give)).Strengths;
+            Assert.False(give);
+            Assert.True(strengths[0] < strengths.Skip(1).Max(), $"deal {deal}: {string.Join(',', strengths)}");
+
+            // Only the top is moved: the person is still dealt hands better than some bots'.
+            seconds += strengths[0] > strengths.Skip(1).Min() ? 1 : 0;
+        }
+
+        Assert.True(seconds > 100, $"The person beat a bot's hand in only {seconds} deals of 200.");
+        Assert.All(levers.Steered, steered => Assert.True(steered is { Lever: DealLever.Win, Goal: "win", Reached: true, SetHand: null }));
+    }
+
+    [Fact]
+    public void The_admins_bias_comes_before_the_strongest_cards_of_a_round_not_given_away()
+    {
+        var game = new StrengthGame();
+
+        // TEST first at the person's seat, by the admin's own lever: the person is dealt the top.
+        var levers = new FixedLevers(new DealSteer(100, [3, 2], null, null, new DealGive(0, Auto: false, Net: 0, LostInARow: 0, [0], WinDeals: true)));
+        var round = (StrengthRound)new TableDealer(levers, NullLogger.Instance).Deal(game, 1, 1, TwoSeats, new SeededRandom(42), out var give);
+        Assert.False(give);
+        Assert.True(round.Strengths[0] > round.Strengths[1]);
+        Assert.Equal(DealLever.Bias, levers.Steered.Single().Lever);
+    }
+
     [Fact]
     public void Steering_that_throws_gives_nothing_away()
     {

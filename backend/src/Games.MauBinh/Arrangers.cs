@@ -75,8 +75,8 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
 {
     private const int Full = (1 << Arrangement.Size) - 1;
 
-    private static readonly int[] Fives = Subsets(Arrangement.FiveRowSize);
-    private static readonly int[] Threes = Subsets(Arrangement.ThreeRowSize);
+    internal static readonly int[] Fives = Subsets(Arrangement.FiveRowSize);
+    internal static readonly int[] Threes = Subsets(Arrangement.ThreeRowSize);
 
     public ArrangedHand Arrange(IReadOnlyList<Card> hand, int players, IRandomSource random)
     {
@@ -193,17 +193,17 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
 
     // What a row wins against one sampled row of its place: its bonus when it wins, the other's when it loses (as
     // RowContest decides between players).
-    private static int Count(long key, int mark, (long Key, int Mark) other, RowPosition position) =>
+    internal static int Count(long key, int mark, (long Key, int Mark) other, RowPosition position) =>
         key > other.Key ? RowMark.Multiplier(mark, position) : key < other.Key ? -RowMark.Multiplier(other.Mark, position) : 0;
 
-    private static (long Key, int Mark) Of(ImmutableArray<Card> row)
+    internal static (long Key, int Mark) Of(ImmutableArray<Card> row)
     {
         var mark = RowMark.Of(row);
         return (Key(row, mark), mark);
     }
 
     // RowContest's order as one number: the client's score, then the ranks held more often first, higher first among equals.
-    private static long Key(IReadOnlyList<Card> row, int mark)
+    internal static long Key(IReadOnlyList<Card> row, int mark)
     {
         long key = mark;
         foreach (var rank in row.GroupBy(card => card.Rank).OrderByDescending(group => group.Count()).ThenByDescending(group => group.Key).SelectMany(group => Enumerable.Repeat(group.Key, group.Count())))
@@ -214,7 +214,7 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
         return key << (4 * (Arrangement.FiveRowSize - row.Count));
     }
 
-    private static Card[] Pick(IReadOnlyList<Card> hand, int mask)
+    internal static Card[] Pick(IReadOnlyList<Card> hand, int mask)
     {
         var row = new Card[BitOperations.PopCount((uint)mask)];
         var at = 0;

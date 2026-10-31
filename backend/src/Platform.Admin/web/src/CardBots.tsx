@@ -276,7 +276,9 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
         bốc làm ván nhả: người được chia bài đẹp nhất bàn, bot vẫn đánh như người giỏi nhưng chọn đường để người thắng và mất ít
         nhất có thể. "Tự động": mức đó dành cho người chưa thắng chưa thua trong ngày; người càng lỗ, hoặc thua nhiều ván liền, thì
         nhả càng nhiều (tối đa 90%); người lãi tới 40 lần mức cược thì không nhả nữa. Tắt tự động thì giữ đúng mức đã đặt. 0 = không
-        bao giờ nhả. Mỗi ván nhả hiện ở bảng "Ván đã can thiệp" của trang Can thiệp game bài.
+        bao giờ nhả. "Ván thường, bài mạnh nhất về bot": ở các ván không nhả, bộ bài chia sao cho tay mạnh nhất bàn là của bot — Liêng và
+        Mậu Binh do bài quyết định nên không có nó bot không thể "bất bại"; có nó thì tỉ lệ người thắng gần bằng mức nhả. Mỗi ván hiện
+        ở bảng "Ván đã can thiệp" của trang Can thiệp game bài.
       </p>
       <div className="table-wrap reveal d1">
         <table className="tbl">
@@ -285,6 +287,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               <th>Game</th>
               <th>Mức nhả (%)</th>
               <th>Tự động theo ngày của người</th>
+              <th>Ván thường, bài mạnh nhất về bot</th>
               <th style={{ textAlign: 'right' }}>Lưu</th>
             </tr>
           </thead>
@@ -295,7 +298,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                 <tr key={s.gameId}>
                   <td>
                     <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
-                    <div className="id">đang lưu: {saved.givePercent}%{saved.giveAuto ? ', tự động' : ''}</div>
+                    <div className="id">đang lưu: {saved.givePercent}%{saved.giveAuto ? ', tự động' : ''}{saved.winDeals ? ', bài về bot' : ''}</div>
                   </td>
                   <td>
                     <input className="input" style={{ maxWidth: '5rem' }} type="number" min={0} max={100} value={s.givePercent} disabled={busy}
@@ -304,6 +307,10 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                   <td>
                     <input type="checkbox" checked={s.giveAuto} disabled={busy}
                       onChange={(e) => edit(s.gameId, { giveAuto: e.target.checked })} />
+                  </td>
+                  <td>
+                    <input type="checkbox" checked={s.winDeals} disabled={busy}
+                      onChange={(e) => edit(s.gameId, { winDeals: e.target.checked })} />
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>

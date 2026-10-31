@@ -245,12 +245,12 @@ internal sealed class DealLevers(
             }
         }
 
-        return people.Count == 0 || bots == 0 ? null : new DealGive(game.Percent, game.Auto, net, lost, people.ToImmutable());
+        return people.Count == 0 || bots == 0 ? null : new DealGive(game.Percent, game.Auto, net, lost, people.ToImmutable(), game.WinDeals);
     }
 
-    /// <summary>The games whose bots give rounds away: on, with a share above 0. None without the director's settings.</summary>
+    /// <summary>The games whose bots give rounds away or are dealt to win them: on, with either set. None without the director's settings.</summary>
     private CardBotSettingsRow[] GiveRules() =>
-        botSettings is null ? [] : [.. botSettings().Where(row => row.Enabled && row.GivePercent > 0)];
+        botSettings is null ? [] : [.. botSettings().Where(row => row.Enabled && (row.GivePercent > 0 || row.WinDeals))];
 
     /// <summary>
     /// What the games give away, and the seated people's nets for the day where a share follows them — from the ledger, at this
@@ -259,9 +259,9 @@ internal sealed class DealLevers(
     /// </summary>
     private async Task<Giving> GivingAsync(CardBotSettingsRow[] rules, FrozenDictionary<long, int> labels, CancellationToken stop)
     {
-        var games = rules.ToFrozenDictionary(rule => (int)rule.GameId, rule => new GameGive(rule.GivePercent, rule.GiveAuto));
+        var games = rules.ToFrozenDictionary(rule => (int)rule.GameId, rule => new GameGive(rule.GivePercent, rule.GiveAuto, rule.WinDeals));
         var people = labels.Where(label => label.Value != BotLabel).Select(label => label.Key).ToArray();
-        if (calendar is null || people.Length == 0 || !rules.Any(rule => rule.GiveAuto))
+        if (calendar is null || people.Length == 0 || !rules.Any(rule => rule.GiveAuto && rule.GivePercent > 0))
         {
             return new Giving(games, FrozenDictionary<long, IReadOnlyList<long>>.Empty);
         }
@@ -431,7 +431,7 @@ internal sealed class DealLevers(
     private sealed record GameRecovery(RecoveryMode Mode, bool PeopleOnly, FrozenDictionary<long, long> Nets);
 
     /// <summary>One game's share of rounds given away, as a read found it.</summary>
-    private sealed record GameGive(int Percent, bool Auto);
+    private sealed record GameGive(int Percent, bool Auto, bool WinDeals);
 
     /// <summary>What the games give away as one read found it; <see cref="None"/> when nothing is.</summary>
     /// <param name="Nets">Each seated person's nets for the business day, oldest first, where a share follows them.</param>

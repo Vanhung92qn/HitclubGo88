@@ -16,9 +16,14 @@ namespace Platform.GameHost.Games.Lieng;
 /// with the table's bet (701); cards shown (709); the round's end and each seat's chips after it (702); a refusal (1). It
 /// buys its chips when it has fewer than a stake — the director's amount, within the table's bounds — says "ready" when it
 /// is invited and has chips, and on its turn bets what its brain says, once.
+/// <para>
+/// Its bets come from the super-expert, on the whole truth its table shows it (<see cref="See"/>; docs/THIET-KE-BOT-GAME-BAI.md
+/// §4.9): every hand, and whether the round is one to give away. Without a truth that fits what its frames say — one the seat's
+/// queue dropped — it decides as a seat that sees its own hand (<paramref name="brain"/>).
+/// </para>
 /// </summary>
 /// <param name="buyIn">The chips it buys when it sits down, and again when it runs short.</param>
-internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, long buyIn) : ICardBotPlayer
+internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, long buyIn, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // pS of a move (LiengSeatStatus): 1 a fold.
     private const long Folded = (long)LiengSeatStatus.Fold;
@@ -54,6 +59,9 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
 
     // The seats that have bet, called, checked or folded in the round, as its 701 told: not known after a resume.
     private readonly HashSet<string> _acted = new(StringComparer.Ordinal);
+
+    // The whole truth of the round, the last the table showed.
+    private CardBotSight? _sight;
 
     // This turn's move: decided once, sent once.
     private CardBotIntent? _move;
@@ -140,6 +148,8 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
                 break;
         }
     }
+
+    public void See(CardBotSight sight) => _sight = sight;
 
     public CardBotIntent? Want(DateTimeOffset now)
     {
@@ -346,7 +356,10 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         var opponents = _seats.Where(seat => seat.Key != _me)
             .Select(seat => new Opponent(PlayerOf(seat.Key), seat.Value.Chips, seat.Value.Bet, seat.Value.Folded, seat.Value.Shown, seat.Value.Raises))
             .ToImmutableArray();
-        var move = brain.Decide(new SeatMemory(_hand!, mine.Chips, mine.Bet, _stake, _maxBet, opponents, _raises), random);
+        var memory = new SeatMemory(_hand!, mine.Chips, mine.Bet, _stake, _maxBet, opponents, _raises);
+        var move = sees is not null && _sight is { } sight && HandsOf(sight) is { } hands
+            ? sees.Decide(memory, hands, sight.Give ? RoundIntent.Give : RoundIntent.Win, random)
+            : brain.Decide(memory, random);
         return move.Kind switch
         {
             MoveKind.Raise => Intent("raise:" + move.Extra.ToString(CultureInfo.InvariantCulture), LiengWire.Raise, new JsonObject { ["cmd"] = LiengWire.Raise, ["b"] = move.Extra }),
@@ -354,6 +367,41 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
             MoveKind.Fold => Intent("fold", LiengWire.Fold, new JsonObject { ["cmd"] = LiengWire.Fold }),
             _ => Intent("check", LiengWire.Check, new JsonObject { ["cmd"] = LiengWire.Check }),
         };
+    }
+
+    // Every other seat's cards as the truth shows them, by player — or null when the truth does not fit what the seat's own frames
+    // say: a seat of the round with no view, its own hand that differs.
+    private Dictionary<long, SeenHand>? HandsOf(CardBotSight sight)
+    {
+        var hands = new Dictionary<string, Card[]>(StringComparer.Ordinal);
+        foreach (var view in sight.Frames())
+        {
+            foreach (var row in (view[1]?["ps"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (Text(row["uid"]) is { } uid && row["cs"] is JsonArray cards && Cards(cards) is { Length: Hand.Size } held)
+                {
+                    hands[uid] = held;
+                }
+            }
+        }
+
+        if (_hand is null || !hands.TryGetValue(_me, out var own) || !own.Order().SequenceEqual(_hand.Cards.Order()))
+        {
+            return null;
+        }
+
+        var seen = new Dictionary<long, SeenHand>(_seats.Count);
+        foreach (var uid in _seats.Keys.Where(uid => uid != _me))
+        {
+            if (!hands.TryGetValue(uid, out var held))
+            {
+                return null;
+            }
+
+            seen[PlayerOf(uid)] = new SeenHand(new Hand(held), !sight.IsBot(PlayerOf(uid)));
+        }
+
+        return seen;
     }
 
     private static CardBotIntent Intent(string key, long command, JsonObject body) => new(key, command, body, CardBotPace.Move);
