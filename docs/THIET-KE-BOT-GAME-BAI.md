@@ -1,6 +1,6 @@
 # Thiết kế: Bot game bài — bot ví chơi như cao thủ + bảng điều khiển bot trong admin
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Bước 1–8 xong (§9). **2026-10-29: bot ngồi chờ thật (§4.7, hướng D)** — số ở sảnh là bot ngồi thật, lõi bàn không chia ván không có người. **2026-10-30: ván dàn sẵn chờ người (§4.8, phần E)** — mỗi bể từ 3 ghế một ván bot đánh tới gần cuối rồi đứng chờ, khoảng 30% lần vào gặp ván đó. **2026-10-31: chủ dự án đổi hướng — một não "Siêu cao thủ" nhìn bài, biết nhả, mỗi bể một bàn (§4.9, phần F): xong ở máy làm việc, kiểm đầu–cuối, chờ deploy.**
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Bước 1–8 xong (§9). **2026-10-29: bot ngồi chờ thật (§4.7, hướng D)** — số ở sảnh là bot ngồi thật, lõi bàn không chia ván không có người. **2026-10-30: ván dàn sẵn chờ người (§4.8, phần E)** — mỗi bể từ 3 ghế một ván bot đánh tới gần cuối rồi đứng chờ, khoảng 30% lần vào gặp ván đó. **2026-10-31: chủ dự án đổi hướng — một não "Siêu cao thủ" nhìn bài, biết nhả, mỗi bể một bàn (§4.9, phần F): LIVE prod `1c556c9`, kiểm sống.**
 
 ## Mục lục
 
@@ -738,7 +738,8 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   ngồi chờ ở 159 bàn, 0 bàn chỉ-bot đầy ghế, 0 ván không người; số ô Tiến Lên trên client thật = số ghế đang ngồi trong DB; bấm ô
   1K bàn 4 ⇒ bàn 100 đã có 3 bot (chờ 54 phút), bàn đủ ⇒ chia khoảng 1 s sau SẴN SÀNG; ván #2497 `verify.sh` PASS; người rời ⇒ bot
   ở lại chờ; `reconcile` sạch. Chi tiết: `docs/NHAT-KY.md`.
-- **Bước 11 (phần F, §4.9):** A, B, B2, C, D xong ở máy làm việc, kiểm đầu–cuối (2026-10-31); deploy một lượt.
+- **Bước 11 XONG + kiểm sống (2026-10-31, prod `1c556c9`):** phần F (§4.9). Mỗi bể đúng một bàn, ô = số người ở bàn; rời bàn ⇒ 16 s sau ba bot tự chia ván, 0 nước máy,
+  vào lại đúng bàn đang chơi; cần gạt `give` · `win` ở cả 5 game có nhật ký; net + phế = 0; `reconcile` sạch. Chi tiết: `docs/NHAT-KY.md`.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

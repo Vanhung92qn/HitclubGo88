@@ -7,6 +7,14 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-10-31 — Bot game bài phần F: B, B2, C, D xong — một não Siêu cao thủ 5 game, nhả, mỗi bể một bàn
 
+- **LIVE prod `1c556c9`** (chủ dự án duyệt `--without-ci`, không qua staging; host green 10:48 UTC). Kiểm sống trên client thật, tài khoản chủ dự án:
+  - Mỗi bể đúng một bàn: bảng theo game + cỡ bàn có số bàn = số mức cược, 0 bể hai bàn, 0 bàn bot đầy ghế, tối đa 3–4 bot một bàn, 167 bot sau 18 phút (trước: 283 bot ở 159 bàn).
+  - **Ô = người ở bàn:** Tiến Lên 1K 4 ghế ô hiện 3 ⇒ vào thấy 3; Sâm 1K ô 3 ⇒ 3; Liêng danh sách `1000:4/5`, `1000:3/9`. Ô Tiến Lên 3,1,3,2,1,3,1,2,3,1 — không còn một màu.
+  - **Rời rồi vào lại:** rời bàn sau ván #3366 lúc ~10:53:20 ⇒ 10:53:36 ba bot tự chia ván #3369, đánh tới 10:54:40, 0 nước máy; bấm lại ô ⇒ đúng bàn đó, đang ở `VIEWING`, đồng hồ chạy qua từng bot; ván sau #3370 chia cả người.
+    Người xem không thấy lá nào: hành vi gốc của client (`HOP-DONG-TIEN-LEN.md:343`), chỉ đồng hồ và kết quả.
+  - **Cần gạt:** 7 ván có người, 5 game: 2 `give` (#3366 người +3.920; #3386 Mậu Binh người −2.000), 5 `win` (người −3.000 tới −35.000), mọi `win` đều đạt sau 1–2 lần rút. net + phế = 0 cả 7 ván.
+  - 0 dòng Error ở gamehost, không có `TruthNotShown`; 0 nước máy ở ghế bot (1 nước máy ở ghế của buồng lái, ván Phỏm #3381). 47 ván chỉ-bot đã quyết toán trong 18 phút đầu (đợt đầu sau khởi động), 0 nước máy. `reconcile` sạch: 8.865 tài khoản, 341.968 giao dịch. CPU gamehost 13%.
+  - `verify.sh <gid> 2` báo FAIL khi hai ván mới nhất là ván dàn sẵn còn đang chơi ("không thấy ván nào"): hạn chế đã biết của công cụ; với 3 ván PASS, và 7 ván có người đã tính trực tiếp.
 - **Việc:** (thiết kế + số đo: `THIET-KE-BOT-GAME-BAI.md` §4.9.)
   - **B** — não nhìn bài từng game: Tiến Lên, Sâm tìm kiếm alpha-beta trên bài thật (`SightSearch`, ngân sách đếm nút nên vẫn thuần);
     Liêng luật trên bài đã biết; Mậu Binh best response bằng quyết toán thật, bot cuối đợi người xếp xong rồi đáp; Phỏm lấy mẫu thứ tự nọc.
@@ -38,6 +46,7 @@ Mục mới nhất ở trên cùng.
   - Số bot trôi theo giờ ⇒ bài kiểm một bàn đầy phải đặt đồng hồ đúng lúc bàn đầy (`World.FullFrom`), nếu không test chỉ xanh hay đỏ theo pha sin.
   - Bài có tên "bot cuối đáp sau người" từng chỉ kiểm "không đánh mù" ⇒ đột biến không đỏ nổi; giờ dùng người chậm (`LatePlayer`). Chi "Xếp Xong" cuối đóng ván không gửi 603.
   - Đo ở Release, đồng hồ giả chạy theo thời gian thật: máy quá tải có thể sinh nước máy giả; mỗi lần đo đọc cả cột nước máy.
+- **Còn mở:** cần gạt nhả mặc định 25% + tự động là số đề xuất, chủ dự án chỉnh sau khi chơi thử · "BOT trước" chưa kiểm sống · `verify.sh` chưa hiểu ván dàn sẵn · Poker, Xì Tố chưa có bot.
 - **Đánh đổi:** bàn 2 ghế và bàn đang 1 bot không có cảnh "vào giữa ván" (chủ dự án đã chấp nhận: "vào thì có bot đó chờ bắt đầu cũng được"). `HeldJoinPercent`
   giữ lại, chỉ còn tác dụng khi bể tạm có hai bàn. Director có tham số `stagePause` chỉ để test khỏi chờ 25 phút giả.
 
