@@ -158,6 +158,11 @@ khác, các mục sau nói đủ.
 - **`203`** `{uid}`: chủ bàn mới (BBG:1763-1781) — là mình ⇒ ẩn SẴN SÀNG, có BẮT ĐẦU khi có người khác sẵn sàng.
 - **`204`** `{}`: mời sẵn sàng. Ghế đã ngồi: **chủ bàn tự gửi `5`**; bật "tự động sẵn sàng" ⇒ tự gửi `5`; không ⇒ hiện SẴN SÀNG
   (LMM:174-179) [L2]; kèm `handlePendingPlayers(true)` (đếm ván không thao tác).
+  🔴 `handlePendingPlayers` thấy chip của mình < `betRatio × b` thì gọi `withdrawMoney` (BBG:1384); `withdrawMoneyJoinRoom` còn bật từ
+  lần mua sau `202` (BBG:462-466, tắt ở `nextTurn`) ⇒ **gửi lại `699` cùng số tiền**. Vì vậy ghế **chưa có chip** chỉ được mời **sau**
+  `699` của nó (khung: `InviteOwed`, `InviteOnceBought`; áp cho Liêng, Poker, Xì Tố). Trước khi sửa, sống 2026-10-31: chọn 1.000 ⇒ ngồi
+  2.000, ví trừ hai lần; chọn quá nửa `MMBI` ⇒ toast "Chip trên bàn không được vượt quá …" ở mỗi lần vào bàn. Ghế **thua hết chip** vẫn
+  được mời lúc hết pha kết quả: đó là thứ mở popup "Buy In" của nó.
 - **`5`** C→S `{cmd:5}` (BMC:43-45) [L2]. S→C `{cmd:5, uid}` ⇒ bật biểu tượng, ẩn SẴN SÀNG của ghế đó; chủ bàn có BẮT ĐẦU khi
   ≥ 1 người khác sẵn sàng (BBG:1718-1762) [L2].
 - **`708`** `{T}` ms ⇒ đếm ngược bàn `T/1000` s; chủ bàn thấy BẮT ĐẦU; bàn ≤ 1 người ⇒ không đếm (BBG:677-689) [L2].

@@ -1163,7 +1163,9 @@ internal sealed partial class TableActor
         {
             foreach (var seat in Seated().Where(IsBound).ToList())
             {
-                Invite(seat);
+                // A seat that lost its last chip IS invited: that is what opens its page's top-up. One that never had any sat
+                // down during the result, and its page's first buy-in is on the way.
+                InviteOnceBought(seat, buying: seat.Chips == 0 && seat.BuyIns == 0);
             }
         }
 

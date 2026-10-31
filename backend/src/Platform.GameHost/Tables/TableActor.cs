@@ -666,5 +666,8 @@ internal sealed partial class TableActor : IClockTarget
 
         /// <summary>Since when a waiting table has found the seat SHORT — fewer chips than the least dealt (<see cref="TablePolicy.ShortSeatKept"/>).</summary>
         public long? ShortSince { get; set; }
+
+        /// <summary>At a table of the table stack: the invitation to say "ready" that waits for the seat's chips (<see cref="InviteOnceBought"/>).</summary>
+        public bool InviteOwed { get; set; }
     }
 }

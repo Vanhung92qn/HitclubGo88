@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-31 — Poker, Xì Tố: chơi thử bằng client thật hai, ba ghế; sửa lỗi trang mua chip hai lần khi vào bàn
+
+- **Việc:** lead chờ mật khẩu tài khoản thứ hai, chủ dự án: "bạn có thể tự test cũng được". Không phải tạo tài khoản: mật khẩu chủ dự án đưa
+  trong phiên đăng nhập được `admingame`, `admingame2`, `admingame3`. Buồng lái thêm não gid 6, 7 (`e2e/cockpit/drive.js`: `styles` theo ván,
+  lật tẩy, cuộn dải game, ghi khung client đọc, ghi lỗi message manager nuốt).
+- **Kiểm sống trên prod `1c556c9`** (ván đầu tiên của hai game, trước bản sửa):
+  - **Poker 19 ván** (#3623–#3723, bàn 3372 và 3389), tổng net = −1.692 = −tổng phế: xem, theo, tố từng vòng, úp, tất tay, chạy bài, mua lại trong bàn, máy đánh hộ rồi mời ra.
+    **#3720 ba người tất tay:** nồi chính 34.320 về Cù lũ K-7 (+22.423, phế 457 = 2% của 22.880 lấy từ người khác), nồi phụ 1.904 chia đều hai Cù lũ K-2 (không phế vì không lấy của ai).
+    Đối chiếu 12 ván: không khung nào trước `752` mang lá ngoài bài của chính ghế và lá chung; ván kết thúc do úp không lộ lá.
+  - **Xì Tố 7 ván** (#3672–#3699, bàn 3380), tổng net = −119 = −tổng phế: `801` hai lá, `805`/`802`, ghế bài ngửa mạnh hơn tố trước, đủ bốn vòng, `804` tẩy đứng đầu, tất tay.
+    **Thanh trượt vá #13 đúng:** các nấc 100…2.000 rồi trần (5.300, 4.200, 3.100); trần dưới 20 mức thì dừng ở trần. Ghế không thao tác (#3679): máy lật lá thấp, xem bốn vòng (5 nước máy), mời ra.
+  - **Rớt mạng giữa ván** (đóng socket thật): Xì Tố `202 re 1` có `cs` + `fc` chỉ ở dòng của mình, ghế khác chỉ lá ngửa; Poker `cs` chỉ của mình, `cmc`, `D`/`sb`/`bb`, `pots`, `rmT`. Client tự nối lại trong 2 giây, ván đi tiếp, 0 nước máy.
+  - Rời bàn: chip về đúng ví (47.563; 11.700; 8.612). `reconcile` sạch (8.980 tài khoản, 347.816 giao dịch); 0 ghế người còn mở; client 0 lỗi ở message manager.
+- **Lỗi thật (có từ khi Liêng lên, không riêng hai game này):** vào bàn, trang tự gửi `699` lúc đọc `202` (chip 0), rồi đọc `204` khi `699` chưa được trả ⇒ `handlePendingPlayers(true)` thấy chip vẫn 0 ⇒ `withdrawMoney` ⇒
+  `withdrawMoneyJoinRoom` còn bật ⇒ **gửi lại cùng số tiền** (BBG:1384, 462). Trên sổ: Liêng 16/18, Poker 4/6, Xì Tố 4/5 lần vào bàn có lần mua thứ hai cách lần đầu ~0,25 s, toàn bộ bị từ chối vượt `MMBI` vì đều dùng số mặc định quá nửa.
+  Kiểm chứng: **chọn 1.000 ⇒ `699 m:1000`, `699 m:2000`, ví trừ hai lần, ngồi với 2.000**; chọn mặc định ⇒ toast "Chip trên bàn không được vượt quá…" mỗi lần vào. Không mất tiền (chip về ví khi rời, sổ cân), nhưng sai với số người chơi đã chọn; hai số `n` hợp lệ nên đối soát không thể thấy.
+- **Sửa (server, client cũ hết lỗi không cần build):** ghế chưa có chip chưa được mời; `699` được trả mới mời (`InviteOwed`, `InviteOnceBought`; `TableActor.Seats/Round/Stack/Countdown`). Ghế **thua hết chip** vẫn được mời lúc hết pha kết quả: đó là thứ mở popup "Buy In". Bot không đổi hành vi (mua khi thiếu chip, sẵn sàng khi được mời). Bàn giữ theo ván (`_buyIn` null) không đổi.
+- **Kiểm:** 3 bài mới `TableStackTests`; 729 bài Tables + Liêng + Poker + Xì Tố + Mậu Binh + bot xanh (22 bỏ qua), 4 bài ví bàn trên PostgreSQL thật xanh. Đột biến 6/6 đỏ (mời ngay với snapshot · trả lời mua không trả nợ · mọi lần nạp đều mời · hết kết quả mời ghế đang mua · không mời ghế thua hết · bàn giữ theo ván chờ chip).
+  Ba bài cũ của Liêng, Poker, Xì Tố sửa: ghế xem mua chip như trang thật trước khi đo lời mời hết ván.
+- **Cạm bẫy:**
+  - 🔴 Lượt đột biến đầu báo GREEN cả 6 với **`Total: 0`**: trộn `-class` với `-namespace` là AND, 0 bài, thoát 0. Kịch bản giờ dừng khi không thấy bài nào. Kết quả lượt đó bỏ.
+  - Cửa sổ thu nhỏ chạy 2 khung hình/giây: chạm nút gửi của popup tố bị mất, nên ván "tố" đầu không tố gì. Bẫy khác của buồng lái: `e2e/cockpit/README.md`.
+- **Còn mở:**
+  - **Hoạt cảnh chia:** ghế đi đầu bấm trong lúc ghế sau chưa hết hoạt cảnh ⇒ `finishPhatBai` của ghế sau phát lại lượt đầu, giấu nút, máy đánh hộ ghế đó (#3629, #3632, ghế buồng lái bấm 1,3 s sau chia). Người không nhanh tới vậy, trừ khi trang ghế sau bị chậm hẳn (tab ẩn). Chưa sửa.
+  - **Bot chủ bàn xin bắt đầu lúc bàn không cho chia** ("Chưa có người chơi nào sẵn sàng", Tiến Lên): 10 dòng Error trong 4 giờ trên prod ở 2 bàn, không đụng tiền, tự hết. Bài `A_pool_of_tables_of_four_holds_a_round…` đỏ 2/84 lần chạy song song dưới tải vì đòi 0 dòng Error. Có từ trước bản sửa này (Tiến Lên không qua đường mã này). Chưa sửa.
+  - Poker, Xì Tố chưa có bot: một người ngồi một mình không chia được ván.
+
 ## 2026-10-31 — Bot game bài phần F: B, B2, C, D xong — một não Siêu cao thủ 5 game, nhả, mỗi bể một bàn
 
 - **LIVE prod `1c556c9`** (chủ dự án duyệt `--without-ci`, không qua staging; host green 10:48 UTC). Kiểm sống trên client thật, tài khoản chủ dự án:

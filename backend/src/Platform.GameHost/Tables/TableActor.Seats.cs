@@ -406,7 +406,7 @@ internal sealed partial class TableActor
             // end of a result phase invites everybody.)
             if (_stage == Stage.Waiting && _game.Rules.Start is StartPolicy.ReadyThenCountdown && !seat.Ready)
             {
-                Invite(seat);
+                InviteOnceBought(seat, buying: seat.Chips == 0);
             }
         }
         else if (seat.Dealt && _round is not null)

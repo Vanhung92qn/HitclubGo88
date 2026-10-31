@@ -125,6 +125,23 @@ internal sealed partial class TableActor
         }
     }
 
+    /// <summary>
+    /// The invitation of a seat whose page may have its buy-in on the way waits for the chips. A page told a snapshot with no
+    /// chips sends its buy-in by itself, and the invitation it reads before the answer has it send the same one again (BBG:1384
+    /// → withdrawMoney, BBG:462, with withdrawMoneyJoinRoom still set): a player who chose 1,000 sat with 2,000, one who chose
+    /// more than half of the most read a refusal (seen live 2026-10-31). The buy-in's answer pays the debt (OnBuyInAsync).
+    /// </summary>
+    private void InviteOnceBought(Seat seat, bool buying)
+    {
+        if (_buyIn is not null && buying)
+        {
+            seat.InviteOwed = true;
+            return;
+        }
+
+        Invite(seat);
+    }
+
     /// <summary>Words for every seat that is ready, when a start that nobody pressed — a countdown's — deals nothing for a reason they should read.</summary>
     private void TellTheReady(string words)
     {
