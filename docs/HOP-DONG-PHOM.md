@@ -92,7 +92,7 @@ Dòng `ps[i]` — ngoài các ô chung (`uid`, `C`, `a`, `id`, `m`, `pS`, `sit`,
 | `sAC` | mảng mã | dòng của mình, tới lượt: thứ tự xếp bài gợi ý (đúng số lá trên tay, nếu không bị bỏ qua) | PFS:1137-1166, 1488-1496 |
 
 - **Nối lại** (ghế được chia): `gS: 3`, `re: 1`, `cP`, `ns`, `mes`; mọi dòng ghế được chia có `pi: true`, `pS`, `rmC`, `dCs`, `sCs`;
-  dòng ghế không được chia chỉ có `pi: false`, `pS: 0`; dòng của mình có `cs` (và các gợi ý khi tới lượt). Không bao giờ `re: 1`
+  dòng ghế không được chia chỉ có `pi: false`, `pS: 0`; dòng của mình có `cs` (và các gợi ý khi tới lượt; `cs` **có thể rỗng**: ghế đã hạ và đánh lá cuối trong khi ghế khác còn chơi — PFS:1005-1012 chỉ bớt lá cho khớp danh sách). Không bao giờ `re: 1`
   trong pha kết quả (như TLMN §4.3). Ảnh chụp dùng chung của khung **không có** `pi` — Phỏm tự thêm vào (`PhomFrames.ResumeSnapshot`).
 - **Người ngồi xem** nhận ảnh chụp trơn của khung (mối nối đóng băng, `THIET-KE-P6.md` §5.1 điểm 6): không bài, không chiếu.
   Khung công khai tới sau đó vẫn vẽ được — `getCard` tự tạo lá còn thiếu (PFS:2358-2371). **[CHƯA THỬ]** — kiểm ở bước e2e.

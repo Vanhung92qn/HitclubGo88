@@ -159,7 +159,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         {
             // A dry win is declared in its turn or not, before any move of its own.
             var mayAct = _turn == _me || (_dryWin && !_moved);
-            return mayAct && !_moveSent && !_hand.IsEmpty ? _move ??= Decide() : null;
+            return mayAct && !_moveSent ? _move ??= Decide() : null;
         }
 
         if (_playing

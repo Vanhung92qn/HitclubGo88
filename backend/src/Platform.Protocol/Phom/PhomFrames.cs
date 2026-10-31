@@ -269,9 +269,10 @@ public static class PhomFrames
             row["sCs"] = Cards(seat.Eaten, 0, EatenOfASeat);
             if (playerId == resume.PlayerId)
             {
-                // The one place a hand can go: the row of the player the snapshot is for.
+                // The one place a hand can go: the row of the player the snapshot is for. No card at all is a hand too: the seat laid
+                // and threw its last while others still play; the page clears what it draws to the list it is given (PFS:1005-1012).
                 ArgumentNullException.ThrowIfNull(resume.Hand);
-                row["cs"] = Cards(resume.Hand, 1, MostCardsHeld);
+                row["cs"] = Cards(resume.Hand, 0, MostCardsHeld);
                 if (resume.Turn is { } hints)
                 {
                     TurnHints(row, hints, resume);

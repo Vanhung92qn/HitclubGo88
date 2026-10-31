@@ -262,6 +262,10 @@ public sealed class PhomFramesTests
         var late = PhomFrames.ResumeSnapshot(Table, resume with { TurnMillisecondsLeft = 23_500 });
         Assert.Equal(20_000, ((JsonObject)late[1]!)["rmT"]!.GetValue<long>());
         Assert.ThrowsAny<ArgumentException>(() => PhomFrames.ResumeSnapshot(Table, resume with { PlayerId = 1001 }));
+
+        // A seat that laid and threw its last card comes back with none: its hand is the empty list, not a fault of the table.
+        var emptied = PhomFrames.ResumeSnapshot(Table, resume with { Hand = [], Turn = null, TurnPlayerId = 1001 });
+        Assert.Empty(emptied[1]!["ps"]!.AsArray().Single(row => row!["uid"]!.GetValue<string>() == "1002")!["cs"]!.AsArray());
         Assert.ThrowsAny<ArgumentException>(() => PhomFrames.ResumeSnapshot(Table, resume with { PlayerId = 1003, Turn = null }));
         Assert.ThrowsAny<ArgumentException>(() => PhomFrames.ResumeSnapshot(Table, resume with { Seats = Progress[..2] }));
         Assert.ThrowsAny<ArgumentException>(() => PhomFrames.ResumeSnapshot(Table, resume with { Table = [new PhomTableMeld(1003, 1, [48, 49, 50])] }));
