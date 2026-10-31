@@ -249,3 +249,5 @@ mở game cho tài khoản thử và lái **cockpit** (`e2e/cockpit/`, thêm gid
 | X5 | `804`: so bài 5 lá, `rh`, nồi về người lấy, `tfeg` | §4.5, đo pha kết quả |
 | X6 | rớt mạng giữa vòng 2 ⇒ `202 re 1` (`cs` + `fc`, lượt `pS 6`, `rmT`) | §3.2 |
 | X7 | tất tay sớm ⇒ chạy tới so bài (X11) | §4.5 |
+
+X1–X7 đã chạy trên client thật 2026-10-31 (hai ghế, bàn 3380, 3574; `NHAT-KY.md`), khớp hợp đồng; các số `[ĐO]` về hoạt cảnh chưa đo riêng.

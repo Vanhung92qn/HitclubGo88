@@ -24,6 +24,10 @@ Mục mới nhất ở trên cùng.
 - **Sửa (server, client cũ hết lỗi không cần build):** ghế chưa có chip chưa được mời; `699` được trả mới mời (`InviteOwed`, `InviteOnceBought`; `TableActor.Seats/Round/Stack/Countdown`). Ghế **thua hết chip** vẫn được mời lúc hết pha kết quả: đó là thứ mở popup "Buy In". Bot không đổi hành vi (mua khi thiếu chip, sẵn sàng khi được mời). Bàn giữ theo ván (`_buyIn` null) không đổi.
 - **Kiểm:** 3 bài mới `TableStackTests`; 729 bài Tables + Liêng + Poker + Xì Tố + Mậu Binh + bot xanh (22 bỏ qua), 4 bài ví bàn trên PostgreSQL thật xanh. Đột biến 6/6 đỏ (mời ngay với snapshot · trả lời mua không trả nợ · mọi lần nạp đều mời · hết kết quả mời ghế đang mua · không mời ghế thua hết · bàn giữ theo ván chờ chip).
   Ba bài cũ của Liêng, Poker, Xì Tố sửa: ghế xem mua chip như trang thật trước khi đo lời mời hết ván.
+- **LIVE prod `ff5e278`** (chủ dự án duyệt `--without-ci`; chỉ gamehost đổi bản, host blue 16:24 UTC; game-probe PASS 17 game). Kiểm sống trên client thật:
+  - **Chọn 1.000 ở Xì Tố ⇒ ngồi đúng 1.000, ví trừ một lần** (342.302.266 → 342.301.266), khung `202 → 699 → 204`, không từ chối. Mặc định 5.500 ở Xì Tố, 12.000 ở Poker: một lần mua, không toast. Liêng vào giữa ván có bot: 5.500, một lần.
+  - DB từ lúc host khởi động: 0 lần mua thứ hai trong 3 giây; 55 lần bot mua chip Liêng, 15 ván bot Liêng settled, 0 nước máy ở mọi game; `reconcile` sạch (9.169 tài khoản, 357.433 giao dịch); 0 dòng Error gamehost trong 20 phút đầu; 0 ghế người còn mở.
+  - **Lá úp Xì Tố đối chiếu hai ghế** (3 ván sau bản sửa; `verify.sh 7` 11 ván PASS): hai trang thấy đúng cùng một danh sách lá ngửa, tẩy của mỗi ghế không có trong khung nào của ghế kia trước `804`.
 - **Cạm bẫy:**
   - 🔴 Lượt đột biến đầu báo GREEN cả 6 với **`Total: 0`**: trộn `-class` với `-namespace` là AND, 0 bài, thoát 0. Kịch bản giờ dừng khi không thấy bài nào. Kết quả lượt đó bỏ.
   - Cửa sổ thu nhỏ chạy 2 khung hình/giây: chạm nút gửi của popup tố bị mất, nên ván "tố" đầu không tố gì. Bẫy khác của buồng lái: `e2e/cockpit/README.md`.
