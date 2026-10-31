@@ -8,8 +8,10 @@
 // No credential lives here: login() takes them as arguments, from the owner, at call time.
 // Plain script, no imports: it runs in the page.
 (function installCockpit() {
-  const GAME = Object.freeze({ TIEN_LEN: 1, SAM: 2, MAU_BINH: 4, LIENG: 5, PHOM: 8 });
-  const cls = (name) => (window.cc && cc.js && cc.js.getClassByName ? cc.js.getClassByName(name) : null);
+  const GAME = Object.freeze({ TIEN_LEN: 1, SAM: 2, MAU_BINH: 4, LIENG: 5, POKER: 6, XI_TO: 7, PHOM: 8 });
+  // The games whose list has a row per table and a buy-in popup: the list's rows and the popups are Liêng's (window.__lg).
+  const ROW_LISTS = [GAME.LIENG, GAME.POKER, GAME.XI_TO];
+  const cls =(name) => (window.cc && cc.js && cc.js.getClassByName ? cc.js.getClassByName(name) : null);
   const instanceOf = (name) => { const c = cls(name); const v = c && (c.instance || c._instance || (c.getInstance && c.getInstance())); return v && v.node && v.node.isValid ? v : null; };
   const on = (button) => Boolean(button && button.node && button.node.activeInHierarchy && button.interactable !== false);
   const FACES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -95,7 +97,8 @@
     },
 
     // ---- where the page is, and getting to a table ----------------------------------------------------------------------
-    onLobby() { return window.__p6.look().view === 'LobbyViewController'; },
+    // A seat the table sent out lands on the lobby with the probe's view still the table list's: the lobby's tab being tappable says it too.
+    onLobby() { return window.__p6.look().view === 'LobbyViewController' || Boolean(window.__tl.lobbyPoint('tab')); },
     atList() { const l = window.__p6.look(); const list = window.__p6.component('TableListView'); return l.scene === 'scene_tableView' && Boolean(list && list.root && list.root.active) && window.__p6.components('TableItemView').length > 0; },
     listGame() { const list = window.__p6.component('TableListView'); return list ? Number(list.gameID) : null; },
     // The room this page joined last: the probe hears every GamePlayManager.joinRoom(rid, sid).
@@ -132,7 +135,16 @@
         await d.sleep(1500);
         d.tap(window.__tl.lobbyPoint('tab'));
         await d.sleep(1800);
-        const icon = window.__tl.lobbyPoint('icon', gameId);
+        let icon = window.__tl.lobbyPoint('icon', gameId);
+        if (!icon) {
+          // Off the screen, at the far end of the strip (Xì Tố): the strip is scrolled there first.
+          const item = window.__p6.components('FullScreenGameItemView').find((one) => Number(one.gameID) === gameId);
+          let node = item ? item.node : null;
+          let strip = null;
+          while (node && !(strip = node.getComponent('cc.ScrollView'))) node = node.parent;
+          if (strip) { if (strip.horizontal) strip.scrollToRight(0.2); else strip.scrollToBottom(0.2); await d.sleep(900); }
+          icon = window.__tl.lobbyPoint('icon', gameId);
+        }
         if (!icon) return { ok: false, why: 'no-icon' };
         d.tap(icon);
         await d.until(() => window.__p6.look().scene === 'scene_tableView' && window.__p6.components('TableItemView').length > 0, 15000);
@@ -148,14 +160,14 @@
       const ok = await d.until(() => d.game(gameId).seated(), ms);
       return { ok: Boolean(ok), room: d.currentRoom() };
     },
-    // Liêng: a table's row (315) → the buy-in popup → VÀO BÀN → JoinRoom → 202; the client sends the buy-in (699) itself.
-    liengRows(stake) {
+    // Liêng, Poker, Xì Tố: a table's row (315) → the buy-in popup → VÀO BÀN → JoinRoom → 202; the client sends the buy-in (699) itself.
+    tableRows(stake) {
       return window.__p6.components('TableItemView').filter((t) => Number(t.bet) === stake && t.roomID).map((t) => {
         const users = t.line_lbl_user && t.line_lbl_user.string ? t.line_lbl_user.string.split('/').map(Number) : [null, null];
         return { room: t.roomID, seated: users[0], seats: users[1] };
       });
     },
-    async sitRow(room, ms = 20000) {
+    async sitRow(room, gameId = GAME.LIENG, ms = 20000) {
       const pt = window.__lg.point('row', room);
       if (!pt) return { ok: false, why: 'row-not-tappable', room };
       d.tap(pt);
@@ -163,30 +175,30 @@
       const offer = window.__lg.bookRoom();
       await d.sleep(700);
       d.tap(window.__lg.point('book-ok'));
-      const ok = await d.until(() => d.game(GAME.LIENG).seated(), ms);
+      const ok = await d.until(() => d.game(gameId).seated(), ms);
       return { ok: Boolean(ok), room: d.currentRoom(), buyIn: { least: offer.min, most: offer.max, step: offer.step, chosen: offer.choice } };
     },
-    // Leave wherever the page sits, open the game's list, sit. opts: { stake } — Liêng also { room } to join a table a
-    // first seat opened (its currentRoom()); without it, the first open table of the stake.
+    // Leave wherever the page sits, open the game's list, sit. opts: { stake } — the games with a row per table also { room }
+    // to join a table a first seat opened (its currentRoom()); without it, the first open table of the stake.
     async goTo(gameId, opts = {}) {
       const stake = opts.stake || 100;
       const left = d.leaveTable();
       const opened = await d.openGame(gameId);
       if (!opened.ok) return { ok: false, step: 'list', left, ...opened };
-      if (gameId === GAME.LIENG) {
+      if (ROW_LISTS.includes(gameId)) {
         // room: a table id, 'occupied' (the table of the stake someone already sits at, not full), or none (an empty one).
         // The list does not refresh by itself: a table opened a moment ago shows only after its btn_reload.
         if (opts.room === 'occupied') {
           const list = window.__p6.component('TableListView');
           if (list && list.btn_reload && list.btn_reload.node.activeInHierarchy) d.tapNode(list.btn_reload.node);
-          await d.until(() => d.liengRows(stake).find((r) => r.seated >= 1 && r.seated < r.seats), 10000);
+          await d.until(() => d.tableRows(stake).find((r) => r.seated >= 1 && r.seated < r.seats), 10000);
         }
-        const rows = d.liengRows(stake);
+        const rows = d.tableRows(stake);
         const room = opts.room === 'occupied'
           ? (rows.find((r) => r.seated >= 1 && r.seated < r.seats) || {}).room
           : opts.room || (rows.find((r) => r.seated === 0) || {}).room;
         if (!room) return { ok: false, step: 'row', why: opts.room === 'occupied' ? 'no-occupied-table' : 'no-open-table', stake, rows };
-        return { left, ...(await d.sitRow(room)) };
+        return { left, ...(await d.sitRow(room, gameId)) };
       }
       // Tiến Lên's and Sâm's lists have two sizes: "Bàn Solo" (2 seats) and "Bàn 4/4"; opts.seats picks one.
       if (opts.seats) {
@@ -209,9 +221,10 @@
     autoplay(gameId, opts = {}) {
       if (d._auto) { clearInterval(d._auto.timer); d._auto = null; }
       if (gameId === null || gameId === undefined) return 'stopped';
-      const { rounds = 1, everyMs = 600, cooldownMs = 1500, players = 0 } = opts;
+      const { rounds = 1, everyMs = 600, cooldownMs = 1500, players = 0, styles = null } = opts;
       const g = d.game(gameId);
-      const auto = { gameId, roundsLeft: rounds, players, wasPlaying: false, busy: false, last: 0, log: [] };
+      if (styles) g.styles = styles;
+      const auto ={ gameId, roundsLeft: rounds, players, wasPlaying: false, busy: false, last: 0, log: [] };
       auto.timer = setInterval(async () => {
         if (auto.busy || Date.now() - auto.last < cooldownMs) return;
         auto.busy = true;
@@ -603,4 +616,126 @@
     },
     status() { const t = window.__lg.table(); return t ? { state: t.state, bet: t.bet, hand: t.hand.map(d.name).join(' '), me: t.me && { chips: t.me.money, bet: t.me.bet }, players: t.players.map((p) => p && { uid: p.uid, chips: p.money, bet: p.bet }), pots: t.pots } : { state: null }; },
   };
+
+  // ---- Poker (gid 6), Xì Tố (gid 7): one family of screens (BaseBettingGame, "BBG"), the raise popup of Liêng --------------
+  // A seat plays each round by a style, in turn, so that a few rounds press every button: call (check, else call) · raise
+  // (raise once a street by the popup's own amount, then as call) · fold (fold to a bet, check otherwise) · allin (the popup's
+  // all, then as call) · idle (touch nothing: the table's clock plays the seat).
+  const STATES = ['WAITING', 'PLAYING', 'VIEWING'];           // Define.ts GameState
+  const shownCards = (items) => (items || []).filter((item) => item && item.node && item.node.active);
+  const codesOf = (items) => (items || []).map((item) => (item && item.getCode ? item.getCode() : null));
+  d.thrown = d.thrown || [];
+  d.frames = d.frames || [];
+  // The message manager swallows what its handler throws (BBG:372-378): noted here, or a frame that broke the screen looks
+  // like a slow table. The frames as the client read them are kept too, for the check of what each seat was told.
+  const hearFrames = (view) => {
+    const manager = view.messageManager;
+    if (!manager || typeof manager.handle !== 'function' || manager.handle.__drive) return;
+    const real = manager.handle;
+    const heard = function heardHandle(frame) {
+      try { if (d.frames.length < 20000) d.frames.push({ at: Date.now(), frame: JSON.parse(JSON.stringify(frame)) }); } catch (error) { /* not a plain frame */ }
+      try {
+        return real.apply(this, arguments);
+      } catch (error) {
+        d.thrown.push(String((error && error.stack) || error).split('\n').slice(0, 3).join(' | ').slice(0, 400));
+        throw error;
+      }
+    };
+    heard.__drive = true;
+    manager.handle = heard;
+  };
+  const bettingBrain = (viewName, before) => {
+    const view = () => { const v = instanceOf(viewName); return v && v.root ? v : null; };
+    const press = (button) => (button && button.node ? d.tapNode(button.node) : false);
+    const seats = (v) => (v.players || []).filter((p) => p && p.getUID && p.getUID());
+    return {
+      styles: ['call', 'raise', 'fold', 'allin'],
+      round: 0,
+      wasIn: false,
+      raisedAt: null,
+      turnSeen: 0,
+      style() { return this.styles[this.round % this.styles.length]; },
+      seated() { const v = view(); return Boolean(v && v.root.active && v._thisPlayerView); },
+      playing() { const v = view(); return Boolean(v && STATES[v._state] === 'PLAYING'); },
+      seatedCount() { const v = view(); return v ? seats(v).length : 0; },
+      othersReady() { const v = view(); return Boolean(v) && seats(v).filter((p) => p !== v._thisPlayerView).every((p) => p._isReady); },
+      read() {
+        const v = view();
+        if (!v) return null;
+        hearFrames(v);
+        return { state: STATES[v._state] ?? String(v._state), dealing: Boolean(v._dangPhatBai), bet: v.bet, maxBet: v._currentMaxBet,
+          b: { ready: on(v.readyBtn), start: on(v.startBtn), raise: on(v.toBtn), call: on(v.theoBtn), fold: on(v.upBtn), check: on(v.xemBtn) },
+          street: shownCards(v._thisPlayerCards).length + shownCards(v._communityCards).length };
+      },
+      async turn(allowStart) {
+        const v = view();
+        const r = this.read();
+        if (!r) return { acted: false, why: 'no-table' };
+        const offer = window.__lg.bookRoom();
+        if (offer && offer.open) { d.tap(window.__lg.point('book-ok')); return { acted: true, move: 'buy-in', chosen: offer.choice, least: offer.min, most: offer.max }; }
+        if (r.state !== 'PLAYING') {
+          if (this.wasIn) { this.wasIn = false; this.round += 1; this.raisedAt = null; }
+          if (allowStart && r.b.ready && d.startish()) { press(v.readyBtn); return { acted: true, move: 'ready' }; }
+          if (allowStart && r.b.start && d.mayStart(this) && d.startish()) { press(v.startBtn); return { acted: true, move: 'start' }; }
+          return { acted: false, why: `waiting:${r.state}` };
+        }
+        this.wasIn = true;
+        const style = this.style();
+        if (style === 'idle') return { acted: false, why: 'idle' };
+        if (before) { const done = before(v, this); if (done) return done; }
+        if (!(r.b.raise || r.b.call || r.b.check || r.b.fold)) { this.turnSeen = 0; return { acted: false, why: 'not-my-turn' }; }
+        // A seat that answers the moment its deal ends can beat another seat's deal animation: that client's finishPhatBai then
+        // replays the first turn over the next one and hides the next seat's buttons (BBG:1250, 2250) — the machine plays that
+        // seat. No person is that fast; a seat here waits as one.
+        if (!this.turnSeen) this.turnSeen = Date.now();
+        if (Date.now() - this.turnSeen < 1500) return { acted: false, why: 'thinking' };
+        this.turnSeen = 0;
+        if (r.b.raise && (style === 'allin' || style === 'raise') && this.raisedAt !== r.street) {
+          press(v.toBtn);
+          this.raisedAt = r.street;
+          if (await d.until(() => { const p = window.__lg.raise(); return p && p.open; }, 4000)) {
+            const popup = cls('AlonePokerRaisePopup').getInstance();
+            const halfway = window.__lg.raise();
+            // Every notch the slider can stop at, for the check of Xì Tố's ceiling (VA-CLIENT #13).
+            const notches = [...new Set(Array.from({ length: 101 }, (_, at) => popup.getBetMoneyOnSliderWith(at)))].filter((m) => m > 0);
+            if (style === 'allin') popup.all();
+            const sent = window.__lg.raise();
+            // A tap while the popup still opens is lost: the popup closes when it took one, and is tapped again until then.
+            let taps = 0;
+            for (; taps < 3 && window.__lg.raise().open; taps += 1) {
+              await d.sleep(700);
+              d.tap(window.__lg.point('raise-send'));
+              await d.until(() => !window.__lg.raise().open, 1500);
+            }
+            return { acted: true, style, move: 'raise', amount: sent.value, halfway: halfway.value, limit: sent.limit, step: sent.step, street: r.street, taps, closed: !window.__lg.raise().open, notches: notches.length > 8 ? [...notches.slice(0, 2), `…${notches.length}…`, ...notches.slice(-3)] : notches };
+          }
+        }
+        if (style === 'fold' && r.b.fold && !r.b.check) { press(v.upBtn); return { acted: true, style, move: 'fold', street: r.street }; }
+        if (r.b.check) { press(v.xemBtn); return { acted: true, style, move: 'check', street: r.street }; }
+        if (r.b.call) { press(v.theoBtn); return { acted: true, style, move: 'call', street: r.street }; }
+        return { acted: false, why: 'no-button', b: r.b };
+      },
+      status() {
+        const v = view();
+        const r = this.read();
+        if (!r) return { state: null };
+        const me = v._thisPlayerView;
+        return { ...r, style: this.style(), round: this.round, hand: codesOf(v._thisPlayerCards).map(d.name).join(' '), board: codesOf(shownCards(v._communityCards)).map(d.name).join(' '),
+          me: me && { uid: me.getUID(), chips: me._money, inWallet: me._realMoney, bet: me._currentBet, st: me.getCurrentState() },
+          players: seats(v).map((p) => ({ uid: p.getUID(), chips: p._money, bet: p._currentBet, st: p.getCurrentState(), ready: p._isReady, host: p._isHost })),
+          pots: (v._pots || []).map((pot) => ({ id: pot.id, money: pot.money })), thrown: d.thrown.length, frames: d.frames.length };
+      },
+    };
+  };
+  d.games[GAME.POKER] = bettingBrain('AlonePokerFullScreenGameView');
+  // Xì Tố's rounds open with the choice of the card to show (XFS:670-711): one of the two by the round's number, in turn.
+  d.games[GAME.XI_TO] = bettingBrain('AloneXitoFullScreenGameView', (v, brain) => {
+    const popup = v.revealCardPopup;
+    if (!popup || !popup.IsOpened || !popup.IsOpened()) return null;
+    const cards = v.revealCardPopupCardNode ? v.revealCardPopupCardNode.children : [];
+    if (cards.length < 2) return null;
+    const card = cards[brain.round % 2];
+    const item = card.getComponent('AloneCardItem');
+    return d.tapNode(card) ? { acted: true, move: 'reveal', card: item ? d.name(item.getCode()) : null } : null;
+  });
 }());
