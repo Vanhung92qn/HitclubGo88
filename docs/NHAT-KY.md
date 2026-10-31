@@ -15,6 +15,9 @@ Mục mới nhất ở trên cùng.
   - **Cần gạt:** 7 ván có người, 5 game: 2 `give` (#3366 người +3.920; #3386 Mậu Binh người −2.000), 5 `win` (người −3.000 tới −35.000), mọi `win` đều đạt sau 1–2 lần rút. net + phế = 0 cả 7 ván.
   - 0 dòng Error ở gamehost, không có `TruthNotShown`; 0 nước máy ở ghế bot (1 nước máy ở ghế của buồng lái, ván Phỏm #3381). 47 ván chỉ-bot đã quyết toán trong 18 phút đầu (đợt đầu sau khởi động), 0 nước máy. `reconcile` sạch: 8.865 tài khoản, 341.968 giao dịch. CPU gamehost 13%.
   - `verify.sh <gid> 2` báo FAIL khi hai ván mới nhất là ván dàn sẵn còn đang chơi ("không thấy ván nào"): hạn chế đã biết của công cụ; với 3 ván PASS, và 7 ván có người đã tính trực tiếp.
+- **Lead soát `b784d4a..1c556c9`:** không có phát hiện cao / vừa / thấp. Chuỗi sự thật tới bot: chỉ ghế máy đã gắn được đẩy, `TableAudience.SeeTruth` chặn theo `IMachineWatch`, không qua `Tell` / `TellSnapshot` / `Seal` (ba đường ra dây) ⇒ không rò lá úp.
+  Bỏ `_machinesDealt`: chốt chia ván, giấy phép một ván và nhịp của director vẫn giữ bất biến. Nhả / ván thắng chỉ chọn trong các bộ đã rút, không đụng tiền. Lead đọc mã trên tip và đo lại, không chạy lại test của làn; mục Phỏm `cs` rỗng tin theo trích dẫn client của làn.
+  Đối chiếu của làn: trong `backend/src` chỉ `CardBotSeat` cài `IMachineWatch`; watch của socket (`Realtime/SeatWatch.cs:57`) chỉ cài `ISeatWatch`.
 - **Việc:** (thiết kế + số đo: `THIET-KE-BOT-GAME-BAI.md` §4.9.)
   - **B** — não nhìn bài từng game: Tiến Lên, Sâm tìm kiếm alpha-beta trên bài thật (`SightSearch`, ngân sách đếm nút nên vẫn thuần);
     Liêng luật trên bài đã biết; Mậu Binh best response bằng quyết toán thật, bot cuối đợi người xếp xong rồi đáp; Phỏm lấy mẫu thứ tự nọc.
