@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-31 — Bot game bài phần F: đổi hướng "Siêu cao thủ nhìn bài, biết nhả" — phần A (đường nhìn bài) XONG
+
+- **Chủ dự án đổi hướng (giữa lượt, 4 lần làm rõ):** bỏ hẳn tầng sức (Mới tập/Mốc) khỏi bot ngồi bàn — **một** não "Siêu cao thủ"
+  duy nhất, **nhìn thấy bài thật của mọi ghế** rồi đánh tối ưu, nhưng biết **"nhả"** cho người thắng tự nhiên (không hạ cấp lộ
+  liễu). Mục tiêu kèm: **không lộ bot** dù thoát ra vào lại nhiều lần. Kế hoạch A–D ở `THIET-KE-BOT-GAME-BAI.md` §4.9.
+- **Chính sách:** "bot nhìn bài" vượt **quy tắc 17** (§3.2) có chủ đích — hợp lệ trong sandbox (xu ảo, admin = người chơi duy
+  nhất; `TINH-NANG-CHO-PHEP.md`). Giữ phần bảo mật: **dây vẫn trung thực** — không lá úp nào ra socket thật; bot đọc trong tiến
+  trình. Chạm mối nối bàn↔bot ⇒ sẽ báo lead.
+- **Phần A (XONG)** — đường "nhìn bài", **không đổi chữ ký seam đóng băng** (`FrozenSeamsTests` chỉ khoá `TableStoreContract`,
+  `TableGame`, `RoomGateway`). Dùng lại `ITableRound.ViewOf(seat)` (trả bài của ghế đó): bàn dựng view từng ghế đã chia trên
+  luồng của mình (`ShowTruthToMachines` → `ViewOf(Seat)` sẵn có → `SeatView`, render trong `TableAudience` — nơi duy nhất được
+  gọi `ToWire`), rồi **chỉ đẩy cho ghế-máy** (`IMachineWatch.SeeTruth` → `TableAudience.SeeTruth`, giao khi watch là
+  `IMachineWatch`). Đẩy ở `Commit` mỗi bước (chia + mỗi nước) và khi ghế-máy nối lại (`OnRejoin`); không làm gì ở bàn không ván
+  / không ghế-máy. `CardBotSeat` xếp sự thật vào cùng hàng khung (`Incoming`), `Drain` gọi `ICardBotPlayer.See(...)` (mặc định
+  rỗng — phần B dùng).
+- **Tệp**: `Tables/MachineWatch.cs` (`SeeTruth`) · `Tables/TableAudience.cs` (`SeeTruth`, chốt lá úp) · `Tables/TableActor.Round.cs`
+  (`ShowTruthToMachines`, gọi cuối `Commit`) · `Tables/TableActor.Seats.cs` (gọi ở `OnRejoin`) · `CardBots/CardBotGame.cs`
+  (`ICardBotPlayer.See` mặc định) · `CardBots/CardBotSeat.cs` (`Incoming`, `SeeTruth`, `Drain`). Test: `RecordingMachineWatch.SeeTruth`
+  + `TestSeat.Machine` (khung) · `TableGodViewTests` (máy thấy bài mọi ghế; người không bao giờ thấy lá người khác; sự thật làm mới
+  mỗi nước) · cập nhật `CardBotSightTests` (neo `told.Frame.Json` → `wire.Json`; ghi chú phần F).
+- **Đột biến**: `ShowTruthToMachines` đẩy `ImmutableArray<SeatView>.Empty` ⇒ cả 2 bài `TableGodViewTests` đỏ; khôi phục.
+- **Kiểm**: GameHost build sạch; `TableGodViewTests` + `TableHiddenCardsTests` + `TableMachineSeatTests` 14 xanh; kiến trúc
+  `FrozenSeamsTests` + `TableFrameCoreTests` + `CardBotSightTests` xanh. (Lỗi `RepositoryHygieneTests` là docs lưu-trữ CRLF
+  `docs/lich-su/BACKUPMEMORY/*` có sẵn từ commit đầu `d8a5015`, không phải việc này.)
+- **Chưa làm**: phần B (não/game + núm nhả), B2 (bộ điều tỉ lệ), C (bỏ tầng sức), D (phân bố). Deploy một lượt ở cuối.
 ## 2026-10-31 — Lô Đề: hai trang admin theo theme sáng/tối của hệ thống
 
 - **Việc**: chủ dự án xem bản đầu (luôn tối): "nên để màu nền sáng tối, theo hệ thống". Chỉ đổi `web/src/lode.css` (`THIET-KE-LO-DE.md` §20.6):

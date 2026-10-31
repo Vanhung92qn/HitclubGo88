@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 
 namespace Platform.GameHost.CardBots;
@@ -71,6 +72,16 @@ internal interface ICardBotPlayer
 
     /// <summary>A frame the seat was told, as the client reads it: <c>[type, payload]</c>.</summary>
     void Read(JsonArray frame);
+
+    /// <summary>
+    /// THE WHOLE TRUTH of the round the seat is in (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F: the super-expert that sees
+    /// every hand): every dealt seat's own frame, <paramref name="truth"/>[i].Seat the seat that frame[i] belongs to and
+    /// frame[i] the view that seat alone would read — its cards in it. The seat's own is among them. Handed in process at
+    /// the deal and on a resume, before the decision; a player that does not look at other hands ignores it (the default).
+    /// </summary>
+    void See(ImmutableArray<(int Seat, JsonArray Frame)> truth)
+    {
+    }
 
     /// <summary>What the bot wants to send now; null for nothing.</summary>
     CardBotIntent? Want(DateTimeOffset now);

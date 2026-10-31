@@ -1,6 +1,6 @@
 # Thiết kế: Bot game bài — bot ví chơi như cao thủ + bảng điều khiển bot trong admin
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Bước 1–8 xong (§9). **2026-10-29: bot ngồi chờ thật (§4.7, hướng D)** — số ở sảnh là bot ngồi thật, lõi bàn không chia ván không có người. **2026-10-30: ván dàn sẵn chờ người (§4.8, phần E)** — mỗi bể từ 3 ghế một ván bot đánh tới gần cuối rồi đứng chờ, khoảng 30% lần vào gặp ván đó.
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Bước 1–8 xong (§9). **2026-10-29: bot ngồi chờ thật (§4.7, hướng D)** — số ở sảnh là bot ngồi thật, lõi bàn không chia ván không có người. **2026-10-30: ván dàn sẵn chờ người (§4.8, phần E)** — mỗi bể từ 3 ghế một ván bot đánh tới gần cuối rồi đứng chờ, khoảng 30% lần vào gặp ván đó. **2026-10-31: chủ dự án đổi hướng — một não "Siêu cao thủ" nhìn bài, biết nhả (§4.9, phần F)**; đang làm: phần A (đường nhìn bài) XONG.
 
 ## Mục lục
 
@@ -301,6 +301,41 @@ phép khi có người, một máy, không còn chỗ; giữ tới khi người 
 có người, sai người, sai chỗ, khi có người xem; host nghỉ thì thả; đếm ngược của máy) · `CardBotTableTests` (bể 4 ghế giữ một ván 10
 phút, người được gửi tới xem bot đánh nốt < 30 s rồi chơi ván sau; không ai vào ⇒ bot tự thả sau 25 phút, không nước máy, bàn khác dàn
 tiếp; Liêng: một ván mỗi bể, giữ 5 phút) · `NearTheEnd` 5 game · PG `CardRecoveryNetsTests`, `CardBotAdminViewsTests`.
+
+### 4.9 Một não "Siêu cao thủ" nhìn bài — phần F (2026-10-31, chủ dự án đổi hướng)
+
+🟡 ĐANG LÀM. **Chủ dự án chốt (2026-10-31):** bỏ hẳn các tầng sức (Mới tập/Mốc) khỏi bot ngồi bàn — chỉ **một** loại não
+**"Siêu cao thủ"**. Não **nhìn thấy bài thật của mọi ghế** (thông tin hoàn hảo) và đánh tối ưu, nhưng còn biết **"nhả"** cho
+người chơi thắng một cách **tự nhiên** (giả vờ đánh hụt, không ngớ ngẩn như hạ cấp). Mục tiêu kèm theo: **bot không bị lộ** dù
+người chơi thoát ra vào lại nhiều lần (con số thành thật, vào-ra tự nhiên, ván chạy tiếp khi người rời).
+
+🔴 **Chính sách:** "bot nhìn bài" cố ý **vượt quy tắc 17** (§3.2 — *bot chỉ thấy góc nhìn người chơi*). Hợp lệ trong sandbox
+(xu ảo, admin = người chơi duy nhất; §"Bối cảnh" 4 của CLAUDE.md, `TINH-NANG-CHO-PHEP.md`). Giữ **phần bảo mật** của rule 17:
+**dây vẫn trung thực** — server KHÔNG gửi lá úp cho socket thật nào; bot đọc sự thật **trong tiến trình**. Chạm mối nối bàn↔bot
+⇒ **báo lead** (như mọi lần chạm khung bàn).
+
+**Phần A — đường "nhìn bài" (XONG 2026-10-31):** không đổi chữ ký seam đóng băng. Bàn dựng view từng ghế bằng chính
+`ITableRound.ViewOf(seat)` (trả bài của ghế đó), gom lại và **đẩy cho riêng ghế-máy** (`IMachineWatch.SeeTruth` →
+`TableAudience.SeeTruth`, chỉ giao khi watch là `IMachineWatch` — bảo đảm lá úp vẫn nằm trong `TableAudience`). Bàn đẩy ở **chia
+bài** (`Commit` mỗi bước) và khi **ghế-máy nối lại** (`OnRejoin`); `ShowTruthToMachines` không làm gì ở bàn không có ván hoặc không
+có ghế-máy. `CardBotSeat` xếp "sự thật" vào cùng hàng khung (`Incoming`), `Drain` gọi `ICardBotPlayer.See(...)` (mặc định rỗng).
+Kiểm: `TableGodViewTests` (máy thấy bài mọi ghế; người không bao giờ thấy lá người khác; sự thật làm mới mỗi nước) + đột biến
+"đẩy view rỗng" ⇒ đỏ; `FrozenSeamsTests`/`CardBotSightTests`/`TableHiddenCardsTests` vẫn xanh.
+
+**Phần B — một não Siêu cao thủ/ game (dùng `See`):** xếp hạng các **nước hợp lý** kèm kết cục (nhờ nhìn bài), chọn theo **núm
+lực**: tối đa = nước tốt nhất (gần bất bại); hạ xuống = nước yếu hơn nhưng hợp lý để nhường người (TL/Sâm tìm kiếm trên bài thật;
+Phỏm không nhả lá đối thủ ăn/ù; Liêng cược/bỏ theo bài thật; Mậu Binh xếp thắng từng chi). Đo bằng sàn đấu: não mới thắng gần
+tuyệt đối đối thủ "không nhìn bài" (giữ Mốc/Mới tập **chỉ làm quân xanh đo đạc**, không ngồi bàn nữa).
+
+**Phần B2 — bộ điều tỉ lệ "nhả":** mục tiêu (admin "mức nhả / tỉ lệ thắng cho người", hoặc **tự động** theo net gần đây của
+người chơi) → núm lực mỗi ván.
+
+**Phần C — bỏ tầng sức khỏi bot ngồi bàn:** mọi bot dùng não Siêu cao thủ; trang admin khoá "sức chơi" về Cao thủ.
+
+**Phần D — phân bố bot (không lộ bot):** dồn bot vào ít bàn, đưa người vào bàn đông/đang-chơi nhất, ván dàn sẵn (§4.8) rẻ và dễ
+gặp hơn; con số sảnh thành thật.
+
+**Thứ tự:** A → B(Tiến Lên, đo) → B(4 game còn lại) → C → D → **deploy một lượt**.
 
 ## 5. Não "cao thủ" từng game
 

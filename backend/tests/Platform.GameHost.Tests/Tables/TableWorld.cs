@@ -270,7 +270,8 @@ internal sealed class RecordingWrites(FakeTableStore? store = null, Func<SeatRow
 internal sealed record PendingJoin(Session Session, RecordingWatch Watch, TableAsk<RoomJoin.Joined> Ask);
 
 /// <summary>A player at a table, as a test holds it: its session, its binding and what its socket was told.</summary>
-internal sealed record TestSeat(Session Session, RoomBinding Binding, RecordingWatch Watch)
+/// <param name="Machine">The machine's watch, when a bot sits here (<see cref="IMachineWatch"/>): what the whole-truth pushes are read from (part F); null for a person.</param>
+internal sealed record TestSeat(Session Session, RoomBinding Binding, RecordingWatch Watch, RecordingMachineWatch? Machine = null)
 {
     public long PlayerId => Session.PlayerId;
 
@@ -466,11 +467,12 @@ internal sealed class TableWorld : IAsyncDisposable
         var session = new Session(playerId, ++_lastLogin, "user" + playerId, "player" + playerId);
         var watch = new RecordingWatch(Time);
         var confirm = new TableAsk<RoomJoin.Joined>();
-        ISeatWatch told = machine ? new RecordingMachineWatch(watch, playerId) : watch;
+        var machineWatch = machine ? new RecordingMachineWatch(watch, playerId) : null;
+        ISeatWatch told = machineWatch ?? (ISeatWatch)watch;
         Assert.Equal(Delivery.Taken, table.TryPost(new Confirm(reservation.Id, seated.SeatRowId, session, new PlayerBalances(playerId, balance, 1, 0, 0), told, confirm)));
         await table.DrainAsync(_stop.Token);
         var joined = (await AnswerOfAsync(confirm)).Answer;
-        return joined is null ? null : new TestSeat(session, joined.Binding, watch);
+        return joined is null ? null : new TestSeat(session, joined.Binding, watch, machineWatch);
     }
 
     public async Task<TestSeat> SitAsync(long playerId, long balance = 1_000_000, TableActor? at = null, bool machine = false) =>

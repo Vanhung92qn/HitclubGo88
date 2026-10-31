@@ -126,6 +126,14 @@ internal sealed partial class TableActor
         }
 
         TellSnapshot(seat, answersJoin: true, view);
+
+        // A machine that comes back to its round sees the whole truth again, at once (part F): it resumes with every hand
+        // in view, not blind until the next step.
+        if (seat.Machine && seat.Dealt && _stage == Stage.Playing)
+        {
+            ShowTruthToMachines();
+        }
+
         Answer(rejoin.Reply, new RoomJoin.Joined(binding, _commands));
     }
 

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
@@ -52,7 +53,9 @@ internal sealed class CardBotSeat : IMachineWatch
     private const int Sealed = 1;
     private const int Dead = 2;
 
-    private readonly Channel<(RoomBinding To, WireFrame Frame)> _frames = Channel.CreateBounded<(RoomBinding, WireFrame)>(
+    // A frame the table told the seat, OR the whole truth of the round for a machine (part F) — both in the one queue, so a
+    // bot reads them in the order the table gave them: the truth at the deal lands with the deal frames, before the decision.
+    private readonly Channel<Incoming> _frames = Channel.CreateBounded<Incoming>(
         new BoundedChannelOptions(Capacity) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
 
     private readonly Lock _gate = new();
@@ -190,6 +193,27 @@ internal sealed class CardBotSeat : IMachineWatch
 
     /// <summary>A bot has no scene to change: a snapshot's quiet holds nothing back.</summary>
     public bool TellSnapshot(RoomBinding to, WireFrame snapshot, TimeSpan quiet) => Take(to, snapshot, last: false);
+
+    /// <summary>
+    /// The whole truth of the round — every dealt seat's view (part F) — behind the frames told so far: the loop hands it to
+    /// the player before its next decision. Never fatal: a full queue drops it (the bot plays with what it last saw), where a
+    /// frame behind would kill the seat. Any thread, as the table's telling is.
+    /// </summary>
+    public void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views)
+    {
+        if (to is null || views.IsDefault)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_state == Live)
+            {
+                _frames.Writer.TryWrite(new Incoming(to, Frame: null, views));
+            }
+        }
+    }
 
     public void Seal(RoomBinding to, WireFrame last)
     {
@@ -401,11 +425,29 @@ internal sealed class CardBotSeat : IMachineWatch
                 continue;
             }
 
-            if (JsonNode.Parse(told.Frame.Json) is JsonArray frame)
+            if (told.Frame is { } wire)
             {
-                Follow(frame);
-                _player.Read(frame);
-                CountRound();
+                if (JsonNode.Parse(wire.Json) is JsonArray frame)
+                {
+                    Follow(frame);
+                    _player.Read(frame);
+                    CountRound();
+                }
+            }
+            else if (!told.Truth.IsDefault)
+            {
+                // The whole truth of the round (part F): every dealt seat's own view, each reading as that seat would — its
+                // cards in it. The player's super-brain sees every hand; a player that does not look at it ignores this.
+                var truth = ImmutableArray.CreateBuilder<(int Seat, JsonArray Frame)>(told.Truth.Length);
+                foreach (var view in told.Truth)
+                {
+                    if (JsonNode.Parse(view.Frame.Json) is JsonArray frame)
+                    {
+                        truth.Add((view.Seat, frame));
+                    }
+                }
+
+                _player.See(truth.ToImmutable());
             }
         }
 
@@ -533,7 +575,7 @@ internal sealed class CardBotSeat : IMachineWatch
                 return false;
             }
 
-            if (!_frames.Writer.TryWrite((to, frame)))
+            if (!_frames.Writer.TryWrite(new Incoming(to, frame, Truth: default)))
             {
                 // Behind: the seat is dead, as a socket that falls behind is closed.
                 _state = Dead;
@@ -558,4 +600,8 @@ internal sealed class CardBotSeat : IMachineWatch
             _frames.Writer.TryComplete();
         }
     }
+
+    // One item of the seat's queue: a frame the table told (Frame set), or the whole truth of the round for a machine
+    // (Truth set — part F). Exactly one of the two is set; To is the binding either is for.
+    private readonly record struct Incoming(RoomBinding To, WireFrame? Frame, ImmutableArray<SeatView> Truth);
 }

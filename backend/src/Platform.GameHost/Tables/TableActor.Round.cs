@@ -860,6 +860,38 @@ internal sealed partial class TableActor
             _stage = Stage.Settling;
             Publish();
         }
+
+        // A round that goes on shows the machines at the table the whole truth again — the hands as this step left them
+        // (part F): the super-expert decides on the hands it can see, not on a guess. A finished round has nothing to show.
+        ShowTruthToMachines();
+    }
+
+    /// <summary>
+    /// The whole truth of the round in progress — every dealt seat's own view, each seat's cards in it — to every MACHINE
+    /// seat at the table (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F: the super-expert that sees every hand). Built on the
+    /// table's own loop, where <see cref="ViewOf(Seat)"/> is safe, and handed in process to the machines' watches alone
+    /// (<see cref="TableAudience.SeeTruth"/>) — a socket's watch is never a machine, so no hidden card leaves the table on
+    /// the wire. Does nothing where no round is on or no machine is dealt in: an idle bot table and a human-only one pay
+    /// nothing.
+    /// </summary>
+    private void ShowTruthToMachines()
+    {
+        if (_round is null || _stage != Stage.Playing)
+        {
+            return;
+        }
+
+        var dealt = Seated().Where(seat => seat.Dealt).OrderBy(seat => seat.Place).ToList();
+        if (!dealt.Any(seat => seat.Machine && IsBound(seat)))
+        {
+            return;
+        }
+
+        var views = dealt.Select(ViewOf).ToImmutableArray();
+        foreach (var machine in dealt.Where(seat => seat.Machine && IsBound(seat)))
+        {
+            _audience.SeeTruth(machine.Place, views);
+        }
     }
 
     /// <summary>

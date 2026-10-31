@@ -201,6 +201,21 @@ internal sealed class TableAudience(long tableId, int places)
         SendSnapshot(view.Seat, view.Frame, quiet);
     }
 
+    /// <summary>
+    /// The whole truth of the round — every dealt seat's own view — to the watch bound to <paramref name="seat"/>, and ONLY
+    /// when that watch is a machine (<see cref="IMachineWatch"/>; docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F). A socket's watch
+    /// is never a machine, so a human seat is never given another seat's cards here: the hidden-card guarantee this file keeps
+    /// holds for the truth as it does for every frame. Unlike a frame it is not counted against the watch falling behind —
+    /// it is dropped, never fatal — because a machine behind on the truth simply plays the round with what it last saw.
+    /// </summary>
+    public void SeeTruth(int seat, ImmutableArray<SeatView> views)
+    {
+        if ((uint)seat < (uint)_lines.Length && _lines[seat] is { } line && line.Watch is IMachineWatch machine)
+        {
+            machine.SeeTruth(line.Binding, views);
+        }
+    }
+
     /// <summary>A seat whose watch refused a frame since this was last asked: it is unbound already.</summary>
     public bool TakeLost(out int seat) => _lost.TryDequeue(out seat);
 

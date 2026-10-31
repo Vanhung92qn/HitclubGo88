@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
@@ -280,9 +281,14 @@ internal sealed class RecordingWatch(TimeProvider? time = null) : ISeatWatch
 /// </summary>
 internal sealed class RecordingMachineWatch(RecordingWatch inner, long playerId) : IMachineWatch
 {
+    private readonly List<IReadOnlyList<(int Seat, JsonNode Frame)>> _truths = [];
+
     public long PlayerId => playerId;
 
     public TimeSpan SinceLastPing => inner.SinceLastPing;
+
+    /// <summary>Every <see cref="SeeTruth"/> the table pushed, in order: each a list of (seat, that seat's view) as the machine read it (part F).</summary>
+    public IReadOnlyList<IReadOnlyList<(int Seat, JsonNode Frame)>> Truths => _truths;
 
     public bool Tell(RoomBinding to, WireFrame frame) => inner.Tell(to, frame);
 
@@ -291,4 +297,19 @@ internal sealed class RecordingMachineWatch(RecordingWatch inner, long playerId)
     public void Seal(RoomBinding to, WireFrame last) => inner.Seal(to, last);
 
     public void Cancel() => inner.Cancel();
+
+    public void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views)
+    {
+        // Both codecs of every view must say the same thing, as a told frame must (the machine reads the MessagePack).
+        var seen = new List<(int Seat, JsonNode Frame)>(views.Length);
+        foreach (var view in views)
+        {
+            var fromMessagePack = WireCodec.DecodeMessagePack(view.Frame.MessagePack, maxNodes: 4_096)!;
+            var fromJson = WireCodec.DecodeJson(view.Frame.Json, maxNodes: 4_096)!;
+            Assert.True(JsonNode.DeepEquals(fromMessagePack, fromJson), "A view of the truth says two things in its two codecs.");
+            seen.Add((view.Seat, fromMessagePack));
+        }
+
+        _truths.Add(seen);
+    }
 }
