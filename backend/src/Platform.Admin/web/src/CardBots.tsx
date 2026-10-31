@@ -18,12 +18,6 @@ const GAMES: Record<number, string> = {
 // The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): all five card games since 2026-10-28.
 const PLAYING = new Set([1, 2, 4, 5, 8])
 
-const SKILLS: ReadonlyArray<{ value: number; label: string }> = [
-  { value: 3, label: 'Cao thủ' },
-  { value: 2, label: 'Mốc' },
-  { value: 1, label: 'Mới tập' },
-]
-
 // recoveryMode (V094; docs/THIET-KE-BOT-GAME-BAI.md §12): 1 light (the bias) · 2 strong (the strongest of many deals) · 0 off.
 const RECOVERY: ReadonlyArray<{ value: number; label: string }> = [
   { value: 1, label: 'Nhẹ: bài đẹp nhất bàn' },
@@ -148,7 +142,8 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
           <h1 className="page-title reveal">Bot game bài</h1>
           <p className="page-sub reveal d1">
             Bot là người chơi không có trình duyệt: vào bàn có người đang chờ, sẵn sàng, đánh, rời — qua đúng các cửa của trình duyệt,
-            tiền đi đúng đường của người chơi, chỉ thấy đúng bài của ghế mình. Đổi cài đặt có hiệu lực trong khoảng 2 giây.
+            tiền đi đúng đường của người chơi. Mọi bot là một não Siêu cao thủ, thấy bài cả bàn ngay trong máy chủ; không lá úp nào ra
+            đường truyền. Đổi cài đặt có hiệu lực trong khoảng 2 giây.
           </p>
         </div>
         <div className="page-actions reveal d2">
@@ -181,7 +176,6 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               <th>Vào sau (giây)</th>
               <th>Ngồi bao nhiêu ván</th>
               <th>Nghĩ (giây)</th>
-              <th>Sức chơi</th>
               <th>Bot ngồi chờ (cao điểm)</th>
               <th style={{ textAlign: 'right' }}>Lưu</th>
             </tr>
@@ -239,15 +233,8 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                     </span>
                   </td>
                   <td>
-                    <select className="input" value={s.skill} disabled={busy} onChange={(e) => edit(s.gameId, { skill: Number(e.target.value) })}>
-                      {SKILLS.map((k) => (
-                        <option key={k.value} value={k.value}>{k.label}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
                     <input className="input" style={{ maxWidth: '5rem' }} type="number" min={0} max={500} value={s.listPeak} disabled={busy}
-                      title="Số bot ngồi sẵn ở mức cược đông nhất lúc đông nhất (21–22 giờ); kho bot không đủ thì tự thu nhỏ; 0 = tắt"
+                      title="Càng cao, càng nhiều mức cược có bot ngồi sẵn; mỗi mức cược vẫn chỉ một bàn, tối đa 4 bot; 0 = tắt"
                       onChange={(e) => edit(s.gameId, { listPeak: Math.round(Number(e.target.value)) })} />
                   </td>
                   <td style={{ textAlign: 'right' }}>
@@ -260,14 +247,14 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
         </table>
       </div>
       <p className="page-sub" style={{ marginTop: '.75rem' }}>
-        "Bot ngồi chờ": bot ngồi thật ở bàn của từng mức cược, mỗi bàn từ 1 tới số ghế − 1 bot (luôn chừa chỗ cho người), và
-        danh sách bàn hiện đúng số người đang ngồi — không còn số ảo. Con số là lúc đông nhất ở mức cược đông nhất; ít hơn ở mức
-        cao và lúc vắng (rạng sáng); kho bot không đủ thì cả đường cong thu nhỏ theo kho. Bàn chưa có người thật thì không bao
-        giờ chia ván; người vào thì bot chơi cùng. Mỗi bot chờ ngồi 20–90 phút rồi nhường chỗ cho bot khác.
-        "Bot mỗi bàn": số bot tối đa lấp thêm vào bàn có người (8 = lấp đầy). Bot chủ bàn đợi 4–9 giây cho đủ người rồi mới bắt
-        đầu (bàn đủ người thì bắt đầu ngay). Bot nghĩ trong khoảng đã đặt, không bao giờ quá thanh lượt của game. "Cao thủ": cả
-        năm game đều có não riêng — Tiến Lên, Sâm Lốc, Phỏm thử từng nước trên nhiều cách chia lá chưa thấy, Mậu Binh thử từng
-        cách xếp, Liêng đọc lần tố của từng người.
+        "Bot ngồi chờ": mỗi mức cược của mỗi cỡ bàn có một bàn bot ngồi thật, từ 1 tới 4 bot, luôn chừa chỗ cho người; số bot đổi dần
+        theo từng bàn trong giờ. Ô ở sảnh cộng đúng số người của bàn đó, nên hiện bao nhiêu thì vào thấy bấy nhiêu. Con số đặt ở đây là
+        lúc đông nhất ở mức cược đông nhất: càng cao thì càng nhiều mức cược có bàn; mức cược cao và lúc rạng sáng ít hơn; kho bot
+        không đủ thì cả đường cong thu nhỏ theo kho. Mỗi bot chờ ngồi 20–90 phút rồi nhường chỗ cho bot khác.
+        Ở bàn từ 3 ghế, thỉnh thoảng các bot chơi với nhau một ván (ván dàn sẵn), và người vừa rời bàn thì các bot còn lại chơi tiếp
+        trong vài giây; ngoài ra bàn chỉ có bot không chia ván. "Bot mỗi bàn": số bot tối đa lấp thêm vào bàn có người (8 = lấp đầy).
+        Bot chủ bàn đợi 4–9 giây cho đủ người rồi mới bắt đầu (bàn đủ người thì bắt đầu ngay). Bot nghĩ trong khoảng đã đặt, không bao
+        giờ quá thanh lượt của game.
       </p>
 
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Nhả cho người</h2>
@@ -417,8 +404,8 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
 
       <h2 className="t-h reveal" style={{ margin: '1.5rem 0 .5rem' }}>Ván dàn sẵn hôm nay</h2>
       <p className="page-sub" style={{ marginTop: 0 }}>
-        Ván chỉ có bot, đánh tới gần cuối rồi đứng chờ người vào xem (khoảng 30% lần bấm ô). Không tính vào bảng trên và không tính
-        vào gỡ lỗ; phế các ván này đi từ ví bot sang nhà cái. Chỉ đọc.
+        Ván chỉ có bot, đánh tới gần cuối rồi đứng chờ người vào xem tối đa 6 phút (khoảng 30% lần bấm ô gặp lúc này). Không tính vào
+        bảng trên và không tính vào gỡ lỗ; phế các ván này đi từ ví bot sang nhà cái. Chỉ đọc.
       </p>
       <div className="table-wrap reveal d1">
         <table className="tbl">

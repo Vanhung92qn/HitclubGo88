@@ -215,7 +215,7 @@ internal sealed class DealLevers(
     /// </summary>
     private static DealGive? GiveOf(Levers now, int gameId, ImmutableArray<DealtSeat> seats)
     {
-        if (!now.Giving.Games.TryGetValue(gameId, out var game))
+        if (!now.Giving.ByGame.TryGetValue(gameId, out var game))
         {
             return null;
         }
@@ -435,7 +435,7 @@ internal sealed class DealLevers(
 
     /// <summary>What the games give away as one read found it; <see cref="None"/> when nothing is.</summary>
     /// <param name="Nets">Each seated person's nets for the business day, oldest first, where a share follows them.</param>
-    private sealed record Giving(FrozenDictionary<int, GameGive> Games, FrozenDictionary<long, IReadOnlyList<long>> Nets)
+    private sealed record Giving(FrozenDictionary<int, GameGive> ByGame, FrozenDictionary<long, IReadOnlyList<long>> Nets)
     {
         public static Giving None { get; } = new(FrozenDictionary<int, GameGive>.Empty, FrozenDictionary<long, IReadOnlyList<long>>.Empty);
     }

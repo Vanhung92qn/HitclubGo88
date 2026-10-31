@@ -5,6 +5,44 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-31 — Bot game bài phần F: B, B2, C, D xong — một não Siêu cao thủ 5 game, nhả, mỗi bể một bàn
+
+- **Việc:** (thiết kế + số đo: `THIET-KE-BOT-GAME-BAI.md` §4.9.)
+  - **B** — não nhìn bài từng game: Tiến Lên, Sâm tìm kiếm alpha-beta trên bài thật (`SightSearch`, ngân sách đếm nút nên vẫn thuần);
+    Liêng luật trên bài đã biết; Mậu Binh best response bằng quyết toán thật, bot cuối đợi người xếp xong rồi đáp; Phỏm lấy mẫu thứ tự nọc.
+  - **B2** — nhả và ván thường: cần gạt 4 (`give`) và 5 (`win`) trong `TableDealer`, `GiveShare` (tự động theo ngày của người), V098
+    (`give_percent` 25, `give_auto`, `win_deals` bật), admin "Nhả cho người".
+  - **C** — bỏ cột "Sức chơi"; V098 đặt `skill` về 3 (chỉ còn đặt tên não dự phòng khi sự thật không khớp khung).
+  - **D** — mỗi bể một bàn (`CardBotPresence.AtOneTable`, tối đa 4 bot, trôi theo giờ), bàn thứ hai nhường (`SecondTablesGiveWay`), nhịp ván
+    dàn sẵn 8–25 phút + giữ 6 phút (~30% lần vào gặp ván dở), người rời ⇒ bot chơi tiếp sau 2–6 s, bot thả nước khi bàn thả (`IsHeld`).
+- **Nghiệp vụ đổi:** bỏ quy tắc "mỗi bàn một ván chỉ-máy tới khi có người ngồi" (`_machinesDealt`, `TableGlance.MachinesDealt`): một giấy phép
+  một ván, ván sau cần giấy phép mới, nhịp do director — một bể một bàn thì quy tắc cũ làm bể đứng im. `list_peak` giờ quyết định "bao nhiêu mức
+  cược có bàn", không còn là số bot.
+- **Số đo đầu–cuối** (bàn + cần gạt + não + khung thật, 60 ván mỗi ô, người là não Mốc; xem bảng §4.9): không nhả 0–17% người thắng; nhả 25%
+  15–43%; nhả 100% 65–100%. 0 nước máy. Người vẫn lỗ ở nhả 25% vì ván nhả thắng ít, ván thường thua đậm — số báo cho chủ dự án.
+- **Lỗi cũ bắt được nhờ đo:** ghế Phỏm đã hạ và đánh lá cuối còn 0 lá trong khi ghế khác còn chơi; `PhomFrames.ResumeSnapshot` đòi ≥ 1 lá nên ném lỗi
+  (`Cards(resume.Hand, 1, …)`) — **người nối lại đúng lúc đó cũng dính**. Sửa: cho rỗng, client chỉ bớt lá cho khớp (`AlonePhomFullScreenGameView.ts:1005-1012`).
+  Kèm: ghế 0 lá có lượt lại khi lá vừa đánh bị ăn (`IsDone`), `PhomBotPlayer.Want` có chốt "tay rỗng" nên để máy đi hộ (~1/200 ván). Đo lại sau khi sửa: 1.200 ván Phỏm, 0 lỗi, 0 nước máy.
+  Quét cùng hình dạng: `Cards(…, 1, …)` không còn ở khung nối lại của game nào; bốn game kia 0 lỗi trong 180 ván mỗi bàn.
+- **Tệp chính:** `CardBots/CardBotDirector.cs`, `CardBotPresence.cs`, `CardBotSeat.cs` · `Tables/TableActor.Staging.cs`, `TableStaging.cs`,
+  `TableDirectory.cs`, `TableHost.cs` · `Games/Phom/PhomBotPlayer.cs` · `Platform.Protocol/Phom/PhomFrames.cs` · `V098_card_bot_give.sql` ·
+  `web/src/CardBots.tsx`. Tiền và can thiệp ở các commit `e87f77c`, `e58f9f3`, `5d28e2c`.
+- **Đột biến (19, đều đỏ rồi khôi phục đúng byte):** V098 — bỏ ràng buộc mục tiêu của cần gạt 4, 5 · bỏ giới hạn `give_percent` · bỏ quyền ghi của admin (test PG). Còn lại: bỏ giá trị tìm kiếm (luôn nước đầu) · ván nhả tìm như ván thắng · tay mạnh nhất ở đâu cũng nhận ·
+  `GiveShare` bỏ qua ngày của người · sự thật sau khung · không báo bot ván nhả · Tiến Lên, Liêng, Phỏm đánh mù · bot cuối Mậu Binh không đợi · mỗi bot mở
+  một bàn · không chừa chỗ cho người · người rời bot chỉ ngồi chờ · bàn thứ hai ở lại · bot giữ nước khi bàn đã thả · giấy phép không mất sau một ván.
+- **Cạm bẫy:**
+  - Đột biến `if (true) { return; }` không biên dịch (cảnh báo là lỗi) mà exe cũ vẫn chạy "xanh" ⇒ luôn đọc kết quả build trước khi tin lần chạy. Bộ
+    `mutate_f.py` coi build hỏng là một kết quả riêng.
+  - Trình chạy xUnit: `-class` cùng `-method` là VÀ ⇒ 0 bài vẫn exit 0; dùng riêng từng loại, và đếm số bài.
+  - `TableLook` là struct: `MaxBy` trên dãy rỗng **ném lỗi**, không trả null.
+  - Số bot trôi theo giờ ⇒ bài kiểm một bàn đầy phải đặt đồng hồ đúng lúc bàn đầy (`World.FullFrom`), nếu không test chỉ xanh hay đỏ theo pha sin.
+  - Bài có tên "bot cuối đáp sau người" từng chỉ kiểm "không đánh mù" ⇒ đột biến không đỏ nổi; giờ dùng người chậm (`LatePlayer`). Chi "Xếp Xong" cuối đóng ván không gửi 603.
+  - Đo ở Release, đồng hồ giả chạy theo thời gian thật: máy quá tải có thể sinh nước máy giả; mỗi lần đo đọc cả cột nước máy.
+- **Đánh đổi:** bàn 2 ghế và bàn đang 1 bot không có cảnh "vào giữa ván" (chủ dự án đã chấp nhận: "vào thì có bot đó chờ bắt đầu cũng được"). `HeldJoinPercent`
+  giữ lại, chỉ còn tác dụng khi bể tạm có hai bàn. Director có tham số `stagePause` chỉ để test khỏi chờ 25 phút giả.
+
+---
+
 ## 2026-10-31 — Bot game bài phần F: đổi hướng "Siêu cao thủ nhìn bài, biết nhả" — phần A (đường nhìn bài) XONG
 
 - **Chủ dự án đổi hướng (giữa lượt, 4 lần làm rõ):** bỏ hẳn tầng sức (Mới tập/Mốc) khỏi bot ngồi bàn — **một** não "Siêu cao thủ"

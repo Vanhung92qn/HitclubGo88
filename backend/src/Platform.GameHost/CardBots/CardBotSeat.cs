@@ -44,10 +44,11 @@ internal sealed class CardBotSeat : IMachineWatch
     private static readonly TimeSpan Recheck = TimeSpan.FromMilliseconds(500);
 
     /// <summary>
-    /// The longest a bot holds its staged round for a person: a while before the table's own limit (TablePolicy.StagedHold, 30
-    /// minutes), so that the bot plays its move itself and the round is not finished by the machine's default moves.
+    /// The longest a bot holds its staged round for a person: long before the table's own limit (TablePolicy.StagedHold, 30
+    /// minutes), so that the bot plays its move itself and the round is not finished by the machine's default moves. With the
+    /// pause between two staged rounds (CardBotDirector), a pool's one table is at a round about a third of the time.
     /// </summary>
-    public static readonly TimeSpan HoldMost = TimeSpan.FromMinutes(25);
+    public static readonly TimeSpan HoldMost = TimeSpan.FromMinutes(6);
 
     private const int Live = 0;
     private const int Sealed = 1;
@@ -382,13 +383,14 @@ internal sealed class CardBotSeat : IMachineWatch
 
     // A move in a round where only bots sit — a round staged for a person, the one way such a round is dealt (part E). Near its
     // end the bot holds the move back and asks the table to hold the round's clock: until a person sits down (then the move
-    // goes, after a person's while), HoldMost has passed, or the director asks the bot to leave (it plays the round out
-    // first). Asked once a round; a table that does not hold gets the move as ever, and so does a round not near its end.
+    // goes, after a person's while), HoldMost has passed, the director asks the bot to leave (it plays the round out first), or
+    // the table lifts its hold — its host retires, its game's switch closed: the clock runs again, and the move is the bot's own,
+    // not a machine's. Asked once a round; a table that does not hold gets the move as ever, and so does a round not near its end.
     private async Task<CardBotIntent?> HoldAsync(RoomBinding binding, CardBotIntent move, DateTimeOffset now, CancellationToken stop)
     {
         if (_heldMove == move.Key)
         {
-            if (now - _heldSince < HoldMost && !Leaving)
+            if (now - _heldSince < HoldMost && !Leaving && _staging.IsHeld(binding.TableId))
             {
                 return null;
             }

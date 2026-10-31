@@ -58,7 +58,7 @@ public sealed class TableStagedRoundTests
     private static LowCardPays Counting() => new(new ToyFaults { RulesAs = rules => rules with { Start = new StartPolicy.ReadyThenCountdown(StartBetting, TimeSpan.FromSeconds(7)) } });
 
     [Fact]
-    public async Task A_permit_lets_the_machines_alone_be_dealt_one_round_and_no_other_until_a_person_sits_down()
+    public async Task A_permit_lets_the_machines_alone_be_dealt_one_round_and_the_next_takes_another_permit()
     {
         await using var world = await TableWorld.CreateAsync(new TakeTurns(), stake: 100, seats: 4);
         var owner = await world.SitAsync(2001, machine: true);
@@ -69,24 +69,29 @@ public sealed class TableStagedRoundTests
         await world.ReadyAsync(owner);
         Assert.Empty(Holds(world));
 
-        // The permit: the owner's start deals the two machines, and the table says so.
+        // The permit: the owner's start deals the two machines.
         Assert.True(await StageAsync(world));
         await world.ReadyAsync(owner);
         Assert.Equal([2001L, 2002], Dealt(Assert.Single(Holds(world))));
-        Assert.True(world.Table.Glance.MachinesDealt);
 
-        // Played out and shown: no second permit, no second round of machines alone.
+        // Played out and shown: the permit is spent — no second round of machines alone on it.
         await PlayOutAsync(world, owner, guest);
         await world.AdvanceAsync(TakeTurns.ResultPhase);
         Assert.False(world.Table.Glance.InPlay);
-        Assert.False(await StageAsync(world));
         await world.ReadyAsync(guest);
         await world.ReadyAsync(owner);
         Assert.Single(Holds(world));
 
-        // A person who sits down — and leaves again — gives the machines their one round back.
+        // Another permit, another round: a pool's one table plays now and then, at the director's pace (§4.9).
+        Assert.True(await StageAsync(world));
+        await world.ReadyAsync(guest);
+        await world.ReadyAsync(owner);
+        Assert.Equal(2, Holds(world).Length);
+
+        // Where a person sits there is no permit; a person who left takes nothing away.
+        await PlayOutAsync(world, owner, guest);
+        await world.AdvanceAsync(TakeTurns.ResultPhase);
         var person = await world.SitAsync(1001);
-        Assert.False(world.Table.Glance.MachinesDealt);
         Assert.False(await StageAsync(world));
         Assert.True((await world.LeaveAsync(person)).Answer!.Left);
         Assert.True(await StageAsync(world));
@@ -116,7 +121,6 @@ public sealed class TableStagedRoundTests
         await world.ReadyAsync(person);
         await world.ReadyAsync(owner);
         Assert.Equal([1001L, 2001, 2002], Dealt(Assert.Single(Holds(world))));
-        Assert.False(world.Table.Glance.MachinesDealt);
     }
 
     [Fact]

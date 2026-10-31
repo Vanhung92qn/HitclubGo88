@@ -13,4 +13,7 @@ internal interface ITableStaging
 
     /// <summary>The machine of <paramref name="playerId"/> at <paramref name="place"/> asks for the staged round's clock to be held for a person.</summary>
     ValueTask<bool> HoldAsync(long tableId, int place, long playerId, CancellationToken cancellationToken);
+
+    /// <summary>The table still holds its round's clock: a machine that holds its move back goes by this. Never waits.</summary>
+    bool IsHeld(long tableId);
 }

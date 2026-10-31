@@ -185,6 +185,9 @@ internal sealed class TableHost(
     public ValueTask<bool> HoldAsync(long tableId, int place, long playerId, CancellationToken cancellationToken) =>
         _serving is { } serving ? serving.Directory.HoldAsync(tableId, place, playerId, cancellationToken) : ValueTask.FromResult(false);
 
+    /// <inheritdoc/>
+    public bool IsHeld(long tableId) => _serving is { } serving && serving.Directory.IsHeld(tableId);
+
     /// <summary>Started and supervised from HERE, before the host serves: since .NET 10 ExecuteAsync starts later, on the thread pool.</summary>
     public override Task StartAsync(CancellationToken cancellationToken)
     {

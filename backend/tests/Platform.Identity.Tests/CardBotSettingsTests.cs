@@ -31,6 +31,7 @@ public sealed class CardBotSettingsTests(PostgresFixture fixture)
             Assert.True(row.RecoverWithPeopleOnly);
             Assert.Equal((null, null), (row.StakeMin, row.StakeMax));
             Assert.Equal(40, row.ListPeak);
+            Assert.Equal(((short)25, true, true), (row.GivePercent, row.GiveAuto, row.WinDeals));
         });
     }
 
@@ -49,6 +50,8 @@ public sealed class CardBotSettingsTests(PostgresFixture fixture)
             "loss_cap = 500000, recovery_exit = -500000",
             "stake_min = 1000, stake_max = 500",
             "list_peak = 501",
+            "give_percent = 101",
+            "give_percent = -1",
         })
         {
             var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(db.Admin, $"UPDATE game.card_bot_settings SET {set} WHERE game_id = 1"));
@@ -67,6 +70,11 @@ public sealed class CardBotSettingsTests(PostgresFixture fixture)
         var tienLen = (await host.ReadAsync(Ct)).Single(row => row.GameId == 1);
         Assert.Equal((true, 800), (tienLen.Enabled, tienLen.ThinkMinMs));
 
+        // How much of its rounds a game gives away (V098) reaches the host as the admin sets it.
+        await ExecuteAsync(backoffice, "UPDATE game.card_bot_settings SET give_percent = 40, give_auto = false, win_deals = false, updated_by = 'admin:smokeadmin', updated_at = now() WHERE game_id = 1");
+        tienLen = (await host.ReadAsync(Ct)).Single(row => row.GameId == 1);
+        Assert.Equal(((short)40, false, false), (tienLen.GivePercent, tienLen.GiveAuto, tienLen.WinDeals));
+
         // A card game without a row gets one from the admin host, the defaults filling it.
         await ExecuteAsync(db.Admin, "DELETE FROM game.card_bot_settings WHERE game_id = 8");
         await ExecuteAsync(backoffice, "INSERT INTO game.card_bot_settings (game_id, updated_by) VALUES (8, 'admin:smokeadmin')");
@@ -77,6 +85,7 @@ public sealed class CardBotSettingsTests(PostgresFixture fixture)
             (backoffice, "UPDATE game.card_bot_settings SET game_id = 3 WHERE game_id = 1"),
             (backoffice, "DELETE FROM game.card_bot_settings WHERE game_id = 1"),
             (db.App, "UPDATE game.card_bot_settings SET enabled = true WHERE game_id = 2"),
+            (db.App, "UPDATE game.card_bot_settings SET give_percent = 90 WHERE game_id = 2"),
         })
         {
             var denied = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(source, sql));

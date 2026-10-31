@@ -6,14 +6,11 @@ namespace Platform.GameHost.Tables;
 // round, near its end, may ask the table to hold the round's clock for a person: the clock then runs on, LONGER than the
 // round asked — never shorter (ClockRequest.For) — at most TablePolicy.StagedHold. A person who sits down (a viewer of the
 // round) gives the turn a full bar again, as the round asked for it, and the machines play the round out while the person
-// watches. Until a person sits at the table again, no other round is dealt to machines alone there.
+// watches. Another round of machines alone takes another permit: how often is the director's to say (§4.9).
 internal sealed partial class TableActor
 {
     // Until when (the host's clock) the machines alone may be dealt one round; 0: no permit.
     private long _stageUntil;
-
-    // Since a person last sat here, a round was dealt to machines alone: none other until a person sits.
-    private bool _machinesDealt;
 
     // The round in progress (or shown) was dealt to machines alone; its clock is held for a person now; it was held once.
     private bool _staged;
@@ -24,12 +21,11 @@ internal sealed partial class TableActor
     private bool _heldOnce;
 
     /// <summary>The machines alone may be dealt a round now: a permit runs, and no person sits here (there is nobody else to deal).</summary>
-    private bool StagePermitted() => _stageUntil > 0 && Now < _stageUntil && !_machinesDealt && !PersonSeated();
+    private bool StagePermitted() => _stageUntil > 0 && Now < _stageUntil && !PersonSeated();
 
     /// <summary>
-    /// The director's permit for one round of machines alone: only at a waiting table that takes seats, where no person sits
-    /// and none was dealt such a round since a person last sat, with machines enough for a round and a place left for a
-    /// person. Answered true when granted.
+    /// The director's permit for one round of machines alone: only at a waiting table that takes seats, where no person sits,
+    /// with machines enough for a round and a place left for a person. Answered true when granted.
     /// </summary>
     private void OnStage(StageRound ask)
     {
@@ -41,7 +37,6 @@ internal sealed partial class TableActor
         var granted = _stage == Stage.Waiting
             && !_closing
             && !_retiring
-            && !_machinesDealt
             && !PersonSeated()
             && Seated().Count(seat => seat.Machine) >= _game.Rules.MinimumPlayers
             && _seats.Count(seat => seat is null) > _reservations.Count
@@ -78,6 +73,9 @@ internal sealed partial class TableActor
         _roundClock = clock with { Deadline = _clock.Schedule(this, _policy.StagedHold), DueAt = After(_policy.StagedHold) };
         _held = true;
         _heldOnce = true;
+
+        // Before the answer: a machine told "held" goes by the glance from then on (ITableStaging.IsHeld).
+        Publish();
         ask.Reply.Answer(true);
     }
 
@@ -95,11 +93,10 @@ internal sealed partial class TableActor
         _held = false;
     }
 
-    /// <summary>A person sat down: the permit goes, the machines may be dealt a round of their own again once nobody sits here but them, and a held round plays on.</summary>
+    /// <summary>A person sat down: the permit goes, and a held round plays on.</summary>
     private void PersonSat()
     {
         _stageUntil = 0;
-        _machinesDealt = false;
         LiftHold();
     }
 
@@ -111,7 +108,6 @@ internal sealed partial class TableActor
         _heldOnce = false;
         if (machinesAlone)
         {
-            _machinesDealt = true;
             _stageUntil = 0;
         }
     }

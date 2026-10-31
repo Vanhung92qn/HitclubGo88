@@ -13,6 +13,9 @@
 --   lever 4   a round given away: no set hand, the goal 'give' — the people's cards the strongest of the table;
 --   lever 5   a round the bots play to win: no set hand, the goal 'win' — the strongest cards of the table a bot's.
 --
+-- And every game's bots are the one brain now: the skill no longer shown names only what decides when a table shows a bot no truth
+-- that fits (a truth dropped from a full queue) — the strongest.
+--
 -- Money never moves here: the round dealt holds and settles as any round does. Live-safe (LiveMigration): three columns with
 -- constant defaults and a CHECK on a table of one row a game; the journal's CHECKs replaced, each validated at once over its
 -- rows — a small table, written behind the deals by the game host alone, which writes a line that gave way again.
@@ -24,6 +27,8 @@ ALTER TABLE game.card_bot_settings
     ADD CONSTRAINT ck_card_bot_settings_give CHECK (give_percent BETWEEN 0 AND 100);
 
 GRANT UPDATE (give_percent, give_auto, win_deals) ON game.card_bot_settings TO backoffice_app;
+
+UPDATE game.card_bot_settings SET skill = 3 WHERE skill <> 3;
 
 ALTER TABLE game.card_deal_rigging
     DROP CONSTRAINT ck_cdr_lever,

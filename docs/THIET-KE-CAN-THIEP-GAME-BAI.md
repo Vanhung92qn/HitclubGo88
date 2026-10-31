@@ -153,7 +153,7 @@ Mỗi game một hàm thuần `điểm(tay bài lúc chia)` — số càng lớn
 | Mậu Binh tới trắng | Tìm các loại chỉ cần lá (6 đôi, 5 đôi 1 xám, đồng hoa, sảnh rồng…) + 3 thùng (chia theo chất 5-5-3). **Không tìm 3 sảnh** | 3 sảnh phải thử cách xếp; hiếm. Người chơi vẫn phải tự báo binh (luật L5) |
 | Điểm Mậu Binh "sức thế xếp tốt nhất" | Xếp tham lam: 5 lá mạnh nhất, 5 lá mạnh nhất còn lại, 3 lá cuối (~1.350 lần chấm, không phải 72.072 của `AutoArrange`) | Thời gian: bias Mậu Binh ~50 ms, set mạnh nhất ~110 ms, tìm bài đích danh không thấy ~300 ms (đo bản Release trên máy viết code) |
 | Đọc cần gạt lỗi ⇒ RNG | Như thiết kế; thêm: lái bài ném lỗi ⇒ chia RNG thường + dòng log `DealNotSteered`, không đóng bàn | Cần gạt không phải phanh |
-| Hai cần gạt (§4) | 2026-10-29: cần gạt thứ ba **gỡ lỗ bot** — nhật ký `lever` 3, mục tiêu `recover:light` / `recover:strong` (V096); hạng VIP về 0 | `THIET-KE-BOT-GAME-BAI.md` §12 (chủ dự án chốt 2026-10-28) |
+| Hai cần gạt (§4) | 2026-10-31: cần gạt 4 **nhả** (`give`: bài mạnh về người, bot được báo) và 5 **ván thường** (`win`: tay mạnh nhất bàn về bot) — đặt ở trang "Bot game bài", `THIET-KE-BOT-GAME-BAI.md` §4.9, V098; thứ tự chọn: set bài > gỡ lỗ > nhả > bias > ván thường. 2026-10-29: cần gạt thứ ba **gỡ lỗ bot** — nhật ký `lever` 3, mục tiêu `recover:light` / `recover:strong` (V096); hạng VIP về 0 | `THIET-KE-BOT-GAME-BAI.md` §12 (chủ dự án chốt 2026-10-28) |
 
 **Tệp chính:** khung `Tables/TableDealer.cs` (bộ chọn + `DealChoice`), `Tables/DealLevers.cs` (cache + ghi nhật ký nền),
 `TableActor.Round.cs:644` (một dòng), `TableServices.Dealer`; game `Games/*/…Game.cs` + `TienLenStrength`, `SamLocStrength`,
