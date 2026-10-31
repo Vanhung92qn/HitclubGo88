@@ -12,6 +12,9 @@ Mục mới nhất ở trên cùng.
 - **Giữ chất game** bằng ảnh và điểm nhấn: logo, bóng, đồng hồ, thanh KẾT QUẢ, huy chương, tab cam, viền vàng; ảnh nền game chỉ ở theme tối.
 - **Kiểm**: `npm run build` sạch; harness cục bộ (không commit) chụp sáng, tối, One Dark, theo hệ thống, 390 px: 0 lỗi JS, 0 cuộn ngang. Đo
   màu tính ra 16/16 tổ hợp (2 trang × 4 theme × hệ điều hành sáng/tối), gồm ca dễ sai: chọn Sáng khi hệ điều hành tối.
+- **Lên prod** (`3c131b9`, `--without-staging --without-ci`; auto mode chặn khi agent tự làm, chủ duyệt trong chat): chỉ container admin đổi,
+  game-probe PASS 17; `/health/version` admin = `3c131b9`; stylesheet chạy có token mới, hết token nền tối cũ; log admin 0 lỗi; reconcile
+  sạch (8.670 tài khoản, 332.876 giao dịch, 680.329 bút toán, outbox 0).
 - **Cạm bẫy**:
   - Chữ vàng dạng ảnh của client vẽ cho nền tối: ở nền sáng gần như mất ⇒ `filter: brightness(.62) saturate(1.6)`; ở tối phải là
     `brightness(1)`, không `none` (dễ ghép hỏng khi nối thêm hàm filter).
