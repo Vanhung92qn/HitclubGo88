@@ -334,10 +334,10 @@ public sealed partial class LedgerReconciler(
         """;
 
     // A game closed by its switch for longer than the notice threshold, that has had a round: (game, what to say).
-    // "A round" is a row of one of the SEVEN tables of rounds there are: game.round (a game driven by a lease: Tài Xỉu),
+    // "A round" is a row of one of the tables of rounds there are: game.round (a game driven by a lease: Tài Xỉu),
     // game.card_round (a game hosted by its tables: V013), game.sicbo_round (Sicbo, V014), game.baucua_round (Bầu Cua,
     // V021), game.xocdia_round (Xóc Đĩa, V023), game.rongho_round (Rồng Hổ, V100), game.lode_draw (Lô Đề's draws, V130) and
-    // game.baccarat_round (Baccarat, V150). A game whose rounds live in a ninth must be looked for there too, or its forgotten
+    // game.baccarat_round (Baccarat, V150), game.aviator_round (Aviator, V200). A game whose rounds live in another must be looked for there too, or its forgotten
     // pause is never told:
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
@@ -357,7 +357,8 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.xocdia_round AS x WHERE x.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.rongho_round AS rh WHERE rh.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.lode_draw AS ld WHERE ld.game_id = s.game_id)
-                OR EXISTS (SELECT 1 FROM game.baccarat_round AS bac WHERE bac.game_id = s.game_id))
+                OR EXISTS (SELECT 1 FROM game.baccarat_round AS bac WHERE bac.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.aviator_round AS av WHERE av.game_id = s.game_id))
          ORDER BY s.game_id
          LIMIT $1
         """;
