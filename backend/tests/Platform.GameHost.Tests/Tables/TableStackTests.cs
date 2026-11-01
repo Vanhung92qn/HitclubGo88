@@ -70,6 +70,88 @@ public sealed class TableStackTests
         Assert.Equal(3, world.Meter.Sum("tables.buyins"));
     }
 
+    /// <summary>
+    /// A page told a snapshot with no chips sends its buy-in by itself, and one that reads an invitation before the answer
+    /// sends the same buy-in again (BBG:1384; live 2026-10-31: chose 1,000, sat with 2,000): the invitation waits for the chips.
+    /// </summary>
+    [Fact]
+    public async Task A_seat_with_no_chips_is_invited_only_after_its_chips_are_told_so_that_its_page_does_not_buy_twice()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        await world.PastQuietAsync();
+        Assert.Empty(owner.Watch.Of(TableWire.ReadyInvite));
+
+        await BuyAsync(world, owner, 1_000);
+        await world.PastQuietAsync();
+
+        Assert.Equal([TableWire.BuyIn, TableWire.ReadyInvite], owner.Watch.Commands.Where(command => command is TableWire.BuyIn or TableWire.ReadyInvite));
+
+        // A top-up is no reason for another invitation: a Liêng page counts them (TableFrames.ReadyInvite).
+        await BuyAsync(world, owner, 1_000);
+        await world.PastQuietAsync();
+        Assert.Single(owner.Watch.Of(TableWire.ReadyInvite));
+        Assert.Equal([1_000L, 2_000L], ChipsTold(owner));
+    }
+
+    /// <summary>The seat that comes back with chips has no buy-in on the way: its page shows its ready button at an invitation and nowhere else.</summary>
+    [Fact]
+    public async Task A_seat_that_comes_back_is_invited_with_its_snapshot_when_it_has_chips_and_after_its_buy_in_when_it_has_none()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var rich = await world.SitAsync(1002);
+        var empty = await world.SitAsync(1003);
+        await BuyAsync(world, owner, 1_000);
+        await BuyAsync(world, rich, 1_000);
+
+        var richBack = await world.RejoinAsync(rich);
+        var emptyBack = await world.RejoinAsync(empty);
+        await world.PastQuietAsync();
+
+        Assert.Single(richBack.Watch.Of(TableWire.ReadyInvite));
+        Assert.Empty(emptyBack.Watch.Of(TableWire.ReadyInvite));
+
+        await BuyAsync(world, emptyBack, 1_000);
+        await world.PastQuietAsync();
+        Assert.Single(emptyBack.Watch.Of(TableWire.ReadyInvite));
+    }
+
+    /// <summary>
+    /// The end of a result invites everybody — the seat that lost its last chip too: that is what opens its page's top-up. The
+    /// seat that sat down during the result, with its first buy-in on the way, is invited when its chips are told.
+    /// </summary>
+    [Fact]
+    public async Task The_end_of_a_result_invites_a_seat_that_lost_its_last_chip_and_not_one_whose_first_buy_in_is_on_the_way()
+    {
+        await using var world = await WorldAsync();
+        var first = await world.SitAsync(1001);
+        var second = await world.SitAsync(1002);
+        await BuyAsync(world, first, 1_000);
+        await BuyAsync(world, second, 1_000);
+
+        // One stake each: the loser ends the round with no chip.
+        world.Store.SetStack(1001, Stake);
+        world.Store.SetStack(1002, Stake);
+        await world.ReadyAsync(first);
+        await world.ReadyAsync(second);
+        await world.AdvanceAsync(CountdownFor);
+        await world.AdvanceAsync(LowCardPays.TableClock);
+        var late = await world.SitAsync(1003);
+        var loser = world.Store.StackOf(1001) == 0 ? first : second;
+        Assert.Equal(0, world.Store.StackOf(loser.Session.PlayerId));
+        var (loserInvited, lateInvited) = (loser.Watch.Of(TableWire.ReadyInvite).Count, late.Watch.Of(TableWire.ReadyInvite).Count);
+
+        await world.AdvanceAsync(LowCardPays.ResultPhaseOf(1));
+
+        Assert.Equal(loserInvited + 1, loser.Watch.Of(TableWire.ReadyInvite).Count);
+        Assert.Equal(lateInvited, late.Watch.Of(TableWire.ReadyInvite).Count);
+
+        await BuyAsync(world, late, 1_000);
+        await world.PastQuietAsync();
+        Assert.Equal(lateInvited + 1, late.Watch.Of(TableWire.ReadyInvite).Count);
+    }
+
     [Fact]
     public async Task A_first_buy_in_below_the_least_and_one_the_main_balance_cannot_cover_are_refused_with_their_words_and_spend_their_numbers()
     {

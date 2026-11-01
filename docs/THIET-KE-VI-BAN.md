@@ -54,6 +54,8 @@ client chỉ gửi **sau `COMMIT`** và mang số **đọc trong** giao dịch (
   tới khi `Done`, và khoá theo dòng ghế làm lần gửi lại vô hại.
 - `699` giữa ván từ ghế **đã có chip** (client tự gửi khi nhận `202 gS 4` không `re` — probe L7): trả `699 {uid, m}` với chip **không
   đổi**, không toast. Ghế chip 0 (vào giữa ván, không được chia) mua được — nó không ở trong ván nào (§11 Q-C).
+- `204` tới ghế **chưa có chip** chờ tới khi `699` của nó được trả (`InviteOwed`): trang đọc `204` lúc chip còn 0 sẽ tự gửi lại lần mua
+  vừa gửi — hai `n` hợp lệ, sổ cái không thể thấy sai, nên phải chặn từ gốc (`HOP-DONG-LIENG.md` §5; đo sống 2026-10-31).
 
 ## 4. Vì sao đúng — các cuộc đua
 

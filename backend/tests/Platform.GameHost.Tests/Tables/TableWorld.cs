@@ -270,7 +270,8 @@ internal sealed class RecordingWrites(FakeTableStore? store = null, Func<SeatRow
 internal sealed record PendingJoin(Session Session, RecordingWatch Watch, TableAsk<RoomJoin.Joined> Ask);
 
 /// <summary>A player at a table, as a test holds it: its session, its binding and what its socket was told.</summary>
-internal sealed record TestSeat(Session Session, RoomBinding Binding, RecordingWatch Watch)
+/// <param name="Machine">The machine's watch, when a bot sits here (<see cref="IMachineWatch"/>): what the whole-truth pushes are read from (part F); null for a person.</param>
+internal sealed record TestSeat(Session Session, RoomBinding Binding, RecordingWatch Watch, RecordingMachineWatch? Machine = null)
 {
     public long PlayerId => Session.PlayerId;
 
@@ -300,7 +301,7 @@ internal sealed class TableWorld : IAsyncDisposable
     private readonly TableServices _services;
     private long _lastLogin = 5_000;
 
-    private TableWorld(ITableGame game, long stake, int seats, TablePolicy policy, IRandomSource random)
+    private TableWorld(ITableGame game, long stake, int seats, TablePolicy policy, IRandomSource random, TableDealer? dealer)
     {
         Store = new FakeTableStore(Time);
         Writes = new RecordingWrites(Store);
@@ -312,7 +313,7 @@ internal sealed class TableWorld : IAsyncDisposable
         Ids = new RoundIdPool(Store, RetryJitter.None, Time, Log);
         Metrics = new TableMetrics(_meters);
         Meter = new MeterRecorder(Metrics.Meter);
-        _services = new TableServices(Store, Ids, Clock, random, Writes, RetryJitter.None, Time, policy, Metrics, Log) { GameIsOpen = _ => GameSeenOpen, ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line };
+        _services = new TableServices(Store, Ids, Clock, random, Writes, RetryJitter.None, Time, policy, Metrics, Log) { GameIsOpen = _ => GameSeenOpen, ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line, Dealer = dealer ?? TableDealer.Plain };
         Table = Open();
     }
 
@@ -353,9 +354,9 @@ internal sealed class TableWorld : IAsyncDisposable
 
     /// <param name="withIds">False: the pool of round ids is never filled — the database was away from the start.</param>
     public static async Task<TableWorld> CreateAsync(
-        ITableGame game, long stake, int seats, TablePolicy? policy = null, IRandomSource? random = null, bool withIds = true)
+        ITableGame game, long stake, int seats, TablePolicy? policy = null, IRandomSource? random = null, bool withIds = true, TableDealer? dealer = null)
     {
-        var world = new TableWorld(game, stake, seats, policy ?? TablePolicy.Default, random ?? new ScriptedRandom(7, 3, 11, 5));
+        var world = new TableWorld(game, stake, seats, policy ?? TablePolicy.Default, random ?? new ScriptedRandom(7, 3, 11, 5), dealer);
         if (withIds)
         {
             await world.FillIdsAsync();
@@ -466,11 +467,12 @@ internal sealed class TableWorld : IAsyncDisposable
         var session = new Session(playerId, ++_lastLogin, "user" + playerId, "player" + playerId);
         var watch = new RecordingWatch(Time);
         var confirm = new TableAsk<RoomJoin.Joined>();
-        ISeatWatch told = machine ? new RecordingMachineWatch(watch, playerId) : watch;
+        var machineWatch = machine ? new RecordingMachineWatch(watch, playerId) : null;
+        ISeatWatch told = machineWatch ?? (ISeatWatch)watch;
         Assert.Equal(Delivery.Taken, table.TryPost(new Confirm(reservation.Id, seated.SeatRowId, session, new PlayerBalances(playerId, balance, 1, 0, 0), told, confirm)));
         await table.DrainAsync(_stop.Token);
         var joined = (await AnswerOfAsync(confirm)).Answer;
-        return joined is null ? null : new TestSeat(session, joined.Binding, watch);
+        return joined is null ? null : new TestSeat(session, joined.Binding, watch, machineWatch);
     }
 
     public async Task<TestSeat> SitAsync(long playerId, long balance = 1_000_000, TableActor? at = null, bool machine = false) =>

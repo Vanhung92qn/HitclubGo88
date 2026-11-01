@@ -121,7 +121,9 @@ public sealed class PokerTableRunTests
             Text(Assert.Single(viewer.Watch.Of(PokerWire.Finish))));
         Assert.Equal(Text(Assert.Single(owner.Watch.Of(PokerWire.Finish))), Text(Assert.Single(viewer.Watch.Of(PokerWire.Finish))));
 
-        // The result shown, every seat is invited to the next round (204) — its one invitation of the round.
+        // The result shown, every seat is invited to the next round (204) — its one invitation of the round. (A page buys
+        // chips as it sits, the viewer's too; one whose first buy-in is yet to come is invited when its chips are told.)
+        await BuyAsync(world, viewer, 5_000);
         var invited = viewer.Watch.Of(TableWire.ReadyInvite).Count;
         await world.AdvanceAsync(ResultPhase);
         Assert.Equal(invited + 1, viewer.Watch.Of(TableWire.ReadyInvite).Count);

@@ -3,10 +3,12 @@ using System.Text.RegularExpressions;
 namespace Platform.Architecture.Tests;
 
 /// <summary>
-/// A card-game bot sees what its seat is told and nothing wider (CLAUDE.md rule 17; docs/THIET-KE-BOT-GAME-BAI.md §3, §8):
-/// the bots' code — the seat, the director, every game's bot — names no round, no view of a round, no frame a table builds
-/// before it is encoded, no hand of a round's state and no table actor. A bot reads the bytes of its own seat's frames
-/// (<c>WireFrame</c>) — what a client reads — and the director the tables' glances, which hold no card.
+/// A card-game bot's code reaches no wider than the frames its table tells it (docs/THIET-KE-BOT-GAME-BAI.md §3, §8): the
+/// seat, the director and every game's bot name no round, no view of a round, no frame a table builds before it is encoded,
+/// no hand of a round's state and no table actor. A bot reads the bytes of frames (<c>WireFrame</c>/<c>SeatView</c>) the
+/// table hands it, and the director the tables' glances. The bot never PULLS the wider picture; where the super-expert sees
+/// every hand (§4.9, part F), it is the TABLE that PUSHES the whole truth to the machine (<c>SeeTruth</c>), as encoded views
+/// the bot reads like any frame — so a person on the wire is still told only its own cards, and this guard still holds.
 /// </summary>
 public sealed partial class CardBotSightTests
 {
@@ -39,7 +41,7 @@ public sealed partial class CardBotSightTests
         Assert.True(wider.Count == 0, "A bot names more than its seat is told:\n" + string.Join('\n', wider));
 
         // The seat hands its player the bytes the table encoded for it, and the player reads a frame as the client does.
-        Assert.Contains("told.Frame.Json", files.Single(file => file.Path == Bots + "CardBotSeat.cs").Code, StringComparison.Ordinal);
+        Assert.Contains("wire.Json", files.Single(file => file.Path == Bots + "CardBotSeat.cs").Code, StringComparison.Ordinal);
         Assert.Contains("public void Read(JsonArray frame)", files.Single(file => file.Path == Games + "TienLen/TienLenBotPlayer.cs").Code, StringComparison.Ordinal);
         Assert.Contains("public void Read(JsonArray frame)", files.Single(file => file.Path == Games + "SamLoc/SamLocBotPlayer.cs").Code, StringComparison.Ordinal);
     }

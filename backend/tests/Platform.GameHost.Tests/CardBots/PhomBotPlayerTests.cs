@@ -92,6 +92,29 @@ public sealed class PhomBotPlayerTests
         Assert.Equal((PhomWire.Discard, 50), (thrown.Command, thrown.Body["cs"]!.GetValue<int>()));
     }
 
+    /// <summary>
+    /// A seat that threw its last card has a turn again when its discard is eaten: its hand is empty and the turn is its own, and it
+    /// draws — left to the table's clock, that was a machine's turn in about one Phỏm round in two hundred (2026-10-31, measured).
+    /// </summary>
+    [Fact]
+    public void A_seat_with_no_card_left_takes_its_turn_as_any_other()
+    {
+        var playing = new TableSnapshot(1_000, TablePhase.Playing, 4, 5_000, [.. new[] { Other, Me }.Select((player, seat) => new TableSeat(player, seat, "player" + player, 1_000_000, IsOwner: seat == 0, "1", IsReady: false))]);
+        var bot = Bot();
+        bot.Read(Wire(PhomFrames.ResumeSnapshot(playing, new PhomResume(
+            Me,
+            [],
+            Me,
+            10_000,
+            StockLeft: 7,
+            [],
+            [new PhomSeatProgress(Me, PhomSeatStatus.ToTake, 0, [1, 2, 3], []), new PhomSeatProgress(Other, PhomSeatStatus.Waiting, 5, [], [])],
+            new PhomTurnHints(null, new PhomHints([], [], []))))));
+
+        Assert.True(bot.InRound);
+        Assert.Equal(PhomWire.Draw, Assert.IsType<CardBotIntent>(bot.Want(Now)).Command);
+    }
+
     [Fact]
     public void Its_round_is_near_the_end_once_the_stock_holds_a_draw_a_seat_or_fewer()
     {

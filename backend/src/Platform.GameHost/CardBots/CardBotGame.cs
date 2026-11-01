@@ -72,6 +72,15 @@ internal interface ICardBotPlayer
     /// <summary>A frame the seat was told, as the client reads it: <c>[type, payload]</c>.</summary>
     void Read(JsonArray frame);
 
+    /// <summary>
+    /// THE WHOLE TRUTH of the round the seat is in (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F: the super-expert that sees every
+    /// hand), the last the table showed: shown before the frames of the step it follows, so it is there when a frame says it
+    /// is the seat's turn. A player that does not look at other hands ignores it (the default).
+    /// </summary>
+    void See(CardBotSight sight)
+    {
+    }
+
     /// <summary>What the bot wants to send now; null for nothing.</summary>
     CardBotIntent? Want(DateTimeOffset now);
 

@@ -66,9 +66,6 @@ internal sealed record TableGlance(
     /// </summary>
     public bool Held { get; init; }
 
-    /// <summary>Since a person last sat here, a round was dealt to machines alone: no other is, until a person sits (part E).</summary>
-    public bool MachinesDealt { get; init; }
-
     /// <summary>The player has a seat here, or a place kept: a room frame of an unbound socket of theirs is answered by closing it.</summary>
     public bool Holds(long playerId) => Seated.Contains(playerId) || Reserved.Contains(playerId);
 
@@ -575,7 +572,6 @@ internal sealed partial class TableActor : IClockTarget
             leaving.ToImmutable())
         {
             Held = _held && !closed,
-            MachinesDealt = _machinesDealt,
         };
     }
 
@@ -670,5 +666,8 @@ internal sealed partial class TableActor : IClockTarget
 
         /// <summary>Since when a waiting table has found the seat SHORT — fewer chips than the least dealt (<see cref="TablePolicy.ShortSeatKept"/>).</summary>
         public long? ShortSince { get; set; }
+
+        /// <summary>At a table of the table stack: the invitation to say "ready" that waits for the seat's chips (<see cref="InviteOnceBought"/>).</summary>
+        public bool InviteOwed { get; set; }
     }
 }

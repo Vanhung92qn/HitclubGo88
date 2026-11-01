@@ -104,6 +104,28 @@ public sealed class CardDealLeversTests(PostgresFixture fixture)
         Assert.Equal(2, await h.CountAsync("SELECT count(*) FROM game.card_deal_rigging"));
     }
 
+    /// <summary>V098: a round the bots give away and a round they play to win each have one lever and one goal, and neither has a set hand.</summary>
+    [Fact]
+    public async Task The_journal_takes_a_round_given_and_a_round_played_to_win_and_their_goals_under_no_other_lever()
+    {
+        await using var h = await Harness.CreateAsync(fixture);
+        const string seats = """[{"seat":0,"player":1,"rank":0,"strength":9}]""";
+
+        await h.Host.WriteSteeredAsync(new CardDealSteeredRow(6_000_021, Lieng, 4, null, "give", 64, true, seats), Ct);
+        await h.Host.WriteSteeredAsync(new CardDealSteeredRow(6_000_022, Lieng, 5, null, "win", 3, true, seats), Ct);
+        Assert.Equal(["give", "win"], (await h.Admin.SteeredAsync(10, Ct)).Select(round => round.Goal).Order());
+
+        var round = 6_000_030L;
+        foreach (var (lever, goal) in new[] { ((short)4, "win"), ((short)5, "give"), ((short)1, "give"), ((short)3, "win"), ((short)4, "bias"), ((short)6, "give") })
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(
+                () => h.Host.WriteSteeredAsync(new CardDealSteeredRow(round++, Lieng, lever, null, goal, 1, true, seats), Ct));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+        }
+
+        Assert.Equal(2, await h.CountAsync("SELECT count(*) FROM game.card_deal_rigging"));
+    }
+
     [Fact]
     public async Task A_set_hand_is_refused_while_sign_up_is_open()
     {

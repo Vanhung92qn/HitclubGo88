@@ -64,6 +64,15 @@ internal sealed partial class TableActor
 
                 _metrics.BuyIn("applied");
                 _audience.TellAll(TableFrames.BoughtIn(seat.PlayerId, seat.Chips));
+                if (seat.InviteOwed)
+                {
+                    seat.InviteOwed = false;
+                    if (_stage == Stage.Waiting && !seat.Ready)
+                    {
+                        Invite(seat);
+                    }
+                }
+
                 return;
             case MoneyOutcome<BoughtIn, BuyInRefusal>.Refused { Why: BuyInRefusal.InRound }:
                 // A round holds the player's chips after all — the store's look, under the lock: as above, no word.

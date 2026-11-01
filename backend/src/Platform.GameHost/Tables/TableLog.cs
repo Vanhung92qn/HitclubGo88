@@ -116,8 +116,14 @@ internal static partial class TableLog
     [LoggerMessage(Level = LogLevel.Error, Message = "Table {TableId}, round {RoundId}: steering the deal by the admin's levers threw {Fault}. The round is dealt as any round is.")]
     public static partial void DealNotSteered(ILogger logger, long tableId, long roundId, string fault);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Table {TableId}, round {RoundId}: the whole truth could not be shown to its machines: {Fault}. They play on what their own frames say.")]
+    public static partial void TruthNotShown(ILogger logger, long tableId, long roundId, string fault);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "The admin's levers over the card deals could not be read ({Failures} time(s) in a row): {Fault}. No deal is steered until they are.")]
     public static partial void LeversNotRead(ILogger logger, int failures, string fault);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The seated people's nets for the business day could not be read ({Failures} time(s) in a row): {Fault}. No round is given away until they are; the other levers stand.")]
+    public static partial void GiveNotRead(ILogger logger, int failures, string fault);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The seated bots' nets for the business day could not be read ({Failures} time(s) in a row): {Fault}. No bot recovers until they are; the other levers stand.")]
     public static partial void RecoveryNotRead(ILogger logger, int failures, string fault);

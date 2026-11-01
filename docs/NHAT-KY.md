@@ -31,6 +31,115 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-10-31 — Poker, Xì Tố: chơi thử bằng client thật hai, ba ghế; sửa lỗi trang mua chip hai lần khi vào bàn
+
+- **Việc:** lead chờ mật khẩu tài khoản thứ hai, chủ dự án: "bạn có thể tự test cũng được". Không phải tạo tài khoản: mật khẩu chủ dự án đưa
+  trong phiên đăng nhập được `admingame`, `admingame2`, `admingame3`. Buồng lái thêm não gid 6, 7 (`e2e/cockpit/drive.js`: `styles` theo ván,
+  lật tẩy, cuộn dải game, ghi khung client đọc, ghi lỗi message manager nuốt).
+- **Kiểm sống trên prod `1c556c9`** (ván đầu tiên của hai game, trước bản sửa):
+  - **Poker 19 ván** (#3623–#3723, bàn 3372 và 3389), tổng net = −1.692 = −tổng phế: xem, theo, tố từng vòng, úp, tất tay, chạy bài, mua lại trong bàn, máy đánh hộ rồi mời ra.
+    **#3720 ba người tất tay:** nồi chính 34.320 về Cù lũ K-7 (+22.423, phế 457 = 2% của 22.880 lấy từ người khác), nồi phụ 1.904 chia đều hai Cù lũ K-2 (không phế vì không lấy của ai).
+    Đối chiếu 12 ván: không khung nào trước `752` mang lá ngoài bài của chính ghế và lá chung; ván kết thúc do úp không lộ lá.
+  - **Xì Tố 7 ván** (#3672–#3699, bàn 3380), tổng net = −119 = −tổng phế: `801` hai lá, `805`/`802`, ghế bài ngửa mạnh hơn tố trước, đủ bốn vòng, `804` tẩy đứng đầu, tất tay.
+    **Thanh trượt vá #13 đúng:** các nấc 100…2.000 rồi trần (5.300, 4.200, 3.100); trần dưới 20 mức thì dừng ở trần. Ghế không thao tác (#3679): máy lật lá thấp, xem bốn vòng (5 nước máy), mời ra.
+  - **Rớt mạng giữa ván** (đóng socket thật): Xì Tố `202 re 1` có `cs` + `fc` chỉ ở dòng của mình, ghế khác chỉ lá ngửa; Poker `cs` chỉ của mình, `cmc`, `D`/`sb`/`bb`, `pots`, `rmT`. Client tự nối lại trong 2 giây, ván đi tiếp, 0 nước máy.
+  - Rời bàn: chip về đúng ví (47.563; 11.700; 8.612). `reconcile` sạch (8.980 tài khoản, 347.816 giao dịch); 0 ghế người còn mở; client 0 lỗi ở message manager.
+- **Lỗi thật (có từ khi Liêng lên, không riêng hai game này):** vào bàn, trang tự gửi `699` lúc đọc `202` (chip 0), rồi đọc `204` khi `699` chưa được trả ⇒ `handlePendingPlayers(true)` thấy chip vẫn 0 ⇒ `withdrawMoney` ⇒
+  `withdrawMoneyJoinRoom` còn bật ⇒ **gửi lại cùng số tiền** (BBG:1384, 462). Trên sổ: Liêng 16/18, Poker 4/6, Xì Tố 4/5 lần vào bàn có lần mua thứ hai cách lần đầu ~0,25 s, toàn bộ bị từ chối vượt `MMBI` vì đều dùng số mặc định quá nửa.
+  Kiểm chứng: **chọn 1.000 ⇒ `699 m:1000`, `699 m:2000`, ví trừ hai lần, ngồi với 2.000**; chọn mặc định ⇒ toast "Chip trên bàn không được vượt quá…" mỗi lần vào. Không mất tiền (chip về ví khi rời, sổ cân), nhưng sai với số người chơi đã chọn; hai số `n` hợp lệ nên đối soát không thể thấy.
+- **Sửa (server, client cũ hết lỗi không cần build):** ghế chưa có chip chưa được mời; `699` được trả mới mời (`InviteOwed`, `InviteOnceBought`; `TableActor.Seats/Round/Stack/Countdown`). Ghế **thua hết chip** vẫn được mời lúc hết pha kết quả: đó là thứ mở popup "Buy In". Bot không đổi hành vi (mua khi thiếu chip, sẵn sàng khi được mời). Bàn giữ theo ván (`_buyIn` null) không đổi.
+- **Kiểm:** 3 bài mới `TableStackTests`; 729 bài Tables + Liêng + Poker + Xì Tố + Mậu Binh + bot xanh (22 bỏ qua), 4 bài ví bàn trên PostgreSQL thật xanh. Đột biến 6/6 đỏ (mời ngay với snapshot · trả lời mua không trả nợ · mọi lần nạp đều mời · hết kết quả mời ghế đang mua · không mời ghế thua hết · bàn giữ theo ván chờ chip).
+  Ba bài cũ của Liêng, Poker, Xì Tố sửa: ghế xem mua chip như trang thật trước khi đo lời mời hết ván.
+- **LIVE prod `ff5e278`** (chủ dự án duyệt `--without-ci`; chỉ gamehost đổi bản, host blue 16:24 UTC; game-probe PASS 17 game). Kiểm sống trên client thật:
+  - **Chọn 1.000 ở Xì Tố ⇒ ngồi đúng 1.000, ví trừ một lần** (342.302.266 → 342.301.266), khung `202 → 699 → 204`, không từ chối. Mặc định 5.500 ở Xì Tố, 12.000 ở Poker: một lần mua, không toast. Liêng vào giữa ván có bot: 5.500, một lần.
+  - DB từ lúc host khởi động: 0 lần mua thứ hai trong 3 giây; 55 lần bot mua chip Liêng, 15 ván bot Liêng settled, 0 nước máy ở mọi game; `reconcile` sạch (9.169 tài khoản, 357.433 giao dịch); 0 dòng Error gamehost trong 20 phút đầu; 0 ghế người còn mở.
+  - **Lá úp Xì Tố đối chiếu hai ghế** (3 ván sau bản sửa; `verify.sh 7` 11 ván PASS): hai trang thấy đúng cùng một danh sách lá ngửa, tẩy của mỗi ghế không có trong khung nào của ghế kia trước `804`.
+- **Cạm bẫy:**
+  - 🔴 Lượt đột biến đầu báo GREEN cả 6 với **`Total: 0`**: trộn `-class` với `-namespace` là AND, 0 bài, thoát 0. Kịch bản giờ dừng khi không thấy bài nào. Kết quả lượt đó bỏ.
+  - Cửa sổ thu nhỏ chạy 2 khung hình/giây: chạm nút gửi của popup tố bị mất, nên ván "tố" đầu không tố gì. Bẫy khác của buồng lái: `e2e/cockpit/README.md`.
+- **Còn mở:**
+  - **Hoạt cảnh chia:** ghế đi đầu bấm trong lúc ghế sau chưa hết hoạt cảnh ⇒ `finishPhatBai` của ghế sau phát lại lượt đầu, giấu nút, máy đánh hộ ghế đó (#3629, #3632, ghế buồng lái bấm 1,3 s sau chia). Người không nhanh tới vậy, trừ khi trang ghế sau bị chậm hẳn (tab ẩn). Chưa sửa.
+  - **Bot chủ bàn xin bắt đầu lúc bàn không cho chia** ("Chưa có người chơi nào sẵn sàng", Tiến Lên): 10 dòng Error trong 4 giờ trên prod ở 2 bàn, không đụng tiền, tự hết. Bài `A_pool_of_tables_of_four_holds_a_round…` đỏ 2/84 lần chạy song song dưới tải vì đòi 0 dòng Error. Có từ trước bản sửa này (Tiến Lên không qua đường mã này). Chưa sửa.
+  - Poker, Xì Tố chưa có bot: một người ngồi một mình không chia được ván.
+
+## 2026-10-31 — Bot game bài phần F: B, B2, C, D xong — một não Siêu cao thủ 5 game, nhả, mỗi bể một bàn
+
+- **LIVE prod `1c556c9`** (chủ dự án duyệt `--without-ci`, không qua staging; host green 10:48 UTC). Kiểm sống trên client thật, tài khoản chủ dự án:
+  - Mỗi bể đúng một bàn: bảng theo game + cỡ bàn có số bàn = số mức cược, 0 bể hai bàn, 0 bàn bot đầy ghế, tối đa 3–4 bot một bàn, 167 bot sau 18 phút (trước: 283 bot ở 159 bàn).
+  - **Ô = người ở bàn:** Tiến Lên 1K 4 ghế ô hiện 3 ⇒ vào thấy 3; Sâm 1K ô 3 ⇒ 3; Liêng danh sách `1000:4/5`, `1000:3/9`. Ô Tiến Lên 3,1,3,2,1,3,1,2,3,1 — không còn một màu.
+  - **Rời rồi vào lại:** rời bàn sau ván #3366 lúc ~10:53:20 ⇒ 10:53:36 ba bot tự chia ván #3369, đánh tới 10:54:40, 0 nước máy; bấm lại ô ⇒ đúng bàn đó, đang ở `VIEWING`, đồng hồ chạy qua từng bot; ván sau #3370 chia cả người.
+    Người xem không thấy lá nào: hành vi gốc của client (`HOP-DONG-TIEN-LEN.md:343`), chỉ đồng hồ và kết quả.
+  - **Cần gạt:** 7 ván có người, 5 game: 2 `give` (#3366 người +3.920; #3386 Mậu Binh người −2.000), 5 `win` (người −3.000 tới −35.000), mọi `win` đều đạt sau 1–2 lần rút. net + phế = 0 cả 7 ván.
+  - 0 dòng Error ở gamehost, không có `TruthNotShown`; 0 nước máy ở ghế bot (1 nước máy ở ghế của buồng lái, ván Phỏm #3381). 47 ván chỉ-bot đã quyết toán trong 18 phút đầu (đợt đầu sau khởi động), 0 nước máy. `reconcile` sạch: 8.865 tài khoản, 341.968 giao dịch. CPU gamehost 13%.
+  - `verify.sh <gid> 2` báo FAIL khi hai ván mới nhất là ván dàn sẵn còn đang chơi ("không thấy ván nào"): hạn chế đã biết của công cụ; với 3 ván PASS, và 7 ván có người đã tính trực tiếp.
+- **Lead soát `b784d4a..1c556c9`:** không có phát hiện cao / vừa / thấp. Chuỗi sự thật tới bot: chỉ ghế máy đã gắn được đẩy, `TableAudience.SeeTruth` chặn theo `IMachineWatch`, không qua `Tell` / `TellSnapshot` / `Seal` (ba đường ra dây) ⇒ không rò lá úp.
+  Bỏ `_machinesDealt`: chốt chia ván, giấy phép một ván và nhịp của director vẫn giữ bất biến. Nhả / ván thắng chỉ chọn trong các bộ đã rút, không đụng tiền. Lead đọc mã trên tip và đo lại, không chạy lại test của làn; mục Phỏm `cs` rỗng tin theo trích dẫn client của làn.
+  Đối chiếu của làn: trong `backend/src` chỉ `CardBotSeat` cài `IMachineWatch`; watch của socket (`Realtime/SeatWatch.cs:57`) chỉ cài `ISeatWatch`.
+- **Việc:** (thiết kế + số đo: `THIET-KE-BOT-GAME-BAI.md` §4.9.)
+  - **B** — não nhìn bài từng game: Tiến Lên, Sâm tìm kiếm alpha-beta trên bài thật (`SightSearch`, ngân sách đếm nút nên vẫn thuần);
+    Liêng luật trên bài đã biết; Mậu Binh best response bằng quyết toán thật, bot cuối đợi người xếp xong rồi đáp; Phỏm lấy mẫu thứ tự nọc.
+  - **B2** — nhả và ván thường: cần gạt 4 (`give`) và 5 (`win`) trong `TableDealer`, `GiveShare` (tự động theo ngày của người), V098
+    (`give_percent` 25, `give_auto`, `win_deals` bật), admin "Nhả cho người".
+  - **C** — bỏ cột "Sức chơi"; V098 đặt `skill` về 3 (chỉ còn đặt tên não dự phòng khi sự thật không khớp khung).
+  - **D** — mỗi bể một bàn (`CardBotPresence.AtOneTable`, tối đa 4 bot, trôi theo giờ), bàn thứ hai nhường (`SecondTablesGiveWay`), nhịp ván
+    dàn sẵn 8–25 phút + giữ 6 phút (~30% lần vào gặp ván dở), người rời ⇒ bot chơi tiếp sau 2–6 s, bot thả nước khi bàn thả (`IsHeld`).
+- **Nghiệp vụ đổi:** bỏ quy tắc "mỗi bàn một ván chỉ-máy tới khi có người ngồi" (`_machinesDealt`, `TableGlance.MachinesDealt`): một giấy phép
+  một ván, ván sau cần giấy phép mới, nhịp do director — một bể một bàn thì quy tắc cũ làm bể đứng im. `list_peak` giờ quyết định "bao nhiêu mức
+  cược có bàn", không còn là số bot.
+- **Số đo đầu–cuối** (bàn + cần gạt + não + khung thật, 60 ván mỗi ô, người là não Mốc; xem bảng §4.9): không nhả 0–17% người thắng; nhả 25%
+  15–43%; nhả 100% 65–100%. 0 nước máy. Người vẫn lỗ ở nhả 25% vì ván nhả thắng ít, ván thường thua đậm — số báo cho chủ dự án.
+- **Lỗi cũ bắt được nhờ đo:** ghế Phỏm đã hạ và đánh lá cuối còn 0 lá trong khi ghế khác còn chơi; `PhomFrames.ResumeSnapshot` đòi ≥ 1 lá nên ném lỗi
+  (`Cards(resume.Hand, 1, …)`) — **người nối lại đúng lúc đó cũng dính**. Sửa: cho rỗng, client chỉ bớt lá cho khớp (`AlonePhomFullScreenGameView.ts:1005-1012`).
+  Kèm: ghế 0 lá có lượt lại khi lá vừa đánh bị ăn (`IsDone`), `PhomBotPlayer.Want` có chốt "tay rỗng" nên để máy đi hộ (~1/200 ván). Đo lại sau khi sửa: 1.200 ván Phỏm, 0 lỗi, 0 nước máy.
+  Quét cùng hình dạng: `Cards(…, 1, …)` không còn ở khung nối lại của game nào; bốn game kia 0 lỗi trong 180 ván mỗi bàn.
+- **Tệp chính:** `CardBots/CardBotDirector.cs`, `CardBotPresence.cs`, `CardBotSeat.cs` · `Tables/TableActor.Staging.cs`, `TableStaging.cs`,
+  `TableDirectory.cs`, `TableHost.cs` · `Games/Phom/PhomBotPlayer.cs` · `Platform.Protocol/Phom/PhomFrames.cs` · `V098_card_bot_give.sql` ·
+  `web/src/CardBots.tsx`. Tiền và can thiệp ở các commit `e87f77c`, `e58f9f3`, `5d28e2c`.
+- **Đột biến (19, đều đỏ rồi khôi phục đúng byte):** V098 — bỏ ràng buộc mục tiêu của cần gạt 4, 5 · bỏ giới hạn `give_percent` · bỏ quyền ghi của admin (test PG). Còn lại: bỏ giá trị tìm kiếm (luôn nước đầu) · ván nhả tìm như ván thắng · tay mạnh nhất ở đâu cũng nhận ·
+  `GiveShare` bỏ qua ngày của người · sự thật sau khung · không báo bot ván nhả · Tiến Lên, Liêng, Phỏm đánh mù · bot cuối Mậu Binh không đợi · mỗi bot mở
+  một bàn · không chừa chỗ cho người · người rời bot chỉ ngồi chờ · bàn thứ hai ở lại · bot giữ nước khi bàn đã thả · giấy phép không mất sau một ván.
+- **Cạm bẫy:**
+  - Đột biến `if (true) { return; }` không biên dịch (cảnh báo là lỗi) mà exe cũ vẫn chạy "xanh" ⇒ luôn đọc kết quả build trước khi tin lần chạy. Bộ
+    `mutate_f.py` coi build hỏng là một kết quả riêng.
+  - Trình chạy xUnit: `-class` cùng `-method` là VÀ ⇒ 0 bài vẫn exit 0; dùng riêng từng loại, và đếm số bài.
+  - `TableLook` là struct: `MaxBy` trên dãy rỗng **ném lỗi**, không trả null.
+  - Số bot trôi theo giờ ⇒ bài kiểm một bàn đầy phải đặt đồng hồ đúng lúc bàn đầy (`World.FullFrom`), nếu không test chỉ xanh hay đỏ theo pha sin.
+  - Bài có tên "bot cuối đáp sau người" từng chỉ kiểm "không đánh mù" ⇒ đột biến không đỏ nổi; giờ dùng người chậm (`LatePlayer`). Chi "Xếp Xong" cuối đóng ván không gửi 603.
+  - Đo ở Release, đồng hồ giả chạy theo thời gian thật: máy quá tải có thể sinh nước máy giả; mỗi lần đo đọc cả cột nước máy.
+- **Còn mở:** cần gạt nhả mặc định 25% + tự động là số đề xuất, chủ dự án chỉnh sau khi chơi thử · "BOT trước" chưa kiểm sống · `verify.sh` chưa hiểu ván dàn sẵn · Poker, Xì Tố chưa có bot.
+- **Đánh đổi:** bàn 2 ghế và bàn đang 1 bot không có cảnh "vào giữa ván" (chủ dự án đã chấp nhận: "vào thì có bot đó chờ bắt đầu cũng được"). `HeldJoinPercent`
+  giữ lại, chỉ còn tác dụng khi bể tạm có hai bàn. Director có tham số `stagePause` chỉ để test khỏi chờ 25 phút giả.
+
+---
+
+## 2026-10-31 — Bot game bài phần F: đổi hướng "Siêu cao thủ nhìn bài, biết nhả" — phần A (đường nhìn bài) XONG
+
+- **Chủ dự án đổi hướng (giữa lượt, 4 lần làm rõ):** bỏ hẳn tầng sức (Mới tập/Mốc) khỏi bot ngồi bàn — **một** não "Siêu cao thủ"
+  duy nhất, **nhìn thấy bài thật của mọi ghế** rồi đánh tối ưu, nhưng biết **"nhả"** cho người thắng tự nhiên (không hạ cấp lộ
+  liễu). Mục tiêu kèm: **không lộ bot** dù thoát ra vào lại nhiều lần. Kế hoạch A–D ở `THIET-KE-BOT-GAME-BAI.md` §4.9.
+- **Chính sách:** "bot nhìn bài" vượt **quy tắc 17** (§3.2) có chủ đích — hợp lệ trong sandbox (xu ảo, admin = người chơi duy
+  nhất; `TINH-NANG-CHO-PHEP.md`). Giữ phần bảo mật: **dây vẫn trung thực** — không lá úp nào ra socket thật; bot đọc trong tiến
+  trình. Chạm mối nối bàn↔bot ⇒ sẽ báo lead.
+- **Phần A (XONG)** — đường "nhìn bài", **không đổi chữ ký seam đóng băng** (`FrozenSeamsTests` chỉ khoá `TableStoreContract`,
+  `TableGame`, `RoomGateway`). Dùng lại `ITableRound.ViewOf(seat)` (trả bài của ghế đó): bàn dựng view từng ghế đã chia trên
+  luồng của mình (`ShowTruthToMachines` → `ViewOf(Seat)` sẵn có → `SeatView`, render trong `TableAudience` — nơi duy nhất được
+  gọi `ToWire`), rồi **chỉ đẩy cho ghế-máy** (`IMachineWatch.SeeTruth` → `TableAudience.SeeTruth`, giao khi watch là
+  `IMachineWatch`). Đẩy ở `Commit` mỗi bước (chia + mỗi nước) và khi ghế-máy nối lại (`OnRejoin`); không làm gì ở bàn không ván
+  / không ghế-máy. `CardBotSeat` xếp sự thật vào cùng hàng khung (`Incoming`), `Drain` gọi `ICardBotPlayer.See(...)` (mặc định
+  rỗng — phần B dùng).
+- **Tệp**: `Tables/MachineWatch.cs` (`SeeTruth`) · `Tables/TableAudience.cs` (`SeeTruth`, chốt lá úp) · `Tables/TableActor.Round.cs`
+  (`ShowTruthToMachines`, gọi cuối `Commit`) · `Tables/TableActor.Seats.cs` (gọi ở `OnRejoin`) · `CardBots/CardBotGame.cs`
+  (`ICardBotPlayer.See` mặc định) · `CardBots/CardBotSeat.cs` (`Incoming`, `SeeTruth`, `Drain`). Test: `RecordingMachineWatch.SeeTruth`
+  + `TestSeat.Machine` (khung) · `TableGodViewTests` (máy thấy bài mọi ghế; người không bao giờ thấy lá người khác; sự thật làm mới
+  mỗi nước) · cập nhật `CardBotSightTests` (neo `told.Frame.Json` → `wire.Json`; ghi chú phần F).
+- **Đột biến**: `ShowTruthToMachines` đẩy `ImmutableArray<SeatView>.Empty` ⇒ cả 2 bài `TableGodViewTests` đỏ; khôi phục.
+- **Kiểm**: GameHost build sạch; `TableGodViewTests` + `TableHiddenCardsTests` + `TableMachineSeatTests` 14 xanh; kiến trúc
+  `FrozenSeamsTests` + `TableFrameCoreTests` + `CardBotSightTests` xanh. (Lỗi `RepositoryHygieneTests` là docs lưu-trữ CRLF
+  `docs/lich-su/BACKUPMEMORY/*` có sẵn từ commit đầu `d8a5015`, không phải việc này.)
+- **Chưa làm**: phần B (não/game + núm nhả), B2 (bộ điều tỉ lệ), C (bỏ tầng sức), D (phân bố). Deploy một lượt ở cuối.
+
+---
+
 ## 2026-10-31 — Lô Đề: hai trang admin theo theme sáng/tối của hệ thống
 
 - **Việc**: chủ dự án xem bản đầu (luôn tối): "nên để màu nền sáng tối, theo hệ thống". Chỉ đổi `web/src/lode.css` (`THIET-KE-LO-DE.md` §20.6):

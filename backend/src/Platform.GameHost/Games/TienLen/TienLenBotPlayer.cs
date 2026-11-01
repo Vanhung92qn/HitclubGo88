@@ -17,8 +17,13 @@ namespace Platform.GameHost.Games.TienLen;
 /// two rounds it says "ready" — or, owning the table, starts once every other seat is ready (at once at a full table, else
 /// after an owner's wait: <see cref="CardBotOwnerPatience"/>), as the client's owner does: the same cmd 5 (the table's start
 /// policy, <c>StartPolicy.OwnerStarts</c>).
+/// <para>
+/// Its moves come from the super-expert, on the whole truth its table shows it (<see cref="See"/>; docs/THIET-KE-BOT-GAME-BAI.md
+/// §4.9): every hand, and whether the round is one to give away. Without a truth that fits what its frames say — one the
+/// seat's queue dropped — it decides as a seat that sees its own hand (<paramref name="brain"/>).
+/// </para>
 /// </summary>
-internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random) : ICardBotPlayer
+internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // fP.pS of a 251 (TienLenFrames): 1 a play, 2 a pass.
     private const long PlayedCards = 1;
@@ -59,6 +64,9 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     private Combination? _onTable;
     private string? _onTableBy;
     private string? _turn;
+
+    // The whole truth of the round, the last the table showed.
+    private CardBotSight? _sight;
 
     // This turn's move: decided once, sent once.
     private CardBotIntent? _move;
@@ -117,6 +125,8 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
                 break;
         }
     }
+
+    public void See(CardBotSight sight) => _sight = sight;
 
     public CardBotIntent? Want(DateTimeOffset now)
     {
@@ -399,7 +409,9 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
 
     private CardBotIntent Decide()
     {
-        var move = brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played), random);
+        var move = sees is not null && _sight is { } sight && TableOf(sight) is { } table
+            ? sees.Decide(table, sight.Give ? RoundIntent.Give : RoundIntent.Win)
+            : brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played), random);
         if (move.IsPass)
         {
             return new CardBotIntent("pass", TienLenWire.Pass, new JsonObject { ["cmd"] = TienLenWire.Pass }, CardBotPace.Move);
@@ -410,6 +422,42 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
             TienLenWire.Play,
             new JsonObject { ["cmd"] = TienLenWire.Play, ["cs"] = new JsonArray([.. move.Cards.Select(card => (JsonNode)card.Code)]) },
             CardBotPace.Move);
+    }
+
+    // The table as the truth shows it, the seats in the order of play — or null when it does not fit what the seat's own frames
+    // say of this very moment: a seat dealt in with no view, a count that differs, its own hand that differs.
+    private TableSight? TableOf(CardBotSight sight)
+    {
+        var hands = new Dictionary<string, CardSet>(StringComparer.Ordinal);
+        foreach (var view in sight.Frames())
+        {
+            foreach (var row in (view[1]?["ps"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (Text(row["uid"]) is { } uid && row["cs"] is JsonArray cards)
+                {
+                    hands[uid] = Cards(cards);
+                }
+            }
+        }
+
+        var me = _order.IndexOf(_me);
+        if (me < 0 || (_onTable is not null && _onTableBy is null))
+        {
+            return null;
+        }
+
+        var seats = ImmutableArray.CreateBuilder<SeenSeat>(_order.Length);
+        foreach (var uid in _order)
+        {
+            if (!hands.TryGetValue(uid, out var hand) || (uid == _me ? hand != _hand : hand.Count != _counts.GetValueOrDefault(uid)))
+            {
+                return null;
+            }
+
+            seats.Add(new SeenSeat(hand, _passed.Contains(uid), PlayerOf(uid) is not { } player || !sight.IsBot(player)));
+        }
+
+        return new TableSight(seats.MoveToImmutable(), me, _onTable, _onTableBy is null ? null : _order.IndexOf(_onTableBy));
     }
 
     // The other players dealt in, in the order of play from the seat after this one.

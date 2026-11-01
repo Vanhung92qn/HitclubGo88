@@ -14,6 +14,12 @@ internal enum DealLever
 
     /// <summary>A bot recovering from its business-day loss (docs/THIET-KE-BOT-GAME-BAI.md §12).</summary>
     Recovery = 3,
+
+    /// <summary>A round the bots give to the people at the table: the people's cards the strongest of it, and the bots told (§4.9, part F).</summary>
+    Give = 4,
+
+    /// <summary>A round the bots play to win: the strongest cards of the table a bot's (§4.9, part F).</summary>
+    Win = 5,
 }
 
 /// <summary>How a game recovers its bots (<c>game.card_bot_settings.recovery_mode</c>, V094): 0 is off and never reaches a deal.</summary>
@@ -53,11 +59,21 @@ internal sealed record SetHand(long Id, long PlayerId, SetHandKind Kind, string?
 /// <param name="Ranks">The rank of each seat of the request, in its order: 3 TEST, 2 BOT, 0 everybody else.</param>
 /// <param name="SetHand">The oldest set hand waiting for a player of the deal at this game, if one does.</param>
 /// <param name="Recovery">The deal's recovering bots, when no set hand steers it and some are.</param>
-internal sealed record DealSteer(int BiasPercent, ImmutableArray<int> Ranks, SetHand? SetHand, DealRecovery? Recovery = null);
+/// <param name="Give">What the deal may give the people at the table, when no set hand and no recovery steers it.</param>
+internal sealed record DealSteer(int BiasPercent, ImmutableArray<int> Ranks, SetHand? SetHand, DealRecovery? Recovery = null, DealGive? Give = null);
+
+/// <summary>A share of a game's deals its bots give away (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F).</summary>
+/// <param name="Percent">The admin's share of the game's deals, 1 to 100.</param>
+/// <param name="Auto">The share follows the people's business day (<see cref="GiveShare"/>).</param>
+/// <param name="Net">The people's net for the business day, in coins.</param>
+/// <param name="LostInARow">The most rounds any of them has lost running, up to now.</param>
+/// <param name="People">The indexes in the deal's request of the seats that are people: at least one, never every seat.</param>
+/// <param name="WinDeals">In a round not given away, the strongest cards of the table go to a bot.</param>
+internal sealed record DealGive(int Percent, bool Auto, long Net, int LostInARow, ImmutableArray<int> People, bool WinDeals = false);
 
 /// <summary>A deal the levers steered, as it is written down (<c>game.card_deal_rigging</c>).</summary>
 /// <param name="SetHand">The set hand it applied; null for the bias and for a recovery.</param>
-/// <param name="Goal"><c>bias</c>, <c>strongest</c>, <c>weakest</c>, <c>named:&lt;hand&gt;</c>, <c>recover:light</c> or <c>recover:strong</c>.</param>
+/// <param name="Goal"><c>bias</c>, <c>strongest</c>, <c>weakest</c>, <c>named:&lt;hand&gt;</c>, <c>recover:light</c>, <c>recover:strong</c>, <c>give</c> or <c>win</c>.</param>
 /// <param name="Candidates">How many deals were drawn to choose this one.</param>
 /// <param name="Reached">The goal was met: every pair of ranks the right way round; the player's seat the strongest or the weakest of the table; the named hand dealt.</param>
 internal sealed record DealSteered(
@@ -113,11 +129,16 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
     public Task RunAsync(CancellationToken stop) => levers.RunAsync(stop);
 
     /// <summary>The round of <paramref name="request"/>: called where the table would call <see cref="ITableGame.Deal"/>, once the hold has committed.</summary>
-    public ITableRound Deal(ITableGame game, long tableId, long roundId, DealRequest request, IRandomSource random)
+    public ITableRound Deal(ITableGame game, long tableId, long roundId, DealRequest request, IRandomSource random) =>
+        Deal(game, tableId, roundId, request, random, out _);
+
+    /// <summary>The round of <paramref name="request"/>, and whether it was drawn as one the bots give to the people at the table (<paramref name="give"/>).</summary>
+    public ITableRound Deal(ITableGame game, long tableId, long roundId, DealRequest request, IRandomSource random, out bool give)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
+        give = false;
         if (game is not ISteerableDeal steerable || levers.SteerFor(game.GameId, request.Seats) is not { } steer)
         {
             return game.Deal(request, random);
@@ -131,6 +152,7 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
             }
 
             var round = steerable.Round(request, steered.Chosen.Drawn);
+            give = steered.Lever == DealLever.Give;
             var told = new DealSteered(
                 roundId, game.GameId, steered.Lever, steered.SetHand, steered.Goal, steered.Chosen.Candidates, steered.Chosen.Reached,
                 [.. request.Seats.Select((dealt, at) => new SteeredSeat(dealt.Seat, dealt.PlayerId, steer.Ranks[at], steered.Chosen.Strengths[at]))]);
@@ -181,13 +203,28 @@ internal sealed class TableDealer(IDealLevers levers, ILogger logger)
             };
         }
 
-        // The bias, drawn as auto-lose is drawn: a share of the game's deals, each decided by the table's cryptographic source.
-        if (steer.BiasPercent <= 0 || steer.Ranks.Distinct().Count() < 2 || random.NextBelow(Percent) >= steer.BiasPercent)
+        // A round the bots give away, drawn as auto-lose is drawn: the people's cards the strongest of the table, a deal like
+        // any other, so that what they win they seem to win by their cards.
+        if (steer.Give is { } give && random.NextBelow(Percent) < GiveShare.PercentOf(give, request.Stake))
         {
-            return null;
+            return new Steered(
+                DealLever.Give, null, "give",
+                DealChoice.Biased(game, request, random, [.. request.Seats.Select((_, at) => give.People.Contains(at) ? 1 : 0)], BiasCandidates));
         }
 
-        return new Steered(DealLever.Bias, null, "bias", DealChoice.Biased(game, request, random, steer.Ranks, BiasCandidates));
+        // The bias, drawn as auto-lose is drawn: a share of the game's deals, each decided by the table's cryptographic source.
+        if (steer.BiasPercent > 0 && steer.Ranks.Distinct().Count() >= 2 && random.NextBelow(Percent) < steer.BiasPercent)
+        {
+            return new Steered(DealLever.Bias, null, "bias", DealChoice.Biased(game, request, random, steer.Ranks, BiasCandidates));
+        }
+
+        // A round the bots play to win: whatever else the deal is, the best hand at the table is not a person's.
+        if (steer.Give is { WinDeals: true } win)
+        {
+            return new Steered(DealLever.Win, null, "win", DealChoice.TopNotAmong(game, request, random, win.People, BiasCandidates));
+        }
+
+        return null;
     }
 
     // What a dealer writes cannot end the table's turn: its state is already what it must be.
@@ -284,6 +321,35 @@ internal static class DealChoice
         }
 
         return best is null ? throw new ArgumentOutOfRangeException(nameof(candidates), candidates, "No deal was drawn.") : best with { Candidates = candidates };
+    }
+
+    /// <summary>
+    /// THE FIRST deal whose strongest hand is not at any of <paramref name="seats"/> — a deal like any other, its top cards only
+    /// elsewhere; those seats are dealt as they would be, but for the best hand of a table. When none of <paramref name="candidates"/>
+    /// is, the first one drawn (not reached).
+    /// </summary>
+    public static Chosen TopNotAmong(ISteerableDeal game, DealRequest request, IRandomSource random, ImmutableArray<int> seats, int candidates)
+    {
+        Chosen? first = null;
+        for (var drawn = 1; drawn <= candidates; drawn++)
+        {
+            var deal = game.Draw(request, random);
+            var strengths = StrengthsOf(game, deal, request.Seats);
+            var top = 0;
+            for (var at = 1; at < strengths.Length; at++)
+            {
+                top = strengths[at] > strengths[top] ? at : top;
+            }
+
+            if (!seats.Contains(top))
+            {
+                return new Chosen(deal, drawn, Reached: true, strengths);
+            }
+
+            first ??= new Chosen(deal, drawn, Reached: false, strengths);
+        }
+
+        return first is null ? throw new ArgumentOutOfRangeException(nameof(candidates), candidates, "No deal was drawn.") : first with { Candidates = candidates };
     }
 
     /// <summary>The deal of <paramref name="candidates"/> in which the seat at <paramref name="target"/> is strongest: the strongest of the table first, then the strongest.</summary>

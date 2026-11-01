@@ -72,6 +72,8 @@ function goalName(gameId: number, goal: string): string {
   if (goal === 'bias') return 'Bias theo nhãn'
   if (goal === 'recover:light') return 'Gỡ lỗ bot: nhẹ (bài đẹp nhất bàn)'
   if (goal === 'recover:strong') return 'Gỡ lỗ bot: mạnh (bài mạnh nhất)'
+  if (goal === 'give') return 'Nhả cho người'
+  if (goal === 'win') return 'Ván thường: bài mạnh nhất về bot'
   return `Set bài: ${kindName(gameId, goal)}`
 }
 

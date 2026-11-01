@@ -16,8 +16,14 @@ namespace Platform.GameHost.Games.MauBinh;
 /// when it is invited — the owner too: at a table that counts down every seat says it, and the countdown deals the ready
 /// ones (the table's start policy, <c>StartPolicy.ReadyThenCountdown</c>). Dealt in, it lays its cards out once (its
 /// arranger) and, after a person's while, says "Xếp Xong" with its rows (603) — or "Báo Binh" (605) for a Mậu Binh.
+/// <para>
+/// Its rows come from the super-expert, on the whole truth its table shows it (<see cref="See"/>; docs/THIET-KE-BOT-GAME-BAI.md §4.9):
+/// every hand as it lies, and whether the round is one to give away. The last bot of the round lays out last: it waits for the people
+/// at the table to be done, up to <see cref="LastBotWaits"/>, and answers the very rows they laid out; the table closes on it. Without a
+/// truth that fits what its frames say — one the seat's queue dropped — it arranges as a seat that sees its own hand (<paramref name="arranger"/>).
+/// </para>
 /// </summary>
-internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRandomSource random) : ICardBotPlayer
+internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRandomSource random, SuperExpertArranger? sees = null) : ICardBotPlayer
 {
     // gS of a 202 (MauBinhFrames): 4 while a round is arranged; 5 while its result shows.
     private const long Arranging = MauBinhWire.TableArranging;
@@ -28,6 +34,12 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
 
     // A "ready" the table did not echo is said again after this.
     private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// How long the last bot of a round waits for the people at its table to be done: inside the client's 60 s bar, with time left
+    /// for its think (a person is laid out by the server when the bar has run out, as this bot expects them to).
+    /// </summary>
+    public static readonly TimeSpan LastBotWaits = TimeSpan.FromSeconds(50);
 
     private readonly string _me = TableWire.Uid(playerId);
 
@@ -43,6 +55,12 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
     private bool _done;
     private bool _declareRefused;
     private readonly HashSet<string> _othersDone = new(StringComparer.Ordinal);
+    private ImmutableArray<string> _order = [];
+    private bool _justDealt;
+    private DateTimeOffset? _dealtAt;
+
+    // The whole truth of the round, the last the table showed.
+    private CardBotSight? _sight;
 
     // The rows: laid out once, sent once.
     private ArrangedHand? _laid;
@@ -134,11 +152,19 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
         }
     }
 
+    public void See(CardBotSight sight) => _sight = sight;
+
     public CardBotIntent? Want(DateTimeOffset now)
     {
+        if (_justDealt)
+        {
+            _justDealt = false;
+            _dealtAt = now;
+        }
+
         if (InRound)
         {
-            return !_done && !_rowsSent && _hand.Length == Arrangement.Size ? _rows ??= Laid() : null;
+            return !_done && !_rowsSent && _hand.Length == Arrangement.Size && !WaitsForPeople(now) ? _rows ??= Laid() : null;
         }
 
         // A round this seat watches, or a word just said: nothing. Otherwise "ready" once it is invited — or at a waiting
@@ -191,6 +217,8 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
             _dealt = true;
             _hand = Cards(cards);
             _players = rows.Count(row => IsTrue(row["pi"]));
+            _order = [.. rows.Where(row => IsTrue(row["pi"])).Select(row => Text(row["uid"])).OfType<string>()];
+            _dealtAt = null;
             _done = TryInteger(mine["pS"], out var status) && status == Done;
             _othersDone.Clear();
             foreach (var row in rows.Where(row => row != mine && IsTrue(row["pi"]) && TryInteger(row["pS"], out var other) && other == Done))
@@ -231,6 +259,9 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
         _dealt = cards.Count == Arrangement.Size;
         _hand = _dealt ? Cards(cards) : [];
         _players = (payload["lpi"] as JsonArray ?? []).Count;
+        _order = [.. (payload["lpi"] as JsonArray ?? []).Select(Text).OfType<string>()];
+        _justDealt = _dealt;
+        _dealtAt = null;
         _done = false;
         _declareRefused = false;
         _othersDone.Clear();
@@ -247,6 +278,9 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
         _playing = false;
         _dealt = false;
         _hand = [];
+        _order = [];
+        _justDealt = false;
+        _dealtAt = null;
         _done = false;
         _declareRefused = false;
         _othersDone.Clear();
@@ -265,7 +299,9 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
     // The rows, laid out once: "Báo Binh" with a Mậu Binh — unless the server refused it — and "Xếp Xong" otherwise.
     private CardBotIntent Laid()
     {
-        _laid ??= arranger.Arrange(_hand, Math.Max(_players, 2), random);
+        _laid ??= sees is not null && _sight is { } sight && OthersOf(sight) is { } others
+            ? sees.Arrange(_hand, _order.IndexOf(_me), others, sight.Give ? RoundIntent.Give : RoundIntent.Win)
+            : arranger.Arrange(_hand, Math.Max(_players, 2), random);
         var declare = _laid.Natural is not null && !_declareRefused;
         var rows = declare || _laid.Natural is null ? _laid.Rows : AutoArrange.Best(_hand);
         var command = declare ? MauBinhWire.Declare : MauBinhWire.Arranged;
@@ -273,7 +309,61 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
             (declare ? "declare:" : "arranged:") + string.Join(',', rows.Codes.Select(code => code.ToString(CultureInfo.InvariantCulture))),
             command,
             new JsonObject { ["cmd"] = command, ["cs"] = new JsonArray([.. rows.Codes.Select(code => (JsonNode)code)]) },
-            CardBotPace.Arrange);
+            LastBot() ? CardBotPace.Move : CardBotPace.Arrange);
+    }
+
+    // The bot of the round that lays out last: the last of its order. It sees the people's rows, and a person's while is behind it.
+    private bool LastBot() =>
+        sees is not null && _sight is { } sight && _order.Length > 1 && _order.Any(uid => IsPerson(sight, uid))
+            && _order.LastOrDefault(uid => !IsPerson(sight, uid)) == _me;
+
+    private bool WaitsForPeople(DateTimeOffset now) =>
+        LastBot() && _sight is { } sight && _order.Any(uid => IsPerson(sight, uid) && !_othersDone.Contains(uid))
+            && (_dealtAt is not { } dealt || now - dealt < LastBotWaits);
+
+    private static bool IsPerson(CardBotSight sight, string uid) =>
+        !long.TryParse(uid, NumberStyles.None, CultureInfo.InvariantCulture, out var player) || !sight.IsBot(player);
+
+    // Every other seat as the truth shows it — its cards as they lie, whether it is done, the Mậu Binh it declared — or null when
+    // the truth does not fit what the seat's own frames say: a seat of the round with no view, its own cards that differ.
+    private List<SeenHand>? OthersOf(CardBotSight sight)
+    {
+        var views = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var view in sight.Frames())
+        {
+            foreach (var row in (view[1]?["ps"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (Text(row["uid"]) is { } uid && row["cs"] is JsonArray)
+                {
+                    views[uid] = row;
+                }
+            }
+        }
+
+        if (!views.TryGetValue(_me, out var own) || !Cards((JsonArray)own["cs"]!).Select(card => card.Code).Order().SequenceEqual(_hand.Select(card => card.Code).Order()))
+        {
+            return null;
+        }
+
+        var others = new List<SeenHand>(_order.Length);
+        for (var at = 0; at < _order.Length; at++)
+        {
+            var uid = _order[at];
+            if (uid == _me)
+            {
+                continue;
+            }
+
+            if (!views.TryGetValue(uid, out var row) || Cards((JsonArray)row["cs"]!) is not { Length: Arrangement.Size } held)
+            {
+                return null;
+            }
+
+            NaturalKind? natural = TryInteger(row["rr"], out var code) ? (NaturalKind)code : null;
+            others.Add(new SeenHand(at, held, TryInteger(row["pS"], out var status) && status == Done, natural, IsPerson(sight, uid)));
+        }
+
+        return others;
     }
 
     // The players a 602 names: every row.

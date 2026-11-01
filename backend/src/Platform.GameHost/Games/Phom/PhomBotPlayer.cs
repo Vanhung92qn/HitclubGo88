@@ -20,7 +20,7 @@ namespace Platform.GameHost.Games.Phom;
 /// a full table, else after an owner's wait: <see cref="CardBotOwnerPatience"/>; the table's start policy,
 /// <c>StartPolicy.OwnerStarts</c>).
 /// </summary>
-internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random) : ICardBotPlayer
+internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // A "ready" or a start the table did not echo is said again after this.
     private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
@@ -58,6 +58,10 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
 
     // The whole table, when the seat followed the round from its deal; null after a resume — the seat knows less then.
     private TableSight? _table;
+
+    // The whole truth of the round, the last the table showed (docs/THIET-KE-BOT-GAME-BAI.md §4.9): what the super-expert decides
+    // on; without one that fits what the frames say — one the seat's queue dropped — the seat decides on its own hand (brain).
+    private CardBotSight? _sight;
 
     // This move: decided once, sent once; the next once the table has told it.
     private CardBotIntent? _move;
@@ -155,7 +159,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         {
             // A dry win is declared in its turn or not, before any move of its own.
             var mayAct = _turn == _me || (_dryWin && !_moved);
-            return mayAct && !_moveSent && !_hand.IsEmpty ? _move ??= Decide() : null;
+            return mayAct && !_moveSent ? _move ??= Decide() : null;
         }
 
         if (_playing
@@ -502,7 +506,9 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         {
             Table = _table?.Seen,
         };
-        var move = brain.Decide(memory, random);
+        var move = sees is not null && _sight is { } sight && OthersOf(sight) is { } others
+            ? sees.Decide(memory, others, sight.Give ? RoundIntent.Give : RoundIntent.Win, random)
+            : brain.Decide(memory, random);
         var codes = move.Cards.Select(card => card.Code).ToArray();
         var key = move.Kind + ":" + string.Join(',', codes.Select(code => code.ToString(CultureInfo.InvariantCulture)));
         return move.Kind switch
@@ -514,6 +520,48 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
             MoveKind.Discard => Intent(key, PhomWire.Discard, new JsonObject { ["cs"] = codes[0] }),
             _ => Intent(key, PhomWire.Declare, []),
         };
+    }
+
+    public void See(CardBotSight sight) => _sight = sight;
+
+    // The other seats' cards as the truth shows them, numbered as the table the seat follows numbers them — or null when the truth
+    // does not fit what the seat's own frames say: no table, a seat of the round with no view, its own cards that differ.
+    private ImmutableArray<SeenHand>? OthersOf(CardBotSight sight)
+    {
+        if (_table?.Order is not { } order)
+        {
+            return null;
+        }
+
+        var hands = new Dictionary<string, CardSet>(StringComparer.Ordinal);
+        foreach (var view in sight.Frames())
+        {
+            foreach (var row in (view[1]?["ps"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (Text(row["uid"]) is { } uid && row["cs"] is JsonArray cards)
+                {
+                    hands[uid] = Cards(cards);
+                }
+            }
+        }
+
+        if (!hands.TryGetValue(_me, out var own) || own != _hand)
+        {
+            return null;
+        }
+
+        var others = ImmutableArray.CreateBuilder<SeenHand>(order.Count - 1);
+        foreach (var uid in order.Skip(1))
+        {
+            if (!hands.TryGetValue(uid, out var hand) || !long.TryParse(uid, NumberStyles.None, CultureInfo.InvariantCulture, out var player))
+            {
+                return null;
+            }
+
+            others.Add(new SeenHand(hand, !sight.IsBot(player)));
+        }
+
+        return others.MoveToImmutable();
     }
 
     private static CardBotIntent Intent(string key, long command, JsonObject fields)
@@ -577,6 +625,9 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         }
 
         /// <summary>The table, or null once a frame did not fit it.</summary>
+        /// <summary>The players of the round, this seat first, in the order of play; null once the table is lost.</summary>
+        public IReadOnlyList<string>? Order => _lost ? null : _order;
+
         public SeenTable? Seen => _lost ? null : new SeenTable([.. _seats], [.. _melds.Values], _stock, _lastDiscard, [.. _eats], _lastMove, _drawn);
 
         /// <summary>

@@ -91,6 +91,53 @@ public sealed class CardBotPresenceTests
         Assert.True(seen.Count > 3, $"Only {seen.Count} numbers in an hour.");
     }
 
+    /// <summary>
+    /// What the number comes to at a pool's one table (§4.9): none for a pool the hour asks less than half a bot of; a place always
+    /// left for a person and no table crowded with bots; and over an hour every number from one up, moving a bot at a time, on a
+    /// beat of each pool's own.
+    /// </summary>
+    [Theory]
+    [InlineData(2, 1)]
+    [InlineData(4, 3)]
+    [InlineData(5, 4)]
+    [InlineData(9, 4)]
+    public void A_pools_one_table_holds_from_one_bot_to_a_few_drifting_a_bot_at_a_time(int seats, int most)
+    {
+        Assert.Equal(most, CardBotPresence.MostAt(seats));
+        Assert.Equal(0, CardBotPresence.AtOneTable(0.49, TienLen.GameId, 3, seats, Evening));
+        Assert.Equal(1, CardBotPresence.AtOneTable(0.5, TienLen.GameId, 3, seats, Evening));
+        Assert.Equal(1, CardBotPresence.AtOneTable(1, TienLen.GameId, 3, seats, Evening));
+
+        var seen = new HashSet<int>();
+        var last = CardBotPresence.AtOneTable(40, TienLen.GameId, 3, seats, Evening);
+        for (var second = 1; second <= 3_600; second++)
+        {
+            var now = Evening.AddSeconds(second);
+            var there = CardBotPresence.AtOneTable(40, TienLen.GameId, 3, seats, now);
+            Assert.InRange(there - last, -1, 1);
+            seen.Add(there);
+            last = there;
+        }
+
+        Assert.Equal(Enumerable.Range(1, most), seen.Order());
+
+        // The hour asks for two at most: never a third, whatever the beat.
+        if (most > 2)
+        {
+            Assert.All(
+                Enumerable.Range(0, 3_600).Select(second => CardBotPresence.AtOneTable(1.5, TienLen.GameId, 3, seats, Evening.AddSeconds(second))),
+                there => Assert.InRange(there, 1, 2));
+        }
+
+        // Pools are not in step: at some minute of the hour two of them differ.
+        if (most > 1)
+        {
+            Assert.Contains(
+                Enumerable.Range(0, 60).Select(minute => Evening.AddMinutes(minute)),
+                now => CardBotPresence.AtOneTable(40, TienLen.GameId, 3, seats, now) != CardBotPresence.AtOneTable(40, TienLen.GameId, 4, seats, now));
+        }
+    }
+
     [Fact]
     public async Task The_director_hands_over_the_settings_it_read_and_none_once_they_cannot_be_read()
     {
@@ -139,5 +186,7 @@ public sealed class CardBotPresenceTests
         public ValueTask<bool> StageAsync(long tableId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
 
         public ValueTask<bool> HoldAsync(long tableId, int place, long playerId, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
+        public bool IsHeld(long tableId) => false;
     }
 }

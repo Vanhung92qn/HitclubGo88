@@ -37,13 +37,21 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
         Assert.Equal(1L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'card.bots.set' AND target = 'game:1'"));
         Assert.Equal("admin:smokeadmin", await h.Db.ScalarAsync<string>("SELECT updated_by FROM game.card_bot_settings WHERE game_id = 1"));
 
+        // What the bots give away (V098): saved with the rest, audited, and bounded by the database.
+        var giving = stored with { GivePercent = 60, GiveAuto = false, WinDeals = false };
+        Assert.Equal(CardBotSetResult.Ok, await admin.SetAsync(giving, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(giving, (await admin.SettingsAsync(Ct))[0]);
+        Assert.Equal(CardBotSetResult.OutOfBounds, await admin.SetAsync(giving with { GivePercent = 101 }, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(giving, (await admin.SettingsAsync(Ct))[0]);
+        Assert.Equal("60", await h.Db.ScalarAsync<string>("SELECT detail->>'givePercent' FROM audit.event WHERE action = 'card.bots.set' AND target = 'game:1' ORDER BY id DESC LIMIT 1"));
+
         // Never 0 ms of thought: the database refuses it, and Sâm's row is as it was.
         var sam = settings[1];
         Assert.Equal(CardBotSetResult.OutOfBounds, await admin.SetAsync(sam with { Enabled = true, ThinkMinMs = 0 }, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(sam, (await admin.SettingsAsync(Ct))[1]);
 
         Assert.Equal(CardBotSetResult.NotACardGame, await admin.SetAsync(sam with { GameId = 100 }, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(1L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'card.bots.set'"));
+        Assert.Equal(2L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'card.bots.set'"));
     }
 
     private static async Task<long> InsertAdminAsync(IdentityHarness h)

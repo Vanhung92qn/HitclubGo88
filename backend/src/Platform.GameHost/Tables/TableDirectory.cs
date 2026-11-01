@@ -149,8 +149,9 @@ internal sealed class TableDirectory : ITableStaging, IDisposable
     /// The table of <paramref name="pool"/> a join should ask next, or null when a new one must be opened: a table that
     /// WAITS first, the fullest first (so that tables fill up and start); then a table in play with a free place, where
     /// the newcomer watches until the next round. Never one of <paramref name="tried"/>. Where the pool has a table whose
-    /// round is held for a person (<see cref="TableGlance.Held"/>; docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E), about one
-    /// join in three (<see cref="TablePolicy.HeldJoinPercent"/>) is sent there first — the fullest such table.
+    /// round is held for a person (<see cref="TableGlance.Held"/>; docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E) and another that
+    /// waits, about one join in three (<see cref="TablePolicy.HeldJoinPercent"/>) is sent there first — the fullest such table.
+    /// A pool has one table as a rule (§4.9): the director's pace, not this draw, makes how often a join finds a round held.
     /// </summary>
     public TableActor? Match(PoolKey pool, IReadOnlySet<long> tried)
     {
@@ -198,6 +199,9 @@ internal sealed class TableDirectory : ITableStaging, IDisposable
     /// <inheritdoc/>
     public ValueTask<bool> HoldAsync(long tableId, int place, long playerId, CancellationToken cancellationToken) =>
         AskAsync(tableId, reply => new HoldRound(place, playerId, reply), cancellationToken);
+
+    /// <inheritdoc/>
+    public bool IsHeld(long tableId) => Find(tableId)?.Glance.Held == true;
 
     // A question for one table's own lane, answered in its turn: false when the table is not here, is gone, said no, or did
     // not take the question up within the policy's patience.

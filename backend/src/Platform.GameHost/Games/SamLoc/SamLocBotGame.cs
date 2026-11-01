@@ -12,7 +12,10 @@ internal sealed class SamLocBotGame : ICardBotGame
     /// <summary>The client's turn bar is 20 s and the table's turn a margin longer: a bot never thinks past 12 s.</summary>
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
 
-    /// <remarks>"Cao thủ" weighs its moves over deals of the unseen cards (<see cref="ExpertBrain"/>, step 4 of the design's plan).</remarks>
+    /// <remarks>
+    /// The one brain of the seated bots is the super-expert (<see cref="SuperExpertBrain"/>, docs/THIET-KE-BOT-GAME-BAI.md §4.9); the
+    /// admin's skill names the brain that decides only when the table showed no truth that fits.
+    /// </remarks>
     public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
         new SamLocBotPlayer(
             playerId,
@@ -22,5 +25,6 @@ internal sealed class SamLocBotGame : ICardBotGame
                 CardBotSkill.Baseline => new BaselineBrain(),
                 _ => new ExpertBrain(),
             },
-            new CryptoShuffleSource());
+            new CryptoShuffleSource(),
+            new SuperExpertBrain());
 }

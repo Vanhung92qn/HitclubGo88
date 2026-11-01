@@ -18,8 +18,13 @@ namespace Platform.GameHost.Games.SamLoc;
 /// brain for a move, once. Between two rounds it says "ready" — or, owning the table, starts once every other seat is ready
 /// (at once at a full table, else after an owner's wait: <see cref="CardBotOwnerPatience"/>), as the client's owner does: the
 /// same cmd 5 (the table's start policy, <c>StartPolicy.OwnerStarts</c>).
+/// <para>
+/// Its answers and its moves come from the super-expert, on the whole truth its table shows it (<see cref="See"/>;
+/// docs/THIET-KE-BOT-GAME-BAI.md §4.9): every hand, and whether the round is one to give away. Without a truth that fits what its
+/// frames say — one the seat's queue dropped — it decides as a seat that sees its own hand (<paramref name="brain"/>).
+/// </para>
 /// </summary>
-internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random) : ICardBotPlayer
+internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // fP.pS of a 703 (SamLocFrames): 1 a play, 2 a pass.
     private const long PlayedCards = 1;
@@ -68,6 +73,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
     private bool _asking;
     private bool _answered;
     private Declaration _declared;
+    private string? _declarer;
     private CardSet _hand;
     private bool _hasPlayed;
     private CardSet _played;
@@ -75,6 +81,9 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
     private Combination? _onTable;
     private string? _onTableBy;
     private string? _turn;
+
+    // The whole truth of the round, the last the table showed.
+    private CardBotSight? _sight;
 
     // This turn's move, and the answer to "Báo Sâm?": each decided once, sent once.
     private CardBotIntent? _move;
@@ -144,6 +153,8 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
                 break;
         }
     }
+
+    public void See(CardBotSight sight) => _sight = sight;
 
     public CardBotIntent? Want(DateTimeOffset now)
     {
@@ -288,6 +299,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
             _dealtAt = null;
             _justDealt = _asking;
             _declared = declarer is null ? Declaration.None : declarer == _me ? Declaration.Mine : Declaration.Another;
+            _declarer = declarer;
             _order = dealt.ToImmutable();
             _onTable = payload["ldc"] is JsonArray onTable && onTable.Count > 0 ? Combination.Classify(Cards(onTable)) : null;
             _onTableBy = null;
@@ -376,6 +388,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
         _answered = false;
         _answer = null;
         _declared = Declaration.None;
+        _declarer = null;
         _justDealt = _dealt;
         _dealtAt = null;
         NewTurn();
@@ -389,9 +402,11 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
             // The asking is over: who leads, and whether that seat declared (the key alone says it).
             _asking = false;
             var leader = payload["tP"] is JsonObject first ? Text(first["uid"]) : null;
-            _declared = payload["tP"] is JsonObject told && told.ContainsKey("ib")
+            var declared = payload["tP"] is JsonObject told && told.ContainsKey("ib");
+            _declared = declared
                 ? leader == _me ? Declaration.Mine : Declaration.Another
                 : Declaration.None;
+            _declarer = declared ? leader : null;
         }
         else if (Text(moved["uid"]) is { } uid && TryInteger(moved["pS"], out var kind))
         {
@@ -455,6 +470,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
         _answered = false;
         _answer = null;
         _declared = Declaration.None;
+        _declarer = null;
         _hand = CardSet.Empty;
         _order = [];
         _counts.Clear();
@@ -479,7 +495,9 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
     // The answer to "Báo Sâm?": part of the round, so paced as a move — a bot on its way out still answers.
     private CardBotIntent Answer()
     {
-        var declare = brain.Declares(_hand, _order.Length, random);
+        var declare = sees is not null && _sight is { } sight && TableOf(sight) is { } table
+            ? sees.Declares(table, sight.Give ? RoundIntent.Give : RoundIntent.Win)
+            : brain.Declares(_hand, _order.Length, random);
         return new CardBotIntent(
             declare ? "declare" : "decline",
             SamLocWire.Declare,
@@ -489,7 +507,9 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
 
     private CardBotIntent Decide()
     {
-        var move = brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played, _declared), random);
+        var move = sees is not null && _sight is { } sight && TableOf(sight) is { } table
+            ? sees.Decide(table, sight.Give ? RoundIntent.Give : RoundIntent.Win)
+            : brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played, _declared), random);
         if (move.IsPass)
         {
             return new CardBotIntent("pass", SamLocWire.Pass, new JsonObject { ["cmd"] = SamLocWire.Pass }, CardBotPace.Move);
@@ -500,6 +520,47 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
             SamLocWire.Play,
             new JsonObject { ["cmd"] = SamLocWire.Play, ["cs"] = new JsonArray([.. move.Cards.Select(card => (JsonNode)card.Code)]) },
             CardBotPace.Move);
+    }
+
+    // The table as the truth shows it, the seats in the order of play — or null when it does not fit what the seat's own frames
+    // say of this very moment: a seat dealt in with no view, a count that differs, its own hand that differs.
+    private TableSight? TableOf(CardBotSight sight)
+    {
+        var hands = new Dictionary<string, CardSet>(StringComparer.Ordinal);
+        foreach (var view in sight.Frames())
+        {
+            foreach (var row in (view[1]?["ps"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (Text(row["uid"]) is { } uid && row["cs"] is JsonArray cards)
+                {
+                    hands[uid] = Cards(cards);
+                }
+            }
+        }
+
+        var me = _order.IndexOf(_me);
+        if (me < 0 || (_onTable is not null && _onTableBy is null) || (_declared != Declaration.None && _declarer is null))
+        {
+            return null;
+        }
+
+        var seats = ImmutableArray.CreateBuilder<SeenSeat>(_order.Length);
+        foreach (var uid in _order)
+        {
+            if (!hands.TryGetValue(uid, out var hand) || (uid == _me ? hand != _hand : hand.Count != _counts.GetValueOrDefault(uid)))
+            {
+                return null;
+            }
+
+            seats.Add(new SeenSeat(hand, _passed.Contains(uid), PlayerOf(uid) is not { } player || !sight.IsBot(player)));
+        }
+
+        return new TableSight(
+            seats.MoveToImmutable(),
+            me,
+            _onTable,
+            _onTableBy is null ? null : _order.IndexOf(_onTableBy),
+            _declarer is null ? null : _order.IndexOf(_declarer));
     }
 
     // The other players dealt in, in the order of play from the seat after this one.
