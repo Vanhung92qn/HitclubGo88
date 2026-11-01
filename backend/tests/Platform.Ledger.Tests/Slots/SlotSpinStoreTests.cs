@@ -380,14 +380,15 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
         // first spin and once for each pop, and every pop leaves it at exactly its seed. A balance read outside the lock
         // keeps the books balanced and pays a winner less than the pool holds; only this tells them apart.
         Assert.Equal(500_000 * (1L + pops), await db.ScalarAsync<long>("SELECT sum(top_up)::bigint FROM game.slot_spin"));
-        Assert.Equal(pops, await db.ScalarAsync<long>(
+        // A pop straight after a pop nets the pool to nothing and leaves it no entry; any pop that left one left the seed.
+        Assert.Equal(0L, await db.ScalarAsync<long>(
             $"""
             SELECT count(*)
               FROM game.slot_spin AS s
               JOIN ledger.transaction AS t ON t.reference_kind = {LedgerReferenceKind.SlotSpin} AND t.reference_id = s.id
               JOIN ledger.entry AS e ON e.transaction_id = t.id
               JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = {(short)AccountKind.SlotJackpot}
-             WHERE s.jackpot_won > 0 AND e.balance_after = 500000
+             WHERE s.jackpot_won > 0 AND e.balance_after <> 500000
             """));
         foreach (var player in players)
         {
