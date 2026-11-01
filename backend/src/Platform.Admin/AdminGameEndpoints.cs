@@ -512,8 +512,11 @@ public static class AdminGameEndpoints
         }
 
         // Rồng Hổ pops on its three sides (1 Rồng, 2 Hổ, 3 Hòa) and has one table; the others on eid 0..5, Xóc Đĩa per room.
+        // Roulette on a number's straight gate, the number + 1.
         var gateOk = id == RongHoGameId
             ? request?.Gate is >= 1 and <= 3 && request.Room is null
+            : id == RouletteThreeDGameId
+            ? request?.Gate is >= 1 and <= 37 && request.Room is null
             : request?.Gate is >= 0 and <= 5;
         if (request?.Gate is null || !gateOk || request.Room is < 0 or > 5 || request.Note is { Length: > MaxNoteLength })
         {

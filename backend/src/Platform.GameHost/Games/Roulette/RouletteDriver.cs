@@ -3,6 +3,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Roulette;
 using Platform.Infrastructure.Hosting;
 
@@ -45,6 +46,7 @@ internal sealed partial class RouletteDriver : BackgroundService, IDrainParticip
 
     private readonly IRouletteRoundStore _store;
     private readonly IGameSwitches? _switches;
+    private readonly RouletteJackpot? _jackpot;
     private readonly RouletteOptions _options;
     private readonly TimeProvider _time;
     private readonly RouletteMetrics _metrics;
@@ -68,7 +70,7 @@ internal sealed partial class RouletteDriver : BackgroundService, IDrainParticip
     private int _stopped;
     private int _disposed;
 
-    public RouletteDriver(IRouletteRoundStore store, IGameSwitches switches, RouletteOptions options, TimeProvider time, RouletteMetrics metrics, ILogger<RouletteDriver> logger)
+    public RouletteDriver(IRouletteRoundStore store, IGameSwitches switches, RouletteOptions options, TimeProvider time, RouletteMetrics metrics, RouletteJackpot jackpot, ILogger<RouletteDriver> logger)
         : this(
             store,
             options,
@@ -77,11 +79,13 @@ internal sealed partial class RouletteDriver : BackgroundService, IDrainParticip
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)))
+            switches ?? throw new ArgumentNullException(nameof(switches)),
+            jackpot ?? throw new ArgumentNullException(nameof(jackpot)))
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="jackpot">The game's jackpot, its asks decided at the close while it runs; null in tests: the close knows none.</param>
     internal RouletteDriver(
         IRouletteRoundStore store,
         RouletteOptions options,
@@ -90,8 +94,10 @@ internal sealed partial class RouletteDriver : BackgroundService, IDrainParticip
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        RouletteJackpot? jackpot = null)
     {
+        _jackpot = jackpot;
         _store = store;
         _switches = switches;
         _options = options;
@@ -527,8 +533,13 @@ internal sealed partial class RouletteDriver : BackgroundService, IDrainParticip
             return true;
         }
 
-        if (await _store.CloseAsync(lease, round.Id, cancellationToken) is { Closed: true } close)
+        if (await CloseAsync(lease, round, cancellationToken) is { Closed: true } close)
         {
+            if (close.Jackpot is { } decided)
+            {
+                Log.JackpotDecided(_logger, round.Gn, decided.Id, decided.Status, decided.Amount ?? 0, decided.Reason ?? "-");
+            }
+
             Log.Closed(_logger, round.Gn);
             _metrics.Transition("close");
             if (close.Lever is { } lever)
@@ -541,6 +552,28 @@ internal sealed partial class RouletteDriver : BackgroundService, IDrainParticip
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The close, and while the game's jackpot runs its ask decided in the same transaction, with what the virtual table showed on each gate (docs/THIET-KE-HU.md model A). A failing jackpot part never stops the close: the plain
+    /// close follows, and the next close's sweep cancels the ask.
+    /// </summary>
+    private async Task<RouletteClose> CloseAsync(RouletteLease lease, RouletteRoundRecord round, CancellationToken cancellationToken)
+    {
+        if (_jackpot is not { On: true } jackpot)
+        {
+            return await _store.CloseAsync(lease, round.Id, cancellationToken);
+        }
+
+        try
+        {
+            return await _store.CloseAsync(lease, round.Id, jackpot.ShownToTheClose(round.Id), cancellationToken);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException && !Passes(failure))
+        {
+            Log.JackpotFailed(_logger, failure, round.Gn);
+            return await _store.CloseAsync(lease, round.Id, cancellationToken);
+        }
     }
 
     /// <summary>The one step due now, if any; returns how long until the next one.</summary>
@@ -804,6 +837,12 @@ internal sealed partial class RouletteDriver : BackgroundService, IDrainParticip
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Roulette: round #{Gn} closed")]
         public static partial void Closed(ILogger logger, long gn);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Roulette: round #{Gn}'s jackpot ask #{PopId} {Status}: {Amount} ({Reason})")]
+        public static partial void JackpotDecided(ILogger logger, long gn, long popId, JackpotPopStatus status, long amount, string reason);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Roulette: round #{Gn}'s close with its jackpot failed; it closes without it")]
+        public static partial void JackpotFailed(ILogger logger, Exception exception, long gn);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Roulette: round #{Gn}: the {Lever} lever chose {Number}")]
         public static partial void Steered(ILogger logger, long gn, RouletteLever lever, int number);

@@ -562,7 +562,7 @@ internal sealed partial class RouletteSession : ICc30Seat
     /// </summary>
     private static JsonObject Row(RouletteView view, RoulettePlayerState player) =>
         view.ResultShown && view.Wins is { } wins
-            ? RouletteFrames.PlayerInFinish(player, view.StartsMilliseconds, view.EndMilliseconds, RouletteNarration.Result(view.Round), wins)
+            ? RouletteFrames.PlayerInFinish(player, view.StartsMilliseconds, view.EndMilliseconds, RouletteNarration.Result(view.Round), wins, view.Jackpot)
             : RouletteFrames.Player(player);
 
     private bool IsStopped(RouletteView view) =>

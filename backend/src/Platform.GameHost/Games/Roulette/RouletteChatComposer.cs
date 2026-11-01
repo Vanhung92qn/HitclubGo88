@@ -30,12 +30,12 @@ internal static class RouletteChatComposer
     public static readonly IReadOnlyList<int> ThinkingEmotions = [3, 14, 20, 27];
     public static readonly IReadOnlyList<int> IdleEmotions = [4, 8, 13, 22, 28, 29, 30];
 
-    // The client's suggestions (Config3959.ts:89 CHAT_SUGGEST), said whole: those that call a gate only by a guest on it. "Jackpot về!" is said once the table has a jackpot to say it of.
+    // The client's suggestions (Config3959.ts:89 CHAT_SUGGEST), said whole: those that call a gate only by a guest on it.
     internal static readonly string[] RedSuggested = ["Theo tao thì đỏ, cãi tao thì đen"];
     internal static readonly string[] BlackSuggested = ["Cược đen đê, đỏ gì đỏ mãi"];
     internal static readonly string[] ZeroSuggested = ["Cược 0 mà húp!"];
     internal static readonly string[] IdleSuggested =
-        ["Thần tài phát lộc đêee!", "Nhắm số Hot là thắng, tin t.", "Ván này về Cold, thề", "Xin số uy tín tao chơi tới bến luôn"];
+        ["Thần tài phát lộc đêee!", "Nhắm số Hot là thắng, tin t.", "Ván này về Cold, thề", "Xin số uy tín tao chơi tới bến luôn", "Jackpot về!"];
 
     internal static readonly string[] WonWords =
     [

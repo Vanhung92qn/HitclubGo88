@@ -39,7 +39,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
 
         Assert.Equal(
-            "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
+            "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_roulette_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
             + "admin_set_lode_result:result_setter,admin_set_rongho_result:result_setter,"
             + "baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
             + "rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
@@ -51,7 +51,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                    AND p.proname IN ('taixiu_admin_table', 'baucua_admin_table', 'xocdia_admin_table', 'live_round_has_real_bettor',
                                      'rongho_admin_table', 'admin_ask_baucua_jackpot', 'admin_ask_xocdia_jackpot',
                                      'admin_ask_rongho_jackpot', 'baccarat_admin_table', 'admin_set_rongho_result',
-                                     'admin_set_lode_result', 'lode_admin_board', 'lode_admin_exposure', 'roulette_admin_table')
+                                     'admin_set_lode_result', 'lode_admin_board', 'lode_admin_exposure', 'roulette_admin_table', 'admin_ask_roulette_jackpot')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """

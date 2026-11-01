@@ -336,6 +336,9 @@ export interface RouletteTable {
   hot: number[]
   cold: number[]
   pending: { number: number; createdBy: string; createdAt: string; note: string | null } | null
+  // The pool, and the newest round's ask: its gate (the number + 1), 1 asked · 2 popped · 3 cancelled, why it was cancelled, what popped.
+  jackpot: number | null
+  ask: { gate: number; status: number; reason: string | null; amount: number | null; askedBy: string } | null
 }
 
 export async function getRouletteTable(id: number): Promise<Result<RouletteTable>> {

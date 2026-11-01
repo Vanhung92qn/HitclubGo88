@@ -90,4 +90,37 @@ public sealed class LeverAndScheduleTests
         // + toast 4 + hide 2 = 28 s; FinishState3959.ts:127 runs it whole only from 25.75 s up.
         Assert.True(RoundSchedule.Approved.Finish >= TimeSpan.FromSeconds(28));
     }
+
+    /// <summary>A popped round's gold lies on its number alone.</summary>
+    [Fact]
+    public void The_wealth_god_of_a_popped_round_is_on_its_number()
+    {
+        Assert.Equal([17], WealthGod.Numbers(17, popped: true, new CryptoRandomSource()));
+    }
+
+    /// <summary>For show, on about a tenth of the rounds: one to three distinct numbers, never the one the ball lands on, or the jackpot would be seen to pop.</summary>
+    [Fact]
+    public void The_wealth_god_for_show_comes_to_a_tenth_of_the_rounds_and_never_lays_its_gold_on_the_ball()
+    {
+        var random = new CryptoRandomSource();
+        var came = 0;
+        const int Rounds = 20_000;
+        for (var i = 0; i < Rounds; i++)
+        {
+            var number = i % Wheel.Pockets;
+            var numbers = WealthGod.Numbers(number, popped: false, random);
+            if (numbers.Count == 0)
+            {
+                continue;
+            }
+
+            came++;
+            Assert.InRange(numbers.Count, 1, WealthGod.MostNumbers);
+            Assert.DoesNotContain(number, numbers);
+            Assert.Equal(numbers.Count, numbers.Distinct().Count());
+            Assert.All(numbers, drawn => Assert.True(Wheel.IsNumber(drawn)));
+        }
+
+        Assert.InRange(came, Rounds / 10 * 0.85, Rounds / 10 * 1.15);
+    }
 }

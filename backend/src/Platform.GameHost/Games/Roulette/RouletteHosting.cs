@@ -6,6 +6,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Roulette;
 using Platform.Infrastructure.Ledger;
 
@@ -23,6 +24,7 @@ internal static class RouletteHosting
     {
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.TryAddSingleton(CrowdUses.From(configuration));
+        services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.TryAddSingleton(provider => new RouletteHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<RouletteOptions>().GameId));
         return services
@@ -40,6 +42,16 @@ internal static class RouletteHosting
             .AddSingleton<RouletteCrowd>()
             .AddSingleton<RouletteVirtualTable>()
             .AddSingleton<RouletteBotChatter>()
+            // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed.
+            .AddSingleton(provider => new RouletteJackpot(
+                provider.GetRequiredService<RouletteOptions>().GameId,
+                JackpotSwitch.Asked(configuration, provider.GetRequiredService<RouletteOptions>().GameId),
+                JackpotSwitch.Read(configuration, provider.GetRequiredService<RouletteOptions>().GameId),
+                provider.GetRequiredService<JackpotStore>(),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<RouletteVirtualTable>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<RouletteJackpot>>()))
             .AddSingleton<RouletteDriver>()
             .AddHostedService(provider => provider.GetRequiredService<RouletteDriver>())
             // Before the cc30 sockets' (AddCc30): the round is handed over first, then the sockets are told to go.

@@ -37,6 +37,7 @@ internal sealed partial class RouletteNarrator(
     RouletteVirtualTable shown,
     RouletteBotChatter chatter,
     RouletteHistoryStore history,
+    RouletteJackpot jackpot,
     Cc30Sockets sockets,
     Cc30Clock clock,
     RouletteOptions options,
@@ -70,6 +71,7 @@ internal sealed partial class RouletteNarrator(
     private long _lastBettingAt;
     private long _lastBetId;
     private bool _betsPrimed;
+    private long? _pot;
     private string? _seatsText;
     private long? _rosterReadAt;
     private long _lastSeatsAt;
@@ -226,7 +228,8 @@ internal sealed partial class RouletteNarrator(
         {
             // A round opened: the game is open again (the switch gates the round-opening statement).
             Volatile.Write(ref _closed, 0);
-            _facts = RouletteNarration.Facts(options, await database.BackgroundAsync(token => store.ReadResultsAsync(RouletteNarration.ResultsRead, token), stop));
+            _pot = await jackpot.PotAsync(_pot, stop);
+            _facts = RouletteNarration.Facts(options, await database.BackgroundAsync(token => store.ReadRoadAsync(RouletteNarration.ResultsRead, token), stop), _pot);
             await SeatAsync(round, stop);
             // Bets made before this host first saw the round (it started in the middle of one) are not told as new.
             _lastBetId = 0;
@@ -249,7 +252,8 @@ internal sealed partial class RouletteNarrator(
             wins = RouletteNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)], shown.Bets(round.Id));
         }
 
-        var next = new RouletteView(round, phase, starts, end, gateTotals, _facts!, wins);
+        var shownJackpot = wins is null ? null : await jackpot.FinishedAsync(round, _pot, stop);
+        var next = new RouletteView(round, phase, starts, end, gateTotals, _facts!, wins, Jackpot: shownJackpot);
         var state = TableState(next, clock.NextVersion());
         next = next with { TableVersion = state.Version };
         Volatile.Write(ref _view, next);
@@ -376,7 +380,8 @@ internal sealed partial class RouletteNarrator(
             RouletteNarration.Result(view.Round),
             view.Wins ?? throw new InvalidOperationException("Only a settled round's phase 4 has its wins."),
             playerId,
-            balance);
+            balance,
+            view.Jackpot);
     }
 
     /// <summary><c>psu</c> when the seats or the count changed, at most every <see cref="SeatsEvery"/>.</summary>

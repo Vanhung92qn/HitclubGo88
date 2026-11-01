@@ -219,6 +219,36 @@ public sealed class RouletteVirtualTableTests
         Assert.Equal(0, table.Crowd.Audience(round.Times.Opens));
     }
 
+    /// <summary>
+    /// What a pop shares, whichever number is asked: every straight has names, the seated guests the round shows on it or a few of its guests; what it adds to the pool is every frame's money. With no guest, nobody: an ask is
+    /// cancelled for that.
+    /// </summary>
+    [Fact]
+    public void Every_number_has_names_to_share_a_pop_and_the_pool_takes_all_the_table_shows()
+    {
+        var round = Draw(5, Names(40), 1, 5);
+
+        var shown = RouletteVirtualPlan.ShownToTheClose(round);
+
+        Assert.Equal(round.Frames.Sum(frame => frame.Crowd.Values.Sum() + frame.Guests.Sum(bet => bet.Amount)), shown.VirtualStake);
+        var guestIds = Names(40).Select(guest => guest.PlayerId).ToHashSet();
+        for (var number = 0; number < Wheel.Pockets; number++)
+        {
+            var names = shown.NamesByGate[Gates.StraightOf(number)];
+            Assert.NotEmpty(names);
+            Assert.All(names, name => Assert.True(guestIds.Contains(name.PlayerId) && name.Amount > 0 && name.DisplayName.StartsWith("name", StringComparison.Ordinal)));
+            Assert.Equal(names.Count, names.Select(name => name.PlayerId).Distinct().Count());
+        }
+
+        foreach (var bet in round.Frames.SelectMany(frame => frame.Guests).Where(bet => bet.GateId <= 37))
+        {
+            Assert.Contains(bet.PlayerId, shown.NamesByGate[bet.GateId].Select(name => name.PlayerId));
+        }
+
+        Assert.Equal(shown.VirtualStake, RouletteVirtualPlan.ShownToTheClose(round).VirtualStake);
+        Assert.Empty(RouletteVirtualPlan.ShownToTheClose(Draw(5, [], 1, 0)).NamesByGate);
+    }
+
     /// <summary>Every call a line a player could have sent: its gate's name, under the client's 40 characters, whatever the gate.</summary>
     [Fact]
     public void A_guests_call_fits_the_clients_box_for_every_gate()

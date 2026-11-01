@@ -4,6 +4,7 @@
 // never by screen coordinates: a chip on the table's holder, a gate through BettingState3959.onBettingBox, a cancel through clickToCancelBet.
 //   Round 1: a bet on a gate of each of the ten groups, the whole of it cancelled, bets again on a few, the ball, the money.
 //   Round 2: a bet, the socket closed under the client as a lost network closes it, the client back by itself with its stake (glt -> mst), and the four popups.
+//   Round 3 (E2E_VIRTUAL=1, the virtual table and the jackpot on in the game host): an operator's ask pops the jackpot on 17: the ball, the Wealth God's gold, the title, the road's framed cell, the history popup.
 // The verdict on the money is CORRECTNESS: what the round must give back is computed here from the stakes, the winning gates told and the ten odds alone, then held against what the
 // client was told (pfe wam), the database (game.roulette_round_player) and the balance after. The wire is heard where the page sends and receives it (sicbo-frames.mjs: the
 // same cc30). Contract: docs/HOP-DONG-ROULETTE.md.
@@ -13,6 +14,7 @@
 //   E2E_PG              the database's connection, for psql (a libpq URL): only the harness's own database
 //   E2E_ARTIFACTS_DIR   where to write the artifacts (default ./e2e-artifacts/roulette-<UTC stamp>)
 //   E2E_CHROME          the browser (default the machine's Chrome)
+//   E2E_VIRTUAL         1: the game host runs the virtual table and the jackpot (e2e/roulette-local.mjs sets them)
 // Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -38,6 +40,7 @@ const GATES_OF_GROUP = (id) => (id <= 37 ? 35 : id <= 98 ? 17 : id <= 113 ? 11 :
 const CHIP = 1_000;
 const AGAIN = [{ gate: 155, taps: 3 }, { gate: 158, taps: 2 }, { gate: 18, taps: 1 }];
 const SECOND_ROUND = { gate: 156, taps: 2 };
+const VIRTUAL = process.env.E2E_VIRTUAL === '1';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const phaseOf = (data) => Number(String(data?.cs ?? '').split(':')[0]);
@@ -212,11 +215,13 @@ function pageHelpers() {
     openTop() { this.director().fireEvent('SHOW_TOP_WINNERS'); return true; },
     // What the button by the seats calls (GameDirector3959.ts:725-726, clickShowPopupListUser).
     openPlayers() { this.director().popupListUserComp.show(); return true; },
+    openJackpotHistory() { this.director().fireEvent('SHOW_JP_HISTORY_POPUP'); return true; },
     popupOn(name) { return Boolean(this.component(name)); },
     closePopups() {
       for (const name of ['PopupHistory3959', 'PopupAnalytic3959', 'PopupTopWinner3959', 'PopupListUser3959', 'PopupHelp3959']) {
         const popup = this.component(name);
-        if (popup && popup.hide) popup.hide();
+        if (popup && name === 'PopupHelp3959') popup.node.active = false;
+        else if (popup && popup.hide) popup.hide();
         else if (popup) popup.node.active = false;
       }
     },
@@ -287,6 +292,15 @@ function requireNoPanic(rec, label, since) {
   return rec.step(`${label}: no catch-up the test did not cause (glt)`, rec.heard('out', 'glt', since).length === 0, rec.heard('out', 'glt', since).map((m) => m.atMs));
 }
 
+// A picture of the table as a player has it: the guide the client shows a new player closed first.
+async function shot(page, rec, name) {
+  await page.evaluate(() => {
+    const help = window.__rl.component('PopupHelp3959');
+    if (help) help.node.active = false;
+  });
+  await page.screenshot({ path: path.join(rec.dir, `${name}.png`) });
+}
+
 async function waitForPhase(rec, phase, gnNot, timeoutMs = ROUND_MS) {
   return rec.next('in', 'tsu', (d) => phaseOf(d) === phase && d.gn !== gnNot, rec.now(), timeoutMs);
 }
@@ -354,7 +368,7 @@ async function run(page, rec, player) {
   const staked = GROUPS.length * CHIP;
   rec.step('cbr: thousands on each gate, the total and the wallet whole', lastCbr && lastCbr.data.ttb === staked && lastCbr.data.mn === SIGNUP_GRANT - staked && Object.keys(thousands(lastCbr.data.pbd)).length === GROUPS.length, lastCbr?.data);
   rec.step('the database took it', psql(`SELECT coalesce(sum(p.stake), 0) FROM game.roulette_round_player AS p WHERE p.player_id = ${playerId}`) === String(staked));
-  await page.screenshot({ path: path.join(rec.dir, 'bets.png') });
+  await shot(page, rec, 'bets');
 
   // The cancel: the client's own button.
   await waitFor(page, () => window.__rl.canCancel(), null, STEP_MS);
@@ -366,11 +380,17 @@ async function run(page, rec, player) {
   const cleared = await waitFor(page, () => Object.values(window.__rl.myStakes() ?? {}).every((a) => !a), null, STEP_MS);
   rec.step('the client took its stakes back', cleared, await page.evaluate(() => window.__rl.myStakes()));
   rec.step('the money is back: the database', psql(`SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = ${playerId}`) === String(SIGNUP_GRANT));
-  const zeroed = await rec.next('in', 'tbr', (d) => thousands(d.tbd)['155'] === 0, cancelSince);
-  rec.step('the table hears the gates at zero (tbr "155:0"), and the client shows nothing on them', zeroed && await waitFor(page, () => !(window.__rl.tableMoney() ?? {})['155'], null, STEP_MS), zeroed?.data);
+  if (VIRTUAL) {
+    // The crowd's money stays on the table: what the database holds of the wallets' is what went to nothing.
+    rec.step('the gates of the wallets are at zero in the database', psql(`SELECT coalesce(sum(g.stake), -1) FROM game.roulette_round_gate AS g JOIN game.roulette_round AS r ON r.id = g.round_id WHERE r.gn = ${gn.slice(1)}`) === '0');
+  } else {
+    const zeroed = await rec.next('in', 'tbr', (d) => thousands(d.tbd)['155'] === 0, cancelSince);
+    rec.step('the table hears the gates at zero (tbr "155:0"), and the client shows nothing on them', zeroed && await waitFor(page, () => !(window.__rl.tableMoney() ?? {})['155'], null, STEP_MS), zeroed?.data);
+  }
+
   rec.step('no toast of a failed cancel', (await page.evaluate(() => window.__rl.toast())) !== 'Huỷ cược thất bại', await page.evaluate(() => window.__rl.toast()));
   await sleep(700);
-  await page.screenshot({ path: path.join(rec.dir, 'cancelled.png') });
+  await shot(page, rec, 'cancelled');
 
   // Bets again, in the same round: from nothing, the client numbering on.
   const againSince = rec.now();
@@ -404,12 +424,12 @@ async function run(page, rec, player) {
   const fired = await waitFor(page, (n) => window.__rl.fired.at(-1) === n, number, 60_000);
   rec.step('the client throws the ball at the number it was told (TableManager3959.fire)', fired, await page.evaluate(() => window.__rl.fired));
   await waitFor(page, () => window.__rl.table().ballPhase === 2, null, 30_000);
-  await page.screenshot({ path: path.join(rec.dir, `ball-on-${number}.png`) });
+  await shot(page, rec, `ball-on-${number}`);
   requireNoPanic(rec, 'round 1', roundSince);
 
   // ---- Round 2: a lost network in the middle of the bets.
   const start2 = await rec.next('in', 'tsu', (d) => phaseOf(d) === 0 && d.gn !== gn, rec.now(), ROUND_MS);
-  rec.step('round 2 opens with the last number first on the road', start2 && String(start2.data.rh).startsWith(`${number}:0:0`), start2?.data?.rh);
+  rec.step('round 2 opens with the last number first on the road', start2 && String(start2.data.rh).split(',')[0].split(':')[0] === String(number), start2?.data?.rh);
   const betting2 = await rec.next('in', 'tsu', (d) => phaseOf(d) === 1 && d.gn !== gn, rec.now(), ROUND_MS);
   if (!rec.step('round 2: bets open', betting2)) return;
   await waitFor(page, () => { const s = window.__rl.component('BettingState3959'); return s && s.isRunning(); }, null, STEP_MS);
@@ -456,9 +476,44 @@ async function run(page, rec, player) {
     rec.step('a catch-up in phase 4 has the number and the phase', mst2 && mst2.data[playerId]?.dr === pfe2.data.dr && phaseOf(mst2.data[playerId]) === 4, mst2?.data?.[playerId]);
   }
 
+  if (VIRTUAL) await jackpotRound(page, rec, pfe2?.data?.gn);
+
   rec.step('no 5xx', rec.httpErrors.length === 0, rec.httpErrors);
   rec.step('no page error', rec.pageErrors.length === 0, rec.pageErrors.slice(0, 8));
   rec.step('the books reconcile: escrow of ended rounds is empty', psql('SELECT count(*) FROM game.roulette_round AS r JOIN ledger.account AS a ON a.kind = 60 AND a.owner_id = r.id WHERE r.status IN (3, 4) AND a.balance <> 0') === '0');
+}
+
+// The virtual table on screen and the jackpot popped by an operator, as the worker's jackpot-pop asks it: on 17, in a round the player holds nothing on it.
+async function jackpotRound(page, rec, lastGn) {
+  const betting = await rec.next('in', 'tsu', (d) => phaseOf(d) === 1 && d.gn !== lastGn, rec.now(), ROUND_MS);
+  if (!rec.step('round 3: bets open, the table at its count', betting && betting.data.cp > 7, betting?.data?.cp)) return;
+  const answer = psql("SELECT game.admin_ask_roulette_jackpot(427::smallint, 18::smallint, 'admin:e2e', NULL)::text");
+  rec.step('the operator asks the jackpot on 17', answer.includes('"id"'), answer);
+  await sleep(6_000);
+  rec.step('the table shows the crowd\'s chips', rec.heard('in', 'tbr', betting.atMs).some((m) => (m.data.lbd ?? []).some((entry) => entry.a)), rec.heard('in', 'tbr', betting.atMs).length);
+  await shot(page, rec, 'virtual-table');
+  const pfe = await rec.next('in', 'pfe', (d) => d.gn === betting.data.gn, betting.atMs, ROUND_MS);
+  if (!rec.step('the round pops: the ball on 17, the gold on it, the title', pfe && pfe.data.dr === 17 && pfe.data.nw === '17' && pfe.data.jp > 0 && pfe.data.jaw === 50_000_000, pfe?.data)) return;
+  rec.step('the client throws the ball at it', await waitFor(page, () => window.__rl.fired.at(-1) === 17, null, 60_000), await page.evaluate(() => window.__rl.fired));
+  await sleep(4_000);
+  await shot(page, rec, 'wealth-god');
+  await waitFor(page, () => window.__rl.table().ballPhase === 2, null, 30_000);
+  await sleep(3_000);
+  await shot(page, rec, 'jackpot-on-17');
+  const next = await rec.next('in', 'tsu', (d) => phaseOf(d) === 0 && d.gn !== betting.data.gn, rec.now(), ROUND_MS);
+  rec.step('the next round: the road\'s cell framed, the meter at its seed', next && String(next.data.rh).startsWith('17:5:1') && next.data.ja === 50_000_000, next && { rh: next.data.rh, ja: next.data.ja });
+  const since = rec.now();
+  await page.evaluate(() => window.__rl.openJackpotHistory());
+  let call = null;
+  for (let i = 0; i < 100 && !call; i++) {
+    call = rec.calls.find((c) => c.atMs >= since && c.path === '/cc30/jackpothistory/rng');
+    await sleep(100);
+  }
+  rec.step('the jackpot\'s history popup asks, answered 200', call?.status === 200, call);
+  await sleep(1_500);
+  await shot(page, rec, 'jackpot-history');
+  rec.step('no 5xx after it', rec.httpErrors.length === 0, rec.httpErrors);
+  rec.step('no page error after it', rec.pageErrors.length === 0, rec.pageErrors.slice(0, 8));
 }
 
 async function main() {

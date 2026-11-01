@@ -24,6 +24,14 @@ const DOZENS: ReadonlyArray<{ gate: number; name: string }> = [{ gate: 152, name
 const EVEN_MONEY: ReadonlyArray<{ gate: number; name: string }> = [
   { gate: 159, name: '1 – 18' }, { gate: 158, name: 'Chẵn' }, { gate: 155, name: 'Đỏ' }, { gate: 156, name: 'Đen' }, { gate: 157, name: 'Lẻ' }, { gate: 160, name: '19 – 36' },
 ]
+const POP_REFUSED: Record<string, string> = {
+  closed: 'Không có ván đang nhận cược.',
+  wallet: 'Có người thật đang cược đúng số này.',
+  forced: 'Đang có số đã đặt: hãy huỷ số chờ trước.',
+  standing: 'Ván này đã có lệnh nổ.',
+  no_pool: 'Game chưa có hũ.',
+  gate: 'Chỉ nổ ở một số.',
+}
 const IS_OUTSIDE = (gate: number): boolean => gate >= 149
 const IS_STRAIGHT = (gate: number): boolean => gate <= 37
 
@@ -173,6 +181,25 @@ export default function Roulette({ onExpired }: { onExpired: () => void }): Reac
     if (r.ok) { toast('info', 'Đã huỷ số chờ.'); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
     else toast('err', 'Không huỷ được.')
+  }
+
+  // The jackpot's ask, of the round running, on the chosen number's gate (number + 1): the admin's own, by the same call as Rồng Hổ's (V193).
+  async function popJackpot(): Promise<void> {
+    if (number === null) return
+    setBusy(true)
+    const r = await api.askRongHoJackpot(GID, number + 1, null)
+    setBusy(false)
+    if (!r.ok) {
+      if (r.status === 401) onExpired()
+      else if (r.error === 'disabled') toast('err', 'Chỉ nổ được khi đăng ký đóng.')
+      else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
+      else toast('err', 'Không hẹn nổ được.')
+    } else if (r.value.status === 'asked') {
+      toast('ok', `Đã hẹn nổ hũ số ${number} ở ván #${r.value.gn ?? round?.gn}.`)
+      setReload((x) => x + 1)
+    } else {
+      toast('err', POP_REFUSED[r.value.reason ?? ''] ?? 'Không hẹn nổ được.')
+    }
   }
 
   async function saveAutoLose(): Promise<void> {
@@ -329,6 +356,19 @@ export default function Roulette({ onExpired }: { onExpired: () => void }): Reac
             <button type="button" className="btn rl-go" disabled={busy || number === null} onClick={() => void setCau()}>
               {number === null ? 'Chọn một số' : `Đặt số ${number}`}
             </button>
+          </div>
+
+          <div className="card card-pad reveal d3">
+            <div className="card-head"><h3>Hũ Thần Tài</h3><span className="sub">{table?.jackpot == null ? 'chưa có hũ' : money(table.jackpot)}</span></div>
+            <p className="rl-dim">Nổ ở số đang chọn, cho khách ảo trên số đó, tại lần chốt cược của ván đang chạy. Người thật cược đúng số, hoặc có số đã đặt, thì lệnh bị huỷ.</p>
+            <button type="button" className="btn rl-go" disabled={busy || number === null || !open} onClick={() => void popJackpot()}>
+              {number === null ? 'Chọn một số' : `Nổ hũ số ${number} · phiên #${round?.gn ?? '—'}`}
+            </button>
+            {table?.ask ? (
+              <p className="rl-dim">
+                Lệnh số {table.ask.gate - 1}: {table.ask.status === 1 ? 'đang chờ chốt cược' : table.ask.status === 2 ? `đã nổ ${money(table.ask.amount ?? 0)}` : table.ask.reason ?? 'đã huỷ'}
+              </p>
+            ) : null}
           </div>
 
           <div className="card card-pad reveal d3">

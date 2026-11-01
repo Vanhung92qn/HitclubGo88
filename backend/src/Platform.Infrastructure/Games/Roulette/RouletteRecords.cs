@@ -1,4 +1,5 @@
 using Games.Roulette;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.Roulette;
 
@@ -21,6 +22,7 @@ public sealed record RouletteLease(string Host, Guid HolderId, long Epoch);
 /// </summary>
 /// <param name="Result">Where the ball lands, 0..36; never on the wire before phase 4.</param>
 /// <param name="Steered">One of the admin's levers chose the result.</param>
+/// <param name="LuckyNumbers">The numbers the Wealth God scattered gold on (<see cref="WealthGod"/>); secret as the result is.</param>
 public sealed record RouletteRoundRecord(
     long Id,
     long Gn,
@@ -31,7 +33,8 @@ public sealed record RouletteRoundRecord(
     DateTimeOffset? SettledAt,
     DateTimeOffset? VoidedAt,
     int? Result,
-    bool Steered)
+    bool Steered,
+    IReadOnlyList<int>? LuckyNumbers = null)
 {
     /// <summary>Live: its money is not done (open, closed, frozen to void).</summary>
     public bool IsLive => Status is RouletteRoundStatus.Open or RouletteRoundStatus.Closed or RouletteRoundStatus.Voiding;
@@ -69,10 +72,17 @@ public enum RouletteLever
 
     /// <summary>The standing auto-lose dial (game.result_control): a number that keeps the house the most.</summary>
     AutoLose = 2,
+
+    /// <summary>An operator's ask that popped the jackpot (game.jackpot_pop): the ball lands on its number.</summary>
+    Jackpot = 3,
 }
 
+/// <summary>A settled round as the road and the statistics draw it: its number, whether the Wealth God came, whether the jackpot popped.</summary>
+public readonly record struct RouletteRoadRow(int Number, bool Lucky, bool Popped);
+
 /// <summary>A close: whether it applied, the number it wrote, and the lever that chose it, if any.</summary>
-public sealed record RouletteClose(bool Closed, int? Result, RouletteLever? Lever);
+/// <param name="Jackpot">The round's ask, as the close decided it; null when it had none.</param>
+public sealed record RouletteClose(bool Closed, int? Result, RouletteLever? Lever, JackpotPop? Jackpot = null);
 
 /// <summary>A batch of requests posted as one ledger transaction; <see cref="Key"/> is the same on every resend of it.</summary>
 public sealed record RouletteBetBatch(long RoundId, string Key, IReadOnlyList<BetRequest> Requests);

@@ -7,6 +7,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
@@ -38,6 +39,9 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
 
     /// <summary>The cryptographic source of the wheel and of the admin levers: the spin, the auto-lose roll, a pick among equals.</summary>
     private static readonly CryptoRandomSource Spinner = new();
+
+    /// <summary>The close's savepoint before the jackpot's statements: refused, they are undone, the round closes, the next close cancels the ask.</summary>
+    private const string JackpotSavepoint = "jackpot";
 
     /// <summary>The close's savepoint before the levers' statements: refused, they are undone and the close goes on.</summary>
     private const string LeverSavepoint = "levers";
@@ -243,7 +247,16 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
     /// lease is not held — or was taken only AFTER the close time: no driver was there, and the round is refunded
     /// (<see cref="FreezeMissedCloseAsync"/>).
     /// </summary>
-    public async Task<RouletteClose> CloseAsync(RouletteLease lease, long roundId, CancellationToken cancellationToken)
+    public Task<RouletteClose> CloseAsync(RouletteLease lease, long roundId, CancellationToken cancellationToken) =>
+        CloseAsync(lease, roundId, null, cancellationToken);
+
+    /// <summary>
+    /// The close (<see cref="CloseAsync(RouletteLease, long, CancellationToken)"/>) deciding the game's jackpot ask in its transaction when <paramref name="jackpot"/> is given (docs/THIET-KE-HU.md model A;
+    /// docs/THIET-KE-ROULETTE.md §4.15; the lab only, as the levers): the set result first, then the ask — auto-lose gives way to an ask that will pop —, then the dial. The round's stakes add to the pool and
+    /// the ask is decided: popped, the ball lands on its number; cancelled, with the reason, on a gate a wallet holds a stake on, or a round whose number was set. The Wealth God (<see cref="WealthGod"/>) comes here
+    /// too, and a round it comes to ends later. A statement of the jackpot's the database refuses rolls back to its savepoint: the round closes without its jackpot, and the next close cancels the ask.
+    /// </summary>
+    public async Task<RouletteClose> CloseAsync(RouletteLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         var spin = Wheel.Spin(Spinner);
@@ -266,6 +279,7 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        long gn;
         await using (var locking = new NpgsqlCommand(
             $"""
             {SelectRound}
@@ -278,13 +292,30 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
         {
             AddLease(locking, lease);
             locking.Parameters.Add(Bigint(roundId));
-            if (await ReadRoundAsync(locking, cancellationToken).ConfigureAwait(false) is null)
+            if (await ReadRoundAsync(locking, cancellationToken).ConfigureAwait(false) is not { } locked)
             {
                 return new RouletteClose(false, null, null);
             }
+
+            gn = locked.Gn;
         }
 
-        // A fresh statement: every batch and cancel the lock waited for has committed, and none can follow it.
+        // Fresh statements: every batch and cancel the lock waited for has committed, and none can follow it. First what the jackpot sees: an ask that will pop makes auto-lose give way.
+        JackpotSight? sight = null;
+        if (jackpot is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                sight = await SeeJackpotAsync(connection, transaction, roundId, jackpot, cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException)
+            {
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                sight = null;
+            }
+        }
+
         var number = spin;
         RouletteLever? lever = null;
         long? appliedOverride = null;
@@ -309,7 +340,7 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
             if (lever is null)
             {
                 var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
-                if (bets.Count > 0)
+                if (bets.Count > 0 && sight is not { WillPop: true })
                 {
                     int percent;
                     await using (var control = new NpgsqlCommand(
@@ -335,10 +366,36 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
             (number, lever, appliedOverride) = (spin, null, null);
         }
 
+        // The round in the pool, its ask decided, the Wealth God's gold.
+        JackpotPop? decided = null;
+        IReadOnlyList<int> lucky = [];
+        if (jackpot is not null && sight is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                decided = await JackpotStore.CloseRoundWithinAsync(
+                    connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.WalletGates, lever is not null, jackpot, gate => [gate - 1], cancellationToken).ConfigureAwait(false);
+                if (decided is { Status: JackpotPopStatus.Popped } pop)
+                {
+                    number = pop.Gate - 1;
+                    lever = RouletteLever.Jackpot;
+                }
+            }
+            catch (PostgresException)
+            {
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                decided = null;
+            }
+
+            lucky = WealthGod.Numbers(number, decided is { Status: JackpotPopStatus.Popped }, Spinner);
+        }
+
         await using (var close = new NpgsqlCommand(
             $"""
             UPDATE game.roulette_round AS r
-               SET status = {(short)RouletteRoundStatus.Closed}, closed_at = clock_timestamp(), result = $5, steered = $6
+               SET status = {(short)RouletteRoundStatus.Closed}, closed_at = clock_timestamp(), result = $5, steered = $6, lucky_numbers = $7,
+                   ends_at = CASE WHEN cardinality($7) > 0 THEN r.ends_at + $8 ELSE r.ends_at END
              WHERE r.id = $4 AND r.status = {(short)RouletteRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
             """,
@@ -349,6 +406,8 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
             close.Parameters.Add(Bigint(roundId));
             close.Parameters.Add(Smallint((short)number));
             close.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = lever is not null });
+            close.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = lucky.Select(number => (short)number).ToArray() });
+            close.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Interval, Value = WealthGod.LongerFinish });
             if (await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             {
                 throw new InvalidOperationException($"Roulette round {roundId} was locked to close and did not close.");
@@ -370,8 +429,35 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
         }
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new RouletteClose(true, number, lever);
+        return new RouletteClose(true, number, lever, decided);
     }
+
+    /// <summary>
+    /// What the jackpot sees of a closing round, after the close's lock: the wallets' live stake (it adds to the pool), the gates a wallet holds a stake on (an ask on one of them is cancelled, as Rồng Hổ's), and whether the
+    /// round's ask will pop: on a gate no wallet holds, with names of the virtual table on it.
+    /// </summary>
+    private async Task<JackpotSight> SeeJackpotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, JackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        long walletStake = 0;
+        var walletGates = new HashSet<int>();
+        await using (var gates = new NpgsqlCommand("SELECT g.gate, g.stake FROM game.roulette_round_gate AS g WHERE g.round_id = $1 AND g.stake > 0", connection, transaction))
+        {
+            gates.Parameters.Add(Bigint(roundId));
+            await using var reader = await gates.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                walletGates.Add(reader.GetInt16(0));
+                walletStake += reader.GetInt64(1);
+            }
+        }
+
+        var ask = await JackpotStore.ReadAskedWithinAsync(connection, transaction, GameId, roundId, cancellationToken).ConfigureAwait(false);
+        var willPop = ask is not null && !walletGates.Contains(ask.Gate) && jackpot.NamesByGate.GetValueOrDefault(ask.Gate) is { Count: > 0 };
+        return new JackpotSight(walletStake, walletGates, willPop);
+    }
+
+    private sealed record JackpotSight(long WalletStake, IReadOnlySet<int> WalletGates, bool WillPop);
 
     /// <summary>Freezes an open round to void it (1 → 5) when the game stops with nobody to hand it to, while it is NOT YET due to close.</summary>
     public async Task<bool> FreezeForVoidAsync(RouletteLease lease, long roundId, CancellationToken cancellationToken)
@@ -1281,6 +1367,30 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
         return totals;
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RouletteRoadRow>> ReadRoadAsync(int limit, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT r.result, cardinality(r.lucky_numbers) > 0,
+                   EXISTS (SELECT 1 FROM game.jackpot_pop AS p WHERE p.game_id = r.game_id AND p.round_id = r.id AND p.status = {(short)JackpotPopStatus.Popped})
+              FROM game.roulette_round AS r
+             WHERE r.game_id = $1 AND r.status = {(short)RouletteRoundStatus.Settled}
+             ORDER BY r.gn DESC
+             LIMIT $2
+            """);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = limit });
+        var road = new List<RouletteRoadRow>(limit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            road.Add(new RouletteRoadRow(reader.GetInt16(0), reader.GetBoolean(1), reader.GetBoolean(2)));
+        }
+
+        return road;
+    }
+
     /// <summary>
     /// Where the ball landed in the newest settled rounds, newest first: the table's road, its hot and cold numbers. A round not
     /// yet settled is never among them — its result is secret until phase 4, which begins with the settlement.
@@ -1416,12 +1526,12 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
     private const string RoundColumns =
         """
         r.id, r.gn, r.status, r.min_stake, r.opens_at, r.betting_at, r.closes_at, r.settles_at, r.ends_at,
-        r.closed_at, r.settled_at, r.voided_at, r.result, r.steered
+        r.closed_at, r.settled_at, r.voided_at, r.result, r.steered, r.lucky_numbers
         """;
 
     private const string SelectRound = $"SELECT {RoundColumns} FROM game.roulette_round AS r";
 
-    private const int RoundColumnCount = 14;
+    private const int RoundColumnCount = 15;
 
     private static async Task<RouletteRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
@@ -1445,7 +1555,8 @@ public sealed class RouletteRoundStore(NpgsqlDataSource dataSource, PostgresLedg
             MaybeAt(10),
             MaybeAt(11),
             reader.IsDBNull(12) ? null : reader.GetInt16(12),
-            reader.GetBoolean(13));
+            reader.GetBoolean(13),
+            [.. reader.GetFieldValue<short[]>(14).Select(number => (int)number)]);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------

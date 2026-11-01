@@ -12,6 +12,7 @@
 --     gave back (once settled). A player who cancelled all it held is shown with a stake of 0: what it did is what the page is for.
 --   * history: the newest 150 settled rounds' numbers, newest first: the largest block the statistics popups show.
 --   * pending: the set result waiting for the next close.
+--   * jackpot: the pool's amount, and the newest round's ask: its gate and what became of it.
 --
 -- Cheap on every refresh (the page polls no faster than every 2 s): the newest round by the (game_id, gn) key, its gates and bets by round_id, a handful of real bettors with keyed
 -- lookups, 150 settled rounds by the same key. Live-safe (LiveMigration): one function, its grants and its owner — nothing a running round holds a lock on.
@@ -102,6 +103,16 @@ AS $$
                   FROM game.roulette_result_override AS o
                  WHERE o.game_id = p_game_id AND o.status = 1
             ) AS y
+        ),
+        'jackpot', (SELECT j.amount FROM game.jackpot_pool AS j WHERE j.game_id = p_game_id),
+        'ask', (
+            SELECT to_jsonb(z) FROM (
+                SELECT a.gate, a.status, a.reason, a.amount, a.asked_by AS "askedBy"
+                  FROM game.jackpot_pop AS a JOIN live AS l ON l.id = a.round_id
+                 WHERE a.game_id = p_game_id
+                 ORDER BY a.id DESC
+                 LIMIT 1
+            ) AS z
         )
     );
 $$;

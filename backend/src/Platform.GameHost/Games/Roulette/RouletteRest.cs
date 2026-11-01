@@ -24,6 +24,8 @@ internal static class RouletteRest
 
     public const string TablePlayersPath = Cc30Rest.Prefix + RouletteWire.TablePlayersPath;
 
+    public const string JackpotHistoryPath = Cc30Rest.Prefix + RouletteWire.JackpotHistoryPath;
+
     /// <summary>The rounds of the road the statistics list (the client asks latestSize=100, PopupAnalytic3959.ts:135-155).</summary>
     public const int LatestRounds = 100;
 
@@ -32,6 +34,9 @@ internal static class RouletteRest
 
     /// <summary>The page the players list asks: MAX_PLAYER_PER_PAGE 8 + MAX_SEAT 7 (PopupListUser3959.ts:126-135; Config3959.ts:79, 188). What an empty body gets.</summary>
     public const int PlayersPageSize = 15;
+
+    /// <summary>The page of the jackpot's history the client asks (PopupJackpotHistory3959.ts:128-140).</summary>
+    public const int JackpotPageSize = 5;
 
     /// <summary>The most bytes of a page's body read: the client's is about thirty.</summary>
     private const int PageBodyLimit = 256;
@@ -51,6 +56,7 @@ internal static class RouletteRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<RouletteRoom>(),
+            app.Services.GetRequiredService<RouletteJackpot>(),
             // The virtual top: with the virtual table on and its own switch (RouletteBotOptions).
             app.Services.GetRequiredService<RouletteBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
                 ? app.Services.GetRequiredService<RouletteVirtualTop>()
@@ -61,6 +67,7 @@ internal static class RouletteRest
         app.MapGet(StatisticPath, (HttpContext http) => StatisticAsync(http, rest));
         app.MapGet(TopWinnersPath, (HttpContext http) => TopWinnersAsync(http, rest));
         app.MapPost(TablePlayersPath, (HttpContext http) => TablePlayersAsync(http, rest));
+        app.MapGet(JackpotHistoryPath, (HttpContext http) => JackpotHistoryAsync(http, rest));
         return app;
     }
 
@@ -70,10 +77,11 @@ internal static class RouletteRest
     /// </summary>
     private static Task StatisticAsync(HttpContext http, Rest rest) => Cc30Rest.RespondAsync(http, rest.Common, async cancellationToken =>
     {
-        var numbers = await rest.Database.BoundedAsync(ct => rest.Rounds.ReadResultsAsync(RoundStatistics.Sizes.Max(), ct), cancellationToken);
+        var road = await rest.Database.BoundedAsync(ct => rest.Rounds.ReadRoadAsync(RoundStatistics.Sizes.Max(), ct), cancellationToken);
+        List<int> numbers = [.. road.Select(row => row.Number)];
         return RouletteRestBodies.Statistic(
             numbers.Count == 0 ? [] : [.. RoundStatistics.Sizes.Select(size => RouletteNarration.Block(RoundStatistics.Of(numbers, size)))],
-            [.. numbers.Take(LatestRounds).Select(number => new RouletteRoadCell(number))]);
+            [.. road.Take(LatestRounds).Select(RouletteNarration.Cell)]);
     });
 
     /// <summary>
@@ -95,6 +103,15 @@ internal static class RouletteRest
         }
 
         return RouletteRestBodies.TopWinners([.. winners.Select(winner => new RouletteWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
+    });
+
+    /// <summary>The jackpot's history popup (PopupJackpotHistory3959.ts:128-160; params from, size): its pops, newest first, none while the jackpot does not run.</summary>
+    private static Task JackpotHistoryAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
+    {
+        var size = Cc30Rest.Parameter(http.Request, "size", JackpotPageSize, 1, PageLimit);
+        var from = Cc30Rest.Parameter(http.Request, "from", 0, 0, int.MaxValue);
+        var (pops, count) = await rest.Jackpot.HistoryAsync(size, from, cancellationToken);
+        return RouletteRestBodies.JackpotHistory(count, pops);
     });
 
     /// <summary>The table's players list, a page of it (BTGameState.ts:1744-1762; PopupListUser3959.ts:126-147): everybody at the table, the richest first.</summary>
@@ -139,7 +156,7 @@ internal static class RouletteRest
 
     /// <summary>What the calls are answered from.</summary>
     private sealed record Rest(
-        Cc30RestServices Common, IRouletteRoundStore Rounds, RouletteHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, RouletteRoom Room, RouletteVirtualTop? Top)
+        Cc30RestServices Common, IRouletteRoundStore Rounds, RouletteHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, RouletteRoom Room, RouletteJackpot Jackpot, RouletteVirtualTop? Top)
     {
         public DatabaseWork Database => Common.Database;
     }

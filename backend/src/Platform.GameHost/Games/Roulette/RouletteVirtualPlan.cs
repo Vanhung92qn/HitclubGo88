@@ -1,5 +1,6 @@
 using Games.Roulette;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Roulette;
 
 namespace Platform.GameHost.Games.Roulette;
@@ -38,6 +39,11 @@ internal static class RouletteVirtualPlan
     public const double FlightSpread = 1.2;
 
     private const ulong SeatSalt = 0x3959_5EA7_0000_0002UL;
+    private const ulong JackpotSalt = 0x3959_50B0_0000_0004UL;
+
+    /// <summary>The most names that share a pop on a number no seated guest is on.</summary>
+    private const int MostSharing = 4;
+
     private const ulong CrowdSalt = 0x3959_C20D_0000_0003UL;
 
     /// <summary>
@@ -94,6 +100,65 @@ internal static class RouletteVirtualPlan
         }
 
         return new RouletteVirtualRound(roundId, frame, richestFirst, told);
+    }
+
+    /// <summary>
+    /// What a round shows staked by its close (every frame: it all adds to the pool, as the players' stakes do), and who shares a pop on each number's straight gate: the seated guests the round shows on it; on a number none of
+    /// them is on, a few of the round's guests chosen from its id, as the crowd's chips on that number or a chip of the table's, since the names of "a" are nobody's. The players see the share only in the jackpot's history.
+    /// </summary>
+    public static JackpotClose ShownToTheClose(RouletteVirtualRound round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        var crowd = new Dictionary<int, long>();
+        var seated = new Dictionary<int, Dictionary<long, long>>();
+        long staked = 0;
+        foreach (var frame in round.Frames)
+        {
+            foreach (var (gate, amount) in frame.Crowd)
+            {
+                crowd[gate] = crowd.GetValueOrDefault(gate) + amount;
+                staked += amount;
+            }
+
+            foreach (var bet in frame.Guests)
+            {
+                staked += bet.Amount;
+                if (!seated.TryGetValue(bet.GateId, out var names))
+                {
+                    seated[bet.GateId] = names = [];
+                }
+
+                names[bet.PlayerId] = names.GetValueOrDefault(bet.PlayerId) + bet.Amount;
+            }
+        }
+
+        var displayNames = round.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.DisplayName);
+        var byGate = new Dictionary<int, IReadOnlyList<JackpotStake>>();
+        if (round.Guests.Count > 0)
+        {
+            for (var number = 0; number < Wheel.Pockets; number++)
+            {
+                var gate = Gates.StraightOf(number);
+                if (seated.TryGetValue(gate, out var on))
+                {
+                    byGate[gate] = [.. on.OrderBy(guest => guest.Key).Select(guest => new JackpotStake(guest.Key, displayNames[guest.Key], guest.Value))];
+                    continue;
+                }
+
+                var random = new Random(Seed(round.RoundId, JackpotSalt, gate));
+                var count = Math.Min(round.Guests.Count, 1 + random.Next(MostSharing));
+                var amount = Math.Max(RoundChip, crowd.GetValueOrDefault(gate) / count / RouletteChips.Smallest * RouletteChips.Smallest);
+                var drawn = new HashSet<long>();
+                while (drawn.Count < count)
+                {
+                    drawn.Add(round.Guests[random.Next(round.Guests.Count)].PlayerId);
+                }
+
+                byGate[gate] = [.. drawn.Order().Select(guest => new JackpotStake(guest, displayNames[guest], amount))];
+            }
+        }
+
+        return new JackpotClose(staked, byGate);
     }
 
     /// <summary>

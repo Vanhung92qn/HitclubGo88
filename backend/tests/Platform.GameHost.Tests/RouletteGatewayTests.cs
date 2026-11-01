@@ -531,6 +531,80 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
         Assert.InRange(text.Length, 1, RouletteChatComposer.MaxLength);
     }
 
+    /// <summary>
+    /// The jackpot end to end (docs/THIET-KE-ROULETTE.md §4.15): the meter at the join, an operator's ask on 17, the round thrown on it, the gold and the title in pfe, the meter back at the seed, the cell of the road framed, the
+    /// history popup. The player's bet on another gate is settled by the number and the pool takes it; no share reaches it.
+    /// </summary>
+    [Fact]
+    public async Task An_operators_ask_pops_the_jackpot_on_its_number_shared_to_the_virtual_tables_names()
+    {
+        const int Names = 40;
+        await using var host = await HostAsync(signUpClosed: true, virtualTable: true, crowdNames: Names, jackpot: true);
+        var names = new List<long>();
+        for (var i = 1; i <= Names; i++)
+        {
+            names.Add((await host.SignUpAsync($"roulpot{i:00}", $"roulpotshow{i:00}")).PlayerId);
+        }
+
+        await using (var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', names)})"))
+        {
+            await kind.ExecuteNonQueryAsync(Ct);
+        }
+
+        var player = await host.SignUpAsync("roul010", "roulshow10");
+        var token = player.Tokens.AccessToken;
+        var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await using var client = await host.ConnectAsync(token);
+        var nlr = await JoinAsync(client, token);
+        Assert.True(nlr[RouletteRoom.TableId]!["ja"]!.GetValue<long>() >= 50_000_000);
+        await client.OpenChannelAsync(RouletteRoom.TableNamespace);
+
+        // A round from its start: its guests are seated by then.
+        var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
+        var gn = start.Data["gn"]!.GetValue<string>();
+        await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1 && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        await client.RequestAsync("client-betting-request", Bet(token, gn, 1, Stakes(("157", 5_000)), "b-1"));
+        await client.NextAsync(m => m.Event == "cbr", Ct);
+        var asked = await new Platform.Infrastructure.Games.Roulette.RouletteJackpotAsker(host.Db.App).AskAsync(427, 18, "the tests", null, Ct);
+        Assert.True(asked.Stands, asked.Refusal);
+
+        var pfe = await client.NextAsync(m => m.Event == "pfe" && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        Assert.Equal(17, pfe.Data["dr"]!.GetValue<int>());
+        Assert.Equal("17", pfe.Data["nw"]!.GetValue<string>());
+        var popped = pfe.Data["jp"]!.GetValue<long>();
+        Assert.True(popped > 50_000_000, $"{popped}");
+        Assert.Equal(popped, pfe.Data["ja"]!.GetValue<long>());
+        Assert.Equal(50_000_000, pfe.Data["jaw"]!.GetValue<long>());
+        Assert.Null(pfe.Data["jpw"]);
+        // 17 is odd: its bet pays twice, and only that.
+        Assert.Equal(10_000, pfe.Data["wam"]!.GetValue<long>());
+        Assert.Equal(Grant + 5_000, await BalanceAsync(host, player.PlayerId));
+
+        var caughtUp = await CatchUpAsync(client, token, "g-1");
+        Assert.Equal("17", caughtUp[id]!["nw"]!.GetValue<string>());
+        Assert.Equal(popped, caughtUp[id]!["jp"]!.GetValue<long>());
+
+        // The next round: the road's cell framed, the meter at the seed or what the next close will add.
+        var next = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0 && m.Data["gn"]!.GetValue<string>() != gn, Ct);
+        Assert.StartsWith("17:5:1", next.Data["rh"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(50_000_000, next.Data["ja"]!.GetValue<long>());
+
+        using var http = host.CreateClient();
+        using var ask = new HttpRequestMessage(HttpMethod.Get, "/cc30/jackpothistory/rng?serviceId=ktrng_3959&from=0&size=5&type=GRAND");
+        ask.Headers.TryAddWithoutValidation("Authorization", token);
+        using var answer = await http.SendAsync(ask, Ct);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        var history = JsonNode.Parse(await answer.Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal(1, history["total"]!.GetValue<long>());
+        var line = history["data"]![0]!;
+        Assert.Equal(gn, line["gn"]!.GetValue<string>());
+        Assert.Equal(popped, line["jpAmt"]!.GetValue<long>());
+        Assert.Equal(18, line["extDt"]!["gate"]!.GetValue<int>());
+        Assert.NotEmpty(line["pl"]!.AsArray());
+        Assert.All(line["pl"]!.AsArray(), winner => Assert.StartsWith("roulpotshow", winner!["dn"]!.GetValue<string>(), StringComparison.Ordinal));
+        Assert.Equal(popped, line["pl"]!.AsArray().Sum(winner => winner!["winAmt"]!.GetValue<long>()));
+    }
+
     /// <summary>A chat line of the table, under its writer's id, the id written once (as Sicbo's and Baccarat's).</summary>
     [Fact]
     public async Task A_chat_line_is_told_to_the_table_and_kept()
@@ -643,8 +717,9 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
     /// <param name="open">The game's switch opened for the test; it comes in closed from its migration, and then no round is played.</param>
     /// <param name="virtualTable">The virtual table on (Roulette:Bots:Enabled): off by default.</param>
     /// <param name="botChat">Its chat on too.</param>
+    /// <param name="jackpot">The game's jackpot on: it runs only with sign-up closed.</param>
     /// <param name="crowdNames">When above 0, the crowd's names split for that many (Crowd:Uses naming the game's seats and guests, each name in its place for its whole stint).</param>
-    private async Task<RouletteHost> HostAsync(bool signUpClosed = false, bool open = true, bool virtualTable = false, bool botChat = false, int crowdNames = 0)
+    private async Task<RouletteHost> HostAsync(bool signUpClosed = false, bool open = true, bool virtualTable = false, bool botChat = false, int crowdNames = 0, bool jackpot = false)
     {
         var db = await fixture.CreateDatabaseAsync();
         if (open)
@@ -652,7 +727,7 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
             Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(427, open: true, "the tests", "open for the tests", Ct));
         }
 
-        return new RouletteHost(db, signUpClosed, virtualTable, botChat, crowdNames);
+        return new RouletteHost(db, signUpClosed, virtualTable, botChat, crowdNames, jackpot);
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, Roulette on the short schedule.</summary>
@@ -662,9 +737,11 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
         private readonly bool _virtualTable;
         private readonly bool _botChat;
         private readonly int _crowdNames;
+        private readonly bool _jackpot;
 
-        public RouletteHost(TestDatabase db, bool signUpClosed, bool virtualTable, bool botChat, int crowdNames)
+        public RouletteHost(TestDatabase db, bool signUpClosed, bool virtualTable, bool botChat, int crowdNames, bool jackpot)
         {
+            _jackpot = jackpot;
             Db = db;
             _signUpClosed = signUpClosed;
             _virtualTable = virtualTable;
@@ -708,6 +785,11 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
             if (_signUpClosed)
             {
                 builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
+            }
+
+            if (_jackpot)
+            {
+                builder.UseSetting("Jackpot:Games:427:Enabled", "true");
             }
 
             if (_virtualTable)

@@ -232,10 +232,10 @@ Khác Baccarat: 157 cửa. Đề xuất [số của agent, chưa đo]:
 
 "Game hũ mới: theo Mô hình A" là quy định có sẵn của chủ dự án; câu hỏi ở đây là có làm ở game này không (Kim Tài chốt không). Khi làm:
 - **Hũ ảo**, tách sổ cái; mầm 50 tr, góp 50 phần vạn tổng cược ván gồm bàn ảo, không trần (số của Tứ Linh, §10).
-- **Chỉ nổ khi admin set** (`jackpot-pop 427 --gate <số>`): lúc khoá, số ép = số nổ, `nw` chứa nó, chia cho khách ảo trên cửa đó; `jp` > 0, `jaw`, `rh`/`isWinJp`, lịch sử hũ.
+- **Chỉ nổ khi admin set** (`jackpot-pop 427 --gate <id cửa số đơn = số + 1>`, hoặc nút ở trang admin): lúc khoá, số ép = số nổ, `nw` chứa nó, chia cho khách ảo trên cửa đó; `jp` > 0, `jaw`, `rh`/`isWinJp`, lịch sử hũ. Số không có khách ngồi nào cược: chia cho vài khách của ván, rút theo id ván (`RouletteVirtualPlan.ShownToTheClose`); người chơi chỉ thấy tên ở lịch sử hũ.
 - **Thần Tài trang trí** để khớp ảnh luật "mỗi ván có tỷ lệ xuất hiện": X % ván thường (đề xuất 10 %) gửi `nw` 1–3 số **khác kết quả** ⇒ Thần Tài rải vàng, bi về chỗ khác, hũ không nổ. Rút lúc khoá, sau khi có kết quả, RNG mật mã.
 - **Cổng theo cửa** như Rồng Hổ V104: chỉ cược thật đúng số nổ mới chặn (lúc hỏi: từ chối; lúc khoá: huỷ lệnh). ⇒ `jpw` luôn 0 cho người thật ở bản này.
-- `ends_at` ván có `nw`: 33 s; ghi lúc khoá. Trang admin thêm nút nổ.
+- `ends_at` ván có `nw`: 33 s (29 + 4); ghi lúc khoá cùng `lucky_numbers`. Trang admin có nút nổ. Hũ chỉ chạy khi `Jackpot__Games__427__Enabled` bật và đăng ký đóng (`JackpotSwitch`).
 
 ## 5. Vá client
 

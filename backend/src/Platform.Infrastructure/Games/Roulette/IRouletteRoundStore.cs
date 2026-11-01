@@ -1,4 +1,5 @@
 using Games.Roulette;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.Roulette;
 
@@ -26,6 +27,9 @@ public interface IRouletteRoundStore
 
     Task<RouletteClose> CloseAsync(RouletteLease lease, long roundId, CancellationToken cancellationToken);
 
+    /// <summary>The close, deciding the game's jackpot in its transaction when <paramref name="jackpot"/> is given (what the virtual table showed by the close): null while the jackpot does not run.</summary>
+    Task<RouletteClose> CloseAsync(RouletteLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken);
+
     Task<bool> FreezeForVoidAsync(RouletteLease lease, long roundId, CancellationToken cancellationToken);
 
     Task<bool> FreezeMissedCloseAsync(RouletteLease lease, long roundId, CancellationToken cancellationToken);
@@ -49,6 +53,9 @@ public interface IRouletteRoundStore
 
     /// <summary>Where the ball landed in the newest settled rounds, newest first (the table's road <c>rh</c>, its hot and cold numbers <c>hc</c>).</summary>
     Task<IReadOnlyList<int>> ReadResultsAsync(int limit, CancellationToken cancellationToken);
+
+    /// <summary>The newest settled rounds as the road and the statistics draw them, newest first.</summary>
+    Task<IReadOnlyList<RouletteRoadRow>> ReadRoadAsync(int limit, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PlacedBet>> ReadRoundBetsAsync(long roundId, CancellationToken cancellationToken);
 

@@ -259,6 +259,53 @@ public sealed class RouletteFramesTests
         }
     }
 
+    /// <summary>The jackpot's fields (GW:178-184, 206, 571-602): the gold as numbers, the meter whole; a pop lights the title and sets the meter after. A player's own <c>jpw</c> never: no pop reaches a wallet.</summary>
+    [Fact]
+    public void Pfe_tells_the_jackpot_when_it_runs()
+    {
+        var quiet = RouletteFrames.Finish(20, 1234, RouletteWire.TableId, Starts, Ends, Seventeen, Wins, 504, jackpot: new RouletteJackpotShown([], 50_001_000, 0, 0));
+        Assert.Equal(50_001_000, quiet["ja"]!.GetValue<long>());
+        Assert.Null(quiet["nw"]);
+        Assert.Null(quiet["jp"]);
+        Assert.Null(quiet["jaw"]);
+
+        var forShow = RouletteFrames.Finish(20, 1234, RouletteWire.TableId, Starts, Ends, Seventeen, Wins, 504, jackpot: new RouletteJackpotShown([3, 30], 50_001_000, 0, 0));
+        Assert.Equal("3,30", forShow["nw"]!.GetValue<string>());
+        Assert.Null(forShow["jp"]);
+
+        var popped = RouletteFrames.Finish(20, 1234, RouletteWire.TableId, Starts, Ends, Seventeen, Wins, 504, jackpot: new RouletteJackpotShown([17], 70_000_000, 70_000_000, 50_000_000));
+        Assert.Equal("17", popped["nw"]!.GetValue<string>());
+        Assert.Equal(70_000_000, popped["ja"]!.GetValue<long>());
+        Assert.Equal(70_000_000, popped["jp"]!.GetValue<long>());
+        Assert.Equal(50_000_000, popped["jaw"]!.GetValue<long>());
+        Assert.Null(popped["jpw"]);
+
+        var row = RouletteFrames.PlayerInFinish(Me(), Starts, Ends, Seventeen, Wins, new RouletteJackpotShown([17], 70_000_000, 70_000_000, 50_000_000));
+        Assert.Equal("17", row["nw"]!.GetValue<string>());
+
+        Assert.Equal(50_001_000, RouletteFrames.Table(State(1), Facts with { Jackpot = 50_001_000 })["ja"]!.GetValue<long>());
+        Assert.Equal(50_001_000, RouletteFrames.NewRound(State(0), Facts with { Jackpot = 50_001_000 })["ja"]!.GetValue<long>());
+        Assert.Null(RouletteFrames.Table(State(1), Facts)["ja"]);
+    }
+
+    /// <summary>🔴 NOT the <c>{data: {…}}</c> of the other calls: the popup reads <c>total</c> and <c>data</c> off the answer itself (PopupJackpotHistory3959.ts:150-160).</summary>
+    [Fact]
+    public void The_jackpots_history_is_laid_out_as_its_popup_reads_it()
+    {
+        var body = RouletteRestBodies.JackpotHistory(
+            7,
+            [new RouletteJackpotPop(1_761_000_000_000, 1234, 70_000_000, 18, [new RouletteJackpotPopWinner("Thu Trang", 52_500_000), new RouletteJackpotPopWinner("Hoang Nam", 17_500_000)])]);
+
+        Assert.Equal(7, body["total"]!.GetValue<long>());
+        var line = body["data"]![0]!;
+        Assert.Equal(1_761_000_000_000, line["time"]!.GetValue<long>());
+        Assert.Equal("#1234", line["gn"]!.GetValue<string>());
+        Assert.Equal(70_000_000, line["jpAmt"]!.GetValue<long>());
+        Assert.Equal(18, line["extDt"]!["gate"]!.GetValue<int>());
+        Assert.Equal(("Thu Trang", 52_500_000, false), (line["pl"]![0]!["dn"]!.GetValue<string>(), line["pl"]![0]!["winAmt"]!.GetValue<long>(), line["pl"]![0]!["isCU"]!.GetValue<bool>()));
+        Assert.Empty(RouletteRestBodies.JackpotHistory(0, [])["data"]!.AsArray());
+    }
+
     [Fact]
     public void A_pfe_for_a_player_who_won_nothing_still_ends_prd_with_it_and_an_unread_balance_is_left_out()
     {

@@ -1,5 +1,6 @@
 using Games.Roulette;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Roulette;
 
 namespace Platform.GameHost.Games.Roulette;
@@ -158,6 +159,13 @@ internal sealed class RouletteVirtualTable(RouletteCrowd crowd, RouletteRoom roo
         room.Seat([.. _round.Guests.Select(guest => new RouletteGuest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);
         Count(DueBy(round, now));
     }
+
+    /// <summary>
+    /// What round <paramref name="roundId"/> shows staked by its close, and who shares a pop on a number: the driver's, read from the plan alone, the same whenever and on whichever thread it is asked. Nothing for a round this
+    /// table has not begun: nobody on any gate, and an ask is cancelled.
+    /// </summary>
+    public JackpotClose ShownToTheClose(long roundId) =>
+        Volatile.Read(ref _round) is { } plan && plan.RoundId == roundId ? RouletteVirtualPlan.ShownToTheClose(plan) : JackpotClose.Nothing;
 
     /// <summary>The frames of round <paramref name="round"/> over by <paramref name="now"/> and not told yet: told now.</summary>
     public RouletteShownBets Take(RouletteRoundRecord round, DateTimeOffset now)

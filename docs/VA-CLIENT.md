@@ -311,7 +311,7 @@ Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
 **2. Chat ở mọi số dư** (người chơi thấy khác, chủ dự án duyệt Q7 2026-11-01, như vá #7, #15).
 - `r000/Config3959.ts`: `CHAT_CONFIG: {LIMIT_CHAT_MONEY: -1}` (`ChatPopup3959.ts:702`).
 - `r000/DataStore3959.ts`: `getMinChatAmount` trả -1 khi server không gửi `mc` (`ChatPopup3959.ts:317, 512`).
-- Kiểm: server không gửi `mc`; đi đầu–cuối ở `e2e/roulette-flow` (bước F).
+- Kiểm: server không gửi `mc`; `e2e/roulette-flow` chạy trên chính bản build này, PASS 60/60, có khách ảo nói chuyện, 0 lỗi trang. Chưa kiểm riêng ô nhập chat của người chơi với số dư thấp.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

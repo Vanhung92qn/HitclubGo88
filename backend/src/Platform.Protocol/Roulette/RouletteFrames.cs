@@ -62,6 +62,9 @@ public static class RouletteWire
     /// <summary>The top winners popup's call, under API_URL (CFG:153).</summary>
     public const string TopWinnersPath = "action/" + ServiceId + "/getTopWinnersInfo";
 
+    /// <summary>The jackpot's history popup's call, under API_URL (CFG:155).</summary>
+    public const string JackpotHistoryPath = "jackpothistory/rng";
+
     /// <summary>The table's players list, posted under API_URL (CFG:154).</summary>
     public const string TablePlayersPath = "action/" + ServiceId + "/getTablePlayers";
 }
@@ -88,12 +91,14 @@ public readonly record struct RouletteRoadCell(int Number, int BonusType = 0, in
 /// <param name="Road">The last finished rounds, NEWEST first, at most <see cref="RouletteWire.RoadLength"/> (<c>rh</c>, and its first is <c>lhr</c>).</param>
 /// <param name="Hot">The numbers lit hot on the table (<c>hc</c>).</param>
 /// <param name="Cold">The numbers lit cold on the table (<c>hc</c>).</param>
+/// <param name="Jackpot">The pool's amount, whole coins (<c>ja</c>); null while the jackpot does not run.</param>
 public sealed record RouletteTableFacts(
     IReadOnlyList<RouletteGroupRule> Groups,
     IReadOnlyList<long> Chips,
     IReadOnlyList<RouletteRoadCell> Road,
     IReadOnlyList<int> Hot,
-    IReadOnlyList<int> Cold);
+    IReadOnlyList<int> Cold,
+    long? Jackpot = null);
 
 /// <summary>
 /// The table as a frame tells it: its phase as <c>cs</c>, its money per gate, its seven seats. It has no place for a result: the
@@ -144,6 +149,13 @@ public sealed record RoulettePlayerWins(long PlayerId, IReadOnlyList<RouletteGat
 /// <param name="Number">Where the ball lands (<c>dr</c>): the number, not a gate id.</param>
 /// <param name="WinningGates">Every gate the number wins (<c>gwr</c>): gate ids. The client derives the losing ones (GW:714-721).</param>
 public sealed record RouletteResult(int Number, IReadOnlyList<int> WinningGates);
+
+/// <summary>The jackpot's part of a round's phase 4 (docs/HOP-DONG-ROULETTE.md §9.2; GW:178-184, 206, 571-602): whole coins. No field for a player's own win: a jackpot never pops on a gate a wallet holds (<c>jpw</c> is never written).</summary>
+/// <param name="Numbers">The numbers the Wealth God's gold lies on (<c>nw</c>): the client adds its own false ones and shuffles them.</param>
+/// <param name="Pot">The meter as the ball is thrown (<c>ja</c>): the pool, or what popped when it did.</param>
+/// <param name="Popped">What popped (<c>jp</c>): 0 for none, and the title stays dark.</param>
+/// <param name="PotAfter">The meter once it popped (<c>jaw</c>): the pool's seed or more; 0 for none.</param>
+public sealed record RouletteJackpotShown(IReadOnlyList<int> Numbers, long Pot, long Popped, long PotAfter);
 
 /// <summary>What a finished round paid, every player's, as each player's <c>pfe</c> tells it (docs/HOP-DONG-ROULETTE.md §4.6).</summary>
 /// <param name="Seated">The seated players, in seat order (their wins fly to their seats).</param>
@@ -492,11 +504,13 @@ public static class RouletteFrames
         long startsMilliseconds,
         long endMilliseconds,
         RouletteResult result,
-        RouletteRoundWins wins)
+        RouletteRoundWins wins,
+        RouletteJackpotShown? jackpot = null)
     {
         var row = Player(player);
         row["cs"] = Cs(4, startsMilliseconds, endMilliseconds);
         WriteResult(row, result, wins, player.Me.PlayerId);
+        WriteJackpot(row, jackpot);
         return row;
     }
 
@@ -602,7 +616,8 @@ public static class RouletteFrames
         RouletteResult result,
         RouletteRoundWins wins,
         long recipientId,
-        long? balance = null)
+        long? balance = null,
+        RouletteJackpotShown? jackpot = null)
     {
         var finish = new JsonObject
         {
@@ -617,15 +632,41 @@ public static class RouletteFrames
             finish["mn"] = money;
         }
 
+        WriteJackpot(finish, jackpot);
         return finish;
     }
 
     /// <summary><c>ep</c> (<see cref="Cc30Frames.Error"/>).</summary>
     public static JsonArray Error(string code, string? commandId) => Cc30Frames.Error(code, commandId);
 
+    private static void WriteJackpot(JsonObject frame, RouletteJackpotShown? jackpot)
+    {
+        if (jackpot is null)
+        {
+            return;
+        }
+
+        frame["ja"] = jackpot.Pot;
+        if (jackpot.Numbers.Count > 0)
+        {
+            frame["nw"] = string.Join(',', jackpot.Numbers.Select(number => Number(number).ToString(CultureInfo.InvariantCulture)));
+        }
+
+        if (jackpot.Popped > 0)
+        {
+            frame["jp"] = jackpot.Popped;
+            frame["jaw"] = jackpot.PotAfter;
+        }
+    }
+
     private static void WriteFacts(JsonObject table, RouletteTableFacts facts)
     {
         table["gg"] = GroupRules(facts.Groups);
+        if (facts.Jackpot is { } pool)
+        {
+            table["ja"] = pool;
+        }
+
         if (facts.Hot.Count > 0 || facts.Cold.Count > 0)
         {
             table["hc"] = HotAndCold(facts.Hot, facts.Cold);

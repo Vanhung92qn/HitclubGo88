@@ -48,6 +48,8 @@ CREATE TABLE game.roulette_round (
     result       smallint,
     -- The close took the result from one of the admin's levers rather than from a spin (docs/THIET-KE-ADMIN-CAN-THIEP.md).
     steered      boolean     NOT NULL DEFAULT false,
+    -- The numbers the Wealth God scattered gold on in the round (the client's nw): written by the close, on the wire only with phase 4.
+    lucky_numbers smallint[] NOT NULL DEFAULT '{}',
     CONSTRAINT uq_roulette_round_gn UNIQUE (game_id, gn),
     CONSTRAINT ck_roulette_round_gn CHECK (gn >= 1),
     CONSTRAINT ck_roulette_round_status CHECK (status IN (1, 2, 3, 4, 5)),
@@ -87,7 +89,7 @@ BEGIN
             USING ERRCODE = 'GAM02';
     END IF;
 
-    IF (NEW.result, NEW.steered, NEW.ends_at) IS DISTINCT FROM (OLD.result, OLD.steered, OLD.ends_at)
+    IF (NEW.result, NEW.steered, NEW.ends_at, NEW.lucky_numbers) IS DISTINCT FROM (OLD.result, OLD.steered, OLD.ends_at, OLD.lucky_numbers)
        AND NOT (OLD.status = 1 AND NEW.status = 2) THEN
         RAISE EXCEPTION 'roulette round % keeps its result and its end once closed', OLD.id
             USING ERRCODE = 'GAM02';
@@ -370,7 +372,7 @@ GRANT SELECT ON game.roulette_round, game.roulette_round_player, game.roulette_r
 
 -- A round is inserted open, with what it is played under; only a transition moves it, and only the close writes its result.
 GRANT INSERT (game_id, gn, min_stake, opens_at, betting_at, closes_at, settles_at, ends_at) ON game.roulette_round TO platform_app;
-GRANT UPDATE (status, closed_at, settled_at, voided_at, result, steered, ends_at) ON game.roulette_round TO platform_app;
+GRANT UPDATE (status, closed_at, settled_at, voided_at, result, steered, ends_at, lucky_numbers) ON game.roulette_round TO platform_app;
 
 GRANT INSERT (round_id, player_id, stake) ON game.roulette_round_player TO platform_app;
 GRANT UPDATE (stake, cancelled, returned) ON game.roulette_round_player TO platform_app;

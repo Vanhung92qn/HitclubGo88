@@ -18,7 +18,8 @@ internal sealed record RouletteView(
     IReadOnlyDictionary<int, long> GateTotals,
     RouletteTableFacts Facts,
     RouletteRoundWins? Wins,
-    long TableVersion = 0)
+    long TableVersion = 0,
+    RouletteJackpotShown? Jackpot = null)
 {
     /// <summary>The number may be told: phase 4 of a settled round, and of no other.</summary>
     public bool ResultShown => Phase == RoulettePhase.Finish && Round.Status == RouletteRoundStatus.Settled;
@@ -31,6 +32,8 @@ internal sealed record RouletteView(
 /// <summary>Pure rules of what the table tells: the phase a round is shown in, the result, the wins, the table's facts.</summary>
 internal static class RouletteNarration
 {
+    private const int LuckyBonusType = 5;
+
     /// <summary>The results the road and the hot and cold numbers are drawn from at a round's opening: the smallest statistics block.</summary>
     public const int ResultsRead = 50;
 
@@ -78,18 +81,22 @@ internal static class RouletteNarration
     }
 
     /// <summary>The table's facts with the numbers of the newest settled rounds, newest first: its rules, chips, road, hot and cold numbers.</summary>
-    public static RouletteTableFacts Facts(RouletteOptions options, IReadOnlyList<int> newestFirst)
+    public static RouletteTableFacts Facts(RouletteOptions options, IReadOnlyList<RouletteRoadRow> newestFirst, long? jackpot = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(newestFirst);
-        var block = newestFirst.Count == 0 ? null : RoundStatistics.Of(newestFirst, RouletteNarration.ResultsRead);
+        var block = newestFirst.Count == 0 ? null : RoundStatistics.Of([.. newestFirst.Select(row => row.Number)], RouletteNarration.ResultsRead);
         return new RouletteTableFacts(
             [.. GateLimits.AllGroups.Select(group => new RouletteGroupRule((int)group, Paytable.Odds(group), options.Limits.OfGroup(group)))],
             Chips,
-            [.. newestFirst.Take(RouletteWire.RoadLength).Select(number => new RouletteRoadCell(number))],
+            [.. newestFirst.Take(RouletteWire.RoadLength).Select(Cell)],
             block?.Hot ?? [],
-            block?.Cold ?? []);
+            block?.Cold ?? [],
+            jackpot);
     }
+
+    /// <summary>A settled round on the bar and in the statistics: 5 where the Wealth God came (the client frames the cell, GateBonus3959.ts:59), 1 where the jackpot popped.</summary>
+    public static RouletteRoadCell Cell(RouletteRoadRow row) => new(row.Number, row.Lucky ? LuckyBonusType : 0, row.Popped ? 1 : 0);
 
     /// <summary>A block of the statistics popups, as the rules counted it.</summary>
     public static RouletteStatisticBlock Block(StatisticsBlock block)

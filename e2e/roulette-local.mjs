@@ -12,6 +12,7 @@
 //   E2E_PSQL            psql (default C:/pg-test/pgsql/bin/psql.exe)
 //   E2E_PYTHON          python (default on the PATH): the release tool makes the files of a release the server owns
 //   E2E_OPENSSL         openssl (default on the PATH): the site's throwaway certificate; the API and the cc30 config refuse anything but https, as on the VPS
+//   E2E_VIRTUAL         1: the game host runs the virtual table and the jackpot (its sign-up closed, the lab gate, while the API's stays open for the flow to sign up): 800 crowd names are made for it
 //   E2E_KEEP            1: leave the hosts running at the end of the flow, for a person to look at it
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -105,7 +106,29 @@ if (open !== 't') throw new Error(`the switch reads ${open}`);
 
 // ---- The hosts.
 start('Platform.Api', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}` });
-start('Platform.GameHost', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}` });
+const VIRTUAL = process.env.E2E_VIRTUAL === '1';
+if (VIRTUAL) {
+  const made = spawnSync('dotnet', [dll('Platform.Worker'), 'create-crowd', '800'], { encoding: 'utf8', cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
+  if (made.status !== 0) throw new Error(`create-crowd: ${made.stdout.slice(-500)} ${made.stderr.slice(-500)}`);
+}
+
+start('Platform.GameHost', {
+  ...appEnv,
+  ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`,
+  ...(VIRTUAL ? {
+    Identity__RegistrationOpen: 'false',
+    Jackpot__Games__427__Enabled: 'true',
+    Roulette__Bots__Enabled: 'true',
+    Roulette__Bots__ChatEnabled: 'true',
+    Roulette__Bots__VirtualTopEnabled: 'true',
+    Crowd__Reserve: '800',
+    Crowd__Uses__427__Seats__Size: '13',
+    Crowd__Uses__427__Seats__StayMinutes: '5.5',
+    Crowd__Uses__427__Guests__Size: '90',
+    Crowd__Uses__427__Guests__StayMinutes: '5',
+    Crowd__Uses__427__Racers__Size: '20',
+  } : {}),
+});
 start('Platform.Worker', { ...appEnv });
 
 // ---- What Caddy does.

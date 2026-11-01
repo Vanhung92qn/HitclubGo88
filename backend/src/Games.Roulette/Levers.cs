@@ -46,3 +46,52 @@ public static class AutoLose
         return percent >= 100 || roll < percent;
     }
 }
+
+/// <summary>
+/// The Wealth God: the gold it scatters on single numbers before the ball lands (the client's <c>nw</c>; the rules page: "Mỗi ván sẽ có tỷ lệ ngẫu nhiên xuất hiện Thần tài"). On a round whose jackpot pops, on the
+/// popped number; else, in <see cref="ChancePercent"/> of the rounds, for show: on numbers the ball does not land on, so nothing pops. Approved Q4, 2026-11-01. Pure.
+/// </summary>
+public static class WealthGod
+{
+    /// <summary>The rounds it comes to for show (per cent).</summary>
+    public const int ChancePercent = 10;
+
+    /// <summary>The most numbers it scatters gold on for show.</summary>
+    public const int MostNumbers = 3;
+
+    /// <summary>What the client needs more of a round it comes to: the show runs 29 s, or 32 s with a win, against the 28 s of a round without (FinishState3959.ts; docs/HOP-DONG-ROULETTE.md §6).</summary>
+    public static readonly TimeSpan LongerFinish = TimeSpan.FromSeconds(4);
+
+    /// <summary>The numbers of a round whose ball lands on <paramref name="number"/>: its own alone when the jackpot <paramref name="popped"/> there, else none or a few others.</summary>
+    public static IReadOnlyList<int> Numbers(int number, bool popped, IRandomSource random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        if (!Wheel.IsNumber(number))
+        {
+            throw new ArgumentOutOfRangeException(nameof(number), number, "A number is 0 to 36.");
+        }
+
+        if (popped)
+        {
+            return [number];
+        }
+
+        if (random.NextBelow(100) >= ChancePercent)
+        {
+            return [];
+        }
+
+        var count = 1 + random.NextBelow(MostNumbers);
+        var numbers = new List<int>(count);
+        while (numbers.Count < count)
+        {
+            var drawn = random.NextBelow(Wheel.Pockets);
+            if (drawn != number && !numbers.Contains(drawn))
+            {
+                numbers.Add(drawn);
+            }
+        }
+
+        return numbers;
+    }
+}

@@ -2,6 +2,13 @@ using System.Text.Json.Nodes;
 
 namespace Platform.Protocol.Roulette;
 
+/// <summary>One popped jackpot as its history popup shows it (PopupJackpotHistory3959.ts, ItemJpHistory3959.ts:189-212).</summary>
+/// <param name="Gate">The popped gate (<c>extDt.gate</c>): the client draws its box's name.</param>
+public sealed record RouletteJackpotPop(long AtMilliseconds, long GameNumber, long Amount, int Gate, IReadOnlyList<RouletteJackpotPopWinner> Winners);
+
+/// <summary>A name a jackpot was shared to.</summary>
+public sealed record RouletteJackpotPopWinner(string DisplayName, long Won);
+
 /// <summary>One of the player's settled rounds, as the history popup shows it (one round a page).</summary>
 /// <param name="OpensAtMilliseconds">When the round opened, epoch milliseconds (<c>timeMilli</c>).</param>
 /// <param name="Number">Where the ball landed.</param>
@@ -151,6 +158,35 @@ public static class RouletteRestBodies
         }
 
         return Reply(new JsonObject { ["winners"] = winners });
+    }
+
+    /// <summary>
+    /// <c>jackpothistory/rng</c> (PopupJackpotHistory3959.ts:128-160; params serviceId, from, size 5, type GRAND): {total, data [{time: epoch milliseconds, gn, jpAmt, extDt {gate}, pl [{dn, winAmt, isCU}]}]}, 🔴 NOT the <c>{data: {…}}</c> of the
+    /// other calls: the popup reads <c>total</c> and <c>data</c> off the answer itself. <c>data</c> empty: "Chưa có dữ liệu Lịch Sử Hũ". No share is ever a player's: <c>isCU</c> false.
+    /// </summary>
+    public static JsonObject JackpotHistory(long total, IReadOnlyList<RouletteJackpotPop> pops)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        var data = new JsonArray();
+        foreach (var pop in pops)
+        {
+            var winners = new JsonArray();
+            foreach (var winner in pop.Winners)
+            {
+                winners.Add(new JsonObject { ["dn"] = winner.DisplayName, ["winAmt"] = winner.Won, ["isCU"] = false });
+            }
+
+            data.Add(new JsonObject
+            {
+                ["time"] = pop.AtMilliseconds,
+                ["gn"] = RouletteFrames.GameNumber(pop.GameNumber),
+                ["jpAmt"] = pop.Amount,
+                ["extDt"] = new JsonObject { ["gate"] = pop.Gate },
+                ["pl"] = winners,
+            });
+        }
+
+        return new JsonObject { ["total"] = total, ["data"] = data };
     }
 
     private static JsonObject Block(RouletteStatisticBlock block)
