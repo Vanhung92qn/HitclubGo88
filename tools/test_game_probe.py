@@ -132,6 +132,13 @@ class JudgeTests(unittest.TestCase):
                 del document["lease"][missing]
                 self.assertEqual(probe.BAD, self.kind(document)[0])
 
+    def test_a_game_served_by_players_sessions_passes_open_or_closed_though_no_lease_drives_it(self):
+        for is_open in (True, False):
+            document = {"switch": {"open": is_open, "changed_by": "x", "changed_at": "y"}, "lease": None, "round": None}
+            kind, seen, _ = probe.classify(probe.DONE, document, "", False, True)
+            self.assertEqual(probe.GOOD, kind)
+            self.assertIn("game.session_game", seen)
+
     def test_a_closed_game_hosted_by_its_tables_passes_though_no_lease_drives_it(self):
         # The card games (V013): the database says the game is hosted by its tables. Closed by its migration, it starts
         # no round — and "nobody drives it" is not a failure of a game no lease was ever meant to drive.

@@ -37,9 +37,9 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // brings, of Xóc Đĩa Tứ Linh (14) that V023 brings, of the classic Xóc Đĩa (9) that V027 brings, of Bầu Cua Classic
         // (12) that V028 brings, and of the six card games of the lanes — Sâm Lốc (2, V051), Mậu Binh (4, V080), Liêng (5,
         // V060), Poker (6, V110), Xì Tố (7, V120), Phỏm (8, V070) — and of Rồng Hổ (507, V100), Lô Đề's two (302, 303, V130)
-        // and Baccarat Kim Tài (420, V150), all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc Đĩa's, the
+        // Baccarat Kim Tài (420, V150) and Trên Dưới (206, V180), all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc Đĩa's, the
         // card games' and the others here: each opens with its game-switch open).
-        Assert.Equal(17L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        Assert.Equal(18L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
         Assert.False((await switches.ReadAsync(5, Ct))!.Open);
@@ -48,6 +48,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(507, Ct))!.Open);
         Assert.False((await switches.ReadAsync(7, Ct))!.Open);
         Assert.False((await switches.ReadAsync(16, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(206, Ct))!.Open);
         Assert.False((await switches.ReadAsync(14, Ct))!.Open);
         Assert.False((await switches.ReadAsync(12, Ct))!.Open);
         Assert.False((await switches.ReadAsync(9, Ct))!.Open);
@@ -141,8 +142,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
 
         // No row was added for the game it does not know: Tài Xỉu's, game 1's (V013), Sicbo's (V014), Bầu Cua's two (V021,
         // V028), Xóc Đĩa's two (V023, V027), the six card games' of the lanes (V051, V080, V060, V110, V120, V070), Rồng Hổ's
-        // (V100), Lô Đề's two (V130) and Baccarat's (V150), as before.
-        Assert.Equal(17L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // (V100), Lô Đề's two (V130), Baccarat's (V150) and Trên Dưới's (V180), as before.
+        Assert.Equal(18L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>
