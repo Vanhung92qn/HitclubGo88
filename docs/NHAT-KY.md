@@ -5,6 +5,14 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Họ Mini Slot (199, 202, 219): hợp đồng dây và thiết kế, chờ duyệt
+
+- **Việc:** đọc client ba bản, viết `docs/HOP-DONG-MINI-SLOT.md` và `docs/THIET-KE-MINI-SLOT.md` (9 câu hỏi kèm đề xuất, plan B1–B9). Chưa có mã.
+- **Phát hiện từ nguồn:** 1303, 1305, 1308 không bản nào dùng; Dragon Ball có 27 dòng và tổng cược bằng mức cược (mẫu prefab), Kim Cương tính theo dòng; ký hiệu Đỏ của Kim Cương không có trong bảng trả.
+- **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main`, nên luôn đẩy bằng `git push origin game/minislot`.
+
+---
+
 ## 2026-10-31 — Poker, Xì Tố: chơi thử bằng client thật hai, ba ghế; sửa lỗi trang mua chip hai lần khi vào bàn
 
 - **Việc:** lead chờ mật khẩu tài khoản thứ hai, chủ dự án: "bạn có thể tự test cũng được". Không phải tạo tài khoản: mật khẩu chủ dự án đưa

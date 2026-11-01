@@ -1,0 +1,178 @@
+# Thiết kế và plan — họ Mini Slot: Mini Poker (199), Kim Cương (202), Dragon Ball (219)
+
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, **chờ chủ dự án duyệt, chưa có mã**) — cách server chạy ba bản mini slot, các câu hỏi cần chốt và kế hoạch từng bước.
+
+Hợp đồng dây (có `file:dòng`): [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md). Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
+
+Mục lục: 1 Tóm tắt · 2 Câu hỏi cần chốt · 3 Luật và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Hũ · 7 Socket và REST · 8 Can thiệp · 9 Đối soát, nén, lịch sử · 10 Plan · 11 Ngoài phạm vi
+
+## 1. Tóm tắt
+
+- Không có ván, không có bàn: **mỗi lần quay là một giao dịch sổ cái nguyên tử**, xong trong một lần gọi. Không ký quỹ, không người lái ván, không lease.
+- Bảng trả lấy đúng từ ảnh luật client, lưu thành dữ liệu. Kết quả dùng RNG mật mã.
+- Hũ đề xuất là **tiền thật trong sổ, một tài khoản cho mỗi cặp (game, mức cược)**, nổ theo ký hiệu như luật in trên client. Khác Mô hình A nên phải được chủ dự án chốt (Q1).
+- Mã: tầng họ `Games.Slots`; phần riêng ở thư mục con `MiniPoker`, `KimCuong`, `DragonBall`. Tầng họ không ghi cứng gid.
+
+## 2. Câu hỏi cần chốt
+
+Trả lời "duyệt theo đề xuất" là đủ; chỉ cần nêu câu nào muốn khác.
+
+| # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
+|---|---|---|---|
+| **Q1** | Hũ slot nổ tự nhiên hay admin đặt (Mô hình A)? | **Tự nhiên theo ký hiệu, tiền thật trong sổ.** Admin vẫn ép nổ được (§8) | `THIET-KE-HU.md:36` đã tách slot quay hũ khỏi khung hũ cũ, và việc giao yêu cầu trích hũ trong giao dịch sổ cái. Luật client in "NỔ HŨ" theo bài. Theo Mô hình A: RNG phải loại mẫu nổ, hũ chỉ là số hiển thị, `iJ` chỉ bật khi admin đặt, không cần `AccountKind` 28 |
+| **Q2** | Mức hũ? | Mầm **5.000 × mức cược** (500 K / 5 tr / 50 tr), trích **1% tổng cược**, không trần | Icon sảnh tự sinh số 100 K–1 tr, 1–10 tr, 10–100 tr khi không có dữ liệu (`MiniSlotGameItemView.ts:101-110`), nên 5.000 lần rơi đúng khoảng đó |
+| **Q3** | "Thùng Phá Sảnh J" của Mini Poker là gì? | **Thùng phá sảnh có chứa lá J** (16 tay, 7-J đến 10-A, 1/162.435 lượt) | Ảnh chỉ in một ví dụ 9-K♦. Cách khác: chỉ đúng 9-10-J-Q-K mỗi chất (4 tay, 1/649.740). Các thùng phá sảnh còn lại trả ×1000 |
+| **Q4** | Dragon Ball: tiền cược một lượt là bao nhiêu? | **Bằng mức cược, 27 dòng không tính thêm** | Mẫu prefab: mức 500, 27 dòng, tổng cược 500. Hệ số rất nhỏ (0,1 / 0,35) chỉ hợp lý khi đó. Kim Cương thì tính theo dòng: mẫu 100 × 20 = 2.000 |
+| **Q5** | Chỗ luật in không nói rõ | (a) Kim Cương: **Đỏ không trả**, đúng bảng in. (b) Hai ký hiệu tính ở **cuộn 1–2**. (c) Một dòng chỉ lấy **mức trả cao nhất**, nên Wild Wild Đỏ trả ×0,8. (d) Dragon Ball: Frieza giữa **cuộn 4** thì cả hai hệ số về ×1; Frieza giữa **cuộn 5** thì giữ hệ số cuộn 4. (e) Một lượt **nổ tối đa một lần**; dòng nổ thêm trả như dòng thường | (d) là cách đọc "Frieza đứng trước" theo ví dụ ảnh luật, và là cách đọc kém rõ nhất |
+| **Q6** | RTP mục tiêu? | Kim Cương và Dragon Ball **~93,5%** cả hũ. Mini Poker giữ **nguyên 5 lá đều từ bộ 52** | Mini Poker không có trọng số để chỉnh: bảng in cho sẵn 93,94%. Với Q2 + Q3 thì cả hũ khoảng **98%**; muốn thấp hơn thì dùng cần gạt §8 hoặc giảm mầm |
+| **Q7** | 1308 lấy lượt miễn phí từ đâu? | **Không làm đợt này** | Cả ba bản không gửi, không xử lý 1308 (`HOP-DONG-MINI-SLOT.md` §2); 1303, 1305 cũng vậy. Câu này thuộc đợt 4 slot lớn |
+| **Q8** | Trang admin đợt này gồm gì? | Công tắc, thống kê (lượt, tiền vào/ra, RTP đo được, hũ), **% auto-thua theo game**, **ép lượt kế tiếp của một tài khoản** (nổ hũ, hoặc đặt đúng ký hiệu) | Là bước cuối, tách được nếu muốn giao sớm phần game |
+| **Q9** | "Xếp Hạng" có tên ảo không? | **Không**: chỉ lượt thật, xếp theo tiền thắng, tối đa 60 dòng | Client không đòi hỏi. Sandbox một người nên bảng sẽ thưa; thêm top ảo kiểu Lô Đề là việc riêng |
+
+## 3. Luật và RTP
+
+**RNG**: mọi ô rút độc lập qua `IRandomSource` tiêm vào, production dùng `RandomNumberGenerator`. Một lượt không có trạng thái, không nhớ lượt trước.
+
+**Tiền thưởng** là số nguyên: hệ số lưu theo phần vạn (0,35 = 3.500). Mọi mức cược chia hết nên không có phần dư; tầng bảng trả khẳng định điều này lúc nạp, không làm tròn âm thầm.
+
+Số dưới đây là **tính chính xác bằng duyệt tổ hợp** (làm lúc viết tài liệu). Mô phỏng hàng triệu lượt là chốt kiểm của B1 và sẽ báo cạnh số này.
+
+| Bản | Cách rút | RTP không hũ | Tần suất nổ | Phần mầm hũ | Trích | RTP cả hũ |
+|---|---|---|---|---|---|---|
+| Mini Poker (Q3 = 16 tay) | 5 lá đều từ bộ 52 | **93,94%** | 1/162.435 lượt | +3,08% | +1% | **~98,0%** |
+| Mini Poker (nếu Q3 = 4 tay) | như trên | 94,40% | 1/649.740 lượt | +0,77% | +1% | ~96,2% |
+| Kim Cương | trọng số cuộn: Wild 1, Xanh dương 1, Đỏ 4, Cam 8, Xanh lá 40, Tím 50 | **92,04%** | 8,9 × 10⁻⁷ mỗi dòng | +0,44% | +1% | **~93,5%** |
+| Dragon Ball | cuộn 1–3: Goku 2, Vegeta 2, Piccolo 4, Gohan 14, Wild 1, Frieza 8; cuộn 4–5: Frieza 60, ×3 10, ×5 4, ×10 1 | **91,96%** | 1,06 × 10⁻⁶ mỗi lượt | +0,53% | +1% | **~93,5%** |
+
+Trọng số là **đề xuất**, là dữ liệu, chỉnh được mà không đổi logic; client không biết chúng. Tỷ lệ trúng một dòng: Kim Cương ~39,6%, Dragon Ball ~11,9%.
+
+## 4. Kiến trúc
+
+```
+src/Games.Slots/                  luật thuần: không I/O, đồng hồ, RNG tự tạo
+  IRandomSource, Paytable, SpinResult, ISlotMachine (Spin, Evaluate)
+  LineGrid                        lưới nhiều cuộn + dòng + trọng số (KC, DB dùng chung)
+  MiniPoker/   MiniPokerMachine, HandRank (kiểm trùng client trên 2.598.960 tay)
+  KimCuong/    KimCuongTable      dữ liệu + cách đọc dòng
+  DragonBall/  DragonBallTable    dữ liệu + hệ số cuộn 4, 5
+src/Platform.Infrastructure/Games/Slots/
+  SlotSpinStore                   một giao dịch quay
+  SlotPoolReader, SlotHistoryStore, LedgerReconciler.Slots.cs
+src/Platform.GameHost/Games/Slots/
+  SlotCommands                    khai báo ZoneCommand; định tuyến theo gid tới bản
+  MiniPoker/ KimCuong/ DragonBall/   khung dây từng bản (1302, 1300)
+  SlotJackpotPump, SlotJackpotWatch   đẩy 1304, 10000
+src/Platform.Protocol/Slots/      SlotWire, tên ô tường minh
+```
+
+**Chỗ cắm cho 4 slot lớn (204, 205, 217, 218):** thêm một `ISlotMachine` và một bộ khung dây. `ISlotMachine`, `LineGrid`, bảng spin, tài khoản hũ, lịch sử đều nhận gid làm tham số. **Không** dựng trước vòng thưởng, quay miễn phí hay `fss`: chưa bản nào dùng.
+
+## 5. Đường tiền
+
+Khuôn: `LoDeDrawStore.SellAsync` (`PostgresLedger.PostWithinLockedAsync`).
+
+Một lượt, trong một giao dịch DB:
+
+1. Khoá theo `account_id` tăng dần: ví chính người chơi, `HouseCapital`, tài khoản hũ của (gid, mức cược).
+2. Kiểm trong giao dịch: phiên còn sống, công tắc game mở (`GameSwitchStore.IsOpen`), số dư đủ, đọc dưới khoá.
+3. Đọc cần gạt (§8), rồi chốt kết quả. Toàn bộ chạy lại nếu giao dịch thử lại vì deadlock; không gì của lần chạy trước sống sót.
+4. Với `S` = tổng cược, `C` = ⌊S × trích⌋, `W` = thưởng dòng, `J` = tiền hũ nếu nổ, `T` = phần bù về mầm:
+
+   | Tài khoản | Bút toán |
+   |---|---|
+   | Ví người chơi | `−S + W + J` |
+   | Hũ | `+C − J + T` |
+   | `HouseCapital` | `+(S − C) − W − T` |
+
+   Tổng bằng 0. `J` = số dư hũ đọc dưới khoá + `C`. `T` = phần còn thiếu để hũ đạt mầm, chạy cả ở lượt đầu tiên nên không cần bước bơm vốn riêng.
+5. `INSERT game.slot_spin` với ký hiệu, dòng trúng, `S`, `C`, `W`, `J`, `T`, nguồn kết quả.
+6. `COMMIT`, **rồi** mới trả khung 1302 (rule 19).
+
+**Khoá chống trùng:** `sl:spin:<request_id>`, server sinh mỗi lệnh; client không có mã yêu cầu. Chuỗi `intent` của sổ cái gồm gid, người chơi, mức cược, dòng; **không** gồm kết quả, vì kết quả có thể được chốt lại khi giao dịch chạy lại.
+
+**Kết cục không rõ** (rule 10): thử lại **cùng khoá** vài lần trong lệnh; nếu đã ghi thì đọc lại đúng dòng `slot_spin` và trả khung thật. Vẫn không rõ thì trả `mgs` báo chưa rõ kết quả, không báo thua, không làm lại bằng khoá mới. Vì lượt nguyên tử nên **không cần bộ gỡ** như ván có ký quỹ: khoá hoặc đã ghi đủ, hoặc chưa ghi gì.
+
+**Ràng buộc DB:**
+
+- `AccountKind` 28 `SlotJackpot`, chủ là `game.slot_pool.id`, `allow_negative = false`.
+- `LedgerReferenceKind` 15 `SlotSpin`.
+- `slot_spin`: `request_id UNIQUE`, `CHECK` độ dài `symbols`, `won >= jackpot_won >= 0`, `stake > 0`.
+- `slot_spin` chỉ `INSERT`; trigger từ chối `UPDATE`, `DELETE` trừ vai trò nén (như các bảng ván).
+- Mức cược chỉ nhận `b ∈ game.slot_pool` của gid đó; `ls` phải không trùng và nằm trong dòng của bản. Dragon Ball đòi đủ 27; Mini Poker đòi `[0]`.
+
+Migration V170 thêm kiểu tài khoản, bảng, ba dòng công tắc **đóng**, các dòng hũ.
+
+## 6. Hũ
+
+- Một dòng `game.slot_pool` cho mỗi (gid, mức cược): `seed`, `contribution_bp`. Số dư **chính là** số dư tài khoản sổ cái.
+- Hiển thị đọc số dư đã commit, chỉ để xem; quyết định tiền luôn đọc dưới khoá. Trước lượt đầu chưa có tài khoản thì hiện `seed`.
+- Nổ: người trúng nhận toàn bộ hũ, hũ về mầm trong cùng giao dịch. Hai lượt nổ cùng lúc: khoá dòng xếp hàng, lượt sau chỉ nhận mức hũ sau lượt trước.
+- Đánh đổi: mỗi lượt khoá dòng hũ **và** dòng `HouseCapital` chung của mọi game, nên các lượt xếp hàng với nhau và với quyết toán game khác. Chấp nhận được ở sandbox một người; B3 đo số lượt/giây để lead biết. Nếu số đo xấu thì chia nhỏ theo khuôn `HouseRakePending`, không làm trước khi có số đo.
+
+Nếu Q1 chọn Mô hình A: bỏ tài khoản hũ và bút toán hũ, RNG loại mẫu nổ, nối vào `JackpotStore`. Phần còn lại không đổi.
+
+## 7. Socket và REST
+
+Khai báo trong `SlotCommands.Declared`; `ZoneCommands.ForHost` chỉ thêm một tham số `slots` (lead hoà giải với làn Trên Dưới):
+
+| Lệnh | Hàng | Ngân sách | Hành vi |
+|---|---|---|---|
+| 1302 | `Ordered` | theo người chơi, 5 lần liền rồi 1 lần mỗi 250 ms | **luôn trả lời**, kể cả lúc chưa đăng nhập, quá ngân sách, game đóng (`IZoneCommandRefusal`, `mgs`) |
+| 1300 | `Ordered`, **không** `Foldable` | 10 lần liền rồi 1 lần mỗi giây; quá ngân sách thì bỏ, không đóng socket | game đóng vẫn trả `Js` + `ls`, để client không kẹt. Hàng `Foldable` gộp theo số lệnh, không xem thân lệnh: ba cửa sổ gửi ba `gid` gần như cùng lúc sau LogIn thì sẽ mất đăng ký, Dragon Ball mất luôn `ls` |
+| 10001 | `Foldable` | như trên | bắt đầu nhận 10000, trả ngay một khung |
+
+1301, 1303, 1305, 1308, 10002: không có người gửi ⇒ không khai báo; `SocketSession` đã bỏ qua lệnh lạ kèm một dòng debug.
+
+**Đẩy hũ:** `SlotJackpotPump` đọc số dư hũ định kỳ (2 giây). Đổi thì gửi 1304 cho zone đang xem gid đó và 10000 cho zone đã đăng ký sảnh. Không đẩy theo từng lượt: sau `COMMIT` không làm gì có thể ném lỗi hay phải chờ, và nhiều host vẫn thấy cùng số. Một zone có **một** `SlotJackpotWatch` giữ tập gid, vì một socket mở được cả ba cửa sổ cùng lúc.
+
+**REST:** thêm ba dòng vào `LobbyEndpoints.SaAsync` đọc `SlotHistoryStore`; `jackpot/all` thêm các dòng hũ của game đang mở (`betting` thật, khác `0` của hũ Mô hình A).
+
+Tên ô khai báo tường minh, cấm chính sách đặt tên tự động.
+
+Không phát sinh cổng, bundle hay vá client theo những gì đã đọc. Nếu phát sinh khi thử sẽ làm trên nhánh `minislot/client`, ghi `docs/VA-CLIENT.md`.
+
+## 8. Can thiệp (trang P8)
+
+Theo `TINH-NANG-CHO-PHEP.md`: hợp lệ, ghi sổ như lượt thường, chỉ đổi kết cục. Thứ tự áp trong giao dịch quay:
+
+1. **Lệnh ép lượt kế tiếp** của (người chơi, gid): nổ hũ hoặc ký hiệu đích danh. Tiêu thụ bằng cập nhật có điều kiện `status = chờ → đã áp` (rule 18), kiểm số dòng = 1.
+2. **Auto-thua %** theo game (`auto_lose_bp`): trúng thì rút lại tới khi lượt không thắng.
+3. Không có cần gạt thì RNG thường.
+
+Cột `slot_spin.outcome_from` ghi nguồn kết quả (1 RNG, 2 ép, 3 auto-thua), để **RTP đo được tách phần can thiệp**.
+
+Hàm ghi và đọc cho trang admin là `SECURITY DEFINER`, thuộc vai trò `NOLOGIN` riêng theo V140: `result_setter` ghi, `admin_board_reader` đọc.
+
+## 9. Đối soát, nén, lịch sử
+
+- Đối soát (`LedgerReconciler.Slots.cs`): mỗi lượt khớp đúng giao dịch sổ của nó; số dư mỗi hũ = Σ(`C` + `T` − `J`); ba bút toán đúng công thức §5.
+- Nén P7b: thêm vào bộ nén như `V151_baccarat_compaction.sql`, vì mỗi lượt là một giao dịch. Bảng `slot_spin` vẫn giữ để phục vụ lịch sử.
+- Popup "Lịch sử chơi": thêm nhánh `HistoryRounds`, mã `MP` / `KC` / `DB`, dạng `#KC123 - Cược 2,000, Kết quả : 2 dòng, Thắng 80`. Bổ sung `ServiceOf` 199, 202, 219.
+- `game-status`: game không có ván thì dòng `round` rỗng; `SwitchUnknownToDriver` phải trả đúng. `GameStatusCoverageTests` sẽ được xem ở B4.
+
+## 10. Plan
+
+Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20261101020000`. Test có DB chạy tuần tự trên cụm `C:\pg-test`, chỉ vùng của làn. Đột biến tối đa ~12, chỉ ở mã tiền mới. Mỗi bước xong: ghi `docs/NHAT-KY.md`, thêm thuật ngữ vào `CLAUDE.md`, commit.
+
+| Bước | Việc | Verify (hiện vật) | Đột biến |
+|---|---|---|---|
+| **B1** | `Games.Slots` + bảng trả + hai dự án vào solution, Dockerfile, test kiến trúc | (1) Duyệt tổ hợp khớp §3. (2) **Mô phỏng ≥ 10 triệu lượt mỗi bản, báo RTP kèm khoảng sai số.** (3) `tools/minipoker-diff` đối chiếu bộ phân loại với `MauBinh_CardLib` thật trên **đủ 2.598.960 tay**. (4) Kiểm ví dụ in sẵn: Dragon Ball ra 14.000, Kim Cương ra 80. (5) `GameRulesPurityTests` xanh | đổi một hệ số; đổi thứ tự hàng ⇒ ví dụ và duyệt tổ hợp đỏ |
+| **B2** | V170 + dấu EF: kiểu tài khoản, tham chiếu, bảng, công tắc đóng, dòng hũ | Áp trên DB thật; `LiveMigrationTests`; enum khớp DB; `SELECT` thấy 3 công tắc đóng và 9 dòng hũ | bỏ `UNIQUE request_id`; bỏ `allow_negative = false` ⇒ test đỏ |
+| **B3** | `SlotSpinStore`, trên PostgreSQL thật | Tổng bút toán = 0; số dư đúng từng đồng; thiếu tiền thì không ghi gì; game đóng thì từ chối; **gửi lại cùng khoá không tiền hai lần và trả đúng lượt cũ**; giết phiên giữa `COMMIT` rồi thử lại cùng khoá; nhiều lượt song song cùng hũ; hai lượt nổ song song không hũ nào âm; lượt đầu bơm mầm; đo số lượt/giây trên một hũ | đọc hũ ngoài khoá; bỏ `T`; bỏ `C`; tính `J` thiếu `C`; khoá mới khi thử lại; bỏ `IsOpen` ⇒ đỏ |
+| **B4** | Đối soát, nén (V171), `HistoryRounds`, `game-status` | Đối soát sạch sau chạy thật; sửa tay một dòng trên DB nháp thì báo đúng lỗi; nén xong số dư và đối soát không đổi; dòng lịch sử đúng chữ | làm lệch một bút toán trên DB nháp ⇒ đối soát phải kêu |
+| **B5** | `SlotCommands`, watch, pump, `ForHost` | Socket thật qua `Platform.GameHost.Tests`, **cả MessagePack và JSON**: 1300, 1302 thành công và lỗi của cả 3 bản, 1304, 10001, 10000; khung có `gid`; thành công không có `mgs`; tên ô chép đúng từng ký tự; 1302 được trả lời ở mọi đường từ chối; thành công chỉ gửi sau `COMMIT` | đổi `sbs` → `Sbs`; bỏ `gid`; trả lời trước commit; bỏ `Js` một mức ⇒ đỏ |
+| **B6** | REST lịch sử, top, `jackpot/all` | `Platform.Api.Tests` trên DB thật: phân trang `skip`/`count`, `description` luôn là chuỗi, `items` luôn là mảng, chỉ thấy lượt của mình | — |
+| **B7** | Admin (theo Q8), V172, trang SPA | `AdminDefinerTests`: hàm không thuộc superuser; lệnh ép chỉ áp đúng một lượt; auto-thua đo được bằng mô phỏng; gọi endpoint thật | lệnh ép không kiểm số dòng, nên áp hai lần; auto-thua vẫn trả thắng ⇒ đỏ |
+| **B8** | Soát đối kháng 1 vòng trên đường tiền (vòng 2 chỉ khi có lỗi cao về tiền); `python -B tools/test_service_tags.py`; build cả solution; test vùng của làn | Biên bản soát trong `NHAT-KY`; test xanh | — |
+| **B9** | Commit + `git push origin game/minislot`; memory `lane-minislot.md`; báo chủ dự án để lead gộp | Không gộp `main`, không deploy, không mở công tắc | — |
+
+**Còn lại sau khi lead gộp và deploy, ngoài làn này:** chơi thử bằng client thật (màn nổ hũ, vẽ dòng Dragon Ball, popup lịch sử và xếp hạng), mở công tắc.
+
+**Rủi ro đã thấy:**
+
+- Làn Trên Dưới cũng sửa `ForHost`: chỉ thêm tham số của mình.
+- `worktree add -b` đặt nhánh theo dõi `origin/main`, nên `git push` trần có thể đẩy nhầm hướng. **Luôn ghi rõ `origin game/minislot`**.
+
+## 11. Ngoài phạm vi
+
+4 slot lớn (204, 205, 217, 218), `fetchSlotJackpotHistory`, 1303/1305/1308, top ảo, bot chat, vá client, deploy, mở công tắc.
