@@ -17,6 +17,10 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: phát lại bản bắt thật 31/10 của cả ba miền (`Pages/2026-10-31-live-*.log.gz`, kèm `sha256`), 37/37 xanh trên PostgreSQL thật. Đột
   biến 10 phép, đều đỏ: nửa số tính là số; bỏ qua lỗ hổng trong giải; một nguồn là đủ; cắt miền Nam từ ĐB xuống; miền Bắc đọc mã lô thành số;
   ĐB miền Bắc ra trước; số Minh Ngọc gán nhầm đài; bảng đang hiện bị lùi; đọc nguồn khi không ai xem; bảng live thắng bảng đã giữ.
+- **Lên prod** (`1c84f7d`, `--without-staging --without-ci`, chủ duyệt trong chat): chỉ game host đổi ảnh, game-probe PASS 17; log 15 phút 0 lỗi;
+  reconcile sạch (10.306 tài khoản, 412.936 giao dịch, 862.775 bút toán, outbox 0); `wss://varder4.online/lode/live` trả 7 đài của 01/11 đủ số; từ
+  VPS đọc được cả hai đường trực tiếp. `/health/version` vẫn `1c556c9` vì đó là bản của API, không đổi lần này.
+- **Chưa kiểm**: số hiện dần trên kỳ xổ thật ở production. Deploy xong sau giờ xổ, kỳ gần nhất là 16:15 ngày 02/11.
 - **Cạm bẫy**:
   - "Bảng đang hiện bị lùi" lần đầu **vẫn xanh** ⇒ thêm bài `A_board_shown_does_not_give_way_to_one_with_fewer_numbers_and_does_to_one_with_more`,
     đột biến lại mới đỏ.
