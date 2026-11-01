@@ -211,7 +211,7 @@ Client không MD5 ⇒ `steered` chỉ để trang admin hiện dấu "đã lái"
 - **Set kết quả:** admin chọn một số 0..36 cho ván kế tiếp; áp lúc khoá, một lần (`roulette_result_override`, `FOR UPDATE SKIP LOCKED`).
 - **Auto thua (% 0–100):** `Strikes(%, roll)` trúng ⇒ số có `HouseNet` lớn nhất trên cược đã khoá, hoà nhau ⇒ RNG đều trong các số đó. Chỉ nhìn tiền thật. Đọc `result_control` lỗi ⇒ giữ RNG (quy tắc 16).
 - Ưu tiên: set > auto > RNG. Đăng ký mở ⇒ về RNG (lab-gate). Mọi bật/tắt ghi `audit.event`.
-- **Trang "Chỉnh cầu → Roulette":** đọc `game.roulette_admin_table` (V192, chủ `admin_board_reader`); ghi bằng `game.admin_set_roulette_result` (chủ `result_setter`, V140 không để hàm `SECURITY DEFINER` thuộc superuser).
+- **Trang "Chỉnh cầu → Roulette":** đọc `game.roulette_admin_table` (V192, chủ `admin_board_reader`); ghi bằng quyền cột `INSERT`/`UPDATE (status)` của `backoffice_app` trên `game.roulette_result_override` (V190), như Baccarat (V150). Bản nháp định ghi qua hàm `game.admin_set_roulette_result`: không cần, vì lệnh chỉ áp lúc khoá, không có gì phải kiểm với ván đang chạy (Rồng Hổ cần hàm vì gắn lệnh vào phiên đang chạy).
   - Pha + đếm ngược, bánh xe tô số, bàn cược 157 cửa tô tiền thật, bảng người cược thật.
   - Cột phải: chọn số (lưới 37 ô tô lời/lỗ nhà cái trên tiền thật), nút "Nhà lời nhất", ghi chú, Đặt / Huỷ, auto thua ngay trong trang.
   - Dưới: chuỗi kết quả + số nóng/lạnh như client. Số chỉ hiện khi ván đã khoá (test `AdminDefinerTests`).
