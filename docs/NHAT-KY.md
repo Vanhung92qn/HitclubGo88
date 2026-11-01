@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Roulette 3D (gid 427): A0, luật thuần, lõi tiền + huỷ cược (bước A0, B, C; nhánh `game/roulette`, chưa gộp)
+
+- **A0 — chạy thử bundle chưa từng chạy:** mở scene `R3959L` bằng client thật, không qua sảnh. Bàn cược và logic bi đúng, nhưng 🔴 6 vật liệu 3D (ring, diamonds, vongSat_1/2/3, Top) tham chiếu effect `69785851-3a4b-4e95-bed3-d2b849e05ad4` đã **mất khỏi repo client** ⇒ `reading 'length'` mỗi khung hình. Đã dựng lại effect matcap cùng uuid (vá client #19, nhánh `roulette/client`). Build lại, chạy lại: hết lỗi, `TableManager3959.fire(17)` đưa bi tới đúng ô 17 (ảnh chụp), 436 khung đường bay.
+- **Luật thuần** `Games.Roulette`: 157 cửa sinh từ `GameDefine3959.ts`, giữ khớp bằng `tools/roulette-diff` (157 cửa, 37 màu, 37 ô, 0 lệch); `RoundRules.Settle`, `BetAdmission`, `AutoLose`, `RoundStatistics`. Mọi cửa hoàn đúng 36/37 (liệt kê 37 kết quả).
+- **Lõi tiền** `V190`, `V191`, `RouletteRoundStore`, đối soát 7 phép, nén P7b, lịch sử chơi. Kết quả rút lúc KHOÁ (không có MD5 phải giữ): set > auto thua > `Wheel.Spin`. Công tắc 427 đóng sẵn.
+- 🔴 **Huỷ cược là đường tiền mới, không có khuôn:** giao dịch `VoidRefund` khoá `rl:cancel:{request_id}`, tham chiếu `(RouletteRound, round.id)`, cùng `FOR SHARE` với lô cược. Hai bài ép thứ tự bằng giữ khoá chứng minh đua với lúc khoá: bên đến sau đợi, huỷ `COMMIT` trước thì khoá thấy tiền đã về, khoá trước thì huỷ bị từ chối và không chuyển gì.
+- **Cạm bẫy:** bài đua "tự nhiên" 25 vòng chạy đua không thật (toàn một bên thắng), đột biến bỏ `FOR SHARE` vẫn xanh ⇒ thay bằng bài ép thứ tự. Đổi riêng khoá sổ cái mỗi lần thử là đột biến tương đương (đã có `UNIQUE (round, player, command_id)`), nên đột biến ⑧ thật là "bản sao lệnh làm lại". `report.round_positions`: `staked = stake + cancelled`, `refunded = cancelled` để N3 giữ đúng; `BotReportQuery` tính doanh số `staked − voided − refunded` nên huỷ cược **không** thổi phồng báo cáo (đã soát, không phải sửa).
+- **Đột biến:** B: đổi danh sách RED, N 35 → 36, trả N thay vì N+1 (3/3 đỏ). C (8/8 đỏ): quyết toán trả cược đã huỷ · huỷ không `FOR SHARE` · huỷ bỏ kiểm `closes_at` · `held` đếm cược huỷ · bản sao lệnh làm lại · `round_positions` bỏ `cancelled` · đối soát bỏ `cancelled` · trigger cho vị thế giảm từng phần.
+- **Test:** `Games.Roulette.Tests` 77 xanh; PG thật `*Roulette*` 72 xanh, `GameHistoryTests` 36 xanh, LiveMigration + GameStatusCoverage + RoundReconciliation + GameSwitch 95 xanh.
+- **Bàn giao lúc gộp:** `V191` thay 5 hàm nén dựng từ `V151` ⇒ lead dựng lại trên bản cuối sau khi gộp các làn V160–V189; số switch trong `GameSwitchTests` cộng dồn.
+
+---
+
 ## 2026-10-31 — Poker, Xì Tố: chơi thử bằng client thật hai, ba ghế; sửa lỗi trang mua chip hai lần khi vào bàn
 
 - **Việc:** lead chờ mật khẩu tài khoản thứ hai, chủ dự án: "bạn có thể tự test cũng được". Không phải tạo tài khoản: mật khẩu chủ dự án đưa

@@ -39,6 +39,9 @@ public enum AccountKind : short
     /// Baccarat's and Rồng Hổ's.)
     /// </summary>
     LoDeDrawEscrow = 26,
+
+    /// <summary>A Roulette round's escrow (gid 427, 3D): owned by its <c>game.roulette_round.id</c> (V190). (27–29 are other lanes'.)</summary>
+    RouletteRoundEscrow = 60,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -146,6 +149,9 @@ public static class LedgerReferenceKind
     /// lanes': Baccarat's and Rồng Hổ's.)
     /// </summary>
     public const short LoDeDraw = 13;
+
+    /// <summary>A Roulette round (<c>game.roulette_round.id</c>, every version of the family): its bets, its cancels, its settlement or its void. (14–16 are other lanes'.)</summary>
+    public const short RouletteRound = 17;
 }
 
 public static class MoneyLimits
