@@ -1,0 +1,281 @@
+# Thiết kế — TRÊN DƯỚI / Cao Thấp (gid 206), đi hết đường tiền
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **CHỜ chủ dự án duyệt §13, chưa code**.
+
+Hợp đồng dây: `docs/HOP-DONG-TREN-DUOI.md`. Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Làn: worktree `C:\game-trenduoi`, nhánh `game/trenduoi`; migration V180–V189, dấu EF từ `20261101030000`, `AccountKind` 29, `LedgerReferenceKind` 16.
+
+Mục lục: 0 Tóm tắt · 1 Phạm vi · 2 Luật · 3 Kiến trúc · 4 Lược đồ · 5 Đường tiền · 6 Một lệnh đi thế nào · 7 Các kịch bản hỏng · 8 Hũ · 9 Can thiệp · 10 REST, lịch sử, đối soát · 11 Vá client · 12 Kế hoạch · 13 Câu hỏi · 14 Tệp dùng chung · 15 Đột biến
+
+## 0. Tóm tắt
+
+Game một người, trên socket MiniGame như Tài Xỉu nhưng **không có ván chung, không có lái ván**. Mỗi phiên là một dòng DB của một người: cược → lật lá → đoán Trên/Dưới nhiều lần → dừng lấy tiền hoặc thua.
+
+Ba quyết định định hình mọi thứ còn lại:
+
+1. **Toàn bộ trạng thái nằm trong dòng phiên trên PostgreSQL**, kể cả lá kế tiếp và hạn lượt. Host không giữ gì trong RAM ngoài chỗ gửi khung, nên rớt mạng và khởi động lại không cần cơ chế riêng.
+2. **Ký quỹ phiên luôn bằng đúng `crd`** (đề xuất B, §5): mỗi bước đổi tiền là một giao dịch sổ kép trong cùng giao dịch DB với việc đổi trạng thái. Đối soát kiểm được `số dư ký quỹ = crd` cho mọi phiên mở.
+3. **Socket giữ phiên** (`watch_token` trong dòng phiên): vì 1502 không mang số bước, chỉ socket vừa được thấy trạng thái mới lật được. Socket khác bị trả về 1500, không mất tiền.
+
+## 1. Phạm vi
+
+- **Làm:** bundle `slot_trenduoi`, gid 206; đủ 1500–1504, hai lệnh REST, dòng lịch sử popup hồ sơ, hũ, icon sảnh, đối soát, công tắc (đóng sẵn), trang admin (Q6).
+- **Không làm:** bot, chat, bàn ảo, Vinh danh ảo (game một người, client không có chỗ hiện; Bảng xếp hạng chỉ có người thật), khung `10000` và `lobbyPlugin 10001` (làn Mini Slot, xem hợp đồng §9).
+- Chỉ một bản ⇒ mã ở tầng họ `TrenDuoi`; bảng có cột `game_id`, tầng họ không ghi cứng gid.
+
+## 2. Luật (`Games.TrenDuoi`, thuần: không I/O, đồng hồ và RNG tiêm vào)
+
+Nguồn: ảnh luật (hợp đồng §10) và mã client. Điểm ảnh không nói có nhãn **[Qn]**.
+
+1. **Rút có hoàn lại:** mỗi lần lật lấy ngẫu nhiên 1 trong 52 lá ("rút … trong bộ bài 52 lá mỗi lượt"). Lá có thể lặp lại. RNG mật mã (`RandomNumberGenerator`).
+2. **Hạng:** 2 thấp nhất … K, A cao nhất (TDGV:318-321). Trên lá A không đoán Trên; trên lá 2 không đoán Dưới (TDGV:326).
+3. **Kết quả một lần đoán:** lá mới đúng hướng ⇒ `crd` mới = `up` (hoặc `down`). Sai hướng ⇒ thua, `crd` về 0, phiên kết thúc. **Trùng hạng [Q1]:** đề xuất hoà — `crd` giữ nguyên, lá mới thành lá hiện, không kết thúc.
+4. **Bảng hệ số [Q2]:** suy từ ảnh (9♠: 2.350 và 1.679), `n` = số hạng thắng theo hướng đó:
+   `up/down = ⌊crd × ⌊9795 × 12 / n⌋ / 10000⌋`. Số nguyên phần vạn; phần lẻ ở lại nhà cái (không có đồng nào bốc hơi vì ký quỹ theo đúng `crd`, §5).
+
+   | n | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+   |---|---|---|---|---|---|---|---|---|---|---|---|---|
+   | hệ số | 11,754 | 5,877 | 3,918 | 2,9385 | 2,3508 | 1,959 | 1,6791 | 1,4692 | 1,306 | 1,1754 | 1,0685 | 0,9795 |
+
+   Hằng phải nằm trong [0,97942; 0,97958) mới cho đúng cả hai số ảnh khi làm tròn xuống. Bảng một mình **không** nói được lá trùng hạng tính sao: `0,9795 × 12/n` cũng chính là `0,9042 × 13/n`. Đây là suy luận từ một điểm dữ liệu, không phải bảng gốc.
+5. **Cộng dồn A:** lá đầu và mọi lá KHÔNG thua mà là A thì `aces + 1` (TDGV:322 đếm cả lá đầu). Đủ 3 ⇒ nổ hũ (§8), **một lần mỗi phiên** vì đèn client dừng ở 3 (TDGV:322). LƯỢT MỚI mất cộng dồn. Lá A làm thua (đoán Dưới) không tính.
+6. **Trần tiền (`ng`):** `up`/`down` không được vượt `MaxCredit` (mặc định 100 tỷ, cấu hình) để giữ số tiền trong tầm JavaScript (rule 13) ⇒ `ng = true`, chỉ còn dừng. Đoán lúc đó bị từ chối: "Đã đạt mức tối đa, hãy nhấn Lượt mới".
+7. **Hết giờ:** mỗi lần lật có 120 s (TDGV:142; ảnh). Hết giờ server chọn hướng ngẫu nhiên trong các hướng được phép, đoán thay. Trạng thái `ng`: dừng thay. Lặp lại mỗi 120 s tới khi phiên kết thúc **[Q5]**.
+
+Mô phỏng 300.000 phiên, bảng trên, luôn đoán hướng có nhiều lá hơn:
+
+| Cách chơi | Trùng hạng = hoà: RTP · AAA | Trùng hạng = thua: RTP · AAA |
+|---|---|---|
+| dừng sau 1 lần đoán | 98,1% · không | 90,3% · không |
+| dừng sau 3 lần | 94,3% · 1/840 | 73,9% · không |
+| dừng sau 6 lần | 88,7% · 1/243 | 54,6% · 1/1.829 |
+| không dừng tới khi thua hoặc đủ AAA | 23,2% · 1/102 | 4,4% · 1/414 |
+
+## 3. Kiến trúc
+
+| Tầng | Chỗ | Nội dung |
+|---|---|---|
+| Luật thuần | `backend/src/Games.TrenDuoi` (mới) | `Card`, `Rank`, `Direction` (`Up`/`Down`, `udr`), `Paytable`, `SessionRules.Guess`, `IRandomSource` |
+| Giao thức | `Platform.Protocol/TrenDuoi/` | `TrenDuoiWire` (zone, plugin, lệnh, 5 mức), `TrenDuoiFrames` — nhận `TrenDuoiShown`, kiểu **không có** lá kế tiếp |
+| Lưu + sổ cái | `Platform.Infrastructure/Games/TrenDuoi/` | `TrenDuoiSessionStore` (mở, đoán, dừng, tự đoán, đọc), `TrenDuoiHistoryStore`, `TrenDuoiJackpots` |
+| Host | `Platform.GameHost/Games/TrenDuoi/` | `TrenDuoiCommands` (4 lệnh + ngân sách), `TrenDuoiWatch` (`IZoneWatch` một zone), `TrenDuoiNarrator` (đẩy khung, 1504), `TrenDuoiSweeper` (hết giờ) |
+| REST | `Platform.Api/Lobby/LobbyEndpoints.TrenDuoi.cs` | hai lệnh `/gw/sa/`; thêm 2 dòng vào `switch` |
+| Đối soát | `LedgerReconciler.TrenDuoi.cs` | §10 |
+
+**Không có lease:** `TrenDuoiSweeper` chạy ở mọi host, chọn phiên quá hạn và lật bằng cùng một giao dịch có điều kiện như người chơi. Hai host (xanh/lam) cùng lật một phiên thì một bên `0 dòng`. `TrenDuoiNarrator` mỗi 1 s đọc phiên của những người đang gắn trên host này và đẩy khung cho bước socket chưa được kể, nên đường này đúng cả khi host khác lật. Không thêm bus, không `NOTIFY`.
+
+**`SIGTERM`:** không có việc riêng. Phiên không thuộc host; ngừng sweeper và xả socket như các game khác.
+
+## 4. Lược đồ (V180, game đóng sẵn)
+
+```
+game.trenduoi_session
+  id            bigint PK (sid trên dây)      game_id smallint CHECK (= 206)
+  player_id     bigint FK                     stake bigint CHECK (5 mức)
+  status        smallint   1 open · 2 stopped · 3 lost
+  step          integer    số lần đã đoán (lá đầu: 0)
+  credit        bigint     crd; CHECK (credit >= 0 AND credit <= js-safe)
+  current_card  smallint   0..51
+  next_card     smallint   0..51   -- lá kế, 🔴 không bao giờ lên dây trước khi đoán
+  auto_dir      smallint   -1 | 1  -- hướng hết giờ, rút cùng next_card
+  aces          smallint   CHECK 0..
+  jackpot_won   bigint     NULL hoặc số đã trả
+  watch_token   uuid       socket giữ phiên
+  deadline_at   timestamptz        last_step_at timestamptz
+  business_day  date       started_at · ended_at timestamptz
+
+UNIQUE INDEX (player_id) WHERE status = 1          -- một người một phiên mở
+INDEX (deadline_at) WHERE status = 1               -- sweeper
+
+game.trenduoi_step (session_id, step) PK
+  direction smallint (0 lá đầu)  drawn_card smallint  card smallint
+  steered boolean  auto boolean  credit_before bigint  credit_after bigint  at timestamptz
+  CHECK (steered OR card = drawn_card)             -- lá đã rút không đổi trừ khi admin can thiệp, và có dấu
+
+game.trenduoi_jackpot (stake) PK                   -- cấu hình, tiền ở sổ cái
+  seed bigint   contribute_bp integer
+```
+
+Trigger chỉ khẳng định (`BEFORE UPDATE`, không tác dụng phụ):
+- status chỉ `1 → 2`, `1 → 3`; phiên đã kết thúc bất biến; `stake`, `player_id`, `started_at` bất biến.
+- 🔴 `next_card`, `auto_dir` chỉ đổi khi `step` tăng đúng 1.
+- `current_card`, `credit`, `aces` chỉ đổi khi `step` tăng, hoặc lúc kết thúc phiên.
+- Phiên `stopped` hoặc `lost` có `ended_at`; `lost` có `credit = 0`.
+
+Sổ cái: `ledger.account_kind (29, 'tren_duoi_session_escrow', false, false)`; `LedgerReferenceKind.TrenDuoiSession = 16`. Vai trò: `platform_app` đọc–ghi; hàm `SECURITY DEFINER` của trang admin thuộc `admin_board_reader` / `result_setter` (NOLOGIN, V140, V104).
+
+## 5. Đường tiền — chọn A hoặc B (Q7)
+
+Khoá: `td:<việc>:<phiên>:<bước>:<hướng>:<người|máy>`. `Bet` (20) lúc mở, `Settle` (21) cho mọi bước đổi tiền. Mọi giao dịch: `PostWithinLockedAsync`, khoá tài khoản tăng dần rồi khoá dòng phiên.
+
+| | **A — ký quỹ chỉ giữ cược** | **B — ký quỹ luôn bằng `crd` (đề xuất)** |
+|---|---|---|
+| Mở phiên | ví −b → ký quỹ +b | như A |
+| Đoán đúng | không đổi tiền, chỉ đổi `credit` trong dòng | nhà cái → ký quỹ phần chênh |
+| Đoán thua | ký quỹ b → nhà cái | ký quỹ `crd` → nhà cái |
+| Dừng | ký quỹ b + nhà cái (`crd−b`) → ví | ký quỹ `crd` → ví |
+| Tiền đang rủi ro | **chỉ có b trên sổ**; phần thắng là con số trong một dòng game | **toàn bộ trên sổ**, đúng yêu cầu "tài khoản tường minh qua các bước" |
+| Số giao dịch mỗi phiên | 2 | 2 + số lần đoán đúng |
+| Đối soát | phải cộng lại bảng bước | `số dư ký quỹ = crd` một câu truy vấn |
+| Bug đoán làm sai `crd` | chỉ lộ lúc dừng | lộ ngay ở bước đó, mỗi bước là bút toán truy được |
+
+Bảng dưới theo B. Nhà cái = `house_capital` (cho phép âm, danh sách đóng).
+
+| Việc | Bút toán (tổng 0) |
+|---|---|
+| Mở phiên | ví `−b`; ký quỹ `+b`; nhà cái `−c`; hũ mức `b` `+c` (`c = ⌊b × bp / 10000⌋`) |
+| Đúng, `crd'` > `crd` | nhà cái `−(crd'−crd)`; ký quỹ `+(crd'−crd)` |
+| Đúng, hệ số 0,9795 | ký quỹ `−(crd−crd')`; nhà cái `+(crd−crd')` |
+| Hoà | không bút toán; chỉ `UPDATE` có điều kiện trong một giao dịch |
+| Thua | ký quỹ `−crd`; nhà cái `+crd` |
+| Dừng | ký quỹ `−crd`; ví `+crd` |
+| Nổ hũ (cùng giao dịch với bước) | hũ `−J`; ví `+J`; nhà cái `−seed`; hũ `+seed` |
+
+**Ký quỹ một tài khoản mỗi phiên** (chủ = `session.id`), như các game khác. `id` cấp trước từ sequence, `EnsureAccountAsync` trước giao dịch. Mở phiên bị từ chối sau đó (hết tiền trong đua) để lại một tài khoản rỗng: đối soát chỉ báo khi có bút toán hoặc số dư ≠ 0.
+
+## 6. Một lệnh đi thế nào
+
+**Đoán (1502), người chơi hoặc sweeper — một giao dịch:**
+1. Đọc dòng phiên ngoài giao dịch để biết tài khoản; rút `next_card'`, `auto_dir'` mới bằng RNG mật mã.
+2. `PostWithinLockedAsync`: khoá ví, ký quỹ, `house_capital`, hũ theo id tăng dần.
+3. Trong work: `SELECT … FOR UPDATE` dòng phiên. Nếu `status ≠ 1`, `step ≠ n`, `watch_token` khác (chỉ người chơi), hoặc quá gần lần trước ⇒ ném `TrenDuoiStale`, rollback.
+4. Luật thuần tính từ `current_card`, `next_card` **đã lưu**, hướng, `credit`, `aces` (qua cần gạt nếu có, §9).
+5. `UPDATE … WHERE id AND status = 1 AND step = n` và kiểm **đúng 1 dòng** (rule 18); `INSERT` dòng bước (khoá chính `(session_id, step)` là chốt thứ hai).
+6. Trả bút toán. Hoà không tiền: cùng các bước trong một giao dịch thường.
+7. Sau `COMMIT` mới xếp khung gửi (rule 19). Sau `COMMIT` không làm gì có thể ném lỗi.
+
+**Kết quả không rõ** (`LedgerOutcomeUnknownException`, `LedgerUnavailableException`): gửi lại đúng khoá, tối đa như `LoDeSieuTocRest.SellAsync`, không bao giờ khoá mới (rule 10). Vẫn không rõ ⇒ không trả kết quả; `[5,{cmd:1,mgs}]` bận, rồi đọc phiên trả 1500 khi đọc được.
+
+**Dừng (1503):** như trên, `step` phải khớp, `step ≥ 1`, status mới 2.
+
+**Mở (1501):** cấp `id`, ensure ký quỹ, đọc số dư dưới khoá; thiếu tiền ⇒ `{mgs}`. `INSERT` đụng chỉ mục một-phiên-mở ⇒ rollback, trả 1500 của phiên đang có. Công tắc đóng ⇒ `{mgs}` bảo trì; phiên đang mở vẫn chơi nốt.
+
+**`rmT`:** `deadline_at − clock_timestamp()` đọc cùng câu với dòng phiên. Hạn tính bằng đồng hồ DB.
+
+**Từ chối / ngân sách:** 1501–1503 `Ordered`, `IZoneCommandRefusal`, ngân sách mỗi người chơi 10 lần rồi 1 lần mỗi 250 ms; vượt thì trả lỗi + 1500, không đóng socket. 1500 `Foldable`, 5 lần rồi 1 lần mỗi 2 s.
+
+## 7. Các kịch bản hỏng
+
+| Kịch bản | Xử lý | Bài test (PostgreSQL thật trừ khi ghi khác) |
+|---|---|---|
+| **Mất mạng giữa phiên** | Phiên ở DB, đồng hồ vẫn chạy; hết giờ sweeper đoán thay. Tiền nằm ở ký quỹ | `Session_survives_a_dropped_socket`: socket đóng, mở socket mới, 1500 đủ `ss`; đếm số dư ký quỹ = `crd` |
+| **Mất mạng lúc chờ trả lời** | Giao dịch đã commit thì bước đã xảy ra; client (có vá §11) gửi 1500 lúc đăng nhập lại, thấy đúng lá hoặc thấy đã thua | `Answer_lost_after_commit_is_read_back` |
+| **Client nối lại** | 1500: `ss{items,sid,crd,b}`, `up`, `down`, `rmT`; socket này thành chủ phiên | `Resume_shows_every_card_and_time_left` cả MessagePack và JSON; đèn A đếm lại đúng |
+| **Hết giờ `rmT`** | Sweeper chạy ở `deadline + 2 s` để đồng hồ client về 0 trước; hướng = `auto_dir` đã lưu; đẩy 1502 tới socket giữ phiên; thua kèm 310 | `Sweeper_guesses_with_the_stored_direction_and_card`; lá A chỉ ra Dưới, lá 2 chỉ ra Trên (thuần: đếm 100.000 lần); `ng` thì dừng |
+| **Host khởi động lại giữa phiên** | Không có gì trong RAM. Host mới quét tiếp theo `deadline_at`. Giết phiên DB giữa giao dịch ⇒ rollback, `next_card` không đổi, đoán lại ra cùng lá | `Killed_transaction_keeps_the_next_card` (`pg_terminate_backend`, `FaultInjector` ở từng điểm); `Sweeper_of_a_new_host_finds_due_sessions` |
+| **Gửi trùng 1502** | Không có số bước trên dây ⇒ đoán trong `last_step_at + 300 ms` là trùng, **bỏ không trả lời** (client khoá nút cho tới 0,5 s sau khi nhận, TDGV:422, 326) | `Duplicate_guess_frame_moves_nothing`: hai khung liền nhau ⇒ `step` tăng 1, một bút toán |
+| **Gửi trùng 1503** | Phiên đã dừng trong 5 s qua ⇒ bỏ không trả lời; cũ hơn ⇒ 1500 | `Duplicate_stop_pays_once` đếm bút toán trên ví |
+| **Gửi trùng 1501** | Chỉ mục một-phiên-mở; trong 300 ms bỏ, sau đó 1500 | `Double_start_opens_one_session` song song 10 luồng |
+| **Giao lại cùng khoá** | Sổ cái trả `AlreadyApplied`, không chạy lại work; khác nội dung ném lỗi | `Same_key_applies_once`, `Same_key_other_intent_throws` |
+| **Hai socket cùng người** | `watch_token` trong dòng: 1500 hoặc 1501 chuyển chủ phiên về socket đó. Lệnh từ socket còn lại ⇒ 1500 (thấy đúng lá, không mất tiền) | `Stale_socket_guess_is_answered_with_the_game`; sang host khác cũng đúng vì token ở DB |
+| **Dừng đua với hết giờ** | Khoá dòng phiên quyết bên nào trước. Dừng thắng: sweeper `0 dòng`. Sweeper thắng: bước tăng, dừng `0 dòng`, trả 1500 | `Stop_races_the_sweeper` 200 lần song song: tổng tiền vào = ra, đúng một kết cục mỗi lần |
+| **Đoán đua với hết giờ** | Khoá khác nhau theo hướng và người/máy, không đụng khoá idempotency; khoá dòng + `step = n` quyết | `Guess_races_the_sweeper` |
+| **Lá kế bị lộ** | `TrenDuoiFrames` chỉ nhận `TrenDuoiShown` (không có trường); lá kế chỉ ra dây khi đã thành lá hiện; không ở log, không ở REST | Thuần: 10.000 phiên, mọi khung trước đoán không chứa lá kế theo ô `iid`/`items`; `Architecture`: kiểu dây không có `NextCard` |
+| **Lá đổi sau khi đoán** | `CHECK (steered OR card = drawn_card)` + trigger; luật đọc lá đã lưu | Đột biến M4, M5 (§15) |
+| **Đọc lỗi trên đường tiền** | Ném lỗi, không mặc định `0` (rule 20); đọc cần gạt lỗi ⇒ không can thiệp (rule 16) | `Lever_read_failure_keeps_the_stored_card` |
+| **Sweeper chết hẳn** | Tiền vẫn ở ký quỹ; đối soát báo phiên quá hạn > 5 phút | Đối soát: `TrenDuoiSessionOverdue` |
+
+## 8. Hũ (Q3, Q4)
+
+Ảnh luật viết thẳng: đủ 3 lá A thì **người chơi** thắng Jackpot, và client có popup nổ cho chính người chơi (`iJ`, `J`, TDGV:326-331). Game này một người, không có cửa, không có khách ảo ở bàn.
+
+| | **H1 — hũ thật trên sổ (đề xuất)** | H2 — Mô hình A nguyên bản | H3 — số ảo, trả từ nhà cái |
+|---|---|---|---|
+| Tiền hũ | số dư tài khoản `JackpotReal` (40), một tài khoản mỗi mức | số trong bảng, ngoài sổ | số trong bảng, ngoài sổ |
+| AAA | hũ → ví, trong giao dịch của bước | **không trả** ⇒ luật in trên màn hình sai | nhà cái → ví theo số hiện |
+| Admin nổ | ép ba lá A bằng set lá (§9) | admin bấm, chia cho tên ảo; client không có khung hiện | như H1 |
+| Khớp `THIET-KE-HU.md` | khác "hũ ảo", giống "Mô hình B4 trả người thật" | khớp | một nửa |
+
+Với H1: chủ tài khoản `owner_id = gid × 10⁹ + stake` (`206000001000`), không va game khác. Mầm nạp lần đầu lúc host khởi động, khoá `td:seed:<stake>:0`; nổ thì nạp lại trong cùng giao dịch. `Js` đọc số dư; host đọc mỗi 5 s, có đổi mới đẩy 1504.
+
+**Số đề xuất (Q4):** mầm **20 × mức cược**, góp **1% mức cược mỗi phiên**, lấy từ nhà cái (không trừ `crd`). Lý do: ảnh và prefab hiện 22.047, 22.373 ở mức 1K; ảnh sau hiện 11.955.405, nếu là mức 500K (ảnh không ghi, tôi đoán) thì 23,9×. AAA vào khoảng 1/100–1/800 phiên (§2), nên hũ dao động quanh 21–28 × mức cược, cùng cỡ các số đó. Cấu hình ở `game.trenduoi_jackpot`.
+
+## 9. Can thiệp (Q6 — phạm vi, không phải chính sách)
+
+Lá kế đã lưu **không bao giờ đổi**; cần gạt quyết lá HIỆN ở thời điểm đoán, ghi `steered = true`, `drawn_card` giữ nguyên để truy được. Thứ tự: set lá > auto thua > lá đã lưu. Chỉ áp khi đăng ký đóng; đọc cần gạt lỗi ⇒ dùng lá đã lưu.
+
+- **Set lá:** `game.trenduoi_result_override` (một lệnh chờ mỗi người: lá hoặc hạng), dùng một lần. Ba lá A liên tiếp = cách admin nổ hũ.
+- **Auto thua:** dùng lại `game.result_control` (`auto_lose_percent`, `AutoLose.Strikes`); trúng thì chọn ngẫu nhiên một lá làm thua. Không có lá thua (đoán Dưới trên A với Q1 = hoà) ⇒ giữ lá đã lưu.
+- **Chỉnh hũ:** đi qua sổ cái, loại giao dịch `Transfer`, có `audit.event`.
+- **Trang admin:** thêm dòng công tắc ở `Games.tsx`, trang riêng `TrenDuoi.tsx`: phiên đang mở (người, cược, `crd`, số lá, hạn, hũ), 3 cần gạt, thống kê ngày.
+
+## 10. REST, lịch sử, đối soát
+
+- **`fetchUpdownBettingHistory`:** mỗi dòng `game.trenduoi_step` của người gọi, mới nhất trước, `count` là tổng số dòng. Chỉ bước đã hiện.
+- **`fetchSpinBoard`:** phiên đã dừng có `credit > stake` hoặc có nổ hũ, sắp theo tiền thắng giảm dần, mọi thời gian. `description`: "Nổ hũ" / "Thắng lớn". Không có tên ảo.
+- **Popup hồ sơ** (`HistoryRounds`): `#TD<sid> - Đặt 1,000, Kết quả : 5 lần lật, Thắng 2,350`. Tiền ròng đọc từ sổ cái như mọi game.
+- **Đối soát** (`LedgerReconciler.TrenDuoi.cs`, mỗi kiểm có đột biến đỏ hoặc mục biết trước):
+  - phiên mở: số dư ký quỹ = `credit`; phiên kết thúc: ký quỹ = 0;
+  - bút toán ví theo tham chiếu 16 = `−stake + (credit lúc dừng) + jackpot_won`;
+  - chuỗi bước liền mạch: `credit_after(n) = credit_before(n+1)`, số dòng = `step + 1`;
+  - hũ: số dư = mầm + góp − đã nổ (tính từ bút toán);
+  - phiên mở quá hạn > 5 phút.
+- **Nén P7b** (`V181`): thêm tham chiếu 16 vào `compact_rounds`, `report.round_positions`. Commit riêng, cuối cùng: chép định nghĩa mới nhất từ `main` lúc gộp, vì 5 làn cùng thay các hàm này.
+
+## 11. Vá client (nhánh `trenduoi/client`)
+
+**Vá #N — gửi lại 1500 sau khi socket minigame đăng nhập lại.** Hợp đồng §3: không có vá này, rớt mạng đúng lúc chờ 1502 thì cuộn bài quay mãi. Người chơi không thấy khác gì ngoài hết kẹt ⇒ thuộc diện "được sửa thẳng" (`CLAUDE.md` §7).
+
+`TrenDuoiGameView.onLoad` thêm `k.on(y.MiniSocketLoggedIn, this, this.onMinigameLoggedIn)`, hàm mới gọi `j.subcribe()` — đúng khuôn `DragonBallGameView.ts:145, 205-208`. Không đổi prefab, không đổi tên prefab gọi. Ghi `docs/VA-CLIENT.md`. **Không phát hành:** lead phát hành.
+
+Không vá thì server vẫn đúng tiền: lệnh kế tiếp từ socket mới nhận 1500.
+
+## 12. Kế hoạch (mỗi bước: commit + `NHAT-KY.md`; chạy test vùng, tuần tự `-parallel none`)
+
+```
+1. Luật thuần Games.TrenDuoi + Games.TrenDuoi.Tests
+   → verify: đủ 13×13 hạng × 2 hướng; 100.000 phiên: RTP khớp §2 ±0,5%, tiền bảo toàn từng bước;
+     mọi số ≤ 2^53−1 + đột biến M1, M2.
+2. V180 + TrenDuoiSessionStore + hũ (dấu 20261101030000)
+   → verify trên PostgreSQL thật: COUNT bút toán, số dư ký quỹ = crd sau từng bước, tổng ví+ký quỹ+nhà cái+hũ
+     không đổi; LiveMigrationTests, GameSwitchTests (206 đóng), DependencyRules, GameRulesPurity, bài so `AccountKind` với `ledger.account_kind`
+     + đột biến M3–M8.
+3. TrenDuoiCommands, Watch, Narrator, Sweeper, ZoneCommands.ForHost (chỉ thêm tham số)
+   → verify: socket thật đầu–cuối MỖI lệnh ở CẢ MessagePack và JSON (Platform.GameHost.Tests); mọi kịch bản §7
+     + đột biến M9, M10.
+4. REST hai lệnh, HistoryRounds, jackpot/all
+   → verify: gọi endpoint thật, đối chiếu đủ tên ô với hợp đồng §8 bằng test đọc thẳng tên ô từ JSON.
+5. Đối soát + V181
+   → verify: mỗi kiểm đỏ khi cố ý sửa tay một dòng DB nháp; đếm số phiên đã kiểm > 0 + đột biến M11.
+6. Admin (nếu Q6 duyệt): V182, cần gạt, trang
+   → verify: set A ba lần ⇒ iJ = true, `steered`, sổ cân; đọc cần gạt lỗi ⇒ lá đã lưu + đột biến M12.
+7. Vá client trên trenduoi/client, VA-CLIENT.md
+   → verify: đối chiếu với DragonBall; build và thử thật do lead làm khi phát hành (làn không phát hành).
+8. Soát đối kháng 1 vòng (đường tiền + lá úp); vòng 2 chỉ khi có lỗi cao về tiền. python -B tools/test_service_tags.py.
+   Push, báo chủ dự án để lead gộp.
+```
+
+**Không nằm trong làn:** gộp `main`, deploy, mở công tắc, phát hành client. Thử bằng client thật làm sau khi lead deploy. `deploy/scripts/game-probe` sẽ thấy 206 đóng.
+
+## 13. Câu hỏi cho chủ dự án
+
+| # | Câu hỏi | Đề xuất | Vì sao |
+|---|---|---|---|
+| **Q1** | Lá mới trùng hạng lá hiện? | **Hoà:** giữ `crd`, lá mới thành lá hiện | Ảnh không nói, bảng hệ số không phân biệt được. Lý lẽ: nếu trùng là thua thì đoán Dưới trên lá A có rủi ro 1/13 mà trả chỉ 0,98 lần, vô lý; nếu hoà thì đoán đó không thể thua, trả dưới 1 lần là hợp lý. RTP một bước: hoà 97,95%, thua 90,4% |
+| **Q2** | Bảng hệ số §2.4? | **Duyệt công thức** `0,9795 × 12/n` | Chỉ có một điểm dữ liệu (9♠). Hệ số < 1 ở `n = 12` là cố ý: với Q1 = hoà, đoán đó không thể thua |
+| **Q3** | Hũ: H1, H2 hay H3? | **H1** — hũ thật, AAA trả người chơi | Đúng luật in trên màn hình; khác `THIET-KE-HU.md` "hũ ảo" nên cần chủ dự án chốt |
+| **Q4** | Mầm, góp? | **Mầm 20×, góp 1%** | Khớp số trong ảnh và prefab (§8) |
+| **Q5** | Vắng mặt, hết giờ cứ tự đoán tới khi thua? | **Có, đúng như ảnh** | Hậu quả: bỏ đi là gần như chắc mất `crd`. Phương án khác: sau 3 lần tự đoán liên tiếp thì dừng thay và trả tiền (tự vẽ thêm) |
+| **Q6** | Làm trang admin + cần gạt trong làn này? | **Có, bước 6, cuối cùng** | Chính sách đã cho phép; đây chỉ hỏi phạm vi đợt này |
+| **Q7** | Tiền: A hay B (§5)? | **B** | Đúng yêu cầu tiền rủi ro nằm tài khoản tường minh; đổi lại nhiều giao dịch hơn |
+
+**Agent đã chọn (kỹ thuật), báo nếu muốn khác:** trần `MaxCredit` 100 tỷ; một lần nổ mỗi phiên, nổ xong chơi tiếp được; `fetchSpinBoard` chỉ người thật; không lease; vá client §11; câu từ chối: "Không đủ tiền.", "Game đang bảo trì.", "Thao tác quá nhanh.", "Đã đạt mức tối đa, hãy nhấn Lượt mới".
+
+## 14. Tệp dùng chung (chỉ thêm dòng)
+
+`CLAUDE.md` (thuật ngữ), `backend/Dockerfile`, `Platform.slnx`, GameHost `csproj` / `Program` / hosting, test `csproj`, `DependencyRulesTests`, `GameRulesPurityTests`, `LiveMigrationTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `HistoryRounds`, `LedgerPrimitives` (29, 16), `LobbyEndpoints` (2 dòng), `ClientConfigEndpoints` + `BootReplies` (hũ sảnh), `RealtimeEndpoints` + `ZoneCommands.ForHost` (một tham số; làn Mini Slot cũng sửa, lead hoà giải), `Platform.Admin/web/src`: `Games.tsx`, `App.tsx`, `api.ts`, `docs/README.md`, `docs/NHAT-KY.md`.
+
+## 15. Đột biến (12, chỉ mã tiền và lá úp mới; ghi kết quả vào `NHAT-KY.md`)
+
+| # | Đột biến | Bài phải đỏ |
+|---|---|---|
+| M1 | Trùng hạng tính sai (hoà ↔ thua) | luật thuần 13×13 |
+| M2 | Bỏ làm tròn xuống ở `Paytable` (tăng 1) | luật thuần, bảng số ảnh 2.350 / 1.679 |
+| M3 | Bỏ chỉ mục một-phiên-mở | `Double_start_opens_one_session` |
+| M4 | Rút lại `next_card` lúc đoán | `Killed_transaction_keeps_the_next_card` |
+| M5 | Bỏ trigger bất biến `next_card` | test lược đồ `UPDATE` thẳng |
+| M6 | Bỏ điều kiện `step = n` | `Stop_races_the_sweeper`, `Duplicate_guess_frame…` |
+| M7 | Bỏ kiểm số dòng = 1 | `Guess_races_the_sweeper` |
+| M8 | Ký quỹ không chuyển phần thắng | `escrow = crd` sau từng bước |
+| M9 | Gửi `next_card` trong `iid` | quét 10.000 phiên, e2e |
+| M10 | Đổi `rmT` → `rmt`, `Js` → `js` | e2e cả hai mã hoá |
+| M11 | Sửa `credit` lệch ký quỹ trên DB nháp | đối soát phải báo |
+| M12 | Đọc cần gạt lỗi trả "ép" | `Lever_read_failure_keeps_the_stored_card` |

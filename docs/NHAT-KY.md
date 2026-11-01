@@ -5,6 +5,14 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Trên Dưới (gid 206): plan + hợp đồng + thiết kế, chờ duyệt
+
+- **Việc:** mở làn `game/trenduoi` (`C:\game-trenduoi`); đọc client, viết `docs/HOP-DONG-TREN-DUOI.md`, `docs/THIET-KE-TREN-DUOI.md`. Chưa có mã.
+- **Phát hiện từ nguồn:** ngoài các ô đã biết còn `iF`, `iJ`, `ng`, `J`, `udr`, `ss.items`; ảnh luật `lc_td.png`: 3 lá A trong phiên ⇒ người chơi thắng hũ, hết 2 phút server tự chọn hướng; 1502 không mang số bước; client không gửi lại 1500 sau khi nối lại socket (cần một vá nhỏ).
+- **Suy từ ảnh:** hệ số `0,9795 × 12/n` khớp 2.350 / 1.679 ở 9♠; chỉ một điểm dữ liệu, chờ chủ dự án duyệt (Q2).
+
+---
+
 ## 2026-10-31 — Poker, Xì Tố: chơi thử bằng client thật hai, ba ghế; sửa lỗi trang mua chip hai lần khi vào bàn
 
 - **Việc:** lead chờ mật khẩu tài khoản thứ hai, chủ dự án: "bạn có thể tự test cũng được". Không phải tạo tài khoản: mật khẩu chủ dự án đưa
