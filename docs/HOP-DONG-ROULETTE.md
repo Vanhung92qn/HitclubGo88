@@ -1,5 +1,5 @@
 # Hợp đồng dây — Roulette (họ game) · bản "3D" (gid 427, bundle `cc30-roulette-3D-3959`)
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **BẢN ĐỀ XUẤT, CHỜ DUYỆT** cùng `THIET-KE-ROULETTE.md` §10; hợp đồng dây client của họ Roulette, đọc từ mã client.
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-01** (cùng `THIET-KE-ROULETTE.md` §10); hợp đồng dây client của họ Roulette, đọc từ mã client.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client). Ký hiệu:
 - **[TỰ ĐỌC]** — người lập tự mở dòng đó ngày 2026-11-01. Không ghi nhãn nghĩa là [TỰ ĐỌC];

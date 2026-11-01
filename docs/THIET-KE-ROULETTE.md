@@ -1,5 +1,5 @@
 # Thiết kế — Roulette (họ game) · bản "3D" (gid 427), đi hết đường tiền
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **BẢN ĐỀ XUẤT, CHỜ DUYỆT** (§10); thiết kế server của họ Roulette, bản đầu 3D. Hợp đồng dây: `HOP-DONG-ROULETTE.md`.
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-01** (§10); thiết kế server của họ Roulette, bản đầu 3D. Hợp đồng dây: `HOP-DONG-ROULETTE.md`.
 
 ## Mục lục
 0. Tóm tắt · 1. Phạm vi · 2. Họ game và bản · 3. Kiến trúc · 4. Thiết kế chi tiết · 5. Vá client · 6. Kiểm chứng ·
@@ -302,3 +302,6 @@ Mỗi bước xong ghi `NHAT-KY.md`. Không gộp main, không deploy, không m�
 | Q5 | Thời lượng pha | 5 / 35 / 3 / 29 s, chu kỳ 72 s (client dừng cược trước 5 s ⇒ dùng được 30 s) |
 | Q6 | Bàn ảo + bot chat + vinh danh ảo | Có, khuôn Baccarat, sau khi admin xong; số §4.14 là đề xuất của agent, chủ xem thử rồi chỉnh |
 | Q7 | Vá client cho chat ở mọi số dư (như Sicbo, Kim Tài) | Có; commit nhánh `roulette/client`, lead phát hành |
+
+### Chủ dự án đã chốt (2026-11-01)
+- **"Duyệt theo đề xuất"** — Q1–Q7 đúng cột "Đề xuất" ở bảng trên: tỷ lệ chuẩn châu Âu · trần và phỉnh theo Q2 · **có hũ Mô hình A, làm sau bàn ảo**, mầm 50 tr, góp 50 phần vạn, không trần, Thần Tài trang trí 10 % ván · thời lượng 5 / 35 / 3 / 29 s · bàn ảo + bot chat + vinh danh ảo khuôn Baccarat · vá client chat mọi số dư.
