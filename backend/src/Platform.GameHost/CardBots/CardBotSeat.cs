@@ -67,7 +67,7 @@ internal sealed class CardBotSeat : IMachineWatch
     private readonly ICardBotPlayer _player;
     private readonly ITableRooms _rooms;
     private readonly ITableStaging _staging;
-    private readonly CardBotTiming _timing;
+    private readonly CardBotThinking _thinking;
     private readonly Func<long, bool> _isBot;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -103,6 +103,10 @@ internal sealed class CardBotSeat : IMachineWatch
     private bool _wasInRound;
     private bool _roundAlone;
     private int _alone;
+
+    // The loop's own: the seat knows it was dealt in; when its page has shown the deal and the bot has looked at its hand.
+    private bool _dealtSeen;
+    private DateTimeOffset _settledAt;
 
     /// <param name="pool">The game, stake and size of the table the seat is for.</param>
     /// <param name="plannedTable">The table the director meant: counted there until the join has its own; 0 for a new table.</param>
@@ -140,7 +144,7 @@ internal sealed class CardBotSeat : IMachineWatch
         _player = player;
         _rooms = rooms;
         _staging = staging;
-        _timing = timing;
+        _thinking = new CardBotThinking(bot.PlayerId, timing, game.MostThink, Random.Shared.NextDouble);
         _isBot = isBot;
         _time = time;
         _logger = logger;
@@ -296,6 +300,14 @@ internal sealed class CardBotSeat : IMachineWatch
             }
 
             var now = _time.GetUtcNow();
+
+            // Dealt in: what the seat wants now waits for its page to have shown the deal, and for a look at the hand.
+            if (_player.InRound != _dealtSeen)
+            {
+                _dealtSeen = _player.InRound;
+                _settledAt = _dealtSeen ? now + _game.DealAnimation + _thinking.LookAtTheDeal() : default;
+            }
+
             var leaving = Leaving;
             if (leaving && !_player.InRound && now >= _leaveAgainAt)
             {
@@ -344,20 +356,23 @@ internal sealed class CardBotSeat : IMachineWatch
                 // A bot on its way out starts no new round; it plays the turns of the one it is in.
                 want = null;
             }
-            else if (Alone && !Staging(now) && want is { Command: TableWire.Ready or TableWire.StartNow })
+            else if (Alone && !(Staging(now) && _staging.IsPermitted(joined.Binding.TableId)) && want is { Command: TableWire.Ready or TableWire.StartNow })
             {
                 // Bots alone wait for a person: no mark, no start — a table at rest; but for the round the director stages
-                // for one (part E). (Chips it may buy: a seat short of them is taken away by the table even where nobody waits.)
+                // for one (part E), while the table still has its permit: a round won at the deal spends it with no seat ever
+                // in a round, and a start then would only be refused. (Chips it may buy: a seat short of them is taken away by
+                // the table even where nobody waits.)
                 want = null;
             }
             else if (Alone && want is { Pace: not CardBotPace.Word } move)
             {
                 want = await HoldAsync(joined.Binding, move, now, stop).ConfigureAwait(false);
             }
-            else if (!Alone)
+            else if (!Alone && _heldMove is not null)
             {
                 // A person sat down: whatever the bot held back goes, after a person's while.
                 _heldMove = null;
+                want = Renewed(want);
             }
 
             if (want is null)
@@ -366,7 +381,7 @@ internal sealed class CardBotSeat : IMachineWatch
             }
             else if (pending is not { } held || held.Intent.Key != want.Key)
             {
-                pending = (want, now + Think(want));
+                pending = (want, Due(want, now));
             }
 
             if (pending is { } due && now >= due.Due)
@@ -396,7 +411,7 @@ internal sealed class CardBotSeat : IMachineWatch
             }
 
             _heldMove = null;
-            return move;
+            return Renewed(move);
         }
 
         if (_holdAsked || Leaving || !_player.NearTheEnd)
@@ -414,6 +429,13 @@ internal sealed class CardBotSeat : IMachineWatch
         _heldMove = move.Key;
         _heldSince = now;
         return null;
+    }
+
+    // A hold ended, and with it the clock the bot went by while it waited: a latest set then has long passed.
+    private CardBotIntent? Renewed(CardBotIntent? move)
+    {
+        _player.ClockRenewed();
+        return move is null ? null : move with { Latest = null };
     }
 
     private void Drain(RoomBinding binding)
@@ -534,23 +556,15 @@ internal sealed class CardBotSeat : IMachineWatch
         WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(body)) as JsonObject
             ?? throw new InvalidOperationException("A bot's command did not come back from the wire codec as an object.");
 
-    // Never past the game's own clock: the admin's ranges may be longer than the bar the client draws.
-    private TimeSpan Think(CardBotIntent intent) => intent.Pace switch
+    // When the seat sends what it wants: a round's first decision once its page has shown the deal and the bot has looked at its hand.
+    private DateTimeOffset Due(CardBotIntent intent, DateTimeOffset now)
     {
-        CardBotPace.Word => Between(WordLeast, WordMost),
-        CardBotPace.Arrange => Min(Between(_timing.ArrangeLeast, _timing.ArrangeMost), _game.MostThink),
-        _ => Min(Between(_timing.ThinkLeast, _timing.ThinkMost), _game.MostThink),
-    };
-
-    // Most decisions quick, a long one now and then: the square of a uniform draw (the earlier rebuild's shape). Never zero
-    // while the least is above it — an instant answer is the plainest tell of a machine.
-    private static TimeSpan Between(TimeSpan least, TimeSpan most)
-    {
-        var drawn = Random.Shared.NextDouble();
-        return least + ((most - least) * (drawn * drawn));
+        var due = (intent.Pace != CardBotPace.Word && _settledAt > now ? _settledAt : now) + Think(intent);
+        return intent.Latest is { } latest && latest < due ? latest : due;
     }
 
-    private static TimeSpan Min(TimeSpan left, TimeSpan right) => left < right ? left : right;
+    private TimeSpan Think(CardBotIntent intent) =>
+        intent.Pace == CardBotPace.Word ? WordLeast + ((WordMost - WordLeast) * Random.Shared.NextDouble()) : _thinking.Over(intent);
 
     private bool Take(RoomBinding to, WireFrame frame, bool last)
     {

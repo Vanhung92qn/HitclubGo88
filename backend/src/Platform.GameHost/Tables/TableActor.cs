@@ -66,6 +66,9 @@ internal sealed record TableGlance(
     /// </summary>
     public bool Held { get; init; }
 
+    /// <summary>The director's permit for a round of machines alone is there, not spent nor taken back (part E).</summary>
+    public bool StagePermit { get; init; }
+
     /// <summary>The player has a seat here, or a place kept: a room frame of an unbound socket of theirs is answered by closing it.</summary>
     public bool Holds(long playerId) => Seated.Contains(playerId) || Reserved.Contains(playerId);
 
@@ -572,6 +575,7 @@ internal sealed partial class TableActor : IClockTarget
             leaving.ToImmutable())
         {
             Held = _held && !closed,
+            StagePermit = _stageUntil > 0 && !closed,
         };
     }
 

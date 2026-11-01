@@ -25,6 +25,13 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     // A "ready" or a start the table did not echo is said again after this.
     private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
 
+    // A hand this long still has a plan to make: which card to throw takes a person a while.
+    private const int LongHand = 9;
+
+    // The steps of a turn share one clock (PhomRound: ClockRequest.Keep): however long each would take, the last goes while the bar
+    // still runs, as a person hurries at its end. The admin's range and a slow bot's tempo could otherwise add up past it.
+    private static readonly TimeSpan MostOfATurn = PhomClock.TurnBar - TimeSpan.FromSeconds(3);
+
     private readonly string _me = TableWire.Uid(playerId);
     private readonly HashSet<string> _others = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
@@ -52,6 +59,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     private bool _moved;
     private bool _dryWin;
     private string? _turn;
+    private DateTimeOffset? _turnBegan;
     private TurnStep _step;
     private bool _mayEat;
     private readonly Dictionary<int, LaidMeld> _othersMelds = [];
@@ -159,7 +167,14 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         {
             // A dry win is declared in its turn or not, before any move of its own.
             var mayAct = _turn == _me || (_dryWin && !_moved);
-            return mayAct && !_moveSent ? _move ??= Decide() : null;
+            if (!mayAct || _moveSent)
+            {
+                return null;
+            }
+
+            _turnBegan ??= now;
+            _move ??= Decide();
+            return _move with { Latest = _turnBegan + MostOfATurn };
         }
 
         if (_playing
@@ -261,6 +276,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
             }
 
             _turn = Text(payload["cP"]);
+            _turnBegan = null;
             var status = TryInteger(mine["pS"], out var told) ? (PhomSeatStatus)told : PhomSeatStatus.Waiting;
             _step = status == PhomSeatStatus.ToTake && _hand.Count <= PhomWire.HandSize ? TurnStep.Take : TurnStep.Act;
             _mayEat = IsTrue(mine["ssc"]);
@@ -319,6 +335,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         _dryWin = IsTrue(payload["cfl"]);
         _othersMelds.Clear();
         _turn = payload["tP"] is JsonObject first ? Text(first["uid"]) : null;
+        _turnBegan = null;
         _table = _dealt ? TableSight.Dealt(payload["lpi"] as JsonArray, _turn, _me) : null;
 
         // The seat that plays first holds its tenth card from the deal: it acts, it does not draw.
@@ -331,6 +348,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     {
         _playing = true;
         _turn = payload["tP"] is JsonObject next ? Text(next["uid"]) : null;
+        _turnBegan = null;
         if (payload["fP"] is JsonObject thrown && TryInteger(thrown["dCs"], out var code))
         {
             var card = new Card((int)code);
@@ -487,6 +505,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         _othersMelds.Clear();
         _table = null;
         _turn = null;
+        _turnBegan = null;
         _readyEchoed = false;
         _ready.Clear();
         _wordSentAt = null;
@@ -511,18 +530,22 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
             : brain.Decide(memory, random);
         var codes = move.Cards.Select(card => card.Code).ToArray();
         var key = move.Kind + ":" + string.Join(',', codes.Select(code => code.ToString(CultureInfo.InvariantCulture)));
+
+        // A draw with nothing to eat is nothing; which card to throw, or a win to declare, is what a player stops over.
         return move.Kind switch
         {
-            MoveKind.Draw => Intent(key, PhomWire.Draw, []),
-            MoveKind.Eat => Intent(key, PhomWire.Eat, []),
-            MoveKind.Lay => Intent(key, PhomWire.Lay, new JsonObject { ["cs"] = new JsonArray([.. codes.Select(code => (JsonNode)code)]) }),
-            MoveKind.Send => Intent(key, PhomWire.Send, new JsonObject { ["cs"] = new JsonArray([.. codes.Select(code => (JsonNode)code)]) }),
-            MoveKind.Discard => Intent(key, PhomWire.Discard, new JsonObject { ["cs"] = codes[0] }),
-            _ => Intent(key, PhomWire.Declare, []),
+            MoveKind.Draw => Intent(key, PhomWire.Draw, [], _mayEat ? CardBotEffort.Usual : CardBotEffort.Nothing),
+            MoveKind.Eat => Intent(key, PhomWire.Eat, [], CardBotEffort.Usual),
+            MoveKind.Lay => Intent(key, PhomWire.Lay, new JsonObject { ["cs"] = new JsonArray([.. codes.Select(code => (JsonNode)code)]) }, CardBotEffort.Usual, codes.Length),
+            MoveKind.Send => Intent(key, PhomWire.Send, new JsonObject { ["cs"] = new JsonArray([.. codes.Select(code => (JsonNode)code)]) }, CardBotEffort.Easy, codes.Length),
+            MoveKind.Discard => Intent(key, PhomWire.Discard, new JsonObject { ["cs"] = codes[0] }, _hand.Count >= LongHand ? CardBotEffort.Hard : CardBotEffort.Usual),
+            _ => Intent(key, PhomWire.Declare, [], CardBotEffort.Easy),
         };
     }
 
     public void See(CardBotSight sight) => _sight = sight;
+
+    public void ClockRenewed() => _turnBegan = null;
 
     // The other seats' cards as the truth shows them, numbered as the table the seat follows numbers them — or null when the truth
     // does not fit what the seat's own frames say: no table, a seat of the round with no view, its own cards that differ.
@@ -564,10 +587,10 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         return others.MoveToImmutable();
     }
 
-    private static CardBotIntent Intent(string key, long command, JsonObject fields)
+    private static CardBotIntent Intent(string key, long command, JsonObject fields, CardBotEffort effort, int cards = 1)
     {
         fields["cmd"] = command;
-        return new CardBotIntent(key, command, fields, CardBotPace.Move);
+        return new CardBotIntent(key, command, fields, CardBotPace.Move, effort, cards);
     }
 
     private static CardBotIntent Word(string key) =>

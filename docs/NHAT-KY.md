@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Bot đánh như người, đợt 1: nhịp nghĩ và số bot cả 5 game, não người Tiến Lên, Sâm
+
+- **Việc** (chủ dự án chơi thử, nhận xét; duyệt "cho 2 bàn", "theo đợt", "giữ ván thắng"; thiết kế và số đo: `THIET-KE-BOT-GAME-BAI.md` §4.10):
+  - **Nhịp nghĩ** (`CardBotThinking`): nước đầu ván đợi hết hoạt cảnh chia rồi nhìn bài 0,8–2,5 s; nghĩ theo độ khó của nước (`CardBotEffort`); đánh nhiều lá lâu hơn; 5% dừng thêm 2–6 s; mỗi bot một tempo theo id.
+  - **Số bot** (`CardBotPresence.InPool`): 5 mức đầu 2–3, lúc đông 5–6; 3 mức kế 1–2; còn lại 1–2; trôi theo phút. Bể có đủ bàn cho số bot (`TablesFor`), luôn chừa chỗ. Bàn rẻ: bot ngồi 5–25 phút, nghỉ giữa hai ván dàn 1–4 phút.
+  - **Não người** (`HumanPlay`, `SightSearch.Chosen`, `PlayStyle`): đề xuất bằng thứ người thấy, nhìn bài chỉ để phủ quyết nước làm mất điều bot muốn của ván.
+- **Nghiệp vụ đổi:** không đụng đường tiền, luật, dây. Ván dàn nhiều hơn ở 5 mức đầu nên phế từ ví bot tăng. Bot lấy ít tiền hơn hẳn mỗi ván (Tiến Lên 4 ghế −14,8 → −3,6 mức cược), tỉ lệ thắng của người gần như không đổi.
+- **Khung ngoài ba tệp đóng băng:** `TableGlance.StagePermit`, `ITableStaging.IsPermitted`, `Publish()` trong `OnStage` trước khi trả lời.
+- **Lỗi có từ trước, tìm ra và sửa trong đợt này:** ván dàn thắng ngay lúc chia tiêu giấy phép mà không bot nào từng `InRound`, nên hạn của bot vẫn mở và bot chủ bàn xin bắt đầu lại ⇒ "Chưa có người chơi nào sẵn sàng" mỗi 3 s (10 dòng Error trong 4 giờ, test đỏ 2/84). Bot giờ hỏi chính bàn (`IsPermitted`).
+- **Kiểm:** CardBots 98 bài, Tables 566 (18 bỏ qua), các game ở host 402 (8 bỏ qua), Tiến Lên 407, Sâm 211: đều xanh. Không chạy lại bài PostgreSQL vì đợt này không đụng kho. Đột biến 23/23 đỏ, liệt kê ở §4.10. Số đo trên luật và trên bàn thật: §4.10. 5 game ở dải nghĩ cố định 5 s (mức cao nhất của prod, 20 ván mỗi bàn): 0 nước máy, 0 dòng Error.
+- **Cạm bẫy:**
+  - 🔴 **Đo trên bàn thật mới thấy ván nhả đắt gấp 5:** nước tự nhiên giữ được "người thắng" nhưng bot kẹt nhiều bài: +24,5 mức cược mỗi ván ở Tiến Lên 4 ghế (trước +5,0), +46,9 ở Sâm 5 ghế (trước +8,0); ở mức nhả 25% người lại có lãi đều. Test `Bots_told_to_give…` vẫn xanh vì đi qua `Best`, không qua `Decide`. Thêm `GiveSlack` = 4 (so 0, 1, 2, 4 trên bàn thật; 4 có chi phí ngang bản cũ, nhiều nước tự nhiên nhất) và test đi qua `Decide`.
+  - 🔴 **Soát đồng hồ từng game mới thấy câu trả lời "Báo Sâm?" có thể trễ:** hỏi hết sau 12,3 s từ lúc chia; bot đợi hoạt cảnh, nhìn bài (tới 5,9 s) rồi nghĩ (tới 12 s). Test chạy dải nghĩ 200–400 ms nên không lộ. Thêm `CardBotIntent.Latest` và bài test ở dải nghĩ 12 s.
+  - 🔴 **Chạy cả 5 game ở dải nghĩ 5 s mới thấy Phỏm có nước máy** (14 trong 20 ván, game khác 0): các bước của một lượt chung một đồng hồ 21 s; tempo và quãng dừng mới làm tổng dễ vượt hơn. Thêm hạn đầu lượt + 17 s cho mỗi bước và bài test ở dải nghĩ 12 s.
+  - 🔴 **Soát chính bản vá đó:** hạn tính từ đầu lượt nên lượt được giữ chờ người quá 17 s đã quá hạn, người vừa ngồi xuống là bot đánh liền. Bàn đã cấp lại đủ thanh lúc đó ⇒ `ClockRenewed`, hạn tính lại từ lúc hết giữ.
+  - 🔴 **Đột biến "bỏ chờ hoạt cảnh" lúc đầu vẫn XANH.** Đồng hồ ảo của test đi 250 ms mỗi khoảng 5 ms thật, nên 100 ms tìm kiếm ở bản Debug là 5 giây ảo. Đo thử: có chờ 7,75–12,5 s, bỏ chờ 5,5–13 s, cả hai đều qua ngưỡng 2,5 s. Bài test nói dối cho tới khi chuyển sang bot não tức thì (`InstantBots`) và đọc nước đầu theo thứ tự khung thay vì đếm lúc nhìn. Đã ghi vào danh sách phép kiểm từng nói dối ở `CLAUDE.md`.
+  - 🔴 **Giả thuyết sai về lời từ chối:** tôi đổ cho "người chưa sẵn sàng" và thêm `_marked`/`StartKey`. Đột biến vẫn xanh, đọc lại `CardBotOwnerPatience` thì `allReady` đã bắt buộc rồi ⇒ bỏ bản vá đó, tìm đúng gốc ở trên.
+  - Chốt `Total: 0` của kịch bản bắt được một lần chạy sai namespace (`…Games.Lieng` không tồn tại, thoát 0).
+  - Bot chạy tự nhiên ở ván nhả lại về trước người yếu: Sâm 2 ghế người thắng 4/6 ⇒ thêm `RunsAhead`.
+- **Chưa đạt mục tiêu đã nói:** 2 khi còn nhiều bài ≤ 6%, đo được 13–15%; giữ lá thấp nhất ≥ 70%, đo được 64–67%.
+- **Còn mở:** đợt 2 (Phỏm, Liêng, Mậu Binh) chờ chủ dự án chơi đợt 1. Tab Solo không có ván dở: hai bot là đầy bàn.
+
 ## 2026-11-01 — Lô Đề 302: ô live hiện dần từng số trong lúc xổ
 
 - **Việc**: bước 3 của đợt 6 bước. Chủ dự án chọn đọc đường trực tiếp của hai nguồn (SSE của xskt, script `js_m*.js` của Minh Ngọc); đã được
@@ -63,7 +85,7 @@ Mục mới nhất ở trên cùng.
   - Cửa sổ thu nhỏ chạy 2 khung hình/giây: chạm nút gửi của popup tố bị mất, nên ván "tố" đầu không tố gì. Bẫy khác của buồng lái: `e2e/cockpit/README.md`.
 - **Còn mở:**
   - **Hoạt cảnh chia:** ghế đi đầu bấm trong lúc ghế sau chưa hết hoạt cảnh ⇒ `finishPhatBai` của ghế sau phát lại lượt đầu, giấu nút, máy đánh hộ ghế đó (#3629, #3632, ghế buồng lái bấm 1,3 s sau chia). Người không nhanh tới vậy, trừ khi trang ghế sau bị chậm hẳn (tab ẩn). Chưa sửa.
-  - **Bot chủ bàn xin bắt đầu lúc bàn không cho chia** ("Chưa có người chơi nào sẵn sàng", Tiến Lên): 10 dòng Error trong 4 giờ trên prod ở 2 bàn, không đụng tiền, tự hết. Bài `A_pool_of_tables_of_four_holds_a_round…` đỏ 2/84 lần chạy song song dưới tải vì đòi 0 dòng Error. Có từ trước bản sửa này (Tiến Lên không qua đường mã này). Chưa sửa.
+  - **Bot chủ bàn xin bắt đầu lúc bàn không cho chia** ("Chưa có người chơi nào sẵn sàng", Tiến Lên): 10 dòng Error trong 4 giờ trên prod ở 2 bàn, không đụng tiền, tự hết. Bài `A_pool_of_tables_of_four_holds_a_round…` đỏ 2/84 lần chạy song song dưới tải vì đòi 0 dòng Error. Có từ trước bản sửa này (Tiến Lên không qua đường mã này). **Gốc và bản sửa: mục 2026-11-01.**
   - Poker, Xì Tố chưa có bot: một người ngồi một mình không chia được ván.
 
 ## 2026-10-31 — Bot game bài phần F: B, B2, C, D xong — một não Siêu cao thủ 5 game, nhả, mỗi bể một bàn

@@ -12,6 +12,9 @@ internal sealed class SamLocBotGame : ICardBotGame
     /// <summary>The client's turn bar is 20 s and the table's turn a margin longer: a bot never thinks past 12 s.</summary>
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
 
+    /// <inheritdoc/>
+    public TimeSpan DealAnimation => SamLocClock.DealAnimation;
+
     /// <remarks>
     /// The one brain of the seated bots is the super-expert (<see cref="SuperExpertBrain"/>, docs/THIET-KE-BOT-GAME-BAI.md §4.9); the
     /// admin's skill names the brain that decides only when the table showed no truth that fits.

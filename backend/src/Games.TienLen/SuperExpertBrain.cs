@@ -31,8 +31,9 @@ public sealed record TableSight(ImmutableArray<SeenSeat> Seats, int Me, Combinat
 /// searches the round itself (<see cref="SightSearch"/>): where a person sits, the bots at the table play as one side against
 /// the people — a bot's money is the house's, whichever bot holds it — and to the rules' own end, paid by the rules' own
 /// prices. Told to give the round, the same search looks for the line that lets a person win and costs the bots least, so
-/// that what the person sees is a good player who came up short, never a bad one. Pure: its budget is a count of positions,
-/// the same table gives the same move.
+/// that what the person sees is a good player who came up short, never a bad one. It plays as a person does
+/// (<see cref="HumanPlay"/>, docs/THIET-KE-BOT-GAME-BAI.md §4.10): what it sees only vetoes a move that would lose what the bots
+/// want of the round. Its budget is a count of positions.
 /// </summary>
 public sealed class SuperExpertBrain
 {
@@ -52,8 +53,19 @@ public sealed class SuperExpertBrain
         (_nodes, _aloneNodes) = (nodes, aloneNodes);
     }
 
-    /// <summary>The move of the seat to act, <see cref="TableSight.Me"/>.</summary>
-    public Move Decide(TableSight sight, RoundIntent intent)
+    /// <summary>The move of the seat to act, <see cref="TableSight.Me"/>, as a person of <paramref name="style"/> would make it, seeing what no person sees.</summary>
+    public Move Decide(TableSight sight, RoundIntent intent, PlayStyle style, IShuffleSource random)
+    {
+        ArgumentNullException.ThrowIfNull(sight);
+        var others = sight.Seats.Where((_, at) => at != sight.Me).Select(seat => seat.Hand.Count).ToImmutableArray();
+        var proposals = HumanPlay.Propose(sight.Seats[sight.Me].Hand, sight.OnTable, others, sight.OnTableBy is { } by ? sight.Seats[by].Hand.Count : null, style, random);
+
+        // Nothing to choose between; or only bots here, with nobody's money to take and nothing to keep from anybody.
+        return proposals.Length == 1 || !sight.Seats.Any(seat => seat.IsPerson) ? proposals[0] : new SightSearch(sight, intent).Chosen(proposals, _nodes);
+    }
+
+    /// <summary>The best move the search finds for the seat to act, with no thought for how it looks: the strength <see cref="Decide"/> is measured against.</summary>
+    public Move Best(TableSight sight, RoundIntent intent)
     {
         ArgumentNullException.ThrowIfNull(sight);
         var budget = sight.Seats.Any(seat => seat.IsPerson) ? _nodes : _aloneNodes;

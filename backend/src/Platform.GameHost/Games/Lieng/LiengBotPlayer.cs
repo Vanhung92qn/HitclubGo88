@@ -360,12 +360,13 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         var move = sees is not null && _sight is { } sight && HandsOf(sight) is { } hands
             ? sees.Decide(memory, hands, sight.Give ? RoundIntent.Give : RoundIntent.Win, random)
             : brain.Decide(memory, random);
+        // A free check is little, a bet to answer more, the size of a raise a real decision.
         return move.Kind switch
         {
-            MoveKind.Raise => Intent("raise:" + move.Extra.ToString(CultureInfo.InvariantCulture), LiengWire.Raise, new JsonObject { ["cmd"] = LiengWire.Raise, ["b"] = move.Extra }),
-            MoveKind.Call => Intent("call", LiengWire.Call, new JsonObject { ["cmd"] = LiengWire.Call }),
-            MoveKind.Fold => Intent("fold", LiengWire.Fold, new JsonObject { ["cmd"] = LiengWire.Fold }),
-            _ => Intent("check", LiengWire.Check, new JsonObject { ["cmd"] = LiengWire.Check }),
+            MoveKind.Raise => Intent("raise:" + move.Extra.ToString(CultureInfo.InvariantCulture), LiengWire.Raise, new JsonObject { ["cmd"] = LiengWire.Raise, ["b"] = move.Extra }, CardBotEffort.Hard),
+            MoveKind.Call => Intent("call", LiengWire.Call, new JsonObject { ["cmd"] = LiengWire.Call }, CardBotEffort.Usual),
+            MoveKind.Fold => Intent("fold", LiengWire.Fold, new JsonObject { ["cmd"] = LiengWire.Fold }, CardBotEffort.Usual),
+            _ => Intent("check", LiengWire.Check, new JsonObject { ["cmd"] = LiengWire.Check }, CardBotEffort.Easy),
         };
     }
 
@@ -404,7 +405,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         return seen;
     }
 
-    private static CardBotIntent Intent(string key, long command, JsonObject body) => new(key, command, body, CardBotPace.Move);
+    private static CardBotIntent Intent(string key, long command, JsonObject body, CardBotEffort effort) => new(key, command, body, CardBotPace.Move, effort);
 
     private static Card[] Cards(JsonArray? codes) =>
         [.. (codes ?? []).Select(node => TryInteger(node, out var code) && code is >= 0 and < LiengWire.DeckSize ? new Card((int)code) : (Card?)null).OfType<Card>()];
