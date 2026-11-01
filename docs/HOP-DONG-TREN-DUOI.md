@@ -75,7 +75,7 @@ Tên ô chép đúng từng ký tự, kể cả hoa thường. Dựng bằng kho
 | `ss.items` | mọi lá đã lật của phiên, cũ → mới; client phát lại để dựng lá hiện, bảng kết quả và số A | có `ss` | TDGV:379, 393 |
 | `ss.sid` · `ss.crd` · `ss.b` | số phiên · tiền đang giữ · mức cược | có `ss` | TDGV:380-383, 387, 391 |
 | `up` · `down` | ở CẤP NGOÀI, không trong `ss`: tiền nếu đoán đúng Trên / Dưới | có `ss` | TDMH:49; TDGV:386, 390 |
-| `rmT` | ở cấp ngoài: **mili-giây** còn lại của lượt; thiếu thì client coi là −1 | có `ss` | TDMH:50; TDGV:396 |
+| `rmT` | ở cấp ngoài: **mili-giây** còn lại của lượt, 🔴 **bội của 1000**: client đếm lùi 1 tới đúng 0 (TDGV:364), số lẻ sẽ vượt qua 0 và đồng hồ hiện âm; thiếu thì client coi là −1 | có `ss` | TDMH:50; TDGV:396 |
 
 ### 5.2 `1501 START_GAME` (TDMH:53-67; TDGV:401-414)
 

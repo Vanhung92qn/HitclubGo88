@@ -33,6 +33,8 @@ LIST = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM ga
 # The probe's second question of the database: which games are hosted by their tables (game.card_game, V013). The
 # stand-in answers a statement it does not know with "0": no game is — unless a test scripts the answer ("other").
 HOSTED = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.card_game ORDER BY game_id" % POSTGRES
+# The third: which are served by each player's own session (game.session_game, V180). Unscripted: none.
+SESSIONS = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.session_game ORDER BY game_id" % POSTGRES
 
 spec = importlib.util.spec_from_file_location("game_probe", SCRIPTS / "game-probe.py")
 probe = importlib.util.module_from_spec(spec)
@@ -440,7 +442,7 @@ class ProbeTests(unittest.TestCase):
     def assertOnlyLooked(self):
         """Read-only: the list of games, and game-status — nothing that changes a stack, whatever was found."""
         for call in staging_stand_in.calls(str(self.stand_in)):
-            self.assertTrue(call in (LIST, HOSTED) or call.startswith("exec %s dotnet Platform.Worker.dll game-status " % WORKER), call)
+            self.assertTrue(call in (LIST, HOSTED, SESSIONS) or call.startswith("exec %s dotnet Platform.Worker.dll game-status " % WORKER), call)
 
     def assertFailsLoudly(self, result, game, seen):
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
@@ -461,7 +463,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(["game-probe: game 100 moves: open, driven by %s (epoch 7, for 312.4 s), round #812 open for 3.1 s" % HOST,
                           "game-probe: PASS %s: 1 game(s) with a switch, each driven and moving — or paused on purpose" % PROJECT], result.stdout.splitlines())
         self.assertEqual("", result.stderr)
-        self.assertEqual([LIST, HOSTED, "exec %s dotnet Platform.Worker.dll game-status 100" % WORKER], staging_stand_in.calls(str(self.stand_in)))
+        self.assertEqual([LIST, HOSTED, SESSIONS, "exec %s dotnet Platform.Worker.dll game-status 100" % WORKER], staging_stand_in.calls(str(self.stand_in)))
         self.assertEqual([], self.slept())
 
     def test_every_game_that_has_a_switch_row_is_asked_and_one_that_does_not_move_fails_the_probe(self):
@@ -486,6 +488,16 @@ class ProbeTests(unittest.TestCase):
                           "game-probe: PASS %s: 2 game(s) with a switch, each driven and moving — or paused on purpose" % PROJECT], result.stdout.splitlines())
         self.assertEqual("", result.stderr)
         self.assertEqual((1, 1, []), (self.asked("1"), self.asked("100"), self.slept()))
+        self.assertOnlyLooked()
+
+    def test_a_game_served_by_players_sessions_passes_though_it_has_no_lease_and_no_round_and_its_neighbour_is_judged(self):
+        # Trên Dưới (V180): the database says so (game.session_game). What it lacks alone would fail it: "nobody drives it".
+        document = status(open_=True, round_=None, lease=None)
+        result = self.probe({"206": [document], "100": [status()]}, answers={"sessions": ["206"]})
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("game-probe: game 206 is open: no lease drives it and it has no rounds", result.stdout)
+        self.assertIn("game-probe: game 100 moves", result.stdout)
+        self.assertEqual((1, 1), (self.asked("206"), self.asked("100")))
         self.assertOnlyLooked()
 
     def test_an_open_card_game_passes_saying_that_its_tables_are_not_judged_yet(self):

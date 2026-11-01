@@ -1,5 +1,5 @@
 # Thiết kế — TRÊN DƯỚI / Cao Thấp (gid 206), đi hết đường tiền
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B).
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B). Mã, test và soát xong trên nhánh, chờ lead gộp (`NHAT-KY.md`).
 
 Hợp đồng dây: `docs/HOP-DONG-TREN-DUOI.md`. Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Làn: worktree `C:\game-trenduoi`, nhánh `game/trenduoi`; migration V180–V189, dấu EF từ `20261101030000`, `AccountKind` 29, `LedgerReferenceKind` 16.
 
@@ -138,7 +138,7 @@ Bảng dưới theo B. Nhà cái = `house_capital` (cho phép âm, danh sách đ
 ## 6. Một lệnh đi thế nào
 
 **Đoán (1502), người chơi hoặc sweeper — một giao dịch:**
-1. Đọc dòng phiên ngoài giao dịch; phân loại (lỗi thời, lặp, không cho phép, trần). Luật thuần tính kết cục từ `current_card`, `next_card` **đã lưu**, hướng, `credit`, `aces` (qua cần gạt, §9); rút `next_card'`, `auto_dir'` mới bằng RNG mật mã.
+1. Đọc dòng phiên ngoài giao dịch; phân loại (lỗi thời — gồm cả bước khác bước socket đã thấy —, lặp, không cho phép, trần). Luật thuần tính kết cục từ `current_card`, `next_card` **đã lưu**, hướng, `credit`, `aces` (qua cần gạt, §9); rút `next_card'`, `auto_dir'` mới bằng RNG mật mã.
 2. Quyết định này chỉ đúng nếu dòng còn ở bước `n`: trigger V180 bảo đảm lá và tiền chỉ đổi khi bước đổi. Đó là lý do không cần `FOR UPDATE`.
 3. `PostWithinLockedAsync`: khoá ký quỹ, `house_capital` (và ví, hũ nếu nổ) theo id tăng dần, rồi trong work:
 4. `UPDATE … WHERE id AND status = 1 AND step = n AND (watch_token = mình AND hết quãng im | hết hạn + biên)` và kiểm **đúng 1 dòng** (rule 18); không thì ném, rollback, trả "lỗi thời". `INSERT` dòng bước (khoá chính `(session_id, step)` là chốt thứ hai).
@@ -165,7 +165,8 @@ Bảng dưới theo B. Nhà cái = `house_capital` (cho phép âm, danh sách đ
 | **Client nối lại** | 1500: `ss{items,sid,crd,b}`, `up`, `down`, `rmT`; socket này thành chủ phiên | `Resume_shows_every_card_and_time_left` cả MessagePack và JSON; đèn A đếm lại đúng |
 | **Hết giờ `rmT`** | Sweeper chạy ở `deadline + 2 s` để đồng hồ client về 0 trước; hướng = `auto_dir` đã lưu; đẩy 1502 tới socket giữ phiên; thua kèm 310 | `Sweeper_guesses_with_the_stored_direction_and_card`; lá A chỉ ra Dưới, lá 2 chỉ ra Trên (thuần: đếm 100.000 lần); `ng` thì dừng |
 | **Host khởi động lại giữa phiên** | Không có gì trong RAM. Host mới quét tiếp theo `deadline_at`. Giết phiên DB giữa giao dịch ⇒ rollback, `next_card` không đổi, đoán lại ra cùng lá | `Killed_transaction_keeps_the_next_card` (`pg_terminate_backend`, `FaultInjector` ở từng điểm); `Sweeper_of_a_new_host_finds_due_sessions` |
-| **Gửi trùng 1502** | Không có số bước trên dây ⇒ đoán trong `last_step_at + 300 ms` là trùng, **bỏ không trả lời** (client khoá nút cho tới 0,5 s sau khi nhận, TDGV:422, 326) | `Duplicate_guess_frame_moves_nothing`: hai khung liền nhau ⇒ `step` tăng 1, một bút toán |
+| **Lệnh cắt ngang lượt máy đoán** | Lệnh mang bước socket đã được kể (`TrenDuoiWatch.SeenStep`): bước trong dòng khác ⇒ 1500, không lật. Một giây sau khi narrator kể lượt máy (client vẽ lá sau 0,5 s), lệnh tới cũng bị coi là cắt ngang. Soát vòng 1 và bài đua cùng bắt được lỗi này: lá 3 hiện, máy vừa lật K, bấm Trên là thua trên lá chưa thấy | `A_click_sent_as_the_game_guessed_lands_on_no_card_the_player_has_not_seen`; e2e `When_the_time_runs_out…` |
+| **Gửi trùng 1502** | Không có số bước trên dây ⇒ đoán trong `last_step_at + 300 ms` là trùng, **bỏ không trả lời** (client khoá nút cho tới 0,5 s sau khi nhận, TDGV:422, 326). Chỉ với socket giữ phiên: socket khác không có câu trả lời nào đang trên đường, nên nhận 1500 | `Duplicate_guess_frame_moves_nothing`: hai khung liền nhau ⇒ `step` tăng 1, một bút toán |
 | **Gửi trùng 1503** | Phiên đã dừng trong 5 s qua ⇒ bỏ không trả lời; cũ hơn ⇒ 1500 | `Duplicate_stop_pays_once` đếm bút toán trên ví |
 | **Gửi trùng 1501** | Chỉ mục một-phiên-mở; trong 300 ms bỏ, sau đó 1500 | `Double_start_opens_one_session` song song 10 luồng |
 | **Giao lại cùng khoá** | Sổ cái trả `AlreadyApplied`, không chạy lại work; khác nội dung ném lỗi | `Same_key_applies_once`, `Same_key_other_intent_throws` |
