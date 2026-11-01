@@ -1,6 +1,6 @@
 # Thiết kế và plan — họ Mini Slot: Mini Poker (199), Kim Cương (202), Dragon Ball (219)
 
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, **chờ chủ dự án duyệt, chưa có mã**) — cách server chạy ba bản mini slot, các câu hỏi cần chốt và kế hoạch từng bước.
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt theo đề xuất 2026-11-01 (Q1–Q9)**; cách server chạy ba bản mini slot, các quyết định đã chốt và kế hoạch từng bước.
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md). Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
 
@@ -13,9 +13,9 @@ Mục lục: 1 Tóm tắt · 2 Câu hỏi cần chốt · 3 Luật và RTP · 4 
 - Hũ đề xuất là **tiền thật trong sổ, một tài khoản cho mỗi cặp (game, mức cược)**, nổ theo ký hiệu như luật in trên client. Khác Mô hình A nên phải được chủ dự án chốt (Q1).
 - Mã: tầng họ `Games.Slots`; phần riêng ở thư mục con `MiniPoker`, `KimCuong`, `DragonBall`. Tầng họ không ghi cứng gid.
 
-## 2. Câu hỏi cần chốt
+## 2. Câu hỏi đã chốt
 
-Trả lời "duyệt theo đề xuất" là đủ; chỉ cần nêu câu nào muốn khác.
+Chủ dự án duyệt theo đề xuất 2026-11-01: cột "Đề xuất" dưới đây là quyết định.
 
 | # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Trả lời "duyệt theo đề xuất" là đủ; chỉ cần nêu câu nào mu
 
 **Tiền thưởng** là số nguyên: hệ số lưu theo phần vạn (0,35 = 3.500). Mọi mức cược chia hết nên không có phần dư; tầng bảng trả khẳng định điều này lúc nạp, không làm tròn âm thầm.
 
-Số dưới đây là **tính chính xác bằng duyệt tổ hợp** (làm lúc viết tài liệu). Mô phỏng hàng triệu lượt là chốt kiểm của B1 và sẽ báo cạnh số này.
+Số dưới đây là **tính chính xác bằng duyệt tổ hợp qua `Evaluate` thật**. Mô phỏng 20 triệu lượt mỗi bản (B1, `RtpTests`, ±1 độ lệch chuẩn): Mini Poker 93,838% ± 0,104; Kim Cương 92,022% ± 0,016; Dragon Ball 91,908% ± 0,109; đều trong sai số. Tần suất nổ đo được: 1/160.000, 1/56.818 và 1/909.091 lượt (ở Kim Cương là cả 20 dòng).
 
 | Bản | Cách rút | RTP không hũ | Tần suất nổ | Phần mầm hũ | Trích | RTP cả hũ |
 |---|---|---|---|---|---|---|
@@ -44,7 +44,7 @@ Số dưới đây là **tính chính xác bằng duyệt tổ hợp** (làm lú
 | Kim Cương | trọng số cuộn: Wild 1, Xanh dương 1, Đỏ 4, Cam 8, Xanh lá 40, Tím 50 | **92,04%** | 8,9 × 10⁻⁷ mỗi dòng | +0,44% | +1% | **~93,5%** |
 | Dragon Ball | cuộn 1–3: Goku 2, Vegeta 2, Piccolo 4, Gohan 14, Wild 1, Frieza 8; cuộn 4–5: Frieza 60, ×3 10, ×5 4, ×10 1 | **91,96%** | 1,06 × 10⁻⁶ mỗi lượt | +0,53% | +1% | **~93,5%** |
 
-Trọng số là **đề xuất**, là dữ liệu, chỉnh được mà không đổi logic; client không biết chúng. Tỷ lệ trúng một dòng: Kim Cương ~39,6%, Dragon Ball ~11,9%.
+Trọng số là **đề xuất**, là dữ liệu, chỉnh được mà không đổi logic; client không biết chúng. Tỷ lệ lượt có thắng (đủ dòng, đo được): Mini Poker 20,6%, Kim Cương 94,0% (phần lớn là khoản nhỏ dưới tổng cược), Dragon Ball 68,5%.
 
 ## 4. Kiến trúc
 

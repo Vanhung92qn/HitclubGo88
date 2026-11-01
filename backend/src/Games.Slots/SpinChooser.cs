@@ -1,0 +1,70 @@
+namespace Games.Slots;
+
+/// <summary>Where a spin's symbols came from (<c>slot_spin.outcome_from</c>): what the RTP of the admin page tells apart.</summary>
+public enum OutcomeSource : short
+{
+    Drawn = 1,
+    Forced = 2,
+    AutoLose = 3,
+}
+
+/// <summary>An operator's order for a player's next spin of a game: pop the jackpot, or lay these symbols (docs/TINH-NANG-CHO-PHEP.md).</summary>
+/// <param name="Symbols">The symbols to lay; null to pop the jackpot.</param>
+public sealed record SpinForce(IReadOnlyList<short>? Symbols);
+
+/// <summary>What levers a spin meets, read in its transaction.</summary>
+/// <param name="Force">The order this spin consumes; null when none waits.</param>
+/// <param name="AutoLoseBp">The game's auto-lose, in parts of ten thousand of its spins.</param>
+public sealed record SpinLevers(SpinForce? Force, int AutoLoseBp)
+{
+    public static readonly SpinLevers None = new(null, 0);
+}
+
+/// <summary>A spin's symbols and where they came from.</summary>
+public sealed record ChosenSpin(IReadOnlyList<short> Symbols, OutcomeSource Source);
+
+/// <summary>Chooses a spin's symbols: an order first, then the auto-lose, then the plain draw.</summary>
+public static class SpinChooser
+{
+    /// <summary>Draws an auto-lose may spend looking for a spin that pays nothing. Far more than any table needs; running out refuses the spin.</summary>
+    public const int LosingDraws = 10_000;
+
+    public static ChosenSpin Choose(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines, SpinLevers levers)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(levers);
+        if (levers.Force is { } force)
+        {
+            var symbols = force.Symbols ?? machine.DrawJackpot(random, lines);
+            if (!machine.Accepts(symbols))
+            {
+                throw new InvalidOperationException($"The forced symbols are not symbols of game {machine.GameId}.");
+            }
+
+            return new ChosenSpin(symbols, OutcomeSource.Forced);
+        }
+
+        if (levers.AutoLoseBp > 0 && random.NextBelow(PayRates.Scale) < levers.AutoLoseBp)
+        {
+            return new ChosenSpin(Losing(machine, random, stake, lines), OutcomeSource.AutoLose);
+        }
+
+        return new ChosenSpin(machine.Draw(random), OutcomeSource.Drawn);
+    }
+
+    private static IReadOnlyList<short> Losing(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines)
+    {
+        for (var draw = 0; draw < LosingDraws; draw++)
+        {
+            var symbols = machine.Draw(random);
+            var outcome = machine.Evaluate(symbols, stake, lines);
+            if (outcome.Won == 0 && !outcome.Jackpot)
+            {
+                return symbols;
+            }
+        }
+
+        throw new InvalidOperationException($"No spin of game {machine.GameId} that pays nothing in {LosingDraws} draws.");
+    }
+}

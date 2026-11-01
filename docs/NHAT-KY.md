@@ -5,6 +5,15 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Mini Slot B1: luật thuần `Games.Slots`, RTP đo được
+
+- **Việc:** chủ dự án duyệt theo đề xuất (Q1–Q9). Thêm `Games.Slots` (họ) với `MiniPoker`, `KimCuong`, `DragonBall`; `tools/minipoker-diff` đối chiếu bộ đọc bài của client.
+- **Hiện vật:** duyệt tổ hợp qua `Evaluate` thật: Mini Poker 93,938% (16 tay nổ), Kim Cương 92,041%, Dragon Ball 91,957%. Mô phỏng 20 triệu lượt mỗi bản: 93,838% ± 0,104 · 92,022% ± 0,016 · 91,908% ± 0,109. Bộ đọc bài server trùng client trên đủ 2.598.960 tay; ví dụ in sẵn của client ra đúng (Dragon Ball 14.000, Kim Cương 80).
+- **Đột biến (5, đều đỏ):** Frieza không làm mất hệ số · đảo hàng/cuộn Kim Cương · đổi hệ số 2 Tím · đôi 10 thành đôi được trả · đổi trọng số Dragon Ball.
+- **Cạm bẫy:** gọi sai bộ đột biến từng chép tệp thật đè tên khác và làm 3 phép sau không biên dịch, kết quả "exit=0" là giả. Bộ đột biến giờ dừng khi không có tệp hoặc build lỗi. Kim Cương thắng ở 94% lượt, đa số dưới tổng cược: hệ quả của bảng trọng số đã duyệt.
+
+---
+
 ## 2026-11-01 — Họ Mini Slot (199, 202, 219): hợp đồng dây và thiết kế, chờ duyệt
 
 - **Việc:** đọc client ba bản, viết `docs/HOP-DONG-MINI-SLOT.md` và `docs/THIET-KE-MINI-SLOT.md` (9 câu hỏi kèm đề xuất, plan B1–B9). Chưa có mã.
