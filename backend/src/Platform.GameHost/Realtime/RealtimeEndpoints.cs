@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.TaiXiu;
@@ -87,7 +88,8 @@ internal static partial class RealtimeEndpoints
                 provider.GetRequiredService<TaiXiuCommands>(),
                 provider.GetRequiredService<DualGateway>(),
                 provider.GetService<LobbyTables>(),
-                provider.GetRequiredService<HouseRooms>()))
+                provider.GetRequiredService<HouseRooms>(),
+                provider.GetService<TrenDuoiCommands>()))
             // The paths of house rooms only (docs/HOP-DONG-PHONG-NHA.md §4), each with its own zone requests: never one of the
             // host's other paths.
             .AddSingleton(provider => HouseSocketPaths.From(

@@ -60,6 +60,8 @@ Mô phỏng 300.000 phiên, bảng trên, luôn đoán hướng có nhiều lá 
 | REST | `Platform.Api/Lobby/LobbyEndpoints.TrenDuoi.cs` | hai lệnh `/gw/sa/`; thêm 2 dòng vào `switch` |
 | Đối soát | `LedgerReconciler.TrenDuoi.cs` | §10 |
 
+**Số dư:** game không gửi khung số dư; `player.balance` của sổ cái đẩy `310` tới sảnh (hợp đồng §5.6).
+
 **Không có lease:** `TrenDuoiSweeper` chạy ở mọi host, chọn phiên quá hạn và lật bằng cùng một giao dịch có điều kiện như người chơi. Hai host (xanh/lam) cùng lật một phiên thì một bên `0 dòng`. `TrenDuoiNarrator` mỗi 1 s đọc phiên của những người đang gắn trên host này và đẩy khung cho bước socket chưa được kể, nên đường này đúng cả khi host khác lật. Không thêm bus, không `NOTIFY`.
 
 **`SIGTERM`:** không có việc riêng. Phiên không thuộc host; ngừng sweeper và xả socket như các game khác.
@@ -100,6 +102,8 @@ Trigger chỉ khẳng định (`BEFORE UPDATE`, không tác dụng phụ):
 - `current_card`, `credit`, `aces` chỉ đổi khi `step` tăng, hoặc lúc kết thúc phiên.
 - Phiên `stopped` hoặc `lost` có `ended_at`; `lost` có `credit = 0`.
 
+Thêm `game.session_game (game_id)`: game không có người lái và không có ván, để `deploy/scripts/game-probe.*` và trang admin (`GameAdmin`) không coi là "chưa có host". Các game phiên khác (Mini Slot…) dùng lại được.
+
 Sổ cái: `ledger.account_kind (29, 'tren_duoi_session_escrow', false, false)`; `LedgerReferenceKind.TrenDuoiSession = 16`. Vai trò: `platform_app` đọc–ghi; hàm `SECURITY DEFINER` của trang admin thuộc `admin_board_reader` / `result_setter` (NOLOGIN, V140, V104).
 
 ## 5. Đường tiền — chọn A hoặc B (Q7)
@@ -129,17 +133,17 @@ Bảng dưới theo B. Nhà cái = `house_capital` (cho phép âm, danh sách đ
 | Dừng | ký quỹ `−crd`; ví `+crd` |
 | Nổ hũ (cùng giao dịch với bước) | hũ `−J`; ví `+J`; nhà cái `−seed`; hũ `+seed` |
 
-**Ký quỹ một tài khoản mỗi phiên** (chủ = `session.id`), như các game khác. `id` cấp trước từ sequence, `EnsureAccountAsync` trước giao dịch. Mở phiên bị từ chối sau đó (hết tiền trong đua) để lại một tài khoản rỗng: đối soát chỉ báo khi có bút toán hoặc số dư ≠ 0.
+**Ký quỹ một tài khoản mỗi phiên** (chủ = `session.id`), như các game khác. `id` cấp trước từ sequence; tài khoản mở TRONG giao dịch mở phiên (`PostWithinAsync` + `context.EnsureAccountAsync`), nên phiên bị từ chối không để lại tài khoản nào.
 
 ## 6. Một lệnh đi thế nào
 
 **Đoán (1502), người chơi hoặc sweeper — một giao dịch:**
-1. Đọc dòng phiên ngoài giao dịch để biết tài khoản; rút `next_card'`, `auto_dir'` mới bằng RNG mật mã.
-2. `PostWithinLockedAsync`: khoá ví, ký quỹ, `house_capital`, hũ theo id tăng dần.
-3. Trong work: `SELECT … FOR UPDATE` dòng phiên. Nếu `status ≠ 1`, `step ≠ n`, `watch_token` khác (chỉ người chơi), hoặc quá gần lần trước ⇒ ném `TrenDuoiStale`, rollback.
-4. Luật thuần tính từ `current_card`, `next_card` **đã lưu**, hướng, `credit`, `aces` (qua cần gạt nếu có, §9).
-5. `UPDATE … WHERE id AND status = 1 AND step = n` và kiểm **đúng 1 dòng** (rule 18); `INSERT` dòng bước (khoá chính `(session_id, step)` là chốt thứ hai).
-6. Trả bút toán. Hoà không tiền: cùng các bước trong một giao dịch thường.
+1. Đọc dòng phiên ngoài giao dịch; phân loại (lỗi thời, lặp, không cho phép, trần). Luật thuần tính kết cục từ `current_card`, `next_card` **đã lưu**, hướng, `credit`, `aces` (qua cần gạt, §9); rút `next_card'`, `auto_dir'` mới bằng RNG mật mã.
+2. Quyết định này chỉ đúng nếu dòng còn ở bước `n`: trigger V180 bảo đảm lá và tiền chỉ đổi khi bước đổi. Đó là lý do không cần `FOR UPDATE`.
+3. `PostWithinLockedAsync`: khoá ký quỹ, `house_capital` (và ví, hũ nếu nổ) theo id tăng dần, rồi trong work:
+4. `UPDATE … WHERE id AND status = 1 AND step = n AND (watch_token = mình AND hết quãng im | hết hạn + biên)` và kiểm **đúng 1 dòng** (rule 18); không thì ném, rollback, trả "lỗi thời". `INSERT` dòng bước (khoá chính `(session_id, step)` là chốt thứ hai).
+5. Trả bút toán. Hoà không tiền (hoặc `crd` nhỏ tới mức không đổi): cùng các lệnh trong một giao dịch thường.
+6. Nổ hũ: tiền hũ đọc từ số dư đã khoá; hũ về mầm cùng giao dịch.
 7. Sau `COMMIT` mới xếp khung gửi (rule 19). Sau `COMMIT` không làm gì có thể ném lỗi.
 
 **Kết quả không rõ** (`LedgerOutcomeUnknownException`, `LedgerUnavailableException`): gửi lại đúng khoá, tối đa như `LoDeSieuTocRest.SellAsync`, không bao giờ khoá mới (rule 10). Vẫn không rõ ⇒ không trả kết quả; `[5,{cmd:1,mgs}]` bận, rồi đọc phiên trả 1500 khi đọc được.
@@ -194,7 +198,7 @@ Lá kế đã lưu **không bao giờ đổi**; cần gạt quyết lá HIỆN �
 
 - **Set lá:** `game.trenduoi_result_override` (một lệnh chờ mỗi người: lá hoặc hạng), dùng một lần. Ba lá A liên tiếp = cách admin nổ hũ.
 - **Auto thua:** dùng lại `game.result_control` (`auto_lose_percent`, `AutoLose.Strikes`); trúng thì chọn ngẫu nhiên một lá làm thua. Không có lá thua (đoán Dưới trên A với Q1 = hoà) ⇒ giữ lá đã lưu.
-- **Chỉnh hũ:** đi qua sổ cái, loại giao dịch `Transfer`, có `audit.event`.
+- **Chỉnh hũ:** admin ghi một LỆNH (`game.trenduoi_jackpot_order`, không dưới mầm); vòng quét của game host thực hiện qua sổ cái, loại `Transfer`, cùng giao dịch với dòng lệnh. Có `audit.event`.
 - **Trang admin:** thêm dòng công tắc ở `Games.tsx`, trang riêng `TrenDuoi.tsx`: phiên đang mở (người, cược, `crd`, số lá, hạn, hũ), 3 cần gạt, thống kê ngày.
 
 ## 10. REST, lịch sử, đối soát
@@ -208,7 +212,7 @@ Lá kế đã lưu **không bao giờ đổi**; cần gạt quyết lá HIỆN �
   - chuỗi bước liền mạch: `credit_after(n) = credit_before(n+1)`, số dòng = `step + 1`;
   - hũ: số dư = mầm + góp − đã nổ (tính từ bút toán);
   - phiên mở quá hạn > 5 phút.
-- **Nén P7b** (`V181`): thêm tham chiếu 16 vào `compact_rounds`, `report.round_positions`. Commit riêng, cuối cùng: chép định nghĩa mới nhất từ `main` lúc gộp, vì 5 làn cùng thay các hàm này.
+- **Nén P7b** (`V181`): 🔴 **CHƯA LÀM, để lúc gộp.** Thêm tham chiếu 16 vào `compact_rounds`, `compactable_rounds`, `overdue_rounds`, `sweep_orphan_escrows`, `report.round_positions` phải chép định nghĩa mới nhất từ `main`, mà 5 làn cùng thay các hàm này. Tới lúc đó: giao dịch tham chiếu 16 không bị nén (chỉ tốn chỗ, không sai tiền), và số liệu dùng `report.round_positions` (lãi/lỗ trọn đời ở bảng admin) chưa tính Trên Dưới. Trang Trên Dưới có thống kê ngày riêng.
 
 ## 11. Vá client (nhánh `trenduoi/client`)
 
@@ -233,7 +237,7 @@ Không vá thì server vẫn đúng tiền: lệnh kế tiếp từ socket mới
      + đột biến M9, M10.
 4. REST hai lệnh, HistoryRounds, jackpot/all
    → verify: gọi endpoint thật, đối chiếu đủ tên ô với hợp đồng §8 bằng test đọc thẳng tên ô từ JSON.
-5. Đối soát + V181
+5. Đối soát (V181 để lúc gộp, §10)
    → verify: mỗi kiểm đỏ khi cố ý sửa tay một dòng DB nháp; đếm số phiên đã kiểm > 0 + đột biến M11.
 6. Admin (nếu Q6 duyệt): V182, cần gạt, trang
    → verify: set A ba lần ⇒ iJ = true, `steered`, sổ cân; đọc cần gạt lỗi ⇒ lá đã lưu + đột biến M12.

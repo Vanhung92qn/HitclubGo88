@@ -76,6 +76,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.BaccaratRound:
                     played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.TrenDuoiSession:
+                    played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -268,6 +271,37 @@ internal static class HistoryRounds
         })];
     }
 
+    // Trên Dưới (game.trenduoi_session: 206): ended sessions; an open one has no result yet.
+    private static async Task<List<PlayedRound>> TrenDuoiAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.stake, s.step, s.jackpot_won IS NOT NULL
+              FROM game.trenduoi_session AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status <> 1
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.TrenDuoiSession, id),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "TD" + Number(id),
+                "Đặt " + HistoryWords.Money(reader.GetInt64(2)),
+                Number(reader.GetInt32(3) + 1) + " lần lật" + (reader.GetBoolean(4) ? ", nổ hũ" : ""),
+                0));
+        }
+
+        return rounds;
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -356,6 +390,7 @@ internal static class HistoryWords
         14 => "Xóc Dĩa Tứ Linh",
         507 => "Rồng Hổ",
         420 => "Baccarat",
+        206 => "Trên Dưới",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)

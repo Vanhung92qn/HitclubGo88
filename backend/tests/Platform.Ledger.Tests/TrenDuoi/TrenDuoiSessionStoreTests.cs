@@ -141,7 +141,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
         var house = await world.HouseAsync(Ct);
 
-        var guess = await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
+        var guess = await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
 
         var step = Assert.IsType<TrenDuoiStep>(guess.Step);
         Assert.Equal(TenOfSpades, step.Card);
@@ -165,13 +165,13 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         long credit = Stake;
         foreach (var direction in new[] { Direction.Up, Direction.Up, Direction.Down })
         {
-            var step = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, direction, Ct)).Step!;
+            var step = (await world.GuessAsync(session.SessionId, player.Id, watch, direction, Ct)).Step!;
             credit = step.Credit;
             Assert.Equal(credit, await world.EscrowAsync(session.SessionId, Ct));
             Assert.Equal(credit, await world.RowAsync<long>(session.SessionId, "credit"));
         }
 
-        var stop = await world.Store.StopAsync(session.SessionId, player.Id, watch, Ct);
+        var stop = await world.StopAsync(session.SessionId, player.Id, watch, Ct);
 
         Assert.Equal(credit, stop.Paid);
         Assert.Equal(0, await world.EscrowAsync(session.SessionId, Ct));
@@ -188,7 +188,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, EightOfSpades, Ct);
         var house = await world.HouseAsync(Ct);
 
-        var step = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Step!;
+        var step = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Step!;
 
         Assert.True(step.Lost);
         Assert.Equal(0, step.Credit);
@@ -211,7 +211,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, NineOfHearts, Ct);
         var before = await world.TransactionsAsync(session.SessionId);
 
-        var step = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
+        var step = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
 
         Assert.False(step.Lost);
         Assert.Equal(Stake, step.Credit);
@@ -230,7 +230,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, AceOfSpades, KingOfSpades, Ct);
         var house = await world.HouseAsync(Ct);
 
-        var step = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
+        var step = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
 
         Assert.Equal(979, step.Credit);
         Assert.Equal(979, await world.EscrowAsync(session.SessionId, Ct));
@@ -245,8 +245,8 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var world = await TrenDuoiWorld.CreateAsync(db, Ct);
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, AceOfSpades, KingOfSpades, Ct);
 
-        Assert.Equal(TrenDuoiUnserved.NotAllowed, (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Unserved);
-        Assert.Equal(TrenDuoiUnserved.NotAllowed, (await world.Store.StopAsync(session.SessionId, player.Id, watch, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.NotAllowed, (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.NotAllowed, (await world.StopAsync(session.SessionId, player.Id, watch, Ct)).Unserved);
 
         Assert.Equal(0, await world.RowAsync<int>(session.SessionId, "step"));
     }
@@ -261,11 +261,11 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var pool = await world.PoolAsync(Stake, Ct);
         Assert.Equal(20_010, pool);
 
-        var second = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
+        var second = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
         Assert.Null(second.Jackpot);
         Assert.Equal(Stake, second.Credit);
 
-        var third = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
+        var third = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
 
         Assert.Equal(pool, third.Jackpot);
         Assert.Equal(Funds - Stake + pool, await world.MainAsync(player, Ct));
@@ -275,9 +275,9 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
 
         // The fourth ace of the session pays nothing more.
         world.Cards.Next(AceOfSpades);
-        var kingStep = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
+        var kingStep = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct)).Step!;
         Assert.Null(kingStep.Jackpot);
-        var fourth = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Step!;
+        var fourth = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Step!;
         Assert.Null(fourth.Jackpot);
         Assert.Equal(AceOfSpades, fourth.Card);
         await AssertLedgerHoldsAsync(db);
@@ -295,7 +295,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         }
 
         // The session opened just now: the first guess is itself within the quiet time.
-        Assert.Equal(TrenDuoiUnserved.Repeated, (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.Repeated, (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Unserved);
         Assert.Equal(0, await world.RowAsync<int>(session.SessionId, "step"));
     }
 
@@ -308,8 +308,8 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
         await Task.Delay(quiet + TimeSpan.FromMilliseconds(100), Ct);
 
-        var first = await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
-        var second = await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
+        var first = await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
+        var second = await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
 
         Assert.NotNull(first.Step);
         Assert.Equal(TrenDuoiUnserved.Repeated, second.Unserved);
@@ -324,10 +324,10 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await TrenDuoiWorld.CreateAsync(db, Ct);
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
-        await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
+        await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
 
-        var first = await world.Store.StopAsync(session.SessionId, player.Id, watch, Ct);
-        var second = await world.Store.StopAsync(session.SessionId, player.Id, watch, Ct);
+        var first = await world.StopAsync(session.SessionId, player.Id, watch, Ct);
+        var second = await world.StopAsync(session.SessionId, player.Id, watch, Ct);
 
         Assert.Equal(2_350, first.Paid);
         Assert.Null(second.Paid);
@@ -345,16 +345,16 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         world.Cards.Next(KingOfSpades);
         var other = Guid.NewGuid();
 
-        Assert.Equal(TrenDuoiUnserved.Stale, (await world.Store.GuessAsync(session.SessionId, player.Id, other, Direction.Up, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.Stale, (await world.GuessAsync(session.SessionId, player.Id, other, Direction.Up, Ct)).Unserved);
         Assert.Equal(0, await world.RowAsync<int>(session.SessionId, "step"));
 
         // The other tab asks for the game: it holds the session from now on, and the first tab no longer does.
         var shown = await world.Store.ClaimAsync(player.Id, other, Ct);
         Assert.Equal(session.SessionId, shown!.SessionId);
 
-        Assert.Equal(TrenDuoiUnserved.Stale, (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Unserved);
-        Assert.Equal(TrenDuoiUnserved.Stale, (await world.Store.StopAsync(session.SessionId, player.Id, watch, Ct)).Unserved);
-        Assert.NotNull((await world.Store.GuessAsync(session.SessionId, player.Id, other, Direction.Up, Ct)).Step);
+        Assert.Equal(TrenDuoiUnserved.Stale, (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.Stale, (await world.StopAsync(session.SessionId, player.Id, watch, Ct)).Unserved);
+        Assert.NotNull((await world.GuessAsync(session.SessionId, player.Id, other, Direction.Up, Ct)).Step);
         await AssertLedgerHoldsAsync(db);
     }
 
@@ -366,8 +366,8 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var (_, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
         var stranger = await world.Players.PlayerAsync(Funds, Ct);
 
-        Assert.Equal(TrenDuoiUnserved.Stale, (await world.Store.GuessAsync(session.SessionId, stranger.Id, watch, Direction.Up, Ct)).Unserved);
-        Assert.Equal(TrenDuoiUnserved.Stale, (await world.Store.StopAsync(session.SessionId, stranger.Id, watch, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.Stale, (await world.GuessAsync(session.SessionId, stranger.Id, watch, Direction.Up, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.Stale, (await world.StopAsync(session.SessionId, stranger.Id, watch, Ct)).Unserved);
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var world = await TrenDuoiWorld.CreateAsync(db, Ct);
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
         world.Cards.Next(KingOfSpades);
-        await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
+        await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
 
         var view = await world.Store.ClaimAsync(player.Id, Guid.NewGuid(), Ct);
 
@@ -435,11 +435,11 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         var world = await TrenDuoiWorld.CreateAsync(db, Ct, new TrenDuoiOptions { Quiet = TimeSpan.Zero, MaxCredit = 5_000 });
         var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
 
-        var step = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Step!;
+        var step = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Step!;
 
         // 2,350 on a ten pays 6,905 up: over the ceiling.
         Assert.True(step.AtCeiling);
-        Assert.Equal(TrenDuoiUnserved.AtCeiling, (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.AtCeiling, (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Unserved);
 
         await world.MakeDueAsync(session.SessionId, Ct);
         Assert.True(await world.Store.TimeOutAsync(session.SessionId, Ct));
@@ -460,11 +460,11 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         {
             // A next card that loses the guess: whoever is first decides the player's money.
             var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
-            await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
+            await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct);
             world.Cards.Next(EightOfSpades);
             await world.MakeDueAsync(session.SessionId, Ct);
 
-            var stop = Task.Run(() => world.Store.StopAsync(session.SessionId, player.Id, watch, Ct), Ct);
+            var stop = Task.Run(() => world.Store.StopAsync(session.SessionId, player.Id, watch, 1, Ct), Ct);
             var game = Task.Run(() => world.Store.TimeOutAsync(session.SessionId, Ct), Ct);
             var stopped = await stop;
             var moved = await game;
@@ -504,7 +504,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
             await world.MakeDueAsync(session.SessionId, Ct);
 
             // The player guesses down, the game up: the card, ten, loses the one and wins the other.
-            var guess = Task.Run(() => world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, Ct), Ct);
+            var guess = Task.Run(() => world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Down, 0, Ct), Ct);
             var game = Task.Run(() => world.Store.TimeOutAsync(session.SessionId, Ct), Ct);
             var guessed = await guess;
             var moved = await game;
@@ -516,7 +516,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
             Assert.Equal(lost ? 0 : 2_350, await world.EscrowAsync(session.SessionId, Ct));
             if (!lost)
             {
-                await world.Store.StopAsync(session.SessionId, player.Id, watch, Ct);
+                await world.StopAsync(session.SessionId, player.Id, watch, Ct);
             }
         }
 
@@ -536,7 +536,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         db.Ledger.FaultInjector = fault.InjectAsync;
 
         // Whatever the attempt said, the row decides: it never reached COMMIT.
-        var stopped = await Record.ExceptionAsync(() => world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct));
+        var stopped = await Record.ExceptionAsync(() => world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct));
         Assert.True(fault.Fired);
         Assert.True(terminated);
         _ = stopped;
@@ -545,7 +545,7 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
         // The store's retry under the same key may have taken the step. Only if it did not does the player guess again, on the same card.
         if (await world.RowAsync<int>(session.SessionId, "step") == 0)
         {
-            var step = (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Step!;
+            var step = (await world.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, Ct)).Step!;
             Assert.Equal(TenOfSpades, step.Card);
         }
 
@@ -581,10 +581,28 @@ public sealed class TrenDuoiSessionStoreTests(PostgresFixture fixture)
 
         Assert.Equal(TenOfSpades, await world.RowAsync<short>(id, "next_card"));
 
-        await world.Store.GuessAsync(id, player.Id, watch, Direction.Up, Ct);
-        await world.Store.StopAsync(id, player.Id, watch, Ct);
+        await world.GuessAsync(id, player.Id, watch, Direction.Up, Ct);
+        await world.StopAsync(id, player.Id, watch, Ct);
         var ended = await Assert.ThrowsAsync<PostgresException>(() => world.ExecuteAsAppAsync($"UPDATE game.trenduoi_session SET watch_token = gen_random_uuid() WHERE id = {id}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, ended.SqlState);
+    }
+
+    [Fact]
+    public async Task A_click_sent_as_the_game_guessed_lands_on_no_card_the_player_has_not_seen()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await TrenDuoiWorld.CreateAsync(db, Ct);
+        var (player, watch, session) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
+        await world.MakeDueAsync(session.SessionId, Ct);
+        Assert.True(await world.Store.TimeOutAsync(session.SessionId, Ct));
+
+        // The socket still shows the nine: step 0.
+        Assert.Equal(TrenDuoiUnserved.Stale, (await world.Store.GuessAsync(session.SessionId, player.Id, watch, Direction.Up, 0, Ct)).Unserved);
+        Assert.Equal(TrenDuoiUnserved.Stale, (await world.Store.StopAsync(session.SessionId, player.Id, watch, 0, Ct)).Unserved);
+
+        Assert.Equal(1, await world.RowAsync<int>(session.SessionId, "step"));
+        Assert.Equal(2_350, await world.EscrowAsync(session.SessionId, Ct));
+        await AssertLedgerHoldsAsync(db);
     }
 
     [Fact]

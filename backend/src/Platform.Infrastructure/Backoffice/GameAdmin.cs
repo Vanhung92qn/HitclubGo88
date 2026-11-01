@@ -36,7 +36,7 @@ public sealed class GameAdmin(NpgsqlDataSource dataSource)
         await using var command = new NpgsqlCommand(
             """
             SELECT s.game_id, s.open, s.changed_at, s.changed_by, s.note,
-                   COALESCE(l.epoch, 0) >= 1 AS driven,
+                   COALESCE(l.epoch, 0) >= 1 OR EXISTS (SELECT 1 FROM game.session_game AS g WHERE g.game_id = s.game_id) AS driven,
                    EXISTS (SELECT 1 FROM game.card_game c WHERE c.game_id = s.game_id) AS table_hosted
               FROM game.game_switch AS s
               LEFT JOIN game.lease AS l ON l.game_id = s.game_id
@@ -117,7 +117,7 @@ public sealed class GameAdmin(NpgsqlDataSource dataSource)
             """
             SELECT EXISTS (SELECT 1 FROM game.game_switch WHERE game_id = $1),
                    EXISTS (SELECT 1 FROM game.card_game WHERE game_id = $1),
-                   COALESCE((SELECT epoch FROM game.lease WHERE game_id = $1), 0) >= 1
+                   COALESCE((SELECT epoch FROM game.lease WHERE game_id = $1), 0) >= 1 OR EXISTS (SELECT 1 FROM game.session_game WHERE game_id = $1)
             """,
             connection,
             transaction);

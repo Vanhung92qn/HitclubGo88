@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Primitives;
 using Npgsql;
+using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Persistence;
 
@@ -57,7 +58,7 @@ public static class ClientConfigEndpoints
             WriteAsync(http, CommandIs(http, "get-bid") ? replies.GetBid : replies.UnknownCommand));
 
         // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
-        app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(http, replies, jackpots));
+        app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(http, replies, jackpots, app.Services.GetRequiredService<TrenDuoiHistoryStore>()));
 
         return app;
     }
@@ -67,18 +68,18 @@ public static class ClientConfigEndpoints
     /// §10). None runs, or the pools could not be read: the empty list — code 0 either way, for any other code makes the client
     /// invent random jackpots (BEC:474-475).
     /// </summary>
-    private static async Task JackpotsAsync(HttpContext http, BootReplies replies, PublicJackpots jackpots)
+    private static async Task JackpotsAsync(HttpContext http, BootReplies replies, PublicJackpots jackpots, TrenDuoiHistoryStore trenDuoi)
     {
-        if (jackpots.Games.Count == 0)
-        {
-            await WriteAsync(http, replies.Jackpots);
-            return;
-        }
-
-        IReadOnlyList<JackpotPool> pools;
+        IReadOnlyList<JackpotPool> pools = [];
+        IReadOnlyList<JackpotEntry> stakes;
         try
         {
-            pools = await jackpots.Store.ReadPoolsAsync(jackpots.Games, http.RequestAborted);
+            if (jackpots.Games.Count > 0)
+            {
+                pools = await jackpots.Store.ReadPoolsAsync(jackpots.Games, http.RequestAborted);
+            }
+
+            stakes = [.. (await trenDuoi.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(TrenDuoiOptions.GameId, "206", pool.Stake, pool.Amount))];
         }
         catch (Exception ex) when (DatabaseErrors.IsTransient(ex))
         {
@@ -86,7 +87,7 @@ public static class ClientConfigEndpoints
             return;
         }
 
-        await WriteAsync(http, BootReplies.JackpotsOf(pools));
+        await WriteAsync(http, BootReplies.JackpotsOf(pools, stakes));
     }
 
     private static bool CommandIs(HttpContext http, string command) =>
@@ -142,11 +143,12 @@ public sealed class BootReplies
     /// The public jackpot list of <paramref name="pools"/>: one entry a game (<see cref="JackpotEntry"/>), its icon's amount —
     /// built at each call, for a pool changes every round.
     /// </summary>
-    public static BootReply JackpotsOf(IReadOnlyList<JackpotPool> pools)
+    /// <param name="stakes">Games with a jackpot a stake (Trên Dưới): an entry a stake, which the client sorts by <c>betting</c> (BEC:505-513).</param>
+    public static BootReply JackpotsOf(IReadOnlyList<JackpotPool> pools, IReadOnlyList<JackpotEntry>? stakes = null)
     {
         ArgumentNullException.ThrowIfNull(pools);
         return Ok(new JackpotsReply(0, new JackpotsData([.. pools.Select(pool =>
-            (object)new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), 0, pool.Amount))])));
+            (object)new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), 0, pool.Amount)), .. stakes ?? []])));
     }
 
     /// <summary>

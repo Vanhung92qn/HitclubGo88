@@ -179,6 +179,8 @@ CREATE TABLE game.session_game (
 
 INSERT INTO game.session_game (game_id) VALUES (206);
 
+GRANT SELECT ON game.session_game TO backoffice_app;
+
 -- ---------------------------------------------------------------------------------------------------
 -- Privileges of the runtime role: rows are added and moved forward, never rewritten or deleted.
 -- ---------------------------------------------------------------------------------------------------

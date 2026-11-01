@@ -1,3 +1,4 @@
+using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Games;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
@@ -38,6 +39,7 @@ builder.Services.AddXocDiaClassic();
 builder.Services.AddRongHo(builder.Configuration);
 builder.Services.AddLoDeSieuToc(builder.Configuration);
 builder.Services.AddLoDeClassic(builder.Configuration);
+builder.Services.AddTrenDuoi(builder.Configuration);
 
 var app = builder.Build();
 app.UsePlatformForwardedHeaders();

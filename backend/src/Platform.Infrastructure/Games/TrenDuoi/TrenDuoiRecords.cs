@@ -47,7 +47,10 @@ public sealed record TrenDuoiOptions
 /// to a client is built from these (CLAUDE.md rule 17).
 /// </summary>
 /// <param name="Cards">Every card shown so far, oldest first: the client replays them to draw the board and the ace lamps.</param>
-/// <param name="RemainingMilliseconds">Of the step's time, on the database's clock; never negative.</param>
+/// <param name="RemainingMilliseconds">
+/// Of the step's time, on the database's clock, in WHOLE seconds rounded up: the client counts it down by one until exactly 0
+/// (TrenDuoiGameView.ts:364), and from 119.234 it would pass 0 and go on below.
+/// </param>
 public sealed record TrenDuoiView(
     long SessionId,
     long Stake,

@@ -125,6 +125,14 @@ internal sealed class TrenDuoiWorld
         return (long)(await command.ExecuteScalarAsync())!;
     }
 
+    /// <summary>A guess from a socket that has seen every step: the store asks what it saw.</summary>
+    public async Task<TrenDuoiGuess> GuessAsync(long sessionId, long playerId, Guid watch, Direction direction, CancellationToken cancellationToken) =>
+        await Store.GuessAsync(sessionId, playerId, watch, direction, await RowAsync<int>(sessionId, "step"), cancellationToken);
+
+    /// <summary>A stop from a socket that has seen every step.</summary>
+    public async Task<TrenDuoiStop> StopAsync(long sessionId, long playerId, Guid watch, CancellationToken cancellationToken) =>
+        await Store.StopAsync(sessionId, playerId, watch, await RowAsync<int>(sessionId, "step"), cancellationToken);
+
     /// <summary>A statement as the RUNTIME role, as a host would send it.</summary>
     public async Task ExecuteAsAppAsync(string sql)
     {

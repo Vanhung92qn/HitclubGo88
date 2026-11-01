@@ -83,7 +83,7 @@ Tên ô chép đúng từng ký tự, kể cả hoa thường. Dựng bằng kho
 {cmd:1501, iid, crd, b, aid, sid, up, down}      // đã nhận cược
 {cmd:1501, mgs}                                  // từ chối: hiện mgs, màn hình về đầu (TDMH:54-58)
 ```
-`iid` lá đầu, `crd` = cược. Client hiện lá sau 0,5 s (TDGV:404). Khung này không làm client đọc lại số dư ⇒ server đẩy `310` (§6).
+`iid` lá đầu, `crd` = cược. Client hiện lá sau 0,5 s (TDGV:404). Khung này không làm client đọc lại số dư; nhãn số dư đổi nhờ `player.balance` (§5.6).
 
 ### 5.3 `1502 START_ROUND` (TDMH:68-81; TDGV:416-433)
 
@@ -111,24 +111,24 @@ Client nhận 1502 **không cần đã bấm**: hàm trả lời không phụ th
 
 `{cmd:1504, Js:[{J, aid, b}…]}`. Khớp theo `aid` + `b` (TDGV:481); nhãn đổi theo mức đang chọn (TDGV:519).
 
-### 5.6 `310` trên socket minigame (MGNC:904-907)
+### 5.6 Số dư: game không gửi `310`
 
-`[5,{cmd:310, As:{gold, safe}}]` — `ServerFrames.RefreshMoney`. Client: `update-money` với `As.gold`.
+Mọi giao dịch sổ cái chạm ví chính đi qua outbox ⇒ `player.balance` ⇒ `310` tới mọi sảnh của người đó (`LobbyPush.cs`, `LedgerBalancePublisher`). Trên Dưới không gửi khung số dư riêng. Client còn tự đọc số dư khi thua và khi dừng (`CallRefreshMoney`, TDGV:346, 464).
 
 ## 6. Thứ tự mà client chờ
 
 | Việc | Server gửi |
 |---|---|
 | Vào game | 1500 |
-| PLAY được nhận | 1501, rồi 310 (số dư sau cược) — SAU `COMMIT` |
+| PLAY được nhận | 1501, SAU `COMMIT` |
 | PLAY bị từ chối | 1501 `{mgs}` |
-| Đoán | 1502; thua hoặc nổ hũ đi kèm 310 |
-| Hết giờ, server tự đoán | 1502 đẩy tới socket giữ phiên; thua đi kèm 310 |
+| Đoán | 1502 |
+| Hết giờ, server tự đoán | 1502 đẩy tới socket giữ phiên (trong vòng ~2 s sau hạn) |
 | LƯỢT MỚI, hoặc hết giờ ở trạng thái `ng` | 1503 |
 | Lệnh lỗi thời (phiên đã đổi, socket không giữ phiên) | **1500** (không `mgs`): client tự về đúng trạng thái |
 | Lệnh sai thật (`udr` lạ, Trên ở lá A) | `[5,{cmd:1,mgs}]` rồi 1500 |
 
-Client tự đọc số dư khi thua và khi dừng (`CallRefreshMoney`, TDGV:346, 464 → 310 trên socket sảnh, `GamePlayManager.ts:877`). Lúc PLAY và lúc nổ hũ thì không ⇒ server đẩy.
+Hai khung trùng nhau liên tiếp (trong 300 ms, hoặc `1503` trong 5 s) không được trả lời: câu trả lời của khung đầu đang trên đường.
 
 ## 7. Khôi phục
 

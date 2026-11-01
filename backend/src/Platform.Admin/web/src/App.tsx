@@ -7,6 +7,7 @@ import GameResultPage from './GameResult'
 import AutoLosePage from './AutoLose'
 import BauCuaPage from './BauCua'
 import RongHoPage from './RongHo'
+import TrenDuoiPage from './TrenDuoi'
 import XocDiaPage from './XocDia'
 import BaccaratPage from './Baccarat'
 import LoDeClassicPage from './LoDeClassic'
@@ -238,7 +239,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'sicbo' | 'baccarat' | 'lode' | 'lodesieutoc' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'lode' | 'lodesieutoc' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -246,6 +247,7 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'baucua', label: 'Bầu Cua', icon: 'bug' },
   { view: 'xocdia', label: 'Xóc Đĩa', icon: 'disc' },
   { view: 'rongho', label: 'Rồng Hổ', icon: 'target' },
+  { view: 'trenduoi', label: 'Trên Dưới', icon: 'target' },
   { view: 'sicbo', label: 'Sicbo', icon: 'cube' },
   { view: 'baccarat', label: 'Baccarat', icon: 'cube' },
   { view: 'lode', label: 'Lô Đề', icon: 'chart' },
@@ -484,6 +486,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <XocDiaPage onExpired={onSignedOut} />
           ) : view === 'rongho' ? (
             <RongHoPage onExpired={onSignedOut} />
+          ) : view === 'trenduoi' ? (
+            <TrenDuoiPage onExpired={onSignedOut} />
           ) : view === 'baccarat' ? (
             <BaccaratPage onExpired={onSignedOut} />
           ) : view === 'lode' ? (

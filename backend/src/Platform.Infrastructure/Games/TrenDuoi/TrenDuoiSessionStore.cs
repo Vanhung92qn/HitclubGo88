@@ -84,7 +84,7 @@ public sealed partial class TrenDuoiSessionStore(
             return new TrenDuoiOpen(null, TrenDuoiOpenRefusal.NotAStake);
         }
 
-        if (await ReadOpenAgeAsync(playerId, cancellationToken).ConfigureAwait(false) is { } repeated)
+        if (await ReadOpenAgeAsync(playerId, watch, cancellationToken).ConfigureAwait(false) is { } repeated)
         {
             return new TrenDuoiOpen(null, repeated ? TrenDuoiOpenRefusal.Repeated : TrenDuoiOpenRefusal.AlreadyOpen);
         }
@@ -195,9 +195,10 @@ public sealed partial class TrenDuoiSessionStore(
 
     /// <summary>
     /// The player's guess: only from the socket that holds the session, and never within <see cref="TrenDuoiOptions.Quiet"/> of
-    /// the last step (the same frame twice).
+    /// the last step (the same frame twice). <paramref name="seenStep"/> is the step that socket was last told: a guess names no
+    /// step on the wire, so one sent as the game guessed at the deadline would otherwise land on a card nobody has seen.
     /// </summary>
-    public async Task<TrenDuoiGuess> GuessAsync(long sessionId, long playerId, Guid watch, Direction direction, CancellationToken cancellationToken)
+    public async Task<TrenDuoiGuess> GuessAsync(long sessionId, long playerId, Guid watch, Direction direction, int seenStep, CancellationToken cancellationToken)
     {
         if (await ReadRowAsync(sessionId, cancellationToken).ConfigureAwait(false) is not { } row || row.PlayerId != playerId)
         {
@@ -206,7 +207,8 @@ public sealed partial class TrenDuoiSessionStore(
 
         if (row.Status != TrenDuoiStatus.Open)
         {
-            return new TrenDuoiGuess(null, row.WithinQuiet ? TrenDuoiUnserved.Repeated : TrenDuoiUnserved.Stale);
+            // A repeat only of what this socket was answered: another socket has no answer on its way.
+            return new TrenDuoiGuess(null, row.WithinQuiet && row.Watch == watch ? TrenDuoiUnserved.Repeated : TrenDuoiUnserved.Stale);
         }
 
         if (row.Watch != watch)
@@ -217,6 +219,11 @@ public sealed partial class TrenDuoiSessionStore(
         if (row.WithinQuiet)
         {
             return new TrenDuoiGuess(null, TrenDuoiUnserved.Repeated);
+        }
+
+        if (row.Step != seenStep)
+        {
+            return new TrenDuoiGuess(null, TrenDuoiUnserved.Stale);
         }
 
         if (!Paytable.CanGuess(row.Current, direction))
@@ -293,7 +300,7 @@ public sealed partial class TrenDuoiSessionStore(
             CultureInfo.InvariantCulture, $"td:step:{row.Id}:{stepNumber}:{(direction == Direction.Up ? 'u' : 'd')}:{hand}"));
         var intent = string.Create(
             CultureInfo.InvariantCulture,
-            $"{row.Step}|{row.Credit}|{outcome.Card.Code}|{(short)outcome.Result}|{outcome.Credit}|{outcome.HitJackpot}|{shown.Steered}|{nextCard.Code}|{(short)nextDirection}");
+            $"{row.Step}|{row.Credit}|{outcome.Card.Code}|{(short)outcome.Result}|{outcome.Credit}|{outcome.HitJackpot}|{shown.Steered}|{shown.OverrideId}|{nextCard.Code}|{(short)nextDirection}");
         long? jackpot = null;
 
         try
@@ -352,7 +359,7 @@ public sealed partial class TrenDuoiSessionStore(
         }
         catch (IdempotencyConflictException ex)
         {
-            // The other attempt of this very move applied under another decision (a lever turned between two hosts): its
+            // Another attempt of this very move applied first (two hosts' sweeps of one session draw their next cards apart): its
             // result stands, and is what the row now says. Never compensated.
             LogConflict(logger, row.Id, stepNumber, ex.AppliedTransactionId);
             return new TrenDuoiGuess(null, TrenDuoiUnserved.Stale);
@@ -430,6 +437,18 @@ public sealed partial class TrenDuoiSessionStore(
         step.Parameters.Add(Bigint(row.Credit));
         step.Parameters.Add(Bigint(outcome.Credit));
         await step.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        // A card the admin set is used once: another guess that read it, at the same time, finds it gone.
+        if (shown.OverrideId is { } overrideId)
+        {
+            await using var applied = commandOf(
+                "UPDATE game.trenduoi_result_override SET status = 2, session_id = $2, step = $3, applied_at = clock_timestamp() WHERE id = $1 AND status = 1");
+            applied.Parameters.Add(Bigint(overrideId));
+            applied.Parameters.Add(Bigint(row.Id));
+            applied.Parameters.Add(Integer(row.Step + 1));
+            return await applied.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        }
+
         return true;
     }
 
@@ -452,9 +471,9 @@ public sealed partial class TrenDuoiSessionStore(
     /// <summary>
     /// The player's stop, "LƯỢT MỚI": ONE ledger transaction pays the credit out of the escrow, with the row's move. The client
     /// offers it from the second card (TrenDuoiGameView.ts:326). Sent again just after, it pays nothing and is answered with
-    /// nothing.
+    /// nothing. <paramref name="seenStep"/> as for a guess: a stop pays what the player saw, or it is told the game.
     /// </summary>
-    public async Task<TrenDuoiStop> StopAsync(long sessionId, long playerId, Guid watch, CancellationToken cancellationToken)
+    public async Task<TrenDuoiStop> StopAsync(long sessionId, long playerId, Guid watch, int seenStep, CancellationToken cancellationToken)
     {
         if (await ReadRowAsync(sessionId, cancellationToken).ConfigureAwait(false) is not { } row || row.PlayerId != playerId)
         {
@@ -463,10 +482,10 @@ public sealed partial class TrenDuoiSessionStore(
 
         if (row.Status != TrenDuoiStatus.Open)
         {
-            return new TrenDuoiStop(null, row.Status == TrenDuoiStatus.Stopped && row.StoppedJustNow ? TrenDuoiUnserved.Repeated : TrenDuoiUnserved.Stale);
+            return new TrenDuoiStop(null, row.Status == TrenDuoiStatus.Stopped && row.StoppedJustNow && row.Watch == watch ? TrenDuoiUnserved.Repeated : TrenDuoiUnserved.Stale);
         }
 
-        if (row.Watch != watch)
+        if (row.Watch != watch || row.Step != seenStep)
         {
             return new TrenDuoiStop(null, TrenDuoiUnserved.Stale);
         }
@@ -595,6 +614,83 @@ public sealed partial class TrenDuoiSessionStore(
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
+    // The admin's amount for a jackpot
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Carries out the admin's pending amounts (V182; docs/THIET-KE-TREN-DUOI.md §9): ONE ledger transaction moves the difference
+    /// between the house and the jackpot, with the order's row. The money never moves anywhere else; a second host finds the
+    /// order gone. Returns how many were carried out.
+    /// </summary>
+    public async Task<int> ApplyJackpotOrdersAsync(CancellationToken cancellationToken)
+    {
+        var orders = new List<(long Id, long Stake, long Amount)>();
+        await using (var pending = dataSource.CreateCommand("SELECT o.id, o.stake, o.amount FROM game.trenduoi_jackpot_order AS o WHERE o.status = 1 ORDER BY o.id"))
+        await using (var reader = await pending.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                orders.Add((reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2)));
+            }
+        }
+
+        var done = 0;
+        foreach (var (id, stake, amount) in orders)
+        {
+            await EnsureSeededAsync(stake, cancellationToken).ConfigureAwait(false);
+            var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+            var pool = await ledger.EnsureAccountAsync(AccountKind.JackpotReal, JackpotOwner(stake), cancellationToken).ConfigureAwait(false);
+            var key = IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"td:jar:{id}:{amount}"));
+            try
+            {
+                var posted = await WithSameKeyAsync(
+                        ct => ledger.PostWithinLockedAsync(
+                            key,
+                            TransactionKind.Transfer,
+                            null,
+                            string.Create(CultureInfo.InvariantCulture, $"{id}|{stake}|{amount}"),
+                            [house, pool],
+                            async (context, balances, inner) =>
+                            {
+                                var moved = amount - balances[pool];
+                                await using var update = context.CreateCommand(
+                                    "UPDATE game.trenduoi_jackpot_order SET status = 2, moved = $2, done_at = clock_timestamp() WHERE id = $1 AND status = 1 AND amount = $3");
+                                update.Parameters.Add(Bigint(id));
+                                update.Parameters.Add(Bigint(moved));
+                                update.Parameters.Add(Bigint(amount));
+                                if (await update.ExecuteNonQueryAsync(inner).ConfigureAwait(false) != 1 || moved == 0)
+                                {
+                                    // Gone, changed, or nothing to move: no ledger transaction. An order that holds already is closed below.
+                                    throw new StaleSessionException();
+                                }
+
+                                return (IEnumerable<Posting>)[new Posting(house, -moved), new Posting(pool, moved)];
+                            },
+                            ct),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                done += posted.Status == PostingStatus.Applied ? 1 : 0;
+            }
+            catch (StaleSessionException)
+            {
+                await using var close = dataSource.CreateCommand(
+                    $"""
+                    UPDATE game.trenduoi_jackpot_order AS o
+                       SET status = 2, moved = 0, done_at = clock_timestamp()
+                      FROM ledger.account AS a
+                     WHERE o.id = $1 AND o.status = 1 AND o.amount = $2
+                       AND a.kind = {(short)AccountKind.JackpotReal} AND a.owner_id = {TrenDuoiOptions.JackpotOwnerBase} + o.stake AND a.balance = o.amount
+                    """);
+                close.Parameters.Add(Bigint(id));
+                close.Parameters.Add(Bigint(amount));
+                await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return done;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
     // Reading
     // ---------------------------------------------------------------------------------------------------------------------
 
@@ -611,7 +707,7 @@ public sealed partial class TrenDuoiSessionStore(
                SET watch_token = $2
              WHERE s.player_id = $1 AND s.status = {(short)TrenDuoiStatus.Open}
             RETURNING s.id, s.stake, s.credit, s.current_card, s.step,
-                      greatest(0, (extract(epoch FROM s.deadline_at - clock_timestamp()) * 1000)::bigint)
+                      greatest(0, ceil(extract(epoch FROM s.deadline_at - clock_timestamp()))::bigint * 1000)
             """,
             connection);
         claim.Parameters.Add(Bigint(playerId));
@@ -668,7 +764,7 @@ public sealed partial class TrenDuoiSessionStore(
     {
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT j.stake, coalesce(a.balance, j.seed)
+            SELECT j.stake, coalesce(nullif(a.balance, 0), j.seed)
               FROM game.trenduoi_jackpot AS j
               LEFT JOIN ledger.account AS a ON a.kind = {(short)AccountKind.JackpotReal} AND a.owner_id = {TrenDuoiOptions.JackpotOwnerBase} + j.stake
              ORDER BY j.stake
@@ -765,17 +861,21 @@ public sealed partial class TrenDuoiSessionStore(
             : null;
     }
 
-    /// <summary>The player's open session, if any: whether it opened within the quiet time (the same frame twice). Null: none.</summary>
-    private async Task<bool?> ReadOpenAgeAsync(long playerId, CancellationToken cancellationToken)
+    /// <summary>
+    /// The player's open session, if any: whether this very socket opened it within the quiet time (the same frame twice) —
+    /// another socket's click has no answer on its way, and is shown the session. Null: none.
+    /// </summary>
+    private async Task<bool?> ReadOpenAgeAsync(long playerId, Guid watch, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT clock_timestamp() < s.started_at + $2 * interval '1 millisecond'
+            SELECT s.watch_token = $3 AND clock_timestamp() < s.started_at + $2 * interval '1 millisecond'
               FROM game.trenduoi_session AS s
              WHERE s.player_id = $1 AND s.status = {(short)TrenDuoiStatus.Open}
             """);
         command.Parameters.Add(Bigint(playerId));
         command.Parameters.Add(Bigint(Milliseconds(options.Quiet)));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = watch });
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is bool repeated ? repeated : null;
     }
 
@@ -881,7 +981,7 @@ public sealed partial class TrenDuoiSessionStore(
 
     private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Trên Dưới session {SessionId} step {Step}: its key is applied under another decision (transaction {TransactionId}); that one stands")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Trên Dưới session {SessionId} step {Step}: another attempt of this move applied first, under its own draw of the next card (transaction {TransactionId}); that one stands")]
     private static partial void LogConflict(ILogger logger, long sessionId, int step, long transactionId);
 
     /// <summary>A session as a decision reads it. Inside this store only: it holds the next card.</summary>
@@ -921,7 +1021,7 @@ public sealed partial class TrenDuoiSessionStore(
 }
 
 /// <summary>The card a guess shows: the one stored, unless a lever steered it (the step's row says so).</summary>
-public readonly record struct ShownCard(Card Card, bool Steered);
+public readonly record struct ShownCard(Card Card, bool Steered, long? OverrideId = null);
 
 /// <summary>
 /// The admin's levers on a step's card (docs/THIET-KE-TREN-DUOI.md §9). The stored card never changes: a lever shows another in

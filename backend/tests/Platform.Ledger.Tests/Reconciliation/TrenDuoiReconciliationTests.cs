@@ -38,17 +38,17 @@ public sealed class TrenDuoiReconciliationTests(PostgresFixture fixture)
         var world = await TrenDuoiWorld.CreateAsync(db, Ct);
 
         var (winner, winnerWatch, stopped) = await world.OpenAsync(Funds, Stake, NineOfSpades, TenOfSpades, Ct);
-        await world.Store.GuessAsync(stopped.SessionId, winner.Id, winnerWatch, Direction.Up, Ct);
-        await world.Store.StopAsync(stopped.SessionId, winner.Id, winnerWatch, Ct);
+        await world.GuessAsync(stopped.SessionId, winner.Id, winnerWatch, Direction.Up, Ct);
+        await world.StopAsync(stopped.SessionId, winner.Id, winnerWatch, Ct);
 
         var (loser, loserWatch, lost) = await world.OpenAsync(Funds, Stake, NineOfSpades, EightOfSpades, Ct);
-        await world.Store.GuessAsync(lost.SessionId, loser.Id, loserWatch, Direction.Up, Ct);
+        await world.GuessAsync(lost.SessionId, loser.Id, loserWatch, Direction.Up, Ct);
 
         var (lucky, luckyWatch, jackpot) = await world.OpenAsync(Funds, Stake, AceOfSpades, AceOfHearts, Ct);
         world.Cards.Next(AceOfClubs);
-        await world.Store.GuessAsync(jackpot.SessionId, lucky.Id, luckyWatch, Direction.Down, Ct);
-        await world.Store.GuessAsync(jackpot.SessionId, lucky.Id, luckyWatch, Direction.Down, Ct);
-        await world.Store.StopAsync(jackpot.SessionId, lucky.Id, luckyWatch, Ct);
+        await world.GuessAsync(jackpot.SessionId, lucky.Id, luckyWatch, Direction.Down, Ct);
+        await world.GuessAsync(jackpot.SessionId, lucky.Id, luckyWatch, Direction.Down, Ct);
+        await world.StopAsync(jackpot.SessionId, lucky.Id, luckyWatch, Ct);
 
         var (_, _, open) = await world.OpenAsync(Funds, 10_000, NineOfSpades, TenOfSpades, Ct);
         return (world, open.SessionId, stopped.SessionId, lost.SessionId);

@@ -434,6 +434,56 @@ export async function clearRongHoResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Trên Dưới's page (V182). The board never holds a stored next card.
+export interface TrenDuoiOpenSession {
+  sessionId: number
+  playerId: number
+  username: string
+  stake: number
+  credit: number
+  step: number
+  aces: number
+  jackpotWon: number | null
+  remainingMs: number
+  cards: number[]
+  pendingCard: number | null
+}
+
+export interface TrenDuoiBoard {
+  open: boolean
+  autoLosePercent: number
+  pools: Array<{ stake: number; seed: number; contributeBp: number; amount: number; pendingAmount: number | null }>
+  sessions: TrenDuoiOpenSession[]
+  day: { sessions: number; staked: number; paid: number; lost: number; stopped: number; jackpots: number; jackpotPaid: number }
+  recent: Array<{ sessionId: number; username: string; stake: number; credit: number; status: number; step: number; jackpotWon: number | null; steered: boolean; auto: boolean }>
+}
+
+export async function getTrenDuoiBoard(): Promise<Result<TrenDuoiBoard>> {
+  const res = await fetch('/api/admin/tren-duoi', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as TrenDuoiBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function trenDuoiWrite(path: string, method: string, body: unknown): Promise<Result<boolean>> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: body === null ? undefined : JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: true } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export function setTrenDuoiCard(playerId: number, card: number, note: string | null): Promise<Result<boolean>> {
+  return trenDuoiWrite('/api/admin/tren-duoi/card', 'POST', { playerId, card, note })
+}
+
+export function clearTrenDuoiCard(playerId: number): Promise<Result<boolean>> {
+  return trenDuoiWrite(`/api/admin/tren-duoi/card?playerId=${playerId}`, 'DELETE', null)
+}
+
+export function setTrenDuoiJackpot(stake: number, amount: number): Promise<Result<boolean>> {
+  return trenDuoiWrite('/api/admin/tren-duoi/jackpot', 'POST', { stake, amount })
+}
+
 // The live Rồng Hổ board (V102, V104 game.rongho_admin_table). round.status: 1 open · 2 closed (cards shown) · 5 frozen;
 // dragonCard / tigerCard / gems are null until the round is closed. Gates 1 Rồng · 2 Hổ · 3 Hòa · 4 Rồng Đen · 5 Hổ Đen ·
 // 6 Rồng Đỏ · 7 Hổ Đỏ — their stakes and players are the WALLETS' (real players), never the virtual table's. gems: 1 đen ·

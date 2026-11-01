@@ -75,14 +75,15 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // Every jackpot that was seeded holds at least its seed: a pop seeds it again in the same transaction.
+    // Every jackpot that was seeded holds at least its seed: a pop seeds it again in the same transaction. An account opened and
+    // never written is a seeding that did not reach its transaction: the next session of the stake seeds it.
     private static readonly string TrenDuoiPoolSql = $$"""
         SELECT j.stake,
                format('Trên Dưới jackpot of stake %s holds %s, under its seed %s', j.stake, a.balance, j.seed),
                count(*) OVER ()
           FROM game.trenduoi_jackpot AS j
           JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{TrenDuoiOptions.JackpotOwnerBase}} + j.stake
-         WHERE a.balance < j.seed
+         WHERE a.balance < j.seed AND a.entry_seq > 0
          ORDER BY j.stake
          LIMIT $1
         """;
