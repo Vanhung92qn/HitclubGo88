@@ -14,6 +14,10 @@
 --     rows_deleted and deleted children first (a bet names its cancel, a cancel its position), then the round - exactly as
 --     counted, or LDG08. Every check in it applies unchanged.
 --   * ledger.sweep_orphan_escrows: an empty, never written escrow 60 of a round no longer there.
+-- report.player_day's count check is widened: a player whose only Roulette of a day was bets it cancelled played no round, yet its
+-- row must exist - the batch check counts that money - and with rounds + voided_rounds = 0 the old check refused the day's whole
+-- roll-up, and with it every later day and the compaction of every game. Such a row has all it staked refunded, and nothing won or
+-- lost; the rounds count stays what it says, rounds played.
 -- Owners and grants stay: CREATE OR REPLACE keeps them. ledger.compaction_batch takes kind 17; ledger_compactor reads and
 -- deletes Roulette's five tables. A later migration that replaces these must start from THESE definitions.
 --
@@ -25,6 +29,12 @@
 ALTER TABLE ledger.compaction_batch
     DROP CONSTRAINT ck_compaction_batch_kind,
     ADD CONSTRAINT ck_compaction_batch_kind CHECK (reference_kind IN (2, 3, 5, 6, 7, 11, 12, 13, 17));
+
+ALTER TABLE report.player_day
+    DROP CONSTRAINT ck_player_day_counts,
+    ADD CONSTRAINT ck_player_day_counts CHECK (
+        rounds >= 0 AND voided_rounds >= 0
+        AND (rounds + voided_rounds >= 1 OR (staked > 0 AND staked = refunded AND won = 0 AND lost = 0)));
 
 -- What ledger.compactable_rounds reads: the ended rounds by when they ended (as V151 for Baccarat).
 CREATE INDEX ix_roulette_round_ended ON game.roulette_round ((coalesce(settled_at, voided_at))) WHERE status IN (3, 4);

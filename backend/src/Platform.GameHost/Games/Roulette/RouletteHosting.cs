@@ -1,0 +1,56 @@
+using Games.Roulette;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Roulette;
+using Platform.Infrastructure.Ledger;
+
+namespace Platform.GameHost.Games.Roulette;
+
+/// <summary>
+/// Roulette 3D in the game host (docs/THIET-KE-ROULETTE.md §3.1): its store, the round driver (a drain participant), the bet writer, the table and its
+/// narrator, and the game on the host's cc30 socket (<see cref="RouletteGame"/>; the socket itself is <see cref="Cc30Hosting"/>'s, added after every cc30 game).
+/// Requires the realtime services and the shared pieces it registers when they are not there (the switches, the cc30 clock).
+/// </summary>
+internal static class RouletteHosting
+{
+    public static IServiceCollection AddRoulette(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
+        services.TryAddSingleton(provider => new RouletteHistoryStore(
+            provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<RouletteOptions>().GameId));
+        return services
+            .AddSingleton(RouletteOptions.ThreeD)
+            .AddSingleton<RouletteMetrics>()
+            .AddSingleton<IRouletteRoundStore>(provider => new RouletteRoundStore(
+                provider.GetRequiredService<NpgsqlDataSource>(),
+                provider.GetRequiredService<PostgresLedger>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<RouletteOptions>().GameId,
+                configuration))
+            .AddCc30Clock()
+            .AddSingleton<RouletteRoom>()
+            .AddSingleton<RouletteDriver>()
+            .AddHostedService(provider => provider.GetRequiredService<RouletteDriver>())
+            // Before the cc30 sockets' (AddCc30): the round is handed over first, then the sockets are told to go.
+            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<RouletteDriver>())
+            .AddSingleton<RouletteBetWriter>()
+            .AddHostedService(provider => provider.GetRequiredService<RouletteBetWriter>())
+            .AddSingleton<RouletteNarrator>()
+            .AddHostedService(provider => provider.GetRequiredService<RouletteNarrator>())
+            .AddSingleton(provider => new RouletteServices(
+                provider.GetRequiredService<IRouletteRoundStore>(),
+                provider.GetRequiredService<ILedgerAccounts>(),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<RouletteRoom>(),
+                provider.GetRequiredService<RouletteNarrator>(),
+                provider.GetRequiredService<RouletteBetWriter>(),
+                provider.GetRequiredService<Cc30Clock>(),
+                provider.GetRequiredService<RouletteOptions>(),
+                provider.GetRequiredService<TimeProvider>()))
+            .AddSingleton<ICc30Game, RouletteGame>();
+    }
+}

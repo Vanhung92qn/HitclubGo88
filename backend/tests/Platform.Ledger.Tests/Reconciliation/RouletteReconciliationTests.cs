@@ -91,6 +91,22 @@ public sealed class RouletteReconciliationTests(PostgresFixture fixture)
         Assert.Contains(report.Violations, v => v.Check == ReconciliationCheck.RouletteGateTotalsEqualTheBets && v.Subject == played.Settled.Id);
     }
 
+    /// <summary>A number rewritten behind the books: the money agrees with the stored returns, and only settling again can tell. 1 came and paid red; 2 would have paid black.</summary>
+    [Fact]
+    public async Task A_return_that_is_not_what_the_number_gives_is_reported_though_the_money_agrees_with_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PlayAsync(db);
+        await RewriteAsync(db, $"UPDATE game.roulette_round SET result = 2 WHERE id = {played.Settled.Id}");
+        var (reconciler, _) = CreateReconciler(db);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        var violation = Assert.Single(report.Violations);
+        Assert.Equal(ReconciliationCheck.RouletteRoundGotWhatItsNumberSays, violation.Check);
+        Assert.Equal(played.Settled.Id, violation.Subject);
+    }
+
     [Fact]
     public async Task A_cancel_that_says_more_than_it_gave_is_reported()
     {

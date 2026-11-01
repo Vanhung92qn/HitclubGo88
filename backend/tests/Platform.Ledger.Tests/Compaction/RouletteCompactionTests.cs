@@ -75,6 +75,48 @@ public sealed class RouletteCompactionTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
     }
 
+    /// <summary>
+    /// 🔴 A player whose ONLY Roulette of the day was bets it cancelled played no round, and its row of the day says 0 + 0: the roll-up takes it, or the day never rolls up and
+    /// the compaction of every game stops there (found by the adversarial review of 2026-11-01). Its money is still counted: staked what it put in, refunded all of it.
+    /// </summary>
+    [Fact]
+    public async Task A_day_where_a_player_only_cancelled_rolls_up_and_every_game_goes_on_compacting()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var roulette = await RouletteWorld.CreateAsync(db, Ct);
+        var lease = await roulette.LeaseAsync(cancellationToken: Ct);
+        var cancelling = await roulette.Players.PlayerAsync(100_000, Ct);
+        var playing = await roulette.Players.PlayerAsync(100_000, Ct);
+
+        var cancelled = await roulette.BettingAsync(lease, Ct);
+        await roulette.BetAsync(cancelled.Id, Ct, RouletteWorld.Request(cancelling, 1, (RouletteWorld.Red, 7_000)), RouletteWorld.Request(playing, 1, (RouletteWorld.Black, 1_000)));
+        await roulette.Store.CancelBetsAsync(RouletteWorld.Cancel(cancelled.Id, cancelling), Ct);
+        await roulette.CloseAndSettleOnAsync(lease, cancelled.Id, 1, Ct);
+        await roulette.ShiftAsync(cancelled.Id, TimeSpan.FromSeconds(10), Ct);
+        var newest = await roulette.BettingAsync(lease, Ct);
+        await roulette.BetAsync(newest.Id, Ct, RouletteWorld.Request(playing, 2, (RouletteWorld.Red, 1_000)));
+        await roulette.CloseAndSettleOnAsync(lease, newest.Id, 1, Ct);
+
+        var balances = await world.BalancesAsync();
+        await world.AgeAsync(Forty);
+
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        Assert.Equal(
+            "0 0 7000 7000 0 0",
+            await db.ScalarAsync<string>(string.Create(CultureInfo.InvariantCulture, $"""
+                SELECT rounds || ' ' || voided_rounds || ' ' || staked || ' ' || refunded || ' ' || won || ' ' || lost
+                  FROM report.player_day WHERE player_id = {cancelling.Id} AND game_id = 427
+                """)));
+        // Not only Roulette's: the other games' rounds went too, which a stuck roll-up would have held back.
+        Assert.Contains(summary.Compacted, kind => kind.ReferenceKind == LedgerReferenceKind.GameRound && kind.Rounds > 0);
+        Assert.Contains(summary.Compacted, kind => kind.ReferenceKind == LedgerReferenceKind.RouletteRound && kind.Rounds == 1);
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+    }
+
     /// <summary>One round played to its settlement: a cancels a first bet then bets again, b stays.</summary>
     private static async Task<RouletteRoundRecord> PlayAsync(RouletteWorld world, RouletteLease lease, TestPlayer a, TestPlayer b, int number)
     {

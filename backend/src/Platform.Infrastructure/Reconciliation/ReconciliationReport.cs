@@ -349,6 +349,12 @@ public enum ReconciliationCheck
 
     /// <summary>No Roulette round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     RouletteGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Roulette round settled lately stores as its return is what the game's rules give for its live bets and the round's number: the
+    /// other checks compare the money with the stored returns; only this one says whether those returns are the number's.
+    /// </summary>
+    RouletteRoundGotWhatItsNumberSays,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

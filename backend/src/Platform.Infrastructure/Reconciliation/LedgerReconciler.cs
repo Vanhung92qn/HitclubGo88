@@ -556,6 +556,7 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.RouletteGameKeepsItsSchedule, RouletteScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectRouletteResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)

@@ -1,3 +1,7 @@
+using System.Globalization;
+using Games.Roulette;
+using Npgsql;
+using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Roulette;
 
@@ -10,6 +14,98 @@ namespace Platform.Infrastructure.Reconciliation;
 // total, which only Roulette ever lowers, is its live bets.
 public sealed partial class LedgerReconciler
 {
+    /// <summary>How far back rounds are settled again: as Lô Đề's draws, what this one run reads stays small.</summary>
+    private static readonly TimeSpan RouletteResettleWindow = TimeSpan.FromDays(2);
+
+    /// <summary>
+    /// <see cref="ReconciliationCheck.RouletteRoundGotWhatItsNumberSays"/>: every round settled within the window is settled AGAIN by the family's rules
+    /// (<see cref="RoundRules.Settle"/>) from its stored number and live bets, and each player's stored return compared with what the rules give. A round the rules
+    /// refuse to read is a violation too.
+    /// </summary>
+    private static async Task CollectRouletteResettledAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        List<ReconciliationViolation> violations,
+        CancellationToken cancellationToken)
+    {
+        var rounds = new List<(long Id, int Number, Dictionary<long, long> Stored, List<PlacedBet> Bets)>();
+        await using (var command = new NpgsqlCommand(
+            $$"""
+            SELECT r.id, r.result, p.player_id,
+                   CASE WHEN p.stake = 0 THEN coalesce(p.returned, 0) ELSE coalesce(p.returned, -1) END,
+                   b.id, b.gate, b.amount
+              FROM game.roulette_round AS r
+              JOIN game.roulette_round_player AS p ON p.round_id = r.id
+              LEFT JOIN game.roulette_bet AS b ON b.round_id = r.id AND b.player_id = p.player_id AND b.cancelled_by IS NULL
+             WHERE r.status = {{(short)RouletteRoundStatus.Settled}} AND r.settled_at > now() - $1 * interval '1 millisecond'
+             ORDER BY r.id, p.player_id, b.id
+            """,
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)RouletteResettleWindow.TotalMilliseconds });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var id = reader.GetInt64(0);
+                if (rounds.Count == 0 || rounds[^1].Id != id)
+                {
+                    rounds.Add((id, reader.GetInt16(1), [], []));
+                }
+
+                var player = reader.GetInt64(2);
+                rounds[^1].Stored[player] = reader.GetInt64(3);
+                if (!reader.IsDBNull(4))
+                {
+                    rounds[^1].Bets.Add(new PlacedBet(reader.GetInt64(4), player, reader.GetInt16(5), reader.GetInt64(6)));
+                }
+            }
+        }
+
+        long broken = 0;
+        var listed = 0;
+        foreach (var round in rounds)
+        {
+            string? detail = null;
+            try
+            {
+                var given = RoundRules.Settle(round.Bets, round.Number).Players.ToDictionary(player => player.PlayerId, player => player.Returned);
+                var wrong = round.Stored.Where(stored => given.GetValueOrDefault(stored.Key) != stored.Value).ToList();
+                if (wrong.Count > 0)
+                {
+                    detail = string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Roulette round {round.Id} on {round.Number}: {wrong.Count} players store another return than the number gives, the first is player "
+                        + $"{wrong[0].Key} — {wrong[0].Value} stored, {given.GetValueOrDefault(wrong[0].Key)} by the number");
+                }
+            }
+            catch (ArgumentException unreadable)
+            {
+                detail = string.Create(CultureInfo.InvariantCulture, $"Roulette round {round.Id} cannot be settled again from what it stores: {unreadable.Message}");
+            }
+
+            if (detail is null)
+            {
+                continue;
+            }
+
+            broken++;
+            if (listed < MaxListedPerCheck)
+            {
+                violations.Add(new ReconciliationViolation(ReconciliationCheck.RouletteRoundGotWhatItsNumberSays, round.Id, detail));
+                listed++;
+            }
+        }
+
+        if (broken > listed)
+        {
+            violations.Add(new ReconciliationViolation(
+                ReconciliationCheck.RouletteRoundGotWhatItsNumberSays,
+                null,
+                $"{broken - listed} more violations of {ReconciliationCheck.RouletteRoundGotWhatItsNumberSays} are not listed"));
+        }
+    }
+
     // A Roulette round settled or refunded has emptied its escrow.
     private static readonly string RouletteEndedRoundEscrowSql = $$"""
         SELECT r.id,

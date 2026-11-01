@@ -68,6 +68,7 @@ Cùng bảng HS §4 (`client-join-game-request`, `glt`, `client-leave-table-requ
 Lệnh **không nêu cửa**: huỷ TOÀN BỘ cược của người đó trong ván. Trả lời:
 - Thành công: `cbs` riêng (§4.5).
 - Thất bại: `ep` với `code:"0049"` (`ERROR_CANCEL_BET_FAIL`, CFG:47-50) ⇒ toast "Huỷ cược thất bại" (CFG:57; DR:292-298), mở lại nút (BS:357).
+- Người chơi không còn gì để huỷ: `ep` với `code:"0039"` [ĐỀ XUẤT]. Tiền đã về từ trước (mất `cbs`, hoặc tab khác). `0039` xoá lệnh chờ của client, không toast (GS:260-266; client không gán nghĩa nào khác cho mã này ở khung `ep`). Nếu trả `0049` thì client giữ lệnh chờ, lần nối lại sau trong ván sẽ huỷ luôn các cược đặt sau đó.
 - Không có `cbs`/`ep` trong 3 s ⇒ Panic_Mode, client gửi `glt` (GS:211-220).
 
 Sau khi huỷ, client **được cược lại trong cùng ván**: tổng từng cửa tính lại từ 0 (GS:245 `bettingGateManager.reset()`), `idx` vẫn tăng tiếp.

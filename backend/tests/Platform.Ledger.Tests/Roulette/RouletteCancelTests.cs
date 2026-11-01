@@ -270,6 +270,37 @@ public sealed class RouletteCancelTests(PostgresFixture fixture)
 
     // ---- The races, on real connections ----
 
+    /// <summary>
+    /// A batch's fate is what the writer answers once the round has closed. A request of a batch applied before a cancel was taken, and it holds nothing now: the money it took came
+    /// back with the cancel. A request that was never applied is not taken by being read, whatever the cancel left.
+    /// </summary>
+    [Fact]
+    public async Task The_fate_of_a_batch_read_after_a_cancel_says_what_it_came_to_and_takes_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RouletteWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        var applied = RouletteWorld.Batch(round.Id, RouletteWorld.Request(player, 1, (RouletteWorld.Red, 5_000)));
+        await world.Store.PostBetBatchAsync(applied, global::Games.Roulette.GateLimits.Approved, Ct);
+        await world.Store.CancelBetsAsync(RouletteWorld.Cancel(round.Id, player), Ct);
+        var neverApplied = RouletteWorld.Batch(round.Id, RouletteWorld.Request(player, 2, (RouletteWorld.Red, 5_000)));
+
+        Assert.Null(await world.Store.ReadBetBatchFateAsync(applied, Ct));
+        await world.CloseAsync(lease, round.Id, Ct);
+
+        var taken = await world.Store.ReadBetBatchFateAsync(applied, Ct);
+        var answer = taken!.Answers[applied.Requests[0].RequestId];
+        Assert.Equal(RouletteBetFate.Taken, answer.Fate);
+        Assert.Empty(answer.Stakes);
+
+        var never = await world.Store.ReadBetBatchFateAsync(neverApplied, Ct);
+        Assert.Equal(RouletteBetFate.Refused, never!.Answers[neverApplied.Requests[0].RequestId].Fate);
+        Assert.Equal(Funds, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+    }
+
     /// <summary>The cancel holds the round FOR SHARE when the close comes: the close waits, and finds the money already gone.</summary>
     [Fact]
     public async Task A_close_that_comes_during_a_cancel_waits_for_it_and_the_money_is_back_once()
