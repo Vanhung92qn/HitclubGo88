@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Roulette;
 using Platform.Infrastructure.Games;
@@ -391,6 +392,145 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
         Assert.Empty(data["latestRsList"]!.AsArray());
     }
 
+    /// <summary>
+    /// The virtual table (docs/THIET-KE-ROULETTE.md §4.14) shown to a real socket and written nowhere: crowd names (kind 3) in the seats, the richest first; the crowd's chips under "a", the table's money in tbd, in thousands; the
+    /// end of the round on its own number with the virtual table's wins in pfe. Then the database holds the player's rows alone: its bets, its round, the round's gates and escrow its stake alone, and no ledger entry on any name's
+    /// account but its sign-up grant.
+    /// </summary>
+    [Fact]
+    public async Task The_virtual_table_is_shown_to_the_player_and_the_database_holds_only_the_players_own()
+    {
+        const int Names = 40;
+        await using var host = await HostAsync(signUpClosed: true, virtualTable: true, crowdNames: Names);
+        // Before the host starts: the names are read when it does. A crowd name holds no wallet on production; here they are signed-up players made kind 3, so that an entry on a name's account would show.
+        var names = new List<long>();
+        for (var i = 1; i <= Names; i++)
+        {
+            names.Add((await host.SignUpAsync($"roulcrowd{i:00}", $"roulcrowdshow{i:00}")).PlayerId);
+        }
+
+        await using (var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', names)})"))
+        {
+            await kind.ExecuteNonQueryAsync(Ct);
+        }
+
+        var player = await host.SignUpAsync("roul008", "roulshow8");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(RouletteRoom.TableNamespace);
+        var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+
+        // A round from its start: seven seats, names or the player, the richest first; a count above the people at the table.
+        var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
+        var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
+        Assert.Equal(RouletteRoom.SeatCount, seats.Count);
+        var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
+        Assert.All(seats.Where(seat => seat[0] != id), seat => Assert.Contains(long.Parse(seat[0], CultureInfo.InvariantCulture), names));
+        Assert.True(start.Data["cp"]!.GetValue<int>() > RouletteRoom.SeatCount, "the count holds the guests and the audience");
+
+        // The player bets and cancels part of what the table shows; the crowd's money stays. Every tbr until the lock: the crowd's chips under "a", whole thousands.
+        var gn = start.Data["gn"]!.GetValue<string>();
+        await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1 && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        await host.Db.ScalarAsync<long>("INSERT INTO game.roulette_result_override (game_id, number, created_by) VALUES (427, 17, 'admin:tester') RETURNING id");
+        await client.RequestAsync("client-betting-request", Bet(token, gn, 1, Stakes(("155", 10_000)), "v-1"));
+        await client.NextAsync(m => m.Event == "cbr", Ct);
+        await client.RequestAsync("cancel-bet", Cancel(token, gn, "v-c"));
+        await client.NextAsync(m => m.Event == "cbs", Ct);
+        await client.RequestAsync("client-betting-request", Bet(token, gn, 2, Stakes(("156", 5_000), ("18", 1_000)), "v-2"));
+        var crowdGates = new HashSet<int>();
+        JsonObject locked;
+        while (true)
+        {
+            var frame = await client.NextAsync(m => m.Event == "tbr" || (m.Event == "tsu" && Phase(m.Data) == 2), Ct);
+            if (frame.Event == "tsu")
+            {
+                locked = frame.Data;
+                break;
+            }
+
+            foreach (var entry in frame.Data["lbd"]!.AsArray().Select(item => item!.AsObject()).Where(item => item.ContainsKey("a")))
+            {
+                foreach (var gate in entry["a"]!.GetValue<string>().Split(','))
+                {
+                    crowdGates.Add(int.Parse(gate.Split(':')[0], CultureInfo.InvariantCulture));
+                    Assert.True(long.TryParse(gate.Split(':')[1], NumberStyles.None, CultureInfo.InvariantCulture, out _), gate);
+                }
+            }
+        }
+
+        Assert.Contains(156, crowdGates);
+        // The lock's tbd: every frame of the virtual table counted; the player's money on black beside the crowd's.
+        var money = locked["tbd"]!.GetValue<string>().Split(',').ToDictionary(
+            gate => int.Parse(gate.Split(':')[0], CultureInfo.InvariantCulture), gate => decimal.Parse(gate.Split(':')[1], CultureInfo.InvariantCulture) * 1_000);
+        Assert.True(money[156] > 5_000, "the table holds the player's money and the virtual table's");
+
+        // The end, on the set number: black pays the player and the crowd, under "a".
+        var pfe = await client.NextAsync(m => m.Event == "pfe", Ct);
+        Assert.Equal(17, pfe.Data["dr"]!.GetValue<int>());
+        Assert.Contains(pfe.Data["prd"]!.GetValue<string>().Split(','), entry => entry.StartsWith("a:", StringComparison.Ordinal));
+        Assert.Equal(46_000, pfe.Data["wam"]!.GetValue<long>());
+
+        // The player's rows alone: its three bets and its round; the round's gates its stake alone, no other round's; the escrow took its stakes and paid them out, no more; no entry on a name's account but its sign-up grant.
+        Assert.Equal(3L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.roulette_bet WHERE player_id = {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.roulette_bet WHERE player_id <> {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.roulette_round_player WHERE player_id <> {player.PlayerId}"));
+        var round = await host.Db.ScalarAsync<long>($"SELECT round_id FROM game.roulette_bet WHERE player_id = {player.PlayerId} LIMIT 1");
+        Assert.Equal(6_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(stake), 0)::bigint FROM game.roulette_round_gate WHERE round_id = {round}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.roulette_round_gate WHERE round_id <> {round}"));
+        var escrows = $"FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id WHERE a.kind = {(short)AccountKind.RouletteRoundEscrow}";
+        Assert.Equal(16_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0)::bigint {escrows}"));
+        Assert.Equal(-16_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(e.amount) FILTER (WHERE e.amount < 0), 0)::bigint {escrows}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(
+            $"""
+            SELECT count(*)
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+              JOIN ledger."transaction" AS t ON t.id = e.transaction_id
+             WHERE a.kind IN ({string.Join(',', new[] { AccountKind.PlayerMain, AccountKind.PlayerSafe, AccountKind.PlayerTableStack }.Select(kind => (short)kind))})
+               AND a.owner_id IN ({string.Join(',', names)})
+               AND (t.kind <> {(short)TransactionKind.CoinIssue} OR t.reference_kind = {LedgerReferenceKind.RouletteRound})
+            """));
+    }
+
+    /// <summary>A guest of the virtual table talks to the player at this host's table: a crowd name, under its own id written once, its name and its avatar: a line a player could have sent that fits the client's box, kept in the table's history.</summary>
+    [Fact]
+    public async Task A_guest_of_the_virtual_table_talks_to_the_player_at_the_table_under_its_own_id()
+    {
+        const int Names = 10;
+        await using var host = await HostAsync(virtualTable: true, botChat: true, crowdNames: Names);
+        var names = new Dictionary<long, string>();
+        for (var i = 1; i <= Names; i++)
+        {
+            var name = $"roultalk{i:00}";
+            names[(await host.SignUpAsync(name, name + "show")).PlayerId] = name + "show";
+        }
+
+        await using (var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', names.Keys)})"))
+        {
+            await kind.ExecuteNonQueryAsync(Ct);
+        }
+
+        var player = await host.SignUpAsync("roul009", "roulshow9");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(RouletteRoom.TableNamespace);
+
+        // The player says nothing: a line is a guest's.
+        var line = await client.NextAsync(m => m.Event == "chat-message", Ct);
+        var content = line.Data["content"]!.GetValue<string>();
+        var writer = long.Parse(content[..content.IndexOf(":::", StringComparison.Ordinal)], CultureInfo.InvariantCulture);
+        Assert.True(names.ContainsKey(writer), $"{writer} is no guest");
+        Assert.Equal((names[writer], RouletteRoom.AvatarOf(writer), RouletteRoom.TableId), (line.Data["senderName"]!.GetValue<string>(), line.Data["av"]!.GetValue<string>(), line.Data["groupId"]!.GetValue<string>()));
+        var id = writer.ToString(CultureInfo.InvariantCulture);
+        var text = content[(id.Length + 3)..];
+        Assert.DoesNotContain(":::", text, StringComparison.Ordinal);
+        Assert.Equal(text, RouletteSession.ChatLine(content, id));
+        Assert.InRange(text.Length, 1, RouletteChatComposer.MaxLength);
+    }
+
     /// <summary>A chat line of the table, under its writer's id, the id written once (as Sicbo's and Baccarat's).</summary>
     [Fact]
     public async Task A_chat_line_is_told_to_the_table_and_kept()
@@ -501,7 +641,10 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
     }
 
     /// <param name="open">The game's switch opened for the test; it comes in closed from its migration, and then no round is played.</param>
-    private async Task<RouletteHost> HostAsync(bool signUpClosed = false, bool open = true)
+    /// <param name="virtualTable">The virtual table on (Roulette:Bots:Enabled): off by default.</param>
+    /// <param name="botChat">Its chat on too.</param>
+    /// <param name="crowdNames">When above 0, the crowd's names split for that many (Crowd:Uses naming the game's seats and guests, each name in its place for its whole stint).</param>
+    private async Task<RouletteHost> HostAsync(bool signUpClosed = false, bool open = true, bool virtualTable = false, bool botChat = false, int crowdNames = 0)
     {
         var db = await fixture.CreateDatabaseAsync();
         if (open)
@@ -509,18 +652,24 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
             Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(427, open: true, "the tests", "open for the tests", Ct));
         }
 
-        return new RouletteHost(db, signUpClosed);
+        return new RouletteHost(db, signUpClosed, virtualTable, botChat, crowdNames);
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, Roulette on the short schedule.</summary>
     private sealed class RouletteHost : WebApplicationFactory<Program>
     {
         private readonly bool _signUpClosed;
+        private readonly bool _virtualTable;
+        private readonly bool _botChat;
+        private readonly int _crowdNames;
 
-        public RouletteHost(TestDatabase db, bool signUpClosed)
+        public RouletteHost(TestDatabase db, bool signUpClosed, bool virtualTable, bool botChat, int crowdNames)
         {
             Db = db;
             _signUpClosed = signUpClosed;
+            _virtualTable = virtualTable;
+            _botChat = botChat;
+            _crowdNames = crowdNames;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -559,6 +708,25 @@ public sealed class RouletteGatewayTests(PostgresFixture fixture)
             if (_signUpClosed)
             {
                 builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
+            }
+
+            if (_virtualTable)
+            {
+                builder.UseSetting(RouletteBotOptions.EnabledKey, "true");
+                builder.UseSetting(RouletteBotOptions.ChatEnabledKey, _botChat ? "true" : "false");
+            }
+
+            if (_crowdNames > 0)
+            {
+                // Two fifths of the names in the game's seats, two fifths among its guests at the audience's peak, each for its whole stint: of 40, ~16 candidates at any hour.
+                var place = $"{CrowdUses.UsesKey}:{RouletteOptions.ThreeD.GameId}";
+                var size = (_crowdNames * 2 / 5).ToString(CultureInfo.InvariantCulture);
+                var stay = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture);
+                builder.UseSetting(CrowdUses.ReserveKey, _crowdNames.ToString(CultureInfo.InvariantCulture));
+                builder.UseSetting($"{place}:Seats:Size", size);
+                builder.UseSetting($"{place}:Seats:StayMinutes", stay);
+                builder.UseSetting($"{place}:Guests:Size", size);
+                builder.UseSetting($"{place}:Guests:StayMinutes", stay);
             }
 
             builder.ConfigureServices(services => services.AddSingleton(RouletteOptions.ThreeD with { Schedule = Short }));

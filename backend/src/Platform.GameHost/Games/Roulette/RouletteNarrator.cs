@@ -15,13 +15,14 @@ namespace Platform.GameHost.Games.Roulette;
 /// Tells the table what happens to it (docs/THIET-KE-ROULETTE.md §4.8) — Baccarat's narrator with no phase 3: every <see cref="Tick"/> it reads
 /// the newest round and the database's clock — the database is the truth, whichever host drives the rounds — and:
 /// <list type="bullet">
-/// <item>a new round: its seats, before its first frame — the seven richest at the table.</item>
+/// <item>a new round: its seats, before its first frame — the seven richest at the table, the players here and the virtual table's guests (<see cref="RouletteVirtualTable"/>, §4.14) alike.</item>
 /// <item>a new phase: <c>tsu</c> on the table's channel; phase 0's carries the rules, the road and the hot and cold numbers. Phase 4 — only once
 ///   the round is settled — each player's <c>pfe</c>, the one frame of a live round with its number, and the balances of everybody at the table read
 ///   again.</item>
 /// <item>while bets are taken: <c>tbr</c> every <see cref="BettingEvery"/> when bets came in or were taken back, numbered 1, 2, … within the
 ///   round: the client goes to panic on a jump (BTGameStateTable.ts:226-245).</item>
-/// <item>the seats or the count changed: <c>psu</c>, at most every <see cref="SeatsEvery"/>.</item>
+/// <item>the seats or the count changed: <c>psu</c>, at most every <see cref="SeatsEvery"/>; the count is the players with a socket here, the virtual table's guests and the audience (<see cref="RouletteCrowd"/>).</item>
+/// <item>the bots' chat (<see cref="RouletteBotChatter"/>): the seated bettors of each <c>tbr</c>, the wins of each <c>pfe</c> — the virtual table's with the players' —, and a tick at every read while a round plays.</item>
 /// </list>
 /// Nothing is told before the database holds it: no number leaves before phase 4 (the frames cannot carry it before), no win before the settlement has
 /// committed. A read that fails is tried at the next tick; the clients wait a phase's end and one second more before they ask for the state themselves
@@ -32,6 +33,10 @@ internal sealed partial class RouletteNarrator(
     IGameSwitches switches,
     DatabaseWork database,
     RouletteRoom room,
+    RouletteCrowd crowd,
+    RouletteVirtualTable shown,
+    RouletteBotChatter chatter,
+    RouletteHistoryStore history,
     Cc30Sockets sockets,
     Cc30Clock clock,
     RouletteOptions options,
@@ -42,6 +47,12 @@ internal sealed partial class RouletteNarrator(
 
     /// <summary>The pace of <c>tbr</c> while bets are taken (Sicbo's live pace, docs/HOP-DONG-SICBO.md §5.3).</summary>
     public static readonly TimeSpan BettingEvery = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>
+    /// How often a <c>tbr</c> really goes while bets are taken: at the first tick at least <see cref="BettingEvery"/> after the last one — every second tick. The virtual table's frames are this long: a <c>tbr</c>
+    /// tells one (RouletteVirtualPlan).
+    /// </summary>
+    public static readonly TimeSpan BettingFrame = Tick * Math.Ceiling(BettingEvery / Tick);
 
     public static readonly TimeSpan SeatsEvery = TimeSpan.FromSeconds(1);
 
@@ -60,6 +71,7 @@ internal sealed partial class RouletteNarrator(
     private long _lastBetId;
     private bool _betsPrimed;
     private string? _seatsText;
+    private long? _rosterReadAt;
     private long _lastSeatsAt;
     private Task? _loop;
     private Task? _switching;
@@ -80,6 +92,11 @@ internal sealed partial class RouletteNarrator(
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        if (crowd.Nameless)
+        {
+            Log.VirtualTableNameless(logger, options.GameId);
+        }
+
         _loop = NarrateAsync(_stop.Token);
         _switching = _switch.RunAsync(_stop.Token);
         _supervised = BackgroundLoops.SuperviseAsync("Roulette's narrator", _stop.Token, _loop, _switching);
@@ -165,11 +182,14 @@ internal sealed partial class RouletteNarrator(
             if (phase == RoulettePhase.Betting && time.GetElapsedTime(_lastBettingAt) >= BettingEvery)
             {
                 _lastBettingAt = time.GetTimestamp();
-                // The new bets first: the totals read after them hold every one of them. A cancel changes the totals and adds no bet.
+                // The new bets first: the totals read after them hold every one of them. A cancel changes the totals and adds no bet. With them, the virtual table's frames over by now — its guests' money down by
+                // their bets before the seats' money (psm) is read.
                 var fresh = await database.BackgroundAsync(token => store.ReadBetsAfterAsync(round.Id, _lastBetId, token), stop);
-                var totals = await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+                var players = await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+                var virtualBets = shown.Take(round, clock.Now);
+                var totals = shown.Totals(players);
                 var seats = room.Seats();
-                var newBets = RouletteNarration.NewBets(_betsPrimed ? fresh : [], [.. seats.Select(seat => seat.PlayerId)]);
+                var newBets = RouletteNarration.NewBets([.. _betsPrimed ? fresh : [], .. virtualBets.Guests], [.. seats.Select(seat => seat.PlayerId)], virtualBets.Crowd);
                 _betsPrimed = true;
                 if (fresh.Count > 0)
                 {
@@ -181,10 +201,23 @@ internal sealed partial class RouletteNarrator(
                     view = view with { GateTotals = totals };
                     Broadcast(Cc30Wire.TableBetting, RouletteFrames.TableBetting(RouletteRoom.TableId, ++_tableBettingVersion, round.Gn, totals, newBets, seats));
                 }
+
+                chatter.Betting(round.Id, newBets);
+            }
+
+            if (round.Status is RouletteRoundStatus.Voiding or RouletteRoundStatus.Voided)
+            {
+                // Refunded while it is held locked (RouletteNarration.Shown): the guests get their stakes back too.
+                shown.Refunded(round.Id);
             }
 
             Volatile.Write(ref _view, view);
             TellSeats();
+            if (playing)
+            {
+                chatter.Tick(round.Id);
+            }
+
             MaybeClose(round, phase);
             return playing;
         }
@@ -194,20 +227,26 @@ internal sealed partial class RouletteNarrator(
             // A round opened: the game is open again (the switch gates the round-opening statement).
             Volatile.Write(ref _closed, 0);
             _facts = RouletteNarration.Facts(options, await database.BackgroundAsync(token => store.ReadResultsAsync(RouletteNarration.ResultsRead, token), stop));
-            room.Seat([]);
+            await SeatAsync(round, stop);
             // Bets made before this host first saw the round (it started in the middle of one) are not told as new.
             _lastBetId = 0;
             _betsPrimed = phase == RoulettePhase.Start;
         }
 
+        if (phase >= RoulettePhase.EndBetting)
+        {
+            shown.Close(round.Id);
+        }
+
         var gateTotals = phase == RoulettePhase.Start
             ? (IReadOnlyDictionary<int, long>)new Dictionary<int, long>()
-            : await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+            : shown.Totals(await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop));
         RouletteRoundWins? wins = null;
         if (phase == RoulettePhase.Finish && round.Status == RouletteRoundStatus.Settled)
         {
+            // The players' wins as settled, and the virtual table's on the same number.
             var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
-            wins = RouletteNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)]);
+            wins = RouletteNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)], shown.Bets(round.Id));
         }
 
         var next = new RouletteView(round, phase, starts, end, gateTotals, _facts!, wins);
@@ -223,11 +262,23 @@ internal sealed partial class RouletteNarrator(
         Broadcast(Cc30Wire.TableState, phase == RoulettePhase.Start ? RouletteFrames.NewRound(state, next.Facts) : RouletteFrames.TableUpdate(state));
         if (wins is not null)
         {
+            // Before the read inside it, which may fail: the view already holds this phase, so no later step tells it again.
+            chatter.Finished(round.Id, wins);
+            shown.Paid(round);
             await FinishAsync(next, stop);
+        }
+        else if (round.Status is RouletteRoundStatus.Voiding or RouletteRoundStatus.Voided)
+        {
+            shown.Refunded(round.Id);
         }
 
         _seatsText = SeatsText(state.Seats, state.PlayerCount);
         _lastSeatsAt = time.GetTimestamp();
+        if (playing)
+        {
+            chatter.Tick(round.Id);
+        }
+
         MaybeClose(round, phase);
         return playing;
     }
@@ -347,8 +398,23 @@ internal sealed partial class RouletteNarrator(
         }
     }
 
-    /// <summary><c>cp</c>: the players with a socket here, and the round's guests.</summary>
-    private int PlayerCount() => room.PlayerCount + room.GuestCount;
+    /// <summary><c>cp</c>: the players with a socket here, the virtual table's guests and the audience (<see cref="RouletteCrowd"/>), as Sicbo's.</summary>
+    private int PlayerCount() => room.PlayerCount + room.GuestCount + crowd.Audience(time.GetUtcNow());
+
+    /// <summary>
+    /// A new round's seats: the players at the table, then the virtual table's guests for the round (<see cref="RouletteVirtualTable.Begin"/>) — the crowd's names read again every
+    /// <see cref="RouletteCrowd.RosterEvery"/>. No guest while the virtual table is off. No balance is read: a guest's money is the virtual table's.
+    /// </summary>
+    private async Task SeatAsync(RouletteRoundRecord round, CancellationToken stop)
+    {
+        if (crowd.Enabled && (_rosterReadAt is not { } readAt || time.GetElapsedTime(readAt) >= RouletteCrowd.RosterEvery))
+        {
+            crowd.Know(await database.BackgroundAsync(history.ReadCrowdNamesAsync, stop));
+            _rosterReadAt = time.GetTimestamp();
+        }
+
+        shown.Begin(round, clock.Now, _facts!.Hot);
+    }
 
     /// <summary>One frame to the table's channel: encoded once (+1), queued to every socket at the table that opened it.</summary>
     private void Broadcast(string eventName, JsonObject data)
@@ -379,5 +445,8 @@ internal sealed partial class RouletteNarrator(
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "Roulette's narrator could not read the table; it tries again at the next tick ({HeldBack} more failures since the last line)")]
         public static partial void StepFailed(ILogger logger, Exception exception, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Roulette's virtual table is on and the crowd gives game {GameId} no name (Crowd:Uses:{GameId} is not set): the table shows nobody")]
+        public static partial void VirtualTableNameless(ILogger logger, short gameId);
     }
 }

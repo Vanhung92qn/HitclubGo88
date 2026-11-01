@@ -2,6 +2,7 @@ using Games.Roulette;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -11,19 +12,22 @@ using Platform.Infrastructure.Ledger;
 namespace Platform.GameHost.Games.Roulette;
 
 /// <summary>
-/// Roulette 3D in the game host (docs/THIET-KE-ROULETTE.md §3.1): its store, the round driver (a drain participant), the bet writer, the table and its
-/// narrator, and the game on the host's cc30 socket (<see cref="RouletteGame"/>; the socket itself is <see cref="Cc30Hosting"/>'s, added after every cc30 game).
-/// Requires the realtime services and the shared pieces it registers when they are not there (the switches, the cc30 clock).
+/// Roulette 3D in the game host (docs/THIET-KE-ROULETTE.md §3.1): its store, the round driver (a drain participant), the bet writer, the table and its narrator, the virtual table and its guests' chat (§4.14,
+/// <see cref="RouletteBotOptions"/>, read NOW: a host with an invalid Roulette:Bots setting dies at startup), and the game on the host's cc30 socket (<see cref="RouletteGame"/>; the socket itself is
+/// <see cref="Cc30Hosting"/>'s, added after every cc30 game). Requires the realtime services and the shared pieces it registers when they are not there (the switches, the cc30 clock, the crowd names' split —
+/// <see cref="CrowdUses"/>, read from the same configuration whoever registers it first).
 /// </summary>
 internal static class RouletteHosting
 {
     public static IServiceCollection AddRoulette(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
+        services.TryAddSingleton(CrowdUses.From(configuration));
         services.TryAddSingleton(provider => new RouletteHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<RouletteOptions>().GameId));
         return services
             .AddSingleton(RouletteOptions.ThreeD)
+            .AddSingleton(RouletteBotOptions.FromConfiguration(configuration))
             .AddSingleton<RouletteMetrics>()
             .AddSingleton<IRouletteRoundStore>(provider => new RouletteRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
@@ -33,6 +37,9 @@ internal static class RouletteHosting
                 configuration))
             .AddCc30Clock()
             .AddSingleton<RouletteRoom>()
+            .AddSingleton<RouletteCrowd>()
+            .AddSingleton<RouletteVirtualTable>()
+            .AddSingleton<RouletteBotChatter>()
             .AddSingleton<RouletteDriver>()
             .AddHostedService(provider => provider.GetRequiredService<RouletteDriver>())
             // Before the cc30 sockets' (AddCc30): the round is handed over first, then the sockets are told to go.

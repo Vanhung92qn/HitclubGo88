@@ -23,6 +23,9 @@ public sealed record RoulettePlayerHistoryPage(int Total, IReadOnlyList<Roulette
 /// <summary>A player of the day's top winners: its net winnings over the window, always above 0.</summary>
 public sealed record RouletteDayWinner(long PlayerId, string DisplayName, long Net);
 
+/// <summary>A name of the crowd (kind 3) — no wallet, no login —, with when it was made: what the virtual table shows.</summary>
+public sealed record RouletteCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
+
 /// <summary>
 /// The reads behind a Roulette version's popups (docs/THIET-KE-ROULETTE.md §4.9): a player's settled rounds and the day's top winners. Read-only, as the runtime
 /// role, each one statement bounded by <see cref="ReadStatement"/>. The family's store: the game id is a parameter. The results the statistics are drawn from are the
@@ -181,6 +184,32 @@ public sealed class RouletteHistoryStore(NpgsqlDataSource dataSource, short game
         }
 
         return winners;
+    }
+
+    /// <summary>
+    /// The crowd's names (kind 3) the virtual table and its top may show, by id: no test account, no game's crowd pool — as Sicbo's and Baccarat's read them. Names only, with when each was made (what CrowdNames splits
+    /// them by).
+    /// </summary>
+    public async Task<IReadOnlyList<RouletteCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.display_name, p.created_at
+              FROM identity.player AS p
+             WHERE p.kind = 3
+               AND NOT p.is_test_account
+               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+             ORDER BY p.id
+            """,
+            ReadStatement);
+        var names = new List<RouletteCrowdName>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            names.Add(new RouletteCrowdName(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
+        }
+
+        return names;
     }
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };

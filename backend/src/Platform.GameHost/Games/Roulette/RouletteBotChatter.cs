@@ -1,0 +1,334 @@
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Realtime;
+using Platform.Protocol.Roulette;
+
+namespace Platform.GameHost.Games.Roulette;
+
+/// <summary>
+/// The Roulette guests talk at the table (docs/THIET-KE-ROULETTE.md §4.14; Sicbo's chatter, owner 2026-10-13: "seated bots
+/// chatting/emoting in seat bubbles, and lines in the table's general chat"). The table's chat is each host's own
+/// (<see cref="RouletteRoom"/>: a line reaches the sockets of the host that tells it), so this runs on EVERY host, driven by
+/// its narrator — which runs on every host and sees every bet and every result, the virtual table's with the players'
+/// (<see cref="RouletteNarrator"/>) — never by the lease-holder: each host's guests talk to its own players. Off unless the
+/// virtual table and its chat are both on (<see cref="RouletteBotOptions.ChatEnabled"/>); silent while no player is at this
+/// host's table. Only the virtual table's guests at the table now speak (<see cref="RouletteRoom.Guests"/>,
+/// <see cref="RouletteVirtualTable"/>), each under its own id, which is its seat's id in <c>ps</c>: a seated guest's line shows
+/// in its seat's bubble, any other's over the crowd (GameWriter3959.ts:408-429, BTPlayerManager.ts:389-410).
+/// <list type="bullet">
+/// <item><b>A call</b>: a seated guest's new bet, as the table's <c>tbr</c> tells it — its chips fly from its seat
+///   (BetWriter3959.ts:35-55) — sometimes has it call the gate it put the most on, or show a thinking face.</item>
+/// <item><b>A reaction</b>: once the round is paid (phase 4), a seated bot that bet sometimes says, or shows, how it did —
+///   won or lost by its own net in the round's wins, which its <c>pfe</c> told everybody; even, it says nothing.</item>
+/// <item><b>Idle</b>: every <see cref="IdleEvery"/> or so, a guest at the table may say something about nothing in particular.</item>
+/// </list>
+/// A bot says at most one line of each a round; the table, at most <see cref="RouletteBotOptions.ChatPerMinute"/> lines a
+/// minute with a burst of five — Tài Xỉu's bucket (TaiXiuBotChatter) — however many bots there are. A call and a reaction
+/// come a moment after what they answer, as a person's would. It reads only what the frames told every player, and nothing
+/// it does can fail the narrator that drives it: chat is decoration.
+/// </summary>
+internal sealed partial class RouletteBotChatter
+{
+    /// <summary>Between two idle lines: this, and up to as much again (Tài Xỉu's pace, TaiXiuBotDirector).</summary>
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(3);
+
+    /// <summary>How often a seated bot that bet calls its gate, a round (Tài Xỉu's).</summary>
+    private const int CallChance = 30;
+
+    /// <summary>How often a seated bot that won or lost says so, a round.</summary>
+    private const int ReactionChance = 40;
+
+    // The share of calls, reactions and idle lines that are a smiley rather than words (per cent).
+    private const int CallEmotionShare = 25;
+    private const int ReactionEmotionShare = 50;
+    private const int IdleEmotionShare = 30;
+
+    /// <summary>The most lines the bucket holds after a quiet while (Tài Xỉu's).</summary>
+    private const int MaxBurst = 5;
+
+    // How long after what they answer a call and a reaction come: at least, at most.
+    private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(1_500));
+    private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
+
+    private readonly RouletteRoom _room;
+    private readonly RouletteBotOptions _options;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private readonly LogThrottle _failures;
+
+    // Everything below under _lock, the random source with it: a seeded one is not thread-safe.
+    private readonly Lock _lock = new();
+    private readonly Random _random;
+    private readonly List<Line> _waiting = [];
+    private readonly HashSet<long> _called = [];
+    private readonly HashSet<long> _reacted = [];
+    private readonly HashSet<long> _idled = [];
+    private long _roundId;
+    private long? _nextIdleAt;
+    private long? _filledAt;
+    private double _tokens;
+
+    public RouletteBotChatter(RouletteRoom room, RouletteBotOptions options, TimeProvider time, ILogger<RouletteBotChatter> logger)
+        : this(room, options, time, logger, Random.Shared)
+    {
+    }
+
+    /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
+    internal RouletteBotChatter(RouletteRoom room, RouletteBotOptions options, TimeProvider time, ILogger logger, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(random);
+        _room = room;
+        _options = options;
+        _time = time;
+        _logger = logger;
+        _random = random;
+        _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
+    }
+
+    private bool On => _options.Enabled && _options.ChatEnabled;
+
+    /// <summary>
+    /// The bets a <c>tbr</c> of round <paramref name="roundId"/> just told (the narrator, on its loop): a seated guest among them
+    /// may call the gate it put the most on, or show a thinking face — once a round, a moment later.
+    /// </summary>
+    public void Betting(long roundId, RouletteNewBets newBets)
+    {
+        ArgumentNullException.ThrowIfNull(newBets);
+        if (!On || newBets.Seated.Count == 0 || _room.PlayerCount == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var present = PresentById();
+            var now = _time.GetTimestamp();
+            lock (_lock)
+            {
+                Enter(roundId);
+                foreach (var bettor in newBets.Seated)
+                {
+                    if (!present.ContainsKey(bettor.PlayerId) || !_called.Add(bettor.PlayerId) || _random.Next(100) >= CallChance)
+                    {
+                        continue;
+                    }
+
+                    var text = _random.Next(100) < CallEmotionShare
+                        ? RouletteChatComposer.Emotion(RouletteChatComposer.ThinkingEmotions, _random)
+                        : RouletteChatComposer.Call(Largest(bettor.Gates), Slang(bettor.PlayerId), _random);
+                    _waiting.Add(new Line(now + Ticks(Delay(CallDelay)), bettor.PlayerId, text));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Failed(ex);
+        }
+    }
+
+    /// <summary>
+    /// What round <paramref name="roundId"/> paid, as its <c>pfe</c> told it (the narrator, on its loop): a seated guest that bet
+    /// may say, or show, how it did — won or lost by its net; even, nothing — once a round, a moment later.
+    /// </summary>
+    public void Finished(long roundId, RouletteRoundWins wins)
+    {
+        ArgumentNullException.ThrowIfNull(wins);
+        if (!On || _room.PlayerCount == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var present = PresentById();
+            var now = _time.GetTimestamp();
+            lock (_lock)
+            {
+                Enter(roundId);
+                foreach (var seated in wins.Seated)
+                {
+                    if (!present.ContainsKey(seated) || !wins.Players.TryGetValue(seated, out var played)
+                        || Net(played) == 0 || !_reacted.Add(seated) || _random.Next(100) >= ReactionChance)
+                    {
+                        continue;
+                    }
+
+                    var won = Net(played) > 0;
+                    var slang = Slang(seated);
+                    var text = _random.Next(100) < ReactionEmotionShare
+                        ? RouletteChatComposer.Emotion(won ? RouletteChatComposer.WinEmotions : RouletteChatComposer.LossEmotions, _random)
+                        : won ? RouletteChatComposer.Won(slang, _random) : RouletteChatComposer.Lost(slang, _random);
+                    _waiting.Add(new Line(now + Ticks(Delay(ReactionDelay)), seated, text));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Failed(ex);
+        }
+    }
+
+    /// <summary>
+    /// A tick of the narrator while round <paramref name="roundId"/> plays, whatever its phase: the calls and reactions whose
+    /// moment came are told, and every <see cref="IdleEvery"/> or so a guest at the table with no idle line yet this round may
+    /// say one. A table with no player here drops what waits: it would be told to nobody.
+    /// </summary>
+    public void Tick(long roundId)
+    {
+        if (!On)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_room.PlayerCount == 0)
+            {
+                lock (_lock)
+                {
+                    _waiting.Clear();
+                    _nextIdleAt = null;
+                }
+
+                return;
+            }
+
+            var present = _room.Guests();
+            var byId = present.ToDictionary(guest => guest.PlayerId);
+            var now = _time.GetTimestamp();
+            var told = new List<(RouletteGuest Guest, string Text)>();
+            lock (_lock)
+            {
+                Enter(roundId);
+                var due = _waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
+                _waiting.RemoveAll(line => line.DueAt <= now);
+                if (IdleLine(present, now) is { } idle)
+                {
+                    due.Add(idle);
+                }
+
+                foreach (var line in due)
+                {
+                    // Still at the table, and the table's budget allows it.
+                    if (byId.TryGetValue(line.BotId, out var guest) && TakeToken(now))
+                    {
+                        told.Add((guest, line.Text));
+                    }
+                }
+            }
+
+            foreach (var (guest, text) in told)
+            {
+                _room.Tell(guest.PlayerId, guest.DisplayName, text);
+            }
+        }
+        catch (Exception ex)
+        {
+            Failed(ex);
+        }
+    }
+
+    // Under _lock: an idle line when its time came, by a guest at the table that has not said one this round.
+    private Line? IdleLine(IReadOnlyList<RouletteGuest> present, long now)
+    {
+        if (_nextIdleAt is not { } idleAt)
+        {
+            // The first since a player came to the table: a moment later.
+            _nextIdleAt = now + Ticks(Delay((IdleEvery, IdleEvery * 2)));
+            return null;
+        }
+
+        if (now < idleAt)
+        {
+            return null;
+        }
+
+        _nextIdleAt = now + Ticks(Delay((IdleEvery, IdleEvery * 2)));
+        var quiet = present.Where(bot => !_idled.Contains(bot.PlayerId)).ToList();
+        if (quiet.Count == 0)
+        {
+            return null;
+        }
+
+        var speaker = quiet[_random.Next(quiet.Count)];
+        _idled.Add(speaker.PlayerId);
+        var text = _random.Next(100) < IdleEmotionShare
+            ? RouletteChatComposer.Emotion(RouletteChatComposer.IdleEmotions, _random)
+            : RouletteChatComposer.Idle(Slang(speaker.PlayerId), _random);
+        return new Line(now, speaker.PlayerId, text);
+    }
+
+    // Under _lock: a new round, and every bot may speak again.
+    private void Enter(long roundId)
+    {
+        if (roundId == _roundId)
+        {
+            return;
+        }
+
+        _roundId = roundId;
+        _called.Clear();
+        _reacted.Clear();
+        _idled.Clear();
+    }
+
+    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
+    private bool TakeToken(long now)
+    {
+        var perMinute = _options.ChatPerMinute;
+        if (perMinute <= 0)
+        {
+            return false;
+        }
+
+        var burst = Math.Clamp(perMinute, 1, MaxBurst);
+        _tokens = _filledAt is { } filledAt
+            ? Math.Min(burst, _tokens + (_time.GetElapsedTime(filledAt, now).TotalSeconds * perMinute / 60.0))
+            : burst;
+        _filledAt = now;
+        if (_tokens < 1)
+        {
+            return false;
+        }
+
+        _tokens -= 1;
+        return true;
+    }
+
+    // Under _lock: whether a line of this bot reaches for slang — its tier's way (BotPersonas.SlangChance).
+    private bool Slang(long botId) => _random.Next(100) < BotPersonas.SlangChance(BotPersonas.Of(botId));
+
+    // Under _lock.
+    private TimeSpan Delay((TimeSpan Least, TimeSpan Most) range) => range.Least + ((range.Most - range.Least) * _random.NextDouble());
+
+    private long Ticks(TimeSpan span) => (long)(span.TotalSeconds * _time.TimestampFrequency);
+
+    private Dictionary<long, RouletteGuest> PresentById() => _room.Guests().ToDictionary(guest => guest.PlayerId);
+
+    private void Failed(Exception exception)
+    {
+        if (_failures.TryWrite(out var heldBack))
+        {
+            Log.ChatFailed(_logger, exception, heldBack);
+        }
+    }
+
+    /// <summary>The gate a bettor put the most on in what was just told (ties: the lower gate).</summary>
+    private static int Largest(IReadOnlyDictionary<int, long> gates) =>
+        gates.OrderByDescending(gate => gate.Value).ThenBy(gate => gate.Key).First().Key;
+
+    /// <summary>What a player took home from the round over what it staked: above 0 it won, below 0 it lost.</summary>
+    private static long Net(RoulettePlayerWins played) => played.Gates.Sum(gate => gate.Net);
+
+    /// <summary>A line to tell at <see cref="DueAt"/> (a timestamp of the host's clock).</summary>
+    private readonly record struct Line(long DueAt, long BotId, string Text);
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Roulette bot chat failed; the table goes on without it ({HeldBack} more failures since the last line)")]
+        public static partial void ChatFailed(ILogger logger, Exception exception, long heldBack);
+    }
+}

@@ -38,7 +38,7 @@ internal static class RouletteRest
 
     /// <summary>Roulette's history reads, as Baccarat's: the history store comes with the game (<see cref="RouletteHosting.AddRoulette"/>).</summary>
     public static IServiceCollection AddRouletteRest(this IServiceCollection services) =>
-        services.AddSingleton<ICc30History, RouletteHistory>();
+        services.AddSingleton<RouletteVirtualTop>().AddSingleton<ICc30History, RouletteHistory>();
 
     public static WebApplication MapRouletteRest(this WebApplication app)
     {
@@ -50,7 +50,11 @@ internal static class RouletteRest
             app.Services.GetRequiredService<RouletteHistoryStore>(),
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
-            app.Services.GetRequiredService<RouletteRoom>());
+            app.Services.GetRequiredService<RouletteRoom>(),
+            // The virtual top: with the virtual table on and its own switch (RouletteBotOptions).
+            app.Services.GetRequiredService<RouletteBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
+                ? app.Services.GetRequiredService<RouletteVirtualTop>()
+                : null);
 
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own (as LobbyEndpoints).
@@ -72,14 +76,24 @@ internal static class RouletteRest
             [.. numbers.Take(LatestRounds).Select(number => new RouletteRoadCell(number))]);
     });
 
-    /// <summary>The day's top winners (BTPopupTopWinner.ts; params size 100): the net winnings of today's business day, above 0 only, best first.</summary>
+    /// <summary>
+    /// The day's top winners (BTPopupTopWinner.ts; params size 100): the net winnings of today's business day, above 0 only, best first — as Sicbo's: with the virtual top on
+    /// (<see cref="RouletteBotOptions.VirtualTopEnabled"/>), ranked by amount among its racers (<see cref="RouletteVirtualTop"/>), each real winner with its own amount.
+    /// </summary>
     private static Task TopWinnersAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
     {
         var count = Cc30Rest.Parameter(http.Request, "size", PageLimit, 1, PageLimit);
-        var day = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
-        var winners = await rest.Database.BoundedAsync(
+        var now = rest.Time.GetUtcNow();
+        var day = rest.Calendar.BusinessDayOf(now);
+        IEnumerable<RouletteDayWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
+        if (rest.Top is { } top)
+        {
+            winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);
+        }
+
         return RouletteRestBodies.TopWinners([.. winners.Select(winner => new RouletteWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
     });
 
@@ -125,7 +139,7 @@ internal static class RouletteRest
 
     /// <summary>What the calls are answered from.</summary>
     private sealed record Rest(
-        Cc30RestServices Common, IRouletteRoundStore Rounds, RouletteHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, RouletteRoom Room)
+        Cc30RestServices Common, IRouletteRoundStore Rounds, RouletteHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, RouletteRoom Room, RouletteVirtualTop? Top)
     {
         public DatabaseWork Database => Common.Database;
     }
