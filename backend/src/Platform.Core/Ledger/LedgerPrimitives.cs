@@ -39,6 +39,9 @@ public enum AccountKind : short
     /// Baccarat's and Rồng Hổ's.)
     /// </summary>
     LoDeDrawEscrow = 26,
+
+    /// <summary>An Aviator round's escrow (gid 506): owned by its <c>game.aviator_round.id</c> (V200). Holds the stakes of its open bets.</summary>
+    AviatorRoundEscrow = 61,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -146,6 +149,9 @@ public static class LedgerReferenceKind
     /// lanes': Baccarat's and Rồng Hổ's.)
     /// </summary>
     public const short LoDeDraw = 13;
+
+    /// <summary>An Aviator round (<c>game.aviator_round.id</c>): its bets, its cash-outs and its crash, or its void. (14 to 17 are other lanes'.)</summary>
+    public const short AviatorRound = 18;
 }
 
 public static class MoneyLimits

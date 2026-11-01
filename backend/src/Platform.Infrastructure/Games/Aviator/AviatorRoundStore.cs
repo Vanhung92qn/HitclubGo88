@@ -1,0 +1,1094 @@
+using System.Data;
+using System.Globalization;
+using Games.Aviator;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Core.Identity;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Persistence;
+
+namespace Platform.Infrastructure.Games.Aviator;
+
+/// <summary>
+/// Aviator's rounds in the database: the round IS its row (docs/THIET-KE-AVIATOR.md §5-7). Every transition is an UPDATE
+/// conditional on the status it leaves, checked to touch one row (CLAUDE.md rule 18), fenced by the lease epoch the driver
+/// holds; transitions that move money do it in the same ledger transaction. A transition that does not apply returns false and
+/// changes nothing: the caller reads the round again and decides from what it finds.
+/// </summary>
+/// <remarks>
+/// 🔴 The referee of a cash-out and a crash is here, on the database's clock, under the round's row (§7). A cash-out holds the row
+/// FOR SHARE and reads the clock in a statement of its own AFTER it has the lock; the crash is an UPDATE of the row, so it waits
+/// for the cash-outs that came first, and those after it find the round settled. And since the crash time is in the row, a late
+/// driver changes nothing: past it no hand cashes out, whether or not the round has been closed yet.
+/// </remarks>
+public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId) : IAviatorRoundStore
+{
+    /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as the other games' are (two seconds).</summary>
+    public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
+
+    /// <inheritdoc />
+    public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // The lease. acquired_at is the start of an unbroken custody: an offered lease, or this holder's own renewed in time, keeps
+    // it; a lease taken after its holder died starts it anew — which is how a flight tells it lost its driver (§9).
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    public async Task<AviatorLease?> TryAcquireLeaseAsync(string host, Guid holderId, TimeSpan lifetime, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        await using var command = dataSource.CreateCommand(
+            """
+            WITH clock AS (SELECT clock_timestamp() AS at)
+            UPDATE game.lease AS l
+               SET holder_host = $2, holder_id = $3, epoch = l.epoch + 1,
+                   acquired_at = CASE WHEN l.expires_at > clock.at AND (l.holder_id = $3 OR l.offered) THEN l.acquired_at ELSE clock.at END,
+                   expires_at = clock.at + $4 * interval '1 millisecond', offered = false
+              FROM clock
+             WHERE l.game_id = $1
+               AND (l.expires_at <= clock.at OR l.holder_host = $2 OR l.offered)
+            RETURNING l.epoch
+            """,
+            QuickStatement);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Text(host));
+        command.Parameters.Add(Uuid(holderId));
+        command.Parameters.Add(Bigint(Milliseconds(lifetime)));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long epoch
+            ? new AviatorLease(host, holderId, epoch)
+            : null;
+    }
+
+    public async Task<bool> RenewLeaseAsync(AviatorLease lease, TimeSpan lifetime, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        await using var command = dataSource.CreateCommand(
+            $"UPDATE game.lease AS l SET expires_at = clock_timestamp() + $4 * interval '1 millisecond' WHERE {OwnLeaseRow}",
+            QuickStatement);
+        AddLease(command, lease);
+        command.Parameters.Add(Bigint(Milliseconds(lifetime)));
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    public async Task<bool> OfferLeaseAsync(AviatorLease lease, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        await using var command = dataSource.CreateCommand($"UPDATE game.lease AS l SET offered = true WHERE {OwnLeaseRow} AND l.expires_at > clock_timestamp()", QuickStatement);
+        AddLease(command, lease);
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Reading rounds
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    public async Task<AviatorRoundRecord?> ReadLatestRoundAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand($"{SelectRound} WHERE r.game_id = $1 ORDER BY r.gn DESC LIMIT 1", QuickStatement);
+        command.Parameters.Add(Smallint(GameId));
+        return await ReadRoundAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<AviatorRoundRecord?> ReadRoundAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand($"{SelectRound} WHERE r.id = $1", QuickStatement);
+        command.Parameters.Add(Bigint(roundId));
+        return await ReadRoundAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The newest round as what tells players may see it (§8.3), with the database's clock; null before the first round.</summary>
+    public async Task<AviatorRoundView?> ReadLatestViewAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT r.id, r.gn, r.status, r.opens_at, r.closes_at, r.flies_at, r.crash_to_end_ms, r.rest_ms, r.script_seed, r.flying_at,
+                   CASE WHEN r.status = {(short)AviatorRoundStatus.Settled} THEN r.crash_ms END,
+                   CASE WHEN r.status = {(short)AviatorRoundStatus.Settled} THEN r.crash_rate END,
+                   r.settled_at, r.voided_at, clock_timestamp()
+              FROM game.aviator_round AS r
+             WHERE r.game_id = $1
+             ORDER BY r.gn DESC
+             LIMIT 1
+            """,
+            QuickStatement);
+        command.Parameters.Add(Smallint(GameId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        return new AviatorRoundView(
+            reader.GetInt64(0),
+            reader.GetInt64(1),
+            (AviatorRoundStatus)reader.GetInt16(2),
+            reader.GetFieldValue<DateTimeOffset>(3),
+            reader.GetFieldValue<DateTimeOffset>(4),
+            reader.GetFieldValue<DateTimeOffset>(5),
+            reader.GetInt32(6),
+            reader.GetInt32(7),
+            reader.GetInt64(8),
+            MaybeAt(reader, 9),
+            MaybeInt(reader, 10),
+            MaybeInt(reader, 11),
+            MaybeAt(reader, 12),
+            MaybeAt(reader, 13),
+            reader.GetFieldValue<DateTimeOffset>(14));
+    }
+
+    /// <summary>A round's bets in the order they were placed, with their players' names.</summary>
+    public async Task<IReadOnlyList<AviatorBetRow>> ReadRoundBetsAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT b.id, b.player_id, p.display_name, b.eid, b.stake, b.status, b.cash_rate, b.won, b.auto, b.balance_after
+              FROM game.aviator_bet AS b
+              JOIN identity.player AS p ON p.id = b.player_id
+             WHERE b.round_id = $1
+             ORDER BY b.id
+            """,
+            QuickStatement);
+        command.Parameters.Add(Bigint(roundId));
+        var bets = new List<AviatorBetRow>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            bets.Add(new AviatorBetRow(
+                reader.GetInt64(0),
+                reader.GetInt64(1),
+                reader.GetString(2),
+                reader.GetInt16(3),
+                reader.GetInt64(4),
+                (AviatorBetStatus)reader.GetInt16(5),
+                MaybeInt(reader, 6),
+                reader.IsDBNull(7) ? null : reader.GetInt64(7),
+                reader.GetBoolean(8),
+                reader.IsDBNull(9) ? null : reader.GetInt64(9)));
+        }
+
+        return bets;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Transitions
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Opens the next round, its schedule from the database's clock, the sky's seed from the caller. Null when it cannot: the lease
+    /// is not held, the switch is closed, the newest round is still live, or it settled and its rest has not passed.
+    /// </summary>
+    public async Task<AviatorRoundRecord?> OpenAsync(AviatorLease lease, RoundSchedule schedule, long scriptSeed, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        ArgumentNullException.ThrowIfNull(schedule);
+        var betting = Milliseconds(schedule.Betting);
+        var takeOff = Milliseconds(schedule.TakeOff);
+        var crashToEnd = Milliseconds(schedule.CrashToEnd);
+        var rest = Milliseconds(schedule.Rest);
+        await using var insert = dataSource.CreateCommand(
+            $"""
+            WITH clock AS (SELECT clock_timestamp() AS at)
+            INSERT INTO game.aviator_round AS n (game_id, gn, opens_at, closes_at, flies_at, ends_at, crash_to_end_ms, rest_ms, script_seed)
+            SELECT $3, coalesce((SELECT max(p.gn) FROM game.aviator_round AS p WHERE p.game_id = $3), 0) + 1,
+                   clock.at, clock.at + $4 * interval '1 millisecond', clock.at + ($4 + $5) * interval '1 millisecond',
+                   clock.at + ($4 + $5 + $6 + $7 + $8) * interval '1 millisecond', $7, $8, $9
+              FROM clock
+             WHERE {HeldBy(null, "$1", "$2", "$3")}
+               AND {GameSwitchStore.IsOpen("$3")}
+               AND NOT EXISTS (SELECT 1
+                                 FROM (SELECT p.status, p.settled_at, p.crash_to_end_ms, p.rest_ms
+                                         FROM game.aviator_round AS p
+                                        WHERE p.game_id = $3
+                                        ORDER BY p.gn DESC
+                                        LIMIT 1) AS last
+                                WHERE last.status IN ({(short)AviatorRoundStatus.Open}, {(short)AviatorRoundStatus.Closed}, {(short)AviatorRoundStatus.Voiding})
+                                   OR (last.status = {(short)AviatorRoundStatus.Settled}
+                                       AND clock.at < last.settled_at + (last.crash_to_end_ms + last.rest_ms) * interval '1 millisecond'))
+            ON CONFLICT DO NOTHING
+            RETURNING {RoundColumns.Replace("r.", "n.", StringComparison.Ordinal)}
+            """,
+            QuickStatement);
+        AddLease(insert, lease);
+        insert.Parameters.Add(Integer(betting));
+        insert.Parameters.Add(Integer(takeOff));
+        insert.Parameters.Add(Integer((int)RateCurve.FullFlightMs));
+        insert.Parameters.Add(Integer(crashToEnd));
+        insert.Parameters.Add(Integer(rest));
+        insert.Parameters.Add(Bigint(scriptSeed));
+        return await ReadRoundAsync(insert, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Betting's end (1 -> 2): no money moves. The UPDATE waits for every bet in flight (they hold the row FOR SHARE) and none can follow.</summary>
+    public async Task<bool> CloseAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            UPDATE game.aviator_round AS r
+               SET status = {(short)AviatorRoundStatus.Closed}, closed_at = clock_timestamp()
+             WHERE r.id = $4 AND r.status = {(short)AviatorRoundStatus.Open} AND r.closes_at <= clock_timestamp()
+               AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at <= r.closes_at")}
+            """);
+        AddLease(command, lease);
+        command.Parameters.Add(Bigint(roundId));
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    /// <summary>
+    /// The flight's start: the crash point is written HERE (the caller draws it now, bets closed), with the time it is reached on
+    /// the database's clock. Nothing is kept from a refused attempt: the next one draws anew.
+    /// </summary>
+    public async Task<bool> FlyAsync(AviatorLease lease, long roundId, int crashRate, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        var crashMs = (int)RateCurve.MsOf(crashRate);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            WITH clock AS (SELECT clock_timestamp() AS at)
+            UPDATE game.aviator_round AS r
+               SET flying_at = clock.at, crash_ms = $5, crash_rate = $6, crash_at = clock.at + $5 * interval '1 millisecond'
+              FROM clock
+             WHERE r.id = $4 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.flying_at IS NULL AND r.flies_at <= clock.at
+               AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at <= r.flies_at")}
+            """);
+        AddLease(command, lease);
+        command.Parameters.Add(Bigint(roundId));
+        command.Parameters.Add(Integer(crashMs));
+        command.Parameters.Add(Integer(crashRate));
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    /// <summary>
+    /// A round no driver was present for at its next step (§9): an open one past its close, or a closed one whose take-off's end or
+    /// flight its driver did not start. Frozen to void; what was cashed out stays cashed out.
+    /// </summary>
+    public async Task<bool> FreezeAbsentAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            UPDATE game.aviator_round AS r
+               SET status = {(short)AviatorRoundStatus.Voiding}, closed_at = coalesce(r.closed_at, clock_timestamp())
+             WHERE r.id = $4
+               AND ((r.status = {(short)AviatorRoundStatus.Open} AND r.closes_at <= clock_timestamp()
+                     AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at > r.closes_at")})
+                 OR (r.status = {(short)AviatorRoundStatus.Closed}
+                     AND coalesce(r.flying_at, r.flies_at) <= clock_timestamp()
+                     AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at > coalesce(r.flying_at, r.flies_at)")}))
+            """);
+        AddLease(command, lease);
+        command.Parameters.Add(Bigint(roundId));
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    /// <summary>
+    /// The crash, in ONE ledger transaction (§6.3): 2 -> 3 once the crash time has passed on the database's clock, then the bets still
+    /// open: an automatic rate the bird reached is paid exactly it, the rest are lost; the escrow empties to the players and the house.
+    /// </summary>
+    public async Task<bool> SettleAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        var transition = $"""
+            UPDATE game.aviator_round AS r
+               SET status = {(short)AviatorRoundStatus.Settled}, settled_at = clock_timestamp()
+             WHERE r.id = $4 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.crash_at <= clock_timestamp()
+               AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at <= r.flying_at")}
+            RETURNING r.crash_rate
+            """;
+
+        // Which accounts to lock, read before and outside the transaction, nothing more: the transaction reads again.
+        var seen = await ReadOpenPlayersAsync(roundId, cancellationToken).ConfigureAwait(false);
+        if (seen.Count == 0)
+        {
+            await using var command = dataSource.CreateCommand(
+                $"""
+                {transition.Replace("RETURNING r.crash_rate", string.Empty, StringComparison.Ordinal)}
+                   AND NOT EXISTS (SELECT 1 FROM game.aviator_bet AS b WHERE b.round_id = r.id AND b.status = {(short)AviatorBetStatus.Open})
+                """);
+            AddLease(command, lease);
+            command.Parameters.Add(Bigint(roundId));
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        }
+
+        var mains = await MainsOfAsync(seen, roundId, cancellationToken).ConfigureAwait(false);
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.AviatorRoundEscrow, roundId, cancellationToken).ConfigureAwait(false);
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+        var round = roundId.ToString(CultureInfo.InvariantCulture);
+        try
+        {
+            await ledger.PostWithinLockedAsync(
+                    IdempotencyKey.From($"av:settle:{round}"),
+                    TransactionKind.Settle,
+                    new LedgerReference(LedgerReferenceKind.AviatorRound, roundId),
+                    $"aviator round {round} crash",
+                    [.. mains.Values, escrow, house],
+                    async (context, balances, ct) =>
+                    {
+                        int crashRate;
+                        await using (var command = context.CreateCommand(transition))
+                        {
+                            AddLease(command, lease);
+                            command.Parameters.Add(Bigint(roundId));
+                            crashRate = await command.ExecuteScalarAsync(ct).ConfigureAwait(false) as int? ?? throw new TransitionRefusedException();
+                        }
+
+                        // The transition holds the round's row and no bet is placed after betting: THIS read is what the crash ends.
+                        var open = await ReadOpenBetsAsync(context, roundId, ct).ConfigureAwait(false);
+                        if (open.Any(bet => !mains.ContainsKey(bet.PlayerId)))
+                        {
+                            throw new LockListOutdatedException();
+                        }
+
+                        var outcome = RoundRules.Crash(open, crashRate);
+                        if (balances[escrow] != outcome.Escrow)
+                        {
+                            throw new AviatorEscrowMismatchException(roundId, $"the escrow holds {balances[escrow]} for {outcome.Escrow} staked on open bets");
+                        }
+
+                        var credits = outcome.Bets.Where(b => b.Returned > 0).GroupBy(b => b.PlayerId).ToDictionary(g => g.Key, g => g.Sum(b => b.Returned));
+                        await WriteCrashAsync(context, outcome, id => balances[mains[id]] + credits.GetValueOrDefault(id), ct).ConfigureAwait(false);
+
+                        var postings = new List<Posting>(credits.Count + 2);
+                        if (outcome.Escrow != 0)
+                        {
+                            postings.Add(new Posting(escrow, -outcome.Escrow));
+                        }
+
+                        postings.AddRange(credits.Select(c => new Posting(mains[c.Key], c.Value)));
+                        if (outcome.HouseNet != 0)
+                        {
+                            // What the open bets did not get back goes to the house; what they got beyond their stakes comes from it.
+                            postings.Add(new Posting(house, outcome.HouseNet));
+                        }
+
+                        return postings;
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception refused) when (refused is TransitionRefusedException or LockListOutdatedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Refunds every bet still open of a frozen round (5 -> 4) in ONE ledger transaction; a cash-out already paid stays paid.</summary>
+    public async Task<bool> VoidAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        var transition = $"""
+            UPDATE game.aviator_round AS r
+               SET status = {(short)AviatorRoundStatus.Voided}, voided_at = clock_timestamp()
+             WHERE r.id = $4 AND r.status = {(short)AviatorRoundStatus.Voiding} AND {HeldBy("r", "$1", "$2", "$3")}
+            """;
+        var seen = await ReadOpenPlayersAsync(roundId, cancellationToken).ConfigureAwait(false);
+        if (seen.Count == 0)
+        {
+            await using var command = dataSource.CreateCommand(
+                $"{transition} AND NOT EXISTS (SELECT 1 FROM game.aviator_bet AS b WHERE b.round_id = r.id AND b.status = {(short)AviatorBetStatus.Open})");
+            AddLease(command, lease);
+            command.Parameters.Add(Bigint(roundId));
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        }
+
+        var mains = await MainsOfAsync(seen, roundId, cancellationToken).ConfigureAwait(false);
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.AviatorRoundEscrow, roundId, cancellationToken).ConfigureAwait(false);
+        var round = roundId.ToString(CultureInfo.InvariantCulture);
+        try
+        {
+            await ledger.PostWithinLockedAsync(
+                    IdempotencyKey.From($"av:void:{round}"),
+                    TransactionKind.VoidRefund,
+                    new LedgerReference(LedgerReferenceKind.AviatorRound, roundId),
+                    $"aviator round {round} void",
+                    [.. mains.Values, escrow],
+                    async (context, balances, ct) =>
+                    {
+                        await using (var command = context.CreateCommand(transition))
+                        {
+                            AddLease(command, lease);
+                            command.Parameters.Add(Bigint(roundId));
+                            if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
+                            {
+                                throw new TransitionRefusedException();
+                            }
+                        }
+
+                        var open = await ReadOpenBetsAsync(context, roundId, ct).ConfigureAwait(false);
+                        if (open.Any(bet => !mains.ContainsKey(bet.PlayerId)))
+                        {
+                            throw new LockListOutdatedException();
+                        }
+
+                        var staked = open.Sum(bet => bet.Stake);
+                        if (balances[escrow] != staked)
+                        {
+                            throw new AviatorEscrowMismatchException(roundId, $"the escrow holds {balances[escrow]} for {staked} staked on open bets");
+                        }
+
+                        await using (var refund = context.CreateCommand(
+                            $"UPDATE game.aviator_bet AS b SET status = {(short)AviatorBetStatus.Refunded} WHERE b.round_id = $1 AND b.status = {(short)AviatorBetStatus.Open}"))
+                        {
+                            refund.Parameters.Add(Bigint(roundId));
+                            await refund.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                        }
+
+                        var postings = open.GroupBy(bet => bet.PlayerId).Select(g => new Posting(mains[g.Key], g.Sum(bet => bet.Stake))).ToList();
+                        postings.Add(new Posting(escrow, -staked));
+                        return postings;
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception refused) when (refused is TransitionRefusedException or LockListOutdatedException)
+        {
+            return false;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Bets
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// One bet, ONE ledger transaction (§6.1): the player's main account and the round's escrow locked, the round read FOR SHARE (a
+    /// close waits for it, or it for the close) and on the database's clock. Resend one whose outcome was not known as it is: its key
+    /// (round, player, panel) and intent find what the first attempt did. Another stake on a taken panel is refused before the key is met.
+    /// </summary>
+    public async Task<AviatorBetOutcome> PlaceBetAsync(AviatorBetRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (BetAdmission.Check(request.Panel, request.Stake, request.AutoRate) != BetVerdict.Accepted)
+        {
+            throw new ArgumentException($"Bet {request} is not one BetAdmission accepts: the host checks first.", nameof(request));
+        }
+
+        await using var find = dataSource.CreateCommand(
+            $"""
+            SELECT r.id, b.stake, b.auto_rate
+              FROM game.aviator_round AS r
+              LEFT JOIN game.aviator_bet AS b ON b.round_id = r.id AND b.player_id = $2 AND b.eid = $3
+             WHERE r.game_id = $1 AND r.status = {(short)AviatorRoundStatus.Open}
+            """,
+            QuickStatement);
+        find.Parameters.Add(Smallint(GameId));
+        find.Parameters.Add(Bigint(request.PlayerId));
+        find.Parameters.Add(Smallint((short)request.Panel));
+        long roundId;
+        await using (var reader = await find.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return new AviatorBetOutcome(AviatorBetRefusal.Closed, false, 0, null);
+            }
+
+            roundId = reader.GetInt64(0);
+            if (!reader.IsDBNull(1))
+            {
+                var same = reader.GetInt64(1) == request.Stake && MaybeInt(reader, 2) == request.AutoRate;
+                return same
+                    ? new AviatorBetOutcome(null, AlreadyTaken: true, request.Stake, null)
+                    : new AviatorBetOutcome(AviatorBetRefusal.PanelTaken, false, reader.GetInt64(1), null);
+            }
+        }
+
+        var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, [request.PlayerId], cancellationToken).ConfigureAwait(false);
+        if (!mains.TryGetValue(request.PlayerId, out var main))
+        {
+            throw new InvalidOperationException($"Player {request.PlayerId} has no main account.");
+        }
+
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.AviatorRoundEscrow, roundId, cancellationToken).ConfigureAwait(false);
+        var now = time.GetUtcNow();
+        var round = roundId.ToString(CultureInfo.InvariantCulture);
+        var player = request.PlayerId.ToString(CultureInfo.InvariantCulture);
+        var auto = request.AutoRate?.ToString(CultureInfo.InvariantCulture) ?? "-";
+        long balanceAfter = 0;
+        try
+        {
+            var result = await ledger.PostWithinLockedAsync(
+                    IdempotencyKey.From($"av:bet:{round}:{player}:{request.Panel.ToString(CultureInfo.InvariantCulture)}"),
+                    TransactionKind.Bet,
+                    new LedgerReference(LedgerReferenceKind.AviatorRound, roundId),
+                    $"aviator bet {round} {player} {request.Panel.ToString(CultureInfo.InvariantCulture)} {request.Stake.ToString(CultureInfo.InvariantCulture)} {auto}",
+                    [main, escrow],
+                    async (context, balances, ct) =>
+                    {
+                        await using (var lookup = context.CreateCommand(
+                            $"""
+                            SELECT r.status = {(short)AviatorRoundStatus.Open} AND clock_timestamp() < r.closes_at
+                              FROM game.aviator_round AS r
+                             WHERE r.id = $1
+                               FOR SHARE
+                            """))
+                        {
+                            lookup.Parameters.Add(Bigint(roundId));
+                            if (await lookup.ExecuteScalarAsync(ct).ConfigureAwait(false) is not true)
+                            {
+                                throw new BetRefusedException(AviatorBetRefusal.Closed);
+                            }
+                        }
+
+                        await using (var login = context.CreateCommand(
+                            $"""
+                            SELECT 1
+                              FROM identity.login AS l
+                              JOIN identity.player AS p ON p.id = l.player_id
+                             WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")}
+                            """))
+                        {
+                            login.Parameters.Add(Bigint(request.LoginId));
+                            login.Parameters.Add(Bigint(request.PlayerId));
+                            login.Parameters.Add(Timestamp(now));
+                            login.Parameters.Add(Timestamp(now - LoginPolicy.IdleLimit));
+                            if (await login.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
+                            {
+                                throw new BetRefusedException(AviatorBetRefusal.LoginEnded);
+                            }
+                        }
+
+                        if (balances[main] < request.Stake)
+                        {
+                            throw new BetRefusedException(AviatorBetRefusal.NoFunds);
+                        }
+
+                        await using (var insert = context.CreateCommand(
+                            """
+                            INSERT INTO game.aviator_bet (round_id, player_id, login_id, eid, stake, auto_rate)
+                            VALUES ($1, $2, $3, $4, $5, $6)
+                            """))
+                        {
+                            insert.Parameters.Add(Bigint(roundId));
+                            insert.Parameters.Add(Bigint(request.PlayerId));
+                            insert.Parameters.Add(Bigint(request.LoginId));
+                            insert.Parameters.Add(Smallint((short)request.Panel));
+                            insert.Parameters.Add(Bigint(request.Stake));
+                            insert.Parameters.Add(MaybeInteger(request.AutoRate));
+                            await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                        }
+
+                        balanceAfter = balances[main] - request.Stake;
+                        return [new Posting(main, -request.Stake), new Posting(escrow, request.Stake)];
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return result.Status == PostingStatus.Applied
+                ? new AviatorBetOutcome(null, false, request.Stake, balanceAfter)
+                : new AviatorBetOutcome(null, AlreadyTaken: true, request.Stake, null);
+        }
+        catch (BetRefusedException refused)
+        {
+            return new AviatorBetOutcome(refused.Refusal, false, 0, null);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Cash-outs: the referee (§7)
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A hand's cash-out of its newest bet on the panel, at the rate of now on the database's clock. See §7.</summary>
+    public async Task<AviatorCashOutOutcome> CashOutAsync(long playerId, int panel, CancellationToken cancellationToken)
+    {
+        if (await FindNewestBetAsync(playerId, panel, cancellationToken).ConfigureAwait(false) is not { } bet)
+        {
+            return new AviatorCashOutOutcome(AviatorCashOutFate.NoBet);
+        }
+
+        return await CashOutBetAsync(bet, autoRate: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Pays every bet of the round in flight whose automatic rate the bird has reached, each exactly its rate, each its own transaction
+    /// under the bet's one key (a hand's and the crash's guards stand): whoever comes first pays, once. The driver's beat; the crash
+    /// pays what this has not reached.
+    /// </summary>
+    public async Task<IReadOnlyList<AviatorAutoPaid>> PayDueAutoCashOutsAsync(long roundId, CancellationToken cancellationToken)
+    {
+        // Every open automatic rate the bird can reach, with how far it has flown: the rate of now is the curve's, in C#.
+        await using var due = dataSource.CreateCommand(
+            $"""
+            SELECT b.id, b.round_id, b.player_id, b.eid, b.stake, b.status, b.cash_rate, b.won, b.balance_after, b.auto_rate,
+                   r.flying_at, clock_timestamp()
+              FROM game.aviator_round AS r
+              JOIN game.aviator_bet AS b ON b.round_id = r.id AND b.status = {(short)AviatorBetStatus.Open} AND b.auto_rate IS NOT NULL
+             WHERE r.id = $1 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.flying_at IS NOT NULL
+               AND b.auto_rate <= r.crash_rate
+            """,
+            QuickStatement);
+        due.Parameters.Add(Bigint(roundId));
+        var candidates = new List<FoundBet>();
+        await using (var reader = await due.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var flownMs = (long)Math.Floor((reader.GetFieldValue<DateTimeOffset>(11) - reader.GetFieldValue<DateTimeOffset>(10)).TotalMilliseconds);
+                var bet = ReadFound(reader);
+                if (bet.AutoRate <= RateCurve.AtMs(flownMs))
+                {
+                    candidates.Add(bet);
+                }
+            }
+        }
+
+        var paid = new List<AviatorAutoPaid>();
+        foreach (var bet in candidates)
+        {
+            var outcome = await CashOutBetAsync(bet, bet.AutoRate, cancellationToken).ConfigureAwait(false);
+            if (outcome.Fate == AviatorCashOutFate.CashedOut)
+            {
+                paid.Add(new AviatorAutoPaid(bet.Id, bet.PlayerId, bet.Panel, outcome.Rate!.Value, outcome.Won!.Value));
+            }
+        }
+
+        return paid;
+    }
+
+    private async Task<AviatorCashOutOutcome> CashOutBetAsync(FoundBet bet, int? autoRate, CancellationToken cancellationToken)
+    {
+        var auto = autoRate is not null;
+        switch (bet.Status)
+        {
+            case AviatorBetStatus.CashedOut:
+                return new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, bet.CashRate, bet.Won, bet.BalanceAfter);
+            case AviatorBetStatus.Lost or AviatorBetStatus.Refunded:
+                return new AviatorCashOutOutcome(AviatorCashOutFate.TooLate);
+        }
+
+        var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, [bet.PlayerId], cancellationToken).ConfigureAwait(false);
+        if (!mains.TryGetValue(bet.PlayerId, out var main))
+        {
+            throw new InvalidOperationException($"Player {bet.PlayerId} has no main account.");
+        }
+
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.AviatorRoundEscrow, bet.RoundId, cancellationToken).ConfigureAwait(false);
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+        var id = bet.Id.ToString(CultureInfo.InvariantCulture);
+        AviatorCashOutOutcome? decided = null;
+        try
+        {
+            // The intent names the bet, not the rate: a rate is read again by each attempt, and an attempt that finds the key finds
+            // the bet paid (§6.2).
+            var result = await ledger.PostWithinLockedAsync(
+                    IdempotencyKey.From($"av:cash:{id}"),
+                    TransactionKind.Settle,
+                    new LedgerReference(LedgerReferenceKind.AviatorRound, bet.RoundId),
+                    $"aviator bet {id} cash-out",
+                    [main, escrow, house],
+                    async (context, balances, ct) =>
+                    {
+                        decided = null;
+
+                        // The lock first: the clock below must be read after whatever this waited for (§7).
+                        short status;
+                        DateTimeOffset? flyingAt;
+                        int? crashMs;
+                        int? crashRate;
+                        await using (var lookup = context.CreateCommand(
+                            "SELECT r.status, r.flying_at, r.crash_ms, r.crash_rate FROM game.aviator_round AS r WHERE r.id = $1 FOR SHARE"))
+                        {
+                            lookup.Parameters.Add(Bigint(bet.RoundId));
+                            await using var reader = await lookup.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                            {
+                                throw new InvalidOperationException($"Aviator round {bet.RoundId} does not exist.");
+                            }
+
+                            status = reader.GetInt16(0);
+                            flyingAt = MaybeAt(reader, 1);
+                            crashMs = MaybeInt(reader, 2);
+                            crashRate = MaybeInt(reader, 3);
+                        }
+
+                        DateTimeOffset clock;
+                        await using (var read = context.CreateCommand("SELECT clock_timestamp()"))
+                        {
+                            await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                            await reader.ReadAsync(ct).ConfigureAwait(false);
+                            clock = reader.GetFieldValue<DateTimeOffset>(0);
+                        }
+
+                        if (status == (short)AviatorRoundStatus.Open || (status == (short)AviatorRoundStatus.Closed && flyingAt is null))
+                        {
+                            throw new CashOutRefusedException(AviatorCashOutFate.TooEarly);
+                        }
+
+                        if (status != (short)AviatorRoundStatus.Closed)
+                        {
+                            throw new CashOutRefusedException(AviatorCashOutFate.TooLate);
+                        }
+
+                        var flownMs = (long)Math.Floor((clock - flyingAt!.Value).TotalMilliseconds);
+                        int rate;
+                        if (autoRate is { } atRate)
+                        {
+                            if (!Payout.AutoWins(atRate, crashRate!.Value))
+                            {
+                                throw new CashOutRefusedException(AviatorCashOutFate.TooLate);
+                            }
+
+                            if (RateCurve.AtMs(flownMs) < atRate)
+                            {
+                                throw new CashOutRefusedException(AviatorCashOutFate.TooEarly);
+                            }
+
+                            rate = atRate;
+                        }
+                        else
+                        {
+                            if (!Payout.HandWins(flownMs, crashMs!.Value))
+                            {
+                                throw new CashOutRefusedException(AviatorCashOutFate.TooLate);
+                            }
+
+                            rate = RateCurve.AtMs(flownMs);
+                        }
+
+                        var won = Payout.Won(bet.Stake, rate);
+                        var balance = balances[main] + won;
+                        await using (var pay = context.CreateCommand(
+                            $"""
+                            UPDATE game.aviator_bet AS b
+                               SET status = {(short)AviatorBetStatus.CashedOut}, cash_rate = $2, won = $3, auto = $4, cashed_at = $5, balance_after = $6
+                             WHERE b.id = $1 AND b.status = {(short)AviatorBetStatus.Open}
+                            """))
+                        {
+                            pay.Parameters.Add(Bigint(bet.Id));
+                            pay.Parameters.Add(Integer(rate));
+                            pay.Parameters.Add(Bigint(won));
+                            pay.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = auto });
+                            pay.Parameters.Add(Timestamp(clock));
+                            pay.Parameters.Add(Bigint(balance));
+                            if (await pay.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
+                            {
+                                throw new AlreadyLeftOpenException();
+                            }
+                        }
+
+                        decided = new AviatorCashOutOutcome(AviatorCashOutFate.CashedOut, rate, won, balance);
+                        var postings = new List<Posting>(3) { new(escrow, -bet.Stake), new(main, won) };
+                        if (won != bet.Stake)
+                        {
+                            postings.Add(new Posting(house, bet.Stake - won));
+                        }
+
+                        return postings;
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return result.Status == PostingStatus.Applied
+                ? decided ?? throw new InvalidOperationException("An applied cash-out left no answer.")
+                : await StoredCashOutAsync(bet, cancellationToken).ConfigureAwait(false);
+        }
+        catch (CashOutRefusedException refused)
+        {
+            return new AviatorCashOutOutcome(refused.Fate);
+        }
+        catch (AlreadyLeftOpenException)
+        {
+            return await StoredCashOutAsync(bet, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<AviatorCashOutOutcome> StoredCashOutAsync(FoundBet bet, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(FindBetSql + " WHERE b.id = $1", QuickStatement);
+        command.Parameters.Add(Bigint(bet.Id));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException($"Aviator bet {bet.Id} does not exist.");
+        }
+
+        var stored = ReadFound(reader);
+        return stored.Status == AviatorBetStatus.CashedOut
+            ? new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, stored.CashRate, stored.Won, stored.BalanceAfter)
+            : new AviatorCashOutOutcome(AviatorCashOutFate.TooLate);
+    }
+
+    /// <summary>
+    /// Sets (<paramref name="rate"/>) or clears (null) a panel's automatic rate, under the same lock and clock as a cash-out. 🔴 Not past
+    /// the crash: a rate set between the crash time and a late driver's settlement would be paid by the settlement (§7).
+    /// </summary>
+    public async Task<AviatorAutoFate> SetAutoRateAsync(long playerId, int panel, int? rate, CancellationToken cancellationToken)
+    {
+        if (!BetAdmission.IsAutoRate(rate))
+        {
+            throw new ArgumentOutOfRangeException(nameof(rate), rate, "Not a rate the client can choose: the host checks first.");
+        }
+
+        if (await FindNewestBetAsync(playerId, panel, cancellationToken).ConfigureAwait(false) is not { Status: AviatorBetStatus.Open } bet)
+        {
+            return AviatorAutoFate.NoBet;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        short status;
+        DateTimeOffset? flyingAt;
+        int? crashMs;
+        await using (var lookup = new NpgsqlCommand("SELECT r.status, r.flying_at, r.crash_ms FROM game.aviator_round AS r WHERE r.id = $1 FOR SHARE", connection, transaction))
+        {
+            lookup.Parameters.Add(Bigint(bet.RoundId));
+            await using var reader = await lookup.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            status = reader.GetInt16(0);
+            flyingAt = MaybeAt(reader, 1);
+            crashMs = MaybeInt(reader, 2);
+        }
+
+        DateTimeOffset clock;
+        await using (var read = new NpgsqlCommand("SELECT clock_timestamp()", connection, transaction))
+        {
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            clock = reader.GetFieldValue<DateTimeOffset>(0);
+        }
+
+        if (status is not ((short)AviatorRoundStatus.Open or (short)AviatorRoundStatus.Closed))
+        {
+            return AviatorAutoFate.TooLate;
+        }
+
+        if (flyingAt is { } flying)
+        {
+            var flownMs = (long)Math.Floor((clock - flying).TotalMilliseconds);
+            if (!Payout.HandWins(flownMs, crashMs!.Value))
+            {
+                return AviatorAutoFate.TooLate;
+            }
+
+            if (rate is { } asked && asked <= RateCurve.AtMs(flownMs))
+            {
+                return AviatorAutoFate.CashOutNow;
+            }
+        }
+
+        await using (var write = new NpgsqlCommand(
+            $"UPDATE game.aviator_bet AS b SET auto_rate = $2 WHERE b.id = $1 AND b.status = {(short)AviatorBetStatus.Open}", connection, transaction))
+        {
+            write.Parameters.Add(Bigint(bet.Id));
+            write.Parameters.Add(MaybeInteger(rate));
+            if (await write.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                return AviatorAutoFate.NoBet;
+            }
+        }
+
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return AviatorAutoFate.Applied;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    private const string FindBetSql =
+        """
+        SELECT b.id, b.round_id, b.player_id, b.eid, b.stake, b.status, b.cash_rate, b.won, b.balance_after, b.auto_rate
+          FROM game.aviator_bet AS b
+        """;
+
+    /// <summary>The player's newest bet on the panel, of this game: what a hand's request means (it names no round).</summary>
+    private async Task<FoundBet?> FindNewestBetAsync(long playerId, int panel, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            {FindBetSql}
+              JOIN game.aviator_round AS r ON r.id = b.round_id
+             WHERE b.player_id = $1 AND b.eid = $2 AND r.game_id = $3
+             ORDER BY b.id DESC
+             LIMIT 1
+            """,
+            QuickStatement);
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Smallint((short)panel));
+        command.Parameters.Add(Smallint(GameId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadFound(reader) : null;
+    }
+
+    private static FoundBet ReadFound(NpgsqlDataReader reader) => new(
+        reader.GetInt64(0),
+        reader.GetInt64(1),
+        reader.GetInt64(2),
+        reader.GetInt16(3),
+        reader.GetInt64(4),
+        (AviatorBetStatus)reader.GetInt16(5),
+        MaybeInt(reader, 6),
+        reader.IsDBNull(7) ? null : reader.GetInt64(7),
+        reader.IsDBNull(8) ? null : reader.GetInt64(8),
+        MaybeInt(reader, 9));
+
+    private async Task<Dictionary<long, AccountId>> MainsOfAsync(List<long> players, long roundId, CancellationToken cancellationToken)
+    {
+        var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, players, cancellationToken).ConfigureAwait(false);
+        return mains.Count == players.Count
+            ? mains.ToDictionary(m => m.Key, m => m.Value)
+            : throw new InvalidOperationException($"Aviator round {roundId}: players without a main account: {string.Join(", ", players.Where(p => !mains.ContainsKey(p)))}.");
+    }
+
+    private async Task<List<long>> ReadOpenPlayersAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"SELECT DISTINCT b.player_id FROM game.aviator_bet AS b WHERE b.round_id = $1 AND b.status = {(short)AviatorBetStatus.Open}");
+        command.Parameters.Add(Bigint(roundId));
+        var players = new List<long>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            players.Add(reader.GetInt64(0));
+        }
+
+        return players;
+    }
+
+    private static async Task<List<OpenBet>> ReadOpenBetsAsync(LedgerTransactionContext context, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = context.CreateCommand(
+            $"SELECT b.id, b.player_id, b.stake, b.auto_rate FROM game.aviator_bet AS b WHERE b.round_id = $1 AND b.status = {(short)AviatorBetStatus.Open} ORDER BY b.id");
+        command.Parameters.Add(Bigint(roundId));
+        var bets = new List<OpenBet>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            bets.Add(new OpenBet(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), MaybeInt(reader, 3)));
+        }
+
+        return bets;
+    }
+
+    private static async Task WriteCrashAsync(LedgerTransactionContext context, CrashOutcome outcome, Func<long, long> balanceAfter, CancellationToken cancellationToken)
+    {
+        var paid = outcome.Bets.Where(b => b.Rate is not null).ToList();
+        if (paid.Count > 0)
+        {
+            await using var pay = context.CreateCommand(
+                $"""
+                UPDATE game.aviator_bet AS b
+                   SET status = {(short)AviatorBetStatus.CashedOut}, cash_rate = v.rate, won = v.won, auto = true, cashed_at = clock_timestamp(), balance_after = v.balance
+                  FROM unnest($1::bigint[], $2::integer[], $3::bigint[], $4::bigint[]) AS v(id, rate, won, balance)
+                 WHERE b.id = v.id AND b.status = {(short)AviatorBetStatus.Open}
+                """);
+            pay.Parameters.Add(Bigints(paid.Select(b => b.BetId)));
+            pay.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Integer, Value = paid.Select(b => b.Rate!.Value).ToArray() });
+            pay.Parameters.Add(Bigints(paid.Select(b => b.Returned)));
+            pay.Parameters.Add(Bigints(paid.Select(b => balanceAfter(b.PlayerId))));
+            if (await pay.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != paid.Count)
+            {
+                throw new InvalidOperationException("A crash paid other bets than it read.");
+            }
+        }
+
+        var lost = outcome.Bets.Where(b => b.Rate is null).ToList();
+        if (lost.Count > 0)
+        {
+            await using var lose = context.CreateCommand(
+                $"UPDATE game.aviator_bet AS b SET status = {(short)AviatorBetStatus.Lost} WHERE b.id = ANY($1) AND b.status = {(short)AviatorBetStatus.Open}");
+            lose.Parameters.Add(Bigints(lost.Select(b => b.BetId)));
+            if (await lose.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != lost.Count)
+            {
+                throw new InvalidOperationException("A crash lost other bets than it read.");
+            }
+        }
+    }
+
+    private const string RoundColumns =
+        """
+        r.id, r.gn, r.status, r.opens_at, r.closes_at, r.flies_at, r.ends_at, r.crash_to_end_ms, r.rest_ms, r.script_seed,
+        r.closed_at, r.flying_at, r.crash_ms, r.crash_rate, r.crash_at, r.settled_at, r.voided_at
+        """;
+
+    private const string SelectRound = $"SELECT {RoundColumns} FROM game.aviator_round AS r";
+
+    private static async Task<AviatorRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
+    {
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadRound(reader) : null;
+    }
+
+    private static AviatorRoundRecord ReadRound(NpgsqlDataReader reader) => new(
+        reader.GetInt64(0),
+        reader.GetInt64(1),
+        (AviatorRoundStatus)reader.GetInt16(2),
+        reader.GetFieldValue<DateTimeOffset>(3),
+        reader.GetFieldValue<DateTimeOffset>(4),
+        reader.GetFieldValue<DateTimeOffset>(5),
+        reader.GetFieldValue<DateTimeOffset>(6),
+        reader.GetInt32(7),
+        reader.GetInt32(8),
+        reader.GetInt64(9),
+        MaybeAt(reader, 10),
+        MaybeAt(reader, 11),
+        MaybeInt(reader, 12),
+        MaybeInt(reader, 13),
+        MaybeAt(reader, 14),
+        MaybeAt(reader, 15),
+        MaybeAt(reader, 16));
+
+    private static DateTimeOffset? MaybeAt(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetFieldValue<DateTimeOffset>(ordinal);
+
+    private static int? MaybeInt(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetInt32(ordinal);
+
+    private static string HeldBy(string? round, string holder, string epoch, string game, string? and = null) => $"""
+        EXISTS (SELECT 1 FROM game.lease AS held
+                 WHERE held.game_id = {(round is null ? game : $"{round}.game_id")} AND held.game_id = {game}
+                   AND held.holder_id = {holder} AND held.epoch = {epoch} AND held.expires_at > clock_timestamp(){(and is null ? "" : $" AND {and}")})
+        """;
+
+    private const string OwnLeaseRow = "l.game_id = $3 AND l.holder_id = $1 AND l.epoch = $2";
+
+    private void AddLease(NpgsqlCommand command, AviatorLease lease)
+    {
+        command.Parameters.Add(Uuid(lease.HolderId));
+        command.Parameters.Add(Bigint(lease.Epoch));
+        command.Parameters.Add(Smallint(GameId));
+    }
+
+    private static int Milliseconds(TimeSpan span) => checked((int)span.TotalMilliseconds);
+
+    private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
+
+    private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+
+    private static NpgsqlParameter MaybeInteger(int? value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value is { } v ? v : DBNull.Value };
+
+    private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
+
+    private static NpgsqlParameter Text(string value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value };
+
+    private static NpgsqlParameter Uuid(Guid value) => new() { NpgsqlDbType = NpgsqlDbType.Uuid, Value = value };
+
+    private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value.ToUniversalTime() };
+
+    private static NpgsqlParameter Bigints(IEnumerable<long> values) =>
+        new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = values.ToArray() };
+
+    /// <summary>A bet as a cash-out finds it. <see cref="AutoRate"/> is what an automatic one pays.</summary>
+    private sealed record FoundBet(long Id, long RoundId, long PlayerId, int Panel, long Stake, AviatorBetStatus Status, int? CashRate, long? Won, long? BalanceAfter, int? AutoRate);
+
+    /// <summary>A transition inside a ledger transaction did not apply: the work rolls everything back.</summary>
+    private sealed class TransitionRefusedException() : Exception("The aviator round transition did not apply.");
+
+    /// <summary>The round names a player the settlement or void did not lock: everything rolls back.</summary>
+    private sealed class LockListOutdatedException() : Exception("The aviator round changed after its accounts to lock were read.");
+
+    /// <summary>A bet refused inside its transaction: the work rolls back, the ledger applies nothing.</summary>
+    private sealed class BetRefusedException(AviatorBetRefusal refusal) : Exception("The aviator bet was refused.")
+    {
+        public AviatorBetRefusal Refusal { get; } = refusal;
+    }
+
+    /// <summary>A cash-out refused inside its transaction: the work rolls back, the ledger applies nothing.</summary>
+    private sealed class CashOutRefusedException(AviatorCashOutFate fate) : Exception("The aviator cash-out was refused.")
+    {
+        public AviatorCashOutFate Fate { get; } = fate;
+    }
+
+    /// <summary>The conditional UPDATE found the bet no longer open: somebody else's attempt came first.</summary>
+    private sealed class AlreadyLeftOpenException() : Exception("The aviator bet has left open.");
+}

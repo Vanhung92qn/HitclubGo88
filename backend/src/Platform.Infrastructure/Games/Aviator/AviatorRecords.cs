@@ -1,0 +1,171 @@
+namespace Platform.Infrastructure.Games.Aviator;
+
+/// <summary>A round's status (V200). <see cref="Closed"/> is the take-off until the round's flying_at is set, the flight after.</summary>
+public enum AviatorRoundStatus : short
+{
+    Open = 1,
+    Closed = 2,
+    Settled = 3,
+    Voided = 4,
+    Voiding = 5,
+}
+
+/// <summary>A bet's status (V200).</summary>
+public enum AviatorBetStatus : short
+{
+    Open = 1,
+    CashedOut = 2,
+    Lost = 3,
+    Refunded = 4,
+}
+
+/// <summary>The lease of Aviator's game as one process holds it: transitions are fenced by it.</summary>
+public sealed record AviatorLease(string Host, Guid HolderId, long Epoch);
+
+/// <summary>
+/// A round as its driver reads it: with its crash point. 🔴 Only the driver reads this type: what tells players reads
+/// <see cref="AviatorRoundView"/>, which has no crash point of a live round.
+/// </summary>
+public sealed record AviatorRoundRecord(
+    long Id,
+    long Gn,
+    AviatorRoundStatus Status,
+    DateTimeOffset OpensAt,
+    DateTimeOffset ClosesAt,
+    DateTimeOffset FliesAt,
+    DateTimeOffset EndsAt,
+    int CrashToEndMs,
+    int RestMs,
+    long ScriptSeed,
+    DateTimeOffset? ClosedAt,
+    DateTimeOffset? FlyingAt,
+    int? CrashMs,
+    int? CrashRate,
+    DateTimeOffset? CrashAt,
+    DateTimeOffset? SettledAt,
+    DateTimeOffset? VoidedAt)
+{
+    /// <summary>In the air: closed, flying_at set.</summary>
+    public bool IsFlying => Status == AviatorRoundStatus.Closed && FlyingAt is not null;
+
+    /// <summary>When the next round may open after this one settled.</summary>
+    public DateTimeOffset? NextAt => SettledAt?.AddMilliseconds(CrashToEndMs + RestMs);
+}
+
+/// <summary>
+/// A round as what tells players reads it, with the database's clock. 🔴 <see cref="CrashRate"/> and <see cref="CrashMs"/> are
+/// null until the round has crashed in the database: the statement that reads this leaves them out before that
+/// (docs/THIET-KE-AVIATOR.md §8.3), so no narrator can tell what it was never given.
+/// </summary>
+public sealed record AviatorRoundView(
+    long Id,
+    long Gn,
+    AviatorRoundStatus Status,
+    DateTimeOffset OpensAt,
+    DateTimeOffset ClosesAt,
+    DateTimeOffset FliesAt,
+    int CrashToEndMs,
+    int RestMs,
+    long ScriptSeed,
+    DateTimeOffset? FlyingAt,
+    int? CrashMs,
+    int? CrashRate,
+    DateTimeOffset? SettledAt,
+    DateTimeOffset? VoidedAt,
+    DateTimeOffset Clock)
+{
+    /// <summary>In the air: closed, flying_at set.</summary>
+    public bool IsFlying => Status == AviatorRoundStatus.Closed && FlyingAt is not null;
+}
+
+/// <summary>One bet of a round as the narrator reads it.</summary>
+public sealed record AviatorBetRow(
+    long Id,
+    long PlayerId,
+    string DisplayName,
+    int Panel,
+    long Stake,
+    AviatorBetStatus Status,
+    int? CashRate,
+    long? Won,
+    bool Auto,
+    long? BalanceAfter);
+
+/// <summary>A bet as a player asks it.</summary>
+public sealed record AviatorBetRequest(long PlayerId, long LoginId, int Panel, long Stake, int? AutoRate);
+
+/// <summary>Why a bet was not taken.</summary>
+public enum AviatorBetRefusal
+{
+    /// <summary>No round is taking bets now.</summary>
+    Closed,
+
+    /// <summary>Less in the main account than the stake.</summary>
+    NoFunds,
+
+    /// <summary>The panel holds another bet in this round.</summary>
+    PanelTaken,
+
+    /// <summary>The login is no longer live.</summary>
+    LoginEnded,
+}
+
+/// <summary>What a bet came to: <see cref="Refusal"/> null when it stands, with the player's balance after it.</summary>
+/// <param name="Refusal">Why not; null when the bet stands.</param>
+/// <param name="AlreadyTaken">It stood before this request: a request sent again.</param>
+/// <param name="Stake">What the panel holds.</param>
+/// <param name="Balance">The player's main account after it, when read.</param>
+public sealed record AviatorBetOutcome(AviatorBetRefusal? Refusal, bool AlreadyTaken, long Stake, long? Balance);
+
+/// <summary>What a cash-out came to.</summary>
+public enum AviatorCashOutFate
+{
+    /// <summary>Paid now.</summary>
+    CashedOut,
+
+    /// <summary>Paid before: what it stored is returned.</summary>
+    AlreadyCashedOut,
+
+    /// <summary>The bird has not left the ground.</summary>
+    TooEarly,
+
+    /// <summary>The bird is dead: the clock passed the crash, or the round has ended.</summary>
+    TooLate,
+
+    /// <summary>The panel has no bet.</summary>
+    NoBet,
+}
+
+/// <summary>A cash-out's answer. <see cref="Rate"/>, <see cref="Won"/>, <see cref="Balance"/> are known when paid.</summary>
+public sealed record AviatorCashOutOutcome(AviatorCashOutFate Fate, int? Rate = null, long? Won = null, long? Balance = null);
+
+/// <summary>What setting or clearing an automatic rate came to.</summary>
+public enum AviatorAutoFate
+{
+    /// <summary>Written.</summary>
+    Applied,
+
+    /// <summary>The bird is already past that rate: cash out now, at the rate of now (the client sends both, AviatorGamePlayBetDefault.ts:605).</summary>
+    CashOutNow,
+
+    /// <summary>The panel has no open bet.</summary>
+    NoBet,
+
+    /// <summary>The bird is dead.</summary>
+    TooLate,
+}
+
+/// <summary>Who an automatic cash-out paid, for the driver's count.</summary>
+public sealed record AviatorAutoPaid(long BetId, long PlayerId, int Panel, int Rate, long Won);
+
+/// <summary>A round's escrow does not hold what its open bets staked: nothing is paid, loudly (CLAUDE.md rule 20).</summary>
+public sealed class AviatorEscrowMismatchException(long roundId, string detail) : Exception($"Aviator round {roundId}: {detail}.");
+
+/// <summary>One line of a player's history.</summary>
+public sealed record AviatorPlayerBet(long Gn, int? CrashRate, AviatorBetStatus Status, long Stake, int? CashRate, long? Won);
+
+/// <summary>A page of a player's history, and how many bets the whole history holds.</summary>
+public sealed record AviatorPlayerHistoryPage(long Total, IReadOnlyList<AviatorPlayerBet> Bets);
+
+/// <summary>A player of the day's top winners: its net winnings over the window, always above 0.</summary>
+public sealed record AviatorWinner(long PlayerId, string DisplayName, long Net);

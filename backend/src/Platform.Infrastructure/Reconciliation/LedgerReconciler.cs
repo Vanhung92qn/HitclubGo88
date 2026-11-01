@@ -515,6 +515,18 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.RongHoGameKeepsItsSchedule, RongHoScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            // Aviator (LedgerReconciler.Aviator.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorEndedRoundIsEmpty, AviatorEndedRoundSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorLiveRoundEscrowHoldsItsOpenBets, AviatorLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorRoundPaidEachPlayerItsBets, AviatorRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorCashOutIsWithinTheFlight, AviatorCashOutWithinFlightSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorGameKeepsItsSchedule, AviatorScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
             // Lô Đề (LedgerReconciler.LoDe.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)
                 .ConfigureAwait(false);
