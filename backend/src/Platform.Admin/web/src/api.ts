@@ -925,3 +925,82 @@ export async function clearLoDeResult(stream: string): Promise<Result<boolean>> 
     ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---- The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8; game.admin_slot_board, V172). source: 1 drawn, 2 forced, 3 auto-lose.
+export interface SlotPoolRow {
+  stake: number
+  seed: number
+  contributionBp: number
+  amount: number
+}
+
+export interface SlotSourceRow {
+  source: number
+  spins: number
+  bet: number
+  won: number
+  jackpotWon: number
+  pops: number
+  contributed: number
+  toppedUp: number
+}
+
+export interface SlotRecentSpin {
+  id: number
+  username: string
+  stake: number
+  bet: number
+  symbols: number[]
+  won: number
+  jackpotWon: number
+  source: number
+  at: string
+}
+
+export interface SlotOrderRow {
+  id: number
+  username: string
+  symbols: number[] | null
+  status: number
+  createdBy: string
+  createdAt: string
+  appliedSpinId: number | null
+}
+
+export interface SlotBoard {
+  open: boolean
+  autoLoseBp: number
+  pools: SlotPoolRow[]
+  bySource: SlotSourceRow[]
+  recent: SlotRecentSpin[]
+  orders: SlotOrderRow[]
+}
+
+// from, to: yyyy-MM-dd business days, at most 62 of them.
+export async function getSlotBoard(id: number, from: string, to: string): Promise<Result<SlotBoard>> {
+  const res = await fetch(`/api/admin/slots/${id}/board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SlotBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function slotWrite(path: string, method: string, body: unknown): Promise<Result<null>> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: body === null ? undefined : JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// bp: parts of ten thousand of the game's spins. Refused with 409 'disabled' while public sign-up is open.
+export function setSlotAutoLose(id: number, bp: number): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/auto-lose`, 'POST', { bp })
+}
+
+// symbols: what to lay, as the game's own codes; null to pop the jackpot. 404 'no_such_player', 400 'bad_request' for symbols the game cannot show.
+export function orderSlotSpin(id: number, username: string, symbols: number[] | null): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/order`, 'POST', { username, symbols })
+}
+
+export function cancelSlotOrder(id: number, username: string): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
+}

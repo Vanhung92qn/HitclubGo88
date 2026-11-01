@@ -59,7 +59,7 @@ Xuống khi thành công:
 - `iJ` của Mini Poker: truthy ⇒ màn nổ hũ (`MP:171,268`).
 - Xuống khi lỗi: `{cmd:1302, gid, mgs:"…"}` ⇒ toast + `forceMachineStop()` (`MP/MiniPokerMessageHandler.ts:53-55`, `MP:132-135`). Khung thành công **không được có `mgs`**.
 - 🔴 **1302 phải luôn được trả lời.** Không có đồng hồ phía client: mất câu trả lời thì máy quay mãi (`MP:249-254`).
-- Số dư không đi trong 1302: máy dừng thì client phát `CallRefreshMoney` (`MP:177`, `KC:196`, `DB:196`) ⇒ 310 đã có sẵn (`lobby/_restored_scripts/r000/GamePlayManager.ts:877`).
+- Số dư không đi trong 1302: máy dừng thì client phát `CallRefreshMoney` (`MP:177`, `KC:196`, `DB:196`) ⇒ 310 đã có sẵn (`lobby/_restored_scripts/r000/GamePlayManager.ts:877`). 🔴 Vì vậy server **không đẩy** số dư sau một lượt (`LedgerBalancePublisher`): `COMMIT` đến trước khi cuộn dừng, đẩy ngay thì nhãn tiền lộ kết quả, nhất là lúc nổ hũ.
 
 ### 2.3 Cập nhật hũ — 1304
 

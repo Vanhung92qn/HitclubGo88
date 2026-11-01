@@ -36,7 +36,8 @@ public sealed class MiniPokerMachine : ISlotMachine
         [HandRank.Triple] = "Xám Cô",
         [HandRank.TwoPair] = "Thú",
         [HandRank.JacksOrBetter] = "Đôi J+",
-        [HandRank.LowPair] = "Đôi J+",
+        // Never in the client's words: it shows a pair only when it pays (MiniPokerGameView.ts:205). The history tells every spin.
+        [HandRank.LowPair] = "Đôi",
         [HandRank.HighCard] = "Mậu Thầu",
     };
 

@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Mini Slot B2–B7: giao dịch quay, đối soát, nén, socket, REST, trang admin
+
+- **Việc:** V170 (hũ tiền thật, kiểu tài khoản 28, lượt, cần gạt, 3 công tắc đóng), `SlotSpinStore` (một lượt = một giao dịch), V171 (nén P7b kiểu 15), 4 phép đối soát, `HistoryRounds`, lệnh socket 1300/1302/10001 với đẩy 1304/10000, REST `fetchSlotMachineHistory` · `fetchTopSlotMachine` · `jackpot/all`, V172 + `SlotAdmin` + trang `MiniSlot.tsx`.
+- **Thiết kế đổi so với bản duyệt (báo chủ dự án):** (1) dòng lượt bị nén sau 30 ngày như mọi ván, không giữ mãi, nên lịch sử và xếp hạng chỉ thấy 30 ngày; (2) `report` ghi số ròng thay doanh số vì sổ gộp bút toán theo tài khoản; (3) 1300 dùng hàng `Ordered` thay vì `Foldable`; (4) sửa `game-probe` để không fail deploy vì slot không có lease.
+- **Hiện vật:** `SlotSpinStoreTests` 23/23 (ba lần liền, gồm giết phiên ở 4 điểm, 120 lượt song song cùng hũ có nổ); `SlotReconciliationTests` + `SlotCompactionTests`; `SocketGatewayTests.Slots` qua socket thật cả MessagePack và JSON; `SlotEndpointContractTests`, `SlotAdminTests` 9/9; trang admin `tsc --noEmit` sạch. Số đo: 106 lượt/giây trên một hũ (6 người, máy dùng chung).
+- **Đột biến tiền (đều đỏ):** không bù hũ sau khi nổ · nổ thiếu phần trích · đọc hũ ngoài khoá · khoá mới mỗi lần thử · lệnh ép không tiêu thụ · bỏ `UNIQUE request_id`.
+- **Cạm bẫy:** phép đọc hũ ngoài khoá ban đầu **không bị bắt**: sổ vẫn cân, người trúng nhận thiếu. Thêm bất biến "mỗi lần nổ để lại đúng mức mầm, đọc từ `balance_after` của sổ", cũng là một phép đối soát. Hai lần nổ liền nhau không có bút toán hũ vì hũ không đổi, nên phải đếm lần lệch chứ không đếm lần đúng. Một lần chạy nối lệnh đã commit dù bài test đỏ; từ đó kiểm mã thoát trước khi commit.
+- **Soát đối kháng 1 vòng (agent độc lập, chỉ đọc mã):** không lỗi cao về tiền, nên không cần vòng 2. Đã sửa: (vừa) cần gạt thiếu cổng lab lúc áp · (vừa) số dư đẩy ngay sau `COMMIT` lộ kết quả khi cuộn còn quay, nay `LedgerBalancePublisher` bỏ qua lượt quay · (thấp) lỗi DB tạm ở bước ngoài sổ cái dừng thử lại và báo "chưa rõ" · game đóng đúng lúc quay báo "chưa rõ" thay vì "bảo trì" · đôi nhỏ bị gọi "Đôi J+" trong lịch sử · hai lệnh ép đồng thời trả 500 · trang admin không nói lượt quá 30 ngày đã nén · một cột quyền dư. Để lại có ghi tài liệu: lượt có ví ròng bằng 0 không hiện ở "Lịch sử chơi". Hai nhánh lỗi tạm và đóng đúng lúc chưa có bài test riêng vì khó tạo đúng khoảnh khắc; chỉ ảnh hưởng câu chữ, tiền vẫn nguyên tử.
+- **Đột biến thêm (đều đỏ):** bỏ lọc đẩy số dư · `sbs` thành `Sbs` · bỏ `gid` khỏi khung lỗi.
+- **Đỏ có sẵn, không do làn này:** hũ Bầu Cua 40 tr ↔ 50 tr (V049); `ProbeTests` của `tools/test_game_probe.py` trên máy Windows.
+
+---
+
 ## 2026-11-01 — Mini Slot B1: luật thuần `Games.Slots`, RTP đo được
 
 - **Việc:** chủ dự án duyệt theo đề xuất (Q1–Q9). Thêm `Games.Slots` (họ) với `MiniPoker`, `KimCuong`, `DragonBall`; `tools/minipoker-diff` đối chiếu bộ đọc bài của client.

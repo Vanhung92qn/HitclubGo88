@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Games.Slots.DragonBall;
 using Games.Slots.KimCuong;
 using Games.Slots.MiniPoker;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
@@ -433,6 +434,27 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
         }
 
         Assert.Equal(25L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin WHERE outcome_from = 3"));
+    }
+
+    [Fact]
+    public async Task With_public_sign_up_open_no_lever_applies_and_an_order_keeps_waiting()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.OrderAsync(player, MiniPokerMachine.Gid, SlotWorld.PopHand, Ct);
+        await world.SetAutoLoseAsync(MiniPokerMachine.Gid, 10_000, Ct);
+        var open = new SlotSpinStore(
+            db.App,
+            db.Ledger,
+            TimeProvider.System,
+            new Games.Slots.CryptoRandomSource(),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "true" }).Build());
+
+        var taken = (await open.SpinAsync(await world.SpinOrderAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), Ct)).Taken!;
+
+        Assert.Equal((short)1, await db.ScalarAsync<short>($"SELECT outcome_from FROM game.slot_spin WHERE id = {taken.SpinId}"));
+        Assert.Equal((short)1, await db.ScalarAsync<short>("SELECT status FROM game.slot_force"));
     }
 
     private static async Task AssertNothingAsync(SlotWorld world, TestPlayer player)

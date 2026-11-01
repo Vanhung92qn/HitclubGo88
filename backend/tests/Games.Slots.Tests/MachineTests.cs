@@ -59,6 +59,10 @@ public sealed class MachineTests
         var low = MiniPoker.Evaluate(Five((10, 2), (10, 3), (8, 1), (6, 2), (3, 1)), 100, TheMiniPokerLine);
         Assert.Equal(0, low.Won);
         Assert.Empty(low.Lines);
+
+        // The history tells every spin: a pair that pays nothing is not called what the client calls a paying one.
+        Assert.Equal("Đôi", MiniPoker.Describe(Five((10, 2), (10, 3), (8, 1), (6, 2), (3, 1)), jackpot: false));
+        Assert.Equal("Đôi J+", MiniPoker.Describe(Five((12, 2), (12, 3), (8, 1), (6, 2), (3, 1)), jackpot: false));
     }
 
     [Fact]

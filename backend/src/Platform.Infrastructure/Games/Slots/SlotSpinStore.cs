@@ -1,5 +1,6 @@
 using System.Globalization;
 using Games.Slots;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -49,7 +50,8 @@ public sealed record SlotSpinResult(SlotSpinTaken? Taken, SlotSpinRefusal? Refus
 /// pay and its top-up are one set of postings, with the spin's row beside them. Whole or not at all: there is nothing
 /// to recover afterwards, and asked again with the same order an applied spin is read back, never a second one.
 /// </summary>
-public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, IRandomSource random)
+/// <remarks>Levers apply only while public sign-up is closed, the lab gate of every game: otherwise an order stays waiting and a spin is the game's own.</remarks>
+public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, IRandomSource random, IConfiguration configuration)
 {
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(3);
 
@@ -119,6 +121,11 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         {
             return SlotSpinResult.Refused(refused.Refusal);
         }
+        catch (PostgresException closed) when (closed.ConstraintName == "slot_spin_while_open")
+        {
+            // Closed between the transaction's look at the switch and its row: rolled back whole, like any refusal.
+            return SlotSpinResult.Refused(SlotSpinRefusal.GameClosed);
+        }
     }
 
     private async Task<(IEnumerable<Posting> Postings, SlotSpinTaken Taken)> TakeAsync(
@@ -166,7 +173,9 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             throw new SpinRefusedException(SlotSpinRefusal.InsufficientFunds);
         }
 
-        var (levers, forceId) = await ReadLeversAsync(context, order, cancellationToken).ConfigureAwait(false);
+        var (levers, forceId) = IdentityOptions.RegistrationClosed(configuration)
+            ? await ReadLeversAsync(context, order, cancellationToken).ConfigureAwait(false)
+            : (SpinLevers.None, null);
         var chosen = SpinChooser.Choose(machine, random, order.Stake, order.Lines, levers);
         var outcome = machine.Evaluate(chosen.Symbols, order.Stake, order.Lines);
 

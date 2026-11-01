@@ -2,6 +2,7 @@ using Games.Slots;
 using Games.Slots.DragonBall;
 using Games.Slots.KimCuong;
 using Games.Slots.MiniPoker;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -40,10 +41,15 @@ internal sealed class SlotWorld
         KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
     ];
 
+    /// <summary>The lab's production: levers apply only with public sign-up closed.</summary>
+    public static IConfiguration SignUpClosed { get; } = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
+        .Build();
+
     private SlotWorld(TestDatabase db)
     {
         Db = db;
-        Store = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, new CryptoRandomSource());
+        Store = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, new CryptoRandomSource(), SignUpClosed);
         Players = new TaiXiuWorld(db);
     }
 

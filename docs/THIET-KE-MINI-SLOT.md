@@ -90,6 +90,10 @@ Một lượt, trong một giao dịch DB:
 
 **Khoá chống trùng:** `sl:spin:<request_id>`, server sinh mỗi lệnh; client không có mã yêu cầu. Chuỗi `intent` của sổ cái gồm gid, người chơi, mức cược, dòng; **không** gồm kết quả, vì kết quả có thể được chốt lại khi giao dịch chạy lại.
 
+**Cổng lab của cần gạt:** chỉ áp khi đăng ký công khai đã đóng, như mọi game (`IdentityOptions.RegistrationClosed`, kiểm cả lúc đặt lệnh lẫn lúc quay). Đang mở thì lệnh vẫn chờ và lượt là lượt thường.
+
+**Không đẩy số dư sau một lượt:** `LedgerBalancePublisher` bỏ qua kiểu tham chiếu 15; client tự hỏi 310 khi máy dừng.
+
 **Kết cục không rõ** (rule 10): thử lại **cùng khoá** vài lần trong lệnh; nếu đã ghi thì đọc lại đúng dòng `slot_spin` và trả khung thật. Vẫn không rõ thì trả `mgs` báo chưa rõ kết quả, không báo thua, không làm lại bằng khoá mới. Vì lượt nguyên tử nên **không cần bộ gỡ** như ván có ký quỹ: khoá hoặc đã ghi đủ, hoặc chưa ghi gì.
 
 **Ràng buộc DB:**
@@ -146,11 +150,17 @@ Hàm ghi và đọc cho trang admin là `SECURITY DEFINER`, thuộc vai trò `NO
 ## 9. Đối soát, nén, lịch sử
 
 - Đối soát (`LedgerReconciler.Slots.cs`): mỗi lượt khớp đúng giao dịch sổ của nó; số dư mỗi hũ = Σ(`C` + `T` − `J`); ba bút toán đúng công thức §5.
-- Nén P7b: thêm vào bộ nén như `V151_baccarat_compaction.sql`, vì mỗi lượt là một giao dịch. Bảng `slot_spin` vẫn giữ để phục vụ lịch sử.
+- Nén P7b (V171): lượt là "ván" kết thúc ngay khi ghi, kiểu tham chiếu 15, không ký quỹ. Quá 30 ngày thì **dòng `slot_spin` đi cùng giao dịch của nó**, mỗi game giữ lượt mới nhất; lịch sử và xếp hạng vì vậy chỉ thấy 30 ngày gần nhất. Tài khoản hũ ở lại, đối soát cộng phần đã nén từ `ledger.compaction_account`.
+- Thống kê (`report.round_positions`): sổ gộp bút toán theo tài khoản nên `staked` của một lượt là **số thật rời ví**, `won` là số thật vào ví. Thắng trừ thua đúng; doanh số xem ở `slot_spin.total_bet` khi dòng còn, hoặc trang admin.
+- Popup "Lịch sử chơi" đọc biến động ví, nên **lượt có ví ròng bằng 0 không hiện ở đó** (thắng đúng bằng tổng cược; sổ gộp bút toán về 0). Popup lịch sử trong game đọc `slot_spin` nên vẫn có. Đã chấp nhận, không ảnh hưởng tiền.
+- 🔴 **Cho lead khi gộp:** V171 thay 4 hàm nén bằng bản chép từ V151. Làn khác cũng chép cùng bản đó (Blackjack, Roulette, Aviator, Trên Dưới nếu có nén) thì **làn gộp sau phải chép lại từ bản mới nhất rồi thêm nhánh của mình**, nếu không sẽ xoá nhánh của làn trước.
+- `game-probe` (cuối rollout): slot không có lease, nên `deploy/scripts/game-probe.sh` hỏi thêm `game.slot_pool` và xếp vào loại "không có lease lái", như game bài. Không sửa thì deploy sẽ fail. `ProbeTests` của `tools/test_game_probe.py` không chạy được trên máy Windows này (đỏ cả trên worktree chưa sửa): phải xem kết quả trên CI Linux.
 - Popup "Lịch sử chơi": thêm nhánh `HistoryRounds`, mã `MP` / `KC` / `DB`, dạng `#KC123 - Cược 2,000, Kết quả : 2 dòng, Thắng 80`. Bổ sung `ServiceOf` 199, 202, 219.
 - `game-status`: game không có ván thì dòng `round` rỗng; `SwitchUnknownToDriver` phải trả đúng. `GameStatusCoverageTests` sẽ được xem ở B4.
 
 ## 10. Plan
+
+**Tiến độ:** B1–B9 xong trên nhánh `game/minislot`, xem `NHAT-KY.md`; còn lead gộp và thử bằng client thật.
 
 Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20261101020000`. Test có DB chạy tuần tự trên cụm `C:\pg-test`, chỉ vùng của làn. Đột biến tối đa ~12, chỉ ở mã tiền mới. Mỗi bước xong: ghi `docs/NHAT-KY.md`, thêm thuật ngữ vào `CLAUDE.md`, commit.
 

@@ -98,10 +98,10 @@ def classify(code, document, error, hosted_by_tables=False):
 
     lease = at(document, "lease")
     if hosted_by_tables:
-        hosted = "no lease drives it — a game hosted by its tables (the database says so: game.card_game)"
+        hosted = "no lease drives it — a game hosted by its tables or played spin by spin (the database says so: game.card_game, game.slot_pool)"
         if is_open:
-            return GOOD, ("is open: %s. Whether its tables are being SERVED is not judged by this probe yet (that is step P6.6's to add): "
-                          "look at the table host by hand" % hosted), None
+            return GOOD, ("is open: %s. Whether it is being SERVED is not judged by this probe yet (that is step P6.6's to add): "
+                          "look at its host by hand" % hosted), None
         return GOOD, "is closed: closed by %s at %s; %s —, and a closed game starts no round" % (
             at(document, "switch.changed_by"), at(document, "switch.changed_at"), hosted), None
     if not isinstance(lease, dict):

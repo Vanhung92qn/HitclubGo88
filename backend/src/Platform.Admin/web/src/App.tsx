@@ -11,6 +11,7 @@ import XocDiaPage from './XocDia'
 import BaccaratPage from './Baccarat'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeSieuTocPage from './LoDeSieuToc'
+import MiniSlotPage from './MiniSlot'
 import CardDealPage from './CardDeal'
 import CardBotsPage from './CardBots'
 import * as api from './api'
@@ -238,7 +239,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'sicbo' | 'baccarat' | 'lode' | 'lodesieutoc' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'sicbo' | 'baccarat' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -250,6 +251,7 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'baccarat', label: 'Baccarat', icon: 'cube' },
   { view: 'lode', label: 'Lô Đề', icon: 'chart' },
   { view: 'lodesieutoc', label: 'Lô Đề Nhanh', icon: 'bolt' },
+  { view: 'minislot', label: 'Mini Slot', icon: 'cube' },
 ]
 
 interface NavItem {
@@ -490,6 +492,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <LoDeClassicPage onExpired={onSignedOut} />
           ) : view === 'lodesieutoc' ? (
             <LoDeSieuTocPage onExpired={onSignedOut} />
+          ) : view === 'minislot' ? (
+            <MiniSlotPage onExpired={onSignedOut} />
           ) : view === 'sicbo' ? (
             <Placeholder title="Sicbo (chỉnh cầu)" icon="dice" />
           ) : (
