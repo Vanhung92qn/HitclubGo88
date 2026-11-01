@@ -5,6 +5,14 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Blackjack (gid 13): hợp đồng dây + thiết kế và plan, chờ duyệt (nhánh `game/blackjack`)
+
+- **Việc:** đọc toàn bộ client Blackjack + ảnh luật + hai khung mẫu; viết `docs/HOP-DONG-BLACKJACK.md`, `docs/THIET-KE-BLACKJACK.md`. Chưa có mã.
+- **Đề xuất, chưa chốt:** phương án A (cắm `IHouseRoomGame`, tiền qua ký quỹ ván; không đụng ba tệp mối nối), sự thật ván nằm ở DB. 12 câu hỏi ở `THIET-KE-BLACKJACK.md` §11.
+- **Cạm bẫy đã ghi:** không có bắt gói live, `mock_p7.py` không có Blackjack ⇒ nghĩa `mX`, `dpa`, `fP` ở `1012` là định nghĩa từ mã client, phải đo bằng probe; `hand` / `"2hand"` đảo so với lá gốc khi tách; `1003` nạp 2 lá cho mọi mục ⇒ người chỉ cược đôi không được ở `ps`; `1000` tới trước lúc client dọn bàn thì nút cược chết.
+
+---
+
 ## 2026-10-31 — Poker, Xì Tố: chơi thử bằng client thật hai, ba ghế; sửa lỗi trang mua chip hai lần khi vào bàn
 
 - **Việc:** lead chờ mật khẩu tài khoản thứ hai, chủ dự án: "bạn có thể tự test cũng được". Không phải tạo tài khoản: mật khẩu chủ dự án đưa
