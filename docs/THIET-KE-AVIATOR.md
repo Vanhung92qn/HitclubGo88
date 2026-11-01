@@ -1,5 +1,5 @@
 # Thiết kế — AVIATOR / Sun Phụng (gid 506)
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/aviator`; **chờ chủ dự án duyệt §12, chưa có mã**.
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/aviator`; chủ dự án duyệt §11, §12 ngày 2026-11-01, đang làm theo §11.
 
 Hợp đồng dây: `HOP-DONG-AVIATOR.md`. Khuôn: Rồng Hổ (`THIET-KE-RONG-HO.md`), cổng Dual (`HOP-DONG-DUAL.md`), người lái Tài Xỉu (`THIET-KE-P5.md`).
 Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
@@ -285,7 +285,7 @@ Bước 8–10 chờ lõi. Câu chữ và số trên trang admin viết khi tớ
 
 ## 12. Câu hỏi và quyết định
 
-### Chờ chủ dự án
+### Chủ dự án đã chốt (2026-11-01): "duyệt theo đề xuất", cả Q1–Q9 và plan §11
 
 | # | Câu hỏi | Đề xuất | Vì sao |
 |---|---|---|---|

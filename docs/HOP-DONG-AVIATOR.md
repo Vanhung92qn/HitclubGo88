@@ -1,5 +1,5 @@
 # Hợp đồng dây — AVIATOR / Sun Phụng (gid 506)
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng giữa client `aviator` và server, đọc trực tiếp từ mã client; **chờ chủ dự án duyệt, chưa có mã server**.
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng giữa client `aviator` và server, đọc trực tiếp từ mã client; chủ dự án duyệt 2026-11-01.
 
 Thiết kế server: `THIET-KE-AVIATOR.md`. Cổng: `HOP-DONG-DUAL.md`.
 
@@ -207,9 +207,9 @@ Trên dây hệ số là số thực hai chữ số (`1.05`) và client dùng `t
 - **Cách tính:** "Thưởng Hũ = Cược của bạn / Tổng cược × Số tiền hũ khi nổ."
 - Client còn cho lệnh **chưa chốt** ở ván nổ hũ thắng theo hệ số cuối (BD:562-582: `betAmount × rate`), và nhãn lịch sử có nền hũ khi hệ số > 100 (`r007/AviatorSessionRateItemView.ts:82`; DM:259).
 
-## 9. Lời từ chối (`{cmd:1,mgs}`) — đề xuất, chờ duyệt chữ
+## 9. Lời từ chối (`{cmd:1,mgs}`) — chủ dự án duyệt chữ 2026-11-01
 
-| Tình huống | Chữ đề xuất |
+| Tình huống | Chữ |
 |---|---|
 | Cược ngoài pha nhận | "Đã hết thời gian đặt cược" |
 | Thiếu tiền | "Số dư của bạn không đủ" (chữ của client, BT:245-258) |
