@@ -122,7 +122,8 @@ CREATE TABLE game.slot_force (
     status          smallint    NOT NULL DEFAULT 1,
     created_at      timestamptz NOT NULL DEFAULT clock_timestamp(),
     created_by      text        NOT NULL,
-    applied_spin_id bigint      REFERENCES game.slot_spin (id),
+    -- No foreign key: a spin goes with the compaction (V171), the record of the order stays.
+    applied_spin_id bigint,
     applied_at      timestamptz,
     CONSTRAINT ck_slot_force_status CHECK (status IN (1, 2, 3)),
     CONSTRAINT ck_slot_force_applied CHECK ((status = 2) = (applied_spin_id IS NOT NULL) AND (status = 2) = (applied_at IS NOT NULL))
