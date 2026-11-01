@@ -42,6 +42,7 @@ public sealed class AviatorCompactionTests(PostgresFixture fixture)
         var successor = await aviator.LeaseAsync("host-b", Ct);
         Assert.True(await aviator.Store.FreezeAbsentAsync(successor, voided.Id, Ct));
         Assert.True(await aviator.Store.VoidAsync(successor, voided.Id, Ct));
+        await aviator.ShiftAsync(voided.Id, TimeSpan.FromSeconds(5), Ct);
         var newest = await PlaySettledAsync(aviator, successor, a, b);
 
         var balances = await world.BalancesAsync();

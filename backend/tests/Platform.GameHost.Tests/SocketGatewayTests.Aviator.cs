@@ -83,13 +83,21 @@ public sealed partial class SocketGatewayTests
         Assert.Contains(crash["bId"]!.GetValue<long>(), new long[] { 3, 5 });
         Assert.Equal("""{"cmd":907,"gid":506}""", (await ReceiveUntilAsync(socket, AviatorWire.EndGame)).ToJsonString());
 
-        // A second cash-out of the panel now: answered with what it stored, not paid twice. A cash-out of a bet not in the air: words.
+        // A second cash-out of the panel: not paid twice and not answered, the client would draw a second win.
         await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.CashOut, ["eid"] = 1 }));
-        Assert.Equal(won, (await ReceiveUntilAsync(socket, AviatorWire.CashOut))["wm"]!.GetValue<long>());
-        Assert.Equal(gold, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
-
         await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = 1954, ["limit"] = 6, ["skip"] = 0 }));
-        var page = await ReceiveUntilAsync(socket, 1954);
+        JsonObject page;
+        while (true)
+        {
+            page = (await socket.ReceiveAsync()).AsArray()[1]!.AsObject();
+            Assert.NotEqual(AviatorWire.CashOut, page["cmd"]!.GetValue<long>());
+            if (page["cmd"]!.GetValue<long>() == 1954)
+            {
+                break;
+            }
+        }
+
+        Assert.Equal(gold, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         Assert.Equal(2, page["count"]!.GetValue<long>());
         Assert.Equal(1.3, page["items"]![0]!["mul"]!.GetValue<double>());
     }
@@ -206,6 +214,8 @@ public sealed partial class SocketGatewayTests
         await AviatorJoinAsync(otherSocket);
         await ReceiveUntilAsync(ownerSocket, AviatorWire.StartGame);
 
+        // From the same round on: what came before its start may hold the last round's end.
+        await ReceiveUntilAsync(otherSocket, AviatorWire.StartGame);
         await ownerSocket.SendAsync(AviatorBet(1, 10_000, 1.05));
         await ReceiveUntilAsync(ownerSocket, AviatorWire.Bet);
         var paid = await ReceiveUntilAsync(ownerSocket, AviatorWire.CashOut);
@@ -291,6 +301,30 @@ public sealed partial class SocketGatewayTests
                 await socket.DisposeAsync();
             }
         }
+    }
+
+    [Fact]
+    public async Task Aviator_a_refund_is_told_to_its_bettors_with_the_table_and_the_balance_back()
+    {
+        await using var host = await AviatorHostAsync(crashRate: 900);
+        var player = await host.SignUpAsync("aviator013", "aviatorshow13");
+        await using var socket = await XGameAsync(host, player, json: true);
+        await AviatorJoinAsync(socket);
+        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await socket.SendAsync(AviatorBet(1, 10_000, 0));
+        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+
+        // The round frozen as a driver that lost it would: its next step is the refund.
+        await using (var freeze = host.Db.Admin.CreateCommand("UPDATE game.aviator_round SET status = 5 WHERE game_id = 506 AND status = 2"))
+        {
+            Assert.Equal(1, await freeze.ExecuteNonQueryAsync(Ct));
+        }
+
+        // The table first, its balance read after the refund; then the words no table says, kept through it.
+        await ReceiveUntilAsync(socket, 202);
+        Assert.Equal(Grant, (await ReceiveUntilAsync(socket, 100))["As"]!["gold"]!.GetValue<long>());
+        Assert.Equal(AviatorMessages.Voided, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
     }
 
     [Fact]

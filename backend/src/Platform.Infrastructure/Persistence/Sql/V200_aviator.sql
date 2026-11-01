@@ -131,8 +131,6 @@ CREATE TABLE game.aviator_bet (
     -- Cashed out by the server at auto_rate, not by a hand.
     auto         boolean     NOT NULL DEFAULT false,
     cashed_at    timestamptz,
-    -- The player's main account right after it: what frame 1952 tells of an automatic cash-out, whose answer goes to no request.
-    balance_after bigint,
     placed_at    timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT uq_aviator_bet_panel UNIQUE (round_id, player_id, eid),
     CONSTRAINT ck_aviator_bet_panel CHECK (eid IN (1, 2)),
@@ -141,7 +139,7 @@ CREATE TABLE game.aviator_bet (
     CONSTRAINT ck_aviator_bet_status CHECK (status IN (1, 2, 3, 4)),
     -- A cash-out has its rate, its money and its time, and nothing else has them.
     CONSTRAINT ck_aviator_bet_cashed CHECK (
-        (status = 2) = (cash_rate IS NOT NULL) AND (status = 2) = (won IS NOT NULL) AND (status = 2) = (cashed_at IS NOT NULL) AND (status = 2) = (balance_after IS NOT NULL)
+        (status = 2) = (cash_rate IS NOT NULL) AND (status = 2) = (won IS NOT NULL) AND (status = 2) = (cashed_at IS NOT NULL)
         AND (status = 2 OR NOT auto)),
     -- Whole coins, rounded down, in numeric so that no overflow can hide it.
     CONSTRAINT ck_aviator_bet_won CHECK (cash_rate BETWEEN 100 AND 10000 AND won = floor(stake::numeric * cash_rate / 100)),
@@ -224,6 +222,11 @@ BEGIN
                 USING ERRCODE = 'GAM05';
         END IF;
 
+        IF NEW.auto_rate IS DISTINCT FROM OLD.auto_rate THEN
+            RAISE EXCEPTION 'aviator bet %: a cash-out keeps the automatic rate the bet had', OLD.id
+                USING ERRCODE = 'GAM04';
+        END IF;
+
         IF NEW.auto AND NEW.auto_rate IS DISTINCT FROM NEW.cash_rate THEN
             RAISE EXCEPTION 'aviator bet %: an automatic cash-out pays its own rate', OLD.id
                 USING ERRCODE = 'GAM04';
@@ -275,4 +278,4 @@ GRANT INSERT (game_id, gn, opens_at, closes_at, flies_at, ends_at, crash_to_end_
 GRANT UPDATE (status, closed_at, flying_at, crash_ms, crash_rate, crash_at, settled_at, voided_at) ON game.aviator_round TO platform_app;
 
 GRANT INSERT (round_id, player_id, login_id, eid, stake, auto_rate) ON game.aviator_bet TO platform_app;
-GRANT UPDATE (auto_rate, status, cash_rate, won, auto, cashed_at, balance_after) ON game.aviator_bet TO platform_app;
+GRANT UPDATE (auto_rate, status, cash_rate, won, auto, cashed_at) ON game.aviator_bet TO platform_app;

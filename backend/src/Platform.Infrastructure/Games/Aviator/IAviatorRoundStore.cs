@@ -36,7 +36,9 @@ public interface IAviatorRoundStore
 
     Task<bool> VoidAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);
 
-    Task<AviatorBetOutcome> PlaceBetAsync(AviatorBetRequest request, CancellationToken cancellationToken);
+    Task<long?> ReadBettingRoundAsync(CancellationToken cancellationToken);
+
+    Task<AviatorBetOutcome> PlaceBetAsync(AviatorBetRequest request, long roundId, CancellationToken cancellationToken);
 
     Task<AviatorCashOutOutcome> CashOutAsync(long playerId, int panel, CancellationToken cancellationToken);
 

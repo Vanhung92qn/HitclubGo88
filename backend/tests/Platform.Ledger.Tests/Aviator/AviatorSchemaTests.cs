@@ -102,16 +102,19 @@ public sealed class AviatorSchemaTests(PostgresFixture fixture)
         await ExecuteAsync(db, $"UPDATE game.aviator_round SET flying_at = now() - interval '10 seconds', crash_ms = 7000, crash_rate = 150, crash_at = now() - interval '3 seconds' WHERE id = {id}");
 
         // A hand, timed after the crash.
-        var hand = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 120, won = 1200, cashed_at = now(), balance_after = 1 WHERE id = {bet}");
+        var hand = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 120, won = 1200, cashed_at = now() WHERE id = {bet}");
         Assert.Equal("GAM05", hand.SqlState);
         // A hand at the crash rate itself.
-        var atRate = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 150, won = 1500, cashed_at = now() - interval '5 seconds', balance_after = 1 WHERE id = {bet}");
+        var atRate = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 150, won = 1500, cashed_at = now() - interval '5 seconds' WHERE id = {bet}");
         Assert.Equal("GAM05", atRate.SqlState);
         // Above the crash, whoever it says it is.
-        var above = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 151, won = 1510, auto = true, auto_rate = 151, cashed_at = now(), balance_after = 1 WHERE id = {bet}");
+        var above = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 151, won = 1510, auto = true, auto_rate = 151, cashed_at = now() WHERE id = {bet}");
         Assert.Equal("GAM04", above.SqlState);
+        // A cash-out does not move the rate it pays: this would pass for an automatic one after the crash.
+        var moved = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 120, won = 1200, auto = true, auto_rate = 120, cashed_at = now() WHERE id = {bet}");
+        Assert.Equal("GAM04", moved.SqlState);
         // An automatic one pays its own rate.
-        var other = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 140, won = 1400, auto = true, auto_rate = 120, cashed_at = now(), balance_after = 1 WHERE id = {bet}");
+        var other = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 140, won = 1400, auto = true, auto_rate = 120, cashed_at = now() WHERE id = {bet}");
         Assert.Equal("GAM04", other.SqlState);
         // A rate may not change past the crash: the settlement would pay it.
         Assert.Equal("GAM04", (await Refused(db, $"UPDATE game.aviator_bet SET auto_rate = 120 WHERE id = {bet}")).SqlState);
@@ -128,14 +131,14 @@ public sealed class AviatorSchemaTests(PostgresFixture fixture)
         await ExecuteAsync(db, $"UPDATE game.aviator_round SET status = 2, closed_at = now() WHERE id = {id}");
         await ExecuteAsync(db, $"UPDATE game.aviator_round SET flying_at = now(), crash_ms = 60000, crash_rate = 900, crash_at = now() + interval '60 seconds' WHERE id = {id}");
 
-        var wrong = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 150, won = 1501, cashed_at = now(), balance_after = 1 WHERE id = {bet}");
+        var wrong = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 150, won = 1501, cashed_at = now() WHERE id = {bet}");
         Assert.Equal("ck_aviator_bet_won", wrong.ConstraintName);
-        var partial = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 150, won = 1500, balance_after = 1 WHERE id = {bet}");
+        var partial = await Refused(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 150, won = 1500 WHERE id = {bet}");
         Assert.Equal("ck_aviator_bet_cashed", partial.ConstraintName);
         Assert.Equal("GAM04", (await Refused(db, $"UPDATE game.aviator_bet SET status = 3 WHERE id = {bet}")).SqlState);
         Assert.Equal("GAM04", (await Refused(db, $"UPDATE game.aviator_bet SET status = 4 WHERE id = {bet}")).SqlState);
 
-        await ExecuteAsync(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 150, won = 1500, cashed_at = now(), balance_after = 1 WHERE id = {bet}");
+        await ExecuteAsync(db, $"UPDATE game.aviator_bet SET status = 2, cash_rate = 150, won = 1500, cashed_at = now() WHERE id = {bet}");
         Assert.Equal("GAM04", (await Refused(db, $"UPDATE game.aviator_bet SET cash_rate = 151, won = 1510 WHERE id = {bet}")).SqlState);
     }
 

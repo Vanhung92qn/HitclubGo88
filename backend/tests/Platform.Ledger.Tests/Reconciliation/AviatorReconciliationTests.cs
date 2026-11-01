@@ -132,6 +132,7 @@ public sealed class AviatorReconciliationTests(PostgresFixture fixture)
         var successor = await world.LeaseAsync("host-b", Ct);
         Assert.True(await world.Store.FreezeAbsentAsync(successor, voided.Id, Ct));
         Assert.True(await world.Store.VoidAsync(successor, voided.Id, Ct));
+        await world.ShiftAsync(voided.Id, TimeSpan.FromSeconds(5), Ct);
         return new Played(world, successor, settled.Id, voided.Id, player, cashedBet);
     }
 

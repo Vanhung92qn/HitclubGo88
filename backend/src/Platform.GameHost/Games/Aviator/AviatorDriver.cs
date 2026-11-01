@@ -233,7 +233,8 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
                 return await VoidAsync(lease, round, cancellationToken);
 
             default:
-                if (round.IsFlying && round.CrashAt <= _time.GetUtcNow() && await SettleAsync(lease, round, cancellationToken))
+                // Owed if the crash has passed: the statement decides on the database's clock.
+                if (round.IsFlying && await SettleAsync(lease, round, cancellationToken))
                 {
                     return TimeSpan.Zero;
                 }
@@ -430,10 +431,9 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
         switch (round)
         {
             case null:
-            case { Status: AviatorRoundStatus.Voided }:
                 return await OpenAsync(lease, stop);
 
-            case { Status: AviatorRoundStatus.Settled }:
+            case { Status: AviatorRoundStatus.Settled or AviatorRoundStatus.Voided }:
                 return now < round.NextAt ? round.NextAt.Value - now : await OpenAsync(lease, stop);
 
             case { Status: AviatorRoundStatus.Open }:
@@ -511,7 +511,14 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
             return left < AutoBeat ? left : AutoBeat;
         }
 
-        return await SettleAsync(lease, round, stop) ? TimeSpan.Zero : TimeSpan.FromMilliseconds(5);
+        if (await SettleAsync(lease, round, stop))
+        {
+            return TimeSpan.Zero;
+        }
+
+        // Refused: not yet on the database's clock; or this custody began after the flight (this driver stood still past its own lease and took it
+        // back), which the answer cached above no longer knows. Asked again: a round never hangs on it.
+        return await FreezeAbsentAsync(lease, round, stop) ? TimeSpan.Zero : TimeSpan.FromMilliseconds(5);
     }
 
     private async Task<bool> SettleAsync(AviatorLease lease, AviatorRoundRecord round, CancellationToken cancellationToken)

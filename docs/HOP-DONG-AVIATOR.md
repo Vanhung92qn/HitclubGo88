@@ -81,7 +81,7 @@ Client tự chạy đồng hồ và **tự chuyển** `START_NEW_SESSION → BET
 - `mul` là số thực hai chữ số thập phân: `Number("2.35")` (`r002/AviatorGamePlayBetAutoSetupPanel.ts:116-119`). Dải chọn 1,01–99,99 (HP:61-112; `r002/AviatorAutoSetUpScrollNumberItem.ts:76, 82`). Server đổi về phần trăm nguyên, ngoài dải ⇒ từ chối.
 - Mức chip: 1K, 5K, 10K, 50K, 100K, 500K, 1M, 5M, 10M, 50M, cộng dồn (BT:206-242). "All in" gửi trọn số dư, không tròn (BT:265).
 - Mỗi ô một lần trong một ván: sau `900` nút cược ẩn (BD:529).
-- Đặt tự chốt ở hệ số đã qua: client gửi `1953` rồi `1952` liền nhau (BD:605).
+- Đặt tự chốt ở hệ số đã qua: client gửi `1953` rồi `1952` liền nhau (BD:605). Server chốt ngay ở `1953`; `1952` đến sau, hoặc bấm đúp, **không được trả lời** vì `onTakeProfitSignal` sẽ vẽ thắng lần nữa (BD:537-560).
 
 ## 5. Khung xuống (`[5,{cmd,…}]`)
 
@@ -122,7 +122,7 @@ Tên ô chép đúng từng ký tự. Ô nào client đọc mà thiếu sẽ th�
 | cmd | Thân | Nguồn |
 |---|---|---|
 | 900 | `{eid,b,m}`: `b` tiền của ô, `m` số dư mới. `b <= 0` bị bỏ qua | CT:218-223; DM:147-151; BD:512 |
-| 1952 | `{uid,dn,rs,wm,eid,m}`: `rs` hệ số chốt, `wm` tiền về (gồm vốn), `m` số dư mới | CT:235-244; DM:153-157 |
+| 1952 | `{uid,dn,rs,wm,eid,m}`: `rs` hệ số chốt, `wm` tiền về (gồm vốn), `m` số dư **lúc gửi** (tự chốt đọc lại, không dùng số đã lưu: client ghi đè gold theo `m`) | CT:235-244; DM:153-157 |
 | 100 | `{As:{gold,safe},id,dn,uid,a}`: `a` là chuỗi URL | DM:207-225 |
 
 🔴 `DM.onTakeProfitSignal` ghi `gold = t.m` **không kiểm `uid`** (DM:153-157), `CT.onUpdateBetValueSignal` cũng vậy với `900`. Gửi nhầm `1952`/`900` cho người khác là ghi đè số dư họ thấy. Người khác chốt lời dùng `1955`.

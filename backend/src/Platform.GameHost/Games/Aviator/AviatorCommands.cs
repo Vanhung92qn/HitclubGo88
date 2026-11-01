@@ -165,6 +165,7 @@ internal sealed class AviatorUnsubscribeCommand : IZoneCommandHandler
 /// <summary>BET 900, <c>{eid, v, mul}</c> (AviatorNetWorkHandler.ts:192-200). Answered 900 only after the COMMIT (rule 19), or words.</summary>
 internal sealed class AviatorBetCommand(
     [FromKeyedServices(AviatorGame.GameId)] IAviatorRoundStore store,
+    AviatorNarrator narrator,
     DatabaseWork database,
     BalanceReader balances,
     AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
@@ -187,11 +188,30 @@ internal sealed class AviatorBetCommand(
         }
 
         var session = request.Session!;
+        // The round is read once: every attempt names it, so a retry finds what an attempt did whatever the round has become since.
+        long? round;
+        try
+        {
+            round = await database.BoundedAsync(store.ReadBettingRoundAsync, cancellationToken);
+        }
+        catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+        {
+            return request.Reply(AviatorFrames.Error(AviatorMessages.Busy));
+        }
+
+        if (round is not { } roundId)
+        {
+            metrics.Bet(nameof(AviatorBetRefusal.Closed));
+            return request.Reply(AviatorFrames.Error(AviatorMessages.BettingClosed));
+        }
+
         var placed = await AviatorRetry.AskAsync(
-            token => store.PlaceBetAsync(new AviatorBetRequest(session.PlayerId, session.LoginId, (int)panel, stake, auto), token), database, cancellationToken);
+            token => store.PlaceBetAsync(new AviatorBetRequest(session.PlayerId, session.LoginId, (int)panel, stake, auto), roundId, token), database, cancellationToken);
         if (placed is null)
         {
+            // Nobody knows if it went in: the table, read again, shows the zone what stands (CLAUDE.md rule 10).
             metrics.Bet("unknown");
+            narrator.Refresh(request.Watches);
             return request.Reply(AviatorFrames.Error(AviatorMessages.Busy));
         }
 
@@ -238,7 +258,9 @@ internal static class AviatorRate
 /// <summary>TAKE_PROFIT 1952, <c>{eid}</c>: the hand's cash-out (AviatorNetWorkHandler.ts:202-208). The server is the referee, at its rate of the moment it holds the round's row (docs/THIET-KE-AVIATOR.md §7). Measured from the frame read off the socket to the COMMIT (§8.4).</summary>
 internal sealed class AviatorCashOutCommand(
     [FromKeyedServices(AviatorGame.GameId)] IAviatorRoundStore store,
+    AviatorNarrator narrator,
     DatabaseWork database,
+    BalanceReader balances,
     TimeProvider time,
     AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
 {
@@ -256,14 +278,31 @@ internal sealed class AviatorCashOutCommand(
     public async Task<Closing?> CashOutAsync(ZoneRequest request, int panel, CancellationToken cancellationToken)
     {
         var session = request.Session!;
-        var outcome = await AviatorRetry.AskAsync(token => store.CashOutAsync(session.PlayerId, panel, token), database, cancellationToken);
+        var attempts = 0;
+        var outcome = await AviatorRetry.AskAsync(
+            token =>
+            {
+                attempts++;
+                return store.CashOutAsync(session.PlayerId, panel, token);
+            },
+            database,
+            cancellationToken);
         if (outcome is null)
         {
+            // Nobody knows if it went in: the table, read again with the balance, shows the zone what stands (CLAUDE.md rule 10).
             metrics.CashOut("unknown");
+            narrator.Refresh(request.Watches);
             return request.Reply(AviatorFrames.Error(AviatorMessages.Busy));
         }
 
         metrics.CashOut(outcome.Fate.ToString());
+        if (outcome.Fate == AviatorCashOutFate.AlreadyCashedOut && attempts == 1)
+        {
+            // Paid before this request: its 1952 went out, and the client's second (a double click, or 1953 and 1952 together, BetDefault:605) would draw a second
+            // win. A retry of this very request, whose first attempt may have paid, is answered below.
+            return null;
+        }
+
         if (outcome.Fate is AviatorCashOutFate.CashedOut or AviatorCashOutFate.AlreadyCashedOut)
         {
             if (request.ReadAt != 0)
@@ -271,7 +310,8 @@ internal sealed class AviatorCashOutCommand(
                 metrics.CashOutLatency(time.GetElapsedTime(request.ReadAt));
             }
 
-            return request.Reply(AviatorFrames.CashedOut(session.PlayerId, session.DisplayName, panel, outcome.Rate!.Value, outcome.Won!.Value, outcome.Balance!.Value));
+            var balance = outcome.Balance ?? (await balances.AskAsync(session.PlayerId, cancellationToken)).Gold;
+            return request.Reply(AviatorFrames.CashedOut(session.PlayerId, session.DisplayName, panel, outcome.Rate!.Value, outcome.Won!.Value, balance));
         }
 
         return request.Reply(AviatorFrames.Error(outcome.Fate switch

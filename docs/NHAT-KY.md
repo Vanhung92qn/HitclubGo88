@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Aviator / Sun Phụng (gid 506): lõi xong trên nhánh, chờ lead gộp
+
+- **Việc:** chủ dự án duyệt Q1–Q9 và plan ("duyệt theo đề xuất"). Làm bước 1–7 trên `game/aviator`; bước 8–10 (đám đông ảo, cần gạt, hũ) chưa làm, theo plan. **Công tắc 506 đóng, chưa deploy, chưa phát hành client.**
+- **Tệp chính:** `Games.Aviator` (đường cong hệ số, điểm nổ, kịch bản bay), `Platform.Protocol/Aviator`, V200 + V201 (dấu `20261101050000`, `20261101051000`), `AccountKind` 61, `LedgerReferenceKind` 18, `Infrastructure/Games/Aviator`, `LedgerReconciler.Aviator.cs`, `GameHost/Games/Aviator`. Vá client #19 trên nhánh client `aviator/client` (`d14d6eb9`).
+- **Nghiệp vụ:** edge 3 %, tối đa ×100, nhịp mặc định của client, cược 1.000 tới 100 triệu mỗi ô mỗi ván, lõi không hũ (≤ 4 lông vũ). Trọng tài là dòng ván và đồng hồ DB; mốc nổ chốt lúc bay. Mất người lái giữa chuyến thì hoàn lệnh còn mở; trao lease thì bay tiếp.
+- **Chỗ chạm `Realtime/**`, cần lead đọc diff:** một khối 4 dòng ở `SocketSession.OnFrame` đổi zone `XGame` về zone Dual. Thêm một ngoại lệ L7: khung `100` sau `202`, không có `lr`/`lg`.
+- **Kiểm (PostgreSQL 18 cục bộ, `-parallel none`):** số cuối ở mục dưới. Luật thuần gồm phép kiểm chính xác bằng chia đôi trên 2^52 và mô phỏng 1.000.000 ván.
+- **Độ trễ đo thật:** `THIET-KE-AVIATOR.md` §8.4. Chốt từng người p50 7,2 ms; 15 người cùng lúc p50 41,5 ms, tối đa 75,3 ms.
+- **Đột biến (13 phép, chỉ mã tiền và điểm nổ):** đỏ: M1 làm tròn `Won`, M2 bỏ edge, M3 bỏ `CHECK` của `won`, M5 bỏ kiểm mốc nổ ở C#, M5b bỏ GAM05 trong trigger, M8 nổ quên auto, M9 `1953` không kiểm mốc nổ, M10 hoàn đụng lệnh đã chốt, M12 lộ `crash_rate` trong view, M13 lease chết vẫn giữ custody, M14 `1952` gửi cho mọi người. Xanh, ghi nhận là lớp bảo vệ trùng: bỏ `FOR SHARE` ở chốt lời (khoá ký quỹ đã xếp hàng với lệnh nổ), bỏ `WHERE status = 1` (khoá chống trùng của sổ cái và trigger vẫn chặn trả hai lần).
+- **Soát đối kháng 1 vòng:** 0 lỗi cao (không sai tiền, không lộ điểm nổ) nên không cần vòng 2. Đã sửa: (1) bet đã commit nhưng trả lời "đóng cược" khi ván đóng trước lần thử lại: lệnh ghim `roundId`; (2) người lái đứng quá hạn lease làm ván treo: quyết toán bị từ chối thì hỏi lại lượt giữ; (3) thông báo hoàn cược hầu như không tới vì ván kế mở ngay: ván hoàn chờ cùng quãng nghỉ; (4) `1953` sát lúc nổ làm đóng socket; (5) nhịp tự chốt đua `1953` dừng người lái 1 s; (6) hai socket khác `v` cùng ô làm đóng socket; (7) `m` cũ ghi đè số dư client: bỏ cột `balance_after`, đọc số dư lúc gửi; (8) kết quả không rõ thì đánh stale để `202` + `100` hiện đúng; (9) trigger cấm đổi `auto_rate` trong lúc chốt, xả không tin đồng hồ host. Giữ nguyên: `cashed_at` do mã runtime truyền vào, trigger chỉ so với mốc nổ.
+- **Cạm bẫy:** (a) bài đua bắt một lỗi thật: mọi lệnh chốt đúng giữa lúc đọc danh sách khoá và lúc vào giao dịch nổ thì giao dịch không có bút toán, sổ cái ném lỗi; tiền không sai, ván trễ 1 s. (b) bài đua phải đi đủ hai chiều mới chứng minh được gì, nên khoảng cách tới nổ đổi theo lượt: máy dùng chung làm lệch thời điểm gặp nhau. (c) `dotnet test --filter-method` chỉ nhận `*` ở đầu và cuối, và bộ lọc `*aviator*` từng bỏ sót phần lớn bài đầu–cuối ⇒ tên bài có chữ `Aviator`. (d) Khối Python lớn phải viết ra tệp: heredoc của công cụ làm hỏng dấu gạch ngược và ba dấu nháy.
+- **Cho lead khi gộp:** so dấu `20261101050000/051000` với `__EFMigrationsHistory` của prod. V201 chép từ V151 ⇒ làn nào đổi `report.round_positions`, `ledger.compact_rounds`… gộp trước thì V201 phải dựng lại từ định nghĩa mới nhất, và ngược lại. Thêm dòng `LiveMigrationTests` nếu thứ tự đổi. Gộp + build nhánh client `aviator/client`. Trình duyệt thật chưa kiểm, danh sách ở `THIET-KE-AVIATOR.md` §11 bước 7.
+
+---
+
 ## 2026-11-01 — Aviator / Sun Phụng (gid 506): hợp đồng dây + thiết kế, chờ chủ dự án duyệt
 
 - **Việc:** làn `game/aviator` (`C:\game-aviator`). Đọc mã client và ảnh hướng dẫn, viết `docs/HOP-DONG-AVIATOR.md`, `docs/THIET-KE-AVIATOR.md`. **Chưa có mã.**

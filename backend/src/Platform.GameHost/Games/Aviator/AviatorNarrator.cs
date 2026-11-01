@@ -192,6 +192,15 @@ internal sealed partial class AviatorNarrator(
         OfferAll([AviatorFrames.Chat(said)]);
     }
 
+    /// <summary>A request of this zone whose money outcome is not known: its next turn is a table, its own bets and balance read anew.</summary>
+    public void Refresh(IZoneWatches? zone)
+    {
+        if (zone?.Watching(AviatorWire.Plugin) is AviatorWatcher watcher)
+        {
+            watcher.Stale(Interlocked.Increment(ref _version));
+        }
+    }
+
     public void FellBehind(string why) => metrics.Behind(why);
 
     public void TableFailed(Exception exception)
@@ -445,14 +454,17 @@ internal sealed partial class AviatorNarrator(
     {
         _betsReadAt = time.GetTimestamp();
         var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
-        var changed = new List<AviatorBetRow>();
-        foreach (var bet in bets)
+        var changed = bets.Where(bet => !_known.TryGetValue(bet.Id, out var known) || known != bet).ToList();
+
+        // 🔴 Frame 1952 sets the gold it says: the balance of NOW, read after what it tells, never one kept since a later payment. Read before anything is marked known: a read that
+        // fails tells nothing, and the next tick finds the same.
+        var automatic = tell ? changed.Where(bet => bet is { Status: AviatorBetStatus.CashedOut, Auto: true }).Select(bet => bet.PlayerId).Distinct().ToList() : [];
+        var golds = automatic.Count == 0
+            ? []
+            : (await database.BackgroundBalancesAsync(automatic, stop)).ToDictionary(balance => balance.PlayerId, balance => balance.Gold);
+        foreach (var bet in changed)
         {
-            if (!_known.TryGetValue(bet.Id, out var known) || known != bet)
-            {
-                changed.Add(bet);
-                _known[bet.Id] = bet;
-            }
+            _known[bet.Id] = bet;
         }
 
         if (!tell || changed.Count == 0)
@@ -463,7 +475,7 @@ internal sealed partial class AviatorNarrator(
         OfferAll([AviatorFrames.TotalsAndBets(Totals(bets), Lines(changed))]);
         foreach (var cashed in changed.Where(bet => bet.Status == AviatorBetStatus.CashedOut))
         {
-            TellCashOut(cashed);
+            TellCashOut(cashed, golds.GetValueOrDefault(cashed.PlayerId));
         }
     }
 
@@ -471,12 +483,12 @@ internal sealed partial class AviatorNarrator(
     /// 🔴 Frame 1952 sets the gold on whoever reads it, uid unread (AviatorDataManager.ts:153-157): its own player's only, and only for an
     /// automatic one, whose answer went to no request. Everybody else gets the nameless bubble.
     /// </summary>
-    private void TellCashOut(AviatorBetRow cashed)
+    private void TellCashOut(AviatorBetRow cashed, long gold)
     {
         var version = Interlocked.Increment(ref _version);
         var others = new Encoded([AviatorFrames.OtherCashedOut(cashed.CashRate!.Value, cashed.Won!.Value)]);
         var own = cashed.Auto
-            ? new Encoded([AviatorFrames.CashedOut(cashed.PlayerId, cashed.DisplayName, cashed.Panel, cashed.CashRate.Value, cashed.Won.Value, cashed.BalanceAfter!.Value)])
+            ? new Encoded([AviatorFrames.CashedOut(cashed.PlayerId, cashed.DisplayName, cashed.Panel, cashed.CashRate.Value, cashed.Won.Value, gold)])
             : null;
         foreach (var watcher in _watchers.Keys)
         {

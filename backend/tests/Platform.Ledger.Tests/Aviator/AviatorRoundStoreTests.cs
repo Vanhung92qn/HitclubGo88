@@ -93,6 +93,45 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(100_000, await world.BalanceAsync(player.Main, Ct));
     }
 
+    [Fact]
+    public async Task A_retry_finds_its_bet_in_the_round_it_named_though_that_round_has_closed()
+    {
+        var (world, lease, round, db) = await OpenedAsync();
+        await using var _db = db;
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var bet = AviatorWorld.Bet(player, 1, 10_000);
+        await world.Store.PlaceBetAsync(bet, round.Id, Ct);
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(9), Ct);
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
+
+        // Its first attempt committed and nobody heard; the round closed meanwhile.
+        var again = await world.Store.PlaceBetAsync(bet, round.Id, Ct);
+
+        Assert.Null(again.Refusal);
+        Assert.True(again.AlreadyTaken);
+        Assert.Equal(90_000, await world.BalanceAsync(player.Main, Ct));
+
+        // And a bet that never went in, on a round now closed, is refused.
+        var other = await world.Players.PlayerAsync(100_000, Ct);
+        Assert.Equal(AviatorBetRefusal.Closed, (await world.Store.PlaceBetAsync(AviatorWorld.Bet(other, 1, 10_000), round.Id, Ct)).Refusal);
+    }
+
+    [Fact]
+    public async Task Another_stake_racing_on_one_panel_is_refused_not_thrown()
+    {
+        var (world, _, round, db) = await OpenedAsync();
+        await using var _db = db;
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+
+        var outcomes = await Task.WhenAll(
+            Enumerable.Range(1, 8).Select(i => Task.Run(() => world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 1_000L * i), round.Id, Ct), Ct)));
+
+        Assert.Single(outcomes, o => o.Refusal is null);
+        Assert.All(outcomes.Where(o => o.Refusal is not null), o => Assert.Equal(AviatorBetRefusal.PanelTaken, o.Refusal));
+        var stake = outcomes.Single(o => o.Refusal is null).Stake;
+        Assert.Equal(100_000 - stake, await world.BalanceAsync(player.Main, Ct));
+    }
+
     // ---- Hand cash-outs ----
 
     [Fact]
@@ -152,7 +191,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         var again = await world.Store.CashOutAsync(player.Id, 1, Ct);
 
         Assert.Equal(AviatorCashOutFate.AlreadyCashedOut, again.Fate);
-        Assert.Equal((first.Rate, first.Won, first.Balance), (again.Rate, again.Won, again.Balance));
+        Assert.Equal((first.Rate, first.Won), (again.Rate, again.Won));
         Assert.Equal(1, await world.TransactionsAsync(round.Id, TransactionKind.Settle));
     }
 
@@ -229,7 +268,6 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(100_000 - 20_001 + 15_001, await world.BalanceAsync(player.Main, Ct));
         var row = await world.BetRowAsync(round.Id, player.Id, 1, Ct);
         Assert.True(row.Auto);
-        Assert.Equal(100_000 - 20_001 + 15_001, row.BalanceAfter);
     }
 
     [Fact]
@@ -271,7 +309,6 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(
             [AviatorBetStatus.CashedOut, AviatorBetStatus.CashedOut, AviatorBetStatus.Lost, AviatorBetStatus.Lost],
             rows.Select(r => r.Status));
-        Assert.Equal(100_000 - 20_001 + 15_001 + 25_000, rows[0].BalanceAfter);
         Assert.Equal(1, await world.TransactionsAsync(round.Id, TransactionKind.Settle));
         await world.AssertBooksBalanceAsync();
     }
@@ -292,6 +329,29 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
 
         var one = Assert.Single(await world.Store.PayDueAutoCashOutsAsync(round.Id, Ct));
         Assert.Equal((2, 130), (one.Panel, one.Rate));
+    }
+
+    [Fact]
+    public async Task The_beat_racing_a_rate_changed_pays_nothing_wrong_and_does_not_throw()
+    {
+        var (world, lease, round, db) = await OpenedAsync();
+        await using var _db = db;
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 110), Ct);
+        await world.LiftAsync(lease, round.Id, 900, flownMs: 3_000, Ct);
+
+        var both = await Task.WhenAll(
+            Task.Run(() => world.Store.PayDueAutoCashOutsAsync(round.Id, Ct), Ct),
+            Task.Run(async () =>
+            {
+                await world.Store.SetAutoRateAsync(player.Id, 1, 800, Ct);
+                return (IReadOnlyList<AviatorAutoPaid>)[];
+            }, Ct));
+
+        // Paid its old rate if the beat came first; else still open at the new one. Never another rate.
+        var row = await world.BetRowAsync(round.Id, player.Id, 1, Ct);
+        Assert.True(row.Status == AviatorBetStatus.Open || row.CashRate == 110, $"{row}");
+        Assert.True(both[0].Count <= 1);
     }
 
     [Fact]
@@ -442,7 +502,9 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         Assert.Equal([AviatorBetStatus.CashedOut, AviatorBetStatus.Refunded, AviatorBetStatus.Refunded], rows.Select(r => r.Status));
         await world.AssertBooksBalanceAsync();
 
-        // Refunded, the game goes on at once.
+        // Refunded, the game goes on once the end has been told: not at once, the narrator looks four times a second.
+        Assert.Null(await world.Store.OpenAsync(successor, RoundSchedule.Default, 1, Ct));
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(5), Ct);
         Assert.NotNull(await world.Store.OpenAsync(successor, RoundSchedule.Default, 1, Ct));
     }
 

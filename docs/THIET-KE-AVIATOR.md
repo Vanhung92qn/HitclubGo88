@@ -115,14 +115,14 @@ Hệ quả:
 
 | Cột | Ghi chú |
 |---|---|
-| `status` | 1 Open · 2 Closed (cất cánh) · 3 Settled · 4 Voided · 5 Voiding · 6 Flying. Giữ 3, 4 như mọi game cho hàm báo cáo P7b |
+| `status` | 1 Open · 2 Closed · 3 Settled · 4 Voided · 5 Voiding, cùng mã với mọi game. **Đang bay là status 2 có `flying_at`**, không có status riêng: hàm báo cáo P7b và game-probe đọc như mọi game |
 | `opens_at`, `closes_at`, `flies_at`, `ends_at`… | Lịch chép lúc mở |
 | `script_seed` | Hạt giống `FlightScript`, ghi lúc mở, an toàn với client |
 | `crash_rate`, `crash_ms`, `flying_at`, `crash_at` | **NULL tới lúc bay.** `crash_at = flying_at + crash_ms` |
 | `steered` | Bị cần gạt can thiệp (bước 9) |
 | `settled_at`, `voided_at` | Chỉ mục xoá nén |
 
-Trigger chỉ khẳng định (không tác dụng phụ): bước trạng thái hợp lệ `1→2→6→3`, `1→5→4`, `2→5→4`, `6→5→4`; không đổi `crash_rate`/`crash_at` sau khi `status` rời 6.
+Trigger chỉ khẳng định (không tác dụng phụ): bước trạng thái hợp lệ `1→2→3`, `1→5→4`, `2→5→4`, và bước cất cánh thành bay (`flying_at` từ NULL sang có, status giữ 2); cụm điểm nổ chỉ ghi một lần ở bước đó.
 
 **`game.aviator_bet`** — khoá chính `id`, `UNIQUE(round_id, player_id, eid)`, `eid IN (1,2)`.
 
@@ -165,7 +165,7 @@ Tổng 0. Ký quỹ luôn bằng tổng vốn lệnh còn mở.
 
 ### 6.3 Nổ (quyết toán)
 
-Một giao dịch, khoá `av:settle:{round}`: `UPDATE round SET status = 3 WHERE id AND status = 6 AND crash_at <= clock_timestamp()` và kiểm số dòng = 1, kèm rào epoch. Trong cùng giao dịch:
+Một giao dịch, khoá `av:settle:{round}`: `UPDATE round SET status = 3 WHERE id AND status = 2 AND crash_at <= clock_timestamp()` và kiểm số dòng = 1, kèm rào epoch và điều kiện người lái còn giữ từ lúc bay (`acquired_at <= flying_at`). Nếu mọi lệnh đã chốt giữa lúc đọc danh sách khoá và lúc vào giao dịch thì rollback, đọc lại rồi đi đường không có tiền (bài đua bắt được, xem `NHAT-KY.md`). Trong cùng giao dịch:
 
 - Lệnh Open có `auto_rate ≤ crash_rate` ⇒ CashedOut ở đúng `auto_rate` (người lái có thể đã trễ tick, tiền vẫn đúng).
 - Lệnh Open còn lại ⇒ Lost.
@@ -173,7 +173,7 @@ Một giao dịch, khoá `av:settle:{round}`: `UPDATE round SET status = 3 WHERE
 
 ### 6.4 Huỷ-hoàn
 
-`→5→4`, khoá `av:void:{round}`: mọi lệnh Open ⇒ Refunded, `−escrow +player_main` đúng vốn. Lệnh đã chốt không đổi.
+`→5→4`, khoá `av:void:{round}`: mọi lệnh Open ⇒ Refunded, `−escrow +player_main` đúng vốn. Lệnh đã chốt không đổi. Ván kế chờ cùng quãng nghỉ như sau khi nổ, để người kể kịp báo.
 
 ### 6.5 Đối soát (`LedgerReconciler.Aviator.cs`)
 
@@ -189,9 +189,10 @@ Thêm vào `GameSwitches.StatusSql`, `HistoryRounds`, `report.round_positions`.
 
 ```
 BEGIN
-  SELECT status, flying_at, crash_at … FROM aviator_round WHERE id = $1 FOR SHARE;
+  (sổ cái đã khoá ví, ký quỹ, house_capital tăng dần)
+  SELECT status, flying_at, crash_ms … FROM aviator_round WHERE id = $1 FOR SHARE;
   SELECT clock_timestamp();              -- câu RIÊNG, sau khi đã có khoá
-  nếu status ≠ 6 hoặc clock ≥ crash_at  ⇒ từ chối "Phụng đã chết"
+  chưa bay ⇒ "Phụng chưa bay"; status ≠ 2 hoặc flown ≥ crash_ms ⇒ "Phụng đã chết"
   rate = RateCurve.AtMs(floor(clock − flying_at))
   UPDATE aviator_bet SET status = 2, cash_rate = rate, won = … WHERE id AND status = 1;  -- kiểm số dòng
   ledger post
@@ -200,10 +201,10 @@ COMMIT → 1952
 
 Vì sao đúng:
 
-- **Khoá:** nổ là `UPDATE` dòng ván, xung đột với `FOR SHARE`. Chốt đã giữ khoá xong trước khi nổ áp dụng; chốt đến sau đọc được status 3 và bị từ chối. Các chốt không chặn nhau ở dòng ván.
+- **Khoá:** mọi đường tiền của ván khoá ký quỹ trước, nên chốt lời và nổ xếp hàng ngay ở đó; nổ là `UPDATE` dòng ván, `FOR SHARE` là lớp thứ hai. Chốt đến sau đọc được status 3 và bị từ chối. Đột biến bỏ `FOR SHARE` vẫn xanh vì lý do này. Các chốt cùng ván xếp hàng trên ký quỹ: đó là phần lớn độ trễ khi chốt đồng loạt (§8.4).
 - **Đồng hồ:** chỉ một đồng hồ, của DB. Người lái chết hoặc trễ thì `clock ≥ crash_at` vẫn chặn, nên chốt lời không thể thành công sau điểm nổ dù ván chưa kịp đóng.
-- 🔴 **Câu đọc đồng hồ phải tách riêng:** nếu `clock_timestamp()` nằm cùng câu `FOR SHARE`, thời gian có thể tính trước khi chờ khoá xong. Có đột biến cho điều này.
-- **Tự chốt:** `1953` đi cùng đường khoá và cùng kiểm `clock < crash_at`; không thế thì đặt `auto = 1,01` lúc người lái đang trễ sau mốc nổ sẽ được trả ở bước quyết toán. Đặt `M` ≤ hệ số hiện tại ⇒ chốt ngay theo hệ số hiện tại (client gửi đôi `1953` + `1952`, BD:605).
+- 🔴 **Câu đọc đồng hồ phải tách riêng và đi sau mọi khoá:** nếu không, thời gian có thể tính trước khi chờ khoá xong.
+- **Tự chốt:** `1953` đi cùng đường khoá và cùng kiểm `clock < crash_at`; không thế thì đặt `auto = 1,01` lúc người lái đang trễ sau mốc nổ sẽ được trả ở bước quyết toán. Trigger đọc đồng hồ một lần nữa: sát mốc nổ thì trả `TooLate`, không đóng socket. Đặt `M` ≤ hệ số hiện tại ⇒ chốt ngay theo hệ số hiện tại (client gửi đôi `1953` + `1952`, BD:605); `1952` thứ hai không được trả lời, nếu không client vẽ thắng hai lần.
 - **Hệ số là của server:** client gửi `{eid}`, không gửi hệ số.
 
 ## 8. Người lái, người kể
@@ -233,7 +234,15 @@ Chạy ở **mọi** host, phát cho watch trên host đó (L4 của cổng):
 
 Mỗi socket có một vòng việc. Khung kể đi bằng **một lượt gộp** (`_queued` của watch, khuôn `RongHoWatcher`), `1952` là `Ordered`. 914 khoảng 1 khung mỗi 1–2,5 s, 902/1955 gộp 400 ms, nên hàng việc gần như rỗng khi lệnh chốt tới.
 
-Đo thật: histogram đọc-khung → `COMMIT` của `1952` theo `ReadAt`, và công cụ `probe-aviator` trong LoadGen (N socket xem + K người chốt cùng lúc). Báo p50/p95/p99 trong `NHAT-KY.md`. Ngưỡng đề xuất p99 ≤ 100 ms ở 200 socket; không đạt thì báo số đo, không tự thêm hạ tầng. `house_capital` là dòng nóng tiềm tàng: số đo sẽ cho biết, theo tiền lệ M1 của P6.
+Đo thật (2026-11-01, máy viết mã dùng chung, PostgreSQL cục bộ `fsync=on`): histogram `aviator.cashout.latency` (đọc khung → `COMMIT`) và bài `Aviator_latency_of_a_cash_out_through_the_socket_is_measured` (gửi `1952` → nhận trả lời, 30 socket đang xem):
+
+| Tình huống | p50 | tối đa |
+|---|---|---|
+| Chốt từng người | 7,2 ms | 25,7 ms |
+| 15 người chốt cùng lúc | 41,5 ms | 75,3 ms |
+| 40 người cùng lúc, gọi thẳng bộ lưu | 161–221 ms | 342–385 ms |
+
+Khung bay không làm trễ chốt lời; khi chốt đồng loạt, các lệnh xếp hàng trên ký quỹ và `house_capital`, mỗi `COMMIT` vài ms. Đủ cho sandbox một người chơi, nên chưa tối ưu. **Khác plan:** không viết `probe-aviator` trong LoadGen, bài đo qua socket thật đã trả lời câu hỏi; số trên VPS đo khi lead deploy.
 
 ## 9. Host chết
 
@@ -244,8 +253,9 @@ Mỗi socket có một vòng việc. Khung kể đi bằng **một lượt gộp
 | Closed (cất cánh) | Huỷ-hoàn cả ván | Hoàn đủ |
 | Flying, lease **được trao** (xả) | Bay tiếp tới `crash_at`, kể cả đã qua: quyết toán như thường | §6.3 |
 | Flying, lease **hết hạn** (người lái chết) | **Huỷ-hoàn lệnh còn mở** kể cả có auto (Q8) | Đã chốt giữ nguyên |
+| Flying, chính người lái đứng quá hạn lease rồi gia hạn lại | Bay tiếp; nếu quyết toán bị từ chối thì hỏi lại lượt giữ, không treo | §6.3 hoặc hoàn |
 
-Trong lúc không có người lái (tối đa ~11 s: lease 10 s + xin 1 s), host còn lại vẫn nhận chốt lời tới `crash_at`, sau đó từ chối. Người chơi nhận `1` "Phiên bị huỷ, đã hoàn cược", `914` nổ, `907`, rồi `100` làm mới số dư. Ván huỷ không vào `gr`.
+Trong lúc không có người lái (tối đa ~11 s: lease 10 s + xin 1 s), host còn lại vẫn nhận chốt lời tới `crash_at`, sau đó từ chối. Người có lệnh được hoàn nhận `202` + `100` (số dư đọc lại), rồi `1` "Phiên bị huỷ, đã hoàn cược"; không gửi `914` nổ vì ván không có điểm nổ để nói. Ván huỷ không vào `gr`.
 
 Host xả (`SIGTERM`) mà không có người kế: huỷ-hoàn lệnh còn mở ngay trước khi thoát (CLAUDE.md §8). Không kịp thì lease hết hạn và lần khởi động sau xử theo dòng cuối. Bắt buộc có test giết host ở từng pha.
 
@@ -282,6 +292,22 @@ Host xả (`SIGTERM`) mà không có người kế: huỷ-hoàn lệnh còn mở
 | 10 | Hũ (Q4) | Theo phương án chủ dự án chọn | |
 
 Bước 8–10 chờ lõi. Câu chữ và số trên trang admin viết khi tới bước.
+
+**Danh sách kiểm trên client thật (bước 7, cho lead và chủ dự án sau khi gộp, deploy, phát hành, mở `game-switch 506 open`):**
+
+1. Vào game từ sảnh: nhật ký mạng có `/ws/dual?token=…`, không có `khong-cau-hinh.invalid`; khung đầu tiên gửi đi là `[1,"XGame",…]`.
+2. Số phiên `#sid`, bảng lịch sử hệ số, đếm ngược 8 s hiện đúng; số dư đúng với sổ cái.
+3. Đặt cược ô 1, mở thêm ô 2: hai ô hiện tiền riêng. Thử "All in" trên 100 triệu: hiện "Mức cược không hợp lệ".
+4. Xem một chuyến: phượng cất cánh rồi đổi làn, thiên thạch bay qua không trúng, lông vũ bay vào ô hũ, không ván nào quá 4 lông. Hệ số trên màn hình khớp đồng hồ (×2 ở khoảng 12 s).
+5. Bấm "Rút tiền" giữa chuyến: bong bóng tiền, số dư tăng đúng `wm`; đối chiếu `game.aviator_bet`.
+6. Đặt "Auto rút tiền" ở ×1,50 rồi đóng tab trước khi tới: vào lại thấy đã được trả đúng ×1,50.
+7. Để thua một ván: nút báo thất bại, `#sid` kế tiếp hiện đúng, tab "Lịch sử" có dòng thua với tiền cược đúng.
+8. Bấm "Khoe" sau khi thắng: khung chat hiện "khoe thắng x… …". Gõ tay ký tự `Ě`: dòng không xuất hiện.
+9. Các tab: Xếp hạng, Lịch sử hũ (rỗng), Người trong phòng, Hướng dẫn; nút quay về sảnh hoạt động.
+10. Đóng công tắc khi đang trong game: ván đang chạy bay nốt, sau đó màn bảo trì, tự nối lại 6 s một lần.
+11. `reconcile` sạch; đo lại độ trễ qua `aviator.cashout.latency` trên VPS.
+
+**Trạng thái 2026-11-01:** bước 1–7 và soát đối kháng xong trên nhánh, chờ lead gộp. Chi tiết và kết quả đột biến: `NHAT-KY.md`. Chỗ khác plan: không có `probe-aviator` (§8.4); đột biến M4 thực chất là bỏ `FOR SHARE`, còn xanh cùng M6 vì có lớp bảo vệ khác, các số khác đánh theo `NHAT-KY.md`.
 
 ## 12. Câu hỏi và quyết định
 

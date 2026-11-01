@@ -143,7 +143,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     {
         await using var command = dataSource.CreateCommand(
             """
-            SELECT b.id, b.player_id, p.display_name, b.eid, b.stake, b.status, b.cash_rate, b.won, b.auto, b.balance_after
+            SELECT b.id, b.player_id, p.display_name, b.eid, b.stake, b.status, b.cash_rate, b.won, b.auto
               FROM game.aviator_bet AS b
               JOIN identity.player AS p ON p.id = b.player_id
              WHERE b.round_id = $1
@@ -164,8 +164,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                 (AviatorBetStatus)reader.GetInt16(5),
                 MaybeInt(reader, 6),
                 reader.IsDBNull(7) ? null : reader.GetInt64(7),
-                reader.GetBoolean(8),
-                reader.IsDBNull(9) ? null : reader.GetInt64(9)));
+                reader.GetBoolean(8)));
         }
 
         return bets;
@@ -177,7 +176,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
     /// <summary>
     /// Opens the next round, its schedule from the database's clock, the sky's seed from the caller. Null when it cannot: the lease
-    /// is not held, the switch is closed, the newest round is still live, or it settled and its rest has not passed.
+    /// is not held, the switch is closed, the newest round is still live, or it ended and its rest has not passed: a refunded round's end is told too.
     /// </summary>
     public async Task<AviatorRoundRecord?> OpenAsync(AviatorLease lease, RoundSchedule schedule, long scriptSeed, CancellationToken cancellationToken)
     {
@@ -198,14 +197,13 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
              WHERE {HeldBy(null, "$1", "$2", "$3")}
                AND {GameSwitchStore.IsOpen("$3")}
                AND NOT EXISTS (SELECT 1
-                                 FROM (SELECT p.status, p.settled_at, p.crash_to_end_ms, p.rest_ms
+                                 FROM (SELECT p.status, coalesce(p.settled_at, p.voided_at) AS ended_at, p.crash_to_end_ms, p.rest_ms
                                          FROM game.aviator_round AS p
                                         WHERE p.game_id = $3
                                         ORDER BY p.gn DESC
                                         LIMIT 1) AS last
                                 WHERE last.status IN ({(short)AviatorRoundStatus.Open}, {(short)AviatorRoundStatus.Closed}, {(short)AviatorRoundStatus.Voiding})
-                                   OR (last.status = {(short)AviatorRoundStatus.Settled}
-                                       AND clock.at < last.settled_at + (last.crash_to_end_ms + last.rest_ms) * interval '1 millisecond'))
+                                   OR clock.at < last.ended_at + (last.crash_to_end_ms + last.rest_ms) * interval '1 millisecond')
             ON CONFLICT DO NOTHING
             RETURNING {RoundColumns.Replace("r.", "n.", StringComparison.Ordinal)}
             """,
@@ -366,7 +364,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                         }
 
                         var credits = outcome.Bets.Where(b => b.Returned > 0).GroupBy(b => b.PlayerId).ToDictionary(g => g.Key, g => g.Sum(b => b.Returned));
-                        await WriteCrashAsync(context, outcome, id => balances[mains[id]] + credits.GetValueOrDefault(id), ct).ConfigureAwait(false);
+                        await WriteCrashAsync(context, outcome, ct).ConfigureAwait(false);
 
                         var postings = new List<Posting>(credits.Count + 2);
                         if (outcome.Escrow != 0)
@@ -479,7 +477,26 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     /// close waits for it, or it for the close) and on the database's clock. Resend one whose outcome was not known as it is: its key
     /// (round, player, panel) and intent find what the first attempt did. Another stake on a taken panel is refused before the key is met.
     /// </summary>
-    public async Task<AviatorBetOutcome> PlaceBetAsync(AviatorBetRequest request, CancellationToken cancellationToken)
+    public async Task<AviatorBetOutcome> PlaceBetAsync(AviatorBetRequest request, CancellationToken cancellationToken) =>
+        await ReadBettingRoundAsync(cancellationToken).ConfigureAwait(false) is { } round
+            ? await PlaceBetAsync(request, round, cancellationToken).ConfigureAwait(false)
+            : new AviatorBetOutcome(AviatorBetRefusal.Closed, false, 0, null);
+
+    /// <summary>The round taking bets now, if any: what a bet and its retries are pinned to.</summary>
+    public async Task<long?> ReadBettingRoundAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"SELECT r.id FROM game.aviator_round AS r WHERE r.game_id = $1 AND r.status = {(short)AviatorRoundStatus.Open}",
+            QuickStatement);
+        command.Parameters.Add(Smallint(GameId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?;
+    }
+
+    /// <summary>
+    /// The bet on round <paramref name="roundId"/>. 🔴 A retry names the same round: a first attempt that did commit is found by its row whatever the round has
+    /// become since, never answered "closed" with its money in the escrow (CLAUDE.md rule 10).
+    /// </summary>
+    public async Task<AviatorBetOutcome> PlaceBetAsync(AviatorBetRequest request, long roundId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (BetAdmission.Check(request.Panel, request.Stake, request.AutoRate) != BetVerdict.Accepted)
@@ -488,32 +505,17 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         }
 
         await using var find = dataSource.CreateCommand(
-            $"""
-            SELECT r.id, b.stake, b.auto_rate
-              FROM game.aviator_round AS r
-              LEFT JOIN game.aviator_bet AS b ON b.round_id = r.id AND b.player_id = $2 AND b.eid = $3
-             WHERE r.game_id = $1 AND r.status = {(short)AviatorRoundStatus.Open}
-            """,
+            "SELECT b.stake FROM game.aviator_bet AS b WHERE b.round_id = $1 AND b.player_id = $2 AND b.eid = $3",
             QuickStatement);
-        find.Parameters.Add(Smallint(GameId));
+        find.Parameters.Add(Bigint(roundId));
         find.Parameters.Add(Bigint(request.PlayerId));
         find.Parameters.Add(Smallint((short)request.Panel));
-        long roundId;
-        await using (var reader = await find.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        if (await find.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long held)
         {
-            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                return new AviatorBetOutcome(AviatorBetRefusal.Closed, false, 0, null);
-            }
-
-            roundId = reader.GetInt64(0);
-            if (!reader.IsDBNull(1))
-            {
-                var same = reader.GetInt64(1) == request.Stake && MaybeInt(reader, 2) == request.AutoRate;
-                return same
-                    ? new AviatorBetOutcome(null, AlreadyTaken: true, request.Stake, null)
-                    : new AviatorBetOutcome(AviatorBetRefusal.PanelTaken, false, reader.GetInt64(1), null);
-            }
+            // The automatic rate may have moved since (frame 1953): the stake says whether this is the same bet.
+            return held == request.Stake
+                ? new AviatorBetOutcome(null, AlreadyTaken: true, request.Stake, null)
+                : new AviatorBetOutcome(AviatorBetRefusal.PanelTaken, false, held, null);
         }
 
         var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, [request.PlayerId], cancellationToken).ConfigureAwait(false);
@@ -604,6 +606,11 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         {
             return new AviatorBetOutcome(refused.Refusal, false, 0, null);
         }
+        catch (IdempotencyConflictException)
+        {
+            // Another socket of the player took the panel between the look above and this, with another stake: the ledger took the first and nothing of this.
+            return new AviatorBetOutcome(AviatorBetRefusal.PanelTaken, false, 0, null);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -631,7 +638,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         // Every open automatic rate the bird can reach, with how far it has flown: the rate of now is the curve's, in C#.
         await using var due = dataSource.CreateCommand(
             $"""
-            SELECT b.id, b.round_id, b.player_id, b.eid, b.stake, b.status, b.cash_rate, b.won, b.balance_after, b.auto_rate,
+            SELECT b.id, b.round_id, b.player_id, b.eid, b.stake, b.status, b.cash_rate, b.won, b.auto_rate,
                    r.flying_at, clock_timestamp()
               FROM game.aviator_round AS r
               JOIN game.aviator_bet AS b ON b.round_id = r.id AND b.status = {(short)AviatorBetStatus.Open} AND b.auto_rate IS NOT NULL
@@ -645,7 +652,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                var flownMs = (long)Math.Floor((reader.GetFieldValue<DateTimeOffset>(11) - reader.GetFieldValue<DateTimeOffset>(10)).TotalMilliseconds);
+                var flownMs = (long)Math.Floor((reader.GetFieldValue<DateTimeOffset>(10) - reader.GetFieldValue<DateTimeOffset>(9)).TotalMilliseconds);
                 var bet = ReadFound(reader);
                 if (bet.AutoRate <= RateCurve.AtMs(flownMs))
                 {
@@ -673,7 +680,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         switch (bet.Status)
         {
             case AviatorBetStatus.CashedOut:
-                return new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, bet.CashRate, bet.Won, bet.BalanceAfter);
+                return new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, bet.CashRate, bet.Won);
             case AviatorBetStatus.Lost or AviatorBetStatus.Refunded:
                 return new AviatorCashOutOutcome(AviatorCashOutFate.TooLate);
         }
@@ -772,8 +779,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                         await using (var pay = context.CreateCommand(
                             $"""
                             UPDATE game.aviator_bet AS b
-                               SET status = {(short)AviatorBetStatus.CashedOut}, cash_rate = $2, won = $3, auto = $4, cashed_at = $5, balance_after = $6
-                             WHERE b.id = $1 AND b.status = {(short)AviatorBetStatus.Open}
+                               SET status = {(short)AviatorBetStatus.CashedOut}, cash_rate = $2, won = $3, auto = $4, cashed_at = $5
+                             WHERE b.id = $1 AND b.status = {(short)AviatorBetStatus.Open} AND (NOT $4 OR b.auto_rate = $2)
                             """))
                         {
                             pay.Parameters.Add(Bigint(bet.Id));
@@ -781,7 +788,6 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                             pay.Parameters.Add(Bigint(won));
                             pay.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = auto });
                             pay.Parameters.Add(Timestamp(clock));
-                            pay.Parameters.Add(Bigint(balance));
                             if (await pay.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
                             {
                                 throw new AlreadyLeftOpenException();
@@ -826,7 +832,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
         var stored = ReadFound(reader);
         return stored.Status == AviatorBetStatus.CashedOut
-            ? new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, stored.CashRate, stored.Won, stored.BalanceAfter)
+            ? new AviatorCashOutOutcome(AviatorCashOutFate.AlreadyCashedOut, stored.CashRate, stored.Won)
             : new AviatorCashOutOutcome(AviatorCashOutFate.TooLate);
     }
 
@@ -893,9 +899,17 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         {
             write.Parameters.Add(Bigint(bet.Id));
             write.Parameters.Add(MaybeInteger(rate));
-            if (await write.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            try
             {
-                return AviatorAutoFate.NoBet;
+                if (await write.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+                {
+                    return AviatorAutoFate.NoBet;
+                }
+            }
+            catch (PostgresException refused) when (refused.SqlState == "GAM04")
+            {
+                // The trigger's clock read past the crash, a moment after the one above: too late, as it says.
+                return AviatorAutoFate.TooLate;
             }
         }
 
@@ -909,7 +923,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
     private const string FindBetSql =
         """
-        SELECT b.id, b.round_id, b.player_id, b.eid, b.stake, b.status, b.cash_rate, b.won, b.balance_after, b.auto_rate
+        SELECT b.id, b.round_id, b.player_id, b.eid, b.stake, b.status, b.cash_rate, b.won, b.auto_rate
           FROM game.aviator_bet AS b
         """;
 
@@ -941,8 +955,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         (AviatorBetStatus)reader.GetInt16(5),
         MaybeInt(reader, 6),
         reader.IsDBNull(7) ? null : reader.GetInt64(7),
-        reader.IsDBNull(8) ? null : reader.GetInt64(8),
-        MaybeInt(reader, 9));
+        MaybeInt(reader, 8));
 
     private async Task<Dictionary<long, AccountId>> MainsOfAsync(List<long> players, long roundId, CancellationToken cancellationToken)
     {
@@ -982,7 +995,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         return bets;
     }
 
-    private static async Task WriteCrashAsync(LedgerTransactionContext context, CrashOutcome outcome, Func<long, long> balanceAfter, CancellationToken cancellationToken)
+    private static async Task WriteCrashAsync(LedgerTransactionContext context, CrashOutcome outcome, CancellationToken cancellationToken)
     {
         var paid = outcome.Bets.Where(b => b.Rate is not null).ToList();
         if (paid.Count > 0)
@@ -990,14 +1003,13 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             await using var pay = context.CreateCommand(
                 $"""
                 UPDATE game.aviator_bet AS b
-                   SET status = {(short)AviatorBetStatus.CashedOut}, cash_rate = v.rate, won = v.won, auto = true, cashed_at = clock_timestamp(), balance_after = v.balance
-                  FROM unnest($1::bigint[], $2::integer[], $3::bigint[], $4::bigint[]) AS v(id, rate, won, balance)
+                   SET status = {(short)AviatorBetStatus.CashedOut}, cash_rate = v.rate, won = v.won, auto = true, cashed_at = clock_timestamp()
+                  FROM unnest($1::bigint[], $2::integer[], $3::bigint[]) AS v(id, rate, won)
                  WHERE b.id = v.id AND b.status = {(short)AviatorBetStatus.Open}
                 """);
             pay.Parameters.Add(Bigints(paid.Select(b => b.BetId)));
             pay.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Integer, Value = paid.Select(b => b.Rate!.Value).ToArray() });
             pay.Parameters.Add(Bigints(paid.Select(b => b.Returned)));
-            pay.Parameters.Add(Bigints(paid.Select(b => balanceAfter(b.PlayerId))));
             if (await pay.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != paid.Count)
             {
                 throw new InvalidOperationException("A crash paid other bets than it read.");
@@ -1089,7 +1101,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = values.ToArray() };
 
     /// <summary>A bet as a cash-out finds it. <see cref="AutoRate"/> is what an automatic one pays.</summary>
-    private sealed record FoundBet(long Id, long RoundId, long PlayerId, int Panel, long Stake, AviatorBetStatus Status, int? CashRate, long? Won, long? BalanceAfter, int? AutoRate);
+    private sealed record FoundBet(long Id, long RoundId, long PlayerId, int Panel, long Stake, AviatorBetStatus Status, int? CashRate, long? Won, int? AutoRate);
 
     /// <summary>A transition inside a ledger transaction did not apply: the work rolls everything back.</summary>
     private sealed class TransitionRefusedException() : Exception("The aviator round transition did not apply.");

@@ -48,8 +48,8 @@ public sealed record AviatorRoundRecord(
     /// <summary>In the air: closed, flying_at set.</summary>
     public bool IsFlying => Status == AviatorRoundStatus.Closed && FlyingAt is not null;
 
-    /// <summary>When the next round may open after this one settled.</summary>
-    public DateTimeOffset? NextAt => SettledAt?.AddMilliseconds(CrashToEndMs + RestMs);
+    /// <summary>When the next round may open after this one ended, settled or refunded: the narrator needs the time to tell its end (§9).</summary>
+    public DateTimeOffset? NextAt => (SettledAt ?? VoidedAt)?.AddMilliseconds(CrashToEndMs + RestMs);
 }
 
 /// <summary>
@@ -88,8 +88,7 @@ public sealed record AviatorBetRow(
     AviatorBetStatus Status,
     int? CashRate,
     long? Won,
-    bool Auto,
-    long? BalanceAfter);
+    bool Auto);
 
 /// <summary>A bet as a player asks it.</summary>
 public sealed record AviatorBetRequest(long PlayerId, long LoginId, int Panel, long Stake, int? AutoRate);
@@ -136,7 +135,7 @@ public enum AviatorCashOutFate
     NoBet,
 }
 
-/// <summary>A cash-out's answer. <see cref="Rate"/>, <see cref="Won"/>, <see cref="Balance"/> are known when paid.</summary>
+/// <summary>A cash-out's answer. <see cref="Rate"/> and <see cref="Won"/> are known when paid; <see cref="Balance"/> when paid now, read under the lock.</summary>
 public sealed record AviatorCashOutOutcome(AviatorCashOutFate Fate, int? Rate = null, long? Won = null, long? Balance = null);
 
 /// <summary>What setting or clearing an automatic rate came to.</summary>
