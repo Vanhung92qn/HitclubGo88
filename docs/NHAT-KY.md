@@ -5,6 +5,16 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Aviator / Sun Phụng (gid 506): hợp đồng dây + thiết kế, chờ chủ dự án duyệt
+
+- **Việc:** làn `game/aviator` (`C:\game-aviator`). Đọc mã client và ảnh hướng dẫn, viết `docs/HOP-DONG-AVIATOR.md`, `docs/THIET-KE-AVIATOR.md`. **Chưa có mã.**
+- **Điều mới từ nguồn, khác giả định ban đầu:** khung 914 là sự kiện, không phải nhịp đếm (client tự tính hệ số, `AviatorGamePlay.ts:256-282`); `ws_aviator` không có khoá get-bid ghi đè và không có `?token=` (một vá client là bắt buộc); `103` là dòng chat `Ě <hệ số> <tiền>` do server dựng; `1952` ghi đè số dư **không kiểm `uid`** nên chỉ gửi đúng người; client tự giữ cược phiên sau và "giữ để cược tự động".
+- **Cạm bẫy đã ghi trong thiết kế:** đọc `clock_timestamp()` phải là câu riêng sau `FOR SHARE`; `av:cash` có hệ số đổi theo thời gian nên lần thử lại phải dừng ở `UPDATE … WHERE status = 1`; `1953` phải kiểm mốc nổ, nếu không người lái trễ sẽ trả lệnh tự chốt đặt sau điểm nổ; không gửi quá 4 lông vũ một ván; chặn `Ě`, `Ř` trong chat thường.
+- **Kiểm:** chưa có test (chỉ tài liệu). Mỗi dẫn `file:dòng` đọc trực tiếp; số giây của đường cong và phân phối điểm nổ tính bằng script.
+- **Chờ:** chủ dự án trả lời Q1–Q9 (`THIET-KE-AVIATOR.md` §12), lead đọc diff một dòng `SocketSession` khi tới bước 5.
+
+---
+
 ## 2026-10-31 — Poker, Xì Tố: chơi thử bằng client thật hai, ba ghế; sửa lỗi trang mua chip hai lần khi vào bàn
 
 - **Việc:** lead chờ mật khẩu tài khoản thứ hai, chủ dự án: "bạn có thể tự test cũng được". Không phải tạo tài khoản: mật khẩu chủ dự án đưa
