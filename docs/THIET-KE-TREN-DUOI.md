@@ -1,5 +1,5 @@
 # Thiết kế — TRÊN DƯỚI / Cao Thấp (gid 206), đi hết đường tiền
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **CHỜ chủ dự án duyệt §13, chưa code**.
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B).
 
 Hợp đồng dây: `docs/HOP-DONG-TREN-DUOI.md`. Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Làn: worktree `C:\game-trenduoi`, nhánh `game/trenduoi`; migration V180–V189, dấu EF từ `20261101030000`, `AccountKind` 29, `LedgerReferenceKind` 16.
 
@@ -40,13 +40,13 @@ Nguồn: ảnh luật (hợp đồng §10) và mã client. Điểm ảnh không 
 6. **Trần tiền (`ng`):** `up`/`down` không được vượt `MaxCredit` (mặc định 100 tỷ, cấu hình) để giữ số tiền trong tầm JavaScript (rule 13) ⇒ `ng = true`, chỉ còn dừng. Đoán lúc đó bị từ chối: "Đã đạt mức tối đa, hãy nhấn Lượt mới".
 7. **Hết giờ:** mỗi lần lật có 120 s (TDGV:142; ảnh). Hết giờ server chọn hướng ngẫu nhiên trong các hướng được phép, đoán thay. Trạng thái `ng`: dừng thay. Lặp lại mỗi 120 s tới khi phiên kết thúc **[Q5]**.
 
-Mô phỏng 300.000 phiên, bảng trên, luôn đoán hướng có nhiều lá hơn:
+Mô phỏng 300.000 phiên, bảng trên, luôn đoán hướng có nhiều lá hơn (RTP tính đúng: một lần đoán trả `1/13 + 0,9795 × 12/13` = 98,1% khi hoà, 90,4% khi thua, bất kể lá và hướng; AAA là số mô phỏng):
 
 | Cách chơi | Trùng hạng = hoà: RTP · AAA | Trùng hạng = thua: RTP · AAA |
 |---|---|---|
-| dừng sau 1 lần đoán | 98,1% · không | 90,3% · không |
-| dừng sau 3 lần | 94,3% · 1/840 | 73,9% · không |
-| dừng sau 6 lần | 88,7% · 1/243 | 54,6% · 1/1.829 |
+| dừng sau 1 lần đoán | 98,1% · không | 90,4% · không |
+| dừng sau 3 lần | 94,5% · 1/840 | 73,9% · không |
+| dừng sau 6 lần | 89,2% · 1/243 | 54,6% · 1/1.829 |
 | không dừng tới khi thua hoặc đủ AAA | 23,2% · 1/102 | 4,4% · 1/414 |
 
 ## 3. Kiến trúc
@@ -245,11 +245,11 @@ Không vá thì server vẫn đúng tiền: lệnh kế tiếp từ socket mới
 
 **Không nằm trong làn:** gộp `main`, deploy, mở công tắc, phát hành client. Thử bằng client thật làm sau khi lead deploy. `deploy/scripts/game-probe` sẽ thấy 206 đóng.
 
-## 13. Câu hỏi cho chủ dự án
+## 13. Câu hỏi cho chủ dự án — **đã chốt 2026-11-01: duyệt theo cột Đề xuất**
 
 | # | Câu hỏi | Đề xuất | Vì sao |
 |---|---|---|---|
-| **Q1** | Lá mới trùng hạng lá hiện? | **Hoà:** giữ `crd`, lá mới thành lá hiện | Ảnh không nói, bảng hệ số không phân biệt được. Lý lẽ: nếu trùng là thua thì đoán Dưới trên lá A có rủi ro 1/13 mà trả chỉ 0,98 lần, vô lý; nếu hoà thì đoán đó không thể thua, trả dưới 1 lần là hợp lý. RTP một bước: hoà 97,95%, thua 90,4% |
+| **Q1** | Lá mới trùng hạng lá hiện? | **Hoà:** giữ `crd`, lá mới thành lá hiện | Ảnh không nói, bảng hệ số không phân biệt được. Lý lẽ: nếu trùng là thua thì đoán Dưới trên lá A có rủi ro 1/13 mà trả chỉ 0,98 lần, vô lý; nếu hoà thì đoán đó không thể thua, trả dưới 1 lần là hợp lý. RTP một lần đoán: hoà 98,1%, thua 90,4% |
 | **Q2** | Bảng hệ số §2.4? | **Duyệt công thức** `0,9795 × 12/n` | Chỉ có một điểm dữ liệu (9♠). Hệ số < 1 ở `n = 12` là cố ý: với Q1 = hoà, đoán đó không thể thua |
 | **Q3** | Hũ: H1, H2 hay H3? | **H1** — hũ thật, AAA trả người chơi | Đúng luật in trên màn hình; khác `THIET-KE-HU.md` "hũ ảo" nên cần chủ dự án chốt |
 | **Q4** | Mầm, góp? | **Mầm 20×, góp 1%** | Khớp số trong ảnh và prefab (§8) |

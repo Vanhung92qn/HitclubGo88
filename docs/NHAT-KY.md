@@ -9,7 +9,9 @@ Mục mới nhất ở trên cùng.
 
 - **Việc:** mở làn `game/trenduoi` (`C:\game-trenduoi`); đọc client, viết `docs/HOP-DONG-TREN-DUOI.md`, `docs/THIET-KE-TREN-DUOI.md`. Chưa có mã.
 - **Phát hiện từ nguồn:** ngoài các ô đã biết còn `iF`, `iJ`, `ng`, `J`, `udr`, `ss.items`; ảnh luật `lc_td.png`: 3 lá A trong phiên ⇒ người chơi thắng hũ, hết 2 phút server tự chọn hướng; 1502 không mang số bước; client không gửi lại 1500 sau khi nối lại socket (cần một vá nhỏ).
-- **Suy từ ảnh:** hệ số `0,9795 × 12/n` khớp 2.350 / 1.679 ở 9♠; chỉ một điểm dữ liệu, chờ chủ dự án duyệt (Q2).
+- **Suy từ ảnh:** hệ số `0,9795 × 12/n` khớp 2.350 / 1.679 ở 9♠; chỉ một điểm dữ liệu, chủ dự án duyệt.
+- **Chủ dự án duyệt theo đề xuất** (Q1–Q7, `THIET-KE-TREN-DUOI.md` §13).
+- **Bước 1, luật thuần `Games.TrenDuoi`:** `Card`, `Paytable`, `SessionRules`, `AutoLose`; 35 bài xanh (đủ 13×13×2, 100.000 phiên mỗi kiểu). Đột biến: M1 hoà ↔ thua ⇒ 5 bài đỏ; M2 thêm 1 xu ở `Paid` ⇒ 8 bài đỏ; đã khôi phục. RTP một lần đoán tính đúng là 98,1% (Q1 ghi nhầm 97,95%, đã sửa).
 
 ---
 

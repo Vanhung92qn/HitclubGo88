@@ -1,5 +1,5 @@
 # Hợp đồng dây — Trên Dưới / Cao Thấp (gid 206)
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây đọc từ mã client; mục có nhãn [ĐỀ XUẤT] chờ chủ dự án duyệt (`THIET-KE-TREN-DUOI.md` §13). Chưa có mã server.
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây đọc từ mã client; chủ dự án duyệt thiết kế 2026-11-01 (`THIET-KE-TREN-DUOI.md` §13).
 
 **Nguồn:** `Client/assets/`, repo client `origin/main`. Mọi dòng dưới do người lập tự mở ngày 2026-11-01. Ký hiệu tệp:
 
