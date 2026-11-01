@@ -2185,7 +2185,11 @@ nhánh sửa chưa vào `main`). Chỉ lượt chạy trên staging mới nói �
 - **Tuyến Caddy:** `/lode/*` → gamehost, gộp `//` (client ghép `"/lode/" + "/cities"`); `caddy-selftest.sh` thêm 16 phép kiểm `/lode/`
   (tổng 149). get-bid: `lodeEndpoint` = `https://<host>/lode/`, `lodeWsEndpoint` = `wss://<host>/lode/live`.
 - **Chat và live:** phòng `lode` trong bộ nhớ từng gamehost như 303; phòng vé `lode_ticket` (client gửi sau mỗi lần đặt) server bỏ
-  qua. Bảng live chỉ hiện đài đã giữ bảng.
+  qua. Bảng live hiện đài đã giữ bảng, và đài đang quay thì hiện dần những số hai đường trực tiếp cùng có (`THIET-KE-LO-DE.md` §5.2).
+- **Hiện dần số (chỉ để xem, không chạm tiền):** host chỉ đọc hai đường trực tiếp trong cửa sổ xổ của miền và khi có người mở socket live.
+  Log cần xem: `Lô Đề live box: {nguồn}'s live feed of the {miền} did not read: …` (Warning, một lần mỗi đợt): nguồn đó đổi hình dạng hay
+  không đọc được, hộp live về hiện cả bảng lúc đủ, tiền không ảnh hưởng. Nguồn đổi hình dạng hẳn thì sửa `XsktLiveReader` / `MinhNgocLiveReader`
+  theo mẫu mới. Không có công tắc riêng: muốn ngừng đọc phải sửa mã rồi deploy.
 
 ### Lô Đề trên trang admin — thống kê 302 + 303, set kết quả và auto thua của 303 (2026-10-29, `THIET-KE-LO-DE.md` §20)
 - **Hai trang** (nhóm Chỉnh cầu, từ 2026-10-30, `THIET-KE-LO-DE.md` §20.6): **`Lô Đề`** (302, chỉ xem: lịch xổ ba miền, bảng giải, thống

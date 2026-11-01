@@ -45,6 +45,11 @@ internal static class LoDeClassicHosting
             client.Timeout = LoDeSheetSources.Timeout;
             client.DefaultRequestHeaders.UserAgent.ParseAdd(LoDeSheetSources.UserAgent);
         });
+        services.AddHttpClient(LoDeLiveFeeds.ClientName, client =>
+        {
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(LoDeLiveFeeds.UserAgent);
+        });
         return services
             .AddSingleton(LoDeClassicOptions.Production)
             .AddSingleton(LoDeClassicBotOptions.FromConfiguration(configuration))
@@ -66,6 +71,9 @@ internal static class LoDeClassicHosting
                 provider.GetRequiredService<ILogger<LoDeClassicDriver>>()))
             .AddHostedService(provider => provider.GetRequiredService<LoDeClassicDriver>())
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<LoDeClassicDriver>())
+            .AddSingleton<ILoDeLiveFeeds, LoDeLiveFeeds>()
+            .AddSingleton<LoDeLiveDrawing>()
+            .AddHostedService(provider => provider.GetRequiredService<LoDeLiveDrawing>())
             .AddKeyedSingleton(LoDeClassicOptions.GameId, (provider, _) => new LoDeChatRoom(
                 ChatRoom,
                 provider.GetRequiredService<TimeProvider>(),
@@ -131,6 +139,7 @@ internal static class LoDeClassicHosting
     private static async Task ServeLiveAsync(
         HttpContext http,
         LoDeClassicStore classic,
+        LoDeLiveDrawing drawing,
         DatabaseWork database,
         BusinessCalendar calendar,
         SocketCapacity capacity,
@@ -153,7 +162,8 @@ internal static class LoDeClassicHosting
 
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
-        using var live = new LoDeClassicLiveSocket(socket, classic, database, calendar, drain, time, loggers.CreateLogger<LoDeClassicLiveSocket>());
+        using var viewer = drawing.Watch();
+        using var live = new LoDeClassicLiveSocket(socket, classic, drawing, database, calendar, drain, time, loggers.CreateLogger<LoDeClassicLiveSocket>());
         await live.RunAsync(http.RequestAborted);
     }
 }

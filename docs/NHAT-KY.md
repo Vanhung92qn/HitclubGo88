@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Lô Đề 302: ô live hiện dần từng số trong lúc xổ
+
+- **Việc**: bước 3 của đợt 6 bước. Chủ dự án chọn đọc đường trực tiếp của hai nguồn (SSE của xskt, script `js_m*.js` của Minh Ngọc); đã được
+  báo điều khoản xskt cấm thu thập tự động và vẫn chốt đọc như người xem, không hỏi lại, chỉ giữ nhịp như trình duyệt.
+- **Tệp chính**: `LoDeLiveReaders.cs` (đọc thuần, `LiveBoard.Of` = phần đầu của mỗi giải mà hai nguồn đều có nguyên số và trùng nhau),
+  `LoDeLiveDrawing.cs` (chỉ đọc trong cửa sổ xổ của miền và khi có người xem), `LoDeClassicLiveSocket.cs` (đè số live lên, bảng đã giữ thắng).
+  Chi tiết: `THIET-KE-LO-DE.md` §5.2, `VAN-HANH.md` mục "Hiện dần số".
+- **Nghiệp vụ**: chỉ hiển thị. Tiền vẫn chờ cả bảng giải hai nguồn khớp; hai đường trực tiếp hỏng thì ô live quay về hiện cả bảng khi đủ.
+  Không đổi client (`LoDeController.ts:803-875` đọc được giải rỗng và giải thiếu số bên phải).
+- **Kiểm**: phát lại bản bắt thật 31/10 của cả ba miền (`Pages/2026-10-31-live-*.log.gz`, kèm `sha256`), 37/37 xanh trên PostgreSQL thật. Đột
+  biến 10 phép, đều đỏ: nửa số tính là số; bỏ qua lỗ hổng trong giải; một nguồn là đủ; cắt miền Nam từ ĐB xuống; miền Bắc đọc mã lô thành số;
+  ĐB miền Bắc ra trước; số Minh Ngọc gán nhầm đài; bảng đang hiện bị lùi; đọc nguồn khi không ai xem; bảng live thắng bảng đã giữ.
+- **Cạm bẫy**:
+  - "Bảng đang hiện bị lùi" lần đầu **vẫn xanh** ⇒ thêm bài `A_board_shown_does_not_give_way_to_one_with_fewer_numbers_and_does_to_one_with_more`,
+    đột biến lại mới đỏ.
+  - `ReadNorth` viết theo suy đoán đã ném lỗi ở mã lô dạng chữ (`…463KP 6KP 8KP;102`) ⇒ viết lại theo mẫu thật và mã của trang. Mẫu miền Bắc chỉ
+    có khi bắt đúng lúc xổ.
+  - **Test treo hơn 2 giờ không ai biết**: `ReceiveFirstAsync` chỉ có hạn cho từng khung, mà ô live tự gửi lại vài giây một lần ⇒ dưới đột biến
+    "bảng live thắng" vòng lặp không bao giờ dừng. Giờ có hạn chung cho cả vòng, `ReceiveOtherThanAsync` cùng hình dạng đi qua nó, kịch bản đột
+    biến có `timeout`. Đột biến chạy nền phải có hạn: treo là không báo gì.
+  - Máy khởi động lại giữa lần đột biến: kịch bản không kịp khôi phục ⇒ `grep` mã nguồn tìm đột biến trước khi chạy tiếp.
+  - Cảnh báo "A Minh Ngọc script that is not its region's" trong log test là của `ScriptedFeeds` (mặc định trả `kqxs.mn` cho mọi miền), **không**
+    phải nguồn thật; test host không gọi mạng (`LoDeClassicSocketTests.cs:187`).
+
+---
+
 ## 2026-10-31 — Lô Đề: hai trang admin theo theme sáng/tối của hệ thống
 
 - **Việc**: chủ dự án xem bản đầu (luôn tối): "nên để màu nền sáng tối, theo hệ thống". Chỉ đổi `web/src/lode.css` (`THIET-KE-LO-DE.md` §20.6):

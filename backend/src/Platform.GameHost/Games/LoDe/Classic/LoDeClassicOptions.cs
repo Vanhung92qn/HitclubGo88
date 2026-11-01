@@ -50,6 +50,21 @@ internal sealed record LoDeClassicOptions(
         return calendar.StartOf(day) + DrawsAt[region].ToTimeSpan();
     }
 
+    /// <summary>The region in its <see cref="ReadingWindow"/> at <paramref name="now"/>, if any: the windows do not overlap.</summary>
+    public Region? DrawingAt(DateTimeOffset now, DateOnly day, BusinessCalendar calendar)
+    {
+        foreach (var region in DrawsAt.Keys)
+        {
+            var drawsAt = DrawTimeOf(region, day, calendar);
+            if (now >= drawsAt && now < drawsAt + ReadingWindow)
+            {
+                return region;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The draw's key: its day, "yyyyMMdd" (V130: a 302 draw's draw_key).</summary>
     public static string KeyOf(DateOnly day) => day.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 

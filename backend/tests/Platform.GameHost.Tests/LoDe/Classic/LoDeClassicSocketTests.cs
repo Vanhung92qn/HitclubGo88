@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.Core.Time;
@@ -68,6 +69,43 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
         var waited = System.Diagnostics.Stopwatch.StartNew();
         Assert.Equal(first, await live.ReceiveAsync(LoDeClassicLiveSocket.PushEvery * 2));
         Assert.InRange(waited.Elapsed, LoDeClassicLiveSocket.PushEvery / 2, LoDeClassicLiveSocket.PushEvery * 2);
+    }
+
+    [Fact]
+    public async Task A_draw_still_running_shows_what_the_live_feeds_share_until_its_kept_sheet_takes_over()
+    {
+        await using var host = await HostAsync();
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        var classic = new LoDeClassicStore(host.Db.App);
+        var notToday = (await classic.ReadStationsAsync(Ct)).First(station => !station.DrawsOn(today));
+        var numbers = LiveSheet.Of(SheetLayout.North, (tier, k) => (tier.Prize, k) switch
+        {
+            (Prize.First, 0) => "18190",
+            (Prize.Second, 0) => "62731",
+            _ => null,
+        });
+        var feeds = new Dictionary<string, LiveSheet>
+        {
+            ["mienbac"] = numbers,
+            // A station the calendar does not draw today: a feed's mistake, not shown.
+            [notToday.Code] = numbers,
+        };
+        var drawing = host.Services.GetRequiredService<LoDeLiveDrawing>();
+        drawing.TakeXskt(today, feeds);
+        drawing.TakeMinhNgoc(today, feeds);
+
+        await using var live = await host.ConnectAsync(LoDeClassicRest.LivePath);
+
+        // Every prize the client splits is there, "" for those with none yet (LC:820-826), and none is a number not drawn.
+        Assert.Equal(
+            Readable($$$$"""{"command":1,"data":{"{{{{LoDeClassicOptions.KeyOf(today)}}}}-bac-mienbac":{"n":"Miền Bắc","s":"","p1":"18190","p2":"62731","p3":"","p4":"","p5":"","p6":"","p7":""}}}"""),
+            Readable(await live.ReceiveAsync()));
+
+        await classic.KeepSheetAsync("mienbac", Region.North, today, LoDeWorld.North28Oct2026, LoDeSheetSource.Sources, Ct);
+        await live.SendAsync("""{"command":1}""");
+        var kept = Readable(
+            $$$$"""{"command":1,"data":{"{{{{LoDeClassicOptions.KeyOf(today)}}}}-bac-mienbac":{"n":"Miền Bắc","s":"74175","p1":"18190","p2":"62731,30468","p3":"95839,63573,61608,11741,53427,95088","p4":"4748,4683,0750,5861","p5":"5728,8517,1385,6152,3575,1561","p6":"001,997,249","p7":"58,30,05,41"}}}""");
+        Assert.Equal(kept, Readable(await live.ReceiveFirstAsync(frame => Readable(frame).Contains("74175", StringComparison.Ordinal))));
     }
 
     [Fact]
@@ -145,6 +183,8 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
         {
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
+            // A test never reads the real feeds, whatever the hour it runs at.
+            builder.ConfigureTestServices(services => services.AddSingleton<ILoDeLiveFeeds>(new LoDeLiveDrawingTests.ScriptedFeeds()));
         }
 
         public override async ValueTask DisposeAsync()
@@ -161,12 +201,22 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
             socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, endOfMessage: true, Ct);
 
         /// <summary>The first frame received that is not <paramref name="board"/> (as the client reads it).</summary>
-        public async Task<string> ReceiveOtherThanAsync(string board)
+        public Task<string> ReceiveOtherThanAsync(string board) =>
+            ReceiveFirstAsync(frame => Readable(frame) != board);
+
+        /// <summary>
+        /// The first frame received that <paramref name="wanted"/> says yes to, within one patience for them all: the board comes
+        /// again every few seconds on its own, so a patience for each frame alone would wait for ever for one that never comes.
+        /// </summary>
+        public async Task<string> ReceiveFirstAsync(Func<string, bool> wanted)
         {
+            var waited = System.Diagnostics.Stopwatch.StartNew();
             while (true)
             {
-                var frame = await ReceiveAsync();
-                if (Readable(frame) != board)
+                var left = Patience - waited.Elapsed;
+                Assert.True(left > TimeSpan.Zero, $"No wanted frame within {Patience}.");
+                var frame = await ReceiveAsync(left);
+                if (wanted(frame))
                 {
                     return frame;
                 }

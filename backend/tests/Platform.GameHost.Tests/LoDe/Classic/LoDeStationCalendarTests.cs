@@ -54,4 +54,17 @@ public sealed class LoDeStationCalendarTests(PostgresFixture fixture)
         Assert.Contains(("cantho", new DateOnly(2026, 10, 28)), seen);
         Assert.Equal(stations.Select(station => station.Code).Order(StringComparer.Ordinal), seen.Select(pair => pair.Station).Distinct().Order(StringComparer.Ordinal));
     }
+
+    [Fact]
+    public async Task Every_station_of_the_calendar_has_one_code_on_each_live_feed_and_no_feed_code_is_another_s()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var stations = await new LoDeClassicStore(db.App).ReadStationsAsync(Ct);
+        var codes = stations.Where(station => station.Region != Region.North).Select(station => station.Code).Order(StringComparer.Ordinal).ToList();
+
+        Assert.Equal(35, codes.Count);
+        Assert.Equal(codes, LiveStations.Xskt.Values.Order(StringComparer.Ordinal));
+        Assert.Equal(codes, LiveStations.MinhNgoc.Values.Order(StringComparer.Ordinal));
+        Assert.Contains(stations, station => station.Code == LiveStations.North && station.Region == Region.North);
+    }
 }
