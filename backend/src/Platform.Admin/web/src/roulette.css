@@ -57,7 +57,8 @@
 .rl-pick.best { outline: 1px dashed var(--rl-gold); }
 .rl-pick.on { outline: 2px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 2px var(--rl-gold); }
 .rl-best { width: 100%; margin-bottom: 8px; }
-.rl-go { width: 100%; margin-top: 8px; }
+.rl-go { width: 100%; margin-top: 8px; background: var(--rl-gold); border-color: var(--rl-gold); color: #2a2110; font-weight: 700; }
+.rl-go:disabled { opacity: .55; }
 .rl-auto { display: flex; align-items: center; gap: 10px; }
 .rl-auto input[type='range'] { flex: 1; min-width: 0; }
 .rl-dim { font-size: 12px; opacity: .65; }

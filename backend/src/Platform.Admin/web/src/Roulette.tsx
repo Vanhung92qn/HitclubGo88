@@ -44,15 +44,18 @@ function signed(n: number): string {
   return (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n))
 }
 
-/** A compact amount for the cells: 1,2tr · 340k · 2,1 tỷ. */
-function short(n: number): string {
-  const sign = n > 0 ? '+' : n < 0 ? '−' : ''
-  const a = Math.abs(n)
+/** A compact amount of money on the table: 1,2tr · 340k · 2,1 tỷ. */
+function short(a: number): string {
   const fmt = (v: number, digits: number): string => v.toLocaleString('vi-VN', { maximumFractionDigits: digits })
-  if (a >= 1e9) return `${sign}${fmt(a / 1e9, 2)} tỷ`
-  if (a >= 1e6) return `${sign}${fmt(a / 1e6, a >= 1e8 ? 0 : 1)}tr`
-  if (a >= 1e3) return `${sign}${fmt(a / 1e3, 0)}k`
-  return `${sign}${a}`
+  if (a >= 1e9) return `${fmt(a / 1e9, 2)} tỷ`
+  if (a >= 1e6) return `${fmt(a / 1e6, a >= 1e8 ? 0 : 1)}tr`
+  if (a >= 1e3) return `${fmt(a / 1e3, 0)}k`
+  return `${a}`
+}
+
+/** A compact gain or loss of the house: +1,2tr · −340k. */
+function shortNet(n: number): string {
+  return (n > 0 ? '+' : n < 0 ? '−' : '') + short(Math.abs(n))
 }
 
 /** Where the round stands at `now` (the database's clock), as the table tells it (RouletteNarration.Shown): closed is locked until it is settled; refunded stays locked. */
@@ -317,7 +320,7 @@ export default function Roulette({ onExpired }: { onExpired: () => void }): Reac
                   title={`Số ${n.number}: nhà cái ${signed(n.houseNet)}`}
                 >
                   <b>{n.number}</b>
-                  <small className={n.houseNet > 0 ? 'rl-up' : n.houseNet < 0 ? 'rl-down' : ''}>{n.houseNet === 0 ? '·' : short(n.houseNet)}</small>
+                  <small className={n.houseNet > 0 ? 'rl-up' : n.houseNet < 0 ? 'rl-down' : ''}>{n.houseNet === 0 ? '·' : shortNet(n.houseNet)}</small>
                 </button>
               ))}
             </div>
