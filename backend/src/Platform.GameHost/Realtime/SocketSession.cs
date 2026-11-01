@@ -315,6 +315,13 @@ internal sealed partial class SocketSession(
     /// <summary>One frame as it arrives, on the read loop: queued for the work loop. Null to read on; otherwise how to close.</summary>
     Closing? ISocketProtocol.OnFrame(long type, string zone, JsonArray items, WebSocketMessageType codec)
     {
+        // Aviator's socket says "XGame" (AviatorNetWorkHandler.ts:74); it is served where the Dual zone is, its plugin naming its game
+        // (docs/THIET-KE-AVIATOR.md section 4).
+        if (zone == DualWire.XGameZone)
+        {
+            zone = DualZone;
+        }
+
         switch (type)
         {
             case LogInRequest or LogOutRequest or ZonePluginRequest:

@@ -29,7 +29,7 @@ public sealed class AviatorRaceTests(PostgresFixture fixture)
         }
 
         var (cashed, lost) = (0, 0);
-        for (var attempt = 0; attempt < 60 && (attempt < 12 || cashed == 0 || lost == 0); attempt++)
+        for (var attempt = 0; attempt < 120 && (attempt < 12 || cashed == 0 || lost == 0); attempt++)
         {
             var round = await world.OpenAsync(lease, Ct);
             foreach (var player in players)
@@ -37,9 +37,11 @@ public sealed class AviatorRaceTests(PostgresFixture fixture)
                 Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
             }
 
-            // The crash about 15 ms ahead: all the cash-outs and the driver leave together.
+            // The crash a little ahead, all the cash-outs and the driver leaving together: how far varies by attempt, for a machine
+            // shared with other work moves the moment they meet.
             var crashRate = 102;
-            await world.LiftAsync(lease, round.Id, crashRate, flownMs: RateCurve.MsOf(crashRate) - 15, Ct);
+            var ahead = 10 + ((attempt % 8) * 30);
+            await world.LiftAsync(lease, round.Id, crashRate, flownMs: RateCurve.MsOf(crashRate) - ahead, Ct);
             var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var cashOuts = players.Select(p => Task.Run(
                 async () =>

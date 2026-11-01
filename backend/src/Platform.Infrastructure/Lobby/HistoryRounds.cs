@@ -392,6 +392,7 @@ internal static class HistoryWords
         12 => "Bầu Cua",
         14 => "Xóc Dĩa Tứ Linh",
         507 => "Rồng Hổ",
+        506 => "Sun Phụng",
         420 => "Baccarat",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",

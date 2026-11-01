@@ -30,6 +30,8 @@ public interface IAviatorRoundStore
 
     Task<bool> FreezeAbsentAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);
 
+    Task<bool> FreezeForDrainAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);
+
     Task<bool> SettleAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);
 
     Task<bool> VoidAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);

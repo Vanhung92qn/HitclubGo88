@@ -93,6 +93,28 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
         return new AviatorPlayerHistoryPage(total, bets);
     }
 
+    /// <summary>The cash-out of the player's newest bet on the panel, when that bet was won: what a brag tells, from what it stored.</summary>
+    public async Task<(int Rate, long Won)?> ReadNewestWinAsync(long playerId, int panel, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT b.status, b.cash_rate, b.won
+              FROM game.aviator_bet AS b
+              JOIN game.aviator_round AS r ON r.id = b.round_id
+             WHERE r.game_id = $1 AND b.player_id = $2 AND b.eid = $3
+             ORDER BY b.id DESC
+             LIMIT 1
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)panel });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) && reader.GetInt16(0) == (short)AviatorBetStatus.CashedOut
+            ? (reader.GetInt32(1), reader.GetInt64(2))
+            : null;
+    }
+
     /// <summary>
     /// The players whose net winnings over the rounds ended in the window are above 0, best first (ties by player id), at most
     /// <paramref name="count"/>; test accounts and the crowd (kind 3) left out, as in the other games'.

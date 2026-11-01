@@ -283,6 +283,22 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
+    /// <summary>The host stops with nobody to take the lease (CLAUDE.md §8): whatever is live is frozen, to be refunded.</summary>
+    public async Task<bool> FreezeForDrainAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            UPDATE game.aviator_round AS r
+               SET status = {(short)AviatorRoundStatus.Voiding}, closed_at = coalesce(r.closed_at, clock_timestamp())
+             WHERE r.id = $4 AND r.status IN ({(short)AviatorRoundStatus.Open}, {(short)AviatorRoundStatus.Closed})
+               AND {HeldBy("r", "$1", "$2", "$3")}
+            """);
+        AddLease(command, lease);
+        command.Parameters.Add(Bigint(roundId));
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
     /// <summary>
     /// The crash, in ONE ledger transaction (§6.3): 2 -> 3 once the crash time has passed on the database's clock, then the bets still
     /// open: an automatic rate the bird reached is paid exactly it, the rest are lost; the escrow empties to the players and the house.
@@ -336,7 +352,9 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
                         // The transition holds the round's row and no bet is placed after betting: THIS read is what the crash ends.
                         var open = await ReadOpenBetsAsync(context, roundId, ct).ConfigureAwait(false);
-                        if (open.Any(bet => !mains.ContainsKey(bet.PlayerId)))
+                        // A bet this did not lock, or none left: everybody cashed out since the list was read, and a ledger transaction
+                        // moves money. Rolled back, the caller reads again and goes the way that moves none.
+                        if (open.Count == 0 || open.Any(bet => !mains.ContainsKey(bet.PlayerId)))
                         {
                             throw new LockListOutdatedException();
                         }
@@ -418,7 +436,9 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                         }
 
                         var open = await ReadOpenBetsAsync(context, roundId, ct).ConfigureAwait(false);
-                        if (open.Any(bet => !mains.ContainsKey(bet.PlayerId)))
+                        // A bet this did not lock, or none left: everybody cashed out since the list was read, and a ledger transaction
+                        // moves money. Rolled back, the caller reads again and goes the way that moves none.
+                        if (open.Count == 0 || open.Any(bet => !mains.ContainsKey(bet.PlayerId)))
                         {
                             throw new LockListOutdatedException();
                         }
