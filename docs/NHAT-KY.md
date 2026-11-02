@@ -59,6 +59,74 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-01 — Bot đánh như người, đợt 1: nhịp nghĩ và số bot cả 5 game, não người Tiến Lên, Sâm
+
+- **LIVE prod `aeaecb2`** (chủ dự án duyệt `--without-ci`; chỉ gamehost đổi bản, host blue 04:12:55 UTC ngày 2/11; game-probe PASS 17 game). Kiểm sống:
+  - **Số bot theo ô** (mẫu mỗi phút trên DB, 35 phút, 75 bể, 0 mẫu mất): 5 mức đầu bàn từ 3 ghế 2–3 bot 81%, 5–6 bot 16%; 3 mức kế 1–2; mức đắt 1 (73%) hoặc 2. Mỗi ô rẻ đổi số khoảng 7 lần trong 35 phút. Tiến Lên 4 ghế, mức 100: `24666555554222222233222222221333333`.
+  - **Vào giữa ván** (client thật, Tiến Lên 4 ghế, 4 lượt qua 5 ô rẻ, mỗi ô cách nhau 1 phút 40 giây): 11/20 lần vào lúc đang có ván. Mẫu DB: 69% thời gian bàn rẻ có ván, mức giữa 27%, mức đắt 17%, Solo 0%. **Cao hơn con số 30% chủ dự án chốt ngày 29/10**; lần này chủ dự án hỏi "làm gì thấy ván chơi dở", chờ chủ dự án chơi rồi chỉnh.
+  - **Nước đầu ván** (client thật, Tiến Lên 500, 4 ván): tới sau khi trang thấy bài 9,8 · 7,4 · 7,3 · 10,9 s, các bước sau cách nhau 0,6–8,9 s (có cả nước của buồng lái). Bốn nước mở: 4♦, 5♥, đôi 4, sảnh 10-J-Q-K. Chỉ đo ở Tiến Lên; Sâm, Phỏm, Liêng, Mậu Binh chơi mỗi game 2 ván trên client, không lỗi, chưa đo mốc giờ.
+  - **183 ván đã quyết toán, 0 nước máy** (12 ván có người, 171 ván dàn sẵn); net + phế = 0 cả 183; `verify.sh 1 4` PASS; 12 ván có người: 4 `give`, 8 `win`.
+  - 0 dòng Error ở gamehost trong 45 phút, 0 dòng `refused`; 0 bàn không người đầy ghế; 0 ghế người còn mở; `reconcile` sạch (11.173 tài khoản, 455.281 giao dịch).
+  - **Tải:** CPU gamehost 12–16% (trước 13%), 159–191 bot ngồi. Ván dàn sẵn 247 ván/giờ (trước khoảng 143), phế từ ví bot 213.842 xu trong 43 phút, khoảng 7 triệu xu/ngày nếu giữ nhịp này.
+- **Việc** (chủ dự án chơi thử, nhận xét; duyệt "cho 2 bàn", "theo đợt", "giữ ván thắng"; thiết kế và số đo: `THIET-KE-BOT-GAME-BAI.md` §4.10):
+  - **Nhịp nghĩ** (`CardBotThinking`): nước đầu ván đợi hết hoạt cảnh chia rồi nhìn bài 0,8–2,5 s; nghĩ theo độ khó của nước (`CardBotEffort`); đánh nhiều lá lâu hơn; 5% dừng thêm 2–6 s; mỗi bot một tempo theo id.
+  - **Số bot** (`CardBotPresence.InPool`): 5 mức đầu 2–3, lúc đông 5–6; 3 mức kế 1–2; còn lại 1–2; trôi theo phút. Bể có đủ bàn cho số bot (`TablesFor`), luôn chừa chỗ. Bàn rẻ: bot ngồi 5–25 phút, nghỉ giữa hai ván dàn 1–4 phút.
+  - **Não người** (`HumanPlay`, `SightSearch.Chosen`, `PlayStyle`): đề xuất bằng thứ người thấy, nhìn bài chỉ để phủ quyết nước làm mất điều bot muốn của ván.
+- **Nghiệp vụ đổi:** không đụng đường tiền, luật, dây. Ván dàn nhiều hơn ở 5 mức đầu nên phế từ ví bot tăng. Bot lấy ít tiền hơn hẳn mỗi ván (Tiến Lên 4 ghế −14,8 → −3,6 mức cược), tỉ lệ thắng của người gần như không đổi.
+- **Khung ngoài ba tệp đóng băng:** `TableGlance.StagePermit`, `ITableStaging.IsPermitted`, `Publish()` trong `OnStage` trước khi trả lời.
+- **Lỗi có từ trước, tìm ra và sửa trong đợt này:** ván dàn thắng ngay lúc chia tiêu giấy phép mà không bot nào từng `InRound`, nên hạn của bot vẫn mở và bot chủ bàn xin bắt đầu lại ⇒ "Chưa có người chơi nào sẵn sàng" mỗi 3 s (10 dòng Error trong 4 giờ, test đỏ 2/84). Bot giờ hỏi chính bàn (`IsPermitted`).
+- **Kiểm:** CardBots 98 bài, Tables 566 (18 bỏ qua), các game ở host 402 (8 bỏ qua), Tiến Lên 407, Sâm 211: đều xanh. Không chạy lại bài PostgreSQL vì đợt này không đụng kho. Đột biến 23/23 đỏ, liệt kê ở §4.10. Số đo trên luật và trên bàn thật: §4.10. 5 game ở dải nghĩ cố định 5 s (mức cao nhất của prod, 20 ván mỗi bàn): 0 nước máy, 0 dòng Error.
+- **Cạm bẫy:**
+  - 🔴 **Đo trên bàn thật mới thấy ván nhả đắt gấp 5:** nước tự nhiên giữ được "người thắng" nhưng bot kẹt nhiều bài: +24,5 mức cược mỗi ván ở Tiến Lên 4 ghế (trước +5,0), +46,9 ở Sâm 5 ghế (trước +8,0); ở mức nhả 25% người lại có lãi đều. Test `Bots_told_to_give…` vẫn xanh vì đi qua `Best`, không qua `Decide`. Thêm `GiveSlack` = 4 (so 0, 1, 2, 4 trên bàn thật; 4 có chi phí ngang bản cũ, nhiều nước tự nhiên nhất) và test đi qua `Decide`.
+  - 🔴 **Soát đồng hồ từng game mới thấy câu trả lời "Báo Sâm?" có thể trễ:** hỏi hết sau 12,3 s từ lúc chia; bot đợi hoạt cảnh, nhìn bài (tới 5,9 s) rồi nghĩ (tới 12 s). Test chạy dải nghĩ 200–400 ms nên không lộ. Thêm `CardBotIntent.Latest` và bài test ở dải nghĩ 12 s.
+  - 🔴 **Chạy cả 5 game ở dải nghĩ 5 s mới thấy Phỏm có nước máy** (14 trong 20 ván, game khác 0): các bước của một lượt chung một đồng hồ 21 s; tempo và quãng dừng mới làm tổng dễ vượt hơn. Thêm hạn đầu lượt + 17 s cho mỗi bước và bài test ở dải nghĩ 12 s.
+  - 🔴 **Soát chính bản vá đó:** hạn tính từ đầu lượt nên lượt được giữ chờ người quá 17 s đã quá hạn, người vừa ngồi xuống là bot đánh liền. Bàn đã cấp lại đủ thanh lúc đó ⇒ `ClockRenewed`, hạn tính lại từ lúc hết giữ.
+  - 🔴 **Đột biến "bỏ chờ hoạt cảnh" lúc đầu vẫn XANH.** Đồng hồ ảo của test đi 250 ms mỗi khoảng 5 ms thật, nên 100 ms tìm kiếm ở bản Debug là 5 giây ảo. Đo thử: có chờ 7,75–12,5 s, bỏ chờ 5,5–13 s, cả hai đều qua ngưỡng 2,5 s. Bài test nói dối cho tới khi chuyển sang bot não tức thì (`InstantBots`) và đọc nước đầu theo thứ tự khung thay vì đếm lúc nhìn. Đã ghi vào danh sách phép kiểm từng nói dối ở `CLAUDE.md`.
+  - 🔴 **Giả thuyết sai về lời từ chối:** tôi đổ cho "người chưa sẵn sàng" và thêm `_marked`/`StartKey`. Đột biến vẫn xanh, đọc lại `CardBotOwnerPatience` thì `allReady` đã bắt buộc rồi ⇒ bỏ bản vá đó, tìm đúng gốc ở trên.
+  - Chốt `Total: 0` của kịch bản bắt được một lần chạy sai namespace (`…Games.Lieng` không tồn tại, thoát 0).
+  - Bot chạy tự nhiên ở ván nhả lại về trước người yếu: Sâm 2 ghế người thắng 4/6 ⇒ thêm `RunsAhead`.
+- **Chưa đạt mục tiêu đã nói:** 2 khi còn nhiều bài ≤ 6%, đo được 13–15%; giữ lá thấp nhất ≥ 70%, đo được 64–67%.
+- **Còn mở:** đợt 2 (Phỏm, Liêng, Mậu Binh) chờ chủ dự án chơi đợt 1. Tab Solo không có ván dở: hai bot là đầy bàn.
+
+## 2026-11-01 — Lô Đề 302: ô live hiện dần từng số trong lúc xổ
+
+- **Việc**: bước 3 của đợt 6 bước. Chủ dự án chọn đọc đường trực tiếp của hai nguồn (SSE của xskt, script `js_m*.js` của Minh Ngọc); đã được
+  báo điều khoản xskt cấm thu thập tự động và vẫn chốt đọc như người xem, không hỏi lại, chỉ giữ nhịp như trình duyệt.
+- **Tệp chính**: `LoDeLiveReaders.cs` (đọc thuần, `LiveBoard.Of` = phần đầu của mỗi giải mà hai nguồn đều có nguyên số và trùng nhau),
+  `LoDeLiveDrawing.cs` (chỉ đọc trong cửa sổ xổ của miền và khi có người xem), `LoDeClassicLiveSocket.cs` (đè số live lên, bảng đã giữ thắng).
+  Chi tiết: `THIET-KE-LO-DE.md` §5.2, `VAN-HANH.md` mục "Hiện dần số".
+- **Nghiệp vụ**: chỉ hiển thị. Tiền vẫn chờ cả bảng giải hai nguồn khớp; hai đường trực tiếp hỏng thì ô live quay về hiện cả bảng khi đủ.
+  Không đổi client (`LoDeController.ts:803-875` đọc được giải rỗng và giải thiếu số bên phải).
+- **Kiểm**: phát lại bản bắt thật 31/10 của cả ba miền (`Pages/2026-10-31-live-*.log.gz`, kèm `sha256`), 37/37 xanh trên PostgreSQL thật. Đột
+  biến 10 phép, đều đỏ: nửa số tính là số; bỏ qua lỗ hổng trong giải; một nguồn là đủ; cắt miền Nam từ ĐB xuống; miền Bắc đọc mã lô thành số;
+  ĐB miền Bắc ra trước; số Minh Ngọc gán nhầm đài; bảng đang hiện bị lùi; đọc nguồn khi không ai xem; bảng live thắng bảng đã giữ.
+- **Lên prod** (`1c84f7d`, `--without-staging --without-ci`, chủ duyệt trong chat): chỉ game host đổi ảnh, game-probe PASS 17; log 15 phút 0 lỗi;
+  reconcile sạch (10.306 tài khoản, 412.936 giao dịch, 862.775 bút toán, outbox 0); `wss://varder4.online/lode/live` trả 7 đài của 01/11 đủ số; từ
+  VPS đọc được cả hai đường trực tiếp. `/health/version` vẫn `1c556c9` vì đó là bản của API, không đổi lần này.
+- **Kiểm trên kỳ xổ thật, miền Nam 02/11 (đạt)**, game host `aeaecb2` (có sẵn mã này): một người xem nối `wss://varder4.online/lode/live` từ 16:12 đến
+  16:42, 601 khung. Hồ Chí Minh, Đồng Tháp, Cà Mau đều đi từ 0 đến 18 số qua đúng 18 bước, mỗi bước thêm 1 số, không lùi; số đầu 16:18:40, số cuối
+  16:39:28. Bảng lúc 16:42 trùng cả số lẫn thứ tự với `game.lode_sheet`, giữ lúc 16:44:00 (`sheet_from` 4), và không đổi sau khi giữ. Log game host 45
+  phút 0 cảnh báo, 0 lỗi. Reconcile sạch (11.452 tài khoản, 471.113 giao dịch, 998.774 bút toán, outbox 0). Chưa xem bằng giao diện client thật.
+- **Kiểm tiếp miền Trung và miền Bắc 02/11 (đạt)**, cùng game host, một người xem nối từ 16:44 đến 18:49. Huế và Phú Yên đi từ 0 đến 18 số qua đúng 18
+  bước (số đầu 17:15:12, số cuối 17:26:18), giữ lúc 17:35:30. Miền Bắc đi từ 0 đến 27 số qua đúng 27 bước, giải nhất trước, đặc biệt sau cùng (18:15:25
+  đến 18:30:16), giữ lúc 18:32:30. Mỗi bước thêm 1 số, không lùi; 601 số trên đường đi đều là phần đầu đúng của bảng cuối; bảng trùng cả số lẫn thứ tự
+  với `game.lode_sheet` (`sheet_from` 4) và không đổi sau khi giữ. Bộ đọc riêng của miền Bắc lần đầu chạy trên kỳ xổ thật. Log game host 3 giờ: 31.608
+  dòng đều mức `Information`, 0 cảnh báo, 0 lỗi. Reconcile sạch (11.569 tài khoản, 477.913 giao dịch, 1.015.352 bút toán, outbox 0). Vẫn chưa xem bằng
+  giao diện client thật.
+- **Cạm bẫy**:
+  - "Bảng đang hiện bị lùi" lần đầu **vẫn xanh** ⇒ thêm bài `A_board_shown_does_not_give_way_to_one_with_fewer_numbers_and_does_to_one_with_more`,
+    đột biến lại mới đỏ.
+  - `ReadNorth` viết theo suy đoán đã ném lỗi ở mã lô dạng chữ (`…463KP 6KP 8KP;102`) ⇒ viết lại theo mẫu thật và mã của trang. Mẫu miền Bắc chỉ
+    có khi bắt đúng lúc xổ.
+  - **Test treo hơn 2 giờ không ai biết**: `ReceiveFirstAsync` chỉ có hạn cho từng khung, mà ô live tự gửi lại vài giây một lần ⇒ dưới đột biến
+    "bảng live thắng" vòng lặp không bao giờ dừng. Giờ có hạn chung cho cả vòng, `ReceiveOtherThanAsync` cùng hình dạng đi qua nó, kịch bản đột
+    biến có `timeout`. Đột biến chạy nền phải có hạn: treo là không báo gì.
+  - Máy khởi động lại giữa lần đột biến: kịch bản không kịp khôi phục ⇒ `grep` mã nguồn tìm đột biến trước khi chạy tiếp.
+  - Cảnh báo "A Minh Ngọc script that is not its region's" trong log test là của `ScriptedFeeds` (mặc định trả `kqxs.mn` cho mọi miền), **không**
+    phải nguồn thật; test host không gọi mạng (`LoDeClassicSocketTests.cs:187`).
+
+---
+
 ## 2026-10-31 — Poker, Xì Tố: chơi thử bằng client thật hai, ba ghế; sửa lỗi trang mua chip hai lần khi vào bàn
 
 - **Việc:** lead chờ mật khẩu tài khoản thứ hai, chủ dự án: "bạn có thể tự test cũng được". Không phải tạo tài khoản: mật khẩu chủ dự án đưa
@@ -87,7 +155,7 @@ Mục mới nhất ở trên cùng.
   - Cửa sổ thu nhỏ chạy 2 khung hình/giây: chạm nút gửi của popup tố bị mất, nên ván "tố" đầu không tố gì. Bẫy khác của buồng lái: `e2e/cockpit/README.md`.
 - **Còn mở:**
   - **Hoạt cảnh chia:** ghế đi đầu bấm trong lúc ghế sau chưa hết hoạt cảnh ⇒ `finishPhatBai` của ghế sau phát lại lượt đầu, giấu nút, máy đánh hộ ghế đó (#3629, #3632, ghế buồng lái bấm 1,3 s sau chia). Người không nhanh tới vậy, trừ khi trang ghế sau bị chậm hẳn (tab ẩn). Chưa sửa.
-  - **Bot chủ bàn xin bắt đầu lúc bàn không cho chia** ("Chưa có người chơi nào sẵn sàng", Tiến Lên): 10 dòng Error trong 4 giờ trên prod ở 2 bàn, không đụng tiền, tự hết. Bài `A_pool_of_tables_of_four_holds_a_round…` đỏ 2/84 lần chạy song song dưới tải vì đòi 0 dòng Error. Có từ trước bản sửa này (Tiến Lên không qua đường mã này). Chưa sửa.
+  - **Bot chủ bàn xin bắt đầu lúc bàn không cho chia** ("Chưa có người chơi nào sẵn sàng", Tiến Lên): 10 dòng Error trong 4 giờ trên prod ở 2 bàn, không đụng tiền, tự hết. Bài `A_pool_of_tables_of_four_holds_a_round…` đỏ 2/84 lần chạy song song dưới tải vì đòi 0 dòng Error. Có từ trước bản sửa này (Tiến Lên không qua đường mã này). **Gốc và bản sửa: mục 2026-11-01.**
   - Poker, Xì Tố chưa có bot: một người ngồi một mình không chia được ván.
 
 ## 2026-10-31 — Bot game bài phần F: B, B2, C, D xong — một não Siêu cao thủ 5 game, nhả, mỗi bể một bàn
@@ -165,6 +233,9 @@ Mục mới nhất ở trên cùng.
   `FrozenSeamsTests` + `TableFrameCoreTests` + `CardBotSightTests` xanh. (Lỗi `RepositoryHygieneTests` là docs lưu-trữ CRLF
   `docs/lich-su/BACKUPMEMORY/*` có sẵn từ commit đầu `d8a5015`, không phải việc này.)
 - **Chưa làm**: phần B (não/game + núm nhả), B2 (bộ điều tỉ lệ), C (bỏ tầng sức), D (phân bố). Deploy một lượt ở cuối.
+
+---
+
 ## 2026-10-31 — Lô Đề: hai trang admin theo theme sáng/tối của hệ thống
 
 - **Việc**: chủ dự án xem bản đầu (luôn tối): "nên để màu nền sáng tối, theo hệ thống". Chỉ đổi `web/src/lode.css` (`THIET-KE-LO-DE.md` §20.6):

@@ -293,6 +293,8 @@ public sealed partial class CardBotTableTests
 
         public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
 
+        public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
+
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
             new LiengBotPlayer(playerId, new CountingBrain(this), new LiengRules.CryptoShuffleSource(), buyIn, new LiengRules.SuperExpertBrain());
 
@@ -317,6 +319,8 @@ public sealed partial class CardBotTableTests
 
         public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(50);
 
+        public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
+
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
             new MauBinhBotPlayer(playerId, new CountingArranger(this), new MauBinhRules.CryptoRandomSource(), new MauBinhRules.SuperExpertArranger(candidates: 8, givingTries: 50));
 
@@ -340,6 +344,8 @@ public sealed partial class CardBotTableTests
         public int GameId => PhomWire.GameId;
 
         public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
+
+        public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
             new PhomBotPlayer(playerId, new CountingBrain(this), new PhomRules.CryptoShuffleSource(), new PhomRules.SuperExpertBrain(deals: 2));
@@ -366,6 +372,8 @@ public sealed partial class CardBotTableTests
         public int GameId => SamLocWire.GameId;
 
         public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
+
+        public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
             new SamLocBotPlayer(playerId, new CountingBrain(this), new SamLocRules.CryptoShuffleSource(), new SamLocRules.SuperExpertBrain(nodes: 2_000));
@@ -398,6 +406,8 @@ public sealed partial class CardBotTableTests
         public int GameId => TienLenWire.GameId;
 
         public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
+
+        public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
             new TienLenBotPlayer(playerId, new CountingBrain(this), new CryptoShuffleSource(), new SuperExpertBrain(nodes: 2_000));

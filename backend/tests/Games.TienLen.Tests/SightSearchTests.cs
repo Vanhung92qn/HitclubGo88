@@ -210,7 +210,7 @@ internal static class SightArena
                 else
                 {
                     var started = Stopwatch.GetTimestamp();
-                    move = bots.Decide(SightOf(state, seat, personSeat), intent);
+                    move = bots.Best(SightOf(state, seat, personSeat), intent);
                     times.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
                 }
 
@@ -251,7 +251,7 @@ internal static class SightArena
         return new TableSight([.. state.Seats.Select(held => new SeenSeat(held.Hand, held.HasPassed, held.Seat == person))], index, state.OnTable, state.OnTable is null ? null : by);
     }
 
-    private static SeatMemory MemoryOf(RoundState state, int seat, bool hasPlayed, CardSet played)
+    public static SeatMemory MemoryOf(RoundState state, int seat, bool hasPlayed, CardSet played)
     {
         var index = 0;
         while (state.Seats[index].Seat != seat)

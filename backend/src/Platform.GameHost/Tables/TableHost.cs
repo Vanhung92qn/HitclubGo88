@@ -188,6 +188,9 @@ internal sealed class TableHost(
     /// <inheritdoc/>
     public bool IsHeld(long tableId) => _serving is { } serving && serving.Directory.IsHeld(tableId);
 
+    /// <inheritdoc/>
+    public bool IsPermitted(long tableId) => _serving is { } serving && serving.Directory.IsPermitted(tableId);
+
     /// <summary>Started and supervised from HERE, before the host serves: since .NET 10 ExecuteAsync starts later, on the thread pool.</summary>
     public override Task StartAsync(CancellationToken cancellationToken)
     {

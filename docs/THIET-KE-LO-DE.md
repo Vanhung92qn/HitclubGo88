@@ -202,11 +202,30 @@ Tất định, chạy lại được trong đối soát. Cùng hàm cho người
   (`trg_lode_draw_assert_kept_sheet`, GAM02); kỳ 302 có bảng đã giữ **không huỷ được** (điều kiện nằm trong câu chuyển trạng thái của
   `LoDeDrawStore.VoidAsync`, quy tắc 18). Bảng đã giữ (đọc trước, hay xác nhận tay) được ghi vào kỳ chờ ở mọi lượt, không chờ lượt đọc.
 
-**Live.** Trong cửa sổ xổ, `live-schedule` báo `RUNNING` cho đài đang xổ (giờ xổ → +45 phút, rồi `DONE`). WS live (`/lode/live`) chỉ
-hiện đài **đã giữ bảng** (hai nguồn khớp, đủ giải): bộ đọc chỉ trả bảng trọn, nên bảng hiện một lần lúc đủ, không hiện dần từng số; ô
-chưa có số giữ hoạt cảnh "…" của client. Gửi lúc mở, khi được hỏi (`command 1`) và **lại mỗi 3 s, đổi hay không**: popup live của
+**Live.** Trong cửa sổ xổ, `live-schedule` báo `RUNNING` cho đài đang xổ (giờ xổ → +45 phút, rồi `DONE`). WS live (`/lode/live`) hiện
+đài **đã giữ bảng** (hai nguồn khớp, đủ giải) nguyên bảng; đài **còn đang quay** thì hiện dần số (chủ dự án 2026-10-31); ô chưa có số giữ
+hoạt cảnh "…" của client. Gửi lúc mở, khi được hỏi (`command 1`) và **lại mỗi 3 s, đổi hay không**: popup live của
   client xoá bảng về "…" một giây sau khi socket mở (LC:921-928, `LodeResultLive.ts:84-88`) và mỗi lần mở lại (LC:901-906) — bản đầu chỉ
   gửi khi đổi nên bảng đã có vẫn hiện "…" tới khung kế (chủ dự án 2026-10-29: "load ~15 s"). `command 2` ⇒ `PONG`.
+
+**Hiện dần số (`LoDeLiveDrawing`, chỉ để xem).** RSS của xskt và trang miền của Minh Ngọc không có số dở (mẫu 30/10: cả bảng hiện một lần),
+nên số dở đọc từ đường trực tiếp mà chính trang của hai nguồn dùng; chủ dự án chốt 2026-10-31 dùng cả hai, đã biết điều khoản của xskt:
+
+| Nguồn | Đường | Hình dạng (mẫu thật 31/10, `Pages/2026-10-31-live-*.gz`) |
+|---|---|---|
+| xskt | SSE `njs.xskt.com.vn/sse?channel=XSKTMN\|XSKTMT\|XSKTMB` | Nam, Trung: `{"kqxs":"HCM,LA,BP,HG:digits;mark\|…"}`, chữ số nối liền theo thứ tự quay G8 → ĐB. Bắc: `digits;mark` theo thứ tự G1 → G7 (102 chữ số), rồi mã lô dạng chữ (`3KP 6KP 8KP`), rồi `-ĐB` trước `;`. `-1` = nghỉ Tết |
+| Minh Ngọc | `server-live20.minhngoc.net.vn/xstt/js_m1.js` (Nam), `js_m3.js` (Trung), `js_m2.js` (Bắc) | `kqxs.mn={run:1,tinh:"…",kq:{<id đài>:{lv,8,7,6:[…],…,0}}};`: `*` chưa quay, `+` đang quay. Bắc: `kqxs.mb`, một đài với id là thứ trong tuần, thêm khối `dt` (Vietlott, bỏ qua). `run:0` = không có kq. Hết quay vẫn `run:1` thêm vài phút |
+
+- **Khi nào đọc:** chỉ trong `[giờ xổ, +ReadingWindow)` của miền **và** có người đang mở socket live (`Watch`). Một kết nối SSE một miền cho mọi
+  người xem; Minh Ngọc đọc 5 s một lần (nhịp chậm nhất của chính trang). Không ai xem ⇒ không một yêu cầu nào.
+- **Hiện gì:** mỗi giải, các số **liền từ trái** mà **cả hai nguồn đều đủ chữ số và bằng nhau** (`LiveBoard.Of`). Số dở không phải số. Client lọc chuỗi
+  rỗng rồi điền từ trái (LC:862-873), nên có lỗ sẽ đẩy số sang ô sai. Giải chưa có số gửi `""`. Số đã hiện không lùi (bảng chỉ nhường bảng đủ số hơn hoặc bằng),
+  nguồn nào reset thì bảng vẫn đứng; đổi ngày là xoá.
+- **Không chạm tiền:** chỉ nằm trong bộ nhớ host, không vào `game.lode_sheet`, không vào kỳ, không vào vé. Tiền vẫn chờ bảng trọn hai nguồn khớp
+  (`LoDeClassicDriver`); bảng đã giữ thắng bảng live. Nhiều host thì mỗi host tự đọc khi có người xem của nó.
+- **Hỏng:** nguồn nào đổi hình dạng hay chết ⇒ log Warning một lần mỗi đợt (`Lô Đề live box: … did not read`), đọc lại, đài đó không hiện gì cho tới khi có
+  bảng trọn, đúng như trước đợt này.
+- **Mã đài:** bảng tĩnh `LiveStations` (35 đài, ngoài miền Bắc); `LoDeStationCalendarTests` đối chiếu với `game.lode_station`. Mã lạ của nguồn thì đài đó không hiện.
 
 Phương án tự quay bằng RNG cho 302 đã cân và bỏ (2026-10-28): chủ dự án muốn đúng kết quả thật như người Việt vẫn chơi.
 

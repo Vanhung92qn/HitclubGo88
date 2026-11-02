@@ -69,10 +69,13 @@ public sealed class TableStagedRoundTests
         await world.ReadyAsync(owner);
         Assert.Empty(Holds(world));
 
-        // The permit: the owner's start deals the two machines.
+        // The permit, which the machines can read: the owner's start deals the two machines, and spends it.
+        Assert.False(world.Table.Glance.StagePermit);
         Assert.True(await StageAsync(world));
+        Assert.True(world.Table.Glance.StagePermit);
         await world.ReadyAsync(owner);
         Assert.Equal([2001L, 2002], Dealt(Assert.Single(Holds(world))));
+        Assert.False(world.Table.Glance.StagePermit);
 
         // Played out and shown: the permit is spent — no second round of machines alone on it.
         await PlayOutAsync(world, owner, guest);

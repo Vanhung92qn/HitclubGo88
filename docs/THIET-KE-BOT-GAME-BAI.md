@@ -1,6 +1,6 @@
 # Thiết kế: Bot game bài — bot ví chơi như cao thủ + bảng điều khiển bot trong admin
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Bước 1–8 xong (§9). **2026-10-29: bot ngồi chờ thật (§4.7, hướng D)** — số ở sảnh là bot ngồi thật, lõi bàn không chia ván không có người. **2026-10-30: ván dàn sẵn chờ người (§4.8, phần E)** — mỗi bể từ 3 ghế một ván bot đánh tới gần cuối rồi đứng chờ, khoảng 30% lần vào gặp ván đó. **2026-10-31: chủ dự án đổi hướng — một não "Siêu cao thủ" nhìn bài, biết nhả, mỗi bể một bàn (§4.9, phần F): LIVE prod `1c556c9`, kiểm sống.**
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Bước 1–8 xong (§9). **2026-10-29: bot ngồi chờ thật (§4.7, hướng D)** — số ở sảnh là bot ngồi thật, lõi bàn không chia ván không có người. **2026-10-30: ván dàn sẵn chờ người (§4.8, phần E)** — mỗi bể từ 3 ghế một ván bot đánh tới gần cuối rồi đứng chờ, khoảng 30% lần vào gặp ván đó. **2026-10-31: chủ dự án đổi hướng — một não "Siêu cao thủ" nhìn bài, biết nhả, mỗi bể một bàn (§4.9, phần F): LIVE prod `1c556c9`, kiểm sống.** **2026-11-01: đợt 1 bot đánh như người, số bot có vào có ra (§4.10): LIVE prod `aeaecb2`, kiểm sống.**
 
 ## Mục lục
 
@@ -143,6 +143,8 @@ Bỏ hẳn: trái luật "không có người thì bot không chơi" (§4.2). Th
 
 ### 4.5 Thời gian nghĩ
 
+**Từ 2026-11-01:** cách tính và số nằm ở §4.10 (`CardBotThinking`). Phần dưới là nguyên tắc ban đầu.
+
 - Không bao giờ 0 ms; tản ra, nghiêng về nhanh (bình phương một số ngẫu nhiên đều, như `_ke-thua`).
 - Mặc định: nước bắt buộc hay hiển nhiên 0,6–1,5 s; nước khó 1,5–5 s; Mậu Binh xếp bài 15–45 s. Luôn xong trước khi hết thanh lượt
   ít nhất 2 s.
@@ -190,11 +192,12 @@ Phỏm) — dòng mọi mức với số ngồi thật; `EveryTable` (Liêng) �
 (`TableRooms.MatchAsync`); bot chỉ được gửi tới khi đã có người ngồi, sau 2–8 s.
 
 **Cách làm:**
-1. **Mỗi bể giữ đủ bot ngồi chờ** (`CardBotDirector.KeepThePools`): số của §4.6 cho lúc này, nhân hệ số kho, rồi quy về số ở **một
-   bàn** (`CardBotPresence.AtOneTable`, 2026-10-31, §4.9 phần D). Thiếu ⇒ thêm 1 bot sau 0,5–4 s; thừa quá 1 ⇒ bot ngồi lâu nhất ở
+1. **Mỗi bể giữ đủ bot ngồi chờ** (`CardBotDirector.KeepThePools`): số của §4.6 cho lúc này, nhân hệ số kho, rồi quy về số của **bể**
+   (`CardBotPresence.InPool`, 2026-11-01, §4.10; trước đó là số ở một bàn, §4.9 phần D). Thiếu ⇒ thêm 1 bot sau 0,5–4 s; thừa quá 1 ⇒ bot ngồi lâu nhất ở
    bàn không người rời; tối đa 4 bot vào và 4 bot rời mỗi giây (khởi động lấp đầy trong khoảng một phút, không dồn DB).
-2. **Mỗi bể một bàn** (trước 2026-10-31: nhiều bàn, mỗi bàn một số riêng — ô cộng cả bể nên "hiện 3 mà vào thấy 1"). Bot mới vào bàn
-   của bể (đặt chỗ đúng bàn, `BookAsync`), bể chưa có bàn thì mở bàn mới (`CreateNew`); luôn chừa chỗ cho người. Bàn Solo: 1 bot.
+2. **Bàn của bể** (trước 2026-10-31: nhiều bàn, mỗi bàn một số riêng — ô cộng cả bể nên "hiện 3 mà vào thấy 1"; 2026-10-31: mỗi bể một bàn;
+   từ 2026-11-01: đủ bàn cho số bot của bể, `TablesFor`, §4.10). Bot mới vào bàn của bể còn chỗ (đặt chỗ đúng bàn, `BookAsync`), không có thì mở bàn
+   mới (`CreateNew`); luôn chừa chỗ cho người. Bàn Solo: mỗi bàn 1 bot.
 3. **Người bấm ô** ⇒ việc ghép bàn sẵn có đưa người vào bàn của bể: bot đã ngồi đó từ trước có ngay trong ảnh chụp đầu tiên. Bot thấy
    có người thì sẵn sàng; bot chủ bàn bắt đầu như §4.2. Bàn của người được lấp thêm như cũ (`SeatABotAt`, "Bot mỗi bàn").
 4. **Không có người thì không ván nào**, chốt ở **lõi bàn** (`IMachineWatch`): ghế ngồi bằng watch của bot là **ghế máy**
@@ -240,6 +243,7 @@ không ai vào thì giữ ván tối đa 30 phút rồi bot đánh nốt; ván c
 "Hôm nay" của admin; tỉ lệ cố định 30% (không ô admin).
 
 **Từ 2026-10-31 (§4.9 phần D):** mỗi bể chỉ còn **một bàn**, nên chính bàn đó dàn ván theo nhịp; số phút, tỉ lệ dưới đây là số mới.
+**Từ 2026-11-01 (§4.10):** 5 mức cược đầu nghỉ 1–4 phút thay vì 8–25, và một bể có thể có hai bàn; tỉ lệ 30% dưới đây chỉ còn đúng với các mức khác.
 
 **Cách chạy:**
 1. **Bể thỉnh thoảng dàn một ván.** Bể bot đang ngồi chờ (§4.7), bàn từ 3 ghế (Tiến Lên 4, Sâm 5, Mậu Binh 4, Liêng 5 và 9, Phỏm 4),
@@ -351,7 +355,7 @@ khung — thì rơi về não `skill`, V098 đặt mọi game về 3):
 
 **Phần C — bỏ tầng sức:** trang admin bỏ cột "Sức chơi"; `skill` còn trong DB/DTO chỉ để gọi tên não dự phòng.
 
-**Phần D — không lộ bot:**
+**Phần D — không lộ bot** (mục 1, 2 đã thay bằng §4.10: số bot theo bể, một ô được cộng hai bàn):
 1. **Con số thành thật:** **mỗi bể một bàn** (§4.7) nên ô sảnh = đúng số người ngồi cùng. Trước đó ô cộng cả bể (TL/Sâm:
    `TableListView.ts`, `userCount` = tổng `uC`) mà người vào một bàn ⇒ "hiện 3 vào thấy 1". Bàn thứ hai xuất hiện (người tự mở rồi rời) ⇒
    nhường cho bàn đông nhất (`SecondTablesGiveWay`); người đang ngồi trong bể thì bể không mở thêm bàn.
@@ -362,7 +366,7 @@ khung — thì rơi về não `skill`, V098 đặt mọi game về 3):
 4. **Người rời ⇒ bot chơi tiếp:** 2–6 s sau khi người rời, các bot còn lại được phép chơi ván của chúng; quay lại thấy họ đang đánh.
 5. **Nhịp người:** giữ nguyên (§4.5).
 
-**Số đo đầu–cuối** (2026-10-31, bàn thật + cần gạt thật + não thật + khung thật, 60 ván mỗi ô; "người" là não Mốc; `%` người thắng, ngoặc là
+**Số đo đầu–cuối** (Tiến Lên, Sâm: số mới sau đợt 1 ở §4.10; 2026-10-31, bàn thật + cần gạt thật + não thật + khung thật, 60 ván mỗi ô; "người" là não Mốc; `%` người thắng, ngoặc là
 lãi/lỗ của người tính bằng mức cược mỗi ván; 0 nước máy, bài mạnh nhất về bot 100% số ván thường):
 
 | Bàn | Không nhả (`win_deals` bật) | Nhả 25% | Nhả 100% |
@@ -392,6 +396,101 @@ khớp: `AlonePhomFullScreenGameView.ts:1005-1012`). Kèm: ghế 0 lá có lư�
 thắng; ván thường bài mạnh nhất về bot) · `SightSearchTests` Tiến Lên, Sâm (luật viết lại trùng luật thật; sàn đấu) · `SuperExpertBrainTests`
 Liêng, Phỏm · `SuperExpertArrangerTests` · `GiveShareTests` · `TableDealerTests`, `DealLeversTests` · `CardBotPresenceTests` · `CardBotTableTests`
 (một bàn, bot chơi tiếp khi người rời, bàn thứ hai giải tán, host nghỉ không nước máy) · `TableStagedRoundTests` · PG `CardDealLeversTests`.
+
+### 4.10 Bot đánh như người, số bot có vào có ra (đợt 1) — 2026-11-01
+
+**Chủ dự án (2026-11-01, sau khi chơi thử Tiến Lên):** bàn nhỏ 100, 500, 2K, 5K "khoảng 2-3 bot, thỉnh thoảng lên 5-6 bot, có vào có ra", không phải
+"room nào cũng có 1 bot"; "khi mới chia bài bắt đầu ván, chưa gì bot đã đánh liền"; "bot nhìn bài nhưng hành vi tâm lý phải giống con người": chạy bài
+lẻ, bài nhớp trước, nhỏ trước lớn sau, cân nhắc có nên bắt, lúc cần mới xé sảnh. "Mọi game khác cũng tương tự".
+
+**Đã chốt:**
+- **Theo đợt:** đợt 1 gồm nhịp nghĩ và số bot cả 5 game, não người Tiến Lên, Sâm. Đợt 2 (Phỏm, Liêng, Mậu Binh) làm sau khi chủ dự án chơi đợt 1 và nhận xét.
+- **Một ô được cộng hai bàn:** 5–6 bot ở bàn 4 ghế là hai bàn. Ô hiện tổng, vào một bàn thấy phần của bàn đó.
+- **Giữ ván thắng:** bot chọn nước người nhất trong các nước còn giữ được điều nó muốn của ván; mọi nước tự nhiên đều thua thì dùng nước tối ưu.
+
+**Thay phần cũ:** thay "mỗi bể một bàn" (§4.7 mục 1–2, §4.9 phần D mục 1–2) và `AtOneTable`. §4.5 chỉ còn là nguyên tắc, số ở đây.
+
+#### Nhịp nghĩ (`CardBotThinking`, 5 game)
+
+- **Nước đầu ván:** không sớm hơn `chia + hoạt cảnh chia của game + nhìn bài + thời gian nghĩ`. Nhìn bài 0,8–2,5 s × tempo. Hoạt cảnh chia: `ICardBotGame.DealAnimation`.
+- **Theo độ khó của nước** (`CardBotEffort`), tính trên dải admin "Thời gian nghĩ", phần lớn ở đầu nhanh (bình phương một số đều):
+
+  | Độ khó | Phần của dải | Tiến Lên, Sâm | Liêng | Phỏm |
+  |---|---|---|---|---|
+  | `Nothing` | 0–20% | bỏ lượt khi không có nước nào | | bốc khi không ăn được |
+  | `Easy` | 5–40% | hết bài, chỉ có một nước, còn ít lá; Sâm: không báo | xem | gửi, báo ù |
+  | `Usual` | 15–65% | còn lại | theo, úp | ăn, hạ, đánh; bốc khi ăn được |
+  | `Hard` | 35–100% | bỏ lượt dù có nước, 2 hoặc hàng trên bàn, dẫn với tay dài (Tiến Lên ≥ 9, Sâm ≥ 7); Sâm: báo | tố | đánh khi tay ≥ 9 lá |
+
+- **Đánh nhiều lá:** cộng 120–280 ms mỗi lá từ lá thứ hai. **Thỉnh thoảng lâu:** 5% quyết định (trừ `Nothing`) thêm 2–6 s.
+- **Mỗi bot một tempo** 0,75–1,35 theo id: giữ qua mọi bàn, mọi host. Xếp bài Mậu Binh: dải admin × tempo.
+- **Kẹp:** không dưới mức thấp của admin, không quá `MostThink` của game.
+- **Không quá đồng hồ của bàn:** nước đầu muộn nhất = hoạt cảnh + nhìn bài + `MostThink`. Tiến Lên, Phỏm 17,9 s, lượt đầu 23,5 s. Mậu Binh 55,9 s, thanh 60 s. Liêng không có nước trong pha nặn bài.
+- **Sâm có đồng hồ riêng:** hỏi "Báo Sâm?" hết sau 12,3 s từ lúc chia, ngắn hơn cả nước đầu muộn nhất, nên câu trả lời mang hạn `CardBotIntent.Latest` = `SamLocClock.LatestAnswer` (10,3 s, thanh còn 1 s). Trả lời trễ thì bàn đi tiếp và bot mất quyền báo.
+- **Phỏm: một đồng hồ cho cả lượt** (21 s cho bốc hoặc ăn, hạ, gửi, đánh; `ClockRequest.Keep`). Các bước cộng lại có thể quá đồng hồ nên mỗi bước mang hạn `Latest` = đầu lượt + 17 s (`MostOfATurn`): gần hết thanh thì bot làm nốt ngay, như người vội lúc sắp hết giờ. Đo ở dải nghĩ cố định 5 s, trước khi có hạn này: 14 nước máy trong 20 ván. Lượt được giữ cho người (§4.8) có đồng hồ mới khi hết giữ, nên hạn tính lại từ đó (`ICardBotPlayer.ClockRenewed`).
+
+#### Số bot, có vào có ra (`CardBotPresence.InPool`)
+
+Vẫn là hàm thuần của thời gian và bể: mọi host muốn cùng một số, không bốc thăm.
+
+| Bể (theo thứ tự mức cược của game) | Thường | Lúc đông |
+|---|---|---|
+| 5 mức đầu (Tiến Lên 100–5K, `CheapStakes`) | 2–3 | +3 trong khoảng 20% thời gian (nhịp 67 phút): 5–6 |
+| 3 mức kế | 1–2 | không |
+| Còn lại | 1, thỉnh thoảng 2 | không |
+
+- **Trôi:** hai sóng riêng từng bể, chu kỳ 13 phút và 5,3 phút. **Giờ khuya:** nhân `0,55 + 0,45 × OfDay`, kẹp ít nhất 1.
+- **Vẫn về 0** khi đường cong cũ (`Wanted`, §4.6) dưới nửa bot: mức cược xa vùng đông, kho bot không đủ.
+- **Bàn:** mỗi bàn tối đa `MostAt` = min(số ghế − 1, 4) bot, luôn chừa chỗ cho người. Bể cần `TablesFor` = ⌈bot / `MostAt`⌉ bàn. Bàn thừa không đang chơi thì rời (`SpareTablesGiveWay`).
+- **Đổi bot nhanh hơn ở bàn rẻ:** ngồi 5–25 phút (mức khác 20–90 phút).
+- **Ván dở dễ gặp hơn ở bàn rẻ:** nghỉ giữa hai ván dàn 1–4 phút (mức khác 8–25 phút). Vẫn cần bàn từ 3 ghế, ≥ 2 bot.
+- **Giới hạn của tab Solo:** bàn 2 ghế có hai bot là đầy, nên mỗi bot một bàn và **không có ván dở ở Solo**. Ô Solo hiện 3 nghĩa là ba bàn, mỗi bàn một bot.
+
+#### Não người: người trước, nhìn bài sau (Tiến Lên, Sâm)
+
+1. **Đề xuất** (`HumanPlay.Propose`): chỉ dùng thứ người thấy (bài mình, bài trên bàn, số lá các ghế). Trả tối đa 3 nước, tự nhiên nhất trước. Lúc dẫn: bài lẻ, thấp trước; ưu tiên lá thấp nhất; không xé bộ khi không cần; sảnh dài, 2, hàng để về sau. Lúc bắt: rẻ thì bắt, 2 đè lá thấp thì không, chặt khi đáng; có ghế sắp hết thì xé bộ, chi 2. Tay ngắn thì chạy bộ dài.
+2. **Phủ quyết** (`SightSearch.Chosen`): đi từ nước đầu, chạy tìm kiếm trên bài thật. Nước nào không làm mất điều bot muốn của ván thì đánh. Không nước nào qua được thì dùng nước của tìm kiếm.
+3. **Cá tính** (`PlayStyle`, theo id): `Whim` (độ tuỳ hứng), `LikesRuns` (thích sảnh), `Holds` (hay giữ bài). Thêm chút ngẫu nhiên (`Wander`), nên cùng tay bài không phải lúc nào cũng cùng nước.
+4. **Nhả vẫn phải nhẹ:** nước tự nhiên không được tốn quá 4 lá so với đường rẻ nhất tìm được (`GiveSlack`, `GoodEnough`). Không có mức này, người lấy +24,5 mức cược mỗi ván nhả ở Tiến Lên 4 ghế và +46,9 ở Sâm 5 ghế, gấp 5 lần bản trước. `RunsAhead` chặn nước làm bot còn ít lá hơn hoặc bằng người ít lá nhất, nếu không bot đánh tự nhiên lại về trước người yếu.
+5. **Ván chỉ có bot:** đánh luôn nước đầu, không tìm kiếm: rẻ hơn trước. Sâm đã có người báo: tìm kiếm trả lời như cũ.
+
+**Số đo, trên luật thật** (200 ván mỗi dòng "người + phủ quyết", 100 ván mỗi dòng "chỉ tìm kiếm"; không cần gạt, bài chia ngẫu nhiên; "người" là não Mốc, ngồi xoay vòng. "Dẫn sớm" là khi còn 10+ lá ở Tiến Lên, 7+ lá ở Sâm; "2 khi còn nhiều bài" là khi còn 5+ lá ở Tiến Lên, 4+ lá ở Sâm):
+
+| Bàn | Não | Người thắng | Mức mỗi ván | Dẫn sớm bằng lẻ | Dẫn sớm bằng sảnh | Giữ lá thấp nhất khi dẫn sớm | Bỏ lượt dù có nước | 2 khi còn nhiều bài |
+|---|---|---|---|---|---|---|---|---|
+| Tiến Lên 4 ghế | chỉ tìm kiếm | 8% | −11,4 | 25–27% | ~39% (5+: 12%) | 26–33% | 22% | 18–19% |
+| Tiến Lên 4 ghế | người + phủ quyết | 3,5% | −4,2 | 68% | 16% (5+: 0%) | 65% | 41% | 15% |
+| Tiến Lên 2 ghế | chỉ tìm kiếm | 33% | −4,8 | | | | | |
+| Tiến Lên 2 ghế | người + phủ quyết | 28% | −2,8 | 52% | 24% (5+: 5%) | 67% | 25% | 13% |
+| Sâm 5 ghế | chỉ tìm kiếm | 3% | −13,7 | 33% | 36% (5+: 5%) | 36% | 23% | 20% |
+| Sâm 5 ghế | người + phủ quyết | 4,5% | −4,9 | 67% | 19% (5+: 2%) | 65% | 43% | 15% |
+| Sâm 2 ghế | chỉ tìm kiếm | 32% | −5,1 | 23% | 39% (5+: 12%) | 20% | 2% | 14% |
+| Sâm 2 ghế | người + phủ quyết | 37,5% | −1,7 | 49% | 29% (5+: 7%) | 64% | 25% | 14% |
+
+Ở Tiến Lên 4 ghế, 93,9% quyết định là nước đầu tiên của đề xuất, 4,9% là nước đề xuất khác, 1,2% là nước của tìm kiếm (2 ghế: 78,8 / 17,2 / 4,0%).
+
+**Chưa đạt mục tiêu đã nói:** 2 khi còn nhiều bài đặt ≤ 6%, đo được 13–15%: gần như toàn bộ là nước đề xuất qua được phủ quyết. Giữ lá thấp nhất đặt ≥ 70%, đo được 64–67%.
+
+**Số đo đầu–cuối** (bàn thật + cần gạt thật + não thật + khung thật, 60 ván mỗi ô, sai số khoảng ±10 điểm; người là não Mốc; `%` người thắng, ngoặc là lãi/lỗ của người bằng mức cược mỗi ván; 0 nước máy, 0 dòng Error ở mọi ô, bài mạnh nhất về bot 100% số ván thường):
+
+| Bàn | Không nhả (`win_deals` bật) | Nhả 25% | Nhả 100% | Trước đợt 1 (không nhả · 25% · 100%, §4.9) |
+|---|---|---|---|---|
+| Tiến Lên 2 ghế | 17% (−2,4) | 25% (−2,3) | 87% (+2,5) | 12% (−7,7) · 22% (−8,4) · 95% (+1,1) |
+| Tiến Lên 4 ghế | 2% (−3,6) | 13% (−2,1) | 80% (+7,4) | 3% (−14,8) · 25% (−10,4) · 65% (+5,0) |
+| Sâm 2 ghế | 8% (−4,9) | 25% (−4,9) | 93% (+3,1) | 13% (−7,6) · 43% (−5,0) · 100% (+2,9) |
+| Sâm 5 ghế | 5% (−9,0) | 20% (−1,0) | 65% (+5,8) | 0% (−14,7) · 15% (−11,0) · 78% (+8,0) |
+
+**Đánh đổi:** tỉ lệ thắng của người gần như không đổi, nhưng **bot lấy ít tiền hơn hẳn mỗi ván** (Tiến Lên 4 ghế −14,8 → −3,6): bot thắng khi người còn ít lá hơn, không còn đè cho kẹt nhiều bài. Ở mức nhả 25%, người vẫn lỗ nhưng nhẹ hơn nhiều. Liêng, Mậu Binh, Phỏm chưa đổi não nên số §4.9 vẫn đúng.
+
+#### Sửa kèm: bot xin bắt đầu sau khi giấy phép đã hết
+
+Ván dàn thắng ngay lúc chia (khoảng 1/100) tiêu giấy phép của bàn mà không bot nào từng `InRound`, nên hạn `_stagedUntil` của bot vẫn mở và bot chủ bàn xin bắt đầu lại ⇒ bàn từ chối "Chưa có người chơi nào sẵn sàng" mỗi 3 s. Prod: 10 dòng Error trong 4 giờ, test đỏ 2/84. Bot giờ hỏi chính bàn (`ITableStaging.IsPermitted`, đọc `TableGlance.StagePermit`, không chờ). `OnStage` đăng lại ảnh nhanh trước khi trả lời để bot đọc thấy ngay.
+
+**Mã:** `CardBots/CardBotThinking.cs`, `CardBotGame.cs`, `CardBotSeat.cs`, `CardBotPresence.cs`, `CardBotDirector.cs` · `Tables/TableActor.cs`, `TableActor.Staging.cs`, `TableStaging.cs`, `TableDirectory.cs`, `TableHost.cs` · bot 5 game, `Games/SamLoc/SamLocClock.cs` · `Games.TienLen|SamLoc/HumanPlay.cs`, `SightSearch.cs`, `SuperExpertBrain.cs`.
+**Test:** `CardBotThinkingTests` · `CardBotPresenceTests` · `CardBotTableTests` (`No_bot_moves_before_a_page_has_shown_the_deal`, `The_slowest_bot_answers_bao_sam…`, `A_phom_turn_of_several_steps…`, `A_phom_turn_held_for_a_person…`, `Bots_whose_table_has_no_permit_left…`, `A_pool_of_five_bots_takes_two_tables…`, `At_tables_of_two_each_bot_waits…`) · `PhomBotPlayerTests` (`The_steps_of_a_turn_share_a_latest…`) · `TableStagedRoundTests` · `HumanPlayTests` Tiến Lên, Sâm (`A_round_given_away_goes_softly…`) · `SightSearchTests`.
+**Đột biến (23, đều đỏ rồi khôi phục):** bỏ chờ hoạt cảnh · mọi nước cùng thời gian · không tempo riêng · hạn trả lời Sâm không được giữ · câu trả lời không đặt hạn · lượt Phỏm không có hạn · lượt mới giữ mốc của lượt trước · nước đã giữ mang hạn cũ · phần còn lại của lượt đã giữ theo đồng hồ cũ · bể không có bàn thứ hai · không lúc đông · bàn rẻ như bàn đắt · bàn thừa ở lại · bot chỉ theo lời director · ảnh nhanh báo giấy phép đã tiêu vẫn còn · không giới hạn chi phí nước nhả · bot chạy trước người khi nhả · Tiến Lên: bỏ phủ quyết, dùng nước của tìm kiếm, lá thấp không được ưu tiên, bỏ lượt như thường khi có người sắp hết · Sâm: bỏ phủ quyết, quên giữ cửa.
+
+**Đợt 2 (chưa làm), chỗ lộ đọc từ mã:** Liêng `Behind` luôn úp khi bị tố, `Extract` luôn tố trước · Phỏm `Candidates` tránh mọi lá người ăn được · Mậu Binh `LastBot` luôn đáp sau người, cách xếp theo best response có thể không tự nhiên.
 
 ## 5. Não "cao thủ" từng game
 
@@ -705,6 +804,7 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 | 9 | **Bot ngồi chờ thật (hướng D, §4.7)**: số ở sảnh là bot ngồi thật; lõi bàn biết ghế máy; bot đặt chỗ đúng bàn; bot chủ bàn đợi 4–9 s | prod: bấm ô Tiến Lên 1K bằng client thật ⇒ vào bàn đã có bot; số ô = số ghế đang ngồi trong DB; 0 ván ở bàn không người; `verify.sh`, đối soát sạch |
 | 10 | **Ván dàn sẵn chờ người (phần E, §4.8)**: ~30% lần vào thấy bot đang chơi dở gần hết | prod: mỗi bể từ 3 ghế có một bàn đang giữ; bấm ô Tiến Lên 1K bàn 4 khoảng 10 lần ⇒ khoảng 3 lần vào giữa ván, bot đánh nốt < 30 s rồi chơi ván sau; `verify.sh`, đối soát sạch; số ván chỉ-bot/giờ khớp ước lượng |
 | 11 | **Một não Siêu cao thủ nhìn bài, biết nhả, không lộ bot (phần F, §4.9)** | prod: `/health/version` đúng commit; `card_deal_rigging` có lever 4, 5; ô sảnh = số người ở bàn khi vào; rời bàn rồi vào lại thấy bot đang chơi; 0 nước máy mới; `verify.sh`, đối soát sạch |
+| 12 | **Bot đánh như người, số bot có vào có ra (§4.10), đợt 1:** nhịp nghĩ, số bot cả 5 game, não người Tiến Lên, Sâm | prod: ô rẻ 2–3, lúc đông 5–6, đổi theo phút; bấm ô từ 3 ghế có lần vào giữa ván; nước đầu không rơi trong hoạt cảnh chia; 0 nước máy; 0 dòng `refused what bot`; đối soát sạch |
 
 - **Bước 1 XONG + kiểm sống (2026-10-28):** cài đặt V094 (`57687a9`) · kho bot rải vốn (`3f7917c`) · não Mốc/Mới tập + sàn đấu nhỏ
   (`c358154`) · bot ngồi bàn qua mối nối 3 (`561a3ac`) · trang admin "Bot game bài" (`679f2c3`). Production `679f2c3`: 300 bot,
@@ -740,6 +840,7 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   ở lại chờ; `reconcile` sạch. Chi tiết: `docs/NHAT-KY.md`.
 - **Bước 11 XONG + kiểm sống (2026-10-31, prod `1c556c9`):** phần F (§4.9). Mỗi bể đúng một bàn, ô = số người ở bàn; rời bàn ⇒ 16 s sau ba bot tự chia ván, 0 nước máy,
   vào lại đúng bàn đang chơi; cần gạt `give` · `win` ở cả 5 game có nhật ký; net + phế = 0; `reconcile` sạch. Chi tiết: `docs/NHAT-KY.md`.
+- **Bước 12 đợt 1 XONG + kiểm sống (2026-11-02, prod `aeaecb2`):** ô rẻ 2–3 bot 81%, 5–6 bot 16%, đổi số khoảng 7 lần trong 35 phút; bấm 20 lần ở 5 ô rẻ Tiến Lên 4 ghế thì 11 lần vào giữa ván; nước đầu 7,3–10,9 s sau chia; 183 ván, 0 nước máy, 0 dòng Error, `reconcile` sạch. Đợt 2 chờ chủ dự án chơi. Chi tiết: `docs/NHAT-KY.md`.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

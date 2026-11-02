@@ -52,6 +52,27 @@ public sealed class PhomBotPlayerTests
         Assert.Equal("start", Assert.IsType<CardBotIntent>(full.Want(Now)).Key);
     }
 
+    /// <summary>
+    /// The steps of a turn share one clock (<see cref="PhomClock.Turn"/>), and so one latest, inside the bar. A hold of the round ended
+    /// gave the turn a new clock: the latest starts over from the first look after it, for the step at hand and any after it.
+    /// </summary>
+    [Fact]
+    public void The_steps_of_a_turn_share_a_latest_inside_the_bar_until_the_table_renews_the_clock()
+    {
+        var bot = Bot();
+        bot.Read(Wire(PhomFrames.Deal(new PhomDeal(Ten, FirstPlayerId: Me, [Other, Me], MayDeclare: false))));
+
+        var latest = Assert.IsType<CardBotIntent>(bot.Want(Now)).Latest;
+        Assert.NotNull(latest);
+        Assert.True(latest > Now && latest < Now + PhomClock.TurnBar, $"The latest of a turn begun at {Now}: {latest}.");
+        Assert.Equal(latest, Assert.IsType<CardBotIntent>(bot.Want(Now + TimeSpan.FromSeconds(5))).Latest);
+
+        var renewedAt = Now + TimeSpan.FromSeconds(40);
+        bot.ClockRenewed();
+        Assert.Equal(renewedAt + (latest - Now), Assert.IsType<CardBotIntent>(bot.Want(renewedAt)).Latest);
+        Assert.Equal(renewedAt + (latest - Now), Assert.IsType<CardBotIntent>(bot.Want(renewedAt + TimeSpan.FromSeconds(1))).Latest);
+    }
+
     [Fact]
     public void Playing_first_with_ten_cards_it_throws_one_card_as_one_number_and_not_on_anybody_elses_turn()
     {

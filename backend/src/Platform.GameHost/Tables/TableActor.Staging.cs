@@ -46,6 +46,8 @@ internal sealed partial class TableActor
             _stageUntil = After(_policy.StagePermit);
         }
 
+        // Before the answer: the machines told to start go by the glance from then on (ITableStaging.IsPermitted).
+        Publish();
         ask.Reply.Answer(granted);
     }
 

@@ -35,6 +35,9 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     // A seat dealt in that holds this many cards or fewer: the round is in its last tricks (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E).
     private const int LastCards = 3;
 
+    // A hand this long still has a plan to make: what it leads takes a person a while.
+    private const int LongHand = 9;
+
     private readonly string _me = TableWire.Uid(playerId);
     private readonly HashSet<string> _others = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ready = new(StringComparer.Ordinal);
@@ -42,6 +45,9 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     private readonly HashSet<string> _passed = new(StringComparer.Ordinal);
 
     private readonly CardBotOwnerPatience _patience = new(random.NextBelow);
+
+    // Who this bot is at a table: the same whenever it sits down.
+    private readonly PlayStyle _style = PlayStyle.Of(playerId);
 
     private string? _owner;
     private int _places;
@@ -410,18 +416,39 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     private CardBotIntent Decide()
     {
         var move = sees is not null && _sight is { } sight && TableOf(sight) is { } table
-            ? sees.Decide(table, sight.Give ? RoundIntent.Give : RoundIntent.Win)
+            ? sees.Decide(table, sight.Give ? RoundIntent.Give : RoundIntent.Win, _style, random)
             : brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played), random);
         if (move.IsPass)
         {
-            return new CardBotIntent("pass", TienLenWire.Pass, new JsonObject { ["cmd"] = TienLenWire.Pass }, CardBotPace.Move);
+            return new CardBotIntent("pass", TienLenWire.Pass, new JsonObject { ["cmd"] = TienLenWire.Pass }, CardBotPace.Move, EffortOf(move));
         }
 
         return new CardBotIntent(
             "play:" + string.Join(',', move.Cards.Select(card => card.Code.ToString(CultureInfo.InvariantCulture))),
             TienLenWire.Play,
             new JsonObject { ["cmd"] = TienLenWire.Play, ["cs"] = new JsonArray([.. move.Cards.Select(card => (JsonNode)card.Code)]) },
-            CardBotPace.Move);
+            CardBotPace.Move,
+            EffortOf(move),
+            move.Cards.Count);
+    }
+
+    // What the move asks of a person: nothing, with no play that beats the table; a while over the opening of a long hand, a two or a
+    // bomb on the table, and a catch let go; little over the last cards and the one play there is.
+    private CardBotEffort EffortOf(Move move)
+    {
+        var legal = new HandAnalysis(_hand).Legal(_onTable).Count();
+        if (move.IsPass)
+        {
+            return legal == 0 ? CardBotEffort.Nothing : CardBotEffort.Hard;
+        }
+
+        if (move.Cards.Count == _hand.Count || legal == 1 || _hand.Count <= LastCards)
+        {
+            return CardBotEffort.Easy;
+        }
+
+        var spendsMuch = _onTable is not null && (move.Cards.HighestRank == Card.TwoRank || Combination.Classify(move.Cards) is { IsBomb: true });
+        return spendsMuch || (_onTable is null && _hand.Count >= LongHand) ? CardBotEffort.Hard : CardBotEffort.Usual;
     }
 
     // The table as the truth shows it, the seats in the order of play — or null when it does not fit what the seat's own frames

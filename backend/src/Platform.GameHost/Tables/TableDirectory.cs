@@ -203,6 +203,9 @@ internal sealed class TableDirectory : ITableStaging, IDisposable
     /// <inheritdoc/>
     public bool IsHeld(long tableId) => Find(tableId)?.Glance.Held == true;
 
+    /// <inheritdoc/>
+    public bool IsPermitted(long tableId) => Find(tableId)?.Glance.StagePermit == true;
+
     // A question for one table's own lane, answered in its turn: false when the table is not here, is gone, said no, or did
     // not take the question up within the policy's patience.
     private async ValueTask<bool> AskAsync(long tableId, Func<TableAsk<bool>, InternalMessage> question, CancellationToken cancellationToken)

@@ -16,4 +16,7 @@ internal interface ITableStaging
 
     /// <summary>The table still holds its round's clock: a machine that holds its move back goes by this. Never waits.</summary>
     bool IsHeld(long tableId);
+
+    /// <summary>The table still has its permit for a round of machines alone: machines that were let start one go by this. Never waits.</summary>
+    bool IsPermitted(long tableId);
 }

@@ -221,6 +221,23 @@ internal static class SightArena
         return Round.OpenPlay(state).State;
     }
 
+    /// <summary>A round dealt and past the asking, nobody having declared; a win at the deal comes back finished.</summary>
+    public static SamLocRoundState Started(int seats, IShuffleSource random)
+    {
+        var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random, previousWinner: null)).State;
+        if (state.IsFinished)
+        {
+            return state;
+        }
+
+        foreach (var seat in state.Seats.Select(held => held.Seat).ToList())
+        {
+            state = Round.Answer(state, seat, false).State;
+        }
+
+        return Round.OpenPlay(state).State;
+    }
+
     public static SightStanding Run(int seats, ISeatBrain person, SuperExpertBrain bots, RoundIntent intent, int rounds, int seed)
     {
         var random = new SeededShuffleSource(seed);
@@ -259,7 +276,7 @@ internal static class SightArena
                 else
                 {
                     var started = Stopwatch.GetTimestamp();
-                    move = bots.Decide(SightOf(state, seat, personSeat), intent);
+                    move = bots.Best(SightOf(state, seat, personSeat), intent);
                     times.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
                 }
 
@@ -306,7 +323,7 @@ internal static class SightArena
             state.DeclarerSeat is null ? null : IndexOf(state.DeclarerSeat));
     }
 
-    private static SeatMemory MemoryOf(SamLocRoundState state, int seat, bool hasPlayed, CardSet played)
+    public static SeatMemory MemoryOf(SamLocRoundState state, int seat, bool hasPlayed, CardSet played)
     {
         var index = 0;
         while (state.Seats[index].Seat != seat)

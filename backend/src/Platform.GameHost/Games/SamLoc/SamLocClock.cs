@@ -37,6 +37,9 @@ internal static class SamLocClock
     /// <summary>The bar of the asking at a deal: <c>tfbs</c> of 10 s is ten steps and the last — empty 8.8 s after it starts (P1-a: 8.78–8.79 s).</summary>
     public static readonly TimeSpan DeclareBar = DeclareBarStep * (SamLocWire.DeclareBarMilliseconds / 1_000 + 1);
 
+    /// <summary>The latest a bot answers the asking, from the deal: the bar nearly empty, as a person who took their time.</summary>
+    public static readonly TimeSpan LatestAnswer = DealAnimation + DeclareBar - Margin;
+
     /// <summary>The latest the asking ends, from the deal: the animation, the bar, a margin — about 12.3 s.</summary>
     public static readonly TimeSpan AskingCeiling = DealAnimation + DeclareBar + Margin;
 

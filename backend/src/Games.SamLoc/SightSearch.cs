@@ -39,6 +39,16 @@ internal sealed class SightSearch
     private const int WiderFromDepth = 6;
     private const int Wider = 4;
     private const int MustTakeScore = -1_000_000;
+
+    // A move no better than this far below the best of a round the bots cannot get what they want from still does: cards at the end.
+    private const int LostAnywaySlack = 3;
+
+    // A natural move of a round given away may leave the bots this many cards of bills over the cheapest line known, and no more: a
+    // round is given softly (the owner 2026-10-31: "nhả nhẹ"), it is not thrown.
+    private const int GiveSlack = 4;
+
+    // What the best move of a decision gets of its positions; the rest is shared among the moves a person would make.
+    private const int BestMoveShare = 2;
     private const int ExtremeBonus = 100_000;
     private const int ScorePerTurn = 100;
 
@@ -123,6 +133,56 @@ internal sealed class SightSearch
         return best == Pass ? Move.Pass : Move.Play(_seats[_me].CardsOf(_seats[_me].Moves[best].Mask));
     }
 
+    /// <summary>
+    /// The first of the <paramref name="proposals"/> — what a person would think of, the most natural first (<see cref="HumanPlay"/>) —
+    /// that does not throw away what the bots want of the round: the round won, or told to give it, the round given. Seeing every
+    /// hand is what vetoes a move here, not what makes one (docs/THIET-KE-BOT-GAME-BAI.md §4.10). Only when each of them would lose
+    /// what the best move holds does the best move go. A round that goes against the bots whatever they do: the first within a few
+    /// cards of the best.
+    /// </summary>
+    public Move Chosen(IReadOnlyList<Move> proposals, int budget)
+    {
+        ArgumentNullException.ThrowIfNull(proposals);
+        var roots = Roots();
+        if (roots.Length == 1 || Finishes(roots[0]))
+        {
+            return Played(roots[0]);
+        }
+
+        Rent(budget);
+        try
+        {
+            var best = Deepened(roots, budget / BestMoveShare, out var value);
+            var each = Math.Max(1, budget / BestMoveShare / Math.Max(1, proposals.Count));
+            foreach (var proposal in proposals)
+            {
+                var move = IndexOf(proposal);
+                if (move == best)
+                {
+                    return Played(best);
+                }
+
+                if (RunsAhead(move))
+                {
+                    continue;
+                }
+
+                Deepened([move], each, out var worth);
+                if (worth is { } known && GoodEnough(known, value))
+                {
+                    return Played(move);
+                }
+            }
+
+            return Played(best);
+        }
+        finally
+        {
+            ArrayPool<Slot>.Shared.Return(_slots);
+            _slots = [];
+        }
+    }
+
     /// <summary>Whether the seat that declared goes through whatever the others do, by what about <paramref name="budget"/> positions show.</summary>
     public bool DeclarationHolds(int budget)
     {
@@ -135,6 +195,18 @@ internal sealed class SightSearch
         // A round played out says what a declaration comes to as well as a search does: whoever can beat a play of the declarer does.
         Searched(roots, budget);
         return _bestValue > 0;
+    }
+
+    // A natural move's worth against the best there is: it keeps what the bots want of the round, and told to give the round away, it
+    // keeps it cheap. Where the best move does not get what they want either, a move not far below it does.
+    private bool GoodEnough(int known, int? best)
+    {
+        if (known > 0)
+        {
+            return !_give || best is not { } most || known >= most - GiveSlack;
+        }
+
+        return best is { } value && value <= 0 && known >= value - LostAnywaySlack;
     }
 
     /// <summary>What the end of a round pays the bots' side in cards, chops apart, for a test.</summary>
@@ -178,52 +250,36 @@ internal sealed class SightSearch
 
     private bool Finishes(int move) => move != Pass && _seats[_me].Moves[move].Mask == _hands[_me];
 
+    // Told to give the round, a bot does not run ahead of the people, whatever the search expects of them: a person may well play
+    // worse than it does, and a round given is a round that person wins.
+    private bool RunsAhead(int move)
+    {
+        if (!_give || move == Pass)
+        {
+            return false;
+        }
+
+        var fewest = int.MaxValue;
+        for (var seat = 0; seat < _hands.Length; seat++)
+        {
+            fewest = _side[seat] ? fewest : Math.Min(fewest, BitOperations.PopCount((uint)_hands[seat]));
+        }
+
+        return BitOperations.PopCount((uint)(_hands[_me] & ~_seats[_me].Moves[move].Mask)) <= fewest;
+    }
+
+    private Move Played(int move) => move == Pass ? Move.Pass : Move.Play(_seats[_me].CardsOf(_seats[_me].Moves[move].Mask));
+
+    private int IndexOf(Move move) =>
+        move.IsPass ? Pass : Array.FindIndex(_seats[_me].Moves, candidate => _seats[_me].CardsOf(candidate.Mask) == move.Cards);
+
     private int Searched(int[] roots, int budget)
     {
-        var slots = Math.Clamp((int)BitOperations.RoundUpToPowerOf2((uint)budget), LeastSlots, MostSlots);
-        _slots = ArrayPool<Slot>.Shared.Rent(slots);
-        _slotMask = slots - 1;
+        Rent(budget);
         try
         {
-            Array.Clear(_slots, 0, slots);
-            _limit = budget;
-            var best = roots[0];
-            for (var depth = 2; depth <= LastDepth; depth += 2)
-            {
-                _looked = false;
-                var alpha = -Infinity;
-                var found = NoMove;
-                foreach (var root in roots)
-                {
-                    var value = Step(root, depth - 1, alpha, Infinity, _me, _rootTable, _rootLeader, _rootPassed, NoSeat);
-                    if (_stopped)
-                    {
-                        break;
-                    }
-
-                    // The first of equals stands: the roots come as a player would rank them.
-                    if (value > alpha)
-                    {
-                        alpha = value;
-                        found = root;
-                    }
-                }
-
-                if (found != NoMove)
-                {
-                    // A deepening cut short has still weighed the last best move, the first of its roots, whole.
-                    best = found;
-                    _bestValue = alpha;
-                    roots[Array.IndexOf(roots, best)] = roots[0];
-                    roots[0] = best;
-                }
-
-                if (_stopped || !_looked)
-                {
-                    break;
-                }
-            }
-
+            var best = Deepened(roots, budget, out var value);
+            _bestValue = value ?? _bestValue;
             return best;
         }
         finally
@@ -231,6 +287,61 @@ internal sealed class SightSearch
             ArrayPool<Slot>.Shared.Return(_slots);
             _slots = [];
         }
+    }
+
+    private void Rent(int budget)
+    {
+        var slots = Math.Clamp((int)BitOperations.RoundUpToPowerOf2((uint)budget), LeastSlots, MostSlots);
+        _slots = ArrayPool<Slot>.Shared.Rent(slots);
+        _slotMask = slots - 1;
+        Array.Clear(_slots, 0, slots);
+    }
+
+    /// <summary>The best of <paramref name="roots"/> over about <paramref name="budget"/> positions more; <paramref name="worth"/> is what it comes to at the last depth weighed whole, null before any was.</summary>
+    private int Deepened(int[] roots, int budget, out int? worth)
+    {
+        _nodes = 0;
+        _limit = budget;
+        _stopped = false;
+        var best = roots[0];
+        worth = null;
+        for (var depth = 2; depth <= LastDepth; depth += 2)
+        {
+            _looked = false;
+            var alpha = -Infinity;
+            var found = NoMove;
+            foreach (var root in roots)
+            {
+                var value = Step(root, depth - 1, alpha, Infinity, _me, _rootTable, _rootLeader, _rootPassed, NoSeat);
+                if (_stopped)
+                {
+                    break;
+                }
+
+                // The first of equals stands: the roots come as a player would rank them.
+                if (value > alpha)
+                {
+                    alpha = value;
+                    found = root;
+                }
+            }
+
+            if (found != NoMove)
+            {
+                // A deepening cut short has still weighed the last best move, the first of its roots, whole.
+                best = found;
+                worth = alpha;
+                roots[Array.IndexOf(roots, best)] = roots[0];
+                roots[0] = best;
+            }
+
+            if (_stopped || !_looked)
+            {
+                break;
+            }
+        }
+
+        return best;
     }
 
     /// <summary>Every move of the seat to act that is worth weighing, the one a player would make first: at least one.</summary>
