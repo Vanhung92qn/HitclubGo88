@@ -12,6 +12,9 @@
 -- Owners and grants stay: CREATE OR REPLACE keeps them. ledger.compaction_batch takes kind 18; ledger_compactor reads and
 -- deletes Aviator's two tables. A later migration that replaces these must start from THESE definitions.
 --
+-- Blackjack's branches (kind 14, escrow 27, V161's, verbatim) are here too: V161's stamp comes before V171's, V181's and V191's, so each of
+-- those replaces its functions; this one, the last of the chain, carries them on. No round exists until all of them have run.
+--
 -- report.round_positions now reads Aviator's rounds, and game.taixiu_admin_table reads it as admin_board_reader
 -- (report.player_lifetime, V140): that role reads them too, in this same migration (V140's note).
 --
@@ -19,7 +22,7 @@
 
 ALTER TABLE ledger.compaction_batch
     DROP CONSTRAINT ck_compaction_batch_kind,
-    ADD CONSTRAINT ck_compaction_batch_kind CHECK (reference_kind IN (2, 3, 5, 6, 7, 11, 12, 13, 15, 16, 17, 18));
+    ADD CONSTRAINT ck_compaction_batch_kind CHECK (reference_kind IN (2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18));
 
 -- What ledger.compactable_rounds reads: the ended rounds by when they ended (as V100's).
 CREATE INDEX ix_aviator_round_ended ON game.aviator_round ((coalesce(settled_at, voided_at))) WHERE status IN (3, 4);
@@ -173,6 +176,24 @@ AS $$
        AND s.ended_at >= p_from AND s.ended_at < p_until
        AND (p_players IS NULL OR s.player_id = ANY (p_players))
     UNION ALL
+    -- Blackjack (V160): settled 6, voided 8. returned holds everything that came back to the player over the round — a pair bet at the deal,
+    -- a surrender, even money, the settlement, a void's refund — so what it won or lost is that against everything it staked, in both; no rake.
+    SELECT p.player_id, r.game_id, 14::smallint, r.id, e.ended_at,
+           (r.status = 6)::integer, (r.status = 8)::integer,
+           p.stake,
+           CASE WHEN r.status = 8 THEN least(p.returned, p.stake) ELSE 0 END,
+           0::bigint,
+           greatest(n.net, 0), greatest(-n.net, 0),
+           0::bigint,
+           0::bigint
+      FROM game.blackjack_round AS r
+     CROSS JOIN LATERAL (SELECT coalesce(r.settled_at, r.voided_at) AS ended_at) AS e
+      JOIN game.blackjack_round_player AS p ON p.round_id = r.id
+     CROSS JOIN LATERAL (SELECT p.returned - p.stake AS net) AS n
+     WHERE r.status IN (6, 8)
+       AND coalesce(r.settled_at, r.voided_at) >= p_from AND coalesce(r.settled_at, r.voided_at) < p_until
+       AND (p_players IS NULL OR p.player_id = ANY (p_players))
+    UNION ALL
     -- Lô Đề (V130): a player's tickets of a draw are its position — settled 3 (what they got back came back), voided 4 (what
     -- they cost came back); no rake. Draws without a ticket have no position. Joined and grouped, so that a call for some
     -- players starts from their tickets (ix_lode_ticket_player) — never one probe per draw of the window (review of V131).
@@ -260,6 +281,7 @@ AS $$
     newest_baucua AS (SELECT n.game_id, max(n.gn) AS gn FROM game.baucua_round AS n GROUP BY n.game_id),
     newest_rongho AS (SELECT n.game_id, max(n.gn) AS gn FROM game.rongho_round AS n GROUP BY n.game_id),
     newest_baccarat AS (SELECT n.game_id, max(n.gn) AS gn FROM game.baccarat_round AS n GROUP BY n.game_id),
+    newest_blackjack AS (SELECT n.game_id, max(n.gn) AS gn FROM game.blackjack_round AS n GROUP BY n.game_id),
     newest_trenduoi AS (SELECT n.game_id, max(n.id) AS id FROM game.trenduoi_session AS n GROUP BY n.game_id),
     newest_roulette AS (SELECT n.game_id, max(n.gn) AS gn FROM game.roulette_round AS n GROUP BY n.game_id),
     newest_aviator AS (SELECT n.game_id, max(n.gn) AS gn FROM game.aviator_round AS n GROUP BY n.game_id),
@@ -295,6 +317,11 @@ AS $$
       FROM lim, game.baccarat_round AS r
       JOIN newest_baccarat AS m ON m.game_id = r.game_id
      WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < lim.until AND r.gn < m.gn
+    UNION ALL
+    SELECT 14::smallint, r.id, coalesce(r.settled_at, r.voided_at)
+      FROM lim, game.blackjack_round AS r
+      JOIN newest_blackjack AS m ON m.game_id = r.game_id
+     WHERE r.status IN (6, 8) AND coalesce(r.settled_at, r.voided_at) < lim.until AND r.gn < m.gn
     UNION ALL
     SELECT 16::smallint, r.id, r.ended_at
       FROM lim, game.trenduoi_session AS r
@@ -374,6 +401,10 @@ AS $$
           FROM game.aviator_round AS r
          WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < p_limit
         UNION ALL
+        SELECT 14::smallint, r.game_id, 0::smallint, r.gn, r.id, coalesce(r.settled_at, r.voided_at)
+          FROM game.blackjack_round AS r
+         WHERE r.status IN (6, 8) AND coalesce(r.settled_at, r.voided_at) < p_limit
+        UNION ALL
         SELECT 3::smallint, r.game_id, 0::smallint, r.id, r.id, r.ended_at
           FROM game.card_round AS r
          WHERE r.status IN (2, 3) AND r.money_model = 1 AND r.ended_at < p_limit
@@ -406,7 +437,7 @@ DECLARE
     run            ledger.compaction_run;
     asked          integer := coalesce(cardinality(p_round_ids), 0);
     allowed        integer;
-    escrow_kind    smallint := CASE p_reference_kind WHEN 2 THEN 20 WHEN 5 THEN 21 WHEN 6 THEN 22 WHEN 7 THEN 23 WHEN 12 THEN 25 WHEN 13 THEN 26 WHEN 16 THEN 29 WHEN 11 THEN 24 WHEN 17 THEN 60 WHEN 18 THEN 61 END;
+    escrow_kind    smallint := CASE p_reference_kind WHEN 2 THEN 20 WHEN 5 THEN 21 WHEN 6 THEN 22 WHEN 7 THEN 23 WHEN 12 THEN 25 WHEN 13 THEN 26 WHEN 16 THEN 29 WHEN 11 THEN 24 WHEN 14 THEN 27 WHEN 17 THEN 60 WHEN 18 THEN 61 END;
     bad_escrow     bigint;
     bad            record;
     n_transactions integer;
@@ -430,9 +461,9 @@ BEGIN
         RAISE EXCEPTION 'compaction run % is not open', p_run USING ERRCODE = 'LDG07';
     END IF;
 
-    IF p_reference_kind NOT IN (2, 3, 5, 6, 7, 11, 12, 13, 15, 16, 17, 18) OR asked NOT BETWEEN 1 AND 10000
+    IF p_reference_kind NOT IN (2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18) OR asked NOT BETWEEN 1 AND 10000
        OR (SELECT count(DISTINCT x) FROM unnest(p_round_ids) AS x) <> asked THEN
-        RAISE EXCEPTION 'a batch is 1 to 10000 distinct rounds of kind 2, 3, 5, 6, 7, 11, 12, 13, 15, 16, 17 or 18 (asked: % of kind %)', asked, p_reference_kind
+        RAISE EXCEPTION 'a batch is 1 to 10000 distinct rounds of kind 2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17 or 18 (asked: % of kind %)', asked, p_reference_kind
             USING ERRCODE = 'LDG07';
     END IF;
 
@@ -516,6 +547,8 @@ BEGIN
                     SELECT r.id, r.game_id FROM game.rongho_round AS r WHERE p_reference_kind = 12 AND r.id = ANY (p_round_ids)
                     UNION ALL
                     SELECT r.id, r.game_id FROM game.baccarat_round AS r WHERE p_reference_kind = 11 AND r.id = ANY (p_round_ids)
+                    UNION ALL
+                    SELECT r.id, r.game_id FROM game.blackjack_round AS r WHERE p_reference_kind = 14 AND r.id = ANY (p_round_ids)
                     UNION ALL
                     SELECT r.id, r.game_id FROM game.trenduoi_session AS r WHERE p_reference_kind = 16 AND r.id = ANY (p_round_ids)
                     UNION ALL
@@ -615,6 +648,13 @@ BEGIN
                    'game.baccarat_round_player', (SELECT count(*) FROM game.baccarat_round_player AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.baccarat_round',        asked)
           INTO game_rows;
+    ELSIF p_reference_kind = 14 THEN
+        SELECT jsonb_build_object(
+                   'game.blackjack_hand',         (SELECT count(*) FROM game.blackjack_hand AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.blackjack_pair_bet',     (SELECT count(*) FROM game.blackjack_pair_bet AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.blackjack_round_player', (SELECT count(*) FROM game.blackjack_round_player AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.blackjack_round',        asked)
+          INTO game_rows;
     ELSIF p_reference_kind = 16 THEN
         SELECT jsonb_build_object(
                    'game.trenduoi_result_override', (SELECT count(*) FROM game.trenduoi_result_override AS x WHERE x.session_id = ANY (p_round_ids)),
@@ -672,6 +712,8 @@ BEGIN
             UNION ALL
             SELECT r.id, r.game_id FROM game.baccarat_round AS r WHERE p_reference_kind = 11 AND r.id = ANY (p_round_ids)
             UNION ALL
+            SELECT r.id, r.game_id FROM game.blackjack_round AS r WHERE p_reference_kind = 14 AND r.id = ANY (p_round_ids)
+            UNION ALL
             SELECT r.id, r.game_id FROM game.trenduoi_session AS r WHERE p_reference_kind = 16 AND r.id = ANY (p_round_ids)
             UNION ALL
             SELECT r.id, r.game_id FROM game.roulette_round AS r WHERE p_reference_kind = 17 AND r.id = ANY (p_round_ids)
@@ -709,6 +751,8 @@ BEGIN
          ORDER BY CASE k WHEN 'game.bet' THEN 1 WHEN 'game.sicbo_bet' THEN 1 WHEN 'game.card_round_seat' THEN 1
                          WHEN 'game.baucua_bet' THEN 1 WHEN 'game.xocdia_bet' THEN 1 WHEN 'game.rongho_bet' THEN 1
                          WHEN 'game.baccarat_bet' THEN 1
+                         WHEN 'game.blackjack_hand' THEN 1 WHEN 'game.blackjack_pair_bet' THEN 1
+                         WHEN 'game.blackjack_round_player' THEN 3
                          WHEN 'game.roulette_bet' THEN 1 WHEN 'game.roulette_cancel' THEN 2 WHEN 'game.roulette_round_gate' THEN 3 WHEN 'game.roulette_round_player' THEN 4
                          WHEN 'game.aviator_bet' THEN 1
                          WHEN 'game.lode_ticket' THEN 1
@@ -717,7 +761,7 @@ BEGIN
                          WHEN 'game.crowd_chunk' THEN 4
                          ELSE 9 END
     LOOP
-        IF game_table IN ('game.round', 'game.sicbo_round', 'game.baucua_round', 'game.xocdia_round', 'game.rongho_round', 'game.lode_draw', 'game.baccarat_round', 'game.slot_spin', 'game.trenduoi_session', 'game.roulette_round', 'game.aviator_round', 'game.card_round') THEN
+        IF game_table IN ('game.round', 'game.sicbo_round', 'game.baucua_round', 'game.xocdia_round', 'game.rongho_round', 'game.lode_draw', 'game.baccarat_round', 'game.blackjack_round', 'game.slot_spin', 'game.trenduoi_session', 'game.roulette_round', 'game.aviator_round', 'game.card_round') THEN
             CONTINUE;  -- the rounds go last, after the ledger
         END IF;
 
@@ -768,6 +812,8 @@ BEGIN
         DELETE FROM game.roulette_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 11 THEN
         DELETE FROM game.baccarat_round AS r WHERE r.id = ANY (p_round_ids);
+    ELSIF p_reference_kind = 14 THEN
+        DELETE FROM game.blackjack_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 16 THEN
         DELETE FROM game.trenduoi_session AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 18 THEN
@@ -807,6 +853,7 @@ BEGIN
             OR (a.kind = 25 AND NOT EXISTS (SELECT 1 FROM game.rongho_round AS r WHERE r.id = a.owner_id))
             OR (a.kind = 26 AND NOT EXISTS (SELECT 1 FROM game.lode_draw AS r WHERE r.id = a.owner_id))
             OR (a.kind = 24 AND NOT EXISTS (SELECT 1 FROM game.baccarat_round AS r WHERE r.id = a.owner_id))
+            OR (a.kind = 27 AND NOT EXISTS (SELECT 1 FROM game.blackjack_round AS r WHERE r.id = a.owner_id))
             OR (a.kind = 29 AND NOT EXISTS (SELECT 1 FROM game.trenduoi_session AS r WHERE r.id = a.owner_id))
             OR (a.kind = 60 AND NOT EXISTS (SELECT 1 FROM game.roulette_round AS r WHERE r.id = a.owner_id))
             OR (a.kind = 61 AND NOT EXISTS (SELECT 1 FROM game.aviator_round AS r WHERE r.id = a.owner_id)))

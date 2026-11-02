@@ -337,7 +337,7 @@ public sealed partial class LedgerReconciler(
     // "A round" is a row of one of the tables of rounds there are: game.round (a game driven by a lease: Tài Xỉu),
     // game.card_round (a game hosted by its tables: V013), game.sicbo_round (Sicbo, V014), game.baucua_round (Bầu Cua,
     // V021), game.xocdia_round (Xóc Đĩa, V023), game.rongho_round (Rồng Hổ, V100), game.lode_draw (Lô Đề's draws, V130) and
-    // game.baccarat_round (Baccarat, V150), game.roulette_round (Roulette, V190), game.aviator_round (Aviator, V200). A game whose rounds live in another must be looked for there too, or its forgotten
+    // game.baccarat_round (Baccarat, V150), game.roulette_round (Roulette, V190), game.aviator_round (Aviator, V200), game.blackjack_round (Blackjack, V160). A game whose rounds live in another must be looked for there too, or its forgotten
     // pause is never told:
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
@@ -359,7 +359,8 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.lode_draw AS ld WHERE ld.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.baccarat_round AS bac WHERE bac.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.roulette_round AS rou WHERE rou.game_id = s.game_id)
-                OR EXISTS (SELECT 1 FROM game.aviator_round AS av WHERE av.game_id = s.game_id))
+                OR EXISTS (SELECT 1 FROM game.aviator_round AS av WHERE av.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id))
          ORDER BY s.game_id
          LIMIT $1
         """;
@@ -594,6 +595,18 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.RouletteGameKeepsItsSchedule, RouletteScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectRouletteResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+
+            // Blackjack (LedgerReconciler.Blackjack.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackEndedRoundEscrowIsEmpty, BlackjackEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackLiveRoundEscrowHoldsWhatStands, BlackjackLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackRoundMoneyIsWhatItsRowsSay, BlackjackRoundMoneySql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackRoundPaidByTheRules, BlackjackRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackGameKeepsItsSchedule, BlackjackScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)

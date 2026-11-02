@@ -400,6 +400,21 @@ public enum ReconciliationCheck
     /// other checks compare the money with the stored returns; only this one says whether those returns are the number's.
     /// </summary>
     RouletteRoundGotWhatItsNumberSays,
+
+    /// <summary>A Blackjack round settled or refunded has emptied its escrow (docs/THIET-KE-BLACKJACK.md §8).</summary>
+    BlackjackEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Blackjack round's escrow holds exactly what its rows say still stands in it.</summary>
+    BlackjackLiveRoundEscrowHoldsWhatStands,
+
+    /// <summary>What each player of a Blackjack round paid in and got back in the ledger is its row's stake and returned, in every phase.</summary>
+    BlackjackRoundMoneyIsWhatItsRowsSay,
+
+    /// <summary>A settled Blackjack round's rows add up: each hand's result is paid by the table, and each player got what its hands, insurance and pair bets say.</summary>
+    BlackjackRoundPaidByTheRules,
+
+    /// <summary>No Blackjack round is still live well past its clock: nobody drives it, and its money waits.</summary>
+    BlackjackGameKeepsItsSchedule,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -424,6 +439,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule
+        or ReconciliationCheck.BlackjackGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

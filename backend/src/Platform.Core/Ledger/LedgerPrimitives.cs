@@ -51,6 +51,8 @@ public enum AccountKind : short
     RouletteRoundEscrow = 60,
     /// <summary>An Aviator round's escrow (gid 506): owned by its <c>game.aviator_round.id</c> (V200). Holds the stakes of its open bets.</summary>
     AviatorRoundEscrow = 61,
+    /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
+    BlackjackRoundEscrow = 27,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -167,6 +169,8 @@ public static class LedgerReferenceKind
     public const short RouletteRound = 17;
     /// <summary>An Aviator round (<c>game.aviator_round.id</c>): its bets, its cash-outs and its crash, or its void. (14 to 17 are other lanes'.)</summary>
     public const short AviatorRound = 18;
+    /// <summary>A Blackjack round (<c>game.blackjack_round.id</c>): each of its money's moves — bets, pair bets, doubles, splits, insurance, surrenders, even money — its deal's pair bets, its settlement or its void.</summary>
+    public const short BlackjackRound = 14;
 }
 
 public static class MoneyLimits
