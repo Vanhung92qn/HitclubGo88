@@ -12,10 +12,10 @@ Mục mới nhất ở trên cùng.
 **Việc:** khung dây `Platform.Protocol/Blackjack`, `V160` + `V161` (nén P7b), `BlackjackRoundStore` (M1–M10), người lái, người kể, `BlackjackGame` cắm `IHouseRoomGame`, 5 phép đối soát, `HistoryRounds`. Kiểm: `e2e/probes-blackjack` (B1–B10: client thật + stub, người bấm thật, hai bộ mã), `e2e/blackjack-local.mjs` + `blackjack-flow.mjs` (client thật + API, host, PostgreSQL thật).
 
 **Kết quả đo:**
-- B1–B10 **AS RECORDED** cả MessagePack và JSON (143 hành vi mỗi bộ mã). Luồng thật **PASS 31/31**: 3 ván + 6 người vào ở mọi pha, ví client = `m` trên dây = sổ cái, mọi ký quỹ ván đã kết = 0, sổ tổng 0, ví = cấp ban đầu + tổng ròng từng ván.
+- B1–B10 **AS RECORDED** cả MessagePack và JSON (143 hành vi mỗi bộ mã). Luồng thật **PASS 31/31** (lệnh bọc ngoài chạm hạn `timeout 560` nên mã thoát 124; phán quyết lấy từ dòng PASS và `steps.json`; bản không có vòng lặp thoát 0): 3 ván + 6 người vào ở mọi pha, ví client = `m` trên dây = sổ cái, mọi ký quỹ ván đã kết = 0, sổ tổng 0, ví = cấp ban đầu + tổng ròng từng ván.
 - Test: `Games.Blackjack.Tests` 69, `Platform.Ledger.Tests` namespace Blackjack 47, đối soát + `RoundReconciliation` + nén + `LiveMigration` 84, Gateway + Driver 12.
 - ⚠ Hai lần chạy Gateway khi máy đang tải cao (trùng probe, đột biến) đỏ một bài: một lần timeout `DROP DATABASE` lúc dọn, một lần `A_round_of_two_seats…` (không giữ được đầu ra). Chạy riêng lúc rảnh 12/12. Chưa chứng minh được nguyên nhân bài thứ hai; nghi cửa sổ cược 10 s thật. Ai thấy lại thì giữ đầu ra.
-- ⚠ Một lần chạy luồng thật đỏ "người vào muộn cược" (bet không hiện trong 3 s, nhưng người khác đã nhận `1001`); bằng chứng bị ghi đè. Đã tăng hạn lên 10 s, thêm đo độ trễ và phép lặp `E2E_LATE_CYCLES`: 14 lượt vào sau đó (đủ 6 pha) không lặp lại, chậm nhất 1,2 s. **Nguyên nhân chưa xác định**, nghi trễ lúc máy tải cao; không dính tiền.
+- ⚠ Một lần chạy luồng thật đỏ "người vào muộn cược" (bet không hiện trong 3 s, nhưng người khác đã nhận `1001`); bằng chứng bị ghi đè. Đã tăng hạn lên 10 s, thêm đo độ trễ và phép lặp `E2E_LATE_CYCLES`: 16 lượt vào sau đó (đủ 6 pha) không lặp lại, chậm nhất 1,2 s. **Nguyên nhân chưa xác định**, nghi trễ lúc máy tải cao; không dính tiền.
 
 **Lỗi thật tìm được:**
 1. **Probe B1:** khung `1000` (Q10) gửi ngay sau `202` bị client bỏ: `TableViewController` chỉ xếp hàng `202`/`200`/`5`/`203` khi đổi cảnh (khe đo 0,35 s) ⇒ người vào giữa pha cược bị báo "Ván chơi chưa bắt đầu!". Vá: im 600 ms sau `202` của một JoinRoom, như bàn bài (`BlackjackWatcher.SnapshotQuiet`).
