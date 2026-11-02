@@ -80,12 +80,30 @@ if [ "$listed" != true ]; then
 fi
 hosted=" $(printf '%s\n' "$hosted" | tr -d '\r' | grep '^[0-9]\{1,5\}$' | paste -sd' ' -) "
 
+# Which are SERVED BY EACH PLAYER'S OWN SESSION (game.session_game, V180): no driver, no round to judge. Asked as the line above.
+sessions=""
+listed=false
+for _ in $(seq 1 "$tries"); do
+  if sessions="$(docker exec "$project-postgres-1" psql -U platform_owner -d platform -At -c \
+      "SELECT game_id FROM game.session_game ORDER BY game_id" 2> "$errors")"; then
+    listed=true
+    break
+  fi
+  sleep 1
+done
+if [ "$listed" != true ]; then
+  python3 -B "$judge" stopped "$project" "the database did not say which games are served by players' sessions ($tries asks, a second apart; psql said: $(head -n 1 "$errors" | cut -c1-300))"
+  exit 1
+fi
+sessions=" $(printf '%s\n' "$sessions" | tr -d '\r' | grep '^[0-9]\{1,5\}$' | paste -sd' ' -) "
+
 pending="$(printf '%s\n' "$games" | paste -sd' ' -)"
 while [ -n "$pending" ]; do
   for game in $pending; do
     answer="$(timeout "$answer_within" docker exec "$worker" dotnet Platform.Worker.dll game-status "$game" 2> "$errors")"
     code=$?
     case "$hosted" in *" $game "*) by=tables ;; *) by=lease ;; esac
+    case "$sessions" in *" $game "*) by=sessions ;; esac
     printf '%s\t%s\t%s\t%s\t%s\n' "$game" "$code" "$(printf '%s' "$answer" | head -n 1 | tr '\t\r' '  ')" \
       "$(head -n 1 "$errors" | tr '\t\r' '  ' | cut -c1-300)" "$by" >> "$looks"
   done

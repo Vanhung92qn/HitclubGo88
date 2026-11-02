@@ -85,7 +85,7 @@ def exit_meaning(code, error):
     return "game-status exited %s (%s)%s" % (code, said, "; it said: " + error if error else "")
 
 
-def classify(code, document, error, hosted_by_tables=False):
+def classify(code, document, error, hosted_by_tables=False, served_by_sessions=False):
     """(GOOD | CANNOT_TELL | BAD, what was seen, tell_after_seconds or None) of one look. hosted_by_tables: the database
     says the game is one hosted by its tables (game.card_game) — never inferred from what the answer lacks."""
     if code != DONE:
@@ -97,6 +97,10 @@ def classify(code, document, error, hosted_by_tables=False):
         return BAD, "game-status's answer does not say whether the switch is open (switch.open)", None
 
     lease = at(document, "lease")
+    if served_by_sessions:
+        # game.session_game, V180: each player's session is its own row, moved by whichever host; nothing here to look at.
+        return GOOD, "is %s: no lease drives it and it has no rounds — each player's session is its own (the database says so: game.session_game)" % (
+            "open" if is_open else "closed"), None
     if hosted_by_tables:
         hosted = "no lease drives it — a game hosted by its tables or played spin by spin (the database says so: game.card_game, game.slot_pool)"
         if is_open:
@@ -154,7 +158,8 @@ def read_looks(path):
             continue
         code = int(fields[1]) if fields[1].strip().lstrip("-").isdigit() else None
         games.setdefault(fields[0], []).append((code, read_json(fields[2]) if len(fields) > 2 else None, fields[3].strip() if len(fields) > 3 else "",
-                                                len(fields) > 4 and fields[4].strip() == "tables"))
+                                                len(fields) > 4 and fields[4].strip() == "tables",
+                                                len(fields) > 4 and fields[4].strip() == "sessions"))
     return games
 
 

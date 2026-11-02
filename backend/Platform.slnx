@@ -23,6 +23,7 @@
     <Project Path="src/Games.Poker/Games.Poker.csproj" />
     <Project Path="src/Games.XiTo/Games.XiTo.csproj" />
     <Project Path="src/Games.Slots/Games.Slots.csproj" />
+    <Project Path="src/Games.TrenDuoi/Games.TrenDuoi.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -46,5 +47,6 @@
     <Project Path="tests/Games.Poker.Tests/Games.Poker.Tests.csproj" />
     <Project Path="tests/Games.XiTo.Tests/Games.XiTo.Tests.csproj" />
     <Project Path="tests/Games.Slots.Tests/Games.Slots.Tests.csproj" />
+    <Project Path="tests/Games.TrenDuoi.Tests/Games.TrenDuoi.Tests.csproj" />
   </Folder>
 </Solution>

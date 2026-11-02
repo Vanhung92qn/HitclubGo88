@@ -7,6 +7,7 @@ using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Games.TrenDuoi;
 using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.Realtime;
@@ -216,11 +217,12 @@ internal sealed class ZoneCommands
         DualGateway dual,
         LobbyTables? tables = null,
         HouseRooms? houses = null,
-        SlotCommands? slots = null)
+        SlotCommands? slots = null,
+        TrenDuoiCommands? trenDuoi = null)
     {
         ArgumentNullException.ThrowIfNull(taiXiu);
         ArgumentNullException.ThrowIfNull(dual);
-        return new([.. LobbyCommands(balances, metrics, time, tables, houses), .. taiXiu.Declared, .. dual.Declared, .. slots?.Declared ?? []]);
+        return new([.. LobbyCommands(balances, metrics, time, tables, houses), .. taiXiu.Declared, .. dual.Declared, .. slots?.Declared ?? [], .. trenDuoi?.Declared ?? []]);
     }
 
     /// <summary>

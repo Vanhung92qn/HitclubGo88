@@ -213,6 +213,8 @@ def kind_of(sql):
             return "closing"
         if "r.opens_at + interval" in sql:
             return "betting"
+    if "game.session_game" in sql:
+        return "sessions"
     return "other"
 
 
@@ -266,7 +268,7 @@ def psql(state, arguments):
         return 0, "".join("%s\n" % game for game in sorted(state.get("games", {}), key=int))
     if answer is None:
         # Unscripted, a count is 0: "other", and what an earlier run has still to settle — nothing, unless a test says so.
-        return 0, "0\n" if kind_of(sql) in ("other", "unsettled", "tables-unsettled") else ""
+        return 0, "0\n" if kind_of(sql) in ("other", "unsettled", "tables-unsettled", "sessions") else ""
     if answer == "!":
         return 2, ""
     # The database's clock, in milliseconds: @now, @now+500, @now-20000 — and @t0, the clock when it was first named.

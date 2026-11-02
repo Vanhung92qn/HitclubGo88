@@ -515,6 +515,19 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.RongHoGameKeepsItsSchedule, RongHoScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            // Trên Dưới (LedgerReconciler.TrenDuoi.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiOpenEscrowHoldsTheCredit, TrenDuoiOpenEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiEndedEscrowIsEmpty, TrenDuoiEndedEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiMainMovedAsTheSessionSays, TrenDuoiMainSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiStepsLeadToTheSession, TrenDuoiStepsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiJackpotHoldsItsSeed, TrenDuoiPoolSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiNoSessionIsLeftBehind, TrenDuoiOverdueSql, violations, cancellationToken)
+                .ConfigureAwait(false);
             // Lô Đề (LedgerReconciler.LoDe.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)
                 .ConfigureAwait(false);

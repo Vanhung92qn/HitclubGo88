@@ -125,6 +125,30 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Việc:** đọc client ba bản, viết `docs/HOP-DONG-MINI-SLOT.md` và `docs/THIET-KE-MINI-SLOT.md` (9 câu hỏi kèm đề xuất, plan B1–B9). Chưa có mã.
 - **Phát hiện từ nguồn:** 1303, 1305, 1308 không bản nào dùng; Dragon Ball có 27 dòng và tổng cược bằng mức cược (mẫu prefab), Kim Cương tính theo dòng; ký hiệu Đỏ của Kim Cương không có trong bảng trả.
 - **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main`, nên luôn đẩy bằng `git push origin game/minislot`.
+## 2026-11-01 — Trên Dưới (gid 206): plan + hợp đồng + thiết kế, chờ duyệt
+
+- **Việc:** mở làn `game/trenduoi` (`C:\game-trenduoi`); đọc client, viết `docs/HOP-DONG-TREN-DUOI.md`, `docs/THIET-KE-TREN-DUOI.md`. Chưa có mã.
+- **Phát hiện từ nguồn:** ngoài các ô đã biết còn `iF`, `iJ`, `ng`, `J`, `udr`, `ss.items`; ảnh luật `lc_td.png`: 3 lá A trong phiên ⇒ người chơi thắng hũ, hết 2 phút server tự chọn hướng; 1502 không mang số bước; client không gửi lại 1500 sau khi nối lại socket (cần một vá nhỏ).
+- **Suy từ ảnh:** hệ số `0,9795 × 12/n` khớp 2.350 / 1.679 ở 9♠; chỉ một điểm dữ liệu, chủ dự án duyệt.
+- **Chủ dự án duyệt theo đề xuất** (Q1–Q7, `THIET-KE-TREN-DUOI.md` §13).
+- **Bước 1, luật thuần `Games.TrenDuoi`:** `Card`, `Paytable`, `SessionRules`, `AutoLose`; 35 bài (đủ 13×13×2, 100.000 phiên mỗi kiểu). RTP một lần đoán tính đúng là 98,1% (Q1 từng ghi nhầm 97,95%, đã sửa). Đột biến: M1 hoà ↔ thua ⇒ 5 đỏ; M2 thêm 1 xu ⇒ 8 đỏ.
+- **Bước 2, sổ cái (V180, `TrenDuoiSessionStore`):** phiên là dòng DB (lá kế, hạn, hướng máy đoán); ký quỹ luôn bằng `crd`; mỗi bước đổi tiền là một giao dịch sổ kép cùng `UPDATE` có điều kiện theo `step`; hũ thật theo mức cược (`JackpotReal`, chủ `206000000000 + stake`). Đột biến M3 bỏ chỉ mục một-phiên-mở, M4 rút lại lá lúc đoán, M5 bỏ trigger, M6 bỏ điều kiện bước, M7 bỏ kiểm số dòng, M8 tiền thắng không vào ký quỹ: **đều đỏ**, đã khôi phục.
+- **Bước 3, socket (`TrenDuoiCommands`, `TrenDuoiWatch`, `TrenDuoiNarrator`, `TrenDuoiSweeper`, `TrenDuoiFrames`):** 18 bài đầu–cuối qua socket thật ở cả MessagePack và JSON. Đột biến M9 lá kế lên khung đầu, M10 `rmT`→`rmt`, `Js`→`js`: đỏ. Số dư do `player.balance` của sổ cái đẩy, game không gửi 310.
+- **Bước 4, REST:** `fetchUpdownBettingHistory`, `fetchSpinBoard`, icon sảnh (chỉ khi công tắc mở), dòng lịch sử popup hồ sơ.
+- **Bước 5, đối soát + nén:** 6 kiểm mới, mỗi kiểm có bài làm đỏ; phiên chơi đủ kiểu sạch. `V181` (2026-11-02): nén P7b và `report.round_positions` nhận phiên, viết trên V151 như Minislot, Roulette, Aviator (ban đầu tôi định để lúc gộp, nhưng ba làn kia đều đã làm trên nhánh nên làm luôn cho cùng khuôn). Đột biến M14 bỏ tiền hũ khỏi vị thế (`LDG08`), M15 cho vai trò nén đọc `next_card`, M16 không giữ phiên mới nhất: đỏ.
+- **Bước 6, admin (V182, `TrenDuoi.tsx`, thêm 206 vào trang Auto thua):** đặt lá cho lần đoán kế (ba lá A = nổ hũ), đặt tiền hũ qua sổ cái (lệnh, không dưới mầm), bảng phiên mở + hũ + ngày. Lá đã lưu không đổi, bước bị can thiệp có dấu `steered`. Vai trò của bảng admin không có quyền đọc `next_card`. Đột biến M12 đọc cần gạt lỗi thì ép thua: đỏ.
+- **Bước 7, vá client:** nhánh `trenduoi/client` `c262a413`: hỏi lại 1500 khi socket đăng nhập lại (`VA-CLIENT.md`). Chưa build, chưa phát hành.
+- **Bước 8, soát đối kháng 1 vòng (agent độc lập, chỉ đọc):** không có lỗi tiền mức cao; lá úp không lộ. 5 lỗi vừa, 8 lỗi nhỏ, **đã sửa cả** (không mở vòng 2, đúng quy ước vì không có lỗi cao về tiền):
+  - Hàm đặt hũ thiếu quyền đọc cột của `EXCLUDED` (`42501`); cổng lab đọc nhầm hàm (buộc vào `SignupGrant`).
+  - **Lệnh cắt ngang lượt máy đoán** rơi vào lá chưa thấy: bài đua cũng bắt được lỗi này trước khi có báo cáo soát. 1502 không mang số bước, nên lệnh giờ mang bước socket đã được kể (`SeenStep`). Đột biến M13 bỏ kiểm tra này: đỏ.
+  - Món nợ 1500 mất khi đọc lỗi (client quay mãi); lỗi lạ ở narrator làm dừng cả host.
+  - Nhỏ: khung thừa khi đọc vị trí cũ, tab không giữ phiên bị coi là lặp nên không có trả lời, `rmT` lẻ làm đồng hồ client đếm âm (giờ là bội của 1000), 1504 bị bỏ sót, hũ mở mà chưa nạp mầm, mức log cuộc đua hai host.
+- **Cạm bẫy:** `tools/test_game_probe.py` không chạy được trên Python Windows (24 bài đỏ giả vì stand-in docker gọi đường dẫn Windows); chạy trong WSL thì 53/53. Chạy ở đó mới thấy dòng hỏi `game.session_game` làm đỏ bộ test này, đã sửa cả stand-in. `dotnet test` theo lớp: dùng `<proj>.exe -class`.
+- **Bài đỏ có sẵn trên main, không do làn này:** `JackpotEndpointContractTests.The_public_list…` (hũ 16 đổi mầm 50 tr, V049; xem mục đã ghi ở tệp này).
+- **Cạm bẫy 2026-11-02:** cụm `C:\pg-test` sập đêm 01/11 (`terminating any other active server processes`, không điều tra vì không thuộc làn); bật lại theo `VAN-HANH.md` thì `pg_ctl -w` báo hết hạn vì `fsync` thư mục dữ liệu lớn lúc phục hồi, chờ `pg_isready` là đủ.
+- **Nén, sau `V181`:** các lớp `Compaction` (nén, chốt nén, Baccarat, Trên Dưới), `LiveMigrationTests`, `AdminDefinerTests`: 44/44.
+- **Đã chạy (PostgreSQL 18.6 cục bộ, `-parallel none`):** kho + cần gạt + đối soát + công tắc 86/86; socket 18/18; REST + admin 10/10; `BackofficeSchemaTests` 122/122; `LiveMigrationTests` 11/11; `AdminDefinerTests` + `DatabaseInvariantTests` 17/17; kiến trúc 57/57; `Platform.Api.Tests` 94/94; `tsc` trang admin sạch. **Chưa chạy:** trọn bộ (lead chạy trên cây đã gộp), và client thật (cần deploy).
+- **Việc của lead khi gộp:** hoà giải `ZoneCommands.ForHost` với Mini Slot; sửa danh sách ở `LiveMigrationTests`, số dòng `GameSwitchTests` (18) và danh sách số trong `LedgerCompactionTests` theo thứ tự gộp; viết lại `V181` trên hàm của làn nén gộp trước (Minislot V171, Roulette V191, Aviator V201 cùng thay các hàm đó); build + phát hành `trenduoi/client`. `game.session_game` dùng lại được cho game phiên khác.
 
 ---
 

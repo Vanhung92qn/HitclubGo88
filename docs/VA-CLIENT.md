@@ -299,6 +299,16 @@ Build: worktree `C:\client-lode` (nhánh `lode/client` = `8995432d` trên client
 --by owner` (chủ dự án duyệt kế hoạch 6 bước): `ba0efdbd37bc97dd → 02aa7cd7d93706f4`, 7 object mới; site thật trả `src/settings.4cf74.json`
 có `"lode":"8e65d"` và `assets/lode/index.8e65d.js` có vá. `main` của repo client tua thẳng tới `8995432d` (đã push).
 
+## Trên Dưới — vá client: hỏi lại game khi socket minigame đăng nhập lại (2026-11-01, nhánh `trenduoi/client` = `c262a413`, CHƯA phát hành)
+
+Số thứ tự do lead cấp lúc phát hành. Thiết kế `THIET-KE-TREN-DUOI.md` §11, hợp đồng `HOP-DONG-TREN-DUOI.md` §3.
+
+| Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|
+| `c262a413` | `assets/slot_trenduoi/_restored_scripts/r000/TrenDuoiGameView.ts:164-166, 215-219` | `onLoad` nghe `MiniSocketLoggedIn`, hàm mới `onMinigameLoggedIn` gửi 1500 | Client không hỏi lại sau khi nối lại: rớt mạng lúc chờ trả lời 1502 thì lá quay mãi, mũi tên khoá, tới khi đóng–mở cửa sổ. 1500 khôi phục phiên và dừng lá (`resInfoGame` → `resetAll`). Khuôn `DragonBallGameView.ts:145, 205-208` | Chưa chạy trên client thật (làn không build, không phát hành): lead build; kiểm bằng cắt socket lúc đang quay |
+
+Không đổi prefab, không đổi tên prefab gọi. Không vá thì tiền vẫn đúng (`THIET-KE-TREN-DUOI.md` §7), chỉ màn hình kẹt.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

@@ -165,6 +165,24 @@ public enum ReconciliationCheck
     /// <summary>A settled Lô Đề draw gave house_capital exactly what its tickets cost less what they got back.</summary>
     LoDeHouseTookWhatTheDrawLeft,
 
+    /// <summary>An open Trên Dưới session's escrow holds exactly its credit.</summary>
+    TrenDuoiOpenEscrowHoldsTheCredit,
+
+    /// <summary>A Trên Dưới session stopped or lost has emptied its escrow.</summary>
+    TrenDuoiEndedEscrowIsEmpty,
+
+    /// <summary>A Trên Dưới session moved its player's main account by its stake, its stop and its jackpot.</summary>
+    TrenDuoiMainMovedAsTheSessionSays,
+
+    /// <summary>A Trên Dưới session's steps follow one another and lead to where the session stands.</summary>
+    TrenDuoiStepsLeadToTheSession,
+
+    /// <summary>A Trên Dưới jackpot holds at least its seed.</summary>
+    TrenDuoiJackpotHoldsItsSeed,
+
+    /// <summary>No Trên Dưới session stays long past its deadline: some host sweeps them.</summary>
+    TrenDuoiNoSessionIsLeftBehind,
+
     /// <summary>
     /// The returns a settled Lô Đề draw stored are the ones its stored sheet gives, the family's rules run again
     /// (<see cref="Games.LoDe.Settlement"/>): a reading of the sheet gone wrong — or a lever that wrote what it should not —

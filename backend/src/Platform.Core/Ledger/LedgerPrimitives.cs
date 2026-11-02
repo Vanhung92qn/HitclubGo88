@@ -45,6 +45,8 @@ public enum AccountKind : short
     /// below zero: a spin pays into it and a pop out of it, in the spin's own transaction. (27 is another lane's.)
     /// </summary>
     SlotJackpot = 28,
+    /// <summary>A Trên Dưới session's escrow (gid 206): owned by its <c>game.trenduoi_session.id</c>; holds exactly its credit (V180).</summary>
+    TrenDuoiSessionEscrow = 29,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -155,6 +157,8 @@ public static class LedgerReferenceKind
 
     /// <summary>A spin of a mini slot (<c>game.slot_spin.id</c>): its one transaction. (14 is another lane's.)</summary>
     public const short SlotSpin = 15;
+    /// <summary>A Trên Dưới session (<c>game.trenduoi_session.id</c>): its bet, its guesses that moved money, its loss or its stop. (14, 15: other lanes'.)</summary>
+    public const short TrenDuoiSession = 16;
 }
 
 public static class MoneyLimits
