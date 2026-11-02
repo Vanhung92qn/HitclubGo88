@@ -524,7 +524,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         }
 
         var successor = await world.LeaseAsync("host-b", Ct);
-        Assert.False(await world.Store.FlyAsync(successor, round.Id, 500, Ct));
+        Assert.False(await world.Store.FlyAsync(successor, round.Id, new AviatorFlightDraw(500, 99), Ct));
         Assert.True(await world.Store.FreezeAbsentAsync(successor, round.Id, Ct));
         Assert.True(await world.Store.VoidAsync(successor, round.Id, Ct));
         Assert.Equal(100_000, await world.BalanceAsync(player.Main, Ct));

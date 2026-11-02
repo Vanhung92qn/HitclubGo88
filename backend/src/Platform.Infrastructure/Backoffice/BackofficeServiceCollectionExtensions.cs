@@ -25,6 +25,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<BauCuaResultAdmin>();
         services.AddSingleton<XocDiaResultAdmin>();
         services.AddSingleton<RongHoResultAdmin>();
+        services.AddSingleton<AviatorCrashAdmin>();
         services.AddSingleton<BaccaratResultAdmin>();
         services.AddSingleton<LoDeResultAdmin>();
         services.AddSingleton<JackpotPopAdmin>();

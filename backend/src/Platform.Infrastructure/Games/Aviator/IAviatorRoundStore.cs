@@ -26,7 +26,7 @@ public interface IAviatorRoundStore
 
     Task<bool> CloseAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);
 
-    Task<bool> FlyAsync(AviatorLease lease, long roundId, int crashRate, CancellationToken cancellationToken);
+    Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken);
 
     Task<bool> FreezeAbsentAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);
 

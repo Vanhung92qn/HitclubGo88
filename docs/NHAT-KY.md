@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Aviator (gid 506): cần gạt điểm nổ, auto thua, trang admin (bước 9) trên nhánh, lõi vẫn chờ lead gộp
+
+- **Việc:** chủ dự án bảo "làm tiếp" sau plan `THIET-KE-AVIATOR.md` §15. Làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.
+- **Tệp chính:** `Games.Aviator/CrashLevers.cs`, `Sql/V202_aviator_levers.sql`, `AviatorRoundStore.FlyAsync`, `Backoffice/AviatorCrashAdmin.cs`, `AdminGameEndpoints.cs`, `web/src/Aviator.tsx`, `aviator.css`. Thiết kế và giới hạn: §15.
+- **Nghiệp vụ:** đặt điểm nổ trước khi bay; đổi giữa chuyến cả hai chiều, mốc mới cách hiện tại ít nhất 1 s; auto thua lúc cất cánh. Tiền không đi trong các lệnh này. Cửa lab: chỉ chạy khi đăng ký đóng.
+- **Lệch so với plan:** (a) không thêm cơ chế đọc lại 250 ms: người lái vốn đọc lại ván mỗi 100 ms. (b) Auto thua: plan chỉ nhắm mức tự chốt thấp nhất; vòng soát chỉ ra ván có cả lệnh bấm tay và một mức tự chốt rất xa thì auto thua coi như tắt, nên có lệnh bấm tay là nổ ở ×1.01. (c) Bảng admin đòi Super Admin, khác các bảng game khác, vì nó lộ điểm nổ của ván đang bay. (d) Thay cột `steered` đã phác ở §5 bằng bảng lệnh `game.aviator_crash_order`.
+- **Kiểm (PostgreSQL 18 cục bộ, `-parallel none`, không chạy trọn bộ):** `CrashLeversTests` 22 · `AviatorLeverTests` 21 · `AviatorCrashAdminTests` 6 · `AdminDefinerTests` 7 · `AviatorDriverTests` 9 · các bài host có `viator` trong tên 51, gồm bài socket đầu–cuối mới ở cả hai mã hoá · `AviatorRoundStoreTests` 30 · `AviatorRaceTests` 14 · `AviatorSchemaTests` 8 · `AviatorCompactionTests` 1 · `LiveMigrationTests` 11 · `Platform.Architecture.Tests` · build cả solution, `Platform.Admin`, SPA.
+- **Chạy thật cục bộ (không phải client thật):** database nháp, migrator, GameHost và Admin thật, gọi endpoint qua HTTP có đăng nhập TOTP, xem trang bằng Chrome ở cả ba pha và cỡ điện thoại. Ván #1: rút ×2.46, lệnh đặt ×2.50, đổi giữa chuyến lên ×4.00, quyết toán đúng ×4.00, trễ 14 ms sau mốc nổ; `soon`, `clear`, `bad_request`, 401, 404 đúng; audit đủ 5 dòng; log host không có dòng lỗi. Ván này không có lệnh ví: phần tiền kiểm ở test PG và bài socket.
+- **Đột biến (11 phép, đều đỏ):** M19 áp lệnh của ván khác · M20 bỏ kiểm khoảng 1 s · M21 đọc đồng hồ trước khi có khoá · M22 cho đổi khi đã nổ · M23 trigger cho mọi vai trò đổi · M24 trigger cho đổi sau mốc nổ · M25 trigger cho hạ dưới mức đã trả · M26 người lái giữ điểm nổ đọc lúc bay · M27 auto thua chạy ở ván không có lệnh · M28 auto thua đặt đúng bằng mức tự chốt · M29 bỏ qua lệnh bấm tay. M20 lần đầu đỏ vì trigger chặn ở lời gọi đầu nên chưa đo được chỗ cần đo; đã đảo thứ tự trong bài và chạy lại.
+- **Soát đối kháng (1 vòng, người soát độc lập):** không có lỗi cao về tiền. Một lỗi vừa (auto thua, mục (b) ở trên) và hai lỗi thấp đã sửa: lỗi cần gạt bị nuốt im lặng (thêm dòng log + bài test), bảng lộ điểm nổ cho mọi phiên. Còn lại ghi ở §15.4. Không chạy vòng 2 vì không có lỗi cao.
+- **Cạm bẫy:** (a) `Platform.Admin` **không nằm trong `Platform.slnx`**: build cả solution xanh trong khi endpoint chưa hề được biên dịch (thiếu `using`). Phải build riêng project này. (b) Giới hạn 60 yêu cầu/phút theo địa chỉ của host admin: trang poll 1 s đúng bằng mức đó, thêm một lần bấm là 429 và bảng đứng im không báo gì. Lần chạy thật mới lộ ra; giờ poll 2 s như các bảng khác. (c) Đột biến áp lệnh của ván khác phải sửa cả hai câu, vì câu huỷ lệnh cũ chạy trước sẽ che câu áp. (d) Một bài test xanh hai lần rồi đỏ: helper gọi `clock_timestamp()` hai lần trong một câu INSERT nên `crash_at` lệch `flying_at + crash_ms` vài micro giây, vi phạm CHECK; dùng `now()` là một thời điểm, chạy lại 5 lần đều xanh. Mã thật không dính vì đọc đồng hồ một lần qua CTE.
+- **Cho lead khi gộp:** so dấu `20261101052000` với prod. `AdminDefinerTests` và `LiveMigrationTests` có thêm dòng của làn. Danh sách kiểm client thật thêm 3 mục ở §15.5.
+
+---
+
 ## 2026-11-02 — Aviator (gid 506): đám đông ảo, chat bot, top ảo (bước 8) trên nhánh, lõi vẫn chờ lead gộp
 
 - **Việc:** chủ dự án bảo "tiếp tục" sau báo cáo lõi. Lead chưa gộp nên bước 8 làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.

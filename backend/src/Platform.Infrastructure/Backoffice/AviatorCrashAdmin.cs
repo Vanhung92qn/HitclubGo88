@@ -1,0 +1,129 @@
+using System.Data;
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using Games.Aviator;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Infrastructure.Identity;
+
+namespace Platform.Infrastructure.Backoffice;
+
+/// <summary>What setting Aviator's crash came to.</summary>
+public enum AviatorCrashSetResult
+{
+    /// <summary>The round has not flown: the order waits for its take-off.</summary>
+    Waiting,
+
+    /// <summary>The round is in flight: the crash is moved, now.</summary>
+    Moved,
+
+    /// <summary>Public sign-up is open: the lab gate.</summary>
+    Disabled,
+
+    /// <summary>No round can take it: between two rounds, frozen, or the bird is dead.</summary>
+    Closed,
+
+    /// <summary>In flight, a point less than a second ahead of the bird.</summary>
+    TooSoon,
+}
+
+/// <summary>What a set came to; <paramref name="Gn"/> is the round it is for (or was refused for), <paramref name="FromRate"/> what a moved crash was.</summary>
+public sealed record AviatorCrashSetOutcome(AviatorCrashSetResult Result, long? Gn = null, int? FromRate = null);
+
+/// <summary>
+/// The admin panel's lever on Aviator's crash (P8), connected as backoffice_app (docs/THIET-KE-AVIATOR.md §15). A set is for the round
+/// running: game.admin_set_aviator_crash decides under the round's lock, before the flight an order its take-off applies, in flight
+/// a move of the crash, at least a second ahead of the bird. Refused while public sign-up is open (the lab gate). Clearing cancels
+/// an order that waits. Every set, refusal and clear writes an audit.event row in the same transaction.
+/// </summary>
+public sealed class AviatorCrashAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
+{
+    /// <summary>The board, as one JSON document built by the read-only V202 gate.</summary>
+    public async Task<string> TableAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.aviator_admin_table($1)::text", connection);
+        command.Parameters.Add(Smallint(gameId));
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>Sets the crash of the round running to <paramref name="crashRate"/>, in whole hundredths; the caller checks it is one (<see cref="CrashLevers.IsCrashRate"/>).</summary>
+    public async Task<AviatorCrashSetOutcome> SetAsync(
+        short gameId, int crashRate, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        var rate = crashRate.ToString(CultureInfo.InvariantCulture);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+
+        if (!IdentityOptions.RegistrationClosed(configuration))
+        {
+            await BackofficeAudit.WriteAsync(
+                connection, transaction, actorUserId, "aviator.crash.set.refused", $"game:{gameId}",
+                $"{{\"crashRate\":{rate},\"reason\":\"sign_up_open\"}}", ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return new AviatorCrashSetOutcome(AviatorCrashSetResult.Disabled);
+        }
+
+        JsonElement answer;
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_aviator_crash($1, $2, $3, $4, $5)::text", connection, transaction))
+        {
+            set.Parameters.Add(Smallint(gameId));
+            set.Parameters.Add(Integer(crashRate));
+            set.Parameters.Add(Integer((int)RateCurve.MsOf(crashRate)));
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
+            var text = (string?)await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("game.admin_set_aviator_crash answered NULL.");
+            using var document = JsonDocument.Parse(text);
+            answer = document.RootElement.Clone();
+        }
+
+        long? gn = answer.TryGetProperty("gn", out var number) ? number.GetInt64() : null;
+        var at = gn?.ToString(CultureInfo.InvariantCulture) ?? "null";
+        if (answer.TryGetProperty("refused", out var refused))
+        {
+            var soon = refused.GetString() == "soon";
+            await BackofficeAudit.WriteAsync(
+                connection, transaction, actorUserId, "aviator.crash.set.refused", $"game:{gameId}",
+                $"{{\"crashRate\":{rate},\"gn\":{at},\"reason\":\"{(soon ? "soon" : "closed")}\"}}", ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return new AviatorCrashSetOutcome(soon ? AviatorCrashSetResult.TooSoon : AviatorCrashSetResult.Closed, gn);
+        }
+
+        int? fromRate = answer.TryGetProperty("fromRate", out var from) ? from.GetInt32() : null;
+        var phase = answer.GetProperty("phase").GetString();
+        await BackofficeAudit.WriteAsync(
+            connection, transaction, actorUserId, "aviator.crash.set", $"game:{gameId}",
+            $"{{\"crashRate\":{rate},\"gn\":{at},\"phase\":\"{phase}\",\"fromRate\":{fromRate?.ToString(CultureInfo.InvariantCulture) ?? "null"}}}", ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return new AviatorCrashSetOutcome(phase == "flight" ? AviatorCrashSetResult.Moved : AviatorCrashSetResult.Waiting, gn, fromRate);
+    }
+
+    /// <summary>Cancels the order that waits, if any. A crash already moved stays moved: set it again.</summary>
+    public async Task<bool> ClearAsync(short gameId, long actorUserId, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        int cancelled;
+        await using (var command = new NpgsqlCommand(
+            "UPDATE game.aviator_crash_order SET status = 3, reason = 'Admin huỷ lệnh.' WHERE game_id = $1 AND status = 1", connection, transaction))
+        {
+            command.Parameters.Add(Smallint(gameId));
+            cancelled = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (cancelled > 0)
+        {
+            await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, "aviator.crash.clear", $"game:{gameId}", null, ip, cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return cancelled > 0;
+    }
+
+    private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
+
+    private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+}

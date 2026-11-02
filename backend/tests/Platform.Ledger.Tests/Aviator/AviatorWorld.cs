@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -18,10 +19,10 @@ internal sealed class AviatorWorld
 {
     public const short GameId = 506;
 
-    private AviatorWorld(TestDatabase db)
+    private AviatorWorld(TestDatabase db, IConfiguration? configuration)
     {
         Db = db;
-        Store = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, GameId);
+        Store = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, configuration);
         History = new AviatorHistoryStore(db.App, GameId);
         Players = new TaiXiuWorld(db);
     }
@@ -35,10 +36,15 @@ internal sealed class AviatorWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<AviatorWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
+    /// <summary>The lab gate down: a store made with it applies the admin's levers.</summary>
+    public static IConfiguration SignUpClosed { get; } = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
+        .Build();
+
+    public static async Task<AviatorWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new AviatorWorld(db);
+        return new AviatorWorld(db, configuration);
     }
 
     public async Task<AviatorLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>
@@ -57,7 +63,7 @@ internal sealed class AviatorWorld
     {
         await ShiftAsync(roundId, TimeSpan.FromSeconds(12), cancellationToken);
         Assert.True(await Store.CloseAsync(lease, roundId, cancellationToken));
-        Assert.True(await Store.FlyAsync(lease, roundId, crashRate, cancellationToken));
+        Assert.True(await Store.FlyAsync(lease, roundId, new AviatorFlightDraw(crashRate, 99), cancellationToken));
         if (flownMs > 0)
         {
             await ShiftAsync(roundId, TimeSpan.FromMilliseconds(flownMs), cancellationToken);

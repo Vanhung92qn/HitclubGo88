@@ -1,6 +1,9 @@
 using System.Data;
 using System.Globalization;
 using Games.Aviator;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -23,8 +26,16 @@ namespace Platform.Infrastructure.Games.Aviator;
 /// for the cash-outs that came first, and those after it find the round settled. And since the crash time is in the row, a late
 /// driver changes nothing: past it no hand cashes out, whether or not the round has been closed yet.
 /// </remarks>
-public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId) : IAviatorRoundStore
+/// <param name="configuration">Where the lab gate is read: the admin's levers apply only while public sign-up is closed. Null (tests) is a store without levers.</param>
+/// <param name="logger">Where a lever the database refused is told: the round flies what was drawn, and the admin must be able to find out why.</param>
+public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null, ILogger? logger = null) : IAviatorRoundStore
 {
+    private static readonly Action<ILogger, long, string, Exception?> LeversRefused = LoggerMessage.Define<long, string>(
+        LogLevel.Error, default, "Aviator: the database refused the levers of round {RoundId} (SQLSTATE {SqlState}): it flies what was drawn");
+
+    // The take-off's reading of the admin's levers: undone alone when it fails (as Rong Ho's "result_control").
+    private const string LeversSavepoint = "crash_levers";
+
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as the other games' are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
@@ -236,26 +247,181 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
     /// <summary>
     /// The flight's start: the crash point is written HERE (the caller draws it now, bets closed), with the time it is reached on
-    /// the database's clock. Nothing is kept from a refused attempt: the next one draws anew.
+    /// the database's clock. Nothing is kept from a refused attempt: the next one draws anew. The round is locked first, so an
+    /// admin's order is either in before this reads it or finds the bird flying (§15); no money moves.
     /// </summary>
-    public async Task<bool> FlyAsync(AviatorLease lease, long roundId, int crashRate, CancellationToken cancellationToken)
+    public async Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
-        var crashMs = (int)RateCurve.MsOf(crashRate);
-        await using var command = dataSource.CreateCommand(
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        await using (var hold = new NpgsqlCommand(
+            $"""
+            SELECT r.id
+              FROM game.aviator_round AS r
+             WHERE r.id = $4 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.flying_at IS NULL AND r.flies_at <= clock_timestamp()
+               AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at <= r.flies_at")}
+               FOR UPDATE OF r
+            """,
+            connection,
+            transaction))
+        {
+            AddLease(hold, lease);
+            hold.Parameters.Add(Bigint(roundId));
+            if (await hold.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
+            {
+                return false;
+            }
+        }
+
+        var crashRate = configuration is not null && IdentityOptions.RegistrationClosed(configuration)
+            ? await CrashByLeversAsync(connection, transaction, roundId, draw, cancellationToken).ConfigureAwait(false) ?? draw.CrashRate
+            : draw.CrashRate;
+
+        await using (var fly = new NpgsqlCommand(
             $"""
             WITH clock AS (SELECT clock_timestamp() AS at)
             UPDATE game.aviator_round AS r
-               SET flying_at = clock.at, crash_ms = $5, crash_rate = $6, crash_at = clock.at + $5 * interval '1 millisecond'
+               SET flying_at = clock.at, crash_ms = $2, crash_rate = $3, crash_at = clock.at + $2 * interval '1 millisecond'
               FROM clock
-             WHERE r.id = $4 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.flying_at IS NULL AND r.flies_at <= clock.at
-               AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at <= r.flies_at")}
-            """);
-        AddLease(command, lease);
-        command.Parameters.Add(Bigint(roundId));
-        command.Parameters.Add(Integer(crashMs));
-        command.Parameters.Add(Integer(crashRate));
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+             WHERE r.id = $1 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.flying_at IS NULL
+            """,
+            connection,
+            transaction))
+        {
+            fly.Parameters.Add(Bigint(roundId));
+            fly.Parameters.Add(Integer((int)RateCurve.MsOf(crashRate)));
+            fly.Parameters.Add(Integer(crashRate));
+            if (await fly.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new InvalidOperationException($"Aviator round {roundId} was locked to fly and did not.");
+            }
+        }
+
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// The admin's levers in the take-off's transaction, the round's row held: the round's order first, else auto-lose. The crash they
+    /// lay, or null for what was drawn. A statement of theirs the database refuses rolls back to the savepoint: what was drawn, the
+    /// order left pending (a brake fails closed: CLAUDE.md rule 16).
+    /// </summary>
+    private async Task<int?> CrashByLeversAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken)
+    {
+        await transaction.SaveAsync(LeversSavepoint, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ApplyOrderAsync(connection, transaction, roundId, draw.CrashRate, cancellationToken).ConfigureAwait(false)
+                ?? await AutoLoseAsync(connection, transaction, roundId, draw, cancellationToken).ConfigureAwait(false);
+        }
+        catch (PostgresException refused)
+        {
+            await transaction.RollbackAsync(LeversSavepoint, cancellationToken).ConfigureAwait(false);
+            LeversRefused(logger ?? NullLogger.Instance, roundId, refused.SqlState, refused);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The order set for this round, marked applied with what it replaced; an order of another round is cancelled with the reason: its
+    /// round took off, or ended, without it. SKIP LOCKED: the admin clearing it right now is never waited for.
+    /// </summary>
+    private async Task<int?> ApplyOrderAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, int drawn, CancellationToken cancellationToken)
+    {
+        await using (var stale = new NpgsqlCommand(
+            """
+            UPDATE game.aviator_crash_order AS o
+               SET status = 3,
+                   reason = 'Ván #' || coalesce((SELECT r.gn FROM game.aviator_round AS r WHERE r.id = o.round_id)::text, '?')
+                            || ' đã qua khi lệnh chưa áp, lệnh bị huỷ, không tác dụng.'
+             WHERE o.id IN (SELECT s.id FROM game.aviator_crash_order AS s
+                             WHERE s.game_id = $1 AND s.status = 1 AND s.round_id <> $2
+                               FOR UPDATE SKIP LOCKED)
+            """,
+            connection,
+            transaction))
+        {
+            stale.Parameters.Add(Smallint(GameId));
+            stale.Parameters.Add(Bigint(roundId));
+            await stale.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await using var apply = new NpgsqlCommand(
+            """
+            UPDATE game.aviator_crash_order AS o
+               SET status = 2, from_rate = $3, applied_at = clock_timestamp()
+             WHERE o.id IN (SELECT s.id FROM game.aviator_crash_order AS s
+                             WHERE s.game_id = $1 AND s.status = 1 AND s.round_id = $2
+                               FOR UPDATE SKIP LOCKED)
+            RETURNING o.crash_rate
+            """,
+            connection,
+            transaction);
+        apply.Parameters.Add(Smallint(GameId));
+        apply.Parameters.Add(Bigint(roundId));
+        apply.Parameters.Add(Integer(drawn));
+        return await apply.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as int?;
+    }
+
+    /// <summary>The standing dial (game.result_control): only over a round with bets, and written down only when it changed what was drawn.</summary>
+    private async Task<int?> AutoLoseAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken)
+    {
+        int percent;
+        await using (var control = new NpgsqlCommand(
+            "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
+        {
+            control.Parameters.Add(Smallint(GameId));
+            // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+            percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        if (!CrashLevers.Strikes(percent, draw.AutoLoseRoll))
+        {
+            return null;
+        }
+
+        var bets = 0;
+        var autoRates = new List<int>();
+        await using (var read = new NpgsqlCommand(
+            $"SELECT b.auto_rate FROM game.aviator_bet AS b WHERE b.round_id = $1 AND b.status = {(short)AviatorBetStatus.Open}", connection, transaction))
+        {
+            read.Parameters.Add(Bigint(roundId));
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                bets++;
+                if (MaybeInt(reader, 0) is { } rate)
+                {
+                    autoRates.Add(rate);
+                }
+            }
+        }
+
+        if (bets == 0)
+        {
+            return null;
+        }
+
+        var crash = CrashLevers.AutoLose(draw.CrashRate, autoRates, anyHand: autoRates.Count < bets);
+        if (crash == draw.CrashRate)
+        {
+            return null;
+        }
+
+        await using var log = new NpgsqlCommand(
+            """
+            INSERT INTO game.aviator_crash_order (game_id, round_id, kind, status, crash_rate, from_rate, created_by, applied_at)
+            VALUES ($1, $2, 3, 2, $3, $4, 'auto-lose', clock_timestamp())
+            """,
+            connection,
+            transaction);
+        log.Parameters.Add(Smallint(GameId));
+        log.Parameters.Add(Bigint(roundId));
+        log.Parameters.Add(Integer(crash));
+        log.Parameters.Add(Integer(draw.CrashRate));
+        await log.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        return crash;
     }
 
     /// <summary>

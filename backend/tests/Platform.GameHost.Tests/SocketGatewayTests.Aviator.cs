@@ -549,6 +549,49 @@ public sealed partial class SocketGatewayTests
         Assert.True(await host.Db.ScalarAsync<long>(Entries(player.PlayerId.ToString(CultureInfo.InvariantCulture))) > 0);
     }
 
+    /// <summary>
+    /// 🔴 The admin's levers through a real host and a real socket: an order, told at the crash and never before; then a crash moved in flight. The frame
+    /// says the point the round settled on; the money follows it; the lab gate is what lets them.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_aviator_round_crashes_where_the_admin_set_it_and_where_the_admin_moved_it(bool json)
+    {
+        await using var host = await AviatorHostAsync(crashRate: 900, settings: new Dictionary<string, string> { ["Identity:RegistrationOpen"] = "false" });
+        var player = await host.SignUpAsync("aviator009", "aviatorshow9");
+        await using var socket = await XGameAsync(host, player, json);
+        await AviatorJoinAsync(socket);
+
+        // An order for the round taking bets: 1.25, against the 9.00 drawn.
+        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        Assert.Equal("ground", await AviatorSetCrashAsync(host, 125));
+        await socket.SendAsync(AviatorBet(1, 10_000, 0));
+        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        var crash = await ReceiveUntilCrashAsync(socket);
+        Assert.Equal(1.25, AviatorRateOf(crash["aM"]!));
+        Assert.Equal(Grant - 10_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+
+        // The next: 9.00 drawn, moved in flight, 1.5 s ahead of the bird.
+        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await socket.SendAsync(AviatorBet(1, 10_000, 0));
+        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorWire.StartFlying);
+        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+        var flown = await host.Db.ScalarAsync<long>("SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round ORDER BY gn DESC LIMIT 1");
+        var moved = RateCurve.AtMs(flown + 1_500);
+        Assert.Equal("flight", await AviatorSetCrashAsync(host, moved));
+
+        var second = await ReceiveUntilCrashAsync(socket);
+        Assert.Equal(moved / 100.0, AviatorRateOf(second["aM"]!));
+        Assert.Equal(Grant - 20_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        Assert.Equal(moved, await host.Db.ScalarAsync<int>("SELECT crash_rate FROM game.aviator_round WHERE status = 3 ORDER BY gn DESC LIMIT 1"));
+        Assert.Equal(2, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.aviator_crash_order WHERE status = 2"));
+    }
+
+    private static Task<string?> AviatorSetCrashAsync(GameHostOverDatabase host, int rate) =>
+        host.Db.ScalarAsync<string?>($"SELECT game.admin_set_aviator_crash(506::smallint, {rate}, {RateCurve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
+
     private static readonly IReadOnlyDictionary<string, string> AviatorSmallCrowd = new Dictionary<string, string>
     {
         [AviatorBotOptions.EnabledKey] = "true",

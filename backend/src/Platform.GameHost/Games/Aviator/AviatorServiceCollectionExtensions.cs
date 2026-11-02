@@ -33,7 +33,9 @@ internal static class AviatorServiceCollectionExtensions
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
                 provider.GetRequiredService<TimeProvider>(),
-                GameId))
+                GameId,
+                configuration,
+                provider.GetRequiredService<ILogger<AviatorRoundStore>>()))
             .AddKeyedSingleton(GameId, (provider, _) => new AviatorHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
             .AddSingleton(provider => new AviatorDriver(
                 provider.GetRequiredKeyedService<IAviatorRoundStore>(GameId),

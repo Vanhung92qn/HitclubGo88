@@ -2,6 +2,9 @@ using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.Infrastructure.Games.Aviator;
 
+/// <summary>What the driver drew for a take-off: the crash point, and a fair draw in [0, 100) for the auto-lose dial. Neither is kept when the take-off is refused.</summary>
+public readonly record struct AviatorFlightDraw(int CrashRate, int AutoLoseRoll);
+
 /// <summary>A round's status (V200). <see cref="Closed"/> is the take-off until the round's flying_at is set, the flight after.</summary>
 public enum AviatorRoundStatus : short
 {

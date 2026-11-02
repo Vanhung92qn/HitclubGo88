@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Npgsql;
 using NpgsqlTypes;
+using Games.Aviator;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Ledger.Tests.Aviator;
 using Platform.Ledger.Tests.Baccarat;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
@@ -39,8 +41,8 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
 
         Assert.Equal(
             "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
-            + "admin_set_lode_result:result_setter,admin_set_rongho_result:result_setter,"
-            + "baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
+            + "admin_set_aviator_crash:result_setter,admin_set_lode_result:result_setter,admin_set_rongho_result:result_setter,"
+            + "aviator_admin_table:admin_board_reader,baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
             + "rongho_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
                 """
@@ -50,7 +52,8 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                    AND p.proname IN ('taixiu_admin_table', 'baucua_admin_table', 'xocdia_admin_table', 'live_round_has_real_bettor',
                                      'rongho_admin_table', 'admin_ask_baucua_jackpot', 'admin_ask_xocdia_jackpot',
                                      'admin_ask_rongho_jackpot', 'baccarat_admin_table', 'admin_set_rongho_result',
-                                     'admin_set_lode_result', 'lode_admin_board', 'lode_admin_exposure')
+                                     'admin_set_lode_result', 'lode_admin_board', 'lode_admin_exposure',
+                                     'admin_set_aviator_crash', 'aviator_admin_table')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
@@ -171,6 +174,45 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal("popping", await ScalarAsync<string>(
             backoffice, "SELECT game.admin_set_rongho_result($1, 0::smallint, NULL, NULL, 'admin:owner', NULL) ->> 'refused'", RongHoWorld.GameId));
         Assert.Equal((int)RongHoGate.Dragon, (int)(await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId))["lever"]!["pop"]!["gate"]!);
+    }
+
+    /// <summary>
+    /// Aviator's crash lever and board as the backoffice runs them over every part of a round (V202): an order taking the round's lock, the board
+    /// with a wallet's bet and the order, no crash before the flight; the crash in flight, moved, and the settled round in the history, steered.
+    /// </summary>
+    [Fact]
+    public async Task The_aviator_crash_lever_and_board_run_as_the_backoffice_over_a_whole_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 6_000, 150), Ct)).Refusal);
+
+        Assert.Equal("ground", await ScalarAsync<string>(backoffice, "SELECT game.admin_set_aviator_crash($1, 300, 19000, 'admin:owner', NULL) ->> 'phase'", AviatorWorld.GameId));
+
+        var open = await BoardAsync(backoffice, "SELECT game.aviator_admin_table($1)", AviatorWorld.GameId);
+        Assert.Equal(round.Gn, (long)open["round"]!["gn"]!);
+        Assert.Null(open["round"]!["crashRate"]);
+        var bet = Assert.Single(open["bets"]!.AsArray())!;
+        Assert.Equal((6_000L, 150), ((long)bet["stake"]!, (int)bet["autoRate"]!));
+        Assert.Equal(300, (int)open["pending"]!["crashRate"]!);
+
+        await world.LiftAsync(lease, round.Id, 500, cancellationToken: Ct);
+        Assert.Equal(300, (int)(await BoardAsync(backoffice, "SELECT game.aviator_admin_table($1)", AviatorWorld.GameId))["round"]!["crashRate"]!);
+
+        Assert.Equal("flight", await ScalarAsync<string>(backoffice, $"SELECT game.admin_set_aviator_crash($1, 400, {RateCurve.MsOf(400)}, 'admin:owner', NULL) ->> 'phase'", AviatorWorld.GameId));
+
+        var moved = await BoardAsync(backoffice, "SELECT game.aviator_admin_table($1)", AviatorWorld.GameId);
+        Assert.Equal(400, (int)moved["round"]!["crashRate"]!);
+        Assert.Equal((2, 300), ((int)moved["lever"]!["kind"]!, (int)moved["lever"]!["fromRate"]!));
+        Assert.Equal(2, moved["log"]!.AsArray().Count);
+
+        await world.CrashAsync(lease, round.Id, Ct);
+        var settled = Assert.Single((await BoardAsync(backoffice, "SELECT game.aviator_admin_table($1)", AviatorWorld.GameId))["history"]!.AsArray())!;
+        Assert.Equal((400, 6_000L, 9_000L, true), ((int)settled["crashRate"]!, (long)settled["stake"]!, (long)settled["won"]!, (bool)settled["steered"]!));
     }
 
     /// <summary>

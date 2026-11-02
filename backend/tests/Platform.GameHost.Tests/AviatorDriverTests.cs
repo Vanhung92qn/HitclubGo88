@@ -49,6 +49,56 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         await WaitAsync(world, r => r.Gn == round.Gn + 1);
     }
 
+    /// <summary>🔴 The admin moves the crash down in flight: the driver settles at the new point, not at the one it read when the bird left.</summary>
+    [Fact]
+    public async Task A_crash_moved_down_in_flight_is_settled_at_the_new_point_on_time()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await AviatorWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await using var driver = await StartedAsync(world, "host-a", crashRate: 400);
+
+        var round = await WaitAsync(world, r => r.Status == AviatorRoundStatus.Open);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
+        var flying = await WaitAsync(world, round.Id, r => r.IsFlying);
+        // Let the driver read the flight: what it keeps from that read is what the test would catch.
+        await Task.Delay(300, Ct);
+
+        var moved = await MoveAheadAsync(world, flying, leadMs: 1_500);
+
+        var settled = await WaitForEndAsync(world, round.Id, AviatorRoundStatus.Settled);
+        Assert.Equal(moved, settled.CrashRate);
+        Assert.InRange((settled.SettledAt!.Value - settled.CrashAt!.Value).TotalMilliseconds, 0, 1_000);
+        Assert.True(settled.CrashAt < flying.CrashAt);
+        Assert.Equal(100_000 - 10_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+        await world.AssertBooksBalanceAsync();
+    }
+
+    /// <summary>Moved up: the old point passes and nothing happens; the beat pays the automatic rate the old point would never have reached.</summary>
+    [Fact]
+    public async Task A_crash_moved_up_in_flight_flies_on_past_the_old_point_and_the_beat_pays_what_it_reaches()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await AviatorWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await using var driver = await StartedAsync(world, "host-a", crashRate: 130);
+
+        var round = await WaitAsync(world, r => r.Status == AviatorRoundStatus.Open);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 135), Ct)).Refusal);
+        var flying = await WaitAsync(world, round.Id, r => r.IsFlying);
+
+        var moved = await MoveAheadAsync(world, flying, leadMs: (RateCurve.MsOf(130) - 300) + 2_000);
+
+        var settled = await WaitForEndAsync(world, round.Id, AviatorRoundStatus.Settled);
+        Assert.Equal(moved, settled.CrashRate);
+        Assert.True(settled.CrashAt > flying.CrashAt);
+        Assert.True(settled.SettledAt >= settled.CrashAt);
+        Assert.Equal(100_000 - 10_000 + 13_500, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+        await world.AssertBooksBalanceAsync();
+    }
+
     [Fact]
     public async Task A_host_killed_in_betting_has_its_round_refunded_by_the_next_one()
     {
@@ -166,6 +216,16 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         await Task.Delay(1_000, Ct);
 
         Assert.Null(await world.Store.ReadLatestRoundAsync(Ct));
+    }
+
+    /// <summary>The admin's move, <paramref name="leadMs"/> ahead of the bird on the database's clock; returns the crash it asked for.</summary>
+    private static async Task<int> MoveAheadAsync(AviatorWorld world, AviatorRoundRecord flying, long leadMs)
+    {
+        var flown = await world.Db.ScalarAsync<long>($"SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round WHERE id = {flying.Id}");
+        var rate = RateCurve.AtMs(flown + leadMs);
+        var answer = await world.Db.ScalarAsync<string>($"SELECT game.admin_set_aviator_crash(506::smallint, {rate}, {RateCurve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
+        Assert.Equal("flight", answer);
+        return rate;
     }
 
     /// <summary>The host dies: no drain, no hand-over, its lease left to run out.</summary>

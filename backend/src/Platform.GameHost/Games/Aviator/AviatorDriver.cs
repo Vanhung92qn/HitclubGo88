@@ -19,7 +19,7 @@ namespace Platform.GameHost.Games.Aviator;
 /// <item><b>Fly</b>: the crash point is drawn HERE, with the bets closed, from the cryptographic source. A refused attempt keeps
 ///   nothing: the next draws anew. It is never logged before the crash.</item>
 /// <item><b>In flight</b>: the beat pays the automatic rates the bird has reached (<see cref="AutoBeat"/>), whatever socket their player
-///   has; the crash pays what the beat has not reached.</item>
+///   has; the crash pays what the beat has not reached. 🔴 Each beat reads the round again: the admin may have moved the crash (§15).</item>
 /// <item><b>Recovery</b>: a lease taken after its holder died starts a new custody, and the database refuses that driver the round's next
 ///   step: it freezes the round, and refunds what is still open (§9). A lease handed over keeps its custody: the flight goes on.</item>
 /// </list>
@@ -467,7 +467,7 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
                 }
 
                 // 🔴 Drawn now: bets are closed, and nothing keeps it before this statement.
-                if (await _store.FlyAsync(lease, round.Id, CrashPoint.Draw(_random, _options.EdgeBp), stop))
+                if (await _store.FlyAsync(lease, round.Id, new AviatorFlightDraw(CrashPoint.Draw(_random, _options.EdgeBp), _random.NextBelow(100)), stop))
                 {
                     _metrics.Transition("fly");
                     return TimeSpan.Zero;

@@ -119,7 +119,6 @@ Hệ quả:
 | `opens_at`, `closes_at`, `flies_at`, `ends_at`… | Lịch chép lúc mở |
 | `script_seed` | Hạt giống `FlightScript`, ghi lúc mở, an toàn với client |
 | `crash_rate`, `crash_ms`, `flying_at`, `crash_at` | **NULL tới lúc bay.** `crash_at = flying_at + crash_ms` |
-| `steered` | Bị cần gạt can thiệp (bước 9) |
 | `settled_at`, `voided_at` | Chỉ mục xoá nén |
 
 Trigger chỉ khẳng định (không tác dụng phụ): bước trạng thái hợp lệ `1→2→3`, `1→5→4`, `2→5→4`, và bước cất cánh thành bay (`flying_at` từ NULL sang có, status giữ 2); cụm điểm nổ chỉ ghi một lần ở bước đó.
@@ -291,7 +290,7 @@ Host xả (`SIGTERM`) mà không có người kế: huỷ-hoàn lệnh còn mở
 | 9 | Cần gạt: đặt điểm nổ phiên đang chạy, auto thua, trang admin | Hàm thuộc `result_setter` / `admin_board_reader` (V140), test PG, đặt `c` mới dưới hệ số hiện tại bị từ chối | Đợt riêng, kê số khi tới bước |
 | 10 | Hũ (Q4) | Theo phương án chủ dự án chọn | |
 
-Bước 8 làm chồng trên nhánh khi lõi chưa gộp (§14). Bước 9–10: câu chữ và số trên trang admin viết khi tới bước.
+Bước 8 và 9 làm chồng trên nhánh khi lõi chưa gộp (§14, §15). Bước 10 viết plan riêng.
 
 **Danh sách kiểm trên client thật (bước 7, cho lead và chủ dự án sau khi gộp, deploy, phát hành, mở `game-switch 506 open`):**
 
@@ -340,7 +339,7 @@ Bước 8 làm chồng trên nhánh khi lõi chưa gộp (§14). Bước 9–10:
 
 ## 13. Đụng tệp dùng chung (chỉ thêm dòng của làn)
 
-`Platform.Core/Ledger/LedgerPrimitives.cs` (61, 18), `Platform.slnx`, `backend/Dockerfile` (COPY `Games.Aviator`), `Platform.GameHost.csproj`, `Program.cs`, `Realtime/SocketSession.cs` (một dòng, Q7), `ReconciliationReport` + `LedgerReconciler.Aviator.cs`, `GameSwitches.cs`, `HistoryRounds.cs`, `LiveMigrationTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `DependencyRulesTests`, `GameRulesPurityTests`, `CLAUDE.md`, `docs/README.md`, `docs/NHAT-KY.md`. `deploy/compose.yml`, `deploy/.env.example`, `Games/Bots/BotAudience.cs`, `CrowdComposeTests` từ bước 8. Admin (`Games.tsx`, `App.tsx`, `api.ts`) từ bước 9.
+`Platform.Core/Ledger/LedgerPrimitives.cs` (61, 18), `Platform.slnx`, `backend/Dockerfile` (COPY `Games.Aviator`), `Platform.GameHost.csproj`, `Program.cs`, `Realtime/SocketSession.cs` (một dòng, Q7), `ReconciliationReport` + `LedgerReconciler.Aviator.cs`, `GameSwitches.cs`, `HistoryRounds.cs`, `LiveMigrationTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `DependencyRulesTests`, `GameRulesPurityTests`, `CLAUDE.md`, `docs/README.md`, `docs/NHAT-KY.md`. `deploy/compose.yml`, `deploy/.env.example`, `Games/Bots/BotAudience.cs`, `CrowdComposeTests` từ bước 8. Admin (`Games.tsx`, `App.tsx`, `api.ts`, `AutoLose.tsx`, `AdminGameEndpoints.cs`), `BackofficeServiceCollectionExtensions.cs`, `AdminDefinerTests` từ bước 9.
 
 Không cần: `Caddyfile`, `caddy-selftest.sh`, get-bid, `endpoints.json`, `deploy/client/available-games.json` (506 đã có, `isEnable: true`, dòng 7).
 
@@ -402,26 +401,45 @@ Mô phỏng trên 15.000 tên và mọi dòng `Crowd` của compose, 120 lượt
 13. Tab Người trong phòng có khách với số tiền; số trang khớp số người. Xếp hạng có tên ảo cùng người thật. Chat có khách nói, dòng khoe vẽ đúng.
 14. `SELECT count(*) FROM game.aviator_bet b JOIN identity.player p ON p.id = b.player_id WHERE p.kind = 3` bằng 0.
 
-## 15. Plan bước 9 (cần gạt) — CHỜ CHỦ DỰ ÁN DUYỆT, chưa có mã
+## 15. Bước 9: cần gạt điểm nổ (xong trên nhánh 2026-11-02)
 
-Migration từ V202, dấu EF tiếp theo trong dải của làn. Can thiệp kết quả là tính năng hợp lệ (`TINH-NANG-CHO-PHEP.md`); phần cần duyệt là cách làm và câu chữ.
+Chủ dự án bảo "làm tiếp" sau khi có plan; câu 1 và 2 của plan theo đề xuất, câu 3 là làm tiếp trên nhánh. Can thiệp kết quả là tính năng hợp lệ (`TINH-NANG-CHO-PHEP.md`). Migration V202, dấu `20261101052000_AviatorLevers`. Công tắc 506 vẫn đóng.
 
-### 15.1 Đề xuất
+### 15.1 Ba cần gạt
 
-| # | Việc | Cách làm | Verify | Đột biến (phải đỏ) |
-|---|---|---|---|---|
-| 1 | Đặt điểm nổ trước khi bay | Bảng lệnh gắn với ván (khuôn `rongho_result_override`). `FlyAsync` dùng số đã đặt thay cho số rút | PG: ván bay đúng số đã đặt, lệnh chuyển "đã áp"; lệnh của ván khác bị huỷ kèm lý do | Lệnh của ván khác vẫn được áp |
-| 2 | Đổi điểm nổ giữa chuyến bay | Hàm `game.admin_set_aviator_crash`, thuộc `result_setter`: khoá dòng ván `FOR UPDATE` (loại trừ với `FOR SHARE` của chốt lời và với quyết toán), đọc đồng hồ DB **sau** khi có khoá, từ chối nếu mốc nổ mới không còn cách hiện tại ít nhất 1 s. Nới trigger GAM02 đúng cho trường hợp này: ván đang bay, chưa quá mốc nổ cũ, mốc mới ở tương lai | PG: đặt `c` dưới hệ số hiện tại bị từ chối; bài đua giữa lệnh đặt và chốt lời: không lệnh nào có `cash_rate` vượt điểm nổ cuối cùng | Bỏ kiểm "mốc mới ở tương lai" · đọc đồng hồ trước khi có khoá · trigger cho đổi điểm nổ của ván đã quyết toán |
-| 3 | Người lái theo điểm nổ mới | Người lái đọc lại ván tối đa 250 ms một lần khi đang bay, không tin số trong bộ nhớ. Trả tự chốt và quyết toán đã quyết định bằng đồng hồ DB, giữ nguyên | Host thật: rút ngắn và kéo dài giữa chuyến, ván nổ đúng số mới, khung `914` nổ mang số mới, đối soát sạch | Người lái chỉ dùng số đọc lúc bay |
-| 4 | Auto thua | Dùng lại `GameAutoLoseAdmin`, mỗi game một %. Lúc bay, nếu ván có lệnh ví và trúng % thì điểm nổ = `min(số rút, số thấp hơn mục tiêu tự chốt thấp nhất của ví)`, không dưới ×1,01 | PG: có ví thì không lệnh tự chốt nào ăn; không có ví thì số rút giữ nguyên; 0 % không đổi phân phối | Auto thua vẫn chạy ở ván không có ví |
-| 5 | Trang admin | `Aviator.tsx`, mục mới ở `App.tsx`, `api.ts`. Ván đang chạy (hệ số, lệnh ví, tổng tiền, điểm nổ), ô đặt điểm nổ, ô % auto thua, nhật ký cần gạt. Hàm đọc thuộc `admin_board_reader` | Gọi endpoint thật, build SPA, `AdminDefinerTests` | |
+| Cần gạt | Lúc nào | Cách làm |
+|---|---|---|
+| Đặt điểm nổ | Ván đang nhận cược hoặc đang cất cánh | `game.admin_set_aviator_crash` ghi lệnh chờ gắn với ván, lệnh mới thay lệnh cũ. `FlyAsync` khoá dòng ván rồi đọc lệnh, nên lệnh hoặc vào kịp, hoặc thấy máy bay đã bay và đi theo nhánh đổi giữa chuyến. Lệnh của ván khác bị huỷ kèm lý do |
+| Đổi giữa chuyến | Đang bay, chưa quá mốc nổ | Cùng hàm: khoá dòng `FOR UPDATE` (loại trừ với `FOR SHARE` của chốt lời và với quyết toán), đọc đồng hồ DB **sau** khi có khoá, từ chối nếu mốc mới cách hiện tại dưới 1 s. Hai chiều đều được |
+| Auto thua | Lúc cất cánh, ván có người cược, trúng % của `game.result_control` | Mọi lệnh có tự chốt: nổ ngay dưới mức thấp nhất. Có lệnh bấm tay: nổ ở ×1.01. Không bao giờ cao hơn số đã rút, không dưới ×1.01 (`CrashLevers.AutoLose`). Chỉ ghi nhật ký khi thực sự đổi số |
 
-🔴 Người kể vẫn chỉ đọc `AviatorRoundView`, không thấy điểm nổ trước khi nổ. Điểm nổ của ván đang bay chỉ đi qua hàm đọc của trang admin, không qua vai trò runtime của socket.
+Thứ tự ưu tiên: lệnh đặt, rồi auto thua, rồi số rút. Mọi cần gạt chỉ chạy khi đăng ký đóng (cửa lab, `IdentityOptions.RegistrationClosed`). Câu lệnh của cần gạt bị DB từ chối thì lùi về savepoint: ván bay theo số rút, ghi một dòng log lỗi, lệnh vẫn chờ.
 
-### 15.2 Điều cần chủ dự án quyết
+### 15.2 🔴 Vì sao tiền vẫn đúng
 
-1. **Đổi điểm nổ giữa chuyến bay được phép theo cả hai chiều?** Đề xuất: có, rút ngắn và kéo dài, miễn mốc mới cách hiện tại ít nhất 1 s. Khoảng 1 s để người lái và người kể kịp thấy; muốn sát hơn thì đổi số này.
-2. **Auto thua kiểu nào?** Đề xuất: như bảng trên, nhắm vào mục tiêu tự chốt của ví. Người bấm tay vẫn có thể thoát ở hệ số rất thấp. Cách khác: nổ ngay ở ×1,00, chắc chắn hơn nhưng lặp nhiều thì nhìn rõ là bị lái.
-3. **Làm tiếp ngay hay đợi lead gộp lõi?** Đề xuất: làm tiếp trên nhánh, vì lõi đã ổn định và mỗi bước đều có commit riêng. Điểm trừ: thay đổi chồng càng nhiều thì lead đọc diff càng lâu, và tới giờ chưa có gì chạy trên client thật.
+- **Không ai đứng trên điểm nổ cuối:** chốt lời giữ dòng ván `FOR SHARE` và đọc điểm nổ cùng đồng hồ sau khi có khoá; hàm đổi giữ `FOR UPDATE`. Mốc mới cách hiện tại ít nhất 1 s nên cao hơn mọi hệ số đã trả. Trigger kiểm lại lần nữa (GAM02).
+- **Ván đã nổ không sống lại:** quá `crash_at`, dù chưa quyết toán, hàm trả `closed` và trigger cũng chặn (GAM01). Nếu không, người vừa bị từ chối chốt lời lại chốt được.
+- **Vai trò runtime không đổi được điểm nổ:** trigger chỉ mở cho `current_user = 'result_setter'`, vai trò `NOLOGIN` chủ hàm. `platform_app` vẫn chỉ ghi điểm nổ một lần lúc cất cánh.
+- **Người lái không tin bộ nhớ:** mỗi nhịp 100 ms nó đọc lại ván, nên không cần thêm cơ chế đọc lại 250 ms như plan cũ. Quyết toán do câu lệnh quyết bằng đồng hồ DB, đọc đúng điểm nổ mới.
+- **Người chơi không thấy gì trước khi nổ:** người kể vẫn chỉ đọc `AviatorRoundView`. Điểm nổ của ván đang bay chỉ đi qua `game.aviator_admin_table`, endpoint đó đòi Super Admin.
 
-Bước 10 (hũ) viết plan riêng sau bước 9. Q4 vẫn có mâu thuẫn đã ghi: ảnh hướng dẫn nói mọi người cược đều nhận, còn Mô hình A không trả ví.
+Không có tiền đi trong các lệnh này: đổi điểm nổ chỉ đổi lúc nào quyết toán được và ở hệ số nào.
+
+### 15.3 Trang admin
+
+Mục **Chỉnh cầu → Aviator** (`Aviator.tsx`): ván đang chạy, hệ số sống, điểm nổ, lệnh ví, ô đặt hoặc đổi, ô % auto thua, 60 ván gần nhất (viền đậm là có can thiệp), nhật ký cần gạt. Không dùng ảnh của client. Trang **Auto thua** chung cũng có dòng Aviator. Bảng poll 2 s: host chỉ cho 60 yêu cầu một phút mỗi địa chỉ, bị từ chối là bảng đứng im.
+
+### 15.4 Giới hạn đã biết
+
+- **Người chơi vẫn thoát được khi auto thua trúng:** bấm tay trước điểm nổ, hoặc tự hạ mức tự chốt giữa chuyến (`1953`). Đó là nước đi của chính họ, không hơn gì bấm tay. Muốn chặn hẳn thì phải nổ ở ×1.00, là cách đã không chọn.
+- **Mức tự chốt ×1.01 vẫn ăn** khi auto thua trúng, vì điểm nổ không xuống dưới ×1.01.
+- **SQL không ràng `crash_rate` với `crash_ms`:** đường cong nằm trong C#. Endpoint luôn tính bằng `RateCurve.MsOf`, muốn lệch phải gọi thẳng hàm bằng tài khoản `backoffice_app`.
+- **Lệnh bị huỷ vì cần gạt lỗi** mang lý do "đã qua khi lệnh chưa áp" ở lần cất cánh sau; nguyên nhân thật nằm trong log của host.
+
+### 15.5 Thêm vào danh sách kiểm trên client thật
+
+15. Đặt điểm nổ lúc đang nhận cược: máy bay nổ đúng số đó, client không thấy gì trước khi nổ.
+16. Đổi điểm nổ giữa chuyến, cả rút ngắn và kéo dài: hệ số trên client chạy liền, nổ đúng số mới; lệnh tự chốt trên mốc mới thua, dưới mốc mới ăn; đối soát sạch.
+17. Auto thua 100 % với một lệnh tự chốt, rồi với một lệnh bấm tay: nổ đúng như §15.1. Trả về 0 % sau khi kiểm.
+
+Bước 10 (hũ) viết plan riêng. Q4 vẫn có mâu thuẫn đã ghi: ảnh hướng dẫn nói mọi người cược đều nhận, còn Mô hình A không trả ví.
