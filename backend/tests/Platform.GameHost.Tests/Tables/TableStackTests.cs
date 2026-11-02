@@ -152,6 +152,38 @@ public sealed class TableStackTests
         Assert.Equal(lateInvited + 1, late.Watch.Of(TableWire.ReadyInvite).Count);
     }
 
+    /// <summary>
+    /// A first buy-in refused leaves its invitation owed; the end of a result invites the seat all the same, and that pays it: the
+    /// buy-in after that is no reason for another invitation, a Liêng page counts them (the lead's review of ff5e278).
+    /// </summary>
+    [Fact]
+    public async Task A_seat_invited_by_the_end_of_a_result_owes_no_second_invitation_to_the_buy_in_after_a_refused_one()
+    {
+        await using var world = await WorldAsync();
+        var first = await world.SitAsync(1001);
+        var second = await world.SitAsync(1002);
+        await BuyAsync(world, first, 1_000);
+        await BuyAsync(world, second, 1_000);
+        var refused = await world.SitAsync(1003);
+        await world.PastQuietAsync();
+        await BuyAsync(world, refused, 20_000);
+        Assert.Equal([TableWords.BuyInAboveMost(10_000)], refused.Errors);
+        Assert.Empty(refused.Watch.Of(TableWire.ReadyInvite));
+
+        await world.ReadyAsync(first);
+        await world.ReadyAsync(second);
+        await world.AdvanceAsync(CountdownFor);
+        await world.AdvanceAsync(LowCardPays.TableClock);
+        await world.AdvanceAsync(LowCardPays.ResultPhaseOf(1));
+        Assert.Single(refused.Watch.Of(TableWire.ReadyInvite));
+
+        await BuyAsync(world, refused, 1_000);
+        await world.PastQuietAsync();
+
+        Assert.Equal([1_000L], ChipsTold(refused));
+        Assert.Single(refused.Watch.Of(TableWire.ReadyInvite));
+    }
+
     [Fact]
     public async Task A_first_buy_in_below_the_least_and_one_the_main_balance_cannot_cover_are_refused_with_their_words_and_spend_their_numbers()
     {

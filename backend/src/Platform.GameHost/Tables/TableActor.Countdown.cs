@@ -139,6 +139,8 @@ internal sealed partial class TableActor
             return;
         }
 
+        // Invited now, whatever was owed from a buy-in refused: the next buy-in owes nothing, a Liêng page counts invitations.
+        seat.InviteOwed = false;
         Invite(seat);
     }
 
