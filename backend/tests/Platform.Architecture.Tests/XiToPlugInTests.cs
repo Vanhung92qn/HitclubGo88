@@ -103,11 +103,12 @@ public sealed partial class XiToPlugInTests
         Assert.Contains("private readonly XiToRoundState _state;", Sources.Value[Round], StringComparison.Ordinal);
         Assert.Contains("private readonly XiToRoundTranscript _transcript;", Sources.Value[Round], StringComparison.Ordinal);
 
-        // Outside the rules, three files use them: the game, its round and its frames. Of those, the deal of a round — five
+        // Outside the rules, five files use them: the game, its round, its frames and its bots, which see no more than their
+        // seats are told (CardBotSightTests). Of those, the deal of a round — five
         // cards a seat, the streets' too — is drawn and handed to the round in the game's file, and read there for nothing
         // but a seat's strength and its named hands (the dealer's levers).
         var users = Sources.Value.Where(file => !file.Key.StartsWith(Rules, StringComparison.Ordinal) && UsesTheRules().IsMatch(file.Value)).Select(file => file.Key).Order().ToList();
-        Assert.Equal([Game + "XiToFrameTypes.cs", Game + "XiToGame.cs", Round], users);
+        Assert.Equal([Game + "XiToBotGame.cs", Game + "XiToBotPlayer.cs", Game + "XiToFrameTypes.cs", Game + "XiToGame.cs", Round], users);
         var deals = users.Where(file => DealOfXiTo().IsMatch(Sources.Value[file])).ToList();
         Assert.Equal([Game + "XiToGame.cs"], deals);
         Assert.Equal(2, CardsOfADeal().Count(Sources.Value[Game + "XiToGame.cs"]));

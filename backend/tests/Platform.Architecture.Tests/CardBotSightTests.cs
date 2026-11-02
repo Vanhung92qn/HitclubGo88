@@ -37,6 +37,7 @@ public sealed partial class CardBotSightTests
         Assert.Contains(files, file => file.Path == Games + "Lieng/LiengBotPlayer.cs");
         Assert.Contains(files, file => file.Path == Games + "Phom/PhomBotPlayer.cs");
         Assert.Contains(files, file => file.Path == Games + "Poker/PokerBotPlayer.cs");
+        Assert.Contains(files, file => file.Path == Games + "XiTo/XiToBotPlayer.cs");
 
         var wider = files.SelectMany(file => Wider().Matches(file.Code).Select(found => $"{file.Path}: {found.Value}")).ToList();
         Assert.True(wider.Count == 0, "A bot names more than its seat is told:\n" + string.Join('\n', wider));

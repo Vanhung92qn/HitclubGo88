@@ -36,6 +36,9 @@ internal static class XiToClock
     /// <summary>From the deal to the 802 the server sends for whoever has not chosen: the animation, the bar, a margin.</summary>
     public static readonly TimeSpan RevealPhase = DealAnimation + RevealBar + TurnMargin;
 
+    /// <summary>The latest a bot chooses its card, from the deal: a little of the client's bar still to run, the machine's choice well after.</summary>
+    public static readonly TimeSpan LatestReveal = DealAnimation + RevealBar - TimeSpan.FromMilliseconds(1_500);
+
     /// <summary><c>tfeg</c>: how long the client shows a result, told to it in every snapshot (as Liêng: 7 s).</summary>
     public static readonly TimeSpan ResultDisplay = TimeSpan.FromMilliseconds(7_000);
 

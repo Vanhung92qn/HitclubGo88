@@ -728,6 +728,26 @@ Tố lừa so với không tố lừa, 2 ghế: **+192 ± 55** (24.000 bộ bài
 **Mã:** `Games.Poker/SeatMemory.cs` (`SeatMemory`, `PokerOdds`, `HoleStrength`) · `Brains.cs` · `SuperExpertBrain.cs` · `Platform.GameHost/Games/Poker/PokerBotPlayer.cs`, `PokerBotGame.cs` · `Persistence/Sql/V111_poker_bots.sql`.
 **Test:** `Games.Poker.Tests/BotBrainTests`, `SuperExpertBrainTests` · `Platform.GameHost.Tests/CardBots/PokerBotPlayerTests` (150 ván thật, điều bot nhớ khớp trạng thái luật) · `CardBotTableTests` (bàn, bể giữ ván dàn trên river, nghĩ tối đa, nhả, ván thường, không đánh mù).
 
+### 5.7 Xì Tố (gid 7) — 2026-11-02
+
+**Chủ dự án (2026-11-01):** "Game xì tố chưa thấy bot"; duyệt kế hoạch "theo đề xuất" (2026-11-02). Theo chốt của §4.9 (một não, không tầng sức) nên Xì Tố có
+**Siêu cao thủ** ngay từ đầu, không làm "Cao thủ" riêng; `skill` chỉ gọi tên não dự phòng khi bàn không cho sự thật khớp (Mốc, hoặc Mới tập khi `skill` = 1).
+
+| Phần | Cách làm (`Games.XiTo`: `SeatMemory.cs`, `Brains.cs`, `SuperExpertBrain.cs`, `HandKeys.cs`; host: `Games/XiTo/XiToBotPlayer.cs`, `XiToBotGame.cs`) |
+|---|---|
+| Thấy gì | Sự thật là `ResumeFrame` của từng ghế (`ITableRound.ViewOf`): **mọi lá tẩy và mọi lá ngửa tới vòng hiện tại, KHÔNG có lá của vòng sau** vì `RoundView` không chứa chúng. Lá sắp tới được chia thử (`XiToOdds.Chances`, 300 lần; đủ 5 lá thì một lần là xong). Khác Liêng, nơi cả ba lá đã biết |
+| Tốc độ | `HandKeys`: bảng 201.376 khoá do chính `Hand.Key` dựng một lần, tra bằng chỉ số tổ hợp; bài test so đủ 201.376 tay với luật |
+| Chọn lá lật (`805`) | Thường lật lá thấp, giữ lá cao làm tẩy; 1/5 lật lá cao, để người chơi không suy ra tẩy luôn lớn hơn lá ngửa. Nhịp `Easy`, hạn `Latest` = 10 s từ lúc chia (`XiToClock.LatestReveal`), vì pha chọn chỉ có 12,5 s, ngắn hơn nước đầu muộn nhất. Không dùng sự thật |
+| Cược, ván thắng | Phe bot gồm mọi bot còn trong. Phe dẫn (bot thắng ≥ 50% số lần chia) thì bot khả năng cao nhất **tố với xác suất bằng khả năng thắng của nó** (không phải lúc nào cũng tố), cỡ theo bài người: mậu thầu 1, đôi 2, thú 4, xám 8, sảnh/thùng 12, cù lũ trở lên 20 mức, nhân đôi từ vòng 3, xê dịch ±25%; chắc ≥ 90% trước cù lũ trở lên thì tố tất. Bot khác xem, theo ít (≤ 3 mức) |
+| Cược, bị dẫn | Theo khi nồi đủ bù rủi ro. Không phải lúc nào cũng úp: cược nhỏ (≤ 2 mức) đôi khi vẫn theo (1/4; vòng cuối ≤ 1 mức, 1/10). Người có đôi trở xuống, chưa ai tố: 15% tố lừa |
+| Nhả | Không tố. Chưa tới vòng cuối thì xem miễn phí; có cược thì chỉ theo khi đang sau và ≤ 3 mức. **Vòng cuối, đủ 5 lá mà thắng người thì úp, kể cả khi xem được miễn phí** (bài cuối đã biết chắc): đây là chỗ lộ duy nhất của nhả, chấp nhận |
+| Chỉ có bot | Rẻ tới vòng cuối (tố tối thiểu 1/6 khi đang nhất, theo cược nhỏ) để ván dàn sẵn tới được chỗ giữ |
+| Giữ cho người (§4.8) | `NearTheEnd`: vòng 4, tới lượt mình, mọi ghế khác còn cược được đã hành động trong vòng |
+| Mua chip | Như Liêng: dải admin trong [10; 100] mức cược, thiếu một mức thì mua lại, bị từ chối 2 lần thì thôi. Nước đầu sau `802` và sau mỗi lá mới chờ `StreetAnimation` 1 s, vì client chỉ trao lượt khi lá đã đáp xuống |
+| Dòng cài đặt | **V121** gieo dòng gid 7, **tắt**: trang admin chỉ liệt kê dòng đang có, nên không gieo thì không bật được |
+
+**Không làm:** "Cao thủ" đọc lần tố (đã bị §4.9 thay); nhớ thói quen từng người.
+
 ## 6. Đo "cao thủ": sàn đấu
 
 - **Chạy như bàn thật.** Mỗi game một sàn đấu ngoài tuyến chạy CHÍNH `ITableRound` của game (`Begin`, `Handle`, `Elapsed` — một giá
@@ -845,6 +865,7 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 | 10 | **Ván dàn sẵn chờ người (phần E, §4.8)**: ~30% lần vào thấy bot đang chơi dở gần hết | prod: mỗi bể từ 3 ghế có một bàn đang giữ; bấm ô Tiến Lên 1K bàn 4 khoảng 10 lần ⇒ khoảng 3 lần vào giữa ván, bot đánh nốt < 30 s rồi chơi ván sau; `verify.sh`, đối soát sạch; số ván chỉ-bot/giờ khớp ước lượng |
 | 11 | **Một não Siêu cao thủ nhìn bài, biết nhả, không lộ bot (phần F, §4.9)** | prod: `/health/version` đúng commit; `card_deal_rigging` có lever 4, 5; ô sảnh = số người ở bàn khi vào; rời bàn rồi vào lại thấy bot đang chơi; 0 nước máy mới; `verify.sh`, đối soát sạch |
 | 12 | **Bot đánh như người, số bot có vào có ra (§4.10), đợt 1:** nhịp nghĩ, số bot cả 5 game, não người Tiến Lên, Sâm | prod: ô rẻ 2–3, lúc đông 5–6, đổi theo phút; bấm ô từ 3 ghế có lần vào giữa ván; nước đầu không rơi trong hoạt cảnh chia; 0 nước máy; 0 dòng `refused what bot`; đối soát sạch |
+| 13 | **Bot Xì Tố (§5.7)**: một não Siêu cao thủ, nhịp nghĩ và số bot như 5 game kia | prod: migrator chạy V121; bật dòng gid 7; ô Xì Tố hiện số bot, vào bàn chơi với bot; lật tẩy không do máy; 0 nước máy; `verify.sh 7`, đối soát sạch |
 
 - **Bước 1 XONG + kiểm sống (2026-10-28):** cài đặt V094 (`57687a9`) · kho bot rải vốn (`3f7917c`) · não Mốc/Mới tập + sàn đấu nhỏ
   (`c358154`) · bot ngồi bàn qua mối nối 3 (`561a3ac`) · trang admin "Bot game bài" (`679f2c3`). Production `679f2c3`: 300 bot,

@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Bot Xì Tố (gid 7): một não Siêu cao thủ, bộ đọc khung, V121 (nhánh `game/xito-bots`, CHƯA deploy)
+
+- **Việc** (chủ dự án: "Game xì tố chưa thấy bot", rồi "theo đề xuất"): thiết kế ở `THIET-KE-BOT-GAME-BAI.md` §5.7. `Games.XiTo`: `SeatMemory`,
+  `XiToOdds`, `HandKeys`, `BaselineBrain`, `NoviceBrain`, `SuperExpertBrain`. Host: `XiToBotPlayer`, `XiToBotGame`, `XiToClock.LatestReveal`, một dòng
+  đăng ký bot. `V121` gieo dòng `card_bot_settings` gid 7, tắt. Admin: thêm 7 vào `PLAYING`. Không có mã tiền mới (mua chip, chia, quyết toán là của khung) nên không soát đối kháng riêng.
+- **Khác kế hoạch đã duyệt:** (1) bước "Cao thủ" đổi thành Siêu cao thủ, vì chủ dự án đã chốt ngày 31/10 chỉ còn một não (§4.9); Mốc và Mới tập chỉ còn là não dự phòng khi
+  không có sự thật khớp. (2) Kế hoạch nói không cần migration, nhưng trang admin chỉ liệt kê dòng đang có nên phải có V121. (3) Làm gộp một lần thay vì deploy trước rồi làm não sau.
+- **Sàn đấu** (luật + quyết toán thật, phế 2%, 50 mức cược mỗi ghế; "người" là Mốc, không gạt chia bài): bot thắng, người mất 1,00 mức/ván ở bàn 2 (thắng 307/600), 1,80 mức/ván ở bàn 5 (124/600).
+  Bot nhả: người thắng 400/400, lãi 1,55 và 4,59 mức/ván. Mốc hơn Mới tập 1,07 và 1,73 mức/ván. Xì Tố lộ dần lá nên bot không biết kết cục ngay từ đầu như ở Liêng: số này là não
+  thuần; `win_deals` và mức nhả cộng thêm qua `TableDealer` như mọi game.
+- **Kiểm:** luật 62/62 (`HandKeys` so đủ 201.376 tay với `Hand.Key`; `SeatMemory.RaiseRange` khớp `Round.RaiseRange` trên hơn 10.000 lượt); bộ đọc so với luật trên 400 ván ngẫu nhiên, có tất tay,
+  úp, máy đánh hộ; bàn thật: bot đặt bàn, mua chip, chọn lá, cược, rời mang chip, 0 nước máy; bot chậm nhất vẫn chọn lá kịp; ván dàn sẵn giữ ở vòng cuối; cần gạt nhả tới được bot.
+  Toàn bộ bài bot và Xì Tố ở host 143/143 có PostgreSQL thật; `LiveMigration` + bot admin 18/18; kiến trúc 57/57; `test_service_tags` đạt. Không chạy trọn bộ CI.
+- **Đột biến (14, đều đỏ rồi khôi phục):** bỏ trần 20 mức · lá ghế úp còn trong bộ · nhả mà vẫn ở lại khi thắng · phe dẫn không bao giờ tố · bot với nhau úp khi bị tố · không đọc lá vòng mới · không xoá
+  cược vòng cũ · không đếm lần tố · không đọc nồi · không chờ lá đáp · không đặt hạn chọn lá · gửi `805` dạng mảng · không bao giờ "gần cuối" · không đọc sự thật.
+- 🔴 **Cạm bẫy:** (1) `'migration V121'` trượt `ck_cbs_updated_by` (`^(admin|worker):…`): bài không DB đều xanh, chỉ fixture PostgreSQL mới lộ, lên prod thì migrator dừng. (2) xUnit `-class` cộng `-method` là
+  GIAO: lượt đột biến đầu ba bài bàn thật không chạy, "không đọc sự thật" xanh giả; đọc tên bài đỏ mới thấy. (3) Git Bash lỗi `unexpected EOF` với heredoc dài có tiếng Việt và dấu `'`: dùng công cụ ghi tệp.
+
 ## 2026-11-05 — Bot Poker lên production (`943c84a`), kho bot 450; bot Poker còn TẮT chờ chủ dự án bật
 
 - **Việc**: chủ dự án "cho phép deploy". Gộp `origin/main` `3d2f0a4` (69 commit: xem giữa ván, mục admin Game bài, V210–V212) vào

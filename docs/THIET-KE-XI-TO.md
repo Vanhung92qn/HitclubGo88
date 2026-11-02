@@ -17,7 +17,7 @@ kế hoạch từng bước của làn `game/xito`. Hợp đồng dây: `HOP-DON
 | Luật thuần `Games.XiTo` (bộ 32 lá, chấm & so 5 lá, bài ngửa → người tố trước, lật bài tẩy, 4 vòng cược, nồi phụ, phế, máy đánh hộ, bản chép ván) | ✅ | ✅ `9f41cd2` — 39 test (201.376 bộ 5 lá, 100.000 ván), đột biến 10/10; `tools/xito-diff` (`b3cca8d`): nhãn `getMark` của client = `Hand.Label` trên cả 201.376 bộ |
 | Lớp cắm `Platform.GameHost/Games/XiTo` + khung dây `Platform.Protocol/XiTo` + migration | ✅ | ✅ `a215a52` — V120 (ban đầu V100 rồi V110; lead cấp dải V120–V129); khung vàng hai bộ mã + một ván qua mối nối + quét bàn qua `TableActor` với bất-can-thiệp (40 test); kiến trúc 51/51; PostgreSQL thật 2026-10-29: `XiToOnPostgresTests` 1/1, bài dùng chung 69/69 |
 | Can thiệp admin (bias chia + set bài một ván) qua `ISteerableDeal` | ✅ | ✅ sức bài = khoá so 5 lá (chính xác); `straight_flush`, `four_of_a_kind`; tên game 7 ở trang admin |
-| Bot Xì Tố | ❌ | sau, theo `THIET-KE-BOT-GAME-BAI.md` |
+| Bot Xì Tố | ❌ | ✅ làm sau, 2026-11-02: `THIET-KE-BOT-GAME-BAI.md` §5.7 (nhánh `game/xito-bots`, V121) |
 | Lịch sử chơi (popup hồ sơ) ván mô hình 2 | ❌ | khung để sau cho cả Liêng (`THIET-KE-VI-BAN.md` §11 Q-F) |
 
 ## 2. Sự thật nền
