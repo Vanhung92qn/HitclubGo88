@@ -64,11 +64,12 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         // Let the driver read the flight: what it keeps from that read is what the test would catch.
         await Task.Delay(300, Ct);
 
-        var moved = await MoveAheadAsync(world, flying, leadMs: 1_500);
+        var moved = await MoveAheadAsync(world, flying, leadMs: 3_000);
 
         var settled = await WaitForEndAsync(world, round.Id, AviatorRoundStatus.Settled);
         Assert.Equal(moved, settled.CrashRate);
-        Assert.InRange((settled.SettledAt!.Value - settled.CrashAt!.Value).TotalMilliseconds, 0, 1_000);
+        // Well below the 17 s the old point was still away, on a machine however loaded.
+        Assert.InRange((settled.SettledAt!.Value - settled.CrashAt!.Value).TotalMilliseconds, 0, 5_000);
         Assert.True(settled.CrashAt < flying.CrashAt);
         Assert.Equal(100_000 - 10_000, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));

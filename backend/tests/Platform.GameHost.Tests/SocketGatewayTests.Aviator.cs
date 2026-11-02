@@ -572,14 +572,14 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(1.25, AviatorRateOf(crash["aM"]!));
         Assert.Equal(Grant - 10_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
 
-        // The next: 9.00 drawn, moved in flight, 1.5 s ahead of the bird.
+        // The next: 9.00 drawn, moved in flight, 3 s ahead of the bird.
         await ReceiveUntilAsync(socket, AviatorWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
         await ReceiveUntilAsync(socket, AviatorWire.Bet);
         await ReceiveUntilAsync(socket, AviatorWire.StartFlying);
         await ReceiveUntilAsync(socket, AviatorWire.Flying);
         var flown = await host.Db.ScalarAsync<long>("SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round ORDER BY gn DESC LIMIT 1");
-        var moved = RateCurve.AtMs(flown + 1_500);
+        var moved = RateCurve.AtMs(flown + 3_000);
         Assert.Equal("flight", await AviatorSetCrashAsync(host, moved));
 
         var second = await ReceiveUntilCrashAsync(socket);

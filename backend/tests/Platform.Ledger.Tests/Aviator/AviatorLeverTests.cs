@@ -178,7 +178,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
         Assert.Equal(500, (await world.Store.ReadRoundAsync(round.Id, Ct))!.CrashRate);
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.aviator_crash_order"));
 
-        Assert.Equal("flight", (string?)(await SetAsync(db, RateCurve.AtMs(Flown + 3_000)))["phase"]);
+        Assert.Equal("flight", (string?)(await SetAsync(db, RateCurve.AtMs(Flown + 15_000)))["phase"]);
     }
 
     [Fact]
@@ -291,11 +291,12 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
                 Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
             }
 
-            const long Flown = 3_000;
-            await world.LiftAsync(lease, round.Id, 900, Flown, Ct);
+            await world.LiftAsync(lease, round.Id, 900, 3_000, Ct);
 
-            // Half way the lead is short of a second and is refused; the rest are moved a little past it.
-            var lead = attempt % 2 == 0 ? 1_050 : 950;
+            // Read from the clock, not assumed: a loaded machine eats any margin between the lift and here. A lead far past the second, one
+            // just past it (either answer may come), one short of it: both answers are given however slow the machine.
+            var flown = await db.ScalarAsync<long>($"SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round WHERE id = {round.Id}");
+            var crashMs = flown + (attempt % 3) switch { 0 => 4_000, 1 => 1_100, _ => 300 };
             var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var hands = players.Select(p => Task.Run(
                 async () =>
@@ -308,7 +309,7 @@ public sealed class AviatorLeverTests(PostgresFixture fixture)
                 async () =>
                 {
                     await start.Task;
-                    return await SetAtAsync(db, RateCurve.AtMs(Flown + 40 + lead), (int)(Flown + 40 + lead));
+                    return await SetAtAsync(db, RateCurve.AtMs(crashMs), (int)crashMs);
                 },
                 Ct);
             start.SetResult();

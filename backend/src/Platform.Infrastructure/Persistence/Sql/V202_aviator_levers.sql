@@ -183,9 +183,14 @@ BEGIN
         RETURN jsonb_build_object('refused', 'soon', 'gn', v_gn);
     END IF;
 
-    UPDATE game.aviator_round AS r
-       SET crash_ms = p_crash_ms, crash_rate = p_crash_rate, crash_at = r.flying_at + p_crash_ms * interval '1 millisecond'
-     WHERE r.id = v_round;
+    -- The guard reads the clock again, a moment after the one above: the crash may have passed between the two. Dead, as it says.
+    BEGIN
+        UPDATE game.aviator_round AS r
+           SET crash_ms = p_crash_ms, crash_rate = p_crash_rate, crash_at = r.flying_at + p_crash_ms * interval '1 millisecond'
+         WHERE r.id = v_round;
+    EXCEPTION WHEN SQLSTATE 'GAM01' THEN
+        RETURN jsonb_build_object('refused', 'closed', 'gn', v_gn);
+    END;
 
     INSERT INTO game.aviator_crash_order AS o (game_id, round_id, kind, status, crash_rate, from_rate, created_by, applied_at, note)
     VALUES (p_game_id, v_round, 2, 2, p_crash_rate, v_from_rate, p_by, clock_timestamp(), p_note)
