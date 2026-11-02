@@ -12,7 +12,7 @@ namespace Platform.GameHost.Tests;
 public sealed partial class BauCuaLocThuComposeTests
 {
     [Fact]
-    public void Productions_compose_runs_the_jackpots_of_games_16_12_14_and_507_with_sign_up_closed()
+    public void Productions_compose_runs_the_jackpots_of_games_16_12_14_427_and_507_with_sign_up_closed()
     {
         var settings = new Dictionary<string, string?>();
         foreach (var line in File.ReadAllLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml")))
@@ -23,7 +23,7 @@ public sealed partial class BauCuaLocThuComposeTests
             }
         }
 
-        Assert.Equal([12, 14, 16, 507], JackpotSwitch.On(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
+        Assert.Equal([12, 14, 16, 427, 507], JackpotSwitch.On(new ConfigurationBuilder().AddInMemoryCollection(settings).Build()));
     }
 
     [GeneratedRegex("""^\s+(?<key>Jackpot__\w+|Identity__RegistrationOpen):\s+"(?<value>[^"$]*)"\s*$""")]
