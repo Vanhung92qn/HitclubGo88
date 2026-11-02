@@ -18,7 +18,7 @@ public readonly record struct SeenHole(Hole Hole, bool IsPerson);
 /// docs/TINH-NANG-CHO-PHEP.md). It reads every hole but not the cards of the board still to come — nobody's view holds them — so it knows
 /// its share of the pot against the people exactly, up to what the board will do. Where a person sits, the bots at the table are one side:
 /// <list type="bullet">
-/// <item>the bot with the side's best share, when that share is above a person's, bets up to what the person's own hand is likely
+/// <item>the bot with the side's strongest hand, when the side's best share is above a person's and so is its own, bets up to what the person's own hand is likely
 ///   to pay — and now and then, with the person yet to act, checks first, for a bet to raise: not every strong hand bets;</item>
 /// <item>the other bots keep out of its way: they check, follow a little with a hand a player would stay in with, fold the rest;</item>
 /// <item>when a person is ahead a bot follows only as a player with the odds would — a draw the pot pays for, and now and then a hand
@@ -90,9 +90,8 @@ public sealed class SuperExpertBrain(int bluffPercent = SuperExpertBrain.Default
         var board = memory.IsPreflop ? null : HoleStrength.ReadBoard(memory.Board);
         var person = people.Max(hole => Place(hole, board));
         var ahead = best >= AheadAt / (people.Count + 1);
-        var topOfTheSide = bots.Count == 0 || PokerOdds.ShareKnown(memory.Hole, bots, memory.Board, Deals, random) * (bots.Count + 1) >= 1;
         return !ahead ? Behind(memory, againstPeople, person, board, random)
-            : topOfTheSide ? Extract(memory, person, random)
+            : againstPeople >= AheadAt / (people.Count + 1) && bots.TrueForAll(bot => Above(memory.Hole, bot, board)) ? Extract(memory, person, random)
             : InCompany(memory, board);
     }
 
@@ -171,6 +170,16 @@ public sealed class SuperExpertBrain(int bluffPercent = SuperExpertBrain.Default
     }
 
     private static double Place(Hole hole, HoleStrength.OnBoard? board) => board?.Of(hole) ?? HoleStrength.Preflop(hole);
+
+    // Which of two bots the side bets with: by a reckoning with no chance in it, each bot of the side reaching the same one, a tie going by
+    // the cards. A sampled share would let two of them each take itself for the best, and raise each other for the house's rake.
+    private static bool Above(Hole hole, Hole other, HoleStrength.OnBoard? board)
+    {
+        var (mine, theirs) = (Place(hole, board), Place(other, board));
+        return mine != theirs ? mine > theirs : Highest(hole) > Highest(other);
+    }
+
+    private static int Highest(Hole hole) => Math.Max(hole.First.Code, hole.Second.Code);
 
     private static long BigBlind(SeatMemory memory) => memory.Stake * RoundSetup.BigBlindStakes;
 

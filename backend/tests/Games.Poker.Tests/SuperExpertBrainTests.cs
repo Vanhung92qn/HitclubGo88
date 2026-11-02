@@ -100,6 +100,33 @@ public sealed class SuperExpertBrainTests(ITestOutputHelper output)
         Assert.Equal(Move.Check, new SuperExpertBrain().Decide(memory, holes, RoundIntent.Win, AlwaysHigh));
     }
 
+    /// <summary>
+    /// Three bots beside a person, before the flop: two of them are over a fair part of the pot among the bots. Only one bets, each bot
+    /// reaching the same one on any draw of chance — two that raised each other would only feed the rake.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Of_several_bots_ahead_of_a_person_exactly_one_bets(int seed)
+    {
+        (string Hole, long Id)[] bots = [("Q♠ Q♦", 1), ("A♣ K♣", 2), ("7♠ 2♦", 3)];
+        const long Person = 7;
+        var raises = bots.Count(bot =>
+        {
+            ImmutableArray<Opponent> others =
+            [
+                new Opponent(Person, 20_000, BigBlind, false, ActedThisStreet: true),
+                .. bots.Where(other => other.Id != bot.Id).Select(other => new Opponent(other.Id, 20_000, BigBlind, false, ActedThisStreet: true)),
+            ];
+            var memory = new SeatMemory(Hole(bot.Hole), [], 20_000, BigBlind, Stake, BigBlind, 0, others, StreetRaises: 0);
+            var holes = bots.Where(other => other.Id != bot.Id).ToDictionary(other => other.Id, other => new SeenHole(Hole(other.Hole), false));
+            holes[Person] = new SeenHole(Hole("9♦ 4♥"), true);
+            return new SuperExpertBrain().Decide(memory, holes, RoundIntent.Win, new Sampled(seed)).Kind == MoveKind.Raise;
+        });
+        Assert.Equal(1, raises);
+    }
+
     [Fact]
     public void Among_bots_alone_a_round_goes_on_cheaply_to_the_river()
     {
@@ -153,6 +180,14 @@ public sealed class SuperExpertBrainTests(ITestOutputHelper output)
             var holes = _state!.Seats.ToDictionary(seat => (long)seat.Seat, seat => new SeenHole(seat.Hole, IsPerson: true));
             return _brain.Decide(memory, holes, intent, random);
         }
+    }
+
+    // Chance for the boards, and never the check first a strong hand sometimes makes: this asks who bets, not when.
+    private sealed class Sampled(int seed) : IShuffleSource
+    {
+        private readonly Random _random = new(seed);
+
+        public int NextBelow(int exclusiveUpperBound) => exclusiveUpperBound == 100 ? 99 : _random.Next(exclusiveUpperBound);
     }
 
     private sealed class Scripted(Func<int, int> answer) : IShuffleSource
