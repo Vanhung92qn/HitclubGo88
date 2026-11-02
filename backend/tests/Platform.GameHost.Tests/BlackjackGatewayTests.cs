@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.WebSockets;
@@ -306,9 +307,13 @@ public sealed class BlackjackGatewayTests(PostgresFixture fixture)
         await using var back = await host.LogInAsync(player, Codec.Json);
         Assert.Equal(Room, (long)back.UserInfo!["lr"]!["rid"]!);
         var shown = await back.JoinAsync(Room);
+        var joinedAt = Stopwatch.GetTimestamp();
         Assert.Equal((4L, 1L), ((long)shown["gS"]!, (long)shown["re"]!));
         Assert.Equal(1_000L, (long)shown["ps"]![0]!["hand"]!["bH"]!);
         Assert.True((long)(await back.NextAsync(BlackjackWire.PreparingToDeal))["tfb"]! > 0);
+
+        // 🔴 Not right behind the 202: the client is changing scenes and only queues the 202 (probe B1 lost the 1000 sent with it; the gap measured there is 0,35 s). A number, not the constant: the check must not follow what it checks.
+        Assert.True(Stopwatch.GetElapsedTime(joinedAt) >= TimeSpan.FromMilliseconds(400), $"the 1000 came {Stopwatch.GetElapsedTime(joinedAt).TotalMilliseconds} ms after the 202");
         Assert.Equal(1_000L, (long)(await back.NextAsync(BlackjackWire.Bet))["tb"]!);
 
         // The round ends: the leave goes through, and the table is told.

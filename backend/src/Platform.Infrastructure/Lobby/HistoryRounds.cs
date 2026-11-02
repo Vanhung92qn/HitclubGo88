@@ -76,6 +76,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.BaccaratRound:
                     played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.BlackjackRound:
+                    played.AddRange(await BlackjackAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -268,6 +271,38 @@ internal static class HistoryRounds
         })];
     }
 
+    // Blackjack (game.blackjack_round): what the player put in over the round, and the dealer's final count; a voided round shows as none.
+    private static async Task<List<PlayedRound>> BlackjackAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, p.stake, r.dealer_cards
+              FROM game.blackjack_round AS r
+              JOIN game.blackjack_round_player AS p ON p.round_id = r.id AND p.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 6
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var points = global::Games.Blackjack.Hand.Points(reader.GetFieldValue<short[]>(4).Select(code => new global::Games.Blackjack.Card(code)));
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.BlackjackRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "BJ" + Number(reader.GetInt64(2)),
+                "Cược " + HistoryWords.Money(reader.GetInt64(3)),
+                "Nhà cái " + points.ToString(CultureInfo.InvariantCulture) + " điểm",
+                0));
+        }
+
+        return rounds;
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -356,6 +391,7 @@ internal static class HistoryWords
         14 => "Xóc Dĩa Tứ Linh",
         507 => "Rồng Hổ",
         420 => "Baccarat",
+        13 => "Blackjack",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)

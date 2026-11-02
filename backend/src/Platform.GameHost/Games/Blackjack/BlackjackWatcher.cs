@@ -25,13 +25,15 @@ internal sealed class BlackjackOutgoing(IReadOnlyList<JsonArray> frames)
     private Outgoing[] Encode(WebSocketMessageType codec) => [.. frames.SelectMany(frame => SocketConnection.Encode(codec, frame))];
 }
 
-/// <summary>A room's snapshot for one socket: its frames, and the number of what it shows everything up to.</summary>
-internal sealed record BlackjackSnapshot(BlackjackOutgoing Frames, long Seq);
+/// <summary>A room's snapshot for one socket: the 202, what follows it while bets are taken (Q10), and the number of what it shows everything up to.</summary>
+internal sealed record BlackjackSnapshot(BlackjackOutgoing Table, BlackjackOutgoing Betting, long Seq);
 
 /// <summary>
 /// A socket bound to a table, from the join the game accepted to its binding's end (<see cref="IZoneWatch"/>, as the family's watch of
 /// Xóc Đĩa): what the narrator tells the table waits here by its number until the socket's work loop takes it. Its first take is the
 /// table's snapshot; a socket that fell behind, or that the narrator marks stale, gets a fresh snapshot in place of what waits — never a close.
+/// 🔴 The 202 that answers a join is followed by <see cref="SnapshotQuiet"/> of silence: the client is changing scenes and queues the 202, not what comes
+/// after it (TableViewController.ts:395-397) — probe B1 lost the 1000 sent right behind it, and the player's bet was refused as "not begun".
 /// </summary>
 internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSocket socket, short room, long playerId) : IZoneWatch
 {
@@ -41,6 +43,9 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
     /// <summary>A snapshot that could not be read is tried again after this pause.</summary>
     public static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(1);
 
+    /// <summary>The silence after the 202 of a join: what the card tables keep (<c>TablePolicy.SnapshotQuiet</c>, docs/HOP-DONG-TIEN-LEN.md §7).</summary>
+    public static readonly TimeSpan SnapshotQuiet = TimeSpan.FromMilliseconds(600);
+
     private readonly Lock _gate = new();
     private readonly List<(long Seq, BlackjackOutgoing Frames)> _waiting = [];
 
@@ -48,6 +53,11 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
     private bool _stale = true;
     private long _shown = -1;
     private bool _disposed;
+
+    // Under _gate. The next snapshot is the one a join waits for; while quiet, what is told only waits; what the snapshot keeps for the end of the silence.
+    private bool _joining = true;
+    private bool _quiet;
+    private BlackjackOutgoing? _afterQuiet;
 
     // 1 while a turn of the work loop is on its way.
     private int _queued;
@@ -72,6 +82,7 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
             if (_waiting.Count >= MaxWaiting)
             {
                 _stale = true;
+                _afterQuiet = null;
                 _waiting.Clear();
             }
             else
@@ -94,6 +105,7 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
             }
 
             _stale = true;
+            _afterQuiet = null;
             _waiting.Clear();
         }
 
@@ -102,25 +114,31 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
 
     public async ValueTask<Outgoing[]> TakeAsync(CancellationToken cancellationToken)
     {
+        bool joining;
+
         // Before anything is taken: what is told from now on queues another turn.
         Volatile.Write(ref _queued, 0);
         lock (_gate)
         {
-            if (_disposed)
+            if (_disposed || _quiet)
             {
                 return [];
             }
 
             if (!_stale)
             {
-                return TakeWaiting();
+                var kept = _afterQuiet?.In(socket.PushCodec) ?? [];
+                _afterQuiet = null;
+                return [.. kept, .. TakeWaiting()];
             }
+
+            joining = _joining;
         }
 
         BlackjackSnapshot snapshot;
         try
         {
-            snapshot = await narrator.SnapshotAsync(this, cancellationToken);
+            snapshot = await narrator.SnapshotAsync(this, joining ? SnapshotQuiet : TimeSpan.Zero, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -140,9 +158,17 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
             _stale = false;
             _shown = Math.Max(_shown, snapshot.Seq);
             _waiting.RemoveAll(waiting => waiting.Seq <= _shown);
-            var after = TakeWaiting();
-            var shown = snapshot.Frames.In(socket.PushCodec);
-            return after.Length == 0 ? shown : [.. shown, .. after];
+            var table = snapshot.Table.In(socket.PushCodec);
+            if (joining)
+            {
+                _joining = false;
+                _quiet = true;
+                _afterQuiet = snapshot.Betting;
+                _ = EndQuietAsync();
+                return table;
+            }
+
+            return [.. table, .. snapshot.Betting.In(socket.PushCodec), .. TakeWaiting()];
         }
     }
 
@@ -200,6 +226,26 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
 
             RetryLater();
         }
+    }
+
+    private async Task EndQuietAsync()
+    {
+        try
+        {
+            await narrator.PauseAsync(SnapshotQuiet);
+        }
+        catch (OperationCanceledException)
+        {
+            // The host is ending, and the socket with it.
+            return;
+        }
+
+        lock (_gate)
+        {
+            _quiet = false;
+        }
+
+        Queue();
     }
 
     private void RetryLater()

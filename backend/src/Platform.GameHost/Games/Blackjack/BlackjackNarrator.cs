@@ -164,14 +164,15 @@ internal sealed partial class BlackjackNarrator : BackgroundService, IAsyncDispo
     /// bets are taken, what the client cannot get from a 202 when it has just come (Q10; …FullScreenGameView.ts:986-988): the 1000 that
     /// lets it bet, and the bets already down.
     /// </summary>
-    public async Task<BlackjackSnapshot> SnapshotAsync(BlackjackWatcher watcher, CancellationToken cancellationToken)
+    public async Task<BlackjackSnapshot> SnapshotAsync(BlackjackWatcher watcher, TimeSpan quiet, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watcher);
         var read = await _database.BoundedAsync(token => _store.ReadTableAsync(watcher.Room, token), cancellationToken);
         var golds = (await Task.WhenAll(read.Seats.Select(seat => _balances.AskAsync(seat.PlayerId, cancellationToken))))
             .ToDictionary(balance => balance.PlayerId, balance => balance.Gold);
-        var frames = BlackjackNarration.Snapshot(read, golds, watcher.PlayerId);
-        return new BlackjackSnapshot(new BlackjackOutgoing(frames), read.Seq);
+        var table = BlackjackNarration.Snapshot(read, golds, watcher.PlayerId);
+        var betting = BlackjackNarration.BettingAfter(read, golds, quiet);
+        return new BlackjackSnapshot(new BlackjackOutgoing(table), new BlackjackOutgoing(betting), read.Seq);
     }
 
     private async Task NarrateAsync(CancellationToken stop)
@@ -339,7 +340,7 @@ internal static class BlackjackNarration
         };
     }
 
-    /// <summary>What a socket is shown as it comes: the 202 and, while bets are taken, what lets it bet at once (Q10).</summary>
+    /// <summary>What a socket is shown as it comes: the 202. While bets are taken, <see cref="BettingAfter"/> follows it.</summary>
     public static IReadOnlyList<JsonArray> Snapshot(BlackjackTableRead read, IReadOnlyDictionary<long, long> golds, long playerId)
     {
         var limits = new TableLimits(read.Stake);
@@ -384,7 +385,7 @@ internal static class BlackjackNarration
         }
 
         var resume = read.Players.Any(row => row.PlayerId == playerId && row.Exit == SeatExit.None);
-        List<JsonArray> frames =
+        return
         [
             BlackjackFrames.JoinTableInfo(new BlackjackTableView(
                 read.Stake,
@@ -396,24 +397,34 @@ internal static class BlackjackNarration
                 read.DealerUp,
                 seats)),
         ];
+    }
 
-        if (read.Status == BlackjackRoundStatus.Betting && read.Remaining >= TimeSpan.FromMilliseconds(500))
+    /// <summary>
+    /// While bets are taken, what lets a socket that just came bet at once, <paramref name="quiet"/> from now (Q10): the 202 cannot put the client in its betting
+    /// state (…FullScreenGameView.ts:986-988), a 1000 does. Too little time left to be worth a bet: nothing, and the deal's frames follow.
+    /// </summary>
+    public static IReadOnlyList<JsonArray> BettingAfter(BlackjackTableRead read, IReadOnlyDictionary<long, long> golds, TimeSpan quiet)
+    {
+        var left = read.Remaining - quiet;
+        if (read.Status != BlackjackRoundStatus.Betting || left < TimeSpan.FromMilliseconds(500))
         {
-            frames.Add(BlackjackFrames.BettingOpened(Milliseconds(read.Remaining)));
-            foreach (var player in read.Players)
-            {
-                frames.Add(BlackjackFrames.BetPlaced(player.PlayerId, player.Bet, golds.GetValueOrDefault(player.PlayerId)));
-            }
+            return [];
+        }
 
-            foreach (var pair in read.Pairs)
-            {
-                frames.Add(BlackjackFrames.PairPlaced(
-                    pair.BettorId,
-                    pair.TargetId,
-                    read.Pairs.Where(other => other.TargetId == pair.TargetId).Sum(other => other.Amount),
-                    golds.GetValueOrDefault(pair.BettorId),
-                    pair.Amount));
-            }
+        List<JsonArray> frames = [BlackjackFrames.BettingOpened(Milliseconds(left))];
+        foreach (var player in read.Players)
+        {
+            frames.Add(BlackjackFrames.BetPlaced(player.PlayerId, player.Bet, golds.GetValueOrDefault(player.PlayerId)));
+        }
+
+        foreach (var pair in read.Pairs)
+        {
+            frames.Add(BlackjackFrames.PairPlaced(
+                pair.BettorId,
+                pair.TargetId,
+                read.Pairs.Where(other => other.TargetId == pair.TargetId).Sum(other => other.Amount),
+                golds.GetValueOrDefault(pair.BettorId),
+                pair.Amount));
         }
 
         return frames;
