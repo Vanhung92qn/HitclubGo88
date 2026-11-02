@@ -1,6 +1,6 @@
 # Thiết kế — Blackjack (gid 13)
 
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + plan của làn `game/blackjack`. **Chủ dự án DUYỆT THEO ĐỀ XUẤT 2026-11-02** (§2 phương án A, §3, §11 mọi câu). Tiến độ: §10.
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + plan của làn `game/blackjack`. **Chủ dự án DUYỆT THEO ĐỀ XUẤT 2026-11-02** (§2 phương án A, §3, §11 mọi câu). **Lõi xong 2026-11-02, chờ lead gộp** (công tắc 13 đóng, chưa lên prod). Tiến độ: §10.
 Hợp đồng dây: `HOP-DONG-BLACKJACK.md` (viết tắt client ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
 
 **Mục lục.** 1 Phạm vi · 2 Quyết định đầu tiên: mô hình tiền (A/B) · 3 Luật · 4 Kiến trúc · 5 Lược đồ · 6 Đường tiền · 7 Người lái, người kể, ghế
@@ -89,9 +89,10 @@ Tầng họ, vì mới có một bản (`CLAUDE.md` "Họ game và bản game"):
 | `game.blackjack_round_player` | `(round_id, player_id)` | `seat, bet, insurance, pair_staked, stake, returned` (hình dạng vị thế cho P7b), trạng thái người: chịu thua / lấy tiền hoà |
 | `game.blackjack_hand` | `(round_id, player_id, hand_no)` | `cards, bet, doubled, state, result, returned`; `CHECK hand_no IN (1, 2)` |
 | `game.blackjack_pair_bet` | `(round_id, bettor_id, target_id)` | `amount, won, returned` |
-| `game.blackjack_event` | `(round_id, seq)` | `kind, player_id, payload` chỉ gồm thứ công khai; chỉ chèn; đây cũng là bản chép ván để phát lại |
+| `game.blackjack_event` | `(game_id, room, seq)` | sự kiện công khai theo `seq` của **phòng** (`blackjack_room.seq`), người kể mọi host đọc; chỉ chèn, xoá sau 1 giờ. Không phải bản chép ván: bản ghi lâu dài là `blackjack_hand` + `dealer_cards` |
+| `game.blackjack_room` | `(game_id, room)` | 12 bàn cố định với mức cược; dòng này cũng là **khoá phòng**: mọi lệnh khoá nó, sau tài khoản |
 
-Trạng thái ván: `1 betting → 2 checking → 3 playing → 4 settled`; `1 → 4` (nhà cái Xì Dách ngửa 10, không ai cược); `1|2|3 → 5 voiding → 6 voided`. `CHECK` số tiền ≥ 0, `escrow` không âm do ràng buộc sổ cái.
+Trạng thái ván (`BlackjackRoundStatus`, trigger `blackjack_round_assert_step`): `1 betting → 2 dealing → 3 checking → 4 playing → 5 dealer turn → 6 settled`; `2 → 5` khi nhà cái Xì Dách ngửa 10; `mọi trạng thái sống → 7 voiding → 8 voided`. `CHECK` số tiền ≥ 0, `escrow` không âm do ràng buộc sổ cái.
 Sổ cái: `AccountKind.BlackjackRoundEscrow = 27` (`ledger.account_kind`, `allow_negative = false`), `LedgerReferenceKind.BlackjackRound = 14`, giao dịch dùng lại `Bet 20 / Settle 21 / VoidRefund 22` (P7b từ chối loại lạ). `game.lease (13)`, `game.game_switch (13, false)`, quyền `platform_app` chỉ thêm + đi tới. Migration chạy được khi hệ đang sống; không có hàm `SECURITY DEFINER` ở bản đầu (nếu sau có: thuộc vai trò `NOLOGIN` theo V140).
 
 ## 6. Đường tiền
@@ -103,16 +104,18 @@ Mọi thao tác dùng `PostWithinLockedAsync`: khoá tài khoản theo id tăng 
 | M1 | Cược chính `1001` | ví → ký quỹ `b` | `bj:bet:{round}:{player}:{reqId}` | `status 1`, chưa hết giờ DB, có ghế, tổng ≤ `MB`, `b` là bội của mức cược (Q3), ví đủ |
 | M2 | Cược đôi `1002` | ví → ký quỹ `b` | `bj:pair:{round}:{player}:{reqId}` | như M1 + người cược đã có cược chính, ghế đích đã cược, `tổng đôi lên đích ≤ MB` |
 | M3 | Đóng cược + chia | trả đôi: ký quỹ −(cược đôi tất cả) + người thắng + `HouseCapital` ± | `bj:deal:{round}` | `status 1 → 2 (hoặc → 4)`, `betting_ends_at` đã qua. **Một** giao dịch: khoá ghi, rút bài, chấm đôi. Không ai cược ⇒ không giao dịch sổ cái, kết thúc |
-| M4 | Bảo hiểm `1006` | ví → ký quỹ `⌊bet/2⌋` | `bj:ins:{round}:{player}` | `status 2`, ngửa A, không Xì Dách, chưa mua, ví đủ. Chỉ một lần cho mỗi ván: khoá theo người |
-| M5 | Chịu thua `1007` | ký quỹ → ví `⌊bet/2⌋`; phần còn lại ở ký quỹ | `bj:surrender:{round}:{player}` | `status 2`, ngửa khác A, không 21, chưa làm gì |
-| M6 | Lấy tiền hoà `1005` | ký quỹ −bet, `HouseCapital` −bet, ví +2·bet | `bj:even:{round}:{player}` | `status 2`, ngửa A, Xì Dách |
-| M7 | Gấp đôi `1011` | ví → ký quỹ `bet` tay | `bj:double:{round}:{player}:{hand}` | `status 3`, đúng lượt + tay, đúng 2 lá, ví đủ |
-| M8 | Tách `1010` | ví → ký quỹ `bet` | `bj:split:{round}:{player}` | `status 3`, đúng lượt, chưa tách, cặp hợp lệ, ví đủ |
+| M4 | Bảo hiểm `1006` | ví → ký quỹ `⌊bet/2⌋` | `bj:insurance:{round}:{player}:1` | `status 2`, ngửa A, không Xì Dách, chưa mua, ví đủ. Chỉ một lần cho mỗi ván: khoá theo người |
+| M5 | Chịu thua `1007` | ký quỹ → ví `⌊bet/2⌋`; phần còn lại ở ký quỹ | `bj:surrender:{round}:{player}:1` | `status 2`, ngửa khác A, không 21, chưa làm gì |
+| M6 | Lấy tiền hoà `1005` | ký quỹ −bet, `HouseCapital` −bet, ví +2·bet | `bj:takeevenmoney:{round}:{player}:1` | `status 2`, ngửa A, Xì Dách |
+| M7 | Gấp đôi `1011` | ví → ký quỹ `bet` tay | `bj:doubledown:{round}:{player}:{hand}` | `status 3`, đúng lượt + tay, đúng 2 lá, ví đủ |
+| M8 | Tách `1010` | ví → ký quỹ `bet` | `bj:split:{round}:{player}:1` | `status 3`, đúng lượt, chưa tách, cặp hợp lệ, ví đủ |
 | M9 | Quyết toán | ký quỹ → các ví + `HouseCapital` ± | `bj:settle:{round}` | `status 2|3 → 4`, rào lease; ký quỹ phải **bằng đúng** phần cược còn mở, sai ⇒ `BlackjackEscrowMismatchException`, không trả |
 | M10 | Huỷ-hoàn | ký quỹ → ví: đúng phần cược còn mở | `bj:void:{round}` | `→ 5 → 6`; khoản đã xong (chịu thua, tiền hoà, đôi) giữ nguyên. Chỉ dùng cho ván không chơi tiếp được (phanh, sự cố vận hành) |
 | — | Rút, Ngưng, hết giờ | không tiền | — | giao dịch thường: cập nhật có điều kiện + tay + sự kiện |
 
 - **Một người bấm `1001` hai lần là hai cược** (`reqId` khác nhau, server sinh ở handler). Kết quả không rõ ⇒ gửi lại cùng `reqId` trong handler; vẫn không rõ ⇒ báo "đang xử lý" và `Stale()` để ảnh chụp nói thật (khuôn `XocDiaClassicBetCommand`).
+- 🔴 **Số tay của Gấp đôi đọc MỘT lần ở handler, ngoài vòng gửi lại** (`ReadTurnHandAsync`, rồi `DoubleDownAsync(…, hand, …)`; `MoveAsync` từ chối `DoubleDown`). Gấp đôi tay đầu của bài tách đã commit thì lượt sang tay 2; đọc lại trong lần gửi lại là khoá mới ⇒ gấp đôi tay 2 mà người chơi không bấm (soát đối kháng 2026-11-02).
+- **Đổi phòng:** `SitAsync` khoá **cả hai phòng theo số tăng dần** rồi mới xét cược ở phòng cũ; cược giữ khoá phòng tới `COMMIT` ⇒ không có cược nào mất ghế dưới chân.
 - **Cùng khoá khác nội dung ⇒ ném to**: chuỗi ý định gồm số tiền và tay. Lệnh trùng (M4–M8) bị chặn bằng trạng thái trước, bằng khoá sau.
 - **Tiền chỉ tính bằng luật:** M9 chạy `Settlement` trên các tay đọc trong giao dịch; `blackjack_round_player.returned` là kết quả, không phải nguồn.
 - **Đọc cược, phanh, số dư lỗi ⇒ ném**, ván đứng + cảnh báo; không có giá trị mặc định (quy tắc 16, 20). Người lái thử lại cùng khoá.
@@ -131,6 +134,8 @@ Mọi thao tác dùng `PostWithinLockedAsync`: khoá tài khoản theo id tăng 
 
 ## 7. Người lái, người kể, ghế
 
+- **Quãng im lặng:** `202` trả cho một JoinRoom được theo sau bởi **600 ms im lặng** (`BlackjackWatcher.SnapshotQuiet`, cùng số với bàn bài): client đang đổi cảnh, chỉ xếp hàng `202` (TVC:395-397), mọi khung khác rơi. Probe B1 đo khe 0,35 s và mất đúng khung `1000` của Q10. Hết quãng mới gửi `1000` (`tfb` đã trừ quãng) + các cược + khung kể đã chờ.
+- **Phòng luôn chạy:** phòng 0 (`BlackjackRoundStore.AlwaysPlaying`) luôn mở ván kể cả không có người (ván không ai cược kết thúc sau pha cược), để `deploy/scripts/game-probe.py` thấy game "di chuyển" khi công tắc mở. Các phòng khác chỉ mở khi có người. Quyết định của làn, chưa có trong bản duyệt: báo chủ dự án.
 - **Ghế:** vào phòng ⇒ chèn `blackjack_seat` (số ghế nhỏ nhất còn trống; `Mu` 5); đầy ⇒ `[3,false,…,"Bàn đã đủ người."]`. Người kể làm mới `last_seen_at` ~5 s cho socket của host mình.
 - **Rời:** không có cược sống ⇒ đóng dòng ghế, `200 t:2`. Có cược sống ⇒ `RefusedWhilePlaying` (client đã tự giữ cờ rời sau ván).
 - **Mất socket:** `Detached` nhớ phòng (khuôn `XocDiaClassicAway`), `AwayRoom` trả về cho `lr`. Tay đang lượt: hết giờ thì Ngưng; ván đi tiếp, tiền vẫn đúng.
@@ -141,7 +146,7 @@ Mọi thao tác dùng `PostWithinLockedAsync`: khoá tài khoản theo id tăng 
 
 ## 8. Đối soát, vận hành
 
-- `LedgerReconciler.Blackjack.cs`: ván đã kết ⇒ ký quỹ = 0; `stake`, `returned` khớp bút toán từng người; **phát lại `blackjack_event` qua luật ra đúng `returned`** (một đồng lệch là kêu); `escrow` của ván sống = phần cược còn mở; ván sống quá hạn ⇒ cảnh báo; chỉ những giao dịch đã khai cho tham chiếu 14.
+- `LedgerReconciler.Blackjack.cs`: ván đã kết ⇒ ký quỹ = 0; `stake`, `returned` khớp bút toán từng người; **tính lại từ lá bài bằng SQL** (`BlackjackRoundPaidByTheRules`: điểm từng tay và nhà cái ra đúng `result`; `result` ra đúng `returned`; đôi đúng hạng hai lá đầu của ghế đích và trả 12 lần; chịu thua, tiền hoà, bảo hiểm; `stake`) — không phát lại sự kiện vì `blackjack_event` chỉ giữ 1 giờ; `escrow` của ván sống = phần cược còn mở; ván sống quá hạn ⇒ cảnh báo; chỉ những giao dịch đã khai cho tham chiếu 14.
 - `game-status` + `game-probe` đọc bảng ván riêng; `GameSwitchTests`, `GameStatusCoverageTests`, `LiveMigrationTests` thêm dòng.
 - `HistoryRounds`: một dòng mỗi ván cho popup lịch sử hồ sơ.
 - P7b: **`V161_blackjack_compaction.sql`** khuôn `V151` (nhánh Blackjack cạnh Baccarat trong 5 hàm mới nhất trên `main`). 🔴 Ván có nhiều giao dịch `Settle` (đôi, chịu thua, tiền hoà + cuối ván) khác mọi game nhà cái hiện có — phải đọc kỹ `ledger.compact_rounds` trước khi viết; nếu kiểm "một settle mỗi ván" thì nới có điều kiện cho kind 14 hoặc gộp thành một loại. Các làn khác cũng đang sửa 5 hàm này ⇒ báo lead thứ tự gộp.
@@ -177,7 +182,8 @@ Sau mỗi bước: test vùng mình, `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, co
 7. Đối soát, game-status, HistoryRounds, V161 P7b
    → verify: đối soát kêu trên dữ liệu sai; nén xong số dư và thống kê không đổi.
 8. Probe client thật B1–B10 → verify: ảnh + khung từng kịch bản; sửa hợp đồng theo số đo; vá client (nếu có) trên nhánh blackjack/client, ghi VA-CLIENT.md.
-9. Soát đối kháng + đẩy nhánh game/blackjack, báo chủ dự án để lead gộp.
+   ✅ e2e/probes-blackjack (stub, hai bộ mã) + e2e/blackjack-local + blackjack-flow (API, host, PG thật). Không cần vá client.
+9. Soát đối kháng + đẩy nhánh game/blackjack, báo chủ dự án để lead gộp. ✅ một vòng, các lỗi đã vá: NHAT-KY 2026-11-02.
 Giai đoạn sau: set bài nhà cái, auto thua, trang admin (sau khi lõi lên prod).
 ```
 

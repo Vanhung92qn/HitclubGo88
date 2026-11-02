@@ -467,9 +467,37 @@ public sealed partial class BlackjackRoundStore
 
     /// <summary>
     /// A player's move. Hit and Stand are no money: a plain transaction. The rest are the ledger's transaction, keyed by what they are —
-    /// one insurance, one surrender, one split a seat; one double a hand — so one sent again is applied once.
+    /// one insurance, one surrender, one split a seat — so one sent again is applied once. A double is <see cref="DoubleDownAsync"/>.
     /// </summary>
-    public async Task<BlackjackAnswer> MoveAsync(long roundId, short room, long playerId, MoveKind move, IRandomSource random, CancellationToken cancellationToken)
+    public Task<BlackjackAnswer> MoveAsync(long roundId, short room, long playerId, MoveKind move, IRandomSource random, CancellationToken cancellationToken)
+    {
+        if (move == MoveKind.DoubleDown)
+        {
+            throw new ArgumentException("A double says which hand it is: DoubleDownAsync.", nameof(move));
+        }
+
+        return ApplyMoveAsync(roundId, room, playerId, move, 1, random, cancellationToken);
+    }
+
+    /// <summary>
+    /// A double of hand <paramref name="handNo"/>, keyed by it: one double a hand. 🔴 The caller reads the hand ONCE (<see cref="ReadTurnHandAsync"/>) and sends that same
+    /// number again when the outcome is not known: a double that did commit has moved the turn to the second hand of a split, and read again it is a new key — a second
+    /// double the player never asked for, on the other hand.
+    /// </summary>
+    public Task<BlackjackAnswer> DoubleDownAsync(long roundId, short room, long playerId, short handNo, IRandomSource random, CancellationToken cancellationToken) =>
+        ApplyMoveAsync(roundId, room, playerId, MoveKind.DoubleDown, handNo, random, cancellationToken);
+
+    /// <summary>The number of the hand the round's turn is on (1 or 2); the first with no turn. What a double is told to be about, read before the first try.</summary>
+    public async Task<short> ReadTurnHandAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT coalesce(turn_hand, 0)::smallint FROM game.blackjack_round WHERE id = $1", QuickStatement);
+        command.Parameters.Add(Bigint(roundId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short hand
+            ? (short)(hand + 1)
+            : throw new InvalidOperationException($"Blackjack has no round {roundId}.");
+    }
+
+    private async Task<BlackjackAnswer> ApplyMoveAsync(long roundId, short room, long playerId, MoveKind move, short handNo, IRandomSource random, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(random);
         try
@@ -486,7 +514,6 @@ public sealed partial class BlackjackRoundStore
                 return BlackjackAnswer.Done;
             }
 
-            var handNo = move == MoveKind.DoubleDown ? await ReadTurnHandAsync(roundId, cancellationToken).ConfigureAwait(false) : (short)1;
             var main = await MainOfAsync(playerId, cancellationToken).ConfigureAwait(false);
             var escrow = await ledger.EnsureAccountAsync(AccountKind.BlackjackRoundEscrow, roundId, cancellationToken).ConfigureAwait(false);
             var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
@@ -978,18 +1005,34 @@ public sealed partial class BlackjackRoundStore
     // ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>Freezes a live round to void (→ 7): no command applies any more. For a round that cannot be played on (§6): the driver gives it up, or a person.</summary>
-    public async Task<bool> FreezeForVoidAsync(BlackjackLease lease, long roundId, CancellationToken cancellationToken)
+    public Task<bool> FreezeForVoidAsync(BlackjackLease lease, long roundId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
-        await using var command = dataSource.CreateCommand(
-            $"""
+        return PlainAsync(
+            async (sql, token) =>
+            {
+                // Its turn at the room, as every command: a bet under way is in the rows the void reads, and none comes after.
+                await using (var room = sql("SELECT room FROM game.blackjack_round WHERE id = $1"))
+                {
+                    room.Parameters.Add(Bigint(roundId));
+                    if (await room.ExecuteScalarAsync(token).ConfigureAwait(false) is not short found)
+                    {
+                        return false;
+                    }
+
+                    await LockRoomAsync(sql, found, token).ConfigureAwait(false);
+                }
+
+                await using var command = sql(
+                    $"""
             UPDATE game.blackjack_round AS r SET status = {(short)BlackjackRoundStatus.Voiding}, turn_seat = NULL, turn_hand = NULL, closed_at = coalesce(r.closed_at, clock_timestamp())
              WHERE r.id = $3 AND r.status NOT IN ({(short)BlackjackRoundStatus.Settled}, {(short)BlackjackRoundStatus.Voiding}, {(short)BlackjackRoundStatus.Voided}) AND {HeldBy()}
-            """,
-            QuickStatement);
-        AddLeaseNoGame(command, lease);
-        command.Parameters.Add(Bigint(roundId));
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+            """);
+                AddLeaseNoGame(command, lease);
+                command.Parameters.Add(Bigint(roundId));
+                return await command.ExecuteNonQueryAsync(token).ConfigureAwait(false) == 1;
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -1183,13 +1226,6 @@ public sealed partial class BlackjackRoundStore
         };
         var turn = turnSeat is { } seatIndex && turnHand is { } handIndex ? new TurnAt(seatIndex, handIndex) : null;
         return (head, new Round(phase, dealer, seats.ToImmutable(), turn));
-    }
-
-    private async Task<short> ReadTurnHandAsync(long roundId, CancellationToken cancellationToken)
-    {
-        await using var command = dataSource.CreateCommand("SELECT coalesce(turn_hand, 0) FROM game.blackjack_round WHERE id = $1", QuickStatement);
-        command.Parameters.Add(Bigint(roundId));
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short hand ? (short)(hand + 1) : (short)1;
     }
 
     private static async Task<List<SeatBet>> ReadSeatBetsAsync(Sql sql, long roundId, CancellationToken cancellationToken)

@@ -1,7 +1,7 @@
 # Hợp đồng dây — Blackjack (gid 13)
 
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa client Blackjack và server, đọc từ mã client. **CHỜ chủ dự án
-duyệt; chưa có mã server.** Thiết kế server + plan + câu hỏi luật: `THIET-KE-BLACKJACK.md`. Đường cắm phòng (rid, `[3]/[4]/[5]`, một
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng dây giữa client Blackjack và server, đọc từ mã client. **Chủ dự án duyệt
+2026-11-02; server xong, đo trên client thật (§10).** Thiết kế server + plan + câu hỏi luật: `THIET-KE-BLACKJACK.md`. Đường cắm phòng (rid, `[3]/[4]/[5]`, một
 ràng buộc mỗi socket, `sid`): `HOP-DONG-PHONG-NHA.md` — ở đây chỉ phần của game.
 
 **Ký hiệu.** [ĐỌC] đọc mã client, dẫn `tệp:dòng` · [ĐỊNH NGHĨA] client chỉ đọc chứ không ràng buộc nghĩa — hợp đồng tự đặt, cần duyệt
@@ -55,6 +55,7 @@ của ván · 7 Tiền trên dây · 8 Lá úp · 9 Điều lạ của client ·
   `[4,false,0,0,0,"Bạn không thể rời phòng khi đang chơi"]` — đúng câu đó client làm `forceRefresh` (BBG:339). Bấm rời khi đang chơi: client tự
   giữ cờ "rời sau ván" (`AlonePokerSettingPopup.ts:107`), tự gửi `[4]` sau `1012` (BBG:1309) ⇒ trên client thường `[4]` không tới giữa ván.
 - **Lần vào sau rớt mạng:** `100` có `lr` / `lg` ⇒ `reJoinRoom` (BMM:66, BBG:312-320): server dùng `IHouseRoomGame.AwayRoom`.
+- 🔴 **Sau `202` của một JoinRoom, server im 600 ms** [ĐO B1]: client đang đổi cảnh, `TableViewController` chỉ xếp hàng `202`/`200`/`5`/`203` (TVC:395-397), khung khác rơi; `202` được xử lý sau ~0,35 s. Mọi khung kể chờ hết quãng.
 - **`202` `[5,{cmd:202, b, gS, rmT, aid:1, Mu, MB, tft, re, ps:[…]}]`** [ĐỌC] BMM:71-103:
 
 | Ô | Nghĩa | Nguồn |
@@ -132,7 +133,7 @@ Với cặp 10-K sai thứ tự là lá đổi chỗ trên màn. `iSt` true ở 
 | Rút, hết lượt | `1004 fP{pS:2, hand}` hoặc `1012 fP{…}` |
 | Ngưng tay đầu của bài tách | `1009` |
 | Ngưng, hết lượt | `1004 fP{pS:3, hand}` hoặc `1012 fP{…}` |
-| Gấp đôi | `1011` (tiền `m`, BMM:134-141); hết lượt thì thêm `1004/1012 fP{pS:4,…}` — nhánh fP của gấp đôi không cập nhật tiền (`setBetState…, false`, BFS:1471) [ĐO] |
+| Gấp đôi | `1011` (tiền `m`, BMM:134-141); hết lượt thì thêm `1004/1012 fP{pS:4,…}` — nhánh fP của gấp đôi không cập nhật tiền (`setBetState…, false`, BFS:1471): tiền đã đi ở `1011` [ĐO B5] |
 | Tách mà hết lượt ngay (hai tay đều 21) | `1004/1012 fP{pS:5, hand, "2hand", m}` (BFS:1473-1484) |
 | Hết giờ lượt | như Ngưng |
 
@@ -147,7 +148,7 @@ Ghế: `{uid, m, mX, dpa, pr, hand?, "2hand"?}`:
 - `pr` dấu kết quả: `> 0` thắng, `0` hoà ("Hoà", BFS:390, 420), `< 0` thua. `m` ví sau cùng. [ĐỌC]
 - `mX` tiền **trả về gộp** (gồm vốn, gồm bảo hiểm thắng): nhánh `fP` ném `mX − _currentBet` (BFS:383, 391); nhánh `ps` khi thua ném `mX − _currentBet` (BFS:421). [ĐỌC, nghĩa ĐỊNH NGHĨA]
 - `dpa` số **ròng** hiện lên: `mX −` tiền cược các tay (bảo hiểm đã hiện `−insrc` lúc mua, không trừ lại). Nhánh `ps` khi thắng ném `dpa` chip (BFS:413). [ĐỊNH NGHĨA]
-- 🔴 `fP` cũng tính tiền cho người của nó (BFS:373-397) và vòng `ps` tính lại nếu trùng ⇒ **người trong `fP` KHÔNG có trong `ps`**; không có lần hành động cuối ⇒ `fP: {}` (client chấp nhận, BMM:142 `g || {}`, BFS:371 tra không thấy) [ĐỊNH NGHĨA, ĐO].
+- 🔴 `fP` cũng tính tiền cho người của nó (BFS:373-397) và vòng `ps` tính lại nếu trùng ⇒ **người trong `fP` KHÔNG có trong `ps`**; không có lần hành động cuối ⇒ `fP: {}` (client chấp nhận, BMM:142 `g || {}`, BFS:371 tra không thấy) [ĐỊNH NGHĨA, ĐO B3, B7: ví đặt đúng một lần, không ném lỗi].
 - Ghế đã xong tiền (`1007`, `1005`) **không có trong `ps`** của `1012` (nếu có, nó bị "thua" hoặc "Hoà" lần nữa, BFS:398-423) [ĐỊNH NGHĨA].
 
 ## 7. Tiền trên dây
@@ -164,15 +165,18 @@ Mọi lá của người chơi đều ngửa cho cả bàn (IMG). Thứ duy nh�
 
 ## 9. Điều lạ của client
 
-- `setGameState` không bao giờ đặt `BETTING` từ `202` (BFS:986-988; **đúng y bản gốc** `_reference_original_js/blackjack.js`): người vào giữa pha cược có `gameState` cũ, bấm cược bị báo "Ván chơi chưa bắt đầu!" (BBT:84-86) tới ván sau. Cách xử: Q10.
+- `setGameState` không bao giờ đặt `BETTING` từ `202` (BFS:986-988; **đúng y bản gốc** `_reference_original_js/blackjack.js`): người vào giữa pha cược có `gameState` cũ, bấm cược bị báo "Ván chơi chưa bắt đầu!" (BBT:84-86) tới ván sau. Cách xử: Q10, **sau** quãng im lặng §3 [ĐO B1].
+- Ghế vào lúc ván đang chạy (`200 t:1`) chỉ hiện trên màn người đang ngồi từ ván sau (BMM:117 "wait to update position at next game"; BFS:719, 1071 bỏ qua ghế chưa hiện) ⇒ họ nhận `1001` của ghế đó mà không vẽ gì. Không ném lỗi, tiền của người kia đúng trên màn của chính họ [ĐO luồng thật].
+- `pr` là dấu của **các tay**, không phải của tiền: tay thua + bảo hiểm thắng ⇒ `pr -1`, `mX` > cược; client thu chip về nhà cái rồi ném `mX − cược`, ví đặt `m` một lần [ĐO B3].
+- Tween `hide()` chỉ tắt renderer, node vẫn `active`: nút đã trượt đi vẫn "active" (chỉ quan trọng cho người viết probe).
 - `ico` Ngũ Linh và Xì Bàng có khung vẽ (`indicatorNguLinh`, `indicatorXiBang`) nhưng `setPoint` **không bao giờ** chọn mã 2 và 4 (BPI:178, chỉ `-1`, `0`, `1`, `3`); ảnh luật cũng không nhắc ⇒ **không có Ngũ Linh, không có Xì Bàng**.
 - Không có lệnh bỏ bảo hiểm: không bấm là không mua.
-- `withdrawMoney` (popup mua chip của lớp cha) chạy khi `_money < bet` lúc dọn bàn (BBG:1384, 460-463). `prefab_blackjack` không chứa `AloneBookRoomView` (đếm 0) — cần đo xem có popup không [ĐO]. Nếu popup gửi `699`: lệnh lạ, đường phòng bỏ qua (`HOP-DONG-PHONG-NHA.md` §4).
+- `withdrawMoney` (popup mua chip của lớp cha) chạy khi `_money < bet` lúc dọn bàn (BBG:1384, 460-463), nhưng `prefab_blackjack` không có `AloneBookRoomView`: **không popup, không `699`, bàn đứng yên** [ĐO B10: gọi 1 lần, không có gì lên dây].
 - `T = t.m || 9` ở nhánh gấp đôi (BFS:1470): số 9 là lỗi bản gốc, luôn gửi `m`.
 
 ## 10. Phép thử
 
-Mỗi khung có khung vàng hai bộ mã (MessagePack, JSON) và đi thật đầu–cuối. Probe client thật theo khuôn `e2e/probes-lieng`, stub + server thật:
+Mỗi khung có khung vàng hai bộ mã (MessagePack, JSON) và đi thật đầu–cuối. Chạy: `node e2e/probes-blackjack/run.mjs [B1…B10] [--codec msgpack|json]` (client thật + stub, người chơi bấm thật); `e2e/blackjack-local.mjs` (client thật + API, host, PostgreSQL thật, `E2E_LATE_CYCLES` cho người vào ở mọi pha). **Số đo 2026-11-02:** hoạt cảnh chia 3 mục 3,92 s (đồng hồ 3,88 s); `1012` từ pha cược tới dọn bàn 12,4 s (server đợi 13,4 s); `1012` 5 lá nhà cái 11,5 s (server 12,5 s); chịu thua tới lúc bài biến 8,05 s; mất socket tới JoinRoom 0,7–2,4 s. Vá client: không cần.
 
 | # | Kịch bản | Đo |
 |---|---|---|

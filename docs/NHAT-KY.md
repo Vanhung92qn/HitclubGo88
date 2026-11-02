@@ -5,6 +5,40 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Blackjack bước 2–9: lõi xong, đo trên client thật, soát đối kháng (nhánh `game/blackjack`, CHƯA gộp)
+
+**Trạng thái:** mã + test + probe xong, đã đẩy nhánh. Công tắc 13 đóng trong migration, chưa lên prod, chưa phát hành client. **Không cần vá client.** Bản đầu không có bot; set bài nhà cái, auto thua, trang admin để giai đoạn sau.
+
+**Việc:** khung dây `Platform.Protocol/Blackjack`, `V160` + `V161` (nén P7b), `BlackjackRoundStore` (M1–M10), người lái, người kể, `BlackjackGame` cắm `IHouseRoomGame`, 5 phép đối soát, `HistoryRounds`. Kiểm: `e2e/probes-blackjack` (B1–B10: client thật + stub, người bấm thật, hai bộ mã), `e2e/blackjack-local.mjs` + `blackjack-flow.mjs` (client thật + API, host, PostgreSQL thật).
+
+**Kết quả đo:**
+- B1–B10 **AS RECORDED** cả MessagePack và JSON (143 hành vi mỗi bộ mã). Luồng thật **PASS 31/31**: 3 ván + 6 người vào ở mọi pha, ví client = `m` trên dây = sổ cái, mọi ký quỹ ván đã kết = 0, sổ tổng 0, ví = cấp ban đầu + tổng ròng từng ván.
+- Test: `Games.Blackjack.Tests` 69, `Platform.Ledger.Tests` namespace Blackjack 47, đối soát + `RoundReconciliation` + nén + `LiveMigration` 84, Gateway + Driver 12.
+- ⚠ Hai lần chạy Gateway khi máy đang tải cao (trùng probe, đột biến) đỏ một bài: một lần timeout `DROP DATABASE` lúc dọn, một lần `A_round_of_two_seats…` (không giữ được đầu ra). Chạy riêng lúc rảnh 12/12. Chưa chứng minh được nguyên nhân bài thứ hai; nghi cửa sổ cược 10 s thật. Ai thấy lại thì giữ đầu ra.
+- ⚠ Một lần chạy luồng thật đỏ "người vào muộn cược" (bet không hiện trong 3 s, nhưng người khác đã nhận `1001`); bằng chứng bị ghi đè. Đã tăng hạn lên 10 s, thêm đo độ trễ và phép lặp `E2E_LATE_CYCLES`: 14 lượt vào sau đó (đủ 6 pha) không lặp lại, chậm nhất 1,2 s. **Nguyên nhân chưa xác định**, nghi trễ lúc máy tải cao; không dính tiền.
+
+**Lỗi thật tìm được:**
+1. **Probe B1:** khung `1000` (Q10) gửi ngay sau `202` bị client bỏ: `TableViewController` chỉ xếp hàng `202`/`200`/`5`/`203` khi đổi cảnh (khe đo 0,35 s) ⇒ người vào giữa pha cược bị báo "Ván chơi chưa bắt đầu!". Vá: im 600 ms sau `202` của một JoinRoom, như bàn bài (`BlackjackWatcher.SnapshotQuiet`).
+2. **Soát đối kháng (cao, tiền):** Gấp đôi gửi lại sau kết quả không rõ đọc lại số tay; tay đầu đã commit thì lượt ở tay 2 ⇒ khoá mới, gấp đôi tay 2 mà người chơi không bấm. Vá: đọc tay một lần ở handler (`ReadTurnHandAsync`), `DoubleDownAsync` nhận số tay, `MoveAsync` từ chối `DoubleDown`.
+3. **Test của bản vá trên lộ lỗi bản soát không thấy:** `coalesce(turn_hand, 0)` trả `int`, `is short` luôn sai ⇒ số tay luôn 1 ⇒ **Gấp đôi tay thứ hai của bài tách luôn bị từ chối** (và khiến lỗi 2 chưa từng xảy ra thật được, chỉ nằm chờ). Vá `::smallint`, không có ván thì ném thay vì trả 1.
+4. **Soát (trung bình):** cược đua với vào phòng khác làm mất ghế dưới cược đang chạy, ván kẹt tới khi huỷ. Vá: `SitAsync` khoá cả hai phòng tăng dần trước khi xét. Cũng hết deadlock đổi phòng chéo.
+5. **Soát (trung bình):** đối soát chỉ so `result` với `returned`, không so với lá bài (`THIET-KE` §8 hứa phát lại `blackjack_event` nhưng bảng đó chỉ giữ 1 giờ). Vá: tính điểm từ lá bằng SQL; đôi đúng hạng và trả 12 lần; `stake` của người đã rời.
+6. **Soát (trung bình/thấp):** tín hiệu `Stale` mất nếu tới lúc ảnh chụp đang đọc; `_afterQuiet` cũ gửi muộn; `FreezeForVoidAsync` không khoá phòng. Vá cả ba. 🔴 **Ba vá này không có bài test riêng** (không dính tiền trong điều kiện hiện tại; `Stale` cần tiêm thời điểm vào giữa lần đọc), chỉ chạy qua các bài sẵn có.
+
+**Đột biến (đều thấy đỏ trừ khi ghi khác):** cược sau chuông; cược vào ván đã đóng băng; tắt phanh quyết toán; không ghi các nước có tiền; tách miễn phí; mất phần dư chịu thua; trả đôi mà không ghi dòng; cùng khoá khác số tiền; lá úp trong khung chia; lá úp trong ảnh chụp; huỷ trả cả khoản đã xong; không có quãng im lặng; Gấp đôi đọc lại tay; vào bàn chỉ khoá phòng mình; đối soát không đọc lá; đối soát không kiểm đôi. Quyết toán hai lần: đổi khoá + bỏ một điều kiện trạng thái **vẫn xanh** vì còn hai lớp chặn; bỏ cả ba mới đỏ (`…settled_once…`).
+
+**Cạm bẫy:**
+- Chốt đầu của quãng im lặng lấy ngưỡng từ chính hằng số nó kiểm: đột biến về 0 thì ngưỡng âm, bài vẫn xanh. Chốt phải giữ **con số**, không theo thứ nó kiểm.
+- Tween `hide()` của Cocos chỉ tắt renderer, node vẫn `active`: probe đọc `activeInHierarchy` thấy nút đã trượt đi vẫn "bật".
+- `pr` là dấu của các tay, không phải của tiền: stub ban đầu lấy dấu tiền nên B3 đo sai nhánh (thắng) so với server thật (thua + ném lại `mX − cược`).
+- Ghế vào giữa ván chỉ hiện trên màn người khác từ ván sau (BMM:117): không phải lỗi server.
+
+**Quyết định của làn, cần chủ dự án biết:** phòng 0 (`AlwaysPlaying`) luôn chạy ván kể cả không có người, để `game-probe` thấy game di chuyển khi mở công tắc.
+
+**Khi gộp (cho lead):** nhánh cắt trước `origin/main` 23 commit; `V161` định nghĩa lại 5 hàm P7b (`ledger.compact_rounds`…) từ bản `V151`: các làn khác cũng chạm 5 hàm này (Aviator V200–V202 đã lên), phải viết lại từ định nghĩa mới nhất, không gộp máy móc. Thêm dòng ở tệp dùng chung (`Dockerfile`, `Platform.slnx`, `Program.cs`, `GameSwitches.cs`, test đăng ký) có thể đụng dòng các làn khác.
+
+---
+
 ## 2026-11-02 — Blackjack bước 1: luật thuần `Games.Blackjack` (nhánh `game/blackjack`)
 
 - **Quyết định:** chủ dự án duyệt theo đề xuất mọi câu của `THIET-KE-BLACKJACK.md` §2, §3, §11 (phương án A; 12 bàn cố định; `mM` 10×, `MB` 100×; phế 0; xáo mỗi ván; peek; lượt 15 s).

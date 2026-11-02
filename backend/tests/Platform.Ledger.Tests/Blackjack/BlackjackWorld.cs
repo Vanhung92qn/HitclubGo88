@@ -131,7 +131,9 @@ internal sealed class BlackjackWorld
     /// <summary>A move that must apply.</summary>
     public async Task MoveAsync(long roundId, TestPlayer player, MoveKind move, IRandomSource? cards = null, CancellationToken cancellationToken = default)
     {
-        var answer = await Store.MoveAsync(roundId, Room, player.Id, move, cards ?? new Stacked(), cancellationToken);
+        var answer = move == MoveKind.DoubleDown
+            ? await Store.DoubleDownAsync(roundId, Room, player.Id, await Store.ReadTurnHandAsync(roundId, cancellationToken), cards ?? new Stacked(), cancellationToken)
+            : await Store.MoveAsync(roundId, Room, player.Id, move, cards ?? new Stacked(), cancellationToken);
         Assert.Null(answer.Refusal);
     }
 

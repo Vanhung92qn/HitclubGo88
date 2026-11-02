@@ -420,11 +420,83 @@ public sealed class BlackjackRoundStoreTests(PostgresFixture fixture)
         await world.DealAsync(lease, round, OneSeat(C(5), C(6), C(10), C(8)), cancellationToken: Ct);
         await world.EndCheckingAsync(lease, round, cancellationToken: Ct);
 
-        var answer = await world.Store.MoveAsync(round, Room, player.Id, MoveKind.DoubleDown, Stacked.After([C(10), C(8), C(5), C(6)], C(2)), Ct);
+        var answer = await world.Store.DoubleDownAsync(round, Room, player.Id, 1, Stacked.After([C(10), C(8), C(5), C(6)], C(2)), Ct);
 
         Assert.Equal(BlackjackRefusal.InsufficientFunds, answer.Refusal);
         Assert.Equal(500, await world.GoldAsync(player, Ct));
         Assert.Equal(2, await db.ScalarAsync<int>($"SELECT cardinality(cards) FROM game.blackjack_hand WHERE round_id = {round}"));
+    }
+
+    [Fact]
+    public async Task A_double_sent_again_when_its_outcome_is_not_known_stays_on_its_hand_and_is_charged_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, lease, player, round) = await PlayingAsync(db);
+        var dealt = new[] { C(9), C(8), C(10), C(13) };
+        await world.DealAsync(lease, round, OneSeat(C(10), C(13), C(9), C(8)), cancellationToken: Ct);
+        await world.EndCheckingAsync(lease, round, cancellationToken: Ct);
+        await world.MoveAsync(round, player, MoveKind.Split, Stacked.After(dealt, C(5), C(6)), Ct);
+
+        // The first hand doubled: the commit done, the answer lost; the turn is on the second hand now.
+        var hand = await world.Store.ReadTurnHandAsync(round, Ct);
+        Assert.Equal(1, hand);
+        var cards = Stacked.After([.. dealt, C(5), C(6)], C(2, 1), C(3, 1));
+        Assert.Null((await world.Store.DoubleDownAsync(round, Room, player.Id, hand, cards, Ct)).Refusal);
+        Assert.Equal(2, await world.Store.ReadTurnHandAsync(round, Ct));
+        var gold = await world.GoldAsync(player, Ct);
+
+        // 🔴 The same double again, as the host retries it: applied once. Its hand read afresh, it would have doubled the second hand too.
+        Assert.Null((await world.Store.DoubleDownAsync(round, Room, player.Id, hand, cards, Ct)).Refusal);
+
+        Assert.Equal(gold, await world.GoldAsync(player, Ct));
+        Assert.Equal(3_000, await world.EscrowAsync(round, Ct));
+        Assert.Equal(1_000, await db.ScalarAsync<long>($"SELECT bet FROM game.blackjack_hand WHERE round_id = {round} AND hand_no = 2"));
+        Assert.False(await db.ScalarAsync<bool>($"SELECT doubled FROM game.blackjack_hand WHERE round_id = {round} AND hand_no = 2"));
+        Assert.Equal(2, await world.Store.ReadTurnHandAsync(round, Ct));
+
+        // The second hand's own double is another double: its own hand, its own key, its own money.
+        await world.MoveAsync(round, player, MoveKind.DoubleDown, Stacked.After([.. dealt, C(5), C(6), C(2, 1)], C(3, 1)), Ct);
+        Assert.Equal(gold - 1_000, await world.GoldAsync(player, Ct));
+        Assert.Equal(4_000, await world.EscrowAsync(round, Ct));
+        Assert.True(await db.ScalarAsync<bool>($"SELECT doubled FROM game.blackjack_hand WHERE round_id = {round} AND hand_no = 2"));
+    }
+
+    [Fact]
+    public async Task A_move_cannot_be_a_double_that_does_not_say_its_hand()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, _, player, round) = await PlayingAsync(db);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => world.Store.MoveAsync(round, Room, player.Id, MoveKind.DoubleDown, new Stacked(), Ct));
+    }
+
+    [Fact]
+    public async Task A_bet_under_way_keeps_its_seat_from_a_join_at_another_room()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BlackjackWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(Funds, cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, cancellationToken: Ct);
+        await using var hold = await db.Admin.OpenConnectionAsync(Ct);
+        await using var transaction = await hold.BeginTransactionAsync(Ct);
+        await using (var locked = new Npgsql.NpgsqlCommand($"SELECT 1 FROM game.blackjack_room WHERE game_id = 13 AND room = {Room} FOR UPDATE", hold, transaction))
+        {
+            await locked.ExecuteScalarAsync(Ct);
+        }
+
+        // The bet first in the room's line, past its accounts; then the join at another room, which must wait its turn at this one to decide.
+        var bet = world.BetAsync(round, player, 1_000, cancellationToken: Ct);
+        await Task.Delay(300, Ct);
+        var join = world.Store.SitAsync(0, player.Id, "a", Funds, Ct);
+        await Task.Delay(300, Ct);
+        Assert.False(join.IsCompleted);
+        await transaction.RollbackAsync(Ct);
+        await bet;
+
+        Assert.Null(await join);
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.blackjack_seat WHERE player_id = {player.Id} AND room = {Room} AND left_at IS NULL"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.blackjack_seat WHERE player_id = {player.Id} AND room = 0 AND left_at IS NULL"));
     }
 
     [Fact]
@@ -567,7 +639,7 @@ public sealed class BlackjackRoundStoreTests(PostgresFixture fixture)
 
         await world.EndCheckingAsync(lease, round, cancellationToken: Ct);
         Assert.Equal(BlackjackRefusal.NotYourTurn, (await world.Store.MoveAsync(round, Room, other.Id, MoveKind.Stand, new Stacked(), Ct)).Refusal);
-        Assert.Equal(BlackjackRefusal.NotYourTurn, (await world.Store.MoveAsync(round, Room, other.Id, MoveKind.DoubleDown, new Stacked(), Ct)).Refusal);
+        Assert.Equal(BlackjackRefusal.NotYourTurn, (await world.Store.DoubleDownAsync(round, Room, other.Id, 1, new Stacked(), Ct)).Refusal);
         Assert.Equal(BlackjackRefusal.WrongPhase, (await world.Store.MoveAsync(round, Room, player.Id, MoveKind.Surrender, new Stacked(), Ct)).Refusal);
         Assert.Equal(Funds - 1_000, await world.GoldAsync(other, Ct));
     }
@@ -681,7 +753,7 @@ public sealed class BlackjackRoundStoreTests(PostgresFixture fixture)
         var taken = await other.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct);
         Assert.NotNull(taken);
 
-        Assert.Null((await other.MoveAsync(round, Room, player.Id, MoveKind.DoubleDown, Stacked.After([C(10), C(8), C(5), C(6)], C(10, 1)), Ct)).Refusal);
+        Assert.Null((await other.DoubleDownAsync(round, Room, player.Id, 1, Stacked.After([C(10), C(8), C(5), C(6)], C(10, 1)), Ct)).Refusal);
         Assert.True(await other.SettleAsync(taken, round, Room, new Stacked(), Ct));
         Assert.Equal(Funds + 2_000, await world.GoldAsync(player, Ct));
     }

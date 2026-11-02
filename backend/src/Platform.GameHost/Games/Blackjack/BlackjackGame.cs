@@ -432,9 +432,22 @@ internal sealed class BlackjackMoveCommand(BlackjackNarrator narrator, Blackjack
                 return null;
             }
 
-            var answer = move is MoveKind.Hit or MoveKind.Stand
-                ? await database.BoundedAsync(token => store.MoveAsync(round, room, playerId, move, random, token), cancellationToken)
-                : await BlackjackRetries.OnceMoreIfUnknownAsync(token => store.MoveAsync(round, room, playerId, move, random, token), database, cancellationToken);
+            BlackjackAnswer answer;
+            if (move is MoveKind.Hit or MoveKind.Stand)
+            {
+                answer = await database.BoundedAsync(token => store.MoveAsync(round, room, playerId, move, random, token), cancellationToken);
+            }
+            else if (move == MoveKind.DoubleDown)
+            {
+                // 🔴 The hand is read here, once: sent again it is the same double, whatever the first try did to the turn.
+                var hand = await database.BoundedAsync(token => store.ReadTurnHandAsync(round, token), cancellationToken);
+                answer = await BlackjackRetries.OnceMoreIfUnknownAsync(token => store.DoubleDownAsync(round, room, playerId, hand, random, token), database, cancellationToken);
+            }
+            else
+            {
+                answer = await BlackjackRetries.OnceMoreIfUnknownAsync(token => store.MoveAsync(round, room, playerId, move, random, token), database, cancellationToken);
+            }
+
             narrator.Wake();
             return answer.Refusal == BlackjackRefusal.InsufficientFunds ? request.Reply(BlackjackFrames.Error(BlackjackWords.InsufficientFunds)) : null;
         }

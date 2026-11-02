@@ -49,9 +49,9 @@ export default {
     s.check('1006: the wallet is m, the mark is on', t.me.money === seat.gold && t.me.insured && t.me.bet === b, { me: t.me });
     await s.shot(page, 'insured');
 
-    // The dealer's blackjack, from the checking phase: no fP, the insurance paid 2:1 (returned = 3 × cost), the hand lost.
+    // The dealer's blackjack, from the checking phase: no fP, the insurance paid 2:1 (returned = 3 × cost), the hand lost: pr −1 though the money is up.
     let seq = await s.seq(page);
-    const end = world.finish({ dealer: [ACE, card(13)], results: { [me]: { returned: 3 * cost, net: 3 * cost - b }, [OTHER.uid]: { returned: 0 } } });
+    const end = world.finish({ dealer: [ACE, card(13)], results: { [me]: { returned: 3 * cost, net: 3 * cost - b, result: -1 }, [OTHER.uid]: { returned: 0 } } });
     s.check('the frame has fP {}', Object.keys(end[1].fP).length === 0, { fP: end[1].fP });
     await s.waitTable(page, (t) => t.game === 'FINISHED');
     await s.waitTable(page, (t) => t.dealer.length === 2 && t.dealer[1] !== -1, undefined, 8_000);
@@ -61,7 +61,8 @@ export default {
     await waitForRest(s, page, seq);
     let calls = await s.calls(page, seq);
     s.check('no previousTurn for fP {} did anything: the wallet set once, to m', JSON.stringify(moneySet(calls, me)) === JSON.stringify([seat.gold]), { set: moneySet(calls, me), m: seat.gold });
-    s.measure('1012 with insurance: chips and numbers', { toPlayer: namesOf(calls, 'payChipsForPlayer').filter((c) => c.uid === me), toDealer: namesOf(calls, 'payChipsForDealer').filter((c) => c.uid === me), fx: namesOf(calls, 'showMoneyFxForPlayer').filter((c) => c.uid === me) });
+    s.check('a hand lost with the insurance won: the chips go to the dealer, mX − bet comes back', namesOf(calls, 'payChipsForDealer').filter((c) => c.uid === me).length === 1 && namesOf(calls, 'payChipsForPlayer').filter((c) => c.uid === me).map((c) => c.amount).join() === String(3 * cost - b), { toDealer: namesOf(calls, 'payChipsForDealer'), toPlayer: namesOf(calls, 'payChipsForPlayer') });
+    s.measure('1012 with insurance: the numbers shown', namesOf(calls, 'showMoneyFxForPlayer').filter((c) => c.uid === me).map((c) => c.amount));
     s.check('the insurance mark goes with the round', (await s.table(page)).me.insured === false);
 
     // Round 2.

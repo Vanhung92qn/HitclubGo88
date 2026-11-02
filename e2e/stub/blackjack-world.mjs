@@ -314,14 +314,14 @@ export class World {
     return { uid, ...(p.hand ? { hand: p.hand } : {}), ...(p.second ? { '2hand': p.second } : {}), m: p.gold, ...more };
   }
 
-  // The end of a round: `dealer` every card; `results` {uid: {returned, net}} the gold grows by returned; `last` the uid of the last move with its state, in fP and in no entry of ps.
+  // The end of a round: `dealer` every card; `results` {uid: {returned, net, result}} the gold grows by returned, result the sign of its hands (backend: not of its money); `last` the uid of the last move with its state, in fP and in no entry of ps.
   finish({ dealer, results = {}, last = null, lastState = 3 }) {
     const table = this.table;
     const rowOf = (uid, more = {}) => {
       const p = table.seat(uid);
-      const { returned = 0, net = returned - p.bet } = results[uid] ?? {};
+      const { returned = 0, net = returned - p.bet, result = Math.sign(net) } = results[uid] ?? {};
       p.gold += returned;
-      return this.entry(uid, { mX: returned, dpa: net, pr: Math.sign(net), ...more });
+      return this.entry(uid, { mX: returned, dpa: net, pr: result, ...more });
     };
     const entries = table.players.filter((p) => p.bet > 0 && !p.exit && p.uid !== last).map((p) => rowOf(p.uid));
     const fP = last === null ? null : rowOf(last, { pS: lastState });

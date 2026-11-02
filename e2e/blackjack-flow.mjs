@@ -175,6 +175,22 @@ async function playToTheEnd(player, since) {
   }
 }
 
+// The first player keeps a round going: a chip each betting, a stand each turn.
+async function driveFirst(player, on) {
+  while (on()) {
+    const t = await player.table();
+    if (t.game === 'BETTING' && t.me.bet === 0) {
+      await player.tap('bet');
+      await sleep(600);
+    } else if (t.game === 'PLAYING' && t.buttons.hit && t.buttons.stand) {
+      await sleep(400);
+      await player.tap('stand');
+      await sleep(800);
+    }
+    await sleep(150);
+  }
+}
+
 async function main() {
   const browser = await chromium.launch();
   const a = new Player(browser, 'a');
@@ -280,6 +296,48 @@ async function main() {
     await a.shot('both-seated');
   }
   await c.shot('late-comer');
+
+  // ---- E2E_LATE_CYCLES: new players coming in at every phase of a round the first player keeps playing; each must then bet at the first betting it sees.
+  const cycles = Number(process.env.E2E_LATE_CYCLES ?? 0);
+  if (cycles > 0) {
+    let driving = true;
+    const driven = driveFirst(a, () => driving);
+    const phases = ['BETTING', 'BETTING-late', 'CHECKING', 'PLAYING', 'FINISHED', 'PREPARING'];
+    for (let k = 0; k < cycles; k++) {
+      const phase = phases[k % phases.length];
+      const late = new Player(browser, `late${k}`);
+      await late.open();
+      await late.signUp();
+      await late.page.evaluate(() => window.__p6.lobby().playGame(13, false));
+      await late.wait(() => {
+        const list = window.__p6.component('TableListView');
+        return Boolean(list && list.root && list.root.active && window.__p6.components('TableItemView').length > 0);
+      }, null, BOOT_MS);
+      await sleep(800);
+      if (!(await a.waitTable((x, v) => x.game === v, phase.split('-')[0], ROUND_MS))) throw new Error(`no ${phase} came`);
+      if (phase === 'BETTING-late') await sleep(7_500);
+      await late.tap('row', TABLE);
+      await late.waitTable((x) => x.shown && x.me !== null);
+      const seen = await late.waitTable((x) => x.game === 'BETTING', null, ROUND_MS);
+      await sleep(200);
+      const tappedAt = Date.now();
+      await late.tap('bet');
+      const placed = await late.waitTable((x, v) => x.me.bet === v, b, 5_000);
+      const lateTable = await late.table();
+      const refused = late.heard(1, tappedAt).map((f) => f.body.mgs);
+      const lateUid = lateTable.me.uid;
+      const answered = late.heard(1001, tappedAt).filter((f) => f.body.uid === lateUid);
+      console.log(`     ${phase}: the bet ${placed ? 'came back' : 'did NOT show'} in ${Date.now() - tappedAt} ms; 1001 heard ${answered.length} (${answered[0] ? answered[0].at - tappedAt : '-'} ms), refused ${JSON.stringify(refused)}, game ${lateTable.game}`);
+      if (!placed) await late.shot(`not-shown-${phase}`);
+      // A bet the bell cut off is the server's right; a bet accepted that does not show is what this looks for.
+      step(`a player coming in at ${phase}: a bet accepted is shown`, seen && (placed || (answered.length === 0)), { me: lateTable.me, game: lateTable.game, answered, refused });
+      if (placed) await playToTheEnd(late, tappedAt);
+      await late.context.close();
+    }
+    driving = false;
+    await driven;
+    await a.waitTable((x) => x.me.bet === 0 && (x.game === 'PREPARING' || x.game === 'BETTING'), null, ROUND_MS);
+  }
 
   // ---- The books.
   const escrows = psql(`SELECT count(*), coalesce(sum(a.balance), 0) FROM game.blackjack_round r JOIN ledger.account a ON a.kind = 27 AND a.owner_id = r.id WHERE r.status IN (6, 8)`);

@@ -99,20 +99,19 @@ public sealed partial class BlackjackRoundStore(NpgsqlDataSource dataSource, Pos
         return PlainAsync<int?>(
             async (sql, token) =>
             {
-                await LockRoomAsync(sql, room, token).ConfigureAwait(false);
-
-                short? otherRoom = null;
-                short? seat = null;
-                await using (var read = sql("SELECT room, seat FROM game.blackjack_seat WHERE game_id = $1 AND player_id = $2 AND left_at IS NULL"))
+                // 🔴 Both rooms, ascending, before anything is decided: a bet holds its room until it commits, so with that room's lock what it has at stake is known, and
+                // a bet that comes after finds the seat gone. With this room's alone, a bet under way was not seen and its player lost the seat under it.
+                var (seen, _) = await ReadSeatOfAsync(sql, playerId, token).ConfigureAwait(false);
+                foreach (var locked in new[] { room, seen ?? room }.Distinct().Order())
                 {
-                    read.Parameters.Add(Smallint(GameId));
-                    read.Parameters.Add(Bigint(playerId));
-                    await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
-                    if (await reader.ReadAsync(token).ConfigureAwait(false))
-                    {
-                        otherRoom = reader.GetInt16(0);
-                        seat = reader.GetInt16(1);
-                    }
+                    await LockRoomAsync(sql, locked, token).ConfigureAwait(false);
+                }
+
+                var (otherRoom, seat) = await ReadSeatOfAsync(sql, playerId, token).ConfigureAwait(false);
+                if (otherRoom is { } moved && moved != room && moved != seen)
+                {
+                    // Its other socket sat elsewhere meanwhile: this join does not win that.
+                    return null;
                 }
 
                 if (otherRoom == room)
@@ -126,8 +125,7 @@ public sealed partial class BlackjackRoundStore(NpgsqlDataSource dataSource, Pos
 
                 if (otherRoom is { } elsewhere)
                 {
-                    // Another room's row, taken after this one's: a sitting there that ends tells that room. Two joins of one player
-                    // cannot cross here: a socket joins once at a time, and the player's other socket waits on the seat's index.
+                    // A sitting there that ends tells that room.
                     if (await HasStakeAsync(sql, elsewhere, playerId, token).ConfigureAwait(false))
                     {
                         return null;
@@ -519,6 +517,15 @@ public sealed partial class BlackjackRoundStore(NpgsqlDataSource dataSource, Pos
         command.Parameters.Add(Smallint(room));
         command.Parameters.Add(Bigint(playerId));
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
+    }
+
+    private async Task<(short? Room, short? Seat)> ReadSeatOfAsync(Sql sql, long playerId, CancellationToken cancellationToken)
+    {
+        await using var read = sql("SELECT room, seat FROM game.blackjack_seat WHERE game_id = $1 AND player_id = $2 AND left_at IS NULL");
+        read.Parameters.Add(Smallint(GameId));
+        read.Parameters.Add(Bigint(playerId));
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? (reader.GetInt16(0), reader.GetInt16(1)) : (null, null);
     }
 
     private async Task EndSeatAsync(Sql sql, short room, long playerId, CancellationToken cancellationToken)

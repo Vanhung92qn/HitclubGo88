@@ -59,6 +59,9 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
     private bool _quiet;
     private BlackjackOutgoing? _afterQuiet;
 
+    // Under _gate. How many times what the socket was told stopped adding up: a snapshot read across one of them shows too little.
+    private long _staleCount;
+
     // 1 while a turn of the work loop is on its way.
     private int _queued;
     private int _retrying;
@@ -81,9 +84,7 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
 
             if (_waiting.Count >= MaxWaiting)
             {
-                _stale = true;
-                _afterQuiet = null;
-                _waiting.Clear();
+                MarkStale();
             }
             else
             {
@@ -104,9 +105,7 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
                 return;
             }
 
-            _stale = true;
-            _afterQuiet = null;
-            _waiting.Clear();
+            MarkStale();
         }
 
         Queue();
@@ -115,6 +114,7 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
     public async ValueTask<Outgoing[]> TakeAsync(CancellationToken cancellationToken)
     {
         bool joining;
+        long staleCount;
 
         // Before anything is taken: what is told from now on queues another turn.
         Volatile.Write(ref _queued, 0);
@@ -133,6 +133,7 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
             }
 
             joining = _joining;
+            staleCount = _staleCount;
         }
 
         BlackjackSnapshot snapshot;
@@ -150,7 +151,8 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
 
         lock (_gate)
         {
-            if (_disposed)
+            // Marked again while this was being read: it may not show what was marked. What marked it queued another turn.
+            if (_disposed || _staleCount != staleCount)
             {
                 return [];
             }
@@ -168,6 +170,7 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
                 return table;
             }
 
+            _afterQuiet = null;
             return [.. table, .. snapshot.Betting.In(socket.PushCodec), .. TakeWaiting()];
         }
     }
@@ -219,13 +222,21 @@ internal sealed class BlackjackWatcher(BlackjackNarrator narrator, IHouseRoomSoc
             {
                 if (!_disposed)
                 {
-                    _stale = true;
-                    _waiting.Clear();
+                    MarkStale();
                 }
             }
 
             RetryLater();
         }
+    }
+
+    // Under _gate.
+    private void MarkStale()
+    {
+        _stale = true;
+        _staleCount += 1;
+        _afterQuiet = null;
+        _waiting.Clear();
     }
 
     private async Task EndQuietAsync()

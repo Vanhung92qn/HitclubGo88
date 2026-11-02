@@ -93,6 +93,31 @@ public sealed class BlackjackReconciliationTests(PostgresFixture fixture)
         Assert.NotEmpty(log.Records);
     }
 
+    // The rows made to agree among themselves and with what a row says it paid: only the cards tell. 16 against 19 written as won; the pair bet that pays 12 times written as 24; 8 8 written as no pair.
+    [Theory]
+    [InlineData("UPDATE game.blackjack_hand SET result = 3, returned = bet * 2 WHERE round_id = {0} AND result = 1")]
+    [InlineData("UPDATE game.blackjack_pair_bet SET returned = returned * 2 WHERE round_id = {0}")]
+    [InlineData("UPDATE game.blackjack_pair_bet SET won = false, returned = 0 WHERE round_id = {0}")]
+    public async Task A_row_at_odds_with_the_cards_is_reported_though_it_adds_up(string rewrite)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PlayAsync(db);
+        await CorruptAsync(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, rewrite, played.Settled));
+
+        // Each player's returned follows its hands and pairs, so that nothing but the cards is wrong in the check's eyes.
+        await CorruptAsync(db, $"""
+            UPDATE game.blackjack_round_player AS p
+               SET returned = (SELECT coalesce(sum(h.returned), 0) FROM game.blackjack_hand AS h WHERE h.round_id = p.round_id AND h.player_id = p.player_id)
+                            + (SELECT coalesce(sum(b.returned), 0) FROM game.blackjack_pair_bet AS b WHERE b.round_id = p.round_id AND b.bettor_id = p.player_id)
+             WHERE p.round_id = {played.Settled}
+            """);
+        var (reconciler, _) = Reconciler(db);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        Assert.Contains(report.Violations, violation => violation.Check == ReconciliationCheck.BlackjackRoundPaidByTheRules && violation.Subject == played.Settled);
+    }
+
     [Fact]
     public async Task A_round_still_live_long_after_its_clock_is_reported_as_operations()
     {
