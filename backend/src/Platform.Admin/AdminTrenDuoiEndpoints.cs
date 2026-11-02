@@ -107,7 +107,7 @@ public static class AdminTrenDuoiEndpoints
         return Answer(await admin.SetJackpotAsync(stake, request.Amount.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
-    private static IResult? Refuse(HttpContext http, BackofficeSession? session)
+    private static Microsoft.AspNetCore.Http.HttpResults.JsonHttpResult<AdminHttp.ErrorResponse>? Refuse(HttpContext http, AdminSession? session)
     {
         if (session is null)
         {

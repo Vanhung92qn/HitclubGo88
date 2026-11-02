@@ -87,6 +87,7 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.TrenDuoiSession:
                     played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.RouletteRound:
                     played.AddRange(await RouletteAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
