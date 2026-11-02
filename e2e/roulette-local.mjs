@@ -84,8 +84,11 @@ const stopAll = () => children.forEach((child) => child.kill());
 // ---- The database.
 sql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
 sql('postgres', `CREATE DATABASE ${DATABASE}`);
+// The migrator logs every command, between 34 KB and over 1 MB a run: past spawnSync's default 1 MiB, node kills it halfway (ENOBUFS).
+const HOST_OUTPUT_LIMIT = 64 * 1024 * 1024;
 const migrated = spawnSync('dotnet', [dll('Platform.Migrator')], {
   encoding: 'utf8',
+  maxBuffer: HOST_OUTPUT_LIMIT,
   cwd: path.dirname(dll('Platform.Migrator')),
   env: {
     ...process.env,
@@ -96,7 +99,7 @@ const migrated = spawnSync('dotnet', [dll('Platform.Migrator')], {
   },
 });
 if (migrated.status !== 0) {
-  console.error('the migrator failed', migrated.stdout.slice(-2000), migrated.stderr.slice(-2000));
+  console.error('the migrator failed', { status: migrated.status, signal: migrated.signal, error: migrated.error?.code }, migrated.stdout.slice(-2000), migrated.stderr.slice(-2000));
   process.exit(1);
 }
 
@@ -108,7 +111,7 @@ if (open !== 't') throw new Error(`the switch reads ${open}`);
 start('Platform.Api', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}` });
 const VIRTUAL = process.env.E2E_VIRTUAL === '1';
 if (VIRTUAL) {
-  const made = spawnSync('dotnet', [dll('Platform.Worker'), 'create-crowd', '800'], { encoding: 'utf8', cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
+  const made = spawnSync('dotnet', [dll('Platform.Worker'), 'create-crowd', '800'], { encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
   if (made.status !== 0) throw new Error(`create-crowd: ${made.stdout.slice(-500)} ${made.stderr.slice(-500)}`);
 }
 
