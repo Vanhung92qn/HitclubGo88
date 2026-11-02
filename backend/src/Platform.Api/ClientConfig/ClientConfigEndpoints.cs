@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Primitives;
 using Npgsql;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Persistence;
 
 namespace Platform.Api.ClientConfig;
@@ -36,7 +37,7 @@ public static class ClientConfigEndpoints
         var tableSlots = TableServers.ParseSlots(builder.Configuration[TableServers.ServersKey], builder.Configuration[TableServers.SlotKey]);
         builder.Services.AddSingleton(new BootReplies(origin, tableSlots));
         var jackpots = JackpotSwitch.On(builder.Configuration);
-        builder.Services.AddSingleton(provider => new PublicJackpots(jackpots, new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>())));
+        builder.Services.AddSingleton(provider => new PublicJackpots(jackpots, new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()), new SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>())));
         return builder;
     }
 
@@ -69,16 +70,12 @@ public static class ClientConfigEndpoints
     /// </summary>
     private static async Task JackpotsAsync(HttpContext http, BootReplies replies, PublicJackpots jackpots)
     {
-        if (jackpots.Games.Count == 0)
-        {
-            await WriteAsync(http, replies.Jackpots);
-            return;
-        }
-
         IReadOnlyList<JackpotPool> pools;
+        IReadOnlyList<SlotPool> slots;
         try
         {
-            pools = await jackpots.Store.ReadPoolsAsync(jackpots.Games, http.RequestAborted);
+            pools = jackpots.Games.Count == 0 ? [] : await jackpots.Store.ReadPoolsAsync(jackpots.Games, http.RequestAborted);
+            slots = await jackpots.Slots.ReadAsync(http.RequestAborted);
         }
         catch (Exception ex) when (DatabaseErrors.IsTransient(ex))
         {
@@ -86,7 +83,7 @@ public static class ClientConfigEndpoints
             return;
         }
 
-        await WriteAsync(http, BootReplies.JackpotsOf(pools));
+        await WriteAsync(http, BootReplies.JackpotsOf(pools, slots));
     }
 
     private static bool CommandIs(HttpContext http, string command) =>
@@ -142,11 +139,16 @@ public sealed class BootReplies
     /// The public jackpot list of <paramref name="pools"/>: one entry a game (<see cref="JackpotEntry"/>), its icon's amount —
     /// built at each call, for a pool changes every round.
     /// </summary>
-    public static BootReply JackpotsOf(IReadOnlyList<JackpotPool> pools)
+    public static BootReply JackpotsOf(IReadOnlyList<JackpotPool> pools, IReadOnlyList<SlotPool> slots)
     {
         ArgumentNullException.ThrowIfNull(pools);
-        return Ok(new JackpotsReply(0, new JackpotsData([.. pools.Select(pool =>
-            (object)new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), 0, pool.Amount))])));
+        ArgumentNullException.ThrowIfNull(slots);
+
+        // A mini slot has one entry for each stake, and the icon's labels take their balances by it (BEC:505-513); closed, it is left out.
+        return Ok(new JackpotsReply(0, new JackpotsData([
+            .. pools.Select(pool => (object)new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), 0, pool.Amount)),
+            .. slots.Where(slot => slot.Open).Select(slot => (object)new JackpotEntry(slot.GameId, slot.GameId.ToString(CultureInfo.InvariantCulture), slot.Stake, slot.Amount)),
+        ])));
     }
 
     /// <summary>

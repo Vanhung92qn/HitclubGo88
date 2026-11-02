@@ -540,6 +540,16 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratGameKeepsItsSchedule, BaccaratScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
+            // The mini slots (LedgerReconciler.Slots.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotSpinMovedWhatItSays, SlotSpinMovedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsWhatItsSpinsLeft, SlotJackpotExplainedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotMovesOnlyWithASpin, SlotJackpotMovesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsItsSeed, SlotJackpotSeedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)
                 .ConfigureAwait(false);

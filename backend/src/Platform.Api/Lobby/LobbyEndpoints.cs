@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Platform.Api.ClientConfig;
 using Platform.Core.Identity;
+using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Persistence;
@@ -41,6 +42,7 @@ public static partial class LobbyEndpoints
         builder.Services.AddSingleton<GameHistory>();
         builder.Services.AddSingleton<LobbyMailbox>();
         builder.Services.AddSingleton<LobbyNews>();
+        builder.Services.AddSingleton<SlotHistoryStore>();
         return builder;
     }
 
@@ -54,11 +56,12 @@ public static partial class LobbyEndpoints
         var mailbox = app.Services.GetRequiredService<LobbyMailbox>();
         var news = app.Services.GetRequiredService<LobbyNews>();
         var jackpots = app.Services.GetRequiredService<PublicJackpots>();
+        var slots = app.Services.GetRequiredService<SlotHistoryStore>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LobbyEndpoints));
 
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own.
-        app.MapGet(SaPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, SaAnswer(http, ranking, history, mailbox, news, jackpots)));
+        app.MapGet(SaPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, SaAnswer(http, ranking, history, mailbox, news, jackpots, slots)));
 
         app.MapGet(HistoryConfigPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, HistoryConfigAnswer(history, http)));
         app.MapPost(HistoryConfigPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, HistoryConfigSet(history, http)));
@@ -68,11 +71,11 @@ public static partial class LobbyEndpoints
     }
 
     private static Func<Session, Task<object>> SaAnswer(
-        HttpContext http, MiniGameRanking ranking, GameHistory history, LobbyMailbox mailbox, LobbyNews news, PublicJackpots jackpots) =>
-        session => SaAsync(http, session, ranking, history, mailbox, news, jackpots);
+        HttpContext http, MiniGameRanking ranking, GameHistory history, LobbyMailbox mailbox, LobbyNews news, PublicJackpots jackpots, SlotHistoryStore slots) =>
+        session => SaAsync(http, session, ranking, history, mailbox, news, jackpots, slots);
 
     private static Task<object> SaAsync(
-        HttpContext http, Session session, MiniGameRanking ranking, GameHistory history, LobbyMailbox mailbox, LobbyNews news, PublicJackpots jackpots) =>
+        HttpContext http, Session session, MiniGameRanking ranking, GameHistory history, LobbyMailbox mailbox, LobbyNews news, PublicJackpots jackpots, SlotHistoryStore slots) =>
         http.Request.Query["command"].ToString() switch
         {
             // BannerView.ts:303-330: data.items[] of {image, url}; empty keeps the default banner.
@@ -85,6 +88,9 @@ public static partial class LobbyEndpoints
             "fetch-mini-game-ranking" => RankingAsync(ranking, http.Request.Query["gameName"].ToString(), http.RequestAborted),
             "fetch-user-transaction3" => HistoryPageAsync(http, session, history),
             "fetchCardGameJackpot" => JackpotHistoryAsync(jackpots, http.Request.Query, http.RequestAborted),
+            // The mini slots' popups (LobbyEndpoints.Slots.cs).
+            "fetchSlotMachineHistory" => SlotHistoryAsync(http, session, slots),
+            "fetchTopSlotMachine" => SlotTopAsync(http, slots),
             _ => Answer(new Reply<MessageData>(1, new MessageData(IdentityMessages.Unsupported))),
         };
 

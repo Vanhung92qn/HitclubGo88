@@ -3,6 +3,7 @@ using System.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Games.Slots;
 using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
 using BaccaratGates = Games.Baccarat.Gates;
@@ -75,6 +76,9 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.BaccaratRound:
                     played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.SlotSpin:
+                    played.AddRange(await SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -268,6 +272,37 @@ internal static class HistoryRounds
         })];
     }
 
+    // The mini slots (game.slot_spin): a spin's total bet, and what it showed in the game's words.
+    private static async Task<List<PlayedRound>> SlotsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var spins = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.total_bet, s.symbols, cardinality(s.paid_lines), s.jackpot_won > 0
+              FROM game.slot_spin AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var game = reader.GetInt16(1);
+            spins.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.SlotSpin, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(game),
+                HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(0)),
+                "Cược " + HistoryWords.Money(reader.GetInt64(2)),
+                HistoryWords.SlotResult(game, reader.GetFieldValue<short[]>(3), reader.GetInt32(4), reader.GetBoolean(5)),
+                0));
+        }
+
+        return spins;
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -364,11 +399,29 @@ internal static class HistoryWords
         6 => "Poker",       // the client's own name for the game (AloneInvitePopup.ts:132, InvitePopup.ts:91)
         7 => "Xì Tố",       // the client's own name for the game (textclient.ts:243, xito_name)
         8 => "Phỏm",
+        199 => "Mini Poker",  // the mini slots' help images name them; the client has no such words in text
+        202 => "Kim Cương",
+        219 => "Dragon Ball",
         _ => "Game bài",
     };
 
     /// <summary>The two letters of a card game's round code (the history's own; the client shows no round number there).</summary>
     public static string CardCodeOf(long gameId) => gameId == 1 ? "TL" : "GB";
+
+    /// <summary>The two letters of a mini slot's spin code (the history's own, the family's three versions).</summary>
+    public static string SlotCodeOf(long gameId) => gameId switch
+    {
+        199 => "MP",
+        202 => "KC",
+        _ => "DB",
+    };
+
+    /// <summary>A spin's result: the hand of a version without lines (Mini Poker), else how many lines paid; a pop by its name.</summary>
+    public static string SlotResult(short gameId, short[] symbols, int paidLines, bool jackpot)
+    {
+        var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a mini slot.");
+        return jackpot || machine.Lines.Count == 1 ? machine.Describe(symbols, jackpot) : paidLines + " dòng";
+    }
 
     /// <summary>TaiXiuGameView.ts:70-71: 1 Tài, 2 Xỉu.</summary>
     public static string TaiXiuSide(short side) => side == 1 ? "Tài" : "Xỉu";

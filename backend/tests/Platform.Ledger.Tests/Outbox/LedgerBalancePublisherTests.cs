@@ -38,6 +38,24 @@ public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
             bus.Published.Cast<PlayerBalancesChanged>().Select(e => e.Balances));
     }
 
+    /// <summary>The label must not tell a spin's result while the reels turn: the client asks when the machine stops.</summary>
+    [Fact]
+    public async Task A_spin_publishes_nothing_though_it_touched_its_player()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await Slots.SlotWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(1_000_000, Ct);
+        var taken = (await world.SpinAsync(player, Games.Slots.MiniPoker.MiniPokerMachine.Gid, 100, Slots.SlotWorld.OneLine, Ct)).Taken!;
+        var payload = await db.ScalarAsync<string>(
+            $"SELECT m.payload::text FROM outbox.message AS m WHERE (m.payload -> 'reference' ->> 'kind')::smallint = {LedgerReferenceKind.SlotSpin} AND (m.payload -> 'reference' ->> 'id')::bigint = {taken.SpinId}");
+        var bus = new RecordingBus();
+        var publisher = new LedgerBalancePublisher(db.Ledger, bus, NullLogger<LedgerBalancePublisher>.Instance);
+
+        await publisher.HandleAsync(Message(1, payload), Ct);
+
+        Assert.Empty(bus.Published);
+    }
+
     [Fact]
     public async Task A_transaction_that_touched_no_player_publishes_nothing()
     {

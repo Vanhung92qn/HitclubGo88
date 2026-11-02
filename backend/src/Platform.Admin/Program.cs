@@ -26,6 +26,7 @@ app.MapPlatformHealth();
 app.MapAdminAuthEndpoints();
 app.MapAdminPlayerEndpoints();
 app.MapAdminGameEndpoints();
+app.MapAdminSlotEndpoints();
 app.MapAdminCardDealEndpoints();
 app.MapAdminCardBotEndpoints();
 // The OpenAPI document describes the admin API; it must not be public on an origin whose auth is a cookie the browser

@@ -33,6 +33,7 @@ public sealed class DependencyRulesTests
         "src/Games.LoDe/Games.LoDe.csproj",
         "src/Games.Poker/Games.Poker.csproj",
         "src/Games.XiTo/Games.XiTo.csproj",
+        "src/Games.Slots/Games.Slots.csproj",
     ];
 
     [Fact]

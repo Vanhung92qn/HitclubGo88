@@ -110,7 +110,7 @@ public sealed partial class LedgerReconciler
           FROM (
             SELECT t.reference_id AS subject,
                    format('ledger transaction %s (kind %s) refers to %s round %s, which does not exist',
-                          t.id, t.kind, CASE t.reference_kind WHEN {{LedgerReferenceKind.GameRound}} THEN 'Tài Xỉu' WHEN {{LedgerReferenceKind.BauCuaRound}} THEN 'Bầu Cua' WHEN {{LedgerReferenceKind.XocDiaRound}} THEN 'Xóc Đĩa' WHEN {{LedgerReferenceKind.RongHoRound}} THEN 'Rồng Hổ' WHEN {{LedgerReferenceKind.LoDeDraw}} THEN 'Lô Đề' WHEN {{LedgerReferenceKind.BaccaratRound}} THEN 'Baccarat' ELSE 'Sicbo' END, t.reference_id) AS detail
+                          t.id, t.kind, CASE t.reference_kind WHEN {{LedgerReferenceKind.GameRound}} THEN 'Tài Xỉu' WHEN {{LedgerReferenceKind.BauCuaRound}} THEN 'Bầu Cua' WHEN {{LedgerReferenceKind.XocDiaRound}} THEN 'Xóc Đĩa' WHEN {{LedgerReferenceKind.RongHoRound}} THEN 'Rồng Hổ' WHEN {{LedgerReferenceKind.LoDeDraw}} THEN 'Lô Đề' WHEN {{LedgerReferenceKind.BaccaratRound}} THEN 'Baccarat' WHEN {{LedgerReferenceKind.SlotSpin}} THEN 'Mini Slot' ELSE 'Sicbo' END, t.reference_id) AS detail
               FROM ledger.transaction AS t
              WHERE (t.reference_kind = {{LedgerReferenceKind.GameRound}} AND NOT EXISTS (SELECT 1 FROM game.round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.SicboRound}} AND NOT EXISTS (SELECT 1 FROM game.sicbo_round AS r WHERE r.id = t.reference_id))
@@ -119,6 +119,7 @@ public sealed partial class LedgerReconciler
                 OR (t.reference_kind = {{LedgerReferenceKind.RongHoRound}} AND NOT EXISTS (SELECT 1 FROM game.rongho_round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.LoDeDraw}} AND NOT EXISTS (SELECT 1 FROM game.lode_draw AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.BaccaratRound}} AND NOT EXISTS (SELECT 1 FROM game.baccarat_round AS r WHERE r.id = t.reference_id))
+                OR (t.reference_kind = {{LedgerReferenceKind.SlotSpin}} AND NOT EXISTS (SELECT 1 FROM game.slot_spin AS r WHERE r.id = t.reference_id))
             UNION ALL
             SELECT a.owner_id,
                    format('escrow account %s (kind %s, balance %s, %s entries) belongs to round %s, which does not exist',

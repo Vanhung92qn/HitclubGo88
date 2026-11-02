@@ -98,6 +98,33 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   - Máy khởi động lại giữa lần đột biến: kịch bản không kịp khôi phục ⇒ `grep` mã nguồn tìm đột biến trước khi chạy tiếp.
   - Cảnh báo "A Minh Ngọc script that is not its region's" trong log test là của `ScriptedFeeds` (mặc định trả `kqxs.mn` cho mọi miền), **không**
     phải nguồn thật; test host không gọi mạng (`LoDeClassicSocketTests.cs:187`).
+## 2026-11-01 — Mini Slot B2–B7: giao dịch quay, đối soát, nén, socket, REST, trang admin
+
+- **Việc:** V170 (hũ tiền thật, kiểu tài khoản 28, lượt, cần gạt, 3 công tắc đóng), `SlotSpinStore` (một lượt = một giao dịch), V171 (nén P7b kiểu 15), 4 phép đối soát, `HistoryRounds`, lệnh socket 1300/1302/10001 với đẩy 1304/10000, REST `fetchSlotMachineHistory` · `fetchTopSlotMachine` · `jackpot/all`, V172 + `SlotAdmin` + trang `MiniSlot.tsx`.
+- **Thiết kế đổi so với bản duyệt (báo chủ dự án):** (1) dòng lượt bị nén sau 30 ngày như mọi ván, không giữ mãi, nên lịch sử và xếp hạng chỉ thấy 30 ngày; (2) `report` ghi số ròng thay doanh số vì sổ gộp bút toán theo tài khoản; (3) 1300 dùng hàng `Ordered` thay vì `Foldable`; (4) sửa `game-probe` để không fail deploy vì slot không có lease.
+- **Hiện vật:** `SlotSpinStoreTests` 23/23 (ba lần liền, gồm giết phiên ở 4 điểm, 120 lượt song song cùng hũ có nổ); `SlotReconciliationTests` + `SlotCompactionTests`; `SocketGatewayTests.Slots` qua socket thật cả MessagePack và JSON; `SlotEndpointContractTests`, `SlotAdminTests` 9/9; trang admin `tsc --noEmit` sạch. Số đo: 106 lượt/giây trên một hũ (6 người, máy dùng chung).
+- **Đột biến tiền (đều đỏ):** không bù hũ sau khi nổ · nổ thiếu phần trích · đọc hũ ngoài khoá · khoá mới mỗi lần thử · lệnh ép không tiêu thụ · bỏ `UNIQUE request_id`.
+- **Cạm bẫy:** phép đọc hũ ngoài khoá ban đầu **không bị bắt**: sổ vẫn cân, người trúng nhận thiếu. Thêm bất biến "mỗi lần nổ để lại đúng mức mầm, đọc từ `balance_after` của sổ", cũng là một phép đối soát. Hai lần nổ liền nhau không có bút toán hũ vì hũ không đổi, nên phải đếm lần lệch chứ không đếm lần đúng. Một lần chạy nối lệnh đã commit dù bài test đỏ; từ đó kiểm mã thoát trước khi commit.
+- **Soát đối kháng 1 vòng (agent độc lập, chỉ đọc mã):** không lỗi cao về tiền, nên không cần vòng 2. Đã sửa: (vừa) cần gạt thiếu cổng lab lúc áp · (vừa) số dư đẩy ngay sau `COMMIT` lộ kết quả khi cuộn còn quay, nay `LedgerBalancePublisher` bỏ qua lượt quay · (thấp) lỗi DB tạm ở bước ngoài sổ cái dừng thử lại và báo "chưa rõ" · game đóng đúng lúc quay báo "chưa rõ" thay vì "bảo trì" · đôi nhỏ bị gọi "Đôi J+" trong lịch sử · hai lệnh ép đồng thời trả 500 · trang admin không nói lượt quá 30 ngày đã nén · một cột quyền dư. Để lại có ghi tài liệu: lượt có ví ròng bằng 0 không hiện ở "Lịch sử chơi". Hai nhánh lỗi tạm và đóng đúng lúc chưa có bài test riêng vì khó tạo đúng khoảnh khắc; chỉ ảnh hưởng câu chữ, tiền vẫn nguyên tử.
+- **Đột biến thêm (đều đỏ):** bỏ lọc đẩy số dư · `sbs` thành `Sbs` · bỏ `gid` khỏi khung lỗi.
+- **Đỏ có sẵn, không do làn này:** hũ Bầu Cua 40 tr ↔ 50 tr (V049); `ProbeTests` của `tools/test_game_probe.py` trên máy Windows.
+
+---
+
+## 2026-11-01 — Mini Slot B1: luật thuần `Games.Slots`, RTP đo được
+
+- **Việc:** chủ dự án duyệt theo đề xuất (Q1–Q9). Thêm `Games.Slots` (họ) với `MiniPoker`, `KimCuong`, `DragonBall`; `tools/minipoker-diff` đối chiếu bộ đọc bài của client.
+- **Hiện vật:** duyệt tổ hợp qua `Evaluate` thật: Mini Poker 93,938% (16 tay nổ), Kim Cương 92,041%, Dragon Ball 91,957%. Mô phỏng 20 triệu lượt mỗi bản: 93,838% ± 0,104 · 92,022% ± 0,016 · 91,908% ± 0,109. Bộ đọc bài server trùng client trên đủ 2.598.960 tay; ví dụ in sẵn của client ra đúng (Dragon Ball 14.000, Kim Cương 80).
+- **Đột biến (5, đều đỏ):** Frieza không làm mất hệ số · đảo hàng/cuộn Kim Cương · đổi hệ số 2 Tím · đôi 10 thành đôi được trả · đổi trọng số Dragon Ball.
+- **Cạm bẫy:** gọi sai bộ đột biến từng chép tệp thật đè tên khác và làm 3 phép sau không biên dịch, kết quả "exit=0" là giả. Bộ đột biến giờ dừng khi không có tệp hoặc build lỗi. Kim Cương thắng ở 94% lượt, đa số dưới tổng cược: hệ quả của bảng trọng số đã duyệt.
+
+---
+
+## 2026-11-01 — Họ Mini Slot (199, 202, 219): hợp đồng dây và thiết kế, chờ duyệt
+
+- **Việc:** đọc client ba bản, viết `docs/HOP-DONG-MINI-SLOT.md` và `docs/THIET-KE-MINI-SLOT.md` (9 câu hỏi kèm đề xuất, plan B1–B9). Chưa có mã.
+- **Phát hiện từ nguồn:** 1303, 1305, 1308 không bản nào dùng; Dragon Ball có 27 dòng và tổng cược bằng mức cược (mẫu prefab), Kim Cương tính theo dòng; ký hiệu Đỏ của Kim Cương không có trong bảng trả.
+- **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main`, nên luôn đẩy bằng `git push origin game/minislot`.
 
 ---
 

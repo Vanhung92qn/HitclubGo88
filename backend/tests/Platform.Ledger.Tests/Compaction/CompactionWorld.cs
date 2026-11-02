@@ -213,6 +213,7 @@ internal sealed class CompactionWorld
             "game.rongho_round", "game.rongho_round_player", "game.rongho_bet",
             "game.lode_draw", "game.lode_ticket",
             "game.baccarat_round", "game.baccarat_round_player", "game.baccarat_bet",
+            "game.slot_spin",
             "game.card_round", "game.card_hold_answer",
             "ledger.transaction", "ledger.entry",
         ];

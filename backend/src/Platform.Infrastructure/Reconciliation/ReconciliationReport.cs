@@ -325,6 +325,18 @@ public enum ReconciliationCheck
 
     /// <summary>No Baccarat round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     BaccaratGameKeepsItsSchedule,
+
+    /// <summary>A spin moved exactly what its row says, in exactly one transaction, on its player's main, its jackpot and the house's capital.</summary>
+    SlotSpinMovedWhatItSays,
+
+    /// <summary>A jackpot holds what its spins left in it, the compacted ones' by what the compactions recorded.</summary>
+    SlotJackpotHoldsWhatItsSpinsLeft,
+
+    /// <summary>Only a spin moves a jackpot.</summary>
+    SlotJackpotMovesOnlyWithASpin,
+
+    /// <summary>A jackpot past its first spin holds its seed at the least, and every pop left it at exactly its seed.</summary>
+    SlotJackpotHoldsItsSeed,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

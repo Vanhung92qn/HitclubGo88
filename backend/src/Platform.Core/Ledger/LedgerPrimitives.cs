@@ -39,6 +39,12 @@ public enum AccountKind : short
     /// Baccarat's and Rồng Hổ's.)
     /// </summary>
     LoDeDrawEscrow = 26,
+
+    /// <summary>
+    /// A mini slot's jackpot, one for each game and stake: owned by its <c>game.slot_pool.id</c> (V170). Real money, never
+    /// below zero: a spin pays into it and a pop out of it, in the spin's own transaction. (27 is another lane's.)
+    /// </summary>
+    SlotJackpot = 28,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -146,6 +152,9 @@ public static class LedgerReferenceKind
     /// lanes': Baccarat's and Rồng Hổ's.)
     /// </summary>
     public const short LoDeDraw = 13;
+
+    /// <summary>A spin of a mini slot (<c>game.slot_spin.id</c>): its one transaction. (14 is another lane's.)</summary>
+    public const short SlotSpin = 15;
 }
 
 public static class MoneyLimits
