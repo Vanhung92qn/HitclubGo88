@@ -53,6 +53,12 @@ Mục mới nhất ở trên cùng.
   16:42, 601 khung. Hồ Chí Minh, Đồng Tháp, Cà Mau đều đi từ 0 đến 18 số qua đúng 18 bước, mỗi bước thêm 1 số, không lùi; số đầu 16:18:40, số cuối
   16:39:28. Bảng lúc 16:42 trùng cả số lẫn thứ tự với `game.lode_sheet`, giữ lúc 16:44:00 (`sheet_from` 4), và không đổi sau khi giữ. Log game host 45
   phút 0 cảnh báo, 0 lỗi. Reconcile sạch (11.452 tài khoản, 471.113 giao dịch, 998.774 bút toán, outbox 0). Chưa xem bằng giao diện client thật.
+- **Kiểm tiếp miền Trung và miền Bắc 02/11 (đạt)**, cùng game host, một người xem nối từ 16:44 đến 18:49. Huế và Phú Yên đi từ 0 đến 18 số qua đúng 18
+  bước (số đầu 17:15:12, số cuối 17:26:18), giữ lúc 17:35:30. Miền Bắc đi từ 0 đến 27 số qua đúng 27 bước, giải nhất trước, đặc biệt sau cùng (18:15:25
+  đến 18:30:16), giữ lúc 18:32:30. Mỗi bước thêm 1 số, không lùi; 601 số trên đường đi đều là phần đầu đúng của bảng cuối; bảng trùng cả số lẫn thứ tự
+  với `game.lode_sheet` (`sheet_from` 4) và không đổi sau khi giữ. Bộ đọc riêng của miền Bắc lần đầu chạy trên kỳ xổ thật. Log game host 3 giờ: 31.608
+  dòng đều mức `Information`, 0 cảnh báo, 0 lỗi. Reconcile sạch (11.569 tài khoản, 477.913 giao dịch, 1.015.352 bút toán, outbox 0). Vẫn chưa xem bằng
+  giao diện client thật.
 - **Cạm bẫy**:
   - "Bảng đang hiện bị lùi" lần đầu **vẫn xanh** ⇒ thêm bài `A_board_shown_does_not_give_way_to_one_with_fewer_numbers_and_does_to_one_with_more`,
     đột biến lại mới đỏ.
