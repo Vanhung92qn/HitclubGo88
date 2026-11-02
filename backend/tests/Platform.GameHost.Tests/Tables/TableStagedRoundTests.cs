@@ -279,6 +279,18 @@ public sealed class TableStagedRoundTests
             $"A round held {Policy.StagedHold}, with half an hour for its turns, may outlive {LedgerReconciler.CardRoundOutlivesItsHostAfter}: the reconciliation would report its host as hanging.");
     }
 
+    /// <summary>
+    /// The glance keeps saying a permit runs after its minute is up, until the next round or person clears it: what keeps bots
+    /// from a start the table refuses, again and again, is the director's window ending first (the lead's review of aeaecb2).
+    /// </summary>
+    [Fact]
+    public void The_directors_window_for_a_staged_start_ends_before_the_tables_permit()
+    {
+        Assert.True(
+            CardBotDirector.StageWindow < Policy.StagePermit,
+            $"The bots may start for {CardBotDirector.StageWindow}, the table permits {Policy.StagePermit}: past the permit the glance still says yes and the table refuses.");
+    }
+
     [Fact]
     public async Task At_a_table_that_counts_down_a_permit_starts_the_countdown_of_machines_alone_and_it_deals_them()
     {

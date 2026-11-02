@@ -5,6 +5,15 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Bot game bài: sửa hai điểm thấp từ lượt soát của lead (`aeaecb2`, `ff5e278`)
+
+Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migration, dây.
+
+- **`InviteOwed` (`TableActor.Countdown.cs`, `InviteOnceBought`):** lần mua đầu bị từ chối để lại món nợ mời; ghế vẫn được mời ở cuối pha kết quả; lần mua sau gửi thêm một `204`, trang Liêng đếm các lời mời này. Giờ mời trực tiếp thì xoá nợ. Lead mới suy từ mã; bài mới `A_seat_invited_by_the_end_of_a_result_owes_no_second_invitation_to_the_buy_in_after_a_refused_one` tái hiện được: đỏ trước khi vá (2 lời mời), xanh sau khi vá.
+- **`StageWindow` và `StagePermit`:** `TableGlance.StagePermit` vẫn true sau khi giấy phép hết hạn. Giữ nguyên hành vi; thêm bài `The_directors_window_for_a_staged_start_ends_before_the_tables_permit` để ràng buộc 50 s < 60 s không còn chỉ nằm trong comment. `StageWindow` chuyển sang `public` cho bài này.
+- **Kiểm:** CardBot + `TableStackTests` + `TableStagedRoundTests` 127 bài xanh; không chạy bộ đầy đủ, không chạy bài PostgreSQL, chưa thử client thật. Đột biến: `StageWindow` = 70 s ⇒ bài ghép số đỏ, đã khôi phục.
+- **Đính chính số phế ván dàn sẵn:** mục `aeaecb2` ghi khoảng 7 triệu xu/ngày, ngoại suy từ 43 phút. Lead đo 7 giờ: 3.098.496 xu, khoảng 10,6 triệu xu/ngày, tức khoảng 0,02% của 45,4 tỷ xu trong ví bot.
+
 ## 2026-11-01 — Bot đánh như người, đợt 1: nhịp nghĩ và số bot cả 5 game, não người Tiến Lên, Sâm
 
 - **LIVE prod `aeaecb2`** (chủ dự án duyệt `--without-ci`; chỉ gamehost đổi bản, host blue 04:12:55 UTC ngày 2/11; game-probe PASS 17 game). Kiểm sống:

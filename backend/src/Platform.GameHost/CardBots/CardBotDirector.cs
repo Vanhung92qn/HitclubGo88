@@ -99,7 +99,7 @@ internal sealed class CardBotDirector(
     // How soon the bots a person left go on playing among themselves: as players would.
     private static readonly TimeSpan AfterPersonLeast = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan AfterPersonMost = TimeSpan.FromSeconds(6);
-    private static readonly TimeSpan StageWindow = TimeSpan.FromSeconds(50);
+    public static readonly TimeSpan StageWindow = TimeSpan.FromSeconds(50);
 
     private readonly FrozenDictionary<int, ITableGame> _tableGames = tableGames.ToFrozenDictionary(game => game.GameId);
     private readonly FrozenDictionary<int, ICardBotGame> _botGames = botGames.ToFrozenDictionary(game => game.GameId);
