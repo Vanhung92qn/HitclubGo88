@@ -5,6 +5,15 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Blackjack bước 1: luật thuần `Games.Blackjack` (nhánh `game/blackjack`)
+
+- **Quyết định:** chủ dự án duyệt theo đề xuất mọi câu của `THIET-KE-BLACKJACK.md` §2, §3, §11 (phương án A; 12 bàn cố định; `mM` 10×, `MB` 100×; phế 0; xáo mỗi ván; peek; lượt 15 s).
+- **Việc:** `backend/src/Games.Blackjack` (`Card`, `Shoe`, `Hand`, `Round`, `Settlement`, `TableLimits`, `BlackjackClock`), `tools/blackjack-diff`, `e2e/blackjack-rules.mjs`, corpus `e2e/testdata/blackjack-money.jsonl`.
+- **Kiểm:** 69 bài, 100.000 ván; 6.045 tay đối chứng mã client 0 lệch; bản đọc tiền thứ hai 1.500 ván khớp từng đồng. Đột biến: Xì Dách trả 2:1 (5 bài đỏ), tay tách đảo thứ tự lá (2), nhà cái rút ở 17 (4); đều khôi phục.
+- **Cạm bẫy:** bundle gốc viết `_i.QUAC` không định nghĩa số ở đâu trong module; mã khôi phục được build dùng số `0/1/3` (`AloneBlackJackPointIndicator.ts:178`), nên công cụ kiểm dòng đó thay vì tin bundle. Ván kết thúc bằng Xì Dách nhà cái có các tay `Done = false`: chưa ai chơi.
+
+---
+
 ## 2026-11-01 — Blackjack (gid 13): hợp đồng dây + thiết kế và plan, chờ duyệt (nhánh `game/blackjack`)
 
 - **Việc:** đọc toàn bộ client Blackjack + ảnh luật + hai khung mẫu; viết `docs/HOP-DONG-BLACKJACK.md`, `docs/THIET-KE-BLACKJACK.md`. Chưa có mã.

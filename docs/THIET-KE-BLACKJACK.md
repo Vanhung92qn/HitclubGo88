@@ -1,6 +1,6 @@
 # Thiết kế — Blackjack (gid 13)
 
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + plan của làn `game/blackjack`. **CHỜ chủ dự án duyệt (§2, §3, §11); chưa có mã.**
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + plan của làn `game/blackjack`. **Chủ dự án DUYỆT THEO ĐỀ XUẤT 2026-11-02** (§2 phương án A, §3, §11 mọi câu). Tiến độ: §10.
 Hợp đồng dây: `HOP-DONG-BLACKJACK.md` (viết tắt client ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
 
 **Mục lục.** 1 Phạm vi · 2 Quyết định đầu tiên: mô hình tiền (A/B) · 3 Luật · 4 Kiến trúc · 5 Lược đồ · 6 Đường tiền · 7 Người lái, người kể, ghế
@@ -181,7 +181,9 @@ Sau mỗi bước: test vùng mình, `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, co
 Giai đoạn sau: set bài nhà cái, auto thua, trang admin (sau khi lõi lên prod).
 ```
 
-## 11. Câu hỏi cho chủ dự án (đều có đề xuất)
+**Bước 1 xong 2026-11-02:** 69 bài (100.000 ván qua mọi nước đi, cả corpus tiền và corpus client); `tools/blackjack-diff` đối chứng mã client đang chạy trên 6.045 tay, 0 lệch; `e2e/blackjack-rules.mjs` đọc lại 1.500 ván khớp từng đồng. Xì Dách người chơi còn lại (không tay nào nhà cái đổi được) ⇒ nhà cái không rút, mở rộng tự nhiên của Q7.
+
+## 11. Quyết định (chủ dự án duyệt theo đề xuất 2026-11-02)
 
 | # | Câu hỏi | Đề xuất | Lựa chọn khác |
 |---|---|---|---|
