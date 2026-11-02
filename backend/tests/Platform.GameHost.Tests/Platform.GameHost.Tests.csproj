@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\src\Games.Poker\Games.Poker.csproj" />
     <!-- Xì Tố's rounds are played behind the table seams with its pure rules (XiTo/). -->
     <ProjectReference Include="..\..\src\Games.XiTo\Games.XiTo.csproj" />
+    <ProjectReference Include="..\..\src\Games.Blackjack\Games.Blackjack.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -44,6 +45,7 @@
     <Compile Include="..\Platform.Ledger.Tests\BauCua\BauCuaWorld.cs" Link="Infrastructure\BauCuaWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\XocDia\XocDiaWorld.cs" Link="Infrastructure\XocDiaWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\LoDe\LoDeWorld.cs" Link="Infrastructure\LoDeWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Blackjack\BlackjackWorld.cs" Link="Infrastructure\BlackjackWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\LedgerProbe.cs" Link="Infrastructure\LedgerProbe.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />

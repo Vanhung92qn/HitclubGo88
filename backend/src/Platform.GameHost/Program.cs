@@ -2,6 +2,7 @@ using Platform.GameHost.Games;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
+using Platform.GameHost.Games.Blackjack;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.SieuToc;
@@ -36,6 +37,7 @@ builder.Services.AddBauCuaClassic(builder.Configuration);
 builder.Services.AddXocDiaTuLinh();
 builder.Services.AddXocDiaClassic();
 builder.Services.AddRongHo(builder.Configuration);
+builder.Services.AddBlackjack();
 builder.Services.AddLoDeSieuToc(builder.Configuration);
 builder.Services.AddLoDeClassic(builder.Configuration);
 

@@ -190,6 +190,26 @@ public sealed partial class BlackjackRoundStore(NpgsqlDataSource dataSource, Pos
             },
             cancellationToken);
 
+    /// <summary>The room the player sits at, or null.</summary>
+    public async Task<short?> ReadSeatRoomAsync(long playerId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT room FROM game.blackjack_seat WHERE game_id = $1 AND player_id = $2 AND left_at IS NULL", QuickStatement);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Bigint(playerId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short room ? room : null;
+    }
+
+    /// <summary>The room's live round, or null: what a command names. Whether the command applies to it is decided under the locks, on the round itself.</summary>
+    public async Task<long?> ReadLiveRoundAsync(short room, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT id FROM game.blackjack_round WHERE game_id = $1 AND room = $2 AND status NOT IN (6, 8) ORDER BY id DESC LIMIT 1",
+            QuickStatement);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(room));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long id ? id : null;
+    }
+
     /// <summary>The players this host still watches: their seats stay.</summary>
     public async Task TouchSeatsAsync(IReadOnlyCollection<long> players, CancellationToken cancellationToken)
     {

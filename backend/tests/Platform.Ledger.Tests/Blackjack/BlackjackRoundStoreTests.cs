@@ -259,7 +259,8 @@ public sealed class BlackjackRoundStoreTests(PostgresFixture fixture)
             await world.MoveAsync(round, player, MoveKind.Split, Stacked.After([C(9), C(9, 1), C(10), hole], C(2), C(3)), Ct);
             await world.MoveAsync(round, player, MoveKind.Stand, cancellationToken: Ct);
             var read = await db.ScalarAsync<string>("SELECT string_agg(body::text, E'\n' ORDER BY seq) FROM game.blackjack_event");
-            return read.Split('\n');
+            // The player's id is the test run's, and the one thing that may differ.
+            return read.Replace(player.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), "P", StringComparison.Ordinal).Split('\n');
         }
 
         var one = await TellAsync(C(8));
