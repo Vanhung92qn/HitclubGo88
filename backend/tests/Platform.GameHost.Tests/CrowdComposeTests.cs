@@ -47,10 +47,11 @@ public sealed class CrowdComposeTests
         var switches = Environment()
             .Where(line => line.Key is SicboBotOptions.VirtualTopEnabledKey or BauCuaBotOptions.VirtualTopEnabledKey or XocDiaTuLinhHosting.VirtualTopEnabledKey
                 or Platform.GameHost.Games.RongHo.RongHoBotOptions.VirtualTopEnabledKey or Platform.GameHost.Games.Baccarat.BaccaratBotOptions.VirtualTopEnabledKey or Platform.GameHost.Games.Roulette.RouletteBotOptions.VirtualTopEnabledKey
-                or Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotOptions.VirtualTopEnabledKey)
+                or Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotOptions.VirtualTopEnabledKey
+                or Platform.GameHost.Games.Aviator.AviatorBotOptions.VirtualTopEnabledKey)
             .ToList();
 
-        Assert.Equal(7, switches.Count);
+        Assert.Equal(8, switches.Count);
         foreach (var (key, value) in switches)
         {
             var on = string.Equals(Regex.Match(value, @"^\$\{\w+:-(?<default>.*)\}$") is { Success: true } fromEnv ? fromEnv.Groups["default"].Value : value, "true", StringComparison.OrdinalIgnoreCase);
@@ -62,6 +63,7 @@ public sealed class CrowdComposeTests
                 Platform.GameHost.Games.Baccarat.BaccaratBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.Baccarat.BaccaratOptions.KimTai.GameId,
                 Platform.GameHost.Games.Roulette.RouletteBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.Roulette.RouletteOptions.ThreeD.GameId,
                 Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocOptions.GameId,
+                Platform.GameHost.Games.Aviator.AviatorBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.Aviator.AviatorGame.GameId,
                 _ => XocDiaTuLinhWire.GameId,
             };
             Assert.True(!on || uses.Of(gameId) is { Racers: > 0 }, $"{key} is on and game {gameId} names no racers");
@@ -84,7 +86,7 @@ public sealed class CrowdComposeTests
     }
 
     // Production's crowd split, as a host reads it from the compose file's Crowd__ lines.
-    private static CrowdUses ProductionUses()
+    internal static CrowdUses ProductionUses()
     {
         var lines = Environment().Where(line => line.Key.StartsWith("Crowd:", StringComparison.Ordinal)).ToList();
         // A key set twice (two services, one anchor) must say the same.
@@ -98,7 +100,7 @@ public sealed class CrowdComposeTests
     private static List<(string Key, string Value)> Environment() =>
         [.. File.ReadLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml"))
             .Select(line => line.Trim())
-            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe)__\w+:"))
+            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator)__\w+:"))
             .Select(line => line.Split(':', 2))
             .Select(pair => (pair[0].Replace("__", ":", StringComparison.Ordinal), pair[1].Trim().Trim('"')))];
 

@@ -59,6 +59,7 @@ public sealed partial class LedgerCompactor(
         (LedgerReferenceKind.SlotSpin, "slots"),
         (LedgerReferenceKind.TrenDuoiSession, "trenduoi"),
         (LedgerReferenceKind.RouletteRound, "roulette"),
+        (LedgerReferenceKind.AviatorRound, "aviator"),
     ];
 
     /// <summary>Candidates a batch is cut from, in the order they ended.</summary>

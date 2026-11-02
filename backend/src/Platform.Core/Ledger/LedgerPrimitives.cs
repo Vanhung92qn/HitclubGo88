@@ -49,6 +49,8 @@ public enum AccountKind : short
     TrenDuoiSessionEscrow = 29,
     /// <summary>A Roulette round's escrow (gid 427, 3D): owned by its <c>game.roulette_round.id</c> (V190). (27–29 are other lanes'.)</summary>
     RouletteRoundEscrow = 60,
+    /// <summary>An Aviator round's escrow (gid 506): owned by its <c>game.aviator_round.id</c> (V200). Holds the stakes of its open bets.</summary>
+    AviatorRoundEscrow = 61,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -163,6 +165,8 @@ public static class LedgerReferenceKind
     public const short TrenDuoiSession = 16;
     /// <summary>A Roulette round (<c>game.roulette_round.id</c>, every version of the family): its bets, its cancels, its settlement or its void. (14–16 are other lanes'.)</summary>
     public const short RouletteRound = 17;
+    /// <summary>An Aviator round (<c>game.aviator_round.id</c>): its bets, its cash-outs and its crash, or its void. (14 to 17 are other lanes'.)</summary>
+    public const short AviatorRound = 18;
 }
 
 public static class MoneyLimits

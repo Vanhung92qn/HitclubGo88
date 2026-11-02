@@ -31,6 +31,7 @@ public sealed class DependencyRulesTests
         "src/Games.Baccarat/Games.Baccarat.csproj",
         "src/Games.Roulette/Games.Roulette.csproj",
         "src/Games.RongHo/Games.RongHo.csproj",
+        "src/Games.Aviator/Games.Aviator.csproj",
         "src/Games.LoDe/Games.LoDe.csproj",
         "src/Games.Poker/Games.Poker.csproj",
         "src/Games.XiTo/Games.XiTo.csproj",

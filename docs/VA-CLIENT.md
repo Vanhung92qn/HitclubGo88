@@ -321,6 +321,15 @@ Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
 - `r000/Config3959.ts`: `CHAT_CONFIG: {LIMIT_CHAT_MONEY: -1}` (`ChatPopup3959.ts:702`).
 - `r000/DataStore3959.ts`: `getMinChatAmount` trả -1 khi server không gửi `mc` (`ChatPopup3959.ts:317, 512`).
 - Kiểm: server không gửi `mc`; `e2e/roulette-flow` chạy trên chính bản build này, PASS 60/60, có khách ảo nói chuyện, 0 lỗi trang. Chưa kiểm riêng ô nhập chat của người chơi với số dư thấp.
+## Aviator — vá client #19: socket mở đầu nối Dual kèm token (2026-11-01, nhánh `aviator/client` = `d14d6eb9`, CHƯA phát hành)
+
+`AviatorWSURL` chỉ có khoá `ws_aviator` của `endpoints.json`, không có khoá get-bid và không được `setSocketTokens` gắn token (`grep AviatorWSURL Client/assets` ra đúng hai dòng) ⇒ game không kết nối được. Kỹ thuật, người chơi không thấy khác; cùng cách vá #12 của Rồng Hổ.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `d14d6eb9` | `assets/aviator/_restored_scripts/r005/AviatorNetWorkHandler.ts:131` | `l.AviatorWSURL` → `__EP.url('ws_aviator') \|\| l.DualWSURL.split("?")[0]`, thêm `"?token=" + l.wsToken` | Zone `XGame` phục vụ chung chỗ Dual (`THIET-KE-AVIATOR.md` §4): không đổi `endpoints.json`, Caddy, get-bid | Phía server: `SocketGatewayTests.Aviator` nối `/ws/dual` với đúng khung LogIn của client. Trình duyệt thật: lead kiểm sau khi gộp và phát hành (socket mở `/ws/dual?token=…`, không có yêu cầu tới `khong-cau-hinh.invalid`) |
+
+Nhánh được tạo không qua checkout (`git commit-tree` trên `origin/main` `8995432d`), thư mục làm việc `C:\SourceCode\Client` không đổi. Lead gộp và build bằng `tools/build-web.ps1` như mọi vá.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

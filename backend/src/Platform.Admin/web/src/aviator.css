@@ -1,0 +1,36 @@
+/* Aviator's admin page: the round running, its lever, its log. Colours from the panel's tokens only. */
+.av-stage { padding: 1.25rem; margin-bottom: 1rem; }
+.av-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.av-gn { font-weight: 700; font-size: 1.1rem; }
+.av-state { padding: .15rem .6rem; border-radius: var(--pill); font-size: .8rem; background: var(--surface-2); color: var(--text-muted); }
+.av-state.betting { background: rgba(var(--accent-rgb), .15); color: var(--accent); }
+.av-state.flying { background: rgba(var(--success-rgb), .15); color: var(--success); }
+.av-state.crashed { background: rgba(var(--danger-rgb), .15); color: var(--danger); }
+
+.av-rate { font-size: clamp(2.5rem, 9vw, 4.5rem); font-weight: 800; line-height: 1.15; margin: .5rem 0 1rem; font-variant-numeric: tabular-nums; color: var(--text-faint); }
+.av-rate.flying { color: var(--success); }
+.av-rate.crashed { color: var(--danger); }
+
+.av-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: 0; }
+.av-facts dt { font-size: .75rem; color: var(--text-muted); }
+.av-facts dd { margin: .1rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.av-levers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.av-title { font-size: .95rem; font-weight: 600; margin: 0 0 .75rem; }
+.av-input { max-width: 6rem; }
+.av-levers .row-confirm { justify-content: flex-start; }
+.av-hint { margin: .6rem 0 0; }
+
+.av-road { display: flex; flex-wrap: wrap; gap: .3rem; }
+.av-chip { padding: .1rem .45rem; border-radius: var(--radius-sm); font-size: .75rem; font-variant-numeric: tabular-nums; background: var(--surface-2); color: var(--text-muted); border: 1px solid transparent; }
+.av-chip.high { color: var(--success); }
+.av-chip.steered { border-color: var(--warning); }
+
+.av-log { list-style: none; margin: 0; padding: 0; max-height: 18rem; overflow-y: auto; font-size: .85rem; }
+.av-log li { padding: .35rem 0; border-bottom: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+.av-log li:last-child { border-bottom: 0; }
+
+.av-toasts { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; z-index: 50; }
+.av-toast { max-width: 28rem; padding: .6rem .9rem; border-radius: var(--radius-sm); background: var(--elevated); border: 1px solid var(--border); font-size: .875rem; }
+.av-toast.ok { border-color: var(--success); }
+.av-toast.err { border-color: var(--danger); }

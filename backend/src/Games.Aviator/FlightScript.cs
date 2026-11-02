@@ -1,0 +1,162 @@
+namespace Games.Aviator;
+
+/// <summary>What happens in the sky at one moment of a flight, as frame 914 names it (<c>bId</c>, AviatorController.ts:118-124).</summary>
+public enum FlightEventKind
+{
+    /// <summary>Nothing passes: the bird only moves between lanes (any other number does that, AviatorGamePlay.ts:208-210).</summary>
+    None = 0,
+
+    /// <summary>A feather, which the bird takes. Five in a round is the jackpot on the client (AviatorJackpotObject.ts:193-195).</summary>
+    Feather = 1,
+
+    /// <summary>A meteorite the bird dodges.</summary>
+    Meteorite = 2,
+
+    /// <summary>The meteorite that kills. Only ever told once the round has crashed in the database.</summary>
+    Crash = 3,
+
+    /// <summary>A feather and a meteorite on one lane: the bird dodges both, and the feather does not count.</summary>
+    FeatherAndMeteorite = 4,
+
+    /// <summary>The bird goes for a feather and the meteorite kills it. As <see cref="Crash"/>: told only after the crash.</summary>
+    CrashAtFeather = 5,
+}
+
+/// <summary>One moment of a flight: frame 914 without its rate. Lanes are the client's, 1..3.</summary>
+/// <param name="Ms">When, in milliseconds of flight.</param>
+/// <param name="Lane">The bird's lane before it moves (<c>cL</c>).</param>
+/// <param name="EventLane">The lane of what passes (<c>aL</c>).</param>
+/// <param name="Kind">What passes (<c>bId</c>).</param>
+/// <param name="Shift">How many lanes the bird moves (<c>aId</c>): it ends on <c>Lane + Shift</c>.</param>
+public readonly record struct FlightEvent(long Ms, int Lane, int EventLane, FlightEventKind Kind, int Shift);
+
+/// <summary>
+/// The sky of a flight, the same on every host: a pure function of a seed that is drawn independently of the crash point, and
+/// that takes no crash point. 🔴 So nothing told before the crash can say anything about it (docs/THIET-KE-AVIATOR.md §3.5):
+/// the signature is the guarantee, and a test holds it. The seed is a cryptographic draw; the mixing here only spreads it.
+/// </summary>
+public sealed class FlightScript
+{
+    /// <summary>Feathers a round may show: five is the client's jackpot, and the core has none (the owner's Q4).</summary>
+    public const int MostFeathers = 4;
+
+    /// <summary>The lane a flight starts on (AviatorSpaceShip: <c>_currentLine = 1</c>, the client's 0-based middle).</summary>
+    public const int FirstLane = 2;
+
+    private const int Lanes = 3;
+    private const int LeastGapMs = 1_000;
+    private const int MostGapMs = 2_500;
+
+    private readonly long _seed;
+    private readonly FlightEvent[] _events;
+
+    private FlightScript(long seed, FlightEvent[] events)
+    {
+        _seed = seed;
+        _events = events;
+    }
+
+    /// <summary>Every moment of the flight, the first at its start, each at least a second after the one before (a lane change takes 0.8 s).</summary>
+    public IReadOnlyList<FlightEvent> Events => _events;
+
+    /// <summary>A seed for a new round, from <paramref name="source"/>.</summary>
+    public static long DrawSeed(IRandomSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return ((long)source.NextBelow(int.MaxValue) << 31) | (uint)source.NextBelow(int.MaxValue);
+    }
+
+    public static FlightScript Of(long seed)
+    {
+        var state = (ulong)seed;
+        var events = new List<FlightEvent> { new(0, FirstLane, FirstLane, FlightEventKind.None, 0) };
+        var lane = FirstLane;
+        var feathers = 0;
+        var ms = 0L;
+        while (true)
+        {
+            ms += LeastGapMs + (long)(Next(ref state) % (MostGapMs - LeastGapMs + 1));
+            if (ms >= RateCurve.FullFlightMs)
+            {
+                return new FlightScript(seed, [.. events]);
+            }
+
+            var roll = Next(ref state) % 100;
+            var kind = roll switch
+            {
+                < 20 => FlightEventKind.None,
+                < 65 => FlightEventKind.Meteorite,
+                < 80 => FlightEventKind.Feather,
+                _ => FlightEventKind.FeatherAndMeteorite,
+            };
+            if (kind == FlightEventKind.Feather && feathers == MostFeathers)
+            {
+                kind = FlightEventKind.Meteorite;
+            }
+
+            // What passes comes down the bird's own lane (AviatorGamePlay.ts:223), so the bird moves out of its way; only a
+            // feather, flown to the bird from its lane, lets it stay.
+            var shift = ShiftFrom(lane, kind == FlightEventKind.Feather, Next(ref state));
+            var eventLane = lane;
+            if (kind == FlightEventKind.Feather)
+            {
+                feathers++;
+                eventLane = lane + shift;
+            }
+
+            events.Add(new FlightEvent(ms, lane, eventLane, kind, shift));
+            lane += shift;
+        }
+    }
+
+    /// <summary>The bird's lane at <paramref name="ms"/> of flight, as a table joined mid-flight says it (<c>cL</c>).</summary>
+    public int LaneAt(long ms)
+    {
+        var last = _events[0];
+        foreach (var flightEvent in _events)
+        {
+            if (flightEvent.Ms > ms)
+            {
+                break;
+            }
+
+            last = flightEvent;
+        }
+
+        return last.Lane + last.Shift;
+    }
+
+    /// <summary>The feathers taken by <paramref name="ms"/> of flight, as a table joined mid-flight says it (<c>cji</c>).</summary>
+    public int FeathersBy(long ms) => _events.Count(e => e.Ms <= ms && e.Kind == FlightEventKind.Feather);
+
+    /// <summary>The moments after one time of the flight up to and including another.</summary>
+    public IEnumerable<FlightEvent> Between(long afterMs, long uptoMs) => _events.Where(e => e.Ms > afterMs && e.Ms <= uptoMs);
+
+    /// <summary>The frame of the crash at <paramref name="ms"/>. Its shape comes from the seed alone; only telling it is the crash's.</summary>
+    public FlightEvent CrashAt(long ms)
+    {
+        var state = (ulong)_seed ^ 0xC7A5_11D0_0000_0000UL;
+        var kind = Next(ref state) % 2 == 0 ? FlightEventKind.Crash : FlightEventKind.CrashAtFeather;
+        var lane = LaneAt(ms);
+        return new FlightEvent(ms, lane, lane, kind, 0);
+    }
+
+    // One of the moves the lane allows: the bird stays on the board. The middle lane has two moves, an outer lane one; staying
+    // is one more when it may stay.
+    private static int ShiftFrom(int lane, bool mayStay, ulong roll)
+    {
+        int[] moves = lane == 1 ? [1, 0] : lane == Lanes ? [-1, 0] : [-1, 1, 0];
+        var count = moves.Length - (mayStay ? 0 : 1);
+        return moves[(int)(roll % (ulong)count)];
+    }
+
+    // SplitMix64: not for money, only to spread the seed.
+    private static ulong Next(ref ulong state)
+    {
+        state += 0x9E37_79B9_7F4A_7C15UL;
+        var z = state;
+        z = (z ^ (z >> 30)) * 0xBF58_476D_1CE4_E5B9UL;
+        z = (z ^ (z >> 27)) * 0x94D0_49BB_1331_11EBUL;
+        return z ^ (z >> 31);
+    }
+}

@@ -76,6 +76,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.RongHoRound:
                     played.AddRange(await RongHoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.AviatorRound:
+                    played.AddRange(await AviatorAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.BaccaratRound:
                     played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -244,6 +247,40 @@ internal static class HistoryRounds
             string.Join(", ", RongHoGates.Winning(new RongHoCoup(RongHoCard.OfKind(round.Faces[0]), RongHoCard.OfKind(round.Faces[1])))
                 .Select(gate => HistoryWords.RongHoGate((short)gate))),
             0))];
+    }
+
+    // Aviator (game.aviator_round: 506): what the player staked, and the rate the bird reached. A voided round has no result to say.
+    private static async Task<List<PlayedRound>> AviatorAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT r.id, r.game_id, r.gn, sum(b.stake)::bigint, r.crash_rate
+              FROM game.aviator_round AS r
+              JOIN game.aviator_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.crash_rate
+             ORDER BY r.id
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = ids });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+        var played = new List<PlayedRound>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var rate = reader.GetInt32(4);
+            played.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.AviatorRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "AV" + Number(reader.GetInt64(2)),
+                "Cược " + HistoryWords.Money(reader.GetInt64(3)),
+                string.Create(CultureInfo.InvariantCulture, $"x{rate / 100}.{rate % 100:00}"),
+                0));
+        }
+
+        return played;
     }
 
     // Baccarat (game.baccarat_round: Kim Tài 420): the gates bet, and the gates the coup won. Faces holds the Player's cards,
@@ -456,6 +493,7 @@ internal static class HistoryWords
         12 => "Bầu Cua",
         14 => "Xóc Dĩa Tứ Linh",
         507 => "Rồng Hổ",
+        506 => "Sun Phụng",
         420 => "Baccarat",
         206 => "Trên Dưới",
         427 => "Roulette",

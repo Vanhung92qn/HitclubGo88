@@ -11,6 +11,12 @@ public static class DualWire
 {
     public const string Zone = "ShakeDisk";
 
+    /// <summary>
+    /// The zone Aviator's socket says (AviatorNetWorkHandler.ts:74). The gateway serves it where it serves <see cref="Zone"/>: the
+    /// plugin names the game either way (docs/THIET-KE-AVIATOR.md section 4).
+    /// </summary>
+    public const string XGameZone = "XGame";
+
     /// <summary>Into a game's table (or the table list): its snapshot, then what it narrates.</summary>
     public const long Subscribe = 1950;
 
