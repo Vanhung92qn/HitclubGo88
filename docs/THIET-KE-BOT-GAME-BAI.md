@@ -1,6 +1,6 @@
 # Thiết kế: Bot game bài — bot ví chơi như cao thủ + bảng điều khiển bot trong admin
 
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Bước 1–8 xong (§9). **2026-10-29: bot ngồi chờ thật (§4.7, hướng D)** — số ở sảnh là bot ngồi thật, lõi bàn không chia ván không có người. **2026-10-30: ván dàn sẵn chờ người (§4.8, phần E)** — mỗi bể từ 3 ghế một ván bot đánh tới gần cuối rồi đứng chờ, khoảng 30% lần vào gặp ván đó. **2026-10-31: chủ dự án đổi hướng — một não "Siêu cao thủ" nhìn bài, biết nhả, mỗi bể một bàn (§4.9, phần F): LIVE prod `1c556c9`, kiểm sống.** **2026-11-01: đợt 1 bot đánh như người, số bot có vào có ra (§4.10).**
+Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã chốt toàn bộ (§10, §11, §12) và cho triển khai (2026-10-28)**. Gỡ lỗ mặc định **Nhẹ** (bias, gỡ từ từ, không bất chấp). Bước 1–8 xong (§9). **2026-10-29: bot ngồi chờ thật (§4.7, hướng D)** — số ở sảnh là bot ngồi thật, lõi bàn không chia ván không có người. **2026-10-30: ván dàn sẵn chờ người (§4.8, phần E)** — mỗi bể từ 3 ghế một ván bot đánh tới gần cuối rồi đứng chờ, khoảng 30% lần vào gặp ván đó. **2026-10-31: chủ dự án đổi hướng — một não "Siêu cao thủ" nhìn bài, biết nhả, mỗi bể một bàn (§4.9, phần F): LIVE prod `1c556c9`, kiểm sống.** **2026-11-01: đợt 1 bot đánh như người, số bot có vào có ra (§4.10): LIVE prod `aeaecb2`, kiểm sống.**
 
 ## Mục lục
 
@@ -840,6 +840,7 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
   ở lại chờ; `reconcile` sạch. Chi tiết: `docs/NHAT-KY.md`.
 - **Bước 11 XONG + kiểm sống (2026-10-31, prod `1c556c9`):** phần F (§4.9). Mỗi bể đúng một bàn, ô = số người ở bàn; rời bàn ⇒ 16 s sau ba bot tự chia ván, 0 nước máy,
   vào lại đúng bàn đang chơi; cần gạt `give` · `win` ở cả 5 game có nhật ký; net + phế = 0; `reconcile` sạch. Chi tiết: `docs/NHAT-KY.md`.
+- **Bước 12 đợt 1 XONG + kiểm sống (2026-11-02, prod `aeaecb2`):** ô rẻ 2–3 bot 81%, 5–6 bot 16%, đổi số khoảng 7 lần trong 35 phút; bấm 20 lần ở 5 ô rẻ Tiến Lên 4 ghế thì 11 lần vào giữa ván; nước đầu 7,3–10,9 s sau chia; 183 ván, 0 nước máy, 0 dòng Error, `reconcile` sạch. Đợt 2 chờ chủ dự án chơi. Chi tiết: `docs/NHAT-KY.md`.
 - Mỗi bước deploy thẳng production (chính sách lab). Anh test; tôi kiểm bằng buồng lái và `verify.sh`.
 - Phần chạm khung bàn ngoài 3 tệp đóng băng (vd. director đọc ảnh nhanh các bàn): tôi làm và báo lead, như lần can thiệp chia bài.
 

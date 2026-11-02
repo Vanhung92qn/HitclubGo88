@@ -7,6 +7,13 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-11-01 — Bot đánh như người, đợt 1: nhịp nghĩ và số bot cả 5 game, não người Tiến Lên, Sâm
 
+- **LIVE prod `aeaecb2`** (chủ dự án duyệt `--without-ci`; chỉ gamehost đổi bản, host blue 04:12:55 UTC ngày 2/11; game-probe PASS 17 game). Kiểm sống:
+  - **Số bot theo ô** (mẫu mỗi phút trên DB, 35 phút, 75 bể, 0 mẫu mất): 5 mức đầu bàn từ 3 ghế 2–3 bot 81%, 5–6 bot 16%; 3 mức kế 1–2; mức đắt 1 (73%) hoặc 2. Mỗi ô rẻ đổi số khoảng 7 lần trong 35 phút. Tiến Lên 4 ghế, mức 100: `24666555554222222233222222221333333`.
+  - **Vào giữa ván** (client thật, Tiến Lên 4 ghế, 4 lượt qua 5 ô rẻ, mỗi ô cách nhau 1 phút 40 giây): 11/20 lần vào lúc đang có ván. Mẫu DB: 69% thời gian bàn rẻ có ván, mức giữa 27%, mức đắt 17%, Solo 0%. **Cao hơn con số 30% chủ dự án chốt ngày 29/10**; lần này chủ dự án hỏi "làm gì thấy ván chơi dở", chờ chủ dự án chơi rồi chỉnh.
+  - **Nước đầu ván** (client thật, Tiến Lên 500, 4 ván): tới sau khi trang thấy bài 9,8 · 7,4 · 7,3 · 10,9 s, các bước sau cách nhau 0,6–8,9 s (có cả nước của buồng lái). Bốn nước mở: 4♦, 5♥, đôi 4, sảnh 10-J-Q-K. Chỉ đo ở Tiến Lên; Sâm, Phỏm, Liêng, Mậu Binh chơi mỗi game 2 ván trên client, không lỗi, chưa đo mốc giờ.
+  - **183 ván đã quyết toán, 0 nước máy** (12 ván có người, 171 ván dàn sẵn); net + phế = 0 cả 183; `verify.sh 1 4` PASS; 12 ván có người: 4 `give`, 8 `win`.
+  - 0 dòng Error ở gamehost trong 45 phút, 0 dòng `refused`; 0 bàn không người đầy ghế; 0 ghế người còn mở; `reconcile` sạch (11.173 tài khoản, 455.281 giao dịch).
+  - **Tải:** CPU gamehost 12–16% (trước 13%), 159–191 bot ngồi. Ván dàn sẵn 247 ván/giờ (trước khoảng 143), phế từ ví bot 213.842 xu trong 43 phút, khoảng 7 triệu xu/ngày nếu giữ nhịp này.
 - **Việc** (chủ dự án chơi thử, nhận xét; duyệt "cho 2 bàn", "theo đợt", "giữ ván thắng"; thiết kế và số đo: `THIET-KE-BOT-GAME-BAI.md` §4.10):
   - **Nhịp nghĩ** (`CardBotThinking`): nước đầu ván đợi hết hoạt cảnh chia rồi nhìn bài 0,8–2,5 s; nghĩ theo độ khó của nước (`CardBotEffort`); đánh nhiều lá lâu hơn; 5% dừng thêm 2–6 s; mỗi bot một tempo theo id.
   - **Số bot** (`CardBotPresence.InPool`): 5 mức đầu 2–3, lúc đông 5–6; 3 mức kế 1–2; còn lại 1–2; trôi theo phút. Bể có đủ bàn cho số bot (`TablesFor`), luôn chừa chỗ. Bàn rẻ: bot ngồi 5–25 phút, nghỉ giữa hai ván dàn 1–4 phút.
