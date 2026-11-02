@@ -13,6 +13,25 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **`StageWindow` và `StagePermit`:** `TableGlance.StagePermit` vẫn true sau khi giấy phép hết hạn. Giữ nguyên hành vi; thêm bài `The_directors_window_for_a_staged_start_ends_before_the_tables_permit` để ràng buộc 50 s < 60 s không còn chỉ nằm trong comment. `StageWindow` chuyển sang `public` cho bài này.
 - **Kiểm:** CardBot + `TableStackTests` + `TableStagedRoundTests` 127 bài xanh; không chạy bộ đầy đủ, không chạy bài PostgreSQL, chưa thử client thật. Đột biến: `StageWindow` = 70 s ⇒ bài ghép số đỏ, đã khôi phục.
 - **Đính chính số phế ván dàn sẵn:** mục `aeaecb2` ghi khoảng 7 triệu xu/ngày, ngoại suy từ 43 phút. Lead đo 7 giờ: 3.098.496 xu, khoảng 10,6 triệu xu/ngày, tức khoảng 0,02% của 45,4 tỷ xu trong ví bot.
+- **Lead soát lại bản vá:** đọc mã, không chạy lại test. Mọi lời mời ở khung đều qua `InviteOnceBought` hoặc đường trả nợ trong `OnBuyInAsync` (hai chỗ gọi `Invite`), nên không còn đường nào để lại nợ cũ. Tác động được đối chiếu ở `AlonePokerMessageManager.ts:194-198`: mỗi `204` gọi `handlePendingPlayers(true)`, trang tự rời bàn khi đếm đủ (`TableFrames.ReadyInvite`); áp cho cả Liêng, Poker, Xì Tố.
+
+## 2026-11-02 — Lead soát phần khung của đợt 1 "bot đánh như người" (`aeaecb2`) và `ff5e278`: không có lỗi cao / vừa, hai điểm thấp
+
+- **Cách soát:** đọc mã và đo trên production, không chạy lại test, không chạy client thật. `InviteOwed` đối chiếu với client
+  (`AlonePokerMessageManager.ts:117`, `:133`; `AlonePokerFullScreenGameView.ts:462`, `:465`, `:1384`).
+- **Kiểm hiện vật:** ba tệp đóng băng và `FrozenSeams/` không đổi, cả ở `b784d4a^..1c556c9` lẫn `1c556c9..aeaecb2` (pathspec đúng, thấy 6
+  tệp ở tip); `aeaecb2` và `ff5e278` không chạm `Platform.Infrastructure`, migration hay SQL; 8 giờ qua chỉ có 1 nước máy, của một ghế
+  người (ván #9489); log gamehost 7 giờ qua: 58.784 dòng, 0 Error / Critical, 2 Warning.
+- **Điểm thấp, gửi làn bot:** (1) `InviteOwed` không được xoá khi ghế được mời theo đường khác ⇒ lần mua chip sau có thể gửi thêm một
+  `204` (suy từ mã, chưa tái hiện); (2) `TableGlance.StagePermit` vẫn true sau khi giấy phép hết hạn. Hiện vô hại vì `StageWindow`
+  (50 s) ngắn hơn `StagePermit` (60 s), nhưng ràng buộc đó mới chỉ nằm trong comment, chưa có test.
+- **Số đo:** 7 giờ qua có 1.741 ván quyết toán, 13 ván có người, tổng phế 3.098.496 xu (gồm cả 13 ván đó). Theo nhịp này khoảng 10,6 triệu
+  xu/ngày, cao hơn nhiều con số ~800 nghìn của phần E, do §4.10 cho mức rẻ nghỉ 1–4 phút. Ví bot có 45,4 tỷ xu.
+- **Đính chính lượt soát phần F:** `ShowTruthToMachines` dùng `ITableRound.ViewOf`, là đường ảnh chụp nối lại, không phải đường lời kể
+  như lead đã nói; `Match` đọc `TableGlance.Held`, còn `IsHeld` là của bot.
+- **Cạm bẫy của chính lần soát:** `grep 'fail:|crit:'` đếm ra 0 trên log gamehost, nhưng log là JSON (`"LogLevel":"Error"`) nên mẫu đó
+  không bao giờ khớp. Pathspec đầu tiên cho phần F cũng trỏ sai chỗ `TableStoreContract.cs` (tệp ở `Platform.Infrastructure/Tables`) và vẫn
+  ra rỗng. Cả hai đều là "không thấy lỗi" mà chưa nhìn thấy dữ liệu (CLAUDE.md §4).
 
 ## 2026-11-01 — Bot đánh như người, đợt 1: nhịp nghĩ và số bot cả 5 game, não người Tiến Lên, Sâm
 
@@ -118,7 +137,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   - 0 dòng Error ở gamehost, không có `TruthNotShown`; 0 nước máy ở ghế bot (1 nước máy ở ghế của buồng lái, ván Phỏm #3381). 47 ván chỉ-bot đã quyết toán trong 18 phút đầu (đợt đầu sau khởi động), 0 nước máy. `reconcile` sạch: 8.865 tài khoản, 341.968 giao dịch. CPU gamehost 13%.
   - `verify.sh <gid> 2` báo FAIL khi hai ván mới nhất là ván dàn sẵn còn đang chơi ("không thấy ván nào"): hạn chế đã biết của công cụ; với 3 ván PASS, và 7 ván có người đã tính trực tiếp.
 - **Lead soát `b784d4a..1c556c9`:** không có phát hiện cao / vừa / thấp. Chuỗi sự thật tới bot: chỉ ghế máy đã gắn được đẩy, `TableAudience.SeeTruth` chặn theo `IMachineWatch`, không qua `Tell` / `TellSnapshot` / `Seal` (ba đường ra dây) ⇒ không rò lá úp.
-  Bỏ `_machinesDealt`: chốt chia ván, giấy phép một ván và nhịp của director vẫn giữ bất biến. Nhả / ván thắng chỉ chọn trong các bộ đã rút, không đụng tiền. Lead đọc mã trên tip và đo lại, không chạy lại test của làn; mục Phỏm `cs` rỗng tin theo trích dẫn client của làn.
+  Bỏ `_machinesDealt`: chốt chia ván, giấy phép một ván và nhịp của director vẫn giữ bất biến. Nhả / ván thắng chỉ chọn trong các bộ đã rút, không đụng tiền. Lead chỉ đọc mã trên tip, không đo gì và không chạy lại test của làn (đính chính 2026-11-02: bản đầu ghi "và đo lại" là sai); mục Phỏm `cs` rỗng tin theo trích dẫn client của làn.
   Đối chiếu của làn: trong `backend/src` chỉ `CardBotSeat` cài `IMachineWatch`; watch của socket (`Realtime/SeatWatch.cs:57`) chỉ cài `ISeatWatch`.
 - **Việc:** (thiết kế + số đo: `THIET-KE-BOT-GAME-BAI.md` §4.9.)
   - **B** — não nhìn bài từng game: Tiến Lên, Sâm tìm kiếm alpha-beta trên bài thật (`SightSearch`, ngân sách đếm nút nên vẫn thuần);
