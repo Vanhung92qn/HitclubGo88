@@ -5,6 +5,16 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Roulette 3D: trang admin bấm thử trên admin host thật, một lỗi giao diện điện thoại (nhánh `game/roulette`, chưa gộp, công tắc đóng)
+
+- **Đóng chỗ hở "chưa bấm trên admin thật":** cùng stack `e2e/roulette-local.mjs` thêm `Platform.Admin` thật (vai trò `backoffice_app`, HTTPS chứng chỉ tạm vì cookie `__Host-`, đăng nhập mật khẩu + mã TOTP tính từ URI của `--bootstrap-admin`), chỉ trên máy này, DB xoá sau khi chạy. 35/35 phép kiểm, đối chiếu DB: mã sai bị từ chối (audit `bad-totp`), hai cookie `Secure` + `Strict`, reload giữ phiên; tiền trên bảng = DB tại mỗi lần khoá (2 ván của client thật); auto thua 40 → 0; đặt 17 có người + ghi chú, huỷ; đặt 23 ⇒ ván đó ra 23, `steered`, cầu viền vàng; nổ hũ bị từ chối khi có số chờ, rồi nổ số 9 đúng 50.684.525, hũ về mầm; audit đủ; 0 lỗi trang, 0 lỗi 5xx. Kịch bản để ở scratchpad, không vào repo (đường dẫn cứng của máy này).
+- **Lỗi thấy nhờ xem ảnh, không phải nhờ số đo:** ở 400 px cột `2:1` đè lên các số 18–21: cột giữa `.rl-felt` là `minmax(0, 1fr)` nên co lại trong khi 12 ô số cần 500 px; trang vẫn "không tràn ngang" nên phép đo bề rộng thẻ xanh. Sửa: `minmax(500px, 1fr)`, bàn cuộn trong khung; đo lại: số hết ở 585, cột `2:1` bắt đầu ở 589. Không có test cho CSS, kiểm bằng ảnh.
+- **Một lần client thật 59/60:** khi có thêm Chrome thứ hai mở trang admin, phản hồi cược đầu về sau 3,4 s, quá mốc 3 s nên client tự `glt` (tiền vẫn đúng, tự nối lại). Phép phân biệt, cùng tải máy: flow một mình [2201, 1572, 781…] ms · flow + đọc bảng mỗi 2 s [2286, 1841, 304…] ms, cả hai 60/60 ⇒ **đọc bảng không làm chậm cược** (hàm đọc `STABLE`, không khoá dòng). Độ trễ do máy dùng chung và lượt cược đầu của tiến trình bản Debug mới chạy (hôm trước máy rảnh: 170–200 ms). 🔴 Chưa đo trên VPS: nếu lượt cược đầu sau mỗi lần deploy chậm tới 3 s thì client sẽ `glt` một lần.
+- 🔴 **Báo, không sửa (ngoài làn):** `Platform.Admin` không có trong `backend/Platform.slnx` (`origin/main` cũng vậy), chỉ biên dịch ở `backend/Dockerfile:44`. `dotnet build` của solution, test và mọi lần chạy trước đó của làn này **không biên dịch admin host**; lỗi biên dịch ở đó chỉ lộ lúc dựng image. Build riêng hôm nay: 0 lỗi, 0 cảnh báo.
+- **Gộp thử với `origin/main` (không ghi gì):** chỉ xung đột ở `CLAUDE.md` và `docs/NHAT-KY.md` (cùng thêm dòng).
+
+---
+
 ## 2026-11-01 — Roulette 3D (gid 427): tầng dây, host, client thật, admin, bàn ảo, hũ (bước D–I; nhánh `game/roulette`, chưa gộp, công tắc đóng)
 
 - **Dây + host (D, E):** `Platform.Protocol/Roulette`, `Games/Roulette/*` chép khuôn Baccarat. Khác: 🔴 đơn vị tiền từng ô (nghìn · triệu · trăm · nguyên; bộ dựng từ chối số không bội), không có pha 3, số chỉ ra ở `pfe` sau `COMMIT`. Huỷ đi chung hàng với lô cược của `RouletteBetWriter`, đúng thứ tự, giao dịch riêng, gửi lại cùng `request_id`; kết quả không rõ thì không trả gì (client hết 3 s tự `glt`). `pfe` mang `mn` đọc sau quyết toán, ví báo SAU khung (báo trước là lộ tiền thắng trước khi bi lăn). `Games/Cc30`, Sicbo, Baccarat không đổi dòng nào (`git diff --stat origin/main` rỗng); `SicboGatewayTests` + `BaccaratGatewayTests` 20/20 không sửa.

@@ -18,7 +18,8 @@
 .rl-result.green { background: var(--rl-green); }
 .rl-result.void { font-size: 14px; }
 
-.rl-felt { display: grid; grid-template-columns: 48px minmax(0, 1fr) 54px; grid-template-rows: auto auto auto; gap: 4px; overflow-x: auto; }
+/* The middle column holds the twelve numbers at their least (12 x 38 + 11 x 4 = 500 px): narrower, they would run under the 2:1 column; the felt scrolls instead. */
+.rl-felt { display: grid; grid-template-columns: 48px minmax(500px, 1fr) 54px; grid-template-rows: auto auto auto; gap: 4px; overflow-x: auto; }
 .rl-numbers { display: grid; grid-template-columns: repeat(12, minmax(38px, 1fr)); grid-template-rows: repeat(3, 44px); grid-auto-flow: row; gap: 4px; }
 .rl-columns { display: grid; grid-template-rows: repeat(3, 44px); gap: 4px; }
 .rl-dozens { grid-column: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
