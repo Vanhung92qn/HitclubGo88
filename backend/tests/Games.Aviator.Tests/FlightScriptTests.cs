@@ -1,0 +1,89 @@
+namespace Games.Aviator.Tests;
+
+/// <summary>The sky of a flight: drawn from a seed alone, always a sky the client can draw.</summary>
+public sealed class FlightScriptTests
+{
+    [Fact]
+    public void Ten_thousand_flights_stay_within_what_the_client_can_draw()
+    {
+        var source = new Seeded(507);
+        for (var flight = 0; flight < 10_000; flight++)
+        {
+            var events = FlightScript.Of(FlightScript.DrawSeed(source)).Events;
+            Assert.Equal(new FlightEvent(0, FlightScript.FirstLane, FlightScript.FirstLane, FlightEventKind.None, 0), events[0]);
+            Assert.True(events.Count(e => e.Kind == FlightEventKind.Feather) <= FlightScript.MostFeathers);
+            var lane = FlightScript.FirstLane;
+            for (var i = 0; i < events.Count; i++)
+            {
+                var e = events[i];
+                Assert.Equal(lane, e.Lane);
+                Assert.InRange(e.Lane + e.Shift, 1, 3);
+                Assert.InRange(e.EventLane, 1, 3);
+                Assert.False(e.Kind is FlightEventKind.Crash or FlightEventKind.CrashAtFeather, "A script never holds the crash.");
+                Assert.True(i == 0 || e.Ms - events[i - 1].Ms >= 1_000, "The bird needs 0.8 s to change lanes.");
+                Assert.True(e.Ms < RateCurve.FullFlightMs);
+                if (e.Kind == FlightEventKind.Feather)
+                {
+                    Assert.Equal(e.Lane + e.Shift, e.EventLane);
+                }
+                else if (i > 0)
+                {
+                    Assert.NotEqual(0, e.Shift);
+                }
+
+                lane = e.Lane + e.Shift;
+            }
+        }
+    }
+
+    [Fact]
+    public void One_seed_is_one_sky_on_every_host()
+    {
+        Assert.Equal(FlightScript.Of(123_456_789).Events, FlightScript.Of(123_456_789).Events);
+        Assert.NotEqual(FlightScript.Of(123_456_789).Events, FlightScript.Of(123_456_790).Events);
+    }
+
+    [Fact]
+    public void A_table_joined_in_flight_reads_the_lane_and_the_feathers_of_that_moment()
+    {
+        var script = FlightScript.Of(42);
+        Assert.Equal(FlightScript.FirstLane, script.LaneAt(0));
+        Assert.Equal(0, script.FeathersBy(0));
+        foreach (var e in script.Events)
+        {
+            Assert.Equal(e.Lane + e.Shift, script.LaneAt(e.Ms));
+            Assert.Equal(script.Events.Count(x => x.Ms <= e.Ms && x.Kind == FlightEventKind.Feather), script.FeathersBy(e.Ms));
+        }
+    }
+
+    [Fact]
+    public void The_crash_is_on_the_birds_lane_and_kills_it()
+    {
+        for (long seed = 0; seed < 200; seed++)
+        {
+            var script = FlightScript.Of(seed);
+            var crash = script.CrashAt(12_345);
+            Assert.True(crash.Kind is FlightEventKind.Crash or FlightEventKind.CrashAtFeather);
+            Assert.Equal(script.LaneAt(12_345), crash.Lane);
+            Assert.Equal(0, crash.Shift);
+        }
+
+        // Both shapes occur: the seed decides, not the point.
+        Assert.Equal(2, Enumerable.Range(0, 200).Select(s => FlightScript.Of(s).CrashAt(0).Kind).Distinct().Count());
+    }
+
+    [Fact]
+    public void Between_gives_each_moment_once()
+    {
+        var script = FlightScript.Of(7);
+        var told = new List<FlightEvent>();
+        long at = -1;
+        for (long next = 0; next < RateCurve.FullFlightMs; next += 137)
+        {
+            told.AddRange(script.Between(at, next));
+            at = next;
+        }
+
+        Assert.Equal(script.Events.Where(e => e.Ms <= told[^1].Ms), told);
+    }
+}

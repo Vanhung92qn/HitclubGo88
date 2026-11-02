@@ -299,6 +299,16 @@ Build: worktree `C:\client-lode` (nhánh `lode/client` = `8995432d` trên client
 --by owner` (chủ dự án duyệt kế hoạch 6 bước): `ba0efdbd37bc97dd → 02aa7cd7d93706f4`, 7 object mới; site thật trả `src/settings.4cf74.json`
 có `"lode":"8e65d"` và `assets/lode/index.8e65d.js` có vá. `main` của repo client tua thẳng tới `8995432d` (đã push).
 
+## Aviator — vá client #19: socket mở đầu nối Dual kèm token (2026-11-01, nhánh `aviator/client` = `d14d6eb9`, CHƯA phát hành)
+
+`AviatorWSURL` chỉ có khoá `ws_aviator` của `endpoints.json`, không có khoá get-bid và không được `setSocketTokens` gắn token (`grep AviatorWSURL Client/assets` ra đúng hai dòng) ⇒ game không kết nối được. Kỹ thuật, người chơi không thấy khác; cùng cách vá #12 của Rồng Hổ.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `d14d6eb9` | `assets/aviator/_restored_scripts/r005/AviatorNetWorkHandler.ts:131` | `l.AviatorWSURL` → `__EP.url('ws_aviator') \|\| l.DualWSURL.split("?")[0]`, thêm `"?token=" + l.wsToken` | Zone `XGame` phục vụ chung chỗ Dual (`THIET-KE-AVIATOR.md` §4): không đổi `endpoints.json`, Caddy, get-bid | Phía server: `SocketGatewayTests.Aviator` nối `/ws/dual` với đúng khung LogIn của client. Trình duyệt thật: lead kiểm sau khi gộp và phát hành (socket mở `/ws/dual?token=…`, không có yêu cầu tới `khong-cau-hinh.invalid`) |
+
+Nhánh được tạo không qua checkout (`git commit-tree` trên `origin/main` `8995432d`), thư mục làm việc `C:\SourceCode\Client` không đổi. Lead gộp và build bằng `tools/build-web.ps1` như mọi vá.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

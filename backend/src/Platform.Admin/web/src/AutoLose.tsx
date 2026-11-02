@@ -14,8 +14,9 @@ const GAMES: Record<number, string> = {
   507: 'Rồng Hổ',
   420: 'Baccarat Kim Tài',
   303: 'Lô Đề Nhanh',
+  506: 'Aviator',
 }
-const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 303]
+const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 303, 506]
 
 export default function AutoLose({ onExpired }: { onExpired: () => void }): ReactNode {
   const [percent, setPercent] = useState<Record<number, number> | null>(null)

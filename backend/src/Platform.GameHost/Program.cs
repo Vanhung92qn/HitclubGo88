@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.SieuToc;
+using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.XocDia.Classic;
@@ -36,6 +37,7 @@ builder.Services.AddBauCuaClassic(builder.Configuration);
 builder.Services.AddXocDiaTuLinh();
 builder.Services.AddXocDiaClassic();
 builder.Services.AddRongHo(builder.Configuration);
+builder.Services.AddAviator(builder.Configuration);
 builder.Services.AddLoDeSieuToc(builder.Configuration);
 builder.Services.AddLoDeClassic(builder.Configuration);
 

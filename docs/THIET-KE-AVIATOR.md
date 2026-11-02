@@ -1,0 +1,445 @@
+# Thiết kế — AVIATOR / Sun Phụng (gid 506)
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/aviator`; chủ dự án duyệt §11, §12 ngày 2026-11-01, đang làm theo §11.
+
+Hợp đồng dây: `HOP-DONG-AVIATOR.md`. Khuôn: Rồng Hổ (`THIET-KE-RONG-HO.md`), cổng Dual (`HOP-DONG-DUAL.md`), người lái Tài Xỉu (`THIET-KE-P5.md`).
+Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
+
+Mục lục: 0 Tóm tắt · 1 Phạm vi · 2 Kiến trúc · 3 Luật thuần · 4 Cổng XGame · 5 Lược đồ · 6 Đường tiền · 7 Trọng tài chốt lời ·
+8 Người lái, người kể · 9 Host chết · 10 Bảng trả lời các điểm khó · 11 Plan · 12 Câu hỏi và quyết định · 13 Đụng tệp dùng chung
+
+## 0. Tóm tắt
+
+Game nhà cái: phượng bay, hệ số tăng theo đúng công thức của client. Người chơi có hai ô cược độc lập, chốt lời bằng tay hoặc tự chốt trên server, trước khi thiên thạch làm nổ.
+
+Năm điều định hình thiết kế, đều rút từ mã client:
+
+1. **Khung 914 không phải nhịp đếm.** Client tự tính hệ số bằng đồng hồ cục bộ. Server gửi 914 theo sự kiện, khoảng 1 khung mỗi 1–2,5 s, không phải tick 100 ms như brief giả định.
+2. **Trọng tài nằm trong PostgreSQL.** Điểm nổ và mốc nổ `crash_at` chốt trong dòng ván lúc bắt đầu bay. Mọi host so đồng hồ DB với mốc đó dưới khoá dòng ván, nên hai host không thể cho hai đáp án.
+3. **Sự kiện bay rút từ hạt giống độc lập với điểm nổ** (`FlightScript`), hàm này không nhận điểm nổ làm tham số. Khung trước lúc nổ không thể mang thông tin về điểm nổ.
+4. **Host chết không làm ván treo:** kết cục đã nằm trong DB. Bàn giao êm thì bay tiếp; mất người lái thì hoàn mọi lệnh còn mở, lệnh đã chốt giữ nguyên.
+5. **Cổng XGame là một dòng ở `SocketSession`:** zone `"XGame"` đi chung chỗ với zone Dual, không có zone thứ tư chép 26 chỗ.
+
+## 1. Phạm vi
+
+- **Làm:** bundle `aviator`, gid 506. Một bản ⇒ mã ở tầng họ `Aviator`, không ghi cứng gid trong tầng họ.
+- **Làm sau lõi:** đám đông ảo, chat bot, top ảo (bước 8); cần gạt điểm nổ và auto thua (bước 9); hũ (bước 10).
+- **Không làm:** Sun Rồng (501), gộp `main`, deploy, mở công tắc, phát hành client.
+
+## 2. Kiến trúc
+
+| Tầng | Chỗ | Nội dung |
+|---|---|---|
+| Luật thuần | `backend/src/Games.Aviator` (mới) | `RateCurve`, `CrashPoint`, `Payout`, `BetAdmission`, `RoundSchedule`, `FlightScript`. Không I/O, không đồng hồ, RNG tiêm (`IRandomSource`) |
+| Giao thức | `Platform.Protocol/Aviator/` | `AviatorWire`, `AviatorFrames` (qua `DualFrames.Extension(506, …)`), khung vàng |
+| Lưu ván + sổ | `Platform.Infrastructure/Games/Aviator/` | `IAviatorRoundStore`, `AviatorRoundStore`, `AviatorHistoryStore`, `AviatorRecords` |
+| Host | `Platform.GameHost/Games/Aviator/` | `AviatorDriver`, `AviatorNarrator`, `AviatorWatcher`, `AviatorCommands` (`IDualGame`), `AviatorMetrics`, `AviatorHosting` |
+| Đối soát | `LedgerReconciler.Aviator.cs` | §6.5 |
+
+## 3. Luật thuần (`Games.Aviator`)
+
+Đơn vị hệ số: **phần trăm nguyên** (`1,05` = 105). Client hiện hai chữ số, tự chốt có hai chữ số nên phần trăm là đủ. Tiền: `long`.
+
+### 3.1 `RateCurve`
+
+- `AtMs(ms)` = `floor(100 × exp(speed × (1 − 0,0001·t) × t))`, `t = ms/1000`, chặn trên 10.000 (`HOP-DONG-AVIATOR.md` §7).
+- `MsOf(rate)`: mili giây **nhỏ nhất** có `AtMs ≥ rate`, tìm nhị phân; đơn điệu trong dải bay (≤ 80,04 s).
+- Dùng `Math.Exp` duy nhất ở đây để dựng bảng lúc khởi động. Đầu ra là số nguyên, cái đi vào DB và sổ cái là số nguyên đã lưu, không ai tính lại từ `double`.
+- Tốc độ ghim 0,058, gửi xuống qua `gsr` cho chắc khớp.
+
+### 3.2 `CrashPoint`
+
+Rút `U` đều trong `[0, 2^52)` bằng `IRandomSource` (production: RNG mật mã), rồi bằng số nguyên `Int128`:
+
+```
+c = floor( 100 × (10000 − edgeBp) × 2^52 / (10000 × (2^52 − U)) )    chặn trong [100, 10000]
+```
+
+- Với mọi mục tiêu `m` ≤ 100,00: `P(c ≥ m) = (1 − e)/m`, nên **RTP = 1 − e cho mọi cách chốt**, không có mục tiêu nào lời hơn.
+- `c = 10000` nghĩa là phượng tới ×100 thì chết; mọi lệnh còn mở thua.
+- Số phân phối với `e` = 3 %: nổ ngay ×1,00 khoảng 3,95 % · qua ×2 48,5 % · qua ×10 9,7 % · chạm ×100 0,97 % · bay trung bình 16,6 s.
+
+### 3.3 `Payout`
+
+`Won(stake, rate) = floor(stake × rate / 100)` bằng `Int128`, kiểm ≤ 2^53 − 1.
+
+**Luật thắng:** tự chốt `M` thắng khi `M ≤ c`. Chốt tay ở thời điểm `ms` thắng khi `ms < MsOf(c)` (nên hệ số trả luôn `< c`).
+
+**Phần dư:** ký quỹ giữ đúng vốn, nhà cái bù `Won − stake`. Phần lẻ bị làm tròn xuống **không bao giờ rời `house_capital`**, tài khoản có tên; không có dòng nào bốc hơi (§6.2).
+
+### 3.4 `BetAdmission`, `RoundSchedule`
+
+- `BetAdmission`: `eid` ∈ {1,2}; mức cược §12 Q3; `mul` = 0 hoặc 101..9999; số ≤ 2^53 − 1.
+- `RoundSchedule` (§12 Q2), lịch chép vào dòng ván lúc mở:
+
+| Bước | Sau bước trước | Khung |
+|---|---|---|
+| Mở ván, nhận cược | — | 904 |
+| Đóng cược | 8 s | 912 |
+| Bắt đầu bay, chốt điểm nổ | 3 s | 914 đầu tiên, `aM` 1 |
+| Nổ | theo điểm nổ, 0–80 s | 914 `bId` 3 hoặc 5 |
+| Kết ván | 1 s | 907 |
+| Ván kế | 3 s | 904 |
+
+Một ván trung bình ≈ 15 s + 16,6 s ≈ 32 s.
+
+### 3.5 `FlightScript`
+
+`FlightScript.Of(seed)` → dãy sự kiện `(ms, cL, aL, bId, aId)` đến 80 s. Hàm **chỉ nhận hạt giống**.
+
+- Hạt giống rút mật mã, độc lập với điểm nổ, lưu ở dòng ván để mọi host kể giống nhau.
+- Tối đa 4 khung `bId 1` một ván (hũ cần 5). `cL−1+aId` luôn trong 0..2.
+- Khung nổ chọn `bId` 3 hoặc 5 từ hạt giống, chỉ phát sau khi ván đã nổ.
+
+## 4. Cổng XGame
+
+**Quyết định đề xuất (Q7):** `SocketSession.OnFrame` đổi zone `"XGame"` về `DualZone` ngay đầu hàm. Một dòng, ở `OnFrame` (`Platform.GameHost/Realtime/SocketSession.cs:316`), cộng hằng số.
+
+Hệ quả:
+
+- LogIn, kick, watch, ngân sách, xả đi nguyên đường Dual. `AviatorCommands : IDualGame` với plugin `"SunPhungPlugin"`, gác gid như mọi game Dual.
+- Sun Rồng đợt sau chỉ thêm một `IDualGame` với plugin của nó. Không thêm trừu tượng nào hôm nay.
+- `/ws/dual` phục vụ cả XGame, nên không đổi Caddy, get-bid, `endpoints.json`. Vá client một chỗ (`HOP-DONG-AVIATOR.md` §11).
+- `Realtime/**` là đường được canh (`tools/protected_paths.py`): lead đọc diff trước khi gộp, như `HOP-DONG-DUAL.md` §4.
+
+| Phương án | Sửa `Realtime` | Sửa client | Đánh đổi |
+|---|---|---|---|
+| **A. XGame đi chung chỗ Dual (đề xuất)** | 1 dòng | URL + token | Giữ đúng tên zone của client. Tên `IDualGame` hơi rộng nghĩa |
+| B. Client đổi `zoneType` sang `"ShakeDisk"` | Không | URL + token + zone | Không chạm đường canh, nhưng đổi tên trên dây và Sun Rồng phải vá lại y hệt |
+| C. Zone thứ tư, cổng và đường `/ws/xgame` riêng | ~26 chỗ + Served + selftest | URL + token | Tách bạch nhất, nhưng chép cả khối cho đúng một lợi ích tên gọi |
+
+`[1,"XGame",…]` trả `[1,true]`, không `USER_INFO`. Xin lead một ngoại lệ L7 như Xóc Đĩa: **một khung `100` ngay sau `202`** để làm mới `gold` khi nối lại. Socket này chỉ chạy Aviator nên không có rủi ro `lr`/`lg`, và khung không mang hai ô đó.
+
+## 5. Lược đồ (V200, V201; dấu EF từ `20261101050000`)
+
+**`game.aviator_round`** — khoá chính `id`, `UNIQUE(game_id, gn)`, một ván sống mỗi game.
+
+| Cột | Ghi chú |
+|---|---|
+| `status` | 1 Open · 2 Closed · 3 Settled · 4 Voided · 5 Voiding, cùng mã với mọi game. **Đang bay là status 2 có `flying_at`**, không có status riêng: hàm báo cáo P7b và game-probe đọc như mọi game |
+| `opens_at`, `closes_at`, `flies_at`, `ends_at`… | Lịch chép lúc mở |
+| `script_seed` | Hạt giống `FlightScript`, ghi lúc mở, an toàn với client |
+| `crash_rate`, `crash_ms`, `flying_at`, `crash_at` | **NULL tới lúc bay.** `crash_at = flying_at + crash_ms` |
+| `settled_at`, `voided_at` | Chỉ mục xoá nén |
+
+Trigger chỉ khẳng định (không tác dụng phụ): bước trạng thái hợp lệ `1→2→3`, `1→5→4`, `2→5→4`, và bước cất cánh thành bay (`flying_at` từ NULL sang có, status giữ 2); cụm điểm nổ chỉ ghi một lần ở bước đó.
+
+**`game.aviator_bet`** — khoá chính `id`, `UNIQUE(round_id, player_id, eid)`, `eid IN (1,2)`.
+
+| Cột | Ghi chú |
+|---|---|
+| `stake` | `> 0` |
+| `auto_rate` | NULL hoặc 101..9999 |
+| `status` | 1 Open · 2 CashedOut · 3 Lost · 4 Refunded |
+| `cash_rate`, `won` | `CHECK`: chỉ có khi status 2; `won = floor(stake×cash_rate/100)` kiểm bằng `CHECK` |
+| `cashed_at`, `auto` | Mốc DB; chốt bởi tự chốt hay bằng tay |
+
+**Sổ cái:** `AccountKind.AviatorRoundEscrow = 61` (mã `aviator_round_escrow`, không âm), `LedgerReferenceKind.AviatorRound = 18`. Dùng lại giao dịch `Bet 20 / Settle 21 / VoidRefund 22`.
+
+**Khác:** `game.lease(506)`, `game.game_switch(506, ĐÓNG)`. V201: nén P7b thêm tham chiếu 18, khuôn V101. Quyền `platform_app` theo cột; `crash_rate` đọc được bởi host, nhưng câu đọc của người kể không chọn cột này khi còn bay (§8.3).
+
+## 6. Đường tiền (CLAUDE.md §3)
+
+### 6.1 Cược
+
+Một giao dịch mỗi lệnh, không gộp lô: tối đa hai lệnh một người một ván, nên không có bài toán lũ chip như Rồng Hổ.
+
+1. `SELECT … FOR SHARE` dòng ván; ván phải Open và `clock_timestamp() < closes_at`.
+2. Khoá `player_main` và ký quỹ tăng dần qua `PostWithinLockedAsync`, số dư đọc trong giao dịch.
+3. `INSERT aviator_bet … ON CONFLICT DO NOTHING`. Không chèn được: cùng `v` thì trả lại kết quả đã có; khác `v` thì từ chối.
+4. `−stake player_main / +stake escrow`. Khoá `av:bet:{round}:{player}:{eid}`, intent chứa `stake`, `auto_rate`.
+
+Kết quả không rõ ⇒ gửi lại cùng khoá. Cùng khoá khác nội dung ⇒ ledger ném lỗi to.
+
+### 6.2 Chốt lời
+
+Một giao dịch mỗi lệnh, khoá `av:cash:{betId}`:
+
+```
+−stake escrow    −(won − stake) house_capital    +won player_main
+```
+
+Tổng 0. Ký quỹ luôn bằng tổng vốn lệnh còn mở.
+
+🔴 Bẫy khoá: rate tính lại theo thời gian nên lần thử lại có `won` khác, trong khi cùng khoá khác nội dung là lỗi. Giải: bước đầu giao dịch là `UPDATE … status 1→2 WHERE status = 1`; số dòng 0 thì trả **kết quả đã lưu** và không gọi ledger. Có bài đỏ giết phiên giữa `COMMIT` rồi gửi lại.
+
+### 6.3 Nổ (quyết toán)
+
+Một giao dịch, khoá `av:settle:{round}`: `UPDATE round SET status = 3 WHERE id AND status = 2 AND crash_at <= clock_timestamp()` và kiểm số dòng = 1, kèm rào epoch và điều kiện người lái còn giữ từ lúc bay (`acquired_at <= flying_at`). Nếu mọi lệnh đã chốt giữa lúc đọc danh sách khoá và lúc vào giao dịch thì rollback, đọc lại rồi đi đường không có tiền (bài đua bắt được, xem `NHAT-KY.md`). Trong cùng giao dịch:
+
+- Lệnh Open có `auto_rate ≤ crash_rate` ⇒ CashedOut ở đúng `auto_rate` (người lái có thể đã trễ tick, tiền vẫn đúng).
+- Lệnh Open còn lại ⇒ Lost.
+- Bút toán: `−escrow`, `+player_main` từng người thắng, phần còn lại `house_capital` (âm hay dương). Ký quỹ về 0.
+
+### 6.4 Huỷ-hoàn
+
+`→5→4`, khoá `av:void:{round}`: mọi lệnh Open ⇒ Refunded, `−escrow +player_main` đúng vốn. Lệnh đã chốt không đổi. Ván kế chờ cùng quãng nghỉ như sau khi nổ, để người kể kịp báo.
+
+### 6.5 Đối soát (`LedgerReconciler.Aviator.cs`)
+
+1. Ván đã kết: ký quỹ = 0.
+2. Ván sống: ký quỹ = Σ `stake` lệnh Open.
+3. Mỗi lệnh CashedOut: ledger ghi `+won` đúng; `cash_rate ≤ crash_rate`; `auto_rate` khớp nếu `auto`.
+4. Lệnh Lost: không có khoản nào về ví. Lệnh Refunded: về đúng vốn.
+5. Ván đã kết không còn lệnh Open; có công tắc; giữ lịch.
+
+Thêm vào `GameSwitches.StatusSql`, `HistoryRounds`, `report.round_positions`.
+
+## 7. Trọng tài chốt lời
+
+```
+BEGIN
+  (sổ cái đã khoá ví, ký quỹ, house_capital tăng dần)
+  SELECT status, flying_at, crash_ms … FROM aviator_round WHERE id = $1 FOR SHARE;
+  SELECT clock_timestamp();              -- câu RIÊNG, sau khi đã có khoá
+  chưa bay ⇒ "Phụng chưa bay"; status ≠ 2 hoặc flown ≥ crash_ms ⇒ "Phụng đã chết"
+  rate = RateCurve.AtMs(floor(clock − flying_at))
+  UPDATE aviator_bet SET status = 2, cash_rate = rate, won = … WHERE id AND status = 1;  -- kiểm số dòng
+  ledger post
+COMMIT → 1952
+```
+
+Vì sao đúng:
+
+- **Khoá:** mọi đường tiền của ván khoá ký quỹ trước, nên chốt lời và nổ xếp hàng ngay ở đó; nổ là `UPDATE` dòng ván, `FOR SHARE` là lớp thứ hai. Chốt đến sau đọc được status 3 và bị từ chối. Đột biến bỏ `FOR SHARE` vẫn xanh vì lý do này. Các chốt cùng ván xếp hàng trên ký quỹ: đó là phần lớn độ trễ khi chốt đồng loạt (§8.4).
+- **Đồng hồ:** chỉ một đồng hồ, của DB. Người lái chết hoặc trễ thì `clock ≥ crash_at` vẫn chặn, nên chốt lời không thể thành công sau điểm nổ dù ván chưa kịp đóng.
+- 🔴 **Câu đọc đồng hồ phải tách riêng và đi sau mọi khoá:** nếu không, thời gian có thể tính trước khi chờ khoá xong.
+- **Tự chốt:** `1953` đi cùng đường khoá và cùng kiểm `clock < crash_at`; không thế thì đặt `auto = 1,01` lúc người lái đang trễ sau mốc nổ sẽ được trả ở bước quyết toán. Trigger đọc đồng hồ một lần nữa: sát mốc nổ thì trả `TooLate`, không đóng socket. Đặt `M` ≤ hệ số hiện tại ⇒ chốt ngay theo hệ số hiện tại (client gửi đôi `1953` + `1952`, BD:605); `1952` thứ hai không được trả lời, nếu không client vẽ thắng hai lần.
+- **Hệ số là của server:** client gửi `{eid}`, không gửi hệ số.
+
+## 8. Người lái, người kể
+
+### 8.1 Người lái `AviatorDriver`
+
+Khuôn `RongHoDriver`: lease `game.lease(506)`, rào epoch, tự rào 6 s, trao lease khi xả. Mỗi lượt làm một bước đến hạn. Trong bay thêm nhịp 100 ms: `AutoCashOutAsync` trả các lệnh `auto_rate ≤ AtMs(now)`, mỗi lệnh một giao dịch `av:cash:{betId}`, hệ số đúng bằng `auto_rate`. Không có lệnh đến hạn thì chỉ tốn một câu đọc. Tự chốt chạy ở server nên không phụ thuộc socket của người chơi.
+
+### 8.2 Người kể `AviatorNarrator`
+
+Chạy ở **mọi** host, phát cho watch trên host đó (L4 của cổng):
+
+- Đọc DB mỗi 100 ms khi bay, 250 ms pha khác, thêm gợi ý bus sau `COMMIT`.
+- Tự kể `914` từ `FlightScript` + `flying_at` (đo lệch đồng hồ DB lúc đọc). `aM = AtMs(now)`.
+- `1955` và `902` từ các lệnh chốt mới, gộp mỗi 400 ms.
+- 907 sau `914` nổ 1 s; 902 cuối; `gr` thêm hệ số.
+
+### 8.3 🔴 Không lộ điểm nổ
+
+- Bản ghi người kể có `CrashRate = null` khi status ≠ 3 (`CASE` trong SQL, kiểm trên PG thật).
+- Khung nổ chỉ phát khi đọc thấy status 3 trong DB.
+- Câu trả lời từ chối không mang hệ số nổ. Không log `crash_rate`, `crash_at` trước khi nổ. Không gửi `666`.
+- Đám đông ảo chốt theo mục tiêu rút độc lập; không dùng `crash_rate` (§11 bước 8).
+- Bài kiểm: cùng hạt giống, hai điểm nổ khác nhau ⇒ các khung trước nổ giống nhau từng byte; quét mọi khung trước nổ của ván thật không chứa `crash_rate`.
+
+### 8.4 Nhịp bay không làm trễ chốt lời
+
+Mỗi socket có một vòng việc. Khung kể đi bằng **một lượt gộp** (`_queued` của watch, khuôn `RongHoWatcher`), `1952` là `Ordered`. 914 khoảng 1 khung mỗi 1–2,5 s, 902/1955 gộp 400 ms, nên hàng việc gần như rỗng khi lệnh chốt tới.
+
+Đo thật (2026-11-01, máy viết mã dùng chung, PostgreSQL cục bộ `fsync=on`): histogram `aviator.cashout.latency` (đọc khung → `COMMIT`) và bài `Aviator_latency_of_a_cash_out_through_the_socket_is_measured` (gửi `1952` → nhận trả lời, 30 socket đang xem):
+
+| Tình huống | p50 | tối đa |
+|---|---|---|
+| Chốt từng người | 7,2 ms | 25,7 ms |
+| 15 người chốt cùng lúc | 41,5 ms | 75,3 ms |
+| 40 người cùng lúc, gọi thẳng bộ lưu | 161–221 ms | 342–385 ms |
+
+Khung bay không làm trễ chốt lời; khi chốt đồng loạt, các lệnh xếp hàng trên ký quỹ và `house_capital`, mỗi `COMMIT` vài ms. Đủ cho sandbox một người chơi, nên chưa tối ưu. **Khác plan:** không viết `probe-aviator` trong LoadGen, bài đo qua socket thật đã trả lời câu hỏi; số trên VPS đo khi lead deploy.
+
+## 9. Host chết
+
+| Lúc người lái mới nhận lease | Làm gì | Tiền |
+|---|---|---|
+| Open, chưa quá `closes_at` | Chạy tiếp | — |
+| Open, quá `closes_at`, không có người lái lúc đóng | Huỷ-hoàn cả ván (E7) | Hoàn đủ |
+| Closed (cất cánh) | Huỷ-hoàn cả ván | Hoàn đủ |
+| Flying, lease **được trao** (xả) | Bay tiếp tới `crash_at`, kể cả đã qua: quyết toán như thường | §6.3 |
+| Flying, lease **hết hạn** (người lái chết) | **Huỷ-hoàn lệnh còn mở** kể cả có auto (Q8) | Đã chốt giữ nguyên |
+| Flying, chính người lái đứng quá hạn lease rồi gia hạn lại | Bay tiếp; nếu quyết toán bị từ chối thì hỏi lại lượt giữ, không treo | §6.3 hoặc hoàn |
+
+Trong lúc không có người lái (tối đa ~11 s: lease 10 s + xin 1 s), host còn lại vẫn nhận chốt lời tới `crash_at`, sau đó từ chối. Người có lệnh được hoàn nhận `202` + `100` (số dư đọc lại), rồi `1` "Phiên bị huỷ, đã hoàn cược"; không gửi `914` nổ vì ván không có điểm nổ để nói. Ván huỷ không vào `gr`.
+
+Host xả (`SIGTERM`) mà không có người kế: huỷ-hoàn lệnh còn mở ngay trước khi thoát (CLAUDE.md §8). Không kịp thì lease hết hạn và lần khởi động sau xử theo dòng cuối. Bắt buộc có test giết host ở từng pha.
+
+## 10. Bảng trả lời các điểm khó của brief
+
+| Điểm khó | Trả lời | Test (PostgreSQL thật) |
+|---|---|---|
+| RNG mật mã, chốt lúc bay, không gửi trước khi nổ | §3.2, §5, §8.3 | Quét khung; cùng hạt giống khác điểm nổ ⇒ khung trùng byte; `crash_rate` NULL trước khi bay |
+| Chốt lời đua với nổ | §7 | Đua N ván: chốt và nổ khởi động đồng thời ⇒ mỗi lệnh đúng một số phận; không có `cashed_at ≥ crash_at` |
+| UPDATE có điều kiện | §6.2, §6.3 | Hai chốt song song cùng lệnh ⇒ đúng một giao dịch |
+| Không chốt sau khi nổ | §7 | Không chạy quyết toán, đồng hồ qua `crash_at` ⇒ từ chối; `1953` cũng từ chối |
+| Hệ số nguyên, làm tròn xuống, phần dư có tên | §3.1, §3.3 | Vét `stake × rate`; tổng bút toán = 0; cộng nhà cái khớp |
+| Tự chốt ở server, cả khi mất mạng | §8.1, §6.3 | Đóng socket, lệnh vẫn được trả đúng `M`; người lái trễ ⇒ trả trong quyết toán |
+| Hai ô độc lập, mỗi lệnh một khoá | §6.1–6.2 | Hai ô chốt song song; gửi lại `900` cùng/khác `v` |
+| Host chết giữa ván | §9 | Giết ở từng pha; ký quỹ về 0; không ván treo; giết phiên giữa `COMMIT` rồi gửi lại cùng khoá |
+| FLYING không làm trễ chốt lời | §8.4 | `probe-aviator`, ghi số p99 |
+
+## 11. Plan — mỗi bước: test xanh → commit → `NHAT-KY.md`
+
+Đột biến tổng ≤ 12, chỉ ở mã tiền và điểm nổ. Test chạy vùng của làn, `-parallel none`, PG `C:\pg-test` cổng 55433.
+
+| # | Bước | Verify hiện vật | Đột biến (phải đỏ) |
+|---|---|---|---|
+| 1 | `Games.Aviator` + test | So `AtMs` với công thức JS của client trên lưới ms; vét `MsOf`; mô phỏng 1.000.000 ván: `P(c ≥ m)` và RTP trong sai số; script ≤ 4 lông, làn hợp lệ | M1 `floor`→`round` ở `Won` · M2 bỏ `edgeBp` |
+| 2 | `Platform.Protocol/Aviator` | Khung vàng JSON + MessagePack cho mọi cmd | đổi `dN`→`dn`, `rs`→`Rs` (không tính vào ngân sách đột biến tiền) |
+| 3 | V200, V201, EF, `LedgerPrimitives` | PG: bảng, kind 61, ref 18, công tắc 506 đóng, `LiveMigrationTests` | M3 bỏ `CHECK` của `won` |
+| 4 | `AviatorRoundStore`, lịch sử, đối soát | §10 trên PG thật: đua, giết phiên, gửi lại; `LedgerReconciler` sạch + bắt đúng lỗi cố ý | M4 đọc đồng hồ cùng câu `FOR SHARE` · M5 bỏ kiểm `clock < crash_at` · M6 bỏ `WHERE status = 1` · M7 bỏ `FOR SHARE` · M8 quyết toán quên lệnh auto đến hạn · M9 `1953` không kiểm mốc nổ · M10 huỷ-hoàn đụng lệnh đã chốt |
+| 5 | Một dòng `SocketSession`, `AviatorCommands`, người lái, người kể, watcher | Mỗi lệnh + mỗi khung đi thật qua socket (`[1,"XGame",…]` tới `907`), cả hai mã hoá; giết host từng pha; `probe-aviator` ghi p99; quét lộ | M11 người kể gửi `914` nổ trước `COMMIT` · M12 `crash_rate` có trong bản ghi người kể khi bay |
+| 6 | `HistoryRounds`, `GameStatus`, `game-probe`, `GameSwitch` → 369 | `GameStatusCoverageTests`, `GameSwitchTests`; đọc dòng lịch sử sảnh | |
+| 7 | Vá client trên `aviator/client` + `VA-CLIENT.md` | Trình duyệt thật chỉ kiểm được sau khi lead gộp, deploy (làn không deploy): phần này chuyển cho lead/chủ dự án theo danh sách kiểm viết sẵn | |
+| — | **Soát đối kháng 1 vòng** đường tiền; vòng 2 chỉ khi có lỗi cao về tiền. Báo lead gộp lõi | | |
+| 8 | Đám đông ảo + chat bot + top ảo (Q5) | Một ván có khách: 0 dòng khách ở mọi bảng tiền; khung trước nổ vẫn trùng byte | |
+| 9 | Cần gạt: đặt điểm nổ phiên đang chạy, auto thua, trang admin | Hàm thuộc `result_setter` / `admin_board_reader` (V140), test PG, đặt `c` mới dưới hệ số hiện tại bị từ chối | Đợt riêng, kê số khi tới bước |
+| 10 | Hũ (Q4) | Theo phương án chủ dự án chọn | |
+
+Bước 8 và 9 làm chồng trên nhánh khi lõi chưa gộp (§14, §15). Bước 10 viết plan riêng.
+
+**Danh sách kiểm trên client thật (bước 7, cho lead và chủ dự án sau khi gộp, deploy, phát hành, mở `game-switch 506 open`):**
+
+1. Vào game từ sảnh: nhật ký mạng có `/ws/dual?token=…`, không có `khong-cau-hinh.invalid`; khung đầu tiên gửi đi là `[1,"XGame",…]`.
+2. Số phiên `#sid`, bảng lịch sử hệ số, đếm ngược 8 s hiện đúng; số dư đúng với sổ cái.
+3. Đặt cược ô 1, mở thêm ô 2: hai ô hiện tiền riêng. Thử "All in" trên 100 triệu: hiện "Mức cược không hợp lệ".
+4. Xem một chuyến: phượng cất cánh rồi đổi làn, thiên thạch bay qua không trúng, lông vũ bay vào ô hũ, không ván nào quá 4 lông. Hệ số trên màn hình khớp đồng hồ (×2 ở khoảng 12 s).
+5. Bấm "Rút tiền" giữa chuyến: bong bóng tiền, số dư tăng đúng `wm`; đối chiếu `game.aviator_bet`.
+6. Đặt "Auto rút tiền" ở ×1,50 rồi đóng tab trước khi tới: vào lại thấy đã được trả đúng ×1,50.
+7. Để thua một ván: nút báo thất bại, `#sid` kế tiếp hiện đúng, tab "Lịch sử" có dòng thua với tiền cược đúng.
+8. Bấm "Khoe" sau khi thắng: khung chat hiện "khoe thắng x… …". Gõ tay ký tự `Ě`: dòng không xuất hiện.
+9. Các tab: Xếp hạng, Lịch sử hũ (rỗng), Người trong phòng, Hướng dẫn; nút quay về sảnh hoạt động.
+10. Đóng công tắc khi đang trong game: ván đang chạy bay nốt, sau đó màn bảo trì, tự nối lại 6 s một lần.
+11. `reconcile` sạch; đo lại độ trễ qua `aviator.cashout.latency` trên VPS.
+
+**Trạng thái 2026-11-01:** bước 1–7 và soát đối kháng xong trên nhánh, chờ lead gộp. Chi tiết và kết quả đột biến: `NHAT-KY.md`. Chỗ khác plan: không có `probe-aviator` (§8.4); đột biến M4 thực chất là bỏ `FOR SHARE`, còn xanh cùng M6 vì có lớp bảo vệ khác, các số khác đánh theo `NHAT-KY.md`.
+
+## 12. Câu hỏi và quyết định
+
+### Chủ dự án đã chốt (2026-11-01): "duyệt theo đề xuất", cả Q1–Q9 và plan §11
+
+| # | Câu hỏi | Đề xuất | Vì sao |
+|---|---|---|---|
+| Q1 | Phân phối điểm nổ và house edge | Công thức §3.2, **e = 3 %** (RTP 97 %), chặn ×100 | Mọi cách chốt có cùng RTP; không có chiến thuật lời. Có thể đổi: 1 % nổ ngay 1,97 %; 5 % nổ ngay 5,93 % |
+| Q2 | Nhịp ván | Giữ mặc định client: tốc độ 0,058 · nhận cược 8 s · cất cánh 3 s · sau `907` 3 s; thêm 1 s giữa nổ và `907`. Ván ≈ 32 s | Đúng hành vi gốc (CT:86-97, 106). Chỉ phần 1 s là đề xuất của tôi |
+| Q3 | Mức cược | Tối thiểu 1.000, trần **100 triệu mỗi ô mỗi ván**, như Rồng Hổ | Client có chip từ 1K đến 50M; "All in" gửi trọn số dư nên cần trần ở server. ×100 trên 100 triệu vẫn dưới 2^53 |
+| Q4 | Hũ 908 | **Lõi không hũ** (≤ 4 lông, không gửi `207`, `908`). Bước 10 theo Mô hình A: quỹ ảo, chỉ nổ khi admin đặt, chia cho tên ảo, chỉ ở ván không có lệnh ví | Đúng luật dự án "game hũ mới theo Mô hình A". Mâu thuẫn cần biết: ảnh hướng dẫn nói **mọi người cược** đều nhận, còn Mô hình A không trả ví. Muốn trả ví thật thì là phương án riêng qua sổ cái |
+| Q5 | Đám đông ảo (1106, 1955, 902) | Khuôn Rồng Hổ / Sicbo: tên kind 3, **0 dòng DB, không sổ cái**, tiền ảo trong RAM; mỗi thứ một công tắc. Cỡ đề xuất chốt bằng mô phỏng ở bước 8 | Tài Xỉu dùng quỹ thật vì cân cửa; Aviator nhà cái ôm hết nên không cần |
+| Q6 | Làm đám đông cùng đợt hay sau lõi | Sau lõi | Phòng trống vẫn chơi được, lõi tiền lên trước |
+| Q7 | Cổng XGame | Phương án A (§4), chạm 1 dòng `Realtime/**`, lead đọc diff | Giữ đúng tên zone, gần như không có mã mới |
+| Q8 | Mất người lái giữa chuyến bay | Hoàn **mọi lệnh còn mở, kể cả có auto** (§9) | Đơn giản, giống E7, người chơi không mất tiền vì lỗi hạ tầng. Cách khác: quyết toán theo `crash_at`, nhưng khi đó người mất socket thua mà không kịp chốt |
+| Q9 | Chữ từ chối | Bảng `HOP-DONG-AVIATOR.md` §9 | Người chơi thấy |
+
+### Đã có đáp án từ mã client, không cần hỏi
+
+- `103` "khoe" là dòng chat `Ě <hệ số> <tiền>` do server dựng từ số đã lưu; `eid 3` là `Ř <tiền>` (`HOP-DONG-AVIATOR.md` §5.7).
+- Không có khoá get-bid nào ghi đè `ws_aviator`, và URL này không có token (`HOP-DONG-AVIATOR.md` §2).
+- Hai ô cược, tối đa x100, 5 lông vũ, công thức hệ số.
+
+### Agent tự chọn (kỹ thuật)
+
+- Phần trăm nguyên, không phần nghìn: client chỉ có hai chữ số.
+- Trọng tài bằng đồng hồ DB dưới `FOR SHARE`, không dùng khoá trong bộ nhớ: đúng cả khi hai màu cùng chạy.
+- Mỗi chốt lời một giao dịch riêng thay vì gom vào quyết toán: `1952` phải trả số dư ngay. Đây là "tách bước" quy tắc 4 cho phép; mỗi lệnh là một nghiệp vụ tiền độc lập.
+- Chưa thêm tài khoản nóng hay gom lô cho `house_capital` khi chưa có số đo.
+
+## 13. Đụng tệp dùng chung (chỉ thêm dòng của làn)
+
+`Platform.Core/Ledger/LedgerPrimitives.cs` (61, 18), `Platform.slnx`, `backend/Dockerfile` (COPY `Games.Aviator`), `Platform.GameHost.csproj`, `Program.cs`, `Realtime/SocketSession.cs` (một dòng, Q7), `ReconciliationReport` + `LedgerReconciler.Aviator.cs`, `GameSwitches.cs`, `HistoryRounds.cs`, `LiveMigrationTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `DependencyRulesTests`, `GameRulesPurityTests`, `CLAUDE.md`, `docs/README.md`, `docs/NHAT-KY.md`. `deploy/compose.yml`, `deploy/.env.example`, `Games/Bots/BotAudience.cs`, `CrowdComposeTests` từ bước 8. Admin (`Games.tsx`, `App.tsx`, `api.ts`, `AutoLose.tsx`, `AdminGameEndpoints.cs`), `BackofficeServiceCollectionExtensions.cs`, `AdminDefinerTests` từ bước 9.
+
+Không cần: `Caddyfile`, `caddy-selftest.sh`, get-bid, `endpoints.json`, `deploy/client/available-games.json` (506 đã có, `isEnable: true`, dòng 7).
+
+## 14. Đám đông ảo, chat bot, top ảo (bước 8, Q5)
+
+Chỉ để hiển thị: tên kind 3, tiền trong RAM của host. **0 dòng ở mọi bảng tiền**, không ví, không sổ cái. Tắt mặc định trong mã; bật ở `deploy/compose.yml` cùng các dòng `Crowd__Uses__506__*`. Công tắc 506 vẫn đóng nên chưa ai thấy.
+
+### 14.1 Thành phần
+
+| Lớp | Việc |
+|---|---|
+| `AviatorCrowd` | Tên đang ở bàn khi ván mở (`CrowdNames`). Bàn không có ghế: công dụng `Seats` là **khách quen** (số cố định mọi giờ), `Guests` co theo độ đầy |
+| `AviatorVirtualPlan` | Hàm thuần: từ số ván + tên ra các lệnh ảo (ô, tiền, lúc đặt, mục tiêu rút). Mọi host, mọi màu ra giống hệt |
+| `AviatorVirtualTable` | Trí nhớ một ván: tiền khách, dòng danh sách, tổng ảo. Người kể hỏi nó có gì đến hạn |
+| `AviatorBotChatter`, `AviatorChatComposer` | Chat của khách: gọi mục tiêu, phản ứng, câu vu vơ, khoe thắng từ ×3. Mỗi host nói với người chơi của nó |
+| `AviatorVirtualTop` | Vinh danh ảo: 20 tên một ngày, chỉ xuất hiện trong câu trả lời `1960` |
+
+### 14.2 🔴 Đám đông không biết điểm nổ
+
+- Mục tiêu rút của khách rút từ `(số ván, id)`, không liên quan điểm nổ. Hàm và bảng không nhận tham số nào về điểm nổ.
+- Bảng chỉ được cho biết đã bay bao lâu, và chỉ từ lần đọc nói "còn bay" (`round.IsFlying`). Hết bay thì không ai rút thêm.
+- Khách rút được kể **trễ `TellGrace` = 500 ms** sau khi phượng qua mục tiêu. Lần đọc nói "còn bay" tại `mục tiêu + 500 ms` nghĩa là chưa nổ tại `mục tiêu`, nếu người lái ghi nổ trong vòng 500 ms. Nhờ vậy không khung nào hiện khách rút trên điểm nổ.
+- Khách có mục tiêu sát điểm nổ thì coi như không kịp. Chỉ khác về hiển thị, không ai kiểm được.
+- **Giới hạn đã biết:** DB chậm khiến lệnh ghi nổ trễ hơn 500 ms thì có thể hiện một khách rút trên điểm nổ. Chỉ sai hiển thị, không đụng tiền.
+
+Khung `1952` và `900` ghi đè vàng không kiểm `uid`, nên khách chỉ dùng `902` và `1955`.
+
+### 14.3 Số đã chốt (đề xuất, game chưa từng đo live)
+
+| Mục | Giá trị |
+|---|---|
+| Khách quen | 14 tên, ở ~14 phút |
+| Khách theo độ đầy | 90 tên lúc đỉnh, ở ~6,4 phút |
+| Người đua top | 20 tên/ngày; người dẫn đầu cuối ngày 20–80 triệu |
+| Tỉ lệ cược | 60 % khách cược một ván; 25 % trong số đó cược cả hai ô |
+| Tiền cược | Theo chip 1K–5M, nhiều nhất 10K |
+| Tiền mang vào | Đều theo log 1–200 triệu |
+| Mục tiêu rút | 35 % số tròn (×1,1 … ×20), còn lại đuôi dài từ ×1,05; 60 % mục tiêu ≤ ×2 |
+| Bong bóng `1955` | Tối đa 2 mỗi lần kể, danh sách vẫn đủ |
+| Chat | Trần 20 dòng/phút mỗi host |
+
+Mô phỏng trên 15.000 tên và mọi dòng `Crowd` của compose, 120 lượt cách nhau 20 s (`AviatorCrowdTests.The_sizes_hold_over_the_names_production_has`):
+
+| | Ở bàn | Người cược | Tên mới mỗi 20 s | Tiền cược một ván | Khung danh sách lớn nhất |
+|---|---|---|---|---|---|
+| Đỉnh (21:30) | 98 | 58 | 5,6 | 9,8 triệu | 6,7 KB |
+| Đêm (05:00) | 42 | 25 | 2,0 | 4,3 triệu | 4,1 KB |
+
+**Chủ dự án chỉnh được** sau khi xem trên client: các số ở bảng trên nằm trong `AviatorVirtualPlan`, `AviatorVirtualTop` và `deploy/compose.yml`.
+
+### 14.4 Khi gộp
+
+- Dòng `Crowd__Uses__506__*` làm tên của Rồng Hổ (507) đổi khoảng phần của 506, **một lần**, lúc deploy mang chúng lên (`CrowdNames` xếp chỗ theo gid). Tên của gid nhỏ hơn không đổi.
+- `CrowdComposeTests` đếm số công tắc top ảo (giờ là 7): làn khác cũng thêm top ảo thì cộng dồn số này khi gộp.
+
+### 14.5 Thêm vào danh sách kiểm trên client thật
+
+12. Bảng danh sách cược có tên khách, tổng và số người tăng dần trong lúc nhận cược; bong bóng tiền bay lên trong chuyến; không khách nào có hệ số cao hơn điểm nổ của ván.
+13. Tab Người trong phòng có khách với số tiền; số trang khớp số người. Xếp hạng có tên ảo cùng người thật. Chat có khách nói, dòng khoe vẽ đúng.
+14. `SELECT count(*) FROM game.aviator_bet b JOIN identity.player p ON p.id = b.player_id WHERE p.kind = 3` bằng 0.
+
+## 15. Bước 9: cần gạt điểm nổ (xong trên nhánh 2026-11-02)
+
+Chủ dự án bảo "làm tiếp" sau khi có plan; câu 1 và 2 của plan theo đề xuất, câu 3 là làm tiếp trên nhánh. Can thiệp kết quả là tính năng hợp lệ (`TINH-NANG-CHO-PHEP.md`). Migration V202, dấu `20261101052000_AviatorLevers`. Công tắc 506 vẫn đóng.
+
+### 15.1 Ba cần gạt
+
+| Cần gạt | Lúc nào | Cách làm |
+|---|---|---|
+| Đặt điểm nổ | Ván đang nhận cược hoặc đang cất cánh | `game.admin_set_aviator_crash` ghi lệnh chờ gắn với ván, lệnh mới thay lệnh cũ. `FlyAsync` khoá dòng ván rồi đọc lệnh, nên lệnh hoặc vào kịp, hoặc thấy máy bay đã bay và đi theo nhánh đổi giữa chuyến. Lệnh của ván khác bị huỷ kèm lý do |
+| Đổi giữa chuyến | Đang bay, chưa quá mốc nổ | Cùng hàm: khoá dòng `FOR UPDATE` (loại trừ với `FOR SHARE` của chốt lời và với quyết toán), đọc đồng hồ DB **sau** khi có khoá, từ chối nếu mốc mới cách hiện tại dưới 1 s. Hai chiều đều được |
+| Auto thua | Lúc cất cánh, ván có người cược, trúng % của `game.result_control` | Mọi lệnh có tự chốt: nổ ngay dưới mức thấp nhất. Có lệnh bấm tay: nổ ở ×1.01. Không bao giờ cao hơn số đã rút, không dưới ×1.01 (`CrashLevers.AutoLose`). Chỉ ghi nhật ký khi thực sự đổi số |
+
+Thứ tự ưu tiên: lệnh đặt, rồi auto thua, rồi số rút. Mọi cần gạt chỉ chạy khi đăng ký đóng (cửa lab, `IdentityOptions.RegistrationClosed`). Câu lệnh của cần gạt bị DB từ chối thì lùi về savepoint: ván bay theo số rút, ghi một dòng log lỗi, lệnh vẫn chờ.
+
+### 15.2 🔴 Vì sao tiền vẫn đúng
+
+- **Không ai đứng trên điểm nổ cuối:** chốt lời giữ dòng ván `FOR SHARE` và đọc điểm nổ cùng đồng hồ sau khi có khoá; hàm đổi giữ `FOR UPDATE`. Mốc mới cách hiện tại ít nhất 1 s nên cao hơn mọi hệ số đã trả. Trigger kiểm lại lần nữa (GAM02).
+- **Ván đã nổ không sống lại:** quá `crash_at`, dù chưa quyết toán, hàm trả `closed` và trigger cũng chặn (GAM01). Nếu không, người vừa bị từ chối chốt lời lại chốt được.
+- **Vai trò runtime không đổi được điểm nổ:** trigger chỉ mở cho `current_user = 'result_setter'`, vai trò `NOLOGIN` chủ hàm. `platform_app` vẫn chỉ ghi điểm nổ một lần lúc cất cánh.
+- **Người lái không tin bộ nhớ:** mỗi nhịp 100 ms nó đọc lại ván, nên không cần thêm cơ chế đọc lại 250 ms như plan cũ. Quyết toán do câu lệnh quyết bằng đồng hồ DB, đọc đúng điểm nổ mới.
+- **Người chơi không thấy gì trước khi nổ:** người kể vẫn chỉ đọc `AviatorRoundView`. Điểm nổ của ván đang bay chỉ đi qua `game.aviator_admin_table`, endpoint đó đòi Super Admin.
+
+Không có tiền đi trong các lệnh này: đổi điểm nổ chỉ đổi lúc nào quyết toán được và ở hệ số nào.
+
+### 15.3 Trang admin
+
+Mục **Chỉnh cầu → Aviator** (`Aviator.tsx`): ván đang chạy, hệ số sống, điểm nổ, lệnh ví, ô đặt hoặc đổi, ô % auto thua, 60 ván gần nhất (viền đậm là có can thiệp), nhật ký cần gạt. Không dùng ảnh của client. Trang **Auto thua** chung cũng có dòng Aviator. Bảng poll 2 s: host chỉ cho 60 yêu cầu một phút mỗi địa chỉ, bị từ chối là bảng đứng im.
+
+### 15.4 Giới hạn đã biết
+
+- **Người chơi vẫn thoát được khi auto thua trúng:** bấm tay trước điểm nổ, hoặc tự hạ mức tự chốt giữa chuyến (`1953`). Đó là nước đi của chính họ, không hơn gì bấm tay. Muốn chặn hẳn thì phải nổ ở ×1.00, là cách đã không chọn.
+- **Mức tự chốt ×1.01 vẫn ăn** khi auto thua trúng, vì điểm nổ không xuống dưới ×1.01.
+- **SQL không ràng `crash_rate` với `crash_ms`:** đường cong nằm trong C#. Endpoint luôn tính bằng `RateCurve.MsOf`, muốn lệch phải gọi thẳng hàm bằng tài khoản `backoffice_app`.
+- **Lệnh bị huỷ vì cần gạt lỗi** mang lý do "đã qua khi lệnh chưa áp" ở lần cất cánh sau; nguyên nhân thật nằm trong log của host.
+
+### 15.5 Thêm vào danh sách kiểm trên client thật
+
+15. Đặt điểm nổ lúc đang nhận cược: máy bay nổ đúng số đó, client không thấy gì trước khi nổ.
+16. Đổi điểm nổ giữa chuyến, cả rút ngắn và kéo dài: hệ số trên client chạy liền, nổ đúng số mới; lệnh tự chốt trên mốc mới thua, dưới mốc mới ăn; đối soát sạch.
+17. Auto thua 100 % với một lệnh tự chốt, rồi với một lệnh bấm tay: nổ đúng như §15.1. Trả về 0 % sau khi kiểm.
+
+Bước 10 (hũ) viết plan riêng. Q4 vẫn có mâu thuẫn đã ghi: ảnh hướng dẫn nói mọi người cược đều nhận, còn Mô hình A không trả ví.

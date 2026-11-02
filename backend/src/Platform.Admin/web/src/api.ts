@@ -397,6 +397,86 @@ export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
   return res.ok ? { ok: true, value: (await res.json()) as BauCuaTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Aviator's board and crash lever (gid 506, V202). Rates are whole hundredths (1.05 is 105). round.status: 1 open · 2 closed (taking
+// off until flyingAt is set, in flight after) · 3 settled · 4 refunded · 5 refunding; its crash is null until it flies. bets are the
+// wallets' alone: status 1 open · 2 cashed out · 3 lost · 4 refunded. An order: kind 1 set before the flight · 2 moved in flight ·
+// 3 auto-lose; status 1 waiting · 2 applied · 3 cancelled.
+export interface AviatorOrder {
+  kind: number
+  status: number
+  crashRate: number
+  fromRate: number | null
+  createdBy: string
+  createdAt: string
+  reason: string | null
+  note: string | null
+}
+
+export interface AviatorTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    closesAt: string
+    fliesAt: string
+    flyingAt: string | null
+    crashRate: number | null
+    crashMs: number | null
+    crashAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    crashToEndMs: number
+    restMs: number
+  } | null
+  bets: Array<{
+    id: number
+    name: string
+    username: string | null
+    label: number | null
+    panel: number
+    stake: number
+    autoRate: number | null
+    status: number
+    cashRate: number | null
+    won: number | null
+    auto: boolean
+  }>
+  lever: AviatorOrder | null
+  pending: { crashRate: number; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
+  autoLose: number
+  log: Array<AviatorOrder & { id: number; gn: number | null }>
+  history: Array<{ gn: number; crashRate: number; stake: number; won: number; steered: boolean }>
+}
+
+export async function getAviatorTable(id: number): Promise<Result<AviatorTable>> {
+  const res = await fetch(`/api/admin/games/${id}/aviator-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AviatorTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// A set is for the round running. phase 'ground': waits for its take-off; 'flight': the crash moved now, fromRate what it was.
+// Refused with 409 'closed' (no round, or the bird is dead), 'soon' (less than a second ahead of the bird), 'disabled' (sign-up open).
+export async function setAviatorCrash(id: number, crashRate: number, note: string | null): Promise<Result<{ phase: string; gn: number | null; fromRate: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/aviator-crash`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ crashRate, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { phase: string; gn: number | null; fromRate: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearAviatorCrash(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/aviator-crash`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Rồng Hổ set-result (chỉnh cầu, gid 507): EITHER a coup kind (0 Rồng thắng lá đen · 1 Rồng thắng lá đỏ · 2 Hổ thắng lá đen ·
 // 3 Hổ thắng lá đỏ · 4 Hòa — Games.RongHo.CoupKind; the close deals a pair of that kind) OR the two cards (card kind 0..51 =
 // 4 × (rank − 1) + suit; rank 1 = A … 13 = K; suit 0 bích · 1 tép · 2 rô · 3 cơ).

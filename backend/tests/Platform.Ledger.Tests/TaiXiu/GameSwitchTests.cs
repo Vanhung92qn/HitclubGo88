@@ -39,13 +39,14 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // V060), Poker (6, V110), Xì Tố (7, V120), Phỏm (8, V070) — and of Rồng Hổ (507, V100), Lô Đề's two (302, 303, V130)
         // and Baccarat Kim Tài (420, V150), all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc Đĩa's, the
         // card games' and the others here: each opens with its game-switch open).
-        Assert.Equal(17L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        Assert.Equal(18L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
         Assert.False((await switches.ReadAsync(5, Ct))!.Open);
         Assert.False((await switches.ReadAsync(6, Ct))!.Open);
         Assert.False((await switches.ReadAsync(8, Ct))!.Open);
         Assert.False((await switches.ReadAsync(507, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(506, Ct))!.Open);
         Assert.False((await switches.ReadAsync(7, Ct))!.Open);
         Assert.False((await switches.ReadAsync(16, Ct))!.Open);
         Assert.False((await switches.ReadAsync(14, Ct))!.Open);
@@ -142,7 +143,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // No row was added for the game it does not know: Tài Xỉu's, game 1's (V013), Sicbo's (V014), Bầu Cua's two (V021,
         // V028), Xóc Đĩa's two (V023, V027), the six card games' of the lanes (V051, V080, V060, V110, V120, V070), Rồng Hổ's
         // (V100), Lô Đề's two (V130) and Baccarat's (V150), as before.
-        Assert.Equal(17L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        Assert.Equal(18L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

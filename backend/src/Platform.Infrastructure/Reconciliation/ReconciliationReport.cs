@@ -308,6 +308,21 @@ public enum ReconciliationCheck
     /// <summary>No Rồng Hổ round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     RongHoGameKeepsItsSchedule,
 
+    /// <summary>An Aviator round settled or refunded has emptied its escrow and left no bet open (docs/THIET-KE-AVIATOR.md §6.5).</summary>
+    AviatorEndedRoundIsEmpty,
+
+    /// <summary>A live Aviator round's escrow holds exactly the stakes of its open bets.</summary>
+    AviatorLiveRoundEscrowHoldsItsOpenBets,
+
+    /// <summary>What the ledger moved on a player's main account for a round is what its bets of the round say, cash-outs and refunds included.</summary>
+    AviatorRoundPaidEachPlayerItsBets,
+
+    /// <summary>A cash-out is within its round's flight: never above the crash, a hand's never at or after it, an automatic one at its own rate.</summary>
+    AviatorCashOutIsWithinTheFlight,
+
+    /// <summary>No Aviator round is still live past the end of a full flight and the grace: the game would stand still.</summary>
+    AviatorGameKeepsItsSchedule,
+
     /// <summary>A Baccarat round settled or refunded has emptied its escrow (docs/THIET-KE-BACCARAT.md §4.9).</summary>
     BaccaratEndedRoundEscrowIsEmpty,
 
@@ -345,6 +360,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BauCuaGameKeepsItsSchedule
         or ReconciliationCheck.XocDiaGameKeepsItsSchedule
         or ReconciliationCheck.RongHoGameKeepsItsSchedule
+        or ReconciliationCheck.AviatorGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Games.Aviator;
 using Platform.Infrastructure.Backoffice;
 
 namespace Platform.Admin;
@@ -31,6 +32,8 @@ public static class AdminGameEndpoints
     public const string BaccaratTablePath = "/api/admin/games/{id:int}/baccarat-table";
     public const string RongHoResultPath = "/api/admin/games/{id:int}/rongho-result";
     public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
+    public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
+    public const string AviatorCrashPath = "/api/admin/games/{id:int}/aviator-crash";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
     public const string LoDeResultPath = "/api/admin/games/{id:int}/lode-result";
     public const string LoDeExposurePath = "/api/admin/games/{id:int}/lode-exposure";
@@ -47,6 +50,9 @@ public static class AdminGameEndpoints
 
     /// <summary>Rồng Hổ's gid: its set result and board answer for it alone (one table, one game).</summary>
     private const int RongHoGameId = 507;
+
+    /// <summary>Aviator's gid: its crash lever and board answer for it alone.</summary>
+    private const int AviatorGameId = 506;
 
     /// <summary>Baccarat's versions with a board: Kim Tài alone (docs/THIET-KE-BACCARAT.md — the live versions wait for the live stream).</summary>
     private const int BaccaratKimTaiGameId = 420;
@@ -82,6 +88,9 @@ public static class AdminGameEndpoints
         app.MapGet(BaccaratResultPath, GetBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BaccaratResultPath, SetBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BaccaratResultPath, ClearBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AviatorTablePath, GetAviatorTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(AviatorCrashPath, SetAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(AviatorCrashPath, ClearAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(LoDeBoardPath, GetLoDeBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(LoDeResultPath, SetLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -642,6 +651,108 @@ public static class AdminGameEndpoints
 
     private static bool IsCard(int? value) => value is >= 0 and <= 51;
 
+    // ---- Aviator's crash (for the round running: before its flight, or moved in flight) + table; superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetAviatorTableAsync(int id, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        // It shows the crash of a round in flight, before it happens: only who may move it.
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (id != AviatorGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await aviator.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SetAviatorCrashAsync(int id, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != AviatorGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        SetAviatorCrashRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetAviatorCrashRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.CrashRate is not { } rate || !CrashLevers.IsCrashRate(rate) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await aviator.SetAsync(
+            (short)id, rate, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            AviatorCrashSetResult.Waiting => TypedResults.Ok(new AviatorCrashResponse("ground", outcome.Gn, null)),
+            AviatorCrashSetResult.Moved => TypedResults.Ok(new AviatorCrashResponse("flight", outcome.Gn, outcome.FromRate)),
+            AviatorCrashSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
+            AviatorCrashSetResult.TooSoon => AdminHttp.Error(StatusCodes.Status409Conflict, "soon"),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearAviatorCrashAsync(int id, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != AviatorGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var cleared = await aviator.ClearAsync((short)id, session.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
     // ---- Lô Đề: the board of 302 or 303 (a span of business days); 303's set result; superadmin + CSRF to set; audited. ----
 
     private static async Task<IResult> GetLoDeBoardAsync(int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, CancellationToken ct)
@@ -930,6 +1041,10 @@ public static class AdminGameEndpoints
 
     /// <summary><paramref name="Reason"/>: why Rồng Hổ's ask was not asked (JackpotPopAsked.Refused); <paramref name="Gn"/>: its round.</summary>
     public sealed record JackpotPopResponse(string Status, string? Reason = null, long? Gn = null);
+
+    public sealed record SetAviatorCrashRequest(int? CrashRate, string? Note);
+
+    public sealed record AviatorCrashResponse(string Phase, long? Gn, int? FromRate);
 
     public sealed record SetRongHoResultRequest(int? CoupKind, int? DragonCard, int? TigerCard, string? Note);
 
