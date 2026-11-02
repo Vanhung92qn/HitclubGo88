@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Aviator;
 using Microsoft.Extensions.DependencyInjection;
@@ -417,9 +418,171 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
     }
 
-    private async Task<GameHostOverDatabase> AviatorHostAsync(int crashRate)
+    /// <summary>
+    /// 🔴 The virtual table end to end: the guests in the list, the bubbles, the room, the top and the chat, none of them above the crash; and in the database not one row or entry of theirs, the
+    /// player's own bet alone.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task An_aviator_virtual_table_shows_its_guests_and_the_database_holds_only_the_players_own(bool json)
     {
-        var host = await HostAsync(services: services =>
+        await using var host = await AviatorHostAsync(crashRate: 150, settings: AviatorSmallCrowd);
+        var names = await CrowdNamesAsync(host, json ? "avcrj" : "avcrm", SmallCrowdNames);
+        var uids = names.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToHashSet();
+        var player = await host.SignUpAsync(json ? "aviator901" : "aviator902", "aviatorshow9");
+        var playerUid = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await using var socket = await XGameAsync(host, player, json);
+        await AviatorJoinAsync(socket);
+
+        // Rounds until the guests were seen betting and leaving: their names are read when a round opens.
+        var guestLines = 0;
+        var guestsLeft = 0;
+        var bubbles = 0;
+        var betsTaken = 0;
+        var betSent = false;
+        for (var round = 0; round < 6 && (guestsLeft == 0 || bubbles == 0 || !betSent); round++)
+        {
+            var ended = false;
+            var started = false;
+            for (var frames = 0; !ended; frames++)
+            {
+                Assert.True(frames < 2_000, "a round that does not end");
+                var frame = await socket.ReceiveAsync();
+                if (frame.Count < 2 || frame[1] is not JsonObject body || body["cmd"] is null)
+                {
+                    continue;
+                }
+
+                switch (body["cmd"]!.GetValue<long>())
+                {
+                    case AviatorWire.StartGame:
+                        started = true;
+                        if (!betSent && guestLines > 0)
+                        {
+                            await socket.SendAsync(AviatorBet(1, 10_000, 0));
+                            betSent = true;
+                        }
+
+                        break;
+                    case AviatorWire.TotalsAndBets:
+                        foreach (var line in body["r"]!.AsArray())
+                        {
+                            var uid = line!["uid"]!.GetValue<string>();
+                            Assert.True(uids.Contains(uid) || uid == playerUid, uid);
+                            var mul = AviatorRateOf(line["mul"]!);
+                            Assert.True(mul <= 1.5, $"out at {mul}, the crash at 1.50: {body.ToJsonString()}");
+                            if (uids.Contains(uid))
+                            {
+                                guestLines++;
+                                guestsLeft += mul > 0 ? 1 : 0;
+                            }
+                        }
+
+                        break;
+                    case AviatorWire.OtherCashOut:
+                        Assert.True(AviatorRateOf(body["rt"]!) <= 1.5, body.ToJsonString());
+                        bubbles++;
+                        break;
+
+                    // 🔴 Frames that set the gold on whoever reads them: this player's own alone.
+                    case AviatorWire.Bet:
+                        betsTaken++;
+                        Assert.Equal(Grant - 10_000, body["m"]!.GetValue<long>());
+                        break;
+                    case AviatorWire.CashOut:
+                        Assert.Fail($"A cash-out told to a player that did not cash out: {body.ToJsonString()}");
+                        break;
+                    case AviatorWire.EndGame:
+                        ended = started;
+                        break;
+                }
+            }
+        }
+
+        Assert.True(guestLines > 0 && guestsLeft > 0 && bubbles > 0, $"lines {guestLines}, left {guestsLeft}, bubbles {bubbles}");
+        Assert.True(betSent);
+        Assert.Equal(1, betsTaken);
+
+        // Who is in the room: the player first, the guests with money of theirs; the count says as many.
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.Players, ["L"] = 9, ["S"] = 0 }));
+        var room = (await ReceiveFrameAsync(socket, AviatorWire.Players))["ps"]!.AsArray();
+        Assert.Equal(playerUid, room[0]!["uid"]!.GetValue<string>());
+        Assert.True(room.Count > 1, room.ToJsonString());
+        Assert.All(room.Skip(1), line =>
+        {
+            Assert.Contains(line!["uid"]!.GetValue<string>(), uids);
+            Assert.True(line["m"]!.GetValue<long>() > 0);
+            Assert.Contains("/", line["a"]!.GetValue<string>(), StringComparison.Ordinal);
+        });
+
+        // A table lists the guests with their totals, and counts them in the room.
+        await using var other = await XGameAsync(host, player, json);
+        var table = await AviatorJoinAsync(other);
+        Assert.True(table["ruc"]!.GetValue<long>() > 1, table.ToJsonString());
+
+        // The day's top has racers, and only its answer does.
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = 1960, ["t"] = "BET" }));
+        var top = (await ReceiveFrameAsync(socket, 1960))["d"]!.AsArray();
+        Assert.True(top.Count > 0, "no racer on the day's top");
+        Assert.Equal(1, top[0]!["r"]!.GetValue<long>());
+
+        // The guests talked: what the next table's history shows.
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.ChatHistory }));
+        Assert.NotEmpty((await ReceiveFrameAsync(socket, AviatorWire.ChatHistory))["d"]!.AsArray());
+
+        // 🔴 Not one row, nor one entry, of a guest: its money is the host's memory.
+        var crowd = string.Join(',', names);
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.aviator_bet WHERE player_id IN ({crowd})"));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.aviator_bet WHERE player_id = {player.PlayerId}"));
+        string Entries(string owners) =>
+            $"""
+            SELECT count(*)
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+              JOIN ledger."transaction" AS t ON t.id = e.transaction_id
+             WHERE a.kind IN ({string.Join(',', new[] { AccountKind.PlayerMain, AccountKind.PlayerSafe, AccountKind.PlayerTableStack }.Select(kind => (short)kind))})
+               AND a.owner_id IN ({owners}) AND t.reference_kind = {LedgerReferenceKind.AviatorRound}
+            """;
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(Entries(crowd)));
+
+        // The same question sees the player's own bet: it does look at the right rows.
+        Assert.True(await host.Db.ScalarAsync<long>(Entries(player.PlayerId.ToString(CultureInfo.InvariantCulture))) > 0);
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> AviatorSmallCrowd = new Dictionary<string, string>
+    {
+        [AviatorBotOptions.EnabledKey] = "true",
+        [AviatorBotOptions.ChatEnabledKey] = "true",
+        [AviatorBotOptions.VirtualTopEnabledKey] = "true",
+        ["Crowd:Reserve"] = SmallCrowdNames.ToString(CultureInfo.InvariantCulture),
+        ["Crowd:Uses:506:Seats:Size"] = "6",
+        ["Crowd:Uses:506:Seats:StayMinutes"] = "20",
+        ["Crowd:Uses:506:Guests:Size"] = "12",
+        ["Crowd:Uses:506:Guests:StayMinutes"] = "20",
+        ["Crowd:Uses:506:Racers:Size"] = "12",
+    };
+
+    // A rate as either codec brings it: -1 is a whole number, on MessagePack too.
+    private static double AviatorRateOf(JsonNode rate) => double.Parse(rate.ToJsonString(), CultureInfo.InvariantCulture);
+
+    // The next frame of this cmd, however many the table told meanwhile (ReceiveUntilAsync gives up after 64).
+    private static async Task<JsonObject> ReceiveFrameAsync(TestSocket socket, long cmd)
+    {
+        for (var frames = 0; frames < 2_000; frames++)
+        {
+            var frame = await socket.ReceiveAsync();
+            if (frame.Count > 1 && frame[1] is JsonObject body && body["cmd"]?.GetValue<long>() == cmd)
+            {
+                return body;
+            }
+        }
+
+        throw new InvalidOperationException($"No frame of cmd {cmd}.");
+    }
+
+    private async Task<GameHostOverDatabase> AviatorHostAsync(int crashRate, IReadOnlyDictionary<string, string>? settings = null)
+    {
+        var host = await HostAsync(settings: settings, services: services =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
             services.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp));

@@ -37,6 +37,8 @@ internal static class BotAudience
         // Lô Đề (302) as Lô Đề Nhanh: the curve sets how many of the crowd's names are in its chat room (owner 2026-10-29:
         // "Chưa có chat ảo"); its virtual top goes by the stations' results, not by the day.
         302 => 100,
+        // Aviator (506), whose table has no seats: the curve sets how full it is, as Rồng Hổ's (owner's Q5, 2026-11-01).
+        506 => 100,
         _ => 0,
     };
 

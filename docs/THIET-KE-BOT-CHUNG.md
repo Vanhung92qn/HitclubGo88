@@ -193,7 +193,7 @@ Chủ dự án, 2026-10-16:
 
 ### 3.1 Loại 1 — Bàn có ghế, nhà cái ôm cửa: TOÀN ẢO
 
-**Game:** Sicbo 407, Bầu Cua 16, Xóc Đĩa 14, Rồng Hổ 507, Baccarat Kim Tài 420 (2026-10-29, khuôn Sicbo). Sau này: Roulette…
+**Game:** Sicbo 407, Bầu Cua 16, Xóc Đĩa 14, Rồng Hổ 507, Baccarat Kim Tài 420 (2026-10-29, khuôn Sicbo), Aviator 506 (2026-11-02, không ghế: `THIET-KE-AVIATOR.md` §14). Sau này: Roulette…
 
 | Thành phần | Mẫu chung |
 |---|---|

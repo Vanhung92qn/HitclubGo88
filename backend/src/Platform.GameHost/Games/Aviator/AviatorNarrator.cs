@@ -28,6 +28,9 @@ internal sealed partial class AviatorNarrator(
     [FromKeyedServices(AviatorGame.GameId)] IAviatorRoundStore store,
     [FromKeyedServices(AviatorGame.GameId)] AviatorHistoryStore history,
     [FromKeyedServices(AviatorGame.GameId)] AviatorOptions options,
+    AviatorCrowd crowd,
+    AviatorVirtualTable guests,
+    AviatorBotChatter chatter,
     DatabaseWork database,
     BalanceReader balances,
     RetryJitter jitter,
@@ -53,6 +56,9 @@ internal sealed partial class AviatorNarrator(
     /// <summary>The lines of a table's list: the client keeps 50 (AviatorUserBetPanel.ts <c>_maxUserPanel</c>).</summary>
     public const int LinesShown = 50;
 
+    /// <summary>A look's bubbles of guests leaving: a popular target must not fill the screen. The list still shows them all.</summary>
+    public const int GuestBubbles = 2;
+
     private static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan LogWindow = TimeSpan.FromSeconds(10);
 
@@ -60,6 +66,7 @@ internal sealed partial class AviatorNarrator(
     private readonly CancellationTokenSource _stop = new();
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _tableFailures = new(time, LogWindow);
+    private readonly LogThrottle _rosterFailures = new(time, LogWindow);
     private readonly Lock _chatGate = new();
     private ImmutableQueue<AviatorChatLine> _chat = [];
     private int _chatCount;
@@ -79,6 +86,7 @@ internal sealed partial class AviatorNarrator(
     private long _betsReadAt;
     private long _roomToldAt;
     private long _roomTold;
+    private long? _rosterReadAt;
     private readonly Dictionary<long, AviatorBetRow> _known = [];
 
     /// <summary>The narrator's monotonic clock: the deadlines of the moments it offers.</summary>
@@ -96,24 +104,25 @@ internal sealed partial class AviatorNarrator(
         }
     }
 
-    /// <summary>How many different players are at the table on this host.</summary>
-    public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount();
+    /// <summary>How many are at the table on this host: its different players, and the virtual table's guests.</summary>
+    public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + guests.InRoom;
 
-    /// <summary>A page of who is at the table on this host (frame 1106), each with its gold read.</summary>
+    /// <summary>A page of who is at the table on this host (frame 1106): the players first, each with its gold read, then the guests with the money the table gives them.</summary>
     public async Task<IReadOnlyList<AviatorRoomLine>> RoomPageAsync(int skip, int limit, CancellationToken cancellationToken)
     {
-        var page = _watchers.Keys
+        var players = _watchers.Keys
             .Select(watcher => (watcher.PlayerId, watcher.DisplayName))
             .Distinct()
             .OrderBy(player => player.PlayerId)
-            .Skip(skip)
-            .Take(limit)
             .ToList();
+        var page = players.Skip(skip).Take(limit).ToList();
         var golds = await Task.WhenAll(page.Select(player => balances.AskAsync(player.PlayerId, cancellationToken)));
         return
         [
             .. page.Select((player, index) => new AviatorRoomLine(
                 player.DisplayName, player.PlayerId.ToString(CultureInfo.InvariantCulture), golds[index].Gold, Avatars.UrlFor(player.PlayerId), 0)),
+            .. guests.Guests.Skip(Math.Max(0, skip - players.Count)).Take(limit - page.Count).Select(guest => new AviatorRoomLine(
+                guest.DisplayName, guest.PlayerId.ToString(CultureInfo.InvariantCulture), guest.Money, Avatars.UrlFor(guest.PlayerId), 0)),
         ];
     }
 
@@ -153,6 +162,8 @@ internal sealed partial class AviatorNarrator(
         var (phase, remaining, flown) = PhaseOf(round, clock);
         var script = FlightScript.Of(round.ScriptSeed);
         var flownMs = flown is { } seconds ? (long)(seconds * 1000) : 0;
+        var lines = Lines(own);
+        lines.AddRange(guests.Lines(LinesShown - lines.Count));
         var table = new AviatorTable(
             phase,
             round.Gn,
@@ -162,7 +173,7 @@ internal sealed partial class AviatorNarrator(
             flown is null ? FlightScript.FirstLane : script.LaneAt(flownMs),
             flown is null ? 0 : script.FeathersBy(flownMs),
             told.Results,
-            Lines(own),
+            lines,
             Totals(own),
             InRoom,
             open);
@@ -229,6 +240,11 @@ internal sealed partial class AviatorNarrator(
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        if (crowd.Nameless)
+        {
+            Log.VirtualTableNameless(logger, AviatorGame.GameId);
+        }
+
         var stop = _stop.Token;
         _loop = NarrateAsync(stop);
         _supervised = BackgroundLoops.SuperviseAsync("Aviator's narrator", stop, _loop);
@@ -316,6 +332,7 @@ internal sealed partial class AviatorNarrator(
             _known.Clear();
             _betsReadAt = 0;
             Publish(new Told(round, time.GetTimestamp(), [.. results]));
+            await BeginGuestsAsync(round, stop);
 
             if (first || unfinished)
             {
@@ -335,6 +352,7 @@ internal sealed partial class AviatorNarrator(
         }
 
         TellRoomCount();
+        TellGuestChat(round);
 
         // Bets and cash-outs first: a crash's automatic payments go out before the bird dies.
         if (round.Status != AviatorRoundStatus.Voiding && (time.GetElapsedTime(_betsReadAt) >= BetsTold || _betsReadAt == 0 || round.Status == AviatorRoundStatus.Settled && _stage < Stage.Crashed))
@@ -371,6 +389,7 @@ internal sealed partial class AviatorNarrator(
                 if (_stage < Stage.Crashed)
                 {
                     TellCrash(round);
+                    chatter.Finished(guests.Finish(round.Id));
                 }
 
                 if (_stage == Stage.Crashed && round.Clock >= round.SettledAt!.Value.AddMilliseconds(round.CrashToEndMs))
@@ -435,6 +454,7 @@ internal sealed partial class AviatorNarrator(
     {
         var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
         _stage = Stage.Refunded;
+        guests.Refund(round.Id);
         var refunded = bets.Where(bet => bet.Status == AviatorBetStatus.Refunded).Select(bet => bet.PlayerId).ToHashSet();
         var version = Interlocked.Increment(ref _version);
         var notice = new Encoded([AviatorFrames.Error(AviatorMessages.Voided)]);
@@ -467,15 +487,66 @@ internal sealed partial class AviatorNarrator(
             _known[bet.Id] = bet;
         }
 
-        if (!tell || changed.Count == 0)
+        var news = guests.Advance(round.Id, (long)(round.Clock - round.OpensAt).TotalMilliseconds, FlownForGuests(round));
+        if (!tell || (changed.Count == 0 && news.Lines.Count == 0))
         {
             return;
         }
 
-        OfferAll([AviatorFrames.TotalsAndBets(Totals(bets), Lines(changed))]);
+        OfferAll([AviatorFrames.TotalsAndBets(Totals(bets), [.. Lines(changed), .. news.Lines])]);
         foreach (var cashed in changed.Where(bet => bet.Status == AviatorBetStatus.CashedOut))
         {
             TellCashOut(cashed, golds.GetValueOrDefault(cashed.PlayerId));
+        }
+
+        if (news.CashedOut.Count > 0)
+        {
+            OfferAll([.. news.CashedOut.Take(GuestBubbles).Select(guest => AviatorFrames.OtherCashedOut(guest.Rate, guest.Won))]);
+        }
+
+        chatter.Placed(round.Gn, news.Placed);
+        chatter.Cashed(news.CashedOut);
+    }
+
+    /// <summary>
+    /// 🔴 All the virtual table is told of the flight: its clock, only from a read that says the bird still flies. A narrator that stalled past the crash reads the round settled, and no
+    /// guest leaves on that read, however far the clock has gone.
+    /// </summary>
+    internal static long? FlownForGuests(AviatorRoundView round) =>
+        round is { IsFlying: true, FlyingAt: { } flyingAt } ? (long)(round.Clock - flyingAt).TotalMilliseconds : null;
+
+    /// <summary>The round's guests. The names are decoration: a read that fails leaves the ones known, and the round goes on.</summary>
+    private async Task BeginGuestsAsync(AviatorRoundView round, CancellationToken stop)
+    {
+        if (crowd.Enabled && (_rosterReadAt is not { } readAt || time.GetElapsedTime(readAt) >= AviatorCrowd.RosterEvery))
+        {
+            try
+            {
+                var names = await database.BackgroundAsync(history.ReadCrowdIdentitiesAsync, stop);
+                crowd.Know(names);
+                _rosterReadAt = names.Count > 0 ? time.GetTimestamp() : null;
+            }
+            catch (Exception ex) when (!stop.IsCancellationRequested)
+            {
+                if (_rosterFailures.TryWrite(out var heldBack))
+                {
+                    Log.RosterFailed(logger, DatabaseWork.Describe(ex), heldBack);
+                }
+            }
+        }
+
+        guests.Begin(round.Id, round.Gn, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+    }
+
+    private void TellGuestChat(AviatorRoundView round)
+    {
+        if (chatter.Enabled)
+        {
+            var watched = !_watchers.IsEmpty;
+            foreach (var line in chatter.Tick(round.Gn, watched ? guests.Guests : [], watched))
+            {
+                TellChat(line.DisplayName, line.Text);
+            }
         }
     }
 
@@ -545,8 +616,12 @@ internal sealed partial class AviatorNarrator(
 
     private static AviatorMoment Wire(FlightEvent moment) => new(moment.Lane, moment.EventLane, (int)moment.Kind, moment.Shift);
 
-    private static AviatorTotals Totals(IReadOnlyList<AviatorBetRow> bets) =>
-        new(bets.Sum(bet => bet.Stake), bets.Sum(bet => bet.Won ?? 0), bets.Select(bet => bet.PlayerId).Distinct().LongCount());
+    /// <summary>The round's totals: its bets', and what the virtual table shows beside them.</summary>
+    private AviatorTotals Totals(IReadOnlyList<AviatorBetRow> bets)
+    {
+        var shown = guests.Totals;
+        return new(bets.Sum(bet => bet.Stake) + shown.Staked, bets.Sum(bet => bet.Won ?? 0) + shown.Won, bets.Select(bet => bet.PlayerId).Distinct().LongCount() + shown.Bettors);
+    }
 
     private static List<AviatorBetLine> Lines(IEnumerable<AviatorBetRow> bets) =>
     [
@@ -630,5 +705,11 @@ internal sealed partial class AviatorNarrator(
 
         [LoggerMessage(Level = LogLevel.Error, Message = "An Aviator table could not be read; {HeldBack} more such failures since the last line")]
         public static partial void TableFailed(ILogger logger, Exception exception, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "The crowd's names could not be read for Aviator's table, which keeps the ones known: {Reason}; {HeldBack} more such failures since the last line")]
+        public static partial void RosterFailed(ILogger logger, string reason, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Aviator's virtual table is on and Crowd:Uses names no place for game {GameId}: the table shows nobody")]
+        public static partial void VirtualTableNameless(ILogger logger, short gameId);
     }
 }

@@ -37,7 +37,7 @@ builder.Services.AddBauCuaClassic(builder.Configuration);
 builder.Services.AddXocDiaTuLinh();
 builder.Services.AddXocDiaClassic();
 builder.Services.AddRongHo(builder.Configuration);
-builder.Services.AddAviator();
+builder.Services.AddAviator(builder.Configuration);
 builder.Services.AddLoDeSieuToc(builder.Configuration);
 builder.Services.AddLoDeClassic(builder.Configuration);
 

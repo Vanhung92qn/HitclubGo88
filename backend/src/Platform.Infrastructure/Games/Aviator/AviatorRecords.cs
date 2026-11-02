@@ -1,3 +1,5 @@
+using Platform.Infrastructure.Games.Crowd;
+
 namespace Platform.Infrastructure.Games.Aviator;
 
 /// <summary>A round's status (V200). <see cref="Closed"/> is the take-off until the round's flying_at is set, the flight after.</summary>
@@ -165,6 +167,15 @@ public sealed record AviatorPlayerBet(long Gn, int? CrashRate, AviatorBetStatus 
 
 /// <summary>A page of a player's history, and how many bets the whole history holds.</summary>
 public sealed record AviatorPlayerHistoryPage(long Total, IReadOnlyList<AviatorPlayerBet> Bets);
+
+/// <summary>A guest as the virtual table and the virtual top know it: its id and its name, never its money.</summary>
+public sealed record AviatorBot(long PlayerId, string DisplayName);
+
+/// <summary>A crowd name (kind 3) as read: its id, its name, and when it was made, what CrowdNames places it by.</summary>
+public readonly record struct AviatorCrowdName(long Id, string DisplayName, DateTimeOffset CreatedAt)
+{
+    public CrowdIdentity Identity => new(Id, CreatedAt);
+}
 
 /// <summary>A player of the day's top winners: its net winnings over the window, always above 0.</summary>
 public sealed record AviatorWinner(long PlayerId, string DisplayName, long Net);

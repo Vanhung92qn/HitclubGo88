@@ -410,6 +410,8 @@ internal sealed class AviatorTopCommand(
     [FromKeyedServices(AviatorGame.GameId)] AviatorHistoryStore history,
     DatabaseWork database,
     BusinessCalendar calendar,
+    AviatorBotOptions bots,
+    AviatorVirtualTop virtualTop,
     TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>The lines of the ranking: the client stops past 25.</summary>
@@ -429,10 +431,11 @@ internal sealed class AviatorTopCommand(
 
         try
         {
-            var day = calendar.BusinessDayOf(time.GetUtcNow());
+            var now = time.GetUtcNow();
+            var day = calendar.BusinessDayOf(now);
             var winners = await database.BoundedAsync(token => history.ReadTopWinnersAsync(calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), Count, token), cancellationToken);
-            IReadOnlyList<AviatorRankLine> lines = [.. winners.Select((winner, index) => new AviatorRankLine(index + 1, winner.DisplayName, winner.Net))];
-            Volatile.Write(ref _last, lines);
+            var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
+            Volatile.Write(ref _last, RanksOf(winners, racers));
             Volatile.Write(ref _readAt, time.GetTimestamp());
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
@@ -444,6 +447,14 @@ internal sealed class AviatorTopCommand(
     }
 
     public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(AviatorFrames.Top(Volatile.Read(ref _last))) : null;
+
+    /// <summary>The <see cref="Count"/> best of the real winners and the racers together, by amount, ties by player id, ranked from 1.</summary>
+    public static IReadOnlyList<AviatorRankLine> RanksOf(IReadOnlyList<AviatorWinner> winners, IReadOnlyList<AviatorWinner> racers) =>
+    [
+        .. winners.Concat(racers)
+            .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(Count)
+            .Select((winner, index) => new AviatorRankLine(index + 1, winner.DisplayName, winner.Net)),
+    ];
 }
 
 /// <summary>FETCH_JP_HISTORY 1963: empty, the core has no jackpot (the owner's Q4). The popup waits for an answer (AviatorJackpotHistoryPanel.ts:145-148).</summary>

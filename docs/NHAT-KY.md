@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Aviator (gid 506): đám đông ảo, chat bot, top ảo (bước 8) trên nhánh, lõi vẫn chờ lead gộp
+
+- **Việc:** chủ dự án bảo "tiếp tục" sau báo cáo lõi. Lead chưa gộp nên bước 8 làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.
+- **Tệp chính:** `Games/Aviator/AviatorVirtualPlan.cs`, `AviatorVirtualTable.cs`, `AviatorCrowd.cs`, `AviatorBotChatter.cs`, `AviatorChatComposer.cs`, `AviatorVirtualTop.cs`, `AviatorBotOptions.cs`; thêm dòng ở `AviatorNarrator.cs`, `AviatorCommands.cs`, `BotAudience.cs` (506 → 100), `deploy/compose.yml`, `deploy/.env.example`, `CrowdComposeTests`. Không có migration. Thiết kế và số: `THIET-KE-AVIATOR.md` §14.
+- **Nghiệp vụ:** khách là tên kind 3, tiền trong RAM của host, chỉ đi qua `902`, `1955`, `1106`, `1967`, `202`, chat và `1960`. Không dòng DB, không sổ cái. Mọi con số về khách là đề xuất, game chưa từng đo live.
+- **🔴 Không lộ điểm nổ:** mục tiêu rút chỉ phụ thuộc (số ván, id). Mã đám đông không nhận điểm nổ nào. Khách rút được kể trễ 500 ms và chỉ từ lần đọc nói "còn bay". Giới hạn đã biết: người lái ghi nổ trễ hơn 500 ms thì có thể hiện một khách rút trên điểm nổ, chỉ sai hiển thị, không đụng tiền.
+- **Mô phỏng (15.000 tên, mọi dòng `Crowd` của compose):** đỉnh 98 ở bàn, 58 người cược, 5,6 tên mới mỗi 20 s, 9,8 triệu mỗi ván, khung danh sách lớn nhất 6,7 KB; đêm 42 ở bàn, 25 người cược.
+- **Kiểm (PostgreSQL 18 cục bộ, `-parallel none`, không chạy trọn bộ):** `AviatorCrowdTests` 11 · `CrowdComposeTests` 3 · `BotAudienceTests` 6 · các bài có `viator` trong tên 46, gồm bài đầu–cuối mới ở cả hai mã hoá · `Platform.Architecture.Tests` · build cả solution. Bài đầu–cuối đếm 0 dòng `game.aviator_bet` và 0 bút toán của khách, đối chứng bằng cùng câu hỏi thấy đúng lệnh của người chơi.
+- **Đột biến (4 phép):** đỏ: M15 bàn được cho đồng hồ bay từ lần đọc đã nổ, M16 khách rút dùng khung `1952`, M17 mã đám đông nhắc tới điểm nổ, M18 kế hoạch rút từ nguồn dùng chung.
+- **Cạm bẫy:** (a) M15 lần đầu XANH ở bài đầu–cuối: lần đọc đầu sau khi nổ chỉ trễ vài chục ms nên quãng trễ 500 ms che mất lỗi, chốt `IsFlying` chỉ có tác dụng khi người kể khựng lâu hơn thế. Đã tách thành `FlownForGuests` có test riêng, M15 đỏ ở đó. (b) Bài đầu–cuối đỏ hai lần vì lỗi của chính nó: `mul` −1 trên MessagePack là số nguyên, không đọc được bằng `GetValue<double>`; `owner_id` của tài khoản ký quỹ là id ván nên trùng số với id người, phải lọc theo loại tài khoản. Vì thế lần đột biến đầu tiên không có giá trị, phải chạy lại. (c) M17 lần đầu không biên dịch (CS0414), cũng không tính là đỏ.
+- **Cho lead khi gộp:** dòng `Crowd__Uses__506__*` làm tên của Rồng Hổ (507) đổi khoảng phần của 506, một lần, lúc deploy. `CrowdComposeTests` đếm số công tắc top ảo (giờ là 7), làn khác thêm top ảo thì cộng dồn. Danh sách kiểm client thật thêm 3 mục ở §14.5.
+
+---
+
 ## 2026-11-01 — Aviator / Sun Phụng (gid 506): lõi xong trên nhánh, chờ lead gộp
 
 - **Việc:** chủ dự án duyệt Q1–Q9 và plan ("duyệt theo đề xuất"). Làm bước 1–7 trên `game/aviator`; bước 8–10 (đám đông ảo, cần gạt, hũ) chưa làm, theo plan. **Công tắc 506 đóng, chưa deploy, chưa phát hành client.**
