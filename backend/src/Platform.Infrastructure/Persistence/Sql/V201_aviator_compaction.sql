@@ -304,7 +304,8 @@ AS $$
     SELECT 17::smallint, r.id, coalesce(r.settled_at, r.voided_at)
       FROM lim, game.roulette_round AS r
       JOIN newest_roulette AS m ON m.game_id = r.game_id
-        UNION ALL
+     WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < lim.until AND r.gn < m.gn
+    UNION ALL
     SELECT 18::smallint, r.id, coalesce(r.settled_at, r.voided_at)
       FROM lim, game.aviator_round AS r
       JOIN newest_aviator AS m ON m.game_id = r.game_id
@@ -367,6 +368,7 @@ AS $$
         UNION ALL
         SELECT 17::smallint, r.game_id, 0::smallint, r.gn, r.id, coalesce(r.settled_at, r.voided_at)
           FROM game.roulette_round AS r
+         WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < p_limit
         UNION ALL
         SELECT 18::smallint, r.game_id, 0::smallint, r.gn, r.id, coalesce(r.settled_at, r.voided_at)
           FROM game.aviator_round AS r
@@ -618,6 +620,7 @@ BEGIN
                    'game.trenduoi_result_override', (SELECT count(*) FROM game.trenduoi_result_override AS x WHERE x.session_id = ANY (p_round_ids)),
                    'game.trenduoi_step',            (SELECT count(*) FROM game.trenduoi_step AS x WHERE x.session_id = ANY (p_round_ids)),
                    'game.trenduoi_session',         asked)
+          INTO game_rows;
     ELSIF p_reference_kind = 18 THEN
         SELECT jsonb_build_object(
                    'game.aviator_bet',   (SELECT count(*) FROM game.aviator_bet AS x WHERE x.round_id = ANY (p_round_ids)),
