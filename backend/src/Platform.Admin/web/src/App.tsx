@@ -10,6 +10,7 @@ import RongHoPage from './RongHo'
 import TrenDuoiPage from './TrenDuoi'
 import XocDiaPage from './XocDia'
 import BaccaratPage from './Baccarat'
+import RoulettePage from './Roulette'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeSieuTocPage from './LoDeSieuToc'
 import MiniSlotPage from './MiniSlot'
@@ -240,7 +241,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -251,6 +252,7 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'trenduoi', label: 'Trên Dưới', icon: 'target' },
   { view: 'sicbo', label: 'Sicbo', icon: 'cube' },
   { view: 'baccarat', label: 'Baccarat', icon: 'cube' },
+  { view: 'roulette', label: 'Roulette', icon: 'target' },
   { view: 'lode', label: 'Lô Đề', icon: 'chart' },
   { view: 'lodesieutoc', label: 'Lô Đề Nhanh', icon: 'bolt' },
   { view: 'minislot', label: 'Mini Slot', icon: 'cube' },
@@ -492,6 +494,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <TrenDuoiPage onExpired={onSignedOut} />
           ) : view === 'baccarat' ? (
             <BaccaratPage onExpired={onSignedOut} />
+          ) : view === 'roulette' ? (
+            <RoulettePage onExpired={onSignedOut} />
           ) : view === 'lode' ? (
             <LoDeClassicPage onExpired={onSignedOut} />
           ) : view === 'lodesieutoc' ? (

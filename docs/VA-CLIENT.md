@@ -308,6 +308,19 @@ Số thứ tự do lead cấp lúc phát hành. Thiết kế `THIET-KE-TREN-DUOI
 | `c262a413` | `assets/slot_trenduoi/_restored_scripts/r000/TrenDuoiGameView.ts:164-166, 215-219` | `onLoad` nghe `MiniSocketLoggedIn`, hàm mới `onMinigameLoggedIn` gửi 1500 | Client không hỏi lại sau khi nối lại: rớt mạng lúc chờ trả lời 1502 thì lá quay mãi, mũi tên khoá, tới khi đóng–mở cửa sổ. 1500 khôi phục phiên và dừng lá (`resInfoGame` → `resetAll`). Khuôn `DragonBallGameView.ts:145, 205-208` | Chưa chạy trên client thật (làn không build, không phát hành): lead build; kiểm bằng cắt socket lúc đang quay |
 
 Không đổi prefab, không đổi tên prefab gọi. Không vá thì tiền vẫn đúng (`THIET-KE-TREN-DUOI.md` §7), chỉ màn hình kẹt.
+## Roulette 3D — vá client #19: dựng lại effect bị mất, chat ở mọi số dư (2026-11-01, nhánh `roulette/client` = `0320a52e`, CHƯA phát hành)
+
+Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
+
+**1. Effect bị mất** (kỹ thuật, không phải đổi người chơi thấy: trước vá bàn 3D không chạy).
+- `assets/cc30-roulette-3D-3959/resources_3D/3959_Table/3959_Matcap/3959_matcap.effect` + `.meta` uuid `69785851-3a4b-4e95-bed3-d2b849e05ad4` (uuid giữ nguyên: 6 vật liệu `3959_ring`, `3959_top`, … tham chiếu nó).
+- Lý do: effect không có trong repo client ⇒ 6 vật liệu rỗng ⇒ `localSetLayout` undefined và `reading 'length'` mỗi khung hình khi mở scene `R3959L`.
+- Kiểm: build lại, mở scene bằng Chrome, `MATS` báo effect `3959_matcap` có 1 pass; không còn lỗi vật liệu trong console; `fire(17)` bi về ô 17 (ảnh chụp bánh xe, 436 khung). Dựng theo vai trò "matcap" đọc từ vật liệu, không có bản gốc để so: **màu vòng kim loại có thể khác bản gốc đôi chút**.
+
+**2. Chat ở mọi số dư** (người chơi thấy khác, chủ dự án duyệt Q7 2026-11-01, như vá #7, #15).
+- `r000/Config3959.ts`: `CHAT_CONFIG: {LIMIT_CHAT_MONEY: -1}` (`ChatPopup3959.ts:702`).
+- `r000/DataStore3959.ts`: `getMinChatAmount` trả -1 khi server không gửi `mc` (`ChatPopup3959.ts:317, 512`).
+- Kiểm: server không gửi `mc`; `e2e/roulette-flow` chạy trên chính bản build này, PASS 60/60, có khách ảo nói chuyện, 0 lỗi trang. Chưa kiểm riêng ô nhập chat của người chơi với số dư thấp.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

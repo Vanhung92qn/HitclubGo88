@@ -11,6 +11,8 @@ using BaccaratOutcome = Games.Baccarat.OutcomeClass;
 using RongHoCard = Games.RongHo.Card;
 using RongHoCoup = Games.RongHo.Coup;
 using RongHoGates = Games.RongHo.Gates;
+using RouletteGateGroup = Games.Roulette.GateGroup;
+using RouletteGates = Games.Roulette.Gates;
 using SicboGateKind = Games.Sicbo.GateKind;
 using SicboGates = Games.Sicbo.Gates;
 
@@ -82,6 +84,8 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.TrenDuoiSession:
                     played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                case LedgerReferenceKind.RouletteRound:
+                    played.AddRange(await RouletteAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -337,6 +341,34 @@ internal static class HistoryRounds
         return rounds;
     }
 
+    // Roulette (game.roulette_round: 3D 427): the gates the player still held at the close, and where the ball landed. A round
+    // whose every bet was cancelled has no bet left to show, and no line: it netted to nothing.
+    private static async Task<List<PlayedRound>> RouletteAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.result], b.gate, sum(b.amount)::bigint
+              FROM game.roulette_round AS r
+              JOIN game.roulette_bet AS b ON b.round_id = r.id AND b.player_id = $2 AND b.cancelled_by IS NULL
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.result, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.RouletteRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "RL" + Number(round.Number),
+            Played(round, HistoryWords.RouletteGate),
+            Number(round.Faces[0]),
+            0))];
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -426,6 +458,7 @@ internal static class HistoryWords
         507 => "Rồng Hổ",
         420 => "Baccarat",
         206 => "Trên Dưới",
+        427 => "Roulette",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
@@ -488,6 +521,41 @@ internal static class HistoryWords
         5 => "Cái Đôi",
         _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Baccarat gate is 1 to 5."),
     };
+
+    /// <summary>
+    /// The bet in the words of the rules page (content_helpinfo1.png: "Cược đôi", "Cược hàng", "Cược góc", "Cược 2 hàng";
+    /// GameDefine3959.ts RED, BLACK, ODD, EVEN, SMALL, BIG, LINE1..3, GROUP1..3), with the numbers it covers; the client names no
+    /// gate in its history popup (it draws them, HistoryItem3959.ts:157-170).
+    /// </summary>
+    public static string RouletteGate(short gate)
+    {
+        var info = RouletteGates.Of(gate);
+        var numbers = string.Join('-', info.Numbers);
+        return info.Group switch
+        {
+            RouletteGateGroup.Straight => numbers,
+            RouletteGateGroup.Split => "Đôi " + numbers,
+            RouletteGateGroup.Street => "Hàng " + numbers,
+            RouletteGateGroup.Corner => "Góc " + numbers,
+            RouletteGateGroup.Line => "2 Hàng " + numbers,
+            _ => gate switch
+            {
+                149 => "Cột 1",
+                150 => "Cột 2",
+                151 => "Cột 3",
+                152 => "Tá 1",
+                153 => "Tá 2",
+                154 => "Tá 3",
+                155 => "Đỏ",
+                156 => "Đen",
+                157 => "Lẻ",
+                158 => "Chẵn",
+                159 => "Nhỏ",
+                160 => "Lớn",
+                _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "An outside bet of Roulette is 149 to 160."),
+            },
+        };
+    }
 
     /// <summary>BauCuaController.ts:1710-1726: 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm.</summary>
     public static string BauCuaAnimal(short face) => face switch

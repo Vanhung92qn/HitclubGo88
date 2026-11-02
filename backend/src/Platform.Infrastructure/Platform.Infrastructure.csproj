@@ -22,6 +22,7 @@
     <ProjectReference Include="..\Games.Baccarat\Games.Baccarat.csproj" />
     <ProjectReference Include="..\Games.Slots\Games.Slots.csproj" />
     <ProjectReference Include="..\Games.TrenDuoi\Games.TrenDuoi.csproj" />
+    <ProjectReference Include="..\Games.Roulette\Games.Roulette.csproj" />
   </ItemGroup>
 
   <ItemGroup>

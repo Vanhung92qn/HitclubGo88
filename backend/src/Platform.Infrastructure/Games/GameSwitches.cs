@@ -252,7 +252,7 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // game.rongho_round, in Bầu Cua's shape. Lô Đề's draws (V130) are in game.lode_draw, the same codes but no 5 (a draw
     // is voided straight from 1 or 2), in several streams or stations at once: its newest is the draw opened last (the
     // highest id, which stands for the session), and the next is due at its close — a stream opens its next draw as one
-    // closes. Baccarat's (V150) are in game.baccarat_round, in Bầu Cua's shape. A game with a round table of its own is read
+    // closes. Baccarat's (V150) are in game.baccarat_round, Roulette's (V190) in game.roulette_round, in Bầu Cua's shape. A game with a round table of its own is read
     // here, or it does not move for the probe (GameStatusCoverageTests).
     internal const string StatusSql = $"""
         WITH clock AS (SELECT clock_timestamp() AS at)
@@ -295,6 +295,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     UNION ALL
                     (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
                        FROM game.baccarat_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.roulette_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     LIMIT 1) AS r ON true
          WHERE s.game_id = $1
         """;

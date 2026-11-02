@@ -355,6 +355,36 @@ public enum ReconciliationCheck
 
     /// <summary>A jackpot past its first spin holds its seed at the least, and every pop left it at exactly its seed.</summary>
     SlotJackpotHoldsItsSeed,
+
+    /// <summary>A Roulette round settled or refunded has emptied its escrow (docs/THIET-KE-ROULETTE.md §4.11).</summary>
+    RouletteEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Roulette round's escrow, its live bets and its positions hold the same stakes.</summary>
+    RouletteLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Roulette position's stake is the sum of its player's live bets, and no live bet is without its position.</summary>
+    RoulettePositionsEqualTheirBets,
+
+    /// <summary>What a Roulette position says was cancelled is what its cancels gave back, and the bets they marked.</summary>
+    RouletteCancelsEqualTheirBets,
+
+    /// <summary>Every Roulette gate total is the sum of the gate's live bets.</summary>
+    RouletteGateTotalsEqualTheBets,
+
+    /// <summary>
+    /// The ledger moved each player of a Roulette round as its rows say: debited all they ever bet; credited what they cancelled and what
+    /// the round stored for them (a settled round its return, a refunded one the stake).
+    /// </summary>
+    RouletteRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Roulette round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    RouletteGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Roulette round settled lately stores as its return is what the game's rules give for its live bets and the round's number: the
+    /// other checks compare the money with the stored returns; only this one says whether those returns are the number's.
+    /// </summary>
+    RouletteRoundGotWhatItsNumberSays,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -377,6 +407,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.RongHoGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
+        or ReconciliationCheck.RouletteGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

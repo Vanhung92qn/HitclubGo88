@@ -47,6 +47,8 @@ public enum AccountKind : short
     SlotJackpot = 28,
     /// <summary>A Trên Dưới session's escrow (gid 206): owned by its <c>game.trenduoi_session.id</c>; holds exactly its credit (V180).</summary>
     TrenDuoiSessionEscrow = 29,
+    /// <summary>A Roulette round's escrow (gid 427, 3D): owned by its <c>game.roulette_round.id</c> (V190). (27–29 are other lanes'.)</summary>
+    RouletteRoundEscrow = 60,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -159,6 +161,8 @@ public static class LedgerReferenceKind
     public const short SlotSpin = 15;
     /// <summary>A Trên Dưới session (<c>game.trenduoi_session.id</c>): its bet, its guesses that moved money, its loss or its stop. (14, 15: other lanes'.)</summary>
     public const short TrenDuoiSession = 16;
+    /// <summary>A Roulette round (<c>game.roulette_round.id</c>, every version of the family): its bets, its cancels, its settlement or its void. (14–16 are other lanes'.)</summary>
+    public const short RouletteRound = 17;
 }
 
 public static class MoneyLimits

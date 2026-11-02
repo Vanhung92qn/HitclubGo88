@@ -10,6 +10,7 @@ using Platform.Ledger.Tests.Baccarat;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.RongHo;
+using Platform.Ledger.Tests.Roulette;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Sicbo;
 using Platform.Ledger.Tests.Tables;
@@ -200,6 +201,48 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
         Assert.Equal(
             [("Baccarat", $"#BA{round.Gn} - Đặt Con(5,000), Cái(10,000), Cái Đôi(2,000), Kết quả : Cái, Cái Đôi, Thắng 26,500", 26_500L, 126_500L)],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
+    }
+
+    /// <summary>
+    /// 17 comes: the straight pays 36 times, Lẻ twice. What the cancel took back is neither shown nor counted, and the line's net
+    /// holds the whole round on the wallet: 5,000 out and back, then 3,000 + 2,000 out, 108,000 + 4,000 back.
+    /// </summary>
+    [Fact]
+    public async Task A_roulette_round_is_one_line_with_the_gates_still_held_and_its_number()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RouletteWorld.CreateAsync(db, Ct);
+        var history = new GameHistory(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, Ct);
+        await world.BetAsync(round.Id, Ct, RouletteWorld.Request(player, 1, (RouletteWorld.Red, 5_000)));
+        await world.Store.CancelBetsAsync(RouletteWorld.Cancel(round.Id, player), Ct);
+        await world.BetAsync(round.Id, Ct, RouletteWorld.Request(player, 2, (18, 3_000), (RouletteWorld.Odd, 2_000)));
+        await world.CloseAndSettleOnAsync(lease, round.Id, 17, Ct);
+
+        Assert.Equal(207_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(
+            [("Roulette", $"#RL{round.Gn} - Đặt 17(3,000), Lẻ(2,000), Kết quả : 17, Thắng 107,000", 107_000L, 207_000L)],
+            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
+    }
+
+    /// <summary>A round whose every bet was taken back moved nothing: no line, whatever the ball did.</summary>
+    [Fact]
+    public async Task A_roulette_round_cancelled_whole_has_no_line()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RouletteWorld.CreateAsync(db, Ct);
+        var history = new GameHistory(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, Ct);
+        await world.BetAsync(round.Id, Ct, RouletteWorld.Request(player, 1, (RouletteWorld.Red, 5_000)));
+        await world.Store.CancelBetsAsync(RouletteWorld.Cancel(round.Id, player), Ct);
+        await world.CloseAndSettleOnAsync(lease, round.Id, 1, Ct);
+
+        Assert.Equal(100_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Empty(Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 
     /// <summary>Four red: 4 Đỏ and Chẵn win, Lẻ loses (XocDiaRoundStoreTests' own example) — 178,200 back on 30,000.</summary>

@@ -299,6 +299,74 @@ export interface BaccaratResult {
   note: string | null
 }
 
+// Roulette's board (game.roulette_admin_table, V192, with what RouletteResultAdmin adds by the game's rules): the newest round — its number only once its bets are closed (status 2 closed,
+// 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate, a gate cancelled to nothing with stake 0, its real bettors, the newest 150 settled numbers, what each of the 37
+// numbers would leave the house, the hot and cold numbers, the set result waiting.
+export interface RouletteTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    steered: boolean
+    result: number | null
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number; name: string }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    cancelled: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ gn: number; number: number; steered: boolean }>
+  numbers: Array<{ number: number; color: string; houseNet: number }>
+  hot: number[]
+  cold: number[]
+  pending: { number: number; createdBy: string; createdAt: string; note: string | null } | null
+  // The pool, and the newest round's ask: its gate (the number + 1), 1 asked · 2 popped · 3 cancelled, why it was cancelled, what popped.
+  jackpot: number | null
+  ask: { gate: number; status: number; reason: string | null; amount: number | null; askedBy: string } | null
+}
+
+export async function getRouletteTable(id: number): Promise<Result<RouletteTable>> {
+  const res = await fetch(`/api/admin/games/${id}/roulette-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as RouletteTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setRouletteResult(id: number, number: number, note: string | null): Promise<Result<RouletteTable['pending']>> {
+  const res = await fetch(`/api/admin/games/${id}/roulette-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ number, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: RouletteTable['pending'] }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearRouletteResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/roulette-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.
