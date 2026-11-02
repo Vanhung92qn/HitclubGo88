@@ -30,6 +30,8 @@
     <ProjectReference Include="..\Games.Poker\Games.Poker.csproj" />
     <!-- Xì Tố's pure rules, put at a table by Games/XiTo. -->
     <ProjectReference Include="..\Games.XiTo\Games.XiTo.csproj" />
+    <!-- Blackjack's pure rules, played in the house rooms of Games/Blackjack. -->
+    <ProjectReference Include="..\Games.Blackjack\Games.Blackjack.csproj" />
   </ItemGroup>
 
   <ItemGroup>

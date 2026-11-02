@@ -39,6 +39,9 @@ public enum AccountKind : short
     /// Baccarat's and Rồng Hổ's.)
     /// </summary>
     LoDeDrawEscrow = 26,
+
+    /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
+    BlackjackRoundEscrow = 27,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -146,6 +149,9 @@ public static class LedgerReferenceKind
     /// lanes': Baccarat's and Rồng Hổ's.)
     /// </summary>
     public const short LoDeDraw = 13;
+
+    /// <summary>A Blackjack round (<c>game.blackjack_round.id</c>): each of its money's moves — bets, pair bets, doubles, splits, insurance, surrenders, even money — its deal's pair bets, its settlement or its void.</summary>
+    public const short BlackjackRound = 14;
 }
 
 public static class MoneyLimits
