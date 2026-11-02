@@ -4,6 +4,7 @@ using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.Phom;
+using Platform.GameHost.Games.Poker;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Tables;
@@ -11,6 +12,7 @@ using Platform.Infrastructure.Tables;
 using Platform.Protocol.Lieng;
 using Platform.Protocol.MauBinh;
 using Platform.Protocol.Phom;
+using Platform.Protocol.Poker;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.TienLen;
 using System.Collections.Immutable;
@@ -18,6 +20,7 @@ using System.Text.Json.Nodes;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
 using PhomRules = Games.Phom;
+using PokerRules = Games.Poker;
 using SamLocRules = Games.SamLoc;
 
 namespace Platform.GameHost.Tests.CardBots;
@@ -138,6 +141,27 @@ public sealed partial class CardBotTableTests
     }
 
     [Fact]
+    public async Task A_bot_of_Poker_beside_a_person_bets_on_the_truth_never_blind()
+    {
+        var game = new SeeingPokerBots();
+        await using var world = await World.StartAsync(new PokerGame(), game, seats: 5);
+        var person = await world.JoinAsync(Person);
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var coins = world.Store.Total;
+        var client = new PokerBotPlayer(Person, new PokerRules.NoviceBrain(), new PokerRules.CryptoShuffleSource(), buyIn: 6_000);
+        await world.RunAsync(world.Director(botsPerTable: 3, 3), (person, client), () => Commands(person.Watch).Contains(PokerWire.Finish), "the round's result");
+
+        Assert.Contains(MovesIn(person.Watch, PokerWire.Turn), move => Bots.Contains(move.Player));
+        Assert.Equal(0, game.Blind);
+        Assert.Empty(world.Log.Errors);
+        Assert.Equal(coins, world.Store.Total);
+    }
+
+    [Fact]
     public async Task A_bot_of_Phom_beside_a_person_decides_on_the_truth_never_blind()
     {
         var game = new SeeingPhomBots();
@@ -180,6 +204,43 @@ public sealed partial class CardBotTableTests
         Assert.True(nets.Length >= 6, $"{nets.Length} rounds settled.");
         Assert.True(nets.Count(net => net > 0) >= nets.Length - 1, $"The person's nets: {string.Join(", ", nets)}.");
         Assert.True(levers.Given >= 6, $"{levers.Given} deals drawn as given.");
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
+    /// The same at a Poker table with one bot: a person no better than the baseline, dealt the round's strongest hand, finds no bot in its way —
+    /// it folds what beats the person only on the river, and raises nothing, so a given round takes small pots.
+    /// </summary>
+    [Fact]
+    public async Task Poker_rounds_the_levers_give_away_reach_the_bots_and_the_person_wins_them()
+    {
+        var levers = new FixedLevers(Person, percent: 100, winDeals: false);
+        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
+        var person = await world.JoinAsync(Person);
+        world.FundBots(3);
+        var client = new PokerBotPlayer(Person, new PokerRules.BaselineBrain(), new PokerRules.CryptoShuffleSource(), buyIn: 13_000);
+        await world.RunAsync(world.Director(botsPerTable: 1, 3, rounds: 30), (person, client), () => client.RoundsPlayed >= 5, "five rounds");
+
+        var nets = PersonsNets(world);
+        Assert.True(nets.Length >= 5, $"{nets.Length} rounds settled.");
+        Assert.True(nets.Count(net => net > 0) >= nets.Length - 1, $"The person's nets: {string.Join(", ", nets)}.");
+        Assert.True(levers.Given >= 5, $"{levers.Given} deals drawn as given.");
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>The rounds not given at a Poker table: the strongest hand at the showdown is at a bot's seat.</summary>
+    [Fact]
+    public async Task Poker_rounds_not_given_deal_the_strongest_hand_of_the_table_to_a_bot()
+    {
+        var levers = new FixedLevers(Person, percent: 0, winDeals: true);
+        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
+        var person = await world.JoinAsync(Person);
+        world.FundBots(3);
+        var client = new PokerBotPlayer(Person, new PokerRules.BaselineBrain(), new PokerRules.CryptoShuffleSource(), buyIn: 13_000);
+        await world.RunAsync(world.Director(botsPerTable: 1, 3, rounds: 30), (person, client), () => client.RoundsPlayed >= 3, "three rounds");
+
+        Assert.True(levers.WonReached >= 3 && levers.WonReached == levers.Won, $"{levers.WonReached} of {levers.Won} deals had a bot's hand the strongest.");
+        Assert.Equal(0, levers.Given);
         Assert.Empty(world.Log.Errors);
     }
 
@@ -304,6 +365,32 @@ public sealed partial class CardBotTableTests
             {
                 Interlocked.Increment(ref game._blind);
                 return memory.ToCall == 0 ? LiengRules.Move.Check : LiengRules.Move.Fold;
+            }
+        }
+    }
+
+    /// <summary>Poker's bots with a brain that only counts.</summary>
+    private sealed class SeeingPokerBots : ICardBotGame
+    {
+        private int _blind;
+
+        public int Blind => Volatile.Read(ref _blind);
+
+        public int GameId => PokerWire.GameId;
+
+        public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
+
+        public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
+
+        public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
+            new PokerBotPlayer(playerId, new CountingBrain(this), new PokerRules.CryptoShuffleSource(), buyIn, new PokerRules.SuperExpertBrain());
+
+        private sealed class CountingBrain(SeeingPokerBots game) : PokerRules.ISeatBrain
+        {
+            public PokerRules.Move Decide(PokerRules.SeatMemory memory, PokerRules.IShuffleSource random)
+            {
+                Interlocked.Increment(ref game._blind);
+                return memory.ToCall == 0 ? PokerRules.Move.Check : PokerRules.Move.Fold;
             }
         }
     }

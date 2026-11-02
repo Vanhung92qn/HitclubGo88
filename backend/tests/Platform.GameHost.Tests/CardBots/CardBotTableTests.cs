@@ -7,6 +7,7 @@ using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Games.Phom;
+using Platform.GameHost.Games.Poker;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TienLen;
@@ -18,12 +19,14 @@ using Platform.Protocol;
 using Platform.Protocol.Lieng;
 using Platform.Protocol.MauBinh;
 using Platform.Protocol.Phom;
+using Platform.Protocol.Poker;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
 using PhomRules = Games.Phom;
+using PokerRules = Games.Poker;
 using SamLocRules = Games.SamLoc;
 
 namespace Platform.GameHost.Tests.CardBots;
@@ -639,6 +642,96 @@ public sealed partial class CardBotTableTests
 
         await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");
         Assert.All(world.Store.Rounds, round => Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(round)));
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <param name="skill">2 the baseline · 3 the expert, reading every seat's bets from the real frames (the fallback of the brain that sees).</param>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task At_a_poker_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled(short skill)
+    {
+        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5);
+        var person = await world.JoinAsync(Person);
+        var tableId = person.Binding.TableId;
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var coins = world.Store.Total;
+        var director = world.Director(botsPerTable: 3, skill);
+
+        // The person buys chips and says "ready" as its page does; each bot books the table, joins it, buys its chips and says
+        // "ready"; the table counts down and deals the ready seats; everybody bets, street by street; the round settles.
+        var client = new PokerBotPlayer(Person, new PokerRules.NoviceBrain(), new PokerRules.CryptoShuffleSource(), buyIn: 6_000);
+        await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(PokerWire.Finish), "the round's result");
+
+        Assert.Empty(world.Log.Errors);
+        var boughtIn = Payloads(person.Watch).Where(payload => payload["cmd"]?.GetValue<long>() == TableWire.BuyIn).Select(payload => PlayerOf(payload["uid"]!)).ToHashSet();
+        var deal = Payloads(person.Watch).First(payload => payload["cmd"]?.GetValue<long>() == PokerWire.Deal);
+        var dealtBots = deal["lpi"]!.AsArray().Select(uid => PlayerOf(uid!)).Where(Bots.Contains).ToHashSet();
+        Assert.NotEmpty(dealtBots);
+        Assert.Superset(dealtBots, boughtIn);
+        Assert.Equal(coins, world.Store.Total);
+
+        // Their round played, the bots leave — and their chips go back to their wallets when their sittings' rows end.
+        await world.RunAsync(
+            director,
+            person: null,
+            () => !world.Seated(tableId).Any(Bots.Contains) && dealtBots.All(bot => world.Store.StackOf(bot) == 0),
+            "the bots gone, their chips back");
+        Assert.Equal(coins, world.Store.Total);
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
+    /// A bot at the longest it may think, over a whole round of the slowest kind of its table: the deal's animation, the look, the think,
+    /// and on each street the cards turned first — all within the turn's clock, so no machine plays a turn for a bot.
+    /// </summary>
+    [Fact]
+    public async Task A_poker_bot_at_the_longest_it_may_think_still_moves_before_the_tables_clock()
+    {
+        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5);
+        var person = await world.JoinAsync(Person);
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var director = world.Director(botsPerTable: 3, 3, rounds: 30, think: (int)new PokerBotGame().MostThink.TotalMilliseconds);
+        var client = new PokerBotPlayer(Person, new PokerRules.NoviceBrain(), new PokerRules.CryptoShuffleSource(), buyIn: 6_000);
+        await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(PokerWire.Finish), "the round's result");
+
+        var settled = world.Store.Calls.First(call => call.What == "settle").RoundId;
+        Assert.Contains(MovesIn(person.Watch, PokerWire.Turn), move => Bots.Contains(move.Player));
+        var seats = ((HoldRequest)world.Store.Calls.First(call => call.What == "hold" && call.RoundId == settled).Request!).Seats;
+        var botSeats = seats.Where(seat => Bots.Contains(seat.PlayerId)).Select(seat => seat.Seat).ToHashSet();
+        Assert.NotEmpty(botSeats);
+        Assert.All(SettledSeats(world, settled).Where(seat => botSeats.Contains(seat.Seat)), seat => Assert.Equal(0, seat.MachineTurns));
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
+    /// Poker's pools stage a round as Liêng's do: the countdown of bots alone, the streets played, and on the river the turn that may be
+    /// the round's last held for a person; one such round a pool (the tables of five and of nine are two), held minutes on; nothing is
+    /// made or lost.
+    /// </summary>
+    [Fact]
+    public async Task At_a_poker_pool_the_bots_buy_their_chips_and_hold_a_staged_round_on_the_river()
+    {
+        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5);
+        world.FundBots(40);
+        var coins = world.Store.Total;
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+        await world.RunAsync(director, person: null, () => world.Tables().Any(table => table.Glance.Held), "a Poker round held for a person");
+
+        var held = world.Tables().Where(table => table.Glance.Held).Select(table => (table.TableId, Round: RoundAt(world, table.TableId))).ToList();
+        await world.RunFor(director, TimeSpan.FromMinutes(5));
+        Assert.All(held, table => Assert.True(world.Directory.Find(table.TableId)!.Glance.Held, $"Table {table.TableId} no longer holds its round."));
+        Assert.All(held, table => Assert.Equal(CardRoundStatus.Playing, world.Store.StatusOf(table.Round)));
+        Assert.All(world.Tables().Where(table => table.Glance.InPlay).GroupBy(table => table.Places), pool => Assert.Single(pool));
+        Assert.Equal(coins, world.Store.Total);
         Assert.Empty(world.Log.Errors);
     }
 

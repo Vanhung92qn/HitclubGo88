@@ -16,7 +16,7 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + 
 | Poker Texas Hold'em **gid 6**, bundle `poker` (màn bàn `AlonePokerFullScreenGameView` ⊂ `BaseBettingGame`), mua chip vào bàn | ✅ |
 | Luật thuần `Games.Poker`: chấm 7 lá, máy cược 4 vòng, nồi phụ, chia nồi, phế, máy đánh hộ, bản chép ván | ✅ |
 | Can thiệp admin (bias chia theo nhãn, set bài một ván) qua `ISteerableDeal` có sẵn | ✅ đề xuất (Q8) |
-| Bot Poker (não chơi) | ❌ — thuộc làn bot game bài (`THIET-KE-BOT-GAME-BAI.md`) |
+| Bot Poker (não chơi) | Làm sau, 2026-11-02: `THIET-KE-BOT-GAME-BAI.md` §5.6 |
 | Lịch sử chơi (popup hồ sơ), nén sổ cái ván mô hình 2 | ❌ — như Liêng, làm sau gói khung (`THIET-KE-VI-BAN.md` §11 Q-F) |
 | **Poker AOF gid 426** (`cc30-poker-aof-7985`) | ❌ — game khác: họ cc30, chỉ tất tay / úp, sảnh và cash-out riêng (`HOP-DONG-POKER.md` §14). Đề xuất làn riêng sau, dùng lại cổng cc30 của Sicbo (Q1) |
 

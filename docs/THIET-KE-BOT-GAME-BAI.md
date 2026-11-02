@@ -688,6 +688,44 @@ trọng số; host: `LiengBotPlayer` đếm `Opponent.Raises`; bước 6 của �
   bài úp) và giả định ghế khác ăn mỗi khi được; người thật có thể không ăn ⇒ cách chia nào không rút được tay khớp thì bỏ cách
   chia đó.
 
+### 5.6 Poker (gid 6)
+
+**Chủ dự án chốt (2026-11-02, "theo đề xuất"):** bot mua **60–200 mức cược** (30–100 mù lớn); não có **tố lừa, tần suất thấp**; **thêm khoảng 150 bot** vào kho; dòng cài đặt
+**tắt sẵn**, chủ dự án bật ở trang "Bot game bài". Kế hoạch viết chưa tính phần F (§4.9): làm theo hướng đã chốt từ 31/10, não chính là Siêu cao thủ, ba não còn lại là dự phòng và thước đo.
+
+| Việc | Cách làm |
+|---|---|
+| Vào bàn | Như Liêng: director chọn chip trong dải admin kẹp vào [mMBI; MMBI]; ghế đặt đúng id bàn (315) rồi vào. V111 đặt dải 60–200 vì mặc định 20–60 gặp mức tối thiểu 40 của bàn |
+| Mua chip | Có ít hơn **một mù lớn** (2 mức cược: `DealtFromStakes`) ⇒ 699 {m}. Dưới mức đó ghế không được chia, khác Liêng (1 mức) |
+| Bộ đọc | `PokerBotPlayer` chỉ đọc khung ghế nhận: 202, 699, 204, 750 (tự trừ mù như client), 751, 753, 752. Nối lại (`202 re 1`) không biết ai đã tố ⇒ biết ít hơn, không biết nhiều hơn |
+| Nhịp | Đợi hoạt cảnh chia của bàn đông nhất, nhìn bài, nghĩ (§4.10). Sang vòng: chờ trang lật xong lá (flop 0,85 s, một lá 0,69 s) rồi mới nghĩ. Tối đa `MostThink` 12 s |
+| Mới tập | Xem/theo phần lớn, thỉnh thoảng tố tối thiểu, úp 1/4 khi phải theo |
+| Mốc | `PokerOdds.Share`: chia 400 lần bài chưa thấy cho các ghế còn trong và phần bảng còn lại, hoà thì chia. Phần nồi × số ghế ≥ 1,25 ⇒ tố nửa nồi; ≥ 1,6 ⇒ 3/4; ≥ 2,2 hoặc ≥ 90% ⇒ cả nồi (ít nhất 2 mù lớn trước flop, 1 sau đó; tối đa 2 lần một vòng; gần hết chip ⇒ tất tay). Không phải theo ⇒ xem. Theo khi phần nồi × (nồi + phần theo) ≥ phần theo. Không tố lừa |
+| Cao thủ | Khung của Mốc trên phần nồi **đọc bàn** (800 lần): mỗi lần tố trước flop nhân trọng số × (hạng theo Chen)³, mỗi lần tố sau flop × (hạng của tay đang có trên bảng)³, đã theo một cú tố × hạng¹. Mỗi ghế chưa nói cộng 0,1 vào ngưỡng tố. Mọi ghế còn trong đã xem qua, tối đa 3 ghế, sau flop ⇒ **tố lừa 20%** với cỡ của tay thật |
+| Siêu cao thủ (`SuperExpertBrain`) | Thấy lá úp mọi ghế qua `See`, **không thấy lá bảng chưa lật** (không view nào có chúng). `ShareKnown` tính phần nồi trên 300 bảng. Các bot cùng bàn là một phe. Ghế mạnh nhất phe mà đang hơn người ⇒ tố theo sức người trả được (33/50/75/100% nồi, ± 25%), 25% xem trước khi người còn chưa nói (trừ river). Ghế khác ⇒ xem, theo nhỏ nếu bài đáng ở lại. Người đang hơn ⇒ chỉ theo khi nồi trả đủ, bài rất mạnh theo nửa số lần nếu cược nhỏ, người cầm yếu thì 25% bị tố đuổi. Chỉ có bot ⇒ đi rẻ tới river |
+| Nhả (`Give`) | Không tố; theo cược nhỏ (≤ 3 mù lớn) 3/4 số lần tới river; trên river tay hơn người thì úp |
+| Gần cuối (ván dàn sẵn) | Lượt của bot trên river, mọi ghế khác còn cược được đã nói |
+
+**Số đo sàn đấu** (`BotBrainTests`, `SuperExpertBrainTests`; luật + quyết toán thật, phế 2%, 130 mức cược mỗi ghế, cùng bộ bài xoay ghế; xu/ván ở cược 1.000):
+
+| So | 2 ghế | 5 ghế | 9 ghế |
+|---|---|---|---|
+| Mốc hơn Mới tập | +3.969 ± 1.069 | +15.712 ± 2.711 | +26.927 ± 3.670 |
+| Cao thủ hơn Mốc | +4.293 ± 1.328 | +3.188 ± 757 | +2.421 ± 646 |
+| Siêu cao thủ hơn Cao thủ (đánh để thắng) | +2.279 ± 534 | +1.969 ± 383 | |
+| Siêu cao thủ khi nhả (Cao thủ lấy lại) | −3.160 ± 100, thắng 6/600 ván | −3.291 ± 70, thắng 12/1.500 ván | |
+
+Tố lừa so với không tố lừa, 2 ghế: **+192 ± 55** (24.000 bộ bài). Trên 1.000 bộ chỉ +228 ± 261, tức chưa phân biệt được, nên bài kiểm chạy 24.000 ván. Một quyết định của Cao thủ: 0,8 ms (2 ghế), 4,9 ms (9 ghế) trên bản Release.
+
+**Giới hạn đã biết:**
+- Ván nhả có thể thua nhả: nếu bot đi trước trên river và người xem qua thì tới so bài. Bot hơn người trên river thì úp cả khi được xem miễn phí, đây là một dấu lộ nhỏ, chấp nhận vì nếu không ván nhả thành ván thắng.
+- Sức tay trong `HoleStrength` chỉ tính tay đang có, chưa tính bài chờ: cú tố bán lừa bằng bài chờ bị đọc yếu hơn thực tế.
+- Chưa có số đo đầu–cuối kiểu §4.9 (bàn thật + cần gạt, 60 ván mỗi ô), chỉ có bài bàn thật: bot không bị máy đánh hộ khi nghĩ ở mức tối đa, ván nhả 5 ván người thắng ít nhất 4, ván thường bài mạnh nhất về bot.
+- Admin đặt mức nghĩ thấp nhất vượt đồng hồ (ô cho tới 60 s) thì mọi game đều bị máy đánh hộ: `CardBotThinking.Over` để mức thấp thắng `MostThink`. Có từ trước, không sửa ở đây.
+
+**Mã:** `Games.Poker/SeatMemory.cs` (`SeatMemory`, `PokerOdds`, `HoleStrength`) · `Brains.cs` · `SuperExpertBrain.cs` · `Platform.GameHost/Games/Poker/PokerBotPlayer.cs`, `PokerBotGame.cs` · `Persistence/Sql/V111_poker_bots.sql`.
+**Test:** `Games.Poker.Tests/BotBrainTests`, `SuperExpertBrainTests` · `Platform.GameHost.Tests/CardBots/PokerBotPlayerTests` (150 ván thật, điều bot nhớ khớp trạng thái luật) · `CardBotTableTests` (bàn, bể giữ ván dàn trên river, nghĩ tối đa, nhả, ván thường, không đánh mù).
+
 ## 6. Đo "cao thủ": sàn đấu
 
 - **Chạy như bàn thật.** Mỗi game một sàn đấu ngoài tuyến chạy CHÍNH `ITableRound` của game (`Begin`, `Handle`, `Elapsed` — một giá

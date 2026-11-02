@@ -27,7 +27,7 @@ public sealed class CardBotAdminTests(PostgresFixture fixture)
         var actor = await InsertAdminAsync(h);
 
         var settings = await admin.SettingsAsync(Ct);
-        Assert.Equal([1, 2, 4, 5, 8], settings.Select(row => (int)row.GameId));
+        Assert.Equal([1, 2, 4, 5, 6, 8], settings.Select(row => (int)row.GameId));
         Assert.Equal(new CardBotReserveSummary(2, 25_000_000), await admin.ReserveAsync(Ct));
 
         var tienLen = settings[0] with { Enabled = true, BotsPerTable = 3, ThinkMinMs = 800, ThinkMaxMs = 3_000, ListPeak = 120 };

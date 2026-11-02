@@ -15,8 +15,8 @@ const GAMES: Record<number, string> = {
   8: 'Phỏm',
 }
 
-// The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): all five card games since 2026-10-28.
-const PLAYING = new Set([1, 2, 4, 5, 8])
+// The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): the five card games since 2026-10-28, Poker since 2026-11-02.
+const PLAYING = new Set([1, 2, 4, 5, 6, 8])
 
 // recoveryMode (V094; docs/THIET-KE-BOT-GAME-BAI.md §12): 1 light (the bias) · 2 strong (the strongest of many deals) · 0 off.
 const RECOVERY: ReadonlyArray<{ value: number; label: string }> = [

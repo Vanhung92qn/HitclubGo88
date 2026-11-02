@@ -5,6 +5,16 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Bot Poker (gid 6): Mới tập, Mốc, Cao thủ, Siêu cao thủ, V111; CHƯA deploy
+
+- **Việc**: Poker có bot như 5 game kia (chủ dự án "theo đề xuất": mua 60–200 mức cược, có tố lừa, thêm khoảng 150 bot, dòng cài đặt tắt sẵn). Thiết kế và số đo: `THIET-KE-BOT-GAME-BAI.md` §5.6.
+- **Chỗ khác kế hoạch đã trình**: kế hoạch viết "não Cao thủ" mà quên phần F (31/10: một não Siêu cao thủ nhìn bài, biết nhả). Làm theo hướng đã chốt: Siêu cao thủ là não chính, Cao thủ là dự phòng khi bot không có sự thật khớp khung, Mốc và Mới tập là thước đo.
+- **Tệp**: `Games.Poker/SeatMemory.cs`, `Brains.cs`, `SuperExpertBrain.cs`, `CryptoShuffleSource` trong `Deal.cs` · `Games/Poker/PokerBotPlayer.cs`, `PokerBotGame.cs`, đăng ký ở `CardTableHosting.cs` · V111 `20261102100000_PokerBots` · `CardBots.tsx` (`PLAYING` có 6). Không đụng đường tiền, ba tệp đóng băng, lõi bàn.
+- **Số đo** (xu/ván ở cược 1.000, phế 2%, cùng bộ bài xoay ghế): Mốc hơn Mới tập ở 2/5/9 ghế; Cao thủ hơn Mốc +4.293 ± 1.328 · +3.188 ± 757 · +2.421 ± 646; tố lừa +192 ± 55 (24.000 bộ bài); Siêu cao thủ hơn Cao thủ +2.279 ± 534 · +1.969 ± 383; khi nhả −3.160 ± 100 · −3.291 ± 70.
+- **Cạm bẫy**: `Card` của Poker không so sánh được (không `IComparable`): `Order()` ném lỗi lúc chạy, chỉ bài bàn thật mới lộ ra. Poker không có bàn 2 ghế (5 và 9): test cần gạt dùng bàn 5 với một bot. Một ván Poker mất hơn 75 s đồng hồ ảo, `World.RunAsync` có hạn 10 phút ảo. Lệnh Bash chứa số lẻ dấu `'` trong heredoc bị công cụ từ chối: viết script Python ra tệp rồi chạy. `dotnet test` với `--logger` làm MTP lỗi bắt tay (exit 5, 0 bài): chạy thẳng exe của test (`-class`, `-method`, `-showLiveOutput`).
+- **Đột biến** (18, đều đỏ rồi khôi phục theo byte, kiểm md5): Mốc đánh ngẫu nhiên · Cao thủ bỏ đọc bàn · không tố lừa · tố lừa khi còn ghế chưa nói · khoảng tố bỏ phần người khác trả được · hoà không chia nồi · Siêu cao thủ không ép tiền · bot không phải mạnh nhất phe vẫn tố · nhả mà đánh để thắng · river không úp khi nhả · mua lại ở 1 mức cược · đọc `cb` thành tổng · quên nồi khi sang vòng · không trừ mù · đi trước khi lá lật xong · gần cuối trước river · không dùng sự thật bàn đưa · nghĩ quá đồng hồ.
+- **Còn lại**: gộp `main`, soát 1 vòng, tạo thêm khoảng 150 bot, deploy (cần chủ dự án cho phép riêng), chủ dự án bật bot Poker và chơi thử.
+
 ## 2026-11-01 — Bot đánh như người, đợt 1: nhịp nghĩ và số bot cả 5 game, não người Tiến Lên, Sâm
 
 - **LIVE prod `aeaecb2`** (chủ dự án duyệt `--without-ci`; chỉ gamehost đổi bản, host blue 04:12:55 UTC ngày 2/11; game-probe PASS 17 game). Kiểm sống:

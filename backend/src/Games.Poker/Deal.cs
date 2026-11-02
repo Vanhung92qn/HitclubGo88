@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Security.Cryptography;
 
 namespace Games.Poker;
 
@@ -7,6 +8,15 @@ public interface IShuffleSource
 {
     /// <summary>A whole number from 0 up to, not including, <paramref name="exclusiveUpperBound"/>, each equally likely.</summary>
     int NextBelow(int exclusiveUpperBound);
+}
+
+/// <summary>
+/// The operating system's cryptographic generator (CLAUDE.md rule 15), as the other card games' rules have it: what a bot draws its
+/// choices from. <c>GetInt32</c> draws by rejection, so every value is exactly as likely as any other.
+/// </summary>
+public sealed class CryptoShuffleSource : IShuffleSource
+{
+    public int NextBelow(int exclusiveUpperBound) => RandomNumberGenerator.GetInt32(exclusiveUpperBound);
 }
 
 /// <summary>The two cards a seat is dealt face down, in the order they were dealt.</summary>
