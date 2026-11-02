@@ -213,7 +213,7 @@ Lá kế đã lưu **không bao giờ đổi**; cần gạt quyết lá HIỆN �
   - chuỗi bước liền mạch: `credit_after(n) = credit_before(n+1)`, số dòng = `step + 1`;
   - hũ: số dư = mầm + góp − đã nổ (tính từ bút toán);
   - phiên mở quá hạn > 5 phút.
-- **Nén P7b** (`V181`): 🔴 **CHƯA LÀM, để lúc gộp.** Thêm tham chiếu 16 vào `compact_rounds`, `compactable_rounds`, `overdue_rounds`, `sweep_orphan_escrows`, `report.round_positions` phải chép định nghĩa mới nhất từ `main`, mà 5 làn cùng thay các hàm này. Tới lúc đó: giao dịch tham chiếu 16 không bị nén (chỉ tốn chỗ, không sai tiền), và số liệu dùng `report.round_positions` (lãi/lỗ trọn đời ở bảng admin) chưa tính Trên Dưới. Trang Trên Dưới có thống kê ngày riêng.
+- **Nén P7b** (`V181`, dấu `20261101032000`, sau V182): tham chiếu 16 vào `compact_rounds`, `compactable_rounds`, `overdue_rounds`, `sweep_orphan_escrows`, `report.round_positions`, chép từ định nghĩa mới nhất của `main` (V151). Phiên quá 30 ngày đi trọn cùng các bước, lệnh đặt lá đã áp, giao dịch và ký quỹ; phiên mới nhất của game được giữ. Mầm hũ và lệnh đặt tiền hũ không mang tham chiếu phiên nên ở lại. Vị thế một phiên: `stake`, và tiền về là tiền dừng cộng tiền hũ. 🔴 **Lúc gộp:** Minislot (V171), Roulette (V191), Aviator (V201) cũng thay đúng các hàm này từ V151, nên làn gộp sau phải viết lại trên hàm của làn gộp trước (nhánh Trên Dưới là các đoạn có `16` / `trenduoi`).
 
 ## 11. Vá client (nhánh `trenduoi/client`)
 
@@ -238,7 +238,7 @@ Không vá thì server vẫn đúng tiền: lệnh kế tiếp từ socket mới
      + đột biến M9, M10.
 4. REST hai lệnh, HistoryRounds, jackpot/all
    → verify: gọi endpoint thật, đối chiếu đủ tên ô với hợp đồng §8 bằng test đọc thẳng tên ô từ JSON.
-5. Đối soát (V181 để lúc gộp, §10)
+5. Đối soát + V181
    → verify: mỗi kiểm đỏ khi cố ý sửa tay một dòng DB nháp; đếm số phiên đã kiểm > 0 + đột biến M11.
 6. Admin (nếu Q6 duyệt): V182, cần gạt, trang
    → verify: set A ba lần ⇒ iJ = true, `steered`, sổ cân; đọc cần gạt lỗi ⇒ lá đã lưu + đột biến M12.
