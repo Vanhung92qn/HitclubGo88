@@ -49,7 +49,10 @@ Mục mới nhất ở trên cùng.
 - **Lên prod** (`1c84f7d`, `--without-staging --without-ci`, chủ duyệt trong chat): chỉ game host đổi ảnh, game-probe PASS 17; log 15 phút 0 lỗi;
   reconcile sạch (10.306 tài khoản, 412.936 giao dịch, 862.775 bút toán, outbox 0); `wss://varder4.online/lode/live` trả 7 đài của 01/11 đủ số; từ
   VPS đọc được cả hai đường trực tiếp. `/health/version` vẫn `1c556c9` vì đó là bản của API, không đổi lần này.
-- **Chưa kiểm**: số hiện dần trên kỳ xổ thật ở production. Deploy xong sau giờ xổ, kỳ gần nhất là 16:15 ngày 02/11.
+- **Kiểm trên kỳ xổ thật, miền Nam 02/11 (đạt)**, game host `aeaecb2` (có sẵn mã này): một người xem nối `wss://varder4.online/lode/live` từ 16:12 đến
+  16:42, 601 khung. Hồ Chí Minh, Đồng Tháp, Cà Mau đều đi từ 0 đến 18 số qua đúng 18 bước, mỗi bước thêm 1 số, không lùi; số đầu 16:18:40, số cuối
+  16:39:28. Bảng lúc 16:42 trùng cả số lẫn thứ tự với `game.lode_sheet`, giữ lúc 16:44:00 (`sheet_from` 4), và không đổi sau khi giữ. Log game host 45
+  phút 0 cảnh báo, 0 lỗi. Reconcile sạch (11.452 tài khoản, 471.113 giao dịch, 998.774 bút toán, outbox 0). Chưa xem bằng giao diện client thật.
 - **Cạm bẫy**:
   - "Bảng đang hiện bị lùi" lần đầu **vẫn xanh** ⇒ thêm bài `A_board_shown_does_not_give_way_to_one_with_fewer_numbers_and_does_to_one_with_more`,
     đột biến lại mới đỏ.
