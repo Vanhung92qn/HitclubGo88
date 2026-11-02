@@ -7,6 +7,7 @@
     <Project Path="src/Platform.GameHost/Platform.GameHost.csproj" />
     <Project Path="src/Platform.Worker/Platform.Worker.csproj" />
     <Project Path="src/Platform.Migrator/Platform.Migrator.csproj" />
+    <Project Path="src/Platform.Admin/Platform.Admin.csproj" />
     <Project Path="src/Platform.LoadGen/Platform.LoadGen.csproj" />
     <Project Path="src/Games.TaiXiu/Games.TaiXiu.csproj" />
     <Project Path="src/Games.TienLen/Games.TienLen.csproj" />
