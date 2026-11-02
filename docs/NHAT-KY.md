@@ -5,6 +5,42 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-02 — Lead gộp đợt 5 làn: Blackjack, Mini Slot, Trên Dưới, Roulette 3D, Aviator
+
+- **Việc:** chủ dự án bảo "game nào xong thì gộp rồi deploy thử". Gộp cả 5 làn vào `merge/dot5` theo thứ tự Mini Slot → Trên Dưới → Roulette →
+  Aviator → Blackjack, từng làn `--no-ff`. Mọi công tắc mới vẫn **đóng** (13, 199, 202, 219, 206, 427, 506).
+- **Tệp chính:** `Sql/V181`, `V191`, `V201` (dựng lại), `ZoneCommands.ForHost`, `ClientConfigEndpoints.JackpotsOf`, `LobbyEndpoints`, `HistoryRounds`,
+  `GameHistory`, `LedgerCompactor`, `LedgerReconciler*`, `ReconciliationReport`, `GameSwitches`, `LedgerPrimitives`, trang admin (`App.tsx`, `AutoLose.tsx`,
+  `Games.tsx`), các bài test đếm chung.
+- **Chuỗi hàm nén:** các hàm P7b là `CREATE OR REPLACE` nên migration áp sau cùng đè bản trước. Thứ tự theo dấu EF: V161 → V171 → V181 → V191 → V201.
+  V181, V191 và V201 được dựng cộng dồn. V201 mang cả nhánh Blackjack (kiểu 14, ký quỹ 27) vì dấu của V161 đứng trước, V171–V191 đè mất nhánh đó; chưa
+  có ván nào giữa các migration này nên không có lúc nào hàm thiếu nhánh gặp dữ liệu thật. **Migration sau muốn thay các hàm này phải bắt đầu từ V201.**
+- **Lỗi bắt được khi gộp:**
+  - Script gộp của lead làm rơi `WHERE` chung của nhánh Roulette trong `compactable_rounds` và `overdue_rounds` của V201 ⇒ ván đang sống có thể bị nén.
+    `RouletteCompactionTests` bắt được. Đã sửa, và rà lại từng dòng của V181/V191/V201 so với bản của làn.
+  - V201 thiếu `INTO game_rows;` sau một nhánh ⇒ CI đỏ hàng loạt (`039d134`).
+  - `AdminTrenDuoiEndpoints.cs` không biên dịch ngay trên nhánh làn (`BackofficeSession` không tồn tại ⇒ `AdminSession`): `Platform.Admin` khi đó không nằm trong
+    `Platform.slnx`. Commit `6e61418` của làn Roulette (chủ duyệt) đưa nó vào solution, từ giờ CI build luôn.
+  - Các bài đếm chung lệch: `CardTableSchemaTests`, `LedgerCompactionTests`, `BauCuaLocThuComposeTests` (hũ 427), `Hosts_never_reference_each_other`
+    (`Games.Blackjack` chưa được phép ở host).
+- **Làn đẩy nhầm lên `main`:** `origin/main` bị dời hai lần tới tip của `game/aviator` (`8842cd3` 21:32, `36ed46c` 23:10), đúng bẫy upstream mà memory làn đã ghi. Không
+  có gì lên prod từ đó. Lead gộp hai commit đó vào bản gộp, không force-push, và đã nhắn phiên Aviator đổi upstream.
+- **Lead duyệt:** `SocketSession.OnFrame` đổi zone `XGame` thành Dual (một khối, frozen seam không đổi). Ngoại lệ L7 của Aviator (một khung `100` ngay sau `202`,
+  `THIET-KE-AVIATOR.md` §4): duyệt, cùng lý do Xóc Đĩa; socket này chỉ chạy Aviator và khung không mang `lr`/`lg`.
+- **Số vá client:** Roulette giữ #19, Aviator đổi #19 ⇒ #20, Trên Dưới ⇒ #21 (`VA-CLIENT.md`).
+- **Kiểm:** chạy cục bộ trên PostgreSQL thật, bản gộp đủ 5 làn: `LiveMigrationTests`, `CardTableSchemaTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `LedgerCompactionTests`, `AviatorLeverTests`
+  100/100; nén của cả 5 làn + `CompactionGuardTests` + đối soát Blackjack và round 78/78; kiến trúc 57/57; `Games.Blackjack.Tests` 69/69. CI VPS `9cca2ec` (4 làn, chưa
+  có Blackjack): python 758/761 (3 bài bỏ qua), backend 7502/7538, 24 đỏ.
+- **Phân loại 24 bài đỏ của `9cca2ec`:**
+  - 12 có sẵn trên `main`: 11 bài hũ (quỹ 40 tr, V049 đã đổi 50 tr) và `CardDealLeversTests` (gid 6, 7). Không sửa trong đợt này.
+  - 3 do gộp hoặc của làn, đã sửa: `CardTableSchemaTests`, `BauCuaLocThuComposeTests`, `AviatorLeverTests.A_move_racing…` (làn sửa ở `2675347`).
+  - 9 đỏ dưới tải CI, chạy riêng trên bản gộp xanh: 7 bài `SocketProtocolTests`, `CardBotTableTests.The_bots_a_person_leaves…`, `TableHostOnPostgresTests.A_colour_switch…`.
+    Chúng chưa được chứng minh là chập chờn: bản gộp thêm nhiều driver vào host, nên cần xem lại nếu còn đỏ ở lượt CI sau.
+- **Cạm bẫy:** xUnit v3 `-class` + `-method` là AND (Total 0, exit 0, xanh giả). Script gộp theo quy tắc "ours + UNION ALL + theirs" làm rơi dòng chung nằm ngay sau khối xung đột ⇒ hàm SQL
+  gộp xong phải đối chiếu từng dòng với bản của làn.
+
+---
+
 ## 2026-11-02 — Aviator (gid 506): cần gạt điểm nổ, auto thua, trang admin (bước 9) trên nhánh, lõi vẫn chờ lead gộp
 
 - **Việc:** chủ dự án bảo "làm tiếp" sau plan `THIET-KE-AVIATOR.md` §15. Làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.

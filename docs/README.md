@@ -17,6 +17,7 @@ phục vụ client Cocos đã dịch ngược ở `Client/`. Luật làm việc:
 - **Rồng Hổ (507)**: deploy 2026-10-28 (`22e7042`), chủ dự án mở công tắc 2026-10-28 (test tay). Đã kiểm trên prod: 33 ván,
   tiền tính lại khớp từng đồng. **Giai đoạn 2** (set kết quả + trang admin; hũ Mô hình A) deploy 2026-10-29 (`74dfa7e`), kiểm
   sống: set kết quả ván #538, nổ hũ Hổ ván #543.
+- **Đợt 5 làn** (Blackjack 13, Mini Slot 199/202/219, Trên Dưới 206, Roulette 3D 427, Aviator 506): lead gộp 2026-11-02, công tắc vẫn đóng. Trạng thái deploy: `NHAT-KY.md` mục 2026-11-02. Migration sau muốn thay các hàm nén P7b phải bắt đầu từ V201.
 - **Baccarat Kim Tài (420)**: deploy 2026-10-29 (`5320af6`, cc30 cạnh Sicbo; tiền, can thiệp admin, vá client #15 chat), game-probe
   PASS, đối soát sạch. Bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo; số hình dạng là đề xuất, chưa đo live) production
   `2331010` cùng ngày; trang admin "Chỉnh cầu → Baccarat" mới (bàn nỉ, 12 kết quả, 6 bảng cầu như game) production `cffb90f`.
