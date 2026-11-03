@@ -246,6 +246,26 @@ public static class XiToFrames
         return Snapshot(table, leastBuyIn, mostBuyIn, round, resume);
     }
 
+    /// <summary>
+    /// 202 for a seat that only WATCHES the running round (the owner, 2026-11-02; docs/HOP-DONG-XI-TO.md §3.2): the snapshot
+    /// of a round as it stands — every seat dealt in with its street bet (<c>cb</c>), chips left (<c>m</c>), last action or 6
+    /// for the seat in turn (<c>pS</c>), its cards face up (<c>cs</c>, XFS:647-656: the page draws them from the second slot,
+    /// the hole card a back); the street's bet (<c>mb</c>), the pots so far (<c>pots</c>) — and <c>rmT</c>, what is left of
+    /// the bar of the seat in turn (XMM:89). No <c>re</c>, no <c>fc</c> (a page reads it for its own row only): no hole card.
+    /// </summary>
+    public static JsonArray WatchSnapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, XiToRoundOnTable round, long turnMilliseconds)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        if (turnMilliseconds is < 0 or > XiToWire.TurnBarMilliseconds)
+        {
+            throw new ArgumentOutOfRangeException(nameof(turnMilliseconds), turnMilliseconds, "A bar of 20 s at the most.");
+        }
+
+        var frame = Snapshot(table, leastBuyIn, mostBuyIn, round, resume: null);
+        ((JsonObject)frame[1]!)["rmT"] = Int(turnMilliseconds);
+        return frame;
+    }
+
     private static JsonArray Snapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, XiToRoundOnTable? round, XiToResume? resume)
     {
         ArgumentNullException.ThrowIfNull(table);

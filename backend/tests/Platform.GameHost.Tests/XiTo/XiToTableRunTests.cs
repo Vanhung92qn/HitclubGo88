@@ -213,6 +213,15 @@ public sealed class XiToTableRunTests
         await world.AdvanceAsync(Countdown);
         await world.SayAsync(guest, XiToWire.Reveal, Reveal("K♥"));
 
+        // A player who sits down while the cards are chosen watches (the owner, 2026-11-02): nobody's card is face up yet —
+        // not even the one 1002 chose, turned for everybody at once by 802 —, no hole card, nobody in turn.
+        var late = await world.SitAsync(1004);
+        var whileChosen = Assert.Single(late.Watch.Of(TableWire.Snapshot));
+        Assert.Equal(4L, (long)whileChosen["gS"]!);
+        Assert.Null(whileChosen["re"]);
+        Assert.All(whileChosen["ps"]!.AsArray(), row => Assert.True(row!["cs"] is null && row["fc"] is null, $"a card in the row of {row["uid"]}"));
+        Assert.Equal(0L, (long)whileChosen["rmT"]!);
+
         // 1001 comes back before it chose: re 1, its two cards as dealt, no fc (its page opens the choice again), nobody's
         // cards in another row — not even which card 1002 chose; nobody is in turn.
         owner = await world.RejoinAsync(owner);
@@ -250,12 +259,21 @@ public sealed class XiToTableRunTests
         Assert.Equal((6L, 0L), ((long)rows[1]!["pS"]!, (long)rows[0]!["pS"]!));
         Assert.Equal("""[{"id":0,"m":900}]""", Text(resumed["pots"]!));
 
-        // A player who sits down now watches: its 202 shows the round (gS 4) and no card, and it buys its chips at once.
-        var late = await world.SitAsync(1004);
+        // The watcher comes back now: its 202 shows the round as everybody sees it — every seat's cards face up in its row
+        // and no hole card anywhere (no fc), 1002 in turn with its bar, the pot of street 1 —, and it buys its chips.
+        late = await world.RejoinAsync(late);
         var drawn = Assert.Single(late.Watch.Of(TableWire.Snapshot));
         Assert.Equal(4L, (long)drawn["gS"]!);
         Assert.Null(drawn["re"]);
-        Assert.DoesNotContain(drawn["ps"]!.AsArray(), row => row!["cs"] is not null || row["fc"] is not null);
+        var watched = drawn["ps"]!.AsArray();
+        Assert.DoesNotContain(watched, row => row!["fc"] is not null);
+        Assert.Equal([33L, 28L], Codes(watched[0]!["cs"]));
+        Assert.Equal([51L, 46L], Codes(watched[1]!["cs"]));
+        Assert.Equal([41L, 27L], Codes(watched[2]!["cs"]));
+        Assert.Null(watched[3]!["cs"]);
+        Assert.Equal(6L, (long)watched[1]!["pS"]!);
+        Assert.InRange((long)drawn["rmT"]!, 1, 20_000);
+        Assert.Equal("""[{"id":0,"m":900}]""", Text(drawn["pots"]!));
         await BuyAsync(world, late, 1_000);
         Assert.Equal(1_000L, world.Store.StackOf(1004));
 

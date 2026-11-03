@@ -94,3 +94,38 @@ public sealed class RoundView
     /// <summary>The pots of the streets already over (<see cref="Games.XiTo.Pots.SoFar"/>).</summary>
     public ImmutableArray<PotSoFar> Pots { get; }
 }
+
+/// <summary>
+/// What EVERYBODY at the table sees of a round — a seat that only watches it, above all: every seat's chips, bets, last
+/// action and cards face up (none while the cards are being chosen: a card chosen is turned for everybody at once, 802),
+/// the street's bet, the pots so far, whose turn it is. Never a hole card: only <see cref="Round.PublicOf"/> makes one, and
+/// it has no room for a hand.
+/// </summary>
+public sealed class PublicView
+{
+    internal PublicView(ImmutableArray<OtherSeat> seats, long maxBet, RoundPhase phase, int street, int? turnSeat, ImmutableArray<PotSoFar> pots)
+    {
+        Seats = seats;
+        MaxBet = maxBet;
+        Phase = phase;
+        Street = street;
+        TurnSeat = turnSeat;
+        Pots = pots;
+    }
+
+    /// <summary>Every seat of the round, by ascending seat: chips, bets, action, cards face up — never its hole card.</summary>
+    public ImmutableArray<OtherSeat> Seats { get; }
+
+    /// <summary>The street's highest bet.</summary>
+    public long MaxBet { get; }
+
+    public RoundPhase Phase { get; }
+
+    public int Street { get; }
+
+    /// <summary>The seat to act; null while the cards are chosen and once the round is over.</summary>
+    public int? TurnSeat { get; }
+
+    /// <summary>The pots of the streets already over.</summary>
+    public ImmutableArray<PotSoFar> Pots { get; }
+}

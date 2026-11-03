@@ -85,6 +85,29 @@ internal sealed record ResumeFrame(RoundView View, ImmutableArray<DealtSeat> Sea
         XiToWireValues.Codes(upCards));
 }
 
+/// <summary>
+/// 202 for a seat that only WATCHES the round (<see cref="IWatchedRound"/>): every seat's bets, chips, action and cards face
+/// up, the street's bet, the pots so far and the bar of the seat in turn, from the rules' view of the round as everybody
+/// sees it — which has no room for a hole card.
+/// </summary>
+internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Seats, TableSnapshot Table, TimeSpan BarLeft) : TableFrame
+{
+    public override JsonArray ToWire() => XiToFrames.WatchSnapshot(
+        Table,
+        XiToGame.BuyIn.LeastBuyIn(Table.Stake),
+        XiToGame.BuyIn.MostBuyIn(Table.Stake),
+        new XiToRoundOnTable(
+            View.MaxBet,
+            [.. View.Seats.Select(seat => new XiToSeatInRound(
+                XiToWireValues.Player(Seats, seat.Seat),
+                seat.Seat == View.TurnSeat ? XiToSeatStatus.ToAct : XiToWireValues.Status(seat.Action),
+                seat.StreetBet,
+                seat.Remaining,
+                XiToWireValues.Codes(seat.UpCards)))],
+            [.. View.Pots.Select(pot => pot.Amount)]),
+        View.TurnSeat is null ? 0 : TableFrames.Milliseconds(BarLeft));
+}
+
 /// <summary>802: every seat's chosen card turned at once — the rules' own event of it — and the seat that bets first, whose card the client turns last.</summary>
 internal sealed record CardsRevealedFrame(CardsRevealed Turned, ImmutableArray<DealtSeat> Seats) : TableFrame
 {

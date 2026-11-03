@@ -23,14 +23,14 @@ public sealed partial class XiToPlugInTests
     private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What a frame for EVERYBODY may hold: who sits where, the settlement's rows, and the rules' own events of the cards turned up, a bet, a street dealt and a round's end.</summary>
-    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "CardsRevealed", "SeatActed", "StreetDealt", "RoundFinished"];
+    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "CardsRevealed", "SeatActed", "StreetDealt", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules = ["RoundOutcome", "RoundDealt", "RevealChosen", "CardsRevealed", "SeatActed", "StreetDealt", "RoundFinished"];
 
     /// <summary>Every question the round's file asks the rules, in the file's order: each about the setup it was given or about its own state.</summary>
     private static readonly string[] AskedOfTheRules =
-        ["Start(setup", "Reveal(_state", "Apply(_state", "RevealTimeout(_state", "TimeoutMove(_state", "Apply(_state", "ViewOf(_state", "ViewOf(state"];
+        ["Start(setup", "Reveal(_state", "Apply(_state", "RevealTimeout(_state", "TimeoutMove(_state", "Apply(_state", "ViewOf(_state", "PublicOf(_state", "ViewOf(state"];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Sources = new(() =>
     {
@@ -129,7 +129,7 @@ public sealed partial class XiToPlugInTests
         }
 
         var tableFrames = FrameRecords().Matches(code).Where(found => found.Groups["base"].Value == "TableFrame").ToList();
-        Assert.Equal(["ActedFrame", "CardsRevealedFrame", "ResultFrame", "StreetFrame", "UndealtFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
+        Assert.Equal(["ActedFrame", "CardsRevealedFrame", "ResultFrame", "StreetFrame", "UndealtFrame", "WatchFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
         Assert.Equal(tableFrames.Count, DerivedFrom("TableFrame").Count(code));
         foreach (var frame in tableFrames)
         {

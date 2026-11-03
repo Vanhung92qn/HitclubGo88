@@ -650,6 +650,23 @@ public static class Round
         return new RoundView(state.Seats[index], others, state);
     }
 
+    /// <summary>
+    /// The round as everybody at the table sees it — a seat that only watches it, above all: no hole card, and while the cards
+    /// are being chosen no card face up of anybody (a chosen card is turned for everybody at once).
+    /// </summary>
+    public static PublicView PublicOf(XiToRoundState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var faceUp = state.Phase != RoundPhase.Reveal;
+        return new PublicView(
+            [.. state.Seats.Select(s => new OtherSeat(s.Seat, s.Chips, s.Committed, s.StreetBet, s.Folded, s.Action, faceUp ? s.UpCards(state.Street) : []))],
+            state.MaxBet,
+            state.Phase,
+            state.Street,
+            state.TurnSeat,
+            Games.XiTo.Pots.SoFar(state.Seats));
+    }
+
     // What a seat puts in on a call or a raise, and the action the table sees: all its chips make it an all-in.
     private static SeatState Put(SeatState seat, long amount, SeatAction action)
     {
