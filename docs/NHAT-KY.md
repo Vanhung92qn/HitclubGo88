@@ -49,6 +49,16 @@ Mục mới nhất ở trên cùng.
   - **Chạy đua trong bài test:** `BlackjackGatewayTests.A_round_of_two_seats…`: ping được trả trước khi `Hit` của ghế 2 xử lý xong, `Stand` của ghế 1 vào trước, nên `Hit` thành hợp lệ và rút lá test không xếp. Khi chơi thật đây chỉ là một lần rút bài. Chưa sửa bài test.
   - **Đỏ dưới tải, chạy riêng xanh:** `SocketProtocolTests` (`A_stopping_host…`, drain, late bets, sweep…), `CardBotTableTests`. Chưa chứng minh là chập chờn; số driver trong host tăng làm các bài này nhạy hơn.
   - Chủ dự án duyệt `--without-ci` cho đợt này (chọn "Deploy ngay").
+- **Deploy** (2026-11-03, `--without-staging --without-ci`, chủ dự án chọn "Deploy ngay"), từ clone sạch `C:\deploy-dot5` ở `a81e7c3` (thêm bản sửa bài test hai ghế của làn
+  Blackjack, `ab01889`). Lần đầu dừng ở bước build image, prod không bị động: sau khi VPS mất kết nối khoảng 20:30–21:00, đồng hồ hệ thống chậm **14 giờ 47 phút** (RTC đúng; `timesyncd`
+  vẫn báo đồng bộ theo gói cũ) nên TLS của Docker Hub bị coi là "chưa có hiệu lực". Lead không chỉnh giờ prod mà chờ NTP tự kéo về (14:08 UTC), rồi deploy lại. Kết quả: api/worker/admin
+  `82e88a4` (`live api revision … commit a81e7c3`), gamehost green `5fda1fb`, blue drain sạch sau khi 21 ván chơi xong; migrator áp 15 migration `20261101010000_Blackjack` ..
+  `20261101052000_AviatorLevers`; `ledger.account_kind` có 27, 28, 29, 60, 61; game-probe PASS 24 game; không có log Error ở gamehost, api, worker, admin; đối soát sạch hai lần
+  (12.214 tài khoản, 514.337 giao dịch, outbox 0).
+- **Client** release `5f5803ec50b24e88` = client `main` `a2ba68c3` (vá #19, #20, #21), `client --without-staging --by owner` (cổng client đòi staging với commit prod; chủ dự án đã duyệt
+  phát hành rồi mở game). Site trả `build-info.json` đúng commit.
+- **Công tắc mở** (14:14 UTC): 13, 199, 202, 219, 206 do lead (`game-switch … open --by owner`); 427 và 506 đã được mở từ trang admin (`admin:admin`, 14:14:30–36) vài giây trước.
+  Lúc 14:15 UTC Blackjack đã quyết toán ván #4, Aviator ván #1, Roulette đang nhận cược ván #1. Phiên Aviator chạy các mục kiểm client thật của nó.
 - **Cạm bẫy:** xUnit v3 `-class` + `-method` là AND (Total 0, exit 0, xanh giả). Script gộp theo quy tắc "ours + UNION ALL + theirs" làm rơi dòng chung nằm ngay sau khối xung đột ⇒ hàm SQL
   gộp xong phải đối chiếu từng dòng với bản của làn.
 
