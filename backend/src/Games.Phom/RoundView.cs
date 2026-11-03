@@ -107,3 +107,31 @@ public sealed class RoundView
     /// <summary>This seat's eat, when its last move in its turn was one: public, like every eat.</summary>
     public Eat? LastEat { get; internal init; }
 }
+
+/// <summary>
+/// What EVERYBODY at the table sees of a round — a seat that only watches it, above all: every seat's count, discards,
+/// eaten cards and whether it laid, the melds on the table, how many cards are left to draw, whose turn it is. It holds no
+/// card a seat holds unseen: only <see cref="Round.PublicOf"/> makes one, and it has no room for a hand.
+/// </summary>
+public sealed class PublicView
+{
+    internal PublicView(ImmutableArray<OtherSeat> seats, ImmutableArray<LaidMeld> table, int stockLeft, int? turnSeat)
+    {
+        Seats = seats;
+        Table = table;
+        StockLeft = stockLeft;
+        TurnSeat = turnSeat;
+    }
+
+    /// <summary>Every seat of the round, by ascending seat: a count, its discards and eaten cards — all face up —, never its hand.</summary>
+    public ImmutableArray<OtherSeat> Seats { get; }
+
+    /// <summary>Every meld on the table, by its number.</summary>
+    public ImmutableArray<LaidMeld> Table { get; }
+
+    /// <summary>How many cards are left to draw.</summary>
+    public int StockLeft { get; }
+
+    /// <summary>The seat to act; null once the round is over.</summary>
+    public int? TurnSeat { get; }
+}
