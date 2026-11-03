@@ -93,11 +93,10 @@ Client gọi `setCardsForPlayer(uid, cs ?? [], fc ?? −1)` cho **mọi dòng**:
 - `cb` = cược của ghế **trong vòng đang chạy**; `mb` = mức cao nhất của vòng đó; `pots` = các nồi đã gom ở những vòng trước
   (`setPots`, BBG:1392-1453).
 - [ĐỊNH NGHĨA] 🔴 `fc` và lá tẩy **chỉ** ở dòng của chính người nhận; dòng ghế khác không bao giờ mang tẩy hay lá chưa chia (§5).
-- [ĐỊNH NGHĨA] Người **chỉ xem** vào giữa ván (`gS 4`, không `re`): khung không đưa ván cho `ITableGame.Snapshot` (mối nối,
-  `TableGame.cs:62-69`) ⇒ như Liêng, mỗi ghế được chia vẽ **như lúc chia** (`cb` = tiền sàn, `m` = chip − tiền sàn, `pS 0`,
-  `cs []`, `pots []`, `mb` = mức cược). Hệ quả chỉ ở trang người xem: lá ngửa đầu tiên của mỗi ghế còn úp tới `804` (XFS:531-539
-  vẽ lá mới từ ô 2 khi ô 0, 1 đang hiện), số chip đúng lại ở `803` kế tiếp. Muốn đúng ngay ⇒ mối nối phải cho game "góc nhìn
-  công khai" của ván — **HANDOFF cho lead** (`THIET-KE-XI-TO.md` §6), cùng chỗ Liêng đã nêu.
+- [ĐỊNH NGHĨA] Người **chỉ xem** vào giữa ván (`gS 4`, không `re`; từ 2026-11-02, `XiToFrames.WatchSnapshot`): mỗi ghế được chia
+  với **số thật** — `cb`, `m`, `pS` (6 cho ghế tới lượt), `cs` **chỉ lá ngửa** (như "ghế khác, sau `802`" ở bảng trên; trước `802`
+  không lá nào: lá đã chọn chỉ lật cùng lúc cho mọi người) —, `mb`, `pots`, `rmT`; **không `fc`** ở dòng nào. Trước đó mỗi ghế được
+  vẽ "như lúc chia" và lá ngửa đầu còn úp tới `804`. **Vá client #22** (PPV:226): thanh 1 s của ảnh chụp không còn tắt thanh thật.
 
 ## 4. Ván
 

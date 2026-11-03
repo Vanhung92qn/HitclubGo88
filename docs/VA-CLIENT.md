@@ -309,6 +309,24 @@ có `"lode":"8e65d"` và `assets/lode/index.8e65d.js` có vá. `main` của repo
 
 Nhánh được tạo không qua checkout (`git commit-tree` trên `origin/main` `8995432d`), thư mục làm việc `C:\SourceCode\Client` không đổi. Lead gộp và build bằng `tools/build-web.ps1` như mọi vá.
 
+## Game bài — vá client #22: vào giữa ván thấy bài trên bàn (2026-11-02, nhánh `watch/client` = `a88d040a` trên `8995432d`, CHƯA phát hành)
+
+Chủ dự án (2026-11-02): "đang đánh dở tôi vào thì thấy họ đánh dở, phải hiển thị được bài trên bàn". Server gửi ghế không được
+chia ảnh chụp của ván như cả bàn thấy (`IWatchedRound`, THIET-KE-P6 §5.10); vá này để trang vẽ nó đúng. Chủ dự án yêu cầu = duyệt
+thay đổi người thấy (gồm bỏ che "Giấu Mặt" cho trang đang xem ở Phỏm, Mậu Binh, như ghế được chia).
+
+| # | Tệp | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `assets/tlmn/_restored_scripts/r000/TienLenFullScreenGameView.ts:811`, `assets/sam/…/SamFullScreenGameView.ts:910` | `reconnectLastGame`: tay rỗng ⇒ `_state = VIEWING` (không `PLAYING`) | người xem rời được ngay (`isEnded`), không nút Sâm, `250` không làm nó nối lại |
+| 2 | cùng hai tệp, cuối `reconnectLastGame` | avatar không dời góc khi tay rỗng | không có tay bài cần chỗ |
+| 3 | cùng hai tệp, `addBoLuotPlayer` + hàm mới `isWatchingRound()` | ngưỡng xoá bàn = số đối thủ còn bài − 1 khi đang xem | người xem coi mọi ghế của ván là đối thủ; ghế đánh sau cùng không bao giờ bỏ lượt — thiếu thì bàn không xoá đúng lúc |
+| 4 | `assets/phom/_restored_scripts/r000/AlonePhomMessageManager.ts:98` | `setRoomIncognito(!re && !hpwd && state != VIEWING)` | còn che thì mặt lá không vẽ (PFS:313-321) |
+| 5 | `assets/binh/_restored_scripts/r000/AloneBinhMessageManager.ts:85`, `AloneBinhFullScreenGameView.ts:577` | như #4 lúc vào giữa ván; `600` bỏ che cho mọi trang (cả trang không được chia) | `602` không lật mặt bài khi còn che (BV:337-339) |
+| 6 | `assets/poker/_restored_scripts/r000/AlonePokerPlayerView.ts:226` (dùng chung Liêng, Xì Tố) | `Tween.stopAllByTarget(spr_avatar)` trước khi hẹn giờ tắt thanh mới | thanh 1 s của ảnh chụp tắt thanh thật (HOP-DONG-LIENG §13 mục 1) |
+
+Kiểm: bài test server (bảy game) + chạy client thật trên production sau phát hành — mỗi game vào giữa ván, ảnh chụp có lưng bài /
+bài trên bàn / đồng hồ, rời bàn được ngay, ván sau được chia. Ghi kết quả ở đây khi xong.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

@@ -94,8 +94,11 @@ Dòng `ps[i]` — ngoài các ô chung (`uid`, `C`, `a`, `id`, `m`, `pS`, `sit`,
 - **Nối lại** (ghế được chia): `gS: 3`, `re: 1`, `cP`, `ns`, `mes`; mọi dòng ghế được chia có `pi: true`, `pS`, `rmC`, `dCs`, `sCs`;
   dòng ghế không được chia chỉ có `pi: false`, `pS: 0`; dòng của mình có `cs` (và các gợi ý khi tới lượt; `cs` **có thể rỗng**: ghế đã hạ và đánh lá cuối trong khi ghế khác còn chơi — PFS:1005-1012 chỉ bớt lá cho khớp danh sách). Không bao giờ `re: 1`
   trong pha kết quả (như TLMN §4.3). Ảnh chụp dùng chung của khung **không có** `pi` — Phỏm tự thêm vào (`PhomFrames.ResumeSnapshot`).
-- **Người ngồi xem** nhận ảnh chụp trơn của khung (mối nối đóng băng, `THIET-KE-P6.md` §5.1 điểm 6): không bài, không chiếu.
-  Khung công khai tới sau đó vẫn vẽ được — `getCard` tự tạo lá còn thiếu (PFS:2358-2371). **[CHƯA THỬ]** — kiểm ở bước e2e.
+- **Người ngồi xem** (từ 2026-11-02; `PhomFrames.WatchSnapshot`): dạng nối lại **không `re`** và **không `cs` ở dòng nào** —
+  `rmT`, `cP`, `ns`, `mes`; mỗi dòng được chia `pi`, `pS`, `rmC`, `dCs`, `sCs`. Trang ở `VIEWING` vẽ cả ván (PMM:95-99): dòng có
+  `pi` được vẽ, lưng bài từ `rmC`; rời được ngay. **Vá client #22** (PMM:98): trang đang xem được bỏ che "Giấu Mặt" như ghế được
+  chia — thấy tên và mặt lá trên chiếu, phỏm, lá đã ăn. Trước 2026-11-02 người xem nhận ảnh chụp trơn: không dòng nào có `pi` nên
+  mọi khung của ván về các ghế đó bị bỏ (`getPlayerByUID` chỉ tìm trong `players`, BBG:379-383) — câu cũ "vẫn vẽ được" ở đây sai.
 
 ## 5. Ván — lệnh lên, khung xuống
 

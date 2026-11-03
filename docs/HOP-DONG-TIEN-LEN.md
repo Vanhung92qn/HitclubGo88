@@ -273,7 +273,7 @@ sách người và mọi biểu tượng sẵn sàng**, TLFS:1365-1373, 1488-149
 chờ:       [5,{"cmd":202,"b":1000,"gS":1,"rmT":0,"aid":1,"Mu":2,"hpwd":false,"tfeg":5000,"ps":[
               {"uid":"1001","sit":0,"dn":"player01","m":500000,"C":true,"a":"/a/03.png","r":false},
               {"uid":"1002","sit":1,"dn":"player02","m":300000,"C":false,"a":"/a/07.png","r":true}]}]
-ngồi xem:  như trên với "gS":3 — không "re", không "ldc", không ô bài nào
+ngồi xem:  như "nối lại" bên dưới, dòng của người xem "pS":0,"rmC":0,"cs":[] — không dòng nào có bài (từ 2026-11-02, §4.3)
 nối lại:   [5,{"cmd":202,"b":2000,"gS":3,"rmT":14500,"aid":1,"Mu":4,"hpwd":false,"tfeg":5000,"ps":[
               {…,"uid":"1001","sit":0,…,"pS":2,"rmC":11},
               {…,"uid":"1002","sit":1,…,"pS":3,"rmC":4,"cs":[9,30,43,5]},
@@ -326,7 +326,7 @@ Khung vàng: `TableFramesTests.A_waiting_table_…`, `…A_viewers_snapshot_…`
 - Tên, ảnh, tiền của ghế khác là **thật** cả ở bàn 4 ghế: client tự che tới lúc chia rồi dùng lại dòng đã cất
   (BGPV:185-188, 198-205).
 - `pS` [TỰ ĐỊNH NGHĨA ngoài 2 và 3] (`TienLenSeatStatus`): **3** tới lượt · **2** đã bỏ lượt trong vòng hiện tại · **1**
-  đang trong ván · **0** không được chia. Dạng chờ và dạng ngồi xem **không có** `pS`, `rmC`.
+  đang trong ván · **0** không được chia. Dạng chờ **không có** `pS`, `rmC`; dạng ngồi xem có, như dạng nối lại.
 - **`cs` chỉ có ở dòng của người nhận**; dòng khác không có khoá `cs`. `TienLenFrames.ResumeSnapshot` nhận đúng MỘT tay
   bài cho MỘT người và không có chỗ nào khác chứa bài (§6.5).
 
@@ -340,11 +340,15 @@ là `WAITING`** — hiện nút SẴN SÀNG, hoặc gửi `cmd 5` ngay khi bật
   theo `202` (§5.2); xem phụ lục A, mục 3.
 - **Không bao giờ `re: 1` trong pha kết quả**: client sẽ đứng ở `PLAYING` chờ một `252` không tới, và `250` kế buộc nó nối
   lại (TLFS:739) [SUY LUẬN]. Trong pha kết quả gửi dạng chờ (`gS: 1`).
-- Ghế ngồi xem (`gS: 3`, không `re`): client ở `VIEWING` — không lá nào được vẽ; nó xoá bàn ở **mỗi** lần bỏ lượt vì đếm
-  đối thủ còn bài ra 0 (TLFS:1013-1038). S3: nó thấy đồng hồ lượt và kết quả, không lá nào; chữ "Bỏ" chỉ hiện 0,75 s; một ván
-  **ăn trắng** thì nó không thấy gì cả (không số tiền, không băng-rôn). Nút SẴN SÀNG của nó **vẫn hiện suốt ván** (trừ khi nó
-  ngồi xuống giữa ván) và bấm là gửi `cmd 5` — server nhận làm cờ cho ván sau (§5.3). Sau pha kết quả nó cần một `202` chờ mới
-  (+ phát lại `cmd 5`): tiền ở các ghế chỉ đổi trên màn hình của nó khi `202` đó tới. Ghế đã lộ danh tính thì không ẩn danh lại.
+- **Ghế ngồi xem** (từ 2026-11-02; chủ dự án: "vào giữa ván phải thấy bài trên bàn"): server gửi dạng nối lại với tay bài
+  **rỗng** ở dòng của người xem (`TienLenFrames.WatchSnapshot`; `IWatchedRound` của khung, THIET-KE-P6 §5.10): `reconnectLastGame`
+  vẽ lưng bài từng ghế (`rmC`), bài trên bàn (`ldc`), thanh đồng hồ của ghế `pS 3`, chữ "Bỏ" của ghế `pS 2`; nước đánh sau đó
+  bay từ lưng bài ra bàn, `252` lật bài từng ghế. Gửi khi ngồi xuống / nối lại giữa ván, và lúc chia cho ghế không được chia
+  (sau `202 gS:3` trơn). **Vá client #22** (TLFS:811, 881, 1017): tay rỗng ⇒ trang giữ `VIEWING` (rời được ngay), avatar không
+  dời, và vòng bài kết thúc sau **ít hơn một** lần bỏ lượt (người xem coi mọi ghế của ván là đối thủ). Nút SẴN SÀNG vẫn hiện
+  suốt ván nếu trang đã ngồi trước khi chia (bấm là gửi `cmd 5`, §5.3). Sau pha kết quả: `202` chờ mới (+ phát lại `cmd 5`).
+  Ván **ăn trắng** thì người xem vẫn không thấy gì (chỉ `202 gS:3` trơn, rồi `252`). Trước 2026-11-02 (S3): `gS:3` không `re`,
+  không lá nào; nước đánh không vẽ được vì không có lưng bài; "Bỏ" chỉ hiện 0,75 s.
 
 ---
 

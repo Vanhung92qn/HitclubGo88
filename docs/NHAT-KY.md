@@ -5,6 +5,43 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-03 — Vào giữa ván thấy bài trên bàn, cả 7 game bài (bước 1 của plan mục admin Game bài)
+
+Chủ dự án (2026-11-02, sau khi chơi): "đang đánh dở tôi vào thì thấy họ đánh dở, phải hiển thị được bài trên bàn đánh dở". Duyệt
+plan 6 bước (bước 1 = việc này; bước 2–6 = mục admin "Game bài").
+
+- **Tái hiện trên client thật** (Chrome riêng + CDP, vì hồ sơ Chrome MCP bị phiên khác giữ): bàn Tiến Lên 100 đang có ván ⇒ đồng
+  hồ, chữ "Bỏ", **0 lưng bài, 0 lá trên bàn**. Gốc: ghế không được chia nhận ảnh chụp trơn của khung (game không có chỗ nói gì với
+  người xem, P6 §5.10 / S3); không có lưng bài thì cả các nước đánh sau đó cũng không vẽ được. Đo "11/20 lần vào giữa ván" của đợt 1
+  bot chỉ đo trạng thái bàn, không đo màn hình. Cho trang tự đọc một `202 re:1 cs:[]` dựng tay ⇒ vẽ đủ lưng bài, bài trên bàn,
+  đồng hồ, và nước thật của bot bay ra bàn: hướng sửa đúng.
+- **Khung** (`work/card-watch`): `IWatchedRound` (`Tables/Abstractions/WatchedRound.cs`, ngoài ba tệp đóng băng, như
+  `ISteerableDeal`) — `WatchOf(người xem, ảnh chụp trơn, đồng hồ còn lại)` trả `TableFrame?`. `TableActor.TellWatching`: khi ngồi
+  xuống / nối lại giữa ván; lúc chia, sau `Commit`, cho ghế không được chia (trừ game tự kể `Undealt`: Liêng, Mậu Binh). Dựng hỏng ⇒
+  ảnh chụp trơn + `tables.watches{not shown}` + Error `WatchNotShown`. Không đụng tiền, không migration.
+- **Bảy game**: luật thêm `PublicView` + `Round.PublicOf` (thứ cả bàn thấy, không chỗ cho tay bài), host thêm `WatchFrame : TableFrame`,
+  Protocol thêm `…Frames.WatchSnapshot`:
+  - Tiến Lên, Sâm: dạng nối lại với tay **rỗng** ở dòng người xem (`re:1`, `rmC`, `pS`, `ldc`). Sâm: lúc đang hỏi, "Báo Sâm" KHÔNG hiện
+    (703 mới báo) — che ở luật, test riêng.
+  - Phỏm: dạng nối lại **không `re`**, không `cs` ở dòng nào (`pi`, `rmC`, `dCs`, `sCs`, `mes`, `cP`, `ns`, `rmT`).
+  - Liêng, Xì Tố, Poker: ảnh chụp ván với số thật (`cb`, `m`, `pS`, lá đã lật / lá ngửa / lá chung, `D/sb/bb`, nồi) + `rmT`. Xì Tố: lúc
+    đang chọn lá lật, không lá ngửa nào (bẫy `RoundView.UpCards` không có chặn đó — `PublicOf` chặn cho mọi ghế). Poker: đóng F2.
+  - Mậu Binh: `rmT` (đồng hồ 60 s của trang chạy; trước đó `0` làm dừng) + `pS 3` cho ghế đã "Xếp xong".
+- **Vá client #22** (nhánh client `watch/client` = `a88d040a` trên `8995432d` — đúng commit của bản đang chạy `02aa7cd7d93706f4`, không
+  kéo theo vá chưa phát hành của các làn đợt 5): Tiến Lên / Sâm giữ `VIEWING` khi tay rỗng, avatar không dời, ngưỡng xoá bàn −1; Phỏm /
+  Mậu Binh bỏ che "Giấu Mặt" cho trang đang xem; thanh 1 s của ảnh chụp không tắt thanh thật (Liêng, Poker, Xì Tố; HOP-DONG-LIENG §13 mục 1).
+- **Kiểm** (`dotnet test`, không PostgreSQL): `TableWatchTests` (6), chống can thiệp của khung có ảnh chụp người xem; bài chạy ngẫu nhiên
+  Tiến Lên, Sâm (đã có người xem), **Phỏm thêm người xem giữa ván** + quét mọi lá nó đọc so với các lá bàn đã cho thấy (lấy từ ván phát lại:
+  một lần hạ của máy được ghi không kèm lá); Liêng: phép quét `fc` cũ chỉ đòi lá thuộc tay ghế đó — **siết lại** thành chỉ lá ghế đó đã lật;
+  Poker: bảng lá chung trong ảnh chụp không `re` phải là phần đầu bảng của ván; một guard chung bảy game (`WatchedRoundTests`).
+  Đột biến đỏ, đã khôi phục: lá rò trong ảnh chụp đồ chơi; hai lá ở dòng người xem (TL); `PublicView` có hàm dựng public; bỏ che "Báo Sâm";
+  tay bài thành lá đã đánh (Phỏm); lá tẩy thành lá đã lật (Liêng — bài ngẫu nhiên cũ KHÔNG bắt, giờ bắt); bỏ chặn lúc chọn lá (Xì Tố); lá tẩy
+  vào bảng chung (Poker); `Hand` trong `PublicView` (guard chung).
+- **Bot**: bot không được chia cũng nhận ảnh chụp mới; bot Tiến Lên chỉ nối lại khi dòng của chính nó là ghế được chia (`TienLenBotPlayer`,
+  dòng `dealt.Contains(_me)`), các game khác không có `re` ⇒ đều coi là ngồi xem.
+- Còn lại: phát hành client #22 + deploy server (chờ chủ dự án duyệt; `main` đang có Aviator chưa lên prod — chờ lead), rồi chạy client
+  thật cả 7 game.
+
 ## 2026-11-02 — Aviator (gid 506): cần gạt điểm nổ, auto thua, trang admin (bước 9) trên nhánh, lõi vẫn chờ lead gộp
 
 - **Việc:** chủ dự án bảo "làm tiếp" sau plan `THIET-KE-AVIATOR.md` §15. Làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.
