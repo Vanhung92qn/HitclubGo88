@@ -23,14 +23,14 @@ public sealed partial class PokerPlugInTests
     private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What a frame for EVERYBODY may hold: who sits where, the settlement's rows, the seat numbers of a deal, and the rules' own events of a move, a street and a round's end.</summary>
-    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "DealMarks", "SeatActed", "StreetDealt", "RoundFinished"];
+    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "DealMarks", "SeatActed", "StreetDealt", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules = ["RoundOutcome", "RoundDealt", "SeatActed", "StreetDealt", "RoundFinished"];
 
     /// <summary>Every question the round's file asks the rules, in the file's order: each about the setup it was given or about its own state.</summary>
     private static readonly string[] AskedOfTheRules =
-        ["Start(setup", "Apply(_state", "RunOut(_state", "TimeoutMove(_state", "Apply(_state", "ViewOf(_state", "ViewOf(state"];
+        ["Start(setup", "Apply(_state", "RunOut(_state", "TimeoutMove(_state", "Apply(_state", "ViewOf(_state", "PublicOf(_state", "ViewOf(state"];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Sources = new(() =>
     {
@@ -115,7 +115,7 @@ public sealed partial class PokerPlugInTests
         }
 
         var tableFrames = FrameRecords().Matches(code).Where(found => found.Groups["base"].Value == "TableFrame").ToList();
-        Assert.Equal(["ActedFrame", "ResultFrame", "StreetFrame", "UndealtFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
+        Assert.Equal(["ActedFrame", "ResultFrame", "StreetFrame", "UndealtFrame", "WatchFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
         Assert.Equal(tableFrames.Count, DerivedFrom("TableFrame").Count(code));
         foreach (var frame in tableFrames)
         {

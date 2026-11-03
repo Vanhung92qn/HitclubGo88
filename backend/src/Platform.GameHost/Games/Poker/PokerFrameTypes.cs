@@ -105,6 +105,32 @@ internal sealed record ResumeFrame(RoundView View, ImmutableArray<DealtSeat> Sea
         remaining);
 }
 
+/// <summary>
+/// 202 for a seat that only WATCHES the round (<see cref="IWatchedRound"/>; F2): the board, the marks, the street's bet, the
+/// pots, each seat's bet and state and the bar of the seat in turn, from the rules' view of the round as everybody sees it —
+/// which has no room for a hole card.
+/// </summary>
+internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Seats, TableSnapshot Table, TimeSpan BarLeft) : TableFrame
+{
+    public override JsonArray ToWire() => PokerFrames.WatchSnapshot(
+        Table,
+        PokerGame.BuyIn.LeastBuyIn(Table.Stake),
+        PokerGame.BuyIn.MostBuyIn(Table.Stake),
+        new PokerRoundOnTable(
+            View.MaxBet,
+            PokerWireValues.Codes(View.Board),
+            PokerWireValues.Player(Seats, View.Button),
+            PokerWireValues.Player(Seats, View.SmallBlindSeat),
+            PokerWireValues.Player(Seats, View.BigBlindSeat),
+            [.. View.Pots],
+            [.. View.Seats.Select(seat => new PokerSeatInRound(
+                PokerWireValues.Player(Seats, seat.Seat),
+                seat.Seat == View.TurnSeat ? PokerSeatStatus.ToAct : PokerWireValues.Status(seat.Action),
+                seat.StreetBet,
+                seat.Remaining))]),
+        View.TurnSeat is null ? 0 : TableFrames.Milliseconds(BarLeft));
+}
+
 /// <summary>751: a move that does not end the street — a player's, or the machine's for a seat whose time ran out: the same frame.</summary>
 /// <param name="Acted">The rules' own event of the move: what the seat did, its bet of the street and chips left, who acts next, the street's bet.</param>
 internal sealed record ActedFrame(SeatActed Acted, ImmutableArray<DealtSeat> Seats) : TableFrame
