@@ -251,6 +251,9 @@ internal sealed class SamLocTally
 
     public int Viewers { get; set; }
 
+    /// <summary>Snapshots of a running round a seat that only watches it read as the round as everybody sees it.</summary>
+    public int Watches { get; set; }
+
     public int SeatsTakenAway { get; set; }
 
     public int FramesScanned { get; set; }
@@ -277,7 +280,7 @@ internal sealed class SamLocTally
         Assert.All(
             [SamLocWords.NotYourTurn, SamLocWords.BadPlay, SamLocWords.MustLead, SamLocWords.StillDeclaring, SamLocWords.DeclaringOver, SamLocWords.SamTaken, SamLocWords.AlreadyAnswered],
             words => Assert.True(Refusals.GetValueOrDefault(words) > 0, $"never refused with '{words}'\n{said}"));
-        Assert.True(ResumesWhileAsked > 0 && ResumesInPlay > 0 && Viewers > 0, said);
+        Assert.True(ResumesWhileAsked > 0 && ResumesInPlay > 0 && Viewers > 0 && Watches > 0, said);
         Assert.True(FramesScanned > rounds * 10 && CardsSeen > rounds * 10 && Snapshots > rounds, said);
         Assert.True(Replays > 0 && ReplayedFrames > Replays * 10 && ReplaySwaps >= Replays, said);
     }
@@ -286,7 +289,7 @@ internal sealed class SamLocTally
         $"rounds {Rounds} (by seats {string.Join('/', RoundsBySeats.Skip(2))}); endings {string.Join(", ", Endings.OrderBy(e => e.Key).Select(e => $"{e.Key} {e.Value}"))}; "
         + $"declared {Declared}; opened at the animation's end {OpenedAtTheAnimationsEnd}, by the last answer {OpenedByTheLastAnswer}, at the bar's end {OpenedAtTheBarsEnd}; "
         + $"led by the last winner {LedByTheLastWinner}; chops {Chops}; moves {OwnMoves} own, {MachineMoves} machine; seats taken away {SeatsTakenAway}; "
-        + $"refusals {string.Join(", ", Refusals.Select(r => $"'{r.Key}' {r.Value}"))}; resumes {ResumesWhileAsked} asked, {ResumesInPlay} in play; viewers {Viewers}; "
+        + $"refusals {string.Join(", ", Refusals.Select(r => $"'{r.Key}' {r.Value}"))}; resumes {ResumesWhileAsked} asked, {ResumesInPlay} in play; viewers {Viewers}, {Watches} watched; "
         + $"frames scanned {FramesScanned}, cards seen {CardsSeen}, 202s {Snapshots}; replays {Replays} ({ReplaySwaps} cards swapped, {ReplayedFrames} frames compared)";
 }
 
@@ -896,11 +899,43 @@ internal sealed class SamLocRun : IAsyncDisposable
         }
         else
         {
-            Assert.False(snapshot.ContainsKey("re"));
-            Assert.DoesNotContain(snapshot["ps"]!.AsArray(), row => row!.AsObject().ContainsKey("cs"));
+            // A seat that only watches (IWatchedRound; the owner, 2026-11-02): the round as everybody sees it — every seat's
+            // backs and status, the answers as the table was told them, the play on the table —, an EMPTY hand on its own
+            // row, and no hand on any other.
+            var declaring = live.State.Phase == RoundPhase.Declaring;
+            Assert.Equal((declaring ? 3L : 4L, 1L, 10_000L), ((long)snapshot["gS"]!, (long)snapshot["re"]!, (long)snapshot["tfbs"]!));
+            Assert.Equal(declaring || live.State.OnTable is null ? "[]" : Wire(live.State.OnTable.Cards), snapshot["ldc"]!.ToJsonString());
+            Assert.Equal(WatcherBarLeft(live), (long)snapshot["rmT"]!);
+            foreach (var row in snapshot["ps"]!.AsArray().Select(row => row!.AsObject()))
+            {
+                var player = long.Parse((string)row["uid"]!, System.Globalization.CultureInfo.InvariantCulture);
+                var place = live.PlayerAt.Where(seat => seat.Value == player).Select(seat => (int?)seat.Key).SingleOrDefault();
+                var state = place is { } at ? live.State.Seats.Single(seat => seat.Seat == at) : (SeatState?)null;
+                var status = state is not { } dealt ? 0 : declaring ? 1 : dealt.Seat == live.State.TurnSeat ? 3 : dealt.HasPassed ? 2 : 1;
+                Assert.Equal(((long)status, (long)(state?.Hand.Count ?? 0)), ((long)row["pS"]!, (long)row["rmC"]!));
+                Assert.Equal(declaring && state?.Answer == SamAnswer.Declined, row.ContainsKey("icbs"));
+                Assert.Equal(!declaring && state?.Answer == SamAnswer.Declared, row.ContainsKey("ib"));
+                Assert.Equal(player == guest.Id ? "[]" : null, row["cs"]?.ToJsonString());
+            }
+
+            _tally.Watches++;
         }
 
         Told(_ => []);
+    }
+
+    // rmT of a seat that watches: what is left of the bar of the asking or of the turn, of the clock the round asked for.
+    private long WatcherBarLeft(Live live)
+    {
+        var left = live.Due!.Value - _now;
+        if (live.State.Phase == RoundPhase.Declaring)
+        {
+            var asked = live.Asking == Asking.Animation ? SamLocClock.DealAnimation : SamLocClock.AskingRest;
+            return Math.Min((long)SamLocClock.DeclareBarLeft(left < asked ? left : asked).TotalMilliseconds, SamLocWire.DeclareBarMilliseconds);
+        }
+
+        var turn = left < SamLocClock.Turn ? left : SamLocClock.Turn;
+        return Math.Min((long)SamLocClock.TurnBarLeft(turn).TotalMilliseconds, SamLocWire.TurnBarMilliseconds);
     }
 
     // rmT of a seat that comes back now: what is left of the bar of the asking, or of the turn — of the clock the round

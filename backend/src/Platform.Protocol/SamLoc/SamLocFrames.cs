@@ -218,6 +218,30 @@ public static class SamLocFrames
     }
 
     /// <summary>
+    /// 202 with <c>re: 1</c> for a seat that only WATCHES the running round (the owner, 2026-11-02; docs/HOP-DONG-SAM-LOC.md
+    /// §4): the resume snapshot's every field — every seat's <c>pS</c>, <c>rmC</c> (its backs), <c>icbs</c> / <c>ib</c> —, the
+    /// play on the table and the bar, and on the watcher's own row <c>pS: 0</c>, <c>rmC: 0</c> and an EMPTY <c>cs</c>. No hand
+    /// of anybody. The client keeps a page with no card of its own "viewing" (patch #20, SFS:910): it shows no button of the
+    /// asking, leaves at once and counts a trick's passes without itself.
+    /// </summary>
+    public static JsonArray WatchSnapshot(TableSnapshot table, SamLocWatch watch)
+    {
+        ArgumentNullException.ThrowIfNull(watch);
+        var own = watch.Seats.Where(seat => seat.PlayerId == watch.WatcherId).ToList();
+        if (own is not [{ Status: SamLocSeatStatus.NotDealt, CardsLeft: 0 }])
+        {
+            throw new ArgumentException("The watcher has one row, and it is not dealt in.", nameof(watch));
+        }
+
+        if (!watch.Seats.Any(seat => seat.CardsLeft > 0) || (!watch.Declaring && watch.Seats.Count(seat => seat.Status == SamLocSeatStatus.ToAct) != 1))
+        {
+            throw new ArgumentException("A watcher is shown a round somebody holds cards in, with one seat to act once the play is open.", nameof(watch));
+        }
+
+        return ResumeSnapshot(table, new SamLocResume(watch.WatcherId, [], watch.OnTable, watch.Declaring, watch.MillisecondsLeft, watch.Seats));
+    }
+
+    /// <summary>
     /// 202 with <c>re: 1</c>, for ONE dealt seat that comes back to a running round (SFS:674-748, 858-983): the table's
     /// snapshot, plus <c>gS</c> 3 while the seats are asked and 4 while they play, <c>rmT</c> (what is left of the bar of
     /// the asking, 10,000 at the most, or of the turn, 20,000 at the most), <c>ldc</c> (the play on the table; <c>[]</c>
@@ -391,6 +415,9 @@ public sealed record SamLocResume(
     bool Declaring,
     long MillisecondsLeft,
     IReadOnlyList<SamLocSeatProgress> Seats);
+
+/// <summary>What a seat that only watches a running round is told of it (<see cref="SamLocFrames.WatchSnapshot"/>): the play on the table, whether the seats are asked, what is left of the bar, every seat's status, count and answer — no hand.</summary>
+public sealed record SamLocWatch(long WatcherId, IReadOnlyList<int> OnTable, bool Declaring, long MillisecondsLeft, IReadOnlyList<SamLocSeatProgress> Seats);
 
 /// <summary>A seat during a round, as anybody may know it: <c>pS</c>, <c>rmC</c>, and its answer to "Báo Sâm?" — never cards.</summary>
 /// <param name="Declined"><c>icbs</c>: it said "Không Sâm" (while the seats are asked).</param>

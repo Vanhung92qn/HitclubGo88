@@ -31,7 +31,7 @@ public sealed partial class SamLocPlugInTests
     /// and of a round's end, who sits where, the settlement's rows and the rules' marks.
     /// </summary>
     private static readonly string[] PublicValues =
-        ["long", "long?", "SamDeclined", "PlayOpened", "CardsPlayed", "RoundFinished", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "ImmutableArray<SeatMark>"];
+        ["long", "long?", "SamDeclined", "PlayOpened", "CardsPlayed", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "ImmutableArray<SeatMark>", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules =
@@ -41,7 +41,7 @@ public sealed partial class SamLocPlugInTests
     private static readonly string[] AskedOfTheRules =
     [
         "Start(deal", "Answer(_state", "DeclaringSettled(answered", "Play(_state", "Pass(_state", "DeclaringSettled(_state", "TimeoutMove(_state",
-        "Apply(_state", "ViewOf(_state", "OpenPlay(state", "ViewOf(state",
+        "Apply(_state", "ViewOf(_state", "PublicOf(_state", "OpenPlay(state", "ViewOf(state",
     ];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Sources = new(() =>
@@ -84,6 +84,13 @@ public sealed partial class SamLocPlugInTests
         var viewDeclared = new Regex(@"\bpublic\s+sealed\s+class\s+(?<name>RoundView)\b(?<head>[^{;]*)", RegexOptions.CultureInvariant).Match(view);
         Assert.True(viewDeclared.Success && !viewDeclared.Groups["head"].Value.Contains('('), "RoundView takes its values in its head");
         Assert.Equal(["internal RoundView("], new Regex(@"(?:\w+\s+)?\bRoundView\s*\(", RegexOptions.CultureInvariant).Matches(Body(view, viewDeclared)).Select(found => found.Value));
+
+        // The round as everybody sees it (a watcher's snapshot): made by them alone, with no room for a hand.
+        var publicDeclared = new Regex(@"\bpublic\s+sealed\s+class\s+(?<name>PublicView)\b(?<head>[^{;]*)", RegexOptions.CultureInvariant).Match(view);
+        Assert.True(publicDeclared.Success && !publicDeclared.Groups["head"].Value.Contains('('), "PublicView takes its values in its head");
+        Assert.Equal(["internal PublicView("], new Regex(@"(?:\w+\s+)?\bPublicView\s*\(", RegexOptions.CultureInvariant).Matches(Body(view, publicDeclared)).Select(found => found.Value));
+        Assert.DoesNotMatch(Settable(), Body(view, publicDeclared));
+        Assert.DoesNotContain("CardSet", Body(view, publicDeclared), StringComparison.Ordinal);
 
         var project = File.ReadAllText(Path.Combine(RepositoryLayout.BackendRoot, "src", "Games.SamLoc", "Games.SamLoc.csproj"));
         Assert.Equal(["Games.SamLoc.Tests"], OpenedTo().Matches(project).Select(found => found.Groups["to"].Value));
@@ -132,7 +139,7 @@ public sealed partial class SamLocPlugInTests
         // Every type that derives from TableFrame: no view, no hand, no state, no cards of anybody's making — the rules'
         // events of an answer, of the play's start, of a play, and of a round's end.
         var tableFrames = FrameRecords().Matches(code).Where(found => found.Groups["base"].Value == "TableFrame").ToList();
-        Assert.Equal(["DeclinedFrame", "OpenedFrame", "PassedFrame", "PlayedFrame", "ResultFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
+        Assert.Equal(["DeclinedFrame", "OpenedFrame", "PassedFrame", "PlayedFrame", "ResultFrame", "WatchFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
         Assert.Equal(tableFrames.Count, DerivedFrom("TableFrame").Count(code));
         foreach (var frame in tableFrames)
         {
