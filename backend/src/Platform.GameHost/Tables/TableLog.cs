@@ -119,6 +119,9 @@ internal static partial class TableLog
     [LoggerMessage(Level = LogLevel.Error, Message = "Table {TableId}, round {RoundId}: the whole truth could not be shown to its machines: {Fault}. They play on what their own frames say.")]
     public static partial void TruthNotShown(ILogger logger, long tableId, long roundId, string fault);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Table {TableId}, round {RoundId}: the round's snapshot for a seat that watches it could not be built: {Fault}. The seat reads the table's plain snapshot.")]
+    public static partial void WatchNotShown(ILogger logger, long tableId, long roundId, string fault);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "The admin's levers over the card deals could not be read ({Failures} time(s) in a row): {Fault}. No deal is steered until they are.")]
     public static partial void LeversNotRead(ILogger logger, int failures, string fault);
 

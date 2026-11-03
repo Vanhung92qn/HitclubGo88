@@ -85,6 +85,39 @@ internal sealed record ResumeFrame(RoundView View, ImmutableArray<DealtSeat> Sea
         seat == View.TurnSeat ? TienLenSeatStatus.ToAct : hasPassed ? TienLenSeatStatus.Passed : TienLenSeatStatus.InRound;
 }
 
+/// <summary>
+/// 202 for a seat that only WATCHES the round (<see cref="IWatchedRound"/>): every seat's backs, the play on the table and
+/// the turn, from the rules' view of the round as everybody sees it — which has no room for a hand.
+/// </summary>
+internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Seats, TableSnapshot Table, TimeSpan BarLeft, long WatcherId) : TableFrame
+{
+    public override JsonArray ToWire() => TienLenFrames.WatchSnapshot(Table, new TienLenWatch(
+        WatcherId,
+        View.OnTable is { } onTable ? TienLenWireValues.Codes(onTable.Cards) : [],
+        (long)BarLeft.TotalMilliseconds,
+        [.. Table.Players.Select(Progress)]));
+
+    // A row of the table: a seat of the round, or somebody who only watches it — the watcher among them.
+    private TienLenSeatProgress Progress(TableSeat player)
+    {
+        if (!Seats.Contains(new DealtSeat(player.Seat, player.PlayerId)))
+        {
+            return new TienLenSeatProgress(player.PlayerId, TienLenSeatStatus.NotDealt, CardsLeft: 0);
+        }
+
+        foreach (var seat in View.Seats)
+        {
+            if (seat.Seat == player.Seat)
+            {
+                var status = seat.Seat == View.TurnSeat ? TienLenSeatStatus.ToAct : seat.HasPassed ? TienLenSeatStatus.Passed : TienLenSeatStatus.InRound;
+                return new TienLenSeatProgress(player.PlayerId, status, seat.CardsLeft);
+            }
+        }
+
+        throw new InvalidOperationException($"Seat {player.Seat} was dealt in and is not in the round as everybody sees it.");
+    }
+}
+
 /// <summary>251 for a play that does not end the round: the combination the rules took, and who acts next.</summary>
 /// <param name="Played">The rules' own event of the play. Its cards are the frame's cards: there is no other way to give this frame one.</param>
 /// <param name="Seats">Who sits where in the round.</param>

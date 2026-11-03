@@ -382,6 +382,13 @@ public static class Round
         return new RoundView(seat, own.Hand, own.HasPassed, others.MoveToImmutable(), state.OnTable, state.TurnSeat);
     }
 
+    /// <summary>The round as everybody at the table sees it — a seat that only watches it, above all: no card a seat holds.</summary>
+    public static PublicView PublicOf(RoundState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return new PublicView([.. state.Seats.Select(seat => new OtherSeat(seat.Seat, seat.Hand.Count, seat.HasPassed))], state.OnTable, state.TurnSeat);
+    }
+
     private static MoveRefusal? CheckTurn(RoundState state, int seat)
     {
         if (state.IsFinished)

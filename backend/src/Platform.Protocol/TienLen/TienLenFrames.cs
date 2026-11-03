@@ -219,26 +219,60 @@ public static class TienLenFrames
     /// </summary>
     public static JsonArray ResumeSnapshot(TableSnapshot table, TienLenResume resume)
     {
-        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(resume);
         ArgumentNullException.ThrowIfNull(resume.Hand);
+        return RoundSnapshot(table, resume.PlayerId, resume.Hand, resume.OnTable, resume.TurnMillisecondsLeft, resume.Seats, watcher: false);
+    }
+
+    /// <summary>
+    /// 202 with <c>re: 1</c> for a seat that only WATCHES the running round (the owner, 2026-11-02; docs/HOP-DONG-TIEN-LEN.md
+    /// §4.3): the resume snapshot's every field — every seat's <c>pS</c> and <c>rmC</c> (its card backs), <c>ldc</c>, <c>rmT</c> —,
+    /// and on the watcher's own row <c>pS: 0</c>, <c>rmC: 0</c> and an EMPTY <c>cs</c> (TLFS:702-711 reads it as an array;
+    /// <c>reconnectLastGame</c> draws no card of its own then). No hand of anybody: there is no field for one. The client
+    /// keeps a page with no card of its own "viewing" (client patch #20, TLFS:811): it leaves at once and counts a trick's
+    /// passes without itself.
+    /// </summary>
+    public static JsonArray WatchSnapshot(TableSnapshot table, TienLenWatch watch)
+    {
+        ArgumentNullException.ThrowIfNull(watch);
+        var own = watch.Seats.Where(seat => seat.PlayerId == watch.WatcherId).ToList();
+        if (own is not [{ Status: TienLenSeatStatus.NotDealt, CardsLeft: 0 }])
+        {
+            throw new ArgumentException("The watcher has one row, and it is not dealt in.", nameof(watch));
+        }
+
+        return RoundSnapshot(table, watch.WatcherId, [], watch.OnTable, watch.TurnMillisecondsLeft, watch.Seats, watcher: true);
+    }
+
+    private static JsonArray RoundSnapshot(
+        TableSnapshot table, long receiverId, IReadOnlyList<int> hand, IReadOnlyList<int> onTable, long turnMillisecondsLeft, IReadOnlyList<TienLenSeatProgress> seats, bool watcher)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(onTable);
+        ArgumentNullException.ThrowIfNull(seats);
         if (table.Phase != TablePhase.Playing)
         {
             throw new ArgumentException("A seat resumes a round that is running: gS 3.", nameof(table));
         }
 
-        if (resume.TurnMillisecondsLeft < 0)
+        if (turnMillisecondsLeft < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(resume), resume.TurnMillisecondsLeft, "rmT is what is left of a turn: never below 0.");
+            throw new ArgumentOutOfRangeException(nameof(turnMillisecondsLeft), turnMillisecondsLeft, "rmT is what is left of a turn: never below 0.");
         }
 
         var progress = new Dictionary<long, TienLenSeatProgress>();
-        foreach (var seat in resume.Seats)
+        foreach (var seat in seats)
         {
             if (!Enum.IsDefined(seat.Status) || seat.CardsLeft is < 0 or > TienLenWire.HandSize || !progress.TryAdd(seat.PlayerId, seat))
             {
-                throw new ArgumentException("pS is 0 to 3, rmC 0 to 13, and a seat is given once.", nameof(resume));
+                throw new ArgumentException("pS is 0 to 3, rmC 0 to 13, and a seat is given once.", nameof(seats));
             }
+        }
+
+        // A watcher is shown a round that is on: somebody of it holds cards, and somebody acts.
+        if (watcher && (!seats.Any(seat => seat.CardsLeft > 0) || seats.Count(seat => seat.Status == TienLenSeatStatus.ToAct) != 1))
+        {
+            throw new ArgumentException("A watcher is shown a round somebody holds cards in, with one seat to act.", nameof(seats));
         }
 
         var frame = TableFrames.Snapshot(table);
@@ -250,30 +284,30 @@ public static class TienLenFrames
             var playerId = table.Players[i].PlayerId;
             if (progress.Count != table.Players.Count || !progress.TryGetValue(playerId, out var seat))
             {
-                throw new ArgumentException("Every seat of the table has its status and its count.", nameof(resume));
+                throw new ArgumentException("Every seat of the table has its status and its count.", nameof(seats));
             }
 
             var row = (JsonObject)rows[i]!;
             row["pS"] = Int((long)seat.Status);
             row["rmC"] = Int(seat.CardsLeft);
-            if (playerId == resume.PlayerId)
+            if (playerId == receiverId)
             {
-                // The one place a hand can go: the row of the player the snapshot is for.
-                row["cs"] = Cards(resume.Hand);
+                // The one place a hand can go: the row of the player the snapshot is for — an empty one for a watcher.
+                row["cs"] = Cards(hand);
                 ownRows++;
             }
         }
 
         if (ownRows != 1)
         {
-            throw new ArgumentException("The player a snapshot is for sits at the table.", nameof(resume));
+            throw new ArgumentException("The player a snapshot is for sits at the table.", nameof(receiverId));
         }
 
         // A turn is longer on the server than the bar the client draws (a margin after the bar; the dealing animation on
         // top of the first turn): what is left of it may be above 20,000, and the frame says the bar - 20,000 at the most.
-        payload["rmT"] = Int(Math.Min(resume.TurnMillisecondsLeft, TienLenWire.TurnBarMilliseconds));
+        payload["rmT"] = Int(Math.Min(turnMillisecondsLeft, TienLenWire.TurnBarMilliseconds));
         payload["re"] = Int(1);
-        payload["ldc"] = Cards(resume.OnTable);
+        payload["ldc"] = Cards(onTable);
         return frame;
     }
 
@@ -341,6 +375,9 @@ public sealed record TienLenResume(
     IReadOnlyList<int> OnTable,
     long TurnMillisecondsLeft,
     IReadOnlyList<TienLenSeatProgress> Seats);
+
+/// <summary>What a seat that only watches a running round is told of it (<see cref="TienLenFrames.WatchSnapshot"/>): the play on the table, what is left of the turn, every seat's status and count — no hand.</summary>
+public sealed record TienLenWatch(long WatcherId, IReadOnlyList<int> OnTable, long TurnMillisecondsLeft, IReadOnlyList<TienLenSeatProgress> Seats);
 
 /// <summary>A seat during a round, as anybody may know it: <c>pS</c> and <c>rmC</c>, a status and a COUNT — never cards.</summary>
 public readonly record struct TienLenSeatProgress(long PlayerId, TienLenSeatStatus Status, int CardsLeft);

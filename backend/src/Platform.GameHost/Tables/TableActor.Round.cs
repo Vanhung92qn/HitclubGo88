@@ -658,12 +658,23 @@ internal sealed partial class TableActor
             // A round that speaks to the seats it did not deal speaks to them itself (Mậu Binh's 600 and Liêng's 700 with
             // no card: a Liêng page that reads a snapshot of a round on, with chips and no seat in it, BUYS IN again by
             // itself — AloneLiengMessageManager.ts:121, probe L7).
-            if (!begun.Tell.Any(told => told is Narration.Undealt))
+            var undealtSpoken = begun.Tell.Any(told => told is Narration.Undealt);
+            if (!undealtSpoken)
             {
                 TellViewers(TablePhase.Playing);
             }
 
             Commit(begun, telling, mover: null);
+
+            // A round that shows itself to a seat that watches (IWatchedRound): the seats it did not deal read it once the
+            // deal is told — every seat's backs, the first turn —, after the plain snapshot that made their pages watch.
+            if (!undealtSpoken && _stage == Stage.Playing && _round is IWatchedRound)
+            {
+                foreach (var seat in Seated().Where(seat => !seat.Dealt && IsBound(seat)).ToList())
+                {
+                    TellWatching(seat, answersJoin: false, TimeSpan.Zero, plainOtherwise: false);
+                }
+            }
         }
         catch (Exception fault) when (!Ended(fault, stop))
         {

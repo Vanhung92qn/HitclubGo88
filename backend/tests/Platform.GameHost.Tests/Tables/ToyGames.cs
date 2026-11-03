@@ -73,6 +73,15 @@ internal sealed class ToyFaults
     /// <summary>Seats <see cref="ITableRound.ViewOf"/> was asked for, in order.</summary>
     public List<int> Viewed { get; } = [];
 
+    /// <summary>The round shows itself to a seat that only watches it (<see cref="IWatchedRound"/>): off, it gives none, as a game that does not.</summary>
+    public bool Watches { get; set; }
+
+    /// <summary>Thrown while the round builds its snapshot for a watcher: for a game that fails there.</summary>
+    public Func<Exception?>? WatchOf { get; set; }
+
+    /// <summary>The players <see cref="IWatchedRound.WatchOf"/> was asked for, in order.</summary>
+    public List<long> Watched { get; } = [];
+
     public static void Throw(Exception? fault)
     {
         if (fault is not null)
@@ -134,7 +143,7 @@ internal sealed class LowCardPays(ToyFaults? faults = null) : ITableGame
     /// <summary>How long the result of the table's <paramref name="round"/>-th round is shown: a second longer each time.</summary>
     public static TimeSpan ResultPhaseOf(int round) => ResultDisplay + TimeSpan.FromSeconds(round);
 
-    private sealed record Round(LowCardPays Game, DealRequest Request, ImmutableArray<(int Seat, int Card)> Cards, ImmutableHashSet<int> Showed) : ITableRound, IRoundResult
+    private sealed record Round(LowCardPays Game, DealRequest Request, ImmutableArray<(int Seat, int Card)> Cards, ImmutableHashSet<int> Showed) : ITableRound, IRoundResult, IWatchedRound
     {
         private static readonly ClockToken OnlyClock = new(1);
 
@@ -202,6 +211,28 @@ internal sealed class LowCardPays(ToyFaults? faults = null) : ITableGame
                 ["showed"] = new JsonArray([.. Showed.Order().Select(showed => (JsonNode)TableWire.Uid(Player(showed)))]),
                 ["ps"] = new JsonArray([.. table.Players.Select(player => (JsonNode)TableWire.Uid(player.PlayerId))]),
                 ["ms"] = new JsonArray([.. table.Players.Select(player => (JsonNode)player.Balance)]),
+            });
+        }
+
+        /// <summary>What everybody knows of the round: who is in it and who showed — never a card.</summary>
+        public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft)
+        {
+            if (!Game.Faults.Watches)
+            {
+                return null;
+            }
+
+            Game.Faults.Watched.Add(watcherId);
+            ToyFaults.Throw(Game.Faults.WatchOf?.Invoke());
+            return new ToyFrame(new JsonObject
+            {
+                ["cmd"] = TableWire.Snapshot,
+                ["gS"] = (long)table.Phase,
+                ["watcher"] = TableWire.Uid(watcherId),
+                ["left"] = (long)clockLeft.TotalMilliseconds,
+                ["dealt"] = new JsonArray([.. Cards.Select(held => (JsonNode)TableWire.Uid(Player(held.Seat)))]),
+                ["showed"] = new JsonArray([.. Showed.Order().Select(showed => (JsonNode)TableWire.Uid(Player(showed)))]),
+                ["ps"] = new JsonArray([.. table.Players.Select(player => (JsonNode)TableWire.Uid(player.PlayerId))]),
             });
         }
 
@@ -277,7 +308,7 @@ internal sealed class TakeTurns(ToyFaults? faults = null) : ITableGame
 
     private readonly record struct Hand(int Seat, int Secret, int Points, int Turns);
 
-    private sealed record Round(TakeTurns Game, DealRequest Request, ImmutableArray<Hand> Hands, int Turn, long Clock) : ITableRound
+    private sealed record Round(TakeTurns Game, DealRequest Request, ImmutableArray<Hand> Hands, int Turn, long Clock) : ITableRound, IWatchedRound
     {
         private int ToAct => Hands[Turn % Hands.Length].Seat;
 
@@ -341,6 +372,28 @@ internal sealed class TakeTurns(ToyFaults? faults = null) : ITableGame
                 ["turn"] = TableWire.Uid(Player(ToAct)),
                 ["points"] = new JsonArray([.. Hands.Select(hand => (JsonNode)hand.Points)]),
                 ["ps"] = new JsonArray([.. table.Players.Select(player => (JsonNode)new JsonObject { ["uid"] = TableWire.Uid(player.PlayerId), ["m"] = player.Balance, ["C"] = player.IsOwner })]),
+            });
+        }
+
+        /// <summary>What everybody knows of the round: the points, whose turn, the time left of it — never a secret.</summary>
+        public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft)
+        {
+            if (!Game.Faults.Watches)
+            {
+                return null;
+            }
+
+            Game.Faults.Watched.Add(watcherId);
+            ToyFaults.Throw(Game.Faults.WatchOf?.Invoke());
+            return new ToyFrame(new JsonObject
+            {
+                ["cmd"] = TableWire.Snapshot,
+                ["gS"] = (long)table.Phase,
+                ["watcher"] = TableWire.Uid(watcherId),
+                ["left"] = (long)clockLeft.TotalMilliseconds,
+                ["turn"] = TableWire.Uid(Player(ToAct)),
+                ["points"] = new JsonArray([.. Hands.Select(hand => (JsonNode)hand.Points)]),
+                ["ps"] = new JsonArray([.. table.Players.Select(player => (JsonNode)TableWire.Uid(player.PlayerId))]),
             });
         }
 

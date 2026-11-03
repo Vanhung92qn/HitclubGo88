@@ -39,7 +39,7 @@ namespace Platform.GameHost.Games.TienLen;
 /// rules always take; the settlement of the outcome they give stays within the hold on every hand there is
 /// (Games.TienLen.Tests.MaximumLossTests).</para>
 /// </remarks>
-internal sealed class TienLenRound : ITableRound
+internal sealed class TienLenRound : ITableRound, IWatchedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
@@ -134,6 +134,10 @@ internal sealed class TienLenRound : ITableRound
 
     public SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft) =>
         new ResumeFrame(Round.ViewOf(_state, seat), _seats, table, TienLenClock.BarLeft(clockLeft));
+
+    /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is over.</summary>
+    public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft) =>
+        _toBegin.IsEmpty && !_state.IsFinished ? new WatchFrame(Round.PublicOf(_state), _seats, table, TienLenClock.BarLeft(clockLeft), watcherId) : null;
 
     /// <summary>
     /// The round after a step, and what the table tells of it: for each thing the rules say happened, exactly the frames

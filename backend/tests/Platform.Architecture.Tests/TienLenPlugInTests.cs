@@ -29,15 +29,23 @@ public sealed partial class TienLenPlugInTests
     /// <summary>What a frame for ONE seat may be built from beside its seat's view: who sits where, the table's plain snapshot, a time. No card is in any of them.</summary>
     private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan"];
 
-    /// <summary>What a frame for EVERYBODY may hold: players, amounts, the rules' event of a play or of a round's end, who sits where, the settlement's rows.</summary>
-    private static readonly string[] PublicValues = ["long", "long?", "CardsPlayed", "RoundFinished", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>"];
+    /// <summary>
+    /// What a frame for EVERYBODY may hold: players, amounts, the rules' event of a play or of a round's end, the rules' view of
+    /// the round as everybody sees it (a watcher's snapshot: no room for a hand), who sits where, the settlement's rows, the
+    /// table's plain snapshot, a time.
+    /// </summary>
+    private static readonly string[] PublicValues =
+        ["long", "long?", "CardsPlayed", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules = ["RoundOutcome", "RoundStarted", "CardsPlayed", "TurnPassed", "TrickReset", "RoundFinished"];
 
+    /// <summary>What only the rules make, a class with one internal constructor: a seat's view, and the round as everybody sees it.</summary>
+    private static readonly string[] ViewsMadeByTheRules = ["RoundView", "PublicView"];
+
     /// <summary>Every question the round's file asks the rules, in the file's order: each about the deal it was given or about its own state.</summary>
     private static readonly string[] AskedOfTheRules =
-        ["Start(deal", "Play(_state", "Pass(_state", "TimeoutMove(_state", "Apply(_state", "ViewOf(_state", "ViewOf(state"];
+        ["Start(deal", "Play(_state", "Pass(_state", "TimeoutMove(_state", "Apply(_state", "ViewOf(_state", "PublicOf(_state", "ViewOf(state"];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Sources = new(() =>
     {
@@ -71,6 +79,17 @@ public sealed partial class TienLenPlugInTests
             var declared = new Regex($@"\bpublic\s+sealed\s+record\s+(?<name>{type})\b(?<head>[^{{;]*)", RegexOptions.CultureInvariant).Match(rules);
             Assert.True(declared.Success && !declared.Groups["head"].Value.Contains('('), $"{type} is a record whose head takes its values: anybody makes one");
             var body = Body(rules, declared);
+            Assert.Equal([$"internal {type}("], new Regex($@"(?:\w+\s+)?\b{type}\s*\(", RegexOptions.CultureInvariant).Matches(body).Select(found => found.Value));
+            Assert.DoesNotMatch(Settable(), body);
+        }
+
+        // A seat's view and the round as everybody sees it: classes too, each with one constructor, internal, nothing to set.
+        var views = Sources.Value[Rules + "RoundView.cs"];
+        foreach (var type in ViewsMadeByTheRules)
+        {
+            var declared = new Regex($@"\bpublic\s+sealed\s+class\s+(?<name>{type})\b(?<head>[^{{;]*)", RegexOptions.CultureInvariant).Match(views);
+            Assert.True(declared.Success && !declared.Groups["head"].Value.Contains('('), $"{type} is a class whose head takes its values: anybody makes one");
+            var body = Body(views, declared);
             Assert.Equal([$"internal {type}("], new Regex($@"(?:\w+\s+)?\b{type}\s*\(", RegexOptions.CultureInvariant).Matches(body).Select(found => found.Value));
             Assert.DoesNotMatch(Settable(), body);
         }
@@ -129,7 +148,7 @@ public sealed partial class TienLenPlugInTests
         // Every type that derives from TableFrame: no view, no hand, no state, no cards of anybody's making — the rules'
         // event of a play, and their event of a round's end.
         var tableFrames = FrameRecords().Matches(code).Where(found => found.Groups["base"].Value == "TableFrame").ToList();
-        Assert.Equal(["PassedFrame", "PlayedFrame", "ResultFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
+        Assert.Equal(["PassedFrame", "PlayedFrame", "ResultFrame", "WatchFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
         Assert.Equal(tableFrames.Count, DerivedFrom("TableFrame").Count(code));
         foreach (var frame in tableFrames)
         {

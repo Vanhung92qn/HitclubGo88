@@ -8,8 +8,9 @@ namespace Platform.GameHost.Tests.Tables;
 /// <summary>
 /// Hidden cards at the frame's layer (docs/THIET-KE-P6.md §5.4, the frame-level half of check V1): a private frame goes
 /// to the binding of ITS seat and to nobody else, a frame "for everybody but one" to every binding but that seat's, and a
-/// seat that only watches reads the table's plain snapshot — no game has a say in it. The non-interference check reads no
-/// frame's shape at all: whatever a seat is never shown may be anything, and the bytes that seat reads stay the same.
+/// seat that only watches reads the table's plain snapshot, then the round's own snapshot for a watcher (IWatchedRound: the
+/// round as everybody sees it). The non-interference check reads no frame's shape at all: whatever a seat is never shown
+/// may be anything, and the bytes that seat reads stay the same.
 /// </summary>
 public sealed class TableHiddenCardsTests
 {
@@ -22,7 +23,9 @@ public sealed class TableHiddenCardsTests
     /// </summary>
     private static async Task<Dictionary<long, List<string>>> PlayAsync(params int[] cards)
     {
-        await using var world = await TableWorld.CreateAsync(new LowCardPays(), stake: 100, seats: 4, random: new ScriptedRandom(cards));
+        var game = new LowCardPays();
+        game.Faults.Watches = true;
+        await using var world = await TableWorld.CreateAsync(game, stake: 100, seats: 4, random: new ScriptedRandom(cards));
         var seats = new Dictionary<long, List<TestSeat>>();
         foreach (var player in Players)
         {
@@ -49,6 +52,9 @@ public sealed class TableHiddenCardsTests
         // The round ended in its settlement, as every round does: after this point the cards are everybody's to see.
         Assert.Single(seats[1004][^1].Watch.Of(LowCardPays.Result));
         Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
+
+        // The seat that watches was shown the round twice — when the deal left it out, and when it came back — as a watcher.
+        Assert.Equal([1004L, 1004L], game.Faults.Watched);
         return Players.ToDictionary(
             player => player,
             player => seats[player]
@@ -74,8 +80,9 @@ public sealed class TableHiddenCardsTests
         Assert.Equal(first[player], second[player]);
 
         // The check saw what it claims: the seat's own hand and its view on coming back (a seat of the deal), the plain
-        // snapshot twice (the seat that watches), and what the others did — and the runs DID differ for somebody else.
-        Assert.True(first[player].Count >= (player == 1004 ? 6 : 8), $"player {player} read {first[player].Count} frames before the result");
+        // snapshot and the round's snapshot for a watcher twice (the seat that watches), and what the others did — and the
+        // runs DID differ for somebody else.
+        Assert.True(first[player].Count >= (player == 1004 ? 7 : 8), $"player {player} read {first[player].Count} frames before the result");
         Assert.Contains(Players, other => other != player && !first[other].SequenceEqual(second[other]));
     }
 
