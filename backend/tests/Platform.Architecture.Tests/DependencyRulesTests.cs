@@ -14,7 +14,7 @@ public sealed class DependencyRulesTests
         "src/Platform.LoadGen/Platform.LoadGen.csproj",
     ];
 
-    private static readonly string[] AllowedForHosts = ["Platform.Core", "Platform.Infrastructure", "Platform.Protocol", "Games.TaiXiu", "Games.TienLen", "Games.SamLoc", "Games.MauBinh", "Games.Lieng", "Games.Phom", "Games.Poker", "Games.XiTo"];
+    private static readonly string[] AllowedForHosts = ["Platform.Core", "Platform.Infrastructure", "Platform.Protocol", "Games.TaiXiu", "Games.TienLen", "Games.SamLoc", "Games.MauBinh", "Games.Lieng", "Games.Phom", "Games.Poker", "Games.XiTo", "Games.Blackjack"];
 
     /// <summary>A game's pure rules (CLAUDE.md section 8): no I/O, no clock, no randomness of their own.</summary>
     private static readonly string[] GameRuleProjects =
@@ -29,11 +29,15 @@ public sealed class DependencyRulesTests
         "src/Games.Lieng/Games.Lieng.csproj",
         "src/Games.Phom/Games.Phom.csproj",
         "src/Games.Baccarat/Games.Baccarat.csproj",
+        "src/Games.Roulette/Games.Roulette.csproj",
         "src/Games.RongHo/Games.RongHo.csproj",
         "src/Games.Aviator/Games.Aviator.csproj",
         "src/Games.LoDe/Games.LoDe.csproj",
         "src/Games.Poker/Games.Poker.csproj",
         "src/Games.XiTo/Games.XiTo.csproj",
+        "src/Games.Slots/Games.Slots.csproj",
+        "src/Games.TrenDuoi/Games.TrenDuoi.csproj",
+        "src/Games.Blackjack/Games.Blackjack.csproj",
     ];
 
     [Fact]

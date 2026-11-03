@@ -132,6 +132,19 @@ x-app: &app
     # virtual table on. Invented amounts in Baccarat's top answer (getTopWinnersInfo) only — take it off alone before real
     # money or a grand opening.
     Baccarat__Bots__VirtualTopEnabled: "${BACCARAT_VIRTUAL_TOP_ENABLED:-true}"
+    # Roulette 3D's virtual table (game 427; owner Q6 2026-11-01: as Kim Tài's, docs/THIET-KE-ROULETTE.md §4.14): display only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience
+    # in the count, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 427's Crowd__Uses lines below it (change them together, in one commit). Kim Tài's
+    # numbers. These lines move game 507's names once, at the deploy that brings them (CrowdNames orders the places by gid). On with no Crowd__Uses__427 line, the table shows nobody (an Error at start).
+    Roulette__Bots__Enabled: "true"
+    Crowd__Uses__427__Seats__Size: "13"
+    Crowd__Uses__427__Seats__StayMinutes: "5.5"
+    Crowd__Uses__427__Guests__Size: "90"
+    Crowd__Uses__427__Guests__StayMinutes: "5"
+    Crowd__Uses__427__Racers__Size: "20"
+    # Roulette bot chat (owner Q6): ON unless ROULETTE_BOTS_CHAT_ENABLED=false; needs its virtual table on (above).
+    Roulette__Bots__ChatEnabled: "${ROULETTE_BOTS_CHAT_ENABLED:-true}"
+    # Roulette's virtual top winners (owner Q6): ON unless ROULETTE_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in Roulette's top answer (getTopWinnersInfo) only.
+    Roulette__Bots__VirtualTopEnabled: "${ROULETTE_VIRTUAL_TOP_ENABLED:-true}"
     # Lô Đề Nhanh's bot chat and virtual top (game 303; owner 2026-10-29: "Xếp hạng, bot chat ảo", docs/THIET-KE-LO-DE.md
     # §16): display only — the crowd's names (kind 3) talk in its chat room and race on its ranking, never a ticket, a row or
     # a ledger entry. The room's names: 60 at the evening's peak scaled by the hour (BotAudience 303), 15 minutes each;
@@ -173,6 +186,8 @@ x-app: &app
     # an operator's ask (the admin's Rồng Hổ page, or jackpot-pop) on 1 Rồng / 2 Hổ / 3 Hòa, in a round no wallet bet in and no
     # result was set for; its pool's numbers are its row of the database (V103).
     Jackpot__Games__507__Enabled: "true"
+    # Roulette 3D's jackpot (game 427; owner Q3-Q4 2026-11-01), model A, as Rồng Hổ's: lab only, popped by an operator on a number no wallet holds; a number beside the game, no ledger.
+    Jackpot__Games__427__Enabled: "true"
     # Xóc Đĩa Tứ Linh's virtual table (owner 2026-10-15/16, docs/THIET-KE-XOC-DIA.md §4.12, docs/THIET-KE-BOT-CHUNG.md §3.1):
     # display only — the crowd's names (kind 3) in the four rooms, their money in the gamehost's memory, a crowd's chips, an
     # audience, never a bet, a row or a ledger entry. ON (owner 2026-10-16: "bật ngay"), written here and not in .env, with game

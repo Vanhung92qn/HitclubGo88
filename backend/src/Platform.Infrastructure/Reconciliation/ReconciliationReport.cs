@@ -165,6 +165,24 @@ public enum ReconciliationCheck
     /// <summary>A settled Lô Đề draw gave house_capital exactly what its tickets cost less what they got back.</summary>
     LoDeHouseTookWhatTheDrawLeft,
 
+    /// <summary>An open Trên Dưới session's escrow holds exactly its credit.</summary>
+    TrenDuoiOpenEscrowHoldsTheCredit,
+
+    /// <summary>A Trên Dưới session stopped or lost has emptied its escrow.</summary>
+    TrenDuoiEndedEscrowIsEmpty,
+
+    /// <summary>A Trên Dưới session moved its player's main account by its stake, its stop and its jackpot.</summary>
+    TrenDuoiMainMovedAsTheSessionSays,
+
+    /// <summary>A Trên Dưới session's steps follow one another and lead to where the session stands.</summary>
+    TrenDuoiStepsLeadToTheSession,
+
+    /// <summary>A Trên Dưới jackpot holds at least its seed.</summary>
+    TrenDuoiJackpotHoldsItsSeed,
+
+    /// <summary>No Trên Dưới session stays long past its deadline: some host sweeps them.</summary>
+    TrenDuoiNoSessionIsLeftBehind,
+
     /// <summary>
     /// The returns a settled Lô Đề draw stored are the ones its stored sheet gives, the family's rules run again
     /// (<see cref="Games.LoDe.Settlement"/>): a reading of the sheet gone wrong — or a lever that wrote what it should not —
@@ -340,6 +358,63 @@ public enum ReconciliationCheck
 
     /// <summary>No Baccarat round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
     BaccaratGameKeepsItsSchedule,
+
+    /// <summary>A spin moved exactly what its row says, in exactly one transaction, on its player's main, its jackpot and the house's capital.</summary>
+    SlotSpinMovedWhatItSays,
+
+    /// <summary>A jackpot holds what its spins left in it, the compacted ones' by what the compactions recorded.</summary>
+    SlotJackpotHoldsWhatItsSpinsLeft,
+
+    /// <summary>Only a spin moves a jackpot.</summary>
+    SlotJackpotMovesOnlyWithASpin,
+
+    /// <summary>A jackpot past its first spin holds its seed at the least, and every pop left it at exactly its seed.</summary>
+    SlotJackpotHoldsItsSeed,
+
+    /// <summary>A Roulette round settled or refunded has emptied its escrow (docs/THIET-KE-ROULETTE.md §4.11).</summary>
+    RouletteEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Roulette round's escrow, its live bets and its positions hold the same stakes.</summary>
+    RouletteLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Roulette position's stake is the sum of its player's live bets, and no live bet is without its position.</summary>
+    RoulettePositionsEqualTheirBets,
+
+    /// <summary>What a Roulette position says was cancelled is what its cancels gave back, and the bets they marked.</summary>
+    RouletteCancelsEqualTheirBets,
+
+    /// <summary>Every Roulette gate total is the sum of the gate's live bets.</summary>
+    RouletteGateTotalsEqualTheBets,
+
+    /// <summary>
+    /// The ledger moved each player of a Roulette round as its rows say: debited all they ever bet; credited what they cancelled and what
+    /// the round stored for them (a settled round its return, a refunded one the stake).
+    /// </summary>
+    RouletteRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Roulette round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    RouletteGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Roulette round settled lately stores as its return is what the game's rules give for its live bets and the round's number: the
+    /// other checks compare the money with the stored returns; only this one says whether those returns are the number's.
+    /// </summary>
+    RouletteRoundGotWhatItsNumberSays,
+
+    /// <summary>A Blackjack round settled or refunded has emptied its escrow (docs/THIET-KE-BLACKJACK.md §8).</summary>
+    BlackjackEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Blackjack round's escrow holds exactly what its rows say still stands in it.</summary>
+    BlackjackLiveRoundEscrowHoldsWhatStands,
+
+    /// <summary>What each player of a Blackjack round paid in and got back in the ledger is its row's stake and returned, in every phase.</summary>
+    BlackjackRoundMoneyIsWhatItsRowsSay,
+
+    /// <summary>A settled Blackjack round's rows add up: each hand's result is paid by the table, and each player got what its hands, insurance and pair bets say.</summary>
+    BlackjackRoundPaidByTheRules,
+
+    /// <summary>No Blackjack round is still live well past its clock: nobody drives it, and its money waits.</summary>
+    BlackjackGameKeepsItsSchedule,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -363,6 +438,8 @@ public static class ReconciliationChecks
         or ReconciliationCheck.AviatorGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
+        or ReconciliationCheck.RouletteGameKeepsItsSchedule
+        or ReconciliationCheck.BlackjackGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

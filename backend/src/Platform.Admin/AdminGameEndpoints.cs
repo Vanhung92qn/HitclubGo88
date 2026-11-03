@@ -30,6 +30,8 @@ public static class AdminGameEndpoints
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
     public const string BaccaratResultPath = "/api/admin/games/{id:int}/baccarat-result";
     public const string BaccaratTablePath = "/api/admin/games/{id:int}/baccarat-table";
+    public const string RouletteResultPath = "/api/admin/games/{id:int}/roulette-result";
+    public const string RouletteTablePath = "/api/admin/games/{id:int}/roulette-table";
     public const string RongHoResultPath = "/api/admin/games/{id:int}/rongho-result";
     public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
     public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
@@ -56,6 +58,9 @@ public static class AdminGameEndpoints
 
     /// <summary>Baccarat's versions with a board: Kim Tài alone (docs/THIET-KE-BACCARAT.md — the live versions wait for the live stream).</summary>
     private const int BaccaratKimTaiGameId = 420;
+
+    /// <summary>Roulette's versions with a board and a set result: 3D alone (docs/THIET-KE-ROULETTE.md §4.13).</summary>
+    private const int RouletteThreeDGameId = 427;
 
     private const int MaxNoteLength = 500;
 
@@ -88,6 +93,9 @@ public static class AdminGameEndpoints
         app.MapGet(BaccaratResultPath, GetBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BaccaratResultPath, SetBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BaccaratResultPath, ClearBaccaratResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RouletteTablePath, GetRouletteTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(RouletteResultPath, SetRouletteResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(RouletteResultPath, ClearRouletteResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AviatorTablePath, GetAviatorTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AviatorCrashPath, SetAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(AviatorCrashPath, ClearAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -513,8 +521,11 @@ public static class AdminGameEndpoints
         }
 
         // Rồng Hổ pops on its three sides (1 Rồng, 2 Hổ, 3 Hòa) and has one table; the others on eid 0..5, Xóc Đĩa per room.
+        // Roulette on a number's straight gate, the number + 1.
         var gateOk = id == RongHoGameId
             ? request?.Gate is >= 1 and <= 3 && request.Room is null
+            : id == RouletteThreeDGameId
+            ? request?.Gate is >= 1 and <= 37 && request.Room is null
             : request?.Gate is >= 0 and <= 5;
         if (request?.Gate is null || !gateOk || request.Room is < 0 or > 5 || request.Note is { Length: > MaxNoteLength })
         {
@@ -892,6 +903,95 @@ public static class AdminGameEndpoints
     private static RongHoResultDto? ToRongHoDto(RongHoResultOverrideRow? row) =>
         row is null ? null : new RongHoResultDto(row.CoupKind, row.DragonCard, row.TigerCard, row.CreatedBy, row.CreatedAt, row.Note);
 
+    // ---- Roulette set-result (chỉnh cầu: one of the 37 numbers, laid at the next close); superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetRouletteTableAsync(int id, HttpContext http, BackofficeAuth auth, RouletteResultAdmin roulette, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != RouletteThreeDGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await roulette.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SetRouletteResultAsync(int id, HttpContext http, BackofficeAuth auth, RouletteResultAdmin roulette, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != RouletteThreeDGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        SetRouletteResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetRouletteResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is not { Number: >= 0 and <= 36 } || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await roulette.SetAsync(
+            (short)id, request.Number.Value, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            RouletteResultSetResult.Ok when outcome.Pending is { } pending =>
+                TypedResults.Ok(new RouletteResultResponse(new RouletteResultDto(pending.Number, pending.CreatedBy, pending.CreatedAt, pending.Note))),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearRouletteResultAsync(int id, HttpContext http, BackofficeAuth auth, RouletteResultAdmin roulette, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        var cleared = await roulette.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new { cleared });
+    }
+
     // ---- Baccarat set-result (chỉnh cầu: a class of coup — winner 1..3, a pair on each hand or not); superadmin + CSRF; audited. ----
 
     private static async Task<IResult> GetBaccaratTableAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
@@ -1054,6 +1154,12 @@ public static class AdminGameEndpoints
     public sealed record RongHoResultResponse(RongHoResultDto? Result, long? Gn = null);
 
     public sealed record SetBaccaratResultRequest(int? Winner, bool? PlayerPair, bool? BankerPair, string? Note);
+
+    public sealed record SetRouletteResultRequest(int? Number, string? Note);
+
+    public sealed record RouletteResultDto(int Number, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record RouletteResultResponse(RouletteResultDto Result);
 
     public sealed record BaccaratResultDto(int Winner, bool PlayerPair, bool BankerPair, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 

@@ -299,6 +299,74 @@ export interface BaccaratResult {
   note: string | null
 }
 
+// Roulette's board (game.roulette_admin_table, V192, with what RouletteResultAdmin adds by the game's rules): the newest round — its number only once its bets are closed (status 2 closed,
+// 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate, a gate cancelled to nothing with stake 0, its real bettors, the newest 150 settled numbers, what each of the 37
+// numbers would leave the house, the hot and cold numbers, the set result waiting.
+export interface RouletteTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    steered: boolean
+    result: number | null
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number; name: string }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    cancelled: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ gn: number; number: number; steered: boolean }>
+  numbers: Array<{ number: number; color: string; houseNet: number }>
+  hot: number[]
+  cold: number[]
+  pending: { number: number; createdBy: string; createdAt: string; note: string | null } | null
+  // The pool, and the newest round's ask: its gate (the number + 1), 1 asked · 2 popped · 3 cancelled, why it was cancelled, what popped.
+  jackpot: number | null
+  ask: { gate: number; status: number; reason: string | null; amount: number | null; askedBy: string } | null
+}
+
+export async function getRouletteTable(id: number): Promise<Result<RouletteTable>> {
+  const res = await fetch(`/api/admin/games/${id}/roulette-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as RouletteTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setRouletteResult(id: number, number: number, note: string | null): Promise<Result<RouletteTable['pending']>> {
+  const res = await fetch(`/api/admin/games/${id}/roulette-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ number, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: RouletteTable['pending'] }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearRouletteResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/roulette-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.
@@ -512,6 +580,56 @@ export async function clearRongHoResult(id: number): Promise<Result<boolean>> {
   return res.ok
     ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
     : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Trên Dưới's page (V182). The board never holds a stored next card.
+export interface TrenDuoiOpenSession {
+  sessionId: number
+  playerId: number
+  username: string
+  stake: number
+  credit: number
+  step: number
+  aces: number
+  jackpotWon: number | null
+  remainingMs: number
+  cards: number[]
+  pendingCard: number | null
+}
+
+export interface TrenDuoiBoard {
+  open: boolean
+  autoLosePercent: number
+  pools: Array<{ stake: number; seed: number; contributeBp: number; amount: number; pendingAmount: number | null }>
+  sessions: TrenDuoiOpenSession[]
+  day: { sessions: number; staked: number; paid: number; lost: number; stopped: number; jackpots: number; jackpotPaid: number }
+  recent: Array<{ sessionId: number; username: string; stake: number; credit: number; status: number; step: number; jackpotWon: number | null; steered: boolean; auto: boolean }>
+}
+
+export async function getTrenDuoiBoard(): Promise<Result<TrenDuoiBoard>> {
+  const res = await fetch('/api/admin/tren-duoi', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as TrenDuoiBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function trenDuoiWrite(path: string, method: string, body: unknown): Promise<Result<boolean>> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: body === null ? undefined : JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: true } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export function setTrenDuoiCard(playerId: number, card: number, note: string | null): Promise<Result<boolean>> {
+  return trenDuoiWrite('/api/admin/tren-duoi/card', 'POST', { playerId, card, note })
+}
+
+export function clearTrenDuoiCard(playerId: number): Promise<Result<boolean>> {
+  return trenDuoiWrite(`/api/admin/tren-duoi/card?playerId=${playerId}`, 'DELETE', null)
+}
+
+export function setTrenDuoiJackpot(stake: number, amount: number): Promise<Result<boolean>> {
+  return trenDuoiWrite('/api/admin/tren-duoi/jackpot', 'POST', { stake, amount })
 }
 
 // The live Rồng Hổ board (V102, V104 game.rongho_admin_table). round.status: 1 open · 2 closed (cards shown) · 5 frozen;
@@ -1004,4 +1122,83 @@ export async function clearLoDeResult(stream: string): Promise<Result<boolean>> 
   return res.ok
     ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
     : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// ---- The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8; game.admin_slot_board, V172). source: 1 drawn, 2 forced, 3 auto-lose.
+export interface SlotPoolRow {
+  stake: number
+  seed: number
+  contributionBp: number
+  amount: number
+}
+
+export interface SlotSourceRow {
+  source: number
+  spins: number
+  bet: number
+  won: number
+  jackpotWon: number
+  pops: number
+  contributed: number
+  toppedUp: number
+}
+
+export interface SlotRecentSpin {
+  id: number
+  username: string
+  stake: number
+  bet: number
+  symbols: number[]
+  won: number
+  jackpotWon: number
+  source: number
+  at: string
+}
+
+export interface SlotOrderRow {
+  id: number
+  username: string
+  symbols: number[] | null
+  status: number
+  createdBy: string
+  createdAt: string
+  appliedSpinId: number | null
+}
+
+export interface SlotBoard {
+  open: boolean
+  autoLoseBp: number
+  pools: SlotPoolRow[]
+  bySource: SlotSourceRow[]
+  recent: SlotRecentSpin[]
+  orders: SlotOrderRow[]
+}
+
+// from, to: yyyy-MM-dd business days, at most 62 of them.
+export async function getSlotBoard(id: number, from: string, to: string): Promise<Result<SlotBoard>> {
+  const res = await fetch(`/api/admin/slots/${id}/board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SlotBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function slotWrite(path: string, method: string, body: unknown): Promise<Result<null>> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: body === null ? undefined : JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// bp: parts of ten thousand of the game's spins. Refused with 409 'disabled' while public sign-up is open.
+export function setSlotAutoLose(id: number, bp: number): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/auto-lose`, 'POST', { bp })
+}
+
+// symbols: what to lay, as the game's own codes; null to pop the jackpot. 404 'no_such_player', 400 'bad_request' for symbols the game cannot show.
+export function orderSlotSpin(id: number, username: string, symbols: number[] | null): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/order`, 'POST', { username, symbols })
+}
+
+export function cancelSlotOrder(id: number, username: string): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
 }

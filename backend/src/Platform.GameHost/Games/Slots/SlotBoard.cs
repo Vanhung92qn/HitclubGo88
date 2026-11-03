@@ -1,0 +1,248 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Slots;
+using Platform.Protocol.Slots;
+using static Platform.GameHost.Realtime.SocketConnection;
+
+namespace Platform.GameHost.Games.Slots;
+
+/// <summary>The jackpots of one reading: every one by game, and the open games' for the lobby.</summary>
+internal sealed class SlotBoardState
+{
+    private readonly Dictionary<short, SlotJackpotShown[]> _byGame;
+
+    public SlotBoardState(long version, IReadOnlyList<SlotPool> pools)
+    {
+        Version = version;
+        Pools = pools;
+        _byGame = pools.GroupBy(pool => pool.GameId).ToDictionary(game => game.Key, game => game.Select(Shown).ToArray());
+        Open = [.. pools.Where(pool => pool.Open).Select(Shown)];
+    }
+
+    public long Version { get; }
+
+    public IReadOnlyList<SlotPool> Pools { get; }
+
+    public IReadOnlyList<SlotJackpotShown> Open { get; }
+
+    public IReadOnlyList<SlotJackpotShown> Of(short gameId) => _byGame.GetValueOrDefault(gameId) ?? [];
+
+    private static SlotJackpotShown Shown(SlotPool pool) => new(pool.GameId, pool.Stake, pool.Amount);
+}
+
+/// <summary>
+/// The jackpots as this host last read them, and the zones to tell when they change. For display: money reads its pool under
+/// its lock. The pool is read on a timer, not told by each spin: after a COMMIT nothing may wait or throw (CLAUDE.md §3.3), and
+/// a spin on another host moves the same pools.
+/// </summary>
+internal sealed class SlotBoard(SlotPoolReader reader, TimeProvider time)
+{
+    /// <summary>How old a reading a subscription may be answered from, and how often the pump reads while a zone watches.</summary>
+    public static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
+
+    private readonly Lock _lock = new();
+    private readonly HashSet<SlotJackpotWatch> _watches = [];
+    private SlotBoardState? _state;
+    private long _readAt;
+
+    public bool AnyWatching
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _watches.Count > 0;
+            }
+        }
+    }
+
+    public void Add(SlotJackpotWatch watch)
+    {
+        lock (_lock)
+        {
+            _watches.Add(watch);
+        }
+    }
+
+    public void Remove(SlotJackpotWatch watch)
+    {
+        lock (_lock)
+        {
+            _watches.Remove(watch);
+        }
+    }
+
+    /// <summary>The newest reading: this one if young enough, else a new one.</summary>
+    public async Task<SlotBoardState> CurrentAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            if (_state is { } state && time.GetElapsedTime(_readAt) < Every)
+            {
+                return state;
+            }
+        }
+
+        return await ReadAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Reads the jackpots; if any moved, the zones watching are told to take their turn.</summary>
+    public async Task<SlotBoardState> ReadAsync(CancellationToken cancellationToken)
+    {
+        var pools = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        SlotJackpotWatch[] toTell = [];
+        SlotBoardState state;
+        lock (_lock)
+        {
+            _readAt = time.GetTimestamp();
+            if (_state is { } known && known.Pools.SequenceEqual(pools))
+            {
+                return known;
+            }
+
+            state = new SlotBoardState((_state?.Version ?? 0) + 1, pools);
+            _state = state;
+            toTell = [.. _watches];
+        }
+
+        foreach (var watch in toTell)
+        {
+            watch.Changed(state);
+        }
+
+        return state;
+    }
+}
+
+/// <summary>Reads the jackpots every <see cref="SlotBoard.Every"/> while a zone watches. A read that fails is tried at the next tick; zones keep what they show.</summary>
+internal sealed partial class SlotJackpotPump(SlotBoard board, TimeProvider time, ILogger<SlotJackpotPump> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(SlotBoard.Every, time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            {
+                if (!board.AnyWatching)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await board.ReadAsync(stoppingToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+                {
+                    LogReadFailed(logger, ex.Message);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The host is stopping.
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The jackpots could not be read: {Reason}")]
+    private static partial void LogReadFailed(ILogger logger, string reason);
+}
+
+/// <summary>
+/// A minigame zone following the jackpots: the games it subscribed to (1304, only those that moved), or the lobby's icons
+/// (10000). Told from the pump's thread, taken on the socket's work loop; what it holds is the newest state, so a zone
+/// that missed a turn loses nothing: the next one shows the jackpots as they stand.
+/// </summary>
+internal sealed class SlotJackpotWatch : IZoneWatch
+{
+    private readonly SlotBoard _board;
+    private readonly IZoneWatches _zones;
+    private readonly bool _lobby;
+    private readonly HashSet<short> _games = [];
+    private readonly Dictionary<short, long[]> _shown = [];
+    private SlotBoardState? _latest;
+    private long _toldVersion;
+    private bool _disposed;
+
+    public SlotJackpotWatch(string plugin, SlotBoard board, IZoneWatches zones, bool lobby)
+    {
+        Plugin = plugin;
+        _board = board;
+        _zones = zones;
+        _lobby = lobby;
+        board.Add(this);
+    }
+
+    public string Plugin { get; }
+
+    /// <summary>Work loop: the zone follows this game from now on, and was just answered with this reading of it.</summary>
+    public void Follow(short gameId, SlotBoardState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _games.Add(gameId);
+        _shown[gameId] = Amounts(state.Of(gameId));
+        Volatile.Write(ref _latest, state);
+    }
+
+    /// <summary>Work loop: the lobby's zone was just answered with this reading.</summary>
+    public void Told(SlotBoardState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _toldVersion = state.Version;
+        Volatile.Write(ref _latest, state);
+    }
+
+    /// <summary>Any thread: the jackpots moved. Queues the zone's turn; one that cannot be queued is made up for by the next.</summary>
+    public void Changed(SlotBoardState state)
+    {
+        Volatile.Write(ref _latest, state);
+        _zones.Waiting(this);
+    }
+
+    public ValueTask<Outgoing[]> TakeAsync(CancellationToken cancellationToken)
+    {
+        if (_disposed || Volatile.Read(ref _latest) is not { } state)
+        {
+            return new ValueTask<Outgoing[]>([]);
+        }
+
+        if (_lobby)
+        {
+            if (state.Version == _toldVersion || state.Open.Count == 0)
+            {
+                return new ValueTask<Outgoing[]>([]);
+            }
+
+            _toldVersion = state.Version;
+            return new ValueTask<Outgoing[]>(Encode(_zones.PushCodec, SlotFrames.LobbyJackpots(state.Open)));
+        }
+
+        var frames = new List<System.Text.Json.Nodes.JsonArray>();
+        foreach (var game in _games)
+        {
+            var jackpots = state.Of(game);
+            var amounts = Amounts(jackpots);
+            if (!_shown.TryGetValue(game, out var shown) || !shown.SequenceEqual(amounts))
+            {
+                _shown[game] = amounts;
+                frames.Add(SlotFrames.Jackpots(game, jackpots));
+            }
+        }
+
+        return new ValueTask<Outgoing[]>(frames.Count == 0 ? [] : Encode(_zones.PushCodec, [.. frames]));
+    }
+
+    public void Queued()
+    {
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _board.Remove(this);
+    }
+
+    private static long[] Amounts(IReadOnlyList<SlotJackpotShown> jackpots) => [.. jackpots.Select(jackpot => jackpot.Jackpot)];
+}

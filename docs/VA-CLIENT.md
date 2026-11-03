@@ -299,7 +299,29 @@ Build: worktree `C:\client-lode` (nhánh `lode/client` = `8995432d` trên client
 --by owner` (chủ dự án duyệt kế hoạch 6 bước): `ba0efdbd37bc97dd → 02aa7cd7d93706f4`, 7 object mới; site thật trả `src/settings.4cf74.json`
 có `"lode":"8e65d"` và `assets/lode/index.8e65d.js` có vá. `main` của repo client tua thẳng tới `8995432d` (đã push).
 
-## Aviator — vá client #19: socket mở đầu nối Dual kèm token (2026-11-01, nhánh `aviator/client` = `d14d6eb9`, CHƯA phát hành)
+## Trên Dưới — vá client #21: hỏi lại game khi socket minigame đăng nhập lại (2026-11-01, nhánh `trenduoi/client` = `c262a413`, CHƯA phát hành)
+
+Thiết kế `THIET-KE-TREN-DUOI.md` §11, hợp đồng `HOP-DONG-TREN-DUOI.md` §3.
+
+| Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|
+| `c262a413` | `assets/slot_trenduoi/_restored_scripts/r000/TrenDuoiGameView.ts:164-166, 215-219` | `onLoad` nghe `MiniSocketLoggedIn`, hàm mới `onMinigameLoggedIn` gửi 1500 | Client không hỏi lại sau khi nối lại: rớt mạng lúc chờ trả lời 1502 thì lá quay mãi, mũi tên khoá, tới khi đóng–mở cửa sổ. 1500 khôi phục phiên và dừng lá (`resInfoGame` → `resetAll`). Khuôn `DragonBallGameView.ts:145, 205-208` | Chưa chạy trên client thật (làn không build, không phát hành): lead build; kiểm bằng cắt socket lúc đang quay |
+
+Không đổi prefab, không đổi tên prefab gọi. Không vá thì tiền vẫn đúng (`THIET-KE-TREN-DUOI.md` §7), chỉ màn hình kẹt.
+## Roulette 3D — vá client #19: dựng lại effect bị mất, chat ở mọi số dư (2026-11-01, nhánh `roulette/client` = `0320a52e`, CHƯA phát hành)
+
+Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
+
+**1. Effect bị mất** (kỹ thuật, không phải đổi người chơi thấy: trước vá bàn 3D không chạy).
+- `assets/cc30-roulette-3D-3959/resources_3D/3959_Table/3959_Matcap/3959_matcap.effect` + `.meta` uuid `69785851-3a4b-4e95-bed3-d2b849e05ad4` (uuid giữ nguyên: 6 vật liệu `3959_ring`, `3959_top`, … tham chiếu nó).
+- Lý do: effect không có trong repo client ⇒ 6 vật liệu rỗng ⇒ `localSetLayout` undefined và `reading 'length'` mỗi khung hình khi mở scene `R3959L`.
+- Kiểm: build lại, mở scene bằng Chrome, `MATS` báo effect `3959_matcap` có 1 pass; không còn lỗi vật liệu trong console; `fire(17)` bi về ô 17 (ảnh chụp bánh xe, 436 khung). Dựng theo vai trò "matcap" đọc từ vật liệu, không có bản gốc để so: **màu vòng kim loại có thể khác bản gốc đôi chút**.
+
+**2. Chat ở mọi số dư** (người chơi thấy khác, chủ dự án duyệt Q7 2026-11-01, như vá #7, #15).
+- `r000/Config3959.ts`: `CHAT_CONFIG: {LIMIT_CHAT_MONEY: -1}` (`ChatPopup3959.ts:702`).
+- `r000/DataStore3959.ts`: `getMinChatAmount` trả -1 khi server không gửi `mc` (`ChatPopup3959.ts:317, 512`).
+- Kiểm: server không gửi `mc`; `e2e/roulette-flow` chạy trên chính bản build này, PASS 60/60, có khách ảo nói chuyện, 0 lỗi trang. Chưa kiểm riêng ô nhập chat của người chơi với số dư thấp.
+## Aviator — vá client #20: socket mở đầu nối Dual kèm token (2026-11-01, nhánh `aviator/client` = `d14d6eb9`, CHƯA phát hành)
 
 `AviatorWSURL` chỉ có khoá `ws_aviator` của `endpoints.json`, không có khoá get-bid và không được `setSocketTokens` gắn token (`grep AviatorWSURL Client/assets` ra đúng hai dòng) ⇒ game không kết nối được. Kỹ thuật, người chơi không thấy khác; cùng cách vá #12 của Rồng Hổ.
 

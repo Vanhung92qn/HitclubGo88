@@ -1,0 +1,140 @@
+namespace Games.Slots;
+
+/// <summary>One line that paid. <paramref name="Amount"/> excludes the jackpot, which is what the pool holds when the spin commits.</summary>
+/// <param name="Line">The line's id as the client names it (<c>lid</c>).</param>
+/// <param name="Jackpot">The line that pops the jackpot: it pays nothing else.</param>
+public readonly record struct LineWin(int Line, long Amount, bool Jackpot);
+
+/// <summary>What a spin's symbols pay.</summary>
+/// <param name="Lines">The lines that paid, by ascending id.</param>
+/// <param name="Won">What the lines pay, without the jackpot.</param>
+/// <param name="Jackpot">The spin pops the jackpot: at most one line of a spin does.</param>
+public sealed record SpinOutcome(IReadOnlyList<LineWin> Lines, long Won, bool Jackpot);
+
+/// <summary>
+/// One version of the family as the store and the wire see it: its stakes, its lines, how it draws and how it reads what it
+/// drew. A version is data and a reading of that data; nothing here knows a round, an account or a socket.
+/// </summary>
+public interface ISlotMachine
+{
+    /// <summary>The client's gid of this version. The family's own code never names one.</summary>
+    short GameId { get; }
+
+    /// <summary>The stakes a player may pick (the client's <c>chip_values</c>), ascending.</summary>
+    IReadOnlyList<long> Stakes { get; }
+
+    /// <summary>Each line's row on each reel, indexed by its id. One line of no rows for a version without lines (Mini Poker).</summary>
+    IReadOnlyList<IReadOnlyList<int>> Lines { get; }
+
+    /// <summary>What a spin of this stake on these lines costs; null for a stake or lines this version does not take.</summary>
+    long? TotalBet(long stake, IReadOnlyList<int> lines);
+
+    /// <summary>A fresh draw of every symbol.</summary>
+    IReadOnlyList<short> Draw(IRandomSource random);
+
+    /// <summary>A draw that pops the jackpot on one of <paramref name="lines"/>: what an operator's forced pop lays.</summary>
+    IReadOnlyList<short> DrawJackpot(IRandomSource random, IReadOnlyList<int> lines);
+
+    /// <summary>Whether these are symbols this version can show: the right count, each one its place may hold.</summary>
+    bool Accepts(IReadOnlyList<short> symbols);
+
+    /// <summary>What these symbols pay at this stake on these lines. Pure: the same arguments always read the same.</summary>
+    SpinOutcome Evaluate(IReadOnlyList<short> symbols, long stake, IReadOnlyList<int> lines);
+
+    /// <summary>The "Loại" column of the ranking (<c>description</c>): always text, for the client calls toString() on it.</summary>
+    string Describe(IReadOnlyList<short> symbols, bool jackpot);
+}
+
+/// <summary>Every version of the family this server runs. Another version joins here, and nowhere else in the family.</summary>
+public static class SlotMachines
+{
+    public static IReadOnlyList<ISlotMachine> All { get; } =
+    [
+        new MiniPoker.MiniPokerMachine(),
+        new KimCuong.KimCuongMachine(),
+        new DragonBall.DragonBallMachine(),
+    ];
+
+    /// <summary>The machine of a gid; null for one this family does not run.</summary>
+    public static ISlotMachine? Of(long gameId) => All.FirstOrDefault(machine => machine.GameId == gameId);
+}
+
+/// <summary>Money of a pay rate: rates are whole parts in ten thousand (CLAUDE.md rule 8).</summary>
+public static class PayRates
+{
+    public const int Scale = 10_000;
+
+    /// <summary>
+    /// <paramref name="stake"/> × <paramref name="rateBp"/> ÷ <see cref="Scale"/>, exact. Every rate of a table meets every
+    /// stake of its version on a whole amount (the tables' tests hold them to it); one that does not is a broken table,
+    /// never a rounding that would make money vanish.
+    /// </summary>
+    public static long Pay(long stake, long rateBp)
+    {
+        var amount = checked(stake * rateBp);
+        if (amount % Scale != 0)
+        {
+            throw new InvalidOperationException($"The rate {rateBp} does not meet the stake {stake} on a whole amount.");
+        }
+
+        return amount / Scale;
+    }
+}
+
+/// <summary>The rows, reels and lines of a version whose symbols lie on a grid: <c>symbols[row * reels + reel]</c>.</summary>
+public static class LineGrid
+{
+    public const int Rows = 3;
+
+    /// <summary>The symbol of a reel and a row, in the order the client lays them (KimCuong_SlotMachineCmp.ts:74, DragonBall_SlotMachineCmp.ts:58).</summary>
+    public static short Cell(IReadOnlyList<short> symbols, int reels, int reel, int row)
+    {
+        ArgumentNullException.ThrowIfNull(symbols);
+        return symbols[row * reels + reel];
+    }
+
+    /// <summary>Lines the client may name: at least one, none twice, each a line of the version.</summary>
+    public static bool AreLines(IReadOnlyList<int> lines, int count)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        return lines.Count > 0 && lines.Count <= count && lines.All(line => line >= 0 && line < count) && lines.Distinct().Count() == lines.Count;
+    }
+
+    /// <summary>A fresh draw of every cell: each reel's table, for each of its rows.</summary>
+    public static short[] Draw(IReadOnlyList<WeightedSymbols> reels, IRandomSource random)
+    {
+        ArgumentNullException.ThrowIfNull(reels);
+        ArgumentNullException.ThrowIfNull(random);
+        var symbols = new short[Rows * reels.Count];
+        for (var row = 0; row < Rows; row++)
+        {
+            for (var reel = 0; reel < reels.Count; reel++)
+            {
+                symbols[row * reels.Count + reel] = reels[reel].Draw(random);
+            }
+        }
+
+        return symbols;
+    }
+
+    /// <summary>Whether a grid has one symbol per cell, each one its reel holds.</summary>
+    public static bool Accepts(IReadOnlyList<WeightedSymbols> reels, IReadOnlyList<short> symbols)
+    {
+        ArgumentNullException.ThrowIfNull(reels);
+        ArgumentNullException.ThrowIfNull(symbols);
+        if (symbols.Count != Rows * reels.Count)
+        {
+            return false;
+        }
+
+        for (var at = 0; at < symbols.Count; at++)
+        {
+            if (!reels[at % reels.Count].Holds(symbols[at]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
