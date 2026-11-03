@@ -246,6 +246,47 @@ public static class MauBinhFrames
     }
 
     /// <summary>
+    /// 202 for a seat that only WATCHES the round being arranged (the owner, 2026-11-02; docs/HOP-DONG-MAU-BINH.md §6): the
+    /// table's snapshot (<c>gS: 4</c>, every row <c>pi</c>), each dealt row's <c>pS</c> — 3 for a seat whose "Xếp xong" the
+    /// table was told (603), 2 for one still arranging — and <c>rmT</c>, what is left of the client's 60 s (BM:67, 102: the
+    /// page's clock runs). No <c>re</c>, no card: every dealt seat is 13 backs until the result turns them (client patch #20
+    /// lifts a "Giấu Mặt" table's masks for such a page, BM:85, so that the result shows their faces).
+    /// </summary>
+    public static JsonArray WatchSnapshot(TableSnapshot table, IReadOnlyList<MauBinhSeatState> seats, long millisecondsLeft)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(seats);
+        if (table.Phase != TablePhase.Playing || table.Result is not null)
+        {
+            throw new ArgumentException("A seat watches a round that is arranged.", nameof(table));
+        }
+
+        if (millisecondsLeft is < 0 or > MauBinhWire.ArrangeMilliseconds)
+        {
+            throw new ArgumentOutOfRangeException(nameof(millisecondsLeft), millisecondsLeft, "rmT is what is left of the 60 s: 0 to 60,000.");
+        }
+
+        var state = seats.ToDictionary(s => s.PlayerId);
+        if (state.Count != seats.Count || state.Count != table.Players.Count || seats.Count(s => s.Dealt) < MinimumPlayers
+            || table.Players.Any(player => !state.TryGetValue(player.PlayerId, out var seat) || seat.Dealt != player.Dealt))
+        {
+            throw new ArgumentException("Every seat of the table has its state, once, as the table deals it; two seats or more are dealt in.", nameof(seats));
+        }
+
+        var frame = TableSnapshot(table);
+        var payload = (JsonObject)frame[1]!;
+        payload["rmT"] = Int(millisecondsLeft);
+        var rows = (JsonArray)payload["ps"]!;
+        for (var i = 0; i < table.Players.Count; i++)
+        {
+            var seat = state[table.Players[i].PlayerId];
+            ((JsonObject)rows[i]!)["pS"] = Int(seat.Dealt ? seat.Done ? 3 : 2 : 0);
+        }
+
+        return frame;
+    }
+
+    /// <summary>
     /// 202 for ONE dealt seat that comes back while the round is arranged (BM:64-104; HOP-DONG §2): the table's snapshot
     /// with the Binh fields — <c>gS: 4</c> (the client reads 4 and 5 as "a round is on", never Tiến Lên's 3), <c>rmT</c>
     /// what is left of the client's 60 s, <c>re: true</c>, on every row <c>pi</c> (dealt in) and <c>pS</c> (2 arranging, 3
