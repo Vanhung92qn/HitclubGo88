@@ -303,7 +303,14 @@ internal sealed partial class BlackjackDriver : BackgroundService, IDrainPartici
     {
         if (_failures.TryWrite(out var heldBack))
         {
-            Log.StepFailed(_logger, exception, heldBack);
+            if (DatabaseWork.IsTransient(exception))
+            {
+                Log.Unavailable(_logger, DatabaseWork.Describe(exception), heldBack);
+            }
+            else
+            {
+                Log.StepFailed(_logger, exception, heldBack);
+            }
         }
     }
 
@@ -311,6 +318,9 @@ internal sealed partial class BlackjackDriver : BackgroundService, IDrainPartici
     {
         [LoggerMessage(Level = LogLevel.Information, Message = "Blackjack's driver holds the lease, epoch {Epoch}")]
         public static partial void LeaseTaken(ILogger logger, long epoch);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "A step of Blackjack's driver could not reach the database: {Reason}; tried again at the next tick ({HeldBack} held back)")]
+        public static partial void Unavailable(ILogger logger, string reason, long heldBack);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "A step of Blackjack's driver failed; tried again at the next tick ({HeldBack} held back)")]
         public static partial void StepFailed(ILogger logger, Exception exception, long heldBack);

@@ -23,19 +23,22 @@ Mục mới nhất ở trên cùng.
     `Platform.slnx`. Commit `6e61418` của làn Roulette (chủ duyệt) đưa nó vào solution, từ giờ CI build luôn.
   - Các bài đếm chung lệch: `CardTableSchemaTests`, `LedgerCompactionTests`, `BauCuaLocThuComposeTests` (hũ 427), `Hosts_never_reference_each_other`
     (`Games.Blackjack` chưa được phép ở host).
-- **Làn đẩy nhầm lên `main`:** `origin/main` bị dời hai lần tới tip của `game/aviator` (`8842cd3` 21:32, `36ed46c` 23:10), đúng bẫy upstream mà memory làn đã ghi. Không
-  có gì lên prod từ đó. Lead gộp hai commit đó vào bản gộp, không force-push, và đã nhắn phiên Aviator đổi upstream.
+- **`origin/main` dời trong lúc gộp:** chủ dự án bảo phiên Aviator gộp và deploy thử trong chat của phiên đó, nên phiên đó cố ý đẩy `main` tới `8842cd3` (21:32) rồi `36ed46c` (23:10). Không có gì
+  lên prod: phiên Aviator tự dừng deploy khi biết có đợt gộp này, vì V201 của nó lên trước thì V201 dựng lại không bao giờ chạy. Lead gộp hai commit đó vào bản gộp, không force-push. Bài học: nhiều
+  phiên cùng được bảo gộp thì phải báo nhau trước khi đẩy `main`.
 - **Lead duyệt:** `SocketSession.OnFrame` đổi zone `XGame` thành Dual (một khối, frozen seam không đổi). Ngoại lệ L7 của Aviator (một khung `100` ngay sau `202`,
   `THIET-KE-AVIATOR.md` §4): duyệt, cùng lý do Xóc Đĩa; socket này chỉ chạy Aviator và khung không mang `lr`/`lg`.
 - **Số vá client:** Roulette giữ #19, Aviator đổi #19 ⇒ #20, Trên Dưới ⇒ #21 (`VA-CLIENT.md`).
 - **Kiểm:** chạy cục bộ trên PostgreSQL thật, bản gộp đủ 5 làn: `LiveMigrationTests`, `CardTableSchemaTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `LedgerCompactionTests`, `AviatorLeverTests`
   100/100; nén của cả 5 làn + `CompactionGuardTests` + đối soát Blackjack và round 78/78; kiến trúc 57/57; `Games.Blackjack.Tests` 69/69. CI VPS `9cca2ec` (4 làn, chưa
   có Blackjack): python 758/761 (3 bài bỏ qua), backend 7502/7538, 24 đỏ.
-- **Phân loại 24 bài đỏ của `9cca2ec`:**
-  - 12 có sẵn trên `main`: 11 bài hũ (quỹ 40 tr, V049 đã đổi 50 tr) và `CardDealLeversTests` (gid 6, 7). Không sửa trong đợt này.
-  - 3 do gộp hoặc của làn, đã sửa: `CardTableSchemaTests`, `BauCuaLocThuComposeTests`, `AviatorLeverTests.A_move_racing…` (làn sửa ở `2675347`).
-  - 9 đỏ dưới tải CI, chạy riêng trên bản gộp xanh: 7 bài `SocketProtocolTests`, `CardBotTableTests.The_bots_a_person_leaves…`, `TableHostOnPostgresTests.A_colour_switch…`.
-    Chúng chưa được chứng minh là chập chờn: bản gộp thêm nhiều driver vào host, nên cần xem lại nếu còn đỏ ở lượt CI sau.
+- **CI `8dbc1ad` (đủ 5 làn): FAIL**, python 758/761 (3 bài bỏ qua), backend 7647/7702, 43 lượt đỏ. Phân loại:
+  - **Lỗi thật, đã sửa:** `BlackjackDriver` ghi mức Error khi DB tạm không với tới được, các driver khác ghi Warning (`DatabaseWork.IsTransient`). Mọi bài bàn bài đòi "không có Error" trong host DB giả đều đỏ (khoảng 20 bài `Rooms.*` và
+    `An_opening_whose_admission…`). Làn chỉ chạy test vùng mình nên không thấy. Sau khi sửa: `Rooms.*` và `BlackjackGatewayTests` 139/140 cục bộ.
+  - **12 có sẵn trên `main`:** 11 bài hũ (quỹ 40 tr, V049 đã đổi 50 tr) và `CardDealLeversTests` (gid 6, 7). Không sửa trong đợt này.
+  - **Chạy đua trong bài test:** `BlackjackGatewayTests.A_round_of_two_seats…`: ping được trả trước khi `Hit` của ghế 2 xử lý xong, `Stand` của ghế 1 vào trước, nên `Hit` thành hợp lệ và rút lá test không xếp. Khi chơi thật đây chỉ là một lần rút bài. Chưa sửa bài test.
+  - **Đỏ dưới tải, chạy riêng xanh:** `SocketProtocolTests` (`A_stopping_host…`, drain, late bets, sweep…), `CardBotTableTests`. Chưa chứng minh là chập chờn; số driver trong host tăng làm các bài này nhạy hơn.
+  - Chủ dự án duyệt `--without-ci` cho đợt này (chọn "Deploy ngay").
 - **Cạm bẫy:** xUnit v3 `-class` + `-method` là AND (Total 0, exit 0, xanh giả). Script gộp theo quy tắc "ours + UNION ALL + theirs" làm rơi dòng chung nằm ngay sau khối xung đột ⇒ hàm SQL
   gộp xong phải đối chiếu từng dòng với bản của làn.
 
