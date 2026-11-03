@@ -5,6 +5,16 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-03 — Blackjack: bài Gateway "hai ghế" hết phụ thuộc thời điểm (nhánh `fix/blackjack-gateway-test` từ `origin/main` 5fda1fb)
+
+- **Việc:** `BlackjackGatewayTests.A_round_of_two_seats_is_told_to_the_table_and_paid_to_the_coin` đỏ 1/2 lần (lead đo trên d34be1d, máy rảnh): "The round drew a card the test did not stack". Đây chính là bài "Gateway đỏ lúc máy tải cao, chưa rõ nguyên nhân" ở mục 2026-11-02 — **nguyên nhân là bài test, không phải server**.
+- **Gốc:** bài gửi Hit của ghế 2 lúc chưa tới lượt rồi chờ trả lời ping để coi như "socket đã xử lý xong". Nhưng ping được trả ngay lúc đọc khung, còn lệnh phòng xếp hàng trong vòng việc của socket (`SocketSession.WorkLoopAsync`, tuần tự). Stand của ghế 1 có lúc vào trước, Hit thành hợp lệ và rút một lá không ai xếp sẵn. Chơi thật thì vô hại (Hit đúng lượt là Hit).
+- **Sửa:** sau Hit gửi một lệnh cược (`Ordered`, cùng hàng): lời từ chối "Đã hết thời gian đặt cược." chỉ về sau khi Hit đã xử lý. Thêm phép kiểm DB: tay của ghế 2 vẫn 2 lá.
+- **Kiểm:** 3 lượt × 2 bộ mã xanh. Đột biến: cho Hit sai lượt được áp dụng (`Round.Apply`) ⇒ đỏ cả hai bộ mã, đúng lỗi lead thấy, giờ đỏ mọi lần chứ không theo may rủi.
+- **Cạm bẫy:** "ping đã trả lời" không nói gì về lệnh phòng gửi trước nó. Muốn chứng minh một lệnh đã xử lý thì dùng một lệnh **cùng hàng** có trả lời.
+
+---
+
 ## 2026-11-02 — Lead gộp đợt 5 làn: Blackjack, Mini Slot, Trên Dưới, Roulette 3D, Aviator
 
 - **Việc:** chủ dự án bảo "game nào xong thì gộp rồi deploy thử". Gộp cả 5 làn vào `merge/dot5` theo thứ tự Mini Slot → Trên Dưới → Roulette →
