@@ -331,7 +331,7 @@ Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
 
 Nhánh được tạo không qua checkout (`git commit-tree` trên `origin/main` `8995432d`), thư mục làm việc `C:\SourceCode\Client` không đổi. Lead gộp và build bằng `tools/build-web.ps1` như mọi vá.
 
-## Game bài — vá client #22: vào giữa ván thấy bài trên bàn (2026-11-02, nhánh `watch/client` = `a88d040a` trên `8995432d`, CHƯA phát hành)
+## Game bài — vá client #22: vào giữa ván thấy bài trên bàn (2026-11-03, nhánh `watch/client` = `4baad18e` trên `a2ba68c3` — commit của bản đang chạy `5f5803ec50b24e88`; CHƯA phát hành)
 
 Chủ dự án (2026-11-02): "đang đánh dở tôi vào thì thấy họ đánh dở, phải hiển thị được bài trên bàn". Server gửi ghế không được
 chia ảnh chụp của ván như cả bàn thấy (`IWatchedRound`, THIET-KE-P6 §5.10); vá này để trang vẽ nó đúng. Chủ dự án yêu cầu = duyệt
