@@ -579,6 +579,14 @@ public static class Round
         return new RoundView(own, others, state);
     }
 
+    /// <summary>The round as everybody at the table sees it — a seat that only watches it, above all: no card a seat holds unseen.</summary>
+    public static PublicView PublicOf(LiengRoundState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return new PublicView(
+            [.. state.Seats.Select(s => new OtherSeat(s.Seat, s.Chips, s.Bet, s.Folded, s.Action, s.Shown))], state.MaxBet, state.Phase, state.TurnSeat);
+    }
+
     private static MoveRefusal? CheckTurn(LiengRoundState state, int seat)
     {
         if (state.IsFinished)

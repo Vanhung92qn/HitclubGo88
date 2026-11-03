@@ -138,12 +138,19 @@ public sealed class LiengTableRunTests
         Assert.Equal([19L], Cards(rows[1]!["fc"]));
         Assert.InRange((long)resumed["rmT"]!, 1, 20_000);
 
-        // A player who sits down now watches: its 202 shows the round (gS 4) and no card, and it buys its chips at once.
+        // A player who sits down now watches (the owner, 2026-11-02): its 202 shows the round as everybody sees it — the
+        // card 1002 turned up, the seat in turn with what is left of its bar, the table's bet — and no card of any hand; and
+        // it buys its chips at once.
         var late = await world.SitAsync(1004);
         var drawn = Assert.Single(late.Watch.Of(TableWire.Snapshot));
         Assert.Equal(4L, (long)drawn["gS"]!);
         Assert.Null(drawn["re"]);
         Assert.DoesNotContain(drawn["ps"]!.AsArray(), row => row!["cs"] is not null);
+        var watched = drawn["ps"]!.AsArray();
+        Assert.Equal(6L, (long)watched[1]!["pS"]!);
+        Assert.Equal([19L], Cards(watched[1]!["fc"]));
+        Assert.InRange((long)drawn["rmT"]!, 1, 20_000);
+        Assert.True((long)drawn["mb"]! >= Stake);
         await BuyAsync(world, late, 1_000);
         Assert.Equal(1_000L, world.Store.StackOf(1004));
 
@@ -169,7 +176,7 @@ public sealed class LiengTableRunTests
 
         // The run reached what it is meant to reach.
         Assert.True(seen.GetValueOrDefault("round") >= Tables * 2, $"{seen.GetValueOrDefault("round")} rounds settled");
-        foreach (var what in new[] { "showdown", "alone", "side pot", "machine", "resume", "show", "viewer joined", "refused", "top-up" })
+        foreach (var what in new[] { "showdown", "alone", "side pot", "machine", "resume", "show", "viewer joined", "refused", "top-up", "face-up checked" })
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
         }
@@ -384,6 +391,7 @@ public sealed class LiengTableRunTests
         {
             await Task.CompletedTask;
             Dictionary<long, long[]> hands = [];
+            Dictionary<long, long[]> turnedUp = [];
             HashSet<long> shown = [];
             LiengRoundState? replayed = null;
             if (round is { } truth)
@@ -399,6 +407,12 @@ public sealed class LiengTableRunTests
                 foreach (var dealt in record.Setup.Deal.Hands)
                 {
                     hands[playerOf[dealt.Seat]] = [.. dealt.Hand.Cards.Select(card => (long)card.Code)];
+                }
+
+                // The cards each seat turned up for the table (709) in the round: all a 202 may show of a seat's hand.
+                foreach (var seat in replayed.Seats)
+                {
+                    turnedUp[playerOf[seat.Seat]] = [.. seat.Shown.Select(card => (long)card.Code)];
                 }
 
                 foreach (var hand in outcome.Shown)
@@ -423,14 +437,14 @@ public sealed class LiengTableRunTests
                 var frames = seat.Watch.Frames;
                 for (var at = _scanned.GetValueOrDefault(seat.Watch); at < frames.Count; at++)
                 {
-                    Scan(player, frames[at], hands, shown);
+                    Scan(player, frames[at], hands, turnedUp, shown);
                 }
 
                 _scanned[seat.Watch] = frames.Count;
             }
         }
 
-        private void Scan(long receiver, JsonNode frame, Dictionary<long, long[]> hands, HashSet<long> shown)
+        private void Scan(long receiver, JsonNode frame, Dictionary<long, long[]> hands, Dictionary<long, long[]> turnedUp, HashSet<long> shown)
         {
             if (frame[1] is not JsonObject body)
             {
@@ -454,9 +468,11 @@ public sealed class LiengTableRunTests
                             Saw("resume");
                         }
 
-                        if (row["fc"] is { } turnedUp)
+                        if (row["fc"] is { } faceUp)
                         {
-                            Assert.All(Cards(turnedUp), card => Assert.Contains(card, hands[uid]));
+                            // Cards the seat turned up for the table, and no other card of its hand — a watcher reads these too.
+                            Assert.All(Cards(faceUp), card => Assert.Contains(card, turnedUp[uid]));
+                            Saw("face-up checked");
                         }
                     }
 

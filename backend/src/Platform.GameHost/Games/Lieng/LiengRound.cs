@@ -32,7 +32,7 @@ namespace Platform.GameHost.Games.Lieng;
 /// rules always take, and the settlement of the outcome they give never takes a seat below zero chips
 /// (Games.Lieng.Tests.RoundPropertyTests).</para>
 /// </remarks>
-internal sealed class LiengRound : ITableRound
+internal sealed class LiengRound : ITableRound, IWatchedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly LiengRoundState _state;
@@ -147,6 +147,10 @@ internal sealed class LiengRound : ITableRound
 
     public SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft) =>
         new ResumeFrame(Round.ViewOf(_state, seat), _seats, table, LiengClock.BarLeft(clockLeft));
+
+    /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is over.</summary>
+    public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft) =>
+        _toBegin.IsEmpty && !_state.IsFinished ? new WatchFrame(Round.PublicOf(_state), _seats, table, LiengClock.BarLeft(clockLeft)) : null;
 
     /// <summary>
     /// The round after a step that ends a turn — the deal, the end of the squeeze, a bet — and what the table tells of it:
