@@ -157,10 +157,13 @@ public sealed class BlackjackGatewayTests(PostgresFixture fixture)
         var hit = await b.NextAsync(BlackjackWire.Hit);
         Assert.Equal((Uid(first), 2L, 3), ((string)hit["uid"]!, (long)hit["pS"]!, hit["hand"]!["cs"]!.AsArray().Count));
 
-        // Not the second seat's turn: nothing happens, and nothing is said. The ping says the socket has dealt with it.
+        // Not the second seat's turn: nothing happens, and nothing is said. A ping cannot say the socket has dealt with it: it is answered
+        // as it is read, while room commands wait their turn in the socket's work loop — the first seat's Stand then went first, and
+        // the Hit became a move. A bet is Ordered too: its refusal comes only once the Hit before it has been handled.
         await b.SendAsync(ClientFrames.Room(Room, BlackjackWire.Hit));
-        await b.SendAsync(ClientFrames.Ping(1));
-        await b.AnswerAsync(6);
+        await b.SendAsync(ClientFrames.Room(Room, BlackjackWire.Bet, new JsonObject { ["b"] = 1_000 }));
+        Assert.Equal(BlackjackWords.BettingClosed, (string)(await b.NextAsync(TableWire.Error))["mgs"]!);
+        Assert.Equal(2, await host.Db.ScalarAsync<int>($"SELECT cardinality(cards) FROM game.blackjack_hand WHERE round_id = {round} AND player_id = {second.PlayerId}"));
 
         // Stand: told as what the seat before did, with the next seat's turn.
         await a.SendAsync(ClientFrames.Room(Room, BlackjackWire.Stand));
