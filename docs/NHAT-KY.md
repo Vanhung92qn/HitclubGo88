@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-03 — Aviator (gid 506): kiểm trên client thật sau đợt 5, production
+
+- **Việc:** lead báo đợt 5 live (`a81e7c3`, gamehost `5fda1fb`, client `5f5803ec50b24e88`) và công tắc 506 đã mở; chạy danh sách kiểm
+  `THIET-KE-AVIATOR.md` §11, §14.5, §15.5 trên client thật. Bảng kết quả: §16.
+- **Cách làm:** Chrome riêng không hiển thị (MCP Chrome bị phiên khác giữ), lái qua giao thức DevTools; chạm thật trên canvas bằng
+  `__drive.tapNode` của `e2e/cockpit`; bộ ghi khung WebSocket tự giải MessagePack cài trước mọi script của trang. Tài khoản thử
+  `e2e367364189` tạo bằng `create-account --owner-account` và đánh dấu thử như làn Lô Đề. Cần gạt: gọi đúng hàm
+  `game.admin_set_aviator_crash` của trang admin; auto thua qua `game.result_control` với `worker:cockpit`, trả về 0 % ngay sau kiểm.
+- **Kết quả:** 14 mục đạt, 17 đạt một nửa, 2 và 3 đạt một phần, 10 chưa chạy (đóng công tắc). Tiền khớp sổ ở mọi ván đã chơi (tài khoản
+  50.000.000 → 49.978.000); `reconcile` sạch; 0 lệnh của tên đám đông; 0 dòng Error.
+- **Điều thấy được:** số trên màn hình còn leo sau điểm nổ trong lúc thiên thạch bay tới (§16). Không sai tiền; muốn sửa phải vá client,
+  chờ chủ dự án quyết.
+- **Cạm bẫy:** (a) Python của máy này gọi `bash` ra bash của WSL, không phải Git Bash ⇒ lệnh tới VPS "không có tệp", một lần đặt cần gạt
+  đã không chạy (ván #32 bay theo số rút). Gọi thẳng `C:/Program Files/Git/bin/bash.exe`. (b) Nút trên client đang mở hoặc đóng dần
+  không nhận chạm: menu Cài đặt chạm lúc đang đóng chỉ làm menu đóng, không gửi `1951`. Chờ `__p6.screenPoint` khác null. (c) Bảng tự
+  chốt mở sau một nhịp: gọi ngay thì không có bảng, lệnh vào mà không tự chốt (một lệnh 10K thua vì vậy). (d) Client nhớ mức tự chốt
+  của ô sang ván sau và gửi kèm lệnh cược: muốn một lệnh bấm tay thật phải tắt tự chốt trước. (e) `aviator.cashout.latency` không có
+  trong log; muốn đo phải có bộ xuất số đo.
+
+---
+
 ## 2026-11-03 — Blackjack: bài Gateway "hai ghế" hết phụ thuộc thời điểm (nhánh `fix/blackjack-gateway-test` từ `origin/main` 5fda1fb)
 
 - **Việc:** `BlackjackGatewayTests.A_round_of_two_seats_is_told_to_the_table_and_paid_to_the_coin` đỏ 1/2 lần (lead đo trên d34be1d, máy rảnh): "The round drew a card the test did not stack". Đây chính là bài "Gateway đỏ lúc máy tải cao, chưa rõ nguyên nhân" ở mục 2026-11-02 — **nguyên nhân là bài test, không phải server**.
