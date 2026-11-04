@@ -409,6 +409,9 @@ internal sealed partial class TableActor : IClockTarget
             case HoldRound hold:
                 OnHold(hold);
                 return ValueTask.CompletedTask;
+            case ReadRecord read:
+                OnReadRecord(read);
+                return ValueTask.CompletedTask;
             default:
                 throw new InvalidOperationException($"A message of the table's own of an unknown kind: {message.GetType().Name}.");
         }

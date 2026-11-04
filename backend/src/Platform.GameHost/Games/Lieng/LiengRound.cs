@@ -32,7 +32,7 @@ namespace Platform.GameHost.Games.Lieng;
 /// rules always take, and the settlement of the outcome they give never takes a seat below zero chips
 /// (Games.Lieng.Tests.RoundPropertyTests).</para>
 /// </remarks>
-internal sealed class LiengRound : ITableRound, IWatchedRound
+internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly LiengRoundState _state;
@@ -147,6 +147,10 @@ internal sealed class LiengRound : ITableRound, IWatchedRound
 
     public SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft) =>
         new ResumeFrame(Round.ViewOf(_state, seat), _seats, table, LiengClock.BarLeft(clockLeft));
+
+    /// <summary>The record so far: the deal, every hand in it, and every move made until now (as the settlement will write it).</summary>
+    public RoundRecord RecordSoFar() =>
+        new(LiengRoundTranscript.Format, _transcript.Encode());
 
     /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is over.</summary>
     public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft) =>

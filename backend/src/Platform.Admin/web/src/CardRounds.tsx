@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import * as api from './api'
-import type { CardRoundFilter, CardRoundLine } from './api'
+import type { CardRoundFilter, CardRoundLine, CardVoidOrder } from './api'
 import CardRoundView from './CardRoundView'
 import { ago, CARD_GAMES, clock, gameName, money, ROUND_STATUS, signed, VOID_REASON, who } from './cardGames'
 
@@ -12,6 +12,82 @@ const STATUSES: ReadonlyArray<{ id: number; label: string }> = [
   { id: 3, label: 'Huỷ-hoàn' },
   { id: 4, label: 'Cách ly' },
 ]
+
+const ORDER_STATUS: Readonly<Record<number, { text: string; cls: string }>> = {
+  0: { text: 'Đang chờ worker', cls: 'wait' },
+  1: { text: 'Đã huỷ-hoàn', cls: 'ok' },
+  2: { text: 'Bị từ chối', cls: 'fail' },
+}
+
+// The admin's void orders and what the worker answered: read again every 5 s while one waits.
+function VoidOrders({ onOpen, onExpired }: { onOpen: (roundId: number) => void; onExpired: () => void }): ReactNode {
+  const [orders, setOrders] = useState<CardVoidOrder[] | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    function load(): void {
+      api.getCardVoidOrders().then((r) => {
+        if (!alive) {
+          return
+        }
+        if (r.ok) {
+          setOrders(r.value)
+          if (r.value.some((o) => o.status === 0)) {
+            timer = setTimeout(load, 5000)
+          }
+        } else if (r.status === 401) {
+          onExpired()
+        }
+      })
+    }
+    load()
+    return () => {
+      alive = false
+      if (timer) {
+        clearTimeout(timer)
+      }
+    }
+  }, [onExpired])
+
+  if (!orders || orders.length === 0) {
+    return null
+  }
+
+  return (
+    <details className="card card-pad reveal" style={{ marginBottom: '1rem' }} open={orders.some((o) => o.status === 0)}>
+      <summary className="t-h" style={{ cursor: 'pointer' }}>Lệnh huỷ ván ({orders.length}{orders.some((o) => o.status === 0) ? `, ${orders.filter((o) => o.status === 0).length} đang chờ` : ''})</summary>
+      <table className="tbl" style={{ marginTop: '.5rem' }}>
+        <thead>
+          <tr>
+            <th>Ván</th>
+            <th>Ai đặt · lý do</th>
+            <th>Trạng thái</th>
+            <th>Câu trả lời</th>
+            <th>Lúc</th>
+          </tr>
+        </thead>
+        <tbody>
+          {orders.map((o) => {
+            const st = ORDER_STATUS[o.status] ?? { text: String(o.status), cls: 'wait' }
+            return (
+              <tr key={o.roundId} onClick={() => onOpen(o.roundId)} style={{ cursor: 'pointer' }}>
+                <td>
+                  <div className="nm">#{o.roundId}</div>
+                  <div className="id">{o.gameId ? gameName(o.gameId) : '—'}{o.tableId ? ` · bàn #${o.tableId}` : ''}</div>
+                </td>
+                <td><div>{o.askedBy}</div><div className="id">{o.note}</div></td>
+                <td><span className={`pill ${st.cls}`}>{st.text}</span>{o.tries > 1 ? <div className="id">{o.tries} lượt thử</div> : null}</td>
+                <td><span className="muted-sm">{o.answer ?? '—'}</span></td>
+                <td><span className="muted-sm">{clock(o.askedAt)}{o.answeredAt ? ` → ${clock(o.answeredAt)}` : ''}</span></td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </details>
+  )
+}
 
 export default function CardRounds({ onExpired }: { onExpired: () => void }): ReactNode {
   // What the form holds, and what the list was last read with (the form applies on "Tìm").
@@ -91,6 +167,8 @@ export default function CardRounds({ onExpired }: { onExpired: () => void }): Re
       </div>
 
       {open !== null ? <CardRoundView roundId={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
+
+      <VoidOrders key={open ?? 0} onOpen={(id) => { setOpen(id); window.scrollTo({ top: 0, behavior: 'smooth' }) }} onExpired={onExpired} />
 
       <form className="card card-pad reveal d1" style={{ marginBottom: '1rem', display: 'flex', gap: '.75rem', flexWrap: 'wrap', alignItems: 'center' }} onSubmit={search}>
         <label className="row-confirm">

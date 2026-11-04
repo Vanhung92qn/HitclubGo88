@@ -1437,3 +1437,66 @@ export async function getCardPlayers(range: CardRange & { search?: string; bots?
   const res = await fetch(`/api/admin/card-players?${query.toString()}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as CardPlayers } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---- Card games: live view and actions (docs/THIET-KE-ADMIN-GAME-BAI.md, step 5) ----
+
+/** A table watched live: its round in play as its host last wrote it (every hand). Each call asks the watch again. */
+export type CardLive = {
+  at: string
+  tableId: number
+  open: boolean
+  gameId: number | null
+  roundId: number | null
+  writtenAt: string | null
+  replay: CardReplay | null
+}
+
+export async function getCardLive(tableId: number): Promise<Result<CardLive>> {
+  const res = await fetch(`/api/admin/card-tables/${tableId}/live`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardLive } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function postAction(path: string, body: unknown): Promise<Result<string>> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: string }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** "asking" (asked now) · "asked" (asked before) · "closed". */
+export function closeCardTable(tableId: number, note: string): Promise<Result<string>> {
+  return postAction(`/api/admin/card-tables/${tableId}/close`, { note: note.trim() || null })
+}
+
+/** "ordered" · "waiting" (an order waits already) · "settled" · "voided". */
+export function orderCardVoid(roundId: number, note: string): Promise<Result<string>> {
+  return postAction(`/api/admin/card-rounds/${roundId}/void`, { note: note.trim() })
+}
+
+/** "opened" · "closed" · "unchanged"; 409 no_host when no table server serves. */
+export function setCardGameSwitch(gameId: number, open: boolean, note: string): Promise<Result<string>> {
+  return postAction(`/api/admin/card-games/${gameId}/switch`, { open, note: note.trim() || null })
+}
+
+/** status: 0 waiting · 1 voided · 2 refused. */
+export type CardVoidOrder = {
+  roundId: number
+  askedBy: string
+  note: string
+  askedAt: string
+  status: number
+  answer: string | null
+  tries: number
+  answeredAt: string | null
+  gameId: number | null
+  tableId: number | null
+}
+
+export async function getCardVoidOrders(): Promise<Result<CardVoidOrder[]>> {
+  const res = await fetch('/api/admin/card-void-orders', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: ((await res.json()) as { orders: CardVoidOrder[] }).orders } : { ok: false, error: await errorCode(res), status: res.status }
+}

@@ -1,5 +1,5 @@
 # Thiết kế: Mục admin "Game bài"
-Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–4 xong trên nhánh `work/card-watch`, bước 5–6 chưa làm.
+Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–5 xong trên nhánh `work/card-watch`, bước 6 chưa làm.
 
 > Bối cảnh sandbox: xu ảo, chủ dự án = admin = người chơi duy nhất (`TINH-NANG-CHO-PHEP.md`). Xem bài úp ở trang admin là tính
 > năng được duyệt.
@@ -11,7 +11,8 @@ Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–4 xong trên
 4. Bước 2 — Tổng quan + Bàn & ván dở (đã làm)
 5. Bước 3 — Lịch sử ván + phát lại (đã làm)
 6. Bước 4 — Thống kê + Người chơi (đã làm)
-7. Bước 5–6 (chưa làm)
+7. Bước 5 — Xem bàn trực tiếp + thao tác (đã làm)
+8. Bước 6 (chưa làm)
 
 ---
 
@@ -28,7 +29,7 @@ Plan 6 bước, chủ dự án duyệt 2026-11-03 ("Duyệt, làm lần lượt"
 | 2 | Nhóm menu "Game bài": Tổng quan + Bàn & ván dở (chỉ đọc DB) | Mã xong trên nhánh, chưa deploy |
 | 3 | Lịch sử ván + phát lại từ `card_round.record` | Mã xong trên nhánh, chưa deploy |
 | 4 | Thống kê + Người chơi game bài | Mã xong trên nhánh, chưa deploy |
-| 5 | Xem bàn trực tiếp (có bài úp) + thao tác: đóng bàn, huỷ ván kẹt, đóng/mở game bài | Chưa làm |
+| 5 | Xem bàn trực tiếp (có bài úp) + thao tác: đóng bàn, huỷ ván kẹt, đóng/mở game bài | Mã xong trên nhánh, chưa deploy (V211) |
 | 6 | Vận hành: máy chủ bàn, lịch sử công tắc, ván cách ly, ván lâu, chip kẹt, mua chip, báo quây, nhật ký, đối soát gần nhất | Chưa làm |
 
 Hai lựa chọn chủ dự án đã chốt: xem bàn trực tiếp **hiện cả bài úp**; thao tác gồm **đóng bàn, huỷ ván bị kẹt, đóng/mở game bài**.
@@ -166,6 +167,75 @@ thêm một lời gọi `CardReplays.` ở tệp khác thì `BackofficeReplayTes
   160 ms.
 - Tìm "game3" ra admingame3 với 23 ván trong 7 ngày.
 
-## 7. Bước 5–6 (chưa làm)
+## 7. Bước 5 — Xem bàn trực tiếp + thao tác (đã làm)
+
+### 7.1 Xem bàn trực tiếp (có bài úp)
+
+Đường đi của dữ liệu:
+1. Trang admin hỏi `GET /api/admin/card-tables/{id}/live` mỗi 1,5 s. Mỗi lần hỏi gọi `game.admin_watch_card_table`, ghi
+   "đang xem" vào `game.card_table_watch`.
+2. Ở host, `TableLiveWriter` (`Platform.GameHost/Games/`) chạy mỗi giây:
+   - đọc những bàn **của host này** có lượt xem còn mới (15 s, theo đồng hồ DB);
+   - với mỗi bàn đó, hỏi bàn trên luồng của chính bàn (`ReadRecord` → `TableActor.Live.cs`) lấy **bản chép tới lúc này**
+     (`IRecordedRound.RecordSoFar`);
+   - ghi bản chép vào `game.card_table_live`;
+   - xoá các dòng mà host này không ghi lần này (hết người xem, hoặc ván đã xong), cùng dòng của bàn đã đóng.
+3. Endpoint đọc dòng đó và giải mã bằng chính `CardReplays` của bước 3. Trang hiện bằng `ReplayPlayer`, tự bám nước mới nhất.
+
+Không ai xem thì mỗi host chỉ tốn một lệnh đọc nhỏ mỗi giây. Dòng có bài úp không nằm lại lâu.
+
+Định dạng bản chép tạm:
+- **Giống hệt bản chép lúc quyết toán** (`_transcript.Encode()`).
+- Riêng Mậu Binh: là bản chép "nếu đóng ván ngay bây giờ" (`Close()` là hàm thuần). Ghế chưa xếp xong hiện cách máy sẽ xếp
+  nếu hết giờ, và trang ghi rõ điều đó.
+
+Mối nối `IRecordedRound` (`Tables/Abstractions/RecordedRound.cs`):
+- Tuỳ chọn, ngoài các tệp đóng băng, cùng kiểu với `IWatchedRound`. Cả 7 game cài.
+- `LiveRecordTests` giữ đường đi hẹp:
+  - chỉ `TableActor.Live.cs` gọi `RecordSoFar()`;
+  - kiểu `TableLiveRecord` chỉ có ở tin nhắn, luồng bàn, thư mục bàn, host;
+  - chỉ `TableLiveWriter` gọi `host.RecordAsync`, và nó chỉ đưa bản chép cho `store.WriteAsync`.
+- Đột biến (2026-11-05): chèn `RecordSoFar()` vào `TableAudience.cs` và `TableLiveRecord` vào `TableLog.cs` thì hai bài đỏ.
+- `TableFrameCoreTests` đếm thêm phần `TableActor.Live.cs`.
+- `TableLiveWriter` nằm ngoài `Tables/` vì dùng `PeriodicTimer`; lõi khung cấm hẹn giờ.
+
+### 7.2 Thao tác
+
+- **Đóng bàn**: `POST /api/admin/card-tables/{id}/close`. Hàm `game.admin_close_card_table` đặt `close_requested_at` bằng
+  cập nhật có điều kiện. Ở nhịp tim kế tiếp, host thấy yêu cầu (`TablesToClose`). Bàn tự huỷ-hoàn ván đang chơi (lý do 5,
+  người vận hành) rồi đóng. Đây là cơ chế có sẵn và đã được kiểm.
+- **Huỷ ván kẹt**: `POST /api/admin/card-rounds/{id}/void {note}`.
+  - Hàm `game.admin_order_card_void` ghi một lệnh vào `game.card_void_order`: một lệnh mỗi ván; lệnh đã bị từ chối thì đặt lại
+    được.
+  - Worker (`CardVoidOrderService`, mỗi 5 s) thực hiện bằng đúng `CardTableStore.OperatorVoidAsync` mà `tables-void` dùng
+    (khoá theo ván), rồi ghi câu trả lời bằng cập nhật có điều kiện trên lệnh **đang chờ**:
+    - đã huỷ (sau `COMMIT`): status 1;
+    - bị từ chối (ván đang chơi ở bàn của host còn sống, đã quyết toán, phanh, khoá trùng ý định khác): status 2, kèm lý do;
+    - **không rõ kết quả**: lệnh vẫn chờ, và lượt sau gửi lại đúng lệnh huỷ đó, cùng khoá (quy tắc 10).
+  - `GET /api/admin/card-void-orders` liệt kê các lệnh và câu trả lời.
+- **Mở / đóng game bài**: `POST /api/admin/card-games/{id}/switch {open}`.
+  - Dùng đúng câu lệnh `GameSwitchStore.ToggleAsync` của `game-switch`.
+  - Mở chỉ khi có máy chủ bàn đang phục vụ (`card_host.state = 1`, `ready_at` có giá trị); nếu không thì trả 409 `no_host`.
+  - Trang "Games" chung vẫn chặn game bài như trước; game bài mở / đóng ở mục này.
+- Mọi POST cần superadmin + CSRF, và ghi `audit.event` trong cùng giao dịch.
+
+### 7.3 V211
+
+- Ba bảng mới **không có khoá ngoại**: nén P7b xoá ván cũ, và khoá ngoại tới `card_table` sẽ khoá bảng bận đó lúc deploy.
+- Vai trò NOLOGIN `card_table_actor` làm chủ ba hàm definer.
+- Quyền:
+  - `backoffice_app` đọc ba bảng;
+  - `platform_app` đọc lượt xem, ghi / xoá bản chép tạm, và trả lời lệnh huỷ.
+- Đã chạy thử trên DB production trong một giao dịch rồi `ROLLBACK`. Mọi nhánh của ba hàm trả đúng; `platform_app` ghi / xoá
+  được; lệnh bị từ chối đặt lại được.
+
+### 7.4 Trang
+
+- "Bàn & ván dở": mỗi bàn có "Xem trực tiếp (có bài úp)" (`CardLiveView.tsx`) và "Đóng bàn".
+- "Tổng quan": nút "Đóng game" / "Mở game" ở mỗi game.
+- Một ván đang chơi hoặc bị cách ly (`CardRoundView`): ô "Huỷ ván & hoàn tiền".
+- "Lịch sử ván": danh sách "Lệnh huỷ ván" kèm câu trả lời của worker.
+
+## 8. Bước 6 (chưa làm)
 
 Ghi thiết kế vào đây khi bắt đầu từng bước.

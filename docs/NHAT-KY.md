@@ -5,6 +5,43 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mục admin "Game bài": xem bàn trực tiếp có bài úp + đóng bàn / huỷ ván kẹt / mở-đóng game (bước 5)
+
+Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §7. Nhánh `work/card-watch`, **chưa deploy**. Migration V211
+(`20261105010000_CardAdminActions`).
+
+- **Việc gì**:
+  - Admin xem một bàn đang chơi theo thời gian thực, thấy cả bài úp (chủ dự án chọn 2026-11-03). Host chỉ ghi khi trang đang
+    mở.
+  - Admin đóng một bàn.
+  - Admin đặt lệnh huỷ-hoàn một ván kẹt; worker thực hiện lệnh.
+  - Admin mở / đóng game bài ngay trong mục này.
+- **Tệp chính**:
+  - Host: `Tables/Abstractions/RecordedRound.cs`, `RecordSoFar` ở 7 `…Round.cs`, `TableActor.Live.cs`, `ReadRecord` trong
+    `TableMessages.cs`, `TableDirectory` / `TableHost.RecordAsync`, `Games/TableLiveWriter.cs`.
+  - Infrastructure: `Tables/CardTableLiveStore.cs`, `Tables/CardVoidOrderService.cs` (worker), `Backoffice/CardTableActionsAdmin.cs`.
+  - Admin: endpoint `live` trong `AdminCardTableEndpoints.cs`, và `AdminCardActionEndpoints.cs`.
+  - SPA: `CardLiveView.tsx`; `ReplayPlayer` (tách từ `CardRoundView`); nút trong `CardTables` / `CardOverview` / `CardRounds`.
+- **Nghiệp vụ**: không có đường tiền mới.
+  - Đóng bàn dùng cơ chế `close_requested_at` có sẵn: bàn tự huỷ-hoàn.
+  - Huỷ ván dùng đúng `OperatorVoidAsync` của `tables-void`.
+  - Bật / tắt game dùng đúng câu lệnh của `game-switch`.
+- **Kiểm**:
+  - Build host, worker, admin sạch.
+  - Kiến trúc 69/69.
+  - `TableLiveRecordTests` 2/2. Đột biến bỏ `Playing` ở điều kiện thì cả hai đỏ.
+  - `LiveRecordTests`: đột biến đỏ (xem thiết kế).
+  - V211 chạy thử trên DB production, rollback; mọi nhánh của ba hàm trả đúng.
+  - SPA `tsc` + build sạch.
+  - Chưa chạy thật đầu–cuối (cần deploy).
+- **Cạm bẫy**:
+  - Nén P7b xoá `card_round` cũ, nên bảng lệnh / bản chép tạm không được có khoá ngoại tới nó.
+  - Lõi khung (`Tables/`) cấm hẹn giờ, nên bộ ghi nằm ở `Games/`.
+  - Chốt bài úp của từng game quét theo dòng. `public RoundRecord RecordSoFar() =>` để `public` một dòng, tên transcript dòng
+    sau, cùng cách `RoundEnd.Record` đang làm. Đường đi được giữ bằng `LiveRecordTests`, không bằng mẹo quét.
+  - `LiveMigrationTests` liệt kê từng migration. Đã thêm V210 (bước 2 quên) và V211. Bộ test DB **chưa chạy** vì PG thử cục bộ
+    tắt.
+
 ## 2026-11-05 — Mục admin "Game bài": Thống kê + Người chơi (bước 4 của plan)
 
 Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §6. Nhánh `work/card-watch`, **chưa deploy**.

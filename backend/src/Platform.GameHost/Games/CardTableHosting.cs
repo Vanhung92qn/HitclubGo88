@@ -171,6 +171,15 @@ internal static class CardTableHosting
             Log(provider)));
         services.AddHostedService(provider => provider.GetRequiredService<TableHost>());
         services.AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<TableHost>());
+
+        // The admin's live view of this host's tables (docs/THIET-KE-ADMIN-GAME-BAI.md §7), on the platform's pool: a small read
+        // a second, and a write a second for each table the admin's page watches.
+        services.AddSingleton(provider => new CardTableLiveStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        services.AddHostedService(provider => new TableLiveWriter(
+            provider.GetRequiredService<TableHost>(),
+            provider.GetRequiredService<CardTableLiveStore>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<TableLiveWriter>>()));
         services.AddSingleton(provider =>
         {
             var host = provider.GetRequiredService<TableHost>();

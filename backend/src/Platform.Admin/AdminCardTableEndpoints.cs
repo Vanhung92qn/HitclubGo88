@@ -18,6 +18,8 @@ namespace Platform.Admin;
 ///   [from, to] (Vietnam time; the last 7 days by default, 92 at most).</item>
 /// <item><c>GET /api/admin/card-players?from=&amp;to=&amp;game=&amp;search=&amp;bots=1</c> — the players of the card games over
 ///   the range, most rounds first.</item>
+/// <item><c>GET /api/admin/card-tables/{id}/live</c> — a table's round in play, every hand of it, as its host last wrote it;
+///   each call asks the watch again, and the host writes only while it is asked (docs/THIET-KE-ADMIN-GAME-BAI.md §7).</item>
 /// </list>
 /// Each needs a session.
 /// </summary>
@@ -30,6 +32,7 @@ public static class AdminCardTableEndpoints
     public const int RoundsPerPage = 50;
     public const string StatsPath = "/api/admin/card-stats";
     public const string PlayersPath = "/api/admin/card-players";
+    public const string LivePath = "/api/admin/card-tables/{id:long}/live";
     public const int DefaultDays = 7;
     public const int MostDays = 92;
 
@@ -43,6 +46,7 @@ public static class AdminCardTableEndpoints
         app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(StatsPath, StatsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(PlayersPath, PlayersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(LivePath, LiveAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -159,6 +163,21 @@ public static class AdminCardTableEndpoints
         return TypedResults.Ok(new PlayersResponse(range.From, range.To, players));
     }
 
+    private static async Task<IResult> LiveAsync(long id, HttpContext http, BackofficeAuth auth, CardTableActionsAdmin actions, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var view = await actions.WatchAsync(id, session.Principal.Username, ct).ConfigureAwait(false);
+        var replay = view is { GameId: { } game, RecordFormat: { } format, Record: { } record }
+            ? CardReplays.Of(game, format, record, view.Parameters)
+            : null;
+        return TypedResults.Ok(new LiveResponse(view.At, view.TableId, view.Open, view.GameId, view.RoundId, view.WrittenAt, replay));
+    }
+
     // The business days [from, to] of the query, each with the instants it runs over (the calendar's, Vietnam time): the last
     // DefaultDays days to today when neither is given; null when a date does not read, to is before from, or it spans more than MostDays.
     private static (DateOnly From, DateOnly To, CardStatsDay[] Days)? RangeOf(HttpContext http, BusinessCalendar calendar, TimeProvider time)
@@ -204,6 +223,13 @@ public static class AdminCardTableEndpoints
 
     /// <summary>The business days [<paramref name="From"/>, <paramref name="To"/>]: game by game each day, and stake by stake over all of them.</summary>
     public sealed record StatsResponse(DateOnly From, DateOnly To, IReadOnlyList<CardDayStat> Days, IReadOnlyList<CardStakeStat> Stakes);
+
+    /// <summary>
+    /// A table watched live: open or not, and the round in play as its host last wrote it — <paramref name="WrittenAt"/> on the
+    /// database's clock, as <paramref name="At"/> — read by the game's own transcript (<paramref name="Replay"/>, the deal and
+    /// every step so far). No round: <paramref name="RoundId"/> and <paramref name="Replay"/> are null.
+    /// </summary>
+    public sealed record LiveResponse(DateTimeOffset At, long TableId, bool Open, short? GameId, long? RoundId, DateTimeOffset? WrittenAt, CardReplay? Replay);
 
     /// <summary>The players of the card games over the business days [<paramref name="From"/>, <paramref name="To"/>].</summary>
     public sealed record PlayersResponse(DateOnly From, DateOnly To, IReadOnlyList<CardPlayerStat> Players);

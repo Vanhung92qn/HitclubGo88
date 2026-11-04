@@ -36,6 +36,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<CardTablesAdmin>();
         services.AddSingleton<CardRoundsAdmin>();
         services.AddSingleton<CardStatsAdmin>();
+        services.AddSingleton<CardTableActionsAdmin>();
         services.AddSingleton<TrenDuoiAdmin>();
         return services;
     }

@@ -34,7 +34,7 @@ namespace Platform.GameHost.Games.Phom;
 /// (<c>Round.TimeoutMove</c>) is a move the rules always take, and a settlement stays within the hold on every round
 /// (Games.Phom.Tests).</para>
 /// </remarks>
-internal sealed class PhomRound : ITableRound, IWatchedRound
+internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
@@ -166,6 +166,10 @@ internal sealed class PhomRound : ITableRound, IWatchedRound
 
     public SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft) =>
         new ResumeFrame(Round.ViewOf(_state, seat), _seats, table, PhomClock.BarLeft(clockLeft));
+
+    /// <summary>The record so far: the deal, every hand in it, and every move made until now (as the settlement will write it).</summary>
+    public RoundRecord RecordSoFar() =>
+        new(RoundTranscript.Format, _transcript.Encode());
 
     /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is over.</summary>
     public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft) =>

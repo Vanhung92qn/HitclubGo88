@@ -42,7 +42,7 @@ namespace Platform.GameHost.Games.SamLoc;
 /// the moves they took, and the machine's move (<c>Round.TimeoutMove</c>) is a move the rules always take; the settlement
 /// of the outcome they give stays within the hold on every hand there is (Games.SamLoc.Tests.MaximumLossTests).</para>
 /// </remarks>
-internal sealed class SamLocRound : ITableRound, IWatchedRound
+internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
@@ -196,6 +196,10 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound
         var view = Round.ViewOf(_state, seat);
         return new ResumeFrame(view, _seats, table, BarLeft(view, clockLeft));
     }
+
+    /// <summary>The record so far: the deal, every hand in it, and every move made until now (as the settlement will write it).</summary>
+    public RoundRecord RecordSoFar() =>
+        new(SamLocRoundTranscript.Format, _transcript.Encode());
 
     /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is over.</summary>
     public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft)

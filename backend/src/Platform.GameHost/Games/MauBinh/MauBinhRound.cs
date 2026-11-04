@@ -29,7 +29,7 @@ namespace Platform.GameHost.Games.MauBinh;
 /// laying out the seats still arranging, and their settlement stays within the hold on every round there is
 /// (Games.MauBinh.Tests).</para>
 /// </remarks>
-internal sealed class MauBinhRound : ITableRound, IWatchedRound
+internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
@@ -142,6 +142,11 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound
         ArgumentNullException.ThrowIfNull(table);
         return new ResumeFrame(seat, MauBinhWireValues.Player(_seats, seat), _round.SeatOf(seat), table, States(table), MauBinhClock.BarLeft(clockLeft));
     }
+
+    /// <summary>The record as the round would close NOW: every seat that still arranges laid out as the server lays it out
+    /// when the time runs out (marked so), the seats that submitted as they did. Pure: closing does not change the round.</summary>
+    public RoundRecord RecordSoFar() =>
+        new(RoundTranscript.Format, RoundTranscript.Of(_round, _round.Close(_stake, _rakeBasisPoints)).Encode());
 
     /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is closed.</summary>
     public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft)

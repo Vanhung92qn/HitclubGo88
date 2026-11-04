@@ -82,6 +82,9 @@ internal sealed class ToyFaults
     /// <summary>The players <see cref="IWatchedRound.WatchOf"/> was asked for, in order.</summary>
     public List<long> Watched { get; } = [];
 
+    /// <summary>Thrown while the round writes its record so far (<see cref="IRecordedRound"/>): for a game that fails there.</summary>
+    public Func<Exception?>? RecordSoFar { get; set; }
+
     public static void Throw(Exception? fault)
     {
         if (fault is not null)
@@ -308,8 +311,16 @@ internal sealed class TakeTurns(ToyFaults? faults = null) : ITableGame
 
     private readonly record struct Hand(int Seat, int Secret, int Points, int Turns);
 
-    private sealed record Round(TakeTurns Game, DealRequest Request, ImmutableArray<Hand> Hands, int Turn, long Clock) : ITableRound, IWatchedRound
+    private sealed record Round(TakeTurns Game, DealRequest Request, ImmutableArray<Hand> Hands, int Turn, long Clock) : ITableRound, IWatchedRound, IRecordedRound
     {
+        /// <summary>Format 9: one byte the turn, then each seat and its secret's low byte — every hand, as a real record has them.</summary>
+        public RoundRecord RecordSoFar()
+        {
+            ToyFaults.Throw(Game.Faults.RecordSoFar?.Invoke());
+            byte[] bytes = [(byte)Turn, .. Hands.SelectMany(hand => new[] { (byte)hand.Seat, (byte)hand.Secret })];
+            return new RoundRecord(9, bytes);
+        }
+
         private int ToAct => Hands[Turn % Hands.Length].Seat;
 
         public RoundStep Begin()

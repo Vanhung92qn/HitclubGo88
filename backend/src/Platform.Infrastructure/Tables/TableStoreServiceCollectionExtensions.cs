@@ -27,4 +27,14 @@ public static class TableStoreServiceCollectionExtensions
         services.AddHostedService<DoubtResolverService>();
         return services;
     }
+
+    /// <summary>
+    /// The worker's carrying out of the admin's void orders (<see cref="CardVoidOrderService"/>, V211). Requires
+    /// <see cref="AddCardTableStore"/> (or <see cref="AddCardTableDoubtResolver"/>) before it.
+    /// </summary>
+    public static IServiceCollection AddCardVoidOrders(this IServiceCollection services)
+    {
+        services.AddHostedService<CardVoidOrderService>();
+        return services;
+    }
 }

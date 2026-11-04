@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import type { CardOpenTable, CardTables as Tables } from './api'
+import CardLiveView from './CardLiveView'
 import { ago, CARD_GAMES, clock, gameName, money, who } from './cardGames'
 
 const REFRESH_MS = 5000
@@ -24,6 +25,8 @@ export default function CardTables({ onExpired }: { onExpired: () => void }): Re
   const [game, setGame] = useState<number>(0)
   const [show, setShow] = useState<Show>('all')
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
+  const [watching, setWatching] = useState<CardOpenTable | null>(null)
+  const [said, setSaid] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -63,6 +66,35 @@ export default function CardTables({ onExpired }: { onExpired: () => void }): Re
   }
 
   const all = page?.tables ?? []
+  // The table watched live, as the latest read has it (its seats move): the last one known once it is gone.
+  const watched = watching ? all.find((t) => t.tableId === watching.tableId) ?? watching : null
+
+  function close(t: CardOpenTable): void {
+    const note = window.prompt(
+      `Đóng bàn #${t.tableId} (${gameName(t.gameId)}, mức ${money(t.stake)})?\n` +
+        (t.round ? `Ván #${t.round.roundId} đang chơi sẽ bị huỷ và hoàn tiền giữ cho mọi ghế. ` : '') +
+        'Người ngồi được đưa ra khỏi bàn.\n\nLý do (không bắt buộc):',
+      '',
+    )
+    if (note === null) {
+      return
+    }
+    api.closeCardTable(t.tableId, note).then((r) => {
+      if (r.ok) {
+        setSaid(
+          r.value === 'asking'
+            ? `Đã yêu cầu máy chủ bàn đóng bàn #${t.tableId}: nó đóng ở nhịp kế (vài giây).`
+            : r.value === 'asked'
+              ? `Bàn #${t.tableId} đã được yêu cầu đóng từ trước, đang chờ máy chủ bàn.`
+              : `Bàn #${t.tableId} đã đóng.`,
+        )
+      } else if (r.status === 401) {
+        onExpired()
+      } else {
+        setSaid(r.status === 403 ? 'Cần quyền superadmin để đóng bàn.' : `Không đóng được bàn #${t.tableId} (${r.error}).`)
+      }
+    })
+  }
   const tables = all.filter((t) =>
     (game === 0 || t.gameId === game)
     && (show === 'all' || (show === 'playing' && t.round !== null) || (show === 'people' && people(t) > 0) || (show === 'bots' && people(t) === 0)))
@@ -86,6 +118,13 @@ export default function CardTables({ onExpired }: { onExpired: () => void }): Re
       {error ? (
         <div className="card card-pad reveal" style={{ color: 'var(--danger)', marginBottom: '1rem' }} role="alert">{error}</div>
       ) : null}
+      {said ? (
+        <div className="card card-pad reveal" style={{ marginBottom: '1rem' }} role="status">
+          {said} <button type="button" className="btn sm" onClick={() => setSaid('')}>OK</button>
+        </div>
+      ) : null}
+
+      {watched ? <CardLiveView table={watched} onClose={() => setWatching(null)} onExpired={onExpired} /> : null}
 
       <div className="card card-pad reveal d1" style={{ marginBottom: '1rem', display: 'flex', gap: '.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <label className="row-confirm">
@@ -149,6 +188,14 @@ export default function CardTables({ onExpired }: { onExpired: () => void }): Re
                 {open.has(t.tableId) ? (
                   <tr>
                     <td colSpan={8} style={{ background: 'var(--surface-2, transparent)' }}>
+                      <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', margin: '.35rem 0' }}>
+                        <button type="button" className="btn sm primary" onClick={() => { setWatching(t); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+                          Xem trực tiếp (có bài úp)
+                        </button>
+                        <button type="button" className="btn sm" disabled={t.closeRequestedAt !== null} onClick={() => close(t)}>
+                          {t.closeRequestedAt ? 'Đang đóng…' : 'Đóng bàn'}
+                        </button>
+                      </div>
                       <table className="tbl" style={{ margin: '.25rem 0' }}>
                         <thead>
                           <tr>

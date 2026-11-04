@@ -94,6 +94,8 @@ builder.Services.AddLedgerCompaction(builder.Configuration);
 // Rounds of the card tables left playing under a closed table, ended every 15 s whatever became of their host
 // (docs/THIET-KE-P6.md §5.16) — beside each host's own pass: both are safe at once (DoubtResolverService).
 builder.Services.AddCardTableDoubtResolver();
+// The admin's orders to void a stuck card round (docs/THIET-KE-ADMIN-GAME-BAI.md §7): the same operator void as tables-void.
+builder.Services.AddCardVoidOrders();
 builder.Services.AddIdentityHousekeeping();
 
 // Every bot's login kept alive every half hour — the whole reserve, whichever games are on (docs/THIET-KE-BOT-CHUNG.md §2.1):

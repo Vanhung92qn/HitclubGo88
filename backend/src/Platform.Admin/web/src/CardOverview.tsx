@@ -38,6 +38,35 @@ function warnings(overview: Overview): string[] {
 export default function CardOverview({ onExpired }: { onExpired: () => void }): ReactNode {
   const [page, setPage] = useState<Overview | null>(null)
   const [error, setError] = useState('')
+  const [said, setSaid] = useState('')
+
+  function flip(g: CardGameGlance): void {
+    const open = !g.open
+    const note = window.prompt(
+      open
+        ? `MỞ ${gameName(g.gameId)}? Các bàn lại chia ván mới.\n\nGhi chú (không bắt buộc):`
+        : `ĐÓNG ${gameName(g.gameId)}? Các bàn thôi chia ván mới; ván đang chơi vẫn chơi tới cùng, không ván nào bị huỷ.\n\nGhi chú (không bắt buộc):`,
+      '',
+    )
+    if (note === null) {
+      return
+    }
+    api.setCardGameSwitch(g.gameId, open, note).then((r) => {
+      if (r.ok) {
+        setSaid(`${gameName(g.gameId)}: ${r.value === 'opened' ? 'đã mở' : r.value === 'closed' ? 'đã đóng' : 'không đổi'}. Trang cập nhật trong vài giây.`)
+      } else if (r.status === 401) {
+        onExpired()
+      } else {
+        setSaid(
+          r.status === 409
+            ? `${gameName(g.gameId)}: không mở được — không máy chủ bàn nào đang phục vụ.`
+            : r.status === 403
+              ? 'Cần quyền superadmin để mở/đóng game.'
+              : `${gameName(g.gameId)}: không đổi được công tắc (${r.error}).`,
+        )
+      }
+    })
+  }
 
   useEffect(() => {
     let alive = true
@@ -107,6 +136,12 @@ export default function CardOverview({ onExpired }: { onExpired: () => void }): 
         ))}
       </div>
 
+      {said ? (
+        <div className="card card-pad reveal" style={{ marginBottom: '1rem' }} role="status">
+          {said} <button type="button" className="btn sm" onClick={() => setSaid('')}>OK</button>
+        </div>
+      ) : null}
+
       {look.length > 0 ? (
         <div className="card card-pad reveal" style={{ marginBottom: '1rem', borderColor: 'var(--warning)' }} role="status">
           <div className="t-h" style={{ marginBottom: '.35rem' }}>Cần xem</div>
@@ -141,7 +176,10 @@ export default function CardOverview({ onExpired }: { onExpired: () => void }): 
                   <div className="nm">{gameName(g.gameId)}</div>
                   <div className="id">#{g.gameId}{g.oldestInPlaySince && page ? ` · ván lâu nhất ${ago(g.oldestInPlaySince, page.at)}` : ''}</div>
                 </td>
-                <td><span className={`pill ${g.open ? 'ok' : 'fail'}`}>{g.open ? 'Mở' : 'Đóng'}</span></td>
+                <td>
+                  <span className={`pill ${g.open ? 'ok' : 'fail'}`}>{g.open ? 'Mở' : 'Đóng'}</span>{' '}
+                  <button type="button" className="btn sm" onClick={() => flip(g)}>{g.open ? 'Đóng game' : 'Mở game'}</button>
+                </td>
                 <td>
                   {g.botsOn === null ? <span className="muted-sm">chưa có bot</span> : <span className={`pill ${g.botsOn ? 'ok' : 'wait'}`}>{g.botsOn ? 'Bật' : 'Tắt'}</span>}
                 </td>
