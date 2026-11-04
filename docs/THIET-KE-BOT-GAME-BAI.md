@@ -723,6 +723,8 @@ Tố lừa so với không tố lừa, 2 ghế: **+192 ± 55** (24.000 bộ bài
 - Chưa có số đo đầu–cuối kiểu §4.9 (bàn thật + cần gạt, 60 ván mỗi ô), chỉ có bài bàn thật: bot không bị máy đánh hộ khi nghĩ ở mức tối đa, ván nhả 5 ván người thắng ít nhất 4, ván thường bài mạnh nhất về bot.
 - Admin đặt mức nghĩ thấp nhất vượt đồng hồ (ô cho tới 60 s) thì mọi game đều bị máy đánh hộ: `CardBotThinking.Over` để mức thấp thắng `MostThink`. Có từ trước, không sửa ở đây.
 
+**Lên production 2026-11-05** (`943c84a`, migration `20261105100000_PokerBots`); kho bot 450; dòng cài đặt tắt cho tới khi chủ dự án bật.
+
 **Mã:** `Games.Poker/SeatMemory.cs` (`SeatMemory`, `PokerOdds`, `HoleStrength`) · `Brains.cs` · `SuperExpertBrain.cs` · `Platform.GameHost/Games/Poker/PokerBotPlayer.cs`, `PokerBotGame.cs` · `Persistence/Sql/V111_poker_bots.sql`.
 **Test:** `Games.Poker.Tests/BotBrainTests`, `SuperExpertBrainTests` · `Platform.GameHost.Tests/CardBots/PokerBotPlayerTests` (150 ván thật, điều bot nhớ khớp trạng thái luật) · `CardBotTableTests` (bàn, bể giữ ván dàn trên river, nghĩ tối đa, nhả, ván thường, không đánh mù).
 

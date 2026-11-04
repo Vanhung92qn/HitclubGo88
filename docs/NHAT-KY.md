@@ -5,7 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-02 — Bot Poker (gid 6): Mới tập, Mốc, Cao thủ, Siêu cao thủ, V111; CHƯA deploy
+## 2026-11-05 — Bot Poker lên production (`943c84a`), kho bot 450; bot Poker còn TẮT chờ chủ dự án bật
+
+- **Việc**: chủ dự án "cho phép deploy". Gộp `origin/main` `3d2f0a4` (69 commit: xem giữa ván, mục admin Game bài, V210–V212) vào
+  `game/poker-bots`; chỉ `LiveMigrationTests` và nhật ký xung đột. Migration đổi mã thành **`20261105100000_PokerBots`** (prod đã áp
+  V210–V212 có mốc sau mốc cũ `20261102100000`); SQL vẫn V111. Đẩy `HEAD:main` (fast-forward), deploy `--without-staging --without-ci`
+  từ bản clone sạch `C:\deploy-poker` (`checkout -B main origin/main`).
+- **Kiểm trước khi đẩy** (trên bản gộp): build 0 cảnh báo; luật Poker 92, bộ đọc bot 12, bàn bot Poker 7, bàn Poker 17, kiến trúc 69,
+  cài đặt bot 4, `LiveMigrationTests` 11 — đều xanh; cổng đường cấm chỉ báo ba tệp migration của làn; ba tệp đóng băng không đổi.
+- **Kiểm sau deploy**: `live api revision = 943c84a`, gamehost xanh `943c84a`; game-probe PASS 24 game; migration
+  `20261105100000_PokerBots` có trong `__EFMigrationsHistory`; dòng `card_bot_settings` của game 6 tắt, 60–200 mức cược; 0 dòng Error
+  ở gamehost và worker sau 15 phút; `create-bots 450 20000000 500000000` ⇒ `created 150, failed 0, totalNow 450, minted 22.757.209.000`;
+  đối soát chạy tay sạch: 14.210 tài khoản, 607.777 giao dịch, outbox 0.
+- **Còn lại**: chủ dự án bật Poker ở trang "Bot game bài" rồi chơi thử. Chưa có ván Poker nào với bot trên prod, chưa thử client thật.
+
+## 2026-11-02 — Bot Poker (gid 6): Mới tập, Mốc, Cao thủ, Siêu cao thủ, V111 (lên production 2026-11-05, mục trên)
 
 - **Việc**: Poker có bot như 5 game kia (chủ dự án "theo đề xuất": mua 60–200 mức cược, có tố lừa, thêm khoảng 150 bot, dòng cài đặt tắt sẵn). Thiết kế và số đo: `THIET-KE-BOT-GAME-BAI.md` §5.6.
 - **Chỗ khác kế hoạch đã trình**: kế hoạch viết "não Cao thủ" mà quên phần F (31/10: một não Siêu cao thủ nhìn bài, biết nhả). Làm theo hướng đã chốt: Siêu cao thủ là não chính, Cao thủ là dự phòng khi bot không có sự thật khớp khung, Mốc và Mới tập là thước đo.
