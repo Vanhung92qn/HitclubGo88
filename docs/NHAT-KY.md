@@ -65,7 +65,7 @@ Chi tiết: `THIET-KE-HU.md` (viết lại tại chỗ). Chỉ tài liệu — *
 - **Nghiệp vụ đổi**:
   - Hũ vẫn là con số ảo, vẫn chỉ nổ khi admin đặt lệnh.
   - Nổ thì chia cho **mọi người** cược cửa nổ theo tiền cược, khách ảo và người thật cùng một luật.
-  - Phần người thật là xu thật: `HouseCapital` → `PlayerMain`, một giao dịch mỗi lần nổ, tham chiếu `JackpotPop` (19), commit
+  - Phần người thật là xu thật: `HouseCapital` → `PlayerMain`, một giao dịch mỗi lần nổ, tham chiếu `JackpotPop` (24), commit
     ngay trước quyết toán ván nổ.
   - Bỏ cổng chặn người thật.
   - Thứ tự lúc khoá: chỉnh cầu > nổ hũ > auto thua. Xóc Đĩa không đặt bát khi nổ nên không huỷ vì chỉnh cầu / auto thua.
