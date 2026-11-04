@@ -1,3 +1,4 @@
+using System.Globalization;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 
@@ -13,6 +14,10 @@ namespace Platform.Admin;
 ///   a page is the rounds below <c>before</c> (a round id).</item>
 /// <item><c>GET /api/admin/card-rounds/{id}</c> — one round in full, and its record read by the game's own transcript: the
 ///   deal (every hand) and every step (<see cref="CardReplays"/>).</item>
+/// <item><c>GET /api/admin/card-stats?from=&amp;to=&amp;game=</c> — business day by business day, and stake by stake, over
+///   [from, to] (Vietnam time; the last 7 days by default, 92 at most).</item>
+/// <item><c>GET /api/admin/card-players?from=&amp;to=&amp;game=&amp;search=&amp;bots=1</c> — the players of the card games over
+///   the range, most rounds first.</item>
 /// </list>
 /// Each needs a session.
 /// </summary>
@@ -23,6 +28,10 @@ public static class AdminCardTableEndpoints
     public const string RoundsPath = "/api/admin/card-rounds";
     public const string RoundPath = "/api/admin/card-rounds/{id:long}";
     public const int RoundsPerPage = 50;
+    public const string StatsPath = "/api/admin/card-stats";
+    public const string PlayersPath = "/api/admin/card-players";
+    public const int DefaultDays = 7;
+    public const int MostDays = 92;
 
     public static WebApplication MapAdminCardTableEndpoints(this WebApplication app)
     {
@@ -32,6 +41,8 @@ public static class AdminCardTableEndpoints
         app.MapGet(TablesPath, TablesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(RoundsPath, RoundsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(StatsPath, StatsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PlayersPath, PlayersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -108,6 +119,80 @@ public static class AdminCardTableEndpoints
             replay));
     }
 
+    private static async Task<IResult> StatsAsync(HttpContext http, BackofficeAuth auth, CardStatsAdmin stats, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (RangeOf(http, calendar, time) is not { } range)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var game = GameOf(http);
+        var days = await stats.DaysAsync(range.Days, game, ct).ConfigureAwait(false);
+        var stakes = await stats.StakesAsync(range.Days[0].Since, range.Days[^1].Until, game, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new StatsResponse(range.From, range.To, days, stakes));
+    }
+
+    private static async Task<IResult> PlayersAsync(HttpContext http, BackofficeAuth auth, CardStatsAdmin stats, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (RangeOf(http, calendar, time) is not { } range)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var players = await stats.PlayersAsync(
+            range.Days[0].Since,
+            range.Days[^1].Until,
+            GameOf(http),
+            http.Request.Query["search"].ToString(),
+            http.Request.Query["bots"] == "1",
+            ct).ConfigureAwait(false);
+        return TypedResults.Ok(new PlayersResponse(range.From, range.To, players));
+    }
+
+    // The business days [from, to] of the query, each with the instants it runs over (the calendar's, Vietnam time): the last
+    // DefaultDays days to today when neither is given; null when a date does not read, to is before from, or it spans more than MostDays.
+    private static (DateOnly From, DateOnly To, CardStatsDay[] Days)? RangeOf(HttpContext http, BusinessCalendar calendar, TimeProvider time)
+    {
+        var today = calendar.BusinessDayOf(time.GetUtcNow());
+        var query = http.Request.Query;
+        DateOnly from, to;
+        if (string.IsNullOrEmpty(query["from"]) && string.IsNullOrEmpty(query["to"]))
+        {
+            (from, to) = (today.AddDays(1 - DefaultDays), today);
+        }
+        else if (!DateOnly.TryParseExact(query["from"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out from)
+            || !DateOnly.TryParseExact(query["to"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out to))
+        {
+            return null;
+        }
+
+        if (to < from || to.DayNumber - from.DayNumber >= MostDays)
+        {
+            return null;
+        }
+
+        var days = new CardStatsDay[to.DayNumber - from.DayNumber + 1];
+        for (var i = 0; i < days.Length; i++)
+        {
+            var day = from.AddDays(i);
+            days[i] = new CardStatsDay(day, calendar.StartOf(day), calendar.StartOf(day.AddDays(1)));
+        }
+
+        return (from, to, days);
+    }
+
+    private static short? GameOf(HttpContext http) => short.TryParse(http.Request.Query["game"], out var game) && game > 0 ? game : null;
+
     /// <summary>The games at a glance, the moment of the read, and the business day's start the "today" numbers count from.</summary>
     public sealed record OverviewResponse(DateTimeOffset At, DateTimeOffset Since, IReadOnlyList<CardGameGlance> Games);
 
@@ -116,6 +201,12 @@ public static class AdminCardTableEndpoints
 
     /// <summary>A page of the round history, newest first; <paramref name="Next"/> is the <c>before</c> of the next page, null on the last.</summary>
     public sealed record RoundsResponse(DateTimeOffset At, IReadOnlyList<CardRoundLine> Rounds, long? Next);
+
+    /// <summary>The business days [<paramref name="From"/>, <paramref name="To"/>]: game by game each day, and stake by stake over all of them.</summary>
+    public sealed record StatsResponse(DateOnly From, DateOnly To, IReadOnlyList<CardDayStat> Days, IReadOnlyList<CardStakeStat> Stakes);
+
+    /// <summary>The players of the card games over the business days [<paramref name="From"/>, <paramref name="To"/>].</summary>
+    public sealed record PlayersResponse(DateOnly From, DateOnly To, IReadOnlyList<CardPlayerStat> Players);
 
     /// <summary>One round in full; <paramref name="Replay"/> is its record as the game reads it, null when it has none (not settled).</summary>
     public sealed record RoundResponse(

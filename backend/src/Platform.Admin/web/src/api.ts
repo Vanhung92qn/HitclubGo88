@@ -1358,3 +1358,82 @@ export async function getCardRound(roundId: number): Promise<Result<CardRound>> 
   const res = await fetch(`/api/admin/card-rounds/${roundId}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as CardRound } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---- Card games: statistics and players (docs/THIET-KE-ADMIN-GAME-BAI.md, step 4) ----
+
+export type CardDayStat = {
+  day: string
+  gameId: number
+  settled: number
+  withPeople: number
+  voided: number
+  rake: number
+  stagedRake: number
+  peopleNet: number
+  botNet: number
+  people: number
+  seats: number
+  averageSeconds: number
+  personTurns: number
+  personMachineTurns: number
+}
+
+export type CardStakeStat = { gameId: number; stake: number; settled: number; withPeople: number; rake: number; peopleNet: number; botNet: number; people: number }
+
+export type CardStats = { from: string; to: string; days: CardDayStat[]; stakes: CardStakeStat[] }
+
+export type CardPlayerGame = { gameId: number; rounds: number; won: number; net: number }
+
+export type CardPlayerStat = {
+  playerId: number
+  username: string
+  displayName: string
+  kind: number
+  label: number | null
+  rounds: number
+  won: number
+  lost: number
+  net: number
+  rake: number
+  turns: number
+  machineTurns: number
+  lastPlayed: string
+  balance: number
+  seatedGame: number | null
+  seatedTable: number | null
+  games: CardPlayerGame[]
+}
+
+export type CardPlayers = { from: string; to: string; players: CardPlayerStat[] }
+
+/** from / to: business days "yyyy-MM-dd" (Vietnam time); both empty for the last 7 days. */
+export type CardRange = { from?: string; to?: string; game?: number }
+
+function rangeQuery(range: CardRange): URLSearchParams {
+  const query = new URLSearchParams()
+  if (range.from && range.to) {
+    query.set('from', range.from)
+    query.set('to', range.to)
+  }
+  if (range.game) {
+    query.set('game', String(range.game))
+  }
+  return query
+}
+
+export async function getCardStats(range: CardRange): Promise<Result<CardStats>> {
+  const res = await fetch(`/api/admin/card-stats?${rangeQuery(range).toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardStats } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getCardPlayers(range: CardRange & { search?: string; bots?: boolean }): Promise<Result<CardPlayers>> {
+  const query = rangeQuery(range)
+  if (range.search?.trim()) {
+    query.set('search', range.search.trim())
+  }
+  if (range.bots) {
+    query.set('bots', '1')
+  }
+  const res = await fetch(`/api/admin/card-players?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardPlayers } : { ok: false, error: await errorCode(res), status: res.status }
+}

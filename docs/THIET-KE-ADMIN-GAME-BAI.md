@@ -1,5 +1,5 @@
 # Thiết kế: Mục admin "Game bài"
-Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–3 xong trên nhánh `work/card-watch`, bước 4–6 chưa làm.
+Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–4 xong trên nhánh `work/card-watch`, bước 5–6 chưa làm.
 
 > Bối cảnh sandbox: xu ảo, chủ dự án = admin = người chơi duy nhất (`TINH-NANG-CHO-PHEP.md`). Xem bài úp ở trang admin là tính
 > năng được duyệt.
@@ -10,7 +10,8 @@ Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–3 xong trên
 3. Nguồn dữ liệu (V210)
 4. Bước 2 — Tổng quan + Bàn & ván dở (đã làm)
 5. Bước 3 — Lịch sử ván + phát lại (đã làm)
-6. Bước 4–6 (chưa làm)
+6. Bước 4 — Thống kê + Người chơi (đã làm)
+7. Bước 5–6 (chưa làm)
 
 ---
 
@@ -26,7 +27,7 @@ Plan 6 bước, chủ dự án duyệt 2026-11-03 ("Duyệt, làm lần lượt"
 | 1 | Vào giữa ván thấy bài trên bàn (server + client, cả 7 game) | **LIVE** 2026-11-05 (`NHAT-KY.md`) |
 | 2 | Nhóm menu "Game bài": Tổng quan + Bàn & ván dở (chỉ đọc DB) | Mã xong trên nhánh, chưa deploy |
 | 3 | Lịch sử ván + phát lại từ `card_round.record` | Mã xong trên nhánh, chưa deploy |
-| 4 | Thống kê + Người chơi game bài | Chưa làm |
+| 4 | Thống kê + Người chơi game bài | Mã xong trên nhánh, chưa deploy |
 | 5 | Xem bàn trực tiếp (có bài úp) + thao tác: đóng bàn, huỷ ván kẹt, đóng/mở game bài | Chưa làm |
 | 6 | Vận hành: máy chủ bàn, lịch sử công tắc, ván cách ly, ván lâu, chip kẹt, mua chip, báo quây, nhật ký, đối soát gần nhất | Chưa làm |
 
@@ -128,6 +129,43 @@ thêm một lời gọi `CardReplays.` ở tệp khác thì `BackofficeReplayTes
 - Trang phát lại được xem trong Chrome không giao diện, với dữ liệu phát lại thật: Tiến Lên, Phỏm, Poker, Xì Tố, Mậu Binh.
 - Năm truy vấn chạy dưới `backoffice_app` trên DB production, trong một giao dịch rồi `ROLLBACK`.
 
-## 6. Bước 4–6 (chưa làm)
+## 6. Bước 4 — Thống kê + Người chơi (đã làm)
+
+**Quy ước số**:
+- Một ván tính vào **ngày nó kết thúc** (`ended_at`).
+- Ngày là ngày nghiệp vụ giờ Việt Nam. Mốc mỗi ngày do `BusinessCalendar` tính ở C#, rồi truyền vào SQL thành mảng
+  `[since, until)`. SQL không tự tính ngày (quy tắc 14).
+- Mọi số tiền lấy từ cột đã quyết toán (`card_round.rake`, `card_round_seat.net`). Trang không tính lại tiền.
+
+**Backend** `Platform.Infrastructure/Backoffice/CardStatsAdmin.cs`:
+- `DaysAsync`: mỗi ngày × game (`CardDayStat`) gồm:
+  - ván xong, ván có người, ván huỷ;
+  - phế, và phế của ván dàn sẵn (chỉ bot);
+  - ròng của người, ròng của bot ở ván có người;
+  - số người khác nhau, số ghế được chia;
+  - thời lượng trung bình của một ván;
+  - lượt của người, và số lượt máy đánh hộ trong đó.
+- `StakesAsync`: mỗi game × mức cược (`CardStakeStat`) trên cả khoảng ngày.
+- `PlayersAsync`: mỗi người (`CardPlayerStat`), nhiều ván nhất trước, tối đa 300 người:
+  - ván, thắng / thua, ròng, phế đã trả, lượt máy đánh hộ, lần cuối chơi;
+  - số dư ví và bàn đang ngồi;
+  - chia theo từng game (`CardPlayerGame`).
+  Có lọc tìm (id, hoặc một phần tên đăng nhập / tên hiện) và tuỳ chọn gồm cả bot.
+- Endpoint: `GET /api/admin/card-stats` và `GET /api/admin/card-players`.
+  - Tham số `from` / `to` (`yyyy-MM-dd`) và `game`. Mặc định là 7 ngày tới hôm nay; tối đa 92 ngày.
+  - `card-players` có thêm `search` và `bots=1`.
+
+**Trang**:
+- "Thống kê" (`CardStats.tsx`): 4 ô số; bảng theo game; bảng theo ngày (bấm một ngày để tách theo game); bảng theo mức cược.
+- "Người chơi" (`CardPlayers.tsx`): bấm một người để xem số liệu từng game và 50 ván gần nhất. Bấm một ván trong đó để mở
+  `CardRoundView` (phát lại).
+- Hai trang dùng chung bộ chọn khoảng ngày `CardRangePicker.tsx`: Từ, Đến, Game; nút nhanh Hôm nay / 7 ngày / 30 ngày.
+
+**Đã kiểm**:
+- Bốn truy vấn chạy dưới `backoffice_app` trên DB production, trong giao dịch rồi `ROLLBACK`. Truy vấn theo ngày 7 ngày chạy
+  160 ms.
+- Tìm "game3" ra admingame3 với 23 ván trong 7 ngày.
+
+## 7. Bước 5–6 (chưa làm)
 
 Ghi thiết kế vào đây khi bắt đầu từng bước.

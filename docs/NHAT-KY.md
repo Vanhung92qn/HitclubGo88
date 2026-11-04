@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mục admin "Game bài": Thống kê + Người chơi (bước 4 của plan)
+
+Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §6. Nhánh `work/card-watch`, **chưa deploy**.
+
+- **Việc gì**:
+  - Trang "Thống kê": theo game, theo ngày (tách được theo game), theo mức cược. Có ván, phế, phế dàn sẵn, ròng người / bot,
+    lượt người, ghế mỗi ván, thời lượng trung bình, phần lượt máy đánh hộ.
+  - Trang "Người chơi": từng người trong khoảng ngày. Mở một người để xem từng game và 50 ván gần nhất; mở một ván để phát lại.
+- **Tệp chính**: `CardStatsAdmin.cs`; hai endpoint trong `AdminCardTableEndpoints.cs`; `CardStats.tsx`, `CardPlayers.tsx`,
+  `CardRangePicker.tsx`.
+- **Nghiệp vụ**: không đổi; chỉ đọc. Không thêm migration.
+- **Kiểm**:
+  - Truy vấn chạy dưới `backoffice_app` (rollback): theo ngày 160 ms cho 7 ngày; 50 dòng theo mức cược.
+  - Tìm "game3" ra admingame3, 23 ván.
+  - SPA `tsc` + `vite build` sạch.
+- **Đánh đổi / cạm bẫy**:
+  - Mốc ngày tính ở C# (`BusinessCalendar`) và truyền vào SQL thành mảng, không dùng `AT TIME ZONE` trong SQL (quy tắc 14).
+  - "Lượt người" cộng số người khác nhau của từng ngày × game, nên một người chơi ba ngày được đếm ba lần. Trang ghi rõ điều
+    này; số người thật nằm ở trang "Người chơi".
+  - Gói JS của SPA vượt ngưỡng cảnh báo 500 kB của Vite. Đây chỉ là cảnh báo, build vẫn qua; chưa tách gói.
+
 ## 2026-11-05 — Mục admin "Game bài": Lịch sử ván + phát lại từng nước (bước 3 của plan)
 
 Thiết kế và chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §5. Nhánh `work/card-watch`, **chưa deploy**.
