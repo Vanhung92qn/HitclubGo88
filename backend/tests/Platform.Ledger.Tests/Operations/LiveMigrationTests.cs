@@ -301,7 +301,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V111, after it: Poker's row of bot settings, off — one row of a small table, no lock a running round holds.</summary>
     private const string PokerBots = "20261105100000_PokerBots";
     /// <summary>V173, after it: the mini slots' bots — a new table, functions and grants, the board replaced; no table a spin reads is altered.</summary>
-    private const string MiniSlotBots = "20261105120000_MiniSlotBots";
+    private const string MiniSlotBots = "20261105130000_MiniSlotBots";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 

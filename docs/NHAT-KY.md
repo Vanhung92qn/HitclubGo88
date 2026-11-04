@@ -16,7 +16,7 @@ Mục mới nhất ở trên cùng.
   - Caddy báo `connect: connection refused` tới container admin lúc 2026-11-04T20:14:07Z. Đúng giây đó admin, api, worker và gamehost-green khởi động lại (đợt deploy bot Poker). Trong 12 giờ chỉ có đúng 1 lần 502.
   - Lỗi thật nằm ở trang: lần đọc thành công không xoá dòng lỗi, nên một lần hỏng lúc deploy treo dòng lỗi mãi.
   - Trang mới báo "Mất kết nối — đang thử lại" chỉ khi lần đọc gần nhất hỏng, và tự hết khi đọc lại được.
-- **Bot quay hũ** (thiết kế ở `docs/THIET-KE-MINI-SLOT.md` §12, V173 `20261105120000_MiniSlotBots`):
+- **Bot quay hũ** (thiết kế ở `docs/THIET-KE-MINI-SLOT.md` §12, V173 `20261105130000_MiniSlotBots`):
   - Người lái: `SlotBotDriver` trên game host, chỉ host giữ khoá tư vấn `SLOTBOTS` mới lái.
   - Kế hoạch: `SlotBotPlan` tính nhịp 40 s / 90 s / 4 phút ở giờ đông, theo đường cong `BotAudience.OfDay`. Phần góp 11 / 244 / 6.510 mỗi lượt để hũ tăng 3% mầm/ngày. Bot nổ trung bình 3 / 7 / 14 ngày một lần.
   - Đường tiền: `SlotBotTerms` trên lệnh quay, store nhận khi đăng ký đóng và người quay là bot (`kind = 2`, đọc trong giao dịch). Điều khoản đi vào nội dung băm của khoá.
