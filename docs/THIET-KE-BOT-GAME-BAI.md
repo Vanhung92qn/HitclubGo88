@@ -748,6 +748,14 @@ Tố lừa so với không tố lừa, 2 ghế: **+192 ± 55** (24.000 bộ bài
 
 **Không làm:** "Cao thủ" đọc lần tố (đã bị §4.9 thay); nhớ thói quen từng người.
 
+**Lên production 2026-11-05** (`2f63583`, migration `20261102120000_XiToBots`), bot gid 7 **bật**. Kiểm sống trên DB: bot ngồi chờ 9 bàn, ván dàn
+sẵn giữ ở vòng cuối rồi quyết toán, 0 nước máy, đối soát sạch (`NHAT-KY.md`).
+
+**Cách thử (chủ dự án):** vào Xì Tố, mức 100–5K. (1) Ô sảnh có số bot; bấm vào thấy bot ngồi, có lúc đang chơi dở. (2) Mua chip, sẵn sàng:
+bot chọn lá lật trong thanh 10 s (không phải máy lật), cược sau khi lá đáp, nghĩ lâu hơn khi tố. (3) Thử tố lớn, úp, tất tay; xem bot có lúc
+theo cược nhỏ khi đang sau, có lúc xem thay vì tố khi đang dẫn. (4) Rời bàn: bot còn lại chơi tiếp, vào lại thấy họ đang chơi. Thấy chỗ lộ
+bot (lật lá, nhịp, cách cược) thì báo để chỉnh.
+
 ## 6. Đo "cao thủ": sàn đấu
 
 - **Chạy như bàn thật.** Mỗi game một sàn đấu ngoài tuyến chạy CHÍNH `ITableRound` của game (`Begin`, `Handle`, `Elapsed` — một giá

@@ -5,7 +5,17 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-02 — Bot Xì Tố (gid 7): một não Siêu cao thủ, bộ đọc khung, V121 (nhánh `game/xito-bots`, CHƯA deploy)
+## 2026-11-05 — Bot Xì Tố (gid 7): một não Siêu cao thủ, bộ đọc khung, V121 — LIVE prod `2f63583`, bot gid 7 BẬT
+
+- **Lên production 2026-11-05** (chủ dự án: "cho phép deploy"): rebase lên `main` hai lần (lần hai sau bot Poker `943c84a`: hợp danh
+  sách game `[1, 2, 4, 5, 6, 7, 8]`, đăng ký cả hai bot, mục thiết kế Xì Tố thành §5.7), `origin/main` fast-forward = `2f63583`, deploy
+  `--without-staging --without-ci` từ bản clone sạch `C:\deploy-xito`. gamehost-green, worker, admin, api chạy `2f63583`; api trả đúng
+  commit; game-probe PASS 24 game. `__EFMigrationsHistory` có `20261102120000_XiToBots`; dòng gid 7 có mặt, tắt ⇒ bật bằng psql
+  (`updated_by = worker:cockpit`). Dòng Poker (gid 6) KHÔNG đụng: chờ chủ dự án bật. Kho bot 450.
+- **Kiểm sống** (DB production, không người ngồi): sau ~1 phút bot ngồi chờ ở 9 bàn Xì Tố (100 → 100K, 1–2 bot mỗi bàn); 8 ván dàn sẵn
+  trong 7 phút ở 8 mức; 5 ván đầu quyết toán sau khi giữ ~6,5 phút ở vòng cuối (`HoldMost` 6 phút) rồi bot tự đánh nốt: 10–15 nước mỗi
+  ván, **0 nước máy**, tổng net mỗi ván = −phế (vd. 10K: −200 / phế 200). Đối soát sổ cái sạch ba lượt liền (14.333 tài khoản).
+  Log gamehost 30 phút: 0 dòng lỗi. **Chưa kiểm bằng client thật** (giao chủ dự án: §5.7 cách thử).
 
 - **Việc** (chủ dự án: "Game xì tố chưa thấy bot", rồi "theo đề xuất"): thiết kế ở `THIET-KE-BOT-GAME-BAI.md` §5.7. `Games.XiTo`: `SeatMemory`,
   `XiToOdds`, `HandKeys`, `BaselineBrain`, `NoviceBrain`, `SuperExpertBrain`. Host: `XiToBotPlayer`, `XiToBotGame`, `XiToClock.LatestReveal`, một dòng
