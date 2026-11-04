@@ -22,6 +22,7 @@ import CardTablesPage from './CardTables'
 import CardRoundsPage from './CardRounds'
 import CardStatsPage from './CardStats'
 import CardPlayersPage from './CardPlayers'
+import CardOperationsPage from './CardOperations'
 import * as api from './api'
 import type { AdminUser } from './api'
 
@@ -247,7 +248,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'aviator' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'aviator' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -285,6 +286,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'cardrounds', icon: 'search', label: 'Lịch sử ván', group: 'Game bài' },
   { view: 'cardstats', icon: 'chart', label: 'Thống kê', group: 'Game bài' },
   { view: 'cardplayers', icon: 'users', label: 'Người chơi', group: 'Game bài' },
+  { view: 'cardops', icon: 'cog', label: 'Vận hành', group: 'Game bài' },
   { view: 'cardbots', icon: 'bot', label: 'Bot game bài', group: 'Game bài' },
   { view: 'carddeal', icon: 'trophy', label: 'Can thiệp game bài', group: 'Game bài' },
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
@@ -503,6 +505,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <CardStatsPage onExpired={onSignedOut} />
           ) : view === 'cardplayers' ? (
             <CardPlayersPage onExpired={onSignedOut} />
+          ) : view === 'cardops' ? (
+            <CardOperationsPage onExpired={onSignedOut} />
           ) : view === 'carddeal' ? (
             <CardDealPage onExpired={onSignedOut} />
           ) : view === 'cardbots' ? (

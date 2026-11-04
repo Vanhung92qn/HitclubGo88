@@ -1500,3 +1500,43 @@ export async function getCardVoidOrders(): Promise<Result<CardVoidOrder[]>> {
   const res = await fetch('/api/admin/card-void-orders', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: ((await res.json()) as { orders: CardVoidOrder[] }).orders } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---- Card games: operations (docs/THIET-KE-ADMIN-GAME-BAI.md, step 6) ----
+
+/** state: 0 stopped · 1 serving · 2 retiring. */
+export type CardHostLine = {
+  slot: number
+  state: number
+  epoch: number
+  heartbeatAt: string | null
+  readyAt: string | null
+  retireBy: string | null
+  suspectAt: string | null
+  openTables: number
+  roundsInPlay: number
+}
+export type CardHostSwitchLine = { id: number; switchedAt: string; fromSlot: number | null; toSlot: number; retireLimitMs: number; retireBy: string | null; switchedBy: string; stopped: number[] }
+/** why: "quarantined" · "in_doubt" (playing under a closed table) · "long". */
+export type CardStuckRound = { roundId: number; gameId: number; tableId: number; stake: number; status: number; dealt: number; heldAt: string; quarantinedAt: string | null; hostSlot: number; why: string }
+export type CardStackLine = { playerId: number; username: string; displayName: string; kind: number; balance: number; tableId: number | null; gameId: number | null; seatedAt: string | null; leftAt: string | null }
+export type CardBuyInLine = { seatRowId: number; n: number; applied: boolean; refusal: number | null; answeredAt: string; playerId: number; displayName: string; kind: number; tableId: number; gameId: number; stake: number }
+export type CardReportLine = { id: number; tableId: number; gameId: number; roundId: number | null; reporterId: number; reporter: string; seated: string; createdAt: string }
+export type CardAuditLine = { id: number; occurredAt: string; actor: string | null; action: string; target: string | null; detail: string | null }
+/** violations: [{check, subject, detail}] · notices: [{subject, detail}], as JSON text. */
+export type ReconcileRunLine = { id: number; ranAt: string; clean: boolean; accounts: number; transactions: number; entries: number; violations: string; notices: string; failed: string | null }
+export type CardOperations = {
+  at: string
+  hosts: CardHostLine[]
+  switches: CardHostSwitchLine[]
+  stuck: CardStuckRound[]
+  stacks: CardStackLine[]
+  buyIns: CardBuyInLine[]
+  reports: CardReportLine[]
+  audit: CardAuditLine[]
+  runs: ReconcileRunLine[]
+}
+
+export async function getCardOperations(): Promise<Result<CardOperations>> {
+  const res = await fetch('/api/admin/card-operations', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardOperations } : { ok: false, error: await errorCode(res), status: res.status }
+}

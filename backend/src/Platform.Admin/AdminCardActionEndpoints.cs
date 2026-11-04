@@ -13,6 +13,8 @@ namespace Platform.Admin;
 ///   (quarantined, in doubt, or whose host is gone); <c>GET /api/admin/card-void-orders</c> — the orders and their answers.</item>
 /// <item><c>POST /api/admin/card-games/{id}/switch</c> <c>{open, note?}</c> — opens or closes a card game: closed, its tables
 ///   deal no new round.</item>
+/// <item><c>GET /api/admin/card-operations</c> — the operations page, read only: table servers and their switches, rounds that
+///   need a look, table stacks holding chips, the newest buy-ins, reports, audited acts and reconciliation runs.</item>
 /// </list>
 /// </summary>
 public static class AdminCardActionEndpoints
@@ -21,6 +23,7 @@ public static class AdminCardActionEndpoints
     public const string VoidPath = "/api/admin/card-rounds/{id:long}/void";
     public const string OrdersPath = "/api/admin/card-void-orders";
     public const string SwitchPath = "/api/admin/card-games/{id:int}/switch";
+    public const string OperationsPath = "/api/admin/card-operations";
 
     public const int LongestNote = 500;
 
@@ -32,6 +35,7 @@ public static class AdminCardActionEndpoints
         app.MapPost(VoidPath, VoidAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(OrdersPath, OrdersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SwitchPath, SwitchAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(OperationsPath, OperationsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -78,6 +82,16 @@ public static class AdminCardActionEndpoints
         }
 
         return TypedResults.Ok(new OrdersResponse(await actions.VoidOrdersAsync(ct).ConfigureAwait(false)));
+    }
+
+    private static async Task<IResult> OperationsAsync(HttpContext http, BackofficeAuth auth, CardOperationsAdmin operations, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return TypedResults.Ok(await operations.ReadAsync(ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> SwitchAsync(int id, HttpContext http, BackofficeAuth auth, CardTableActionsAdmin actions, CancellationToken ct)

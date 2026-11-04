@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mục admin "Game bài": trang Vận hành + lưu lượt đối soát (bước 6, cuối plan)
+
+Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §8–§9. Nhánh `work/card-watch`, **chưa deploy**. Migration V212
+(`20261105020000_ReconcileRuns`).
+
+- **Việc gì**: trang "Vận hành" gồm:
+  - máy chủ bàn, lịch sử chuyển máy chủ;
+  - ván cần xem: cách ly, còn ngờ dưới bàn đã đóng, chơi quá 45 phút;
+  - 12 lượt đối soát gần nhất;
+  - ví bàn đang giữ chip, gồm cả "không còn ghế";
+  - mua chip, báo quây, nhật ký thao tác `card.*`.
+  Worker bắt đầu **lưu** mỗi lượt đối soát vào `report.reconcile_run`, giữ một tuần. Trước đây chỉ có log.
+- **Tệp chính**: `Backoffice/CardOperationsAdmin.cs`, `Reconciliation/ReconcileRunStore.cs`, `ReconciliationService.cs`
+  (tham số tuỳ chọn), endpoint trong `AdminCardActionEndpoints.cs`, `CardOperations.tsx`.
+- **Nghiệp vụ**: không đổi. Lượt đối soát vẫn y nguyên; chỉ thêm một lần ghi sau lượt, và lần ghi đó lỗi thì không ảnh hưởng
+  gì.
+- **Kiểm**:
+  - Tám truy vấn dưới `backoffice_app` và lần ghi dưới `platform_app`, trên DB production, rollback.
+  - Build cả solution sạch; kiến trúc 69/69; SPA build sạch.
+- **Plan 6 bước**: bước 1 LIVE; bước 2–6 mã xong, chờ chủ dự án duyệt deploy. Cách kiểm sau deploy: thiết kế §9.
+
 ## 2026-11-05 — Mục admin "Game bài": xem bàn trực tiếp có bài úp + đóng bàn / huỷ ván kẹt / mở-đóng game (bước 5)
 
 Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §7. Nhánh `work/card-watch`, **chưa deploy**. Migration V211

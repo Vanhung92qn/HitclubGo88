@@ -1,5 +1,5 @@
 # Thiết kế: Mục admin "Game bài"
-Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–5 xong trên nhánh `work/card-watch`, bước 6 chưa làm.
+Ngày: 2026-11-05 · Trạng thái: 🟡 MÃ XONG — bước 1 LIVE; bước 2–6 xong trên nhánh `work/card-watch`, chưa deploy (V210–V212).
 
 > Bối cảnh sandbox: xu ảo, chủ dự án = admin = người chơi duy nhất (`TINH-NANG-CHO-PHEP.md`). Xem bài úp ở trang admin là tính
 > năng được duyệt.
@@ -12,7 +12,8 @@ Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–5 xong trên
 5. Bước 3 — Lịch sử ván + phát lại (đã làm)
 6. Bước 4 — Thống kê + Người chơi (đã làm)
 7. Bước 5 — Xem bàn trực tiếp + thao tác (đã làm)
-8. Bước 6 (chưa làm)
+8. Bước 6 — Vận hành (đã làm)
+9. Cách kiểm sau khi deploy
 
 ---
 
@@ -30,7 +31,7 @@ Plan 6 bước, chủ dự án duyệt 2026-11-03 ("Duyệt, làm lần lượt"
 | 3 | Lịch sử ván + phát lại từ `card_round.record` | Mã xong trên nhánh, chưa deploy |
 | 4 | Thống kê + Người chơi game bài | Mã xong trên nhánh, chưa deploy |
 | 5 | Xem bàn trực tiếp (có bài úp) + thao tác: đóng bàn, huỷ ván kẹt, đóng/mở game bài | Mã xong trên nhánh, chưa deploy (V211) |
-| 6 | Vận hành: máy chủ bàn, lịch sử công tắc, ván cách ly, ván lâu, chip kẹt, mua chip, báo quây, nhật ký, đối soát gần nhất | Chưa làm |
+| 6 | Vận hành: máy chủ bàn, lịch sử công tắc, ván cách ly, ván lâu, chip kẹt, mua chip, báo quây, nhật ký, đối soát gần nhất | Mã xong trên nhánh, chưa deploy (V212) |
 
 Hai lựa chọn chủ dự án đã chốt: xem bàn trực tiếp **hiện cả bài úp**; thao tác gồm **đóng bàn, huỷ ván bị kẹt, đóng/mở game bài**.
 
@@ -236,6 +237,45 @@ Mối nối `IRecordedRound` (`Tables/Abstractions/RecordedRound.cs`):
 - Một ván đang chơi hoặc bị cách ly (`CardRoundView`): ô "Huỷ ván & hoàn tiền".
 - "Lịch sử ván": danh sách "Lệnh huỷ ván" kèm câu trả lời của worker.
 
-## 8. Bước 6 (chưa làm)
+## 8. Bước 6 — Vận hành (đã làm)
+
+Trang "Vận hành" (`CardOperations.tsx`, `GET /api/admin/card-operations`). Tự làm mới mỗi 10 s; mọi phần đọc trong **một** ảnh
+chụp (`CardOperationsAdmin`):
+
+| Phần | Nguồn |
+|---|---|
+| Máy chủ bàn: trạng thái, epoch, nhịp tim, sẵn sàng, nghỉ dần, bị nghi chết, số bàn mở / ván đang chơi | `game.card_host` |
+| Ván cần xem: bị cách ly · đang chơi dưới bàn đã đóng (còn ngờ) · đang chơi quá 45 phút. Bấm vào để mở ván (có ô "Huỷ ván & hoàn tiền") | `game.card_round` + `card_table` |
+| Đối soát sổ cái: 12 lượt gần nhất; vi phạm của game bài tô đỏ | `report.reconcile_run` (V212) |
+| Ví bàn đang giữ chip: đang ngồi, hoặc "không còn ghế" (worker sẽ trả về ví chính) | `ledger.account` loại 3 + lần ngồi gần nhất |
+| Mua chip gần đây (100) kèm lý do từ chối | `game.card_buy_in` |
+| Báo quây (50) | `game.card_report` |
+| Lịch sử chuyển máy chủ (20) | `game.card_host_switch` |
+| Nhật ký thao tác `card.*` (50) | `audit.event` |
+
+**V212** (`20261105020000_ReconcileRuns`): bảng `report.reconcile_run`.
+- Sau mỗi lượt đối soát (5 phút), `ReconciliationService` ghi một dòng qua `ReconcileRunStore`: số đếm, vi phạm, ghi chú.
+  Lượt không chạy được cũng được ghi, chỉ kèm **loại** lỗi, không kèm nội dung lỗi.
+- Cùng câu lệnh đó xoá các dòng cũ hơn 7 ngày.
+- Không gì đọc bảng này để ra quyết định. Ghi không được thì chỉ có một dòng log Warning; việc đối soát không bị ảnh hưởng.
+- Kho ghi là tham số tuỳ chọn của `ReconciliationService`, nên các bài test đang dựng nó không phải đổi.
+
+**Đã kiểm**:
+- Tám truy vấn chạy dưới `backoffice_app` trên DB production, sau khi áp V210–V212 trong một giao dịch rồi `ROLLBACK`:
+  2 máy chủ, 20 lần chuyển, 73 ví bàn, 100 lần mua chip.
+- Một lượt ghi đối soát dưới `platform_app` được chấp nhận.
+
+## 9. Cách kiểm sau khi deploy
+
+Deploy gồm migrator (V210–V212), admin, gamehost (bộ ghi trực tiếp + `IRecordedRound`) và worker (lệnh huỷ + lưu lượt đối
+soát). Mỗi lần deploy `--without-ci` cần chủ dự án duyệt. Sau đó:
+1. **Tổng quan**: bảy game, số bàn / ván hôm nay khớp cảm nhận; nút "Đóng game" / "Mở game".
+2. **Bàn & ván dở**: chọn một bàn đang có ván → "Xem trực tiếp": thấy bài của mọi ghế, mỗi nước mới hiện trong khoảng 1–2 s.
+   Đóng khung xem; khoảng 15 s sau, `game.card_table_live` không còn dòng của bàn đó.
+3. **Lịch sử ván**: mở một ván của mỗi game → "Tự chạy"; dòng "luật chơi lại đủ N bước" phải có.
+4. **Thống kê / Người chơi**: 7 ngày; tìm `admingame`.
+5. **Vận hành**: sau 5 phút có lượt đối soát đầu tiên ("Sạch").
+6. **Đóng bàn**: đóng thử một bàn chỉ có bot. Bàn biến mất khỏi danh sách trong vài giây, và "Nhật ký thao tác" có
+   `card.table.close`.
 
 Ghi thiết kế vào đây khi bắt đầu từng bước.
