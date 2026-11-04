@@ -443,3 +443,34 @@ Mục **Chỉnh cầu → Aviator** (`Aviator.tsx`): ván đang chạy, hệ s�
 17. Auto thua 100 % với một lệnh tự chốt, rồi với một lệnh bấm tay: nổ đúng như §15.1. Trả về 0 % sau khi kiểm.
 
 Bước 10 (hũ) viết plan riêng. Q4 vẫn có mâu thuẫn đã ghi: ảnh hướng dẫn nói mọi người cược đều nhận, còn Mô hình A không trả ví.
+
+## 16. Kiểm trên client thật, production (2026-11-03)
+
+Sau đợt 5 (`5fda1fb`, client `5f5803ec50b24e88` = client `main` `a2ba68c3`, vá #20), công tắc 506 do chủ dự án mở. Client thật
+`https://varder4.online/` trong một Chrome riêng lái qua giao thức DevTools, chạm thật vào canvas bằng tay của `e2e/cockpit`; tài khoản
+thử `e2e367364189` (player 19009, 50 triệu, đã đánh dấu thử; mật khẩu đã xoá). Đối chiếu bằng `game.aviator_bet`, sổ cái, `reconcile`.
+
+| # | Kết quả |
+|---|---|
+| 1 | Đạt: `/ws/dual?token=…`, khung đầu `[1,"XGame",…]`, không có `khong-cau-hinh.invalid` |
+| 2 | Đạt một phần: `#sid`, dải lịch sử hệ số, số dư khớp sổ. Đồng hồ đếm ngược 8 s chưa đọc được trên màn hình |
+| 3 | Đạt hai ô, tiền riêng (`900` hai lần). "All in" trên 100 triệu **chưa thử**: tài khoản có 50 triệu |
+| 4 | Đạt: thiên thạch bay qua, làn đổi (`cL`/`aL` 1–3), hệ số khớp đường cong (×2,40 ở 15,15 s; ×2,77 ở 17,60 s). Số lông vũ mỗi ván chưa đếm |
+| 5 | Đạt: rút tay ×2,40 và ×1,10, `wm` và số dư khớp `game.aviator_bet` và sổ cái |
+| 6 | Đạt: tự chốt ×1,50, đóng trang lúc cất cánh, ván #24 nổ ×2,03, trả đúng 15.000; mở lại, tab Lịch sử có dòng |
+| 7 | Đạt: ván #13 nổ ×1,04, hai ô thua, tab Lịch sử có hai dòng ×0 |
+| 8 | Đạt: Khoe gửi `103`, server phát `Ě 1.10 5500`; gõ tay `Ě 9.99 99000` không được phát lại |
+| 9 | Đạt: Người trong phòng (`1106`), Xếp hạng (`1960`), Lịch sử hũ rỗng (`1963`), Hướng dẫn mở, Thoát gửi `1951` và về sảnh |
+| 10 | **Chưa chạy**: đóng công tắc đang có người chơi là việc của chủ dự án |
+| 11 | `reconcile` sạch; 0 dòng Error trong 40 phút. `aviator.cashout.latency` là histogram, không nằm trong dòng `Realtime metrics` nên không đọc được từ log |
+| 12 | Đạt: danh sách cược, bong bóng tiền; 5 ván đo được, khách rút cao nhất luôn dưới điểm nổ |
+| 13 | Đạt: Người trong phòng có khách và tiền, số trang tính từ `ruc` (112 người, 13 trang), xếp hạng có tên ảo, dòng khoe của khách vẽ đúng |
+| 14 | Đạt: 0 |
+| 15 | Đạt: ván #42 rút ×1,25, đặt ×2,77, nổ ×2,77; không khung nào trước lúc nổ chứa điểm nổ; tự chốt ×2 ăn, ×4 thua |
+| 16 | Đạt hai chiều: #45 ×9 → ×2,20 giữa chuyến (×1,80 ăn, ×2,50 thua); #47 ×1,50 → ×3 (cả hai ăn); hệ số trên màn hình chạy liền, không lùi |
+| 17 | Đạt với lệnh bấm tay: #57 rút ×1,82, auto thua hạ ×1,01, nhật ký `kind 3`. Với lệnh có tự chốt chưa thấy trên production: ba ván rút sẵn dưới mức (×1,23, ×1,00, ×1,20), không có gì để hạ. Trường hợp này có test PostgreSQL. Auto thua trả về 0 % |
+
+**Điều thấy được, không phải lỗi tiền:** khi nhận khung nổ, client phóng thiên thạch vào phượng và chỉ dừng hệ số khi thiên thạch tới
+(`AviatorGamePlay.ts:217-222` → `endFlying` → `stopRate`), nên số trên màn hình còn leo một lúc sau điểm nổ (ván ×46,59: thấy ×47,4 rồi
+×48,01). Server gửi khung nổ sau `COMMIT` (§8.3) nên không thể gửi sớm hơn mà không lộ điểm nổ. Dải lịch sử và tiền dùng điểm nổ thật. Muốn
+số dừng đúng điểm nổ thì phải vá client cho nhãn nhảy về `aM` của khung nổ: việc người chơi thấy, cần chủ dự án quyết.
