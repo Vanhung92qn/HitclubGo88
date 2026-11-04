@@ -142,9 +142,10 @@ khác, các mục sau nói đủ.
 - `WAITING` ⇒ đếm ngược bàn `rmT` (LMM:130). `VIEWING` ⇒ cược từng ghế, `mb`, `pots`; `re` ⇒ bài mình, lượt mình nếu `pS 6` [L6].
 - [SERVER] `202` server gửi: dòng `{uid, sit, dn, m, C, a, r, pid 0, As {}, rM, pS, cb, pi, fc?, cs?}` (không gửi `id`: client không
   dùng — PPV:140-156); `mMBI`/`MMBI` mọi `202`; khi đang chơi thêm `mb` và `pots []` (nồi chỉ gom ở `702`). Người **chỉ xem** vào
-  giữa ván (ngồi xuống lúc ván chạy) nhận `gS 4` không `re`, mỗi ghế được chia vẽ **như lúc chia** (`cb` = tiền sàn, `m` = chip −
-  tiền sàn, `pS 0`, `mb` = mức cược): khung không đưa ván cho ảnh chụp cả bàn; `701` sau đó cập nhật từng ghế bằng số tuyệt đối,
-  `702` chốt. Người nối lại ván của mình nhận `re 1` với số thật của từng ghế (`THIET-KE-LIENG.md` §4).
+  giữa ván (ngồi xuống / nối lại lúc ván chạy) nhận `gS 4` không `re` với **số thật** của từng ghế — `cb`, `m`, `pS` (6 cho ghế
+  tới lượt), `fc` các lá ghế đó đã lật — và `rmT` thanh của ghế tới lượt (từ 2026-11-02; `LiengFrames.WatchSnapshot`); không dòng
+  nào có `cs`. Trước đó mỗi ghế được vẽ "như lúc chia" tới khi `701` cập nhật. Người nối lại ván của mình nhận `re 1` với số thật
+  của từng ghế (`THIET-KE-LIENG.md` §4). **Vá client #22** (PPV:226) sửa lỗi §13 mục 1: thanh 1 s của ảnh chụp không còn tắt thanh thật.
 - 🔴 **`202 gS 4` KHÔNG `re` tới một ghế ĐÃ CÓ CHIP ⇒ client tự gửi `699 {m}`, `m` = số của lần mua trước** (LMM:121 →
   `buyIn()` → `sendBuyIn`, BBG:460-467, BMC:36-41) [L7] — một lần mua không ai bấm. Vì vậy: ghế ngồi mà **không được chia**
   được báo ván mới bằng **`700` với `cs []`** (client chỉ ngồi xem, không mua gì [L7]), **không** bằng `202` như người xem của
@@ -319,7 +320,8 @@ theo client (L1).
 ## 13. Lỗi sẵn của client — ghi lại, không sửa
 
 1. Sau `202 re 1`, đồng hồ của ghế tới lượt **tắt sau ~1 s**: `addInfo` chạy một đồng hồ `max(1, _countDownTime)` = 1 s (PPV:155)
-   mà tween của nó không bị huỷ khi đồng hồ `rmT` thật bắt đầu (PPV:226-228). Lượt và các nút vẫn còn [L6].
+   mà tween của nó không bị huỷ khi đồng hồ `rmT` thật bắt đầu (PPV:226-228). Lượt và các nút vẫn còn [L6]. **Đã sửa: vá client #22**
+   (2026-11-02, `stopAllByTarget(spr_avatar)` trước khi hẹn giờ tắt thanh mới) — chung cho Liêng, Poker, Xì Tố.
 2. `rM == 0` ẩn TỐ dù ghế còn chip (BBG:917) [L6] — xem §9.2.
 3. Popup đặt phòng: `okLabel` không gắn trong prefab (BRV:105) — chữ nút là của prefab [L1].
 4. `checkLieng` sắp xếp chính mảng nó nhận (LFS:585) — vô hại ở đây (mảng tạm, LFS:496-500).

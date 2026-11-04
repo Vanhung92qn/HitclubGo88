@@ -18,8 +18,13 @@ const GAMES: Record<number, string> = {
   14: 'Xóc Đĩa Tứ Linh',
   16: 'Bầu Cua Lộc Thú',
   100: 'Tài Xỉu',
+  199: 'Mini Poker',
+  202: 'Kim Cương',
+  219: 'Dragon Ball',
   407: 'Sicbo',
   420: 'Baccarat Kim Tài',
+  206: 'Trên Dưới',
+  427: 'Roulette',
   506: 'Aviator',
 }
 const ICON: Record<number, string> = { 9: 'coins', 14: 'coins' }

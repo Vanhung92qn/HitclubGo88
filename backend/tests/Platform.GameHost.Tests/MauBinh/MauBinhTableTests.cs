@@ -126,10 +126,11 @@ public sealed class MauBinhTableTests
         await world.SayAsync(owner, MauBinhWire.Update, Body(MauBinhWire.Update, moved));
         Assert.Empty(guest.Watch.Of(MauBinhWire.Arranged));
 
-        // A viewer sits down in mid-round: the two rows of the round read as arranging, its own as not dealt in, no card.
+        // A viewer sits down in mid-round (the owner, 2026-11-02): the two rows of the round read as arranging, its own as
+        // not dealt in, no card — and the page's clock runs: what is left of the 60 s (the clock asked 63 s, nothing passed).
         var viewer = await world.SitAsync(1003);
         var watched = viewer.Watch.Of(TableWire.Snapshot)[^1];
-        Assert.Equal((4L, 0L), (Number(watched["gS"]), Number(watched["rmT"])));
+        Assert.Equal((4L, 60_000L), (Number(watched["gS"]), Number(watched["rmT"])));
         Assert.Equal(["1001:True:2", "1002:True:2", "1003:False:0"], Rows(watched));
         Assert.Empty(CardArrays(watched));
         Assert.Null(watched["re"]);

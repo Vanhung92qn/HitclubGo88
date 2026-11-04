@@ -407,4 +407,27 @@ public sealed class RoundTests
         Assert.Throws<ArgumentException>(() => Round.ViewOf(state, 5));
     }
 
+    /// <summary>
+    /// The round as everybody sees it — what a seat that only watches is shown (the owner, 2026-11-02): every seat's count,
+    /// pass and answer as the table was told it. A "Báo Sâm" while the seats are asked is told by nobody until the 703 that
+    /// opens the play: until then it is no answer at all, and nobody declared.
+    /// </summary>
+    [Fact]
+    public void The_round_as_everybody_sees_it_holds_no_card_and_no_declaration_while_the_seats_are_asked()
+    {
+        var asked = Started(DealWith(0, "3s", "5s", "7s")).After((2, Decline), (0, Declare));
+        var whileAsked = Round.PublicOf(asked);
+        Assert.Equal(RoundPhase.Declaring, whileAsked.Phase);
+        Assert.Null(whileAsked.DeclarerSeat);
+        Assert.Null(whileAsked.TurnSeat);
+        Assert.Equal([new OtherSeat(0, 10, false, SamAnswer.None), new OtherSeat(1, 10, false, SamAnswer.None), new OtherSeat(2, 10, false, SamAnswer.Declined)], whileAsked.Seats);
+
+        // The play is open: the declaration is everybody's now.
+        var open = Round.PublicOf(asked.Opened());
+        Assert.Equal(RoundPhase.Playing, open.Phase);
+        Assert.Equal(0, open.DeclarerSeat);
+        Assert.Equal(0, open.TurnSeat);
+        Assert.Equal(SamAnswer.Declared, open.Seats.Single(seat => seat.Seat == 0).Answer);
+    }
+
 }

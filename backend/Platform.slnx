@@ -7,6 +7,7 @@
     <Project Path="src/Platform.GameHost/Platform.GameHost.csproj" />
     <Project Path="src/Platform.Worker/Platform.Worker.csproj" />
     <Project Path="src/Platform.Migrator/Platform.Migrator.csproj" />
+    <Project Path="src/Platform.Admin/Platform.Admin.csproj" />
     <Project Path="src/Platform.LoadGen/Platform.LoadGen.csproj" />
     <Project Path="src/Games.TaiXiu/Games.TaiXiu.csproj" />
     <Project Path="src/Games.TienLen/Games.TienLen.csproj" />
@@ -18,11 +19,15 @@
     <Project Path="src/Games.Lieng/Games.Lieng.csproj" />
     <Project Path="src/Games.Phom/Games.Phom.csproj" />
     <Project Path="src/Games.Baccarat/Games.Baccarat.csproj" />
+    <Project Path="src/Games.Roulette/Games.Roulette.csproj" />
     <Project Path="src/Games.RongHo/Games.RongHo.csproj" />
     <Project Path="src/Games.Aviator/Games.Aviator.csproj" />
     <Project Path="src/Games.LoDe/Games.LoDe.csproj" />
     <Project Path="src/Games.Poker/Games.Poker.csproj" />
     <Project Path="src/Games.XiTo/Games.XiTo.csproj" />
+    <Project Path="src/Games.Slots/Games.Slots.csproj" />
+    <Project Path="src/Games.TrenDuoi/Games.TrenDuoi.csproj" />
+    <Project Path="src/Games.Blackjack/Games.Blackjack.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -41,10 +46,14 @@
     <Project Path="tests/Games.Lieng.Tests/Games.Lieng.Tests.csproj" />
     <Project Path="tests/Games.Phom.Tests/Games.Phom.Tests.csproj" />
     <Project Path="tests/Games.Baccarat.Tests/Games.Baccarat.Tests.csproj" />
+    <Project Path="tests/Games.Roulette.Tests/Games.Roulette.Tests.csproj" />
     <Project Path="tests/Games.RongHo.Tests/Games.RongHo.Tests.csproj" />
     <Project Path="tests/Games.Aviator.Tests/Games.Aviator.Tests.csproj" />
     <Project Path="tests/Games.LoDe.Tests/Games.LoDe.Tests.csproj" />
     <Project Path="tests/Games.Poker.Tests/Games.Poker.Tests.csproj" />
     <Project Path="tests/Games.XiTo.Tests/Games.XiTo.Tests.csproj" />
+    <Project Path="tests/Games.Slots.Tests/Games.Slots.Tests.csproj" />
+    <Project Path="tests/Games.TrenDuoi.Tests/Games.TrenDuoi.Tests.csproj" />
+    <Project Path="tests/Games.Blackjack.Tests/Games.Blackjack.Tests.csproj" />
   </Folder>
 </Solution>

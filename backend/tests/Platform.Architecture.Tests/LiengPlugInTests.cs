@@ -22,14 +22,14 @@ public sealed partial class LiengPlugInTests
     private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What a frame for EVERYBODY may hold: who sits where, the settlement's rows, and the rules' own events of the betting's opening, a bet, cards shown and a round's end.</summary>
-    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "BettingOpened", "SeatActed", "CardsShown", "RoundFinished"];
+    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "BettingOpened", "SeatActed", "CardsShown", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules = ["RoundOutcome", "RoundDealt", "BettingOpened", "SeatActed", "CardsShown", "RoundFinished"];
 
     /// <summary>Every question the round's file asks the rules, in the file's order: each about the setup it was given or about its own state.</summary>
     private static readonly string[] AskedOfTheRules =
-        ["Start(setup", "Show(_state", "Apply(_state", "OpenBetting(_state", "TimeoutMove(_state", "Apply(_state", "ViewOf(_state", "ViewOf(state"];
+        ["Start(setup", "Show(_state", "Apply(_state", "OpenBetting(_state", "TimeoutMove(_state", "Apply(_state", "ViewOf(_state", "PublicOf(_state", "ViewOf(state"];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Sources = new(() =>
     {
@@ -77,7 +77,8 @@ public sealed partial class LiengPlugInTests
     {
         var named = Sources.Value.Where(file => WholeRound().IsMatch(file.Value)).Select(file => file.Key).ToList();
         Assert.Contains(Round, named);
-        var leaked = named.Where(file => !file.StartsWith(Rules, StringComparison.Ordinal) && file != Round).ToList();
+        // The admin's round history reads a settled round's record by name (BackofficeReplayTests): the one file let through.
+        var leaked = named.Where(file => !file.StartsWith(Rules, StringComparison.Ordinal) && file != Round && file != BackofficeReplayTests.File).ToList();
         Assert.True(leaked.Count == 0, "Liêng's round state is named outside its rules and its round:\n" + string.Join('\n', leaked));
 
         // And there they are private: a field, a parameter of a private member, a local — nothing a table, a frame or a log
@@ -108,7 +109,7 @@ public sealed partial class LiengPlugInTests
         }
 
         var tableFrames = FrameRecords().Matches(code).Where(found => found.Groups["base"].Value == "TableFrame").ToList();
-        Assert.Equal(["ActedFrame", "BettingOpenedFrame", "ResultFrame", "ShownFrame", "UndealtFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
+        Assert.Equal(["ActedFrame", "BettingOpenedFrame", "ResultFrame", "ShownFrame", "UndealtFrame", "WatchFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
         Assert.Equal(tableFrames.Count, DerivedFrom("TableFrame").Count(code));
         foreach (var frame in tableFrames)
         {

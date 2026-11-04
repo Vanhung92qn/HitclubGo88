@@ -165,13 +165,19 @@ public sealed class PokerTableRunTests
         Assert.Equal("""[{"id":0,"m":400}]""", resumed["pots"]!.ToJsonString());
         Assert.InRange((long)resumed["rmT"]!, 1, 20_000);
 
-        // A player who sits down now watches: its 202 shows the round (gS 4) and no card, no board, and it buys its chips at once.
+        // A player who sits down now watches (the owner, 2026-11-02; F2): its 202 shows the round as everybody sees it — the
+        // board, the dealer and the blinds, the street's bet, the pot, 1002 in turn with its bar — and no hole card; and it
+        // buys its chips at once.
         var late = await world.SitAsync(1004);
         var drawn = Assert.Single(late.Watch.Of(TableWire.Snapshot));
         Assert.Equal(4L, (long)drawn["gS"]!);
         Assert.Null(drawn["re"]);
-        Assert.Null(drawn["cmc"]);
         Assert.DoesNotContain(drawn["ps"]!.AsArray(), row => row!["cs"] is not null);
+        Assert.Equal([2L, 50, 27], Cards(drawn["cmc"]));
+        Assert.Equal(("1002", "1002", "1001", 200L), (drawn["D"]!.GetValue<string>(), drawn["sb"]!.GetValue<string>(), drawn["bb"]!.GetValue<string>(), (long)drawn["mb"]!));
+        Assert.Equal("""[{"id":0,"m":400}]""", drawn["pots"]!.ToJsonString());
+        Assert.Equal(6L, (long)drawn["ps"]![1]!["pS"]!);
+        Assert.InRange((long)drawn["rmT"]!, 1, 20_000);
         await BuyAsync(world, late, 4_000);
         Assert.Equal(4_000L, world.Store.StackOf(1004));
 
@@ -265,7 +271,7 @@ public sealed class PokerTableRunTests
 
         // The run reached what it is meant to reach.
         Assert.True(seen.GetValueOrDefault("round") >= Tables * 2, $"{seen.GetValueOrDefault("round")} rounds settled");
-        foreach (var what in new[] { "showdown", "alone", "side pot", "split", "run-out", "river", "machine", "resume", "viewer joined", "refused", "top-up" })
+        foreach (var what in new[] { "showdown", "alone", "side pot", "split", "run-out", "river", "machine", "resume", "viewer joined", "refused", "top-up", "watcher's board" })
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
         }
@@ -557,7 +563,8 @@ public sealed class PokerTableRunTests
 
                     if (body["cmc"] is { } snapshotBoard)
                     {
-                        Assert.Equal(1L, (long?)body["re"]);
+                        // A seat that comes back to its round, or one that only watches it: the board turned so far, no more.
+                        Saw(body["re"] is null ? "watcher's board" : "resume's board");
                         return Turned(Cards(snapshotBoard), truth, turned, atLeast: false);
                     }
 

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Trên Dưới's rules (Cao Thấp, Hi-Lo: guess whether the next card is higher or lower; client bundle slot_trenduoi, gid
+       206), pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The random source is injected; money draws
+       use RandomNumberGenerator. Only Platform.Core: enforced by Platform.Architecture.Tests. Design:
+       docs/THIET-KE-TREN-DUOI.md, wire contract: docs/HOP-DONG-TREN-DUOI.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

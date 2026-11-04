@@ -29,7 +29,7 @@ namespace Platform.GameHost.Games.MauBinh;
 /// laying out the seats still arranging, and their settlement stays within the hold on every round there is
 /// (Games.MauBinh.Tests).</para>
 /// </remarks>
-internal sealed class MauBinhRound : ITableRound
+internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
@@ -140,11 +140,27 @@ internal sealed class MauBinhRound : ITableRound
     public SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft)
     {
         ArgumentNullException.ThrowIfNull(table);
-        var states = table.Players.Select(player => _seats.Contains(new DealtSeat(player.Seat, player.PlayerId))
-            ? new MauBinhSeatState(player.PlayerId, Dealt: true, Done: _round.SeatOf(player.Seat).Submitted)
-            : new MauBinhSeatState(player.PlayerId, Dealt: false, Done: false)).ToImmutableArray();
-        return new ResumeFrame(seat, MauBinhWireValues.Player(_seats, seat), _round.SeatOf(seat), table, states, MauBinhClock.BarLeft(clockLeft));
+        return new ResumeFrame(seat, MauBinhWireValues.Player(_seats, seat), _round.SeatOf(seat), table, States(table), MauBinhClock.BarLeft(clockLeft));
     }
+
+    /// <summary>The record as the round would close NOW: every seat that still arranges laid out as the server lays it out
+    /// when the time runs out (marked so), the seats that submitted as they did. Pure: closing does not change the round.</summary>
+    public RoundRecord RecordSoFar() =>
+        new(RoundTranscript.Format, RoundTranscript.Of(_round, _round.Close(_stake, _rakeBasisPoints)).Encode());
+
+    /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is closed.</summary>
+    public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return _begun && !_closed ? new WatchFrame(table, States(table), MauBinhClock.BarLeft(clockLeft)) : null;
+    }
+
+    // Each row of the table: dealt in or not, and — public, every seat is told a 603 — whether it said "Xếp xong".
+    private ImmutableArray<MauBinhSeatState> States(TableSnapshot table) => [
+        .. table.Players.Select(player => _seats.Contains(new DealtSeat(player.Seat, player.PlayerId))
+            ? new MauBinhSeatState(player.PlayerId, Dealt: true, Done: _round.SeatOf(player.Seat).Submitted)
+            : new MauBinhSeatState(player.PlayerId, Dealt: false, Done: false)),
+    ];
 
     private MauBinhRound With(MauBinhRules.Round round, bool? begun = null, long? clock = null) =>
         new(_seats, _stake, _rakeBasisPoints, round, begun ?? _begun, _closed, clock ?? _clock);

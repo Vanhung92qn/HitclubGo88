@@ -3,6 +3,7 @@ using System.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Games.Slots;
 using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
 using BaccaratGates = Games.Baccarat.Gates;
@@ -10,6 +11,8 @@ using BaccaratOutcome = Games.Baccarat.OutcomeClass;
 using RongHoCard = Games.RongHo.Card;
 using RongHoCoup = Games.RongHo.Coup;
 using RongHoGates = Games.RongHo.Gates;
+using RouletteGateGroup = Games.Roulette.GateGroup;
+using RouletteGates = Games.Roulette.Gates;
 using SicboGateKind = Games.Sicbo.GateKind;
 using SicboGates = Games.Sicbo.Gates;
 
@@ -78,6 +81,18 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.BaccaratRound:
                     played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.SlotSpin:
+                    played.AddRange(await SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.TrenDuoiSession:
+                    played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.RouletteRound:
+                    played.AddRange(await RouletteAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.BlackjackRound:
+                    played.AddRange(await BlackjackAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -305,6 +320,128 @@ internal static class HistoryRounds
         })];
     }
 
+    // The mini slots (game.slot_spin): a spin's total bet, and what it showed in the game's words.
+    private static async Task<List<PlayedRound>> SlotsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var spins = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.total_bet, s.symbols, cardinality(s.paid_lines), s.jackpot_won > 0
+              FROM game.slot_spin AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var game = reader.GetInt16(1);
+            spins.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.SlotSpin, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(game),
+                HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(0)),
+                "Cược " + HistoryWords.Money(reader.GetInt64(2)),
+                HistoryWords.SlotResult(game, reader.GetFieldValue<short[]>(3), reader.GetInt32(4), reader.GetBoolean(5)),
+                0));
+        }
+
+        return spins;
+    }
+
+    // Trên Dưới (game.trenduoi_session: 206): ended sessions; an open one has no result yet.
+    private static async Task<List<PlayedRound>> TrenDuoiAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.stake, s.step, s.jackpot_won IS NOT NULL
+              FROM game.trenduoi_session AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status <> 1
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.TrenDuoiSession, id),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "TD" + Number(id),
+                "Đặt " + HistoryWords.Money(reader.GetInt64(2)),
+                Number(reader.GetInt32(3) + 1) + " lần lật" + (reader.GetBoolean(4) ? ", nổ hũ" : ""),
+                0));
+        }
+
+        return rounds;
+    }
+
+    // Blackjack (game.blackjack_round): what the player put in over the round, and the dealer's final count; a voided round shows as none.
+    private static async Task<List<PlayedRound>> BlackjackAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, p.stake, r.dealer_cards
+              FROM game.blackjack_round AS r
+              JOIN game.blackjack_round_player AS p ON p.round_id = r.id AND p.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 6
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var points = global::Games.Blackjack.Hand.Points(reader.GetFieldValue<short[]>(4).Select(code => new global::Games.Blackjack.Card(code)));
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.BlackjackRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "BJ" + Number(reader.GetInt64(2)),
+                "Cược " + HistoryWords.Money(reader.GetInt64(3)),
+                "Nhà cái " + points.ToString(CultureInfo.InvariantCulture) + " điểm",
+                0));
+        }
+
+        return rounds;
+    }
+
+    // Roulette (game.roulette_round: 3D 427): the gates the player still held at the close, and where the ball landed. A round
+    // whose every bet was cancelled has no bet left to show, and no line: it netted to nothing.
+    private static async Task<List<PlayedRound>> RouletteAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.result], b.gate, sum(b.amount)::bigint
+              FROM game.roulette_round AS r
+              JOIN game.roulette_bet AS b ON b.round_id = r.id AND b.player_id = $2 AND b.cancelled_by IS NULL
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.result, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.RouletteRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "RL" + Number(round.Number),
+            Played(round, HistoryWords.RouletteGate),
+            Number(round.Faces[0]),
+            0))];
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -394,6 +531,9 @@ internal static class HistoryWords
         507 => "Rồng Hổ",
         506 => "Sun Phụng",
         420 => "Baccarat",
+        206 => "Trên Dưới",
+        427 => "Roulette",
+        13 => "Blackjack",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
@@ -402,11 +542,29 @@ internal static class HistoryWords
         6 => "Poker",       // the client's own name for the game (AloneInvitePopup.ts:132, InvitePopup.ts:91)
         7 => "Xì Tố",       // the client's own name for the game (textclient.ts:243, xito_name)
         8 => "Phỏm",
+        199 => "Mini Poker",  // the mini slots' help images name them; the client has no such words in text
+        202 => "Kim Cương",
+        219 => "Dragon Ball",
         _ => "Game bài",
     };
 
     /// <summary>The two letters of a card game's round code (the history's own; the client shows no round number there).</summary>
     public static string CardCodeOf(long gameId) => gameId == 1 ? "TL" : "GB";
+
+    /// <summary>The two letters of a mini slot's spin code (the history's own, the family's three versions).</summary>
+    public static string SlotCodeOf(long gameId) => gameId switch
+    {
+        199 => "MP",
+        202 => "KC",
+        _ => "DB",
+    };
+
+    /// <summary>A spin's result: the hand of a version without lines (Mini Poker), else how many lines paid; a pop by its name.</summary>
+    public static string SlotResult(short gameId, short[] symbols, int paidLines, bool jackpot)
+    {
+        var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a mini slot.");
+        return jackpot || machine.Lines.Count == 1 ? machine.Describe(symbols, jackpot) : paidLines + " dòng";
+    }
 
     /// <summary>TaiXiuGameView.ts:70-71: 1 Tài, 2 Xỉu.</summary>
     public static string TaiXiuSide(short side) => side == 1 ? "Tài" : "Xỉu";
@@ -438,6 +596,41 @@ internal static class HistoryWords
         5 => "Cái Đôi",
         _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Baccarat gate is 1 to 5."),
     };
+
+    /// <summary>
+    /// The bet in the words of the rules page (content_helpinfo1.png: "Cược đôi", "Cược hàng", "Cược góc", "Cược 2 hàng";
+    /// GameDefine3959.ts RED, BLACK, ODD, EVEN, SMALL, BIG, LINE1..3, GROUP1..3), with the numbers it covers; the client names no
+    /// gate in its history popup (it draws them, HistoryItem3959.ts:157-170).
+    /// </summary>
+    public static string RouletteGate(short gate)
+    {
+        var info = RouletteGates.Of(gate);
+        var numbers = string.Join('-', info.Numbers);
+        return info.Group switch
+        {
+            RouletteGateGroup.Straight => numbers,
+            RouletteGateGroup.Split => "Đôi " + numbers,
+            RouletteGateGroup.Street => "Hàng " + numbers,
+            RouletteGateGroup.Corner => "Góc " + numbers,
+            RouletteGateGroup.Line => "2 Hàng " + numbers,
+            _ => gate switch
+            {
+                149 => "Cột 1",
+                150 => "Cột 2",
+                151 => "Cột 3",
+                152 => "Tá 1",
+                153 => "Tá 2",
+                154 => "Tá 3",
+                155 => "Đỏ",
+                156 => "Đen",
+                157 => "Lẻ",
+                158 => "Chẵn",
+                159 => "Nhỏ",
+                160 => "Lớn",
+                _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "An outside bet of Roulette is 149 to 160."),
+            },
+        };
+    }
 
     /// <summary>BauCuaController.ts:1710-1726: 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm.</summary>
     public static string BauCuaAnimal(short face) => face switch

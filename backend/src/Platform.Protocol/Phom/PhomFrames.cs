@@ -215,8 +215,33 @@ public static class PhomFrames
     /// </summary>
     public static JsonArray ResumeSnapshot(TableSnapshot table, PhomResume resume)
     {
-        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(resume);
+        return RoundSnapshot(table, resume, watcher: false);
+    }
+
+    /// <summary>
+    /// 202 for a seat that only WATCHES the running round (the owner, 2026-11-02; docs/HOP-DONG-PHOM.md §4): the resume
+    /// snapshot's every field but <c>re</c> — <c>rmT</c>, <c>cP</c>, <c>ns</c>, <c>mes</c>; on every dealt row <c>pi</c>,
+    /// <c>pS</c>, <c>rmC</c> (its backs), <c>dCs</c>, <c>sCs</c> — and NO <c>cs</c> on any row. Without <c>re</c> the page stays
+    /// "viewing" and draws the round all the same (PMM:95-99): a dealt row with <c>pi</c> is drawn, its backs from <c>rmC</c>;
+    /// it leaves at once. Client patch #20 (PMM:98) lifts the masks of a "Giấu Mặt" table for such a page, as the deal does
+    /// for a seat of it: the faces of the discards, the melds and the eaten cards show.
+    /// </summary>
+    public static JsonArray WatchSnapshot(TableSnapshot table, PhomWatch watch)
+    {
+        ArgumentNullException.ThrowIfNull(watch);
+        var own = watch.Seats.Where(seat => seat.PlayerId == watch.WatcherId).ToList();
+        if (own is not [{ Status: PhomSeatStatus.NotDealt, CardsLeft: 0 }])
+        {
+            throw new ArgumentException("The watcher has one row, and it is not dealt in.", nameof(watch));
+        }
+
+        return RoundSnapshot(table, new PhomResume(watch.WatcherId, [], watch.TurnPlayerId, watch.TurnMillisecondsLeft, watch.StockLeft, watch.Table, watch.Seats, Turn: null), watcher: true);
+    }
+
+    private static JsonArray RoundSnapshot(TableSnapshot table, PhomResume resume, bool watcher)
+    {
+        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(resume.Seats);
         if (table.Phase != TablePhase.Playing)
         {
@@ -238,10 +263,10 @@ public static class PhomFrames
             }
         }
 
-        if (!progress.TryGetValue(resume.PlayerId, out var own) || own.Status == PhomSeatStatus.NotDealt
+        if (!progress.TryGetValue(resume.PlayerId, out var own) || (own.Status == PhomSeatStatus.NotDealt) != watcher
             || !progress.TryGetValue(resume.TurnPlayerId, out var turn) || turn.Status == PhomSeatStatus.NotDealt)
         {
-            throw new ArgumentException("The player a snapshot is for, and the seat to act, are dealt in.", nameof(resume));
+            throw new ArgumentException("The player a snapshot is for is dealt in (a watcher is not), and the seat to act is.", nameof(resume));
         }
 
         var frame = TableFrames.Snapshot(table);
@@ -267,7 +292,7 @@ public static class PhomFrames
             row["rmC"] = Int(seat.CardsLeft);
             row["dCs"] = Cards(seat.Discards, 0, DiscardsOfASeat);
             row["sCs"] = Cards(seat.Eaten, 0, EatenOfASeat);
-            if (playerId == resume.PlayerId)
+            if (playerId == resume.PlayerId && !watcher)
             {
                 // The one place a hand can go: the row of the player the snapshot is for. No card at all is a hand too: the seat laid
                 // and threw its last while others still play; the page clears what it draws to the list it is given (PFS:1005-1012).
@@ -281,7 +306,11 @@ public static class PhomFrames
         }
 
         payload["rmT"] = Int(Math.Min(resume.TurnMillisecondsLeft, PhomWire.TurnBarMilliseconds));
-        payload["re"] = Int(1);
+        if (!watcher)
+        {
+            payload["re"] = Int(1);
+        }
+
         payload["cP"] = TableWire.Uid(resume.TurnPlayerId);
         payload["ns"] = Int(resume.StockLeft);
         payload["mes"] = TableMelds(resume.Table, progress);
@@ -486,6 +515,15 @@ public sealed record PhomSeatProgress(long PlayerId, PhomSeatStatus Status, int 
 /// <summary>The suggestions of the seat to act in a resume snapshot, on its own row (PFS:1137-1214).</summary>
 /// <param name="EatFromPlayerId"><c>puid</c>, with <c>ssc</c>: the seat whose discard it may eat; null when it may not.</param>
 public sealed record PhomTurnHints(long? EatFromPlayerId, PhomHints Hints);
+
+/// <summary>What a seat that only watches a running round is told of it (<see cref="PhomFrames.WatchSnapshot"/>): no hand.</summary>
+public sealed record PhomWatch(
+    long WatcherId,
+    long TurnPlayerId,
+    long TurnMillisecondsLeft,
+    int StockLeft,
+    IReadOnlyList<PhomTableMeld> Table,
+    IReadOnlyList<PhomSeatProgress> Seats);
 
 /// <summary>What a resume snapshot adds to the table's, for ONE player.</summary>
 /// <param name="PlayerId">The player the snapshot is for: the only row that gets <c>cs</c>.</param>

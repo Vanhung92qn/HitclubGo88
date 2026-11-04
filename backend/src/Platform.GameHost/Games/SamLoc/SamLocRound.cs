@@ -42,7 +42,7 @@ namespace Platform.GameHost.Games.SamLoc;
 /// the moves they took, and the machine's move (<c>Round.TimeoutMove</c>) is a move the rules always take; the settlement
 /// of the outcome they give stays within the hold on every hand there is (Games.SamLoc.Tests.MaximumLossTests).</para>
 /// </remarks>
-internal sealed class SamLocRound : ITableRound
+internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
@@ -195,6 +195,23 @@ internal sealed class SamLocRound : ITableRound
     {
         var view = Round.ViewOf(_state, seat);
         return new ResumeFrame(view, _seats, table, BarLeft(view, clockLeft));
+    }
+
+    /// <summary>The record so far: the deal, every hand in it, and every move made until now (as the settlement will write it).</summary>
+    public RoundRecord RecordSoFar() =>
+        new(SamLocRoundTranscript.Format, _transcript.Encode());
+
+    /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is over.</summary>
+    public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft)
+    {
+        if (!_toBegin.IsEmpty || _state.IsFinished)
+        {
+            return null;
+        }
+
+        var view = Round.PublicOf(_state);
+        var bar = view.Phase == RoundPhase.Declaring ? SamLocClock.DeclareBarLeft(clockLeft) : SamLocClock.TurnBarLeft(clockLeft);
+        return new WatchFrame(view, _seats, table, bar, watcherId);
     }
 
     // What is left of the bar the client draws: of the asking — this clock and, when it is the first and the asking is not

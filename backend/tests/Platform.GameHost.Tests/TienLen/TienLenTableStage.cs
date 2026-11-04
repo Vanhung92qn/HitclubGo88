@@ -251,6 +251,9 @@ internal sealed class ClientPage(string me)
     private readonly HashSet<string> _known = [];
     private int _passes;
 
+    // The page only watches the round: its own row came with an empty hand (client patch #20 keeps it "viewing").
+    private bool _watching;
+
     /// <summary>The page is in a round: it was dealt in, or came back to its round.</summary>
     public bool Playing { get; private set; }
 
@@ -275,6 +278,7 @@ internal sealed class ClientPage(string me)
                 _backs.Clear();
                 _passes = 0;
                 Playing = false;
+                _watching = false;
                 var rows = body["ps"]!.AsArray();
                 foreach (var row in rows)
                 {
@@ -284,8 +288,10 @@ internal sealed class ClientPage(string me)
                 Assert.True(_known.Contains(me), $"{where}: a snapshot without the row of the page it is for");
                 if (body["re"] is { } resume && (long)resume == 1 && (long)body["gS"]! is 3 or 4)
                 {
-                    // reconnectLastGame: card backs from rmC, then a pass for each row that says so - its own first.
+                    // reconnectLastGame: card backs from rmC, then a pass for each row that says so - its own first. A page
+                    // whose own row holds no card watches: it counts a trick's passes without itself (patch #20).
                     Playing = true;
+                    _watching = rows.Single(row => (string)row!["uid"]! == me)!["cs"] is JsonArray { Count: 0 };
                     foreach (var row in rows.Where(row => (string)row!["uid"]! != me))
                     {
                         _backs[(string)row!["uid"]!] = (int)(long)row["rmC"]!;
@@ -319,6 +325,7 @@ internal sealed class ClientPage(string me)
                 Assert.True(dealt.All(_known.Contains) && _known.Contains((string)body["tP"]!["uid"]!), $"{where}: a deal names a player the page was never shown");
                 Assert.True(dealt.Contains(me), $"{where}: a deal for a page that is not in it");
                 Playing = true;
+                _watching = false;
                 _backs.Clear();
                 foreach (var uid in dealt.Where(uid => uid != me))
                 {
@@ -361,11 +368,12 @@ internal sealed class ClientPage(string me)
         return Cleared > before;
     }
 
-    // addBoLuotPlayer, and doNewTurn when the count is reached.
+    // addBoLuotPlayer, and doNewTurn when the count is reached — the opponents holding cards, one fewer for a page that
+    // only watches (patch #20: every seat of the round is an opponent there, and the one that played last never passes).
     private void Pass()
     {
         _passes++;
-        if (_passes >= _backs.Values.Count(backs => backs > 0))
+        if (_passes >= _backs.Values.Count(backs => backs > 0) - (_watching ? 1 : 0))
         {
             _passes = 0;
             Cleared++;

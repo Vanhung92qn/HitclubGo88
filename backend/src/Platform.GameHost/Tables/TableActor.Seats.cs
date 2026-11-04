@@ -417,6 +417,49 @@ internal sealed partial class TableActor
         }
         else
         {
+            TellWatching(seat, answersJoin, quiet);
+        }
+    }
+
+    /// <summary>
+    /// A seat that only WATCHES the round in progress: the round's own snapshot for a watcher where the game gives one
+    /// (<see cref="IWatchedRound"/>) — every seat's card backs, what lies on the table, whose turn —, the table's plain one
+    /// where it does not. A snapshot of the round that cannot be built is told as the plain one: the seat is taken already,
+    /// and a watcher only misses the cards. Never in a result phase, nor while a round is dealt or settled: the plain one then.
+    /// </summary>
+    /// <param name="plainOtherwise">Without a snapshot of the round, the plain one — false where the seat was told it just now.</param>
+    private void TellWatching(Seat seat, bool answersJoin, TimeSpan quiet, bool plainOtherwise = true)
+    {
+        if (_stage == Stage.Playing && _round is IWatchedRound watched)
+        {
+            WireFrame? frame = null;
+            try
+            {
+                frame = watched.WatchOf(seat.PlayerId, Plain(TablePhase.Playing), ClockLeft()) is { } watch ? TableAudience.Encode(watch) : null;
+            }
+            catch (Exception fault) when (fault is not OperationCanceledException)
+            {
+                Say(() => _metrics.Watch("not shown"), () => TableLog.WatchNotShown(_logger, TableId, _liveRound ?? 0, TableLog.Describe(fault)));
+            }
+
+            if (frame is not null)
+            {
+                _metrics.Watch("shown");
+                if (answersJoin)
+                {
+                    _audience.TellSnapshot(seat.Place, frame, quiet);
+                }
+                else
+                {
+                    _audience.Tell(seat.Place, frame);
+                }
+
+                return;
+            }
+        }
+
+        if (plainOtherwise)
+        {
             TellPlain(seat, TablePhase.Playing, answersJoin, quiet);
         }
     }

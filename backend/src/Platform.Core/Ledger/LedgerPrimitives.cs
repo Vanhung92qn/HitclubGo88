@@ -40,8 +40,19 @@ public enum AccountKind : short
     /// </summary>
     LoDeDrawEscrow = 26,
 
+    /// <summary>
+    /// A mini slot's jackpot, one for each game and stake: owned by its <c>game.slot_pool.id</c> (V170). Real money, never
+    /// below zero: a spin pays into it and a pop out of it, in the spin's own transaction. (27 is another lane's.)
+    /// </summary>
+    SlotJackpot = 28,
+    /// <summary>A Trên Dưới session's escrow (gid 206): owned by its <c>game.trenduoi_session.id</c>; holds exactly its credit (V180).</summary>
+    TrenDuoiSessionEscrow = 29,
+    /// <summary>A Roulette round's escrow (gid 427, 3D): owned by its <c>game.roulette_round.id</c> (V190). (27–29 are other lanes'.)</summary>
+    RouletteRoundEscrow = 60,
     /// <summary>An Aviator round's escrow (gid 506): owned by its <c>game.aviator_round.id</c> (V200). Holds the stakes of its open bets.</summary>
     AviatorRoundEscrow = 61,
+    /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
+    BlackjackRoundEscrow = 27,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -150,8 +161,16 @@ public static class LedgerReferenceKind
     /// </summary>
     public const short LoDeDraw = 13;
 
+    /// <summary>A spin of a mini slot (<c>game.slot_spin.id</c>): its one transaction. (14 is another lane's.)</summary>
+    public const short SlotSpin = 15;
+    /// <summary>A Trên Dưới session (<c>game.trenduoi_session.id</c>): its bet, its guesses that moved money, its loss or its stop. (14, 15: other lanes'.)</summary>
+    public const short TrenDuoiSession = 16;
+    /// <summary>A Roulette round (<c>game.roulette_round.id</c>, every version of the family): its bets, its cancels, its settlement or its void. (14–16 are other lanes'.)</summary>
+    public const short RouletteRound = 17;
     /// <summary>An Aviator round (<c>game.aviator_round.id</c>): its bets, its cash-outs and its crash, or its void. (14 to 17 are other lanes'.)</summary>
     public const short AviatorRound = 18;
+    /// <summary>A Blackjack round (<c>game.blackjack_round.id</c>): each of its money's moves — bets, pair bets, doubles, splits, insurance, surrenders, even money — its deal's pair bets, its settlement or its void.</summary>
+    public const short BlackjackRound = 14;
 }
 
 public static class MoneyLimits

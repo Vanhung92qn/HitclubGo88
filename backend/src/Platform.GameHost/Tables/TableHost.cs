@@ -185,6 +185,10 @@ internal sealed class TableHost(
     public ValueTask<bool> HoldAsync(long tableId, int place, long playerId, CancellationToken cancellationToken) =>
         _serving is { } serving ? serving.Directory.HoldAsync(tableId, place, playerId, cancellationToken) : ValueTask.FromResult(false);
 
+    /// <summary>The round in play at one of this host's tables and its record so far, for the live writer alone: none before the slot is swept.</summary>
+    public ValueTask<TableLiveRecord?> RecordAsync(long tableId, CancellationToken cancellationToken) =>
+        _serving is { } serving ? serving.Directory.RecordAsync(tableId, cancellationToken) : ValueTask.FromResult<TableLiveRecord?>(null);
+
     /// <inheritdoc/>
     public bool IsHeld(long tableId) => _serving is { } serving && serving.Directory.IsHeld(tableId);
 

@@ -74,6 +74,7 @@ public sealed class PhomTableRunTests
         // A check that never saw what it guards proves nothing.
         string[] mustSee = ["round of 2", "round of 3", "round of 4", "ending Played", "ending Win", "eat", "final eat", "lay", "send", "draw",
             "declare", "machine turn", "came back", "snapshot checked", "drawn card checked", "suggestion checked", "eat button checked", "refused out of turn",
+            "watcher sat down", "watcher's snapshot checked", "watcher saw a meld",
             $"refused eat: {PhomWords.BadEat}", $"refused discard: {PhomWords.BadDiscard}", $"refused discard: {PhomWords.LayFirst}"];
         Assert.All(mustSee, kind => Assert.True(seen.ContainsKey(kind), $"no round had \"{kind}\"; seen: {string.Join(", ", seen.Keys.Order(StringComparer.Ordinal))}"));
     }
@@ -98,12 +99,22 @@ public sealed class PhomTableRunTests
         var hold = (HoldRequest)Assert.Single(world.Store.Calls.Where(call => call.What == "hold").Skip(holds)).Request!;
         Saw($"round of {hold.Seats.Length}");
 
+        // Somebody who sits down while the round is on only watches it (the owner, 2026-11-02): read with the round, at its end.
+        TestSeat? watcher = null;
         for (var steps = 0; !Settled(world, hold.RoundId); steps++)
         {
             Assert.True(steps < 1_000, $"{where}: the round does not end");
             foreach (var player in players)
             {
                 player.Model.Read(player.Seat.Watch);
+            }
+
+            if (watcher is null && hold.Seats.Length < 4 && random.Next(12) == 0)
+            {
+                watcher = await world.SitAsync(Watcher, balance: 10_000_000);
+                await world.PastQuietAsync();
+                Saw("watcher sat down");
+                continue;
             }
 
             if (random.Next(40) == 0)
@@ -166,7 +177,112 @@ public sealed class PhomTableRunTests
         }
 
         Check(world, players, hold, seen, where);
+        if (watcher is not null)
+        {
+            CheckWatcher(world, watcher, hold, seen, where);
+            Assert.True((await world.LeaveAsync(watcher)).Answer.Left, $"{where}: the watcher could not leave");
+        }
     }
+
+    private const long Watcher = 1_009;
+
+    // Every card a frame may name: hands, discards, eaten cards, melds (as a list of objects), a card drawn or thrown.
+    private static readonly string[] CardKeys = ["cs", "dCs", "sCs", "lCs", "sMs", "sAMC", "sAC"];
+
+    /// <summary>
+    /// What a seat that sat down mid-round read of it, until the result: its snapshot — the round as everybody sees it, every
+    /// dealt row drawn (pi), its backs, no hand on any row and no "re" — and, in every frame, only cards the table has shown:
+    /// a discard (an eaten card was one), a meld laid, a card sent.
+    /// </summary>
+    private static void CheckWatcher(TableWorld world, TestSeat watcher, HoldRequest hold, Dictionary<string, int> seen, string where)
+    {
+        void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
+
+        var settle = (SettleRequest)world.Store.Calls.Last(call => call.What == "settle" && ((SettleRequest)call.Request!).RoundId == hold.RoundId).Request!;
+        var record = RoundTranscript.Decode(settle.RecordFormat, settle.Record.Span);
+        // What the table showed, as the round's own end holds it: every meld laid (sends in it), every discard still lying,
+        // every card eaten — a card eaten was a discard. (A lay the record names with no card is the rules' own choice.)
+        var end = record.Replay();
+        var shown = end.Table.Aggregate(CardSet.Empty, (all, meld) => all.Union(meld.Meld.Cards));
+        foreach (var seat in end.Seats)
+        {
+            shown = seat.Discards.Aggregate(shown.Union(seat.Eaten), (all, card) => all.With(card));
+        }
+
+        var snapshots = 0;
+        foreach (var frame in watcher.Watch.Frames)
+        {
+            if (frame[1] is not JsonObject body || !FrameValues.TryInteger(body["cmd"], out var cmd))
+            {
+                continue;
+            }
+
+            if (cmd == PhomWire.Finish)
+            {
+                // The result shows every hand to everybody.
+                break;
+            }
+
+            var named = CardsIn(body);
+            Assert.True(shown.ContainsAll(named), $"{where}: the watcher was told a card the table never showed: {body.ToJsonString()}");
+            if (cmd == TableWire.Snapshot && body["cP"] is not null)
+            {
+                snapshots++;
+                Assert.False(body.ContainsKey("re"), $"{where}: a watcher's snapshot says re");
+                Assert.Equal(3, (long)body["gS"]!);
+                Assert.True(FrameValues.TryInteger(body["ns"], out var stock) && stock is >= 0 and <= 52, $"{where}: ns");
+                Assert.Contains(hold.Seats, seat => Text(body["cP"]) == seat.PlayerId.ToString(CultureInfo.InvariantCulture));
+                foreach (var row in body["ps"]!.AsArray().Select(row => row!.AsObject()))
+                {
+                    var dealt = hold.Seats.Any(seat => Text(row["uid"]) == seat.PlayerId.ToString(CultureInfo.InvariantCulture));
+                    Assert.Equal(dealt, (bool)row["pi"]!);
+                    Assert.False(row.ContainsKey("cs"), $"{where}: a hand on the watcher's snapshot: {row.ToJsonString()}");
+                    Assert.Equal(dealt, row.ContainsKey("rmC") && row.ContainsKey("dCs") && row.ContainsKey("sCs"));
+                }
+
+                if (body["mes"] is JsonArray { Count: > 0 })
+                {
+                    Saw("watcher saw a meld");
+                }
+            }
+        }
+
+        Assert.True(snapshots == 1, $"{where}: the watcher read {snapshots} snapshots of the round");
+        Saw("watcher's snapshot checked");
+    }
+
+    // The cards a frame names, wherever it names them.
+    private static CardSet CardsIn(JsonNode? node)
+    {
+        var cards = CardSet.Empty;
+        switch (node)
+        {
+            case JsonObject body:
+                foreach (var (key, value) in body)
+                {
+                    cards = cards.Union(CardKeys.Contains(key) && value is not JsonObject ? Codes(Flat(value)) : CardsIn(value));
+                }
+
+                break;
+            case JsonArray list:
+                foreach (var item in list)
+                {
+                    cards = cards.Union(CardsIn(item));
+                }
+
+                break;
+        }
+
+        return cards;
+    }
+
+    // A card, or a list of cards, as one list.
+    private static JsonArray Flat(JsonNode? node) => node switch
+    {
+        JsonArray list => new JsonArray([.. list.Select(item => item?.DeepClone())]),
+        null => [],
+        _ => [node.DeepClone()],
+    };
 
     // The round as the store took it, and everything every socket was told in it.
     private static void Check(TableWorld world, List<Player> players, HoldRequest hold, Dictionary<string, int> seen, string where)

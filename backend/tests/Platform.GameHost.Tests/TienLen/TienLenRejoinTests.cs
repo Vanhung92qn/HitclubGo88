@@ -182,24 +182,24 @@ public sealed class TienLenRejoinTests
     }
 
     [Fact]
-    public async Task A_seat_that_only_watches_reads_that_a_round_is_on_and_nothing_of_it()
+    public async Task A_seat_that_only_watches_reads_the_round_as_everybody_sees_it_and_no_card_of_anybody()
     {
         await using var table = await Table.DealtAsync(Three);
         await table.PlayAsync(Owner, "5s 5c");
 
         var back = await table.ComeBackAsync(Watcher);
 
-        // gS 3 without re: the page watches. No card, no count, no status, no table — and no bar (rmT 0).
+        // The round as everybody sees it (the owner, 2026-11-02): every seat's backs and status, the fives on the table, the
+        // bar of the seat to act — and on the watcher's own row an EMPTY hand, the page's sign that it only watches.
         Reads(
-            """
-            202 gS=3 rmT=0 b=1000 Mu=4 tfeg=5000
-            1001 sit=0 m=5000000 owner
-            1002 sit=1 m=5000000
-            1003 sit=2 m=5000000
-            1004 sit=3 m=5000000
+            $$"""
+            202 gS=3 re=1 rmT=20000 ldc={{Wire("5s 5c")}} b=1000 Mu=4 tfeg=5000
+            1001 sit=0 m=5000000 owner pS=1 rmC=11
+            1002 sit=1 m=5000000 pS=3 rmC=13
+            1003 sit=2 m=5000000 pS=0 rmC=0 cs=[]
+            1004 sit=3 m=5000000 pS=1 rmC=13
             """,
             Assert.Single(back.Watch.Frames));
-        Assert.Equal(["cmd", "b", "gS", "rmT", "aid", "Mu", "hpwd", "tfeg", "ps"], back.Watch.Frames[0][1]!.AsObject().Select(pair => pair.Key));
     }
 
     [Theory]

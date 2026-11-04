@@ -4,12 +4,17 @@ using Microsoft.Extensions.Options;
 
 namespace Platform.Infrastructure.Reconciliation;
 
-/// <summary>Runs <see cref="LedgerReconciler"/> when the host starts, then every <see cref="ReconciliationOptions.Interval"/>.</summary>
+/// <summary>
+/// Runs <see cref="LedgerReconciler"/> when the host starts, then every <see cref="ReconciliationOptions.Interval"/>; and, given
+/// <paramref name="runs"/>, keeps each run for the admin's page (<see cref="ReconcileRunStore"/>) — after the run, its own loss
+/// alone if it cannot be kept.
+/// </summary>
 public sealed partial class ReconciliationService(
     LedgerReconciler reconciler,
     IOptions<ReconciliationOptions> options,
     TimeProvider timeProvider,
-    ILogger<ReconciliationService> logger) : BackgroundService
+    ILogger<ReconciliationService> logger,
+    ReconcileRunStore? runs = null) : BackgroundService
 {
     private readonly TimeSpan _interval = ValidatedInterval(options);
 
@@ -22,12 +27,14 @@ public sealed partial class ReconciliationService(
             {
                 try
                 {
-                    await reconciler.RunAsync(stoppingToken).ConfigureAwait(false);
+                    var report = await reconciler.RunAsync(stoppingToken).ConfigureAwait(false);
+                    await KeepAsync(() => runs!.WriteAsync(report, stoppingToken), stoppingToken).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {
                     // A run that could not happen is not a clean run: say so every time, then try again next period.
                     Log.RunFailed(logger, ex, _interval);
+                    await KeepAsync(() => runs!.WriteFailedAsync(ex.GetType().Name, stoppingToken), stoppingToken).ConfigureAwait(false);
                 }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
@@ -35,6 +42,24 @@ public sealed partial class ReconciliationService(
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // Shutdown.
+        }
+    }
+
+    // A run kept for the admin's page: nothing of the reconciliation waits on it, and a failure to keep it is one log line.
+    private async Task KeepAsync(Func<Task> keep, CancellationToken stoppingToken)
+    {
+        if (runs is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await keep().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        {
+            Log.RunNotKept(logger, ex);
         }
     }
 
@@ -50,5 +75,8 @@ public sealed partial class ReconciliationService(
         [LoggerMessage(Level = LogLevel.Error,
             Message = "Reconciliation could not run, so the ledger is NOT known to be consistent; next attempt in {Interval}")]
         public static partial void RunFailed(ILogger logger, Exception exception, TimeSpan interval);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Reconciliation: the run could not be kept for the admin's page (report.reconcile_run); the reconciliation is not affected")]
+        public static partial void RunNotKept(ILogger logger, Exception exception);
     }
 }

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Roulette's rules, the game family's shared core (CLAUDE.md §2 "game family"; first variant 3D, gid 427, client bundle
+       cc30-roulette-3D-3959), pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The random source is
+       injected; the one used for money draws with RandomNumberGenerator. Only Platform.Core: enforced by
+       Platform.Architecture.Tests. Design: docs/THIET-KE-ROULETTE.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

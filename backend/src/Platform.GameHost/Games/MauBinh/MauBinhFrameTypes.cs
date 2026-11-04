@@ -70,6 +70,15 @@ internal sealed record ResumeFrame(int OwnSeat, long PlayerId, SeatArranging Own
 }
 
 /// <summary>
+/// 202 for a seat that only WATCHES the round (<see cref="IWatchedRound"/>): every dealt seat as backs, whether it said "Xếp
+/// xong" (a 603 everybody was told), and what is left of the arranging — no card of anybody.
+/// </summary>
+internal sealed record WatchFrame(TableSnapshot Table, ImmutableArray<MauBinhSeatState> States, TimeSpan BarLeft) : TableFrame
+{
+    public override JsonArray ToWire() => MauBinhFrames.WatchSnapshot(Table, States, (long)BarLeft.TotalMilliseconds);
+}
+
+/// <summary>
 /// 602, the result of a round that is closed — every seat's cards are public now. Built from the rows the settlement
 /// wrote (<paramref name="Settled"/>): <c>m</c> and <c>mX</c> are what it stored, never a number worked out here.
 /// </summary>

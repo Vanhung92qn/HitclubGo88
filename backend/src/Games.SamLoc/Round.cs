@@ -630,6 +630,22 @@ public static class Round
         return new RoundView(seat, own.Hand, own.HasPassed, own.Answer, others.MoveToImmutable(), state.Phase, state.DeclarerSeat, state.OnTable, state.TurnSeat);
     }
 
+    /// <summary>
+    /// The round as everybody at the table sees it — a seat that only watches it, above all: no card a seat holds, and while
+    /// the seats are asked no declaration (a "Báo Sâm" is told by the 703 that opens the play, to everybody at once).
+    /// </summary>
+    public static PublicView PublicOf(SamLocRoundState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var asking = state.Phase == RoundPhase.Declaring;
+        return new PublicView(
+            [.. state.Seats.Select(seat => new OtherSeat(seat.Seat, seat.Hand.Count, seat.HasPassed, asking && seat.Answer == SamAnswer.Declared ? SamAnswer.None : seat.Answer))],
+            state.Phase,
+            asking ? null : state.DeclarerSeat,
+            state.OnTable,
+            state.TurnSeat);
+    }
+
     /// <summary>The seat after <paramref name="seat"/> in the order of play, whoever has passed: the seat it "guards".</summary>
     public static int NextSeat(ImmutableArray<SeatState> seats, int seat)
     {

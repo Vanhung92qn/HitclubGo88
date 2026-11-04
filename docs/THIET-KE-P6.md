@@ -1722,6 +1722,15 @@ BẮT ĐẦU chỉ hiện nếu còn dấu của một ghế có mặt: **điề
 "trên dấu của một ghế im" ít hơn lô trước: nhịp của bàn nay tự thu dấu của ghế im trước khi chủ bàn kịp bấm.) Trang ẩn
 trả lời `202` mới bằng `cmd 5` không đưa dấu của nó trở lại; không trang im nào từng nhận một tay bài.
 
+**Sửa đổi 2026-11-02 — ván cho người xem** (chủ dự án: "vào giữa ván phải thấy bài trên bàn"; lead được báo, không đổi mối
+nối đóng băng). Một ván có thể cài `IWatchedRound` (`Tables/Abstractions/WatchedRound.cs`, ngoài ba tệp đóng băng, như
+`ISteerableDeal`): `WatchOf(người xem, ảnh chụp trơn, phần còn lại của đồng hồ)` trả một `TableFrame` — khung cho mọi người,
+dựng từ `PublicView` của luật (thứ cả bàn thấy, không chỗ cho tay bài) — hoặc `null`. Khung gửi nó thay ảnh chụp trơn cho ghế
+không được chia: khi ngồi xuống / nối lại giữa ván (`TellWatching`), và lúc chia — sau lời kể của `Begin`, sau `202 gS:3` trơn —
+trừ game tự kể cho ghế không được chia (`Narration.Undealt`: Liêng, Mậu Binh). Dựng hỏng ⇒ ảnh chụp trơn, đếm
+`tables.watches{not shown}` + dòng Error `WatchNotShown`. Pha kết quả và lúc chia / quyết toán: luôn ảnh chụp trơn. Bảy game
+cài; phần dưới đây (S3) là hành vi trước sửa đổi, còn đúng cho một game không cài.
+
 Ghế đang ngồi mà chưa sẵn sàng **ngồi xem** ván này — và **không giữ ván lại**: chủ bàn bắt đầu được khi còn ghế chưa sẵn
 sàng (S3 đạt). Ngay sau khi tiền giữ `COMMIT`, ghế đó nhận `202 gS:3` (không `re`) — ảnh chụp trơn **của khung**, game không
 dựng gì cho người xem (§5.1) — và client vào `VIEWING`. Người xem thấy (S3): đồng hồ lượt, kết quả, và **không lá nào**; chữ
@@ -1889,7 +1898,7 @@ Trình tự client buộc phải có (F8), và việc của server ở từng b�
 | `Waiting`, `Showing` | bất kỳ | `gS:1` (bàn chờ) + phát lại `cmd 5` của các ghế khác. Trong `Showing` ván đã xong ở server: người nối lại bỏ lỡ màn kết quả, thấy số dư mới. **Không bao giờ gửi `re:1` trong pha kết quả** — client sẽ kẹt ở `PLAYING` không có `252` nào tới (TS §6.3) |
 | `Dealing`, `Settling` | — | JoinRoom nằm trong làn tới khi pha đó qua (vài mili-giây). Quá 5 s (DB chậm) ⇒ socket bị đóng 1012 (§5.9), client thử lại; không bao giờ là một lời từ chối |
 | `Playing` | được chia | `gS:3, re:1, rmT, tfeg, b, Mu, ldc:[…], ps:[…]`; dòng của mình có `cs` (tay bài hiện tại, đã xếp); mọi dòng có `rmC` và `pS` |
-| `Playing` | không được chia | `gS:3`, không `re` (ngồi xem) |
+| `Playing` | không được chia | ảnh chụp người xem của game (`IWatchedRound`, sửa đổi 2026-11-02); game không cài: `gS:3`, không `re` |
 
 - `pS` (bản này định nghĩa — U2): **3** = ghế tới lượt · **2** = đã bỏ lượt trong vòng đánh hiện tại · **1** = đang trong ván ·
   **0** = không được chia. `rmC` = số lá còn. `ldc` = bộ đang nằm trên bàn, `[]` khi người tới lượt được dẫn. `rmT` = mili-giây

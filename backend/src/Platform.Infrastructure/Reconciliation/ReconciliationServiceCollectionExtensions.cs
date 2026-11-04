@@ -18,6 +18,7 @@ public static class ReconciliationServiceCollectionExtensions
         services.AddOptions<ReconciliationOptions>().Bind(configuration.GetSection(ReconciliationOptions.SectionName));
         services.TryAddSingleton<OutboxMonitor>();
         services.AddSingleton<LedgerReconciler>();
+        services.AddSingleton<ReconcileRunStore>();
         services.AddHostedService<ReconciliationService>();
         return services;
     }

@@ -73,3 +73,29 @@ public sealed class RoundView
     /// <summary>The raises this seat may make now; null when it is not its turn or it may raise nothing.</summary>
     public RaiseRange? RaiseRange { get; }
 }
+
+/// <summary>
+/// What EVERYBODY at the table sees of a round — a seat that only watches it, above all: every seat's chips, bet, last
+/// action, the cards it showed; the table's bet; whose turn it is. It holds no card a seat holds unseen: only
+/// <see cref="Round.PublicOf"/> makes one, and it has no room for a hand.
+/// </summary>
+public sealed class PublicView
+{
+    internal PublicView(ImmutableArray<OtherSeat> seats, long maxBet, RoundPhase phase, int? turnSeat)
+    {
+        Seats = seats;
+        MaxBet = maxBet;
+        Phase = phase;
+        TurnSeat = turnSeat;
+    }
+
+    /// <summary>Every seat of the round, by ascending seat: chips, bet, action, shown cards — never its hand.</summary>
+    public ImmutableArray<OtherSeat> Seats { get; }
+
+    public long MaxBet { get; }
+
+    public RoundPhase Phase { get; }
+
+    /// <summary>The seat to act; null in the squeeze and once the round is over.</summary>
+    public int? TurnSeat { get; }
+}

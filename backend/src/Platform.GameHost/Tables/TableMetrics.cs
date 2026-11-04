@@ -29,6 +29,7 @@ internal sealed class TableMetrics
     private readonly Counter<long> _reports;
     private readonly Counter<long> _buyIns;
     private readonly Counter<long> _bookings;
+    private readonly Counter<long> _watches;
     private readonly Histogram<double> _hold;
     private readonly Histogram<double> _settle;
 
@@ -59,6 +60,7 @@ internal sealed class TableMetrics
         _reports = meter.CreateCounter<long>("tables.reports", description: "'Báo quây' reports, by outcome: recorded, answered only (the player's second within a minute)");
         _buyIns = meter.CreateCounter<long>("tables.buyins", description: "Buy-ins at tables of the table stack (699), by outcome: applied, refused (by why), echoed (a round on), invalid, conflict — the last two never normal");
         _bookings = meter.CreateCounter<long>("tables.bookings", description: "BOOK_ROOM requests (315) at tables of a game that buys in, by outcome: booked, refused");
+        _watches = meter.CreateCounter<long>("tables.watches", description: "Snapshots of a round in progress told to a seat that only watches it, by outcome: shown, not shown (the plain snapshot instead — never normal)");
         _hold = meter.CreateHistogram<double>("tables.hold.duration", "ms", "From a hold's first send to its outcome known, resends included");
         _settle = meter.CreateHistogram<double>("tables.settle.duration", "ms", "From a settlement's first send to its outcome known, resends included");
     }
@@ -79,6 +81,8 @@ internal sealed class TableMetrics
     public void Move(string outcome) => _moves.Add(1, Tag("outcome", outcome));
 
     public void MachineTurn() => _machineTurns.Add(1);
+
+    public void Watch(string outcome) => _watches.Add(1, Tag("outcome", outcome));
 
     public void CommandFault() => _commandFaults.Add(1);
 

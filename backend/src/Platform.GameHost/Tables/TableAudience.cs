@@ -181,6 +181,12 @@ internal sealed class TableAudience(long tableId, int places)
     /// <summary>A frame the table built itself, to <paramref name="seat"/> alone.</summary>
     public void Tell(int seat, JsonArray own) => Send(seat, Encode(own));
 
+    /// <summary>A frame already encoded, to <paramref name="seat"/> alone: a public one — a round's snapshot for a seat that watches it.</summary>
+    public void Tell(int seat, WireFrame frame) => Send(seat, frame);
+
+    /// <summary>A snapshot already encoded, to <paramref name="seat"/>: it goes at once, and what follows it waits out <paramref name="quiet"/>.</summary>
+    public void TellSnapshot(int seat, WireFrame frame, TimeSpan quiet) => SendSnapshot(seat, frame, quiet);
+
     /// <summary>The snapshot the table built itself for <paramref name="seat"/>: it goes at once, and what follows it waits out <paramref name="quiet"/>.</summary>
     public void TellSnapshot(int seat, JsonArray own, TimeSpan quiet) => SendSnapshot(seat, Encode(own), quiet);
 

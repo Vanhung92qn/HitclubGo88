@@ -27,10 +27,18 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<RongHoResultAdmin>();
         services.AddSingleton<AviatorCrashAdmin>();
         services.AddSingleton<BaccaratResultAdmin>();
+        services.AddSingleton<RouletteResultAdmin>();
         services.AddSingleton<LoDeResultAdmin>();
+        services.AddSingleton<SlotAdmin>();
         services.AddSingleton<JackpotPopAdmin>();
         services.AddSingleton<CardDealAdmin>();
         services.AddSingleton<CardBotAdmin>();
+        services.AddSingleton<CardTablesAdmin>();
+        services.AddSingleton<CardRoundsAdmin>();
+        services.AddSingleton<CardStatsAdmin>();
+        services.AddSingleton<CardTableActionsAdmin>();
+        services.AddSingleton<CardOperationsAdmin>();
+        services.AddSingleton<TrenDuoiAdmin>();
         return services;
     }
 }

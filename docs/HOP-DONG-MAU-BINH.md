@@ -189,7 +189,11 @@ server phải dài ít nhất chừng đó trước khi gửi `204` / `607` kế
   (`reconnectLastGame`, BV:368-403). Trong pha kết quả: ảnh chụp chung của bàn — `gS 5`, `fi` + `rmT` còn lại, **không** `re` ⇒
   client hiện "đang xem" (`showViewTableMessage`, BM:94) rồi `finishThisGameBinh(fi, true)` (BM:102); số dưới tên theo `m` của
   dòng `202`, nên `m` phải là số dư sau quyết toán (probe B3, 2026-10-27: không có điều đó thì tiền dưới tên đứng ở số cũ).
-- **Ngồi xem**: `202` `gS:4|5` không `re` ⇒ `showViewTableMessage`; `600` tới với `cs: []`; `602` cho xem bài và kết quả.
+- **Ngồi xem**: `202` `gS:4|5` không `re` ⇒ `showViewTableMessage`; `600` tới với `cs: []`; `602` cho xem bài và kết quả. Từ
+  2026-11-02 (`MauBinhFrames.WatchSnapshot`) `202` cho người ngồi xuống / nối lại giữa lúc xếp có `rmT` (60 s còn lại: đồng hồ của
+  trang chạy; trước đó `0` làm nó dừng) và `pS 3` cho ghế đã "Xếp xong" (603 mọi người đã được báo). **Vá client #22** (BM:85,
+  BV:577): trang đang xem được bỏ che "Giấu Mặt" — thấy tên, và ở `602` thấy mặt bài từng tay (`setTextureWithCode` không làm gì
+  khi còn che, BV:337-339).
 - **Rời bàn**: đang chơi mà bấm rời ⇒ client **không gửi gì**, chỉ hẹn "Bạn sẽ rời phòng khi kết thúc ván." (PSP:103-112) và tự
   `leaveRoom` sau ván. Trả lời `[4,…]` đọc như Tiến Lên §3.2 — cùng câu từ chối byte-cho-byte "Bạn không thể rời phòng khi đang
   chơi" ⇒ `forceRefresh` (PK:323-342).

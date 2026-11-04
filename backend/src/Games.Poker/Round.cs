@@ -575,6 +575,13 @@ public static class Round
         return new RoundView(own, others, state);
     }
 
+    /// <summary>The round as everybody at the table sees it — a seat that only watches it, above all: no hole card.</summary>
+    public static PublicView PublicOf(PokerRoundState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return new PublicView([.. state.Seats.Select(s => new OtherSeat(s.Seat, s.Chips, s.Committed, s.StreetBet, s.Folded, s.Action))], state, Pots(state));
+    }
+
     internal static int IndexOf(ImmutableArray<SeatHole> seats, int seat)
     {
         for (var i = 0; i < seats.Length; i++)

@@ -9,12 +9,301 @@ Mục mới nhất ở trên cùng.
 
 - **Việc**: Poker có bot như 5 game kia (chủ dự án "theo đề xuất": mua 60–200 mức cược, có tố lừa, thêm khoảng 150 bot, dòng cài đặt tắt sẵn). Thiết kế và số đo: `THIET-KE-BOT-GAME-BAI.md` §5.6.
 - **Chỗ khác kế hoạch đã trình**: kế hoạch viết "não Cao thủ" mà quên phần F (31/10: một não Siêu cao thủ nhìn bài, biết nhả). Làm theo hướng đã chốt: Siêu cao thủ là não chính, Cao thủ là dự phòng khi bot không có sự thật khớp khung, Mốc và Mới tập là thước đo.
-- **Tệp**: `Games.Poker/SeatMemory.cs`, `Brains.cs`, `SuperExpertBrain.cs`, `CryptoShuffleSource` trong `Deal.cs` · `Games/Poker/PokerBotPlayer.cs`, `PokerBotGame.cs`, đăng ký ở `CardTableHosting.cs` · V111 `20261102100000_PokerBots` · `CardBots.tsx` (`PLAYING` có 6). Không đụng đường tiền, ba tệp đóng băng, lõi bàn.
+- **Tệp**: `Games.Poker/SeatMemory.cs`, `Brains.cs`, `SuperExpertBrain.cs`, `CryptoShuffleSource` trong `Deal.cs` · `Games/Poker/PokerBotPlayer.cs`, `PokerBotGame.cs`, đăng ký ở `CardTableHosting.cs` · V111 `20261105100000_PokerBots` (lúc viết là `20261102100000`, đổi khi gộp main sau V212) · `CardBots.tsx` (`PLAYING` có 6). Không đụng đường tiền, ba tệp đóng băng, lõi bàn.
 - **Số đo** (xu/ván ở cược 1.000, phế 2%, cùng bộ bài xoay ghế): Mốc hơn Mới tập ở 2/5/9 ghế; Cao thủ hơn Mốc +4.293 ± 1.328 · +3.188 ± 757 · +2.421 ± 646; tố lừa +192 ± 55 (24.000 bộ bài); Siêu cao thủ hơn Cao thủ +2.279 ± 534 · +1.969 ± 383; khi nhả −3.160 ± 100 · −3.291 ± 70.
 - **Cạm bẫy**: `Card` của Poker không so sánh được (không `IComparable`): `Order()` ném lỗi lúc chạy, chỉ bài bàn thật mới lộ ra. Poker không có bàn 2 ghế (5 và 9): test cần gạt dùng bàn 5 với một bot. Một ván Poker mất hơn 75 s đồng hồ ảo, `World.RunAsync` có hạn 10 phút ảo. Lệnh Bash chứa số lẻ dấu `'` trong heredoc bị công cụ từ chối: viết script Python ra tệp rồi chạy. `dotnet test` với `--logger` làm MTP lỗi bắt tay (exit 5, 0 bài): chạy thẳng exe của test (`-class`, `-method`, `-showLiveOutput`).
 - **Đột biến** (19, đều đỏ rồi khôi phục theo byte, kiểm md5; thêm "hai bot cùng coi mình mạnh nhất" sau vòng soát): Mốc đánh ngẫu nhiên · Cao thủ bỏ đọc bàn · không tố lừa · tố lừa khi còn ghế chưa nói · khoảng tố bỏ phần người khác trả được · hoà không chia nồi · Siêu cao thủ không ép tiền · bot không phải mạnh nhất phe vẫn tố · nhả mà đánh để thắng · river không úp khi nhả · mua lại ở 1 mức cược · đọc `cb` thành tổng · quên nồi khi sang vòng · không trừ mù · đi trước khi lá lật xong · gần cuối trước river · không dùng sự thật bàn đưa · nghĩ quá đồng hồ.
 - **Soát 1 vòng** (agent độc lập, chỉ đọc, trên `3f97fff`: lá úp, bộ đọc khung, nước đi, luật thuần, tiền, V111): không lỗi cao; **một lỗi vừa, đã sửa**: "mạnh nhất phe" tính bằng phần nồi lấy mẫu trên mức công bằng, nên từ 3 bot có thể hai ghế cùng tố nhau và trả phế. Nay cả phe thống nhất một ghế bằng phép tính không ngẫu nhiên (`Above`); bài `Of_several_bots_ahead_of_a_person_exactly_one_bets`; đột biến quay lại cách cũ ⇒ đỏ.
 - **Còn lại**: tạo thêm khoảng 150 bot, deploy (cần chủ dự án cho phép riêng), chủ dự án bật bot Poker và chơi thử.
+## 2026-11-05 — Hũ Mô hình A bản 2: chia cả người thật (thiết kế, chủ dự án duyệt)
+
+Chi tiết: `THIET-KE-HU.md` (viết lại tại chỗ). Chỉ tài liệu — **mã chưa đổi**; mã làm trên nhánh `work/jackpot-wallet-share`
+(lõi + Rồng Hổ làm mẫu, rồi Bầu Cua, Xóc Đĩa, Roulette). Đưa lên `main` trước để làn Aviator làm hũ theo bản mới.
+
+- **Nghiệp vụ đổi**:
+  - Hũ vẫn là con số ảo, vẫn chỉ nổ khi admin đặt lệnh.
+  - Nổ thì chia cho **mọi người** cược cửa nổ theo tiền cược, khách ảo và người thật cùng một luật.
+  - Phần người thật là xu thật: `HouseCapital` → `PlayerMain`, một giao dịch mỗi lần nổ, tham chiếu `JackpotPop` (19), commit
+    ngay trước quyết toán ván nổ.
+  - Bỏ cổng chặn người thật.
+  - Thứ tự lúc khoá: chỉnh cầu > nổ hũ > auto thua. Xóc Đĩa không đặt bát khi nổ nên không huỷ vì chỉnh cầu / auto thua.
+- **Đánh đổi**:
+  - Trả hũ bằng giao dịch riêng, không gộp vào quyết toán: sổ cái không lồng được hai giao dịch trong một giao dịch DB (một lời
+    gọi = một khoá). Gộp bút toán vào quyết toán thì đối soát ván và nén P7b phải biết về hũ. Giao dịch tham chiếu lần nổ không
+    bao giờ bị nén.
+  - Trả trước quyết toán chứ không lúc khoá: số dư không nhảy trước khi lộ kết quả, và khung trả tiền đọc được số dư đã gồm hũ
+    (client không cộng số dư từ khung nổ).
+- **Bỏ**: trần thưởng theo cược + "đại gia ảo dồn cửa" (chủ dự án: hũ không tự nổ, admin chọn lúc nổ là đủ kiểm soát).
+- **Tệp**: `THIET-KE-HU.md`, `TINH-NANG-CHO-PHEP.md` (dòng hũ), `README.md`, bảng thuật ngữ `CLAUDE.md`.
+
+## 2026-11-05 — Mục admin "Game bài": trang Vận hành + lưu lượt đối soát (bước 6, cuối plan)
+
+Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §8–§9. Nhánh `work/card-watch`, **chưa deploy**. Migration V212
+(`20261105020000_ReconcileRuns`).
+
+- **Việc gì**: trang "Vận hành" gồm:
+  - máy chủ bàn, lịch sử chuyển máy chủ;
+  - ván cần xem: cách ly, còn ngờ dưới bàn đã đóng, chơi quá 45 phút;
+  - 12 lượt đối soát gần nhất;
+  - ví bàn đang giữ chip, gồm cả "không còn ghế";
+  - mua chip, báo quây, nhật ký thao tác `card.*`.
+  Worker bắt đầu **lưu** mỗi lượt đối soát vào `report.reconcile_run`, giữ một tuần. Trước đây chỉ có log.
+- **Tệp chính**: `Backoffice/CardOperationsAdmin.cs`, `Reconciliation/ReconcileRunStore.cs`, `ReconciliationService.cs`
+  (tham số tuỳ chọn), endpoint trong `AdminCardActionEndpoints.cs`, `CardOperations.tsx`.
+- **Nghiệp vụ**: không đổi. Lượt đối soát vẫn y nguyên; chỉ thêm một lần ghi sau lượt, và lần ghi đó lỗi thì không ảnh hưởng
+  gì.
+- **Kiểm**:
+  - Tám truy vấn dưới `backoffice_app` và lần ghi dưới `platform_app`, trên DB production, rollback.
+  - Build cả solution sạch; kiến trúc 69/69; SPA build sạch.
+- **Plan 6 bước**: bước 1 LIVE; bước 2–6 mã xong. Cách kiểm sau deploy: thiết kế §9.
+- **LIVE 2026-11-05** (chủ dự án: "Deploy ngay"):
+  - `origin/main` = `5b76025`; deploy `--without-staging --without-ci` từ bản clone sạch `C:\deploy-cardwatch`.
+  - gamehost-green, admin, api, worker đều chạy `5b76025`; `/health/version` đúng commit; game-probe PASS 24 game.
+  - Kiểm trên production:
+    - `__EFMigrationsHistory` có V210–V212; bốn bảng mới có mặt; ba hàm definer thuộc `card_table_actor` (NOLOGIN).
+    - Bộ ghi trực tiếp: một lượt xem bàn 18018 dưới `backoffice_app` ⇒ host ghi ván #21377 (Tiến Lên, 22 nước), cập nhật
+      mỗi giây; `CardReplays` giải mã và luật chơi lại trọn. 20 s sau khi hết lượt xem, dòng đã bị xoá.
+    - Worker lưu lượt đối soát đầu tiên vào `report.reconcile_run`: sạch, 13.871 tài khoản.
+    - Log 10 phút của gamehost / worker / admin không có lỗi. 8 endpoint mới trả 401 khi chưa đăng nhập.
+  - Chưa kiểm (cần đăng nhập admin bằng TOTP của chủ dự án): các nút POST (đóng bàn, đặt lệnh huỷ, mở / đóng game) và giao
+    diện. Hướng dẫn kiểm ở thiết kế §9.
+
+## 2026-11-05 — Mục admin "Game bài": xem bàn trực tiếp có bài úp + đóng bàn / huỷ ván kẹt / mở-đóng game (bước 5)
+
+Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §7. Nhánh `work/card-watch`, **chưa deploy**. Migration V211
+(`20261105010000_CardAdminActions`).
+
+- **Việc gì**:
+  - Admin xem một bàn đang chơi theo thời gian thực, thấy cả bài úp (chủ dự án chọn 2026-11-03). Host chỉ ghi khi trang đang
+    mở.
+  - Admin đóng một bàn.
+  - Admin đặt lệnh huỷ-hoàn một ván kẹt; worker thực hiện lệnh.
+  - Admin mở / đóng game bài ngay trong mục này.
+- **Tệp chính**:
+  - Host: `Tables/Abstractions/RecordedRound.cs`, `RecordSoFar` ở 7 `…Round.cs`, `TableActor.Live.cs`, `ReadRecord` trong
+    `TableMessages.cs`, `TableDirectory` / `TableHost.RecordAsync`, `Games/TableLiveWriter.cs`.
+  - Infrastructure: `Tables/CardTableLiveStore.cs`, `Tables/CardVoidOrderService.cs` (worker), `Backoffice/CardTableActionsAdmin.cs`.
+  - Admin: endpoint `live` trong `AdminCardTableEndpoints.cs`, và `AdminCardActionEndpoints.cs`.
+  - SPA: `CardLiveView.tsx`; `ReplayPlayer` (tách từ `CardRoundView`); nút trong `CardTables` / `CardOverview` / `CardRounds`.
+- **Nghiệp vụ**: không có đường tiền mới.
+  - Đóng bàn dùng cơ chế `close_requested_at` có sẵn: bàn tự huỷ-hoàn.
+  - Huỷ ván dùng đúng `OperatorVoidAsync` của `tables-void`.
+  - Bật / tắt game dùng đúng câu lệnh của `game-switch`.
+- **Kiểm**:
+  - Build host, worker, admin sạch.
+  - Kiến trúc 69/69.
+  - `TableLiveRecordTests` 2/2. Đột biến bỏ `Playing` ở điều kiện thì cả hai đỏ.
+  - `LiveRecordTests`: đột biến đỏ (xem thiết kế).
+  - V211 chạy thử trên DB production, rollback; mọi nhánh của ba hàm trả đúng.
+  - SPA `tsc` + build sạch.
+  - Chưa chạy thật đầu–cuối (cần deploy).
+- **Cạm bẫy**:
+  - Nén P7b xoá `card_round` cũ, nên bảng lệnh / bản chép tạm không được có khoá ngoại tới nó.
+  - Lõi khung (`Tables/`) cấm hẹn giờ, nên bộ ghi nằm ở `Games/`.
+  - Chốt bài úp của từng game quét theo dòng. `public RoundRecord RecordSoFar() =>` để `public` một dòng, tên transcript dòng
+    sau, cùng cách `RoundEnd.Record` đang làm. Đường đi được giữ bằng `LiveRecordTests`, không bằng mẹo quét.
+  - `LiveMigrationTests` liệt kê từng migration. Đã thêm V210 (bước 2 quên) và V211. Bộ test DB **chưa chạy** vì PG thử cục bộ
+    tắt.
+
+## 2026-11-05 — Mục admin "Game bài": Thống kê + Người chơi (bước 4 của plan)
+
+Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §6. Nhánh `work/card-watch`, **chưa deploy**.
+
+- **Việc gì**:
+  - Trang "Thống kê": theo game, theo ngày (tách được theo game), theo mức cược. Có ván, phế, phế dàn sẵn, ròng người / bot,
+    lượt người, ghế mỗi ván, thời lượng trung bình, phần lượt máy đánh hộ.
+  - Trang "Người chơi": từng người trong khoảng ngày. Mở một người để xem từng game và 50 ván gần nhất; mở một ván để phát lại.
+- **Tệp chính**: `CardStatsAdmin.cs`; hai endpoint trong `AdminCardTableEndpoints.cs`; `CardStats.tsx`, `CardPlayers.tsx`,
+  `CardRangePicker.tsx`.
+- **Nghiệp vụ**: không đổi; chỉ đọc. Không thêm migration.
+- **Kiểm**:
+  - Truy vấn chạy dưới `backoffice_app` (rollback): theo ngày 160 ms cho 7 ngày; 50 dòng theo mức cược.
+  - Tìm "game3" ra admingame3, 23 ván.
+  - SPA `tsc` + `vite build` sạch.
+- **Đánh đổi / cạm bẫy**:
+  - Mốc ngày tính ở C# (`BusinessCalendar`) và truyền vào SQL thành mảng, không dùng `AT TIME ZONE` trong SQL (quy tắc 14).
+  - "Lượt người" cộng số người khác nhau của từng ngày × game, nên một người chơi ba ngày được đếm ba lần. Trang ghi rõ điều
+    này; số người thật nằm ở trang "Người chơi".
+  - Gói JS của SPA vượt ngưỡng cảnh báo 500 kB của Vite. Đây chỉ là cảnh báo, build vẫn qua; chưa tách gói.
+
+## 2026-11-05 — Mục admin "Game bài": Lịch sử ván + phát lại từng nước (bước 3 của plan)
+
+Thiết kế và chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §5. Nhánh `work/card-watch`, **chưa deploy**.
+
+- **Việc gì**: trang "Lịch sử ván" trong nhóm "Game bài".
+  - Mọi ván của 7 game, mới nhất trước, lọc theo game / bàn / trạng thái / người chơi / chỉ ván có người.
+  - Mở một ván: tóm tắt, bảng ghế (thắng thua, phế, lượt máy đánh hộ, ví hoặc chip sau ván), và **phát lại từng nước** từ bản
+    chép lưu lúc quyết toán. Thấy bài chia của mọi ghế, kể cả bài úp.
+- **Tệp chính**:
+  - `Platform.Infrastructure/Backoffice/CardRoundsAdmin.cs`.
+  - `Platform.Admin/CardReplays.cs` (đọc bằng `Decode` của từng game) và hai endpoint trong `AdminCardTableEndpoints.cs`.
+  - SPA: `CardRounds.tsx`, `CardRoundView.tsx`, `cards.css`.
+  - Kiến trúc: `BackofficeReplayTests.cs` + ngoại lệ đúng-một-đường-dẫn trong chốt của Tiến Lên, Sâm, Liêng, Poker, Xì Tố.
+- **Nghiệp vụ**: không đổi; chỉ đọc. Không thêm migration (V210 đã cấp quyền đọc `record`).
+- **Kiểm**:
+  - 21 bản chép thật (3 mỗi game) giải mã được và luật chơi lại trọn.
+  - Trang phát lại xem trong Chrome không giao diện, dữ liệu phát lại thật, 5 game.
+  - Truy vấn chạy dưới `backoffice_app` (rollback).
+  - Bộ kiểm kiến trúc 66/66.
+  - Đột biến: tên transcript chèn vào tệp admin khác ⇒ 5 chốt đỏ, chỉ tên đúng tệp đó; thêm một lời gọi `CardReplays.` ở tệp
+    khác ⇒ `BackofficeReplayTests` đỏ.
+- **Cạm bẫy**:
+  - Các chốt bài úp bỏ chú thích trước khi quét: đột biến bằng một dòng chú thích **không** làm chúng đỏ. Phải đột biến bằng mã.
+  - Bản chép Phỏm không ghi lá bốc / lá ăn. Trang suy ra: bốc = lá kế của nọc (`Round.TakeDraw` lấy `Stock[0]`), ăn = lá vừa
+    đánh.
+  - Vòng của Poker / Xì Tố lấy bằng cách cho luật chơi lại `k` bước đầu, với mỗi `k`. Bản chép chỉ vài chục bước nên chi phí
+    không đáng kể.
+  - Chế độ chạy-một-tệp của .NET 10 (`dotnet run x.cs`) mặc định tắt JSON phản chiếu (AOT). Admin không dùng chế độ đó, nên
+    không bị ảnh hưởng.
+
+## 2026-11-05 — Mục admin "Game bài": Tổng quan + Bàn & ván dở (bước 2 của plan)
+
+Plan và nguyên tắc: `THIET-KE-ADMIN-GAME-BAI.md`. Nhánh `work/card-watch`, **chưa deploy**.
+
+- **Việc gì**: một nhóm menu mới "Game bài" trong trang admin, gồm:
+  - "Tổng quan": mỗi game cho biết công tắc, bot, bàn mở, ván đang chơi, ai ngồi, và từ 00:00 hôm nay: ván xong, ván có người,
+    huỷ, cách ly, phế (phần ván dàn sẵn riêng), ròng của người và của bot. Có hộp "Cần xem".
+  - "Bàn & ván dở": mọi bàn mở, bàn nào đang có ván và chạy bao lâu, ai ngồi ghế nào.
+  - "Bot game bài" và "Can thiệp game bài" chuyển vào nhóm này.
+- **Tệp chính**:
+  - `Platform.Infrastructure/Backoffice/CardTablesAdmin.cs`, `Platform.Admin/AdminCardTableEndpoints.cs`.
+  - SPA: `CardOverview.tsx`, `CardTables.tsx`, `cardGames.ts`, `api.ts`, `App.tsx`.
+  - Migration: `V210_card_admin_read.sql` (EF `20261105000000_CardAdminRead`).
+- **Nghiệp vụ**: không đổi. Các trang chỉ đọc. `backoffice_app` được quyền `SELECT` theo cột (V210); không đọc được
+  `card_round_seat.login_ip` / `device_id`, không ghi được gì.
+- **Kiểm**:
+  - Backend build OK; SPA `tsc --noEmit` + `vite build` OK.
+  - Ba truy vấn của trang chạy dưới `SET ROLE backoffice_app` trên DB production, sau khi áp V210 trong một giao dịch rồi
+    `ROLLBACK`: 7 game, 158 ghế, 101 bàn, không lỗi quyền.
+  - 9 dòng mới của `BackofficeSchemaTests.Column_privileges_are_the_current_set` kiểm cùng cách đó: khớp cả 9.
+  - Đột biến: không áp V210 thì dòng `record` / `net` / `status` SELECT đỏ (quyền `false`).
+- **Cạm bẫy**:
+  - PG thử cục bộ (`C:\pg-test`) đang tắt, nên bộ test DB chưa chạy ở máy này.
+  - Ròng của bot chỉ tính ở các ván có người. Ván chỉ có bot (dàn sẵn) chỉ chuyển tiền từ ví bot sang nhà cái, nên được tách ra
+    thành "Phế (dàn sẵn)".
+
+## 2026-11-03 — Vào giữa ván thấy bài trên bàn, cả 7 game bài (bước 1 của plan mục admin Game bài)
+
+Chủ dự án (2026-11-02, sau khi chơi): "đang đánh dở tôi vào thì thấy họ đánh dở, phải hiển thị được bài trên bàn đánh dở". Duyệt
+plan 6 bước (bước 1 = việc này; bước 2–6 = mục admin "Game bài").
+
+- **Tái hiện trên client thật** (Chrome riêng + CDP, vì hồ sơ Chrome MCP bị phiên khác giữ): bàn Tiến Lên 100 đang có ván ⇒ đồng
+  hồ, chữ "Bỏ", **0 lưng bài, 0 lá trên bàn**. Gốc: ghế không được chia nhận ảnh chụp trơn của khung (game không có chỗ nói gì với
+  người xem, P6 §5.10 / S3); không có lưng bài thì cả các nước đánh sau đó cũng không vẽ được. Đo "11/20 lần vào giữa ván" của đợt 1
+  bot chỉ đo trạng thái bàn, không đo màn hình. Cho trang tự đọc một `202 re:1 cs:[]` dựng tay ⇒ vẽ đủ lưng bài, bài trên bàn,
+  đồng hồ, và nước thật của bot bay ra bàn: hướng sửa đúng.
+- **Khung** (`work/card-watch`): `IWatchedRound` (`Tables/Abstractions/WatchedRound.cs`, ngoài ba tệp đóng băng, như
+  `ISteerableDeal`) — `WatchOf(người xem, ảnh chụp trơn, đồng hồ còn lại)` trả `TableFrame?`. `TableActor.TellWatching`: khi ngồi
+  xuống / nối lại giữa ván; lúc chia, sau `Commit`, cho ghế không được chia (trừ game tự kể `Undealt`: Liêng, Mậu Binh). Dựng hỏng ⇒
+  ảnh chụp trơn + `tables.watches{not shown}` + Error `WatchNotShown`. Không đụng tiền, không migration.
+- **Bảy game**: luật thêm `PublicView` + `Round.PublicOf` (thứ cả bàn thấy, không chỗ cho tay bài), host thêm `WatchFrame : TableFrame`,
+  Protocol thêm `…Frames.WatchSnapshot`:
+  - Tiến Lên, Sâm: dạng nối lại với tay **rỗng** ở dòng người xem (`re:1`, `rmC`, `pS`, `ldc`). Sâm: lúc đang hỏi, "Báo Sâm" KHÔNG hiện
+    (703 mới báo) — che ở luật, test riêng.
+  - Phỏm: dạng nối lại **không `re`**, không `cs` ở dòng nào (`pi`, `rmC`, `dCs`, `sCs`, `mes`, `cP`, `ns`, `rmT`).
+  - Liêng, Xì Tố, Poker: ảnh chụp ván với số thật (`cb`, `m`, `pS`, lá đã lật / lá ngửa / lá chung, `D/sb/bb`, nồi) + `rmT`. Xì Tố: lúc
+    đang chọn lá lật, không lá ngửa nào (bẫy `RoundView.UpCards` không có chặn đó — `PublicOf` chặn cho mọi ghế). Poker: đóng F2.
+  - Mậu Binh: `rmT` (đồng hồ 60 s của trang chạy; trước đó `0` làm dừng) + `pS 3` cho ghế đã "Xếp xong".
+- **Vá client #22** (nhánh client `watch/client` = `a88d040a` trên `8995432d` — đúng commit của bản đang chạy `02aa7cd7d93706f4`, không
+  kéo theo vá chưa phát hành của các làn đợt 5): Tiến Lên / Sâm giữ `VIEWING` khi tay rỗng, avatar không dời, ngưỡng xoá bàn −1; Phỏm /
+  Mậu Binh bỏ che "Giấu Mặt" cho trang đang xem; thanh 1 s của ảnh chụp không tắt thanh thật (Liêng, Poker, Xì Tố; HOP-DONG-LIENG §13 mục 1).
+- **Kiểm** (`dotnet test`, không PostgreSQL): `TableWatchTests` (6), chống can thiệp của khung có ảnh chụp người xem; bài chạy ngẫu nhiên
+  Tiến Lên, Sâm (đã có người xem), **Phỏm thêm người xem giữa ván** + quét mọi lá nó đọc so với các lá bàn đã cho thấy (lấy từ ván phát lại:
+  một lần hạ của máy được ghi không kèm lá); Liêng: phép quét `fc` cũ chỉ đòi lá thuộc tay ghế đó — **siết lại** thành chỉ lá ghế đó đã lật;
+  Poker: bảng lá chung trong ảnh chụp không `re` phải là phần đầu bảng của ván; một guard chung bảy game (`WatchedRoundTests`).
+  Đột biến đỏ, đã khôi phục: lá rò trong ảnh chụp đồ chơi; hai lá ở dòng người xem (TL); `PublicView` có hàm dựng public; bỏ che "Báo Sâm";
+  tay bài thành lá đã đánh (Phỏm); lá tẩy thành lá đã lật (Liêng — bài ngẫu nhiên cũ KHÔNG bắt, giờ bắt); bỏ chặn lúc chọn lá (Xì Tố); lá tẩy
+  vào bảng chung (Poker); `Hand` trong `PublicView` (guard chung).
+- **Bot**: bot không được chia cũng nhận ảnh chụp mới; bot Tiến Lên chỉ nối lại khi dòng của chính nó là ghế được chia (`TienLenBotPlayer`,
+  dòng `dealt.Contains(_me)`), các game khác không có `re` ⇒ đều coi là ngồi xem.
+- **LIVE 2026-11-05** (chủ dự án duyệt): client #22 phát hành `5f5803ec50b24e88 → 30bd8de305b30323` (build `4baad18e`, 15 object mới; client
+  `main` tua tới `4baad18e`), gamehost deploy `--without-staging --without-ci` từ `main` `8930866` (image `ca6f6e2`, slot blue), game-probe PASS 24
+  game. Client thật (Chrome riêng + CDP): Tiến Lên 100 vào giữa ván ⇒ `VIEWING`, lưng bài 3 / 11 lá, ba lá 5 trên bàn, đồng hồ đúng ghế, avatar
+  giữ chỗ; bàn khác theo dõi 16 s: số lá giảm 12→11→10…, lá trên bàn đổi từng nước, bàn được dọn khi hết vòng, rời bàn ⇒ về danh sách ngay. Phỏm
+  5K: chiếu, phỏm đã hạ, lưng bài, nọc 3, đồng hồ, tên thật (không "Giấu Mặt"). 15 phút sau deploy: 0 dòng Error, 0 `WatchNotShown`, 0 ghế
+  người còn mở. Chưa kiểm trên client thật: Sâm, Liêng, Poker, Xì Tố, Mậu Binh — chủ dự án tự kiểm (chủ dự án 2026-11-05: chỉ test cơ bản,
+  phần test giao cho chủ).
+
+## 2026-11-03 — Aviator (gid 506): kiểm trên client thật sau đợt 5, production
+
+- **Việc:** lead báo đợt 5 live (`a81e7c3`, gamehost `5fda1fb`, client `5f5803ec50b24e88`) và công tắc 506 đã mở; chạy danh sách kiểm
+  `THIET-KE-AVIATOR.md` §11, §14.5, §15.5 trên client thật. Bảng kết quả: §16.
+- **Cách làm:** Chrome riêng không hiển thị (MCP Chrome bị phiên khác giữ), lái qua giao thức DevTools; chạm thật trên canvas bằng
+  `__drive.tapNode` của `e2e/cockpit`; bộ ghi khung WebSocket tự giải MessagePack cài trước mọi script của trang. Tài khoản thử
+  `e2e367364189` tạo bằng `create-account --owner-account` và đánh dấu thử như làn Lô Đề. Cần gạt: gọi đúng hàm
+  `game.admin_set_aviator_crash` của trang admin; auto thua qua `game.result_control` với `worker:cockpit`, trả về 0 % ngay sau kiểm.
+- **Kết quả:** 14 mục đạt, 17 đạt một nửa, 2 và 3 đạt một phần, 10 chưa chạy (đóng công tắc). Tiền khớp sổ ở mọi ván đã chơi (tài khoản
+  50.000.000 → 49.978.000); `reconcile` sạch; 0 lệnh của tên đám đông; 0 dòng Error.
+- **Điều thấy được:** số trên màn hình còn leo sau điểm nổ trong lúc thiên thạch bay tới (§16). Không sai tiền; muốn sửa phải vá client,
+  chờ chủ dự án quyết.
+- **Cạm bẫy:** (a) Python của máy này gọi `bash` ra bash của WSL, không phải Git Bash ⇒ lệnh tới VPS "không có tệp", một lần đặt cần gạt
+  đã không chạy (ván #32 bay theo số rút). Gọi thẳng `C:/Program Files/Git/bin/bash.exe`. (b) Nút trên client đang mở hoặc đóng dần
+  không nhận chạm: menu Cài đặt chạm lúc đang đóng chỉ làm menu đóng, không gửi `1951`. Chờ `__p6.screenPoint` khác null. (c) Bảng tự
+  chốt mở sau một nhịp: gọi ngay thì không có bảng, lệnh vào mà không tự chốt (một lệnh 10K thua vì vậy). (d) Client nhớ mức tự chốt
+  của ô sang ván sau và gửi kèm lệnh cược: muốn một lệnh bấm tay thật phải tắt tự chốt trước. (e) `aviator.cashout.latency` không có
+  trong log; muốn đo phải có bộ xuất số đo.
+
+---
+
+## 2026-11-03 — Blackjack: bài Gateway "hai ghế" hết phụ thuộc thời điểm (nhánh `fix/blackjack-gateway-test` từ `origin/main` 5fda1fb)
+
+- **Việc:** `BlackjackGatewayTests.A_round_of_two_seats_is_told_to_the_table_and_paid_to_the_coin` đỏ 1/2 lần (lead đo trên d34be1d, máy rảnh): "The round drew a card the test did not stack". Đây chính là bài "Gateway đỏ lúc máy tải cao, chưa rõ nguyên nhân" ở mục 2026-11-02 — **nguyên nhân là bài test, không phải server**.
+- **Gốc:** bài gửi Hit của ghế 2 lúc chưa tới lượt rồi chờ trả lời ping để coi như "socket đã xử lý xong". Nhưng ping được trả ngay lúc đọc khung, còn lệnh phòng xếp hàng trong vòng việc của socket (`SocketSession.WorkLoopAsync`, tuần tự). Stand của ghế 1 có lúc vào trước, Hit thành hợp lệ và rút một lá không ai xếp sẵn. Chơi thật thì vô hại (Hit đúng lượt là Hit).
+- **Sửa:** sau Hit gửi một lệnh cược (`Ordered`, cùng hàng): lời từ chối "Đã hết thời gian đặt cược." chỉ về sau khi Hit đã xử lý. Thêm phép kiểm DB: tay của ghế 2 vẫn 2 lá.
+- **Kiểm:** 3 lượt × 2 bộ mã xanh. Đột biến: cho Hit sai lượt được áp dụng (`Round.Apply`) ⇒ đỏ cả hai bộ mã, đúng lỗi lead thấy, giờ đỏ mọi lần chứ không theo may rủi.
+- **Cạm bẫy:** "ping đã trả lời" không nói gì về lệnh phòng gửi trước nó. Muốn chứng minh một lệnh đã xử lý thì dùng một lệnh **cùng hàng** có trả lời.
+
+---
+
+## 2026-11-02 — Lead gộp đợt 5 làn: Blackjack, Mini Slot, Trên Dưới, Roulette 3D, Aviator
+
+- **Việc:** chủ dự án bảo "game nào xong thì gộp rồi deploy thử". Gộp cả 5 làn vào `merge/dot5` theo thứ tự Mini Slot → Trên Dưới → Roulette →
+  Aviator → Blackjack, từng làn `--no-ff`. Mọi công tắc mới vẫn **đóng** (13, 199, 202, 219, 206, 427, 506).
+- **Tệp chính:** `Sql/V181`, `V191`, `V201` (dựng lại), `ZoneCommands.ForHost`, `ClientConfigEndpoints.JackpotsOf`, `LobbyEndpoints`, `HistoryRounds`,
+  `GameHistory`, `LedgerCompactor`, `LedgerReconciler*`, `ReconciliationReport`, `GameSwitches`, `LedgerPrimitives`, trang admin (`App.tsx`, `AutoLose.tsx`,
+  `Games.tsx`), các bài test đếm chung.
+- **Chuỗi hàm nén:** các hàm P7b là `CREATE OR REPLACE` nên migration áp sau cùng đè bản trước. Thứ tự theo dấu EF: V161 → V171 → V181 → V191 → V201.
+  V181, V191 và V201 được dựng cộng dồn. V201 mang cả nhánh Blackjack (kiểu 14, ký quỹ 27) vì dấu của V161 đứng trước, V171–V191 đè mất nhánh đó; chưa
+  có ván nào giữa các migration này nên không có lúc nào hàm thiếu nhánh gặp dữ liệu thật. **Migration sau muốn thay các hàm này phải bắt đầu từ V201.**
+- **Lỗi bắt được khi gộp:**
+  - Script gộp của lead làm rơi `WHERE` chung của nhánh Roulette trong `compactable_rounds` và `overdue_rounds` của V201 ⇒ ván đang sống có thể bị nén.
+    `RouletteCompactionTests` bắt được. Đã sửa, và rà lại từng dòng của V181/V191/V201 so với bản của làn.
+  - V201 thiếu `INTO game_rows;` sau một nhánh ⇒ CI đỏ hàng loạt (`039d134`).
+  - `AdminTrenDuoiEndpoints.cs` không biên dịch ngay trên nhánh làn (`BackofficeSession` không tồn tại ⇒ `AdminSession`): `Platform.Admin` khi đó không nằm trong
+    `Platform.slnx`. Commit `6e61418` của làn Roulette (chủ duyệt) đưa nó vào solution, từ giờ CI build luôn.
+  - Các bài đếm chung lệch: `CardTableSchemaTests`, `LedgerCompactionTests`, `BauCuaLocThuComposeTests` (hũ 427), `Hosts_never_reference_each_other`
+    (`Games.Blackjack` chưa được phép ở host).
+- **`origin/main` dời trong lúc gộp:** chủ dự án bảo phiên Aviator gộp và deploy thử trong chat của phiên đó, nên phiên đó cố ý đẩy `main` tới `8842cd3` (21:32) rồi `36ed46c` (23:10). Không có gì
+  lên prod: phiên Aviator tự dừng deploy khi biết có đợt gộp này, vì V201 của nó lên trước thì V201 dựng lại không bao giờ chạy. Lead gộp hai commit đó vào bản gộp, không force-push. Bài học: nhiều
+  phiên cùng được bảo gộp thì phải báo nhau trước khi đẩy `main`.
+- **Lead duyệt:** `SocketSession.OnFrame` đổi zone `XGame` thành Dual (một khối, frozen seam không đổi). Ngoại lệ L7 của Aviator (một khung `100` ngay sau `202`,
+  `THIET-KE-AVIATOR.md` §4): duyệt, cùng lý do Xóc Đĩa; socket này chỉ chạy Aviator và khung không mang `lr`/`lg`.
+- **Số vá client:** Roulette giữ #19, Aviator đổi #19 ⇒ #20, Trên Dưới ⇒ #21 (`VA-CLIENT.md`).
+- **Kiểm:** chạy cục bộ trên PostgreSQL thật, bản gộp đủ 5 làn: `LiveMigrationTests`, `CardTableSchemaTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `LedgerCompactionTests`, `AviatorLeverTests`
+  100/100; nén của cả 5 làn + `CompactionGuardTests` + đối soát Blackjack và round 78/78; kiến trúc 57/57; `Games.Blackjack.Tests` 69/69. CI VPS `9cca2ec` (4 làn, chưa
+  có Blackjack): python 758/761 (3 bài bỏ qua), backend 7502/7538, 24 đỏ.
+- **CI `8dbc1ad` (đủ 5 làn): FAIL**, python 758/761 (3 bài bỏ qua), backend 7647/7702, 43 lượt đỏ. Phân loại:
+  - **Lỗi thật, đã sửa:** `BlackjackDriver` ghi mức Error khi DB tạm không với tới được, các driver khác ghi Warning (`DatabaseWork.IsTransient`). Mọi bài bàn bài đòi "không có Error" trong host DB giả đều đỏ (khoảng 20 bài `Rooms.*` và
+    `An_opening_whose_admission…`). Làn chỉ chạy test vùng mình nên không thấy. Sau khi sửa: `Rooms.*` và `BlackjackGatewayTests` 139/140 cục bộ.
+  - **12 có sẵn trên `main`:** 11 bài hũ (quỹ 40 tr, V049 đã đổi 50 tr) và `CardDealLeversTests` (gid 6, 7). Không sửa trong đợt này.
+  - **Chạy đua trong bài test:** `BlackjackGatewayTests.A_round_of_two_seats…`: ping được trả trước khi `Hit` của ghế 2 xử lý xong, `Stand` của ghế 1 vào trước, nên `Hit` thành hợp lệ và rút lá test không xếp. Khi chơi thật đây chỉ là một lần rút bài. Chưa sửa bài test.
+  - **Đỏ dưới tải, chạy riêng xanh:** `SocketProtocolTests` (`A_stopping_host…`, drain, late bets, sweep…), `CardBotTableTests`. Chưa chứng minh là chập chờn; số driver trong host tăng làm các bài này nhạy hơn.
+  - Chủ dự án duyệt `--without-ci` cho đợt này (chọn "Deploy ngay").
+- **Deploy** (2026-11-03, `--without-staging --without-ci`, chủ dự án chọn "Deploy ngay"), từ clone sạch `C:\deploy-dot5` ở `a81e7c3` (thêm bản sửa bài test hai ghế của làn
+  Blackjack, `ab01889`). Lần đầu dừng ở bước build image, prod không bị động: sau khi VPS mất kết nối khoảng 20:30–21:00, đồng hồ hệ thống chậm **14 giờ 47 phút** (RTC đúng; `timesyncd`
+  vẫn báo đồng bộ theo gói cũ) nên TLS của Docker Hub bị coi là "chưa có hiệu lực". Lead không chỉnh giờ prod mà chờ NTP tự kéo về (14:08 UTC), rồi deploy lại. Kết quả: api/worker/admin
+  `82e88a4` (`live api revision … commit a81e7c3`), gamehost green `5fda1fb`, blue drain sạch sau khi 21 ván chơi xong; migrator áp 15 migration `20261101010000_Blackjack` ..
+  `20261101052000_AviatorLevers`; `ledger.account_kind` có 27, 28, 29, 60, 61; game-probe PASS 24 game; không có log Error ở gamehost, api, worker, admin; đối soát sạch hai lần
+  (12.214 tài khoản, 514.337 giao dịch, outbox 0).
+- **Client** release `5f5803ec50b24e88` = client `main` `a2ba68c3` (vá #19, #20, #21), `client --without-staging --by owner` (cổng client đòi staging với commit prod; chủ dự án đã duyệt
+  phát hành rồi mở game). Site trả `build-info.json` đúng commit.
+- **Công tắc mở** (14:14 UTC): 13, 199, 202, 219, 206 do lead (`game-switch … open --by owner`); 427 và 506 đã được mở từ trang admin (`admin:admin`, 14:14:30–36) vài giây trước.
+  Lúc 14:15 UTC Blackjack đã quyết toán ván #4, Aviator ván #1, Roulette đang nhận cược ván #1. Phiên Aviator chạy các mục kiểm client thật của nó.
+- **Cạm bẫy:** xUnit v3 `-class` + `-method` là AND (Total 0, exit 0, xanh giả). Script gộp theo quy tắc "ours + UNION ALL + theirs" làm rơi dòng chung nằm ngay sau khối xung đột ⇒ hàm SQL
+  gộp xong phải đối chiếu từng dòng với bản của làn.
+
+---
+
 ## 2026-11-02 — Aviator (gid 506): cần gạt điểm nổ, auto thua, trang admin (bước 9) trên nhánh, lõi vẫn chờ lead gộp
 
 - **Việc:** chủ dự án bảo "làm tiếp" sau plan `THIET-KE-AVIATOR.md` §15. Làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.
@@ -162,6 +451,194 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   - Máy khởi động lại giữa lần đột biến: kịch bản không kịp khôi phục ⇒ `grep` mã nguồn tìm đột biến trước khi chạy tiếp.
   - Cảnh báo "A Minh Ngọc script that is not its region's" trong log test là của `ScriptedFeeds` (mặc định trả `kqxs.mn` cho mọi miền), **không**
     phải nguồn thật; test host không gọi mạng (`LoDeClassicSocketTests.cs:187`).
+## 2026-11-01 — Mini Slot B2–B7: giao dịch quay, đối soát, nén, socket, REST, trang admin
+
+- **Việc:** V170 (hũ tiền thật, kiểu tài khoản 28, lượt, cần gạt, 3 công tắc đóng), `SlotSpinStore` (một lượt = một giao dịch), V171 (nén P7b kiểu 15), 4 phép đối soát, `HistoryRounds`, lệnh socket 1300/1302/10001 với đẩy 1304/10000, REST `fetchSlotMachineHistory` · `fetchTopSlotMachine` · `jackpot/all`, V172 + `SlotAdmin` + trang `MiniSlot.tsx`.
+- **Thiết kế đổi so với bản duyệt (báo chủ dự án):** (1) dòng lượt bị nén sau 30 ngày như mọi ván, không giữ mãi, nên lịch sử và xếp hạng chỉ thấy 30 ngày; (2) `report` ghi số ròng thay doanh số vì sổ gộp bút toán theo tài khoản; (3) 1300 dùng hàng `Ordered` thay vì `Foldable`; (4) sửa `game-probe` để không fail deploy vì slot không có lease.
+- **Hiện vật:** `SlotSpinStoreTests` 23/23 (ba lần liền, gồm giết phiên ở 4 điểm, 120 lượt song song cùng hũ có nổ); `SlotReconciliationTests` + `SlotCompactionTests`; `SocketGatewayTests.Slots` qua socket thật cả MessagePack và JSON; `SlotEndpointContractTests`, `SlotAdminTests` 9/9; trang admin `tsc --noEmit` sạch. Số đo: 106 lượt/giây trên một hũ (6 người, máy dùng chung).
+- **Đột biến tiền (đều đỏ):** không bù hũ sau khi nổ · nổ thiếu phần trích · đọc hũ ngoài khoá · khoá mới mỗi lần thử · lệnh ép không tiêu thụ · bỏ `UNIQUE request_id`.
+- **Cạm bẫy:** phép đọc hũ ngoài khoá ban đầu **không bị bắt**: sổ vẫn cân, người trúng nhận thiếu. Thêm bất biến "mỗi lần nổ để lại đúng mức mầm, đọc từ `balance_after` của sổ", cũng là một phép đối soát. Hai lần nổ liền nhau không có bút toán hũ vì hũ không đổi, nên phải đếm lần lệch chứ không đếm lần đúng. Một lần chạy nối lệnh đã commit dù bài test đỏ; từ đó kiểm mã thoát trước khi commit.
+- **Soát đối kháng 1 vòng (agent độc lập, chỉ đọc mã):** không lỗi cao về tiền, nên không cần vòng 2. Đã sửa: (vừa) cần gạt thiếu cổng lab lúc áp · (vừa) số dư đẩy ngay sau `COMMIT` lộ kết quả khi cuộn còn quay, nay `LedgerBalancePublisher` bỏ qua lượt quay · (thấp) lỗi DB tạm ở bước ngoài sổ cái dừng thử lại và báo "chưa rõ" · game đóng đúng lúc quay báo "chưa rõ" thay vì "bảo trì" · đôi nhỏ bị gọi "Đôi J+" trong lịch sử · hai lệnh ép đồng thời trả 500 · trang admin không nói lượt quá 30 ngày đã nén · một cột quyền dư. Để lại có ghi tài liệu: lượt có ví ròng bằng 0 không hiện ở "Lịch sử chơi". Hai nhánh lỗi tạm và đóng đúng lúc chưa có bài test riêng vì khó tạo đúng khoảnh khắc; chỉ ảnh hưởng câu chữ, tiền vẫn nguyên tử.
+- **Đột biến thêm (đều đỏ):** bỏ lọc đẩy số dư · `sbs` thành `Sbs` · bỏ `gid` khỏi khung lỗi.
+- **Đỏ có sẵn, không do làn này:** hũ Bầu Cua 40 tr ↔ 50 tr (V049); `ProbeTests` của `tools/test_game_probe.py` trên máy Windows.
+
+---
+
+## 2026-11-01 — Mini Slot B1: luật thuần `Games.Slots`, RTP đo được
+
+- **Việc:** chủ dự án duyệt theo đề xuất (Q1–Q9). Thêm `Games.Slots` (họ) với `MiniPoker`, `KimCuong`, `DragonBall`; `tools/minipoker-diff` đối chiếu bộ đọc bài của client.
+- **Hiện vật:** duyệt tổ hợp qua `Evaluate` thật: Mini Poker 93,938% (16 tay nổ), Kim Cương 92,041%, Dragon Ball 91,957%. Mô phỏng 20 triệu lượt mỗi bản: 93,838% ± 0,104 · 92,022% ± 0,016 · 91,908% ± 0,109. Bộ đọc bài server trùng client trên đủ 2.598.960 tay; ví dụ in sẵn của client ra đúng (Dragon Ball 14.000, Kim Cương 80).
+- **Đột biến (5, đều đỏ):** Frieza không làm mất hệ số · đảo hàng/cuộn Kim Cương · đổi hệ số 2 Tím · đôi 10 thành đôi được trả · đổi trọng số Dragon Ball.
+- **Cạm bẫy:** gọi sai bộ đột biến từng chép tệp thật đè tên khác và làm 3 phép sau không biên dịch, kết quả "exit=0" là giả. Bộ đột biến giờ dừng khi không có tệp hoặc build lỗi. Kim Cương thắng ở 94% lượt, đa số dưới tổng cược: hệ quả của bảng trọng số đã duyệt.
+
+---
+
+## 2026-11-01 — Họ Mini Slot (199, 202, 219): hợp đồng dây và thiết kế, chờ duyệt
+
+- **Việc:** đọc client ba bản, viết `docs/HOP-DONG-MINI-SLOT.md` và `docs/THIET-KE-MINI-SLOT.md` (9 câu hỏi kèm đề xuất, plan B1–B9). Chưa có mã.
+- **Phát hiện từ nguồn:** 1303, 1305, 1308 không bản nào dùng; Dragon Ball có 27 dòng và tổng cược bằng mức cược (mẫu prefab), Kim Cương tính theo dòng; ký hiệu Đỏ của Kim Cương không có trong bảng trả.
+- **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main`, nên luôn đẩy bằng `git push origin game/minislot`.
+## 2026-11-01 — Trên Dưới (gid 206): plan + hợp đồng + thiết kế, chờ duyệt
+
+- **Việc:** mở làn `game/trenduoi` (`C:\game-trenduoi`); đọc client, viết `docs/HOP-DONG-TREN-DUOI.md`, `docs/THIET-KE-TREN-DUOI.md`. Chưa có mã.
+- **Phát hiện từ nguồn:** ngoài các ô đã biết còn `iF`, `iJ`, `ng`, `J`, `udr`, `ss.items`; ảnh luật `lc_td.png`: 3 lá A trong phiên ⇒ người chơi thắng hũ, hết 2 phút server tự chọn hướng; 1502 không mang số bước; client không gửi lại 1500 sau khi nối lại socket (cần một vá nhỏ).
+- **Suy từ ảnh:** hệ số `0,9795 × 12/n` khớp 2.350 / 1.679 ở 9♠; chỉ một điểm dữ liệu, chủ dự án duyệt.
+- **Chủ dự án duyệt theo đề xuất** (Q1–Q7, `THIET-KE-TREN-DUOI.md` §13).
+- **Bước 1, luật thuần `Games.TrenDuoi`:** `Card`, `Paytable`, `SessionRules`, `AutoLose`; 35 bài (đủ 13×13×2, 100.000 phiên mỗi kiểu). RTP một lần đoán tính đúng là 98,1% (Q1 từng ghi nhầm 97,95%, đã sửa). Đột biến: M1 hoà ↔ thua ⇒ 5 đỏ; M2 thêm 1 xu ⇒ 8 đỏ.
+- **Bước 2, sổ cái (V180, `TrenDuoiSessionStore`):** phiên là dòng DB (lá kế, hạn, hướng máy đoán); ký quỹ luôn bằng `crd`; mỗi bước đổi tiền là một giao dịch sổ kép cùng `UPDATE` có điều kiện theo `step`; hũ thật theo mức cược (`JackpotReal`, chủ `206000000000 + stake`). Đột biến M3 bỏ chỉ mục một-phiên-mở, M4 rút lại lá lúc đoán, M5 bỏ trigger, M6 bỏ điều kiện bước, M7 bỏ kiểm số dòng, M8 tiền thắng không vào ký quỹ: **đều đỏ**, đã khôi phục.
+- **Bước 3, socket (`TrenDuoiCommands`, `TrenDuoiWatch`, `TrenDuoiNarrator`, `TrenDuoiSweeper`, `TrenDuoiFrames`):** 18 bài đầu–cuối qua socket thật ở cả MessagePack và JSON. Đột biến M9 lá kế lên khung đầu, M10 `rmT`→`rmt`, `Js`→`js`: đỏ. Số dư do `player.balance` của sổ cái đẩy, game không gửi 310.
+- **Bước 4, REST:** `fetchUpdownBettingHistory`, `fetchSpinBoard`, icon sảnh (chỉ khi công tắc mở), dòng lịch sử popup hồ sơ.
+- **Bước 5, đối soát + nén:** 6 kiểm mới, mỗi kiểm có bài làm đỏ; phiên chơi đủ kiểu sạch. `V181` (2026-11-02): nén P7b và `report.round_positions` nhận phiên, viết trên V151 như Minislot, Roulette, Aviator (ban đầu tôi định để lúc gộp, nhưng ba làn kia đều đã làm trên nhánh nên làm luôn cho cùng khuôn). Đột biến M14 bỏ tiền hũ khỏi vị thế (`LDG08`), M15 cho vai trò nén đọc `next_card`, M16 không giữ phiên mới nhất: đỏ.
+- **Bước 6, admin (V182, `TrenDuoi.tsx`, thêm 206 vào trang Auto thua):** đặt lá cho lần đoán kế (ba lá A = nổ hũ), đặt tiền hũ qua sổ cái (lệnh, không dưới mầm), bảng phiên mở + hũ + ngày. Lá đã lưu không đổi, bước bị can thiệp có dấu `steered`. Vai trò của bảng admin không có quyền đọc `next_card`. Đột biến M12 đọc cần gạt lỗi thì ép thua: đỏ.
+- **Bước 7, vá client:** nhánh `trenduoi/client` `c262a413`: hỏi lại 1500 khi socket đăng nhập lại (`VA-CLIENT.md`). Chưa build, chưa phát hành.
+- **Bước 8, soát đối kháng 1 vòng (agent độc lập, chỉ đọc):** không có lỗi tiền mức cao; lá úp không lộ. 5 lỗi vừa, 8 lỗi nhỏ, **đã sửa cả** (không mở vòng 2, đúng quy ước vì không có lỗi cao về tiền):
+  - Hàm đặt hũ thiếu quyền đọc cột của `EXCLUDED` (`42501`); cổng lab đọc nhầm hàm (buộc vào `SignupGrant`).
+  - **Lệnh cắt ngang lượt máy đoán** rơi vào lá chưa thấy: bài đua cũng bắt được lỗi này trước khi có báo cáo soát. 1502 không mang số bước, nên lệnh giờ mang bước socket đã được kể (`SeenStep`). Đột biến M13 bỏ kiểm tra này: đỏ.
+  - Món nợ 1500 mất khi đọc lỗi (client quay mãi); lỗi lạ ở narrator làm dừng cả host.
+  - Nhỏ: khung thừa khi đọc vị trí cũ, tab không giữ phiên bị coi là lặp nên không có trả lời, `rmT` lẻ làm đồng hồ client đếm âm (giờ là bội của 1000), 1504 bị bỏ sót, hũ mở mà chưa nạp mầm, mức log cuộc đua hai host.
+- **Cạm bẫy:** `tools/test_game_probe.py` không chạy được trên Python Windows (24 bài đỏ giả vì stand-in docker gọi đường dẫn Windows); chạy trong WSL thì 53/53. Chạy ở đó mới thấy dòng hỏi `game.session_game` làm đỏ bộ test này, đã sửa cả stand-in. `dotnet test` theo lớp: dùng `<proj>.exe -class`.
+- **Bài đỏ có sẵn trên main, không do làn này:** `JackpotEndpointContractTests.The_public_list…` (hũ 16 đổi mầm 50 tr, V049; xem mục đã ghi ở tệp này).
+- **Cạm bẫy 2026-11-02:** cụm `C:\pg-test` sập đêm 01/11 (`terminating any other active server processes`, không điều tra vì không thuộc làn); bật lại theo `VAN-HANH.md` thì `pg_ctl -w` báo hết hạn vì `fsync` thư mục dữ liệu lớn lúc phục hồi, chờ `pg_isready` là đủ.
+- **Nén, sau `V181`:** các lớp `Compaction` (nén, chốt nén, Baccarat, Trên Dưới), `LiveMigrationTests`, `AdminDefinerTests`: 44/44.
+- **Đã chạy (PostgreSQL 18.6 cục bộ, `-parallel none`):** kho + cần gạt + đối soát + công tắc 86/86; socket 18/18; REST + admin 10/10; `BackofficeSchemaTests` 122/122; `LiveMigrationTests` 11/11; `AdminDefinerTests` + `DatabaseInvariantTests` 17/17; kiến trúc 57/57; `Platform.Api.Tests` 94/94; `tsc` trang admin sạch. **Chưa chạy:** trọn bộ (lead chạy trên cây đã gộp), và client thật (cần deploy).
+- **Việc của lead khi gộp:** hoà giải `ZoneCommands.ForHost` với Mini Slot; sửa danh sách ở `LiveMigrationTests`, số dòng `GameSwitchTests` (18) và danh sách số trong `LedgerCompactionTests` theo thứ tự gộp; viết lại `V181` trên hàm của làn nén gộp trước (Minislot V171, Roulette V191, Aviator V201 cùng thay các hàm đó); build + phát hành `trenduoi/client`. `game.session_game` dùng lại được cho game phiên khác.
+## 2026-11-02 — Roulette 3D: trang admin bấm thử trên admin host thật, một lỗi giao diện điện thoại (nhánh `game/roulette`, chưa gộp, công tắc đóng)
+
+- **Đóng chỗ hở "chưa bấm trên admin thật":** cùng stack `e2e/roulette-local.mjs` thêm `Platform.Admin` thật (vai trò `backoffice_app`, HTTPS chứng chỉ tạm vì cookie `__Host-`, đăng nhập mật khẩu + mã TOTP tính từ URI của `--bootstrap-admin`), chỉ trên máy này, DB xoá sau khi chạy. 35/35 phép kiểm, đối chiếu DB: mã sai bị từ chối (audit `bad-totp`), hai cookie `Secure` + `Strict`, reload giữ phiên; tiền trên bảng = DB tại mỗi lần khoá (2 ván của client thật); auto thua 40 → 0; đặt 17 có người + ghi chú, huỷ; đặt 23 ⇒ ván đó ra 23, `steered`, cầu viền vàng; nổ hũ bị từ chối khi có số chờ, rồi nổ số 9 đúng 50.684.525, hũ về mầm; audit đủ; 0 lỗi trang, 0 lỗi 5xx. Kịch bản để ở scratchpad, không vào repo (đường dẫn cứng của máy này).
+- **Lỗi thấy nhờ xem ảnh, không phải nhờ số đo:** ở 400 px cột `2:1` đè lên các số 18–21: cột giữa `.rl-felt` là `minmax(0, 1fr)` nên co lại trong khi 12 ô số cần 500 px; trang vẫn "không tràn ngang" nên phép đo bề rộng thẻ xanh. Sửa: `minmax(500px, 1fr)`, bàn cuộn trong khung; đo lại: số hết ở 585, cột `2:1` bắt đầu ở 589. Không có test cho CSS, kiểm bằng ảnh.
+- **Một lần client thật 59/60:** khi có thêm Chrome thứ hai mở trang admin, phản hồi cược đầu về sau 3,4 s, quá mốc 3 s nên client tự `glt` (tiền vẫn đúng, tự nối lại). Phép phân biệt, cùng tải máy: flow một mình [2201, 1572, 781…] ms · flow + đọc bảng mỗi 2 s [2286, 1841, 304…] ms, cả hai 60/60 ⇒ **đọc bảng không làm chậm cược** (hàm đọc `STABLE`, không khoá dòng). Độ trễ do máy dùng chung và lượt cược đầu của tiến trình bản Debug mới chạy (hôm trước máy rảnh: 170–200 ms). 🔴 Chưa đo trên VPS: nếu lượt cược đầu sau mỗi lần deploy chậm tới 3 s thì client sẽ `glt` một lần.
+- 🔴 **`Platform.Admin` vào `backend/Platform.slnx` (chủ dự án duyệt đề xuất):** trước đó nó chỉ biên dịch ở `backend/Dockerfile:44`, nên CI (`deploy/compose.test.yml:43` build solution) và mọi lần chạy trước của làn **không biên dịch admin host**; lỗi biên dịch ở đó chỉ lộ lúc dựng image. Thêm đúng một dòng. Build Release cả solution: 0 lỗi, 0 cảnh báo. Đột biến: thêm một tệp sai kiểu vào admin ⇒ build solution đỏ `CS0029`, xoá ⇒ xanh. Dockerfile và `tools/service_tags.py` không đọc `.slnx`, nên image không đổi tag vì dòng này. Chưa chạy `dotnet test --solution` với dòng mới: admin không phải dự án test, cùng dạng với `Platform.Api` đã có trong solution.
+- **Nút "Nhà lời nhất" (nút duy nhất đợt trên chưa bấm):** cùng stack, trong lúc client thật đang cược. 17/17, flow 60/60, 0 lỗi trang, 0 lỗi 5xx. Lúc bấm bảng có 10.000 tiền cược thật, lãi các số từ −47.000 đến +10.000; 6 lần bấm đều rơi vào 3 số lãi nhất (20, 24, 26). Đặt số 20 ⇒ ván ra 20, `steered`; nhà giữ trong DB 2.000 = bảng hiện 2.000. Nút chỉ chọn theo bảng lúc bấm: sau đó client huỷ rồi cược lại, nên lúc khoá số đó chỉ còn lãi 2.000, số lãi nhất là 6.000. Đúng thiết kế (`AutoLose.Worst` mới là chọn lúc khoá), nhưng admin bấm sớm thì nên bấm lại trước khi khoá.
+- **Lỗi của bộ chạy `e2e/roulette-local.mjs`:** `spawnSync` mặc định giữ 1 MiB, log migrator dao động 34 KB – hơn 1 MB mỗi lần (chưa rõ vì sao dao động, số migration áp được vẫn đủ 83) ⇒ quá ngưỡng thì node giết migrator giữa chừng, báo "the migrator failed" không kèm lý do. Đo 8 lần: 2 lần `ENOBUFS`, mới áp 66 và 79 trên 83. Trước đây xanh chỉ nhờ may. Sửa: `maxBuffer` 64 MiB ở cả migrator và `create-crowd`, in mã thoát khi hỏng; sau đó 25/25 thoát 0.
+- 🔴 **Một lần migrator crash chưa rõ nguyên nhân:** trong 8 lần đo trên có 1 lần thoát `0xE0434352` (ngoại lệ .NET không bắt) sau khi đã áp đủ 83; lần đó không ghi `stderr`, 25 lần sau không lặp. Cụm test đang dùng chung nhiều làn nên nghi `ALTER ROLE` đua nhau (cạm bẫy `XX000` đã biết), nhưng **chưa chứng minh**.
+- **Cửa sổ 35 s của flow:** có một lần flow 21/22, đỏ ở "bets again in the same round", khi thêm Chrome thứ hai trên máy tải cao; nhiều khả năng là mười cửa + huỷ đã ăn hết pha cược, chưa đối chiếu với khung khoá ván. Hai lần sau cùng điều kiện đều 60/60.
+- **Gộp thử với `origin/main` (không ghi gì):** chỉ xung đột ở `CLAUDE.md` và `docs/NHAT-KY.md` (cùng thêm dòng).
+
+---
+
+## 2026-11-01 — Roulette 3D (gid 427): tầng dây, host, client thật, admin, bàn ảo, hũ (bước D–I; nhánh `game/roulette`, chưa gộp, công tắc đóng)
+
+- **Dây + host (D, E):** `Platform.Protocol/Roulette`, `Games/Roulette/*` chép khuôn Baccarat. Khác: 🔴 đơn vị tiền từng ô (nghìn · triệu · trăm · nguyên; bộ dựng từ chối số không bội), không có pha 3, số chỉ ra ở `pfe` sau `COMMIT`. Huỷ đi chung hàng với lô cược của `RouletteBetWriter`, đúng thứ tự, giao dịch riêng, gửi lại cùng `request_id`; kết quả không rõ thì không trả gì (client hết 3 s tự `glt`). `pfe` mang `mn` đọc sau quyết toán, ví báo SAU khung (báo trước là lộ tiền thắng trước khi bi lăn). `Games/Cc30`, Sicbo, Baccarat không đổi dòng nào (`git diff --stat origin/main` rỗng); `SicboGatewayTests` + `BaccaratGatewayTests` 20/20 không sửa.
+- 🔴 **Soát đối kháng 1 vòng đường tiền (agent độc lập): không thấy đường nào mất hay in tiền, một lỗi CAO không về xu:** người chơi chỉ cược rồi huỷ hết trong ngày tạo dòng `report.player_day` 0 + 0 ván ⇒ `ck_player_day_counts` từ chối ⇒ cả ngày không cộng dồn được, các ngày sau và **nén của mọi game** dừng theo. Bài nén cũ che mất vì cùng người đó còn ván khác trong ngày. Sửa: `V191` nới CHECK cho dòng đã hoàn trọn (`staked = refunded`, không thắng thua); cột `rounds` vẫn nghĩa là ván đã chơi. Đột biến về CHECK cũ: đỏ đúng `23514`. Cùng đợt: đối soát tính lại `returned` từ số đã lưu (`RouletteRoundGotWhatItsNumberSays`, thiết kế đã hứa mà chưa làm); `commandId` quá dài bị từ chối trước khi tới DB; huỷ khi không còn gì trả `0039` thay vì `0049` (`0049` làm client giữ lệnh chờ, lần nối lại sau huỷ luôn cược mới; hợp đồng §3.2); test đọc số phận lô sau khi huỷ.
+- **Client thật (F):** `e2e/roulette-local.mjs` dựng stack riêng trên máy (DB riêng, migrator, API, GameHost, worker, tuyến của Caddy trên chứng chỉ tạm, tệp do máy chủ sở hữu từ `client_release.py`), `e2e/roulette-flow.mjs` lái client bằng component của chính nó: đăng ký, sảnh, cược đủ 10 nhóm, huỷ, cược lại, bi, rớt mạng, 4 popup, (bàn ảo) hũ nổ. **PASS 60/60 trên bản build có vá #19, 0 lỗi trang, không `glt` ngoài ý muốn; xem ảnh: bi đúng ô, vàng "Hũ" trên số, lịch sử cược + hũ đúng.** Cạm bẫy: máy không GPU chạy ít khung, client bỏ lần chạm khi chưa sẵn sàng ⇒ kịch bản phải thấy từng lần chạm được nhận mới đi tiếp; bộ chạy đặt sign-up đóng chỉ ở GameHost (mở cần gạt + hũ) mà API vẫn mở để kịch bản đăng ký được.
+- **Admin (G):** `V192` + `RouletteResultAdmin` (thêm tên cửa, phần nhà giữ của từng số, nóng/lạnh bằng chính luật game), trang "Chỉnh cầu → Roulette", auto thua. 🔴 Lệch thiết kế nháp: ghi lệnh bằng quyền cột của `backoffice_app` như Baccarat, không qua hàm definer: lệnh chỉ áp lúc khoá, không có gì phải kiểm với ván đang chạy (đã sửa `THIET-KE-ROULETTE.md` §4.13). Kiểm kiểu + dựng thử với dữ liệu giả ở 1440 và 400 px; 🔴 **chưa bấm thử trên admin thật** (đăng nhập TOTP).
+- **Bàn ảo, chat, top ảo (H):** khuôn Baccarat, kế hoạch viết lại cho 157 cửa (4 họ). 🔴 Số là đề xuất, chưa đo live (Q6: chủ xem rồi chỉnh). Compose thêm dòng 427 ⇒ tên của 507 dời một lần lúc deploy.
+- **Hũ Mô hình A (I):** `V193` (mầm 50 tr, 50 phần vạn, không trần), `RouletteJackpotAsker`, `jackpot-pop 427 --gate <số + 1>`, nút ở trang admin, `jackpothistory/rng`. `WealthGod` trang trí 10 % ván, vàng không bao giờ trên số bi về; ván có vàng dài thêm 4 s. Ràng buộc `ck_jackpot_pop_gate` nới lên 0..37. Chia cho khách ảo trên cửa; số không có khách ngồi cược thì chia cho vài khách rút theo id ván (người chơi chỉ thấy ở lịch sử hũ). Hũ không có dòng sổ cái.
+- **Đột biến (14, cả làn):** B 3 · C 8 · CHECK roll-up · G: auto thua chọn số nhà thua nhất, đọc cần gạt lỗi mà vẫn ép. Tất cả đỏ.
+- **Test cuối:** `Games.Roulette.Tests` 79, `RouletteGatewayTests` 11, `RouletteFramesTests` + `RouletteBetWriterTests` + `RouletteVirtualTableTests` + `CrowdComposeTests` 53, `RouletteResultAdminTests` 6, PG `*Roulette*` + `AdminDefinerTests` + `LiveMigrationTests` + `GameHistoryTests` xanh; `test_service_tags` 14; `roulette-diff` 0 lệch. Không chạy trọn bộ.
+- **Bàn giao lúc gộp:** dựng lại `V191` trên bản nén cuối sau khi gộp các làn V160–V189 (nó thay 5 hàm và nới `ck_player_day_counts`, `ck_compaction_batch_kind`); số switch trong `GameSwitchTests`, danh sách `LiveMigrationTests`, `AdminDefinerTests` cộng dồn; `ck_jackpot_pop_gate` nới trong `V193`, làn khác đụng phải lấy max; **phải phát hành nhánh client `roulette/client` (vá #19) trước khi mở công tắc 427**: thiếu effect thì bàn 3D lỗi mỗi khung hình.
+
+---
+
+## 2026-11-01 — Roulette 3D (gid 427): A0, luật thuần, lõi tiền + huỷ cược (bước A0, B, C; nhánh `game/roulette`, chưa gộp)
+
+- **A0 — chạy thử bundle chưa từng chạy:** mở scene `R3959L` bằng client thật, không qua sảnh. Bàn cược và logic bi đúng, nhưng 🔴 6 vật liệu 3D (ring, diamonds, vongSat_1/2/3, Top) tham chiếu effect `69785851-3a4b-4e95-bed3-d2b849e05ad4` đã **mất khỏi repo client** ⇒ `reading 'length'` mỗi khung hình. Đã dựng lại effect matcap cùng uuid (vá client #19, nhánh `roulette/client`). Build lại, chạy lại: hết lỗi, `TableManager3959.fire(17)` đưa bi tới đúng ô 17 (ảnh chụp), 436 khung đường bay.
+- **Luật thuần** `Games.Roulette`: 157 cửa sinh từ `GameDefine3959.ts`, giữ khớp bằng `tools/roulette-diff` (157 cửa, 37 màu, 37 ô, 0 lệch); `RoundRules.Settle`, `BetAdmission`, `AutoLose`, `RoundStatistics`. Mọi cửa hoàn đúng 36/37 (liệt kê 37 kết quả).
+- **Lõi tiền** `V190`, `V191`, `RouletteRoundStore`, đối soát 7 phép, nén P7b, lịch sử chơi. Kết quả rút lúc KHOÁ (không có MD5 phải giữ): set > auto thua > `Wheel.Spin`. Công tắc 427 đóng sẵn.
+- 🔴 **Huỷ cược là đường tiền mới, không có khuôn:** giao dịch `VoidRefund` khoá `rl:cancel:{request_id}`, tham chiếu `(RouletteRound, round.id)`, cùng `FOR SHARE` với lô cược. Hai bài ép thứ tự bằng giữ khoá chứng minh đua với lúc khoá: bên đến sau đợi, huỷ `COMMIT` trước thì khoá thấy tiền đã về, khoá trước thì huỷ bị từ chối và không chuyển gì.
+- **Cạm bẫy:** bài đua "tự nhiên" 25 vòng chạy đua không thật (toàn một bên thắng), đột biến bỏ `FOR SHARE` vẫn xanh ⇒ thay bằng bài ép thứ tự. Đổi riêng khoá sổ cái mỗi lần thử là đột biến tương đương (đã có `UNIQUE (round, player, command_id)`), nên đột biến ⑧ thật là "bản sao lệnh làm lại". `report.round_positions`: `staked = stake + cancelled`, `refunded = cancelled` để N3 giữ đúng; `BotReportQuery` tính doanh số `staked − voided − refunded` nên huỷ cược **không** thổi phồng báo cáo (đã soát, không phải sửa).
+- **Đột biến:** B: đổi danh sách RED, N 35 → 36, trả N thay vì N+1 (3/3 đỏ). C (8/8 đỏ): quyết toán trả cược đã huỷ · huỷ không `FOR SHARE` · huỷ bỏ kiểm `closes_at` · `held` đếm cược huỷ · bản sao lệnh làm lại · `round_positions` bỏ `cancelled` · đối soát bỏ `cancelled` · trigger cho vị thế giảm từng phần.
+- **Test:** `Games.Roulette.Tests` 77 xanh; PG thật `*Roulette*` 72 xanh, `GameHistoryTests` 36 xanh, LiveMigration + GameStatusCoverage + RoundReconciliation + GameSwitch 95 xanh.
+- **Bàn giao lúc gộp:** `V191` thay 5 hàm nén dựng từ `V151` ⇒ lead dựng lại trên bản cuối sau khi gộp các làn V160–V189; số switch trong `GameSwitchTests` cộng dồn.
+## 2026-11-02 — Aviator (gid 506): cần gạt điểm nổ, auto thua, trang admin (bước 9) trên nhánh, lõi vẫn chờ lead gộp
+
+- **Việc:** chủ dự án bảo "làm tiếp" sau plan `THIET-KE-AVIATOR.md` §15. Làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.
+- **Tệp chính:** `Games.Aviator/CrashLevers.cs`, `Sql/V202_aviator_levers.sql`, `AviatorRoundStore.FlyAsync`, `Backoffice/AviatorCrashAdmin.cs`, `AdminGameEndpoints.cs`, `web/src/Aviator.tsx`, `aviator.css`. Thiết kế và giới hạn: §15.
+- **Nghiệp vụ:** đặt điểm nổ trước khi bay; đổi giữa chuyến cả hai chiều, mốc mới cách hiện tại ít nhất 1 s; auto thua lúc cất cánh. Tiền không đi trong các lệnh này. Cửa lab: chỉ chạy khi đăng ký đóng.
+- **Lệch so với plan:** (a) không thêm cơ chế đọc lại 250 ms: người lái vốn đọc lại ván mỗi 100 ms. (b) Auto thua: plan chỉ nhắm mức tự chốt thấp nhất; vòng soát chỉ ra ván có cả lệnh bấm tay và một mức tự chốt rất xa thì auto thua coi như tắt, nên có lệnh bấm tay là nổ ở ×1.01. (c) Bảng admin đòi Super Admin, khác các bảng game khác, vì nó lộ điểm nổ của ván đang bay. (d) Thay cột `steered` đã phác ở §5 bằng bảng lệnh `game.aviator_crash_order`.
+- **Kiểm (PostgreSQL 18 cục bộ, `-parallel none`, không chạy trọn bộ):** `CrashLeversTests` 22 · `AviatorLeverTests` 21 · `AviatorCrashAdminTests` 6 · `AdminDefinerTests` 7 · `AviatorDriverTests` 9 · các bài host có `viator` trong tên 51, gồm bài socket đầu–cuối mới ở cả hai mã hoá · `AviatorRoundStoreTests` 30 · `AviatorRaceTests` 14 · `AviatorSchemaTests` 8 · `AviatorCompactionTests` 1 · `LiveMigrationTests` 11 · `Platform.Architecture.Tests` · build cả solution, `Platform.Admin`, SPA.
+- **Chạy thật cục bộ (không phải client thật):** database nháp, migrator, GameHost và Admin thật, gọi endpoint qua HTTP có đăng nhập TOTP, xem trang bằng Chrome ở cả ba pha và cỡ điện thoại. Ván #1: rút ×2.46, lệnh đặt ×2.50, đổi giữa chuyến lên ×4.00, quyết toán đúng ×4.00, trễ 14 ms sau mốc nổ; `soon`, `clear`, `bad_request`, 401, 404 đúng; audit đủ 5 dòng; log host không có dòng lỗi. Ván này không có lệnh ví: phần tiền kiểm ở test PG và bài socket.
+- **Đột biến (11 phép, đều đỏ):** M19 áp lệnh của ván khác · M20 bỏ kiểm khoảng 1 s · M21 đọc đồng hồ trước khi có khoá · M22 cho đổi khi đã nổ · M23 trigger cho mọi vai trò đổi · M24 trigger cho đổi sau mốc nổ · M25 trigger cho hạ dưới mức đã trả · M26 người lái giữ điểm nổ đọc lúc bay · M27 auto thua chạy ở ván không có lệnh · M28 auto thua đặt đúng bằng mức tự chốt · M29 bỏ qua lệnh bấm tay. M20 lần đầu đỏ vì trigger chặn ở lời gọi đầu nên chưa đo được chỗ cần đo; đã đảo thứ tự trong bài và chạy lại.
+- **Soát đối kháng (1 vòng, người soát độc lập):** không có lỗi cao về tiền. Một lỗi vừa (auto thua, mục (b) ở trên) và hai lỗi thấp đã sửa: lỗi cần gạt bị nuốt im lặng (thêm dòng log + bài test), bảng lộ điểm nổ cho mọi phiên. Còn lại ghi ở §15.4. Không chạy vòng 2 vì không có lỗi cao.
+- **Cạm bẫy:** (a) `Platform.Admin` **không nằm trong `Platform.slnx`**: build cả solution xanh trong khi endpoint chưa hề được biên dịch (thiếu `using`). Phải build riêng project này. (b) Giới hạn 60 yêu cầu/phút theo địa chỉ của host admin: trang poll 1 s đúng bằng mức đó, thêm một lần bấm là 429 và bảng đứng im không báo gì. Lần chạy thật mới lộ ra; giờ poll 2 s như các bảng khác. (c) Đột biến áp lệnh của ván khác phải sửa cả hai câu, vì câu huỷ lệnh cũ chạy trước sẽ che câu áp. (d) Một bài test xanh hai lần rồi đỏ: helper gọi `clock_timestamp()` hai lần trong một câu INSERT nên `crash_at` lệch `flying_at + crash_ms` vài micro giây, vi phạm CHECK; dùng `now()` là một thời điểm, chạy lại 5 lần đều xanh. Mã thật không dính vì đọc đồng hồ một lần qua CTE.
+- **Cho lead khi gộp:** so dấu `20261101052000` với prod. `AdminDefinerTests` và `LiveMigrationTests` có thêm dòng của làn. Danh sách kiểm client thật thêm 3 mục ở §15.5.
+
+---
+
+## 2026-11-02 — Aviator (gid 506): đám đông ảo, chat bot, top ảo (bước 8) trên nhánh, lõi vẫn chờ lead gộp
+
+- **Việc:** chủ dự án bảo "tiếp tục" sau báo cáo lõi. Lead chưa gộp nên bước 8 làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.
+- **Tệp chính:** `Games/Aviator/AviatorVirtualPlan.cs`, `AviatorVirtualTable.cs`, `AviatorCrowd.cs`, `AviatorBotChatter.cs`, `AviatorChatComposer.cs`, `AviatorVirtualTop.cs`, `AviatorBotOptions.cs`; thêm dòng ở `AviatorNarrator.cs`, `AviatorCommands.cs`, `BotAudience.cs` (506 → 100), `deploy/compose.yml`, `deploy/.env.example`, `CrowdComposeTests`. Không có migration. Thiết kế và số: `THIET-KE-AVIATOR.md` §14.
+- **Nghiệp vụ:** khách là tên kind 3, tiền trong RAM của host, chỉ đi qua `902`, `1955`, `1106`, `1967`, `202`, chat và `1960`. Không dòng DB, không sổ cái. Mọi con số về khách là đề xuất, game chưa từng đo live.
+- **🔴 Không lộ điểm nổ:** mục tiêu rút chỉ phụ thuộc (số ván, id). Mã đám đông không nhận điểm nổ nào. Khách rút được kể trễ 500 ms và chỉ từ lần đọc nói "còn bay". Giới hạn đã biết: người lái ghi nổ trễ hơn 500 ms thì có thể hiện một khách rút trên điểm nổ, chỉ sai hiển thị, không đụng tiền.
+- **Mô phỏng (15.000 tên, mọi dòng `Crowd` của compose):** đỉnh 98 ở bàn, 58 người cược, 5,6 tên mới mỗi 20 s, 9,8 triệu mỗi ván, khung danh sách lớn nhất 6,7 KB; đêm 42 ở bàn, 25 người cược.
+- **Kiểm (PostgreSQL 18 cục bộ, `-parallel none`, không chạy trọn bộ):** `AviatorCrowdTests` 11 · `CrowdComposeTests` 3 · `BotAudienceTests` 6 · các bài có `viator` trong tên 46, gồm bài đầu–cuối mới ở cả hai mã hoá · `Platform.Architecture.Tests` · build cả solution. Bài đầu–cuối đếm 0 dòng `game.aviator_bet` và 0 bút toán của khách, đối chứng bằng cùng câu hỏi thấy đúng lệnh của người chơi.
+- **Đột biến (4 phép):** đỏ: M15 bàn được cho đồng hồ bay từ lần đọc đã nổ, M16 khách rút dùng khung `1952`, M17 mã đám đông nhắc tới điểm nổ, M18 kế hoạch rút từ nguồn dùng chung.
+- **Cạm bẫy:** (a) M15 lần đầu XANH ở bài đầu–cuối: lần đọc đầu sau khi nổ chỉ trễ vài chục ms nên quãng trễ 500 ms che mất lỗi, chốt `IsFlying` chỉ có tác dụng khi người kể khựng lâu hơn thế. Đã tách thành `FlownForGuests` có test riêng, M15 đỏ ở đó. (b) Bài đầu–cuối đỏ hai lần vì lỗi của chính nó: `mul` −1 trên MessagePack là số nguyên, không đọc được bằng `GetValue<double>`; `owner_id` của tài khoản ký quỹ là id ván nên trùng số với id người, phải lọc theo loại tài khoản. Vì thế lần đột biến đầu tiên không có giá trị, phải chạy lại. (c) M17 lần đầu không biên dịch (CS0414), cũng không tính là đỏ.
+- **Cho lead khi gộp:** dòng `Crowd__Uses__506__*` làm tên của Rồng Hổ (507) đổi khoảng phần của 506, một lần, lúc deploy. `CrowdComposeTests` đếm số công tắc top ảo (giờ là 7), làn khác thêm top ảo thì cộng dồn. Danh sách kiểm client thật thêm 3 mục ở §14.5.
+
+---
+
+## 2026-11-01 — Aviator / Sun Phụng (gid 506): lõi xong trên nhánh, chờ lead gộp
+
+- **Việc:** chủ dự án duyệt Q1–Q9 và plan ("duyệt theo đề xuất"). Làm bước 1–7 trên `game/aviator`; bước 8–10 (đám đông ảo, cần gạt, hũ) chưa làm, theo plan. **Công tắc 506 đóng, chưa deploy, chưa phát hành client.**
+- **Tệp chính:** `Games.Aviator` (đường cong hệ số, điểm nổ, kịch bản bay), `Platform.Protocol/Aviator`, V200 + V201 (dấu `20261101050000`, `20261101051000`), `AccountKind` 61, `LedgerReferenceKind` 18, `Infrastructure/Games/Aviator`, `LedgerReconciler.Aviator.cs`, `GameHost/Games/Aviator`. Vá client #19 trên nhánh client `aviator/client` (`d14d6eb9`).
+- **Nghiệp vụ:** edge 3 %, tối đa ×100, nhịp mặc định của client, cược 1.000 tới 100 triệu mỗi ô mỗi ván, lõi không hũ (≤ 4 lông vũ). Trọng tài là dòng ván và đồng hồ DB; mốc nổ chốt lúc bay. Mất người lái giữa chuyến thì hoàn lệnh còn mở; trao lease thì bay tiếp.
+- **Chỗ chạm `Realtime/**`, cần lead đọc diff:** một khối 4 dòng ở `SocketSession.OnFrame` đổi zone `XGame` về zone Dual. Thêm một ngoại lệ L7: khung `100` sau `202`, không có `lr`/`lg`.
+- **Kiểm (PostgreSQL 18 cục bộ, `-parallel none`, không chạy trọn bộ):** luật thuần 71 (gồm phép kiểm chính xác bằng chia đôi trên 2^52 và mô phỏng 1.000.000 ván); bộ lưu, đua, lược đồ 52; đối soát cả namespace 151; nén cả namespace 33; LiveMigration 11; GameStatusCoverage 1; người lái 7 (giết host từng pha, trao lease, xả); khung và cổng qua socket thật 34 cả hai mã hoá; DualGateway 27; kiến trúc 57. Trình duyệt thật: chưa, theo luật làn. Bài dùng chung bắt thêm một thiếu sót thật: câu báo "công tắc đóng lâu" của đối soát chưa biết `aviator_round`.
+- **Độ trễ đo thật:** `THIET-KE-AVIATOR.md` §8.4. Chốt từng người p50 7,2 ms; 15 người cùng lúc p50 41,5 ms, tối đa 75,3 ms.
+- **Đột biến (13 phép, chỉ mã tiền và điểm nổ):** đỏ: M1 làm tròn `Won`, M2 bỏ edge, M3 bỏ `CHECK` của `won`, M5 bỏ kiểm mốc nổ ở C#, M5b bỏ GAM05 trong trigger, M8 nổ quên auto, M9 `1953` không kiểm mốc nổ, M10 hoàn đụng lệnh đã chốt, M12 lộ `crash_rate` trong view, M13 lease chết vẫn giữ custody, M14 `1952` gửi cho mọi người. Xanh, ghi nhận là lớp bảo vệ trùng: bỏ `FOR SHARE` ở chốt lời (khoá ký quỹ đã xếp hàng với lệnh nổ), bỏ `WHERE status = 1` (khoá chống trùng của sổ cái và trigger vẫn chặn trả hai lần).
+- **Soát đối kháng 1 vòng:** 0 lỗi cao (không sai tiền, không lộ điểm nổ) nên không cần vòng 2. Đã sửa: (1) bet đã commit nhưng trả lời "đóng cược" khi ván đóng trước lần thử lại: lệnh ghim `roundId`; (2) người lái đứng quá hạn lease làm ván treo: quyết toán bị từ chối thì hỏi lại lượt giữ; (3) thông báo hoàn cược hầu như không tới vì ván kế mở ngay: ván hoàn chờ cùng quãng nghỉ; (4) `1953` sát lúc nổ làm đóng socket; (5) nhịp tự chốt đua `1953` dừng người lái 1 s; (6) hai socket khác `v` cùng ô làm đóng socket; (7) `m` cũ ghi đè số dư client: bỏ cột `balance_after`, đọc số dư lúc gửi; (8) kết quả không rõ thì đánh stale để `202` + `100` hiện đúng; (9) trigger cấm đổi `auto_rate` trong lúc chốt, xả không tin đồng hồ host. Giữ nguyên: `cashed_at` do mã runtime truyền vào, trigger chỉ so với mốc nổ.
+- **Cạm bẫy:** (a) bài đua bắt một lỗi thật: mọi lệnh chốt đúng giữa lúc đọc danh sách khoá và lúc vào giao dịch nổ thì giao dịch không có bút toán, sổ cái ném lỗi; tiền không sai, ván trễ 1 s. (b) bài đua phải đi đủ hai chiều mới chứng minh được gì, nên khoảng cách tới nổ đổi theo lượt: máy dùng chung làm lệch thời điểm gặp nhau. (c) `dotnet test --filter-method` chỉ nhận `*` ở đầu và cuối, và bộ lọc `*aviator*` từng bỏ sót phần lớn bài đầu–cuối ⇒ tên bài có chữ `Aviator`. (d) Khối Python lớn phải viết ra tệp: heredoc của công cụ làm hỏng dấu gạch ngược và ba dấu nháy.
+- **Cho lead khi gộp:** so dấu `20261101050000/051000` với `__EFMigrationsHistory` của prod. V201 chép từ V151 ⇒ làn nào đổi `report.round_positions`, `ledger.compact_rounds`… gộp trước thì V201 phải dựng lại từ định nghĩa mới nhất, và ngược lại. Thêm dòng `LiveMigrationTests` nếu thứ tự đổi. Gộp + build nhánh client `aviator/client`. Trình duyệt thật chưa kiểm, danh sách ở `THIET-KE-AVIATOR.md` §11 bước 7.
+
+---
+
+## 2026-11-01 — Aviator / Sun Phụng (gid 506): hợp đồng dây + thiết kế, chờ chủ dự án duyệt
+
+- **Việc:** làn `game/aviator` (`C:\game-aviator`). Đọc mã client và ảnh hướng dẫn, viết `docs/HOP-DONG-AVIATOR.md`, `docs/THIET-KE-AVIATOR.md`. **Chưa có mã.**
+- **Điều mới từ nguồn, khác giả định ban đầu:** khung 914 là sự kiện, không phải nhịp đếm (client tự tính hệ số, `AviatorGamePlay.ts:256-282`); `ws_aviator` không có khoá get-bid ghi đè và không có `?token=` (một vá client là bắt buộc); `103` là dòng chat `Ě <hệ số> <tiền>` do server dựng; `1952` ghi đè số dư **không kiểm `uid`** nên chỉ gửi đúng người; client tự giữ cược phiên sau và "giữ để cược tự động".
+- **Cạm bẫy đã ghi trong thiết kế:** đọc `clock_timestamp()` phải là câu riêng sau `FOR SHARE`; `av:cash` có hệ số đổi theo thời gian nên lần thử lại phải dừng ở `UPDATE … WHERE status = 1`; `1953` phải kiểm mốc nổ, nếu không người lái trễ sẽ trả lệnh tự chốt đặt sau điểm nổ; không gửi quá 4 lông vũ một ván; chặn `Ě`, `Ř` trong chat thường.
+- **Kiểm:** chưa có test (chỉ tài liệu). Mỗi dẫn `file:dòng` đọc trực tiếp; số giây của đường cong và phân phối điểm nổ tính bằng script.
+- **Chờ:** chủ dự án trả lời Q1–Q9 (`THIET-KE-AVIATOR.md` §12), lead đọc diff một dòng `SocketSession` khi tới bước 5.
+## 2026-11-02 — Blackjack bước 2–9: lõi xong, đo trên client thật, soát đối kháng (nhánh `game/blackjack`, CHƯA gộp)
+
+**Trạng thái:** mã + test + probe xong, đã đẩy nhánh. Công tắc 13 đóng trong migration, chưa lên prod, chưa phát hành client. **Không cần vá client.** Bản đầu không có bot; set bài nhà cái, auto thua, trang admin để giai đoạn sau.
+
+**Việc:** khung dây `Platform.Protocol/Blackjack`, `V160` + `V161` (nén P7b), `BlackjackRoundStore` (M1–M10), người lái, người kể, `BlackjackGame` cắm `IHouseRoomGame`, 5 phép đối soát, `HistoryRounds`. Kiểm: `e2e/probes-blackjack` (B1–B10: client thật + stub, người bấm thật, hai bộ mã), `e2e/blackjack-local.mjs` + `blackjack-flow.mjs` (client thật + API, host, PostgreSQL thật).
+
+**Kết quả đo:**
+- B1–B10 **AS RECORDED** cả MessagePack và JSON (143 hành vi mỗi bộ mã). Luồng thật **PASS 31/31** (lệnh bọc ngoài chạm hạn `timeout 560` nên mã thoát 124; phán quyết lấy từ dòng PASS và `steps.json`; bản không có vòng lặp thoát 0): 3 ván + 6 người vào ở mọi pha, ví client = `m` trên dây = sổ cái, mọi ký quỹ ván đã kết = 0, sổ tổng 0, ví = cấp ban đầu + tổng ròng từng ván.
+- Test: `Games.Blackjack.Tests` 69, `Platform.Ledger.Tests` namespace Blackjack 47, đối soát + `RoundReconciliation` + nén + `LiveMigration` 84, Gateway + Driver 12.
+- ⚠ Hai lần chạy Gateway khi máy đang tải cao (trùng probe, đột biến) đỏ một bài: một lần timeout `DROP DATABASE` lúc dọn, một lần `A_round_of_two_seats…` (không giữ được đầu ra). Chạy riêng lúc rảnh 12/12. Chưa chứng minh được nguyên nhân bài thứ hai; nghi cửa sổ cược 10 s thật. Ai thấy lại thì giữ đầu ra.
+- ⚠ Một lần chạy luồng thật đỏ "người vào muộn cược" (bet không hiện trong 3 s, nhưng người khác đã nhận `1001`); bằng chứng bị ghi đè. Đã tăng hạn lên 10 s, thêm đo độ trễ và phép lặp `E2E_LATE_CYCLES`: 16 lượt vào sau đó (đủ 6 pha) không lặp lại, chậm nhất 1,2 s. **Nguyên nhân chưa xác định**, nghi trễ lúc máy tải cao; không dính tiền.
+
+**Lỗi thật tìm được:**
+1. **Probe B1:** khung `1000` (Q10) gửi ngay sau `202` bị client bỏ: `TableViewController` chỉ xếp hàng `202`/`200`/`5`/`203` khi đổi cảnh (khe đo 0,35 s) ⇒ người vào giữa pha cược bị báo "Ván chơi chưa bắt đầu!". Vá: im 600 ms sau `202` của một JoinRoom, như bàn bài (`BlackjackWatcher.SnapshotQuiet`).
+2. **Soát đối kháng (cao, tiền):** Gấp đôi gửi lại sau kết quả không rõ đọc lại số tay; tay đầu đã commit thì lượt ở tay 2 ⇒ khoá mới, gấp đôi tay 2 mà người chơi không bấm. Vá: đọc tay một lần ở handler (`ReadTurnHandAsync`), `DoubleDownAsync` nhận số tay, `MoveAsync` từ chối `DoubleDown`.
+3. **Test của bản vá trên lộ lỗi bản soát không thấy:** `coalesce(turn_hand, 0)` trả `int`, `is short` luôn sai ⇒ số tay luôn 1 ⇒ **Gấp đôi tay thứ hai của bài tách luôn bị từ chối** (và khiến lỗi 2 chưa từng xảy ra thật được, chỉ nằm chờ). Vá `::smallint`, không có ván thì ném thay vì trả 1.
+4. **Soát (trung bình):** cược đua với vào phòng khác làm mất ghế dưới cược đang chạy, ván kẹt tới khi huỷ. Vá: `SitAsync` khoá cả hai phòng tăng dần trước khi xét. Cũng hết deadlock đổi phòng chéo.
+5. **Soát (trung bình):** đối soát chỉ so `result` với `returned`, không so với lá bài (`THIET-KE` §8 hứa phát lại `blackjack_event` nhưng bảng đó chỉ giữ 1 giờ). Vá: tính điểm từ lá bằng SQL; đôi đúng hạng và trả 12 lần; `stake` của người đã rời.
+6. **Soát (trung bình/thấp):** tín hiệu `Stale` mất nếu tới lúc ảnh chụp đang đọc; `_afterQuiet` cũ gửi muộn; `FreezeForVoidAsync` không khoá phòng. Vá cả ba. 🔴 **Ba vá này không có bài test riêng** (không dính tiền trong điều kiện hiện tại; `Stale` cần tiêm thời điểm vào giữa lần đọc), chỉ chạy qua các bài sẵn có.
+
+**Đột biến (đều thấy đỏ trừ khi ghi khác):** cược sau chuông; cược vào ván đã đóng băng; tắt phanh quyết toán; không ghi các nước có tiền; tách miễn phí; mất phần dư chịu thua; trả đôi mà không ghi dòng; cùng khoá khác số tiền; lá úp trong khung chia; lá úp trong ảnh chụp; huỷ trả cả khoản đã xong; không có quãng im lặng; Gấp đôi đọc lại tay; vào bàn chỉ khoá phòng mình; đối soát không đọc lá; đối soát không kiểm đôi. Quyết toán hai lần: đổi khoá + bỏ một điều kiện trạng thái **vẫn xanh** vì còn hai lớp chặn; bỏ cả ba mới đỏ (`…settled_once…`).
+
+**Cạm bẫy:**
+- Chốt đầu của quãng im lặng lấy ngưỡng từ chính hằng số nó kiểm: đột biến về 0 thì ngưỡng âm, bài vẫn xanh. Chốt phải giữ **con số**, không theo thứ nó kiểm.
+- Tween `hide()` của Cocos chỉ tắt renderer, node vẫn `active`: probe đọc `activeInHierarchy` thấy nút đã trượt đi vẫn "bật".
+- `pr` là dấu của các tay, không phải của tiền: stub ban đầu lấy dấu tiền nên B3 đo sai nhánh (thắng) so với server thật (thua + ném lại `mX − cược`).
+- Ghế vào giữa ván chỉ hiện trên màn người khác từ ván sau (BMM:117): không phải lỗi server.
+
+**Quyết định của làn, cần chủ dự án biết:** phòng 0 (`AlwaysPlaying`) luôn chạy ván kể cả không có người, để `game-probe` thấy game di chuyển khi mở công tắc.
+
+**Khi gộp (cho lead):** nhánh cắt trước `origin/main` 23 commit; `V161` định nghĩa lại 5 hàm P7b (`ledger.compact_rounds`…) từ bản `V151`: các làn khác cũng chạm 5 hàm này (Aviator V200–V202 đã lên), phải viết lại từ định nghĩa mới nhất, không gộp máy móc. Thêm dòng ở tệp dùng chung (`Dockerfile`, `Platform.slnx`, `Program.cs`, `GameSwitches.cs`, test đăng ký) có thể đụng dòng các làn khác.
+
+---
+
+## 2026-11-02 — Blackjack bước 1: luật thuần `Games.Blackjack` (nhánh `game/blackjack`)
+
+- **Quyết định:** chủ dự án duyệt theo đề xuất mọi câu của `THIET-KE-BLACKJACK.md` §2, §3, §11 (phương án A; 12 bàn cố định; `mM` 10×, `MB` 100×; phế 0; xáo mỗi ván; peek; lượt 15 s).
+- **Việc:** `backend/src/Games.Blackjack` (`Card`, `Shoe`, `Hand`, `Round`, `Settlement`, `TableLimits`, `BlackjackClock`), `tools/blackjack-diff`, `e2e/blackjack-rules.mjs`, corpus `e2e/testdata/blackjack-money.jsonl`.
+- **Kiểm:** 69 bài, 100.000 ván; 6.045 tay đối chứng mã client 0 lệch; bản đọc tiền thứ hai 1.500 ván khớp từng đồng. Đột biến: Xì Dách trả 2:1 (5 bài đỏ), tay tách đảo thứ tự lá (2), nhà cái rút ở 17 (4); đều khôi phục.
+- **Cạm bẫy:** bundle gốc viết `_i.QUAC` không định nghĩa số ở đâu trong module; mã khôi phục được build dùng số `0/1/3` (`AloneBlackJackPointIndicator.ts:178`), nên công cụ kiểm dòng đó thay vì tin bundle. Ván kết thúc bằng Xì Dách nhà cái có các tay `Done = false`: chưa ai chơi.
+
+---
+
+## 2026-11-01 — Blackjack (gid 13): hợp đồng dây + thiết kế và plan, chờ duyệt (nhánh `game/blackjack`)
+
+- **Việc:** đọc toàn bộ client Blackjack + ảnh luật + hai khung mẫu; viết `docs/HOP-DONG-BLACKJACK.md`, `docs/THIET-KE-BLACKJACK.md`. Chưa có mã.
+- **Đề xuất, chưa chốt:** phương án A (cắm `IHouseRoomGame`, tiền qua ký quỹ ván; không đụng ba tệp mối nối), sự thật ván nằm ở DB. 12 câu hỏi ở `THIET-KE-BLACKJACK.md` §11.
+- **Cạm bẫy đã ghi:** không có bắt gói live, `mock_p7.py` không có Blackjack ⇒ nghĩa `mX`, `dpa`, `fP` ở `1012` là định nghĩa từ mã client, phải đo bằng probe; `hand` / `"2hand"` đảo so với lá gốc khi tách; `1003` nạp 2 lá cho mọi mục ⇒ người chỉ cược đôi không được ở `ps`; `1000` tới trước lúc client dọn bàn thì nút cược chết.
 
 ---
 

@@ -243,13 +243,28 @@ public static class PokerFrames
     /// </summary>
     public static JsonArray ResumeSnapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, PokerRoundOnTable round, PokerResume resume)
     {
+        ArgumentNullException.ThrowIfNull(resume);
+        ArgumentNullException.ThrowIfNull(resume.Hole);
+        return RoundSnapshot(table, leastBuyIn, mostBuyIn, round, resume, resume.TurnMilliseconds);
+    }
+
+    /// <summary>
+    /// 202 for a seat that only WATCHES the running round (the owner, 2026-11-02; docs/HOP-DONG-POKER.md §4, F2): the resume
+    /// snapshot's every field but <c>re</c> — the board (<c>cmc</c>), the marks (<c>D</c>, <c>sb</c>, <c>bb</c>), the street's
+    /// bet, the pots, each dealt row with its street bet and state, the seat in turn <c>pS</c> 6 and <c>rmT</c> its bar — and
+    /// no card on any row. Without <c>re</c> the page stays "viewing" and draws it all (PMM:113-121): every dealt row's backs
+    /// (<c>pi</c>), the board with no animation, the marks, the pots.
+    /// </summary>
+    public static JsonArray WatchSnapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, PokerRoundOnTable round, long turnMilliseconds) =>
+        RoundSnapshot(table, leastBuyIn, mostBuyIn, round, resume: null, turnMilliseconds);
+
+    private static JsonArray RoundSnapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, PokerRoundOnTable round, PokerResume? resume, long turnMilliseconds)
+    {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(round);
-        ArgumentNullException.ThrowIfNull(resume);
         ArgumentNullException.ThrowIfNull(round.Seats);
         ArgumentNullException.ThrowIfNull(round.Board);
         ArgumentNullException.ThrowIfNull(round.Pots);
-        ArgumentNullException.ThrowIfNull(resume.Hole);
         BuyInBounds(leastBuyIn, mostBuyIn);
         if (table.Phase == TablePhase.Waiting)
         {
@@ -279,19 +294,23 @@ public static class PokerFrames
             throw new ArgumentException("A round shows none, three, four or five cards of the board.", nameof(round));
         }
 
-        if (!inRound.ContainsKey(resume.PlayerId) || resume.Hole.Count != PokerWire.HoleSize || resume.Hole.Any(round.Board.Contains)
-            || resume.TurnMilliseconds is < 0 or > PokerWire.TurnBarMilliseconds)
+        if (turnMilliseconds is < 0 or > PokerWire.TurnBarMilliseconds)
         {
-            throw new ArgumentException("A seat resumes a round it was dealt into, with its two cards — none of the board — and a bar of 20 s at the most.", nameof(resume));
+            throw new ArgumentOutOfRangeException(nameof(turnMilliseconds), turnMilliseconds, "A bar of 20 s at the most.");
+        }
+
+        if (resume is not null && (!inRound.ContainsKey(resume.PlayerId) || resume.Hole.Count != PokerWire.HoleSize || resume.Hole.Any(round.Board.Contains)))
+        {
+            throw new ArgumentException("A seat resumes a round it was dealt into, with its two cards — none of the board.", nameof(resume));
         }
 
         var rows = new JsonArray();
         foreach (var player in table.Players)
         {
-            rows.Add(SeatRow(player, player.Dealt, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume.PlayerId ? resume.Hole : null));
+            rows.Add(SeatRow(player, player.Dealt, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume.Hole : null));
         }
 
-        return TableFrames.Snapshot(table, PokerWire.PlayingState, new JsonObject
+        var extras = new JsonObject
         {
             ["mMBI"] = Int(leastBuyIn),
             ["MMBI"] = Int(mostBuyIn),
@@ -302,9 +321,14 @@ public static class PokerFrames
             ["bb"] = TableWire.Uid(round.BigBlindId),
             ["mb"] = Int(Amount(round.MaxBet, minimum: 0, nameof(round))),
             ["pots"] = Pots(round.Pots, minimumCount: 0, nameof(round)),
-            ["rmT"] = Int(resume.TurnMilliseconds),
-            ["re"] = Int(1),
-        });
+            ["rmT"] = Int(turnMilliseconds),
+        };
+        if (resume is not null)
+        {
+            extras["re"] = Int(1);
+        }
+
+        return TableFrames.Snapshot(table, PokerWire.PlayingState, extras);
     }
 
     // A row of ps (PMM:96-117; PPV:140-156): m the chips — left after the round's bets, in a resume —, rM the main balance

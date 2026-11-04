@@ -23,6 +23,37 @@ public sealed class SamLocFramesTests
             new TableSeat(1002, Seat: 1, "p2", 300_000, IsOwner: false, "/a/07.png", IsReady: false),
         ]);
 
+    /// <summary>
+    /// A seat that only watches (the owner, 2026-11-02): the resume snapshot with every seat's backs and answers, the play on
+    /// the table and the bar, and an EMPTY hand on the watcher's own row — a hand of nobody.
+    /// </summary>
+    [Fact]
+    public void A_watchers_snapshot_is_the_resume_snapshot_with_no_hand_but_an_empty_one_in_the_watchers_own_row()
+    {
+        var table = Table with
+        {
+            Seats = 3,
+            Players = [.. Table.Players, new TableSeat(1003, Seat: 2, "p3", 200_000, IsOwner: false, "/a/09.png", IsReady: false)],
+        };
+        SamLocSeatProgress[] seats =
+        [
+            new(1001, SamLocSeatStatus.Passed, CardsLeft: 6, Declined: false, Declared: true),
+            new(1002, SamLocSeatStatus.ToAct, CardsLeft: 9, Declined: false, Declared: false),
+            new(1003, SamLocSeatStatus.NotDealt, CardsLeft: 0, Declined: false, Declared: false),
+        ];
+
+        var frame = SamLocFrames.WatchSnapshot(table, new SamLocWatch(1003, OnTable: [20, 21], Declaring: false, MillisecondsLeft: 14_500, seats));
+
+        Assert.Equal(
+            """[5,{"cmd":202,"b":1000,"gS":4,"rmT":14500,"aid":1,"Mu":3,"hpwd":false,"tfeg":5000,"ps":[{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"/a/03.png","r":false,"pS":2,"rmC":6,"ib":true},{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"/a/07.png","r":false,"pS":3,"rmC":9},{"uid":"1003","sit":2,"dn":"p3","m":200000,"C":false,"a":"/a/09.png","r":false,"pS":0,"rmC":0,"cs":[]}],"tfbs":10000,"re":1,"ldc":[20,21]}]""",
+            frame.ToJsonString());
+
+        // A watcher dealt in, one not at the table, a round with nobody to act once the play is open: never on the wire.
+        Assert.ThrowsAny<ArgumentException>(() => SamLocFrames.WatchSnapshot(table, new SamLocWatch(1002, [20, 21], false, 14_500, seats)));
+        Assert.ThrowsAny<ArgumentException>(() => SamLocFrames.WatchSnapshot(table, new SamLocWatch(1009, [20, 21], false, 14_500, seats)));
+        Assert.ThrowsAny<ArgumentException>(() => SamLocFrames.WatchSnapshot(table, new SamLocWatch(1003, [20, 21], false, 14_500, [seats[0], seats[1] with { Status = SamLocSeatStatus.InRound }, seats[2]])));
+    }
+
     [Fact]
     public void A_deal_is_one_hand_of_ten_and_who_was_dealt_in_and_says_nobody_leads()
     {

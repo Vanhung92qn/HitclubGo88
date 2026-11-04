@@ -32,7 +32,9 @@ POSTGRES = PROJECT + "-postgres-1"
 LIST = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.game_switch ORDER BY game_id" % POSTGRES
 # The probe's second question of the database: which games are hosted by their tables (game.card_game, V013). The
 # stand-in answers a statement it does not know with "0": no game is — unless a test scripts the answer ("other").
-HOSTED = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.card_game ORDER BY game_id" % POSTGRES
+HOSTED = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.card_game UNION SELECT game_id FROM game.slot_pool ORDER BY game_id" % POSTGRES
+# The third: which are served by each player's own session (game.session_game, V180). Unscripted: none.
+SESSIONS = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.session_game ORDER BY game_id" % POSTGRES
 
 spec = importlib.util.spec_from_file_location("game_probe", SCRIPTS / "game-probe.py")
 probe = importlib.util.module_from_spec(spec)
@@ -132,13 +134,20 @@ class JudgeTests(unittest.TestCase):
                 del document["lease"][missing]
                 self.assertEqual(probe.BAD, self.kind(document)[0])
 
+    def test_a_game_served_by_players_sessions_passes_open_or_closed_though_no_lease_drives_it(self):
+        for is_open in (True, False):
+            document = {"switch": {"open": is_open, "changed_by": "x", "changed_at": "y"}, "lease": None, "round": None}
+            kind, seen, _ = probe.classify(probe.DONE, document, "", False, True)
+            self.assertEqual(probe.GOOD, kind)
+            self.assertIn("game.session_game", seen)
+
     def test_a_closed_game_hosted_by_its_tables_passes_though_no_lease_drives_it(self):
         # The card games (V013): the database says the game is hosted by its tables. Closed by its migration, it starts
         # no round — and "nobody drives it" is not a failure of a game no lease was ever meant to drive.
         kind, seen, tell = self.kind(json.loads(V013_CLOSED), hosted=True)
         self.assertEqual((probe.GOOD, None), (kind, tell))
-        self.assertEqual("is closed: closed by migration V013 at 2026-10-11T03:10:02.117Z; no lease drives it — a game hosted by its tables (the "
-                         "database says so: game.card_game) —, and a closed game starts no round", seen)
+        self.assertEqual("is closed: closed by migration V013 at 2026-10-11T03:10:02.117Z; no lease drives it — a game hosted by its tables or played spin by spin (the "
+                         "database says so: game.card_game, game.slot_pool) —, and a closed game starts no round", seen)
         # Whatever the lease-driven games' "does the driver know the switch" says: there is no driver to ask it of. The
         # look right after the migration ("cannot tell yet") passes at once, with nothing to wait for.
         self.assertEqual(probe.GOOD, self.kind(json.loads(V013_JUST_CLOSED), hosted=True)[0])
@@ -148,8 +157,8 @@ class JudgeTests(unittest.TestCase):
     def test_an_open_game_hosted_by_its_tables_passes_and_says_that_its_tables_are_not_judged_yet(self):
         kind, seen, _ = self.kind(json.loads(V013_OPENED), hosted=True)
         self.assertEqual(probe.GOOD, kind)
-        self.assertEqual("is open: no lease drives it — a game hosted by its tables (the database says so: game.card_game). Whether its tables "
-                         "are being SERVED is not judged by this probe yet (that is step P6.6's to add): look at the table host by hand", seen)
+        self.assertEqual("is open: no lease drives it — a game hosted by its tables or played spin by spin (the database says so: game.card_game, game.slot_pool). Whether it "
+                         "is being SERVED is not judged by this probe yet (that is step P6.6's to add): look at its host by hand", seen)
 
     def test_what_a_game_lacks_never_makes_it_a_game_hosted_by_its_tables(self):
         # A lease-driven game whose host NEVER CAME UP — on a new database: no lease row, no round yet — answers the very
@@ -433,7 +442,7 @@ class ProbeTests(unittest.TestCase):
     def assertOnlyLooked(self):
         """Read-only: the list of games, and game-status — nothing that changes a stack, whatever was found."""
         for call in staging_stand_in.calls(str(self.stand_in)):
-            self.assertTrue(call in (LIST, HOSTED) or call.startswith("exec %s dotnet Platform.Worker.dll game-status " % WORKER), call)
+            self.assertTrue(call in (LIST, HOSTED, SESSIONS) or call.startswith("exec %s dotnet Platform.Worker.dll game-status " % WORKER), call)
 
     def assertFailsLoudly(self, result, game, seen):
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
@@ -454,7 +463,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(["game-probe: game 100 moves: open, driven by %s (epoch 7, for 312.4 s), round #812 open for 3.1 s" % HOST,
                           "game-probe: PASS %s: 1 game(s) with a switch, each driven and moving — or paused on purpose" % PROJECT], result.stdout.splitlines())
         self.assertEqual("", result.stderr)
-        self.assertEqual([LIST, HOSTED, "exec %s dotnet Platform.Worker.dll game-status 100" % WORKER], staging_stand_in.calls(str(self.stand_in)))
+        self.assertEqual([LIST, HOSTED, SESSIONS, "exec %s dotnet Platform.Worker.dll game-status 100" % WORKER], staging_stand_in.calls(str(self.stand_in)))
         self.assertEqual([], self.slept())
 
     def test_every_game_that_has_a_switch_row_is_asked_and_one_that_does_not_move_fails_the_probe(self):
@@ -474,18 +483,28 @@ class ProbeTests(unittest.TestCase):
         result = self.probe({"1": [json.loads(V013_CLOSED)], "100": [status()]}, answers={"other": ["1"]})
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual(["game-probe: game 1 is closed: closed by migration V013 at 2026-10-11T03:10:02.117Z; no lease drives it — a game hosted by its "
-                          "tables (the database says so: game.card_game) —, and a closed game starts no round",
+                          "tables or played spin by spin (the database says so: game.card_game, game.slot_pool) —, and a closed game starts no round",
                           "game-probe: game 100 moves: open, driven by %s (epoch 7, for 312.4 s), round #812 open for 3.1 s" % HOST,
                           "game-probe: PASS %s: 2 game(s) with a switch, each driven and moving — or paused on purpose" % PROJECT], result.stdout.splitlines())
         self.assertEqual("", result.stderr)
         self.assertEqual((1, 1, []), (self.asked("1"), self.asked("100"), self.slept()))
         self.assertOnlyLooked()
 
+    def test_a_game_served_by_players_sessions_passes_though_it_has_no_lease_and_no_round_and_its_neighbour_is_judged(self):
+        # Trên Dưới (V180): the database says so (game.session_game). What it lacks alone would fail it: "nobody drives it".
+        document = status(open_=True, round_=None, lease=None)
+        result = self.probe({"206": [document], "100": [status()]}, answers={"sessions": ["206"]})
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("game-probe: game 206 is open: no lease drives it and it has no rounds", result.stdout)
+        self.assertIn("game-probe: game 100 moves", result.stdout)
+        self.assertEqual((1, 1), (self.asked("206"), self.asked("100")))
+        self.assertOnlyLooked()
+
     def test_an_open_card_game_passes_saying_that_its_tables_are_not_judged_yet(self):
         result = self.probe({"1": [json.loads(V013_OPENED)], "100": [status()]}, answers={"other": ["1"]})
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("game-probe: game 1 is open: no lease drives it — a game hosted by its tables", result.stdout)
-        self.assertIn("Whether its tables are being SERVED is not judged by this probe yet (that is step P6.6's to add)", result.stdout)
+        self.assertIn("Whether it is being SERVED is not judged by this probe yet (that is step P6.6's to add)", result.stdout)
         self.assertEqual(1, self.asked("1"))
 
     def test_a_lease_driven_game_whose_host_never_came_up_fails_beside_a_card_game_that_answers_the_same_line(self):

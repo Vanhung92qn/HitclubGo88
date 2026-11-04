@@ -82,6 +82,28 @@ internal sealed record ResumeFrame(RoundView View, ImmutableArray<DealtSeat> Sea
         LiengWireValues.Codes(shown));
 }
 
+/// <summary>
+/// 202 for a seat that only WATCHES the round (<see cref="IWatchedRound"/>): every seat's bet, chips and action, the cards
+/// it showed, the table's bet and the bar of the seat in turn, from the rules' view of the round as everybody sees it —
+/// which has no room for a hand.
+/// </summary>
+internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Seats, TableSnapshot Table, TimeSpan BarLeft) : TableFrame
+{
+    public override JsonArray ToWire() => LiengFrames.WatchSnapshot(
+        Table,
+        LiengGame.BuyIn.LeastBuyIn(Table.Stake),
+        LiengGame.BuyIn.MostBuyIn(Table.Stake),
+        new LiengRoundOnTable(
+            View.MaxBet,
+            [.. View.Seats.Select(seat => new LiengSeatInRound(
+                LiengWireValues.Player(Seats, seat.Seat),
+                seat.Seat == View.TurnSeat ? LiengSeatStatus.ToAct : LiengWireValues.Status(seat.Action),
+                seat.Bet,
+                seat.Remaining,
+                LiengWireValues.Codes(seat.Shown)))]),
+        View.TurnSeat is null ? 0 : TableFrames.Milliseconds(BarLeft));
+}
+
 /// <summary>701 without <c>fP</c>: the squeeze is over, every page turns its own cards up, and the rules' first bettor acts.</summary>
 /// <param name="Opened">The rules' own event of the betting's opening, with a seat to act.</param>
 internal sealed record BettingOpenedFrame(BettingOpened Opened, ImmutableArray<DealtSeat> Seats) : TableFrame

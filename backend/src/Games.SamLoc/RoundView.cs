@@ -70,3 +70,35 @@ public sealed class RoundView
     /// <summary>The seat to act; null while the seats are asked, and once the round is over.</summary>
     public int? TurnSeat { get; }
 }
+
+/// <summary>
+/// What EVERYBODY at the table sees of a round — a seat that only watches it, above all: every seat's count, pass and answer
+/// as the table was told it, the play on the table, whose turn, who declared once the play is open. While the seats are asked
+/// a declaration is nobody's to see (the 703 that opens the play tells it): an answer "Báo Sâm" is shown as none until then.
+/// It holds no card a seat holds: only <see cref="Round.PublicOf"/> makes one, and it has no room for a hand.
+/// </summary>
+public sealed class PublicView
+{
+    internal PublicView(ImmutableArray<OtherSeat> seats, RoundPhase phase, int? declarerSeat, Combination? onTable, int? turnSeat)
+    {
+        Seats = seats;
+        Phase = phase;
+        DeclarerSeat = declarerSeat;
+        OnTable = onTable;
+        TurnSeat = turnSeat;
+    }
+
+    /// <summary>Every seat of the round, by ascending seat: a count, a pass and an answer as told, never a card.</summary>
+    public ImmutableArray<OtherSeat> Seats { get; }
+
+    public RoundPhase Phase { get; }
+
+    /// <summary>The seat that declared Sâm, once the play is open; null before, and when nobody did.</summary>
+    public int? DeclarerSeat { get; }
+
+    /// <summary>The play to beat; null when the seat to act leads a new trick, and while the seats are asked.</summary>
+    public Combination? OnTable { get; }
+
+    /// <summary>The seat to act; null while the seats are asked, and once the round is over.</summary>
+    public int? TurnSeat { get; }
+}

@@ -193,6 +193,50 @@ internal sealed record ResumeFrame(RoundView View, ImmutableArray<DealtSeat> Sea
 }
 
 /// <summary>
+/// 202 for a seat that only WATCHES the round (<see cref="IWatchedRound"/>): every seat's backs, discards and eaten cards,
+/// the melds on the table, the cards left to draw and the turn, from the rules' view of the round as everybody sees it —
+/// which has no room for a hand.
+/// </summary>
+internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Seats, TableSnapshot Table, TimeSpan BarLeft, long WatcherId) : TableFrame
+{
+    public override JsonArray ToWire()
+    {
+        var turn = View.TurnSeat ?? throw new InvalidOperationException("A seat watches a round that goes on.");
+        return PhomFrames.WatchSnapshot(Table, new PhomWatch(
+            WatcherId,
+            PhomWireValues.Player(Seats, turn),
+            (long)BarLeft.TotalMilliseconds,
+            View.StockLeft,
+            [.. View.Table.Select(meld => new PhomTableMeld(PhomWireValues.Player(Seats, meld.Seat), meld.Id, PhomWireValues.Codes(meld.Meld.Cards)))],
+            [.. Table.Players.Select(Progress)]));
+    }
+
+    // A row of the table: a seat of the round — as another seat of it reads that row —, or somebody who only watches it.
+    private PhomSeatProgress Progress(TableSeat player)
+    {
+        if (!Seats.Contains(new DealtSeat(player.Seat, player.PlayerId)))
+        {
+            return new PhomSeatProgress(player.PlayerId, PhomSeatStatus.NotDealt, CardsLeft: 0, [], []);
+        }
+
+        foreach (var seat in View.Seats)
+        {
+            if (seat.Seat == player.Seat)
+            {
+                return new PhomSeatProgress(
+                    player.PlayerId,
+                    seat.Seat == View.TurnSeat ? PhomSeatStatus.ToTake : PhomSeatStatus.Waiting,
+                    seat.CardsLeft,
+                    PhomWireValues.Codes(seat.Discards),
+                    PhomWireValues.Codes(seat.Eaten));
+            }
+        }
+
+        throw new InvalidOperationException($"Seat {player.Seat} was dealt in and is not in the round as everybody sees it.");
+    }
+}
+
+/// <summary>
 /// 855, the result of a round that is over: every seat's cards are public now. Built from the rows the settlement wrote
 /// (<paramref name="Settled"/>): <c>m</c> and <c>mX</c> are what it stored, never a number worked out here.
 /// </summary>

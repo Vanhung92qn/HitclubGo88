@@ -262,6 +262,51 @@ public sealed class TienLenFramesTests
             frame);
     }
 
+    /// <summary>
+    /// A seat that only watches (the owner, 2026-11-02): the resume snapshot's every field, no hand of anybody, and the
+    /// watcher's own row an EMPTY one — the client draws every seat's backs and the table, and stays "viewing" (patch #20).
+    /// </summary>
+    [Fact]
+    public void A_watchers_snapshot_is_the_resume_snapshot_with_no_hand_but_an_empty_one_in_the_watchers_own_row()
+    {
+        var frame = TienLenFrames.WatchSnapshot(Table, new TienLenWatch(1004, OnTable: [20, 21], TurnMillisecondsLeft: 14_500, Progress));
+
+        FrameAssert.Golden(
+            """[5,{"cmd":202,"b":2000,"gS":3,"rmT":14500,"aid":1,"Mu":4,"hpwd":false,"tfeg":5000,"ps":[{"uid":"1001","sit":0,"dn":"player01","m":500000,"C":true,"a":"/a/03.png","r":false,"pS":2,"rmC":11},{"uid":"1002","sit":1,"dn":"player02","m":300000,"C":false,"a":"/a/07.png","r":false,"pS":3,"rmC":4},{"uid":"1003","sit":2,"dn":"player03","m":250000,"C":false,"a":"/a/09.png","r":false,"pS":1,"rmC":9},{"uid":"1004","sit":3,"dn":"player04","m":120000,"C":false,"a":"/a/03.png","r":false,"pS":0,"rmC":0,"cs":[]}],"re":1,"ldc":[20,21]}]""",
+            "92-"  // array of 2
+            + "05-"  // 5
+            + "8B-"  // map of 11
+            + "A3-63-6D-64-CC-CA-"  // "cmd":202
+            + "A1-62-CD-07-D0-"  // "b":2000
+            + "A2-67-53-03-"  // "gS":3
+            + "A3-72-6D-54-CD-38-A4-"  // "rmT":14500
+            + "A3-61-69-64-01-"  // "aid":1
+            + "A2-4D-75-04-"  // "Mu":4
+            + "A4-68-70-77-64-C2-"  // "hpwd":false
+            + "A4-74-66-65-67-CD-13-88-"  // "tfeg":5000
+            + "A2-70-73-94-"  // "ps": array of 4
+            + "89-A3-75-69-64-A4-31-30-30-31-A3-73-69-74-00-A2-64-6E-A8-70-6C-61-79-65-72-30-31-A1-6D-CE-00-07-A1-20-A1-43-C3-A1-61-A9-2F-61-2F-30-33-2E-70-6E-67-A1-72-C2-A2-70-53-02-A3-72-6D-43-0B-"  // 1001: pS 2, rmC 11
+            + "89-A3-75-69-64-A4-31-30-30-32-A3-73-69-74-01-A2-64-6E-A8-70-6C-61-79-65-72-30-32-A1-6D-CE-00-04-93-E0-A1-43-C2-A1-61-A9-2F-61-2F-30-37-2E-70-6E-67-A1-72-C2-A2-70-53-03-A3-72-6D-43-04-"  // 1002: pS 3, rmC 4, no hand
+            + "89-A3-75-69-64-A4-31-30-30-33-A3-73-69-74-02-A2-64-6E-A8-70-6C-61-79-65-72-30-33-A1-6D-CE-00-03-D0-90-A1-43-C2-A1-61-A9-2F-61-2F-30-39-2E-70-6E-67-A1-72-C2-A2-70-53-01-A3-72-6D-43-09-"  // 1003: pS 1, rmC 9
+            + "8A-A3-75-69-64-A4-31-30-30-34-A3-73-69-74-03-A2-64-6E-A8-70-6C-61-79-65-72-30-34-A1-6D-CE-00-01-D4-C0-A1-43-C2-A1-61-A9-2F-61-2F-30-33-2E-70-6E-67-A1-72-C2-A2-70-53-00-A3-72-6D-43-00-A2-63-73-90-"  // 1004, the watcher: "cs":[]
+            + "A2-72-65-01-"  // "re":1
+            + "A3-6C-64-63-92-14-15",  // "ldc":[20,21]
+            frame);
+    }
+
+    [Fact]
+    public void A_watchers_snapshot_is_refused_for_a_watcher_dealt_in_or_not_at_the_table_and_for_a_round_with_nobody_to_act()
+    {
+        TienLenWatch For(long watcherId, IReadOnlyList<TienLenSeatProgress>? seats = null) => new(watcherId, [20, 21], 14_500, seats ?? Progress);
+
+        Assert.ThrowsAny<ArgumentException>(() => TienLenFrames.WatchSnapshot(Table, For(1002)));
+        Assert.ThrowsAny<ArgumentException>(() => TienLenFrames.WatchSnapshot(Table, For(1009)));
+        Assert.ThrowsAny<ArgumentException>(() => TienLenFrames.WatchSnapshot(Table with { Phase = TablePhase.Waiting }, For(1004)));
+        Assert.ThrowsAny<ArgumentException>(() => TienLenFrames.WatchSnapshot(Table, For(1004, [Progress[0], Progress[1] with { Status = TienLenSeatStatus.InRound }, Progress[2], Progress[3]])));
+        Assert.ThrowsAny<ArgumentException>(() => TienLenFrames.WatchSnapshot(Table, For(1004, [.. Progress.Select(seat => seat with { CardsLeft = 0 })])));
+        Assert.Equal("[]", TienLenFrames.WatchSnapshot(Table, For(1004))[1]!["ps"]![3]!["cs"]!.ToJsonString());
+    }
+
     [Fact]
     public void A_resume_snapshot_has_cards_in_the_row_of_the_player_it_is_for_and_in_no_other()
     {

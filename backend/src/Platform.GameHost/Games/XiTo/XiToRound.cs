@@ -31,7 +31,7 @@ namespace Platform.GameHost.Games.XiTo;
 /// them is the rules', whose refusals are values. <see cref="Begin"/> and <see cref="Elapsed"/> take no input of a player:
 /// the machine's choice and move are moves the rules always take (Games.XiTo.Tests.RoundPropertyTests).</para>
 /// </remarks>
-internal sealed class XiToRound : ITableRound
+internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly XiToRoundState _state;
@@ -152,6 +152,14 @@ internal sealed class XiToRound : ITableRound
 
     public SeatFrame ViewOf(int seat, TableSnapshot table, TimeSpan clockLeft) =>
         new ResumeFrame(Round.ViewOf(_state, seat), _seats, table, XiToClock.BarLeft(clockLeft));
+
+    /// <summary>The record so far: the deal, every hand in it, and every move made until now (as the settlement will write it).</summary>
+    public RoundRecord RecordSoFar() =>
+        new(XiToRoundTranscript.Format, _transcript.Encode());
+
+    /// <summary>The round as everybody sees it, for a seat that watches: none before the deal is told, nor once it is over.</summary>
+    public TableFrame? WatchOf(long watcherId, TableSnapshot table, TimeSpan clockLeft) =>
+        _toBegin.IsEmpty && !_state.IsFinished ? new WatchFrame(Round.PublicOf(_state), _seats, table, XiToClock.BarLeft(clockLeft)) : null;
 
     /// <summary>
     /// The round after a step that ends a turn or a choice — the deal, the cards turned, a bet, a street's end — and what the

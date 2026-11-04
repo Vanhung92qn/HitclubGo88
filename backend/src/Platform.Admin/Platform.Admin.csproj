@@ -8,6 +8,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Platform.Infrastructure\Platform.Infrastructure.csproj" />
+    <!-- The card games' pure rules: the round history decodes each game's record of a round (CardReplays). -->
+    <ProjectReference Include="..\Games.TienLen\Games.TienLen.csproj" />
+    <ProjectReference Include="..\Games.SamLoc\Games.SamLoc.csproj" />
+    <ProjectReference Include="..\Games.MauBinh\Games.MauBinh.csproj" />
+    <ProjectReference Include="..\Games.Lieng\Games.Lieng.csproj" />
+    <ProjectReference Include="..\Games.Phom\Games.Phom.csproj" />
+    <ProjectReference Include="..\Games.Poker\Games.Poker.csproj" />
+    <ProjectReference Include="..\Games.XiTo\Games.XiTo.csproj" />
   </ItemGroup>
 
   <ItemGroup>

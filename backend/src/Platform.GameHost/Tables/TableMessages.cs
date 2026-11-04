@@ -65,6 +65,15 @@ internal sealed record StageRound(TableAsk<bool> Reply) : InternalMessage;
 /// <summary>A machine of a staged round, near its end, asks the table to hold the round's clock for a person (part E). Answered true when held.</summary>
 internal sealed record HoldRound(int Place, long PlayerId, TableAsk<bool> Reply) : InternalMessage;
 
+/// <summary>
+/// The admin's live view asks the round in play for its record so far (<see cref="IRecordedRound"/>, docs/THIET-KE-ADMIN-GAME-BAI.md
+/// §7): answered with it, or null when no round plays or the round writes none.
+/// </summary>
+internal sealed record ReadRecord(TableAsk<TableLiveRecord?> Reply) : InternalMessage;
+
+/// <summary>A round in play and its record so far, as a table answers <see cref="ReadRecord"/>: for the host's live writer alone.</summary>
+internal sealed record TableLiveRecord(long RoundId, RoundRecord Record);
+
 /// <summary>A place kept for a join while its seat row is written. Nobody sees it and it is never dealt in.</summary>
 internal sealed record Reservation(long Id, int Seat);
 

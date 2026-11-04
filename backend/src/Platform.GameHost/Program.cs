@@ -1,12 +1,15 @@
+using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Games;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
+using Platform.GameHost.Games.Blackjack;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.RongHo;
+using Platform.GameHost.Games.Roulette;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.TuLinh;
@@ -29,6 +32,8 @@ builder.Services.AddSicboBots(builder.Configuration);
 builder.Services.AddSicboRest();
 builder.Services.AddBaccarat(builder.Configuration);
 builder.Services.AddBaccaratRest();
+builder.Services.AddRoulette(builder.Configuration);
+builder.Services.AddRouletteRest();
 // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
 builder.Services.AddCc30(builder.Configuration);
 builder.Services.AddCc30Rest();
@@ -38,8 +43,10 @@ builder.Services.AddXocDiaTuLinh();
 builder.Services.AddXocDiaClassic();
 builder.Services.AddRongHo(builder.Configuration);
 builder.Services.AddAviator(builder.Configuration);
+builder.Services.AddBlackjack();
 builder.Services.AddLoDeSieuToc(builder.Configuration);
 builder.Services.AddLoDeClassic(builder.Configuration);
+builder.Services.AddTrenDuoi(builder.Configuration);
 
 var app = builder.Build();
 app.UsePlatformForwardedHeaders();
@@ -51,6 +58,7 @@ app.MapSicboRest();
 app.MapLoDeSieuToc();
 app.MapLoDeClassic();
 app.MapBaccaratRest();
+app.MapRouletteRest();
 
 await app.RunAsync();
 return 0;

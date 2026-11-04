@@ -1,0 +1,111 @@
+using Games.Slots;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Infrastructure.Persistence;
+
+namespace Platform.Infrastructure.Games.Slots;
+
+/// <summary>A spin in the history popup (MiniPokerBetHistoryView.ts:83-104, KimCuongBetHistoryView.ts:97-127).</summary>
+public sealed record SlotPlayedSpin(long SpinId, long Stake, long Paid, DateTimeOffset At, IReadOnlyList<short> Symbols, long TotalBet, int NumLines, IReadOnlyList<short> PaidLines);
+
+/// <summary>A spin in the ranking (MiniPokerBetRankView.ts:71-91): <see cref="Description"/> always text, for the client calls toString() on it.</summary>
+public sealed record SlotRankedSpin(long Stake, string DisplayName, long Paid, string Description, DateTimeOffset At);
+
+/// <summary>What the mini slots' popups read: a player's own spins, and a game's biggest wins (docs/HOP-DONG-MINI-SLOT.md §3).</summary>
+public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
+{
+    /// <summary>How far the ranking goes: ten of the client's pages (Q9).</summary>
+    public const int RankingDepth = 60;
+
+    private static readonly TimeSpan Statement = TimeSpan.FromSeconds(5);
+
+    /// <summary>A player's spins of a game, newest first, and how many it has.</summary>
+    public async Task<(IReadOnlyList<SlotPlayedSpin> Items, long Count)> ReadHistoryAsync(long playerId, short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        long count;
+        await using (var counted = dataSource.CreateCommand("SELECT count(*) FROM game.slot_spin AS s WHERE s.player_id = $1 AND s.game_id = $2", Statement))
+        {
+            counted.Parameters.Add(Bigint(playerId));
+            counted.Parameters.Add(Smallint(gameId));
+            count = (long)(await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var items = new List<SlotPlayedSpin>(limit);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT s.id, s.stake, s.won + s.jackpot_won, s.created_at, s.symbols, s.total_bet, cardinality(s.lines), s.paid_lines
+              FROM game.slot_spin AS s
+             WHERE s.player_id = $1 AND s.game_id = $2
+             ORDER BY s.id DESC
+             LIMIT $3 OFFSET $4
+            """,
+            Statement);
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Integer(limit));
+        command.Parameters.Add(Integer(skip));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            items.Add(new SlotPlayedSpin(
+                reader.GetInt64(0),
+                reader.GetInt64(1),
+                reader.GetInt64(2),
+                reader.GetFieldValue<DateTimeOffset>(3),
+                reader.GetFieldValue<short[]>(4),
+                reader.GetInt64(5),
+                reader.GetInt32(6),
+                reader.GetFieldValue<short[]>(7)));
+        }
+
+        return (items, count);
+    }
+
+    /// <summary>A game's biggest wins, real spins alone (Q9), to <see cref="RankingDepth"/> places; ties by the newer.</summary>
+    public async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadTopAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a mini slot.");
+        long count;
+        await using (var counted = dataSource.CreateCommand(
+            $"SELECT count(*) FROM (SELECT 1 FROM game.slot_spin AS s WHERE s.game_id = $1 AND s.won + s.jackpot_won > 0 LIMIT {RankingDepth}) AS top",
+            Statement))
+        {
+            counted.Parameters.Add(Smallint(gameId));
+            count = (long)(await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var items = new List<SlotRankedSpin>(limit);
+        var room = Math.Max(0, Math.Min(limit, RankingDepth - skip));
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT s.stake, p.display_name, s.won + s.jackpot_won, s.symbols, s.jackpot_won > 0, s.created_at
+              FROM game.slot_spin AS s
+              JOIN identity.player AS p ON p.id = s.player_id
+             WHERE s.game_id = $1 AND s.won + s.jackpot_won > 0
+             ORDER BY s.won + s.jackpot_won DESC, s.id DESC
+             LIMIT $2 OFFSET $3
+            """,
+            Statement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Integer(room));
+        command.Parameters.Add(Integer(skip));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            items.Add(new SlotRankedSpin(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.GetInt64(2),
+                machine.Describe(reader.GetFieldValue<short[]>(3), reader.GetBoolean(4)),
+                reader.GetFieldValue<DateTimeOffset>(5)));
+        }
+
+        return (items, count);
+    }
+
+    private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
+
+    private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
+
+    private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+}

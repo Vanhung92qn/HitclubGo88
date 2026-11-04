@@ -623,6 +623,17 @@ public static class Round
         };
     }
 
+    /// <summary>The round as everybody at the table sees it — a seat that only watches it, above all: no card a seat holds unseen.</summary>
+    public static PublicView PublicOf(RoundState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return new PublicView(
+            [.. state.Seats.Select(seat => new OtherSeat(seat.Seat, seat.Hand.Count, seat.Discards, seat.Eaten, seat.HasLaid))],
+            state.Table,
+            state.Stock.Length,
+            state.TurnSeat);
+    }
+
     /// <summary>The winning arrangement of a hand that has not laid — at most one card out of a meld — or null.</summary>
     internal static Arrangement? Wins(CardSet hand, CardSet eaten) =>
         Melds.Tightest(hand, eaten) is { } tightest && tightest.Deadwood.Count <= WinningDeadwood ? tightest : null;

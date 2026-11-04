@@ -238,6 +238,7 @@ public sealed class TienLenTableRunTests
             Assert.True(FramesByCommand.GetValueOrDefault(250) > rounds && FramesByCommand.GetValueOrDefault(251) > rounds * 20 && FramesByCommand.GetValueOrDefault(252) > rounds, said);
             Assert.True(Resumes.Values.Sum() > rounds / 2 && ViewerSnapshots > rounds / 4 && Newcomers > rounds / 20, said);
             Assert.All(Moments, moment => Assert.True(Resumes.GetValueOrDefault(moment) > 10, $"no page came back {moment}: {said}"));
+            Assert.True(Resumes.GetValueOrDefault("watching") > rounds / 4, $"too few snapshots of a round for a seat that watches it: {said}");
             Assert.True(CardsShown > rounds * 100L, said);
 
             Assert.True(Plays > rounds * 8 && Passes > rounds * 4 && TrickResets > rounds * 2 && ClientClears > TrickResets, said);
@@ -543,7 +544,9 @@ public sealed class TienLenTableRunTests
             }
 
             ClockSet(TienLenClock.FirstTurn);
-            Told(Collect(), page => IsDealt(page.Guest) ? [DealOf(_live, page.Guest.Place)] : [Want.That(IsViewerSnapshot)]);
+            // A seat the deal left out: "a round is on", then — the deal told — the round as everybody sees it.
+            var dealt = _live;
+            Told(Collect(), page => IsDealt(page.Guest) ? [DealOf(dealt, page.Guest.Place)] : [Want.That(IsViewerSnapshot), Want.That(WatchOf(dealt, page.Guest))]);
         }
 
         /// <summary>The result is shown; then the table waits again, and the run looks who still sits at it.</summary>
@@ -828,7 +831,7 @@ public sealed class TienLenTableRunTests
         {
             var seated = _guests.Values.Where(guest => guest.Seated).ToList();
             var guest = seated[_random.Next(seated.Count)];
-            var expected = IsDealt(guest) ? Want.That(ResumeOf(_live!, guest)) : Want.That(IsViewerSnapshot);
+            var expected = IsDealt(guest) ? Want.That(ResumeOf(_live!, guest)) : Want.That(WatchOf(_live!, guest));
             await ComeBackAsync(guest);
             _tally.ViewerSnapshots += IsDealt(guest) ? 0 : 1;
             Told(Collect(), page => page.Guest == guest ? [expected] : []);
@@ -854,7 +857,7 @@ public sealed class TienLenTableRunTests
             Told(Collect(), _ => []);
         }
 
-        /// <summary>Somebody sits down while the round is on: it watches — a plain snapshot for it, "sat down" for everybody else.</summary>
+        /// <summary>Somebody sits down while the round is on: it watches — the round as everybody sees it, "sat down" for everybody else.</summary>
         private async Task SitDownInMidRoundAsync()
         {
             var free = Ids.Where(id => !Guest(id).Seated).ToList();
@@ -869,7 +872,7 @@ public sealed class TienLenTableRunTests
             _tally.Newcomers++;
             _tally.ViewerSnapshots++;
             Told(Collect(), page => page.Guest == guest
-                ? [Want.That(IsViewerSnapshot)]
+                ? [Want.That(WatchOf(_live!, guest))]
                 : [Want.That(frame => Assert.Equal((200, 1, guest.Uid), ((long)frame[1]!["cmd"]!, (long)frame[1]!["t"]!, (string)frame[1]!["p"]!["uid"]!)))]);
         }
 
@@ -978,6 +981,40 @@ public sealed class TienLenTableRunTests
                     rows,
                     body["ps"]!.AsArray().Select(row => $"{(string)row!["uid"]!}: pS {(long)row["pS"]!}, rmC {(long)row["rmC"]!}{(row["cs"] is { } cs ? $", cs {cs.ToJsonString()}" : "")}"));
                 RunTally.Count(_tally.Resumes, moment);
+            };
+        }
+
+        /// <summary>
+        /// 202 with <c>re: 1</c> for a seat that only WATCHES the round (IWatchedRound; the owner, 2026-11-02): a status and a
+        /// count in every row, an EMPTY hand in the watcher's own row and no hand in any other, the table, what is left of the bar.
+        /// </summary>
+        private Action<JsonNode> WatchOf(Live live, Guest guest)
+        {
+            var state = live.State;
+            var onTable = state.OnTable is { } play ? Wire(play.Cards) : "[]";
+            var left = live.Due - _now < live.Asked ? live.Due - _now : live.Asked;
+            var bar = Math.Clamp((long)(left - TienLenClock.TurnMargin).TotalMilliseconds, 0, 20_000);
+            var rows = _guests.Values.Where(seated => seated.Seated).OrderBy(seated => seated.Place).Select(seated =>
+            {
+                if (!IsDealt(seated))
+                {
+                    return $"{seated.Uid}: pS 0, rmC 0{(seated == guest ? ", cs []" : "")}";
+                }
+
+                var held = state.Seats.Single(seat => seat.Seat == seated.Place);
+                var status = held.Seat == state.TurnSeat ? 3 : held.HasPassed ? 2 : 1;
+                return $"{seated.Uid}: pS {status}, rmC {held.Hand.Count}";
+            }).ToList();
+
+            return frame =>
+            {
+                var body = frame[1]!.AsObject();
+                Assert.Equal((202, 3, 1, onTable, bar), ((long)body["cmd"]!, (long)body["gS"]!, (long)body["re"]!, body["ldc"]!.ToJsonString(), (long)body["rmT"]!));
+                Assert.Equal((_stage.Stake, _stage.Places, 5_000), ((long)body["b"]!, (long)body["Mu"]!, (long)body["tfeg"]!));
+                Assert.Equal(
+                    rows,
+                    body["ps"]!.AsArray().Select(row => $"{(string)row!["uid"]!}: pS {(long)row["pS"]!}, rmC {(long)row["rmC"]!}{(row["cs"] is { } cs ? $", cs {cs.ToJsonString()}" : "")}"));
+                RunTally.Count(_tally.Resumes, "watching");
             };
         }
 

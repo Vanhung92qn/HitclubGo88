@@ -1,0 +1,64 @@
+/* The "Game bài" section: a card, a hand, and the round replay (CardRoundView). Colours come from index.css's tokens. */
+
+.pcard {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--elevated);
+  color: var(--text);
+  font-weight: 700;
+  font-size: .82rem;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+  flex: none;
+}
+.pcard .s { font-size: .95rem; margin-top: .12rem; }
+.pcard.red { color: var(--danger); }
+.pcard.sm { width: 1.7rem; height: 2.35rem; font-size: .72rem; }
+.pcard.sm .s { font-size: .8rem; }
+.pcard.dim { opacity: .28; }
+.pcard.hole { outline: 2px dashed var(--warning); outline-offset: 1px; }
+.pcard.hit { outline: 2px solid var(--accent, var(--warning)); outline-offset: 1px; }
+
+.phand { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; min-height: 2.4rem; }
+.phand.gap { gap: .6rem; }
+.phand .grp { display: inline-flex; gap: .2rem; padding: .15rem; border-radius: 7px; background: var(--surface-2); }
+
+.replay-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); gap: 1rem; }
+@media (max-width: 900px) { .replay-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.replay-seat { padding: .6rem .75rem; border: 1px solid var(--border-soft); border-radius: 10px; margin-bottom: .5rem; }
+.replay-seat.turn { border-color: var(--warning); box-shadow: 0 0 0 1px var(--warning) inset; }
+.replay-seat.out { opacity: .55; }
+.replay-seat .who { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .35rem; }
+
+.replay-table { padding: .6rem .75rem; border-radius: 10px; background: var(--surface-2); margin-bottom: .75rem; }
+.replay-table .lbl { font-size: .75rem; color: var(--text-muted); margin-bottom: .25rem; }
+
+.replay-controls { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-bottom: .75rem; }
+.replay-controls input[type='range'] { flex: 1 1 12rem; min-width: 8rem; }
+
+.replay-steps { max-height: 32rem; overflow: auto; border: 1px solid var(--border-soft); border-radius: 10px; }
+.replay-steps button {
+  display: flex;
+  width: 100%;
+  gap: .5rem;
+  align-items: center;
+  text-align: left;
+  padding: .35rem .6rem;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.replay-steps button:hover { background: var(--surface-2); }
+.replay-steps button.on { background: rgba(var(--warning-rgb), .14); }
+.replay-steps button.later { opacity: .5; }
+.replay-steps .n { color: var(--text-faint); font-variant-numeric: tabular-nums; min-width: 1.8rem; }

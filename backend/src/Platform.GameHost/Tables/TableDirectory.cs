@@ -206,6 +206,27 @@ internal sealed class TableDirectory : ITableStaging, IDisposable
     /// <inheritdoc/>
     public bool IsPermitted(long tableId) => Find(tableId)?.Glance.StagePermit == true;
 
+    /// <summary>
+    /// The round in play at one of these tables, with its record so far, for the host's live writer (docs/THIET-KE-ADMIN-GAME-BAI.md
+    /// §7): null when the table is not here, plays no round, failed on it, or did not take the question up in time.
+    /// </summary>
+    public async ValueTask<TableLiveRecord?> RecordAsync(long tableId, CancellationToken cancellationToken)
+    {
+        if (Find(tableId) is not { } table)
+        {
+            return null;
+        }
+
+        var reply = new TableAsk<TableLiveRecord?>();
+        if (!table.Post(new ReadRecord(reply)))
+        {
+            return null;
+        }
+
+        var asked = await reply.WithinAsync(_services.Policy.AskPatience, _services.Time, cancellationToken);
+        return asked is { Answered: true } ? asked.Answer : null;
+    }
+
     // A question for one table's own lane, answered in its turn: false when the table is not here, is gone, said no, or did
     // not take the question up within the policy's patience.
     private async ValueTask<bool> AskAsync(long tableId, Func<TableAsk<bool>, InternalMessage> question, CancellationToken cancellationToken)

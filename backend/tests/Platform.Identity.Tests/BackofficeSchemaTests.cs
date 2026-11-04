@@ -181,6 +181,17 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.taixiu_result_override", "status", "UPDATE", true)]
     [InlineData("game.taixiu_result_override", "die1", "UPDATE", false)]
     [InlineData("game.taixiu_result_override", "applied_round_id", "UPDATE", false)]
+    // The card games' section (V210): read the tables, rounds (with their record), seats; never a seat's login address or
+    // device, and never write any of it (its actions go through functions of their own).
+    [InlineData("game.card_table", "status", "SELECT", true)]
+    [InlineData("game.card_table", "close_requested_at", "UPDATE", false)]
+    [InlineData("game.card_round", "record", "SELECT", true)]
+    [InlineData("game.card_round", "status", "UPDATE", false)]
+    [InlineData("game.card_round_seat", "net", "SELECT", true)]
+    [InlineData("game.card_round_seat", "login_ip", "SELECT", false)]
+    [InlineData("game.card_round_seat", "device_id", "SELECT", false)]
+    [InlineData("game.card_seat", "left_at", "SELECT", true)]
+    [InlineData("game.card_seat", "left_at", "UPDATE", false)]
     public async Task Column_privileges_are_the_current_set(string table, string column, string privilege, bool expected)
     {
         await using var db = await fixture.CreateDatabaseAsync();

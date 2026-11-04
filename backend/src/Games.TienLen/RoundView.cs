@@ -47,3 +47,27 @@ public sealed class RoundView
     /// <summary>The seat to act; null once the round is over.</summary>
     public int? TurnSeat { get; }
 }
+
+/// <summary>
+/// What EVERYBODY at the table sees of a round — a seat that only watches it, above all: every seat's count of cards and
+/// whether it passed, the play on the table, whose turn it is. It holds no card a seat holds: only
+/// <see cref="Round.PublicOf"/> makes one, and it has no room for a hand.
+/// </summary>
+public sealed class PublicView
+{
+    internal PublicView(ImmutableArray<OtherSeat> seats, Combination? onTable, int? turnSeat)
+    {
+        Seats = seats;
+        OnTable = onTable;
+        TurnSeat = turnSeat;
+    }
+
+    /// <summary>Every seat of the round, by ascending seat: a count and a pass, never a card.</summary>
+    public ImmutableArray<OtherSeat> Seats { get; }
+
+    /// <summary>The play to beat; null when the seat to act leads a new trick.</summary>
+    public Combination? OnTable { get; }
+
+    /// <summary>The seat to act; null once the round is over.</summary>
+    public int? TurnSeat { get; }
+}

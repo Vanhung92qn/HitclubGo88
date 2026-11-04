@@ -94,3 +94,50 @@ public sealed class RoundView
     /// <summary>What each pot holds, main pot first: the bets of the streets before this one.</summary>
     public ImmutableArray<long> Pots { get; }
 }
+
+/// <summary>
+/// What EVERYBODY at the table sees of a round — a seat that only watches it, above all: every seat's chips, bets and last
+/// action, the board turned so far, the dealer and the blinds, the street's bet, the pots, whose turn it is. Never a hole
+/// card: only <see cref="Round.PublicOf"/> makes one, and it has no room for a hand.
+/// </summary>
+public sealed class PublicView
+{
+    internal PublicView(ImmutableArray<OtherSeat> seats, PokerRoundState state, ImmutableArray<long> pots)
+    {
+        Seats = seats;
+        Button = state.Setup.Button;
+        SmallBlindSeat = state.Setup.SmallBlindSeat;
+        BigBlindSeat = state.Setup.BigBlindSeat;
+        Street = state.Street;
+        Phase = state.Phase;
+        Board = state.Board;
+        MaxBet = state.MaxBet;
+        TurnSeat = state.TurnSeat;
+        Pots = pots;
+    }
+
+    /// <summary>Every seat of the round, by ascending seat: chips, bets, action — never its hole cards.</summary>
+    public ImmutableArray<OtherSeat> Seats { get; }
+
+    public int Button { get; }
+
+    public int SmallBlindSeat { get; }
+
+    public int BigBlindSeat { get; }
+
+    public Street Street { get; }
+
+    public RoundPhase Phase { get; }
+
+    /// <summary>The board turned so far.</summary>
+    public ImmutableArray<Card> Board { get; }
+
+    /// <summary>The street's highest bet.</summary>
+    public long MaxBet { get; }
+
+    /// <summary>The seat to act; null when nobody may act and once the round is over.</summary>
+    public int? TurnSeat { get; }
+
+    /// <summary>The pots gathered so far.</summary>
+    public ImmutableArray<long> Pots { get; }
+}

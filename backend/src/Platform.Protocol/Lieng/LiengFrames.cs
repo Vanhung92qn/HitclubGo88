@@ -178,6 +178,26 @@ public static class LiengFrames
         return Snapshot(table, leastBuyIn, mostBuyIn, round, resume);
     }
 
+    /// <summary>
+    /// 202 for a seat that only WATCHES the running round (the owner, 2026-11-02; docs/HOP-DONG-LIENG.md §4): the snapshot of
+    /// a round as it stands — every seat dealt in with its bet (<c>cb</c>), chips left (<c>m</c>), last action or 6 for the
+    /// seat in turn (<c>pS</c>), the cards it turned up (<c>fc</c>); the table's bet (<c>mb</c>) — and <c>rmT</c>, what is left
+    /// of the bar of the seat in turn (LMM:91; PPV:155). No <c>re</c>, no hand on any row: the page stays "viewing" and
+    /// draws it all (LMM:113-127).
+    /// </summary>
+    public static JsonArray WatchSnapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, LiengRoundOnTable round, long turnMilliseconds)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        if (turnMilliseconds is < 0 or > LiengWire.TurnBarMilliseconds)
+        {
+            throw new ArgumentOutOfRangeException(nameof(turnMilliseconds), turnMilliseconds, "A bar of 20 s at the most.");
+        }
+
+        var frame = Snapshot(table, leastBuyIn, mostBuyIn, round, resume: null);
+        ((JsonObject)frame[1]!)["rmT"] = Int(turnMilliseconds);
+        return frame;
+    }
+
     private static JsonArray Snapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn, LiengRoundOnTable? round, LiengResume? resume)
     {
         ArgumentNullException.ThrowIfNull(table);

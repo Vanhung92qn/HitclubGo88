@@ -1,0 +1,163 @@
+using System.Text.Json.Nodes;
+
+namespace Platform.Protocol.Slots;
+
+/// <summary>The mini slots' names on the wire: zone "MiniGame", plugin "slotMachinePlugin" (MiniPokerMessageHandler.ts:44).</summary>
+public static class SlotWire
+{
+    public const string Zone = "MiniGame";
+    public const string Plugin = "slotMachinePlugin";
+    public const string LobbyPlugin = "lobbyPlugin";
+
+    public const long Subscribe = 1300;
+    public const long Spin = 1302;
+    public const long Jackpots = 1304;
+
+    /// <summary>MiniGameNodeController.ts:223-230: the lobby's icons ask for the jackpots after a minigame LogIn.</summary>
+    public const long LobbySubscribe = 10001;
+
+    /// <summary>MiniGameNodeController.ts:853: the jackpots pushed to the lobby's icons.</summary>
+    public const long LobbyJackpots = 10000;
+
+    /// <summary>The one asset the client knows (MiniPokerGameView.ts:103).</summary>
+    public const long Asset = 1;
+}
+
+/// <summary>A jackpot as the wire shows it: <c>{J, aid, b}</c>, and <c>gid</c> to the lobby.</summary>
+public readonly record struct SlotJackpotShown(short GameId, long Stake, long Jackpot);
+
+/// <summary>A line paid as the wire tells it: <c>{lid, iJ}</c>.</summary>
+public readonly record struct SlotLineShown(int Line, bool Jackpot);
+
+/// <summary>
+/// The mini slots' frames, each spelled exactly as the client reads it; contract: docs/HOP-DONG-MINI-SLOT.md. Every name is
+/// written out, no naming policy: <c>mX</c>, <c>iJ</c>, <c>Js</c> are case-exact. 🔴 Every frame of 1300–1399 names its gid: the
+/// client routes on nothing else (MiniGameNodeController.ts:898-903).
+/// </summary>
+public static class SlotFrames
+{
+    private const long ExtensionResponse = 5;
+
+    /// <summary>
+    /// 1300 (MiniPokerMessageHandler.ts:69-77): every stake's jackpot, for the client reads Js[0], Js[1] and Js[2 or 3] unchecked.
+    /// <paramref name="lines"/> for a version that takes its lines from the server (Dragon Ball's <c>ls</c>,
+    /// DragonBallGameView.ts:293-300), null for one that does not.
+    /// </summary>
+    public static JsonArray Subscribed(short gameId, IReadOnlyList<SlotJackpotShown> jackpots, IReadOnlyList<IReadOnlyList<int>>? lines)
+    {
+        ArgumentNullException.ThrowIfNull(jackpots);
+        var body = new JsonObject
+        {
+            ["cmd"] = Subscribe(),
+            ["gid"] = Int(gameId),
+            ["Js"] = Js(jackpots, withGame: false),
+        };
+        if (lines is not null)
+        {
+            var ls = new JsonArray();
+            for (var id = 0; id < lines.Count; id++)
+            {
+                var poss = new JsonArray();
+                foreach (var row in lines[id])
+                {
+                    poss.Add(Int(row));
+                }
+
+                ls.Add(new JsonObject { ["lid"] = Int(id), ["poss"] = poss });
+            }
+
+            body["ls"] = ls;
+        }
+
+        return Extension(body);
+    }
+
+    /// <summary>1304 (MiniPokerMessageHandler.ts:62-68): every stake's jackpot, as 1300.</summary>
+    public static JsonArray Jackpots(short gameId, IReadOnlyList<SlotJackpotShown> jackpots)
+    {
+        ArgumentNullException.ThrowIfNull(jackpots);
+        return Extension(new JsonObject { ["cmd"] = Int(SlotWire.Jackpots), ["gid"] = Int(gameId), ["Js"] = Js(jackpots, withGame: false) });
+    }
+
+    /// <summary>10000 (MiniGameNodeController.ts:853-878; TopJackpotPopup.ts:93-125): the lobby's icons, each row naming its gid.</summary>
+    public static JsonArray LobbyJackpots(IReadOnlyList<SlotJackpotShown> jackpots)
+    {
+        ArgumentNullException.ThrowIfNull(jackpots);
+        return Extension(new JsonObject { ["cmd"] = Int(SlotWire.LobbyJackpots), ["Js"] = Js(jackpots, withGame: true) });
+    }
+
+    /// <summary>1302 of a version without lines (MiniPokerMessageHandler.ts:57-61): <c>iJ</c> at the top. No <c>mgs</c>.</summary>
+    public static JsonArray HandSpun(short gameId, long paid, IReadOnlyList<short> symbols, bool jackpot) =>
+        Extension(new JsonObject
+        {
+            ["cmd"] = Int(SlotWire.Spin),
+            ["gid"] = Int(gameId),
+            ["aid"] = Int(SlotWire.Asset),
+            ["mX"] = Int(paid),
+            ["sbs"] = Symbols(symbols),
+            ["iJ"] = Int(jackpot ? 1 : 0),
+        });
+
+    /// <summary>1302 of a version with lines (KimCuongMessageHandler.ts:57-61; DragonBallMessageHandler.ts:56-62): <c>iJ</c> on the line. No <c>mgs</c>.</summary>
+    public static JsonArray LinesSpun(short gameId, long paid, IReadOnlyList<short> symbols, IEnumerable<SlotLineShown> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var wls = new JsonArray();
+        foreach (var line in lines)
+        {
+            wls.Add(new JsonObject { ["lid"] = Int(line.Line), ["iJ"] = Int(line.Jackpot ? 1 : 0) });
+        }
+
+        return Extension(new JsonObject
+        {
+            ["cmd"] = Int(SlotWire.Spin),
+            ["gid"] = Int(gameId),
+            ["aid"] = Int(SlotWire.Asset),
+            ["mX"] = Int(paid),
+            ["sbs"] = Symbols(symbols),
+            ["wls"] = wls,
+        });
+    }
+
+    /// <summary>1302 refused (MiniPokerMessageHandler.ts:53-55): a toast, and the machine stops. The spelling is the client's: <c>mgs</c>.</summary>
+    public static JsonArray SpinRefused(long gameId, string message)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(message);
+        return Extension(new JsonObject { ["cmd"] = Int(SlotWire.Spin), ["gid"] = Int(gameId), ["mgs"] = message });
+    }
+
+    private static JsonValue Subscribe() => Int(SlotWire.Subscribe);
+
+    private static JsonArray Js(IReadOnlyList<SlotJackpotShown> jackpots, bool withGame)
+    {
+        var js = new JsonArray();
+        foreach (var jackpot in jackpots)
+        {
+            var row = new JsonObject { ["J"] = Int(jackpot.Jackpot), ["aid"] = Int(SlotWire.Asset), ["b"] = Int(jackpot.Stake) };
+            if (withGame)
+            {
+                row["gid"] = Int(jackpot.GameId);
+            }
+
+            js.Add(row);
+        }
+
+        return js;
+    }
+
+    private static JsonArray Symbols(IReadOnlyList<short> symbols)
+    {
+        ArgumentNullException.ThrowIfNull(symbols);
+        var sbs = new JsonArray();
+        foreach (var symbol in symbols)
+        {
+            sbs.Add(Int(symbol));
+        }
+
+        return sbs;
+    }
+
+    private static JsonArray Extension(JsonObject body) => new(JsonValue.Create(ExtensionResponse), body);
+
+    private static JsonValue Int(long value) => JsonValue.Create(value);
+}

@@ -97,10 +97,10 @@ Như Liêng (`HOP-DONG-LIENG.md` §4.2) — `As` phải là object, client gắn
   `202` (bài học probe L7 của Liêng; `HOP-DONG-LIENG.md` §4.3). `699` giữa ván từ ghế đã có chip ⇒ khung bỏ qua im lặng.
 - `WAITING` ⇒ đếm ngược `rmT` (PMM:136). `VIEWING` ⇒ vẽ lá chung, cược vòng từng ghế (`setCurrentBetStateForPlayers`, BBG:690-705),
   dấu D/SB/BB, nồi; `re` ⇒ bài mình, lượt mình nếu `pS 6` (`reconnectLastGame`, BBG:1263-1302).
-- [ĐỊNH NGHĨA] Người **chỉ xem** vào giữa ván nhận `gS 4` không `re`: mối nối không cho `ITableGame.Snapshot` thấy ván, nên `202` đó
-  **không có** `cmc`, `D/sb/bb`, `pots`; mỗi ghế được chia vẽ `cb 0`, `m` = chip lúc chia, `pS 0`. Tự lành: `751` cập nhật từng ghế bằng
-  số tuyệt đối; `753` mang **toàn bộ** lá chung (client vẽ phần còn thiếu từ `_communityCards.length`, PFS:2367) và nồi; `752` chốt.
-  Muốn đúng ngay ⇒ đề xuất F2 cho lead (`THIET-KE-POKER.md` §6). **[P7 ✅]** người xem tự gửi `699` (mua chip lần đầu) và vẽ đủ lá ở `753` kế tiếp.
+- [ĐỊNH NGHĨA] Người **chỉ xem** vào giữa ván (ngồi xuống / nối lại lúc ván chạy) nhận `gS 4` không `re` **có đủ ván như mọi người
+  thấy** (F2, từ 2026-11-02; `PokerFrames.WatchSnapshot`): `cmc`, `D/sb/bb`, `mb`, `pots`, mỗi ghế được chia `cb`, `m`, `pS` (6 cho ghế
+  tới lượt), `rmT` thanh của ghế tới lượt; không dòng nào có `cs`. Trước đó `202` này không có `cmc`, `D/sb/bb`, `pots` (tự lành ở `753`).
+  **[P7 ✅]** người xem tự gửi `699` (mua chip lần đầu). **Vá client #22** (PPV:226): thanh 1 s của ảnh chụp không còn tắt thanh thật.
 
 ## 5. Ghế, chủ bàn, sẵn sàng, bắt đầu
 
@@ -296,4 +296,4 @@ hai không khởi động kịp 120 s, không phải hành vi client).
 Đột biến chỉ ở probe tiền / lá úp (quy tắc chi phí test). **Đã chốt** (chủ dự án 2026-10-28, "theo đề xuất" — `THIET-KE-POKER.md` §8):
 tố ít nhất theo client (≥ `b`); chạy bài từng vòng bằng `753` không `tP` (P8 ✅); `tfeg` 7 s (P6 ✅); câu từ chối §11. F1 (chia khi chip ≥
 `2b`) — chủ dự án duyệt, khung có từ tag `p6-framework-3` (2026-10-29). **Còn mở:** `202` của người xem giữa ván đủ lá chung / dấu / nồi
-(F2, sửa đổi 6 của khung — bản đầu chấp nhận như P7 ghi).
+(F2) — **đã làm 2026-11-02** bằng `IWatchedRound` (khung, ngoài mối nối đóng băng; THIET-KE-P6 §5.10).

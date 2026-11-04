@@ -93,8 +93,11 @@ chờ:       [5,{"cmd":202,"b":1000,"gS":1,"rmT":0,"aid":1,"Mu":5,"hpwd":false,"
   dựng điểm cắm đó trong gói `p6-framework`; Sâm khai `tfbs` qua nó, không sửa khung (chỉ thị lead 2026-10-26). Giá trị: **10.000**
   [TỰ ĐỊNH NGHĨA; GO88 đo `tfbs=10000` 6/6 lần].
 - `gS` [TỰ ĐỊNH NGHĨA trên nền client]: **1** bàn chờ / đang hiện kết quả; **3** đang hỏi "Báo Sâm?"; **4** đang đánh. Dạng nối lại
-  của ghế được chia do game dựng nên mang đúng 3 hoặc 4. Dạng ngồi xem do khung dựng mang `3` suốt ván: với người ngồi xem
-  `setBaoSamState` không làm gì (không dòng nào có `icbs`, và họ không ở `PLAYING`) (P3-f).
+  của ghế được chia do game dựng nên mang đúng 3 hoặc 4. **Dạng ngồi xem** (từ 2026-11-02; `SamLocFrames.WatchSnapshot`) là
+  dạng nối lại với tay bài **rỗng** ở dòng của người xem, `gS` thật (3 / 4): lưng bài từng ghế, bài trên bàn, `icbs` / `ib` như
+  bàn đã được báo — một "Báo Sâm" lúc đang hỏi KHÔNG hiện (703 mở ván mới báo; `Round.PublicOf`). **Vá client #22** (SFS:910,
+  981, 1120): tay rỗng ⇒ trang giữ `VIEWING` — không nút Sâm, rời được ngay, avatar không dời, vòng bài kết thúc sau ít hơn một
+  lần bỏ lượt. Trước 2026-11-02: dạng trơn của khung, `3` suốt ván, không lá nào (P3-f).
 - `tfeg`: **5.000** như Tiến Lên (quyết định L6 của lead cho khung). [GO88 đo 2.000 — chỉ để đối chứng.]
 
 ### 3.2 Dòng `ps[i]` — phần khác Tiến Lên

@@ -94,6 +94,47 @@ internal sealed record ResumeFrame(RoundView View, ImmutableArray<DealtSeat> Sea
         Declared: !Declaring && answer == SamAnswer.Declared);
 }
 
+/// <summary>
+/// 202 for a seat that only WATCHES the round (<see cref="IWatchedRound"/>): every seat's backs and answer as the table was
+/// told it, the play on the table and the turn, from the rules' view of the round as everybody sees it — no room for a hand.
+/// </summary>
+internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Seats, TableSnapshot Table, TimeSpan BarLeft, long WatcherId) : TableFrame
+{
+    private bool Declaring => View.Phase == RoundPhase.Declaring;
+
+    public override JsonArray ToWire() => SamLocFrames.WatchSnapshot(Table, new SamLocWatch(
+        WatcherId,
+        View.OnTable is { } onTable ? SamLocWireValues.Codes(onTable.Cards) : [],
+        Declaring,
+        (long)BarLeft.TotalMilliseconds,
+        [.. Table.Players.Select(Progress)]));
+
+    // A row of the table: a seat of the round, or somebody who only watches it — the watcher among them. While the seats are
+    // asked a row says "Không Sâm" and nothing else, as a seat of the round reads it (ResumeFrame).
+    private SamLocSeatProgress Progress(TableSeat player)
+    {
+        if (!Seats.Contains(new DealtSeat(player.Seat, player.PlayerId)))
+        {
+            return new SamLocSeatProgress(player.PlayerId, SamLocSeatStatus.NotDealt, CardsLeft: 0, Declined: false, Declared: false);
+        }
+
+        foreach (var seat in View.Seats)
+        {
+            if (seat.Seat == player.Seat)
+            {
+                return new SamLocSeatProgress(
+                    player.PlayerId,
+                    Declaring ? SamLocSeatStatus.InRound : seat.Seat == View.TurnSeat ? SamLocSeatStatus.ToAct : seat.HasPassed ? SamLocSeatStatus.Passed : SamLocSeatStatus.InRound,
+                    seat.CardsLeft,
+                    Declined: Declaring && seat.Answer == SamAnswer.Declined,
+                    Declared: !Declaring && seat.Answer == SamAnswer.Declared);
+            }
+        }
+
+        throw new InvalidOperationException($"Seat {player.Seat} was dealt in and is not in the round as everybody sees it.");
+    }
+}
+
 /// <summary>702, a seat said "Không Sâm": to everybody, at once.</summary>
 /// <param name="Declined">The rules' own event of the answer.</param>
 internal sealed record DeclinedFrame(SamDeclined Declined, ImmutableArray<DealtSeat> Seats) : TableFrame

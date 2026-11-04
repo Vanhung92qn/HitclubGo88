@@ -21,6 +21,9 @@ namespace Platform.Infrastructure.Outbox;
 /// </list>
 /// A message without a readable <c>transactionId</c> can never be delivered: it is logged as an error and acknowledged, not
 /// retried forever. A transaction that touched no player publishes nothing.
+/// <para>A mini slot's spin publishes nothing either: its COMMIT comes before the reels stop, and a label that moves at once
+/// tells the result while they still turn (a pop's above all). The client asks for its balance when the machine stops
+/// (MiniPokerGameView.ts:177, KimCuongGameView.ts:196, DragonBallGameView.ts:196), and a label's next push shows the newest anyway.</para>
 /// </summary>
 public sealed partial class LedgerBalancePublisher(ILedgerAccounts ledger, IClusterBus bus, ILogger<LedgerBalancePublisher> logger)
     : IOutboxHandler
@@ -37,6 +40,11 @@ public sealed partial class LedgerBalancePublisher(ILedgerAccounts ledger, IClus
             return;
         }
 
+        if (ReferenceKindOf(message.Payload) == LedgerReferenceKind.SlotSpin)
+        {
+            return;
+        }
+
         var balances = await ledger.ReadPlayerBalancesTouchedByAsync(transactionId, cancellationToken).ConfigureAwait(false);
         if (balances.Count > 0)
         {
@@ -44,6 +52,18 @@ public sealed partial class LedgerBalancePublisher(ILedgerAccounts ledger, IClus
         }
 
         Log.Published(logger, message.Id, transactionId, balances.Count);
+    }
+
+    /// <summary>What the message says its transaction is about. A claim, as all of it: a forged one can only spare a label a push.</summary>
+    private static short? ReferenceKindOf(string payload)
+    {
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.TryGetProperty("reference", out var reference)
+               && reference.ValueKind == JsonValueKind.Object
+               && reference.TryGetProperty("kind", out var kind)
+               && kind.TryGetInt16(out var value)
+            ? value
+            : null;
     }
 
     private static long? TransactionIdOf(string payload)

@@ -28,7 +28,7 @@ public sealed partial class PhomPlugInTests
     /// <c>RoundStarted</c>: they carry cards of one seat.
     /// </summary>
     private static readonly string[] PublicValues =
-        ["long", "bool", "CardEaten", "MeldsLaid", "CardsSent", "CardDiscarded", "RoundFinished", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>"];
+        ["long", "bool", "CardEaten", "MeldsLaid", "CardsSent", "CardDiscarded", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules =
@@ -36,7 +36,7 @@ public sealed partial class PhomPlugInTests
 
     /// <summary>Every question the round's file asks the rules, in the file's order: each about the deal it was given, the codes a player sent, or its own state.</summary>
     private static readonly string[] AskedOfTheRules =
-        ["Start(deal", "CardsOf(codes", "Apply(_state", "TimeoutMove(state", "Apply(state", "ViewOf(_state",
+        ["Start(deal", "CardsOf(codes", "Apply(_state", "TimeoutMove(state", "Apply(state", "ViewOf(_state", "PublicOf(_state",
             "ViewOf(state", "ViewOf(state", "ViewOf(state", "ViewOf(state", "ViewOf(state"];
 
     private static readonly Lazy<IReadOnlyDictionary<string, string>> Sources = new(() =>
@@ -118,7 +118,7 @@ public sealed partial class PhomPlugInTests
         // Every type that derives from TableFrame: no view, no hand, no state, no event with one seat's cards in it.
         var tableFrames = FrameRecords().Matches(code).Where(found => found.Groups["base"].Value == "TableFrame").ToList();
         Assert.Equal(
-            ["DrawnFrame", "EatenFrame", "LaidFrame", "ResultFrame", "SentFrame", "TurnFrame"],
+            ["DrawnFrame", "EatenFrame", "LaidFrame", "ResultFrame", "SentFrame", "TurnFrame", "WatchFrame"],
             tableFrames.Select(found => found.Groups["name"].Value).Order(StringComparer.Ordinal));
         Assert.Equal(tableFrames.Count, DerivedFrom("TableFrame").Count(code));
         foreach (var frame in tableFrames)
