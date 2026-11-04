@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mục admin "Game bài": Lịch sử ván + phát lại từng nước (bước 3 của plan)
+
+Thiết kế và chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §5. Nhánh `work/card-watch`, **chưa deploy**.
+
+- **Việc gì**: trang "Lịch sử ván" trong nhóm "Game bài".
+  - Mọi ván của 7 game, mới nhất trước, lọc theo game / bàn / trạng thái / người chơi / chỉ ván có người.
+  - Mở một ván: tóm tắt, bảng ghế (thắng thua, phế, lượt máy đánh hộ, ví hoặc chip sau ván), và **phát lại từng nước** từ bản
+    chép lưu lúc quyết toán. Thấy bài chia của mọi ghế, kể cả bài úp.
+- **Tệp chính**:
+  - `Platform.Infrastructure/Backoffice/CardRoundsAdmin.cs`.
+  - `Platform.Admin/CardReplays.cs` (đọc bằng `Decode` của từng game) và hai endpoint trong `AdminCardTableEndpoints.cs`.
+  - SPA: `CardRounds.tsx`, `CardRoundView.tsx`, `cards.css`.
+  - Kiến trúc: `BackofficeReplayTests.cs` + ngoại lệ đúng-một-đường-dẫn trong chốt của Tiến Lên, Sâm, Liêng, Poker, Xì Tố.
+- **Nghiệp vụ**: không đổi; chỉ đọc. Không thêm migration (V210 đã cấp quyền đọc `record`).
+- **Kiểm**:
+  - 21 bản chép thật (3 mỗi game) giải mã được và luật chơi lại trọn.
+  - Trang phát lại xem trong Chrome không giao diện, dữ liệu phát lại thật, 5 game.
+  - Truy vấn chạy dưới `backoffice_app` (rollback).
+  - Bộ kiểm kiến trúc 66/66.
+  - Đột biến: tên transcript chèn vào tệp admin khác ⇒ 5 chốt đỏ, chỉ tên đúng tệp đó; thêm một lời gọi `CardReplays.` ở tệp
+    khác ⇒ `BackofficeReplayTests` đỏ.
+- **Cạm bẫy**:
+  - Các chốt bài úp bỏ chú thích trước khi quét: đột biến bằng một dòng chú thích **không** làm chúng đỏ. Phải đột biến bằng mã.
+  - Bản chép Phỏm không ghi lá bốc / lá ăn. Trang suy ra: bốc = lá kế của nọc (`Round.TakeDraw` lấy `Stock[0]`), ăn = lá vừa
+    đánh.
+  - Vòng của Poker / Xì Tố lấy bằng cách cho luật chơi lại `k` bước đầu, với mỗi `k`. Bản chép chỉ vài chục bước nên chi phí
+    không đáng kể.
+  - Chế độ chạy-một-tệp của .NET 10 (`dotnet run x.cs`) mặc định tắt JSON phản chiếu (AOT). Admin không dùng chế độ đó, nên
+    không bị ảnh hưởng.
+
 ## 2026-11-05 — Mục admin "Game bài": Tổng quan + Bàn & ván dở (bước 2 của plan)
 
 Plan và nguyên tắc: `THIET-KE-ADMIN-GAME-BAI.md`. Nhánh `work/card-watch`, **chưa deploy**.

@@ -100,9 +100,10 @@ public sealed partial class SamLocPlugInTests
     [Fact]
     public void Every_hand_of_a_round_is_named_in_the_rules_and_in_the_rounds_own_file_and_nowhere_else()
     {
-        // SamLocRoundState and SamLocRoundTranscript hold every hand of a round. Outside the rules, ONE file may name them.
+        // SamLocRoundState and SamLocRoundTranscript hold every hand of a round. Outside the rules, ONE file may name them —
+        // and the admin's round history, which reads a settled round's record (BackofficeReplayTests).
         var named = Sources.Value
-            .Where(file => !file.Key.StartsWith(Rules, StringComparison.Ordinal) && WholeRound().IsMatch(file.Value))
+            .Where(file => !file.Key.StartsWith(Rules, StringComparison.Ordinal) && file.Key != BackofficeReplayTests.File && WholeRound().IsMatch(file.Value))
             .Select(file => file.Key)
             .ToList();
         Assert.Equal([Round], named);

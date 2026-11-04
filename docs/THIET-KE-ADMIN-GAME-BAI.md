@@ -1,5 +1,5 @@
 # Thiết kế: Mục admin "Game bài"
-Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2 xong trên nhánh `work/card-watch`, bước 3–6 chưa làm.
+Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2–3 xong trên nhánh `work/card-watch`, bước 4–6 chưa làm.
 
 > Bối cảnh sandbox: xu ảo, chủ dự án = admin = người chơi duy nhất (`TINH-NANG-CHO-PHEP.md`). Xem bài úp ở trang admin là tính
 > năng được duyệt.
@@ -9,7 +9,8 @@ Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2 xong trên nh�
 2. Nguyên tắc
 3. Nguồn dữ liệu (V210)
 4. Bước 2 — Tổng quan + Bàn & ván dở (đã làm)
-5. Bước 3–6 (chưa làm)
+5. Bước 3 — Lịch sử ván + phát lại (đã làm)
+6. Bước 4–6 (chưa làm)
 
 ---
 
@@ -24,7 +25,7 @@ Plan 6 bước, chủ dự án duyệt 2026-11-03 ("Duyệt, làm lần lượt"
 |---|---|---|
 | 1 | Vào giữa ván thấy bài trên bàn (server + client, cả 7 game) | **LIVE** 2026-11-05 (`NHAT-KY.md`) |
 | 2 | Nhóm menu "Game bài": Tổng quan + Bàn & ván dở (chỉ đọc DB) | Mã xong trên nhánh, chưa deploy |
-| 3 | Lịch sử ván + phát lại từ `card_round.record` | Chưa làm |
+| 3 | Lịch sử ván + phát lại từ `card_round.record` | Mã xong trên nhánh, chưa deploy |
 | 4 | Thống kê + Người chơi game bài | Chưa làm |
 | 5 | Xem bàn trực tiếp (có bài úp) + thao tác: đóng bàn, huỷ ván kẹt, đóng/mở game bài | Chưa làm |
 | 6 | Vận hành: máy chủ bàn, lịch sử công tắc, ván cách ly, ván lâu, chip kẹt, mua chip, báo quây, nhật ký, đối soát gần nhất | Chưa làm |
@@ -84,6 +85,49 @@ bài", "Can thiệp game bài".
   - Bấm vào một bàn để xem từng ghế: tên, BOT/TEST/VIP…, được chia hay ngồi xem, số dư ví, ngồi được bao lâu.
 - Hai trang tự làm mới mỗi 5 giây. Phần dùng chung (tên game, định dạng tiền và giờ, nhãn người chơi) ở `cardGames.ts`.
 
-## 5. Bước 3–6 (chưa làm)
+## 5. Bước 3 — Lịch sử ván + phát lại (đã làm)
+
+**Backend**
+- `Platform.Infrastructure/Backoffice/CardRoundsAdmin.cs`:
+  - `RoundsAsync(CardRoundQuery)` trả một trang `CardRoundLine`, mới nhất trước, mỗi ván kèm các ghế (`CardRoundSeatLine`).
+    Lọc theo game, bàn, trạng thái, người chơi (id, tên đăng nhập hoặc tên hiện, không phân biệt hoa thường), chỉ ván có người.
+    Trang sau là các ván có id nhỏ hơn `before`; mỗi trang 50 ván.
+  - `RoundAsync(id)` trả `CardRoundDetail`: dòng ván, tham số, phế và gốc phế, lý do huỷ / cách ly, và bản chép (`record`).
+- `Platform.Admin/CardReplays.cs` đọc bản chép **bằng chính kiểu transcript của từng game** (`Decode` của game, không đọc
+  lại định dạng lần thứ hai), trả `CardReplay`:
+  - bài chia của mọi ghế, kể cả ghế đã úp bỏ;
+  - từng bước (`ReplayStep`): ai, loại nước, lá, tiền tố, có phải máy đánh hộ không. Poker / Xì Tố có thêm vòng sau bước đó;
+  - Phỏm: lá bốc lấy từ nọc theo thứ tự, lá ăn là lá vừa đánh. Bản chép không ghi hai lá này (luật không cần), trang cần;
+  - Mậu Binh: cách xếp cuối của từng ghế (`ReplayLayout`), Mậu Binh đã báo, ghế nào máy xếp hộ;
+  - `Replayed`: luật của game chơi lại trọn bản chép không bị từ chối. Nếu không, `Problem` ghi lý do — trang hiện nguyên văn,
+    không đoán.
+- Endpoint: `GET /api/admin/card-rounds` (danh sách) và `GET /api/admin/card-rounds/{id}` (một ván + phát lại). Cần phiên admin.
+- Platform.Admin tham chiếu 7 dự án luật game bài (được phép theo `DependencyRulesTests.AllowedForHosts`).
+
+**Trang** "Lịch sử ván" (`CardRounds.tsx`, `CardRoundView.tsx`, `cards.css`):
+- Danh sách có bộ lọc và nút "Xem thêm 50 ván cũ hơn". Ô "Mã ván" mở thẳng một ván.
+- Một ván:
+  - tóm tắt (bàn, mức cược, thời gian chơi, phế / tỉ lệ / gốc, lý do huỷ, luật bản, tham số);
+  - bảng ghế (tiền giữ hoặc chip lúc chia, thắng thua, phế, lượt và lượt máy đánh hộ, ví hoặc chip sau ván);
+  - trình phát lại: nút về bài chia / lùi / tự chạy / tới / cuối, thanh kéo, danh sách nước bấm được. Poker / Xì Tố có vạch sang
+    vòng. Ở mỗi bước trang hiện tay bài còn lại của mọi ghế, nước vừa rồi, lượt kế (khung vàng), và tuỳ game: lá chung (Poker),
+    lá tẩy + lá ngửa (Xì Tố), lá đã đánh / phỏm đã hạ / nọc còn (Phỏm), lá lật (Liêng). Mậu Binh hiện ba chi của từng ghế.
+
+**Bài úp ở trang admin** (quy tắc 17): bộ chốt của từng game ("trạng thái ván chỉ được nhắc tới trong luật và trong tệp ván
+của game") có thêm **một ngoại lệ theo đúng đường dẫn**: `backend/src/Platform.Admin/CardReplays.cs`. Lý do:
+- chủ dự án chọn xem cả bài úp ở admin (2026-11-03);
+- tệp chỉ đọc ván **đã quyết toán**;
+- nó nằm ở host admin, không host nào có socket người chơi tham chiếu host này.
+
+`BackofficeReplayTests` giữ ngoại lệ hẹp: tệp phải tồn tại và đọc đủ 7 game, và chỉ `AdminCardTableEndpoints.cs` được gọi
+`CardReplays.`. Đột biến (2026-11-05): chèn tên các transcript vào `AdminPlayerEndpoints.cs` thì 5 chốt đỏ và chỉ đúng tệp đó;
+thêm một lời gọi `CardReplays.` ở tệp khác thì `BackofficeReplayTests` đỏ.
+
+**Đã kiểm**:
+- 21 bản chép thật (3 ván mỗi game, lấy từ production) đều giải mã được, và luật chơi lại trọn cả 21.
+- Trang phát lại được xem trong Chrome không giao diện, với dữ liệu phát lại thật: Tiến Lên, Phỏm, Poker, Xì Tố, Mậu Binh.
+- Năm truy vấn chạy dưới `backoffice_app` trên DB production, trong một giao dịch rồi `ROLLBACK`.
+
+## 6. Bước 4–6 (chưa làm)
 
 Ghi thiết kế vào đây khi bắt đầu từng bước.

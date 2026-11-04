@@ -19,6 +19,7 @@ import CardDealPage from './CardDeal'
 import CardBotsPage from './CardBots'
 import CardOverviewPage from './CardOverview'
 import CardTablesPage from './CardTables'
+import CardRoundsPage from './CardRounds'
 import * as api from './api'
 import type { AdminUser } from './api'
 
@@ -244,7 +245,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'aviator' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'aviator' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -279,6 +280,7 @@ const NAV: ReadonlyArray<NavItem> = [
   // The card games' own section (docs/THIET-KE-ADMIN-GAME-BAI.md): everything about the tables in one place.
   { view: 'cardoverview', icon: 'grid', label: 'Tổng quan', group: 'Game bài' },
   { view: 'cardtables', icon: 'play', label: 'Bàn & ván dở', group: 'Game bài' },
+  { view: 'cardrounds', icon: 'search', label: 'Lịch sử ván', group: 'Game bài' },
   { view: 'cardbots', icon: 'bot', label: 'Bot game bài', group: 'Game bài' },
   { view: 'carddeal', icon: 'trophy', label: 'Can thiệp game bài', group: 'Game bài' },
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
@@ -491,6 +493,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <CardOverviewPage onExpired={onSignedOut} />
           ) : view === 'cardtables' ? (
             <CardTablesPage onExpired={onSignedOut} />
+          ) : view === 'cardrounds' ? (
+            <CardRoundsPage onExpired={onSignedOut} />
           ) : view === 'carddeal' ? (
             <CardDealPage onExpired={onSignedOut} />
           ) : view === 'cardbots' ? (

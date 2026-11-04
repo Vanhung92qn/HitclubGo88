@@ -527,5 +527,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | pha kiểm tra (bảo hiểm, chịu thua, 7 s) / lượt nhà cái / một tay đã chơi / lượt đang ở đâu | `RoundPhase.Checking` / `RoundPhase.DealerTurn` / `PlayedHand` / `TurnAt` | | cược đôi (vào hai lá đầu của một ghế) / ghế rời ván sớm, tiền đã xong | `PairBet` (`PairResult`, `Hand.IsPair`) / `SeatExit` (`Surrendered` · `EvenMoney`) |
 | phần cược còn mở (đúng số dư ký quỹ ván) / tiền vào ký quỹ · rời ký quỹ · về ví của một nước | `OpenStake` / `MoveResult` (`Charged` · `Released` · `Paid`) | | giới hạn một bàn (tiền ngồi, cược tối đa) | `TableLimits` (`MinimumMoney`, `MaximumBet`) |
 | mục admin "Game bài" (chỉ đọc, V210) / một game nhìn nhanh (bây giờ + từ 00:00) | `CardTablesAdmin` / `CardGameGlance` | | một bàn đang mở / ván đang chơi của nó / một ghế đang ngồi | `CardOpenTable` / `CardLiveRound` / `CardTableSeat` |
+| lịch sử ván (admin) / một ván trong danh sách / một ván đầy đủ / bộ lọc | `CardRoundsAdmin` / `CardRoundLine` (`CardRoundSeatLine`) / `CardRoundDetail` / `CardRoundQuery` | | phát lại một ván từ bản chép (admin) / một bước / cách xếp Mậu Binh / ngoại lệ bài úp của admin | `CardReplays` (`CardReplay`, `Replayed`) / `ReplayStep` / `ReplayLayout` / `BackofficeReplayTests.File` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

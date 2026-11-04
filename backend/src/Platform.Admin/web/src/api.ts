@@ -1271,3 +1271,90 @@ export async function getCardTables(): Promise<Result<CardTables>> {
   const res = await fetch('/api/admin/card-tables', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as CardTables } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---- Card games: round history (docs/THIET-KE-ADMIN-GAME-BAI.md, step 3) ----
+
+/** A seat of a round. net / rake / balanceAfter / turns are null until the round is settled; chipsAfter only in a table-stack game. */
+export type CardRoundSeat = {
+  seat: number
+  playerId: number
+  username: string
+  displayName: string
+  kind: number
+  label: number | null
+  hold: number
+  net: number | null
+  rake: number | null
+  balanceAfter: number | null
+  turns: number | null
+  machineTurns: number | null
+  chipsAfter: number | null
+}
+
+/** status: 1 playing · 2 settled · 3 voided · 4 quarantined. voidReason: 1 host died · 2 retire limit · 3 table fault · 4 stop · 5 operator · 6 not dealt. */
+export type CardRoundLine = {
+  roundId: number
+  tableId: number
+  gameId: number
+  stake: number
+  status: number
+  dealt: number
+  heldAt: string
+  endedAt: string | null
+  rake: number | null
+  voidReason: number | null
+  moneyModel: number
+  peopled: boolean
+  seats: CardRoundSeat[]
+}
+
+export type CardRounds = { at: string; rounds: CardRoundLine[]; next: number | null }
+
+/** A card's code: face = floor(code / 4) + 1 (1 = A … 13 = K), suit = code % 4 (♠ ♣ ♦ ♥). */
+export type ReplaySeat = { seat: number; cards: number[]; chips: number | null }
+export type ReplayStep = { seat: number | null; kind: string; cards: number[]; amount: number; machine: boolean; street: number | null }
+export type ReplayLayout = { seat: number; back: number[]; middle: number[]; front: number[]; natural: number | null; laidOutByServer: boolean }
+export type CardReplay = {
+  deal: ReplaySeat[]
+  board: number[]
+  firstSeat: number | null
+  button: number | null
+  smallBlind: number | null
+  bigBlind: number | null
+  steps: ReplayStep[]
+  layouts: ReplayLayout[]
+  replayed: boolean
+  problem: string | null
+}
+
+export type CardRound = {
+  round: CardRoundLine
+  hold: number
+  rakeBasisPoints: number
+  rulesVersion: number
+  parameters: string
+  collected: number | null
+  quarantinedAt: string | null
+  voidedBy: string | null
+  voidNote: string | null
+  replay: CardReplay | null
+}
+
+export type CardRoundFilter = { game?: number; table?: number; status?: number; player?: string; people?: boolean; before?: number }
+
+export async function getCardRounds(filter: CardRoundFilter): Promise<Result<CardRounds>> {
+  const query = new URLSearchParams()
+  if (filter.game) query.set('game', String(filter.game))
+  if (filter.table) query.set('table', String(filter.table))
+  if (filter.status) query.set('status', String(filter.status))
+  if (filter.player?.trim()) query.set('player', filter.player.trim())
+  if (filter.people) query.set('people', '1')
+  if (filter.before) query.set('before', String(filter.before))
+  const res = await fetch(`/api/admin/card-rounds?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardRounds } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getCardRound(roundId: number): Promise<Result<CardRound>> {
+  const res = await fetch(`/api/admin/card-rounds/${roundId}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardRound } : { ok: false, error: await errorCode(res), status: res.status }
+}

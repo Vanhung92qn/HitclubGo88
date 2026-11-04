@@ -109,7 +109,8 @@ public sealed partial class TienLenPlugInTests
         var leaked = Sources.Value
             .Where(file => WholeRound().IsMatch(file.Value)
                 && !file.Key.StartsWith("backend/src/Games.", StringComparison.Ordinal)
-                && !IsAGamePlugInRoundFile(file.Key))
+                && !IsAGamePlugInRoundFile(file.Key)
+                && file.Key != BackofficeReplayTests.File)
             .Select(file => file.Key)
             .ToList();
         Assert.True(leaked.Count == 0, "A shared layer names a game's round state:\n" + string.Join('\n', leaked));

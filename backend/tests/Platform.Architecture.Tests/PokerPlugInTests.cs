@@ -84,7 +84,8 @@ public sealed partial class PokerPlugInTests
     {
         var named = Sources.Value.Where(file => WholeRound().IsMatch(file.Value)).Select(file => file.Key).ToList();
         Assert.Contains(Round, named);
-        var leaked = named.Where(file => !file.StartsWith(Rules, StringComparison.Ordinal) && file != Round).ToList();
+        // The admin's round history reads a settled round's record by name (BackofficeReplayTests): the one file let through.
+        var leaked = named.Where(file => !file.StartsWith(Rules, StringComparison.Ordinal) && file != Round && file != BackofficeReplayTests.File).ToList();
         Assert.True(leaked.Count == 0, "Poker's round state is named outside its rules and its round:\n" + string.Join('\n', leaked));
 
         // And there they are private: a field, a parameter of a private member, a local — nothing a table, a frame or a log
