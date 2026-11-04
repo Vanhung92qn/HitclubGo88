@@ -5,10 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-05 — Hũ bản 2: lõi chung + Rồng Hổ làm mẫu (bước 1–2 của plan, chưa deploy)
+## 2026-11-05 — Hũ bản 2 + Rồng Hổ lên production (`0a78507`, bước 3 của plan)
+
+- **Deploy**:
+  - Chủ dự án duyệt `deploy --without-staging --without-ci`. Test tiền và migration liên quan đã chạy cục bộ (mục dưới).
+  - Gộp `main` bằng fast-forward lên `0a78507`; deploy từ bản clone tạm `C:\deploy-jackpot`, không dời `main` của
+    `C:\SourceCode`.
+  - Chưa xoá bản clone: lệnh xoá bị cơ chế an toàn chặn. Nó là bản clone sạch, chủ dự án xoá tay được.
+- **Kiểm sau deploy**:
+  - `/health/version` = `0a78507`. game-probe PASS 24 game, 507 chạy.
+  - api, worker, admin, game host blue chạy `0a78507` và healthy.
+  - Production đã áp `20261105120000_JackpotWalletShares`:
+    - có cột `game.jackpot_share.wallet`;
+    - hàm hỏi nổ 507 không còn `wallet`, vẫn thuộc `jackpot_asker`;
+    - trigger không còn chặn cược ví.
+  - `reconcile` sạch: 14.382 tài khoản, 610.109 giao dịch, outbox 0. Log 15 phút: 0 dòng Error ở game host, worker, api.
+- **Lưu ý cho chủ dự án**: hũ 507 lúc deploy là 2.293.821.125. Không có trần, góp 6,5% tổng cược mỗi ván kể cả bàn ảo, và lần
+  nổ gần nhất là lệnh #20. Một mình người thật ở cửa nổ thì nhận gần hết số đó.
+- **Chưa làm**: chủ dự án thử sống (cược cửa Hổ ⇒ "Nổ hũ cửa Hổ" ⇒ popup của mình, số dư, dòng "Nổ hũ Hổ"); bước 4–6.
+
+## 2026-11-05 — Hũ bản 2: lõi chung + Rồng Hổ làm mẫu (bước 1–2 của plan)
 
 Chi tiết: `THIET-KE-HU.md` §5–§9, `THIET-KE-RONG-HO.md` §8 (2d). Nhánh `work/jackpot-wallet-share` (worktree `C:\work-jackpot`),
-**chưa gộp main, chưa deploy**. Migration V270 (`20261105120000_JackpotWalletShares`).
+gộp `main` và lên production ở mục trên. Migration V270 (`20261105120000_JackpotWalletShares`).
 
 - **Việc gì**:
   - Lõi hũ chia cả người thật: cược ví ở cửa nổ vào cùng phần chia với tên bàn ảo (`JackpotStake.Wallet`, bản
@@ -55,8 +74,8 @@ Chi tiết: `THIET-KE-HU.md` §5–§9, `THIET-KE-RONG-HO.md` §8 (2d). Nhánh `
   - M8: phép kiểm cửa nổ chỉ đọc một chiều.
   - M9: trigger GAM02 cho mọi cửa.
   - M10: suất không mang cờ ví.
-- **Chưa làm** (theo plan): bước 3 deploy + kiểm sống Rồng Hổ (chờ chủ dự án duyệt); bước 4–6 Bầu Cua, Xóc Đĩa, Roulette; ô
-  "nhà cái đã chi cho hũ theo ngày" trên trang admin (để sau, chưa có trong plan).
+- **Chưa làm** (theo plan): bước 4–6 Bầu Cua, Xóc Đĩa, Roulette; ô "nhà cái đã chi cho hũ theo ngày" trên trang admin (để sau,
+  chưa có trong plan). Bước 3 (deploy): mục trên.
 
 ## 2026-11-05 — Bot Xì Tố (gid 7): một não Siêu cao thủ, bộ đọc khung, V121 — LIVE prod `2f63583`, bot gid 7 BẬT
 

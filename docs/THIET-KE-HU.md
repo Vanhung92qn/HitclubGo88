@@ -28,20 +28,20 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Bầu Cua Lộc Thú (16) | 50.000.000 · 650 phần vạn · không trần (V049) | chạy bản 1 (chỉ chia khách ảo, cổng Chặt); chuyển bản 2 sau Rồng Hổ |
 | Bầu Cua thường (12) | 5.000.000 · 650 phần vạn · không trần (V049) | như trên |
 | Xóc Đĩa Tứ Linh (14), chỉ phòng Hoàng Kim Long | 50.000.000 · 50 phần vạn · không trần (V033) | như trên |
-| Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2** (game làm mẫu): mã + test xong trên nhánh `work/jackpot-wallet-share` (V270), chờ deploy; production vẫn bản 1 (cổng theo cửa) tới lúc đó |
+| Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2 LIVE** (game làm mẫu): production `0a78507` từ 2026-11-05 (V270); chờ chủ dự án thử sống |
 | Roulette 3D (427) | 50.000.000 · 50 phần vạn · không trần (V193) | chạy bản 1 (cổng theo cửa); chuyển bản 2 sau Rồng Hổ |
 | Aviator (506) | làn Aviator đề xuất, chủ dự án chốt | đang làm (bước 10), theo bản 2 từ đầu |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
 | Tài Xỉu, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
 
-Lõi bản 2 (xong trên nhánh `work/jackpot-wallet-share`, migration V270, chờ deploy):
+Lõi bản 2 (trên `main` và production `0a78507` từ 2026-11-05, migration V270):
 - `JackpotStore.CloseRoundWithinAsync` (bản nhận `wallets`): cược ví theo người ở cửa nổ được chia cùng tên bàn ảo.
 - `JackpotStore.PayWalletSharesAsync`: trả phần người thật.
 - Cột `game.jackpot_share.wallet`; tham chiếu sổ cái `LedgerReferenceKind.JackpotPop` (24).
 - Ba phép đối soát §9; dòng "Nổ hũ" ở popup "Lịch sử chơi".
 
-Game mới cắm vào lõi này sau khi nó lên `main`.
+Game mới (Aviator…) cắm vào lõi này: nó đã ở `main`.
 
 ## 2. Ba quyết định gốc (bản 2)
 
