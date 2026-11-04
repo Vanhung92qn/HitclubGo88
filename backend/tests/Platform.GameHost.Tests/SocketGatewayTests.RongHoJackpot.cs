@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.RongHo;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Core.Ledger;
 using Platform.GameHost.Games.RongHo;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RongHo;
@@ -11,11 +12,11 @@ using Platform.Protocol.RongHo;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// Rồng Hổ's jackpot through the host (docs/THIET-KE-HU.md model A — LAB ONLY; docs/HOP-DONG-RONG-HO.md §8): on only with its
-/// switch on AND public sign-up explicitly closed; the meter pushed with every table and every round's start; an operator's
-/// ask of a round no wallet bet in, with names of the virtual table on the side, popped at that round's close — a pair of the
-/// side, five gems of its colour, the pool shared to exactly the names the table showed there, told right after the payment;
-/// and the history page, its gate in <c>blacks</c>.
+/// Rồng Hổ's jackpot through the host (docs/THIET-KE-HU.md model A, version 2 — LAB ONLY; docs/HOP-DONG-RONG-HO.md §8): on only
+/// with its switch on AND public sign-up explicitly closed; the meter pushed with every table and every round's start; an
+/// operator's ask, with names of the virtual table or a real player on the side, popped at that round's close — a pair of the
+/// side, five gems of its colour, the pool shared to exactly those on it, told right after the payment, a real player's share
+/// already in the payment's gold; and the history page, its gate in <c>blacks</c>.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -110,6 +111,43 @@ public sealed partial class SocketGatewayTests
             """[{"displayName":"Thu Trang","jackpotWin":38250000,"betAmount":3000},{"displayName":"Hoang Nam","jackpotWin":12750000,"betAmount":1000}]""",
             item["winners"]!.ToJsonString());
         Assert.InRange(DateTimeOffset.FromUnixTimeMilliseconds(item["timestamp"]!.GetValue<long>()), DateTimeOffset.UtcNow.AddMinutes(-10), DateTimeOffset.UtcNow.AddMinutes(10));
+    }
+
+    /// <summary>
+    /// Version 2 end to end (docs/THIET-KE-HU.md §6, §10): a real player bets the side an operator then asks a pop of, nobody else
+    /// on it — its share is the whole pool. The PAY_MONEY gold already holds it (the house paid it before the settlement; the
+    /// client adds nothing for a pop, HOP-DONG-BAU-CUA §10), and the pop lists the player by its uid with it, so its client shows
+    /// its own pop.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task A_real_player_on_the_popped_side_has_its_share_in_the_payments_gold_and_its_own_line_in_the_pop(bool json)
+    {
+        await using var host = await RongHoHostAsync(crowd: RongHoJackpotOn);
+        var shown = json ? "rhjackshow05" : "rhjackshow06";
+        var player = await host.SignUpAsync(json ? "rhjackpot05" : "rhjackpot06", shown);
+        await using var socket = await DualAsync(host, player, json);
+        await RongHoJoinAsync(socket);
+
+        var round = await RongHoNextRoundAsync(host, socket);
+        await socket.SendAsync(RongHoBet(Gate.Tiger, 10_000));
+        await ReceiveUntilAsync(socket, RongHoWire.SelfBet);
+        var asked = await new RongHoJackpotAsker(host.Db.App).AskAsync(RongHoGame.GameId, (int)Gate.Tiger, "the tests", null, Ct);
+        Assert.True(asked.Stands, asked.Refusal);
+
+        Assert.Equal((long)Gate.Tiger, (await ReceiveUntilAsync(socket, RongHoWire.FinishGame))["gr"]!.GetValue<long>());
+        var paid = await ReceiveUntilAsync(socket, RongHoWire.PayMoney);
+        var pop = await ReceiveUntilAsync(socket, JackpotFrames.Pop);
+
+        var store = new JackpotStore(host.Db.App);
+        var popped = (await store.ReadPoppedAsync(RongHoGame.GameId, round.Id, Ct))!;
+        var share = Assert.Single(await store.ReadSharesAsync(popped.Id, int.MaxValue, Ct));
+        Assert.Equal((player.PlayerId, true, 10_000L, popped.Amount!.Value), (share.PlayerId, share.Wallet, share.Stake, share.Won));
+        var returned = 10_000L * Paytable.ReturnMultiple(Gate.Tiger, (await RongHoRoundAsync(host, round.Id)).Coup);
+        var gold = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+        Assert.Equal(Grant - 10_000 + returned + share.Won, gold);
+        Assert.Equal($$"""[{"dn":"{{shown}}","m":{{gold}},"wm":{{returned}}}]""", paid["ps"]!.ToJsonString());
+        Assert.Equal($$"""[{"uid":"{{player.PlayerId}}","mX":{{share.Won}}}]""", pop["wns"]!.ToJsonString());
     }
 
     [Fact]

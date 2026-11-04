@@ -415,6 +415,25 @@ public enum ReconciliationCheck
 
     /// <summary>No Blackjack round is still live well past its clock: nobody drives it, and its money waits.</summary>
     BlackjackGameKeepsItsSchedule,
+
+    /// <summary>
+    /// Every transaction referenced as a jackpot pop (<c>LedgerReferenceKind.JackpotPop</c>, docs/THIET-KE-HU.md §6, §9) is a
+    /// transfer of a popped pop, and its entries are exactly the pop's real players' shares: each one credited to its
+    /// player's main account, their sum debited to the house's capital, nothing else. The subject is the ledger transaction.
+    /// </summary>
+    JackpotPopPaidItsRealPlayers,
+
+    /// <summary>
+    /// No pop that real players shared is still unpaid well after it popped: the round's settlement pays them first, so an
+    /// unpaid one is a settlement that does not happen. The subject is the pop.
+    /// </summary>
+    JackpotRealPlayersPaidInTime,
+
+    /// <summary>
+    /// A popped Rồng Hổ jackpot shared every wallet that bet its gate, with that wallet's stake there, and no other real
+    /// player (docs/THIET-KE-HU.md §5) — read while the round's bets are kept. The subject is the pop.
+    /// </summary>
+    RongHoPopSharedEveryWalletOnItsGate,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -443,7 +462,8 @@ public static class ReconciliationChecks
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost
-        or ReconciliationCheck.CrowdShownAsItBet;
+        or ReconciliationCheck.CrowdShownAsItBet
+        or ReconciliationCheck.JackpotRealPlayersPaidInTime;
 }
 
 /// <param name="Check">The invariant that is broken.</param>

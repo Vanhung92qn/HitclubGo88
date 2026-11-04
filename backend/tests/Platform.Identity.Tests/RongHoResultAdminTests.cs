@@ -126,11 +126,12 @@ public sealed class RongHoResultAdminTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The admin's pop of Rồng Hổ goes through its own function (V103, V104): a side of the round taking bets, audited; a colour
-    /// gate, a side a wallet already bet, a second ask are not asked, each with why; a set result is then refused.
+    /// The admin's pop of Rồng Hổ goes through its own function (V103, V104, V270): a side of the round taking bets, audited — a
+    /// side a wallet already bet too (the jackpot's version 2: the wallet shares the pop) —; a colour gate and a second ask are
+    /// not asked, each with why; a set result is then refused.
     /// </summary>
     [Fact]
-    public async Task Asks_a_pop_of_the_round_taking_bets_on_a_side_no_wallet_bet_and_says_why_it_would_not()
+    public async Task Asks_a_pop_of_the_round_taking_bets_on_a_side_a_wallet_bet_and_says_why_it_would_not()
     {
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var actor = await h.InsertAdminAsync();
@@ -139,19 +140,19 @@ public sealed class RongHoResultAdminTests(PostgresFixture fixture)
         var pops = new JackpotPopAdmin(h.Backoffice, h.Configuration);
 
         Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "gate"), await pops.AskAsync(GameId, 5, null, actor, "smokeadmin", null, Ip, Ct));
-        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "wallet", 9), await pops.AskAsync(GameId, 2, null, actor, "smokeadmin", null, Ip, Ct));
-        // A wallet on Rồng Đen (4) does not stop a pop on Rồng (1): only the asked gate (the owner, 2026-10-29).
-        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.Asked, null, 9), await pops.AskAsync(GameId, 1, null, actor, "smokeadmin", "thử nổ", Ip, Ct));
+        // A wallet on Hổ (2) no longer stops a pop on Hổ: it shares it.
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.Asked, null, 9), await pops.AskAsync(GameId, 2, null, actor, "smokeadmin", "thử nổ", Ip, Ct));
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "standing", 9), await pops.AskAsync(GameId, 1, null, actor, "smokeadmin", null, Ip, Ct));
         Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "standing", 9), await pops.AskAsync(GameId, 3, null, actor, "smokeadmin", null, Ip, Ct));
         var set = await h.Admin.SetAsync(GameId, 4, null, null, actor, "smokeadmin", null, Ip, Ct);
 
         Assert.Equal((RongHoResultSetResult.Popping, (long?)9), (set.Result, set.Gn));
-        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.jackpot_pop WHERE game_id = 507 AND round_id = {roundId} AND gate = 1 AND status = 1 AND asked_by = 'admin:smokeadmin'"));
+        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.jackpot_pop WHERE game_id = 507 AND round_id = {roundId} AND gate = 2 AND status = 1 AND asked_by = 'admin:smokeadmin'"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM game.jackpot_pop"));
         Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.rongho_result_override"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.asked' AND target = 'game:507'"));
         Assert.Equal(3, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.not_asked' AND target = 'game:507'"));
-        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.not_asked' AND detail->>'refused' = 'wallet'"));
+        Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.not_asked' AND detail->>'refused' = 'wallet'"));
     }
 
     /// <summary>A round whose result is set has no pop; between two rounds nothing is asked (V104).</summary>

@@ -97,6 +97,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.JackpotPop:
+                    played.AddRange(await JackpotPopsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
             }
         }
 
@@ -442,6 +445,39 @@ internal static class HistoryRounds
             0))];
     }
 
+    // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
+    // round's code and the gate it popped on — "#RH12345 - Nổ hũ Hổ, Thắng 5,000,000"; the money is the pop's transfer.
+    private static async Task<List<PlayedRound>> JackpotPopsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var pops = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT p.id, p.game_id, p.gn, p.gate
+              FROM game.jackpot_pop AS p
+              JOIN game.jackpot_share AS s ON s.pop_id = p.id AND s.player_id = $2 AND s.wallet
+             WHERE p.id = ANY($1) AND p.status = 2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var game = reader.GetInt16(1);
+            pops.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.JackpotPop, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(game),
+                HistoryWords.RoundCode(game) + Number(reader.GetInt64(2)),
+                "Nổ hũ " + HistoryWords.JackpotGate(game, reader.GetInt16(3)),
+                null,
+                0));
+        }
+
+        return pops;
+    }
+
     // The card tables (game.card_round): settled rounds the player sat in; the client names no result, only the amounts.
     private static async Task<List<PlayedRound>> CardTablesAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -568,6 +604,27 @@ internal static class HistoryWords
 
     /// <summary>TaiXiuGameView.ts:70-71: 1 Tài, 2 Xỉu.</summary>
     public static string TaiXiuSide(short side) => side == 1 ? "Tài" : "Xỉu";
+
+    /// <summary>The letters a game's round codes start with, as its family's lines write them: a pop's line uses its round's.</summary>
+    public static string RoundCode(short gameId) => gameId switch
+    {
+        16 or 12 => "BC",
+        14 or 9 => "XD",
+        507 => "RH",
+        427 => "RL",
+        506 => "AV",
+        _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game with a shared jackpot."),
+    };
+
+    /// <summary>The gate a game's jackpot popped on, in the words its bets' lines use (docs/THIET-KE-HU.md §13).</summary>
+    public static string JackpotGate(short gameId, short gate) => gameId switch
+    {
+        16 or 12 => BauCuaAnimal(gate),
+        14 or 9 => XocDiaDoor(gate),
+        507 => RongHoGate(gate),
+        427 => "số " + RouletteGate(gate),
+        _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game whose jackpot pops on a gate."),
+    };
 
     /// <summary>RHViewController.ts:732-751: 1 Rồng, 2 Hổ, 3 Hòa, 4 Rồng Đen, 5 Hổ Đen, 6 Rồng Đỏ, 7 Hổ Đỏ.</summary>
     public static string RongHoGate(short gate) => gate switch

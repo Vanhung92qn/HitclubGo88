@@ -171,6 +171,13 @@ public static class LedgerReferenceKind
     public const short AviatorRound = 18;
     /// <summary>A Blackjack round (<c>game.blackjack_round.id</c>): each of its money's moves — bets, pair bets, doubles, splits, insurance, surrenders, even money — its deal's pair bets, its settlement or its void.</summary>
     public const short BlackjackRound = 14;
+
+    /// <summary>
+    /// A popped jackpot (<c>game.jackpot_pop.id</c>, docs/THIET-KE-HU.md §6): its one transfer, the house paying the real
+    /// players' shares into their main accounts just before the round's settlement. It refers to no round, so it is never
+    /// compacted. (19–23 are the sixth batch of lanes'.)
+    /// </summary>
+    public const short JackpotPop = 24;
 }
 
 public static class MoneyLimits

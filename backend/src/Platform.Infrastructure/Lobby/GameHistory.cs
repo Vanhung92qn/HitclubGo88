@@ -260,7 +260,9 @@ internal readonly record struct RoundRef(short Kind, long Id)
     /// <summary>The round of a transaction's reference, or null when it refers to no round.</summary>
     public static RoundRef? Of(short? kind, long? id) => kind is { } k && id is { } i && IsRound(k) ? new RoundRef(k, i) : null;
 
+    // A pop's payment to its real players is a line of its own (docs/THIET-KE-HU.md §6): what the history calls a round here.
     private static bool IsRound(short kind) => kind is LedgerReferenceKind.GameRound or LedgerReferenceKind.TableRound
         or LedgerReferenceKind.SicboRound or LedgerReferenceKind.XocDiaRound or LedgerReferenceKind.BauCuaRound
-        or LedgerReferenceKind.RongHoRound or LedgerReferenceKind.BaccaratRound or LedgerReferenceKind.SlotSpin or LedgerReferenceKind.TrenDuoiSession or LedgerReferenceKind.RouletteRound or LedgerReferenceKind.AviatorRound or LedgerReferenceKind.BlackjackRound;
+        or LedgerReferenceKind.RongHoRound or LedgerReferenceKind.BaccaratRound or LedgerReferenceKind.SlotSpin or LedgerReferenceKind.TrenDuoiSession or LedgerReferenceKind.RouletteRound or LedgerReferenceKind.AviatorRound or LedgerReferenceKind.BlackjackRound
+        or LedgerReferenceKind.JackpotPop;
 }

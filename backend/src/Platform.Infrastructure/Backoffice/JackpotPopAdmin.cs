@@ -23,7 +23,8 @@ public enum JackpotPopAskResult
 
 /// <summary>
 /// What an ask came to. Rồng Hổ's ask says why it was not asked (<paramref name="Refused"/>, V104): <c>closed</c> (no round
-/// taking bets a second from its close), <c>wallet</c> (a wallet bet the gate), <c>forced</c> (the round's result is set),
+/// taking bets a second from its close), <c>wallet</c> (a wallet bet the gate — Roulette's, until it moves to the jackpot's
+/// version 2; Rồng Hổ's no longer since V270), <c>forced</c> (the round's result is set),
 /// <c>standing</c> (the round has an ask), <c>gate</c>, <c>no_pool</c>; <paramref name="Gn"/> the round, when there is one.
 /// </summary>
 public sealed record JackpotPopAsked(JackpotPopAskResult Result, string? Refused = null, long? Gn = null);

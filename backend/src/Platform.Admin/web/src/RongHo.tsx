@@ -254,12 +254,11 @@ export default function RongHo({ onExpired }: { onExpired: () => void }): ReactN
     }
     const at = `phiên #${r.value.gn ?? gn ?? '—'}`
     if (r.value.status === 'asked') {
-      toast('ok', `Đã hẹn nổ hũ cửa ${chosenPop.name} ở ${at} — chốt cược sẽ nổ, trừ khi có người thật vào cược cửa ${chosenPop.name}.`)
+      toast('ok', `Đã hẹn nổ hũ cửa ${chosenPop.name} ở ${at} — chốt cược sẽ nổ; mọi người cược cửa ${chosenPop.name}, kể cả người thật, được chia theo tiền cược.`)
       setReload((x) => x + 1)
       return
     }
     switch (r.value.reason) {
-      case 'wallet': toast('err', `Người thật đang cược cửa ${chosenPop.name} ở ${at} — không hẹn nổ được.`); break
       case 'forced': toast('err', `${at} đã đặt cầu — huỷ cầu trước nếu muốn nổ hũ.`); break
       case 'standing': toast('info', `${at} đã có lệnh nổ.`); break
       case 'closed': toast('err', 'Không có phiên đang nhận cược (hoặc còn dưới 1 giây) — chờ phiên mới.'); break
@@ -422,24 +421,22 @@ export default function RongHo({ onExpired }: { onExpired: () => void }): ReactN
             <span className="rh-note" style={{ margin: 0 }}>Hũ {table?.jackpot ? fmt(table.jackpot.pot) : '—'} · mầm {table?.jackpot ? fmt(table.jackpot.seed) : '—'}</span>
           </div>
           <p className="rh-note">
-            5 viên cùng màu cửa thắng thì nổ; hũ chia cho tên ảo cược đúng cửa. Cửa nào có người thật cược thì không hẹn được — người thật vào cược cửa đó sau thì lệnh tự huỷ.
+            5 viên cùng màu cửa thắng thì nổ; hũ chia cho mọi người cược đúng cửa theo tiền cược — tên ảo chỉ hiển thị, người thật nhận xu thật vào ví (nhà cái trả, lúc trả tiền phiên).
           </p>
           <div className="rh-pops">
             {POPS.map((p) => {
               const real = gate(p.gate)
-              const blocked = real.stake > 0
               return (
                 <button
                   key={p.gate}
                   type="button"
-                  className={`rh-pop${popGate === p.gate ? ' on' : ''}${blocked ? ' blocked' : ''}`}
+                  className={`rh-pop${popGate === p.gate ? ' on' : ''}`}
                   onClick={() => setPopGate(p.gate)}
-                  aria-disabled={blocked}
                 >
                   <img className="face" src={art(p.face)} alt="" />
                   <b>{p.name}</b>
                   <Gems gems={[p.gem, p.gem, p.gem, p.gem, p.gem]} />
-                  <small>{blocked ? `Người thật đang cược ${fmt(real.stake)}` : 'Không có người thật cược'}</small>
+                  <small>{real.stake > 0 ? `Người thật cược ${fmt(real.stake)} — được chia` : 'Không có người thật cược'}</small>
                 </button>
               )
             })}
@@ -448,7 +445,7 @@ export default function RongHo({ onExpired }: { onExpired: () => void }): ReactN
             <button
               type="button"
               className="rh-btn red"
-              disabled={busy || !canLever || !table?.jackpot || popStands || resultWaits || gate(chosenPop.gate).stake > 0}
+              disabled={busy || !canLever || !table?.jackpot || popStands || resultWaits}
               onClick={popJackpot}
             >
               Nổ hũ cửa {chosenPop.name} · phiên #{gn ?? '—'}

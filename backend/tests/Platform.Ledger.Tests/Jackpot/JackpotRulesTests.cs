@@ -25,6 +25,20 @@ public sealed class JackpotRulesTests
         Assert.Equal([new JackpotShare(9, "big", 7, 7), new JackpotShare(8, "small", 3, 3)], JackpotShares.Split(10, [new(8, "small", 3), new(9, "big", 7)]));
     }
 
+    /// <summary>
+    /// Version 2 (docs/THIET-KE-HU.md §5): a real player shares by the very rule a name of the virtual table does — its stake over
+    /// the gate's whole, the same floor and remainders — and its share says it is a wallet's (paid), theirs that they are shown.
+    /// One id both a name and a wallet is a fault, never shared either way.
+    /// </summary>
+    [Fact]
+    public void A_wallet_shares_by_the_same_rule_as_the_virtual_tables_names_and_its_share_says_it_is_a_wallets()
+    {
+        var shares = JackpotShares.Split(100, [new(3, "c", 10), new(1, "me", 10, Wallet: true), new(2, "b", 10)]);
+
+        Assert.Equal([new JackpotShare(1, "me", 10, 34, Wallet: true), new JackpotShare(2, "b", 10, 33), new JackpotShare(3, "c", 10, 33)], shares);
+        Assert.Throws<InvalidOperationException>(() => JackpotShares.Split(100, [new(1, "a", 10), new(1, "a", 10, Wallet: true)]));
+    }
+
     [Fact]
     public void A_name_staked_twice_is_one_name_and_nothing_staked_shares_nothing()
     {

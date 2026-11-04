@@ -38,11 +38,18 @@ public sealed record JackpotPop(
     long? Amount,
     IReadOnlyList<int>? Results);
 
-/// <summary>A name a popped jackpot was shared to: a name of the crowd, its stake on the popped gate, and its share.</summary>
-public sealed record JackpotShare(long PlayerId, string DisplayName, long Stake, long Won);
+/// <summary>
+/// A name a popped jackpot was shared to: a name of the crowd or a real player, its stake on the popped gate, and its share.
+/// <paramref name="Wallet"/>: a real player's — real coins, paid into its main account before the round's settlement
+/// (docs/THIET-KE-HU.md §6); otherwise a name of the virtual table's, shown and never paid.
+/// </summary>
+public sealed record JackpotShare(long PlayerId, string DisplayName, long Stake, long Won, bool Wallet = false);
 
-/// <summary>A name of a virtual table with what it was shown staking on a gate: who shares a pop there.</summary>
-public readonly record struct JackpotStake(long PlayerId, string DisplayName, long Amount);
+/// <summary>
+/// Who stood on a gate when the round closed, with what it staked there: a name the virtual table showed, or
+/// (<paramref name="Wallet"/>) an account with a wallet that bet the gate. Both share a pop there by the same rule.
+/// </summary>
+public readonly record struct JackpotStake(long PlayerId, string DisplayName, long Amount, bool Wallet = false);
 
 /// <summary>
 /// What a round's close adds to its transaction from the game's virtual table — never from a wallet: what the table showed
@@ -55,6 +62,13 @@ public sealed record JackpotClose(long VirtualStake, IReadOnlyDictionary<int, IR
     public static readonly JackpotClose Nothing = new(0, new Dictionary<int, IReadOnlyList<JackpotStake>>());
 }
 
+/// <summary>
+/// A pop's payment to its real players (docs/THIET-KE-HU.md §6, <see cref="JackpotStore.PayWalletSharesAsync"/>): the pop, what
+/// the house paid and to how many players, its ledger transaction, and whether THIS call applied it (false: applied before,
+/// with the same key — nothing moved now).
+/// </summary>
+public sealed record JackpotPayout(long PopId, long Paid, int Players, long TransactionId, bool AppliedNow);
+
 /// <summary>An ask as the store took it: the ask written (asked, or cancelled at once with its reason), or a refusal with none written.</summary>
 public sealed record JackpotAsked(JackpotPop? Pop, string? Refusal)
 {
@@ -63,9 +77,10 @@ public sealed record JackpotAsked(JackpotPop? Pop, string? Refusal)
 }
 
 /// <summary>
-/// A popped jackpot shared out (docs/THIET-KE-HU.md §2, Phần 3): each name gets its stake ÷ the gate's total × the jackpot,
-/// floored, and the coins the floors leave go one each to the largest remainders (ties: the larger stake, then the lower id)
-/// — so the shares add up to the jackpot exactly. A name staked twice is one name with both stakes. Pure. (server-39's.)
+/// A popped jackpot shared out (docs/THIET-KE-HU.md §5): each name — of the virtual table or a real player's, by one rule —
+/// gets its stake ÷ the gate's total × the jackpot, floored, and the coins the floors leave go one each to the largest
+/// remainders (ties: the larger stake, then the lower id) — so the shares add up to the jackpot exactly. A name staked twice
+/// is one name with both stakes; one id both a virtual name and a wallet is a fault. Pure. (server-39's.)
 /// </summary>
 public static class JackpotShares
 {
@@ -76,7 +91,9 @@ public static class JackpotShares
         var named = stakes
             .Where(stake => stake.Amount > 0)
             .GroupBy(stake => stake.PlayerId)
-            .Select(name => (Id: name.Key, Name: name.First().DisplayName, Stake: name.Sum(stake => stake.Amount)))
+            .Select(name => name.Select(stake => stake.Wallet).Distinct().Count() == 1
+                ? (Id: name.Key, Name: name.First().DisplayName, Stake: name.Sum(stake => stake.Amount), Wallet: name.First().Wallet)
+                : throw new InvalidOperationException($"Player {name.Key} stands on the gate both as a name of the virtual table and with a wallet."))
             .ToList();
         if (named.Count == 0)
         {
@@ -93,7 +110,7 @@ public static class JackpotShares
             .Select(name =>
             {
                 var exact = (Int128)jackpot * name.Stake;
-                return (name.Id, name.Name, name.Stake, Won: (long)(exact / total), Left: exact % total);
+                return (name.Id, name.Name, name.Stake, name.Wallet, Won: (long)(exact / total), Left: exact % total);
             })
             .ToList();
         var leftOver = jackpot - shares.Sum(share => share.Won);
@@ -110,7 +127,7 @@ public static class JackpotShares
             won[order[k]]++;
         }
 
-        return [.. shares.Select((share, index) => new JackpotShare(share.Id, share.Name, share.Stake, won[index]))
+        return [.. shares.Select((share, index) => new JackpotShare(share.Id, share.Name, share.Stake, won[index], share.Wallet))
             .OrderByDescending(share => share.Won).ThenBy(share => share.PlayerId)];
     }
 }

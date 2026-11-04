@@ -205,6 +205,20 @@ auto-lose, hũ Mô hình A.
   - **Trang admin theo kiểu game (Q12):** ảnh của client (`Client/assets/rongho`, lá bài `Client/assets/base-card`, bỏ mặt sau vì
     in thương hiệu chủ cũ) trong `web/public/rongho`.
   - **Chat sôi (Q11)** — xem §7.
+
+- **2d — hũ bản 2: người thật cũng được chia (chủ dự án duyệt 2026-11-05; `THIET-KE-HU.md` bản 2; migration V270
+  `20261105120000_JackpotWalletShares`; Rồng Hổ là game làm mẫu). Thay cổng theo cửa của 2c:**
+  - Cược ví không còn chặn lệnh nổ, cả lúc hỏi lẫn lúc khoá. Hàm admin và worker bỏ lời từ chối `wallet`; trigger GAM02 chỉ còn
+    khẳng định cửa 1/2/3.
+  - Lúc khoá, sau câu khoá, store đọc cược ví theo (cửa, người) cùng tên hiển thị (`SeeJackpotAsync`). Lệnh sẽ nổ khi trên cửa
+    có bất kỳ ai: tên bàn ảo hoặc ví.
+  - Hũ chia chung một luật cho tên bàn ảo và ví cược đúng cửa nổ (Q10 giữ nguyên: không tính cửa màu cùng phe). Suất của ví ghi
+    `jackpot_share.wallet = true`.
+  - Bước quyết toán (`SettleAsync`) trả phần của ví TRƯỚC giao dịch quyết toán ván (`JackpotStore.PayWalletSharesAsync`): một
+    giao dịch `Transfer`, `HouseCapital` → ví chính, tham chiếu `JackpotPop` (24), khoá `jackpot:pop:<id>`. PAY_MONEY đọc số dư
+    sau đó nên đã gồm tiền hũ; 206 liệt kê cả người thật, `uid` là mình thì client hiện popup nổ hũ của mình.
+  - Trang admin không khoá nút nổ khi có người thật cược cửa; ô cửa ghi "Người thật cược X — được chia".
+  - Đối soát: `JackpotPopPaidItsRealPlayers`, `JackpotRealPlayersPaidInTime`, `RongHoPopSharedEveryWalletOnItsGate`.
   - Kiểm:
     - test trên PG thật: RongHo* 62 + RongHoResultAdmin 7 + LiveMigration 11 + host 39 + chat 3 + kiến trúc 52;
     - đột biến đỏ: bỏ kiểm theo cửa lúc khoá, bỏ quét lệnh cũ, auto-lose đè lệnh nổ, bỏ kiểm ví của hàm admin, đặt cầu khi đã

@@ -2817,12 +2817,16 @@ hứa; gạch đi (kèm commit) khi xong.
 - **Xóc Đĩa (gid 14):** quyết top ảo trước tiền thật — `XocDia__Virtual__TopEnabled` trong `deploy/compose.yml` (số tiền bịa CHỈ ở
   1960 của 4 phòng; tắt riêng được, như Sicbo/Bầu Cua).
 
-## 20. Hũ Bầu Cua + Xóc Đĩa Tứ Linh + Rồng Hổ — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
+## 20. Hũ Bầu Cua + Xóc Đĩa Tứ Linh + Rồng Hổ + Roulette — Mô hình A (LAB ONLY; `docs/THIET-KE-HU.md`)
 
 Hũ chỉ chạy khi **cả hai**: `Jackpot__Games__<gid>__Enabled=true` (khối `&app-env` của `deploy/compose.yml`) VÀ đăng ký đóng
 (`Identity__RegistrationOpen=false`, cùng khối). Thiếu một ⇒ hũ TẮT: không đồng hồ, không nổ, lịch sử rỗng; game host log
-Error nếu công tắc bật mà đăng ký chưa đóng. Hũ **không bao giờ tự nổ**: chỉ nổ khi người vận hành đặt lệnh, và chỉ ở ván không
-có cược tiền thật nào (cổng Chặt); suất chia cho tên đám đông (kind 3), chỉ hiển thị — không sổ cái.
+Error nếu công tắc bật mà đăng ký chưa đóng. Hũ **không bao giờ tự nổ**: chỉ nổ khi người vận hành đặt lệnh.
+
+Hai bản đang cùng chạy (chuyển dần từng game, `THIET-KE-HU.md` §1):
+- **Bản 1** (Bầu Cua, Xóc Đĩa, Roulette — tới khi chuyển): chỉ nổ ở ván không có cược tiền thật nào (cổng Chặt; Roulette: theo
+  cửa); suất chia cho tên đám đông (kind 3), chỉ hiển thị — không sổ cái.
+- **Bản 2** (Rồng Hổ, từ V270): người thật cược cửa nổ được chia như tên ảo, phần của họ là xu thật nhà cái trả qua sổ cái.
 
 Xem hũ (đang chạy không, tiền hũ, mầm/tỉ lệ góp/trần, 10 lệnh gần nhất):
 
@@ -2855,16 +2859,20 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 14
 
 **Rồng Hổ (gid 507):** mầm 50 tr, không trần, góp 6,5% tổng cược ván (người thật + bàn ảo) — chủ dự án chốt 2026-10-29 (Q7).
 - Chỉ nổ ở ba cửa: **1 Rồng** (5 viên vàng), **2 Hổ** (5 viên tím), **3 Hòa** (5 viên xanh). Cửa màu và cửa 0 bị từ chối.
-- Ván nổ: một cặp lá bên đó thắng (rút đều trên mọi cặp của bên đó), 5 viên cùng màu. Hũ chia cho tên bàn ảo cược **đúng cửa nổ**
-  (Q8).
-- **Cổng của Rồng Hổ hẹp hơn cổng Chặt** (chủ dự án chốt 2026-10-29): chỉ cược tiền thật **đúng cửa nổ** (1/2/3, không tính cửa
-  màu) mới chặn. Lúc đặt lệnh mà đã có người thật cược cửa đó ⇒ từ chối. Đặt rồi mới có người cược cửa đó ⇒ huỷ lúc khoá ván.
-  Người thật cược cửa khác **không** chặn: ván vẫn nổ và lá của ván nổ quyết toán các cược đó như mọi ván. DB cũng chặn một lần
-  nổ trên cửa có ví cược (trigger `GAM02`, V104).
+- Ván nổ: một cặp lá bên đó thắng (rút đều trên mọi cặp của bên đó), 5 viên cùng màu. Hũ chia cho **mọi người cược đúng cửa nổ**
+  theo tiền cược (Q8, hũ bản 2 2026-11-05): tên bàn ảo chỉ hiển thị, người thật nhận xu thật vào ví.
+- **Hũ bản 2 (2026-11-05, V270) — Rồng Hổ không còn cổng chặn người thật.**
+  - Có người thật cược cửa nổ vẫn đặt lệnh được, và lệnh vẫn nổ. Người thật ở cửa nổ được chia hũ.
+  - Phần của họ được trả lúc quyết toán ván, TRƯỚC tiền ván: một giao dịch sổ cái `Transfer` từ `HouseCapital`, tham chiếu
+    `JackpotPop` (24), khoá `jackpot:pop:<id>`.
+  - Lá của ván nổ quyết toán mọi cược thật như mọi ván, nên người thật cược đúng cửa nổ thắng luôn tiền ván.
+  - DB chỉ còn chặn lần nổ ngoài cửa 1/2/3 (trigger `GAM02`).
+  - Xem tiền đã trả cho người thật: các giao dịch `reference_kind = 24` của sổ cái; đối soát có `JackpotPopPaidItsRealPlayers`,
+    `JackpotRealPlayersPaidInTime`.
 - Ván đã được **đặt kết quả** (chỉnh cầu) thì không nhận lệnh nổ, và lệnh nổ đã có bị huỷ với lý do riêng. Thứ tự lúc khoá ván:
   chỉnh cầu > nổ hũ > auto-lose (auto-lose không chạy đè lệnh nổ sẽ nổ).
-- Nút trên trang admin "Rồng Hổ" gọi cùng chỗ (hàm `game.admin_ask_rongho_jackpot`, trả lý do từ chối: `closed` · `wallet` ·
-  `forced` · `standing`). Chỉnh cầu trên trang đó cũng chỉ cho **phiên đang nhận cược** (hàm `game.admin_set_rongho_result`):
+- Nút trên trang admin "Rồng Hổ" gọi cùng chỗ (hàm `game.admin_ask_rongho_jackpot`, trả lý do từ chối: `closed` · `forced` ·
+  `standing`; `wallet` bỏ từ V270). Chỉnh cầu trên trang đó cũng chỉ cho **phiên đang nhận cược** (hàm `game.admin_set_rongho_result`):
   giữa hai ván hoặc trong giây cuối thì bị từ chối, và lệnh không áp sang phiên sau.
 
 ```bash

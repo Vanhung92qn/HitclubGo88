@@ -133,10 +133,11 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Rồng Hổ's set result, board and jackpot ask over the round taking bets, as the backoffice (V104): the set written for the
-    /// round; the board with a wallet's stake on a gate and its count, the result waiting to be laid, the jackpot; the ask refused
-    /// on the gate the wallet bet and while the result is set — each refusal read with its reason —, then, the result cleared,
-    /// written on another side, and a second refused by the arbiter; a set is then refused, the ask standing.
+    /// Rồng Hổ's set result, board and jackpot ask over the round taking bets, as the backoffice (V104, V270): the set written for
+    /// the round; the board with a wallet's stake on a gate and its count, the result waiting to be laid, the jackpot; the ask
+    /// refused on any side while the result is set — with its reason; the wallet's gate no longer refuses it (the jackpot's
+    /// version 2: the wallet shares the pop) —, then, the result cleared, written on the wallet's own gate, and a second refused
+    /// by the arbiter; a set is then refused, the ask standing.
     /// </summary>
     [Fact]
     public async Task The_rong_ho_set_result_board_and_jackpot_ask_run_as_the_backoffice_over_the_round_taking_bets()
@@ -162,19 +163,19 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal((int)RongHoCoupKind.Tie, (int)board["lever"]!["result"]!["coupKind"]!);
         Assert.Equal(50_000_000L, (long)board["jackpot"]!["pot"]!);
 
-        Assert.Equal("wallet", await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 2::smallint, 'owner', NULL) ->> 'refused'", RongHoWorld.GameId));
+        Assert.Equal("forced", await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 2::smallint, 'owner', NULL) ->> 'refused'", RongHoWorld.GameId));
         Assert.Equal("forced", await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 1::smallint, 'owner', NULL) ->> 'refused'", RongHoWorld.GameId));
         await using (var clear = backoffice.CreateCommand("UPDATE game.rongho_result_override SET status = 3, reason = 'Admin huỷ lệnh.' WHERE game_id = 507 AND status = 1"))
         {
             Assert.Equal(1, await clear.ExecuteNonQueryAsync(Ct));
         }
 
-        var asked = long.Parse((await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 1::smallint, 'owner', 'thử') ->> 'id'", RongHoWorld.GameId))!, CultureInfo.InvariantCulture);
+        var asked = long.Parse((await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 2::smallint, 'owner', 'thử') ->> 'id'", RongHoWorld.GameId))!, CultureInfo.InvariantCulture);
         Assert.Equal("standing", await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_rongho_jackpot($1, 3::smallint, 'owner', NULL) ->> 'refused'", RongHoWorld.GameId));
         Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT round_id FROM game.jackpot_pop WHERE id = {asked} AND status = 1"));
         Assert.Equal("popping", await ScalarAsync<string>(
             backoffice, "SELECT game.admin_set_rongho_result($1, 0::smallint, NULL, NULL, 'admin:owner', NULL) ->> 'refused'", RongHoWorld.GameId));
-        Assert.Equal((int)RongHoGate.Dragon, (int)(await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId))["lever"]!["pop"]!["gate"]!);
+        Assert.Equal((int)RongHoGate.Tiger, (int)(await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId))["lever"]!["pop"]!["gate"]!);
     }
 
     /// <summary>

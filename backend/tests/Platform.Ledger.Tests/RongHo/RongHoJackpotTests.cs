@@ -1,18 +1,21 @@
 using Games.RongHo;
 using Npgsql;
+using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RongHo;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.TaiXiu;
 
 namespace Platform.Ledger.Tests.RongHo;
 
 /// <summary>
-/// Rồng Hổ's jackpot at the close, on real PostgreSQL (docs/THIET-KE-HU.md model A — LAB ONLY; docs/THIET-KE-RONG-HO.md §8): an
-/// operator's ask of a round no wallet bet the asked gate in and no result was set for pops at its close — a pair of the asked
-/// side, five gems of its colour, the pool shared to the names the virtual table showed on that gate and back to its seed, no
-/// ledger — and settles the wallets' bets on the other gates by its cards; a wallet on the gate or a set result cancels it,
-/// the cards as dealt or set; auto-lose gives way to an ask that will pop; only the three sides can be asked; and a jackpot the
-/// database refuses never stops the close.
+/// Rồng Hổ's jackpot at the close, on real PostgreSQL (docs/THIET-KE-HU.md model A, version 2 — LAB ONLY;
+/// docs/THIET-KE-RONG-HO.md §8): an operator's ask of a round no result was set for pops at its close — a pair of the asked
+/// side, five gems of its colour, the pool shared to everyone on that gate, the virtual table's names and the wallets alike,
+/// and back to its seed — and settles every wallet's bet by its cards; the wallets' shares are paid by the house in their own
+/// transfer before the round's settlement, once however the settlement is run; a set result cancels it, the cards as set;
+/// auto-lose gives way to an ask that will pop; only the three sides can be asked; and a jackpot the database refuses never
+/// stops the close.
 /// </summary>
 public sealed class RongHoJackpotTests(PostgresFixture fixture)
 {
@@ -27,8 +30,8 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
         200_000,
         new Dictionary<int, IReadOnlyList<JackpotStake>>
         {
-            [2] = [new JackpotStake(9001, "Thu Trang", 30_000), new JackpotStake(9002, "Hoang Nam", 10_000)],
-            [1] = [new JackpotStake(9003, "Duc Anh", 50_000)],
+            [2] = [new JackpotStake(7_000_000_001, "Thu Trang", 30_000), new JackpotStake(7_000_000_002, "Hoang Nam", 10_000)],
+            [1] = [new JackpotStake(7_000_000_003, "Duc Anh", 50_000)],
         });
 
     [Fact]
@@ -56,34 +59,127 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
 
         var store = new JackpotStore(db.App);
         var shares = await store.ReadSharesAsync(pop.Id, int.MaxValue, Ct);
-        Assert.Equal([9001L, 9002L], shares.Select(share => share.PlayerId));
+        Assert.Equal([7_000_000_001L, 7_000_000_002L], shares.Select(share => share.PlayerId));
         Assert.Equal(pop.Amount, shares.Sum(share => share.Won));
         Assert.Equal(Seed, (await store.ReadPoolAsync(507, Ct))!.Amount);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction"));
     }
 
-    /// <summary>The owner, 2026-10-29: "nếu đã set trước mới có người đặt thì lệnh set bị hủy" — a wallet on the asked gate after the ask.</summary>
+    /// <summary>
+    /// Version 2 (the owner, 2026-11-05: "user cũng được nhận… ai cược nhiều được nhiều"): a wallet on the asked gate shares the
+    /// pop by the rule the virtual table's names share it — its stake over the gate's whole — and its share is real coins: the
+    /// house pays it into the wallet's main account in its own transfer, referenced to the pop, BEFORE the round's settlement,
+    /// which then pays the wallet's bet as any winning bet. Nothing is paid at the close.
+    /// </summary>
     [Fact]
-    public async Task A_wallet_bet_on_the_asked_gate_after_the_ask_cancels_it_at_the_close_and_the_round_keeps_its_cards_and_gems()
+    public async Task A_wallet_on_the_asked_gate_shares_the_pop_and_is_paid_by_the_house_before_the_round_settles()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await RongHoWorld.CreateAsync(db, Ct);
-        var lease = await world.LeaseAsync(cancellationToken: Ct);
-        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
-        Assert.True((await new RongHoJackpotAsker(db.App).AskAsync(507, (int)Gate.Tiger, "the tests", null, Ct)).Stands);
-        var p1 = await world.Players.PlayerAsync(Funds, Ct);
-        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Tiger, 10_000)));
+        var (world, lease, round, p1, pop) = await PopWithAWalletAsync(db);
 
-        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(32), Ct);
-        var closed = await world.Store.CloseAsync(lease, round.Id, Shown, Ct);
+        Assert.Equal(JackpotPopStatus.Popped, pop.Status);
+        // The seed and 650 basis points of the wallet's 10,000 and the table's 200,000.
+        Assert.Equal(Seed + 13_650, pop.Amount);
+        var shares = await new JackpotStore(db.App).ReadSharesAsync(pop.Id, int.MaxValue, Ct);
+        // On Hổ: Thu Trang 30,000, Hoang Nam 10,000, the wallet 10,000 — a fifth of the pool for each 10,000.
+        var mine = Assert.Single(shares, share => share.PlayerId == p1.Id);
+        Assert.True(mine.Wallet);
+        Assert.Equal((10_000L, WalletShare), (mine.Stake, mine.Won));
+        Assert.Equal([7_000_000_001L, 7_000_000_002L], shares.Where(share => !share.Wallet).Select(share => share.PlayerId).Order());
+        Assert.Equal(pop.Amount, shares.Sum(share => share.Won));
+        Assert.Equal(0L, await PayoutsAsync(db));
+        Assert.Equal(Funds - 10_000, await world.BalanceAsync(p1.Main, Ct));
 
-        Assert.Equal(JackpotPopStatus.Cancelled, closed.Jackpot!.Status);
-        Assert.Equal(JackpotStore.Reasons.WalletOnGateAtClose(round.Gn), closed.Jackpot.Reason);
-        var kept = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
-        Assert.Equal(DragonOnABlackKing, kept.Coup);
-        Assert.Equal(RongHoWorld.Gems, kept.Gems);
-        // The round added to the pool all the same: the wallet's 10,000 and the table's 200,000.
-        Assert.Equal(Seed + 13_650, (await new JackpotStore(db.App).ReadPoolAsync(507, Ct))!.Amount);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+
+        // The pop laid a tiger pair: the wallet's Hổ won its return, and the house paid its share beside it.
+        var returned = await db.ScalarAsync<long>($"SELECT returned FROM game.rongho_round_player WHERE round_id = {round.Id} AND player_id = {p1.Id}");
+        Assert.True(returned > 10_000);
+        Assert.Equal(Funds - 10_000 + returned + WalletShare, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(1L, await PayoutsAsync(db));
+        Assert.Equal(-WalletShare, await db.ScalarAsync<long>(
+            $"""
+            SELECT e.amount FROM ledger.entry AS e
+              JOIN ledger.transaction AS t ON t.id = e.transaction_id
+              JOIN ledger.account AS a ON a.id = e.account_id
+             WHERE t.reference_kind = {LedgerReferenceKind.JackpotPop} AND t.reference_id = {pop.Id} AND t.kind = {(short)TransactionKind.Transfer} AND a.kind = {(short)AccountKind.HouseCapital}
+            """));
+        Assert.True(await db.ScalarAsync<bool>(
+            $"""
+            SELECT (SELECT id FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.JackpotPop})
+                 < (SELECT id FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.RongHoRound} AND reference_id = {round.Id} AND kind = {(short)TransactionKind.Settle})
+            """));
+        Assert.Equal(0L, await UnbalancedAsync(db));
+        Assert.Equal(Seed, (await new JackpotStore(db.App).ReadPoolAsync(507, Ct))!.Amount);
+    }
+
+    /// <summary>
+    /// A settlement that died once the shares' transfer had committed — here the transfer made as its first half makes it — is
+    /// run again: it finds the transfer applied under the pop's key and settles the round, the share paid once.
+    /// </summary>
+    [Fact]
+    public async Task A_settlement_run_again_after_the_shares_were_paid_does_not_pay_them_again()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, lease, round, p1, pop) = await PopWithAWalletAsync(db);
+
+        var first = await JackpotStore.PayWalletSharesAsync(db.App, db.Ledger, 507, round.Id, Ct);
+        Assert.Equal((pop.Id, WalletShare, 1, true), (first!.PopId, first.Paid, first.Players, first.AppliedNow));
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        var again = await JackpotStore.PayWalletSharesAsync(db.App, db.Ledger, 507, round.Id, Ct);
+
+        Assert.Equal((first.TransactionId, false), (again!.TransactionId, again.AppliedNow));
+        Assert.Equal(1L, await PayoutsAsync(db));
+        var returned = await db.ScalarAsync<long>($"SELECT returned FROM game.rongho_round_player WHERE round_id = {round.Id} AND player_id = {p1.Id}");
+        Assert.Equal(Funds - 10_000 + returned + WalletShare, await world.BalanceAsync(p1.Main, Ct));
+    }
+
+    /// <summary>
+    /// A settlement that dies INSIDE the shares' transfer, before its COMMIT, leaves nothing — the share unpaid, the round
+    /// closed, every balance as it was — and the next settlement pays the share once and settles the round.
+    /// </summary>
+    [Fact]
+    public async Task A_settlement_that_dies_inside_the_shares_transfer_leaves_nothing_and_the_next_pays_them_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, lease, round, p1, _) = await PopWithAWalletAsync(db);
+        var faults = 0;
+        db.Ledger.FaultInjector = (point, _, _) =>
+            point == Platform.Infrastructure.Ledger.LedgerFaultPoint.AfterEntriesInserted && Interlocked.Increment(ref faults) == 1
+                ? throw new InvalidOperationException("the settlement's host dies")
+                : Task.CompletedTask;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.SettleAsync(lease, round.Id, Ct));
+
+        Assert.Equal(0L, await PayoutsAsync(db));
+        Assert.Equal(RongHoRoundStatus.Closed, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Status);
+        Assert.Equal(Funds - 10_000, await world.BalanceAsync(p1.Main, Ct));
+
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        db.Ledger.FaultInjector = null;
+
+        Assert.Equal(1L, await PayoutsAsync(db));
+        var returned = await db.ScalarAsync<long>($"SELECT returned FROM game.rongho_round_player WHERE round_id = {round.Id} AND player_id = {p1.Id}");
+        Assert.Equal(Funds - 10_000 + returned + WalletShare, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(0L, await UnbalancedAsync(db));
+    }
+
+    /// <summary>Two settlements of the round at once (a host and the one taking over): the share is paid once, the round settled once.</summary>
+    [Fact]
+    public async Task Two_settlements_at_once_pay_the_shares_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, lease, round, p1, _) = await PopWithAWalletAsync(db);
+
+        // The later one finds both keys applied (the same intents): it reports the round settled too, and moves nothing.
+        var settled = await Task.WhenAll(world.Store.SettleAsync(lease, round.Id, Ct), world.Store.SettleAsync(lease, round.Id, Ct));
+
+        Assert.Contains(true, settled);
+        Assert.Equal(1L, await PayoutsAsync(db));
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.RongHoRound} AND reference_id = {round.Id} AND kind = {(short)TransactionKind.Settle}"));
+        var returned = await db.ScalarAsync<long>($"SELECT returned FROM game.rongho_round_player WHERE round_id = {round.Id} AND player_id = {p1.Id}");
+        Assert.Equal(Funds - 10_000 + returned + WalletShare, await world.BalanceAsync(p1.Main, Ct));
     }
 
     /// <summary>
@@ -114,9 +210,10 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
         Assert.Equal(new SlotGems(3, 3, 3, 3, 3), laid.Gems);
         Assert.Equal(Funds - 14_000, await world.BalanceAsync(p1.Main, Ct));
         Assert.Equal(0L, await world.EscrowAsync(round.Id, Ct));
-        Assert.Equal(0L, await db.ScalarAsync<long>(
-            "SELECT count(*) FROM (SELECT e.transaction_id FROM ledger.entry AS e GROUP BY e.transaction_id HAVING sum(e.amount) <> 0) AS unbalanced"));
-        Assert.Equal([9001L, 9002L], (await new JackpotStore(db.App).ReadSharesAsync(closed.Jackpot.Id, int.MaxValue, Ct)).Select(share => share.PlayerId));
+        Assert.Equal(0L, await UnbalancedAsync(db));
+        Assert.Equal([7_000_000_001L, 7_000_000_002L], (await new JackpotStore(db.App).ReadSharesAsync(closed.Jackpot.Id, int.MaxValue, Ct)).Select(share => share.PlayerId));
+        // Nobody with a wallet stood on Hổ: nothing to pay.
+        Assert.Equal(0L, await PayoutsAsync(db));
     }
 
     /// <summary>
@@ -140,6 +237,30 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
 
         Assert.Equal(JackpotPopStatus.Popped, closed.Jackpot!.Status);
         Assert.Equal(new SlotGems(3, 3, 3, 3, 3), (await world.Store.ReadRoundAsync(round.Id, Ct))!.Gems);
+    }
+
+    /// <summary>
+    /// Auto-lose at full strength gives way to an ask that will pop with a wallet on its gate too (version 2): the dial would
+    /// have made that wallet lose; the pop lays its side's pair, and the wallet shares it.
+    /// </summary>
+    [Fact]
+    public async Task Auto_lose_gives_way_to_an_ask_that_will_pop_over_a_wallet_on_its_gate()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct, RongHoWorld.SignUpClosed);
+        await world.ArmAutoLoseAsync(100, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Tiger, 10_000)));
+        Assert.True((await new RongHoJackpotAsker(db.App).AskAsync(507, (int)Gate.Tiger, "the tests", null, Ct)).Stands);
+
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(32), Ct);
+        var closed = await world.Store.CloseAsync(lease, round.Id, Shown, Ct);
+
+        Assert.Equal(JackpotPopStatus.Popped, closed.Jackpot!.Status);
+        Assert.Equal(Winner.Tiger, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Coup.Winner);
+        Assert.Contains(await new JackpotStore(db.App).ReadSharesAsync(closed.Jackpot.Id, int.MaxValue, Ct), share => share.PlayerId == p1.Id && share.Wallet);
     }
 
     /// <summary>
@@ -169,11 +290,11 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The worker's ask of a round a wallet already bet: on the asked gate it is written cancelled, with the reason; on another
-    /// gate it stands (the owner, 2026-10-29: "nếu có người thật đang đặt cược cửa đó thì không cho set").
+    /// The worker's ask of a round a wallet already bet the asked gate in stands (version 2: the wallet shares the pop), where
+    /// it was written cancelled before (the owner, 2026-10-29).
     /// </summary>
     [Fact]
-    public async Task The_workers_ask_is_refused_on_a_gate_a_wallet_already_bet_and_stands_on_another()
+    public async Task The_workers_ask_stands_on_a_gate_a_wallet_already_bet()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await RongHoWorld.CreateAsync(db, Ct);
@@ -181,24 +302,34 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
         var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
         var p1 = await world.Players.PlayerAsync(Funds, Ct);
         await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Tiger, 10_000)));
-        var asker = new RongHoJackpotAsker(db.App);
 
-        var refused = await asker.AskAsync(507, (int)Gate.Tiger, "the tests", null, Ct);
-        var stands = await asker.AskAsync(507, (int)Gate.Dragon, "the tests", null, Ct);
+        var stands = await new RongHoJackpotAsker(db.App).AskAsync(507, (int)Gate.Tiger, "the tests", null, Ct);
 
-        Assert.False(refused.Stands);
-        Assert.Equal(JackpotStore.Reasons.WalletOnGateAtAsk(round.Gn), refused.Refusal);
         Assert.True(stands.Stands, stands.Refusal);
-        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop WHERE gate = 2 AND status = 3"));
-        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop WHERE gate = 1 AND status = 1"));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pop WHERE round_id = {round.Id} AND gate = 2 AND status = 1"));
+    }
+
+    /// <summary>The admin's ask (V270): a round a wallet already bet the asked gate in is asked — no 'wallet' refusal any more.</summary>
+    [Fact]
+    public async Task The_admins_ask_is_written_on_a_gate_a_wallet_already_bet()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Tiger, 10_000)));
+
+        Assert.NotNull(await AdminAskAsync(db, gate: 2));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pop WHERE round_id = {round.Id} AND gate = 2 AND status = 1"));
     }
 
     /// <summary>
-    /// The database's own guard (V104, GAM02, as Tứ Linh's V033): a pop of 507 on a side a wallet bet in its round is refused
-    /// whoever writes it — here the owner, past every check of the store; on the side no wallet bet it is taken.
+    /// The database's own guard (V270, GAM02): a pop of 507 off its three sides is refused whoever writes it — here the owner,
+    /// past every check of the store; on a side it is taken, a wallet on that side or not (version 2: the wallet shares it).
     /// </summary>
     [Fact]
-    public async Task The_database_refuses_a_pop_on_a_side_a_wallet_bet()
+    public async Task The_database_refuses_a_pop_only_off_the_three_sides()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await RongHoWorld.CreateAsync(db, Ct);
@@ -209,16 +340,16 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
         string Popped(int gate) =>
             $"""
             INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
-            VALUES (507, {round.Id}, {round.Gn}, {gate}, now(), 'admin:tester', 2, now(), 50000000, ARRAY[4, 4, 4, 4, 4]::smallint[])
+            VALUES (507, {round.Id}, {round.Gn}, {gate}, now(), 'admin:tester', 2, now(), 50000000, ARRAY[3, 3, 3, 3, 3]::smallint[])
             """;
 
-        await using (var tiger = db.Admin.CreateCommand(Popped((int)Gate.Tiger)))
+        await using (var colour = db.Admin.CreateCommand(Popped((int)Gate.TigerBlack)))
         {
-            Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => tiger.ExecuteNonQueryAsync(Ct))).SqlState);
+            Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => colour.ExecuteNonQueryAsync(Ct))).SqlState);
         }
 
-        await using var dragon = db.Admin.CreateCommand(Popped((int)Gate.Dragon));
-        Assert.Equal(1, await dragon.ExecuteNonQueryAsync(Ct));
+        await using var tiger = db.Admin.CreateCommand(Popped((int)Gate.Tiger));
+        Assert.Equal(1, await tiger.ExecuteNonQueryAsync(Ct));
     }
 
     /// <summary>A set result for the round (sign-up closed): the forced cards are laid, and the ask is cancelled with its own reason.</summary>
@@ -297,6 +428,36 @@ public sealed class RongHoJackpotTests(PostgresFixture fixture)
         Assert.Equal((RongHoRoundStatus.Closed, DragonOnABlackKing, RongHoWorld.Gems), (kept.Status, kept.Coup, kept.Gems));
         Assert.Equal(1, await db.ScalarAsync<short>("SELECT status FROM game.jackpot_pop"));
     }
+
+    // The wallet's share in PopWithAWalletAsync: on Hổ 50,000 staked — Thu Trang 30,000, Hoang Nam 10,000, the wallet 10,000 —
+    // of a pool of 50,013,650, a fifth exactly.
+    private const long WalletShare = 10_002_730;
+
+    /// <summary>
+    /// A round closed on an ask of Hổ that popped with a wallet on Hổ: a player of <see cref="Funds"/> betting 10,000 there after
+    /// the ask, the virtual table showing <see cref="Shown"/>; the round closed (its schedule moved past), not settled.
+    /// </summary>
+    private static async Task<(RongHoWorld World, RongHoLease Lease, RongHoRoundRecord Round, TestPlayer Player, JackpotPop Pop)> PopWithAWalletAsync(TestDatabase db)
+    {
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, DragonOnABlackKing, Ct);
+        Assert.True((await new RongHoJackpotAsker(db.App).AskAsync(507, (int)Gate.Tiger, "the tests", null, Ct)).Stands);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(player, 1, (Gate.Tiger, 10_000)));
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(32), Ct);
+        var closed = await world.Store.CloseAsync(lease, round.Id, Shown, Ct);
+        Assert.Equal(JackpotPopStatus.Popped, closed.Jackpot?.Status);
+        return (world, lease, round, player, closed.Jackpot!);
+    }
+
+    // The pops' transfers to their real players.
+    private static Task<long> PayoutsAsync(TestDatabase db) =>
+        db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.JackpotPop}");
+
+    // The ledger transactions whose entries do not add to zero: none, ever.
+    private static Task<long> UnbalancedAsync(TestDatabase db) =>
+        db.ScalarAsync<long>("SELECT count(*) FROM (SELECT e.transaction_id FROM ledger.entry AS e GROUP BY e.transaction_id HAVING sum(e.amount) <> 0) AS unbalanced");
 
     // The admin host's ask, as the owner calls the function (its grant to backoffice_app is V103's): the ask's id, or null.
     private static async Task<long?> AdminAskAsync(TestDatabase db, short gate) =>

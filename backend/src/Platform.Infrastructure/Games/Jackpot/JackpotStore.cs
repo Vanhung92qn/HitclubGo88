@@ -1,16 +1,19 @@
 using System.Globalization;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Ledger;
 
 namespace Platform.Infrastructure.Games.Jackpot;
 
 /// <summary>
-/// The games' jackpots in the database (V031; docs/THIET-KE-HU.md model A — LAB ONLY): a number beside a game, never money —
-/// no statement here touches the ledger, a wallet or a bet. The worker's command asks a pop of a game's open round, through
-/// the game's family, which locks that round and says whether a wallet bet in it (<see cref="AskWithinAsync"/>); the round's
-/// close adds the round to the pool and decides the ask in the close's own transaction (<see cref="CloseRoundWithinAsync"/>,
-/// from the family's store); the narrators read what came of it. Built from server-39's Tứ Linh draft, one core for every
-/// game.
+/// The games' jackpots in the database (V031; docs/THIET-KE-HU.md model A — LAB ONLY): a number beside a game, never money
+/// itself. The worker's command asks a pop of a game's open round, through the game's family, which locks that round
+/// (<see cref="AskWithinAsync"/>); the round's close adds the round to the pool and decides the ask in the close's own
+/// transaction (<see cref="CloseRoundWithinAsync"/>, from the family's store); the narrators read what came of it. Version 2
+/// (2026-11-05): a pop is shared by everyone on its gate, the virtual table's names and the real players alike, and the real
+/// players' shares are the one money of a jackpot — the house pays them through the ledger before the round's settlement
+/// (<see cref="PayWalletSharesAsync"/>). Built from server-39's Tứ Linh draft, one core for every game.
 /// </summary>
 public sealed class JackpotStore(NpgsqlDataSource dataSource)
 {
@@ -143,14 +146,14 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(most);
         await using var command = dataSource.CreateCommand(
-            "SELECT s.player_id, s.display_name, s.stake, s.won FROM game.jackpot_share AS s WHERE s.pop_id = $1 ORDER BY s.won DESC, s.player_id LIMIT $2");
+            "SELECT s.player_id, s.display_name, s.stake, s.won, s.wallet FROM game.jackpot_share AS s WHERE s.pop_id = $1 ORDER BY s.won DESC, s.player_id LIMIT $2");
         command.Parameters.Add(Bigint(popId));
         command.Parameters.Add(Integer(most));
         var shares = new List<JackpotShare>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            shares.Add(new JackpotShare(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3)));
+            shares.Add(new JackpotShare(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetBoolean(4)));
         }
 
         return shares;
@@ -210,7 +213,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         var winners = pops.ToDictionary(pop => pop.Id, _ => new List<JackpotShare>());
         await using (var command = dataSource.CreateCommand(
             """
-            SELECT ranked.pop_id, ranked.player_id, ranked.display_name, ranked.stake, ranked.won
+            SELECT ranked.pop_id, ranked.player_id, ranked.display_name, ranked.stake, ranked.won, ranked.wallet
               FROM (SELECT s.*, row_number() OVER (PARTITION BY s.pop_id ORDER BY s.won DESC, s.player_id) AS place
                       FROM game.jackpot_share AS s
                      WHERE s.pop_id = ANY ($1)) AS ranked
@@ -223,7 +226,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                winners[reader.GetInt64(0)].Add(new JackpotShare(reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), reader.GetInt64(4)));
+                winners[reader.GetInt64(0)].Add(new JackpotShare(reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetBoolean(5)));
             }
         }
 
@@ -291,7 +294,7 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         Func<int, IReadOnlyList<int>> resultsOf,
         CancellationToken cancellationToken) =>
         CloseRoundWithinAsync(
-            connection, transaction, gameId, roundId, gn, walletStake, _ => anyWallet, Reasons.WalletsAtClose, forced, jackpot, resultsOf, cancellationToken);
+            connection, transaction, gameId, roundId, gn, walletStake, NoWallets, _ => anyWallet, Reasons.WalletsAtClose, forced, jackpot, resultsOf, cancellationToken);
 
     /// <summary>
     /// <see cref="CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, bool, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>
@@ -314,10 +317,53 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(walletGates);
         return CloseRoundWithinAsync(
-            connection, transaction, gameId, roundId, gn, walletStake, walletGates.Contains, Reasons.WalletOnGateAtClose, forced, jackpot, resultsOf, cancellationToken);
+            connection, transaction, gameId, roundId, gn, walletStake, NoWallets, walletGates.Contains, Reasons.WalletOnGateAtClose, forced, jackpot, resultsOf, cancellationToken);
     }
 
-    // The close of both: walletOn says whether a wallet cancels an ask on a gate, walletReason what the operator is told then.
+    /// <summary>
+    /// The close of version 2 (docs/THIET-KE-HU.md §4–§5, the owner 2026-11-05): no wallet stops a pop. The ask pops over every
+    /// bet of the round and is shared to everyone on its gate by one rule — the names the virtual table showed there
+    /// (<paramref name="jackpot"/>) and the accounts with a wallet that bet it (<paramref name="wallets"/>: by gate, each a
+    /// <see cref="JackpotStake"/> marked <c>Wallet</c>, read after the family's lock) — a real player's share written as one,
+    /// for <see cref="PayWalletSharesAsync"/> to pay at the round's settlement. Cancelled only when a result was set
+    /// (<paramref name="forced"/>, its own reason) or nobody stands on the gate. The rest as the other closes.
+    /// </summary>
+    public static Task<JackpotPop?> CloseRoundWithinAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        long walletStake,
+        IReadOnlyDictionary<int, IReadOnlyList<JackpotStake>> wallets,
+        bool forced,
+        JackpotClose jackpot,
+        Func<int, IReadOnlyList<int>> resultsOf,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(wallets);
+        return CloseRoundWithinAsync(
+            connection,
+            transaction,
+            gameId,
+            roundId,
+            gn,
+            walletStake,
+            gate => wallets.GetValueOrDefault(gate) ?? [],
+            _ => false,
+            Reasons.WalletsAtClose,
+            forced,
+            jackpot,
+            resultsOf,
+            cancellationToken);
+    }
+
+    // Version 1's closes: no wallet shares a pop.
+    private static IReadOnlyList<JackpotStake> NoWallets(int gate) => [];
+
+    // The close of all: walletsOn gives the wallets' stakes on a gate — they share a pop there beside the virtual table's
+    // names (version 2; none in version 1) —, walletBlocks whether a wallet on a gate cancels an ask there (version 1's gates),
+    // walletReason what the operator is told then.
     private static async Task<JackpotPop?> CloseRoundWithinAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -325,7 +371,8 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         long roundId,
         long gn,
         long walletStake,
-        Func<int, bool> walletOn,
+        Func<int, IReadOnlyList<JackpotStake>> walletsOn,
+        Func<int, bool> walletBlocks,
         Func<long, string> walletReason,
         bool forced,
         JackpotClose jackpot,
@@ -378,13 +425,21 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         if (await ReadAskedAsync(connection, transaction, gameId, roundId, cancellationToken).ConfigureAwait(false) is { } ask)
         {
             var names = jackpot.NamesByGate.GetValueOrDefault(ask.Gate) ?? [];
-            var wallet = walletOn(ask.Gate);
-            var shares = wallet || forced ? [] : JackpotShares.Split(amount, names);
+            var wallets = walletsOn(ask.Gate);
+            if (names.Any(name => name.Wallet) || wallets.Any(stake => !stake.Wallet))
+            {
+                throw new InvalidOperationException(
+                    $"The jackpot ask {ask.Id}: a name of the virtual table was marked a wallet, or a wallet's stake was not marked one.");
+            }
+
+            IReadOnlyList<JackpotStake> standing = [.. names, .. wallets];
+            var blocked = walletBlocks(ask.Gate);
+            var shares = blocked || forced ? [] : JackpotShares.Split(amount, standing);
             if (shares.Count == 0)
             {
                 // Nobody on the gate before forced: a gate-scoped game's auto-lose may strike a round whose ask could not pop for
                 // want of names, and no result was set there (the review of 2026-10-29).
-                var reason = wallet ? walletReason(gn) : (names.Count == 0 || !forced) ? Reasons.NobodyOnTheGate(gn) : Reasons.ForcedAtClose(gn);
+                var reason = blocked ? walletReason(gn) : (standing.Count == 0 || !forced) ? Reasons.NobodyOnTheGate(gn) : Reasons.ForcedAtClose(gn);
                 decided = await CancelAsync(connection, transaction, ask.Id, reason, cancellationToken).ConfigureAwait(false);
             }
             else
@@ -541,9 +596,9 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
 
         await using var insert = new NpgsqlCommand(
             """
-            INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won)
-            SELECT $1, s.player_id, s.display_name, s.stake, s.won
-              FROM unnest($2::bigint[], $3::text[], $4::bigint[], $5::bigint[]) AS s (player_id, display_name, stake, won)
+            INSERT INTO game.jackpot_share (pop_id, player_id, display_name, stake, won, wallet)
+            SELECT $1, s.player_id, s.display_name, s.stake, s.won, s.wallet
+              FROM unnest($2::bigint[], $3::text[], $4::bigint[], $5::bigint[], $6::boolean[]) AS s (player_id, display_name, stake, won, wallet)
             """,
             connection,
             transaction);
@@ -552,9 +607,75 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text, Value = shares.Select(share => share.DisplayName).ToArray() });
         insert.Parameters.Add(Bigints(shares.Select(share => share.Stake)));
         insert.Parameters.Add(Bigints(shares.Select(share => share.Won)));
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Boolean, Value = shares.Select(share => share.Wallet).ToArray() });
         await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         return popped;
     }
+
+    /// <summary>
+    /// The real players' shares of round <paramref name="roundId"/>'s pop paid (docs/THIET-KE-HU.md §6): ONE ledger transfer of
+    /// the house's capital into each one's main account, referenced to the pop (<see cref="LedgerReferenceKind.JackpotPop"/>) and
+    /// keyed by it (<see cref="PayoutKey"/>) — sent again, it is applied once. The family's store calls it at its round's
+    /// settlement, BEFORE the round's own transaction, and settles only once it returned: the payment frame then reads the
+    /// players' balances with their shares in them (the clients add nothing for a pop), and no balance moves before the
+    /// round's result is out. Nothing to pay — no pop, or no real player in it — is null. A real player without a main account
+    /// is a fault, never skipped (CLAUDE.md rule 20); an outcome not known throws as the ledger's do — the settlement is retried
+    /// with the same key (rule 10).
+    /// </summary>
+    public static async Task<JackpotPayout?> PayWalletSharesAsync(
+        NpgsqlDataSource dataSource, PostgresLedger ledger, short gameId, long roundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        ArgumentNullException.ThrowIfNull(ledger);
+        long? popId = null;
+        var shares = new List<(long PlayerId, long Won)>();
+        await using (var command = dataSource.CreateCommand(
+            $"""
+            SELECT p.id, s.player_id, s.won
+              FROM game.jackpot_pop AS p
+              JOIN game.jackpot_share AS s ON s.pop_id = p.id
+             WHERE p.game_id = $1 AND p.round_id = $2 AND p.status = {(short)JackpotPopStatus.Popped} AND s.wallet AND s.won > 0
+             ORDER BY s.player_id
+            """))
+        {
+            command.Parameters.Add(Smallint(gameId));
+            command.Parameters.Add(Bigint(roundId));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                popId = reader.GetInt64(0);
+                shares.Add((reader.GetInt64(1), reader.GetInt64(2)));
+            }
+        }
+
+        if (popId is not { } pop)
+        {
+            return null;
+        }
+
+        var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, [.. shares.Select(share => share.PlayerId)], cancellationToken).ConfigureAwait(false);
+        var unpaid = shares.Where(share => !mains.ContainsKey(share.PlayerId)).Select(share => share.PlayerId).ToList();
+        if (unpaid.Count > 0)
+        {
+            throw new InvalidOperationException($"The jackpot pop {pop}: real players without a main account: {string.Join(", ", unpaid)}.");
+        }
+
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+        var paid = shares.Sum(share => share.Won);
+        var postings = shares.Select(share => new Posting(mains[share.PlayerId], share.Won)).Append(new Posting(house, -paid));
+        var result = await ledger.PostAsync(
+                LedgerCommand.Create(
+                    IdempotencyKey.From(PayoutKey(pop)),
+                    TransactionKind.Transfer,
+                    postings,
+                    new LedgerReference(LedgerReferenceKind.JackpotPop, pop)),
+                cancellationToken)
+            .ConfigureAwait(false);
+        return new JackpotPayout(pop, paid, shares.Count, result.TransactionId, result.Status == PostingStatus.Applied);
+    }
+
+    /// <summary>The key of a pop's payment to its real players: one per pop, for ever.</summary>
+    public static string PayoutKey(long popId) => $"jackpot:pop:{Number(popId)}";
 
     private static async Task<JackpotPop?> ReadOneAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {

@@ -518,6 +518,14 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.RongHoGameKeepsItsSchedule, RongHoScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoPopSharedEveryWalletOnItsGate, RongHoPopWalletsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // The shared jackpot's real players' shares (LedgerReconciler.Jackpot.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.JackpotPopPaidItsRealPlayers, JackpotPopPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.JackpotRealPlayersPaidInTime, JackpotPaidInTimeSql, violations, cancellationToken)
+                .ConfigureAwait(false);
             // Trên Dưới (LedgerReconciler.TrenDuoi.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiOpenEscrowHoldsTheCredit, TrenDuoiOpenEscrowSql, violations, cancellationToken)
                 .ConfigureAwait(false);

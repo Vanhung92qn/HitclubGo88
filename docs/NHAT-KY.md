@@ -5,6 +5,59 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Hũ bản 2: lõi chung + Rồng Hổ làm mẫu (bước 1–2 của plan, chưa deploy)
+
+Chi tiết: `THIET-KE-HU.md` §5–§9, `THIET-KE-RONG-HO.md` §8 (2d). Nhánh `work/jackpot-wallet-share` (worktree `C:\work-jackpot`),
+**chưa gộp main, chưa deploy**. Migration V270 (`20261105120000_JackpotWalletShares`).
+
+- **Việc gì**:
+  - Lõi hũ chia cả người thật: cược ví ở cửa nổ vào cùng phần chia với tên bàn ảo (`JackpotStake.Wallet`, bản
+    `CloseRoundWithinAsync` nhận `wallets`). Suất của người thật ghi `jackpot_share.wallet`.
+  - `JackpotStore.PayWalletSharesAsync`: một giao dịch `Transfer` `HouseCapital` → ví chính, tham chiếu `JackpotPop` (24), khoá
+    `jackpot:pop:<id>`.
+  - Rồng Hổ gọi nó ở đầu `SettleAsync`, trước giao dịch quyết toán ván. Cổng chặn người thật bỏ ở cả ba chỗ: worker, hàm admin,
+    trigger GAM02.
+  - Ba phép đối soát mới (`LedgerReconciler.Jackpot.cs`). Dòng "Nổ hũ" ở popup "Lịch sử chơi".
+  - Trang admin Rồng Hổ thôi khoá nút nổ khi có người thật.
+  - Sửa 11 bài test hũ Bầu Cua đỏ sẵn trên `main`:
+    - 10 bài đòi mầm 40 tr / trần 200 tr, trong khi V049 đã đổi thành 50 tr / không trần. Bài kiểm trần giờ tự đặt trần.
+    - 1 bài (`No_result_ever_changes…`) khẳng định luật GAM02 của V032, đỏ từ khi V046 nới trigger (kết quả đổi được ở mọi
+      bước khoá ván). Viết lại theo luật hiện hành: `A_result_changes_only_in_the_close_and_never_once_the_round_is_closed`.
+      Danh sách đỏ sẵn trong nhật ký trước đây ghi gộp cả 11 là "do V049", chỗ này sai.
+- **Nghiệp vụ đổi** (chỉ Rồng Hổ; Bầu Cua, Xóc Đĩa, Roulette vẫn bản 1 tới bước 4–6):
+  - Người thật cược đúng cửa nổ được chia như tên ảo và nhận xu thật.
+  - Lá của ván nổ quyết toán mọi cược thật như mọi ván.
+- **Cạm bẫy / đánh đổi**:
+  - Sổ cái không lồng được hai giao dịch trong một giao dịch DB, nên tiền hũ là giao dịch riêng, commit trước quyết toán.
+    Quyết toán chết sau khi tiền hũ đã commit thì lần sau thấy khoá đã áp và không trả lại. Hai lần quyết toán cùng lúc: một
+    lần trả.
+  - Test trùng id: tên ảo viết cứng `9001` trùng id người thật vừa tạo. Lõi bắt đúng ("một id vừa tên ảo vừa ví"), test đổi
+    sang dải 7.000.000.001.
+  - Số: bản đầu dùng V220 và tham chiếu 19, rồi đổi sang **V270 / 24**. Lý do: đợt 6 đã giữ V220–V269 và RefKind 19–23
+    (memory `lane-dot-6-game-2026-11-05`). Dấu EF `20261105120000` không va nhánh nào. Tài liệu đã lên `main` cũng sửa theo.
+  - Bầu Cua không cần đổi DB ở bước 4: V046 đã cho đổi kết quả ở mọi bước khoá ván. Cổng Chặt chỉ nằm trong mã.
+- **Kiểm** (PostgreSQL thật cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`):
+  - Build cả solution 0 cảnh báo; `tsc` trang admin sạch.
+  - Ledger 59/59: RongHoJackpot, JackpotRules, JackpotReconciliation, RongHoReconciliation, AdminDefiner, LiveMigration. Trước
+    khi đổi số còn chạy RongHoRoundStore, Roulette/XocDia jackpot: xanh. Bầu Cua jackpot + lệnh worker 27/27.
+  - Identity: `RongHoResultAdminTests` 7/7, `JackpotEndpointContractTests` 2/2.
+  - Game host (socket thật): Rồng Hổ 13/13, gồm bài mới người thật ở cửa nổ ở cả JSON lẫn MessagePack (log: hai lần nổ
+    50.000.650 = 50 tr + 650 phần vạn của 10.000). Hũ Bầu Cua 5/5.
+  - Không chạy lại socket sau khi đổi số: chỉ một hằng số đổi.
+- **Đột biến** (10, trên mã tiền mới; đều ĐỎ rồi khôi phục, 9 bài xanh lại):
+  - M1: bỏ cược ví khỏi phần chia.
+  - M2: quyết toán không trả hũ.
+  - M3: khoá mới mỗi lần thử ⇒ chạy lại và hai lần cùng lúc trả hai lần.
+  - M4: trả dư một xu mỗi người ⇒ đối soát.
+  - M5: trả hũ SAU quyết toán.
+  - M6: phép kiểm giao dịch hũ bỏ phần so bút toán.
+  - M7: chờ 100 phút mới báo chưa trả.
+  - M8: phép kiểm cửa nổ chỉ đọc một chiều.
+  - M9: trigger GAM02 cho mọi cửa.
+  - M10: suất không mang cờ ví.
+- **Chưa làm** (theo plan): bước 3 deploy + kiểm sống Rồng Hổ (chờ chủ dự án duyệt); bước 4–6 Bầu Cua, Xóc Đĩa, Roulette; ô
+  "nhà cái đã chi cho hũ theo ngày" trên trang admin (để sau, chưa có trong plan).
+
 ## 2026-11-05 — Bot Xì Tố (gid 7): một não Siêu cao thủ, bộ đọc khung, V121 — LIVE prod `2f63583`, bot gid 7 BẬT
 
 - **Lên production 2026-11-05** (chủ dự án: "cho phép deploy"): rebase lên `main` hai lần (lần hai sau bot Poker `943c84a`: hợp danh
