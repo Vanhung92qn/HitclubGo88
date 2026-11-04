@@ -24,7 +24,18 @@ Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §8–§9. Nhánh `work/card-watch`, **
 - **Kiểm**:
   - Tám truy vấn dưới `backoffice_app` và lần ghi dưới `platform_app`, trên DB production, rollback.
   - Build cả solution sạch; kiến trúc 69/69; SPA build sạch.
-- **Plan 6 bước**: bước 1 LIVE; bước 2–6 mã xong, chờ chủ dự án duyệt deploy. Cách kiểm sau deploy: thiết kế §9.
+- **Plan 6 bước**: bước 1 LIVE; bước 2–6 mã xong. Cách kiểm sau deploy: thiết kế §9.
+- **LIVE 2026-11-05** (chủ dự án: "Deploy ngay"):
+  - `origin/main` = `5b76025`; deploy `--without-staging --without-ci` từ bản clone sạch `C:\deploy-cardwatch`.
+  - gamehost-green, admin, api, worker đều chạy `5b76025`; `/health/version` đúng commit; game-probe PASS 24 game.
+  - Kiểm trên production:
+    - `__EFMigrationsHistory` có V210–V212; bốn bảng mới có mặt; ba hàm definer thuộc `card_table_actor` (NOLOGIN).
+    - Bộ ghi trực tiếp: một lượt xem bàn 18018 dưới `backoffice_app` ⇒ host ghi ván #21377 (Tiến Lên, 22 nước), cập nhật
+      mỗi giây; `CardReplays` giải mã và luật chơi lại trọn. 20 s sau khi hết lượt xem, dòng đã bị xoá.
+    - Worker lưu lượt đối soát đầu tiên vào `report.reconcile_run`: sạch, 13.871 tài khoản.
+    - Log 10 phút của gamehost / worker / admin không có lỗi. 8 endpoint mới trả 401 khi chưa đăng nhập.
+  - Chưa kiểm (cần đăng nhập admin bằng TOTP của chủ dự án): các nút POST (đóng bàn, đặt lệnh huỷ, mở / đóng game) và giao
+    diện. Hướng dẫn kiểm ở thiết kế §9.
 
 ## 2026-11-05 — Mục admin "Game bài": xem bàn trực tiếp có bài úp + đóng bàn / huỷ ván kẹt / mở-đóng game (bước 5)
 

@@ -1,5 +1,5 @@
 # Thiết kế: Mục admin "Game bài"
-Ngày: 2026-11-05 · Trạng thái: 🟡 MÃ XONG — bước 1 LIVE; bước 2–6 xong trên nhánh `work/card-watch`, chưa deploy (V210–V212).
+Ngày: 2026-11-05 · Trạng thái: 🟢 LIVE — bước 1 từ 2026-11-05 (`ca6f6e2`); bước 2–6 từ 2026-11-05 (`5b76025`, V210–V212). Chờ chủ dự án thử giao diện (§9).
 
 > Bối cảnh sandbox: xu ảo, chủ dự án = admin = người chơi duy nhất (`TINH-NANG-CHO-PHEP.md`). Xem bài úp ở trang admin là tính
 > năng được duyệt.
