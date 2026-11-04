@@ -20,7 +20,7 @@ public sealed class CardBotSettingsTests(PostgresFixture fixture)
 
         var rows = await new CardBotSettingsStore(db.App).ReadAsync(Ct);
 
-        Assert.Equal([1, 2, 4, 5, 6, 8], rows.Select(row => (int)row.GameId));
+        Assert.Equal([1, 2, 4, 5, 6, 7, 8], rows.Select(row => (int)row.GameId));
 
         // Poker's bots buy deeper than the common defaults, which would come up against the table's own least of 40 stakes (V111).
         Assert.Equal(((short)60, (short)200), rows.Where(row => row.GameId == 6).Select(row => (row.BuyInMinStakes, row.BuyInMaxStakes)).Single());

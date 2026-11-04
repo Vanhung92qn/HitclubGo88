@@ -94,21 +94,21 @@ public sealed class BauCuaJackpotTests(PostgresFixture fixture)
         var asked = await Asker(db).AskAsync(16, Crab, "owner", null, Ct);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
 
-        // The table showed 1,000,000 staked: 650 ten-thousandths of it, 65,000, in — 40,065,000 to share; Crab's names staked
-        // 10,000 and 30,000: a quarter each way, 10,016,250 and 30,048,750.
+        // The table showed 1,000,000 staked: 650 ten-thousandths of it, 65,000, in — 50,065,000 to share (the seed V049 set); Crab's names
+        // staked 10,000 and 30,000: a quarter each way, 12,516,250 and 37,548,750.
         var closed = await world.Store.CloseAsync(lease, round.Id, Shown(1_000_000, (Crab, 501, "anna", 10_000), (Crab, 502, "binh", 30_000), (Deer, 503, "chi", 5_000)), Ct);
 
         Assert.True(closed.Closed);
         Assert.Equal(JackpotPopStatus.Popped, closed.Jackpot!.Status);
         Assert.Equal(asked.Pop!.Id, closed.Jackpot.Id);
-        Assert.Equal(40_065_000, closed.Jackpot.Amount);
+        Assert.Equal(50_065_000, closed.Jackpot.Amount);
         Assert.Equal([Crab, Crab, Crab, Crab, Crab], closed.Jackpot.Results);
         var read = await world.Store.ReadRoundAsync(round.Id, Ct);
         Assert.Equal((BauCuaRoundStatus.Closed, new Dice(Animal.Crab, Animal.Crab, Animal.Crab), new BauCuaReels(Animal.Crab, Animal.Crab)), (read!.Status, read.Dice, read.Reels));
         var store = new JackpotStore(db.App);
-        Assert.Equal([new JackpotShare(502, "binh", 30_000, 30_048_750), new JackpotShare(501, "anna", 10_000, 10_016_250)], await store.ReadSharesAsync(closed.Jackpot.Id, 25, Ct));
+        Assert.Equal([new JackpotShare(502, "binh", 30_000, 37_548_750), new JackpotShare(501, "anna", 10_000, 12_516_250)], await store.ReadSharesAsync(closed.Jackpot.Id, 25, Ct));
         var pool = await store.ReadPoolAsync(16, Ct);
-        Assert.Equal((40_000_000L, round.Id), (pool!.Amount, pool.LastRoundId));
+        Assert.Equal((50_000_000L, round.Id), (pool!.Amount, pool.LastRoundId));
         Assert.Equal(closed.Jackpot.Id, (await store.ReadPoppedAsync(16, round.Id, Ct))!.Id);
         // A number beside the game: not a coin moved.
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction"));
@@ -134,7 +134,7 @@ public sealed class BauCuaJackpotTests(PostgresFixture fixture)
         Assert.Equal((new Dice(Animal.Gourd, Animal.Gourd, Animal.Gourd), (BauCuaReels?)null), (read!.Dice, read.Reels));
         var store = new JackpotStore(db.App);
         Assert.Equal(5_000_000, (await store.ReadPoolAsync(12, Ct))!.Amount);
-        Assert.Equal(40_000_000, (await store.ReadPoolAsync(16, Ct))!.Amount);
+        Assert.Equal(50_000_000, (await store.ReadPoolAsync(16, Ct))!.Amount);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class BauCuaJackpotTests(PostgresFixture fixture)
         Assert.Equal($"Ván #{round.Gn} có người thật vào cược sau lệnh nổ — lệnh nổ bị huỷ, không tác dụng.", closed.Jackpot.Reason);
         var kept = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
         Assert.Equal((DeerDeerFish, (BauCuaReels?)FishGourd), (kept.Dice, kept.Reels));
-        Assert.Equal(40_065_000, (await store.ReadPoolAsync(16, Ct))!.Amount);
+        Assert.Equal(50_065_000, (await store.ReadPoolAsync(16, Ct))!.Amount);
 
         // Nobody on the asked gate: cancelled.
         var next = await NextBettingAsync(world, lease, round);
@@ -235,7 +235,7 @@ public sealed class BauCuaJackpotTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BauCuaWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
-        await using (var near = db.Admin.CreateCommand("UPDATE game.jackpot_pool SET amount = 199990000 WHERE game_id = 16"))
+        await using (var near = db.Admin.CreateCommand("UPDATE game.jackpot_pool SET amount = 199990000, cap = 200000000 WHERE game_id = 16"))
         {
             await near.ExecuteNonQueryAsync(Ct);
         }
@@ -250,63 +250,46 @@ public sealed class BauCuaJackpotTests(PostgresFixture fixture)
         await Asker(db).AskAsync(16, Fish, "owner", null, Ct);
         await world.ShiftAsync(second.Id, TimeSpan.FromSeconds(22), Ct);
         var again = await world.Store.CloseAsync(lease, second.Id, Shown(1_000_000, (Fish, 9, "em", 2_000), (Fish, 10, "gia", 2_000)), Ct);
-        Assert.Equal(40_065_000, again.Jackpot!.Amount);
+        Assert.Equal(50_065_000, again.Jackpot!.Amount);
 
         var (items, count) = await new JackpotStore(db.App).ReadHistoryAsync(16, 5, 0, Ct);
         Assert.Equal(2, count);
         Assert.Equal([again.Jackpot.Id, popped.Jackpot.Id], items.Select(item => item.Pop.Id));
-        Assert.Equal([new JackpotShare(9, "em", 2_000, 20_032_500), new JackpotShare(10, "gia", 2_000, 20_032_500)], items[0].Winners);
+        Assert.Equal([new JackpotShare(9, "em", 2_000, 25_032_500), new JackpotShare(10, "gia", 2_000, 25_032_500)], items[0].Winners);
         var (page2, _) = await new JackpotStore(db.App).ReadHistoryAsync(16, 5, 1, Ct);
         Assert.Equal([popped.Jackpot.Id], page2.Select(item => item.Pop.Id));
     }
 
-    // ---- No result changes but that one way ----
+    // ---- The result changes only at the close (V046) ----
 
+    /// <summary>
+    /// A round's result — its three dice and Lộc Thú's reels — changes only in its close (status 1 -> 2), whatever lays it: the
+    /// drawn dice, the admin's set result, auto-lose, a pop's pattern; over positions or none (V046 relaxed V032's exception for
+    /// a pop of a round without positions into this, and the jackpot's version 2 needs nothing more of the database). While the
+    /// round is open it never changes, and once closed never again — not at its settlement either.
+    /// </summary>
     [Fact]
-    public async Task No_result_ever_changes_but_a_popped_asks_pattern_laid_by_the_close_of_a_round_without_any_position()
+    public async Task A_result_changes_only_in_the_close_and_never_once_the_round_is_closed()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BauCuaWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await BettingWithReelsAsync(world, lease, DeerDeerFish, FishGourd);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await world.BetAsync(round.Id, Ct, BauCuaWorld.Request(player, 1, (Crab, 1_000)));
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
 
-        // No popped ask: nothing may be laid, at the close or after.
-        await AssertRefusedAsync(db, round.Id, "status = 2, closed_at = clock_timestamp(), die1 = 4, die2 = 4, die3 = 4, reel1 = 4, reel2 = 4");
-
-        // A popped ask (as the core writes it) for Crab: only exactly Crab's pattern, only at the close.
-        await PoppedAsync(db, round, Crab, [Crab, Crab, Crab, Crab, Crab]);
-        await AssertRefusedAsync(db, round.Id, "status = 2, closed_at = clock_timestamp(), die1 = 3, die2 = 3, die3 = 3, reel1 = 3, reel2 = 3");
-        await AssertRefusedAsync(db, round.Id, "status = 2, closed_at = clock_timestamp(), die1 = 4, die2 = 4, die3 = 4, reel1 = 4, reel2 = 1");
-        await AssertRefusedAsync(db, round.Id, "status = 2, closed_at = clock_timestamp(), die1 = 4, die2 = 4, die3 = 4");
+        // Open: never.
         await AssertRefusedAsync(db, round.Id, "die1 = 4, die2 = 4, die3 = 4, reel1 = 4, reel2 = 4");
+
+        // At its close: any result, a position in the round all the same.
         await ExecuteAsAppAsync(db, $"UPDATE game.baucua_round SET status = 2, closed_at = clock_timestamp(), die1 = 4, die2 = 4, die3 = 4, reel1 = 4, reel2 = 4 WHERE id = {round.Id}");
-        Assert.Equal(new Dice(Animal.Crab, Animal.Crab, Animal.Crab), (await world.Store.ReadRoundAsync(round.Id, Ct))!.Dice);
+        var laid = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
+        Assert.Equal((new Dice(Animal.Crab, Animal.Crab, Animal.Crab), (BauCuaReels?)new BauCuaReels(Animal.Crab, Animal.Crab)), (laid.Dice, laid.Reels));
 
-        // Closed: never again, not even its own pattern.
+        // Closed: never again, not at its settlement either.
+        await AssertRefusedAsync(db, round.Id, "die1 = 0, die2 = 0, die3 = 0");
         await AssertRefusedAsync(db, round.Id, "status = 3, settled_at = clock_timestamp(), die1 = 0, die2 = 0, die3 = 0, reel1 = 0, reel2 = 0");
-
-        // A popped ask whose recorded results are not the result laid (three dice recorded, five laid): never.
-        var other = await NextBettingAsync(world, lease, round);
-        await world.ShiftAsync(other.Id, TimeSpan.FromSeconds(22), Ct);
-        await PoppedAsync(db, other, Crab, [Crab, Crab, Crab]);
-        await AssertRefusedAsync(db, other.Id, "status = 2, closed_at = clock_timestamp(), die1 = 4, die2 = 4, die3 = 4, reel1 = 4, reel2 = 4");
-        await ExecuteAsAppAsync(db, $"UPDATE game.baucua_round SET status = 2, closed_at = clock_timestamp() WHERE id = {other.Id}");
-
-        // Closed with its drawn result: never laid afterwards, even a popped ask's own pattern at its settlement.
-        var late = await NextBettingAsync(world, lease, other);
-        await world.ShiftAsync(late.Id, TimeSpan.FromSeconds(22), Ct);
-        await ExecuteAsAppAsync(db, $"UPDATE game.baucua_round SET status = 2, closed_at = clock_timestamp() WHERE id = {late.Id}");
-        await PoppedAsync(db, late, Crab, [Crab, Crab, Crab, Crab, Crab]);
-        await AssertRefusedAsync(db, late.Id, "status = 3, settled_at = clock_timestamp(), die1 = 4, die2 = 4, die3 = 4, reel1 = 4, reel2 = 4");
-
-        // A round with a position: never, a popped ask or not.
-        var next = await NextBettingAsync(world, lease, late);
-        var player = await world.Players.PlayerAsync(100_000, Ct);
-        await world.BetAsync(next.Id, Ct, BauCuaWorld.Request(player, 1, (Crab, 1_000)));
-        await world.ShiftAsync(next.Id, TimeSpan.FromSeconds(22), Ct);
-        await PoppedAsync(db, next, Crab, [Crab, Crab, Crab, Crab, Crab]);
-        await AssertRefusedAsync(db, next.Id, "status = 2, closed_at = clock_timestamp(), die1 = 4, die2 = 4, die3 = 4, reel1 = 4, reel2 = 4");
     }
 
     [Fact]
@@ -351,21 +334,6 @@ public sealed class BauCuaJackpotTests(PostgresFixture fixture)
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(60), Ct);
         return await BettingWithReelsAsync(world, lease, DeerDeerFish, FishGourd);
-    }
-
-    // A popped ask as the core writes it, for a test that lays results by hand.
-    private static async Task PoppedAsync(TestDatabase db, BauCuaRoundRecord round, int gate, short[] results)
-    {
-        await using var command = db.Admin.CreateCommand(
-            """
-            INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
-            VALUES (16, $1, $2, $3, now(), 'owner', 2, now(), 40000000, $4)
-            """);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = round.Id });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = round.Gn });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)gate });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = results });
-        await command.ExecuteNonQueryAsync(Ct);
     }
 
     private static async Task AssertRefusedAsync(TestDatabase db, long roundId, string set)

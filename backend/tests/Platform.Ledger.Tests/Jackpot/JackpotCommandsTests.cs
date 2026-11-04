@@ -43,7 +43,7 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
         var popping = PopAsync(db, On, output, errors, ["16", "--gate", "4", "--by", "owner", "--note", "thử"], Wait);
         await AskedAsync(db);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
-        // As in BauCuaJackpotTests: 1,000,000 shown staked adds 65,000; Crab's two names share 40,065,000 a quarter each way.
+        // As in BauCuaJackpotTests: 1,000,000 shown staked adds 65,000; Crab's two names share 50,065,000 a quarter each way.
         var closed = await world.Store.CloseAsync(lease, round.Id, Shown(1_000_000, (Crab, 501, "anna", 10_000), (Crab, 502, "binh", 30_000), (Deer, 503, "chi", 5_000)), Ct);
         Assert.Equal(JackpotPopStatus.Popped, closed.Jackpot!.Status);
 
@@ -53,12 +53,12 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
         Assert.True(line["ok"]!.GetValue<bool>());
         Assert.Equal(16, line["game"]!.GetValue<int>());
         var pop = line["pop"]!;
-        Assert.Equal((closed.Jackpot.Id, round.Id, round.Gn, Crab, "owner", "thử", "popped", 40_065_000L), (
+        Assert.Equal((closed.Jackpot.Id, round.Id, round.Gn, Crab, "owner", "thử", "popped", 50_065_000L), (
             pop["id"]!.GetValue<long>(), pop["roundId"]!.GetValue<long>(), pop["gn"]!.GetValue<long>(), pop["gate"]!.GetValue<int>(),
             pop["askedBy"]!.GetValue<string>(), pop["note"]!.GetValue<string>(), pop["status"]!.GetValue<string>(), pop["amount"]!.GetValue<long>()));
         Assert.Equal("[4,4,4,4,4]", pop["results"]!.ToJsonString());
         Assert.Equal(
-            """[{"playerId":502,"name":"binh","stake":30000,"won":30048750},{"playerId":501,"name":"anna","stake":10000,"won":10016250}]""",
+            """[{"playerId":502,"name":"binh","stake":30000,"won":37548750},{"playerId":501,"name":"anna","stake":10000,"won":12516250}]""",
             line["shares"]!.ToJsonString());
     }
 
@@ -187,7 +187,8 @@ public sealed class JackpotCommandsTests(PostgresFixture fixture)
         Assert.Equal((true, true), (line["ok"]!.GetValue<bool>(), line["on"]!.GetValue<bool>()));
         Assert.Null(line["off"]);
         var pool = line["pool"]!;
-        Assert.Equal((40_000_000L, 40_000_000L, 650, 200_000_000L), (pool["amount"]!.GetValue<long>(), pool["seed"]!.GetValue<long>(), pool["contributionBps"]!.GetValue<int>(), pool["cap"]!.GetValue<long>()));
+        // V049: Lộc Thú's seed 50,000,000 and no cap.
+        Assert.Equal((50_000_000L, 50_000_000L, 650, true), (pool["amount"]!.GetValue<long>(), pool["seed"]!.GetValue<long>(), pool["contributionBps"]!.GetValue<int>(), pool["cap"] is null));
         var ask = Assert.Single(line["asks"]!.AsArray())!;
         Assert.Equal(("asked", round.Id, Crab), (ask["status"]!.GetValue<string>(), ask["roundId"]!.GetValue<long>(), ask["gate"]!.GetValue<int>()));
 

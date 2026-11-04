@@ -170,7 +170,7 @@ internal sealed partial class RongHoJackpot
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Rong Ho {GameId}'s jackpot is ON — LAB ONLY: a number beside the game, popped only by an operator's ask in a round no wallet bet in and no result was set for, shared only to the virtual table's names (docs/THIET-KE-HU.md model A); public sign-up is closed")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Rong Ho {GameId}'s jackpot is ON — LAB ONLY: a number beside the game, popped only by an operator's ask in a round no result was set for, shared to everyone on its gate — the virtual table's names shown, the real players paid by the house (docs/THIET-KE-HU.md model A, version 2); public sign-up is closed")]
         public static partial void On(ILogger logger, short gameId);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Rong Ho {GameId}'s jackpot is OFF although its switch is on: {Why}")]

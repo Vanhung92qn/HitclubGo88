@@ -30,14 +30,14 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
         var client = running.CreateClient();
 
         Assert.Equal(
-            """{"code":0,"data":{"jackpots":[{"gameId":12,"gameName":"12","betting":0,"balance":5000000},{"gameId":16,"gameName":"16","betting":0,"balance":40000000}]}}""",
+            """{"code":0,"data":{"jackpots":[{"gameId":12,"gameName":"12","betting":0,"balance":5000000},{"gameId":16,"gameName":"16","betting":0,"balance":50000000}]}}""",
             await GetAsync(client, JackpotsPath, null));
-        await using (var grown = api.Db.Admin.CreateCommand("UPDATE game.jackpot_pool SET amount = 41234567 WHERE game_id = 16"))
+        await using (var grown = api.Db.Admin.CreateCommand("UPDATE game.jackpot_pool SET amount = 51234567 WHERE game_id = 16"))
         {
             await grown.ExecuteNonQueryAsync(Ct);
         }
 
-        Assert.Contains("""{"gameId":16,"gameName":"16","betting":0,"balance":41234567}""", await GetAsync(client, JackpotsPath, null), StringComparison.Ordinal);
+        Assert.Contains("""{"gameId":16,"gameName":"16","betting":0,"balance":51234567}""", await GetAsync(client, JackpotsPath, null), StringComparison.Ordinal);
         Assert.Equal(EmptyList, await GetAsync(signUpOpen.CreateClient(), JackpotsPath, null));
         Assert.Equal(EmptyList, await GetAsync(api.CreateClient(), JackpotsPath, null));
     }

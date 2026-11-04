@@ -65,7 +65,7 @@ public sealed partial class SocketGatewayTests
         // Right after the payment, the pop: back to the seed, shared to the names shown on the gate — every one of them.
         await ReceiveUntilAsync(dual, BauCuaLocThuWire.PayMoney);
         var pop = await ReceiveUntilAsync(dual, 206);
-        Assert.Equal(40_000_000, pop["ba"]!.GetValue<long>());
+        Assert.Equal(50_000_000, pop["ba"]!.GetValue<long>());
         var winners = pop["wns"]!.AsArray().Select(winner => long.Parse(winner!["uid"]!.GetValue<string>(), CultureInfo.InvariantCulture)).ToHashSet();
         Assert.Equal(names.Select(name => name.PlayerId).ToHashSet(), winners);
 
@@ -84,16 +84,16 @@ public sealed partial class SocketGatewayTests
         await using var dual = await DualAsync(host, player, json: true);
         await JoinAsync(dual);
 
-        Assert.Equal("""{"cmd":207,"ba":40000000,"gid":16}""", (await ReceiveUntilAsync(dual, 207)).ToJsonString());
-        Assert.Equal("""{"cmd":10000,"Js":[{"gid":16,"ba":40000000}],"gid":16}""", (await ReceiveUntilAsync(dual, 10000)).ToJsonString());
+        Assert.Equal("""{"cmd":207,"ba":50000000,"gid":16}""", (await ReceiveUntilAsync(dual, 207)).ToJsonString());
+        Assert.Equal("""{"cmd":10000,"Js":[{"gid":16,"ba":50000000}],"gid":16}""", (await ReceiveUntilAsync(dual, 10000)).ToJsonString());
         var round = await NextRoundAsync(host, dual);
-        Assert.Equal("""{"cmd":207,"ba":40000000,"gid":16}""", (await ReceiveUntilAsync(dual, 207)).ToJsonString());
+        Assert.Equal("""{"cmd":207,"ba":50000000,"gid":16}""", (await ReceiveUntilAsync(dual, 207)).ToJsonString());
 
         // A pop of this round as the core writes it (the result's laying aside: this test reads the narration and the page).
         await PoppedForTheTestAsync(host, BauCuaLocThuOptions.GameId, round, gate: 4, amount: 41_000_000, results: "{4,4,4,4,4}", (901, "dao", 3_000, 30_750_000), (902, "giang", 1_000, 10_250_000));
         await ReceiveUntilAsync(dual, BauCuaLocThuWire.PayMoney);
         Assert.Equal(
-            """{"cmd":206,"ba":40000000,"wns":[{"uid":"901","mX":30750000},{"uid":"902","mX":10250000}],"gid":16}""",
+            """{"cmd":206,"ba":50000000,"wns":[{"uid":"901","mX":30750000},{"uid":"902","mX":10250000}],"gid":16}""",
             (await ReceiveUntilAsync(dual, 206)).ToJsonString());
 
         await dual.SendAsync(Frame(6, "ShakeDisk", "BauCuaPlugin", new JsonObject { ["cmd"] = 1963, ["limit"] = 5, ["skip"] = 0 }));
@@ -185,14 +185,14 @@ public sealed partial class SocketGatewayTests
         // the pop fails. The round is told whole without its pop, and the next starts, its meter the pool back at its seed.
         await RevokeSelectAsync(host, "game.jackpot_share");
         await ReceiveUntilAsync(dual, BauCuaLocThuWire.PayMoney);
-        Assert.Equal(40_000_000, await NoPopUntilTheNextStartAsync(dual));
+        Assert.Equal(50_000_000, await NoPopUntilTheNextStartAsync(dual));
         Assert.NotNull(await new JackpotStore(host.Db.App).ReadPoppedAsync(BauCuaLocThuOptions.GameId, round!.Id, Ct));
 
         // The pool unreadable as well (the close's part of the jackpot fails too, and the round closes plainly): the rounds go
         // on, told with the meter as last told.
         await RevokeSelectAsync(host, "game.jackpot_pool");
-        Assert.Equal(40_000_000, await NoPopUntilTheNextStartAsync(dual));
-        Assert.Equal(40_000_000, await NoPopUntilTheNextStartAsync(dual));
+        Assert.Equal(50_000_000, await NoPopUntilTheNextStartAsync(dual));
+        Assert.Equal(50_000_000, await NoPopUntilTheNextStartAsync(dual));
     }
 
     private static async Task RevokeSelectAsync(GameHostOverDatabase host, string table)

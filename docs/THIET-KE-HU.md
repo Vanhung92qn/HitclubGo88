@@ -28,16 +28,20 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Bầu Cua Lộc Thú (16) | 50.000.000 · 650 phần vạn · không trần (V049) | chạy bản 1 (chỉ chia khách ảo, cổng Chặt); chuyển bản 2 sau Rồng Hổ |
 | Bầu Cua thường (12) | 5.000.000 · 650 phần vạn · không trần (V049) | như trên |
 | Xóc Đĩa Tứ Linh (14), chỉ phòng Hoàng Kim Long | 50.000.000 · 50 phần vạn · không trần (V033) | như trên |
-| Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | chạy bản 1 (cổng theo cửa); **làm mẫu bản 2** trên nhánh `work/jackpot-wallet-share` |
+| Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2 LIVE** (game làm mẫu): production `0a78507` từ 2026-11-05 (V270); chờ chủ dự án thử sống |
 | Roulette 3D (427) | 50.000.000 · 50 phần vạn · không trần (V193) | chạy bản 1 (cổng theo cửa); chuyển bản 2 sau Rồng Hổ |
 | Aviator (506) | làn Aviator đề xuất, chủ dự án chốt | đang làm (bước 10), theo bản 2 từ đầu |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
 | Tài Xỉu, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
 
-Lõi bản 2 (đang làm, nhánh `work/jackpot-wallet-share`): `JackpotStore.CloseRoundWithinAsync` nhận cược ví theo người ở cửa
-nổ, `JackpotStore.PayWalletSharesAsync` trả phần người thật, cột `game.jackpot_share.wallet`, tham chiếu sổ cái
-`LedgerReferenceKind.JackpotPop` (19). Game mới cắm vào lõi này sau khi nó lên `main`.
+Lõi bản 2 (trên `main` và production `0a78507` từ 2026-11-05, migration V270):
+- `JackpotStore.CloseRoundWithinAsync` (bản nhận `wallets`): cược ví theo người ở cửa nổ được chia cùng tên bàn ảo.
+- `JackpotStore.PayWalletSharesAsync`: trả phần người thật.
+- Cột `game.jackpot_share.wallet`; tham chiếu sổ cái `LedgerReferenceKind.JackpotPop` (24).
+- Ba phép đối soát §9; dòng "Nổ hũ" ở popup "Lịch sử chơi".
+
+Game mới (Aviator…) cắm vào lõi này: nó đã ở `main`.
 
 ## 2. Ba quyết định gốc (bản 2)
 
@@ -101,7 +105,7 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 | `PlayerMain` của từng người thật | + suất của người đó |
 | khách ảo | không có bút toán |
 
-- Loại giao dịch `Transfer`; tham chiếu `LedgerReferenceKind.JackpotPop` (19), id = `game.jackpot_pop.id`; khoá chống trùng
+- Loại giao dịch `Transfer`; tham chiếu `LedgerReferenceKind.JackpotPop` (24), id = `game.jackpot_pop.id`; khoá chống trùng
   `jackpot:pop:<id>`; nội dung (intent) = danh sách (người, số tiền) — suất đã ghi lúc khoá, không bao giờ đổi.
 - **Khi nào:** trong bước quyết toán của store game, **ngay trước** giao dịch quyết toán ván nổ (lõi chung
   `JackpotStore.PayWalletSharesAsync`). Quyết toán chỉ chạy khi giao dịch hũ đã commit (hoặc đã có từ trước). Vì sao:
@@ -179,8 +183,9 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   trong bát giống với 2 xí ngầu minislot", "5 xí ngầu giống nhau thì nổ hũ". Hai cuộn rút bằng RNG mật mã lúc mở ván, cùng câu
   `INSERT` với xí ngầu.
 - Thường: 3 xí ngầu cùng một con ("3 xí ngầu giống nhau thì nổ hũ").
-- Trigger GAM02 (`V021_baucua.sql`) cấm đổi kết quả sau khi mở ván; ngoại lệ hẹp (V032) cho ván có lệnh nổ của chính ván đó. Bản 1
-  chỉ cho ở ván không có vị thế nào; bản 2 nới cho cả ván có vị thế.
+- Trigger GAM02 (`V021_baucua.sql`, nới ở V046): kết quả (xí ngầu, cuộn) chỉ đổi được ở bước khoá ván (1 → 2), nơi RNG, chỉnh
+  cầu, auto thua và nổ hũ đều chốt; khoá rồi thì không đổi nữa. V046 đã thay ngoại lệ chỉ-cho-hũ của V032, nên bản 2 không cần đổi
+  DB của Bầu Cua: cổng Chặt của bản 1 chỉ nằm trong mã.
 - Dây: 207 `{ba}`, 206 `{ba, wns:[{uid, mX}]}` ngay sau khung trả tiền, lịch sử (Lộc Thú 1963; thường HTTP
   `fetchCardGameJackpot`), icon sảnh (`jackpot/all`, 317), Dual 10000 — `HOP-DONG-BAU-CUA.md` §10.
 - Người kể đọc hũ không giữ ván: mỗi lượt tối đa 1 s (`BauCuaJackpot.ReadBudget`); lỗi ⇒ ván vẫn được kể, không có 206 (hũ vẫn đã

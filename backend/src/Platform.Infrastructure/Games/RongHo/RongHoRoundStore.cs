@@ -255,14 +255,14 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
     /// <summary>
     /// The close (<see cref="CloseAsync(RongHoLease, long, CancellationToken)"/>) deciding the game's jackpot ask in its
-    /// transaction when <paramref name="jackpot"/> is given (docs/THIET-KE-HU.md model A; docs/THIET-KE-RONG-HO.md §8): the
-    /// wallets' positions are read afresh — every batch the lock waited for is in —, an ask that will pop holds auto-lose back,
-    /// and after the levers <see cref="JackpotStore.CloseRoundWithinAsync"/> adds the round to the pool and decides the ask:
-    /// cancelled when a wallet bet its gate or a result was set, or nobody of the virtual table was shown on the gate; popped
-    /// otherwise — over the wallets' bets on the other gates, which its result settles as any result —, and the close then
-    /// lays the side's pair (<see cref="JackpotPattern.DealFor"/>) and five gems of the gate's colour. A statement of the
-    /// jackpot's the database refuses rolls back to its savepoint: the round closes without it, and the next close cancels the
-    /// ask (its sweep).
+    /// transaction when <paramref name="jackpot"/> is given (docs/THIET-KE-HU.md model A, version 2; docs/THIET-KE-RONG-HO.md
+    /// §8): the wallets' bets are read afresh — every batch the lock waited for is in —, an ask that will pop holds auto-lose
+    /// back, and after the levers <see cref="JackpotStore.CloseRoundWithinAsync"/> adds the round to the pool and decides the
+    /// ask: cancelled when a result was set or nobody — of the virtual table or with a wallet — stands on its gate; popped
+    /// otherwise, over every wallet's bet — its result settles them as any result —, shared to everyone on the gate, the real
+    /// players' shares paid at the settlement (<see cref="SettleAsync"/>); the close then lays the side's pair
+    /// (<see cref="JackpotPattern.DealFor"/>) and five gems of the gate's colour. A statement of the jackpot's the database
+    /// refuses rolls back to its savepoint: the round closes without it, and the next close cancels the ask (its sweep).
     /// </summary>
     public async Task<RongHoClose> CloseAsync(RongHoLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
@@ -346,7 +346,7 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             {
                 Coup? drawn = null;
                 decided = await JackpotStore.CloseRoundWithinAsync(
-                    connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.WalletGates, forced is not null, jackpot,
+                    connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.Wallets, forced is not null, jackpot,
                     gate =>
                     {
                         drawn = JackpotPattern.DealFor((Gate)gate, AutoLoseRandom);
@@ -404,9 +404,10 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     }
 
     /// <summary>
-    /// What the jackpot sees of a closing round, after the close's lock: the wallets' stake (it adds to the pool), the gates a
-    /// wallet bet (an ask on one of them is cancelled — the owner, 2026-10-29: only the asked gate, never a colour gate of its
-    /// side), and whether the round's ask will pop — on a gate no wallet bet, with names of the virtual table on it.
+    /// What the jackpot sees of a closing round, after the close's lock: the wallets' stake (it adds to the pool), each wallet's
+    /// stake on each gate with its display name (they share a pop on that gate beside the virtual table's names — version 2,
+    /// docs/THIET-KE-HU.md §5; only the asked side counts, never a colour gate of it), and whether the round's ask will pop —
+    /// anyone, a name of the virtual table or a wallet, on its gate.
     /// </summary>
     private async Task<JackpotSight> SeeJackpotAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, JackpotClose jackpot, CancellationToken cancellationToken)
@@ -419,24 +420,40 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             walletStake = (long)(await positions.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
         }
 
-        var walletGates = new HashSet<int>();
-        await using (var gates = new NpgsqlCommand(
-            "SELECT g.gate FROM game.rongho_round_gate AS g WHERE g.round_id = $1 AND g.stake > 0", connection, transaction))
+        var wallets = new Dictionary<int, List<JackpotStake>>();
+        await using (var bets = new NpgsqlCommand(
+            """
+            SELECT b.gate, b.player_id, pl.display_name, sum(b.amount)::bigint
+              FROM game.rongho_bet AS b
+              JOIN identity.player AS pl ON pl.id = b.player_id
+             WHERE b.round_id = $1
+             GROUP BY b.gate, b.player_id, pl.display_name
+             ORDER BY b.gate, b.player_id
+            """,
+            connection,
+            transaction))
         {
-            gates.Parameters.Add(Bigint(roundId));
-            await using var reader = await gates.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            bets.Parameters.Add(Bigint(roundId));
+            await using var reader = await bets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                walletGates.Add(reader.GetInt16(0));
+                var gate = (int)reader.GetInt16(0);
+                if (!wallets.TryGetValue(gate, out var onGate))
+                {
+                    wallets[gate] = onGate = [];
+                }
+
+                onGate.Add(new JackpotStake(reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), Wallet: true));
             }
         }
 
         var ask = await JackpotStore.ReadAskedWithinAsync(connection, transaction, GameId, roundId, cancellationToken).ConfigureAwait(false);
-        var willPop = ask is not null && !walletGates.Contains(ask.Gate) && jackpot.NamesByGate.GetValueOrDefault(ask.Gate) is { Count: > 0 };
-        return new JackpotSight(walletStake, walletGates, willPop);
+        var willPop = ask is not null
+            && (jackpot.NamesByGate.GetValueOrDefault(ask.Gate) is { Count: > 0 } || wallets.GetValueOrDefault(ask.Gate) is { Count: > 0 });
+        return new JackpotSight(walletStake, wallets.ToDictionary(gate => gate.Key, gate => (IReadOnlyList<JackpotStake>)gate.Value), willPop);
     }
 
-    private sealed record JackpotSight(long WalletStake, IReadOnlySet<int> WalletGates, bool WillPop);
+    private sealed record JackpotSight(long WalletStake, IReadOnlyDictionary<int, IReadOnlyList<JackpotStake>> Wallets, bool WillPop);
 
     /// <summary>
     /// The admin's levers in the close's transaction, while public sign-up is closed: the round's set result first, else
@@ -586,6 +603,9 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     /// pays every bet stake x return (a tie hands every other gate its stake back), house_capital takes what is left or pays
     /// what is missing, and each player's result is written. The money is computed here from the frozen bets and the cards
     /// the row has held since its close (<see cref="RoundRules.Settle"/>), after checking that the escrow holds every stake.
+    /// First, when the round popped the jackpot with real players on its gate, their shares are paid in their own transfer
+    /// (<see cref="JackpotStore.PayWalletSharesAsync"/>, docs/THIET-KE-HU.md §6): the round settles only once they are, and
+    /// PAY_MONEY reads their balances with them.
     /// </summary>
     public Task<bool> SettleAsync(RongHoLease lease, long roundId, CancellationToken cancellationToken) =>
         PayOutAsync(lease, roundId, settle: true, cancellationToken);
@@ -604,6 +624,14 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         if (settle && await NotYetDueAsync(roundId, cancellationToken).ConfigureAwait(false))
         {
             return false;
+        }
+
+        // The round's pop, if it popped with real players on its gate: their shares before the round's own money, so the
+        // payment frame reads their balances with them in. Its own key: whoever settles the round, whenever, it is paid once.
+        // Only a closed round settles, and only a closed round can have popped (a frozen round never reached its close).
+        if (settle)
+        {
+            await JackpotStore.PayWalletSharesAsync(dataSource, ledger, GameId, roundId, cancellationToken).ConfigureAwait(false);
         }
 
         // Which accounts to lock, read before and outside the transaction - nothing more: the transaction reads again.

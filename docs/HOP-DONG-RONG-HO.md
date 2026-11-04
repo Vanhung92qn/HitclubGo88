@@ -267,6 +267,14 @@ thắng hiện ~3,7 s sau 907; lá biến mất 7 s sau đó (AN:354-376). 908 �
 - **Khi nào ván nổ (2c, chủ dự án chốt 2026-10-29 — Q9, Q10):** lệnh nổ của phiên đang chạy chỉ bị chặn bởi cược tiền thật
   **đúng cửa nổ** (1/2/3). Ván nổ vẫn có thể có cược thật ở cửa khác: khung 907 / 908 của ván đó như mọi ván (cặp lá bên nổ thắng,
   cược thật quyết toán theo cặp lá đó); 206 chỉ liệt kê tên ảo. Không đổi hình dạng khung nào.
+- **Hũ bản 2 (2026-11-05, `THIET-KE-HU.md` bản 2; thay đoạn trên):** cược thật không còn chặn lệnh nổ.
+  - Người thật cược đúng cửa nổ được chia như tên ảo, theo tiền cược.
+  - `206 {ba, wns}` liệt kê cả họ, `uid` là id người chơi dạng chuỗi. `uid` là mình thì client hiện popup nổ hũ (VC:873-919).
+  - Khung 206 không đổi số dư, nên tiền hũ của người thật nằm sẵn trong `m` của 908: server trả nó vào ví trước giao dịch quyết
+    toán ván, và 908 đọc số dư sau quyết toán. `wm` của 908 vẫn chỉ là tiền ván trả về.
+  - Lịch sử 1963 có tên người thật như mọi người. Không đổi hình dạng khung nào.
+  - Kiểm: `SocketGatewayTests.A_real_player_on_the_popped_side_has_its_share_in_the_payments_gold_and_its_own_line_in_the_pop`
+    (JSON + MessagePack).
 
 ## 9. Không gửi
 `USER_INFO` 100 (L7 cổng Dual), 303 (§4), 205, 10000 (`JACKPOT_IN_GAME_DUAL` — chỉ có nghĩa với `DualSocket`), 900-series nhà cái bán cửa

@@ -197,6 +197,7 @@ internal static class CardTableHosting
         services.AddSingleton<ICardBotGame, LiengBotGame>();
         services.AddSingleton<ICardBotGame, PhomBotGame>();
         services.AddSingleton<ICardBotGame, PokerBotGame>();
+        services.AddSingleton<ICardBotGame, XiToBotGame>();
         // How many bots sit in each pool (§4.6, §4.7) goes by the business day's hour; the director seats them only while the
         // host's slot takes new seats, and only for a game its switch leaves open.
         services.AddSingleton(provider => new CardBotDirector(

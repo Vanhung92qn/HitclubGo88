@@ -77,6 +77,106 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Hũ bản 2 + Rồng Hổ lên production (`0a78507`, bước 3 của plan)
+
+- **Deploy**:
+  - Chủ dự án duyệt `deploy --without-staging --without-ci`. Test tiền và migration liên quan đã chạy cục bộ (mục dưới).
+  - Gộp `main` bằng fast-forward lên `0a78507`; deploy từ bản clone tạm `C:\deploy-jackpot`, không dời `main` của
+    `C:\SourceCode`.
+  - Chưa xoá bản clone: lệnh xoá bị cơ chế an toàn chặn. Nó là bản clone sạch, chủ dự án xoá tay được.
+- **Kiểm sau deploy**:
+  - `/health/version` = `0a78507`. game-probe PASS 24 game, 507 chạy.
+  - api, worker, admin, game host blue chạy `0a78507` và healthy.
+  - Production đã áp `20261105120000_JackpotWalletShares`:
+    - có cột `game.jackpot_share.wallet`;
+    - hàm hỏi nổ 507 không còn `wallet`, vẫn thuộc `jackpot_asker`;
+    - trigger không còn chặn cược ví.
+  - `reconcile` sạch: 14.382 tài khoản, 610.109 giao dịch, outbox 0. Log 15 phút: 0 dòng Error ở game host, worker, api.
+- **Lưu ý cho chủ dự án**: hũ 507 lúc deploy là 2.293.821.125. Không có trần, góp 6,5% tổng cược mỗi ván kể cả bàn ảo, và lần
+  nổ gần nhất là lệnh #20. Một mình người thật ở cửa nổ thì nhận gần hết số đó.
+- **Chưa làm**: chủ dự án thử sống (cược cửa Hổ ⇒ "Nổ hũ cửa Hổ" ⇒ popup của mình, số dư, dòng "Nổ hũ Hổ"); bước 4–6.
+
+## 2026-11-05 — Hũ bản 2: lõi chung + Rồng Hổ làm mẫu (bước 1–2 của plan)
+
+Chi tiết: `THIET-KE-HU.md` §5–§9, `THIET-KE-RONG-HO.md` §8 (2d). Nhánh `work/jackpot-wallet-share` (worktree `C:\work-jackpot`),
+gộp `main` và lên production ở mục trên. Migration V270 (`20261105120000_JackpotWalletShares`).
+
+- **Việc gì**:
+  - Lõi hũ chia cả người thật: cược ví ở cửa nổ vào cùng phần chia với tên bàn ảo (`JackpotStake.Wallet`, bản
+    `CloseRoundWithinAsync` nhận `wallets`). Suất của người thật ghi `jackpot_share.wallet`.
+  - `JackpotStore.PayWalletSharesAsync`: một giao dịch `Transfer` `HouseCapital` → ví chính, tham chiếu `JackpotPop` (24), khoá
+    `jackpot:pop:<id>`.
+  - Rồng Hổ gọi nó ở đầu `SettleAsync`, trước giao dịch quyết toán ván. Cổng chặn người thật bỏ ở cả ba chỗ: worker, hàm admin,
+    trigger GAM02.
+  - Ba phép đối soát mới (`LedgerReconciler.Jackpot.cs`). Dòng "Nổ hũ" ở popup "Lịch sử chơi".
+  - Trang admin Rồng Hổ thôi khoá nút nổ khi có người thật.
+  - Sửa 11 bài test hũ Bầu Cua đỏ sẵn trên `main`:
+    - 10 bài đòi mầm 40 tr / trần 200 tr, trong khi V049 đã đổi thành 50 tr / không trần. Bài kiểm trần giờ tự đặt trần.
+    - 1 bài (`No_result_ever_changes…`) khẳng định luật GAM02 của V032, đỏ từ khi V046 nới trigger (kết quả đổi được ở mọi
+      bước khoá ván). Viết lại theo luật hiện hành: `A_result_changes_only_in_the_close_and_never_once_the_round_is_closed`.
+      Danh sách đỏ sẵn trong nhật ký trước đây ghi gộp cả 11 là "do V049", chỗ này sai.
+- **Nghiệp vụ đổi** (chỉ Rồng Hổ; Bầu Cua, Xóc Đĩa, Roulette vẫn bản 1 tới bước 4–6):
+  - Người thật cược đúng cửa nổ được chia như tên ảo và nhận xu thật.
+  - Lá của ván nổ quyết toán mọi cược thật như mọi ván.
+- **Cạm bẫy / đánh đổi**:
+  - Sổ cái không lồng được hai giao dịch trong một giao dịch DB, nên tiền hũ là giao dịch riêng, commit trước quyết toán.
+    Quyết toán chết sau khi tiền hũ đã commit thì lần sau thấy khoá đã áp và không trả lại. Hai lần quyết toán cùng lúc: một
+    lần trả.
+  - Test trùng id: tên ảo viết cứng `9001` trùng id người thật vừa tạo. Lõi bắt đúng ("một id vừa tên ảo vừa ví"), test đổi
+    sang dải 7.000.000.001.
+  - Số: bản đầu dùng V220 và tham chiếu 19, rồi đổi sang **V270 / 24**. Lý do: đợt 6 đã giữ V220–V269 và RefKind 19–23
+    (memory `lane-dot-6-game-2026-11-05`). Dấu EF `20261105120000` không va nhánh nào. Tài liệu đã lên `main` cũng sửa theo.
+  - Bầu Cua không cần đổi DB ở bước 4: V046 đã cho đổi kết quả ở mọi bước khoá ván. Cổng Chặt chỉ nằm trong mã.
+- **Kiểm** (PostgreSQL thật cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`):
+  - Build cả solution 0 cảnh báo; `tsc` trang admin sạch.
+  - Ledger 59/59: RongHoJackpot, JackpotRules, JackpotReconciliation, RongHoReconciliation, AdminDefiner, LiveMigration. Trước
+    khi đổi số còn chạy RongHoRoundStore, Roulette/XocDia jackpot: xanh. Bầu Cua jackpot + lệnh worker 27/27.
+  - Identity: `RongHoResultAdminTests` 7/7, `JackpotEndpointContractTests` 2/2.
+  - Game host (socket thật): Rồng Hổ 13/13, gồm bài mới người thật ở cửa nổ ở cả JSON lẫn MessagePack (log: hai lần nổ
+    50.000.650 = 50 tr + 650 phần vạn của 10.000). Hũ Bầu Cua 5/5.
+  - Không chạy lại socket sau khi đổi số: chỉ một hằng số đổi.
+- **Đột biến** (10, trên mã tiền mới; đều ĐỎ rồi khôi phục, 9 bài xanh lại):
+  - M1: bỏ cược ví khỏi phần chia.
+  - M2: quyết toán không trả hũ.
+  - M3: khoá mới mỗi lần thử ⇒ chạy lại và hai lần cùng lúc trả hai lần.
+  - M4: trả dư một xu mỗi người ⇒ đối soát.
+  - M5: trả hũ SAU quyết toán.
+  - M6: phép kiểm giao dịch hũ bỏ phần so bút toán.
+  - M7: chờ 100 phút mới báo chưa trả.
+  - M8: phép kiểm cửa nổ chỉ đọc một chiều.
+  - M9: trigger GAM02 cho mọi cửa.
+  - M10: suất không mang cờ ví.
+- **Chưa làm** (theo plan): bước 4–6 Bầu Cua, Xóc Đĩa, Roulette; ô "nhà cái đã chi cho hũ theo ngày" trên trang admin (để sau,
+  chưa có trong plan). Bước 3 (deploy): mục trên.
+
+## 2026-11-05 — Bot Xì Tố (gid 7): một não Siêu cao thủ, bộ đọc khung, V121 — LIVE prod `2f63583`, bot gid 7 BẬT
+
+- **Lên production 2026-11-05** (chủ dự án: "cho phép deploy"): rebase lên `main` hai lần (lần hai sau bot Poker `943c84a`: hợp danh
+  sách game `[1, 2, 4, 5, 6, 7, 8]`, đăng ký cả hai bot, mục thiết kế Xì Tố thành §5.7), `origin/main` fast-forward = `2f63583`, deploy
+  `--without-staging --without-ci` từ bản clone sạch `C:\deploy-xito`. gamehost-green, worker, admin, api chạy `2f63583`; api trả đúng
+  commit; game-probe PASS 24 game. `__EFMigrationsHistory` có `20261102120000_XiToBots`; dòng gid 7 có mặt, tắt ⇒ bật bằng psql
+  (`updated_by = worker:cockpit`). Dòng Poker (gid 6) KHÔNG đụng: chờ chủ dự án bật. Kho bot 450.
+- **Kiểm sống** (DB production, không người ngồi): sau ~1 phút bot ngồi chờ ở 9 bàn Xì Tố (100 → 100K, 1–2 bot mỗi bàn); 8 ván dàn sẵn
+  trong 7 phút ở 8 mức; 5 ván đầu quyết toán sau khi giữ ~6,5 phút ở vòng cuối (`HoldMost` 6 phút) rồi bot tự đánh nốt: 10–15 nước mỗi
+  ván, **0 nước máy**, tổng net mỗi ván = −phế (vd. 10K: −200 / phế 200). Đối soát sổ cái sạch ba lượt liền (14.333 tài khoản).
+  Log gamehost 30 phút: 0 dòng lỗi. **Chưa kiểm bằng client thật** (giao chủ dự án: §5.7 cách thử).
+
+- **Việc** (chủ dự án: "Game xì tố chưa thấy bot", rồi "theo đề xuất"): thiết kế ở `THIET-KE-BOT-GAME-BAI.md` §5.7. `Games.XiTo`: `SeatMemory`,
+  `XiToOdds`, `HandKeys`, `BaselineBrain`, `NoviceBrain`, `SuperExpertBrain`. Host: `XiToBotPlayer`, `XiToBotGame`, `XiToClock.LatestReveal`, một dòng
+  đăng ký bot. `V121` gieo dòng `card_bot_settings` gid 7, tắt. Admin: thêm 7 vào `PLAYING`. Không có mã tiền mới (mua chip, chia, quyết toán là của khung) nên không soát đối kháng riêng.
+- **Khác kế hoạch đã duyệt:** (1) bước "Cao thủ" đổi thành Siêu cao thủ, vì chủ dự án đã chốt ngày 31/10 chỉ còn một não (§4.9); Mốc và Mới tập chỉ còn là não dự phòng khi
+  không có sự thật khớp. (2) Kế hoạch nói không cần migration, nhưng trang admin chỉ liệt kê dòng đang có nên phải có V121. (3) Làm gộp một lần thay vì deploy trước rồi làm não sau.
+- **Sàn đấu** (luật + quyết toán thật, phế 2%, 50 mức cược mỗi ghế; "người" là Mốc, không gạt chia bài): bot thắng, người mất 1,00 mức/ván ở bàn 2 (thắng 307/600), 1,80 mức/ván ở bàn 5 (124/600).
+  Bot nhả: người thắng 400/400, lãi 1,55 và 4,59 mức/ván. Mốc hơn Mới tập 1,07 và 1,73 mức/ván. Xì Tố lộ dần lá nên bot không biết kết cục ngay từ đầu như ở Liêng: số này là não
+  thuần; `win_deals` và mức nhả cộng thêm qua `TableDealer` như mọi game.
+- **Kiểm:** luật 62/62 (`HandKeys` so đủ 201.376 tay với `Hand.Key`; `SeatMemory.RaiseRange` khớp `Round.RaiseRange` trên hơn 10.000 lượt); bộ đọc so với luật trên 400 ván ngẫu nhiên, có tất tay,
+  úp, máy đánh hộ; bàn thật: bot đặt bàn, mua chip, chọn lá, cược, rời mang chip, 0 nước máy; bot chậm nhất vẫn chọn lá kịp; ván dàn sẵn giữ ở vòng cuối; cần gạt nhả tới được bot.
+  Toàn bộ bài bot và Xì Tố ở host 143/143 có PostgreSQL thật; `LiveMigration` + bot admin 18/18; kiến trúc 57/57; `test_service_tags` đạt. Không chạy trọn bộ CI.
+- **Đột biến (14, đều đỏ rồi khôi phục):** bỏ trần 20 mức · lá ghế úp còn trong bộ · nhả mà vẫn ở lại khi thắng · phe dẫn không bao giờ tố · bot với nhau úp khi bị tố · không đọc lá vòng mới · không xoá
+  cược vòng cũ · không đếm lần tố · không đọc nồi · không chờ lá đáp · không đặt hạn chọn lá · gửi `805` dạng mảng · không bao giờ "gần cuối" · không đọc sự thật.
+- 🔴 **Cạm bẫy:** (1) `'migration V121'` trượt `ck_cbs_updated_by` (`^(admin|worker):…`): bài không DB đều xanh, chỉ fixture PostgreSQL mới lộ, lên prod thì migrator dừng. (2) xUnit `-class` cộng `-method` là
+  GIAO: lượt đột biến đầu ba bài bàn thật không chạy, "không đọc sự thật" xanh giả; đọc tên bài đỏ mới thấy. (3) Git Bash lỗi `unexpected EOF` với heredoc dài có tiếng Việt và dấu `'`: dùng công cụ ghi tệp.
+
 ## 2026-11-05 — Bot Poker lên production (`943c84a`), kho bot 450; bot Poker còn TẮT chờ chủ dự án bật
 
 - **Việc**: chủ dự án "cho phép deploy". Gộp `origin/main` `3d2f0a4` (69 commit: xem giữa ván, mục admin Game bài, V210–V212) vào
@@ -109,7 +209,7 @@ Chi tiết: `THIET-KE-HU.md` (viết lại tại chỗ). Chỉ tài liệu — *
 - **Nghiệp vụ đổi**:
   - Hũ vẫn là con số ảo, vẫn chỉ nổ khi admin đặt lệnh.
   - Nổ thì chia cho **mọi người** cược cửa nổ theo tiền cược, khách ảo và người thật cùng một luật.
-  - Phần người thật là xu thật: `HouseCapital` → `PlayerMain`, một giao dịch mỗi lần nổ, tham chiếu `JackpotPop` (19), commit
+  - Phần người thật là xu thật: `HouseCapital` → `PlayerMain`, một giao dịch mỗi lần nổ, tham chiếu `JackpotPop` (24), commit
     ngay trước quyết toán ván nổ.
   - Bỏ cổng chặn người thật.
   - Thứ tự lúc khoá: chỉnh cầu > nổ hũ > auto thua. Xóc Đĩa không đặt bát khi nổ nên không huỷ vì chỉnh cầu / auto thua.
