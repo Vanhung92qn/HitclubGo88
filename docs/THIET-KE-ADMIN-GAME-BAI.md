@@ -1,0 +1,89 @@
+# Thiết kế: Mục admin "Game bài"
+Ngày: 2026-11-05 · Trạng thái: 🟡 ĐANG LÀM — bước 2 xong trên nhánh `work/card-watch`, bước 3–6 chưa làm.
+
+> Bối cảnh sandbox: xu ảo, chủ dự án = admin = người chơi duy nhất (`TINH-NANG-CHO-PHEP.md`). Xem bài úp ở trang admin là tính
+> năng được duyệt.
+
+## Mục lục
+1. Yêu cầu và plan đã duyệt
+2. Nguyên tắc
+3. Nguồn dữ liệu (V210)
+4. Bước 2 — Tổng quan + Bàn & ván dở (đã làm)
+5. Bước 3–6 (chưa làm)
+
+---
+
+## 1. Yêu cầu và plan đã duyệt
+
+Yêu cầu của chủ dự án (2026-11-02): "Mục Riêng Dành Cho game Bài, Quản Lý game Bài, Theo Dõi Thống Kê Game Bài, tất tần tật mọi
+thứ về game bài không bỏ xót gì, ví dụ như bàn dở thì trong admin cũng biết bàn nào bàn dở".
+
+Plan 6 bước, chủ dự án duyệt 2026-11-03 ("Duyệt, làm lần lượt"):
+
+| Bước | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | Vào giữa ván thấy bài trên bàn (server + client, cả 7 game) | **LIVE** 2026-11-05 (`NHAT-KY.md`) |
+| 2 | Nhóm menu "Game bài": Tổng quan + Bàn & ván dở (chỉ đọc DB) | Mã xong trên nhánh, chưa deploy |
+| 3 | Lịch sử ván + phát lại từ `card_round.record` | Chưa làm |
+| 4 | Thống kê + Người chơi game bài | Chưa làm |
+| 5 | Xem bàn trực tiếp (có bài úp) + thao tác: đóng bàn, huỷ ván kẹt, đóng/mở game bài | Chưa làm |
+| 6 | Vận hành: máy chủ bàn, lịch sử công tắc, ván cách ly, ván lâu, chip kẹt, mua chip, báo quây, nhật ký, đối soát gần nhất | Chưa làm |
+
+Hai lựa chọn chủ dự án đã chốt: xem bàn trực tiếp **hiện cả bài úp**; thao tác gồm **đóng bàn, huỷ ván bị kẹt, đóng/mở game bài**.
+
+## 2. Nguyên tắc
+
+- **Các trang đọc, không ghi.** `backoffice_app` chỉ có quyền `SELECT` theo cột trên các bảng bàn bài. Mỗi thao tác của bước 5
+  đi qua một hàm riêng (vai trò `NOLOGIN` riêng làm chủ) và ghi `audit.event`.
+- **Không chạm đường tiền.** Số tiền trên trang đọc từ cột đã quyết toán (`card_round.rake`, `card_round_seat.net`) và từ
+  `ledger.account.balance`; trang không tính lại tiền.
+- **Không lộ thứ không cần.** `card_round_seat.login_ip` và `device_id` không được cấp quyền đọc.
+- **Một ảnh chụp cho một trang.** "Bàn & ván dở" đọc bàn và ghế trong cùng một giao dịch `REPEATABLE READ`, để không bao giờ
+  hiện một ghế ở bàn mà lần đọc đó không liệt kê.
+- **"Hôm nay" tính từ 00:00 giờ Việt Nam** qua `BusinessCalendar` (quy tắc 14 của `CLAUDE.md`).
+- Bước 5 (xem bàn trực tiếp): host chỉ ghi trạng thái bàn ra DB **khi trang đang mở** — không tốn gì lúc không ai xem.
+
+## 3. Nguồn dữ liệu (V210)
+
+`V210_card_admin_read.sql` (EF `20261105000000_CardAdminRead`) cấp cho `backoffice_app` quyền đọc:
+
+| Bảng | Cột |
+|---|---|
+| `game.card_table` | id, game_id, host_slot, host_epoch, stake, seats, status, opened_at, closed_at, close_requested_at |
+| `game.card_round` | mọi cột trừ `hold_applied`, **có `record`** (bước 3 phát lại từ đây) |
+| `game.card_round_seat` | mọi cột trừ `login_ip`, `device_id` |
+| `game.card_seat` | mọi cột |
+| `game.card_host` | slot, state, epoch, heartbeat_at, ready_at, retire_by, suspect_at |
+| `game.card_host_switch`, `game.card_report` | mọi cột |
+| `game.card_buy_in` | seat_row_id, n, applied, refusal, intent, answered_at |
+
+Dải migration của làn này: **V210–V219**; mã EF từ `20261105000000`.
+
+Kiểm: `BackofficeSchemaTests.Column_privileges_are_the_current_set` có thêm 9 dòng V210 (gồm `login_ip`/`device_id` phải `false`).
+Ba truy vấn của trang đã chạy dưới `SET ROLE backoffice_app` trên DB production trong một giao dịch rồi `ROLLBACK` (2026-11-05):
+không lỗi quyền, dưới 0,1 s.
+
+## 4. Bước 2 — Tổng quan + Bàn & ván dở (đã làm)
+
+**Backend**
+- `Platform.Infrastructure/Backoffice/CardTablesAdmin.cs`:
+  - `GlanceAsync(since)` trả một `CardGameGlance` cho mỗi game.
+  - `OpenTablesAsync()` trả các `CardOpenTable`, mỗi bàn có `CardLiveRound` (ván đang chơi) và danh sách `CardTableSeat`.
+- `Platform.Admin/AdminCardTableEndpoints.cs`: `GET /api/admin/card-tables/overview` và `GET /api/admin/card-tables`. Cả hai cần
+  phiên đăng nhập admin.
+
+**Trang (SPA)**: nhóm menu mới **"Game bài"**, gồm "Tổng quan", "Bàn & ván dở", và hai trang cũ chuyển vào nhóm này: "Bot game
+bài", "Can thiệp game bài".
+- **Tổng quan** (`CardOverview.tsx`):
+  - 4 ô số: bàn mở / bàn đang có ván, người / bot đang ngồi, ván hôm nay / ván có người, phế hôm nay / ròng của người và bot.
+  - Hộp "Cần xem" nêu các trường hợp: ván cách ly, ván chơi quá 45 phút, công tắc đóng, ván huỷ-hoàn hôm nay.
+  - Bảng theo game: công tắc, bot, bàn, ván, huỷ · cách ly, phế (trong ngoặc là phần của ván dàn sẵn), ròng.
+- **Bàn & ván dở** (`CardTables.tsx`):
+  - Mọi bàn mở. Lọc theo game và theo bàn (mọi bàn / đang có ván / có người / chỉ bot).
+  - Mỗi bàn cho biết ván đang chơi (số ván, chạy bao lâu, mấy ghế được chia).
+  - Bấm vào một bàn để xem từng ghế: tên, BOT/TEST/VIP…, được chia hay ngồi xem, số dư ví, ngồi được bao lâu.
+- Hai trang tự làm mới mỗi 5 giây. Phần dùng chung (tên game, định dạng tiền và giờ, nhãn người chơi) ở `cardGames.ts`.
+
+## 5. Bước 3–6 (chưa làm)
+
+Ghi thiết kế vào đây khi bắt đầu từng bước.

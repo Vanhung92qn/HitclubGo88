@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mục admin "Game bài": Tổng quan + Bàn & ván dở (bước 2 của plan)
+
+Plan và nguyên tắc: `THIET-KE-ADMIN-GAME-BAI.md`. Nhánh `work/card-watch`, **chưa deploy**.
+
+- **Việc gì**: một nhóm menu mới "Game bài" trong trang admin, gồm:
+  - "Tổng quan": mỗi game cho biết công tắc, bot, bàn mở, ván đang chơi, ai ngồi, và từ 00:00 hôm nay: ván xong, ván có người,
+    huỷ, cách ly, phế (phần ván dàn sẵn riêng), ròng của người và của bot. Có hộp "Cần xem".
+  - "Bàn & ván dở": mọi bàn mở, bàn nào đang có ván và chạy bao lâu, ai ngồi ghế nào.
+  - "Bot game bài" và "Can thiệp game bài" chuyển vào nhóm này.
+- **Tệp chính**:
+  - `Platform.Infrastructure/Backoffice/CardTablesAdmin.cs`, `Platform.Admin/AdminCardTableEndpoints.cs`.
+  - SPA: `CardOverview.tsx`, `CardTables.tsx`, `cardGames.ts`, `api.ts`, `App.tsx`.
+  - Migration: `V210_card_admin_read.sql` (EF `20261105000000_CardAdminRead`).
+- **Nghiệp vụ**: không đổi. Các trang chỉ đọc. `backoffice_app` được quyền `SELECT` theo cột (V210); không đọc được
+  `card_round_seat.login_ip` / `device_id`, không ghi được gì.
+- **Kiểm**:
+  - Backend build OK; SPA `tsc --noEmit` + `vite build` OK.
+  - Ba truy vấn của trang chạy dưới `SET ROLE backoffice_app` trên DB production, sau khi áp V210 trong một giao dịch rồi
+    `ROLLBACK`: 7 game, 158 ghế, 101 bàn, không lỗi quyền.
+  - 9 dòng mới của `BackofficeSchemaTests.Column_privileges_are_the_current_set` kiểm cùng cách đó: khớp cả 9.
+  - Đột biến: không áp V210 thì dòng `record` / `net` / `status` SELECT đỏ (quyền `false`).
+- **Cạm bẫy**:
+  - PG thử cục bộ (`C:\pg-test`) đang tắt, nên bộ test DB chưa chạy ở máy này.
+  - Ròng của bot chỉ tính ở các ván có người. Ván chỉ có bot (dàn sẵn) chỉ chuyển tiền từ ví bot sang nhà cái, nên được tách ra
+    thành "Phế (dàn sẵn)".
+
 ## 2026-11-03 — Vào giữa ván thấy bài trên bàn, cả 7 game bài (bước 1 của plan mục admin Game bài)
 
 Chủ dự án (2026-11-02, sau khi chơi): "đang đánh dở tôi vào thì thấy họ đánh dở, phải hiển thị được bài trên bàn đánh dở". Duyệt

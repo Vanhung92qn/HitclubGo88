@@ -1202,3 +1202,72 @@ export function orderSlotSpin(id: number, username: string, symbols: number[] | 
 export function cancelSlotOrder(id: number, username: string): Promise<Result<null>> {
   return slotWrite(`/api/admin/slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
 }
+
+// ---- The "Game bài" section (docs/THIET-KE-ADMIN-GAME-BAI.md): every card game at a glance, every open table (V210). ----
+
+export interface CardGameGlance {
+  gameId: number
+  open: boolean
+  botsOn: boolean | null
+  tables: number
+  inPlay: number
+  oldestInPlaySince: string | null
+  peopleSeated: number
+  botsSeated: number
+  settled: number
+  withPeople: number
+  voided: number
+  quarantined: number
+  rake: number
+  stagedRake: number
+  peopleNet: number
+  botNet: number
+  people: number
+}
+
+export interface CardOverview {
+  at: string
+  since: string
+  games: CardGameGlance[]
+}
+
+export interface CardTableSeat {
+  seat: number
+  playerId: number
+  username: string
+  displayName: string
+  kind: number
+  label: number | null
+  seatedAt: string
+  balance: number
+  dealt: boolean
+}
+
+export interface CardOpenTable {
+  tableId: number
+  gameId: number
+  stake: number
+  seats: number
+  hostSlot: number
+  openedAt: string
+  closeRequestedAt: string | null
+  round: { roundId: number; heldAt: string; dealt: number; hold: number } | null
+  lastRoundEnded: string | null
+  roundsSettled: number
+  players: CardTableSeat[]
+}
+
+export interface CardTables {
+  at: string
+  tables: CardOpenTable[]
+}
+
+export async function getCardOverview(): Promise<Result<CardOverview>> {
+  const res = await fetch('/api/admin/card-tables/overview', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardOverview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getCardTables(): Promise<Result<CardTables>> {
+  const res = await fetch('/api/admin/card-tables', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CardTables } : { ok: false, error: await errorCode(res), status: res.status }
+}

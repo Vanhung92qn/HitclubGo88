@@ -33,6 +33,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<JackpotPopAdmin>();
         services.AddSingleton<CardDealAdmin>();
         services.AddSingleton<CardBotAdmin>();
+        services.AddSingleton<CardTablesAdmin>();
         services.AddSingleton<TrenDuoiAdmin>();
         return services;
     }

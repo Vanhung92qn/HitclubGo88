@@ -526,5 +526,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | Blackjack (gid 13; họ game, một bản) / nhà cái Xì Dách (hai lá đầu) | `Blackjack` (`Games.Blackjack`) / `DealerHasBlackjack` (`Hand.IsBlackjack`) | | rút / ngưng / gấp đôi / tách / bảo hiểm / chịu thua / lấy tiền hoà | `MoveKind` (`Hit` · `Stand` · `DoubleDown` · `Split` · `Insurance` · `Surrender` · `EvenMoney`) |
 | pha kiểm tra (bảo hiểm, chịu thua, 7 s) / lượt nhà cái / một tay đã chơi / lượt đang ở đâu | `RoundPhase.Checking` / `RoundPhase.DealerTurn` / `PlayedHand` / `TurnAt` | | cược đôi (vào hai lá đầu của một ghế) / ghế rời ván sớm, tiền đã xong | `PairBet` (`PairResult`, `Hand.IsPair`) / `SeatExit` (`Surrendered` · `EvenMoney`) |
 | phần cược còn mở (đúng số dư ký quỹ ván) / tiền vào ký quỹ · rời ký quỹ · về ví của một nước | `OpenStake` / `MoveResult` (`Charged` · `Released` · `Paid`) | | giới hạn một bàn (tiền ngồi, cược tối đa) | `TableLimits` (`MinimumMoney`, `MaximumBet`) |
+| mục admin "Game bài" (chỉ đọc, V210) / một game nhìn nhanh (bây giờ + từ 00:00) | `CardTablesAdmin` / `CardGameGlance` | | một bàn đang mở / ván đang chơi của nó / một ghế đang ngồi | `CardOpenTable` / `CardLiveRound` / `CardTableSeat` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
