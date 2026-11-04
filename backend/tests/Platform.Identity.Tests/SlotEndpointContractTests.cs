@@ -31,6 +31,24 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
         KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
     ];
 
+    /// <summary>A Dragon Ball grid of distinct columns, row by row as a spin's <c>sbs</c>: bottom row, middle row, top row.</summary>
+    private static readonly short[] DragonGrid =
+    [
+        DragonBallMachine.Goku, DragonBallMachine.Vegeta, DragonBallMachine.Piccolo, DragonBallMachine.Times3, DragonBallMachine.Frieza,
+        DragonBallMachine.Gohan, DragonBallMachine.Wild, DragonBallMachine.Frieza, DragonBallMachine.Times5, DragonBallMachine.Times10,
+        DragonBallMachine.Piccolo, DragonBallMachine.Gohan, DragonBallMachine.Goku, DragonBallMachine.Frieza, DragonBallMachine.Times3,
+    ];
+
+    /// <summary>The same grid as Dragon Ball's history detail lays it: reel by reel, bottom row first.</summary>
+    private static readonly short[] DragonGridByReel =
+    [
+        DragonBallMachine.Goku, DragonBallMachine.Gohan, DragonBallMachine.Piccolo,
+        DragonBallMachine.Vegeta, DragonBallMachine.Wild, DragonBallMachine.Gohan,
+        DragonBallMachine.Piccolo, DragonBallMachine.Frieza, DragonBallMachine.Goku,
+        DragonBallMachine.Times3, DragonBallMachine.Times5, DragonBallMachine.Frieza,
+        DragonBallMachine.Frieza, DragonBallMachine.Times10, DragonBallMachine.Times3,
+    ];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -46,6 +64,7 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
         await world.SpinAsync(KimCuongMachine.Gid, 100, [.. Enumerable.Range(0, 20)], TwoPurple);
         await world.SpinAsync(MiniPokerMachine.Gid, 100, [0], Nothing);
         var queens = await world.SpinAsync(MiniPokerMachine.Gid, 1_000, [0], Queens);
+        await world.SpinAsync(DragonBallMachine.Gid, 100, [.. Enumerable.Range(0, 27)], DragonGrid);
         var after = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
         using var kim = JsonDocument.Parse(await GetAsync(client, History(KimCuongMachine.Gid, 0), access));
@@ -56,7 +75,8 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(80, item.GetProperty("money").GetInt64());
         Assert.Equal(2_000, item.GetProperty("totalBet").GetInt64());
         Assert.Equal(20, item.GetProperty("numLines").GetInt32());
-        Assert.Equal(9, item.GetProperty("symbols").GetArrayLength());
+        // Kim Cương's detail lays the grid as the machine did: the symbols as in sbs.
+        Assert.Equal(TwoPurple, SymbolsOf(item));
         Assert.Equal("""[{"id":2},{"id":14}]""", item.GetProperty("payoutLines").GetRawText());
         Assert.InRange(item.GetProperty("createdTime").GetInt64(), before - 2_000, after + 2_000);
 
@@ -64,12 +84,22 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(2, poker.RootElement.GetProperty("data").GetProperty("count").GetInt64());
         Assert.Equal(queens, poker.RootElement.GetProperty("data").GetProperty("items")[0].GetProperty("sessionId").GetInt64());
         Assert.Equal(2_500, poker.RootElement.GetProperty("data").GetProperty("items")[0].GetProperty("money").GetInt64());
+        Assert.Equal(Queens, SymbolsOf(poker.RootElement.GetProperty("data").GetProperty("items")[0]));
+
+        // Dragon Ball's detail fills its cells reel by reel (DragonBallBetHistoryDetail.ts:51-60), not row by row as sbs: sent as
+        // sbs, the detail showed another grid than the one the player saw (the real client, 2026-11-05).
+        using var dragon = JsonDocument.Parse(await GetAsync(client, History(DragonBallMachine.Gid, 0), access));
+        var dragonItem = dragon.RootElement.GetProperty("data").GetProperty("items")[0];
+        Assert.Equal(DragonGridByReel, SymbolsOf(dragonItem));
+        Assert.Equal(27, dragonItem.GetProperty("numLines").GetInt32());
+        Assert.Equal(100, dragonItem.GetProperty("totalBet").GetInt64());
 
         // The client's skip is 6 × (page − 1): a page past the last is empty, and an array (Dragon Ball reads its length unchecked).
         using var past = JsonDocument.Parse(await GetAsync(client, History(MiniPokerMachine.Gid, 6), access));
         Assert.Equal(0, past.RootElement.GetProperty("data").GetProperty("items").GetArrayLength());
-        using var none = JsonDocument.Parse(await GetAsync(client, History(DragonBallMachine.Gid, 0), access));
+        using var none = JsonDocument.Parse(await GetAsync(client, History(DragonBallMachine.Gid, 0), other));
         Assert.Equal(JsonValueKind.Array, none.RootElement.GetProperty("data").GetProperty("items").ValueKind);
+        Assert.Equal(0, none.RootElement.GetProperty("data").GetProperty("items").GetArrayLength());
 
         // Another player's popup is its own.
         using var others = JsonDocument.Parse(await GetAsync(client, History(MiniPokerMachine.Gid, 0), other));
@@ -147,6 +177,8 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
     }
 
     private static string History(short game, int skip) => $"/gw/sa/?command=fetchSlotMachineHistory&assetId=1&limit=6&skip={skip}&gameId={game}";
+
+    private static short[] SymbolsOf(JsonElement item) => [.. item.GetProperty("symbols").EnumerateArray().Select(symbol => (short)symbol.GetInt32())];
 
     private static async Task<SpinWorld> WorldAsync(ApiOverDatabase api, string username)
     {

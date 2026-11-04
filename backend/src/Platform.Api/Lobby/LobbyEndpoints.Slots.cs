@@ -15,19 +15,19 @@ public static partial class LobbyEndpoints
 {
     private static async Task<object> SlotHistoryAsync(HttpContext http, Session session, SlotHistoryStore slots)
     {
-        if (GameOf(http.Request.Query) is not { } game)
+        if (MachineOf(http.Request.Query) is not { } machine)
         {
             return new Reply<SlotHistoryData>(0, new SlotHistoryData(0, []));
         }
 
         var (limit, skip) = SlotPage(http.Request.Query);
-        var (items, count) = await slots.ReadHistoryAsync(session.PlayerId, game, limit, skip, http.RequestAborted);
+        var (items, count) = await slots.ReadHistoryAsync(session.PlayerId, machine.GameId, limit, skip, http.RequestAborted);
         return new Reply<SlotHistoryData>(0, new SlotHistoryData(count, [.. items.Select(spin => new SlotHistoryItem(
             spin.SpinId,
             spin.Stake,
             spin.Paid,
             spin.At.ToUnixTimeMilliseconds(),
-            spin.Symbols,
+            machine.HistorySymbols(spin.Symbols),
             spin.TotalBet,
             spin.NumLines,
             [.. spin.PaidLines.Select(line => new SlotPayoutLine(line))]))]));
@@ -35,19 +35,19 @@ public static partial class LobbyEndpoints
 
     private static async Task<object> SlotTopAsync(HttpContext http, SlotHistoryStore slots)
     {
-        if (GameOf(http.Request.Query) is not { } game)
+        if (MachineOf(http.Request.Query) is not { } machine)
         {
             return new Reply<SlotTopData>(0, new SlotTopData(0, []));
         }
 
         var (limit, skip) = SlotPage(http.Request.Query);
-        var (items, count) = await slots.ReadTopAsync(game, limit, skip, http.RequestAborted);
+        var (items, count) = await slots.ReadTopAsync(machine.GameId, limit, skip, http.RequestAborted);
         return new Reply<SlotTopData>(0, new SlotTopData(count, [.. items.Select(spin => new SlotTopItem(
             spin.Stake, spin.DisplayName, spin.Paid, spin.Description, spin.At.ToUnixTimeMilliseconds()))]));
     }
 
-    private static short? GameOf(IQueryCollection query) =>
-        short.TryParse(query["gameId"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var game) && SlotMachines.Of(game) is not null ? game : null;
+    private static ISlotMachine? MachineOf(IQueryCollection query) =>
+        short.TryParse(query["gameId"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var game) ? SlotMachines.Of(game) : null;
 
     /// <summary>The client's page is 6 and its skip a multiple of 6 (MiniPokerBetHistoryView.ts:82); anything else is held to what the page can bear.</summary>
     private static (int Limit, int Skip) SlotPage(IQueryCollection query) => (

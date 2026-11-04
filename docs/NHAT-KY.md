@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mini Slot thử trên client thật (production); sửa thứ tự `symbols` của lịch sử Dragon Ball (nhánh `game/minislot`, chưa deploy)
+
+- **Việc:** chơi cả ba game trên `varder4.online` bằng Chrome DevTools như người chơi, tài khoản thử `e2e636758449` (đã đánh dấu thử). Đặt ba lệnh nổ hũ bằng `game.admin_order_slot_spin` (sandbox cho phép), rồi đối chiếu sổ trên DB production.
+- **Đạt:**
+  - Mini Poker 26 lượt ở mức 100 và 1K, có Siêu Tốc và Tự Quay (7 lượt, đủ 7 câu trả lời). Lịch sử, xếp hạng và sang trang đúng. Màn NỔ HŨ 10♣ J♣ Q♣ K♣ 9♣ hiện 5.000.130.
+  - Kim Cương 13 lượt, gồm 20 dòng và 10 dòng lẻ (`ls` 0,2,…,18). Dòng trúng đối chiếu từng ô với `TheLines`. Chi tiết lịch sử đúng lưới. NỔ HŨ 512.980, tức hũ 500.220 cộng 7 dòng Wild.
+  - Dragon Ball 22 lượt. Hệ số ×5 và ×9 đúng, dòng 24 và 25 (bảy dòng server thêm) vẽ được nhờ `ls` của 1300. JACKPOT 500.025.
+- **Kiểm sổ:**
+  - Ví 56.007.575 bằng mức cấp cộng tiền ròng của 61 lượt.
+  - Ba lệnh ép áp đúng lượt (#45, #58, #80), không còn lệnh chờ.
+  - Ba hũ vừa nổ về đúng mầm.
+  - `reconcile` sạch: 13.907 tài khoản, 607.509 giao dịch.
+- **Lỗi tìm thấy:** chi tiết lịch sử Dragon Ball hiện một lưới khác lưới đã quay. Màn chi tiết đặt ký hiệu n vào ô `dragonBall_SlotMachineItemView[n]` (`DragonBallBetHistoryDetail.ts:51-60`), và prefab xếp các ô theo cuộn (cuộn × 3 + hàng, hàng dưới trước; đọc tọa độ trên client thật). Server gửi `symbols` như `sbs`, tức theo hàng. Mini Poker và Kim Cương thì đúng như `sbs`.
+- **Sửa:** `ISlotMachine.HistorySymbols`, mỗi bản tự nói thứ tự lịch sử của nó: Dragon Ball đổi sang theo cuộn, hai bản kia giữ nguyên. `fetchSlotMachineHistory` gửi theo thứ tự đó. Tầng họ vẫn không ghi gid.
+- **Test và đột biến:**
+  - Test đơn vị `Dragon_ball_history_lays_the_grid_reel_by_reel_and_the_others_as_spun`.
+  - `SlotEndpointContractTests` 4/4 trên PostgreSQL thật, khẳng định đủ thứ tự Dragon Ball, Kim Cương và Mini Poker.
+  - Đột biến (đều đỏ): máy Dragon Ball xếp theo hàng; endpoint gửi lại `spin.Symbols` (server trả `[0,1,2,4,8,…]` thay vì `[0,3,2,1,7,…]`).
+  - `Games.Slots.Tests` 49/49, build cả solution sạch.
+- **Cạm bẫy khi thử:**
+  - Cửa sổ Chrome bị che chạy 1 khung/giây. Cuộn của client trôi theo khung chứ không theo thời gian, nên một lượt quay kéo dài 38 s. Đưa trang lên trước thì về 143 khung/giây.
+  - Client tự hỏi `310` khoảng 15 s một lần, nên thỉnh thoảng nhãn tiền đổi trước khi cuộn dừng. Đó là hành vi của client, server không đẩy số dư cho lượt quay.
+  - "Tổng Cược" của lịch sử Kim Cương không có dấu phẩy vì client dùng `toString()` (`KimCuongBetHistoryItemView.ts:66`).
+
+---
+
 ## 2026-11-05 — Bot Poker lên production (`943c84a`), kho bot 450; bot Poker còn TẮT chờ chủ dự án bật
 
 - **Việc**: chủ dự án "cho phép deploy". Gộp `origin/main` `3d2f0a4` (69 commit: xem giữa ván, mục admin Game bài, V210–V212) vào

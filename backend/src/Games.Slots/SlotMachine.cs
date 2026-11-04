@@ -43,6 +43,12 @@ public interface ISlotMachine
 
     /// <summary>The "Loại" column of the ranking (<c>description</c>): always text, for the client calls toString() on it.</summary>
     string Describe(IReadOnlyList<short> symbols, bool jackpot);
+
+    /// <summary>
+    /// These symbols in the order this version's history detail lays them (<c>fetchSlotMachineHistory</c>'s <c>symbols</c>):
+    /// the detail fills its cells in its own order, which need not be the order of a spin's <c>sbs</c>.
+    /// </summary>
+    IReadOnlyList<short> HistorySymbols(IReadOnlyList<short> symbols);
 }
 
 /// <summary>Every version of the family this server runs. Another version joins here, and nowhere else in the family.</summary>

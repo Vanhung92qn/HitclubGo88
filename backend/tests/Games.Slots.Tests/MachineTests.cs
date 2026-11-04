@@ -306,6 +306,23 @@ public sealed class MachineTests
     }
 
     [Fact]
+    public void Dragon_ball_history_lays_the_grid_reel_by_reel_and_the_others_as_spun()
+    {
+        // Each cell names its own place: row × 5 + reel, as a spin's sbs runs.
+        short[] spun = [.. Enumerable.Range(0, 15).Select(cell => (short)cell)];
+
+        // The detail's cell n is reel × 3 + row, bottom row first (DragonBallBetHistoryDetail.ts:51-60).
+        short[] laid = [0, 5, 10, 1, 6, 11, 2, 7, 12, 3, 8, 13, 4, 9, 14];
+        Assert.Equal(laid, DragonBall.HistorySymbols(spun));
+        Assert.Throws<ArgumentException>(() => DragonBall.HistorySymbols([.. spun.Take(9)]));
+
+        short[] grid = [.. Enumerable.Range(0, 9).Select(cell => (short)cell)];
+        Assert.Equal(grid, SlotMachines.Of(KimCuongMachine.Gid)!.HistorySymbols(grid));
+        short[] hand = [1, 2, 3, 4, 5];
+        Assert.Equal(hand, SlotMachines.Of(MiniPokerMachine.Gid)!.HistorySymbols(hand));
+    }
+
+    [Fact]
     public void Every_machine_pays_whole_amounts_at_every_stake()
     {
         var random = new SeededRandom(5);

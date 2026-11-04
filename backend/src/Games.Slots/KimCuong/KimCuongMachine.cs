@@ -106,6 +106,9 @@ public sealed class KimCuongMachine : ISlotMachine
 
     public string Describe(IReadOnlyList<short> symbols, bool jackpot) => jackpot ? "Nổ Hũ" : "Thắng";
 
+    /// <summary>The grid as in <c>sbs</c>: the detail lays it as the machine did (seen on the real client, 2026-11-05).</summary>
+    public IReadOnlyList<short> HistorySymbols(IReadOnlyList<short> symbols) => symbols;
+
     // The Wild stands for any symbol; a line takes the best row of the table it can read as. Two of a kind count from the left.
     private static int BestRate(short a, short b, short c)
     {

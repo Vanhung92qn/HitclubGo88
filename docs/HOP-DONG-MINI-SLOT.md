@@ -84,7 +84,7 @@ Cùng `GET /gw/sa/?command=…` có đăng nhập, như các lệnh sảnh (`Pla
 | `betting` | mức cược | cả ba |
 | `money` | tiền thắng | cả ba |
 | `createdTime` | thời điểm (`new Date(…)`) | cả ba |
-| `symbols` | như `sbs` | cả ba |
+| `symbols` | MP, KC: như `sbs`. DB: **theo cuộn**, hàng dưới trước, `symbols[cuộn × 3 + hàng] = sbs[hàng × 5 + cuộn]` — màn chi tiết đặt ký hiệu n vào ô `dragonBall_SlotMachineItemView[n]` (`DB/DragonBallBetHistoryDetail.ts:51-60`), prefab xếp ô theo cuộn (đọc trên client thật 2026-11-05); `sbs` thì theo hàng (`DB/DragonBall_SlotMachineCmp.ts:58`). Mỗi bản tự nói thứ tự của nó: `ISlotMachine.HistorySymbols` | cả ba |
 | `totalBet`, `numLines` | tổng cược, số dòng | KC, DB (`KC/KimCuongBetHistoryView.ts:111-112`) |
 | `payoutLines:[{id}]` | dòng trúng, `id` = `lid` | KC, DB (`KC/KimCuongBetHistoryView.ts:119-122`) |
 

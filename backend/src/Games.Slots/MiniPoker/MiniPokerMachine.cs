@@ -121,4 +121,7 @@ public sealed class MiniPokerMachine : ISlotMachine
     }
 
     public string Describe(IReadOnlyList<short> symbols, bool jackpot) => jackpot ? "Nổ Hũ" : Words[Hand.Rank(symbols)];
+
+    /// <summary>The five cards in the order dealt, as in <c>sbs</c> (seen on the real client, 2026-11-05).</summary>
+    public IReadOnlyList<short> HistorySymbols(IReadOnlyList<short> symbols) => symbols;
 }

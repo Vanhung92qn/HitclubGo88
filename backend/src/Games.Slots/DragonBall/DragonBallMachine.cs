@@ -121,6 +121,32 @@ public sealed class DragonBallMachine : ISlotMachine
     public string Describe(IReadOnlyList<short> symbols, bool jackpot) => jackpot ? "Nổ Hũ" : "Thắng";
 
     /// <summary>
+    /// Reel by reel, bottom row first: the detail puts symbol n in <c>dragonBall_SlotMachineItemView[n]</c>
+    /// (DragonBallBetHistoryDetail.ts:51-60), and the prefab orders those cells reel × 3 + row (read off the real client,
+    /// 2026-11-05), while a spin's <c>sbs</c> runs row by row (DragonBall_SlotMachineCmp.ts:58). Sent as <c>sbs</c>, the detail
+    /// showed another grid than the one the player saw.
+    /// </summary>
+    public IReadOnlyList<short> HistorySymbols(IReadOnlyList<short> symbols)
+    {
+        ArgumentNullException.ThrowIfNull(symbols);
+        if (symbols.Count != LineGrid.Rows * ReelCount)
+        {
+            throw new ArgumentException($"A Dragon Ball grid has {LineGrid.Rows * ReelCount} symbols, not {symbols.Count}.", nameof(symbols));
+        }
+
+        var laid = new short[symbols.Count];
+        for (var reel = 0; reel < ReelCount; reel++)
+        {
+            for (var row = 0; row < LineGrid.Rows; row++)
+            {
+                laid[reel * LineGrid.Rows + row] = LineGrid.Cell(symbols, ReelCount, reel, row);
+            }
+        }
+
+        return laid;
+    }
+
+    /// <summary>
     /// The two multipliers of the middle row. "Hệ số nhân sẽ mất giá trị nếu Frieza đứng trước" (tut_2.png): Frieza on the
     /// fourth reel leaves nothing to multiply; on the fifth, the fourth still counts (docs/THIET-KE-MINI-SLOT.md Q5).
     /// </summary>
