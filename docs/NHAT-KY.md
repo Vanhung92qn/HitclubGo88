@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Hũ Mô hình A bản 2: chia cả người thật (thiết kế, chủ dự án duyệt)
+
+Chi tiết: `THIET-KE-HU.md` (viết lại tại chỗ). Chỉ tài liệu — **mã chưa đổi**; mã làm trên nhánh `work/jackpot-wallet-share`
+(lõi + Rồng Hổ làm mẫu, rồi Bầu Cua, Xóc Đĩa, Roulette). Đưa lên `main` trước để làn Aviator làm hũ theo bản mới.
+
+- **Nghiệp vụ đổi**:
+  - Hũ vẫn là con số ảo, vẫn chỉ nổ khi admin đặt lệnh.
+  - Nổ thì chia cho **mọi người** cược cửa nổ theo tiền cược, khách ảo và người thật cùng một luật.
+  - Phần người thật là xu thật: `HouseCapital` → `PlayerMain`, một giao dịch mỗi lần nổ, tham chiếu `JackpotPop` (19), commit
+    ngay trước quyết toán ván nổ.
+  - Bỏ cổng chặn người thật.
+  - Thứ tự lúc khoá: chỉnh cầu > nổ hũ > auto thua. Xóc Đĩa không đặt bát khi nổ nên không huỷ vì chỉnh cầu / auto thua.
+- **Đánh đổi**:
+  - Trả hũ bằng giao dịch riêng, không gộp vào quyết toán: sổ cái không lồng được hai giao dịch trong một giao dịch DB (một lời
+    gọi = một khoá). Gộp bút toán vào quyết toán thì đối soát ván và nén P7b phải biết về hũ. Giao dịch tham chiếu lần nổ không
+    bao giờ bị nén.
+  - Trả trước quyết toán chứ không lúc khoá: số dư không nhảy trước khi lộ kết quả, và khung trả tiền đọc được số dư đã gồm hũ
+    (client không cộng số dư từ khung nổ).
+- **Bỏ**: trần thưởng theo cược + "đại gia ảo dồn cửa" (chủ dự án: hũ không tự nổ, admin chọn lúc nổ là đủ kiểm soát).
+- **Tệp**: `THIET-KE-HU.md`, `TINH-NANG-CHO-PHEP.md` (dòng hũ), `README.md`, bảng thuật ngữ `CLAUDE.md`.
+
 ## 2026-11-05 — Mục admin "Game bài": trang Vận hành + lưu lượt đối soát (bước 6, cuối plan)
 
 Chi tiết: `THIET-KE-ADMIN-GAME-BAI.md` §8–§9. Nhánh `work/card-watch`, **chưa deploy**. Migration V212

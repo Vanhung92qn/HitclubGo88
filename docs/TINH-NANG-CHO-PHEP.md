@@ -27,7 +27,7 @@ KHÔNG áp dụng ở dự án này.**
 | **Lái cầu theo quỹ** (steer-by-fund / counter) | Nghiêng xác suất / kết quả theo số dư quỹ nhà cái hoặc quỹ bot |
 | **Chỉnh tỉ lệ thắng/thua, RTP, edge** | Đặt tỉ lệ thắng của người chơi / bot theo ý |
 | **Auto-lose / Auto-win** | Ép một tài khoản thua (hoặc thắng) một chuỗi ván |
-| **Hũ / Jackpot ẢO + admin set nổ** | Hũ hiển thị; admin bấm cho "nổ"; chia cho danh tính ảo |
+| **Hũ / Jackpot ẢO + admin set nổ** | Hũ hiển thị; admin bấm cho "nổ"; chia cho mọi người cược cửa nổ theo tiền cược — danh tính ảo chỉ hiển thị, người thật nhận xu qua sổ cái (bản 2, chủ dự án duyệt 2026-11-05) |
 | **Set / điều chỉnh quỹ** | Đặt số dư quỹ bot, nhà cái, quỹ đám đông |
 | **Thao túng cầu hiển thị** | Sửa lịch sử cầu / kết quả mà client hiển thị |
 | **Bias chia bài** (game bài) | Ưu tiên chia bài đẹp theo nhãn tài khoản: **TEST > BOT > USER** (VIP, admin và tài khoản chưa gắn nhãn = USER — VIP bỏ khỏi thang 2026-10-29 theo lời chủ dự án; TEST = tài khoản thử/demo của chủ dự án, nhận bài đẹp nhất — thay nhãn "marketing" đã bỏ 2026-10-26, V042). **Đã làm 2026-10-28** cùng "set bài một ván" — trang admin "Can thiệp game bài", `docs/THIET-KE-CAN-THIEP-GAME-BAI.md`. Từ 2026-10-29 mỗi game chọn được thứ tự: TEST trước / BOT trước / Tuỳ chỉnh (V097) |
@@ -46,8 +46,9 @@ Gặp một tính năng **cùng loại** (can thiệp kết quả / quỹ / cầ
      vẫn đi qua đúng **6 bảo đảm đường tiền + sổ kép cân bằng** (`CLAUDE.md §3`). Ép kết quả chỉ đổi
      *kết cục*, không đổi *cách ghi sổ*. Set quỹ đi qua sổ cái (giao dịch `adjustment`/phát xu), không
      `UPDATE` số dư thẳng.
-   - Hũ / jackpot **ảo** theo thiết kế là **NGOÀI sổ cái thật** (Mô hình A, `docs/THIET-KE-HU.md`):
-     chia cho danh tính ảo, không in xu thật. Đó là **cố ý**, không phải lỗ hổng cần vá.
+   - Con số hũ / jackpot **ảo** theo thiết kế là **NGOÀI sổ cái thật** (Mô hình A, `docs/THIET-KE-HU.md`):
+     phần chia cho danh tính ảo chỉ hiển thị, không in xu thật. Đó là **cố ý**, không phải lỗ hổng cần vá.
+     Phần chia cho **người thật** (bản 2) là xu thật nhà cái trả, đi qua sổ cái như mọi khoản tiền.
 3. ✅ Nghiệp vụ còn mơ hồ (mức cược, luật game, hình gói tin) thì **vẫn hỏi** — chỉ đừng hỏi lại
    "có được can thiệp không".
 
