@@ -96,6 +96,25 @@ internal sealed class SlotWorld
         await insert.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    /// <summary>A bot of the card reserve: a player of kind 2 with its live login and these funds.</summary>
+    public async Task<TestPlayer> BotAsync(long funds, CancellationToken cancellationToken)
+    {
+        var bot = await Players.PlayerAsync(funds, cancellationToken);
+        await using var kind = Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 2 WHERE id = {bot.Id}");
+        Assert.Equal(1, await kind.ExecuteNonQueryAsync(cancellationToken));
+        return bot;
+    }
+
+    /// <summary>A game's bots, on or off, as the admin page sets them.</summary>
+    public async Task SetBotsAsync(short game, bool enabled, CancellationToken cancellationToken)
+    {
+        await using var upsert = Db.Admin.CreateCommand(
+            "INSERT INTO game.slot_bots (game_id, enabled, changed_by) VALUES ($1, $2, 'the tests') ON CONFLICT (game_id) DO UPDATE SET enabled = $2");
+        upsert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = game });
+        upsert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
+        await upsert.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     /// <summary>What the jackpot of the game and stake holds in the ledger; 0 before its first spin.</summary>
     public async Task<long> PoolAsync(short game, long stake, CancellationToken cancellationToken) =>
         await Db.Ledger.FindBalanceAsync(AccountKind.SlotJackpot, await PoolIdAsync(game, stake), cancellationToken) ?? 0;

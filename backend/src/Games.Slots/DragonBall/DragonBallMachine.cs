@@ -47,7 +47,11 @@ public sealed class DragonBallMachine : ISlotMachine
     /// <summary>Reels 1–3: the weights the owner approved (docs/THIET-KE-MINI-SLOT.md §3).</summary>
     public static readonly WeightedSymbols PayReel = new((Goku, 2), (Vegeta, 2), (Piccolo, 4), (Gohan, 14), (Wild, 1), (Frieza, 8));
 
-    /// <summary>Reels 4–5 hold only these (DragonBall_SlotMachineItemView.ts:56).</summary>
+    /// <summary>
+    /// Reels 4–5 hold only these: the multiplier reels of the help (tut_2.png) and of the approved design (docs/THIET-KE-MINI-SLOT.md §3).
+    /// The client has the same set as <c>limited_random_symbols</c> (DragonBall_SlotMachineItemView.ts:56), but draws it only with
+    /// <c>is_limit_random</c> on, which no prefab turns on: while spinning, any symbol shows on any reel.
+    /// </summary>
     public static readonly WeightedSymbols MultiplierReel = new((Frieza, 60), (Times3, 10), (Times5, 4), (Times10, 1));
 
     private static readonly WeightedSymbols[] Reels = [PayReel, PayReel, PayReel, MultiplierReel, MultiplierReel];

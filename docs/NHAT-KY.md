@@ -5,6 +5,52 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mini Slot: bot quay hũ (3% mầm/ngày), trang admin làm lại bằng ảnh client, lỗi "Không đọc được bảng" (nhánh `game/minislot`, chưa deploy)
+
+- **Yêu cầu của chủ dự án:**
+  - Hũ "rai rai tăng nhẹ, lâu lâu cho bot nổ".
+  - Duyệt "Hũ tăng mỗi ngày 3%".
+  - Trang admin Mini Slot làm lại "đẹp, hiện đại, gọn", dùng ảnh của client.
+  - Lỗi `Không đọc được bảng: error`, HTTP 502.
+- **Lỗi 502:**
+  - Caddy báo `connect: connection refused` tới container admin lúc 2026-11-04T20:14:07Z. Đúng giây đó admin, api, worker và gamehost-green khởi động lại (đợt deploy bot Poker). Trong 12 giờ chỉ có đúng 1 lần 502.
+  - Lỗi thật nằm ở trang: lần đọc thành công không xoá dòng lỗi, nên một lần hỏng lúc deploy treo dòng lỗi mãi.
+  - Trang mới báo "Mất kết nối — đang thử lại" chỉ khi lần đọc gần nhất hỏng, và tự hết khi đọc lại được.
+- **Bot quay hũ** (thiết kế ở `docs/THIET-KE-MINI-SLOT.md` §12, V173 `20261105120000_MiniSlotBots`):
+  - Người lái: `SlotBotDriver` trên game host, chỉ host giữ khoá tư vấn `SLOTBOTS` mới lái.
+  - Kế hoạch: `SlotBotPlan` tính nhịp 40 s / 90 s / 4 phút ở giờ đông, theo đường cong `BotAudience.OfDay`. Phần góp 11 / 244 / 6.510 mỗi lượt để hũ tăng 3% mầm/ngày. Bot nổ trung bình 3 / 7 / 14 ngày một lần.
+  - Đường tiền: `SlotBotTerms` trên lệnh quay, store nhận khi đăng ký đóng và người quay là bot (`kind = 2`, đọc trong giao dịch). Điều khoản đi vào nội dung băm của khoá.
+  - Điều khiển: công tắc `game.slot_bots`, mặc định tắt, bật/tắt từ trang admin, có audit.
+  - Tổng cả 9 hũ: ~6.700 lượt/ngày, đỉnh ~0,12 lượt/giây. Ước lượng trước đó (~20.000 lượt/ngày, 0,4 lượt/giây) tính trùng 3 game, cao gấp 3.
+- **Trang admin** (`MiniSlot.tsx`, `minislot.css`):
+  - Trang cũ dùng các lớp `page` và `table` không có trong CSS của SPA, nên gần như không được tô kiểu.
+  - Ảnh của client: 84 tệp ở `web/public/minislot/`, nguồn và sha256 ghi trong `SOURCES.md`; lưng bài bị bỏ vì in thương hiệu cũ.
+  - Ba ô game dựng như ô ở sảnh, có số hũ chạy thật.
+  - Sân khấu từng game giữ màu riêng ở mọi theme.
+  - Bảng bot có công tắc. Số liệu người thật tách khỏi số liệu bot.
+  - Auto thua bằng thanh trượt.
+  - Bộ đặt lệnh trực quan: 52 lá và các mẫu tay bài cho Mini Poker; lưới 3×3 và 3×5 có bảng ký hiệu cho Kim Cương và Dragon Ball. Lưới vẽ hàng 0 ở dưới như client, cuộn 4–5 của Dragon Ball chỉ nhận hệ số và Frieza.
+  - Lệnh đã đặt và 30 lượt gần đây đều hiện bằng hình ký hiệu.
+- **Kiểm:**
+  - Test, tất cả trên PostgreSQL thật:
+    - `SlotBotSpinTests` 7, `SlotBotPlanTests` 5, `SlotBotDriverTests` 5 (có bài "một hũ không lập được kế hoạch không dừng hũ khác");
+    - `SlotAdminTests` 6 (thêm bài công tắc bot, tắt được khi đăng ký mở, bảng V173 tách lượt người và lượt bot), `SlotEndpointContractTests` 4;
+    - hồi quy `SlotSpinStoreTests` 24, `SlotReconciliationTests` 7, `SlotCompactionTests` 1, `LiveMigrationTests` 11, 66 bài host có "Slot" trong tên, 9 bài socket slot.
+  - Đột biến, đều đỏ: bỏ kiểm loại người chơi · bỏ cổng lab của điều khoản · điều khoản không vào nội dung băm · bỏ phần góp của bot · bỏ khoá tư vấn · bỏ công tắc bot.
+  - Soát đối kháng 1 vòng (agent độc lập): không lỗi mức cao. Đã sửa lỗi mức vừa (một hũ không lập được kế hoạch làm dừng cả ba game, cảnh báo mỗi giây) và 6 lỗi thấp: khoá chuyển sang kết nối không pool, có kiểm `pg_locks`; tắt bot luôn được; lỗi bất ngờ ghi mức Error; lượt nổ của bot kiểm lại cổng lab trong giao dịch; cờ bot khi game đóng; tách lượt bot khỏi lượt người. Lượt nổ Dragon Ball trả thêm các dòng ×100 thì ghi vào chi phí, không sửa, vì đúng luật game.
+  - SPA `tsc --noEmit` và `vite build` sạch.
+  - Xem trang trên Chrome bằng máy chủ xem thử: dữ liệu thật của prod (đọc từ V172) cộng các trường V173 đọc từ prod. Số liệu bot là số mẫu, vì bot chưa chạy trên prod. Đã xem desktop 1440 px theme sáng và tối, và khổ hẹp không tràn ngang.
+- **Hiệu năng (đo trên prod):**
+  - Lúc 3h sáng ~3.400 giao dịch tiền/giờ; postgres ~24% một nhân, gamehost ~18% một nhân, máy 8 nhân.
+  - Một lượt quay ≤ ~9,4 ms thời gian DB. Bot ở đỉnh tốn ~1 ms DB mỗi giây, khoảng 0,1% một nhân. Không dùng GPU.
+- **Cạm bẫy:**
+  - `BackgroundService` không nhả khoá tư vấn khi dispose, nên người lái tự có `DisposeAsync`. Kết nối trong pool chỉ được reset khi mở lại, nên phải `pg_advisory_unlock` trước khi trả kết nối; nếu không, khoá kẹt tới khi kết nối bị dọn.
+  - `--filter-method *Slot*` không chạy các bài trong `SocketGatewayTests.Slots.cs`, vì tên bài không chứa "Slot"; phải chạy theo tên.
+  - Một phép đột biến làm mã không tới được thì không build (CS0162 bị coi là lỗi), phải đổi sang đột biến biên dịch được.
+  - `DragonBallMachine` dẫn `limited_random_symbols` làm bằng chứng cho cuộn hệ số, nhưng client chỉ dùng danh sách đó khi `is_limit_random` bật, mà không prefab nào bật. Đã sửa lời ghi chú; luật không đổi.
+
+---
+
 ## 2026-11-05 — Mini Slot thử trên client thật (production); sửa thứ tự `symbols` của lịch sử Dragon Ball (nhánh `game/minislot`, chưa deploy)
 
 - **Việc:** chơi cả ba game trên `varder4.online` bằng Chrome DevTools như người chơi, tài khoản thử `e2e636758449` (đã đánh dấu thử). Đặt ba lệnh nổ hũ bằng `game.admin_order_slot_spin` (sandbox cho phép), rồi đối chiếu sổ trên DB production.

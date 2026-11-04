@@ -14,6 +14,7 @@ public static class AdminSlotEndpoints
     public const string BoardPath = "/api/admin/slots/{id:int}/board";
     public const string AutoLosePath = "/api/admin/slots/{id:int}/auto-lose";
     public const string OrderPath = "/api/admin/slots/{id:int}/order";
+    public const string BotsPath = "/api/admin/slots/{id:int}/bots";
 
     /// <summary>The widest span of business days a board reads.</summary>
     private const int BoardMostDays = 62;
@@ -25,7 +26,26 @@ public static class AdminSlotEndpoints
         app.MapPost(AutoLosePath, SetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(OrderPath, OrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(OrderPath, CancelOrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BotsPath, SetBotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
+    }
+
+    private static async Task<IResult> SetBotsAsync(int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, CancellationToken ct)
+    {
+        var (session, refused) = await WriterAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var request = await ReadAsync<BotsRequest>(http, ct).ConfigureAwait(false);
+        if (request?.Enabled is not { } enabled)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var result = await slots.SetBotsAsync((short)id, enabled, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return Answer(result);
     }
 
     private static async Task<IResult> GetBoardAsync(int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, CancellationToken ct)
@@ -152,4 +172,6 @@ public static class AdminSlotEndpoints
     private sealed record AutoLoseRequest(int Bp);
 
     private sealed record OrderRequest(string? Username, short[]? Symbols);
+
+    private sealed record BotsRequest(bool? Enabled);
 }

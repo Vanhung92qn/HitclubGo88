@@ -12,7 +12,16 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Games.Slots;
 
 /// <summary>A spin as a command asks it. <paramref name="SpinId"/> and <paramref name="RequestId"/> are taken once, and kept for every attempt of that command.</summary>
-public sealed record SlotSpinOrder(long SpinId, Guid RequestId, short GameId, long PlayerId, long LoginId, long Stake, IReadOnlyList<int> Lines);
+/// <param name="Bot">A bot's spin only (docs/THIET-KE-MINI-SLOT.md §12): what it puts in the jackpot, and whether it pops; null for a player's.</param>
+public sealed record SlotSpinOrder(long SpinId, Guid RequestId, short GameId, long PlayerId, long LoginId, long Stake, IReadOnlyList<int> Lines, SlotBotTerms? Bot = null);
+
+/// <summary>
+/// The terms of a bot's spin (docs/THIET-KE-MINI-SLOT.md §12): the jackpot grows as the owner set it, not by a player's 1%, and
+/// now and then a bot pops it as a player would. Taken out of the bet the house keeps; the bot's own bet and pay are a player's.
+/// </summary>
+/// <param name="Contribution">What the spin puts in the jackpot in place of the pool's rate: 1 to the whole bet.</param>
+/// <param name="Pop">Whether the spin pops the jackpot (a forced pop, <see cref="OutcomeSource.Forced"/>).</param>
+public sealed record SlotBotTerms(long Contribution, bool Pop);
 
 /// <summary>Why a spin was refused. Nothing was written.</summary>
 public enum SlotSpinRefusal
@@ -21,6 +30,9 @@ public enum SlotSpinRefusal
     GameClosed,
     SessionEnded,
     InsufficientFunds,
+
+    /// <summary>A bot's terms on a spin that may not have them: a player who is no bot, or public sign-up open (the lab gate).</summary>
+    NotAllowed,
 }
 
 /// <summary>A spin taken and committed, as the wire tells it; read back the same when an earlier attempt committed it.</summary>
@@ -55,6 +67,9 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
 {
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(3);
 
+    // identity.player_kind 2: a bot (V003), the only kind a bot's terms are for.
+    private const short BotKind = 2;
+
     /// <summary>The id of the next spin: the ledger reference's, stated before the transaction. One a command, whatever its attempts.</summary>
     public async Task<long> NextSpinIdAsync(CancellationToken cancellationToken)
     {
@@ -70,6 +85,19 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         if (SlotMachines.Of(order.GameId) is not { } machine || machine.TotalBet(order.Stake, order.Lines) is not { } totalBet)
         {
             return SlotSpinResult.Refused(SlotSpinRefusal.InvalidBet);
+        }
+
+        if (order.Bot is { } bot)
+        {
+            if (!IdentityOptions.RegistrationClosed(configuration))
+            {
+                return SlotSpinResult.Refused(SlotSpinRefusal.NotAllowed);
+            }
+
+            if (bot.Contribution < 1 || bot.Contribution > totalBet)
+            {
+                return SlotSpinResult.Refused(SlotSpinRefusal.InvalidBet);
+            }
         }
 
         if (await ReadPoolAsync(order.GameId, order.Stake, cancellationToken).ConfigureAwait(false) is not { } pool)
@@ -141,21 +169,28 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         IReadOnlyDictionary<AccountId, long> balances,
         CancellationToken cancellationToken)
     {
+        // The player's kind with its live login: null when the login is not live.
         await using (var login = context.CreateCommand(
             $"""
-            SELECT EXISTS (SELECT 1
-                             FROM identity.login AS l
-                             JOIN identity.player AS p ON p.id = l.player_id
-                            WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")})
+            SELECT p.kind
+              FROM identity.login AS l
+              JOIN identity.player AS p ON p.id = l.player_id
+             WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")}
             """))
         {
             login.Parameters.Add(Bigint(order.LoginId));
             login.Parameters.Add(Bigint(order.PlayerId));
             login.Parameters.Add(Timestamp(now));
             login.Parameters.Add(Timestamp(now - LoginPolicy.IdleLimit));
-            if (await login.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+            if (await login.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not short kind)
             {
                 throw new SpinRefusedException(SlotSpinRefusal.SessionEnded);
+            }
+
+            // A bot's terms grow and pop the jackpot: no player who is not a bot gets them, whoever builds the order.
+            if (order.Bot is not null && kind != BotKind)
+            {
+                throw new SpinRefusedException(SlotSpinRefusal.NotAllowed);
             }
         }
 
@@ -173,15 +208,25 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             throw new SpinRefusedException(SlotSpinRefusal.InsufficientFunds);
         }
 
-        var (levers, forceId) = IdentityOptions.RegistrationClosed(configuration)
-            ? await ReadLeversAsync(context, order, cancellationToken).ConfigureAwait(false)
-            : (SpinLevers.None, null);
+        // A bot's pop is its own lever and consumes no order: one an operator placed for the bot waits for its next spin. Like
+        // an operator's order it stands before the auto-lose (docs/THIET-KE-MINI-SLOT.md §8, §12), and like every lever it
+        // needs the lab gate, asked again here whatever was asked before the transaction.
+        if (order.Bot is { Pop: true } && !IdentityOptions.RegistrationClosed(configuration))
+        {
+            throw new SpinRefusedException(SlotSpinRefusal.NotAllowed);
+        }
+
+        var (levers, forceId) = order.Bot is { Pop: true }
+            ? (new SpinLevers(new SpinForce(null), 0), null)
+            : IdentityOptions.RegistrationClosed(configuration)
+                ? await ReadLeversAsync(context, order, cancellationToken).ConfigureAwait(false)
+                : (SpinLevers.None, null);
         var chosen = SpinChooser.Choose(machine, random, order.Stake, order.Lines, levers);
         var outcome = machine.Evaluate(chosen.Symbols, order.Stake, order.Lines);
 
         // The pool holds its seed at the least, its first spin included: what a player is shown is what a pop pays. A
         // pop pays all of it, this spin's contribution with it, and the house brings it back to its seed in the same breath.
-        var contribution = totalBet * pool.ContributionBp / PayRates.Scale;
+        var contribution = order.Bot?.Contribution ?? totalBet * pool.ContributionBp / PayRates.Scale;
         var inPool = balances[jackpot];
         var topUp = Math.Max(0, pool.Seed - inPool);
         var jackpotWon = outcome.Jackpot ? inPool + topUp + contribution : 0;
@@ -311,9 +356,17 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
     }
 
     /// <summary>Every value the request states, and none the spin decides: a transaction that runs again may draw again.</summary>
-    private static string Intent(SlotSpinOrder order) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"slot spin {order.RequestId:N}: game {order.GameId} player {order.PlayerId} login {order.LoginId} stake {order.Stake} lines {string.Join(',', order.Lines.Order())}");
+    // A player's order reads as it always has, so a spin asked again finds its own intent; a bot's adds its terms, so the same
+    // request with other terms is a conflict, never the first one's spin read back (CLAUDE.md rule 3).
+    private static string Intent(SlotSpinOrder order)
+    {
+        var spin = string.Create(
+            CultureInfo.InvariantCulture,
+            $"slot spin {order.RequestId:N}: game {order.GameId} player {order.PlayerId} login {order.LoginId} stake {order.Stake} lines {string.Join(',', order.Lines.Order())}");
+        return order.Bot is { } bot
+            ? spin + string.Create(CultureInfo.InvariantCulture, $" bot contribution {bot.Contribution} pop {(bot.Pop ? 1 : 0)}")
+            : spin;
+    }
 
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 

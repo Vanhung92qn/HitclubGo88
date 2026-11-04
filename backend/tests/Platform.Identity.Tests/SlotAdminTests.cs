@@ -105,6 +105,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         foreach (var statement in new[]
         {
             "INSERT INTO game.slot_lever (game_id, auto_lose_bp, changed_by) VALUES (199, 1, 'x')",
+            "INSERT INTO game.slot_bots (game_id, enabled, changed_by) VALUES (199, true, 'x')",
             "INSERT INTO game.slot_force (game_id, player_id, created_by) VALUES (199, 1, 'x')",
             "UPDATE game.slot_force SET status = 2",
             "UPDATE game.slot_spin SET won = 1",
@@ -145,6 +146,67 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(3, root.GetProperty("recent").GetArrayLength());
         Assert.Equal(player.Username, root.GetProperty("recent")[0].GetProperty("username").GetString());
         Assert.Equal(2, root.GetProperty("orders").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task The_bots_are_switched_a_game_at_a_time_audited_and_the_board_keeps_their_spins_apart()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+        var bot = await h.BotAsync();
+
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(MiniPokerMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(999, true, actor, "smokeadmin", Ip, Ct));
+        Assert.True(await h.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {MiniPokerMachine.Gid}"));
+
+        // A player's spin, then a bot's with its share of the jackpot.
+        await h.SpinAsync(player, MiniPokerMachine.Gid);
+        await h.BotSpinAsync(bot, MiniPokerMachine.Gid, contribution: 11);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        using (var board = JsonDocument.Parse(await h.Admin.BoardAsync(MiniPokerMachine.Gid, today.AddDays(-1), today.AddDays(1), Ct)))
+        {
+            var root = board.RootElement;
+            Assert.True(root.GetProperty("botsOn").GetBoolean());
+            var first = root.GetProperty("pools")[0];
+            Assert.Equal(1 + 11, first.GetProperty("contributed").GetInt64());
+            Assert.Equal(0, first.GetProperty("pops").GetInt64());
+            var rows = root.GetProperty("bySource").EnumerateArray().ToDictionary(row => row.GetProperty("bot").GetBoolean());
+            Assert.Equal(1, rows[false].GetProperty("spins").GetInt64());
+            Assert.Equal(1, rows[true].GetProperty("spins").GetInt64());
+            Assert.Equal(11, rows[true].GetProperty("contributed").GetInt64());
+            // The players' recent spins and the bots' apart, so the bots' never hide a player's.
+            Assert.Equal(1, root.GetProperty("recent").GetArrayLength());
+            Assert.False(root.GetProperty("recent")[0].GetProperty("bot").GetBoolean());
+            Assert.Equal(player.Username, root.GetProperty("recent")[0].GetProperty("username").GetString());
+            Assert.Equal(1, root.GetProperty("recentBots").GetArrayLength());
+            var newest = root.GetProperty("recentBots")[0];
+            Assert.True(newest.GetProperty("bot").GetBoolean());
+            Assert.Equal($"name{bot.Test.Id}", newest.GetProperty("displayName").GetString());
+            Assert.Equal(11, newest.GetProperty("contributed").GetInt64());
+        }
+
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(MiniPokerMachine.Gid, false, actor, "smokeadmin", Ip, Ct));
+        Assert.False(await h.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {MiniPokerMachine.Gid}"));
+        using (var off = JsonDocument.Parse(await h.Admin.BoardAsync(KimCuongMachine.Gid, today, today, Ct)))
+        {
+            Assert.False(off.RootElement.GetProperty("botsOn").GetBoolean());
+        }
+
+        Assert.Equal(
+            "slot.bots.set game:199 | slot.bots.set game:199",
+            await h.Db.ScalarAsync<string>("SELECT string_agg(action || ' ' || target, ' | ' ORDER BY id) FROM audit.event WHERE action LIKE 'slot.bots.%'"));
+
+        // Public sign-up open: turning them on is refused and audited, nothing switched. Turning them off is the brake, and
+        // a brake is never refused.
+        await using var open = await Harness.CreateAsync(fixture, signUpOpen: true);
+        var other = await open.InsertAdminAsync();
+        Assert.Equal(SlotOrderResult.Disabled, await open.Admin.SetBotsAsync(MiniPokerMachine.Gid, true, other, "smokeadmin", Ip, Ct));
+        Assert.Equal(0L, await open.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots"));
+        Assert.Equal(1L, await open.Db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'slot.bots.refused'"));
+        Assert.Equal(SlotOrderResult.Ok, await open.Admin.SetBotsAsync(MiniPokerMachine.Gid, false, other, "smokeadmin", Ip, Ct));
+        Assert.False(await open.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {MiniPokerMachine.Gid}"));
     }
 
     private sealed record Player(string Username, TestPlayer Test);
@@ -192,6 +254,23 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         {
             var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, player.Test.Id, player.Test.LoginId, 100, OneLine);
             return await Store.SpinAsync(spin, Ct);
+        }
+
+        /// <summary>A bot of the card reserve: a player of kind 2.</summary>
+        public async Task<Player> BotAsync()
+        {
+            var bot = await PlayerAsync();
+            await using var kind = Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 2 WHERE id = {bot.Test.Id}");
+            Assert.Equal(1, await kind.ExecuteNonQueryAsync(Ct));
+            return bot;
+        }
+
+        public async Task<SlotSpinResult> BotSpinAsync(Player bot, short game, long contribution)
+        {
+            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, bot.Test.Id, bot.Test.LoginId, 100, OneLine, new SlotBotTerms(contribution, Pop: false));
+            var result = await Store.SpinAsync(spin, Ct);
+            Assert.NotNull(result.Taken);
+            return result;
         }
 
         public async Task<long> InsertAdminAsync()

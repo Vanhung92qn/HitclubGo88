@@ -74,6 +74,43 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
     }
 
     /// <summary>
+    /// Turns a game's bots on or off (docs/THIET-KE-MINI-SLOT.md §12): bots of the card reserve spin it, the jackpot grows as
+    /// the owner set it, and now and then a bot pops it. A lever like the others: turning it ON is refused while public sign-up
+    /// is open. Turning it off is the brake, and a brake is never refused (CLAUDE.md rule 16).
+    /// </summary>
+    public async Task<SlotOrderResult> SetBotsAsync(short gameId, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        if (SlotMachines.Of(gameId) is null)
+        {
+            return SlotOrderResult.Refused;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        if (enabled && !IdentityOptions.RegistrationClosed(configuration))
+        {
+            await AuditAsync(connection, transaction, actorUserId, "slot.bots.refused", gameId, JsonSerializer.Serialize(new { enabled, reason = "sign_up_open" }), ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return SlotOrderResult.Disabled;
+        }
+
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_slot_bots($1, $2, $3)", connection, transaction))
+        {
+            set.Parameters.Add(Smallint(gameId));
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
+            set.Parameters.Add(Text($"admin:{actorUsername}"));
+            if (await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+            {
+                throw new InvalidOperationException($"Game {gameId} is a mini slot in code and has no pools in the database.");
+            }
+        }
+
+        await AuditAsync(connection, transaction, actorUserId, "slot.bots.set", gameId, JsonSerializer.Serialize(new { enabled }), ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return SlotOrderResult.Ok;
+    }
+
+    /// <summary>
     /// Orders a player's next spin of a game: these symbols, or a pop when null. Replaces the one waiting. Whether a spin's
     /// bet can read them as anything is the machine's: a pop lands on a line the spin plays.
     /// </summary>

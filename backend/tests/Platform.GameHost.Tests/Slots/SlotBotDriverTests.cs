@@ -1,0 +1,226 @@
+using Games.Slots;
+using Games.Slots.KimCuong;
+using Games.Slots.MiniPoker;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using Platform.Core.Time;
+using Platform.GameHost.Games.Slots.Bots;
+using Platform.Infrastructure.Tables;
+using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.Slots;
+
+namespace Platform.GameHost.Tests.Slots;
+
+/// <summary>
+/// The mini slots' bots on real PostgreSQL (docs/THIET-KE-MINI-SLOT.md §12), tick by tick on a clock of the test's: bots of the
+/// reserve spin only the games whose bots are on, each spin putting the plan's share in its jackpot with the books unchanged;
+/// nothing spins with public sign-up open; one driver of a database spins while another waits for its lock; a bot's pop
+/// leaves the jackpot at its seed; and a pool the plan refuses stops no other.
+/// </summary>
+public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposable
+{
+    private const long Funds = 50_000_000;
+
+    private readonly List<NpgsqlDataSource> _lockSources = [];
+
+    /// <summary>21:30 in Hồ Chí Minh City: the whole of the day's curve.</summary>
+    private static readonly DateTimeOffset Peak = new(2026, 11, 5, 21, 30, 0, TimeSpan.FromHours(7));
+
+    private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Bots_spin_only_the_games_whose_bots_are_on_each_spin_growing_its_jackpot_by_the_plan()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        for (var i = 0; i < 4; i++)
+        {
+            await world.BotAsync(Funds, Ct);
+        }
+
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: true, Ct);
+        await world.SetBotsAsync(KimCuongMachine.Gid, enabled: false, Ct);
+        var books = await world.BooksAsync();
+        var clock = new FakeTimeProvider(Peak);
+        await using var driver = Driver(world, clock, SlotWorld.SignUpClosed, seed: 7);
+
+        // Fifteen minutes at the peak: some 22 spins at 100, 10 at 1,000 and 4 at 10,000.
+        var spun = await TickAsync(driver, clock, 900);
+
+        Assert.InRange(spun, 15, 70);
+        Assert.Equal(spun, await world.SpinCountAsync());
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_spin WHERE game_id <> {MiniPokerMachine.Gid}"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin AS s JOIN identity.player AS p ON p.id = s.player_id WHERE p.kind <> 2"));
+
+        // Each stake's share is the plan's, and each jackpot holds what its spins left in it, to the coin.
+        var peak = SlotBotPlan.PeakSecondsADay(Calendar.TimeZone);
+        var machine = SlotMachines.Of(MiniPokerMachine.Gid)!;
+        foreach (var stake in machine.Stakes)
+        {
+            var plan = SlotBotPlan.For(machine, stake, 5_000 * stake, peak);
+            Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_spin WHERE stake = {stake} AND contribution <> {plan.Contribution}"));
+            var left = await db.ScalarAsync<long>($"SELECT coalesce(sum(contribution + top_up - jackpot_won), 0)::bigint FROM game.slot_spin WHERE stake = {stake}");
+            Assert.Equal(left, await world.PoolAsync(MiniPokerMachine.Gid, stake, Ct));
+        }
+
+        Assert.Equal(Funds, await world.Players.BalanceAsync(player.Main, Ct));
+        Assert.Equal(books, await world.BooksAsync());
+    }
+
+    [Fact]
+    public async Task Nothing_spins_with_public_sign_up_open_nor_for_a_game_whose_bots_are_off()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        await world.BotAsync(Funds, Ct);
+        var clock = new FakeTimeProvider(Peak);
+
+        // Every spin at every tick, were it allowed.
+        await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: true, Ct);
+        var open = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "true" }).Build();
+        await using (var lab = Driver(world, clock, open, seed: 1, EverySecond(pop: false)))
+        {
+            Assert.Equal(0, await TickAsync(lab, clock, 60));
+        }
+
+        await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: false, Ct);
+        await using (var off = Driver(world, clock, SlotWorld.SignUpClosed, seed: 1, EverySecond(pop: false)))
+        {
+            Assert.Equal(0, await TickAsync(off, clock, 60));
+        }
+
+        Assert.Equal(0L, await world.SpinCountAsync());
+    }
+
+    [Fact]
+    public async Task One_driver_of_a_database_spins_the_other_waits_and_takes_over_when_it_lets_go()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        await world.BotAsync(Funds, Ct);
+        await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: true, Ct);
+        var clock = new FakeTimeProvider(Peak);
+        var first = Driver(world, clock, SlotWorld.SignUpClosed, seed: 1, EverySecond(pop: false));
+        await using var second = Driver(world, clock, SlotWorld.SignUpClosed, seed: 2, EverySecond(pop: false));
+
+        var spun = 0;
+        for (var i = 0; i < 10; i++)
+        {
+            clock.Advance(SlotBotDriver.Tick);
+            spun += await first.TickAsync(Ct);
+            spun += await second.TickAsync(Ct);
+        }
+
+        Assert.Equal(10, spun);
+        Assert.True(first.HoldsTheLock);
+        Assert.False(second.HoldsTheLock);
+
+        // The first host stops and lets go: the second asks again within its period, and spins from then on.
+        await first.DisposeAsync();
+        var after = await TickAsync(second, clock, 16);
+        Assert.InRange(after, 1, 16);
+        Assert.True(second.HoldsTheLock);
+        Assert.Equal(10L + after, await world.SpinCountAsync());
+    }
+
+    [Fact]
+    public async Task A_bot_s_pop_leaves_the_jackpot_at_its_seed_and_the_books_unchanged()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        var bot = await world.BotAsync(Funds, Ct);
+        await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: true, Ct);
+        var books = await world.BooksAsync();
+        var clock = new FakeTimeProvider(Peak);
+        await using var driver = Driver(world, clock, SlotWorld.SignUpClosed, seed: 3, EverySecond(pop: true));
+
+        Assert.Equal(3, await TickAsync(driver, clock, 3));
+
+        Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin WHERE jackpot_won > 0 AND outcome_from = 2"));
+        Assert.Equal(500_000, await world.PoolAsync(MiniPokerMachine.Gid, 100, Ct));
+        var paid = await db.ScalarAsync<long>("SELECT sum(won + jackpot_won - total_bet)::bigint FROM game.slot_spin");
+        Assert.Equal(Funds + paid, await world.Players.BalanceAsync(bot.Main, Ct));
+        Assert.Equal(books, await world.BooksAsync());
+    }
+
+    [Fact]
+    public async Task A_pool_the_plan_refuses_is_left_alone_and_the_others_are_spun_all_the_same()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        for (var i = 0; i < 4; i++)
+        {
+            await world.BotAsync(Funds, Ct);
+        }
+
+        // A seed too large for a 10,000 bet to grow by 3% a day: its plan would need more than the bet.
+        await using (var seed = db.Admin.CreateCommand($"UPDATE game.slot_pool SET seed = 100000000 WHERE game_id = {MiniPokerMachine.Gid} AND stake = 10000"))
+        {
+            Assert.Equal(1, await seed.ExecuteNonQueryAsync(Ct));
+        }
+
+        await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: true, Ct);
+        var clock = new FakeTimeProvider(Peak);
+        await using var driver = Driver(world, clock, SlotWorld.SignUpClosed, seed: 11);
+
+        var spun = await TickAsync(driver, clock, 900);
+
+        Assert.InRange(spun, 10, 70);
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin WHERE stake = 10000"));
+        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin WHERE stake = 100") > 0);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var source in _lockSources)
+        {
+            await source.DisposeAsync();
+        }
+    }
+
+    /// <summary>A plan of Mini Poker at 100 alone, a spin at every second of the peak, popping or not.</summary>
+    private static IReadOnlyList<SlotBotPool> EverySecond(bool pop) =>
+        [new SlotBotPool(MiniPokerMachine.Gid, 100, [0], 100, TimeSpan.FromSeconds(1), 11, pop ? 1_000_000 : 0)];
+
+    /// <summary>A driver as the host builds it: the lock on a source of no pool, so letting a driver go lets its lock go.</summary>
+    private SlotBotDriver Driver(SlotWorld world, TimeProvider clock, IConfiguration configuration, int seed, IReadOnlyList<SlotBotPool>? plan = null)
+    {
+        var lockSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(world.Db.AppConnectionString) { Pooling = false }.ConnectionString);
+        _lockSources.Add(lockSource);
+        return new(
+            world.Store,
+            new CardBotReserveStore(world.Db.App, TimeProvider.System),
+            world.Db.App,
+            lockSource,
+            Calendar,
+            clock,
+            new SeededRandom(seed),
+            configuration,
+            NullLogger<SlotBotDriver>.Instance,
+            plan);
+    }
+
+    private static async Task<int> TickAsync(SlotBotDriver driver, FakeTimeProvider clock, int ticks)
+    {
+        var spun = 0;
+        for (var i = 0; i < ticks; i++)
+        {
+            clock.Advance(SlotBotDriver.Tick);
+            spun += await driver.TickAsync(Ct);
+        }
+
+        return spun;
+    }
+
+    private sealed class SeededRandom(int seed) : IRandomSource
+    {
+        private readonly Random _random = new(seed);
+
+        public int NextBelow(int exclusiveMax) => _random.Next(exclusiveMax);
+    }
+}

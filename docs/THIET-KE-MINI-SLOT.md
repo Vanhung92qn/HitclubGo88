@@ -4,7 +4,7 @@ Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duy�
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md). Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
 
-Mục lục: 1 Tóm tắt · 2 Câu hỏi cần chốt · 3 Luật và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Hũ · 7 Socket và REST · 8 Can thiệp · 9 Đối soát, nén, lịch sử · 10 Plan · 11 Ngoài phạm vi
+Mục lục: 1 Tóm tắt · 2 Câu hỏi cần chốt · 3 Luật và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Hũ · 7 Socket và REST · 8 Can thiệp · 9 Đối soát, nén, lịch sử · 10 Plan · 11 Ngoài phạm vi · 12 Bot quay hũ (duyệt 2026-11-05)
 
 ## 1. Tóm tắt
 
@@ -186,3 +186,70 @@ Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20
 ## 11. Ngoài phạm vi
 
 4 slot lớn (204, 205, 217, 218), `fetchSlotJackpotHistory`, 1303/1305/1308, top ảo, bot chat, vá client, deploy, mở công tắc.
+
+## 12. Bot quay hũ (chủ dự án duyệt 2026-11-05)
+
+**Mục đích.** Cho hũ "sống": nhích lên như có vài người chơi lác đác, lâu lâu một bot nổ hũ như người thật vừa trúng. Chủ dự án chốt: nhịp quay nhẹ, và mỗi hũ tăng **3% mầm mỗi ngày** ("duyệt theo đề xuất Hũ tăng mỗi ngày 3%").
+
+**Ai quay, ở đâu.**
+
+- Bot là bot của kho bot game bài: `kind = 2`, có ví chính và phiên sống, đọc qua `ICardBotReserve`. Không tạo tài khoản mới. Mỗi lượt lấy ngẫu nhiên một bot đủ tiền.
+- Người lái `SlotBotDriver` chạy trên game host, mỗi giây một nhịp. Chỉ host giữ khoá tư vấn `SLOTBOTS` của DB mới quay, nên blue và green không quay gấp đôi.
+  - Khoá nằm trên một kết nối **không dùng pool** (nguồn riêng `slot-bots-lock`, thời hạn lệnh 5 s): đóng kết nối là phiên kết thúc và khoá được nhả, nên khoá không bao giờ kẹt lại trong pool.
+  - Mỗi 15 s, host giữ khoá kiểm trong `pg_locks` rằng chính phiên của nó còn giữ khoá; không trả lời được thì đóng kết nối.
+  - Host chết hoặc mất kết nối thì khoá tự nhả; host còn lại hỏi lại sau ≤ 15 s rồi nhận. Trong quãng đó hai host có thể cùng quay vài giây: mỗi lượt vẫn nguyên tử và có khoá chống trùng riêng, chỉ nhịp tăng gấp đôi.
+- Kế hoạch được lập lại từ mầm trong DB mỗi 5 phút. Hũ nào không lập được (mầm quá lớn so với tiền cược) thì bot bỏ qua hũ đó, báo lỗi một lần; các hũ khác vẫn quay.
+- Bot chơi như mặc định của người chơi: Mini Poker 1 dòng, Kim Cương 20 dòng, Dragon Ball 27 dòng.
+
+**Nhịp quay** (`SlotBotPlan`):
+
+| Mức cược (thứ tự trong 3 mức) | Giờ đông: một lượt mỗi | Lượt/ngày mỗi hũ | Bot nổ trung bình |
+|---|---|---|---|
+| Rẻ nhất (100) | 40 s | ~1.382 | 3 ngày một lần |
+| Giữa (1K) | 90 s | ~614 | 7 ngày một lần |
+| Cao nhất (10K) | 4 phút | ~230 | 14 ngày một lần |
+
+- Xác suất có lượt trong một nhịp = độ đầy của đường cong ngày (`BotAudience.OfDay`, 0,28 lúc rạng sáng → 1 lúc 21–22h) × 1 s ÷ chu kỳ giờ đông. Cả ngày tương đương ~15,36 giờ đông.
+- Tổng cả 9 hũ: ~6.700 lượt/ngày, đỉnh ~0,12 lượt/giây.
+
+**Đường tiền.**
+
+- Lượt bot là lượt thường qua `SlotSpinStore`: một giao dịch, khoá chống trùng riêng, từ chối khi game đóng hay bot thiếu tiền. Lệnh mang thêm `SlotBotTerms(Contribution, Pop)`.
+- `Contribution` thay cho 1%: mầm × 3% ÷ số lượt/ngày, tính bằng số nguyên, làm tròn nửa lên. Ra **11 / 244 / 6.510** ở mức 100 / 1K / 10K, như nhau cho cả ba game.
+- Phần góp lấy từ phần nhà cái giữ; ví bot cược và thắng đúng như người chơi.
+- Ràng buộc DB `ck_slot_spin_amounts` buộc `1 ≤ contribution ≤ total_bet`. Kế hoạch nào vượt thì người lái không chạy (rule 16).
+- `Pop`: lượt bot nổ hũ, ghi như lệnh ép (`outcome_from = 2`). Như lệnh ép, nó đứng trước auto thua. Nó không tiêu lệnh admin đang chờ của bot đó; lệnh ấy áp ở lượt sau. Cổng lab được kiểm lại ngay trong giao dịch.
+- Store chỉ nhận điều khoản bot khi **đăng ký công khai đóng** (cổng lab) và người quay **là bot** (`identity.player.kind = 2`, đọc trong giao dịch). Mọi trường hợp khác bị từ chối `NotAllowed`, không ghi gì.
+- Điều khoản đi vào nội dung băm của khoá: cùng yêu cầu mà khác điều khoản thì là xung đột. Lệnh của người chơi giữ nguyên chuỗi băm cũ.
+- Kết quả chưa rõ: hỏi lại **cùng lệnh** tối đa 3 lần, rồi để nguyên. Lúc đó là một lượt hoặc không lượt nào; bảng admin cho biết là trường hợp nào.
+- Lỗi không thuộc loại thử lại (xung đột khoá, bất biến sổ cái, lỗi của bộ chọn): ghi mức Error kèm mã lượt và mã yêu cầu, không hỏi lại bằng khoá khác.
+- Ở mọi đường lỗi, số dư người lái nhớ của bot đó bị bỏ, và được đọc lại từ kho bot (rule 12).
+
+**Chi phí ước tính (xu ảo):**
+
+- Bot thua khoảng 4–5 tr/ngày cho nhà cái.
+- Nhà cái bù phần góp khoảng 5 tr/ngày (3% × 55,5 tr mầm × 3 game).
+- Nhà cái bơm lại mầm sau các lần bot nổ, khoảng 12–13 tr/ngày; tiền này vào ví bot.
+- Riêng Dragon Ball: lượt nổ đặt cả hai hệ số giữa là ×10, nên các dòng khác của lượt đó trả ×100 đúng luật game. Trung bình thêm khoảng 440 × mức cược mỗi lần nổ (≈ 44.000 ở mức 100, ≈ 4,4 tr ở mức 10K). Lệnh nổ của admin cũng vậy.
+
+**Điều khiển.**
+
+- Bảng `game.slot_bots` (V173), mặc định **tắt**. Người lái đọc lại 30 s một lần.
+- Trang admin Mini Slot bật/tắt từng game: `POST /api/admin/slots/{id}/bots {enabled}`, cần superadmin và CSRF, ghi audit `slot.bots.set`. **Bật** bị từ chối khi đăng ký công khai mở; **tắt** luôn được, vì đó là phanh (rule 16).
+- Bảng admin (V173, `game.admin_slot_board` thay thế) có thêm:
+  - `botsOn`;
+  - mỗi hũ `contributed` và `pops` trong khoảng ngày;
+  - `bySource` tách `bot`;
+  - lượt gần đây tách hai danh sách: `recent` (30 lượt của người chơi) và `recentBots` (20 lượt của bot), mỗi lượt có `bot`, `displayName`, `contributed`. Nếu không tách, ~6.700 lượt bot mỗi ngày sẽ che mất lượt của người chơi.
+
+**Hiệu năng (đo trên prod 2026-11-05).**
+
+- Máy 8 nhân. Lúc 3h sáng có ~3.400 giao dịch tiền/giờ; postgres ~24% một nhân, gamehost ~18% một nhân.
+- Một lượt quay ≤ ~9,4 ms thời gian DB (đo 106 lượt/giây trên một hũ, B3) và ~1,2 KB dữ liệu.
+- Bot ở đỉnh 0,12 lượt/giây ⇒ ~1 ms DB mỗi giây, khoảng 0,1% một nhân. Không dùng GPU: server không vẽ gì.
+
+**Kiểm:**
+
+- Test: `SlotBotSpinTests` 7, `SlotBotPlanTests` 5, `SlotBotDriverTests` 5, cùng danh sách `LiveMigrationTests`.
+- Soát đối kháng 1 vòng (agent độc lập, chỉ đọc mã): không lỗi mức cao. Đã sửa: một hũ không lập được kế hoạch làm dừng bot của cả ba game và ghi cảnh báo mỗi giây (vừa) · khoá trên kết nối dùng pool có thể kẹt · không tắt được bot khi đăng ký mở · lỗi bất ngờ bị ghi như trục trặc thoáng qua · lượt nổ của bot không kiểm lại cổng lab trong giao dịch · cờ bot của bảng admin khi game đóng · lượt bot che lượt người · số dư nhớ không được bỏ ở đường lỗi. Ghi vào chi phí thay vì sửa: lượt nổ Dragon Ball trả thêm các dòng ×100.
+- Đột biến (đều đỏ): bỏ kiểm loại người chơi · bỏ cổng lab của điều khoản · điều khoản không vào nội dung băm · bỏ phần góp của bot · bỏ khoá tư vấn · bỏ công tắc bot.

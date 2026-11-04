@@ -1,0 +1,298 @@
+/* Mini Slot board (Mini Poker 199 · Kim Cương 202 · Dragon Ball 219), in the games' own look: the client's art (copied into
+   public/minislot, see its SOURCES.md) on each game's colours — Mini Poker's royal blue, Kim Cương's violet, Dragon Ball's
+   dragon fire. The game surfaces keep their colours in every admin theme; the panels around them follow the admin's tokens.
+   A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'. */
+
+.ms {
+  --ms-gold: #ffd76a;
+  --ms-gold-2: #e0a526;
+  --ms-ink: #fff7e3;
+  --ms-ink-muted: rgba(255, 247, 227, .72);
+  --ms-ok: #4ade80;
+  --ms-off: #f87171;
+  --ms-bot: #facc15;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.ms.minipoker { --ms-bg-1: #0b2f7a; --ms-bg-2: #06173f; --ms-glow: 78, 140, 255; --ms-edge: rgba(120, 170, 255, .45) }
+.ms.kimcuong { --ms-bg-1: #4a1580; --ms-bg-2: #1c0636; --ms-glow: 190, 110, 255; --ms-edge: rgba(214, 160, 255, .45) }
+.ms.dragonball { --ms-bg-1: #7a2a07; --ms-bg-2: #2a0c02; --ms-glow: 255, 140, 40; --ms-edge: rgba(255, 190, 110, .45) }
+
+/* ---------- head ---------- */
+.ms-head-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-left: auto }
+.ms-head-actions .input { width: auto; min-height: 40px; padding: .35rem .6rem; font-size: .9rem }
+.ms-live { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 600; color: var(--text-muted) }
+.ms-live::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--success); box-shadow: 0 0 8px var(--success) }
+.ms-live.stale { color: var(--warning) }
+.ms-live.stale::before { background: var(--warning); box-shadow: 0 0 8px var(--warning); animation: ms-blink 1s steps(2) infinite }
+@keyframes ms-blink { 50% { opacity: .25 } }
+
+/* ---------- game picker: the lobby's own tiles, live ---------- */
+.ms-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem }
+.ms-game {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .35rem;
+  padding: .7rem .6rem .8rem;
+  border-radius: 18px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform .25s var(--expo), box-shadow .25s var(--ease), border-color .2s;
+  font: inherit;
+}
+.ms-game:hover { transform: translateY(-2px); box-shadow: var(--shadow-2) }
+.ms-game.on { border-color: transparent; box-shadow: 0 0 0 2px rgba(var(--g), .9), 0 14px 38px -12px rgba(var(--g), .75) }
+.ms-game.minipoker { --g: 78, 140, 255 }
+.ms-game.kimcuong { --g: 190, 110, 255 }
+.ms-game.dragonball { --g: 255, 140, 40 }
+.ms-tile { position: relative; width: min(100%, 197px); aspect-ratio: 197 / 172 }
+.ms-tile > img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .35)) }
+.ms-tile-art {
+  position: absolute; inset: 0; border-radius: 16px; overflow: hidden;
+  background:
+    radial-gradient(80% 60% at 50% 22%, rgba(var(--g), .75), transparent 70%),
+    linear-gradient(180deg, #6b2208, #1c0802);
+  border: 2px solid rgba(var(--g), .75);
+  box-shadow: 0 8px 14px rgba(0, 0, 0, .35);
+}
+.ms-tile-icon { position: absolute; top: 4%; left: 50%; transform: translateX(-50%); height: 50%; width: auto; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .55)) }
+.ms-tile-box {
+  position: absolute; left: 7%; right: 6%; top: 56%; bottom: 6%;
+  border-radius: 10px; background: rgba(0, 0, 0, .8); border: 1px solid rgba(255, 255, 255, .16);
+}
+.ms-tile-box::before {
+  content: "$\A$\A$"; white-space: pre; position: absolute; left: 6%; top: 50%; transform: translateY(-50%);
+  color: #f5c75a; font-weight: 900; line-height: 1.12; font-size: clamp(.62rem, 1.15vw, .82rem);
+}
+/* The lobby prints three "$" in the tile's dark box and the jackpots beside them. */
+.ms-tile-jackpots {
+  position: absolute; left: 21%; right: 9%; top: 57%; bottom: 9%;
+  display: flex; flex-direction: column; justify-content: space-around;
+  font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 700;
+  font-size: clamp(.62rem, 1.15vw, .82rem); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+}
+.ms-tile-jackpots span { display: flex; justify-content: space-between; gap: .4rem }
+.ms-tile-jackpots em { font-style: normal; color: rgba(255, 255, 255, .55); font-weight: 600 }
+.ms-game-name { font-weight: 800; font-size: .95rem; letter-spacing: -.01em }
+.ms-game-flags { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center }
+.ms-flag {
+  display: inline-flex; align-items: center; gap: .3rem; font-size: .68rem; font-weight: 800; letter-spacing: .03em;
+  text-transform: uppercase; padding: .14rem .5rem; border-radius: 999px; border: 1px solid transparent;
+}
+.ms-flag::before { content: ""; width: .42rem; height: .42rem; border-radius: 50%; background: currentColor }
+.ms-flag.open { color: var(--success); background: rgba(var(--success-rgb), .13); border-color: rgba(var(--success-rgb), .3) }
+.ms-flag.closed { color: var(--danger); background: rgba(var(--danger-rgb), .12); border-color: rgba(var(--danger-rgb), .28) }
+.ms-flag.bot { color: var(--l-bot); background: rgba(var(--l-bot-rgb), .14); border-color: rgba(var(--l-bot-rgb), .3) }
+.ms-flag.idle { color: var(--text-faint); background: var(--surface-2); border-color: var(--border-soft) }
+.ms-flag.lose { color: var(--warning); background: rgba(var(--warning-rgb), .14); border-color: rgba(var(--warning-rgb), .3) }
+
+/* ---------- stage: the game's jackpots on its own colours ---------- */
+.ms-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: clamp(.9rem, 2.6vw, 1.5rem);
+  color: var(--ms-ink);
+  background:
+    radial-gradient(80% 120% at 10% 0%, rgba(var(--ms-glow), .38), transparent 55%),
+    radial-gradient(70% 90% at 100% 100%, rgba(var(--ms-glow), .22), transparent 60%),
+    linear-gradient(160deg, var(--ms-bg-1), var(--ms-bg-2));
+  border: 1px solid var(--ms-edge);
+  box-shadow: 0 22px 46px -22px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(255, 255, 255, .05);
+}
+.ms-stage::after {
+  /* a slow sheen across the felt */
+  content: ""; position: absolute; inset: -40% -60%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .06) 50%, transparent 60%);
+  animation: ms-sheen 9s linear infinite;
+}
+@keyframes ms-sheen { from { transform: translateX(-30%) } to { transform: translateX(30%) } }
+@media (prefers-reduced-motion: reduce) { .ms-stage::after, .ms-live.stale::before { animation: none } }
+.ms-stage-top { position: relative; z-index: 1; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem }
+.ms-logo { height: clamp(54px, 9vw, 86px); width: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .5)) }
+.ms-logo.crop { height: clamp(54px, 9vw, 86px); aspect-ratio: 720 / 150; object-fit: cover; object-position: top }
+.ms-stage-flags { display: flex; gap: .45rem; flex-wrap: wrap; margin-left: auto }
+.ms-stage-flags .ms-flag { background: rgba(0, 0, 0, .32); border-color: rgba(255, 255, 255, .16) }
+.ms-stage-flags .ms-flag.open { color: var(--ms-ok) }
+.ms-stage-flags .ms-flag.closed { color: var(--ms-off) }
+.ms-stage-flags .ms-flag.bot { color: var(--ms-bot) }
+.ms-stage-flags .ms-flag.idle { color: var(--ms-ink-muted) }
+.ms-stage-flags .ms-flag.lose { color: #fdba74 }
+
+.ms-pools { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem }
+.ms-pool {
+  position: relative; min-width: 0;
+  padding: .85rem .95rem .9rem;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .34), rgba(0, 0, 0, .48));
+  border: 1px solid rgba(255, 255, 255, .1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.ms-pool.popped { animation: ms-pop 1.4s var(--expo) }
+@keyframes ms-pop { 0% { box-shadow: 0 0 0 0 rgba(255, 215, 106, .9) } 100% { box-shadow: 0 0 0 18px rgba(255, 215, 106, 0) } }
+.ms-pool-stake { display: flex; align-items: center; gap: .55rem; font-size: .76rem; font-weight: 700; color: var(--ms-ink-muted); letter-spacing: .06em }
+/* The client's stake button is a bare background: its "100 / 1K / 10K" is a label drawn over it. */
+.ms-chip { position: relative; display: inline-block; width: 54px; height: 40px; flex: 0 0 auto }
+.ms-chip img { width: 100%; height: 100%; object-fit: contain; display: block }
+.ms-chip b {
+  position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 3px;
+  font-size: .78rem; font-weight: 900; color: #fff; letter-spacing: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+}
+.ms-pool-amount {
+  margin: .35rem 0 .45rem;
+  font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 900;
+  font-size: clamp(1.15rem, 2.6vw, 1.75rem); line-height: 1.1; letter-spacing: -.02em;
+  background: linear-gradient(180deg, #fff6cf, var(--ms-gold) 55%, var(--ms-gold-2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  overflow-wrap: anywhere;
+}
+.ms-bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .12); overflow: hidden }
+.ms-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ms-gold-2), var(--ms-gold)); transition: width .6s var(--ease) }
+.ms-pool-foot { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-top: .45rem; font-size: .74rem; color: var(--ms-ink-muted) }
+.ms-pool-foot b { color: var(--ms-ink); font-weight: 700 }
+.ms-pool-foot .up { color: var(--ms-ok) }
+
+/* ---------- panels ---------- */
+.ms-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start }
+.ms-tbl th, .ms-tbl td { white-space: nowrap }
+.ms-tbl td.num small.ms-jp { display: block; font-size: .7rem; color: #e0a526 }
+.ms-panel {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  padding: clamp(.9rem, 3vw, 1.2rem);
+}
+.ms-panel.wide { grid-column: 1 / -1 }
+.ms-panel-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .8rem }
+.ms-panel-head h2 { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: -.01em }
+.ms-panel-head small { font-size: .78rem; font-weight: 500; color: var(--text-muted) }
+.ms-panel-head .push { margin-left: auto }
+.ms-note { margin: 0 0 .8rem; font-size: .84rem; color: var(--text-muted); line-height: 1.5 }
+.ms-note.after { margin: .7rem 0 0 }
+.ms-gap { margin-top: .8rem }
+
+.ms-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: .55rem }
+.ms-kpi { padding: .6rem .7rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border-soft); min-width: 0 }
+.ms-kpi span { display: block; font-size: .72rem; color: var(--text-muted); font-weight: 600 }
+.ms-kpi b { display: block; margin-top: .15rem; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 1.02rem; font-weight: 800; overflow-wrap: anywhere }
+.ms-kpi b.up { color: var(--success) }
+.ms-kpi b.down { color: var(--danger) }
+
+/* the bots' switch */
+.ms-switch {
+  position: relative; width: 52px; height: 30px; flex: 0 0 auto;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
+  cursor: pointer; transition: background .2s, border-color .2s; padding: 0;
+}
+.ms-switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); transition: transform .25s var(--expo);
+}
+.ms-switch[aria-checked="true"] { background: var(--success); border-color: var(--success) }
+.ms-switch[aria-checked="true"]::after { transform: translateX(22px) }
+.ms-switch:disabled { opacity: .55; cursor: not-allowed }
+.ms-switch-label { font-size: .84rem; font-weight: 700 }
+
+.ms-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap }
+.ms-row .input { flex: 1 1 180px; min-height: 42px }
+.ms-range { flex: 1 1 200px; accent-color: var(--accent) }
+.ms-pct { font-family: var(--mono); font-weight: 800; min-width: 4.5ch; text-align: right }
+
+/* source badges */
+.ms-src { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 700; padding: .12rem .5rem; border-radius: 999px; white-space: nowrap }
+.ms-src.s1 { color: var(--text-muted); background: var(--surface-2) }
+.ms-src.s2 { color: var(--accent); background: rgba(var(--accent-rgb), .13) }
+.ms-src.s3 { color: var(--warning); background: rgba(var(--warning-rgb), .15) }
+
+/* ---------- the order's editor ---------- */
+.ms-modes { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border-soft) }
+.ms-modes button { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: .84rem; font-weight: 700; padding: .4rem .8rem; border-radius: 9px; cursor: pointer }
+.ms-modes button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1) }
+.ms-editor { display: flex; flex-direction: column; gap: .8rem; margin-top: .8rem }
+.ms-editor-stage { border-radius: 16px; padding: .9rem; background: linear-gradient(160deg, var(--ms-bg-1), var(--ms-bg-2)); border: 1px solid var(--ms-edge); color: var(--ms-ink) }
+.ms-editor-hint { font-size: .78rem; color: var(--ms-ink-muted); margin: 0 0 .6rem }
+.ms-pop-hero { display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap; text-align: center }
+.ms-pop-hero img { width: min(260px, 70%); height: auto; filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .55)) }
+.ms-pop-hero p { margin: 0; font-size: .86rem; color: var(--ms-ink-muted); max-width: 36ch }
+
+.ms-hand { display: flex; gap: .45rem; justify-content: center; flex-wrap: wrap }
+.ms-hand button, .ms-hand .slot {
+  width: clamp(46px, 11vw, 70px); aspect-ratio: 114 / 149; border-radius: 8px; padding: 0; border: 0; background: transparent; cursor: pointer;
+}
+.ms-hand img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)) }
+.ms-hand .slot.empty { border: 2px dashed rgba(255, 255, 255, .35); display: grid; place-items: center; color: var(--ms-ink-muted); font-weight: 800 }
+.ms-deck { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; margin-top: .7rem }
+.ms-deck button { padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 4px; transition: transform .12s, opacity .12s }
+.ms-deck button:hover { transform: translateY(-2px) }
+.ms-deck button.used { opacity: .25 }
+.ms-deck img { width: 100%; height: auto; display: block }
+.ms-presets { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .6rem }
+.ms-presets button { font: inherit; font-size: .74rem; font-weight: 700; padding: .25rem .6rem; border-radius: 999px; cursor: pointer; border: 1px solid rgba(255, 255, 255, .2); background: rgba(0, 0, 0, .25); color: var(--ms-ink) }
+.ms-presets button:hover { background: rgba(255, 255, 255, .12) }
+.ms-presets.center { justify-content: center }
+
+.ms-grid { display: grid; gap: 6px; justify-content: center; margin: 0 auto }
+.ms-grid.r3 { grid-template-columns: repeat(3, clamp(46px, 12vw, 64px)) }
+.ms-grid.r5 { grid-template-columns: repeat(5, clamp(40px, 10vw, 60px)) }
+.ms-cell {
+  position: relative; aspect-ratio: 1; padding: 4px; border-radius: 10px; cursor: pointer;
+  background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .12); display: grid; place-items: center;
+}
+.ms-cell img { max-width: 100%; max-height: 100%; object-fit: contain }
+.ms-cell:hover { border-color: rgba(255, 255, 255, .45) }
+.ms-cell.mul { background: rgba(0, 0, 0, .5) }
+.ms-grid.r5 .ms-cell:nth-child(5n + 4) { margin-left: 8px }
+.ms-palette { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: center; margin-top: .7rem }
+.ms-palette button {
+  width: 44px; height: 44px; padding: 4px; border-radius: 10px; cursor: pointer; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .3); border: 2px solid transparent;
+}
+.ms-palette button img { max-width: 100%; max-height: 100%; object-fit: contain }
+.ms-palette button.on { border-color: var(--ms-gold); box-shadow: 0 0 12px -2px var(--ms-gold) }
+.ms-palette .sep { width: 1px; align-self: stretch; background: rgba(255, 255, 255, .2); margin: 0 .2rem }
+
+/* ---------- orders and recent spins ---------- */
+.ms-list { display: flex; flex-direction: column; gap: .45rem }
+.ms-line {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem;
+  padding: .55rem .7rem; border-radius: 12px; border: 1px solid var(--border-soft); background: var(--surface-2);
+}
+.ms-line.pop { border-color: rgba(255, 196, 0, .55); background: linear-gradient(90deg, rgba(255, 196, 0, .14), var(--surface-2)) }
+.ms-line-id { font-family: var(--mono); font-size: .78rem; color: var(--text-faint) }
+.ms-line-main { min-width: 0; display: flex; flex-direction: column; gap: .3rem; align-items: flex-start }
+.ms-line-who { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; font-size: .84rem; font-weight: 700 }
+.ms-line-who .meta { font-weight: 500; color: var(--text-muted); font-size: .76rem }
+.ms-line-money { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: .84rem }
+.ms-line-money b { display: block; font-size: .95rem }
+.ms-line-money .up { color: var(--success) }
+.ms-line-money .down { color: var(--text-faint) }
+.ms-line-money .jp { color: #e0a526 }
+.ms-mini { display: flex; gap: 3px; align-items: center; flex-wrap: wrap }
+.ms-mini img { display: block; object-fit: contain }
+.ms-mini.cards img { width: 30px; height: auto }
+.ms-mini-grid { display: inline-grid; gap: 2px; padding: 3px; border-radius: 8px; background: rgba(0, 0, 0, .55) }
+.ms-mini-grid.r3 { grid-template-columns: repeat(3, 20px) }
+.ms-mini-grid.r5 { grid-template-columns: repeat(5, 20px) }
+.ms-mini-grid img { width: 20px; height: 20px; object-fit: contain }
+.ms-empty { padding: 1.2rem; text-align: center; color: var(--text-faint); font-size: .86rem; border: 1px dashed var(--border); border-radius: 12px }
+
+@media (max-width: 1100px) {
+  .ms-panels { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 760px) {
+  .ms-games { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem }
+  .ms-game { padding: .45rem .3rem .55rem; border-radius: 14px }
+  .ms-game-name { font-size: .78rem }
+  .ms-game-flags { display: none }
+  .ms-pools { grid-template-columns: minmax(0, 1fr) }
+  .ms-deck { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px }
+  .ms-line { grid-template-columns: minmax(0, 1fr) auto }
+  .ms-line-id { display: none }
+}

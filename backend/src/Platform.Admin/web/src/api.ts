@@ -1124,15 +1124,20 @@ export async function clearLoDeResult(stream: string): Promise<Result<boolean>> 
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// ---- The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8; game.admin_slot_board, V172). source: 1 drawn, 2 forced, 3 auto-lose.
+// ---- The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8, §12; game.admin_slot_board, V172 then V173). source: 1 drawn,
+// 2 forced, 3 auto-lose. bot: the spin's player is a bot of the reserve (identity.player.kind 2).
 export interface SlotPoolRow {
   stake: number
   seed: number
   contributionBp: number
   amount: number
+  // Over the board's span: what the spins put in the jackpot, and how often it popped.
+  contributed: number
+  pops: number
 }
 
 export interface SlotSourceRow {
+  bot: boolean
   source: number
   spins: number
   bet: number
@@ -1146,11 +1151,14 @@ export interface SlotSourceRow {
 export interface SlotRecentSpin {
   id: number
   username: string
+  displayName: string
+  bot: boolean
   stake: number
   bet: number
   symbols: number[]
   won: number
   jackpotWon: number
+  contributed: number
   source: number
   at: string
 }
@@ -1168,9 +1176,12 @@ export interface SlotOrderRow {
 export interface SlotBoard {
   open: boolean
   autoLoseBp: number
+  botsOn: boolean
   pools: SlotPoolRow[]
   bySource: SlotSourceRow[]
+  // The players' last 30 spins of the span, and the bots' last 20 apart (V173).
   recent: SlotRecentSpin[]
+  recentBots: SlotRecentSpin[]
   orders: SlotOrderRow[]
 }
 
@@ -1201,6 +1212,12 @@ export function orderSlotSpin(id: number, username: string, symbols: number[] | 
 
 export function cancelSlotOrder(id: number, username: string): Promise<Result<null>> {
   return slotWrite(`/api/admin/slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
+}
+
+// The game's bots on or off (§12): they grow its jackpots 3% of the seed a day and pop them now and then. 409 'disabled' while
+// public sign-up is open.
+export function setSlotBots(id: number, enabled: boolean): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/bots`, 'POST', { enabled })
 }
 
 // ---- The "Game bài" section (docs/THIET-KE-ADMIN-GAME-BAI.md): every card game at a glance, every open table (V210). ----
