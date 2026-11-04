@@ -39,8 +39,13 @@ plan 6 bước (bước 1 = việc này; bước 2–6 = mục admin "Game bài"
   vào bảng chung (Poker); `Hand` trong `PublicView` (guard chung).
 - **Bot**: bot không được chia cũng nhận ảnh chụp mới; bot Tiến Lên chỉ nối lại khi dòng của chính nó là ghế được chia (`TienLenBotPlayer`,
   dòng `dealt.Contains(_me)`), các game khác không có `re` ⇒ đều coi là ngồi xem.
-- Còn lại: phát hành client #22 (dựng lại trên `a2ba68c3`, bản client của đợt 5 đang chạy `5f5803ec50b24e88`) + deploy gamehost
-  (trên `main` `cf7b621` của lead, đợt 5 đã lên prod), chờ chủ dự án duyệt; rồi chạy client thật cả 7 game.
+- **LIVE 2026-11-05** (chủ dự án duyệt): client #22 phát hành `5f5803ec50b24e88 → 30bd8de305b30323` (build `4baad18e`, 15 object mới; client
+  `main` tua tới `4baad18e`), gamehost deploy `--without-staging --without-ci` từ `main` `8930866` (image `ca6f6e2`, slot blue), game-probe PASS 24
+  game. Client thật (Chrome riêng + CDP): Tiến Lên 100 vào giữa ván ⇒ `VIEWING`, lưng bài 3 / 11 lá, ba lá 5 trên bàn, đồng hồ đúng ghế, avatar
+  giữ chỗ; bàn khác theo dõi 16 s: số lá giảm 12→11→10…, lá trên bàn đổi từng nước, bàn được dọn khi hết vòng, rời bàn ⇒ về danh sách ngay. Phỏm
+  5K: chiếu, phỏm đã hạ, lưng bài, nọc 3, đồng hồ, tên thật (không "Giấu Mặt"). 15 phút sau deploy: 0 dòng Error, 0 `WatchNotShown`, 0 ghế
+  người còn mở. Chưa kiểm trên client thật: Sâm, Liêng, Poker, Xì Tố, Mậu Binh — chủ dự án tự kiểm (chủ dự án 2026-11-05: chỉ test cơ bản,
+  phần test giao cho chủ).
 
 ## 2026-11-03 — Aviator (gid 506): kiểm trên client thật sau đợt 5, production
 
