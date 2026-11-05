@@ -1,5 +1,5 @@
 # Thiết kế — TRÊN DƯỚI / Cao Thấp (gid 206), đi hết đường tiền
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B). Mã, test và soát xong trên nhánh, chờ lead gộp (`NHAT-KY.md`).
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B). Đã gộp và lên production trong đợt 5 (2026-11-03). Trang admin làm lại (§9, V183) ở nhánh `game/trenduoi-admin`, chưa deploy (`NHAT-KY.md`).
 
 Hợp đồng dây: `docs/HOP-DONG-TREN-DUOI.md`. Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Làn: worktree `C:\game-trenduoi`, nhánh `game/trenduoi`; migration V180–V189, dấu EF từ `20261101030000`, `AccountKind` 29, `LedgerReferenceKind` 16.
 
@@ -197,10 +197,15 @@ Với H1: chủ tài khoản `owner_id = gid × 10⁹ + stake` (`206000001000`),
 
 Lá kế đã lưu **không bao giờ đổi**; cần gạt quyết lá HIỆN ở thời điểm đoán, ghi `steered = true`, `drawn_card` giữ nguyên để truy được. Thứ tự: set lá > auto thua > lá đã lưu. Chỉ áp khi đăng ký đóng; đọc cần gạt lỗi ⇒ dùng lá đã lưu.
 
-- **Set lá:** `game.trenduoi_result_override` (một lệnh chờ mỗi người: lá hoặc hạng), dùng một lần. Ba lá A liên tiếp = cách admin nổ hũ.
+- **Set lá:** `game.trenduoi_result_override` (một lệnh chờ mỗi người: lá hoặc hạng), dùng một lần. Cách admin nổ hũ: đặt lá A cho đủ số lần đoán để phiên gom đủ 3 lá A. Lá A gom dồn trong phiên, không cần liền nhau (`SessionRules.Guess`); lá A làm thua thì không được tính.
 - **Auto thua:** dùng lại `game.result_control` (`auto_lose_percent`, `AutoLose.Strikes`); trúng thì chọn ngẫu nhiên một lá làm thua. Không có lá thua (đoán Dưới trên A với Q1 = hoà) ⇒ giữ lá đã lưu.
 - **Chỉnh hũ:** admin ghi một LỆNH (`game.trenduoi_jackpot_order`, không dưới mầm); vòng quét của game host thực hiện qua sổ cái, loại `Transfer`, cùng giao dịch với dòng lệnh. Có `audit.event`.
-- **Trang admin:** thêm dòng công tắc ở `Games.tsx`, trang riêng `TrenDuoi.tsx`: phiên đang mở (người, cược, `crd`, số lá, hạn, hũ), 3 cần gạt, thống kê ngày.
+- **Trang admin:** thêm dòng công tắc ở `Games.tsx`, trang riêng `TrenDuoi.tsx` + `trenduoi.css`, vẽ bằng ảnh của client (`web/public/trenduoi/`, nguồn và sha256 ở `SOURCES.md`; mặt lá dùng chung `rongho/cards/`). Bảng đọc từ `game.trenduoi_admin_board(day, from)` (V183, thay hàm một tham số của V182), 2 giây một lần:
+  - **Đầu trang:** công tắc game, cần gạt bật/tắt (`leversOn` = đăng ký đóng), % auto thua, "nhà cái giữ hôm nay" (cược − trả về, cả hũ, phiên đã kết thúc) và 6 ô số liệu ngày (đang chơi, phiên, người, lần đoán kèm số bị chỉnh / máy đoán, nổ hũ, phiên lời nhất).
+  - **Đang chơi:** mỗi phiên mở một thẻ. Người chơi: tên, nhãn, ID, IP và thiết bị của lần đăng nhập gần nhất, số dư (ví + két), lãi/lỗ trọn đời (`report.player_lifetime`), kết quả hôm nay. Phiên: mức cược, tiền đang giữ, đèn 3 lá A, đồng hồ lượt, chuỗi mọi lá đã lật (hướng đoán, tiền sau bước, dấu "Chỉnh" / "Máy" / "Hoà" / "Hũ"), ô "Lá kế" úp hoặc lá đã đặt, hệ số và tiền nếu thắng của Trên / Dưới (chép `Paytable`, chỉ để xem). Cần gạt: bộ 52 lá xếp từ 2 tới A, tô theo cao / thấp / bằng lá đang lật, xem trước đoán Trên / Dưới ra sao, báo khi lá chọn là lá A thứ ba; ghi chú vào nhật ký; huỷ lá đã đặt.
+  - **Hũ:** 5 mức, tiền thật trong sổ, mầm, phần góp, số lần nổ, lệnh đang chờ, ô đặt tiền (không dưới mầm, kiểm cả ở trang).
+  - **Người chơi hôm nay** (tối đa 60, gần nhất trước), **số phiên mỗi giờ** (giờ Việt Nam tính từ đầu ngày nghiệp vụ, có dạng bảng), **nổ hũ gần đây** (12), **phiên vừa kết thúc** (40, kèm chuỗi lá).
+  - 🔴 Vẫn không bao giờ có `next_card` hay `auto_dir`: V183 cấp quyền từng cột cho `admin_board_reader`, hai cột này không có. `drawn` của một bước bị chỉnh là lá đã bị thay, chỉ là lịch sử.
 
 ## 10. REST, lịch sử, đối soát
 

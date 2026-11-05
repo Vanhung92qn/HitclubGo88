@@ -582,28 +582,98 @@ export async function clearRongHoResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Trên Dưới's page (V182). The board never holds a stored next card.
+// Trên Dưới's page (V183 game.trenduoi_admin_board). The board never holds a stored next card nor the game's guess for a
+// timeout; a step's `drawn` is the card a lever replaced, history only. Amounts are whole coins; times are ISO instants.
+export interface TrenDuoiStep {
+  step: number
+  dir: number
+  card: number
+  drawn: number | null
+  steered: boolean
+  auto: boolean
+  before: number
+  after: number
+  jackpot: number | null
+  at: string
+}
+
 export interface TrenDuoiOpenSession {
   sessionId: number
   playerId: number
   username: string
+  name: string | null
+  effLabel: number
+  balance: number
+  pnl: number
+  login: { ip: string | null; device: string | null; at: string } | null
   stake: number
   credit: number
   step: number
   aces: number
   jackpotWon: number | null
-  remainingMs: number
-  cards: number[]
+  startedAt: string
+  lastStepAt: string
+  deadlineAt: string
   pendingCard: number | null
+  steps: TrenDuoiStep[]
+  today: { sessions: number; staked: number; returned: number }
+}
+
+export interface TrenDuoiPlayerDay {
+  playerId: number
+  username: string
+  name: string | null
+  effLabel: number
+  sessions: number
+  staked: number
+  returned: number
+  stopped: number
+  lost: number
+  jackpots: number
+  best: number | null
+  playing: boolean
+  lastAt: string
 }
 
 export interface TrenDuoiBoard {
+  now: string
   open: boolean
+  leversOn: boolean
   autoLosePercent: number
-  pools: Array<{ stake: number; seed: number; contributeBp: number; amount: number; pendingAmount: number | null }>
+  pools: Array<{ stake: number; seed: number; contributeBp: number; amount: number; pendingAmount: number | null; pops: number }>
   sessions: TrenDuoiOpenSession[]
-  day: { sessions: number; staked: number; paid: number; lost: number; stopped: number; jackpots: number; jackpotPaid: number }
-  recent: Array<{ sessionId: number; username: string; stake: number; credit: number; status: number; step: number; jackpotWon: number | null; steered: boolean; auto: boolean }>
+  players: TrenDuoiPlayerDay[]
+  day: {
+    sessions: number
+    players: number
+    open: number
+    staked: number
+    returned: number
+    stopped: number
+    lost: number
+    jackpots: number
+    jackpotPaid: number
+    best: number
+    guesses: number
+    steered: number
+    auto: number
+  }
+  hours: Array<{ hour: number; sessions: number; staked: number; returned: number }>
+  pops: Array<{ sessionId: number; username: string; effLabel: number; stake: number; amount: number; at: string }>
+  recent: Array<{
+    sessionId: number
+    playerId: number
+    username: string
+    effLabel: number
+    stake: number
+    credit: number
+    status: number
+    step: number
+    jackpotWon: number | null
+    startedAt: string
+    endedAt: string | null
+    steps: Array<{ dir: number; card: number; steered: boolean; auto: boolean; after: number; jackpot: number | null }>
+  }>
 }
 
 export async function getTrenDuoiBoard(): Promise<Result<TrenDuoiBoard>> {

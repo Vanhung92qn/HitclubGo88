@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Trên Dưới: trang chỉnh cầu làm lại bằng ảnh client, biết ai đang chơi (V183, nhánh `game/trenduoi-admin`, chưa deploy)
+
+- **Yêu cầu của chủ dự án:** trang chỉnh cầu Trên Dưới "đẹp hơn, hiện đại hơn, rõ ràng và đầy đủ thông tin nhất, biết được user nào đang chơi", được dùng ảnh của client.
+- **Bảng mới** (`V183_trenduoi_admin_board.sql`, EF `20261105150000_TrenDuoiAdminBoard`, ngay sau `MiniSlotBots`):
+  - `game.trenduoi_admin_board(date, timestamptz)` thay hàm một tham số của V182. Vẫn `SECURITY DEFINER`, chủ là `admin_board_reader`, chỉ `backoffice_app` gọi.
+  - Mỗi phiên mở có: tên, nhãn, số dư, lãi/lỗ trọn đời, IP và thiết bị của lần đăng nhập gần nhất, mọi bước của phiên, kết quả hôm nay của người đó. Khuôn đọc danh tính chép từ V152 (Baccarat).
+  - Thêm: người chơi trong ngày, số phiên theo giờ, 12 lần nổ hũ gần nhất, chuỗi lá của 40 phiên vừa kết thúc.
+  - Tham số thứ hai là đầu ngày nghiệp vụ, do `BusinessCalendar.StartOf` tính (quy tắc 14). `TrenDuoiAdmin.BoardAsync` gắn thêm `leversOn` = đăng ký đóng, để trang khoá cần gạt và nói lý do.
+  - Quyền cấp từng cột: `started_at`, `last_step_at` của phiên; `direction`, `drawn_card`, `credit_before`, `credit_after`, `jackpot`, `at` của bước; `user_agent` của lần đăng nhập. 🔴 `next_card` và `auto_dir` vẫn không có quyền.
+  - Live: bỏ một hàm, tạo một hàm, cấp quyền. Không khoá bảng nào phiên đang chạy giữ.
+- **Trang** (`TrenDuoi.tsx` viết lại, `trenduoi.css` mới, `api.ts`; chi tiết ở `THIET-KE-TREN-DUOI.md` §9):
+  - 15 ảnh client chép nguyên byte vào `web/public/trenduoi/`, sha256 khớp, ghi ở `SOURCES.md`: chữ tựa, biểu tượng minigame, đèn lá A, mũi tên, xu, khung đồng hồ, chip mức cược, nút vàng, 4 chất. Mặt lá dùng chung `rongho/cards/`.
+  - Mỗi phiên đang chơi là một thẻ: người chơi, bàn chơi, chuỗi lá, ô Trên / Dưới. Cần gạt có bộ 52 lá và xem trước kết cục.
+  - Hệ số chép từ `Paytable` chỉ để xem trước. Server vẫn quyết mọi lần đoán.
+- **Kiểm:**
+  - Test trên PostgreSQL thật: `TrenDuoiLeverTests` 9 và `LiveMigrationTests` 11 xanh. Bài bảng nay khẳng định thêm người chơi, các bước, `players`, `hours`, `leversOn`; bước không bị chỉnh thì `drawn` rỗng.
+  - **Đột biến:** cho bảng đọc `s.next_card` ⇒ bài bảng ĐỎ (`42501 permission denied for table trenduoi_session`), đã khôi phục.
+  - `tsc --noEmit` và `vite build` qua.
+  - Xem bằng Chrome không giao diện (Playwright, vì Chrome MCP bị phiên khác giữ), với máy chủ Vite tạm trả dữ liệu mẫu (không nằm trong repo):
+    - Bề rộng 1440 và 390: không tràn ngang, không ảnh hỏng.
+    - Đặt lá gửi đúng `{"playerId":2207,"card":12,"note":"test note"}`. Xem trước khớp tay: Q♦ đoán Dưới ×1,18 ⇒ 6.206.
+    - Sửa sau khi nhìn: chữ trên nút vàng không đọc được; mũi tên trong ô xem trước bị phóng to; chuỗi lá dài che ô "Lá kế" trên điện thoại (nay tự cuộn tới cuối khi có lá mới).
+- **Sửa tài liệu:** §9 từng viết "ba lá A liên tiếp" mới nổ hũ. Mã gom lá A dồn trong phiên, không cần liền nhau (`SessionRules.Guess`).
+- **Đánh đổi:**
+  - `trenduoi_session` không có chỉ mục theo `business_day`, nên bảng quét các phiên của bảng mỗi 2 giây. Bảng nhỏ vì P7b nén phiên quá 30 ngày; chưa thêm chỉ mục.
+  - `platform_id` của lần đăng nhập không hiện, vì chưa có bảng nghĩa của mã đó.
+- **Chưa làm:** gộp `main` và deploy chờ chủ dự án duyệt. Sau deploy: mở trang thật, xem một phiên đang chơi, đặt lá rồi đoán trên client.
+
+---
+
 ## 2026-11-05 — Mini Slot lên production (`07d3f9d`, bản chạy `b45a06d`); số đo nhanh cho câu hỏi "5.000 người cùng lúc"
 
 - **Deploy:**

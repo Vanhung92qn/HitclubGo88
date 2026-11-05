@@ -22,18 +22,24 @@ public enum TrenDuoiAdminResult
 
 /// <summary>
 /// The Trên Dưới page of the admin panel (docs/THIET-KE-TREN-DUOI.md §9), connected as backoffice_app, which reaches the game
-/// only through V182's functions. Every write is audited in the same transaction, a refused one too. The levers: a card for a
+/// only through V182's and V183's functions. Every write is audited in the same transaction, a refused one too. The levers: a card for a
 /// player's next guess, an amount a jackpot is to be set to. Neither moves money here: the card is read by that guess's
 /// transaction, the amount carried out by a game host through the ledger.
 /// </summary>
 public sealed class TrenDuoiAdmin(NpgsqlDataSource dataSource, IConfiguration configuration, BusinessCalendar calendar, TimeProvider time)
 {
-    /// <summary>The page's board as one JSON document, built by the read-only V182 function.</summary>
+    /// <summary>
+    /// The page's board as one JSON document, built by the read-only V183 function for the business day of now (and its first
+    /// instant, which the day's hours count from) — and whether the levers act at all: they do only while public sign-up is closed.
+    /// </summary>
     public async Task<string> BoardAsync(CancellationToken cancellationToken)
     {
+        var day = calendar.BusinessDayOf(time.GetUtcNow());
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.trenduoi_admin_board($1)::text", connection);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = calendar.BusinessDayOf(time.GetUtcNow()) });
+        await using var command = new NpgsqlCommand("SELECT (game.trenduoi_admin_board($1, $2) || jsonb_build_object('leversOn', $3))::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = IdentityOptions.RegistrationClosed(configuration) });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
