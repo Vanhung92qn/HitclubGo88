@@ -24,9 +24,9 @@ public enum SlotOrderResult
 }
 
 /// <summary>
-/// The admin panel's mini slot page, connected as backoffice_app (docs/THIET-KE-MINI-SLOT.md §8): the board, a game's auto-lose and
-/// an order for a player's next spin. Levers change a spin's outcome, never how it is booked (SlotSpinStore). Every write and
-/// refusal leaves an audit.event row in the same transaction.
+/// The admin panel's slot page, connected as backoffice_app (docs/THIET-KE-MINI-SLOT.md §8, docs/THIET-KE-SLOT-LON.md §9): the board,
+/// a game's auto-lose, a big slot's X2 lose lever and an order for a player's next spin. Levers change a spin's or a pick's outcome,
+/// never how it is booked (SlotSpinStore, SlotGambleStore). Every write and refusal leaves an audit.event row in the same transaction.
 /// </summary>
 public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
@@ -121,13 +121,47 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
     }
 
     /// <summary>
+    /// Parts of ten thousand of a big slot's X2 picks that would have won and lose instead, marked steered (docs/THIET-KE-SLOT-LON.md
+    /// §9); 0 for none. Refused for a game without X2.
+    /// </summary>
+    public async Task<SlotOrderResult> SetGambleLoseAsync(short gameId, int bp, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        if (SlotMachines.Of(gameId) is not { Gamble: not null } || bp is < 0 or > PayRates.Scale)
+        {
+            return SlotOrderResult.Refused;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        if (!IdentityOptions.RegistrationClosed(configuration))
+        {
+            await AuditAsync(connection, transaction, actorUserId, "slot.gamblelose.refused", gameId, JsonSerializer.Serialize(new { bp, reason = "sign_up_open" }), ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return SlotOrderResult.Disabled;
+        }
+
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_slot_gamble_lose($1, $2, $3)", connection, transaction))
+        {
+            set.Parameters.Add(Smallint(gameId));
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = bp });
+            set.Parameters.Add(Text($"admin:{actorUsername}"));
+            await set.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await AuditAsync(connection, transaction, actorUserId, "slot.gamblelose.set", gameId, JsonSerializer.Serialize(new { bp }), ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return SlotOrderResult.Ok;
+    }
+
+    /// <summary>
     /// Turns a game's bots on or off (docs/THIET-KE-MINI-SLOT.md §12): bots of the card reserve spin it, the jackpot grows as
     /// the owner set it, and now and then a bot pops it. A lever like the others: turning it ON is refused while public sign-up
-    /// is open. Turning it off is the brake, and a brake is never refused (CLAUDE.md rule 16).
+    /// is open, and for a game no bot spins (a big slot, docs/THIET-KE-SLOT-LON.md Q14). Turning it off is the brake, and a brake
+    /// is never refused (CLAUDE.md rule 16).
     /// </summary>
     public async Task<SlotOrderResult> SetBotsAsync(short gameId, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
     {
-        if (SlotMachines.Of(gameId) is null)
+        if (SlotMachines.Of(gameId) is not { } machine || (enabled && !machine.JackpotBots))
         {
             return SlotOrderResult.Refused;
         }

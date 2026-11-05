@@ -5,6 +5,34 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B8: trang admin — Thần Tài trong trang Mini Slot, cần gạt X2 thua %, số liệu theo tiền thật (V222) (nhánh `game/bigslot`)
+
+- **Việc:**
+  - `V222_bigslot_admin.sql` (dấu `20261106012000_BigSlotAdmin`): hàm ghi `game.admin_set_slot_gamble_lose` (thuộc `result_setter`, như auto thua); bốn hàm
+    đọc của trang thay bằng bản dựng trên định nghĩa mới nhất (bảng V173, watch V174), chủ vẫn là `admin_board_reader`: "cược" là tiền rời ví (lượt miễn
+    phí 0, tiền gấp X2), "trả" gồm vòng thưởng và tiền X2 thu về; phiên X2 đã xong là một lượt của game như `report.round_positions` (V221) đếm, nên số
+    ngày chưa gộp và ngày đã gộp đọc như nhau; bảng tách lượt miễn phí, vòng thưởng, X2 (bắt đầu · nhận · thua · cược vào · trả ra · lần lật bị ép thua);
+    ô game có X2 thua %, lượt miễn phí người chơi đang giữ, phiên X2 đang chơi. Số Mini Slot không đổi (không lượt nào miễn phí, có vòng thưởng hay X2).
+  - `SlotAdmin.SetGambleLoseAsync` + `POST /api/admin/slots/{id}/gamble-lose` (superadmin + CSRF, cổng lab, nhật ký `slot.gamblelose.*`); bật bot cho
+    slot lớn bị từ chối (Q14), tắt thì luôn được (phanh không bao giờ bị từ chối).
+  - `MiniSlot.tsx`: Thần Tài là game thứ tư của trang — huy hiệu là icon "Top hũ" 204 chép nguyên byte từ client (`SOURCES.md`); ký hiệu là chữ trên nền màu
+    (client vẽ ký hiệu Thần Tài bằng skeleton Spine, không có ảnh rời — không ghép lại); lưới ép 5×3 với nút nhanh "Không trúng", "5 A hàng giữa",
+    "3 Scatter", "3 Mèo" (đúng các lưới test server đọc từng xu); ô X2 thua % thay ô bot; lượt gần đây nói "Miễn phí", vòng thưởng, lượt miễn phí trúng,
+    kết cục X2. `AutoLose.tsx` thêm 204 (auto thua áp cả lượt miễn phí).
+- **Hiện vật:** `BigSlotAdminTests` 3/3 qua vai trò `backoffice_app` trên PostgreSQL 18 cục bộ — cần gạt X2 (ngoài khoảng / game không X2 bị từ chối,
+  đăng ký mở thì "disabled" và không ghi gì, có nhật ký, chủ hàm `result_setter`, `platform_app` không gọi được), bot không bật được cho 204, watch + bảng
+  của một buổi chơi (lượt trả tiền, Scatter, hai lượt miễn phí có vòng thưởng, X2 nhận và X2 bị cần gạt ép thua): cược 33.500, trả, nhà cái giữ, 6 lượt
+  (4 lượt quay + 2 phiên X2), ô game 1 lượt miễn phí còn giữ, bảng `gambles` đúng từng số. Hồi quy `SlotAdminTests` 8/8 (thêm 204 vào hai danh sách game),
+  `LiveMigrationTests` + `AdminDefinerTests` 20/20. `tsc --noEmit` và `vite build` qua. Hai lần đỏ chỉ là timeout lúc `CREATE DATABASE … TEMPLATE` trên
+  pg-test dùng chung (85 DB, nhiều template sót) — chạy lại riêng thì xanh.
+- **Chưa làm:** chưa mở trang bằng Chrome (cần dựng host admin + tài khoản admin có TOTP cục bộ); đưa vào hướng dẫn thử của chủ dự án. Không có bài HTTP
+  cho host admin (không làn nào có khung đó); endpoint mới là lớp mỏng trên `SlotAdmin` đã có test.
+- **Cạm bẫy:** từ V220 bảng `slot_pool` có 204 nên mọi hàm đọc "mọi slot" (ô game, hôm nay theo game) thấy 204 — bài Mini Slot so danh sách cứng ba game
+  phải thêm 204 (đã chạy hồi quy muộn: đáng lẽ chạy ngay ở B2). Văn bản `jsonb::text` có dấu cách sau `:` và `,` — so JSON trong test bằng
+  `JsonSerializer.Serialize(element)`, không bằng `GetRawText()`. Lượt sau ba Scatter ở cùng mức là lượt miễn phí, kể cả khi lệnh ép đặt ký hiệu khác.
+
+---
+
 ## 2026-11-06 — Slot lớn B7: đối soát, nén P7b (V221), lịch sử hồ sơ (nhánh `game/bigslot`)
 
 - **Việc:**

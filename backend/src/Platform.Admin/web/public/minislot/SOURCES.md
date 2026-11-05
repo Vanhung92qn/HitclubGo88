@@ -1,8 +1,8 @@
 # Ảnh Mini Slot — nguồn trong client
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 84 ảnh của Mini Poker (199), Kim Cương (202), Dragon Ball (219) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với ký hiệu: mã server cùng dòng mã client chứng minh.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 85 ảnh: 84 của Mini Poker (199), Kim Cương (202), Dragon Ball (219) và icon Top hũ của Thần Tài (204, thêm 2026-11-06) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với ký hiệu: mã server cùng dòng mã client chứng minh.
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; mọi đường dẫn nguồn tính từ `Client/assets/`. Dòng mã client dẫn theo `<bundle>/_restored_scripts/…`; mã server theo repo này (`backend/src/…`).
-- **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 84 tệp sau khi chép, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 1.505.458 byte; tệp lớn nhất 203.760 byte.
+- **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 85 tệp sau khi chép, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 1.509.410 byte; tệp lớn nhất 203.760 byte.
 - **Mã = tên tệp**: ký hiệu đặt tên theo mã server gửi trong ô `sbs` của kết quả quay (`minipoker/cards/<mã>.png`, `kimcuong/symbol-<mã>-…`, `dragonball/symbol-<mã>-…`) ⇒ trang không cần bảng tra.
 - **Không chép gì in thương hiệu nhà vận hành cũ** (mục 6).
 
@@ -170,6 +170,7 @@ Bằng chứng:
 | `lobby/top-jackpot-199-minipoker.png` | `lobby/data/sprites/logos/tophu_icon_199.png` | 52×49 | 3.811 | Icon nhỏ Mini Poker trong bảng "Top hũ". Node `tophu_item_view-mini-poker` (gameID 199). | `8b5e37e3c676d03d20ef05fd0ee728d17fdf0b1fd33305ce7d8157de7cb5b22d` |
 | `lobby/top-jackpot-202-kimcuong.png` | `lobby/data/sprites/logos/tophu_icon_202.png` | 52×49 | 3.822 | Icon nhỏ Kim Cương trong bảng "Top hũ". Node `tophu_item_view-mario` (gameID 202). | `ed33a8a6ba01c0bc1de96031cab474578ad38bf5fb5e35f5d80ac273e647964e` |
 | `lobby/top-jackpot-219-dragonball.png` | `lobby/data/sprites/logos/tophu_icon_219.png` | 52×49 | 4.183 | Icon nhỏ Dragon Ball (Thần Long) trong bảng "Top hũ". Node `tophu_item_view-pokemon` (gameID 219). | `7564beb28ab79ebd4fdba7b4fec183c03a1c2c159a20ff4adf63e187c7b3af06` |
+| `lobby/top-jackpot-204-thantai.png` | `lobby/data/sprites/logos/tophu_icon_204.png` | 52×49 | 3.952 | Icon nhỏ Thần Tài trong bảng "Top hũ" (Slot lớn, docs/THIET-KE-SLOT-LON.md). Node `tophu_item_view-dc` (gameID 204). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `6103307138f06f4f6d26eb2f5ec4a9a6d5b76c0ee9355f1254e0878abce9c872` |
 
 ## 5. Không có ảnh rời — không chép
 
@@ -180,6 +181,7 @@ Bằng chứng:
 | Chữ JACKPOT / BIG WIN Dragon Ball | Chỉ là vùng `JACKPOT` (1042×271 tại 2,1523) và `BW` (875×283 tại 2,1238) trong atlas Spine `dragonball/data/fx/special_effect/BW_va_JP export.png` (2004×1796, 654.466 byte) của `Dragon_JP.json` / `BW.json` | Không phải ảnh rời, quá 400 KB ⇒ không chép; cắt được theo toạ độ trên nếu cần |
 | Nút mức cược Dragon Ball | Spine `dragonball/data/fx/ui/100.json`, `1K.json`, `10K.json` (hoạt cảnh `disable` / `active`) ghép từ atlas `fx/ui/UI.png` 256×288 (vùng `ball`, `ball-active`, `100`, `100_active`, `1k`, `1k_active`, `10k`, `10k_active`); bản dọc `fx/bet-button-portrait/chon muc cuoc.png` | Không có ảnh rời ⇒ không chép |
 | Chữ "100 / 1K / 10K" trên nút Mini Poker, Kim Cương | Label văn bản vẽ đè lên nền nút (`node_text_money_2` của `prefab_minipoker.prefab`) | Đã chép hai nền nút; trang tự viết chữ |
+| Ký hiệu Thần Tài (204) | Không có ảnh tĩnh: mỗi ký hiệu là một skeleton Spine (`slot_thantai/data/fx/thantai_symbols/thantai_symbol_1_<n>.json`) ghép nền, chữ, viền từ atlas `thantai_symbols.png` / `symbols_packed.png` | Không chép, không ghép lại: trang vẽ một chữ trên nền màu cho mỗi mã (`MiniSlot.tsx`, `THAN_TAI`; `minislot.css`, `.ms-tt`). Logo Thần Tài cũng không có ảnh rời ⇒ trang viết tên game |
 | Ký hiệu cỡ lớn hơn | Kim Cương chỉ có frame 59–82 px; mảnh Spine Dragon Ball (`fx/symbols/Symbol_DB_3.8.png`) cùng cỡ ~111 px với ảnh tĩnh | Đã chép bản tĩnh lớn nhất có |
 | Lá nhoè / ký hiệu nhoè lúc quay | `slot_mnpk/data/sprites/cardblur/Card_*_blur.png`, `tps_symbol_blur_*`, `dball_symbol_blur_1_*` | Không cần cho trang ⇒ không chép |
 | Bảng hướng dẫn / bảng trả | `slot_kimcuong/data/sprites/main/lc_kc.png` (922×2671, 408.054 byte), `slot_mnpk/data/sprites/main/tut_mnpk.png`, `dragonball/data/sprites/help*/tut_*` | Không được hỏi; `lc_kc.png` chỉ dùng làm bằng chứng bảng trả (mục 2.2) |
@@ -187,4 +189,4 @@ Bằng chứng:
 ## 6. Bỏ vì in thương hiệu nhà vận hành cũ
 
 - `base-card/Card_bc.png` (lưng bài, in chữ "SUN.WIN") — không chép. Mini Poker cũng không bao giờ vẽ nó: mã 0–51 luôn cho số 1–13 nên `getResourceName` không trả `Card_bc` (`MauBinh_CardLib.ts:60`), và 52 frame của `loaded_card_normal` không có nó. (Rồng Hổ cũng đã bỏ tệp này.)
-- Cả 84 ảnh đã chép đều đã mở xem (hai nền nút và chữ NỔ HŨ của Kim Cương cùng byte với bản Mini Poker đã xem) — không ảnh nào in "SUN" / "SUNWIN" hay thương hiệu khác của nhà vận hành cũ.
+- Cả 85 ảnh đã chép đều đã mở xem (icon Thần Tài: mặt Thần Tài vàng, không chữ) (hai nền nút và chữ NỔ HŨ của Kim Cương cùng byte với bản Mini Poker đã xem) — không ảnh nào in "SUN" / "SUNWIN" hay thương hiệu khác của nhà vận hành cũ.

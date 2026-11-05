@@ -58,6 +58,7 @@
 .ms-scope-tab.minipoker { --g: 78, 140, 255 }
 .ms-scope-tab.kimcuong { --g: 190, 110, 255 }
 .ms-scope-tab.dragonball { --g: 255, 140, 40 }
+.ms-scope-tab.thantai { --g: 230, 60, 50 }
 .ms-scope-text { display: flex; flex-direction: column; gap: .1rem; min-width: 0 }
 .ms-scope-text b { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; font-size: 1.08rem; font-weight: 800; letter-spacing: -.01em }
 .ms-scope-text small { font-size: 0.84rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -85,6 +86,8 @@
 .ms-badge.minipoker { background: radial-gradient(120% 90% at 30% 15%, #4f8bff, #0b2f7a 75%) }
 .ms-badge.kimcuong { background: radial-gradient(120% 90% at 30% 15%, #c084fc, #4a1580 75%) }
 .ms-badge.dragonball { background: radial-gradient(120% 90% at 30% 15%, #ffb347, #8a2f06 75%) }
+.ms-badge.thantai { background: radial-gradient(120% 90% at 30% 15%, #ff6a4d, #7a0d0d 75%) }
+.ms-badge.thantai img { width: 84%; height: 84%; object-fit: contain }
 .ms-badge img { width: 70%; height: 70%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4)) }
 .ms-badge.dragonball img { width: 84%; height: 84% }
 .ms-badge.minipoker img { position: absolute; top: 16%; width: 44%; height: auto; border-radius: 3px }
@@ -404,6 +407,30 @@
 .ms-cell:hover { border-color: rgba(255, 255, 255, .45) }
 .ms-cell.mul { background: rgba(0, 0, 0, .5) }
 .ms-grid.r5 .ms-cell:nth-child(5n + 4) { margin-left: 8px }
+/* Thần Tài: no reel set apart (Dragon Ball's 4–5 are). */
+.ms-grid.tt .ms-cell:nth-child(5n + 4) { margin-left: 0 }
+
+/* Thần Tài's symbols: its client draws them as Spine skeletons with no image of their own, so a word on a colour. */
+.ms-tt {
+  display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; box-sizing: border-box;
+  border-radius: 6px; background: var(--tt, #4b5563); color: #fff; font-weight: 800; font-size: 11px; line-height: 1;
+  letter-spacing: -.02em; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); overflow: hidden; white-space: nowrap
+}
+.ms-tt.s0 { --tt: linear-gradient(145deg, #f7c948, #b45309) }
+.ms-tt.s1 { --tt: linear-gradient(145deg, #fde68a, #ca8a04); color: #5a2d00; text-shadow: none }
+.ms-tt.s2 { --tt: linear-gradient(145deg, #d4a017, #6b4e09) }
+.ms-tt.s3 { --tt: linear-gradient(145deg, #facc15, #a16207) }
+.ms-tt.s4 { --tt: linear-gradient(145deg, #ef4444, #7f1d1d) }
+.ms-tt.s5 { --tt: linear-gradient(145deg, #e879f9, #86198f) }
+.ms-tt.s6 { --tt: linear-gradient(145deg, #f87171, #991b1b) }
+.ms-tt.s7 { --tt: linear-gradient(145deg, #fb923c, #9a3412) }
+.ms-tt.s8 { --tt: linear-gradient(145deg, #60a5fa, #1e3a8a) }
+.ms-tt.s9 { --tt: linear-gradient(145deg, #a78bfa, #4c1d95) }
+.ms-tt.s10 { --tt: linear-gradient(145deg, #2dd4bf, #115e59) }
+.ms-mini-grid .ms-tt { width: 20px; height: 20px; font-size: 6px; border-radius: 3px; letter-spacing: -.04em }
+.ms-player-last .ms-mini-grid .ms-tt { width: 16px; height: 16px; font-size: 5px }
+.ms-palette .ms-tt { font-size: 10px }
+.ms-logo-text { font-size: clamp(26px, 4vw, 40px); font-weight: 900; color: var(--ms-gold, #f7c948); text-shadow: 0 4px 14px rgba(0, 0, 0, .55) }
 .ms-palette { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: center; margin-top: .7rem }
 .ms-palette button {
   width: 44px; height: 44px; padding: 4px; border-radius: 10px; cursor: pointer; display: grid; place-items: center;
