@@ -256,6 +256,14 @@ Chính sách: `TINH-NANG-CHO-PHEP.md` (được phép, không hỏi lại). Khu�
   ĐÓNG, quy tắc 16). Cần gạt chỉ đổi kết cục, không đổi cách ghi sổ.
 - Trang **Chỉnh cầu → Sun Rồng**: bánh xe và viên ngọc lấy từ ảnh client (`web/public/sunrong`), phiên đang chạy, tiền thật mỗi màu, 7 nút
   đặt màu, nút nổ hũ theo màu (bước 8), 60 phiên gần nhất (viền đậm là có can thiệp), nhật ký cần gạt. Bảng poll ≥ 2 s.
+- **Bản làm (bước 7, V232):** `game.sunrong_result_override` — `kind` 1 admin đặt · 2 auto thua lúc đóng (kho ghi, cùng giao dịch đóng);
+  `status` 1 chờ · 2 đã áp · 3 đã huỷ; `gem` màu đặt, `from_gem` màu bánh xe đã rút mà cần gạt thay (biết khi áp); một lệnh chờ mỗi game
+  (chỉ mục từng phần); trigger chỉ khẳng định: 1→2, 1→3 một lần, không đổi điều lệnh nêu. Hàm `game.admin_set_sunrong_result` (của
+  `result_setter`) trả `{"id","gn"}` hoặc `{"refused":"gem"|"closed"}`; `game.sunrong_admin_table` (của `admin_board_reader`): ván mới
+  nhất (kết quả chỉ có từ lúc đóng), tiền thật mỗi màu, người cược, lệnh chờ, lệnh của ván, % auto thua, nhật ký 30 dòng, 60 ván. Kho:
+  `SunRongRoundStore` nhận cấu hình cửa lab; lúc đóng, sau khoá ván, `LeversAtCloseAsync` sau savepoint `result_control`. Admin:
+  `SunRongResultAdmin` + `/api/admin/games/501/sunrong-table|sunrong-result` (GET bảng; POST `{gem, note}`; DELETE huỷ), trang
+  `SunRong.tsx`; trang Auto thua chung có thêm 501.
 
 ## 10. Hũ (bước 8, Mô hình A bản 2 — Q4)
 

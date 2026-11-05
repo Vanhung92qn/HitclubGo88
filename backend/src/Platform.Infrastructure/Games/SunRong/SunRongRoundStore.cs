@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Games.SunRong;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -27,10 +28,21 @@ namespace Platform.Infrastructure.Games.SunRong;
 /// <see cref="RoundRules.Settle"/>. A request ADDS to its colours; one request is one ledger transaction, taken or refused whole.
 /// Times that decide a round are the database's (<c>clock_timestamp()</c>).
 /// </remarks>
-public sealed class SunRongRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId) : ISunRongRoundStore
+/// <param name="configuration">
+/// Where the lab gate is read: while public sign-up is closed the admin's levers act at the close (docs/THIET-KE-SUN-RONG.md §9). Null
+/// (tests) is the wheel's own, always.
+/// </param>
+public sealed class SunRongRoundStore(
+    NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null) : ISunRongRoundStore
 {
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
+
+    /// <summary>The cryptographic source of the admin's levers: the strike roll, the tie-break, the segment of a colour set.</summary>
+    private static readonly CryptoRandomSource LeverRandom = new();
+
+    /// <summary>The close's savepoint before the levers' statements: refused, they are undone and the wheel's own turn stands.</summary>
+    private const string ResultControlSavepoint = "result_control";
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Rồng Hổ's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -262,10 +274,131 @@ public sealed class SunRongRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             }
         }
 
-        var turn = new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+        var turn = configuration is not null && IdentityOptions.RegistrationClosed(configuration)
+            ? await LeversAtCloseAsync(connection, transaction, roundId, drawn, cancellationToken).ConfigureAwait(false)
+            : new SunRongTurn(drawn, SunRongTurnSource.Wheel);
         await WriteTurnAsync(connection, transaction, lease, roundId, turn, schedule, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return new SunRongClose(true, turn);
+    }
+
+    /// <summary>
+    /// The admin's levers in the close's transaction, while public sign-up is closed (docs/THIET-KE-SUN-RONG.md §9): the round's set
+    /// result first — one of its colour's segments, drawn —, else auto-lose — the colour that keeps the house the most, and only with
+    /// bets on the table —, else the wheel's own <paramref name="drawn"/>. Each writes what it did (game.sunrong_result_override, V232).
+    /// A statement of theirs the database refuses rolls back to the savepoint: the wheel's own, an order left pending — a brake that
+    /// fails never forces a round (CLAUDE.md rule 16). The bets the close reads are all in: the lock it holds waited for every one.
+    /// </summary>
+    private async Task<SunRongTurn> LeversAtCloseAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, Spin drawn, CancellationToken cancellationToken)
+    {
+        await transaction.SaveAsync(ResultControlSavepoint, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (await ApplyPendingResultAsync(connection, transaction, roundId, drawn, cancellationToken).ConfigureAwait(false) is { } set)
+            {
+                return new SunRongTurn(set, SunRongTurnSource.SetResult);
+            }
+
+            var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
+            if (bets.Count == 0)
+            {
+                return new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+            }
+
+            int percent;
+            await using (var control = new NpgsqlCommand(
+                "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
+            {
+                control.Parameters.Add(Smallint(GameId));
+                // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+                percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            }
+
+            if (!AutoLose.Strikes(percent, LeverRandom.NextBelow(100)))
+            {
+                return new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+            }
+
+            var worst = AutoLose.Worst(bets, LeverRandom);
+            await using (var record = new NpgsqlCommand(
+                """
+                INSERT INTO game.sunrong_result_override (game_id, round_id, kind, status, gem, from_gem, created_by, applied_at)
+                VALUES ($1, $2, 2, 2, $3, $4, 'auto-lose', clock_timestamp())
+                """,
+                connection,
+                transaction))
+            {
+                record.Parameters.Add(Smallint(GameId));
+                record.Parameters.Add(Bigint(roundId));
+                record.Parameters.Add(Smallint((short)worst.Gem));
+                record.Parameters.Add(Smallint((short)drawn.Gem));
+                await record.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return new SunRongTurn(worst, SunRongTurnSource.AutoLose);
+        }
+        catch (PostgresException)
+        {
+            await transaction.RollbackAsync(ResultControlSavepoint, cancellationToken).ConfigureAwait(false);
+            return new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+        }
+    }
+
+    /// <summary>
+    /// The admin's set result for round <paramref name="roundId"/> — an order names the round it was set in — taken inside the close's
+    /// transaction: a segment of its colour, the order stamped applied with the colour the wheel had drawn. A pending order of any
+    /// other round is cancelled with the reason: its round closed without it. Null when none waits for this round — or its row is
+    /// locked by the admin clearing it right now (SKIP LOCKED: the close never waits on the admin; the next close cancels it) — or its
+    /// stamp does not land.
+    /// </summary>
+    private async Task<Spin?> ApplyPendingResultAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, Spin drawn, CancellationToken cancellationToken)
+    {
+        await using (var stale = new NpgsqlCommand(
+            """
+            UPDATE game.sunrong_result_override AS o
+               SET status = 3,
+                   reason = 'Phiên #' || coalesce((SELECT r.gn FROM game.sunrong_round AS r WHERE r.id = o.round_id)::text, '?')
+                            || ' đã chốt khi lệnh chưa áp — lệnh bị huỷ, không tác dụng.'
+             WHERE o.id IN (SELECT s.id FROM game.sunrong_result_override AS s
+                             WHERE s.game_id = $1 AND s.status = 1 AND s.round_id <> $2
+                               FOR UPDATE SKIP LOCKED)
+            """,
+            connection,
+            transaction))
+        {
+            stale.Parameters.Add(Smallint(GameId));
+            stale.Parameters.Add(Bigint(roundId));
+            await stale.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        long orderId;
+        Gem gem;
+        await using (var pending = new NpgsqlCommand(
+            "SELECT id, gem FROM game.sunrong_result_override WHERE game_id = $1 AND status = 1 AND round_id = $2 FOR UPDATE SKIP LOCKED",
+            connection,
+            transaction))
+        {
+            pending.Parameters.Add(Smallint(GameId));
+            pending.Parameters.Add(Bigint(roundId));
+            await using var row = await pending.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await row.ReadAsync(cancellationToken).ConfigureAwait(false) || !Gems.IsValid(row.GetInt16(1)))
+            {
+                return null;
+            }
+
+            orderId = row.GetInt64(0);
+            gem = Gems.Of(row.GetInt16(1));
+        }
+
+        await using var mark = new NpgsqlCommand(
+            "UPDATE game.sunrong_result_override SET status = 2, applied_at = clock_timestamp(), from_gem = $2 WHERE id = $1 AND status = 1",
+            connection,
+            transaction);
+        mark.Parameters.Add(Bigint(orderId));
+        mark.Parameters.Add(Smallint((short)drawn.Gem));
+        return await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1 ? Spin.Forced(gem, LeverRandom) : null;
     }
 
     /// <summary>The close's statement: betting ends, the turn is written, the settlement and the end fixed — on one clock reading.</summary>

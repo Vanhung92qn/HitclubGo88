@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sun Rồng (gid 501): bước 7 chỉnh cầu theo màu + auto thua + trang admin (nhánh `game/sunrong`, chưa gộp)
+
+- **Việc:** plan §12 bước 7, thiết kế §9 (Q6 của chủ dự án: chỉnh cầu theo **màu**). Chính sách: `TINH-NANG-CHO-PHEP.md`.
+- **V232 `sunrong_levers`** (`20261106022000_SunRongLevers`): `game.sunrong_result_override` (kind 1 admin · 2 auto thua; status 1 chờ ·
+  2 áp · 3 huỷ; `from_gem` màu bánh xe đã rút; một lệnh chờ mỗi game; trigger chỉ khẳng định), `game.admin_set_sunrong_result` (của
+  `result_setter`: chỉ ván đang nhận cược còn hơn 1 s, thay lệnh chờ cũ), `game.sunrong_admin_table` (của `admin_board_reader`).
+- **Kho:** lúc đóng, sau khoá ván và chỉ khi đăng ký đóng (cửa lab), sau savepoint: lệnh của **đúng ván** ⇒ `Spin.Forced(màu)` (một ô
+  của màu, rút mật mã), lệnh của ván khác bị huỷ kèm lý do; không có ⇒ auto thua (có cược và trúng %) ⇒ `AutoLose.Worst`, ghi kind 2;
+  không thì bánh xe. Câu nào bị DB từ chối ⇒ quay về savepoint, bánh xe (phanh hỏng thì đóng). Tiền đi qua quyết toán như mọi ván.
+- **Admin:** `SunRongResultAdmin` (cửa lab, audit trong cùng giao dịch), ba endpoint `sunrong-table` / `sunrong-result` (POST, DELETE),
+  trang `SunRong.tsx` + `sunrong.css` (bánh xe xoay đúng ô theo công thức góc của client, hợp đồng §6.1; ảnh viên ngọc, chấm soi cầu,
+  bánh xe chép từ client vào `web/public/sunrong`, băm khớp nguồn), trang Auto thua chung thêm 501. Tệp dùng chung (chỉ thêm dòng, trừ
+  dòng kiểu `View` của `App.tsx` vốn liệt kê một dòng): `AdminGameEndpoints.cs`, `BackofficeServiceCollectionExtensions.cs`, `api.ts`,
+  `App.tsx`, `Games.tsx`, `AutoLose.tsx`, `AdminDefinerTests.cs`, `LiveMigrationTests.cs`; gamehost `Program.cs` đổi dòng của làn
+  (`AddSunRong(builder.Configuration)`).
+- **Kiểm:** PG thật: `SunRongLeverTests` 8/8 (màu đặt được áp ở đúng ván và trả như mọi kết quả; hàm chỉ nhận màu cho ván đang cược, một lệnh chờ; lệnh của ván khác bị huỷ kèm lý do; auto thua chọn màu nhà cái giữ nhiều nhất, chỉ khi có cược; chỉnh cầu thắng auto thua; đăng ký mở thì không cần gạt nào chạy; DB từ chối câu của cần gạt ⇒ bánh xe; lệnh chỉ rời trạng thái chờ một lần), `SunRongResultAdminTests` 4/4 (vai `backoffice_app`, cửa lab, audit), `AdminDefinerTests` 9/9 (hai hàm mới thuộc đúng vai NOLOGIN; cả vòng chạy dưới `backoffice_app`: bảng không có kết quả khi còn cược), `LiveMigrationTests` 11/11; chạy lại cả bộ Sun Rồng sau khi đổi kho: lược đồ 10, kho 22, đua 11, đối soát 11, người lái 5, socket 11, log 0 dòng Error. Web admin: `npm ci` + `npm run build` (tsc + vite) sạch.
+- **Đột biến (đỏ rồi khôi phục):** M11 auto thua xét trước lệnh chỉnh cầu ⇒ 4 bài cần gạt đỏ (có "chỉnh cầu thắng auto thua").
+- **Chưa làm ở bước này:** bấm thật trên trang admin (cần admin + gamehost chạy chung một DB với tài khoản admin có TOTP) — để chủ dự án
+  bấm sau khi lead deploy; nút nổ hũ của trang là bước 8.
+
 ## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1–6 luật thuần → đường tiền → host → sảnh (nhánh `game/sunrong`, chưa gộp)
 
 - **Việc:** làn mới của đợt 6, worktree `H:\game-sunrong`. Hợp đồng `HOP-DONG-SUN-RONG.md` (đọc từ client, prefab, ảnh hướng dẫn) và

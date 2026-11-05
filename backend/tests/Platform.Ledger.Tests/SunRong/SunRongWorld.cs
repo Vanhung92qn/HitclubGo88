@@ -1,4 +1,5 @@
 using Games.SunRong;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -24,10 +25,10 @@ internal sealed class SunRongWorld
 
     public const long MaximumStake = BetAdmission.MostStake;
 
-    private SunRongWorld(TestDatabase db)
+    private SunRongWorld(TestDatabase db, IConfiguration? configuration)
     {
         Db = db;
-        Store = new SunRongRoundStore(db.App, db.Ledger, TimeProvider.System, GameId);
+        Store = new SunRongRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, configuration);
         History = new SunRongHistoryStore(db.App, GameId);
         Players = new TaiXiuWorld(db);
     }
@@ -44,10 +45,50 @@ internal sealed class SunRongWorld
     /// <summary>The game's own schedule: 25 s of betting, the spin, 7 s of result.</summary>
     public static RoundSchedule Schedule => RoundSchedule.Default;
 
-    public static async Task<SunRongWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
+    /// <summary>A store whose close applies the admin's levers: public sign-up closed, as on the lab's production.</summary>
+    public static IConfiguration SignUpClosed { get; } = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
+        .Build();
+
+    /// <param name="configuration">The lab gate the store reads (<see cref="SignUpClosed"/>); null: no lever, ever.</param>
+    public static async Task<SunRongWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new SunRongWorld(db);
+        return new SunRongWorld(db, configuration);
+    }
+
+    /// <summary>
+    /// The admin's colour for the round taking bets, through V232's set function — run by the owner, it runs as its own owner,
+    /// result_setter —, its answer as JSON: {"id","gn"} or {"refused"}.
+    /// </summary>
+    public Task<string> SetResultAsync(Gem gem) =>
+        Db.ScalarAsync<string>($"SELECT game.admin_set_sunrong_result({GameId}::smallint, {(short)gem}::smallint, 'admin:tester', NULL)::text");
+
+    /// <summary>Arms auto-lose for the game at <paramref name="percent"/>%, written as the OWNER (the admin page's row).</summary>
+    public Task ArmAutoLoseAsync(int percent) => Db.ScalarAsync<int>(
+        $"""
+        WITH armed AS (
+            INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at)
+            VALUES ({GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())
+            ON CONFLICT (game_id) DO UPDATE SET auto_lose = EXCLUDED.auto_lose, auto_lose_percent = EXCLUDED.auto_lose_percent
+            RETURNING 1)
+        SELECT count(*)::int FROM armed
+        """);
+
+    /// <summary>The game's orders, oldest first: kind, status, colour, the colour the wheel had drawn, why cancelled.</summary>
+    public async Task<IReadOnlyList<(short Kind, short Status, short Gem, short? FromGem, string? Reason, long RoundId)>> OrdersAsync()
+    {
+        var orders = new List<(short, short, short, short?, string?, long)>();
+        await using var command = Db.Admin.CreateCommand(
+            $"SELECT kind, status, gem, from_gem, reason, round_id FROM game.sunrong_result_override WHERE game_id = {GameId} ORDER BY id");
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            orders.Add((reader.GetInt16(0), reader.GetInt16(1), reader.GetInt16(2), reader.IsDBNull(3) ? null : reader.GetInt16(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetInt64(5)));
+        }
+
+        return orders;
     }
 
     public async Task<SunRongLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>

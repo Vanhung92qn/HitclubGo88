@@ -26,6 +26,7 @@ const GAMES: Record<number, string> = {
   206: 'Trên Dưới',
   427: 'Roulette',
   506: 'Aviator',
+  501: 'Sun Rồng',
 }
 const ICON: Record<number, string> = { 9: 'coins', 14: 'coins' }
 

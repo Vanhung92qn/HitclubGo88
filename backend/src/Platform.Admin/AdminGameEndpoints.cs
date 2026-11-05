@@ -36,6 +36,8 @@ public static class AdminGameEndpoints
     public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
     public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
     public const string AviatorCrashPath = "/api/admin/games/{id:int}/aviator-crash";
+    public const string SunRongTablePath = "/api/admin/games/{id:int}/sunrong-table";
+    public const string SunRongResultPath = "/api/admin/games/{id:int}/sunrong-result";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
     public const string LoDeResultPath = "/api/admin/games/{id:int}/lode-result";
     public const string LoDeExposurePath = "/api/admin/games/{id:int}/lode-exposure";
@@ -55,6 +57,9 @@ public static class AdminGameEndpoints
 
     /// <summary>Aviator's gid: its crash lever and board answer for it alone.</summary>
     private const int AviatorGameId = 506;
+
+    /// <summary>Sun Rồng's gid: its set result (a colour) and board answer for it alone.</summary>
+    private const int SunRongGameId = 501;
 
     /// <summary>Baccarat's versions with a board: Kim Tài alone (docs/THIET-KE-BACCARAT.md — the live versions wait for the live stream).</summary>
     private const int BaccaratKimTaiGameId = 420;
@@ -99,6 +104,9 @@ public static class AdminGameEndpoints
         app.MapGet(AviatorTablePath, GetAviatorTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AviatorCrashPath, SetAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(AviatorCrashPath, ClearAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SunRongTablePath, GetSunRongTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(SunRongResultPath, SetSunRongResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(SunRongResultPath, ClearSunRongResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(LoDeBoardPath, GetLoDeBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(LoDeResultPath, SetLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -766,6 +774,101 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new ClearResultResponse(cleared));
     }
 
+    // ---- Sun Rồng set result (a colour 1..7 for the round taking bets) + table; superadmin + CSRF to set; audited. ----
+
+    private static async Task<IResult> GetSunRongTableAsync(int id, HttpContext http, BackofficeAuth auth, SunRongResultAdmin sunRong, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != SunRongGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await sunRong.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SetSunRongResultAsync(int id, HttpContext http, BackofficeAuth auth, SunRongResultAdmin sunRong, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != SunRongGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        SetSunRongResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetSunRongResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.Gem is not (>= 1 and <= 7) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await sunRong.SetAsync(
+            (short)id, request.Gem.Value, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        // The set is for the round taking bets: refused between two rounds or in its last second ("closed").
+        return outcome.Result switch
+        {
+            SunRongResultSetResult.Set => TypedResults.Ok(new SunRongResultResponse(outcome.Gn)),
+            SunRongResultSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearSunRongResultAsync(int id, HttpContext http, BackofficeAuth auth, SunRongResultAdmin sunRong, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != SunRongGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var cleared = await sunRong.ClearAsync((short)id, session.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
     // ---- Lô Đề: the board of 302 or 303 (a span of business days); 303's set result; superadmin + CSRF to set; audited. ----
 
     private static async Task<IResult> GetLoDeBoardAsync(int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, CancellationToken ct)
@@ -1147,6 +1250,10 @@ public static class AdminGameEndpoints
     public sealed record SetAviatorCrashRequest(int? CrashRate, string? Note);
 
     public sealed record AviatorCrashResponse(string Phase, long? Gn, int? FromRate);
+
+    public sealed record SetSunRongResultRequest(int? Gem, string? Note);
+
+    public sealed record SunRongResultResponse(long? Gn);
 
     public sealed record SetRongHoResultRequest(int? CoupKind, int? DragonCard, int? TigerCard, string? Note);
 
