@@ -1,0 +1,549 @@
+using Games.XiDach;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.XiDach;
+using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.TaiXiu;
+using static Platform.Ledger.Tests.XiDach.XiDachWorld;
+
+namespace Platform.Ledger.Tests.XiDach;
+
+/// <summary>
+/// Xì Dách's money on real PostgreSQL, through the runtime role (docs/THIET-KE-XI-HOANG-GIA.md §6, §11): bets as totals taken once,
+/// the double-loss reserve, the deal, the draws, the dealer's plan, ONE settlement transaction worked out by hand from the rules page,
+/// a double loss collected as far as the wallet holds, a void only before the deal, the lease, the escrow's brake, bets at once.
+/// Cards: rank A 2…9 M(10) J Q K, suit C ♥ · R ♦ · H ♣ · B ♠.
+/// </summary>
+public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Bets
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_main_bet_takes_what_its_total_adds_and_the_same_command_again_is_applied_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, "c1", MainBet(5_000)));
+        Assert.Equal(95_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(5_000, await world.EscrowAsync(round, Ct));
+
+        // The client resends a command it got no answer to, under its id: applied once.
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, "c1", MainBet(5_000)));
+        Assert.Equal(95_000, await world.BalanceAsync(player.Main, Ct));
+
+        // A higher total takes the difference; a lower one, arriving late, changes nothing.
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, "c2", MainBet(8_000)));
+        Assert.Equal(XiDachAnswer.NothingNew, await world.BetAsync(round, table, player, "c3", MainBet(6_000)));
+        Assert.Equal(92_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(8_000, await world.EscrowAsync(round, Ct));
+        Assert.Equal(2, await world.TransactionsAsync(round, TransactionKind.Bet));
+        Assert.Equal("5000/5000,8000/3000", await db.ScalarAsync<string>($"SELECT string_agg(total || '/' || amount, ',' ORDER BY id) FROM game.xidach_bet WHERE round_id = {round}"));
+        Assert.Equal(8_000, await db.ScalarAsync<long>($"SELECT stake FROM game.xidach_round_player WHERE round_id = {round}"));
+
+        // One id for two different requests is a bug to shout about, never a bet swallowed (CLAUDE.md rule 3).
+        await Assert.ThrowsAsync<IdempotencyConflictException>(() => world.BetAsync(round, table, player, "c2", MainBet(9_000)));
+        Assert.Equal(92_000, await world.BalanceAsync(player.Main, Ct));
+    }
+
+    [Fact]
+    public async Task A_bet_keeps_what_a_double_loss_would_ask_and_a_refused_request_writes_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 3_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+
+        // 3,000 − 2,000 leaves 1,000: not the 2,000 a dealer's Xì Bàng would ask on top.
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.KeepForDoubleLoss), await world.BetAsync(round, table, player, "c1", MainBet(2_000)));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_round_player WHERE round_id = {round}"));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, "c2", MainBet(1_500)));
+
+        // A pair bet must leave the main stakes in the wallet too; a request is taken whole or not at all.
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.KeepForDoubleLoss), await world.BetAsync(round, table, player, "c3", DealerPair(1_000)));
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.KeepForDoubleLoss), await world.BetAsync(round, table, player, "c4", MainBet(1_500), PlayerPair(1_000)));
+        Assert.Equal(1_500, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(1_500, await world.EscrowAsync(round, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_bet WHERE round_id = {round}"));
+    }
+
+    [Fact]
+    public async Task Side_and_cross_bets_ride_on_a_main_bet_within_the_table_limits()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var b = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.NeedsMainBet), await world.BetAsync(round, table, b, "b1", PlayerPair(1_000)));
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.NeedsMainBet), await world.BetAsync(round, table, b, "b2", DealerPair(1_000)));
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.TargetHasNoMainBet), await world.BetAsync(round, table, a, "a1", Cross(b, 1_000)));
+
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, b, "b3", MainBet(10_000)));
+
+        // Q16: the one who crosses needs no main bet of its own — the one crossed does.
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, "a2", Cross(b, 1_000)));
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.OwnHand), await world.BetAsync(round, table, b, "b4", Cross(b, 1_000)));
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.TooLarge), await world.BetAsync(round, table, a, "a3", Cross(b, 25_000)));
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.TooSmall), await world.BetAsync(round, table, a, "a4", MainBet(500)));
+        Assert.Equal(XiDachAnswer.RefusedBy(BetRefusal.TooLarge), await world.BetAsync(round, table, a, "a5", MainBet(300_000)));
+
+        // Not requests the client sends.
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.BetAsync(round, table, a, "a6", MainBet(5_000), MainBet(6_000)));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.BetAsync(round, table, a, "a 7", MainBet(5_000)));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.BetAsync(round, table, a, "a8"));
+        Assert.Equal(99_000, await world.BalanceAsync(a.Main, Ct));
+    }
+
+    [Fact]
+    public async Task A_bet_after_betting_or_from_no_seat_is_refused_and_writes_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var seated = await world.SeatedAsync(table, 100_000, Ct);
+        var standing = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotSeated), await world.BetAsync(round, table, standing, "s1", MainBet(5_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, seated, "c1", MainBet(5_000)));
+
+        // Past its close and not dealt yet: the deal may run any moment, the bet is too late.
+        await world.ShiftAsync(round, TimeSpan.FromSeconds(20), Ct);
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await world.BetAsync(round, table, seated, "c2", MainBet(8_000)));
+
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.Store.DealAsync(lease, round, new ScriptedDeck("9C", "9B", "7R", "6R"), Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await world.BetAsync(round, table, seated, "c3", MainBet(8_000)));
+        Assert.Equal(95_000, await world.BalanceAsync(seated.Main, Ct));
+        Assert.Equal(100_000, await world.BalanceAsync(standing.Main, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_bet WHERE round_id = {round}"));
+    }
+
+    [Fact]
+    public async Task Bets_of_several_players_at_once_all_land_in_the_escrow()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var players = new List<TestPlayer>();
+        for (var i = 0; i < 5; i++)
+        {
+            players.Add(await world.SeatedAsync(table, 100_000, Ct));
+        }
+
+        var round = await world.BettingAsync(lease, table, Ct);
+        var answers = await Task.WhenAll(players.Select((p, i) => world.BetAsync(round, table, p, $"c{i}", MainBet(1_000 * (i + 1)), DealerPair(1_000))));
+
+        Assert.All(answers, answer => Assert.Equal(XiDachAnswer.Done, answer));
+        Assert.Equal(20_000, await world.EscrowAsync(round, Ct));
+        Assert.Equal(20_000, await db.ScalarAsync<long>($"SELECT sum(stake)::bigint FROM game.xidach_round_player WHERE round_id = {round}"));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // The deal and the draws
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_deal_gives_two_cards_to_each_main_and_to_the_dealer_and_fixes_the_naturals()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var b = await world.SeatedAsync(table, 100_000, Ct);
+        var idle = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(round, table, a, "a", MainBet(10_000));
+        await world.BetAsync(round, table, b, "b", MainBet(5_000));
+
+        // A: A♠ K♥ (Xì Dách) · B: 9♥ 7♦ · dealer 9♠ 6♦ — dealt a card each, the dealer last, twice.
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, new ScriptedDeck("AB", "9C", "9B", "KC", "7R", "6R"), Ct));
+
+        var dealt = await world.RoundAsync(round, Ct);
+        Assert.Equal(XiDachRoundStatus.Drawing, dealt.Status);
+        Assert.Equal(["9B", "6R"], dealt.DealerCards.Select(c => c.Code));
+        Assert.Equal(["AB", "KC"], dealt.Hands.Single(h => h.Key.PlayerId == a.Id).Cards.Select(c => c.Code));
+        Assert.Equal(2, dealt.Hands.Single(h => h.Key.PlayerId == a.Id).DealerCount);
+        Assert.Null(dealt.Hands.Single(h => h.Key.PlayerId == b.Id).DealerCount);
+        Assert.Equal(dealt.DealtAt + XiDachClock.Deal(3, solo: false), dealt.DrawAt);
+        Assert.Equal(dealt.DrawAt + XiDachClock.Draw, dealt.HostAt);
+        Assert.Equal(dealt.HostAt - XiDachClock.AutoDrawLead, dealt.AutoDrawAt);
+        Assert.Equal(
+            $"{a.Id}:0,{b.Id}:0,{idle.Id}:1",
+            await db.ScalarAsync<string>($"SELECT string_agg(player_id || ':' || idle_rounds, ',' ORDER BY player_id) FROM game.xidach_seat WHERE table_id = {table}"));
+    }
+
+    [Fact]
+    public async Task A_round_nobody_stakes_on_ends_with_no_card_and_five_in_a_row_send_the_seat_away()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+
+        for (var count = 1; count <= XiDachRoundStore.IdleRoundsKept; count++)
+        {
+            var round = await world.BettingAsync(lease, table, Ct);
+            Assert.Equal(XiDachDealOutcome.Empty, await world.DealAsync(lease, round, new ScriptedDeck(), Ct));
+            Assert.Equal(XiDachRoundStatus.Empty, (await world.RoundAsync(round, Ct)).Status);
+            Assert.Null(await world.EscrowAsync(round, Ct));
+            await world.ShiftAsync(round, TimeSpan.FromMinutes(1), Ct);
+        }
+
+        Assert.Null(await world.Store.ReadSeatTableAsync(player.Id, Ct));
+        Assert.Equal((short)XiDachRoundStore.IdleRoundsKept, await db.ScalarAsync<short>($"SELECT idle_rounds FROM game.xidach_seat WHERE player_id = {player.Id}"));
+        Assert.Null(await world.Store.OpenAsync(lease, table, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.XiDachRound}"));
+    }
+
+    [Fact]
+    public async Task The_draw_phase_ends_early_once_every_hand_is_done_but_never_before_the_squeeze()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(round, table, player, "c1", MainBet(5_000));
+        await world.DealAsync(lease, round, new ScriptedDeck("9C", "9B", "7R", "6R"), Ct);
+
+        // Not in phase 7 yet: the cards are still flying.
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await world.Store.StandAsync(round, player.Id, Ct));
+
+        await world.DrawingAsync(round, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, player.Id, Ct));
+
+        var stood = await world.RoundAsync(round, Ct);
+        Assert.Equal(stood.DrawAt + XiDachClock.DrawEarliestEnd, stood.HostAt);
+    }
+
+    [Fact]
+    public async Task Chong_non_draws_the_hands_that_asked_for_it_and_they_draw_no_more_by_hand()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var b = await world.SeatedAsync(table, 100_000, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.Store.SetAutoDrawAsync(a.Id, enabled: true, 16, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.Store.SetAutoDrawAsync(b.Id, enabled: true, 19, Ct));
+        var round = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(round, table, a, "a", MainBet(5_000));
+        await world.BetAsync(round, table, b, "b", MainBet(5_000));
+
+        // A: 2♥ 4♣ (6) · B: 3♦ 5♠ (8) · dealer 9♠ 6♦; then 10♣ for A's "chống non", 2♠ for B by hand.
+        var deck = new ScriptedDeck("2C", "3R", "9B", "4H", "5B", "6R", "MH", "2B");
+        await world.DealAsync(lease, round, deck, Ct);
+        await world.DrawingAsync(round, Ct);
+        Assert.Equal(0, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
+
+        // About 21 s into the draw phase: past "chống non"'s 19 s, before its 25 s end.
+        await world.ShiftAsync(round, TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal(1, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
+        var drawn = (await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == a.Id);
+        Assert.Equal(["2C", "4H", "MH"], drawn.Cards.Select(c => c.Code));
+        Assert.True(drawn.AutoDrawn);
+
+        // The rules image: once the system draws, the player draws no more (the client's 0039) — it may still stand.
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.AutoDrawn), await world.Store.DrawAsync(round, a.Id, 0, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, b.Id, 0, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, a.Id, Ct));
+        Assert.Equal(0, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
+        Assert.Equal(0, deck.Left);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Whole rounds, paid
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_public_round_is_paid_by_the_rules_in_one_transaction()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var b = await world.SeatedAsync(table, 100_000, Ct);
+        var c = await world.SeatedAsync(table, 100_000, Ct);
+        var house = await world.HouseCapitalAsync();
+        var round = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, "a", MainBet(10_000), PlayerPair(1_000), DealerPair(1_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, b, "b", MainBet(20_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, c, "c", MainBet(5_000), Cross(a, 2_000)));
+
+        // A: 8♠ 8♥ (16, a pair) · B: 10♣ 7♦ (17) · C: 9♥ 5♣ (14) · dealer 9♠ 6♦ (15, no pair).
+        // C draws a 2♥ (16); the dealer checks C alone at 15, draws a 4♣ (19), checks the rest.
+        var deck = new ScriptedDeck("8B", "MH", "9C", "9B", "8C", "7R", "5H", "6R", "2C", "4H");
+        await world.DealAsync(lease, round, deck, Ct);
+        await world.DrawingAsync(round, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, c.Id, 0, deck, Ct));
+        foreach (var player in new[] { a, b, c })
+        {
+            Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Ct));
+        }
+
+        await world.PlanAsync(lease, round, deck, Ct);
+        var planned = await world.RoundAsync(round, Ct);
+        Assert.Equal(["9B", "6R", "4H"], planned.DealerCards.Select(card => card.Code));
+        Assert.Equal($"{a.Id}:3,{b.Id}:3,{c.Id}:2", string.Join(',', planned.Hands.Select(h => $"{h.Key.PlayerId}:{h.DealerCount}")));
+        Assert.NotNull(planned.Plan());
+
+        await world.SettleAsync(lease, round, Ct);
+
+        // C 16 beats the dealer's 15 (10,000 back) and its cross on A's pair pays 16 × 2,000. A loses its main, its pair pays 16 × 1,000,
+        // its dealer pair is lost; B loses. The house gives 58,000 for 39,000 staked.
+        Assert.Equal(104_000, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(80_000, await world.BalanceAsync(b.Main, Ct));
+        Assert.Equal(135_000, await world.BalanceAsync(c.Main, Ct));
+        Assert.Equal(house - 19_000, await world.HouseCapitalAsync());
+        Assert.Equal(0, await world.EscrowAsync(round, Ct));
+        Assert.Equal(1, await world.TransactionsAsync(round, TransactionKind.Settle));
+        Assert.Equal(3, await world.TransactionsAsync(round, TransactionKind.Bet));
+        Assert.Equal(
+            $"{a.Id}:12000/16000/0/0,{b.Id}:20000/0/0/0,{c.Id}:7000/42000/0/0",
+            await db.ScalarAsync<string>($"SELECT string_agg(player_id || ':' || concat_ws('/', stake, returned, extra_due, extra_paid), ',' ORDER BY player_id) FROM game.xidach_round_player WHERE round_id = {round}"));
+        Assert.Equal(XiDachRoundStatus.Settled, (await world.RoundAsync(round, Ct)).Status);
+    }
+
+    [Fact]
+    public async Task A_double_loss_takes_the_stake_again_as_far_as_the_wallet_holds_and_never_below_zero()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var short_ = await world.SeatedAsync(table, 25_000, Ct);
+        var rich = await world.SeatedAsync(table, 100_000, Ct);
+        var elsewhere = await world.Players.PlayerAsync(1, Ct);
+        var house = await world.HouseCapitalAsync();
+        var round = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, short_, "s", MainBet(10_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, rich, "r", MainBet(10_000)));
+
+        // The reserve held at the bet; the money goes elsewhere before the settlement (another game, a transfer).
+        await db.Ledger.PostAsync(
+            LedgerCommand.Create(IdempotencyKey.From("test:xidach:spend"), TransactionKind.Transfer, [new Posting(short_.Main, -12_000), new Posting(elsewhere.Main, 12_000)]),
+            Ct);
+
+        // The dealer's Xì Bàng (A♠ A♦) at the deal: 9♥ 7♦ and 10♣ 8♦ lose twice.
+        var deck = new ScriptedDeck("9C", "MH", "AB", "7R", "8R", "AR");
+        await world.DealAsync(lease, round, deck, Ct);
+        await world.PlanAsync(lease, round, deck, Ct);
+        await world.SettleAsync(lease, round, Ct);
+
+        Assert.Equal(0, await world.BalanceAsync(short_.Main, Ct));
+        Assert.Equal(80_000, await world.BalanceAsync(rich.Main, Ct));
+        Assert.Equal(house + 33_000, await world.HouseCapitalAsync());
+        Assert.Equal(
+            $"{short_.Id}:10000/0/10000/3000,{rich.Id}:10000/0/10000/10000",
+            await db.ScalarAsync<string>($"SELECT string_agg(player_id || ':' || concat_ws('/', stake, returned, extra_due, extra_paid), ',' ORDER BY player_id) FROM game.xidach_round_player WHERE round_id = {round}"));
+        Assert.Equal(1, await world.TransactionsAsync(round, TransactionKind.Settle));
+    }
+
+    [Fact]
+    public async Task A_player_xi_bang_wins_twice_at_the_deal()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var lucky = await world.SeatedAsync(table, 100_000, Ct);
+        var other = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(round, table, lucky, "l", MainBet(10_000));
+        await world.BetAsync(round, table, other, "o", MainBet(10_000));
+
+        // A♠ A♥ against 9♠ 6♦; the other's 10♣ 8♦ times out, the dealer draws a 5♣ (20) and takes it.
+        var deck = new ScriptedDeck("AB", "MH", "9B", "AC", "8R", "6R", "5H");
+        await world.DealAsync(lease, round, deck, Ct);
+        Assert.Equal(2, (await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == lucky.Id).DealerCount);
+        await world.PlanAsync(lease, round, deck, Ct);
+        await world.SettleAsync(lease, round, Ct);
+
+        Assert.Equal(120_000, await world.BalanceAsync(lucky.Main, Ct));
+        Assert.Equal(90_000, await world.BalanceAsync(other.Main, Ct));
+        Assert.True((await world.RoundAsync(round, Ct)).Hands.Single(h => h.Key.PlayerId == other.Id).Stood);
+    }
+
+    [Fact]
+    public async Task A_solo_round_plays_its_hands_in_turn_and_chong_non_draws_at_a_turn_end()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var (player, table) = await world.SoloAsync(1_000_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+
+        // The left hand needs the middle one (Q17): both in one request, the middle first whatever the order sent.
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, "m", MainBet(10_000, hand: 1), MainBet(10_000, hand: 0)));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.ConfirmBetsAsync(round, player.Id, Ct));
+
+        // Middle 2♥ 3♦ · left 10♠ 9♦ · dealer 9♣ 7♥ (16); the middle draws a 4♠, "chống non" a 7♣ (16); the dealer checks the middle
+        // alone at 16, draws a 5♥ (21) and takes the left.
+        var deck = new ScriptedDeck("2C", "MB", "9H", "3R", "9R", "7C", "4B", "7H", "5C");
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
+        var dealt = await world.RoundAsync(round, Ct);
+        Assert.Equal(0, dealt.TurnHand);
+        Assert.Equal(dealt.DrawAt + XiDachClock.SoloTurn, dealt.TurnEndsAt);
+
+        await world.DrawingAsync(round, Ct);
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 1, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, 0, deck, Ct));
+        Assert.False(await world.Store.EndSoloTurnAsync(lease, round, deck, Ct));
+
+        await world.ShiftAsync(round, TimeSpan.FromSeconds(10), Ct);
+        Assert.True(await world.Store.EndSoloTurnAsync(lease, round, deck, Ct));
+        var moved = await world.RoundAsync(round, Ct);
+        var middle = moved.Hands.Single(h => h.Key.HandNo == 0);
+        Assert.Equal(["2C", "3R", "4B", "7H"], middle.Cards.Select(c => c.Code));
+        Assert.True(middle is { AutoDrawn: true, Stood: true });
+        Assert.Equal(1, moved.TurnHand);
+
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 0, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Ct));
+        var stood = await world.RoundAsync(round, Ct);
+        Assert.Null(stood.TurnHand);
+        Assert.True(stood.HostAt < moved.HostAt);
+
+        await world.PlanAsync(lease, round, deck, Ct);
+        await world.SettleAsync(lease, round, Ct);
+
+        // The middle ties at 16 (its 10,000 back), the left's 19 loses to 21.
+        Assert.Equal(990_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0, deck.Left);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // The driver's guards
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_round_is_settled_once_and_only_once_its_results_are_shown()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(round, table, player, "c", MainBet(10_000));
+        var deck = new ScriptedDeck("9C", "9B", "7R", "6R", "2H");
+        await world.DealAsync(lease, round, deck, Ct);
+
+        Assert.False(await world.Store.SettleAsync(lease, round, Ct));
+        Assert.True(await world.Store.PlanAsync(lease, round, deck, Ct) is false);
+
+        await world.ShiftAsync(round, TimeSpan.FromMinutes(1), Ct);
+        Assert.True(await world.Store.PlanAsync(lease, round, deck, Ct));
+        Assert.False(await world.Store.SettleAsync(lease, round, Ct));
+
+        // The same settlement again — a driver that did not hear back — is the key already applied: nothing moves.
+        await world.SettleAsync(lease, round, Ct);
+        Assert.True(await world.Store.SettleAsync(lease, round, Ct));
+        Assert.Equal(1, await world.TransactionsAsync(round, TransactionKind.Settle));
+
+        // 16 against the dealer's 9 6 2 (17): lost once.
+        Assert.Equal(90_000, await world.BalanceAsync(player.Main, Ct));
+    }
+
+    [Fact]
+    public async Task A_round_is_voided_only_before_its_deal_and_every_stake_comes_back()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var b = await world.SeatedAsync(table, 100_000, Ct);
+
+        var first = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(first, table, a, "a1", MainBet(5_000), DealerPair(1_000));
+        await world.BetAsync(first, table, b, "b1", MainBet(7_000));
+        Assert.True(await world.Store.VoidAsync(lease, first, Ct));
+        Assert.Equal(100_000, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(100_000, await world.BalanceAsync(b.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(first, Ct));
+        Assert.Equal(XiDachRoundStatus.Voided, (await world.RoundAsync(first, Ct)).Status);
+        Assert.True(await world.Store.VoidAsync(lease, first, Ct));
+        Assert.Equal(1, await world.TransactionsAsync(first, TransactionKind.VoidRefund));
+        Assert.Equal(100_000, await world.BalanceAsync(a.Main, Ct));
+
+        var second = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(second, table, a, "a2", MainBet(5_000));
+        await world.DealAsync(lease, second, new ScriptedDeck("9C", "9B", "7R", "6R"), Ct);
+        Assert.False(await world.Store.VoidAsync(lease, second, Ct));
+        Assert.Equal(XiDachRoundStatus.Drawing, (await world.RoundAsync(second, Ct)).Status);
+        Assert.Equal(95_000, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(0, await world.TransactionsAsync(second, TransactionKind.VoidRefund));
+    }
+
+    [Fact]
+    public async Task A_driver_whose_lease_moved_on_neither_deals_nor_settles()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var old = await world.LeaseAsync("host-a", Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(old, table, Ct);
+        await world.BetAsync(round, table, player, "c", MainBet(10_000));
+
+        Assert.True(await world.Store.OfferLeaseAsync(old, Ct));
+        var current = await world.LeaseAsync("host-b", Ct);
+
+        var deck = new ScriptedDeck("9C", "9B", "7R", "6R", "2H");
+        Assert.Equal(XiDachDealOutcome.NotDue, await world.DealAsync(old, round, deck, Ct));
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.Store.DealAsync(current, round, deck, Ct));
+        await world.ShiftAsync(round, TimeSpan.FromMinutes(1), Ct);
+        Assert.False(await world.Store.PlanAsync(old, round, deck, Ct));
+        Assert.True(await world.Store.PlanAsync(current, round, deck, Ct));
+        await world.ShiftAsync(round, TimeSpan.FromMinutes(1), Ct);
+        Assert.False(await world.Store.SettleAsync(old, round, Ct));
+        Assert.False(await world.Store.VoidAsync(old, round, Ct));
+        Assert.True(await world.Store.SettleAsync(current, round, Ct));
+        Assert.Null(await world.Store.OpenAsync(old, table, Ct));
+    }
+
+    [Fact]
+    public async Task A_round_whose_escrow_does_not_hold_its_stakes_is_not_paid()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(round, table, player, "c", MainBet(10_000));
+        var deck = new ScriptedDeck("AB", "9B", "KC", "6R");
+        await world.DealAsync(lease, round, deck, Ct);
+        await world.PlanAsync(lease, round, deck, Ct);
+        await world.AsOwnerAsync($"UPDATE ledger.account SET balance = balance + 1 WHERE kind = {(short)AccountKind.XiDachRoundEscrow} AND owner_id = {round}", Ct);
+        await world.ShiftAsync(round, TimeSpan.FromMinutes(1), Ct);
+
+        await Assert.ThrowsAsync<XiDachEscrowMismatchException>(() => world.Store.SettleAsync(lease, round, Ct));
+        Assert.Equal(XiDachRoundStatus.Dealer, (await world.RoundAsync(round, Ct)).Status);
+        Assert.Equal(90_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_round_player WHERE round_id = {round} AND returned IS NOT NULL"));
+        Assert.Equal(0, await world.TransactionsAsync(round, TransactionKind.Settle));
+    }
+}

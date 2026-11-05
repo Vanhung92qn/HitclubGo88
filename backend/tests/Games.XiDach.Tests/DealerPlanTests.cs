@@ -113,6 +113,15 @@ public sealed class ClockTests
         Assert.Equal(TimeSpan.FromSeconds(3), XiDachClock.Finish(solo: true, doubleLoss: false));
     }
 
+    [Fact]
+    public void A_solo_draw_phase_is_bounded_by_every_hand_turn_with_its_chong_non()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(3 * (15 + 6 + 2.5)), XiDachClock.SoloDrawMost(3));
+        Assert.Equal(TimeSpan.FromSeconds(15 + 6 + 2.5), XiDachClock.SoloDrawMost(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XiDachClock.SoloDrawMost(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => XiDachClock.SoloDrawMost(4));
+    }
+
     private static Func<IReadOnlyList<Card>, Card> Queue(params string[] codes)
     {
         var queue = new Queue<Card>(H(codes));

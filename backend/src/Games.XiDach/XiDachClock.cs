@@ -65,6 +65,21 @@ public static class XiDachClock
         return TimeSpan.FromSeconds((step * ((2 * hands) - 1)) + flight + 0.5);
     }
 
+    /// <summary>
+    /// Phase 7 at a solo table at the longest, for <paramref name="hands"/> hands to play: each hand's whole turn, "chống non" drawing
+    /// at its end (<see cref="AutoDrawLead"/> holds three cards of 2 s) and the move to the next hand. It ends as soon as the last hand
+    /// is done, so this is only the bound the client is given on entering the phase.
+    /// </summary>
+    public static TimeSpan SoloDrawMost(int hands)
+    {
+        if (hands is < 1 or > HandKey.SoloHands)
+        {
+            throw new ArgumentOutOfRangeException(nameof(hands), hands, $"A solo table plays 1 to {HandKey.SoloHands} hands.");
+        }
+
+        return (SoloTurn + AutoDrawLead + SoloAfterDraw) * hands;
+    }
+
     /// <summary>The wait before the dealer's first step: 2 s at a public table, 1.3 s at a solo one (HostPlayState3966.ts:77-90).</summary>
     public static TimeSpan HostLead(bool solo) => TimeSpan.FromSeconds(solo ? 1.3 : 2);
 

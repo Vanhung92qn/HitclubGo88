@@ -59,6 +59,8 @@ public enum AccountKind : short
     BlackjackRoundEscrow = 27,
     /// <summary>A Keno round's escrow (gid 415): owned by its <c>game.keno_round.id</c> (V240). Holds the round's side bets and tickets. (62, 63, 65, 66 are the sixth batch's other lanes'.)</summary>
     KenoRoundEscrow = 64,
+    /// <summary>A Xì Dách round's escrow (gid 422, Hoàng Gia): owned by its <c>game.xidach_round.id</c> (V260). Holds every stake of its round until the settlement. (62–65 are other lanes'.)</summary>
+    XiDachRoundEscrow = 66,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -191,6 +193,9 @@ public static class LedgerReferenceKind
     /// compacted. (19–23 are the sixth batch of lanes'.)
     /// </summary>
     public const short JackpotPop = 24;
+
+    /// <summary>A Xì Dách round (<c>game.xidach_round.id</c>, every version of the family): its bet batches, its settlement or its void. (19–22 and 24 are other lanes'.)</summary>
+    public const short XiDachRound = 23;
 }
 
 public static class MoneyLimits

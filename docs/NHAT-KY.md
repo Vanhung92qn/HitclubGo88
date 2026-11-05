@@ -5,6 +5,59 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước D: lược đồ V260 + kho tiền `XiDachRoundStore` (làm trước bước C)
+
+- **Đổi thứ tự C ↔ D:** góc nhìn từng người (bước C) dựng từ ảnh chụp bàn mà kho trả ra ⇒ kho trước. Nội dung hai bước không đổi.
+- **Việc:**
+  - `V260_xihoanggia.sql` (EF `20261106100000_XiHoangGia`, dấu cao nhất trên `origin/main` lúc viết là `20261106080000`): bàn chung / solo,
+    ghế, cài đặt chống non, ván, tay, cược, vị thế; sequence số ván chung họ; loại tài khoản 66 `xi_dach_round_escrow`; 6 bàn chung (§4.3,
+    bàn đầu chạy cả khi không ai); `game.lease` + công tắc 422 **ĐÓNG**; quyền `platform_app` theo cột, không `DELETE`.
+  - Trigger chỉ khẳng định: ván chỉ đi tới (1→2→3→4, 1→5, 1→6), **không huỷ sau khi chia**; chia ghi pha 7 một lần, kế hoạch ghi bài nhà cái
+    + mốc 8–11 một lần (giữ 2 lá đầu); pha 7 chỉ ngắn lại, pha 8 chỉ bắt đầu muộn hơn; cược/vị thế chỉ chèn khi ván 1 (đọc dòng ván
+    `FOR SHARE`); tay chỉ thêm lá khi ván 2; kết quả vị thế ghi một lần, chỉ khi ván 4.
+  - `LedgerPrimitives`: `AccountKind.XiDachRoundEscrow = 66`, `LedgerReferenceKind.XiDachRound = 23`.
+  - `Platform.Infrastructure/Games/XiDach/` — `XiDachRoundStore` (M1–M8 của THIET-KE §6) + `XiDachRecords`: thuê lái; bàn/ghế (vào bàn,
+    rời bàn, đổi bàn khi không còn cược, dọn ghế không ai nhìn 60 s); cược theo lô; Bắt đầu / Ván mới (solo); chia; rút, dằn, chống non bàn
+    chung, hết lượt tay solo; kế hoạch nhà cái; quyết toán; huỷ-hoàn; ảnh chụp bàn cho người kể (`ReadTableAsync`), cái nhìn của người lái
+    (`LookAtTablesAsync`), danh sách sảnh.
+  - `XiDachClock.SoloDrawMost` (trần pha 7 bàn solo, thuần, có bài).
+- **Quyết định khi viết mã** (đã sửa THIET-KE §5, §6, §9 cho khớp):
+  - **Khoá cược `xd:bet:{round}:{player}:{commandId}`, cả lô một giao dịch, được cả hoặc không.** `commandId` của client là UUID mỗi lệnh,
+    gửi lại giữ nguyên (`_chunks_common/game-network.ts:301-352`; cược `canBeDuplicated`, `BTGameState.ts:517-526`). Phép dự trữ của client
+    tính trên cả lô, và `ep 0031` trả phỉnh của cả lệnh.
+  - **Quyết toán là MỘT giao dịch sổ** (CLAUDE.md §3 mục 4): mỗi người một chân ròng `returned − extra_paid`, `extra_paid = min(extra_due,
+    số dư lúc khoá + returned)`. Thiết kế cũ tách "chung thêm" thành giao dịch thứ hai "cùng giao dịch DB" — không làm được: API sổ cái cấm
+    gọi sổ lồng trong `LedgerTransactionContext`, và `uq_entry_transaction_account` cho một chân mỗi tài khoản. Vị thế giữ số gộp; nhánh
+    P7b của 422 (bước H) quy về số sổ thấy: ghi nợ = `stake + max(extra_paid − returned, 0)`, ghi có = `max(returned − extra_paid, 0)`.
+  - **Không cột `dealer_plan`:** kế hoạch nhà cái phát lại từ lá đã lưu (`XiDachRoundRow.Plan()`); lệch chỗ đã lưu ⇒ ném, quyết toán không trả.
+  - Không ai cược tụ chính 5 ván liền ⇒ rời bàn; "không cược" = **không có vị thế nào** (người chỉ đánh biên vẫn tính là có cược — không bao
+    giờ để ghế rời khi tiền còn trong ván).
+- **Test (PostgreSQL thật `C:\pg-test` 55433, tuần tự):** 28 bài — `XiDachSchemaTests` 7, `XiDachRoundStoreTests` 17, `XiDachSeatTests` 4.
+  - Tiền tính tay từ trang luật: ván chung 3 người (Con Đôi 16×, đánh biên vào đôi, Cái Đôi thua, thắng 1×, nhà cái xét riêng tay 3 lá ở 15
+    rồi rút lên 19): ví 104.000 / 80.000 / 135.000, nhà cái −19.000, đúng 1 giao dịch `Settle`.
+  - Nhà cái Xì Bàng lúc chia: thua x2; một người đã tiêu tiền ở chỗ khác ⇒ thu 3.000 trên 10.000, ví về đúng 0.
+  - Xì Bàng người chơi thắng x2; bàn solo hai tay theo lượt (chống non rút 7♣ lúc hết lượt, hoà 16, thua 21).
+  - Gửi lại cùng lệnh; cùng id khác nội dung ⇒ `IdempotencyConflictException`; tổng tới trễ; dự trữ x2; đánh biên; cược trễ / không ghế;
+    huỷ chỉ trước chia; hai người lái; ký quỹ lệch ⇒ không trả; 5 người cược cùng lúc; chống non (rút rồi `0039`); pha 7 kết thúc sớm.
+  - Dùng chung: `LedgerSmokeTests.Account_kinds…` + `DatabaseInvariantTests.Only_house_capital…` xanh; `LiveMigrationTests` 11/11 (thêm
+    `XiHoangGia` vào 4 danh sách); `Games.XiDach.Tests` 111; kiến trúc 69; `tools/test_service_tags.py` 14/14; build cả solution.
+  - **Chưa làm ở bước này** (của §11): đua cược–khoá thật sự đồng thời và giết kết nối giữa quyết toán (`pg_terminate_backend`). Cả hai đi
+    qua khoá dòng bàn + trigger `FOR SHARE` + một giao dịch sổ, đã kiểm từng phía tuần tự; bài đua thật để ở bước host (E), nơi có người lái
+    chạy đồng hồ.
+- **Đột biến (8, đều đỏ đúng bài canh nó; khôi phục từng byte, chạy lại 28/28):**
+  - (1) cược không kiểm ván còn nhận cược ⇒ `A_bet_after_betting…`; (2) trừ cả TỔNG thay phần thêm ⇒ `A_main_bet_takes…`;
+  - (3) đánh biên không cần tụ chính người bị đánh ⇒ `Side_and_cross_bets…`; (4) bỏ dự trữ x2 (`BetRules`) ⇒ `A_bet_keeps…`;
+  - (5) bỏ điều kiện `3 → 4` của quyết toán ⇒ `A_round_is_settled_once…`; (6) thu chung thêm không chặn theo ví ⇒ `A_double_loss…`;
+  - (9) huỷ được ván đã chia — ở kho ⇒ `A_round_is_voided_only…`; (9b) ở trigger DB ⇒ `A_round_moves_only_forward…`.
+- **Tệp dùng chung** (chỉ thêm dòng): `LedgerPrimitives.cs` (2 hằng), `LiveMigrationTests.cs` (1 hằng + 4 danh sách), `CLAUDE.md` (5 dòng
+  thuật ngữ).
+- **Cạm bẫy:**
+  - `dotnet test -- -parallel none` trả mã 5 (đối số sai): runner v3 dùng `-parallelMode none`; chạy thẳng exe của test nhanh hơn.
+  - Gửi lại quyết toán / huỷ với cùng khoá là "đã áp" ⇒ trả `true`, không chuyển tiền — bài test ban đầu đòi `false` là sai.
+  - Hàm tĩnh tên `Main` trong lớp test ⇒ CS0028 (điểm vào chương trình) — đổi `MainBet`.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước B: luật thuần `Games.XiDach` (chủ dự án "DUYỆT" plan theo đề xuất)
 
 - **Việc** (`backend/src/Games.XiDach/`):
