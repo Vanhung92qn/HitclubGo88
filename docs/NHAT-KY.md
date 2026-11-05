@@ -32,6 +32,8 @@ Mục mới nhất ở trên cùng.
 - Trọn `XengGatewayTests` + `XengBetWriterTests` sau khi nối: **18/18** (8 bài cổng, có 2 bài bàn ảo; 10 bài bộ ghi lô).
 - **Báo lead lúc gộp:** dòng compose của 404 dời tên đám đông của 407/420/427/506/507 một lần (CrowdNames xếp chỗ theo gid); `CrowdComposeTests` (số công tắc),
   `LiveMigrationTests`, `AdminDefinerTests`, `BotAudience` là dòng dùng chung các làn đợt 6 cùng thêm.
+- **Chủ dự án chốt (06/11):** gộp + deploy để lead làm cùng đợt 6; **sau deploy: mở công tắc 404 và phát hành vá client chat** (`xeng/client` `064f9f2f`, lead
+  cấp số) — thứ tự ở `THIET-KE-XENG.md` §10.
 
 ## 2026-11-06 — Xèng (gid 404): trang admin "Chỉnh cầu → Xèng" + auto thua (bước G; nhánh `game/xeng`, chưa gộp)
 

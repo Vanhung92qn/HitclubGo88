@@ -405,3 +405,8 @@ Không gộp main, không deploy, không mở công tắc, không phát hành cl
   3 %, 2 hay 3 lần mỗi bên 50 %) · điểm đều 1–13 · LUCKY không trùng **biểu tượng** · trần 50M / 200M, tối thiểu 1.000, phỉnh mặc định client · **không
   làm quỹ hũ** · thời lượng 3 / 25 / 2 / 8 (+3 mỗi ô LUCKY) / 7 (JACKPOT 14) s · bàn ảo + bot chat + Vinh danh ảo sau admin · vá client chat mọi số dư ·
   set kết quả + auto thua + trang admin ở bước G.
+
+### Chủ dự án đã chốt (2026-11-06, khi làn xong A0–H)
+- **Gộp + deploy: để lead làm cùng cả đợt 6** (không phải làn này). **Sau khi deploy**: **mở công tắc 404** và **phát hành vá client chat mọi số dư**
+  (nhánh client `xeng/client` = `064f9f2f`, đã dựng sạch ở `H:\client-xeng`; lead cấp số vá) — thứ tự: server có V250–V252 lên và `/health/version` đúng
+  commit ⇒ phát hành client ⇒ mở 404 (`game-switch 404 open`).
