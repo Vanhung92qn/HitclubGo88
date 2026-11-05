@@ -7,8 +7,9 @@ import './minislot.css'
 // dõi được người chơi, ai đang chơi đang quay ăn thua sao ... tổng trò đó lãi lỗ trong ngày tuần tháng". Two views:
 //   * Theo dõi (watch): what the house kept over a span of days, day by day; who is spinning now and how their day stands;
 //     who won and lost the most. The people only, never a bot (V174).
-//   * Chỉnh cầu (control): one game's jackpots, its bots, an order for an account's next spin. The auto-lose is the
-//     Auto thua page's (AutoLose.tsx), with every other game's.
+//   * Chỉnh cầu (control, one game only, below the money): its jackpots, its bots, an order for an account's next spin. The
+//     auto-lose is the Auto thua page's (AutoLose.tsx), with every other game's.
+// One page, no tabs (owner, 2026-11-05: "không cần chia ra Theo Dõi và chỉnh cầu").
 // Colours follow the house: blue, the house kept money; red, it lost money — a player who wins shows red.
 //
 // Symbols are the server's codes. A grid is row by row as a spin's sbs, row 0 at the BOTTOM of the screen (the client lays a
@@ -23,15 +24,14 @@ interface Game {
   name: string
   count: number
   reels: number
-  icon: string
   logo: string
   cropLogo: boolean
 }
 
 const GAMES: readonly Game[] = [
-  { id: 199, key: 'minipoker', name: 'Mini Poker', count: 5, reels: 5, icon: '/minislot/lobby/minigame-menu-199-minipoker.png', logo: '/minislot/minipoker/title.png', cropLogo: false },
-  { id: 202, key: 'kimcuong', name: 'Kim Cương', count: 9, reels: 3, icon: '/minislot/lobby/minigame-menu-202-kimcuong.png', logo: '/minislot/kimcuong/title.png', cropLogo: false },
-  { id: 219, key: 'dragonball', name: 'Dragon Ball', count: 15, reels: 5, icon: '/minislot/lobby/minigame-menu-219-dragonball.png', logo: '/minislot/dragonball/frame-with-logo.png', cropLogo: true },
+  { id: 199, key: 'minipoker', name: 'Mini Poker', count: 5, reels: 5, logo: '/minislot/minipoker/title.png', cropLogo: false },
+  { id: 202, key: 'kimcuong', name: 'Kim Cương', count: 9, reels: 3, logo: '/minislot/kimcuong/title.png', cropLogo: false },
+  { id: 219, key: 'dragonball', name: 'Dragon Ball', count: 15, reels: 5, logo: '/minislot/dragonball/frame-with-logo.png', cropLogo: true },
 ]
 
 interface Symbol {
@@ -111,12 +111,12 @@ const ERRORS: Record<string, string> = {
   unauthenticated: 'Phiên đăng nhập đã hết.',
 }
 
-// One read per tick, inside the admin's 60 requests a minute: the watch every 5 s, or the board every 5 s and the watch every 20 s.
+// One read of each per tick, inside the admin's 60 requests a minute: the watch every 5 s, and one game's board every 5 s.
 const POLL_MS = 5000
-const TILES_MS = 20000
 
 type Scope = number | 'all'
-type View = 'watch' | 'control'
+// A name for the order box, asked from a live card.
+type Prefill = { gameId: number; username: string; nonce: number }
 type PeriodKind = 'today' | 'yesterday' | 'week' | 'month' | 'custom'
 
 const PERIODS: ReadonlyArray<{ kind: Exclude<PeriodKind, 'custom'>; name: string }> = [
@@ -246,6 +246,39 @@ function Symbols({ game, symbols, reels }: { game: GameKey; symbols: number[]; r
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// A game's badge: its colours and one clear symbol of its own (no lettering: the lobby icons' text blurs when small).
+// ---------------------------------------------------------------------------------------------------------------------------
+const BADGE_ART: Record<GameKey, readonly string[]> = {
+  // K♥ and A♠ fanned (a card is 4 × rank + suit).
+  minipoker: ['/minislot/minipoker/cards/51.png', '/minislot/minipoker/cards/0.png'],
+  kimcuong: ['/minislot/kimcuong/symbol-1-blue.png'],
+  dragonball: ['/minislot/dragonball/symbol-0-goku.png'],
+}
+
+function GameBadge({ game, size = 'md' }: { game?: Game; size?: 'sm' | 'md' }): ReactNode {
+  if (!game) {
+    return (
+      <span className={`ms-badge all ${size}`} aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="3" width="8" height="8" rx="2" />
+          <rect x="13" y="3" width="8" height="8" rx="2" />
+          <rect x="3" y="13" width="8" height="8" rx="2" />
+          <rect x="13" y="13" width="8" height="8" rx="2" />
+        </svg>
+      </span>
+    )
+  }
+
+  return (
+    <span className={`ms-badge ${game.key} ${size}`} title={game.name} aria-hidden="true">
+      {BADGE_ART[game.key].map((src, i) => (
+        <img key={src} className={`a${i}`} src={src} alt="" />
+      ))}
+    </span>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 // The scope: every mini slot, or one — each with what the house kept today and how many are spinning now.
 // ---------------------------------------------------------------------------------------------------------------------------
 function ScopeTabs({ scope, watch, onPick }: { scope: Scope; watch: api.SlotWatch | null; onPick: (scope: Scope) => void }): ReactNode {
@@ -255,11 +288,7 @@ function ScopeTabs({ scope, watch, onPick }: { scope: Scope; watch: api.SlotWatc
   return (
     <div className="ms-scope" role="tablist" aria-label="Game">
       <button type="button" role="tab" aria-selected={scope === 'all'} className={`ms-scope-tab all${scope === 'all' ? ' on' : ''}`} onClick={() => onPick('all')}>
-        <span className="ms-scope-icon all" aria-hidden="true">
-          {GAMES.map((g) => (
-            <img key={g.id} src={g.icon} alt="" />
-          ))}
-        </span>
+        <GameBadge />
         <span className="ms-scope-text">
           <b>Cả 3 game</b>
           <small>
@@ -273,9 +302,7 @@ function ScopeTabs({ scope, watch, onPick }: { scope: Scope; watch: api.SlotWatc
         const tile = watch?.games.find((x) => x.gameId === g.id)
         return (
           <button key={g.id} type="button" role="tab" aria-selected={scope === g.id} className={`ms-scope-tab ${g.key}${scope === g.id ? ' on' : ''}`} onClick={() => onPick(g.id)}>
-            <span className="ms-scope-icon" aria-hidden="true">
-              <img src={g.icon} alt="" />
-            </span>
+            <GameBadge game={g} />
             <span className="ms-scope-text">
               <b>
                 {g.name}
@@ -439,7 +466,12 @@ function initials(name: string): string {
   return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase()
 }
 
-function LivePlayers({ players, now, onlyGame }: { players: api.SlotLivePlayer[]; now: string; onlyGame?: number }): ReactNode {
+function LivePlayers({ players, now, onlyGame, onOrder }: {
+  players: api.SlotLivePlayer[]
+  now: string
+  onlyGame?: number
+  onOrder: (player: api.SlotLivePlayer) => void
+}): ReactNode {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const rows = onlyGame === undefined ? players : players.filter((p) => p.gameId === onlyGame)
   const toggle = (key: string): void =>
@@ -465,6 +497,7 @@ function LivePlayers({ players, now, onlyGame }: { players: api.SlotLivePlayer[]
         const name = p.displayName || p.username
         return (
           <div key={key} className={`ms-player${isOpen ? ' open' : ''}${spinning ? ' spinning' : ''}`}>
+            <div className="ms-player-head">
             <button type="button" className="ms-player-main" aria-expanded={isOpen} onClick={() => toggle(key)}>
               <span className="ms-player-who">
                 <span className="ms-avatar">
@@ -480,7 +513,7 @@ function LivePlayers({ players, now, onlyGame }: { players: api.SlotLivePlayer[]
                 </span>
               </span>
               <span className="ms-player-game">
-                <img src={game.icon} alt="" />
+                <GameBadge game={game} />
                 <span className="ms-name">
                   <b>{game.name}</b>
                   <small>{last ? `mức ${stakeLabel(last.stake)}` : ''}</small>
@@ -515,6 +548,10 @@ function LivePlayers({ players, now, onlyGame }: { players: api.SlotLivePlayer[]
                 ▸
               </span>
             </button>
+            <button type="button" className="ms-player-act" onClick={() => onOrder(p)} title={`Đặt lệnh cho lượt kế tiếp của ${p.username}`}>
+              🎯<span>Đặt lệnh</span>
+            </button>
+            </div>
             {isOpen && (
               <div className="ms-spins">
                 {p.recent.map((s) => (
@@ -612,7 +649,7 @@ function PeriodPlayers({ players, span }: { players: api.SlotPeriodPlayer[]; spa
                   <td>
                     <span className="ms-icons">
                       {p.games.map((g) => (
-                        <img key={g} src={GAMES.find((x) => x.id === g)?.icon} alt={gameName(g)} title={gameName(g)} />
+                        <GameBadge key={g} game={GAMES.find((x) => x.id === g)} size="sm" />
                       ))}
                     </span>
                   </td>
@@ -645,6 +682,8 @@ function WatchView({
   draft,
   onDraft,
   onCustom,
+  onOrder,
+  control,
 }: {
   watch: api.SlotWatch | null
   scope: Scope
@@ -654,6 +693,8 @@ function WatchView({
   draft: { from: string; to: string }
   onDraft: (draft: { from: string; to: string }) => void
   onCustom: () => void
+  onOrder: (player: api.SlotLivePlayer) => void
+  control: ReactNode
 }): ReactNode {
   const [asTable, setAsTable] = useState(false)
   const p = watch?.period
@@ -679,7 +720,7 @@ function WatchView({
           {bots > 0 && <span className="ms-flag bot push">{bots} bot đang quay</span>}
         </div>
         {watch ? (
-          <LivePlayers players={watch.live.players} now={watch.now} onlyGame={scope === 'all' ? undefined : scope} />
+          <LivePlayers players={watch.live.players} now={watch.now} onlyGame={scope === 'all' ? undefined : scope} onOrder={onOrder} />
         ) : (
           <div className="ms-empty">Đang đọc…</div>
         )}
@@ -777,7 +818,7 @@ function WatchView({
                   <tr key={g.gameId} onClick={() => onPick(g.gameId)} title="Xem riêng game này">
                     <td>
                       <span className="ms-game-cell">
-                        <img src={GAMES.find((x) => x.id === g.gameId)?.icon} alt="" />
+                        <GameBadge game={GAMES.find((x) => x.id === g.gameId)} size="sm" />
                         {gameName(g.gameId)}
                       </span>
                     </td>
@@ -795,6 +836,8 @@ function WatchView({
           </div>
         )}
       </section>
+
+      {control}
 
       {p && <PeriodPlayers players={p.players} span={span} />}
     </>
@@ -847,10 +890,12 @@ function Pools({ board, game, popped }: { board: api.SlotBoard; game: Game; popp
 
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
 
-function ControlView({ game, board, playing, busy, write, toast }: {
+function ControlView({ game, board, playing, prefill, onPrefilled, busy, write, toast }: {
   game: Game
   board: api.SlotBoard | null
   playing: api.SlotLivePlayer[]
+  prefill: Prefill | null
+  onPrefilled: () => void
   busy: boolean
   write: (done: Promise<api.Result<null>>, ok: string) => Promise<void>
   toast: (kind: Toast['kind'], text: string) => void
@@ -862,6 +907,15 @@ function ControlView({ game, board, playing, busy, write, toast }: {
   const [paint, setPaint] = useState(1)
   const [popped, setPopped] = useState<Set<number>>(new Set())
   const lastPops = useRef<Record<number, number>>({})
+  const orderBox = useRef<HTMLElement>(null)
+
+  // An order asked from a live card: its name in the box, the box in sight.
+  useEffect(() => {
+    if (!prefill || prefill.gameId !== game.id) return
+    setUsername(prefill.username)
+    orderBox.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    onPrefilled()
+  }, [prefill, game.id, onPrefilled])
 
   // A pool whose pop count rose since the last read flashes.
   useEffect(() => {
@@ -894,7 +948,11 @@ function ControlView({ game, board, playing, busy, write, toast }: {
   }
 
   return (
-    <>
+    <section className="ms-control">
+      <div className="ms-section-title">
+        <h2>🎛️ Chỉnh cầu · {game.name}</h2>
+        <small>hũ, lệnh cho lượt kế tiếp, bot quay hũ · auto thua ở mục Auto thua</small>
+      </div>
       <div className="ms-stage">
         <div className="ms-stage-top">
           <img className={`ms-logo${game.cropLogo ? ' crop' : ''}`} src={game.logo} alt={game.name} />
@@ -943,10 +1001,10 @@ function ControlView({ game, board, playing, busy, write, toast }: {
               <b>{fmt(sum((r) => r.pops))}</b>
             </div>
           </div>
-          <p className="ms-note after">Lâu lâu một bot nổ hũ: trung bình 3, 7 và 14 ngày một lần ở mức 100, 1K, 10K. Số liệu bot không tính vào lãi lỗ ở tab Theo dõi.</p>
+          <p className="ms-note after">Lâu lâu một bot nổ hũ: trung bình 3, 7 và 14 ngày một lần ở mức 100, 1K, 10K. Lượt của bot không tính vào lãi lỗ ở trên.</p>
         </section>
 
-        <section className="ms-panel order">
+        <section className="ms-panel order" ref={orderBox}>
           <div className="ms-panel-head">
             <h2>🎰 Lệnh cho lượt kế tiếp</h2>
             <small>một tài khoản, một lượt</small>
@@ -1106,13 +1164,13 @@ function ControlView({ game, board, playing, busy, write, toast }: {
           )}
         </section>
       </div>
-    </>
+    </section>
   )
 }
 
 export default function MiniSlot({ onExpired }: { onExpired: () => void }): ReactNode {
   const [scope, setScope] = useState<Scope>('all')
-  const [view, setView] = useState<View>('watch')
+  const [prefill, setPrefill] = useState<Prefill | null>(null)
   const [period, setPeriod] = useState<PeriodKind>('today')
   const [custom, setCustom] = useState(() => ({ from: vietnamToday(), to: vietnamToday() }))
   const [draft, setDraft] = useState(custom)
@@ -1179,18 +1237,24 @@ export default function MiniSlot({ onExpired }: { onExpired: () => void }): Reac
     void loadWatch()
     const timer = window.setInterval(() => {
       if (!document.hidden) void loadWatch()
-    }, view === 'watch' ? POLL_MS : TILES_MS)
+    }, POLL_MS)
     return () => window.clearInterval(timer)
-  }, [loadWatch, view])
+  }, [loadWatch])
 
   useEffect(() => {
-    if (view !== 'control' || scope === 'all') return undefined
+    if (scope === 'all') return undefined
     void loadBoard()
     const timer = window.setInterval(() => {
       if (!document.hidden) void loadBoard()
     }, POLL_MS)
     return () => window.clearInterval(timer)
-  }, [loadBoard, view, scope])
+  }, [loadBoard, scope])
+
+  const onOrder = useCallback((player: api.SlotLivePlayer) => {
+    setScope(player.gameId)
+    setPrefill({ gameId: player.gameId, username: player.username, nonce: Date.now() })
+  }, [])
+  const onPrefilled = useCallback(() => setPrefill(null), [])
 
   const write = async (done: Promise<api.Result<null>>, ok: string): Promise<void> => {
     setBusy(true)
@@ -1220,55 +1284,48 @@ export default function MiniSlot({ onExpired }: { onExpired: () => void }): Reac
       <div className="page-head">
         <div>
           <h1 className="page-title">Mini Slot</h1>
-          <p className="page-sub">Theo dõi người chơi và lãi lỗ của nhà cái; chỉnh cầu ở tab riêng. Ngày theo giờ Việt Nam, chỉ tính người chơi, không tính bot.</p>
+          <p className="page-sub">Ai đang chơi, nhà cái lãi lỗ ra sao, và chỉnh cầu từng game. Ngày theo giờ Việt Nam; số liệu chỉ tính người chơi, không tính bot.</p>
         </div>
         <span className={`ms-live${stale ? ' stale' : ''}`}>{stale ? 'Mất kết nối — đang thử lại' : 'Trực tiếp'}</span>
       </div>
 
       <ScopeTabs scope={scope} watch={tiles} onPick={setScope} />
 
-      <span className="ms-modes ms-views" role="tablist" aria-label="Chế độ">
-        <button type="button" role="tab" aria-selected={view === 'watch'} className={view === 'watch' ? 'on' : ''} onClick={() => setView('watch')}>
-          📊 Theo dõi
-        </button>
-        <button type="button" role="tab" aria-selected={view === 'control'} className={view === 'control' ? 'on' : ''} onClick={() => setView('control')}>
-          🎛️ Chỉnh cầu
-        </button>
-      </span>
-
-      {view === 'watch' ? (
-        <div className={`ms-watch${shown ? '' : ' ms-loading'}`}>
-          <WatchView
-            watch={shown ?? tiles}
-            scope={scope}
-            onPick={setScope}
-            period={period}
-            onPeriod={setPeriod}
-            draft={draft}
-            onDraft={setDraft}
-            onCustom={() => {
-              if (draft.from && draft.to && draft.from <= draft.to) {
-                setCustom({ ...draft })
-                setPeriod('custom')
-              } else {
-                toast('info', 'Chọn ngày bắt đầu trước ngày kết thúc.')
-              }
-            }}
-          />
-        </div>
-      ) : game ? (
-        <ControlView
-          key={game.id}
-          game={game}
-          board={controlled}
-          playing={(tiles?.live.players ?? []).filter((p) => p.gameId === game.id)}
-          busy={busy}
-          write={write}
-          toast={toast}
+      <div className={`ms-watch${shown ? '' : ' ms-loading'}`}>
+        <WatchView
+          watch={shown ?? tiles}
+          scope={scope}
+          onPick={setScope}
+          period={period}
+          onPeriod={setPeriod}
+          draft={draft}
+          onDraft={setDraft}
+          onCustom={() => {
+            if (draft.from && draft.to && draft.from <= draft.to) {
+              setCustom({ ...draft })
+              setPeriod('custom')
+            } else {
+              toast('info', 'Chọn ngày bắt đầu trước ngày kết thúc.')
+            }
+          }}
+          onOrder={onOrder}
+          control={
+            game ? (
+              <ControlView
+                key={game.id}
+                game={game}
+                board={controlled}
+                playing={(tiles?.live.players ?? []).filter((p) => p.gameId === game.id)}
+                prefill={prefill}
+                onPrefilled={onPrefilled}
+                busy={busy}
+                write={write}
+                toast={toast}
+              />
+            ) : null
+          }
         />
-      ) : (
-        <div className="ms-empty">Chọn một game ở trên để chỉnh cầu.</div>
-      )}
+      </div>
 
       <div className="toasts">
         {toasts.map((t) => (

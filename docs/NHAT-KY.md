@@ -57,6 +57,21 @@ Mục mới nhất ở trên cùng.
   - Kiểm lại: `SlotAdminTests` 8 (bài kỳ nay khẳng định `players`: thứ tự, lượt, cược null khi chỉ có ngày đã nén, lần quay
     cuối, game). Ba đột biến M1–M3 chạy lại trên SQL mới: vẫn đỏ. `tsc` và `vite build` sạch. Xem trên Chrome với dữ liệu thật
     (chỉ đọc) ở 1440 px và 390 px.
+  - Gộp origin/main `2209e6d` (hũ Aviator, admin Rồng Hổ). Migration đổi dấu thành `20261105193000`, vì main có
+    `20261105180000_RongHoAdminPlayers` đã lên prod và migration mới phải đứng sau nó.
+- **Vòng 3 theo góp ý** (chưa deploy, chỉ SPA): "chữ số ... to hơn, font dễ nhìn hơn, icon ... không đẹp ... không cần chia ra
+  Theo Dõi và chỉnh cầu".
+  - **Một trang:** Đang chơi → Lãi lỗ → Chỉnh cầu (chỉ khi chọn một game) → Người chơi trong kỳ. Trang đọc watch mỗi 5 giây,
+    cộng bảng của game đang chọn mỗi 5 giây.
+  - **Huy hiệu game** (`GameBadge`) thay ảnh menu sảnh: ô bo góc màu của game, bên trong là K♥ A♠ / kim cương xanh / Goku /
+    lưới cho "Cả 3 game". Ảnh menu có chữ in sẵn, ở 30 px không đọc được.
+  - **Chữ và số:** bỏ font máy chữ, số dùng Inter (đã đóng gói trong admin) với `tabular-nums`. Mọi cỡ chữ lên một bậc
+    (×1,13, tối thiểu .78rem); lãi/lỗ, ô số, ăn/thua lên hai bậc.
+  - **Đặt lệnh từ thẻ người chơi:** chuyển sang game đó, điền tên, cuộn tới ô đặt lệnh. Đã thử trên bản xem thử: chọn Dragon
+    Ball, điền `admingame2`, cuộn đúng chỗ.
+  - Điện thoại: nút Đặt lệnh xuống thành một hàng dưới thẻ; tên game một hàng riêng. 390 px không tràn ngang.
+  - Cạm bẫy: Python sửa tệp bằng chuỗi tìm `".ms-player-main {\n"` khớp cả dòng trong `@media` (thụt lề). Chỉ có phép
+    khẳng định "đúng một chỗ" chặn lại; phải neo `"\n.ms-player-main {"`.
 
 ---
 
