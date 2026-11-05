@@ -9,12 +9,22 @@ namespace Games.SunRong;
 /// </summary>
 public sealed record RoundSchedule
 {
-    public RoundSchedule(TimeSpan betting, TimeSpan result)
+    /// <param name="spin">
+    /// How long the wheel turns, fixed for every round: a test's short round, with no client to watch it. Null — the game's own — is the
+    /// client's spin of each round's stop style (<see cref="StopStyles.SpinOf"/>).
+    /// </param>
+    public RoundSchedule(TimeSpan betting, TimeSpan result, TimeSpan? spin = null)
     {
         Positive(betting, nameof(betting));
         Positive(result, nameof(result));
+        if (spin is { } fixedSpin)
+        {
+            Positive(fixedSpin, nameof(spin));
+        }
+
         Betting = betting;
         Result = result;
+        Spin = spin;
     }
 
     /// <summary>
@@ -44,11 +54,17 @@ public sealed record RoundSchedule
     /// <summary>From the settlement (the result frame) to the next round's opening.</summary>
     public TimeSpan Result { get; }
 
+    /// <summary>The wheel's turn when this schedule fixes it (a test's); null: the client's own, by stop style.</summary>
+    public TimeSpan? Spin { get; }
+
+    /// <summary>From the close to the settlement as planned when a round opens: the slowest spin, or the fixed one.</summary>
+    public TimeSpan PlannedSpin => SpinDelay + (Spin ?? StopStyles.StraightSpin) + SettleMargin;
+
     /// <summary>The instants of a round that opens at <paramref name="opensAt"/>, its close not yet known: the slowest spin.</summary>
     public RoundTimes TimesFrom(DateTimeOffset opensAt)
     {
         var closes = opensAt + Betting;
-        var settles = closes + LongestSpin;
+        var settles = closes + PlannedSpin;
         return new RoundTimes(opensAt, closes, settles, settles + Result);
     }
 
@@ -58,7 +74,7 @@ public sealed record RoundSchedule
     /// </summary>
     public (DateTimeOffset Settles, DateTimeOffset Ends) AfterClose(DateTimeOffset closedAt, int stopStyle, bool jackpot)
     {
-        var settles = closedAt + SpinDelay + StopStyles.SpinOf(stopStyle) + SettleMargin;
+        var settles = closedAt + SpinDelay + (Spin ?? StopStyles.SpinOf(stopStyle)) + SettleMargin;
         return (settles, settles + Result + (jackpot ? JackpotRest : TimeSpan.Zero));
     }
 

@@ -209,7 +209,8 @@ public sealed class BootReplies
                 LodeEndpoint: origin.Https("/lode/"),
                 LodesieutocEndpoint: origin.Https("/lodesieutoc"),
                 LodeWsEndpoint: origin.Wss("/lode/live")),
-            DragonBallWsUrl: origin.Wss("/ws/dragonball"),
+            // Sun Rồng (gid 501) opens its socket here (SunRongXGame: zone "XGame" on the Dual socket, docs/HOP-DONG-SUN-RONG.md §11).
+            DragonBallWsUrl: origin.Wss("/ws/dual"),
             WsSportDomain: origin.Wss("/ws/sport"),
             C5Config: new EmptyObject(),
             NccGames: new EmptyObject(),

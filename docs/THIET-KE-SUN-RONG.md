@@ -204,7 +204,9 @@ công tắc mở) → đóng → quyết toán → ván kế. Lỗi DB tạm (`D
 
 ### 7.2 Người kể `SunRongNarrator` (mọi host, L4)
 
-Đọc DB mỗi 250 ms + gợi ý bus sau `COMMIT`; phát cho watch trên host đó:
+Đọc DB mỗi 250 ms, mỗi 100 ms trong giây trước lúc đóng và lúc quyết toán (bản làm: **không** dùng gợi ý bus — 100 ms đủ cho nhịp
+60 s, bớt một đường phải giữ); phát cho watch trên host đó. Thấy ván mới mà ván trước chưa kể xong (hoàn tiền xong là ván kế mở ngay)
+thì đọc lại ván trước và kể nốt `1956` / `1964` trước:
 
 | Khung | Khi |
 |---|---|

@@ -277,6 +277,7 @@ Người chơi sẽ thấy các kết quả Trắng / Lam chưa từng có. Đó
 | Ván bị huỷ (`1964`) | "Phiên bị huỷ, đã hoàn cược" | Kèm `m` sau hoàn |
 | Game đóng công tắc | "Sun Rồng đang bảo trì, vui lòng quay lại sau" | Client này không có màn bảo trì |
 | Kết quả không rõ (DB chậm) | "Hệ thống bận, vui lòng thử lại" | Không bao giờ nói "thất bại" khi chưa rõ |
+| Đăng nhập gửi lệnh đã hết | "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." | **Đề xuất của làn** (chữ chung của nền tảng, như Aviator); §9 chưa có dòng này, chủ dự án đổi được |
 
 ## 10. Khung không dùng
 

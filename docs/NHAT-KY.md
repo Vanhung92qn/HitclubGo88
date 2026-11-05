@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1–4 luật thuần → đường tiền (nhánh `game/sunrong`, chưa gộp)
+## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1–5 luật thuần → đường tiền → host (nhánh `game/sunrong`, chưa gộp)
 
 - **Việc:** làn mới của đợt 6, worktree `H:\game-sunrong`. Hợp đồng `HOP-DONG-SUN-RONG.md` (đọc từ client, prefab, ảnh hướng dẫn) và
   thiết kế `THIET-KE-SUN-RONG.md`. Chủ dự án **"duyệt theo đề xuất"** plan §12 và Q1–Q8 (§13): luật theo ảnh, cược 25 s (~60 s / ván),
@@ -70,6 +70,26 @@ Mục mới nhất ở trên cùng.
   - Cạm bẫy: so `Holding` (từ điển) bằng `Assert.Equal` phụ thuộc thứ tự liệt kê ⇒ test so bản đã sắp; câu đọc phần đang giữ có
     `ORDER BY`. Phá một chỗ mà hai phép kiểm cùng bắt (sửa `returned`) là đúng nghiệp vụ, nhưng bài "chỉ đúng một vi phạm" phải phá phía
     sổ cái (bút toán thừa mang tham chiếu ván); bài riêng khẳng định `returned` NULL bị **cả hai** phép kiểm bắt.
+- **Bước 5 — host** (`Platform.GameHost/Games/SunRong`): `SunRongXGame : IDualGame` (gid 501, plugin `DragonWheelPlugin`, zone `XGame`
+  đã có từ Aviator ⇒ **không chạm** `Dual/`, `Realtime/`), `SunRongDriver` (khuôn Rồng Hổ: lease, rào, trao lease khi xả; rút lượt quay
+  ngay lúc đóng), `SunRongNarrator` + `SunRongWatcher` (khuôn Aviator), các lệnh 1950–1968. get-bid `dragon_ball_ws_url` → `/ws/dual`
+  (`ClientConfigEndpoints.cs`, bài vàng `BootRouteGoldenTests`). Tệp dùng chung (chỉ thêm dòng): `Program.cs` gamehost,
+  `Platform.GameHost.Tests.csproj` (liên kết `SunRongWorld`).
+  - Người kể chỉ đọc DB (250 ms; 100 ms quanh lúc đóng/quyết toán), không gợi ý bus (thiết kế §7.2 đã sửa theo). `1962` chỉ từ lần đọc
+    thấy ván đã đóng; viên hũ chỉ trong `1956` và ảnh chụp `ENDED`; ảnh chụp ván đang quay gửi `jackpotResultRaw: ""`.
+  - `RoundSchedule` nhận thêm thời gian quay cố định (chỉ test) để một ván test ~4 s thay vì ~60 s.
+  - Chữ cho "đăng nhập đã hết" chưa có trong §9: dùng chữ chung của nền tảng (như Aviator), ghi là đề xuất của làn ở hợp đồng §9.
+- **Kiểm:** `SunRongDriverTests` 5/5 (ván chạy trọn; giết host lúc cược ⇒ host sau đóng và quyết toán; giết host trước giờ đóng mà không
+  ai có mặt lúc đóng ⇒ hoàn; giết host lúc bánh xe quay ⇒ host sau quyết toán, không hoàn; xả máy không ai nhận ⇒ hoàn ván đang cược),
+  `SocketGatewayTests` Sun Rồng 9/9 (cả hai mã hoá cho ván trọn: `1950` → `1955` → `1952` → `1953` → `1957` → `1962` → `1956` → `1954`, tiền
+  khớp sổ; mọi khung trước `1962` được quét; từ chối đúng chữ §9 mà ví không đổi; vào lúc đang quay; công tắc đóng; `1964` hoàn tiền kèm số dư;
+  `1967`; chat, lịch sử chat, người chơi, xếp hạng, lịch sử hũ, `1951`), luật thuần 70/70, get-bid 5/5, `tools/test_service_tags.py` 14 OK.
+  Log của các bài socket: 0 dòng Error.
+- **Đột biến (đỏ rồi khôi phục):** M9 người kể gửi `1962` khi ván còn mở (trước `COMMIT` đóng) ⇒ bài "giữ khoá dòng ván cho việc đóng chờ"
+  đỏ (một `1962` ra trước câu trả lời ping gửi cuối lúc giữ); M10 ảnh chụp ván đang quay mang viên hũ ⇒ bài "vào lúc đang quay" đỏ.
+  - Cạm bẫy: hoàn tiền xong là ván kế mở **ngay** ⇒ người kể đọc 250 ms một lần không bao giờ thấy trạng thái Voided, `1964` bị nuốt (bài
+    e2e bắt được) ⇒ thấy ván mới thì kể nốt ván trước. Phép quét "không lộ" phải cho phép `1956` của **ván trước** (socket vào giữa ván).
+    Bài cần ván mở từ đầu thì lấy số phiên từ ảnh chụp `1950` `BETTING`, không chờ `1955` (ván đầu đã mở trước khi socket vào).
 
 ---
 

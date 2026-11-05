@@ -27,6 +27,20 @@ public sealed class RoundScheduleTests
         Assert.Equal(closed.AddSeconds(26), RoundSchedule.Default.AfterClose(closed, 19, jackpot: false).Settles);
     }
 
+    /// <summary>A test's short round: the wheel turns the schedule's fixed time whatever its style; the game's own never fixes it.</summary>
+    [Fact]
+    public void A_schedule_that_fixes_the_spin_plans_and_settles_on_it()
+    {
+        var quick = new RoundSchedule(TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(500), spin: TimeSpan.FromMilliseconds(300));
+        var closed = Opens.AddSeconds(2);
+
+        Assert.Null(RoundSchedule.Default.Spin);
+        Assert.Equal(Opens.AddMilliseconds(2_000 + 1_000 + 300 + 500), quick.TimesFrom(Opens).Settles);
+        Assert.Equal(closed.AddMilliseconds(1_800), quick.AfterClose(closed, 1, jackpot: false).Settles);
+        Assert.Equal(closed.AddMilliseconds(1_800), quick.AfterClose(closed, 19, jackpot: false).Settles);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RoundSchedule(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(1), spin: TimeSpan.Zero));
+    }
+
     [Fact]
     public void A_pop_rests_ten_seconds_longer()
     {

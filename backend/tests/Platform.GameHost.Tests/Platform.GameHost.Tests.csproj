@@ -46,6 +46,7 @@
     <Compile Include="..\Platform.Ledger.Tests\XocDia\XocDiaWorld.cs" Link="Infrastructure\XocDiaWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\LoDe\LoDeWorld.cs" Link="Infrastructure\LoDeWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Aviator\AviatorWorld.cs" Link="Infrastructure\AviatorWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\SunRong\SunRongWorld.cs" Link="Infrastructure\SunRongWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Slots\SlotWorld.cs" Link="Infrastructure\SlotWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Blackjack\BlackjackWorld.cs" Link="Infrastructure\BlackjackWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />

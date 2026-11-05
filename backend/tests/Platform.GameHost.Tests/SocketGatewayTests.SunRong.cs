@@ -1,0 +1,369 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Games.SunRong;
+using Microsoft.Extensions.DependencyInjection;
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.SunRong;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.SunRong;
+using Platform.Protocol.SunRong;
+
+namespace Platform.GameHost.Tests;
+
+/// <summary>
+/// Sun Rồng end to end on the gateway (docs/HOP-DONG-SUN-RONG.md): the real game host — its driver, narrator and requests — a real
+/// database and ledger, real frames in both codecs, and the client's own zone "XGame". Rounds run on a short schedule with a short
+/// wheel, paced by the database's clock; the wheel stops where a scripted source says, which the test knows and the socket does not.
+/// </summary>
+public sealed partial class SocketGatewayTests
+{
+    private static readonly SunRongOptions QuickSunRongRounds = new(
+        SunRongGame.GameId,
+        new RoundSchedule(TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(500), spin: TimeSpan.FromMilliseconds(300)),
+        BetAdmission.LeastStake,
+        BetAdmission.MostStake);
+
+    /// <summary>Red (Games.SunRong.Wheel): 18 x the stake back.</summary>
+    private const int SunRongRedSegment = 9;
+
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task A_sun_rong_round_is_played_from_its_start_to_its_result_and_nothing_tells_the_result_before_the_spin(bool json)
+    {
+        await using var host = await SunRongHostAsync();
+        var player = await host.SignUpAsync("sunrong001", "sunrongshow1");
+        await using var socket = await XGameAsync(host, player, json);
+
+        var table = await SunRongJoinAsync(socket);
+        Assert.Equal("""{"version":"1.0.2"}""", table["version"]!.ToJsonString());
+        Assert.Equal(
+            """[{"name":"YELLOW","rate":36},{"name":"PINK","rate":36},{"name":"RED","rate":18},{"name":"PURPLE","rate":12},{"name":"BLUE","rate":9},{"name":"GREEN","rate":4},{"name":"WHITE","rate":2}]""",
+            table["odds"]!.ToJsonString());
+        Assert.Equal(7, table["bs"]!.AsArray().Count);
+        Assert.Equal(7, table["b"]!.AsArray().Count);
+        Assert.Equal(9, table["coins"]!.AsArray().Count);
+
+        // 🔴 Every frame up to the spin is scanned: none names a segment, none shows the slot's gems.
+        var sid = (await ReceiveScanningAsync(socket, SunRongWire.StartGame))["sessionId"]!.GetValue<long>();
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 10_000, ["eid"] = "RED", ["sid"] = sid }));
+        var taken = await ReceiveScanningAsync(socket, SunRongWire.Bet);
+        Assert.Equal($$"""{"cmd":1952,"bs":[{"eid":"RED","b":10000}],"m":{{Grant - 10_000}},"gid":501}""", taken.ToJsonString());
+
+        // "Đặt lại" / "X2": one request, every colour in it, answered 1952 with the totals.
+        await socket.SendAsync(SunRongFrame(new JsonObject
+        {
+            ["cmd"] = SunRongWire.BetMulti,
+            ["bs"] = new JsonArray(new JsonObject { ["b"] = 1_000, ["eid"] = "GREEN" }, new JsonObject { ["b"] = 2_000, ["eid"] = "RED" }),
+            ["sid"] = sid,
+        }));
+        var rebet = await ReceiveScanningAsync(socket, SunRongWire.Bet);
+        Assert.Equal($$"""{"cmd":1952,"bs":[{"eid":"GREEN","b":1000},{"eid":"RED","b":12000}],"m":{{Grant - 13_000}},"gid":501}""", rebet.ToJsonString());
+
+        // The colours' totals, every colour, the real money.
+        var totals = await ReceiveScanningAsync(socket, SunRongWire.UpdateBetInfo, info => info["bs"]![2]!["v"]!.GetValue<long>() == 12_000);
+        Assert.Equal(
+            """[{"eid":"YELLOW","v":0},{"eid":"PINK","v":0},{"eid":"RED","v":12000},{"eid":"PURPLE","v":0},{"eid":"BLUE","v":0},{"eid":"GREEN","v":1000},{"eid":"WHITE","v":0}]""",
+            totals["bs"]!.ToJsonString());
+        Assert.Equal(1, totals["uC"]!.GetValue<long>());
+
+        // The spin, only once the close is committed: the round's own segment.
+        var spin = await ReceiveScanningAsync(socket, SunRongWire.SlotMachineResult);
+        var round = (await host.Services.GetRequiredKeyedService<ISunRongRoundStore>(SunRongGame.GameId).ReadLatestRoundAsync(Ct))!;
+        Assert.Equal(sid, round.Gn);
+        Assert.NotNull(round.ClosedAt);
+        Assert.Equal(SunRongRedSegment, spin["resultIndex"]!.GetValue<long>());
+        Assert.Equal(round.Turn!.Spin.StopStyle, spin["anim"]!.GetValue<long>());
+
+        // The result once the round is settled: the reader's own line with the gold the ledger holds after it.
+        var finish = await ReceiveUntilAsync(socket, SunRongWire.Finish);
+        var gold = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+        Assert.Equal(Grant - 13_000 + 216_000, gold);
+        var gems = round.Turn.Spin.Gems;
+        Assert.Equal(
+            $$"""{"cmd":1956,"wns":[{"uid":"{{player.PlayerId}}","wm":216000,"m":{{gold}},"jW":0}],"result":"RED","sessionId":{{sid}},"startTime":{{round.Times.Opens.ToUnixTimeMilliseconds()}},"jackpotResultRaw":"{{SunRongWire.GemName((int)gems.First)}},{{SunRongWire.GemName((int)gems.Second)}},{{SunRongWire.GemName((int)gems.Third)}}","jackpotAmount":50000000,"jackpot":false,"gid":501}""",
+            finish.ToJsonString());
+
+        // Its history: one round, the net signed, its colours.
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.BetHistory, ["limit"] = 6, ["skip"] = 0 }));
+        var history = await ReceiveUntilAsync(socket, SunRongWire.BetHistory);
+        Assert.Equal(1, history["count"]!.GetValue<long>());
+        var line = history["items"]![0]!;
+        Assert.Equal((sid, "RED", 203_000L), (line["sid"]!.GetValue<long>(), line["rs"]!.GetValue<string>(), line["wm"]!.GetValue<long>()));
+        Assert.Equal("""[{"eid":"RED","b":12000},{"eid":"GREEN","b":1000}]""", line["bs"]!.ToJsonString());
+    }
+
+    /// <summary>
+    /// 🔴 M9 (docs/THIET-KE-SUN-RONG.md §12): the spin is told only once the close is COMMITTED. The test holds the round's row (FOR SHARE,
+    /// as a bet does): the driver's close waits for it, past the close time, and nothing names a segment meanwhile — a ping sent at the
+    /// end of the hold is answered before any spin. Released, the close commits and the spin follows, on the segment the round stored.
+    /// </summary>
+    [Fact]
+    public async Task The_sun_rong_spin_is_told_only_once_the_close_is_committed()
+    {
+        await using var host = await SunRongHostAsync();
+        var player = await host.SignUpAsync("sunrong007", "sunrongshow7");
+        await using var socket = await XGameAsync(host, player, json: true);
+        await SunRongJoinAsync(socket);
+        var sid = (await ReceiveScanningAsync(socket, SunRongWire.StartGame))["sessionId"]!.GetValue<long>();
+        var store = host.Services.GetRequiredKeyedService<ISunRongRoundStore>(SunRongGame.GameId);
+        var round = (await store.ReadLatestRoundAsync(Ct))!;
+        Assert.Equal(sid, round.Gn);
+
+        await using (var connection = await host.Db.Admin.OpenConnectionAsync(Ct))
+        {
+            await using var hold = await connection.BeginTransactionAsync(Ct);
+            await using (var share = new Npgsql.NpgsqlCommand($"SELECT id FROM game.sunrong_round WHERE id = {round.Id} FOR SHARE", connection, hold))
+            {
+                Assert.Equal(round.Id, await share.ExecuteScalarAsync(Ct));
+            }
+
+            // A second and a half past the close time on the database's clock: the driver has been trying to close since.
+            while (await host.Db.ScalarAsync<bool>($"SELECT clock_timestamp() < closes_at + interval '1500 milliseconds' FROM game.sunrong_round WHERE id = {round.Id}"))
+            {
+                await Task.Delay(50, Ct);
+            }
+
+            Assert.Equal(SunRongRoundStatus.Open, (await store.ReadRoundAsync(round.Id, Ct))!.Status);
+            await socket.SendAsync(Frame(7, "XGame", 77, 0));
+            await hold.RollbackAsync(Ct);
+        }
+
+        while (await socket.ReceiveAsync() is var frame && frame.ToJsonString() != "[6,77]")
+        {
+            var body = frame[1]!.AsObject();
+            Assert.NotEqual(SunRongWire.SlotMachineResult, body["cmd"]!.GetValue<long>());
+            AssertTellsNoResult(body);
+        }
+
+        var spin = await ReceiveScanningAsync(socket, SunRongWire.SlotMachineResult);
+        var closed = (await store.ReadRoundAsync(round.Id, Ct))!;
+        Assert.NotNull(closed.Turn);
+        Assert.Equal(closed.Turn!.Spin.Segment, spin["resultIndex"]!.GetValue<long>());
+    }
+
+    /// <summary>
+    /// The owner's words for what is refused (docs/HOP-DONG-SUN-RONG.md §9), each with its wallet untouched: below the least stake, an
+    /// unknown colour, another round's number, more than the wallet holds, a bet after the close.
+    /// </summary>
+    [Fact]
+    public async Task Sun_rong_refuses_with_the_owners_words_and_takes_nothing()
+    {
+        await using var host = await SunRongHostAsync();
+        var player = await host.SignUpAsync("sunrong002", "sunrongshow2");
+        await using var socket = await XGameAsync(host, player, json: true);
+        await SunRongJoinAsync(socket);
+        var sid = (await ReceiveUntilAsync(socket, SunRongWire.StartGame))["sessionId"]!.GetValue<long>();
+
+        Assert.Equal(SunRongMessages.BadStake, await SunRongRefusalAsync(socket, 500, "RED", sid));
+        Assert.Equal(SunRongMessages.BadBet, await SunRongRefusalAsync(socket, 1_000, "ORANGE", sid));
+        Assert.Equal(SunRongMessages.BadBet, await SunRongRefusalAsync(socket, 1_000, "RED", sid + 1));
+        Assert.Equal(SunRongMessages.NoFunds, await SunRongRefusalAsync(socket, 50_000_000, "RED", sid));
+        await ReceiveUntilAsync(socket, SunRongWire.SlotMachineResult);
+        Assert.Equal(SunRongMessages.BettingClosed, await SunRongRefusalAsync(socket, 1_000, "RED", sid));
+
+        Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+    }
+
+    /// <summary>
+    /// 🔴 A zone that joins while the wheel turns gets the turn — the spin told it to everybody — and NOT the slot's gems
+    /// (<c>jackpotResultRaw: ""</c>), with how long the wheel has left; once the round ended, a table shows the gems.
+    /// </summary>
+    [Fact]
+    public async Task A_sun_rong_join_while_the_wheel_turns_gets_the_turn_but_not_the_gems()
+    {
+        await using var host = await SunRongHostAsync(spin: TimeSpan.FromSeconds(4));
+        var watcher = await host.SignUpAsync("sunrong003", "sunrongshow3");
+        var late = await host.SignUpAsync("sunrong004", "sunrongshow4");
+        await using var first = await XGameAsync(host, watcher, json: true);
+        await SunRongJoinAsync(first);
+        var spin = await ReceiveUntilAsync(first, SunRongWire.SlotMachineResult);
+
+        await using var second = await XGameAsync(host, late, json: false);
+        var turning = await SunRongJoinAsync(second);
+
+        Assert.Equal("RESULTING", turning["status"]!.GetValue<string>());
+        Assert.Equal(spin["resultIndex"]!.GetValue<long>(), turning["resultIndex"]!.GetValue<long>());
+        Assert.Equal(string.Empty, turning["jackpotResultRaw"]!.GetValue<string>());
+        Assert.InRange(double.Parse(turning["second"]!.ToJsonString(), CultureInfo.InvariantCulture), 0.1, 5.0);
+
+        // Once the round ended its gems are shown: as its own (ENDED), or as the last round's once the next one opened.
+        var shown = (await ReceiveUntilAsync(second, SunRongWire.Finish))["jackpotResultRaw"]!.GetValue<string>();
+        await using var third = await XGameAsync(host, late, json: true);
+        var after = await SunRongJoinAsync(third);
+        var gems = after["status"]!.GetValue<string>() == "ENDED" ? after["jackpotResultRaw"] : after["lastJackpotResultRaw"];
+        Assert.Equal(shown, gems!.GetValue<string>());
+        Assert.Equal(3, shown.Split(',').Length);
+    }
+
+    /// <summary>The game closed by its switch: the room all the same, then the maintenance words (the client has no maintenance screen).</summary>
+    [Fact]
+    public async Task A_sun_rong_join_with_the_game_closed_gets_the_room_and_the_maintenance_words()
+    {
+        await using var host = await SunRongHostAsync();
+        var player = await host.SignUpAsync("sunrong005", "sunrongshow5");
+        await using var socket = await XGameAsync(host, player, json: true);
+        await SunRongJoinAsync(socket);
+        await ReceiveUntilAsync(socket, SunRongWire.StartGame);
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(SunRongGame.GameId, open: false, "the tests", "maintenance", Ct));
+
+        await using var again = await XGameAsync(host, player, json: true);
+        await SunRongJoinAsync(again);
+
+        Assert.Equal(SunRongMessages.Maintenance, (await ReceiveUntilAsync(again, 1))["mgs"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A round refunded (frozen here as the database owner, as a drain with nobody to take the lease does; the driver refunds it): its
+    /// bettor is told so with the balance it is back to (1964, kept through the table every zone then gets), and the next round opens.
+    /// </summary>
+    [Fact]
+    public async Task A_sun_rong_round_refunded_tells_its_bettor_its_balance()
+    {
+        await using var host = await SunRongHostAsync(betting: TimeSpan.FromSeconds(30));
+        var player = await host.SignUpAsync("sunrong008", "sunrongshow8");
+        await using var socket = await XGameAsync(host, player, json: true);
+        var table = await SunRongJoinAsync(socket);
+        Assert.Equal("BETTING", table["status"]!.GetValue<string>());
+        var sid = table["sessionId"]!.GetValue<long>();
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 5_000, ["eid"] = "BLUE", ["sid"] = sid }));
+        await ReceiveUntilAsync(socket, SunRongWire.Bet);
+
+        Assert.Equal(1, await host.Db.ScalarAsync<int>(
+            $"WITH f AS (UPDATE game.sunrong_round SET status = 5, closed_at = clock_timestamp() WHERE gn = {sid} AND status = 1 RETURNING 1) SELECT count(*)::int FROM f"));
+
+        var refunded = await ReceiveUntilAsync(socket, SunRongWire.UpdateSessionInfo);
+        Assert.Equal(SameText(JsonNode.Parse($$"""{"cmd":1964,"msg":"{{SunRongMessages.Voided}}","m":{{Grant}},"gid":501}""")!), SameText(refunded));
+        Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        Assert.Equal(sid + 1, (await ReceiveUntilAsync(socket, SunRongWire.StartGame))["sessionId"]!.GetValue<long>());
+    }
+
+    /// <summary>The room's count (1967) is told to those in it when it changes.</summary>
+    [Fact]
+    public async Task Sun_rong_tells_the_room_how_many_are_in_it()
+    {
+        await using var host = await SunRongHostAsync();
+        var first = await host.SignUpAsync("sunrong009", "sunrongshow9");
+        var second = await host.SignUpAsync("sunrong010", "sunrongshow10");
+        await using var one = await XGameAsync(host, first, json: true);
+        await SunRongJoinAsync(one);
+        await using var two = await XGameAsync(host, second, json: false);
+        await SunRongJoinAsync(two);
+
+        await ReceiveScanningAsync(one, SunRongWire.UserCount, count => count["uC"]!.GetValue<long>() == 2);
+    }
+
+    /// <summary>The room's other requests, each answered as the client reads it: chat and its history, who is in the room, the ranking, the jackpot's history.</summary>
+    [Fact]
+    public async Task Sun_rong_answers_the_rooms_other_requests()
+    {
+        await using var host = await SunRongHostAsync();
+        var player = await host.SignUpAsync("sunrong006", "sunrongshow6");
+        await using var socket = await XGameAsync(host, player, json: true);
+        await SunRongJoinAsync(socket);
+
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Chat, ["mgs"] = "xin chào" }));
+        Assert.Equal("""{"cmd":1958,"dn":"sunrongshow6","mgs":"xin chào","gid":501}""", SameText(await ReceiveUntilAsync(socket, SunRongWire.Chat)));
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.ChatHistory }));
+        Assert.Equal("""[{"dn":"sunrongshow6","mgs":"xin chào"}]""", SameText((await ReceiveUntilAsync(socket, SunRongWire.ChatHistory))["d"]!));
+
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Players, ["limit"] = 12, ["skip"] = 0 }));
+        var people = (await ReceiveUntilAsync(socket, SunRongWire.Players))["ps"]!.AsArray();
+        var me = Assert.Single(people)!;
+        Assert.Equal((player.PlayerId.ToString(CultureInfo.InvariantCulture), Grant), (me["uid"]!.GetValue<string>(), me["m"]!.GetValue<long>()));
+        Assert.Matches("avatar[_-]?\\d+", me["a"]!.GetValue<string>());
+
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.FetchTop, ["t"] = "BET" }));
+        Assert.Equal("""{"cmd":1960,"t":"BET","d":[],"gid":501}""", (await ReceiveUntilAsync(socket, SunRongWire.FetchTop)).ToJsonString());
+
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.JackpotHistory, ["limit"] = 5, ["skip"] = 0 }));
+        Assert.Equal("""{"cmd":1963,"items":[],"count":0,"gid":501}""", (await ReceiveUntilAsync(socket, SunRongWire.JackpotHistory)).ToJsonString());
+
+        // 1951: the zone leaves and nothing answers it; the socket goes on (its ping is answered).
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Unsubscribe }));
+        await socket.SendAsync(Frame(7, "XGame", 3, 0));
+        while (await socket.ReceiveAsync() is var frame && frame.ToJsonString() != "[6,3]")
+        {
+            Assert.NotEqual(SunRongWire.Unsubscribe, frame[1]!["cmd"]?.GetValue<long>());
+        }
+    }
+
+    private async Task<GameHostOverDatabase> SunRongHostAsync(TimeSpan? spin = null, TimeSpan? betting = null)
+    {
+        var quick = QuickSunRongRounds.Schedule;
+        var options = QuickSunRongRounds with { Schedule = new RoundSchedule(betting ?? quick.Betting, quick.Result, spin ?? quick.Spin) };
+        var host = await HostAsync(services: services =>
+        {
+            // In place of the host's own, under its key (the last registration is the one resolved).
+            services.AddKeyedSingleton(SunRongGame.GameId, options);
+            services.AddKeyedSingleton<IRandomSource>(SunRongGame.GameId, (_, _) => new SunRongDriverTests.WheelOn(SunRongRedSegment));
+        });
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(SunRongGame.GameId, open: true, "the tests", "open for the tests", Ct));
+        host.Clock.Advance(TimeSpan.FromMinutes(2));
+        return host;
+    }
+
+    private static JsonArray SunRongFrame(JsonObject body) => Frame(6, "XGame", SunRongWire.Plugin, body);
+
+    /// <summary>1950: answered with the room (1950), returned.</summary>
+    private static Task<JsonObject> SunRongJoinAsync(TestSocket socket) =>
+        SunRongJoinedAsync(socket, socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Subscribe })));
+
+    private static async Task<JsonObject> SunRongJoinedAsync(TestSocket socket, Task sent)
+    {
+        await sent;
+        return await ReceiveUntilAsync(socket, SunRongWire.Subscribe);
+    }
+
+    private static async Task<string> SunRongRefusalAsync(TestSocket socket, long amount, string colour, long sid)
+    {
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = amount, ["eid"] = colour, ["sid"] = sid }));
+        while (true)
+        {
+            var frame = (await socket.ReceiveAsync()).AsArray()[1]!.AsObject();
+            Assert.NotEqual(SunRongWire.Bet, frame["cmd"]!.GetValue<long>());
+            if (frame["cmd"]!.GetValue<long>() == 1)
+            {
+                return frame["mgs"]!.GetValue<string>();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The next frame of <paramref name="cmd"/> (that <paramref name="matches"/>), every frame before it scanned: 🔴 a segment travels only
+    /// in the spin (1962) and a table, the slot's gems only in the result (1956) and a table (docs/THIET-KE-SUN-RONG.md §7.3) — a table
+    /// is read from the round as committed, which the test of a held close below holds to it.
+    /// </summary>
+    private static async Task<JsonObject> ReceiveScanningAsync(TestSocket socket, long cmd, Func<JsonObject, bool>? matches = null)
+    {
+        for (var frames = 0; frames < 500; frames++)
+        {
+            var body = (await socket.ReceiveAsync()).AsArray()[1]!.AsObject();
+            AssertTellsNoResult(body);
+            if (body["cmd"]!.GetValue<long>() == cmd && (matches is null || matches(body)))
+            {
+                return body;
+            }
+        }
+
+        throw new InvalidOperationException($"No frame of cmd {cmd}.");
+    }
+
+    private static void AssertTellsNoResult(JsonObject body)
+    {
+        var kind = body["cmd"]!.GetValue<long>();
+        if (kind is not (SunRongWire.SlotMachineResult or SunRongWire.Subscribe))
+        {
+            Assert.False(body.ContainsKey("resultIndex"), $"A frame that is no spin names a segment: {body.ToJsonString()}");
+        }
+
+        if (kind is not (SunRongWire.Finish or SunRongWire.Subscribe))
+        {
+            Assert.False(body.ContainsKey("jackpotResultRaw"), $"A frame that is no result shows gems: {body.ToJsonString()}");
+        }
+    }
+
+    private static string SameText(JsonNode node) => JsonNode.Parse(node.ToJsonString())!.ToJsonString(new System.Text.Json.JsonSerializerOptions
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    });
+}
