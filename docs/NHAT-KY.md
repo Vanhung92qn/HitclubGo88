@@ -5,6 +5,37 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno (gid 415): kho tiền, đối soát, nén P7b (bước C) + khung dây (bước D)
+
+- **Việc (C):** `V240_keno.sql` (ván — 10 bi chỉ do câu khoá ghi, trigger chỉ khẳng định; cược cửa phụ; **vé** `game.keno_ticket` mua một lần, không sửa,
+  `UNIQUE(round, player, ticket_index)`; tổng cửa; vị thế; bộ số đã lưu; lệnh set kết quả có `reason`; escrow 64; lease + công tắc 415 ĐÓNG) + EF `20261106030000_Keno`.
+  `KenoRoundStore` (khuôn Roulette): lease/mở/khoá/đóng băng/quyết toán/hoàn; **khoá luôn `FOR UPDATE`** rồi đọc vé ⇒ bi rút **né mọi vé hũ** (vé 6 trúng 6, vé 8
+  trúng 8 — hũ chưa nổ, vé đó sẽ được trả 0); cần gạt chỉ khi đóng đăng ký: lệnh set (thứ tự rơi xáo bằng RNG; trúng trọn vé hũ ⇒ huỷ có lý do, ván quay máy) > auto
+  thua (2.000 bảng ứng viên, bỏ bảng trúng hũ) > RNG; 10.000 lần không né được ⇒ đóng băng hoàn tiền. Lô cược cửa phụ (khoá `kn:bet:{round}:{batch}`, không quy
+  tắc `remains`); **mua vé** `BuyTicketsAsync` một giao dịch (`kn:ticket:{request_id}`): ván `FOR SHARE`, vé đã có đọc dưới khoá ví ⇒ phát lại trả như đã mua, trùng
+  index khác nội dung ⇒ `TicketTaken`, trần cùng bộ số cộng dồn, 100 vé/ván, bộ số lưu cùng giao dịch. Quyết toán: `RoundRules.Settle` trên bi đã lưu + cược + vé,
+  đối chiếu vị thế từng người, **phanh** nếu có vé trúng trọn hũ. `LedgerReconciler.Keno.cs` (8 phép: escrow ván xong/ván sống = cược + vé = vị thế, vị thế = cược + vé,
+  tổng cửa, sổ cái từng người, vé mua trước giờ khoá, lịch ván, quyết toán lại theo bi). `V241_keno_compaction.sql` dựng từ **V201** (chỉ thêm nhánh 21/64; diff kiểm
+  bằng máy) + EF `20261106030100_KenoCompaction`. Dòng thêm ở tệp chung: `LedgerPrimitives` (64, 21), `Platform.Infrastructure.csproj`, `Dockerfile`, `GameSwitches`,
+  `LedgerCompactor`, `GameHistory`, `HistoryRounds` (dòng lịch sử "#KN… - Đặt Tài(2,000), Lẻ(5,000), 2 vé(20,000), Kết quả : Tổng 205 (…)"), `ReconciliationReport`,
+  `LedgerReconciler(.Compaction)` — **một dòng sửa**: CASE tên game của giao dịch mồ côi thêm `WHEN KenoRound THEN 'Keno'`.
+- **Việc (D):** `Platform.Protocol/Keno/KenoFrames.cs`: tên ô đúng client (tên ngắn như Baccarat + ô riêng `bn`, `bnw`, `br`, `sw`, `nrs`, `hn`, `er`, `ron`, `lhr`, `lrb`,
+  `lbr`, `nwr`, `hc`, `rh`); đơn vị xu/100 tối đa 2 số lẻ, tiền vé trong `bn` phải tròn trăm (client `parseInt`), `rob`/`ron` nghìn; `cbr` **một commandId** (ném lỗi
+  nếu có `;`); chỉ bộ dựng pha 3/4 nhận `KenoReveal`/`KenoRoundWins`; bàn pha 0–2 đi với hàng có `br` ⇒ ném lỗi. `ttb` = mọi tiền đã đặt (cửa + vé) — chỉ là nhãn
+  "tổng cược" (GameDirector3995.ts:566-568).
+- **Kiểm:** PostgreSQL thật (`C:\pg-test` 55433), tuần tự: `Keno*` 64/64 (schema 7, kho 23, vé 23, đối soát 9, nén 1, lịch sử 1) + test chung đã thêm dòng (`GameSwitchTests`,
+  `GameStatusCoverageTests`, `CardTableSchemaTests`, `RouletteCompactionTests`, `LedgerCompactionTests` 19/19, `LiveMigrationTests` + `RoundReconciliationTests`
+  bài bảng ván) xanh; `KenoFramesTests` 12/12 (chuỗi vàng gõ tay từ bảng đã duyệt); `tools/test_service_tags.py` 14/14; cả solution build sạch.
+- **Đột biến (C + D, 9/9 đỏ, khôi phục kiểm băm sha256):** ④ quyết toán bỏ vé (2 bài) · ⑤ mua vé bỏ `FOR SHARE` (bài đua "lệnh đến lúc đang khoá") · ⑥ mua vé bỏ
+  kiểm `closes_at` · ⑦ phát lại thu tiền lần nữa (UNIQUE chặn, bài đỏ vì ném lỗi) · ⑧ trần cùng bộ số chỉ tính lệnh hiện tại · ⑩ đối soát bỏ tiền vé khỏi escrow ván
+  sống · ⑨ bàn pha 0–2 đi cùng hàng có `br` · ⑪ auto thua lấy `HouseNet` nhỏ nhất (bài cược Tài + Xỉu đòi đúng tổng 205) · ⑫ đọc `result_control` lỗi vẫn ép.
+- **Cạm bẫy:** (1) `KenoWorld.ShiftAsync` phải dời cả `bought_at`/`placed_at`/`first_bet_at` của ván — chỉ dời giờ ván thì phép kiểm "vé mua trước giờ khoá" kêu oan
+  (bắt được ngay ở lần chạy đầu). (2) Trigger `BEFORE` chặn trước CHECK: ghi bi lúc đóng băng trả `GAM02`, không phải `23514`. (3) Thêm một loại nén ⇒
+  `LedgerCompactionTests` (danh sách số ván theo loại) và `LiveMigrationTests` (danh sách migration, 4 dòng) phải sửa dòng — lead gộp sẽ gặp xung đột ở đúng các dòng này
+  với làn khác của đợt 6.
+
+---
+
 ## 2026-11-06 — Keno (gid 415): luật thuần `Games.Keno` + `tools/keno-diff` (bước B)
 
 - **Việc:** `backend/src/Games.Keno` (chỉ tham chiếu `Platform.Core`): `Draw` (10 bi theo thứ tự rút, Fisher–Yates từng phần trên `IRandomSource`), `Gates` (20 cửa đúng
