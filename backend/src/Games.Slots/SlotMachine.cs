@@ -9,7 +9,20 @@ public readonly record struct LineWin(int Line, long Amount, bool Jackpot);
 /// <param name="Lines">The lines that paid, by ascending id.</param>
 /// <param name="Won">What the lines pay, without the jackpot.</param>
 /// <param name="Jackpot">The spin pops the jackpot: at most one line of a spin does.</param>
-public sealed record SpinOutcome(IReadOnlyList<LineWin> Lines, long Won, bool Jackpot);
+public sealed record SpinOutcome(IReadOnlyList<LineWin> Lines, long Won, bool Jackpot)
+{
+    /// <summary>The free spins these symbols award (a big slot's scatters); none for a version without (docs/THIET-KE-SLOT-LON.md Q7).</summary>
+    public int FreeSpins { get; init; }
+
+    /// <summary>The bonus symbols on the grid when they open the version's bonus round; zero when they do not (Q9).</summary>
+    public int BonusSymbols { get; init; }
+
+    /// <summary>Whether the spin opens the version's bonus round.</summary>
+    public bool OpensBonus => BonusSymbols > 0;
+
+    /// <summary>Pays nothing and opens nothing: no line, no pop, no free spin, no bonus round. What an auto-lose draws until.</summary>
+    public bool IsBlank => Won == 0 && !Jackpot && FreeSpins == 0 && BonusSymbols == 0;
+}
 
 /// <summary>
 /// One version of the family as the store and the wire see it: its stakes, its lines, how it draws and how it reads what it
@@ -49,6 +62,12 @@ public interface ISlotMachine
     /// the detail fills its cells in its own order, which need not be the order of a spin's <c>sbs</c>.
     /// </summary>
     IReadOnlyList<short> HistorySymbols(IReadOnlyList<short> symbols);
+
+    /// <summary>The bonus round a spin of this version may open; null for a version without one (the mini slots).</summary>
+    PickBonus? Bonus => null;
+
+    /// <summary>The X2 a win of this version may be gambled on; null for a version without one.</summary>
+    Gamble? Gamble => null;
 }
 
 /// <summary>Every version of the family this server runs. Another version joins here, and nowhere else in the family.</summary>
@@ -121,6 +140,19 @@ public static class LineGrid
         }
 
         return symbols;
+    }
+
+    /// <summary>How many cells, anywhere on the grid, show the symbol: a scatter's or a bonus symbol's count (docs/THIET-KE-SLOT-LON.md §3).</summary>
+    public static int Count(IReadOnlyList<short> symbols, short symbol)
+    {
+        ArgumentNullException.ThrowIfNull(symbols);
+        var count = 0;
+        foreach (var cell in symbols)
+        {
+            count += cell == symbol ? 1 : 0;
+        }
+
+        return count;
     }
 
     /// <summary>Whether a grid has one symbol per cell, each one its reel holds.</summary>

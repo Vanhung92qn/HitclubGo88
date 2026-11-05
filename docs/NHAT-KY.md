@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B1: luật thuần Thần Tài, vòng thưởng, X2; RTP đo được (nhánh `game/bigslot`)
+
+- **Việc:** chủ dự án duyệt theo đề xuất (Q1–Q15, `THIET-KE-SLOT-LON.md` §2). Gộp `origin/main` (`59a4537`, có trang admin Mini Slot bản 2 V174) vào nhánh
+  trước khi code. Tầng họ `Games.Slots` thêm `LinePays` (đọc dòng trái → phải, Wild thay, một giải mỗi dòng), `PickBonus` (vòng thưởng rút trọn khi quay),
+  `Gamble` (X2: 50%, ⌊× 198/100⌋, trần theo bản), `LineGrid.Count`, `SpinOutcome.FreeSpins` / `BonusSymbols` / `IsBlank`; auto thua rút tới lượt "không có
+  gì". Bản `ThanTai/ThanTaiMachine`: 11 ký hiệu, 25 dòng chép từ ảnh, bảng trả, trọng số, Lucky Cat Treasure, X2 trần 5.
+- **Hiện vật:** `Games.Slots.Tests` 95/95 (gồm mọi bài cũ của Mini Slot, không sửa bài nào). RTP tính chính xác **93,577%** (dòng 79,352% · vòng thưởng
+  6,319%, mở 1/252 lượt · chuỗi miễn phí 6,631%, trúng 1/49 lượt · hũ 1,275%, nổ 1/72.631 lượt); mô phỏng **20 triệu lượt trả tiền** kèm chuỗi miễn phí:
+  phần không hũ 92,103% ± 0,094% (chính xác 92,205%), hũ 1,353% với 280 lần nổ. `GameRulesPurityTests` xanh. Số và bảng: `THIET-KE-SLOT-LON.md` §3.
+- **Đột biến (2, đều đỏ):** M1 Wild thay Jackpot (1 bài đỏ) · M2 chỉ đếm Scatter trên một dòng (5 bài đỏ). Bộ đột biến khôi phục tệp đúng từng byte và
+  dừng nếu build lỗi.
+- **Cạm bẫy:** thêm Thần Tài vào `SlotMachines.All` là kéo nó vào bot quay hũ (người lái lập kế hoạch cho mọi `slot_pool` có máy) và bài kế hoạch bot
+  đếm 9 hũ: để tới B3, kèm bộ lọc bot (Q14). Với các ô rút độc lập, tỉ lệ trả của dòng rất nhạy với Wild (80 → 100 phần nghìn đẩy dòng từ 68% lên 91%).
+  Mô phỏng dài chạy từ bản chép thư mục build, để còn build lại cho đột biến mà không bị khoá tệp.
+
+---
+
 ## 2026-11-05 — Họ Slot lớn (204, 205, 217, 218): hợp đồng dây và thiết kế, chờ duyệt (nhánh `game/bigslot`)
 
 - **Việc:** mở làn `game/bigslot` (`H:\game-bigslot`, cắt từ `origin/main` `1b7dd2c`); đọc client bốn bản, viết `docs/HOP-DONG-SLOT-LON.md` và
