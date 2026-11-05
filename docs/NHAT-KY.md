@@ -5,7 +5,16 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; chưa deploy)
+## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; LIVE prod `a6713db`)
+
+- **Deploy** (chủ dự án: "duyệt"):
+  - Chạy `deploy --without-staging --without-ci`; `main` tua nhanh `59a4537 → a6713db`.
+  - Migrator áp V175, tổng 106. Gamehost blue phục vụ. Probe PASS 24 game ngay lần đầu; `production.commit` = `a6713db`.
+- **Kiểm sau deploy:**
+  - Hàm lệnh có `p.kind <> 2`, chủ vẫn là `result_setter`. 0 lệnh chờ cho bot.
+  - 9 lượt bot từ lúc host mới chạy: 0 nổ, 0 lượt ép. Tổng bot nổ từ trước vẫn là 3 (đều của ngày 05/11).
+  - Log 0 Error. 4 Warning là các dòng "jackpot is ON — LAB ONLY".
+  - `reconcile` sạch: 15.576 tài khoản, 686.752 giao dịch.
 
 - **Yêu cầu của chủ dự án:**
   - "Tôi muốn sửa lại, bot không được tự nổ, chỉ nổ khi admin set".
