@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lead gộp Sun Rồng (501, đủ 10 bước, V230–V233) — LIVE prod `099cd70`, công tắc 501 đóng; vá client #26 phát hành, công tắc 205 mở
+
+- **Yêu cầu của chủ dự án:**
+  - Sun Rồng: "Gộp + deploy".
+  - Quỹ hũ 501: "Giữ 650 phần vạn", góp cả cược ảo như 506.
+  - 205: mở sau khi phát hành vá #26.
+- **Gộp:** từ nhánh cục bộ `game/sunrong` = `c60927b`. GitHub từng từ chối lần đẩy của làn ("commit_refs_rules", tạm thời); worktree dùng chung kho object nên lead gộp không cần chờ, sau đó `origin/game/sunrong` khớp `c60927b`.
+  - Nhánh đã chứa `main` ⇒ commit gộp không đổi cây.
+- **Soát trước khi gộp:**
+  - Dấu EF `20261106090000…093000`, sau `KenoJackpot` và `BigSlotThuyCung`.
+  - V231 dựng trên V251: dòng V251 có mà V231 không có chỉ là DDL riêng của Xèng và các danh sách đã nối. CHECK có 19–22 và 20.
+  - V230/V232/V233 chỉ thay hàm của chính Sun Rồng.
+  - Get-bid `dragon_ball_ws_url` → `/ws/dual`: trong client chỉ bundle `superdragonball` đọc khoá này (`GameConfigManager.getDBWSURL`, gọi duy nhất ở `SDBViewController.ts`). Dragon Ball 219 (MiniGame) không dùng.
+- **Kiểm (PostgreSQL thật):**
+  - Build sạch.
+  - Ledger: namespace Compaction 43/43, namespace SunRong 58/58, các lớp dùng chung 195/195.
+  - GameHost (compose, đám đông, khung + driver + đua Sun Rồng) 58/58. Identity 8/8. Architecture 69/69. Web admin build đạt.
+- **Deploy:**
+  - `live api revision` = `c60927b` (commit `099cd70`); game-probe PASS 29; 501 "paused on purpose"; 506, 507 vẫn chạy ván.
+  - Prod: năm hàm nén đọc `sunrong_round`, `xeng_round`, `keno_round`, `slot_gamble`.
+  - Ba hàm admin: `admin_set_sunrong_result` thuộc `result_setter`, `sunrong_admin_table` thuộc `admin_board_reader`, `admin_ask_sunrong_jackpot` thuộc `jackpot_asker`.
+  - Hũ 501: mầm 50 tr, 650 bps. Get-bid `/gw/acs?command=get-bid` trả `wss://varder4.online/ws/dual`.
+  - Log 6 phút: 0 lỗi. `reconcile` sạch: 15.937 tài khoản, 710.606 giao dịch.
+- **Vá client #26 (Thủy Cung "Kho báu"):**
+  - Phát hành `b97cd339d17d2c55 → f58d306fe79d0b6c`; bundle trên prod trùng sha256 với bản build.
+  - Client `main` tua `064f9f2f → 169d7580`.
+  - Lead mở công tắc 205 (`game-switch 205 open --by owner`).
+- **Vá client #27 (Sun Rồng soi cầu):** nhánh của làn cắt từ `064f9f2f` nên lead dựng lại trên `169d7580` (worktree `H:\client-sr27`, nhánh `release/sunrong-27`) để bản phát hành mang cả #26, rồi build.
+
 ## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` `f53b06f` (Thủy Cung lên prod), dấu EF dời sang `2026110609xxxx`, vá client #27
 
 - **Vì sao (lead):** Thủy Cung lên prod với `20261106080000_BigSlotThuyCung`; `20261106080000_SunRong` chỉ đứng sau nhờ "S" > "B" — đúng
