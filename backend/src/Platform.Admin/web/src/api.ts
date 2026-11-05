@@ -626,6 +626,27 @@ export interface SunRongTable {
   autoLose: number
   log: Array<SunRongOrder & { id: number; gn: number | null }>
   history: Array<{ gn: number; segment: number; gem: number; source: number; jackpot: boolean; stake: number; returned: number }>
+  // The pool (V233) and its ten newest asks: status 1 waiting for the close · 2 popped · 3 cancelled (reason); gem the colour asked.
+  jackpot: {
+    amount: number
+    seed: number
+    contributionBps: number
+    asks: Array<{
+      id: number
+      gn: number
+      gem: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realPaid: number
+    }>
+  } | null
 }
 
 export async function getSunRongTable(id: number): Promise<Result<SunRongTable>> {
@@ -653,6 +674,20 @@ export async function clearSunRongResult(id: number): Promise<Result<boolean>> {
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Sun Rồng's jackpot ask (V233): of the round taking bets, on a colour 1..7. status 'asked' | 'not_asked'; reason why it was not:
+// 'closed' (no round taking bets, or its last second) · 'forced' (the round's colour is set) · 'standing' (the round has an ask) ·
+// 'gate' · 'no_pool'. gn: the round.
+export async function askSunRongJackpot(id: number, gem: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate: gem, note, room: null }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 

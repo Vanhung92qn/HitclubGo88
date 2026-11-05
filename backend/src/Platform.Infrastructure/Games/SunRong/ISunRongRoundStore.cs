@@ -1,4 +1,5 @@
 using Games.SunRong;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.SunRong;
 
@@ -24,8 +25,11 @@ public interface ISunRongRoundStore
 
     Task<SunRongRoundRecord?> OpenAsync(SunRongLease lease, RoundSchedule schedule, long minimumStake, long maximumStake, CancellationToken cancellationToken);
 
-    /// <summary>Closes betting and writes the turn: <paramref name="drawn"/>, the wheel's own, unless a lever lays another.</summary>
-    Task<SunRongClose> CloseAsync(SunRongLease lease, long roundId, Spin drawn, RoundSchedule schedule, CancellationToken cancellationToken);
+    /// <summary>
+    /// Closes betting and writes the turn: <paramref name="drawn"/>, the wheel's own, unless a lever or the jackpot lays another; with
+    /// <paramref name="jackpot"/> (the game's jackpot running) the round adds to the pool and its ask is decided.
+    /// </summary>
+    Task<SunRongClose> CloseAsync(SunRongLease lease, long roundId, Spin drawn, RoundSchedule schedule, JackpotClose? jackpot, CancellationToken cancellationToken);
 
     Task<bool> FreezeForVoidAsync(SunRongLease lease, long roundId, CancellationToken cancellationToken);
 

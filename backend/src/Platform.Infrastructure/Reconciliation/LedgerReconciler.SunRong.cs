@@ -151,4 +151,30 @@ public sealed partial class LedgerReconciler
          ORDER BY r.id
          LIMIT $1
         """;
+
+    // A popped Sun Rồng jackpot against its round's bets on the popped colour, player by player, both ways: each wallet that bet the
+    // colour has a real player's share of exactly that stake, and no real player's share is of anyone else. Read only while the round
+    // still has its bets (a compacted round's are gone).
+    private const string SunRongPopWalletsSql = """
+        SELECT p.id,
+               format('Sun Rong jackpot pop %s (round %s, colour %s): player %s bet %s on the colour, its real player''s share holds a stake of %s',
+                      p.id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0)),
+               count(*) OVER ()
+          FROM game.jackpot_pop AS p
+          JOIN game.sunrong_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+         CROSS JOIN LATERAL (
+               SELECT coalesce(b.player_id, s.player_id) AS player_id, b.staked, s.stake
+                 FROM (SELECT bet.player_id, sum(bet.amount) AS staked
+                         FROM game.sunrong_bet AS bet
+                        WHERE bet.round_id = p.round_id AND bet.gate = p.gate
+                        GROUP BY bet.player_id) AS b
+                 FULL JOIN (SELECT x.player_id, x.stake
+                              FROM game.jackpot_share AS x
+                             WHERE x.pop_id = p.id AND x.wallet) AS s ON s.player_id = b.player_id) AS d
+         WHERE p.status = 2
+           AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
+           AND EXISTS (SELECT 1 FROM game.sunrong_bet AS kept WHERE kept.round_id = p.round_id)
+         ORDER BY p.id
+         LIMIT $1
+        """;
 }

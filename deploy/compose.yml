@@ -193,6 +193,12 @@ x-app: &app
     # crash was not set; the round shows five feathers, no bet of it loses, and everyone who bet in it shares the pool - the virtual
     # table's names shown, the real players paid by the house through the ledger. Its pool's numbers are its row of the database (V203).
     Jackpot__Games__506__Enabled: "true"
+    # Sun Rồng's jackpot (501; owner 2026-11-05, Q4), model A version 2 (docs/THIET-KE-HU.md, docs/THIET-KE-SUN-RONG.md section 10) - lab
+    # only: popped only on an operator's ask (the admin's Sun Rồng page, or jackpot-pop 501 --gate 1..7) on a colour, in a round whose
+    # colour was not set; the round lays a segment of that colour with three of its gems, and everyone on the colour shares the pool - the
+    # virtual table's names shown, the real players paid by the house through the ledger. Its pool's numbers are its row of the database
+    # (V230). Nothing runs while the game's own switch is closed (game-switch 501; V230 brings it closed).
+    Jackpot__Games__501__Enabled: "true"
     # Xóc Đĩa Tứ Linh's virtual table (owner 2026-10-15/16, docs/THIET-KE-XOC-DIA.md §4.12, docs/THIET-KE-BOT-CHUNG.md §3.1):
     # display only — the crowd's names (kind 3) in the four rooms, their money in the gamehost's memory, a crowd's chips, an
     # audience, never a bet, a row or a ledger entry. ON (owner 2026-10-16: "bật ngay"), written here and not in .env, with game

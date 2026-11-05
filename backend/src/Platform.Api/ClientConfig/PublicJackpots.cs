@@ -14,9 +14,10 @@ public sealed class PublicJackpots(IReadOnlyList<short> games, JackpotStore stor
     /// 🔴 The games whose jackpot only their own socket tells: Aviator (506) decides a pop at its take-off, writing it with the crash it
     /// lays, and its pool drops to the seed then — a lobby read while its bird flies would say the round pops, and where it dies
     /// (docs/THIET-KE-AVIATOR.md §17.4). Its socket tells the meter after a round's end and the history of rounds that ended; neither
-    /// lobby route lists it.
+    /// lobby route lists it. Sun Rồng (501) likewise decides a pop at its close, and the wheel turns half a minute before the slot shows
+    /// the three gems (docs/THIET-KE-SUN-RONG.md §10).
     /// </summary>
-    public static readonly IReadOnlySet<short> ToldInTheGameAlone = new HashSet<short> { 506 };
+    public static readonly IReadOnlySet<short> ToldInTheGameAlone = new HashSet<short> { 501, 506 };
 
     /// <summary>The games whose jackpot runs, less <see cref="ToldInTheGameAlone"/>.</summary>
     public IReadOnlyList<short> Games { get; } = [.. games.Where(game => !ToldInTheGameAlone.Contains(game))];

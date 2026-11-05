@@ -3,6 +3,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Hosting;
 
@@ -51,6 +52,7 @@ internal sealed partial class SunRongDriver : BackgroundService, IDrainParticipa
     private readonly IRandomSource _random;
     private readonly TimeProvider _time;
     private readonly SunRongMetrics _metrics;
+    private readonly SunRongJackpot? _jackpot;
     private readonly ILogger _logger;
     private readonly string _host;
     private readonly LeaseTiming _timing;
@@ -74,12 +76,20 @@ internal sealed partial class SunRongDriver : BackgroundService, IDrainParticipa
     private int _disposed;
 
     public SunRongDriver(
-        ISunRongRoundStore store, IGameSwitches switches, SunRongOptions options, IRandomSource random, TimeProvider time, SunRongMetrics metrics, ILogger<SunRongDriver> logger)
-        : this(store, options, random, time, metrics, logger, Environment.MachineName, LeaseTiming.Production, switches ?? throw new ArgumentNullException(nameof(switches)))
+        ISunRongRoundStore store,
+        IGameSwitches switches,
+        SunRongOptions options,
+        IRandomSource random,
+        TimeProvider time,
+        SunRongMetrics metrics,
+        ILogger<SunRongDriver> logger,
+        SunRongJackpot jackpot)
+        : this(store, options, random, time, metrics, logger, Environment.MachineName, LeaseTiming.Production, switches ?? throw new ArgumentNullException(nameof(switches)), jackpot)
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="jackpot">The game's jackpot: while it runs, a close adds the round to the pool and decides its ask; null in tests.</param>
     internal SunRongDriver(
         ISunRongRoundStore store,
         SunRongOptions options,
@@ -89,10 +99,12 @@ internal sealed partial class SunRongDriver : BackgroundService, IDrainParticipa
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        SunRongJackpot? jackpot = null)
     {
         _store = store;
         _switches = switches;
+        _jackpot = jackpot;
         _options = options;
         _random = random;
         _time = time;
@@ -539,10 +551,24 @@ internal sealed partial class SunRongDriver : BackgroundService, IDrainParticipa
         }
 
         // 🔴 Drawn now, as the betting ends: nothing keeps the turn before the statement that writes it, and nothing tells it before
-        // that statement is committed.
-        if ((await _store.CloseAsync(lease, round.Id, Spin.Draw(_random), _options.Schedule, cancellationToken)).Closed)
+        // that statement is committed. The jackpot's ask is decided in the same transaction.
+        var jackpot = _jackpot?.ShownToTheClose(round.Id);
+        var close = await _store.CloseAsync(lease, round.Id, Spin.Draw(_random), _options.Schedule, jackpot, cancellationToken);
+        if (close.Closed)
         {
             Log.Closed(_logger, round.Gn);
+            if (close.Jackpot is { } decided)
+            {
+                if (decided.Status == JackpotPopStatus.Popped)
+                {
+                    Log.JackpotPopped(_logger, round.Gn, decided.Id, decided.Amount ?? 0);
+                }
+                else
+                {
+                    Log.JackpotCancelled(_logger, round.Gn, decided.Id, decided.Reason ?? string.Empty);
+                }
+            }
+
             _metrics.Transition("close");
             return true;
         }
@@ -805,6 +831,12 @@ internal sealed partial class SunRongDriver : BackgroundService, IDrainParticipa
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Sun Rong: the game's switch is open again; the game goes on with round #{Gn}")]
         public static partial void GoesOn(ILogger logger, long gn);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Sun Rong: round #{Gn} popped the jackpot (ask {AskId}, {Amount} shared to everyone on its colour — LAB ONLY)")]
+        public static partial void JackpotPopped(ILogger logger, long gn, long askId, long amount);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Sun Rong: round #{Gn} cancelled its jackpot ask {AskId}: {Reason}")]
+        public static partial void JackpotCancelled(ILogger logger, long gn, long askId, string reason);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Sun Rong: round #{Gn} closed")]
         public static partial void Closed(ILogger logger, long gn);

@@ -17,7 +17,8 @@ internal static class SunRongServiceCollectionExtensions
     /// driver (a drain participant: it hands the round over when the host stops, and ends it only with nobody to take it), the narrator,
     /// its requests, and the game itself on the gateway (<see cref="IDualGame"/>). Requires the realtime services: the database door,
     /// the balances, the jitter, the gateway. The game's switch (game-switch 501) decides whether rounds open; V230 brings it closed.
-    /// The admin's levers act at the close while public sign-up is closed (<paramref name="configuration"/>: the lab gate).
+    /// The admin's levers act at the close while public sign-up is closed (<paramref name="configuration"/>: the lab gate); the jackpot
+    /// runs with its own switch on as well (<c>Jackpot:Games:501:Enabled</c>, <see cref="JackpotSwitch"/>).
     /// </summary>
     public static IServiceCollection AddSunRong(this IServiceCollection services, IConfiguration configuration)
     {
@@ -37,8 +38,19 @@ internal static class SunRongServiceCollectionExtensions
                 provider.GetRequiredService<PostgresLedger>(),
                 provider.GetRequiredService<TimeProvider>(),
                 GameId,
-                configuration))
+                configuration,
+                provider.GetRequiredService<ILogger<SunRongRoundStore>>()))
             .AddKeyedSingleton(GameId, (provider, _) => new SunRongHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
+            // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
+            .AddSingleton(provider => new SunRongJackpot(
+                GameId,
+                JackpotSwitch.Asked(configuration, GameId),
+                JackpotSwitch.Read(configuration, GameId),
+                provider.GetRequiredService<JackpotStore>(),
+                provider.GetRequiredKeyedService<SunRongHistoryStore>(GameId),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<SunRongJackpot>>()))
             .AddSingleton(provider => new SunRongDriver(
                 provider.GetRequiredKeyedService<ISunRongRoundStore>(GameId),
                 provider.GetRequiredService<IGameSwitches>(),
@@ -46,7 +58,8 @@ internal static class SunRongServiceCollectionExtensions
                 provider.GetRequiredKeyedService<IRandomSource>(GameId),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<SunRongMetrics>(),
-                provider.GetRequiredService<ILogger<SunRongDriver>>()))
+                provider.GetRequiredService<ILogger<SunRongDriver>>(),
+                provider.GetRequiredService<SunRongJackpot>()))
             .AddHostedService(provider => provider.GetRequiredService<SunRongDriver>())
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<SunRongDriver>())
             .AddSingleton<SunRongNarrator>()

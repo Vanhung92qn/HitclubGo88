@@ -644,6 +644,7 @@ internal static class HistoryWords
         507 => "RH",
         427 => "RL",
         506 => "AV",
+        501 => "SR",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game with a shared jackpot."),
     };
 
@@ -654,6 +655,7 @@ internal static class HistoryWords
         14 or 9 => XocDiaDoor(gate),
         507 => RongHoGate(gate),
         427 => "số " + RouletteGate(gate),
+        501 => SunRongGem(gate),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game whose jackpot pops on a gate."),
     };
 

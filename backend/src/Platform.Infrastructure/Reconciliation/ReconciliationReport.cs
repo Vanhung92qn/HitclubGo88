@@ -479,6 +479,12 @@ public enum ReconciliationCheck
 
     /// <summary>No Sun Rồng bet was placed at or after its round's betting deadline (closes_at).</summary>
     SunRongNoBetAfterTheClose,
+
+    /// <summary>
+    /// A popped Sun Rồng jackpot shared every wallet on its colour exactly what it bet there, and no real player's share is of anyone
+    /// else (docs/THIET-KE-SUN-RONG.md §10; while the round keeps its bets).
+    /// </summary>
+    SunRongPopSharedEveryWalletOnItsColour,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

@@ -4,8 +4,9 @@ import * as api from './api'
 import './sunrong.css'
 
 // Sun Rồng (gid 501): the round running, the real money on each colour, the set-result lever and auto-lose (docs/THIET-KE-SUN-RONG.md
-// §9, V232). A colour set waits for the close of the round taking bets, which lays one of its segments; a round holds no result before
-// its close, so nothing here can show one earlier. The pictures are the client's own (superdragonball/data/sprites).
+// §9, V232), and the jackpot (§10, V233). A colour set waits for the close of the round taking bets, which lays one of its segments; a
+// round holds no result before its close, so nothing here can show one earlier. The pictures are the client's own
+// (superdragonball/data/sprites).
 const GID = 501
 // As the other games' boards: the host allows 60 requests a minute from an address, and a refused poll leaves the board standing still.
 const POLL_MS = 2000
@@ -25,6 +26,7 @@ const GEMS: ReadonlyArray<{ code: number; name: string; art: string; dot: string
 const SOURCE_NAMES: Record<number, string> = { 1: 'Bánh xe', 2: 'Chỉnh cầu', 3: 'Auto thua', 4: 'Nổ hũ' }
 const KIND_NAMES: Record<number, string> = { 1: 'Chỉnh cầu', 2: 'Auto thua' }
 const ORDER_NAMES: Record<number, string> = { 1: 'Đang chờ', 2: 'Đã áp', 3: 'Đã huỷ' }
+const ASK_NAMES: Record<number, string> = { 1: 'Chờ đóng cược', 2: 'Đã nổ', 3: 'Đã huỷ' }
 // 38 segments of 360/38 degrees; segment k is the k-th clockwise from the pointer (docs/HOP-DONG-SUN-RONG.md §6.1). At rest the client
 // turns its wheel 9.4737 × (37 − k) degrees and a little more clockwise: half a segment puts the pointer in the middle of segment k.
 const SEGMENT_DEG = 360 / 38
@@ -130,6 +132,33 @@ export default function SunRong({ onExpired }: { onExpired: () => void }): React
     else if (r.error === 'disabled') toast('err', 'Chỉ đặt được khi đăng ký đóng.')
     else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
     else toast('err', 'Không đặt được màu.')
+  }
+
+  async function askJackpot(code: number): Promise<void> {
+    setBusy(true)
+    const r = await api.askSunRongJackpot(GID, code, null)
+    setBusy(false)
+    if (!r.ok) {
+      if (r.status === 401) onExpired()
+      else if (r.error === 'disabled') toast('err', 'Chỉ nổ được khi đăng ký đóng.')
+      else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
+      else toast('err', 'Không hẹn nổ được.')
+      return
+    }
+    const at = `ván #${r.value.gn ?? round?.gn ?? '—'}`
+    const colour = gemOf(code)?.name ?? code
+    if (r.value.status === 'asked') {
+      toast('ok', `Đã hẹn nổ hũ màu ${colour} ở ${at}: lúc đóng cược, có người cược ${colour} thì bánh xe dừng ở ô ${colour}, ba viên ${colour}, hũ chia cho người cược ${colour} theo tiền cược.`)
+      setReload((x) => x + 1)
+      return
+    }
+    switch (r.value.reason) {
+      case 'forced': toast('err', `${at} đã đặt màu: huỷ lệnh chờ trước nếu muốn nổ hũ.`); break
+      case 'standing': toast('info', `${at} đã có lệnh nổ.`); break
+      case 'closed': toast('err', 'Không có ván đang nhận cược (hoặc còn dưới 1 giây): chờ ván mới.'); break
+      case 'no_pool': toast('err', 'Sun Rồng chưa có hũ.'); break
+      default: toast('err', 'Không hẹn nổ được.')
+    }
   }
 
   async function clearOrder(): Promise<void> {
@@ -280,6 +309,49 @@ export default function SunRong({ onExpired }: { onExpired: () => void }): React
           </ul>
         </div>
       </div>
+
+      {table?.jackpot ? (
+        <div className="card card-pad reveal d2 sr-jackpot">
+          <div className="sr-jackpot-head">
+            <div>
+              <h2 className="sr-title">Hũ</h2>
+              <div className="sr-jackpot-amount">{fmt(table.jackpot.amount)}</div>
+              <p className="muted-sm">Mầm {fmt(table.jackpot.seed)} · góp {(table.jackpot.contributionBps / 100).toFixed(2)}% tiền cược mỗi ván</p>
+            </div>
+          </div>
+          <div className="sr-jackpot-gems">
+            {GEMS.map((g) => (
+              <button
+                key={g.code}
+                type="button"
+                className="btn sm"
+                disabled={busy || !settable}
+                onClick={() => void askJackpot(g.code)}
+                title={`Nổ hũ màu ${g.name} ở ván #${round?.gn ?? '—'}`}
+              >
+                <img className="sr-dot" src={`/sunrong/${g.dot}`} alt="" />
+                {g.name}
+              </button>
+            ))}
+          </div>
+          <p className="muted-sm sr-hint">
+            Hẹn cho <b>ván đang nhận cược</b>, quyết lúc đóng cược. Có người cược màu đó thì bánh xe dừng ở một ô của màu đó, máy hiện ba viên cùng màu, hũ chia cho mọi
+            người cược màu đó theo tiền cược (người thật nhận tiền thật do nhà cái trả), rồi về mầm; không ai cược màu đó thì lệnh bị huỷ. Đặt màu cho ván đó thì lệnh nổ
+            bị huỷ; ván sắp nổ thì auto thua không chạy.
+          </p>
+          <ul className="sr-log">
+            {table.jackpot.asks.map((a) => (
+              <li key={a.id}>
+                <img className="sr-dot" src={`/sunrong/${gemOf(a.gem)?.dot ?? 'sc_white.png'}`} alt="" />
+                <b>#{a.gn}</b> {gemOf(a.gem)?.name ?? a.gem}: {ASK_NAMES[a.status] ?? a.status}
+                {a.status === 2 && a.amount !== null ? ` ${fmt(a.amount)} chia ${fmt(a.shares)} người, người thật ${fmt(a.realShares)} (${fmt(a.realPaid)})` : ''}
+                <span className="muted-sm"> · {a.askedBy} · {clockText(a.askedAt)}{a.reason ? ` · ${a.reason}` : ''}</span>
+              </li>
+            ))}
+            {table.jackpot.asks.length === 0 ? <li className="muted-sm">Chưa có lệnh nổ nào.</li> : null}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="sr-levers">
         <div className="card card-pad reveal d3">

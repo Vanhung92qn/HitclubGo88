@@ -36,6 +36,11 @@
 .sr-row { justify-content: flex-start; margin-top: .6rem; }
 .sr-hint { margin: .6rem 0 0; }
 
+.sr-jackpot { margin-bottom: 1rem; }
+.sr-jackpot-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.sr-jackpot-amount { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--warning); overflow-wrap: anywhere; }
+.sr-jackpot-gems { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0 .25rem; }
+
 .sr-road { display: flex; flex-wrap: wrap; gap: .25rem; }
 .sr-road-dot { width: 1.25rem; height: 1.25rem; object-fit: contain; border-radius: 50%; border: 2px solid transparent; }
 .sr-road-dot.steered { border-color: var(--warning); }

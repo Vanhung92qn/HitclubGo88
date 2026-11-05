@@ -6,6 +6,7 @@ using Npgsql;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.SunRong;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Ledger;
 using Platform.Protocol.SunRong;
@@ -92,6 +93,52 @@ public sealed partial class SocketGatewayTests
         var line = history["items"]![0]!;
         Assert.Equal((sid, "RED", 203_000L), (line["sid"]!.GetValue<long>(), line["rs"]!.GetValue<string>(), line["wm"]!.GetValue<long>()));
         Assert.Equal("""[{"eid":"RED","b":12000},{"eid":"GREEN","b":1000}]""", line["bs"]!.ToJsonString());
+    }
+
+    /// <summary>
+    /// A round that pops the jackpot (docs/THIET-KE-SUN-RONG.md §10): the wheel stops on the asked colour, the slot shows three of it only in
+    /// the result, and the reader's own line carries its share (<c>jW</c>, inside <c>wm</c>) and the balance with it in — which only the
+    /// settlement's commit can have written —, the meter back at its seed. The history of pops (1963) lists the round only once it ended.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task A_sun_rong_round_pops_the_jackpot_on_its_colour_and_pays_its_player(bool json)
+    {
+        await using var host = await SunRongHostAsync(settings: new Dictionary<string, string>
+        {
+            ["Identity:RegistrationOpen"] = "false",
+            ["Jackpot:Games:501:Enabled"] = "true",
+        });
+        var player = await host.SignUpAsync(json ? "sunrong021" : "sunrong020", "sunrongpops1");
+        await using var socket = await XGameAsync(host, player, json);
+        await SunRongJoinAsync(socket);
+
+        var sid = (await ReceiveScanningAsync(socket, SunRongWire.StartGame))["sessionId"]!.GetValue<long>();
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 10_000, ["eid"] = "PURPLE", ["sid"] = sid }));
+        await ReceiveScanningAsync(socket, SunRongWire.Bet);
+        Assert.True((await new SunRongJackpotAsker(host.Db.App).AskAsync(SunRongGame.GameId, (int)Gem.Purple, "admin:owner", null, Ct)).Stands);
+
+        // The wheel stops on Purple, not where it would have; the round turns, and the pop waits for its end.
+        var spin = await ReceiveScanningAsync(socket, SunRongWire.SlotMachineResult);
+        Assert.Contains((int)spin["resultIndex"]!.GetValue<long>(), Wheel.SegmentsOf(Gem.Purple));
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.JackpotHistory, ["limit"] = 5, ["skip"] = 0 }));
+        Assert.Equal("""{"cmd":1963,"items":[],"count":0,"gid":501}""", (await ReceiveScanningAsync(socket, SunRongWire.JackpotHistory)).ToJsonString());
+
+        var finish = await ReceiveScanningAsync(socket, SunRongWire.Finish);
+        var pool = 50_000_000 + (10_000L * 650 / 10_000);
+        var gold = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+        Assert.Equal(Grant - 10_000 + 120_000 + pool, gold);
+        Assert.Equal($$"""[{"uid":"{{player.PlayerId}}","wm":{{120_000 + pool}},"m":{{gold}},"jW":{{pool}}}]""", finish["wns"]!.ToJsonString());
+        Assert.Equal(
+            ("PURPLE", "PURPLE,PURPLE,PURPLE", true, 50_000_000L),
+            (finish["result"]!.GetValue<string>(), finish["jackpotResultRaw"]!.GetValue<string>(), finish["jackpot"]!.GetValue<bool>(), finish["jackpotAmount"]!.GetValue<long>()));
+
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.JackpotHistory, ["limit"] = 5, ["skip"] = 0 }));
+        var history = await ReceiveScanningAsync(socket, SunRongWire.JackpotHistory);
+        Assert.Equal(1, history["count"]!.GetValue<long>());
+        var pop = history["items"]![0]!;
+        Assert.Equal((pool, sid, "PURPLE,PURPLE,PURPLE"), (pop["jackpotValue"]!.GetValue<long>(), pop["sid"]!.GetValue<long>(), pop["jackpotResult"]!.GetValue<string>()));
+        Assert.Equal((pool, 10_000L), (pop["wns"]![0]!["wm"]!.GetValue<long>(), pop["wns"]![0]!["bA"]!.GetValue<long>()));
     }
 
     /// <summary>
@@ -340,11 +387,13 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <param name="answerLost">The first bet's COMMIT goes through and its answer is lost (<see cref="SunRongAnswerLostOnce"/>).</param>
-    private async Task<GameHostOverDatabase> SunRongHostAsync(TimeSpan? spin = null, TimeSpan? betting = null, bool answerLost = false)
+    /// <param name="settings">The host's settings over the defaults: the lab gate and the jackpot's switch.</param>
+    private async Task<GameHostOverDatabase> SunRongHostAsync(
+        TimeSpan? spin = null, TimeSpan? betting = null, bool answerLost = false, IReadOnlyDictionary<string, string>? settings = null)
     {
         var quick = QuickSunRongRounds.Schedule;
         var options = QuickSunRongRounds with { Schedule = new RoundSchedule(betting ?? quick.Betting, quick.Result, spin ?? quick.Spin) };
-        var host = await HostAsync(services: services =>
+        var host = await HostAsync(settings: settings, services: services =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
             services.AddKeyedSingleton(SunRongGame.GameId, options);
@@ -470,8 +519,8 @@ public sealed partial class SocketGatewayTests
         public Task<SunRongRoundRecord?> OpenAsync(SunRongLease lease, RoundSchedule schedule, long minimumStake, long maximumStake, CancellationToken cancellationToken) =>
             inner.OpenAsync(lease, schedule, minimumStake, maximumStake, cancellationToken);
 
-        public Task<SunRongClose> CloseAsync(SunRongLease lease, long roundId, Spin drawn, RoundSchedule schedule, CancellationToken cancellationToken) =>
-            inner.CloseAsync(lease, roundId, drawn, schedule, cancellationToken);
+        public Task<SunRongClose> CloseAsync(SunRongLease lease, long roundId, Spin drawn, RoundSchedule schedule, JackpotClose? jackpot, CancellationToken cancellationToken) =>
+            inner.CloseAsync(lease, roundId, drawn, schedule, jackpot, cancellationToken);
 
         public Task<bool> FreezeForVoidAsync(SunRongLease lease, long roundId, CancellationToken cancellationToken) => inner.FreezeForVoidAsync(lease, roundId, cancellationToken);
 

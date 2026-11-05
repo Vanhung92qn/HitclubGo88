@@ -346,11 +346,36 @@ internal sealed class SunRongTopCommand(
     public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(SunRongFrames.Top(Volatile.Read(ref _last))) : null;
 }
 
-/// <summary>FETCH_JP_HISTORY 1963, <c>{limit, skip}</c> (r000/SDBJackpotHistoryView.ts:112-121): the pops of rounds that ended — none until the jackpot runs (step 8).</summary>
-internal sealed class SunRongJackpotHistoryCommand : IZoneCommandHandler, IZoneCommandRefusal
+/// <summary>
+/// FETCH_JP_HISTORY 1963, <c>{limit, skip}</c> (r000/SDBJackpotHistoryView.ts:112-121; the popup pages by 5): the pops of rounds that
+/// ended, newest first, with their largest shares; empty while the jackpot is off or the database fails.
+/// </summary>
+internal sealed class SunRongJackpotHistoryCommand(SunRongJackpot jackpot) : IZoneCommandHandler, IZoneCommandRefusal
 {
-    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
-        Task.FromResult(request.Reply(SunRongFrames.Jackpots([], 0)));
+    /// <summary>The pops of one page at most: the client asks 5.</summary>
+    public const int MaxPage = 10;
+
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        var take = FrameValues.TryInteger(request.Body["limit"], out var limit) ? (int)Math.Clamp(limit, 1, MaxPage) : 5;
+        var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, 100_000) : 0;
+        (IReadOnlyList<SunRongJackpotPopLine> Pops, long Count) page;
+        try
+        {
+            page = await jackpot.HistoryAsync(skip, take, cancellationToken);
+        }
+        catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+        {
+            return request.Reply(SunRongFrames.Jackpots([], 0));
+        }
+
+        return request.Reply(SunRongFrames.Jackpots(
+            [
+                .. page.Pops.Select(pop => new SunRongJackpotPopShown(
+                    pop.At, pop.Gn, pop.Amount, (int)pop.Gem, [.. pop.Winners.Select(winner => new SunRongJackpotWinnerShown(winner.DisplayName, winner.Stake, winner.Won))])),
+            ],
+            page.Count));
+    }
 
     public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(SunRongFrames.Jackpots([], 0)) : null;
 }

@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sun Rồng (gid 501): bước 8 hũ Mô hình A bản 2 (nhánh `game/sunrong`, chưa gộp)
+
+- **Việc:** plan §12 bước 8, thiết kế §10 (Q4 của chủ dự án). Chính sách: `TINH-NANG-CHO-PHEP.md`; khuôn: Aviator V203 + Rồng Hổ.
+- **V233 `sunrong_jackpot`** (`20261106023000_SunRongJackpot`): `game.admin_ask_sunrong_jackpot` (thuộc `jackpot_asker`; màu 1–7,
+  ván đang cược còn hơn 1 s, từ chối `forced` khi ván đã được đặt màu); trigger `trg_sunrong_jackpot_assert_pop` (GAM02: lần nổ 501
+  chỉ ở màu 1–7, `results` = ba viên màu đó, chỉ lúc ván đóng); gác ván thay mới (rời trạng thái 1: `jackpot` ⇔ có lần nổ, nổ thì
+  đúng màu — kể cả 1 → 5); bảng admin thêm khối `jackpot` (hũ + 10 lệnh gần nhất). Hũ 501 có sẵn từ V230 (mầm 50 tr, 650 phần vạn).
+- **Kho:** `CloseAsync(…, JackpotClose?)`: điều hũ thấy (savepoint) → cần gạt (auto thua nhường lệnh sắp nổ; cần gạt bị DB từ chối ⇒
+  không quyết lệnh nổ) → `JackpotStore.CloseRoundWithinAsync` (bản `wallets`, `forced` = đặt màu) → nổ thì `Spin.Jackpot(màu)` nguồn
+  4, nghỉ thêm 10 s. Quyết toán vốn đã trả suất ví trước giao dịch của ván (khoá `jackpot:pop:{id}`). Câu của cần gạt hoặc của hũ
+  bị DB từ chối ⇒ quay về savepoint và ghi **Error** (kho nhận `ILogger?` như kho Aviator; thiết kế §10).
+- **Host:** `SunRongJackpot` (công tắc; `null` khi tắt — không góp, không quyết); người lái truyền vào lúc đóng và ghi log lần nổ/huỷ;
+  người kể: `1956` `wm` = tiền về + `jW`; `1963` thật (`ReadJackpotPopsAsync`: chỉ ván đã quyết toán). Worker: `SunRongJackpotAsker`
+  (`jackpot-pop 501 --gate 1..7`). Admin: `JackpotPopAdmin` + endpoint nhận màu cho 501; thẻ "Hũ" trên trang Sun Rồng.
+- **Ngoài làn, chỉ thêm dòng:** `PublicJackpots.ToldInTheGameAlone` thêm 501 (lần nổ có trước khi bánh xe dừng); `HistoryRounds`
+  (`SR`, màu); đối soát `SunRongPopSharedEveryWalletOnItsColour`; compose `Jackpot__Games__501__Enabled: "true"` (game vẫn đóng tới khi
+  `game-switch 501 open`). Bài `BauCuaLocThuComposeTests…Jackpot` trên `main` đã cũ (thiếu 506 từ đợt 5) — sửa thành
+  `[12, 14, 16, 427, 501, 506, 507]`.
+- **Kiểm:** PG thật (pg-test, cổng 55433), từng lớp tuần tự: `SunRongJackpotTests` 6/6 (mới), `SunRongSchemaTests` 10/10 (một bài dựng lại: chốt BEFORE của V233 chạy trước CHECK, nên CHECK của ván nổ được chạm tới khi có lần nổ), `SunRongRoundStoreTests` 22/22, `SunRongLeverTests` 8/8, `SunRongRaceTests` 11/11, `SunRongReconciliationTests` 11/11, `AdminDefinerTests` 9/9, `LiveMigrationTests` 11/11, `SunRongResultAdminTests` 5/5 (thêm bài nổ hũ qua `JackpotPopAdmin`), `SunRongDriverTests` 5/5, socket `*un_rong*` 13/13 (thêm ván nổ hũ ở cả JSON và MessagePack; 0 dòng Error), compose 1/1; build cả solution sạch; `tsc` trang admin sạch; `tools/test_service_tags.py` OK.
+- **Đột biến (đỏ rồi khôi phục):** M12 quyết toán không trả suất ví ⇒ bài "nổ … trả người thật lúc quyết toán" đỏ; M14 bỏ khối hũ của
+  gác ván V233 ⇒ bài "vai trò runtime không đặt ba viên khi không có lần nổ" đỏ; M16 bỏ lọc "ván đã kết" của lịch sử hũ ⇒ bài nổ đỏ
+  (ván đang quay lộ trong `1963`).
+- **Báo lead (không sửa, ngoài làn):** `HistoryWords.JackpotGate` thiếu 506 — dòng lịch sử chơi của người thật nhận suất hũ Aviator
+  sẽ ném `ArgumentOutOfRangeException` (lỗi ngầm trên `main`); `admin_ask_aviator_jackpot` không có trong danh sách chủ hàm của
+  `AdminDefinerTests`.
+- **Chưa làm ở bước này:** bàn ảo (bước 9: `ShownToTheClose` sẽ đưa tên khách đứng màu đó); bấm thật trên trang admin (sau deploy).
+
 ## 2026-11-06 — Sun Rồng (gid 501): bước 7 chỉnh cầu theo màu + auto thua + trang admin (nhánh `game/sunrong`, chưa gộp)
 
 - **Việc:** plan §12 bước 7, thiết kế §9 (Q6 của chủ dự án: chỉnh cầu theo **màu**). Chính sách: `TINH-NANG-CHO-PHEP.md`.

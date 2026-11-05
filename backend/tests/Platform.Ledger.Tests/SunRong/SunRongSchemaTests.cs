@@ -104,14 +104,41 @@ public sealed class SunRongSchemaTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var id = await OpenAsync(db, gn: 1);
 
-        // Three alike, not called a pop; of another colour; called a pop without the pop's source; a pop with unlike gems.
+        // No pop of the round: three alike not called a pop; of another colour; a stop style the client does not have.
         Assert.Equal("ck_sunrong_round_jackpot", (await Refused(db, Close(id, "segment = 9, gem = 3, stop_style = 5, gem1 = 3, gem2 = 3, gem3 = 3, jackpot = false, source = 1"))).ConstraintName);
         Assert.Equal("ck_sunrong_round_jackpot", (await Refused(db, Close(id, "segment = 9, gem = 3, stop_style = 5, gem1 = 7, gem2 = 7, gem3 = 7, jackpot = false, source = 1"))).ConstraintName);
-        Assert.Equal("ck_sunrong_round_jackpot", (await Refused(db, Close(id, "segment = 9, gem = 3, stop_style = 5, gem1 = 3, gem2 = 3, gem3 = 3, jackpot = true, source = 2"))).ConstraintName);
-        Assert.Equal("ck_sunrong_round_jackpot", (await Refused(db, Close(id, "segment = 9, gem = 3, stop_style = 5, gem1 = 3, gem2 = 7, gem3 = 3, jackpot = true, source = 4"))).ConstraintName);
         Assert.Equal("ck_sunrong_round_stop_style", (await Refused(db, Close(id, "segment = 9, gem = 3, stop_style = 14, gem1 = 3, gem2 = 7, gem3 = 6, jackpot = false, source = 1"))).ConstraintName);
 
+        // V233's guard comes first (a BEFORE trigger): a round laid popping has its popped ask. With the round's pop on Red there, as a
+        // close writes it: called a pop without the pop's source; a pop with unlike gems; then the pop itself.
+        await PoppedAsync(db, id, gate: 3);
+        Assert.Equal("ck_sunrong_round_jackpot", (await Refused(db, Close(id, "segment = 9, gem = 3, stop_style = 5, gem1 = 3, gem2 = 3, gem3 = 3, jackpot = true, source = 2"))).ConstraintName);
+        Assert.Equal("ck_sunrong_round_jackpot", (await Refused(db, Close(id, "segment = 9, gem = 3, stop_style = 5, gem1 = 3, gem2 = 7, gem3 = 3, jackpot = true, source = 4"))).ConstraintName);
         await ExecuteAsync(db, Close(id, "segment = 9, gem = 3, stop_style = 5, gem1 = 3, gem2 = 3, gem3 = 3, jackpot = true, source = 4"));
+    }
+
+    // The round's ask popped on gate, as its close writes it — by the owner, the triggers off: this round is not past its close.
+    private static async Task PoppedAsync(TestDatabase db, long roundId, int gate)
+    {
+        await using var connection = await db.Admin.OpenConnectionAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+        {
+            await replica.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using (var pop = new NpgsqlCommand(
+            $"""
+            INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
+            VALUES (501, {roundId}, 1, {gate}, now(), 'admin:tester', 2, now(), 50000000, ARRAY[{gate}, {gate}, {gate}]::smallint[])
+            """,
+            connection,
+            transaction))
+        {
+            Assert.Equal(1, await pop.ExecuteNonQueryAsync(Ct));
+        }
+
+        await transaction.CommitAsync(Ct);
     }
 
     [Fact]

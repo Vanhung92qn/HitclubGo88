@@ -278,6 +278,27 @@ Chính sách: `TINH-NANG-CHO-PHEP.md` (được phép, không hỏi lại). Khu�
   nhận phần của khách ảo). Câu của hũ lỗi ⇒ log Error, ván chạy không có hũ.
 - **Đối soát:** ba phép chung của `LedgerReconciler.Jackpot.cs` + "mọi ví cược màu nổ có đúng một suất, `stake` = tổng cược màu đó".
 - Bật bằng `Jackpot__Games__501__Enabled` ở `deploy/compose.yml` (chốt an toàn `THIET-KE-HU.md` §11). Tắt ⇒ số hũ đứng ở mầm.
+- **Bản làm (bước 8, V233 `20261106023000_SunRongJackpot`):**
+  - Lệnh nổ: hàm `game.admin_ask_sunrong_jackpot` (thuộc `jackpot_asker`, `backoffice_app` được gọi) trả `{"id","gn"}` hoặc
+    `{"refused":"gate"|"no_pool"|"closed"|"forced"|"standing"}`; worker `jackpot-pop 501 --gate 1..7` qua `SunRongJackpotAsker` (giữ ván
+    `FOR SHARE` như một lần cược). Trang admin: thẻ "Hũ" trên trang Sun Rồng (7 nút màu, 10 lệnh gần nhất); `JackpotPopAdmin` +
+    endpoint `jackpot-pop` nhận cửa 1–7 cho 501.
+  - Kho: `CloseAsync(…, JackpotClose? jackpot, …)` — sau khoá ván: điều hũ thấy (savepoint `jackpot`; cược ví theo màu đọc lại sau
+    khoá) → cần gạt (`LeversAtCloseAsync(autoLose: !WillPop)`, báo `Failed` khi DB từ chối) → `JackpotStore.CloseRoundWithinAsync`
+    (bản nhận `wallets`, `forced` = ván được đặt màu) → nổ thì lượt quay là `Spin.Jackpot(màu)` (nguồn 4) → ghi lượt quay một lần.
+    Câu của hũ bị DB từ chối ⇒ quay về savepoint, ván đóng không có hũ; cần gạt bị từ chối ⇒ không quyết lệnh nổ (lệnh chờ, lần đóng
+    sau huỷ).
+  - DB khẳng định (GAM02): lần nổ của 501 chỉ ở màu 1–7, `results` = ba viên của màu, chỉ lúc ván đóng (ván còn trạng thái 1, đã quá
+    giờ đóng); ván rời trạng thái 1 có `jackpot` ⇔ có lần nổ của ván, và nổ thì đúng màu ván đặt — kể cả 1 → 5 (không đóng băng để hoàn
+    một ván đã nổ).
+  - Host: `SunRongJackpot` (công tắc `JackpotSwitch`; `ShownToTheClose` = `JackpotClose.Nothing` tới bước 9, `null` khi tắt; suất ví
+    của ván nổ cho dòng `1956` của từng người; lịch sử `1963`). Người kể: `wm` = tiền về + `jW`, `jW` = suất hũ, `m` đã gồm suất (trả
+    trước quyết toán). `1963`: `SunRongHistoryStore.ReadJackpotPopsAsync` — chỉ lần nổ của ván **đã quyết toán** (ván đang quay chưa
+    hiện ba viên), 25 suất lớn nhất mỗi lần.
+  - Sảnh: `jackpot/all` và `fetchCardGameJackpot` không liệt kê 501 (`PublicJackpots.ToldInTheGameAlone`, như 506); lịch sử chơi của
+    người thật nhận suất: dòng `#SR… - Nổ hũ <màu>`.
+  - Đối soát: thêm `SunRongPopSharedEveryWalletOnItsColour` (mọi ví cược màu nổ có đúng một suất, `stake` = tổng cược màu đó); ba phép
+    chung của `LedgerReconciler.Jackpot.cs` vốn đã phủ 501.
 
 ## 11. Bàn ảo, chat, top ảo (bước 9 — chỉ khi chủ dự án duyệt Q5)
 

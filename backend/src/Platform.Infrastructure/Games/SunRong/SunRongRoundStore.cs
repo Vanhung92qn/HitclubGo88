@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Text;
 using Games.SunRong;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -32,9 +34,20 @@ namespace Platform.Infrastructure.Games.SunRong;
 /// Where the lab gate is read: while public sign-up is closed the admin's levers act at the close (docs/THIET-KE-SUN-RONG.md §9). Null
 /// (tests) is the wheel's own, always.
 /// </param>
+/// <param name="logger">
+/// Where a statement of the levers or the jackpot the database refused at the close is told: the round closes without it, and the admin
+/// must be able to find out why.
+/// </param>
 public sealed class SunRongRoundStore(
-    NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null) : ISunRongRoundStore
+    NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null, ILogger? logger = null)
+    : ISunRongRoundStore
 {
+    private static readonly Action<ILogger, long, string, Exception?> LeversRefused = LoggerMessage.Define<long, string>(
+        LogLevel.Error, default, "Sun Rong: the database refused the levers of round {RoundId} (SQLSTATE {SqlState}): it closes on the wheel's own turn, an order left pending");
+
+    private static readonly Action<ILogger, long, string, Exception?> JackpotRefused = LoggerMessage.Define<long, string>(
+        LogLevel.Error, default, "Sun Rong: the jackpot of round {RoundId} could not be {Step}: the round closes without it, its ask is cancelled at the next close");
+
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
 
@@ -43,6 +56,9 @@ public sealed class SunRongRoundStore(
 
     /// <summary>The close's savepoint before the levers' statements: refused, they are undone and the wheel's own turn stands.</summary>
     private const string ResultControlSavepoint = "result_control";
+
+    /// <summary>The close's savepoint before the jackpot's statements: refused, they are undone and the round closes without its jackpot.</summary>
+    private const string JackpotSavepoint = "jackpot";
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Rồng Hổ's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -235,15 +251,31 @@ public sealed class SunRongRoundStore(
         return opened;
     }
 
+    /// <summary>The close without the jackpot: the game's switch off, or a test of the round alone.</summary>
+    public Task<SunRongClose> CloseAsync(SunRongLease lease, long roundId, Spin drawn, RoundSchedule schedule, CancellationToken cancellationToken) =>
+        CloseAsync(lease, roundId, drawn, schedule, jackpot: null, cancellationToken);
+
     /// <summary>
     /// Closes betting (1 -> 2) and writes the turn — no money moves. The round is locked FOR UPDATE, which waits for every bet in
-    /// flight (they hold the row FOR SHARE) and none can follow; the turn is <paramref name="drawn"/>, the wheel's own; the
-    /// settlement and the end are fixed from the instant of the close, the turn's stop style (the client's spin) and its pop
-    /// (<see cref="RoundSchedule.AfterClose"/>). False when the round is not open, not yet due on the database's clock, the lease is
-    /// not held — or was taken only AFTER the close time: no driver was there, and the round is refunded
-    /// (<see cref="FreezeMissedCloseAsync"/>).
+    /// flight (they hold the row FOR SHARE) and none can follow; the turn is <paramref name="drawn"/>, the wheel's own, unless a lever
+    /// or the jackpot lays another; the settlement and the end are fixed from the instant of the close, the turn's stop style (the
+    /// client's spin) and its pop (<see cref="RoundSchedule.AfterClose"/>). False when the round is not open, not yet due on the
+    /// database's clock, the lease is not held — or was taken only AFTER the close time: no driver was there, and the round is
+    /// refunded (<see cref="FreezeMissedCloseAsync"/>).
     /// </summary>
-    public async Task<SunRongClose> CloseAsync(SunRongLease lease, long roundId, Spin drawn, RoundSchedule schedule, CancellationToken cancellationToken)
+    /// <remarks>
+    /// With <paramref name="jackpot"/> — what the virtual table showed staked, given only while the game's jackpot runs — the close
+    /// decides the game's ask (docs/THIET-KE-HU.md version 2, docs/THIET-KE-SUN-RONG.md §10): first what the jackpot sees under the
+    /// lock (the wallets' bets by colour, the ask, whether anyone stands on its colour); then the levers — the admin's set colour comes
+    /// first and cancels the ask, auto-lose gives way to an ask about to pop —; then
+    /// <see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>
+    /// adds the round to the pool and decides the ask: a pop lays one of the colour's segments with three of its gems
+    /// (<see cref="Spin.Jackpot"/>), and its real players' shares are paid at the settlement. A statement of the jackpot's the database
+    /// refuses rolls back to its savepoint: the round closes without it, and the next close cancels the ask. Levers the database refused
+    /// leave the ask undecided too: the set colour they may hide comes first (a brake fails closed, CLAUDE.md rule 16).
+    /// </remarks>
+    public async Task<SunRongClose> CloseAsync(
+        SunRongLease lease, long roundId, Spin drawn, RoundSchedule schedule, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(drawn);
@@ -255,6 +287,7 @@ public sealed class SunRongRoundStore(
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        long gn;
         await using (var locking = new NpgsqlCommand(
             $"""
             SELECT r.gn
@@ -268,42 +301,157 @@ public sealed class SunRongRoundStore(
         {
             AddLease(locking, lease);
             locking.Parameters.Add(Bigint(roundId));
-            if (await locking.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long)
+            if (await locking.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long number)
             {
                 return new SunRongClose(false, null);
             }
+
+            gn = number;
         }
 
-        var turn = configuration is not null && IdentityOptions.RegistrationClosed(configuration)
-            ? await LeversAtCloseAsync(connection, transaction, roundId, drawn, cancellationToken).ConfigureAwait(false)
-            : new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+        // Fresh statements: every bet the lock waited for has committed, and none can follow it. First what the jackpot sees.
+        JackpotSight? sight = null;
+        if (jackpot is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                sight = await SeeJackpotAsync(connection, transaction, roundId, jackpot, cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException refused)
+            {
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                JackpotRefused(logger ?? NullLogger.Instance, roundId, "seen", refused);
+                sight = null;
+            }
+        }
+
+        var turn = new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+        if (configuration is not null && IdentityOptions.RegistrationClosed(configuration))
+        {
+            var levers = await LeversAtCloseAsync(connection, transaction, roundId, drawn, autoLose: sight is not { WillPop: true }, cancellationToken).ConfigureAwait(false);
+            turn = levers.Turn;
+            if (levers.Failed)
+            {
+                sight = null;
+            }
+        }
+
+        JackpotPop? decided = null;
+        if (jackpot is not null && sight is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                Spin? popped = null;
+                decided = await JackpotStore.CloseRoundWithinAsync(
+                    connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.Wallets, forced: turn.Source == SunRongTurnSource.SetResult, jackpot,
+                    gate =>
+                    {
+                        popped = Spin.Jackpot(Gems.Of(gate), LeverRandom);
+                        return [gate, gate, gate];
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                if (decided is { Status: JackpotPopStatus.Popped })
+                {
+                    turn = new SunRongTurn(popped ?? throw new InvalidOperationException($"The jackpot ask {decided.Id} popped without a turn laid."), SunRongTurnSource.Jackpot);
+                }
+            }
+            catch (Exception refused) when (refused is PostgresException or InvalidOperationException or ArgumentException)
+            {
+                // The close's own checks (shares that do not add up, a name both a guest and a wallet) or the database: no pop, and the
+                // round still closes — a close that threw would be tried again for ever.
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                JackpotRefused(logger ?? NullLogger.Instance, roundId, "decided", refused);
+                decided = null;
+            }
+        }
+
         await WriteTurnAsync(connection, transaction, lease, roundId, turn, schedule, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new SunRongClose(true, turn);
+        return new SunRongClose(true, turn, decided);
     }
+
+    /// <summary>
+    /// What the jackpot sees of a closing round, after the close's lock: the wallets' stake (it adds to the pool), each wallet's stake on
+    /// each colour with its display name (they share a pop on that colour beside the virtual table's names — version 2,
+    /// docs/THIET-KE-HU.md §5), and whether the round's ask will pop: anyone, a name of the virtual table or a wallet, on its colour.
+    /// </summary>
+    private async Task<JackpotSight> SeeJackpotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, JackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        long walletStake;
+        await using (var positions = new NpgsqlCommand(
+            "SELECT coalesce(sum(p.stake), 0)::bigint FROM game.sunrong_round_player AS p WHERE p.round_id = $1", connection, transaction))
+        {
+            positions.Parameters.Add(Bigint(roundId));
+            walletStake = (long)(await positions.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var wallets = new Dictionary<int, List<JackpotStake>>();
+        await using (var bets = new NpgsqlCommand(
+            """
+            SELECT b.gate, b.player_id, pl.display_name, sum(b.amount)::bigint
+              FROM game.sunrong_bet AS b
+              JOIN identity.player AS pl ON pl.id = b.player_id
+             WHERE b.round_id = $1
+             GROUP BY b.gate, b.player_id, pl.display_name
+             ORDER BY b.gate, b.player_id
+            """,
+            connection,
+            transaction))
+        {
+            bets.Parameters.Add(Bigint(roundId));
+            await using var reader = await bets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var gate = (int)reader.GetInt16(0);
+                if (!wallets.TryGetValue(gate, out var onGate))
+                {
+                    wallets[gate] = onGate = [];
+                }
+
+                onGate.Add(new JackpotStake(reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), Wallet: true));
+            }
+        }
+
+        var ask = await JackpotStore.ReadAskedWithinAsync(connection, transaction, GameId, roundId, cancellationToken).ConfigureAwait(false);
+        var willPop = ask is not null
+            && (jackpot.NamesByGate.GetValueOrDefault(ask.Gate) is { Count: > 0 } || wallets.GetValueOrDefault(ask.Gate) is { Count: > 0 });
+        return new JackpotSight(walletStake, wallets.ToDictionary(gate => gate.Key, gate => (IReadOnlyList<JackpotStake>)gate.Value), willPop);
+    }
+
+    private sealed record JackpotSight(long WalletStake, IReadOnlyDictionary<int, IReadOnlyList<JackpotStake>> Wallets, bool WillPop);
 
     /// <summary>
     /// The admin's levers in the close's transaction, while public sign-up is closed (docs/THIET-KE-SUN-RONG.md §9): the round's set
     /// result first — one of its colour's segments, drawn —, else auto-lose — the colour that keeps the house the most, and only with
-    /// bets on the table —, else the wheel's own <paramref name="drawn"/>. Each writes what it did (game.sunrong_result_override, V232).
-    /// A statement of theirs the database refuses rolls back to the savepoint: the wheel's own, an order left pending — a brake that
-    /// fails never forces a round (CLAUDE.md rule 16). The bets the close reads are all in: the lock it holds waited for every one.
+    /// bets on the table; not when <paramref name="autoLose"/> is false, the round's jackpot ask about to pop —, else the wheel's own
+    /// <paramref name="drawn"/>. Each writes what it did (game.sunrong_result_override, V232). A statement of theirs the database
+    /// refuses rolls back to the savepoint: the wheel's own, an order left pending, and <c>Failed</c> — a brake that fails never forces a
+    /// round (CLAUDE.md rule 16), and the jackpot decides nothing over levers it cannot see. The bets the close reads are all in: the
+    /// lock it holds waited for every one.
     /// </summary>
-    private async Task<SunRongTurn> LeversAtCloseAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, Spin drawn, CancellationToken cancellationToken)
+    private async Task<(SunRongTurn Turn, bool Failed)> LeversAtCloseAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, Spin drawn, bool autoLose, CancellationToken cancellationToken)
     {
         await transaction.SaveAsync(ResultControlSavepoint, cancellationToken).ConfigureAwait(false);
         try
         {
             if (await ApplyPendingResultAsync(connection, transaction, roundId, drawn, cancellationToken).ConfigureAwait(false) is { } set)
             {
-                return new SunRongTurn(set, SunRongTurnSource.SetResult);
+                return (new SunRongTurn(set, SunRongTurnSource.SetResult), false);
+            }
+
+            if (!autoLose)
+            {
+                return (new SunRongTurn(drawn, SunRongTurnSource.Wheel), false);
             }
 
             var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
             if (bets.Count == 0)
             {
-                return new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+                return (new SunRongTurn(drawn, SunRongTurnSource.Wheel), false);
             }
 
             int percent;
@@ -317,7 +465,7 @@ public sealed class SunRongRoundStore(
 
             if (!AutoLose.Strikes(percent, LeverRandom.NextBelow(100)))
             {
-                return new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+                return (new SunRongTurn(drawn, SunRongTurnSource.Wheel), false);
             }
 
             var worst = AutoLose.Worst(bets, LeverRandom);
@@ -336,12 +484,13 @@ public sealed class SunRongRoundStore(
                 await record.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            return new SunRongTurn(worst, SunRongTurnSource.AutoLose);
+            return (new SunRongTurn(worst, SunRongTurnSource.AutoLose), false);
         }
-        catch (PostgresException)
+        catch (PostgresException refused)
         {
             await transaction.RollbackAsync(ResultControlSavepoint, cancellationToken).ConfigureAwait(false);
-            return new SunRongTurn(drawn, SunRongTurnSource.Wheel);
+            LeversRefused(logger ?? NullLogger.Instance, roundId, refused.SqlState, refused);
+            return (new SunRongTurn(drawn, SunRongTurnSource.Wheel), true);
         }
     }
 

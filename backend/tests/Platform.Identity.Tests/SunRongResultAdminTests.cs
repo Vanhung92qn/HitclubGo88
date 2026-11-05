@@ -81,19 +81,45 @@ public sealed class SunRongResultAdminTests(PostgresFixture fixture)
         Assert.Contains("\"pending\": null", await h.Admin.TableAsync(GameId, Ct), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The panel's "nổ hũ" for Sun Rồng goes through its own ask (V233), on a colour of the round taking bets: asked once, a second
+    /// ask standing, refused for a round whose colour is set, every path audited (JackpotPopAdmin).
+    /// </summary>
+    [Fact]
+    public async Task Asks_a_pop_on_a_colour_of_the_round_taking_bets_and_says_why_it_would_not()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var pops = new JackpotPopAdmin(h.Backoffice, h.Configuration);
+
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "closed"), await pops.AskAsync(GameId, 3, null, actor, "smokeadmin", null, Ip, Ct));
+        var roundId = await h.OpenRoundAsync(gn: 7);
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.Asked, null, 7), await pops.AskAsync(GameId, 3, null, actor, "smokeadmin", "thử nổ Đỏ", Ip, Ct));
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "standing", 7), await pops.AskAsync(GameId, 5, null, actor, "smokeadmin", null, Ip, Ct));
+        await h.Db.ScalarAsync<int>($"UPDATE game.jackpot_pop SET status = 3, decided_at = now(), reason = 'test' WHERE round_id = {roundId} RETURNING 1");
+        Assert.Equal(SunRongResultSetResult.Set, (await h.Admin.SetAsync(GameId, 6, actor, "smokeadmin", null, Ip, Ct)).Result);
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "forced", 7), await pops.AskAsync(GameId, 3, null, actor, "smokeadmin", null, Ip, Ct));
+
+        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.jackpot_pop WHERE game_id = 501 AND round_id = {roundId} AND gate = 3 AND asked_by = 'admin:smokeadmin' AND note = 'thử nổ Đỏ'"));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.asked' AND target = 'game:501'"));
+        Assert.Equal(3, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.not_asked' AND target = 'game:501'"));
+    }
+
     private sealed class Harness : IAsyncDisposable
     {
         private Harness(TestDatabase db, bool signUpOpen)
         {
             Db = db;
             Backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-            var configuration = new ConfigurationBuilder()
+            Configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false" })
                 .Build();
-            Admin = new SunRongResultAdmin(Backoffice, configuration);
+            Admin = new SunRongResultAdmin(Backoffice, Configuration);
         }
 
         public TestDatabase Db { get; }
+
+        public IConfiguration Configuration { get; }
 
         public NpgsqlDataSource Backoffice { get; }
 

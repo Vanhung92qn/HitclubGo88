@@ -34,6 +34,7 @@ internal sealed partial class SunRongNarrator(
     RetryJitter jitter,
     TimeProvider time,
     SunRongMetrics metrics,
+    SunRongJackpot jackpot,
     ILogger<SunRongNarrator> logger) : BackgroundService, IAsyncDisposable
 {
     /// <summary>How often the round is read: the client counts the betting down itself; the narrator tells moments.</summary>
@@ -455,6 +456,8 @@ internal sealed partial class SunRongNarrator(
         var positions = (await database.BackgroundAsync(token => store.ReadPositionsAsync(round.Id, token), stop))
             .ToDictionary(position => position.PlayerId);
         var golds = await GoldsAsync(round, positions.Keys, stop);
+        // A popped round's real players: their shares were paid before the settlement (their gold has them), each one's line says so.
+        var shares = turn.Spin.PopsJackpot ? await jackpot.WalletSharesAsync(round.Id, stop) : null;
         if (pot is { } meter)
         {
             Volatile.Write(ref _toldPot, meter);
@@ -477,7 +480,8 @@ internal sealed partial class SunRongNarrator(
         {
             if (positions.TryGetValue(watcher.PlayerId, out var position) && golds.TryGetValue(watcher.PlayerId, out var gold))
             {
-                var line = new SunRongFinishLine(watcher.PlayerId, position.Returned ?? 0, gold, 0);
+                var won = shares?.GetValueOrDefault(watcher.PlayerId) ?? 0;
+                var line = new SunRongFinishLine(watcher.PlayerId, (position.Returned ?? 0) + won, gold, won);
                 watcher.Offer(version, Encode(watcher.Codec, [Finish(round, turn, shown, line)]), kept: true);
             }
             else

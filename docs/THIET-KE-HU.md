@@ -31,6 +31,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2 LIVE** (game làm mẫu): production `0a78507` từ 2026-11-05 (V270); chờ chủ dự án thử sống |
 | Roulette 3D (427) | 50.000.000 · 50 phần vạn · không trần (V193) | chạy bản 1 (cổng theo cửa); chuyển bản 2 sau Rồng Hổ |
 | Aviator (506) | 50.000.000 · 650 phần vạn · không trần (V203; đề xuất của làn, đổi được) | bản 2 từ đầu, xong trên nhánh `game/aviator` 2026-11-05, chờ lead gộp (`THIET-KE-AVIATOR.md` §17) |
+| Sun Rồng (501) | 50.000.000 · 650 phần vạn · không trần (V230; Q4 của chủ dự án) | bản 2 từ đầu, xong trên nhánh `game/sunrong` 2026-11-06 (V233), chờ lead gộp (`THIET-KE-SUN-RONG.md` §10) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
 | Tài Xỉu, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
@@ -224,6 +225,17 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - Phần người thật trả trước giao dịch quyết toán, và cả trước giao dịch huỷ-hoàn của ván đã bay (người lái chết giữa chuyến).
 - Dây: `207`, `908`, `1963` — `HOP-DONG-AVIATOR.md` §12. 🔴 Không có trên `jackpot/all` và `fetchCardGameJackpot` của API: lần nổ
   của Aviator có trước khi ván bay xong (`PublicJackpots.ToldInTheGameAlone`). Game nào quyết nổ trước khi kết quả lộ cũng phải vậy.
+
+### 13.6 Sun Rồng (501)
+
+- Luật client (ảnh hướng dẫn): ba viên cùng màu ⇒ người cược màu đó chia hũ theo tiền cược. Cửa = **màu** 1–7 (Vàng · Hồng · Đỏ · Tím ·
+  Lam · Lục · Trắng); một người một suất theo tổng cược màu đó.
+- Quyết lúc **đóng cược** (kết quả được rút và ghi ở đó), thứ tự §7: màu admin đặt cho ván ⇒ lệnh nổ huỷ; lệnh sắp nổ ⇒ auto thua không
+  chạy. Không ai cược màu đó ⇒ huỷ, có lý do.
+- Ván nổ: bánh xe dừng ở một ô của màu, máy hiện ba viên màu đó (`1956 jackpot: true`), nghỉ sau ván dài thêm 10 s. Phần người thật trả
+  trước giao dịch quyết toán (`1956`: `jW` trong `wm`, `m` đã gồm).
+- Dây: `1956`, `1963` — `HOP-DONG-SUN-RONG.md` §5.2, §5.4. 🔴 Không có trên `jackpot/all` và `fetchCardGameJackpot`: lần nổ có lúc đóng,
+  trước khi bánh xe dừng (`PublicJackpots.ToldInTheGameAlone`).
 
 ## 14. Lịch sử quyết định
 

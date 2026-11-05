@@ -1,4 +1,5 @@
 using Games.SunRong;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.SunRong;
 
@@ -66,7 +67,7 @@ public sealed record SunRongRoundRecord(
 public sealed record SunRongRoundSeen(SunRongRoundRecord? Round, DateTimeOffset Clock, long? Pot);
 
 /// <summary>A close: whether the round closed, and the turn it closed with.</summary>
-public sealed record SunRongClose(bool Closed, SunRongTurn? Turn);
+public sealed record SunRongClose(bool Closed, SunRongTurn? Turn, JackpotPop? Jackpot = null);
 
 /// <summary>The lease's row and the newest round, read in one statement.</summary>
 public sealed record SunRongStanding(
