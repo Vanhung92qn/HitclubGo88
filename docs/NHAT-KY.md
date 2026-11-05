@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia (gid 422): đọc client, hợp đồng dây + thiết kế + plan (chờ duyệt)
+
+- **Làn đợt 6:** worktree `H:\game-xihoanggia`, nhánh `game/xihoanggia` cắt từ `origin/main` `7337221` (đã gỡ upstream tự gắn
+  `origin/main`). Dải: V260–V269, dấu EF từ `20261106050000`, AccountKind 66, RefKind 23.
+- **Việc:** đọc client `cc30-xi-hoang-gia-3966` — tự đọc Config, GameState, hai bộ dựng khung (bàn chung 1.909 dòng, bàn solo 1.065 dòng),
+  cửa cược, lá/điểm/sức bài, xét bài; hai lượt trinh sát chỉ-đọc cho sảnh–REST–bàn solo và máy trạng thái–lật bài–nặn; 5 ảnh luật (chữ trắng
+  trên nền trong suốt — ghép nền tối mới đọc được; tab "bàn solo" có ảnh riêng `content_banrieng.png`).
+  Viết `docs/HOP-DONG-XI-HOANG-GIA.md` + `docs/THIET-KE-XI-HOANG-GIA.md`. Không có mã, không migration.
+- **Phát hiện chính:**
+  - Lớp gốc `BTBonusGameState` (chế độ sảnh), không phải `BTGameStateTable` như Sicbo/Kim Tài ⇒ khung bàn là `state-updated` riêng từng
+    người (cả bàn nhìn từ ghế mình), không có `tsu/tbr/cbr/pse/pfe`; tên lệnh dài (`client-join-game-request`…).
+  - Bàn chung **không có lượt từng người**: mọi người rút/dằn cùng lúc trong pha 7; bàn solo có tay đang tới lượt (`cpl`).
+  - Client chờ pha kế đúng `nt − svt + 1 s`, đặt một lần lúc vào pha; đổi pha sớm thì hoạt cảnh chưa chạy bị bỏ ⇒ server phải biết độ dài
+    pha lúc vào pha (kế hoạch nhà cái lập một lần lúc vào pha 8).
+  - `betAmount` là TỔNG trên cửa (như Sicbo); client tự kiểm "chừa đủ chung gấp đôi"; không `idx`/`remains`.
+  - Client thiếu `cards.png` (đã biết từ `VA-CLIENT.md`): đã dựng thử từ atlas spine `anim_nanbai.png` — spine lưu mặt lá lật gương, vùng
+    `rotate: true` xoay ngược; chiều `textureRotated` của plist đối chứng bằng atlas chữ số có ảnh của Kim Tài ⇒ 53 khung đúng ⇒ vá bằng kịch
+    bản tái lập.
+  - Chuỗi nén P7b mới nhất trên `main` là **V251** (prompt ghi V201 — cũ sau đợt gộp 06/11).
+  - Sổ cái một chân mỗi tài khoản mỗi giao dịch (`uq_entry_transaction_account`, V002:208) và phép kiểm nén so ghi nợ/ghi có ví với
+    `staked`/`returned` ⇒ khoản "chung thêm" khi thua x2 phải là giao dịch riêng sau `Settle`.
+  - Đôi phải là **cùng hạng**: cùng điểm thì "1 ăn 15" hoàn 210 %.
+- **Chờ:** chủ dự án duyệt 22 câu (`THIET-KE-XI-HOANG-GIA.md` §13). Không gộp `main`, không deploy, không mở công tắc (lead).
+
+---
+
 ## 2026-11-06 — Lead gộp đợt 6: Xèng (404), Keno (415, bước B–H), Slot lớn Thần Tài (204) vào `main`; dựng lại chuỗi nén P7b
 
 - **Yêu cầu của chủ dự án** (06/11): "Xem có game nào chưa gộp deploy xem", rồi "oke theo đề xuất":

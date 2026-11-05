@@ -1,0 +1,410 @@
+# Thiết kế — Xì Dách (họ game) · bản "Hoàng Gia" (gid 422), đi hết đường tiền
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (§13); thiết kế server + plan của làn `game/xihoanggia`. Hợp đồng dây:
+`HOP-DONG-XI-HOANG-GIA.md` (viết tắt client ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
+
+**Mục lục.** 0 Tóm tắt · 1 Phạm vi · 2 Họ game, bản, dùng lại gì · 3 Kiến trúc · 4 Luật và tham số · 5 Lược đồ · 6 Đường tiền ·
+7 Người lái, đồng hồ, người kể, sảnh, bàn · 8 🔴 Lá úp · 9 Đối soát, P7b, vận hành · 10 Vá client · 11 Kiểm chứng · 12 Plan ·
+13 Câu hỏi cho chủ dự án · 14 Tệp dùng chung · 15 Rủi ro · 16 Thuật ngữ đề xuất
+
+---
+
+## 0. Tóm tắt
+
+Xì Hoàng Gia là **Xì Dách kiểu Việt có nhà cái** trên khung cc30 (dịch vụ `"3966"`), nhưng KHÁC mọi game cc30 đã làm (Sicbo, Kim Tài,
+Roulette, Keno, Xèng — một bàn chung, cửa đứng một mình):
+- client ở **chế độ sảnh**: vào game là thấy danh sách bàn chung, chơi nhanh, chơi lại, nút "bàn solo";
+- **bàn chung** 5 người: tụ chính + Cái Đôi/Con Đôi + **đánh biên** (Con Đôi của người cùng bàn); sau khi chia **mọi người rút/dằn cùng
+  lúc** trong một pha; nhà cái (server) lật, rút, **xét** từng tụ hoặc "xét hết";
+- **bàn solo**: một người với nhà cái, tối đa **3 tay**, tự "Bắt đầu" và "Ván mới", chống non luôn bật;
+- mỗi người nhận **cả bàn nhìn từ ghế mình** (`state-updated` riêng) ⇒ bài người khác và nhà cái **úp tới lúc lật** — góc nhìn riêng từng
+  người, như game bài.
+
+Năm quyết định đề xuất:
+1. **Họ `XiDach`, bản `HoangGia`** (Q1): luật thuần `Games.XiDach` mới — **không gộp** vào Blackjack (luật khác hẳn), không dùng lại mã luật
+   của Kim Tài. Mới một bản ⇒ mã bản tạm ở tầng họ.
+2. **Cắm một `ICc30Game` mới** — chỉ thêm dòng đăng ký; **không sửa** `Games/Cc30/` (đã đọc: định tuyến theo `serviceId`, kênh `/p-…` bất kỳ,
+   `SendVersioned` có sẵn). Sicbo, Kim Tài, Roulette, Keno, Xèng không đổi một byte.
+3. **Kiến trúc theo Blackjack** (game nhà cái có lượt, đã qua soát): **DB là sự thật**; mỗi lệnh = một giao dịch ở host của socket; **người
+   lái** (lease 422) làm các bước theo đồng hồ DB; **người kể** ở mọi host đọc ảnh chụp bàn, dựng góc nhìn từng socket. Bài **rút lúc cần**
+   bằng RNG mật mã, không có "lá tương lai" nào tồn tại trước khi cần.
+4. **Tiền:** cược ⇒ ký quỹ ván (kiểm "chừa đủ chung gấp đôi" như client); **quyết toán MỘT lần đầu pha 10** (CLAUDE.md §3.1.4) — thu/trả giữa
+   ván (`le.dl`) chỉ là hoạt cảnh; khoản "chung thêm" khi thua x2 thu lúc quyết toán, tối đa bằng số dư (Q10, Q11).
+5. **Thứ tự giao:** luật + tiền chung → **bàn solo chơi được trước** (một người, không đánh biên, chủ dự án chơi được ngay) → bàn chung →
+   e2e client thật → đối soát, P7b. Sau lõi: admin (set kết quả + auto thua); sau nữa, nếu duyệt: bàn ảo + chat.
+
+## 1. Phạm vi
+
+- **Lõi (bản 1):** sảnh (danh sách bàn, chơi nhanh, chơi lại, vào bàn solo), bàn chung 5 ghế, bàn solo 3 tay, cược 3 loại, chia, rút/dằn,
+  chống non, nhà cái rút + xét, quyết toán, ví cc30 + `310` sảnh, nối lại (`glt`/`mst`), rời bàn/đăng ký rời, mời ra khi không cược, chat bàn
+  chung, lịch sử cược của mình (`getUserHistory`), top thắng ngày, công tắc 422 (migration chèn ĐÓNG), đối soát, nén P7b, "lịch sử chơi" sảnh,
+  vá client `cards.png`.
+- **Sau lõi (giai đoạn 2):** set kết quả + auto thua + trang admin "Chỉnh cầu → Xì Hoàng Gia" (móng `THIET-KE-ADMIN-CAN-THIEP.md`, đã được
+  phép — không hỏi lại chính sách, chỉ hỏi hình dạng lever: Q22).
+- **Sau nữa, nếu chủ dự án duyệt (Q21):** bàn ảo (khách ngồi ghế bàn chung, nhận bài thật, tiền chỉ hiển thị) + chat khách + Vinh danh ảo.
+- **Không làm:** hũ (client không có giao diện — hợp đồng §1), MD5/cầu/thống kê (client không có), mời bạn qua HTTP (client không gọi).
+
+## 2. Họ game, bản, dùng lại gì
+
+| Lấy từ | Dùng lại | Không dùng lại — vì sao |
+|---|---|---|
+| **Đường cắm cc30** (`Games/Cc30/`, tách từ Sicbo ở làn Baccarat) | `ICc30Game`/`ICc30Seat`, `Cc30Session` (token, ví, `SendVersioned`, `SendChannel`, chat theo `chatServiceId`), `Cc30Rest` + `ICc30History` (`ktrng_3966`), `Cc30Clock`, `Cc30Bus`, `Cc30Sockets`, hằng `Cc30Wire` | — (không sửa tệp nào ở đây) |
+| **Xèng / Kim Tài** (game cc30 mới nhất) | khuôn `XengSession` (vào/glt/rời/chat/ví), khuôn REST + top thắng, khuôn đối soát partial, khuôn nhánh P7b, khuôn trang admin (giai đoạn 2), khuôn bàn ảo (giai đoạn 3) | khung `nlr/tsu/tbr/cbr/pse/pfe` — 3966 không dùng (hợp đồng §13) |
+| **Blackjack 13** (game nhà cái có lượt) | kiến trúc DB-là-sự-thật (lệnh = giao dịch, người lái theo đồng hồ, người kể mọi host), ký quỹ ván + `Bet/Settle/VoidRefund`, **rút lá lúc cần** (`Shoe.Draw(used, random)`), đồng hồ thuần tính độ dài pha, nhánh P7b "nhiều `Settle` một ván", 12 đột biến kiểu Blackjack | luật (8 bộ, A 1/11, 3:2, gấp đôi/tách/bảo hiểm, nhà cái đứng 17), mã lá `(hạng−1)×4+chất`, giao thức phòng Simms `IHouseRoomGame` |
+| **Kim Tài** | mã chỉ số lá (chất × 13 + hạng − 1) — chỉ là cùng quy ước, **viết lại** trong `Games.XiDach` (họ thuần không tham chiếu nhau) | MD5, cầu, `CoupSearch` |
+
+**Họ `XiDach`** (luật Xì Dách Việt — tên riêng, ngoại lệ được phép của CLAUDE.md §2): `Games.XiDach`, bảng `game.xidach_*` có `game_id`,
+`AccountKind.XiDachRoundEscrow = 66`, `LedgerReferenceKind.XiDachRound = 23`, nén P7b, đối soát. **Bản `HoangGia`** (gid 422, `"3966"`):
+khung dây, sảnh, người kể, REST — tạm ở tầng họ (`Platform.GameHost/Games/XiDach/`); bản thứ hai tới thì tách `XiDach/HoangGia/` cùng đợt.
+Tên migration theo lệnh lead: `V260_xihoanggia.sql`, `V261_xihoanggia_compaction.sql`, `V262_xihoanggia_admin.sql` (giai đoạn 2).
+
+## 3. Kiến trúc
+
+```
+                         PostgreSQL — sự thật duy nhất
+ game.lease(422) · game.game_switch(422) · game.xidach_table · _seat · _round · _hand · _bet · _round_player · ledger.*
+       ▲ chuyển trạng thái có điều kiện       ▲ mỗi lệnh một giao dịch                ▲ đọc ảnh chụp bàn (~250 ms + đánh thức)
+ ┌─────┴───── host giữ quyền lái 422 ─────────┴───────────────────────┐   ┌──── host khác ────────────────┐
+ │ XiDachDriver: mở ván · khoá + chia · tự rút (chống non) · hết pha    │   │ lệnh của socket host này       │
+ │   rút · kế hoạch nhà cái · quyết toán · kết thúc · dọn ghế ma         │   │ XiDachNarrator (góc nhìn)      │
+ │ lệnh của socket host này · XiDachNarrator · XiDachLobby (lu)          │   └───────────────────────────────┘
+ │ Cc30 (đường cắm, không sửa) ──► Sicbo │ Kim Tài │ Roulette │ Keno │ Xèng │ **Xì Hoàng Gia (3966)**
+ └──────────────────────────────────────────────────────────────────────┘
+       sau COMMIT: outbox ⇒ worker ⇒ PlayerBalancesChanged ⇒ 310 (sảnh nền tảng) + wallet-updated (cc30)
+```
+
+| Ai | Làm gì |
+|---|---|
+| **Lệnh** (host của socket) | mở giao dịch; khoá (tài khoản theo id tăng dần, rồi dòng bàn); đọc ván **trong** giao dịch; gọi luật thuần; ghi tay/cược/bút toán; tăng `seq` của bàn; `COMMIT`; đánh thức người kể host mình; **trả lời sau COMMIT** (`state-updated`/`pbt`/`psb`/`pdc`/`cb`/`png`/`ust` có `cId`, hoặc `ep`). |
+| **Người lái** (lease 10 s / gia hạn 2 s / tự rào 6 s, khuôn Blackjack/Sicbo) | chỉ việc theo đồng hồ DB, mỗi việc một cập nhật có điều kiện có rào lease. |
+| **Người kể** (mọi host) | mỗi bàn có socket ở host này: thấy `seq` đổi hoặc tới mốc giờ ⇒ đọc **ảnh chụp bàn** ⇒ dựng **góc nhìn từng socket** (lọc lá úp, §8) ⇒ gửi `state-updated`/sự kiện solo bằng `SendVersioned`; `le` (việc vừa xảy ra) = **hiệu** giữa góc nhìn mới và góc nhìn đã gửi socket đó. Không bảng sự kiện: mỗi khung là trạng thái đầy đủ (client cũng tự so khung). |
+| **Sảnh** (mọi host) | `client-join-game-result` / `mst` phòng / `ltb`; `lu` lên `/p-3966-lobby` khi số người các bàn đổi (gộp 1 s); `qpr` trả `uwi`. |
+
+Được: chết giữa ván, đổi màu, khởi động lại không mất gì (host mới lấy lease, đọc ván, chạy tiếp theo đồng hồ DB); socket ở host khác
+trễ ≤ ~250 ms. Giá: mỗi lệnh một giao dịch (ms; quy mô sandbox không thành vấn đề).
+
+**Bài:** một bộ 52 lá, mới mỗi ván (Q18); mỗi lá rút **lúc cần** đều trên các lá chưa ra trong ván (khuôn `Shoe.Draw` của Blackjack, viết
+lại cho 52 lá). Hai lá úp nhà cái rút lúc chia (cần cho Xì Bàng/Xì Dách nhà cái và Cái Đôi), nằm ở `xidach_round.dealer_cards`, không vào
+khung tới lúc lật. Lá nhà cái rút thêm được rút **một lần lúc vào pha 8** — lúc đó mọi người đã xong, không quyết định nào của người chơi còn
+phụ thuộc — rồi lộ dần theo lịch (§7.3).
+
+## 4. Luật và tham số
+
+### 4.1 Luật — đã có nguồn (ảnh luật + client), chỉ cần xác nhận
+
+| # | Luật | Nguồn |
+|---|---|---|
+| R1 | Bộ **52 lá**; 2–10 theo số, J Q K = 10, A linh hoạt (cách tính A: **Q3**) | IMG2 |
+| R2 | **Xì Bàng** = A + A; **Xì Dách** = A + 10/J/Q/K (chỉ hai lá đầu); ưu tiên Xì Bàng > Xì Dách > Ngũ Linh | IMG3 |
+| R3 | **Ngũ Linh** = 5 lá tổng ≤ 21 (chỉ có ở lượt rút); hai bên Ngũ Linh ⇒ tổng nhỏ hơn thắng, bằng ⇒ hoà | IMG3 |
+| R4 | **Non** < 16 ⇒ thua, không xét nhà cái; **≥ 28** ⇒ thua, không xét nhà cái; **Quắc** > 21 | IMG2, IMG3 |
+| R5 | Nhà cái **đủ 15** mới được xét; nhà cái rút tới ≥ 15 (hoặc 5 lá) | IMG2 |
+| R6 | Người chơi Xì Bàng/Xì Dách ⇒ kết thúc lượt, thắng ngay (lật ngay); nhà cái Xì Bàng/Xì Dách ⇒ ván kết thúc, so ngay | IMG1 |
+| R7 | Nhà cái Xì Bàng / Ngũ Linh ⇒ người chơi **thua x2** ("chung thêm 1 lần"); người chơi Xì Bàng / Ngũ Linh ⇒ **thắng x2** | IMG2 |
+| R8 | Bảng trả: Xì Bàng 1 ăn 2 · Ngũ Linh 1 ăn 2 · Xì Dách 1 ăn 1 · thắng thường 1 ăn 1 · Cái Đôi / Con Đôi (cả đánh biên) 1 ăn 15; hoà ⇒ trả vốn | IMG3 |
+| R9 | **Cái Đôi** = hai lá đầu nhà cái là đôi; **Con Đôi** = hai lá đầu của tụ là đôi; **đôi = cùng hạng** (Q8: cùng điểm ⇒ hoàn 210 %) | IMG1, IMG2; [TÍNH] |
+| R10 | Tụ phụ chỉ khi đã có tụ chính; đánh biên chỉ vào người đã có tụ chính; không hoàn tác cược | IMG1 |
+| R11 | Chống non: gần hết giờ rút mà < 16 ⇒ hệ thống tự rút tới ≥ 16; đã tự rút thì người chơi không rút được (`0039`); bàn solo luôn bật | IMG4, IMGS |
+| R12 | Bàn solo: luật + tỷ lệ như bàn chung; "Bắt đầu" chia ngay; "Ván mới" chơi ngay, bỏ hoạt cảnh | IMGS |
+| R13 | Tối đa 5 lá mỗi tay; 21 điểm, Xì Bàng/Xì Dách, Ngũ Linh, Quắc ⇒ tay tự dừng | client 5 ô lá (CM:197, 660); suy từ luật |
+
+### 4.2 Luật — chỗ ảnh chưa nói (đề xuất, chờ duyệt §13)
+
+| # | Câu hỏi | Đề xuất |
+|---|---|---|
+| Q3 | A tính thế nào | **Theo số lá** (luật Xì Dách phổ biến): 2 lá A = 10 hoặc 11; 3 lá A = 1 hoặc 10; 4–5 lá A = 1; lấy tổng tốt nhất ≤ 21. `score` gửi `"<thấp>/<cao>"` khi A cho hai tổng ≤ 21 khác nhau (vd. A+5 hai lá `"15/16"`), cao = tổng tính kết quả |
+| Q4 | Quắc 22–27 gặp nhà cái quắc | **Hoà**; ≥ 28 thua luôn (ảnh); nhà cái không bao giờ "thua luôn" vì quắc nặng — nhà cái quắc (mọi mức) thua mọi tụ 16–21 / Ngũ Linh, hoà tụ quắc 22–27 |
+| Q5 | Thua x2 áp cho ai | Nhà cái **Xì Bàng lúc chia** ⇒ mọi tụ thua x2 trừ tụ Xì Bàng (hoà) — chưa ai kịp rút; nhà cái **Ngũ Linh** ⇒ thua x2 mọi tụ **còn chưa xét** trừ Ngũ Linh (so tổng); tụ **non / ≥ 28** đã thua chắc trước khi nhà cái chơi ⇒ **thua 1×** |
+| Q6 | Ngũ Linh gặp Ngũ Linh | tổng nhỏ hơn **thắng x2**, bằng ⇒ hoà |
+| Q7 | Nghĩa "1 ăn N" | thắng **N lần tiền cược + về vốn** (thắng x2 = về 3 lần cược; đôi = về 16 lần) — đối xứng "thua 2 lần" của ảnh |
+
+Hệ quả (đặt vào `Games.XiDach.Showdown`, ghim bằng bảng vét cạn):
+
+| Tụ \ Nhà cái (lúc xét) | Xì Bàng (chia) | Xì Dách (chia) | Ngũ Linh | Quắc | 15–21 điểm |
+|---|---|---|---|---|---|
+| Xì Bàng (chia) | hoà | **+2** | (đã trả lúc chia: +2) | +2 | +2 |
+| Xì Dách (chia) | **−2** | hoà | (+1) | +1 | +1 |
+| Ngũ Linh | — (ván dừng lúc chia) | — | so tổng: nhỏ hơn ±2, bằng 0 | +2 | +2 |
+| 16–21 | −2 | −1 | **−2** | +1 | so điểm: ±1, bằng 0 |
+| Quắc 22–27 | — (hai lá không quắc) | — | **−2** | **0** (Q4) | −1 |
+| ≥ 28 | — | — | −1 (Q5) | −1 | −1 |
+| Non < 16 | −2 (hai lá, chưa kịp rút) | −1 | −1 (Q5) | −1 | −1 |
+
+### 4.3 Tham số — đề xuất (không có số live; hợp đồng §6.8, §11)
+
+| Hạng mục | Đề xuất | Lý do |
+|---|---|---|
+| Bàn chung (Q12) | **3 hạng × 2 bàn = 6 bàn, 5 ghế**: mức cược 1.000 / 100.000 / 1.000.000 · tiền vào bàn 2.000 / 200.000 / 2.000.000 · tụ chính tối đa 200.000 / 20.000.000 / 200.000.000 · tụ phụ, đánh biên tối đa mỗi cửa = 1/10 tụ chính tối đa | ba nền hàng sảnh của client đúng ba mức "tiền vào bàn" 2K/200K/2M (RI:22-24); tiền vào bàn = 2 × mức cược = đủ một cược nhỏ nhất + dự trữ chung gấp đôi; tối đa = 100 × tiền vào bàn = nhãn ẩn của client (`maxBet`), hạng cao = "Tối đa 200M" của ảnh bàn solo |
+| Bàn solo | mỗi người một bàn (server tạo khi cần, giữ lại); tụ chính 1.000 – 200.000.000 mỗi tay (`pt` = `"1:200000"`); tiền vào 2.000 | ảnh IMGS "Tối đa 200M" |
+| Phỉnh `rob` | mặc định client (1K…50M); server tự kiểm tối thiểu/tối đa | CFG:311 |
+| Phế | **0 %** — biên nằm trong luật | như Blackjack |
+| Bộ bài | **1 bộ 52 lá, mới mỗi ván**, rút lúc cần, RNG mật mã | ảnh "bộ bài tây 52 lá"; ván độc lập |
+| Thời lượng bàn chung (Q13) | 0 = 2 s · 4 = **15 s** (ảnh) · 5 = 1 s · 6 = `0,2(2N−1)+0,7` + 0,5 s · 7 = **25 s** (đủ 12,2 s nặn + nghĩ + rút; mọi tay xong ⇒ kết thúc sớm theo §7.3) · 8 = theo kế hoạch nhà cái (§7.3) · 9 = 3,5 s · 10 = 5 s (+1,5 s nếu có thua x2) · 11 = 1 s | hợp đồng §7 (thời lượng tối thiểu client) |
+| Thời lượng bàn solo | cược tới 15 s hoặc "Bắt đầu"; mỗi tay 15 s (`cpl`); 8–11 như bàn chung; "Ván mới" bỏ phần còn lại của 10–11 | IMGS |
+| Chống non (Q14) | bàn chung: theo cài đặt người chơi (mặc định tắt như client `adc` `""`), điểm 16; tự rút khi còn **6 s** (đủ 3 lá × 2 s hoạt cảnh); bàn solo: luôn bật, hết giờ tay mà < 16 ⇒ tự rút rồi dằn | IMG4, IMGS; PCS:187 |
+| Không cược (Q15) | ngồi mà không tụ chính: 2 ván ⇒ `le.wnb` (cảnh báo "sau 3 ván nữa"); 5 ván ⇒ `ep 0027` + `ltb` về sảnh; bàn solo như vậy | CFG:305 |
+| Đánh biên (Q16) | chỉ cần **người bị đánh** đã có tụ chính (ván này, cùng bàn); người đánh **không** cần tụ chính của mình | IMG1 ("các tụ CON ĐÔI của người chơi khác"); client chỉ chặn theo người bị đánh |
+| Bàn solo (Q17) | tay Trái/Phải cần tay Giữa có tụ chính; Cái Đôi chỉ ở tay Giữa (client gắn cửa 4 vào tay Giữa); Con Đôi mỗi tay; thứ tự rút Giữa → Trái → Phải | GS:342-389; `pac` cho phép từng tay |
+
+### 4.4 Chiến lược nhà cái (Q9) — thuần, tất định, **chỉ dùng thứ nhà cái thật nhìn thấy** (số lá của từng tụ)
+
+1. Lật hai lá. Nhà cái Xì Bàng/Xì Dách đã xử lúc chia (R6).
+2. Rút tới khi ≥ 15 (hoặc 5 lá).
+3. **Xét từng tụ có ≥ 3 lá** (theo ghế) — tụ rút nhiều dễ quắc/non nhất.
+4. Còn tụ chưa xét, nhà cái ≤ 16 và < 5 lá ⇒ rút một lá, quay lại bước 3.
+5. **"Xét hết"** các tụ còn lại (pha 9, `le.iPAPs`).
+
+Kết quả mỗi tụ tính với **bài nhà cái lúc xét tụ đó** (nhà cái quắc sau khi đã xét tụ A không đổi kết quả của A) — `xidach_hand.dealer_count`
+ghi số lá nhà cái lúc xét. Lever giai đoạn 2 chỉ đổi **lá nhà cái rút**, không đổi chiến lược.
+
+## 5. Lược đồ — `V260_xihoanggia.sql` (EF `20261106050000_XiHoangGia`; so dấu với `origin/main` trước khi tạo)
+
+| Bảng | Khoá | Cột chính | Ràng buộc |
+|---|---|---|---|
+| `game.xidach_table` | `id` identity | `game_id`, `kind` 1 chung / 2 solo, `wire_id` (text, `"3966000001"`…; solo `"39669"+id người`), `stake`, `entry`, `main_most`, `side_most`, `capacity` (5 / 1), `owner_id` (solo), `seq` (bộ đếm kể), `always_on` | `UNIQUE(wire_id)`; solo đúng một chủ; chung không chủ; số tiền > 0, `stake ≤ main_most` |
+| `game.xidach_seat` | `id` identity | `table_id`, `player_id`, `joined_at`, `left_at`, `last_seen_at`, `idle_rounds`, `auto_draw`, `auto_draw_score` (16–18) | một chỗ ngồi sống mỗi người mỗi game; số chỗ sống ≤ `capacity` (kiểm dưới khoá dòng bàn) |
+| `game.xidach_round` | `id` identity | `game_id`, `table_id`, `gn`, `status`, lịch (`opens_at`, `bets_close_at`, `deal_at`, `draw_at`, `auto_draw_at`, `host_at`, `result_at`, `finish_at`, `ends_at`), `dealer_cards smallint[]`, `dealer_plan jsonb` (bước + giờ, ghi một lần lúc 2→3), `steered`, `settled_at`, `voided_at` | `UNIQUE(game_id, gn)`; một ván sống mỗi bàn (chỉ mục duy nhất từng phần); trạng thái `1 cược → 2 rút → 3 nhà cái → 4 đã quyết toán`, `1 → 5 trống` (không ai cược), `1 → 6 huỷ-hoàn`; **không huỷ sau khi chia** (trigger khẳng định); lá `0..51`, không trùng trong một ván (kiểm ở luật thuần + trigger), `dealer_cards` chỉ thêm, `dealer_plan` bất biến sau 2→3 |
+| `game.xidach_hand` | `(round_id, player_id, hand_no)` | `cards smallint[]`, `state` (mở · dằn · đang tự rút · tự dừng), `main_stake`, `shown_at`, `dealer_count` (số lá nhà cái lúc xét) | `hand_no` 0..2 (bàn chung chỉ 0); 2–5 lá; lá chỉ thêm |
+| `game.xidach_bet` | `id` identity | `round_id`, `player_id`, `hand_no`, `gate` (1 tụ chính · 2 Cái Đôi · 3 Con Đôi · 4 đánh biên), `target_id` (đánh biên), `total`, `delta`, `request_id` (commandId) | `UNIQUE(round_id, player_id, hand_no, gate, target_id, total)`; `delta > 0`; chỉ chèn khi ván ở trạng thái 1 |
+| `game.xidach_round_player` | `(round_id, player_id)` | `stake` (mọi cược + khoản chung thêm đã thu), `returned`, `extra_due`, `extra_paid` | khuôn vị thế P7b; `extra_paid ≤ extra_due`; `returned` ghi một lần lúc quyết toán |
+| `ledger.account_kind` + 1 dòng | — | `66 xidach_round_escrow` (không âm) | — |
+| `game.lease`, `game.game_switch` + dòng 422 | — | switch chèn **ĐÓNG** | như V014 |
+
+Quyền `platform_app` theo cột, không `DELETE`. Không hàm `SECURITY DEFINER` ở lõi (giai đoạn 2 có: thuộc vai trò `NOLOGIN` theo V140 —
+`admin_board_reader`/`result_setter`). Migration chạy được khi hệ đang sống.
+
+## 6. Đường tiền (CLAUDE.md §3 — không thương lượng)
+
+Mọi thao tác: `PostWithinLockedAsync` (khoá tài khoản tăng dần) ⇒ trong callback **cập nhật có điều kiện** dòng ván/bàn (kiểm đúng 1 dòng) ⇒
+đọc số dư + vị thế **trong** giao dịch ⇒ luật thuần ⇒ ghi bút toán + hàng ⇒ một `COMMIT` ⇒ trả lời.
+
+| | Thao tác | Tiền | Khoá chống trùng | Điều kiện dưới khoá |
+|---|---|---|---|---|
+| M1 | Tụ chính (`client-betting-request` / `private-betting`) | ví → ký quỹ `Δ = TỔNG − đã xác nhận` | `xd:bet:{round}:{player}:{hand}:1:{total}` | ván trạng thái 1, trước `bets_close_at` (giờ DB); có chỗ ngồi ở bàn; `stake ≤ TỔNG ≤ main_most`; tay Trái/Phải cần tay Giữa (Q17); **dự trữ:** số dư sau khi trừ `Δ` ≥ Σ tụ chính (sau cược) của người đó trong ván (đúng phép kiểm client, hợp đồng §4); `TỔNG ≤ đã xác nhận` ⇒ không ghi gì, trả trạng thái |
+| M2 | Tụ phụ (`client-sidebetting-request` type 1/2; `private-sidebetting`) | ví → ký quỹ `Δ` | `xd:bet:{round}:{player}:{hand}:{2\|3}:{total}` | như M1 + tay đó có tụ chính; Cái Đôi chỉ tay 0; `TỔNG ≤ side_most`; dự trữ như M1 |
+| M3 | Đánh biên (`client-sidebetting-request` type 2 + `externalId`) | ví → ký quỹ `Δ` | `xd:bet:{round}:{player}:0:4:{target}:{total}` | như M1 + người bị đánh **ngồi cùng bàn, đã có tụ chính ván này**, khác người đánh; `TỔNG ≤ side_most` |
+| M4 | Khoá + chia (người lái, lúc `bets_close_at`) | không | — | `1 → 2` (hoặc `1 → 5` nếu không tụ chính nào); chia 2 lá mỗi tay có tụ chính + nhà cái **trong cùng giao dịch**; ghi `draw_at`… |
+| M5 | Rút / dằn / tự rút / hết giờ | không | — | `seq` có điều kiện; tay mở, đúng lượt (solo: tay `cpl`), < 5 lá, không đang tự rút (⇒ `0039`) |
+| M6 | Kế hoạch nhà cái (người lái, lúc hết pha 7) | không | — | `2 → 3`; mọi tay mở ⇒ dằn; rút lá nhà cái; ghi `dealer_plan` + mốc pha 8–11 |
+| M7 | **Quyết toán** (người lái, `finish_at`) | (a) `Settle`: ký quỹ −Σcược; mỗi người +`returned` (>0); `HouseCapital` ± phần còn lại · (b) mỗi người thua x2: `Bet` "chung thêm" ví −`x` → `HouseCapital`, `x = min(extra_due, số dư sau (a))` | (a) `xd:settle:{round}` · (b) `xd:x2:{round}:{player}` | `3 → 4` **câu đầu tiên** (quy tắc 18); ký quỹ đọc dưới khoá **= Σ cược** (sai ⇒ `XiDachEscrowMismatchException`, không trả gì); kết quả tính lại bằng `Games.XiDach` từ **bài đã lưu** + `dealer_count`; (a) và (b) **cùng một giao dịch DB** |
+| M8 | Huỷ-hoàn | ký quỹ → ví đúng phần đã cược | `xd:void:{round}` | **chỉ từ trạng thái 1** (chưa chia: host chết lỡ giờ khoá, công tắc đóng giữa pha cược); đã chia ⇒ luôn chơi tiếp và quyết toán (kết quả đã bắt đầu lộ dần) |
+
+- **Vì sao (b) là giao dịch riêng:** `uq_entry_transaction_account` (V002:208) cho một chân mỗi tài khoản mỗi giao dịch, và phép kiểm nén so
+  **tổng ghi nợ** ví với `staked`, **tổng ghi có** với `returned` (V251, `compact_rounds`) ⇒ "chung thêm" là chân ghi nợ riêng, cộng vào `stake`
+  của vị thế. Thu **sau** (a) nên tiền thắng cùng ván (vd. Con Đôi) cũng dùng để chung — đúng luật. Thiếu (đã tiêu ở game khác) ⇒ thu tối đa
+  số dư, ghi `extra_paid < extra_due` (không bao giờ âm — quy tắc 1); đối soát biết điều đó (Q10).
+- **Một lần quyết toán đầu pha 10** (Q11): hoạt cảnh "nhà cái thu/trả" giữa ván (`le.dl`) và kết quả ở pha 7–9 chỉ là **hiển thị kết quả đã
+  chắc** (bài đã lưu, luật thuần, không bao giờ huỷ sau khi chia) — như Kim Tài hiện kết quả pha 3 trước khi quyết toán pha 4. Khung pha 10
+  (`ws`, `wonAmount`) và `wallet-updated` chỉ ra **sau COMMIT** (quy tắc 19). Số dư không đổi giữa ván ⇒ `ps[4]` không lộ kết quả (§8).
+- **Cược là TỔNG:** hai lệnh khác `commandId` tới lệch thứ tự (T2 rồi T1 < T2) ⇒ T1 không ghi gì. Gửi lại cùng `commandId` (kết quả không
+  rõ) ⇒ cùng khoá, cùng nội dung; khác nội dung ⇒ ném to (quy tắc 3). Vị thế đổi bằng `UPDATE … SET total = $new WHERE total = $old`.
+- **Lời từ chối cược** = `ep` với mã cược hỏng của client (`0031`…, hợp đồng §5.7) **có `commandId`** — chỉ nhóm mã này làm client trả
+  phỉnh ngay (`checkBetFail`); pha khoá client chỉ tra theo `commandId`. Lý do cụ thể (hết giờ `fe0030`, thiếu dự trữ
+  `DO_NOT_ENOUGH_MONEY_TO_LOSE_X2`) chỉ hiện chữ, không trả phỉnh ⇒ nếu cần chữ thì gửi `ep` lý do trước rồi `ep 0031` (client đọc phần tử
+  cuối mỗi `ep`) — chốt bằng client thật ở bước C. Từ chối = chưa ghi gì.
+- **Cuộc đua:** M1–M3 đua M4 cùng khoá dòng ván (M4 trước ⇒ cược thấy trạng thái 2, từ chối, chưa ghi); M3 đua tụ chính của người bị đánh
+  (đọc dưới cùng khoá); rút đua hết giờ (`seq` có điều kiện, một bên thắng, bên thua không ghi gì); M7 đua M8 (trạng thái có điều kiện;
+  M8 chỉ từ 1); hai socket cùng người xếp hàng trên dòng ván.
+- **Đọc lỗi ⇒ ném** (quy tắc 20), ván đứng + cảnh báo; người lái thử lại cùng khoá. Lỗi DB tạm (`DatabaseWork.IsTransient`) ở người lái/người
+  kể ⇒ **Warning**, không Error (các bài host chạy DB giả đòi 0 dòng Error).
+
+## 7. Người lái, đồng hồ, người kể, sảnh, bàn
+
+### 7.1 Đồng hồ (`Games.XiDach.Clock`, thuần)
+Mọi mốc là cột của dòng ván; pha = hàm của đồng hồ DB (khuôn Sicbo/Kim Tài). **`nt` không kéo dài được trong một pha** (hợp đồng §7) ⇒
+mốc của một pha luôn biết **lúc vào pha**: 0/4/5/6 lúc mở; 7 lúc chia (`draw_at` + 25 s, rút ngắn được khi mọi tay xong — client nhận pha
+kế bất cứ lúc nào trước `nt`); 8/9/10/11 lúc lập kế hoạch nhà cái (M6). Mỗi pha đủ dài cho hoạt cảnh tối thiểu của client (hợp đồng §7).
+
+### 7.2 Pha 7 — rút
+- **Bàn chung:** mọi người rút/dằn cùng lúc; `ac` của từng người có `dc`+`sdc` khi tay còn mở; `ac` mới đi **cùng khung** với sự kiện lá/dằn
+  của chính người đó (hợp đồng §6.7).
+- **Bàn solo:** `cpl` = tay đang tới lượt + đồng hồ riêng (15 s); hết giờ ⇒ chống non (luôn bật) rồi dằn, sang tay kế (đổi `handId` mới
+  làm mới đồng hồ client); `cpl` đầu tiên **không sớm hơn** `cs`=7 (hợp đồng §5.5).
+- Tự rút: `auto_draw_at` = hết pha − 6 s; các tay bật chống non mà < điểm đặt ⇒ rút tới ≥ điểm đặt **trong một giao dịch**, khung có `le.ai = 1`,
+  `le.bad`; lệnh rút sau đó ⇒ `ep 0039`.
+
+### 7.3 Pha 8–9 — kế hoạch nhà cái (M6)
+`DealerPlan` (thuần): vào pha 8 lúc `t0`; bước = lật (0,75 s) · rút (2 s mỗi lá, **một lá mỗi khung**) · xét tụ (3,3 s + 2,5 s thu/trả) ·
+"xét hết" (sang pha 9). Mở màn 2 s (client tự chờ). `host_ends = t0 + Σ bước + 1 s`; pha 9 = 2 s "xét hết" + 1,5 s; pha 10 = 5 s (+1,5 s
+nếu có thua x2). Người kể lộ bước `i` khi đồng hồ DB qua mốc của nó — không cần ghi DB giữa chừng.
+
+**Nhà cái Xì Bàng / Xì Dách lúc chia** (R6): client không cho bỏ pha (hợp đồng §7) ⇒ pha 7 ngắn, không ai có `dc`; đầu pha 7 lật nhà cái và
+lật mọi tụ (kèm `winLose`); pha 8 chỉ mở màn; rồi 9–11. **Kết thúc sớm pha 7** (mọi tay đã xong): không sớm hơn 3,5 s sau sự kiện cuối **và**
+12,5 s sau đầu pha (đủ nặn) — hoạt cảnh thu/trả bị bỏ thì pha 10 làm bù (`mapChipsReturnByGate`, PUB:1435), tiền không phụ thuộc hoạt cảnh.
+
+### 7.4 Sảnh, vào/ra bàn
+- `client-join-game-result`: phòng `{"3966": {tl, rh, qp, pt, adc}}` + **cùng các ô đó ở gốc** (client đọc hai lần, gốc thắng), `userInfo.mdu`
+  `{dn, av, eui, mn}`; có chỗ ngồi sống ⇒ `userInfo.tableId` (vào thẳng bàn — nối lại).
+- `tl` = bàn chung theo thứ tự hạng. `qp` / `rh` là **mức**, không phải một bàn (`"A:B"` = mức cược/100 : tiền vào/100): `qp` = mức cao
+  nhất mà ví ≥ tiền vào bàn ⇒ `cqpr {betAmount}` ⇒ server xếp vào bàn còn ghế đông nhất của mức đó; `rh` = mức của bàn ngồi gần nhất ⇒ `pag`
+  ⇒ bàn cũ nếu còn ghế, không thì bàn khác cùng mức. `pt` = `"1:200000"` (khung bàn solo 1K–200M).
+- Vào bàn (`client-join-table-with-id-request` / `cqpr` / `pag` / `join-private-table`): một giao dịch — công tắc mở (đóng ⇒ `ep 0099`),
+  ví ≥ tiền vào (không ⇒ `ep 0035`), còn ghế (đầy ⇒ `ep 2021` `metaData.msg` "Bàn đã đủ người"), không đang ngồi bàn khác (đang ngồi ⇒ trả
+  bàn cũ) ⇒ chèn chỗ ngồi, tăng `seq` ⇒ `jtr` (`cId`) với góc nhìn ván đang chạy (vào giữa ván: ngồi xem, ván sau mới cược).
+- Rời: `ac` có `ltb` khi người đó không có cược sống ở ván đang chạy; có cược ⇒ client tự đăng ký rời, server không làm gì thêm; `jpt`
+  (sang bàn solo) cùng điều kiện. Mất socket ⇒ chỗ ngồi giữ, tay đang mở hết giờ thì dằn (hoặc tự rút); ghế không ai nhìn quá 60 s và không
+  cược sống ⇒ người lái đóng.
+- "Phòng luôn chạy": bàn chung đầu tiên luôn mở ván kể cả không ai (ván không cược đi 4→5→0) để `game-probe` thấy game chạy (khuôn Blackjack).
+
+### 7.5 Bàn solo
+Mỗi người một dòng `xidach_table` kind 2 (tạo lần đầu, giữ lại). Ván chỉ mở khi chủ bàn đang ngồi. Pha cược: `bcs` = `st:nt` (15 s); `ac` có `cb`
+khi đã có tụ chính ⇒ `confirm-bet` kết thúc pha cược ngay (M4 sớm). Sau quyết toán: `ac` có `png` ⇒ `private-next-game` mở ván mới ngay
+(bỏ phần còn lại của 10–11; client chuyển 10→11→0 hoặc 10→0 đều hợp lệ). Không cược 5 ván ⇒ `0027` (hợp đồng §5.7).
+
+## 8. 🔴 Lá úp — bảo đảm phía server
+
+Góc nhìn dựng **chỉ từ** dữ liệu người nhận được phép biết; bộ dựng khung nhận một `Viewer` và **từ chối** (ném) nếu được trao lá của tay chưa
+lật cho người khác — chốt ở kiểu dữ liệu, không ở quy ước:
+
+| Thứ | Người nhận thấy khi |
+|---|---|
+| Lá của tay mình | từ lúc chia (bàn chung: đủ mã trong khung `cs`=7 đầu tiên — hợp đồng §8) |
+| Lá của tay người khác (kể cả lá vừa rút) | tay đó **lật**: Xì Bàng/Xì Dách lúc chia, bị xét, "xét hết" — tới lúc đó `cardList` rỗng, `score` `"0"`, không `cardStrength` `POINT`, không `winLose` |
+| Lá nhà cái | bước "lật" của kế hoạch (hoặc lúc chia nếu nhà cái Xì Bàng/Xì Dách); lá rút thêm: tới mốc của nó |
+| Kết quả Con Đôi của mình | cùng lúc thấy hai lá đầu của mình (pha 7) |
+| Cái Đôi (của ai cũng vậy) | sau bước "lật" nhà cái |
+| Con Đôi / đánh biên vào người X | khi tay X lật (với mọi người trừ X; X thấy như "của mình") |
+| Số dư người khác (`ps[4]`) | không đổi giữa ván (quyết toán một lần — §6) |
+
+Kiểm: **đổi lá úp** (của người khác / nhà cái) trong cùng một ván ⇒ mọi khung gửi người nhận trước mốc lật **giống từng byte**, trên host thật,
+cả hai bộ mã; đột biến "gửi mã sớm", "gửi Cái Đôi trước khi lật nhà cái" ⇒ đỏ.
+
+## 9. Đối soát, P7b, vận hành
+
+- `LedgerReconciler.XiDach.cs` (partial): ván đã kết ⇒ ký quỹ = 0; ván sống ⇒ ký quỹ = Σ cược = Σ `delta`; vị thế `stake` = Σ cược +
+  `extra_paid`, `returned` = Σ ghi có; **tính lại từng ván đã quyết toán bằng `Games.XiDach`** từ lá đã lưu + `dealer_count` (điểm, loại, so,
+  đôi, đánh biên, x2) và đòi khớp `returned`/`extra_due`; `extra_paid ≤ extra_due` và = `min(due, số dư lúc đó)` theo sổ; chỉ giao dịch đã khai
+  cho tham chiếu 23; ván sống quá hạn ⇒ cảnh báo.
+- **P7b:** `V261_xihoanggia_compaction.sql` dựng từ **định nghĩa mới nhất trên `origin/main` = V251** (prompt ghi V201 — đã cũ sau đợt gộp
+  06/11: V251 mang V221 + V241), thêm nhánh tham chiếu 23 / ký quỹ 66 cạnh Xèng; giao dịch của ván: 20 (cược + chung thêm), 21, 22; lead dựng lại
+  chuỗi khi gộp.
+- `HistoryRounds`/`GameHistory` (lịch sử chơi sảnh): một dòng mỗi ván mỗi người. `game-status` / `game-probe`: đọc `xidach_round`.
+  `GameSwitches` thêm 422 (đóng sẵn).
+- Lịch sử popup (`getUserHistory`, `ktrng_3966`): một ván mỗi trang, dạng bàn chung / solo theo hợp đồng §10, tính từ bảng ván (không lưu bản sao).
+- Top thắng ngày (`action/3966/getTopWinnersInfo`): khuôn Kim Tài/Xèng (ngày nghiệp vụ `Asia/Ho_Chi_Minh` qua một chỗ).
+
+## 10. Vá client (repo Client, nhánh `xihoanggia/client` cắt từ `origin/main` client, worktree `H:\client-xihoanggia`; số vá lead cấp)
+
+1. **Bắt buộc — `cards.png`:** kịch bản tái lập (Python + Pillow, cam kết trong repo client) cắt 53 mặt lá từ `resources/spines/anim_cards/
+   anim_nanbai.png` theo skin `card_00…card_52`, lật gương, xoay đúng chiều, xếp vào đúng toạ độ `cards.plist` (1843 × 1843); `.meta` mới mang
+   **đúng** uuid `611efdda-5bee-4a27-b4e8-dc1108b273c8` mà `cards.plist.meta` đã trỏ (không đổi uuid nào). Đã thử trong scratchpad: 53 khung đúng.
+   Kiểm: build lại (không chạy khi có CocosCreator khác), log build không còn `cc.SpriteAtlas is invalid`, chụp màn hình lá tĩnh ở bàn thật.
+2. **Tuỳ chọn (Q20):** chat ở mọi số dư (như vá Sicbo #7, Kim Tài #15, Xèng #25).
+Mỗi vá ghi `VA-CLIENT.md`.
+
+## 11. Kiểm chứng
+
+- **Luật thuần** (`Games.XiDach.Tests`): bảng điểm vét cạn mọi tay 2–5 lá (luật A của Q3), bảng so §4.2 từng ô, bảng trả, xác suất đôi
+  **1/17** ghim phân số; 100.000 ván ngẫu nhiên (mọi nước hợp lệ, nhà cái theo §4.4): ván luôn kết thúc, không lá trùng, ≤ 5 lá, `Σ returned −
+  Σ stake − Σ extra = −HouseNet`; kế hoạch nhà cái + đồng hồ: mốc khớp thời lượng tối thiểu client.
+- **Khung** (`XiDachFramesTests`): khung vàng hai bộ mã (MessagePack + JSON): `client-join-game-result`, `lu`, `qpr`, `jtr` (chung + solo),
+  `state-updated` từng pha, sự kiện solo, `mst`, `ltb`, `ep`; mỗi tên ô có `file:dòng` client; **góc nhìn không lộ** (§8).
+- **Tiền (PostgreSQL thật, `C:\pg-test` 55433, `-parallelMode none`):** gửi lại cùng khoá; cùng khoá khác nội dung; tổng tới lệch thứ tự;
+  **đua cược–khoá** (cả đánh biên: hoặc vào ký quỹ và được quyết toán, hoặc bị từ chối không dòng nào); đánh biên đua tụ chính người bị đánh;
+  rút đua hết giờ; chết giữa quyết toán (`pg_terminate_backend`); hai người lái; huỷ chỉ trước chia; x2 thiếu tiền (`extra_paid < extra_due`, số
+  dư không âm); `COUNT(*)` bút toán từng ván; đối soát sạch trên dữ liệu thật, kêu trên dữ liệu cố ý sai.
+- **Host:** đồng hồ giả: lịch ván, kết thúc sớm pha 7, lease đổi tay, khởi động lại giữa từng pha; client giả đi trọn ván chung + solo.
+- **Đầu–cuối (client thật):** `e2e/xihoanggia-local.mjs` (khuôn `xeng-local`/`keno-local`): sảnh, bàn chung hai tài khoản (đánh biên), nặn,
+  chống non, xét, quyết toán + ví; bàn solo 3 tay, Bắt đầu, Ván mới; nối lại giữa ván; không Panic ngoài ý muốn (đếm `glt`); hai bộ mã.
+- **Đột biến (≤ 12, chỉ tiền + lá úp mới):** (1) bỏ điều kiện trạng thái/giờ của M1 ⇒ cược trễ; (2) M1 trừ `TỔNG` thay `Δ`; (3) bỏ kiểm tụ chính
+  người bị đánh (M3); (4) bỏ kiểm dự trữ x2; (5) bỏ câu `3 → 4` có điều kiện ⇒ trả hai lần; (6) thu chung thêm không chặn theo số dư; (7) so với
+  bài nhà cái cuối thay vì lúc xét; (8) đôi theo điểm; (9) huỷ được sau chia; (10) góc nhìn có mã lá người khác trước lúc lật; (11) Cái Đôi trước
+  khi lật nhà cái; (12) ≥ 28 không thua luôn. Mỗi cái làm đỏ đúng chốt của nó, ghi `NHAT-KY.md`. Soát đối kháng 1 vòng (vòng 2 chỉ khi có lỗi
+  cao về tiền).
+
+## 12. Plan — mỗi bước: việc → verify (hiện vật) + đột biến
+
+```
+A. Chủ dự án duyệt hợp đồng + thiết kế (§13)
+   → verify: dòng "DUYỆT" ghi vào §13.
+B. Luật thuần Games.XiDach + test (Card, Deck, Hand/Score, Showdown, Pairs, Paytable, Settlement, DealerPlan, AutoDraw, Clock, BetAdmission)
+   → verify: dotnet test trong backend/ (số bài > 0), bảng §4.2 + 1/17 ghim; đột biến 7, 8, 12 đỏ.
+C. Khung dây Platform.Protocol/XiDach (người chơi 16 ô, ô nén, sảnh, jtr, state-updated, sự kiện solo, mst, ltb, ep) + bộ dựng góc nhìn
+   → verify: khung vàng hai bộ mã, tên ô có file:dòng; đổi lá úp ⇒ khung giống từng byte; đột biến tên ô + 10, 11 đỏ.
+D. V260 + EF 20261106050000 + AccountKind 66 + RefKind 23 + quyền + công tắc 422 đóng; XiDachRoundStore M1–M8 (+ đăng ký test dùng chung,
+   python -B tools/test_service_tags.py)
+   → verify: COUNT bảng/quyền trên DB test, LiveMigration xanh; PG thật mọi kịch bản §11; đột biến 1–6, 9 đỏ.
+E. Host bàn solo trước: XiDachGame : ICc30Game, sảnh (join/lu/qpr/pt), bàn solo (cb/png/cpl), người lái, người kể, REST (lịch sử, top)
+   → verify: đồng hồ giả + client giả đi trọn ván solo; game-probe cục bộ thấy ván chạy.
+F. Bàn chung: ghế, đánh biên, rút cùng lúc, chống non, xét/xét hết, chat, mời ra khi không cược, phòng luôn chạy
+   → verify: client giả hai người đánh biên nhau; host thật hai bộ mã.
+G. Vá client cards.png (nhánh xihoanggia/client) + e2e client thật (sảnh, chung, solo, nối lại)
+   → verify: ảnh chụp lá tĩnh + log build sạch; e2e PASS; ghi VA-CLIENT.md.
+H. Đối soát + P7b (V261 từ V251) + HistoryRounds/GameHistory + game-status
+   → verify: đối soát kêu trên dữ liệu sai; nén xong số dư + thống kê không đổi; LedgerCompactionTests/CompactionWorld thêm dòng.
+I. Soát đối kháng 1 vòng (tiền + lá úp) + hướng dẫn thử ngắn cho chủ dự án (chơi như người thật) + đẩy origin game/xihoanggia, báo lead gộp.
+--- giai đoạn 2 (sau khi lõi được duyệt/gộp) ---
+J. Admin: set kết quả + auto thua (V262, hàm definer thuộc vai trò NOLOGIN) + trang "Chỉnh cầu → Xì Hoàng Gia" + nút trong trang "Auto thua"
+   → verify: PG thật đặt "nhà cái Ngũ Linh" ⇒ ra Ngũ Linh, sổ cân; 100 % auto thua ⇒ HouseNet lớn nhất; đọc control lỗi ⇒ giữ RNG.
+--- giai đoạn 3 (nếu chủ dự án duyệt Q21) ---
+K. Bàn ảo + chat khách + Vinh danh ảo.
+```
+Sau mỗi bước: test của phần mình (tuần tự), `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, commit, đẩy `origin game/xihoanggia`. Không gộp `main`,
+không deploy, không mở công tắc, không phát hành client — việc của lead.
+
+## 13. Câu hỏi cho chủ dự án (đề xuất ở cột giữa — trả lời "duyệt theo đề xuất" là đủ)
+
+| # | Câu hỏi | Đề xuất | Lựa chọn khác |
+|---|---|---|---|
+| Q1 | Tên họ / bản | họ **`XiDach`**, bản **`HoangGia`** (như `Baccarat`/`KimTai`) | họ `XiHoangGia` |
+| Q2 | Thứ tự giao lõi | luật + tiền chung → **bàn solo trước** → bàn chung → e2e → đối soát/P7b | bàn chung trước |
+| Q3 | Cách tính A | **theo số lá**: 2 lá 10/11 · 3 lá 1/10 · 4–5 lá 1 | A tự do 1/10/11 mọi lúc |
+| Q4 | Quắc 22–27 gặp nhà cái quắc | **hoà** | tụ thua |
+| Q5 | Ai thua x2 | nhà cái Xì Bàng lúc chia ⇒ mọi tụ trừ Xì Bàng; nhà cái Ngũ Linh ⇒ tụ chưa xét trừ Ngũ Linh; non / ≥ 28 ⇒ **1×** | non/≥28 cũng x2 khi nhà cái Ngũ Linh |
+| Q6 | Ngũ Linh gặp Ngũ Linh | tổng nhỏ hơn thắng **x2**, bằng hoà | thắng 1× |
+| Q7 | "1 ăn N" | thắng N lần + về vốn | — |
+| Q8 | Đôi | **cùng hạng** | cùng điểm (hoàn 210 %) |
+| Q9 | Chiến lược nhà cái | §4.4 (rút tới 15; xét tụ ≥ 3 lá; ≤ 16 thì rút thêm; xét hết) | rút tới 17 rồi xét hết |
+| Q10 | Khoản "chung thêm" x2 | giữ 1× lúc cược + kiểm còn ≥ 1× trong ví (như client); thu phần thêm lúc quyết toán, tối đa bằng số dư | giữ luôn 2× lúc cược (ví tụt 2×, client tính "chừa lại" thừa một lần) |
+| Q11 | Thời điểm tiền chuyển | **một lần đầu pha 10**; giữa ván chỉ là hoạt cảnh | trả từng lần xét (nhiều giao dịch `Settle` mỗi ván; số dư người khác đổi giữa ván) |
+| Q12 | Bàn chung | 3 hạng × 2 bàn, 5 ghế; mức 1K/100K/1M · vào bàn 2K/200K/2M · tối đa 200K/20M/200M · cửa phụ 1/10 | số khác |
+| Q13 | Thời lượng | chung: 2 / **15** / 1 / ~3 / **25** / theo nhà cái / 3,5 / 5 / 1 s; solo: cược 15 s hoặc "Bắt đầu", mỗi tay 15 s | số khác |
+| Q14 | Chống non | chung: theo cài đặt, mặc định tắt, tự rút khi còn 6 s; solo: luôn bật | mặc định bật |
+| Q15 | Không cược | 2 ván ⇒ cảnh báo; 5 ván ⇒ mời ra | không mời |
+| Q16 | Đánh biên | chỉ cần người bị đánh có tụ chính | người đánh cũng phải có tụ chính |
+| Q17 | Bàn solo | Trái/Phải cần tay Giữa; Cái Đôi ở tay Giữa; rút Giữa → Trái → Phải | tay độc lập |
+| Q18 | Bộ bài | 1 bộ 52 lá, mới mỗi ván | giữ bộ qua nhiều ván |
+| Q19 | Phế | 0 % | có phế |
+| Q20 | Vá client | `cards.png` (bắt buộc) + **chat mọi số dư** | chỉ `cards.png` |
+| Q21 | Bàn ảo + chat khách + Vinh danh ảo | **sau** lõi + admin; khách nhận **bài thật** từ bộ bài của ván (đánh biên vào khách có nghĩa, trả bằng xu thật), tiền khách chỉ hiển thị | không làm |
+| Q22 | Hình dạng lever (giai đoạn 2) | **set kết quả** = chọn kết cục nhà cái cho ván tới (Xì Bàng · Xì Dách · Ngũ Linh · Quắc · 15–21 điểm, ± Cái Đôi), máy chọn lá đạt kết cục; **auto thua %** = khi trúng, nhà cái chọn lá rút để `HouseNet` lớn nhất trên các tụ thật còn mở (không đụng lá người chơi) | có thêm bias lá người chơi |
+
+### Chủ dự án đã chốt
+*(chưa — chờ duyệt)*
+
+## 14. Tệp dùng chung — chỉ THÊM dòng
+
+`CLAUDE.md` (thuật ngữ), `backend/Dockerfile` (COPY `Games.XiDach`), `Platform.slnx`, `Platform.GameHost` csproj / `Program.cs` (`AddXiDach` trước
+`AddCc30`, `AddXiDachRest`, `MapXiDachRest`), test csproj, `LedgerPrimitives.cs` (66, 23), `LedgerCompactor`, `LedgerReconciler*` +
+`ReconciliationReport`, `GameSwitches`, `HistoryRounds`, `GameHistory`, `DependencyRulesTests` (`AllowedForHosts`), `GameRulesPurityTests`,
+`LiveMigrationTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `CardTableSchemaTests` (danh sách `account_kind`), `LedgerCompactionTests`,
+`CompactionWorld`, `docs/README.md`, `docs/NHAT-KY.md`; giai đoạn 2: `Platform.Admin/web/src` (`Games.tsx`, `App.tsx`, `AutoLose.tsx`, `api.ts`);
+giai đoạn 3: `deploy/compose.yml`. Không đổi: mọi tệp `Games/Cc30/`, Sicbo, Kim Tài, Roulette, Keno, Xèng; `Caddyfile` (đã có `/socket.io/`,
+`/cc30/`). Keno/Xèng đã nằm trên `main` ⇒ chỗ đăng ký cc30 chỉ thêm một dòng của 3966.
+
+## 15. Rủi ro
+
+- **Game lớn nhất trên cc30** (sảnh + hai kiểu bàn + góc nhìn riêng + lượt + nhà cái) — ước ≥ 2 × Blackjack. Giảm: bàn solo trước (Q2), dùng
+  nguyên kiến trúc Blackjack.
+- **Không số đo live**: thời lượng, trần, chiến lược nhà cái là đề xuất; client rất khắt khe về thời gian (`nt` không kéo dài, hoạt cảnh bị bỏ
+  nếu đổi pha sớm) ⇒ đồng hồ thuần + test mốc theo số tối thiểu của hợp đồng §7 + e2e client thật đếm `glt`.
+- Phần lớn dòng về máy trạng thái / sảnh là **[AGENT]** — đọc lại từng dòng trước khi cài khung (bước C).
+- **Bàn chung trong sandbox thường chỉ có một người thật** ⇒ đánh biên chỉ thử được bằng hai tài khoản (admingame2–4) cho tới khi có bàn ảo.
+- Vá `cards.png` phụ thuộc build Cocos (35 phút, không chồng phát hành làn khác — `windows-vps-script-traps` mục 8).
+
+## 16. Thuật ngữ đề xuất (thêm vào `CLAUDE.md` cùng commit mã đầu tiên — sau khi Q1 được duyệt)
+
+| Tiếng Việt | Trong mã |
+|---|---|
+| Xì Dách (luật Việt, họ game) / bản Hoàng Gia (gid 422) | `XiDach` / `HoangGia` |
+| bàn chung / bàn solo | `PublicTable` / `SoloTable` (`TableKind.Public` · `Solo`) |
+| tụ chính / tụ phụ / đánh biên | `MainBet` / `SideBet` / `CrossBet` |
+| Cái Đôi / Con Đôi | `DealerPair` / `PlayerPair` |
+| xì bàng / xì dách / ngũ linh / quắc / quắc nặng (≥ 28) / non / điểm | `DoubleAces` / `Blackjack` / `FiveCards` / `Busted` / `OverPoint` / `Underage` / `Point` (`HandKind`) |
+| rút / dằn / chống non (tự rút) | `Draw` / `Stand` / `AutoDraw` |
+| nhà cái xét một tụ / xét hết | `Check` / `CheckAll` |
+| kế hoạch nhà cái (bước + mốc) | `DealerPlan` (`DealerStep`) |
+| số lá nhà cái lúc xét | `DealerCount` |
+| chung thêm (thua x2) / phần đã thu | `ExtraDue` / `ExtraPaid` |
+| bắt đầu (bàn solo) / ván mới | `ConfirmBet` / `NextGame` |
+| tay đang tới lượt (bàn solo) | `FocusHand` |
+| góc nhìn của một người | `TableView` (`Viewer`) |
