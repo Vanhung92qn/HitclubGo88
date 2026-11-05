@@ -5,6 +5,40 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 (tối) — Aviator: nhãn hũ ở sảnh + trang admin bản 2
+
+- **Việc:** chủ dự án: "số label ở lobby ngoài ico game Sun Phụng vẫn hiển thị là 0" và "trang chỉnh cầu Aviator cần thiết kế lại đầy đủ
+  hơn, hiện đại hơn, đẹp hơn… người chơi cược thì phải hiển thị rõ ràng user nào, tên, số tiền, lãi lỗ… có thể dùng asset trong client".
+- **Nhãn sảnh:**
+  - Nguyên nhân: nhãn lấy từ `jackpot/all` một lần lúc client khởi động; lượt soát đối kháng trước đã bỏ Aviator khỏi tuyến này vì lúc
+    cất cánh của ván nổ hũ về mầm (lộ ván nổ).
+  - Sửa: tuyến liệt kê lại Aviator với **số hũ như game đã kể** (`AviatorHistoryStore.ReadShownPoolAsync`, một câu lệnh: có lần nổ của ván
+    chưa kết ⇒ số ván đó đã nổ, tức số hũ nếu ván không nổ; không thì số thật). `fetchCardGameJackpot` vẫn không liệt kê Aviator
+    (`PublicJackpots.PoppedBeforeTheResult`, `HistoryGames`). `THIET-KE-AVIATOR.md` §17.4.
+- **Trang admin bản 2** (`THIET-KE-AVIATOR.md` §18): kiểu game (trời, núi lửa, lông, avatar, huy hiệu của client; màu hệ số của client);
+  đồ thị đường bay có vạch điểm nổ; người cược từng người với lãi lỗ; hôm nay (nhà cái lãi lỗ, đường cộng dồn, bảng người chơi sắp xếp
+  được); lịch sử 60 ván có lọc, bấm ván ⇒ ngăn chi tiết; nhật ký cần gạt và lần nổ hũ. V204 (`20261105200000_AviatorAdminBoard`): bảng
+  thay, `aviator_admin_day`, `aviator_admin_round` (định nghĩa chủ `admin_board_reader`), endpoint `aviator-day`, `aviator-round/{gn}`.
+  40 ảnh chép nguyên byte (`public/aviator/SOURCES.md`).
+- **Kiểm:**
+  - API: `JackpotEndpointContractTests` 3/3 (Aviator có trên `jackpot/all` với số trong DB, lịch sử chung vẫn trống cho 506).
+  - PostgreSQL thật: `AviatorJackpotTests` 10/10 (thêm bài bảng–ngày–ván chạy bằng `backoffice_app`; bài lịch sử đổi tên thành
+    `Neither_the_history_nor_the_lobbys_pool_shows_the_pop_of_the_round_in_the_air`: trước cất cánh = mầm, ván nổ đang bay = số đã nổ dù
+    hũ thật đã về mầm, kết ván = mầm), `AdminDefinerTests` 8/8, `LiveMigrationTests` 11/11; `Platform.Admin` build sạch.
+  - Đột biến J-M15: bỏ phép thay số của ván đang bay (hũ hiện mầm) ⇒ bài trên đỏ; khôi phục xanh.
+  - Giao diện: `tsc` + `vite build`; chụp Chrome headless trên dữ liệu giả cục bộ (1440 px, khung 390 px, ngăn chi tiết). Trang xem thử
+    tạm đã xoá, không vào commit.
+- **Cạm bẫy:**
+  - Chrome headless không cho cửa sổ hẹp hơn ~500 px: `--window-size=390,…` vẫn bố cục ở ~500 px rồi cắt ảnh ⇒ tưởng trang tràn ngang.
+    Kiểm cỡ điện thoại bằng `<iframe width="390">`.
+  - Lưới `1fr` = `minmax(auto, 1fr)`: phần tử có bề rộng tối thiểu (thanh 360 px) kéo cả sân khấu rộng ra; dùng `minmax(0, 1fr)`.
+  - Đồ thị SVG theo `viewBox` cố định bị phóng theo khung (chữ trục to gấp rưỡi); vẽ theo bề rộng đo bằng `ResizeObserver`.
+  - Hệ số làm tròn tới phần trăm vẽ đường bay thành bậc thang ở dải ×1–×2: vẽ bằng công thức không làm tròn (chỉ để hiển thị).
+  - Trang vẽ lại 10 lần/giây: hàm đóng ngăn chi tiết phải ổn định (`useCallback`), nếu không tiêu điểm nhảy về nút đóng liên tục.
+  - CSS chung `.num` dùng font mono; trang game ghi đè trong `.av-table`.
+
+---
+
 ## 2026-11-05 — Rồng Hổ: trang chỉnh cầu theo giao diện hệ thống, bảng hiện người chơi thật (V105)
 
 - **Việc** (chủ dự án duyệt bố cục 2026-11-05):

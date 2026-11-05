@@ -120,7 +120,7 @@ public static partial class LobbyEndpoints
     /// </summary>
     private static async Task<object> JackpotHistoryAsync(PublicJackpots jackpots, IQueryCollection query, CancellationToken cancellationToken)
     {
-        if (!short.TryParse(query["gameId"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var game) || !jackpots.Games.Contains(game))
+        if (!short.TryParse(query["gameId"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var game) || !jackpots.HistoryGames.Contains(game))
         {
             return new Reply<JackpotHistoryData>(0, new JackpotHistoryData(0, []));
         }
