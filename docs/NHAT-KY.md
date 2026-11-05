@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xèng (gid 404): host — người lái ván, bộ ghi lô, người kể, phiên cc30, REST (bước E; nhánh `game/xeng`, chưa gộp)
+
+- **Việc (`Platform.GameHost/Games/Xeng`):** `XengDriver` (chép `RouletteDriver` bằng kịch bản đổi tên — lease, rào, xả, khôi phục giữ nguyên; bỏ hũ;
+  lần khoá truyền lịch của bản để store ghi giờ quyết toán/kết thúc theo kết quả), `XengBetWriter` (khuôn Roulette/Sicbo, danh tính lệnh = (người chơi,
+  mã lệnh): lệnh trùng cùng tổng trong một lô đi chung câu trả lời, khác tổng bị từ chối; không `idx`/`remains`/huỷ cược), `XengNarration` + `XengNarrator`
+  (pha 0 mang `mxa` + `rh`; 🔴 pha 3 mang `r` + `p` chỉ khi ván đã khoá và đồng hồ DB qua `reveals_at`; pha 4 chỉ khi đã quyết toán: `r`, `gwr`, `rh` có ván
+  này, rồi `pfe` từng người, rồi số dư), `XengRoom` (chép phòng Roulette), `XengSession` + `XengGame` (vào bàn/`glt`, cược, rời, chat), `XengRest` +
+  `XengHistory` (lịch sử `ktrng_3985`, top ngày, danh sách bàn), `XengHosting`; `Program.cs` thêm 4 dòng. `Platform.Infrastructure/Games/Xeng/
+  XengHistoryStore` (lịch sử người chơi quyết toán lại bằng luật, top ngày, tên người cược cho bảng JACKPOT `jpn`).
+- **Khác Roulette, theo hợp đồng:** kết quả "không rõ" của một lô ⇒ KHÔNG trả gì (client hết 3 s ⇒ Panic ⇒ `glt` ⇒ `mst` đọc DB; quy tắc 10, 19) — Roulette
+  trả `ep 0031` ở chỗ này, báo lead xem lại, không sửa ở làn này. Lỗi dựng khung SAU khi tiền đã vào ⇒ cũng không trả gì (trả 0031 thì client trả phỉnh trong
+  khi tiền đã thu). Bản sao cùng mã lệnh trên cùng socket ⇒ để câu trả lời của lệnh đầu. Ván đã khoá KHÔNG bị "giữ" ở pha 2 (đèn chạy đúng `reveals_at`
+  dù người lái làm gì); chỉ ván còn mở/đang huỷ mới giữ.
+- **Kiểm:** `XengBetWriterTests` 10 (đơn vị: gửi lại cùng khoá, đọc số phận khi ván đã khoá, dừng giữa lúc "có thể đã ghi" ⇒ `Unknown`, trùng/khác tổng dưới
+  một mã lệnh, hai người cùng mã lệnh là hai lệnh, lô của ván sau giữ thứ tự); `XengGatewayTests` 6 (host thật, DB thật, socket như client: vào bàn đủ ô,
+  hai `cbr` cho hai mã lệnh cùng tổng mà tiền thu một lần, pha 2 không `r`/`p`/`gwr`, pha 3 có `r` + `p`, pha 4 `gwr` + `rh`, `pfe` khớp sổ cái; set kết
+  quả LUCKY hai BAR ⇒ `r = "5|20:11,6,4"`, trả 127.000; `glt` từng pha; huỷ-hoàn không bao giờ lên pha 3; bốn kiểu lệnh client không gửi ⇒ `ep 0031` đúng
+  mã lệnh, bản sao trả một lần; REST lịch sử/danh sách/top). Mã Cc30/Sicbo/Baccarat/Roulette không đổi một dòng (`git diff` rỗng); bài cổng của ba game đó
+  (host giờ chạy cả Xèng bên cạnh): 31 bài — lượt đầu 29 xanh, mất 31 phút vì cụm PG thử dùng chung đang quá tải; 2 bài Roulette đỏ (một lần hết giờ đọc
+  của Npgsql; một lệnh set kết quả rơi sang ván sau vì cả chuỗi thao tác của bài dài hơn pha cược ngắn) — chạy lại CÙNG bản build: 2/2 xanh trong 1 phút 47.
+- **Ghi chú vận hành:** câu log "không có dòng công tắc" của người lái giờ nói V250 (bản chép còn nhắc V190 của Roulette — bắt khi soát chữ còn sót).
+
 ## 2026-11-06 — Xèng (gid 404): khung dây và thân REST (bước D; nhánh `game/xeng`, chưa gộp)
 
 - **Việc:** `Platform.Protocol/Xeng/XengFrames.cs` (`XengWire`, bàn `nlr`/`mst` với `rob`, `gr`, `mxa`, `s`, `j`, `rh`; `tsu`, `tbr`, `psu`, hàng người
