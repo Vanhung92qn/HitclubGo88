@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B6: REST — lịch sử cược tính đúng lượt miễn phí, lịch sử nổ hũ, danh sách hũ công khai (nhánh `game/bigslot`)
+
+- **Việc:** `fetchSlotMachineHistory` (họ): `money` = mọi thứ lượt trả (`won + bonus_won + jackpot_won`, như `mX`), `totalBet` = số thật rời ví
+  (0 với lượt miễn phí), `numLines` = số dòng đã chơi (lượt miễn phí chơi dòng của lượt đã trúng nó). Lệnh mới `fetchSlotJackpotHistory`
+  (Define.ts:1227, `TT/ASJackpotHistoryView.ts:70-98`): các lượt nổ hũ của game, mới nhất trước, `{displayName, betting, money = tiền hũ,
+  description "Nổ Hũ" (chuỗi), createdTime}`, `count` đủ mọi lần nổ; chỉ mục `ix_slot_spin_pop (game_id, id DESC) WHERE jackpot_won > 0` thêm vào
+  V220 (chưa gộp, chưa deploy; DB test dựng lại từ đầu mỗi lần chạy). `jackpot/all`: ba dòng 204 tự có khi công tắc mở — không đổi mã, thêm bài kiểm.
+- **Hiện vật:** `BigSlotEndpointContractTests` 3/3 qua API thật trên PostgreSQL 18 cục bộ: lượt thắng, lượt Scatter 10 dòng, lượt miễn phí có vòng
+  thưởng (`totalBet` 0, `numLines` 10, `money` = tiền vòng thưởng), mới nhất trước; hai lần nổ ở hai mức của hai người, mới nhất trước, `money` là tiền
+  hũ (lượt nổ còn ăn dòng hai Jackpot — không cộng vào), trang quá cuối vẫn là mảng, game khác tách riêng; danh sách công khai có ba dòng 204 khi mở,
+  không có khi đóng. Hồi quy `SlotEndpointContractTests` 4/4. Không đột biến (đường đọc, không tiền — theo kế hoạch §11).
+- **Đánh đổi:** `fetchTopSlotMachine` (Thủy Cung sẽ dùng) vẫn xếp theo `won + jackpot_won` để dùng được chỉ mục `ix_slot_spin_top` của Mini Slot;
+  làm Thủy Cung (có vòng thưởng) thì cần chỉ mục theo `won + bonus_won + jackpot_won`.
+
+---
+
 ## 2026-11-06 — Slot lớn B5: khung dây Thần Tài (1300, 1302, 1304, 1306, 1307, 1309) ở cả hai mã hoá (nhánh `game/bigslot`)
 
 - **Việc:** `BigSlotFrames` (Protocol) dựng khung đúng như client Thần Tài đọc, mọi tên viết tay: 1300 có `ls` 25 dòng (`poss` 5 hàng), `Js` mỗi

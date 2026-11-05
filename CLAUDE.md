@@ -553,5 +553,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | khung dây của một bản slot lớn (đăng ký kèm quay miễn phí + X2, quay thử, lật X2) / phần dây chung của họ slot lớn | `IBigSlotWire` (`ThanTaiWire`) / `BigSlotWires` | | khung slot lớn đúng như client đọc (1300 có `fss`, `lss`, `taxes`; 1302/1307 có `crd` mỗi dòng, `MG`, `lsp`; 1304 có `gid` mỗi dòng) / mã lệnh riêng của họ | `BigSlotFrames` / `BigSlotWire` (`Gamble` 1306 · `Trial` 1307 · `GambleStop` 1309) |
 | quay thử (mức thử: không tiền, không dòng DB, nổ thì hiện mầm hũ) / lệnh của nó | `SlotTrialSpin` / `SlotTrialCommand` (1307, `SlotPool.Seed`) | | lật X2 / dừng X2 (không trả lời; dừng không được thì lượt quay kế hoặc vòng quét trả) | `SlotGambleCommand` (1306) / `SlotGambleStopCommand` (1309) |
 | quay miễn phí còn lại của một người ở từng mức (cho `fss` của 1300) | `SlotFreeSpinsLeft` (`SlotSpinStore.ReadFreeSpinsAsync`) | | thuế X2 client hiện (chỉ để hiện; tiền tính bằng 198/100) | `BigSlotWire.Tax` |
+| lịch sử nổ hũ của một bản slot (`fetchSlotJackpotHistory`, mới nhất trước) | `SlotHistoryStore.ReadPopsAsync` (`ix_slot_spin_pop`) | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

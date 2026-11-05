@@ -46,6 +46,9 @@ ALTER TABLE game.slot_spin
 
 GRANT INSERT (free_spin, free_spins_won, free_spins_left, bonus_multiplier, bonus_items, bonus_won) ON game.slot_spin TO platform_app;
 
+-- A game's pops, newest first: the big slots' jackpot history (fetchSlotJackpotHistory). Pops are rare, so this stays small.
+CREATE INDEX ix_slot_spin_pop ON game.slot_spin (game_id, id DESC) WHERE jackpot_won > 0;
+
 -- ---------------------------------------------------------------------------------------------------
 -- Free spins (Q7): what a player has left at a game and stake, and the lines they play. Spent by the next spins at that stake,
 -- in their transactions; never deleted - a row at zero waits for the next award.
