@@ -85,7 +85,6 @@ internal sealed partial class SlotBotDriver(
     private DateTimeOffset? _lastTick;
     private DateTimeOffset? _summaryAt;
     private long _spins;
-    private long _pops;
     private long _contributed;
 
     /// <summary>Whether this host drives the bots now.</summary>
@@ -182,7 +181,7 @@ internal sealed partial class SlotBotDriver(
         if (_summaryAt is not { } summary || now - summary >= SummaryEvery)
         {
             _summaryAt = now;
-            Log.Summary(logger, _spins, _pops, _contributed);
+            Log.Summary(logger, _spins, _contributed);
         }
 
         return spun;
@@ -207,7 +206,6 @@ internal sealed partial class SlotBotDriver(
 
         var index = able[random.NextBelow(able.Count)];
         var bot = bots[index];
-        var pop = random.NextBelow(PerMillion) < pool.PopPerMillion;
         var order = new SlotSpinOrder(
             await store.NextSpinIdAsync(cancellationToken).ConfigureAwait(false),
             Guid.NewGuid(),
@@ -216,7 +214,7 @@ internal sealed partial class SlotBotDriver(
             bot.LoginId,
             pool.Stake,
             pool.Lines,
-            new SlotBotTerms(pool.Contribution, pop));
+            new SlotBotTerms(pool.Contribution));
 
         for (var attempt = 1; ; attempt++)
         {
@@ -228,12 +226,6 @@ internal sealed partial class SlotBotDriver(
                     bots[index] = bot with { Balance = bot.Balance - taken.TotalBet + taken.Paid };
                     _spins++;
                     _contributed += pool.Contribution;
-                    if (taken.Jackpot)
-                    {
-                        _pops++;
-                        Log.Popped(logger, pool.GameId, pool.Stake, bot.PlayerId, taken.JackpotWon);
-                    }
-
                     return true;
                 }
 
@@ -483,11 +475,8 @@ internal sealed partial class SlotBotDriver(
         [LoggerMessage(EventId = 5, Level = LogLevel.Error, Message = "A bot's spin of game {GameId} at {Stake} by player {PlayerId} was refused: {Refusal}. Nothing was written.")]
         public static partial void SpinRefused(ILogger logger, short gameId, long stake, long playerId, SlotSpinRefusal refusal);
 
-        [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "A bot popped the jackpot of game {GameId} at {Stake}: player {PlayerId} won {JackpotWon}.")]
-        public static partial void Popped(ILogger logger, short gameId, long stake, long playerId, long jackpotWon);
-
-        [LoggerMessage(EventId = 7, Level = LogLevel.Information, Message = "The mini slots' bots since this host started: {Spins} spins, {Pops} pops, {Contributed} put in the jackpots.")]
-        public static partial void Summary(ILogger logger, long spins, long pops, long contributed);
+        [LoggerMessage(EventId = 7, Level = LogLevel.Information, Message = "The mini slots' bots since this host started: {Spins} spins, {Contributed} put in the jackpots.")]
+        public static partial void Summary(ILogger logger, long spins, long contributed);
 
         [LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "The mini slots' bot switches could not be read: no bot spins until they are.")]
         public static partial void SwitchesNotRead(ILogger logger, Exception exception);

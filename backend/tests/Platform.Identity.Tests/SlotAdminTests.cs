@@ -1,11 +1,14 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Games.Slots;
+using Games.Slots.DragonBall;
 using Games.Slots.KimCuong;
 using Games.Slots.MiniPoker;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots;
@@ -158,6 +161,9 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(MiniPokerMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(999, true, actor, "smokeadmin", Ip, Ct));
+        // A bot never pops: no order is a bot's, its name finds no player (V175).
+        Assert.Equal(SlotOrderResult.NoSuchPlayer, await h.Admin.OrderAsync(MiniPokerMachine.Gid, bot.Username, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(0L, await h.Db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_force WHERE player_id = {bot.Test.Id}"));
         Assert.True(await h.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {MiniPokerMachine.Gid}"));
 
         // A player's spin, then a bot's with its share of the jackpot.
@@ -208,6 +214,154 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(SlotOrderResult.Ok, await open.Admin.SetBotsAsync(MiniPokerMachine.Gid, false, other, "smokeadmin", Ip, Ct));
         Assert.False(await open.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {MiniPokerMachine.Gid}"));
     }
+
+    [Fact]
+    public async Task The_watch_shows_who_plays_now_with_their_day_and_leaves_the_bots_out()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var a = await h.PlayerAsync();
+        var b = await h.PlayerAsync();
+        var c = await h.PlayerAsync();
+        var bot = await h.BotAsync();
+        await h.LabelAsync(c, 6);
+
+        // Noon in Vietnam: every spin below is of one business day, whatever the clock of the run.
+        var now = Vietnam(2026, 11, 5, 12, 0, 0);
+        var mine = new List<long>();
+        foreach (var seconds in new[] { 120, 90, 60 })
+        {
+            var spun = (await h.SpinAsync(a, MiniPokerMachine.Gid)).Taken!;
+            await h.SpunAtAsync(spun.SpinId, now.AddSeconds(-seconds));
+            mine.Add(spun.SpinId);
+        }
+
+        // b spun ten minutes ago: of the day, not playing now. The bot spun fifteen seconds ago: counted, never listed.
+        await h.SpunAtAsync((await h.SpinAsync(b, MiniPokerMachine.Gid)).Taken!.SpinId, now.AddMinutes(-10));
+        await h.SpunAtAsync((await h.SpinAsync(c, KimCuongMachine.Gid)).Taken!.SpinId, now.AddSeconds(-30));
+        await h.SpunAtAsync((await h.BotSpinAsync(bot, MiniPokerMachine.Gid, contribution: 11)).Taken!.SpinId, now.AddSeconds(-15));
+
+        using var watch = JsonDocument.Parse(await h.Admin.WatchAsync(null, now, new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5), Ct));
+        var root = watch.RootElement;
+        var live = root.GetProperty("live");
+        Assert.Equal(1, live.GetProperty("botsActive").GetInt32());
+        var botsByGame = live.GetProperty("botsByGame").EnumerateObject().ToDictionary(g => g.Name, g => g.Value.GetInt32());
+        Assert.Equal(new Dictionary<string, int> { ["199"] = 1 }, botsByGame);
+        var players = live.GetProperty("players").EnumerateArray().ToList();
+        Assert.Equal([c.Test.Id, a.Test.Id], players.Select(p => p.GetProperty("playerId").GetInt64()));
+        Assert.True(players[0].GetProperty("test").GetBoolean());
+        Assert.Equal(KimCuongMachine.Gid, players[0].GetProperty("gameId").GetInt16());
+
+        var row = players[1];
+        Assert.False(row.GetProperty("test").GetBoolean());
+        Assert.Equal(MiniPokerMachine.Gid, row.GetProperty("gameId").GetInt16());
+        Assert.Equal(3, row.GetProperty("spins").GetInt32());
+        var bet = await h.Db.ScalarAsync<long>($"SELECT sum(total_bet)::bigint FROM game.slot_spin WHERE player_id = {a.Test.Id}");
+        var paid = await h.Db.ScalarAsync<long>($"SELECT sum(won + jackpot_won)::bigint FROM game.slot_spin WHERE player_id = {a.Test.Id}");
+        Assert.Equal(bet, row.GetProperty("bet").GetInt64());
+        Assert.Equal(paid, row.GetProperty("paid").GetInt64());
+        Assert.Equal(paid - bet, row.GetProperty("net").GetInt64());
+        Assert.Equal(Enumerable.Reverse(mine), row.GetProperty("recent").EnumerateArray().Select(s => s.GetProperty("id").GetInt64()));
+
+        // Today game by game: the people's spins, the bot's left out; every mini slot listed, those nobody spun too.
+        var today = root.GetProperty("todayByGame").EnumerateArray().ToDictionary(g => g.GetProperty("gameId").GetInt16());
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongMachine.Gid, DragonBallMachine.Gid], today.Keys);
+        Assert.Equal(4, today[MiniPokerMachine.Gid].GetProperty("spins").GetInt32());
+        Assert.Equal(2, today[MiniPokerMachine.Gid].GetProperty("players").GetInt32());
+        Assert.Equal(
+            await h.Db.ScalarAsync<long>($"SELECT sum(total_bet - won - jackpot_won)::bigint FROM game.slot_spin WHERE game_id = {MiniPokerMachine.Gid} AND player_id IN ({a.Test.Id}, {b.Test.Id})"),
+            today[MiniPokerMachine.Gid].GetProperty("houseNet").GetInt64());
+        Assert.Equal(1, today[KimCuongMachine.Gid].GetProperty("spins").GetInt32());
+        Assert.Equal(0, today[DragonBallMachine.Gid].GetProperty("spins").GetInt32());
+
+        // The tiles: every mini slot, its switch, its jackpots.
+        var games = root.GetProperty("games").EnumerateArray().ToList();
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongMachine.Gid, DragonBallMachine.Gid], games.Select(g => g.GetProperty("gameId").GetInt16()));
+        Assert.True(games[0].GetProperty("open").GetBoolean());
+        Assert.False(games[2].GetProperty("open").GetBoolean());
+        Assert.Equal(3, games[0].GetProperty("jackpots").GetArrayLength());
+
+        // The readers are admin_board_reader's, run by the backoffice and by no runtime role.
+        Assert.Equal(
+            "admin_slot_games:admin_board_reader:definer|admin_slot_live:admin_board_reader:definer|admin_slot_period:admin_board_reader:definer",
+            await h.Db.ScalarAsync<string>(
+                """
+                SELECT string_agg(p.proname || ':' || r.rolname || ':' || CASE WHEN p.prosecdef THEN 'definer' ELSE 'invoker' END, '|' ORDER BY p.proname)
+                  FROM pg_proc AS p JOIN pg_roles AS r ON r.oid = p.proowner
+                 WHERE p.pronamespace = 'game'::regnamespace AND p.proname IN ('admin_slot_games', 'admin_slot_live', 'admin_slot_period')
+                """));
+        Assert.False(await h.Db.ScalarAsync<bool>(
+            "SELECT bool_or(has_function_privilege('platform_app', p.oid, 'EXECUTE')) FROM pg_proc AS p WHERE p.pronamespace = 'game'::regnamespace AND p.proname IN ('admin_slot_games', 'admin_slot_live', 'admin_slot_period')"));
+    }
+
+    [Fact]
+    public async Task The_period_counts_each_business_day_by_the_calendar_and_a_rolled_up_day_once()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var a = await h.PlayerAsync();
+        var b = await h.PlayerAsync();
+        var bot = await h.BotAsync();
+
+        // Every spin of the game pays nothing: what the house keeps of each is its bet, 100.
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(MiniPokerMachine.Gid, 10_000, actor, "smokeadmin", Ip, Ct));
+
+        // 2 November is rolled up: five spins of a's that left the house 2,000, two of b's that won 5,000. A raw spin of that day
+        // still there (not yet deleted) is never counted again.
+        await h.RollUpAsync(new DateOnly(2026, 11, 2), (a, 5, 1_000, 3_000), (b, 2, 5_000, 0));
+        await h.SpunAtAsync((await h.SpinAsync(a, MiniPokerMachine.Gid)).Taken!.SpinId, Vietnam(2026, 11, 2, 12, 0, 0));
+
+        // Thirty seconds either side of midnight in Vietnam: two business days. The bot's spin is never the people's.
+        await h.SpunAtAsync((await h.SpinAsync(a, MiniPokerMachine.Gid)).Taken!.SpinId, Vietnam(2026, 11, 3, 23, 59, 30));
+        await h.SpunAtAsync((await h.SpinAsync(a, MiniPokerMachine.Gid)).Taken!.SpinId, Vietnam(2026, 11, 4, 0, 0, 30));
+        await h.SpunAtAsync((await h.BotSpinAsync(bot, MiniPokerMachine.Gid, contribution: 11)).Taken!.SpinId, Vietnam(2026, 11, 4, 0, 1, 0));
+
+        using var watch = JsonDocument.Parse(await h.Admin.WatchAsync(
+            MiniPokerMachine.Gid, Vietnam(2026, 11, 5, 12, 0, 0), new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 4), Ct));
+        var period = watch.RootElement.GetProperty("period");
+        Assert.Equal("2026-11-02", period.GetProperty("rolledUpDay").GetString());
+
+        var days = period.GetProperty("days").EnumerateArray().ToList();
+        Assert.Equal(["2026-11-02", "2026-11-03", "2026-11-04"], days.Select(d => d.GetProperty("day").GetString()));
+        Assert.True(days[0].GetProperty("rolled").GetBoolean());
+        Assert.Equal(7, days[0].GetProperty("spins").GetInt32());
+        Assert.Equal(2, days[0].GetProperty("players").GetInt32());
+        Assert.Equal(2_000 - 5_000, days[0].GetProperty("houseNet").GetInt64());
+        Assert.Equal(JsonValueKind.Null, days[0].GetProperty("bet").ValueKind);
+        Assert.Equal(JsonValueKind.Null, days[0].GetProperty("paid").ValueKind);
+        foreach (var day in days.Skip(1))
+        {
+            Assert.False(day.GetProperty("rolled").GetBoolean());
+            Assert.Equal(1, day.GetProperty("spins").GetInt32());
+            Assert.Equal(100, day.GetProperty("bet").GetInt64());
+            Assert.Equal(0, day.GetProperty("paid").GetInt64());
+            Assert.Equal(100, day.GetProperty("houseNet").GetInt64());
+        }
+
+        var totals = period.GetProperty("totals");
+        Assert.Equal(9, totals.GetProperty("spins").GetInt32());
+        Assert.Equal(2, totals.GetProperty("players").GetInt32());
+        Assert.Equal(200, totals.GetProperty("bet").GetInt64());
+        Assert.Equal(2_000 - 5_000 + 200, totals.GetProperty("houseNet").GetInt64());
+        Assert.Equal(1, period.GetProperty("games").GetArrayLength());
+
+        // Each person, the best for them first: b won 5,000 (rolled up only: no bet, no last spin); a lost the 2,000 rolled up
+        // and the 200 since, bet 200 on the days not rolled up, last spun just after midnight. The bot is nobody's.
+        var people = period.GetProperty("players").EnumerateArray().ToList();
+        Assert.Equal([b.Test.Id, a.Test.Id], people.Select(p => p.GetProperty("playerId").GetInt64()));
+        Assert.Equal(5_000, people[0].GetProperty("net").GetInt64());
+        Assert.Equal(2, people[0].GetProperty("spins").GetInt32());
+        Assert.Equal(JsonValueKind.Null, people[0].GetProperty("bet").ValueKind);
+        Assert.Equal(JsonValueKind.Null, people[0].GetProperty("lastAt").ValueKind);
+        Assert.Equal(-2_200, people[1].GetProperty("net").GetInt64());
+        Assert.Equal(7, people[1].GetProperty("spins").GetInt32());
+        Assert.Equal(200, people[1].GetProperty("bet").GetInt64());
+        Assert.Equal(0, people[1].GetProperty("paid").GetInt64());
+        Assert.Equal(Vietnam(2026, 11, 4, 0, 0, 30), people[1].GetProperty("lastAt").GetDateTimeOffset());
+        Assert.Equal([MiniPokerMachine.Gid], people[1].GetProperty("games").EnumerateArray().Select(g => g.GetInt16()));
+    }
+
+    private static DateTimeOffset Vietnam(int year, int month, int day, int hour, int minute, int second) =>
+        new DateTimeOffset(year, month, day, hour, minute, second, TimeSpan.FromHours(7)).ToUniversalTime();
 
     private sealed record Player(string Username, TestPlayer Test);
 
@@ -267,10 +421,57 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         public async Task<SlotSpinResult> BotSpinAsync(Player bot, short game, long contribution)
         {
-            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, bot.Test.Id, bot.Test.LoginId, 100, OneLine, new SlotBotTerms(contribution, Pop: false));
+            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, bot.Test.Id, bot.Test.LoginId, 100, OneLine, new SlotBotTerms(contribution));
             var result = await Store.SpinAsync(spin, Ct);
             Assert.NotNull(result.Taken);
             return result;
+        }
+
+        /// <summary>Moves a spin to a moment of the test's choosing: the watch reads only the moments it is given.</summary>
+        public async Task SpunAtAsync(long spinId, DateTimeOffset at)
+        {
+            await using var move = Db.Admin.CreateCommand(
+                string.Create(CultureInfo.InvariantCulture, $"UPDATE game.slot_spin SET created_at = '{at.UtcDateTime:yyyy-MM-ddTHH:mm:ss}Z' WHERE id = {spinId}"));
+            Assert.Equal(1, await move.ExecuteNonQueryAsync(Ct));
+        }
+
+        public async Task LabelAsync(Player player, short label)
+        {
+            await using var set = Db.Admin.CreateCommand($"UPDATE identity.player SET label = {label} WHERE id = {player.Test.Id}");
+            Assert.Equal(1, await set.ExecuteNonQueryAsync(Ct));
+        }
+
+        /// <summary>
+        /// A business day rolled up as the compactor does it (report.roll_up_day): its day row and its players' rows in one
+        /// transaction, a mini slot's position being its spins' net — "lost" what the house kept, "won" what it paid over the bets.
+        /// </summary>
+        public async Task RollUpAsync(DateOnly day, params (Player Who, int Spins, long Won, long Lost)[] rows)
+        {
+            var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
+            var values = string.Join(", ", rows.Select(r => string.Create(
+                CultureInfo.InvariantCulture,
+                $"({r.Who.Test.Id}, {MiniPokerMachine.Gid}, '{day:yyyy-MM-dd}', {r.Spins}, 0, {r.Lost}, 0, 0, {r.Won}, {r.Lost}, 0, 0)")));
+            await using var connection = await Db.Admin.OpenConnectionAsync(Ct);
+            await using var transaction = await connection.BeginTransactionAsync(Ct);
+            await using (var rollup = new NpgsqlCommand(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"INSERT INTO report.rollup_day (business_day, day_from, day_until, positions, rolled_by) VALUES ('{day:yyyy-MM-dd}', '{calendar.StartOf(day).UtcDateTime:yyyy-MM-ddTHH:mm:ss}Z', '{calendar.StartOf(day.AddDays(1)).UtcDateTime:yyyy-MM-ddTHH:mm:ss}Z', {rows.Length}, 'the tests')"),
+                connection,
+                transaction))
+            {
+                await rollup.ExecuteNonQueryAsync(Ct);
+            }
+
+            await using (var positions = new NpgsqlCommand(
+                "INSERT INTO report.player_day (player_id, game_id, business_day, rounds, voided_rounds, staked, voided, refunded, won, lost, rake, table_stake) VALUES " + values,
+                connection,
+                transaction))
+            {
+                await positions.ExecuteNonQueryAsync(Ct);
+            }
+
+            await transaction.CommitAsync(Ct);
         }
 
         public async Task<long> InsertAdminAsync()

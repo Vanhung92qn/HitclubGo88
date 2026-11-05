@@ -1481,6 +1481,109 @@ export interface SlotBoard {
   orders: SlotOrderRow[]
 }
 
+// The watch (V174, GET /api/admin/slots/watch): the people only, never a bot. "houseNet" is the bets less what the spins paid,
+// the jackpot's pops included: above 0 the house kept money. A player's "net" is theirs: above 0 they won.
+export interface SlotJackpot {
+  stake: number
+  seed: number
+  amount: number
+}
+
+export interface SlotGameTile {
+  gameId: number
+  open: boolean
+  botsOn: boolean
+  autoLoseBp: number
+  jackpots: SlotJackpot[]
+}
+
+export interface SlotLiveSpin {
+  id: number
+  stake: number
+  bet: number
+  symbols: number[]
+  won: number
+  jackpotWon: number
+  source: number
+  at: string
+}
+
+export interface SlotLivePlayer {
+  playerId: number
+  username: string
+  displayName: string | null
+  test: boolean
+  gameId: number
+  spins: number
+  bet: number
+  paid: number
+  net: number
+  lastAt: string
+  recent: SlotLiveSpin[]
+}
+
+export interface SlotPeriodNumbers {
+  spins: number
+  players: number
+  bet: number
+  paid: number
+  houseNet: number
+}
+
+// A day rolled up keeps its spins and nets, not its bets: bet and paid are null for it.
+export interface SlotPeriodDay {
+  day: string
+  rolled: boolean
+  spins: number
+  players: number
+  bet: number | null
+  paid: number | null
+  houseNet: number
+}
+
+export interface SlotPeriodGame extends SlotPeriodNumbers {
+  gameId: number
+}
+
+// Everyone who spun in the span (the 300 who spun the most). bet and paid count only the days not rolled up, null when
+// all of theirs are; lastAt is a raw spin's, null likewise.
+export interface SlotPeriodPlayer {
+  playerId: number
+  username: string
+  displayName: string | null
+  test: boolean
+  games: number[]
+  spins: number
+  bet: number | null
+  paid: number | null
+  net: number
+  lastAt: string | null
+}
+
+export interface SlotPeriod {
+  rolledUpDay: string | null
+  totals: SlotPeriodNumbers
+  days: SlotPeriodDay[]
+  games: SlotPeriodGame[]
+  players: SlotPeriodPlayer[]
+}
+
+export interface SlotWatch {
+  now: string
+  today: string
+  games: SlotGameTile[]
+  // botsByGame: bots spinning now, by game id ("199"); a game none spins is not listed.
+  live: { botsActive: number; botsByGame: Record<string, number>; players: SlotLivePlayer[] }
+  todayByGame: SlotPeriodGame[]
+  period: SlotPeriod
+}
+
+// game: one mini slot, or undefined for all three; from, to: yyyy-MM-dd business days, at most 92 of them.
+export async function getSlotWatch(game: number | undefined, from: string, to: string): Promise<Result<SlotWatch>> {
+  const res = await fetch(`/api/admin/slots/watch?${game ? `game=${game}&` : ''}from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SlotWatch } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // from, to: yyyy-MM-dd business days, at most 62 of them.
 export async function getSlotBoard(id: number, from: string, to: string): Promise<Result<SlotBoard>> {
   const res = await fetch(`/api/admin/slots/${id}/board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })

@@ -12,7 +12,7 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Games.Slots;
 
 /// <summary>A spin as a command asks it. <paramref name="SpinId"/> and <paramref name="RequestId"/> are taken once, and kept for every attempt of that command.</summary>
-/// <param name="Bot">A bot's spin only (docs/THIET-KE-MINI-SLOT.md §12): what it puts in the jackpot, and whether it pops; null for a player's.</param>
+/// <param name="Bot">A bot's spin only (docs/THIET-KE-MINI-SLOT.md §12): what it puts in the jackpot; null for a player's. A bot's spin never pops.</param>
 public sealed record SlotSpinOrder(long SpinId, Guid RequestId, short GameId, long PlayerId, long LoginId, long Stake, IReadOnlyList<int> Lines, SlotBotTerms? Bot = null);
 
 /// <summary>
@@ -20,8 +20,7 @@ public sealed record SlotSpinOrder(long SpinId, Guid RequestId, short GameId, lo
 /// now and then a bot pops it as a player would. Taken out of the bet the house keeps; the bot's own bet and pay are a player's.
 /// </summary>
 /// <param name="Contribution">What the spin puts in the jackpot in place of the pool's rate: 1 to the whole bet.</param>
-/// <param name="Pop">Whether the spin pops the jackpot (a forced pop, <see cref="OutcomeSource.Forced"/>).</param>
-public sealed record SlotBotTerms(long Contribution, bool Pop);
+public sealed record SlotBotTerms(long Contribution);
 
 /// <summary>Why a spin was refused. Nothing was written.</summary>
 public enum SlotSpinRefusal
@@ -208,21 +207,30 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             throw new SpinRefusedException(SlotSpinRefusal.InsufficientFunds);
         }
 
-        // A bot's pop is its own lever and consumes no order: one an operator placed for the bot waits for its next spin. Like
-        // an operator's order it stands before the auto-lose (docs/THIET-KE-MINI-SLOT.md §8, §12), and like every lever it
-        // needs the lab gate, asked again here whatever was asked before the transaction.
-        if (order.Bot is { Pop: true } && !IdentityOptions.RegistrationClosed(configuration))
+        // A bot never pops the jackpot (owner, 2026-11-05: "Không cho bot nổ luôn"): it takes no order, and a draw that would pop
+        // is drawn again. Its spins only feed the jackpot; the auto-lose is the game's, a bot's spins too.
+        SpinLevers levers;
+        long? forceId = null;
+        if (order.Bot is not null)
         {
-            throw new SpinRefusedException(SlotSpinRefusal.NotAllowed);
+            levers = new SpinLevers(null, await ReadAutoLoseAsync(context, order, cancellationToken).ConfigureAwait(false), NeverPops: true);
+        }
+        else if (IdentityOptions.RegistrationClosed(configuration))
+        {
+            (levers, forceId) = await ReadLeversAsync(context, order, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            levers = SpinLevers.None;
         }
 
-        var (levers, forceId) = order.Bot is { Pop: true }
-            ? (new SpinLevers(new SpinForce(null), 0), null)
-            : IdentityOptions.RegistrationClosed(configuration)
-                ? await ReadLeversAsync(context, order, cancellationToken).ConfigureAwait(false)
-                : (SpinLevers.None, null);
         var chosen = SpinChooser.Choose(machine, random, order.Stake, order.Lines, levers);
         var outcome = machine.Evaluate(chosen.Symbols, order.Stake, order.Lines);
+        if (order.Bot is not null && outcome.Jackpot)
+        {
+            // The chooser never gives a bot a pop; were it ever to, nothing is written (CLAUDE.md rule 16).
+            throw new InvalidOperationException($"A bot's spin {order.SpinId} of game {order.GameId} would pop the jackpot.");
+        }
 
         // The pool holds its seed at the least, its first spin included: what a player is shown is what a pop pays. A
         // pop pays all of it, this spin's contribution with it, and the house brings it back to its seed in the same breath.
@@ -277,19 +285,18 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         return (postings, new SlotSpinTaken(order.SpinId, order.GameId, order.Stake, totalBet, chosen.Symbols, outcome.Lines, outcome.Won, jackpotWon));
     }
 
+    /// <summary>The game's auto-lose, in parts of ten thousand of its spins; 0 for none.</summary>
+    private static async Task<int> ReadAutoLoseAsync(LedgerTransactionContext context, SlotSpinOrder order, CancellationToken cancellationToken)
+    {
+        await using var lever = context.CreateCommand("SELECT l.auto_lose_bp FROM game.slot_lever AS l WHERE l.game_id = $1");
+        lever.Parameters.Add(Smallint(order.GameId));
+        return await lever.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is int bp ? bp : 0;
+    }
+
     /// <summary>The game's auto-lose and the order waiting for this player, locked: another spin of theirs waits to see it consumed.</summary>
     private static async Task<(SpinLevers Levers, long? ForceId)> ReadLeversAsync(LedgerTransactionContext context, SlotSpinOrder order, CancellationToken cancellationToken)
     {
-        var autoLoseBp = 0;
-        await using (var lever = context.CreateCommand("SELECT l.auto_lose_bp FROM game.slot_lever AS l WHERE l.game_id = $1"))
-        {
-            lever.Parameters.Add(Smallint(order.GameId));
-            if (await lever.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is int bp)
-            {
-                autoLoseBp = bp;
-            }
-        }
-
+        var autoLoseBp = await ReadAutoLoseAsync(context, order, cancellationToken).ConfigureAwait(false);
         await using var force = context.CreateCommand(
             """
             SELECT f.id, f.symbols
@@ -364,7 +371,7 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             CultureInfo.InvariantCulture,
             $"slot spin {order.RequestId:N}: game {order.GameId} player {order.PlayerId} login {order.LoginId} stake {order.Stake} lines {string.Join(',', order.Lines.Order())}");
         return order.Bot is { } bot
-            ? spin + string.Create(CultureInfo.InvariantCulture, $" bot contribution {bot.Contribution} pop {(bot.Pop ? 1 : 0)}")
+            ? spin + string.Create(CultureInfo.InvariantCulture, $" bot contribution {bot.Contribution}")
             : spin;
     }
 
