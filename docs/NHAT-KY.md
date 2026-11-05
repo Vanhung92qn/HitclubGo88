@@ -59,8 +59,10 @@ Mục mới nhất ở trên cùng.
 - **Vá client #25 (Xèng chat mọi số dư):**
   - Phát hành `6e93948c71adde36 → b97cd339d17d2c55`; tệp bundle Xèng trên prod trùng sha256 với bản build.
   - Client `main` tua `84ce661e → 064f9f2f`.
-- **Công tắc 204, 404, 415 vẫn đóng.** Chủ dự án mở sau khi muốn thử (`game-switch <gid> open`, hoặc trang admin).
-  NHAT-KY của làn Xèng ghi ý chủ "sau deploy mở 404"; lần này chủ duyệt đề xuất "để đóng tới khi thử".
+- **Công tắc 204, 404, 415:** đóng lúc deploy (chủ duyệt "để đóng tới khi thử").
+  - Cùng ngày chủ dự án bảo "bạn hãy mở giúp tôi": lead chạy `game-switch <gid> open --by owner`.
+  - Ván #1 của Xèng và Keno mở ngay. Thần Tài quay từng lượt, không có ván.
+  - Log gamehost 2 phút đầu: 0 lỗi.
 - **Báo các làn:**
   - Sun Rồng: dấu `20261106020000…` của làn giờ đứng trước dấu đã có trên `main`, phải đổi sang sau `20261106042000`. V231 dựng lại từ V251 mới, mang đủ nhánh 19/21/22.
   - Thủy Cung (V223): cũng dựng nén từ V251 nếu thay năm hàm này.
