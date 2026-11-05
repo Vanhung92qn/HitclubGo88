@@ -68,6 +68,15 @@ public interface ISlotMachine
 
     /// <summary>The X2 a win of this version may be gambled on; null for a version without one.</summary>
     Gamble? Gamble => null;
+
+    /// <summary>Whether this version's scatters award free spins, kept for the player per stake (docs/THIET-KE-SLOT-LON.md Q7).</summary>
+    bool HasFreeSpins => false;
+
+    /// <summary>
+    /// Whether the jackpot bots spin this version (docs/THIET-KE-MINI-SLOT.md §12). The mini slots: yes. The big slots: not in
+    /// this lane (docs/THIET-KE-SLOT-LON.md Q14): their spins are not a bot's plan's.
+    /// </summary>
+    bool JackpotBots => true;
 }
 
 /// <summary>Every version of the family this server runs. Another version joins here, and nowhere else in the family.</summary>
@@ -78,6 +87,7 @@ public static class SlotMachines
         new MiniPoker.MiniPokerMachine(),
         new KimCuong.KimCuongMachine(),
         new DragonBall.DragonBallMachine(),
+        new ThanTai.ThanTaiMachine(),
     ];
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>

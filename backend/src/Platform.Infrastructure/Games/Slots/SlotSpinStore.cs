@@ -36,15 +36,37 @@ public enum SlotSpinRefusal
 }
 
 /// <summary>A spin taken and committed, as the wire tells it; read back the same when an earlier attempt committed it.</summary>
+/// <param name="TotalBet">What the spin is a bet of: the stake on each line it played. A free spin's left no wallet (<see cref="Free"/>).</param>
 /// <param name="Lines">The lines that paid; <see cref="LineWin.Jackpot"/> on the one that popped.</param>
 /// <param name="Won">What the lines paid.</param>
 /// <param name="JackpotWon">What the pool paid; zero without a pop.</param>
 public sealed record SlotSpinTaken(long SpinId, short GameId, long Stake, long TotalBet, IReadOnlyList<short> Symbols, IReadOnlyList<LineWin> Lines, long Won, long JackpotWon)
 {
-    /// <summary>What the client shows: <c>mX</c>.</summary>
-    public long Paid => Won + JackpotWon;
+    /// <summary>What the client shows: <c>mX</c>, the lines, the bonus round and the pool together.</summary>
+    public long Paid => Won + BonusWon + JackpotWon;
 
     public bool Jackpot => JackpotWon > 0;
+
+    /// <summary>A big slot's free spin: it spent one of the player's free spins at its stake, and its bet left no wallet.</summary>
+    public bool Free { get; init; }
+
+    /// <summary>The free spins its scatters awarded.</summary>
+    public int FreeSpinsWon { get; init; }
+
+    /// <summary>The free spins left at its game and stake once it was spun: 1302's <c>fss</c>.</summary>
+    public int FreeSpinsLeft { get; init; }
+
+    /// <summary>Its bonus round, drawn whole with it; null when it opened none.</summary>
+    public PickBonusRound? Bonus { get; init; }
+
+    /// <summary>What its bonus round paid.</summary>
+    public long BonusWon { get; init; }
+
+    /// <summary>The lines it played: the player's, or for a free spin the lines of the spin that awarded it. Empty: the order's.</summary>
+    public IReadOnlyList<int> PlayedLines { get; init; } = [];
+
+    /// <summary>What left the player's wallet: nothing for a free spin.</summary>
+    public long Charged => Free ? 0 : TotalBet;
 }
 
 /// <summary>A spin's fate: taken, or refused with nothing written.</summary>
@@ -89,7 +111,8 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
 
         if (order.Bot is { } bot)
         {
-            if (!IdentityOptions.RegistrationClosed(configuration))
+            // No jackpot bots for the big slots (docs/THIET-KE-SLOT-LON.md Q14): a bot's terms on one are refused, whoever builds them.
+            if (!IdentityOptions.RegistrationClosed(configuration) || !machine.JackpotBots)
             {
                 return SlotSpinResult.Refused(SlotSpinRefusal.NotAllowed);
             }
@@ -129,7 +152,7 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
                     {
                         // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
                         taken = null;
-                        var (postings, spin) = await TakeAsync(context, machine, order, pool, totalBet, now, main, house, jackpot, balances, ct).ConfigureAwait(false);
+                        var (postings, spin) = await TakeAsync(context, machine, order, pool, orderedBet: totalBet, now, main, house, jackpot, balances, ct).ConfigureAwait(false);
                         taken = spin;
                         return postings;
                     },
@@ -161,7 +184,7 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         ISlotMachine machine,
         SlotSpinOrder order,
         PoolRow pool,
-        long totalBet,
+        long orderedBet,
         DateTimeOffset now,
         AccountId main,
         AccountId house,
@@ -203,7 +226,18 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             }
         }
 
-        if (balances[main] < totalBet)
+        // A big slot's free spins at this stake, locked: a spin that finds one left spends it, on the lines of the spin that won
+        // it, whatever lines the client names; it leaves no wallet, the house betting in its place (docs/THIET-KE-SLOT-LON.md Q7, Q8).
+        // Two spins of one player never race here: the main account is locked first by both.
+        var free = machine.HasFreeSpins ? await ReadFreeSpinsAsync(context, order, cancellationToken).ConfigureAwait(false) : null;
+        var spendsOne = free is { Remaining: > 0 };
+        IReadOnlyList<int> lines = spendsOne ? free!.Lines : order.Lines;
+        var totalBet = spendsOne
+            ? machine.TotalBet(order.Stake, lines) ?? throw new InvalidOperationException($"The free spins of player {order.PlayerId} at game {order.GameId} stake {order.Stake} name lines the game does not have.")
+            : orderedBet;
+        var charged = spendsOne ? 0 : totalBet;
+
+        if (balances[main] < charged)
         {
             throw new SpinRefusedException(SlotSpinRefusal.InsufficientFunds);
         }
@@ -221,11 +255,22 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             : IdentityOptions.RegistrationClosed(configuration)
                 ? await ReadLeversAsync(context, order, cancellationToken).ConfigureAwait(false)
                 : (SpinLevers.None, null);
-        var chosen = SpinChooser.Choose(machine, random, order.Stake, order.Lines, levers);
-        var outcome = machine.Evaluate(chosen.Symbols, order.Stake, order.Lines);
+        var chosen = SpinChooser.Choose(machine, random, order.Stake, lines, levers);
+        var outcome = machine.Evaluate(chosen.Symbols, order.Stake, lines);
+
+        // A big slot's bonus round, drawn whole with the spin: the client sends nothing while the player opens it (Q9).
+        PickBonusRound? round = null;
+        long bonusWon = 0;
+        if (outcome.OpensBonus)
+        {
+            var bonus = machine.Bonus ?? throw new InvalidOperationException($"Game {machine.GameId} opened a bonus round it does not have.");
+            round = bonus.Draw(random, outcome.BonusSymbols);
+            bonusWon = bonus.Pays(round, order.Stake, lines.Count);
+        }
 
         // The pool holds its seed at the least, its first spin included: what a player is shown is what a pop pays. A
         // pop pays all of it, this spin's contribution with it, and the house brings it back to its seed in the same breath.
+        // A free spin contributes too: the house bet in the player's place, so every spin moves money (Q8).
         var contribution = order.Bot?.Contribution ?? totalBet * pool.ContributionBp / PayRates.Scale;
         var inPool = balances[jackpot];
         var topUp = Math.Max(0, pool.Seed - inPool);
@@ -235,19 +280,22 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             topUp += pool.Seed;
         }
 
-        var paid = outcome.Won + jackpotWon;
+        var paid = outcome.Won + bonusWon + jackpotWon;
         Posting[] postings =
         [
-            new(main, checked(paid - totalBet)),
+            new(main, checked(paid - charged)),
             new(jackpot, checked(contribution + topUp - jackpotWon)),
-            new(house, checked(totalBet - contribution - outcome.Won - topUp)),
+            new(house, checked(charged - contribution - outcome.Won - bonusWon - topUp)),
         ];
 
+        // What is left at this stake once the spin is spun: 1302's fss.
+        var left = checked((free?.Remaining ?? 0) - (spendsOne ? 1 : 0) + outcome.FreeSpins);
         await using (var insert = context.CreateCommand(
             """
             INSERT INTO game.slot_spin (id, request_id, game_id, player_id, login_id, pool_id, stake, lines, total_bet, symbols,
-                                        paid_lines, contribution, top_up, won, jackpot_won, outcome_from)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                                        paid_lines, contribution, top_up, won, jackpot_won, outcome_from,
+                                        free_spin, free_spins_won, free_spins_left, bonus_multiplier, bonus_items, bonus_won)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
             """))
         {
             insert.Parameters.Add(Bigint(order.SpinId));
@@ -257,7 +305,7 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             insert.Parameters.Add(Bigint(order.LoginId));
             insert.Parameters.Add(Bigint(pool.Id));
             insert.Parameters.Add(Bigint(order.Stake));
-            insert.Parameters.Add(Smallints(order.Lines.Select(line => (short)line)));
+            insert.Parameters.Add(Smallints(lines.Select(line => (short)line)));
             insert.Parameters.Add(Bigint(totalBet));
             insert.Parameters.Add(Smallints(chosen.Symbols));
             insert.Parameters.Add(Smallints(outcome.Lines.Select(line => (short)line.Line)));
@@ -266,7 +314,18 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             insert.Parameters.Add(Bigint(outcome.Won));
             insert.Parameters.Add(Bigint(jackpotWon));
             insert.Parameters.Add(Smallint((short)chosen.Source));
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = spendsOne });
+            insert.Parameters.Add(Smallint(checked((short)outcome.FreeSpins)));
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = left });
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = round is null ? DBNull.Value : checked((short)round.Multiplier) });
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = round is null ? DBNull.Value : round.Items.ToArray() });
+            insert.Parameters.Add(Bigint(bonusWon));
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (machine.HasFreeSpins && (spendsOne || outcome.FreeSpins > 0))
+        {
+            await KeepFreeSpinsAsync(context, order, free, left, lines, cancellationToken).ConfigureAwait(false);
         }
 
         if (forceId is { } force)
@@ -274,7 +333,60 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             await ConsumeForceAsync(context, force, order.SpinId, cancellationToken).ConfigureAwait(false);
         }
 
-        return (postings, new SlotSpinTaken(order.SpinId, order.GameId, order.Stake, totalBet, chosen.Symbols, outcome.Lines, outcome.Won, jackpotWon));
+        return (postings, new SlotSpinTaken(order.SpinId, order.GameId, order.Stake, totalBet, chosen.Symbols, outcome.Lines, outcome.Won, jackpotWon)
+        {
+            Free = spendsOne,
+            FreeSpinsWon = outcome.FreeSpins,
+            FreeSpinsLeft = left,
+            Bonus = round,
+            BonusWon = bonusWon,
+            PlayedLines = lines,
+        });
+    }
+
+    /// <summary>The player's free spins at the order's game and stake, locked for this spin; null when none were ever awarded there.</summary>
+    private static async Task<FreeSpinsRow?> ReadFreeSpinsAsync(LedgerTransactionContext context, SlotSpinOrder order, CancellationToken cancellationToken)
+    {
+        await using var read = context.CreateCommand(
+            "SELECT f.remaining, f.lines FROM game.slot_free_spin AS f WHERE f.player_id = $1 AND f.game_id = $2 AND f.stake = $3 FOR UPDATE");
+        read.Parameters.Add(Bigint(order.PlayerId));
+        read.Parameters.Add(Smallint(order.GameId));
+        read.Parameters.Add(Bigint(order.Stake));
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new FreeSpinsRow(reader.GetInt32(0), [.. reader.GetFieldValue<short[]>(1).Select(line => (int)line)])
+            : null;
+    }
+
+    /// <summary>
+    /// The free spins left once this spin is spun, on the condition they are still what the spin read (CLAUDE.md rule 18): one
+    /// spent, the ones won added. Awarded on a paid spin when none were left, they take the lines of that spin.
+    /// </summary>
+    private static async Task KeepFreeSpinsAsync(LedgerTransactionContext context, SlotSpinOrder order, FreeSpinsRow? free, int left, IReadOnlyList<int> lines, CancellationToken cancellationToken)
+    {
+        await using var keep = context.CreateCommand(
+            free is null
+                ? "INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id) VALUES ($1, $2, $3, $4, $5, $6)"
+                : """
+                  UPDATE game.slot_free_spin
+                     SET remaining = $4, lines = $5, last_spin_id = $6, changed_at = clock_timestamp()
+                   WHERE player_id = $1 AND game_id = $2 AND stake = $3 AND remaining = $7
+                  """);
+        keep.Parameters.Add(Bigint(order.PlayerId));
+        keep.Parameters.Add(Smallint(order.GameId));
+        keep.Parameters.Add(Bigint(order.Stake));
+        keep.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = left });
+        keep.Parameters.Add(Smallints((free is { Remaining: > 0 } ? free.Lines : lines).Select(line => (short)line)));
+        keep.Parameters.Add(Bigint(order.SpinId));
+        if (free is not null)
+        {
+            keep.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = free.Remaining });
+        }
+
+        if (await keep.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new InvalidOperationException($"The free spins of player {order.PlayerId} at game {order.GameId} stake {order.Stake} were locked for this spin and changed.");
+        }
     }
 
     /// <summary>The game's auto-lose and the order waiting for this player, locked: another spin of theirs waits to see it consumed.</summary>
@@ -326,7 +438,12 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
     private async Task<SlotSpinTaken?> ReadTakenAsync(ISlotMachine machine, Guid requestId, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
-            "SELECT s.id, s.stake, s.lines, s.total_bet, s.symbols, s.won, s.jackpot_won FROM game.slot_spin AS s WHERE s.request_id = $1",
+            """
+            SELECT s.id, s.stake, s.lines, s.total_bet, s.symbols, s.won, s.jackpot_won,
+                   s.free_spin, s.free_spins_won, s.free_spins_left, s.bonus_multiplier, s.bonus_items, s.bonus_won
+              FROM game.slot_spin AS s
+             WHERE s.request_id = $1
+            """,
             QuickStatement);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = requestId });
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -338,8 +455,17 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         var stake = reader.GetInt64(1);
         int[] lines = [.. reader.GetFieldValue<short[]>(2).Select(line => (int)line)];
         var symbols = reader.GetFieldValue<short[]>(4);
+        var round = reader.IsDBNull(10) ? null : new PickBonusRound(reader.GetInt16(10), reader.GetFieldValue<short[]>(11));
         return new SlotSpinTaken(
-            reader.GetInt64(0), machine.GameId, stake, reader.GetInt64(3), symbols, machine.Evaluate(symbols, stake, lines).Lines, reader.GetInt64(5), reader.GetInt64(6));
+            reader.GetInt64(0), machine.GameId, stake, reader.GetInt64(3), symbols, machine.Evaluate(symbols, stake, lines).Lines, reader.GetInt64(5), reader.GetInt64(6))
+        {
+            Free = reader.GetBoolean(7),
+            FreeSpinsWon = reader.GetInt16(8),
+            FreeSpinsLeft = reader.GetInt32(9),
+            Bonus = round,
+            BonusWon = reader.GetInt64(12),
+            PlayedLines = lines,
+        };
     }
 
     private async Task<PoolRow?> ReadPoolAsync(short gameId, long stake, CancellationToken cancellationToken)
@@ -377,6 +503,9 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
     private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
 
     private sealed record PoolRow(long Id, long Seed, int ContributionBp);
+
+    /// <summary>A player's free spins at a game and stake, as the spin's transaction locked them.</summary>
+    private sealed record FreeSpinsRow(int Remaining, IReadOnlyList<int> Lines);
 
     private sealed class SpinRefusedException(SlotSpinRefusal refusal) : Exception($"The spin was refused: {refusal}.")
     {

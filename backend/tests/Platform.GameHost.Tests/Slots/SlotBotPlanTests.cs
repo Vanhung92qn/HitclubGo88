@@ -28,7 +28,7 @@ public sealed class SlotBotPlanTests
     {
         var peak = SlotBotPlan.PeakSecondsADay(Zone);
         var checkedPools = 0;
-        foreach (var machine in SlotMachines.All)
+        foreach (var machine in SlotMachines.All.Where(machine => machine.JackpotBots))
         {
             foreach (var stake in machine.Stakes)
             {

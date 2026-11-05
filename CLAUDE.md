@@ -547,5 +547,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | quyền quay miễn phí của một (người, game, mức cược) và dòng chơi của nó | `game.slot_free_spin` (`remaining`, `lines`, `last_spin_id`) | | lượt quay đã tiêu một lượt miễn phí / số lượt trúng, số còn lại sau lượt | `slot_spin.free_spin` / `free_spins_won`, `free_spins_left` |
 | vòng thưởng của một lượt (hệ số, vật theo thứ tự, tiền) | `slot_spin.bonus_multiplier`, `bonus_items`, `bonus_won` | | một phiên X2 (lật lần đầu sinh ra) / một lần lật | `game.slot_gamble` (`base`, `credit`, `step`, `status`, `collected_by`) / `game.slot_gamble_step` |
 | ký quỹ X2 (luôn bằng tiền đang giữ) / tham chiếu sổ cái của phiên X2 | `AccountKind.SlotGambleEscrow` (62) / `LedgerReferenceKind.SlotGamble` (19) | | X2 thua % của một game (cần gạt) | `slot_lever.gamble_lose_bp` |
+| bản có quay miễn phí / bản bot quay hũ được quay (slot lớn: chưa, Q14) | `ISlotMachine.HasFreeSpins` / `ISlotMachine.JackpotBots` | | lượt đã quay như dây kể: lượt miễn phí, tiền rời ví, dòng đã chơi, số lượt còn, vòng thưởng | `SlotSpinTaken.Free` / `Charged` / `PlayedLines` / `FreeSpinsLeft` / `Bonus`, `BonusWon` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

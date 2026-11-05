@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B3: lượt quay có quay miễn phí và vòng thưởng, một giao dịch (nhánh `game/bigslot`)
+
+- **Việc:** `SlotSpinStore` (họ): bản có quay miễn phí đọc quyền của (người, game, mức) **dưới khoá** trong giao dịch quay; còn lượt thì lượt đó miễn phí,
+  chơi đúng dòng của lượt đã trúng, không trừ ví, nhà cái cược thay và vẫn góp 1% vào hũ (Q8); vòng thưởng rút trọn và trả trong cùng giao dịch; quyền đổi
+  bằng `UPDATE … WHERE remaining = <đọc được>` kiểm 1 dòng. Dòng `slot_spin` ghi lượt miễn phí, số trúng, số còn, vòng thưởng; gửi lại cùng lệnh dựng lại
+  đúng từ dòng đó. Thần Tài vào `SlotMachines.All`; `ISlotMachine.HasFreeSpins`, `JackpotBots` (mặc định như Mini Slot); bot quay hũ bỏ qua bản lớn (người
+  lái, và store từ chối điều khoản bot trên bản lớn — Q14).
+- **Hiện vật (PostgreSQL 18 cục bộ):** `BigSlotSpinStoreTests` 15/15: tiền từng xu ở lượt trả tiền, lượt miễn phí (ví 0, hũ +1%, nhà cái trả), trúng thêm
+  cộng dồn, mức khác không đụng quyền, lượt cuối hết thì lượt sau trả tiền, thiếu tiền vẫn dùng được lượt miễn phí, vòng thưởng, gửi lại cùng lệnh, giết
+  phiên ở 4 điểm, 20 lượt song song tiêu đúng một lượt miễn phí cuối, Mini Slot không có cột mới nào khác mặc định, điều khoản bot bị từ chối. Hồi quy:
+  `SlotSpinStoreTests` 24 (bài đếm hũ giới hạn vào 199/202/219), `SlotBotSpinTests` 7, `Games.Slots.Tests` 95, `SlotBotPlanTests` + `SlotBotDriverTests` 10.
+- **Đột biến (4, đều đỏ):** M3 lượt miễn phí trừ ví (6 bài đỏ) · M4 quên trừ lượt đã tiêu (10) · M5 lượt miễn phí chơi dòng của client (1) · M6 vòng thưởng
+  không vào ví (1).
+- **Cạm bẫy:** điều kiện `remaining = <đọc được>` và `FOR UPDATE` là lớp phòng thứ hai: mọi lượt quay khoá ví người chơi và `HouseCapital` trước, nên hai lượt
+  của một người không bao giờ xen nhau — bỏ hai thứ đó không bài nào đỏ được bằng hành vi, nên không tính vào phép đột biến. Bài đếm "9 hũ" của Mini Slot
+  đếm mọi game, phải giới hạn vào ba game của nó khi họ có thêm bản.
+
+---
+
 ## 2026-11-06 — Slot lớn B2: V220 (hũ và công tắc 204, quyền miễn phí, X2, kiểu tài khoản 62) (nhánh `game/bigslot`)
 
 - **Việc:** `V220_bigslot.sql`, dấu EF `20261106010000_BigSlot`. Ba hũ 204 (mầm 500K / 5 tr / 50 tr, góp 1%), công tắc 204 **đóng**. `slot_spin` thêm

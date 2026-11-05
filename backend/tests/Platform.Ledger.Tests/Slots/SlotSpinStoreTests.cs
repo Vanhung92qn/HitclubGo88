@@ -31,7 +31,7 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
 
         Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch WHERE game_id IN (199, 202, 219) AND NOT open"));
-        Assert.Equal(9L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_pool WHERE seed = 5000 * stake AND contribution_bp = 100"));
+        Assert.Equal(9L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_pool WHERE game_id IN (199, 202, 219) AND seed = 5000 * stake AND contribution_bp = 100"));
         Assert.Equal("slot_jackpot", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 28"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative FROM ledger.account_kind WHERE code = 28"));
     }
