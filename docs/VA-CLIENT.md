@@ -349,7 +349,7 @@ thay đổi người thấy (gồm bỏ che "Giấu Mặt" cho trang đang xem �
 Kiểm: bài test server (bảy game) + chạy client thật trên production sau phát hành — mỗi game vào giữa ván, ảnh chụp có lưng bài /
 bài trên bàn / đồng hồ, rời bàn được ngay, ván sau được chia. Ghi kết quả ở đây khi xong.
 
-## Hoạt cảnh — vá client #23: 189 clip lấy lại khung khoá từ bản build gốc (2026-11-05, nhánh `anim/curves` = `d0e7d8bc` trên `4baad18e`, CHƯA phát hành)
+## Hoạt cảnh — vá client #23: 189 clip lấy lại khung khoá từ bản build gốc (2026-11-05, nhánh `anim/curves` = `d0e7d8bc` trên `4baad18e` — phát hành 2026-11-05: `30bd8de305b30323 → a261c130b9bce68b`; client `main` tua tới `d0e7d8bc`)
 
 Chủ dự án (2026-11-05): "background nền khi phượng bay nó không di chuyển, như sunwin tôi thấy nó trôi". Lỗi của bản dịch ngược, không
 phải của server, và không riêng Aviator.
@@ -371,6 +371,10 @@ phải của server, và không riêng Aviator.
   189 lệch (chính là 189 clip hỏng; 101 clip lành trùng chứng minh phép so nhìn thấy dữ liệu). Sau vá, build lại: **290 trùng, 0 lệch**.
 - **Chưa kiểm trên client thật:** cần phát hành rồi mở Sun Phụng xem nền trôi khi bay; nên xem thêm Rồng Hổ và vài slot cc30, vì hoạt
   cảnh của chúng cũng sẽ chạy như bản gốc từ lần phát hành này.
+- **Phát hành (lead, 2026-11-05):** build sạch `d0e7d8bc` (`dirty: false`, 29 phút) ⇒ `--verify`: 290 trùng, 0 lệch. Builder báo 2 lỗi
+  `cc30-xi-hoang-gia-3966/…/cards.plist` — có sẵn từ các bản build trước (01/11, 03/11), không do vá này. Bản đang phục vụ: tải
+  `aviator/import/af/af6f61a8-….0fa6d.cconb` (`bg_sunphung_1_1`) từ `https://varder4.online/` ⇒ sha256 trùng bản build và bản gốc. Xem
+  bằng mắt (nền trôi khi bay, Rồng Hổ, slot cc30) để chủ dự án.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
