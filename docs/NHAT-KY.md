@@ -260,6 +260,35 @@ Mục mới nhất ở trên cùng.
       cược sau đóng băng, và ván đó hoàn mọi vị thế.
   - Kiểm sau sửa vòng 2: lược đồ 10/10, kho 22/22, đua 11/11, đối soát 11/11, người lái 5/5, socket 11/11, log 0 dòng Error. Thử chốt mới hai cách trên bài M5: bỏ lần đọc đồng hồ riêng ⇒ vẫn xanh (câu INSERT một mình chặn); bỏ cả hai ⇒ đỏ.
 
+## 2026-11-06 — Slot lớn: vá client #26 — bảng tổng "Kho báu" của Thủy Cung bằng tiền nhận (nhánh client `bigslot/client`, `game/bigslot`)
+
+- **Việc:** chủ duyệt §16.4 cách A ("sửa luôn"). Worktree client `H:\client-bigslot`, nhánh `bigslot/client` từ `origin/main` `064f9f2f` (vá #25), commit
+  `169d7580`: `MIBBonusView.showTotalWinAfter` nhân `multiRateLast || multiRate` (`MG.rate`, client đọc mà chưa dùng). Build sạch 948 s (`build-info.json`
+  `169d7580`, `dirty: false`; 2 lỗi cũ của `cc30-xi-hoang-gia`); `library/` chép từ `H:\client-xeng` cùng commit. Chi tiết: `VA-CLIENT.md` #26.
+- **Kiểm trên client thật — bộ e2e mới** `e2e/thuycung-local.mjs` (khuôn `keno-local.mjs`: DB riêng trên pg-test, migrator thật, công tắc 205 mở,
+  Api/GameHost/Worker thật, site https cục bộ; GameHost chạy với đăng ký công khai **đóng** để lệnh ép có hiệu lực, Api vẫn mở cho người chơi của bài) và
+  `e2e/thuycung-flow.mjs` (đăng ký bằng popup thật, mở Thủy Cung từ sảnh, `showMain(0)` mức 100 × 20 dòng, lệnh ép 3 chai mỗi lượt, không bấm vật nào,
+  bắt bảng tổng ở `MIBSummaryView.setText`; so với `MG.m`, `bonus_won`, ví; lặp tới khi gặp vòng có la bàn). Bản đang chạy: **ĐỎ** đúng bước bảng tổng
+  (trả 3.000, in 1.500 — 21/22). Bản vá: **XANH 14/14** (trả 25.000, in 25.000).
+- **Cạm bẫy:** commit đầu (`9a6a6091`) thiếu số vá trong message ⇒ sửa message rồi build lại (`build-info.json` phải ghi đúng commit của vá); bản build đầu
+  dùng làm lượt thử + làm ấm `library/`. `showMain` không chạy khi thanh trên còn trượt vào (`_topTweening`) ⇒ bài gọi lại tới khi bàn hiện.
+
+---
+
+## 2026-11-06 — Slot lớn: Avenger (218) — đọc đủ client, câu hỏi luật AV1–AV16 duyệt theo đề xuất (nhánh `game/bigslot`)
+
+- **Việc:** phase Avenger (Q1: Thần Tài → Thủy Cung → Avenger → Hải Tặc). Một agent đọc trọn client (18 tệp `Diablo…`, 2.631 dòng; cảnh; 5 ảnh luật;
+  ký hiệu; hoạt hình), so câu then chốt với `_reference_original_js/slot_avenger.js`; phiên làn kiểm lại tận mắt lưới, `isWild`, lớp phủ cột, vòng thưởng,
+  cảnh và bốn ảnh luật. `HOP-DONG-SLOT-LON.md` §13 viết lại đủ (13.0–13.13); sửa §1 (không có prefab: game mở **cảnh** `scene_avenger`), §6 (dòng
+  vòng thưởng: `m` ở `:105, 108`, hết đếm ngược 10 s cũng kết thúc), §15. `THIET-KE-SLOT-LON.md` §17: AV1–AV16 kèm đề xuất — **chủ dự án duyệt theo đề xuất 2026-11-06**; §17.1 plan D1–D9 (V224, dấu `20261106084000`).
+- **Phát hiện:** 20 dòng **cố định** (không có chọn dòng, nhãn "20" tĩnh), **dòng 1 là hàng trên** (Thần Tài, Thủy Cung: hàng giữa) — không chép bảng
+  dòng của bản khác. Wild phủ cột ở client **chỉ là lớp hình** (mã ô không đổi, siêu tốc không vẽ) ⇒ server phải tự coi cả cột là Wild (đề xuất ghi cả cột
+  vào `sbs`, AV2). Ảnh buộc Wild **thay cả Jackpot** (mẫu nổ J · W · J · W · J) — khác Q5 của Thần Tài. Vòng thưởng 6 viên đá: client lấy hệ số thẳng từ
+  `MG.rate` và in thẳng `MG.m` ⇒ không có tật hệ số như Thủy Cung. Bonus "nhiều hơn 3 con" (trang Free viết "từ 3 con") — đề xuất ≥ 4 (AV6).
+  Tầng họ còn thiếu cho Avenger: `LinePays` một mã Wild và không cho Wild thay Jackpot, `PickBonus` luôn có đèn, chưa có phủ cột (hợp đồng §13.11).
+
+---
+
 ## 2026-11-06 — Lead gộp Thủy Cung (205, C1–C9, V223) và bản sửa lịch sử hũ Keno; LIVE prod `6ff8049`, công tắc 205 đóng
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy Thủy Cung luôn", "2. sửa luôn" (vá client tổng "Kho báu", phương án A; làn Slot lớn làm, số vá #26, lead phát hành).
