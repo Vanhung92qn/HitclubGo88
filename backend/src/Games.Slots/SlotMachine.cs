@@ -64,7 +64,7 @@ public interface ISlotMachine
     IReadOnlyList<short> HistorySymbols(IReadOnlyList<short> symbols);
 
     /// <summary>The bonus round a spin of this version may open; null for a version without one (the mini slots).</summary>
-    PickBonus? Bonus => null;
+    ISlotBonus? Bonus => null;
 
     /// <summary>The X2 a win of this version may be gambled on; null for a version without one.</summary>
     Gamble? Gamble => null;
@@ -88,6 +88,7 @@ public static class SlotMachines
         new KimCuong.KimCuongMachine(),
         new DragonBall.DragonBallMachine(),
         new ThanTai.ThanTaiMachine(),
+        new ThuyCung.ThuyCungMachine(),
     ];
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>

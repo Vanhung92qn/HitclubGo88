@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn C1: luật Thủy Cung (205) — đọc dòng không Wild, "Kho báu", 20 dòng, RTP (nhánh `game/bigslot`)
+
+- **Việc:** chủ dự án duyệt TC1–TC10 theo đề xuất (`THIET-KE-SLOT-LON.md` §16, thêm §16.1 cách dựng lại "Kho báu", §16.2 plan C1–C9; không có C4 vì
+  B4 là X2). C1 là tầng luật thuần, chưa chạm tiền/DB/dây.
+- **Tầng họ** (`Games.Slots`): `LinePays` nhận Wild tuỳ chọn (`short?`; không Wild thì không ký hiệu nào được thay). `ISlotBonus` (`Draw`, `Pays`, `TableOf`,
+  `Holds`) là vòng thưởng của một bản: `PickBonus` của Thần Tài và `TreasureBonus` mới đều là nó; `ISlotMachine.Bonus` đổi kiểu sang `ISlotBonus`,
+  `SlotWires` lấy bảng `stg` qua `TableOf(round)`. Thần Tài khai `Bonus` đúng kiểu giao diện (thuộc tính khác kiểu sẽ không hiện thực nó và mặc định
+  "không có vòng" trả lời thay — im lặng).
+- **`TreasureBonus`** ("Kho báu"): mỗi cỡ vòng (dòng chai dài nhất 3 / 4 / 5) một dải số vật không chồng nhau (3–5 · 6–9 · 10–14), giá ngọc theo cỡ (5 / 8 /
+  10 × mức dòng), hũ (`id 1..6`: 60, 100, 120, 180, 250, 400) có ở 60% / 80% / 100% vòng, la bàn 0–3 (trọng số 50/30/15/5, ít hơn số vật); thứ tự mở xáo
+  Fisher-Yates. Tiền = Σ giá × mức dòng × (1 + số la bàn) — đúng phép cộng của client (`MIBBonusView.ts:286-289`). Bảng của một vòng dựng lại từ chính
+  số vật của nó ⇒ không thêm cột (§16.1).
+- **`ThuyCung/ThuyCungMachine`**: mã 0–6, 20 dòng đọc từ ảnh nút chọn dòng (`lid` 0..19), bảng trả `bangthuong`, chai trả ×1/×5/×8000 và mở **một** vòng
+  theo dòng dài nhất, trai ngọc cho 1 / 5 / 15 lượt theo **dòng cao nhất** (không cộng), 5 đinh ba nổ một lần mỗi lượt (dòng thứ hai trả như 4). Trọng
+  số một bảng cho cả 5 cuộn: chai 80, đinh ba 55, linh vật 45, cá răng nhọn 65, cá cam 153, sò hồng 457, trai ngọc 145 (phần nghìn).
+- **RTP** (`ThuyCungRtpTests`): tính chính xác một dòng qua 7⁵ cách bằng `LinePays.Read` thật = **76,313%** mức dòng (nổ 1/1,99 tr mỗi dòng); "Kho báu"
+  đáng 206,24 / 329 / 484,75 mức dòng theo cỡ. Mô phỏng 1 tr lượt trả tiền (kèm chuỗi lượt miễn phí, hũ góp 1% từ mầm 5.000 ×): **93,81% ± 0,77%** —
+  dòng 82,97% (gồm lượt miễn phí), "Kho báu" 9,64% (1/114 lượt), hũ 1,20%, trúng miễn phí 1/24, 0,0889 lượt miễn phí mỗi lượt trả tiền. Lần chạy 6 tr của
+  bước hiệu chỉnh (scratchpad): 93,77%.
+- **Kiểm:** `Games.Slots.Tests` 126/126 (mọi bài Thần Tài, Mini Poker, Kim Cương, Dragon Ball giữ nguyên); cả solution build 0 lỗi 0 cảnh báo.
+  **Đột biến** (`tools/mutate.py`, khôi phục từng byte): `Pays` bỏ hệ số la bàn ⇒ ĐỎ (`TreasureBonusTests` phép cộng mẫu); trai ngọc **cộng** mọi dòng thay
+  vì lấy dòng cao nhất ⇒ ĐỎ (bài trai ngọc + mô phỏng lệch dải lượt miễn phí).
+- **Đánh đổi:** cận dưới–trên của bài mô phỏng rộng (93,0–94,5% ± 5σ, σ ≈ 0,77% vì ×8000 và hũ) — phần chính xác đã ghim ở bài tính 7⁵; bài mô phỏng chỉ
+  chặn lệch lớn (cách cộng lượt miễn phí, số vòng thưởng).
+
+---
+
 ## 2026-11-06 — Slot lớn: Thủy Cung (205) — đọc đủ client, câu hỏi luật chờ duyệt (nhánh `game/bigslot`)
 
 - **Việc:** phase Thủy Cung (Q1: Thần Tài → Thủy Cung → Avenger → Hải Tặc). Một agent đọc toàn bộ client Thủy Cung (~3.100 dòng + prefab + ảnh), tự kiểm

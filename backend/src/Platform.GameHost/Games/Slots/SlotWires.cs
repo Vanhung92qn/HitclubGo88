@@ -90,5 +90,5 @@ internal static class BigSlotWires
         lines.Select(line => new BigSlotLineShown(line.Line, line.Jackpot, line.Jackpot ? jackpotWon : line.Amount));
 
     private static BigSlotBonusShown? Bonus(ISlotMachine machine, PickBonusRound? round, long won) =>
-        round is null ? null : new BigSlotBonusShown(round.Multiplier, round.Items, (machine.Bonus ?? throw new InvalidOperationException($"Game {machine.GameId} told a bonus round it does not have.")).Table, won);
+        round is null ? null : new BigSlotBonusShown(round.Multiplier, round.Items, (machine.Bonus ?? throw new InvalidOperationException($"Game {machine.GameId} told a bonus round it does not have.")).TableOf(round), won);
 }
