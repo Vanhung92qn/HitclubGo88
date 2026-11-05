@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Trang admin Mini Slot bản 2 lên production (`bc2c92f`, V174)
+
+- **Deploy:**
+  - Chủ dự án: "duyệt". Chạy `deploy --without-staging --without-ci`; test liên quan đã xanh trên cây đã gộp main (mục dưới).
+  - `main` tua nhanh `3b1bbf9 → bc2c92f` từ bản clone riêng `C:\deploy-minislot`.
+  - Migrator áp 1 migration (`20261105230000_MiniSlotWatch`), tổng 105. Gamehost green phục vụ `bc2c92f`.
+- **Probe trượt một lần, không do Mini Slot:**
+  - Lần chạy đầu, `game-probe` báo Aviator (506) "ván #5790 đóng 52 s, không ván nào theo sau trong 30 s" nên deploy.sh thoát 1.
+    `production.commit` vì thế ở lại `unknown bc2c92f…`, và trạng thái này chặn việc phát hành client.
+  - Chạy lại probe tay thì đạt: ván #5791 đã mở.
+  - Deploy lại đúng commit đó: gamehost "unchanged — untouched", không có migration chờ, probe PASS 24 game, bản ghi thành
+    `bc2c92f…`, api từ ngoài trả `bc2c92f`.
+  - Ván kế của Aviator đôi khi mở muộn hơn khung 30 s của probe ngay sau khi đổi host. Để làn Aviator xem.
+- **Kiểm sau deploy (hiện vật):**
+  - Ba hàm V174 thuộc `admin_board_reader`, `SECURITY DEFINER`; `backoffice_app` gọi được, `platform_app` không.
+  - Ảnh huy hiệu (K♥, kim cương, Goku) trả 200 trên `admin.varder4.online`. `/api/admin/slots/watch` chưa đăng nhập trả 401.
+  - Bot vẫn quay: 57 lượt trong 10 phút.
+  - Log từ lúc chạy: 0 Error ở gamehost, api, worker, admin. 4 Warning là các dòng "jackpot is ON — LAB ONLY" (Aviator, Rồng Hổ,
+    Roulette, Xóc Đĩa Tứ Linh).
+  - `reconcile` sạch: 15.537 tài khoản, 683.771 giao dịch, 1.515.847 bút toán, outbox 0.
+
+---
+
 ## 2026-11-05 — Mini Slot: trang admin làm lại để theo dõi người chơi và lãi lỗ (V174 `20261105230000_MiniSlotWatch`); bot đã chạy trên prod
 
 - **Yêu cầu của chủ dự án:** "admin đừng rối quá ... theo dõi được người chơi, ai đang chơi đang quay ăn thua sao phải hiển thị,
