@@ -187,6 +187,9 @@ public sealed class ThuyCungMachine : ISlotMachine
 
     public string Describe(IReadOnlyList<short> symbols, bool jackpot) => jackpot ? "Nổ Hũ" : "Thắng";
 
+    /// <summary>The ranking's "Loại" (TC9): a pop first, then a treasure round, else a win.</summary>
+    public string Describe(IReadOnlyList<short> symbols, bool jackpot, bool bonus) => jackpot ? "Nổ Hũ" : bonus ? "Kho Báu" : "Thắng";
+
     /// <summary>The grid as in <c>sbs</c>: the detail puts symbol n in cell n and draws a line through cell reel + 5 × row (MIBBetHistoryDetail.ts:45-90).</summary>
     public IReadOnlyList<short> HistorySymbols(IReadOnlyList<short> symbols) => symbols;
 

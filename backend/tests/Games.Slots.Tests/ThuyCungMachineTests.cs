@@ -170,6 +170,15 @@ public sealed class ThuyCungMachineTests
         Assert.False(Machine.Accepts([.. Enumerable.Repeat((short)7, 15)]));
         Assert.False(Machine.Accepts([.. Enumerable.Repeat(Shell, 14)]));
         Assert.Equal(205, SlotMachines.Of(205)!.GameId);
+
+        // The ranking's "Loại" (TC9), through the family's interface: a pop first, then a treasure round, else a win. A version
+        // that names no round keeps its own words.
+        ISlotMachine thuyCung = Machine;
+        Assert.Equal("Nổ Hũ", thuyCung.Describe([], jackpot: true, bonus: true));
+        Assert.Equal("Kho Báu", thuyCung.Describe([], jackpot: false, bonus: true));
+        Assert.Equal("Thắng", thuyCung.Describe([], jackpot: false, bonus: false));
+        ISlotMachine thanTai = new ThanTai.ThanTaiMachine();
+        Assert.Equal("Thắng", thanTai.Describe([], jackpot: false, bonus: true));
         Assert.Null(((ISlotMachine)Machine).Gamble);
         Assert.True(((ISlotMachine)Machine).HasFreeSpins);
         Assert.False(((ISlotMachine)Machine).JackpotBots);

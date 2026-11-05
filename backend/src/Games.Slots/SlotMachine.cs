@@ -58,6 +58,12 @@ public interface ISlotMachine
     string Describe(IReadOnlyList<short> symbols, bool jackpot);
 
     /// <summary>
+    /// The "Loại" of a spin that may have opened a bonus round: the version's own words for it, where its ranking ranks the whole
+    /// spin (Thủy Cung, TC9). By default the words of <see cref="Describe(IReadOnlyList{short}, bool)"/>.
+    /// </summary>
+    string Describe(IReadOnlyList<short> symbols, bool jackpot, bool bonus) => Describe(symbols, jackpot);
+
+    /// <summary>
     /// These symbols in the order this version's history detail lays them (<c>fetchSlotMachineHistory</c>'s <c>symbols</c>):
     /// the detail fills its cells in its own order, which need not be the order of a spin's <c>sbs</c>.
     /// </summary>

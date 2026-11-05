@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn C6: REST Thủy Cung — xếp hạng cả lượt, lịch sử cược, lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:** `SlotHistoryStore.ReadTopAsync` (`fetchTopSlotMachine`): bản có vòng thưởng xếp theo **cả lượt** `won + bonus_won + jackpot_won` (viết
+  đúng như chỉ mục `ix_slot_spin_top_whole` của V223), Mini Slot giữ `won + jackpot_won` và chỉ mục cũ. "Loại" qua quá tải mới
+  `ISlotMachine.Describe(symbols, jackpot, bonus)` (mặc định = lời cũ của bản): Thủy Cung "Nổ Hũ" → "Kho Báu" → "Thắng" (TC9); Thần Tài giữ lời
+  của mình. Lịch sử hồ sơ: `ServiceOf(205)` "Thủy Cung", mã `TC`. Lịch sử cược (`fetchSlotMachineHistory`) dùng đường chung của B6.
+- **Bài mới** (`BigSlotEndpointContractTests`, API thật trên PG): xếp hạng 205 — 4 lượt có tiền của hai người theo cả lượt (lượt "Kho Báu" mức 1.000
+  tính cả vòng), lượt trắng không vào, đúng tên, mức, tiền, "Loại"; lịch sử cược — lượt miễn phí `totalBet` 0 chơi 10 dòng, lượt trúng sò, lượt "Kho
+  báu" (`money` = dòng + vòng), `symbols` như `sbs`, `payoutLines`; lịch sử hồ sơ — "Thủy Cung", `#TC…` với "Quay miễn phí", "+5 lượt miễn phí",
+  "vòng thưởng", tiền ròng đúng dấu. `ThuyCungMachineTests` thêm "Loại" qua giao diện.
+- **Kiểm:** `BigSlotEndpointContractTests` 6/6, `SlotEndpointContractTests` (xếp hạng Mini Slot) 4/4, `ThuyCungMachineTests` 23/23. Không đột biến:
+  không phải mã tiền.
+
+---
+
 ## 2026-11-06 — Slot lớn C5: khung dây Thủy Cung (nhánh `game/bigslot`)
 
 - **Việc:** `ThuyCung/ThuyCungWire` (khuôn Thần Tài, bỏ X2) vào `SlotWires.All`. Khung chung của họ (`BigSlotFrames`) đã đủ: 1300 có `ls` 20 dòng
