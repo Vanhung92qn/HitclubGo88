@@ -43,6 +43,7 @@ internal static class KenoVirtualPlan
     private const ulong SeatSalt = 0x3995_5EA7_0000_0002UL;
     private const ulong CrowdSalt = 0x3995_C20D_0000_0003UL;
     private const ulong TicketSalt = 0x3995_71C7_0000_0004UL;
+    private const ulong OwnerSalt = 0x3995_0A3E_0000_0005UL;
 
     /// <summary>
     /// The round <paramref name="roundId"/> as the virtual table shows it: <paramref name="guests"/> at the table, its frames over a betting time of
@@ -97,6 +98,7 @@ internal static class KenoVirtualPlan
         PlanSeats(roundId, richestFirst, Math.Min(seats, richestFirst.Count), standingPlayersMoney, frames, limits, moneyOf, seated);
         PlanCrowd(roundId, window, frames, fullness, weights, crowd);
         PlanTickets(roundId, fullness, hot, weights, tickets);
+        NameTickets(roundId, guests, tickets);
 
         // The guests' bets and the crowd's tickets numbered in the order they are told: frame by frame, the guests' in seating order.
         long betId = 0;
@@ -251,8 +253,43 @@ internal static class KenoVirtualPlan
         }
     }
 
-    /// <summary>Whose the crowd's tickets are: nobody's — "a" — as the crowd's money is (<see cref="KenoNarration.CrowdBettor"/>).</summary>
+    /// <summary>Whose the crowd's tickets are before they are named: nobody's — "a" — as the crowd's money is (<see cref="KenoNarration.CrowdBettor"/>).</summary>
     private const long CrowdBettor = KenoNarration.CrowdBettor;
+
+    // Each crowd ticket under one of the round's guests, drawn from the round's id among them in id order — not by who sits, which the players at each
+    // host decide —, so every host names a ticket alike: a pop of its tier is shared to that name (docs/THIET-KE-KENO.md §4.15). Shown nowhere else.
+    // No guest: the tickets stay the crowd's, and none of them can be a pop's.
+    private static void NameTickets(long roundId, IReadOnlyList<KenoCrowdName> guests, List<PlacedTicket>[] tickets)
+    {
+        if (guests.Count == 0)
+        {
+            return;
+        }
+
+        List<KenoCrowdName> byId = [.. guests.OrderBy(guest => guest.PlayerId)];
+        var random = new Random(Seed(roundId, OwnerSalt, 0));
+        foreach (var frame in tickets)
+        {
+            for (var i = 0; i < frame.Count; i++)
+            {
+                frame[i] = frame[i] with { PlayerId = byId[random.Next(byId.Count)].PlayerId };
+            }
+        }
+    }
+
+    /// <summary>
+    /// What round <paramref name="round"/> shows bought by its close, for its jackpots: every frame's crowd tickets — they all add to their tier's pool,
+    /// as the players' do — each under the name it was drawn for. The players see the name only on a pop's notice and in the jackpot's history.
+    /// </summary>
+    public static KenoJackpotClose ShownToTheClose(KenoVirtualRound round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        var names = round.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.DisplayName);
+        return new KenoJackpotClose([.. round.Frames
+            .SelectMany(frame => frame.Tickets)
+            .Where(ticket => names.ContainsKey(ticket.PlayerId))
+            .Select(ticket => new KenoShownTicket(ticket.PlayerId, names[ticket.PlayerId], ticket.Index, ticket.Numbers, ticket.Amount))]);
+    }
 
     // How many of a family the crowd is on: between its fewest and its most at the peak, its fewest down with the fullness, one at least.
     private static int Few(int fewest, int most, double fullness, Random random) =>

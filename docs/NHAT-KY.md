@@ -5,6 +5,17 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` `aaf61d8` (hũ Keno lên prod), dấu EF dời sang `2026110608xxxx`
+
+- **Vì sao:** hũ Keno lên prod với `20261106070000_KenoJackpot` ⇒ dấu `0606xxxx` của Sun Rồng lại đứng TRƯỚC một migration đã áp. Theo quy
+  tắc của lead (dấu sau mọi migration đã lên prod, ngoài dải `0605xxxx` của Xì Hoàng Gia): `20261106080000_SunRong` · `081000_SunRongCompaction`
+  · `082000_SunRongLevers` · `083000_SunRongJackpot` (tên tệp, `[Migration]`, hằng của `LiveMigrationTests`; bốn danh sách: Sun Rồng nối sau
+  `KenoJackpot`). V243 (`keno_jackpot`) không thay hàm nén nào ⇒ V231 dựng trên V251 vẫn là mắt cuối đúng.
+- **Gộp (giữ cả hai bên):** `HistoryRounds` (`SR` + `KN`), `ReconciliationReport` (`KenoPopSharedEveryWinningTicket` trước khối Sun Rồng),
+  worker (`KenoJackpotAsker` + `SunRongJackpotAsker`), bài compose hũ (`[12, 14, 16, 427, 501, 506, 507]`; 415 tắt chờ chủ thử),
+  theory `GameHistoryTests` (4156, 4158, 501), `AdminDefinerTests` (`admin_ask_keno_jackpot` + ba hàm Sun Rồng), compose (dòng hũ 501 + 415).
+- **Kiểm:** build cả solution sạch; PG thật, tuần tự: `LiveMigrationTests` 11/11 (dấu mới, sau `KenoJackpot`), namespace `Compaction` 42/42 + `KenoCompactionTests` 1/1, namespace `SunRong` 58/58, `SunRongReconciliationTests` 11/11, `AdminDefinerTests` 11/11, `SunRongResultAdminTests` 5/5, compose hũ 1/1, `GameHistoryTests` 50/50, namespace `Keno` 83/83 (cả hũ Keno).
+
 ## 2026-11-06 — Sun Rồng (gid 501): bước 10 vá client lịch sử ngắn (nhánh client `sunrong/client`, chưa build)
 
 - **Việc:** plan §12 bước 10, Q8 của chủ dự án ("vá client 2 chỗ, ẩn ô chưa có kết quả"). Worktree client `H:\client-sunrong`, nhánh
@@ -235,6 +246,81 @@ Mục mới nhất ở trên cùng.
     - Ghi lại, không sửa: ván bị đóng băng trước hạn không được phép kiểm này phủ khoảng [lúc đóng băng, hạn) — trigger GAM03 đã chặn
       cược sau đóng băng, và ván đó hoàn mọi vị thế.
   - Kiểm sau sửa vòng 2: lược đồ 10/10, kho 22/22, đua 11/11, đối soát 11/11, người lái 5/5, socket 11/11, log 0 dòng Error. Thử chốt mới hai cách trên bài M5: bỏ lần đọc đồng hồ riêng ⇒ vẫn xanh (câu INSERT một mình chặn); bỏ cả hai ⇒ đỏ.
+
+## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
+
+- **Yêu cầu của chủ dự án:** "Gộp và deploy hũ Keno luôn". Nhánh `game/keno` `bbcdacc`: bước I `f5a6f28` + tài liệu.
+- **Gộp:**
+  - Chỉ NHAT-KY xung đột: giữ cả hai.
+  - V243 (`20261106070000_KenoJackpot`) chỉ `CREATE OR REPLACE game.keno_admin_table`, hàm riêng của Keno (V242). Không đụng hàm hay trigger dùng chung.
+- **Lỗi bắt lúc gộp (chưa lên prod):** lần nổ của Keno ghi `jackpot_pop.game_id` là mã hũ, không phải gid (4156 = JP6, 4158 = JP8; gid × 10 + tầng).
+  - Hậu quả: `HistoryWords.RoundCode` ném lỗi, `ServiceOf` trả "Game bài". Lần nổ JP6/JP8 đầu tiên có suất chia vào ví sẽ làm hỏng popup lịch sử, như Aviator.
+  - Sửa: dòng hiện "Keno", mã `KN<gn>`, chữ "Nổ hũ JP6|JP8".
+  - Theory: thêm hai ca, và khẳng định không game nào có mã hũ mà tên rơi về "Game bài".
+  - Đột biến: bỏ dòng `KN` thì hai ca Keno đỏ; khôi phục thì 9/9.
+- **Test sẵn đỏ trên main:** `BauCuaLocThuComposeTests` thiếu 506 (Aviator bật hũ từ `10bd17d`). Đã thêm.
+- **Kiểm (PostgreSQL thật):**
+  - Build cả solution sạch. Web admin build đạt.
+  - Ledger 208/208: mọi lớp Keno, GameHistory, LiveMigration, AdminDefiner, JackpotReconciliation, JackpotCommands, GameSwitch.
+  - GameHost (compose, CrowdCompose, khung Keno) 21/21. Identity JackpotEndpointContract 3/3.
+- **Deploy** (`--without-ci`):
+  - `live api revision` = `8b9a36f`; game-probe PASS 27, 415 đang chạy ván.
+  - Migration `20261106070000_KenoJackpot` đã áp.
+  - Hũ 4156 (mầm 50 tr) và 4158 (mầm 500 tr), trích 100 bps.
+  - `admin_ask_keno_jackpot` thuộc `jackpot_asker`, `keno_admin_table` thuộc `admin_board_reader`; trigger `trg_keno_jackpot_assert_pop` trên `jackpot_pop`.
+  - Env `Jackpot__Games__415__Enabled=false`; 0 lần nổ.
+  - Log 6 phút: 0 lỗi. `reconcile` sạch: 15.893 tài khoản, 707.613 giao dịch.
+- **Bật hũ Keno:** đổi `Jackpot__Games__415__Enabled` thành `"true"` trong `deploy/compose.yml`, thêm 415 vào `BauCuaLocThuComposeTests`, rồi deploy. Làm khi chủ dự án muốn thử.
+
+## 2026-11-06 — Lịch sử chơi: dòng nổ hũ Aviator ("Nổ hũ cả ván"); LIVE prod `8b1cfa9`
+
+- **Lỗi** (làn Sun Rồng phát hiện khi gộp `main`):
+  - `HistoryWords.RoundCode` có 506 nhưng `JackpotGate` thì không.
+  - Lần nổ hũ Aviator đầu tiên có suất chia vào ví làm cả popup "Lịch sử chơi" của người đó ném `ArgumentOutOfRangeException`.
+- **Prod đã dính:** lần nổ #23 (ván AV5807, 05/11 23:50) chia vào ví `admingame2`. Log api không còn để xem: container đã thay ở lần deploy trước.
+- **Sửa:** `506 when gate == 0 => "cả ván"`. Aviator chỉ nổ trên cửa 0, tức mọi cược của ván (V203).
+- **Test:** theory `GameHistoryTests.Every_game_with_a_code_for_its_pops_names_the_gate_it_pops_on`: mỗi game có mã ván hũ đều có chữ cho cửa nó nổ.
+- **Đột biến:** bỏ dòng 506 thì ca `(506, 0)` đỏ; khôi phục thì 7/7.
+- **Deploy** (chủ dự án "Deploy ngay"):
+  - `live api revision` = `8b1cfa9`; game-probe PASS 27.
+  - Log 5 phút: 0 lỗi.
+  - `reconcile` sạch: 15.867 tài khoản, 705.869 giao dịch.
+- **Còn ghi nợ** (làn Sun Rồng báo): `AdminDefinerTests` chưa liệt kê `admin_ask_aviator_jackpot`. Bổ sung ở lần gộp sau.
+
+## 2026-11-06 — Keno (gid 415): hũ JP6 / JP8, Mô hình A bản 2 (bước I, chủ dự án duyệt I-1)
+
+- **Duyệt:** chủ dự án "Duyệt" phương án I-1 (`THIET-KE-KENO.md` §4.15): hai mã hũ 4156 (JP6) / 4158 (JP8) = 10 × gid + bậc trong lõi hũ có sẵn, không sửa lõi.
+  Làm trên `origin/main` 7196916 (lead đã gộp B–H và đưa lên prod `31986e6`; nhánh tua thẳng, không xung đột ngoài hai danh sách test).
+- **Việc:**
+  - **V243** `V243_keno_jackpot.sql` + EF `20261106070000_KenoJackpot` (lead: dấu mới phải sau mọi dấu prod đã áp, hiện cao nhất `20261106042000_XengAdminTable`;
+    thử `030300` trước đó đã bỏ): hai dòng hũ; `game.admin_ask_keno_jackpot` (chủ `jackpot_asker`, một lệnh một ván cho cả hai bậc); trigger GAM02
+    `trg_keno_jackpot_assert_pop` (bậc = cửa, 6/8 bi khác nhau, nằm trọn trong bi của ván); `game.keno_jackpot_round`, `game.keno_jackpot_ticket` (lịch sử hũ cần 10
+    bi và số vé từng người — `PopupHistoryJP3995.ts` bắt buộc `betNumbers`); `game.keno_admin_table` thêm khối `jackpot` (hàm duy nhất bị thay, của chính V242).
+  - **Luật thuần** `Games.Keno/JackpotPops.cs`: `Plan` (vé đích người chơi trước, rồi bàn ảo; né vé bậc kia của người chơi), `Winners`.
+  - **Kho** `KenoRoundStore`: `CloseAsync(…, KenoJackpotClose?, …)` (đặt 10 bi > nổ > auto thua; phần hũ hỏng ⇒ cả lần khoá huỷ, người lái khoá lại thường);
+    quyết toán trả `PayWalletSharesAsync` 4156/4158 trước, chốt "vé trúng trọn chỉ của bậc đã nổ, suất wallet = đúng các vé đó"; `KenoJackpots`, `KenoJackpotAsker`
+    (worker `jackpot-pop 415 --gate 6|8`), `KenoHistoryStore.ReadJackpotHistoryAsync` / `ReadRoundJackpotAsync`.
+  - **Đối soát:** `KenoRoundGotWhatItsBallsSay` bỏ qua bậc đã nổ; kiểm mới `KenoPopSharedEveryWinningTicket`.
+  - **Host:** `KenoJackpot` (chốt LAB game 415, đồng hồ, lần nổ, lịch sử), người lái truyền vé bàn ảo, khung `ja`/`jpd`/`jpw`/`jpn`/`jpp`, REST
+    `jackpothistory/rng` (cần token), `KenoFrames.ExactHundredths`. Bàn ảo: vé đám đông mang tên khách của ván (rút theo id ván, mọi host như nhau).
+  - **Admin:** `POST /api/admin/games/{id}/keno-jackpot` (`KenoResultAdmin.AskJackpotAsync`; hũ tắt ⇒ 409 `disabled`), khối "Hũ JP6 · JP8" ở `Keno.tsx`.
+  - **Dùng chung (chỉ thêm dòng):** `JackpotPopCommand.cs` (một asker), `ReconciliationReport.cs` (một giá trị cuối enum), `LedgerReconciler.cs` (một lời gọi),
+    `AdminGameEndpoints.cs` (khối Keno), `deploy/compose.yml` (`Jackpot__Games__415__Enabled: "false"` — hũ TẮT tới khi chủ thử), `LiveMigrationTests`,
+    `AdminDefinerTests`.
+- **Kiểm (PostgreSQL thật, cụm test 55433):** Ledger 109/109 (`Keno.*` gồm `KenoJackpotTests` 15: nổ trên vé người thật — chia cùng tên ảo, nhà cái trả trước quyết toán, đối soát sạch —; quyết toán chạy lại sau khi suất đã trả; chết giữa giao dịch trả suất; hai quyết toán cùng lúc; nổ trên vé bàn ảo không đụng tiền; lệnh huỷ vì không có vé / vì mọi vé chứa vé bậc kia; đặt 10 bi đi trước; auto thua nhường; hai lệnh một ván; GAM02; câu trả lời của hàm hỏi; hàm hỏi + bảng chạy dưới vai `backoffice_app`; chốt quyết toán khi suất bị sửa; chỉ vé trúng trọn được chia — và `AdminDefinerTests`, `LiveMigrationTests`, `JackpotReconciliationTests`), luật 62/62 (`JackpotPopsTests` 5: vé đích trọn trong bi, người chơi trước bàn ảo, không vé thì không nổ, né vé bậc kia, chi-square bi còn lại), GameHost 43/44 (`KenoFramesTests` khung vàng hũ + tiền /100 đọc lại đúng xu trên 200.005 số + thân lịch sử hũ; `KenoVirtualTableTests` vé đám đông có tên như nhau mọi host; `KenoGatewayTests` 6/6 gồm nổ JP6 qua socket tới số dư và REST lịch sử; bài đỏ duy nhất là `BauCuaLocThuComposeTests`, đỏ sẵn trên `origin/main`), Identity `KenoResultAdminTests` 11/11, Architecture 69/69, SPA `tsc` + `vite build`.
+- **Đột biến (10, đều ĐỎ rồi khôi phục):** M1 quyết toán bỏ so suất hũ với vé trúng; M2 người chơi không có suất; M3 không trả suất; M4 trigger bỏ "số trong bi của
+  ván"; M5 hàm hỏi bỏ "một lệnh một ván cho hai bậc"; M6 đối soát đếm mọi vé cùng bậc; M7 bộ bi không né vé bậc kia (lần đầu SỐNG: vé "gần" chỉ bị trúng 0,07 %
+  mỗi lần rút — làm bài chặt lại bằng 17 vé 8 số phủ 34 bi, ~18 % mỗi lần, rồi ĐỎ); M8 auto thua chạy đè lần nổ; M9 bỏ vé bàn ảo khỏi vé đích; M10 đối soát
+  quên ván đã nổ.
+- **Client thật** (`E2E_VIRTUAL=1 E2E_JACKPOT=1 node e2e/keno-local.mjs`): **PASS 178/178** lần đầu. Vòng 4: hai đồng hồ (`ja`) đúng hũ và client hiện đúng; mua vé 6 số qua bảng; lệnh JP6 của admin; bộ bi chứa trọn 6 số, `pse` có `jpd`; `pfe` có `jpw` (đọc lại đúng xu) + `jpn` + `jpp` + `ja`; màn hũ của client nhận đúng số tiền và 6 bi, bảng tin JP6 ghi người chơi; ví = trước − 10.000 + suất; JP6 về mầm. Vòng 5 (bàn ảo): JP8 nổ trên vé của tên ảo, không `jpw`/`jpn`, bảng tin JP8, tiền người chơi không đổi. Popup lịch sử hũ: 2 dòng (GRAND phiên #6, MAJOR phiên #5 tô dòng của mình). Sổ: mọi suất người thật trả đúng một lần. Ảnh đồng hồ lệch nhẹ là do client chạy số 1,5 s (`BTJackpotControl._renderJP`).
+- **Bẫy / đánh đổi:**
+  - 🔴 Client đọc tiền /100 bằng `Math.floor(100 × Number(…))`: "525840.07" ⇒ 52.584.006 (thiếu 1 xu). `jpw`/`jpp` viết bằng `ExactHundredths` (thêm một chữ số
+    rất nhỏ khi cần) — bài vàng phát hiện ngay ví dụ 13.146.002 cũng dính.
+  - Phần hũ KHÔNG dùng savepoint như Roulette: bộ bi đã ép trúng vé mà lần nổ không ghi được thì ván không quyết toán được (chốt "vé trúng trọn chỉ khi nổ").
+  - Đồng hồ hũ chỉ đọc lúc ván bắt đầu và sau trả thưởng: đọc ở pha 3 sẽ thấy JP6 về mầm trước khi bi rơi xong (lộ lần nổ).
+  - Hàm hỏi nổ ở trang admin từ chối khi hũ tắt (khác `JackpotPopAdmin` chung): lần khoá chỉ đọc lệnh khi hũ bật, lệnh khi tắt sẽ đứng mãi.
+  - `BauCuaLocThuComposeTests` đã ĐỎ sẵn trên `origin/main` (thiếu 506 của Aviator) — không do dòng Keno (`"false"`), báo lead, không sửa tiện tay.
+- **Không gộp, không deploy:** lead gộp; bật hũ là việc của chủ dự án (đổi dòng compose `"true"`).
 
 ## 2026-11-06 — Lead gộp đợt 6: Xèng (404), Keno (415, bước B–H), Slot lớn Thần Tài (204) vào `main`; dựng lại chuỗi nén P7b
 

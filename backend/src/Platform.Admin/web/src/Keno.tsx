@@ -194,6 +194,36 @@ export default function Keno({ onExpired }: { onExpired: () => void }): ReactNod
     else toast('err', 'Không đặt được bộ bi.')
   }
 
+  const jackpot = table?.jackpot ?? null
+  const askWaiting = jackpot?.asks.find((a) => a.status === 1 && a.gn === round?.gn) ?? null
+
+  async function popJackpot(tier: number): Promise<void> {
+    setBusy(true)
+    const r = await api.askKenoJackpot(GID, tier, null)
+    setBusy(false)
+    if (!r.ok) {
+      if (r.status === 401) onExpired()
+      else if (r.error === 'disabled') toast('err', 'Hũ Keno đang tắt (cần bật hũ và đăng ký đóng).')
+      else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
+      else toast('err', 'Không hẹn nổ được.')
+      return
+    }
+    const at = `ván #${r.value.gn ?? round?.gn ?? '—'}`
+    if (r.value.status === 'asked') {
+      toast('ok', `Đã hẹn nổ JP${tier} ở ${at}: lúc chốt cược, bộ bi trúng trọn một vé ${tier} số (vé người thật trước).`)
+      setReload((x) => x + 1)
+      return
+    }
+    const why: Record<string, string> = {
+      closed: 'Không có ván đang nhận cược (hoặc sắp chốt) — thử ở ván sau.',
+      forced: 'Đang có bộ 10 bi đặt sẵn: huỷ bộ bi rồi hẹn nổ.',
+      standing: `${at} đã có lệnh nổ — mỗi ván một lệnh.`,
+      gate: 'Bậc hũ không đúng.',
+      no_pool: 'Keno chưa có hũ.',
+    }
+    toast('err', why[r.value.reason ?? ''] ?? 'Không hẹn nổ được.')
+  }
+
   async function clearCau(): Promise<void> {
     setBusy(true)
     const r = await api.clearKenoResult(GID)
@@ -377,6 +407,46 @@ export default function Keno({ onExpired }: { onExpired: () => void }): ReactNod
             <button type="button" className="btn kn-go" disabled={busy || chosen.length !== TEN} onClick={() => void setCau()}>
               {chosen.length !== TEN ? `Chọn 10 bi (${chosen.length}/10)` : 'Đặt bộ 10 bi'}
             </button>
+          </div>
+
+          <div className="card card-pad reveal d2">
+            <div className="card-head"><h3>Hũ JP6 · JP8</h3><span className="sub">{jackpot?.on ? 'đang bật' : 'đang tắt'}</span></div>
+            {jackpot ? (
+              <>
+                <div className="kn-jp">
+                  {[6, 8].map((tier) => {
+                    const pool = jackpot.pools.find((p) => p.tier === tier)
+                    return (
+                      <div key={tier} className="kn-jp-pool">
+                        <span className="kn-jp-name">JP{tier}</span>
+                        <b className="kn-jp-amount">{pool ? money(pool.amount) : '—'}</b>
+                        <span className="kn-dim">{pool ? `mầm ${short(pool.seed)} · góp ${(pool.rate / 100).toFixed(2)}% vé ${tier} số` : ''}</span>
+                        <button type="button" className="btn sm kn-jp-go" disabled={busy || !jackpot.on || !open || askWaiting !== null} onClick={() => void popJackpot(tier)}>
+                          {askWaiting?.tier === tier ? `Đã hẹn nổ ván #${askWaiting.gn}` : `Nổ JP${tier} ván này`}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+                <p className="kn-dim">
+                  Hẹn cho ván đang nhận cược, quyết lúc chốt: bộ bi chứa trọn một vé cùng bậc (vé người thật trước, không có thì vé khách ảo) và không làm trúng trọn vé
+                  bậc kia của người thật; mọi vé cùng bậc trúng trọn chia hũ theo tiền vé — người thật nhận tiền thật do nhà cái trả. Bộ 10 bi đặt sẵn đi trước và huỷ
+                  lệnh nổ; lệnh nổ sẽ nổ thì auto thua nhường.
+                </p>
+                <div className="kn-jp-asks">
+                  {jackpot.asks.map((a) => (
+                    <div key={a.id} className={`kn-jp-ask s${a.status}`}>
+                      <span>JP{a.tier} · ván #{a.gn}</span>
+                      <b>{a.status === 1 ? 'chờ chốt' : a.status === 2 ? `nổ ${money(a.amount ?? 0)}` : 'đã huỷ'}</b>
+                      <span className="kn-dim">
+                        {a.status === 2 ? `${a.shares} người nhận${a.realShares > 0 ? ` · người thật ${a.realShares}: ${money(a.realWon)}` : ''}` : a.status === 3 ? a.reason : a.askedBy}
+                      </span>
+                    </div>
+                  ))}
+                  {jackpot.asks.length === 0 ? <span className="kn-dim">Chưa có lệnh nổ nào.</span> : null}
+                </div>
+              </>
+            ) : <p className="kn-dim">Keno chưa có hũ.</p>}
           </div>
 
           <div className="card card-pad reveal d3">

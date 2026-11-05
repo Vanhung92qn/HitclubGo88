@@ -532,9 +532,15 @@ public enum ReconciliationCheck
     /// <summary>
     /// What each player of a Keno round settled lately stores as its return is what the game's rules give for its side bets, tickets and
     /// the round's ten balls: the other checks compare the money with the stored returns; only this one says whether those returns are the balls'.
-    /// And the balls hit no jackpot ticket in full: the rules pay such a ticket nothing, so its stored return would agree.
+    /// And the balls hit no jackpot ticket in full but of a tier the round popped: the rules pay such a ticket nothing, so its stored return would agree.
     /// </summary>
     KenoRoundGotWhatItsBallsSay,
+
+    /// <summary>
+    /// A popped Keno jackpot (docs/THIET-KE-KENO.md §4.15) gave each player holding tickets of its tier the balls hold in full a real player's share on
+    /// exactly their summed price, and no real player's share to anyone else — while the round is kept.
+    /// </summary>
+    KenoPopSharedEveryWinningTicket,
 
     /// <summary>A Sun Rồng round settled or refunded has emptied its escrow (docs/THIET-KE-SUN-RONG.md §6).</summary>
     SunRongEndedRoundEscrowIsEmpty,

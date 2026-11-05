@@ -24,7 +24,9 @@ internal sealed record KenoView(
     IReadOnlyList<KenoTicketBoardLine> Board,
     KenoReveal? Reveal,
     KenoRoundWins? Wins,
-    long TableVersion = 0)
+    long TableVersion = 0,
+    KenoJackpotMeters? Meters = null,
+    KenoJackpotShown? Jackpot = null)
 {
     /// <summary>The balls may be told: phase 3 or 4 of a round whose bets were closed — never of one refunded, never before its reveal.</summary>
     public bool ResultShown => Phase >= KenoPhase.ShowResult && Round.Status is KenoRoundStatus.Closed or KenoRoundStatus.Settled && Reveal is not null;
@@ -167,7 +169,12 @@ internal static class KenoNarration
                 [.. outcome.Tickets.Where(ticket => ticket.Ticket.PlayerId == player.PlayerId)
                     .OrderBy(ticket => ticket.Ticket.Index)
                     .Select(ticket => new KenoTicketWin(
-                        ticket.Ticket.Index, ticket.Matched, TicketPaytable.Threshold(ticket.Ticket.Numbers.Count), ticket.Ticket.Amount, ticket.Returned))]));
+                        ticket.Ticket.Index,
+                        ticket.Matched,
+                        TicketPaytable.Threshold(ticket.Ticket.Numbers.Count),
+                        ticket.Ticket.Amount,
+                        ticket.Returned,
+                        ticket.Jackpot is { } tier ? (int)tier : null))]));
         return new KenoRoundWins(seated, players);
     }
 

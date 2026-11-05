@@ -6,6 +6,7 @@ using Games.Keno;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Lobby;
 
@@ -47,7 +48,59 @@ public sealed class KenoResultAdmin(NpgsqlDataSource dataSource, IConfiguration 
     {
         var board = await BoardAsync(gameId, cancellationToken).ConfigureAwait(false);
         Decorate(board);
+        // Whether the game's jackpots run (V243; JackpotSwitch: the game's switch and sign-up closed — this host reads the same settings as the game's).
+        if (board["jackpot"] is JsonObject jackpot)
+        {
+            jackpot["on"] = JackpotSwitch.Read(configuration, gameId).On;
+        }
+
         return board.ToJsonString();
+    }
+
+    /// <summary>
+    /// The admin's "nổ hũ" for Keno (docs/THIET-KE-KENO.md §4.15): asks the game's open round to pop JP<paramref name="tier"/> through the narrow SECURITY DEFINER
+    /// function game.admin_ask_keno_jackpot (V243 — this role reads no round and writes no jackpot_pop itself); the round's close lays it on a ticket of the
+    /// tier, or cancels it with the reason. Refused while the game's jackpots do not run (<see cref="JackpotSwitch"/>: an ask nobody's close reads would stand
+    /// for ever). Every ask writes an audit.event row in the same transaction.
+    /// </summary>
+    public async Task<JackpotPopAsked> AskJackpotAsync(
+        short gameId, int tier, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        var by = $"admin:{actorUsername}";
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        if (!JackpotSwitch.Read(configuration, gameId).On)
+        {
+            await BackofficeAudit.WriteAsync(
+                connection, transaction, actorUserId, "jackpot.pop.refused", $"game:{gameId}",
+                string.Create(CultureInfo.InvariantCulture, $"{{\"tier\":{tier},\"reason\":\"jackpot_off\"}}"), ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return new JackpotPopAsked(JackpotPopAskResult.Disabled);
+        }
+
+        long? popId;
+        string? refused;
+        long? gn;
+        await using (var ask = new NpgsqlCommand("SELECT game.admin_ask_keno_jackpot($1, $2, $3, $4)::text", connection, transaction))
+        {
+            ask.Parameters.Add(Smallint(gameId));
+            ask.Parameters.Add(Smallint((short)tier));
+            ask.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by });
+            ask.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
+            using var answer = System.Text.Json.JsonDocument.Parse((string)(await ask.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!);
+            var root = answer.RootElement;
+            popId = root.TryGetProperty("id", out var id) ? id.GetInt64() : null;
+            refused = root.TryGetProperty("refused", out var why) ? why.GetString() : null;
+            gn = root.TryGetProperty("gn", out var number) ? number.GetInt64() : null;
+        }
+
+        var detail = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{{\"tier\":{tier}{(popId is { } pid ? $",\"popId\":{pid}" : string.Empty)}{(refused is null ? string.Empty : $",\"refused\":\"{refused}\"")}}}");
+        await BackofficeAudit.WriteAsync(
+            connection, transaction, actorUserId, popId is null ? "jackpot.pop.not_asked" : "jackpot.pop.asked", $"game:{gameId}", detail, ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return new JackpotPopAsked(popId is null ? JackpotPopAskResult.NotAsked : JackpotPopAskResult.Asked, refused, gn);
     }
 
     /// <summary>What <paramref name="balls"/> would do to the newest round's money, as its close would settle it.</summary>

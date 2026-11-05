@@ -6,8 +6,8 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Production's compose runs the model-A jackpots (docs/THIET-KE-HU.md — LAB ONLY): the switches of Bầu Cua's games 16 and 12,
-/// of Tứ Linh's 14, of Roulette's 427, of Sun Rồng's 501, of Aviator's 506 and of Rồng Hổ's 507 on, and sign-up closed — without which
-/// every jackpot is off — as the game hosts, the api and the worker read them (<see cref="JackpotSwitch.On"/>).
+/// of Tứ Linh's 14, of Roulette's 427, of Sun Rồng's 501, of Aviator's 506 (since 10bd17d) and of Rồng Hổ's 507 on — Keno's 415 off until the owner tries it —, and sign-up closed — without which every jackpot is off — as
+/// the game hosts, the api and the worker read them (<see cref="JackpotSwitch.On"/>).
 /// </summary>
 public sealed partial class BauCuaLocThuComposeTests
 {

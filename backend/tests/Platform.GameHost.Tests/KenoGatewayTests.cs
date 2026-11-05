@@ -15,6 +15,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Keno;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Keno;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.GameHost.Tests.SicboGatewayTests;
@@ -250,6 +251,58 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
             """));
     }
 
+    /// <summary>
+    /// The jackpots on (docs/THIET-KE-KENO.md §4.15): the two meters at the join; an operator's JP6 ask, laid at the close on the player's six-number ticket —
+    /// all its numbers among the balls, its <c>jpd</c> on <c>pse</c> —; <c>pfe</c> with the player's share and numbers, the notice, the JP6 meter back at its
+    /// seed; the share on the balance, paid by the house before the settlement; the jackpot's history: a MAJOR row, the player's own share marked.
+    /// </summary>
+    [Fact]
+    public async Task An_operators_JP6_ask_pops_on_the_players_ticket_and_the_share_reaches_its_balance()
+    {
+        await using var host = await HostAsync(jackpot: true);
+        var player = await host.SignUpAsync("keno010", "kenoshow10");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        var nlr = await JoinAsync(client, token);
+        Assert.Equal("6:50000000,8:500000000", nlr[KenoRoom.TableId]!["ja"]!.GetValue<string>());
+        await client.OpenChannelAsync(KenoRoom.TableNamespace);
+
+        // A round from its start, then its betting.
+        var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
+        var gn = start.Data["gn"]!.GetValue<string>();
+        Assert.Equal("6:50000000,8:500000000", start.Data["ja"]!.GetValue<string>());
+        await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1 && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        await client.RequestAsync("bet-number-request", Tickets(token, gn, "jp-t", (1, 10_000, [1, 2, 3, 4, 5, 6], false)));
+        await client.NextAsync(m => m.Event == "cbr" && m.Data["cId"]!.GetValue<string>() == "jp-t", Ct);
+        var asked = await new KenoJackpotAsker(host.Db.App).AskAsync(415, 6, "the tests", null, Ct);
+        Assert.True(asked.Stands, asked.Refusal);
+
+        // The balls hold the six: the ticket shows its jackpot as they fall.
+        var pse = await client.NextAsync(m => m.Event == "pse" && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        var draw = Draw.Of(pse.Data["br"]!.GetValue<string>().Split(':')[0].Split(',').Select(ball => int.Parse(ball, CultureInfo.InvariantCulture)));
+        Assert.All([1, 2, 3, 4, 5, 6], number => Assert.True(draw.Contains(number)));
+        Assert.Equal("1:6", pse.Data["jpd"]!.GetValue<string>());
+
+        // The pool: the seed and 100 basis points of the round's one six-number ticket — all of it the player's.
+        const long Pop = 50_000_000 + 100;
+        var pfe = await client.NextAsync(m => m.Event == "pfe" && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        Assert.Equal("6:500001", pfe.Data["jpw"]!.GetValue<string>());
+        Assert.Equal("1,2,3,4,5,6", pfe.Data["jpn"]!.GetValue<string>());
+        Assert.Equal($"6|kenoshow10:500001:{KenoRoom.AvatarOf(player.PlayerId)}", pfe.Data["jpp"]!.GetValue<string>());
+        Assert.Equal("6:50000000,8:500000000", pfe.Data["ja"]!.GetValue<string>());
+        Assert.Equal(0, pfe.Data["wam"]!.GetValue<long>());
+        Assert.Equal(Grant - 10_000 + Pop, await BalanceAsync(host, player.PlayerId));
+
+        using var http = host.CreateClient();
+        var history = await GetAsync(http, "/cc30/jackpothistory/rng?serviceId=ktrng_3995&from=0&size=4&type=GRAND-MAJOR", token);
+        Assert.Equal(1, history["total"]!.GetValue<long>());
+        var line = history["data"]![0]!;
+        Assert.Equal((gn, Pop, "MAJOR"), (line["gn"]!.GetValue<string>(), line["jpAmt"]!.GetValue<long>(), line["jpType"]!.GetValue<string>()));
+        Assert.Equal(draw.ToString(), line["extDt"]!["result"]!.GetValue<string>());
+        var winner = Assert.Single(line["pl"]!.AsArray())!;
+        Assert.Equal(("kenoshow10", Pop, true, "1,2,3,4,5,6"), (winner["dn"]!.GetValue<string>(), winner["winAmt"]!.GetValue<long>(), winner["isCU"]!.GetValue<bool>(), winner["extDt"]!["betNumbers"]![0]!.GetValue<string>()));
+    }
+
     /// <summary>A ticket the rules do not allow, and an index bought as another ticket: <c>ep 0031</c> under the command, nothing taken.</summary>
     [Fact]
     public async Task A_ticket_order_refused_is_answered_0031_and_takes_nothing()
@@ -303,9 +356,9 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The two paths Roulette's popups call too, each game's by its id (docs/THIET-KE-KENO.md §3.1b): Keno's jackpot history answers anybody (none
-    /// yet), Roulette's asks for a token as it always did; an id no game serves is answered empty. Mutation: routed by the wrong parameter, Keno's
-    /// statistics come back empty and Roulette's jackpot history answers without a token.
+    /// The two paths Roulette's popups call too, each game's by its id (docs/THIET-KE-KENO.md §3.1b): both jackpot histories ask for a token — Keno's
+    /// marks the caller's own share (isCU; PopupHistoryJP3995.ts sends it, includeToken) — and Keno's has no pop yet; an id no game serves is answered
+    /// empty. Mutation: routed by the wrong parameter, Keno's statistics come back empty and Roulette's jackpot history answers without a token.
     /// </summary>
     [Fact]
     public async Task The_shared_paths_answer_each_game_by_its_id()
@@ -318,7 +371,13 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
             Assert.Equal(HttpStatusCode.Unauthorized, roulette.StatusCode);
         }
 
-        var keno = await GetAsync(http, "/cc30/jackpothistory/rng?serviceId=ktrng_3995&from=0&size=4&type=GRAND-MAJOR", token: null);
+        using (var anonymous = await http.GetAsync("/cc30/jackpothistory/rng?serviceId=ktrng_3995&from=0&size=4&type=GRAND-MAJOR", Ct))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        }
+
+        var player = await host.SignUpAsync("keno011", "kenoshow11");
+        var keno = await GetAsync(http, "/cc30/jackpothistory/rng?serviceId=ktrng_3995&from=0&size=4&type=GRAND-MAJOR", player.Tokens.AccessToken);
         Assert.Equal("""{"total":0,"data":[]}""", keno.ToJsonString());
         var unknown = await GetAsync(http, "/cc30/jackpothistory/rng?serviceId=ktrng_1&from=0&size=4", token: null);
         Assert.Equal("""{"total":0,"data":[]}""", unknown.ToJsonString());
@@ -426,11 +485,12 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
 
     /// <param name="virtualTable">The virtual table on (Keno:Bots:Enabled): off by default.</param>
     /// <param name="crowdNames">When above 0, the crowd's names split for that many (Crowd:Uses naming the game's seats and guests, each name in its place for its whole stint).</param>
-    private async Task<KenoHost> HostAsync(bool virtualTable = false, int crowdNames = 0)
+    /// <param name="jackpot">The jackpots JP6 / JP8 on: the game's switch (Jackpot:Games:415:Enabled) and public sign-up closed — the lab's.</param>
+    private async Task<KenoHost> HostAsync(bool virtualTable = false, int crowdNames = 0, bool jackpot = false)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(415, open: true, "the tests", "open for the tests", Ct));
-        return new KenoHost(db, virtualTable, crowdNames);
+        return new KenoHost(db, virtualTable, crowdNames, jackpot);
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, Keno on the short schedule.</summary>
@@ -438,12 +498,14 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
     {
         private readonly bool _virtualTable;
         private readonly int _crowdNames;
+        private readonly bool _jackpot;
 
-        public KenoHost(TestDatabase db, bool virtualTable = false, int crowdNames = 0)
+        public KenoHost(TestDatabase db, bool virtualTable = false, int crowdNames = 0, bool jackpot = false)
         {
             Db = db;
             _virtualTable = virtualTable;
             _crowdNames = crowdNames;
+            _jackpot = jackpot;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -479,6 +541,12 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
         {
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
+            if (_jackpot)
+            {
+                builder.UseSetting(Platform.Infrastructure.Identity.IdentityOptions.RegistrationOpenKey, "false");
+                builder.UseSetting("Jackpot:Games:415:Enabled", "true");
+            }
+
             if (_virtualTable)
             {
                 builder.UseSetting(KenoBotOptions.EnabledKey, "true");

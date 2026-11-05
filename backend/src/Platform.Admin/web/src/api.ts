@@ -489,6 +489,28 @@ export interface KenoTable {
   cold: number[]
   pending: { balls: number[]; createdBy: string; createdAt: string; note: string | null } | null
   refused: { balls: number[]; createdBy: string; createdAt: string; reason: string } | null
+  // The jackpots JP6 / JP8 (V243, model A version 2): whether they run (the game's switch and sign-up closed), the two pools, and the newest asks of both —
+  // status 1 waiting for the close · 2 popped · 3 cancelled, with the reason; shares: how many it was shared to, realShares/realWon the real players' part,
+  // paid by the house at the settlement.
+  jackpot?: {
+    on: boolean
+    pools: Array<{ tier: number; amount: number; seed: number; rate: number }>
+    asks: Array<{
+      id: number
+      tier: number
+      gn: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realWon: number
+    }>
+  }
 }
 
 // What ten balls would do to the newest round's money (KenoResultAdmin, by RoundRules.Settle): the gates they make win, what the round takes and gives back, what the house keeps,
@@ -526,6 +548,20 @@ export async function setKenoResult(id: number, balls: number[], note: string | 
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { result: KenoTable['pending'] }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Keno's jackpot ask (V243): JP6 or JP8 of the round taking bets, laid at its close on a ticket of the tier. status 'asked' | 'not_asked'; reason why not:
+// 'closed' (no round taking bets, or its last second) · 'forced' (ten balls are set) · 'standing' (the round has an ask, of either tier) · 'gate' · 'no_pool'.
+// 409 'disabled': the jackpots do not run.
+export async function askKenoJackpot(id: number, tier: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-jackpot`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ tier, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 

@@ -45,6 +45,7 @@ internal sealed partial class KenoDriver : BackgroundService, IDrainParticipant,
     internal static readonly TimeSpan PausedPoll = RoundDriver.PausedPoll;
 
     private readonly IKenoRoundStore _store;
+    private readonly KenoJackpot? _jackpot;
     private readonly IGameSwitches? _switches;
     private readonly KenoOptions _options;
     private readonly TimeProvider _time;
@@ -69,7 +70,8 @@ internal sealed partial class KenoDriver : BackgroundService, IDrainParticipant,
     private int _stopped;
     private int _disposed;
 
-    public KenoDriver(IKenoRoundStore store, IGameSwitches switches, KenoOptions options, TimeProvider time, KenoMetrics metrics, ILogger<KenoDriver> logger)
+    public KenoDriver(
+        IKenoRoundStore store, IGameSwitches switches, KenoOptions options, TimeProvider time, KenoMetrics metrics, KenoJackpot jackpot, ILogger<KenoDriver> logger)
         : this(
             store,
             options,
@@ -78,11 +80,13 @@ internal sealed partial class KenoDriver : BackgroundService, IDrainParticipant,
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)))
+            switches ?? throw new ArgumentNullException(nameof(switches)),
+            jackpot ?? throw new ArgumentNullException(nameof(jackpot)))
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="jackpot">The game's jackpots, while they run (the lab only); null in tests: every close is plain.</param>
     internal KenoDriver(
         IKenoRoundStore store,
         KenoOptions options,
@@ -91,10 +95,12 @@ internal sealed partial class KenoDriver : BackgroundService, IDrainParticipant,
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        KenoJackpot? jackpot = null)
     {
         _store = store;
         _switches = switches;
+        _jackpot = jackpot;
         _options = options;
         _time = time;
         _metrics = metrics;
@@ -528,7 +534,7 @@ internal sealed partial class KenoDriver : BackgroundService, IDrainParticipant,
             return true;
         }
 
-        var close = await _store.CloseAsync(lease, round.Id, cancellationToken);
+        var close = await CloseAsync(lease, round, cancellationToken);
         if (close.Frozen)
         {
             Log.FrozenAtClose(_logger, round.Gn);
@@ -546,10 +552,38 @@ internal sealed partial class KenoDriver : BackgroundService, IDrainParticipant,
                 _metrics.Transition("steer");
             }
 
+            if (close.Popped is { } pop)
+            {
+                Log.JackpotPopped(_logger, round.Gn, pop.Gate, pop.Amount ?? 0, pop.Id);
+            }
+
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The close, and while the game's jackpots run their asks decided in the same transaction, with what the virtual table showed bought
+    /// (docs/THIET-KE-KENO.md §4.15). A failing jackpot part rolls the whole close back (the store's): the plain close follows, and the next close
+    /// cancels the ask.
+    /// </summary>
+    private async Task<KenoClose> CloseAsync(KenoLease lease, KenoRoundRecord round, CancellationToken cancellationToken)
+    {
+        if (_jackpot is not { On: true } jackpot)
+        {
+            return await _store.CloseAsync(lease, round.Id, cancellationToken);
+        }
+
+        try
+        {
+            return await _store.CloseAsync(lease, round.Id, jackpot.ShownToTheClose(round.Id), cancellationToken);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException && !Passes(failure))
+        {
+            Log.JackpotFailed(_logger, failure, round.Gn);
+            return await _store.CloseAsync(lease, round.Id, cancellationToken);
+        }
     }
 
     /// <summary>The one step due now, if any; returns how long until the next one.</summary>
@@ -819,6 +853,12 @@ internal sealed partial class KenoDriver : BackgroundService, IDrainParticipant,
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Keno: round #{Gn}: no draw missed every jackpot ticket of the round; frozen to be refunded instead of closed")]
         public static partial void FrozenAtClose(ILogger logger, long gn);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Keno: round #{Gn}'s close with its jackpots failed; it closes without them")]
+        public static partial void JackpotFailed(ILogger logger, Exception exception, long gn);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Keno: round #{Gn} popped JP{Tier} of {Amount} (ask {PopId}) — LAB ONLY")]
+        public static partial void JackpotPopped(ILogger logger, long gn, int tier, long amount, long popId);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Keno: round #{Gn} settled")]
         public static partial void Settled(ILogger logger, long gn);

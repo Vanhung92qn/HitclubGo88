@@ -238,7 +238,7 @@ và tiền vé trong `bn` (GS:206) đi qua `parseInt` ⇒ phải chia hết 100 
 | `hc` | `"<nóng,…>\|<lạnh,…>"` (số bi) | GW:1015-1025 |
 | `hn` | `"<6\|8>:<số vé>:<bậc0 số,…>;<bậc1 …>;<bậc2 …>\|…"` — bậc = chỉ số ảnh màu (3 ảnh), ô 6 bi / 8 bi | GW:1027-1051; TI:141-154; scene `R3995L` (`listSpriteFrame` 3, `listBall` 6 và 8) |
 | `ja` | `"<6\|8>:<tiền>,…"` | GW:1092-1104 |
-| `jpw` | `"<khoá>:<tiền/100>,…"`; client chỉ dùng **tổng** (màn hũ, cộng vào dòng của mình), khoá không ai đọc ⇒ server ghi loại hũ `6`/`8` [ĐỀ XUẤT] | GW:93-110, 797; `K/r002/Jackpot3995.ts:78-110` |
+| `jpw` | `"<khoá>:<tiền/100>,…"`; client chỉ dùng **tổng** (màn hũ, cộng vào dòng của mình), khoá không ai đọc ⇒ server ghi loại hũ `6`/`8` [ĐỀ XUẤT]. 🔴 Client lấy `100 × Number(…)` rồi làm tròn **xuống** (`convertNumberToK`): 52.584.007 viết "525840.07" ra 52.584.006 ⇒ server thêm một chữ số rất nhỏ khi cần (`ExactHundredths`) — áp cả `jpp` | GW:93-110, 797; `K/r002/Jackpot3995.ts:78-110`; `CC/r041/BTCommons.ts:23-40` |
 | `jpn` | `"<n1,…>"` bộ số của vé trúng hũ (màn hũ in các bi) | GW:697-707 |
 | `jpp` | `"<6\|8>\|<tên>:<tiền>:<avatar>;…,…"` | GW:1120-1144 |
 | `ps` / `pi` | `id:tên:avatar:tiền/100:uenv?:rank?` | PW:22-31 |
@@ -326,7 +326,8 @@ data.statistic           [khối 50, khối 100, khối 150] theo chỉ số (kh
 ### 7.4 🔴 `GET jackpothistory/rng` — lịch sử hũ (`K/r007/PopupHistoryJP3995.ts`, viết tắt PJ) [AGENT]
 
 Tham số **`serviceId`**`=ktrng_3995` (không phải `gameId`), `from=(trang−1)×4`, `size=4`, `type=GRAND-MAJOR`; token (PJ:164-196; CFG:119-122). Thân rỗng ⇒ lỗi;
-`data` rỗng ⇒ "Chưa có dữ liệu Lịch Sử Hũ.".
+`data` rỗng ⇒ "Chưa có dữ liệu Lịch Sử Hũ.". Server (bước I) **đòi token** như Roulette — thiếu/sai ⇒ 401 không thân (popup báo lỗi dữ liệu) — vì `isCU` là của
+người gọi; `gn` viết `"#<số ván>"` như mọi REST của Keno.
 
 ```
 total                    SỐ ở GỐC thân (không trong data); trang = ceil(total/4)              PJ:233, 318

@@ -53,6 +53,7 @@ internal static class KenoRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<KenoRoom>(),
+            app.Services.GetRequiredService<KenoJackpot>(),
             // The virtual top: with the virtual table on and its own switch (KenoBotOptions).
             app.Services.GetRequiredService<KenoBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
                 ? app.Services.GetRequiredService<KenoVirtualTop>()
@@ -95,9 +96,17 @@ internal static class KenoRest
             [.. blocks]);
     });
 
-    /// <summary>The jackpot history popup (PopupHistoryJP3995.ts:164-263): none while the jackpots do not run (docs/THIET-KE-KENO.md §4.9).</summary>
-    private static Task JackpotHistoryAsync(HttpContext http, Rest rest) =>
-        Cc30Rest.RespondAsync(http, rest.Common, _ => Task.FromResult<object?>(KenoRestBodies.NoJackpotHistory()));
+    /// <summary>
+    /// The jackpot history popup (PopupHistoryJP3995.ts:164-282; params serviceId, from, size 4, type GRAND-MAJOR): the game's pops, both tiers, newest
+    /// first, from <c>from</c>, four a page — the caller's own share marked (<c>isCU</c>). None while the jackpots do not run (docs/THIET-KE-KENO.md §4.15).
+    /// </summary>
+    private static Task JackpotHistoryAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (session, cancellationToken) =>
+    {
+        var from = Cc30Rest.Parameter(http.Request, "from", 0, 0, int.MaxValue - KenoWire.JackpotHistoryPage);
+        var size = Cc30Rest.Parameter(http.Request, "size", KenoWire.JackpotHistoryPage, 1, KenoWire.JackpotHistoryPage);
+        var (rows, count) = await rest.Jackpot.HistoryAsync(from, size, cancellationToken);
+        return (object)(rows.Count == 0 && count == 0 ? KenoRestBodies.NoJackpotHistory() : KenoRestBodies.JackpotHistory(count, rows, session.PlayerId));
+    });
 
     /// <summary>
     /// The day's top winners (params size 100): the net winnings of today's business day, above 0 only, best first — as Roulette's: with the virtual
@@ -175,7 +184,7 @@ internal static class KenoRest
 
     /// <summary>What the calls are answered from.</summary>
     private sealed record Rest(
-        Cc30RestServices Common, IKenoRoundStore Rounds, KenoHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, KenoRoom Room, KenoVirtualTop? Top)
+        Cc30RestServices Common, IKenoRoundStore Rounds, KenoHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, KenoRoom Room, KenoJackpot Jackpot, KenoVirtualTop? Top)
     {
         public DatabaseWork Database => Common.Database;
     }

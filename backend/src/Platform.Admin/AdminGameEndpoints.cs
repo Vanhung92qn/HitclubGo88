@@ -37,6 +37,7 @@ public static class AdminGameEndpoints
     public const string KenoPreviewPath = "/api/admin/games/{id:int}/keno-preview";
     public const string KenoBestPath = "/api/admin/games/{id:int}/keno-best";
     public const string KenoResultPath = "/api/admin/games/{id:int}/keno-result";
+    public const string KenoJackpotPath = "/api/admin/games/{id:int}/keno-jackpot";
     public const string RongHoResultPath = "/api/admin/games/{id:int}/rongho-result";
     public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
     public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
@@ -121,6 +122,7 @@ public static class AdminGameEndpoints
         app.MapGet(KenoBestPath, GetKenoBestAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(KenoResultPath, SetKenoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(KenoResultPath, ClearKenoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(KenoJackpotPath, PopKenoJackpotAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AviatorTablePath, GetAviatorTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AviatorCrashPath, SetAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(AviatorCrashPath, ClearAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -1397,6 +1399,58 @@ public static class AdminGameEndpoints
     }
 
     /// <summary>Ten different balls of 1..40.</summary>
+    /// <summary>
+    /// Keno's "nổ hũ" (docs/THIET-KE-KENO.md §4.15): JP6 or JP8 asked of the open round, laid by its close on a ticket of the tier. Superadmin + CSRF; audited;
+    /// 409 "disabled" while the game's jackpots do not run.
+    /// </summary>
+    private static async Task<IResult> PopKenoJackpotAsync(int id, HttpContext http, BackofficeAuth auth, KenoResultAdmin keno, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != KenoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        PopKenoJackpotRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<PopKenoJackpotRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.Tier is not (6 or 8) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var result = await keno.AskJackpotAsync(
+            (short)id, request.Tier.Value, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return result.Result switch
+        {
+            JackpotPopAskResult.Asked => TypedResults.Ok(new JackpotPopResponse("asked", null, result.Gn)),
+            JackpotPopAskResult.NotAsked => TypedResults.Ok(new JackpotPopResponse("not_asked", result.Refused, result.Gn)),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
     private static bool IsKenoResult(IReadOnlyList<int> balls) =>
         balls.Count == Games.Keno.Balls.Drawn && balls.Distinct().Count() == Games.Keno.Balls.Drawn && balls.All(Games.Keno.Balls.IsBall);
 
@@ -1606,6 +1660,9 @@ public static class AdminGameEndpoints
     public sealed record XengResultResponse(XengResultDto Result);
 
     public sealed record SetKenoResultRequest(IReadOnlyList<int>? Balls, string? Note);
+
+    /// <summary>Keno's jackpot ask: the tier, 6 (JP6) or 8 (JP8).</summary>
+    public sealed record PopKenoJackpotRequest(int? Tier, string? Note);
 
     public sealed record KenoResultDto(IReadOnlyList<int> Balls, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 
