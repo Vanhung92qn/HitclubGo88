@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-05 — Mini Slot: trang admin làm lại để theo dõi người chơi và lãi lỗ (V174 `20261105193000_MiniSlotWatch`); bot đã chạy trên prod
+## 2026-11-05 — Mini Slot: trang admin làm lại để theo dõi người chơi và lãi lỗ (V174 `20261105230000_MiniSlotWatch`); bot đã chạy trên prod
 
 - **Yêu cầu của chủ dự án:** "admin đừng rối quá ... theo dõi được người chơi, ai đang chơi đang quay ăn thua sao phải hiển thị,
   rồi tổng trò đó lãi lỗ trong ngày tuần tháng". Plan 4 bước được duyệt ("ok").
@@ -57,7 +57,7 @@ Mục mới nhất ở trên cùng.
   - Kiểm lại: `SlotAdminTests` 8 (bài kỳ nay khẳng định `players`: thứ tự, lượt, cược null khi chỉ có ngày đã nén, lần quay
     cuối, game). Ba đột biến M1–M3 chạy lại trên SQL mới: vẫn đỏ. `tsc` và `vite build` sạch. Xem trên Chrome với dữ liệu thật
     (chỉ đọc) ở 1440 px và 390 px.
-  - Gộp origin/main `2209e6d` (hũ Aviator, admin Rồng Hổ). Migration đổi dấu thành `20261105193000`, vì main có
+  - Gộp origin/main `2209e6d` (hũ Aviator, admin Rồng Hổ). Migration đổi dấu thành `20261105230000`, vì main có
     `20261105180000_RongHoAdminPlayers` đã lên prod và migration mới phải đứng sau nó.
 - **Vòng 3 theo góp ý** (chưa deploy, chỉ SPA): "chữ số ... to hơn, font dễ nhìn hơn, icon ... không đẹp ... không cần chia ra
   Theo Dõi và chỉnh cầu".

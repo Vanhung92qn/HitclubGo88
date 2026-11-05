@@ -311,7 +311,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V105, after it: Rồng Hổ's admin board shows who plays — a read-only definer function replaced and three column grants; no lock a running round holds.</summary>
     private const string RongHoAdminPlayers = "20261105180000_RongHoAdminPlayers";
     /// <summary>V174, after it: the mini slots' watch for the admin page — three reading functions and grants; nothing a spin reads is altered.</summary>
-    private const string MiniSlotWatch = "20261105193000_MiniSlotWatch";
+    private const string MiniSlotWatch = "20261105230000_MiniSlotWatch";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 

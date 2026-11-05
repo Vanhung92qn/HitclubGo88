@@ -11,7 +11,7 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261105193000_MiniSlotWatch")]
+    [Migration("20261105230000_MiniSlotWatch")]
     partial class MiniSlotWatch
     {
         /// <inheritdoc />
