@@ -14,6 +14,8 @@
 //   E2E_PG              the database's connection, for psql (a libpq URL): only the harness's own database
 //   E2E_ARTIFACTS_DIR   where to write the artifacts (default ./e2e-artifacts/xeng-<UTC stamp>)
 //   E2E_CHROME          the browser (default the machine's Chrome)
+//   E2E_SIGNUP_GRANT    what a new player is given (default 10,000,000, as e2e/xeng-local.mjs's default): below 26,000 the chat step is held under the old
+//                       20K floor of the client's chat (client patch Q8 takes it away)
 // Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -23,7 +25,7 @@ import { createCc30Decoder } from './sicbo-frames.mjs';
 
 const XENG = 404;
 const TABLE_ID = '3985000001';
-const SIGNUP_GRANT = 10_000_000;
+const SIGNUP_GRANT = Number(process.env.E2E_SIGNUP_GRANT ?? 10_000_000);
 const BOOT_MS = 180_000;
 const STEP_MS = 30_000;
 const JOIN_MS = 180_000;
@@ -399,6 +401,15 @@ async function run(page, rec, player) {
     rec.heard('in', 'wallet-updated', roundSince).map((m) => m.data.amount));
   rec.step('the player\'s own item shows it', await waitFor(page, (p) => window.__xg.myMoney(p.name) === p.amount, { name: player.displayName, amount: afterBets }, STEP_MS),
     await page.evaluate(() => window.__xg.items()));
+  // Chat, at the least the player holds this round: the popup opens (ChatPopup3985.show), the line goes out (sendChat, the same floor) and the table tells it
+  // back under the player's id (XengRoom.Tell). The client's own floor was 20K (cc-common BTConfig.ts:260) until patch Q8 made it any balance.
+  const chatSince = rec.now();
+  const opened = await page.evaluate(() => { const chat = window.__xg.anyComponent('ChatPopup3985'); if (!chat) return false; chat.show(); return true; });
+  const said = opened && await page.evaluate(() => window.__xg.anyComponent('ChatPopup3985').sendChat('Tài'));
+  const echoed = await rec.next('in', 'chat-message', (d) => String(d?.content ?? '') === `${playerId}:::Tài`, chatSince, STEP_MS);
+  rec.step(`chat at a balance of ${afterBets}: the line goes out and the table tells it back`, said === true && echoed,
+    { opened, said, toast: await page.evaluate(() => window.__xg.toast()) });
+  await page.evaluate(() => window.__xg.closePopups());
   await shot(page, rec, 'bets');
 
   // The lock: nothing of the result. Then the light: the result, where it stands, and the client runs it there.
@@ -437,6 +448,17 @@ async function run(page, rec, player) {
     await page.evaluate(() => window.__xg.items()));
   await shot(page, rec, 'payouts');
   requireNoPanic(rec, 'round 1', roundSince);
+
+  // The virtual table (E2E_VIRTUAL=1, step H): crowd names seated beside the player, the crowd's chips under "a" in the round's tbr, a guest talking at the table.
+  if (process.env.E2E_VIRTUAL === '1') {
+    const seated = rec.heard('in', 'tsu', roundSince).map((m) => m.data.ps).find((ps) => typeof ps === 'string');
+    const seatIds = String(seated ?? '').split(',').map((seat) => seat.split(':')[0]).filter(Boolean);
+    rec.step('the virtual table: seven seats, crowd names among them', seatIds.length === 7 && seatIds.some((id) => id !== playerId), seatIds);
+    rec.step('the virtual table: the crowd\'s chips under "a"', rec.heard('in', 'tbr', roundSince).some((m) => (m.data.lbd ?? []).some((entry) => entry && 'a' in entry)));
+    const guestLine = await rec.next('in', 'chat-message', (d) => !String(d?.content ?? '').startsWith(`${playerId}:::`), 0, 60_000);
+    rec.step('the virtual table: a guest talks at the table', guestLine, null);
+    await shot(page, rec, 'virtual-table');
+  }
 
   // ---- Round 2: a lost network in the middle of the bets.
   const betting2 = await rec.next('in', 'tsu', (d) => phaseOf(d) === 1 && d.gn !== gn, pfe.atMs, ROUND_MS);

@@ -22,6 +22,12 @@ public static class XengWire
     /// <summary>The one table, numbered as Sicbo's, Baccarat's and Roulette's are (its service id and "000001").</summary>
     public const string TableId = ServiceId + "000001";
 
+    /// <summary>
+    /// Who the virtual table's crowd ("a") is settled as among a round's wins: no player's id (ids start at 1). Its wins fly to "a" with every other player who is
+    /// not seated; it is nobody, so the JACKPOT board never names it (<see cref="XengFrames.JackpotWinners"/>).
+    /// </summary>
+    public const long CrowdBettor = 0;
+
     /// <summary>The channel of the game's room.</summary>
     public const string RoomChannel = "presence-" + ServiceId;
 
@@ -400,7 +406,8 @@ public static class XengFrames
 
     /// <summary>
     /// <c>jpn</c>: a JACKPOT round's winners, "id:name:won hundredths,…|count" (GW:416-437): the names board shows them, and the
-    /// recipient's own win rolls in its JACKPOT effect (<c>wam</c>, JP:65-90). Empty outside a JACKPOT round.
+    /// recipient's own win rolls in its JACKPOT effect (<c>wam</c>, JP:65-90). Empty outside a JACKPOT round. The virtual table's crowd
+    /// (<see cref="XengWire.CrowdBettor"/>) is nobody: never on the board.
     /// </summary>
     public static string JackpotWinners(XengShown shown, XengRoundWins wins)
     {
@@ -412,6 +419,7 @@ public static class XengFrames
         }
 
         var winners = wins.Players.Values
+            .Where(player => player.PlayerId != XengWire.CrowdBettor)
             .Select(player => (player, won: Won(player, winning).Sum(gate => gate.Returned)))
             .Where(pair => pair.won > 0)
             .OrderByDescending(pair => pair.won)

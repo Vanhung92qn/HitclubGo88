@@ -23,6 +23,9 @@ public sealed record XengPlayerHistoryPage(int Total, IReadOnlyList<XengPlayerRo
 /// <summary>A player of the day's top winners: its net winnings over the window, always above 0.</summary>
 public sealed record XengDayWinner(long PlayerId, string DisplayName, long Net);
 
+/// <summary>A crowd name (kind 3) the virtual table and its top may show, and when it was made — what CrowdNames splits the names by.</summary>
+public sealed record XengCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
+
 /// <summary>
 /// The reads behind a Xèng version's popups and its JACKPOT board (docs/THIET-KE-XENG.md §4.8): a player's settled rounds, the day's top
 /// winners, the names of a round's players. Read-only, as the runtime role, each one statement bounded by <see cref="ReadStatement"/>.
@@ -204,6 +207,32 @@ public sealed class XengHistoryStore(NpgsqlDataSource dataSource, short gameId)
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             names[reader.GetInt64(0)] = reader.GetString(1);
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// The crowd's names (kind 3) the virtual table and its top may show, by id: no test account, no game's crowd pool — as Roulette's, Sicbo's and Baccarat's read
+    /// them. Names only, with when each was made (what CrowdNames splits them by).
+    /// </summary>
+    public async Task<IReadOnlyList<XengCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.display_name, p.created_at
+              FROM identity.player AS p
+             WHERE p.kind = 3
+               AND NOT p.is_test_account
+               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+             ORDER BY p.id
+            """,
+            ReadStatement);
+        var names = new List<XengCrowdName>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            names.Add(new XengCrowdName(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
         }
 
         return names;

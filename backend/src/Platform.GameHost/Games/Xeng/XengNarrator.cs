@@ -33,6 +33,9 @@ internal sealed partial class XengNarrator(
     IGameSwitches switches,
     DatabaseWork database,
     XengRoom room,
+    XengCrowd crowd,
+    XengVirtualTable shown,
+    XengBotChatter chatter,
     XengHistoryStore history,
     Cc30Sockets sockets,
     Cc30Clock clock,
@@ -44,6 +47,12 @@ internal sealed partial class XengNarrator(
 
     /// <summary>The pace of <c>tbr</c> while bets are taken (Sicbo's live pace, docs/HOP-DONG-SICBO.md §5.3).</summary>
     public static readonly TimeSpan BettingEvery = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>
+    /// How often a <c>tbr</c> really goes while bets are taken: at the first tick at least <see cref="BettingEvery"/> after the last one — every second tick. The
+    /// virtual table's frames are this long: a <c>tbr</c> tells one (<see cref="XengVirtualPlan"/>).
+    /// </summary>
+    public static readonly TimeSpan BettingFrame = Tick * Math.Ceiling(BettingEvery / Tick);
 
     public static readonly TimeSpan SeatsEvery = TimeSpan.FromSeconds(1);
 
@@ -64,6 +73,7 @@ internal sealed partial class XengNarrator(
     private bool _betsPrimed;
     private string? _seatsText;
     private long _lastSeatsAt;
+    private long? _rosterReadAt;
     private Task? _loop;
     private Task? _switching;
     private Task? _supervised;
@@ -83,6 +93,11 @@ internal sealed partial class XengNarrator(
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        if (crowd.Nameless)
+        {
+            Log.VirtualTableNameless(logger, options.GameId);
+        }
+
         _loop = NarrateAsync(_stop.Token);
         _switching = _switch.RunAsync(_stop.Token);
         _supervised = BackgroundLoops.SuperviseAsync("Xeng's narrator", _stop.Token, _loop, _switching);
@@ -175,11 +190,14 @@ internal sealed partial class XengNarrator(
             if (phase == XengPhase.Betting && time.GetElapsedTime(_lastBettingAt) >= BettingEvery)
             {
                 _lastBettingAt = time.GetTimestamp();
-                // The new bets first: the totals read after them hold every one of them.
+                // The new bets first: the totals read after them hold every one of them. With them, the virtual table's frames over by now — its guests'
+                // money down by their bets before the seats' money (psm) is read.
                 var fresh = await database.BackgroundAsync(token => store.ReadBetsAfterAsync(round.Id, _lastBetId, token), stop);
-                var totals = await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+                var players = await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+                var virtualBets = shown.Take(round, clock.Now);
+                var totals = shown.Totals(players);
                 var seats = room.Seats();
-                var newBets = XengNarration.NewBets(_betsPrimed ? fresh : [], [.. seats.Select(seat => seat.PlayerId)]);
+                var newBets = XengNarration.NewBets([.. _betsPrimed ? fresh : [], .. virtualBets.Guests], [.. seats.Select(seat => seat.PlayerId)], virtualBets.Crowd);
                 _betsPrimed = true;
                 if (fresh.Count > 0)
                 {
@@ -191,10 +209,23 @@ internal sealed partial class XengNarrator(
                     view = view with { GateTotals = totals };
                     Broadcast(Cc30Wire.TableBetting, XengFrames.TableBetting(XengRoom.TableId, ++_tableBettingVersion, round.Gn, totals, newBets, seats));
                 }
+
+                chatter.Betting(round.Id, newBets);
+            }
+
+            if (round.Status is XengRoundStatus.Voiding or XengRoundStatus.Voided)
+            {
+                // Refunded while it is held locked (XengNarration.Shown): the guests get their stakes back too.
+                shown.Refunded(round.Id);
             }
 
             Volatile.Write(ref _view, view);
             TellSeats();
+            if (playing)
+            {
+                chatter.Tick(round.Id);
+            }
+
             MaybeClose(round, phase);
             return playing;
         }
@@ -208,23 +239,33 @@ internal sealed partial class XengNarrator(
             _facts = XengNarration.Facts(options, results);
             // A round this host first sees settled (it started in the middle of phase 4) is the newest of them itself.
             _restCell = XengNarration.RestCell(round.Status == XengRoundStatus.Settled ? [.. results.Skip(1)] : results);
-            room.Seat([]);
+            await SeatAsync(round, stop);
             // Bets made before this host first saw the round (it started in the middle of one) are not told as new.
             _lastBetId = 0;
             _betsPrimed = phase == XengPhase.Start;
         }
 
+        if (phase >= XengPhase.EndBetting)
+        {
+            shown.Close(round.Id);
+        }
+
         var gateTotals = phase == XengPhase.Start
             ? (IReadOnlyDictionary<int, long>)new Dictionary<int, long>()
-            : await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+            : shown.Totals(await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop));
         XengShown? result = phase >= XengPhase.ShowResult ? XengNarration.Result(round, _restCell) : null;
         XengRoundWins? wins = null;
         if (phase == XengPhase.Finish && round.Status == XengRoundStatus.Settled)
         {
-            // The players' wins as settled, and the history strip with this round in it.
+            // The players' wins as settled, the virtual table's on the same result — its guests named as they sit —, and the history strip with this round in it.
             var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
-            var names = await database.BackgroundAsync(token => history.ReadRoundNamesAsync(round.Id, token), stop);
-            wins = XengNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)], names);
+            var names = new Dictionary<long, string>(await database.BackgroundAsync(token => history.ReadRoundNamesAsync(round.Id, token), stop));
+            foreach (var guest in room.Guests())
+            {
+                names.TryAdd(guest.PlayerId, guest.DisplayName);
+            }
+
+            wins = XengNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)], names, shown.Bets(round.Id));
             var road = await database.BackgroundAsync(token => store.ReadResultsAsync(XengWire.RoadLength, token), stop);
             _facts = _facts! with { Road = XengNarration.Road(road) };
         }
@@ -242,13 +283,40 @@ internal sealed partial class XengNarrator(
         Broadcast(Cc30Wire.TableState, TableFrame(next, state));
         if (wins is not null)
         {
+            // Before the read inside it, which may fail: the view already holds this phase, so no later step tells it again.
+            chatter.Finished(round.Id, wins);
+            shown.Paid(round);
             await FinishAsync(next, stop);
+        }
+        else if (round.Status is XengRoundStatus.Voiding or XengRoundStatus.Voided)
+        {
+            shown.Refunded(round.Id);
         }
 
         _seatsText = SeatsText(state.Seats, state.PlayerCount);
         _lastSeatsAt = time.GetTimestamp();
+        if (playing)
+        {
+            chatter.Tick(round.Id);
+        }
+
         MaybeClose(round, phase);
         return playing;
+    }
+
+    /// <summary>
+    /// A new round's seats: the players at the table, then the virtual table's guests for the round (<see cref="XengVirtualTable.Begin"/>) — the crowd's names read
+    /// again every <see cref="XengCrowd.RosterEvery"/>. No guest while the virtual table is off. No balance is read: a guest's money is the virtual table's.
+    /// </summary>
+    private async Task SeatAsync(XengRoundRecord round, CancellationToken stop)
+    {
+        if (crowd.Enabled && (_rosterReadAt is not { } readAt || time.GetElapsedTime(readAt) >= XengCrowd.RosterEvery))
+        {
+            crowd.Know(await database.BackgroundAsync(history.ReadCrowdNamesAsync, stop));
+            _rosterReadAt = time.GetTimestamp();
+        }
+
+        shown.Begin(round, clock.Now);
     }
 
     /// <summary>
@@ -340,7 +408,7 @@ internal sealed partial class XengNarrator(
             XengRoom.TableId,
             version,
             view.Round.Gn,
-            room.PlayerCount + room.GuestCount,
+            PlayerCount(),
             room.Seats(),
             (int)view.Phase,
             view.StartsMilliseconds,
@@ -373,7 +441,7 @@ internal sealed partial class XengNarrator(
 
         _lastSeatsAt = time.GetTimestamp();
         var seats = room.Seats();
-        var count = room.PlayerCount + room.GuestCount;
+        var count = PlayerCount();
         var text = SeatsText(seats, count);
         if (text != _seatsText)
         {
@@ -381,6 +449,9 @@ internal sealed partial class XengNarrator(
             Broadcast(Cc30Wire.PlayerList, XengFrames.PlayerList(clock.NextVersion(), seats, count));
         }
     }
+
+    /// <summary><c>cp</c>: the players with a socket here, the virtual table's guests and the audience (<see cref="XengCrowd"/>), as Roulette's.</summary>
+    private int PlayerCount() => room.PlayerCount + room.GuestCount + crowd.Audience(time.GetUtcNow());
 
     /// <summary>One frame to the table's channel: encoded once (+1), queued to every socket at the table that opened it.</summary>
     private void Broadcast(string eventName, JsonObject data)
@@ -414,5 +485,8 @@ internal sealed partial class XengNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Xeng's narrator could not reach the database ({Reason}); it tries again at the next tick ({HeldBack} more failures since the last line)")]
         public static partial void StepUnavailable(ILogger logger, string reason, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Xeng's virtual table is on and the crowd gives game {GameId} no name (Crowd:Uses:{GameId} is not set): the table shows nobody")]
+        public static partial void VirtualTableNameless(ILogger logger, short gameId);
     }
 }

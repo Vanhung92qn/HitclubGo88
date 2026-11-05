@@ -10,6 +10,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Xeng;
 using Platform.Infrastructure.Games;
@@ -399,22 +401,175 @@ public sealed class XengGatewayTests(PostgresFixture fixture)
         throw new InvalidOperationException("The table never opened.");
     }
 
-    private async Task<XengHost> HostAsync(bool signUpClosed = false)
+    /// <summary>
+    /// The virtual table (docs/THIET-KE-XENG.md §4.12) shown to a real socket and written nowhere: crowd names (kind 3) in the seats, the richest first; the crowd's chips
+    /// under "a" in the tbr, whole hundredths; the table's money in the lock's tbd; the end on the set result with the virtual table's wins under "a" in pfe. Then the
+    /// database holds the player's rows alone: its bet, its round, the round's gates and escrow its stake alone, and no ledger entry on any name's account but its
+    /// sign-up grant.
+    /// </summary>
+    [Fact]
+    public async Task The_virtual_table_is_shown_to_the_player_and_the_database_holds_only_the_players_own()
+    {
+        const int Names = 40;
+        await using var host = await HostAsync(signUpClosed: true, virtualTable: true, crowdNames: Names);
+        // Before the host starts: the names are read when it does. A crowd name holds no wallet on production; here they are signed-up players made kind 3, so that
+        // an entry on a name's account would show.
+        var names = new List<long>();
+        for (var i = 1; i <= Names; i++)
+        {
+            names.Add((await host.SignUpAsync($"xengcrowd{i:00}", $"xengcrowdshow{i:00}")).PlayerId);
+        }
+
+        await using (var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', names)})"))
+        {
+            await kind.ExecuteNonQueryAsync(Ct);
+        }
+
+        var player = await host.SignUpAsync("xeng008", "xengshow8");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(XengRoom.TableNamespace);
+        var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+
+        // A round from its start: seven seats, names or the player, the richest first; a count above the people at the table.
+        var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
+        var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
+        Assert.Equal(XengRoom.SeatCount, seats.Count);
+        var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
+        Assert.All(seats.Where(seat => seat[0] != id), seat => Assert.Contains(long.Parse(seat[0], CultureInfo.InvariantCulture), names));
+        Assert.True(start.Data["cp"]!.GetValue<int>() > XengRoom.SeatCount, "the count holds the guests and the audience");
+
+        // The player bets on Tài; the round is set to 9 on the watermelon — Tài and the watermelon pay the player and the crowd. Every tbr until the lock: the
+        // crowd's chips under "a", whole hundredths.
+        var gn = start.Data["gn"]!.GetValue<string>();
+        await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1 && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        await host.Db.ScalarAsync<long>($"INSERT INTO game.xeng_result_override (game_id, score, stop_symbol, created_by) VALUES ({GameId}, 9, 3, 'admin:tester') RETURNING id");
+        await client.RequestAsync("client-betting-request", Bet(token, gn, Stakes(("1", 10_000)), Command(1)));
+        await client.NextAsync(m => m.Event == "cbr", Ct);
+        var crowdGates = new HashSet<int>();
+        JsonObject locked;
+        while (true)
+        {
+            var frame = await client.NextAsync(m => m.Event == "tbr" || (m.Event == "tsu" && Phase(m.Data) == 2), Ct);
+            if (frame.Event == "tsu")
+            {
+                locked = frame.Data;
+                break;
+            }
+
+            foreach (var entry in frame.Data["lbd"]!.AsArray().Select(item => item!.AsObject()).Where(item => item.ContainsKey("a")))
+            {
+                foreach (var gate in entry["a"]!.GetValue<string>().Split(','))
+                {
+                    crowdGates.Add(int.Parse(gate.Split(':')[0], CultureInfo.InvariantCulture));
+                    Assert.True(long.TryParse(gate.Split(':')[1], NumberStyles.None, CultureInfo.InvariantCulture, out _), gate);
+                }
+            }
+        }
+
+        Assert.Contains((int)Gate.Big, crowdGates);
+        // The lock's tbd: every frame of the virtual table counted; the player's money on Tài beside the crowd's.
+        var money = locked["tbd"]!.GetValue<string>().Split(',').ToDictionary(
+            gate => int.Parse(gate.Split(':')[0], CultureInfo.InvariantCulture), gate => long.Parse(gate.Split(':')[1], CultureInfo.InvariantCulture) * 100);
+        Assert.True(money[(int)Gate.Big] > 10_000, "the table holds the player's money and the virtual table's");
+        Assert.Equal(Gates.All.Select(gate => (int)gate), money.Keys.Order());
+
+        // The end, on the set result: Tài pays the player and the crowd, under "a".
+        var pfe = await client.NextAsync(m => m.Event == "pfe", Ct);
+        Assert.Contains(pfe.Data["prd"]!.GetValue<string>().Split(','), entry => entry.StartsWith("a:", StringComparison.Ordinal));
+        Assert.Equal(20_000, pfe.Data["wam"]!.GetValue<long>());
+
+        // The player's rows alone: its bet and its round; the round's gates its stake alone, no other round's; the escrow took its stake and paid it out, no more;
+        // no entry on a name's account but its sign-up grant.
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.xeng_bet WHERE player_id = {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.xeng_bet WHERE player_id <> {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.xeng_round_player WHERE player_id <> {player.PlayerId}"));
+        var round = await host.Db.ScalarAsync<long>($"SELECT round_id FROM game.xeng_bet WHERE player_id = {player.PlayerId} LIMIT 1");
+        Assert.Equal(10_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(stake), 0)::bigint FROM game.xeng_round_gate WHERE round_id = {round}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.xeng_round_gate WHERE round_id <> {round}"));
+        var escrows = $"FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id WHERE a.kind = {(short)AccountKind.XengRoundEscrow}";
+        Assert.Equal(10_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0)::bigint {escrows}"));
+        Assert.Equal(-10_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(e.amount) FILTER (WHERE e.amount < 0), 0)::bigint {escrows}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(
+            $"""
+            SELECT count(*)
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+              JOIN ledger."transaction" AS t ON t.id = e.transaction_id
+             WHERE a.kind IN ({string.Join(',', new[] { AccountKind.PlayerMain, AccountKind.PlayerSafe, AccountKind.PlayerTableStack }.Select(kind => (short)kind))})
+               AND a.owner_id IN ({string.Join(',', names)})
+               AND (t.kind <> {(short)TransactionKind.CoinIssue} OR t.reference_kind = {LedgerReferenceKind.XengRound})
+            """));
+    }
+
+    /// <summary>
+    /// A guest of the virtual table talks to the player at this host's table: a crowd name, under its own id written once, its name and its avatar: a line a player
+    /// could have sent that the client shows whole, kept in the table's history.
+    /// </summary>
+    [Fact]
+    public async Task A_guest_of_the_virtual_table_talks_to_the_player_at_the_table_under_its_own_id()
+    {
+        const int Names = 10;
+        await using var host = await HostAsync(virtualTable: true, botChat: true, crowdNames: Names);
+        var names = new Dictionary<long, string>();
+        for (var i = 1; i <= Names; i++)
+        {
+            var name = $"xengtalk{i:00}";
+            names[(await host.SignUpAsync(name, name + "show")).PlayerId] = name + "show";
+        }
+
+        await using (var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', names.Keys)})"))
+        {
+            await kind.ExecuteNonQueryAsync(Ct);
+        }
+
+        var player = await host.SignUpAsync("xeng009", "xengshow9");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(XengRoom.TableNamespace);
+
+        // The player says nothing: a line is a guest's.
+        var line = await client.NextAsync(m => m.Event == "chat-message", Ct);
+        var content = line.Data["content"]!.GetValue<string>();
+        var writer = long.Parse(content[..content.IndexOf(":::", StringComparison.Ordinal)], CultureInfo.InvariantCulture);
+        Assert.True(names.ContainsKey(writer), $"{writer} is no guest");
+        Assert.Equal((names[writer], XengRoom.AvatarOf(writer), XengRoom.TableId), (line.Data["senderName"]!.GetValue<string>(), line.Data["av"]!.GetValue<string>(), line.Data["groupId"]!.GetValue<string>()));
+        var id = writer.ToString(CultureInfo.InvariantCulture);
+        var text = content[(id.Length + 3)..];
+        Assert.DoesNotContain(":::", text, StringComparison.Ordinal);
+        Assert.Equal(text, XengSession.ChatLine(content, id));
+        Assert.InRange(text.Length, 1, XengChatComposer.MaxLength);
+    }
+
+    private async Task<XengHost> HostAsync(bool signUpClosed = false, bool virtualTable = false, bool botChat = false, int crowdNames = 0)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", Ct));
-        return new XengHost(db, signUpClosed);
+        return new XengHost(db, signUpClosed, virtualTable, botChat, crowdNames);
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, Xèng on the short schedule.</summary>
     private sealed class XengHost : WebApplicationFactory<Program>
     {
         private readonly bool _signUpClosed;
+        private readonly bool _virtualTable;
+        private readonly bool _botChat;
+        private readonly int _crowdNames;
 
-        public XengHost(TestDatabase db, bool signUpClosed)
+        /// <param name="virtualTable">The virtual table on (Xeng:Bots:Enabled): off by default.</param>
+        /// <param name="botChat">Its guests' chat on (Xeng:Bots:ChatEnabled), with it.</param>
+        /// <param name="crowdNames">When above 0, the crowd's names split for that many (Crowd:Uses naming the game's seats and guests, each name in its place for its
+        /// whole stint).</param>
+        public XengHost(TestDatabase db, bool signUpClosed, bool virtualTable = false, bool botChat = false, int crowdNames = 0)
         {
             Db = db;
             _signUpClosed = signUpClosed;
+            _virtualTable = virtualTable;
+            _botChat = botChat;
+            _crowdNames = crowdNames;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -453,6 +608,26 @@ public sealed class XengGatewayTests(PostgresFixture fixture)
             if (_signUpClosed)
             {
                 builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
+            }
+
+            if (_virtualTable)
+            {
+                builder.UseSetting(XengBotOptions.EnabledKey, "true");
+                builder.UseSetting(XengBotOptions.ChatEnabledKey, _botChat ? "true" : "false");
+            }
+
+            if (_crowdNames > 0)
+            {
+                // Two fifths of the names in the game's seats, two fifths among its guests at the audience's peak, each for its whole stint: of 40, ~16 candidates
+                // at any hour.
+                var place = $"{CrowdUses.UsesKey}:{XengOptions.TaiXiu.GameId}";
+                var size = (_crowdNames * 2 / 5).ToString(CultureInfo.InvariantCulture);
+                var stay = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture);
+                builder.UseSetting(CrowdUses.ReserveKey, _crowdNames.ToString(CultureInfo.InvariantCulture));
+                builder.UseSetting($"{place}:Seats:Size", size);
+                builder.UseSetting($"{place}:Seats:StayMinutes", stay);
+                builder.UseSetting($"{place}:Guests:Size", size);
+                builder.UseSetting($"{place}:Guests:StayMinutes", stay);
             }
 
             builder.ConfigureServices(services => services.AddSingleton(XengOptions.TaiXiu with { Schedule = Short }));

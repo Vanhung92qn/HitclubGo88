@@ -281,6 +281,14 @@ theo gid ⇒ thêm dòng 404 **dời tên một lần** ở các game đó lúc 
 - Chat: từ vựng gieo từ `CHAT_SUGGEST` (Tài, Xỉu, BAR, Cam, ngôi sao, nổ hũ — CFG:58); ≤ 30 ký tự (khung chat cắt `limittedStr` 30,
   `ChatPopup3985.ts:195, 490`); câu thắng/thua đúng lãi/lỗ của chính khách; 20 dòng/phút.
 - Vinh danh ảo khuôn `BaccaratVirtualTop`. Công tắc riêng, mã mặc định TẮT.
+- **Đã làm (bước H, 06/11) — chép khuôn Roulette, bỏ phần hũ:** `XengBotOptions` (`Xeng:Bots:Enabled/ChatEnabled/ChatPerMinute/VirtualTopEnabled`, mã mặc
+  định TẮT cả; compose BẬT như Roulette), `XengCrowd`, `XengChips`, `XengVirtualShape`, `XengVirtualPlan`, `XengVirtualTable`, `XengChatComposer`,
+  `XengBotChatter`, `XengVirtualTop`; người kể ghép `lbd`/`tbd`/`psm` và thắng ảo vào `pfe`; `cp` cộng khán giả; REST top ghép người đua; `BotAudience` 404
+  đỉnh 1.000; `XengHistoryStore.ReadCrowdNamesAsync`. Số đề xuất (chưa đo live): ở đỉnh tối mỗi cửa Tài/Xỉu ~50 tr lúc khoá (như Tài/Xỉu Sicbo đo live
+  ~51/~58 tr), mỗi cửa hình ~1 tr, BAR/777 ~300K — tổng ~107 tr/ván; lượt bay/giây/cửa 2,28 · 0,6 · 0,25 (×⅔ như Sicbo); ghế cược 90 % ván, 1–3 cửa/lượt
+  (80/15/5 %), Tài/Xỉu 50 % · hình 40 % · cửa xa 10 %, không bao giờ cả Tài lẫn Xỉu. Mặt cười: bộ chung cc30 (`cc-common/cc30-lobby-999/.../smiley/N`, N 1–30)
+  — đánh số khớp ảnh `smiley_N` Roulette/Sicbo (đã so ảnh số 2 và 12) ⇒ dùng bảng tâm trạng của Roulette. `jpn` không bao giờ ghi người cược 0 (đám đông).
+  E2E cục bộ có chế độ `E2E_VIRTUAL=1` (40 tên bằng `create-crowd` của Worker, bật bàn ảo + chat + Vinh danh ảo).
 
 ### 4.13 Hũ — không làm (Q5)
 

@@ -118,15 +118,30 @@ internal static class XengNarration
     /// <summary>
     /// What the round paid, gate by gate and player by player, from its bets and its result: the settlement's own rules (<see cref="RoundRules.Settle"/>),
     /// so the frames tell exactly what the ledger moved. A player's name as <paramref name="names"/> has it (the JACKPOT board names every winner), its id
-    /// when it has none.
+    /// when it has none. With the virtual table's bets (<paramref name="shown"/>), settled on the same result: its guests among the players, under their ids;
+    /// its crowd as one more bettor, <see cref="XengWire.CrowdBettor"/> — never seated, never a recipient, never on the JACKPOT board —, which the frames
+    /// tell under "a" with every other player who is not seated. Nothing of it reaches the ledger: the settlement settled the players' bets alone.
     /// </summary>
-    public static XengRoundWins Wins(XengRoundRecord round, IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated, IReadOnlyDictionary<long, string> names)
+    public static XengRoundWins Wins(
+        XengRoundRecord round, IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated, IReadOnlyDictionary<long, string> names, XengShownBets? shown = null)
     {
         ArgumentNullException.ThrowIfNull(round);
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(seated);
         ArgumentNullException.ThrowIfNull(names);
         var result = round.Result ?? throw new InvalidOperationException($"Xeng round {round.Id} has no result to settle by.");
+        if (shown is { } virtualBets && (virtualBets.Guests.Count > 0 || virtualBets.Crowd.Count > 0))
+        {
+            // The virtual bets after the players', in their order: the rules take every bet once, in the order it was placed.
+            var next = bets.Count > 0 ? bets.Max(bet => bet.BetId) : 0;
+            bets =
+            [
+                .. bets,
+                .. virtualBets.Guests.Select(bet => bet with { BetId = ++next }),
+                .. virtualBets.Crowd.OrderBy(gate => gate.Key).Select(gate => new PlacedBet(++next, XengWire.CrowdBettor, gate.Key, gate.Value)),
+            ];
+        }
+
         var outcome = RoundRules.Settle(bets, result);
         var players = outcome.Bets
             .GroupBy(bet => bet.PlayerId)
@@ -143,13 +158,13 @@ internal static class XengNarration
 
     /// <summary>
     /// The bets placed since the table's last <c>tbr</c>, as its <c>lbd</c> tells them: a seated player's by gate under its id, in seat order; everybody else's
-    /// summed by gate.
+    /// summed by gate, with the virtual table's crowd (<paramref name="crowd"/>, by gate).
     /// </summary>
-    public static XengNewBets NewBets(IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated)
+    public static XengNewBets NewBets(IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated, IReadOnlyDictionary<int, long>? crowd = null)
     {
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(seated);
-        if (bets.Count == 0)
+        if (bets.Count == 0 && (crowd is null || crowd.Count == 0))
         {
             return XengNewBets.None;
         }
@@ -171,6 +186,11 @@ internal static class XengNarration
             }
 
             gates[bet.GateId] = gates.GetValueOrDefault(bet.GateId) + bet.Amount;
+        }
+
+        foreach (var (gate, amount) in crowd ?? new Dictionary<int, long>())
+        {
+            others[gate] = others.GetValueOrDefault(gate) + amount;
         }
 
         return new XengNewBets(

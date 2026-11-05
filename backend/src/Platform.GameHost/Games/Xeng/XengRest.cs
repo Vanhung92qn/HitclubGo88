@@ -32,7 +32,7 @@ internal static class XengRest
 
     /// <summary>Xèng's history reads: the history store comes with the game (<see cref="XengHosting.AddXeng"/>).</summary>
     public static IServiceCollection AddXengRest(this IServiceCollection services) =>
-        services.AddSingleton<ICc30History, XengHistory>();
+        services.AddSingleton<XengVirtualTop>().AddSingleton<ICc30History, XengHistory>();
 
     public static WebApplication MapXengRest(this WebApplication app)
     {
@@ -43,7 +43,11 @@ internal static class XengRest
             app.Services.GetRequiredService<XengHistoryStore>(),
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
-            app.Services.GetRequiredService<XengRoom>());
+            app.Services.GetRequiredService<XengRoom>(),
+            // The virtual top: with the virtual table on and its own switch (XengBotOptions).
+            app.Services.GetRequiredService<XengBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
+                ? app.Services.GetRequiredService<XengVirtualTop>()
+                : null);
 
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda nested in a handler as the
         // handler's own (as LobbyEndpoints).
@@ -52,14 +56,25 @@ internal static class XengRest
         return app;
     }
 
-    /// <summary>The day's top winners (PopupTopWiner3985.ts:44-126; params size 100): the net winnings of today's business day, above 0 only, best first.</summary>
+    /// <summary>
+    /// The day's top winners (PopupTopWiner3985.ts:44-126; params size 100): the net winnings of today's business day, above 0 only, best first — as Roulette's:
+    /// with the virtual top on (<see cref="XengBotOptions.VirtualTopEnabled"/>), ranked by amount among its racers (<see cref="XengVirtualTop"/>), each real winner
+    /// with its own amount.
+    /// </summary>
     private static Task TopWinnersAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
     {
         var count = Cc30Rest.Parameter(http.Request, "size", PageLimit, 1, PageLimit);
-        var day = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
-        var winners = await rest.Database.BoundedAsync(
+        var now = rest.Time.GetUtcNow();
+        var day = rest.Calendar.BusinessDayOf(now);
+        IEnumerable<XengDayWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
+        if (rest.Top is { } top)
+        {
+            winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);
+        }
+
         return XengRestBodies.TopWinners([.. winners.Select(winner => new XengWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
     });
 
@@ -104,7 +119,7 @@ internal static class XengRest
     }
 
     /// <summary>What the calls are answered from.</summary>
-    private sealed record Rest(Cc30RestServices Common, XengHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, XengRoom Room)
+    private sealed record Rest(Cc30RestServices Common, XengHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, XengRoom Room, XengVirtualTop? Top)
     {
         public DatabaseWork Database => Common.Database;
     }

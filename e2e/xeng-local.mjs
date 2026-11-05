@@ -17,6 +17,7 @@
 //   E2E_ADMIN           1: the admin host too (step G), behind an https origin of its own (its cookies are __Host-), its SPA from backend/src/Platform.Admin/web/dist
 //                       (npm run build first); an admin bootstrapped with a password and TOTP made for the run; e2e/xeng-admin.mjs drives its Xèng page while the
 //                       client plays. Implies E2E_LAB: the levers run only behind the lab gate, on both hosts.
+//   E2E_SIGNUP_GRANT    what a new player is given (default 10,000,000); the flow reads the same variable
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -70,7 +71,7 @@ const SITE = `https://127.0.0.1:${SITE_PORT}`;
 const common = {
   Platform__PublicOrigin: SITE,
   BusinessCalendar__TimeZoneId: 'Asia/Ho_Chi_Minh',
-  Identity__SignupGrant: '10000000',
+  Identity__SignupGrant: process.env.E2E_SIGNUP_GRANT ?? '10000000',
   ASPNETCORE_ENVIRONMENT: 'Production',
   DOTNET_ENVIRONMENT: 'Production',
   TaiXiu__Bots__Enabled: 'false',
@@ -126,11 +127,37 @@ sql(DATABASE, "UPDATE game.game_switch SET open = true, changed_by = 'e2e', chan
 const open = sql(DATABASE, 'SELECT open FROM game.game_switch WHERE game_id = 404');
 if (open !== 't') throw new Error(`the switch reads ${open}`);
 
+// ---- The virtual table (E2E_VIRTUAL=1, step H): the crowd's names made by the worker's own command, as on the VPS, and the game host told to seat them, chat and
+// race them — production's switches (deploy/compose.yml), the names split for the few the run has, each in its place for its whole stint.
+const VIRTUAL = process.env.E2E_VIRTUAL === '1';
+const CROWD_NAMES = 40;
+let virtualEnv = {};
+if (VIRTUAL) {
+  const made = spawnSync('dotnet', [dll('Platform.Worker'), 'create-crowd', String(CROWD_NAMES)], {
+    encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv,
+  });
+  if (made.status !== 0) throw new Error(`create-crowd failed (${made.status}): ${(made.stderr ?? '').slice(-800)}`);
+  const place = 'Crowd__Uses__404';
+  virtualEnv = {
+    Xeng__Bots__Enabled: 'true',
+    Xeng__Bots__ChatEnabled: 'true',
+    Xeng__Bots__VirtualTopEnabled: 'true',
+    Crowd__Reserve: String(CROWD_NAMES),
+    // A whole stint each (CrowdNames.StintMinutes, 20: no longer), 12 seat candidates and 12 standing of the 40, 8 racing.
+    [`${place}__Seats__Size`]: '12',
+    [`${place}__Seats__StayMinutes`]: '20',
+    [`${place}__Guests__Size`]: '12',
+    [`${place}__Guests__StayMinutes`]: '20',
+    [`${place}__Racers__Size`]: '8',
+  };
+}
+
 // ---- The hosts.
 start('Platform.Api', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}` });
 const LAB = ADMIN || process.env.E2E_LAB === '1';
 start('Platform.GameHost', {
   ...appEnv,
+  ...virtualEnv,
   ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`,
   ...(LAB ? { Identity__RegistrationOpen: 'false' } : {}),
 });

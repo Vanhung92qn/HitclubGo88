@@ -5,6 +5,34 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xèng (gid 404): bàn ảo + chat khách + Vinh danh ảo (bước H) và vá client chat mọi số dư (Q8) (nhánh `game/xeng` + `xeng/client`, chưa gộp, chưa phát hành)
+
+- **Việc (bước H, khuôn Roulette bỏ phần hũ):** `Platform.GameHost/Games/Xeng/` thêm `XengBotOptions` (`Xeng:Bots:*`, mã mặc định TẮT), `XengCrowd`, `XengChips`,
+  `XengVirtualShape`, `XengVirtualPlan`, `XengVirtualTable`, `XengChatComposer`, `XengBotChatter`, `XengVirtualTop`; `XengNarrator` ghép phần bàn ảo vào
+  `lbd`/`tbd`/`psm`, đóng ở khoá, trả khách ở pha 4, hoàn khi huỷ, chat theo nhịp, `cp` cộng khán giả; `XengNarration.Wins/NewBets` nhận phần ảo (đám đông là
+  người cược `XengWire.CrowdBettor` = 0); `XengFrames.JackpotWinners` không bao giờ ghi người cược 0; `XengRest` ghép người đua vào top ngày; `XengHosting`
+  đăng ký; `XengHistoryStore.ReadCrowdNamesAsync`. Dòng dùng chung: `BotAudience` 404 → 1.000; `deploy/compose.yml` `Xeng__Bots__*` + `Crowd__Uses__404__*`
+  (Seats 13 / 5,5 phút, Guests 90 / 5 phút, Racers 20 — số của Kim Tài, §4.12); `CrowdComposeTests` thêm công tắc Xèng (8 → 9).
+- **Số (của agent, chưa đo live — chủ xem rồi chỉnh):** ở đỉnh tối Tài/Xỉu mỗi cửa ~50 tr lúc khoá (như Tài/Xỉu Sicbo đo live), mỗi cửa hình ~1 tr, BAR/777 ~300K
+  ⇒ ~107 tr/ván; ghế cược 90 % ván, 1–3 cửa/lượt, không bao giờ cả Tài lẫn Xỉu. Mặt cười: bộ chung cc30 (`cc-common/cc30-lobby-999/.../smiley/N`) đánh số
+  khớp ảnh `smiley_N` của Roulette (đã so ảnh số 2 và 12) ⇒ dùng lại bảng tâm trạng; câu ≤ 30 ký tự (`ChatPopup3985.ts:195`), gieo từ `CHAT_SUGGEST`.
+- **Kiểm H:** `XengVirtualTableTests` 14 (vẽ ván theo id như nhau mọi host; 300 ván: đám đông phủ đủ 10 cửa, mọi số tiền bội 1.000, ghế trong tiền và trần cửa,
+  không cả hai mặt, `pfe` dựng được trên ván thường / LUCKY / JACKPOT; tiền đỉnh 80–140 tr, Tài/Xỉu 75–130 tr, dồn về cuối; phòng vắng ít hơn nửa; trả khách đúng
+  `RoundRules.Settle`; hoàn tiền; tắt ⇒ chỉ người chơi; câu chat vừa khung với mọi cửa), `CrowdComposeTests` 3, `XengNarrationTests` 11, `XengFramesTests` 21;
+  cổng thật `XengGatewayTests` +2 (bàn ảo: 7 ghế giàu trước có tên đám đông, `cp` > 7, "a" trong `lbd` đủ 10 cửa, `tbd` lúc khoá có cả tiền ảo, `prd` có "a",
+  `wam` 20.000; DB chỉ có dòng của người chơi, ký quỹ ±10.000, không bút toán nào trên tài khoản tên đám đông ngoài tiền tặng; khách nói dưới id của mình).
+- **Vá client Q8 (`xeng/client` = `064f9f2f` trên `84ce661e`, số vá lead cấp):** `Config3985.ts` `CHAT_CONFIG.LIMIT_CHAT_MONEY: -1` (chi tiết `VA-CLIENT.md`).
+  Dựng lại client ở `H:\client-xeng` (1.397 s, sạch). E2E cục bộ với `E2E_SIGNUP_GRANT=15000` (số dư sau cược 9.000 < 20K) và bước chat mới trong luồng:
+  **bản đang chạy ĐỎ đúng bước chat** (44/45 — phép kiểm thấy ngưỡng 20K), **bản vá 45/45** (backend đã có mã H, bàn ảo tắt).
+- **Bộ chạy e2e:** thêm `E2E_SIGNUP_GRANT` và `E2E_VIRTUAL=1` (40 tên bằng `create-crowd` của Worker, bật bàn ảo + chat + top cho host; luồng thêm 3 bước: ghế
+  có tên đám đông, "a" trong `tbr`, khách nói). 🔴 Bẫy đã tránh: `Crowd:Uses:*:StayMinutes` tối đa một lượt (20 phút) — để 1.440 thì host chết lúc khởi động.
+- **Client thật với bàn ảo bật (lần 8, bản vá):** **48/48**, log host 0 lỗi 0 cảnh báo. Ảnh: 6 khách ngồi ghế 87–159 tr (giàu trước), phỉnh bay từ ghế, tổng
+  cửa có tiền đám đông (Tài 14,4 tr, Xỉu 9,6 tr lúc 4 giờ sáng), bảng xếp hạng có người đua, danh sách người chơi có tên đám đông; `cp` 301–315 trên dây (huy
+  hiệu cạnh nút MINI GAME bị che mất chữ số đầu); 34 câu chat của khách ("xin cửa Tài", "phang Cam đê", "trúng rồi haha", mặt cười…).
+- Trọn `XengGatewayTests` + `XengBetWriterTests` sau khi nối: **18/18** (8 bài cổng, có 2 bài bàn ảo; 10 bài bộ ghi lô).
+- **Báo lead lúc gộp:** dòng compose của 404 dời tên đám đông của 407/420/427/506/507 một lần (CrowdNames xếp chỗ theo gid); `CrowdComposeTests` (số công tắc),
+  `LiveMigrationTests`, `AdminDefinerTests`, `BotAudience` là dòng dùng chung các làn đợt 6 cùng thêm.
+
 ## 2026-11-06 — Xèng (gid 404): trang admin "Chỉnh cầu → Xèng" + auto thua (bước G; nhánh `game/xeng`, chưa gộp)
 
 - **Việc:** `V252_xeng_admin_table.sql` + EF `20261106042000_XengAdminTable`: một hàm đọc `game.xeng_admin_table(smallint)` (`SECURITY DEFINER`, chủ
