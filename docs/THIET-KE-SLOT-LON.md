@@ -390,7 +390,7 @@ hai màn, xếp hạng `fetchTopSlotMachine`. Những điều client không quy�
 
 **Phần mã mới**: luật đọc dòng không Wild và ký hiệu "đếm trên dòng nhưng trả lượt miễn phí" ở tầng họ; vòng thưởng kiểu "Kho báu" bên cạnh
 kiểu nhặt vật của Thần Tài (cùng cột `bonus_multiplier`, `bonus_items`); `ThuyCung/ThuyCungMachine` + khung dây (như Thần Tài, không `lsp`/`lss`/`taxes`);
-V223 (dấu `20261106013000`): ba hũ 205, công tắc **đóng**, chỉ mục xếp hạng; trang admin. Lõi tiền (lượt miễn phí, vòng thưởng trong giao dịch quay,
+V223 (dấu `20261106043000`, sau V252 của Xèng mà production đã áp — lead báo 06/11): ba hũ 205, công tắc **đóng**, chỉ mục xếp hạng; trang admin. Lõi tiền (lượt miễn phí, vòng thưởng trong giao dịch quay,
 đối soát, nén) đã có từ Thần Tài, không đổi. Plan C1–C9 theo khuôn B1–B9.
 
 ### 16.1 Cách làm "Kho báu" để dựng lại được từ dòng lượt quay
@@ -400,7 +400,7 @@ Client tra giá theo `id` và chỉ có **một** `id 0` (ngọc) ⇒ mọi ng�
 Bonus) một dải số vật không chồng nhau — và **giá ngọc theo cỡ** (trong 1–10 × mức dòng); hũ `id 1..6` giá cố định. Bảng `stg` của một vòng vì vậy suy ra
 từ chính vòng đó.
 
-### 16.2 Plan Thủy Cung (khuôn B1–B9; V223, dấu EF `20261106013000`; không có C4 — B4 là X2, Thủy Cung không có X2)
+### 16.2 Plan Thủy Cung (khuôn B1–B9; V223, dấu EF `20261106043000`; không có C4 — B4 là X2, Thủy Cung không có X2)
 
 | Bước | Việc | Verify | Đột biến (chỉ mã tiền mới) |
 |---|---|---|---|

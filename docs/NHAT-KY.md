@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn C2: V223 Thủy Cung — hũ, công tắc đóng, chỉ mục xếp hạng; gộp `origin/main` (nhánh `game/bigslot`)
+
+- **Bối cảnh:** lead đã gộp Thần Tài (B1–B9 + tài liệu Thủy Cung tới `e9410e3`) vào `main` và lên production `31986e6` cùng Keno, Xèng; công tắc 204
+  vẫn đóng. Lead đổi dấu EF của V220 thành `20261106010500_BigSlot` (bản làn `…010000…` xếp trước `20261106010000_TrenDuoiAdminBoard` đã áp) và giữ
+  khối "bot không bao giờ nổ" (V175) trong `SlotSpinStore`. Gộp `origin/main` (`7196916`) vào `game/bigslot`: xung đột chỉ ở `NHAT-KY.md` (giữ cả hai).
+- **V223** (`V223_thuycung.sql`, dấu `20261106043000_BigSlotThuyCung`): dấu dự kiến `…013000…` nằm **trước** Keno/Xèng đã áp prod ⇒ đặt sau
+  `20261106042000_XengAdminTable`, ngoài dải `2026110605xxxx` của Xì Hoàng Gia (lead dặn). Ba hũ 205: mầm 5.000 × mức (500K / 5 tr / 50 tr), góp 1%.
+  Chỉ mục `ix_slot_spin_top_whole (game_id, (won + bonus_won + jackpot_won) DESC, id DESC) WHERE … > 0` cho xếp hạng cả lượt (TC9); Mini Slot giữ
+  `ix_slot_spin_top`. Công tắc 205 **đóng**. Không đụng năm hàm nén (lượt 205 là dòng `slot_spin`, nhánh lượt quay đã có).
+- **Kiểm (PG thật, `-parallel none`):** `BigSlotSchemaTests` (bài mới: công tắc 205 đóng, ba hũ, định nghĩa hai chỉ mục đúng từng chữ), `GameSwitchTests`
+  (28 công tắc, 205 đóng), `LiveMigrationTests` (V223 áp sau `XengAdminTable`) — 52/52; `SlotAdminTests` + `BigSlotAdminTests` 11/11 (ô game và "hôm nay
+  theo game" của trang admin đã có 205). `Games.Slots.Tests` 127/127 sau khi gộp; cả solution build 0 lỗi.
+- **Đánh đổi:** chỉ mục mới phủ cả dòng thắng của Mini Slot (trùng chỉ mục cũ) để vị từ không ghi cứng gid; bot Mini Slot quay khoảng một lượt mỗi
+  40 s mỗi hũ nên phần ghi thêm không đáng kể. Trang admin liệt kê 205 từ giờ (công tắc đóng); tên, ảnh ký hiệu, nút nhanh làm ở C8.
+
 ## 2026-11-06 — Slot lớn C1: luật Thủy Cung (205) — đọc dòng không Wild, "Kho báu", 20 dòng, RTP (nhánh `game/bigslot`)
 
 - **Việc:** chủ dự án duyệt TC1–TC10 theo đề xuất (`THIET-KE-SLOT-LON.md` §16, thêm §16.1 cách dựng lại "Kho báu", §16.2 plan C1–C9; không có C4 vì
