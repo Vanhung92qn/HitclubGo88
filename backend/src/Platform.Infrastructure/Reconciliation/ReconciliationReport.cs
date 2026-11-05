@@ -449,6 +449,36 @@ public enum ReconciliationCheck
     /// player (docs/THIET-KE-HU.md §5) — read while the round's bets are kept. The subject is the pop.
     /// </summary>
     AviatorPopSharedEveryWallet,
+
+    /// <summary>A Keno round settled or refunded has emptied its escrow (docs/THIET-KE-KENO.md §4.11).</summary>
+    KenoEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Keno round's escrow, its side bets and tickets, and its positions hold the same stakes.</summary>
+    KenoLiveRoundEscrowHoldsItsStakes,
+
+    /// <summary>Every Keno position's stake is the sum of its player's side bets and tickets, and no bet or ticket is without its position.</summary>
+    KenoPositionsEqualTheirBetsAndTickets,
+
+    /// <summary>Every Keno gate total is the sum of the gate's side bets.</summary>
+    KenoGateTotalsEqualTheBets,
+
+    /// <summary>
+    /// The ledger moved each player of a Keno round as its rows say: debited all they staked, side bets and tickets; credited what the
+    /// round stored for them (a settled round its return, a refunded one the stake).
+    /// </summary>
+    KenoRoundPaidEachPlayerItsReturn,
+
+    /// <summary>Every Keno ticket was bought before its round's close time.</summary>
+    KenoTicketsBoughtWhileOpen,
+
+    /// <summary>No Keno round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    KenoGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Keno round settled lately stores as its return is what the game's rules give for its side bets, tickets and
+    /// the round's ten balls: the other checks compare the money with the stored returns; only this one says whether those returns are the balls'.
+    /// </summary>
+    KenoRoundGotWhatItsBallsSay,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -474,6 +504,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule
         or ReconciliationCheck.BlackjackGameKeepsItsSchedule
+        or ReconciliationCheck.KenoGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

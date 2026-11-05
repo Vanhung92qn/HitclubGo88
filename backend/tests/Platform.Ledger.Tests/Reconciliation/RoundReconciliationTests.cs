@@ -646,7 +646,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
             }
         }
 
-        Assert.Equal(["aviator_round", "baccarat_round", "baucua_round", "blackjack_round", "card_round", "rongho_round", "roulette_round", "round", "sicbo_round", "xocdia_round"], tables);
+        Assert.Equal(["aviator_round", "baccarat_round", "baucua_round", "blackjack_round", "card_round", "keno_round", "rongho_round", "roulette_round", "round", "sicbo_round", "xocdia_round"], tables);
     }
 
     /// <summary>A pause that is still young is not told: an hour is what an operator was given before anyone is reminded.</summary>
