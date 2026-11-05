@@ -216,6 +216,11 @@ Khuôn `RouletteNarrator` (nhịp 250 ms, đọc ván + đồng hồ DB):
 - 🔴 **Kết quả không rời DB trước pha 3**: bộ dựng khung chỉ nhận ván `status IN (2, 3)` **và** đồng hồ ≥ `reveals_at`; test "không lộ sớm" dò `r`, `p`, `nt`
   pha 3 ở mọi khung trước đó (tương đương "lá chưa lật không xuống client").
 - Ván huỷ-hoàn giữ ở pha 2 tới khi ván sau mở (như Baccarat/Roulette): pha 3/4 mà thiếu `r`, `gwr` là client hỏng (`HOP-DONG-XENG.md` §5.6).
+- **Hạn báo cho client** (`XengNarration.Shown`): pha 3 và pha 4 báo hết **muộn hơn mốc DB 1 s** (`Tail`). Khung kế tiếp của chúng chờ server (quyết
+  toán, ván sau mở) rồi mới đi ở nhịp kế của người kể, còn client chỉ chờ tới hạn + 1 s rồi Panic_Mode → `glt` (`GameState3985.ts:209-227`). Đo trên
+  client thật 06/11: `tsu` pha 4 tới sau hạn pha 3 1,07 s ⇒ client panic. Đèn vẫn dừng trước hạn được báo (client rải đường chạy theo thời gian còn lại,
+  `RollerSymbols3985.ts:411-437`). Pha đang chờ server (ván mở chưa khoá, ván đã khoá chưa quyết toán, ván sau chưa mở, ván huỷ-hoàn) báo hạn **≥ now + 3 s**
+  (`Hold`) ở mọi khung báo pha đó — lúc đổi pha, lúc người vào bàn, lúc `glt`.
 - `p` = ô dừng cuối của ván trước; `rh` = 15 ván đã quyết toán, mới trước, `"<mã điểm>:<loại ô dừng>"`.
 - Bộ dựng khung nhận **xu**, tự chia 100 theo ô; ném lỗi nếu số tiền không bội 100 (mọi số tiền đã bội 1.000).
 - Lỗi đọc: Warning, hạn một dòng mỗi 10 s (như Roulette).
@@ -307,6 +312,26 @@ CI VPS. Bẫy: xUnit v3 ghép `-class` với `-method` là AND (Total 0 = xanh g
 trùng loại hoặc trúng JACKPOT; ⑥ quyết toán rút lại kết quả thay vì đọc kết quả đã lưu; ⑦ khoá lô bỏ `command_id` (gửi lại thu hai lần); ⑧ trigger cho đổi
 kết quả sau khoá; ⑨ nhánh Xèng của `round_positions` sai dấu (N3 phải đỏ); ⑩ `r` lọt vào `tsu` pha 2; ⑪ auto thua lấy `HouseNet` nhỏ nhất; ⑫ đọc
 `result_control` lỗi mà vẫn ép.
+
+### 6.1 Chủ dự án tự thử như người chơi
+
+**Cần trước:** lead đã gộp `game/xeng`, deploy, và mở công tắc 404 (trang admin → Game). Chưa có: trang "Chỉnh cầu → Xèng" (bước G), bàn ảo + bot chat
++ Vinh danh ảo (bước H), chat mọi số dư (vá client Q8). Một ván ~45 s: 3 s chuẩn bị · 25 s cược · 2 s khoá · 8 s đèn chạy · 7 s trả thưởng.
+
+1. **Vào bàn:** đăng nhập, bấm biểu tượng Xèng ở sảnh. Thấy vòng 24 ô, 10 hộp cửa (Tài, Xỉu x2; Sao x5, Táo x10, Xoài x15, Dưa, Cam x20, Chuông x30,
+   777 x40, BAR x100), đồng hồ đếm, mã ván `#…` dưới hộp, thanh lịch sử ở trên. Lần đầu có trang hướng dẫn: đóng nó.
+2. **Cược:** chọn phỉnh, bấm vài hộp — được cược cả Tài lẫn Xỉu cùng ván. Phỉnh nằm trong hộp, số dư góc trái dưới **giảm đúng tổng vừa cược** sau chưa
+   tới một giây. Trần mỗi hộp mỗi ván: 50 tr (hoa quả, BAR), 200 tr (Tài, Xỉu).
+3. **Khoá rồi đèn:** hết giờ cược thì không bấm được nữa; đèn chạy quanh vòng và dừng ở ô kết quả, ô giữa hiện điểm 1–13 (8–13 Tài, 1–6 Xỉu, 7 cả hai
+   thua). Ô LUCKY (≈ 3 % số ván): đèn chạy thêm 2–3 ô hình khác nhau, mỗi ô trả theo hình của nó. Ô JACKPOT (≈ 0,4 %): mọi hộp đã cược ×10.
+4. **Trả thưởng:** hộp thắng hiện `+…`; số dư tăng đúng bằng tổng các số đó. Ô hình nhỏ (vd. "Táo") trả theo hệ số in ở hộp; ô "x3" trả ×3.
+   Muốn thấy LUCKY/JACKPOT ngay thì chờ bước G (đặt kết quả từ trang admin).
+5. **Mất mạng / tải lại:** bấm F5 lúc đang cược, lúc đèn chạy, lúc trả thưởng — vào lại đúng ván, phỉnh của mình còn nguyên, số dư đúng, không ván nào
+   bị trả hai lần.
+6. **Menu:** Lịch sử (ván của mình: điểm, ô, cược, trả), Vinh danh (top ngày), danh sách người chơi (nút cạnh ghế).
+7. **Về sảnh:** số dư sảnh bằng số dư trong game; hồ sơ → Lịch sử chơi có dòng "Xèng" mã `XG…`.
+
+Thấy gì sai: chụp màn hình, ghi giờ và mã ván `#…`, gửi lại — tra được ván đó trong DB.
 
 ## 7. Lộ trình (sau khi duyệt)
 

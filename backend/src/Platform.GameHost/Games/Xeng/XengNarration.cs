@@ -30,8 +30,17 @@ internal sealed record XengView(
 /// <summary>Pure rules of what the table tells: the phase a round is shown in, the result and when it may be told, the wins, the table's facts.</summary>
 internal static class XengNarration
 {
-    /// <summary>A phase held past its end (a settlement late, no next round yet) is told to end this much later.</summary>
+    /// <summary>A held phase (its close, its settlement or the next round not come yet) is told to end at least this much later than now.</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// How much later than the round's own time the client is told phases 3 and 4 end: their next frame waits for the server — the settlement, the next
+    /// round's opening — and goes a tick of the narrator after the database has done it, while the client waits for it its end and one second more
+    /// before it panics and asks the state (GameState3985.ts:209-227). Measured on the real client (e2e/xeng-flow.mjs, 2026-11-06): phase 4's tsu came
+    /// 1.07 s after phase 3's end on a loaded machine, and the client went to panic. Told one second later, the light still stops before the end it is
+    /// told (the client spreads its run over that time, RollerSymbols3985.ts:411-437), and the next frame comes within it.
+    /// </summary>
+    public static readonly TimeSpan Tail = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// The phase a round is told in at <paramref name="now"/> (the database's clock), and its window. The clock decides, the round's status bounds it:
@@ -41,7 +50,8 @@ internal static class XengNarration
     /// <item>a refunded round is held LOCKED, never phase 3 or 4: it has no result, and without one the client lights nothing and its finish throws
     ///   (docs/HOP-DONG-XENG.md §5.6); the next round's phase 0 clears it.</item>
     /// </list>
-    /// A phase past its end is told to end <see cref="Hold"/> later, so the client waits rather than giving up on it.
+    /// A held phase (one that waits for the server, <see cref="IsHeld"/>) is told to end no sooner than <see cref="Hold"/> from now, so the client waits for
+    /// it rather than giving up on it.
     /// </summary>
     public static (XengPhase Phase, DateTimeOffset Starts, DateTimeOffset End) Shown(XengRoundRecord round, DateTimeOffset now)
     {
@@ -56,6 +66,11 @@ internal static class XengNarration
             XengRoundStatus.Voiding or XengRoundStatus.Voided => (XengPhase.EndBetting, round.ClosedAt ?? now, times.Reveals),
             _ => (window.Phase, window.Starts, window.DeclaredEnd),
         };
+
+        if (shown.Phase is XengPhase.ShowResult or XengPhase.Finish)
+        {
+            shown = shown with { End = shown.End + Tail };
+        }
 
         return shown.End < now + Hold && now >= shown.Starts && IsHeld(round, shown.Phase, now)
             ? shown with { End = now + Hold }

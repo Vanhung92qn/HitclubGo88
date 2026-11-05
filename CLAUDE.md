@@ -550,6 +550,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | kết quả như khung pha 3–4 kể (`r`, `gwr`, ván JACKPOT) / ô đèn đứng lúc bắt đầu quay (`p`) / số dư của ghế trên dây (thập phân) · tiền cược, trả (phần trăm nguyên) | `XengShown` / `XengShown.RestCell` / `XengFrames.Balance` · `XengFrames.Hundredths` | | khung dây · thân REST của Xèng | `XengFrames` (`XengWire`) · `XengRestBodies` |
 | người lái ván Xèng / bộ ghi lô cược (danh tính lệnh = người chơi + mã lệnh) / điều xảy ra với một lệnh (bận · không rõ · lệnh khác dưới mã đã có) | `XengDriver` / `XengBetWriter` / `XengBetPlacement` (`Busy` · `Unknown` · `AnotherUnderItsCommandId`) | | người kể Xèng / luật thuần của việc kể (pha được kể, kết quả, tiền thắng, cược mới) / bàn như host đang kể | `XengNarrator` / `XengNarration` / `XengView` |
 | phòng Xèng / phần Xèng của một socket cc30 / game Xèng trên cổng cc30 | `XengRoom` / `XengSession` / `XengGame` (`XengServices`) | | REST Xèng / popup lịch sử của Xèng / kho đọc lịch sử, top ngày, tên người cược của ván | `XengRest` / `XengHistory` / `XengHistoryStore` (`ReadRoundNamesAsync`) |
-| bản Xèng Tài Xỉu như host chơi (gid, lịch, tối thiểu, trần, phỉnh) | `XengOptions.TaiXiu` | | | |
+| bản Xèng Tài Xỉu như host chơi (gid, lịch, tối thiểu, trần, phỉnh) | `XengOptions.TaiXiu` | | phần muộn thêm của hạn pha 3, 4 báo cho client / hạn tối thiểu (từ lúc báo) của pha đang chờ server | `XengNarration.Tail` / `XengNarration.Hold` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

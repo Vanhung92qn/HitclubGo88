@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xèng (gid 404): client thật cục bộ đi hết luồng + hạn pha 3, 4 (bước F; nhánh `game/xeng`, chưa gộp)
+
+- **Việc:** `e2e/xeng-local.mjs` (DB riêng `xeng_e2e` trên cụm thử, migrator thật, công tắc 404 chỉ mở trong DB đó; API + GameHost + Worker thật; HTTPS và
+  định tuyến như Caddy) + `e2e/xeng-flow.mjs` (Playwright lái client thật, khuôn `roulette-flow`): đăng ký từ sảnh, vào Xèng, phỉnh 1K, 5 cửa (Tài + Xỉu
+  cùng ván, Chuông hai lần, BAR, Sao); `cbr` (đúng một `cId`, phần trăm, `mn`), DB, `wallet-updated` + số dư trên ô của chính người chơi sau cược và sau trả;
+  khoá không lộ `r`/`p`/`gwr`; pha 3 có kết quả và đèn chạy tới đúng ô; `pfe.wam` = tính tay từ vòng + bảng trả; số dư DB, dòng ván, thanh lịch sử; không
+  Panic; ván 2 cắt socket giữa lúc cược ⇒ client tự `glt` → `mst`, phỉnh còn nguyên; 3 popup REST 200; bắt kịp ở pha 4 có kết quả + trả; không 5xx, không
+  lỗi trang; ký quỹ các ván đã xong rỗng. Hướng dẫn chủ dự án tự thử: `THIET-KE-XENG.md` §6.1.
+- **Sửa server — `XengNarration.Tail` (1 s):** pha 3 và 4 báo hết muộn hơn mốc DB 1 s. Khung kế tiếp của hai pha này chờ server (quyết toán, ván sau mở) rồi
+  đi ở nhịp kế của người kể, còn client chỉ chờ tới hạn + 1 s rồi Panic → `glt` (GS:209-227). Đo ở lần chạy 2: `tsu` pha 4 tới sau hạn pha 3 **1,07 s** trên
+  máy đang tải ⇒ client panic giữa đèn và trả thưởng. Đèn vẫn dừng trước hạn được báo (client rải đường chạy theo thời gian còn lại, RS:411-437). Luật "giữ"
+  có sẵn từ bước E ghi lại cho đúng mã: pha đang chờ server báo hạn ≥ now + 3 s (`Hold`) ở MỌI khung báo pha đó, không chỉ khi đã quá hạn.
+  `XengNarrationTests` 11 xanh (bài viết mới ban đầu đòi pha 2 của ván mở hết đúng `reveals_at` — sai với luật "giữ"; sửa bài, không sửa mã).
+- **Kịch bản từng nói dối — đừng lặp lại:**
+  - Móc vào `RollerSymbols3985.prototype` không bắt được lần quay nào: `_bindProps` gắn hàm lên **node** (RS:135-151) và đạo diễn gọi qua node (GD:448) ⇒
+    móc vào hàm trên node.
+  - **Lần chạy 3 báo 40/40 PASS trong khi số dư trên màn hình đứng yên 10.000.000 sau khi cược 6K:** Worker không truyền cổng ⇒ Kestrel mặc định 5000, một
+    tiến trình khác đang giữ cổng đó ⇒ Worker chết lúc khởi động (`0xE0434352`) ⇒ không có outbox relay ⇒ không `player.balance` ⇒ không `wallet-updated`
+    sau cược. Kịch bản chỉ in "exited" rồi chạy tiếp, và không bước nào nhìn số dư client hiện. Sửa: Worker cổng riêng 18303 + đợi `/health/live`; host nào
+    dừng trước khi luồng xong ⇒ cả lần chạy đỏ; thêm 4 bước (`wallet-updated` sau cược và sau trả; ô ghế 1 — `BTPlayerItem._currMoney`, ghế của chính người
+    chơi lấy tiền từ ví, `BTPlayerItem.ts:241-245` — hiện đúng hai số đó). 🔴 `e2e/roulette-local.mjs:135` có đúng bẫy này (Worker không cổng): báo lead, không sửa ở làn này.
+  - Dòng console "WebSocket is already in CLOSING or CLOSED state" chỉ được bỏ qua trong 5 s sau lần cắt socket do chính kịch bản gây.
+- **Kết quả:** lần 4 **44/44 PASS** (ảnh `payouts`: Tài +1K, Sao +4K, "THẮNG +7K", số dư 10.001.000 = 10.000.000 − 6.000 + 7.000). Chạy cục bộ, không VPS,
+  không phát hành client.
+
 ## 2026-11-06 — Xèng (gid 404): host — người lái ván, bộ ghi lô, người kể, phiên cc30, REST (bước E; nhánh `game/xeng`, chưa gộp)
 
 - **Việc (`Platform.GameHost/Games/Xeng`):** `XengDriver` (chép `RouletteDriver` bằng kịch bản đổi tên — lease, rào, xả, khôi phục giữ nguyên; bỏ hũ;
