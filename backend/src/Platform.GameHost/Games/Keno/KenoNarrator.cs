@@ -34,6 +34,10 @@ internal sealed partial class KenoNarrator(
     IGameSwitches switches,
     DatabaseWork database,
     KenoRoom room,
+    KenoCrowd crowd,
+    KenoVirtualTable shown,
+    KenoBotChatter chatter,
+    KenoHistoryStore history,
     Cc30Sockets sockets,
     Cc30Clock clock,
     KenoOptions options,
@@ -72,6 +76,7 @@ internal sealed partial class KenoNarrator(
     private long _idleUntil;
     private long _closedToldFor;
     private int _closed;
+    private long? _rosterReadAt;
 
     // The game's switch as this host last read it, refreshed every couple of seconds OFF the narrator loop (as Sicbo's).
     private readonly Platform.GameHost.Tables.GameSwitchCache _switch = new(switches, [options.GameId], time, logger);
@@ -84,6 +89,11 @@ internal sealed partial class KenoNarrator(
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        if (crowd.Nameless)
+        {
+            Log.VirtualTableNameless(logger, options.GameId);
+        }
+
         _loop = NarrateAsync(_stop.Token);
         _switching = _switch.RunAsync(_stop.Token);
         _supervised = BackgroundLoops.SuperviseAsync("Keno's narrator", _stop.Token, _loop, _switching);
@@ -176,12 +186,16 @@ internal sealed partial class KenoNarrator(
             if (phase == KenoPhase.Betting && time.GetElapsedTime(_lastBettingAt) >= BettingEvery)
             {
                 _lastBettingAt = time.GetTimestamp();
-                // The new bets first: the totals read after them hold every one of them.
+                // The new bets first: the totals read after them hold every one of them. With them, the virtual table's frames over by now — its
+                // guests' money down by their bets before the seats' money (psm) is read, its crowd's tickets onto the boxes.
                 var fresh = await database.BackgroundAsync(token => store.ReadBetsAfterAsync(round.Id, _lastBetId, token), stop);
-                var totals = await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
-                var board = KenoNarration.Board(await database.BackgroundAsync(token => store.ReadRoundTicketsAsync(round.Id, token), stop));
+                var players = await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+                var playersTickets = await database.BackgroundAsync(token => store.ReadRoundTicketsAsync(round.Id, token), stop);
+                var virtualBets = shown.Take(round, clock.Now);
+                var totals = shown.Totals(players);
+                var board = KenoNarration.Board(shown.Tickets(playersTickets));
                 var seats = room.Seats();
-                var newBets = KenoNarration.NewBets(_betsPrimed ? fresh : [], [.. seats.Select(seat => seat.PlayerId)]);
+                var newBets = KenoNarration.NewBets([.. _betsPrimed ? fresh : [], .. virtualBets.Guests], [.. seats.Select(seat => seat.PlayerId)], virtualBets.Crowd);
                 _betsPrimed = true;
                 if (fresh.Count > 0)
                 {
@@ -199,10 +213,23 @@ internal sealed partial class KenoNarrator(
                         Cc30Wire.TableBetting,
                         KenoFrames.TableBetting(KenoRoom.TableId, ++_tableBettingVersion, round.Gn, totals, newBets, seats, boardChanged ? board : null));
                 }
+
+                chatter.Betting(round.Id, newBets);
+            }
+
+            if (round.Status is KenoRoundStatus.Voiding or KenoRoundStatus.Voided)
+            {
+                // Refunded while it is held locked (KenoNarration.Shown): the guests get their stakes back too.
+                shown.Refunded(round.Id);
             }
 
             Volatile.Write(ref _view, view);
             TellSeats();
+            if (playing)
+            {
+                chatter.Tick(round.Id);
+            }
+
             MaybeClose(round, phase);
             return playing;
         }
@@ -216,7 +243,7 @@ internal sealed partial class KenoNarrator(
             var results = await database.BackgroundAsync(token => store.ReadResultsAsync(KenoNarration.ResultsRead + 1, token), stop);
             var thisOne = round.Balls is { } balls && results.Count > 0 && results[0].Order.SequenceEqual(balls.Order);
             _facts = KenoNarration.Facts(options, [.. results.Skip(thisOne ? 1 : 0).Take(KenoNarration.ResultsRead)]);
-            room.Seat([]);
+            await SeatAsync(round, stop);
             // Bets made before this host first saw the round (it started in the middle of one) are not told as new.
             _lastBetId = 0;
             _betsPrimed = phase == KenoPhase.Start;
@@ -224,9 +251,14 @@ internal sealed partial class KenoNarrator(
             _boardText = null;
         }
 
+        if (phase >= KenoPhase.EndBetting)
+        {
+            shown.Close(round.Id);
+        }
+
         var gateTotals = phase == KenoPhase.Start
             ? (IReadOnlyDictionary<int, long>)new Dictionary<int, long>()
-            : await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop);
+            : shown.Totals(await database.BackgroundAsync(token => store.ReadGateTotalsAsync(round.Id, token), stop));
         KenoReveal? reveal = null;
         KenoRoundWins? wins = null;
         if (phase >= KenoPhase.ShowResult && round.Status is KenoRoundStatus.Closed or KenoRoundStatus.Settled)
@@ -242,13 +274,13 @@ internal sealed partial class KenoNarrator(
                 var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
                 var tickets = await database.BackgroundAsync(token => store.ReadRoundTicketsAsync(round.Id, token), stop);
                 reveal = KenoNarration.Reveal(round, _facts!.Last);
-                wins = KenoNarration.Wins(round, bets, tickets, [.. room.Seats().Select(seat => seat.PlayerId)]);
-                _board = KenoNarration.Board(tickets);
+                wins = KenoNarration.Wins(round, bets, tickets, [.. room.Seats().Select(seat => seat.PlayerId)], shown.Bets(round.Id));
+                _board = KenoNarration.Board(shown.Tickets(tickets));
             }
         }
         else if (phase != KenoPhase.Start)
         {
-            _board = KenoNarration.Board(await database.BackgroundAsync(token => store.ReadRoundTicketsAsync(round.Id, token), stop));
+            _board = KenoNarration.Board(shown.Tickets(await database.BackgroundAsync(token => store.ReadRoundTicketsAsync(round.Id, token), stop)));
         }
 
         _boardText = KenoFrames.TicketBoard(_board);
@@ -273,11 +305,23 @@ internal sealed partial class KenoNarrator(
 
         if (next.WinsShown)
         {
+            // Before the read inside it, which may fail: the view already holds this phase, so no later step tells it again.
+            chatter.Finished(round.Id, next.Wins!);
+            shown.Paid(round);
             await FinishAsync(next, stop);
+        }
+        else if (round.Status is KenoRoundStatus.Voiding or KenoRoundStatus.Voided)
+        {
+            shown.Refunded(round.Id);
         }
 
         _seatsText = SeatsText(state.Seats, state.PlayerCount);
         _lastSeatsAt = time.GetTimestamp();
+        if (playing)
+        {
+            chatter.Tick(round.Id);
+        }
+
         MaybeClose(round, phase);
         return playing;
     }
@@ -353,7 +397,7 @@ internal sealed partial class KenoNarrator(
             KenoRoom.TableId,
             version,
             view.Round.Gn,
-            room.PlayerCount + room.GuestCount,
+            PlayerCount(),
             room.Seats(),
             (int)view.Phase,
             view.StartsMilliseconds,
@@ -403,13 +447,32 @@ internal sealed partial class KenoNarrator(
 
         _lastSeatsAt = time.GetTimestamp();
         var seats = room.Seats();
-        var count = room.PlayerCount + room.GuestCount;
+        var count = PlayerCount();
         var text = SeatsText(seats, count);
         if (text != _seatsText)
         {
             _seatsText = text;
             Broadcast(Cc30Wire.PlayerList, KenoFrames.PlayerList(clock.NextVersion(), seats, count));
         }
+    }
+
+    /// <summary><c>cp</c>: the players with a socket here, the virtual table's guests and the audience (<see cref="KenoCrowd"/>), as Roulette's.</summary>
+    private int PlayerCount() => room.PlayerCount + room.GuestCount + crowd.Audience(time.GetUtcNow());
+
+    /// <summary>
+    /// A new round's seats: the players at the table, then the virtual table's guests for the round (<see cref="KenoVirtualTable.Begin"/>) — the
+    /// crowd's names read again every <see cref="KenoCrowd.RosterEvery"/>. No guest while the virtual table is off. No balance is read: a guest's
+    /// money is the virtual table's.
+    /// </summary>
+    private async Task SeatAsync(KenoRoundRecord round, CancellationToken stop)
+    {
+        if (crowd.Enabled && (_rosterReadAt is not { } readAt || time.GetElapsedTime(readAt) >= KenoCrowd.RosterEvery))
+        {
+            crowd.Know(await database.BackgroundAsync(history.ReadCrowdNamesAsync, stop));
+            _rosterReadAt = time.GetTimestamp();
+        }
+
+        shown.Begin(round, clock.Now, _facts!.Hot);
     }
 
     /// <summary>One frame to the table's channel: encoded once (+1), queued to every socket at the table that opened it.</summary>
@@ -444,5 +507,8 @@ internal sealed partial class KenoNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Keno's narrator could not reach the database: {Reason}; it tries again at the next tick ({HeldBack} more since the last line)")]
         public static partial void StepUnavailable(ILogger logger, string reason, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Keno's virtual table is on and the crowd gives game {GameId} no name (Crowd:Uses:{GameId} is not set): the table shows nobody")]
+        public static partial void VirtualTableNameless(ILogger logger, short gameId);
     }
 }

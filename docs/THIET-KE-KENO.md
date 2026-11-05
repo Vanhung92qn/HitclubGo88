@@ -333,6 +333,15 @@ Chỉ hiển thị: không cược, không dòng DB, không bút toán; tiền k
 compose. Khác Roulette: khách cũng "mua vé" ảo ⇒ chỉ vào ô soi số `hn` (số vé, số mua nhiều) và (bước I) vào chia hũ; cửa phụ ảo vào `lbd`/`tbd`/`prd`/`pwr`. Chat từ
 `CHAT_SUGGEST` + câu riêng Keno (gọi Tài/Xỉu, số nóng, "Nổ hũ"). Số hình dạng là đề xuất của agent, chủ dự án xem rồi chỉnh (như Q6 của Roulette).
 
+**Đã làm (bước H, 2026-11-06)** — khuôn Roulette (`KenoVirtualTable`, `KenoVirtualPlan`, `KenoVirtualShape`, `KenoCrowd`, `KenoChips`, `KenoBotChatter`,
+`KenoChatComposer`, `KenoVirtualTop`), khác ở ba chỗ: (1) ba họ cửa — `Side` (Tài/Xỉu/Chẵn/Lẻ, ~37 tr/ván lúc đỉnh), `Middle` (12 cửa còn lại trừ bốn cửa xa, ~15 tr),
+`LongShot` (205, Hòa, Kim, Thổ: 2–4 cửa/ván, ~3 tr); số phỉnh mỗi lượt bay theo số đo thật của Sicbo (client Keno `maxChipsOnColumn` 6 như Sicbo); (2) **vé của đám
+đông**: 40 vé 6 số + 25 vé 8 số mỗi ván lúc đỉnh (theo độ đầy), số nghiêng về bi nóng 40 %, giá 10K–500K — chỉ vào ô soi số `hn` (và bước I: chia hũ), không quyết toán,
+không đổi tiền ai; khách ngồi ghế không mua vé; (3) không có hũ ở bàn ảo cho tới bước I. Khách không bao giờ cược hai phía một cặp (Tài/Xỉu, Chẵn/Lẻ, Rồng/Hổ,
+Trên/Dưới). Chat bỏ hai câu gợi ý của client có khẳng định ("Bú Tài lại ra Xỉu", "Cầu bệt mệt vl"). Compose: `Keno__Bots__Enabled` bật cùng `Crowd__Uses__415__*`
+(13 ghế, 90 khách, 20 người đua — số của Roulette); `BotAudience` 415 ⇒ 1.000. 🔴 Các dòng `Crowd__Uses__415` dời tên của game 420, 427, 506, 507 một lần lúc deploy
+(CrowdNames xếp chỗ theo gid). Bàn ảo chỉ chạy khi công tắc 415 mở (không có ván thì không có khung).
+
 ### 4.15 Hũ JP6 / JP8 (nếu duyệt — Q4)
 
 Luật client (HK §9.1): hai hũ, vé 6 trúng 6 ⇒ JP6, vé 8 trúng 8 ⇒ JP8, chia theo tiền **các vé trúng của loại đó**, làm tròn xuống. Hai hướng:

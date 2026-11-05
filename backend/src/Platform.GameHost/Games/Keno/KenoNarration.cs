@@ -46,6 +46,12 @@ internal static class KenoNarration
     /// <summary>A phase held past its end (a settlement late, no next round yet) is told to end this much later.</summary>
     public static readonly TimeSpan Hold = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// Whose the virtual table's crowd money and tickets are in a round's wins: nobody's — never seated, never a recipient —, so the frames tell its
+    /// wins under "a" with every other player who is not seated (as Roulette's).
+    /// </summary>
+    public const long CrowdBettor = 0;
+
     /// <summary>The side gates' chips the client is told (<c>rob</c>, docs/THIET-KE-KENO.md §4.1: the client's own, Config3995.ts:48), whole coins.</summary>
     public static readonly IReadOnlyList<long> Chips =
         [1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 50_000_000];
@@ -126,13 +132,29 @@ internal static class KenoNarration
     /// <summary>
     /// What the round pays, gate by gate, ticket by ticket and player by player, from its balls, side bets and tickets: the settlement's own rules
     /// (<see cref="RoundRules.Settle"/>), so the frames tell exactly what the ledger moves. Each ticket with its numbers that fell and its
-    /// threshold (<see cref="TicketPaytable.Threshold"/>): the client lights it at that many hits.
+    /// threshold (<see cref="TicketPaytable.Threshold"/>): the client lights it at that many hits. With what the virtual table showed bet
+    /// (<paramref name="shown"/>), settled by the same rules on the same balls: its guests among the players, under their ids; its crowd as one
+    /// more bettor, <see cref="CrowdBettor"/>. The crowd's tickets are not settled: they are only counted on the "soi số" boxes.
     /// </summary>
-    public static KenoRoundWins Wins(KenoRoundRecord round, IReadOnlyList<PlacedBet> bets, IReadOnlyList<PlacedTicket> tickets, IReadOnlyList<long> seated)
+    public static KenoRoundWins Wins(
+        KenoRoundRecord round, IReadOnlyList<PlacedBet> bets, IReadOnlyList<PlacedTicket> tickets, IReadOnlyList<long> seated, KenoShownBets? shown = null)
     {
         ArgumentNullException.ThrowIfNull(round);
+        ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(seated);
         var balls = round.Balls ?? throw new InvalidOperationException($"Keno round {round.Id} has no balls to settle by.");
+        if (shown is { } virtualBets && (virtualBets.Guests.Count > 0 || virtualBets.Crowd.Count > 0))
+        {
+            // The virtual bets after the players', in their order: the rules take every bet once, in the order it was placed.
+            var next = bets.Count > 0 ? bets.Max(bet => bet.BetId) : 0;
+            bets =
+            [
+                .. bets,
+                .. virtualBets.Guests.Select(bet => bet with { BetId = ++next }),
+                .. virtualBets.Crowd.OrderBy(gate => gate.Key).Select(gate => new PlacedBet(++next, CrowdBettor, gate.Key, gate.Value)),
+            ];
+        }
+
         var outcome = RoundRules.Settle(balls, bets, tickets);
         var players = outcome.Players.ToDictionary(
             player => player.PlayerId,
@@ -160,13 +182,13 @@ internal static class KenoNarration
 
     /// <summary>
     /// The side bets placed since the table's last <c>tbr</c>, as its <c>lbd</c> tells them: a seated player's by gate under its id, in seat order;
-    /// everybody else's summed by gate.
+    /// everybody else's summed by gate, with the virtual table's crowd (<paramref name="crowd"/>, by gate).
     /// </summary>
-    public static KenoNewBets NewBets(IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated)
+    public static KenoNewBets NewBets(IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated, IReadOnlyDictionary<int, long>? crowd = null)
     {
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(seated);
-        if (bets.Count == 0)
+        if (bets.Count == 0 && (crowd is null || crowd.Count == 0))
         {
             return KenoNewBets.None;
         }
@@ -188,6 +210,11 @@ internal static class KenoNarration
             }
 
             gates[bet.GateId] = gates.GetValueOrDefault(bet.GateId) + bet.Amount;
+        }
+
+        foreach (var (gate, amount) in crowd ?? new Dictionary<int, long>())
+        {
+            others[gate] = others.GetValueOrDefault(gate) + amount;
         }
 
         return new KenoNewBets(

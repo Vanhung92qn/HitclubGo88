@@ -18,6 +18,7 @@
 //   E2E_PSQL            psql (default on the PATH)
 //   E2E_ARTIFACTS_DIR   where to write the artifacts (default ./e2e-artifacts/keno-<UTC stamp>)
 //   E2E_CHROME          the browser (default the machine's Chrome)
+//   E2E_VIRTUAL         1: the game host runs the virtual table (e2e/keno-local.mjs sets it): its guests in the seats, its crowd's chips and tickets are checked too
 // Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -54,6 +55,7 @@ const MORE_TICKETS = [
 const SECOND_SIDE = { gate: 11, taps: 2 };
 // The fewest hits that pay a ticket of n numbers (the third field of bnw; Games.Keno TicketPaytable.Threshold).
 const THRESHOLD = { 2: 2, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 5 };
+const VIRTUAL = process.env.E2E_VIRTUAL === '1';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const phaseOf = (data) => Number(String(data?.cs ?? '').split(':')[0]);
@@ -638,6 +640,20 @@ async function run(page, rec, player) {
   rec.step('the last cbr: every ticket in bn, the gates in pbd, ttb = gates + tickets, the wallet', lastTicket && same(ticketsOf(lastTicket.data.bn), tickets1) && same(hundredths(lastTicket.data.pbd), stakes1) && lastTicket.data.ttb === spent1 && lastTicket.data.mn === SIGNUP_GRANT - spent1, lastTicket?.data);
   rec.step('the database: the round\'s stake, four tickets, the two saved sets', psql(`SELECT p.stake || ' ' || (SELECT count(*) FROM game.keno_ticket AS t WHERE t.round_id = p.round_id AND t.player_id = p.player_id) || ' ' || (SELECT count(*) FROM game.keno_saved_set AS s WHERE s.player_id = p.player_id) FROM game.keno_round_player AS p JOIN game.keno_round AS r ON r.id = p.round_id WHERE p.player_id = ${playerId} AND r.gn = ${gn1.slice(1)}`) === `${spent1} 4 2`);
   await shot(page, rec, 'round-1-tickets');
+  if (VIRTUAL) {
+    // The virtual table (docs/THIET-KE-KENO.md §4.14): crowd names in the seats, the crowd's chips under "a", its tickets on the boxes beside the player's.
+    const told = rec.heard('in', 'tbr', since1);
+    const seats = String(rec.heard('in', 'tsu', since1 - 60_000).filter((m) => m.data.ps).at(-1)?.data.ps ?? '').split(',').filter(Boolean).map((seat) => seat.split(':')[0]);
+    const kind = seats.length > 0 ? psql(`SELECT string_agg(DISTINCT kind::text, ',') FROM identity.player WHERE id IN (${seats.filter((seat) => seat !== playerId).join(',') || 0})`) : '';
+    rec.step("virtual: seven seats, the crowd's names in them", seats.length === 7 && kind === '3', { seats, kind });
+    rec.step("virtual: the crowd's chips under 'a'", told.some((m) => (m.data.lbd ?? []).some((entry) => entry.a)), told.length);
+    const sixes = Math.max(0, ...told.filter((m) => m.data.hn).map((m) => Number(String(m.data.hn).split('|')[0].split(':')[1])));
+    rec.step("virtual: the boxes count the crowd's tickets of six beside the player's one", sixes > 1, sixes);
+    rec.step('virtual: nothing of it in the database', psql(`SELECT count(*) FROM game.keno_bet WHERE player_id <> ${playerId}`) === '0' && psql(`SELECT count(*) FROM game.keno_ticket WHERE player_id <> ${playerId}`) === '0');
+    await page.evaluate(() => window.__kn.hidePanel());
+    await sleep(800);
+    await shot(page, rec, 'virtual-table');
+  }
   await page.evaluate(() => window.__kn.hidePanel());
   const round1 = await settle(page, rec, 'round 1', { gn: gn1, since: since1, rules, playerId, stakes: stakes1, tickets: tickets1, before: SIGNUP_GRANT });
   if (!round1) return;

@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno (gid 415): bàn ảo + chat khách + Vinh danh ảo (bước H)
+
+- **Việc** (khuôn Roulette §4.14, chỉ hiển thị — không cược, không vé, không dòng DB, không bút toán): `Platform.GameHost/Games/Keno/` thêm `KenoBotOptions`
+  (`Keno:Bots:Enabled|ChatEnabled|ChatPerMinute|VirtualTopEnabled`), `KenoCrowd`, `KenoChips` (tối đa 6 phỉnh một lượt bay: `maxChipsOnColumn` 6 của
+  Config3995.ts:53, như Sicbo), `KenoVirtualShape`, `KenoVirtualPlan`, `KenoVirtualTable`, `KenoChatComposer`, `KenoBotChatter`, `KenoVirtualTop`;
+  `KenoNarration` (`CrowdBettor`, `Wins(…, shown)`, `NewBets(…, crowd)`), `KenoNarrator` (ráp như Roulette: ghế mỗi ván, khung theo nhịp `tbr`, khoá, trả/hoàn
+  tiền khách, chat, đếm khán giả), `KenoRest` (top thắng gộp top ảo), `KenoHosting`; `KenoHistoryStore.ReadCrowdNamesAsync`. Dùng chung (chỉ thêm dòng):
+  `Bots/BotAudience.cs` (415 ⇒ 1.000), `deploy/compose.yml` (`Keno__Bots__*`, `Crowd__Uses__415__*` 13/90/20), `CrowdComposeTests` (Keno trong mẫu dòng và danh sách
+  công tắc top ảo: 8 ⇒ 9).
+- **Khác Roulette:** ba họ cửa (`Side` Tài/Xỉu/Chẵn/Lẻ, `Middle` 12 cửa, `LongShot` 205/Hòa/Kim/Thổ — 2–4 cửa một ván); phỉnh/lượt bay, tỷ lệ phỉnh nhỏ theo số đo
+  thật của Sicbo (Tài/Xỉu, tổng, bộ ba); **vé của đám đông** (40 vé 6 số + 25 vé 8 số mỗi ván lúc đỉnh, số nghiêng về bi nóng) chỉ vào ô soi số `hn` — không quyết
+  toán, không đổi tiền ai; khách ngồi ghế không mua vé; chat bỏ hai câu gợi ý có khẳng định của client ("Bú Tài lại ra Xỉu", "Cầu bệt mệt vl"). Mặt cười: cùng bộ
+  hình Roulette (đã xem `smiley_1` buồn, `smiley_2` cười).
+- **Kiểm:** `KenoVirtualTableTests` 12/12 (bốc thăm theo id ván như nhau ở mọi host; 300 ván: đám đông phủ đủ 16 cửa Side+Middle, 2–4 cửa xa, mọi số tiền bội 1.000; khách
+  ngồi cược trong tiền trên người giàu nhất còn đứng, trong trần cửa, không hai phía một cặp; vé đám đông đúng 6/8 số khác nhau; tiền lúc đỉnh ~55 tr, Side ~37 tr, vé
+  ~40/~25, dồn về cuối; phòng thưa chơi ít; trả/hoàn tiền khách đúng luật; tắt thì chỉ có người chơi; câu chat vừa hộp 40 ký tự và qua `ChatLine`), `KenoGatewayTests`
+  5/5 (thêm bài bàn ảo: ghế là tên đám đông, `cp` > 7, "a" trong `lbd`, `hn` đếm vé đám đông, `tbd` lúc khoá gồm tiền đám đông, `prd` có "a"; DB chỉ có dòng của người
+  chơi, không bút toán nào trên tài khoản tên đám đông ngoài tiền tặng lúc đăng ký), `KenoNarrationTests` 4/4, `KenoFramesTests` 12/12, `CrowdComposeTests` 3/3,
+  `BotAudienceTests` xanh. Client thật `E2E_VIRTUAL=1` (`keno-local.mjs` tạo 800 tên đám đông): **PASS 140/140** — sáu ghế hiện tên đám đông (105–193 tr), phỉnh "a" bay khắp các cửa, ô soi số đếm vé đám đông, khách chat ("lên cửa lẻ đi ae") và hiện mặt cười, DB không có dòng nào của khách; 136 bước cũ vẫn xanh khi bàn ảo bật.
+- **Không đột biến:** không chạm đường tiền (bàn ảo không ghi DB; phép kiểm "DB chỉ có dòng của người chơi" là chốt).
+- **Bẫy:** trong namespace `Platform.GameHost.Tests`, `Games.Keno.Draw` bị đọc thành `Platform.GameHost.Games.Keno.Draw` ⇒ dùng `global::Games.Keno…`; `CrowdUses` nằm ở
+  `Platform.GameHost.Games.Bots`, không ở Infrastructure. 🔴 Các dòng `Crowd__Uses__415` dời tên của game 420, 427, 506, 507 một lần lúc deploy (CrowdNames xếp chỗ theo
+  gid) — báo lead khi gộp.
+
+---
+
 ## 2026-11-06 — Keno (gid 415): trang admin chỉnh cầu — bảng V242, xem trước 10 bi, "Nhà lời nhất", đặt/huỷ (bước G)
 
 - **Việc:** `V242_keno_admin_table.sql` + migration `20261106030200_KenoAdminTable`: hàm `game.keno_admin_table(gid)` (SECURITY DEFINER, chủ `admin_board_reader`,

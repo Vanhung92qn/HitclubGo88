@@ -10,6 +10,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Keno;
 using Platform.Infrastructure.Games;
@@ -139,6 +141,113 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
         Assert.Equal($"{Gates.TaiXiuCode(draw)},{(draw.Total % 2 == 0 ? 10 : 11)}", statistic["data"]!["latestRsList"]![0]!.GetValue<string>());
         Assert.Equal(3, statistic["data"]!["statistic"]!.AsArray().Count);
         Assert.Equal(40, statistic["data"]!["statistic"]![0]!["numbers"]!.AsArray().Count);
+    }
+
+    /// <summary>
+    /// The virtual table (docs/THIET-KE-KENO.md §4.14) shown to a real socket and written nowhere: crowd names (kind 3) in the seats, the richest first,
+    /// a count above them; the crowd's chips under "a" in every tbr, whole thousands; the crowd's tickets on the "soi số" boxes beside the player's;
+    /// the lock's tbd with the player's money and the crowd's; the end with the crowd's wins under "a". Then the database holds the player's rows
+    /// alone: its bet, its ticket, its round, the round's gates its stake alone, and no ledger entry on any name's account but its sign-up grant.
+    /// </summary>
+    [Fact]
+    public async Task The_virtual_table_is_shown_to_the_player_and_the_database_holds_only_the_players_own()
+    {
+        const int Names = 40;
+        await using var host = await HostAsync(virtualTable: true, crowdNames: Names);
+        // Before the host starts: the names are read when it does. A crowd name holds no wallet on production; here they are signed-up players made
+        // kind 3, so that an entry on a name's account would show.
+        var names = new List<long>();
+        for (var i = 1; i <= Names; i++)
+        {
+            names.Add((await host.SignUpAsync($"kenocrowd{i:00}", $"kenocrowdshow{i:00}")).PlayerId);
+        }
+
+        await using (var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id IN ({string.Join(',', names)})"))
+        {
+            await kind.ExecuteNonQueryAsync(Ct);
+        }
+
+        var player = await host.SignUpAsync("keno008", "kenoshow8");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(KenoRoom.TableNamespace);
+
+        // A round from its start: seven seats, names or the player, the richest first; a count above the people at the table.
+        var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
+        var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
+        Assert.Equal(KenoRoom.SeatCount, seats.Count);
+        var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
+        Assert.All(seats.Where(seat => seat[0] != id), seat => Assert.Contains(long.Parse(seat[0], CultureInfo.InvariantCulture), names));
+        Assert.True(start.Data["cp"]!.GetValue<int>() > KenoRoom.SeatCount, "the count holds the guests and the audience");
+
+        var gn = start.Data["gn"]!.GetValue<string>();
+        await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1 && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        await client.RequestAsync("client-betting-request", Bet(token, gn, 1, Stakes(("1", 10_000)), "v-1"));
+        await client.NextAsync(m => m.Event == "cbr", Ct);
+        await client.RequestAsync("bet-number-request", Tickets(token, gn, "v-t", (1, 10_000, [1, 2, 3, 4, 5, 6], false)));
+        await client.NextAsync(m => m.Event == "cbr" && m.Data["cId"]!.GetValue<string>() == "v-t", Ct);
+
+        // Every tbr until the lock: the crowd's chips under "a", whole thousands (hundredths on the wire); the boxes counting more sixes than the player's one.
+        var crowdGates = new HashSet<int>();
+        var mostSixes = 0;
+        JsonObject locked;
+        while (true)
+        {
+            var frame = await client.NextAsync(m => m.Event == "tbr" || (m.Event == "tsu" && Phase(m.Data) == 2), Ct);
+            if (frame.Event == "tsu")
+            {
+                locked = frame.Data;
+                break;
+            }
+
+            foreach (var entry in frame.Data["lbd"]!.AsArray().Select(item => item!.AsObject()).Where(item => item.ContainsKey("a")))
+            {
+                foreach (var gate in entry["a"]!.GetValue<string>().Split(','))
+                {
+                    crowdGates.Add(int.Parse(gate.Split(':')[0], CultureInfo.InvariantCulture));
+                    Assert.Equal(0m, decimal.Parse(gate.Split(':')[1], CultureInfo.InvariantCulture) % 10);
+                }
+            }
+
+            if (frame.Data["hn"] is { } hn)
+            {
+                mostSixes = Math.Max(mostSixes, int.Parse(hn.GetValue<string>().Split('|')[0].Split(':')[1], CultureInfo.InvariantCulture));
+            }
+        }
+
+        Assert.Contains(1, crowdGates);
+        Assert.Contains(10, crowdGates);
+        Assert.True(mostSixes > 1, $"the boxes counted {mostSixes} tickets of six");
+        // The lock's tbd: every frame of the virtual table counted; the player's money on Tài beside the crowd's.
+        var money = locked["tbd"]!.GetValue<string>().Split(',').ToDictionary(
+            gate => int.Parse(gate.Split(':')[0], CultureInfo.InvariantCulture), gate => decimal.Parse(gate.Split(':')[1], CultureInfo.InvariantCulture) * 100);
+        Assert.True(money[1] > 10_000, "the table holds the player's money and the virtual table's");
+
+        // The end: Chẵn or Lẻ wins every round, and the crowd is on both: its wins fly under "a".
+        var pfe = await client.NextAsync(m => m.Event == "pfe" && m.Data["gn"]!.GetValue<string>() == gn, Ct);
+        Assert.Contains(pfe.Data["prd"]!.GetValue<string>().Split(','), entry => entry.StartsWith("a:", StringComparison.Ordinal));
+
+        // The player's rows alone: its bet, its ticket, its round; the round's gates its stake alone; no entry on a name's account but its sign-up grant.
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.keno_bet WHERE player_id <> {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.keno_ticket WHERE player_id <> {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.keno_round_player WHERE player_id <> {player.PlayerId}"));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.keno_ticket WHERE player_id = {player.PlayerId}"));
+        var round = await host.Db.ScalarAsync<long>($"SELECT round_id FROM game.keno_bet WHERE player_id = {player.PlayerId} LIMIT 1");
+        Assert.Equal(10_000L, await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(stake), 0)::bigint FROM game.keno_round_gate WHERE round_id = {round}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.keno_round_gate WHERE round_id <> {round}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(
+            $"""
+            SELECT count(*)
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+              JOIN ledger."transaction" AS t ON t.id = e.transaction_id
+             WHERE a.kind IN ({string.Join(',', new[] { AccountKind.PlayerMain, AccountKind.PlayerSafe, AccountKind.PlayerTableStack }.Select(kind => (short)kind))})
+               AND a.owner_id IN ({string.Join(',', names)})
+               AND (t.kind <> {(short)TransactionKind.CoinIssue} OR t.reference_kind = {LedgerReferenceKind.KenoRound})
+            """));
     }
 
     /// <summary>A ticket the rules do not allow, and an index bought as another ticket: <c>ep 0031</c> under the command, nothing taken.</summary>
@@ -315,19 +424,26 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
         throw new InvalidOperationException("The table never opened.");
     }
 
-    private async Task<KenoHost> HostAsync()
+    /// <param name="virtualTable">The virtual table on (Keno:Bots:Enabled): off by default.</param>
+    /// <param name="crowdNames">When above 0, the crowd's names split for that many (Crowd:Uses naming the game's seats and guests, each name in its place for its whole stint).</param>
+    private async Task<KenoHost> HostAsync(bool virtualTable = false, int crowdNames = 0)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(415, open: true, "the tests", "open for the tests", Ct));
-        return new KenoHost(db);
+        return new KenoHost(db, virtualTable, crowdNames);
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, Keno on the short schedule.</summary>
     private sealed class KenoHost : WebApplicationFactory<Program>
     {
-        public KenoHost(TestDatabase db)
+        private readonly bool _virtualTable;
+        private readonly int _crowdNames;
+
+        public KenoHost(TestDatabase db, bool virtualTable = false, int crowdNames = 0)
         {
             Db = db;
+            _virtualTable = virtualTable;
+            _crowdNames = crowdNames;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -363,6 +479,25 @@ public sealed class KenoGatewayTests(PostgresFixture fixture)
         {
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
+            if (_virtualTable)
+            {
+                builder.UseSetting(KenoBotOptions.EnabledKey, "true");
+                builder.UseSetting(KenoBotOptions.ChatEnabledKey, "false");
+            }
+
+            if (_crowdNames > 0)
+            {
+                // Two fifths of the names in the game's seats, two fifths among its guests at the audience's peak, each for its whole stint: of 40, ~16 candidates at any hour.
+                var place = $"{CrowdUses.UsesKey}:{KenoOptions.Approved.GameId}";
+                var size = (_crowdNames * 2 / 5).ToString(CultureInfo.InvariantCulture);
+                var stay = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture);
+                builder.UseSetting(CrowdUses.ReserveKey, _crowdNames.ToString(CultureInfo.InvariantCulture));
+                builder.UseSetting($"{place}:Seats:Size", size);
+                builder.UseSetting($"{place}:Seats:StayMinutes", stay);
+                builder.UseSetting($"{place}:Guests:Size", size);
+                builder.UseSetting($"{place}:Guests:StayMinutes", stay);
+            }
+
             builder.ConfigureServices(services => services.AddSingleton(KenoOptions.Approved with { Schedule = Short }));
         }
 

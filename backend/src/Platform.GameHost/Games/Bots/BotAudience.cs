@@ -33,6 +33,8 @@ internal static class BotAudience
         420 => 1_000,
         // Roulette 3D (427) as Sicbo and Kim Tài, the same cc30 table of seven seats and a count: owner Q6 2026-11-01 (its live count was never measured).
         427 => 1_000,
+        // Keno (415) as Roulette 3D, the same cc30 table of seven seats and a count: owner 2026-11-05, "duyệt theo đề xuất" (its live count was never measured).
+        415 => 1_000,
         // Lô Đề Nhanh (303), whose screen shows no count: the curve sets how many of the crowd's names are in its chat room
         // and how its virtual top's day goes (owner 2026-10-29: "Xếp hạng, bot chat ảo").
         303 => 100,

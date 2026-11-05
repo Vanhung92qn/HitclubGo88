@@ -39,9 +39,9 @@ internal static class KenoRest
     /// <summary>The most bytes of a page's body read: the client's is about thirty.</summary>
     private const int PageBodyLimit = 256;
 
-    /// <summary>Keno's history reads: the history store comes with the game (<see cref="KenoHosting.AddKeno"/>).</summary>
+    /// <summary>Keno's history reads and its virtual top: the history store comes with the game (<see cref="KenoHosting.AddKeno"/>).</summary>
     public static IServiceCollection AddKenoRest(this IServiceCollection services) =>
-        services.AddSingleton<ICc30History, KenoHistory>();
+        services.AddSingleton<KenoVirtualTop>().AddSingleton<ICc30History, KenoHistory>();
 
     public static WebApplication MapKenoRest(this WebApplication app)
     {
@@ -52,7 +52,11 @@ internal static class KenoRest
             app.Services.GetRequiredService<KenoHistoryStore>(),
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
-            app.Services.GetRequiredService<KenoRoom>());
+            app.Services.GetRequiredService<KenoRoom>(),
+            // The virtual top: with the virtual table on and its own switch (KenoBotOptions).
+            app.Services.GetRequiredService<KenoBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
+                ? app.Services.GetRequiredService<KenoVirtualTop>()
+                : null);
 
         var shared = app.Services.GetRequiredService<Cc30SharedRoutes>();
         shared.Statistics(KenoWire.HistoryGameId, http => StatisticAsync(http, rest));
@@ -96,16 +100,24 @@ internal static class KenoRest
         Cc30Rest.RespondAsync(http, rest.Common, _ => Task.FromResult<object?>(KenoRestBodies.NoJackpotHistory()));
 
     /// <summary>
-    /// The day's top winners (params size 100): the net winnings of today's business day, above 0 only, best first — as Roulette's without its
-    /// virtual top (docs/THIET-KE-KENO.md §4.14 adds one).
+    /// The day's top winners (params size 100): the net winnings of today's business day, above 0 only, best first — as Roulette's: with the virtual
+    /// top on (<see cref="KenoBotOptions.VirtualTopEnabled"/>), ranked by amount among its racers (<see cref="KenoVirtualTop"/>), each real winner
+    /// with its own amount.
     /// </summary>
     private static Task TopWinnersAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
     {
         var count = Cc30Rest.Parameter(http.Request, "size", PageLimit, 1, PageLimit);
-        var day = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
-        var winners = await rest.Database.BoundedAsync(
+        var now = rest.Time.GetUtcNow();
+        var day = rest.Calendar.BusinessDayOf(now);
+        IEnumerable<KenoDayWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
+        if (rest.Top is { } top)
+        {
+            winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);
+        }
+
         return KenoRestBodies.TopWinners([.. winners.Select(winner => new KenoWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
     });
 
@@ -162,7 +174,8 @@ internal static class KenoRest
     }
 
     /// <summary>What the calls are answered from.</summary>
-    private sealed record Rest(Cc30RestServices Common, IKenoRoundStore Rounds, KenoHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, KenoRoom Room)
+    private sealed record Rest(
+        Cc30RestServices Common, IKenoRoundStore Rounds, KenoHistoryStore History, BusinessCalendar Calendar, TimeProvider Time, KenoRoom Room, KenoVirtualTop? Top)
     {
         public DatabaseWork Database => Common.Database;
     }

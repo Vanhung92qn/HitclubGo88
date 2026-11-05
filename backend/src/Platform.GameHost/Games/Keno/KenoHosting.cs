@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -11,18 +12,22 @@ namespace Platform.GameHost.Games.Keno;
 
 /// <summary>
 /// Keno in the game host (docs/THIET-KE-KENO.md §3.1): its store, the round driver (a drain participant), the bet writer, the table and its
-/// narrator, and the game on the host's cc30 socket (<see cref="KenoGame"/>; the socket itself is <see cref="Cc30Hosting"/>'s, added after every
-/// cc30 game). Requires the realtime services and the shared pieces it registers when they are not there (the switches, the cc30 clock).
+/// narrator, the virtual table and its guests' chat (§4.14, <see cref="KenoBotOptions"/>, read NOW: a host with an invalid Keno:Bots setting dies
+/// at startup), and the game on the host's cc30 socket (<see cref="KenoGame"/>; the socket itself is <see cref="Cc30Hosting"/>'s, added after every
+/// cc30 game). Requires the realtime services and the shared pieces it registers when they are not there (the switches, the cc30 clock, the crowd
+/// names' split — <see cref="CrowdUses"/>, read from the same configuration whoever registers it first).
 /// </summary>
 internal static class KenoHosting
 {
     public static IServiceCollection AddKeno(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
+        services.TryAddSingleton(CrowdUses.From(configuration));
         services.TryAddSingleton(provider => new KenoHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<KenoOptions>().GameId));
         return services
             .AddSingleton(KenoOptions.Approved)
+            .AddSingleton(KenoBotOptions.FromConfiguration(configuration))
             .AddSingleton<KenoMetrics>()
             .AddSingleton<IKenoRoundStore>(provider => new KenoRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
@@ -32,6 +37,9 @@ internal static class KenoHosting
                 configuration))
             .AddCc30Clock()
             .AddSingleton<KenoRoom>()
+            .AddSingleton<KenoCrowd>()
+            .AddSingleton<KenoVirtualTable>()
+            .AddSingleton<KenoBotChatter>()
             .AddSingleton<KenoDriver>()
             .AddHostedService(provider => provider.GetRequiredService<KenoDriver>())
             // Before the cc30 sockets' (AddCc30): the round is handed over first, then the sockets are told to go.

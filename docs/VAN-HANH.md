@@ -2909,7 +2909,11 @@ trước − cửa − vé + thắng.
 - Bộ làm một vé 6 hoặc 8 số trúng đủ (hũ) bị lần chốt huỷ và ván quay ngẫu nhiên; trang hiện lý do.
 - **Auto thua:** kéo % rồi Lưu (mỗi ván có tiền thật, theo % đó lấy bộ nhà cái giữ nhiều nhất trong 2.000 lần quay; bộ đã đặt được ưu tiên).
 
-**Chưa có (bước sau):** bàn ảo + chat bot + top ảo (bước H); hũ JP6/JP8 (bước I — tới lúc đó vé 6/6, 8/8 không bao giờ ra).
+**Bàn ảo (chỉ hiển thị):** tên đám đông ngồi ghế và cược (phỉnh bay từ ghế), phỉnh của đám đông bay vào các cửa ("a"), ô soi số đếm cả vé của đám đông,
+khách chat vài câu và hiện mặt cười, "Xếp hạng" có thêm tên ảo cạnh người thật. Không có dòng DB hay bút toán nào cho khách; tắt riêng chat / top ảo bằng
+`KENO_BOTS_CHAT_ENABLED=false`, `KENO_VIRTUAL_TOP_ENABLED=false` trong `.env`. Số lượng là đề xuất: chủ dự án xem rồi chỉnh.
+
+**Chưa có (bước sau):** hũ JP6/JP8 (bước I — tới lúc đó vé 6/6, 8/8 không bao giờ ra).
 
 **Lưu ý:**
 - Hai tab cùng tài khoản đánh số vé riêng: tab sau mua trùng số thứ tự vé thì bị từ chối (không mất tiền).

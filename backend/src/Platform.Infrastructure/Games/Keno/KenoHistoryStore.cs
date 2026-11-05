@@ -25,6 +25,9 @@ public sealed record KenoDayWinner(long PlayerId, string DisplayName, long Net);
 /// <summary>A settled round's balls with its number: what the statistics popup is drawn from.</summary>
 public sealed record KenoSettledRound(long Gn, Draw Balls);
 
+/// <summary>A name of the crowd (kind 3) — no wallet, no login —, with when it was made: what the virtual table shows (docs/THIET-KE-KENO.md §4.14).</summary>
+public sealed record KenoCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
+
 /// <summary>
 /// The reads behind Keno's popups (docs/THIET-KE-KENO.md §4.9): a player's settled rounds, the day's top winners, the settled rounds of the
 /// statistics. Read-only, as the runtime role, each one statement bounded by <see cref="ReadStatement"/>. The family's store: the game id is a
@@ -194,6 +197,32 @@ public sealed class KenoHistoryStore(NpgsqlDataSource dataSource, short gameId)
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 
     private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+
+    /// <summary>
+    /// The crowd's names (kind 3, not test accounts) the virtual table draws its guests and its top's racers from, in id order — Roulette's read: names
+    /// only, no money (a crowd name has no wallet), and none of Tài Xỉu's money crowd (game.crowd_pool), whose names bet for real.
+    /// </summary>
+    public async Task<IReadOnlyList<KenoCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.display_name, p.created_at
+              FROM identity.player AS p
+             WHERE p.kind = 3
+               AND NOT p.is_test_account
+               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+             ORDER BY p.id
+            """,
+            ReadStatement);
+        var names = new List<KenoCrowdName>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            names.Add(new KenoCrowdName(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
+        }
+
+        return names;
+    }
 
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 
