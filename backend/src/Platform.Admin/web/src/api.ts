@@ -496,6 +496,8 @@ export interface AviatorTable {
     voidedAt: string | null
     crashToEndMs: number
     restMs: number
+    // The round pops the jackpot (V203): set at its take-off with the crash.
+    jackpot: boolean
   } | null
   bets: Array<{
     id: number
@@ -509,12 +511,48 @@ export interface AviatorTable {
     cashRate: number | null
     won: number | null
     auto: boolean
+    // Won at the crash because the round popped the jackpot: nobody loses there.
+    jackpot: boolean
   }>
   lever: AviatorOrder | null
   pending: { crashRate: number; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
   autoLose: number
   log: Array<AviatorOrder & { id: number; gn: number | null }>
-  history: Array<{ gn: number; crashRate: number; stake: number; won: number; steered: boolean }>
+  history: Array<{ gn: number; crashRate: number; stake: number; won: number; steered: boolean; jackpot: boolean }>
+  // The jackpot (model A version 2, V203): the pool, and the newest asks — status 1 waiting for the take-off · 2 popped · 3 cancelled,
+  // with the reason; shares: how many it was shared to, realShares/realPaid the real players' part, paid by the house.
+  jackpot: {
+    amount: number
+    seed: number
+    contributionBps: number
+    asks: Array<{
+      id: number
+      gn: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realPaid: number
+    }>
+  } | null
+}
+
+// Aviator's jackpot ask (V203): of the round taking bets, on gate 0 — every bet of the round. status 'asked' | 'not_asked'; reason why
+// not: 'closed' (no round taking bets, or its last second) · 'forced' (its crash is set) · 'standing' (it has an ask) · 'no_pool'.
+export async function askAviatorJackpot(id: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate: 0, note, room: null }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getAviatorTable(id: number): Promise<Result<AviatorTable>> {

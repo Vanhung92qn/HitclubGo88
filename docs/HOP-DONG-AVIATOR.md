@@ -237,3 +237,25 @@ n = n + "?token=" + l.wsToken;
 ```
 
 Không đổi `endpoints.json`, không đổi Caddy (`/ws/*` đã về gamehost), không thêm khoá get-bid: `DualWSURL` đã được dựng theo origin. Kiểm: socket mở `/ws/dual?token=…`, không có yêu cầu tới `khong-cau-hinh.invalid`.
+
+Vá #24 (2026-11-05, `VA-CLIENT.md`): khung nổ chốt nhãn hệ số ở `aM` của nó (`AviatorGamePlay.ts`, `AviatorGamePlayPanel.freezeRate`).
+
+## 12. Hũ (bước 10, V203; `THIET-KE-AVIATOR.md` §17)
+
+Server gửi gì, khi nào. Chỉ khi hũ chạy (`Jackpot__Games__506__Enabled` và đăng ký đóng); hũ tắt thì không có `207`, `908`, và `1963`
+trả rỗng.
+
+| Khung | Khi nào | Nội dung | Client |
+|---|---|---|---|
+| `207` | Sau `202` + `100` khi vào bàn (số người kể đã nói lần cuối); sau `907` mỗi ván | `{ba}` | DM:227-231; GPP:378-386 (chạy số 3 s, chờ 8 s sau một lần nổ) |
+| `914 bId 1` × 5 | Ván nổ: 5 lông trong 7 khoảnh khắc đầu; ván thường tối đa 4 | như §6 | GP:229-240; JO:193-221 (client tự chạy hoạt cảnh hũ) |
+| `202 cji`, `tfjp` | `cji` lông đã nhặt (đếm trên bầu trời ván nổ); `tfjp` 7.000 | | CT:191, 200; GP:143-147 |
+| `907` | Như thường; ván nổ: nghỉ sau đó dài `tFS` + `tfjp` | | GP:163-173; BD:562-582 (lệnh chưa chốt hiện thắng ở hệ số cuối) |
+| `908` | Ngay sau `907` của ván nổ | `{Jws:[{uid,jW}]}` mọi suất; thêm `ps:[{uid,m}]` chỉ cho đúng người thật có suất, số dư đọc sau quyết toán | CT:253-261; DM:168-181; JO:138-155 |
+| `1963` | Trả lời `{limit,skip}` | Chỉ lần nổ của ván đã kết; `T` là mili giây; `jackpotResult` là điểm nổ (số thập phân); `wns` suất lớn trước | JH:145-188; JHI:96; JHD:103 |
+| `gr` của `202` | Ván nổ đã kết: điểm nổ + 100 | | AviatorSessionRateItemView.ts:82; DM:259 |
+
+- Lệnh trả vì ván nổ (`aviator_bet.jackpot`) không gửi `1952`/`1955`: client tự vẽ lúc `907`. `902` hiện chúng (và khách ảo chưa rút)
+  thắng ở điểm nổ.
+- `uid` trong `Jws`, `ps` là chuỗi, như danh sách cược; client so `==` lỏng (CT:256, DM:174).
+- Không làm: `317` ở socket sảnh (biểu tượng hũ trên ô game), như mọi game hũ khác.

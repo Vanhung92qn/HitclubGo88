@@ -376,6 +376,22 @@ phải của server, và không riêng Aviator.
   `aviator/import/af/af6f61a8-….0fa6d.cconb` (`bg_sunphung_1_1`) từ `https://varder4.online/` ⇒ sha256 trùng bản build và bản gốc. Xem
   bằng mắt (nền trôi khi bay, Rồng Hổ, slot cc30) để chủ dự án.
 
+## Aviator — vá client #24: hệ số dừng ở khung nổ (2026-11-05, nhánh `aviator/crash-rate` = `84ce661e` trên `d0e7d8bc`, CHƯA phát hành)
+
+Chủ dự án (2026-11-05), về chuyện số còn leo sau điểm nổ (`THIET-KE-AVIATOR.md` §16): "nếu là điều đáng sửa thì nên sửa".
+
+- **Gốc:** client tự đếm hệ số bằng đồng hồ của nó. Khi nhận khung nổ (`914 bId 3` hoặc `5`), nó phóng thiên thạch vào phượng và chỉ
+  gọi `stopRate` khi thiên thạch tới (`AviatorGamePlay.ts:217-222` → `endFlying`); vòng đếm (`countDownState`, trạng thái FLYING) vẫn ghi
+  đè nhãn cho tới `907`. Server gửi khung nổ sau `COMMIT` nên luôn tới sau điểm nổ một chút: màn hình hiện hệ số cao hơn điểm nổ
+  (ván ×46,59 hiện tới ×48,01), nút rút tiền còn chạy số.
+- **Sửa** (`assets/aviator/_restored_scripts/r001/`): `AviatorGamePlay.onFlyingEventSignal` gặp khung nổ thì đặt `_crashTold` và gọi
+  `AviatorGamePlayPanel.freezeRate(t.rate)` (mới: đặt `_finalRate` = `aM` của khung nổ rồi `stopRate`); `countDownState` ở FLYING không
+  gọi `_gamePlayPanel.updateCountDownState` khi `_crashTold` (phượng, thiên thạch vẫn diễn); `resetData` xoá cờ. Không đổi prefab,
+  `.meta`, tên lớp.
+- **Kiểm:** build lại sạch (`build-info.json`: `84ce661e`, `dirty: false`; hai lỗi builder cũ của `cc30-xi-hoang-gia`), `freezeRate`
+  có trong `assets/aviator/index.*.js`. **Chưa xem trên client thật:** sau phát hành, một ván: số dừng đúng điểm nổ ngay khi thiên thạch
+  phóng ra, dải lịch sử và số trên màn hình trùng nhau; ván nổ sát ×1,00 và ván chạm ×100 vẫn kết bình thường.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

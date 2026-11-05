@@ -1,5 +1,6 @@
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -60,19 +61,65 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // A cash-out of a flown round: never above the crash, and a hand's never at or after it, whatever wrote it.
+    // A cash-out of a flown round: never above the crash, and a hand's never at or after it, whatever wrote it; a bet the jackpot
+    // paid only in a round that popped it, settled, at its crash (docs/THIET-KE-AVIATOR.md §17, J6).
     private static readonly string AviatorCashOutWithinFlightSql = $$"""
         SELECT b.id,
-               format('Aviator bet %s (round %s, crash %s): cashed out at %s (%s, %s, crash at %s)',
-                      b.id, b.round_id, r.crash_rate, b.cash_rate, CASE WHEN b.auto THEN 'automatic' ELSE 'by hand' END, b.cashed_at, r.crash_at),
+               format('Aviator bet %s (round %s, crash %s%s): cashed out at %s (%s, %s, crash at %s)',
+                      b.id, b.round_id, r.crash_rate, CASE WHEN r.jackpot THEN ', popped the jackpot' ELSE '' END, b.cash_rate,
+                      CASE WHEN b.jackpot THEN 'by the jackpot' WHEN b.auto THEN 'automatic' ELSE 'by hand' END, b.cashed_at, r.crash_at),
                count(*) OVER ()
           FROM game.aviator_bet AS b
           JOIN game.aviator_round AS r ON r.id = b.round_id
          WHERE b.status = {{(short)AviatorBetStatus.CashedOut}}
            AND (r.crash_rate IS NULL OR b.cash_rate > r.crash_rate
-                OR (NOT b.auto AND (b.cashed_at >= r.crash_at OR b.cash_rate >= r.crash_rate))
+                OR (b.jackpot AND (NOT r.jackpot OR r.status <> {{(short)AviatorRoundStatus.Settled}} OR b.cash_rate <> r.crash_rate OR b.auto))
+                OR (NOT b.auto AND NOT b.jackpot AND (b.cashed_at >= r.crash_at OR b.cash_rate >= r.crash_rate))
                 OR (b.auto AND b.cash_rate IS DISTINCT FROM b.auto_rate))
          ORDER BY b.id
+         LIMIT $1
+        """;
+
+    // A round marked popping is the round of a popped ask of its game, and a popped ask's round, while kept, is marked so; a popping
+    // round lost no bet. The subject is the round.
+    private static readonly string AviatorPopRoundSql = $$"""
+        SELECT r.id,
+               format('Aviator round %s (#%s): marked popping %s, %s popped ask, %s lost bets', r.id, r.gn, r.jackpot,
+                      CASE WHEN p.popped THEN 'a' ELSE 'no' END, l.lost),
+               count(*) OVER ()
+          FROM game.aviator_round AS r
+         CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM game.jackpot_pop AS j
+                                             WHERE j.game_id = r.game_id AND j.round_id = r.id AND j.status = {{(short)JackpotPopStatus.Popped}}) AS popped) AS p
+         CROSS JOIN LATERAL (SELECT count(*) AS lost FROM game.aviator_bet AS b
+                              WHERE b.round_id = r.id AND b.status = {{(short)AviatorBetStatus.Lost}}) AS l
+         WHERE r.jackpot <> p.popped OR (r.jackpot AND l.lost > 0)
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // A popped Aviator jackpot against its round's bets, player by player, both ways: each wallet that bet in the round has a real
+    // player's share of exactly what it staked there, both panels; no real player's share is of anyone else. Read only while the
+    // round still has its bets (a compacted round's are gone). The subject is the pop.
+    private static readonly string AviatorPopWalletsSql = $$"""
+        SELECT p.id,
+               format('Aviator jackpot pop %s (round %s): player %s staked %s in the round, its real player''s share holds a stake of %s',
+                      p.id, p.round_id, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0)),
+               count(*) OVER ()
+          FROM game.jackpot_pop AS p
+          JOIN game.aviator_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+         CROSS JOIN LATERAL (
+               SELECT coalesce(b.player_id, s.player_id) AS player_id, b.staked, s.stake
+                 FROM (SELECT bet.player_id, sum(bet.stake) AS staked
+                         FROM game.aviator_bet AS bet
+                        WHERE bet.round_id = p.round_id
+                        GROUP BY bet.player_id) AS b
+                 FULL JOIN (SELECT x.player_id, x.stake
+                              FROM game.jackpot_share AS x
+                             WHERE x.pop_id = p.id AND x.wallet) AS s ON s.player_id = b.player_id) AS d
+         WHERE p.status = {{(short)JackpotPopStatus.Popped}}
+           AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
+           AND EXISTS (SELECT 1 FROM game.aviator_bet AS kept WHERE kept.round_id = p.round_id)
+         ORDER BY p.id
          LIMIT $1
         """;
 

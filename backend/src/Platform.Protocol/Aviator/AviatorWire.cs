@@ -20,6 +20,9 @@ public static class AviatorWire
     public const long StartGame = 904;
     public const long EndGame = 907;
     public const long Jackpot = 908;
+
+    /// <summary>INGAME_GET_JACKPOTS: the jackpot's meter, <c>{ba}</c> (AviatorDataManager.ts:227-231). The client never asks: it is told.</summary>
+    public const long JackpotMeter = 207;
     public const long StartFlying = 912;
     public const long Flying = 914;
     public const long CashOut = 1952;
@@ -54,8 +57,27 @@ public enum AviatorTablePhase
 /// <summary>One moment of the sky on the wire: <c>cL</c>, <c>aL</c>, <c>bId</c>, <c>aId</c> (AviatorController.ts:205-216).</summary>
 public readonly record struct AviatorMoment(int Lane, int EventLane, int Kind, int Shift);
 
-/// <summary>The numbers a table pins the client's own counts to: <c>gsr</c>, <c>tFS</c>, <c>tfb</c> (AviatorController.ts:197-199).</summary>
-public readonly record struct AviatorPace(double Speed, long RestMilliseconds, long BettingMilliseconds);
+/// <summary>
+/// The numbers a table pins the client's own counts to: <c>gsr</c>, <c>tFS</c>, <c>tfb</c> (AviatorController.ts:197-199), and
+/// <c>tfjp</c> (AviatorController.ts:200), how much longer it rests after a round that popped the jackpot — not sent when 0.
+/// </summary>
+public readonly record struct AviatorPace(double Speed, long RestMilliseconds, long BettingMilliseconds, long JackpotRestMilliseconds = 0);
+
+/// <summary>A share of a pop as frame 908 names it (<c>Jws</c>: <c>uid</c>, <c>jW</c>; AviatorController.ts:253-261).</summary>
+public readonly record struct AviatorJackpotWin(long PlayerId, long Won);
+
+/// <summary>A player's own balance in frame 908 (<c>ps</c>: <c>uid</c>, <c>m</c>; AviatorDataManager.ts:168-181): the client sets it as said.</summary>
+public readonly record struct AviatorOwnGold(long PlayerId, long Gold);
+
+/// <summary>A share in a pop's detail (<c>wns</c>: <c>dn</c>, <c>bA</c>, <c>wm</c>; AviatorJackpotHistoryPanel.ts:159-166).</summary>
+public readonly record struct AviatorJackpotWinnerShown(string DisplayName, long Stake, long Won);
+
+/// <summary>
+/// A pop as the jackpot's history shows it (<c>items</c>, AviatorJackpotHistoryPanel.ts:145-171): <c>jackpotValue</c>, <c>T</c> (the
+/// time, read by <c>new Date(T)</c>: milliseconds), <c>jackpotResult</c> (the round's crash, shown "x" + its digits as they come),
+/// <c>sid</c>, and the shares, the largest first: the client numbers them in the order they come.
+/// </summary>
+public sealed record AviatorJackpotPopShown(DateTimeOffset At, long RoundNumber, long Amount, int CrashRate, IReadOnlyList<AviatorJackpotWinnerShown> Winners);
 
 /// <summary>A panel's open bet, as a table joined late gives it back (<c>ps</c>, AviatorController.ts:225-233).</summary>
 public readonly record struct AviatorOpenStake(long Panel, long Stake);

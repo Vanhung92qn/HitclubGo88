@@ -17,7 +17,8 @@ internal static class AviatorGame
 internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp)
 {
     /// <summary>The numbers a table pins the client's own counts to.</summary>
-    public AviatorPace Pace => new(RateCurve.Speed, (long)Schedule.Rest.TotalMilliseconds, (long)Schedule.Betting.TotalMilliseconds);
+    public AviatorPace Pace => new(
+        RateCurve.Speed, (long)Schedule.Rest.TotalMilliseconds, (long)Schedule.Betting.TotalMilliseconds, (long)RoundSchedule.JackpotRest.TotalMilliseconds);
 }
 
 /// <summary>What a player reads in the floating words (ERROR_MESSAGE): the words the owner approved 2026-11-01 (docs/HOP-DONG-AVIATOR.md §9).</summary>

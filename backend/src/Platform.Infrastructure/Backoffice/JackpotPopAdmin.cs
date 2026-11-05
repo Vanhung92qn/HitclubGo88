@@ -48,6 +48,9 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
 
     public const short RouletteGameId = 427;
 
+    /// <summary>Aviator's gid: its pops go through its own ask function (V203), on gate 0 alone — every bet of the round.</summary>
+    public const short AviatorGameId = 506;
+
     public async Task<JackpotPopAsked> AskAsync(
         short gameId, int gate, int? room, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
     {
@@ -73,6 +76,8 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
                 ? new NpgsqlCommand("SELECT game.admin_ask_rongho_jackpot($1, $2, $3, $4)::text", connection, transaction)
                 : gameId == RouletteGameId
                 ? new NpgsqlCommand("SELECT game.admin_ask_roulette_jackpot($1, $2, $3, $4)::text", connection, transaction)
+                : gameId == AviatorGameId
+                ? new NpgsqlCommand("SELECT game.admin_ask_aviator_jackpot($1, $2, $3, $4)::text", connection, transaction)
                 : new NpgsqlCommand("SELECT game.admin_ask_baucua_jackpot($1, $2, $3, $4)", connection, transaction))
         {
             ask.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });

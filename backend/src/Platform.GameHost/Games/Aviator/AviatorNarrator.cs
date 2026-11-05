@@ -31,6 +31,7 @@ internal sealed partial class AviatorNarrator(
     AviatorCrowd crowd,
     AviatorVirtualTable guests,
     AviatorBotChatter chatter,
+    AviatorJackpot jackpot,
     DatabaseWork database,
     BalanceReader balances,
     RetryJitter jitter,
@@ -78,9 +79,15 @@ internal sealed partial class AviatorNarrator(
     private Task? _loop;
     private Task? _supervised;
 
+    // The jackpot's meter as last told, −1 before the first: what a table joining gets, never a fresh read — a fresh read in the flight of a
+    // round that pops would show the pool back at its seed before the round's end says why.
+    private long _toldPot = -1;
+
     // The narration loop's own.
     private long _roundId;
     private FlightScript? _script;
+    private bool _scriptPops;
+    private IReadOnlyList<AviatorBetRow> _lastBets = [];
     private long _toldUpToMs;
     private Stage _stage;
     private long _betsReadAt;
@@ -160,7 +167,7 @@ internal sealed partial class AviatorNarrator(
         var gold = await balances.AskAsync(watcher.PlayerId, cancellationToken);
 
         var (phase, remaining, flown) = PhaseOf(round, clock);
-        var script = FlightScript.Of(round.ScriptSeed);
+        var script = FlightScript.Of(round.ScriptSeed, round.Jackpot);
         var flownMs = flown is { } seconds ? (long)(seconds * 1000) : 0;
         var lines = Lines(own);
         lines.AddRange(guests.Lines(LinesShown - lines.Count));
@@ -178,12 +185,21 @@ internal sealed partial class AviatorNarrator(
             InRoom,
             open);
         watcher.Shown(version);
+        var pot = Volatile.Read(ref _toldPot);
         return Encode(
             codec,
-            [
-                AviatorFrames.Table(table, options.Pace),
-                AviatorFrames.UserInfo(watcher.PlayerId, watcher.DisplayName, gold.Gold, gold.Safe, Avatars.UrlFor(watcher.PlayerId)),
-            ]);
+            jackpot.On && pot >= 0
+                ?
+                [
+                    AviatorFrames.Table(table, options.Pace),
+                    AviatorFrames.UserInfo(watcher.PlayerId, watcher.DisplayName, gold.Gold, gold.Safe, Avatars.UrlFor(watcher.PlayerId)),
+                    AviatorFrames.JackpotMeter(pot),
+                ]
+                :
+                [
+                    AviatorFrames.Table(table, options.Pace),
+                    AviatorFrames.UserInfo(watcher.PlayerId, watcher.DisplayName, gold.Gold, gold.Safe, Avatars.UrlFor(watcher.PlayerId)),
+                ]);
     }
 
     /// <summary>A chat line of the table, a brag included, told to every zone watching here, its writer's too: the client shows a line only when it comes back.</summary>
@@ -328,11 +344,20 @@ internal sealed partial class AviatorNarrator(
             var results = await database.BackgroundAsync(token => history.ReadResultsAsync(AviatorHistoryStore.MostResults, token), stop);
             _roundId = round.Id;
             _script = FlightScript.Of(round.ScriptSeed);
+            _scriptPops = false;
+            _lastBets = [];
             _toldUpToMs = -1;
             _known.Clear();
             _betsReadAt = 0;
             Publish(new Told(round, time.GetTimestamp(), [.. results]));
             await BeginGuestsAsync(round, stop);
+
+            // The meter's first reading, on the ground only: in the air a round may already have popped it.
+            if (jackpot.On && Volatile.Read(ref _toldPot) < 0 && round.Status is not (AviatorRoundStatus.Closed or AviatorRoundStatus.Voiding)
+                && await jackpot.PotAsync(stop) is { } pot)
+            {
+                Volatile.Write(ref _toldPot, pot);
+            }
 
             if (first || unfinished)
             {
@@ -349,6 +374,13 @@ internal sealed partial class AviatorNarrator(
         else
         {
             Publish(told! with { Round = round, ReadAt = time.GetTimestamp() });
+        }
+
+        // The take-off marks a round that pops in the same statement as its flight: its sky has five feathers, told as the bird reaches them.
+        if (round.Jackpot && !_scriptPops)
+        {
+            _script = FlightScript.Of(round.ScriptSeed, jackpot: true);
+            _scriptPops = true;
         }
 
         TellRoomCount();
@@ -389,12 +421,26 @@ internal sealed partial class AviatorNarrator(
                 if (_stage < Stage.Crashed)
                 {
                     TellCrash(round);
-                    chatter.Finished(guests.Finish(round.Id));
+                    if (round.Jackpot)
+                    {
+                        // Nobody loses where the jackpot popped: the guests still in win at the crash, as the players' bets did.
+                        var finished = guests.FinishPopped(round.Id, round.CrashRate!.Value);
+                        if (finished.Lines.Count > 0)
+                        {
+                            OfferAll([AviatorFrames.TotalsAndBets(Totals(_lastBets), finished.Lines)]);
+                        }
+
+                        chatter.Finished(finished.Results);
+                    }
+                    else
+                    {
+                        chatter.Finished(guests.Finish(round.Id));
+                    }
                 }
 
                 if (_stage == Stage.Crashed && round.Clock >= round.SettledAt!.Value.AddMilliseconds(round.CrashToEndMs))
                 {
-                    TellEnd(round);
+                    await TellEndAsync(round, stop);
                 }
 
                 break;
@@ -435,11 +481,16 @@ internal sealed partial class AviatorNarrator(
         OfferAll([AviatorFrames.Flying(round.Gn, Wire(_script!.CrashAt(crashMs)), round.CrashRate!.Value)]);
     }
 
-    private void TellEnd(AviatorRoundView round)
+    /// <summary>
+    /// The round's end (907), its rate into the strip — a round that popped carries the jackpot's mark, as the client marks its own. Then
+    /// the jackpot, while it runs: a popping round's shares (908, after its money is in: the settlement paid them before it settled), and
+    /// the meter as it now stands — once a round, after its end, whether it popped or not, so that nothing about a pop shows before.
+    /// </summary>
+    private async Task TellEndAsync(AviatorRoundView round, CancellationToken stop)
     {
         _stage = Stage.Ended;
         var told = Volatile.Read(ref _told)!;
-        var results = told.Results.Add(round.CrashRate!.Value);
+        var results = told.Results.Add(round.CrashRate!.Value + (round.Jackpot ? AviatorHistoryStore.JackpotMark : 0));
         if (results.Length > AviatorHistoryStore.MostResults)
         {
             results = results.RemoveAt(0);
@@ -447,6 +498,64 @@ internal sealed partial class AviatorNarrator(
 
         Publish(told with { Results = results });
         OfferAll([AviatorFrames.EndGame()]);
+        if (!jackpot.On)
+        {
+            return;
+        }
+
+        if (round.Jackpot)
+        {
+            await TellPopAsync(round, stop);
+        }
+
+        if (await jackpot.PotAsync(stop) is { } pot)
+        {
+            Volatile.Write(ref _toldPot, pot);
+            OfferAll([AviatorFrames.JackpotMeter(pot)]);
+        }
+    }
+
+    /// <summary>
+    /// 🔴 Frame 908 sets the balance it says on whoever it names (AviatorDataManager.ts:168-181): every zone gets the shares, and each real
+    /// player who has one gets its own balance with them, read now — after the settlement, which paid its share and its bets. A balance
+    /// that cannot be read leaves that player its shares without it.
+    /// </summary>
+    private async Task TellPopAsync(AviatorRoundView round, CancellationToken stop)
+    {
+        if (await jackpot.PoppedAsync(round.Id, stop) is not { Count: > 0 } shares)
+        {
+            return;
+        }
+
+        IReadOnlyList<AviatorJackpotWin> wins = [.. shares.Select(share => new AviatorJackpotWin(share.PlayerId, share.Won))];
+        var real = shares.Where(share => share.Wallet).Select(share => share.PlayerId).ToHashSet();
+        var watching = _watchers.Keys.Select(watcher => watcher.PlayerId).Where(real.Contains).Distinct().ToList();
+        Dictionary<long, long> golds = [];
+        if (watching.Count > 0)
+        {
+            try
+            {
+                golds = (await database.BackgroundBalancesAsync(watching, stop)).ToDictionary(balance => balance.PlayerId, balance => balance.Gold);
+            }
+            catch (Exception ex) when (!stop.IsCancellationRequested)
+            {
+                Log.PopBalancesUnread(logger, round.Id, DatabaseWork.Describe(ex));
+            }
+        }
+
+        var version = Interlocked.Increment(ref _version);
+        var shown = new Encoded([AviatorFrames.JackpotPopped(wins, null)]);
+        foreach (var watcher in _watchers.Keys)
+        {
+            if (golds.TryGetValue(watcher.PlayerId, out var gold))
+            {
+                watcher.Offer(version, Encode(watcher.Codec, [AviatorFrames.JackpotPopped(wins, new AviatorOwnGold(watcher.PlayerId, gold))]), kept: true);
+            }
+            else
+            {
+                watcher.Offer(version, shown.For(watcher.Codec));
+            }
+        }
     }
 
     /// <summary>A round refunded: each of its bettors is told, kept through any table, and every zone gets the game as it stands, its balance read.</summary>
@@ -474,6 +583,7 @@ internal sealed partial class AviatorNarrator(
     {
         _betsReadAt = time.GetTimestamp();
         var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
+        _lastBets = bets;
         var changed = bets.Where(bet => !_known.TryGetValue(bet.Id, out var known) || known != bet).ToList();
 
         // 🔴 Frame 1952 sets the gold it says: the balance of NOW, read after what it tells, never one kept since a later payment. Read before anything is marked known: a read that
@@ -494,7 +604,8 @@ internal sealed partial class AviatorNarrator(
         }
 
         OfferAll([AviatorFrames.TotalsAndBets(Totals(bets), [.. Lines(changed), .. news.Lines])]);
-        foreach (var cashed in changed.Where(bet => bet.Status == AviatorBetStatus.CashedOut))
+        // A bet the jackpot paid is no cash-out: the client draws it won at the round's end (AviatorGamePlayBetDefault.ts:562-582).
+        foreach (var cashed in changed.Where(bet => bet is { Status: AviatorBetStatus.CashedOut, Jackpot: false }))
         {
             TellCashOut(cashed, golds.GetValueOrDefault(cashed.PlayerId));
         }
@@ -711,5 +822,8 @@ internal sealed partial class AviatorNarrator(
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Aviator's virtual table is on and Crowd:Uses names no place for game {GameId}: the table shows nobody")]
         public static partial void VirtualTableNameless(ILogger logger, short gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Aviator round {RoundId} popped the jackpot, and its real players' balances could not be read for frame 908 (their shares are paid): {Reason}")]
+        public static partial void PopBalancesUnread(ILogger logger, long roundId, string reason);
     }
 }
