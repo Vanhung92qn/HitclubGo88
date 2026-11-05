@@ -37,6 +37,13 @@ Mục mới nhất ở trên cùng.
   - Trang vẽ lại 10 lần/giây: hàm đóng ngăn chi tiết phải ổn định (`useCallback`), nếu không tiêu điểm nhảy về nút đóng liên tục.
   - CSS chung `.num` dùng font mono; trang game ghi đè trong `.av-table`.
 
+- **Lên production (lead):** `main` gộp `--no-ff` thành `3e8b0ae` (xung đột: danh sách migration của `LiveMigrationTests` — V105 Rồng Hổ
+  rồi V204 theo dấu — và đầu nhật ký). Build `Platform.slnx` + `Platform.Admin` sạch; `LiveMigrationTests`, `AdminDefinerTests`,
+  `AviatorJackpotTests` 30/30, `JackpotEndpointContractTests` 3/3 trên PG cục bộ. Chủ dự án duyệt trong phiên lead; `deploy --without-staging
+  --without-ci`: `/health/version` = `3e8b0ae`, game-probe PASS 24 game, `20261105200000_AviatorAdminBoard` đã áp, ba hàm bảng thuộc
+  `admin_board_reader`, `/api100/gameapi/public/jackpot/all` có dòng 506 (`balance` 719.192.680 = quỹ), 0 Error trong log gamehost/api/admin,
+  reconcile sạch. Chủ dự án xem nhãn ở sảnh và trang Chỉnh cầu → Aviator.
+
 ---
 
 ## 2026-11-05 — Rồng Hổ: trang chỉnh cầu theo giao diện hệ thống, bảng hiện người chơi thật (V105)
