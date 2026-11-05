@@ -581,7 +581,7 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratGameKeepsItsSchedule, BaccaratScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
-            // The mini slots (LedgerReconciler.Slots.cs).
+            // The mini slots and the big slots (LedgerReconciler.Slots.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotSpinMovedWhatItSays, SlotSpinMovedSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsWhatItsSpinsLeft, SlotJackpotExplainedSql, violations, cancellationToken)
@@ -589,6 +589,22 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotMovesOnlyWithASpin, SlotJackpotMovesSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsItsSeed, SlotJackpotSeedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, SlotFreeSpinChainSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft, SlotFreeSpinRowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleOpenEscrowHoldsTheCredit, SlotGambleOpenEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleEndedEscrowIsEmpty, SlotGambleEndedEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleMainMovedAsTheGambleSays, SlotGambleMainSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGamblePicksLeadToTheGamble, SlotGamblePicksSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleMovesOnlyItsOwn, SlotGambleMovesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleNotLeftBehind, SlotGambleOverdueSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
             // Roulette (LedgerReconciler.Roulette.cs).

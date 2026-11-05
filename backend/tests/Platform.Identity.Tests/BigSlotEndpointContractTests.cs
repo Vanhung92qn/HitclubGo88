@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Games.Slots;
@@ -13,9 +14,10 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Identity.Tests;
 
 /// <summary>
-/// Thần Tài's popups through the real API (docs/HOP-DONG-SLOT-LON.md §9, docs/THIET-KE-SLOT-LON.md §8.3): its bet history, where a
-/// free spin left nothing of the wallet; its pops, newest first, the pool each took and the kind in words; its jackpots in the
-/// public list once it opens. The spins are played through the real store on the API's database.
+/// Thần Tài's popups through the real API (docs/HOP-DONG-SLOT-LON.md §9, docs/THIET-KE-SLOT-LON.md §8.3, §10): its bet history,
+/// where a free spin left nothing of the wallet; its pops, newest first, the pool each took and the kind in words; its jackpots
+/// in the public list once it opens; its lines in the profile's game history, an X2 gamble's among them. The spins and gambles
+/// are played through the real stores on the API's database.
 /// </summary>
 public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
 {
@@ -144,6 +146,38 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal([(204, 100L, 500_000L), (204, 1_000L, 5_000_000L), (204, 10_000L, 50_000_000L)], await PublicRowsAsync(client));
     }
 
+    [Fact]
+    public async Task The_profiles_history_tells_than_tais_spins_free_spins_bonus_rounds_and_gambles_in_its_words()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var client = api.CreateClient();
+        var access = await SignUpAsync(client, "ttprof01");
+        var world = await WorldAsync(api, "ttprof01");
+
+        var aces = await world.SpinAsync(ThanTaiMachine.Gid, 100, AllLines, Aces);
+        Assert.Equal(29_700L, await world.GambleOnceAndStopAsync());
+        var scatters = await world.SpinAsync(ThanTaiMachine.Gid, 100, TenLines, Scatters);
+        var free = await world.SpinAsync(ThanTaiMachine.Gid, 100, AllLines, Cats);
+        var bonus = await api.Db.ScalarAsync<long>($"SELECT bonus_won FROM game.slot_spin WHERE id = {free}");
+
+        using var page = JsonDocument.Parse(await GetAsync(client, "/gw/sa/?command=fetch-user-transaction3&limit=10&skip=0&assetName=gold", access));
+
+        // Newest first, each by its last movement of the wallet: the gamble's is its stop, before the scatters.
+        var items = page.RootElement.GetProperty("data").GetProperty("items");
+        Assert.True(items.GetArrayLength() >= 4);
+        Assert.All(items.EnumerateArray().Take(4), item => Assert.Equal("Thần Tài", item.GetProperty("serviceName").GetString()));
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"#TT{free} - Quay miễn phí, Kết quả : 0 dòng, vòng thưởng, Thắng {bonus:#,0}"),
+            items[0].GetProperty("description").GetString());
+        Assert.Equal(bonus, items[0].GetProperty("exchangeValue").GetInt64());
+        Assert.Equal($"#TT{scatters} - Cược 1,000, Kết quả : 0 dòng, +3 lượt miễn phí, Thua 1,000", items[1].GetProperty("description").GetString());
+        Assert.Equal(-1_000, items[1].GetProperty("exchangeValue").GetInt64());
+        Assert.Equal($"#TT{aces} X2 - Gấp đôi 15,000, Kết quả : 1 lần lật, Thắng 14,700", items[2].GetProperty("description").GetString());
+        Assert.Equal(14_700, items[2].GetProperty("exchangeValue").GetInt64());
+        Assert.Equal($"#TT{aces} - Cược 2,500, Kết quả : 1 dòng, Thắng 12,500", items[3].GetProperty("description").GetString());
+        Assert.Equal(12_500, items[3].GetProperty("exchangeValue").GetInt64());
+    }
+
     private static async Task<(int Game, long Stake, long Balance)[]> PublicRowsAsync(HttpClient client)
     {
         using var list = JsonDocument.Parse(await GetAsync(client, "/api100/gameapi/public/jackpot/all", null));
@@ -191,15 +225,23 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         return await response.Content.ReadAsStringAsync(Ct);
     }
 
-    /// <summary>A player's spins, each laid as an operator would order it.</summary>
+    /// <summary>A player's spins, each laid as an operator would order it; X2's picks, each a win.</summary>
     private sealed class SpinWorld(TestDatabase db, long player, long login)
     {
-        private readonly SlotSpinStore _store = new(
-            db.App,
-            db.Ledger,
-            TimeProvider.System,
-            new CryptoRandomSource(),
-            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" }).Build());
+        private static readonly IConfiguration SignUpClosed =
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" }).Build();
+
+        private readonly SlotSpinStore _store = new(db.App, db.Ledger, TimeProvider.System, new CryptoRandomSource(), SignUpClosed);
+
+        private readonly SlotGambleStore _gambles = new(db.App, db.Ledger, TimeProvider.System, new Wins(), SignUpClosed, TimeSpan.Zero);
+
+        /// <summary>One pick of the latest spin's win, won, then a stop: what the stop paid.</summary>
+        public async Task<long?> GambleOnceAndStopAsync()
+        {
+            var picked = (await _gambles.PickAsync(new SlotGambleOrder(await _gambles.NextGambleIdAsync(Ct), player, login, ThanTaiMachine.Gid), Ct)).Picked!;
+            Assert.True(picked.Won);
+            return await _gambles.CollectAsync(player, ThanTaiMachine.Gid, SlotGambleCollector.Player, Ct);
+        }
 
         public async Task<long> SpinAsync(short game, long stake, int[] lines, short[] symbols)
         {
@@ -213,6 +255,12 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
 
             var spin = new SlotSpinOrder(await _store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, player, login, stake, lines);
             return (await _store.SpinAsync(spin, Ct)).Taken!.SpinId;
+        }
+
+        /// <summary>Every pick a win.</summary>
+        private sealed class Wins : IRandomSource
+        {
+            public int NextBelow(int exclusiveMax) => 0;
         }
     }
 }

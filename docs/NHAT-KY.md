@@ -5,6 +5,43 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B7: đối soát, nén P7b (V221), lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:**
+  - **Đối soát** (`LedgerReconciler.Slots.cs`): kiểm "lượt quay chuyển đúng như dòng nói" tính lượt miễn phí (ví không bị trừ, nhà cái cược thay) và tiền
+    vòng thưởng. 8 kiểm mới: chuỗi quyền miễn phí của từng (người, game, mức) theo thứ tự giao dịch sổ cái — mỗi lượt để lại = lượt trước − lượt đã tiêu
+    + lượt trúng, miễn phí đúng khi còn lượt; dòng quyền = số lượt cuối để lại; X2: phiên đang chơi có ký quỹ = tiền đang giữ, phiên đã xong ký quỹ 0, ví
+    chính chuyển đúng −tiền gấp (+ tiền thu), các lần lật nối nhau từ tiền gấp tới tiền đang giữ, tiền X2 chỉ đi giữa ví của chính người đó, ký quỹ của
+    chính phiên và vốn nhà cái; phiên rảnh quá 5 phút chưa ai thu (kiểm vận hành: không chặn nén). Kiểm "giao dịch / ký quỹ mồ côi" của nén thêm tham
+    chiếu 19 và ký quỹ 62.
+  - **Nén P7b** `V221_bigslot_compaction.sql` (dấu `20261106011000_BigSlotCompaction`): năm hàm chép nguyên văn từ V201 — định nghĩa mới nhất trên
+    `origin/main` (`216409e`, đã kiểm V183/V184/V270 không thay hàm nào) — chỉ thêm nhánh X2 (tham chiếu 19, ký quỹ 62, `slot_gamble_step` theo
+    `gamble_id`; phiên mới nhất mỗi game giữ lại; phiên đang chơi không bao giờ bị lấy) và sửa nhánh lượt quay của `report.round_positions` (lượt miễn
+    phí không rời ví, cộng tiền vòng thưởng). Sinh bằng kịch bản thay thế có kiểm số lần khớp; diff với V201 chỉ gồm đúng các chỗ đó. Chỉ mục
+    `ix_slot_gamble_ended`, quyền cho `ledger_compactor` và `admin_board_reader`; `LedgerCompactor` thêm loại `x2`. 🔴 Lead dựng lại chuỗi khi gộp
+    nếu làn khác của đợt 6 cũng thay năm hàm này.
+  - **Lịch sử hồ sơ:** "Thần Tài", mã `TT`; lượt miễn phí "Quay miễn phí", sau số dòng nói "vòng thưởng" và "+n lượt miễn phí"; mỗi phiên X2 đã xong một
+    dòng `#TT<id lượt> X2 - Gấp đôi <tiền>, Kết quả : <n> lần lật` (chữ của dự án — chủ dự án đổi được).
+  - **`game-status` / `game-probe`:** không đổi — 204 có `slot_pool` nên là game "không lease" như Mini Slot; bảng X2 không có `opens_at` nên
+    `GameStatusCoverageTests` không đòi gì.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `BigSlotReconciliationTests` 11/11 — một buổi chơi thật qua store (lượt trả tiền,
+  3 lượt miễn phí có vòng thưởng, X2 thắng hai lần rồi dừng / thua / đang chơi) đối soát sạch, và các kiểm đã thấy dữ liệu (3 lượt miễn phí trong 6 lượt,
+  1 dòng quyền, 3 phiên đủ ba trạng thái); 9 cách phá một dòng bằng vai trò chủ + 2 giao dịch lạ ⇒ đúng kiểm kêu, đúng chủ thể. `BigSlotCompactionTests`
+  1/1 — hai người, già 40 ngày: 11 lượt và 4 phiên X2 đi trọn cùng 6 lần lật, giao dịch và ký quỹ; phiên mới nhất và phiên đang chơi ở lại (ký quỹ
+  297.000 còn nguyên); số dư và đời chơi không đổi một xu; đối soát sổ sạch, phiên đang chơi chỉ bị kiểm vận hành báo. `BigSlotEndpointContractTests`
+  4/4 — thêm lịch sử hồ sơ: lượt miễn phí có vòng thưởng, lượt Scatter, dòng X2, lượt thắng, đúng chữ và số ròng. Hồi quy: toàn bộ `Compaction` +
+  `Reconciliation` 243/243 (sau khi thêm `0L` của X2 vào danh sách số ván theo loại của `LedgerCompactionTests`), `LiveMigrationTests` +
+  `AdminDefinerTests` 20/20, `GameStatusCoverageTests`, `SlotEndpointContractTests` 4/4.
+- **Đột biến:** M13 nhánh lượt quay của `report.round_positions` trở lại công thức cũ (lượt miễn phí tính như
+  trả tiền, không cộng vòng thưởng) ⇒ bài nén đỏ · M14 bỏ ký quỹ 62 khỏi tham chiếu 19 ⇒ bài nén đỏ. Phá dữ liệu cho từng kiểm đối soát là phép kiểm,
+  không tính là đột biến (kế hoạch §11).
+- **Cạm bẫy:** `report.round_positions` cũ tính lượt miễn phí như lượt trả tiền ⇒ nén dừng LDG08 (đồng nhất N3) ở lượt miễn phí đầu tiên, và đối soát báo
+  sai mọi lượt miễn phí. Kiểm "phiên X2 bị bỏ" mà tính vào sổ thì một phiên treo chặn cả lượt nén (bộ nén từ chối khi có lỗi sổ). Chuỗi quyền miễn phí
+  xếp theo id giao dịch sổ cái chứ không theo id lượt: id lượt lấy trước giao dịch, hai socket của một người commit lệch thứ tự được. Bộ lọc xUnit v3
+  `-namespace` + `-class` lấy **giao** ⇒ "Total: 0, exit 0" (xanh giả) — chạy riêng từng loại bộ lọc.
+
+---
+
 ## 2026-11-06 — Slot lớn B6: REST — lịch sử cược tính đúng lượt miễn phí, lịch sử nổ hũ, danh sách hũ công khai (nhánh `game/bigslot`)
 
 - **Việc:** `fetchSlotMachineHistory` (họ): `money` = mọi thứ lượt trả (`won + bonus_won + jackpot_won`, như `mX`), `totalBet` = số thật rời ví

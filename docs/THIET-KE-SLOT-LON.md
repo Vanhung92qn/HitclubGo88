@@ -273,6 +273,11 @@ Theo `TINH-NANG-CHO-PHEP.md`: hợp lệ, ghi sổ như lượt thường, chỉ
   có sẵn. Dòng `slot_free_spin` không mang tham chiếu nên ở lại. 🔴 Lead dựng lại chuỗi khi gộp, so từng dòng.
 - **Lịch sử:** `HistoryRounds` + `GameHistory` thêm nhánh 204 (`TT`) và tham chiếu 19 (một dòng mỗi phiên X2); `ServiceOf` 204.
 - `game-probe`: 204 có `slot_pool` nên rơi vào loại "không có lease lái", như Mini Slot.
+- **Đã làm (B7, 2026-11-06):** chuỗi quyền miễn phí xếp theo **id giao dịch sổ cái** của lượt, không theo id lượt (id lượt lấy trước giao dịch:
+  hai socket của một người có thể commit lệch thứ tự; quyền đọc dưới khoá nên thứ tự giao dịch là thứ tự tiêu). Kiểm "phiên X2 bị bỏ quá 5 phút" là kiểm
+  **vận hành** (`ReconciliationChecks.IsOperational`): vòng quét chết không được chặn cả lượt nén. Lịch sử hồ sơ: "Thần Tài", mã `TT`; lượt miễn phí
+  "Quay miễn phí", sau số dòng nói "vòng thưởng" và "+n lượt miễn phí"; phiên X2 đã xong một dòng `#TT<id lượt> X2 - Gấp đôi <tiền>, Kết quả : <n> lần
+  lật` (chữ của dự án, chủ dự án đổi được).
 
 ## 11. Plan Thần Tài
 
@@ -288,7 +293,7 @@ xong: `docs/NHAT-KY.md`, thuật ngữ vào `CLAUDE.md`, commit, `git push origi
 | **B4** | `SlotGambleStore` + `SlotGambleSweeper` | Ký quỹ = `credit` sau từng bước; thua đưa ký quỹ về 0; thu một lần; trần thì tự thu; mọi kịch bản X2 ở §7 (đua 200 lần: tổng vào = tổng ra); quét ở host khác; lỗi DB tạm ghi Warning | M7 thắng không chuyển phần chênh vào ký quỹ · M8 bỏ điều kiện `step = n` · M9 thu hai lần ⇒ đỏ |
 | **B5** | `ThanTaiWire`, `SlotCommands` (1306, 1307, 1309), 1300 đọc quyền + X2 | Socket thật qua `Platform.GameHost.Tests`, **cả MessagePack và JSON**: 1300 (`ls` 25 × 5, `Js` có `gid`, `fss`, `lss`, `taxes`), 1302 thường / miễn phí / có vòng thưởng / nổ hũ / lỗi, 1307, 1304, 1306 thắng / thua / lỗi, 1309; 1302 và 1307 luôn được trả lời; thành công chỉ sau `COMMIT`; khung Mini Slot không đổi | M10 bỏ `gid` trên dòng `Js` · M11 `crd` → `Crd` · M12 1300 thiếu `fss` ⇒ đỏ |
 | **B6** | REST: lịch sử, `fetchSlotJackpotHistory`, `jackpot/all` | `Platform.Api.Tests` trên DB thật: phân trang, `items` luôn là mảng, `description` là chuỗi, chỉ thấy lượt của mình (lịch sử cược), `totalBet` 0 ở lượt miễn phí | — |
-| **B7** | Đối soát, V221 nén, `HistoryRounds`, `GameHistory`, `game-status` | Đối soát sạch sau một buổi chơi thật cục bộ; sửa tay một dòng trên DB nháp thì báo đúng lỗi; nén xong số dư và đối soát không đổi; chữ lịch sử đúng | (làm lệch ký quỹ trên DB nháp ⇒ đối soát kêu: phép kiểm, không tính vào 12) |
+| **B7** | Đối soát, V221 nén, `HistoryRounds`, `GameHistory`, `game-status` | Đối soát sạch sau một buổi chơi thật cục bộ; sửa tay một dòng trên DB nháp thì báo đúng lỗi; nén xong số dư và đối soát không đổi; chữ lịch sử đúng | (làm lệch ký quỹ trên DB nháp ⇒ đối soát kêu: phép kiểm, không tính vào 12) · đã chạy thêm M13 nhánh lượt quay của `round_positions` công thức cũ · M14 bỏ ký quỹ 62 của tham chiếu 19 (đều đỏ) |
 | **B8** | Admin: V222, `SlotAdmin`, endpoint, `MiniSlot.tsx` (trên bản 2, V174) | `SlotAdminTests`, `AdminDefinerTests` (hàm không thuộc superuser); lệnh ép áp đúng một lượt; auto thua đo được bằng mô phỏng; gọi endpoint thật; `tsc --noEmit`, `vite build`; xem trang bằng Chrome | — |
 | **B9** | Soát đối kháng 1 vòng trên đường tiền (vòng 2 chỉ khi có lỗi cao về tiền); `python -B tools/test_service_tags.py`; build cả solution; test vùng làn; **hướng dẫn thử ngắn cho chủ dự án** (chơi như người thật); memory `lane-bigslot.md` | Biên bản soát trong `NHAT-KY`; test xanh; push `origin game/bigslot`; báo chủ dự án để lead gộp | — |
 

@@ -374,6 +374,33 @@ public enum ReconciliationCheck
     /// <summary>A jackpot past its first spin holds its seed at the least, and every pop left it at exactly its seed.</summary>
     SlotJackpotHoldsItsSeed,
 
+    /// <summary>
+    /// A big slot's free spins at a player's game and stake follow from spin to spin: each left what the one before it left, less
+    /// the free spin it spent, plus what it won; it was free exactly when some were left (docs/THIET-KE-SLOT-LON.md §10).
+    /// </summary>
+    SlotFreeSpinsFollowTheirSpins,
+
+    /// <summary>A player's free spins at a game and stake are what the last spin there left.</summary>
+    SlotFreeSpinsAreWhatTheLastSpinLeft,
+
+    /// <summary>An X2 gamble that plays keeps exactly its credit in its escrow.</summary>
+    SlotGambleOpenEscrowHoldsTheCredit,
+
+    /// <summary>An X2 gamble collected or lost has emptied its escrow.</summary>
+    SlotGambleEndedEscrowIsEmpty,
+
+    /// <summary>An X2 gamble moved its player's main account by its win out and, collected, its credit back - nothing else.</summary>
+    SlotGambleMainMovedAsTheGambleSays,
+
+    /// <summary>An X2 gamble's picks follow one another from its win to where it stands.</summary>
+    SlotGamblePicksLeadToTheGamble,
+
+    /// <summary>X2's money moves between its player's main, its own escrow and the house's capital alone; an escrow only with its own gamble.</summary>
+    SlotGambleMovesOnlyItsOwn,
+
+    /// <summary>An X2 gamble left idle is collected within minutes, from any host.</summary>
+    SlotGambleNotLeftBehind,
+
     /// <summary>A Roulette round settled or refunded has emptied its escrow (docs/THIET-KE-ROULETTE.md §4.11).</summary>
     RouletteEndedRoundEscrowIsEmpty,
 
@@ -478,7 +505,8 @@ public static class ReconciliationChecks
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost
         or ReconciliationCheck.CrowdShownAsItBet
-        or ReconciliationCheck.JackpotRealPlayersPaidInTime;
+        or ReconciliationCheck.JackpotRealPlayersPaidInTime
+        or ReconciliationCheck.SlotGambleNotLeftBehind;
 }
 
 /// <param name="Check">The invariant that is broken.</param>
