@@ -1,8 +1,8 @@
 # Thử Sun Rồng như người chơi
 
-Viết cho: chủ dự án. Làn `game/sunrong`, bước 1–8 của `THIET-KE-SUN-RONG.md` §12: cược, quay, trả tiền, lịch sử; chỉnh cầu theo
-màu và auto thua trên trang admin (bước 7); hũ nổ theo lệnh admin (bước 8). **Chưa có** (các bước sau): bàn ảo + bot chat + top ảo
-(bước 9), vá client cho lịch sử ngắn (bước 10).
+Viết cho: chủ dự án. Làn `game/sunrong`, bước 1–9 của `THIET-KE-SUN-RONG.md` §12: cược, quay, trả tiền, lịch sử; chỉnh cầu theo
+màu và auto thua trên trang admin (bước 7); hũ nổ theo lệnh admin (bước 8); bàn ảo + bot chat + top ảo (bước 9). **Chưa có**: vá
+client cho lịch sử ngắn (bước 10).
 
 ## Trước khi thử
 
@@ -24,7 +24,8 @@ màu và auto thua trên trang admin (bước 7); hũ nổ theo lệnh admin (b�
 | 7 | Bấm cược khi đồng hồ đã về 0 | "Ngưng đặt cược"; số dư không đổi |
 | 8 | Đặt chip lớn hơn số dư | "Không đủ tiền để cược!"; số dư không đổi |
 | 9 | Ẩn tab trình duyệt giữa lúc quay, mở lại | Bánh xe quay nốt và dừng đúng ô của ván đó |
-| 10 | Mở Lịch sử cược, Xếp hạng, Người chơi, Chat, Lịch sử hũ | Lịch sử: mỗi ván một dòng, tiền ròng (thua có dấu trừ); Xếp hạng: "Tiền Thắng" trong ngày; Người chơi: chính mình; Chat: dòng mình gõ hiện lại; Lịch sử hũ: trống cho tới lần nổ đầu |
+| 10 | Mở Lịch sử cược, Xếp hạng, Người chơi, Chat, Lịch sử hũ | Lịch sử: mỗi ván một dòng, tiền ròng (thua có dấu trừ); Xếp hạng: "Tiền Thắng" trong ngày, có cả tên ảo (top ảo); Người chơi: mình trước, rồi khách với số tiền; Chat: dòng mình gõ hiện lại, khách nói chuyện; Lịch sử hũ: trống cho tới lần nổ đầu |
+| 10b | Xem tổng cược mỗi trứng và số người khi chưa đặt gì | Tổng mỗi màu và số người đã có (khách ảo); khách gọi màu mình cược trong chat; chỉ sau kết quả mới có câu "ăn rồi / toang"; tiền mình không đổi |
 | 11 | Về sảnh, mở hồ sơ → lịch sử chơi | Có dòng `#SR… - Đặt Đỏ(10,000), … Kết quả : Đỏ, Thắng …` |
 | 12 | Tắt công tắc (`game-switch 501 close`) giữa ván | Ván đang chạy chạy hết; sau kết quả hiện "Sun Rồng đang bảo trì, vui lòng quay lại sau"; không mở ván mới |
 

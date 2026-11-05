@@ -23,7 +23,9 @@ namespace Platform.GameHost.Games.SunRong;
 /// 🔴 Nothing it tells can carry a result before its time. A round holds no turn until its close is committed (V230), so the spin
 /// (1962) — the first frame that names the segment — is told only from a read that finds the round closed; the slot's gems are told
 /// only from a read that finds it settled (1956, and a table of an ended round); a table of a turning round sends its gems as "". The
-/// jackpot's meter is read only when a round opens and once it settled.
+/// jackpot's meter is read only when a round opens and once it settled. The virtual table (<see cref="SunRongVirtualTable"/>) is told how long the
+/// round has been open, never its turn: its guests' bets come into the colours' totals, the room's count and its list before the close, and they are
+/// paid only after the result frame told the colour.
 /// </remarks>
 internal sealed partial class SunRongNarrator(
     [FromKeyedServices(SunRongGame.GameId)] ISunRongRoundStore store,
@@ -35,6 +37,9 @@ internal sealed partial class SunRongNarrator(
     TimeProvider time,
     SunRongMetrics metrics,
     SunRongJackpot jackpot,
+    SunRongCrowd crowd,
+    SunRongVirtualTable guests,
+    SunRongBotChatter chatter,
     ILogger<SunRongNarrator> logger) : BackgroundService, IAsyncDisposable
 {
     /// <summary>How often the round is read: the client counts the betting down itself; the narrator tells moments.</summary>
@@ -86,6 +91,7 @@ internal sealed partial class SunRongNarrator(
     private SunRongTableMoney? _moneyTold;
     private long _roomToldAt;
     private long _roomTold = -1;
+    private long _rosterReadAt;
 
     /// <summary>The lines this host told the table, oldest first.</summary>
     public IReadOnlyList<SunRongChatLine> ChatLines
@@ -99,25 +105,37 @@ internal sealed partial class SunRongNarrator(
         }
     }
 
-    /// <summary>How many different players are in the room on this host.</summary>
-    public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount();
+    /// <summary>How many are in the room on this host: its different players, and the virtual table's guests.</summary>
+    public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + guests.InRoom;
 
-    /// <summary>A page of who is in the room on this host (1968): each player with its gold read now.</summary>
+    /// <summary>
+    /// A page of who is in the room on this host (1968): its players first, each with its gold read now, then the virtual table's guests, the richest
+    /// first, with the money they have at the table.
+    /// </summary>
     public async Task<IReadOnlyList<SunRongPlayerLine>> RoomPageAsync(int skip, int limit, CancellationToken cancellationToken)
     {
-        var page = _watchers.Keys
+        var players = _watchers.Keys
             .Select(watcher => (watcher.PlayerId, watcher.DisplayName))
             .Distinct()
             .OrderBy(player => player.PlayerId)
-            .Skip(skip)
-            .Take(limit)
             .ToList();
+        var page = players.Skip(skip).Take(limit).ToList();
         var golds = await Task.WhenAll(page.Select(player => balances.AskAsync(player.PlayerId, cancellationToken)));
-        return
+        List<SunRongPlayerLine> lines =
         [
             .. page.Select((player, index) => new SunRongPlayerLine(
                 player.DisplayName, player.PlayerId.ToString(CultureInfo.InvariantCulture), golds[index].Gold, Avatars.UrlFor(player.PlayerId), 0)),
         ];
+        if (lines.Count < limit)
+        {
+            lines.AddRange(guests.Guests
+                .Skip(Math.Max(0, skip - players.Count))
+                .Take(limit - lines.Count)
+                .Select(guest => new SunRongPlayerLine(
+                    guest.DisplayName, guest.PlayerId.ToString(CultureInfo.InvariantCulture), guest.Money, Avatars.UrlFor(guest.PlayerId), 0)));
+        }
+
+        return lines;
     }
 
     /// <summary>Work loop of the zone's socket, its 1950: a watcher for the zone from now on, in place of the one it had.</summary>
@@ -149,7 +167,7 @@ internal sealed partial class SunRongNarrator(
         var round = told.Round;
         var clock = told.Clock + time.GetElapsedTime(told.ReadAt);
         var counted = round.Status is SunRongRoundStatus.Open or SunRongRoundStatus.Closed or SunRongRoundStatus.Settled;
-        var money = counted ? await database.BoundedAsync(token => store.ReadTableMoneyAsync(round.Id, token), cancellationToken) : NoMoney;
+        var money = counted ? Merged(await database.BoundedAsync(token => store.ReadTableMoneyAsync(round.Id, token), cancellationToken), guests.MoneyOf(round.Id)) : NoMoney;
         IReadOnlyDictionary<int, long> own = counted
             ? await database.BoundedAsync(token => store.ReadPlayerStakesAsync(round.Id, watcher.PlayerId, token), cancellationToken)
             : new Dictionary<int, long>();
@@ -237,6 +255,11 @@ internal sealed partial class SunRongNarrator(
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        if (crowd.Nameless)
+        {
+            Log.Nameless(logger, SunRongGame.GameId);
+        }
+
         var stop = _stop.Token;
         _loop = NarrateAsync(stop);
         _supervised = BackgroundLoops.SuperviseAsync("Sun Rong's narrator", stop, _loop);
@@ -340,11 +363,13 @@ internal sealed partial class SunRongNarrator(
             _betsReadAt = 0;
             _moneyTold = null;
             Publish(new Told(round, clock, time.GetTimestamp(), [.. results.Reverse().Select(ResultOf)], results.Count > 0 ? results[0] : null));
+            await BeginGuestsAsync(round, stop);
             if (first || unfinished)
             {
                 // First seen mid-way (the host just started), or a round not told to its end: nothing of what happened is told, a table
-                // shows it.
+                // shows it — the guests' bets so far too, caught up without a word.
                 _stage = StageOf(round);
+                AdvanceGuests(round, clock, tell: false);
                 StaleAll();
                 return;
             }
@@ -375,6 +400,7 @@ internal sealed partial class SunRongNarrator(
                     }
                 }
 
+                AdvanceGuests(round, clock, tell: true);
                 if (_betsReadAt == 0 || time.GetElapsedTime(_betsReadAt) >= BetsTold)
                 {
                     await TellBetsAsync(round, stop);
@@ -385,7 +411,9 @@ internal sealed partial class SunRongNarrator(
             case SunRongRoundStatus.Closed:
                 if (_stage < Stage.Spinning)
                 {
-                    // The last totals first, then the turn — read from a round whose close is committed.
+                    // The last totals first — the guests' all put down before the close —, then the turn, read from a round whose close is
+                    // committed.
+                    AdvanceGuests(round, clock, tell: true);
                     await TellBetsAsync(round, stop);
                     _stage = Stage.Spinning;
                     var turn = round.Turn ?? throw new InvalidOperationException($"Sun Rong round {round.Id} is closed without its turn.");
@@ -412,6 +440,65 @@ internal sealed partial class SunRongNarrator(
 
             // Voiding: frozen, the refund comes; nothing to tell yet.
         }
+
+        TellGuestChat(round);
+    }
+
+    /// <summary>
+    /// The virtual table's guests for a round that opens: the crowd's names read again when due (a read that fails leaves the last ones), then who of
+    /// them is at the table. Nothing while the table is off.
+    /// </summary>
+    private async Task BeginGuestsAsync(SunRongRoundRecord round, CancellationToken stop)
+    {
+        if (!guests.Enabled)
+        {
+            return;
+        }
+
+        if (!crowd.KnowsAny || _rosterReadAt == 0 || time.GetElapsedTime(_rosterReadAt) >= SunRongCrowd.RosterEvery)
+        {
+            try
+            {
+                crowd.Know(await database.BackgroundAsync(history.ReadCrowdIdentitiesAsync, stop));
+                _rosterReadAt = time.GetTimestamp();
+            }
+            catch (Exception ex) when (!stop.IsCancellationRequested)
+            {
+                Log.RosterUnread(logger, DatabaseWork.Describe(ex));
+            }
+        }
+
+        guests.Begin(round.Id, round.Gn, round.Times.Closes - round.Times.Opens, crowd.GuestsAt(round.Times.Opens));
+    }
+
+    /// <summary>The guests' bets come due by the database's clock, never past the close; a few call their colour (<paramref name="tell"/>).</summary>
+    private void AdvanceGuests(SunRongRoundRecord round, DateTimeOffset clock, bool tell)
+    {
+        if (!guests.Enabled || round.Status is not (SunRongRoundStatus.Open or SunRongRoundStatus.Closed))
+        {
+            return;
+        }
+
+        var open = (clock < round.Times.Closes ? clock : round.Times.Closes) - round.Times.Opens;
+        var placed = guests.Advance(round.Id, (long)Math.Max(0, open.TotalMilliseconds));
+        if (tell && placed.Count > 0)
+        {
+            chatter.Placed(round.Gn, placed);
+        }
+    }
+
+    /// <summary>What the guests say now, told to every zone as a player's line is.</summary>
+    private void TellGuestChat(SunRongRoundRecord round)
+    {
+        if (!chatter.Enabled)
+        {
+            return;
+        }
+
+        foreach (var line in chatter.Tick(round.Gn, guests.Guests, !_watchers.IsEmpty))
+        {
+            TellChat(line.DisplayName, line.Text);
+        }
     }
 
     /// <summary>The round narrated so far, read again: its result or its refund, if it came to one, told as if seen.</summary>
@@ -430,11 +517,11 @@ internal sealed partial class SunRongNarrator(
         }
     }
 
-    /// <summary>The colours' totals, told when they changed: the round's real money (the virtual table's comes beside it later).</summary>
+    /// <summary>The colours' totals, told when they changed: the round's real money, and the virtual table's beside it.</summary>
     private async Task TellBetsAsync(SunRongRoundRecord round, CancellationToken stop)
     {
         _betsReadAt = time.GetTimestamp();
-        var money = await database.BackgroundAsync(token => store.ReadTableMoneyAsync(round.Id, token), stop);
+        var money = Merged(await database.BackgroundAsync(token => store.ReadTableMoneyAsync(round.Id, token), stop), guests.MoneyOf(round.Id));
         if (_moneyTold is { } told && told.Bettors == money.Bettors && told.Gates.SequenceEqual(money.Gates))
         {
             return;
@@ -490,6 +577,12 @@ internal sealed partial class SunRongNarrator(
             }
         }
 
+        // 🔴 The guests learn the colour only now, the result told: those on it are paid at its odds, and a few say how they did.
+        if (guests.Enabled)
+        {
+            chatter.Finished(guests.Finish(round.Id, turn.Gem), turn.Gem);
+        }
+
         await TellMaintenanceAsync(stop);
     }
 
@@ -499,6 +592,7 @@ internal sealed partial class SunRongNarrator(
         var bettors = (await database.BackgroundAsync(token => store.ReadPositionsAsync(round.Id, token), stop)).Select(position => position.PlayerId).ToList();
         var golds = await GoldsAsync(round, bettors, stop);
         _stage = Stage.Refunded;
+        guests.Refund(round.Id);
         var version = Interlocked.Increment(ref _version);
         foreach (var watcher in _watchers.Keys)
         {
@@ -589,6 +683,24 @@ internal sealed partial class SunRongNarrator(
     private static SunRongGems GemsOf(Spin spin) => new((int)spin.Gems.First, (int)spin.Gems.Second, (int)spin.Gems.Third);
 
     private static SunRongResult ResultOf(SunRongResultRecord record) => new(record.Gn, (int)record.Gem, record.OpensAt);
+
+    /// <summary>The players' money and the guests' together: on each colour the stakes and the bettors added, and the bettors of the round.</summary>
+    internal static SunRongTableMoney Merged(SunRongTableMoney players, SunRongTableMoney guests)
+    {
+        if (guests.Gates.Count == 0)
+        {
+            return players;
+        }
+
+        return new SunRongTableMoney(
+            [
+                .. players.Gates.Concat(guests.Gates)
+                    .GroupBy(gate => gate.GemCode)
+                    .OrderBy(gate => gate.Key)
+                    .Select(gate => new Platform.Infrastructure.Games.SunRong.SunRongGateTotal(gate.Key, gate.Sum(total => total.Stake), gate.Sum(total => total.Players))),
+            ],
+            players.Bettors + guests.Bettors);
+    }
 
     /// <summary>All seven colours, the real money and how many bet each; 0 where nobody did.</summary>
     private static IReadOnlyList<WireGateTotal> GatesOf(SunRongTableMoney money) =>
@@ -694,6 +806,12 @@ internal sealed partial class SunRongNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Sun Rong round #{Gn} ended, and its players' balances could not be read for its result (their money is right): {Reason}")]
         public static partial void BalancesUnread(ILogger logger, long gn, string reason);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Sun Rong's virtual table is on and Crowd:Uses names no place for game {GameId}: the table shows nobody")]
+        public static partial void Nameless(ILogger logger, short gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Sun Rong's virtual table could not read the crowd's names; it goes on with the last ones: {Reason}")]
+        public static partial void RosterUnread(ILogger logger, string reason);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Sun Rong's switch could not be read after a round ended; no maintenance line was told: {Reason}")]
         public static partial void SwitchUnread(ILogger logger, string reason);

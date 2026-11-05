@@ -305,12 +305,15 @@ internal sealed class SunRongHistoryCommand([FromKeyedServices(SunRongGame.GameI
 
 /// <summary>
 /// FETCH_TOP 1960, <c>{t:"BET"}</c> (SDBNetworkHandler.ts:210-217): the day's best net winners — the client's column is "Tiền Thắng" —
-/// read at most once every <see cref="Kept"/> for the whole host, on the business day of <see cref="BusinessCalendar"/>.
+/// read at most once every <see cref="Kept"/> for the whole host, on the business day of <see cref="BusinessCalendar"/> — with the virtual top's racers
+/// beside them while it is on (<see cref="SunRongVirtualTop"/>: invented amounts in this answer alone).
 /// </summary>
 internal sealed class SunRongTopCommand(
     [FromKeyedServices(SunRongGame.GameId)] SunRongHistoryStore history,
     DatabaseWork database,
     BusinessCalendar calendar,
+    SunRongBotOptions bots,
+    SunRongVirtualTop virtualTop,
     TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>The lines of the ranking: the client shows 10.</summary>
@@ -330,9 +333,11 @@ internal sealed class SunRongTopCommand(
 
         try
         {
-            var day = calendar.BusinessDayOf(time.GetUtcNow());
+            var now = time.GetUtcNow();
+            var day = calendar.BusinessDayOf(now);
             var winners = await database.BoundedAsync(token => history.ReadTopWinnersAsync(calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), Count, token), cancellationToken);
-            Volatile.Write(ref _last, [.. winners.Select((winner, index) => new SunRongRankLine(index + 1, winner.DisplayName, winner.Net))]);
+            var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
+            Volatile.Write(ref _last, RanksOf(winners, racers));
             Volatile.Write(ref _readAt, time.GetTimestamp());
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
@@ -344,6 +349,14 @@ internal sealed class SunRongTopCommand(
     }
 
     public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(SunRongFrames.Top(Volatile.Read(ref _last))) : null;
+
+    /// <summary>The <see cref="Count"/> best of the real winners and the racers together, by amount, ties by player id, ranked from 1.</summary>
+    public static IReadOnlyList<SunRongRankLine> RanksOf(IReadOnlyList<SunRongWinner> winners, IReadOnlyList<SunRongWinner> racers) =>
+    [
+        .. winners.Concat(racers)
+            .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(Count)
+            .Select((winner, index) => new SunRongRankLine(index + 1, winner.DisplayName, winner.Net)),
+    ];
 }
 
 /// <summary>

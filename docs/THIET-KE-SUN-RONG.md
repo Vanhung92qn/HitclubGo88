@@ -311,6 +311,22 @@ Khuôn Aviator (`THIET-KE-AVIATOR.md` §14: bàn không ghế), loại 1 của `
   Hổ). Vinh danh ảo `SunRongVirtualTop`, chỉ trong `1960`.
 - **0 dòng DB, 0 sổ cái** cho khách; mỗi thứ một công tắc, tắt trong mã, bật ở compose cùng dòng `Crowd__Uses__501__*`. Số khách, tỷ lệ
   màu, mức chip đề xuất bằng mô phỏng lúc làm (chưa có số đo live).
+- **Bản làm (bước 9):**
+  - Công tắc `SunRong:Bots:Enabled` · `ChatEnabled` · `ChatPerMinute` (mặc định 20) · `VirtualTopEnabled` (chat và top chỉ chạy khi bàn bật).
+    Compose: khách quen (`Seats`) 12 × 15 phút, khách (`Guests`) 70 lúc cao điểm × 6 phút, người đua top 20 / ngày; `BotAudience` 501 = 100
+    (khuôn Aviator). Tên 506, 507 dịch một lần ở lần deploy mang các dòng này (501 đứng trước trong thứ tự `CrowdNames`).
+  - Kế hoạch (`SunRongVirtualPlan`, thuần, hạt giống từ số ván + id): 55 % khách cược một ván; 1 màu 70 % · 2 màu 25 % · 3 màu 5 %; màu
+    theo trọng số Trắng 30 · Lục 22 · Lam 14 · Tím 11 · Đỏ 10 · Hồng 7 · Vàng 6; chip của client 1K–10M × 1–3 lần bấm; mọi cược trong 90 % đầu
+    thời gian cược (muộn nhiều hơn sớm); tiền mang vào 1 tr–200 tr (rải log).
+  - Bàn (`SunRongVirtualTable`): tiền khách trong RAM của từng host; khách vào tổng màu `1957`/`1950`, số người `1967`, danh sách `1968` (người
+    thật trước), chat `1958`/`1959`, top `1960` (chỉ câu trả lời này). Khách chỉ được trả **sau** `1956` theo màu đã kể; huỷ ván thì hoàn.
+  - Hũ: `SunRongJackpot.ShownToTheClose` hỏi bàn — **trả lời chỉ khi bàn đã được kể tới lần cược cuối của kế hoạch** (khác Aviator: Sun Rồng
+    quyết lệnh nổ ngay lúc đóng, không có 3 s tới lúc cất cánh); chưa tới ⇒ `null` ⇒ lúc đóng không quyết lệnh nổ, không góp quỹ (lần đóng
+    sau huỷ lệnh), không bao giờ trao phần của khách cho ví người thật. Tên khách trên màu nổ có suất (chỉ hiện, `wallet = false`).
+  - **Số đo** (`SunRongCrowdTests`, 15.000 tên của production, mọi dòng `Crowd__Uses` khác): cao điểm ~78 người ở bàn, ~41 khách cược / ván,
+    ~13 tên mới / ván, ~36 tr cược ảo / ván; ban đêm ~29 người, ~15 khách cược. Một trang `1968` ~1,1 KB.
+  - ⚠️ **Hũ tăng nhanh (chờ chủ dự án):** quỹ góp 650 phần vạn cả cược ảo ⇒ lúc cao điểm ~2,3 tr / ván (~139 tr / giờ) — như hũ 506. Hướng:
+    giữ; hạ phần góp của 501; chỉ góp từ tiền thật; hoặc đặt trần.
 
 ## 12. Plan — mỗi bước: test xanh → commit → `NHAT-KY.md`
 

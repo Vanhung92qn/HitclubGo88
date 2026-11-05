@@ -22,6 +22,8 @@ namespace Platform.Ledger.Tests.SunRong;
 public sealed class SunRongJackpotTests(PostgresFixture fixture)
 {
     private const long Seed = 50_000_000;
+    private const long GuestOnRed = 9_000_000_001;
+    private const long GuestOnWhite = 9_000_000_002;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -84,6 +86,42 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         var pop = Assert.Single(pops);
         Assert.Equal((round.Gn, pool, Gem.Red), (pop.Gn, pop.Amount, pop.Gem));
         Assert.Equal([(30_000L, otherShare), (10_000L, playerShare)], pop.Winners.Select(winner => (winner.Stake, winner.Won)));
+    }
+
+    /// <summary>
+    /// The virtual table's names on the popped colour share it beside the wallets, by one rule (docs/THIET-KE-HU.md version 2): the names shown, never
+    /// paid; the wallets paid by the house. The guests' stakes grow the pool beside the players'; a guest on another colour shares nothing.
+    /// </summary>
+    [Fact]
+    public async Task A_pop_is_shared_to_the_guests_on_its_colour_as_names_and_to_the_wallets_in_coins()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SunRongWorld.CreateAsync(db, Ct, SunRongWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, round, (Gem.Red, 10_000)), Ct)).Taken);
+        Assert.True((await new SunRongJackpotAsker(db.App).AskAsync(SunRongWorld.GameId, (int)Gem.Red, "admin:owner", null, Ct)).Stands);
+        var shown = new JackpotClose(50_000, new Dictionary<int, IReadOnlyList<JackpotStake>>
+        {
+            [(int)Gem.Red] = [new JackpotStake(GuestOnRed, "Khách đỏ", 30_000)],
+            [(int)Gem.White] = [new JackpotStake(GuestOnWhite, "Khách trắng", 20_000)],
+        });
+
+        var close = await CloseAsync(world, lease, round.Id, SunRongWorld.On(Gem.White), shown);
+
+        Assert.Equal((Gem.Red, SunRongTurnSource.Jackpot), (close.Turn!.Gem, close.Turn.Source));
+        var pool = Seed + (60_000L * 650 / 10_000);
+        var playerShare = pool * 10_000 / 40_000;
+        Assert.Equal(
+            $"{GuestOnRed}:30000:{pool - playerShare}:f;{player.Id}:10000:{playerShare}:t",
+            await db.ScalarAsync<string>("SELECT string_agg(player_id || ':' || stake || ':' || won || ':' || (CASE WHEN wallet THEN 't' ELSE 'f' END), ';' ORDER BY won DESC) FROM game.jackpot_share"));
+
+        await world.ShiftAsync(round.Id, RoundSchedule.LongestSpin, Ct);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        Assert.Equal(90_000 + 180_000 + playerShare, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(playerShare, await db.ScalarAsync<long>($"SELECT coalesce(sum(e.amount), 0)::bigint FROM ledger.entry AS e JOIN ledger.\"transaction\" AS t ON t.id = e.transaction_id WHERE t.reference_kind = {LedgerReferenceKind.JackpotPop} AND e.amount > 0"));
+        await AssertReconcilesCleanAsync(db);
     }
 
     /// <summary>

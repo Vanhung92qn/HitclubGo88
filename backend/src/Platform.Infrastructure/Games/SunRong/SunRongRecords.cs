@@ -1,4 +1,5 @@
 using Games.SunRong;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.SunRong;
@@ -65,6 +66,15 @@ public sealed record SunRongRoundRecord(
 /// </summary>
 /// <param name="Pot">The game's jackpot pool (game.jackpot_pool.amount); null when the game has none.</param>
 public sealed record SunRongRoundSeen(SunRongRoundRecord? Round, DateTimeOffset Clock, long? Pot);
+
+/// <summary>A guest as the virtual table and the virtual top know it: its id and its name, never its money.</summary>
+public sealed record SunRongBot(long PlayerId, string DisplayName);
+
+/// <summary>A crowd name (kind 3) as read: its id, its name, and when it was made, what CrowdNames places it by.</summary>
+public readonly record struct SunRongCrowdName(long Id, string DisplayName, DateTimeOffset CreatedAt)
+{
+    public CrowdIdentity Identity => new(Id, CreatedAt);
+}
 
 /// <summary>A close: whether the round closed, and the turn it closed with.</summary>
 public sealed record SunRongClose(bool Closed, SunRongTurn? Turn, JackpotPop? Jackpot = null);

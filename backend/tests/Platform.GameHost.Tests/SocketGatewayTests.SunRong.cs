@@ -96,6 +96,127 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
+    /// 🔴 The virtual table end to end (docs/THIET-KE-SUN-RONG.md §11): the guests in the colours' totals, the room's count and its list, the day's top and
+    /// the chat; and in the database not one row or entry of theirs, the player's own bet alone.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task A_sun_rong_virtual_table_shows_its_guests_and_the_database_holds_only_the_players_own(bool json)
+    {
+        await using var host = await SunRongHostAsync(settings: SunRongSmallCrowd);
+        var names = await CrowdNamesAsync(host, json ? "srcrj" : "srcrm", SmallCrowdNames);
+        var uids = names.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToHashSet();
+        var player = await host.SignUpAsync(json ? "sunrong901" : "sunrong902", "sunrongshow9");
+        var playerUid = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await using var socket = await XGameAsync(host, player, json);
+        await SunRongJoinAsync(socket);
+
+        // Rounds until the guests were seen in the totals and the player bet once: their names are read when a round opens.
+        var guestBettors = 0L;
+        var mostInRoom = 0L;
+        var betsTaken = 0;
+        var betSent = false;
+        for (var round = 0; round < 6 && (guestBettors == 0 || !betSent); round++)
+        {
+            var ended = false;
+            var started = false;
+            for (var frames = 0; !ended; frames++)
+            {
+                Assert.True(frames < 2_000, "a round that does not end");
+                var body = (await socket.ReceiveAsync()).AsArray()[1]!.AsObject();
+                AssertTellsNoResult(body);
+                switch (body["cmd"]!.GetValue<long>())
+                {
+                    case SunRongWire.StartGame:
+                        started = true;
+                        if (!betSent && guestBettors > 0)
+                        {
+                            await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 10_000, ["eid"] = "RED", ["sid"] = body["sessionId"]!.GetValue<long>() }));
+                            betSent = true;
+                        }
+
+                        break;
+                    case SunRongWire.UpdateBetInfo:
+                        // The bettors of the round: the guests, beside the player once it bet.
+                        guestBettors = Math.Max(guestBettors, body["uC"]!.GetValue<long>() - (betSent ? 1 : 0));
+                        break;
+                    case SunRongWire.UserCount:
+                        mostInRoom = Math.Max(mostInRoom, body["uC"]!.GetValue<long>());
+                        break;
+
+                    // 🔴 The frame that sets the gold on whoever reads it: this player's own alone.
+                    case SunRongWire.Bet:
+                        betsTaken++;
+                        Assert.Equal(Grant - 10_000, body["m"]!.GetValue<long>());
+                        break;
+                    case SunRongWire.Finish:
+                        ended = started;
+                        break;
+                }
+            }
+        }
+
+        Assert.True(guestBettors > 0, "no guest in the colours' totals");
+        Assert.True(mostInRoom > 1, $"the room counted {mostInRoom}");
+        Assert.True(betSent);
+        Assert.Equal(1, betsTaken);
+
+        // Who is in the room: the player first, then the guests, with money of theirs.
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Players, ["limit"] = 12, ["skip"] = 0 }));
+        var room = (await ReceiveUntilAsync(socket, SunRongWire.Players))["ps"]!.AsArray();
+        Assert.Equal(playerUid, room[0]!["uid"]!.GetValue<string>());
+        Assert.True(room.Count > 1, room.ToJsonString());
+        Assert.All(room.Skip(1), line =>
+        {
+            Assert.Contains(line!["uid"]!.GetValue<string>(), uids);
+            Assert.True(line["m"]!.GetValue<long>() > 0);
+            Assert.Matches("avatar[_-]?\\d+", line["a"]!.GetValue<string>());
+        });
+
+        // The day's top has racers, and only its answer does.
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.FetchTop, ["t"] = "BET" }));
+        var top = (await ReceiveUntilAsync(socket, SunRongWire.FetchTop))["d"]!.AsArray();
+        Assert.True(top.Count > 0, "no racer on the day's top");
+        Assert.Equal(1, top[0]!["r"]!.GetValue<long>());
+
+        // The guests talked: what the next table's history shows.
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.ChatHistory }));
+        Assert.NotEmpty((await ReceiveUntilAsync(socket, SunRongWire.ChatHistory))["d"]!.AsArray());
+
+        // 🔴 Not one row, nor one entry, of a guest: its money is the host's memory.
+        var crowd = string.Join(',', names);
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.sunrong_bet WHERE player_id IN ({crowd})"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.sunrong_round_player WHERE player_id IN ({crowd})"));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.sunrong_bet WHERE player_id = {player.PlayerId}"));
+        string Entries(string owners) =>
+            $"""
+            SELECT count(*)
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+              JOIN ledger."transaction" AS t ON t.id = e.transaction_id
+             WHERE a.kind IN ({string.Join(',', new[] { AccountKind.PlayerMain, AccountKind.PlayerSafe, AccountKind.PlayerTableStack }.Select(kind => (short)kind))})
+               AND a.owner_id IN ({owners}) AND t.reference_kind = {LedgerReferenceKind.SunRongRound}
+            """;
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(Entries(crowd)));
+
+        // The same question sees the player's own bet: it does look at the right rows.
+        Assert.True(await host.Db.ScalarAsync<long>(Entries(playerUid)) > 0);
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> SunRongSmallCrowd = new Dictionary<string, string>
+    {
+        [SunRongBotOptions.EnabledKey] = "true",
+        [SunRongBotOptions.ChatEnabledKey] = "true",
+        [SunRongBotOptions.VirtualTopEnabledKey] = "true",
+        ["Crowd:Reserve"] = SmallCrowdNames.ToString(CultureInfo.InvariantCulture),
+        ["Crowd:Uses:501:Seats:Size"] = "6",
+        ["Crowd:Uses:501:Seats:StayMinutes"] = "20",
+        ["Crowd:Uses:501:Guests:Size"] = "12",
+        ["Crowd:Uses:501:Guests:StayMinutes"] = "20",
+        ["Crowd:Uses:501:Racers:Size"] = "12",
+    };
+
+    /// <summary>
     /// A round that pops the jackpot (docs/THIET-KE-SUN-RONG.md §10): the wheel stops on the asked colour, the slot shows three of it only in
     /// the result, and the reader's own line carries its share (<c>jW</c>, inside <c>wm</c>) and the balance with it in — which only the
     /// settlement's commit can have written —, the meter back at its seed. The history of pops (1963) lists the round only once it ended.

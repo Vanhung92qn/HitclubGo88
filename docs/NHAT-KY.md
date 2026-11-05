@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sun Rồng (gid 501): bước 9 bàn ảo + chat + top ảo (nhánh `game/sunrong`, chưa gộp)
+
+- **Việc:** plan §12 bước 9, thiết kế §11 (Q5 của chủ dự án: khuôn Aviator, bàn không ghế). Bản đồ Aviator do một agent đọc lướt.
+- **Mới (GameHost/Games/SunRong):** `SunRongBotOptions` (`SunRong:Bots:*`, mọi thứ tắt nếu không đặt), `SunRongCrowd` (khách quen + khách
+  theo độ đầy qua `CrowdNames`), `SunRongVirtualPlan` (thuần; cược theo màu, chip client, mọi cược trong 90 % đầu thời gian cược),
+  `SunRongVirtualTable` (tiền ảo trong RAM; trả khách chỉ sau `1956`; hoàn khi huỷ), `SunRongBotChatter` + `SunRongChatComposer` (gọi màu
+  vừa cược, phản ứng sau kết quả, câu vu vơ; trần 20 dòng / phút), `SunRongVirtualTop` (20 người đua / ngày, chỉ trong `1960`).
+  Infrastructure: `SunRongBot`, `SunRongCrowdName`, `SunRongHistoryStore.ReadCrowdIdentitiesAsync`.
+- **Người kể:** khách vào lúc mở ván (tên đọc lại tối đa 5 phút một lần), tiến theo đồng hồ DB mỗi lần nhìn; tổng màu `1957`/`1950` cộng
+  khách; `1967` đếm cả khách; `1968` người thật trước rồi khách; chat của khách qua `TellChat`; `Finish` + phản ứng sau `1956`; `Refund`
+  khi huỷ. Lệnh `1960` trộn người đua khi top ảo bật.
+- **Hũ:** `SunRongJackpot.ShownToTheClose` hỏi bàn; bàn chỉ trả lời khi đã được kể tới **lần cược cuối của kế hoạch** (Sun Rồng quyết lệnh
+  nổ ngay lúc đóng, không có khoảng 3 s như Aviator); chưa tới ⇒ không quyết, không góp. Tên khách trên màu nổ có suất chỉ để hiện.
+- **Tệp chung (chỉ thêm dòng):** `BotAudience` (501 = 100), `deploy/compose.yml` (`SunRong__Bots__*`, `Crowd__Uses__501__*`),
+  `deploy/.env.example`, `CrowdComposeTests` (4 chỗ: regex tiền tố, bộ lọc khoá, 11 top ảo, gid của khoá).
+- **Số đo** (15.000 tên production): cao điểm ~78 người ở bàn, ~41 khách cược / ván, ~36 tr cược ảo / ván; ban đêm ~29 người, ~15 khách cược.
+  ⚠️ Quỹ 501 góp 650 phần vạn cả cược ảo ⇒ ~2,3 tr / ván lúc cao điểm — như hũ 506; chờ chủ dự án chọn (giữ, hạ phần góp, chỉ tiền thật,
+  trần).
+- **Kiểm:** build cả solution sạch; `SunRongCrowdTests` 9/9 (mới), `CrowdComposeTests` 3/3, `CrowdUsesTests` 20/20, `BotAudienceTests` 6/6,
+  `AviatorCrowdTests` 11/11 (tên 506 dịch chỗ vẫn trong khoảng), `SunRongDriverTests` 5/5, socket `*un_rong*` 15/15 (thêm bàn ảo đầu–cuối ở
+  cả hai mã hoá: khách trong tổng màu, `1967`, `1968`, `1960`, `1959`; 0 dòng `sunrong_bet`/`sunrong_round_player` và 0 bút toán của khách;
+  0 dòng Error), `SunRongJackpotTests` 7/7 (thêm lần nổ chia cho tên khách + ví, PG thật).
+- **Đột biến (đỏ rồi khôi phục):** M18 bàn trả lời lúc đóng khi chưa được kể tới lần cược cuối ⇒ bài "bàn chỉ nói với lúc đóng khi đã kể tới
+  lần cược cuối" đỏ.
+
 ## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` (7196916) vào `game/sunrong`, đổi dấu EF, dựng lại V231 trên V251
 
 - **Yêu cầu của lead** (06/11, sau khi Xèng, Keno, Thần Tài lên prod `31986e6`): đổi dấu EF của Sun Rồng ra sau `20261106042000`

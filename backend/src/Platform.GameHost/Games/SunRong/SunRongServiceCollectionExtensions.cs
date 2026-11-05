@@ -1,6 +1,7 @@
 using Games.SunRong;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -31,6 +32,8 @@ internal static class SunRongServiceCollectionExtensions
         services.TryAddKeyedSingleton(GameId, SunRongGame.Production);
         services.TryAddKeyedSingleton<IRandomSource>(GameId, (_, _) => new CryptoRandomSource());
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
+        services.TryAddSingleton(CrowdUses.From(configuration));
         return services
             .AddSingleton<SunRongMetrics>()
             .AddKeyedSingleton<ISunRongRoundStore>(GameId, (provider, _) => new SunRongRoundStore(
@@ -41,6 +44,12 @@ internal static class SunRongServiceCollectionExtensions
                 configuration,
                 provider.GetRequiredService<ILogger<SunRongRoundStore>>()))
             .AddKeyedSingleton(GameId, (provider, _) => new SunRongHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
+            // The virtual table, its chat and its top (docs/THIET-KE-SUN-RONG.md §11): display only, each with its switch (SunRong:Bots:*).
+            .AddSingleton(SunRongBotOptions.FromConfiguration(configuration))
+            .AddSingleton<SunRongCrowd>()
+            .AddSingleton<SunRongVirtualTable>()
+            .AddSingleton<SunRongBotChatter>()
+            .AddSingleton<SunRongVirtualTop>()
             // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
             .AddSingleton(provider => new SunRongJackpot(
                 GameId,
@@ -49,6 +58,7 @@ internal static class SunRongServiceCollectionExtensions
                 provider.GetRequiredService<JackpotStore>(),
                 provider.GetRequiredKeyedService<SunRongHistoryStore>(GameId),
                 provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<SunRongVirtualTable>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<ILogger<SunRongJackpot>>()))
             .AddSingleton(provider => new SunRongDriver(

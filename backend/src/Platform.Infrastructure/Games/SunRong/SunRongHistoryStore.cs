@@ -278,6 +278,29 @@ public sealed class SunRongHistoryStore(NpgsqlDataSource dataSource, short gameI
         return amount is null or DBNull ? null : (long)amount;
     }
 
+    /// <summary>The crowd's names: kind 3, never a test account, never one of Tài Xỉu's two pools (docs/THIET-KE-BOT-CHUNG.md §2.1).</summary>
+    public async Task<IReadOnlyList<SunRongCrowdName>> ReadCrowdIdentitiesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.display_name, p.created_at
+              FROM identity.player AS p
+             WHERE p.kind = 3
+               AND NOT p.is_test_account
+               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+             ORDER BY p.id
+            """,
+            ReadStatement);
+        var names = new List<SunRongCrowdName>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            names.Add(new SunRongCrowdName(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
+        }
+
+        return names;
+    }
+
     /// <summary>The shares of a pop the history shows at most: the client draws 25 (docs/HOP-DONG-SUN-RONG.md §5.4).</summary>
     public const int WinnersShown = 25;
 
