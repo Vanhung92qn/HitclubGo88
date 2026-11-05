@@ -706,8 +706,11 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
     [InlineData(507, 1)]
     [InlineData(427, 17)]
     [InlineData(506, 0)]
+    [InlineData(4156, 6)]
+    [InlineData(4158, 8)]
     public void Every_game_with_a_code_for_its_pops_names_the_gate_it_pops_on(short gameId, short gate)
     {
+        Assert.NotEqual("Game bài", HistoryWords.ServiceOf(gameId));
         Assert.NotEmpty(HistoryWords.RoundCode(gameId));
         Assert.NotEmpty(HistoryWords.JackpotGate(gameId, gate));
     }

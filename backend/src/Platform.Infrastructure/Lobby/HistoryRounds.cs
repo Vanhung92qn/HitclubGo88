@@ -694,6 +694,8 @@ internal static class HistoryWords
         13 => "Blackjack",
         404 => "Xèng",      // the lobby's name for the game (available-games.json:64, ico_xeng)
         415 => "Keno",
+        // Keno's two jackpots pop under their pool's id, gid × 10 + tier (V243): game.jackpot_pop.game_id is 4156 or 4158.
+        4156 or 4158 => "Keno",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
@@ -743,6 +745,7 @@ internal static class HistoryWords
         507 => "RH",
         427 => "RL",
         506 => "AV",
+        4156 or 4158 => "KN",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game with a shared jackpot."),
     };
 
@@ -755,6 +758,9 @@ internal static class HistoryWords
         427 => "số " + RouletteGate(gate),
         // Aviator pops on gate 0 alone: every bet of the round (V203, AviatorRoundStore.JackpotGate).
         506 when gate == 0 => "cả ván",
+        // Keno pops on its tier: JP6 or JP8, the client's names (V243 writes the tier as the pop's gate).
+        4156 when gate == 6 => "JP6",
+        4158 when gate == 8 => "JP8",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game whose jackpot pops on a gate."),
     };
 
