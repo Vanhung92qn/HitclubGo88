@@ -1,5 +1,5 @@
 # Thiết kế — TRÊN DƯỚI / Cao Thấp (gid 206), đi hết đường tiền
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B). Đã gộp và lên production trong đợt 5 (2026-11-03). Trang admin làm lại (§9, V184) và bot giữ hũ (§16, V183) ở nhánh `game/trenduoi-admin`, chưa deploy (`NHAT-KY.md`).
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B). Đã gộp và lên production trong đợt 5 (2026-11-03). Trang admin làm lại (§9, V184) và bot giữ hũ (§16, V183) lên production `1f05a25` ngày 2026-11-06; bot mặc định tắt (`NHAT-KY.md`).
 
 Hợp đồng dây: `docs/HOP-DONG-TREN-DUOI.md`. Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Làn: worktree `C:\game-trenduoi`, nhánh `game/trenduoi`; migration V180–V189, dấu EF từ `20261101030000`, `AccountKind` 29, `LedgerReferenceKind` 16.
 

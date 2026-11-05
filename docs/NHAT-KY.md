@@ -5,7 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-06 — Trên Dưới: trang chỉnh cầu theo giao diện hệ thống + lãi lỗ ngày/tuần/tháng (V184); bot giữ hũ, nổ chỉ theo lệnh admin (V183) — nhánh `game/trenduoi-admin`, chưa deploy
+## 2026-11-06 — Trên Dưới: trang chỉnh cầu theo giao diện hệ thống + lãi lỗ ngày/tuần/tháng (V184); bot giữ hũ, nổ chỉ theo lệnh admin (V183) — LIVE prod `1f05a25`, bot TẮT chờ chủ bật
+
+- **Deploy** (chủ dự án: "duyệt", rồi cho phép chạy lệnh deploy):
+  - Nhánh gộp `origin/main` `06f8ed1` (Mini Slot bản 2, V175). Dấu migration của làn vẫn sau dấu mới nhất của main (`20261105233000`). Solution build sạch, test liên quan xanh trên cây đã gộp (29 + 12).
+  - `main` tua nhanh `06f8ed1 → 1f05a25` từ bản clone riêng `C:\deploy-trenduoi`, không đụng `C:\SourceCode`. Bản clone mới thiếu remote `vps` (`varder4-deploy:/srv/git/platform.git`): lần chạy đầu dừng ở bước đẩy, chưa đụng VPS; thêm remote rồi chạy lại.
+  - `deploy --without-staging --without-ci`: migrator áp 2 migration (tổng 108), gamehost green phục vụ `1f05a25`, blue đã xả, game-probe PASS 24 game (206 nhận là game theo phiên).
+- **Kiểm sau deploy (hiện vật):**
+  - `https://varder4.online/health/version` trả `1f05a25`.
+  - Ảnh trang (`trenduoi/logo.png`, `ace-on.png`, `chip-on.png`, `suit-0.png`, `rongho/cards/Card_1B.png`) trả 200 trên `admin.varder4.online`. `/api/admin/tren-duoi/period` chưa đăng nhập trả 401.
+  - DB, chỉ đọc:
+    - `game.trenduoi_bots.enabled = false` (migration), 0 lệnh nổ;
+    - 3 hàm ghi thuộc `result_setter`, 2 hàm đọc thuộc `admin_board_reader`, cả 5 là `SECURITY DEFINER`, `backoffice_app` gọi được, `platform_app` không;
+    - có khoá ngoại ghép, ràng buộc unique và ba trigger;
+    - `admin_board_reader` không đọc được `next_card` / `auto_dir`; `platform_app` không sửa được `pop_order`.
+  - Log 15 phút đầu: 0 Error ở gamehost, api, worker, admin. 4 Warning là các dòng "jackpot is ON — LAB ONLY" quen thuộc.
+  - `reconcile` sạch: 15.636 tài khoản, 690.894 giao dịch, 1.533.144 bút toán, outbox 0.
 
 - **Yêu cầu của chủ dự án** (2026-11-05):
   - Trang chỉnh cầu "đầy đủ hơn, hiện đại hơn, đẹp hơn; người chơi cược thì phải hiển thị rõ ràng user nào, tên, số tiền, lãi lỗ"; được dùng ảnh của client.
@@ -54,7 +69,7 @@ Mục mới nhất ở trên cùng.
   - Phiên nổ ăn cả hệ số lần đoán đầu (Trên từ K ×11,75): chấp nhận, xu ảo, admin chủ động bấm.
   - `trenduoi_session` chưa có chỉ mục theo `business_day`; bảng nhỏ vì P7b nén phiên quá 30 ngày.
   - Bot dùng chung kho bot với game bài và Mini Slot (ví chung), như Mini Slot.
-- **Chưa làm:** gộp main + deploy chờ chủ dự án duyệt. Sau deploy chủ bật bot ở trang admin; sau 1 giờ kiểm số phiên bot, hũ nhích, `reconcile` sạch; thử "Cho bot nổ" một mức nhỏ.
+- **Chưa làm:** chủ bật bot ở trang Chỉnh cầu → Trên Dưới; sau 1 giờ kiểm số phiên bot (`kind = 2`), hũ nhích, `reconcile` sạch; thử "Cho bot nổ" ở mức 1K.
 ## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; LIVE prod `a6713db`)
 
 - **Deploy** (chủ dự án: "duyệt"):
