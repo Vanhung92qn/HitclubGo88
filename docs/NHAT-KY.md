@@ -29,6 +29,12 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** `TheoryData` của xUnit v3 không nhận biểu thức tập hợp (hai bản `Add`); `-- -class X` cho ra 0 bài (xanh giả), dùng
   `--filter-class`; `tools/test_service_tags.py` đỏ khi gamehost chưa với tới dự án luật mới ⇒ thêm tham chiếu ở `Platform.Infrastructure`
   ngay bước 1.
+- **Bước 2 — khung dây** `Platform.Protocol/SunRong` (`SunRongWire`: lệnh, plugin, tên 7 màu, chip, phiên bản `1.0.2`; `SunRongFrames`:
+  1950 theo trạng thái `BETTING`/`RESULTING`/`ENDED`/`WAITING`, 1952, 1954–1960, 1962–1968, lỗi). Bàn đang quay không bao giờ mang viên
+  hũ (ném lỗi), gửi `jackpotResultRaw: ""`; `htr` tối đa 109 và không bao giờ đúng 108. Kiểm: `SunRongFramesTests` 27/27, JSON +
+  MessagePack. Đột biến tên ô (ngoài ngân sách tiền): `timeBetCountdown` → 4 bài đỏ, `wns` → 1 bài đỏ.
+  - Cạm bẫy: bộ giải mã mặc định giới hạn 64 giá trị (khung client gửi lên), khung bàn đi xuống vượt ⇒ bài test truyền giới hạn riêng;
+    JSON mặc định thoát chữ ngoài ASCII, chuỗi vàng có tiếng Việt so bằng cây JSON đã đọc.
 
 ---
 
