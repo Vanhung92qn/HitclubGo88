@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mini Slot lên production (`07d3f9d`, bản chạy `b45a06d`); số đo nhanh cho câu hỏi "5.000 người cùng lúc"
+
+- **Deploy:**
+  - Chủ dự án: "Hãy gộp và deploy". Theo chính sách lab: `deploy --without-staging --without-ci`. Test tiền và migration đã chạy trên cây đã gộp (mục dưới).
+  - `main` tua nhanh `96ed39a → 07d3f9d` từ bản clone riêng `C:\deploy-minislot`, không đụng `C:\SourceCode`. `07d3f9d` khác `b45a06d` chỉ ở tài liệu, nên image mang nhãn `b45a06d`.
+  - Migrator áp 1 migration chờ (`20261105130000_MiniSlotBots`), tổng 101. Gamehost green phục vụ, blue đã xả. `game-probe` PASS cả 24 game có công tắc.
+- **Kiểm sau deploy (hiện vật):**
+  - `/health/version` từ ngoài trả `b45a06d`.
+  - 85/85 tệp ảnh của trang admin trả 200 trên `admin.varder4.online`.
+  - `game.slot_bots` 0 dòng (công tắc tắt). Hai hàm thuộc `result_setter` / `admin_board_reader`, `SECURITY DEFINER`; `backoffice_app` có EXECUTE. Bảng có `botsOn` và `recentBots`.
+  - Không ai giữ khoá `SLOTBOTS`; 0 lượt quay của bot.
+  - Log từ lúc green chạy: 0 Error/Critical ở gamehost, api, worker, admin. 3 Warning là ba dòng "jackpot is ON — LAB ONLY" quen thuộc.
+  - `reconcile` sạch: 14.732 tài khoản, 629.134 giao dịch, 1.380.174 bút toán, outbox 0.
+- **Số đo cho câu hỏi sức chịu tải** (chủ dự án hỏi: nhiều game hơn, 5.000 người cùng lúc thì VPS có chịu nổi):
+  - Máy: 8 vCPU AMD Ryzen 7 5800X (KVM), 15 GiB RAM, đĩa 90 GB (dùng 42%). Tốc độ cổng mạng không đọc được từ trong máy ảo (`eth0` speed −1).
+  - Lúc rảnh, ~25 game cùng bot: cả máy bận 9%, steal 0; postgres ~31% một nhân, gamehost ~16%. 334 commit/giây, phần lớn là các vòng đọc định kỳ. RAM dùng 4,2 GiB.
+  - Lần vào đầu tiên tới màn đăng nhập tải **24,8 MB** (250 tệp, zstd, đo bằng một ngữ cảnh Chrome mới). Mỗi game mở thêm tải gói của nó: trên đĩa trung vị 12 MB, p75 22 MB, lớn nhất 74 MB. Tệp có băm được giữ trong bộ đệm trình duyệt 1 năm (`immutable`).
+  - Không có CDN: DNS trỏ thẳng VPS. Client tải gói từ `rs_domain` (`"./rs/"` trong `cau-hinh/swebv363.json`; `HOP-DONG-CLIENT-TONG-QUAN.md:23-24`), nên CDN cắm được bằng cấu hình, cộng CORS và CSP, không sửa mã client.
+  - Số đo tải cũ trên chính VPS này: `THIET-KE-P4.md` §12 (10.000 người, 20.000 socket, 0 lỗi) và V16 lượt 3 + 6 (10.000 người giữ 30 phút, 100 cược/giây ở Tài Xỉu, tiền khớp từng cược). Hồi đó chưa có các game sau Tài Xỉu.
+- **Chưa làm:** bot vẫn tắt. Chủ dự án bật từng game ở trang admin, rồi kiểm lượt bot (`player.kind = 2`), hũ nhích, `reconcile`.
+- **Thấy khi deploy (không thuộc làn này):** `game-probe` in Aviator "epoch 7, for 131074.7 s" trong khi mọi game khác vừa được host mới nhận lại vài giây trước. Có vẻ lease của Aviator không ghi lại mốc nhận khi đổi chủ. Probe vẫn PASS. Để làn Aviator xem.
+
+---
+
 ## 2026-11-05 — Mini Slot: bot quay hũ (3% mầm/ngày), trang admin làm lại bằng ảnh client, lỗi "Không đọc được bảng" (nhánh `game/minislot`, chưa deploy)
 
 - **Yêu cầu của chủ dự án:**
