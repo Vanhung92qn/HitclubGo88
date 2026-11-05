@@ -74,6 +74,70 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         await AssertReconcilesCleanAsync(db);
     }
 
+    /// <summary>
+    /// The admin page's reads (V204) as the backoffice runs them over a round that popped: the board with the round's real share and each
+    /// bet's player; the business day with the player's stake, payout and share, and the round in the house's curve; the round as the
+    /// history opens it — its bets, its share, its pop. Every statement of each one runs, so a grant the reader lacks fails here.
+    /// </summary>
+    [Fact]
+    public async Task The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var name = await db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {player.Id}");
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
+        Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 2, 5_000, 150), Ct)).Refusal);
+        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        await TakeOffAsync(world, lease, round.Id, drawn: 120, Guest(30_000));
+        await world.CrashAsync(lease, round.Id, Ct);
+
+        var crash = (await world.Store.ReadRoundAsync(round.Id, Ct))!.CrashRate!.Value;
+        var pool = Seed + (45_000L * 650 / 10_000);
+        var share = pool - (pool * 2 / 3);
+        var won = Payout.Won(10_000, crash) + 7_500;
+
+        var board = await ReadAsync(backoffice, "SELECT game.aviator_admin_table(506::smallint)::text");
+        Assert.Equal([player.Id, player.Id], board["bets"]!.AsArray().Select(bet => (long)bet!["playerId"]!));
+        Assert.Equal([1, 1], board["bets"]!.AsArray().Select(bet => (int)bet!["label"]!));
+        var boardShare = Assert.Single(board["shares"]!.AsArray())!;
+        Assert.Equal((player.Id, 15_000L, share), ((long)boardShare["playerId"]!, (long)boardShare["stake"]!, (long)boardShare["won"]!));
+        var history = Assert.Single(board["history"]!.AsArray())!;
+        Assert.Equal((1, share), ((int)history["players"]!, (long)history["jackpotPaid"]!));
+
+        var day = await ReadAsync(backoffice, "SELECT game.aviator_admin_day(506::smallint, now() - interval '1 day')::text");
+        var totals = day["totals"]!;
+        Assert.Equal(
+            (1, 1, 1, 2, 15_000L, won, share, 0L),
+            ((int)totals["rounds"]!, (int)totals["pops"]!, (int)totals["players"]!, (int)totals["bets"]!, (long)totals["stake"]!, (long)totals["won"]!,
+             (long)totals["jackpotPaid"]!, (long)totals["refunded"]!));
+        var row = Assert.Single(day["players"]!.AsArray())!;
+        Assert.Equal(
+            (player.Id, name, 1, 2, 2, 15_000L, won, share, Math.Max(crash, 150)),
+            ((long)row["playerId"]!, (string)row["name"]!, (int)row["rounds"]!, (int)row["bets"]!, (int)row["wins"]!, (long)row["stake"]!, (long)row["won"]!,
+             (long)row["jackpot"]!, (int)row["bestRate"]!));
+        var curve = Assert.Single(day["rounds"]!.AsArray())!;
+        Assert.Equal((round.Gn, 15_000L, won, share, true), ((long)curve["gn"]!, (long)curve["stake"]!, (long)curve["won"]!, (long)curve["jackpotPaid"]!, (bool)curve["jackpot"]!));
+
+        // A day that starts after the round ended has none of it.
+        var later = await ReadAsync(backoffice, "SELECT game.aviator_admin_day(506::smallint, now() + interval '1 minute')::text");
+        Assert.Equal((0, 0L), ((int)later["totals"]!["rounds"]!, (long)later["totals"]!["stake"]!));
+        Assert.Empty(later["players"]!.AsArray());
+
+        var opened = await ReadAsync(backoffice, $"SELECT game.aviator_admin_round(506::smallint, {round.Gn})::text");
+        Assert.Equal((round.Gn, crash, true), ((long)opened["round"]!["gn"]!, (int)opened["round"]!["crashRate"]!, (bool)opened["round"]!["jackpot"]!));
+        Assert.Equal(2, opened["bets"]!.AsArray().Count);
+        Assert.Equal(share, (long)Assert.Single(opened["shares"]!.AsArray())!["won"]!);
+        Assert.Equal((pool, 2, 1), ((long)opened["pop"]!["amount"]!, (int)opened["pop"]!["shares"]!, (int)opened["pop"]!["realShares"]!));
+        Assert.Empty(opened["levers"]!.AsArray());
+
+        await using var none = backoffice.CreateCommand($"SELECT game.aviator_admin_round(506::smallint, {round.Gn + 100})::text");
+        Assert.True(await none.ExecuteScalarAsync(Ct) is null or DBNull);
+    }
+
     [Fact]
     public async Task A_settlement_sent_again_after_the_shares_were_paid_pays_them_once()
     {
@@ -159,7 +223,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_history_shows_no_pop_of_the_round_in_the_air()
+    public async Task Neither_the_history_nor_the_lobbys_pool_shows_the_pop_of_the_round_in_the_air()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
@@ -168,14 +232,18 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 3_000), Ct)).Refusal);
         Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(Seed, await world.History.ReadShownPoolAsync(Ct));
         await TakeOffAsync(world, lease, round.Id, drawn: 250, Guest(6_000));
 
-        // 🔴 Decided, with its crash and its winners, and not shown: the bird still flies.
+        // 🔴 Decided, with its crash and its winners, and not shown: the bird still flies. The pool is back at its seed, and the lobby's
+        // list shows what the round popped — the pool as a take-off without a pop would have left it.
         Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop WHERE status = 2"));
         var inTheAir = await world.History.ReadJackpotPopsAsync(0, 5, Ct);
         Assert.Equal(0, inTheAir.Count);
         Assert.Empty(inTheAir.Pops);
         Assert.Equal([], await world.History.ReadResultsAsync(10, Ct));
+        Assert.Equal(Seed, await db.ScalarAsync<long>($"SELECT amount FROM game.jackpot_pool WHERE game_id = {AviatorWorld.GameId}"));
+        Assert.Equal(Seed + (9_000L * 650 / 10_000), await world.History.ReadShownPoolAsync(Ct));
 
         await world.CrashAsync(lease, round.Id, Ct);
 
@@ -186,6 +254,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var name = await db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {player.Id}");
         Assert.Equal(["Khách", name], pop.Winners.Select(winner => winner.DisplayName));
         Assert.Equal([crash + AviatorHistoryStore.JackpotMark], await world.History.ReadResultsAsync(10, Ct));
+        Assert.Equal(Seed, await world.History.ReadShownPoolAsync(Ct));
     }
 
     [Fact]
@@ -347,6 +416,12 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
             ON CONFLICT (game_id) DO UPDATE SET auto_lose = EXCLUDED.auto_lose, auto_lose_percent = EXCLUDED.auto_lose_percent
             """);
         await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task<JsonNode> ReadAsync(NpgsqlDataSource backoffice, string sql)
+    {
+        await using var command = backoffice.CreateCommand(sql);
+        return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
     }
 
     private static async Task<JsonNode> AskAsync(TestDatabase db, short gate)
