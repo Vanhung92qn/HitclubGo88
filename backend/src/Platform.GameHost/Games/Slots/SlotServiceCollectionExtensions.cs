@@ -51,6 +51,9 @@ internal static class SlotServiceCollectionExtensions
             .AddSingleton<SlotSpinCommand>()
             .AddSingleton<SlotSubscribeCommand>()
             .AddSingleton<SlotLobbySubscribeCommand>()
+            .AddSingleton<SlotTrialCommand>()
+            .AddSingleton<SlotGambleCommand>()
+            .AddSingleton<SlotGambleStopCommand>()
             .AddSingleton<SlotCommands>()
             .AddSingleton(provider => new SlotBotDriver(
                 provider.GetRequiredService<SlotSpinStore>(),

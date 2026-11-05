@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B5: khung dây Thần Tài (1300, 1302, 1304, 1306, 1307, 1309) ở cả hai mã hoá (nhánh `game/bigslot`)
+
+- **Việc:** `BigSlotFrames` (Protocol) dựng khung đúng như client Thần Tài đọc, mọi tên viết tay: 1300 có `ls` 25 dòng (`poss` 5 hàng), `Js` mỗi
+  dòng mang `gid` (client chỉ giữ dòng của gid mình), `fss` luôn là mảng (client đếm không kiểm), `lss` + `taxes` ở bản có X2 (`gs: true` mở lại
+  ngay phiên X2 đang chơi); 1302/1307 có `mX` = mọi thứ lượt trả, `wls{lid, iJ, crd}` (dòng nổ mang tiền hũ), `fss` số lượt miễn phí còn,
+  `hMG`/`MG{rate, items, stg, m}` khi có vòng thưởng, `lsp{ex2, m, gs: false}` khi tiền thắng gấp đôi được; 1304 có `gid` mỗi dòng; 1306
+  `{iid, crd}`. `IBigSlotWire` + `ThanTaiWire`; Mini Slot giữ nguyên khung cũ (1304 không `gid` trên dòng). Lệnh: `SlotTrialCommand` (1307:
+  RNG mật mã, không tiền, không dòng DB, nổ thì hiện mầm hũ, game đóng thì từ chối), `SlotGambleCommand` (1306: thử lại cùng khoá ×3 khi lỗi
+  tạm; bấm trùng trong 1 s không trả lời), `SlotGambleStopCommand` (1309: không trả lời; dừng không được thì lượt quay kế hoặc vòng quét trả);
+  `SlotSpinCommand` thu X2 đang mở trước khi quay (không thu được ⇒ "bận", không quay). 1300 đọc quyền miễn phí và phiên X2 đang chơi của
+  chính người đó. Ngân sách X2: 5 lệnh / 250 ms / người.
+- **Hiện vật:** `SocketGatewayTests` trên host thật + PostgreSQL 18 cục bộ, MessagePack và JSON: 34/34 — 9 bài Thần Tài × 2 mã hoá (đăng ký,
+  lượt thắng / Scatter / lượt miễn phí có vòng thưởng đối chiếu từng xu với sổ cái, nổ hũ không mở X2, X2 thắng rồi dừng trả ví, X2 thua về nhà
+  cái, lượt quay trả X2 đang mở trước, quay thử không đụng tiền và không ghi dòng, lượt bị từ chối, 1304 đẩy có `gid` mỗi dòng) + 8 bài hồi quy
+  Mini Slot, cũng × 2 mã hoá.
+- **Đột biến (3, đều đỏ):** M10 bỏ `gid` trên dòng `Js` (2 bài đỏ) · M11 `crd` → `Crd` (2) · M12 1300 thiếu `fss` (2).
+- **Cạm bẫy:** `ZoneCommands` không cho host khởi động khi một lệnh `Ordered` có ngân sách mà handler không nói cách trả lời lúc bị từ chối
+  (`IZoneCommandRefusal`): 1309 không có câu trả lời nên `Refuse` trả `null` — trước khi sửa, mọi bài socket đỏ, kể cả Mini Slot. Socket đã đăng
+  ký 204 nhận 1304 chen trước hoặc sau câu trả lời bất kỳ lúc nào (bơm hũ đọc theo nhịp riêng): bài test bỏ qua 1304 ở chỗ không chờ nó (một lần
+  đỏ ở MessagePack, xanh ở JSON — đua). Bài socket tốn ~38 s mỗi bài (34 bài ≈ 22 phút): chỉ chạy bài liên quan.
+
+---
+
 ## 2026-11-06 — Slot lớn B4: X2 — ký quỹ luôn bằng tiền đang giữ, vòng quét thu tiền treo (nhánh `game/bigslot`)
 
 - **Việc:** `SlotGambleStore` (họ): lần lật đầu đặt cược đúng tiền thắng của **lượt mới nhất** (không nổ hũ, chưa gấp đôi) ra khỏi ví, thắng thì tiền mới

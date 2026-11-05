@@ -227,7 +227,8 @@ internal sealed class SlotJackpotWatch : IZoneWatch
             if (!_shown.TryGetValue(game, out var shown) || !shown.SequenceEqual(amounts))
             {
                 _shown[game] = amounts;
-                frames.Add(SlotFrames.Jackpots(game, jackpots));
+                // Each version as its client reads 1304: a big slot's rows name their gid (docs/HOP-DONG-SLOT-LON.md §8).
+                frames.Add(SlotWires.Of(game)?.Jackpots(jackpots) ?? SlotFrames.Jackpots(game, jackpots));
             }
         }
 

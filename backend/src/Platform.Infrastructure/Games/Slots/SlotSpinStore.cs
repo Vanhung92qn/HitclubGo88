@@ -69,6 +69,9 @@ public sealed record SlotSpinTaken(long SpinId, short GameId, long Stake, long T
     public long Charged => Free ? 0 : TotalBet;
 }
 
+/// <summary>A player's free spins left at a stake of a big slot, and the lines they play: 1300's <c>fss</c>.</summary>
+public sealed record SlotFreeSpinsLeft(long Stake, int Left, IReadOnlyList<int> Lines);
+
 /// <summary>A spin's fate: taken, or refused with nothing written.</summary>
 public sealed record SlotSpinResult(SlotSpinTaken? Taken, SlotSpinRefusal? Refusal)
 {
@@ -97,6 +100,24 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
     {
         await using var command = dataSource.CreateCommand("SELECT nextval('game.slot_spin_id_seq')", QuickStatement);
         return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>The free spins a player has left at each stake of a game, by ascending stake: what 1300 tells the client (docs/HOP-DONG-SLOT-LON.md §3).</summary>
+    public async Task<IReadOnlyList<SlotFreeSpinsLeft>> ReadFreeSpinsAsync(long playerId, short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT f.stake, f.remaining, f.lines FROM game.slot_free_spin AS f WHERE f.player_id = $1 AND f.game_id = $2 AND f.remaining > 0 ORDER BY f.stake",
+            QuickStatement);
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Smallint(gameId));
+        var left = new List<SlotFreeSpinsLeft>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            left.Add(new SlotFreeSpinsLeft(reader.GetInt64(0), reader.GetInt32(1), [.. reader.GetFieldValue<short[]>(2).Select(line => (int)line)]));
+        }
+
+        return left;
     }
 
     /// <remarks>Throws as <see cref="PostgresLedger.PostWithinLockedAsync"/> does: on an outcome not known, ask again with the SAME order.</remarks>
