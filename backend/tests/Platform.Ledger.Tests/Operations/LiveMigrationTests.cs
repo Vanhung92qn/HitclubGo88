@@ -307,7 +307,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V173, after it: the mini slots' bots — a new table, functions and grants, the board replaced; no table a spin reads is altered.</summary>
     private const string MiniSlotBots = "20261105130000_MiniSlotBots";
     /// <summary>V174, after it: the mini slots' watch for the admin page — three reading functions and grants; nothing a spin reads is altered.</summary>
-    private const string MiniSlotWatch = "20261105163000_MiniSlotWatch";
+    private const string MiniSlotWatch = "20261105193000_MiniSlotWatch";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 

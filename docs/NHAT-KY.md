@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-05 — Mini Slot: trang admin làm lại để theo dõi người chơi và lãi lỗ (V174 `20261105163000_MiniSlotWatch`); bot đã chạy trên prod
+## 2026-11-05 — Mini Slot: trang admin làm lại để theo dõi người chơi và lãi lỗ (V174 `20261105193000_MiniSlotWatch`); bot đã chạy trên prod
 
 - **Yêu cầu của chủ dự án:** "admin đừng rối quá ... theo dõi được người chơi, ai đang chơi đang quay ăn thua sao phải hiển thị,
   rồi tổng trò đó lãi lỗ trong ngày tuần tháng". Plan 4 bước được duyệt ("ok").
