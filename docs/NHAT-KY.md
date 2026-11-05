@@ -20,6 +20,8 @@ Mục mới nhất ở trên cùng.
 - **Đánh đổi:** chỉ mục mới phủ cả dòng thắng của Mini Slot (trùng chỉ mục cũ) để vị từ không ghi cứng gid; bot Mini Slot quay khoảng một lượt mỗi
   40 s mỗi hũ nên phần ghi thêm không đáng kể. Trang admin liệt kê 205 từ giờ (công tắc đóng); tên, ảnh ký hiệu, nút nhanh làm ở C8.
 
+---
+
 ## 2026-11-06 — Slot lớn C1: luật Thủy Cung (205) — đọc dòng không Wild, "Kho báu", 20 dòng, RTP (nhánh `game/bigslot`)
 
 - **Việc:** chủ dự án duyệt TC1–TC10 theo đề xuất (`THIET-KE-SLOT-LON.md` §16, thêm §16.1 cách dựng lại "Kho báu", §16.2 plan C1–C9; không có C4 vì

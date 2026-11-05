@@ -186,7 +186,7 @@ src/Platform.Protocol/Slots/          tên ô tường minh: crd, fss, fs, hMG, 
 ## 6. Lược đồ (V220, game đóng sẵn)
 
 - `game.slot_pool`: ba dòng 204 (100 / 1.000 / 10.000; mầm 5.000 ×; góp 100 phần vạn).
-- `game.game_switch`: 204 **đóng**.
+- `game.game_switch`: 204 **đóng** khi V220 tạo (production: lead mở theo lời chủ dự án sau deploy `31986e6`, 2026-11-06).
 - `game.slot_spin` thêm cột, có mặc định để mọi dòng cũ hợp lệ:
   `free_spin boolean`, `bonus_won bigint`, `bonus_multiplier smallint NULL`, `bonus_items smallint[] NULL`, `free_spins_won smallint`, `free_spins_left integer`,
   `free_spins_from bigint NULL` (lượt đã đổi quyền miễn phí trước nó, đọc dưới khoá: mắt xích cho đối soát — soát B9).
@@ -316,7 +316,8 @@ xong: `docs/NHAT-KY.md`, thuật ngữ vào `CLAUDE.md`, commit, `git push origi
 | **B8** | Admin: V222, `SlotAdmin`, endpoint, `MiniSlot.tsx` (trên bản 2, V174) | `SlotAdminTests`, `AdminDefinerTests` (hàm không thuộc superuser); lệnh ép áp đúng một lượt; auto thua đo được bằng mô phỏng; gọi endpoint thật; `tsc --noEmit`, `vite build`; xem trang bằng Chrome | — |
 | **B9** | Soát đối kháng 1 vòng trên đường tiền (vòng 2 chỉ khi có lỗi cao về tiền); `python -B tools/test_service_tags.py`; build cả solution; test vùng làn; **hướng dẫn thử ngắn cho chủ dự án** (chơi như người thật); memory `lane-bigslot.md` | Biên bản soát trong `NHAT-KY`; test xanh; push `origin game/bigslot`; báo chủ dự án để lead gộp | — |
 
-**Ngoài làn (lead):** gộp `main`, deploy, chạy client thật (đường 25 dòng, thứ tự ô chi tiết lịch sử, vòng thưởng, X2, màn nổ hũ), mở công tắc 204.
+**Ngoài làn (lead):** gộp `main`, deploy, chạy client thật (đường 25 dòng, thứ tự ô chi tiết lịch sử, vòng thưởng, X2, màn nổ hũ), mở công tắc 204 —
+**đã gộp + deploy `31986e6` và mở công tắc 204 (2026-11-06)**.
 
 **Rủi ro đã thấy:**
 
@@ -349,7 +350,7 @@ Ba bản sau (phase riêng, §12), bot quay hũ (Q14), top ảo, bot chat, gộp
 
 ## 15. Thử như người chơi (cho chủ dự án)
 
-Sau khi lead gộp, deploy và mở công tắc 204 ("Công tắc game" → Thần Tài). Dùng tài khoản thử của chủ dự án; cần gạt chỉ chạy khi đăng ký công khai đóng.
+Lead đã gộp, deploy (`31986e6`) và mở công tắc 204 ("Công tắc game" → Thần Tài) ngày 2026-11-06: thử được ngay. Dùng tài khoản thử của chủ dự án; cần gạt chỉ chạy khi đăng ký công khai đóng.
 Lệnh ép đặt ở trang admin **Mini Slot → Thần Tài → Lệnh cho lượt kế tiếp** (gõ tên đăng nhập, "Đặt ký hiệu", bấm nút nhanh, "Đặt lệnh"); mỗi lệnh áp đúng
 một lượt kế của tài khoản đó.
 
