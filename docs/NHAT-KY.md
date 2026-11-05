@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn C5: khung dây Thủy Cung (nhánh `game/bigslot`)
+
+- **Việc:** `ThuyCung/ThuyCungWire` (khuôn Thần Tài, bỏ X2) vào `SlotWires.All`. Khung chung của họ (`BigSlotFrames`) đã đủ: 1300 có `ls` 20 dòng
+  (`poss` theo cuộn), `Js` mỗi dòng có `gid`, `fss` mảng; **không** `lss`/`taxes` vì bản không có X2; 1302/1307 có `wls[{lid, iJ, crd}]`, `mX` cả lượt,
+  `fss` số, `hMG` + `MG {rate, items, stg, m}` với `stg` dựng từ chính vòng (`TableOf`), **không** `lsp`; 1304 mỗi dòng có `gid`. Không có C4 (X2).
+- **Bài mới** `SocketGatewayTests.ThuyCung` (host thật, DB thật, **MessagePack và JSON**, 4 bài × 2 = 8 ca): đăng ký (20 dòng, ba hũ của 205, `fss`,
+  không `lss`/`taxes`) + 4 sò trên 10 dòng ⇒ khung 1302 đúng từng chữ, `fss` của 1300 sau đó; "Kho báu": bảng `stg` đúng từng chữ, `m` = phép cộng của
+  client (Σ `b2` × mức dòng × `rate`), `mX` = dòng + `m`, ví khớp; nổ hũ: khung đúng từng chữ (`crd` = `mX` = 500.040: mầm + 1% của hai lượt); chơi thử
+  1307 không tiền, không dòng; từ chối (mức sai, dòng 20, ví thiếu, game đóng) có `gid` 205 và lời; 1306 (client không gửi) **không được trả lời**, như mọi
+  bản không có X2 — câu trả lời kế là của lượt quay sau, không dòng `slot_gamble`; 1304 đẩy cho người theo dõi, mỗi dòng có `gid` 205.
+- **Cạm bẫy:** bản đầu của bài chờ câu từ chối cho 1306 — sai: `SlotGambleCommand` cố ý im với bản không có X2 (B5). Bài giờ chứng minh sự im lặng bằng
+  khung kế tiếp, không bằng chờ hết giờ.
+- **Kiểm:** 8/8 (≈ 6 phút, tuần tự). Bài sảnh 10000 của Mini Slot chỉ liệt kê game mở nên không đổi (205 đóng).
+
+---
+
 ## 2026-11-06 — Slot lớn C3: lượt quay Thủy Cung qua kho của họ (nhánh `game/bigslot`)
 
 - **Việc:** đường tiền không đổi. `SlotSpinStore` (bản `main`, giữ khối V175 "bot không bao giờ nổ") rút và trả vòng thưởng qua `ISlotBonus` từ C1:
