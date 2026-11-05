@@ -22,6 +22,9 @@ public enum BetRefusal
 
     /// <summary>Not enough in the main wallet for the whole request.</summary>
     InsufficientFunds = 5,
+
+    /// <summary>The login that sent it has ended, or is not the bettor's: decided by the store, not by these rules.</summary>
+    SessionEnded = 6,
 }
 
 /// <summary>

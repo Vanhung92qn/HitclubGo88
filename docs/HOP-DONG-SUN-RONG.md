@@ -161,7 +161,7 @@ Tên ô chép đúng từng ký tự. Dòng "bắt buộc" là ô làm client n�
 | cmd | Thân | Nguồn |
 |---|---|---|
 | 1954 | `{count, items:[{sid, rs, et, wm, bs:[{eid, b}]}]}`. `rs` màu thắng; `et` giờ (mili giây); `wm` **ròng có dấu** (thua âm: client tự thêm "-", `formatNumber` bỏ dấu); `bs` chỉ dòng `b > 0` được vẽ; `count` tính số trang (`count / 6`) | VC:398-429; HI:41-61; `base/…/r003/StringUtils.ts:92-101` |
-| 1960 | `{t:"BET", d:[{r, dn, m}]}`: phải có `t:"BET"`; 10 dòng; `r ≤ 3` vẽ huy hiệu | VC:682-686; RV:42-63; RI:37-44 |
+| 1960 | `{t:"BET", d:[{r, dn, m}]}`: phải có `t:"BET"`; 10 dòng; `r ≤ 3` vẽ huy hiệu. Cột của bảng: "Hạng / Tên Tài Khoản / **Tiền Thắng**" ⇒ `m` là tiền thắng ròng trong ngày | VC:682-686; RV:42-63; RI:37-44; `prefab_sdb_landscape.prefab` `popup/rank_node/popup_1/tienthang_title` |
 | 1963 | `{count, items:[{jackpotValue, T, jackpotResult, sid, wns:[{wm, dn, bA}]}]}`: `T` mili giây; `jackpotResult` 3 viên, client vẽ cả ba bằng viên đầu; `wns` tối đa 25 dòng | JH:123-162; JHI:68-86 |
 | 1968 | `{ps:[{dn, uid, m, a, tB}]}`: `a` phải khớp `/avatar[_-]?(\d+)/i` (không khớp là TypeError); `tB` hạng (≤ 3 huy hiệu, > 3 số, 0 không vẽ); `ps` rỗng ⇒ client lùi trang, không mở | UO:81-94; UOI:66-75 |
 | 1959 | `{d:[{dn, mgs, t?}]}`: dòng `t:"TIP"` là thông báo tip (không dùng) | CC:54-78 |

@@ -449,6 +449,36 @@ public enum ReconciliationCheck
     /// player (docs/THIET-KE-HU.md §5) — read while the round's bets are kept. The subject is the pop.
     /// </summary>
     AviatorPopSharedEveryWallet,
+
+    /// <summary>A Sun Rồng round settled or refunded has emptied its escrow (docs/THIET-KE-SUN-RONG.md §6).</summary>
+    SunRongEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Sun Rồng round's escrow, its bets, its positions and its colour totals hold the same stakes.</summary>
+    SunRongLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>
+    /// Every Sun Rồng position is the sum of its player's bets in the round, every colour total the sum of the colour's bets,
+    /// and no bet is without them.
+    /// </summary>
+    SunRongPositionsEqualTheirBets,
+
+    /// <summary>
+    /// A settled Sun Rồng round credited each player the return it stored, a refunded one each player's stake, and a live one
+    /// neither stored nor paid anything.
+    /// </summary>
+    SunRongRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Sun Rồng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    SunRongGameKeepsItsSchedule,
+
+    /// <summary>
+    /// A settled Sun Rồng round returned each player its bets on the colour the round stored at that colour's odds — what the client
+    /// was shown (docs/THIET-KE-SUN-RONG.md §6.6).
+    /// </summary>
+    SunRongRoundReturnedWhatItsColourPays,
+
+    /// <summary>No Sun Rồng bet was placed after its round's close.</summary>
+    SunRongNoBetAfterTheClose,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -470,6 +500,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.XocDiaGameKeepsItsSchedule
         or ReconciliationCheck.RongHoGameKeepsItsSchedule
         or ReconciliationCheck.AviatorGameKeepsItsSchedule
+        or ReconciliationCheck.SunRongGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule

@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1 luật thuần (nhánh `game/sunrong`, chưa gộp)
+## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1–4 luật thuần → đường tiền (nhánh `game/sunrong`, chưa gộp)
 
 - **Việc:** làn mới của đợt 6, worktree `H:\game-sunrong`. Hợp đồng `HOP-DONG-SUN-RONG.md` (đọc từ client, prefab, ảnh hướng dẫn) và
   thiết kế `THIET-KE-SUN-RONG.md`. Chủ dự án **"duyệt theo đề xuất"** plan §12 và Q1–Q8 (§13): luật theo ảnh, cược 25 s (~60 s / ván),
@@ -45,6 +45,31 @@ Mục mới nhất ở trên cùng.
   có kết quả) ⇒ 2 bài đỏ.
   - Cạm bẫy: cập nhật giữ nguyên trạng thái (1→1, 2→2) bị kiểm bước chuyển chặn trước (GAM01), không tới kiểm kết quả (GAM02) — như
     Aviator; `LedgerCompactionTests` đếm số loại của bộ nén nên thêm một số 0.
+- **Bước 4 — đường tiền** (`Platform.Infrastructure/Games/SunRong`): `SunRongRoundStore` khuôn Rồng Hổ (lease, rào epoch, mọi bước là
+  `UPDATE … WHERE status = <cũ>` kiểm 1 dòng) + cược từng lệnh khuôn Aviator.
+  - Cược: một lệnh (chip `1952` hoặc lô `1953`) = **một** giao dịch sổ cái, nhận trọn hoặc từ chối trọn; khoá `sr:bet:{ván}:{người}:{request}`,
+    intent liệt kê đăng nhập, số phiên và mọi màu. Trong giao dịch: khoá ví + ký quỹ, `FOR SHARE` dòng ván (số phiên `sid` phải khớp),
+    **rồi** câu riêng đọc `clock_timestamp()` (đọc trong câu khoá có thể là giờ trước lúc chờ khoá), đăng nhập còn sống, phần đang giữ mỗi
+    màu đọc dưới khoá ví ⇒ `BetAdmission`. Từ chối mới `BetRefusal.SessionEnded` (đăng nhập đã hết).
+  - Đóng: không tiền; lượt quay rút ở người lái lúc đóng, ghi bằng chính câu kết thúc cược, cùng `settles_at`/`ends_at` tính từ giây đóng
+    và kiểu dừng. Quyết toán: một giao dịch `sr:settle:{ván}`, tính lại từ cược + **màu đã lưu** (`RoundRules.Settle`), kiểm ký quỹ = Σ cược
+    và cược khớp vị thế từng người (không khớp ⇒ không trả, `SunRongEscrowMismatchException`); phần còn lại vào/ra `house_capital`. Hũ:
+    `JackpotStore.PayWalletSharesAsync` trước (không có lần nổ thì không làm gì). Huỷ-hoàn chỉ ván chưa đóng.
+  - `SunRongHistoryStore`: kết quả gần nhất (ván đã quyết toán), lịch sử người chơi (cả ván hoàn, ròng 0, tính lại bằng luật và so với
+    dòng đã ghi), xếp hạng "Tiền Thắng" ngày (cột bảng client đọc ở prefab, đã ghi vào hợp đồng §5.4).
+  - Đối soát `LedgerReconciler.SunRong.cs`: 7 phép — ký quỹ ván xong = 0; ký quỹ ván sống = cược = vị thế = tổng màu; vị thế và tổng màu =
+    Σ cược; trả đúng `returned`/`stake`; giữ lịch; **tiền về đúng bằng cược ở màu đã lưu × tỷ lệ** (mảng tỷ lệ sinh từ `Paytable` C#, không
+    chép tay); không dòng cược nào sau `closed_at`. Tệp dùng chung (chỉ thêm dòng): `LedgerReconciler.cs` (khối gọi + `ClosedSwitchSql`),
+    `ReconciliationReport.cs` (7 mục + `IsOperational`), `RoundReconciliationTests` (tên bảng ván), thuật ngữ `CLAUDE.md`.
+- **Kiểm (PG thật):** `SunRongRoundStoreTests` 22/22, `SunRongRaceTests` 11/11 (cược đua đóng qua 40 lượt, cả hai phía đều xảy ra, không
+  dòng nào sau `closed_at`; hai lệnh một người đua trần; một lệnh gửi 6 lần cùng lúc ⇒ một lần; giết phiên ở 4 điểm của sổ cái trong cược
+  và trong quyết toán rồi gửi lại ⇒ đúng một lần), `SunRongReconciliationTests` 11/11, `RoundReconciliationTests` 48/48.
+- **Đột biến (đỏ rồi khôi phục):** M4 đóng thiếu `status = 1` ⇒ 1 bài; M5 cược bỏ đồng hồ DB ⇒ 1 bài (chạy lại M5 trên câu đọc đồng hồ
+  tách riêng ⇒ 1 bài); M6 trần không tính phần đang giữ ⇒ 2 bài (kho + đua); M7 quyết toán theo màu khác màu đã lưu ⇒ 4 bài; M8 cho
+  đóng băng ván đã đóng ⇒ 1 bài.
+  - Cạm bẫy: so `Holding` (từ điển) bằng `Assert.Equal` phụ thuộc thứ tự liệt kê ⇒ test so bản đã sắp; câu đọc phần đang giữ có
+    `ORDER BY`. Phá một chỗ mà hai phép kiểm cùng bắt (sửa `returned`) là đúng nghiệp vụ, nhưng bài "chỉ đúng một vi phạm" phải phá phía
+    sổ cái (bút toán thừa mang tham chiếu ván); bài riêng khẳng định `returned` NULL bị **cả hai** phép kiểm bắt.
 
 ---
 

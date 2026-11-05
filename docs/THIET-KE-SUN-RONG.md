@@ -160,7 +160,8 @@ sổ cái ném lỗi to.
 
 ### 6.2 Lô `1953` ("Đặt lại", "X2")
 
-Như §6.1, mọi dòng trong **một** giao dịch, tất cả hoặc không; khoá `sr:lot:{round}:{player}:{request}`. Trả lời một `1952` với mọi màu
+Như §6.1, mọi dòng trong **một** giao dịch, tất cả hoặc không; cùng dạng khoá `sr:bet:{round}:{player}:{request}` (mỗi lệnh một `request`
+riêng, nên chip và lô không bao giờ trùng khoá; intent liệt kê mọi màu). Trả lời một `1952` với mọi màu
 vừa cược (client bỏ qua thân `1953`, VC:728).
 
 ### 6.3 Đóng (lúc `closes_at`)
