@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn C3: lượt quay Thủy Cung qua kho của họ (nhánh `game/bigslot`)
+
+- **Việc:** đường tiền không đổi. `SlotSpinStore` (bản `main`, giữ khối V175 "bot không bao giờ nổ") rút và trả vòng thưởng qua `ISlotBonus` từ C1:
+  "Kho báu" của 205 trả `TreasureBonus.Pays(vòng, mức dòng, …)` trong giao dịch của lượt quay, như vòng thưởng của Thần Tài.
+- **Bài mới** `ThuyCungSpinStoreTests` (PG thật, vai trò runtime): (1) 3 chai trên dòng 1 ⇒ dòng ×1 + "Kho báu"; tiền vòng khớp phép cộng của client
+  **tính độc lập trong bài** (giá từng vật × mức dòng × (1 + số la bàn)) từng xu; ví, hũ, nhà cái, tổng sổ, một giao dịch, dòng `slot_spin`. (2) 4 sò
+  ngậm ngọc ⇒ 5 lượt miễn phí giữ trên 10 dòng của lượt trúng; lượt kế miễn phí, chơi đúng 10 dòng đó, nhà cái cược thay; 5 sò một dòng + 4 sò nhiều dòng
+  ⇒ 15 (dòng cao nhất, không cộng). (3) 5 đinh ba ⇒ nổ: lượt đầu của hũ trả 500.020, hũ về mầm 500.000, nhà cái bù hai lần mầm trừ phần góp.
+- **Kiểm:** 3/3; `BigSlotSpinStoreTests` + `SlotSpinStoreTests` 39/39 trên nền đã gộp `main`. **Đột biến:** kho trả 0 cho vòng thưởng của 205 ⇒ ĐỎ
+  (bài "Kho báu"), khôi phục từng byte.
+
+---
+
 ## 2026-11-06 — Slot lớn C2: V223 Thủy Cung — hũ, công tắc đóng, chỉ mục xếp hạng; gộp `origin/main` (nhánh `game/bigslot`)
 
 - **Bối cảnh:** lead đã gộp Thần Tài (B1–B9 + tài liệu Thủy Cung tới `e9410e3`) vào `main` và lên production `31986e6` cùng Keno, Xèng; công tắc 204
