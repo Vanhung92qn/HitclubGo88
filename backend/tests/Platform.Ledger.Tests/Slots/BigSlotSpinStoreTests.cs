@@ -320,7 +320,7 @@ public sealed class BigSlotSpinStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await WorldAsync(db);
         var bot = await world.BotAsync(Funds, Ct);
-        var order = await world.SpinOrderAsync(bot, Game, 100, EveryLine, Ct) with { Bot = new SlotBotTerms(25, Pop: false) };
+        var order = await world.SpinOrderAsync(bot, Game, 100, EveryLine, Ct) with { Bot = new SlotBotTerms(25) };
 
         var refused = await world.Store.SpinAsync(order, Ct);
 

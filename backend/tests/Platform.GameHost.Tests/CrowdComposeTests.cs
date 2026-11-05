@@ -53,7 +53,7 @@ public sealed class CrowdComposeTests
                 or Platform.GameHost.Games.Keno.KenoBotOptions.VirtualTopEnabledKey)
             .ToList();
 
-        Assert.Equal(9, switches.Count);
+        Assert.Equal(10, switches.Count);
         foreach (var (key, value) in switches)
         {
             var on = string.Equals(Regex.Match(value, @"^\$\{\w+:-(?<default>.*)\}$") is { Success: true } fromEnv ? fromEnv.Groups["default"].Value : value, "true", StringComparison.OrdinalIgnoreCase);
