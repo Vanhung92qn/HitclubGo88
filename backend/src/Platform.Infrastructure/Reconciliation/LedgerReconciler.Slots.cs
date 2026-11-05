@@ -97,43 +97,38 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // A big slot's free spins at one player's game and stake follow from spin to spin, in the order their transactions were
-    // written - a spin reads the free spins under its locks, so that is the order they were spent in: each left what the spin
-    // before it left, less the free spin it spent, plus what it won, and it was free exactly when some were left. The first
-    // spin still there of each is not judged (those before it may have been compacted). Only the games that ever awarded a
-    // free spin are read.
+    // A big slot's free spins at one player's game and stake follow from spin to spin, link by link: each spin names the spin
+    // that last changed them when it read them under its lock (slot_spin.free_spins_from), or none when there were none. It left
+    // what that one left, less the free spin it spent, plus what it won, and it was free exactly when some were left. No clock
+    // orders the chain (review of B9: a ledger transaction's id is taken before any lock, a clock can step back) and no spin the
+    // compaction kept or took breaks it: a link to a spin no longer there is not judged. Only the games that ever awarded a free
+    // spin are read.
     private static readonly string SlotFreeSpinChainSql = $$"""
-        SELECT v.id,
-               format('spin %s (player %s, game %s, stake %s, free %s): %s free spins were left before it, it won %s and left %s',
-                      v.id, v.player_id, v.game_id, v.stake, v.free_spin, v.before, v.free_spins_won, v.free_spins_left),
+        SELECT s.id,
+               format('spin %s (player %s, game %s, stake %s, free %s): it found %s free spins (left by spin %s), won %s and left %s',
+                      s.id, s.player_id, s.game_id, s.stake, s.free_spin, coalesce(p.free_spins_left, 0), s.free_spins_from, s.free_spins_won, s.free_spins_left),
                count(*) OVER ()
-          FROM (SELECT s.id, s.player_id, s.game_id, s.stake, s.free_spin, s.free_spins_won, s.free_spins_left,
-                       lag(s.free_spins_left) OVER (PARTITION BY s.player_id, s.game_id, s.stake ORDER BY t.id) AS before
-                  FROM game.slot_spin AS s
-                  JOIN ledger.transaction AS t ON t.reference_kind = {{LedgerReferenceKind.SlotSpin}} AND t.reference_id = s.id
-                 WHERE s.game_id IN (SELECT DISTINCT f.game_id FROM game.slot_free_spin AS f)) AS v
-         WHERE v.before IS NOT NULL
-           AND (v.free_spins_left <> v.before - v.free_spin::integer + v.free_spins_won OR v.free_spin <> (v.before > 0))
-         ORDER BY v.id
+          FROM game.slot_spin AS s
+          LEFT JOIN game.slot_spin AS p ON p.id = s.free_spins_from
+         WHERE s.game_id IN (SELECT DISTINCT f.game_id FROM game.slot_free_spin AS f)
+           AND (s.free_spins_from IS NULL OR p.id IS NOT NULL)
+           AND (s.free_spins_left <> coalesce(p.free_spins_left, 0) - s.free_spin::integer + s.free_spins_won
+                OR s.free_spin <> (coalesce(p.free_spins_left, 0) > 0)
+                OR (p.id IS NOT NULL AND (p.player_id, p.game_id, p.stake) <> (s.player_id, s.game_id, s.stake)))
+         ORDER BY s.id
          LIMIT $1
         """;
 
-    // A player's free spins at a game and stake are what the last spin there left - the last by its transaction, as above. A
-    // right whose spins were all compacted is not judged.
+    // A player's free spins at a game and stake are what the spin that last changed them left (slot_free_spin.last_spin_id). A
+    // right whose last spin was compacted is not judged.
     private static readonly string SlotFreeSpinRowSql = $$"""
         SELECT f.player_id,
-               format('player %s has %s free spins at game %s, stake %s; the last spin there (%s) left %s',
-                      f.player_id, f.remaining, f.game_id, f.stake, l.id, l.free_spins_left),
+               format('player %s has %s free spins at game %s, stake %s; the spin that last changed them (%s) left %s',
+                      f.player_id, f.remaining, f.game_id, f.stake, s.id, s.free_spins_left),
                count(*) OVER ()
           FROM game.slot_free_spin AS f
-         CROSS JOIN LATERAL (
-               SELECT s.id, s.free_spins_left
-                 FROM game.slot_spin AS s
-                 JOIN ledger.transaction AS t ON t.reference_kind = {{LedgerReferenceKind.SlotSpin}} AND t.reference_id = s.id
-                WHERE s.player_id = f.player_id AND s.game_id = f.game_id AND s.stake = f.stake
-                ORDER BY t.id DESC
-                LIMIT 1) AS l
-         WHERE l.free_spins_left <> f.remaining
+          JOIN game.slot_spin AS s ON s.id = f.last_spin_id
+         WHERE s.free_spins_left <> f.remaining OR (s.player_id, s.game_id, s.stake) <> (f.player_id, f.game_id, f.stake)
          ORDER BY f.player_id, f.game_id, f.stake
          LIMIT $1
         """;

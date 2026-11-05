@@ -315,8 +315,8 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             """
             INSERT INTO game.slot_spin (id, request_id, game_id, player_id, login_id, pool_id, stake, lines, total_bet, symbols,
                                         paid_lines, contribution, top_up, won, jackpot_won, outcome_from,
-                                        free_spin, free_spins_won, free_spins_left, bonus_multiplier, bonus_items, bonus_won)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                                        free_spin, free_spins_won, free_spins_left, bonus_multiplier, bonus_items, bonus_won, free_spins_from)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
             """))
         {
             insert.Parameters.Add(Bigint(order.SpinId));
@@ -341,6 +341,8 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = round is null ? DBNull.Value : checked((short)round.Multiplier) });
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = round is null ? DBNull.Value : round.Items.ToArray() });
             insert.Parameters.Add(Bigint(bonusWon));
+            // The spin whose free spins this one found, read under its lock: the reconciliation's link in the chain.
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = free is null ? DBNull.Value : free.LastSpinId });
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -369,13 +371,13 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
     private static async Task<FreeSpinsRow?> ReadFreeSpinsAsync(LedgerTransactionContext context, SlotSpinOrder order, CancellationToken cancellationToken)
     {
         await using var read = context.CreateCommand(
-            "SELECT f.remaining, f.lines FROM game.slot_free_spin AS f WHERE f.player_id = $1 AND f.game_id = $2 AND f.stake = $3 FOR UPDATE");
+            "SELECT f.remaining, f.lines, f.last_spin_id FROM game.slot_free_spin AS f WHERE f.player_id = $1 AND f.game_id = $2 AND f.stake = $3 FOR UPDATE");
         read.Parameters.Add(Bigint(order.PlayerId));
         read.Parameters.Add(Smallint(order.GameId));
         read.Parameters.Add(Bigint(order.Stake));
         await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new FreeSpinsRow(reader.GetInt32(0), [.. reader.GetFieldValue<short[]>(1).Select(line => (int)line)])
+            ? new FreeSpinsRow(reader.GetInt32(0), [.. reader.GetFieldValue<short[]>(1).Select(line => (int)line)], reader.GetInt64(2))
             : null;
     }
 
@@ -526,7 +528,8 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
     private sealed record PoolRow(long Id, long Seed, int ContributionBp);
 
     /// <summary>A player's free spins at a game and stake, as the spin's transaction locked them.</summary>
-    private sealed record FreeSpinsRow(int Remaining, IReadOnlyList<int> Lines);
+    /// <param name="LastSpinId">The spin that last changed them: what this spin's row names as the one before it.</param>
+    private sealed record FreeSpinsRow(int Remaining, IReadOnlyList<int> Lines, long LastSpinId);
 
     private sealed class SpinRefusedException(SlotSpinRefusal refusal) : Exception($"The spin was refused: {refusal}.")
     {

@@ -15,9 +15,12 @@
 -- Owners and grants stay: CREATE OR REPLACE keeps them. ledger.compaction_batch takes kind 19; ledger_compactor reads and deletes
 -- the gambles and their picks. A later migration that replaces these must start from THESE definitions.
 --
--- A gamble names its spin (spin_id) with no foreign key: a spin and its gamble are compacted each by its own kind, in any order.
--- A player's free spins (game.slot_free_spin) name no round and stay. A pick sent again after its gamble is compacted moves
--- nothing: its first read finds no gamble that plays.
+-- A gamble names its spin (spin_id) with no foreign key: a spin and its gamble are compacted each by its own kind, by its own
+-- table's rule alone - a rule that read another kind's table would have an unfinished run (spins taken, gambles not yet) leave
+-- gambles "overdue" below the last finished run's limit, and the horizon's check refuse every later run (review of B9). A win
+-- is gambled only within a day of its spin (SlotGambleStore.OfferLife), so a spin kept past its compacted gamble - its game's
+-- newest - is never gambled again. A player's free spins (game.slot_free_spin) name no round and stay. A pick sent again after
+-- its gamble is compacted moves nothing: its first read finds no gamble that plays.
 --
 -- Live: a CHECK widened on a table of a few rows, an index on game.slot_gamble, grants, functions replaced.
 

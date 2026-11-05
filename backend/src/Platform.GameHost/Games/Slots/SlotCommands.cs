@@ -438,11 +438,15 @@ internal sealed partial class SlotGambleCommand(SlotGambleStore gambles, TimePro
             return request.Reply(BigSlotFrames.Refused(BigSlotWire.Gamble, game, SlotMessages.Busy));
         }
 
+        // The click is aimed once, at what it found when it came: every attempt after acts on that, never on what an earlier
+        // attempt made of it - an answer lost after its COMMIT would otherwise be a further pick nobody asked for (rule 10).
+        SlotGambleAim? aim = null;
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                var result = await gambles.PickAsync(order, cancellationToken);
+                aim ??= await gambles.AimAsync(order, cancellationToken);
+                var result = await gambles.PickAsync(aim, cancellationToken);
                 return result.Picked is { } picked
                     ? request.Reply(wire.Picked(picked))
                     : result.Refusal == SlotGambleRefusal.TooSoon

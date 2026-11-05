@@ -63,6 +63,33 @@ public sealed record SlotGambleResult(SlotGamblePicked? Picked, SlotGambleRefusa
 public sealed record SlotGamblePlaying(long GambleId, long Credit, int Step);
 
 /// <summary>
+/// What one click of X2 acts on, read once when it comes (<see cref="SlotGambleStore.AimAsync"/>): the player's latest win, to start
+/// a gamble on; or the gamble that plays, at the pick it is at; or nothing, said once. Every attempt of that click acts on it and
+/// nothing else: an attempt after an outcome not known asks the same pick again under the same key, and reads back what an
+/// earlier attempt made (CLAUDE.md rule 10). Read again at each attempt, the state would be what that earlier attempt left -
+/// and the retry a further pick nobody asked for (review of B9, 2026-11-06).
+/// </summary>
+public sealed class SlotGambleAim
+{
+    internal SlotGambleAim(SlotGambleOrder order, SlotGambleStore.LatestSpin? start, SlotGambleStore.PlayingState? on, SlotGambleRefusal? refusal)
+    {
+        Order = order;
+        Start = start;
+        On = on;
+        Refusal = refusal;
+    }
+
+    public SlotGambleOrder Order { get; }
+
+    /// <summary>Nothing for this click to pick: every attempt of it is answered so.</summary>
+    public SlotGambleRefusal? Refusal { get; }
+
+    internal SlotGambleStore.LatestSpin? Start { get; }
+
+    internal SlotGambleStore.PlayingState? On { get; }
+}
+
+/// <summary>
 /// X2 (docs/THIET-KE-SLOT-LON.md §5.2, Q10, Q11): a win gambled pick by pick, its money on an escrow (kind 62, owner = the
 /// gamble's id) that always holds exactly its credit. The first pick stakes the win out of the wallet; a winning pick has the
 /// house add the difference to the escrow, a losing one hands the escrow to the house; a stop, the player's next spin, the
@@ -73,6 +100,13 @@ public sealed record SlotGamblePlaying(long GambleId, long Credit, int Step);
 public sealed class SlotGambleStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, IRandomSource random, IConfiguration configuration, TimeSpan? clickWindow = null)
 {
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// A win is gambled within this long of its spin, or never (by the database's clock): the client offers X2 at the spin. Far
+    /// shorter than the ledger compaction keeps a spin (LedgerCompactor.DetailDays), so the spin a compaction keeps past its
+    /// gamble - its game's newest - is never gambled a second time (review of B9).
+    /// </summary>
+    public static readonly TimeSpan OfferLife = TimeSpan.FromDays(1);
 
     /// <summary>Two picks closer than this are one click twice: the client leaves its cards clickable until 1306 comes back.</summary>
     private readonly TimeSpan _clickWindow = clickWindow ?? TimeSpan.FromSeconds(1);
@@ -97,34 +131,57 @@ public sealed class SlotGambleStore(NpgsqlDataSource dataSource, PostgresLedger 
             : null;
     }
 
-    /// <remarks>Throws as <see cref="PostgresLedger.PostWithinAsync"/> does: on an outcome not known, ask again with the SAME order.</remarks>
-    public async Task<SlotGambleResult> PickAsync(SlotGambleOrder order, CancellationToken cancellationToken)
+    /// <summary>What a click of X2 acts on, read once when it comes (<see cref="SlotGambleAim"/>).</summary>
+    public async Task<SlotGambleAim> AimAsync(SlotGambleOrder order, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(order);
-        if (SlotMachines.Of(order.GameId)?.Gamble is not { } rules)
+        if (SlotMachines.Of(order.GameId)?.Gamble is null)
         {
-            return SlotGambleResult.Refused(SlotGambleRefusal.NothingToGamble);
+            return new SlotGambleAim(order, null, null, SlotGambleRefusal.NothingToGamble);
         }
 
+        var state = await ReadStateAsync(order.PlayerId, order.GameId, cancellationToken).ConfigureAwait(false);
+        if (state.Playing is { } playing)
+        {
+            return playing.SinceLastStep < _clickWindow
+                ? new SlotGambleAim(order, null, null, SlotGambleRefusal.TooSoon)
+                : new SlotGambleAim(order, null, playing, null);
+        }
+
+        if (state.Latest is not { } spin || spin.Gambled is not null || spin.Paid < 2 || spin.Popped || spin.Age > OfferLife
+            || !Gamble.CanGamble(spin.Paid, MoneyLimits.MaxAbsoluteAmount))
+        {
+            // A first pick asked again straight after it ended the gamble (a loss) is the same click, not a new one.
+            return new SlotGambleAim(order, null, null, state.Latest?.Gambled < _clickWindow ? SlotGambleRefusal.TooSoon : SlotGambleRefusal.NothingToGamble);
+        }
+
+        return new SlotGambleAim(order, spin, null, null);
+    }
+
+    /// <summary>One click, aimed and asked in one attempt. A caller that asks again after an outcome not known aims once and asks with the aim.</summary>
+    /// <remarks>Throws as <see cref="PostgresLedger.PostWithinAsync"/> does.</remarks>
+    public async Task<SlotGambleResult> PickAsync(SlotGambleOrder order, CancellationToken cancellationToken) =>
+        await PickAsync(await AimAsync(order, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>One attempt of an aimed click: the pick it aimed at, under that pick's key.</summary>
+    /// <remarks>Throws as <see cref="PostgresLedger.PostWithinAsync"/> does: on an outcome not known, ask again with the SAME aim.</remarks>
+    public async Task<SlotGambleResult> PickAsync(SlotGambleAim aim, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(aim);
+        if (aim.Refusal is { } refusal)
+        {
+            return SlotGambleResult.Refused(refusal);
+        }
+
+        var order = aim.Order;
+        var rules = SlotMachines.Of(order.GameId)?.Gamble ?? throw new InvalidOperationException($"Game {order.GameId} was aimed at with no X2.");
         var main = await MainAsync(order.PlayerId, cancellationToken).ConfigureAwait(false);
         var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
-        var state = await ReadStateAsync(order.PlayerId, order.GameId, cancellationToken).ConfigureAwait(false);
         try
         {
-            if (state.Playing is { } playing)
-            {
-                return playing.SinceLastStep < _clickWindow
-                    ? SlotGambleResult.Refused(SlotGambleRefusal.TooSoon)
-                    : await PickOnAsync(order, rules, playing, main, house, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (state.Latest is not { } spin || spin.Gambled is not null || spin.Paid < 2 || spin.Popped || !Gamble.CanGamble(spin.Paid, MoneyLimits.MaxAbsoluteAmount))
-            {
-                // A first pick asked again straight after it ended the gamble (a loss) is the same click, not a new one.
-                return SlotGambleResult.Refused(state.Latest?.Gambled < _clickWindow ? SlotGambleRefusal.TooSoon : SlotGambleRefusal.NothingToGamble);
-            }
-
-            return await StartAsync(order, rules, spin, main, house, cancellationToken).ConfigureAwait(false);
+            return aim.On is { } playing
+                ? await PickOnAsync(order, rules, playing, main, house, cancellationToken).ConfigureAwait(false)
+                : await StartAsync(order, rules, aim.Start ?? throw new InvalidOperationException("An aim with nothing to pick and no refusal."), main, house, cancellationToken).ConfigureAwait(false);
         }
         catch (GambleRefusedException refused)
         {
@@ -325,10 +382,12 @@ public sealed class SlotGambleStore(NpgsqlDataSource dataSource, PostgresLedger 
     private async Task<long?> CollectAsync(long playerId, SlotGamblePlaying playing, AccountId main, SlotGambleCollector by, CancellationToken cancellationToken)
     {
         var escrow = await ledger.EnsureAccountAsync(AccountKind.SlotGambleEscrow, playing.GambleId, cancellationToken).ConfigureAwait(false);
-        // One key a step: a stop, the next spin and the sweeper that read the same step are one collect; one that read an
-        // earlier step has its own key, and its condition fails.
-        var key = IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"sl:x2:collect:{playing.GambleId}:{playing.Step}"));
-        var intent = string.Create(CultureInfo.InvariantCulture, $"slot x2 collect {playing.GambleId}: player {playerId} step {playing.Step} credit {playing.Credit}");
+        // One key a step and a collector: what the work writes names who collected (the ledger's contract on an intent). A stop,
+        // the next spin and the sweeper that read the same step race on the gamble's row: one condition holds, the others find it
+        // ended and pay nothing; a collector asked again after an outcome not known asks under its own key and reads it back.
+        var key = IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"sl:x2:collect:{playing.GambleId}:{playing.Step}:{(short)by}"));
+        var intent = string.Create(
+            CultureInfo.InvariantCulture, $"slot x2 collect {playing.GambleId}: player {playerId} step {playing.Step} credit {playing.Credit} by {(short)by}");
         var ended = false;
         PostingResult result;
         try
@@ -459,7 +518,8 @@ public sealed class SlotGambleStore(NpgsqlDataSource dataSource, PostgresLedger 
         await using var latest = dataSource.CreateCommand(
             """
             SELECT s.id, s.won + s.bonus_won + s.jackpot_won, s.jackpot_won > 0,
-                   (SELECT clock_timestamp() - g.last_step_at FROM game.slot_gamble AS g WHERE g.spin_id = s.id)
+                   (SELECT clock_timestamp() - g.last_step_at FROM game.slot_gamble AS g WHERE g.spin_id = s.id),
+                   clock_timestamp() - s.created_at
               FROM game.slot_spin AS s
              WHERE s.player_id = $1 AND s.game_id = $2
              ORDER BY s.id DESC
@@ -470,7 +530,7 @@ public sealed class SlotGambleStore(NpgsqlDataSource dataSource, PostgresLedger 
         latest.Parameters.Add(Smallint(gameId));
         await using var spin = await latest.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await spin.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new GambleState(null, new LatestSpin(spin.GetInt64(0), spin.GetInt64(1), spin.GetBoolean(2), spin.IsDBNull(3) ? null : spin.GetFieldValue<TimeSpan>(3)))
+            ? new GambleState(null, new LatestSpin(spin.GetInt64(0), spin.GetInt64(1), spin.GetBoolean(2), spin.IsDBNull(3) ? null : spin.GetFieldValue<TimeSpan>(3), spin.GetFieldValue<TimeSpan>(4)))
             : new GambleState(null, null);
     }
 
@@ -484,10 +544,11 @@ public sealed class SlotGambleStore(NpgsqlDataSource dataSource, PostgresLedger 
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 
-    private sealed record PlayingState(long Id, long Credit, int Step, TimeSpan SinceLastStep);
+    internal sealed record PlayingState(long Id, long Credit, int Step, TimeSpan SinceLastStep);
 
     /// <param name="Gambled">How long ago the gamble made of this spin last moved; null when none was.</param>
-    private sealed record LatestSpin(long Id, long Paid, bool Popped, TimeSpan? Gambled);
+    /// <param name="Age">How long ago it was spun, by the database's clock.</param>
+    internal sealed record LatestSpin(long Id, long Paid, bool Popped, TimeSpan? Gambled, TimeSpan Age);
 
     private sealed record GambleState(PlayingState? Playing, LatestSpin? Latest);
 

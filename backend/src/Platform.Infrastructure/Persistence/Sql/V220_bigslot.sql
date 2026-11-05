@@ -33,18 +33,22 @@ ALTER TABLE game.slot_spin
     -- What its scatters awarded, and what was left at its game and stake once it was spun: 1302's fss.
     ADD COLUMN free_spins_won   smallint    NOT NULL DEFAULT 0,
     ADD COLUMN free_spins_left  integer     NOT NULL DEFAULT 0,
+    -- The spin that last changed the player's free spins at its game and stake when this one read them, under its lock
+    -- (game.slot_free_spin.last_spin_id); NULL when there were none to read. The chain of free spins, link by link, for the
+    -- reconciliation: no clock, and no spin the compaction kept or took, decides it.
+    ADD COLUMN free_spins_from  bigint,
     -- Its bonus round, drawn whole with it (Q9): the multiplier, the items in the order they open (the lamp last), what it paid.
     ADD COLUMN bonus_multiplier smallint,
     ADD COLUMN bonus_items      smallint[],
     ADD COLUMN bonus_won        bigint      NOT NULL DEFAULT 0,
-    ADD CONSTRAINT ck_slot_spin_free_spins CHECK (free_spins_won >= 0 AND free_spins_left >= 0),
+    ADD CONSTRAINT ck_slot_spin_free_spins CHECK (free_spins_won >= 0 AND free_spins_left >= 0 AND (free_spins_from IS NULL OR free_spins_from <> id)),
     ADD CONSTRAINT ck_slot_spin_bonus CHECK (
         (bonus_multiplier IS NULL) = (bonus_items IS NULL)
         AND (bonus_multiplier IS NOT NULL OR bonus_won = 0)
         AND (bonus_multiplier IS NULL OR (bonus_multiplier >= 1 AND array_ndims(bonus_items) = 1 AND cardinality(bonus_items) >= 2))
         AND bonus_won >= 0);
 
-GRANT INSERT (free_spin, free_spins_won, free_spins_left, bonus_multiplier, bonus_items, bonus_won) ON game.slot_spin TO platform_app;
+GRANT INSERT (free_spin, free_spins_won, free_spins_left, free_spins_from, bonus_multiplier, bonus_items, bonus_won) ON game.slot_spin TO platform_app;
 
 -- A game's pops, newest first: the big slots' jackpot history (fetchSlotJackpotHistory). Pops are rare, so this stays small.
 CREATE INDEX ix_slot_spin_pop ON game.slot_spin (game_id, id DESC) WHERE jackpot_won > 0;

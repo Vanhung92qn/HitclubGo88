@@ -375,12 +375,13 @@ public enum ReconciliationCheck
     SlotJackpotHoldsItsSeed,
 
     /// <summary>
-    /// A big slot's free spins at a player's game and stake follow from spin to spin: each left what the one before it left, less
-    /// the free spin it spent, plus what it won; it was free exactly when some were left (docs/THIET-KE-SLOT-LON.md §10).
+    /// A big slot's free spins at a player's game and stake follow from spin to spin, by the link each spin keeps to the one whose
+    /// free spins it found: it left what that one left, less the free spin it spent, plus what it won; it was free exactly when
+    /// some were left (docs/THIET-KE-SLOT-LON.md §10).
     /// </summary>
     SlotFreeSpinsFollowTheirSpins,
 
-    /// <summary>A player's free spins at a game and stake are what the last spin there left.</summary>
+    /// <summary>A player's free spins at a game and stake are what the spin that last changed them left.</summary>
     SlotFreeSpinsAreWhatTheLastSpinLeft,
 
     /// <summary>An X2 gamble that plays keeps exactly its credit in its escrow.</summary>

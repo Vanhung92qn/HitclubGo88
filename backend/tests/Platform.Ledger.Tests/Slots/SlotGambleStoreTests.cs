@@ -367,6 +367,81 @@ public sealed class SlotGambleStoreTests(PostgresFixture fixture)
         Assert.True((await lab.PickAsync(await OrderAsync(lab, other), Ct)).Picked!.Won);
     }
 
+    /// <summary>
+    /// A click's answer lost after its COMMIT (an outcome not known), the click asked again as the command does: with the aim it
+    /// took when it came. It tells what it made - the pick it aimed at, read back - and picks nothing more: no further step, no
+    /// further transaction, not a coin moved. Read again at each attempt, the state would be what the first attempt left, and
+    /// the retry a pick nobody asked for (review of B9).
+    /// </summary>
+    [Fact]
+    public async Task A_click_asked_again_after_its_answer_was_lost_tells_what_it_made_and_picks_nothing_more()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, gambles, picks) = await WorldAsync(db);
+        var player = await WinnerAsync(world);
+
+        // A first pick that won.
+        var start = await gambles.AimAsync(await OrderAsync(gambles, player), Ct);
+        var first = (await gambles.PickAsync(start, Ct)).Picked!;
+        var books = await world.BooksAsync();
+        var wallet = await world.Players.BalanceAsync(player.Main, Ct);
+        Assert.Equal(first, (await gambles.PickAsync(start, Ct)).Picked);
+        Assert.Equal((1, true, 29_700L), (first.Step, first.Won, first.Credit));
+        Assert.Equal("15000|29700|1|2|1", await GambleRowAsync(db, first.GambleId));
+        Assert.Equal(1L, await TransactionsAsync(db, first.GambleId));
+
+        // A further pick, asked three times: one step, one transaction.
+        var on = await gambles.AimAsync(await OrderAsync(gambles, player), Ct);
+        var second = (await gambles.PickAsync(on, Ct)).Picked!;
+        Assert.Equal(second, (await gambles.PickAsync(on, Ct)).Picked);
+        Assert.Equal(second, (await gambles.PickAsync(on, Ct)).Picked);
+        Assert.Equal((2, 58_806L), (second.Step, second.Credit));
+        Assert.Equal(2L, await TransactionsAsync(db, first.GambleId));
+        Assert.Equal(58_806, await EscrowAsync(db, first.GambleId));
+        Assert.Equal(wallet, await world.Players.BalanceAsync(player.Main, Ct));
+        Assert.Equal(books, await world.BooksAsync());
+
+        // A first pick that lost, asked again: the loss, not "nothing to gamble".
+        var loser = await WinnerAsync(world);
+        var before = await world.Players.BalanceAsync(loser.Main, Ct);
+        picks.Lose();
+        var aimedAtLoss = await gambles.AimAsync(await OrderAsync(gambles, loser), Ct);
+        var lost = (await gambles.PickAsync(aimedAtLoss, Ct)).Picked!;
+        Assert.False(lost.Won);
+        Assert.Equal(lost, (await gambles.PickAsync(aimedAtLoss, Ct)).Picked);
+        Assert.Equal(before - Win, await world.Players.BalanceAsync(loser.Main, Ct));
+        Assert.Equal(1L, await TransactionsAsync(db, lost.GambleId));
+    }
+
+    /// <summary>
+    /// A win is gambled only within a day of its spin (<see cref="SlotGambleStore.OfferLife"/>): the client offers X2 at the spin,
+    /// and a spin the compaction keeps past its gamble must never be gambled again. Nothing is written.
+    /// </summary>
+    [Fact]
+    public async Task A_win_older_than_a_day_is_not_gambled_and_nothing_is_written()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, gambles, _) = await WorldAsync(db);
+        var player = await WinnerAsync(world);
+        var wallet = await world.Players.BalanceAsync(player.Main, Ct);
+        await using (var age = db.Admin.CreateCommand($"UPDATE game.slot_spin SET created_at = created_at - interval '1 day 1 minute' WHERE player_id = {player.Id}"))
+        {
+            Assert.Equal(1, await age.ExecuteNonQueryAsync(Ct));
+        }
+
+        Assert.Equal(SlotGambleRefusal.NothingToGamble, (await gambles.PickAsync(await OrderAsync(gambles, player), Ct)).Refusal);
+        Assert.Equal(wallet, await world.Players.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_gamble"));
+
+        // A day less a minute: still offered.
+        await using (var younger = db.Admin.CreateCommand($"UPDATE game.slot_spin SET created_at = created_at + interval '2 minutes' WHERE player_id = {player.Id}"))
+        {
+            Assert.Equal(1, await younger.ExecuteNonQueryAsync(Ct));
+        }
+
+        Assert.True((await gambles.PickAsync(await OrderAsync(gambles, player), Ct)).Picked!.Won);
+    }
+
     private static async Task<(SlotWorld World, SlotGambleStore Gambles, Picks Picks)> WorldAsync(TestDatabase db)
     {
         var world = await SlotWorld.CreateAsync(db, Ct);

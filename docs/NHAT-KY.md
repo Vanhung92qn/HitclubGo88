@@ -5,6 +5,40 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B9: soát đối kháng hai vòng trên đường tiền, hướng dẫn thử, đóng phần Thần Tài (nhánh `game/bigslot`)
+
+- **Soát vòng 1** (một agent đọc độc lập, chỉ đọc; biên bản tóm tắt ở đây):
+  1. **CAO** — 1306 thử lại sau "kết quả không rõ" đọc lại trạng thái và dựng khoá từ đó: lần đầu đã COMMIT mà mất câu trả lời thì lần sau thấy bước
+     n+1 và **lật thêm một lá người chơi không bấm** (trái rule 10; ba lần thử ⇒ tới ba lần lật). Cùng gốc: lần đầu thắng thì lần sau lật bước 2; thử lại
+     trong 1 s thì không trả lời; lần đầu thua thì trả "không còn tiền". Sửa: cú bấm **ngắm một lần** (`SlotGambleAim`, `SlotGambleStore.AimAsync`); mọi
+     lần thử hành động trên đúng cái đã ngắm, cùng khoá, đã áp thì đọc lại (khuôn `seenStep` của Trên Dưới).
+  2. TB-thấp — một lượt thắng gấp đôi được hai lần nếu phiên bị nén mà lượt còn (lượt mới nhất của game được giữ). Bản vá vòng 1 (`NOT EXISTS slot_spin`
+     trong `compactable_rounds` / `overdue_rounds`) bị vòng 2 bác — xem dưới.
+  3. Thấp — chuỗi quyền miễn phí xếp theo id giao dịch sổ cái, mà id lấy lúc giữ khoá chống trùng, **trước** khi khoá tài khoản ⇒ hai socket một người lệch
+     thứ tự ⇒ báo sai, và một lỗi "sổ" chặn cả lượt nén. Thêm: lượt miễn phí không có lượt trao (mức chưa từng quay) lọt cả ba kiểm.
+  4. Thấp, tiềm ẩn — bản có trần X2 = 1 sẽ làm N3 của nén từ chối phiên thắng (thắng ở lần đầu là trả ngay, một giao dịch). Thần Tài trần 5; ghi §10.
+  5. Thấp — lần lật đầu đọc "lượt mới nhất" ngoài giao dịch; tiền vẫn khớp. Chấp nhận, ghi §10.
+  6. Thấp — nội dung băm của lệnh thu thiếu `collected_by` (trái hợp đồng `PostWithinAsync`). Sửa: khoá thu `sl:x2:collect:<id>:<bước>:<người thu>`,
+     nội dung băm có người thu; điều kiện dòng phiên để một bên trả.
+- **Soát vòng 2** (chính bản vá, cùng agent): 1 và 6 không lỗi mới. **TB** — `NOT EXISTS slot_spin` trong `overdue_rounds` làm một lượt nén bị ngắt giữa
+  loại 15 và 19 để lại phiên "quá hạn" dưới mốc của lượt xong gần nhất ⇒ `CompactionHorizonHolds` hỏng ⇒ **mọi lượt nén sau bị từ chối mãi** (luật "quá
+  hạn" đọc bảng của loại khác mà lượt dở có thể xoá). Sửa: bỏ hẳn, mỗi loại theo bảng của chính nó; lần lật đầu chỉ nhận lượt quay **trong một ngày**
+  (`OfferLife`; nén giữ 30 ngày) ⇒ lượt được giữ sau khi phiên bị nén không gấp đôi lại. Thấp — `created_at` (bản vá của 3) còn phụ thuộc đồng hồ và việc
+  nén giữ lượt mới nhất theo id. Sửa dứt điểm: cột `slot_spin.free_spins_from` (lượt đã đổi quyền trước nó, đọc dưới khoá; V220 chưa deploy nên thêm
+  thẳng) — chuỗi nối bằng id, dòng quyền so với `last_spin_id`; đóng luôn chỗ mù của 3.
+- **Khác:** trang "Công tắc game" có tên Thần Tài (204). Hướng dẫn thử như người chơi cho chủ dự án: `THIET-KE-SLOT-LON.md` §15.
+- **Hiện vật (PostgreSQL 18 cục bộ):** sau vòng 2, 91/91 — `SlotGambleStoreTests` 19 (thêm "hỏi lại sau khi mất câu trả lời", "lượt quá một ngày"),
+  `BigSlotCompactionTests` 2 (thêm "lượt giữ sau khi phiên bị nén không gấp đôi lại"), `BigSlotReconciliationTests` 11, `BigSlotSpinStoreTests` 15,
+  `SlotSpinStoreTests` 24, `SlotReconciliationTests` 7, `SlotCompactionTests` 1, `SlotBotSpinTests`, `BigSlotSchemaTests`; socket X2 cả hai mã hoá 12/12
+  với 1306 ngắm một lần; `LedgerCompactionTests` 19/19; `test_service_tags.py` 14/14; build cả solution 0 lỗi 0 cảnh báo.
+- **Đột biến (3, đều đỏ):** M15 ngắm lại ở mỗi lần thử (hành vi cũ) ⇒ bài "hỏi lại" đỏ · M16 bỏ hạn một ngày ⇒ bài nén và bài hạn đỏ · M17 lượt quay
+  không ghi mắt xích ⇒ bài đối soát sạch đỏ. Cả làn: M1–M17 đều đỏ.
+- **Cạm bẫy:** đúng như `CLAUDE.md` §3.3, vòng 2 tìm ra lỗi nằm trong bản vá vòng 1. Một luật "quá hạn" của nén chỉ được đọc bảng của chính loại đó:
+  lượt dở chỉ xoá, không bao giờ được biến cái còn lại thành "quá hạn". Thứ tự "đã xảy ra trước" trên đường tiền: ghi bằng mắt xích đọc dưới khoá, đừng
+  suy từ id lấy trước khoá hay từ đồng hồ.
+
+---
+
 ## 2026-11-06 — Slot lớn B8: trang admin — Thần Tài trong trang Mini Slot, cần gạt X2 thua %, số liệu theo tiền thật (V222) (nhánh `game/bigslot`)
 
 - **Việc:**
