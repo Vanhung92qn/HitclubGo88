@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno (gid 415): host trên cổng cc30 + REST + bộ định tuyến hai đường chung với Roulette (bước E)
+
+- **Việc:** `Platform.GameHost/Games/Keno/`: `KenoDriver` (chép máy từ `RouletteDriver`: lease, keeper, tự rào, xả; bỏ hũ; đóng ván trả `Frozen` ⇒ hoàn tiền),
+  `KenoBetWriter` (một lô một lúc như Roulette, **bỏ quy tắc `remains`**, giữ thứ tự từng socket bằng khoá socket trong hàng đợi; **lệnh mua vé đi chung hàng đợi**,
+  gửi lại cùng `request_id`, chỉ kết thúc bằng câu trả lời khi sổ cái từng nói "có thể đã ghi"), `KenoNarrator` (khuôn Roulette + pha 3 của Baccarat: `tsu` pha 3 và
+  `pse` riêng từng người chỉ khi ván đã khoá VÀ tới `reveals_at` trên đồng hồ DB; `pfe` sau `COMMIT` quyết toán; `tbr` mang `hn` khi vé đổi ô soi số; thắng tính lại một
+  lần bằng `RoundRules.Settle` từ bi + cược + vé), `KenoNarration`, `KenoRoom`, `KenoSession` (bỏ mục `ticket_*` trong lệnh cược cửa phụ; `bet-number-request`; mỗi
+  `cbr` một commandId và mang cả `pbd` lẫn `bn` — client thay trọn hàng người, GS:228), `KenoRest` + `KenoHistory` (lịch sử cược, thống kê 3 khối, top thắng, người
+  trong bàn, bộ số đã lưu; lịch sử hũ rỗng tới bước I), `KenoHosting`, `Program.cs`. `Platform.Infrastructure/Games/Keno/KenoHistoryStore.cs`,
+  `Platform.Protocol/Keno/KenoRestBodies.cs`. 🔴 Đụng `Games/Cc30` + Roulette (Q9 đã duyệt): `Cc30SharedRoutes` (bảng đăng ký trong `Cc30Rest.cs`) ánh xạ
+  `history/getStatisticHistoryFull` (theo `gameId`) và `jackpothistory/rng` (theo `serviceId`) một lần; `RouletteRest` đổi đúng 2 dòng `MapGet` thành 2 dòng đăng ký,
+  thân handler giữ nguyên chữ (thiết kế §3.1b ghi cách đã làm).
+- **Kiểm:** `KenoGatewayTests` 4/4 (host thật + PG: vào bàn, cược kèm mục `ticket_1` bị bỏ qua, mua 2 vé — vé thứ hai số dạng chuỗi —, gửi lại cùng vé bằng lệnh
+  khác ⇒ `cbr` không trừ tiền, `tsu` pha 2 không có `br`, `pse` có `bnw` với ngưỡng, `pfe` `wam` = luật tính, số dư DB khớp; REST lịch sử/bộ số/thống kê; từ chối `ep
+  0031`; `glt` giữa pha 3; định tuyến); 3 bài REST Roulette có sẵn (không sửa) xanh qua bộ định tuyến; `KenoNarrationTests` 4/4; `KenoFramesTests` 12/12; kiến trúc
+  69/69; `test_service_tags` OK. **Đột biến:** bộ định tuyến tra thống kê theo `serviceId` ⇒ bài định tuyến đỏ; khôi phục kiểm băm.
+- **Đánh đổi:** câu trả lời `cbr` của lô cược đọc thêm vé của người chơi từ DB (và ngược lại với đơn vé đọc thêm cược) — một lần đọc có hạn mỗi lệnh, để hàng người đủ
+  `pbd` + `bn`. `ttb` = mọi tiền đã đặt (cửa + vé): chỉ là nhãn "tổng cược". Bàn ảo, chat bot, top ảo (bước H) và hũ (bước I) chưa có.
+- **Cạm bẫy:** `'{}'` trong chuỗi SQL `$"""…"""` là lỗ nội suy ⇒ dùng `ARRAY[]::bigint[]`. Luật "giữ pha" (như Roulette/Baccarat) kéo hạn pha khi còn dưới 3 s —
+  pha khoá của Keno đúng 3 s nên hạn khai báo luôn là `now + 3 s` lúc gửi (lệch ≤ 250 ms so với `reveals_at`), không phải lỗi.
+
+---
+
 ## 2026-11-06 — Keno (gid 415): kho tiền, đối soát, nén P7b (bước C) + khung dây (bước D)
 
 - **Việc (C):** `V240_keno.sql` (ván — 10 bi chỉ do câu khoá ghi, trigger chỉ khẳng định; cược cửa phụ; **vé** `game.keno_ticket` mua một lần, không sửa,

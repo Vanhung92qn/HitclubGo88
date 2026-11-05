@@ -81,6 +81,13 @@ Cách làm đề xuất (khuôn `getUserHistory` đang có ở `Cc30Rest.cs:87-1
 - Phối hợp đợt 6: Xèng (3985), Xì Hoàng Gia (3966) có thể cần cùng đường (lịch sử hũ dùng `API_URL.JP_HISTORY` chung). Làn nào gộp trước dựng bộ định tuyến, làn
   sau chỉ thêm một dòng đăng ký — báo lead khi bàn giao.
 
+**Đã làm (bước E, 2026-11-06)** — khác chữ đề xuất ở một chỗ, cùng ý: thay hai giao diện DI bằng **bảng đăng ký `Cc30SharedRoutes`** (`Cc30Rest.cs`):
+`Cc30Rest.MapCc30Rest` ánh xạ hai đường một lần; mỗi game gọi `shared.Statistics(id, handler)` / `shared.JackpotHistory(id, handler)` ngay trong `Map…Rest` của nó
+— nhờ vậy handler Roulette (`StatisticAsync`, `JackpotHistoryAsync`) giữ nguyên chữ **và chỗ ở**, `RouletteRest` chỉ đổi 2 dòng `app.MapGet(...)` thành 2 dòng đăng
+ký. Mỗi handler tự quyết token (thống kê Roulette vẫn không đòi). Id trùng ⇒ ném lỗi lúc khởi động. Bằng chứng: 3 bài REST Roulette có sẵn (không sửa) xanh qua bộ
+định tuyến; `KenoGatewayTests.The_shared_paths_answer_each_game_by_its_id` (lịch sử hũ: Roulette không token ⇒ 401 như cũ, Keno ⇒ 200 rỗng; thống kê Roulette có
+`statistic`, id lạ ⇒ `{"data":{}}`); đột biến tra thống kê theo `serviceId` ⇒ đỏ. Làn sau (Xèng, Xì Hoàng Gia) chỉ thêm một dòng đăng ký.
+
 ### 3.2 Mã
 
 - `Games.Keno` (thuần): `Ball`, `Draw` (10 bi theo thứ tự rút; tổng, số bi 1..20; rút từ `IRandomSource`), `Gate` + `GateKind` (20 cửa, khoá client), `Paytable`

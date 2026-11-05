@@ -1,0 +1,375 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Games.Keno;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Platform.Core.Identity;
+using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Games.Keno;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Identity;
+using Platform.Ledger.Tests.Infrastructure;
+using static Platform.GameHost.Tests.SicboGatewayTests;
+
+namespace Platform.GameHost.Tests;
+
+/// <summary>
+/// Keno end to end — the real game host pipeline beside Sicbo, Baccarat and Roulette on the one cc30 socket path, a real database, the socket spoken
+/// as the client speaks it (docs/HOP-DONG-KENO.md §3–7): rounds on a short schedule, a join, side bets (a ticket's entry among them skipped), a
+/// ticket order and the same tickets again, no ball before phase 3, the player's tickets marked in <c>pse</c>, the ledger after <c>pfe</c>; the
+/// catch-up in phase 3; the REST calls, the two shared with Roulette routed by their id.
+/// </summary>
+public sealed class KenoGatewayTests(PostgresFixture fixture)
+{
+    private const long Grant = 10_000_000;
+
+    private const string Er = "2|2:16.5,3|2:3;3:45,4|2:1.5;3:9;4:120,5|3:6;4:35;5:400,6|4:23;5:200,7|4:15;5:30;6:200;7:2000,8|5:38;6:300;7:2000";
+
+    /// <summary>A round of 12.5 s: the approved phases, shortened, betting kept long enough for a slow host to bet and buy in it.</summary>
+    private static readonly RoundSchedule Short = new(
+        start: TimeSpan.FromSeconds(1),
+        betting: TimeSpan.FromSeconds(6),
+        locked: TimeSpan.FromMilliseconds(500),
+        showing: TimeSpan.FromSeconds(3),
+        finish: TimeSpan.FromSeconds(2));
+
+    /// <summary>The numbers of the two tickets the first test buys.</summary>
+    private static readonly int[] FirstTicket = [3, 7];
+
+    private static readonly int[] SecondTicket = [1, 2, 3];
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>The whole way, the balls the table was told checked against the ledger: side bets, tickets, the same tickets again, the end, the REST.</summary>
+    [Fact]
+    public async Task A_player_bets_buys_tickets_and_is_paid_as_the_frames_tell_and_no_ball_comes_before_phase_3()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("keno001", "kenoshow1");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+
+        var nlr = await JoinAsync(client, token);
+        Assert.Equal(KenoRoom.TableId, nlr["userInfo"]!["tableId"]!.GetValue<string>());
+        Assert.Equal("presence-3995", nlr["gc"]!.GetValue<string>());
+        Assert.Equal(Grant, nlr[player.PlayerId.ToString(CultureInfo.InvariantCulture)]!["mn"]!.GetValue<long>());
+        var table = nlr[KenoRoom.TableId]!;
+        Assert.Equal("1,5,10,50,100,500,1000,5000,10000,50000", table["rob"]!.GetValue<string>());
+        Assert.Equal("10,50,100,500,1000", table["ron"]!.GetValue<string>());
+        Assert.Equal(Er, table["er"]!.GetValue<string>());
+        Assert.StartsWith("1|1:1.95,2|1:1.95,3|1:78,", table["gr"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.EndsWith(",20:500000000,21:10000000", table["mxa"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        await client.OpenChannelAsync(KenoRoom.TableNamespace);
+        var betting = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct);
+        var gn = betting.Data["gn"]!.GetValue<string>();
+
+        // Tài and Lẻ, with a ticket's entry the client keeps beside the gates: skipped, the gates taken.
+        await client.RequestAsync("client-betting-request", Bet(token, gn, 1, Stakes(("1", 2_000), ("11", 1_000), ("ticket_1", 10_000)), "b-1"));
+        var cbr = await client.NextAsync(m => m.Event == "cbr", Ct);
+        Assert.Equal("b-1", cbr.Data["cId"]!.GetValue<string>());
+        Assert.Equal("1:20,11:10", cbr.Data["pbd"]!.GetValue<string>());
+        Assert.Equal(3_000, cbr.Data["ttb"]!.GetValue<long>());
+        Assert.Null(cbr.Data["bn"]);
+
+        // Two tickets in one command — the second's numbers as strings, as a rebuy sends them —; the answer carries the side stakes too.
+        await client.RequestAsync("bet-number-request", Tickets(token, gn, "t-1", (1, 10_000, [3, 7], true), (2, 10_000, ["1", "2", "3"], false)));
+        var bought = await client.NextAsync(m => m.Event == "cbr", Ct);
+        Assert.Equal("t-1", bought.Data["cId"]!.GetValue<string>());
+        Assert.Equal("1|3,7|100;2|1,2,3|100", bought.Data["bn"]!.GetValue<string>());
+        Assert.Equal("1:20,11:10", bought.Data["pbd"]!.GetValue<string>());
+        Assert.Equal(23_000, bought.Data["ttb"]!.GetValue<long>());
+        Assert.Equal(Grant - 23_000, bought.Data["mn"]!.GetValue<long>());
+
+        // The same tickets again under another command: answered as bought, nothing taken.
+        await client.RequestAsync("bet-number-request", Tickets(token, gn, "t-2", (1, 10_000, [7, 3], true), (2, 10_000, [1, 2, 3], false)));
+        var again = await client.NextAsync(m => m.Event == "cbr", Ct);
+        Assert.Equal("t-2", again.Data["cId"]!.GetValue<string>());
+        Assert.Equal("1|3,7|100;2|1,2,3|100", again.Data["bn"]!.GetValue<string>());
+        Assert.Equal(Grant - 23_000, await BalanceAsync(host, player.PlayerId));
+
+        // Nothing of the balls until phase 3.
+        var locked = await client.NextAsync(m => m.Event is "pse" or "pfe" || (m.Event == "tsu" && Phase(m.Data) == 2), Ct);
+        Assert.Equal("tsu", locked.Event);
+        Assert.Null(locked.Data["br"]);
+        Assert.Null(locked.Data["gwr"]);
+        var pse = await client.NextAsync(m => m.Event is "pse" or "pfe", Ct);
+        Assert.Equal("pse", pse.Event);
+        Assert.Equal(gn, pse.Data["gn"]!.GetValue<string>());
+        var br = pse.Data["br"]!.GetValue<string>().Split(':');
+        var draw = Draw.Of(br[0].Split(',').Select(ball => int.Parse(ball, CultureInfo.InvariantCulture)));
+        Assert.Equal(draw.Total.ToString(CultureInfo.InvariantCulture), br[1]);
+        Assert.Equal(string.Join(',', Gates.Winning(draw)), pse.Data["gwr"]!.GetValue<string>());
+        Assert.Equal(
+            $"1|{string.Join(',', FirstTicket.Where(draw.Contains))}|2;2|{string.Join(',', SecondTicket.Where(draw.Contains))}|2",
+            pse.Data["bnw"]!.GetValue<string>());
+
+        var pfe = await client.NextAsync(m => m.Event == "pfe", Ct);
+        var outcome = RoundRules.Settle(
+            draw,
+            [new PlacedBet(1, player.PlayerId, 1, 2_000), new PlacedBet(2, player.PlayerId, 11, 1_000)],
+            [new PlacedTicket(1, player.PlayerId, 1, [3, 7], 10_000), new PlacedTicket(2, player.PlayerId, 2, [1, 2, 3], 10_000)]);
+        Assert.Equal(outcome.TotalReturned, pfe.Data["wam"]!.GetValue<long>());
+        Assert.Equal(0, pfe.Data["tam"]!.GetValue<long>());
+        Assert.Equal(Grant - 23_000 + outcome.TotalReturned, await BalanceAsync(host, player.PlayerId));
+
+        // The REST of a settled round: the player's history, the saved set, the statistics.
+        using var http = host.CreateClient();
+        var history = await GetAsync(http, "/cc30/history/getUserHistory?gameId=ktrng_3995&size=1&curPage=1", token);
+        var line = history["data"]!["resultList"]![0]!;
+        Assert.Equal(gn, line["gameNum"]!.GetValue<string>());
+        Assert.Equal(["big", "odd"], line["items"]!.AsArray().Select(item => item!["code"]!.GetValue<string>()));
+        Assert.Equal(["3,7", "1,2,3"], line["numbers"]!.AsArray().Select(item => item!["num"]!.GetValue<string>()));
+        Assert.Equal(outcome.TotalReturned - 23_000, line["gain"]!.GetValue<long>());
+        Assert.Equal(draw.Rising.Select(ball => ball.ToString(CultureInfo.InvariantCulture)), line["result"]![0]!["facesList"]!.AsArray().Select(face => face!.GetValue<string>()));
+        Assert.Equal(1, history["data"]!["curPage"]!.GetValue<int>());
+
+        var saved = await PostAsync(http, "/cc30/action/3995/getSaveNumbers", "{}", token);
+        var set = Assert.Single(saved["data"]!["numbers"]!.AsArray());
+        Assert.Equal("3,7", set!["num"]!.GetValue<string>());
+        Assert.Equal(string.Join(',', FirstTicket.Where(draw.Contains)), set["matchNum"]!.GetValue<string>());
+
+        var statistic = await GetAsync(http, "/cc30/history/getStatisticHistoryFull?gameId=ktrng_3995&sizes=50-100-150&tableId=3995000001&latestSize=100", token: null);
+        Assert.Equal($"{Gates.TaiXiuCode(draw)},{(draw.Total % 2 == 0 ? 10 : 11)}", statistic["data"]!["latestRsList"]![0]!.GetValue<string>());
+        Assert.Equal(3, statistic["data"]!["statistic"]!.AsArray().Count);
+        Assert.Equal(40, statistic["data"]!["statistic"]![0]!["numbers"]!.AsArray().Count);
+    }
+
+    /// <summary>A ticket the rules do not allow, and an index bought as another ticket: <c>ep 0031</c> under the command, nothing taken.</summary>
+    [Fact]
+    public async Task A_ticket_order_refused_is_answered_0031_and_takes_nothing()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("keno002", "kenoshow2");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(KenoRoom.TableNamespace);
+        var gn = (await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct)).Data["gn"]!.GetValue<string>();
+
+        await client.RequestAsync("bet-number-request", Tickets(token, gn, "t-1", (1, 10_000, [5], false)));
+        var malformed = await client.NextAsync(m => m.Event is "cbr" or "ep", Ct);
+        await client.RequestAsync("bet-number-request", Tickets(token, gn, "t-2", (1, 10_000, [5, 6], false)));
+        var bought = await client.NextAsync(m => m.Event is "cbr" or "ep", Ct);
+        await client.RequestAsync("bet-number-request", Tickets(token, gn, "t-3", (1, 10_000, [8, 9], false)));
+        var taken = await client.NextAsync(m => m.Event is "cbr" or "ep", Ct);
+
+        Assert.Equal(("ep", "0031", "t-1"), Refusal(malformed));
+        Assert.Equal("cbr", bought.Event);
+        Assert.Equal(("ep", "0031", "t-3"), Refusal(taken));
+        Assert.Equal(Grant - 10_000, await BalanceAsync(host, player.PlayerId));
+    }
+
+    /// <summary>A glt in phase 3 (the client's catch-up after a panic): the player's row carries the balls and its tickets' marks, the table phase 3.</summary>
+    [Fact]
+    public async Task A_catch_up_in_phase_3_carries_the_balls_and_the_tickets_marks()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("keno003", "kenoshow3");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        await client.OpenChannelAsync(KenoRoom.TableNamespace);
+        var gn = (await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct)).Data["gn"]!.GetValue<string>();
+        await client.RequestAsync("bet-number-request", Tickets(token, gn, "t-1", (1, 10_000, [4, 5, 6], false)));
+        await client.NextAsync(m => m.Event == "cbr", Ct);
+        await client.NextAsync(m => m.Event == "pse", Ct);
+
+        await client.RequestAsync("glt", new JsonObject { ["serviceId"] = "3995", ["token"] = token, ["commandId"] = "g-1" });
+        var mst = (await client.NextAsync(m => m.Event == "mst", Ct)).Data;
+
+        var row = mst[player.PlayerId.ToString(CultureInfo.InvariantCulture)]!;
+        Assert.StartsWith("3:", mst[KenoRoom.TableId]!["cs"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.StartsWith("3:", row["cs"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.NotNull(row["br"]);
+        Assert.StartsWith("1|", row["bnw"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal("1|4,5,6|100", row["bn"]!.GetValue<string>());
+        Assert.Null(mst[KenoRoom.TableId]!["br"]);
+    }
+
+    /// <summary>
+    /// The two paths Roulette's popups call too, each game's by its id (docs/THIET-KE-KENO.md §3.1b): Keno's jackpot history answers anybody (none
+    /// yet), Roulette's asks for a token as it always did; an id no game serves is answered empty. Mutation: routed by the wrong parameter, Keno's
+    /// statistics come back empty and Roulette's jackpot history answers without a token.
+    /// </summary>
+    [Fact]
+    public async Task The_shared_paths_answer_each_game_by_its_id()
+    {
+        await using var host = await HostAsync();
+        using var http = host.CreateClient();
+
+        using (var roulette = await http.GetAsync("/cc30/jackpothistory/rng?serviceId=ktrng_3959&from=0&size=5&type=GRAND", Ct))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, roulette.StatusCode);
+        }
+
+        var keno = await GetAsync(http, "/cc30/jackpothistory/rng?serviceId=ktrng_3995&from=0&size=4&type=GRAND-MAJOR", token: null);
+        Assert.Equal("""{"total":0,"data":[]}""", keno.ToJsonString());
+        var unknown = await GetAsync(http, "/cc30/jackpothistory/rng?serviceId=ktrng_1&from=0&size=4", token: null);
+        Assert.Equal("""{"total":0,"data":[]}""", unknown.ToJsonString());
+
+        var rouletteStatistics = await GetAsync(http, "/cc30/history/getStatisticHistoryFull?gameId=ktrng_3959&tableId=3959000001&sizes=50-100-150&latestSize=100", token: null);
+        Assert.NotNull(rouletteStatistics["data"]!["statistic"]);
+        var nobody = await GetAsync(http, "/cc30/history/getStatisticHistoryFull?gameId=ktrng_1", token: null);
+        Assert.Equal("""{"data":{}}""", nobody.ToJsonString());
+    }
+
+    private static (string Event, string? Code, string? CommandId) Refusal(Cc30Message message)
+    {
+        if (message.Event != "ep")
+        {
+            return (message.Event, null, null);
+        }
+
+        var last = message.Payload.AsArray()[^1]!;
+        return ("ep", last["code"]?.GetValue<string>(), last["commandId"]?.GetValue<string>());
+    }
+
+    private static async Task<JsonNode> GetAsync(HttpClient http, string path, string? token)
+    {
+        using var ask = new HttpRequestMessage(HttpMethod.Get, path);
+        if (token is not null)
+        {
+            ask.Headers.TryAddWithoutValidation("Authorization", token);
+        }
+
+        using var answer = await http.SendAsync(ask, Ct);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        return JsonNode.Parse(await answer.Content.ReadAsStringAsync(Ct))!;
+    }
+
+    private static async Task<JsonNode> PostAsync(HttpClient http, string path, string body, string token)
+    {
+        using var ask = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        ask.Headers.TryAddWithoutValidation("Authorization", token);
+        using var answer = await http.SendAsync(ask, Ct);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        return JsonNode.Parse(await answer.Content.ReadAsStringAsync(Ct))!;
+    }
+
+    private static Task<long> BalanceAsync(KenoHost host, long playerId) =>
+        host.Db.Ledger.ReadPlayerBalancesAsync([playerId], Ct).ContinueWith(read => Assert.Single(read.Result).Gold, Ct, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+
+    private static int Phase(JsonObject data) => int.Parse(data["cs"]!.GetValue<string>().Split(':')[0], CultureInfo.InvariantCulture);
+
+    private static JsonArray Stakes(params (string Gate, long Amount)[] stakes)
+    {
+        var details = new JsonArray();
+        foreach (var (gate, amount) in stakes)
+        {
+            details.Add(new JsonObject { ["type"] = gate, ["betAmount"] = amount });
+        }
+
+        return details;
+    }
+
+    private static JsonObject Bet(string token, string gn, long idx, JsonArray stakes, string commandId) => new()
+    {
+        ["serviceId"] = "3995",
+        ["bettingDetails"] = stakes.DeepClone(),
+        ["reqType"] = 1,
+        ["token"] = token,
+        ["gn"] = gn,
+        ["idx"] = idx,
+        ["commandId"] = commandId,
+    };
+
+    /// <summary>A <c>bet-number-request</c> as GameState3995.ts:153-178 sends it: {serviceId, bettingDetails [{index, betAmount, numbers, save}], token, gn, commandId}.</summary>
+    private static JsonObject Tickets(string token, string gn, string commandId, params (int Index, long Amount, JsonArray Numbers, bool Save)[] tickets)
+    {
+        var details = new JsonArray();
+        foreach (var (index, amount, numbers, save) in tickets)
+        {
+            details.Add(new JsonObject { ["index"] = index, ["betAmount"] = amount, ["numbers"] = numbers.DeepClone(), ["save"] = save });
+        }
+
+        return new JsonObject { ["serviceId"] = "3995", ["bettingDetails"] = details, ["token"] = token, ["gn"] = gn, ["commandId"] = commandId };
+    }
+
+    /// <summary>Joins Keno — asked again while the host has no round to show yet (it answers "maintenance" then).</summary>
+    private static async Task<JsonObject> JoinAsync(Cc30Client client, string token)
+    {
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            var commandId = "j-" + attempt.ToString(CultureInfo.InvariantCulture);
+            await client.RequestAsync("client-join-game-request", new JsonObject
+            {
+                ["serviceId"] = "3995", ["token"] = token, ["env"] = 0, ["lang"] = "vi", ["commandId"] = commandId,
+            });
+            var answer = await client.NextAsync(m => m.Event is "nlr" or "ep", Ct);
+            if (answer.Event == "nlr")
+            {
+                Assert.Equal(commandId, answer.Data["cId"]!.GetValue<string>());
+                return answer.Data;
+            }
+
+            await Task.Delay(200, Ct);
+        }
+
+        throw new InvalidOperationException("The table never opened.");
+    }
+
+    private async Task<KenoHost> HostAsync()
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(415, open: true, "the tests", "open for the tests", Ct));
+        return new KenoHost(db);
+    }
+
+    /// <summary>The real game host on an in-memory server and a fresh database, Keno on the short schedule.</summary>
+    private sealed class KenoHost : WebApplicationFactory<Program>
+    {
+        public KenoHost(TestDatabase db)
+        {
+            Db = db;
+            var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
+                .Build());
+            Identity = new PostgresIdentityService(
+                db.App, db.Ledger, new PasswordHashing(), new SignInThrottle(TimeProvider.System), options,
+                new Platform.Infrastructure.Cluster.PostgresClusterBus(db.App, TimeProvider.System, NullLogger<Platform.Infrastructure.Cluster.PostgresClusterBus>.Instance, TestMeterFactory.Shared),
+                TimeProvider.System,
+                NullLogger<PostgresIdentityService>.Instance);
+        }
+
+        public TestDatabase Db { get; }
+
+        public PostgresIdentityService Identity { get; }
+
+        public async Task<SignedIn> SignUpAsync(string username, string displayName)
+        {
+            var result = await Identity.SignUpAsync(new SignupRequest(username, "secret123", displayName, null, new ClientInfo("device-keno", 4, IPAddress.Loopback, "test-agent/1.0")), Ct);
+            Assert.True(result.Succeeded, result.Error?.Message);
+            return result.Value!;
+        }
+
+        public async Task<Cc30Client> ConnectAsync(string token)
+        {
+            var client = Server.CreateWebSocketClient();
+            var query = $"?token={Uri.EscapeDataString(token)}&sv=v5&env=portal&games=all&ssid={Uri.EscapeDataString(token)}&EIO=3&transport=websocket&t=x";
+            var socket = await client.ConnectAsync(new Uri(Server.BaseAddress, Cc30Hosting.SocketPath + query), Ct);
+            var cc30 = new Cc30Client(socket);
+            await cc30.OpenAsync();
+            return cc30;
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
+            builder.UseSetting("Identity:SignupGrant", "10000000");
+            builder.ConfigureServices(services => services.AddSingleton(KenoOptions.Approved with { Schedule = Short }));
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            await Db.DisposeAsync();
+        }
+    }
+}

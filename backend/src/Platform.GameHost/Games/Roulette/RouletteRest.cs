@@ -64,10 +64,13 @@ internal static class RouletteRest
 
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own (as LobbyEndpoints).
-        app.MapGet(StatisticPath, (HttpContext http) => StatisticAsync(http, rest));
+        // The statistics and the jackpot history are on paths Keno's popups call too: mapped once, each game's by the id its popup sends
+        // (Cc30SharedRoutes, docs/THIET-KE-KENO.md §3.1b). The answers are the same as before.
+        var shared = app.Services.GetRequiredService<Cc30SharedRoutes>();
+        shared.Statistics(RouletteWire.HistoryGameId, http => StatisticAsync(http, rest));
         app.MapGet(TopWinnersPath, (HttpContext http) => TopWinnersAsync(http, rest));
         app.MapPost(TablePlayersPath, (HttpContext http) => TablePlayersAsync(http, rest));
-        app.MapGet(JackpotHistoryPath, (HttpContext http) => JackpotHistoryAsync(http, rest));
+        shared.JackpotHistory(RouletteWire.HistoryGameId, http => JackpotHistoryAsync(http, rest));
         return app;
     }
 

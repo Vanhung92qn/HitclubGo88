@@ -5,6 +5,7 @@ using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.Blackjack;
 using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Games.Keno;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.Aviator;
@@ -34,6 +35,8 @@ builder.Services.AddBaccarat(builder.Configuration);
 builder.Services.AddBaccaratRest();
 builder.Services.AddRoulette(builder.Configuration);
 builder.Services.AddRouletteRest();
+builder.Services.AddKeno(builder.Configuration);
+builder.Services.AddKenoRest();
 // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
 builder.Services.AddCc30(builder.Configuration);
 builder.Services.AddCc30Rest();
@@ -59,6 +62,7 @@ app.MapLoDeSieuToc();
 app.MapLoDeClassic();
 app.MapBaccaratRest();
 app.MapRouletteRest();
+app.MapKenoRest();
 
 await app.RunAsync();
 return 0;
