@@ -69,13 +69,20 @@ public enum KenoLever
 
     /// <summary>The standing auto-lose dial (game.result_control): the candidate draw that keeps the house the most.</summary>
     AutoLose = 2,
+
+    /// <summary>
+    /// An operator's jackpot ask (game.jackpot_pop, pools 4156 / 4158): the balls hold every number of a ticket of its tier, the rest drawn
+    /// (<see cref="JackpotPops.Plan"/>; docs/THIET-KE-KENO.md §4.15). After a set result, before auto-lose.
+    /// </summary>
+    Jackpot = 3,
 }
 
 /// <summary>
 /// A close: whether it applied, the balls it wrote, the lever that chose them, if any. <see cref="Frozen"/>: instead of closing, the round
 /// was frozen to be refunded — no draw could miss every jackpot ticket (<see cref="Jackpots.Avoiding"/>; a brake that fails, closes).
+/// <see cref="Popped"/>: the jackpot ask the close popped (<see cref="KenoLever.Jackpot"/>), its pool the tier's.
 /// </summary>
-public sealed record KenoClose(bool Closed, Draw? Balls, KenoLever? Lever, bool Frozen = false);
+public sealed record KenoClose(bool Closed, Draw? Balls, KenoLever? Lever, bool Frozen = false, Jackpot.JackpotPop? Popped = null);
 
 /// <summary>A batch of side bet requests posted as one ledger transaction; <see cref="Key"/> is the same on every resend of it.</summary>
 public sealed record KenoBetBatch(long RoundId, string Key, IReadOnlyList<BetRequest> Requests);

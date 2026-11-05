@@ -19,6 +19,8 @@
 //   E2E_ARTIFACTS_DIR   where to write the artifacts (default ./e2e-artifacts/keno-<UTC stamp>)
 //   E2E_CHROME          the browser (default the machine's Chrome)
 //   E2E_VIRTUAL         1: the game host runs the virtual table (e2e/keno-local.mjs sets it): its guests in the seats, its crowd's chips and tickets are checked too
+//   E2E_JACKPOT         1: the game host runs the jackpots (e2e/keno-local.mjs sets it): round 4 pops JP6 on the player's ticket of six; with E2E_VIRTUAL,
+//                       round 5 pops JP8 on a ticket of the virtual table's; the meters, the jackpot's screen, its notice, the money and the history popup
 // Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -56,6 +58,9 @@ const SECOND_SIDE = { gate: 11, taps: 2 };
 // The fewest hits that pay a ticket of n numbers (the third field of bnw; Games.Keno TicketPaytable.Threshold).
 const THRESHOLD = { 2: 2, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 5 };
 const VIRTUAL = process.env.E2E_VIRTUAL === '1';
+const JACKPOT = process.env.E2E_JACKPOT === '1';
+// Round 4's ticket of six: none of its numbers on another ticket the player holds then.
+const JACKPOT_SIX = [4, 11, 18, 25, 32, 39];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const phaseOf = (data) => Number(String(data?.cs ?? '').split(':')[0]);
@@ -399,6 +404,38 @@ function pageHelpers() {
       }
     },
     toast() { const c = this.cls('NotiView'); const n = c && (c.instance || (c.getInstance && c.getInstance())); return n && n.message ? n.message.string : null; },
+    // The jackpots as the client shows them (GameDirector3995: the meters' updateJP, the notices' showJpNotice, the jackpot layer's show — each bound on its NODE
+    // or component, wrapped there): what each was handed, in order.
+    jackpots: { meters: [], notices: [], screens: [] },
+    hookJackpots() {
+      const d = this.director();
+      if (!d) return false;
+      const self = this;
+      const wrap = (holder, name, record) => {
+        if (!holder || typeof holder[name] !== 'function') return false;
+        const real = holder[name];
+        holder[name] = function (...args) {
+          record(...args);
+          return real.apply(this, args);
+        };
+        return true;
+      };
+      return wrap(d.jackpotAmount6, 'updateJP', (v) => self.jackpots.meters.push({ tier: 6, value: Number(v) }))
+        && wrap(d.jackpotAmount8, 'updateJP', (v) => self.jackpots.meters.push({ tier: 8, value: Number(v) }))
+        && wrap(d.jackpotNotice6, 'showJpNotice', (p) => self.jackpots.notices.push({ tier: 6, players: (p ?? []).map((x) => ({ name: x.displayName, coins: Math.floor(100 * Number(x.winMoney)) })) }))
+        && wrap(d.jackpotNotice8, 'showJpNotice', (p) => self.jackpots.notices.push({ tier: 8, players: (p ?? []).map((x) => ({ name: x.displayName, coins: Math.floor(100 * Number(x.winMoney)) })) }))
+        && wrap(d.jackpotLayer, 'show', (t) => self.jackpots.screens.push({ coins: Math.floor(Number(t?.jackpotWin?.jpAmounts)), numbers: (t?.jackpotNumber ?? []).map(Number) }));
+    },
+    // The jackpot history popup's rows as it shows them (PopupHistoryJP3995.updateUI): the round, its tier's badge, how many won, whether one is the player's.
+    jackpotHistoryRows() {
+      const popup = this.component('PopupHistoryJP3995');
+      if (!popup) return null;
+      return (popup.listHistoryItem ?? []).filter((item) => item.active).map((item) => {
+        const data = item.getChildByName('data');
+        const label = (name) => data.getChildByName(name).getComponent('cc.Label').string;
+        return { gn: label('TXTDN'), winners: Number(label('TXTCapacity')), jp6: data.getChildByName('jp6').active, jp8: data.getChildByName('jp8').active, mine: data.getChildByName('isCUBg').active };
+      });
+    },
   };
 }
 
@@ -508,7 +545,7 @@ async function shot(page, rec, name) {
 const balanceOf = (playerId) => Number(psql(`SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = ${playerId}`));
 
 // The end of a round the player played: the lock with nothing of the balls, the balls to the player, the client's own ball machine, the money told and booked.
-async function settle(page, rec, label, { gn, since, rules, playerId, stakes, tickets, before, catchUp = false }) {
+async function settle(page, rec, label, { gn, since, rules, playerId, stakes, tickets, before, catchUp = false, share = 0 }) {
   const locked = await rec.next('in', 'tsu', (d) => d.gn === gn && phaseOf(d) === 2, since, ROUND_MS);
   rec.step(`${label}: the lock (tsu 2) tells nothing of the balls`, locked && locked.data.br === undefined && locked.data.gwr === undefined && locked.data.bnw === undefined, locked?.data);
   const pse = await rec.next('in', 'pse', (d) => d.gn === gn, since, ROUND_MS);
@@ -547,14 +584,16 @@ async function settle(page, rec, label, { gn, since, rules, playerId, stakes, ti
   const nets = hundredths(pfe.data.nrs);
   rec.step(`${label}: pfe nrs = each paying ticket's net`, Object.entries(expected.perTicket).every(([index, t]) => (t.back > 0 ? nets[index] === t.back - tickets[index].amount : nets[index] === undefined)), { nrs: pfe.data.nrs, expected: expected.perTicket });
   const staked = Object.values(stakes).reduce((s, a) => s + a, 0) + Object.values(tickets).reduce((s, t) => s + t.amount, 0);
-  const balance = before - staked + expected.total;
+  // A jackpot's share (round 4) is the house's transfer before the settlement: in the balance beside what the round gave back.
+  const balance = before - staked + expected.total + share;
   // Keno's pfe carries no wallet (GameWriter3995.ts:282-325): the narrator tells it after the frames, and the balance bus (Cc30Bus) may have told it already, up to a
   // narrator's tick before them, as soon as the settlement committed (docs/THIET-KE-KENO.md §4.8). A round that gave nothing back moves no wallet: the last wallet
   // told (at the last purchase) is already the one after it.
-  const wallet = expected.total > 0
+  const moved = expected.total + share > 0;
+  const wallet = moved
     ? await rec.next('in', 'wallet-updated', (d) => d.amount === balance, pfe.atMs - 2_000, STEP_MS)
     : rec.heard('in', 'wallet-updated', 0).filter((m) => m.atMs <= pfe.atMs).at(-1);
-  rec.step(`${label}: the wallet as told = the wallet after the settlement${expected.total > 0 ? ' (told about the pfe)' : ' (nothing won: as told before)'}`, wallet && wallet.data.amount === balance && pfe.data.mn === undefined, { wallet: wallet?.data, balance, mn: pfe.data.mn });
+  rec.step(`${label}: the wallet as told = the wallet after the settlement${moved ? ' (told about the pfe)' : ' (nothing won: as told before)'}`, wallet && wallet.data.amount === balance && pfe.data.mn === undefined, { wallet: wallet?.data, balance, mn: pfe.data.mn });
   rec.step(`${label}: the balance in the database`, balanceOf(playerId) === balance, balanceOf(playerId));
   const row = psql(`SELECT p.stake || ' ' || coalesce(p.returned, -1) || ' ' || r.status FROM game.keno_round_player AS p JOIN game.keno_round AS r ON r.id = p.round_id WHERE p.player_id = ${playerId} AND r.gn = ${gn.slice(1)}`);
   rec.step(`${label}: the round's row: stake, returned, settled`, row === `${staked} ${expected.total} 3`, row);
@@ -602,6 +641,7 @@ async function run(page, rec, player) {
     return t.director && t.chips.length === 10;
   }, null, JOIN_MS), await page.evaluate(() => window.__kn.table()))) return;
   rec.step('the harness hears the result layer (hook on ResultLayer3995.showResult)', await page.evaluate(() => window.__kn.hookBalls()));
+  if (JACKPOT) rec.step('the harness hears the jackpots (the meters, the notices, the jackpot layer)', await page.evaluate(() => window.__kn.hookJackpots()));
   await sleep(3_000);
   await page.evaluate(() => window.__kn.closePopups());
   await shot(page, rec, 'joined');
@@ -769,12 +809,93 @@ async function run(page, rec, player) {
   const tickets3 = { [String(index3)]: { numbers: chosen, amount: TICKET_STEP } };
   if (!rec.step('the saved set bought: cbr under its command, the ticket in bn', answer3 && same(ticketsOf(answer3.data.bn), tickets3), { order: order3?.data && { ...order3.data, token: undefined }, answer: answer3?.data })) return;
   await page.evaluate(() => window.__kn.hidePanel());
-  await settle(page, rec, 'round 3', { gn: gn3, since: since3, rules, playerId, stakes: {}, tickets: tickets3, before: round2.balance, catchUp: true });
+  const round3 = await settle(page, rec, 'round 3', { gn: gn3, since: since3, rules, playerId, stakes: {}, tickets: tickets3, before: round2.balance, catchUp: true });
+  if (!round3) return;
+  if (JACKPOT && !await jackpotRounds(page, rec, { rules, playerId, after: gn3, before: round3.balance })) return;
 
   rec.step('no 5xx', rec.httpErrors.length === 0, rec.httpErrors);
   rec.step('no 404 on a game path', rec.notFound.filter((p) => p.startsWith('/cc30/') || p.startsWith('/socket.io/')).length === 0, rec.notFound);
   rec.step('no page error', rec.pageErrors.length === 0, rec.pageErrors.slice(0, 8));
   rec.step('the books: escrow of every ended round is empty', psql('SELECT count(*) FROM game.keno_round AS r JOIN ledger.account AS a ON a.kind = 64 AND a.owner_id = r.id WHERE r.status IN (3, 4) AND a.balance <> 0') === '0');
+}
+
+// The jackpots (docs/THIET-KE-KENO.md §4.15; E2E_JACKPOT): an operator's ask through the admin's function (V243) — as the admin page asks it — of a round taking
+// bets. Round 4: JP6 laid on the player's ticket of six; round 5 (E2E_VIRTUAL): JP8 laid on a ticket of the virtual table's, the player holding none.
+async function jackpotRounds(page, rec, { rules, playerId, after, before }) {
+  const ask = (tier) => JSON.parse(psql(`SELECT game.admin_ask_keno_jackpot(415::smallint, ${tier}::smallint, 'admin:e2e', 'e2e')::text`));
+  const pool = (tier) => Number(psql(`SELECT amount FROM game.jackpot_pool WHERE game_id = ${4150 + tier}`));
+
+  // ---- Round 4: JP6 on the player's ticket.
+  const betting4 = await rec.next('in', 'tsu', (d) => phaseOf(d) === 1 && d.gn !== after, rec.now() - 5_000, ROUND_MS);
+  if (!rec.step('round 4: bets open, the two meters on the table (ja)', betting4 && betting4.data.ja === `6:${pool(6)},8:${pool(8)}`, { ja: betting4?.data.ja, six: pool(6), eight: pool(8) })) return false;
+  rec.step('round 4: the client\'s meters show the pools', await waitFor(page, (m) => {
+    const meters = window.__kn.jackpots.meters;
+    return meters.some((x) => x.tier === 6 && x.value === m.six) && meters.some((x) => x.tier === 8 && x.value === m.eight);
+  }, { six: pool(6), eight: pool(8) }, STEP_MS), await page.evaluate(() => window.__kn.jackpots.meters.slice(-4)));
+  const gn4 = betting4.data.gn;
+  const since4 = rec.now();
+  await waitFor(page, () => window.__kn.table().running, null, STEP_MS);
+  const six = await buyTicket(page, rec, 'round 4 ticket of six', { numbers: JACKPOT_SIX, steps: 1, save: false });
+  if (!six) return false;
+  await page.evaluate(() => window.__kn.hidePanel());
+  const asked4 = ask(6);
+  if (!rec.step('round 4: the admin\'s JP6 ask stands for the round', asked4.id > 0 && `#${asked4.gn}` === gn4, asked4)) return false;
+  const pse4 = await rec.next('in', 'pse', (d) => d.gn === gn4, since4, ROUND_MS);
+  const balls4 = String(pse4?.data.br ?? '').split(':')[0].split(',').map(Number);
+  rec.step('round 4: the balls hold the six (laid at the close), pse marks the ticket (jpd)', JACKPOT_SIX.every((n) => balls4.includes(n)) && pse4.data.jpd === `${six.index}:6`, { br: pse4?.data.br, jpd: pse4?.data.jpd });
+  const share = Number(psql(`SELECT coalesce(sum(s.won), 0) FROM game.jackpot_share AS s JOIN game.jackpot_pop AS p ON p.id = s.pop_id WHERE p.game_id = 4156 AND p.gn = ${gn4.slice(1)} AND p.status = 2 AND s.wallet AND s.player_id = ${playerId}`));
+  if (!rec.step('round 4: popped, the player\'s share in the database', share > 0, share)) return false;
+  const round4 = await settle(page, rec, 'round 4', { gn: gn4, since: since4, rules, playerId, stakes: {}, tickets: { [six.index]: { numbers: six.numbers, amount: six.amount } }, before, share });
+  if (!round4) return false;
+  const pfe4 = round4.pfe;
+  rec.step('round 4: pfe tells the share and the numbers (jpw + jpn), the notice (jpp), the meters after it (ja)',
+    String(pfe4.data.jpw ?? '').startsWith('6:') && Math.floor(100 * Number(String(pfe4.data.jpw).split(':')[1])) === share
+      && pfe4.data.jpn === JACKPOT_SIX.join(',') && String(pfe4.data.jpp ?? '').startsWith('6|') && pfe4.data.ja === `6:${pool(6)},8:${pool(8)}`,
+    { jpw: pfe4.data.jpw, jpn: pfe4.data.jpn, jpp: pfe4.data.jpp, ja: pfe4.data.ja, share });
+  rec.step('round 4: the client\'s jackpot screen shows the share and the six', await waitFor(page, (e) => {
+    const screen = window.__kn.jackpots.screens.at(-1);
+    return Boolean(screen && screen.coins === e.share && JSON.stringify(screen.numbers) === JSON.stringify(e.six));
+  }, { share, six: JACKPOT_SIX }, STEP_MS), await page.evaluate(() => window.__kn.jackpots.screens));
+  rec.step('round 4: the client\'s JP6 notice names the player with its share', await waitFor(page, (e) => {
+    const notice = window.__kn.jackpots.notices.filter((n) => n.tier === 6).at(-1);
+    return Boolean(notice && notice.players.some((p) => p.coins === e.share));
+  }, { share }, STEP_MS), await page.evaluate(() => window.__kn.jackpots.notices));
+  rec.step('round 4: the JP6 meter back at its seed (and this round\'s part in JP8 only)', pool(6) === 50_000_000, pool(6));
+  await shot(page, rec, 'round-4-jackpot');
+
+  let rows = 1;
+  if (VIRTUAL) {
+    // ---- Round 5: JP8 on a ticket of the virtual table's — the player holds none.
+    const betting5 = await rec.next('in', 'tsu', (d) => phaseOf(d) === 1 && d.gn !== gn4, rec.now() - 5_000, ROUND_MS);
+    if (!rec.step('round 5: bets open', betting5)) return false;
+    const gn5 = betting5.data.gn;
+    const since5 = rec.now();
+    const eightBefore = round4.balance;
+    await sleep(8_000);
+    const asked5 = ask(8);
+    if (!rec.step('round 5: the admin\'s JP8 ask stands for the round', asked5.id > 0 && `#${asked5.gn}` === gn5, asked5)) return false;
+    const pfe5 = await rec.next('in', 'pfe', (d) => d.gn === gn5, since5, ROUND_MS);
+    const names = psql(`SELECT count(*) || ' ' || count(*) FILTER (WHERE s.wallet) FROM game.jackpot_share AS s JOIN game.jackpot_pop AS p ON p.id = s.pop_id WHERE p.game_id = 4158 AND p.gn = ${gn5.slice(1)} AND p.status = 2`);
+    rec.step('round 5: popped on the virtual table\'s names alone', /^[1-9]\d* 0$/.test(names), names);
+    rec.step('round 5: pfe tells the notice (jpp, JP8), no share of the player\'s (no jpw, no jpn)', pfe5 && String(pfe5.data.jpp ?? '').startsWith('8|') && pfe5.data.jpw === undefined && pfe5.data.jpn === undefined, pfe5?.data);
+    rec.step('round 5: the client\'s JP8 notice', await waitFor(page, () => window.__kn.jackpots.notices.some((n) => n.tier === 8 && n.players.length > 0), null, STEP_MS), await page.evaluate(() => window.__kn.jackpots.notices));
+    rec.step('round 5: the player\'s money untouched', balanceOf(playerId) === eightBefore, balanceOf(playerId));
+    await shot(page, rec, 'round-5-jackpot');
+    rows = 2;
+  }
+
+  // The history popup: the pops, newest first, the player's own marked.
+  const since = rec.now();
+  await page.evaluate(() => window.__kn.fire('SHOW_JP_HISTORY_POPUP'));
+  const shown = await waitFor(page, (n) => (window.__kn.jackpotHistoryRows() ?? []).length === n, rows, STEP_MS);
+  const history = await page.evaluate(() => window.__kn.jackpotHistoryRows());
+  const call = rec.calls.find((c) => c.atMs >= since && c.path === '/cc30/jackpothistory/rng');
+  rec.step('the jackpot history popup: answered 200, a row a pop, JP6 marked the player\'s',
+    shown && call?.status === 200 && history.some((r) => r.gn === gn4 && r.jp6 && !r.jp8 && r.mine) && (!VIRTUAL || history[0].jp8 && !history[0].mine), history);
+  await shot(page, rec, 'popup-jackpot-history');
+  await page.evaluate(() => window.__kn.closePopups());
+  rec.step('the jackpots\' books: every popped share of a real player paid once, by the house', psql('SELECT count(*) FROM game.jackpot_pop AS p WHERE p.game_id IN (4156, 4158) AND p.status = 2 AND EXISTS (SELECT 1 FROM game.jackpot_share AS s WHERE s.pop_id = p.id AND s.wallet) AND (SELECT count(*) FROM ledger.transaction AS t WHERE t.reference_kind = 24 AND t.reference_id = p.id) <> 1') === '0');
+  return true;
 }
 
 async function main() {

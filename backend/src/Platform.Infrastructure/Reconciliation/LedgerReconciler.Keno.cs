@@ -87,6 +87,32 @@ public sealed partial class LedgerReconciler
             }
         }
 
+        // The tiers each round popped (V243: a pool is 10 x the game + the tier): a ticket of a popped tier the balls hold in full is a winner of
+        // the pop, paid by its share (KenoPopSharedEveryWinningTicket), not a violation.
+        var popped = new Dictionary<long, HashSet<JackpotTier>>();
+        await using (var command = new NpgsqlCommand(
+            """
+            SELECT p.round_id, p.gate
+              FROM game.jackpot_pop AS p
+              JOIN game.keno_round AS r ON r.id = p.round_id AND p.game_id = r.game_id * 10 + p.gate
+             WHERE p.status = 2 AND p.round_id = ANY ($1)
+            """,
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(ids.Clone());
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!popped.TryGetValue(reader.GetInt64(0), out var tiers))
+                {
+                    popped[reader.GetInt64(0)] = tiers = [];
+                }
+
+                tiers.Add((JackpotTier)reader.GetInt16(1));
+            }
+        }
+
         long broken = 0;
         var listed = 0;
         foreach (var (id, round) in rounds.OrderBy(pair => pair.Key))
@@ -97,14 +123,15 @@ public sealed partial class LedgerReconciler
                 var balls = Draw.Of(round.Balls.Select(ball => (int)ball));
                 var given = RoundRules.Settle(balls, round.Bets, round.Tickets).Players.ToDictionary(player => player.PlayerId, player => player.Returned);
                 var wrong = round.Stored.Where(stored => given.GetValueOrDefault(stored.Key, -1) != stored.Value).ToList();
-                if (Jackpots.Hit(balls, round.Tickets) is { Count: > 0 } jackpots)
+                var tiers = popped.GetValueOrDefault(id);
+                if (Jackpots.Hit(balls, round.Tickets).Where(hit => tiers is null || !tiers.Contains(hit.Tier)).ToList() is { Count: > 0 } jackpots)
                 {
                     // The rules pay such a ticket nothing and the stored return agrees: only this tells that a jackpot ticket was hit in full
-                    // while the jackpots do not pop — what the close never draws.
+                    // while its jackpot did not pop — what the close never draws.
                     detail = string.Create(
                         CultureInfo.InvariantCulture,
                         $"Keno round {id} on {balls}: ticket {jackpots[0].Ticket.TicketId} of player {jackpots[0].Ticket.PlayerId} hits a jackpot in full "
-                        + $"({jackpots.Count} such tickets) while the jackpots do not pop: the rules paid it nothing");
+                        + $"({jackpots.Count} such tickets) while its jackpot did not pop: the rules paid it nothing");
                 }
                 else if (wrong.Count > 0)
                 {
@@ -140,6 +167,31 @@ public sealed partial class LedgerReconciler
                 $"{broken - listed} more violations of {ReconciliationCheck.KenoRoundGotWhatItsBallsSay} are not listed"));
         }
     }
+
+    // A popped Keno jackpot (V243: pool 10 x the game + the tier) against its round's tickets of the tier the balls hold in full, player by player, both
+    // ways: each player holding such tickets has a real player's share on exactly their summed price, and no real player's share is of anyone else.
+    // Read while the round is there (the compaction removes it with its tickets).
+    private const string KenoPopTicketsSql = """
+        SELECT p.id,
+               format('Keno jackpot pop %s (round %s, JP%s): player %s holds %s on tickets of the tier the balls hold in full, its real player''s share a stake of %s',
+                      p.id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0)),
+               count(*) OVER ()
+          FROM game.jackpot_pop AS p
+          JOIN game.keno_round AS r ON r.id = p.round_id AND p.game_id = r.game_id * 10 + p.gate
+         CROSS JOIN LATERAL (
+               SELECT coalesce(t.player_id, s.player_id) AS player_id, t.staked, s.stake
+                 FROM (SELECT ticket.player_id, sum(ticket.amount) AS staked
+                         FROM game.keno_ticket AS ticket
+                        WHERE ticket.round_id = p.round_id AND cardinality(ticket.numbers) = p.gate AND ticket.numbers <@ r.balls
+                        GROUP BY ticket.player_id) AS t
+                 FULL JOIN (SELECT x.player_id, x.stake
+                              FROM game.jackpot_share AS x
+                             WHERE x.pop_id = p.id AND x.wallet) AS s ON s.player_id = t.player_id) AS d
+         WHERE p.status = 2
+           AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
+         ORDER BY p.id
+         LIMIT $1
+        """;
 
     // A Keno round settled or refunded has emptied its escrow.
     private static readonly string KenoEndedRoundEscrowSql = $$"""

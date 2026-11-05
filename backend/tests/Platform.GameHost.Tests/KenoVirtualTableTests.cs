@@ -29,6 +29,37 @@ public sealed class KenoVirtualTableTests
     private static KenoVirtualRound Draw(long roundId, IReadOnlyList<KenoCrowdName> guests, double fullness, int seats, IReadOnlyList<int>? hot = null) =>
         KenoVirtualPlan.ForRound(roundId, RoundSchedule.Approved.Betting, KenoNarrator.BettingEvery, guests, fullness, seats, 0, GateLimits.Approved, hot ?? Hot, MoneyOf);
 
+    /// <summary>
+    /// 🔴 The crowd's tickets are named for a pop (docs/THIET-KE-KENO.md §4.15): each under one of the round's guests, drawn from the round's id among them
+    /// in id order — the same on hosts whose players take different seats —; what the close takes is every frame's tickets with those names. No guest:
+    /// the tickets stay the crowd's, and the close takes none.
+    /// </summary>
+    [Fact]
+    public void The_crowds_tickets_are_named_alike_on_every_host_and_the_close_takes_them_all()
+    {
+        var guests = Names(40);
+        var names = guests.ToDictionary(guest => guest.PlayerId, guest => guest.DisplayName);
+        for (long roundId = 1; roundId <= 50; roundId++)
+        {
+            var here = Draw(roundId, guests, 1, 7);
+            var there = Draw(roundId, guests, 1, 2);
+            var shown = KenoVirtualPlan.ShownToTheClose(here);
+            Assert.Equal(here.Frames.Sum(frame => frame.Tickets.Count), shown.Tickets.Count);
+            Assert.Equal(
+                shown.Tickets.Select(ticket => (ticket.PlayerId, ticket.DisplayName, ticket.Index, string.Join(',', ticket.Numbers), ticket.Amount)),
+                KenoVirtualPlan.ShownToTheClose(there).Tickets.Select(ticket => (ticket.PlayerId, ticket.DisplayName, ticket.Index, string.Join(',', ticket.Numbers), ticket.Amount)));
+            Assert.All(shown.Tickets, ticket => Assert.Equal(names[ticket.PlayerId], ticket.DisplayName));
+            Assert.Equal(Enumerable.Range(1, shown.Tickets.Count), shown.Tickets.Select(ticket => ticket.Index));
+        }
+
+        // Spread over the guests, not heaped on a few: of 50 rounds' some 3,000 tickets, every one of the 40 names holds some.
+        Assert.Equal(40, Enumerable.Range(1, 50).SelectMany(roundId => KenoVirtualPlan.ShownToTheClose(Draw(roundId, guests, 1, 7)).Tickets).Select(ticket => ticket.PlayerId).Distinct().Count());
+
+        var nobody = Draw(7, [], 1, 0);
+        Assert.All(nobody.Frames.SelectMany(frame => frame.Tickets), ticket => Assert.Equal(KenoNarration.CrowdBettor, ticket.PlayerId));
+        Assert.Empty(KenoVirtualPlan.ShownToTheClose(nobody).Tickets);
+    }
+
     [Fact]
     public void A_round_is_drawn_from_its_id_the_same_on_every_host()
     {
@@ -82,7 +113,7 @@ public sealed class KenoVirtualTableTests
             var tickets = round.Frames.SelectMany(frame => frame.Tickets).ToList();
             Assert.Equal(Enumerable.Range(1, tickets.Count).Select(i => (long)i), tickets.Select(ticket => ticket.TicketId));
             Assert.All(tickets, ticket => Assert.True(
-                ticket.PlayerId == KenoNarration.CrowdBettor && ticket.Numbers.Count is 6 or 8 && ticket.Numbers.Distinct().Count() == ticket.Numbers.Count
+                richestFirst.Any(guest => guest.PlayerId == ticket.PlayerId) && ticket.Numbers.Count is 6 or 8 && ticket.Numbers.Distinct().Count() == ticket.Numbers.Count
                 && ticket.Numbers.All(global::Games.Keno.Balls.IsBall) && ticket.Amount >= RoundRules.LeastTicket && ticket.Amount % RoundRules.StakeUnit == 0,
                 string.Join(',', ticket.Numbers)));
             betting += bets.Count > 0 ? 1 : 0;

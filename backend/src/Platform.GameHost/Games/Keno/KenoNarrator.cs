@@ -38,6 +38,7 @@ internal sealed partial class KenoNarrator(
     KenoVirtualTable shown,
     KenoBotChatter chatter,
     KenoHistoryStore history,
+    KenoJackpot jackpot,
     Cc30Sockets sockets,
     Cc30Clock clock,
     KenoOptions options,
@@ -77,6 +78,10 @@ internal sealed partial class KenoNarrator(
     private long _closedToldFor;
     private int _closed;
     private long? _rosterReadAt;
+
+    // The jackpots' meters as last told: read when a round begins and once it is paid — never in between, so a pop is not given away by a meter
+    // dropping before its balls fall. Null while the jackpots are off.
+    private KenoJackpotMeters? _meters;
 
     // The game's switch as this host last read it, refreshed every couple of seconds OFF the narrator loop (as Sicbo's).
     private readonly Platform.GameHost.Tables.GameSwitchCache _switch = new(switches, [options.GameId], time, logger);
@@ -244,6 +249,12 @@ internal sealed partial class KenoNarrator(
             var thisOne = round.Balls is { } balls && results.Count > 0 && results[0].Order.SequenceEqual(balls.Order);
             _facts = KenoNarration.Facts(options, [.. results.Skip(thisOne ? 1 : 0).Take(KenoNarration.ResultsRead)]);
             await SeatAsync(round, stop);
+            // Only before the close: a host that first sees the round once its bets are closed would read a pool its close may have popped back to
+            // the seed — told before the balls fall. It tells no meter until the round is paid.
+            if (phase <= KenoPhase.Betting)
+            {
+                _meters = await jackpot.MetersAsync(_meters, stop);
+            }
             // Bets made before this host first saw the round (it started in the middle of one) are not told as new.
             _lastBetId = 0;
             _betsPrimed = phase == KenoPhase.Start;
@@ -284,7 +295,7 @@ internal sealed partial class KenoNarrator(
         }
 
         _boardText = KenoFrames.TicketBoard(_board);
-        var next = new KenoView(round, phase, starts, end, gateTotals, _facts!, _board, reveal, wins);
+        var next = new KenoView(round, phase, starts, end, gateTotals, _facts!, _board, reveal, wins, Meters: _meters);
         var state = TableState(next, clock.NextVersion());
         next = next with { TableVersion = state.Version };
         Volatile.Write(ref _view, next);
@@ -308,6 +319,15 @@ internal sealed partial class KenoNarrator(
             // Before the read inside it, which may fail: the view already holds this phase, so no later step tells it again.
             chatter.Finished(round.Id, next.Wins!);
             shown.Paid(round);
+            // The jackpots after the round — its pop, if it popped, and the meters — read within a budget and never failing the step: the round is told
+            // without them past it.
+            if (await jackpot.FinishedAsync(round.Id, _meters, stop) is { } told)
+            {
+                _meters = told.Meters;
+                next = next with { Meters = _meters, Jackpot = told };
+                Volatile.Write(ref _view, next);
+            }
+
             await FinishAsync(next, stop);
         }
         else if (round.Status is KenoRoundStatus.Voiding or KenoRoundStatus.Voided)
@@ -402,7 +422,8 @@ internal sealed partial class KenoNarrator(
             (int)view.Phase,
             view.StartsMilliseconds,
             view.EndMilliseconds,
-            view.GateTotals);
+            view.GateTotals,
+            view.Meters);
     }
 
     /// <summary>
@@ -434,7 +455,8 @@ internal sealed partial class KenoNarrator(
             view.EndMilliseconds,
             view.Reveal ?? throw new InvalidOperationException("Only a view of phase 3 or 4 has its balls."),
             view.Wins ?? throw new InvalidOperationException("Only a settled round's phase 4 has its wins."),
-            playerId);
+            playerId,
+            view.Jackpot);
     }
 
     /// <summary><c>psu</c> when the seats or the count changed, at most every <see cref="SeatsEvery"/>.</summary>

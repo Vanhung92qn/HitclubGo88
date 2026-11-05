@@ -126,14 +126,49 @@ public sealed class KenoResultAdminTests(PostgresFixture fixture)
         Assert.Equal((55, 0L, 0L, 0L, false), (preview.Total, preview.Staked, preview.Returned, preview.HouseNet, preview.HitsAJackpot));
     }
 
+    /// <summary>
+    /// The jackpot ask (V243) through the admin host: refused, audited and nothing written while the game's jackpots do not run — an ask no close reads
+    /// would stand for ever —; with them on, the function's answer (no round taking bets: 'closed'), audited; the board says whether they run.
+    /// </summary>
+    [Fact]
+    public async Task The_jackpot_ask_runs_only_while_the_jackpots_do_and_every_ask_is_audited()
+    {
+        await using (var off = await Harness.CreateAsync(fixture))
+        {
+            var actor = await off.InsertAdminAsync();
+            var refused = await off.Admin.AskJackpotAsync(Keno, 6, actor, "smokeadmin", null, Ip, Ct);
+            Assert.Equal(JackpotPopAskResult.Disabled, refused.Result);
+            Assert.Equal(0L, await off.Db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop"));
+            Assert.Equal(
+                """{"tier": 6, "reason": "jackpot_off"}""",
+                await off.Db.ScalarAsync<string>("SELECT detail::text FROM audit.event WHERE action = 'jackpot.pop.refused'"));
+            var board = JsonNode.Parse(await off.Admin.TableAsync(Keno, Ct))!;
+            Assert.False((bool)board["jackpot"]!["on"]!);
+            Assert.Equal("6:50000000,8:500000000", string.Join(',', board["jackpot"]!["pools"]!.AsArray().Select(pool => $"{(int)pool!["tier"]!}:{(long)pool["amount"]!}")));
+        }
+
+        await using var on = await Harness.CreateAsync(fixture, jackpot: true);
+        var admin = await on.InsertAdminAsync();
+        var closed = await on.Admin.AskJackpotAsync(Keno, 8, admin, "smokeadmin", "thử", Ip, Ct);
+        Assert.Equal((JackpotPopAskResult.NotAsked, "closed"), (closed.Result, closed.Refused));
+        Assert.Equal(
+            """{"tier": 8, "refused": "closed"}""",
+            await on.Db.ScalarAsync<string>("SELECT detail::text FROM audit.event WHERE action = 'jackpot.pop.not_asked'"));
+        Assert.True((bool)JsonNode.Parse(await on.Admin.TableAsync(Keno, Ct))!["jackpot"]!["on"]!);
+    }
+
     private sealed class Harness : IAsyncDisposable
     {
-        private Harness(TestDatabase db, bool registrationOpen)
+        private Harness(TestDatabase db, bool registrationOpen, bool jackpot)
         {
             Db = db;
             Backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
             var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.RegistrationOpenKey] = registrationOpen ? "true" : "false" })
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [IdentityOptions.RegistrationOpenKey] = registrationOpen ? "true" : "false",
+                    ["Jackpot:Games:415:Enabled"] = jackpot ? "true" : "false",
+                })
                 .Build();
             Admin = new KenoResultAdmin(Backoffice, configuration);
         }
@@ -144,8 +179,8 @@ public sealed class KenoResultAdminTests(PostgresFixture fixture)
 
         public KenoResultAdmin Admin { get; }
 
-        public static async Task<Harness> CreateAsync(PostgresFixture fixture, bool registrationOpen = false) =>
-            new(await fixture.CreateDatabaseAsync(), registrationOpen);
+        public static async Task<Harness> CreateAsync(PostgresFixture fixture, bool registrationOpen = false, bool jackpot = false) =>
+            new(await fixture.CreateDatabaseAsync(), registrationOpen, jackpot);
 
         public async Task<long> InsertAdminAsync()
         {

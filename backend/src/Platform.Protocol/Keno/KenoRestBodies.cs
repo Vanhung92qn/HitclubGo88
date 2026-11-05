@@ -48,6 +48,12 @@ public sealed record KenoWinner(string DisplayName, long WinAmount, string Avata
 /// <summary>A saved set of numbers, and those of them in the last result (<c>matchNum</c>).</summary>
 public sealed record KenoSavedSet(IReadOnlyList<int> Numbers, IReadOnlyList<int> Matched);
 
+/// <summary>A popped jackpot as a row of the jackpot history shows it (§7.4): when it popped, its round, its amount, its tier, its round's ten balls, its winners.</summary>
+public sealed record KenoJackpotHistoryRow(long TimeMilliseconds, long GameNumber, long Amount, int Tier, IReadOnlyList<int> Balls, IReadOnlyList<KenoJackpotHistoryWinner> Winners);
+
+/// <summary>A winner in a jackpot history row: its share in whole coins and the numbers of the ticket it won with.</summary>
+public sealed record KenoJackpotHistoryWinner(long PlayerId, string DisplayName, long Won, IReadOnlyList<int> Numbers);
+
 /// <summary>
 /// The bodies of Keno's REST answers under API_URL (docs/HOP-DONG-KENO.md §7), each the <c>{data: …}</c> every cc30 call answers with — but the
 /// jackpot history's — every name as the client reads it. Money is in WHOLE coins here: the popups print amounts as they come. Client sources
@@ -157,6 +163,55 @@ public static class KenoRestBodies
     /// popup reads <c>total</c> and <c>data</c> off the answer itself. None while the jackpots do not run: "Chưa có dữ liệu Lịch Sử Hũ."
     /// </summary>
     public static JsonObject NoJackpotHistory() => new() { ["total"] = 0, ["data"] = new JsonArray() };
+
+    /// <summary>
+    /// <c>jackpothistory/rng</c> with pops: {total, data[]} — each row {time (epoch ms), gn, jpAmt (whole coins), jpType (MAJOR = JP6, GRAND = JP8), extDt
+    /// {result: the round's ten balls}, pl[] {dn, winAmt (whole coins), isCU (the caller's own), extDt {betNumbers: [its ticket's numbers]}}} (PJ:233-282).
+    /// 🔴 A row without its balls is dropped by the popup (PJ:242) and a name without its numbers throws in it (PJ:274): neither is written.
+    /// </summary>
+    public static JsonObject JackpotHistory(long total, IReadOnlyList<KenoJackpotHistoryRow> newestFirst, long callerId)
+    {
+        ArgumentNullException.ThrowIfNull(newestFirst);
+        if (newestFirst.Count > KenoWire.JackpotHistoryPage)
+        {
+            throw new ArgumentException($"The popup has {KenoWire.JackpotHistoryPage} rows: a fifth throws (PJ:198-206).", nameof(newestFirst));
+        }
+
+        var data = new JsonArray();
+        foreach (var row in newestFirst)
+        {
+            if (row.Balls.Count != 10)
+            {
+                throw new ArgumentException($"A jackpot's row shows its round's ten balls; pop of #{row.GameNumber} has {row.Balls.Count}.", nameof(newestFirst));
+            }
+
+            var winners = new JsonArray();
+            foreach (var winner in row.Winners)
+            {
+                winners.Add(new JsonObject
+                {
+                    ["dn"] = winner.DisplayName,
+                    ["winAmt"] = winner.Won,
+                    ["isCU"] = winner.PlayerId == callerId,
+                    ["extDt"] = new JsonObject { ["betNumbers"] = new JsonArray(Numbers(winner.Numbers)) },
+                });
+            }
+
+            data.Add(new JsonObject
+            {
+                ["time"] = row.TimeMilliseconds,
+                ["gn"] = KenoFrames.GameNumber(row.GameNumber),
+                ["jpAmt"] = row.Amount,
+                ["jpType"] = KenoWire.JackpotType(row.Tier),
+                ["extDt"] = new JsonObject { ["result"] = Numbers(row.Balls) },
+                ["pl"] = winners,
+            });
+        }
+
+        return new JsonObject { ["total"] = total, ["data"] = data };
+
+        static string Numbers(IEnumerable<int> numbers) => string.Join(',', numbers.Select(number => number.ToString(CultureInfo.InvariantCulture)));
+    }
 
     /// <summary>
     /// <c>action/3995/getTablePlayers</c>: data {currPage, totalPage, players} — Sicbo's and Roulette's shape (docs/HOP-DONG-KENO.md §7.6):
