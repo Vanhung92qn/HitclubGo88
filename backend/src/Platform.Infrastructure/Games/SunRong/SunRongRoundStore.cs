@@ -98,7 +98,7 @@ public sealed class SunRongRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     {
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT latest.*, clock.at
+            SELECT latest.*, clock.at, (SELECT j.amount FROM game.jackpot_pool AS j WHERE j.game_id = $1)
               FROM (SELECT clock_timestamp() AS at) AS clock
               LEFT JOIN LATERAL ({SelectRound} WHERE r.game_id = $1 ORDER BY r.gn DESC LIMIT 1) AS latest ON true
             """,
@@ -106,7 +106,10 @@ public sealed class SunRongRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         command.Parameters.Add(Smallint(GameId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-        return new SunRongRoundSeen(reader.IsDBNull(0) ? null : ReadRound(reader), reader.GetFieldValue<DateTimeOffset>(RoundColumnCount));
+        return new SunRongRoundSeen(
+            reader.IsDBNull(0) ? null : ReadRound(reader),
+            reader.GetFieldValue<DateTimeOffset>(RoundColumnCount),
+            reader.IsDBNull(RoundColumnCount + 1) ? null : reader.GetInt64(RoundColumnCount + 1));
     }
 
     public async Task<SunRongRoundRecord?> ReadRoundAsync(long roundId, CancellationToken cancellationToken)
@@ -724,11 +727,16 @@ public sealed class SunRongRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             await totals.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        // 🔴 The deadline held and the bet stamped by ONE reading of the database's clock, in the statement that writes it, under every
+        // lock the request holds (review round 2, finding 2): placed_at is the instant that admitted the bet, so the reconciler holds
+        // every bet to the deadline with it. Past the deadline by now, nothing is written: the request is refused whole.
         await using var bets = context.CreateCommand(
             """
-            INSERT INTO game.sunrong_bet (request_id, round_id, player_id, login_id, gate, amount)
-            SELECT $1, $2, $3, $4, v.gate, v.amount
-              FROM unnest($5::smallint[], $6::bigint[]) WITH ORDINALITY AS v(gate, amount, arrival)
+            INSERT INTO game.sunrong_bet (request_id, round_id, player_id, login_id, gate, amount, placed_at)
+            SELECT $1, $2, $3, $4, v.gate, v.amount, clock.at
+              FROM (SELECT clock_timestamp() AS at) AS clock
+              JOIN game.sunrong_round AS r ON r.id = $2 AND clock.at < r.closes_at
+             CROSS JOIN unnest($5::smallint[], $6::bigint[]) WITH ORDINALITY AS v(gate, amount, arrival)
              ORDER BY v.arrival
             """);
         bets.Parameters.Add(Uuid(request.RequestId));
@@ -737,7 +745,13 @@ public sealed class SunRongRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         bets.Parameters.Add(Bigint(request.LoginId));
         bets.Parameters.Add(Smallints(gates));
         bets.Parameters.Add(Bigints(amounts));
-        if (await bets.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != request.Stakes.Count)
+        var written = await bets.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        if (written == 0)
+        {
+            throw new BetRefusedException(BetRefusal.BettingClosed);
+        }
+
+        if (written != request.Stakes.Count)
         {
             throw new InvalidOperationException($"Sun Rong round {request.RoundId}: the bets of request {request.RequestId} were not all written.");
         }

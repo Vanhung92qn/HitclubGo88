@@ -117,10 +117,10 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // No Sun Rồng bet was taken at or after its round's betting deadline (closes_at), let alone after its close: a bet's transaction
-    // began (placed_at, its now()) before the clock it read under the round's lock said "still open", and the close waits for every
-    // bet holding the row (docs/THIET-KE-SUN-RONG.md §6.6). Held to the deadline, not to the close: a bet taken between the two — a
-    // clock read before the lock — is what it must catch (review round 1, finding 3).
+    // No Sun Rồng bet was taken at or after its round's betting deadline (closes_at): placed_at is the reading of the database's clock
+    // that admitted it, taken in the statement that wrote it, under its locks (SunRongRoundStore.WriteBetAsync; docs/THIET-KE-SUN-RONG.md
+    // §6.6). Held to the deadline, not to the driver's close: a bet admitted between the two is what it must catch (review rounds 1-2).
+    // A round frozen to be refunded before its deadline takes no bet after the freeze (V230's GAM03), and refunds every one it has.
     private const string SunRongBetAfterCloseSql = """
         SELECT r.id,
                format('Sun Rong round %s (#%s): %s bets were placed at or after its betting closed at %s, the first is bet %s',

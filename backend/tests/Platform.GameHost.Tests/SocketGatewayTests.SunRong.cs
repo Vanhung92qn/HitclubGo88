@@ -264,6 +264,31 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(1L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.sunrong_bet"));
     }
 
+    /// <summary>
+    /// The jackpot's meter is taken when a round opens and once it settled, never while it turns (review round 2): the pool moved
+    /// during a spin shows in no table of that spin, and in the result that follows it.
+    /// </summary>
+    [Fact]
+    public async Task The_sun_rong_meter_never_moves_while_the_wheel_turns()
+    {
+        await using var host = await SunRongHostAsync(spin: TimeSpan.FromSeconds(4));
+        var watcher = await host.SignUpAsync("sunrong012", "sunrongshow12");
+        var late = await host.SignUpAsync("sunrong013", "sunrongshow13");
+        await using var first = await XGameAsync(host, watcher, json: true);
+        await SunRongJoinAsync(first);
+        Assert.Equal(50_000_000, (await ReceiveUntilAsync(first, SunRongWire.StartGame))["jackpotAmount"]!.GetValue<long>());
+        await ReceiveUntilAsync(first, SunRongWire.SlotMachineResult);
+
+        Assert.Equal(1, await host.Db.ScalarAsync<int>(
+            "WITH m AS (UPDATE game.jackpot_pool SET amount = 77000000 WHERE game_id = 501 RETURNING 1) SELECT count(*)::int FROM m"));
+        await using var second = await XGameAsync(host, late, json: true);
+        var turning = await SunRongJoinAsync(second);
+
+        Assert.Equal("RESULTING", turning["status"]!.GetValue<string>());
+        Assert.Equal(50_000_000, turning["jackpotAmount"]!.GetValue<long>());
+        Assert.Equal(77_000_000, (await ReceiveUntilAsync(first, SunRongWire.Finish))["jackpotAmount"]!.GetValue<long>());
+    }
+
     /// <summary>The room's count (1967) is told to those in it when it changes.</summary>
     [Fact]
     public async Task Sun_rong_tells_the_room_how_many_are_in_it()
@@ -413,6 +438,12 @@ public sealed partial class SocketGatewayTests
             var outcome = await inner.PlaceBetAsync(request, cancellationToken);
             if (Interlocked.Exchange(ref _lost, 1) == 0)
             {
+                // Only a bet that went in loses its answer: a refused first attempt would prove nothing (review round 2, finding 5).
+                if (outcome is not { Taken: true, AlreadyTaken: false })
+                {
+                    throw new InvalidOperationException($"The first attempt was not taken ({outcome.Refusal}): the test proves nothing.");
+                }
+
                 var key = IdempotencyKey.From($"sr:bet:{request.RoundId}:{request.PlayerId}:{request.RequestId:N}");
                 throw new LedgerOutcomeUnknownException(key, new TimeoutException("The COMMIT went through; its answer was lost."));
             }

@@ -71,7 +71,7 @@ public sealed class SunRongRaceTests(PostgresFixture fixture)
             Assert.Equal(staked, await world.EscrowAsync(round.Id, Ct) ?? 0);
             Assert.Equal(staked / 11_000 * 2, (await world.Store.ReadRoundBetsAsync(round.Id, Ct)).Count);
             Assert.Equal(0, await db.ScalarAsync<long>(
-                $"SELECT count(*) FROM game.sunrong_bet AS b JOIN game.sunrong_round AS r ON r.id = b.round_id WHERE r.id = {round.Id} AND b.placed_at > r.closed_at"));
+                $"SELECT count(*) FROM game.sunrong_bet AS b JOIN game.sunrong_round AS r ON r.id = b.round_id WHERE r.id = {round.Id} AND (b.placed_at >= r.closes_at OR b.placed_at > r.closed_at)"));
             await world.ShiftAsync(round.Id, RoundSchedule.LongestSpin + SunRongWorld.Schedule.Result, Ct);
             Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
             Assert.Equal(0, await world.EscrowAsync(round.Id, Ct) ?? 0);

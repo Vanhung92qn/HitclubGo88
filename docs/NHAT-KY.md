@@ -112,6 +112,22 @@ Mục mới nhất ở trên cùng.
     cần tính tới nén P7b); (5) chưa có trần tổng tiền trả **cả ván** ≤ 2^53 − 1 — không với tới với trần 100 tr/màu; (6) mọi cược của
     một ván xếp hàng ở dòng ký quỹ (như Aviator) — nghẽn chỉ khi đông người thật.
   - Kiểm sau sửa: socket Sun Rồng 10/10, khung dây 27/27, đối soát Sun Rồng 11/11 (bài cược đúng lúc hạn cược). Đột biến lỗi 1 (khoá mới mỗi lần thử) ⇒ bài mất câu trả lời đỏ: đỏ 20.000, số dư trừ hai lần.
+- **Soát đối kháng vòng 2** (agent độc lập, chỉ soi bản vá `c48388b`): **không lỗi tiền**, khoá chung
+    cho mọi lần thử được xác nhận ở mọi đường (cổng chạy handler một lần, từ chối vì ngân sách không chạm kho, client không gửi lại).
+    Sửa thêm:
+    - (lộ kết quả, ngủ tới bước 8) người kể vẫn có hai đường đọc hũ lúc ván quay: kể nốt ván trước khi ván mới đã đóng, và đua giữa câu
+      đọc ván với câu đọc hũ ⇒ số hũ giờ đọc **trong cùng câu** với ván (`SunRongRoundSeen.Pot`) và chỉ dùng khi ván trong ảnh chụp không
+      quay; người kể bỏ hẳn lần đọc hũ riêng (và điểm "sau khởi động lại giữa lúc quay, một lần đọc lỗi ⇒ `jackpotAmount = 0`" mất theo).
+      Bài mới: đổi hũ lúc bánh xe quay ⇒ ảnh chụp lúc quay vẫn số cũ, `1956` số mới. Bài nổ thật làm ở bước 8; bước 8 thêm 501 vào
+      `PublicJackpots.ToldInTheGameAlone` (sảnh `jackpot/all` không được đọc hũ Sun Rồng lúc quay).
+    - (đối soát) `placed_at` mặc định là `now()` — lúc giao dịch **bắt đầu**, trước mọi khoá ⇒ phép kiểm "không cược sau hạn" không bắt
+      được cược nhận muộn bằng một lần đọc đồng hồ cũ. Giờ câu `INSERT` cược tự kiểm hạn và đóng dấu bằng **một** lần đọc
+      `clock_timestamp()`, sau mọi khoá; quá hạn thì không ghi gì và cả lệnh bị từ chối. V230 cấp thêm quyền ghi cột `placed_at` cho
+      `platform_app` (V230 chưa gộp, chưa chạy ở đâu ngoài DB test).
+    - (test) lớp bọc "mất câu trả lời" chỉ nuốt câu trả lời của một cược **đã vào**; bài đua giữ bất biến mới (`placed_at < closes_at`).
+    - Ghi lại, không sửa: ván bị đóng băng trước hạn không được phép kiểm này phủ khoảng [lúc đóng băng, hạn) — trigger GAM03 đã chặn
+      cược sau đóng băng, và ván đó hoàn mọi vị thế.
+  - Kiểm sau sửa vòng 2: lược đồ 10/10, kho 22/22, đua 11/11, đối soát 11/11, người lái 5/5, socket 11/11, log 0 dòng Error. Thử chốt mới hai cách trên bài M5: bỏ lần đọc đồng hồ riêng ⇒ vẫn xanh (câu INSERT một mình chặn); bỏ cả hai ⇒ đỏ.
 
 ---
 

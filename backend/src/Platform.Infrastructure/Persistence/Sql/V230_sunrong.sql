@@ -181,6 +181,8 @@ CREATE TABLE game.sunrong_bet (
     login_id    bigint      NOT NULL,
     gate        smallint    NOT NULL,
     amount      bigint      NOT NULL,
+    -- The database's clock that admitted the bet: the store writes the reading it holds the betting deadline with, in the same
+    -- statement (the reconciler holds every bet to the deadline with it).
     placed_at   timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT uq_sunrong_bet_request_gate UNIQUE (request_id, gate),
     CONSTRAINT fk_sunrong_bet_position FOREIGN KEY (round_id, player_id) REFERENCES game.sunrong_round_player (round_id, player_id),
@@ -325,4 +327,4 @@ GRANT UPDATE (stake, returned) ON game.sunrong_round_player TO platform_app;
 GRANT INSERT (round_id, gate, stake) ON game.sunrong_round_gate TO platform_app;
 GRANT UPDATE (stake) ON game.sunrong_round_gate TO platform_app;
 
-GRANT INSERT (request_id, round_id, player_id, login_id, gate, amount) ON game.sunrong_bet TO platform_app;
+GRANT INSERT (request_id, round_id, player_id, login_id, gate, amount, placed_at) ON game.sunrong_bet TO platform_app;

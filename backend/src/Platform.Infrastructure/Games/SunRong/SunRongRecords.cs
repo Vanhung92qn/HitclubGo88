@@ -58,8 +58,12 @@ public sealed record SunRongRoundRecord(
     public bool IsLive => Status is SunRongRoundStatus.Open or SunRongRoundStatus.Closed or SunRongRoundStatus.Voiding;
 }
 
-/// <summary>The newest round, if any, with the database's clock at the instant it was read.</summary>
-public sealed record SunRongRoundSeen(SunRongRoundRecord? Round, DateTimeOffset Clock);
+/// <summary>
+/// The newest round, if any, with the database's clock and the jackpot's meter, all read in ONE statement: the meter is what it was
+/// when the round was as it reads (a pop puts the pool back at its seed in the very transaction that closes its round).
+/// </summary>
+/// <param name="Pot">The game's jackpot pool (game.jackpot_pool.amount); null when the game has none.</param>
+public sealed record SunRongRoundSeen(SunRongRoundRecord? Round, DateTimeOffset Clock, long? Pot);
 
 /// <summary>A close: whether the round closed, and the turn it closed with.</summary>
 public sealed record SunRongClose(bool Closed, SunRongTurn? Turn);

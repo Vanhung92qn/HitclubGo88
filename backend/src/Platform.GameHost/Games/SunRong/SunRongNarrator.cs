@@ -6,7 +6,6 @@ using System.Text.Json.Nodes;
 using Games.SunRong;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
-using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Hosting;
 using Platform.Protocol.SunRong;
@@ -29,7 +28,6 @@ namespace Platform.GameHost.Games.SunRong;
 internal sealed partial class SunRongNarrator(
     [FromKeyedServices(SunRongGame.GameId)] ISunRongRoundStore store,
     [FromKeyedServices(SunRongGame.GameId)] SunRongHistoryStore history,
-    JackpotStore jackpots,
     IGameSwitches switches,
     DatabaseWork database,
     BalanceReader balances,
@@ -277,7 +275,10 @@ internal sealed partial class SunRongNarrator(
                 if (seen.Round is { } round)
                 {
                     wait = IsNearAMoment(round, seen.Clock) ? NearLook : Look;
-                    await StepAsync(round, seen.Clock, stop);
+                    // 🔴 The meter as the same snapshot holds it, and never from one whose round turns (review round 2, finding 1): a pop
+                    // puts the pool back at its seed in the transaction that closes its round, so a turning round's meter may already
+                    // say it popped.
+                    await StepAsync(round, seen.Clock, round.Status == SunRongRoundStatus.Closed ? null : seen.Pot, stop);
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -312,7 +313,8 @@ internal sealed partial class SunRongNarrator(
     }
 
     /// <summary>One look at the round: what happened since the last is told, in order.</summary>
-    private async Task StepAsync(SunRongRoundRecord round, DateTimeOffset clock, CancellationToken stop)
+    /// <param name="pot">The meter in the snapshot <paramref name="round"/> was read in; null when that round turns, or there is none.</param>
+    private async Task StepAsync(SunRongRoundRecord round, DateTimeOffset clock, long? pot, CancellationToken stop)
     {
         var told = Volatile.Read(ref _told);
         if (round.Id != _roundId)
@@ -321,16 +323,16 @@ internal sealed partial class SunRongNarrator(
             if (!first && _stage is not (Stage.Finished or Stage.Refunded))
             {
                 // The last round's end was not seen — a refund opens the next round at once —: it is told now, before the new one.
-                await EndThePreviousAsync(stop);
+                await EndThePreviousAsync(pot, stop);
             }
 
             var unfinished = !first && _stage is not (Stage.Finished or Stage.Refunded);
             var results = await database.BackgroundAsync(token => history.ReadLastResultsAsync(SunRongWire.MostResults, token), stop);
-            // Read when a round opens, or first seen with its result out; NEVER while it turns (review round 1, finding 2): a pop puts
-            // the pool back at its seed at the close, and a table would show it before the result. Unread, a table leaves it out.
-            if (round.Status == SunRongRoundStatus.Open || (_toldPot < 0 && round.Status != SunRongRoundStatus.Closed))
+            // Taken when a round opens, or first seen with its result out — never while it turns (pot is null then). Untaken, a table
+            // leaves it out.
+            if (pot is { } meter && (round.Status == SunRongRoundStatus.Open || _toldPot < 0))
             {
-                await ReadPotAsync(stop);
+                Volatile.Write(ref _toldPot, meter);
             }
 
             _roundId = round.Id;
@@ -394,7 +396,7 @@ internal sealed partial class SunRongNarrator(
             case SunRongRoundStatus.Settled:
                 if (_stage < Stage.Finished)
                 {
-                    await TellFinishAsync(round, stop);
+                    await TellFinishAsync(round, pot, stop);
                 }
 
                 break;
@@ -412,13 +414,14 @@ internal sealed partial class SunRongNarrator(
     }
 
     /// <summary>The round narrated so far, read again: its result or its refund, if it came to one, told as if seen.</summary>
-    private async Task EndThePreviousAsync(CancellationToken stop)
+    /// <param name="pot">The meter of the snapshot the NEW round was read in: null when that one turns — the last meter told then stands.</param>
+    private async Task EndThePreviousAsync(long? pot, CancellationToken stop)
     {
         var previous = await database.BackgroundAsync(token => store.ReadRoundAsync(_roundId, token), stop);
         switch (previous)
         {
             case { Status: SunRongRoundStatus.Settled }:
-                await TellFinishAsync(previous, stop);
+                await TellFinishAsync(previous, pot, stop);
                 break;
             case { Status: SunRongRoundStatus.Voided }:
                 await TellRefundAsync(previous, stop);
@@ -445,13 +448,18 @@ internal sealed partial class SunRongNarrator(
     /// it (SDBViewController.ts:646-652): each player that bet gets its own line with its balance read NOW, after the settlement; everyone
     /// else the result without a line. Then the meter as it now stands, into every later table.
     /// </summary>
-    private async Task TellFinishAsync(SunRongRoundRecord round, CancellationToken stop)
+    /// <param name="pot">The meter as a snapshot no turning round was in holds it — its value after this round's money — or null: the last told stands.</param>
+    private async Task TellFinishAsync(SunRongRoundRecord round, long? pot, CancellationToken stop)
     {
         var turn = round.Turn ?? throw new InvalidOperationException($"Sun Rong round {round.Id} is settled without its turn.");
         var positions = (await database.BackgroundAsync(token => store.ReadPositionsAsync(round.Id, token), stop))
             .ToDictionary(position => position.PlayerId);
         var golds = await GoldsAsync(round, positions.Keys, stop);
-        await ReadPotAsync(stop);
+        if (pot is { } meter)
+        {
+            Volatile.Write(ref _toldPot, meter);
+        }
+
         _stage = Stage.Finished;
 
         var told = Volatile.Read(ref _told)!;
@@ -462,15 +470,15 @@ internal sealed partial class SunRongNarrator(
         }
 
         Publish(told with { Results = results, Last = new SunRongResultRecord(round.Gn, round.Times.Opens, turn.Spin) });
-        var pot = Math.Max(0, Volatile.Read(ref _toldPot));
+        var shown = Math.Max(0, Volatile.Read(ref _toldPot));
         var version = Interlocked.Increment(ref _version);
-        var plain = new Encoded([Finish(round, turn, pot, null)]);
+        var plain = new Encoded([Finish(round, turn, shown, null)]);
         foreach (var watcher in _watchers.Keys)
         {
             if (positions.TryGetValue(watcher.PlayerId, out var position) && golds.TryGetValue(watcher.PlayerId, out var gold))
             {
                 var line = new SunRongFinishLine(watcher.PlayerId, position.Returned ?? 0, gold, 0);
-                watcher.Offer(version, Encode(watcher.Codec, [Finish(round, turn, pot, line)]), kept: true);
+                watcher.Offer(version, Encode(watcher.Codec, [Finish(round, turn, shown, line)]), kept: true);
             }
             else
             {
@@ -549,22 +557,6 @@ internal sealed partial class SunRongNarrator(
             _roomTold = inRoom;
             _roomToldAt = time.GetTimestamp();
             OfferAll([SunRongFrames.UserCount(inRoom)]);
-        }
-    }
-
-    /// <summary>The meter, read anew; a read that fails keeps the last one told.</summary>
-    private async Task ReadPotAsync(CancellationToken stop)
-    {
-        try
-        {
-            if (await database.BackgroundAsync(token => jackpots.ReadPoolAsync(SunRongGame.GameId, token), stop) is { } pool)
-            {
-                Volatile.Write(ref _toldPot, pool.Amount);
-            }
-        }
-        catch (Exception ex) when (!stop.IsCancellationRequested)
-        {
-            Log.PotUnread(logger, DatabaseWork.Describe(ex));
         }
     }
 
@@ -698,9 +690,6 @@ internal sealed partial class SunRongNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Sun Rong round #{Gn} ended, and its players' balances could not be read for its result (their money is right): {Reason}")]
         public static partial void BalancesUnread(ILogger logger, long gn, string reason);
-
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Sun Rong's jackpot meter could not be read; the last one told stands: {Reason}")]
-        public static partial void PotUnread(ILogger logger, string reason);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Sun Rong's switch could not be read after a round ended; no maintenance line was told: {Reason}")]
         public static partial void SwitchUnread(ILogger logger, string reason);
