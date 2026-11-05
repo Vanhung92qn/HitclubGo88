@@ -151,7 +151,7 @@ Một giao dịch mỗi lệnh:
 2. Sổ cái `PostWithinLockedAsync`: khoá `player_main` và ký quỹ theo `account_id` tăng dần; số dư đọc trong giao dịch.
 3. Tổng của người đó ở màu đó (đọc dưới khoá `player_main`, nên các lệnh của một người xếp hàng) + lệnh ≤ trần.
 4. `INSERT sunrong_bet`, cộng `round_player`, `round_gate`.
-5. `−amount player_main / +amount escrow`; khoá `sr:bet:{round}:{player}:{request}`, `request` 62 bit ngẫu nhiên do server sinh, giữ
+5. `−amount player_main / +amount escrow`; khoá `sr:bet:{round}:{player}:{request}`, `request` là `uuid` ngẫu nhiên host sinh khi lệnh tới (cột `request_id`, như Rồng Hổ), giữ
    nguyên khi thử lại; intent = (màu, số tiền).
 6. `COMMIT` ⇒ `1952 {bs, m}` (tổng của mình ở màu đó, số dư đọc trong giao dịch).
 

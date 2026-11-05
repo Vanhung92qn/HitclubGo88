@@ -35,6 +35,16 @@ Mục mới nhất ở trên cùng.
   MessagePack. Đột biến tên ô (ngoài ngân sách tiền): `timeBetCountdown` → 4 bài đỏ, `wns` → 1 bài đỏ.
   - Cạm bẫy: bộ giải mã mặc định giới hạn 64 giá trị (khung client gửi lên), khung bàn đi xuống vượt ⇒ bài test truyền giới hạn riêng;
     JSON mặc định thoát chữ ngoài ASCII, chuỗi vàng có tiếng Việt so bằng cây JSON đã đọc.
+- **Bước 3 — lược đồ:** V230 `sunrong` (`20261106020000_SunRong`: `sunrong_round` không có kết quả tới bước đóng, kết quả ghi một lần ở
+  1→2 cùng `settles_at`/`ends_at`, màu phải khớp ô theo mảng của bánh xe, 3 viên giống ⇔ nổ hũ của màu bánh xe ⇔ `source` 4;
+  `sunrong_round_player`, `sunrong_round_gate`, `sunrong_bet` khuôn Rồng Hổ; ký quỹ 63; lease, quỹ hũ 501 50 tr / 650 / không trần, công
+  tắc 501 ĐÓNG) và V231 `sunrong_compaction` (`…021000`: năm hàm nén dựng lại từ V201 + tham chiếu 20, diff chỉ có nhánh Sun Rồng).
+  `LedgerPrimitives` 63 / 20; `GameSwitches.StatusSql`, `LedgerCompactor`, `LedgerReconciler.Compaction` thêm dòng. Kiểm trên PG thật:
+  `SunRongSchemaTests` 10/10 (gồm bài so 38 ô của mảng SQL với `Wheel` C#), `LiveMigrationTests` 11, `LedgerSmokeTests` 12,
+  `LedgerCompactionTests` 19, `CardTableSchemaTests` 13, `GameSwitchTests` 35, `GameStatusCoverageTests` 1. Đột biến M3 (bỏ CHECK ván mở
+  có kết quả) ⇒ 2 bài đỏ.
+  - Cạm bẫy: cập nhật giữ nguyên trạng thái (1→1, 2→2) bị kiểm bước chuyển chặn trước (GAM01), không tới kiểm kết quả (GAM02) — như
+    Aviator; `LedgerCompactionTests` đếm số loại của bộ nén nên thêm một số 0.
 
 ---
 

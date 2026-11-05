@@ -60,6 +60,7 @@ public sealed partial class LedgerCompactor(
         (LedgerReferenceKind.TrenDuoiSession, "trenduoi"),
         (LedgerReferenceKind.RouletteRound, "roulette"),
         (LedgerReferenceKind.AviatorRound, "aviator"),
+        (LedgerReferenceKind.SunRongRound, "sunrong"),
         (LedgerReferenceKind.BlackjackRound, "blackjack"),
     ];
 
