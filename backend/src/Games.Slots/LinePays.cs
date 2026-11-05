@@ -6,38 +6,44 @@ namespace Games.Slots;
 public readonly record struct LineRead(long RateBp, bool Pops);
 
 /// <summary>
-/// A big slot's pay table read the way its lines are read (docs/THIET-KE-SLOT-LON.md §3, Q5, Q6): from the first reel
-/// rightwards, as long as the cells run on; the Wild stands for the symbols it may, and runs on its own too; a line pays one
-/// pay, the best of its readings. A run of a symbol holds that symbol at least once, so a run of Wilds alone pays as Wilds.
-/// The table is data: each symbol's pay by the length of its run, as whole multiples of the line's stake.
+/// A big slot's pay table read the way its lines are read (docs/THIET-KE-SLOT-LON.md §3, Q5, Q6, TC1): from the first reel
+/// rightwards, as long as the cells run on; the Wild, if the version has one, stands for the symbols it may, and runs on its own
+/// too; a line pays one pay, the best of its readings. A run of a symbol holds that symbol at least once, so a run of Wilds alone
+/// pays as Wilds. The table is data: each symbol's pay by the length of its run, as whole multiples of the line's stake.
 /// </summary>
 public sealed class LinePays
 {
-    private readonly short _wild;
+    private readonly short? _wild;
     private readonly short _jackpot;
     private readonly HashSet<short> _wildStandsFor;
     private readonly (short Symbol, long[] RateBp)[] _symbols;
     private readonly long[] _wildRateBp;
 
-    /// <param name="wild">The Wild: it runs on its own, and stands for the symbols in <paramref name="wildStandsFor"/>.</param>
+    /// <param name="wild">The Wild: it runs on its own, and stands for the symbols in <paramref name="wildStandsFor"/>. Null for a version without one (Thủy Cung).</param>
     /// <param name="jackpot">The symbol whose full line pops the jackpot; the Wild never stands for it.</param>
     /// <param name="multiples">Each paying symbol, the Wild among them, with its pay by run length (index = length), as whole multiples of the stake; 0 where a run pays nothing.</param>
-    /// <param name="wildStandsFor">The symbols the Wild may stand for: not the jackpot, the scatter or the bonus symbol.</param>
-    public LinePays(short wild, short jackpot, IReadOnlyDictionary<short, int[]> multiples, IEnumerable<short> wildStandsFor)
+    /// <param name="wildStandsFor">The symbols the Wild may stand for: not the jackpot, the scatter or the bonus symbol; none without a Wild.</param>
+    public LinePays(short? wild, short jackpot, IReadOnlyDictionary<short, int[]> multiples, IEnumerable<short> wildStandsFor)
     {
         ArgumentNullException.ThrowIfNull(multiples);
         ArgumentNullException.ThrowIfNull(wildStandsFor);
         _wild = wild;
         _jackpot = jackpot;
         _wildStandsFor = [.. wildStandsFor];
-        if (_wildStandsFor.Contains(jackpot) || _wildStandsFor.Contains(wild))
+        if (wild is null ? _wildStandsFor.Count > 0 : _wildStandsFor.Contains(jackpot) || _wildStandsFor.Contains(wild.Value))
         {
-            throw new ArgumentException("The Wild stands neither for itself nor for the jackpot symbol.", nameof(wildStandsFor));
+            throw new ArgumentException("The Wild stands neither for itself nor for the jackpot symbol; without a Wild, nothing is stood for.", nameof(wildStandsFor));
         }
 
-        if (!multiples.TryGetValue(wild, out var wildMultiples))
+        long[] wildRateBp = [];
+        if (wild is { } theWild)
         {
-            throw new ArgumentException("The Wild has a pay of its own, if only zeros.", nameof(multiples));
+            if (!multiples.TryGetValue(theWild, out var wildMultiples))
+            {
+                throw new ArgumentException("The Wild has a pay of its own, if only zeros.", nameof(multiples));
+            }
+
+            wildRateBp = Rates(wildMultiples);
         }
 
         if (!multiples.ContainsKey(jackpot))
@@ -46,7 +52,7 @@ public sealed class LinePays
             throw new ArgumentException("The jackpot symbol has a row of the table.", nameof(multiples));
         }
 
-        _wildRateBp = Rates(wildMultiples);
+        _wildRateBp = wildRateBp;
         _symbols = [.. multiples.Where(entry => entry.Key != wild).OrderBy(entry => entry.Key).Select(entry => (entry.Key, Rates(entry.Value)))];
     }
 
@@ -72,7 +78,7 @@ public sealed class LinePays
     /// <summary>The best a line's cells read as, from the first reel. Pure: the same cells always read the same.</summary>
     public LineRead Read(ReadOnlySpan<short> cells)
     {
-        var best = At(_wildRateBp, Run(cells, _wild, standsIn: false));
+        var best = _wild is { } wild ? At(_wildRateBp, Run(cells, wild, standsIn: false)) : 0;
         var pops = false;
         foreach (var (symbol, rates) in _symbols)
         {

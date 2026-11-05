@@ -19,7 +19,7 @@ public sealed record PickBonusRound(int Multiplier, IReadOnlyList<short> Items);
 /// before the lamp, and what each prize holds. The client lets the player open them and prints <c>Σ prize × basis</c> "X"
 /// multiplier "=" the money. Prizes are whole multiples of the basis, so no fraction ever reaches the wire.
 /// </summary>
-public sealed class PickBonus
+public sealed class PickBonus : ISlotBonus
 {
     private readonly WeightedSymbols _prizes;
     private readonly WeightedSymbols _picks;
@@ -81,6 +81,9 @@ public sealed class PickBonus
 
     /// <summary>Every item and what it holds, the lamp last: the client's <c>stg</c>, where it looks each item up.</summary>
     public IReadOnlyList<(short Item, int Prize)> Table { get; }
+
+    /// <summary>The table of every round: this bonus's prizes do not change from round to round.</summary>
+    public IReadOnlyList<(short Item, int Prize)> TableOf(PickBonusRound round) => Table;
 
     /// <summary>The prize weights and the round lengths, as data for the return's exact reckoning.</summary>
     public WeightedSymbols Prizes => _prizes;

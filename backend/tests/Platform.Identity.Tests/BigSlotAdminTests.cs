@@ -4,6 +4,7 @@ using System.Text.Json;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
+using Games.Slots.ThuyCung;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Infrastructure.Backoffice;
@@ -23,6 +24,9 @@ namespace Platform.Identity.Tests;
 public sealed class BigSlotAdminTests(PostgresFixture fixture)
 {
     private static readonly IPAddress Ip = IPAddress.Parse("203.0.113.9");
+
+    /// <summary>Thủy Cung's three bottles on line 0, the page's preset: ×1 and a treasure round.</summary>
+    private static readonly short[] TcBottles = [2, 3, 4, 2, 3, 0, 0, 0, 4, 2, 2, 3, 4, 2, 3];
     private static readonly int[] AllLines = [.. Enumerable.Range(0, 25)];
     private static readonly int[] TenLines = [.. Enumerable.Range(0, 10)];
     private static readonly short[] Aces = [7, 6, 8, 8, 8, 5, 5, 5, 5, 5, 7, 6, 8, 8, 8];
@@ -162,6 +166,49 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         Assert.Equal(4, board.RootElement.GetProperty("recent").GetArrayLength());
     }
 
+    [Fact]
+    public async Task Thuy_cung_takes_an_operators_order_and_counts_its_treasure_round_but_has_no_x2_and_no_bot()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        await new GameSwitchStore(h.Db.App).SetAsync(ThuyCungMachine.Gid, open: true, "the tests", null, Ct);
+        var actor = await h.InsertAdminAsync();
+        var a = await h.PlayerAsync();
+
+        // No X2 lever and no bot for it (TC10): refused, nothing written.
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetGambleLoseAsync(ThuyCungMachine.Gid, 2_500, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(ThuyCungMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_lever"));
+        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots"));
+
+        // The page's preset "3 Bonus hàng giữa": the operator's order, laid by the player's next spin. A symbol the game cannot show
+        // is refused.
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(ThuyCungMachine.Gid, a.Username, [.. Enumerable.Repeat((short)7, 15)], actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(ThuyCungMachine.Gid, a.Username, TcBottles, actor, "smokeadmin", Ip, Ct));
+        var treasure = await h.SpinGameAsync(a, ThuyCungMachine.Gid, [.. Enumerable.Range(0, 20)]);
+        Assert.Equal(TcBottles, treasure.Symbols);
+        Assert.True(treasure.BonusWon > 0);
+
+        var now = Vietnam(2026, 11, 5, 12, 0, 0);
+        await h.MovedToAsync(a, now.AddMinutes(-1));
+        var day = new DateOnly(2026, 11, 5);
+        using var watch = JsonDocument.Parse(await h.Admin.WatchAsync(ThuyCungMachine.Gid, now, day, day, Ct));
+        var player = Assert.Single(watch.RootElement.GetProperty("live").GetProperty("players").EnumerateArray());
+        Assert.Equal(ThuyCungMachine.Gid, player.GetProperty("gameId").GetInt16());
+        Assert.Equal((1, 2_000L, 100 + treasure.BonusWon), (player.GetProperty("spins").GetInt32(), player.GetProperty("bet").GetInt64(), player.GetProperty("paid").GetInt64()));
+        var spin = Assert.Single(player.GetProperty("recent").EnumerateArray());
+        Assert.Equal(treasure.BonusWon, spin.GetProperty("bonusWon").GetInt64());
+        var tile = watch.RootElement.GetProperty("games").EnumerateArray().Single(g => g.GetProperty("gameId").GetInt16() == ThuyCungMachine.Gid);
+        Assert.Equal((0, 0, 0, false), (tile.GetProperty("freeSpinsHeld").GetInt32(), tile.GetProperty("gamblesPlaying").GetInt32(), tile.GetProperty("gambleLoseBp").GetInt32(), tile.GetProperty("botsOn").GetBoolean()));
+
+        // The board: the forced spin and its treasure round, its pools, its order applied; no gamble.
+        using var board = JsonDocument.Parse(await h.Admin.BoardAsync(ThuyCungMachine.Gid, day, day, Ct));
+        var forced = Assert.Single(board.RootElement.GetProperty("bySource").EnumerateArray());
+        Assert.Equal((2, 1, 1, treasure.BonusWon), (forced.GetProperty("source").GetInt32(), forced.GetProperty("spins").GetInt32(), forced.GetProperty("bonusRounds").GetInt32(), forced.GetProperty("bonusWon").GetInt64()));
+        Assert.Equal(3, board.RootElement.GetProperty("pools").GetArrayLength());
+        Assert.Equal(0, board.RootElement.GetProperty("gambles").GetProperty("started").GetInt32());
+        Assert.Equal("slot.order.set game:205", await h.Db.ScalarAsync<string>("SELECT string_agg(action || ' ' || target, ' | ' ORDER BY id) FROM audit.event WHERE action = 'slot.order.set'"));
+    }
+
     /// <summary>A jsonb object as compact text, its keys in jsonb's order (shorter first): PostgreSQL's own text has spaces.</summary>
     private static string Compact(JsonElement element) => JsonSerializer.Serialize(element);
 
@@ -222,6 +269,13 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
             }
 
             var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), ThanTaiMachine.Gid, player.Test.Id, player.Test.LoginId, 100, lines);
+            return (await Store.SpinAsync(spin, Ct)).Taken!;
+        }
+
+        /// <summary>A spin of stake 100 of a game as the store spins it: an order an operator set waits for it.</summary>
+        public async Task<SlotSpinTaken> SpinGameAsync(Player player, short game, int[] lines)
+        {
+            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, player.Test.Id, player.Test.LoginId, 100, lines);
             return (await Store.SpinAsync(spin, Ct)).Taken!;
         }
 
