@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
+
+- **Yêu cầu của chủ dự án:** "Gộp và deploy hũ Keno luôn". Nhánh `game/keno` `bbcdacc`: bước I `f5a6f28` + tài liệu.
+- **Gộp:**
+  - Chỉ NHAT-KY xung đột: giữ cả hai.
+  - V243 (`20261106070000_KenoJackpot`) chỉ `CREATE OR REPLACE game.keno_admin_table`, hàm riêng của Keno (V242). Không đụng hàm hay trigger dùng chung.
+- **Lỗi bắt lúc gộp (chưa lên prod):** lần nổ của Keno ghi `jackpot_pop.game_id` là mã hũ, không phải gid (4156 = JP6, 4158 = JP8; gid × 10 + tầng).
+  - Hậu quả: `HistoryWords.RoundCode` ném lỗi, `ServiceOf` trả "Game bài". Lần nổ JP6/JP8 đầu tiên có suất chia vào ví sẽ làm hỏng popup lịch sử, như Aviator.
+  - Sửa: dòng hiện "Keno", mã `KN<gn>`, chữ "Nổ hũ JP6|JP8".
+  - Theory: thêm hai ca, và khẳng định không game nào có mã hũ mà tên rơi về "Game bài".
+  - Đột biến: bỏ dòng `KN` thì hai ca Keno đỏ; khôi phục thì 9/9.
+- **Test sẵn đỏ trên main:** `BauCuaLocThuComposeTests` thiếu 506 (Aviator bật hũ từ `10bd17d`). Đã thêm.
+- **Kiểm (PostgreSQL thật):**
+  - Build cả solution sạch. Web admin build đạt.
+  - Ledger 208/208: mọi lớp Keno, GameHistory, LiveMigration, AdminDefiner, JackpotReconciliation, JackpotCommands, GameSwitch.
+  - GameHost (compose, CrowdCompose, khung Keno) 21/21. Identity JackpotEndpointContract 3/3.
+- **Deploy** (`--without-ci`):
+  - `live api revision` = `8b9a36f`; game-probe PASS 27, 415 đang chạy ván.
+  - Migration `20261106070000_KenoJackpot` đã áp.
+  - Hũ 4156 (mầm 50 tr) và 4158 (mầm 500 tr), trích 100 bps.
+  - `admin_ask_keno_jackpot` thuộc `jackpot_asker`, `keno_admin_table` thuộc `admin_board_reader`; trigger `trg_keno_jackpot_assert_pop` trên `jackpot_pop`.
+  - Env `Jackpot__Games__415__Enabled=false`; 0 lần nổ.
+  - Log 6 phút: 0 lỗi. `reconcile` sạch: 15.893 tài khoản, 707.613 giao dịch.
+- **Bật hũ Keno:** đổi `Jackpot__Games__415__Enabled` thành `"true"` trong `deploy/compose.yml`, thêm 415 vào `BauCuaLocThuComposeTests`, rồi deploy. Làm khi chủ dự án muốn thử.
+
 ## 2026-11-06 — Lịch sử chơi: dòng nổ hũ Aviator ("Nổ hũ cả ván"); LIVE prod `8b1cfa9`
 
 - **Lỗi** (làn Sun Rồng phát hiện khi gộp `main`):
