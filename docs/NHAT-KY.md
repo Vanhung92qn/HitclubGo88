@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1–5 luật thuần → đường tiền → host (nhánh `game/sunrong`, chưa gộp)
+## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1–6 luật thuần → đường tiền → host → sảnh (nhánh `game/sunrong`, chưa gộp)
 
 - **Việc:** làn mới của đợt 6, worktree `H:\game-sunrong`. Hợp đồng `HOP-DONG-SUN-RONG.md` (đọc từ client, prefab, ảnh hướng dẫn) và
   thiết kế `THIET-KE-SUN-RONG.md`. Chủ dự án **"duyệt theo đề xuất"** plan §12 và Q1–Q8 (§13): luật theo ảnh, cược 25 s (~60 s / ván),
@@ -90,6 +90,11 @@ Mục mới nhất ở trên cùng.
   - Cạm bẫy: hoàn tiền xong là ván kế mở **ngay** ⇒ người kể đọc 250 ms một lần không bao giờ thấy trạng thái Voided, `1964` bị nuốt (bài
     e2e bắt được) ⇒ thấy ván mới thì kể nốt ván trước. Phép quét "không lộ" phải cho phép `1956` của **ván trước** (socket vào giữa ván).
     Bài cần ván mở từ đầu thì lấy số phiên từ ảnh chụp `1950` `BETTING`, không chờ `1955` (ván đầu đã mở trước khi socket vào).
+- **Bước 6 — sảnh:** lịch sử chơi chung (popup hồ sơ): `HistoryRounds.SunRongAsync` — dòng `#SR{số} - Đặt Đỏ(10,000), Lục(1,000), Kết quả : Đỏ,
+  Thắng …`, tên màu theo ảnh luật của client (`hd_sdb.png`, "Màu ngọc"), tên dịch vụ "Sun Rồng" (`available-games.json`); `GameHistory`
+  nhận tham chiếu 20. Tệp dùng chung (chỉ thêm dòng): `HistoryRounds.cs`, `GameHistory.cs`, `GameHistoryTests.cs`. `game-status` và công tắc
+  đã có từ bước 3; `game-probe` hỏi game từ DB, không sửa — nhịp Sun Rồng (đóng → quyết toán ≤ 28,5 s, quyết toán → ván kế ≤ 17 s) dưới
+  ngưỡng "đứng yên" 30 s của probe. Kiểm: `GameHistoryTests` 38/38 (bài Sun Rồng: ván thắng một dòng, ván hoàn không có dòng).
 
 ---
 
