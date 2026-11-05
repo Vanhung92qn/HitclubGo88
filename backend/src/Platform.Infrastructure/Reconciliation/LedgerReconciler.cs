@@ -669,6 +669,8 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.KenoGameKeepsItsSchedule, KenoScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectKenoResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoPopSharedEveryWinningTicket, KenoPopTicketsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)

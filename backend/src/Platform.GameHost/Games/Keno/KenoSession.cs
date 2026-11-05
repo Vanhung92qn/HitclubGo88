@@ -528,7 +528,7 @@ internal sealed partial class KenoSession : ICc30Seat
 
         if (view.WinsShown)
         {
-            return KenoFrames.PlayerInFinish(player, view.StartsMilliseconds, view.EndMilliseconds, reveal, view.Wins!);
+            return KenoFrames.PlayerInFinish(player, view.StartsMilliseconds, view.EndMilliseconds, reveal, view.Wins!, view.Jackpot);
         }
 
         var times = view.Round.Times;

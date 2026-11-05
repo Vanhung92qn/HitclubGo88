@@ -29,6 +29,16 @@ public sealed record KenoSettledRound(long Gn, Draw Balls);
 public sealed record KenoCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
 
 /// <summary>
+/// A popped Keno jackpot as its round's last frame and its history show it (docs/THIET-KE-KENO.md §4.15): the core's pop (game.jackpot_pop, its pool the
+/// tier's) and shares, with what V243 keeps beside them — the round's ten balls, each winner's ticket. <see cref="Balls"/> and a winner's
+/// <see cref="KenoJackpotRecordWinner.Numbers"/> are null only for a pop written without them, which no close does.
+/// </summary>
+public sealed record KenoJackpotRecord(long PopId, JackpotTier Tier, long Gn, DateTimeOffset DecidedAt, long Amount, IReadOnlyList<int>? Balls, IReadOnlyList<KenoJackpotRecordWinner> Winners);
+
+/// <summary>A name a Keno pop was shared to: a real player's share (<see cref="Wallet"/>, paid) or a name of the virtual table's; its ticket's numbers.</summary>
+public sealed record KenoJackpotRecordWinner(long PlayerId, string DisplayName, long Won, bool Wallet, IReadOnlyList<int>? Numbers);
+
+/// <summary>
 /// The reads behind Keno's popups (docs/THIET-KE-KENO.md §4.9): a player's settled rounds, the day's top winners, the settled rounds of the
 /// statistics. Read-only, as the runtime role, each one statement bounded by <see cref="ReadStatement"/>. The family's store: the game id is a
 /// parameter.
@@ -193,6 +203,111 @@ public sealed class KenoHistoryStore(NpgsqlDataSource dataSource, short gameId)
 
         return rounds;
     }
+
+    /// <summary>
+    /// A page of the game's popped jackpots, both tiers, newest first, each with its <paramref name="winnersEach"/> largest shares, and how many pops
+    /// there are: the history popup's (docs/HOP-DONG-KENO.md §7.4).
+    /// </summary>
+    public async Task<(IReadOnlyList<KenoJackpotRecord> Pops, long Count)> ReadJackpotHistoryAsync(int skip, int limit, int winnersEach, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(winnersEach, 1);
+        long count;
+        await using (var counting = dataSource.CreateCommand("SELECT count(*) FROM game.jackpot_pop AS p WHERE p.game_id = ANY ($1) AND p.status = 2", ReadStatement))
+        {
+            counting.Parameters.Add(Pools());
+            count = (long)(await counting.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0L);
+        }
+
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.game_id, p.gn, p.decided_at, p.amount, r.balls
+              FROM game.jackpot_pop AS p
+              LEFT JOIN game.keno_jackpot_round AS r ON r.pop_id = p.id
+             WHERE p.game_id = ANY ($1) AND p.status = 2
+             ORDER BY p.id DESC
+             LIMIT $2 OFFSET $3
+            """,
+            ReadStatement);
+        command.Parameters.Add(Pools());
+        command.Parameters.Add(Integer(limit));
+        command.Parameters.Add(Integer(skip));
+        return (await ReadPopsAsync(command, winnersEach, cancellationToken).ConfigureAwait(false), count);
+    }
+
+    /// <summary>Round <paramref name="roundId"/>'s popped jackpot, if it popped, with every share: what its <c>pfe</c> tells.</summary>
+    public async Task<KenoJackpotRecord?> ReadRoundJackpotAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.game_id, p.gn, p.decided_at, p.amount, r.balls
+              FROM game.jackpot_pop AS p
+              LEFT JOIN game.keno_jackpot_round AS r ON r.pop_id = p.id
+             WHERE p.game_id = ANY ($1) AND p.round_id = $2 AND p.status = 2
+            """,
+            ReadStatement);
+        command.Parameters.Add(Pools());
+        command.Parameters.Add(Bigint(roundId));
+        return (await ReadPopsAsync(command, int.MaxValue, cancellationToken).ConfigureAwait(false)).SingleOrDefault();
+    }
+
+    // The pops a command reads (id, pool, gn, decided_at, amount, balls), each with its `winnersEach` largest shares and their tickets.
+    private async Task<List<KenoJackpotRecord>> ReadPopsAsync(NpgsqlCommand command, int winnersEach, CancellationToken cancellationToken)
+    {
+        var pops = new List<(long Id, JackpotTier Tier, long Gn, DateTimeOffset At, long Amount, IReadOnlyList<int>? Balls)>();
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                pops.Add((
+                    reader.GetInt64(0),
+                    KenoJackpots.TierOf(GameId, reader.GetInt16(1)) ?? throw new InvalidOperationException($"Pool {reader.GetInt16(1)} is not one of game {GameId}'s."),
+                    reader.GetInt64(2),
+                    reader.GetFieldValue<DateTimeOffset>(3),
+                    reader.GetInt64(4),
+                    reader.IsDBNull(5) ? null : [.. reader.GetFieldValue<short[]>(5).Select(ball => (int)ball)]));
+            }
+        }
+
+        if (pops.Count == 0)
+        {
+            return [];
+        }
+
+        var winners = pops.ToDictionary(pop => pop.Id, _ => new List<KenoJackpotRecordWinner>());
+        await using (var shares = dataSource.CreateCommand(
+            """
+            SELECT ranked.pop_id, ranked.player_id, ranked.display_name, ranked.won, ranked.wallet, t.numbers
+              FROM (SELECT s.pop_id, s.player_id, s.display_name, s.won, s.wallet,
+                           row_number() OVER (PARTITION BY s.pop_id ORDER BY s.won DESC, s.player_id) AS place
+                      FROM game.jackpot_share AS s
+                     WHERE s.pop_id = ANY ($1)) AS ranked
+              LEFT JOIN game.keno_jackpot_ticket AS t ON t.pop_id = ranked.pop_id AND t.player_id = ranked.player_id
+             WHERE ranked.place <= $2
+             ORDER BY ranked.pop_id, ranked.place
+            """,
+            ReadStatement))
+        {
+            shares.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = pops.Select(pop => pop.Id).ToArray() });
+            shares.Parameters.Add(Integer(winnersEach));
+            await using var reader = await shares.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                winners[reader.GetInt64(0)].Add(new KenoJackpotRecordWinner(
+                    reader.GetInt64(1),
+                    reader.GetString(2),
+                    reader.GetInt64(3),
+                    reader.GetBoolean(4),
+                    reader.IsDBNull(5) ? null : [.. reader.GetFieldValue<short[]>(5).Select(number => (int)number)]));
+            }
+        }
+
+        return [.. pops.Select(pop => new KenoJackpotRecord(pop.Id, pop.Tier, pop.Gn, pop.At, pop.Amount, pop.Balls, winners[pop.Id]))];
+    }
+
+    private NpgsqlParameter Pools() =>
+        new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = KenoJackpots.PoolsOf(GameId).ToArray() };
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 

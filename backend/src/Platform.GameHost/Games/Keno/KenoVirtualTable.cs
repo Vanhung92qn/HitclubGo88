@@ -141,7 +141,7 @@ internal sealed class KenoVirtualTable(KenoCrowd crowd, KenoRoom room, KenoOptio
 
             // The seven richest at the table sit, a player or a guest alike (KenoRoom.Seat).
             var (seats, standingPlayersMoney) = room.SeatsFor([.. _money.Select(guest => new KenoGuest(guest.Key, string.Empty, guest.Value))]);
-            _round = KenoVirtualPlan.ForRound(
+            var plan = KenoVirtualPlan.ForRound(
                 round.Id,
                 round.Times.Closes - round.Times.Betting,
                 KenoNarrator.BettingEvery,
@@ -152,11 +152,19 @@ internal sealed class KenoVirtualTable(KenoCrowd crowd, KenoRoom room, KenoOptio
                 options.Limits,
                 hot,
                 MoneyOf);
+            Volatile.Write(ref _round, plan);
         }
 
-        room.Seat([.. _round.Guests.Select(guest => new KenoGuest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);
+        room.Seat([.. _round!.Guests.Select(guest => new KenoGuest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);
         Count(DueBy(round, now));
     }
+
+    /// <summary>
+    /// What round <paramref name="roundId"/> shows bought by its close, for its jackpots (<see cref="KenoVirtualPlan.ShownToTheClose"/>): the driver's,
+    /// read from the plan alone, the same whenever and on whichever thread it is asked. Nothing for a round this table has not begun.
+    /// </summary>
+    public KenoJackpotClose ShownToTheClose(long roundId) =>
+        Volatile.Read(ref _round) is { } plan && plan.RoundId == roundId ? KenoVirtualPlan.ShownToTheClose(plan) : KenoJackpotClose.Nothing;
 
     /// <summary>The frames of round <paramref name="round"/> over by <paramref name="now"/> and not told yet: told now.</summary>
     public KenoShownBets Take(KenoRoundRecord round, DateTimeOffset now)

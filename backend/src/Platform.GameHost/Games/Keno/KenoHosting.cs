@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Keno;
 using Platform.Infrastructure.Ledger;
 
@@ -25,6 +26,7 @@ internal static class KenoHosting
         services.TryAddSingleton(CrowdUses.From(configuration));
         services.TryAddSingleton(provider => new KenoHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<KenoOptions>().GameId));
+        services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return services
             .AddSingleton(KenoOptions.Approved)
             .AddSingleton(KenoBotOptions.FromConfiguration(configuration))
@@ -40,6 +42,18 @@ internal static class KenoHosting
             .AddSingleton<KenoCrowd>()
             .AddSingleton<KenoVirtualTable>()
             .AddSingleton<KenoBotChatter>()
+            // The game's jackpots JP6 / JP8 (model A version 2, LAB ONLY): on only with the GAME's switch on (Jackpot:Games:415:Enabled) AND public
+            // sign-up explicitly closed; the pools are 4156 / 4158 (KenoJackpots).
+            .AddSingleton(provider => new KenoJackpot(
+                provider.GetRequiredService<KenoOptions>().GameId,
+                JackpotSwitch.Asked(configuration, provider.GetRequiredService<KenoOptions>().GameId),
+                JackpotSwitch.Read(configuration, provider.GetRequiredService<KenoOptions>().GameId),
+                provider.GetRequiredService<JackpotStore>(),
+                provider.GetRequiredService<KenoHistoryStore>(),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<KenoVirtualTable>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<KenoJackpot>>()))
             .AddSingleton<KenoDriver>()
             .AddHostedService(provider => provider.GetRequiredService<KenoDriver>())
             // Before the cc30 sockets' (AddCc30): the round is handed over first, then the sockets are told to go.

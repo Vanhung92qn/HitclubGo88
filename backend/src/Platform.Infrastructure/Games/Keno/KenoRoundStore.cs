@@ -7,6 +7,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
@@ -255,7 +256,22 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
     /// closed when the round is not open, not yet due on the database's clock, or the lease is not held — or was taken only AFTER the close
     /// time: no driver was there, and the round is refunded (<see cref="FreezeMissedCloseAsync"/>).
     /// </summary>
-    public async Task<KenoClose> CloseAsync(KenoLease lease, long roundId, CancellationToken cancellationToken)
+    public Task<KenoClose> CloseAsync(KenoLease lease, long roundId, CancellationToken cancellationToken) =>
+        CloseAsync(lease, roundId, null, cancellationToken);
+
+    /// <summary>
+    /// The close (<see cref="CloseAsync(KenoLease, long, CancellationToken)"/>) deciding the game's jackpot asks in its transaction when
+    /// <paramref name="jackpot"/> is given — the jackpots on (docs/THIET-KE-KENO.md §4.15; the host passes it only in the lab, as the levers) —, with the
+    /// tickets the virtual table showed bought. The asks of both pools are read after the lock, the earliest first: one pop a round. The order of the
+    /// levers (docs/THIET-KE-HU.md §7): a set result first — the asks are then cancelled —, then an ask that can be laid (<see cref="JackpotPops.Plan"/>:
+    /// the balls hold a ticket of its tier in full, never a player's ticket of the other tier) — auto-lose gives way to it —, then auto-lose. Every pool
+    /// takes the round's tickets of its tier, and the popped one is shared to every ticket of its tier the balls hold — the players' as real coins
+    /// (paid at the settlement, <see cref="JackpotStore.PayWalletSharesAsync"/>), the virtual table's names on the history — with the round's balls and
+    /// the winners' numbers kept for the history (V243). Any failure of the jackpots' part throws and the whole close rolls back: balls laid on a
+    /// ticket with no pop written would hold up the settlement (it pays a jackpot hit only to a pop) — the driver then closes plainly, and the next
+    /// close cancels the ask.
+    /// </summary>
+    public async Task<KenoClose> CloseAsync(KenoLease lease, long roundId, KenoJackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         var levers = configuration is not null && IdentityOptions.RegistrationClosed(configuration);
@@ -283,8 +299,10 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
             gn = locked.Gn;
         }
 
-        // Fresh statements: every batch and order the lock waited for has committed, and none can follow it.
+        // Fresh statements: every batch and order the lock waited for has committed, and none can follow it. The jackpots' asks first, held FOR
+        // UPDATE before the levers' savepoint: a pop that can be laid makes auto-lose give way.
         var tickets = await ReadTicketsAsync(new NpgsqlCommand(RoundTicketsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
+        var sight = jackpot is null ? null : await SeeJackpotsAsync(connection, transaction, roundId, tickets, jackpot, cancellationToken).ConfigureAwait(false);
         Draw? balls = null;
         KenoLever? lever = null;
         long? appliedOverride = null;
@@ -293,13 +311,19 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
             await transaction.SaveAsync(LeverSavepoint, cancellationToken).ConfigureAwait(false);
             try
             {
-                (balls, lever, appliedOverride) = await PullLeversAsync(connection, transaction, roundId, gn, tickets, cancellationToken).ConfigureAwait(false);
+                (balls, lever, appliedOverride) = await PullLeversAsync(
+                    connection, transaction, roundId, gn, tickets, autoLose: sight?.Plan is null, cancellationToken).ConfigureAwait(false);
             }
             catch (PostgresException)
             {
                 await transaction.RollbackAsync(LeverSavepoint, cancellationToken).ConfigureAwait(false);
                 (balls, lever, appliedOverride) = (null, null, null);
             }
+        }
+
+        if (balls is null && sight?.Plan is { } laid)
+        {
+            (balls, lever) = (laid.Balls, KenoLever.Jackpot);
         }
 
         balls ??= Jackpots.Avoiding(tickets, Drawer);
@@ -358,17 +382,213 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
             }
         }
 
+        var popped = sight is null
+            ? null
+            : await DecideJackpotsAsync(connection, transaction, roundId, gn, balls, lever, tickets, jackpot!, sight, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new KenoClose(true, balls, lever);
+        return new KenoClose(true, balls, lever, Popped: popped);
     }
 
     /// <summary>
+    /// What the jackpots see of a closing round, after its lock: the asks of both pools for the round, held FOR UPDATE, and the pop the earliest that
+    /// can be laid would make (<see cref="JackpotPops.Plan"/>) — the players' tickets of its tier first, else the virtual table's.
+    /// </summary>
+    private async Task<KenoJackpotSight> SeeJackpotsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, IReadOnlyList<PlacedTicket> tickets, KenoJackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        var asks = new Dictionary<JackpotTier, JackpotPop>();
+        foreach (var tier in KenoJackpots.Tiers)
+        {
+            if (await JackpotStore.ReadAskedWithinAsync(connection, transaction, KenoJackpots.PoolOf(GameId, tier), roundId, cancellationToken).ConfigureAwait(false) is { } ask)
+            {
+                asks[tier] = ask;
+            }
+        }
+
+        var crowd = Shown(jackpot);
+        foreach (var (tier, ask) in asks.OrderBy(entry => entry.Value.Id))
+        {
+            if (JackpotPops.Plan(tier, tickets, crowd, Drawer) is { } plan)
+            {
+                return new KenoJackpotSight(asks, plan, ask.Id);
+            }
+        }
+
+        return new KenoJackpotSight(asks, null, null);
+    }
+
+    /// <summary>The virtual table's tickets as the rules take them: under their names' ids, numbered below every ticket of the database.</summary>
+    private static List<PlacedTicket> Shown(KenoJackpotClose jackpot) =>
+        [.. jackpot.Tickets.Select(ticket => new PlacedTicket(-ticket.Index, ticket.PlayerId, ticket.Index, ticket.Numbers, ticket.Amount))];
+
+    /// <summary>
+    /// The jackpots' part of the close, after the balls are written: an ask that does not pop is cancelled first, with the reason the operator is told
+    /// (a set result laid the balls; the other tier popped; no ticket of its tier could be laid; no ticket of its tier); then each pool takes the round
+    /// (<see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>):
+    /// its tier's tickets, the players' and the virtual table's, add to it, and the popping one is shared to every ticket of its tier the balls hold —
+    /// each player by the sum of its winning tickets, each name by its own —, its results the target's numbers. The pop, with the round's balls and
+    /// each winner's numbers kept for the history; null when nothing popped. Anything amiss throws: the close rolls back whole.
+    /// </summary>
+    private async Task<JackpotPop?> DecideJackpotsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        long roundId,
+        long gn,
+        Draw balls,
+        KenoLever? lever,
+        IReadOnlyList<PlacedTicket> tickets,
+        KenoJackpotClose jackpot,
+        KenoJackpotSight sight,
+        CancellationToken cancellationToken)
+    {
+        var plan = lever == KenoLever.Jackpot ? sight.Plan ?? throw new InvalidOperationException($"Keno round {roundId} was laid for a jackpot with no plan.") : null;
+        var crowd = Shown(jackpot);
+        foreach (var (tier, ask) in sight.Asks)
+        {
+            if (plan is not null && ask.Id == sight.PoppingAsk)
+            {
+                continue;
+            }
+
+            // An ask before the popping one could not be laid (they are tried oldest first); one after it found the round popped. Auto-lose runs only
+            // when no ask can be laid: its round's asks are cancelled for what stopped them, not for it.
+            var reason = lever == KenoLever.SetResult ? JackpotStore.Reasons.ForcedAtClose(gn)
+                : plan is not null && ask.Id > sight.PoppingAsk ? KenoJackpots.Reasons.OnePopARound(gn, tier, plan.Tier)
+                : tickets.Any(ticket => ticket.Numbers.Count == (int)tier) || crowd.Any(ticket => ticket.Numbers.Count == (int)tier) ? KenoJackpots.Reasons.CannotLay(gn, tier)
+                : KenoJackpots.Reasons.NoTicket(gn, tier);
+            await using var cancel = new NpgsqlCommand(
+                $"UPDATE game.jackpot_pop SET status = {(short)JackpotPopStatus.Cancelled}, decided_at = clock_timestamp(), reason = $2 WHERE id = $1 AND status = {(short)JackpotPopStatus.Asked}",
+                connection,
+                transaction);
+            cancel.Parameters.Add(Bigint(ask.Id));
+            cancel.Parameters.Add(Text(reason));
+            if (await cancel.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new InvalidOperationException($"Keno round {roundId}: the jackpot ask {ask.Id} was locked asked and did not end.");
+            }
+        }
+
+        // The winners of the pop, the players' and the names', and the players' display names for their shares.
+        IReadOnlyList<PlacedTicket> winners = plan is null ? [] : JackpotPops.Winners(plan.Tier, balls, tickets);
+        IReadOnlyList<PlacedTicket> shownWinners = plan is null ? [] : JackpotPops.Winners(plan.Tier, balls, crowd);
+        var names = winners.Count == 0
+            ? new Dictionary<long, string>()
+            : await ReadDisplayNamesAsync(connection, transaction, [.. winners.Select(ticket => ticket.PlayerId).Distinct()], cancellationToken).ConfigureAwait(false);
+        JackpotPop? popped = null;
+        foreach (var tier in KenoJackpots.Tiers)
+        {
+            var size = (int)tier;
+            var walletStake = tickets.Where(ticket => ticket.Numbers.Count == size).Sum(ticket => ticket.Amount);
+            var virtualStake = jackpot.Tickets.Where(ticket => ticket.Numbers.Count == size).Sum(ticket => ticket.Amount);
+            var popping = plan?.Tier == tier;
+            var wallets = new Dictionary<int, IReadOnlyList<JackpotStake>>();
+            var shown = new Dictionary<int, IReadOnlyList<JackpotStake>>();
+            if (popping)
+            {
+                wallets[size] = [.. winners.GroupBy(ticket => ticket.PlayerId).OrderBy(player => player.Key)
+                    .Select(player => new JackpotStake(player.Key, names[player.Key], player.Sum(ticket => ticket.Amount), Wallet: true))];
+                shown[size] = [.. shownWinners.GroupBy(ticket => ticket.PlayerId).OrderBy(name => name.Key)
+                    .Select(name => new JackpotStake(name.Key, NameOf(jackpot, name.Key), name.Sum(ticket => ticket.Amount)))];
+            }
+
+            var decided = await JackpotStore.CloseRoundWithinAsync(
+                    connection,
+                    transaction,
+                    KenoJackpots.PoolOf(GameId, tier),
+                    roundId,
+                    gn,
+                    walletStake,
+                    wallets,
+                    forced: false,
+                    new JackpotClose(virtualStake, shown),
+                    _ => plan!.Target,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (popping != decided is { Status: JackpotPopStatus.Popped })
+            {
+                throw new InvalidOperationException(
+                    $"Keno round {roundId}: the JP{size} pool came out {decided?.Status.ToString() ?? "undecided"} for a close that {(popping ? "laid" : "did not lay")} its pop.");
+            }
+
+            if (popping)
+            {
+                popped = decided;
+                await KeepForTheHistoryAsync(connection, transaction, decided!.Id, balls, [.. winners, .. shownWinners], cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return popped;
+    }
+
+    private static string NameOf(KenoJackpotClose jackpot, long playerId) => jackpot.Tickets.First(ticket => ticket.PlayerId == playerId).DisplayName;
+
+    /// <summary>The round's balls and each winner's ticket — the first it bought — as the jackpot's history shows them (V243).</summary>
+    private static async Task KeepForTheHistoryAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long popId, Draw balls, IReadOnlyList<PlacedTicket> winners, CancellationToken cancellationToken)
+    {
+        await using (var round = new NpgsqlCommand("INSERT INTO game.keno_jackpot_round (pop_id, balls) VALUES ($1, $2)", connection, transaction))
+        {
+            round.Parameters.Add(Bigint(popId));
+            round.Parameters.Add(Smallints(balls.Order.Select(ball => (short)ball)));
+            await round.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var first = winners
+            .GroupBy(ticket => ticket.PlayerId)
+            .Select(owner => owner.OrderBy(ticket => ticket.Index).First())
+            .OrderBy(ticket => ticket.PlayerId)
+            .ToList();
+        await using var kept = new NpgsqlCommand(
+            """
+            INSERT INTO game.keno_jackpot_ticket (pop_id, player_id, numbers)
+            SELECT $1, w.player_id, string_to_array(w.numbers, ',')::smallint[]
+              FROM unnest($2::bigint[], $3::text[]) AS w (player_id, numbers)
+            """,
+            connection,
+            transaction);
+        kept.Parameters.Add(Bigint(popId));
+        kept.Parameters.Add(Bigints(first.Select(ticket => ticket.PlayerId)));
+        kept.Parameters.Add(new NpgsqlParameter
+        {
+            NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text,
+            Value = first.Select(ticket => string.Join(',', ticket.Numbers.Order().Select(number => number.ToString(CultureInfo.InvariantCulture)))).ToArray(),
+        });
+        if (await kept.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != first.Count)
+        {
+            throw new InvalidOperationException($"The jackpot pop {popId}: its winners' tickets were not all kept.");
+        }
+    }
+
+    private static async Task<Dictionary<long, string>> ReadDisplayNamesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<long> players, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("SELECT p.id, p.display_name FROM identity.player AS p WHERE p.id = ANY ($1)", connection, transaction);
+        command.Parameters.Add(Bigints(players));
+        var names = new Dictionary<long, string>(players.Count);
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                names[reader.GetInt64(0)] = reader.GetString(1);
+            }
+        }
+
+        return names.Count == players.Count
+            ? names
+            : throw new InvalidOperationException($"Players without a name: {string.Join(", ", players.Where(player => !names.ContainsKey(player)))}.");
+    }
+
+    /// <summary>The asks of a closing round by tier, and the pop the earliest that can be laid makes (<see cref="PoppingAsk"/> its ask), if any.</summary>
+    private sealed record KenoJackpotSight(IReadOnlyDictionary<JackpotTier, JackpotPop> Asks, JackpotPopPlan? Plan, long? PoppingAsk);
+
+    /// <summary>
     /// The admin's levers in the close's transaction, after its lock: the pending set first — laid unless it hits a jackpot ticket in
-    /// full, then cancelled with the reason and the round drawn fairly —, else the auto-lose dial, only with bets or tickets in the round.
-    /// No balls: the round is drawn fairly.
+    /// full, then cancelled with the reason and the round drawn fairly —, else the auto-lose dial, only with bets or tickets in the round,
+    /// and only when <paramref name="autoLose"/>: false when a jackpot ask of the round will be laid (docs/THIET-KE-HU.md §7).
+    /// No balls: the round is drawn fairly (or laid for the jackpot).
     /// </summary>
     private async Task<(Draw? Balls, KenoLever? Lever, long? AppliedOverride)> PullLeversAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, long gn, IReadOnlyList<PlacedTicket> tickets, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, long gn, IReadOnlyList<PlacedTicket> tickets, bool autoLose, CancellationToken cancellationToken)
     {
         long? pendingId = null;
         short[]? pendingBalls = null;
@@ -403,6 +623,11 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
                 throw new InvalidOperationException($"Keno set result {id} was locked pending and did not end.");
             }
 
+            return (null, null, null);
+        }
+
+        if (!autoLose)
+        {
             return (null, null, null);
         }
 
@@ -486,6 +711,17 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
             return false;
         }
 
+        // The round's pop, if it popped with players among its winners: their shares before the round's own money (docs/THIET-KE-HU.md §6), so
+        // the payment frame reads their balances with them in. Its own key: whoever settles the round, whenever, it is paid once. Only a closed
+        // round settles, and only a closed round can have popped (a frozen round never reached its close; a closed one is never refunded).
+        if (settle)
+        {
+            foreach (var pool in KenoJackpots.PoolsOf(GameId))
+            {
+                await JackpotStore.PayWalletSharesAsync(dataSource, ledger, pool, roundId, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         // Which accounts to lock, read before and outside the transaction — nothing more: the transaction reads again.
         var seen = await ReadPlayersOfRoundAsync(roundId, cancellationToken).ConfigureAwait(false);
         var transition = $"""
@@ -565,7 +801,7 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
                         }
 
                         return settle
-                            ? await SettlementPostingsAsync(context, roundId, positions, mains, escrow, house ?? throw new InvalidOperationException("A settlement locks the house capital."), ct).ConfigureAwait(false)
+                            ? await SettlementPostingsAsync(context, GameId, roundId, positions, mains, escrow, house ?? throw new InvalidOperationException("A settlement locks the house capital."), ct).ConfigureAwait(false)
                             : VoidPostings(positions, mains, escrow);
                     },
                     cancellationToken)
@@ -580,6 +816,7 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
 
     private static async Task<IEnumerable<Posting>> SettlementPostingsAsync(
         LedgerTransactionContext context,
+        short gameId,
         long roundId,
         Dictionary<long, long> positions,
         IReadOnlyDictionary<long, AccountId> mains,
@@ -609,12 +846,30 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
             throw new KenoEscrowMismatchException(roundId, "the bets and tickets and the positions do not hold the same stakes");
         }
 
-        // The close never draws balls that hit a jackpot ticket in full while the jackpots do not pop: such a ticket would be paid nothing.
-        // A brake that fails closed (CLAUDE.md rule 16) — and a round stopped here has no way out but an operator's hand: the trigger lets a
-        // closed round go nowhere but settled, and the game opens no round while it is live (docs/THIET-KE-KENO.md §8).
-        if (outcome.Tickets.FirstOrDefault(ticket => ticket.Jackpot is not null) is { } jackpot)
+        // The close draws balls that hit a jackpot ticket in full only when it pops that ticket's tier (docs/THIET-KE-KENO.md §4.15): such a ticket
+        // is paid nothing by the rules, its share of the pop paid before this transaction. So every hit is of a tier the round popped, and the pop's
+        // real players' shares are exactly the hits — player by player, by the sum of their winning tickets — or nothing is paid. A brake that
+        // fails closed (CLAUDE.md rule 16) — and a round stopped here has no way out but an operator's hand: the trigger lets a closed round go
+        // nowhere but settled, and the game opens no round while it is live (docs/THIET-KE-KENO.md §8).
+        var hits = outcome.Tickets.Where(ticket => ticket.Jackpot is not null).ToList();
+        var pops = await ReadPopsOfRoundAsync(context, gameId, roundId, cancellationToken).ConfigureAwait(false);
+        foreach (var tier in KenoJackpots.Tiers)
         {
-            throw new KenoEscrowMismatchException(roundId, $"ticket {jackpot.Ticket.TicketId} hits a jackpot in full while the jackpots do not pop");
+            var hit = hits.Where(ticket => ticket.Jackpot == tier).GroupBy(ticket => ticket.Ticket.PlayerId).ToDictionary(player => player.Key, player => player.Sum(ticket => ticket.Ticket.Amount));
+            if (!pops.TryGetValue(tier, out var shares))
+            {
+                if (hit.Count > 0)
+                {
+                    throw new KenoEscrowMismatchException(roundId, $"{hit.Count} players hold a JP{(int)tier} ticket the balls hit in full while that jackpot did not pop");
+                }
+
+                continue;
+            }
+
+            if (hit.Count != shares.Count || hit.Any(player => !shares.TryGetValue(player.Key, out var stake) || stake != player.Value))
+            {
+                throw new KenoEscrowMismatchException(roundId, $"the JP{(int)tier} pop's real players' shares are not the tickets the balls hit in full");
+            }
         }
 
         await using (var write = context.CreateCommand(
@@ -644,6 +899,38 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
         }
 
         return postings;
+    }
+
+    /// <summary>The tiers the round popped, each with its real players' shares by the stake they were shared on (game.jackpot_share, wallet).</summary>
+    private static async Task<Dictionary<JackpotTier, Dictionary<long, long>>> ReadPopsOfRoundAsync(
+        LedgerTransactionContext context, short gameId, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = context.CreateCommand(
+            $"""
+            SELECT p.game_id, s.player_id, s.stake
+              FROM game.jackpot_pop AS p
+              LEFT JOIN game.jackpot_share AS s ON s.pop_id = p.id AND s.wallet
+             WHERE p.game_id = ANY ($1) AND p.round_id = $2 AND p.status = {(short)JackpotPopStatus.Popped}
+            """);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = KenoJackpots.PoolsOf(gameId).ToArray() });
+        command.Parameters.Add(Bigint(roundId));
+        var pops = new Dictionary<JackpotTier, Dictionary<long, long>>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var tier = KenoJackpots.TierOf(gameId, reader.GetInt16(0)) ?? throw new InvalidOperationException($"Pool {reader.GetInt16(0)} is not one of game {gameId}'s.");
+            if (!pops.TryGetValue(tier, out var shares))
+            {
+                pops[tier] = shares = [];
+            }
+
+            if (!reader.IsDBNull(1))
+            {
+                shares[reader.GetInt64(1)] = reader.GetInt64(2);
+            }
+        }
+
+        return pops;
     }
 
     private static List<Posting> VoidPostings(Dictionary<long, long> positions, IReadOnlyDictionary<long, AccountId> mains, AccountId escrow)
