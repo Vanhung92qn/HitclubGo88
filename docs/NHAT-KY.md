@@ -5,6 +5,50 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lead gộp đợt 6: Xèng (404), Keno (415, bước B–H), Slot lớn Thần Tài (204) vào `main`; dựng lại chuỗi nén P7b
+
+- **Yêu cầu của chủ dự án** (06/11): "Xem có game nào chưa gộp deploy xem", rồi "oke theo đề xuất":
+  - gộp Xèng → Keno (B–H) → Thần Tài vào một lượt deploy;
+  - công tắc ba game để đóng tới khi chủ thử;
+  - sau đó phát hành vá client Xèng.
+- **Chưa gộp:** Sun Rồng (làn đang làm bước 8). Xì Hoàng Gia chưa bắt đầu.
+- **Gộp:** nhánh `work/merge-dot6` trong worktree `H:\merge-dot6`, ba commit gộp `--no-ff` trên `216409e`.
+  - Tệp dùng chung: hai làn cùng thêm khối vào cùng một chỗ.
+    - Giải bằng `git checkout --conflict=diff3`: kiểu so mặc định chia hai khối mới thành mảnh xen kẽ, ghép lại là sai.
+    - Hunk có gốc rỗng: giữ cả hai khối.
+    - Hunk danh sách: hợp lại.
+  - Con số đổi theo: 27 công tắc, 10 bảng Vinh danh ảo, loại ký quỹ 62/64/65, loại tham chiếu 19/21/22.
+- **`SlotSpinStore`** (đường tiền):
+  - giữ nguyên quy tắc của `main` "bot không bao giờ nổ hũ" (V175);
+  - lượt quay dùng dòng của Slot lớn (dòng của lượt miễn phí);
+  - vòng thưởng rút sau phép kiểm đó.
+  - Bài test Slot lớn dựng `SlotBotTerms` không còn `Pop`.
+- **Dấu EF:** `20261106010000_BigSlot` → `20261106010500_BigSlot`.
+  - Lý do: nó xếp trước `20261106010000_TrenDuoiAdminBoard`, đã áp trên prod.
+  - Hai migration không đọc gì của nhau.
+- **Chuỗi nén:** bốn làn đều chép năm hàm nén từ V201 rồi thêm nhánh riêng.
+  - Thứ tự áp theo dấu: V221 (Slot lớn) → V241 (Keno) → V251 (Xèng). Bản áp sau thay hàm của bản trước.
+  - V241 mang thêm V221: nhánh X2 (loại 19, ký quỹ 62), và nhánh lượt quay đã sửa của `report.round_positions` (lượt miễn phí, `bonus_won`).
+  - V251 mang cả V221 lẫn V241.
+  - Cách dựng: `git merge-file --diff3` với V201 làm gốc.
+    - Chú thích, chỉ mục, GRANT: của chính tệp.
+    - CHECK và các danh sách loại: hợp lại.
+    - Thân hàm: thêm nhánh.
+  - Kiểm: mọi dòng thân hàm của V221/V241 đều có trong V251; dòng V241 có mà V251 không có chỉ là DDL riêng của Keno và các danh sách đã hợp.
+- **Kiểm (PostgreSQL thật, `C:\pg-test`):**
+  - Build cả solution: 0 lỗi. Web admin: `tsc` + `vite build` đạt.
+  - Ledger: 248/248, gồm:
+    - migration, quyền admin, công tắc;
+    - mọi lớp nén (Keno, Xèng, Slot lớn, Mini Slot, Aviator, Blackjack, Trên Dưới, Roulette);
+    - đối soát, lịch sử chơi, đường quay slot, bot slot.
+  - Architecture 69/69. GameHost (CrowdCompose, khung Keno/Roulette) 44/44.
+- **Đột biến:** V251 trả về bản của làn Xèng (không mang V221/V241).
+  - `KenoCompactionTests` và `BigSlotCompactionTests` ĐỎ, 3/4. Xèng vẫn xanh.
+  - Khôi phục: 4/4.
+- **Báo các làn:**
+  - Sun Rồng: dấu `20261106020000…` của làn giờ đứng trước dấu đã có trên `main`, phải đổi sang sau `20261106042000`. V231 dựng lại từ V251 mới, mang đủ nhánh 19/21/22.
+  - Thủy Cung (V223): cũng dựng nén từ V251 nếu thay năm hàm này.
+
 ## 2026-11-06 — Trên Dưới: trang chỉnh cầu theo giao diện hệ thống + lãi lỗ ngày/tuần/tháng (V184); bot giữ hũ, nổ chỉ theo lệnh admin (V183) — LIVE prod `1f05a25`, bot TẮT chờ chủ bật
 
 - **Deploy** (chủ dự án: "duyệt", rồi cho phép chạy lệnh deploy):
