@@ -38,6 +38,7 @@ public sealed class DependencyRulesTests
         "src/Games.Slots/Games.Slots.csproj",
         "src/Games.TrenDuoi/Games.TrenDuoi.csproj",
         "src/Games.Blackjack/Games.Blackjack.csproj",
+        "src/Games.Xeng/Games.Xeng.csproj",
     ];
 
     [Fact]

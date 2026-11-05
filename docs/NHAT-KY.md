@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xèng (gid 404): chủ dự án duyệt; A0 chạy thử bundle + luật thuần (bước A0, B; nhánh `game/xeng`, chưa gộp)
+
+- **Duyệt:** chủ dự án "duyệt theo đề xuất" Q1–Q9 (ghi ở `THIET-KE-XENG.md` §10).
+- **A0 — bundle chưa từng chạy:** mở thẳng scene `R3985L` bằng bản build client `84ce661e` (= `main` của repo client, `C:/client-aviator/build/web-mobile`, chỉ
+  đọc) trên Chrome không giao diện riêng qua CDP (Chrome MCP bị phiên khác giữ). Thứ tự nạp bundle tính từ các `System.register` của bản build: `base` →
+  `minigame` → `mock` → `cc-common` → `cc30-xeng-3985` (`deps` của bundle chỉ ghi `main`, `minigame`; thiếu `base` thì `minigame` vỡ, thiếu `mock` thì
+  `cc-common` vỡ). Gọi chính `RollerSymbols3985` của client với `s` và `r` theo hợp đồng: ván thường dừng ở 6,6 s của pha 8 s; LUCKY 3 ô dừng LUCKY ở 9,6 s,
+  ba ô may mắn cách 1,67 / 2,38 / 1,58 s, xong ở 15,24 s của pha 17 s (lần lâu nhất 2,38 s — đúng ước tính, nên 3 s mỗi ô); JACKPOT dừng ở 6,6 s; nhãn `gr`
+  (x15, x20…), thanh `rh` 15 ô, hiệu ứng JACKPOT cuộn tới 3.200.000. Không lỗi console. **Không cần vá client để hiển thị.**
+- **Phát hiện ở cảnh:** ô 10 và 12 có ảnh hiệu ứng chép nhầm của ô bên cạnh (Cam của ô 9, LUCKY của ô 11); ảnh chính là Táo x3 và Dưa hấu, khớp ảnh chụp bàn
+  trong ảnh luật. Server gửi `s` nên ảnh mặc định bị ghi đè; `tools/xeng-diff` nhận loại theo ảnh chính (`resultMap` hoặc `highlightMap`), không cần bảng tay.
+- **Luật thuần `Games.Xeng`:** `Ring` (24 ô), `SymbolKind`, `Gate`, `ScoreSide`, `Paytable` (theo ảnh luật, "1 ăn N" gồm vốn, JACKPOT +10 mọi cửa, Tài/Xỉu 2),
+  `RoundResult` (dựng là kiểm luật), `RingWeights` + `RoundDraw` (bảng §4.1b), `RoundRules.Settle`, `BetAdmission` (danh tính lệnh = `commandId`, trần 50M/200M),
+  `RoundSchedule` (pha 3, 4 theo kết quả), `AutoLose` + `OutcomeClass` (2.502 lớp; hoà thì rút như ván công bằng), `ResultOrder` (lệnh set kết quả).
+- **Kiểm:** `Games.Xeng.Tests` 94 xanh — gồm RTP **liệt kê chính xác bằng phân số `BigInteger`** khớp bộ tính Python độc lập lúc thiết kế (Tài/Xỉu đúng
+  12.520.036/13.000.039), ví dụ JACKPOT của ảnh luật ra đúng 3,2M, 100.000 ván cân từng xu, 2 triệu lần rút đúng trọng số; `tools/xeng-diff` "identical" (24 ô,
+  19 loại, 3 mặt điểm, 10 cửa, thứ tự ô cược, trần); `Platform.Architecture.Tests` 69 xanh (thêm `Games.Xeng` vào danh sách luật thuần).
+- **Đột biến (5/5 đỏ):** ① đổi chỗ hai ô vòng (xeng-diff 2 chỗ lệch + 1 bài đỏ) · ② Táo ×10 → ×11 (4 đỏ) · ③ JACKPOT bỏ ×10 cho Tài/Xỉu (3 đỏ) · ④ điểm 7 trả Tài
+  (5 đỏ) · ⑤ LUCKY cho lặp hình (3 đỏ). Khôi phục, nền lại 94/94.
+- **Cạm bẫy:** auto thua chọn đều trong các lớp hoà sẽ cho LUCKY ở gần như mọi ván bị ép (cược riêng Tài: 1.632/1.666 lớp hoà là LUCKY) ⇒ `AutoLose.Pick` rút
+  ván công bằng tới khi rơi vào tập hoà (tối đa 100.000 lần, hết thì chọn đều).
+
+---
+
 ## 2026-11-05 — Xèng (gid 404): hợp đồng dây + thiết kế, chờ chủ dự án duyệt (làn `game/xeng`, đợt 6)
 
 - **Việc:** đọc client `cc30-xeng-3985` (mã, cảnh `R3985L.scene`, hai ảnh luật), đối chiếu từng lệnh và ô với Baccarat Kim Tài và Roulette 3D; viết

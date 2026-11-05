@@ -1,5 +1,5 @@
 # Thiết kế — Xèng (họ game) · bản "Xèng Tài Xỉu" (gid 404), đi hết đường tiền
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (§10); thiết kế server của họ Xèng, bản đầu "Xèng Tài Xỉu". Hợp đồng dây: `HOP-DONG-XENG.md`.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-05** (§10); thiết kế server của họ Xèng, bản đầu "Xèng Tài Xỉu". Hợp đồng dây: `HOP-DONG-XENG.md`.
 
 ## Mục lục
 0. Tóm tắt · 1. Phạm vi · 2. Họ game và bản · 3. Kiến trúc · 4. Thiết kế chi tiết · 5. Vá client · 6. Kiểm chứng ·
@@ -74,9 +74,9 @@ cứng gid (bộ lưu nhận gid làm tham số). Bản thứ hai tới thì tá
 
 ### 3.2 Mã
 
-- `Games.Xeng` (thuần, không I/O, RNG và đồng hồ tiêm vào): `Ring` (bố cục 24 ô), `Symbol`, `Gate`, `Paytable`, `ScoreSide`, `Outcome` (điểm + ô
-  dừng + ô LUCKY; dựng là kiểm luật, sai ⇒ ném lỗi), `RingWeights`, `RoundDraw`, `RoundRules.Settle`, `BetAdmission`, `RoundSchedule`, `Levers`
-  (`AutoLose`), `OutcomeClass`.
+- `Games.Xeng` (thuần, không I/O, RNG và đồng hồ tiêm vào): `Ring` (bố cục 24 ô), `SymbolKind`, `Gate`, `ScoreSide`, `Paytable`, `RoundResult`
+  (điểm + ô dừng + ô LUCKY; dựng là kiểm luật, sai ⇒ ném lỗi), `RingWeights`, `RoundDraw`, `RoundRules.Settle`, `BetAdmission`, `RoundSchedule`,
+  `AutoLose`, `OutcomeClass`, `ResultOrder` (lệnh set kết quả).
 - `Platform.Protocol/Xeng/`: `XengFrames`, `XengRestBodies`, `XengWire` (dịch vụ `"3985"`).
 - `Platform.Infrastructure/Games/Xeng/`: `XengRoundStore`, `XengHistoryStore`, `XengRecords`; `Reconciliation/LedgerReconciler.Xeng.cs`;
   `Backoffice/XengResultAdmin.cs`.
@@ -361,3 +361,9 @@ Không gộp main, không deploy, không mở công tắc, không phát hành cl
 | Q7 | Bàn ảo + bot chat + Vinh danh ảo (ghế ảo khuôn Baccarat) | Có, sau khi admin xong; số §4.12 là đề xuất của agent, chủ xem thử rồi chỉnh |
 | Q8 | Vá client chat mọi số dư (như Sicbo, Kim Tài, Roulette) | Có; nhánh `xeng/client`, số vá lead cấp, lead phát hành |
 | Q9 | Can thiệp admin | Set kết quả (điểm + ô / JACKPOT / LUCKY kèm hình) + auto thua + trang "Chỉnh cầu → Xèng" ở bước G |
+
+### Chủ dự án đã chốt (2026-11-05)
+- **"Duyệt theo đề xuất"** — Q1–Q9 đúng cột "Đề xuất" ở bảng trên: bảng trọng số §4.1b (mọi cửa hoa quả ~96 %, Tài/Xỉu 96,3 %, JACKPOT 0,4 %, LUCKY
+  3 %, 2 hay 3 lần mỗi bên 50 %) · điểm đều 1–13 · LUCKY không trùng **biểu tượng** · trần 50M / 200M, tối thiểu 1.000, phỉnh mặc định client · **không
+  làm quỹ hũ** · thời lượng 3 / 25 / 2 / 8 (+3 mỗi ô LUCKY) / 7 (JACKPOT 14) s · bàn ảo + bot chat + Vinh danh ảo sau admin · vá client chat mọi số dư ·
+  set kết quả + auto thua + trang admin ở bước G.

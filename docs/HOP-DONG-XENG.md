@@ -1,5 +1,5 @@
 # Hợp đồng dây — Xèng (họ game) · bản "Xèng Tài Xỉu" (gid 404, bundle `cc30-xeng-3985`)
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (cùng `THIET-KE-XENG.md` §10); hợp đồng dây client của họ Xèng, đọc từ mã client.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-05** (cùng `THIET-KE-XENG.md` §10); hợp đồng dây client của họ Xèng, đọc từ mã client.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client, chỉ đọc). Ký hiệu:
 - không nhãn = **[TỰ ĐỌC]**: người lập tự mở dòng đó ngày 2026-11-05;
