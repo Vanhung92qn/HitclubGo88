@@ -1249,13 +1249,19 @@ export interface SlotPeriodGame extends SlotPeriodNumbers {
   gameId: number
 }
 
-export interface SlotRankedPlayer {
+// Everyone who spun in the span (the 300 who spun the most). bet and paid count only the days not rolled up, null when
+// all of theirs are; lastAt is a raw spin's, null likewise.
+export interface SlotPeriodPlayer {
   playerId: number
   username: string
   displayName: string | null
   test: boolean
+  games: number[]
   spins: number
+  bet: number | null
+  paid: number | null
   net: number
+  lastAt: string | null
 }
 
 export interface SlotPeriod {
@@ -1263,8 +1269,7 @@ export interface SlotPeriod {
   totals: SlotPeriodNumbers
   days: SlotPeriodDay[]
   games: SlotPeriodGame[]
-  winners: SlotRankedPlayer[]
-  losers: SlotRankedPlayer[]
+  players: SlotPeriodPlayer[]
 }
 
 export interface SlotWatch {

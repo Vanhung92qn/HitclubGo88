@@ -341,13 +341,20 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(2_000 - 5_000 + 200, totals.GetProperty("houseNet").GetInt64());
         Assert.Equal(1, period.GetProperty("games").GetArrayLength());
 
-        // b won 5,000; a lost the 2,000 rolled up and the 200 since.
-        var winners = period.GetProperty("winners");
-        Assert.Equal([b.Test.Id], winners.EnumerateArray().Select(p => p.GetProperty("playerId").GetInt64()));
-        Assert.Equal(5_000, winners[0].GetProperty("net").GetInt64());
-        var losers = period.GetProperty("losers");
-        Assert.Equal([a.Test.Id], losers.EnumerateArray().Select(p => p.GetProperty("playerId").GetInt64()));
-        Assert.Equal(-2_200, losers[0].GetProperty("net").GetInt64());
+        // Each person, the best for them first: b won 5,000 (rolled up only: no bet, no last spin); a lost the 2,000 rolled up
+        // and the 200 since, bet 200 on the days not rolled up, last spun just after midnight. The bot is nobody's.
+        var people = period.GetProperty("players").EnumerateArray().ToList();
+        Assert.Equal([b.Test.Id, a.Test.Id], people.Select(p => p.GetProperty("playerId").GetInt64()));
+        Assert.Equal(5_000, people[0].GetProperty("net").GetInt64());
+        Assert.Equal(2, people[0].GetProperty("spins").GetInt32());
+        Assert.Equal(JsonValueKind.Null, people[0].GetProperty("bet").ValueKind);
+        Assert.Equal(JsonValueKind.Null, people[0].GetProperty("lastAt").ValueKind);
+        Assert.Equal(-2_200, people[1].GetProperty("net").GetInt64());
+        Assert.Equal(7, people[1].GetProperty("spins").GetInt32());
+        Assert.Equal(200, people[1].GetProperty("bet").GetInt64());
+        Assert.Equal(0, people[1].GetProperty("paid").GetInt64());
+        Assert.Equal(Vietnam(2026, 11, 4, 0, 0, 30), people[1].GetProperty("lastAt").GetDateTimeOffset());
+        Assert.Equal([MiniPokerMachine.Gid], people[1].GetProperty("games").EnumerateArray().Select(g => g.GetInt16()));
     }
 
     private static DateTimeOffset Vietnam(int year, int month, int day, int hour, int minute, int second) =>

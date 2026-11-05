@@ -7,7 +7,8 @@ import './minislot.css'
 // dõi được người chơi, ai đang chơi đang quay ăn thua sao ... tổng trò đó lãi lỗ trong ngày tuần tháng". Two views:
 //   * Theo dõi (watch): what the house kept over a span of days, day by day; who is spinning now and how their day stands;
 //     who won and lost the most. The people only, never a bot (V174).
-//   * Chỉnh cầu (control): one game's jackpots, its auto-lose, an order for an account's next spin, its bots.
+//   * Chỉnh cầu (control): one game's jackpots, its bots, an order for an account's next spin. The auto-lose is the
+//     Auto thua page's (AutoLose.tsx), with every other game's.
 // Colours follow the house: blue, the house kept money; red, it lost money — a player who wins shows red.
 //
 // Symbols are the server's codes. A grid is row by row as a spin's sbs, row 0 at the BOTTOM of the screen (the client lays a
@@ -427,9 +428,18 @@ function DayTable({ days }: { days: api.SlotPeriodDay[] }): ReactNode {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// Who is spinning now: a row each, opened to their last spins of the day.
+// Who is spinning now: a card each with the last spin in sight, opened to their spins of the day.
 // ---------------------------------------------------------------------------------------------------------------------------
-function LiveTable({ players, now, all, onlyGame }: { players: api.SlotLivePlayer[]; now: string; all: boolean; onlyGame?: number }): ReactNode {
+// A person whose last spin is this recent is spinning: one spin of the client and a breath.
+const SPINNING_S = 20
+
+function initials(name: string): string {
+  const parts = name.trim().split(/[\s._-]+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase()
+}
+
+function LivePlayers({ players, now, onlyGame }: { players: api.SlotLivePlayer[]; now: string; onlyGame?: number }): ReactNode {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const rows = onlyGame === undefined ? players : players.filter((p) => p.gameId === onlyGame)
   const toggle = (key: string): void =>
@@ -445,103 +455,184 @@ function LiveTable({ players, now, all, onlyGame }: { players: api.SlotLivePlaye
   }
 
   return (
-    <div className="table-wrap">
-      <table className="tbl ms-tbl ms-live-tbl">
-        <thead>
-          <tr>
-            <th>Người chơi</th>
-            {all && <th>Game</th>}
-            <th className="num">Lượt hôm nay</th>
-            <th className="num">Cược</th>
-            <th className="num">Trả</th>
-            <th className="num">Ăn / thua</th>
-            <th>Lượt cuối</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => {
-            const key = `${p.playerId}:${p.gameId}`
-            const isOpen = open.has(key)
-            const game = GAMES.find((g) => g.id === p.gameId) ?? GAMES[0]
-            const last = p.recent[0]
-            return (
-              <Fragment key={key}>
-                <tr className={`ms-live-row${isOpen ? ' open' : ''}`} onClick={() => toggle(key)}>
-                  <td>
-                    <button type="button" className="ms-who" aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); toggle(key) }}>
-                      <span className="ms-caret" aria-hidden="true">▸</span>
-                      <span>
-                        <b>{p.displayName || p.username}</b>
-                        {p.test && <span className="tag test">TEST</span>}
-                        <small>{p.username}</small>
-                      </span>
-                    </button>
-                  </td>
-                  {all && <td>{game.name}</td>}
-                  <td className="num">
-                    {fmt(p.spins)}
-                    {last && <small className="ms-sub">mức {stakeLabel(last.stake)}</small>}
-                  </td>
-                  <td className="num">{fmt(p.bet)}</td>
-                  <td className="num">{fmt(p.paid)}</td>
-                  <td className={`num ms-net ${tone(-p.net)}`}>{playerWord(p.net)}</td>
-                  <td>
-                    <span className="ms-last">
-                      {ago(p.lastAt, now)}
-                      {last && <small className="ms-sub">{spinWord(last)}</small>}
+    <div className="ms-players">
+      {rows.map((p) => {
+        const key = `${p.playerId}:${p.gameId}`
+        const isOpen = open.has(key)
+        const game = GAMES.find((g) => g.id === p.gameId) ?? GAMES[0]
+        const last = p.recent[0]
+        const spinning = (Date.parse(now) - Date.parse(p.lastAt)) / 1000 < SPINNING_S
+        const name = p.displayName || p.username
+        return (
+          <div key={key} className={`ms-player${isOpen ? ' open' : ''}${spinning ? ' spinning' : ''}`}>
+            <button type="button" className="ms-player-main" aria-expanded={isOpen} onClick={() => toggle(key)}>
+              <span className="ms-player-who">
+                <span className="ms-avatar">
+                  {initials(name)}
+                  <i className="ms-dot" />
+                </span>
+                <span className="ms-name">
+                  <b>
+                    {name}
+                    {p.test && <span className="tag test">TEST</span>}
+                  </b>
+                  <small>{p.username}</small>
+                </span>
+              </span>
+              <span className="ms-player-game">
+                <img src={game.icon} alt="" />
+                <span className="ms-name">
+                  <b>{game.name}</b>
+                  <small>{last ? `mức ${stakeLabel(last.stake)}` : ''}</small>
+                </span>
+              </span>
+              <span className="ms-player-stats">
+                <span>
+                  <small>Lượt</small>
+                  <b>{fmt(p.spins)}</b>
+                </span>
+                <span>
+                  <small>Cược</small>
+                  <b>{fmt(p.bet)}</b>
+                </span>
+                <span>
+                  <small>Trả</small>
+                  <b>{fmt(p.paid)}</b>
+                </span>
+              </span>
+              <span className={`ms-player-net ${tone(-p.net)}`}>
+                <small>Hôm nay</small>
+                <b>{playerWord(p.net)}</b>
+              </span>
+              <span className="ms-player-last">
+                {last && <Symbols game={game.key} symbols={last.symbols} reels={game.reels} />}
+                <small>
+                  <em className={spinning ? 'live' : ''}>{spinning ? 'Đang quay' : ago(p.lastAt, now)}</em>
+                  {last && ` · ${spinWord(last)}`}
+                </small>
+              </span>
+              <span className="ms-caret" aria-hidden="true">
+                ▸
+              </span>
+            </button>
+            {isOpen && (
+              <div className="ms-spins">
+                {p.recent.map((s) => (
+                  <div key={s.id} className={`ms-spin${s.jackpotWon > 0 ? ' pop' : ''}`}>
+                    <span className="ms-spin-at">{clock(s.at)}</span>
+                    <span className="ms-spin-stake">mức {stakeLabel(s.stake)}</span>
+                    <Symbols game={game.key} symbols={s.symbols} reels={game.reels} />
+                    <span className={`ms-spin-result ${s.won + s.jackpotWon > 0 ? 'won' : ''}`}>
+                      {spinWord(s)}
+                      {SOURCE[s.source] && <span className={`ms-src s${s.source}`}>{SOURCE[s.source]}</span>}
                     </span>
-                  </td>
-                </tr>
-                {isOpen && (
-                  <tr className="ms-live-detail">
-                    <td colSpan={all ? 7 : 6}>
-                      <div className="ms-spins">
-                        {p.recent.map((s) => (
-                          <div key={s.id} className={`ms-spin${s.jackpotWon > 0 ? ' pop' : ''}`}>
-                            <span className="ms-spin-at">{clock(s.at)}</span>
-                            <span className="ms-spin-stake">mức {stakeLabel(s.stake)}</span>
-                            <Symbols game={game.key} symbols={s.symbols} reels={game.reels} />
-                            <span className={`ms-spin-result ${s.won + s.jackpotWon > 0 ? 'won' : ''}`}>
-                              {spinWord(s)}
-                              {SOURCE[s.source] && <span className={`ms-src s${s.source}`}>{SOURCE[s.source]}</span>}
-                            </span>
-                          </div>
-                        ))}
-                        {p.spins > p.recent.length && <div className="ms-spins-more">… và {fmt(p.spins - p.recent.length)} lượt trước đó hôm nay</div>}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
+                  </div>
+                ))}
+                {p.spins > p.recent.length && <div className="ms-spins-more">… và {fmt(p.spins - p.recent.length)} lượt trước đó hôm nay</div>}
+              </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
 
-function Ranked({ title, rows, empty }: { title: string; rows: api.SlotRankedPlayer[]; empty: string }): ReactNode {
+// ---------------------------------------------------------------------------------------------------------------------------
+// Everyone who spun in the span: searched by name, sorted by what they won, lost or spun.
+// ---------------------------------------------------------------------------------------------------------------------------
+type PeopleSort = 'won' | 'lost' | 'spins'
+
+const PEOPLE_SORTS: ReadonlyArray<{ sort: PeopleSort; name: string }> = [
+  { sort: 'won', name: 'Ăn nhiều nhất' },
+  { sort: 'lost', name: 'Thua nhiều nhất' },
+  { sort: 'spins', name: 'Quay nhiều nhất' },
+]
+
+const PEOPLE_SHOWN = 20
+
+function PeriodPlayers({ players, span }: { players: api.SlotPeriodPlayer[]; span: string }): ReactNode {
+  const [sort, setSort] = useState<PeopleSort>('won')
+  const [search, setSearch] = useState('')
+  const [everyone, setEveryone] = useState(false)
+  const q = search.trim().toLowerCase()
+  const rows = players
+    .filter((p) => q === '' || p.username.toLowerCase().includes(q) || (p.displayName ?? '').toLowerCase().includes(q))
+    .sort((a, b) => (sort === 'won' ? b.net - a.net : sort === 'lost' ? a.net - b.net : b.spins - a.spins) || a.playerId - b.playerId)
+  const shown = everyone ? rows : rows.slice(0, PEOPLE_SHOWN)
+
   return (
-    <div className="ms-ranked">
-      <h3>{title}</h3>
+    <section className="ms-card">
+      <div className="ms-card-head">
+        <h2>Người chơi trong kỳ</h2>
+        <small>
+          {span} · {fmt(players.length)} người
+        </small>
+        <span className="ms-tools push">
+          <input className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên…" aria-label="Tìm người chơi" />
+          <span className="ms-modes" role="tablist" aria-label="Xếp theo">
+            {PEOPLE_SORTS.map((x) => (
+              <button key={x.sort} type="button" role="tab" aria-selected={sort === x.sort} className={sort === x.sort ? 'on' : ''} onClick={() => setSort(x.sort)}>
+                {x.name}
+              </button>
+            ))}
+          </span>
+        </span>
+      </div>
       {rows.length === 0 ? (
-        <div className="ms-empty">{empty}</div>
+        <div className="ms-empty">{players.length === 0 ? 'Chưa ai quay trong kỳ.' : 'Không thấy ai có tên này.'}</div>
       ) : (
-        <ol>
-          {rows.map((p) => (
-            <li key={p.playerId}>
-              <span className="ms-ranked-who">
-                <b>{p.displayName || p.username}</b>
-                {p.test && <span className="tag test">TEST</span>}
-                <small>{fmt(p.spins)} lượt</small>
-              </span>
-              <b className={`ms-net ${tone(-p.net)}`}>{playerWord(p.net)}</b>
-            </li>
-          ))}
-        </ol>
+        <div className="table-wrap">
+          <table className="tbl ms-tbl ms-people-tbl">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Người chơi</th>
+                <th>Game</th>
+                <th className="num">Lượt</th>
+                <th className="num">Cược</th>
+                <th className="num">Trả</th>
+                <th className="num">Ăn / thua</th>
+                <th>Lần quay cuối</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((p, i) => (
+                <tr key={p.playerId}>
+                  <td className="ms-rank">{i + 1}</td>
+                  <td>
+                    <span className="ms-name">
+                      <b>
+                        {p.displayName || p.username}
+                        {p.test && <span className="tag test">TEST</span>}
+                      </b>
+                      <small>{p.username}</small>
+                    </span>
+                  </td>
+                  <td>
+                    <span className="ms-icons">
+                      {p.games.map((g) => (
+                        <img key={g} src={GAMES.find((x) => x.id === g)?.icon} alt={gameName(g)} title={gameName(g)} />
+                      ))}
+                    </span>
+                  </td>
+                  <td className="num">{fmt(p.spins)}</td>
+                  <td className="num">{p.bet === null ? '—' : fmt(p.bet)}</td>
+                  <td className="num">{p.paid === null ? '—' : fmt(p.paid)}</td>
+                  <td className={`num ms-net ${tone(-p.net)}`}>{playerWord(p.net)}</td>
+                  <td className="muted-sm">{p.lastAt ? at(p.lastAt) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+      {rows.length > PEOPLE_SHOWN && (
+        <button type="button" className="btn sm ghost ms-more" onClick={() => setEveryone((x) => !x)}>
+          {everyone ? 'Thu gọn' : `Xem cả ${fmt(rows.length)} người`}
+        </button>
+      )}
+    </section>
   )
 }
 
@@ -569,10 +660,36 @@ function WatchView({
   const totals = p?.totals
   const rolled = p?.days.some((d) => d.rolled) ?? false
   const bots = !watch ? 0 : scope === 'all' ? watch.live.botsActive : (watch.live.botsByGame[String(scope)] ?? 0)
+  const playing = !watch ? 0 : watch.live.players.filter((x) => scope === 'all' || x.gameId === scope).length
+  const span =
+    period === 'custom' && p && p.days.length > 0
+      ? `${dayLabel(p.days[0].day)} – ${dayLabel(p.days[p.days.length - 1].day)}`
+      : (PERIODS.find((x) => x.kind === period)?.name ?? '')
 
   return (
     <>
+      <section className="ms-card ms-now">
+        <div className="ms-card-head">
+          <h2>
+            <span className={`ms-pulse${playing > 0 ? ' on' : ''}`} aria-hidden="true" />
+            Đang chơi
+            <span className="ms-count">{playing}</span>
+          </h2>
+          <small>quay trong 5 phút qua · cập nhật mỗi 5 giây · bấm vào một người để xem từng lượt</small>
+          {bots > 0 && <span className="ms-flag bot push">{bots} bot đang quay</span>}
+        </div>
+        {watch ? (
+          <LivePlayers players={watch.live.players} now={watch.now} onlyGame={scope === 'all' ? undefined : scope} />
+        ) : (
+          <div className="ms-empty">Đang đọc…</div>
+        )}
+      </section>
+
       <section className="ms-card">
+        <div className="ms-card-head">
+          <h2>Lãi lỗ của nhà cái</h2>
+          <small>chỉ tính người chơi · số xanh: nhà cái lãi · số đỏ: nhà cái mất tiền</small>
+        </div>
         <div className="ms-period">
           <span className="ms-modes" role="tablist" aria-label="Kỳ">
             {PERIODS.map((x) => (
@@ -599,7 +716,7 @@ function WatchView({
 
         <div className="ms-kpis">
           <div className="ms-kpi hero">
-            <span>Nhà cái lãi / lỗ</span>
+            <span>Nhà cái lãi / lỗ · {span}</span>
             <b>
               {totals ? fmt(Math.abs(totals.houseNet)) : '…'}
               {totals && <em className={`ms-tone ${tone(totals.houseNet)}`}>{houseWord(totals.houseNet)}</em>}
@@ -630,7 +747,7 @@ function WatchView({
         {p && p.days.length > 1 && (
           <div className="ms-days">
             <div className="ms-card-head">
-              <h3>Lãi lỗ của nhà cái từng ngày</h3>
+              <h3>Từng ngày</h3>
               <span className="ms-legend">
                 <i className="pos" /> Lãi <i className="neg" /> Lỗ
               </span>
@@ -679,29 +796,13 @@ function WatchView({
         )}
       </section>
 
-      <section className="ms-card">
-        <div className="ms-card-head">
-          <h2>Đang chơi</h2>
-          <small>quay trong 5 phút qua · cập nhật mỗi 5 giây · bấm một người để xem các lượt · số đỏ: nhà cái đang mất tiền</small>
-          {bots > 0 && <span className="ms-flag bot push">{bots} bot đang quay</span>}
-        </div>
-        {watch ? (
-          <LiveTable players={watch.live.players} now={watch.now} all={scope === 'all'} onlyGame={scope === 'all' ? undefined : scope} />
-        ) : (
-          <div className="ms-empty">Đang đọc…</div>
-        )}
-      </section>
-
-      <section className="ms-card ms-two">
-        <Ranked title="Thắng nhiều nhất trong kỳ" rows={p?.winners ?? []} empty="Không ai thắng trong kỳ." />
-        <Ranked title="Thua nhiều nhất trong kỳ" rows={p?.losers ?? []} empty="Không ai thua trong kỳ." />
-      </section>
+      {p && <PeriodPlayers players={p.players} span={span} />}
     </>
   )
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// Control: one game's jackpots, its auto-lose, its bots, an order for an account's next spin.
+// Control: one game's jackpots, its bots, an order for an account's next spin (auto-lose: its own page, AutoLose.tsx).
 // ---------------------------------------------------------------------------------------------------------------------------
 function Pools({ board, game, popped }: { board: api.SlotBoard; game: Game; popped: Set<number> }): ReactNode {
   return (
@@ -746,9 +847,10 @@ function Pools({ board, game, popped }: { board: api.SlotBoard; game: Game; popp
 
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
 
-function ControlView({ game, board, busy, write, toast }: {
+function ControlView({ game, board, playing, busy, write, toast }: {
   game: Game
   board: api.SlotBoard | null
+  playing: api.SlotLivePlayer[]
   busy: boolean
   write: (done: Promise<api.Result<null>>, ok: string) => Promise<void>
   toast: (kind: Toast['kind'], text: string) => void
@@ -758,7 +860,6 @@ function ControlView({ game, board, busy, write, toast }: {
   const [hand, setHand] = useState<number[]>([])
   const [grid, setGrid] = useState<number[]>(game.key === 'minipoker' ? [] : [...GRID_PRESETS[game.key][0].grid])
   const [paint, setPaint] = useState(1)
-  const [autoLose, setAutoLose] = useState<string | null>(null)
   const [popped, setPopped] = useState<Set<number>>(new Set())
   const lastPops = useRef<Record<number, number>>({})
 
@@ -775,7 +876,6 @@ function ControlView({ game, board, busy, write, toast }: {
 
   const bots = (board?.bySource ?? []).filter((r) => r.bot)
   const sum = (pick: (r: api.SlotSourceRow) => number): number => bots.reduce((s, r) => s + pick(r), 0)
-  const lose = autoLose ?? String((board?.autoLoseBp ?? 0) / 100)
   const symbols: number[] | null = mode === 'pop' ? null : game.key === 'minipoker' ? hand : grid
   const symbolsOk = symbols === null || (symbols.length === game.count && (game.key !== 'minipoker' || new Set(symbols).size === 5))
   const name = username.trim()
@@ -801,34 +901,18 @@ function ControlView({ game, board, busy, write, toast }: {
           <div className="ms-stage-flags">
             <span className={`ms-flag ${board?.open ? 'open' : 'closed'}`}>{board ? (board.open ? 'Game đang mở' : 'Game đang đóng') : '…'}</span>
             <span className={`ms-flag ${board?.botsOn && board.open ? 'bot' : 'idle'}`}>{botsWord}</span>
-            {board && board.autoLoseBp > 0 && <span className="ms-flag lose">Auto thua {board.autoLoseBp / 100}%</span>}
+            {board && (
+              <span className={`ms-flag ${board.autoLoseBp > 0 ? 'lose' : 'idle'}`} title="Đổi ở mục Auto thua">
+                {board.autoLoseBp > 0 ? `Auto thua ${board.autoLoseBp / 100}%` : 'Auto thua tắt'}
+              </span>
+            )}
           </div>
         </div>
         {board ? <Pools board={board} game={game} popped={popped} /> : <div className="ms-empty">Đang đọc hũ…</div>}
       </div>
 
-      <div className="ms-panels">
-        <section className="ms-panel">
-          <div className="ms-panel-head">
-            <h2>🎯 Auto thua</h2>
-            <small>% lượt của game bị rút lại tới khi không thắng</small>
-          </div>
-          <div className="ms-row">
-            <input className="ms-range" type="range" min={0} max={100} step={1} value={Number(lose) || 0} onChange={(e) => setAutoLose(e.target.value)} aria-label="Phần trăm auto thua" />
-            <span className="ms-pct">{Number(lose) || 0}%</span>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() => void write(api.setSlotAutoLose(game.id, Math.round((Number(lose) || 0) * 100)), `Đã đặt auto thua ${Number(lose) || 0}%.`).then(() => setAutoLose(null))}
-            >
-              Lưu
-            </button>
-          </div>
-          <p className="ms-note after">Áp cho mọi lượt của game, cả bot. Lệnh ép của một tài khoản và lượt nổ của bot đứng trước auto thua.</p>
-        </section>
-
-        <section className="ms-panel">
+      <div className="ms-panels control">
+        <section className="ms-panel bots">
           <div className="ms-panel-head">
             <h2>🤖 Bot quay hũ</h2>
             <small>hũ tăng khoảng 3% mầm mỗi ngày</small>
@@ -862,7 +946,7 @@ function ControlView({ game, board, busy, write, toast }: {
           <p className="ms-note after">Lâu lâu một bot nổ hũ: trung bình 3, 7 và 14 ngày một lần ở mức 100, 1K, 10K. Số liệu bot không tính vào lãi lỗ ở tab Theo dõi.</p>
         </section>
 
-        <section className="ms-panel">
+        <section className="ms-panel order">
           <div className="ms-panel-head">
             <h2>🎰 Lệnh cho lượt kế tiếp</h2>
             <small>một tài khoản, một lượt</small>
@@ -878,6 +962,17 @@ function ControlView({ game, board, busy, write, toast }: {
               </button>
             </span>
           </div>
+          {playing.length > 0 && (
+            <div className="ms-quick">
+              <small>Đang chơi game này:</small>
+              {playing.map((p) => (
+                <button key={p.playerId} type="button" className={username === p.username ? 'on' : ''} onClick={() => setUsername(p.username)}>
+                  {p.displayName || p.username}
+                  <em className={tone(-p.net)}>{playerWord(p.net)}</em>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="ms-editor">
             <div className="ms-editor-stage">
@@ -978,7 +1073,7 @@ function ControlView({ game, board, busy, write, toast }: {
           </div>
         </section>
 
-        <section className="ms-panel">
+        <section className="ms-panel orders">
           <div className="ms-panel-head">
             <h2>📋 Lệnh đã đặt</h2>
             <small>lệnh chờ lên đầu</small>
@@ -1162,7 +1257,15 @@ export default function MiniSlot({ onExpired }: { onExpired: () => void }): Reac
           />
         </div>
       ) : game ? (
-        <ControlView key={game.id} game={game} board={controlled} busy={busy} write={write} toast={toast} />
+        <ControlView
+          key={game.id}
+          game={game}
+          board={controlled}
+          playing={(tiles?.live.players ?? []).filter((p) => p.gameId === game.id)}
+          busy={busy}
+          write={write}
+          toast={toast}
+        />
       ) : (
         <div className="ms-empty">Chọn một game ở trên để chỉnh cầu.</div>
       )}

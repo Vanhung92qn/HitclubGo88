@@ -44,6 +44,19 @@ Mục mới nhất ở trên cùng.
   - Chạy test bằng tệp exe: cờ là `-class` (xUnit v3), không phải `--filter-class`. Chuỗi kết nối có dấu cách nên phải
     `export "$(cat tệp)"`, không `. tệp`.
   - `admin_slot_live` không chặn trên bằng "bây giờ". Chạy thật thì đúng; bản xem thử với "bây giờ" ở quá khứ thì đếm cả lượt sau mốc đó.
+- **Vòng 2 theo góp ý** (chưa deploy): "admin phải hiển thị rõ ràng user nào đang chơi đang quay, lãi lỗ ... AUTO thua không cần để
+  vào trang chỉnh cầu, để mục Auto thua ... gọn gàng, hiện đại, đầy đủ thông tin, dễ nhìn, dễ sài, dễ quản lý".
+  - **Đang chơi** lên đầu tab Theo dõi, mỗi người một thẻ: tên, game, mức cược, lượt / cược / trả hôm nay, ăn/thua, hình lượt
+    cuối. Chấm xanh nhấp nháy khi người đó đang quay (lượt cuối dưới 20 giây).
+  - **Người chơi trong kỳ** thay hai danh sách top 10. V174 `admin_slot_period` trả `players` (300 người quay nhiều nhất: game đã
+    chơi, lượt, cược, trả, ăn/thua, lần quay cuối). Trang có ô tìm tên và ba cách xếp.
+  - **Auto thua** rời tab Chỉnh cầu, vào mục Auto thua chung (`AutoLose.tsx`): đọc `autoLoseBp` từ watch, ghi qua
+    `POST /api/admin/slots/{id}/auto-lose` (đã kiểm trên bản xem thử: lưu 15% gửi `{"bp":1500}`). Cần gạt vẫn là `slot_lever`.
+  - Chỉnh cầu: ô đặt lệnh có nút chọn nhanh người đang chơi game đó. Cột phải (bot, lệnh đã đặt) dồn lên bằng
+    `grid-template-rows: auto 1fr`.
+  - Kiểm lại: `SlotAdminTests` 8 (bài kỳ nay khẳng định `players`: thứ tự, lượt, cược null khi chỉ có ngày đã nén, lần quay
+    cuối, game). Ba đột biến M1–M3 chạy lại trên SQL mới: vẫn đỏ. `tsc` và `vite build` sạch. Xem trên Chrome với dữ liệu thật
+    (chỉ đọc) ở 1440 px và 390 px.
 
 ---
 

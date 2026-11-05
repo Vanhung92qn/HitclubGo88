@@ -103,8 +103,9 @@ ALTER FUNCTION game.admin_slot_live(smallint, timestamptz, timestamptz) OWNER TO
 
 -- ---------------------------------------------------------------------------------------------------
 -- A span of business days, each given by C# as its date and its instants [since, until): the people's spins (never a bot's)
--- day by day, game by game, in all, and the ten who won the most and the ten who lost the most. NULL for every mini slot.
--- A day rolled up has its spins and its nets, and no bets ("bet" and "paid" are null for it, "rolled" true).
+-- day by day, game by game, in all, and each person (the 300 who spun the most), with the games they played and their last spin.
+-- NULL for every mini slot. A day rolled up has its spins and its nets, and no bets ("bet" and "paid" are null for it, "rolled"
+-- true; a person's "bet" and "paid" count only the days not rolled up, their "lastAt" only a raw spin).
 -- ---------------------------------------------------------------------------------------------------
 CREATE FUNCTION game.admin_slot_period(p_game_id smallint, p_days date[], p_since timestamptz[], p_until timestamptz[]) RETURNS jsonb
     LANGUAGE sql
@@ -125,7 +126,8 @@ AS $$
     ),
     -- The raw spins of what is not rolled up: told apart by the moment they were spun, never by whether they still exist.
     spun AS (
-        SELECT b.day, s.game_id, s.player_id, count(*) AS spins, sum(s.total_bet) AS bet, sum(s.won + s.jackpot_won) AS paid
+        SELECT b.day, s.game_id, s.player_id, count(*) AS spins, sum(s.total_bet) AS bet, sum(s.won + s.jackpot_won) AS paid,
+               max(s.created_at) AS last_at
           FROM bounds AS b
          CROSS JOIN horizon AS h
           JOIN game.slot_spin AS s ON s.created_at >= b.since AND s.created_at < b.until AND s.created_at >= h.rolled_up_until
@@ -145,17 +147,17 @@ AS $$
          WHERE d.business_day <= h.rolled_up_day
     ),
     tally AS (
-        SELECT s.day, s.game_id, s.player_id, s.spins, s.bet, s.paid, s.bet - s.paid AS house_net FROM spun AS s
+        SELECT s.day, s.game_id, s.player_id, s.spins, s.bet, s.paid, s.bet - s.paid AS house_net, s.last_at FROM spun AS s
         UNION ALL
-        SELECT r.day, r.game_id, r.player_id, r.spins, NULL::numeric, NULL::numeric, r.house_net FROM rolled AS r
+        SELECT r.day, r.game_id, r.player_id, r.spins, NULL::numeric, NULL::numeric, r.house_net, NULL::timestamptz FROM rolled AS r
     ),
     people AS (
-        SELECT l.player_id, sum(l.spins) AS spins, -sum(l.house_net) AS net FROM tally AS l GROUP BY l.player_id
-    ),
-    ranked AS (
-        SELECT x.player_id, x.spins, x.net, p.username, p.display_name, p.is_test_account OR coalesce(p.label = 6, false) AS test
-          FROM people AS x
-          JOIN identity.player AS p ON p.id = x.player_id
+        SELECT l.player_id, sum(l.spins) AS spins, sum(l.bet) AS bet, sum(l.paid) AS paid, -sum(l.house_net) AS net,
+               max(l.last_at) AS last_at, array_agg(DISTINCT l.game_id ORDER BY l.game_id) AS games
+          FROM tally AS l
+         GROUP BY l.player_id
+         ORDER BY spins DESC, l.player_id
+         LIMIT 300
     )
     SELECT jsonb_build_object(
         'rolledUpDay', (SELECT h.rolled_up_day FROM horizon AS h),
@@ -190,12 +192,19 @@ AS $$
                     LEFT JOIN (SELECT l.game_id, sum(l.spins) AS spins, count(DISTINCT l.player_id) AS players, sum(l.bet) AS bet,
                                       sum(l.paid) AS paid, sum(l.house_net) AS house_net
                                  FROM tally AS l GROUP BY l.game_id) AS x ON x.game_id = g.game_id),
-        'winners', coalesce((SELECT jsonb_agg(jsonb_build_object('playerId', w.player_id, 'username', w.username, 'displayName', w.display_name,
-                                                                 'test', w.test, 'spins', w.spins, 'net', w.net) ORDER BY w.net DESC, w.player_id)
-                               FROM (SELECT r.* FROM ranked AS r WHERE r.net > 0 ORDER BY r.net DESC, r.player_id LIMIT 10) AS w), '[]'::jsonb),
-        'losers', coalesce((SELECT jsonb_agg(jsonb_build_object('playerId', w.player_id, 'username', w.username, 'displayName', w.display_name,
-                                                                'test', w.test, 'spins', w.spins, 'net', w.net) ORDER BY w.net, w.player_id)
-                              FROM (SELECT r.* FROM ranked AS r WHERE r.net < 0 ORDER BY r.net, r.player_id LIMIT 10) AS w), '[]'::jsonb))
+        'players', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                        'playerId', x.player_id,
+                                        'username', p.username,
+                                        'displayName', p.display_name,
+                                        'test', p.is_test_account OR coalesce(p.label = 6, false),
+                                        'games', to_jsonb(x.games),
+                                        'spins', x.spins,
+                                        'bet', x.bet,
+                                        'paid', x.paid,
+                                        'net', x.net,
+                                        'lastAt', x.last_at) ORDER BY x.net DESC, x.player_id)
+                               FROM people AS x
+                               JOIN identity.player AS p ON p.id = x.player_id), '[]'::jsonb))
 $$;
 
 REVOKE ALL ON FUNCTION game.admin_slot_period(smallint, date[], timestamptz[], timestamptz[]) FROM PUBLIC;
