@@ -465,6 +465,10 @@ kháng 1 vòng, vòng 2 chỉ khi có lỗi cao về tiền.
 
 Mỗi bước xong ghi `NHAT-KY.md`. Không gộp main, không deploy, không mở công tắc, không phát hành client.
 
+**Trạng thái (2026-11-06):** A0–H xong, lead gộp vào `main` và đưa lên prod `31986e6`; công tắc 415 MỞ (chủ dự án nhờ lead mở sau deploy). I xong trên nhánh,
+commit `f5a6f28` (một commit trên `origin/main` 7196916, chờ lead gộp); hũ TẮT trong compose tới khi chủ dự án bật. J: tài liệu (NHAT-KY, thuật ngữ, README,
+VAN-HANH §21, memory) cập nhật cùng commit của I; báo chủ dự án và lead.
+
 ## 8. Rủi ro
 
 - **Bundle chưa chạy lần nào** với server: A0 trước khi viết mã tiền (Roulette từng mất effect 3D, vá #19). Keno chỉ có 2 clip `.anim`, không clip nào thuộc loại
@@ -478,7 +482,8 @@ Mỗi bước xong ghi `NHAT-KY.md`. Không gộp main, không deploy, không m�
 - **Ván kẹt không lối ra (đã biết, chấp nhận — phanh hỏng thì đóng):** nếu bi của một ván đã khoá trúng trọn một vé hũ (lỗi, hoặc sửa DB tay) thì quyết toán từ chối
   (vé đó sẽ được trả 0) và trigger không cho 2 → 5 ⇒ ván đứng ở "đã khoá", game 415 không mở ván mới. Câu khoá không bao giờ rút bộ bi như vậy (né mọi vé hũ; set kết
   quả trúng hũ bị huỷ; không né được thì đóng băng hoàn tiền); đối soát báo `KenoRoundGotWhatItsBallsSay` nếu có. Gỡ: migration tay của người vận hành (đổi bi hoặc
-  chuyển ván sang hoàn tiền) — không có nút ở trang admin.
+  chuyển ván sang hoàn tiền) — không có nút ở trang admin. Từ bước I: vé trúng trọn hợp lệ khi và chỉ khi lần khoá đã ghi lần nổ của bậc đó, suất `wallet` khớp
+  đúng các vé đó — vì thế phần hũ của lần khoá không có savepoint (hỏng thì cả lần khoá huỷ, người lái khoá lại thường).
 - **Tài nguyên test dùng chung:** timeout `CREATE DATABASE` thì chạy lại, đừng coi là đỏ; 12 bài đỏ có sẵn trên `main` (11 bài hũ 40 tr/50 tr, `CardDealLeversTests`)
   không phải của làn này.
 
