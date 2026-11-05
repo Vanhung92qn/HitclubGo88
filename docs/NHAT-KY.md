@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Keno (gid 415): hợp đồng dây + thiết kế và plan, chờ chủ dự án duyệt (nhánh `game/keno`, chưa có mã)
+
+- **Việc:** làn đợt 6 (worktree `H:\game-keno`, dải V240–V249, dấu EF từ `20261106030000`, AccountKind 64, RefKind 21). Đọc mã client `cc30-keno-3995` + khung
+  cc-common, hai ảnh luật (`content_huongdan.jpg`, `content_muaso.jpg`), prefab/scene; đối chiếu với Sicbo, Baccarat, Roulette. Hai lượt trinh sát chỉ-đọc (popup/REST
+  client; đường cắm cc30 backend) — các dòng dây quan trọng đã tự mở lại.
+- **Tệp:** `docs/HOP-DONG-KENO.md`, `docs/THIET-KE-KENO.md` (mới), `docs/README.md`, `CLAUDE.md` (thuật ngữ Keno).
+- **Phát hiện chính (cạm bẫy cho người làm sau):**
+  - Keno là game cc30 **5 pha** (có pha 3, khác Roulette), tiền bàn xu/100 nhưng `rob`/`ron` xu/1.000; luật "1 ĂN" = gồm vốn như Sicbo.
+  - Lệnh mới `bet-number-request` (mua vé, không `idx`/`remains`); vé bất biến, mua lại dùng lại `index` ván trước; số bi lúc chọn tay là số, lúc mua lại là chuỗi.
+  - 🔴 Keno ghi đè bộ xử lý `cbr`/`ep` mà **không xoá** `_mapPendingMapNumber` ⇒ `remains` = mọi idx của ván: quy tắc `NamesARefusedRequest` của ba game kia sẽ
+    khoá cược cả ván sau một lần từ chối. Và `cbr.cId` phải **đúng một** commandId (client không tách `;`).
+  - 🔴 `er` phải có **đúng 18 mục** (popup luật gán từ nhãn cuối ngược lên; prefab `8win7 … 2win2`); `er` có mục 6-trúng-6 / 8-trúng-8 thì client mất biểu tượng
+    JACKPOT. Bảng tỷ lệ/trần của popup luật có 12 dòng cho 20 cửa ⇒ cửa cùng dòng phải cùng số.
+  - 🔴 `bnw` ô 3 là **ngưỡng** trúng của vé, không phải số trúng. `lhr` = thứ tự hiện, `lrb` = thứ tự rút (bi bay theo chuỗi giống hệt).
+  - 🔴 Keno gọi `history/getStatisticHistoryFull` và `jackpothistory/rng` — hai đường Roulette ánh xạ cứng không đọc `gameId`/`serviceId` ⇒ phải có bộ định tuyến chung
+    trong `Cc30Rest` (chạm Roulette; hỏi chủ dự án Q9). Xèng / Xì Hoàng Gia có thể cần cùng đường.
+  - `MAX_TICKET 5` không phải trần số vé (chỉ là hoạt cảnh ô soi số); ảnh luật: "không giới hạn số vé". `GateBonusResult3995`, skin x2…x88 là đồ thừa Sicbo.
+  - Lõi hũ chung là một hũ mỗi game (`game.jackpot_pool` khoá `game_id`); Keno cần hai (JP6, JP8) ⇒ Q4.
+- **Đề xuất trình duyệt:** tỷ lệ cửa ~96 %, bảng vé 94–96 % (giữ mẫu 5 trúng 5 = ×400 của ảnh luật), thời lượng 5/35/3/22/8 s, hũ Mô hình A bản 2 sau bàn ảo,
+  9 câu hỏi ở `THIET-KE-KENO.md` §10. Chưa viết mã, chưa migration.
+
+---
+
 ## 2026-11-05 — Aviator: hũ (bước 10, Mô hình A bản 2) + vá client #24 (hệ số dừng ở khung nổ)
 
 - **Việc:** chủ dự án: "Số nhảy sau khi nổ: nếu là điều đáng sửa thì nên sửa" và "đọc THIẾT KẾ HŨ và làm hũ". Hũ của Aviator theo
