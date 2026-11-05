@@ -1,15 +1,16 @@
 # Thử Sun Rồng như người chơi
 
-Viết cho: chủ dự án. Làn `game/sunrong`, bước 1–9 của `THIET-KE-SUN-RONG.md` §12: cược, quay, trả tiền, lịch sử; chỉnh cầu theo
-màu và auto thua trên trang admin (bước 7); hũ nổ theo lệnh admin (bước 8); bàn ảo + bot chat + top ảo (bước 9). **Chưa có**: vá
-client cho lịch sử ngắn (bước 10).
+Viết cho: chủ dự án. Làn `game/sunrong`, đủ 10 bước của `THIET-KE-SUN-RONG.md` §12: cược, quay, trả tiền, lịch sử; chỉnh cầu theo
+màu và auto thua trên trang admin (bước 7); hũ nổ theo lệnh admin (bước 8); bàn ảo + bot chat + top ảo (bước 9); vá client cho lịch
+sử ngắn (bước 10 — lead build và phát hành cùng đợt gộp).
 
 ## Trước khi thử
 
 1. Lead gộp nhánh `game/sunrong` và deploy (làn này không tự gộp, không tự deploy).
 2. Mở công tắc: `game-switch 501 open` (migration mang game vào ở trạng thái **đóng**).
-3. Client chưa có vá lịch sử ngắn (bước 10) thì **đợi khoảng 12 phút** sau khi mở công tắc (12 ván, ~60 s một ván) rồi mới vào
-   game. Vào sớm hơn: màn game lỗi một phần (bánh xe không về ô cũ, màn đôi mất chip) — tiền vẫn đúng. Lý do: hợp đồng §8.
+3. Bản client đã phát hành có vá lịch sử ngắn (bước 10, `VA-CLIENT.md`: nhánh `sunrong/client`) thì vào ngay: soi cầu đầy dần theo
+   từng ván. Chưa có vá thì **đợi khoảng 12 phút** sau khi mở công tắc (12 ván, ~60 s một ván) rồi mới vào game; vào sớm hơn: màn game
+   lỗi một phần (bánh xe không về ô cũ, màn đôi mất chip) — tiền vẫn đúng. Lý do: hợp đồng §8.
 
 ## Thử
 

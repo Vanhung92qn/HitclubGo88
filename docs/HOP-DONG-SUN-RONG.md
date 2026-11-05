@@ -249,9 +249,9 @@ nhân đôi mức cược trước đó".
 
 | Bẫy | Hậu quả | Server làm |
 |---|---|---|
-| `htr` < 12 phần tử: `SDBLastSoiCau.initCau` đọc `t[i].result` với `i` âm (LS:54-56) | TypeError giữa `1950`: không đặt bánh xe, không số hũ, không chip màn dual | Không đệm được (ô trống hiện thành kết quả Trắng/Lam giả, §8.1) ⇒ vá client hoặc chờ đủ 12 ván (`THIET-KE-SUN-RONG.md` §13 Q8) |
+| `htr` < 12 phần tử: `SDBLastSoiCau.initCau` đọc `t[i].result` với `i` âm (LS:54-56) | TypeError giữa `1950`: không đặt bánh xe, không số hũ, không chip màn dual | Không đệm được (ô trống hiện thành kết quả Trắng/Lam giả, §8.1) ⇒ vá client (Q8): nhánh client `sunrong/client` `861c4f53`, `VA-CLIENT.md` — chưa phát hành thì chờ đủ 12 ván |
 | `htr` đúng 108 phần tử: vòng lặp bắt đầu ở `−1` (VC:552) | TypeError | Không bao giờ gửi đúng 108 (gửi ≤ 107 hoặc 109) |
-| Kết quả đầu tiên khi `htr` rỗng: `SDBSessionPopup.updateCau` đọc `resultList[length − 2]` (SP:159) | TypeError giữa `1956`: không tô nút, không dừng slot hũ (số dư vẫn cập nhật, VC:652) | Như dòng đầu |
+| Kết quả đầu tiên khi `htr` rỗng: `SDBSessionPopup.updateCau` đọc `resultList[length − 2]` (SP:159) | TypeError giữa `1956`: không tô nút, không dừng slot hũ (số dư vẫn cập nhật, VC:652) | Như dòng đầu (cùng bản vá) |
 | `1956` thiếu `jackpotAmount` | Đồng hồ hũ `$ NaN` | Luôn gửi |
 | `1950` thiếu `version` (object) | TypeError, màn dual mất chip | `{version:"1.0.2"}` |
 | `1952` thiếu `m` | Nhãn `$NaN`, số dư phía client hỏng | Luôn gửi `m` |

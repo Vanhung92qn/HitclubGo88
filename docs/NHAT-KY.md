@@ -5,6 +5,17 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sun Rồng (gid 501): bước 10 vá client lịch sử ngắn (nhánh client `sunrong/client`, chưa build)
+
+- **Việc:** plan §12 bước 10, Q8 của chủ dự án ("vá client 2 chỗ, ẩn ô chưa có kết quả"). Worktree client `H:\client-sunrong`, nhánh
+  `sunrong/client` từ `origin/main` của repo client (`064f9f2f`), commit `861c4f53`, đã đẩy lên origin của repo client.
+- **Vá:** `SDBLastSoiCau.initCau` ẩn ô không có kết quả (không đọc `t[-1]`), `updateCau` hiện ô nhận kết quả mới nhất (soi cầu đầy dần);
+  `SDBSessionPopup.updateCau` chỉ đọc `resultList[length - 2]` khi có ít nhất hai kết quả, ô nhận kết quả mới được hiện. Không vá
+  trường hợp `htr` đúng 108 (`SDBViewController.ts:552`): server không bao giờ gửi đúng 108.
+- **Ghi:** `VA-CLIENT.md` (số vá #?? — lead cấp), `HOP-DONG-SUN-RONG.md` §8, `HUONG-DAN-THU-SUN-RONG.md` (vào ngay khi bản phát hành có vá).
+- **Chưa làm:** build Cocos và phát hành (lead, cùng đợt gộp Sun Rồng; làn không build Cocos). Kiểm sau phát hành: vào game 501 khi
+  DB có ít hơn 12 ván ⇒ không lỗi console, soi cầu và bảng phiên đầy dần.
+
 ## 2026-11-06 — Sun Rồng (gid 501): bước 9 bàn ảo + chat + top ảo (nhánh `game/sunrong`, chưa gộp)
 
 - **Việc:** plan §12 bước 9, thiết kế §11 (Q5 của chủ dự án: khuôn Aviator, bàn không ghế). Bản đồ Aviator do một agent đọc lướt.
