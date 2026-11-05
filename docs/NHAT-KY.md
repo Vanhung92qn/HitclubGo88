@@ -60,6 +60,107 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Rồng Hổ: trang chỉnh cầu theo giao diện hệ thống, bảng hiện người chơi thật (V105)
+
+- **Việc** (chủ dự án duyệt bố cục 2026-11-05):
+  - trang kiểu game "đẹp nhưng không hợp" ⇒ nền sáng / tối theo hệ thống như các trang khác;
+  - bỏ ảnh `ig_bet_*` và mọi ảnh lớn, chỉ giữ chữ `Type_*`;
+  - đầy đủ nhưng gọn: hiện rõ người chơi nào, tên, số dư, lãi lỗ.
+- **Tệp chính**: `V105_rongho_admin_players.sql` (`20261105180000_RongHoAdminPlayers`), `RongHo.tsx`, `rongho.css`, `api.ts`;
+  `web/public/rongho` chỉ còn `Type_*.png` và 52 mặt lá.
+- **Nghiệp vụ đổi** (chỉ đọc, không đụng đường tiền):
+  - `game.rongho_admin_table` thêm `bettors` theo khuôn Tài Xỉu / Baccarat V152. Mỗi người thật có:
+    - tên đăng nhập, tên hiển thị, nhãn, IP gần nhất;
+    - số dư (ví + két), tiền từng cửa và tổng;
+    - `returned` sau khi trả thưởng, phần hũ (Hũ bản 2, suất ví), lãi/lỗ trọn đời (`report.player_lifetime`).
+  - Bảng hiện phiên mới nhất, **kể cả phiên đã trả thưởng** cho tới khi phiên sau mở. Bài và ngọc chỉ hiện từ lúc khoá.
+  - Lệnh nổ có thêm số suất và tiền của người thật.
+  - Trang:
+    - thẻ, bảng, nhãn và token màu của hệ thống;
+    - ba cửa chính dùng chữ `Type_*` đặt trên bảng tên tối (chữ của client sáng màu, nền sáng làm nó nhạt);
+    - cờ THẮNG / HOÀN ở ô cửa; ngọc và bảng cầu vẽ bằng chấm CSS;
+    - bảng người chơi kèm "nhà cái ±" của phiên.
+- **Kiểm**:
+  - Bài mới trong AdminDefiner, chạy dưới `backoffice_app`: người chơi cược 2 cửa; sau khi trả thưởng `returned` 0, số dư 92.000,
+    trọn đời −8.000.
+  - Kết quả: AdminDefiner + LiveMigration 20/20, RongHoResultAdmin 7/7; build cả solution + SPA.
+  - Trang thử với bảng giả ở theme sáng, tối và khổ 390 px.
+- **Cạm bẫy**:
+  - CSS của SPA là toàn cục ⇒ mọi lớp mới đều có tiền tố `rh-`. `.win`, `.gem`, `.bead` trần dễ va các trang khác
+    (Baccarat từng va `.live`).
+  - Chữ `Type_*` của client là ảnh sáng màu ⇒ phải có nền tối, không thì mất trên theme sáng.
+
+---
+
+## 2026-11-05 — Aviator: hũ (bước 10, Mô hình A bản 2) + vá client #24 (hệ số dừng ở khung nổ)
+
+- **Việc:** chủ dự án: "Số nhảy sau khi nổ: nếu là điều đáng sửa thì nên sửa" và "đọc THIẾT KẾ HŨ và làm hũ". Hũ của Aviator theo
+  `THIET-KE-HU.md` bản 2, phần riêng ở `THIET-KE-AVIATOR.md` §17 (luật rút từ client, 9 quyết định J1–J9 là đề xuất của làn, đổi được).
+  Dây: `HOP-DONG-AVIATOR.md` §12. Vá client #24: `VA-CLIENT.md`.
+- **Nghiệp vụ:**
+  - Lệnh nổ cho ván đang nhận cược, cửa 0 (mọi cược của phiên), quyết lúc **cất cánh**: điểm nổ admin đặt cho ván ⇒ lệnh huỷ; lệnh sắp
+    nổ ⇒ auto thua không chạy.
+  - Ván nổ: 5 lông trong 7 khoảnh khắc đầu (ván thường vẫn tối đa 4, bầu trời cũ không đổi một khoảnh khắc nào: có bài so dấu băm
+    với mã trước khi sửa); điểm nổ = số rút, nâng tới lông thứ 5 + 3 s; **mọi lệnh chưa chốt thắng ở điểm nổ** (client vẽ chúng thắng
+    lúc `907`, BD:562-582); nghỉ sau ván thêm 7 s (`tfjp`); đổi điểm nổ giữa chuyến bị từ chối (`jackpot`).
+  - Hũ: mầm 50 tr, góp 650 phần vạn mỗi ván (cả cược khách ảo), không trần (số của Rồng Hổ). Chia theo tiền cược cho mọi người cược;
+    phần người thật trả bằng một giao dịch `JackpotPop` (24) trước giao dịch quyết toán, chỉ khi đã qua điểm nổ, và trước giao dịch
+    huỷ-hoàn của ván đã bay.
+- **Tệp:** `Games.Aviator` (`FlightScript.Of(seed, jackpot)`, `JackpotFlight`, `RoundRules.Crash(…, jackpot)`, `RoundSchedule.JackpotRest`);
+  V203 + `20261105160000_AviatorJackpot`; `AviatorRoundStore` (`FlyAsync` có hũ, `SettleAsync`, `VoidAsync`), `AviatorHistoryStore`
+  (`ReadJackpotPopsAsync`, dấu +100 trong dải hệ số), `AviatorJackpotAsker`, `JackpotPopAdmin`, worker `jackpot-pop`; đối soát
+  (`AviatorCashOutIsWithinTheFlight` sửa, `AviatorPopRoundIsItsPopAndLosesNoBet`, `AviatorPopSharedEveryWallet`); host (`AviatorJackpot`,
+  người lái, người kể `207`/`908`, bàn ảo, lệnh `1963`); trang admin Aviator (số hũ, nút "Nổ hũ ván này", lệnh và kết cục);
+  `deploy/compose.yml` (`Jackpot__Games__506__Enabled`). Client: nhánh `aviator/crash-rate` `84ce661e`.
+- **Kiểm:**
+  - Luật thuần 6 bài mới (vét 10.000 bầu trời mỗi loại), 14/14 cùng hai lớp cũ.
+  - PostgreSQL thật: 9 bài `AviatorJackpotTests` (nổ có người thật, quyết toán sớm không trả gì, gửi lại cùng khoá, huỷ-hoàn sau khi
+    bay vẫn trả suất, chỉnh cầu thắng nổ hũ và auto thua nhường, lịch sử không hiện ván đang bay, trigger chặn vai trò runtime, hàm
+    admin, hai phép đối soát bắt sổ hỏng); 85 bài Aviator/hũ cũ, `LiveMigrationTests` 11, `AdminDefinerTests` 8, `AviatorCrashAdminTests` 6.
+  - Socket thật cả hai mã hoá: `An_aviator_round_pops_the_jackpot_over_five_feathers_and_pays_its_player` (`207` khi vào, đúng 5 lông,
+    `908` có `ps` = số dư sau quyết toán, `207` về mầm, `1963`).
+  - Đột biến, 14/14 đỏ: J-M1 ván thường có lông thứ 5 · J-M2 trigger cho lệnh "nhờ hũ" ở ván thường · J-M3 quyết toán không trả suất ·
+    J-M4 huỷ-hoàn không trả suất · J-M5 lịch sử hiện lần nổ của ván đang bay · J-M7 trả suất trước điểm nổ · J-M8 quyết toán quên ván
+    nổ · J-M9 nổ đè điểm nổ admin đặt · J-M10, J-M11 hai phép đối soát mới bị vô hiệu · (sau soát) J-M12 hai tuyến sảnh liệt kê Aviator ·
+    J-M13 cất cánh "ván nổ" không có lần nổ · J-M14 bàn ảo trễ vẫn đưa một phần khách. J-M6 (người kể gửi `908` trước COMMIT) không
+    chạy: người kể chỉ đọc lần nổ sau khi ván đã quyết toán, bài socket khẳng định `ps.m` là số dư đã gồm suất và tiền thắng.
+  - Vá #24: build lại sạch (`84ce661e`, `dirty: false`), `freezeRate` có trong bundle. Chưa xem trên client thật (cần phát hành).
+- **Cạm bẫy:**
+  - Lần nổ được ghi lúc cất cánh, kèm điểm nổ trong `results`: mọi chỗ đọc `jackpot_pop` cho người chơi phải lọc ván đã kết
+    (`ReadJackpotPopsAsync`); số hũ trên dây chỉ đọc mới ở mặt đất và sau `907`, người vào giữa chuyến nhận số đã nói lần cuối.
+  - Trigger ván: cập nhật 2→2 bị chặn bởi kiểm trạng thái (GAM01) trước khi tới kiểm `jackpot`; kiểm `jackpot`/`rest_ms` (GAM02) chỉ thấy
+    được qua một bước hợp lệ (vd. 2→3), test viết theo đó.
+  - `SettleAsync` có câu "chưa tới điểm nổ" riêng: không có nó, người lái gọi sớm vẫn trả suất trước khi phượng chết (J-M7).
+  - Không đổi `JackpotStore`: Aviator dùng bản `CloseRoundWithinAsync` nhận `wallets` của lõi bản 2; `resultsOf` được gọi chỉ khi nổ, nên
+    điểm nổ nâng sàn tính trong đó.
+  - Bộ chạy xUnit v3: `-class` và `-method` cùng lúc là **VÀ**, không phải HOẶC (một lượt chạy lại báo `Total: 0`); và một lệnh tạo tệp test
+    đặt sau một script hỏng trong chuỗi `&&` không chạy: lượt "11 bài xanh" là của lớp khác. Đột biến J-M14 lộ ra vì `Total: 0` —
+    luôn đọc số bài đã chạy, không chỉ chữ "Failed: 0".
+- **Soát đối kháng 1 vòng** (agent chỉ đọc): không có đường nào trả hai lần hay mất tiền (khoá, chết giữa chừng, hai host, thứ tự khoá,
+  tràn số đều kiểm). Sáu điểm, đã sửa cả sáu:
+  1. **Cao, lộ:** `fetchCardGameJackpot&gameId=506` (lịch sử chung của lõi, không lọc ván đã kết) trả lần nổ kèm điểm nổ ngay lúc cất
+     cánh; `jackpot/all` (không cần đăng nhập) cho thấy hũ về mầm lúc cất cánh. Sửa: `PublicJackpots.ToldInTheGameAlone` (506) — hai tuyến
+     không liệt kê Aviator; test API. Roulette (427) có cùng hình dạng trên `fetchCardGameJackpot` từ trước, ngoài làn này: báo lead
+     (ở Roulette lộ sau lúc khoá cược nên không thành tiền).
+  2. **Vừa:** J9 nói biết ván nổ "không mua được gì" là sai: người biết sớm bỏ tự chốt để ăn ở điểm nổ. Sau bản sửa 1, chỉ còn biết qua
+     lông vũ ai cũng thấy; viết lại J9 (luật client).
+  3. **Vừa-thấp:** phần chia tiền thật dựa vào bàn ảo trong RAM của host lái: bàn trễ ⇒ người thật nhận phần của khách ảo. Sửa: bàn chưa
+     được kể hết lượt nhận cược ⇒ cất cánh không quyết lệnh nổ (đóng khi hỏng); test.
+  4. **Thấp:** vai trò runtime bật được `jackpot` lúc cất cánh mà không có lần nổ; `rest_ms` không có trần. Sửa: trigger đòi `jackpot` ⇔
+     lần nổ đã nổ của chính ván, nghỉ thêm tối đa 1 phút; test (cất cánh bằng tay bị GAM02).
+  5. **Thấp:** lỗi trong bước hũ lúc cất cánh nuốt không log; lỗi không phải Postgres làm người lái thử lại mãi. Sửa: log Error, bắt cả lỗi
+     kiểm của lõi, ván bay không có hũ.
+  6. **Thấp:** cần gạt bị DB từ chối thì lệnh nổ đè lên điểm nổ admin đặt. Sửa: cần gạt hỏng ⇒ không quyết lệnh nổ.
+- **Lên production (lead, 2026-11-05):** chủ dự án duyệt "deploy + phát hành". Lead đọc lại đường tiền (cất cánh quyết lệnh nổ dưới
+  savepoint, `PayWalletSharesAsync` trước quyết toán và trước hoàn cược, trigger V203) — không thấy lỗi. Dấu `20261105160000` đứng sau mọi
+  dấu của `main`; V203 không thay hàm nào mà nhánh khác (`trenduoi-admin` V183, `minislot` V174) cũng thay. `main` tua `44065ab → 10bd17d`,
+  `deploy --without-staging --without-ci`: `/health/version` = `10bd17d`, game-probe PASS 24 game, migration `20261105160000_AviatorJackpot`
+  đã áp, quỹ 506 từ 50.000.000 lên 50.841.750 sau vài ván (trích chạy), 0 Error trong log gamehost 5 phút đầu, reconcile sạch
+  (15.010 tài khoản, 646.699 giao dịch). Client #24 phát hành `a261c130b9bce68b → 6e93948c71adde36`. Chưa có lần nổ thật: mục 18–20 của
+  `THIET-KE-AVIATOR.md` §17.7 để chủ dự án (nút đặt nổ ở trang admin Aviator).
+
+---
+
 ## 2026-11-05 — Mini Slot lên production (`07d3f9d`, bản chạy `b45a06d`); số đo nhanh cho câu hỏi "5.000 người cùng lúc"
 
 - **Deploy:**

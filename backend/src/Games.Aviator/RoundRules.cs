@@ -3,8 +3,11 @@ namespace Games.Aviator;
 /// <summary>A bet still open when the round crashed.</summary>
 public readonly record struct OpenBet(long BetId, long PlayerId, long Stake, int? AutoRate);
 
-/// <summary>What the crash made of an open bet: cashed out automatically at <see cref="Rate"/>, or lost (Rate null, nothing returned).</summary>
-public readonly record struct SettledBet(long BetId, long PlayerId, long Stake, int? Rate, long Returned);
+/// <summary>
+/// What the crash made of an open bet: cashed out automatically at <see cref="Rate"/>, or lost (Rate null, nothing returned) — or, in a
+/// round that popped the jackpot, won at the crash (<paramref name="Jackpot"/>: <see cref="Rate"/> the crash point).
+/// </summary>
+public readonly record struct SettledBet(long BetId, long PlayerId, long Stake, int? Rate, long Returned, bool Jackpot = false);
 
 /// <summary>What a crash pays out of a round's escrow: to the players, and what is left over or missing to the house.</summary>
 /// <param name="Bets">Each open bet's fate.</param>
@@ -20,7 +23,14 @@ public static class RoundRules
     /// The fate of the bets still open at the crash: one with an automatic rate the bird reached is paid exactly that rate —
     /// however late the driver came — and the others are lost.
     /// </summary>
-    public static CrashOutcome Crash(IEnumerable<OpenBet> open, int crashRate)
+    public static CrashOutcome Crash(IEnumerable<OpenBet> open, int crashRate) => Crash(open, crashRate, jackpot: false);
+
+    /// <summary>
+    /// <see cref="Crash(IEnumerable{OpenBet}, int)"/> for a round that popped the jackpot when <paramref name="jackpot"/>: nobody loses there —
+    /// a bet the bird did not carry to its automatic rate wins at the crash, as the client draws it at the round's end
+    /// (AviatorGamePlayBetDefault.ts:562-582; docs/THIET-KE-AVIATOR.md §17, J6).
+    /// </summary>
+    public static CrashOutcome Crash(IEnumerable<OpenBet> open, int crashRate, bool jackpot)
     {
         ArgumentNullException.ThrowIfNull(open);
         var settled = new List<SettledBet>();
@@ -34,6 +44,12 @@ public static class RoundRules
                 var won = Payout.Won(bet.Stake, rate);
                 returned += won;
                 settled.Add(new SettledBet(bet.BetId, bet.PlayerId, bet.Stake, rate, won));
+            }
+            else if (jackpot)
+            {
+                var won = Payout.Won(bet.Stake, crashRate);
+                returned += won;
+                settled.Add(new SettledBet(bet.BetId, bet.PlayerId, bet.Stake, crashRate, won, Jackpot: true));
             }
             else
             {

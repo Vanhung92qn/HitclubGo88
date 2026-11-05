@@ -59,6 +59,11 @@ public static class AviatorFrames
             ["tfb"] = Int(pace.BettingMilliseconds),
             ["mz"] = Int(Music(table.RoundNumber)),
         };
+        if (pace.JackpotRestMilliseconds > 0)
+        {
+            payload["tfjp"] = Int(pace.JackpotRestMilliseconds);
+        }
+
         if (table.FlownSeconds is { } flown)
         {
             payload["T"] = flown;
@@ -168,9 +173,68 @@ public static class AviatorFrames
         return Frame(new JsonObject { ["cmd"] = Int(DualWire.FetchTop), ["d"] = items });
     }
 
-    /// <summary>The jackpot's history: empty in the core, which has no jackpot (the owner's Q4). <c>items</c> and <c>count</c> are read unchecked (AviatorJackpotHistoryPanel.ts:145-148).</summary>
-    public static JsonArray NoJackpots() =>
-        Frame(new JsonObject { ["cmd"] = Int(DualWire.JackpotHistory), ["count"] = Int(0), ["items"] = new JsonArray() });
+    /// <summary>The jackpot's history with nothing in it: the jackpot is off. <c>items</c> and <c>count</c> are read unchecked (AviatorJackpotHistoryPanel.ts:145-148).</summary>
+    public static JsonArray NoJackpots() => Jackpots([], 0);
+
+    /// <summary>
+    /// FETCH_JP_HISTORY answered (AviatorJackpotHistoryPanel.ts:145-171): a page of pops, newest first, and how many there are — the pages
+    /// are <c>ceil(count / 5)</c>. A pop without shares is skipped by the client: none is sent.
+    /// </summary>
+    public static JsonArray Jackpots(IReadOnlyList<AviatorJackpotPopShown> pops, long count)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        var items = new JsonArray();
+        foreach (var pop in pops)
+        {
+            var wns = new JsonArray();
+            foreach (var winner in pop.Winners)
+            {
+                wns.Add(new JsonObject { ["wm"] = Int(winner.Won), ["dn"] = winner.DisplayName, ["bA"] = Int(winner.Stake) });
+            }
+
+            items.Add(new JsonObject
+            {
+                ["jackpotValue"] = Int(pop.Amount),
+                ["T"] = Int(pop.At.ToUnixTimeMilliseconds()),
+                ["jackpotResult"] = Rate(pop.CrashRate),
+                ["sid"] = Int(pop.RoundNumber),
+                ["wns"] = wns,
+            });
+        }
+
+        return Frame(new JsonObject { ["cmd"] = Int(DualWire.JackpotHistory), ["count"] = Int(count), ["items"] = items });
+    }
+
+    /// <summary>INGAME_GET_JACKPOTS (AviatorDataManager.ts:227-231): the jackpot's meter. Each one runs the number for 3 s (AviatorGamePlayPanel.ts:378-386): told seldom.</summary>
+    public static JsonArray JackpotMeter(long amount) =>
+        Frame(new JsonObject { ["cmd"] = Int(AviatorWire.JackpotMeter), ["ba"] = Int(Money(amount)) });
+
+    /// <summary>
+    /// JACKPOT_EVENT (AviatorController.ts:253-261; AviatorDataManager.ts:168-181), after a popping round's end: every share (<c>Jws</c>,
+    /// read unchecked: always sent) — the reader's own is shown "+…" with its brag button —, and 🔴 only to the player it is, its balance
+    /// (<c>ps</c>), which the client sets as said: a pop adds nothing by itself.
+    /// </summary>
+    public static JsonArray JackpotPopped(IReadOnlyList<AviatorJackpotWin> wins, AviatorOwnGold? own)
+    {
+        ArgumentNullException.ThrowIfNull(wins);
+        var jws = new JsonArray();
+        foreach (var win in wins)
+        {
+            jws.Add(new JsonObject { ["uid"] = win.PlayerId.ToString(CultureInfo.InvariantCulture), ["jW"] = Int(Money(win.Won)) });
+        }
+
+        var payload = new JsonObject { ["cmd"] = Int(AviatorWire.Jackpot), ["Jws"] = jws };
+        if (own is { } gold)
+        {
+            payload["ps"] = new JsonArray { new JsonObject { ["uid"] = gold.PlayerId.ToString(CultureInfo.InvariantCulture), ["m"] = Int(Money(gold.Gold)) } };
+        }
+
+        return Frame(payload);
+    }
+
+    // A sum on the wire is a JavaScript number (CLAUDE.md rule 13).
+    private static long Money(long amount) =>
+        amount is >= 0 and <= 9_007_199_254_740_991 ? amount : throw new ArgumentOutOfRangeException(nameof(amount), amount, "A sum on the wire is between 0 and 2^53 - 1.");
 
     /// <summary>Who is in the room (AviatorUserInRoomView.ts:98-110; AviatorUserInRoomItemView.ts:99-110): <c>a</c> is split, <c>r</c> stringified.</summary>
     public static JsonArray Players(IReadOnlyList<AviatorRoomLine> lines)

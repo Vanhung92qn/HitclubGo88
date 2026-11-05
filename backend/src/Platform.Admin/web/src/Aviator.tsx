@@ -16,6 +16,7 @@ const WAY_THERE_MS = 300
 const KIND_NAMES: Record<number, string> = { 1: 'Đặt trước khi bay', 2: 'Đổi giữa chuyến', 3: 'Auto thua' }
 const ORDER_NAMES: Record<number, string> = { 1: 'Đang chờ', 2: 'Đã áp', 3: 'Đã huỷ' }
 const BET_NAMES: Record<number, string> = { 1: 'Đang bay', 2: 'Đã chốt', 3: 'Thua', 4: 'Hoàn' }
+const ASK_NAMES: Record<number, string> = { 1: 'Chờ cất cánh', 2: 'Đã nổ', 3: 'Đã huỷ' }
 
 function fmt(n: number): string {
   return n.toLocaleString('vi-VN')
@@ -155,6 +156,32 @@ export default function Aviator({ onExpired }: { onExpired: () => void }): React
     else toast('err', 'Không huỷ được.')
   }
 
+  async function popJackpot(): Promise<void> {
+    setBusy(true)
+    const r = await api.askAviatorJackpot(GID, null)
+    setBusy(false)
+    if (!r.ok) {
+      if (r.status === 401) onExpired()
+      else if (r.error === 'disabled') toast('err', 'Chỉ nổ được khi đăng ký đóng.')
+      else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
+      else toast('err', 'Không hẹn nổ được.')
+      return
+    }
+    const at = `ván #${r.value.gn ?? round?.gn ?? '—'}`
+    if (r.value.status === 'asked') {
+      toast('ok', `Đã hẹn nổ hũ ở ${at}: cất cánh sẽ nổ, Phụng nhặt đủ 5 lông, mọi lệnh của ván thắng ở điểm nổ, mọi người cược (kể cả người thật) được chia hũ theo tiền cược.`)
+      setReload((x) => x + 1)
+      return
+    }
+    switch (r.value.reason) {
+      case 'forced': toast('err', `${at} đã đặt điểm nổ: huỷ lệnh chờ trước nếu muốn nổ hũ.`); break
+      case 'standing': toast('info', `${at} đã có lệnh nổ.`); break
+      case 'closed': toast('err', 'Không có ván đang nhận cược (hoặc còn dưới 1 giây): chờ ván mới.'); break
+      case 'no_pool': toast('err', 'Aviator chưa có hũ.'); break
+      default: toast('err', 'Không hẹn nổ được.')
+    }
+  }
+
   async function saveAutoLose(): Promise<void> {
     const n = Math.round(Number(percentDraft))
     if (percentDraft === null || !Number.isFinite(n) || n < 0 || n > 100) {
@@ -263,6 +290,36 @@ export default function Aviator({ onExpired }: { onExpired: () => void }): React
         </div>
       </div>
 
+      {table?.jackpot ? (
+        <div className="card card-pad reveal d2 av-jackpot">
+          <div className="av-jackpot-head">
+            <div>
+              <h2 className="av-title">Hũ</h2>
+              <div className="av-jackpot-amount">{fmt(table.jackpot.amount)}</div>
+              <p className="muted-sm">Mầm {fmt(table.jackpot.seed)} · góp {(table.jackpot.contributionBps / 100).toFixed(2)}% tiền cược mỗi ván (cả khách ảo)</p>
+            </div>
+            <button type="button" className="btn primary" disabled={busy || round?.status !== 1} onClick={() => void popJackpot()}>
+              Nổ hũ ván này
+            </button>
+          </div>
+          <p className="muted-sm av-hint">
+            Hẹn cho <b>ván đang nhận cược</b>, quyết lúc cất cánh. Ván nổ: Phụng nhặt đủ 5 lông, điểm nổ không sớm hơn lông thứ 5 cộng 3 giây, mọi lệnh chưa chốt
+            thắng ở điểm nổ, hũ chia cho mọi người cược ván đó theo tiền cược (người thật nhận tiền thật do nhà cái trả), rồi về mầm. Đặt điểm nổ cho ván đó thì lệnh nổ bị huỷ;
+            ván sắp nổ thì auto thua không chạy; đang bay không đổi được điểm nổ của ván nổ.
+          </p>
+          <ul className="av-log">
+            {table.jackpot.asks.map((a) => (
+              <li key={a.id}>
+                <b>#{a.gn}</b> {ASK_NAMES[a.status] ?? a.status}
+                {a.status === 2 && a.amount !== null ? `: ${fmt(a.amount)} chia ${fmt(a.shares)} người, người thật ${fmt(a.realShares)} (${fmt(a.realPaid)})` : ''}
+                <span className="muted-sm"> · {a.askedBy} · {clockText(a.askedAt)}{a.reason ? ` · ${a.reason}` : ''}</span>
+              </li>
+            ))}
+            {table.jackpot.asks.length === 0 ? <li className="muted-sm">Chưa có lệnh nổ nào.</li> : null}
+          </ul>
+        </div>
+      ) : null}
+
       <div className="table-wrap reveal d3">
         <table className="tbl">
           <thead>
@@ -283,7 +340,7 @@ export default function Aviator({ onExpired }: { onExpired: () => void }): React
                 <td>{b.panel}</td>
                 <td style={{ textAlign: 'right' }}>{fmt(b.stake)}</td>
                 <td style={{ textAlign: 'right' }}>{b.autoRate !== null ? rateText(b.autoRate) : '—'}</td>
-                <td><span className={`pill ${b.status === 2 ? 'ok' : b.status === 3 ? 'fail' : ''}`}>{BET_NAMES[b.status]}{b.auto ? ' (tự động)' : ''}</span></td>
+                <td><span className={`pill ${b.status === 2 ? 'ok' : b.status === 3 ? 'fail' : ''}`}>{b.jackpot ? 'Thắng nhờ hũ' : BET_NAMES[b.status]}{b.auto ? ' (tự động)' : ''}</span></td>
                 <td style={{ textAlign: 'right' }}>{b.cashRate !== null ? rateText(b.cashRate) : '—'}</td>
                 <td style={{ textAlign: 'right' }}>{b.won !== null ? fmt(b.won) : '—'}</td>
               </tr>
@@ -300,15 +357,15 @@ export default function Aviator({ onExpired }: { onExpired: () => void }): React
             {(table?.history ?? []).map((h) => (
               <span
                 key={h.gn}
-                className={`av-chip${h.crashRate >= 200 ? ' high' : ''}${h.steered ? ' steered' : ''}`}
-                title={`#${h.gn}: cược ${fmt(h.stake)}, trả ${fmt(h.won)}${h.steered ? ', có can thiệp' : ''}`}
+                className={`av-chip${h.crashRate >= 200 ? ' high' : ''}${h.steered ? ' steered' : ''}${h.jackpot ? ' jackpot' : ''}`}
+                title={`#${h.gn}: cược ${fmt(h.stake)}, trả ${fmt(h.won)}${h.steered ? ', có can thiệp' : ''}${h.jackpot ? ', nổ hũ' : ''}`}
               >
                 {(h.crashRate / 100).toFixed(2)}
               </span>
             ))}
             {(table?.history ?? []).length === 0 ? <span className="muted-sm">Chưa có ván nào.</span> : null}
           </div>
-          <p className="muted-sm av-hint">Viền đậm là ván có can thiệp.</p>
+          <p className="muted-sm av-hint">Viền đậm là ván có can thiệp; nền vàng là ván nổ hũ.</p>
         </div>
 
         <div className="card card-pad reveal d3">

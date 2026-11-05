@@ -589,6 +589,70 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(2, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.aviator_crash_order WHERE status = 2"));
     }
 
+    /// <summary>
+    /// 🔴 The jackpot through a real host and a real socket (docs/THIET-KE-AVIATOR.md §17, docs/HOP-DONG-AVIATOR.md §12): the meter after the table, an
+    /// ask of the round taking bets, five feathers before the crash, the bet that did not cash out won at the crash, then 908 — the share, and the
+    /// balance with it in, which only the settlement's commit can have written — the meter back at its seed, and the pop in the history.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task An_aviator_round_pops_the_jackpot_over_five_feathers_and_pays_its_player(bool json)
+    {
+        await using var host = await AviatorHostAsync(crashRate: 120, settings: new Dictionary<string, string>
+        {
+            ["Identity:RegistrationOpen"] = "false",
+            ["Jackpot:Games:506:Enabled"] = "true",
+        });
+        var player = await host.SignUpAsync(json ? "aviator011" : "aviator010", "aviatorpops1");
+        await using var socket = await XGameAsync(host, player, json);
+        await AviatorJoinAsync(socket);
+        Assert.Equal(50_000_000, (await ReceiveFrameAsync(socket, AviatorWire.JackpotMeter))["ba"]!.GetValue<long>());
+
+        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await socket.SendAsync(AviatorBet(1, 10_000, 0));
+        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        Assert.True((await new AviatorJackpotAsker(host.Db.App).AskAsync(AviatorGame.GameId, 0, "admin:owner", null, Ct)).Stands);
+
+        // Five feathers, then the crash: past the floor the fifth feather sets, above the 1.20 drawn.
+        var feathers = 0;
+        JsonObject crash;
+        while (true)
+        {
+            var moment = await ReceiveFrameAsync(socket, AviatorWire.Flying);
+            if (moment["bId"]!.GetValue<long>() is 3 or 5)
+            {
+                crash = moment;
+                break;
+            }
+
+            feathers += moment["bId"]!.GetValue<long>() == 1 ? 1 : 0;
+        }
+
+        Assert.Equal(5, feathers);
+        var rate = await host.Db.ScalarAsync<int>("SELECT crash_rate FROM game.aviator_round WHERE jackpot ORDER BY gn DESC LIMIT 1");
+        Assert.True(rate > 120);
+        Assert.Equal(rate / 100.0, AviatorRateOf(crash["aM"]!));
+
+        await ReceiveFrameAsync(socket, AviatorWire.EndGame);
+        var popped = await ReceiveFrameAsync(socket, AviatorWire.Jackpot);
+        var pool = 50_000_000 + (10_000L * 650 / 10_000);
+        var uid = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        var balance = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+        Assert.Equal(Grant - 10_000 + Payout.Won(10_000, rate) + pool, balance);
+        Assert.Equal($$"""[{"uid":"{{uid}}","jW":{{pool}}}]""", popped["Jws"]!.ToJsonString());
+        Assert.Equal($$"""[{"uid":"{{uid}}","m":{{balance}}}]""", popped["ps"]!.ToJsonString());
+        Assert.Equal(50_000_000, (await ReceiveFrameAsync(socket, AviatorWire.JackpotMeter))["ba"]!.GetValue<long>());
+
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = 1963, ["limit"] = 5, ["skip"] = 0 }));
+        var history = await ReceiveFrameAsync(socket, 1963);
+        Assert.Equal(1, history["count"]!.GetValue<long>());
+        var item = history["items"]![0]!.AsObject();
+        Assert.Equal((pool, rate / 100.0), (item["jackpotValue"]!.GetValue<long>(), AviatorRateOf(item["jackpotResult"]!)));
+        Assert.Equal("[10000]", new JsonArray([.. item["wns"]!.AsArray().Select(winner => (JsonNode)JsonValue.Create(winner!["bA"]!.GetValue<long>()))]).ToJsonString());
+        Assert.Equal("t|2|t", await host.Db.ScalarAsync<string>(
+            "SELECT (CASE WHEN r.jackpot THEN 't' ELSE 'f' END) || '|' || b.status || '|' || (CASE WHEN b.jackpot THEN 't' ELSE 'f' END) FROM game.aviator_bet AS b JOIN game.aviator_round AS r ON r.id = b.round_id"));
+    }
+
     private static Task<string?> AviatorSetCrashAsync(GameHostOverDatabase host, int rate) =>
         host.Db.ScalarAsync<string?>($"SELECT game.admin_set_aviator_crash(506::smallint, {rate}, {RateCurve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
 

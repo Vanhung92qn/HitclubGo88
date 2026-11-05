@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Ledger;
 
 namespace Platform.GameHost.Games.Aviator;
@@ -27,6 +28,7 @@ internal static class AviatorServiceCollectionExtensions
 
         services.TryAddKeyedSingleton(GameId, AviatorGame.Production);
         services.TryAddKeyedSingleton<IRandomSource>(GameId, (_, _) => new CryptoRandomSource());
+        services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return services
             .AddSingleton<AviatorMetrics>()
             .AddKeyedSingleton<IAviatorRoundStore>(GameId, (provider, _) => new AviatorRoundStore(
@@ -44,12 +46,24 @@ internal static class AviatorServiceCollectionExtensions
                 provider.GetRequiredKeyedService<IRandomSource>(GameId),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<AviatorMetrics>(),
-                provider.GetRequiredService<ILogger<AviatorDriver>>()))
+                provider.GetRequiredService<ILogger<AviatorDriver>>(),
+                provider.GetRequiredService<AviatorJackpot>()))
             .AddHostedService(provider => provider.GetRequiredService<AviatorDriver>())
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<AviatorDriver>())
             .AddSingleton(AviatorBotOptions.FromConfiguration(configuration))
             .AddSingleton<AviatorCrowd>()
             .AddSingleton<AviatorVirtualTable>()
+            // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
+            .AddSingleton(provider => new AviatorJackpot(
+                GameId,
+                JackpotSwitch.Asked(configuration, GameId),
+                JackpotSwitch.Read(configuration, GameId),
+                provider.GetRequiredService<JackpotStore>(),
+                provider.GetRequiredKeyedService<AviatorHistoryStore>(GameId),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<AviatorVirtualTable>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<AviatorJackpot>>()))
             .AddSingleton<AviatorBotChatter>()
             .AddSingleton<AviatorVirtualTop>()
             .AddSingleton<AviatorNarrator>()

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Protocol.Aviator;
 
 namespace Platform.GameHost.Games.Aviator;
@@ -52,6 +53,11 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd)
     private long _won;
     private long _roundId;
     private long _endedRound;
+
+    // How long the round's betting lasts, and how far into the round the table has been told: what it showed by the take-off is whole
+    // only once it was told the betting's end.
+    private long _bettingMs;
+    private long _advancedMs = -1;
 
     public bool Enabled => crowd.Enabled;
 
@@ -118,6 +124,8 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd)
             }
 
             _roundId = roundId;
+            _bettingMs = (long)betting.TotalMilliseconds;
+            _advancedMs = -1;
             _placed = 0;
             _staked = 0;
             _won = 0;
@@ -157,6 +165,7 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd)
                 return AviatorGuestNews.None;
             }
 
+            _advancedMs = Math.Max(_advancedMs, openMs);
             var changed = new List<Line>();
             var placed = new List<AviatorGuestBet>();
             for (; _placed < _plan.Count && _plan[_placed].PlacedMs <= openMs; _placed++)
@@ -197,23 +206,73 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd)
         }
     }
 
+    /// <summary>
+    /// What the table showed staked in round <paramref name="roundId"/> by its take-off, for the jackpot (docs/THIET-KE-AVIATOR.md §17): the
+    /// guests' stakes, which add to the pool beside the players', and on the one gate every guest that bet, both panels together — a pop is
+    /// shared to exactly those. 🔴 Null when the table cannot say: it has not begun the round, or was not told its betting's end (a narrator
+    /// that fell behind) — a pop shared then would give the wallets the guests' part of real coins; the take-off decides no ask instead.
+    /// </summary>
+    public JackpotClose? ShownToTheClose(long roundId)
+    {
+        lock (_gate)
+        {
+            if (_roundId != roundId || _advancedMs < _bettingMs)
+            {
+                return null;
+            }
+
+            IReadOnlyList<JackpotStake> names =
+            [
+                .. _lines.GroupBy(line => line.Key.PlayerId)
+                    .Select(guest => new JackpotStake(guest.Key, guest.First().Value.DisplayName, guest.Sum(line => line.Value.Stake)))
+                    .Where(stake => stake.Amount > 0)
+                    .OrderBy(stake => stake.PlayerId),
+            ];
+            return new JackpotClose(_staked, new Dictionary<int, IReadOnlyList<JackpotStake>> { [AviatorRoundStore.JackpotGate] = names });
+        }
+    }
+
     /// <summary>The round is over: what each guest that bet came to. Once a round; whatever had not left has lost.</summary>
-    public IReadOnlyList<AviatorGuestResult> Finish(long roundId)
+    public IReadOnlyList<AviatorGuestResult> Finish(long roundId) => FinishWith(roundId, jackpotRate: null).Results;
+
+    /// <summary>
+    /// The round popped the jackpot and crashed at <paramref name="crashRate"/>: whatever had not left wins there, as the client draws a
+    /// player's own (docs/THIET-KE-AVIATOR.md §17, J6) — the list's lines that changed, and what each guest came to. Once a round.
+    /// </summary>
+    public (IReadOnlyList<AviatorGuestResult> Results, IReadOnlyList<AviatorBetLine> Lines) FinishPopped(long roundId, int crashRate) =>
+        FinishWith(roundId, crashRate);
+
+    private (IReadOnlyList<AviatorGuestResult> Results, IReadOnlyList<AviatorBetLine> Lines) FinishWith(long roundId, int? jackpotRate)
     {
         lock (_gate)
         {
             if (_roundId != roundId || _endedRound == roundId)
             {
-                return [];
+                return ([], []);
             }
 
             _endedRound = roundId;
+            var changed = new List<AviatorBetLine>();
+            if (jackpotRate is { } rate)
+            {
+                foreach (var bet in _waiting)
+                {
+                    var won = Payout.Won(bet.Stake, rate);
+                    _money[bet.PlayerId] = _money.GetValueOrDefault(bet.PlayerId) + won;
+                    _won += won;
+                    var line = _lines[(bet.PlayerId, bet.Panel)] with { Rate = rate, Won = won };
+                    _lines[(bet.PlayerId, bet.Panel)] = line;
+                    changed.Add(line.Wire);
+                }
+            }
+
             _waiting.Clear();
-            return
+            IReadOnlyList<AviatorGuestResult> results =
             [
                 .. _lines.GroupBy(line => line.Key.PlayerId)
                     .Select(guest => new AviatorGuestResult(guest.Key, guest.Sum(line => (line.Value.Won ?? 0) - line.Value.Stake))),
             ];
+            return (results, changed);
         }
     }
 

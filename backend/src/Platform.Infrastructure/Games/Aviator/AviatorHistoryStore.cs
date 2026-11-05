@@ -18,6 +18,15 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
     /// <summary>The most rates the client keeps (AviatorDataManager.ts:242).</summary>
     public const int MostResults = 100;
 
+    /// <summary>
+    /// What a round that popped the jackpot adds to its rate in the strip: the client draws a rate above ×100 on the jackpot's ground and
+    /// shows it less 100 (AviatorSessionRateItemView.ts:82; its own round's end adds the same, AviatorDataManager.ts:259).
+    /// </summary>
+    public const int JackpotMark = 10_000;
+
+    /// <summary>The shares a pop's line in the history carries, the largest first: the detail scrolls.</summary>
+    public const int WinnersShown = 25;
+
     /// <summary>The crowd's names: kind 3, never a test account, never one of Tài Xỉu's two pools (docs/THIET-KE-BOT-CHUNG.md §2.1).</summary>
     public async Task<IReadOnlyList<AviatorCrowdName>> ReadCrowdIdentitiesAsync(CancellationToken cancellationToken)
     {
@@ -41,14 +50,17 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
         return names;
     }
 
-    /// <summary>The last settled rounds' crash points in whole hundredths, oldest first (<c>gr</c>).</summary>
+    /// <summary>
+    /// The last settled rounds' crash points in whole hundredths, oldest first (<c>gr</c>); a round that popped the jackpot carries
+    /// <see cref="JackpotMark"/> on top, as the client marks it.
+    /// </summary>
     public async Task<IReadOnlyList<int>> ReadResultsAsync(int count, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT last.crash_rate
-              FROM (SELECT r.gn, r.crash_rate
+            SELECT last.crash_rate + CASE WHEN last.jackpot THEN {JackpotMark} ELSE 0 END
+              FROM (SELECT r.gn, r.crash_rate, r.jackpot
                       FROM game.aviator_round AS r
                      WHERE r.game_id = $1 AND r.status = {(short)AviatorRoundStatus.Settled}
                      ORDER BY r.gn DESC
@@ -66,6 +78,79 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// A page of the game's pops, newest first, each with its <see cref="WinnersShown"/> largest shares, and how many pops there are.
+    /// 🔴 Only the pops of rounds that have ended — settled, refunded, or compacted away long after: a round's pop is decided, and
+    /// written with its crash, at its take-off, and a pop of the round in the air would tell who is going to win, and where the bird dies.
+    /// </summary>
+    public async Task<(IReadOnlyList<AviatorJackpotPopLine> Pops, long Count)> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        var ended = $"""
+            SELECT p.id, p.gn, p.amount, p.results, coalesce(p.decided_at, p.asked_at) AS at
+              FROM game.jackpot_pop AS p
+             WHERE p.game_id = $1 AND p.status = 2
+               AND NOT EXISTS (SELECT 1 FROM game.aviator_round AS r
+                                WHERE r.id = p.round_id AND r.game_id = p.game_id
+                                  AND r.status NOT IN ({(short)AviatorRoundStatus.Settled}, {(short)AviatorRoundStatus.Voided}))
+            """;
+        var pops = new List<(long Id, long Gn, long Amount, int CrashRate, DateTimeOffset At)>(limit);
+        long count = 0;
+        await using (var command = dataSource.CreateCommand(
+            $"""
+            WITH ended AS ({ended})
+            SELECT (SELECT count(*) FROM ended), page.id, page.gn, page.amount, page.results[1], page.at
+              FROM (SELECT 1) AS one
+              LEFT JOIN LATERAL (SELECT * FROM ended ORDER BY ended.id DESC OFFSET $2 LIMIT $3) AS page ON true
+            """,
+            ReadStatement))
+        {
+            command.Parameters.Add(Smallint(gameId));
+            command.Parameters.Add(Integer(skip));
+            command.Parameters.Add(Integer(limit));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                count = reader.GetInt64(0);
+                if (!reader.IsDBNull(1))
+                {
+                    pops.Add((reader.GetInt64(1), reader.GetInt64(2), reader.IsDBNull(3) ? 0 : reader.GetInt64(3),
+                        reader.IsDBNull(4) ? 0 : reader.GetInt16(4), reader.GetFieldValue<DateTimeOffset>(5)));
+                }
+            }
+        }
+
+        if (pops.Count == 0)
+        {
+            return ([], count);
+        }
+
+        var winners = pops.ToDictionary(pop => pop.Id, _ => new List<AviatorJackpotWinnerLine>());
+        await using (var command = dataSource.CreateCommand(
+            """
+            SELECT ranked.pop_id, ranked.display_name, ranked.stake, ranked.won
+              FROM (SELECT s.pop_id, s.display_name, s.stake, s.won,
+                           row_number() OVER (PARTITION BY s.pop_id ORDER BY s.won DESC, s.player_id) AS place
+                      FROM game.jackpot_share AS s
+                     WHERE s.pop_id = ANY ($1)) AS ranked
+             WHERE ranked.place <= $2
+             ORDER BY ranked.pop_id, ranked.place
+            """,
+            ReadStatement))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = pops.Select(pop => pop.Id).ToArray() });
+            command.Parameters.Add(Integer(WinnersShown));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                winners[reader.GetInt64(0)].Add(new AviatorJackpotWinnerLine(reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3)));
+            }
+        }
+
+        return ([.. pops.Select(pop => new AviatorJackpotPopLine(pop.At, pop.Gn, pop.Amount, pop.CrashRate, winners[pop.Id]))], count);
     }
 
     /// <summary>

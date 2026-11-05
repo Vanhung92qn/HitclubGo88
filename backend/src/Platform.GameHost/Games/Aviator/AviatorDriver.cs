@@ -39,6 +39,7 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
     internal static readonly TimeSpan DisposalWait = RoundDriver.DisposalWait;
 
     private readonly IAviatorRoundStore _store;
+    private readonly AviatorJackpot? _jackpot;
     private readonly IGameSwitches? _switches;
     private readonly AviatorOptions _options;
     private readonly IRandomSource _random;
@@ -68,12 +69,20 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
     private (long Round, long Epoch) _custodyAsked;
 
     public AviatorDriver(
-        IAviatorRoundStore store, IGameSwitches switches, AviatorOptions options, IRandomSource random, TimeProvider time, AviatorMetrics metrics, ILogger<AviatorDriver> logger)
-        : this(store, options, random, time, metrics, logger, Environment.MachineName, LeaseTiming.Production, switches ?? throw new ArgumentNullException(nameof(switches)))
+        IAviatorRoundStore store,
+        IGameSwitches switches,
+        AviatorOptions options,
+        IRandomSource random,
+        TimeProvider time,
+        AviatorMetrics metrics,
+        ILogger<AviatorDriver> logger,
+        AviatorJackpot jackpot)
+        : this(store, options, random, time, metrics, logger, Environment.MachineName, LeaseTiming.Production, switches ?? throw new ArgumentNullException(nameof(switches)), jackpot)
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="jackpot">The game's jackpot: while it runs, a take-off decides its ask over what the virtual table showed; null in tests.</param>
     internal AviatorDriver(
         IAviatorRoundStore store,
         AviatorOptions options,
@@ -83,9 +92,11 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        AviatorJackpot? jackpot = null)
     {
         _store = store;
+        _jackpot = jackpot;
         _switches = switches;
         _options = options;
         _random = random;
@@ -466,8 +477,10 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
                     return TimeSpan.Zero;
                 }
 
-                // 🔴 Drawn now: bets are closed, and nothing keeps it before this statement.
-                if (await _store.FlyAsync(lease, round.Id, new AviatorFlightDraw(CrashPoint.Draw(_random, _options.EdgeBp), _random.NextBelow(100)), stop))
+                // 🔴 Drawn now: bets are closed, and nothing keeps it before this statement. The jackpot's ask is decided in the same one.
+                var draw = new AviatorFlightDraw(CrashPoint.Draw(_random, _options.EdgeBp), _random.NextBelow(100));
+                var jackpot = _jackpot is { On: true } on ? on.ShownToTheClose(round.Id) : null;
+                if (await _store.FlyAsync(lease, round.Id, draw, jackpot, stop))
                 {
                     _metrics.Transition("fly");
                     return TimeSpan.Zero;
