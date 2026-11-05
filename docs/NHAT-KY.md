@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn C7: đối soát + nén P7b một buổi chơi Thủy Cung (nhánh `game/bigslot`)
+
+- **Việc:** không đổi mã: đối soát (V220–V222) và năm hàm nén (chuỗi lead dựng lại tới V251) đọc lượt 205 như mọi dòng `slot_spin`. Thêm
+  `ThuyCungSession` (kho thật): lượt trả tiền mở "Kho báu"; 4 sò trên 10 dòng; ba trong năm lượt miễn phí — "Kho báu", nổ hũ, trắng — còn 2.
+- **Bài mới:** `BigSlotReconciliationTests` — buổi chơi đối soát sạch, và chứng minh phép kiểm đã nhìn thấy dữ liệu (5 lượt, 3 miễn phí, 2 vòng, 1 nổ,
+  quyền còn 2); hai lần sửa dòng (vai trò chủ, tắt trigger): `bonus_won` + 1 ở lượt miễn phí có "Kho báu" ⇒ `SlotSpinMovedWhatItSays` nêu đúng lượt;
+  `free_spins_left` + 1 ở lượt cuối ⇒ `SlotFreeSpinsFollowTheirSpins`. `BigSlotCompactionTests` — sau 40 ngày lượt 205 đi trọn, giữ lượt mới nhất của
+  game, không số dư / tổng đời nào đổi, quyền miễn phí giữ nguyên (2, `last_spin_id` = lượt giữ lại), đối soát sổ sạch, không lỗi chuỗi miễn phí.
+- **Kiểm:** 4/4 trên PG thật. Không đột biến: không có mã mới.
+
+---
+
 ## 2026-11-06 — Slot lớn C6: REST Thủy Cung — xếp hạng cả lượt, lịch sử cược, lịch sử hồ sơ (nhánh `game/bigslot`)
 
 - **Việc:** `SlotHistoryStore.ReadTopAsync` (`fetchTopSlotMachine`): bản có vòng thưởng xếp theo **cả lượt** `won + bonus_won + jackpot_won` (viết
