@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1 luật thuần (nhánh `game/sunrong`, chưa gộp)
+
+- **Việc:** làn mới của đợt 6, worktree `H:\game-sunrong`. Hợp đồng `HOP-DONG-SUN-RONG.md` (đọc từ client, prefab, ảnh hướng dẫn) và
+  thiết kế `THIET-KE-SUN-RONG.md`. Chủ dự án **"duyệt theo đề xuất"** plan §12 và Q1–Q8 (§13): luật theo ảnh, cược 25 s (~60 s / ván),
+  trần 100 tr mỗi màu, hũ Mô hình A bản 2, bàn ảo khuôn Aviator, chỉnh cầu theo màu, chữ từ chối §9, vá client lịch sử ngắn.
+- **Phát hiện từ nguồn:**
+  - Socket **không cần vá**: get-bid đã có `dragon_ball_ws_url` (server gửi `/ws/dragonball`, không ai phục vụ) và sảnh gắn token
+    (`LobbyViewController.ts:1401`) ⇒ đổi một dòng server sang `/ws/dual` ở bước 5. Zone `XGame` đã nối từ Aviator.
+  - Luật trong `hd_sdb.png` (chữ trắng trên nền trong suốt: ghép lên nền tối mới đọc được). Bánh xe đo bằng script trên `wheel.png` +
+    prefab (38 chốt từ 0°, kim ở đỉnh): đếm màu khớp đúng cột "tỷ lệ xuất hiện".
+  - `SDBAutoOrderCmp` không phải đặt tự động (chỉ xếp lớp vẽ). Client ném lỗi khi lịch sử < 12 ván hoặc đúng 108 phần tử; đệm lịch
+    sử không được vì ô trống hiện thành kết quả Trắng / Lam giả ⇒ vá client (Q8).
+- **Bước 1 — `Games.SunRong`:** `Gem`, `Wheel`, `Paytable`, `StopStyles` (1–13, 16–19), `JackpotGems` (336 bộ không giống, rút một
+  lần), `Spin` (`Draw`, `At`, `Forced`, `Jackpot`), `RoundRules`, `BetAdmission` + `GateLimits` (một yêu cầu nhận trọn hoặc từ chối
+  trọn), `RoundSchedule` (lịch lúc mở theo kiểu dừng chậm nhất, ghi lại một lần lúc đóng), `AutoLose` (màu `HouseNet` lớn nhất, hoà thì
+  rút một ô trong hợp các ô). Tệp dùng chung: `Platform.slnx`, `backend/Dockerfile`, `Platform.Infrastructure.csproj` (tham chiếu),
+  `DependencyRulesTests`, `GameRulesPurityTests`, thuật ngữ `CLAUDE.md`.
+- **Kiểm:** 69/69 — bảng 38 ô so với bảng đo viết tay; RTP mỗi màu đúng 36 xu / 38 tính trên cả bánh xe; 336 bộ viên khác nhau, không
+  bộ nào giống; 1.000.000 lượt quay mỗi màu trong 5σ; auto thua vét 2.000 bộ cược ngẫu nhiên. `DependencyRulesTests` 6/6,
+  `GameRulesPurityTests` 1/1, `tools/test_service_tags.py` 14 OK.
+- **Đột biến (đỏ rồi khôi phục):** M1 Lục trả 5 ⇒ 2 bài đỏ; M2 ván thường được ra 3 viên giống ⇒ 9 bài đỏ.
+- **Cạm bẫy:** `TheoryData` của xUnit v3 không nhận biểu thức tập hợp (hai bản `Add`); `-- -class X` cho ra 0 bài (xanh giả), dùng
+  `--filter-class`; `tools/test_service_tags.py` đỏ khi gamehost chưa với tới dự án luật mới ⇒ thêm tham chiếu ở `Platform.Infrastructure`
+  ngay bước 1.
+
+---
+
 ## 2026-11-05 — Aviator: hũ (bước 10, Mô hình A bản 2) + vá client #24 (hệ số dừng ở khung nổ)
 
 - **Việc:** chủ dự án: "Số nhảy sau khi nổ: nếu là điều đáng sửa thì nên sửa" và "đọc THIẾT KẾ HŨ và làm hũ". Hũ của Aviator theo

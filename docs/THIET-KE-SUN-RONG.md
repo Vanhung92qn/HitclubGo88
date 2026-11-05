@@ -1,5 +1,5 @@
 # Thiết kế — SUN RỒNG (gid 501, bánh xe Long Nguyên)
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/sunrong`; **chờ chủ dự án duyệt** plan §12 và câu hỏi §13, chưa viết mã.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/sunrong`; chủ dự án duyệt theo đề xuất 2026-11-05 (plan §12, Q1–Q8 §13), đang làm theo §12.
 
 Hợp đồng dây: `HOP-DONG-SUN-RONG.md`. Khuôn: Aviator (`THIET-KE-AVIATOR.md`: zone `XGame`, `IDualGame`), Rồng Hổ
 (`THIET-KE-RONG-HO.md`: ván cược nhiều cửa, ký quỹ ván, cần gạt phiên đang chạy, bàn ảo, chat), hũ `THIET-KE-HU.md` (Mô hình A bản 2),
@@ -313,7 +313,10 @@ tiền và kết quả ẩn. Không chạy trọn bộ, không chạy CI VPS.
 10. Nổ hũ một màu có cược (bước 8): 3 viên cùng màu, chữ tiền hũ, số dư gồm suất; lịch sử hũ có dòng.
 11. `reconcile` sạch; log gamehost 0 dòng Error.
 
-## 13. Câu hỏi cho chủ dự án (mỗi câu có đề xuất)
+## 13. Câu hỏi và quyết định
+
+### Chủ dự án đã chốt (2026-11-05): "duyệt theo đề xuất", cả Q1–Q8 và plan §12
+
 
 | # | Câu hỏi | Đề xuất | Vì sao / bằng chứng |
 |---|---|---|---|

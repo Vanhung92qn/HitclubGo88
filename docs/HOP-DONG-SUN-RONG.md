@@ -1,5 +1,5 @@
 # Hợp đồng dây — SUN RỒNG (gid 501, bundle `superdragonball`)
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng giữa client `superdragonball` và server, đọc trực tiếp từ mã client, prefab và ảnh hướng dẫn; chờ chủ dự án duyệt (§9, câu hỏi ở `THIET-KE-SUN-RONG.md` §13).
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — hợp đồng giữa client `superdragonball` và server, đọc trực tiếp từ mã client, prefab và ảnh hướng dẫn; chủ dự án duyệt theo đề xuất 2026-11-05 (cả chữ §9; `THIET-KE-SUN-RONG.md` §13).
 
 Thiết kế server: `THIET-KE-SUN-RONG.md`. Cổng: `HOP-DONG-DUAL.md` (zone `XGame` đi chung chỗ Dual, `THIET-KE-AVIATOR.md` §4).
 Không phải Dragon Ball (gid 219, Mini Slot, `HOP-DONG-MINI-SLOT.md`).
@@ -264,7 +264,7 @@ nhân đôi mức cược trước đó".
 Phần tử `{result:""}` không khớp `case` nào nên ô giữ ảnh mặc định của prefab: soi cầu nhỏ `sc_white.png`, bảng phiên `sc_blue.png`.
 Người chơi sẽ thấy các kết quả Trắng / Lam chưa từng có. Đó là bịa lịch sử.
 
-## 9. Lời từ chối và thông báo (`{cmd:1,mgs}` / `1964`) — đề xuất, chờ chủ dự án duyệt
+## 9. Lời từ chối và thông báo (`{cmd:1,mgs}` / `1964`) — chủ dự án duyệt 2026-11-05 (Q7)
 
 | Tình huống | Chữ | Ghi chú |
 |---|---|---|
@@ -290,6 +290,6 @@ Người chơi sẽ thấy các kết quả Trắng / Lam chưa từng có. Đó
 
 - **Socket: không vá.** Server đổi `DragonBallWsUrl` thành `/ws/dual` (`ClientConfigEndpoints.cs:212`) và sửa bài vàng get-bid
   (`BootRouteGoldenTests.cs:56`). Kiểm trên client thật: socket mở `/ws/dual?token=…`, khung đầu `[1,"XGame",…]`.
-- **Lịch sử ngắn (chờ Q8):** nếu chủ dự án chọn vá, hai chỗ, kỹ thuật, người chơi không thấy khác khi lịch sử đủ dài:
+- **Lịch sử ngắn (Q8, chủ dự án chọn vá 2026-11-05):** hai chỗ, kỹ thuật, người chơi không thấy khác khi lịch sử đủ dài:
   `SDBLastSoiCau.initCau`/`updateCau` ẩn ô không có kết quả; `SDBSessionPopup.updateCau` bỏ qua khi danh sách < 2. Nhánh client
   `sunrong/client`, số vá lead cấp, ghi `VA-CLIENT.md`.
