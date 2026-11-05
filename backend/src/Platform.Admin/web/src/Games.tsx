@@ -21,6 +21,7 @@ const GAMES: Record<number, string> = {
   199: 'Mini Poker',
   202: 'Kim Cương',
   204: 'Thần Tài',
+  205: 'Thủy Cung',
   219: 'Dragon Ball',
   407: 'Sicbo',
   420: 'Baccarat Kim Tài',
@@ -29,6 +30,7 @@ const GAMES: Record<number, string> = {
   404: 'Xèng Tài Xỉu',
   506: 'Aviator',
   415: 'Keno',
+  501: 'Sun Rồng',
 }
 const ICON: Record<number, string> = { 9: 'coins', 14: 'coins' }
 

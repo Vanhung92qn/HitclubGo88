@@ -1,6 +1,7 @@
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Slots;
+using Platform.Infrastructure.Games.SunRong;
 
 namespace Platform.Api.ClientConfig;
 
@@ -9,18 +10,23 @@ namespace Platform.Api.ClientConfig;
 /// AND public sign-up explicitly closed — docs/THIET-KE-HU.md model A, LAB ONLY), and their store: what the public jackpot
 /// list of the lobby's icons and the classic Bầu Cua's history (<c>fetchCardGameJackpot</c>) show. None: the empty answers.
 /// </summary>
-public sealed class PublicJackpots(IReadOnlyList<short> games, JackpotStore store, SlotPoolReader slots, AviatorHistoryStore aviator)
+public sealed class PublicJackpots(
+    IReadOnlyList<short> games, JackpotStore store, SlotPoolReader slots, AviatorHistoryStore aviator, SunRongHistoryStore sunRong)
 {
     /// <summary>Aviator's gid: its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
     public const short AviatorGameId = 506;
 
+    /// <summary>Sun Rồng's gid: its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
+    public const short SunRongGameId = 501;
+
     /// <summary>
     /// 🔴 The games whose pop is decided before their round's result shows: Aviator (506) decides it at its take-off, writing it with the
-    /// crash it lays, and its pool is back at the seed from then (docs/THIET-KE-AVIATOR.md §17.4). The lobby's list shows their pool as
-    /// the game has told it — what a round still in the air popped, never the seed it left — and the history route does not list them:
+    /// crash it lays, and its pool is back at the seed from then (docs/THIET-KE-AVIATOR.md §17.4); Sun Rồng (501) at its close, and the
+    /// wheel turns half a minute before the slot shows the three gems (docs/THIET-KE-SUN-RONG.md §10). The lobby's list shows their pool
+    /// as the game has told it — what a round not yet ended popped, never the seed it left — and the history route does not list them:
     /// it reads every pop, ended or not. The game's own socket tells the history of the rounds that ended.
     /// </summary>
-    public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { AviatorGameId };
+    public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { AviatorGameId, SunRongGameId };
 
     /// <summary>The games whose jackpot runs: the lobby's list shows each one's pool.</summary>
     public IReadOnlyList<short> Games { get; } = games;
@@ -34,8 +40,9 @@ public sealed class PublicJackpots(IReadOnlyList<short> games, JackpotStore stor
     public SlotPoolReader Slots { get; } = slots;
 
     /// <summary>
-    /// The pools of <see cref="Games"/>, Aviator's as the game has told it (<see cref="AviatorHistoryStore.ReadShownPoolAsync"/>): read
-    /// after the pools, so a round that took off between the two reads shows what it popped, and one that ended, the pool it left.
+    /// The pools of <see cref="Games"/>, Aviator's and Sun Rồng's as the game has told it (<see cref="AviatorHistoryStore.ReadShownPoolAsync"/>,
+    /// <see cref="SunRongHistoryStore.ReadShownPoolAsync"/>): read after the pools, so a round that popped between the two reads shows what it
+    /// popped, and one that ended, the pool it left.
     /// </summary>
     public async Task<IReadOnlyList<JackpotPool>> ReadPoolsAsync(CancellationToken cancellationToken)
     {
@@ -45,12 +52,17 @@ public sealed class PublicJackpots(IReadOnlyList<short> games, JackpotStore stor
         }
 
         var pools = await Store.ReadPoolsAsync(Games, cancellationToken);
-        if (!pools.Any(pool => pool.GameId == AviatorGameId))
+        var shown = new Dictionary<short, long>();
+        if (pools.Any(pool => pool.GameId == AviatorGameId) && await aviator.ReadShownPoolAsync(cancellationToken) is long flying)
         {
-            return pools;
+            shown[AviatorGameId] = flying;
         }
 
-        var shown = await aviator.ReadShownPoolAsync(cancellationToken);
-        return [.. pools.Select(pool => pool.GameId == AviatorGameId && shown is long amount ? pool with { Amount = amount } : pool)];
+        if (pools.Any(pool => pool.GameId == SunRongGameId) && await sunRong.ReadShownPoolAsync(cancellationToken) is long turning)
+        {
+            shown[SunRongGameId] = turning;
+        }
+
+        return shown.Count == 0 ? pools : [.. pools.Select(pool => shown.TryGetValue(pool.GameId, out var amount) ? pool with { Amount = amount } : pool)];
     }
 }

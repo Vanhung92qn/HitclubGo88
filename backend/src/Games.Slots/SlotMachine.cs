@@ -58,13 +58,19 @@ public interface ISlotMachine
     string Describe(IReadOnlyList<short> symbols, bool jackpot);
 
     /// <summary>
+    /// The "Loại" of a spin that may have opened a bonus round: the version's own words for it, where its ranking ranks the whole
+    /// spin (Thủy Cung, TC9). By default the words of <see cref="Describe(IReadOnlyList{short}, bool)"/>.
+    /// </summary>
+    string Describe(IReadOnlyList<short> symbols, bool jackpot, bool bonus) => Describe(symbols, jackpot);
+
+    /// <summary>
     /// These symbols in the order this version's history detail lays them (<c>fetchSlotMachineHistory</c>'s <c>symbols</c>):
     /// the detail fills its cells in its own order, which need not be the order of a spin's <c>sbs</c>.
     /// </summary>
     IReadOnlyList<short> HistorySymbols(IReadOnlyList<short> symbols);
 
     /// <summary>The bonus round a spin of this version may open; null for a version without one (the mini slots).</summary>
-    PickBonus? Bonus => null;
+    ISlotBonus? Bonus => null;
 
     /// <summary>The X2 a win of this version may be gambled on; null for a version without one.</summary>
     Gamble? Gamble => null;
@@ -88,6 +94,7 @@ public static class SlotMachines
         new KimCuong.KimCuongMachine(),
         new DragonBall.DragonBallMachine(),
         new ThanTai.ThanTaiMachine(),
+        new ThuyCung.ThuyCungMachine(),
     ];
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>

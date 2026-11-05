@@ -110,7 +110,7 @@ public sealed partial class LedgerReconciler
           FROM (
             SELECT t.reference_id AS subject,
                    format('ledger transaction %s (kind %s) refers to %s round %s, which does not exist',
-                          t.id, t.kind, CASE t.reference_kind WHEN {{LedgerReferenceKind.GameRound}} THEN 'Tài Xỉu' WHEN {{LedgerReferenceKind.BauCuaRound}} THEN 'Bầu Cua' WHEN {{LedgerReferenceKind.XocDiaRound}} THEN 'Xóc Đĩa' WHEN {{LedgerReferenceKind.RongHoRound}} THEN 'Rồng Hổ' WHEN {{LedgerReferenceKind.LoDeDraw}} THEN 'Lô Đề' WHEN {{LedgerReferenceKind.BaccaratRound}} THEN 'Baccarat' WHEN {{LedgerReferenceKind.SlotSpin}} THEN 'Mini Slot' WHEN {{LedgerReferenceKind.TrenDuoiSession}} THEN 'Trên Dưới' WHEN {{LedgerReferenceKind.RouletteRound}} THEN 'Roulette' WHEN {{LedgerReferenceKind.AviatorRound}} THEN 'Aviator' WHEN {{LedgerReferenceKind.BlackjackRound}} THEN 'Blackjack' WHEN {{LedgerReferenceKind.SlotGamble}} THEN 'X2' WHEN {{LedgerReferenceKind.KenoRound}} THEN 'Keno' WHEN {{LedgerReferenceKind.XengRound}} THEN 'Xèng' ELSE 'Sicbo' END, t.reference_id) AS detail
+                          t.id, t.kind, CASE t.reference_kind WHEN {{LedgerReferenceKind.GameRound}} THEN 'Tài Xỉu' WHEN {{LedgerReferenceKind.BauCuaRound}} THEN 'Bầu Cua' WHEN {{LedgerReferenceKind.XocDiaRound}} THEN 'Xóc Đĩa' WHEN {{LedgerReferenceKind.RongHoRound}} THEN 'Rồng Hổ' WHEN {{LedgerReferenceKind.LoDeDraw}} THEN 'Lô Đề' WHEN {{LedgerReferenceKind.BaccaratRound}} THEN 'Baccarat' WHEN {{LedgerReferenceKind.SlotSpin}} THEN 'Mini Slot' WHEN {{LedgerReferenceKind.TrenDuoiSession}} THEN 'Trên Dưới' WHEN {{LedgerReferenceKind.RouletteRound}} THEN 'Roulette' WHEN {{LedgerReferenceKind.AviatorRound}} THEN 'Aviator' WHEN {{LedgerReferenceKind.SunRongRound}} THEN 'Sun Rồng' WHEN {{LedgerReferenceKind.BlackjackRound}} THEN 'Blackjack' WHEN {{LedgerReferenceKind.SlotGamble}} THEN 'X2' WHEN {{LedgerReferenceKind.KenoRound}} THEN 'Keno' WHEN {{LedgerReferenceKind.XengRound}} THEN 'Xèng' ELSE 'Sicbo' END, t.reference_id) AS detail
               FROM ledger.transaction AS t
              WHERE (t.reference_kind = {{LedgerReferenceKind.GameRound}} AND NOT EXISTS (SELECT 1 FROM game.round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.SicboRound}} AND NOT EXISTS (SELECT 1 FROM game.sicbo_round AS r WHERE r.id = t.reference_id))
@@ -123,6 +123,7 @@ public sealed partial class LedgerReconciler
                 OR (t.reference_kind = {{LedgerReferenceKind.TrenDuoiSession}} AND NOT EXISTS (SELECT 1 FROM game.trenduoi_session AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.RouletteRound}} AND NOT EXISTS (SELECT 1 FROM game.roulette_round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.AviatorRound}} AND NOT EXISTS (SELECT 1 FROM game.aviator_round AS r WHERE r.id = t.reference_id))
+                OR (t.reference_kind = {{LedgerReferenceKind.SunRongRound}} AND NOT EXISTS (SELECT 1 FROM game.sunrong_round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.BlackjackRound}} AND NOT EXISTS (SELECT 1 FROM game.blackjack_round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.XengRound}} AND NOT EXISTS (SELECT 1 FROM game.xeng_round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.KenoRound}} AND NOT EXISTS (SELECT 1 FROM game.keno_round AS r WHERE r.id = t.reference_id))
@@ -142,6 +143,7 @@ public sealed partial class LedgerReconciler
                     OR (a.kind = {{(short)AccountKind.TrenDuoiSessionEscrow}} AND NOT EXISTS (SELECT 1 FROM game.trenduoi_session AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.RouletteRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.roulette_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.AviatorRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.aviator_round AS r WHERE r.id = a.owner_id))
+                    OR (a.kind = {{(short)AccountKind.SunRongRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.sunrong_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.KenoRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.keno_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.BlackjackRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.blackjack_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.XengRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xeng_round AS r WHERE r.id = a.owner_id))
@@ -169,6 +171,7 @@ public sealed partial class LedgerReconciler
                     OR (a.kind = {{(short)AccountKind.TrenDuoiSessionEscrow}} AND NOT EXISTS (SELECT 1 FROM game.trenduoi_session AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.RouletteRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.roulette_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.AviatorRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.aviator_round AS r WHERE r.id = a.owner_id))
+                    OR (a.kind = {{(short)AccountKind.SunRongRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.sunrong_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.KenoRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.keno_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.BlackjackRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.blackjack_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.XengRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xeng_round AS r WHERE r.id = a.owner_id))

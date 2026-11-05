@@ -14,6 +14,7 @@ import RoulettePage from './Roulette'
 import XengPage from './Xeng'
 import KenoPage from './Keno'
 import AviatorPage from './Aviator'
+import SunRongPage from './SunRong'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeSieuTocPage from './LoDeSieuToc'
 import MiniSlotPage from './MiniSlot'
@@ -250,7 +251,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -265,6 +266,7 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'xeng', label: 'Xèng', icon: 'cube' },
   { view: 'keno', label: 'Keno', icon: 'target' },
   { view: 'aviator', label: 'Aviator', icon: 'bolt' },
+  { view: 'sunrong', label: 'Sun Rồng', icon: 'target' },
   { view: 'lode', label: 'Lô Đề', icon: 'chart' },
   { view: 'lodesieutoc', label: 'Lô Đề Nhanh', icon: 'bolt' },
   { view: 'minislot', label: 'Mini Slot', icon: 'cube' },
@@ -533,6 +535,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <KenoPage onExpired={onSignedOut} />
           ) : view === 'aviator' ? (
             <AviatorPage onExpired={onSignedOut} />
+          ) : view === 'sunrong' ? (
+            <SunRongPage onExpired={onSignedOut} />
           ) : view === 'lode' ? (
             <LoDeClassicPage onExpired={onSignedOut} />
           ) : view === 'lodesieutoc' ? (

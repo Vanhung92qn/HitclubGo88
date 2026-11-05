@@ -13,6 +13,7 @@ using Platform.Ledger.Tests.RongHo;
 using Platform.Ledger.Tests.Roulette;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Sicbo;
+using Platform.Ledger.Tests.SunRong;
 using Platform.Ledger.Tests.Tables;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.XocDia;
@@ -198,6 +199,31 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
 
         Assert.Equal(
             [("Sun Phụng", $"#AV{round.Gn} - Cược 8,000, Kết quả : x2.05, Thua 500", -500L, 99_500L)],
+            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
+    }
+
+    /// <summary>Two requests, three colours; the wheel on Red: 10,000 x 18 = 180,000 back on 13,000. A refunded round is no line.</summary>
+    [Fact]
+    public async Task A_sun_rong_round_is_one_line_with_its_colours_and_the_colour_the_wheel_stopped_on()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SunRongWorld.CreateAsync(db, Ct);
+        var history = new GameHistory(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, round, (Games.SunRong.Gem.Red, 10_000), (Games.SunRong.Gem.White, 2_000)), Ct)).Taken);
+        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, round, (Games.SunRong.Gem.Green, 1_000)), Ct)).Taken);
+        await world.CloseAndSettleAsync(lease, round.Id, SunRongWorld.On(Games.SunRong.Gem.Red), Ct);
+        await world.ShiftAsync(round.Id, SunRongWorld.Schedule.Result, Ct);
+        var refunded = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, refunded, (Games.SunRong.Gem.Blue, 4_000)), Ct)).Taken);
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
+
+        Assert.Equal(267_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(
+            [("Sun Rồng", $"#SR{round.Gn} - Đặt Đỏ(10,000), Lục(1,000), Trắng(2,000), Kết quả : Đỏ, Thắng 167,000", 167_000L, 267_000L)],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 
@@ -708,6 +734,8 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
     [InlineData(506, 0)]
     [InlineData(4156, 6)]
     [InlineData(4158, 8)]
+    [InlineData(501, 1)]
+    [InlineData(501, 7)]
     public void Every_game_with_a_code_for_its_pops_names_the_gate_it_pops_on(short gameId, short gate)
     {
         Assert.NotEqual("Game bài", HistoryWords.ServiceOf(gameId));

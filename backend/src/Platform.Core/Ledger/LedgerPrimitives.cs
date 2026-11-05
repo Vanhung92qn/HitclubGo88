@@ -55,6 +55,8 @@ public enum AccountKind : short
     XengRoundEscrow = 65,
     /// <summary>A big slot's X2 gamble (gid 204, 217): owned by its <c>game.slot_gamble.id</c> (V220); holds exactly its credit while it plays.</summary>
     SlotGambleEscrow = 62,
+    /// <summary>A Sun Rồng round's escrow (gid 501): owned by its <c>game.sunrong_round.id</c> (V230). Holds the stakes of the round until it settles or is voided. (62, 64–66 are other lanes'.)</summary>
+    SunRongRoundEscrow = 63,
     /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
     BlackjackRoundEscrow = 27,
     /// <summary>A Keno round's escrow (gid 415): owned by its <c>game.keno_round.id</c> (V240). Holds the round's side bets and tickets. (62, 63, 65, 66 are the sixth batch's other lanes'.)</summary>
@@ -175,6 +177,8 @@ public static class LedgerReferenceKind
     public const short RouletteRound = 17;
     /// <summary>An Aviator round (<c>game.aviator_round.id</c>): its bets, its cash-outs and its crash, or its void. (14 to 17 are other lanes'.)</summary>
     public const short AviatorRound = 18;
+    /// <summary>A Sun Rồng round (<c>game.sunrong_round.id</c>): its bets, its settlement or its void. (19, 21–23 are other lanes'.)</summary>
+    public const short SunRongRound = 20;
     /// <summary>A Blackjack round (<c>game.blackjack_round.id</c>): each of its money's moves — bets, pair bets, doubles, splits, insurance, surrenders, even money — its deal's pair bets, its settlement or its void.</summary>
     public const short BlackjackRound = 14;
     /// <summary>A Xèng round (<c>game.xeng_round.id</c>, every version of the family): its bets, its settlement or its void. (19–21 and 23 are other lanes'.)</summary>

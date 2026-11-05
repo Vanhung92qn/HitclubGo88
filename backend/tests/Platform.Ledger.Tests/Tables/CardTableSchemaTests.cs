@@ -40,7 +40,7 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
             await db.ScalarAsync<string>("SELECT string_agg(concat_ws(':', slot, state, epoch, incarnation IS NOT NULL, ready_at IS NOT NULL), ',' ORDER BY slot) FROM game.card_host"));
         Assert.Equal("table_hold", await db.ScalarAsync<string>($"SELECT name FROM ledger.transaction_kind WHERE code = {(short)TransactionKind.TableHold}"));
         Assert.Equal(
-            "1,2,3,10,11,20,21,22,23,24,25,26,27,28,29,30,31,32,40,41,50,60,61,62,64,65,90",
+            "1,2,3,10,11,20,21,22,23,24,25,26,27,28,29,30,31,32,40,41,50,60,61,62,63,64,65,90",
             await db.ScalarAsync<string>("SELECT string_agg(code::text, ',' ORDER BY code) FROM ledger.account_kind"));
 
         // The rake's sixteen pending accounts (measurement M1): open, empty, each where its shard's number says.

@@ -111,6 +111,22 @@ x-app: &app
     Aviator__Bots__ChatEnabled: "${AVIATOR_BOTS_CHAT_ENABLED:-true}"
     # Aviator's virtual top: ON unless AVIATOR_VIRTUAL_TOP_ENABLED=false. Invented amounts in Aviator's top answer (1960) only.
     Aviator__Bots__VirtualTopEnabled: "${AVIATOR_VIRTUAL_TOP_ENABLED:-true}"
+    # Sun Rồng's virtual table (game 501; owner's Q5 2026-11-05, docs/THIET-KE-SUN-RONG.md section 11): display only, the crowd's names
+    # (kind 3) in its colours' totals, its count and its list, their money in the gamehost's memory, 0 rows. Written here with game
+    # 501's Crowd__Uses lines (change them together, in one commit). No seats, as Aviator's: the "Seats" place is its regulars, as many
+    # at any hour (12, 15 minutes each), the guests 70 at the evening's peak (6 minutes each): ~82 at the peak, ~32 at night, some 45
+    # betting a round at the peak - a proposal, never measured live. 501 comes before 506 and 507 in CrowdNames' order: their names
+    # move by about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed.
+    SunRong__Bots__Enabled: "true"
+    Crowd__Uses__501__Seats__Size: "12"
+    Crowd__Uses__501__Seats__StayMinutes: "15"
+    Crowd__Uses__501__Guests__Size: "70"
+    Crowd__Uses__501__Guests__StayMinutes: "6"
+    Crowd__Uses__501__Racers__Size: "20"
+    # Sun Rồng bot chat: ON unless SUNRONG_BOTS_CHAT_ENABLED=false; needs its virtual table on.
+    SunRong__Bots__ChatEnabled: "${SUNRONG_BOTS_CHAT_ENABLED:-true}"
+    # Sun Rồng's virtual top: ON unless SUNRONG_VIRTUAL_TOP_ENABLED=false. Invented amounts in Sun Rồng's top answer (1960) only.
+    SunRong__Bots__VirtualTopEnabled: "${SUNRONG_VIRTUAL_TOP_ENABLED:-true}"
     # Baccarat Kim Tài's virtual table (game 420; owner Q7 2026-10-28: as Sicbo's, docs/THIET-KE-BACCARAT.md §4.12): display
     # only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience in the count, their
     # money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 420's
@@ -221,6 +237,12 @@ x-app: &app
     # crash was not set; the round shows five feathers, no bet of it loses, and everyone who bet in it shares the pool - the virtual
     # table's names shown, the real players paid by the house through the ledger. Its pool's numbers are its row of the database (V203).
     Jackpot__Games__506__Enabled: "true"
+    # Sun Rồng's jackpot (501; owner 2026-11-05, Q4), model A version 2 (docs/THIET-KE-HU.md, docs/THIET-KE-SUN-RONG.md section 10) - lab
+    # only: popped only on an operator's ask (the admin's Sun Rồng page, or jackpot-pop 501 --gate 1..7) on a colour, in a round whose
+    # colour was not set; the round lays a segment of that colour with three of its gems, and everyone on the colour shares the pool - the
+    # virtual table's names shown, the real players paid by the house through the ledger. Its pool's numbers are its row of the database
+    # (V230). Nothing runs while the game's own switch is closed (game-switch 501; V230 brings it closed).
+    Jackpot__Games__501__Enabled: "true"
     # Keno's jackpots JP6 and JP8 (game 415, pools 4156 / 4158; owner 2026-11-06, docs/THIET-KE-KENO.md section 4.15), model A version 2 as
     # Aviator's - lab only: popped only on an operator's ask (the admin's Keno page, or jackpot-pop 415 --gate 6|8), laid at the round's close
     # on a ticket of the tier; every ticket of the tier the balls hold shares the pool - the virtual table's names shown, the real players paid
