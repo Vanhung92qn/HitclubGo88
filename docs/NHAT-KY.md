@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lead gộp Thủy Cung (205, C1–C9, V223) và bản sửa lịch sử hũ Keno; LIVE prod `6ff8049`, công tắc 205 đóng
+
+- **Yêu cầu của chủ dự án:** "Gộp và deploy Thủy Cung luôn", "2. sửa luôn" (vá client tổng "Kho báu", phương án A; làn Slot lớn làm, số vá #26, lead phát hành).
+- **Dấu EF:** `20261106043000_BigSlotThuyCung` → `20261106080000_BigSlotThuyCung`.
+  - Lý do: `20261106070000_KenoJackpot` đã áp trên prod.
+  - V223 không thay hàm nào: chỉ thêm ba hũ, công tắc và chỉ mục.
+- **Gộp:** xung đột chỉ ở `LiveMigrationTests` (danh sách xếp theo dấu: `…XengAdminTable, KenoJackpot, BigSlotThuyCung`) và NHAT-KY.
+- **Gộp kèm `game/keno` `4281f95`:** `jackpothistory/rng` chỉ liệt kê một lần nổ khi ván đã quyết toán.
+  - Trước đó lần nổ lúc đóng lộ 10 bi khoảng 25 s trước khi bi rơi xong.
+  - Hũ 415 đang tắt nên chưa ai thấy.
+- **Kiểm (PostgreSQL thật):**
+  - Build sạch.
+  - Ledger 201/201: migration, công tắc, definer, lịch sử, mọi lớp Slot lớn, Slot, Thủy Cung.
+  - Ledger thêm 28/28: Keno jackpot, lịch sử, migration.
+  - Identity 25/25: admin + hợp đồng REST họ Slot, hợp đồng hũ.
+  - Games.Slots 127/127; socket Thủy Cung 8/8 (MessagePack + JSON); compose 6/6; Architecture 69/69.
+  - Bẫy gặp lại: `-method` ghép `-class` là AND, ra "Total: 0"; chạy tách.
+- **Deploy:**
+  - `live api revision` = `6ff8049`; game-probe PASS 28, 205 "closed by migration V223".
+  - Ba hũ 205: mầm 500K / 5 tr / 50 tr theo mức 100 / 1.000 / 10.000, góp 100 bps; `ix_slot_spin_top_whole` có.
+  - Hàm definer của superuser: 0. Log 6 phút: 0 lỗi.
+  - `reconcile` sạch: 15.914 tài khoản, 708.998 giao dịch.
+- **Báo Sun Rồng:** dấu `20261106080000_SunRong` trùng tiền tố với Thủy Cung vừa áp. Thứ tự vẫn đúng ('S' > 'B'), nhưng nên dời sang `09xxxx`.
+
 ## 2026-11-06 — Keno: lịch sử hũ chỉ liệt kê lần nổ của ván đã quyết toán (sửa lộ 10 bi trước khi rơi); bài học mã hũ ≠ gid
 
 - **Lỗi (của làn, quét lại sau khi lead sửa lịch sử chơi ở `8b9a36f`):** ván nổ hũ ghi lần nổ ngay lúc KHOÁ (đầu pha 2); `KenoHistoryStore.ReadJackpotHistoryAsync`
