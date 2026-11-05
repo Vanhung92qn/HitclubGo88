@@ -81,6 +81,33 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
     }
 
     /// <summary>
+    /// The pool as the game has told it, for the lobby's list (docs/THIET-KE-AVIATOR.md §17.4): the pool, unless a round still in the air
+    /// popped it — 🔴 its pop was decided at its take-off and the pool is back at its seed, which would say the round pops before its
+    /// feathers do — then what that round popped: the pool as its take-off would have left it had it not popped. One statement, one
+    /// snapshot. Null when the game has no pool.
+    /// </summary>
+    public async Task<long?> ReadShownPoolAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT coalesce((SELECT p.amount
+                               FROM game.jackpot_pop AS p
+                               JOIN game.aviator_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+                              WHERE p.game_id = j.game_id AND p.status = 2
+                                AND r.status NOT IN ({(short)AviatorRoundStatus.Settled}, {(short)AviatorRoundStatus.Voided})
+                              ORDER BY p.id DESC
+                              LIMIT 1),
+                            j.amount)
+              FROM game.jackpot_pool AS j
+             WHERE j.game_id = $1
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        var amount = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return amount is null or DBNull ? null : (long)amount;
+    }
+
+    /// <summary>
     /// A page of the game's pops, newest first, each with its <see cref="WinnersShown"/> largest shares, and how many pops there are.
     /// 🔴 Only the pops of rounds that have ended — settled, refunded, or compacted away long after: a round's pop is decided, and
     /// written with its crash, at its take-off, and a pop of the round in the air would tell who is going to win, and where the bird dies.

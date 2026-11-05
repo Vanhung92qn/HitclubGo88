@@ -533,16 +533,22 @@ cược theo tiền cược, người thật nhận xu thật qua sổ cái). M�
   nói lần cuối, không đọc mới, nên người vào giữa chuyến của ván nổ không thấy hũ về mầm sớm.
 - `908` sau `907` của ván nổ: `Jws` mọi suất (khách ảo và người thật); `ps` chỉ gửi đúng người, số dư đọc sau quyết toán.
 - `1963`: chỉ lần nổ của ván đã kết (quyết toán hoặc huỷ-hoàn): lần nổ của ván đang bay **không** hiện, vì nó đã có từ lúc cất cánh.
-- 🔴 Hai tuyến sảnh chung của API không liệt kê Aviator dù hũ chạy (`PublicJackpots.ToldInTheGameAlone`): `jackpot/all` (số hũ, không cần
-  đăng nhập: lúc cất cánh của ván nổ hũ về mầm) và `fetchCardGameJackpot` (lịch sử chung của lõi, không lọc ván đã kết, mang điểm nổ trong
-  `results`). Soát đối kháng 2026-11-05 bắt được.
+- 🔴 Hai tuyến sảnh chung của API (`PublicJackpots.PoppedBeforeTheResult`):
+  - `jackpot/all` (không cần đăng nhập; client đọc **một lần lúc khởi động** cho nhãn số dưới biểu tượng game,
+    `BEConfigLoaderView.ts:462-473` → `FullScreenGameItemView.ts:180-186`) liệt kê Aviator với **số hũ như game đã kể**
+    (`AviatorHistoryStore.ReadShownPoolAsync`, một câu lệnh): khi một ván nổ hũ còn bay, nó trả số tiền ván đó đã nổ — đúng số hũ lúc
+    cất cánh nếu ván không nổ — chứ không phải mầm; ván kết thúc rồi mới hiện số thật.
+  - `fetchCardGameJackpot` (lịch sử chung của lõi, không lọc ván đã kết, mang điểm nổ trong `results`) **không** liệt kê Aviator;
+    client Aviator đọc lịch sử hũ qua `1963`.
+  - Lịch sử: soát đối kháng 2026-11-05 bắt chỗ lộ ⇒ lúc đầu bỏ Aviator khỏi cả hai tuyến; chủ dự án báo nhãn sảnh hiện 0 ⇒ tối
+    2026-11-05 đổi `jackpot/all` sang "số đã kể".
 - Lệnh trả vì ván nổ không gửi `1952`/`1955` (client tự vẽ lúc `907`); danh sách `902` hiện chúng thắng ở điểm nổ. Khách ảo chưa rút
   của ván nổ cũng hiện thắng ở điểm nổ (chỉ hiển thị).
 
 ### 17.5 Admin và vận hành
 
-- Worker `jackpot-pop 506 --gate 0`, `jackpot-status 506`; trang **Chỉnh cầu → Aviator**: số hũ, nút "Nổ hũ" (ván đang nhận cược), lệnh
-  đang chờ và kết cục (lý do khi huỷ), các lần nổ gần nhất.
+- Worker `jackpot-pop 506 --gate 0`, `jackpot-status 506`; trang **Chỉnh cầu → Aviator** (bản 2, §18): số hũ, nút "Nổ hũ ván này" (ván
+  đang nhận cược), lệnh đang chờ và kết cục (lý do khi huỷ), các lần nổ gần nhất.
 - Hũ bật bằng `Jackpot__Games__506__Enabled` ở `deploy/compose.yml` (chốt an toàn `THIET-KE-HU.md` §11: cần cả đăng ký đóng).
 - Chưa làm: biểu tượng hũ ở sảnh (`317`), như mọi game hũ khác.
 
@@ -566,3 +572,58 @@ Bước 5 chỉ kiểm kiểu (`tsc`), chưa bấm thật: trang gọi đúng en
     tiền thắng); ô lịch sử có nền hũ; số hũ về mầm; tab Lịch sử hũ có dòng với tên mình và tiền cược.
 19. Ván sau ván nổ mở trễ thêm 7 s (hoạt cảnh hũ không bị cắt).
 20. `reconcile` sạch; `SELECT count(*) FROM ledger.transaction WHERE reference_kind = 24` tăng đúng 1.
+21. Tải lại sảnh: nhãn dưới biểu tượng Sun Phụng hiện số hũ (không còn 0); tải lại giữa chuyến của ván nổ: vẫn hiện số trước khi nổ.
+
+## 18. Trang admin bản 2 (2026-11-05)
+
+Chủ dự án: trang chỉnh cầu "đơn sơ quá", cần hiện đại, đầy đủ, dùng ảnh client; người cược phải hiện rõ ai, tiền, lãi lỗ.
+
+### 18.1 Trang có gì (từ trên xuống)
+
+- **Sân khấu** theo kiểu game: trời đỏ, núi, núi lửa, mây của client (trôi chậm; tắt khi máy đặt giảm chuyển động); số ván, trạng thái,
+  hệ số lớn tô theo **màu của client** (`AviatorHelper.getColorByRate`: trắng < 1,5 · xanh lá < 3 · xanh dương < 7 · tím < 10 · đỏ < 20
+  · hồng < 35 · vàng); đồ thị đường bay của ván (lông lửa ở đầu đường) với **vạch điểm nổ admin thấy, người chơi không**; lúc nhận cược
+  thì đếm ngược tới cất cánh; 6 ô số (người chơi, tổng cược, còn trên máy bay, đã trả, nhà cái ván này hoặc "nếu nổ ngay", tự chốt thấp
+  nhất); dải cầu 24 ván, bấm một ván để mở chi tiết.
+- **Ba cần gạt**: điểm nổ (nút chọn nhanh ×1,01…×50, mốc thấp hơn mức đặt được giữa chuyến thì mờ), auto thua (thanh kéo + nút
+  0/10/25/50/100 %), hũ (số hũ, dòng chữ "Phụng lấy đủ 5 lông thì nổ hũ" của client, 5 ô lông sáng khi ván đang chạy là ván nổ, nút
+  "Nổ hũ ván này").
+- **Người cược ván này**: một dòng một người (avatar như game chọn theo id, tên, tài khoản, nhãn USER/TEST/VIP/BOT…); từng ô cược (tiền,
+  tự chốt hay tay, đã đặt / đang bay "chốt lúc này được …" / tự chốt / chốt tay / thắng nhờ hũ / thua / hoàn); tổng cược, nhận, phần hũ,
+  **lãi lỗ** (≈ khi còn lệnh trên máy bay, tính ở hệ số đang bay); dòng tổng.
+- **Hôm nay** (từ 00:00 giờ Việt Nam, do admin tính bằng lịch nghiệp vụ, CLAUDE.md quy tắc 14): **nhà cái lãi lỗ** = cược − trả − hũ
+  người thật; ván đã chạy, ván có người cược, người chơi, thắng/thua, tổng cược (hoàn tính riêng), trả thưởng, hũ, can thiệp, auto thua;
+  **đường lãi lỗ cộng dồn của nhà cái** qua từng ván có người cược (một đường, mốc 0, rê chuột/phím mũi tên xem từng ván, có "Xem dạng
+  bảng"); **bảng người chơi hôm nay** (huy hiệu hạng 1–3 của client, ván, thắng/thua, cược, nhận, hũ, lãi lỗ, chốt cao nhất, lần cuối;
+  bấm tiêu đề cột để sắp xếp).
+- **Lịch sử ván** (60 ván, lọc: tất cả / có người cược / có can thiệp / nổ hũ): điểm nổ, người, cược, trả, hũ, nhà cái, dấu; bấm một
+  ván ⇒ **ngăn chi tiết** bên phải: số tiền, từng người cược và lãi lỗ, cần gạt của ván, lần nổ hũ.
+- **Nhật ký cần gạt** và **các lần hẹn nổ hũ** (bấm số ván để mở chi tiết).
+
+Lãi lỗ hai phía, ghi rõ trên nhãn: "Lãi / lỗ" của người chơi = nhận + hũ − cược; "Nhà cái" = cược − nhận − hũ người thật. Khách ảo
+không có dòng DB nên không có trên trang (chỉ hiển thị trong game).
+
+### 18.2 Dữ liệu (V204, `20261105200000_AviatorAdminBoard`, chỉ đọc)
+
+- `game.aviator_admin_table` thay (cùng chữ ký): mỗi lệnh thêm `playerId`, nhãn hiệu lực `coalesce(label, kind)`, giờ đặt/chốt; `shares`
+  của ván (phần người thật); lịch sử thêm số người, hũ đã trả, giờ kết.
+- `game.aviator_admin_day(gid, since)`: ván đã kết từ `since` (chỉ mục `ix_aviator_round_ended`): tổng, từng người (tối đa 200), các ván có
+  người cược (tối đa 500, cho đường cộng dồn). Lệnh hoàn không vào cược hay trả, đếm riêng.
+- `game.aviator_admin_round(gid, gn)`: một ván: lệnh + người, phần hũ, cần gạt, lần nổ; không có ván ⇒ NULL ⇒ 404.
+- Cả ba `SECURITY DEFINER` của `admin_board_reader`, EXECUTE chỉ cho `backoffice_app`; endpoint `aviator-day`, `aviator-round/{gn}` chỉ
+  superadmin (như bảng: thấy điểm nổ trước khi nổ). Trang đọc bảng 2 s/lần, ngày 15 s/lần và khi có ván mới kết (dưới trần 60 yêu
+  cầu/phút).
+
+### 18.3 Ảnh và màu
+
+- 40 ảnh chép nguyên byte từ client vào `Platform.Admin/web/public/aviator/` (nguồn, cỡ, sha256: `SOURCES.md` ở đó); không ảnh nào in
+  thương hiệu nhà vận hành cũ.
+- Đường cộng dồn: một màu vàng `#c4831f`, qua bộ kiểm bảng màu (dải sáng, độ bão hoà, tương phản ≥ 3:1 trên nền `#160a0e`); lãi xanh /
+  lỗ đỏ luôn kèm dấu +/−.
+
+### 18.4 Đã kiểm
+
+- PostgreSQL thật: bài `The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share` (ván nổ hũ có người thật: bảng,
+  ngày, ván, ván không có ⇒ NULL) chạy bằng vai `backoffice_app` nên thiếu quyền là đỏ; `AdminDefinerTests` (chủ hàm), `LiveMigrationTests`.
+- Giao diện: `tsc` + `vite build` sạch; xem bằng Chrome trên dữ liệu giả cục bộ ở 1440 px và 390 px (khung 390 px), ngăn chi tiết ván.
+  Chưa xem trên production.

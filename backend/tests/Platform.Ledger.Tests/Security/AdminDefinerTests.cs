@@ -13,6 +13,7 @@ using Platform.Ledger.Tests.Roulette;
 using Platform.Ledger.Tests.SunRong;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.XocDia;
+using Platform.Ledger.Tests.Xeng;
 using BaccaratGate = Games.Baccarat.Gate;
 using BaccaratWinner = Games.Baccarat.Winner;
 using BauCuaAnimal = Games.BauCua.Animal;
@@ -20,6 +21,8 @@ using BauCuaDice = Games.BauCua.Dice;
 using RongHoCoupKind = Games.RongHo.CoupKind;
 using RongHoGate = Games.RongHo.Gate;
 using TaiXiuSide = Games.TaiXiu.Side;
+using XengGate = Games.Xeng.Gate;
+using XengSymbol = Games.Xeng.SymbolKind;
 
 namespace Platform.Ledger.Tests.Security;
 
@@ -44,8 +47,8 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal(
             "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_roulette_jackpot:jackpot_asker,admin_ask_sunrong_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
             + "admin_set_aviator_crash:result_setter,admin_set_lode_result:result_setter,admin_set_rongho_result:result_setter,admin_set_sunrong_result:result_setter,"
-            + "aviator_admin_table:admin_board_reader,baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
-            + "rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,sunrong_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
+            + "aviator_admin_day:admin_board_reader,aviator_admin_round:admin_board_reader,aviator_admin_table:admin_board_reader,baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,keno_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
+            + "rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,sunrong_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xeng_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
@@ -55,7 +58,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                                      'rongho_admin_table', 'admin_ask_baucua_jackpot', 'admin_ask_xocdia_jackpot',
                                      'admin_ask_rongho_jackpot', 'baccarat_admin_table', 'admin_set_rongho_result',
                                      'admin_set_lode_result', 'lode_admin_board', 'lode_admin_exposure', 'roulette_admin_table', 'admin_ask_roulette_jackpot',
-                                     'admin_set_aviator_crash', 'aviator_admin_table',
+                                     'admin_set_aviator_crash', 'aviator_admin_table', 'keno_admin_table', 'aviator_admin_day', 'aviator_admin_round', 'xeng_admin_table',
                                      'admin_set_sunrong_result', 'sunrong_admin_table', 'admin_ask_sunrong_jackpot')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
@@ -178,6 +181,39 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal("popping", await ScalarAsync<string>(
             backoffice, "SELECT game.admin_set_rongho_result($1, 0::smallint, NULL, NULL, 'admin:owner', NULL) ->> 'refused'", RongHoWorld.GameId));
         Assert.Equal((int)RongHoGate.Tiger, (int)(await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId))["lever"]!["pop"]!["gate"]!);
+    }
+
+    /// <summary>
+    /// Rồng Hổ's board shows who plays (V105), read as the backoffice: a real player on two gates with its username, label,
+    /// balance, IP and stakes while the round takes bets; once settled the round stays on the board, its cards shown, with what
+    /// it returned the player and the player's lifetime net — every statement of the bettors' block run over a live player.
+    /// </summary>
+    [Fact]
+    public async Task The_rong_ho_board_shows_the_rounds_real_players_while_betting_and_once_settled()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, RongHoWorld.Deal("ks", "9h"), Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(player, 1, (RongHoGate.Tiger, 6_000), (RongHoGate.TigerRed, 2_000)));
+        var username = await db.ScalarAsync<string>($"SELECT username FROM identity.player WHERE id = {player.Id}");
+
+        var betting = Assert.Single((await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId))["bettors"]!.AsArray())!;
+        Assert.Equal((player.Id, username, 8_000L, 92_000L), ((long)betting["id"]!, (string)betting["username"]!, (long)betting["stake"]!, (long)betting["balance"]!));
+        Assert.Equal("[{\"gate\":2,\"stake\":6000},{\"gate\":7,\"stake\":2000}]", betting["gates"]!.ToJsonString());
+        Assert.Null(betting["returned"]);
+        Assert.Null(betting["jackpot"]);
+
+        // K♠ against 9♥: the Dragon wins, both of the player's gates lose.
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        var board = await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId);
+        Assert.Equal((round.Gn, 3), ((long)board["round"]!["gn"]!, (int)board["round"]!["status"]!));
+        Assert.Equal((int)RongHoWorld.Deal("ks", "9h").DragonCard.Kind, (int)board["round"]!["dragonCard"]!);
+        var settled = Assert.Single(board["bettors"]!.AsArray())!;
+        Assert.Equal((0L, 92_000L, -8_000L), ((long)settled["returned"]!, (long)settled["balance"]!, (long)settled["pnl"]!));
     }
 
     /// <summary>
@@ -367,6 +403,49 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal(29_000L, (long)paid["pnl"]!);
         var first = settled["history"]!.AsArray()[0]!;
         Assert.Equal((round.Gn, 17, true), ((long)first["gn"]!, (int)first["number"]!, (bool)first["steered"]!));
+    }
+
+    /// <summary>
+    /// 🔴 Xèng's result does not reach the board until the bets are closed; a lever's result is marked; the payout and the lifetime net once settled. As the backoffice: the
+    /// definer's grants are all it reads with (report.player_lifetime over every game's rounds included).
+    /// </summary>
+    [Fact]
+    public async Task The_xeng_board_runs_as_the_backoffice_and_shows_a_rounds_result_only_once_its_bets_are_closed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await XengWorld.CreateAsync(db, Ct, XengWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await world.BetAsync(round.Id, Ct, XengWorld.Request(player, "c1", (XengGate.Big, 6_000), (XengGate.Bar, 1_000)));
+        await world.SetResultAsync(9, XengSymbol.BarX100);
+
+        var open = await BoardAsync(backoffice, "SELECT game.xeng_admin_table($1)", XengWorld.GameId);
+        Assert.Equal((round.Gn, 1, 1L), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!, (long)open["round"]!["players"]!));
+        Assert.Null(open["round"]!["score"]);
+        Assert.Null(open["round"]!["cells"]);
+        Assert.Equal("1:6000:1,8:1000:1", string.Join(',', open["gates"]!.AsArray().Select(gate => $"{(int)gate!["gate"]!}:{(long)gate["stake"]!}:{(long)gate["players"]!}")));
+        var bettor = Assert.Single(open["bettors"]!.AsArray())!;
+        Assert.Equal((player.Id, 7_000L, 93_000L), ((long)bettor["id"]!, (long)bettor["stake"]!, (long)bettor["balance"]!));
+        Assert.Null(bettor["returned"]);
+        Assert.Equal("1:6000,8:1000", string.Join(',', bettor["gates"]!.AsArray().Select(gate => $"{(int)gate!["gate"]!}:{(long)gate["stake"]!}")));
+        Assert.Equal((9, 11, 0), ((int)open["pending"]!["score"]!, (int)open["pending"]!["stopSymbol"]!, open["pending"]!["luckySymbols"]!.AsArray().Count));
+        Assert.Empty(open["history"]!.AsArray());
+
+        await world.CloseAsync(lease, round.Id, Ct);
+        var locked = await BoardAsync(backoffice, "SELECT game.xeng_admin_table($1)", XengWorld.GameId);
+        var cell = XengWorld.CellOf(XengSymbol.BarX100);
+        Assert.Equal((9, $"[{cell}]", true), ((int)locked["round"]!["score"]!, locked["round"]!["cells"]!.ToJsonString(), (bool)locked["round"]!["steered"]!));
+        Assert.Null(locked["pending"]);
+
+        await world.SettleAsync(lease, round.Id, Ct);
+        var settled = await BoardAsync(backoffice, "SELECT game.xeng_admin_table($1)", XengWorld.GameId);
+        var paid = Assert.Single(settled["bettors"]!.AsArray())!;
+        // Tài 6,000 x 2 and BAR 1,000 x 100.
+        Assert.Equal((112_000L, 105_000L, 205_000L), ((long)paid["returned"]!, (long)paid["pnl"]!, (long)paid["balance"]!));
+        var first = settled["history"]!.AsArray()[0]!;
+        Assert.Equal((round.Gn, 9, $"[{cell}]", true), ((long)first["gn"]!, (int)first["score"]!, first["cells"]!.ToJsonString(), (bool)first["steered"]!));
     }
 
     private static async Task<JsonNode> BoardAsync(NpgsqlDataSource backoffice, string sql, short gameId) =>

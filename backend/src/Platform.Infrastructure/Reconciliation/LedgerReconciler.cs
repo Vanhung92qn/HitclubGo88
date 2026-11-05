@@ -337,7 +337,7 @@ public sealed partial class LedgerReconciler(
     // "A round" is a row of one of the tables of rounds there are: game.round (a game driven by a lease: Tài Xỉu),
     // game.card_round (a game hosted by its tables: V013), game.sicbo_round (Sicbo, V014), game.baucua_round (Bầu Cua,
     // V021), game.xocdia_round (Xóc Đĩa, V023), game.rongho_round (Rồng Hổ, V100), game.lode_draw (Lô Đề's draws, V130) and
-    // game.baccarat_round (Baccarat, V150), game.roulette_round (Roulette, V190), game.aviator_round (Aviator, V200), game.blackjack_round (Blackjack, V160). A game whose rounds live in another must be looked for there too, or its forgotten
+    // game.baccarat_round (Baccarat, V150), game.roulette_round (Roulette, V190), game.aviator_round (Aviator, V200), game.blackjack_round (Blackjack, V160), game.xeng_round (Xèng, V250). A game whose rounds live in another must be looked for there too, or its forgotten
     // pause is never told:
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
@@ -361,7 +361,9 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.roulette_round AS rou WHERE rou.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.aviator_round AS av WHERE av.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.sunrong_round AS sr WHERE sr.game_id = s.game_id)
-                OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id))
+                OR EXISTS (SELECT 1 FROM game.keno_round AS kn WHERE kn.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id))
          ORDER BY s.game_id
          LIMIT $1
         """;
@@ -600,7 +602,7 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratGameKeepsItsSchedule, BaccaratScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
-            // The mini slots (LedgerReconciler.Slots.cs).
+            // The mini slots and the big slots (LedgerReconciler.Slots.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotSpinMovedWhatItSays, SlotSpinMovedSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsWhatItsSpinsLeft, SlotJackpotExplainedSql, violations, cancellationToken)
@@ -608,6 +610,22 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotMovesOnlyWithASpin, SlotJackpotMovesSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsItsSeed, SlotJackpotSeedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, SlotFreeSpinChainSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft, SlotFreeSpinRowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleOpenEscrowHoldsTheCredit, SlotGambleOpenEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleEndedEscrowIsEmpty, SlotGambleEndedEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleMainMovedAsTheGambleSays, SlotGambleMainSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGamblePicksLeadToTheGamble, SlotGamblePicksSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleMovesOnlyItsOwn, SlotGambleMovesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleNotLeftBehind, SlotGambleOverdueSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
             // Roulette (LedgerReconciler.Roulette.cs).
@@ -638,6 +656,38 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackGameKeepsItsSchedule, BlackjackScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+
+            // Xèng (LedgerReconciler.Xeng.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengEndedRoundEscrowIsEmpty, XengEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengLiveRoundEscrowHoldsItsBets, XengLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengPositionsEqualTheirBets, XengPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengGateTotalsEqualTheBets, XengGateTotalsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengRoundPaidEachPlayerItsReturn, XengRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengGameKeepsItsSchedule, XengScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectXengResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+
+            // Keno (LedgerReconciler.Keno.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoEndedRoundEscrowIsEmpty, KenoEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoLiveRoundEscrowHoldsItsStakes, KenoLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoPositionsEqualTheirBetsAndTickets, KenoPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoGateTotalsEqualTheBets, KenoGateTotalsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoRoundPaidEachPlayerItsReturn, KenoRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoTicketsBoughtWhileOpen, KenoTicketsBoughtWhileOpenSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoGameKeepsItsSchedule, KenoScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectKenoResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)

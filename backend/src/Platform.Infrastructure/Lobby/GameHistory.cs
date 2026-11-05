@@ -263,7 +263,9 @@ internal readonly record struct RoundRef(short Kind, long Id)
     // A pop's payment to its real players is a line of its own (docs/THIET-KE-HU.md §6): what the history calls a round here.
     private static bool IsRound(short kind) => kind is LedgerReferenceKind.GameRound or LedgerReferenceKind.TableRound
         or LedgerReferenceKind.SicboRound or LedgerReferenceKind.XocDiaRound or LedgerReferenceKind.BauCuaRound
-        or LedgerReferenceKind.RongHoRound or LedgerReferenceKind.BaccaratRound or LedgerReferenceKind.SlotSpin or LedgerReferenceKind.TrenDuoiSession or LedgerReferenceKind.RouletteRound or LedgerReferenceKind.AviatorRound or LedgerReferenceKind.BlackjackRound
+        or LedgerReferenceKind.RongHoRound or LedgerReferenceKind.BaccaratRound or LedgerReferenceKind.SlotSpin or LedgerReferenceKind.SlotGamble or LedgerReferenceKind.TrenDuoiSession or LedgerReferenceKind.RouletteRound or LedgerReferenceKind.AviatorRound or LedgerReferenceKind.BlackjackRound
+        or LedgerReferenceKind.XengRound
+        or LedgerReferenceKind.KenoRound
         or LedgerReferenceKind.SunRongRound
         or LedgerReferenceKind.JackpotPop;
 }

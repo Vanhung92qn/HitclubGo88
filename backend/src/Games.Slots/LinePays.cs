@@ -1,0 +1,126 @@
+namespace Games.Slots;
+
+/// <summary>What one line reads as: the rate it pays, and whether it is the jackpot's line.</summary>
+/// <param name="RateBp">The best pay of the line, in parts of ten thousand of its stake. On the jackpot's line, what it pays when it does not pop.</param>
+/// <param name="Pops">Every cell is the jackpot symbol itself: the line pops the jackpot.</param>
+public readonly record struct LineRead(long RateBp, bool Pops);
+
+/// <summary>
+/// A big slot's pay table read the way its lines are read (docs/THIET-KE-SLOT-LON.md §3, Q5, Q6): from the first reel
+/// rightwards, as long as the cells run on; the Wild stands for the symbols it may, and runs on its own too; a line pays one
+/// pay, the best of its readings. A run of a symbol holds that symbol at least once, so a run of Wilds alone pays as Wilds.
+/// The table is data: each symbol's pay by the length of its run, as whole multiples of the line's stake.
+/// </summary>
+public sealed class LinePays
+{
+    private readonly short _wild;
+    private readonly short _jackpot;
+    private readonly HashSet<short> _wildStandsFor;
+    private readonly (short Symbol, long[] RateBp)[] _symbols;
+    private readonly long[] _wildRateBp;
+
+    /// <param name="wild">The Wild: it runs on its own, and stands for the symbols in <paramref name="wildStandsFor"/>.</param>
+    /// <param name="jackpot">The symbol whose full line pops the jackpot; the Wild never stands for it.</param>
+    /// <param name="multiples">Each paying symbol, the Wild among them, with its pay by run length (index = length), as whole multiples of the stake; 0 where a run pays nothing.</param>
+    /// <param name="wildStandsFor">The symbols the Wild may stand for: not the jackpot, the scatter or the bonus symbol.</param>
+    public LinePays(short wild, short jackpot, IReadOnlyDictionary<short, int[]> multiples, IEnumerable<short> wildStandsFor)
+    {
+        ArgumentNullException.ThrowIfNull(multiples);
+        ArgumentNullException.ThrowIfNull(wildStandsFor);
+        _wild = wild;
+        _jackpot = jackpot;
+        _wildStandsFor = [.. wildStandsFor];
+        if (_wildStandsFor.Contains(jackpot) || _wildStandsFor.Contains(wild))
+        {
+            throw new ArgumentException("The Wild stands neither for itself nor for the jackpot symbol.", nameof(wildStandsFor));
+        }
+
+        if (!multiples.TryGetValue(wild, out var wildMultiples))
+        {
+            throw new ArgumentException("The Wild has a pay of its own, if only zeros.", nameof(multiples));
+        }
+
+        if (!multiples.ContainsKey(jackpot))
+        {
+            // A full line of it is found by reading its run: it has a row of the table, if only zeros.
+            throw new ArgumentException("The jackpot symbol has a row of the table.", nameof(multiples));
+        }
+
+        _wildRateBp = Rates(wildMultiples);
+        _symbols = [.. multiples.Where(entry => entry.Key != wild).OrderBy(entry => entry.Key).Select(entry => (entry.Key, Rates(entry.Value)))];
+    }
+
+    /// <summary>The rate, in parts of ten thousand of the stake, of a run of this symbol this long; 0 for none.</summary>
+    public long RateOf(short symbol, int run)
+    {
+        if (symbol == _wild)
+        {
+            return At(_wildRateBp, run);
+        }
+
+        foreach (var (paying, rates) in _symbols)
+        {
+            if (paying == symbol)
+            {
+                return At(rates, run);
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>The best a line's cells read as, from the first reel. Pure: the same cells always read the same.</summary>
+    public LineRead Read(ReadOnlySpan<short> cells)
+    {
+        var best = At(_wildRateBp, Run(cells, _wild, standsIn: false));
+        var pops = false;
+        foreach (var (symbol, rates) in _symbols)
+        {
+            var run = Run(cells, symbol, standsIn: _wildStandsFor.Contains(symbol));
+            if (symbol == _jackpot && run == cells.Length)
+            {
+                // A full line of the jackpot symbol: the pop. Read without it, the line is the longest run that pays.
+                pops = true;
+                run--;
+            }
+
+            best = Math.Max(best, At(rates, run));
+        }
+
+        return new LineRead(best, pops);
+    }
+
+    /// <summary>How far a symbol runs from the first cell, the Wild standing in if it may; 0 when the run holds no cell of the symbol itself.</summary>
+    private int Run(ReadOnlySpan<short> cells, short symbol, bool standsIn)
+    {
+        var run = 0;
+        var own = false;
+        foreach (var cell in cells)
+        {
+            if (cell == symbol)
+            {
+                own = true;
+            }
+            else if (!(standsIn && cell == _wild))
+            {
+                break;
+            }
+
+            run++;
+        }
+
+        return own ? run : 0;
+    }
+
+    private static long At(long[] rates, int run) => run < rates.Length ? rates[run] : 0;
+
+    private static long[] Rates(int[] multiples)
+    {
+        if (multiples.Any(multiple => multiple < 0))
+        {
+            throw new ArgumentException("A pay is never below zero.", nameof(multiples));
+        }
+
+        return [.. multiples.Select(multiple => (long)multiple * PayRates.Scale)];
+    }
+}

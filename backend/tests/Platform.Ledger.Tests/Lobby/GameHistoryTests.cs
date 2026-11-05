@@ -17,6 +17,7 @@ using Platform.Ledger.Tests.SunRong;
 using Platform.Ledger.Tests.Tables;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.XocDia;
+using Platform.Ledger.Tests.Xeng;
 using BauCuaAnimal = Games.BauCua.Animal;
 using BauCuaDice = Games.BauCua.Dice;
 using SicboDice = Games.Sicbo.Dice;
@@ -270,6 +271,29 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
         Assert.Equal(207_000, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(
             [("Roulette", $"#RL{round.Gn} - Đặt 17(3,000), Lẻ(2,000), Kết quả : 17, Thắng 107,000", 107_000L, 207_000L)],
+            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
+    }
+
+    /// <summary>
+    /// LUCKY picks BAR x100 and Cam on a 9: BAR 1,000 × 100, Cam 3,000 × 20 and Tài 2,000 × 2 — 164,000 back on 8,000, Xỉu lost. The
+    /// gates in their order on the table's boxes, the light and the score in the rules pages' words.
+    /// </summary>
+    [Fact]
+    public async Task A_xeng_round_is_one_line_with_its_gates_where_the_light_stopped_and_the_score()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XengWorld.CreateAsync(db, Ct);
+        var history = new GameHistory(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, Ct);
+        await world.BetAsync(round.Id, Ct, XengWorld.Request(player, "c-1", (Games.Xeng.Gate.Bar, 1_000), (Games.Xeng.Gate.Big, 2_000), (Games.Xeng.Gate.Small, 2_000)));
+        await world.BetAsync(round.Id, Ct, XengWorld.Request(player, "c-2", (Games.Xeng.Gate.Orange, 3_000)));
+        await world.CloseAndSettleOnAsync(lease, round.Id, Games.Xeng.RoundResult.Of(9, [Games.Xeng.Ring.LuckyCell, 6, 9]), Ct);
+
+        Assert.Equal(256_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(
+            [("Xèng", $"#XG{round.Gn} - Đặt Tài(2,000), Xỉu(2,000), Cam(3,000), BAR(1,000), Kết quả : LUCKY (BAR x100, Cam) - 9 Tài, Thắng 156,000", 156_000L, 256_000L)],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 

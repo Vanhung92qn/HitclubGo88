@@ -253,6 +253,31 @@ public sealed class SunRongHistoryStore(NpgsqlDataSource dataSource, short gameI
         return winners;
     }
 
+    /// <summary>
+    /// The pool as the game has told it, for the lobby's list (docs/THIET-KE-SUN-RONG.md §10): a round's close decides its pop and puts the
+    /// pool back at its seed while the wheel still turns — until that round is settled (its result told), what it popped; otherwise the
+    /// pool. One statement, one snapshot. Null when the game has no pool.
+    /// </summary>
+    public async Task<long?> ReadShownPoolAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT coalesce((SELECT p.amount
+                               FROM game.jackpot_pop AS p
+                               JOIN game.sunrong_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+                              WHERE p.game_id = j.game_id AND p.status = 2 AND r.status <> {(short)SunRongRoundStatus.Settled}
+                              ORDER BY p.id DESC
+                              LIMIT 1),
+                            j.amount)
+              FROM game.jackpot_pool AS j
+             WHERE j.game_id = $1
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        var amount = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return amount is null or DBNull ? null : (long)amount;
+    }
+
     /// <summary>The shares of a pop the history shows at most: the client draws 25 (docs/HOP-DONG-SUN-RONG.md §5.4).</summary>
     public const int WinnersShown = 25;
 

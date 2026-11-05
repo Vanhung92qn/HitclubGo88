@@ -5,13 +5,18 @@ using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Games.Slots;
 
-/// <summary>A spin in the history popup (MiniPokerBetHistoryView.ts:83-104, KimCuongBetHistoryView.ts:97-127).</summary>
+/// <summary>A spin in the history popup (MiniPokerBetHistoryView.ts:83-104, KimCuongBetHistoryView.ts:97-127, TT/ASBetHistoryView.ts:84-117).</summary>
+/// <param name="Paid">Everything the spin paid, as its 1302's <c>mX</c>: its lines, its bonus round, its pop.</param>
+/// <param name="TotalBet">What left the wallet: nothing for a free spin (docs/THIET-KE-SLOT-LON.md §8.3).</param>
 public sealed record SlotPlayedSpin(long SpinId, long Stake, long Paid, DateTimeOffset At, IReadOnlyList<short> Symbols, long TotalBet, int NumLines, IReadOnlyList<short> PaidLines);
 
 /// <summary>A spin in the ranking (MiniPokerBetRankView.ts:71-91): <see cref="Description"/> always text, for the client calls toString() on it.</summary>
 public sealed record SlotRankedSpin(long Stake, string DisplayName, long Paid, string Description, DateTimeOffset At);
 
-/// <summary>What the mini slots' popups read: a player's own spins, and a game's biggest wins (docs/HOP-DONG-MINI-SLOT.md §3).</summary>
+/// <summary>
+/// What the slots' popups read: a player's own spins, a game's biggest wins (docs/HOP-DONG-MINI-SLOT.md §3), and a big slot's
+/// pops (docs/HOP-DONG-SLOT-LON.md §9).
+/// </summary>
 public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
 {
     /// <summary>How far the ranking goes: ten of the client's pages (Q9).</summary>
@@ -33,7 +38,8 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
         var items = new List<SlotPlayedSpin>(limit);
         await using var command = dataSource.CreateCommand(
             """
-            SELECT s.id, s.stake, s.won + s.jackpot_won, s.created_at, s.symbols, s.total_bet, cardinality(s.lines), s.paid_lines
+            SELECT s.id, s.stake, s.won + s.bonus_won + s.jackpot_won, s.created_at, s.symbols,
+                   CASE WHEN s.free_spin THEN 0 ELSE s.total_bet END, cardinality(s.lines), s.paid_lines
               FROM game.slot_spin AS s
              WHERE s.player_id = $1 AND s.game_id = $2
              ORDER BY s.id DESC
@@ -98,6 +104,48 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
                 reader.GetInt64(2),
                 machine.Describe(reader.GetFieldValue<short[]>(3), reader.GetBoolean(4)),
                 reader.GetFieldValue<DateTimeOffset>(5)));
+        }
+
+        return (items, count);
+    }
+
+    /// <summary>
+    /// A game's pops, newest first (TT/ASJackpotHistoryView.ts:70-98): who, at what stake, the pool it took, the kind in words.
+    /// Every pop is counted - they are rare, and an index holds them alone (V220).
+    /// </summary>
+    public async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadPopsAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a slot.");
+        long count;
+        await using (var counted = dataSource.CreateCommand("SELECT count(*) FROM game.slot_spin AS s WHERE s.game_id = $1 AND s.jackpot_won > 0", Statement))
+        {
+            counted.Parameters.Add(Smallint(gameId));
+            count = (long)(await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var items = new List<SlotRankedSpin>(limit);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT s.stake, p.display_name, s.jackpot_won, s.symbols, s.created_at
+              FROM game.slot_spin AS s
+              JOIN identity.player AS p ON p.id = s.player_id
+             WHERE s.game_id = $1 AND s.jackpot_won > 0
+             ORDER BY s.id DESC
+             LIMIT $2 OFFSET $3
+            """,
+            Statement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Integer(limit));
+        command.Parameters.Add(Integer(skip));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            items.Add(new SlotRankedSpin(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.GetInt64(2),
+                machine.Describe(reader.GetFieldValue<short[]>(3), jackpot: true),
+                reader.GetFieldValue<DateTimeOffset>(4)));
         }
 
         return (items, count);

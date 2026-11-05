@@ -374,6 +374,34 @@ public enum ReconciliationCheck
     /// <summary>A jackpot past its first spin holds its seed at the least, and every pop left it at exactly its seed.</summary>
     SlotJackpotHoldsItsSeed,
 
+    /// <summary>
+    /// A big slot's free spins at a player's game and stake follow from spin to spin, by the link each spin keeps to the one whose
+    /// free spins it found: it left what that one left, less the free spin it spent, plus what it won; it was free exactly when
+    /// some were left (docs/THIET-KE-SLOT-LON.md §10).
+    /// </summary>
+    SlotFreeSpinsFollowTheirSpins,
+
+    /// <summary>A player's free spins at a game and stake are what the spin that last changed them left.</summary>
+    SlotFreeSpinsAreWhatTheLastSpinLeft,
+
+    /// <summary>An X2 gamble that plays keeps exactly its credit in its escrow.</summary>
+    SlotGambleOpenEscrowHoldsTheCredit,
+
+    /// <summary>An X2 gamble collected or lost has emptied its escrow.</summary>
+    SlotGambleEndedEscrowIsEmpty,
+
+    /// <summary>An X2 gamble moved its player's main account by its win out and, collected, its credit back - nothing else.</summary>
+    SlotGambleMainMovedAsTheGambleSays,
+
+    /// <summary>An X2 gamble's picks follow one another from its win to where it stands.</summary>
+    SlotGamblePicksLeadToTheGamble,
+
+    /// <summary>X2's money moves between its player's main, its own escrow and the house's capital alone; an escrow only with its own gamble.</summary>
+    SlotGambleMovesOnlyItsOwn,
+
+    /// <summary>An X2 gamble left idle is collected within minutes, from any host.</summary>
+    SlotGambleNotLeftBehind,
+
     /// <summary>A Roulette round settled or refunded has emptied its escrow (docs/THIET-KE-ROULETTE.md §4.11).</summary>
     RouletteEndedRoundEscrowIsEmpty,
 
@@ -450,6 +478,64 @@ public enum ReconciliationCheck
     /// </summary>
     AviatorPopSharedEveryWallet,
 
+    /// <summary>A Xèng round settled or refunded has emptied its escrow (docs/THIET-KE-XENG.md §4.9).</summary>
+    XengEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Xèng round's escrow, its bets and its positions hold the same stakes.</summary>
+    XengLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Xèng position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    XengPositionsEqualTheirBets,
+
+    /// <summary>Every Xèng gate total is the sum of the gate's bets.</summary>
+    XengGateTotalsEqualTheBets,
+
+    /// <summary>
+    /// The ledger moved each player of a Xèng round as its rows say: debited what they staked; credited, once the round is
+    /// settled, its stored return, once it is refunded, the stake, and nothing while it is live.
+    /// </summary>
+    XengRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Xèng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    XengGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Xèng round settled lately stores as its return is what the game's rules give for its bets and the round's score and
+    /// cells: the other checks compare the money with the stored returns; only this one says whether those returns are the result's.
+    /// </summary>
+    XengRoundGotWhatItsResultSays,
+
+    /// <summary>A Keno round settled or refunded has emptied its escrow (docs/THIET-KE-KENO.md §4.11).</summary>
+    KenoEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Keno round's escrow, its side bets and tickets, and its positions hold the same stakes.</summary>
+    KenoLiveRoundEscrowHoldsItsStakes,
+
+    /// <summary>Every Keno position's stake is the sum of its player's side bets and tickets, and no bet or ticket is without its position.</summary>
+    KenoPositionsEqualTheirBetsAndTickets,
+
+    /// <summary>Every Keno gate total is the sum of the gate's side bets.</summary>
+    KenoGateTotalsEqualTheBets,
+
+    /// <summary>
+    /// The ledger moved each player of a Keno round as its rows say: debited all they staked, side bets and tickets; credited what the
+    /// round stored for them (a settled round its return, a refunded one the stake).
+    /// </summary>
+    KenoRoundPaidEachPlayerItsReturn,
+
+    /// <summary>Every Keno ticket was bought before its round's close time.</summary>
+    KenoTicketsBoughtWhileOpen,
+
+    /// <summary>No Keno round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    KenoGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Keno round settled lately stores as its return is what the game's rules give for its side bets, tickets and
+    /// the round's ten balls: the other checks compare the money with the stored returns; only this one says whether those returns are the balls'.
+    /// And the balls hit no jackpot ticket in full: the rules pay such a ticket nothing, so its stored return would agree.
+    /// </summary>
+    KenoRoundGotWhatItsBallsSay,
+
     /// <summary>A Sun Rồng round settled or refunded has emptied its escrow (docs/THIET-KE-SUN-RONG.md §6).</summary>
     SunRongEndedRoundEscrowIsEmpty,
 
@@ -511,11 +597,14 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule
         or ReconciliationCheck.BlackjackGameKeepsItsSchedule
+        or ReconciliationCheck.XengGameKeepsItsSchedule
+        or ReconciliationCheck.KenoGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost
         or ReconciliationCheck.CrowdShownAsItBet
-        or ReconciliationCheck.JackpotRealPlayersPaidInTime;
+        or ReconciliationCheck.JackpotRealPlayersPaidInTime
+        or ReconciliationCheck.SlotGambleNotLeftBehind;
 }
 
 /// <param name="Check">The invariant that is broken.</param>

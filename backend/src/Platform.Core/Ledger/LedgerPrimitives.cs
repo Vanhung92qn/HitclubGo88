@@ -51,10 +51,16 @@ public enum AccountKind : short
     RouletteRoundEscrow = 60,
     /// <summary>An Aviator round's escrow (gid 506): owned by its <c>game.aviator_round.id</c> (V200). Holds the stakes of its open bets.</summary>
     AviatorRoundEscrow = 61,
+    /// <summary>A Xèng round's escrow (gid 404): owned by its <c>game.xeng_round.id</c> (V250). (62–64 and 66 are other lanes'.)</summary>
+    XengRoundEscrow = 65,
+    /// <summary>A big slot's X2 gamble (gid 204, 217): owned by its <c>game.slot_gamble.id</c> (V220); holds exactly its credit while it plays.</summary>
+    SlotGambleEscrow = 62,
     /// <summary>A Sun Rồng round's escrow (gid 501): owned by its <c>game.sunrong_round.id</c> (V230). Holds the stakes of the round until it settles or is voided. (62, 64–66 are other lanes'.)</summary>
     SunRongRoundEscrow = 63,
     /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
     BlackjackRoundEscrow = 27,
+    /// <summary>A Keno round's escrow (gid 415): owned by its <c>game.keno_round.id</c> (V240). Holds the round's side bets and tickets. (62, 63, 65, 66 are the sixth batch's other lanes'.)</summary>
+    KenoRoundEscrow = 64,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -175,6 +181,13 @@ public static class LedgerReferenceKind
     public const short SunRongRound = 20;
     /// <summary>A Blackjack round (<c>game.blackjack_round.id</c>): each of its money's moves — bets, pair bets, doubles, splits, insurance, surrenders, even money — its deal's pair bets, its settlement or its void.</summary>
     public const short BlackjackRound = 14;
+    /// <summary>A Xèng round (<c>game.xeng_round.id</c>, every version of the family): its bets, its settlement or its void. (19–21 and 23 are other lanes'.)</summary>
+    public const short XengRound = 22;
+
+    /// <summary>A Keno round (<c>game.keno_round.id</c>, every version of the family): its side bet batches, its ticket orders, its settlement or its void. (19, 20, 22, 23 are the sixth batch's other lanes'.)</summary>
+    public const short KenoRound = 21;
+    /// <summary>A big slot's X2 gamble (<c>game.slot_gamble.id</c>, V220): each pick that moved money, and its collect. (15–18 are other lanes'.)</summary>
+    public const short SlotGamble = 19;
 
     /// <summary>
     /// A popped jackpot (<c>game.jackpot_pop.id</c>, docs/THIET-KE-HU.md §6): its one transfer, the house paying the real

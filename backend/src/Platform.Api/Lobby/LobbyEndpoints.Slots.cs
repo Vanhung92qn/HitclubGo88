@@ -9,7 +9,9 @@ namespace Platform.Api.Lobby;
 /// <summary>
 /// The mini slots' popups (docs/HOP-DONG-MINI-SLOT.md §3): <c>?command=fetchSlotMachineHistory&amp;assetId=1&amp;limit=6&amp;skip=&amp;gameId=</c>
 /// and <c>?command=fetchTopSlotMachine&amp;gameId=&amp;limit=6&amp;skip=</c> (Define.ts:1225,1229). The client reads data.count and
-/// data.items, and Dragon Ball reads items.length unchecked (DragonBallBetHistoryView.ts:104-107): an array, always.
+/// data.items, and Dragon Ball reads items.length unchecked (DragonBallBetHistoryView.ts:104-107): an array, always. The big slots
+/// read the first too, and their pops with <c>?command=fetchSlotJackpotHistory&amp;gameId=&amp;limit=6&amp;skip=</c> (Define.ts:1227,
+/// docs/HOP-DONG-SLOT-LON.md §9).
 /// </summary>
 public static partial class LobbyEndpoints
 {
@@ -42,6 +44,23 @@ public static partial class LobbyEndpoints
 
         var (limit, skip) = SlotPage(http.Request.Query);
         var (items, count) = await slots.ReadTopAsync(machine.GameId, limit, skip, http.RequestAborted);
+        return new Reply<SlotTopData>(0, new SlotTopData(count, [.. items.Select(spin => new SlotTopItem(
+            spin.Stake, spin.DisplayName, spin.Paid, spin.Description, spin.At.ToUnixTimeMilliseconds()))]));
+    }
+
+    /// <summary>
+    /// A big slot's pops (TT/ASJackpotHistoryView.ts:70-98): the ranking's rows, newest first; the description text, for the client
+    /// calls toString() on it (TT/ASJackpotHistoryItemView.ts:41).
+    /// </summary>
+    private static async Task<object> SlotPopsAsync(HttpContext http, SlotHistoryStore slots)
+    {
+        if (MachineOf(http.Request.Query) is not { } machine)
+        {
+            return new Reply<SlotTopData>(0, new SlotTopData(0, []));
+        }
+
+        var (limit, skip) = SlotPage(http.Request.Query);
+        var (items, count) = await slots.ReadPopsAsync(machine.GameId, limit, skip, http.RequestAborted);
         return new Reply<SlotTopData>(0, new SlotTopData(count, [.. items.Select(spin => new SlotTopItem(
             spin.Stake, spin.DisplayName, spin.Paid, spin.Description, spin.At.ToUnixTimeMilliseconds()))]));
     }

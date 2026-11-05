@@ -14,12 +14,27 @@ const GAMES: Record<number, string> = {
   507: 'Rồng Hổ',
   420: 'Baccarat Kim Tài',
   427: 'Roulette',
+  404: 'Xèng Tài Xỉu',
   303: 'Lô Đề Nhanh',
   206: 'Trên Dưới',
   506: 'Aviator',
+  415: 'Keno',
   501: 'Sun Rồng',
 }
-const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 303, 206, 506, 501]
+const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 303, 206, 506, 415, 501]
+
+// The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
+// drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
+const SLOTS: Record<number, string> = { 199: 'Mini Poker', 202: 'Kim Cương', 204: 'Thần Tài', 219: 'Dragon Ball' }
+const SLOT_IDS: readonly number[] = [199, 202, 204, 219]
+const ROWS: readonly number[] = [...SUPPORTED, ...SLOT_IDS]
+
+// Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.
+function vietnamToday(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+  const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
 
 export default function AutoLose({ onExpired }: { onExpired: () => void }): ReactNode {
   const [percent, setPercent] = useState<Record<number, number> | null>(null)
@@ -33,7 +48,11 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     let alive = true
     setLoading(true)
     setError('')
-    Promise.all(SUPPORTED.map((id) => api.getAutoLose(id).then((r) => [id, r] as const))).then((results) => {
+    const today = vietnamToday()
+    Promise.all([
+      Promise.all(SUPPORTED.map((id) => api.getAutoLose(id).then((r) => [id, r] as const))),
+      api.getSlotWatch(undefined, today, today),
+    ]).then(([results, slots]) => {
       if (!alive) {
         return
       }
@@ -50,6 +69,16 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
           setLoading(false)
           return
         }
+      }
+      if (slots.ok) {
+        for (const game of slots.value.games) {
+          if (SLOTS[game.gameId]) next[game.gameId] = game.autoLoseBp / 100
+        }
+      } else if (slots.status === 401) {
+        onExpired()
+        return
+      } else {
+        setError('Không tải được % auto thua của Mini Slot.')
       }
       setPercent(next)
       setDraft(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, String(v)])))
@@ -68,7 +97,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     }
     setBusy(id)
     setError('')
-    const result = await api.setAutoLose(id, n)
+    const result = SLOTS[id] ? await api.setSlotAutoLose(id, n * 100) : await api.setAutoLose(id, n)
     setBusy(null)
     if (result.ok) {
       setReload((x) => x + 1)
@@ -76,6 +105,10 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
       onExpired()
     } else if (result.error === 'forbidden') {
       setError('Cần quyền Super Admin để đổi auto thua.')
+    } else if (result.error === 'disabled') {
+      setError('Auto thua của Mini Slot chỉ chạy khi đăng ký công khai đang đóng (chế độ lab).')
+    } else if (result.error === 'csrf') {
+      setError('Phiên bảo vệ đã cũ, tải lại trang rồi thử lại.')
     } else {
       setError('Không lưu được % auto thua.')
     }
@@ -89,6 +122,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
           <p className="page-sub reveal d1">
             % số ván server cho kết quả về cửa/bên ÍT tiền nhất (người cược to thua). 0 = tắt · 100 = ép mọi ván · ở giữa =
             nhà cái “cắn dần” nhẹ (vd 20 ≈ 1/5 số ván). Chỉ áp khi đăng ký đóng; chỉnh cầu (một ván) được ưu tiên hơn.
+            Mini Slot: % lượt quay bị rút lại tới khi không trúng, áp cả bot; lệnh ép một lượt được ưu tiên hơn.
           </p>
         </div>
       </div>
@@ -107,7 +141,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
             </tr>
           </thead>
           <tbody>
-            {SUPPORTED.map((id) => {
+            {ROWS.map((id) => {
               const cur = percent?.[id] ?? 0
               return (
                 <tr key={id}>
@@ -115,8 +149,8 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                     <div className="acct">
                       <span className="av"><Icon name="dice" /></span>
                       <div>
-                        <div className="nm">{GAMES[id] ?? `Game ${id}`}</div>
-                        <div className="id">#{id}</div>
+                        <div className="nm">{GAMES[id] ?? SLOTS[id] ?? `Game ${id}`}</div>
+                        <div className="id">#{id}{SLOTS[id] ? (id === 204 ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : ''}</div>
                       </div>
                     </div>
                   </td>

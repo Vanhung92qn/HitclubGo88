@@ -24,12 +24,15 @@ public enum SlotOrderResult
 }
 
 /// <summary>
-/// The admin panel's mini slot page, connected as backoffice_app (docs/THIET-KE-MINI-SLOT.md §8): the board, a game's auto-lose and
-/// an order for a player's next spin. Levers change a spin's outcome, never how it is booked (SlotSpinStore). Every write and
-/// refusal leaves an audit.event row in the same transaction.
+/// The admin panel's slot page, connected as backoffice_app (docs/THIET-KE-MINI-SLOT.md §8, docs/THIET-KE-SLOT-LON.md §9): the board,
+/// a game's auto-lose, a big slot's X2 lose lever and an order for a player's next spin. Levers change a spin's or a pick's outcome,
+/// never how it is booked (SlotSpinStore, SlotGambleStore). Every write and refusal leaves an audit.event row in the same transaction.
 /// </summary>
 public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
+    /// <summary>A person spun within this long of the watch's moment: they are playing now (the page's "Đang chơi").</summary>
+    public static readonly TimeSpan PlayingWithin = TimeSpan.FromMinutes(5);
+
     private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
     /// <summary>The board of a game over the business days [<paramref name="from"/>, <paramref name="to"/>], one JSON document.</summary>
@@ -40,6 +43,50 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
         command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Instant(Calendar.StartOf(from)));
         command.Parameters.Add(Instant(Calendar.StartOf(to.AddDays(1))));
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>
+    /// The page's watch in one statement, so one snapshot (V174): every mini slot's tile, who is playing now in any of them and how
+    /// their business day stands, what each game kept today, and the business days [<paramref name="from"/>, <paramref name="to"/>]
+    /// of one game — of every mini slot when <paramref name="gameId"/> is null. Today is <paramref name="now"/>'s by the business
+    /// calendar. Who is playing is read for every game at once: the page's tiles count them, its table shows the game it is on.
+    /// </summary>
+    public async Task<string> WatchAsync(short? gameId, DateTimeOffset now, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(to, from);
+        var today = Calendar.BusinessDayOf(now);
+        var days = new DateOnly[to.DayNumber - from.DayNumber + 1];
+        var since = new DateTimeOffset[days.Length];
+        var until = new DateTimeOffset[days.Length];
+        for (var i = 0; i < days.Length; i++)
+        {
+            days[i] = from.AddDays(i);
+            since[i] = Calendar.StartOf(days[i]).ToUniversalTime();
+            until[i] = Calendar.StartOf(days[i].AddDays(1)).ToUniversalTime();
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT jsonb_build_object(
+                       'now', $1::timestamptz,
+                       'today', $2::date,
+                       'games', game.admin_slot_games(),
+                       'live', game.admin_slot_live(NULL::smallint, $4::timestamptz, $5::timestamptz),
+                       'todayByGame', game.admin_slot_period(NULL::smallint, ARRAY[$2::date], ARRAY[$4::timestamptz], ARRAY[$6::timestamptz]) -> 'games',
+                       'period', game.admin_slot_period($3::smallint, $7::date[], $8::timestamptz[], $9::timestamptz[]))::text
+            """,
+            connection);
+        command.Parameters.Add(Instant(now.ToUniversalTime()));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = today });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (object?)gameId ?? DBNull.Value });
+        command.Parameters.Add(Instant(Calendar.StartOf(today).ToUniversalTime()));
+        command.Parameters.Add(Instant((now - PlayingWithin).ToUniversalTime()));
+        command.Parameters.Add(Instant(Calendar.StartOf(today.AddDays(1)).ToUniversalTime()));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Date, Value = days });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = since });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = until });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
@@ -74,13 +121,47 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
     }
 
     /// <summary>
+    /// Parts of ten thousand of a big slot's X2 picks that would have won and lose instead, marked steered (docs/THIET-KE-SLOT-LON.md
+    /// §9); 0 for none. Refused for a game without X2.
+    /// </summary>
+    public async Task<SlotOrderResult> SetGambleLoseAsync(short gameId, int bp, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        if (SlotMachines.Of(gameId) is not { Gamble: not null } || bp is < 0 or > PayRates.Scale)
+        {
+            return SlotOrderResult.Refused;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        if (!IdentityOptions.RegistrationClosed(configuration))
+        {
+            await AuditAsync(connection, transaction, actorUserId, "slot.gamblelose.refused", gameId, JsonSerializer.Serialize(new { bp, reason = "sign_up_open" }), ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return SlotOrderResult.Disabled;
+        }
+
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_slot_gamble_lose($1, $2, $3)", connection, transaction))
+        {
+            set.Parameters.Add(Smallint(gameId));
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = bp });
+            set.Parameters.Add(Text($"admin:{actorUsername}"));
+            await set.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await AuditAsync(connection, transaction, actorUserId, "slot.gamblelose.set", gameId, JsonSerializer.Serialize(new { bp }), ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return SlotOrderResult.Ok;
+    }
+
+    /// <summary>
     /// Turns a game's bots on or off (docs/THIET-KE-MINI-SLOT.md §12): bots of the card reserve spin it, the jackpot grows as
     /// the owner set it, and now and then a bot pops it. A lever like the others: turning it ON is refused while public sign-up
-    /// is open. Turning it off is the brake, and a brake is never refused (CLAUDE.md rule 16).
+    /// is open, and for a game no bot spins (a big slot, docs/THIET-KE-SLOT-LON.md Q14). Turning it off is the brake, and a brake
+    /// is never refused (CLAUDE.md rule 16).
     /// </summary>
     public async Task<SlotOrderResult> SetBotsAsync(short gameId, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
     {
-        if (SlotMachines.Of(gameId) is null)
+        if (SlotMachines.Of(gameId) is not { } machine || (enabled && !machine.JackpotBots))
         {
             return SlotOrderResult.Refused;
         }

@@ -37,6 +37,7 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, round, (Gem.Red, 10_000), (Gem.White, 5_000)), Ct)).Taken);
         Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(other, round, (Gem.Red, 30_000)), Ct)).Taken);
         Assert.True((await new SunRongJackpotAsker(db.App).AskAsync(SunRongWorld.GameId, (int)Gem.Red, "admin:owner", null, Ct)).Stands);
+        Assert.Equal(Seed, await world.History.ReadShownPoolAsync(Ct));
 
         var close = await CloseAsync(world, lease, round.Id, SunRongWorld.On(Gem.White), JackpotClose.Nothing);
 
@@ -58,11 +59,13 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
             await db.ScalarAsync<string>("SELECT string_agg(player_id || ':' || stake || ':' || won || ':' || (CASE WHEN wallet THEN 't' ELSE 'f' END), ';' ORDER BY won DESC) FROM game.jackpot_share"));
         Assert.Equal(Seed, await db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 501"));
 
-        // 🔴 Nothing is paid while the wheel turns, a settlement asked too early pays nothing, and the history waits for the end.
+        // 🔴 Nothing is paid while the wheel turns, a settlement asked too early pays nothing, the history waits for the end, and the
+        // lobby's pool is what the round popped — not the seed the pop left, which would tell it popped.
         Assert.False(await world.Store.SettleAsync(lease, round.Id, Ct));
         Assert.Equal(85_000, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(0, await PopTransactionsAsync(db));
         Assert.Equal(0, (await world.History.ReadJackpotPopsAsync(0, 5, Ct)).Count);
+        Assert.Equal(pool, await world.History.ReadShownPoolAsync(Ct));
 
         await world.ShiftAsync(round.Id, RoundSchedule.LongestSpin, Ct);
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
@@ -75,6 +78,7 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         await world.AssertBooksBalanceAsync();
         await AssertReconcilesCleanAsync(db);
 
+        Assert.Equal(Seed, await world.History.ReadShownPoolAsync(Ct));
         var (pops, count) = await world.History.ReadJackpotPopsAsync(0, 5, Ct);
         Assert.Equal(1, count);
         var pop = Assert.Single(pops);

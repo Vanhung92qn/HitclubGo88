@@ -88,6 +88,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.SlotSpin:
                     played.AddRange(await SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.SlotGamble:
+                    played.AddRange(await GamblesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TrenDuoiSession:
                     played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -96,6 +99,12 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.BlackjackRound:
                     played.AddRange(await BlackjackAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.XengRound:
+                    played.AddRange(await XengAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.KenoRound:
+                    played.AddRange(await KenoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -353,7 +362,8 @@ internal static class HistoryRounds
         })];
     }
 
-    // The mini slots (game.slot_spin): a spin's total bet, and what it showed in the game's words.
+    // The slots (game.slot_spin): a spin's total bet, and what it showed in the game's words. A big slot's free spin bet nothing of
+    // the player's; its bonus round and the free spins it won are said after its lines.
     private static async Task<List<PlayedRound>> SlotsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
     {
@@ -362,7 +372,8 @@ internal static class HistoryRounds
             connection,
             transaction,
             """
-            SELECT s.id, s.game_id, s.total_bet, s.symbols, cardinality(s.paid_lines), s.jackpot_won > 0
+            SELECT s.id, s.game_id, s.total_bet, s.symbols, cardinality(s.paid_lines), s.jackpot_won > 0,
+                   s.free_spin, s.bonus_multiplier IS NOT NULL, s.free_spins_won
               FROM game.slot_spin AS s
              WHERE s.id = ANY($1) AND s.player_id = $2
             """,
@@ -376,12 +387,45 @@ internal static class HistoryRounds
                 new RoundRef(LedgerReferenceKind.SlotSpin, reader.GetInt64(0)),
                 HistoryWords.ServiceOf(game),
                 HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(0)),
-                "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.SlotResult(game, reader.GetFieldValue<short[]>(3), reader.GetInt32(4), reader.GetBoolean(5)),
+                reader.GetBoolean(6) ? "Quay miễn phí" : "Cược " + HistoryWords.Money(reader.GetInt64(2)),
+                HistoryWords.SlotResult(game, reader.GetFieldValue<short[]>(3), reader.GetInt32(4), reader.GetBoolean(5))
+                    + HistoryWords.SlotExtras(reader.GetBoolean(7), reader.GetInt16(8)),
                 0));
         }
 
         return spins;
+    }
+
+    // The big slots' X2 (game.slot_gamble): a gamble that ended, told under its spin's code so the two lines read together - the
+    // win it gambled and how many picks it made; what came of it is the line's net. One that plays has no result yet.
+    private static async Task<List<PlayedRound>> GamblesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var gambles = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT g.id, g.game_id, g.spin_id, g.base, g.step
+              FROM game.slot_gamble AS g
+             WHERE g.id = ANY($1) AND g.player_id = $2 AND g.status <> 2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var game = reader.GetInt16(1);
+            gambles.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.SlotGamble, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(game),
+                HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(2)) + " X2",
+                "Gấp đôi " + HistoryWords.Money(reader.GetInt64(3)),
+                Number(reader.GetInt16(4)) + " lần lật",
+                0));
+        }
+
+        return gambles;
     }
 
     // Trên Dưới (game.trenduoi_session: 206): ended sessions; an open one has no result yet.
@@ -473,6 +517,84 @@ internal static class HistoryRounds
             Played(round, HistoryWords.RouletteGate),
             Number(round.Faces[0]),
             0))];
+    }
+
+    // Xèng (game.xeng_round: Xèng Tài Xỉu 404): the gates bet, and the round's result — where the light stopped (LUCKY with what it
+    // picked) and the score. Faces holds the score, then the cells.
+    private static async Task<List<PlayedRound>> XengAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.score] || r.cells, b.gate, sum(b.amount)::bigint
+              FROM game.xeng_round AS r
+              JOIN game.xeng_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.score, r.cells, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.XengRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "XG" + Number(round.Number),
+            Played(round, HistoryWords.XengGate),
+            HistoryWords.XengResult(round.Faces[0], round.Faces[1..]),
+            0))];
+    }
+
+    // Keno (game.keno_round: 415): the side gates the player backed and how many tickets they bought, and the ten balls — rising, with
+    // their total, as the table shows a past result. A refunded round has no balls, and no line: it netted to nothing.
+    private static async Task<List<PlayedRound>> KenoAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, r.balls, coalesce(g.gates, '{}'), coalesce(g.amounts, '{}'), t.tickets, coalesce(t.amount, 0)
+              FROM game.keno_round AS r
+              JOIN game.keno_round_player AS p ON p.round_id = r.id AND p.player_id = $2
+              LEFT JOIN LATERAL (SELECT array_agg(x.gate ORDER BY x.gate) AS gates, array_agg(x.amount ORDER BY x.gate) AS amounts
+                                   FROM (SELECT b.gate, sum(b.amount)::bigint AS amount
+                                           FROM game.keno_bet AS b
+                                          WHERE b.round_id = r.id AND b.player_id = $2
+                                          GROUP BY b.gate) AS x) AS g ON true
+             CROSS JOIN LATERAL (SELECT count(*)::integer AS tickets, sum(k.amount)::bigint AS amount
+                                   FROM game.keno_ticket AS k
+                                  WHERE k.round_id = r.id AND k.player_id = $2) AS t
+             WHERE r.id = ANY($1) AND r.status = 3
+             ORDER BY r.id
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var gates = reader.GetFieldValue<short[]>(4);
+            var amounts = reader.GetFieldValue<long[]>(5);
+            var parts = gates.Select((gate, i) => HistoryWords.KenoGate(gate) + "(" + HistoryWords.Money(amounts[i]) + ")").ToList();
+            if (reader.GetInt32(6) is var tickets and > 0)
+            {
+                parts.Add(Number(tickets) + " vé(" + HistoryWords.Money(reader.GetInt64(7)) + ")");
+            }
+
+            var balls = reader.GetFieldValue<short[]>(3).Order().ToArray();
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.KenoRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "KN" + Number(reader.GetInt64(2)),
+                "Đặt " + string.Join(", ", parts),
+                "Tổng " + Number(balls.Sum(ball => (long)ball)) + " (" + string.Join(" ", balls.Select(ball => Number(ball))) + ")",
+                0));
+        }
+
+        return rounds;
     }
 
     // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
@@ -601,6 +723,8 @@ internal static class HistoryWords
         206 => "Trên Dưới",
         427 => "Roulette",
         13 => "Blackjack",
+        404 => "Xèng",      // the lobby's name for the game (available-games.json:64, ico_xeng)
+        415 => "Keno",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
@@ -612,19 +736,25 @@ internal static class HistoryWords
         199 => "Mini Poker",  // the mini slots' help images name them; the client has no such words in text
         202 => "Kim Cương",
         219 => "Dragon Ball",
+        204 => "Thần Tài",  // the project's name for the big slot; the client has none in text either
         _ => "Game bài",
     };
 
     /// <summary>The two letters of a card game's round code (the history's own; the client shows no round number there).</summary>
     public static string CardCodeOf(long gameId) => gameId == 1 ? "TL" : "GB";
 
-    /// <summary>The two letters of a mini slot's spin code (the history's own, the family's three versions).</summary>
+    /// <summary>The two letters of a slot's spin code (the history's own, one for each version of the family).</summary>
     public static string SlotCodeOf(long gameId) => gameId switch
     {
         199 => "MP",
         202 => "KC",
+        204 => "TT",
         _ => "DB",
     };
+
+    /// <summary>What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won.</summary>
+    public static string SlotExtras(bool bonus, short freeSpinsWon) =>
+        (bonus ? ", vòng thưởng" : "") + (freeSpinsWon > 0 ? ", +" + freeSpinsWon.ToString(CultureInfo.InvariantCulture) + " lượt miễn phí" : "");
 
     /// <summary>A spin's result: the hand of a version without lines (Mini Poker), else how many lines paid; a pop by its name.</summary>
     public static string SlotResult(short gameId, short[] symbols, int paidLines, bool jackpot)
@@ -673,6 +803,34 @@ internal static class HistoryWords
         6 => "Lục",
         7 => "Trắng",
         _ => throw new ArgumentOutOfRangeException(nameof(gem), gem, "A Sun Rồng colour is 1 to 7."),
+    };
+
+    /// <summary>
+    /// Keno's twenty side gates in the rules image's words (docs/HOP-DONG-KENO.md §8.2; Config3995.ts MAP_BET_BOX 1..20).
+    /// </summary>
+    public static string KenoGate(short gate) => gate switch
+    {
+        1 => "Tài",
+        2 => "Xỉu",
+        3 => "Điểm 205",
+        4 => "Rồng",
+        5 => "Hổ",
+        6 => "Hòa",
+        7 => "Trên",
+        8 => "Dưới",
+        9 => "Giữa",
+        10 => "Chẵn",
+        11 => "Lẻ",
+        12 => "Kim",
+        13 => "Mộc",
+        14 => "Thủy",
+        15 => "Hỏa",
+        16 => "Thổ",
+        17 => "Lẻ Tài",
+        18 => "Chẵn Tài",
+        19 => "Lẻ Xỉu",
+        20 => "Chẵn Xỉu",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Keno gate is 1 to 20."),
     };
 
     /// <summary>RHViewController.ts:732-751: 1 Rồng, 2 Hổ, 3 Hòa, 4 Rồng Đen, 5 Hổ Đen, 6 Rồng Đỏ, 7 Hổ Đỏ.</summary>
@@ -737,6 +895,69 @@ internal static class HistoryWords
             },
         };
     }
+
+    /// <summary>
+    /// Config3985.ts MAP_BET_BOX 1..10: Tài, Xỉu, then the pictures — in the words of the rules pages (help_info_Xeng_1.png: "cửa Cam
+    /// và Táo", "TÀI/XỈU"); the client names no gate in text, it draws them.
+    /// </summary>
+    public static string XengGate(short gate) => gate switch
+    {
+        1 => "Tài",
+        2 => "Xỉu",
+        3 => "Xoài",
+        4 => "Dưa hấu",
+        5 => "Táo",
+        6 => "Cam",
+        7 => "Chuông",
+        8 => "BAR",
+        9 => "Ngôi sao",
+        10 => "777",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Xèng gate is 1 to 10."),
+    };
+
+    /// <summary>
+    /// A Xèng round's result: where the light stopped — the picture (Config3985.ts MAP_RESULT_BOX), or LUCKY with what it picked — and
+    /// the score with its side, 7 losing both: "Chuông - 9 Tài", "LUCKY (BAR x100, Cam) - 7 Hoà". Letters, digits and plain
+    /// punctuation only, as every other game's line.
+    /// </summary>
+    public static string XengResult(short score, short[] cells)
+    {
+        var result = global::Games.Xeng.RoundResult.Of(score, [.. cells.Select(cell => (int)cell)]);
+        var light = result.IsLucky
+            ? "LUCKY (" + string.Join(", ", result.Picks.Select(cell => XengPicture(global::Games.Xeng.Ring.KindAt(cell)))) + ")"
+            : XengPicture(global::Games.Xeng.Ring.KindAt(result.Stop));
+        var side = result.Side switch
+        {
+            global::Games.Xeng.ScoreSide.Big => "Tài",
+            global::Games.Xeng.ScoreSide.Small => "Xỉu",
+            _ => "Hoà",
+        };
+        return light + " - " + score.ToString(CultureInfo.InvariantCulture) + " " + side;
+    }
+
+    /// <summary>A Xèng picture's name, as the result lines say it (the admin board names the pictures the same way).</summary>
+    internal static string XengPicture(global::Games.Xeng.SymbolKind kind) => kind switch
+    {
+        global::Games.Xeng.SymbolKind.Mango => "Xoài",
+        global::Games.Xeng.SymbolKind.MangoX3 => "Xoài x3",
+        global::Games.Xeng.SymbolKind.Watermelon => "Dưa hấu",
+        global::Games.Xeng.SymbolKind.WatermelonX3 => "Dưa hấu x3",
+        global::Games.Xeng.SymbolKind.Apple => "Táo",
+        global::Games.Xeng.SymbolKind.AppleX3 => "Táo x3",
+        global::Games.Xeng.SymbolKind.Orange => "Cam",
+        global::Games.Xeng.SymbolKind.OrangeX3 => "Cam x3",
+        global::Games.Xeng.SymbolKind.Bell => "Chuông",
+        global::Games.Xeng.SymbolKind.BellX3 => "Chuông x3",
+        global::Games.Xeng.SymbolKind.BarX100 => "BAR x100",
+        global::Games.Xeng.SymbolKind.BarX50 => "BAR x50",
+        global::Games.Xeng.SymbolKind.BarX25 => "BAR x25",
+        global::Games.Xeng.SymbolKind.Star => "Ngôi sao",
+        global::Games.Xeng.SymbolKind.StarX3 => "Ngôi sao x3",
+        global::Games.Xeng.SymbolKind.TripleSeven => "777",
+        global::Games.Xeng.SymbolKind.TripleSevenX3 => "777 x3",
+        global::Games.Xeng.SymbolKind.Jackpot => "JACKPOT",
+        _ => "LUCKY",
+    };
 
     /// <summary>BauCuaController.ts:1710-1726: 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm.</summary>
     public static string BauCuaAnimal(short face) => face switch

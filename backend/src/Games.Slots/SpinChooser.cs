@@ -15,7 +15,8 @@ public sealed record SpinForce(IReadOnlyList<short>? Symbols);
 /// <summary>What levers a spin meets, read in its transaction.</summary>
 /// <param name="Force">The order this spin consumes; null when none waits.</param>
 /// <param name="AutoLoseBp">The game's auto-lose, in parts of ten thousand of its spins.</param>
-public sealed record SpinLevers(SpinForce? Force, int AutoLoseBp)
+/// <param name="NeverPops">A spin that never pops the jackpot, whatever it draws: a bot's (owner, 2026-11-05). It takes no order.</param>
+public sealed record SpinLevers(SpinForce? Force, int AutoLoseBp, bool NeverPops = false)
 {
     public static readonly SpinLevers None = new(null, 0);
 }
@@ -34,6 +35,11 @@ public static class SpinChooser
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(levers);
+        if (levers.NeverPops && levers.Force is not null)
+        {
+            throw new InvalidOperationException("A spin that never pops takes no order.");
+        }
+
         if (levers.Force is { } force)
         {
             var symbols = force.Symbols ?? machine.DrawJackpot(random, lines);
@@ -50,16 +56,32 @@ public static class SpinChooser
             return new ChosenSpin(Losing(machine, random, stake, lines), OutcomeSource.AutoLose);
         }
 
-        return new ChosenSpin(machine.Draw(random), OutcomeSource.Drawn);
+        return new ChosenSpin(levers.NeverPops ? NotPopping(machine, random, stake, lines) : machine.Draw(random), OutcomeSource.Drawn);
+    }
+
+    // The plain draw, drawn again while it would pop the jackpot: a pop is about one draw in a hundred thousand, so this is the
+    // draw itself but for that one outcome.
+    private static IReadOnlyList<short> NotPopping(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines)
+    {
+        for (var draw = 0; draw < LosingDraws; draw++)
+        {
+            var symbols = machine.Draw(random);
+            if (!machine.Evaluate(symbols, stake, lines).Jackpot)
+            {
+                return symbols;
+            }
+        }
+
+        throw new InvalidOperationException($"No spin of game {machine.GameId} that does not pop in {LosingDraws} draws.");
     }
 
     private static IReadOnlyList<short> Losing(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines)
     {
         for (var draw = 0; draw < LosingDraws; draw++)
         {
+            // Nothing at all: no line, no pop, and for a big slot no free spin and no bonus round either.
             var symbols = machine.Draw(random);
-            var outcome = machine.Evaluate(symbols, stake, lines);
-            if (outcome.Won == 0 && !outcome.Jackpot)
+            if (machine.Evaluate(symbols, stake, lines).IsBlank)
             {
                 return symbols;
             }

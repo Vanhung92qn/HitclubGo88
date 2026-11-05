@@ -370,4 +370,35 @@ public sealed class MachineTests
 
         Assert.Equal(OutcomeSource.Drawn, SpinChooser.Choose(KimCuong, new SeededRandom(8), 100, EveryKimCuongLine, SpinLevers.None).Source);
     }
+
+    [Fact]
+    public void A_spin_that_never_pops_draws_again_past_a_pop_and_takes_no_order()
+    {
+        // Mini Poker deals by a partial shuffle (MiniPokerMachine.Draw): these picks deal 9-10-J-Q-K of clubs, its pop.
+        short[] pop = [33, 37, 41, 45, 49];
+        var plain = SpinChooser.Choose(MiniPoker, new Scripted(33, 36, 39, 42, 45), 100, TheMiniPokerLine, SpinLevers.None);
+        Assert.Equal(pop, plain.Symbols);
+        Assert.True(MiniPoker.Evaluate(plain.Symbols, 100, TheMiniPokerLine).Jackpot);
+
+        // The same draw for a spin that never pops is drawn again: the next five picks deal the first five cards.
+        var never = SpinChooser.Choose(MiniPoker, new Scripted(33, 36, 39, 42, 45, 0, 0, 0, 0, 0), 100, TheMiniPokerLine, new SpinLevers(null, 0, NeverPops: true));
+        Assert.Equal(OutcomeSource.Drawn, never.Source);
+        Assert.Equal([0, 1, 2, 3, 4], never.Symbols);
+        Assert.False(MiniPoker.Evaluate(never.Symbols, 100, TheMiniPokerLine).Jackpot);
+
+        // It takes no order, a pop or symbols.
+        Assert.Throws<InvalidOperationException>(() => SpinChooser.Choose(MiniPoker, new SeededRandom(1), 100, TheMiniPokerLine, new SpinLevers(new SpinForce(null), 0, NeverPops: true)));
+        Assert.Throws<InvalidOperationException>(() => SpinChooser.Choose(MiniPoker, new SeededRandom(1), 100, TheMiniPokerLine, new SpinLevers(new SpinForce(pop), 0, NeverPops: true)));
+
+        // Over many draws of every version, never a pop.
+        var random = new SeededRandom(9);
+        foreach (var machine in SlotMachines.All)
+        {
+            var lines = Enumerable.Range(0, machine.Lines.Count).ToArray();
+            for (var i = 0; i < 2_000; i++)
+            {
+                Assert.False(machine.Evaluate(SpinChooser.Choose(machine, random, 100, lines, new SpinLevers(null, 0, NeverPops: true)).Symbols, 100, lines).Jackpot);
+            }
+        }
+    }
 }

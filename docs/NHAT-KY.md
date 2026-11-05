@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` (7196916) vào `game/sunrong`, đổi dấu EF, dựng lại V231 trên V251
+
+- **Yêu cầu của lead** (06/11, sau khi Xèng, Keno, Thần Tài lên prod `31986e6`): đổi dấu EF của Sun Rồng ra sau `20261106042000`
+  (ngoài dải `0605xxxx` của Xì Hoàng Gia), dựng lại V231 từ V251, tự gộp `origin/main` vào nhánh trước khi giao.
+- **Dấu EF mới:** `20261106060000_SunRong` · `061000_SunRongCompaction` · `062000_SunRongLevers` · `063000_SunRongJackpot` (tên tệp,
+  `[Migration]`, `LiveMigrationTests`: bốn hằng + bốn danh sách, Sun Rồng nối sau `XengAdminTable`). Số V của tệp SQL giữ nguyên.
+- **V231 dựng lại trên V251** (Xèng, mang X2 + lượt quay của V221, Keno của V241, Aviator, Blackjack): mọi hàm chép nguyên văn, nhánh
+  Sun Rồng đặt cạnh nhánh Xèng; CHECK `ck_compaction_batch_kind` gồm 19, 20, 21, 22; chỉ mục + quyền chỉ của Sun Rồng. `diff` V251 ↔ V231:
+  ngoài phần chú thích, chỉ khác đúng các dòng chủ ý (CHECK, chỉ mục/quyền, `escrow_kind` thêm `20 → 63`, danh sách loại + câu báo,
+  `game_table`, quét ký quỹ mồ côi) và các nhánh thêm.
+- **Gộp tệp dùng chung** (24 tệp xung đột, giữ dòng của cả hai bên; thứ tự của main đứng trước, Sun Rồng sau): `LedgerPrimitives`
+  (62, 63, 65), `Program.cs`, `GameSwitches` (vòng `sunrong_round` + `xeng_round`), `GameHistory`, `HistoryRounds` (`SunRongGem` +
+  `KenoGate`), `ReconciliationReport` (Xèng, Keno trước — đã lên prod), `LedgerReconciler(.Compaction)`, `AdminGameEndpoints`, `App.tsx`,
+  `AutoLose.tsx`, `Games.tsx`; test: `CompactionWorld`, `LedgerCompactionTests` (17 loại), `RoundReconciliationTests`, `AdminDefinerTests`,
+  `CardTableSchemaTests` (63 giữa 62 và 64), `GameSwitchTests` (28 công tắc), `LiveMigrationTests`; tài liệu: `CLAUDE.md`, `README.md`,
+  `VAN-HANH.md`, nhật ký này.
+- **`PublicJackpots` theo cách mới của main:** main bỏ `ToldInTheGameAlone`, thay bằng `PoppedBeforeTheResult` (sảnh hiện quỹ "như game đã
+  kể", lịch sử chung không liệt kê). 501 vào `PoppedBeforeTheResult`; thêm `SunRongHistoryStore.ReadShownPoolAsync` (ván đã nổ mà chưa
+  quyết toán ⇒ số hũ lúc nổ, không phải mầm), `ClientConfigEndpoints` truyền vào; `SunRongJackpotTests` kiểm cả ba thời điểm.
+- **Kiểm:** build cả solution sạch; `tsc` trang admin sạch; PG thật, từng lớp tuần tự: `LiveMigrationTests` 11/11 (dấu mới), namespace `Compaction` 42/42 (nén mọi game trên V231 mới — Xèng, X2, Aviator, Blackjack…) + `KenoCompactionTests` 1/1, namespace `SunRong` 57/57, `SunRongReconciliationTests` 11/11, `RoundReconciliationTests` 48/48, `AdminDefinerTests` 11/11, `CardTableSchemaTests` 13/13, `GameSwitchTests` 35/35, `SunRongResultAdminTests` 5/5, `JackpotEndpointContractTests` 3/3, `BootRouteGoldenTests` 5/5, `SunRongDriverTests` 5/5, socket `*un_rong*` 13/13 (0 dòng Error), compose 1/1; `tools/test_service_tags.py` OK. Đột biến M17 (quỹ sảnh của 501 đọc thẳng quỹ, không nhìn ván đã nổ còn đang quay) ⇒ bài nổ của `SunRongJackpotTests` đỏ; khôi phục.
+
 ## 2026-11-06 — Sun Rồng (gid 501): bước 8 hũ Mô hình A bản 2 (nhánh `game/sunrong`, chưa gộp)
 
 - **Việc:** plan §12 bước 8, thiết kế §10 (Q4 của chủ dự án). Chính sách: `TINH-NANG-CHO-PHEP.md`; khuôn: Aviator V203 + Rồng Hổ.
@@ -176,6 +197,988 @@ Mục mới nhất ở trên cùng.
       cược sau đóng băng, và ván đó hoàn mọi vị thế.
   - Kiểm sau sửa vòng 2: lược đồ 10/10, kho 22/22, đua 11/11, đối soát 11/11, người lái 5/5, socket 11/11, log 0 dòng Error. Thử chốt mới hai cách trên bài M5: bỏ lần đọc đồng hồ riêng ⇒ vẫn xanh (câu INSERT một mình chặn); bỏ cả hai ⇒ đỏ.
 
+## 2026-11-06 — Lead gộp đợt 6: Xèng (404), Keno (415, bước B–H), Slot lớn Thần Tài (204) vào `main`; dựng lại chuỗi nén P7b
+
+- **Yêu cầu của chủ dự án** (06/11): "Xem có game nào chưa gộp deploy xem", rồi "oke theo đề xuất":
+  - gộp Xèng → Keno (B–H) → Thần Tài vào một lượt deploy;
+  - công tắc ba game để đóng tới khi chủ thử;
+  - sau đó phát hành vá client Xèng.
+- **Chưa gộp:** Sun Rồng (làn đang làm bước 8). Xì Hoàng Gia chưa bắt đầu.
+- **Gộp:** nhánh `work/merge-dot6` trong worktree `H:\merge-dot6`, ba commit gộp `--no-ff` trên `216409e`.
+  - Tệp dùng chung: hai làn cùng thêm khối vào cùng một chỗ.
+    - Giải bằng `git checkout --conflict=diff3`: kiểu so mặc định chia hai khối mới thành mảnh xen kẽ, ghép lại là sai.
+    - Hunk có gốc rỗng: giữ cả hai khối.
+    - Hunk danh sách: hợp lại.
+  - Con số đổi theo: 27 công tắc, 10 bảng Vinh danh ảo, loại ký quỹ 62/64/65, loại tham chiếu 19/21/22.
+- **`SlotSpinStore`** (đường tiền):
+  - giữ nguyên quy tắc của `main` "bot không bao giờ nổ hũ" (V175);
+  - lượt quay dùng dòng của Slot lớn (dòng của lượt miễn phí);
+  - vòng thưởng rút sau phép kiểm đó.
+  - Bài test Slot lớn dựng `SlotBotTerms` không còn `Pop`.
+- **Dấu EF:** `20261106010000_BigSlot` → `20261106010500_BigSlot`.
+  - Lý do: nó xếp trước `20261106010000_TrenDuoiAdminBoard`, đã áp trên prod.
+  - Hai migration không đọc gì của nhau.
+- **Chuỗi nén:** bốn làn đều chép năm hàm nén từ V201 rồi thêm nhánh riêng.
+  - Thứ tự áp theo dấu: V221 (Slot lớn) → V241 (Keno) → V251 (Xèng). Bản áp sau thay hàm của bản trước.
+  - V241 mang thêm V221: nhánh X2 (loại 19, ký quỹ 62), và nhánh lượt quay đã sửa của `report.round_positions` (lượt miễn phí, `bonus_won`).
+  - V251 mang cả V221 lẫn V241.
+  - Cách dựng: `git merge-file --diff3` với V201 làm gốc.
+    - Chú thích, chỉ mục, GRANT: của chính tệp.
+    - CHECK và các danh sách loại: hợp lại.
+    - Thân hàm: thêm nhánh.
+  - Kiểm: mọi dòng thân hàm của V221/V241 đều có trong V251; dòng V241 có mà V251 không có chỉ là DDL riêng của Keno và các danh sách đã hợp.
+- **Kiểm (PostgreSQL thật, `C:\pg-test`):**
+  - Build cả solution: 0 lỗi. Web admin: `tsc` + `vite build` đạt.
+  - Ledger: 248/248, gồm:
+    - migration, quyền admin, công tắc;
+    - mọi lớp nén (Keno, Xèng, Slot lớn, Mini Slot, Aviator, Blackjack, Trên Dưới, Roulette);
+    - đối soát, lịch sử chơi, đường quay slot, bot slot.
+  - Architecture 69/69. GameHost (CrowdCompose, khung Keno/Roulette) 44/44.
+- **Đột biến:** V251 trả về bản của làn Xèng (không mang V221/V241).
+  - `KenoCompactionTests` và `BigSlotCompactionTests` ĐỎ, 3/4. Xèng vẫn xanh.
+  - Khôi phục: 4/4.
+- **Deploy** (`deploy --without-staging --without-ci`, từ bản clone sạch `C:\deploy-dot5`):
+  - `live api revision` = `31986e6`.
+  - game-probe PASS 27 công tắc; 204, 404, 415 "paused on purpose" (đóng bởi V220, V250, V240).
+- **Kiểm sau deploy (hiện vật):**
+  - 9 migration áp đúng thứ tự, `20261106010500_BigSlot` đứng sau `20261106010000_TrenDuoiAdminBoard`.
+  - Năm hàm nén trên prod đều đọc `slot_gamble`, `keno_round`, `xeng_round`; `report.round_positions` đọc `s.bonus_won`;
+    `ck_compaction_batch_kind` có 19, 21, 22.
+  - `keno_admin_table`, `xeng_admin_table`, bốn hàm đọc của Slot lớn thuộc `admin_board_reader`;
+    `admin_set_slot_gamble_lose` thuộc `result_setter`. Hàm definer của superuser: 0.
+  - Log 6 phút: 0 lỗi ở gamehost, api, worker, admin.
+  - `reconcile` sạch: 15.813 tài khoản, 702.658 giao dịch, 1.561.294 bút toán, outbox 0.
+- **Vá client #25 (Xèng chat mọi số dư):**
+  - Phát hành `6e93948c71adde36 → b97cd339d17d2c55`; tệp bundle Xèng trên prod trùng sha256 với bản build.
+  - Client `main` tua `84ce661e → 064f9f2f`.
+- **Công tắc 204, 404, 415 vẫn đóng.** Chủ dự án mở sau khi muốn thử (`game-switch <gid> open`, hoặc trang admin).
+  NHAT-KY của làn Xèng ghi ý chủ "sau deploy mở 404"; lần này chủ duyệt đề xuất "để đóng tới khi thử".
+- **Báo các làn:**
+  - Sun Rồng: dấu `20261106020000…` của làn giờ đứng trước dấu đã có trên `main`, phải đổi sang sau `20261106042000`. V231 dựng lại từ V251 mới, mang đủ nhánh 19/21/22.
+  - Thủy Cung (V223): cũng dựng nén từ V251 nếu thay năm hàm này.
+
+## 2026-11-06 — Trên Dưới: trang chỉnh cầu theo giao diện hệ thống + lãi lỗ ngày/tuần/tháng (V184); bot giữ hũ, nổ chỉ theo lệnh admin (V183) — LIVE prod `1f05a25`, bot TẮT chờ chủ bật
+
+- **Deploy** (chủ dự án: "duyệt", rồi cho phép chạy lệnh deploy):
+  - Nhánh gộp `origin/main` `06f8ed1` (Mini Slot bản 2, V175). Dấu migration của làn vẫn sau dấu mới nhất của main (`20261105233000`). Solution build sạch, test liên quan xanh trên cây đã gộp (29 + 12).
+  - `main` tua nhanh `06f8ed1 → 1f05a25` từ bản clone riêng `C:\deploy-trenduoi`, không đụng `C:\SourceCode`. Bản clone mới thiếu remote `vps` (`varder4-deploy:/srv/git/platform.git`): lần chạy đầu dừng ở bước đẩy, chưa đụng VPS; thêm remote rồi chạy lại.
+  - `deploy --without-staging --without-ci`: migrator áp 2 migration (tổng 108), gamehost green phục vụ `1f05a25`, blue đã xả, game-probe PASS 24 game (206 nhận là game theo phiên).
+- **Kiểm sau deploy (hiện vật):**
+  - `https://varder4.online/health/version` trả `1f05a25`.
+  - Ảnh trang (`trenduoi/logo.png`, `ace-on.png`, `chip-on.png`, `suit-0.png`, `rongho/cards/Card_1B.png`) trả 200 trên `admin.varder4.online`. `/api/admin/tren-duoi/period` chưa đăng nhập trả 401.
+  - DB, chỉ đọc:
+    - `game.trenduoi_bots.enabled = false` (migration), 0 lệnh nổ;
+    - 3 hàm ghi thuộc `result_setter`, 2 hàm đọc thuộc `admin_board_reader`, cả 5 là `SECURITY DEFINER`, `backoffice_app` gọi được, `platform_app` không;
+    - có khoá ngoại ghép, ràng buộc unique và ba trigger;
+    - `admin_board_reader` không đọc được `next_card` / `auto_dir`; `platform_app` không sửa được `pop_order`.
+  - Log 15 phút đầu: 0 Error ở gamehost, api, worker, admin. 4 Warning là các dòng "jackpot is ON — LAB ONLY" quen thuộc.
+  - `reconcile` sạch: 15.636 tài khoản, 690.894 giao dịch, 1.533.144 bút toán, outbox 0.
+
+- **Yêu cầu của chủ dự án** (2026-11-05):
+  - Trang chỉnh cầu "đầy đủ hơn, hiện đại hơn, đẹp hơn; người chơi cược thì phải hiển thị rõ ràng user nào, tên, số tiền, lãi lỗ"; được dùng ảnh của client.
+  - "Như Mini Slot … lâu lâu bot chơi vài ván để tiền hũ được nhảy."
+  - Duyệt theo đề xuất (hũ tăng 3% mầm/ngày, bố cục hệ thống sáng/tối), kèm: "bot không tự nổ cũng được, chỉ nổ khi admin set".
+- **Bản kiểu game bị thay trước khi phát hành:** bản đầu của nhánh (`19977bc`, nền rượu vang chữ vàng) đúng kiểu chủ dự án đã chê ở Rồng Hổ ("đẹp nhưng không hợp"). Trang nay theo giao diện hệ thống như Rồng Hổ V105, ảnh client chỉ làm điểm nhấn.
+- **Migration** (đặt sau mọi dấu đã có trên main, `20261105200000_AviatorAdminBoard`):
+  - V183 `20261106000000_TrenDuoiBots`:
+    - bảng `game.trenduoi_bots` (công tắc, mặc định tắt) và `game.trenduoi_pop_order` (lệnh bot nổ hũ, mỗi mức tối đa một lệnh chờ);
+    - cột `trenduoi_session.pop_order` (chỉ chèn; trigger bảo vệ phiên thay để cấm đổi);
+    - ba hàm của `result_setter`; quyền.
+  - V184 `20261106010000_TrenDuoiAdminBoard`:
+    - `game.trenduoi_admin_board(date, timestamptz)` thay hàm của V182;
+    - `game.trenduoi_admin_period(date[], timestamptz[], timestamptz[])` mới, của `admin_board_reader`.
+- **Bot** (`THIET-KE-TREN-DUOI.md` §16): `TrenDuoiBotDriver` và `TrenDuoiBotPlan` trên game host, khuôn Mini Slot (khoá tư vấn `TRENDUOI` trên kết nối không dùng pool, đọc công tắc 30 giây một lần, kho bot game bài).
+  - Không có điều khoản riêng cho bot: mỗi phiên đã góp 1% mức cược, nên 60 phiên/ngày mỗi mức là đủ 3% mầm.
+  - Phiên bot là phiên thường qua `TrenDuoiSessionStore`. Bot chỉ thấy lá đang lật.
+  - Nổ hũ chỉ khi admin ra lệnh: `OpenAsync(..., popOrder)` kiểm cổng lab, rồi trong chính giao dịch mở phiên kiểm `kind = 2` và nhận lệnh có điều kiện. `TrenDuoiCardLever` hiện lá A cho lần đoán gom được nó (`BotPop`). Thứ tự: lá admin đặt > lệnh nổ > auto thua > lá đã lưu.
+  - DB tự buộc lệnh vào phiên: khoá ngoại ghép `(pop_order, id)` → `(id, session_id)`; trigger của lệnh (chờ → dùng / huỷ, một lần); trigger chèn phiên (lệnh chỉ của bot).
+  - Số dư bot người lái nhớ: cập nhật theo tiền phiên đi qua; mọi đường không biết chắc (câu trả lời cũ, lỗi, host dừng) thì bỏ, đọc lại từ kho bot (rule 12).
+- **Trang** (`TrenDuoi.tsx`, `trenduoi.css`, `api.ts`; §9):
+  - Đầu trang có trạng thái và 6 ô số liệu.
+  - "Đang chơi" chỉ người thật, mỗi người một thẻ: tên, nhãn, IP, thiết bị, cược, đang giữ, lãi/lỗ phiên, hôm nay, trọn đời, số dư; chuỗi lá, đồng hồ, Trên / Dưới, chọn lá kế có xem trước.
+  - "Lãi lỗ người thật": Hôm nay / Hôm qua / 7 ngày / Tháng này / Tuỳ chọn; tổng, người thắng và thua nhiều nhất, cột từng ngày, bảng từng người.
+  - Hũ có "Cho bot nổ"; có panel bot (bật/tắt, số liệu, 20 phiên gần nhất); số phiên mỗi giờ; nổ hũ gần đây; phiên vừa kết thúc.
+  - Ảnh client ở `web/public/trenduoi/` (13 tệp, sha256 ở `SOURCES.md`).
+  - Endpoint mới: `GET /api/admin/tren-duoi/period`, `POST /api/admin/tren-duoi/bots`, `POST`/`DELETE /api/admin/tren-duoi/pop`.
+- **Kiểm:**
+  - PostgreSQL thật:
+    - sổ cái: `TrenDuoiBotTests` 9, `TrenDuoiLeverTests` 9, `TrenDuoiSessionStoreTests`, `LiveMigrationTests` — 63/63;
+    - game host: `TrenDuoiBotDriverTests` 4 + `TrenDuoiBotPlanTests` 8 — 12/12;
+    - 11 bài socket Trên Dưới của `SocketGatewayTests` — 18/18 (có bài chạy nhiều bộ dữ liệu).
+  - **Đột biến (9, đều đỏ, đã khôi phục):** bỏ kiểm `kind = 2` · bỏ cổng lab của lệnh nổ · nhận lệnh không điều kiện · trigger quên `pop_order` · bỏ khoá tư vấn · bỏ công tắc · khoá ngoại chỉ theo `id` · trigger của lệnh cho quay về chờ · người thường mang được lệnh. Thêm: cho bảng admin đọc `next_card` ⇒ đỏ `42501`.
+  - `tsc --noEmit` và `vite build` qua.
+  - Xem bằng Chrome không giao diện (Playwright; Chrome MCP bị phiên khác giữ), dữ liệu giả từ máy chủ Vite tạm ngoài repo:
+    - theme sáng, tối và 390 px: không tràn ngang, không ảnh hỏng, không lỗi console;
+    - nút "Cho bot nổ", "Huỷ lệnh nổ", "Tắt bot", đặt lá gửi đúng thân yêu cầu.
+  - **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã đường tiền): không lỗi mức cao. Sáu điểm vừa và thấp, đã sửa hết:
+    1. DB chưa buộc `pop_order` vào đúng lệnh ⇒ thêm khoá ngoại ghép và hai trigger (luật 1, 5);
+    2. huỷ một lệnh đã bị bot nhận vẫn báo ok ⇒ báo `Gone`, không ghi audit;
+    3. hai cú bấm "Cho bot nổ" cùng lúc báo lỗi sai ⇒ `ON CONFLICT … DO UPDATE` trả lệnh đang chờ;
+    4. lệnh có thể bị dùng hết mà không nổ ⇒ phiên nổ dừng ngay khi lần đoán gom không ra lá A hoặc mất dấu, trang ghi "Lệnh nổ không thành";
+    5. số dư bot nhớ có thể cộng hai lần khi kho bot vừa đọc lại ⇒ đọc lại thay vì cộng;
+    6. tràn số khi lập kế hoạch nhịp chưa được bắt ⇒ bắt.
+- **Đánh đổi:**
+  - Phiên nổ ăn cả hệ số lần đoán đầu (Trên từ K ×11,75): chấp nhận, xu ảo, admin chủ động bấm.
+  - `trenduoi_session` chưa có chỉ mục theo `business_day`; bảng nhỏ vì P7b nén phiên quá 30 ngày.
+  - Bot dùng chung kho bot với game bài và Mini Slot (ví chung), như Mini Slot.
+- **Chưa làm:** chủ bật bot ở trang Chỉnh cầu → Trên Dưới; sau 1 giờ kiểm số phiên bot (`kind = 2`), hũ nhích, `reconcile` sạch; thử "Cho bot nổ" ở mức 1K.
+## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; LIVE prod `a6713db`)
+
+- **Deploy** (chủ dự án: "duyệt"):
+  - Chạy `deploy --without-staging --without-ci`; `main` tua nhanh `59a4537 → a6713db`.
+  - Migrator áp V175, tổng 106. Gamehost blue phục vụ. Probe PASS 24 game ngay lần đầu; `production.commit` = `a6713db`.
+- **Kiểm sau deploy:**
+  - Hàm lệnh có `p.kind <> 2`, chủ vẫn là `result_setter`. 0 lệnh chờ cho bot.
+  - 9 lượt bot từ lúc host mới chạy: 0 nổ, 0 lượt ép. Tổng bot nổ từ trước vẫn là 3 (đều của ngày 05/11).
+  - Log 0 Error. 4 Warning là các dòng "jackpot is ON — LAB ONLY".
+  - `reconcile` sạch: 15.576 tài khoản, 686.752 giao dịch.
+## 2026-11-06 — Xèng (gid 404): bàn ảo + chat khách + Vinh danh ảo (bước H) và vá client chat mọi số dư (Q8) (nhánh `game/xeng` + `xeng/client`, chưa gộp, chưa phát hành)
+
+- **Việc (bước H, khuôn Roulette bỏ phần hũ):** `Platform.GameHost/Games/Xeng/` thêm `XengBotOptions` (`Xeng:Bots:*`, mã mặc định TẮT), `XengCrowd`, `XengChips`,
+  `XengVirtualShape`, `XengVirtualPlan`, `XengVirtualTable`, `XengChatComposer`, `XengBotChatter`, `XengVirtualTop`; `XengNarrator` ghép phần bàn ảo vào
+  `lbd`/`tbd`/`psm`, đóng ở khoá, trả khách ở pha 4, hoàn khi huỷ, chat theo nhịp, `cp` cộng khán giả; `XengNarration.Wins/NewBets` nhận phần ảo (đám đông là
+  người cược `XengWire.CrowdBettor` = 0); `XengFrames.JackpotWinners` không bao giờ ghi người cược 0; `XengRest` ghép người đua vào top ngày; `XengHosting`
+  đăng ký; `XengHistoryStore.ReadCrowdNamesAsync`. Dòng dùng chung: `BotAudience` 404 → 1.000; `deploy/compose.yml` `Xeng__Bots__*` + `Crowd__Uses__404__*`
+  (Seats 13 / 5,5 phút, Guests 90 / 5 phút, Racers 20 — số của Kim Tài, §4.12); `CrowdComposeTests` thêm công tắc Xèng (8 → 9).
+- **Số (của agent, chưa đo live — chủ xem rồi chỉnh):** ở đỉnh tối Tài/Xỉu mỗi cửa ~50 tr lúc khoá (như Tài/Xỉu Sicbo đo live), mỗi cửa hình ~1 tr, BAR/777 ~300K
+  ⇒ ~107 tr/ván; ghế cược 90 % ván, 1–3 cửa/lượt, không bao giờ cả Tài lẫn Xỉu. Mặt cười: bộ chung cc30 (`cc-common/cc30-lobby-999/.../smiley/N`) đánh số
+  khớp ảnh `smiley_N` của Roulette (đã so ảnh số 2 và 12) ⇒ dùng lại bảng tâm trạng; câu ≤ 30 ký tự (`ChatPopup3985.ts:195`), gieo từ `CHAT_SUGGEST`.
+- **Kiểm H:** `XengVirtualTableTests` 14 (vẽ ván theo id như nhau mọi host; 300 ván: đám đông phủ đủ 10 cửa, mọi số tiền bội 1.000, ghế trong tiền và trần cửa,
+  không cả hai mặt, `pfe` dựng được trên ván thường / LUCKY / JACKPOT; tiền đỉnh 80–140 tr, Tài/Xỉu 75–130 tr, dồn về cuối; phòng vắng ít hơn nửa; trả khách đúng
+  `RoundRules.Settle`; hoàn tiền; tắt ⇒ chỉ người chơi; câu chat vừa khung với mọi cửa), `CrowdComposeTests` 3, `XengNarrationTests` 11, `XengFramesTests` 21;
+  cổng thật `XengGatewayTests` +2 (bàn ảo: 7 ghế giàu trước có tên đám đông, `cp` > 7, "a" trong `lbd` đủ 10 cửa, `tbd` lúc khoá có cả tiền ảo, `prd` có "a",
+  `wam` 20.000; DB chỉ có dòng của người chơi, ký quỹ ±10.000, không bút toán nào trên tài khoản tên đám đông ngoài tiền tặng; khách nói dưới id của mình).
+- **Vá client Q8 (`xeng/client` = `064f9f2f` trên `84ce661e`, số vá lead cấp):** `Config3985.ts` `CHAT_CONFIG.LIMIT_CHAT_MONEY: -1` (chi tiết `VA-CLIENT.md`).
+  Dựng lại client ở `H:\client-xeng` (1.397 s, sạch). E2E cục bộ với `E2E_SIGNUP_GRANT=15000` (số dư sau cược 9.000 < 20K) và bước chat mới trong luồng:
+  **bản đang chạy ĐỎ đúng bước chat** (44/45 — phép kiểm thấy ngưỡng 20K), **bản vá 45/45** (backend đã có mã H, bàn ảo tắt).
+- **Bộ chạy e2e:** thêm `E2E_SIGNUP_GRANT` và `E2E_VIRTUAL=1` (40 tên bằng `create-crowd` của Worker, bật bàn ảo + chat + top cho host; luồng thêm 3 bước: ghế
+  có tên đám đông, "a" trong `tbr`, khách nói). 🔴 Bẫy đã tránh: `Crowd:Uses:*:StayMinutes` tối đa một lượt (20 phút) — để 1.440 thì host chết lúc khởi động.
+- **Client thật với bàn ảo bật (lần 8, bản vá):** **48/48**, log host 0 lỗi 0 cảnh báo. Ảnh: 6 khách ngồi ghế 87–159 tr (giàu trước), phỉnh bay từ ghế, tổng
+  cửa có tiền đám đông (Tài 14,4 tr, Xỉu 9,6 tr lúc 4 giờ sáng), bảng xếp hạng có người đua, danh sách người chơi có tên đám đông; `cp` 301–315 trên dây (huy
+  hiệu cạnh nút MINI GAME bị che mất chữ số đầu); 34 câu chat của khách ("xin cửa Tài", "phang Cam đê", "trúng rồi haha", mặt cười…).
+- Trọn `XengGatewayTests` + `XengBetWriterTests` sau khi nối: **18/18** (8 bài cổng, có 2 bài bàn ảo; 10 bài bộ ghi lô).
+- **Báo lead lúc gộp:** dòng compose của 404 dời tên đám đông của 407/420/427/506/507 một lần (CrowdNames xếp chỗ theo gid); `CrowdComposeTests` (số công tắc),
+  `LiveMigrationTests`, `AdminDefinerTests`, `BotAudience` là dòng dùng chung các làn đợt 6 cùng thêm.
+- **Chủ dự án chốt (06/11):** gộp + deploy để lead làm cùng đợt 6; **sau deploy: mở công tắc 404 và phát hành vá client chat** (`xeng/client` `064f9f2f`, lead
+  cấp số) — thứ tự ở `THIET-KE-XENG.md` §10.
+
+## 2026-11-06 — Xèng (gid 404): trang admin "Chỉnh cầu → Xèng" + auto thua (bước G; nhánh `game/xeng`, chưa gộp)
+
+- **Việc:** `V252_xeng_admin_table.sql` + EF `20261106042000_XengAdminTable`: một hàm đọc `game.xeng_admin_table(smallint)` (`SECURITY DEFINER`, chủ
+  `admin_board_reader`, chỉ `backoffice_app` EXECUTE; điểm + ô của ván chỉ khi đã khoá; vai trò đó được thêm SELECT `xeng_round_gate`, `xeng_result_override`
+  và 4 cột của `xeng_bet` — không mã lệnh, không login). `Backoffice/XengResultAdmin`: bảng + `Decorate` bằng chính luật game (tên cửa; 19 hình × [Xỉu, 7,
+  Tài] nhà giữ được trên tiền thật; dòng LUCKY = bộ hình tốt nhất + các hình đó; `bestNet`; `ring` 24 ô; `boxes` 10 hộp + hệ số in), đặt / huỷ lệnh sau cổng
+  lab, audit cùng giao dịch, `IsOrder` = chính `ResultOrder.Of` + "đơn không rỗng". 3 endpoint `xeng-table`, `xeng-result` (POST, DELETE), superadmin + CSRF.
+  Trang `Xeng.tsx` + `xeng.css`: vòng 24 ô quanh 10 hộp đúng bố cục client, pha + đếm ngược theo đồng hồ DB, kết quả + "đã lái", cầu 15 ván, người cược thật,
+  hàng điểm 1–13, lưới 57 ô bấm được, LUCKY chọn 2–3 hình theo thứ tự, "Nhà lời nhất", auto thua. 19 ảnh chép nguyên byte từ `resultMap` của
+  `RollerSymbols3985` (`web/public/xeng/SOURCES.md`, sha256 băm lại khớp). Tệp dùng chung chỉ thêm dòng: `App.tsx`, `Games.tsx`, `AutoLose.tsx`, `api.ts`,
+  DI, `AdminGameEndpoints.cs`, `AdminDefinerTests`, `LiveMigrationTests`; `HistoryWords.XengPicture` private → internal (tên hình dùng chung).
+- **Nghiệp vụ:** cần gạt lúc khoá có từ bước C (set > auto > RNG, cổng lab, đọc lỗi ⇒ RNG; đột biến ⑪⑫ đã làm) — bước này là cửa của admin. LUCKY trả ít nhất
+  bằng một hình của nó ⇒ mức nhà giữ cao nhất mọi lớp luôn ở một dòng hình thường ⇒ "Nhà lời nhất" rút trong các ô thường đạt `bestNet` (đúng thước auto thua).
+- **Kiểm (PG thật, tuần tự):** `XengResultAdminTests` 16 (đặt thay lệnh chờ, huỷ, audit + chi tiết; từ chối khi đăng ký mở; 11 đơn sai luật ⇒ ném lỗi, 0 dòng;
+  backoffice không đánh dấu "đã áp" được; bảng rỗng; lưới đúng bảng trả — Tài 6k + BAR 1k: BAR x100 [−93k, −93k, −105k], JACKPOT [−63k, −63k, −75k]; `ring`,
+  `boxes`); `AdminDefinerTests` 2 (chủ hàm; bảng chạy dưới quyền backoffice: điểm/ô null khi mở, hiện + `steered` khi khoá, trả 112.000, lãi đời 105.000);
+  `LiveMigrationTests` 11. SPA: `npm ci` + `npm run build` (tsc) sạch.
+- **Trang admin thật (`e2e/xeng-admin.mjs`, chế độ `E2E_ADMIN=1` của `xeng-local.mjs`):** admin host thật (`backoffice_app`), admin bootstrap bằng mật khẩu +
+  khoá TOTP sinh cho lần chạy (không ghi đâu), origin HTTPS riêng (cookie `__Host-`), chạy song song client thật: đăng nhập mã TOTP, vòng 24 ảnh đúng từng ô,
+  mọi ảnh tải; ván có tiền thật của client ⇒ "Nhà lời nhất" + "Đặt" ⇒ lệnh chờ đúng admin, đúng mức nhà giữ cao nhất ⇒ lần khoá kế đặt đúng điểm + một ô của hình
+  đó + `steered`; bảng hiện kết quả khi khoá; auto thua 100 % rồi 0 % đọc lại trong DB; lệnh đặt rồi huỷ từ hộp chờ ⇒ status 3; audit set, set, clear; 400 px
+  không rộng hơn màn; 0 lỗi trang, 0 5xx. Lần 5: client 43/43, admin 18/19 — bước đỏ là kịch bản so `'t'` với boolean đã nối thành chuỗi (`'true'`), ván thật đã
+  đặt đúng (7, ô 24 = Xoài x3). Lần 6: **client 43/43 + admin 19/19**. (43 chứ không 44: "Nhà lời nhất" làm ván trả 0, bước `wallet-updated` sau trả tự bỏ.)
+- **Xem ảnh mới thấy:** điểm 7 hiện "7 7" ở ô kết quả và nút "Đặt 7 7 · …" ⇒ mặt Hoà có chữ riêng ("7 Hoà"), cột lưới vẫn "7". Ở 400 px vòng cuộn trong khung
+  của nó (ô ≥ 44 px), như bàn Roulette.
+
+## 2026-11-06 — Xèng (gid 404): client thật cục bộ đi hết luồng + hạn pha 3, 4 (bước F; nhánh `game/xeng`, chưa gộp)
+
+- **Việc:** `e2e/xeng-local.mjs` (DB riêng `xeng_e2e` trên cụm thử, migrator thật, công tắc 404 chỉ mở trong DB đó; API + GameHost + Worker thật; HTTPS và
+  định tuyến như Caddy) + `e2e/xeng-flow.mjs` (Playwright lái client thật, khuôn `roulette-flow`): đăng ký từ sảnh, vào Xèng, phỉnh 1K, 5 cửa (Tài + Xỉu
+  cùng ván, Chuông hai lần, BAR, Sao); `cbr` (đúng một `cId`, phần trăm, `mn`), DB, `wallet-updated` + số dư trên ô của chính người chơi sau cược và sau trả;
+  khoá không lộ `r`/`p`/`gwr`; pha 3 có kết quả và đèn chạy tới đúng ô; `pfe.wam` = tính tay từ vòng + bảng trả; số dư DB, dòng ván, thanh lịch sử; không
+  Panic; ván 2 cắt socket giữa lúc cược ⇒ client tự `glt` → `mst`, phỉnh còn nguyên; 3 popup REST 200; bắt kịp ở pha 4 có kết quả + trả; không 5xx, không
+  lỗi trang; ký quỹ các ván đã xong rỗng. Hướng dẫn chủ dự án tự thử: `THIET-KE-XENG.md` §6.1.
+- **Sửa server — `XengNarration.Tail` (1 s):** pha 3 và 4 báo hết muộn hơn mốc DB 1 s. Khung kế tiếp của hai pha này chờ server (quyết toán, ván sau mở) rồi
+  đi ở nhịp kế của người kể, còn client chỉ chờ tới hạn + 1 s rồi Panic → `glt` (GS:209-227). Đo ở lần chạy 2: `tsu` pha 4 tới sau hạn pha 3 **1,07 s** trên
+  máy đang tải ⇒ client panic giữa đèn và trả thưởng. Đèn vẫn dừng trước hạn được báo (client rải đường chạy theo thời gian còn lại, RS:411-437). Luật "giữ"
+  có sẵn từ bước E ghi lại cho đúng mã: pha đang chờ server báo hạn ≥ now + 3 s (`Hold`) ở MỌI khung báo pha đó, không chỉ khi đã quá hạn.
+  `XengNarrationTests` 11 xanh (bài viết mới ban đầu đòi pha 2 của ván mở hết đúng `reveals_at` — sai với luật "giữ"; sửa bài, không sửa mã).
+- **Kịch bản từng nói dối — đừng lặp lại:**
+  - Móc vào `RollerSymbols3985.prototype` không bắt được lần quay nào: `_bindProps` gắn hàm lên **node** (RS:135-151) và đạo diễn gọi qua node (GD:448) ⇒
+    móc vào hàm trên node.
+  - **Lần chạy 3 báo 40/40 PASS trong khi số dư trên màn hình đứng yên 10.000.000 sau khi cược 6K:** Worker không truyền cổng ⇒ Kestrel mặc định 5000, một
+    tiến trình khác đang giữ cổng đó ⇒ Worker chết lúc khởi động (`0xE0434352`) ⇒ không có outbox relay ⇒ không `player.balance` ⇒ không `wallet-updated`
+    sau cược. Kịch bản chỉ in "exited" rồi chạy tiếp, và không bước nào nhìn số dư client hiện. Sửa: Worker cổng riêng 18303 + đợi `/health/live`; host nào
+    dừng trước khi luồng xong ⇒ cả lần chạy đỏ; thêm 4 bước (`wallet-updated` sau cược và sau trả; ô ghế 1 — `BTPlayerItem._currMoney`, ghế của chính người
+    chơi lấy tiền từ ví, `BTPlayerItem.ts:241-245` — hiện đúng hai số đó). 🔴 `e2e/roulette-local.mjs:135` có đúng bẫy này (Worker không cổng): báo lead, không sửa ở làn này.
+  - Dòng console "WebSocket is already in CLOSING or CLOSED state" chỉ được bỏ qua trong 5 s sau lần cắt socket do chính kịch bản gây.
+- **Kết quả:** lần 4 **44/44 PASS** (ảnh `payouts`: Tài +1K, Sao +4K, "THẮNG +7K", số dư 10.001.000 = 10.000.000 − 6.000 + 7.000). Chạy cục bộ, không VPS,
+  không phát hành client.
+
+## 2026-11-06 — Xèng (gid 404): host — người lái ván, bộ ghi lô, người kể, phiên cc30, REST (bước E; nhánh `game/xeng`, chưa gộp)
+
+- **Việc (`Platform.GameHost/Games/Xeng`):** `XengDriver` (chép `RouletteDriver` bằng kịch bản đổi tên — lease, rào, xả, khôi phục giữ nguyên; bỏ hũ;
+  lần khoá truyền lịch của bản để store ghi giờ quyết toán/kết thúc theo kết quả), `XengBetWriter` (khuôn Roulette/Sicbo, danh tính lệnh = (người chơi,
+  mã lệnh): lệnh trùng cùng tổng trong một lô đi chung câu trả lời, khác tổng bị từ chối; không `idx`/`remains`/huỷ cược), `XengNarration` + `XengNarrator`
+  (pha 0 mang `mxa` + `rh`; 🔴 pha 3 mang `r` + `p` chỉ khi ván đã khoá và đồng hồ DB qua `reveals_at`; pha 4 chỉ khi đã quyết toán: `r`, `gwr`, `rh` có ván
+  này, rồi `pfe` từng người, rồi số dư), `XengRoom` (chép phòng Roulette), `XengSession` + `XengGame` (vào bàn/`glt`, cược, rời, chat), `XengRest` +
+  `XengHistory` (lịch sử `ktrng_3985`, top ngày, danh sách bàn), `XengHosting`; `Program.cs` thêm 4 dòng. `Platform.Infrastructure/Games/Xeng/
+  XengHistoryStore` (lịch sử người chơi quyết toán lại bằng luật, top ngày, tên người cược cho bảng JACKPOT `jpn`).
+- **Khác Roulette, theo hợp đồng:** kết quả "không rõ" của một lô ⇒ KHÔNG trả gì (client hết 3 s ⇒ Panic ⇒ `glt` ⇒ `mst` đọc DB; quy tắc 10, 19) — Roulette
+  trả `ep 0031` ở chỗ này, báo lead xem lại, không sửa ở làn này. Lỗi dựng khung SAU khi tiền đã vào ⇒ cũng không trả gì (trả 0031 thì client trả phỉnh trong
+  khi tiền đã thu). Bản sao cùng mã lệnh trên cùng socket ⇒ để câu trả lời của lệnh đầu. Ván đã khoá KHÔNG bị "giữ" ở pha 2 (đèn chạy đúng `reveals_at`
+  dù người lái làm gì); chỉ ván còn mở/đang huỷ mới giữ.
+- **Kiểm:** `XengBetWriterTests` 10 (đơn vị: gửi lại cùng khoá, đọc số phận khi ván đã khoá, dừng giữa lúc "có thể đã ghi" ⇒ `Unknown`, trùng/khác tổng dưới
+  một mã lệnh, hai người cùng mã lệnh là hai lệnh, lô của ván sau giữ thứ tự); `XengGatewayTests` 6 (host thật, DB thật, socket như client: vào bàn đủ ô,
+  hai `cbr` cho hai mã lệnh cùng tổng mà tiền thu một lần, pha 2 không `r`/`p`/`gwr`, pha 3 có `r` + `p`, pha 4 `gwr` + `rh`, `pfe` khớp sổ cái; set kết
+  quả LUCKY hai BAR ⇒ `r = "5|20:11,6,4"`, trả 127.000; `glt` từng pha; huỷ-hoàn không bao giờ lên pha 3; bốn kiểu lệnh client không gửi ⇒ `ep 0031` đúng
+  mã lệnh, bản sao trả một lần; REST lịch sử/danh sách/top). Mã Cc30/Sicbo/Baccarat/Roulette không đổi một dòng (`git diff` rỗng); bài cổng của ba game đó
+  (host giờ chạy cả Xèng bên cạnh): 31 bài — lượt đầu 29 xanh, mất 31 phút vì cụm PG thử dùng chung đang quá tải; 2 bài Roulette đỏ (một lần hết giờ đọc
+  của Npgsql; một lệnh set kết quả rơi sang ván sau vì cả chuỗi thao tác của bài dài hơn pha cược ngắn) — chạy lại CÙNG bản build: 2/2 xanh trong 1 phút 47.
+- **Ghi chú vận hành:** câu log "không có dòng công tắc" của người lái giờ nói V250 (bản chép còn nhắc V190 của Roulette — bắt khi soát chữ còn sót).
+
+## 2026-11-06 — Xèng (gid 404): khung dây và thân REST (bước D; nhánh `game/xeng`, chưa gộp)
+
+- **Việc:** `Platform.Protocol/Xeng/XengFrames.cs` (`XengWire`, bàn `nlr`/`mst` với `rob`, `gr`, `mxa`, `s`, `j`, `rh`; `tsu`, `tbr`, `psu`, hàng người
+  chơi, `cbr`, `pfe`, `ep`, ví) và `XengRestBodies.cs` (`getUserHistory` một ván một trang với `commonSIds`/`scoreSId`/`score`, `getTopWinnersInfo`,
+  `getTablePlayers` dạng Sicbo). Đọc lại tận dòng `GameWriter3985.ts` (`makeScriptJoinTable`, `makeScriptGameState`, `makeScriptPlayerState`) và
+  `GameState3985.ts` (`_parseTableData` tách `cs` thành `st`/`nt`, `_convertProp` đổi tên ngắn) trước khi viết.
+- **Khác khuôn Baccarat/Roulette (đúng hợp đồng §3–5):** không `idx` trong hàng người chơi; `cbr` nhận ĐÚNG MỘT mã lệnh (client so nguyên, GS:173-175 —
+  bộ dựng từ chối chuỗi có `;`); kết quả đi trong `tsu` BÀN của pha 3 (`r` + `p`), pha 4 thêm `gwr` — không có `pse`; không gửi `st:"t"/"p"` (client tự
+  ghi đè `st` bằng mốc trong `cs`, Xèng không cần dấu bàn/người); `js: 1` ở ván JACKPOT để client không sáng ô (GD:449); `j` luôn có (thiếu thì
+  `_setupTable` ném lỗi, GD:450-454).
+- **Tiền trên dây:** tiền cược/trả là bội 1.000 xu ⇒ phần trăm luôn nguyên, bộ dựng TỪ CHỐI số không nguyên (`Hundredths`); số dư của ghế (`ps`, `pi`,
+  `psm`) là số bất kỳ (vd. tiền Tài Xỉu sau phế không chia hết 100) ⇒ dạng thập phân như Baccarat (`Balance`). Lúc đầu dùng một hàm chặt cho cả hai — bài
+  kiểm với số dư `58.100.950` đã cho thấy nó sẽ ném lỗi ở mọi ghế có số dư lẻ.
+- **Không lộ sớm:** bàn pha 0–2 không có chỗ cho kết quả — `TableUpdate`/`Table` NÉM LỖI nếu được đưa kết quả trước pha 3, và ném lỗi nếu pha 3–4 thiếu
+  kết quả (client vẽ đèn rỗng, pha 4 ném lỗi).
+- **Kiểm:** `XengFramesTests` 21 (khung vàng so từng ký tự: `nlr` đủ ô, `tsu` pha 3/4, `tbr`, `cbr`, `pfe` thường và JACKPOT, hàng pha 4, REST);
+  `Platform.Architecture.Tests` 69. **Đột biến ⑩** (`r` lọt vào `tsu` pha 2): đỏ, khôi phục.
+- **Ghi chú cho bước E:** `gn` trong lệnh cược là chuỗi client nhận (`"#001234"`) ⇒ host so với số ván dạng chuỗi hoặc bỏ `#`; người ghi lô gộp theo
+  (người chơi, mã lệnh) qua mọi socket; mỗi lệnh một `cbr`.
+
+## 2026-11-06 — Xèng (gid 404): lõi tiền — ván trong DB, kho ván, nén P7b, đối soát, lịch sử chơi (bước C; nhánh `game/xeng`, chưa gộp)
+
+- **Việc:** `V250_xeng.sql` (`20261106040000_Xeng`): `game.xeng_round` (điểm + mảng ô, `reveals_at`; trigger chỉ khẳng định: kết quả, `steered`,
+  `settles_at`, `ends_at` chỉ ghi ở lần khoá 1 → 2, sau đó bất biến), `xeng_bet` (khoá lệnh `(round, player, command_id, gate)` — client không gửi
+  `idx`), `xeng_round_gate`, `xeng_round_player` (chỉ lớn lên khi ván mở; `returned` ghi một lần khi đã quyết toán), `xeng_result_override` (một lệnh chờ
+  mỗi game, CHECK đủ luật của `ResultOrder`), loại tài khoản 65 `xeng_round_escrow`, tham chiếu 22, lease, công tắc **đóng**. `XengRoundStore`
+  (khuôn Roulette): chuyển trạng thái có điều kiện + rào epoch; lô cược một giao dịch sổ cái; lần khoá rút kết quả (RNG mật mã) hoặc chạy cần gạt (set >
+  auto thua > RNG, chỉ khi đăng ký đóng, lỗi đọc cần gạt ⇒ về savepoint, khoá bằng RNG) và ghi giờ quyết toán/kết thúc theo kết quả; quyết toán đọc kết quả
+  đã lưu, kiểm ký quỹ = vị thế = cược trước khi trả. `V251_xeng_compaction.sql` (`20261106041000_XengCompaction`): sinh từ V201 trên `origin/main` bằng
+  kịch bản khẳng định từng chỗ chèn đúng một lần — chỉ 5 dòng nới + 47 dòng nhánh Xèng. Thêm dòng ở `LedgerCompactor` (loại 22 "xeng", ngày đầu),
+  đối soát (`LedgerReconciler.Xeng.cs`: 7 kiểm, có quyết toán lại 2 ngày gần nhất; câu báo công tắc đóng biết `xeng_round`; phần nén biết loại 22/65),
+  `ReconciliationReport` (7 mục; lịch chạy là kiểm vận hành), lịch sử chơi (`#XG…`, tên cửa và hình theo ảnh luật, "LUCKY (BAR x100, Cam) - 9 Tài"),
+  `GameSwitches.StatusSql`.
+- **Gộp `origin/main` (`a6713db`) vào nhánh làn** trước khi sửa tệp dùng chung (main đã đổi `LiveMigrationTests`, CLAUDE.md, README, NHAT-KY): chỉ
+  xung đột ở NHAT-KY (hai phía cùng thêm mục đầu tệp, giữ cả hai). Dải EF của làn (`20261106040000…`) đứng sau `20261105233000` của main.
+- **Kiểm (PostgreSQL 18 cục bộ, `--parallel none`, không chạy trọn bộ):** sau mọi bản vá — `Games.Xeng.Tests` 103 · `XengRoundStoreTests` 42 ·
+  `XengSchemaTests` 51 · `XengReconciliationTests` 13 · `XengCompactionTests` 1 (107/107). Trước vòng soát: `LiveMigrationTests` 11 + kho ván/lược đồ 85
+  (96/96, sau khi gộp main) và các lớp dùng chung đã thêm dòng (`LedgerCompactionTests`, `RoundReconciliationTests`, `GameStatusCoverageTests`,
+  `GameSwitchTests`, `CardTableSchemaTests`, `GameHistoryTests` + bài Xèng mới, `LedgerSmokeTests`, `DatabaseInvariantTests`, `AdminDefinerTests`):
+  199, xanh sau bản vá dưới. Tiền trả tính tay từ ảnh luật (ví dụ JACKPOT 3,2M của ảnh luật đi qua sổ cái thật).
+- **Bài kiểm bắt lỗi thật (của chính bước này):** quyết toán lại trong đối soát đọc cược `ORDER BY r.id, p.player_id, b.id` rồi gọi `RoundRules.Settle`
+  (đòi thứ tự đặt) ⇒ ván có hai người đặt xen kẽ bị báo "không đọc được" — vi phạm sổ, chặn nén. Sửa: sắp theo id cược trước khi tính.
+  🔴 **Báo, không sửa (mã làn khác):** `LedgerReconciler.Roulette.cs` cùng hình dạng (cùng `ORDER BY`, `Games.Roulette.RoundRules.Settle` cũng đòi thứ tự
+  đặt) ⇒ ván Roulette có hai người chơi đặt xen kẽ sẽ làm đối soát báo sai và chặn nén.
+- **Siết thêm lúc viết bài lược đồ:** `ALL (mảng)` gặp phần tử NULL ra "không rõ" và CHECK cho qua ⇒ `cells`, `lucky_symbols` chặn NULL bằng
+  `array_position(…, NULL) IS NULL`; `lucky_symbols` thêm cận dưới 1 và "không lặp hình" — lệnh set mà `ResultOrder.Of` từ chối thì không vào được bảng
+  (nếu vào được, mọi lần khoá sẽ ném lỗi và game đứng).
+- **Soát đối kháng 1 vòng (người soát độc lập, chỉ đọc):** không lỗi tiền mức cao (không đường nào in, mất, thu hai lần, trả hai lần; rào epoch, khoá
+  `FOR SHARE`/`FOR UPDATE` giữa lô cược và lần khoá, gửi lại cùng khoá, quyết toán kiểm ký quỹ = vị thế = cược đều đứng; V251 chỉ khác V201 ở nhánh 22/65,
+  thứ tự xoá đúng khoá ngoại). Đã vá cả 6 điểm, mỗi điểm có bài kiểm:
+  1. (trung bình) `ck_xro_lucky` để lọt lệnh có điểm, hình dừng NULL mà có hình LUCKY (`NULL = 19` ra "không rõ", CHECK cho qua) ⇒ `ResultOrder.Of` ném
+     `ArgumentException`, lần khoá chỉ bắt `PostgresException` ⇒ mọi lần khoá ném lỗi, ván kẹt ở trạng thái mở quá giờ khoá, tiền nằm ký quỹ tới khi có người
+     huỷ lệnh. Vá: CHECK dùng `stop_symbol IS NOT DISTINCT FROM 19`; khối cần gạt bắt cả `ArgumentException` (về savepoint, khoá bằng RNG).
+  2. (nhẹ) `commandId` là chữ tự do của client: một ký tự NUL (JSON hợp lệ, text PostgreSQL không chứa được) làm hỏng cả lô của mọi người chơi khác. Vá:
+     mã lệnh chỉ `[A-Za-z0-9_-]{1,64}` — đúng thứ client sinh (UUID bỏ gạch, 32 chữ số hex, `game-network.ts:1983-1988`) — kiểm ở luật thuần
+     (`BetRequest.IsWellFormedCommandId`), ở CHECK của `xeng_bet`, và kho ván trả `Malformed` cho lệnh sai dạng TRƯỚC khi đọc gì (lô còn lại vẫn đi; gửi lại
+     cùng lô tách y hệt).
+  3. (nhẹ) chuỗi ý định của lô không đơn ánh khi mã lệnh chứa `|`, `:`, `=` (chính dấu phân cách) ⇒ hết, nhờ (2).
+  4. (nhẹ) đọc số phận lô của ván không tồn tại trả null như ván đang mở ⇒ giờ ném lỗi.
+  5. (nhẹ) kiểm "trả đúng vị thế" đi từ bảng vị thế nên không thấy tiền đi tới người không có vị thế ⇒ `FULL JOIN`. (Roulette cùng hình dạng — báo, không sửa.)
+  6. (tài liệu) `THIET-KE-XENG.md` §4.3 còn tên cột `stops` ⇒ `cells`.
+  Ghi chú cho bước E (người ghi lô): gộp theo (người chơi, mã lệnh) qua MỌI socket của người đó — kho ván ném `ArgumentException` cho lô có cặp trùng.
+- **Đột biến (6/6 đỏ, `mutate_c.py`: sửa → build → chạy đúng bài phải đỏ → khôi phục):** ⑥ quyết toán rút lại kết quả thay vì đọc kết quả đã lưu
+  (2/2 đỏ) · ⑦ bỏ tra mã lệnh đã có trong ván (1/2 đỏ: lệnh khác dưới mã đã có bị thu thêm; bài gửi lại vẫn xanh vì tổng đã đủ thì không thu — đúng
+  thiết kế) · ⑧ trigger cho đổi kết quả sau khoá (đỏ) · ⑨ nhánh Xèng của `report.round_positions` đảo dấu (nén dừng LDG08, đỏ) · ⑪ auto thua lấy lớp
+  nhà cái giữ ÍT nhất (đỏ) · ⑫ lỗi đọc cần gạt mà vẫn ép (đỏ). Khôi phục; mọi dòng bị đột biến kiểm lại có mặt, V251 so từng byte với bản sinh mới: trùng.
+- **Cạm bẫy (lặp lại, nặng hơn):** kịch bản Python viết bằng heredoc trong Git Bash bị nuốt một dấu `\` ⇒ `"c\\u0000x"` thành ký tự NUL THẬT trong hai tệp
+  kiểm (dotnet vẫn biên dịch được, `grep` báo "Binary file"). Bắt bằng quét byte điều khiển mọi tệp đã đổi; sửa bằng kịch bản viết qua công cụ ghi tệp. Quy
+  tắc: chuỗi có `\` thì không bao giờ đi qua heredoc.
+
+## 2026-11-06 — Xèng (gid 404): chủ dự án duyệt; A0 chạy thử bundle + luật thuần (bước A0, B; nhánh `game/xeng`, chưa gộp)
+
+- **Duyệt:** chủ dự án "duyệt theo đề xuất" Q1–Q9 (ghi ở `THIET-KE-XENG.md` §10).
+- **A0 — bundle chưa từng chạy:** mở thẳng scene `R3985L` bằng bản build client `84ce661e` (= `main` của repo client, `C:/client-aviator/build/web-mobile`, chỉ
+  đọc) trên Chrome không giao diện riêng qua CDP (Chrome MCP bị phiên khác giữ). Thứ tự nạp bundle tính từ các `System.register` của bản build: `base` →
+  `minigame` → `mock` → `cc-common` → `cc30-xeng-3985` (`deps` của bundle chỉ ghi `main`, `minigame`; thiếu `base` thì `minigame` vỡ, thiếu `mock` thì
+  `cc-common` vỡ). Gọi chính `RollerSymbols3985` của client với `s` và `r` theo hợp đồng: ván thường dừng ở 6,6 s của pha 8 s; LUCKY 3 ô dừng LUCKY ở 9,6 s,
+  ba ô may mắn cách 1,67 / 2,38 / 1,58 s, xong ở 15,24 s của pha 17 s (lần lâu nhất 2,38 s — đúng ước tính, nên 3 s mỗi ô); JACKPOT dừng ở 6,6 s; nhãn `gr`
+  (x15, x20…), thanh `rh` 15 ô, hiệu ứng JACKPOT cuộn tới 3.200.000. Không lỗi console. **Không cần vá client để hiển thị.**
+- **Phát hiện ở cảnh:** ô 10 và 12 có ảnh hiệu ứng chép nhầm của ô bên cạnh (Cam của ô 9, LUCKY của ô 11); ảnh chính là Táo x3 và Dưa hấu, khớp ảnh chụp bàn
+  trong ảnh luật. Server gửi `s` nên ảnh mặc định bị ghi đè; `tools/xeng-diff` nhận loại theo ảnh chính (`resultMap` hoặc `highlightMap`), không cần bảng tay.
+- **Luật thuần `Games.Xeng`:** `Ring` (24 ô), `SymbolKind`, `Gate`, `ScoreSide`, `Paytable` (theo ảnh luật, "1 ăn N" gồm vốn, JACKPOT +10 mọi cửa, Tài/Xỉu 2),
+  `RoundResult` (dựng là kiểm luật), `RingWeights` + `RoundDraw` (bảng §4.1b), `RoundRules.Settle`, `BetAdmission` (danh tính lệnh = `commandId`, trần 50M/200M),
+  `RoundSchedule` (pha 3, 4 theo kết quả), `AutoLose` + `OutcomeClass` (2.502 lớp; hoà thì rút như ván công bằng), `ResultOrder` (lệnh set kết quả).
+- **Kiểm:** `Games.Xeng.Tests` 94 xanh — gồm RTP **liệt kê chính xác bằng phân số `BigInteger`** khớp bộ tính Python độc lập lúc thiết kế (Tài/Xỉu đúng
+  12.520.036/13.000.039), ví dụ JACKPOT của ảnh luật ra đúng 3,2M, 100.000 ván cân từng xu, 2 triệu lần rút đúng trọng số; `tools/xeng-diff` "identical" (24 ô,
+  19 loại, 3 mặt điểm, 10 cửa, thứ tự ô cược, trần); `Platform.Architecture.Tests` 69 xanh (thêm `Games.Xeng` vào danh sách luật thuần).
+- **Đột biến (5/5 đỏ):** ① đổi chỗ hai ô vòng (xeng-diff 2 chỗ lệch + 1 bài đỏ) · ② Táo ×10 → ×11 (4 đỏ) · ③ JACKPOT bỏ ×10 cho Tài/Xỉu (3 đỏ) · ④ điểm 7 trả Tài
+  (5 đỏ) · ⑤ LUCKY cho lặp hình (3 đỏ). Khôi phục, nền lại 94/94.
+- **Cạm bẫy:** auto thua chọn đều trong các lớp hoà sẽ cho LUCKY ở gần như mọi ván bị ép (cược riêng Tài: 1.632/1.666 lớp hoà là LUCKY) ⇒ `AutoLose.Pick` rút
+  ván công bằng tới khi rơi vào tập hoà (tối đa 100.000 lần, hết thì chọn đều).
+
+---
+
+## 2026-11-05 — Xèng (gid 404): hợp đồng dây + thiết kế, chờ chủ dự án duyệt (làn `game/xeng`, đợt 6)
+
+- **Việc:** đọc client `cc30-xeng-3985` (mã, cảnh `R3985L.scene`, hai ảnh luật), đối chiếu từng lệnh và ô với Baccarat Kim Tài và Roulette 3D; viết
+  `docs/HOP-DONG-XENG.md` + `docs/THIET-KE-XENG.md` (lộ trình A–I, câu hỏi Q1–Q9). Chưa có mã. Worktree `H:/game-xeng`, nhánh `game/xeng` từ `origin/main`
+  `2209e6d`; dải V250–V259, dấu EF từ `20261106040000`, AccountKind 65, LedgerReferenceKind 22.
+- **Phát hiện chính:**
+  - **Không có lá bài.** `CardItem3985`/`GroupCards3985` là lớp rỗng, `CardManager3985` đọc khoá cấu hình không tồn tại, không cảnh/prefab nào gắn. Game là
+    máy xèng hoa quả (vòng 24 ô, LUCKY, JACKPOT) + Tài/Xỉu theo điểm 1–13. `CompoBet3985` là khung 10 ô cược, không có "cược kết hợp".
+  - `GameState3985` kế thừa thẳng `BTGameState`, không qua `BTGameStateTable`: lệnh cược **không có `idx`/`remains`** ⇒ danh tính lệnh ở server là `commandId`
+    (UUID client); `cbr.cId` client so **khớp nguyên** (một khung một lệnh — server vốn làm vậy); client dừng cược trước 1,5 s.
+  - Kết quả đi trong **`tsu` của bàn** ở pha 3 (`r` + ô đèn đứng `p`), không có `pse`. `j` (hệ số JACKPOT) bắt buộc ở `nlr` (thiếu ⇒ client ném lỗi);
+    `mxa` bắt buộc (`MAXBET` của client là `undefined`); `s` gửi bố cục vòng.
+  - Ảnh luật cho trọn bảng trả ("1 ăn N" gồm vốn), JACKPOT ×10 mọi cửa đã cược, LUCKY 2–3 lần, trần 50M / 200M — nhưng **không có xác suất**: đèn dừng đều thì
+    BAR hoàn 729 %. Đề xuất bảng trọng số cho mọi cửa ~96 % (liệt kê chính xác bằng phân số).
+  - JACKPOT là dòng ×10 trong bảng trả, client không có đồng hồ hũ ⇒ đề xuất không làm khung hũ.
+- **Cạm bẫy:** `origin/main` tiến 2 commit trong lúc đọc (V105) — nhánh chưa có commit nên tua thẳng. Script Python viết bằng heredoc trong Git Bash bị nuốt
+  dấu `\` ⇒ viết tệp bằng công cụ ghi tệp.
+
+## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; chưa deploy)
+
+- **Yêu cầu của chủ dự án:**
+  - "Tôi muốn sửa lại, bot không được tự nổ, chỉ nổ khi admin set".
+  - Sau đó: "Không cho bot nổ luôn, admin set là user đang quay là được rồi, bot chỉ lâu lâu quay để hũ tăng".
+- **Trên prod trước khi sửa:** bot đã nổ 3 lần trong ngày 05/11 (Mini Poker 100, Kim Cương 100 và 1K), do bản đầu cho bot tự nổ
+  trung bình 3 / 7 / 14 ngày một lần.
+- **Việc:**
+  - `SpinChooser`: `SpinLevers.NeverPops`. Lượt rút trúng hũ thì rút lại (tối đa 10.000 lần rút). Lượt như vậy không nhận lệnh.
+  - `SlotSpinStore`: lượt bot luôn `NeverPops`, chỉ đọc auto thua của game, không đọc lệnh. Nếu lượt bot vẫn nổ thì ném lỗi,
+    không ghi gì. `SlotBotTerms(Contribution)` bỏ `Pop`; chuỗi băm của lượt bot bỏ phần "pop".
+  - `SlotBotPlan` và `SlotBotDriver`: bỏ xác suất nổ và log "bot popped".
+  - V175: `game.admin_order_slot_spin` chỉ tìm người chơi (`kind <> 2`); huỷ các lệnh còn chờ của bot.
+  - Trang admin: bỏ ô "Bot nổ hũ", sửa ghi chú; lỗi đặt lệnh cho bot là "Không có tài khoản người chơi này (bot không nhận lệnh)".
+  - Người chơi không đổi gì: vẫn nổ tự nhiên theo ký hiệu, vẫn nhận lệnh nổ.
+- **Kiểm** (PostgreSQL thật):
+  - Games.Slots 50, gồm bài mới: lượt `NeverPops` rút trúng tay nổ được rút lại; không nhận lệnh; 2.000 lượt mỗi bản không nổ lần nào.
+  - Ledger 49: `SlotBotSpinTests` (bài mới dùng nguồn ngẫu nhiên chia sẵn 9-10-J-Q-K chuồn: lượt người chơi nổ, lượt bot rút
+    lại; lệnh nổ ghi thẳng cho bot vẫn chờ nguyên), `SlotSpinStoreTests`, `SlotReconciliationTests`, `LiveMigrationTests`.
+  - GameHost 10: người lái chạy với một lệnh nổ cho bot, không lượt nào nổ, lệnh vẫn chờ.
+  - Identity 12: đặt lệnh cho tên bot trả `NoSuchPlayer`, không có dòng lệnh nào.
+  - Đột biến, đều đỏ:
+    - M1: bộ chọn rút thường cho lượt `NeverPops`;
+    - M2: store cho bot đọc lệnh như người chơi;
+    - M3: hàm lệnh tìm thấy bot.
+- **Cạm bẫy:** đột biến `if (false)` không biên dịch (CS0162 là lỗi), nên lần chạy đầu M2 dùng bản build của M1 và đỏ giả. Phải đếm
+  dòng "BUILD FAILED" trước khi tin dòng đỏ. Đổi sang `if (order.Bot is not null && order.SpinId < 0)` thì mới đỏ thật.
+
+---
+
+## 2026-11-06 — Slot lớn: Thủy Cung (205) — đọc đủ client, câu hỏi luật chờ duyệt (nhánh `game/bigslot`)
+
+- **Việc:** phase Thủy Cung (Q1: Thần Tài → Thủy Cung → Avenger → Hải Tặc). Một agent đọc toàn bộ client Thủy Cung (~3.100 dòng + prefab + ảnh), tự kiểm
+  lại các điểm then chốt bằng mã: thứ tự ô (`MIB_SlotMachineCmp.ts:70-79`), dòng vẽ từ `ls` của 1300, vòng thưởng (`MIBBonusView.ts:125-289`), đếm `fss`
+  (`MIBFullScreenGameView.ts:652-676`). `HOP-DONG-SLOT-LON.md` §11 viết lại đủ (lệnh, lưới, mã 0–6 không Wild, bảng trả, **20 dòng**, mức cược, lượt miễn
+  phí, "Kho báu", nổ hũ, REST); sửa §6, §14 (thêm 3 tật), §15. `THIET-KE-SLOT-LON.md` §16: TC1–TC10 kèm đề xuất, **chờ chủ dự án duyệt**, chưa có mã.
+- **Phát hiện:** hợp đồng cũ ghi "không có ảnh hình dòng" là **sai**: 20 hình nằm trong ảnh nút chọn dòng `chondong/btn{1,2}_line_<n>.png` (đã xem bảng
+  ghép, đọc từng dòng); client vẽ dòng chỉ từ `ls` của server nên `ls` phải đúng thứ tự `lid` 0..19. `MG.m` của vòng thưởng không bao giờ hiện: client
+  tự cộng Σ `b2` của **mọi** vật × mức dòng × hệ số cuối, kể cả khi hết giờ. Thủy Cung có ảnh ký hiệu rời (trang admin dùng được ảnh thật).
+
+---
+
+## 2026-11-06 — Slot lớn B9: soát đối kháng hai vòng trên đường tiền, hướng dẫn thử, đóng phần Thần Tài (nhánh `game/bigslot`)
+
+- **Soát vòng 1** (một agent đọc độc lập, chỉ đọc; biên bản tóm tắt ở đây):
+  1. **CAO** — 1306 thử lại sau "kết quả không rõ" đọc lại trạng thái và dựng khoá từ đó: lần đầu đã COMMIT mà mất câu trả lời thì lần sau thấy bước
+     n+1 và **lật thêm một lá người chơi không bấm** (trái rule 10; ba lần thử ⇒ tới ba lần lật). Cùng gốc: lần đầu thắng thì lần sau lật bước 2; thử lại
+     trong 1 s thì không trả lời; lần đầu thua thì trả "không còn tiền". Sửa: cú bấm **ngắm một lần** (`SlotGambleAim`, `SlotGambleStore.AimAsync`); mọi
+     lần thử hành động trên đúng cái đã ngắm, cùng khoá, đã áp thì đọc lại (khuôn `seenStep` của Trên Dưới).
+  2. TB-thấp — một lượt thắng gấp đôi được hai lần nếu phiên bị nén mà lượt còn (lượt mới nhất của game được giữ). Bản vá vòng 1 (`NOT EXISTS slot_spin`
+     trong `compactable_rounds` / `overdue_rounds`) bị vòng 2 bác — xem dưới.
+  3. Thấp — chuỗi quyền miễn phí xếp theo id giao dịch sổ cái, mà id lấy lúc giữ khoá chống trùng, **trước** khi khoá tài khoản ⇒ hai socket một người lệch
+     thứ tự ⇒ báo sai, và một lỗi "sổ" chặn cả lượt nén. Thêm: lượt miễn phí không có lượt trao (mức chưa từng quay) lọt cả ba kiểm.
+  4. Thấp, tiềm ẩn — bản có trần X2 = 1 sẽ làm N3 của nén từ chối phiên thắng (thắng ở lần đầu là trả ngay, một giao dịch). Thần Tài trần 5; ghi §10.
+  5. Thấp — lần lật đầu đọc "lượt mới nhất" ngoài giao dịch; tiền vẫn khớp. Chấp nhận, ghi §10.
+  6. Thấp — nội dung băm của lệnh thu thiếu `collected_by` (trái hợp đồng `PostWithinAsync`). Sửa: khoá thu `sl:x2:collect:<id>:<bước>:<người thu>`,
+     nội dung băm có người thu; điều kiện dòng phiên để một bên trả.
+- **Soát vòng 2** (chính bản vá, cùng agent): 1 và 6 không lỗi mới. **TB** — `NOT EXISTS slot_spin` trong `overdue_rounds` làm một lượt nén bị ngắt giữa
+  loại 15 và 19 để lại phiên "quá hạn" dưới mốc của lượt xong gần nhất ⇒ `CompactionHorizonHolds` hỏng ⇒ **mọi lượt nén sau bị từ chối mãi** (luật "quá
+  hạn" đọc bảng của loại khác mà lượt dở có thể xoá). Sửa: bỏ hẳn, mỗi loại theo bảng của chính nó; lần lật đầu chỉ nhận lượt quay **trong một ngày**
+  (`OfferLife`; nén giữ 30 ngày) ⇒ lượt được giữ sau khi phiên bị nén không gấp đôi lại. Thấp — `created_at` (bản vá của 3) còn phụ thuộc đồng hồ và việc
+  nén giữ lượt mới nhất theo id. Sửa dứt điểm: cột `slot_spin.free_spins_from` (lượt đã đổi quyền trước nó, đọc dưới khoá; V220 chưa deploy nên thêm
+  thẳng) — chuỗi nối bằng id, dòng quyền so với `last_spin_id`; đóng luôn chỗ mù của 3.
+- **Khác:** trang "Công tắc game" có tên Thần Tài (204). Hướng dẫn thử như người chơi cho chủ dự án: `THIET-KE-SLOT-LON.md` §15.
+- **Hiện vật (PostgreSQL 18 cục bộ):** sau vòng 2, 91/91 — `SlotGambleStoreTests` 19 (thêm "hỏi lại sau khi mất câu trả lời", "lượt quá một ngày"),
+  `BigSlotCompactionTests` 2 (thêm "lượt giữ sau khi phiên bị nén không gấp đôi lại"), `BigSlotReconciliationTests` 11, `BigSlotSpinStoreTests` 15,
+  `SlotSpinStoreTests` 24, `SlotReconciliationTests` 7, `SlotCompactionTests` 1, `SlotBotSpinTests`, `BigSlotSchemaTests`; socket X2 cả hai mã hoá 12/12
+  với 1306 ngắm một lần; `LedgerCompactionTests` 19/19; `test_service_tags.py` 14/14; build cả solution 0 lỗi 0 cảnh báo.
+- **Đột biến (3, đều đỏ):** M15 ngắm lại ở mỗi lần thử (hành vi cũ) ⇒ bài "hỏi lại" đỏ · M16 bỏ hạn một ngày ⇒ bài nén và bài hạn đỏ · M17 lượt quay
+  không ghi mắt xích ⇒ bài đối soát sạch đỏ. Cả làn: M1–M17 đều đỏ.
+- **Cạm bẫy:** đúng như `CLAUDE.md` §3.3, vòng 2 tìm ra lỗi nằm trong bản vá vòng 1. Một luật "quá hạn" của nén chỉ được đọc bảng của chính loại đó:
+  lượt dở chỉ xoá, không bao giờ được biến cái còn lại thành "quá hạn". Thứ tự "đã xảy ra trước" trên đường tiền: ghi bằng mắt xích đọc dưới khoá, đừng
+  suy từ id lấy trước khoá hay từ đồng hồ.
+
+---
+
+## 2026-11-06 — Slot lớn B8: trang admin — Thần Tài trong trang Mini Slot, cần gạt X2 thua %, số liệu theo tiền thật (V222) (nhánh `game/bigslot`)
+
+- **Việc:**
+  - `V222_bigslot_admin.sql` (dấu `20261106012000_BigSlotAdmin`): hàm ghi `game.admin_set_slot_gamble_lose` (thuộc `result_setter`, như auto thua); bốn hàm
+    đọc của trang thay bằng bản dựng trên định nghĩa mới nhất (bảng V173, watch V174), chủ vẫn là `admin_board_reader`: "cược" là tiền rời ví (lượt miễn
+    phí 0, tiền gấp X2), "trả" gồm vòng thưởng và tiền X2 thu về; phiên X2 đã xong là một lượt của game như `report.round_positions` (V221) đếm, nên số
+    ngày chưa gộp và ngày đã gộp đọc như nhau; bảng tách lượt miễn phí, vòng thưởng, X2 (bắt đầu · nhận · thua · cược vào · trả ra · lần lật bị ép thua);
+    ô game có X2 thua %, lượt miễn phí người chơi đang giữ, phiên X2 đang chơi. Số Mini Slot không đổi (không lượt nào miễn phí, có vòng thưởng hay X2).
+  - `SlotAdmin.SetGambleLoseAsync` + `POST /api/admin/slots/{id}/gamble-lose` (superadmin + CSRF, cổng lab, nhật ký `slot.gamblelose.*`); bật bot cho
+    slot lớn bị từ chối (Q14), tắt thì luôn được (phanh không bao giờ bị từ chối).
+  - `MiniSlot.tsx`: Thần Tài là game thứ tư của trang — huy hiệu là icon "Top hũ" 204 chép nguyên byte từ client (`SOURCES.md`); ký hiệu là chữ trên nền màu
+    (client vẽ ký hiệu Thần Tài bằng skeleton Spine, không có ảnh rời — không ghép lại); lưới ép 5×3 với nút nhanh "Không trúng", "5 A hàng giữa",
+    "3 Scatter", "3 Mèo" (đúng các lưới test server đọc từng xu); ô X2 thua % thay ô bot; lượt gần đây nói "Miễn phí", vòng thưởng, lượt miễn phí trúng,
+    kết cục X2. `AutoLose.tsx` thêm 204 (auto thua áp cả lượt miễn phí).
+- **Hiện vật:** `BigSlotAdminTests` 3/3 qua vai trò `backoffice_app` trên PostgreSQL 18 cục bộ — cần gạt X2 (ngoài khoảng / game không X2 bị từ chối,
+  đăng ký mở thì "disabled" và không ghi gì, có nhật ký, chủ hàm `result_setter`, `platform_app` không gọi được), bot không bật được cho 204, watch + bảng
+  của một buổi chơi (lượt trả tiền, Scatter, hai lượt miễn phí có vòng thưởng, X2 nhận và X2 bị cần gạt ép thua): cược 33.500, trả, nhà cái giữ, 6 lượt
+  (4 lượt quay + 2 phiên X2), ô game 1 lượt miễn phí còn giữ, bảng `gambles` đúng từng số. Hồi quy `SlotAdminTests` 8/8 (thêm 204 vào hai danh sách game),
+  `LiveMigrationTests` + `AdminDefinerTests` 20/20. `tsc --noEmit` và `vite build` qua. Hai lần đỏ chỉ là timeout lúc `CREATE DATABASE … TEMPLATE` trên
+  pg-test dùng chung (85 DB, nhiều template sót) — chạy lại riêng thì xanh.
+- **Chưa làm:** chưa mở trang bằng Chrome (cần dựng host admin + tài khoản admin có TOTP cục bộ); đưa vào hướng dẫn thử của chủ dự án. Không có bài HTTP
+  cho host admin (không làn nào có khung đó); endpoint mới là lớp mỏng trên `SlotAdmin` đã có test.
+- **Cạm bẫy:** từ V220 bảng `slot_pool` có 204 nên mọi hàm đọc "mọi slot" (ô game, hôm nay theo game) thấy 204 — bài Mini Slot so danh sách cứng ba game
+  phải thêm 204 (đã chạy hồi quy muộn: đáng lẽ chạy ngay ở B2). Văn bản `jsonb::text` có dấu cách sau `:` và `,` — so JSON trong test bằng
+  `JsonSerializer.Serialize(element)`, không bằng `GetRawText()`. Lượt sau ba Scatter ở cùng mức là lượt miễn phí, kể cả khi lệnh ép đặt ký hiệu khác.
+
+---
+
+## 2026-11-06 — Slot lớn B7: đối soát, nén P7b (V221), lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:**
+  - **Đối soát** (`LedgerReconciler.Slots.cs`): kiểm "lượt quay chuyển đúng như dòng nói" tính lượt miễn phí (ví không bị trừ, nhà cái cược thay) và tiền
+    vòng thưởng. 8 kiểm mới: chuỗi quyền miễn phí của từng (người, game, mức) theo thứ tự giao dịch sổ cái — mỗi lượt để lại = lượt trước − lượt đã tiêu
+    + lượt trúng, miễn phí đúng khi còn lượt; dòng quyền = số lượt cuối để lại; X2: phiên đang chơi có ký quỹ = tiền đang giữ, phiên đã xong ký quỹ 0, ví
+    chính chuyển đúng −tiền gấp (+ tiền thu), các lần lật nối nhau từ tiền gấp tới tiền đang giữ, tiền X2 chỉ đi giữa ví của chính người đó, ký quỹ của
+    chính phiên và vốn nhà cái; phiên rảnh quá 5 phút chưa ai thu (kiểm vận hành: không chặn nén). Kiểm "giao dịch / ký quỹ mồ côi" của nén thêm tham
+    chiếu 19 và ký quỹ 62.
+  - **Nén P7b** `V221_bigslot_compaction.sql` (dấu `20261106011000_BigSlotCompaction`): năm hàm chép nguyên văn từ V201 — định nghĩa mới nhất trên
+    `origin/main` (`216409e`, đã kiểm V183/V184/V270 không thay hàm nào) — chỉ thêm nhánh X2 (tham chiếu 19, ký quỹ 62, `slot_gamble_step` theo
+    `gamble_id`; phiên mới nhất mỗi game giữ lại; phiên đang chơi không bao giờ bị lấy) và sửa nhánh lượt quay của `report.round_positions` (lượt miễn
+    phí không rời ví, cộng tiền vòng thưởng). Sinh bằng kịch bản thay thế có kiểm số lần khớp; diff với V201 chỉ gồm đúng các chỗ đó. Chỉ mục
+    `ix_slot_gamble_ended`, quyền cho `ledger_compactor` và `admin_board_reader`; `LedgerCompactor` thêm loại `x2`. 🔴 Lead dựng lại chuỗi khi gộp
+    nếu làn khác của đợt 6 cũng thay năm hàm này.
+  - **Lịch sử hồ sơ:** "Thần Tài", mã `TT`; lượt miễn phí "Quay miễn phí", sau số dòng nói "vòng thưởng" và "+n lượt miễn phí"; mỗi phiên X2 đã xong một
+    dòng `#TT<id lượt> X2 - Gấp đôi <tiền>, Kết quả : <n> lần lật` (chữ của dự án — chủ dự án đổi được).
+  - **`game-status` / `game-probe`:** không đổi — 204 có `slot_pool` nên là game "không lease" như Mini Slot; bảng X2 không có `opens_at` nên
+    `GameStatusCoverageTests` không đòi gì.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `BigSlotReconciliationTests` 11/11 — một buổi chơi thật qua store (lượt trả tiền,
+  3 lượt miễn phí có vòng thưởng, X2 thắng hai lần rồi dừng / thua / đang chơi) đối soát sạch, và các kiểm đã thấy dữ liệu (3 lượt miễn phí trong 6 lượt,
+  1 dòng quyền, 3 phiên đủ ba trạng thái); 9 cách phá một dòng bằng vai trò chủ + 2 giao dịch lạ ⇒ đúng kiểm kêu, đúng chủ thể. `BigSlotCompactionTests`
+  1/1 — hai người, già 40 ngày: 11 lượt và 4 phiên X2 đi trọn cùng 6 lần lật, giao dịch và ký quỹ; phiên mới nhất và phiên đang chơi ở lại (ký quỹ
+  297.000 còn nguyên); số dư và đời chơi không đổi một xu; đối soát sổ sạch, phiên đang chơi chỉ bị kiểm vận hành báo. `BigSlotEndpointContractTests`
+  4/4 — thêm lịch sử hồ sơ: lượt miễn phí có vòng thưởng, lượt Scatter, dòng X2, lượt thắng, đúng chữ và số ròng. Hồi quy: toàn bộ `Compaction` +
+  `Reconciliation` 243/243 (sau khi thêm `0L` của X2 vào danh sách số ván theo loại của `LedgerCompactionTests`), `LiveMigrationTests` +
+  `AdminDefinerTests` 20/20, `GameStatusCoverageTests`, `SlotEndpointContractTests` 4/4.
+- **Đột biến:** M13 nhánh lượt quay của `report.round_positions` trở lại công thức cũ (lượt miễn phí tính như
+  trả tiền, không cộng vòng thưởng) ⇒ bài nén đỏ · M14 bỏ ký quỹ 62 khỏi tham chiếu 19 ⇒ bài nén đỏ. Phá dữ liệu cho từng kiểm đối soát là phép kiểm,
+  không tính là đột biến (kế hoạch §11).
+- **Cạm bẫy:** `report.round_positions` cũ tính lượt miễn phí như lượt trả tiền ⇒ nén dừng LDG08 (đồng nhất N3) ở lượt miễn phí đầu tiên, và đối soát báo
+  sai mọi lượt miễn phí. Kiểm "phiên X2 bị bỏ" mà tính vào sổ thì một phiên treo chặn cả lượt nén (bộ nén từ chối khi có lỗi sổ). Chuỗi quyền miễn phí
+  xếp theo id giao dịch sổ cái chứ không theo id lượt: id lượt lấy trước giao dịch, hai socket của một người commit lệch thứ tự được. Bộ lọc xUnit v3
+  `-namespace` + `-class` lấy **giao** ⇒ "Total: 0, exit 0" (xanh giả) — chạy riêng từng loại bộ lọc.
+
+---
+
+## 2026-11-06 — Slot lớn B6: REST — lịch sử cược tính đúng lượt miễn phí, lịch sử nổ hũ, danh sách hũ công khai (nhánh `game/bigslot`)
+
+- **Việc:** `fetchSlotMachineHistory` (họ): `money` = mọi thứ lượt trả (`won + bonus_won + jackpot_won`, như `mX`), `totalBet` = số thật rời ví
+  (0 với lượt miễn phí), `numLines` = số dòng đã chơi (lượt miễn phí chơi dòng của lượt đã trúng nó). Lệnh mới `fetchSlotJackpotHistory`
+  (Define.ts:1227, `TT/ASJackpotHistoryView.ts:70-98`): các lượt nổ hũ của game, mới nhất trước, `{displayName, betting, money = tiền hũ,
+  description "Nổ Hũ" (chuỗi), createdTime}`, `count` đủ mọi lần nổ; chỉ mục `ix_slot_spin_pop (game_id, id DESC) WHERE jackpot_won > 0` thêm vào
+  V220 (chưa gộp, chưa deploy; DB test dựng lại từ đầu mỗi lần chạy). `jackpot/all`: ba dòng 204 tự có khi công tắc mở — không đổi mã, thêm bài kiểm.
+- **Hiện vật:** `BigSlotEndpointContractTests` 3/3 qua API thật trên PostgreSQL 18 cục bộ: lượt thắng, lượt Scatter 10 dòng, lượt miễn phí có vòng
+  thưởng (`totalBet` 0, `numLines` 10, `money` = tiền vòng thưởng), mới nhất trước; hai lần nổ ở hai mức của hai người, mới nhất trước, `money` là tiền
+  hũ (lượt nổ còn ăn dòng hai Jackpot — không cộng vào), trang quá cuối vẫn là mảng, game khác tách riêng; danh sách công khai có ba dòng 204 khi mở,
+  không có khi đóng. Hồi quy `SlotEndpointContractTests` 4/4. Không đột biến (đường đọc, không tiền — theo kế hoạch §11).
+- **Đánh đổi:** `fetchTopSlotMachine` (Thủy Cung sẽ dùng) vẫn xếp theo `won + jackpot_won` để dùng được chỉ mục `ix_slot_spin_top` của Mini Slot;
+  làm Thủy Cung (có vòng thưởng) thì cần chỉ mục theo `won + bonus_won + jackpot_won`.
+
+---
+
+## 2026-11-06 — Slot lớn B5: khung dây Thần Tài (1300, 1302, 1304, 1306, 1307, 1309) ở cả hai mã hoá (nhánh `game/bigslot`)
+
+- **Việc:** `BigSlotFrames` (Protocol) dựng khung đúng như client Thần Tài đọc, mọi tên viết tay: 1300 có `ls` 25 dòng (`poss` 5 hàng), `Js` mỗi
+  dòng mang `gid` (client chỉ giữ dòng của gid mình), `fss` luôn là mảng (client đếm không kiểm), `lss` + `taxes` ở bản có X2 (`gs: true` mở lại
+  ngay phiên X2 đang chơi); 1302/1307 có `mX` = mọi thứ lượt trả, `wls{lid, iJ, crd}` (dòng nổ mang tiền hũ), `fss` số lượt miễn phí còn,
+  `hMG`/`MG{rate, items, stg, m}` khi có vòng thưởng, `lsp{ex2, m, gs: false}` khi tiền thắng gấp đôi được; 1304 có `gid` mỗi dòng; 1306
+  `{iid, crd}`. `IBigSlotWire` + `ThanTaiWire`; Mini Slot giữ nguyên khung cũ (1304 không `gid` trên dòng). Lệnh: `SlotTrialCommand` (1307:
+  RNG mật mã, không tiền, không dòng DB, nổ thì hiện mầm hũ, game đóng thì từ chối), `SlotGambleCommand` (1306: thử lại cùng khoá ×3 khi lỗi
+  tạm; bấm trùng trong 1 s không trả lời), `SlotGambleStopCommand` (1309: không trả lời; dừng không được thì lượt quay kế hoặc vòng quét trả);
+  `SlotSpinCommand` thu X2 đang mở trước khi quay (không thu được ⇒ "bận", không quay). 1300 đọc quyền miễn phí và phiên X2 đang chơi của
+  chính người đó. Ngân sách X2: 5 lệnh / 250 ms / người.
+- **Hiện vật:** `SocketGatewayTests` trên host thật + PostgreSQL 18 cục bộ, MessagePack và JSON: 34/34 — 9 bài Thần Tài × 2 mã hoá (đăng ký,
+  lượt thắng / Scatter / lượt miễn phí có vòng thưởng đối chiếu từng xu với sổ cái, nổ hũ không mở X2, X2 thắng rồi dừng trả ví, X2 thua về nhà
+  cái, lượt quay trả X2 đang mở trước, quay thử không đụng tiền và không ghi dòng, lượt bị từ chối, 1304 đẩy có `gid` mỗi dòng) + 8 bài hồi quy
+  Mini Slot, cũng × 2 mã hoá.
+- **Đột biến (3, đều đỏ):** M10 bỏ `gid` trên dòng `Js` (2 bài đỏ) · M11 `crd` → `Crd` (2) · M12 1300 thiếu `fss` (2).
+- **Cạm bẫy:** `ZoneCommands` không cho host khởi động khi một lệnh `Ordered` có ngân sách mà handler không nói cách trả lời lúc bị từ chối
+  (`IZoneCommandRefusal`): 1309 không có câu trả lời nên `Refuse` trả `null` — trước khi sửa, mọi bài socket đỏ, kể cả Mini Slot. Socket đã đăng
+  ký 204 nhận 1304 chen trước hoặc sau câu trả lời bất kỳ lúc nào (bơm hũ đọc theo nhịp riêng): bài test bỏ qua 1304 ở chỗ không chờ nó (một lần
+  đỏ ở MessagePack, xanh ở JSON — đua). Bài socket tốn ~38 s mỗi bài (34 bài ≈ 22 phút): chỉ chạy bài liên quan.
+
+---
+
+## 2026-11-06 — Slot lớn B4: X2 — ký quỹ luôn bằng tiền đang giữ, vòng quét thu tiền treo (nhánh `game/bigslot`)
+
+- **Việc:** `SlotGambleStore` (họ): lần lật đầu đặt cược đúng tiền thắng của **lượt mới nhất** (không nổ hũ, chưa gấp đôi) ra khỏi ví, thắng thì tiền mới
+  vào ký quỹ mới (kiểu 62, chủ = id phiên), thua thì về nhà cái; lần lật sau thắng thì nhà cái bù phần chênh vào ký quỹ, thua thì ký quỹ về nhà cái; thu
+  (1309, lượt quay kế, rảnh 2 phút, lần thắng thứ 5 của Thần Tài) trả ký quỹ vào ví. Mỗi lệnh một giao dịch `PostWithinAsync`, khoá theo phiên + bước,
+  cập nhật có điều kiện `status = 2 AND step = n`. Bấm trùng trong 1 s bỏ, không trả lời. Cần gạt X2 thua % chỉ khi đăng ký đóng, lần lật bị lái có dấu
+  `steered`. `SlotGambleSweeper` chạy ở mọi host, 30 s một lượt; lỗi DB tạm hoặc kết quả không rõ ghi Warning, lỗi khác ghi Error.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `SlotGambleStoreTests` 17/17: ký quỹ = tiền đang giữ sau từng bước, thua về 0, dừng trả một lần, lần thắng thứ 5 tự
+  trả, bấm trùng bị bỏ (cả sau một lần thua), không gấp đôi được khi không thắng / nổ hũ / đã có lượt mới hơn, ví không còn tiền thắng thì không ghi gì (không
+  cả tài khoản ký quỹ), game đóng chặn lần đầu nhưng phiên dở chơi tiếp, hết phiên không lật được, giết phiên ở 4 điểm rồi cùng lệnh lật đúng một lần, lần
+  đầu bị giết lúc COMMIT, 25 vòng đua lật + hai lệnh thu kết thúc đúng một cách (sổ cân, tổng ký quỹ 0), vòng quét, cần gạt.
+- **Đột biến (3, đều đỏ):** M7 phần thắng chạy vào ví thay vì ký quỹ (sổ vẫn cân; 8 bài đỏ vì ký quỹ ≠ tiền đang giữ) · M8 bỏ điều kiện bước khi lật (bài đua
+  đỏ: trigger chặn phiên đã kết thúc) · M9 vòng quét lấy cả phiên chưa rảnh (1 bài đỏ).
+- **Cạm bẫy:** khoá thu lúc đầu không có bước: hai lệnh thu đọc hai bước khác nhau thành **cùng khoá khác nội dung** ⇒ sổ cái ném lỗi xung đột (đúng rule 3)
+  thay vì một bên lặng lẽ thua — bài đua bắt được trước khi chạy. Nội dung lần lật có mã đăng nhập thì hai socket một người lật cùng bước cũng xung đột.
+  `LoginStateSql.IsLive` cần cả `identity.player AS p`. Bộ phân tích xUnit cấm `.Result` kể cả sau `WhenAll`.
+
+---
+
+## 2026-11-06 — Slot lớn B3: lượt quay có quay miễn phí và vòng thưởng, một giao dịch (nhánh `game/bigslot`)
+
+- **Việc:** `SlotSpinStore` (họ): bản có quay miễn phí đọc quyền của (người, game, mức) **dưới khoá** trong giao dịch quay; còn lượt thì lượt đó miễn phí,
+  chơi đúng dòng của lượt đã trúng, không trừ ví, nhà cái cược thay và vẫn góp 1% vào hũ (Q8); vòng thưởng rút trọn và trả trong cùng giao dịch; quyền đổi
+  bằng `UPDATE … WHERE remaining = <đọc được>` kiểm 1 dòng. Dòng `slot_spin` ghi lượt miễn phí, số trúng, số còn, vòng thưởng; gửi lại cùng lệnh dựng lại
+  đúng từ dòng đó. Thần Tài vào `SlotMachines.All`; `ISlotMachine.HasFreeSpins`, `JackpotBots` (mặc định như Mini Slot); bot quay hũ bỏ qua bản lớn (người
+  lái, và store từ chối điều khoản bot trên bản lớn — Q14).
+- **Hiện vật (PostgreSQL 18 cục bộ):** `BigSlotSpinStoreTests` 15/15: tiền từng xu ở lượt trả tiền, lượt miễn phí (ví 0, hũ +1%, nhà cái trả), trúng thêm
+  cộng dồn, mức khác không đụng quyền, lượt cuối hết thì lượt sau trả tiền, thiếu tiền vẫn dùng được lượt miễn phí, vòng thưởng, gửi lại cùng lệnh, giết
+  phiên ở 4 điểm, 20 lượt song song tiêu đúng một lượt miễn phí cuối, Mini Slot không có cột mới nào khác mặc định, điều khoản bot bị từ chối. Hồi quy:
+  `SlotSpinStoreTests` 24 (bài đếm hũ giới hạn vào 199/202/219), `SlotBotSpinTests` 7, `Games.Slots.Tests` 95, `SlotBotPlanTests` + `SlotBotDriverTests` 10.
+- **Đột biến (4, đều đỏ):** M3 lượt miễn phí trừ ví (6 bài đỏ) · M4 quên trừ lượt đã tiêu (10) · M5 lượt miễn phí chơi dòng của client (1) · M6 vòng thưởng
+  không vào ví (1).
+- **Cạm bẫy:** điều kiện `remaining = <đọc được>` và `FOR UPDATE` là lớp phòng thứ hai: mọi lượt quay khoá ví người chơi và `HouseCapital` trước, nên hai lượt
+  của một người không bao giờ xen nhau — bỏ hai thứ đó không bài nào đỏ được bằng hành vi, nên không tính vào phép đột biến. Bài đếm "9 hũ" của Mini Slot
+  đếm mọi game, phải giới hạn vào ba game của nó khi họ có thêm bản.
+
+---
+
+## 2026-11-06 — Slot lớn B2: V220 (hũ và công tắc 204, quyền miễn phí, X2, kiểu tài khoản 62) (nhánh `game/bigslot`)
+
+- **Việc:** `V220_bigslot.sql`, dấu EF `20261106010000_BigSlot` (lead đổi thành `20261106010500_BigSlot` lúc gộp: `20261106010000_TrenDuoiAdminBoard` đã áp trên prod). Ba hũ 204 (mầm 500K / 5 tr / 50 tr, góp 1%), công tắc 204 **đóng**. `slot_spin` thêm
+  `free_spin`, `free_spins_won`, `free_spins_left`, `bonus_multiplier`, `bonus_items`, `bonus_won` (có mặc định: dòng Mini Slot không đổi). Bảng
+  `game.slot_free_spin` (khoá (người, game, mức)), `game.slot_gamble` + `game.slot_gamble_step`, cột `slot_lever.gamble_lose_bp`, kiểu tài khoản 62
+  `slot_gamble_escrow`; `AccountKind.SlotGambleEscrow`, `LedgerReferenceKind.SlotGamble` (19). Trigger chỉ khẳng định: quyền miễn phí chỉ đổi kèm một lượt,
+  dòng chơi chỉ đổi khi đã hết lượt; phiên X2 chỉ `2 → 3 | 4`, lật tăng đúng 1, không lật thì chỉ được thu với đúng tiền đang giữ, phiên đã đóng bất biến.
+  `CHECK` của lần lật: thắng giữ đúng ⌊× 198/100⌋, thua về 0, cần gạt chỉ làm thua.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `LiveMigrationTests`, `CardTableSchemaTests`, `GameSwitchTests`, `LedgerSmokeTests` 71/71 (danh sách dùng chung thêm
+  `BigSlot`, kiểu 62, công tắc 204: 25 công tắc). `BigSlotSchemaTests` 5/5 qua vai trò runtime: ba hũ, quyền miễn phí, một phiên X2 chơi một lúc, lần lật
+  198/100, vòng thưởng đủ hoặc không.
+- **Cạm bẫy:** lần build lỗi để lại tệp test cũ, chạy ra "Total: 0, exit 0" — xanh giả; luôn đọc dòng Total. Đổi cột không được cấp quyền thì PostgreSQL
+  báo thiếu quyền trước khi trigger chạy: nhánh "không đổi chủ" của trigger chỉ chặn được vai trò chủ.
+
+---
+
+## 2026-11-06 — Slot lớn B1: luật thuần Thần Tài, vòng thưởng, X2; RTP đo được (nhánh `game/bigslot`)
+
+- **Việc:** chủ dự án duyệt theo đề xuất (Q1–Q15, `THIET-KE-SLOT-LON.md` §2). Gộp `origin/main` (`59a4537`, có trang admin Mini Slot bản 2 V174) vào nhánh
+  trước khi code. Tầng họ `Games.Slots` thêm `LinePays` (đọc dòng trái → phải, Wild thay, một giải mỗi dòng), `PickBonus` (vòng thưởng rút trọn khi quay),
+  `Gamble` (X2: 50%, ⌊× 198/100⌋, trần theo bản), `LineGrid.Count`, `SpinOutcome.FreeSpins` / `BonusSymbols` / `IsBlank`; auto thua rút tới lượt "không có
+  gì". Bản `ThanTai/ThanTaiMachine`: 11 ký hiệu, 25 dòng chép từ ảnh, bảng trả, trọng số, Lucky Cat Treasure, X2 trần 5.
+- **Hiện vật:** `Games.Slots.Tests` 95/95 (gồm mọi bài cũ của Mini Slot, không sửa bài nào). RTP tính chính xác **93,577%** (dòng 79,352% · vòng thưởng
+  6,319%, mở 1/252 lượt · chuỗi miễn phí 6,631%, trúng 1/49 lượt · hũ 1,275%, nổ 1/72.631 lượt); mô phỏng **20 triệu lượt trả tiền** kèm chuỗi miễn phí:
+  phần không hũ 92,103% ± 0,094% (chính xác 92,205%), hũ 1,353% với 280 lần nổ. `GameRulesPurityTests` xanh. Số và bảng: `THIET-KE-SLOT-LON.md` §3.
+- **Đột biến (2, đều đỏ):** M1 Wild thay Jackpot (1 bài đỏ) · M2 chỉ đếm Scatter trên một dòng (5 bài đỏ). Bộ đột biến khôi phục tệp đúng từng byte và
+  dừng nếu build lỗi.
+- **Cạm bẫy:** thêm Thần Tài vào `SlotMachines.All` là kéo nó vào bot quay hũ (người lái lập kế hoạch cho mọi `slot_pool` có máy) và bài kế hoạch bot
+  đếm 9 hũ: để tới B3, kèm bộ lọc bot (Q14). Với các ô rút độc lập, tỉ lệ trả của dòng rất nhạy với Wild (80 → 100 phần nghìn đẩy dòng từ 68% lên 91%).
+  Mô phỏng dài chạy từ bản chép thư mục build, để còn build lại cho đột biến mà không bị khoá tệp.
+
+---
+
+## 2026-11-05 — Họ Slot lớn (204, 205, 217, 218): hợp đồng dây và thiết kế, chờ duyệt (nhánh `game/bigslot`)
+
+- **Việc:** mở làn `game/bigslot` (`H:\game-bigslot`, cắt từ `origin/main` `1b7dd2c`); đọc client bốn bản, viết `docs/HOP-DONG-SLOT-LON.md` và
+  `docs/THIET-KE-SLOT-LON.md` (15 câu hỏi kèm đề xuất, plan B1–B9 cho Thần Tài, phase cho ba bản sau). Chưa có mã.
+- **Phát hiện từ nguồn:**
+  - Vòng thưởng **không** kéo dài qua nhiều lệnh: không `BonusView` nào gửi gì; kết quả đến sẵn trong khung 1302 (`hMG`, `MG`).
+  - Không bản nào gửi 1308 (và 1303, 1305): lượt miễn phí là quyền server giữ theo mức cược, tiêu bằng 1302 thường; client chỉ đếm từ `fss`.
+  - Lệnh nhiều bước duy nhất là X2 (1306, 1309) của Thần Tài và Hải Tặc; màn X2 đóng được bằng nút X mà không gửi 1309.
+  - Cả bốn có 1307 (chơi thử, mức cuối của `bet_array`): không trả lời là cuộn quay mãi.
+  - Dòng `Js` của 1300/1304 phải có `gid` (`ASFullScreenGameView.ts:631`), khác Mini Slot; 1300 phải có `fss`, kể cả rỗng.
+  - Mầm hũ in trên ảnh Thần Tài và Hải Tặc đều là 5.000 × mức cược dòng, như Mini Slot.
+  - 25 dòng Thần Tài chép từ ảnh luật; hàng 0 là hàng dưới (tọa độ prefab).
+- **Thiết kế đề xuất:** làm Thần Tài trọn vẹn trước; quyền miễn phí là dòng DB đổi có điều kiện trong giao dịch quay; nhà cái cược thay lượt miễn phí (sổ cái
+  đòi ≥ 2 tài khoản khác 0); X2 có ký quỹ luôn bằng tiền đang giữ (`AccountKind` 62, tham chiếu 19), khuôn Trên Dưới.
+- **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main` — đã `--unset-upstream`, luôn đẩy `origin game/bigslot`. Trang admin Mini Slot bản 2
+  (V174, `origin/game/minislot`) viết lại gần hết `MiniSlot.tsx` và chưa gộp: bước admin của làn này phải dựng sau nó. Ghép ảnh ký hiệu bằng Pillow thì
+  không chạy `python -I` (cờ đó bỏ thư mục gói của người dùng, nơi có Pillow).
+
+---
+
+## 2026-11-05 — Trang admin Mini Slot bản 2 lên production (`bc2c92f`, V174)
+
+- **Deploy:**
+  - Chủ dự án: "duyệt". Chạy `deploy --without-staging --without-ci`; test liên quan đã xanh trên cây đã gộp main (mục dưới).
+  - `main` tua nhanh `3b1bbf9 → bc2c92f` từ bản clone riêng `C:\deploy-minislot`.
+  - Migrator áp 1 migration (`20261105230000_MiniSlotWatch`), tổng 105. Gamehost green phục vụ `bc2c92f`.
+- **Probe trượt một lần, không do Mini Slot:**
+  - Lần chạy đầu, `game-probe` báo Aviator (506) "ván #5790 đóng 52 s, không ván nào theo sau trong 30 s" nên deploy.sh thoát 1.
+    `production.commit` vì thế ở lại `unknown bc2c92f…`, và trạng thái này chặn việc phát hành client.
+  - Chạy lại probe tay thì đạt: ván #5791 đã mở.
+  - Deploy lại đúng commit đó: gamehost "unchanged — untouched", không có migration chờ, probe PASS 24 game, bản ghi thành
+    `bc2c92f…`, api từ ngoài trả `bc2c92f`.
+  - Ván kế của Aviator đôi khi mở muộn hơn khung 30 s của probe ngay sau khi đổi host. Để làn Aviator xem.
+- **Kiểm sau deploy (hiện vật):**
+  - Ba hàm V174 thuộc `admin_board_reader`, `SECURITY DEFINER`; `backoffice_app` gọi được, `platform_app` không.
+  - Ảnh huy hiệu (K♥, kim cương, Goku) trả 200 trên `admin.varder4.online`. `/api/admin/slots/watch` chưa đăng nhập trả 401.
+  - Bot vẫn quay: 57 lượt trong 10 phút.
+  - Log từ lúc chạy: 0 Error ở gamehost, api, worker, admin. 4 Warning là các dòng "jackpot is ON — LAB ONLY" (Aviator, Rồng Hổ,
+    Roulette, Xóc Đĩa Tứ Linh).
+  - `reconcile` sạch: 15.537 tài khoản, 683.771 giao dịch, 1.515.847 bút toán, outbox 0.
+
+---
+
+## 2026-11-05 — Mini Slot: trang admin làm lại để theo dõi người chơi và lãi lỗ (V174 `20261105230000_MiniSlotWatch`); bot đã chạy trên prod
+
+- **Yêu cầu của chủ dự án:** "admin đừng rối quá ... theo dõi được người chơi, ai đang chơi đang quay ăn thua sao phải hiển thị,
+  rồi tổng trò đó lãi lỗ trong ngày tuần tháng". Plan 4 bước được duyệt ("ok").
+- **Bot sau khi chủ dự án bật** (cả 3 game lúc 02:40Z, `admin:admin`), kiểm sau khoảng 1 giờ:
+  - 261 lượt của 196 bot, 0 lượt nổ, 0 lỗi;
+  - hũ nhích 0,06–0,17%, khớp nhịp 3%/ngày theo giờ trong ngày;
+  - khoá `SLOTBOTS` do `slot-bots-lock` của gamehost green giữ;
+  - `reconcile` sạch: 14.808 tài khoản, 633.222 giao dịch.
+- **Việc** (thiết kế ở `docs/THIET-KE-MINI-SLOT.md` §8.1):
+  - V174: ba hàm đọc `game.admin_slot_games` / `admin_slot_live` / `admin_slot_period`, thuộc `admin_board_reader`.
+  - `SlotAdmin.WatchAsync` gọi cả ba trong một câu lệnh. Endpoint `GET /api/admin/slots/watch`.
+  - `MiniSlot.tsx` viết lại thành hai tab: Theo dõi (mặc định) và Chỉnh cầu.
+  - `minislot.css` viết lại; bỏ ô sảnh lớn, bảng "nguồn kết quả", danh sách lượt gần đây.
+- **Kiểm:**
+  - Test trên PostgreSQL thật:
+    - `SlotAdminTests` 8, thêm 2 bài: (1) người đang chơi, bot chỉ được đếm, tổng hôm nay theo game, quyền của ba hàm; (2) kỳ
+      chia ngày quanh nửa đêm giờ Việt Nam, ngày đã nén đọc một lần, người thắng/thua.
+    - Chạy lại `LiveMigrationTests` 11, `SlotReconciliationTests` 7, `AdminDefinerTests` 8.
+  - Đột biến, đều đỏ:
+    - M1: tính lượt bot vào kỳ (2 bài đỏ);
+    - M2: đọc dòng thô của ngày đã nén (1 bài đỏ);
+    - M3: liệt kê bot là người đang chơi (1 bài đỏ).
+  - SPA: `tsc` và `vite build` sạch. Endpoint mỏng, chưa có bài HTTP: admin host không có bộ dựng test, logic nằm trong `SlotAdmin`.
+  - Xem trên Chrome với dữ liệu thật của prod:
+    - chạy chính SQL của V174 trên prod trong `BEGIN TRANSACTION READ ONLY … ROLLBACK` (không DDL), mốc "bây giờ" đặt một phút sau lượt mới nhất của người;
+    - đã xem 1440 px theme sáng và tối, và 390 px điện thoại (không tràn ngang).
+  - Màu lãi/lỗ chạy qua bộ kiểm palette `dataviz`:
+    - sáng `#2563eb`/`#dc2626` trên `#ffffff`: đạt;
+    - tối `#3b82f6`/`#ef4444` trên `#171a22` và `#282c34`: đạt;
+    - lần chọn tối đầu `#60a5fa`/`#f87171` trượt dải độ sáng.
+- **Cạm bẫy:**
+  - Class `ms-live` vừa là chấm "Trực tiếp" vừa là bảng "Đang chơi": bảng thành `inline-flex` và vỡ bố cục. Chỉ ảnh chụp mới
+    thấy. Đổi tên thành `ms-live-tbl`.
+  - Trần 60 yêu cầu/phút mỗi địa chỉ là chung cho mọi endpoint admin. Trang cũ đọc 3 bảng mỗi 5 giây (36/phút); trang mới đọc
+    một watch mỗi 5 giây.
+  - Chạy test bằng tệp exe: cờ là `-class` (xUnit v3), không phải `--filter-class`. Chuỗi kết nối có dấu cách nên phải
+    `export "$(cat tệp)"`, không `. tệp`.
+  - `admin_slot_live` không chặn trên bằng "bây giờ". Chạy thật thì đúng; bản xem thử với "bây giờ" ở quá khứ thì đếm cả lượt sau mốc đó.
+- **Vòng 2 theo góp ý** (chưa deploy): "admin phải hiển thị rõ ràng user nào đang chơi đang quay, lãi lỗ ... AUTO thua không cần để
+  vào trang chỉnh cầu, để mục Auto thua ... gọn gàng, hiện đại, đầy đủ thông tin, dễ nhìn, dễ sài, dễ quản lý".
+  - **Đang chơi** lên đầu tab Theo dõi, mỗi người một thẻ: tên, game, mức cược, lượt / cược / trả hôm nay, ăn/thua, hình lượt
+    cuối. Chấm xanh nhấp nháy khi người đó đang quay (lượt cuối dưới 20 giây).
+  - **Người chơi trong kỳ** thay hai danh sách top 10. V174 `admin_slot_period` trả `players` (300 người quay nhiều nhất: game đã
+    chơi, lượt, cược, trả, ăn/thua, lần quay cuối). Trang có ô tìm tên và ba cách xếp.
+  - **Auto thua** rời tab Chỉnh cầu, vào mục Auto thua chung (`AutoLose.tsx`): đọc `autoLoseBp` từ watch, ghi qua
+    `POST /api/admin/slots/{id}/auto-lose` (đã kiểm trên bản xem thử: lưu 15% gửi `{"bp":1500}`). Cần gạt vẫn là `slot_lever`.
+  - Chỉnh cầu: ô đặt lệnh có nút chọn nhanh người đang chơi game đó. Cột phải (bot, lệnh đã đặt) dồn lên bằng
+    `grid-template-rows: auto 1fr`.
+  - Kiểm lại: `SlotAdminTests` 8 (bài kỳ nay khẳng định `players`: thứ tự, lượt, cược null khi chỉ có ngày đã nén, lần quay
+    cuối, game). Ba đột biến M1–M3 chạy lại trên SQL mới: vẫn đỏ. `tsc` và `vite build` sạch. Xem trên Chrome với dữ liệu thật
+    (chỉ đọc) ở 1440 px và 390 px.
+  - Gộp origin/main `2209e6d` (hũ Aviator, admin Rồng Hổ). Migration đổi dấu thành `20261105230000`, vì main có
+    `20261105180000_RongHoAdminPlayers` đã lên prod và migration mới phải đứng sau nó.
+- **Vòng 3 theo góp ý** (chưa deploy, chỉ SPA): "chữ số ... to hơn, font dễ nhìn hơn, icon ... không đẹp ... không cần chia ra
+  Theo Dõi và chỉnh cầu".
+  - **Một trang:** Đang chơi → Lãi lỗ → Chỉnh cầu (chỉ khi chọn một game) → Người chơi trong kỳ. Trang đọc watch mỗi 5 giây,
+    cộng bảng của game đang chọn mỗi 5 giây.
+  - **Huy hiệu game** (`GameBadge`) thay ảnh menu sảnh: ô bo góc màu của game, bên trong là K♥ A♠ / kim cương xanh / Goku /
+    lưới cho "Cả 3 game". Ảnh menu có chữ in sẵn, ở 30 px không đọc được.
+  - **Chữ và số:** bỏ font máy chữ, số dùng Inter (đã đóng gói trong admin) với `tabular-nums`. Mọi cỡ chữ lên một bậc
+    (×1,13, tối thiểu .78rem); lãi/lỗ, ô số, ăn/thua lên hai bậc.
+  - **Đặt lệnh từ thẻ người chơi:** chuyển sang game đó, điền tên, cuộn tới ô đặt lệnh. Đã thử trên bản xem thử: chọn Dragon
+    Ball, điền `admingame2`, cuộn đúng chỗ.
+  - Điện thoại: nút Đặt lệnh xuống thành một hàng dưới thẻ; tên game một hàng riêng. 390 px không tràn ngang.
+  - Cạm bẫy: Python sửa tệp bằng chuỗi tìm `".ms-player-main {\n"` khớp cả dòng trong `@media` (thụt lề). Chỉ có phép
+    khẳng định "đúng một chỗ" chặn lại; phải neo `"\n.ms-player-main {"`.
+
+---
+
+## 2026-11-05 (tối) — Aviator: nhãn hũ ở sảnh + trang admin bản 2
+
+- **Việc:** chủ dự án: "số label ở lobby ngoài ico game Sun Phụng vẫn hiển thị là 0" và "trang chỉnh cầu Aviator cần thiết kế lại đầy đủ
+  hơn, hiện đại hơn, đẹp hơn… người chơi cược thì phải hiển thị rõ ràng user nào, tên, số tiền, lãi lỗ… có thể dùng asset trong client".
+- **Nhãn sảnh:**
+  - Nguyên nhân: nhãn lấy từ `jackpot/all` một lần lúc client khởi động; lượt soát đối kháng trước đã bỏ Aviator khỏi tuyến này vì lúc
+    cất cánh của ván nổ hũ về mầm (lộ ván nổ).
+  - Sửa: tuyến liệt kê lại Aviator với **số hũ như game đã kể** (`AviatorHistoryStore.ReadShownPoolAsync`, một câu lệnh: có lần nổ của ván
+    chưa kết ⇒ số ván đó đã nổ, tức số hũ nếu ván không nổ; không thì số thật). `fetchCardGameJackpot` vẫn không liệt kê Aviator
+    (`PublicJackpots.PoppedBeforeTheResult`, `HistoryGames`). `THIET-KE-AVIATOR.md` §17.4.
+- **Trang admin bản 2** (`THIET-KE-AVIATOR.md` §18): kiểu game (trời, núi lửa, lông, avatar, huy hiệu của client; màu hệ số của client);
+  đồ thị đường bay có vạch điểm nổ; người cược từng người với lãi lỗ; hôm nay (nhà cái lãi lỗ, đường cộng dồn, bảng người chơi sắp xếp
+  được); lịch sử 60 ván có lọc, bấm ván ⇒ ngăn chi tiết; nhật ký cần gạt và lần nổ hũ. V204 (`20261105200000_AviatorAdminBoard`): bảng
+  thay, `aviator_admin_day`, `aviator_admin_round` (định nghĩa chủ `admin_board_reader`), endpoint `aviator-day`, `aviator-round/{gn}`.
+  40 ảnh chép nguyên byte (`public/aviator/SOURCES.md`).
+- **Kiểm:**
+  - API: `JackpotEndpointContractTests` 3/3 (Aviator có trên `jackpot/all` với số trong DB, lịch sử chung vẫn trống cho 506).
+  - PostgreSQL thật: `AviatorJackpotTests` 10/10 (thêm bài bảng–ngày–ván chạy bằng `backoffice_app`; bài lịch sử đổi tên thành
+    `Neither_the_history_nor_the_lobbys_pool_shows_the_pop_of_the_round_in_the_air`: trước cất cánh = mầm, ván nổ đang bay = số đã nổ dù
+    hũ thật đã về mầm, kết ván = mầm), `AdminDefinerTests` 8/8, `LiveMigrationTests` 11/11; `Platform.Admin` build sạch.
+  - Đột biến J-M15: bỏ phép thay số của ván đang bay (hũ hiện mầm) ⇒ bài trên đỏ; khôi phục xanh.
+  - Giao diện: `tsc` + `vite build`; chụp Chrome headless trên dữ liệu giả cục bộ (1440 px, khung 390 px, ngăn chi tiết). Trang xem thử
+    tạm đã xoá, không vào commit.
+- **Cạm bẫy:**
+  - Chrome headless không cho cửa sổ hẹp hơn ~500 px: `--window-size=390,…` vẫn bố cục ở ~500 px rồi cắt ảnh ⇒ tưởng trang tràn ngang.
+    Kiểm cỡ điện thoại bằng `<iframe width="390">`.
+  - Lưới `1fr` = `minmax(auto, 1fr)`: phần tử có bề rộng tối thiểu (thanh 360 px) kéo cả sân khấu rộng ra; dùng `minmax(0, 1fr)`.
+  - Đồ thị SVG theo `viewBox` cố định bị phóng theo khung (chữ trục to gấp rưỡi); vẽ theo bề rộng đo bằng `ResizeObserver`.
+  - Hệ số làm tròn tới phần trăm vẽ đường bay thành bậc thang ở dải ×1–×2: vẽ bằng công thức không làm tròn (chỉ để hiển thị).
+  - Trang vẽ lại 10 lần/giây: hàm đóng ngăn chi tiết phải ổn định (`useCallback`), nếu không tiêu điểm nhảy về nút đóng liên tục.
+  - CSS chung `.num` dùng font mono; trang game ghi đè trong `.av-table`.
+
+- **Lên production (lead):** `main` gộp `--no-ff` thành `3e8b0ae` (xung đột: danh sách migration của `LiveMigrationTests` — V105 Rồng Hổ
+  rồi V204 theo dấu — và đầu nhật ký). Build `Platform.slnx` + `Platform.Admin` sạch; `LiveMigrationTests`, `AdminDefinerTests`,
+  `AviatorJackpotTests` 30/30, `JackpotEndpointContractTests` 3/3 trên PG cục bộ. Chủ dự án duyệt trong phiên lead; `deploy --without-staging
+  --without-ci`: `/health/version` = `3e8b0ae`, game-probe PASS 24 game, `20261105200000_AviatorAdminBoard` đã áp, ba hàm bảng thuộc
+  `admin_board_reader`, `/api100/gameapi/public/jackpot/all` có dòng 506 (`balance` 719.192.680 = quỹ), 0 Error trong log gamehost/api/admin,
+  reconcile sạch. Chủ dự án xem nhãn ở sảnh và trang Chỉnh cầu → Aviator.
+
+---
+
+## 2026-11-05 — Rồng Hổ: trang chỉnh cầu theo giao diện hệ thống, bảng hiện người chơi thật (V105)
+
+- **Việc** (chủ dự án duyệt bố cục 2026-11-05):
+  - trang kiểu game "đẹp nhưng không hợp" ⇒ nền sáng / tối theo hệ thống như các trang khác;
+  - bỏ ảnh `ig_bet_*` và mọi ảnh lớn, chỉ giữ chữ `Type_*`;
+  - đầy đủ nhưng gọn: hiện rõ người chơi nào, tên, số dư, lãi lỗ.
+- **Tệp chính**: `V105_rongho_admin_players.sql` (`20261105180000_RongHoAdminPlayers`), `RongHo.tsx`, `rongho.css`, `api.ts`;
+  `web/public/rongho` chỉ còn `Type_*.png` và 52 mặt lá.
+- **Nghiệp vụ đổi** (chỉ đọc, không đụng đường tiền):
+  - `game.rongho_admin_table` thêm `bettors` theo khuôn Tài Xỉu / Baccarat V152. Mỗi người thật có:
+    - tên đăng nhập, tên hiển thị, nhãn, IP gần nhất;
+    - số dư (ví + két), tiền từng cửa và tổng;
+    - `returned` sau khi trả thưởng, phần hũ (Hũ bản 2, suất ví), lãi/lỗ trọn đời (`report.player_lifetime`).
+  - Bảng hiện phiên mới nhất, **kể cả phiên đã trả thưởng** cho tới khi phiên sau mở. Bài và ngọc chỉ hiện từ lúc khoá.
+  - Lệnh nổ có thêm số suất và tiền của người thật.
+  - Trang:
+    - thẻ, bảng, nhãn và token màu của hệ thống;
+    - ba cửa chính dùng chữ `Type_*` đặt trên bảng tên tối (chữ của client sáng màu, nền sáng làm nó nhạt);
+    - cờ THẮNG / HOÀN ở ô cửa; ngọc và bảng cầu vẽ bằng chấm CSS;
+    - bảng người chơi kèm "nhà cái ±" của phiên.
+- **Kiểm**:
+  - Bài mới trong AdminDefiner, chạy dưới `backoffice_app`: người chơi cược 2 cửa; sau khi trả thưởng `returned` 0, số dư 92.000,
+    trọn đời −8.000.
+  - Kết quả: AdminDefiner + LiveMigration 20/20, RongHoResultAdmin 7/7; build cả solution + SPA.
+  - Trang thử với bảng giả ở theme sáng, tối và khổ 390 px.
+- **Cạm bẫy**:
+  - CSS của SPA là toàn cục ⇒ mọi lớp mới đều có tiền tố `rh-`. `.win`, `.gem`, `.bead` trần dễ va các trang khác
+    (Baccarat từng va `.live`).
+  - Chữ `Type_*` của client là ảnh sáng màu ⇒ phải có nền tối, không thì mất trên theme sáng.
+
+---
+
+## 2026-11-06 — Keno (gid 415): bàn ảo + chat khách + Vinh danh ảo (bước H)
+
+- **Việc** (khuôn Roulette §4.14, chỉ hiển thị — không cược, không vé, không dòng DB, không bút toán): `Platform.GameHost/Games/Keno/` thêm `KenoBotOptions`
+  (`Keno:Bots:Enabled|ChatEnabled|ChatPerMinute|VirtualTopEnabled`), `KenoCrowd`, `KenoChips` (tối đa 6 phỉnh một lượt bay: `maxChipsOnColumn` 6 của
+  Config3995.ts:53, như Sicbo), `KenoVirtualShape`, `KenoVirtualPlan`, `KenoVirtualTable`, `KenoChatComposer`, `KenoBotChatter`, `KenoVirtualTop`;
+  `KenoNarration` (`CrowdBettor`, `Wins(…, shown)`, `NewBets(…, crowd)`), `KenoNarrator` (ráp như Roulette: ghế mỗi ván, khung theo nhịp `tbr`, khoá, trả/hoàn
+  tiền khách, chat, đếm khán giả), `KenoRest` (top thắng gộp top ảo), `KenoHosting`; `KenoHistoryStore.ReadCrowdNamesAsync`. Dùng chung (chỉ thêm dòng):
+  `Bots/BotAudience.cs` (415 ⇒ 1.000), `deploy/compose.yml` (`Keno__Bots__*`, `Crowd__Uses__415__*` 13/90/20), `CrowdComposeTests` (Keno trong mẫu dòng và danh sách
+  công tắc top ảo: 8 ⇒ 9).
+- **Khác Roulette:** ba họ cửa (`Side` Tài/Xỉu/Chẵn/Lẻ, `Middle` 12 cửa, `LongShot` 205/Hòa/Kim/Thổ — 2–4 cửa một ván); phỉnh/lượt bay, tỷ lệ phỉnh nhỏ theo số đo
+  thật của Sicbo (Tài/Xỉu, tổng, bộ ba); **vé của đám đông** (40 vé 6 số + 25 vé 8 số mỗi ván lúc đỉnh, số nghiêng về bi nóng) chỉ vào ô soi số `hn` — không quyết
+  toán, không đổi tiền ai; khách ngồi ghế không mua vé; chat bỏ hai câu gợi ý có khẳng định của client ("Bú Tài lại ra Xỉu", "Cầu bệt mệt vl"). Mặt cười: cùng bộ
+  hình Roulette (đã xem `smiley_1` buồn, `smiley_2` cười).
+- **Kiểm:** `KenoVirtualTableTests` 12/12 (bốc thăm theo id ván như nhau ở mọi host; 300 ván: đám đông phủ đủ 16 cửa Side+Middle, 2–4 cửa xa, mọi số tiền bội 1.000; khách
+  ngồi cược trong tiền trên người giàu nhất còn đứng, trong trần cửa, không hai phía một cặp; vé đám đông đúng 6/8 số khác nhau; tiền lúc đỉnh ~55 tr, Side ~37 tr, vé
+  ~40/~25, dồn về cuối; phòng thưa chơi ít; trả/hoàn tiền khách đúng luật; tắt thì chỉ có người chơi; câu chat vừa hộp 40 ký tự và qua `ChatLine`), `KenoGatewayTests`
+  5/5 (thêm bài bàn ảo: ghế là tên đám đông, `cp` > 7, "a" trong `lbd`, `hn` đếm vé đám đông, `tbd` lúc khoá gồm tiền đám đông, `prd` có "a"; DB chỉ có dòng của người
+  chơi, không bút toán nào trên tài khoản tên đám đông ngoài tiền tặng lúc đăng ký), `KenoNarrationTests` 4/4, `KenoFramesTests` 12/12, `CrowdComposeTests` 3/3,
+  `BotAudienceTests` xanh. Client thật `E2E_VIRTUAL=1` (`keno-local.mjs` tạo 800 tên đám đông): **PASS 140/140** — sáu ghế hiện tên đám đông (105–193 tr), phỉnh "a" bay khắp các cửa, ô soi số đếm vé đám đông, khách chat ("lên cửa lẻ đi ae") và hiện mặt cười, DB không có dòng nào của khách; 136 bước cũ vẫn xanh khi bàn ảo bật.
+- **Không đột biến:** không chạm đường tiền (bàn ảo không ghi DB; phép kiểm "DB chỉ có dòng của người chơi" là chốt).
+- **Bẫy:** trong namespace `Platform.GameHost.Tests`, `Games.Keno.Draw` bị đọc thành `Platform.GameHost.Games.Keno.Draw` ⇒ dùng `global::Games.Keno…`; `CrowdUses` nằm ở
+  `Platform.GameHost.Games.Bots`, không ở Infrastructure. 🔴 Các dòng `Crowd__Uses__415` dời tên của game 420, 427, 506, 507 một lần lúc deploy (CrowdNames xếp chỗ theo
+  gid) — báo lead khi gộp.
+
+---
+
+## 2026-11-06 — Keno (gid 415): trang admin chỉnh cầu — bảng V242, xem trước 10 bi, "Nhà lời nhất", đặt/huỷ (bước G)
+
+- **Việc:** `V242_keno_admin_table.sql` + migration `20261106030200_KenoAdminTable`: hàm `game.keno_admin_table(gid)` (SECURITY DEFINER, chủ `admin_board_reader`,
+  chỉ `backoffice_app` được chạy) trả ván mới nhất (bi chỉ khi `status` 2/3), tiền từng cửa, **mọi vé** (chủ, bộ số, giá), người cược thật (số dư, lãi/lỗ đời
+  qua `report.player_lifetime`, IP), 150 ván đã quyết toán, lệnh set đang chờ và lệnh gần nhất bị lần chốt huỷ (`refused`, lý do `HitsAJackpot`).
+  `Platform.Infrastructure/Backoffice/KenoResultAdmin.cs` (khuôn `RouletteResultAdmin`): `TableAsync` (thêm tên/tỷ lệ cửa, vé theo loại 2…8, tổng + `HouseNet` của
+  ván đã khoá, mã cầu, nóng/lạnh), `PreviewAsync` (10 bi ⇒ `RoundRules.Settle` trên tiền của bảng), `BestForTheHouseAsync` (`AutoLose.Worst`, 2.000 lần quay, không
+  bộ trúng hũ), `SetAsync`/`ClearAsync` (cổng đăng ký đóng, audit `keno.result.*`, bi lưu tăng dần). `AdminGameEndpoints.cs` thêm 5 đường
+  (`keno-table`, `keno-preview?balls=`, `keno-best`, `POST|DELETE keno-result` — Super Admin + CSRF); SPA `Keno.tsx` + `keno.css`, `api.ts` (5 hàm), `App.tsx`
+  (mục "Keno" trong Chỉnh cầu), `Games.tsx`, `AutoLose.tsx` (`SUPPORTED` + 415).
+- **Khác Roulette:** Roulette tính sẵn `HouseNet` cho 37 số; Keno có C(40,10) ≈ 848 triệu bộ ⇒ trang hỏi server cho đúng bộ đang chọn và cho nút "Nhà lời
+  nhất" — một bản luật duy nhất (C#), không chép sang SQL hay TypeScript.
+- **Kiểm:** `KenoResultAdminTests` 10/10 (đặt thay lệnh chờ, huỷ, audit + chi tiết; từ chối khi đăng ký mở; 5 kiểu "không phải 10 bi khác nhau 1..40"; admin
+  không đánh dấu "đã áp" được; bảng rỗng; `backoffice_app` không đọc thẳng bảng ván/cược/vé nào, chỉ qua hàm). `KenoAdminBoardTests` 3/3 (chạy bằng
+  `backoffice_app` qua cả đời một ván: bi ẩn tới khi khoá, cửa, vé, người cược, lệnh chờ → áp, `steered`, lịch sử; lệnh bị huỷ có lý do; xem trước = `RoundRules`
+  trên cùng tiền, bộ "nhà lời nhất" không trúng hũ, `houseNet` của ván đã khoá). `AdminDefinerTests` 8/8 (thêm `keno_admin_table:admin_board_reader`),
+  `LiveMigrationTests` 11/11 (thêm `KenoAdminTable`). SPA: `tsc --noEmit` + `vite build` xanh (`npm ci` trong worktree, cùng lockfile).
+- **Không đột biến:** không chạm đường tiền (đặt lệnh chỉ ghi `keno_result_override`; lần chốt áp lệnh — mã tiền — đã đột biến ở bước C). Bi "chỉ khi đã khoá":
+  ván mở/hoàn tiền không có bi trong DB, `CASE` của hàm là lớp phòng thứ hai nên không đột biến được bằng dữ liệu.
+- **Bẫy:** `RoundStatistics.TableMarksOf([])` vẫn trả 5 bi "nóng" 1..5 (mọi bi bằng nhau ⇒ bi nhỏ trước) — người kể đã chặn trường hợp rỗng, trang admin
+  lúc đầu quên (test bảng rỗng bắt được). `TheoryData<int[]>` với biểu thức tập hợp lồng không biên dịch trong xUnit v3 ⇒ dùng chuỗi `InlineData`.
+- **Chưa thử trên trình duyệt** trang admin (cần phiên Super Admin + TOTP); chủ dự án thử theo `VAN-HANH.md` §21.
+
+---
+
+## 2026-11-06 — Keno (gid 415): client thật đi hết đường tiền, cục bộ + hướng dẫn chủ thử (bước F)
+
+- **Việc:** `e2e/keno-local.mjs` (khuôn `roulette-local.mjs`: DB riêng `keno_e2e` trên cụm test, migrator thật, công tắc 415 mở trong DB đó, API + GameHost +
+  Worker thật, "Caddy" https cục bộ cổng 18400–18402; bản web `C:\SourceCode\Client\build\web-mobile` chỉ đọc) + `e2e/keno-flow.mjs`: một người chơi đăng ký, mở
+  Keno từ sảnh, chơi 3 ván bằng chính thành phần của client, không toạ độ màn hình — phỉnh → `BettingState3995.onBettingBox`; vé qua `BallSelectedPanel3995`
+  (ô "MUA VÉ +" của dải vé, chạm bi, nút tiền của `BetSelector3995`, ô "Lưu bộ số", MUA); mua lại qua popup (×2, MUA); bộ số đã lưu qua popup. Ván 1: một cửa mỗi
+  nhóm + 4 vé 2/5/6/8 số (2 vé lưu); ván 2: mua lại ×2 bốn vé + 3 vé 3/4/7 số + cửa phụ + cắt socket (`glt` → `mst` còn đủ phỉnh và 7 vé) + 6 popup; ván 3: vé từ bộ
+  số đã lưu + bắt kịp ở pha 4. Tiền: kịch bản tự tính từ cược, vé, bi và hai bảng `gr`/`er` nhận lúc vào bàn — cả cửa thắng, theo lời ảnh luật — rồi so với `pse`
+  (`gwr`, `bnw`), `pfe` (`wam`, `nrs`), ví, DB (`keno_round_player`, số dư), ký quỹ ván đã xong = 0. Bi: móc `showResult` của lớp kết quả và lời gọi lại từng bi của
+  hoạt cảnh ⇒ client nhận đúng thứ tự `br`, thả đủ 10 bi đúng thứ tự, tổng trên bảng đúng.
+- **Kết quả:** lần chạy 6: **PASS 136/136** (~9 phút). Ảnh chụp tự kiểm: tổng 214 ⇒ Tài, Chẵn, Thủy, Giữa, Hổ thắng, "+950 / +1.35K / +2.4K / +1.1K" đúng tỷ lệ;
+  popup lịch sử cược đủ từng cửa, từng vé (số trúng khoanh); thống kê, lịch sử hũ trống đúng; mua lại ×2 hiện 40K/20K/20K/20K. Hướng dẫn thử: `VAN-HANH.md` §21.
+- **Không đột biến kịch bản** (chạy 9 phút; không phải mã tiền mới — phản hồi chủ dự án về chi phí test). Các phép kiểm của nó đã đỏ thật trên lỗi thật lúc làm
+  (ví tới trước `pfe`, `glt` do DB chậm, đọc bi sai lúc) — ghi dưới.
+- **Phát hiện (hạ tầng chung — báo lead, không sửa trong làn):**
+  1. Bus số dư `Cc30Bus` đẩy `wallet-updated` ngay khi quyết toán COMMIT: đo được **sớm hơn `pfe` 254 ms**. Keno vô hại (10 bi đã rơi hết; thiết kế §4.8 đã sửa
+     lời "ví báo sau khung"). Roulette ném bi ở pha 4 ⇒ cùng hiện tượng có thể làm số dư đổi trước khi bi dừng — nên xem lại.
+  2. Làn nền DB của host (`DatabaseGate.BackgroundPermits = 2`) dùng chung cho 13 người kể + quét. Lần chạy 3, một phiên khác `CREATE DATABASE … TEMPLATE` 37 s
+     trên cùng cụm test ⇒ bước dựng pha 3 của Keno trễ 3,8 s và một lô cược mất 9,4 s mới có `cbr` ⇒ client tự `glt` và tự phục hồi (tiền đúng). Pha khoá Keno chỉ
+     3 s nên nhạy với trễ của người kể; các ván không bị chen đo được 50–300 ms.
+- **Cạm bẫy của kịch bản (đã sửa — ghi để khỏi lặp):** `BetWriter3995` không có `predictMapTotalAmountByGateOfCtxPlayer` như Roulette (đọc
+  `mapTotalAmountByGateOfCtxPlayer + processingAmountByGateOfCtxPlayer` của lớp nền); "MUA VÉ +" thật là 3 ô `GateTicketItem3995` của dải vé, `btnBuyMoreTicket` ẩn
+  tới khi đủ 3 vé; director gọi lớp kết quả qua NODE (`_bindProps` bind hàm lên node) nên móc prototype không ăn; sau ván, lớp kết quả nạp lại kết quả cũ theo thứ
+  tự tăng dần (đọc mảng bi lúc bất kỳ là sai); popup lịch sử/xếp hạng/hũ mở bằng sự kiện nút bắn (`SHOW_HISTORY`, `SHOW_TOP_WINNERS`, `SHOW_JP_HISTORY_POPUP`) —
+  Keno chế độ có sảnh dùng `BTSettingButton`, không phải `MenuOptions` như Roulette; lớp popup xếp hạng tên `PopupTopWinner3995` (tệp `PopupTopWiner3995.ts`);
+  `pfe` của Keno không có `mn`; ván không trả gì thì không có `wallet-updated` mới.
+
+---
+
+## 2026-11-06 — Keno (gid 415): host trên cổng cc30 + REST + bộ định tuyến hai đường chung với Roulette (bước E)
+
+- **Việc:** `Platform.GameHost/Games/Keno/`: `KenoDriver` (chép máy từ `RouletteDriver`: lease, keeper, tự rào, xả; bỏ hũ; đóng ván trả `Frozen` ⇒ hoàn tiền),
+  `KenoBetWriter` (một lô một lúc như Roulette, **bỏ quy tắc `remains`**, giữ thứ tự từng socket bằng khoá socket trong hàng đợi; **lệnh mua vé đi chung hàng đợi**,
+  gửi lại cùng `request_id`, chỉ kết thúc bằng câu trả lời khi sổ cái từng nói "có thể đã ghi"), `KenoNarrator` (khuôn Roulette + pha 3 của Baccarat: `tsu` pha 3 và
+  `pse` riêng từng người chỉ khi ván đã khoá VÀ tới `reveals_at` trên đồng hồ DB; `pfe` sau `COMMIT` quyết toán; `tbr` mang `hn` khi vé đổi ô soi số; thắng tính lại một
+  lần bằng `RoundRules.Settle` từ bi + cược + vé), `KenoNarration`, `KenoRoom`, `KenoSession` (bỏ mục `ticket_*` trong lệnh cược cửa phụ; `bet-number-request`; mỗi
+  `cbr` một commandId và mang cả `pbd` lẫn `bn` — client thay trọn hàng người, GS:228), `KenoRest` + `KenoHistory` (lịch sử cược, thống kê 3 khối, top thắng, người
+  trong bàn, bộ số đã lưu; lịch sử hũ rỗng tới bước I), `KenoHosting`, `Program.cs`. `Platform.Infrastructure/Games/Keno/KenoHistoryStore.cs`,
+  `Platform.Protocol/Keno/KenoRestBodies.cs`. 🔴 Đụng `Games/Cc30` + Roulette (Q9 đã duyệt): `Cc30SharedRoutes` (bảng đăng ký trong `Cc30Rest.cs`) ánh xạ
+  `history/getStatisticHistoryFull` (theo `gameId`) và `jackpothistory/rng` (theo `serviceId`) một lần; `RouletteRest` đổi đúng 2 dòng `MapGet` thành 2 dòng đăng ký,
+  thân handler giữ nguyên chữ (thiết kế §3.1b ghi cách đã làm).
+- **Kiểm:** `KenoGatewayTests` 4/4 (host thật + PG: vào bàn, cược kèm mục `ticket_1` bị bỏ qua, mua 2 vé — vé thứ hai số dạng chuỗi —, gửi lại cùng vé bằng lệnh
+  khác ⇒ `cbr` không trừ tiền, `tsu` pha 2 không có `br`, `pse` có `bnw` với ngưỡng, `pfe` `wam` = luật tính, số dư DB khớp; REST lịch sử/bộ số/thống kê; từ chối `ep
+  0031`; `glt` giữa pha 3; định tuyến); 3 bài REST Roulette có sẵn (không sửa) xanh qua bộ định tuyến; `KenoNarrationTests` 4/4; `KenoFramesTests` 12/12; kiến trúc
+  69/69; `test_service_tags` OK. **Đột biến:** bộ định tuyến tra thống kê theo `serviceId` ⇒ bài định tuyến đỏ; khôi phục kiểm băm.
+- **Đánh đổi:** câu trả lời `cbr` của lô cược đọc thêm vé của người chơi từ DB (và ngược lại với đơn vé đọc thêm cược) — một lần đọc có hạn mỗi lệnh, để hàng người đủ
+  `pbd` + `bn`. `ttb` = mọi tiền đã đặt (cửa + vé): chỉ là nhãn "tổng cược". Bàn ảo, chat bot, top ảo (bước H) và hũ (bước I) chưa có.
+- **Cạm bẫy:** `'{}'` trong chuỗi SQL `$"""…"""` là lỗ nội suy ⇒ dùng `ARRAY[]::bigint[]`. Luật "giữ pha" (như Roulette/Baccarat) kéo hạn pha khi còn dưới 3 s —
+  pha khoá của Keno đúng 3 s nên hạn khai báo luôn là `now + 3 s` lúc gửi (lệch ≤ 250 ms so với `reveals_at`), không phải lỗi.
+
+---
+
+## 2026-11-06 — Keno (gid 415): kho tiền, đối soát, nén P7b (bước C) + khung dây (bước D)
+
+- **Việc (C):** `V240_keno.sql` (ván — 10 bi chỉ do câu khoá ghi, trigger chỉ khẳng định; cược cửa phụ; **vé** `game.keno_ticket` mua một lần, không sửa,
+  `UNIQUE(round, player, ticket_index)`; tổng cửa; vị thế; bộ số đã lưu; lệnh set kết quả có `reason`; escrow 64; lease + công tắc 415 ĐÓNG) + EF `20261106030000_Keno`.
+  `KenoRoundStore` (khuôn Roulette): lease/mở/khoá/đóng băng/quyết toán/hoàn; **khoá luôn `FOR UPDATE`** rồi đọc vé ⇒ bi rút **né mọi vé hũ** (vé 6 trúng 6, vé 8
+  trúng 8 — hũ chưa nổ, vé đó sẽ được trả 0); cần gạt chỉ khi đóng đăng ký: lệnh set (thứ tự rơi xáo bằng RNG; trúng trọn vé hũ ⇒ huỷ có lý do, ván quay máy) > auto
+  thua (2.000 bảng ứng viên, bỏ bảng trúng hũ) > RNG; 10.000 lần không né được ⇒ đóng băng hoàn tiền. Lô cược cửa phụ (khoá `kn:bet:{round}:{batch}`, không quy
+  tắc `remains`); **mua vé** `BuyTicketsAsync` một giao dịch (`kn:ticket:{request_id}`): ván `FOR SHARE`, vé đã có đọc dưới khoá ví ⇒ phát lại trả như đã mua, trùng
+  index khác nội dung ⇒ `TicketTaken`, trần cùng bộ số cộng dồn, 100 vé/ván, bộ số lưu cùng giao dịch. Quyết toán: `RoundRules.Settle` trên bi đã lưu + cược + vé,
+  đối chiếu vị thế từng người, **phanh** nếu có vé trúng trọn hũ. `LedgerReconciler.Keno.cs` (8 phép: escrow ván xong/ván sống = cược + vé = vị thế, vị thế = cược + vé,
+  tổng cửa, sổ cái từng người, vé mua trước giờ khoá, lịch ván, quyết toán lại theo bi). `V241_keno_compaction.sql` dựng từ **V201** (chỉ thêm nhánh 21/64; diff kiểm
+  bằng máy) + EF `20261106030100_KenoCompaction`. Dòng thêm ở tệp chung: `LedgerPrimitives` (64, 21), `Platform.Infrastructure.csproj`, `Dockerfile`, `GameSwitches`,
+  `LedgerCompactor`, `GameHistory`, `HistoryRounds` (dòng lịch sử "#KN… - Đặt Tài(2,000), Lẻ(5,000), 2 vé(20,000), Kết quả : Tổng 205 (…)"), `ReconciliationReport`,
+  `LedgerReconciler(.Compaction)` — **một dòng sửa**: CASE tên game của giao dịch mồ côi thêm `WHEN KenoRound THEN 'Keno'`.
+- **Việc (D):** `Platform.Protocol/Keno/KenoFrames.cs`: tên ô đúng client (tên ngắn như Baccarat + ô riêng `bn`, `bnw`, `br`, `sw`, `nrs`, `hn`, `er`, `ron`, `lhr`, `lrb`,
+  `lbr`, `nwr`, `hc`, `rh`); đơn vị xu/100 tối đa 2 số lẻ, tiền vé trong `bn` phải tròn trăm (client `parseInt`), `rob`/`ron` nghìn; `cbr` **một commandId** (ném lỗi
+  nếu có `;`); chỉ bộ dựng pha 3/4 nhận `KenoReveal`/`KenoRoundWins`; bàn pha 0–2 đi với hàng có `br` ⇒ ném lỗi. `ttb` = mọi tiền đã đặt (cửa + vé) — chỉ là nhãn
+  "tổng cược" (GameDirector3995.ts:566-568).
+- **Kiểm:** PostgreSQL thật (`C:\pg-test` 55433), tuần tự: `Keno*` 64/64 (schema 7, kho 23, vé 23, đối soát 9, nén 1, lịch sử 1) + test chung đã thêm dòng (`GameSwitchTests`,
+  `GameStatusCoverageTests`, `CardTableSchemaTests`, `RouletteCompactionTests`, `LedgerCompactionTests` 19/19, `LiveMigrationTests` + `RoundReconciliationTests`
+  bài bảng ván) xanh; `KenoFramesTests` 12/12 (chuỗi vàng gõ tay từ bảng đã duyệt); `tools/test_service_tags.py` 14/14; cả solution build sạch.
+- **Đột biến (C + D, 9/9 đỏ, khôi phục kiểm băm sha256):** ④ quyết toán bỏ vé (2 bài) · ⑤ mua vé bỏ `FOR SHARE` (bài đua "lệnh đến lúc đang khoá") · ⑥ mua vé bỏ
+  kiểm `closes_at` · ⑦ phát lại thu tiền lần nữa (UNIQUE chặn, bài đỏ vì ném lỗi) · ⑧ trần cùng bộ số chỉ tính lệnh hiện tại · ⑩ đối soát bỏ tiền vé khỏi escrow ván
+  sống · ⑨ bàn pha 0–2 đi cùng hàng có `br` · ⑪ auto thua lấy `HouseNet` nhỏ nhất (bài cược Tài + Xỉu đòi đúng tổng 205) · ⑫ đọc `result_control` lỗi vẫn ép.
+- **Soát đối kháng (1 vòng, tác tử đọc độc lập, chỉ đọc):** không lỗi cao/trung bình trên đường tiền (đua khoá ↔ lô/đơn, phát lại, khoá chống trùng, thứ tự khoá,
+  sau `COMMIT`, V241 so V201 đều đã soát). Ba lỗi thấp, đã xử: (1) đối soát **im** khi bi của ván đã quyết toán trúng trọn một vé hũ — luật trả 0 và `returned` lưu
+  cũng 0 nên khớp ⇒ thêm điều kiện `Jackpots.Hit` vào `KenoRoundGotWhatItsBallsSay` + bài `A_settled_round_whose_balls_hit_a_jackpot_ticket_in_full_is_reported`
+  (đột biến bỏ điều kiện ⇒ đỏ); (2) doc "từ chối không ghi gì" sai — đơn bị từ chối có thể mở tài khoản ký quỹ rỗng ngoài giao dịch (như lô cược; nén dọn) ⇒
+  sửa doc; (3) ván kẹt nếu quyết toán từ chối vì trúng hũ (trigger cấm 2 → 5) ⇒ ghi rủi ro §8 + chú thích ở mã, gỡ bằng migration tay. Lưu ý gộp V241 ghi §8.
+- **Cạm bẫy:** (1) `KenoWorld.ShiftAsync` phải dời cả `bought_at`/`placed_at`/`first_bet_at` của ván — chỉ dời giờ ván thì phép kiểm "vé mua trước giờ khoá" kêu oan
+  (bắt được ngay ở lần chạy đầu). (2) Trigger `BEFORE` chặn trước CHECK: ghi bi lúc đóng băng trả `GAM02`, không phải `23514`. (3) Thêm một loại nén ⇒
+  `LedgerCompactionTests` (danh sách số ván theo loại) và `LiveMigrationTests` (danh sách migration, 4 dòng) phải sửa dòng — lead gộp sẽ gặp xung đột ở đúng các dòng này
+  với làn khác của đợt 6.
+
+---
+
+## 2026-11-06 — Keno (gid 415): luật thuần `Games.Keno` + `tools/keno-diff` (bước B)
+
+- **Việc:** `backend/src/Games.Keno` (chỉ tham chiếu `Platform.Core`): `Draw` (10 bi theo thứ tự rút, Fisher–Yates từng phần trên `IRandomSource`), `Gates` (20 cửa đúng
+  chữ ảnh luật, tên ô / tên kết quả của client, 5 mã loại kết quả, mã Tài/Xỉu/205), `Paytable` + `TicketPaytable` (phần trăm nguyên; 18 mức đúng thứ tự `er`;
+  ngưỡng; hũ 6/6, 8/8), `RoundRules.Settle` (cửa phụ + vé, khẳng định tiền trả nguyên xu), `SureWins` (bi làm cửa chắc thắng: quy hoạch động bitset trên bi còn lại),
+  `BetAdmission` (khuôn Roulette, **không** quy tắc `remains`) + `GateLimits`, `TicketAdmission` (mua · phát lại · từ chối: trùng index khác nội dung, 100 vé/ván,
+  trần cùng bộ số cộng dồn như client), `RoundSchedule` (5 pha, 5/35/3/22/8 s), `AutoLose` (2.000 bảng ứng viên, bỏ bảng trúng hũ), `Jackpots` (rút lại khi trúng
+  hũ đủ; 10.000 lần không tránh được ⇒ null để người gọi huỷ-hoàn), `RoundStatistics` (3 khối, nóng/lạnh, hạng 5 màu, tỷ lệ cửa làm tròn nửa lên), `TicketBoard` (`hn`).
+- **Kiểm:** `Games.Keno.Tests` 57/57 — số bộ rút thắng từng cửa ghim **chính xác** trên C(40,10) = 847.660.528 bộ (quy hoạch động viết riêng trong test, khớp số tính
+  bằng Python); RTP mỗi loại vé ghim tử số chính xác; 100.000 ván `Σ trả + HouseNet = Σ cược`; phân bố bi đều từng vị trí (chi-square); dấu "chắc thắng" đối chiếu
+  vét cạn mọi cách rút nốt từ bi thứ 6 (> 1.000 dấu, cả "sớm nhất"). `tools/keno-diff`: 21 khoá, 18 nhãn vé, 12 dòng tỷ lệ — 0 lệch. Kiến trúc (`DependencyRulesTests`,
+  `GameRulesPurityTests`) xanh.
+- **Đột biến (bước B, 3/3 đỏ):** ① 205 cho Tài thắng (3 bài đỏ) · ② trả lãi thay vì gồm vốn (2) · ③ đếm trúng hụt một (3). `keno-diff` tự đột biến: đổi tên `up`,
+  đảo một mức vé, lệch tỷ lệ Mộc/Hỏa — cả ba báo lệch, exit 1.
+- **Cạm bẫy:** `dotnet test <csproj> -- …` dưới Microsoft.Testing.Platform chạy **0 bài** (exit 5) ⇒ chạy thẳng `dotnet tests/…/Games.Keno.Tests.dll -parallelMode none`
+  (`-parallel` đã cũ).
+
+---
+
+## 2026-11-06 — Keno (gid 415): chủ dự án duyệt theo đề xuất; A0 chạy thử bundle trên client thật — đạt, không cần vá
+
+- **Duyệt (2026-11-05):** "duyệt theo đề xuất" — Q1–Q9 của `THIET-KE-KENO.md` §10 (ghi ở §10).
+- **A0 (`e2e/keno-a0.mjs`, mới):** bản build web có sẵn (`C:\SourceCode\Client\build\web-mobile`, chỉ đọc), máy chủ tĩnh cục bộ, **không server game**; mở thẳng scene
+  `R3995L` rồi đẩy dữ liệu dây đúng hợp đồng qua chính `GameWriter3995` của client: vào bàn pha cược → bảng mua vé → `pse` 10 bi → `pfe`. Kết quả PASS:
+  `er` đọc ra "x400" cho vé 5 số và biểu tượng JACKPOT cho vé 6 số; 20 tỷ lệ; trần vé 10 tr; 10 bi rơi đúng thứ tự, tổng 171; "THẮNG +600K", "+500K" trên vé,
+  "+390K" cạnh ghế khác; 0 lỗi của bundle (ảnh chụp ở thư mục tạm, ngoài repo).
+- **Cạm bẫy:**
+  - Bundle Keno phụ thuộc chuỗi `main → mock → cc-common` (script) và `base → minigame` (tài nguyên của scene); SystemJS giữ nguyên bundle đã nạp hỏng vì thiếu chunk,
+    scene mở hỏng một lần thì nằm hỏng trong bộ đệm ("… is not a scene") ⇒ harness tính thứ tự từ bản build và nạp lại trang khi phải thêm bundle.
+  - Không đăng nhập thì Director không có `gameStateManager` ⇒ rời pha cược ném lỗi (`onClearBetProcessing`); harness gắn đối tượng no-op.
+  - `sw` viết sai (mục thiếu `|`) làm client ném lỗi ở `_parseSureWin` ⇒ ghi vào `HOP-DONG-KENO.md` §4.5. `totalScore` của client là chuỗi (gán thẳng ô tổng của `br`).
+  - Lớp phủ "Đang tải" trong ảnh là màn chờ mạng (không server), không phải lỗi.
+
+---
+
+## 2026-11-05 — Keno (gid 415): hợp đồng dây + thiết kế và plan, chờ chủ dự án duyệt (nhánh `game/keno`, chưa có mã)
+
+- **Việc:** làn đợt 6 (worktree `H:\game-keno`, dải V240–V249, dấu EF từ `20261106030000`, AccountKind 64, RefKind 21). Đọc mã client `cc30-keno-3995` + khung
+  cc-common, hai ảnh luật (`content_huongdan.jpg`, `content_muaso.jpg`), prefab/scene; đối chiếu với Sicbo, Baccarat, Roulette. Hai lượt trinh sát chỉ-đọc (popup/REST
+  client; đường cắm cc30 backend) — các dòng dây quan trọng đã tự mở lại.
+- **Tệp:** `docs/HOP-DONG-KENO.md`, `docs/THIET-KE-KENO.md` (mới), `docs/README.md`, `CLAUDE.md` (thuật ngữ Keno).
+- **Phát hiện chính (cạm bẫy cho người làm sau):**
+  - Keno là game cc30 **5 pha** (có pha 3, khác Roulette), tiền bàn xu/100 nhưng `rob`/`ron` xu/1.000; luật "1 ĂN" = gồm vốn như Sicbo.
+  - Lệnh mới `bet-number-request` (mua vé, không `idx`/`remains`); vé bất biến, mua lại dùng lại `index` ván trước; số bi lúc chọn tay là số, lúc mua lại là chuỗi.
+  - 🔴 Keno ghi đè bộ xử lý `cbr`/`ep` mà **không xoá** `_mapPendingMapNumber` ⇒ `remains` = mọi idx của ván: quy tắc `NamesARefusedRequest` của ba game kia sẽ
+    khoá cược cả ván sau một lần từ chối. Và `cbr.cId` phải **đúng một** commandId (client không tách `;`).
+  - 🔴 `er` phải có **đúng 18 mục** (popup luật gán từ nhãn cuối ngược lên; prefab `8win7 … 2win2`); `er` có mục 6-trúng-6 / 8-trúng-8 thì client mất biểu tượng
+    JACKPOT. Bảng tỷ lệ/trần của popup luật có 12 dòng cho 20 cửa ⇒ cửa cùng dòng phải cùng số.
+  - 🔴 `bnw` ô 3 là **ngưỡng** trúng của vé, không phải số trúng. `lhr` = thứ tự hiện, `lrb` = thứ tự rút (bi bay theo chuỗi giống hệt).
+  - 🔴 Keno gọi `history/getStatisticHistoryFull` và `jackpothistory/rng` — hai đường Roulette ánh xạ cứng không đọc `gameId`/`serviceId` ⇒ phải có bộ định tuyến chung
+    trong `Cc30Rest` (chạm Roulette; hỏi chủ dự án Q9). Xèng / Xì Hoàng Gia có thể cần cùng đường.
+  - `MAX_TICKET 5` không phải trần số vé (chỉ là hoạt cảnh ô soi số); ảnh luật: "không giới hạn số vé". `GateBonusResult3995`, skin x2…x88 là đồ thừa Sicbo.
+  - Lõi hũ chung là một hũ mỗi game (`game.jackpot_pool` khoá `game_id`); Keno cần hai (JP6, JP8) ⇒ Q4.
+- **Đề xuất trình duyệt:** tỷ lệ cửa ~96 %, bảng vé 94–96 % (giữ mẫu 5 trúng 5 = ×400 của ảnh luật), thời lượng 5/35/3/22/8 s, hũ Mô hình A bản 2 sau bàn ảo,
+  9 câu hỏi ở `THIET-KE-KENO.md` §10. Chưa viết mã, chưa migration.
+
 ---
 
 ## 2026-11-05 — Aviator: hũ (bước 10, Mô hình A bản 2) + vá client #24 (hệ số dừng ở khung nổ)
@@ -244,9 +1247,6 @@ Mục mới nhất ở trên cùng.
   đã áp, quỹ 506 từ 50.000.000 lên 50.841.750 sau vài ván (trích chạy), 0 Error trong log gamehost 5 phút đầu, reconcile sạch
   (15.010 tài khoản, 646.699 giao dịch). Client #24 phát hành `a261c130b9bce68b → 6e93948c71adde36`. Chưa có lần nổ thật: mục 18–20 của
   `THIET-KE-AVIATOR.md` §17.7 để chủ dự án (nút đặt nổ ở trang admin Aviator).
-
----
-
 ## 2026-11-05 — Mini Slot lên production (`07d3f9d`, bản chạy `b45a06d`); số đo nhanh cho câu hỏi "5.000 người cùng lúc"
 
 - **Deploy:**

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Games.Slots;
 using Microsoft.Extensions.Logging;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
@@ -20,20 +21,38 @@ internal static class SlotMessages
 
     /// <summary>The spin may have been written: never "you lost", and never another attempt under a new key (CLAUDE.md rule 10).</summary>
     public const string OutcomeUnknown = "Chưa rõ kết quả lượt quay, vui lòng xem Lịch Sử Cược.";
+
+    /// <summary>X2 with no win to gamble: the window closes (ASX2View.ts:138-144).</summary>
+    public const string NothingToGamble = "Không còn tiền thắng để X2.";
+
+    /// <summary>A pick that may have been made: the balance tells, never a second pick under a new key.</summary>
+    public const string GambleOutcomeUnknown = "Chưa rõ kết quả X2, vui lòng xem số dư.";
 }
 
-/// <summary>The mini slots' requests on the minigame socket, as the zone table declares them (docs/THIET-KE-MINI-SLOT.md §7). 1301, 1303, 1305, 1308 and 10002: no path of the client sends them.</summary>
-internal sealed class SlotCommands(SlotSpinCommand spin, SlotSubscribeCommand subscribe, SlotLobbySubscribeCommand lobby)
+/// <summary>
+/// The slots' requests on the minigame socket, as the zone table declares them (docs/THIET-KE-MINI-SLOT.md §7,
+/// docs/THIET-KE-SLOT-LON.md §8). 1301, 1303, 1305, 1308 and 10002: no path of the client sends them.
+/// </summary>
+internal sealed class SlotCommands(
+    SlotSpinCommand spin,
+    SlotSubscribeCommand subscribe,
+    SlotLobbySubscribeCommand lobby,
+    SlotTrialCommand trial,
+    SlotGambleCommand gamble,
+    SlotGambleStopCommand stop)
 {
     /// <summary>
     /// Spins, per PLAYER over every socket: 5 at once, then one every 250 ms. A spin is a transaction on the house's row, and a
     /// player's fastest pace is one every half second (the reels and their pause, MiniPokerGameView.ts:174). Over it the
-    /// spin is answered, never dropped: an unanswered spin turns forever.
+    /// spin is answered, never dropped: an unanswered spin turns forever. A big slot's trial spin counts as a spin.
     /// </summary>
     public static readonly RequestBudget Spins = new("slot spins", 5, TimeSpan.FromMilliseconds(250), PerPlayer: true);
 
     /// <summary>Subscriptions, per socket: three windows after a LogIn, and one more each time a chip is clicked. Over it, dropped: the window keeps what it shows.</summary>
     public static readonly RequestBudget Subscriptions = new("slot subscriptions", 10, TimeSpan.FromSeconds(1));
+
+    /// <summary>X2's picks and stops, per PLAYER over every socket: a person picks a card a second at the most (the cards turn and the window waits).</summary>
+    public static readonly RequestBudget Gambles = new("slot gambles", 5, TimeSpan.FromMilliseconds(250), PerPlayer: true);
 
     public IReadOnlyList<ZoneCommand> Declared { get; } =
     [
@@ -42,15 +61,19 @@ internal sealed class SlotCommands(SlotSpinCommand spin, SlotSubscribeCommand su
         // Ordered, never Foldable: a fold answers one request for all, by the number alone, and these name different games.
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, SlotWire.Subscribe, QueueClass.Ordered, Subscriptions, RequiresLogin: true, subscribe),
         new ZoneCommand(SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbySubscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, lobby),
+        new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.Trial, QueueClass.Ordered, Spins, RequiresLogin: true, trial),
+        new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.Gamble, QueueClass.Ordered, Gambles, RequiresLogin: true, gamble),
+        new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.GambleStop, QueueClass.Ordered, Gambles, RequiresLogin: true, stop),
     ];
 }
 
 /// <summary>
 /// SPIN 1302, [6,"MiniGame","slotMachinePlugin",{cmd:1302,b,aid,ls,gid}] (MiniPokerGameView.ts:237-247): one ledger transaction,
 /// answered only once it has committed (CLAUDE.md rule 19). ALWAYS answered: the client has no clock on a spin, and a spin
-/// left unanswered turns forever.
+/// left unanswered turns forever. A big slot with X2 first pays the player's open gamble into the wallet: its window was
+/// closed with the X, which sends nothing (docs/THIET-KE-SLOT-LON.md Q11).
 /// </summary>
-internal sealed partial class SlotSpinCommand(SlotSpinStore store, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed partial class SlotSpinCommand(SlotSpinStore store, SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>Attempts of one order on an outcome not known, and the pause between them: the same key each time, so at most one is applied.</summary>
     private const int Attempts = 3;
@@ -74,6 +97,11 @@ internal sealed partial class SlotSpinCommand(SlotSpinStore store, TimeProvider 
         }
 
         var session = request.Session!;
+        if (wire.Machine.Gamble is not null && !await CollectOpenGambleAsync(request, wire.Machine.GameId, session.PlayerId, cancellationToken))
+        {
+            return request.Reply(SlotFrames.SpinRefused(game, SlotMessages.Busy));
+        }
+
         var (result, words) = await SpinAsync(request, wire.Machine.GameId, session.PlayerId, session.LoginId, stake, lines, cancellationToken);
         return request.Reply(result?.Taken is { } taken ? wire.Spun(taken) : SlotFrames.SpinRefused(game, words ?? Words(result!.Refusal!.Value)));
     }
@@ -83,6 +111,63 @@ internal sealed partial class SlotSpinCommand(SlotSpinStore store, TimeProvider 
         FrameValues.TryInteger(request.Body["gid"], out var game) && SlotWires.Of(game) is not null
             ? request.Reply(SlotFrames.SpinRefused(game, why == Unserved.OverBudget ? SlotMessages.TooFast : SlotMessages.Busy))
             : null;
+
+    /// <summary><c>b</c> a whole positive amount, <c>aid</c> the one asset, <c>ls</c> whole numbers. Which stakes and lines a version takes is its own to say, in the store.</summary>
+    internal static bool TryRead(JsonObject body, out long stake, out int[] lines)
+    {
+        lines = [];
+        if (!FrameValues.TryInteger(body["b"], out stake) || stake is < 1 or > MoneyLimits.MaxAbsoluteAmount
+            || !FrameValues.TryInteger(body["aid"], out var asset) || asset != SlotWire.Asset
+            || body["ls"] is not JsonArray named || named.Count > MostLines)
+        {
+            return false;
+        }
+
+        var read = new int[named.Count];
+        for (var i = 0; i < named.Count; i++)
+        {
+            if (!FrameValues.TryInteger(named[i], out var line) || line is < 0 or >= MostLines)
+            {
+                return false;
+            }
+
+            read[i] = (int)line;
+        }
+
+        lines = read;
+        return true;
+    }
+
+    /// <summary>
+    /// The player's open X2 of this game, paid into the wallet before the spin; false when that could not be settled, and
+    /// the spin is not tried: a spin never waits on an escrow whose fate is not known.
+    /// </summary>
+    private async Task<bool> CollectOpenGambleAsync(ZoneRequest request, short game, long playerId, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await gambles.CollectAsync(playerId, game, SlotGambleCollector.NextSpin, cancellationToken);
+                return true;
+            }
+            catch (Exception ex) when (ex is LedgerOutcomeUnknownException or LedgerUnavailableException || (ex is not OperationCanceledException && DatabaseErrors.IsTransient(ex)))
+            {
+                if (attempt == Attempts)
+                {
+                    Log.GambleNotCollected(request.Logger, game, ex);
+                    return false;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                Log.GambleCollectFailed(request.Logger, game, ex);
+                return false;
+            }
+
+            await Task.Delay(Pause, time, cancellationToken);
+        }
+    }
 
     /// <summary>
     /// The spin's fate, or the words of a fate not known. A spin is whole or not at all, so what no attempt could settle needs
@@ -157,32 +242,6 @@ internal sealed partial class SlotSpinCommand(SlotSpinStore store, TimeProvider 
         _ => SlotMessages.Busy,
     };
 
-    /// <summary><c>b</c> a whole positive amount, <c>aid</c> the one asset, <c>ls</c> whole numbers. Which stakes and lines a version takes is its own to say, in the store.</summary>
-    private static bool TryRead(JsonObject body, out long stake, out int[] lines)
-    {
-        lines = [];
-        if (!FrameValues.TryInteger(body["b"], out stake) || stake is < 1 or > MoneyLimits.MaxAbsoluteAmount
-            || !FrameValues.TryInteger(body["aid"], out var asset) || asset != SlotWire.Asset
-            || body["ls"] is not JsonArray named || named.Count > MostLines)
-        {
-            return false;
-        }
-
-        var read = new int[named.Count];
-        for (var i = 0; i < named.Count; i++)
-        {
-            if (!FrameValues.TryInteger(named[i], out var line) || line is < 0 or >= MostLines)
-            {
-                return false;
-            }
-
-            read[i] = (int)line;
-        }
-
-        lines = read;
-        return true;
-    }
-
     private static partial class Log
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "A spin of game {Game} was not attempted: its id could not be taken.")]
@@ -193,16 +252,22 @@ internal sealed partial class SlotSpinCommand(SlotSpinStore store, TimeProvider 
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Spin {Spin} of game {Game} stopped on an error nobody expected; its key may be applied.")]
         public static partial void SpinFailed(ILogger logger, short game, long spin, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "The open X2 of a player of game {Game} could not be paid out before a spin; the spin waits for the next click.")]
+        public static partial void GambleNotCollected(ILogger logger, short game, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "The open X2 of a player of game {Game} stopped on an error nobody expected before a spin.")]
+        public static partial void GambleCollectFailed(ILogger logger, short game, Exception exception);
     }
 }
 
 /// <summary>
 /// SUBSCRIBE 1300, [6,"MiniGame","slotMachinePlugin",{cmd:1300,gid}]: after a minigame LogIn, when a window opens and when a
 /// chip is clicked (MiniPokerGameView.ts:157,188,358). Answered with every stake's jackpot, and the lines of a version that
-/// takes them from here; the zone is told what changes from now on (1304). A closed game is answered too: its window stays
-/// usable, and its spin says why not.
+/// takes them from here; the zone is told what changes from now on (1304). A big slot tells the player's free spins and open
+/// X2 as well (ASFullScreenGameView.ts:758-791). A closed game is answered too: its window stays usable, and its spin says why not.
 /// </summary>
-internal sealed class SlotSubscribeCommand(SlotBoard board, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class SlotSubscribeCommand(SlotBoard board, SlotSpinStore spins, SlotGambleStore gambles, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
@@ -212,9 +277,21 @@ internal sealed class SlotSubscribeCommand(SlotBoard board, DatabaseWork databas
         }
 
         SlotBoardState state;
+        IReadOnlyList<SlotFreeSpinsLeft> freeSpins = [];
+        SlotGamblePlaying? gambling = null;
         try
         {
             state = await database.BoundedAsync(ct => board.CurrentAsync(ct), cancellationToken);
+            if (wire is IBigSlotWire)
+            {
+                var player = request.Session!.PlayerId;
+                var gameId = wire.Machine.GameId;
+                freeSpins = await database.BoundedAsync(ct => spins.ReadFreeSpinsAsync(player, gameId, ct), cancellationToken);
+                if (wire.Machine.Gamble is not null)
+                {
+                    gambling = await database.BoundedAsync(ct => gambles.ReadPlayingAsync(player, gameId, ct), cancellationToken);
+                }
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -230,7 +307,8 @@ internal sealed class SlotSubscribeCommand(SlotBoard board, DatabaseWork databas
         }
 
         watch.Follow(wire.Machine.GameId, state);
-        return request.Reply(wire.Subscribed(state.Of(wire.Machine.GameId)));
+        var jackpots = state.Of(wire.Machine.GameId);
+        return request.Reply(wire is IBigSlotWire big ? big.Subscribed(jackpots, freeSpins, gambling) : wire.Subscribed(jackpots));
     }
 
     /// <summary>Dropped: a window keeps what it shows.</summary>
@@ -264,5 +342,214 @@ internal sealed class SlotLobbySubscribeCommand(SlotBoard board, DatabaseWork da
 
         watch.Told(state);
         return state.Open.Count == 0 ? null : request.Reply(SlotFrames.LobbyJackpots(state.Open));
+    }
+}
+
+/// <summary>
+/// TRIAL 1307, [6,"MiniGame","slotMachinePlugin",{cmd:1307,b,aid,ls,gid}] (ASFullScreenGameView.ts:582-592): a spin of the
+/// trial stake, drawn and read as a real one but with no money, no row, no free spin and no X2 (docs/THIET-KE-SLOT-LON.md Q12);
+/// its bonus round shows, its pop shows the pool's seed. ALWAYS answered, like a spin: the reels turn until it is.
+/// </summary>
+internal sealed class SlotTrialCommand(SlotBoard board, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+{
+    private readonly IRandomSource _random = new CryptoRandomSource();
+
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || SlotWires.Of(game) is not IBigSlotWire wire)
+        {
+            return null;
+        }
+
+        var machine = wire.Machine;
+        if (!SlotSpinCommand.TryRead(request.Body, out var stake, out var lines) || machine.TotalBet(stake, lines) is null)
+        {
+            return request.Reply(BigSlotFrames.Refused(BigSlotWire.Trial, game, SlotMessages.InvalidBet));
+        }
+
+        SlotBoardState state;
+        try
+        {
+            state = await database.BoundedAsync(ct => board.CurrentAsync(ct), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // Whether the game is open is not known: no trial (CLAUDE.md rule 16), and still an answer.
+            return request.Reply(BigSlotFrames.Refused(BigSlotWire.Trial, game, SlotMessages.Busy));
+        }
+
+        if (state.Pools.FirstOrDefault(pool => pool.GameId == machine.GameId && pool.Stake == stake) is not { Open: true } pool)
+        {
+            return request.Reply(BigSlotFrames.Refused(BigSlotWire.Trial, game, SlotMessages.Maintenance));
+        }
+
+        var symbols = machine.Draw(_random);
+        var outcome = machine.Evaluate(symbols, stake, lines);
+        PickBonusRound? round = null;
+        long bonusWon = 0;
+        if (outcome.OpensBonus && machine.Bonus is { } bonus)
+        {
+            round = bonus.Draw(_random, outcome.BonusSymbols);
+            bonusWon = bonus.Pays(round, stake, lines.Length);
+        }
+
+        return request.Reply(wire.Trial(new SlotTrialSpin(stake, symbols, outcome.Lines, outcome.Won, outcome.Jackpot ? pool.Seed : 0, round, bonusWon)));
+    }
+
+    /// <summary>As a spin's: answered, never dropped.</summary>
+    public Closing? Refuse(ZoneRequest request, Unserved why) =>
+        FrameValues.TryInteger(request.Body["gid"], out var game) && SlotWires.Of(game) is IBigSlotWire
+            ? request.Reply(BigSlotFrames.Refused(BigSlotWire.Trial, game, why == Unserved.OverBudget ? SlotMessages.TooFast : SlotMessages.Busy))
+            : null;
+}
+
+/// <summary>
+/// X2 PICK 1306, [6,"MiniGame","slotMachinePlugin",{cmd:1306,gid,aid}] (ASX2View.ts:110-119): one card, one ledger transaction
+/// (docs/THIET-KE-SLOT-LON.md §5.2), answered once committed with <c>iid</c> and <c>crd</c>. A second click within the click
+/// window is the same click: not answered, its first answer is on its way.
+/// </summary>
+internal sealed partial class SlotGambleCommand(SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
+{
+    private const int Attempts = 3;
+
+    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(200);
+
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || SlotWires.Of(game) is not IBigSlotWire { Machine.Gamble: not null } wire)
+        {
+            return null;
+        }
+
+        if (!FrameValues.TryInteger(request.Body["aid"], out var asset) || asset != SlotWire.Asset)
+        {
+            return request.Reply(BigSlotFrames.Refused(BigSlotWire.Gamble, game, SlotMessages.NothingToGamble));
+        }
+
+        var session = request.Session!;
+        SlotGambleOrder order;
+        try
+        {
+            order = new SlotGambleOrder(await gambles.NextGambleIdAsync(cancellationToken), session.PlayerId, session.LoginId, wire.Machine.GameId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            Log.PickNotAttempted(request.Logger, game, ex);
+            return request.Reply(BigSlotFrames.Refused(BigSlotWire.Gamble, game, SlotMessages.Busy));
+        }
+
+        // The click is aimed once, at what it found when it came: every attempt after acts on that, never on what an earlier
+        // attempt made of it - an answer lost after its COMMIT would otherwise be a further pick nobody asked for (rule 10).
+        SlotGambleAim? aim = null;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                aim ??= await gambles.AimAsync(order, cancellationToken);
+                var result = await gambles.PickAsync(aim, cancellationToken);
+                return result.Picked is { } picked
+                    ? request.Reply(wire.Picked(picked))
+                    : result.Refusal == SlotGambleRefusal.TooSoon
+                        ? null
+                        : request.Reply(BigSlotFrames.Refused(BigSlotWire.Gamble, game, Words(result.Refusal!.Value)));
+            }
+            catch (Exception ex) when (ex is LedgerOutcomeUnknownException or LedgerUnavailableException || (ex is not OperationCanceledException && DatabaseErrors.IsTransient(ex)))
+            {
+                if (attempt == Attempts)
+                {
+                    Log.PickOutcomeUnknown(request.Logger, game, order.NewGambleId, ex);
+                    return request.Reply(BigSlotFrames.Refused(BigSlotWire.Gamble, game, SlotMessages.GambleOutcomeUnknown));
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                Log.PickFailed(request.Logger, game, order.NewGambleId, ex);
+                return request.Reply(BigSlotFrames.Refused(BigSlotWire.Gamble, game, SlotMessages.GambleOutcomeUnknown));
+            }
+
+            await Task.Delay(Pause, time, cancellationToken);
+        }
+    }
+
+    /// <summary>Over the budget: the window closes with a word.</summary>
+    public Closing? Refuse(ZoneRequest request, Unserved why) =>
+        FrameValues.TryInteger(request.Body["gid"], out var game) && SlotWires.Of(game) is IBigSlotWire { Machine.Gamble: not null }
+            ? request.Reply(BigSlotFrames.Refused(BigSlotWire.Gamble, game, why == Unserved.OverBudget ? SlotMessages.TooFast : SlotMessages.Busy))
+            : null;
+
+    private static string Words(SlotGambleRefusal refusal) => refusal switch
+    {
+        SlotGambleRefusal.GameClosed => SlotMessages.Maintenance,
+        SlotGambleRefusal.SessionEnded => SlotMessages.SessionEnded,
+        SlotGambleRefusal.InsufficientFunds => SlotMessages.InsufficientFunds,
+        _ => SlotMessages.NothingToGamble,
+    };
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "An X2 pick of game {Game} was not attempted: a gamble id could not be taken.")]
+        public static partial void PickNotAttempted(ILogger logger, long game, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "An X2 pick of game {Game} (gamble id {Gamble} if it started one): no attempt could settle its outcome; the balance tells.")]
+        public static partial void PickOutcomeUnknown(ILogger logger, long game, long gamble, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "An X2 pick of game {Game} (gamble id {Gamble} if it started one) stopped on an error nobody expected; its key may be applied.")]
+        public static partial void PickFailed(ILogger logger, long game, long gamble, Exception exception);
+    }
+}
+
+/// <summary>
+/// X2 STOP 1309, [6,"MiniGame","slotMachinePlugin",{cmd:1309,gid,aid}] (ASX2View.ts:213-223): the escrow into the wallet. The
+/// client reads no answer and refreshes its balance itself; what cannot be settled now, the next spin or the sweeper settles.
+/// </summary>
+internal sealed partial class SlotGambleStopCommand(SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
+{
+    private const int Attempts = 3;
+
+    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(200);
+
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || SlotWires.Of(game) is not IBigSlotWire { Machine.Gamble: not null } wire)
+        {
+            return null;
+        }
+
+        var player = request.Session!.PlayerId;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await gambles.CollectAsync(player, wire.Machine.GameId, SlotGambleCollector.Player, cancellationToken);
+                return null;
+            }
+            catch (Exception ex) when (ex is LedgerOutcomeUnknownException or LedgerUnavailableException || (ex is not OperationCanceledException && DatabaseErrors.IsTransient(ex)))
+            {
+                if (attempt == Attempts)
+                {
+                    Log.StopNotSettled(request.Logger, game, ex);
+                    return null;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                Log.StopFailed(request.Logger, game, ex);
+                return null;
+            }
+
+            await Task.Delay(Pause, time, cancellationToken);
+        }
+    }
+
+    /// <summary>Dropped: the client reads no answer, and the next spin or the sweeper pays the gamble out.</summary>
+    public Closing? Refuse(ZoneRequest request, Unserved why) => null;
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "An X2 stop of game {Game} could not be settled now; the next spin or the sweeper pays it out.")]
+        public static partial void StopNotSettled(ILogger logger, long game, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "An X2 stop of game {Game} stopped on an error nobody expected.")]
+        public static partial void StopFailed(ILogger logger, long game, Exception exception);
     }
 }

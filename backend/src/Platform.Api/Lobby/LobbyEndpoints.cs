@@ -94,6 +94,7 @@ public static partial class LobbyEndpoints
             // The mini slots' popups (LobbyEndpoints.Slots.cs).
             "fetchSlotMachineHistory" => SlotHistoryAsync(http, session, slots),
             "fetchTopSlotMachine" => SlotTopAsync(http, slots),
+            "fetchSlotJackpotHistory" => SlotPopsAsync(http, slots),
             // Trên Dưới's two popups (LobbyEndpoints.TrenDuoi.cs).
             "fetchUpdownBettingHistory" => TrenDuoiHistoryAsync(http, session, trenDuoi),
             "fetchSpinBoard" => TrenDuoiBoardAsync(http, trenDuoi),
@@ -120,7 +121,7 @@ public static partial class LobbyEndpoints
     /// </summary>
     private static async Task<object> JackpotHistoryAsync(PublicJackpots jackpots, IQueryCollection query, CancellationToken cancellationToken)
     {
-        if (!short.TryParse(query["gameId"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var game) || !jackpots.Games.Contains(game))
+        if (!short.TryParse(query["gameId"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var game) || !jackpots.HistoryGames.Contains(game))
         {
             return new Reply<JackpotHistoryData>(0, new JackpotHistoryData(0, []));
         }

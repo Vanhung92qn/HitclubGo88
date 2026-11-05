@@ -223,8 +223,9 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - Ván nổ: 5 lông trong 7 khoảnh khắc đầu; điểm nổ = số rút, nâng lên tối thiểu lông thứ 5 + 3 s; **mọi lệnh chưa chốt thắng ở điểm nổ**
   (client vẽ chúng thắng lúc `907`, BD:562-582); nghỉ sau ván dài thêm 7 s; đổi điểm nổ giữa chuyến bị từ chối.
 - Phần người thật trả trước giao dịch quyết toán, và cả trước giao dịch huỷ-hoàn của ván đã bay (người lái chết giữa chuyến).
-- Dây: `207`, `908`, `1963` — `HOP-DONG-AVIATOR.md` §12. 🔴 Không có trên `jackpot/all` và `fetchCardGameJackpot` của API: lần nổ
-  của Aviator có trước khi ván bay xong (`PublicJackpots.ToldInTheGameAlone`). Game nào quyết nổ trước khi kết quả lộ cũng phải vậy.
+- Dây: `207`, `908`, `1963` — `HOP-DONG-AVIATOR.md` §12. 🔴 Lần nổ của Aviator có trước khi ván bay xong
+  (`PublicJackpots.PoppedBeforeTheResult`): `jackpot/all` trả số hũ như game đã kể (ván nổ còn bay: số ván đó đã nổ, không phải mầm),
+  `fetchCardGameJackpot` không liệt kê nó. Game nào quyết nổ trước khi kết quả lộ cũng phải vậy.
 
 ### 13.6 Sun Rồng (501)
 
