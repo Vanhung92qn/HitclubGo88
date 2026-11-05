@@ -79,7 +79,8 @@ public sealed class ThuyCungMachine : ISlotMachine
     /// <summary>
     /// "Kho báu" (TC5, §16.1): 3–5 items on a run of 3 bottles, 6–9 on 4, 10–14 on 5 (16 at the most to click them all); a
     /// pearl holds 5, 8, 10 line stakes by the round's size; one of six pots, holding 60 to 400 line stakes, comes into 60%, 80%,
-    /// every round by size; 0 to 3 compasses.
+    /// every round by size; 0 to 3 compasses, weighed so the game returns the approved ~93.5% exactly (TC8, ThuyCungRtpTests:
+    /// 93.50%; review C9 found 50/30/15/5 gave 93.92%).
     /// </summary>
     public static readonly TreasureBonus Treasure = new(
         [
@@ -88,7 +89,7 @@ public sealed class ThuyCungMachine : ISlotMachine
             new TreasureBonus.Size(5, new WeightedSymbols((10, 3), (11, 3), (12, 2), (13, 1), (14, 1)), Pearl: 10, PotPercent: 100),
         ],
         pots: [60, 100, 120, 180, 250, 400],
-        compassWeights: [50, 30, 15, 5]);
+        compassWeights: [55, 28, 13, 4]);
 
     private static readonly WeightedSymbols[] Reels = [Reel, Reel, Reel, Reel, Reel];
 

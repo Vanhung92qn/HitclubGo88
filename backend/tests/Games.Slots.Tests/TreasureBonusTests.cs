@@ -66,6 +66,10 @@ public sealed class TreasureBonusTests
         Assert.False(Treasure.Holds(new PickBonusRound(1, [TreasureBonus.Pearl, TreasureBonus.Pearl]), 3));
         Assert.False(Treasure.Holds(new PickBonusRound(1, [.. Enumerable.Repeat(TreasureBonus.Pearl, 6)]), 3));
         Assert.False(Treasure.Holds(new PickBonusRound(5, [TreasureBonus.Compass, TreasureBonus.Compass, TreasureBonus.Compass, TreasureBonus.Compass, TreasureBonus.Pearl, TreasureBonus.Pearl]), 4));
+
+        // Five bottles always bring a pot (100%): a round of them without one is never drawn (review C9).
+        Assert.False(Treasure.Holds(new PickBonusRound(1, [.. Enumerable.Repeat(TreasureBonus.Pearl, 10)]), 5));
+        Assert.True(Treasure.Holds(new PickBonusRound(1, [.. Enumerable.Repeat(TreasureBonus.Pearl, 9), 6]), 5));
         Assert.Throws<ArgumentException>(() => Treasure.Pays(new PickBonusRound(1, [TreasureBonus.Pearl, 9, TreasureBonus.Pearl]), 100, 20));
     }
 

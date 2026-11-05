@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn C9: soát đối kháng Thủy Cung, RTP chỉnh về 93,50%, hướng dẫn thử (nhánh `game/bigslot`)
+
+- **Soát 1 vòng** (agent độc lập, chỉ đọc, `7196916..96bfe92`): **không lỗi CAO/TB trên đường tiền**. Agent viết bộ đối chiếu riêng từ hợp đồng §11.3–11.4
+  + TC1–TC6 chạy trên DLL thật: 3 tr lưới (nửa rút thật, nửa lệch cho hay gặp chai/sò/đinh ba; tập dòng ngẫu nhiên; ba mức) ⇒ 0 lệch ở tiền, `crd` từng
+  dòng, một lần nổ trên dòng đã chơi, dòng 5 đinh ba thứ hai ×30, sò lấy dòng tốt nhất, cỡ vòng; 252.261 vòng "Kho báu" ⇒ `Pays` = phép cộng của client,
+  không tra trượt, đọc lại như từ DB cùng bảng và tiền; đủ 309 dạng vòng `Draw` tạo được. Tràn số: lượt lớn nhất ~1,62 tỷ, mọi phép `checked`. X2 không
+  chạm tới được với 205 (`SlotCommands.cs:100`, 1306/1309, `SlotGambleStore`, admin). Đổi kiểu `ISlotMachine.Bonus` và quá tải `Describe` mới: mọi lớp
+  khớp chữ ký.
+- **4 điểm thấp, đã xử:**
+  1. Bảng tổng "Kho báu" của client nhân la bàn **đã mở** (`MIBBonusView.ts:206, 270, 287`): hết giờ còn la bàn chưa mở thì bảng hiện thiếu, tiền vẫn
+     đúng. Ghi tật client §14 mục 10, sửa câu §11.7, sửa bước 3 của hướng dẫn §16.3 (bản đầu sẽ làm chủ tưởng lỗi); ba cách ở thiết kế §16.4 **chờ chủ**.
+  2. **RTP thật là 93,92%**, không phải 93,81% (mô phỏng) — và nó **tính chính xác được**: chai, sò, đinh ba đếm trên dòng chỉ theo ô của chính chúng
+     ⇒ duyệt 2¹⁵ cách. Bài cũ chấp nhận 89,2–98,3% nên không bắt được. Chỉnh trọng số la bàn 50/30/15/5 → **55/28/13/4** (cuộn, bảng trả, giá ngọc/hũ
+     giữ nguyên): tổng **93,503%** = dòng 83,129% + "Kho báu" 9,018% + hũ 1,356% (cả chuỗi lượt miễn phí, ×1,0893); vòng mở 1/126,4 lượt; μ = 0,0820;
+     nổ 1/102.068; "Kho báu" đáng 197,15 / 313,46 / 461,54 mức dòng. `ThuyCungRtpTests` giờ ghim tổng **chính xác qua `Evaluate` thật** (không còn dựa
+     mô phỏng); mô phỏng 1 tr lượt chỉ đối chiếu: 93,40% ± 0,76%. Số của mục C1 bên dưới là trước khi chỉnh.
+  3. Câu `mX = Σ crd + m (+ hũ nếu nổ)` của hợp đồng đọc thành cộng hũ hai lần — sửa: dòng nổ đã mang tiền hũ trong `crd`.
+  4. `TreasureBonus.Holds` lỏng hơn `Draw` (nhận vòng 5 chai không hũ dù 100% có hũ) — siết: cỡ 100% phải có hũ, cỡ 0% không có. Ghi nhận thêm: xếp
+     hạng theo cả lượt áp cho mọi bản có vòng thưởng, kể cả 204 (client 204 không gọi `fetchTopSlotMachine`, người chơi không thấy khác).
+- **Hướng dẫn thử** Thủy Cung 11 bước: thiết kế §16.3 (sau khi lead gộp, deploy, mở 205).
+- **Kiểm:** `Games.Slots.Tests` 127/127. **Đột biến:** la bàn về 50/30/15/5 ⇒ ĐỎ (bài tính chính xác); bỏ luật hũ của `Holds` ⇒ ĐỎ
+  (`TreasureBonusTests`); cả hai khôi phục từng byte. Bài DB và socket của C3–C8 tính tiền từ chính vòng nên không đổi theo trọng số.
+
+---
+
 ## 2026-11-06 — Slot lớn C8: Thủy Cung trên trang admin Mini Slot (nhánh `game/bigslot`)
 
 - **Việc** (TC10): 205 là game thứ năm của trang Mini Slot. Ảnh ký hiệu **thật** của client chép nguyên byte: `public/minislot/thuycung/symbol-<mã>-….png`

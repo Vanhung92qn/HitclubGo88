@@ -412,4 +412,38 @@ từ chính vòng đó.
 | **C6** | REST: xếp hạng 205 (cả lượt, "Nổ Hũ" / "Kho Báu" / "Thắng"), lịch sử cược, lịch sử hồ sơ "Thủy Cung" mã `TC` | Bài API: xếp hạng, lịch sử, hồ sơ | — |
 | **C7** | Đối soát, nén: dùng lại lõi họ | Một buổi chơi 205 đối soát sạch | — |
 | **C8** | Admin: 205 vào trang Mini Slot với ảnh ký hiệu thật, nút nhanh, auto thua; `AutoLose.tsx`, `Games.tsx` | `tsc --noEmit`, `vite build`; bài admin đọc 205 | — |
-| **C9** | Soát đối kháng 1 vòng trên mã tiền mới; hướng dẫn thử (thêm vào §15); memory | Biên bản trong `NHAT-KY` | — |
+| **C9** | Soát đối kháng 1 vòng trên mã tiền mới; hướng dẫn thử (§16.3); memory | Biên bản trong `NHAT-KY` | — |
+
+### 16.3 Thử Thủy Cung như người chơi (cho chủ dự án)
+
+Thử được **sau khi** lead gộp, deploy và mở công tắc 205 ("Công tắc game" → Thủy Cung); tới lúc đó 205 đóng. Dùng tài khoản thử của chủ dự án; cần gạt
+chỉ chạy khi đăng ký công khai đóng. Lệnh ép đặt ở trang admin **Mini Slot → Thủy Cung → Lệnh cho lượt kế tiếp** (gõ tên đăng nhập, "Đặt ký hiệu",
+bấm nút nhanh, "Đặt lệnh"; hoặc chế độ "Nổ hũ"); mỗi lệnh áp đúng một lượt kế của tài khoản đó. "Kho báu": 3 chai mở 3–5 vật (ngọc 5 × mức dòng), 4 chai
+6–9 vật (ngọc 8), 5 chai 10–14 vật (ngọc 10); la bàn +1 hệ số (tối đa 3); một hũ 60–400 × mức dòng.
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 1 | Vào Thủy Cung từ sảnh, mức 100, đủ 20 dòng, quay vài lượt | 20 đường đúng hình nút chọn dòng; ba hũ 500K / 5 tr / 50 tr, hũ 100 nhích 20 mỗi lượt (1% của 2.000); số dư trừ đúng 2.000 một lượt |
+| 2 | Ép "4 linh vật hàng giữa (×20)", quay mức 100, 20 dòng | Thắng 2.000 ở dòng 1; "Lịch Sử Cược" ghi mức 100, 20 dòng, tổng cược 2.000, tiền 2.000, vẽ đúng dòng |
+| 3 | Ép "3 Bonus hàng giữa", quay, bấm mở **hết** các vật | Dòng 1 thắng 100 rồi mở "Kho báu"; mỗi lần bấm mở vật kế; bảng tổng = Σ giá × 100 × (1 + số la bàn); số dư tăng đúng 100 + bảng tổng. Lần khác để hết 15 s không bấm: số dư vẫn tăng đủ và `mX` đúng, nhưng bảng tổng chỉ nhân la bàn đã mở nên có thể hiện ít hơn (tật client §14 mục 10, không phải lỗi tiền) |
+| 4 | Ép "4 Free hàng giữa", quay ở 10 dòng, rồi quay tiếp (chọn 20 dòng) | Được 5 lượt miễn phí; các lượt sau không trừ tiền và chơi đúng 10 dòng của lượt trúng; lịch sử ghi tổng cược 0. Trúng thêm đúng 1 lượt giữa chuỗi thì client đếm hụt một (tật client §14.5 hợp đồng, chỉ hiển thị) |
+| 5 | Ép "Nổ hũ" (chế độ "Nổ hũ"), quay | Màn NỔ HŨ đếm tới `mX` = cả lượt; nhận đúng số hũ đang hiện; hũ về mầm |
+| 6 | Bấm quay thử | Không trừ tiền, không có trong lịch sử; "Kho báu" / nổ hũ của lượt thử chỉ để xem |
+| 7 | Mở bảng xếp hạng (nút Vinh danh ở thanh trên, hoặc "lịch sử hũ" trong cài đặt) | Lượt lớn nhất theo cả lượt (dòng + Kho báu + hũ); "Loại": "Nổ Hũ", "Kho Báu" hoặc "Thắng" |
+| 8 | Hồ sơ → Lịch sử chơi | Dòng "Thủy Cung", mã `#TC…`; lượt miễn phí "Quay miễn phí"; lượt có Kho báu "…, vòng thưởng"; trúng sò "…, +5 lượt miễn phí" |
+| 9 | Trang admin Mini Slot, ô Thủy Cung | Ảnh ký hiệu thật của game; không có ô X2, không có bot; khung "Lượt miễn phí · Kho báu" đếm đúng; lãi lỗ hôm nay khớp ví |
+| 10 | Admin → Auto thua: đặt Thủy Cung 100%, quay vài lượt, đặt lại 0 | Các lượt đó không trúng gì: không dòng, không Kho báu, không lượt miễn phí, không nổ |
+| 11 | Admin → Đối soát, chạy một lần | Sạch |
+
+Sai ở đâu thì gửi lại số hàng, tên tài khoản, giờ (giờ Việt Nam) và ảnh màn hình. Tật client đã biết của Thủy Cung (không phải lỗi server, chỉ hiển thị): hợp đồng §14 mục 5–10 — vd. vào game khi còn lượt miễn phí treo thì lượt quay đầu hiện như vừa trúng; lượt trúng lượt miễn phí không hiện tiền thắng của chính nó.
+
+### 16.4 Đề xuất chờ chủ dự án (soát C9, 2026-11-06) — CHƯA làm
+
+Bảng tổng "Kho báu" của client nhân với các la bàn **đã mở**, nên hết giờ mà còn la bàn chưa mở thì bảng hiện ít hơn số tiền thật (hợp đồng §14 mục 10;
+ví và `mX` vẫn đúng). Hai cách, người chơi đều thấy khác nên chờ chủ chọn:
+
+| Cách | Làm gì | Được / mất |
+|---|---|---|
+| **A** (đề xuất) | Vá client (nhánh `bigslot/client`): `showTotalWinAfter` nhân `multiRateLast` (= `MG.rate`, hệ số cuối server gửi sẵn) thay vì `multiRate` | Bảng luôn bằng tiền nhận; một dòng client, kiểm bằng client thật; lead phát hành |
+| B | Server xếp la bàn lên đầu `items` | Không đụng client; người bấm đủ số la bàn thì khớp, không bấm (tự quay) vẫn lệch; mất bất ngờ "la bàn ở giữa" |
+| C | Giữ nguyên | Không làm gì; chủ biết bảng có thể hiện thiếu |

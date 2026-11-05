@@ -291,10 +291,13 @@ trúng thêm ≥ 2 lượt thì tổng tạm "TỪ LƯỢT QUAY MIỄN PHÍ" v�
   `id = −1` la bàn ⇒ hệ số **+1** (bắt đầu 1); `id = 0` ngọc ⇒ hiện `b2 × mức dòng × hệ số đang có`; `id ≥ 1` hũ ⇒ mở màn 2.
 - Màn 2: 6 hũ; hũ được chọn hiện `b2 × mức dòng × hệ số`, năm hũ kia hiện số giả ×1 hoặc ×2 của nó, mờ (`:220-249`;
   `TC/MIBBonusItemView2.ts:53-74`); rồi về màn 1.
-- Kết thúc khi mở hết `items` hoặc hết 15 s đếm ngược (đếm ngược **kết thúc** vòng, không tự mở). Bảng tổng (`:280-289`) = Σ `b2` của **mọi** vật ×
-  mức dòng (`getBet`, `TC:240-242`) × hệ số cuối, chữ "TỪ KHO BÁU VỪA RỒI"; rồi `finishedBonus` hiện `mX` (`TC:288`). `MG.m` ghi vào nhãn bị bảng tổng
-  ghi đè (`PF:26116`, `PF:20312`): **không bao giờ thấy**. Hơn 16 vật thì không bấm hết được: đồng hồ kết thúc.
-- Để màn khớp: `m = mức dòng × (1 + số la bàn) × Σ b2` (mọi vật), `mX = Σ crd + m` (+ hũ nếu nổ); `b2` nguyên (client in tích thô).
+- Kết thúc khi mở hết `items` hoặc hết 15 s đếm ngược (đếm ngược **kết thúc** vòng, không tự mở: `:270`). Bảng tổng (`:280-289`) = Σ `b2` của **mọi**
+  vật × mức dòng (`getBet`, `TC:240-242`) × `multiRate` — hệ số **đang có**: 1 + số la bàn **đã mở** (`:206, 287`), không phải `MG.rate` (đọc vào
+  `multiRateLast` rồi bỏ, `:131`); chữ "TỪ KHO BÁU VỪA RỒI"; rồi `finishedBonus` hiện `mX` (`TC:288`). Hết giờ mà còn la bàn chưa mở thì bảng hiện
+  thiếu (§14 mục 10). `MG.m` ghi vào nhãn bị bảng tổng ghi đè (`PF:26116`, `PF:20312`): **không bao giờ thấy**. Hơn 16 vật thì không bấm hết được:
+  đồng hồ kết thúc.
+- Để màn khớp: `m = mức dòng × (1 + số la bàn) × Σ b2` (mọi vật) — bảng tổng bằng `m` khi mọi la bàn đã mở; `mX = Σ crd + m`, dòng nổ hũ có `crd` là
+  tiền hũ (không cộng hũ lần nữa); `b2` nguyên (client in tích thô).
 
 ### 11.8 Nổ hũ
 
@@ -354,6 +357,9 @@ Không vá trong đợt này trừ khi chủ dự án muốn (`THIET-KE-SLOT-LON
    không hiện tiền thắng của chính nó (§11.6).
 9. Thủy Cung: 1300 `fss` không bao giờ khớp lúc vào game (mức cược còn 0, `TC:197, 465-468`; `showMain` còn đặt lại số đếm, `TC:529`) ⇒ lượt miễn phí
    đang treo hiện ra ở lượt quay đầu như vừa trúng.
+10. Thủy Cung: bảng tổng "Kho báu" nhân với hệ số của các la bàn **đã mở** (`TC/MIBBonusView.ts:206, 270, 287`): hết 15 s mà còn la bàn chưa mở thì
+   bảng hiện ít hơn `m` (vd. vật `[-1, 0, 3]` ở mức 100 không bấm: server trả `(5 + 120) × 100 × 2` = 25.000, bảng in 12.500). Tiền đúng: ví nhận đủ
+   `m`, `mX` hiện sau đó đúng. Tự quay mà không bấm thì luôn hệ số 1. Vá được ở client (đề xuất, `THIET-KE-SLOT-LON.md` §16.4) — soát C9, 2026-11-06.
 
 ## 15. Chưa có nguồn — đề xuất ở `THIET-KE-SLOT-LON.md` §2
 

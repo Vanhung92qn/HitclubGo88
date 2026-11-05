@@ -140,10 +140,13 @@ public sealed class TreasureBonus : ISlotBonus
 
         var compasses = round.Items.Count(item => item == Compass);
         var pots = round.Items.Count(item => item >= 1);
+        // A pot always comes into a size whose chance is 100%, never into one whose chance is 0 (review C9: Holds was looser).
         return compasses <= MostCompasses
             && compasses < round.Items.Count
             && _compassWeights[compasses] > 0
             && pots <= 1
+            && (pots == 1 || size.PotPercent < 100)
+            && (pots == 0 || size.PotPercent > 0)
             && round.Items.All(item => item is Compass or Pearl || (item >= 1 && item <= _pots.Length))
             && round.Multiplier == 1 + compasses;
     }
