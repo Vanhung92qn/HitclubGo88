@@ -206,7 +206,9 @@ public sealed class KenoHistoryStore(NpgsqlDataSource dataSource, short gameId)
 
     /// <summary>
     /// A page of the game's popped jackpots, both tiers, newest first, each with its <paramref name="winnersEach"/> largest shares, and how many pops
-    /// there are: the history popup's (docs/HOP-DONG-KENO.md §7.4).
+    /// there are: the history popup's (docs/HOP-DONG-KENO.md §7.4). 🔴 Only pops whose round is settled (or gone with the compaction, which takes ended
+    /// rounds alone): a round pops at its CLOSE, and its row holds the round's ten balls — listed before the settlement, the popup would show them
+    /// before they fall (<see cref="PoppedAndSettled"/>).
     /// </summary>
     public async Task<(IReadOnlyList<KenoJackpotRecord> Pops, long Count)> ReadJackpotHistoryAsync(int skip, int limit, int winnersEach, CancellationToken cancellationToken)
     {
@@ -214,18 +216,18 @@ public sealed class KenoHistoryStore(NpgsqlDataSource dataSource, short gameId)
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(winnersEach, 1);
         long count;
-        await using (var counting = dataSource.CreateCommand("SELECT count(*) FROM game.jackpot_pop AS p WHERE p.game_id = ANY ($1) AND p.status = 2", ReadStatement))
+        await using (var counting = dataSource.CreateCommand($"SELECT count(*) FROM game.jackpot_pop AS p WHERE {PoppedAndSettled}", ReadStatement))
         {
             counting.Parameters.Add(Pools());
             count = (long)(await counting.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0L);
         }
 
         await using var command = dataSource.CreateCommand(
-            """
+            $"""
             SELECT p.id, p.game_id, p.gn, p.decided_at, p.amount, r.balls
               FROM game.jackpot_pop AS p
               LEFT JOIN game.keno_jackpot_round AS r ON r.pop_id = p.id
-             WHERE p.game_id = ANY ($1) AND p.status = 2
+             WHERE {PoppedAndSettled}
              ORDER BY p.id DESC
              LIMIT $2 OFFSET $3
             """,
@@ -305,6 +307,10 @@ public sealed class KenoHistoryStore(NpgsqlDataSource dataSource, short gameId)
 
         return [.. pops.Select(pop => new KenoJackpotRecord(pop.Id, pop.Tier, pop.Gn, pop.At, pop.Amount, pop.Balls, winners[pop.Id]))];
     }
+
+    // A pop of the game's pools ($1) whose round is settled, or no longer there: the compaction removes ended rounds only, and a closed round only settles.
+    private static readonly string PoppedAndSettled =
+        $"p.game_id = ANY ($1) AND p.status = 2 AND NOT EXISTS (SELECT 1 FROM game.keno_round AS k WHERE k.id = p.round_id AND k.status <> {(short)KenoRoundStatus.Settled})";
 
     private NpgsqlParameter Pools() =>
         new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = KenoJackpots.PoolsOf(GameId).ToArray() };

@@ -406,7 +406,8 @@ làm tròn xuống, phần lẻ theo dư lớn nhất). Ván thường vẫn né
 - **Host:** `KenoJackpot` (chốt LAB của game 415, đồng hồ đọc lúc ván bắt đầu và sau trả thưởng — không đọc giữa chừng để đồng hồ không lộ lần nổ trước khi bi
   rơi), người lái truyền `ShownToTheClose`, khung `ja` (tsu/nlr/pfe), `jpd` (pse, dòng người pha 3/4), `jpw`+`jpn`+`jpp`+`ja` (pfe), `jpw`+`ja` (dòng người pha 4);
   tiền /100 của `jpw`/`jpp` viết để `Math.floor(100 × Number(…))` của client ra đúng xu (`KenoFrames.ExactHundredths`: 52.584.007 viết "525840.07" thì client đọc
-  52.584.006). REST `jackpothistory/rng` nay **cần token** (đánh dấu `isCU`; client luôn gửi).
+  52.584.006). REST `jackpothistory/rng` nay **cần token** (đánh dấu `isCU`; client luôn gửi) và chỉ liệt kê lần nổ của ván đã quyết toán (sửa sau gộp: lần nổ ghi
+  lúc khoá, dòng mang 10 bi của ván).
 - **Admin / worker:** endpoint `POST /api/admin/games/{id}/keno-jackpot` (`KenoResultAdmin.AskJackpotAsync`, từ chối `disabled` khi hũ tắt — lệnh không ai đọc sẽ
   đứng mãi); khối "Hũ JP6 · JP8" ở `Keno.tsx`; worker `jackpot-pop 415 --gate 6|8` (`KenoJackpotAsker`, khác thiết kế ghi `4156/4158`: công tắc là của game 415).
 - **Compose:** `Jackpot__Games__415__Enabled: "false"` — làn không bật tính năng; chủ dự án đổi `"true"` khi thử.

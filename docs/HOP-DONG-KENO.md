@@ -327,7 +327,8 @@ data.statistic           [khối 50, khối 100, khối 150] theo chỉ số (kh
 
 Tham số **`serviceId`**`=ktrng_3995` (không phải `gameId`), `from=(trang−1)×4`, `size=4`, `type=GRAND-MAJOR`; token (PJ:164-196; CFG:119-122). Thân rỗng ⇒ lỗi;
 `data` rỗng ⇒ "Chưa có dữ liệu Lịch Sử Hũ.". Server (bước I) **đòi token** như Roulette — thiếu/sai ⇒ 401 không thân (popup báo lỗi dữ liệu) — vì `isCU` là của
-người gọi; `gn` viết `"#<số ván>"` như mọi REST của Keno.
+người gọi; `gn` viết `"#<số ván>"` như mọi REST của Keno. 🔴 Chỉ liệt kê lần nổ của ván **đã quyết toán**: lần nổ ghi lúc khoá, dòng mang 10 bi của ván — liệt kê
+sớm hơn là lộ bi trước khi rơi.
 
 ```
 total                    SỐ ở GỐC thân (không trong data); trang = ceil(total/4)              PJ:233, 318

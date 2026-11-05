@@ -95,6 +95,31 @@ public sealed class KenoJackpotTests(PostgresFixture fixture)
         Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
     }
 
+    /// <summary>
+    /// 🔴 The history lists a pop only once its round is settled: the round pops at its close, and the pop's row holds the round's ten balls — listed
+    /// then, the popup would show them before they fall (the lead's sweep of 2026-11-06 found it). Settled: the row, its balls, its winner's numbers.
+    /// </summary>
+    [Fact]
+    public async Task The_history_lists_a_pop_only_once_its_round_is_settled()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, lease, round, player, pop) = await PopOnAPlayerAsync(db);
+        var history = new KenoHistoryStore(db.App, KenoWorld.GameId);
+
+        var (closed, closedCount) = await history.ReadJackpotHistoryAsync(0, 4, 25, Ct);
+        Assert.Empty(closed);
+        Assert.Equal(0L, closedCount);
+
+        await world.SettleAsync(lease, round.Id, Ct);
+        var (settled, settledCount) = await history.ReadJackpotHistoryAsync(0, 4, 25, Ct);
+
+        Assert.Equal(1L, settledCount);
+        var row = Assert.Single(settled);
+        Assert.Equal((pop.Id, JackpotTier.Six, round.Gn, pop.Amount!.Value), (row.PopId, row.Tier, row.Gn, row.Amount));
+        Assert.Equal((await world.Store.ReadRoundAsync(round.Id, Ct))!.Balls!.Order, row.Balls!);
+        Assert.Equal(OneToSix, Assert.Single(row.Winners, winner => winner.PlayerId == player.Id).Numbers!);
+    }
+
     /// <summary>A settlement that died once the shares' transfer had committed is run again: the transfer is found applied under the pop's key.</summary>
     [Fact]
     public async Task A_settlement_run_again_after_the_shares_were_paid_does_not_pay_them_again()

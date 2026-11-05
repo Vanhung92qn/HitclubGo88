@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno: lịch sử hũ chỉ liệt kê lần nổ của ván đã quyết toán (sửa lộ 10 bi trước khi rơi); bài học mã hũ ≠ gid
+
+- **Lỗi (của làn, quét lại sau khi lead sửa lịch sử chơi ở `8b9a36f`):** ván nổ hũ ghi lần nổ ngay lúc KHOÁ (đầu pha 2); `KenoHistoryStore.ReadJackpotHistoryAsync`
+  liệt kê mọi lần nổ `status = 2` ⇒ `jackpothistory/rng` trả dòng của ván đang quay kèm `extDt.result` = 10 bi của ván — mở popup "Lịch sử hũ" giữa pha 2–3 là thấy
+  kết quả trước khi bi rơi (khoảng 25 s; vi phạm §4.8 "bi rời DB không trước pha 3" và lời hứa của chính tệp "chỉ khi đã quyết toán"). Chưa xảy ra trên prod:
+  hũ 415 đang TẮT, 0 lần nổ.
+- **Sửa:** điều kiện chung `PoppedAndSettled` cho cả câu đếm và câu trang: lần nổ chỉ hiện khi ván của nó đã quyết toán (hoặc không còn — nén P7b chỉ bỏ ván đã
+  xong). `ReadRoundJackpotAsync` (người kể đọc ở pha 4, ván đã quyết toán) giữ nguyên.
+- **Kiểm:** bài PG mới `The_history_lists_a_pop_only_once_its_round_is_settled` (ván đã khoá: 0 dòng, đếm 0; quyết toán xong: 1 dòng, đúng 10 bi, đúng số vé người
+  trúng); `KenoJackpotTests` + `KenoHistoryTests` 17/17; `KenoGatewayTests` (nổ JP6 qua socket, đường dùng chung) 2/2. **Đột biến:** bỏ điều kiện ⇒ bài mới ĐỎ.
+- **Quét cùng hình dạng (mã hũ 4156/4158 ≠ gid):** mọi hàm SQL và kho khác đọc `game.jackpot_pop`/`jackpot_pool` đều lọc theo gid của chính game (Rồng Hổ, Roulette,
+  Aviator, Xóc Đĩa, Bầu Cua) ⇒ không gặp mã hũ Keno. Danh sách hũ ở sảnh và route lịch sử hũ chung (`PublicJackpots`) lấy gid từ `JackpotSwitch.On` ⇒ 415 không có
+  dòng hũ nào ⇒ Keno không hiện, không lỗi. Chỗ duy nhất đọc mọi game là lịch sử chơi ở hồ sơ (`HistoryRounds.JackpotPopsAsync`) — lead đã sửa; nó chỉ có dòng
+  khi giao dịch trả suất đã ghi (lúc quyết toán, sau khi bi rơi) nên không lộ.
+- **Bài học:**
+  - Thiết kế I-1 đã ghi rủi ro "mã hũ không phải gid", nhưng làn chỉ quét chỗ ĐỌC HŨ (đồng hồ, công tắc), không quét chỗ ĐỌC LẦN NỔ dùng chung ⇒ e2e kiểm popup lịch
+    sử hũ của Keno mà không mở "Lịch sử chơi" ở hồ sơ sau lần nổ. Lần sau: một mã mới ghi vào bảng dùng chung ⇒ `git grep` mọi chỗ đọc bảng đó, và e2e mở mọi
+    màn hiện dòng đó.
+  - Một bản ghi được ghi lúc khoá mà mang kết quả ván thì mọi đường đọc ra ngoài phải chờ quyết toán (khuôn `PublicJackpots.PoppedBeforeTheResult` của Aviator).
+  - 🔴 Phép kiểm từng nói dối: khôi phục tệp đột biến bằng `mv` bản sao cũ ⇒ giờ sửa CŨ hơn DLL vừa dựng ⇒ MSBuild không biên dịch lại ⇒ bài vẫn chạy mã đột biến
+    (bài còn đỏ sau khi "khôi phục"). Khôi phục bằng cách ghi lại tệp (giờ mới) hoặc `touch` rồi dựng.
+
 ## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy hũ Keno luôn". Nhánh `game/keno` `bbcdacc`: bước I `f5a6f28` + tài liệu.
