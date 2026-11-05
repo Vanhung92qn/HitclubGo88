@@ -157,13 +157,14 @@ public static class SunRongFrames
     /// <summary>
     /// A bet taken, for its own player ONLY: <c>m</c> sets the gold on whoever reads it, uid unread (SDBViewController.ts:430-444).
     /// <c>bs</c> holds totals — the client sets each button to its <c>b</c> (SDBBetButton.ts:196-203). The answer to a rebet (1953)
-    /// too: the client ignores 1953's own body (SDBViewController.ts:728).
+    /// too: the client ignores 1953's own body (SDBViewController.ts:728). No balance known: <c>m</c> is −1, and the client keeps its
+    /// label (docs/HOP-DONG-SUN-RONG.md §5.3).
     /// </summary>
-    public static JsonArray BetTaken(IReadOnlyList<SunRongOwnStake> totals, long balance) => Frame(new JsonObject
+    public static JsonArray BetTaken(IReadOnlyList<SunRongOwnStake> totals, long? balance) => Frame(new JsonObject
     {
         ["cmd"] = Int(SunRongWire.Bet),
         ["bs"] = OwnTotals(totals, "b"),
-        ["m"] = Int(Money(balance)),
+        ["m"] = Int(balance is { } gold ? Money(gold) : -1),
     });
 
     /// <summary>UPDATE_SESSION_INFO (SDBViewController.ts:717-727): floating words and the gold, set as said — a void's refund.</summary>

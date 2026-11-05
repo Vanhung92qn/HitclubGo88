@@ -95,6 +95,23 @@ Mục mới nhất ở trên cùng.
   nhận tham chiếu 20. Tệp dùng chung (chỉ thêm dòng): `HistoryRounds.cs`, `GameHistory.cs`, `GameHistoryTests.cs`. `game-status` và công tắc
   đã có từ bước 3; `game-probe` hỏi game từ DB, không sửa — nhịp Sun Rồng (đóng → quyết toán ≤ 28,5 s, quyết toán → ván kế ≤ 17 s) dưới
   ngưỡng "đứng yên" 30 s của probe. Kiểm: `GameHistoryTests` 38/38 (bài Sun Rồng: ván thắng một dòng, ván hoàn không có dòng).
+- **Soát đối kháng vòng 1** (agent độc lập, chỉ đọc mã, đường tiền + kết quả ẩn): **1 lỗi tiền mức cao**, đã sửa:
+  1. 🔴 Lệnh cược dựng `SunRongBetRequest(Guid.NewGuid(), …)` **trong** lambda của `SunRongRetry` ⇒ mỗi lần thử một khoá mới: COMMIT
+     qua mà mất câu trả lời (`LedgerOutcomeUnknownException`) thì lần thử sau cược **lần nữa** (tới 3 lần), sổ vẫn cân nên không phép
+     đối soát nào thấy. Sửa: dựng lệnh một lần ngoài vòng thử (`SunRongCommands.cs`). Bài mới: kho bọc cho lần cược đầu COMMIT thật rồi
+     ném "không rõ" ⇒ đúng một giao dịch Bet, một dòng cược, câu trả lời tổng 10.000. Đột biến (đưa `Guid.NewGuid()` về lambda) ⇒ đỏ.
+     Bài store/đua không thấy được vì dùng chung một đối tượng lệnh và mọi điểm lỗi của sổ cái nằm **trước** COMMIT. Quét cùng hình
+     dạng: Aviator khoá theo (ván, người, ô), các game lô giữ khoá qua các lần thử ⇒ chỉ Sun Rồng mắc.
+  2. (lộ kết quả, ngủ tới bước 8) người kể đọc số hũ ở ván thấy lần đầu đang quay (`_toldPot < 0`) ⇒ ván nổ sẽ lộ mầm hũ trước `1956`.
+     Sửa: không bao giờ đọc hũ khi ván đang quay; chưa đọc thì `1950` bỏ `jackpotAmount`.
+  3. (đối soát) "không cược sau đóng" so với `closed_at` gần như không bao giờ có gì để bắt ⇒ so với `closes_at` (hạn cược): bắt được
+     cược lọt giữa hạn và lúc người lái đóng. Bài đổi: cược đặt đúng lúc `closes_at` bị báo.
+  7. (thấp) cược tìm thấy đã vào mà đọc số dư lỗi ⇒ trước đây ném lỗi, không trả lời ⇒ giờ trả `1952` với `m = -1` (client giữ nhãn tiền,
+     hợp đồng §5.3); bài vàng thêm ca này.
+  - Không sửa, ghi lại: (4) đối soát chưa so tiền **từng người** của giao dịch Bet/Settle với dòng cược/vị thế (Rồng Hổ cùng khoảng hở;
+    cần tính tới nén P7b); (5) chưa có trần tổng tiền trả **cả ván** ≤ 2^53 − 1 — không với tới với trần 100 tr/màu; (6) mọi cược của
+    một ván xếp hàng ở dòng ký quỹ (như Aviator) — nghẽn chỉ khi đông người thật.
+  - Kiểm sau sửa: socket Sun Rồng 10/10, khung dây 27/27, đối soát Sun Rồng 11/11 (bài cược đúng lúc hạn cược). Đột biến lỗi 1 (khoá mới mỗi lần thử) ⇒ bài mất câu trả lời đỏ: đỏ 20.000, số dư trừ hai lần.
 
 ---
 

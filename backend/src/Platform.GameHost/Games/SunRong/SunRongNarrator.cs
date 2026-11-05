@@ -326,7 +326,9 @@ internal sealed partial class SunRongNarrator(
 
             var unfinished = !first && _stage is not (Stage.Finished or Stage.Refunded);
             var results = await database.BackgroundAsync(token => history.ReadLastResultsAsync(SunRongWire.MostResults, token), stop);
-            if (round.Status == SunRongRoundStatus.Open || _toldPot < 0)
+            // Read when a round opens, or first seen with its result out; NEVER while it turns (review round 1, finding 2): a pop puts
+            // the pool back at its seed at the close, and a table would show it before the result. Unread, a table leaves it out.
+            if (round.Status == SunRongRoundStatus.Open || (_toldPot < 0 && round.Status != SunRongRoundStatus.Closed))
             {
                 await ReadPotAsync(stop);
             }

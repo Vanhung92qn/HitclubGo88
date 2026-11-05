@@ -477,7 +477,7 @@ public enum ReconciliationCheck
     /// </summary>
     SunRongRoundReturnedWhatItsColourPays,
 
-    /// <summary>No Sun Rồng bet was placed after its round's close.</summary>
+    /// <summary>No Sun Rồng bet was placed at or after its round's betting deadline (closes_at).</summary>
     SunRongNoBetAfterTheClose,
 }
 

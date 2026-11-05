@@ -135,8 +135,9 @@ public sealed class SunRongReconciliationTests(PostgresFixture fixture)
         AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.SunRongRoundReturnedWhatItsColourPays, played.Settled.Id);
     }
 
+    /// <summary>A bet placed exactly as betting closed — before the driver's close: held to the deadline, it is reported.</summary>
     [Fact]
-    public async Task A_bet_placed_after_its_round_closed_is_reported()
+    public async Task A_bet_placed_once_betting_closed_is_reported()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
@@ -144,7 +145,7 @@ public sealed class SunRongReconciliationTests(PostgresFixture fixture)
             db,
             $"""
             UPDATE game.sunrong_bet
-               SET placed_at = (SELECT r.closed_at FROM game.sunrong_round AS r WHERE r.id = {played.Settled.Id}) + interval '1 second'
+               SET placed_at = (SELECT r.closes_at FROM game.sunrong_round AS r WHERE r.id = {played.Settled.Id})
              WHERE id = (SELECT min(b.id) FROM game.sunrong_bet AS b WHERE b.round_id = {played.Settled.Id})
             """);
         var (reconciler, log) = CreateReconciler(db);

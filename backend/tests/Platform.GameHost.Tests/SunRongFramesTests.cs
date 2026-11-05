@@ -138,6 +138,10 @@ public sealed class SunRongFramesTests
         Same(
             """[5,{"cmd":1964,"msg":"Phiên bị huỷ, đã hoàn cược","m":1000000,"gid":501}]""",
             SunRongFrames.SessionInfo("Phiên bị huỷ, đã hoàn cược", 1_000_000));
+        // A bet found taken whose balance could not be read: the client keeps its label.
+        Assert.Equal(
+            """[5,{"cmd":1952,"bs":[{"eid":"RED","b":10000}],"m":-1,"gid":501}]""",
+            Json(SunRongFrames.BetTaken([new(3, 10_000)], null)));
         Assert.Throws<ArgumentOutOfRangeException>(() => SunRongFrames.BetTaken([], -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => SunRongFrames.BetTaken([], 9_007_199_254_740_992));
     }

@@ -2,10 +2,12 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.SunRong;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.SunRong;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.SunRong;
+using Platform.Infrastructure.Ledger;
 using Platform.Protocol.SunRong;
 
 namespace Platform.GameHost.Tests;
@@ -237,6 +239,31 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(sid + 1, (await ReceiveUntilAsync(socket, SunRongWire.StartGame))["sessionId"]!.GetValue<long>());
     }
 
+    /// <summary>
+    /// 🔴 Review round 1, finding 1 (CLAUDE.md rule 10): a bet whose COMMIT went through and whose answer was lost is retried with the
+    /// SAME key — found taken, never applied again. The store here commits the first attempt and then says its outcome is unknown, as
+    /// a COMMIT without an answer does: one Bet transaction, one bet row, the answer the total of the one chip.
+    /// </summary>
+    [Fact]
+    public async Task A_sun_rong_bet_whose_answer_was_lost_is_retried_with_its_own_key_and_taken_once()
+    {
+        await using var host = await SunRongHostAsync(betting: TimeSpan.FromSeconds(30), answerLost: true);
+        var player = await host.SignUpAsync("sunrong011", "sunrongshow11");
+        await using var socket = await XGameAsync(host, player, json: true);
+        var table = await SunRongJoinAsync(socket);
+        Assert.Equal("BETTING", table["status"]!.GetValue<string>());
+        var sid = table["sessionId"]!.GetValue<long>();
+
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 10_000, ["eid"] = "RED", ["sid"] = sid }));
+
+        var taken = await ReceiveUntilAsync(socket, SunRongWire.Bet);
+        Assert.Equal($$"""{"cmd":1952,"bs":[{"eid":"RED","b":10000}],"m":{{Grant - 10_000}},"gid":501}""", taken.ToJsonString());
+        Assert.Equal(Grant - 10_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>(
+            $"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.SunRongRound} AND kind = {(short)TransactionKind.Bet}"));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.sunrong_bet"));
+    }
+
     /// <summary>The room's count (1967) is told to those in it when it changes.</summary>
     [Fact]
     public async Task Sun_rong_tells_the_room_how_many_are_in_it()
@@ -287,7 +314,8 @@ public sealed partial class SocketGatewayTests
         }
     }
 
-    private async Task<GameHostOverDatabase> SunRongHostAsync(TimeSpan? spin = null, TimeSpan? betting = null)
+    /// <param name="answerLost">The first bet's COMMIT goes through and its answer is lost (<see cref="SunRongAnswerLostOnce"/>).</param>
+    private async Task<GameHostOverDatabase> SunRongHostAsync(TimeSpan? spin = null, TimeSpan? betting = null, bool answerLost = false)
     {
         var quick = QuickSunRongRounds.Schedule;
         var options = QuickSunRongRounds with { Schedule = new RoundSchedule(betting ?? quick.Betting, quick.Result, spin ?? quick.Spin) };
@@ -296,6 +324,14 @@ public sealed partial class SocketGatewayTests
             // In place of the host's own, under its key (the last registration is the one resolved).
             services.AddKeyedSingleton(SunRongGame.GameId, options);
             services.AddKeyedSingleton<IRandomSource>(SunRongGame.GameId, (_, _) => new SunRongDriverTests.WheelOn(SunRongRedSegment));
+            if (answerLost)
+            {
+                services.AddKeyedSingleton<ISunRongRoundStore>(SunRongGame.GameId, (provider, _) => new SunRongAnswerLostOnce(new SunRongRoundStore(
+                    provider.GetRequiredService<NpgsqlDataSource>(),
+                    provider.GetRequiredService<PostgresLedger>(),
+                    provider.GetRequiredService<TimeProvider>(),
+                    SunRongGame.GameId)));
+            }
         });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(SunRongGame.GameId, open: true, "the tests", "open for the tests", Ct));
         host.Clock.Advance(TimeSpan.FromMinutes(2));
@@ -360,6 +396,68 @@ public sealed partial class SocketGatewayTests
         {
             Assert.False(body.ContainsKey("jackpotResultRaw"), $"A frame that is no result shows gems: {body.ToJsonString()}");
         }
+    }
+
+    /// <summary>
+    /// The real store, but the first bet's answer is lost after its COMMIT: the outcome of that attempt is unknown to the host, as when
+    /// a COMMIT goes through and the connection drops before its answer (PostgresLedger: CommitUnanswered).
+    /// </summary>
+    private sealed class SunRongAnswerLostOnce(ISunRongRoundStore inner) : ISunRongRoundStore
+    {
+        private int _lost;
+
+        public short GameId => inner.GameId;
+
+        public async Task<SunRongBetOutcome> PlaceBetAsync(SunRongBetRequest request, CancellationToken cancellationToken)
+        {
+            var outcome = await inner.PlaceBetAsync(request, cancellationToken);
+            if (Interlocked.Exchange(ref _lost, 1) == 0)
+            {
+                var key = IdempotencyKey.From($"sr:bet:{request.RoundId}:{request.PlayerId}:{request.RequestId:N}");
+                throw new LedgerOutcomeUnknownException(key, new TimeoutException("The COMMIT went through; its answer was lost."));
+            }
+
+            return outcome;
+        }
+
+        public Task<SunRongLease?> TryAcquireLeaseAsync(string host, Guid holderId, TimeSpan lifetime, CancellationToken cancellationToken) =>
+            inner.TryAcquireLeaseAsync(host, holderId, lifetime, cancellationToken);
+
+        public Task<bool> RenewLeaseAsync(SunRongLease lease, TimeSpan lifetime, CancellationToken cancellationToken) =>
+            inner.RenewLeaseAsync(lease, lifetime, cancellationToken);
+
+        public Task<bool> OfferLeaseAsync(SunRongLease lease, CancellationToken cancellationToken) => inner.OfferLeaseAsync(lease, cancellationToken);
+
+        public Task<SunRongRoundRecord?> ReadLatestRoundAsync(CancellationToken cancellationToken) => inner.ReadLatestRoundAsync(cancellationToken);
+
+        public Task<SunRongRoundSeen> ReadLatestRoundSeenAsync(CancellationToken cancellationToken) => inner.ReadLatestRoundSeenAsync(cancellationToken);
+
+        public Task<SunRongRoundRecord?> ReadRoundAsync(long roundId, CancellationToken cancellationToken) => inner.ReadRoundAsync(roundId, cancellationToken);
+
+        public Task<SunRongStanding> ReadStandingAsync(CancellationToken cancellationToken) => inner.ReadStandingAsync(cancellationToken);
+
+        public Task<SunRongRoundRecord?> OpenAsync(SunRongLease lease, RoundSchedule schedule, long minimumStake, long maximumStake, CancellationToken cancellationToken) =>
+            inner.OpenAsync(lease, schedule, minimumStake, maximumStake, cancellationToken);
+
+        public Task<SunRongClose> CloseAsync(SunRongLease lease, long roundId, Spin drawn, RoundSchedule schedule, CancellationToken cancellationToken) =>
+            inner.CloseAsync(lease, roundId, drawn, schedule, cancellationToken);
+
+        public Task<bool> FreezeForVoidAsync(SunRongLease lease, long roundId, CancellationToken cancellationToken) => inner.FreezeForVoidAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> FreezeMissedCloseAsync(SunRongLease lease, long roundId, CancellationToken cancellationToken) => inner.FreezeMissedCloseAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> SettleAsync(SunRongLease lease, long roundId, CancellationToken cancellationToken) => inner.SettleAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> VoidAsync(SunRongLease lease, long roundId, CancellationToken cancellationToken) => inner.VoidAsync(lease, roundId, cancellationToken);
+
+        public Task<IReadOnlyDictionary<int, long>> ReadPlayerStakesAsync(long roundId, long playerId, CancellationToken cancellationToken) =>
+            inner.ReadPlayerStakesAsync(roundId, playerId, cancellationToken);
+
+        public Task<SunRongTableMoney> ReadTableMoneyAsync(long roundId, CancellationToken cancellationToken) => inner.ReadTableMoneyAsync(roundId, cancellationToken);
+
+        public Task<IReadOnlyList<SunRongPosition>> ReadPositionsAsync(long roundId, CancellationToken cancellationToken) => inner.ReadPositionsAsync(roundId, cancellationToken);
+
+        public Task<IReadOnlyList<PlacedBet>> ReadRoundBetsAsync(long roundId, CancellationToken cancellationToken) => inner.ReadRoundBetsAsync(roundId, cancellationToken);
     }
 
     private static string SameText(JsonNode node) => JsonNode.Parse(node.ToJsonString())!.ToJsonString(new System.Text.Json.JsonSerializerOptions

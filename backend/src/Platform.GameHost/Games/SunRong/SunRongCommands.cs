@@ -192,10 +192,10 @@ internal sealed class SunRongBetCommand(
         }
 
         var session = request.Session!;
-        var placed = await SunRongRetry.AskAsync(
-            token => store.PlaceBetAsync(new SunRongBetRequest(Guid.NewGuid(), open.Id, sid, session.LoginId, session.PlayerId, stakes), token),
-            database,
-            cancellationToken);
+        // ONE request, one key, for every attempt: an attempt whose outcome is not known is found by the next — never applied again under
+        // another key (CLAUDE.md rule 10; review round 1, finding 1).
+        var bet = new SunRongBetRequest(Guid.NewGuid(), open.Id, sid, session.LoginId, session.PlayerId, stakes);
+        var placed = await SunRongRetry.AskAsync(token => store.PlaceBetAsync(bet, token), database, cancellationToken);
         if (placed is null)
         {
             // Nobody knows if it went in: the table, read again, shows the zone what stands (CLAUDE.md rule 10).
@@ -218,9 +218,25 @@ internal sealed class SunRongBetCommand(
         }
 
         metrics.Bet(placed.AlreadyTaken ? "again" : "taken");
-        var balance = placed.Balance ?? (await balances.AskAsync(session.PlayerId, cancellationToken)).Gold;
+        var balance = placed.Balance ?? await BalanceOrNoneAsync(session.PlayerId, cancellationToken);
         IReadOnlyList<SunRongOwnStake> totals = [.. stakes.Select(stake => new SunRongOwnStake((int)stake.Gem, placed.Holding.GetValueOrDefault((int)stake.Gem)))];
         return request.Reply(SunRongFrames.BetTaken(totals, balance));
+    }
+
+    /// <summary>
+    /// The balance for an answer whose transaction did not read it (found already taken). A read that fails or is late leaves it out:
+    /// the bet is in, and its answer goes all the same, the client keeping its label (m = −1; review round 1, finding 7).
+    /// </summary>
+    private async Task<long?> BalanceOrNoneAsync(long playerId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await balances.AskAsync(playerId, cancellationToken)).Gold;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested && (ex is OperationCanceledException || DatabaseWork.IsTransient(ex)))
+        {
+            return null;
+        }
     }
 
     public Closing? Refuse(ZoneRequest request, Unserved why) =>

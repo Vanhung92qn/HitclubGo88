@@ -117,16 +117,18 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // No Sun Rồng bet was written after its round's close: a bet holds the round's row until it commits, and the close waits for
-    // it, so every bet that stands began before the close (docs/THIET-KE-SUN-RONG.md §6.6).
+    // No Sun Rồng bet was taken at or after its round's betting deadline (closes_at), let alone after its close: a bet's transaction
+    // began (placed_at, its now()) before the clock it read under the round's lock said "still open", and the close waits for every
+    // bet holding the row (docs/THIET-KE-SUN-RONG.md §6.6). Held to the deadline, not to the close: a bet taken between the two — a
+    // clock read before the lock — is what it must catch (review round 1, finding 3).
     private const string SunRongBetAfterCloseSql = """
         SELECT r.id,
-               format('Sun Rong round %s (#%s): %s bets were placed after its close at %s, the first is bet %s',
-                      r.id, r.gn, count(*), r.closed_at, min(b.id)),
+               format('Sun Rong round %s (#%s): %s bets were placed at or after its betting closed at %s, the first is bet %s',
+                      r.id, r.gn, count(*), r.closes_at, min(b.id)),
                count(*) OVER ()
           FROM game.sunrong_round AS r
           JOIN game.sunrong_bet AS b ON b.round_id = r.id
-         WHERE r.closed_at IS NOT NULL AND b.placed_at > r.closed_at
+         WHERE b.placed_at >= r.closes_at
          GROUP BY r.id
          ORDER BY r.id
          LIMIT $1
