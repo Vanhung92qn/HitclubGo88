@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xèng (gid 404): khung dây và thân REST (bước D; nhánh `game/xeng`, chưa gộp)
+
+- **Việc:** `Platform.Protocol/Xeng/XengFrames.cs` (`XengWire`, bàn `nlr`/`mst` với `rob`, `gr`, `mxa`, `s`, `j`, `rh`; `tsu`, `tbr`, `psu`, hàng người
+  chơi, `cbr`, `pfe`, `ep`, ví) và `XengRestBodies.cs` (`getUserHistory` một ván một trang với `commonSIds`/`scoreSId`/`score`, `getTopWinnersInfo`,
+  `getTablePlayers` dạng Sicbo). Đọc lại tận dòng `GameWriter3985.ts` (`makeScriptJoinTable`, `makeScriptGameState`, `makeScriptPlayerState`) và
+  `GameState3985.ts` (`_parseTableData` tách `cs` thành `st`/`nt`, `_convertProp` đổi tên ngắn) trước khi viết.
+- **Khác khuôn Baccarat/Roulette (đúng hợp đồng §3–5):** không `idx` trong hàng người chơi; `cbr` nhận ĐÚNG MỘT mã lệnh (client so nguyên, GS:173-175 —
+  bộ dựng từ chối chuỗi có `;`); kết quả đi trong `tsu` BÀN của pha 3 (`r` + `p`), pha 4 thêm `gwr` — không có `pse`; không gửi `st:"t"/"p"` (client tự
+  ghi đè `st` bằng mốc trong `cs`, Xèng không cần dấu bàn/người); `js: 1` ở ván JACKPOT để client không sáng ô (GD:449); `j` luôn có (thiếu thì
+  `_setupTable` ném lỗi, GD:450-454).
+- **Tiền trên dây:** tiền cược/trả là bội 1.000 xu ⇒ phần trăm luôn nguyên, bộ dựng TỪ CHỐI số không nguyên (`Hundredths`); số dư của ghế (`ps`, `pi`,
+  `psm`) là số bất kỳ (vd. tiền Tài Xỉu sau phế không chia hết 100) ⇒ dạng thập phân như Baccarat (`Balance`). Lúc đầu dùng một hàm chặt cho cả hai — bài
+  kiểm với số dư `58.100.950` đã cho thấy nó sẽ ném lỗi ở mọi ghế có số dư lẻ.
+- **Không lộ sớm:** bàn pha 0–2 không có chỗ cho kết quả — `TableUpdate`/`Table` NÉM LỖI nếu được đưa kết quả trước pha 3, và ném lỗi nếu pha 3–4 thiếu
+  kết quả (client vẽ đèn rỗng, pha 4 ném lỗi).
+- **Kiểm:** `XengFramesTests` 21 (khung vàng so từng ký tự: `nlr` đủ ô, `tsu` pha 3/4, `tbr`, `cbr`, `pfe` thường và JACKPOT, hàng pha 4, REST);
+  `Platform.Architecture.Tests` 69. **Đột biến ⑩** (`r` lọt vào `tsu` pha 2): đỏ, khôi phục.
+- **Ghi chú cho bước E:** `gn` trong lệnh cược là chuỗi client nhận (`"#001234"`) ⇒ host so với số ván dạng chuỗi hoặc bỏ `#`; người ghi lô gộp theo
+  (người chơi, mã lệnh) qua mọi socket; mỗi lệnh một `cbr`.
+
 ## 2026-11-06 — Xèng (gid 404): lõi tiền — ván trong DB, kho ván, nén P7b, đối soát, lịch sử chơi (bước C; nhánh `game/xeng`, chưa gộp)
 
 - **Việc:** `V250_xeng.sql` (`20261106040000_Xeng`): `game.xeng_round` (điểm + mảng ô, `reveals_at`; trigger chỉ khẳng định: kết quả, `steered`,
