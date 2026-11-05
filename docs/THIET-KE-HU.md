@@ -30,7 +30,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Xóc Đĩa Tứ Linh (14), chỉ phòng Hoàng Kim Long | 50.000.000 · 50 phần vạn · không trần (V033) | như trên |
 | Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2 LIVE** (game làm mẫu): production `0a78507` từ 2026-11-05 (V270); chờ chủ dự án thử sống |
 | Roulette 3D (427) | 50.000.000 · 50 phần vạn · không trần (V193) | chạy bản 1 (cổng theo cửa); chuyển bản 2 sau Rồng Hổ |
-| Aviator (506) | làn Aviator đề xuất, chủ dự án chốt | đang làm (bước 10), theo bản 2 từ đầu |
+| Aviator (506) | 50.000.000 · 650 phần vạn · không trần (V203; đề xuất của làn, đổi được) | bản 2 từ đầu, xong trên nhánh `game/aviator` 2026-11-05, chờ lead gộp (`THIET-KE-AVIATOR.md` §17) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
 | Tài Xỉu, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
@@ -215,8 +215,16 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 
 ### 13.5 Aviator (506)
 
-- Luật client: Phụng nhặt đủ 5 lông vũ ⇒ mọi người cược phiên đó nhận, theo tỉ lệ cược (`HOP-DONG-AVIATOR.md:206-207`). Làn Aviator
-  làm theo tệp này (bước 10 của `THIET-KE-AVIATOR.md`).
+- Luật client: Phụng nhặt đủ 5 lông vũ ⇒ mọi người cược phiên đó nhận, theo tỉ lệ cược (`HOP-DONG-AVIATOR.md:206-207`). Một cửa,
+  `gate 0`: mọi cược của phiên, cả hai ô; một người một suất theo tổng cược.
+- Quyết lúc **cất cánh** (bước khoá của Aviator: cược đã đóng, điểm nổ được ghi ở đó), thứ tự §7: điểm nổ admin đặt cho ván ⇒ lệnh nổ
+  huỷ; lệnh sắp nổ ⇒ auto thua không chạy.
+- Ván nổ: 5 lông trong 7 khoảnh khắc đầu; điểm nổ = số rút, nâng lên tối thiểu lông thứ 5 + 3 s; **mọi lệnh chưa chốt thắng ở điểm nổ**
+  (client vẽ chúng thắng lúc `907`, BD:562-582); nghỉ sau ván dài thêm 7 s; đổi điểm nổ giữa chuyến bị từ chối.
+- Phần người thật trả trước giao dịch quyết toán, và cả trước giao dịch huỷ-hoàn của ván đã bay (người lái chết giữa chuyến).
+- Dây: `207`, `908`, `1963` — `HOP-DONG-AVIATOR.md` §12. 🔴 Lần nổ của Aviator có trước khi ván bay xong
+  (`PublicJackpots.PoppedBeforeTheResult`): `jackpot/all` trả số hũ như game đã kể (ván nổ còn bay: số ván đó đã nổ, không phải mầm),
+  `fetchCardGameJackpot` không liệt kê nó. Game nào quyết nổ trước khi kết quả lộ cũng phải vậy.
 
 ## 14. Lịch sử quyết định
 

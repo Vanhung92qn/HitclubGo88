@@ -37,8 +37,14 @@ public readonly record struct FlightEvent(long Ms, int Lane, int EventLane, Flig
 /// </summary>
 public sealed class FlightScript
 {
-    /// <summary>Feathers a round may show: five is the client's jackpot, and the core has none (the owner's Q4).</summary>
+    /// <summary>Feathers a round that does not pop may show: five is the client's jackpot (AviatorJackpotObject.ts:193-195).</summary>
     public const int MostFeathers = 4;
+
+    /// <summary>The feathers of a round that pops the jackpot: the client's five slots (docs/THIET-KE-AVIATOR.md §17).</summary>
+    public const int JackpotFeathers = 5;
+
+    /// <summary>A popping round's five feathers come among its first this many moments after the start: by 17.5 s of flight at most.</summary>
+    public const int JackpotMoments = 7;
 
     /// <summary>The lane a flight starts on (AviatorSpaceShip: <c>_currentLine = 1</c>, the client's 0-based middle).</summary>
     public const int FirstLane = 2;
@@ -66,12 +72,22 @@ public sealed class FlightScript
         return ((long)source.NextBelow(int.MaxValue) << 31) | (uint)source.NextBelow(int.MaxValue);
     }
 
-    public static FlightScript Of(long seed)
+    /// <summary>The sky of a round that does not pop the jackpot: four feathers at most.</summary>
+    public static FlightScript Of(long seed) => Of(seed, jackpot: false);
+
+    /// <summary>
+    /// The sky of a round; <paramref name="jackpot"/>: a round that pops the jackpot, whose five feathers (<see cref="JackpotFeathers"/>)
+    /// come among its first <see cref="JackpotMoments"/> moments and no other after them. A round that does not pop keeps the sky it always
+    /// had, moment for moment. 🔴 Either way nothing here takes a crash point: the crash comes after the sky, never the other way.
+    /// </summary>
+    public static FlightScript Of(long seed, bool jackpot)
     {
         var state = (ulong)seed;
         var events = new List<FlightEvent> { new(0, FirstLane, FirstLane, FlightEventKind.None, 0) };
         var lane = FirstLane;
         var feathers = 0;
+        var moment = 0;
+        var featherMoments = jackpot ? FeatherMomentsOf(seed) : 0;
         var ms = 0L;
         while (true)
         {
@@ -81,6 +97,7 @@ public sealed class FlightScript
                 return new FlightScript(seed, [.. events]);
             }
 
+            moment++;
             var roll = Next(ref state) % 100;
             var kind = roll switch
             {
@@ -89,7 +106,13 @@ public sealed class FlightScript
                 < 80 => FlightEventKind.Feather,
                 _ => FlightEventKind.FeatherAndMeteorite,
             };
-            if (kind == FlightEventKind.Feather && feathers == MostFeathers)
+            if (jackpot)
+            {
+                // The five moments drawn for the feathers are feathers; no other moment is.
+                var featherHere = moment <= JackpotMoments && (featherMoments & (1 << (moment - 1))) != 0;
+                kind = featherHere ? FlightEventKind.Feather : kind == FlightEventKind.Feather ? FlightEventKind.Meteorite : kind;
+            }
+            else if (kind == FlightEventKind.Feather && feathers == MostFeathers)
             {
                 kind = FlightEventKind.Meteorite;
             }
@@ -129,6 +152,9 @@ public sealed class FlightScript
     /// <summary>The feathers taken by <paramref name="ms"/> of flight, as a table joined mid-flight says it (<c>cji</c>).</summary>
     public int FeathersBy(long ms) => _events.Count(e => e.Ms <= ms && e.Kind == FlightEventKind.Feather);
 
+    /// <summary>When the fifth feather comes, the one that pops the jackpot on the client; null for a sky with fewer.</summary>
+    public long? FifthFeatherMs => _events.Where(e => e.Kind == FlightEventKind.Feather).Skip(JackpotFeathers - 1).Select(e => (long?)e.Ms).FirstOrDefault();
+
     /// <summary>The moments after one time of the flight up to and including another.</summary>
     public IEnumerable<FlightEvent> Between(long afterMs, long uptoMs) => _events.Where(e => e.Ms > afterMs && e.Ms <= uptoMs);
 
@@ -139,6 +165,16 @@ public sealed class FlightScript
         var kind = Next(ref state) % 2 == 0 ? FlightEventKind.Crash : FlightEventKind.CrashAtFeather;
         var lane = LaneAt(ms);
         return new FlightEvent(ms, lane, lane, kind, 0);
+    }
+
+    // Which of a popping round's first seven moments carry its five feathers, one bit each (bit 0 the first moment after the
+    // start): five of the seven, from the seed alone, mixed apart from the sky's own draws.
+    private static int FeatherMomentsOf(long seed)
+    {
+        var state = (ulong)seed ^ 0x5EA7_F0E5_0000_0000UL;
+        var skipped = (int)(Next(ref state) % JackpotMoments);
+        var also = (skipped + 1 + (int)(Next(ref state) % (JackpotMoments - 1))) % JackpotMoments;
+        return ((1 << JackpotMoments) - 1) & ~(1 << skipped) & ~(1 << also);
     }
 
     // One of the moves the lane allows: the bird stays on the board. The middle lane has two moves, an outer lane one; staying

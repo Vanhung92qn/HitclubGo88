@@ -335,7 +335,10 @@ public enum ReconciliationCheck
     /// <summary>What the ledger moved on a player's main account for a round is what its bets of the round say, cash-outs and refunds included.</summary>
     AviatorRoundPaidEachPlayerItsBets,
 
-    /// <summary>A cash-out is within its round's flight: never above the crash, a hand's never at or after it, an automatic one at its own rate.</summary>
+    /// <summary>
+    /// A cash-out is within its round's flight: never above the crash, a hand's never at or after it, an automatic one at its own rate,
+    /// one the jackpot paid only in a settled round that popped it, at its crash.
+    /// </summary>
     AviatorCashOutIsWithinTheFlight,
 
     /// <summary>No Aviator round is still live past the end of a full flight and the grace: the game would stand still.</summary>
@@ -434,6 +437,18 @@ public enum ReconciliationCheck
     /// player (docs/THIET-KE-HU.md §5) — read while the round's bets are kept. The subject is the pop.
     /// </summary>
     RongHoPopSharedEveryWalletOnItsGate,
+
+    /// <summary>
+    /// An Aviator round marked popping is the round of a popped ask of its game, a popped ask's round is marked so, and a popping
+    /// round lost no bet (docs/THIET-KE-AVIATOR.md §17). The subject is the round.
+    /// </summary>
+    AviatorPopRoundIsItsPopAndLosesNoBet,
+
+    /// <summary>
+    /// A popped Aviator jackpot shared every wallet that bet in its round, with what that wallet staked there, and no other real
+    /// player (docs/THIET-KE-HU.md §5) — read while the round's bets are kept. The subject is the pop.
+    /// </summary>
+    AviatorPopSharedEveryWallet,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

@@ -84,6 +84,36 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(EmptyPage, await GetAsync(api.CreateClient(), HistoryPath(skip: 0), access));
     }
 
+    /// <summary>
+    /// 🔴 Aviator decides a pop at its take-off, with the crash it lays (docs/THIET-KE-AVIATOR.md §17.4): the lobby's list shows its pool as
+    /// the game told it (a round in the air: what it popped — Platform.Ledger.Tests' Aviator jackpot tests), and the history route lists
+    /// none of its pops — it reads them all, ended or not, and a read while the bird flies would say the round pops, and where it dies.
+    /// </summary>
+    [Fact]
+    public async Task Aviators_pool_is_on_the_lobbys_list_and_its_pops_are_not_on_the_history_route()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var access = await SignUpAsync(api.CreateClient(), "jackpot506");
+        await using var running = api.WithWebHostBuilder(web =>
+        {
+            web.UseSetting("Jackpot:Games:12:Enabled", "true");
+            web.UseSetting("Jackpot:Games:506:Enabled", "true");
+            web.UseSetting("Identity:RegistrationOpen", "false");
+        });
+        var client = running.CreateClient();
+        await PoppedAsync(api.Db, roundId: 77, gate: 0, amount: 50_000_650, results: "{310}", [(903, "phung", 10_000, 50_000_650)], game: 506);
+
+        // Its pool as V203 seeds it: a pop of no round in the air leaves it as it is.
+        Assert.Equal(
+            """{"code":0,"data":{"jackpots":[{"gameId":12,"gameName":"12","betting":0,"balance":5000000},{"gameId":506,"gameName":"506","betting":0,"balance":50000000}]}}""",
+            await GetAsync(client, JackpotsPath, null));
+        Assert.Equal(EmptyPage, await GetAsync(client, "/gw/sa/?command=fetchCardGameJackpot&gameId=506&limit=6&skip=0", access));
+
+        // The same routes do read the database: game 12's history, asked the same way, is there.
+        await PoppedAsync(api.Db, roundId: 78, gate: 1, amount: 5_000_000, results: "{1,1,1}", [(904, "hoa", 1_000, 5_000_000)]);
+        Assert.Contains("\"count\":1", await GetAsync(client, HistoryPath(skip: 0), access), StringComparison.Ordinal);
+    }
+
     // The jackpots of 16 and 12 running: their switches on, sign-up closed.
     private static WebApplicationFactory<Program> Running(ApiOverDatabase api) => api.WithWebHostBuilder(web =>
     {

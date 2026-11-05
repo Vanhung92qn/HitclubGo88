@@ -8,6 +8,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
@@ -33,8 +34,14 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     private static readonly Action<ILogger, long, string, Exception?> LeversRefused = LoggerMessage.Define<long, string>(
         LogLevel.Error, default, "Aviator: the database refused the levers of round {RoundId} (SQLSTATE {SqlState}): it flies what was drawn");
 
+    private static readonly Action<ILogger, long, string, Exception?> JackpotRefused = LoggerMessage.Define<long, string>(
+        LogLevel.Error, default, "Aviator: the jackpot of round {RoundId} could not be {Step}: the round flies without it, its ask is cancelled at the next take-off");
+
     // The take-off's reading of the admin's levers: undone alone when it fails (as Rong Ho's "result_control").
     private const string LeversSavepoint = "crash_levers";
+
+    // The take-off's jackpot (what it sees, then its close): undone alone when the database refuses a statement of it.
+    private const string JackpotSavepoint = "jackpot";
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as the other games' are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -117,7 +124,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             SELECT r.id, r.gn, r.status, r.opens_at, r.closes_at, r.flies_at, r.crash_to_end_ms, r.rest_ms, r.script_seed, r.flying_at,
                    CASE WHEN r.status = {(short)AviatorRoundStatus.Settled} THEN r.crash_ms END,
                    CASE WHEN r.status = {(short)AviatorRoundStatus.Settled} THEN r.crash_rate END,
-                   r.settled_at, r.voided_at, clock_timestamp()
+                   r.settled_at, r.voided_at, clock_timestamp(), r.jackpot
               FROM game.aviator_round AS r
              WHERE r.game_id = $1
              ORDER BY r.gn DESC
@@ -146,7 +153,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             MaybeInt(reader, 11),
             MaybeAt(reader, 12),
             MaybeAt(reader, 13),
-            reader.GetFieldValue<DateTimeOffset>(14));
+            reader.GetFieldValue<DateTimeOffset>(14),
+            reader.GetBoolean(15));
     }
 
     /// <summary>A round's bets in the order they were placed, with their players' names.</summary>
@@ -154,7 +162,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     {
         await using var command = dataSource.CreateCommand(
             """
-            SELECT b.id, b.player_id, p.display_name, b.eid, b.stake, b.status, b.cash_rate, b.won, b.auto
+            SELECT b.id, b.player_id, p.display_name, b.eid, b.stake, b.status, b.cash_rate, b.won, b.auto, b.jackpot
               FROM game.aviator_bet AS b
               JOIN identity.player AS p ON p.id = b.player_id
              WHERE b.round_id = $1
@@ -175,7 +183,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                 (AviatorBetStatus)reader.GetInt16(5),
                 MaybeInt(reader, 6),
                 reader.IsDBNull(7) ? null : reader.GetInt64(7),
-                reader.GetBoolean(8)));
+                reader.GetBoolean(8),
+                reader.GetBoolean(9)));
         }
 
         return bets;
@@ -250,14 +259,30 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     /// the database's clock. Nothing is kept from a refused attempt: the next one draws anew. The round is locked first, so an
     /// admin's order is either in before this reads it or finds the bird flying (§15); no money moves.
     /// </summary>
-    public async Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken)
+    public Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken) =>
+        FlyAsync(lease, roundId, draw, jackpot: null, cancellationToken);
+
+    /// <summary>
+    /// The flight's start deciding the game's jackpot ask when <paramref name="jackpot"/> is given — what the virtual table showed
+    /// staked in the round (docs/THIET-KE-HU.md version 2; docs/THIET-KE-AVIATOR.md §17). Under the round's lock every bet is in and
+    /// none can follow: the wallets' bets are read afresh, the admin's set crash comes first and cancels the ask, an ask about to pop
+    /// holds auto-lose back, and <see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>
+    /// adds the round to the pool and decides the ask — gate 0, every bet of the round. A round that pops is marked so with its
+    /// crash: its sky has five feathers, its crash is raised to the floor they need (<see cref="JackpotFlight"/>), its rest is
+    /// longer (<see cref="RoundSchedule.JackpotRest"/>); its real players' shares are paid at the settlement. A statement of the
+    /// jackpot's the database refuses rolls back to its savepoint: the round flies without it, the next take-off cancels the ask.
+    /// No money moves.
+    /// </summary>
+    public async Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        long gn;
+        long seed;
         await using (var hold = new NpgsqlCommand(
             $"""
-            SELECT r.id
+            SELECT r.gn, r.script_seed
               FROM game.aviator_round AS r
              WHERE r.id = $4 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.flying_at IS NULL AND r.flies_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at <= r.flies_at")}
@@ -268,21 +293,85 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         {
             AddLease(hold, lease);
             hold.Parameters.Add(Bigint(roundId));
-            if (await hold.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
+            await using var reader = await hold.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }
+
+            gn = reader.GetInt64(0);
+            seed = reader.GetInt64(1);
         }
 
-        var crashRate = configuration is not null && IdentityOptions.RegistrationClosed(configuration)
-            ? await CrashByLeversAsync(connection, transaction, roundId, draw, cancellationToken).ConfigureAwait(false) ?? draw.CrashRate
-            : draw.CrashRate;
+        // What the jackpot sees, first: the wallets' bets as the lock leaves them, and whether the round's ask will pop.
+        JackpotSight? sight = null;
+        if (jackpot is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                sight = await SeeJackpotAsync(connection, transaction, roundId, jackpot, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception refused) when (refused is PostgresException or InvalidOperationException)
+            {
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                JackpotRefused(logger ?? NullLogger.Instance, roundId, "seen", refused);
+                sight = null;
+            }
+        }
+
+        // The set crash, then the jackpot, then auto-lose (docs/THIET-KE-HU.md §7). Levers the database refused may hide the admin's set
+        // crash: the set result comes first, so no ask is decided over them (a brake fails closed, CLAUDE.md rule 16).
+        var crashRate = draw.CrashRate;
+        var ordered = false;
+        if (configuration is not null && IdentityOptions.RegistrationClosed(configuration))
+        {
+            var levers = await CrashByLeversAsync(connection, transaction, roundId, draw, autoLose: sight is not { WillPop: true }, cancellationToken).ConfigureAwait(false);
+            crashRate = levers.Crash ?? draw.CrashRate;
+            ordered = levers.Ordered;
+            if (levers.Failed)
+            {
+                sight = null;
+            }
+        }
+
+        var popped = false;
+        if (jackpot is not null && sight is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var popCrash = crashRate;
+                var decided = await JackpotStore.CloseRoundWithinAsync(
+                    connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.Wallets, ordered, jackpot,
+                    _ =>
+                    {
+                        popCrash = JackpotFlight.Crash(crashRate, FlightScript.Of(seed, jackpot: true));
+                        return [popCrash];
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                if (decided is { Status: JackpotPopStatus.Popped })
+                {
+                    popped = true;
+                    crashRate = popCrash;
+                }
+            }
+            catch (Exception refused) when (refused is PostgresException or InvalidOperationException or ArgumentException)
+            {
+                // The close's own checks (shares that do not add up, a name both a guest and a wallet) or the database: no pop, and the
+                // round still flies — a take-off that threw would be tried again for ever.
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                JackpotRefused(logger ?? NullLogger.Instance, roundId, "decided", refused);
+                popped = false;
+            }
+        }
 
         await using (var fly = new NpgsqlCommand(
             $"""
             WITH clock AS (SELECT clock_timestamp() AS at)
             UPDATE game.aviator_round AS r
-               SET flying_at = clock.at, crash_ms = $2, crash_rate = $3, crash_at = clock.at + $2 * interval '1 millisecond'
+               SET flying_at = clock.at, crash_ms = $2, crash_rate = $3, crash_at = clock.at + $2 * interval '1 millisecond',
+                   jackpot = $4, rest_ms = r.rest_ms + $5
               FROM clock
              WHERE r.id = $1 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.flying_at IS NULL
             """,
@@ -292,6 +381,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             fly.Parameters.Add(Bigint(roundId));
             fly.Parameters.Add(Integer((int)RateCurve.MsOf(crashRate)));
             fly.Parameters.Add(Integer(crashRate));
+            fly.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = popped });
+            fly.Parameters.Add(Integer(popped ? Milliseconds(RoundSchedule.JackpotRest) : 0));
             if (await fly.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             {
                 throw new InvalidOperationException($"Aviator round {roundId} was locked to fly and did not.");
@@ -303,25 +394,71 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     }
 
     /// <summary>
-    /// The admin's levers in the take-off's transaction, the round's row held: the round's order first, else auto-lose. The crash they
-    /// lay, or null for what was drawn. A statement of theirs the database refuses rolls back to the savepoint: what was drawn, the
-    /// order left pending (a brake fails closed: CLAUDE.md rule 16).
+    /// The admin's levers in the take-off's transaction, the round's row held: the round's order first, else auto-lose — unless
+    /// <paramref name="autoLose"/> is false, the round's jackpot ask about to pop. The crash they lay, or null for what was drawn, and
+    /// whether it was the admin's order (a set crash cancels a jackpot ask). A statement of theirs the database refuses rolls back
+    /// to the savepoint: what was drawn, the order left pending (a brake fails closed: CLAUDE.md rule 16).
     /// </summary>
-    private async Task<int?> CrashByLeversAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken)
+    private async Task<(int? Crash, bool Ordered, bool Failed)> CrashByLeversAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, AviatorFlightDraw draw, bool autoLose, CancellationToken cancellationToken)
     {
         await transaction.SaveAsync(LeversSavepoint, cancellationToken).ConfigureAwait(false);
         try
         {
-            return await ApplyOrderAsync(connection, transaction, roundId, draw.CrashRate, cancellationToken).ConfigureAwait(false)
-                ?? await AutoLoseAsync(connection, transaction, roundId, draw, cancellationToken).ConfigureAwait(false);
+            if (await ApplyOrderAsync(connection, transaction, roundId, draw.CrashRate, cancellationToken).ConfigureAwait(false) is { } ordered)
+            {
+                return (ordered, true, false);
+            }
+
+            return (autoLose ? await AutoLoseAsync(connection, transaction, roundId, draw, cancellationToken).ConfigureAwait(false) : null, false, false);
         }
         catch (PostgresException refused)
         {
             await transaction.RollbackAsync(LeversSavepoint, cancellationToken).ConfigureAwait(false);
             LeversRefused(logger ?? NullLogger.Instance, roundId, refused.SqlState, refused);
-            return null;
+            return (null, false, true);
         }
     }
+
+    /// <summary>
+    /// What the jackpot sees of a round taking off, after its lock: what each account with a wallet staked in it, both panels
+    /// together, with its display name — every bet of the round is the one gate (0) a pop is shared on (docs/THIET-KE-HU.md §5) —,
+    /// their sum (it adds to the pool), and whether the round's ask will pop: anyone, a name of the virtual table or a wallet, bet.
+    /// </summary>
+    private async Task<JackpotSight> SeeJackpotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, JackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        var stakes = new List<JackpotStake>();
+        await using (var bets = new NpgsqlCommand(
+            """
+            SELECT b.player_id, pl.display_name, sum(b.stake)::bigint
+              FROM game.aviator_bet AS b
+              JOIN identity.player AS pl ON pl.id = b.player_id
+             WHERE b.round_id = $1
+             GROUP BY b.player_id, pl.display_name
+             ORDER BY b.player_id
+            """,
+            connection,
+            transaction))
+        {
+            bets.Parameters.Add(Bigint(roundId));
+            await using var reader = await bets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                stakes.Add(new JackpotStake(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), Wallet: true));
+            }
+        }
+
+        var ask = await JackpotStore.ReadAskedWithinAsync(connection, transaction, GameId, roundId, cancellationToken).ConfigureAwait(false);
+        var willPop = ask is not null
+            && (jackpot.NamesByGate.GetValueOrDefault(ask.Gate) is { Count: > 0 } || (ask.Gate == JackpotGate && stakes.Count > 0));
+        return new JackpotSight(stakes.Sum(stake => stake.Amount), new Dictionary<int, IReadOnlyList<JackpotStake>> { [JackpotGate] = stakes }, willPop);
+    }
+
+    /// <summary>The one gate an Aviator pop is asked and shared on: every bet of the round.</summary>
+    public const int JackpotGate = 0;
+
+    private sealed record JackpotSight(long WalletStake, IReadOnlyDictionary<int, IReadOnlyList<JackpotStake>> Wallets, bool WillPop);
 
     /// <summary>
     /// The order set for this round, marked applied with what it replaced; an order of another round is cancelled with the reason: its
@@ -465,7 +602,10 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
     /// <summary>
     /// The crash, in ONE ledger transaction (§6.3): 2 -> 3 once the crash time has passed on the database's clock, then the bets still
-    /// open: an automatic rate the bird reached is paid exactly it, the rest are lost; the escrow empties to the players and the house.
+    /// open: an automatic rate the bird reached is paid exactly it, the rest are lost — or, in a round that popped the jackpot, win at
+    /// the crash (§17, J6); the escrow empties to the players and the house. First, once the crash time has passed, the real players'
+    /// shares of a pop (<see cref="JackpotStore.PayWalletSharesAsync"/>, docs/THIET-KE-HU.md §6): the round settles only once they are,
+    /// and what tells a player its balance afterwards reads it with them.
     /// </summary>
     public async Task<bool> SettleAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken)
     {
@@ -475,8 +615,17 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                SET status = {(short)AviatorRoundStatus.Settled}, settled_at = clock_timestamp()
              WHERE r.id = $4 AND r.status = {(short)AviatorRoundStatus.Closed} AND r.crash_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", "held.acquired_at <= r.flying_at")}
-            RETURNING r.crash_rate
+            RETURNING r.crash_rate, r.jackpot
             """;
+
+        // A pop's real players are paid when the bird has died, never before: a balance read in flight must not move. "Not yet" locks
+        // nothing; the transition keeps the condition and decides.
+        if (await NotYetCrashedAsync(roundId, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        await JackpotStore.PayWalletSharesAsync(dataSource, ledger, GameId, roundId, cancellationToken).ConfigureAwait(false);
 
         // Which accounts to lock, read before and outside the transaction, nothing more: the transaction reads again.
         var seen = await ReadOpenPlayersAsync(roundId, cancellationToken).ConfigureAwait(false);
@@ -484,7 +633,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         {
             await using var command = dataSource.CreateCommand(
                 $"""
-                {transition.Replace("RETURNING r.crash_rate", string.Empty, StringComparison.Ordinal)}
+                {transition.Replace("RETURNING r.crash_rate, r.jackpot", string.Empty, StringComparison.Ordinal)}
                    AND NOT EXISTS (SELECT 1 FROM game.aviator_bet AS b WHERE b.round_id = r.id AND b.status = {(short)AviatorBetStatus.Open})
                 """);
             AddLease(command, lease);
@@ -507,11 +656,19 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                     async (context, balances, ct) =>
                     {
                         int crashRate;
+                        bool popped;
                         await using (var command = context.CreateCommand(transition))
                         {
                             AddLease(command, lease);
                             command.Parameters.Add(Bigint(roundId));
-                            crashRate = await command.ExecuteScalarAsync(ct).ConfigureAwait(false) as int? ?? throw new TransitionRefusedException();
+                            await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                            {
+                                throw new TransitionRefusedException();
+                            }
+
+                            crashRate = reader.GetInt32(0);
+                            popped = reader.GetBoolean(1);
                         }
 
                         // The transition holds the round's row and no bet is placed after betting: THIS read is what the crash ends.
@@ -523,7 +680,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                             throw new LockListOutdatedException();
                         }
 
-                        var outcome = RoundRules.Crash(open, crashRate);
+                        var outcome = RoundRules.Crash(open, crashRate, jackpot: popped);
                         if (balances[escrow] != outcome.Escrow)
                         {
                             throw new AviatorEscrowMismatchException(roundId, $"the escrow holds {balances[escrow]} for {outcome.Escrow} staked on open bets");
@@ -557,10 +714,15 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         }
     }
 
-    /// <summary>Refunds every bet still open of a frozen round (5 -> 4) in ONE ledger transaction; a cash-out already paid stays paid.</summary>
+    /// <summary>
+    /// Refunds every bet still open of a frozen round (5 -> 4) in ONE ledger transaction; a cash-out already paid stays paid. A round
+    /// frozen in flight may have popped the jackpot at its take-off: its real players' shares are paid first, with the pop's own key —
+    /// a decided pop is paid once, whichever way its round ends (docs/THIET-KE-HU.md §6).
+    /// </summary>
     public async Task<bool> VoidAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
+        await JackpotStore.PayWalletSharesAsync(dataSource, ledger, GameId, roundId, cancellationToken).ConfigureAwait(false);
         var transition = $"""
             UPDATE game.aviator_round AS r
                SET status = {(short)AviatorRoundStatus.Voided}, voided_at = clock_timestamp()
@@ -1131,6 +1293,16 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             : throw new InvalidOperationException($"Aviator round {roundId}: players without a main account: {string.Join(", ", players.Where(p => !mains.ContainsKey(p)))}.");
     }
 
+    /// <summary>The round is still in the air on the database's clock, or not the flight's at all: no settlement, and no pop paid, yet.</summary>
+    private async Task<bool> NotYetCrashedAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"SELECT r.status = {(short)AviatorRoundStatus.Closed} AND r.crash_at <= clock_timestamp() FROM game.aviator_round AS r WHERE r.id = $1",
+            QuickStatement);
+        command.Parameters.Add(Bigint(roundId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true;
+    }
+
     private async Task<List<long>> ReadOpenPlayersAsync(long roundId, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
@@ -1163,13 +1335,20 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
     private static async Task WriteCrashAsync(LedgerTransactionContext context, CrashOutcome outcome, CancellationToken cancellationToken)
     {
-        var paid = outcome.Bets.Where(b => b.Rate is not null).ToList();
-        if (paid.Count > 0)
+        // An automatic rate reached, and a popping round's bets won at the crash: each its own mark (auto, jackpot).
+        foreach (var jackpot in new[] { false, true })
         {
+            var paid = outcome.Bets.Where(b => b.Rate is not null && b.Jackpot == jackpot).ToList();
+            if (paid.Count == 0)
+            {
+                continue;
+            }
+
             await using var pay = context.CreateCommand(
                 $"""
                 UPDATE game.aviator_bet AS b
-                   SET status = {(short)AviatorBetStatus.CashedOut}, cash_rate = v.rate, won = v.won, auto = true, cashed_at = clock_timestamp()
+                   SET status = {(short)AviatorBetStatus.CashedOut}, cash_rate = v.rate, won = v.won, auto = {(jackpot ? "false" : "true")},
+                       jackpot = {(jackpot ? "true" : "false")}, cashed_at = clock_timestamp()
                   FROM unnest($1::bigint[], $2::integer[], $3::bigint[]) AS v(id, rate, won)
                  WHERE b.id = v.id AND b.status = {(short)AviatorBetStatus.Open}
                 """);
@@ -1198,7 +1377,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     private const string RoundColumns =
         """
         r.id, r.gn, r.status, r.opens_at, r.closes_at, r.flies_at, r.ends_at, r.crash_to_end_ms, r.rest_ms, r.script_seed,
-        r.closed_at, r.flying_at, r.crash_ms, r.crash_rate, r.crash_at, r.settled_at, r.voided_at
+        r.closed_at, r.flying_at, r.crash_ms, r.crash_rate, r.crash_at, r.settled_at, r.voided_at, r.jackpot
         """;
 
     private const string SelectRound = $"SELECT {RoundColumns} FROM game.aviator_round AS r";
@@ -1226,7 +1405,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         MaybeInt(reader, 13),
         MaybeAt(reader, 14),
         MaybeAt(reader, 15),
-        MaybeAt(reader, 16));
+        MaybeAt(reader, 16),
+        reader.GetBoolean(17));
 
     private static DateTimeOffset? MaybeAt(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetFieldValue<DateTimeOffset>(ordinal);
 

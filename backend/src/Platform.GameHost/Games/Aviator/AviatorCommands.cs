@@ -457,10 +457,37 @@ internal sealed class AviatorTopCommand(
     ];
 }
 
-/// <summary>FETCH_JP_HISTORY 1963: empty, the core has no jackpot (the owner's Q4). The popup waits for an answer (AviatorJackpotHistoryPanel.ts:145-148).</summary>
-internal sealed class AviatorJackpotHistoryCommand : IZoneCommandHandler, IZoneCommandRefusal
+/// <summary>
+/// FETCH_JP_HISTORY 1963, <c>{limit, skip}</c> (AviatorNetWorkHandler.ts:267-274; the scene pages by 5): the pops of rounds that ended, newest
+/// first, with their largest shares; empty while the jackpot is off or the database fails. The popup waits for an answer
+/// (AviatorJackpotHistoryPanel.ts:145-148).
+/// </summary>
+internal sealed class AviatorJackpotHistoryCommand(AviatorJackpot jackpot) : IZoneCommandHandler, IZoneCommandRefusal
 {
-    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) => Task.FromResult(request.Reply(AviatorFrames.NoJackpots()));
+    /// <summary>The pops of one page at most: the client asks 5.</summary>
+    public const int MaxPage = 10;
+
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        var take = FrameValues.TryInteger(request.Body["limit"], out var limit) ? (int)Math.Clamp(limit, 1, MaxPage) : 5;
+        var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, 100_000) : 0;
+        (IReadOnlyList<AviatorJackpotPopLine> Pops, long Count) page;
+        try
+        {
+            page = await jackpot.HistoryAsync(skip, take, cancellationToken);
+        }
+        catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+        {
+            return request.Reply(AviatorFrames.NoJackpots());
+        }
+
+        return request.Reply(AviatorFrames.Jackpots(
+            [
+                .. page.Pops.Select(pop => new AviatorJackpotPopShown(
+                    pop.At, pop.Gn, pop.Amount, pop.CrashRate, [.. pop.Winners.Select(winner => new AviatorJackpotWinnerShown(winner.DisplayName, winner.Stake, winner.Won))])),
+            ],
+            page.Count));
+    }
 
     public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(AviatorFrames.NoJackpots()) : null;
 }

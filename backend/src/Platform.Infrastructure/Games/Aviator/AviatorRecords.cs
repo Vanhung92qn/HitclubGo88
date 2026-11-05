@@ -48,7 +48,8 @@ public sealed record AviatorRoundRecord(
     int? CrashRate,
     DateTimeOffset? CrashAt,
     DateTimeOffset? SettledAt,
-    DateTimeOffset? VoidedAt)
+    DateTimeOffset? VoidedAt,
+    bool Jackpot = false)
 {
     /// <summary>In the air: closed, flying_at set.</summary>
     public bool IsFlying => Status == AviatorRoundStatus.Closed && FlyingAt is not null;
@@ -60,7 +61,9 @@ public sealed record AviatorRoundRecord(
 /// <summary>
 /// A round as what tells players reads it, with the database's clock. 🔴 <see cref="CrashRate"/> and <see cref="CrashMs"/> are
 /// null until the round has crashed in the database: the statement that reads this leaves them out before that
-/// (docs/THIET-KE-AVIATOR.md §8.3), so no narrator can tell what it was never given.
+/// (docs/THIET-KE-AVIATOR.md §8.3), so no narrator can tell what it was never given. <see cref="Jackpot"/>, from the take-off on:
+/// the round pops the jackpot — its sky has five feathers (<see cref="FlightScript.Of(long, bool)"/>), which the narrator tells as
+/// the bird reaches them, and nothing about the crash.
 /// </summary>
 public sealed record AviatorRoundView(
     long Id,
@@ -77,13 +80,17 @@ public sealed record AviatorRoundView(
     int? CrashRate,
     DateTimeOffset? SettledAt,
     DateTimeOffset? VoidedAt,
-    DateTimeOffset Clock)
+    DateTimeOffset Clock,
+    bool Jackpot = false)
 {
     /// <summary>In the air: closed, flying_at set.</summary>
     public bool IsFlying => Status == AviatorRoundStatus.Closed && FlyingAt is not null;
 }
 
-/// <summary>One bet of a round as the narrator reads it.</summary>
+/// <summary>
+/// One bet of a round as the narrator reads it. <paramref name="Jackpot"/>: won at the crash because the round popped the jackpot
+/// (docs/THIET-KE-AVIATOR.md §17, J6) — the client draws it itself at the round's end, nothing tells it as a cash-out.
+/// </summary>
 public sealed record AviatorBetRow(
     long Id,
     long PlayerId,
@@ -93,7 +100,8 @@ public sealed record AviatorBetRow(
     AviatorBetStatus Status,
     int? CashRate,
     long? Won,
-    bool Auto);
+    bool Auto,
+    bool Jackpot = false);
 
 /// <summary>A bet as a player asks it.</summary>
 public sealed record AviatorBetRequest(long PlayerId, long LoginId, int Panel, long Stake, int? AutoRate);
@@ -164,6 +172,15 @@ public sealed record AviatorAutoPaid(long BetId, long PlayerId, int Panel, int R
 
 /// <summary>A round's escrow does not hold what its open bets staked: nothing is paid, loudly (CLAUDE.md rule 20).</summary>
 public sealed class AviatorEscrowMismatchException(long roundId, string detail) : Exception($"Aviator round {roundId}: {detail}.");
+
+/// <summary>
+/// A pop of the jackpot as the history shows it (frame 1963): when it was decided, the round, what was shared, the round's crash, and
+/// its largest shares. Only of a round that has ended (<see cref="AviatorHistoryStore.ReadJackpotPopsAsync"/>).
+/// </summary>
+public sealed record AviatorJackpotPopLine(DateTimeOffset At, long Gn, long Amount, int CrashRate, IReadOnlyList<AviatorJackpotWinnerLine> Winners);
+
+/// <summary>A share of a pop as the history's detail shows it: the name, what it staked in the round, what it got.</summary>
+public sealed record AviatorJackpotWinnerLine(string DisplayName, long Stake, long Won);
 
 /// <summary>One line of a player's history.</summary>
 public sealed record AviatorPlayerBet(long Gn, int? CrashRate, AviatorBetStatus Status, long Stake, int? CashRate, long? Won);

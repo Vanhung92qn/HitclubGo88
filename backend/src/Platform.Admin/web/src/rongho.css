@@ -1,332 +1,130 @@
-/* Rồng Hổ chỉnh-cầu board, in the game's own look: the client's table art (Client/assets/rongho, copied into public/rongho)
-   on a deep wine felt, gold lettering, the sides' purple and gold, the tie's green. The game surfaces keep their colours in
-   every admin theme — they are the game's, not the page's. A real stylesheet (bundled, served from 'self'): the admin CSP has
-   no 'unsafe-inline'. */
+/* Rồng Hổ chỉnh-cầu board on the admin's own surfaces: the system's tokens (light or dark with the theme), the sides told
+   apart by a tone each (Hổ purple, Hòa green, Rồng amber), the client's lettering of the sides as the only art beside the card
+   faces. A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'. Layout pieces it shares with
+   Bầu Cua (bc-top, bc-progress, bc-tabs, bc-section-head) come from baucua.css. */
 
-.rh {
-  --rh-felt: #1d070d;
-  --rh-felt-2: #2b0c14;
-  --rh-edge: rgba(245, 199, 90, .35);
-  --rh-gold: #f5c75a;
-  --rh-gold-2: #c98a23;
-  --rh-text: #f8ead2;
-  --rh-muted: #c7a88c;
-  --rh-tiger: #a35ce0;
-  --rh-dragon: #f0b43c;
-  --rh-tie: #36c47a;
-  --rh-red: #e5483f;
-}
-.rh-stage, .rh-panel { color: var(--rh-text) }
-
-.rh-stage {
-  position: relative;
-  border-radius: 22px;
-  overflow: hidden;
-  padding: clamp(.75rem, 2.5vw, 1.4rem);
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(120, 30, 40, .35), transparent 60%),
-    linear-gradient(180deg, rgba(20, 4, 9, .55), rgba(20, 4, 9, .85)),
-    url('/rongho/background.jpg') center / cover no-repeat,
-    var(--rh-felt);
-  border: 1px solid var(--rh-edge);
-  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .75), inset 0 0 0 1px rgba(255, 255, 255, .04);
-}
-
-/* ---------- top strip: round, clock, road counts ---------- */
-.rh-strip {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: .8rem;
-  margin-bottom: .9rem;
-}
-.rh-round { display: flex; flex-direction: column; gap: .2rem; min-width: 0 }
-.rh-round-label { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--rh-muted); font-weight: 700 }
-.rh-round-gn {
-  font-size: clamp(1.4rem, 4vw, 1.9rem);
-  font-weight: 900;
-  line-height: 1;
-  background: linear-gradient(180deg, #fff3c4, var(--rh-gold) 55%, var(--rh-gold-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.rh-state {
-  display: inline-flex; align-items: center; gap: .35rem; width: fit-content;
-  font-size: .74rem; font-weight: 700; padding: .16rem .6rem; border-radius: 999px;
-  background: rgba(255, 255, 255, .08); color: var(--rh-text); border: 1px solid rgba(255, 255, 255, .12);
-}
-.rh-state::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor }
-.rh-state.betting { color: #7ef0a8; border-color: rgba(126, 240, 168, .35) }
-.rh-state.showing { color: var(--rh-gold); border-color: var(--rh-edge) }
-.rh-state.idle { color: #f3a0a0 }
-
-.rh-clock {
-  position: relative;
-  width: 92px; height: 86px;
-  display: grid; place-items: center;
-  background: url('/rongho/Ig_time.png') center / contain no-repeat;
-}
-.rh-clock b {
-  font-size: 2rem; font-weight: 900; line-height: 1;
-  color: #fff6d8; text-shadow: 0 2px 0 #6b2d06, 0 0 12px rgba(245, 199, 90, .55);
-}
-.rh-clock b.small { font-size: .78rem; font-weight: 800; text-align: center; padding: 0 .6rem }
-.rh-clock.hurry b { color: #ffb4a8; text-shadow: 0 2px 0 #5a0c0c, 0 0 14px rgba(229, 72, 63, .8) }
-
-.rh-counts { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap }
-.rh-count {
-  display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .55rem .2rem .25rem;
-  border-radius: 999px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .1); font-weight: 800
-}
-.rh-count img { width: 24px; height: 24px }
+.rh-side.tiger, .rh-tone.tiger, .rh-bead.tiger, .rh-outcome.tiger { --tone: #8b5cf6; --tone-rgb: 139, 92, 246 }
+.rh-side.tie, .rh-tone.tie, .rh-bead.tie, .rh-outcome.tie { --tone: #16a34a; --tone-rgb: 22, 163, 74 }
+.rh-side.dragon, .rh-tone.dragon, .rh-bead.dragon, .rh-outcome.dragon { --tone: #d97706; --tone-rgb: 217, 119, 6 }
 
 /* ---------- the three sides ---------- */
-.rh-sides {
-  display: grid;
-  grid-template-columns: 1fr 1.05fr 1fr;
-  gap: clamp(.5rem, 1.6vw, 1rem);
-  align-items: stretch;
-}
+.rh-sides { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem }
 .rh-side {
-  position: relative;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .25rem;
-  min-height: 210px;
-  padding: .6rem .5rem .7rem;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, .1);
-  transition: box-shadow .3s ease, border-color .3s ease, transform .3s ease;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem;
+  padding: .75rem .5rem; border-radius: var(--radius);
+  background: var(--surface-2); border: 1px solid var(--border-soft); border-top: 3px solid var(--tone);
 }
-.rh-side.tiger { background: linear-gradient(170deg, rgba(126, 52, 190, .55), rgba(40, 10, 60, .8) 70%) }
-.rh-side.dragon { background: linear-gradient(190deg, rgba(196, 128, 28, .5), rgba(70, 30, 6, .82) 70%) }
-.rh-side-art { width: min(150px, 80%); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .55)) }
-.rh-side-name { height: 34px; width: auto; max-width: 90%; object-fit: contain }
-.rh-odds { font-weight: 900; letter-spacing: .04em; color: var(--rh-muted) }
+/* The client's lettering is light gold-white art: it sits on a dark nameplate, readable in either theme. */
+.rh-plate {
+  display: inline-flex; align-items: center; justify-content: center; padding: .25rem .7rem; border-radius: var(--radius-sm);
+  background: #1c1424; box-shadow: inset 0 0 0 1px rgba(var(--tone-rgb), .55)
+}
+.rh-logo { height: 26px; width: auto; max-width: 100%; object-fit: contain; display: block }
+.rh-odds { font-size: .74rem; font-weight: 700; color: var(--text-muted) }
+.rh-stake { font-size: 1.15rem; font-weight: 800; font-family: var(--mono); font-variant-numeric: tabular-nums }
+.rh-side .rh-stake { color: var(--tone) }
 
-.rh-money {
-  display: flex; flex-direction: column; align-items: center; gap: .05rem;
-  font-size: .72rem; color: var(--rh-muted); line-height: 1.15
+.rh-win { border-color: var(--success) !important; box-shadow: 0 0 0 2px rgba(var(--success-rgb), .35); background: rgba(var(--success-rgb), .08) !important }
+.rh-refund { border-style: dashed !important }
+.rh-flag {
+  position: absolute; top: .35rem; right: .4rem; font-size: .62rem; font-weight: 800; letter-spacing: .05em;
+  padding: .08rem .4rem; border-radius: var(--pill); color: #fff; background: var(--success)
 }
-.rh-money b { font-size: .98rem; color: var(--rh-text); font-variant-numeric: tabular-nums }
-.rh-money.real b { color: #ffd88a }
-.rh-money .who { font-size: .7rem; color: #ffb3a1; font-weight: 700 }
+.rh-flag.refund { background: var(--text-faint) }
 
-.rh-win { border-color: var(--rh-gold) !important; animation: rh-glow .85s ease-in-out infinite alternate }
-@keyframes rh-glow {
-  from { box-shadow: 0 0 0 0 rgba(245, 199, 90, 0) }
-  to { box-shadow: 0 0 26px 4px rgba(245, 199, 90, .75) }
-}
-.rh-refund { border-color: rgba(54, 196, 122, .7) !important }
-
-/* the middle: the tie's orb over the jackpot */
-.rh-centre { display: flex; flex-direction: column; align-items: center; gap: .4rem }
-.rh-orb {
-  position: relative;
-  width: min(190px, 100%); aspect-ratio: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem;
-  background: url('/rongho/ig_hoa.png') center / contain no-repeat;
-  border-radius: 50%;
-}
-.rh-orb img { height: 38px; width: auto }
-.rh-orb .rh-odds { color: #b9f5cf }
-.rh-orb .rh-money { margin-top: .15rem }
-.rh-orb.rh-win { animation: rh-glow-tie .85s ease-in-out infinite alternate }
-@keyframes rh-glow-tie {
-  from { box-shadow: 0 0 0 0 rgba(54, 196, 122, 0) }
-  to { box-shadow: 0 0 30px 6px rgba(54, 196, 122, .8) }
-}
-
-.rh-jackpot {
-  position: relative;
-  width: min(300px, 100%);
-  aspect-ratio: 426 / 235;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: url('/rongho/Ig_jackpot.png') center / contain no-repeat;
-  margin-top: -1.6rem;
-}
-.rh-jackpot-title { height: 30px; width: auto; margin-top: .9rem }
-.rh-jackpot-pot {
-  font-size: clamp(1.05rem, 3.2vw, 1.45rem); font-weight: 900; letter-spacing: .02em; font-variant-numeric: tabular-nums;
-  color: #fff4cf; text-shadow: 0 2px 0 #6b2d06, 0 0 12px rgba(245, 199, 90, .5)
-}
-.rh-gems { display: flex; gap: 4px; justify-content: center; margin-top: .15rem }
-.rh-gems img, .rh-gem-q {
-  width: 30px; height: 30px; border-radius: 50%;
-}
-.rh-gem-q {
-  display: inline-grid; place-items: center; font-weight: 900; font-size: .85rem; color: rgba(255, 255, 255, .55);
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .25), rgba(0, 0, 0, .45)); border: 1px solid rgba(255, 255, 255, .15)
-}
-.rh-gems.burst img { animation: rh-gem .7s ease-in-out infinite alternate }
-@keyframes rh-gem { from { transform: scale(1) } to { transform: scale(1.18); filter: drop-shadow(0 0 8px rgba(255, 230, 140, .9)) } }
-
-/* ---------- the colour gates and the cards ---------- */
-.rh-colours {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.5fr 1fr 1fr;
-  gap: clamp(.35rem, 1.2vw, .7rem);
-  margin-top: .8rem;
-  align-items: stretch;
-}
+/* ---------- the colour gates and the result between them ---------- */
+.rh-row { display: grid; grid-template-columns: 1fr 1fr 1.6fr 1fr 1fr; gap: .75rem; margin-top: .75rem; align-items: stretch }
 .rh-colour {
-  position: relative;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-  border-radius: 14px; overflow: hidden; min-height: 132px; padding-bottom: .45rem;
-  border: 1px solid rgba(255, 255, 255, .1);
-  background: rgba(0, 0, 0, .25) center top / contain no-repeat;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
+  padding: .6rem .4rem; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border-soft);
 }
-.rh-colour::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, transparent 40%, rgba(10, 2, 4, .78));
-}
-.rh-colour .rh-money { position: relative; z-index: 1 }
-.rh-colour.hoden { background-image: url('/rongho/ig_bet_hoden.png') }
-.rh-colour.hodo { background-image: url('/rongho/ig_bet_hodo.png') }
-.rh-colour.rongden { background-image: url('/rongho/ig_bet_rongden.png') }
-.rh-colour.rongdo { background-image: url('/rongho/ig_bet_rongdo.png') }
+.rh-colour .rh-stake { font-size: 1rem }
+.rh-colour-name { font-weight: 800; font-size: .86rem }
+.rh-colour-name.red { color: var(--danger) }
 
-.rh-duel { display: flex; align-items: center; justify-content: center; gap: .3rem }
+.rh-result { display: flex; flex-direction: column; align-items: center; gap: .4rem; padding: .3rem 0 }
+.rh-cards { display: flex; gap: .8rem }
+.rh-card { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .2rem }
+.rh-card img, .rh-card-back { width: 58px; height: 76px; border-radius: 6px; box-shadow: var(--shadow-1) }
+.rh-card img { object-fit: cover; background: #fff }
+.rh-card-back {
+  display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; color: var(--text-faint);
+  background: var(--surface-2); border: 1px dashed var(--border)
+}
+.rh-card figcaption { font-size: .7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em }
+.rh-outcome { font-weight: 800; font-size: .88rem; color: var(--tone, var(--text-muted)); display: inline-flex; align-items: center }
+
+/* the five gems, as dots of the client's colours (1 đen · 2 đỏ · 3 tím · 4 vàng · 5 xanh) */
+.rh-gems { display: inline-flex; gap: 3px; vertical-align: middle }
+.rh-gem { width: 14px; height: 14px; border-radius: 50%; display: inline-block; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .22) }
+.rh-gem.g1 { background: #3f3f46 } .rh-gem.g2 { background: #dc2626 } .rh-gem.g3 { background: #8b5cf6 } .rh-gem.g4 { background: #eab308 }
+.rh-gem.g5 { background: #16a34a } .rh-gem.q { background: var(--surface-2); border: 1px dashed var(--border); box-shadow: none }
+
+/* ---------- the players ---------- */
+.rh-players { min-width: 860px }
+.rh-bets { display: flex; flex-wrap: wrap; gap: .25rem }
+.rh-bet { font-size: .76rem; padding: .1rem .45rem; border-radius: var(--pill); background: var(--surface-2); white-space: nowrap }
+.rh-bet b { font-family: var(--mono); font-weight: 700 }
+
+/* ---------- the levers ---------- */
+.rh-choices { display: flex; flex-wrap: wrap; gap: .4rem }
+.rh-tone.chip { border-color: rgba(var(--tone-rgb), .3) }
+.rh-tone.chip.active { background: rgba(var(--tone-rgb), .14); color: var(--tone); border-color: var(--tone) }
+
+.rh-pair { display: flex; gap: .8rem; margin: .2rem 0 .6rem }
 .rh-slot {
-  position: relative;
-  width: clamp(54px, 9vw, 78px); aspect-ratio: 95 / 132;
-  display: grid; place-items: center;
-  background: center / contain no-repeat;
+  display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .35rem; cursor: pointer;
+  border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); color: inherit
 }
-.rh-slot.tiger { background-image: url('/rongho/background_card_ho.png') }
-.rh-slot.dragon { background-image: url('/rongho/background_card_rong.png') }
-.rh-slot img { width: 92%; height: auto; border-radius: 6px; box-shadow: 0 6px 14px rgba(0, 0, 0, .6) }
-.rh-slot .q { font-size: 1.6rem; font-weight: 900; color: rgba(255, 255, 255, .45) }
-.rh-slot-label {
-  position: absolute; bottom: -1.15rem; left: 0; right: 0; text-align: center;
-  font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--rh-muted)
-}
-.rh-vs { width: 34px; height: auto }
-
-.rh-banner { display: flex; justify-content: center; margin-top: 1.4rem; min-height: 34px }
-.rh-banner img { height: 34px; width: auto; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .7)) }
-.rh-banner .muted { color: var(--rh-muted); font-size: .82rem; align-self: center }
-
-/* ---------- the control panels ---------- */
-.rh-panels { display: grid; grid-template-columns: 1.35fr 1fr; gap: 1rem; margin-top: 1rem }
-.rh-panel {
-  border-radius: 18px; padding: clamp(.85rem, 2.4vw, 1.15rem);
-  background: linear-gradient(180deg, var(--rh-felt-2), var(--rh-felt));
-  border: 1px solid var(--rh-edge);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
-}
-.rh-panel-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .6rem }
-.rh-panel-title { font-size: 1.02rem; font-weight: 900; color: var(--rh-gold); letter-spacing: .01em; margin: 0 }
-.rh-panel-title small { font-weight: 700; color: var(--rh-muted); font-size: .78rem; margin-left: .35rem }
-.rh-note { font-size: .78rem; color: var(--rh-muted); margin: .2rem 0 .5rem }
-
-.rh-tabs { display: inline-flex; gap: .25rem; padding: .22rem; border-radius: 12px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .08) }
-.rh-tab { border: 0; background: transparent; color: var(--rh-muted); padding: .36rem .75rem; border-radius: 9px; font-weight: 800; font-size: .82rem; cursor: pointer }
-.rh-tab.on { background: linear-gradient(180deg, #ffd978, var(--rh-gold-2)); color: #3b1702 }
-
-.rh-kinds { display: grid; grid-template-columns: repeat(5, 1fr); gap: .45rem }
-.rh-kind {
-  display: flex; flex-direction: column; align-items: center; gap: .25rem;
-  padding: .5rem .3rem .45rem; border-radius: 14px; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, .12); background: rgba(0, 0, 0, .28); color: var(--rh-text);
-  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
-}
-.rh-kind:hover { border-color: rgba(245, 199, 90, .6); transform: translateY(-1px) }
-.rh-kind.on { border-color: var(--rh-gold); box-shadow: 0 0 0 2px rgba(245, 199, 90, .35), 0 0 18px rgba(245, 199, 90, .25) }
-.rh-kind img { width: 52px; height: 52px; object-fit: contain }
-.rh-kind span { font-size: .74rem; font-weight: 800; text-align: center; line-height: 1.15 }
-.rh-suits { font-size: .9rem; letter-spacing: .05em }
-.rh-suits .r { color: #ff6b62 }
-.rh-suits .b { color: #e8e8e8 }
-
-.rh-pair { display: flex; align-items: flex-start; justify-content: center; gap: 1.1rem; margin: .3rem 0 1.2rem }
-.rh-pair .rh-slot { cursor: pointer; border-radius: 8px; transition: transform .15s ease }
-.rh-pair .rh-slot.editing { transform: translateY(-3px); filter: drop-shadow(0 0 10px rgba(245, 199, 90, .85)) }
-
-.rh-deck { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; margin-top: .35rem }
-.rh-deck button {
-  border: 1px solid transparent; padding: 0; border-radius: 5px; cursor: pointer; background: transparent; line-height: 0;
-  transition: transform .1s ease;
-}
-.rh-deck button:hover { transform: translateY(-2px) }
-.rh-deck button.on { border-color: var(--rh-gold); box-shadow: 0 0 10px rgba(245, 199, 90, .8) }
+.rh-slot img { width: 52px; height: auto; border-radius: 5px }
+.rh-slot span { font-size: .72rem; font-weight: 700; color: var(--text-muted) }
+.rh-slot.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--ring) }
+.rh-deck { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px }
+.rh-deck button { border: 1px solid transparent; padding: 0; border-radius: 5px; background: transparent; cursor: pointer; line-height: 0 }
+.rh-deck button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--ring) }
 .rh-deck img { width: 100%; height: auto; border-radius: 4px }
-
-.rh-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .75rem }
-.rh-btn {
-  border: 0; cursor: pointer; font-weight: 900; font-size: .9rem; letter-spacing: .02em;
-  padding: .62rem 1.1rem; border-radius: 12px; min-height: 42px;
-  color: #3b1702; background: linear-gradient(180deg, #ffe08a, #e7a83a 55%, #b8721b);
-  box-shadow: 0 6px 16px -6px rgba(231, 168, 58, .8), inset 0 1px 0 rgba(255, 255, 255, .55);
-}
-.rh-btn:hover { filter: brightness(1.06) }
-.rh-btn[disabled] { opacity: .45; cursor: not-allowed; filter: grayscale(.4) }
-.rh-btn.red { color: #fff; background: linear-gradient(180deg, #ff7a6a, #d8352c 55%, #8f1610); box-shadow: 0 6px 16px -6px rgba(216, 53, 44, .8), inset 0 1px 0 rgba(255, 255, 255, .35) }
-.rh-btn.ghost { color: var(--rh-text); background: rgba(255, 255, 255, .07); box-shadow: none; border: 1px solid rgba(255, 255, 255, .15) }
-
-.rh-lever {
-  margin-top: .7rem; padding: .55rem .7rem; border-radius: 12px; font-size: .82rem; line-height: 1.35;
-  background: rgba(0, 0, 0, .3); border: 1px dashed rgba(255, 255, 255, .16); color: var(--rh-muted)
-}
-.rh-lever b { color: var(--rh-text) }
-.rh-lever.wait { border-color: rgba(245, 199, 90, .55); color: #ffe7a6 }
-.rh-lever.done { border-color: rgba(126, 240, 168, .55); color: #b5f5cd }
-.rh-lever.off { border-color: rgba(229, 72, 63, .55); color: #ffb9b1 }
 
 .rh-pops { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem }
 .rh-pop {
-  display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .55rem .35rem;
-  border-radius: 16px; cursor: pointer; color: var(--rh-text);
-  border: 1px solid rgba(255, 255, 255, .12); background: rgba(0, 0, 0, .3);
-  transition: border-color .15s ease, box-shadow .15s ease;
+  display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .6rem .3rem; cursor: pointer;
+  border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); color: inherit
 }
-.rh-pop img.face { width: 56px; height: 56px; object-fit: contain }
-.rh-pop .rh-gems img { width: 15px; height: 15px }
-.rh-pop b { font-size: .84rem }
-.rh-pop small { font-size: .68rem; color: var(--rh-muted); text-align: center; line-height: 1.2 }
-.rh-pop.on { border-color: var(--rh-gold); box-shadow: 0 0 0 2px rgba(245, 199, 90, .35) }
-.rh-pop.blocked { opacity: .55; cursor: not-allowed }
-.rh-pop.blocked small { color: #ffb3a1 }
+.rh-pop.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--ring) }
+.rh-pop .rh-logo { height: 20px }
+.rh-pop .muted-sm { text-align: center }
+
+.rh-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .75rem }
+.rh-lever {
+  margin-top: .6rem; padding: .5rem .7rem; border-radius: var(--radius-sm); font-size: .82rem; line-height: 1.4;
+  background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--text-muted)
+}
+.rh-lever b { color: var(--text) }
+.rh-lever.wait { border-color: rgba(var(--warning-rgb), .45); background: rgba(var(--warning-rgb), .08) }
+.rh-lever.done { border-color: rgba(var(--success-rgb), .45); background: rgba(var(--success-rgb), .08) }
+.rh-lever.off { border-color: rgba(var(--danger-rgb), .4); background: rgba(var(--danger-rgb), .07) }
 
 /* ---------- the road ---------- */
-.rh-road-panel { margin-top: 1rem }
+.rh-counts { display: inline-flex; gap: .7rem; font-weight: 800; font-variant-numeric: tabular-nums }
+.rh-counts span { display: inline-flex; align-items: center; gap: .3rem }
+.rh-bead {
+  width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-style: normal;
+  font-size: .66rem; font-weight: 800; color: #fff; background: var(--tone); position: relative
+}
+.rh-bead.popped { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #eab308 }
 .rh-road {
-  display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 28px); grid-auto-columns: 28px; gap: 3px;
-  overflow-x: auto; padding: .35rem; border-radius: 12px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .08);
-  -webkit-overflow-scrolling: touch;
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 22px); grid-auto-columns: 22px; gap: 4px;
+  overflow-x: auto; padding: .5rem; border-radius: var(--radius-sm); background: var(--surface-2); -webkit-overflow-scrolling: touch
 }
-.rh-bead { position: relative; width: 28px; height: 28px }
-.rh-bead img { width: 28px; height: 28px }
-.rh-bead.popped::after {
-  content: ""; position: absolute; right: -2px; top: -2px; width: 9px; height: 9px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff6c8, #f0b43c); box-shadow: 0 0 6px rgba(245, 199, 90, .9)
-}
-.rh-recent { display: flex; gap: .45rem; overflow-x: auto; padding: .5rem .1rem .2rem; -webkit-overflow-scrolling: touch }
-.rh-past {
-  flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .4rem .45rem;
-  border-radius: 12px; background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 255, 255, .08)
-}
-.rh-past.popped { border-color: rgba(245, 199, 90, .6) }
-.rh-past-gn { font-size: .68rem; color: var(--rh-muted); font-weight: 700 }
-.rh-past-cards { display: flex; gap: 3px }
-.rh-past-cards img { width: 30px; height: auto; border-radius: 3px }
-.rh-past .rh-gems img { width: 11px; height: 11px }
+.rh-cardtext { font-weight: 800; font-family: var(--mono) }
+.rh-cardtext.red { color: var(--danger) }
 
-@media (max-width: 900px) {
-  .rh-panels { grid-template-columns: 1fr }
-}
-@media (max-width: 640px) {
-  .rh-strip { grid-template-columns: 1fr auto; }
-  .rh-counts { grid-column: 1 / -1; justify-content: flex-start }
-  .rh-side { min-height: 150px; padding: .45rem .3rem .55rem }
-  .rh-side-name { height: 24px }
-  .rh-orb img { height: 26px }
-  .rh-money b { font-size: .84rem }
-  .rh-jackpot { margin-top: -1rem }
-  .rh-jackpot-title { height: 20px; margin-top: .5rem }
-  .rh-gems img, .rh-gem-q { width: 20px; height: 20px }
-  .rh-colours { grid-template-columns: 1fr 1fr; }
-  .rh-colours .rh-duel-wrap { grid-column: 1 / -1; order: -1; margin-bottom: .4rem }
-  .rh-colour { min-height: 120px }
-  .rh-kinds { grid-template-columns: repeat(3, 1fr) }
+@media (max-width: 720px) {
+  .rh-sides { gap: .4rem }
+  .rh-side { padding: .55rem .25rem }
+  .rh-logo { height: 18px }
+  .rh-plate { padding: .2rem .4rem }
+  .rh-stake { font-size: .98rem }
+  .rh-row { grid-template-columns: 1fr 1fr; gap: .45rem }
+  .rh-result { grid-column: 1 / -1; order: -1 }
   .rh-deck { grid-template-columns: repeat(7, 1fr) }
 }

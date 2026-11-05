@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.Aviator;
 
@@ -27,6 +28,9 @@ public interface IAviatorRoundStore
     Task<bool> CloseAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);
 
     Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken);
+
+    /// <summary>The take-off deciding the game's jackpot ask, <paramref name="jackpot"/> what the virtual table showed (null: no jackpot).</summary>
+    Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, JackpotClose? jackpot, CancellationToken cancellationToken);
 
     Task<bool> FreezeAbsentAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken);
 
