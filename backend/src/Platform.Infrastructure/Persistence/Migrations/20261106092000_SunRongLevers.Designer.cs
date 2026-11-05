@@ -11,8 +11,8 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261106080000_SunRong")]
-    partial class SunRong
+    [Migration("20261106092000_SunRongLevers")]
+    partial class SunRongLevers
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

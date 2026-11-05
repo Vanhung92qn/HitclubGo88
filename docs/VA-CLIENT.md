@@ -411,7 +411,7 @@ Build: worktree `H:\client-xeng` (nhánh `xeng/client` trên `aviator/crash-rate
   - `assets/cc30-xeng-3985/index.d9a0c.js` trên `https://varder4.online` trùng sha256 với bản build (`99ca3535…`) và có `LIMIT_CHAT_MONEY:-1`.
   - Công tắc 404 vẫn đóng tới khi chủ dự án mở.
 
-## Sun Rồng — vá client #?? (số do lead cấp): soi cầu khi lịch sử ngắn (2026-11-06, nhánh `sunrong/client` = `861c4f53` trên `064f9f2f` — CHƯA build, CHƯA phát hành)
+## Sun Rồng — vá client #27: soi cầu khi lịch sử ngắn (2026-11-06, nhánh `sunrong/client` = `9c88d5df` — bản vá `861c4f53` + commit ghi số — trên `064f9f2f`; CHƯA build, CHƯA phát hành)
 
 Chủ dự án duyệt cùng thiết kế Sun Rồng (2026-11-05, `THIET-KE-SUN-RONG.md` §13 Q8: "vá client 2 chỗ, ẩn ô chưa có kết quả"). Lỗi gốc:
 game mới có ít hơn 12 kết quả (`htr`) ⇒ client ném TypeError (`HOP-DONG-SUN-RONG.md` §8). Đệm `htr` không được (ô trống hiện thành kết
@@ -426,7 +426,8 @@ lỗi một phần.
 
 Không vá (server tránh): `htr` đúng 108 phần tử (`SDBViewController.ts:552`) — server không bao giờ gửi đúng 108.
 
-Build: CHƯA (lead build cùng đợt gộp Sun Rồng; làn không build Cocos). Nhánh đã đẩy lên origin của repo client (`sunrong/client`).
+Build: CHƯA — lead build và phát hành sau lần deploy gộp Sun Rồng (lead cấp số #27; #26 là vá "Kho báu" của Thủy Cung). Làn không build
+Cocos. Nhánh đã đẩy lên origin của repo client (`sunrong/client`).
 Cách thử sau phát hành: mở game 501 khi DB chưa có ván nào (hoặc < 12 ván) ⇒ vào phòng không lỗi, soi cầu và bảng phiên đầy dần.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)

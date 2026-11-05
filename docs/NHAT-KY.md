@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` `f53b06f` (Thủy Cung lên prod), dấu EF dời sang `2026110609xxxx`, vá client #27
+
+- **Vì sao (lead):** Thủy Cung lên prod với `20261106080000_BigSlotThuyCung`; `20261106080000_SunRong` chỉ đứng sau nhờ "S" > "B" — đúng
+  nhưng hai làn chung một tiền tố là bẫy. Dấu mới, tiền tố riêng: `20261106090000_SunRong` · `091000_SunRongCompaction` ·
+  `092000_SunRongLevers` · `093000_SunRongJackpot` (tên tệp, `[Migration]`, hằng + bốn danh sách `LiveMigrationTests`: sau `KenoJackpot`,
+  `BigSlotThuyCung`). V223 không thay hàm nén nào ⇒ V231 (trên V251) vẫn là mắt cuối.
+- **Gộp:** `GameSwitchTests` — hai bên cùng đổi 27 → 28 nên git gộp thành 28; đúng là **29** (501 và 205), sửa tay cả hai chỗ.
+  `LiveMigrationTests` giữ cả hằng của Thủy Cung lẫn Sun Rồng; nhật ký giữ cả hai bên.
+- **Vá client:** lead cấp số **#27** (#26 là "Kho báu" của Thủy Cung). Không viết lại nhánh đã đẩy: thêm commit ghi số `9c88d5df` trên
+  `sunrong/client` (bản vá vẫn là `861c4f53`); `VA-CLIENT.md` ghi #27. Chưa build — lead build và phát hành sau deploy.
+- **Kiểm:** build cả solution sạch; PG thật, tuần tự: `LiveMigrationTests` 11/11 (dấu `09` sau `BigSlotThuyCung`), namespace `Compaction` 43/43 + `KenoCompactionTests` 1/1, namespace `SunRong` 58/58, `SunRongReconciliationTests` 11/11, `AdminDefinerTests` 11/11, `SunRongResultAdminTests` 5/5, compose hũ 1/1, `GameHistoryTests` 50/50, `GameSwitchTests` 35/35 (29 công tắc).
+
 ## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` `aaf61d8` (hũ Keno lên prod), dấu EF dời sang `2026110608xxxx`
 
 - **Vì sao:** hũ Keno lên prod với `20261106070000_KenoJackpot` ⇒ dấu `0606xxxx` của Sun Rồng lại đứng TRƯỚC một migration đã áp. Theo quy
@@ -23,7 +35,8 @@ Mục mới nhất ở trên cùng.
 - **Vá:** `SDBLastSoiCau.initCau` ẩn ô không có kết quả (không đọc `t[-1]`), `updateCau` hiện ô nhận kết quả mới nhất (soi cầu đầy dần);
   `SDBSessionPopup.updateCau` chỉ đọc `resultList[length - 2]` khi có ít nhất hai kết quả, ô nhận kết quả mới được hiện. Không vá
   trường hợp `htr` đúng 108 (`SDBViewController.ts:552`): server không bao giờ gửi đúng 108.
-- **Ghi:** `VA-CLIENT.md` (số vá #?? — lead cấp), `HOP-DONG-SUN-RONG.md` §8, `HUONG-DAN-THU-SUN-RONG.md` (vào ngay khi bản phát hành có vá).
+- **Ghi:** `VA-CLIENT.md` (lead cấp số **#27**; commit ghi số `9c88d5df` trên nhánh client), `HOP-DONG-SUN-RONG.md` §8,
+  `HUONG-DAN-THU-SUN-RONG.md` (vào ngay khi bản phát hành có vá).
 - **Chưa làm:** build Cocos và phát hành (lead, cùng đợt gộp Sun Rồng; làn không build Cocos). Kiểm sau phát hành: vào game 501 khi
   DB có ít hơn 12 ván ⇒ không lỗi console, soi cầu và bảng phiên đầy dần.
 
@@ -43,8 +56,8 @@ Mục mới nhất ở trên cùng.
 - **Tệp chung (chỉ thêm dòng):** `BotAudience` (501 = 100), `deploy/compose.yml` (`SunRong__Bots__*`, `Crowd__Uses__501__*`),
   `deploy/.env.example`, `CrowdComposeTests` (4 chỗ: regex tiền tố, bộ lọc khoá, 11 top ảo, gid của khoá).
 - **Số đo** (15.000 tên production): cao điểm ~78 người ở bàn, ~41 khách cược / ván, ~36 tr cược ảo / ván; ban đêm ~29 người, ~15 khách cược.
-  ⚠️ Quỹ 501 góp 650 phần vạn cả cược ảo ⇒ ~2,3 tr / ván lúc cao điểm — như hũ 506; chờ chủ dự án chọn (giữ, hạ phần góp, chỉ tiền thật,
-  trần).
+  Quỹ 501 góp 650 phần vạn cả cược ảo ⇒ ~2,3 tr / ván lúc cao điểm — như hũ 506; chủ dự án chốt **giữ** (2026-11-06, qua lead), không
+  đổi mã.
 - **Kiểm:** build cả solution sạch; `SunRongCrowdTests` 9/9 (mới), `CrowdComposeTests` 3/3, `CrowdUsesTests` 20/20, `BotAudienceTests` 6/6,
   `AviatorCrowdTests` 11/11 (tên 506 dịch chỗ vẫn trong khoảng), `SunRongDriverTests` 5/5, socket `*un_rong*` 15/15 (thêm bàn ảo đầu–cuối ở
   cả hai mã hoá: khách trong tổng màu, `1967`, `1968`, `1960`, `1959`; 0 dòng `sunrong_bet`/`sunrong_round_player` và 0 bút toán của khách;
@@ -247,6 +260,52 @@ Mục mới nhất ở trên cùng.
       cược sau đóng băng, và ván đó hoàn mọi vị thế.
   - Kiểm sau sửa vòng 2: lược đồ 10/10, kho 22/22, đua 11/11, đối soát 11/11, người lái 5/5, socket 11/11, log 0 dòng Error. Thử chốt mới hai cách trên bài M5: bỏ lần đọc đồng hồ riêng ⇒ vẫn xanh (câu INSERT một mình chặn); bỏ cả hai ⇒ đỏ.
 
+## 2026-11-06 — Lead gộp Thủy Cung (205, C1–C9, V223) và bản sửa lịch sử hũ Keno; LIVE prod `6ff8049`, công tắc 205 đóng
+
+- **Yêu cầu của chủ dự án:** "Gộp và deploy Thủy Cung luôn", "2. sửa luôn" (vá client tổng "Kho báu", phương án A; làn Slot lớn làm, số vá #26, lead phát hành).
+- **Dấu EF:** `20261106043000_BigSlotThuyCung` → `20261106080000_BigSlotThuyCung`.
+  - Lý do: `20261106070000_KenoJackpot` đã áp trên prod.
+  - V223 không thay hàm nào: chỉ thêm ba hũ, công tắc và chỉ mục.
+- **Gộp:** xung đột chỉ ở `LiveMigrationTests` (danh sách xếp theo dấu: `…XengAdminTable, KenoJackpot, BigSlotThuyCung`) và NHAT-KY.
+- **Gộp kèm `game/keno` `4281f95`:** `jackpothistory/rng` chỉ liệt kê một lần nổ khi ván đã quyết toán.
+  - Trước đó lần nổ lúc đóng lộ 10 bi khoảng 25 s trước khi bi rơi xong.
+  - Hũ 415 đang tắt nên chưa ai thấy.
+- **Kiểm (PostgreSQL thật):**
+  - Build sạch.
+  - Ledger 201/201: migration, công tắc, definer, lịch sử, mọi lớp Slot lớn, Slot, Thủy Cung.
+  - Ledger thêm 28/28: Keno jackpot, lịch sử, migration.
+  - Identity 25/25: admin + hợp đồng REST họ Slot, hợp đồng hũ.
+  - Games.Slots 127/127; socket Thủy Cung 8/8 (MessagePack + JSON); compose 6/6; Architecture 69/69.
+  - Bẫy gặp lại: `-method` ghép `-class` là AND, ra "Total: 0"; chạy tách.
+- **Deploy:**
+  - `live api revision` = `6ff8049`; game-probe PASS 28, 205 "closed by migration V223".
+  - Ba hũ 205: mầm 500K / 5 tr / 50 tr theo mức 100 / 1.000 / 10.000, góp 100 bps; `ix_slot_spin_top_whole` có.
+  - Hàm definer của superuser: 0. Log 6 phút: 0 lỗi.
+  - `reconcile` sạch: 15.914 tài khoản, 708.998 giao dịch.
+- **Báo Sun Rồng:** dấu `20261106080000_SunRong` trùng tiền tố với Thủy Cung vừa áp. Thứ tự vẫn đúng ('S' > 'B'), nhưng nên dời sang `09xxxx`.
+
+## 2026-11-06 — Keno: lịch sử hũ chỉ liệt kê lần nổ của ván đã quyết toán (sửa lộ 10 bi trước khi rơi); bài học mã hũ ≠ gid
+
+- **Lỗi (của làn, quét lại sau khi lead sửa lịch sử chơi ở `8b9a36f`):** ván nổ hũ ghi lần nổ ngay lúc KHOÁ (đầu pha 2); `KenoHistoryStore.ReadJackpotHistoryAsync`
+  liệt kê mọi lần nổ `status = 2` ⇒ `jackpothistory/rng` trả dòng của ván đang quay kèm `extDt.result` = 10 bi của ván — mở popup "Lịch sử hũ" giữa pha 2–3 là thấy
+  kết quả trước khi bi rơi (khoảng 25 s; vi phạm §4.8 "bi rời DB không trước pha 3" và lời hứa của chính tệp "chỉ khi đã quyết toán"). Chưa xảy ra trên prod:
+  hũ 415 đang TẮT, 0 lần nổ.
+- **Sửa:** điều kiện chung `PoppedAndSettled` cho cả câu đếm và câu trang: lần nổ chỉ hiện khi ván của nó đã quyết toán (hoặc không còn — nén P7b chỉ bỏ ván đã
+  xong). `ReadRoundJackpotAsync` (người kể đọc ở pha 4, ván đã quyết toán) giữ nguyên.
+- **Kiểm:** bài PG mới `The_history_lists_a_pop_only_once_its_round_is_settled` (ván đã khoá: 0 dòng, đếm 0; quyết toán xong: 1 dòng, đúng 10 bi, đúng số vé người
+  trúng); `KenoJackpotTests` + `KenoHistoryTests` 17/17; `KenoGatewayTests` (nổ JP6 qua socket, đường dùng chung) 2/2. **Đột biến:** bỏ điều kiện ⇒ bài mới ĐỎ.
+- **Quét cùng hình dạng (mã hũ 4156/4158 ≠ gid):** mọi hàm SQL và kho khác đọc `game.jackpot_pop`/`jackpot_pool` đều lọc theo gid của chính game (Rồng Hổ, Roulette,
+  Aviator, Xóc Đĩa, Bầu Cua) ⇒ không gặp mã hũ Keno. Danh sách hũ ở sảnh và route lịch sử hũ chung (`PublicJackpots`) lấy gid từ `JackpotSwitch.On` ⇒ 415 không có
+  dòng hũ nào ⇒ Keno không hiện, không lỗi. Chỗ duy nhất đọc mọi game là lịch sử chơi ở hồ sơ (`HistoryRounds.JackpotPopsAsync`) — lead đã sửa; nó chỉ có dòng
+  khi giao dịch trả suất đã ghi (lúc quyết toán, sau khi bi rơi) nên không lộ.
+- **Bài học:**
+  - Thiết kế I-1 đã ghi rủi ro "mã hũ không phải gid", nhưng làn chỉ quét chỗ ĐỌC HŨ (đồng hồ, công tắc), không quét chỗ ĐỌC LẦN NỔ dùng chung ⇒ e2e kiểm popup lịch
+    sử hũ của Keno mà không mở "Lịch sử chơi" ở hồ sơ sau lần nổ. Lần sau: một mã mới ghi vào bảng dùng chung ⇒ `git grep` mọi chỗ đọc bảng đó, và e2e mở mọi
+    màn hiện dòng đó.
+  - Một bản ghi được ghi lúc khoá mà mang kết quả ván thì mọi đường đọc ra ngoài phải chờ quyết toán (khuôn `PublicJackpots.PoppedBeforeTheResult` của Aviator).
+  - 🔴 Phép kiểm từng nói dối: khôi phục tệp đột biến bằng `mv` bản sao cũ ⇒ giờ sửa CŨ hơn DLL vừa dựng ⇒ MSBuild không biên dịch lại ⇒ bài vẫn chạy mã đột biến
+    (bài còn đỏ sau khi "khôi phục"). Khôi phục bằng cách ghi lại tệp (giờ mới) hoặc `touch` rồi dựng.
+
 ## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy hũ Keno luôn". Nhánh `game/keno` `bbcdacc`: bước I `f5a6f28` + tài liệu.
@@ -321,6 +380,148 @@ Mục mới nhất ở trên cùng.
   - Hàm hỏi nổ ở trang admin từ chối khi hũ tắt (khác `JackpotPopAdmin` chung): lần khoá chỉ đọc lệnh khi hũ bật, lệnh khi tắt sẽ đứng mãi.
   - `BauCuaLocThuComposeTests` đã ĐỎ sẵn trên `origin/main` (thiếu 506 của Aviator) — không do dòng Keno (`"false"`), báo lead, không sửa tiện tay.
 - **Không gộp, không deploy:** lead gộp; bật hũ là việc của chủ dự án (đổi dòng compose `"true"`).
+
+## 2026-11-06 — Slot lớn C9: soát đối kháng Thủy Cung, RTP chỉnh về 93,50%, hướng dẫn thử (nhánh `game/bigslot`)
+
+- **Soát 1 vòng** (agent độc lập, chỉ đọc, `7196916..96bfe92`): **không lỗi CAO/TB trên đường tiền**. Agent viết bộ đối chiếu riêng từ hợp đồng §11.3–11.4
+  + TC1–TC6 chạy trên DLL thật: 3 tr lưới (nửa rút thật, nửa lệch cho hay gặp chai/sò/đinh ba; tập dòng ngẫu nhiên; ba mức) ⇒ 0 lệch ở tiền, `crd` từng
+  dòng, một lần nổ trên dòng đã chơi, dòng 5 đinh ba thứ hai ×30, sò lấy dòng tốt nhất, cỡ vòng; 252.261 vòng "Kho báu" ⇒ `Pays` = phép cộng của client,
+  không tra trượt, đọc lại như từ DB cùng bảng và tiền; đủ 309 dạng vòng `Draw` tạo được. Tràn số: lượt lớn nhất ~1,62 tỷ, mọi phép `checked`. X2 không
+  chạm tới được với 205 (`SlotCommands.cs:100`, 1306/1309, `SlotGambleStore`, admin). Đổi kiểu `ISlotMachine.Bonus` và quá tải `Describe` mới: mọi lớp
+  khớp chữ ký.
+- **4 điểm thấp, đã xử:**
+  1. Bảng tổng "Kho báu" của client nhân la bàn **đã mở** (`MIBBonusView.ts:206, 270, 287`): hết giờ còn la bàn chưa mở thì bảng hiện thiếu, tiền vẫn
+     đúng. Ghi tật client §14 mục 10, sửa câu §11.7, sửa bước 3 của hướng dẫn §16.3 (bản đầu sẽ làm chủ tưởng lỗi); ba cách ở thiết kế §16.4 **chờ chủ**.
+  2. **RTP thật là 93,92%**, không phải 93,81% (mô phỏng) — và nó **tính chính xác được**: chai, sò, đinh ba đếm trên dòng chỉ theo ô của chính chúng
+     ⇒ duyệt 2¹⁵ cách. Bài cũ chấp nhận 89,2–98,3% nên không bắt được. Chỉnh trọng số la bàn 50/30/15/5 → **55/28/13/4** (cuộn, bảng trả, giá ngọc/hũ
+     giữ nguyên): tổng **93,503%** = dòng 83,129% + "Kho báu" 9,018% + hũ 1,356% (cả chuỗi lượt miễn phí, ×1,0893); vòng mở 1/126,4 lượt; μ = 0,0820;
+     nổ 1/102.068; "Kho báu" đáng 197,15 / 313,46 / 461,54 mức dòng. `ThuyCungRtpTests` giờ ghim tổng **chính xác qua `Evaluate` thật** (không còn dựa
+     mô phỏng); mô phỏng 1 tr lượt chỉ đối chiếu: 93,40% ± 0,76%. Số của mục C1 bên dưới là trước khi chỉnh.
+  3. Câu `mX = Σ crd + m (+ hũ nếu nổ)` của hợp đồng đọc thành cộng hũ hai lần — sửa: dòng nổ đã mang tiền hũ trong `crd`.
+  4. `TreasureBonus.Holds` lỏng hơn `Draw` (nhận vòng 5 chai không hũ dù 100% có hũ) — siết: cỡ 100% phải có hũ, cỡ 0% không có. Ghi nhận thêm: xếp
+     hạng theo cả lượt áp cho mọi bản có vòng thưởng, kể cả 204 (client 204 không gọi `fetchTopSlotMachine`, người chơi không thấy khác).
+- **Hướng dẫn thử** Thủy Cung 11 bước: thiết kế §16.3 (sau khi lead gộp, deploy, mở 205).
+- **Kiểm:** `Games.Slots.Tests` 127/127. **Đột biến:** la bàn về 50/30/15/5 ⇒ ĐỎ (bài tính chính xác); bỏ luật hũ của `Holds` ⇒ ĐỎ
+  (`TreasureBonusTests`); cả hai khôi phục từng byte. Bài DB và socket của C3–C8 tính tiền từ chính vòng nên không đổi theo trọng số.
+
+---
+
+## 2026-11-06 — Slot lớn C8: Thủy Cung trên trang admin Mini Slot (nhánh `game/bigslot`)
+
+- **Việc** (TC10): 205 là game thứ năm của trang Mini Slot. Ảnh ký hiệu **thật** của client chép nguyên byte: `public/minislot/thuycung/symbol-<mã>-….png`
+  từ `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_<mã>.png` (mã 0–6; mã 2 đổi ảnh theo mức, trang dùng bản mức 100) và icon Top hũ
+  `lobby/top-jackpot-205-thuycung.png` (`tophu_icon_205.png`, node `tophu_item_view-angrybird`); `SOURCES.md` §7 ghi nguồn, sha256, dòng mã client
+  chứng minh (`MIB_SlotMachineItemView.ts:31-37`, `MIBFullScreenGameView.ts:232-234`), đã mở xem cả 8 ảnh — 93 tệp, 1.895.191 byte, băm lại khớp.
+- **`MiniSlot.tsx`**: `GameKey` thêm `thuycung`; `Game` thêm `x2` (chỉ Thần Tài) và `bonusName` ("Vòng thưởng" / "Kho báu"); bảng `THUY_CUNG` (ảnh);
+  nút nhanh lấy đúng lưới các bài server đã đọc tới từng xu (không trúng, 4 linh vật ×20, 3 Bonus + Kho báu, 3 Free = 1 lượt, 4 Free = 5 lượt); khung
+  slot lớn chỉ hiện cần gạt và số X2 khi game có X2; cờ "X2 thua" và dòng phụ đề theo `x2`. `minislot.css`: màu thẻ, huy hiệu. `AutoLose.tsx`,
+  `Games.tsx`: thêm 205.
+- **Bài mới** `BigSlotAdminTests` (backoffice thật trên PG): cần gạt X2 và bật bot cho 205 bị từ chối, không ghi gì; lệnh ép đặt bằng preset "3 Bonus"
+  được lượt kế áp đúng lưới, mở "Kho báu"; ký hiệu ngoài game bị từ chối; theo dõi (người chơi, lượt có `bonusWon`, ô game không quyền miễn phí, không
+  X2, bot tắt) và bảng (nguồn "lệnh ép" có 1 vòng thưởng đúng tiền, 3 hũ, X2 0) khớp; nhật ký kiểm `slot.order.set game:205`.
+- **Kiểm:** `BigSlotAdminTests` 4/4; `tsc --noEmit`, `vite build` qua. Chưa xem bằng Chrome: nằm trong hướng dẫn thử cho chủ (C9).
+
+---
+
+## 2026-11-06 — Slot lớn C7: đối soát + nén P7b một buổi chơi Thủy Cung (nhánh `game/bigslot`)
+
+- **Việc:** không đổi mã: đối soát (V220–V222) và năm hàm nén (chuỗi lead dựng lại tới V251) đọc lượt 205 như mọi dòng `slot_spin`. Thêm
+  `ThuyCungSession` (kho thật): lượt trả tiền mở "Kho báu"; 4 sò trên 10 dòng; ba trong năm lượt miễn phí — "Kho báu", nổ hũ, trắng — còn 2.
+- **Bài mới:** `BigSlotReconciliationTests` — buổi chơi đối soát sạch, và chứng minh phép kiểm đã nhìn thấy dữ liệu (5 lượt, 3 miễn phí, 2 vòng, 1 nổ,
+  quyền còn 2); hai lần sửa dòng (vai trò chủ, tắt trigger): `bonus_won` + 1 ở lượt miễn phí có "Kho báu" ⇒ `SlotSpinMovedWhatItSays` nêu đúng lượt;
+  `free_spins_left` + 1 ở lượt cuối ⇒ `SlotFreeSpinsFollowTheirSpins`. `BigSlotCompactionTests` — sau 40 ngày lượt 205 đi trọn, giữ lượt mới nhất của
+  game, không số dư / tổng đời nào đổi, quyền miễn phí giữ nguyên (2, `last_spin_id` = lượt giữ lại), đối soát sổ sạch, không lỗi chuỗi miễn phí.
+- **Kiểm:** 4/4 trên PG thật. Không đột biến: không có mã mới.
+
+---
+
+## 2026-11-06 — Slot lớn C6: REST Thủy Cung — xếp hạng cả lượt, lịch sử cược, lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:** `SlotHistoryStore.ReadTopAsync` (`fetchTopSlotMachine`): bản có vòng thưởng xếp theo **cả lượt** `won + bonus_won + jackpot_won` (viết
+  đúng như chỉ mục `ix_slot_spin_top_whole` của V223), Mini Slot giữ `won + jackpot_won` và chỉ mục cũ. "Loại" qua quá tải mới
+  `ISlotMachine.Describe(symbols, jackpot, bonus)` (mặc định = lời cũ của bản): Thủy Cung "Nổ Hũ" → "Kho Báu" → "Thắng" (TC9); Thần Tài giữ lời
+  của mình. Lịch sử hồ sơ: `ServiceOf(205)` "Thủy Cung", mã `TC`. Lịch sử cược (`fetchSlotMachineHistory`) dùng đường chung của B6.
+- **Bài mới** (`BigSlotEndpointContractTests`, API thật trên PG): xếp hạng 205 — 4 lượt có tiền của hai người theo cả lượt (lượt "Kho Báu" mức 1.000
+  tính cả vòng), lượt trắng không vào, đúng tên, mức, tiền, "Loại"; lịch sử cược — lượt miễn phí `totalBet` 0 chơi 10 dòng, lượt trúng sò, lượt "Kho
+  báu" (`money` = dòng + vòng), `symbols` như `sbs`, `payoutLines`; lịch sử hồ sơ — "Thủy Cung", `#TC…` với "Quay miễn phí", "+5 lượt miễn phí",
+  "vòng thưởng", tiền ròng đúng dấu. `ThuyCungMachineTests` thêm "Loại" qua giao diện.
+- **Kiểm:** `BigSlotEndpointContractTests` 6/6, `SlotEndpointContractTests` (xếp hạng Mini Slot) 4/4, `ThuyCungMachineTests` 23/23. Không đột biến:
+  không phải mã tiền.
+
+---
+
+## 2026-11-06 — Slot lớn C5: khung dây Thủy Cung (nhánh `game/bigslot`)
+
+- **Việc:** `ThuyCung/ThuyCungWire` (khuôn Thần Tài, bỏ X2) vào `SlotWires.All`. Khung chung của họ (`BigSlotFrames`) đã đủ: 1300 có `ls` 20 dòng
+  (`poss` theo cuộn), `Js` mỗi dòng có `gid`, `fss` mảng; **không** `lss`/`taxes` vì bản không có X2; 1302/1307 có `wls[{lid, iJ, crd}]`, `mX` cả lượt,
+  `fss` số, `hMG` + `MG {rate, items, stg, m}` với `stg` dựng từ chính vòng (`TableOf`), **không** `lsp`; 1304 mỗi dòng có `gid`. Không có C4 (X2).
+- **Bài mới** `SocketGatewayTests.ThuyCung` (host thật, DB thật, **MessagePack và JSON**, 4 bài × 2 = 8 ca): đăng ký (20 dòng, ba hũ của 205, `fss`,
+  không `lss`/`taxes`) + 4 sò trên 10 dòng ⇒ khung 1302 đúng từng chữ, `fss` của 1300 sau đó; "Kho báu": bảng `stg` đúng từng chữ, `m` = phép cộng của
+  client (Σ `b2` × mức dòng × `rate`), `mX` = dòng + `m`, ví khớp; nổ hũ: khung đúng từng chữ (`crd` = `mX` = 500.040: mầm + 1% của hai lượt); chơi thử
+  1307 không tiền, không dòng; từ chối (mức sai, dòng 20, ví thiếu, game đóng) có `gid` 205 và lời; 1306 (client không gửi) **không được trả lời**, như mọi
+  bản không có X2 — câu trả lời kế là của lượt quay sau, không dòng `slot_gamble`; 1304 đẩy cho người theo dõi, mỗi dòng có `gid` 205.
+- **Cạm bẫy:** bản đầu của bài chờ câu từ chối cho 1306 — sai: `SlotGambleCommand` cố ý im với bản không có X2 (B5). Bài giờ chứng minh sự im lặng bằng
+  khung kế tiếp, không bằng chờ hết giờ.
+- **Kiểm:** 8/8 (≈ 6 phút, tuần tự). Bài sảnh 10000 của Mini Slot chỉ liệt kê game mở nên không đổi (205 đóng).
+
+---
+
+## 2026-11-06 — Slot lớn C3: lượt quay Thủy Cung qua kho của họ (nhánh `game/bigslot`)
+
+- **Việc:** đường tiền không đổi. `SlotSpinStore` (bản `main`, giữ khối V175 "bot không bao giờ nổ") rút và trả vòng thưởng qua `ISlotBonus` từ C1:
+  "Kho báu" của 205 trả `TreasureBonus.Pays(vòng, mức dòng, …)` trong giao dịch của lượt quay, như vòng thưởng của Thần Tài.
+- **Bài mới** `ThuyCungSpinStoreTests` (PG thật, vai trò runtime): (1) 3 chai trên dòng 1 ⇒ dòng ×1 + "Kho báu"; tiền vòng khớp phép cộng của client
+  **tính độc lập trong bài** (giá từng vật × mức dòng × (1 + số la bàn)) từng xu; ví, hũ, nhà cái, tổng sổ, một giao dịch, dòng `slot_spin`. (2) 4 sò
+  ngậm ngọc ⇒ 5 lượt miễn phí giữ trên 10 dòng của lượt trúng; lượt kế miễn phí, chơi đúng 10 dòng đó, nhà cái cược thay; 5 sò một dòng + 4 sò nhiều dòng
+  ⇒ 15 (dòng cao nhất, không cộng). (3) 5 đinh ba ⇒ nổ: lượt đầu của hũ trả 500.020, hũ về mầm 500.000, nhà cái bù hai lần mầm trừ phần góp.
+- **Kiểm:** 3/3; `BigSlotSpinStoreTests` + `SlotSpinStoreTests` 39/39 trên nền đã gộp `main`. **Đột biến:** kho trả 0 cho vòng thưởng của 205 ⇒ ĐỎ
+  (bài "Kho báu"), khôi phục từng byte.
+
+---
+
+## 2026-11-06 — Slot lớn C2: V223 Thủy Cung — hũ, công tắc đóng, chỉ mục xếp hạng; gộp `origin/main` (nhánh `game/bigslot`)
+
+- **Bối cảnh:** lead đã gộp Thần Tài (B1–B9 + tài liệu Thủy Cung tới `e9410e3`) vào `main` và lên production `31986e6` cùng Keno, Xèng; công tắc 204
+  vẫn đóng. Lead đổi dấu EF của V220 thành `20261106010500_BigSlot` (bản làn `…010000…` xếp trước `20261106010000_TrenDuoiAdminBoard` đã áp) và giữ
+  khối "bot không bao giờ nổ" (V175) trong `SlotSpinStore`. Gộp `origin/main` (`7196916`) vào `game/bigslot`: xung đột chỉ ở `NHAT-KY.md` (giữ cả hai).
+- **V223** (`V223_thuycung.sql`, dấu `20261106043000_BigSlotThuyCung`; lead đổi thành `20261106080000_BigSlotThuyCung` lúc gộp, sau `20261106070000_KenoJackpot` đã áp): dấu dự kiến `…013000…` nằm **trước** Keno/Xèng đã áp prod ⇒ đặt sau
+  `20261106042000_XengAdminTable`, ngoài dải `2026110605xxxx` của Xì Hoàng Gia (lead dặn). Ba hũ 205: mầm 5.000 × mức (500K / 5 tr / 50 tr), góp 1%.
+  Chỉ mục `ix_slot_spin_top_whole (game_id, (won + bonus_won + jackpot_won) DESC, id DESC) WHERE … > 0` cho xếp hạng cả lượt (TC9); Mini Slot giữ
+  `ix_slot_spin_top`. Công tắc 205 **đóng**. Không đụng năm hàm nén (lượt 205 là dòng `slot_spin`, nhánh lượt quay đã có).
+- **Kiểm (PG thật, `-parallel none`):** `BigSlotSchemaTests` (bài mới: công tắc 205 đóng, ba hũ, định nghĩa hai chỉ mục đúng từng chữ), `GameSwitchTests`
+  (28 công tắc, 205 đóng), `LiveMigrationTests` (V223 áp sau `XengAdminTable`) — 52/52; `SlotAdminTests` + `BigSlotAdminTests` 11/11 (ô game và "hôm nay
+  theo game" của trang admin đã có 205). `Games.Slots.Tests` 127/127 sau khi gộp; cả solution build 0 lỗi.
+- **Đánh đổi:** chỉ mục mới phủ cả dòng thắng của Mini Slot (trùng chỉ mục cũ) để vị từ không ghi cứng gid; bot Mini Slot quay khoảng một lượt mỗi
+  40 s mỗi hũ nên phần ghi thêm không đáng kể. Trang admin liệt kê 205 từ giờ (công tắc đóng); tên, ảnh ký hiệu, nút nhanh làm ở C8.
+
+---
+
+## 2026-11-06 — Slot lớn C1: luật Thủy Cung (205) — đọc dòng không Wild, "Kho báu", 20 dòng, RTP (nhánh `game/bigslot`)
+
+- **Việc:** chủ dự án duyệt TC1–TC10 theo đề xuất (`THIET-KE-SLOT-LON.md` §16, thêm §16.1 cách dựng lại "Kho báu", §16.2 plan C1–C9; không có C4 vì
+  B4 là X2). C1 là tầng luật thuần, chưa chạm tiền/DB/dây.
+- **Tầng họ** (`Games.Slots`): `LinePays` nhận Wild tuỳ chọn (`short?`; không Wild thì không ký hiệu nào được thay). `ISlotBonus` (`Draw`, `Pays`, `TableOf`,
+  `Holds`) là vòng thưởng của một bản: `PickBonus` của Thần Tài và `TreasureBonus` mới đều là nó; `ISlotMachine.Bonus` đổi kiểu sang `ISlotBonus`,
+  `SlotWires` lấy bảng `stg` qua `TableOf(round)`. Thần Tài khai `Bonus` đúng kiểu giao diện (thuộc tính khác kiểu sẽ không hiện thực nó và mặc định
+  "không có vòng" trả lời thay — im lặng).
+- **`TreasureBonus`** ("Kho báu"): mỗi cỡ vòng (dòng chai dài nhất 3 / 4 / 5) một dải số vật không chồng nhau (3–5 · 6–9 · 10–14), giá ngọc theo cỡ (5 / 8 /
+  10 × mức dòng), hũ (`id 1..6`: 60, 100, 120, 180, 250, 400) có ở 60% / 80% / 100% vòng, la bàn 0–3 (trọng số 50/30/15/5, ít hơn số vật); thứ tự mở xáo
+  Fisher-Yates. Tiền = Σ giá × mức dòng × (1 + số la bàn) — đúng phép cộng của client (`MIBBonusView.ts:286-289`). Bảng của một vòng dựng lại từ chính
+  số vật của nó ⇒ không thêm cột (§16.1).
+- **`ThuyCung/ThuyCungMachine`**: mã 0–6, 20 dòng đọc từ ảnh nút chọn dòng (`lid` 0..19), bảng trả `bangthuong`, chai trả ×1/×5/×8000 và mở **một** vòng
+  theo dòng dài nhất, trai ngọc cho 1 / 5 / 15 lượt theo **dòng cao nhất** (không cộng), 5 đinh ba nổ một lần mỗi lượt (dòng thứ hai trả như 4). Trọng
+  số một bảng cho cả 5 cuộn: chai 80, đinh ba 55, linh vật 45, cá răng nhọn 65, cá cam 153, sò hồng 457, trai ngọc 145 (phần nghìn).
+- **RTP** (`ThuyCungRtpTests`): tính chính xác một dòng qua 7⁵ cách bằng `LinePays.Read` thật = **76,313%** mức dòng (nổ 1/1,99 tr mỗi dòng); "Kho báu"
+  đáng 206,24 / 329 / 484,75 mức dòng theo cỡ. Mô phỏng 1 tr lượt trả tiền (kèm chuỗi lượt miễn phí, hũ góp 1% từ mầm 5.000 ×): **93,81% ± 0,77%** —
+  dòng 82,97% (gồm lượt miễn phí), "Kho báu" 9,64% (1/114 lượt), hũ 1,20%, trúng miễn phí 1/24, 0,0889 lượt miễn phí mỗi lượt trả tiền. Lần chạy 6 tr của
+  bước hiệu chỉnh (scratchpad): 93,77%.
+- **Kiểm:** `Games.Slots.Tests` 126/126 (mọi bài Thần Tài, Mini Poker, Kim Cương, Dragon Ball giữ nguyên); cả solution build 0 lỗi 0 cảnh báo.
+  **Đột biến** (`tools/mutate.py`, khôi phục từng byte): `Pays` bỏ hệ số la bàn ⇒ ĐỎ (`TreasureBonusTests` phép cộng mẫu); trai ngọc **cộng** mọi dòng thay
+  vì lấy dòng cao nhất ⇒ ĐỎ (bài trai ngọc + mô phỏng lệch dải lượt miễn phí).
+- **Đánh đổi:** cận dưới–trên của bài mô phỏng rộng (93,0–94,5% ± 5σ, σ ≈ 0,77% vì ×8000 và hũ) — phần chính xác đã ghim ở bài tính 7⁵; bài mô phỏng chỉ
+  chặn lệch lớn (cách cộng lượt miễn phí, số vòng thưởng).
+
+---
 
 ## 2026-11-06 — Lead gộp đợt 6: Xèng (404), Keno (415, bước B–H), Slot lớn Thần Tài (204) vào `main`; dựng lại chuỗi nén P7b
 

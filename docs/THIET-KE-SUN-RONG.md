@@ -102,9 +102,9 @@ lúc đó), trigger giới hạn khoảng.
 - **Công tắc đóng:** client không có màn bảo trì ⇒ `1950` trả ảnh chụp ván cuối (không đếm ngược) + `1` "Sun Rồng đang bảo trì, vui
   lòng quay lại sau"; cược bị từ chối vì không có ván mở. Đóng giữa ván: ván chạy hết, sau `1956` người kể gửi dòng bảo trì một lần.
 
-## 5. Lược đồ (V230–V233; dấu EF `20261106080000`–`083000`, đổi lúc gộp `origin/main` 2026-11-06: phải sau mọi migration đã lên prod (`20261106070000_KenoJackpot`), ngoài dải `0605xxxx` của Xì Hoàng Gia)
+## 5. Lược đồ (V230–V233; dấu EF `20261106090000`–`093000`, đổi lúc gộp `origin/main` 2026-11-06: phải sau mọi migration đã lên prod (`20261106080000_BigSlotThuyCung`), tiền tố riêng của làn, ngoài dải `0605xxxx` của Xì Hoàng Gia)
 
-### 5.1 V230 `sunrong` (`20261106080000_SunRong`) — khuôn V100 Rồng Hổ
+### 5.1 V230 `sunrong` (`20261106090000_SunRong`) — khuôn V100 Rồng Hổ
 
 **`game.sunrong_round`** — khoá chính `id`, `UNIQUE(game_id, gn)`, một ván sống mỗi game (chỉ mục từng phần `status IN (1, 2, 5)`).
 
@@ -134,9 +134,9 @@ lõi vì `1956` luôn phải mang số hũ, hợp đồng §8).
 
 | Số | Tên | Nội dung |
 |---|---|---|
-| V231 | `sunrong_compaction` (`…081000`) | Năm hàm nén P7b dựng lại từ định nghĩa mới nhất trên `origin/main` (V251 của Xèng, mang X2 và lượt quay của V221, Keno của V241) + tham chiếu 20; nhánh `report.round_positions` |
-| V232 | `sunrong_levers` (`…082000`) | `game.sunrong_result_override`, `game.admin_set_sunrong_result` (thuộc `result_setter`), `game.sunrong_admin_table` (thuộc `admin_board_reader`) |
-| V233 | `sunrong_jackpot` (`…083000`) | `game.admin_ask_sunrong_jackpot` (thuộc `jackpot_asker`), trigger GAM02 khẳng định lần nổ 501 ở cửa 1–7 |
+| V231 | `sunrong_compaction` (`…091000`) | Năm hàm nén P7b dựng lại từ định nghĩa mới nhất trên `origin/main` (V251 của Xèng, mang X2 và lượt quay của V221, Keno của V241) + tham chiếu 20; nhánh `report.round_positions` |
+| V232 | `sunrong_levers` (`…092000`) | `game.sunrong_result_override`, `game.admin_set_sunrong_result` (thuộc `result_setter`), `game.sunrong_admin_table` (thuộc `admin_board_reader`) |
+| V233 | `sunrong_jackpot` (`…093000`) | `game.admin_ask_sunrong_jackpot` (thuộc `jackpot_asker`), trigger GAM02 khẳng định lần nổ 501 ở cửa 1–7 |
 
 Hàm SECURITY DEFINER thuộc vai trò NOLOGIN có sẵn (V140, V104), không thuộc chủ DB.
 
@@ -278,7 +278,7 @@ Chính sách: `TINH-NANG-CHO-PHEP.md` (được phép, không hỏi lại). Khu�
   nhận phần của khách ảo). Câu của hũ lỗi ⇒ log Error, ván chạy không có hũ.
 - **Đối soát:** ba phép chung của `LedgerReconciler.Jackpot.cs` + "mọi ví cược màu nổ có đúng một suất, `stake` = tổng cược màu đó".
 - Bật bằng `Jackpot__Games__501__Enabled` ở `deploy/compose.yml` (chốt an toàn `THIET-KE-HU.md` §11). Tắt ⇒ số hũ đứng ở mầm.
-- **Bản làm (bước 8, V233 `20261106083000_SunRongJackpot`):**
+- **Bản làm (bước 8, V233 `20261106093000_SunRongJackpot`):**
   - Lệnh nổ: hàm `game.admin_ask_sunrong_jackpot` (thuộc `jackpot_asker`, `backoffice_app` được gọi) trả `{"id","gn"}` hoặc
     `{"refused":"gate"|"no_pool"|"closed"|"forced"|"standing"}`; worker `jackpot-pop 501 --gate 1..7` qua `SunRongJackpotAsker` (giữ ván
     `FOR SHARE` như một lần cược). Trang admin: thẻ "Hũ" trên trang Sun Rồng (7 nút màu, 10 lệnh gần nhất); `JackpotPopAdmin` +
@@ -325,8 +325,8 @@ Khuôn Aviator (`THIET-KE-AVIATOR.md` §14: bàn không ghế), loại 1 của `
     sau huỷ lệnh), không bao giờ trao phần của khách cho ví người thật. Tên khách trên màu nổ có suất (chỉ hiện, `wallet = false`).
   - **Số đo** (`SunRongCrowdTests`, 15.000 tên của production, mọi dòng `Crowd__Uses` khác): cao điểm ~78 người ở bàn, ~41 khách cược / ván,
     ~13 tên mới / ván, ~36 tr cược ảo / ván; ban đêm ~29 người, ~15 khách cược. Một trang `1968` ~1,1 KB.
-  - ⚠️ **Hũ tăng nhanh (chờ chủ dự án):** quỹ góp 650 phần vạn cả cược ảo ⇒ lúc cao điểm ~2,3 tr / ván (~139 tr / giờ) — như hũ 506. Hướng:
-    giữ; hạ phần góp của 501; chỉ góp từ tiền thật; hoặc đặt trần.
+  - **Hũ tăng nhanh — chủ dự án chốt GIỮ (2026-11-06, qua lead):** quỹ góp 650 phần vạn cả cược ảo ⇒ lúc cao điểm ~2,3 tr / ván
+    (~139 tr / giờ), như hũ 506; không đổi mã.
 
 ## 12. Plan — mỗi bước: test xanh → commit → `NHAT-KY.md`
 

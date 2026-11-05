@@ -6,6 +6,7 @@ using Games.Slots.DragonBall;
 using Games.Slots.KimCuong;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
+using Games.Slots.ThuyCung;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Core.Ledger;
@@ -265,7 +266,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         // Today game by game: the people's spins, the bot's left out; every mini slot listed, those nobody spun too.
         var today = root.GetProperty("todayByGame").EnumerateArray().ToDictionary(g => g.GetProperty("gameId").GetInt16());
-        Assert.Equal([MiniPokerMachine.Gid, KimCuongMachine.Gid, ThanTaiMachine.Gid, DragonBallMachine.Gid], today.Keys);
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, DragonBallMachine.Gid], today.Keys);
         Assert.Equal(4, today[MiniPokerMachine.Gid].GetProperty("spins").GetInt32());
         Assert.Equal(2, today[MiniPokerMachine.Gid].GetProperty("players").GetInt32());
         Assert.Equal(
@@ -274,11 +275,11 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(1, today[KimCuongMachine.Gid].GetProperty("spins").GetInt32());
         Assert.Equal(0, today[DragonBallMachine.Gid].GetProperty("spins").GetInt32());
 
-        // The tiles: every mini slot, its switch, its jackpots.
+        // The tiles: every slot of the family, by gid, its switch, its jackpots.
         var games = root.GetProperty("games").EnumerateArray().ToList();
-        Assert.Equal([MiniPokerMachine.Gid, KimCuongMachine.Gid, ThanTaiMachine.Gid, DragonBallMachine.Gid], games.Select(g => g.GetProperty("gameId").GetInt16()));
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, DragonBallMachine.Gid], games.Select(g => g.GetProperty("gameId").GetInt16()));
         Assert.True(games[0].GetProperty("open").GetBoolean());
-        Assert.False(games[3].GetProperty("open").GetBoolean());
+        Assert.False(games[4].GetProperty("open").GetBoolean());
         Assert.Equal(3, games[0].GetProperty("jackpots").GetArrayLength());
 
         // The readers are admin_board_reader's, run by the backoffice and by no runtime role.

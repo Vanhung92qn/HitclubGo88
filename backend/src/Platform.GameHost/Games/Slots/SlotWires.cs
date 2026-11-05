@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Slots.DragonBall;
 using Platform.GameHost.Games.Slots.KimCuong;
 using Platform.GameHost.Games.Slots.MiniPoker;
 using Platform.GameHost.Games.Slots.ThanTai;
+using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Protocol.Slots;
 
@@ -49,7 +50,7 @@ internal sealed record SlotTrialSpin(long Stake, IReadOnlyList<short> Symbols, I
 /// <summary>The version of each gid the zone serves. Another version's wire joins here.</summary>
 internal static class SlotWires
 {
-    public static IReadOnlyList<ISlotWire> All { get; } = [new MiniPokerWire(), new KimCuongWire(), new DragonBallWire(), new ThanTaiWire()];
+    public static IReadOnlyList<ISlotWire> All { get; } = [new MiniPokerWire(), new KimCuongWire(), new DragonBallWire(), new ThanTaiWire(), new ThuyCungWire()];
 
     public static ISlotWire? Of(long gameId) => All.FirstOrDefault(wire => wire.Machine.GameId == gameId);
 }
@@ -90,5 +91,5 @@ internal static class BigSlotWires
         lines.Select(line => new BigSlotLineShown(line.Line, line.Jackpot, line.Jackpot ? jackpotWon : line.Amount));
 
     private static BigSlotBonusShown? Bonus(ISlotMachine machine, PickBonusRound? round, long won) =>
-        round is null ? null : new BigSlotBonusShown(round.Multiplier, round.Items, (machine.Bonus ?? throw new InvalidOperationException($"Game {machine.GameId} told a bonus round it does not have.")).Table, won);
+        round is null ? null : new BigSlotBonusShown(round.Multiplier, round.Items, (machine.Bonus ?? throw new InvalidOperationException($"Game {machine.GameId} told a bonus round it does not have.")).TableOf(round), won);
 }
