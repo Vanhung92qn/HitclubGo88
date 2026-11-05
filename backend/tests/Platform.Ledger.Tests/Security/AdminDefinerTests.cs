@@ -179,6 +179,39 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Rồng Hổ's board shows who plays (V105), read as the backoffice: a real player on two gates with its username, label,
+    /// balance, IP and stakes while the round takes bets; once settled the round stays on the board, its cards shown, with what
+    /// it returned the player and the player's lifetime net — every statement of the bettors' block run over a live player.
+    /// </summary>
+    [Fact]
+    public async Task The_rong_ho_board_shows_the_rounds_real_players_while_betting_and_once_settled()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, RongHoWorld.Deal("ks", "9h"), Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(player, 1, (RongHoGate.Tiger, 6_000), (RongHoGate.TigerRed, 2_000)));
+        var username = await db.ScalarAsync<string>($"SELECT username FROM identity.player WHERE id = {player.Id}");
+
+        var betting = Assert.Single((await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId))["bettors"]!.AsArray())!;
+        Assert.Equal((player.Id, username, 8_000L, 92_000L), ((long)betting["id"]!, (string)betting["username"]!, (long)betting["stake"]!, (long)betting["balance"]!));
+        Assert.Equal("[{\"gate\":2,\"stake\":6000},{\"gate\":7,\"stake\":2000}]", betting["gates"]!.ToJsonString());
+        Assert.Null(betting["returned"]);
+        Assert.Null(betting["jackpot"]);
+
+        // K♠ against 9♥: the Dragon wins, both of the player's gates lose.
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        var board = await BoardAsync(backoffice, "SELECT game.rongho_admin_table($1)", RongHoWorld.GameId);
+        Assert.Equal((round.Gn, 3), ((long)board["round"]!["gn"]!, (int)board["round"]!["status"]!));
+        Assert.Equal((int)RongHoWorld.Deal("ks", "9h").DragonCard.Kind, (int)board["round"]!["dragonCard"]!);
+        var settled = Assert.Single(board["bettors"]!.AsArray())!;
+        Assert.Equal((0L, 92_000L, -8_000L), ((long)settled["returned"]!, (long)settled["balance"]!, (long)settled["pnl"]!));
+    }
+
+    /// <summary>
     /// Aviator's crash lever and board as the backoffice runs them over every part of a round (V202): an order taking the round's lock, the board
     /// with a wallet's bet and the order, no crash before the flight; the crash in flight, moved, and the settled round in the history, steered.
     /// </summary>

@@ -670,7 +670,8 @@ export function setTrenDuoiJackpot(stake: number, amount: number): Promise<Resul
   return trenDuoiWrite('/api/admin/tren-duoi/jackpot', 'POST', { stake, amount })
 }
 
-// The live Rồng Hổ board (V102, V104 game.rongho_admin_table). round.status: 1 open · 2 closed (cards shown) · 5 frozen;
+// The live Rồng Hổ board (V102, V104, V105 game.rongho_admin_table): the game's newest round. round.status: 1 open · 2 closed
+// (cards shown) · 3 settled (shown until the next opens) · 5 frozen;
 // dragonCard / tigerCard / gems are null until the round is closed. Gates 1 Rồng · 2 Hổ · 3 Hòa · 4 Rồng Đen · 5 Hổ Đen ·
 // 6 Rồng Đỏ · 7 Hổ Đỏ — their stakes and players are the WALLETS' (real players), never the virtual table's. gems: 1 đen ·
 // 2 đỏ · 3 tím · 4 vàng · 5 xanh. lever: the round's newest set result and jackpot ask (status 1 waiting · 2 applied /
@@ -693,6 +694,26 @@ export interface RongHoLeverPop {
   reason: string | null
   amount: number | null
   shares: number
+  walletShares: number
+  walletWon: number
+}
+
+// A real player of the Rồng Hổ round on the board (V105): label as the player directory's (effLabel), balance = main + safe,
+// pnl = lifetime net over every game; returned (stake included) once the round is settled, null before; jackpot = its share of
+// the round's pop (version 2: paid to the wallet), null without one.
+export interface RongHoBettor {
+  id: number
+  name: string
+  username: string
+  kind: number
+  effLabel: number
+  stake: number
+  returned: number | null
+  gates: Array<{ gate: number; stake: number }>
+  jackpot: number | null
+  balance: number
+  pnl: number
+  ip: string | null
 }
 
 export interface RongHoTable {
@@ -711,6 +732,7 @@ export interface RongHoTable {
     players: number
   } | null
   gates: Array<{ gate: number; stake: number; players: number }>
+  bettors: RongHoBettor[]
   history: Array<{ gn: number; dragonCard: number; tigerCard: number; gems: number[]; popped: boolean }>
   pending: { coupKind: number | null; dragonCard: number | null; tigerCard: number | null; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
   lever: { result: RongHoLeverResult | null; pop: RongHoLeverPop | null } | null
