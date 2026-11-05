@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno (gid 415): client thật đi hết đường tiền, cục bộ + hướng dẫn chủ thử (bước F)
+
+- **Việc:** `e2e/keno-local.mjs` (khuôn `roulette-local.mjs`: DB riêng `keno_e2e` trên cụm test, migrator thật, công tắc 415 mở trong DB đó, API + GameHost +
+  Worker thật, "Caddy" https cục bộ cổng 18400–18402; bản web `C:\SourceCode\Client\build\web-mobile` chỉ đọc) + `e2e/keno-flow.mjs`: một người chơi đăng ký, mở
+  Keno từ sảnh, chơi 3 ván bằng chính thành phần của client, không toạ độ màn hình — phỉnh → `BettingState3995.onBettingBox`; vé qua `BallSelectedPanel3995`
+  (ô "MUA VÉ +" của dải vé, chạm bi, nút tiền của `BetSelector3995`, ô "Lưu bộ số", MUA); mua lại qua popup (×2, MUA); bộ số đã lưu qua popup. Ván 1: một cửa mỗi
+  nhóm + 4 vé 2/5/6/8 số (2 vé lưu); ván 2: mua lại ×2 bốn vé + 3 vé 3/4/7 số + cửa phụ + cắt socket (`glt` → `mst` còn đủ phỉnh và 7 vé) + 6 popup; ván 3: vé từ bộ
+  số đã lưu + bắt kịp ở pha 4. Tiền: kịch bản tự tính từ cược, vé, bi và hai bảng `gr`/`er` nhận lúc vào bàn — cả cửa thắng, theo lời ảnh luật — rồi so với `pse`
+  (`gwr`, `bnw`), `pfe` (`wam`, `nrs`), ví, DB (`keno_round_player`, số dư), ký quỹ ván đã xong = 0. Bi: móc `showResult` của lớp kết quả và lời gọi lại từng bi của
+  hoạt cảnh ⇒ client nhận đúng thứ tự `br`, thả đủ 10 bi đúng thứ tự, tổng trên bảng đúng.
+- **Kết quả:** lần chạy 6: **PASS 136/136** (~9 phút). Ảnh chụp tự kiểm: tổng 214 ⇒ Tài, Chẵn, Thủy, Giữa, Hổ thắng, "+950 / +1.35K / +2.4K / +1.1K" đúng tỷ lệ;
+  popup lịch sử cược đủ từng cửa, từng vé (số trúng khoanh); thống kê, lịch sử hũ trống đúng; mua lại ×2 hiện 40K/20K/20K/20K. Hướng dẫn thử: `VAN-HANH.md` §21.
+- **Không đột biến kịch bản** (chạy 9 phút; không phải mã tiền mới — phản hồi chủ dự án về chi phí test). Các phép kiểm của nó đã đỏ thật trên lỗi thật lúc làm
+  (ví tới trước `pfe`, `glt` do DB chậm, đọc bi sai lúc) — ghi dưới.
+- **Phát hiện (hạ tầng chung — báo lead, không sửa trong làn):**
+  1. Bus số dư `Cc30Bus` đẩy `wallet-updated` ngay khi quyết toán COMMIT: đo được **sớm hơn `pfe` 254 ms**. Keno vô hại (10 bi đã rơi hết; thiết kế §4.8 đã sửa
+     lời "ví báo sau khung"). Roulette ném bi ở pha 4 ⇒ cùng hiện tượng có thể làm số dư đổi trước khi bi dừng — nên xem lại.
+  2. Làn nền DB của host (`DatabaseGate.BackgroundPermits = 2`) dùng chung cho 13 người kể + quét. Lần chạy 3, một phiên khác `CREATE DATABASE … TEMPLATE` 37 s
+     trên cùng cụm test ⇒ bước dựng pha 3 của Keno trễ 3,8 s và một lô cược mất 9,4 s mới có `cbr` ⇒ client tự `glt` và tự phục hồi (tiền đúng). Pha khoá Keno chỉ
+     3 s nên nhạy với trễ của người kể; các ván không bị chen đo được 50–300 ms.
+- **Cạm bẫy của kịch bản (đã sửa — ghi để khỏi lặp):** `BetWriter3995` không có `predictMapTotalAmountByGateOfCtxPlayer` như Roulette (đọc
+  `mapTotalAmountByGateOfCtxPlayer + processingAmountByGateOfCtxPlayer` của lớp nền); "MUA VÉ +" thật là 3 ô `GateTicketItem3995` của dải vé, `btnBuyMoreTicket` ẩn
+  tới khi đủ 3 vé; director gọi lớp kết quả qua NODE (`_bindProps` bind hàm lên node) nên móc prototype không ăn; sau ván, lớp kết quả nạp lại kết quả cũ theo thứ
+  tự tăng dần (đọc mảng bi lúc bất kỳ là sai); popup lịch sử/xếp hạng/hũ mở bằng sự kiện nút bắn (`SHOW_HISTORY`, `SHOW_TOP_WINNERS`, `SHOW_JP_HISTORY_POPUP`) —
+  Keno chế độ có sảnh dùng `BTSettingButton`, không phải `MenuOptions` như Roulette; lớp popup xếp hạng tên `PopupTopWinner3995` (tệp `PopupTopWiner3995.ts`);
+  `pfe` của Keno không có `mn`; ván không trả gì thì không có `wallet-updated` mới.
+
+---
+
 ## 2026-11-06 — Keno (gid 415): host trên cổng cc30 + REST + bộ định tuyến hai đường chung với Roulette (bước E)
 
 - **Việc:** `Platform.GameHost/Games/Keno/`: `KenoDriver` (chép máy từ `RouletteDriver`: lease, keeper, tự rào, xả; bỏ hũ; đóng ván trả `Frozen` ⇒ hoàn tiền),

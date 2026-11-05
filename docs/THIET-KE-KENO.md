@@ -257,7 +257,7 @@ pha 4 **sau COMMIT quyết toán**. Lỗi bước ⇒ Warning.
 - `sw` [ĐỀ XUẤT]: cửa g ghi dưới bi thứ k khi k là bi **sớm nhất** mà mọi cách rút nốt 10 − k bi còn lại đều cho g thắng (quy hoạch động trên bi còn lại theo tổng và
   số bi 1..20 — chính xác, không ước lượng). Mỗi cửa thắng xuất hiện đúng một lần; cửa chỉ chắc ở bi cuối ghi dưới bi thứ 10.
 - `pfe` riêng: `brs` (ròng mỗi cửa thắng), `nrs` (ròng mỗi vé có tiền), `pwr` (gộp, có dòng của mình khi mình thắng), `wam` (gộp không gồm hũ, số JSON), `tam` 0,
-  `tbr` (ròng mỗi cửa thắng cả bàn), `prd` (gộp, chỉ cửa 1..20), lặp lại `br`… cho người lỡ `pse`. Ví báo **sau** khung.
+  `tbr` (ròng mỗi cửa thắng cả bàn), `prd` (gộp, chỉ cửa 1..20), lặp lại `br`… cho người lỡ `pse`. Người kể báo ví **sau** khung; nhưng bus số dư chung (`Cc30Bus`, mọi game cc30) đẩy `wallet-updated` ngay khi quyết toán COMMIT — có thể sớm hơn `pfe` tối đa một nhịp người kể (≤ 250 ms; đo ở bước F: 254 ms). Client giữ ví suốt pha 4 nhưng pha 3 thì không (`SHOULD_UPDATE_WALLET`, FS:37-47) ⇒ số dư đổi ở cuối pha 3, khi 10 bi đã rơi hết: không lộ gì. (Roulette ném bi ở pha 4 nên cùng hiện tượng có thể lộ kết quả sớm — ghi cho lead, hạ tầng chung.)
 - `hn` (`TicketBoard`): mỗi loại 6 / 8 — số vé của bàn trong ván; 6 / 8 số được chọn nhiều nhất trong các vé đó (bằng nhau ⇒ số nhỏ trước), chia 3 bậc theo hạng
   (6 số: 2-2-2; 8 số: 3-3-2) [ĐỀ XUẤT].
 - `hc`: 5 bi về nhiều / ít nhất trong 50 ván đã quyết toán gần nhất (bằng nhau: về gần hơn / vắng lâu hơn trước, rồi số nhỏ trước) [ĐỀ XUẤT].
@@ -269,7 +269,7 @@ pha 4 **sau COMMIT quyết toán**. Lỗi bước ⇒ Warning.
 ### 4.9 REST
 
 - `history/getUserHistory` qua `ICc30History` (`KenoHistoryStore`): ván đã quyết toán có cược hoặc vé của người đó, mới trước, tối đa 500 ván; `facesList` là **chuỗi**;
-  `resultTypes` = 5 mã [Tài/Xỉu/205, Chẵn/Lẻ, Rồng/Hổ/Hòa, Trên/Dưới/Giữa, Ngũ hành] [ĐỀ XUẤT — bước F đối chiếu bố cục popup]; `items[].code` tên `TYPE_RESULT`;
+  `resultTypes` = 5 mã [Tài/Xỉu/205, Chẵn/Lẻ, Rồng/Hổ/Hòa, Trên/Dưới/Giữa, Ngũ hành] [ĐỀ XUẤT — bước F đã đối chiếu trên client thật: popup "Lịch sử cược" xếp 5 ô gọn ở đầu, vd. TÀI · GIỮA · THỦY · HỔ · CHẴN]; `items[].code` tên `TYPE_RESULT`;
   `gain` ròng có dấu; `numbers[]` mỗi vé (`gainJp` khi có hũ).
 - `history/getStatisticHistoryFull` (qua bộ định tuyến §3.1b, theo `gameId`): không đọc dữ liệu người chơi; token có thì bỏ qua (§4.10).
 - `jackpothistory/rng` (theo `serviceId`): trước bước I trả `{"total":0,"data":[]}` ⇒ "Chưa có dữ liệu Lịch Sử Hũ".

@@ -283,10 +283,12 @@ internal sealed partial class KenoNarrator(
     }
 
     /// <summary>
-    /// Phase 4's private frames: the balances read first, the settlement committed, so that each <c>pfe</c> goes with what the wallet holds. Then
-    /// the balances told, AFTER the frames: a wallet told first would show the win before the chips fly (FinishState3995.ts:37-47 holds the wallet
-    /// still through phase 4). A read that fails costs nothing but the told balances: the bus still brings them. The view already holds this phase,
-    /// so no later step tells it again: nothing here may throw past the frames.
+    /// Phase 4's private frames (<c>pfe</c> carries no wallet: GameWriter3995.ts:282-325), then the balances read and told, AFTER the frames: the
+    /// client holds its wallet still through phase 4 (FinishState3995.ts:37-47). The balance bus (Cc30Bus) may have told the settlement's balance
+    /// already — as soon as it committed, up to a tick before these frames, as for every cc30 game —; the client then shows the wallet at the very
+    /// end of phase 3, the ten balls all down, and the telling here is a no-op (Cc30Session.BalanceChanged keeps only a newer one). A read that
+    /// fails costs nothing but the told balances: the bus still brings them. The view already holds this phase, so no later step tells it again:
+    /// nothing here may throw past the frames.
     /// </summary>
     private async Task FinishAsync(KenoView view, CancellationToken stop)
     {
