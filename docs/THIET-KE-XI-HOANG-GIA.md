@@ -156,7 +156,10 @@ Hệ quả (đặt vào `Games.XiDach.Showdown`, ghim bằng bảng vét cạn):
 Kết quả mỗi tụ tính với **bài nhà cái lúc xét tụ đó** (nhà cái quắc sau khi đã xét tụ A không đổi kết quả của A) — `xidach_hand.dealer_count`
 ghi số lá nhà cái lúc xét. Lever giai đoạn 2 chỉ đổi **lá nhà cái rút**, không đổi chiến lược.
 
-## 5. Lược đồ — `V260_xihoanggia.sql` (EF `20261106050000_XiHoangGia`; so dấu với `origin/main` trước khi tạo)
+## 5. Lược đồ — `V260_xihoanggia.sql` (EF `20261106100000_XiHoangGia`; so dấu với `origin/main` và prod trước khi tạo)
+
+Dấu EF: lead đổi ngày 06/11 từ `2026110605xxxx` sang **`2026110610xxxx`**, vì `20261106070000_KenoJackpot` lên prod trước nên dấu cũ sẽ xếp
+trước một migration đã áp. Tên tệp vẫn V260–V269; AccountKind 66, RefKind 23 giữ nguyên.
 
 | Bảng | Khoá | Cột chính | Ràng buộc |
 |---|---|---|---|
@@ -274,9 +277,14 @@ cả hai bộ mã; đột biến "gửi mã sớm", "gửi Cái Đôi trước k
   `extra_paid`, `returned` = Σ ghi có; **tính lại từng ván đã quyết toán bằng `Games.XiDach`** từ lá đã lưu + `dealer_count` (điểm, loại, so,
   đôi, đánh biên, x2) và đòi khớp `returned`/`extra_due`; `extra_paid ≤ extra_due` và = `min(due, số dư lúc đó)` theo sổ; chỉ giao dịch đã khai
   cho tham chiếu 23; ván sống quá hạn ⇒ cảnh báo.
-- **P7b:** `V261_xihoanggia_compaction.sql` dựng từ **định nghĩa mới nhất trên `origin/main` = V251** (prompt ghi V201 — đã cũ sau đợt gộp
-  06/11: V251 mang V221 + V241), thêm nhánh tham chiếu 23 / ký quỹ 66 cạnh Xèng; giao dịch của ván: 20 (cược + chung thêm), 21, 22; lead dựng lại
-  chuỗi khi gộp.
+- **P7b:** `V261_xihoanggia_compaction.sql` (EF `2026110610xxxx`).
+  - Nguồn: năm hàm nén là `CREATE OR REPLACE`, nên bản có **dấu EF cao nhất** được áp sau cùng và thắng. Dựng từ tệp có dấu cao nhất
+    **lúc viết**, chỉ thêm nhánh tham chiếu 23 / ký quỹ 66, và ghi tên tệp nguồn trong commit.
+    - Ngày 06/11, tệp đó là V251 (`20261106041000`, mang X2 19/62, Keno 21/64, Xèng 22/65). Prompt ghi V201 — đã cũ.
+    - Sun Rồng gộp xong thì tệp đó thành V231 (`20261106061000`).
+  - Mọi hàm hay trigger dùng chung khác cũng theo luật này.
+  - Giao dịch của ván: 20 (cược + chung thêm), 21, 22. Lead dựng lại chuỗi khi gộp.
+- Hũ: không có ⇒ không đụng `HistoryWords.RoundCode`/`JackpotGate`; chỉ thêm `ServiceOf(422)`.
 - `HistoryRounds`/`GameHistory` (lịch sử chơi sảnh): một dòng mỗi ván mỗi người. `game-status` / `game-probe`: đọc `xidach_round`.
   `GameSwitches` thêm 422 (đóng sẵn).
 - Lịch sử popup (`getUserHistory`, `ktrng_3966`): một ván mỗi trang, dạng bàn chung / solo theo hợp đồng §10, tính từ bảng ván (không lưu bản sao).
@@ -320,7 +328,7 @@ B. Luật thuần Games.XiDach + test (Card, Deck, Hand/Score, Showdown, Pairs, 
    → verify: dotnet test trong backend/ (số bài > 0), bảng §4.2 + 1/17 ghim; đột biến 7, 8, 12 đỏ.
 C. Khung dây Platform.Protocol/XiDach (người chơi 16 ô, ô nén, sảnh, jtr, state-updated, sự kiện solo, mst, ltb, ep) + bộ dựng góc nhìn
    → verify: khung vàng hai bộ mã, tên ô có file:dòng; đổi lá úp ⇒ khung giống từng byte; đột biến tên ô + 10, 11 đỏ.
-D. V260 + EF 20261106050000 + AccountKind 66 + RefKind 23 + quyền + công tắc 422 đóng; XiDachRoundStore M1–M8 (+ đăng ký test dùng chung,
+D. V260 + EF 20261106100000 + AccountKind 66 + RefKind 23 + quyền + công tắc 422 đóng; XiDachRoundStore M1–M8 (+ đăng ký test dùng chung,
    python -B tools/test_service_tags.py)
    → verify: COUNT bảng/quyền trên DB test, LiveMigration xanh; PG thật mọi kịch bản §11; đột biến 1–6, 9 đỏ.
 E. Host bàn solo trước: XiDachGame : ICc30Game, sảnh (join/lu/qpr/pt), bàn solo (cb/png/cpl), người lái, người kể, REST (lịch sử, top)
@@ -329,9 +337,11 @@ F. Bàn chung: ghế, đánh biên, rút cùng lúc, chống non, xét/xét hế
    → verify: client giả hai người đánh biên nhau; host thật hai bộ mã.
 G. Vá client cards.png (nhánh xihoanggia/client) + e2e client thật (sảnh, chung, solo, nối lại)
    → verify: ảnh chụp lá tĩnh + log build sạch; e2e PASS; ghi VA-CLIENT.md.
-H. Đối soát + P7b (V261 từ V251) + HistoryRounds/GameHistory + game-status
+H. Đối soát + P7b (V261 từ tệp nén có dấu EF cao nhất lúc viết, §9) + HistoryRounds/GameHistory + game-status
    → verify: đối soát kêu trên dữ liệu sai; nén xong số dư + thống kê không đổi; LedgerCompactionTests/CompactionWorld thêm dòng.
-I. Soát đối kháng 1 vòng (tiền + lá úp) + hướng dẫn thử ngắn cho chủ dự án (chơi như người thật) + đẩy origin game/xihoanggia, báo lead gộp.
+I. Soát đối kháng 1 vòng (tiền + lá úp) + hướng dẫn thử ngắn cho chủ dự án (chơi như người thật) + bàn giao theo lệnh lead (06/11):
+   gộp origin/main vào game/xihoanggia (tệp dùng chung giữ cả hai bên, thứ tự của main trước) → build cả solution → chạy lại test của làn
+   → đẩy origin game/xihoanggia → SendMessage "Prompt Game": commit, số bài test, đột biến, tệp dùng chung đã chạm.
 --- giai đoạn 2 (sau khi lõi được duyệt/gộp) ---
 J. Admin: set kết quả + auto thua (V262, hàm definer thuộc vai trò NOLOGIN) + trang "Chỉnh cầu → Xì Hoàng Gia" + nút trong trang "Auto thua"
    → verify: PG thật đặt "nhà cái Ngũ Linh" ⇒ ra Ngũ Linh, sổ cân; 100 % auto thua ⇒ HouseNet lớn nhất; đọc control lỗi ⇒ giữ RNG.
@@ -380,6 +390,12 @@ không deploy, không mở công tắc, không phát hành client — việc c�
 `CompactionWorld`, `docs/README.md`, `docs/NHAT-KY.md`; giai đoạn 2: `Platform.Admin/web/src` (`Games.tsx`, `App.tsx`, `AutoLose.tsx`, `api.ts`);
 giai đoạn 3: `deploy/compose.yml`. Không đổi: mọi tệp `Games/Cc30/`, Sicbo, Kim Tài, Roulette, Keno, Xèng; `Caddyfile` (đã có `/socket.io/`,
 `/cc30/`). Keno/Xèng đã nằm trên `main` ⇒ chỗ đăng ký cc30 chỉ thêm một dòng của 3966.
+
+Chỗ các làn đã va khi gộp đợt 6 (lead 06/11) — chỉ thêm dòng của mình:
+- `ReconciliationReport`: thêm ở **cuối** enum.
+- `GameSwitchTests`: tăng số công tắc.
+- `AdminDefinerTests` (giai đoạn 2), `CardTableSchemaTests`, `LiveMigrationTests`, `AdminGameEndpoints` (giai đoạn 2).
+- `CrowdComposeTests` (số top ảo hiện là 10) và `BotAudience`: chỉ khi làm bàn ảo.
 
 ## 15. Rủi ro
 

@@ -8,7 +8,8 @@ Mục mới nhất ở trên cùng.
 ## 2026-11-06 — Xì Hoàng Gia (gid 422): đọc client, hợp đồng dây + thiết kế + plan (chờ duyệt)
 
 - **Làn đợt 6:** worktree `H:\game-xihoanggia`, nhánh `game/xihoanggia` cắt từ `origin/main` `7337221` (đã gỡ upstream tự gắn
-  `origin/main`). Dải: V260–V269, dấu EF từ `20261106050000`, AccountKind 66, RefKind 23.
+  `origin/main`). Dải: V260–V269, AccountKind 66, RefKind 23. Dấu EF: `2026110610xxxx`. Ban đầu cấp `20261106050000`; lead đổi ngày 06/11
+  vì `20261106070000_KenoJackpot` lên prod trước.
 - **Việc:** đọc client `cc30-xi-hoang-gia-3966` — tự đọc Config, GameState, hai bộ dựng khung (bàn chung 1.909 dòng, bàn solo 1.065 dòng),
   cửa cược, lá/điểm/sức bài, xét bài; hai lượt trinh sát chỉ-đọc cho sảnh–REST–bàn solo và máy trạng thái–lật bài–nặn; 5 ảnh luật (chữ trắng
   trên nền trong suốt — ghép nền tối mới đọc được; tab "bàn solo" có ảnh riêng `content_banrieng.png`).
