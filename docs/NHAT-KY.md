@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn C8: Thủy Cung trên trang admin Mini Slot (nhánh `game/bigslot`)
+
+- **Việc** (TC10): 205 là game thứ năm của trang Mini Slot. Ảnh ký hiệu **thật** của client chép nguyên byte: `public/minislot/thuycung/symbol-<mã>-….png`
+  từ `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_<mã>.png` (mã 0–6; mã 2 đổi ảnh theo mức, trang dùng bản mức 100) và icon Top hũ
+  `lobby/top-jackpot-205-thuycung.png` (`tophu_icon_205.png`, node `tophu_item_view-angrybird`); `SOURCES.md` §7 ghi nguồn, sha256, dòng mã client
+  chứng minh (`MIB_SlotMachineItemView.ts:31-37`, `MIBFullScreenGameView.ts:232-234`), đã mở xem cả 8 ảnh — 93 tệp, 1.895.191 byte, băm lại khớp.
+- **`MiniSlot.tsx`**: `GameKey` thêm `thuycung`; `Game` thêm `x2` (chỉ Thần Tài) và `bonusName` ("Vòng thưởng" / "Kho báu"); bảng `THUY_CUNG` (ảnh);
+  nút nhanh lấy đúng lưới các bài server đã đọc tới từng xu (không trúng, 4 linh vật ×20, 3 Bonus + Kho báu, 3 Free = 1 lượt, 4 Free = 5 lượt); khung
+  slot lớn chỉ hiện cần gạt và số X2 khi game có X2; cờ "X2 thua" và dòng phụ đề theo `x2`. `minislot.css`: màu thẻ, huy hiệu. `AutoLose.tsx`,
+  `Games.tsx`: thêm 205.
+- **Bài mới** `BigSlotAdminTests` (backoffice thật trên PG): cần gạt X2 và bật bot cho 205 bị từ chối, không ghi gì; lệnh ép đặt bằng preset "3 Bonus"
+  được lượt kế áp đúng lưới, mở "Kho báu"; ký hiệu ngoài game bị từ chối; theo dõi (người chơi, lượt có `bonusWon`, ô game không quyền miễn phí, không
+  X2, bot tắt) và bảng (nguồn "lệnh ép" có 1 vòng thưởng đúng tiền, 3 hũ, X2 0) khớp; nhật ký kiểm `slot.order.set game:205`.
+- **Kiểm:** `BigSlotAdminTests` 4/4; `tsc --noEmit`, `vite build` qua. Chưa xem bằng Chrome: nằm trong hướng dẫn thử cho chủ (C9).
+
+---
+
 ## 2026-11-06 — Slot lớn C7: đối soát + nén P7b một buổi chơi Thủy Cung (nhánh `game/bigslot`)
 
 - **Việc:** không đổi mã: đối soát (V220–V222) và năm hàm nén (chuỗi lead dựng lại tới V251) đọc lượt 205 như mọi dòng `slot_spin`. Thêm
