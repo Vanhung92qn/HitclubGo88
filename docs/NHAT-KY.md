@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno (gid 415): chủ dự án duyệt theo đề xuất; A0 chạy thử bundle trên client thật — đạt, không cần vá
+
+- **Duyệt (2026-11-05):** "duyệt theo đề xuất" — Q1–Q9 của `THIET-KE-KENO.md` §10 (ghi ở §10).
+- **A0 (`e2e/keno-a0.mjs`, mới):** bản build web có sẵn (`C:\SourceCode\Client\build\web-mobile`, chỉ đọc), máy chủ tĩnh cục bộ, **không server game**; mở thẳng scene
+  `R3995L` rồi đẩy dữ liệu dây đúng hợp đồng qua chính `GameWriter3995` của client: vào bàn pha cược → bảng mua vé → `pse` 10 bi → `pfe`. Kết quả PASS:
+  `er` đọc ra "x400" cho vé 5 số và biểu tượng JACKPOT cho vé 6 số; 20 tỷ lệ; trần vé 10 tr; 10 bi rơi đúng thứ tự, tổng 171; "THẮNG +600K", "+500K" trên vé,
+  "+390K" cạnh ghế khác; 0 lỗi của bundle (ảnh chụp ở thư mục tạm, ngoài repo).
+- **Cạm bẫy:**
+  - Bundle Keno phụ thuộc chuỗi `main → mock → cc-common` (script) và `base → minigame` (tài nguyên của scene); SystemJS giữ nguyên bundle đã nạp hỏng vì thiếu chunk,
+    scene mở hỏng một lần thì nằm hỏng trong bộ đệm ("… is not a scene") ⇒ harness tính thứ tự từ bản build và nạp lại trang khi phải thêm bundle.
+  - Không đăng nhập thì Director không có `gameStateManager` ⇒ rời pha cược ném lỗi (`onClearBetProcessing`); harness gắn đối tượng no-op.
+  - `sw` viết sai (mục thiếu `|`) làm client ném lỗi ở `_parseSureWin` ⇒ ghi vào `HOP-DONG-KENO.md` §4.5. `totalScore` của client là chuỗi (gán thẳng ô tổng của `br`).
+  - Lớp phủ "Đang tải" trong ảnh là màn chờ mạng (không server), không phải lỗi.
+
+---
+
 ## 2026-11-05 — Keno (gid 415): hợp đồng dây + thiết kế và plan, chờ chủ dự án duyệt (nhánh `game/keno`, chưa có mã)
 
 - **Việc:** làn đợt 6 (worktree `H:\game-keno`, dải V240–V249, dấu EF từ `20261106030000`, AccountKind 64, RefKind 21). Đọc mã client `cc30-keno-3995` + khung

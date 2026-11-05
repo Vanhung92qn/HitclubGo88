@@ -1,5 +1,5 @@
 # Hợp đồng dây — Keno (họ game) · bản cc30 (gid 415, bundle `cc30-keno-3995`)
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (cùng `THIET-KE-KENO.md` §10); hợp đồng dây client của họ Keno, đọc từ mã client.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-05** (cùng `THIET-KE-KENO.md` §10); hợp đồng dây client của họ Keno, đọc từ mã client.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client, chỉ đọc). Ký hiệu:
 - không nhãn = **[TỰ ĐỌC]**: người lập tự mở dòng đó ngày 2026-11-05;
@@ -177,7 +177,8 @@ Hàng người (§6 HS) + `cId`. Khác lớp nền (BGT:248-283):
 - `nwr` = các `index` vé có tiền, nối `,` (GW:1193-1195; GTB:628-634; RL:186-188).
 - `jpd` = `"<index>:<6|8>,…"` vé trúng hũ của mình (GW:1178-1191; RL:186-188 `showJackpotByIndex`).
 - `sw` = `"<bi>|<cửa>;<cửa>,…"`: khi bi đó rơi, các cửa liệt kê sáng "chắc thắng" (GW:1197-1207; RL:166-171, 209-212; CB:232-260). Bi nào làm cửa nào
-  chắc thắng là lựa chọn của server [ĐỀ XUẤT, thiết kế §4.8].
+  chắc thắng là lựa chọn của server [ĐỀ XUẤT, thiết kế §4.8]. 🔴 Mỗi mục (cách nhau `,`) **phải có `|`**: client `.split("|")[1].split(";")` không kiểm ⇒ mục
+  thiếu `|` ném lỗi và bỏ cả khung (bước A0 bắt được bằng một chuỗi viết sai).
 - `lbr` = bi của **ván trước** theo đúng thứ tự đang nằm trên khay, tức **thứ tự của `lhr`** (khay dựng lại từ `lhr` ở `tsu` pha 0: GW:537-541, RL:136-145):
   bi thứ t bay về lồng và ô thứ t của khay tắt (RL:337-375; SR:64-68).
 - Ngưỡng thời lượng (SR:52; CFG:126-129): `≥ 21 s` chạy trọn (camera 0,5 + bi về lồng 3 + 0,25 + rơi 10 bi 17 + …); `≥ 9,5 s` chạy nửa (5 bi hiện ngay,

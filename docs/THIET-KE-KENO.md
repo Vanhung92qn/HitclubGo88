@@ -1,5 +1,5 @@
 # Thiết kế — Keno (họ game) · bản cc30 (gid 415), đi hết đường tiền
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (§10); thiết kế server của họ Keno và plan làm. Hợp đồng dây: `HOP-DONG-KENO.md` (viết tắt HK).
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-05** (§10, "duyệt theo đề xuất"); thiết kế server của họ Keno và plan làm. Hợp đồng dây: `HOP-DONG-KENO.md` (viết tắt HK).
 
 ## Mục lục
 0. Tóm tắt · 1. Phạm vi · 2. Họ game và bản · 3. Kiến trúc · 4. Thiết kế chi tiết · 5. Vá client · 6. Kiểm chứng ·
@@ -422,3 +422,9 @@ Mỗi bước xong ghi `NHAT-KY.md`. Không gộp main, không deploy, không m�
 | Q7 | Vá client cho chat ở mọi số dư (như Sicbo, Kim Tài, Roulette) | Có; nhánh `keno/client`, lead cấp số và phát hành |
 | Q8 | Bộ số đã lưu | 20 bộ mới nhất mỗi người (client có đúng 20 ô); `matchNum` = số trùng kết quả ván gần nhất |
 | Q9 | Cho phép sửa `Cc30Rest.cs` + `RouletteRest.cs` để hai đường REST trùng định tuyến theo game (§3.1b) | Có — không có cách cắm Keno khác; thân handler Roulette giữ nguyên, bài Roulette cũ xanh không sửa |
+
+### Chủ dự án đã chốt (2026-11-05)
+- **"Duyệt theo đề xuất"** — Q1–Q9 đúng cột "Đề xuất" ở bảng trên: tỷ lệ cửa §4.1 (~96 %, Rồng/Hổ chung N 2,1) · bảng trả vé §4.1 (5 trúng 5 = ×400) · trần, phỉnh,
+  nấc vé, 100 vé / người / ván theo Q3 · **có hũ JP6/JP8 Mô hình A bản 2, làm sau bàn ảo** (mầm 50 tr / 500 tr, góp 1 % tiền vé 6 / 8 số, không trần; thiết kế kỹ thuật
+  chạm lõi hũ trình riêng trước bước I) · thời lượng 5 / 35 / 3 / 22 / 8 s · bàn ảo + bot chat + vinh danh ảo khuôn Roulette · vá client chat mọi số dư · 20 bộ số đã lưu ·
+  được sửa `Cc30Rest.cs` + `RouletteRest.cs` để định tuyến hai đường REST theo game.
