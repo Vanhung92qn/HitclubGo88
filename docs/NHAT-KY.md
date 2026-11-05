@@ -5,6 +5,38 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Rồng Hổ: trang chỉnh cầu theo giao diện hệ thống, bảng hiện người chơi thật (V105)
+
+- **Việc** (chủ dự án duyệt bố cục 2026-11-05):
+  - trang kiểu game "đẹp nhưng không hợp" ⇒ nền sáng / tối theo hệ thống như các trang khác;
+  - bỏ ảnh `ig_bet_*` và mọi ảnh lớn, chỉ giữ chữ `Type_*`;
+  - đầy đủ nhưng gọn: hiện rõ người chơi nào, tên, số dư, lãi lỗ.
+- **Tệp chính**: `V105_rongho_admin_players.sql` (`20261105180000_RongHoAdminPlayers`), `RongHo.tsx`, `rongho.css`, `api.ts`;
+  `web/public/rongho` chỉ còn `Type_*.png` và 52 mặt lá.
+- **Nghiệp vụ đổi** (chỉ đọc, không đụng đường tiền):
+  - `game.rongho_admin_table` thêm `bettors` theo khuôn Tài Xỉu / Baccarat V152. Mỗi người thật có:
+    - tên đăng nhập, tên hiển thị, nhãn, IP gần nhất;
+    - số dư (ví + két), tiền từng cửa và tổng;
+    - `returned` sau khi trả thưởng, phần hũ (Hũ bản 2, suất ví), lãi/lỗ trọn đời (`report.player_lifetime`).
+  - Bảng hiện phiên mới nhất, **kể cả phiên đã trả thưởng** cho tới khi phiên sau mở. Bài và ngọc chỉ hiện từ lúc khoá.
+  - Lệnh nổ có thêm số suất và tiền của người thật.
+  - Trang:
+    - thẻ, bảng, nhãn và token màu của hệ thống;
+    - ba cửa chính dùng chữ `Type_*` đặt trên bảng tên tối (chữ của client sáng màu, nền sáng làm nó nhạt);
+    - cờ THẮNG / HOÀN ở ô cửa; ngọc và bảng cầu vẽ bằng chấm CSS;
+    - bảng người chơi kèm "nhà cái ±" của phiên.
+- **Kiểm**:
+  - Bài mới trong AdminDefiner, chạy dưới `backoffice_app`: người chơi cược 2 cửa; sau khi trả thưởng `returned` 0, số dư 92.000,
+    trọn đời −8.000.
+  - Kết quả: AdminDefiner + LiveMigration 20/20, RongHoResultAdmin 7/7; build cả solution + SPA.
+  - Trang thử với bảng giả ở theme sáng, tối và khổ 390 px.
+- **Cạm bẫy**:
+  - CSS của SPA là toàn cục ⇒ mọi lớp mới đều có tiền tố `rh-`. `.win`, `.gem`, `.bead` trần dễ va các trang khác
+    (Baccarat từng va `.live`).
+  - Chữ `Type_*` của client là ảnh sáng màu ⇒ phải có nền tối, không thì mất trên theme sáng.
+
+---
+
 ## 2026-11-05 — Aviator: hũ (bước 10, Mô hình A bản 2) + vá client #24 (hệ số dừng ở khung nổ)
 
 - **Việc:** chủ dự án: "Số nhảy sau khi nổ: nếu là điều đáng sửa thì nên sửa" và "đọc THIẾT KẾ HŨ và làm hũ". Hũ của Aviator theo
