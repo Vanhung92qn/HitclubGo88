@@ -64,6 +64,13 @@ Mục mới nhất ở trên cùng.
   5. **Thấp:** lỗi trong bước hũ lúc cất cánh nuốt không log; lỗi không phải Postgres làm người lái thử lại mãi. Sửa: log Error, bắt cả lỗi
      kiểm của lõi, ván bay không có hũ.
   6. **Thấp:** cần gạt bị DB từ chối thì lệnh nổ đè lên điểm nổ admin đặt. Sửa: cần gạt hỏng ⇒ không quyết lệnh nổ.
+- **Lên production (lead, 2026-11-05):** chủ dự án duyệt "deploy + phát hành". Lead đọc lại đường tiền (cất cánh quyết lệnh nổ dưới
+  savepoint, `PayWalletSharesAsync` trước quyết toán và trước hoàn cược, trigger V203) — không thấy lỗi. Dấu `20261105160000` đứng sau mọi
+  dấu của `main`; V203 không thay hàm nào mà nhánh khác (`trenduoi-admin` V183, `minislot` V174) cũng thay. `main` tua `44065ab → 10bd17d`,
+  `deploy --without-staging --without-ci`: `/health/version` = `10bd17d`, game-probe PASS 24 game, migration `20261105160000_AviatorJackpot`
+  đã áp, quỹ 506 từ 50.000.000 lên 50.841.750 sau vài ván (trích chạy), 0 Error trong log gamehost 5 phút đầu, reconcile sạch
+  (15.010 tài khoản, 646.699 giao dịch). Client #24 phát hành `a261c130b9bce68b → 6e93948c71adde36`. Chưa có lần nổ thật: mục 18–20 của
+  `THIET-KE-AVIATOR.md` §17.7 để chủ dự án (nút đặt nổ ở trang admin Aviator).
 
 ---
 

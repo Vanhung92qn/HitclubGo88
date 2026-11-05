@@ -376,7 +376,7 @@ phải của server, và không riêng Aviator.
   `aviator/import/af/af6f61a8-….0fa6d.cconb` (`bg_sunphung_1_1`) từ `https://varder4.online/` ⇒ sha256 trùng bản build và bản gốc. Xem
   bằng mắt (nền trôi khi bay, Rồng Hổ, slot cc30) để chủ dự án.
 
-## Aviator — vá client #24: hệ số dừng ở khung nổ (2026-11-05, nhánh `aviator/crash-rate` = `84ce661e` trên `d0e7d8bc`, CHƯA phát hành)
+## Aviator — vá client #24: hệ số dừng ở khung nổ (2026-11-05, nhánh `aviator/crash-rate` = `84ce661e` trên `d0e7d8bc` — phát hành 2026-11-05: `a261c130b9bce68b → 6e93948c71adde36`; client `main` tua tới `84ce661e`)
 
 Chủ dự án (2026-11-05), về chuyện số còn leo sau điểm nổ (`THIET-KE-AVIATOR.md` §16): "nếu là điều đáng sửa thì nên sửa".
 
