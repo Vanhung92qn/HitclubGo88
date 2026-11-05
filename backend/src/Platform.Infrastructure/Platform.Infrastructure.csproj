@@ -28,6 +28,7 @@
     <ProjectReference Include="..\Games.Blackjack\Games.Blackjack.csproj" />
     <ProjectReference Include="..\Games.Xeng\Games.Xeng.csproj" />
     <ProjectReference Include="..\Games.Keno\Games.Keno.csproj" />
+    <ProjectReference Include="..\Games.Qilin\Games.Qilin.csproj" />
   </ItemGroup>
 
   <ItemGroup>

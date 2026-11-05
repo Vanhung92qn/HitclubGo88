@@ -39,6 +39,7 @@ public sealed class GameStatusCoverageTests(PostgresFixture fixture)
         Assert.Contains("game.roulette_round", tables);
         Assert.Contains("game.aviator_round", tables);
         Assert.Contains("game.sunrong_round", tables);
+        Assert.Contains("game.qilin_round", tables);
         Assert.Contains("game.blackjack_round", tables);
         Assert.Contains("game.xeng_round", tables);
         Assert.Contains("game.keno_round", tables);
