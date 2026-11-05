@@ -357,6 +357,33 @@ Luật client (HK §9.1): hai hũ, vé 6 trúng 6 ⇒ JP6, vé 8 trúng 8 ⇒ JP
 Thiết kế kỹ thuật chi tiết của hướng được chọn trình riêng trước khi làm bước I (vì chạm lõi chung). Đề xuất số: mầm JP6 50 tr, JP8 500 tr (ảnh luật ~52,6 tr và ~500
 tr), góp 1 % tiền vé 6 số vào JP6, 1 % tiền vé 8 số vào JP8, không trần. `jackpothistory/rng`: `GRAND` = JP8, `MAJOR` = JP6 (HK §7.4).
 
+**Thiết kế kỹ thuật bước I (2026-11-06) — 🟡 CHỜ DUYỆT, chưa code.** Hướng (A) Mô hình A bản 2 đã duyệt (Q4). Câu hỏi còn lại là **cắm hai hũ vào lõi "một hũ mỗi
+game"** thế nào:
+
+| | (I-1) Hai mã hũ trong lõi có sẵn ✅ đề xuất | (I-2) Thêm cột "bậc" vào lõi |
+|---|---|---|
+| Lưu | `game.jackpot_pool` thêm **hai dòng**: mã hũ **4156** (JP6) và **4158** (JP8) = 10 × gid + bậc; `game.jackpot_pop` / `game.jackpot_share` dùng nguyên (`gate` = 6 hoặc 8, `results` = bộ số của vé làm nổ — 6 hoặc 8 số, vừa `CHECK cardinality ≤ 8`) | khoá `(game_id, tier)` ở `jackpot_pool`, `jackpot_pop` |
+| Mã dùng chung | **không sửa dòng nào**, chỉ thêm: một asker cho worker `jackpot-pop 4156/4158` (`JackpotPopCommand.cs`), hàm definer nút admin (chủ `jackpot_asker`, V243) | sửa lõi + mọi game đang có hũ (Rồng Hổ, Aviator, Bầu Cua, Xóc Đĩa, Roulette) |
+| Rủi ro | mã hũ không phải gid: chỗ nào coi `jackpot_pool.game_id` là gid (nhãn hũ ở sảnh, `Jackpot:Games:<gid>:Enabled`) phải đọc qua bảng ánh xạ của Keno | đụng nhiều làn, lead quyết |
+
+**Luật (theo luật client, HK §9.1):** vé 6 số trúng đủ 6 ⇒ JP6; vé 8 số trúng đủ 8 ⇒ JP8; chia **mọi vé cùng bậc trúng đủ** theo tiền vé (`JackpotShares.Split`,
+làm tròn xuống, phần lẻ theo dư lớn nhất). Ván thường vẫn né vé hũ như hôm nay (hũ **không tự nổ**).
+- **Tích luỹ:** mỗi ván, trong giao dịch khoá, mỗi hũ += 1 % tiền vé cùng bậc (vé thật + vé đám đông đang hiện); mầm 50 tr (JP6) / 500 tr (JP8); không trần
+  (`JackpotStore.Grown`).
+- **Nổ (lệnh admin, một lệnh một ván, bậc 6 hoặc 8):** lúc khoá (sau câu khoá, cùng giao dịch): chọn **vé đích** — vé thật cùng bậc nếu có, không thì vé của đám đông
+  — 10 bi = bộ số vé đích + bi còn lại rút RNG, rút lại khi làm trúng đủ một vé **bậc kia** (vé đó sẽ bị trả 0); mọi vé bậc đó trúng đủ được chia. Không có vé bậc đó
+  nào ⇒ lệnh huỷ (`NobodyOnTheGate`). Thứ tự: **chỉnh cầu > nổ hũ > auto thua** (`THIET-KE-HU.md` §7): ván có set kết quả ⇒ lệnh nổ huỷ (`ForcedAtClose`); lệnh nổ
+  sẽ nổ ⇒ auto thua không chạy ván đó.
+- **Vé đám đông cần tên:** bàn ảo (bước H) gán mỗi vé đám đông cho một khách của ván (tên đám đông) để khung nổ / lịch sử hũ có người nhận; vẫn không ghi DB.
+- **Tiền người thật:** `JackpotStore.PayWalletSharesAsync` (HouseCapital → PlayerMain, tham chiếu 24, khoá `jackpot:pop:<id>`) **trước** giao dịch quyết toán ván,
+  cùng khuôn Rồng Hổ/Aviator; đường hoàn ván sau khoá cũng trả (cùng khoá). Đối soát riêng Keno: mỗi vé thật bậc nổ trúng đủ có đúng một suất `wallet` = tiền vé,
+  không suất nào khác (thêm vào `LedgerReconciler.Keno.cs`).
+- **Khung client:** `ja` hai đồng hồ (`tsu`/`tbr`), `jpd` trong `pse` (vé trúng hũ), `jpw`/`jpn`/`jpp` trong `pfe`, `jackpothistory/rng` (GRAND = JP8, MAJOR = JP6,
+  HK §7.4); bỏ cách "đóng băng hoàn tiền khi không né được" chỉ cho ván có lệnh nổ.
+- **Chốt an toàn:** chỉ chạy khi `Jackpot:Games:415:Enabled` bật **và** đăng ký đóng (như mọi hũ Mô hình A); thiếu ⇒ hũ tắt, ván vẫn né vé hũ.
+- **Việc + kiểm:** V243 (hai dòng hũ, hàm definer nút nổ, quyền), `KenoJackpot` (host), đổi `KenoRoundStore.CloseAsync`/`PayOutAsync` (đường tiền ⇒ test PG: nổ có vé
+  thật, gửi lại cùng khoá, chết giữa khoá và quyết toán, hoàn sau khoá; đột biến trên mã tiền mới), khung dây vàng, nút trang admin, client thật nổ JP6 (vé thật và vé ảo).
+
 ### 4.16 Bộ số đã lưu
 
 Vé được nhận có `save` ⇒ upsert `(player, bộ số)` cùng giao dịch mua; `getSaveNumbers` đọc 20 bộ `saved_at` mới nhất. Không tiền, không đối soát.
