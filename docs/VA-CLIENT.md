@@ -430,7 +430,7 @@ Build: worktree `H:\client-bigslot` (nhánh `bigslot/client` trên `064f9f2f` �
   - Sau đó lead mở công tắc 205 (chủ chọn "đợi vá #26").
 
 
-## Sun Rồng — vá client #27: soi cầu khi lịch sử ngắn (2026-11-06, nhánh `sunrong/client` = `9c88d5df` — bản vá `861c4f53` + commit ghi số — trên `064f9f2f`; CHƯA build, CHƯA phát hành)
+## Sun Rồng — vá client #27: soi cầu khi lịch sử ngắn (2026-11-06, bản vá `861c4f53` + commit ghi số `9c88d5df` trên nhánh `sunrong/client` (từ `064f9f2f`); lead dựng lại trên #26: nhánh `release/sunrong-27` = `9e3fcf69` trên `169d7580` — phát hành 2026-11-06: `f58d306fe79d0b6c → 47af0477ad8f9555`; client `main` tua tới `9e3fcf69`)
 
 Chủ dự án duyệt cùng thiết kế Sun Rồng (2026-11-05, `THIET-KE-SUN-RONG.md` §13 Q8: "vá client 2 chỗ, ẩn ô chưa có kết quả"). Lỗi gốc:
 game mới có ít hơn 12 kết quả (`htr`) ⇒ client ném TypeError (`HOP-DONG-SUN-RONG.md` §8). Đệm `htr` không được (ô trống hiện thành kết
@@ -448,6 +448,12 @@ Không vá (server tránh): `htr` đúng 108 phần tử (`SDBViewController.ts:
 Build: CHƯA — lead build và phát hành sau lần deploy gộp Sun Rồng (lead cấp số #27; #26 là vá "Kho báu" của Thủy Cung). Làn không build
 Cocos. Nhánh đã đẩy lên origin của repo client (`sunrong/client`).
 Cách thử sau phát hành: mở game 501 khi DB chưa có ván nào (hoặc < 12 ván) ⇒ vào phòng không lỗi, soi cầu và bảng phiên đầy dần.
+
+- **Phát hành (lead, 2026-11-06):** chủ dự án duyệt gộp Sun Rồng; server `099cd70` lên trước.
+  - Bản build: worktree `H:\client-sr27`, `library/` chép từ `H:\client-bigslot`, `tools/build-web.ps1` 992 s.
+  - `build-info.json`: `9e3fcf69`, `dirty: false`; chỉ 2 lỗi builder cũ của `cc30-xi-hoang-gia` (`cards.plist`).
+  - `assets/superdragonball/index.a7080.js` trên prod trùng sha256 với bản build (`ca8357d6…`), có `node.active=i>=0` và `resultList.length>=2`.
+  - Tệp #26 (`slot_thuycung/index.f4b58.js`) vẫn trùng (`9339dfee…`).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

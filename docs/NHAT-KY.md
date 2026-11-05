@@ -33,6 +33,9 @@ Mục mới nhất ở trên cùng.
   - Client `main` tua `064f9f2f → 169d7580`.
   - Lead mở công tắc 205 (`game-switch 205 open --by owner`).
 - **Vá client #27 (Sun Rồng soi cầu):** nhánh của làn cắt từ `064f9f2f` nên lead dựng lại trên `169d7580` (worktree `H:\client-sr27`, nhánh `release/sunrong-27`) để bản phát hành mang cả #26, rồi build.
+  - Build 992 s, `9e3fcf69`, `dirty: false`.
+  - Phát hành `f58d306fe79d0b6c → 47af0477ad8f9555`; bundle Sun Rồng và bundle Thủy Cung trên prod trùng sha256 với bản build.
+  - Client `main` tua tới `9e3fcf69`.
 
 ## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` `f53b06f` (Thủy Cung lên prod), dấu EF dời sang `2026110609xxxx`, vá client #27
 
