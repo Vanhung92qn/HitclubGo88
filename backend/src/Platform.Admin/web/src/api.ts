@@ -445,6 +445,100 @@ export async function clearXengResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Keno's board (game.keno_admin_table, V242, with what KenoResultAdmin adds by the game's rules): the newest round — its ten balls (as they fell) only once its bets are closed
+// (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding), with its total and what they left the house —, its money per side gate (name, rate in hundredths: 195 is
+// "1:1.95"), every ticket and the tickets by size, its real bettors, the newest 150 settled rounds (total, code 1 Tài · 2 Xỉu · 3 Điểm 205), the hot and cold balls, the set
+// result waiting and the newest one a close cancelled (with its reason).
+export interface KenoTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    endsAt: string
+    steered: boolean
+    balls: number[] | null
+    total?: number
+    houseNet?: number
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number; name: string; rate: number }>
+  tickets: Array<{ player: number; index: number; numbers: number[]; amount: number }>
+  ticketKinds: Array<{ numbers: number; tickets: number; amount: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    tickets: number
+    ticketStake: number
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ gn: number; balls: number[]; steered: boolean; total: number; code: number }>
+  hot: number[]
+  cold: number[]
+  pending: { balls: number[]; createdBy: string; createdAt: string; note: string | null } | null
+  refused: { balls: number[]; createdBy: string; createdAt: string; reason: string } | null
+}
+
+// What ten balls would do to the newest round's money (KenoResultAdmin, by RoundRules.Settle): the gates they make win, what the round takes and gives back, what the house keeps,
+// and whether a ticket would hit a jackpot in full (the close then cancels the set).
+export interface KenoPreview {
+  balls: number[]
+  total: number
+  wins: number[]
+  staked: number
+  returned: number
+  houseNet: number
+  hitsAJackpot: boolean
+}
+
+export async function getKenoTable(id: number): Promise<Result<KenoTable>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewKeno(id: number, balls: number[]): Promise<Result<KenoPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-preview?balls=${balls.join(',')}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function bestKeno(id: number): Promise<Result<KenoPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-best`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setKenoResult(id: number, balls: number[], note: string | null): Promise<Result<KenoTable['pending']>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ balls, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: KenoTable['pending'] }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearKenoResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.

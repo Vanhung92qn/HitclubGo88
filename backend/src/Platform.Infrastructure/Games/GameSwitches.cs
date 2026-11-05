@@ -256,6 +256,7 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // same codes, ends_at the latest a full flight can end. Blackjack's (V160) are in game.blackjack_round, its codes told as these (everything
     // dealt is "closed"), in twelve rooms of which one always plays, so its newest moves: the next is due when its phase ends, or its results do.
     // Xèng's (V250) are in game.xeng_round, in Roulette's shape; its ends_at is written at the close, as long as the result needs.
+    // Keno's (V240) are in game.keno_round, in Roulette's shape.
     // A game with a round table of its own is read
     // here, or it does not move for the probe (GameStatusCoverageTests).
     internal const string StatusSql = $"""
@@ -312,6 +313,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     (SELECT n.gn, CASE n.status WHEN 1 THEN 1 WHEN 6 THEN 3 WHEN 7 THEN 5 WHEN 8 THEN 4 ELSE 2 END::smallint,
                             n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, coalesce(n.ends_at, n.phase_ends_at)
                        FROM game.blackjack_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.keno_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     LIMIT 1) AS r ON true
          WHERE s.game_id = $1
         """;

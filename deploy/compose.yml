@@ -159,6 +159,20 @@ x-app: &app
     Xeng__Bots__ChatEnabled: "${XENG_BOTS_CHAT_ENABLED:-true}"
     # Xèng's virtual top winners (owner Q7): ON unless XENG_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in Xèng's top answer (getTopWinnersInfo) only.
     Xeng__Bots__VirtualTopEnabled: "${XENG_VIRTUAL_TOP_ENABLED:-true}"
+    # Keno's virtual table (game 415; owner 2026-11-05 "duyệt theo đề xuất", docs/THIET-KE-KENO.md §4.14): display only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a" and its
+    # tickets on the "soi số" boxes, an audience in the count, their money in the gamehost's memory, never a bet, a ticket, a row or a ledger entry. ON, written here and not in .env, with game 415's Crowd__Uses
+    # lines below it (change them together, in one commit). Roulette's numbers. These lines move the names of games 420, 427, 506 and 507 once, at the deploy that brings them (CrowdNames orders the places by
+    # gid). It plays only while game 415's switch is open. On with no Crowd__Uses__415 line, the table shows nobody (an Error at start).
+    Keno__Bots__Enabled: "true"
+    Crowd__Uses__415__Seats__Size: "13"
+    Crowd__Uses__415__Seats__StayMinutes: "5.5"
+    Crowd__Uses__415__Guests__Size: "90"
+    Crowd__Uses__415__Guests__StayMinutes: "5"
+    Crowd__Uses__415__Racers__Size: "20"
+    # Keno bot chat: ON unless KENO_BOTS_CHAT_ENABLED=false; needs its virtual table on (above).
+    Keno__Bots__ChatEnabled: "${KENO_BOTS_CHAT_ENABLED:-true}"
+    # Keno's virtual top winners: ON unless KENO_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in Keno's top answer (getTopWinnersInfo) only.
+    Keno__Bots__VirtualTopEnabled: "${KENO_VIRTUAL_TOP_ENABLED:-true}"
     # Lô Đề Nhanh's bot chat and virtual top (game 303; owner 2026-10-29: "Xếp hạng, bot chat ảo", docs/THIET-KE-LO-DE.md
     # §16): display only — the crowd's names (kind 3) talk in its chat room and race on its ranking, never a ticket, a row or
     # a ledger entry. The room's names: 60 at the evening's peak scaled by the hour (BotAudience 303), 15 minutes each;

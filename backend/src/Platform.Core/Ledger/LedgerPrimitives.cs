@@ -55,6 +55,8 @@ public enum AccountKind : short
     XengRoundEscrow = 65,
     /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
     BlackjackRoundEscrow = 27,
+    /// <summary>A Keno round's escrow (gid 415): owned by its <c>game.keno_round.id</c> (V240). Holds the round's side bets and tickets. (62, 63, 65, 66 are the sixth batch's other lanes'.)</summary>
+    KenoRoundEscrow = 64,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -175,6 +177,9 @@ public static class LedgerReferenceKind
     public const short BlackjackRound = 14;
     /// <summary>A Xèng round (<c>game.xeng_round.id</c>, every version of the family): its bets, its settlement or its void. (19–21 and 23 are other lanes'.)</summary>
     public const short XengRound = 22;
+
+    /// <summary>A Keno round (<c>game.keno_round.id</c>, every version of the family): its side bet batches, its ticket orders, its settlement or its void. (19, 20, 22, 23 are the sixth batch's other lanes'.)</summary>
+    public const short KenoRound = 21;
 
     /// <summary>
     /// A popped jackpot (<c>game.jackpot_pop.id</c>, docs/THIET-KE-HU.md §6): its one transfer, the house paying the real

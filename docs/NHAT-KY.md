@@ -491,6 +491,203 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno (gid 415): bàn ảo + chat khách + Vinh danh ảo (bước H)
+
+- **Việc** (khuôn Roulette §4.14, chỉ hiển thị — không cược, không vé, không dòng DB, không bút toán): `Platform.GameHost/Games/Keno/` thêm `KenoBotOptions`
+  (`Keno:Bots:Enabled|ChatEnabled|ChatPerMinute|VirtualTopEnabled`), `KenoCrowd`, `KenoChips` (tối đa 6 phỉnh một lượt bay: `maxChipsOnColumn` 6 của
+  Config3995.ts:53, như Sicbo), `KenoVirtualShape`, `KenoVirtualPlan`, `KenoVirtualTable`, `KenoChatComposer`, `KenoBotChatter`, `KenoVirtualTop`;
+  `KenoNarration` (`CrowdBettor`, `Wins(…, shown)`, `NewBets(…, crowd)`), `KenoNarrator` (ráp như Roulette: ghế mỗi ván, khung theo nhịp `tbr`, khoá, trả/hoàn
+  tiền khách, chat, đếm khán giả), `KenoRest` (top thắng gộp top ảo), `KenoHosting`; `KenoHistoryStore.ReadCrowdNamesAsync`. Dùng chung (chỉ thêm dòng):
+  `Bots/BotAudience.cs` (415 ⇒ 1.000), `deploy/compose.yml` (`Keno__Bots__*`, `Crowd__Uses__415__*` 13/90/20), `CrowdComposeTests` (Keno trong mẫu dòng và danh sách
+  công tắc top ảo: 8 ⇒ 9).
+- **Khác Roulette:** ba họ cửa (`Side` Tài/Xỉu/Chẵn/Lẻ, `Middle` 12 cửa, `LongShot` 205/Hòa/Kim/Thổ — 2–4 cửa một ván); phỉnh/lượt bay, tỷ lệ phỉnh nhỏ theo số đo
+  thật của Sicbo (Tài/Xỉu, tổng, bộ ba); **vé của đám đông** (40 vé 6 số + 25 vé 8 số mỗi ván lúc đỉnh, số nghiêng về bi nóng) chỉ vào ô soi số `hn` — không quyết
+  toán, không đổi tiền ai; khách ngồi ghế không mua vé; chat bỏ hai câu gợi ý có khẳng định của client ("Bú Tài lại ra Xỉu", "Cầu bệt mệt vl"). Mặt cười: cùng bộ
+  hình Roulette (đã xem `smiley_1` buồn, `smiley_2` cười).
+- **Kiểm:** `KenoVirtualTableTests` 12/12 (bốc thăm theo id ván như nhau ở mọi host; 300 ván: đám đông phủ đủ 16 cửa Side+Middle, 2–4 cửa xa, mọi số tiền bội 1.000; khách
+  ngồi cược trong tiền trên người giàu nhất còn đứng, trong trần cửa, không hai phía một cặp; vé đám đông đúng 6/8 số khác nhau; tiền lúc đỉnh ~55 tr, Side ~37 tr, vé
+  ~40/~25, dồn về cuối; phòng thưa chơi ít; trả/hoàn tiền khách đúng luật; tắt thì chỉ có người chơi; câu chat vừa hộp 40 ký tự và qua `ChatLine`), `KenoGatewayTests`
+  5/5 (thêm bài bàn ảo: ghế là tên đám đông, `cp` > 7, "a" trong `lbd`, `hn` đếm vé đám đông, `tbd` lúc khoá gồm tiền đám đông, `prd` có "a"; DB chỉ có dòng của người
+  chơi, không bút toán nào trên tài khoản tên đám đông ngoài tiền tặng lúc đăng ký), `KenoNarrationTests` 4/4, `KenoFramesTests` 12/12, `CrowdComposeTests` 3/3,
+  `BotAudienceTests` xanh. Client thật `E2E_VIRTUAL=1` (`keno-local.mjs` tạo 800 tên đám đông): **PASS 140/140** — sáu ghế hiện tên đám đông (105–193 tr), phỉnh "a" bay khắp các cửa, ô soi số đếm vé đám đông, khách chat ("lên cửa lẻ đi ae") và hiện mặt cười, DB không có dòng nào của khách; 136 bước cũ vẫn xanh khi bàn ảo bật.
+- **Không đột biến:** không chạm đường tiền (bàn ảo không ghi DB; phép kiểm "DB chỉ có dòng của người chơi" là chốt).
+- **Bẫy:** trong namespace `Platform.GameHost.Tests`, `Games.Keno.Draw` bị đọc thành `Platform.GameHost.Games.Keno.Draw` ⇒ dùng `global::Games.Keno…`; `CrowdUses` nằm ở
+  `Platform.GameHost.Games.Bots`, không ở Infrastructure. 🔴 Các dòng `Crowd__Uses__415` dời tên của game 420, 427, 506, 507 một lần lúc deploy (CrowdNames xếp chỗ theo
+  gid) — báo lead khi gộp.
+
+---
+
+## 2026-11-06 — Keno (gid 415): trang admin chỉnh cầu — bảng V242, xem trước 10 bi, "Nhà lời nhất", đặt/huỷ (bước G)
+
+- **Việc:** `V242_keno_admin_table.sql` + migration `20261106030200_KenoAdminTable`: hàm `game.keno_admin_table(gid)` (SECURITY DEFINER, chủ `admin_board_reader`,
+  chỉ `backoffice_app` được chạy) trả ván mới nhất (bi chỉ khi `status` 2/3), tiền từng cửa, **mọi vé** (chủ, bộ số, giá), người cược thật (số dư, lãi/lỗ đời
+  qua `report.player_lifetime`, IP), 150 ván đã quyết toán, lệnh set đang chờ và lệnh gần nhất bị lần chốt huỷ (`refused`, lý do `HitsAJackpot`).
+  `Platform.Infrastructure/Backoffice/KenoResultAdmin.cs` (khuôn `RouletteResultAdmin`): `TableAsync` (thêm tên/tỷ lệ cửa, vé theo loại 2…8, tổng + `HouseNet` của
+  ván đã khoá, mã cầu, nóng/lạnh), `PreviewAsync` (10 bi ⇒ `RoundRules.Settle` trên tiền của bảng), `BestForTheHouseAsync` (`AutoLose.Worst`, 2.000 lần quay, không
+  bộ trúng hũ), `SetAsync`/`ClearAsync` (cổng đăng ký đóng, audit `keno.result.*`, bi lưu tăng dần). `AdminGameEndpoints.cs` thêm 5 đường
+  (`keno-table`, `keno-preview?balls=`, `keno-best`, `POST|DELETE keno-result` — Super Admin + CSRF); SPA `Keno.tsx` + `keno.css`, `api.ts` (5 hàm), `App.tsx`
+  (mục "Keno" trong Chỉnh cầu), `Games.tsx`, `AutoLose.tsx` (`SUPPORTED` + 415).
+- **Khác Roulette:** Roulette tính sẵn `HouseNet` cho 37 số; Keno có C(40,10) ≈ 848 triệu bộ ⇒ trang hỏi server cho đúng bộ đang chọn và cho nút "Nhà lời
+  nhất" — một bản luật duy nhất (C#), không chép sang SQL hay TypeScript.
+- **Kiểm:** `KenoResultAdminTests` 10/10 (đặt thay lệnh chờ, huỷ, audit + chi tiết; từ chối khi đăng ký mở; 5 kiểu "không phải 10 bi khác nhau 1..40"; admin
+  không đánh dấu "đã áp" được; bảng rỗng; `backoffice_app` không đọc thẳng bảng ván/cược/vé nào, chỉ qua hàm). `KenoAdminBoardTests` 3/3 (chạy bằng
+  `backoffice_app` qua cả đời một ván: bi ẩn tới khi khoá, cửa, vé, người cược, lệnh chờ → áp, `steered`, lịch sử; lệnh bị huỷ có lý do; xem trước = `RoundRules`
+  trên cùng tiền, bộ "nhà lời nhất" không trúng hũ, `houseNet` của ván đã khoá). `AdminDefinerTests` 8/8 (thêm `keno_admin_table:admin_board_reader`),
+  `LiveMigrationTests` 11/11 (thêm `KenoAdminTable`). SPA: `tsc --noEmit` + `vite build` xanh (`npm ci` trong worktree, cùng lockfile).
+- **Không đột biến:** không chạm đường tiền (đặt lệnh chỉ ghi `keno_result_override`; lần chốt áp lệnh — mã tiền — đã đột biến ở bước C). Bi "chỉ khi đã khoá":
+  ván mở/hoàn tiền không có bi trong DB, `CASE` của hàm là lớp phòng thứ hai nên không đột biến được bằng dữ liệu.
+- **Bẫy:** `RoundStatistics.TableMarksOf([])` vẫn trả 5 bi "nóng" 1..5 (mọi bi bằng nhau ⇒ bi nhỏ trước) — người kể đã chặn trường hợp rỗng, trang admin
+  lúc đầu quên (test bảng rỗng bắt được). `TheoryData<int[]>` với biểu thức tập hợp lồng không biên dịch trong xUnit v3 ⇒ dùng chuỗi `InlineData`.
+- **Chưa thử trên trình duyệt** trang admin (cần phiên Super Admin + TOTP); chủ dự án thử theo `VAN-HANH.md` §21.
+
+---
+
+## 2026-11-06 — Keno (gid 415): client thật đi hết đường tiền, cục bộ + hướng dẫn chủ thử (bước F)
+
+- **Việc:** `e2e/keno-local.mjs` (khuôn `roulette-local.mjs`: DB riêng `keno_e2e` trên cụm test, migrator thật, công tắc 415 mở trong DB đó, API + GameHost +
+  Worker thật, "Caddy" https cục bộ cổng 18400–18402; bản web `C:\SourceCode\Client\build\web-mobile` chỉ đọc) + `e2e/keno-flow.mjs`: một người chơi đăng ký, mở
+  Keno từ sảnh, chơi 3 ván bằng chính thành phần của client, không toạ độ màn hình — phỉnh → `BettingState3995.onBettingBox`; vé qua `BallSelectedPanel3995`
+  (ô "MUA VÉ +" của dải vé, chạm bi, nút tiền của `BetSelector3995`, ô "Lưu bộ số", MUA); mua lại qua popup (×2, MUA); bộ số đã lưu qua popup. Ván 1: một cửa mỗi
+  nhóm + 4 vé 2/5/6/8 số (2 vé lưu); ván 2: mua lại ×2 bốn vé + 3 vé 3/4/7 số + cửa phụ + cắt socket (`glt` → `mst` còn đủ phỉnh và 7 vé) + 6 popup; ván 3: vé từ bộ
+  số đã lưu + bắt kịp ở pha 4. Tiền: kịch bản tự tính từ cược, vé, bi và hai bảng `gr`/`er` nhận lúc vào bàn — cả cửa thắng, theo lời ảnh luật — rồi so với `pse`
+  (`gwr`, `bnw`), `pfe` (`wam`, `nrs`), ví, DB (`keno_round_player`, số dư), ký quỹ ván đã xong = 0. Bi: móc `showResult` của lớp kết quả và lời gọi lại từng bi của
+  hoạt cảnh ⇒ client nhận đúng thứ tự `br`, thả đủ 10 bi đúng thứ tự, tổng trên bảng đúng.
+- **Kết quả:** lần chạy 6: **PASS 136/136** (~9 phút). Ảnh chụp tự kiểm: tổng 214 ⇒ Tài, Chẵn, Thủy, Giữa, Hổ thắng, "+950 / +1.35K / +2.4K / +1.1K" đúng tỷ lệ;
+  popup lịch sử cược đủ từng cửa, từng vé (số trúng khoanh); thống kê, lịch sử hũ trống đúng; mua lại ×2 hiện 40K/20K/20K/20K. Hướng dẫn thử: `VAN-HANH.md` §21.
+- **Không đột biến kịch bản** (chạy 9 phút; không phải mã tiền mới — phản hồi chủ dự án về chi phí test). Các phép kiểm của nó đã đỏ thật trên lỗi thật lúc làm
+  (ví tới trước `pfe`, `glt` do DB chậm, đọc bi sai lúc) — ghi dưới.
+- **Phát hiện (hạ tầng chung — báo lead, không sửa trong làn):**
+  1. Bus số dư `Cc30Bus` đẩy `wallet-updated` ngay khi quyết toán COMMIT: đo được **sớm hơn `pfe` 254 ms**. Keno vô hại (10 bi đã rơi hết; thiết kế §4.8 đã sửa
+     lời "ví báo sau khung"). Roulette ném bi ở pha 4 ⇒ cùng hiện tượng có thể làm số dư đổi trước khi bi dừng — nên xem lại.
+  2. Làn nền DB của host (`DatabaseGate.BackgroundPermits = 2`) dùng chung cho 13 người kể + quét. Lần chạy 3, một phiên khác `CREATE DATABASE … TEMPLATE` 37 s
+     trên cùng cụm test ⇒ bước dựng pha 3 của Keno trễ 3,8 s và một lô cược mất 9,4 s mới có `cbr` ⇒ client tự `glt` và tự phục hồi (tiền đúng). Pha khoá Keno chỉ
+     3 s nên nhạy với trễ của người kể; các ván không bị chen đo được 50–300 ms.
+- **Cạm bẫy của kịch bản (đã sửa — ghi để khỏi lặp):** `BetWriter3995` không có `predictMapTotalAmountByGateOfCtxPlayer` như Roulette (đọc
+  `mapTotalAmountByGateOfCtxPlayer + processingAmountByGateOfCtxPlayer` của lớp nền); "MUA VÉ +" thật là 3 ô `GateTicketItem3995` của dải vé, `btnBuyMoreTicket` ẩn
+  tới khi đủ 3 vé; director gọi lớp kết quả qua NODE (`_bindProps` bind hàm lên node) nên móc prototype không ăn; sau ván, lớp kết quả nạp lại kết quả cũ theo thứ
+  tự tăng dần (đọc mảng bi lúc bất kỳ là sai); popup lịch sử/xếp hạng/hũ mở bằng sự kiện nút bắn (`SHOW_HISTORY`, `SHOW_TOP_WINNERS`, `SHOW_JP_HISTORY_POPUP`) —
+  Keno chế độ có sảnh dùng `BTSettingButton`, không phải `MenuOptions` như Roulette; lớp popup xếp hạng tên `PopupTopWinner3995` (tệp `PopupTopWiner3995.ts`);
+  `pfe` của Keno không có `mn`; ván không trả gì thì không có `wallet-updated` mới.
+
+---
+
+## 2026-11-06 — Keno (gid 415): host trên cổng cc30 + REST + bộ định tuyến hai đường chung với Roulette (bước E)
+
+- **Việc:** `Platform.GameHost/Games/Keno/`: `KenoDriver` (chép máy từ `RouletteDriver`: lease, keeper, tự rào, xả; bỏ hũ; đóng ván trả `Frozen` ⇒ hoàn tiền),
+  `KenoBetWriter` (một lô một lúc như Roulette, **bỏ quy tắc `remains`**, giữ thứ tự từng socket bằng khoá socket trong hàng đợi; **lệnh mua vé đi chung hàng đợi**,
+  gửi lại cùng `request_id`, chỉ kết thúc bằng câu trả lời khi sổ cái từng nói "có thể đã ghi"), `KenoNarrator` (khuôn Roulette + pha 3 của Baccarat: `tsu` pha 3 và
+  `pse` riêng từng người chỉ khi ván đã khoá VÀ tới `reveals_at` trên đồng hồ DB; `pfe` sau `COMMIT` quyết toán; `tbr` mang `hn` khi vé đổi ô soi số; thắng tính lại một
+  lần bằng `RoundRules.Settle` từ bi + cược + vé), `KenoNarration`, `KenoRoom`, `KenoSession` (bỏ mục `ticket_*` trong lệnh cược cửa phụ; `bet-number-request`; mỗi
+  `cbr` một commandId và mang cả `pbd` lẫn `bn` — client thay trọn hàng người, GS:228), `KenoRest` + `KenoHistory` (lịch sử cược, thống kê 3 khối, top thắng, người
+  trong bàn, bộ số đã lưu; lịch sử hũ rỗng tới bước I), `KenoHosting`, `Program.cs`. `Platform.Infrastructure/Games/Keno/KenoHistoryStore.cs`,
+  `Platform.Protocol/Keno/KenoRestBodies.cs`. 🔴 Đụng `Games/Cc30` + Roulette (Q9 đã duyệt): `Cc30SharedRoutes` (bảng đăng ký trong `Cc30Rest.cs`) ánh xạ
+  `history/getStatisticHistoryFull` (theo `gameId`) và `jackpothistory/rng` (theo `serviceId`) một lần; `RouletteRest` đổi đúng 2 dòng `MapGet` thành 2 dòng đăng ký,
+  thân handler giữ nguyên chữ (thiết kế §3.1b ghi cách đã làm).
+- **Kiểm:** `KenoGatewayTests` 4/4 (host thật + PG: vào bàn, cược kèm mục `ticket_1` bị bỏ qua, mua 2 vé — vé thứ hai số dạng chuỗi —, gửi lại cùng vé bằng lệnh
+  khác ⇒ `cbr` không trừ tiền, `tsu` pha 2 không có `br`, `pse` có `bnw` với ngưỡng, `pfe` `wam` = luật tính, số dư DB khớp; REST lịch sử/bộ số/thống kê; từ chối `ep
+  0031`; `glt` giữa pha 3; định tuyến); 3 bài REST Roulette có sẵn (không sửa) xanh qua bộ định tuyến; `KenoNarrationTests` 4/4; `KenoFramesTests` 12/12; kiến trúc
+  69/69; `test_service_tags` OK. **Đột biến:** bộ định tuyến tra thống kê theo `serviceId` ⇒ bài định tuyến đỏ; khôi phục kiểm băm.
+- **Đánh đổi:** câu trả lời `cbr` của lô cược đọc thêm vé của người chơi từ DB (và ngược lại với đơn vé đọc thêm cược) — một lần đọc có hạn mỗi lệnh, để hàng người đủ
+  `pbd` + `bn`. `ttb` = mọi tiền đã đặt (cửa + vé): chỉ là nhãn "tổng cược". Bàn ảo, chat bot, top ảo (bước H) và hũ (bước I) chưa có.
+- **Cạm bẫy:** `'{}'` trong chuỗi SQL `$"""…"""` là lỗ nội suy ⇒ dùng `ARRAY[]::bigint[]`. Luật "giữ pha" (như Roulette/Baccarat) kéo hạn pha khi còn dưới 3 s —
+  pha khoá của Keno đúng 3 s nên hạn khai báo luôn là `now + 3 s` lúc gửi (lệch ≤ 250 ms so với `reveals_at`), không phải lỗi.
+
+---
+
+## 2026-11-06 — Keno (gid 415): kho tiền, đối soát, nén P7b (bước C) + khung dây (bước D)
+
+- **Việc (C):** `V240_keno.sql` (ván — 10 bi chỉ do câu khoá ghi, trigger chỉ khẳng định; cược cửa phụ; **vé** `game.keno_ticket` mua một lần, không sửa,
+  `UNIQUE(round, player, ticket_index)`; tổng cửa; vị thế; bộ số đã lưu; lệnh set kết quả có `reason`; escrow 64; lease + công tắc 415 ĐÓNG) + EF `20261106030000_Keno`.
+  `KenoRoundStore` (khuôn Roulette): lease/mở/khoá/đóng băng/quyết toán/hoàn; **khoá luôn `FOR UPDATE`** rồi đọc vé ⇒ bi rút **né mọi vé hũ** (vé 6 trúng 6, vé 8
+  trúng 8 — hũ chưa nổ, vé đó sẽ được trả 0); cần gạt chỉ khi đóng đăng ký: lệnh set (thứ tự rơi xáo bằng RNG; trúng trọn vé hũ ⇒ huỷ có lý do, ván quay máy) > auto
+  thua (2.000 bảng ứng viên, bỏ bảng trúng hũ) > RNG; 10.000 lần không né được ⇒ đóng băng hoàn tiền. Lô cược cửa phụ (khoá `kn:bet:{round}:{batch}`, không quy
+  tắc `remains`); **mua vé** `BuyTicketsAsync` một giao dịch (`kn:ticket:{request_id}`): ván `FOR SHARE`, vé đã có đọc dưới khoá ví ⇒ phát lại trả như đã mua, trùng
+  index khác nội dung ⇒ `TicketTaken`, trần cùng bộ số cộng dồn, 100 vé/ván, bộ số lưu cùng giao dịch. Quyết toán: `RoundRules.Settle` trên bi đã lưu + cược + vé,
+  đối chiếu vị thế từng người, **phanh** nếu có vé trúng trọn hũ. `LedgerReconciler.Keno.cs` (8 phép: escrow ván xong/ván sống = cược + vé = vị thế, vị thế = cược + vé,
+  tổng cửa, sổ cái từng người, vé mua trước giờ khoá, lịch ván, quyết toán lại theo bi). `V241_keno_compaction.sql` dựng từ **V201** (chỉ thêm nhánh 21/64; diff kiểm
+  bằng máy) + EF `20261106030100_KenoCompaction`. Dòng thêm ở tệp chung: `LedgerPrimitives` (64, 21), `Platform.Infrastructure.csproj`, `Dockerfile`, `GameSwitches`,
+  `LedgerCompactor`, `GameHistory`, `HistoryRounds` (dòng lịch sử "#KN… - Đặt Tài(2,000), Lẻ(5,000), 2 vé(20,000), Kết quả : Tổng 205 (…)"), `ReconciliationReport`,
+  `LedgerReconciler(.Compaction)` — **một dòng sửa**: CASE tên game của giao dịch mồ côi thêm `WHEN KenoRound THEN 'Keno'`.
+- **Việc (D):** `Platform.Protocol/Keno/KenoFrames.cs`: tên ô đúng client (tên ngắn như Baccarat + ô riêng `bn`, `bnw`, `br`, `sw`, `nrs`, `hn`, `er`, `ron`, `lhr`, `lrb`,
+  `lbr`, `nwr`, `hc`, `rh`); đơn vị xu/100 tối đa 2 số lẻ, tiền vé trong `bn` phải tròn trăm (client `parseInt`), `rob`/`ron` nghìn; `cbr` **một commandId** (ném lỗi
+  nếu có `;`); chỉ bộ dựng pha 3/4 nhận `KenoReveal`/`KenoRoundWins`; bàn pha 0–2 đi với hàng có `br` ⇒ ném lỗi. `ttb` = mọi tiền đã đặt (cửa + vé) — chỉ là nhãn
+  "tổng cược" (GameDirector3995.ts:566-568).
+- **Kiểm:** PostgreSQL thật (`C:\pg-test` 55433), tuần tự: `Keno*` 64/64 (schema 7, kho 23, vé 23, đối soát 9, nén 1, lịch sử 1) + test chung đã thêm dòng (`GameSwitchTests`,
+  `GameStatusCoverageTests`, `CardTableSchemaTests`, `RouletteCompactionTests`, `LedgerCompactionTests` 19/19, `LiveMigrationTests` + `RoundReconciliationTests`
+  bài bảng ván) xanh; `KenoFramesTests` 12/12 (chuỗi vàng gõ tay từ bảng đã duyệt); `tools/test_service_tags.py` 14/14; cả solution build sạch.
+- **Đột biến (C + D, 9/9 đỏ, khôi phục kiểm băm sha256):** ④ quyết toán bỏ vé (2 bài) · ⑤ mua vé bỏ `FOR SHARE` (bài đua "lệnh đến lúc đang khoá") · ⑥ mua vé bỏ
+  kiểm `closes_at` · ⑦ phát lại thu tiền lần nữa (UNIQUE chặn, bài đỏ vì ném lỗi) · ⑧ trần cùng bộ số chỉ tính lệnh hiện tại · ⑩ đối soát bỏ tiền vé khỏi escrow ván
+  sống · ⑨ bàn pha 0–2 đi cùng hàng có `br` · ⑪ auto thua lấy `HouseNet` nhỏ nhất (bài cược Tài + Xỉu đòi đúng tổng 205) · ⑫ đọc `result_control` lỗi vẫn ép.
+- **Soát đối kháng (1 vòng, tác tử đọc độc lập, chỉ đọc):** không lỗi cao/trung bình trên đường tiền (đua khoá ↔ lô/đơn, phát lại, khoá chống trùng, thứ tự khoá,
+  sau `COMMIT`, V241 so V201 đều đã soát). Ba lỗi thấp, đã xử: (1) đối soát **im** khi bi của ván đã quyết toán trúng trọn một vé hũ — luật trả 0 và `returned` lưu
+  cũng 0 nên khớp ⇒ thêm điều kiện `Jackpots.Hit` vào `KenoRoundGotWhatItsBallsSay` + bài `A_settled_round_whose_balls_hit_a_jackpot_ticket_in_full_is_reported`
+  (đột biến bỏ điều kiện ⇒ đỏ); (2) doc "từ chối không ghi gì" sai — đơn bị từ chối có thể mở tài khoản ký quỹ rỗng ngoài giao dịch (như lô cược; nén dọn) ⇒
+  sửa doc; (3) ván kẹt nếu quyết toán từ chối vì trúng hũ (trigger cấm 2 → 5) ⇒ ghi rủi ro §8 + chú thích ở mã, gỡ bằng migration tay. Lưu ý gộp V241 ghi §8.
+- **Cạm bẫy:** (1) `KenoWorld.ShiftAsync` phải dời cả `bought_at`/`placed_at`/`first_bet_at` của ván — chỉ dời giờ ván thì phép kiểm "vé mua trước giờ khoá" kêu oan
+  (bắt được ngay ở lần chạy đầu). (2) Trigger `BEFORE` chặn trước CHECK: ghi bi lúc đóng băng trả `GAM02`, không phải `23514`. (3) Thêm một loại nén ⇒
+  `LedgerCompactionTests` (danh sách số ván theo loại) và `LiveMigrationTests` (danh sách migration, 4 dòng) phải sửa dòng — lead gộp sẽ gặp xung đột ở đúng các dòng này
+  với làn khác của đợt 6.
+
+---
+
+## 2026-11-06 — Keno (gid 415): luật thuần `Games.Keno` + `tools/keno-diff` (bước B)
+
+- **Việc:** `backend/src/Games.Keno` (chỉ tham chiếu `Platform.Core`): `Draw` (10 bi theo thứ tự rút, Fisher–Yates từng phần trên `IRandomSource`), `Gates` (20 cửa đúng
+  chữ ảnh luật, tên ô / tên kết quả của client, 5 mã loại kết quả, mã Tài/Xỉu/205), `Paytable` + `TicketPaytable` (phần trăm nguyên; 18 mức đúng thứ tự `er`;
+  ngưỡng; hũ 6/6, 8/8), `RoundRules.Settle` (cửa phụ + vé, khẳng định tiền trả nguyên xu), `SureWins` (bi làm cửa chắc thắng: quy hoạch động bitset trên bi còn lại),
+  `BetAdmission` (khuôn Roulette, **không** quy tắc `remains`) + `GateLimits`, `TicketAdmission` (mua · phát lại · từ chối: trùng index khác nội dung, 100 vé/ván,
+  trần cùng bộ số cộng dồn như client), `RoundSchedule` (5 pha, 5/35/3/22/8 s), `AutoLose` (2.000 bảng ứng viên, bỏ bảng trúng hũ), `Jackpots` (rút lại khi trúng
+  hũ đủ; 10.000 lần không tránh được ⇒ null để người gọi huỷ-hoàn), `RoundStatistics` (3 khối, nóng/lạnh, hạng 5 màu, tỷ lệ cửa làm tròn nửa lên), `TicketBoard` (`hn`).
+- **Kiểm:** `Games.Keno.Tests` 57/57 — số bộ rút thắng từng cửa ghim **chính xác** trên C(40,10) = 847.660.528 bộ (quy hoạch động viết riêng trong test, khớp số tính
+  bằng Python); RTP mỗi loại vé ghim tử số chính xác; 100.000 ván `Σ trả + HouseNet = Σ cược`; phân bố bi đều từng vị trí (chi-square); dấu "chắc thắng" đối chiếu
+  vét cạn mọi cách rút nốt từ bi thứ 6 (> 1.000 dấu, cả "sớm nhất"). `tools/keno-diff`: 21 khoá, 18 nhãn vé, 12 dòng tỷ lệ — 0 lệch. Kiến trúc (`DependencyRulesTests`,
+  `GameRulesPurityTests`) xanh.
+- **Đột biến (bước B, 3/3 đỏ):** ① 205 cho Tài thắng (3 bài đỏ) · ② trả lãi thay vì gồm vốn (2) · ③ đếm trúng hụt một (3). `keno-diff` tự đột biến: đổi tên `up`,
+  đảo một mức vé, lệch tỷ lệ Mộc/Hỏa — cả ba báo lệch, exit 1.
+- **Cạm bẫy:** `dotnet test <csproj> -- …` dưới Microsoft.Testing.Platform chạy **0 bài** (exit 5) ⇒ chạy thẳng `dotnet tests/…/Games.Keno.Tests.dll -parallelMode none`
+  (`-parallel` đã cũ).
+
+---
+
+## 2026-11-06 — Keno (gid 415): chủ dự án duyệt theo đề xuất; A0 chạy thử bundle trên client thật — đạt, không cần vá
+
+- **Duyệt (2026-11-05):** "duyệt theo đề xuất" — Q1–Q9 của `THIET-KE-KENO.md` §10 (ghi ở §10).
+- **A0 (`e2e/keno-a0.mjs`, mới):** bản build web có sẵn (`C:\SourceCode\Client\build\web-mobile`, chỉ đọc), máy chủ tĩnh cục bộ, **không server game**; mở thẳng scene
+  `R3995L` rồi đẩy dữ liệu dây đúng hợp đồng qua chính `GameWriter3995` của client: vào bàn pha cược → bảng mua vé → `pse` 10 bi → `pfe`. Kết quả PASS:
+  `er` đọc ra "x400" cho vé 5 số và biểu tượng JACKPOT cho vé 6 số; 20 tỷ lệ; trần vé 10 tr; 10 bi rơi đúng thứ tự, tổng 171; "THẮNG +600K", "+500K" trên vé,
+  "+390K" cạnh ghế khác; 0 lỗi của bundle (ảnh chụp ở thư mục tạm, ngoài repo).
+- **Cạm bẫy:**
+  - Bundle Keno phụ thuộc chuỗi `main → mock → cc-common` (script) và `base → minigame` (tài nguyên của scene); SystemJS giữ nguyên bundle đã nạp hỏng vì thiếu chunk,
+    scene mở hỏng một lần thì nằm hỏng trong bộ đệm ("… is not a scene") ⇒ harness tính thứ tự từ bản build và nạp lại trang khi phải thêm bundle.
+  - Không đăng nhập thì Director không có `gameStateManager` ⇒ rời pha cược ném lỗi (`onClearBetProcessing`); harness gắn đối tượng no-op.
+  - `sw` viết sai (mục thiếu `|`) làm client ném lỗi ở `_parseSureWin` ⇒ ghi vào `HOP-DONG-KENO.md` §4.5. `totalScore` của client là chuỗi (gán thẳng ô tổng của `br`).
+  - Lớp phủ "Đang tải" trong ảnh là màn chờ mạng (không server), không phải lỗi.
+
+---
+
+## 2026-11-05 — Keno (gid 415): hợp đồng dây + thiết kế và plan, chờ chủ dự án duyệt (nhánh `game/keno`, chưa có mã)
+
+- **Việc:** làn đợt 6 (worktree `H:\game-keno`, dải V240–V249, dấu EF từ `20261106030000`, AccountKind 64, RefKind 21). Đọc mã client `cc30-keno-3995` + khung
+  cc-common, hai ảnh luật (`content_huongdan.jpg`, `content_muaso.jpg`), prefab/scene; đối chiếu với Sicbo, Baccarat, Roulette. Hai lượt trinh sát chỉ-đọc (popup/REST
+  client; đường cắm cc30 backend) — các dòng dây quan trọng đã tự mở lại.
+- **Tệp:** `docs/HOP-DONG-KENO.md`, `docs/THIET-KE-KENO.md` (mới), `docs/README.md`, `CLAUDE.md` (thuật ngữ Keno).
+- **Phát hiện chính (cạm bẫy cho người làm sau):**
+  - Keno là game cc30 **5 pha** (có pha 3, khác Roulette), tiền bàn xu/100 nhưng `rob`/`ron` xu/1.000; luật "1 ĂN" = gồm vốn như Sicbo.
+  - Lệnh mới `bet-number-request` (mua vé, không `idx`/`remains`); vé bất biến, mua lại dùng lại `index` ván trước; số bi lúc chọn tay là số, lúc mua lại là chuỗi.
+  - 🔴 Keno ghi đè bộ xử lý `cbr`/`ep` mà **không xoá** `_mapPendingMapNumber` ⇒ `remains` = mọi idx của ván: quy tắc `NamesARefusedRequest` của ba game kia sẽ
+    khoá cược cả ván sau một lần từ chối. Và `cbr.cId` phải **đúng một** commandId (client không tách `;`).
+  - 🔴 `er` phải có **đúng 18 mục** (popup luật gán từ nhãn cuối ngược lên; prefab `8win7 … 2win2`); `er` có mục 6-trúng-6 / 8-trúng-8 thì client mất biểu tượng
+    JACKPOT. Bảng tỷ lệ/trần của popup luật có 12 dòng cho 20 cửa ⇒ cửa cùng dòng phải cùng số.
+  - 🔴 `bnw` ô 3 là **ngưỡng** trúng của vé, không phải số trúng. `lhr` = thứ tự hiện, `lrb` = thứ tự rút (bi bay theo chuỗi giống hệt).
+  - 🔴 Keno gọi `history/getStatisticHistoryFull` và `jackpothistory/rng` — hai đường Roulette ánh xạ cứng không đọc `gameId`/`serviceId` ⇒ phải có bộ định tuyến chung
+    trong `Cc30Rest` (chạm Roulette; hỏi chủ dự án Q9). Xèng / Xì Hoàng Gia có thể cần cùng đường.
+  - `MAX_TICKET 5` không phải trần số vé (chỉ là hoạt cảnh ô soi số); ảnh luật: "không giới hạn số vé". `GateBonusResult3995`, skin x2…x88 là đồ thừa Sicbo.
+  - Lõi hũ chung là một hũ mỗi game (`game.jackpot_pool` khoá `game_id`); Keno cần hai (JP6, JP8) ⇒ Q4.
+- **Đề xuất trình duyệt:** tỷ lệ cửa ~96 %, bảng vé 94–96 % (giữ mẫu 5 trúng 5 = ×400 của ảnh luật), thời lượng 5/35/3/22/8 s, hũ Mô hình A bản 2 sau bàn ảo,
+  9 câu hỏi ở `THIET-KE-KENO.md` §10. Chưa viết mã, chưa migration.
+
+---
+
 ## 2026-11-05 — Aviator: hũ (bước 10, Mô hình A bản 2) + vá client #24 (hệ số dừng ở khung nổ)
 
 - **Việc:** chủ dự án: "Số nhảy sau khi nổ: nếu là điều đáng sửa thì nên sửa" và "đọc THIẾT KẾ HŨ và làm hũ". Hũ của Aviator theo

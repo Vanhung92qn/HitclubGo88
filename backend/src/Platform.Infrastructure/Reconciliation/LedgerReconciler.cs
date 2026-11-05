@@ -360,6 +360,7 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.baccarat_round AS bac WHERE bac.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.roulette_round AS rou WHERE rou.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.aviator_round AS av WHERE av.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.keno_round AS kn WHERE kn.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id))
          ORDER BY s.game_id
@@ -635,6 +636,23 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.XengGameKeepsItsSchedule, XengScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectXengResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+
+            // Keno (LedgerReconciler.Keno.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoEndedRoundEscrowIsEmpty, KenoEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoLiveRoundEscrowHoldsItsStakes, KenoLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoPositionsEqualTheirBetsAndTickets, KenoPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoGateTotalsEqualTheBets, KenoGateTotalsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoRoundPaidEachPlayerItsReturn, KenoRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoTicketsBoughtWhileOpen, KenoTicketsBoughtWhileOpenSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoGameKeepsItsSchedule, KenoScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectKenoResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)

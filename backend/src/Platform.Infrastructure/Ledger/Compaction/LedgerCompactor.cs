@@ -62,6 +62,7 @@ public sealed partial class LedgerCompactor(
         (LedgerReferenceKind.AviatorRound, "aviator"),
         (LedgerReferenceKind.BlackjackRound, "blackjack"),
         (LedgerReferenceKind.XengRound, "xeng"),
+        (LedgerReferenceKind.KenoRound, "keno"),
     ];
 
     /// <summary>Candidates a batch is cut from, in the order they ended.</summary>
@@ -254,6 +255,8 @@ public sealed partial class LedgerCompactor(
                         SELECT min(coalesce(r.settled_at, r.voided_at)) FROM game.roulette_round AS r WHERE r.status IN (3, 4)
                         UNION ALL
                         SELECT min(coalesce(r.settled_at, r.voided_at)) FROM game.xeng_round AS r WHERE r.status IN (3, 4)
+                        UNION ALL
+                        SELECT min(coalesce(r.settled_at, r.voided_at)) FROM game.keno_round AS r WHERE r.status IN (3, 4)
                         UNION ALL
                         SELECT min(r.ended_at) FROM game.card_round AS r WHERE r.status IN (2, 3)) AS x
                 """,

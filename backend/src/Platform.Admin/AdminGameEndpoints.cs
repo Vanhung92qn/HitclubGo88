@@ -33,6 +33,10 @@ public static class AdminGameEndpoints
     public const string BaccaratTablePath = "/api/admin/games/{id:int}/baccarat-table";
     public const string RouletteResultPath = "/api/admin/games/{id:int}/roulette-result";
     public const string RouletteTablePath = "/api/admin/games/{id:int}/roulette-table";
+    public const string KenoTablePath = "/api/admin/games/{id:int}/keno-table";
+    public const string KenoPreviewPath = "/api/admin/games/{id:int}/keno-preview";
+    public const string KenoBestPath = "/api/admin/games/{id:int}/keno-best";
+    public const string KenoResultPath = "/api/admin/games/{id:int}/keno-result";
     public const string RongHoResultPath = "/api/admin/games/{id:int}/rongho-result";
     public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
     public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
@@ -70,6 +74,9 @@ public static class AdminGameEndpoints
     /// <summary>Xèng's versions with a board and a set result: Xèng Tài Xỉu alone (docs/THIET-KE-XENG.md §4.11).</summary>
     private const int XengTaiXiuGameId = 404;
 
+    /// <summary>Keno's versions with a board and a set result: gid 415 alone (docs/THIET-KE-KENO.md §4.13).</summary>
+    private const int KenoGameId = 415;
+
     private const int MaxNoteLength = 500;
 
     public static WebApplication MapAdminGameEndpoints(this WebApplication app)
@@ -104,6 +111,11 @@ public static class AdminGameEndpoints
         app.MapGet(RouletteTablePath, GetRouletteTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(RouletteResultPath, SetRouletteResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(RouletteResultPath, ClearRouletteResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(KenoTablePath, GetKenoTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(KenoPreviewPath, GetKenoPreviewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(KenoBestPath, GetKenoBestAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(KenoResultPath, SetKenoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(KenoResultPath, ClearKenoResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AviatorTablePath, GetAviatorTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AviatorCrashPath, SetAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(AviatorCrashPath, ClearAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -1147,6 +1159,164 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new { cleared });
     }
 
+    // ---- Keno set-result (chỉnh cầu: ten balls, laid at the next close in an order it draws); superadmin + CSRF; audited. What ten balls would do and the house's best
+    // of the fair draws are reads, worked out by the game's own rules (KenoResultAdmin). ----
+
+    private static async Task<IResult> GetKenoTableAsync(int id, HttpContext http, BackofficeAuth auth, KenoResultAdmin keno, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != KenoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await keno.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    /// <summary>What ten balls (<c>?balls=1,2,…</c>) would do to the newest round's money.</summary>
+    private static async Task<IResult> GetKenoPreviewAsync(int id, string? balls, HttpContext http, BackofficeAuth auth, KenoResultAdmin keno, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != KenoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return KenoBalls(balls) is { } ten
+            ? TypedResults.Ok(await keno.PreviewAsync((short)id, ten, ct).ConfigureAwait(false))
+            : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+    }
+
+    /// <summary>The draw the house keeps the most on of the fair draws auto-lose weighs ("Nhà lời nhất").</summary>
+    private static async Task<IResult> GetKenoBestAsync(int id, HttpContext http, BackofficeAuth auth, KenoResultAdmin keno, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != KenoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var best = await keno.BestForTheHouseAsync((short)id, new Games.Keno.CryptoRandomSource(), ct).ConfigureAwait(false);
+        return best is null ? AdminHttp.Error(StatusCodes.Status409Conflict, "none") : TypedResults.Ok(best);
+    }
+
+    private static async Task<IResult> SetKenoResultAsync(int id, HttpContext http, BackofficeAuth auth, KenoResultAdmin keno, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != KenoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        SetKenoResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetKenoResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.Balls is not { } balls || !IsKenoResult(balls) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await keno.SetAsync(
+            (short)id, balls, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            KenoResultSetResult.Ok when outcome.Pending is { } pending =>
+                TypedResults.Ok(new KenoResultResponse(new KenoResultDto(pending.Balls, pending.CreatedBy, pending.CreatedAt, pending.Note))),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearKenoResultAsync(int id, HttpContext http, BackofficeAuth auth, KenoResultAdmin keno, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != KenoGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var cleared = await keno.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new { cleared });
+    }
+
+    /// <summary>Ten different balls of 1..40.</summary>
+    private static bool IsKenoResult(IReadOnlyList<int> balls) =>
+        balls.Count == Games.Keno.Balls.Drawn && balls.Distinct().Count() == Games.Keno.Balls.Drawn && balls.All(Games.Keno.Balls.IsBall);
+
+    /// <summary>"1,2,…" as ten different balls of 1..40, or null.</summary>
+    private static int[]? KenoBalls(string? text)
+    {
+        if (string.IsNullOrEmpty(text) || text.Length > 64)
+        {
+            return null;
+        }
+
+        var balls = new List<int>();
+        foreach (var part in text.Split(','))
+        {
+            if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var ball))
+            {
+                return null;
+            }
+
+            balls.Add(ball);
+        }
+
+        return IsKenoResult(balls) ? [.. balls] : null;
+    }
+
     // ---- Baccarat set-result (chỉnh cầu: a class of coup — winner 1..3, a pair on each hand or not); superadmin + CSRF; audited. ----
 
     private static async Task<IResult> GetBaccaratTableAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
@@ -1325,6 +1495,12 @@ public static class AdminGameEndpoints
     public sealed record XengResultDto(int? Score, int? StopSymbol, IReadOnlyList<int> LuckySymbols, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 
     public sealed record XengResultResponse(XengResultDto Result);
+
+    public sealed record SetKenoResultRequest(IReadOnlyList<int>? Balls, string? Note);
+
+    public sealed record KenoResultDto(IReadOnlyList<int> Balls, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record KenoResultResponse(KenoResultDto Result);
 
     public sealed record BaccaratResultDto(int Winner, bool PlayerPair, bool BankerPair, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 

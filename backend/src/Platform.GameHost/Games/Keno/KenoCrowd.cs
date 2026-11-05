@@ -1,0 +1,69 @@
+using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Keno;
+
+namespace Platform.GameHost.Games.Keno;
+
+/// <summary>A round's guests at the virtual table: the seat candidates (money in the seat band) and the standing guests.</summary>
+internal sealed record KenoGuests(IReadOnlyList<KenoCrowdName> Candidates, IReadOnlyList<KenoCrowdName> Standing)
+{
+    public static readonly KenoGuests None = new([], []);
+
+    /// <summary>Every guest: the candidates, then the standing.</summary>
+    public IReadOnlyList<KenoCrowdName> All => [.. Candidates, .. Standing];
+}
+
+/// <summary>
+/// Who the Keno table knows of beyond this host's sockets, as names and a count — never money (docs/THIET-KE-KENO.md §4.14, Roulette's crowd):
+/// the crowd's names (kind 3) the virtual table seats as its guests (<see cref="KenoVirtualTable"/>) — the seat candidates and the standing guests
+/// <see cref="CrowdNames"/> gives the game at the round's opening (Crowd:Uses:415), a name in ONE place at a time (docs/THIET-KE-BOT-CHUNG.md
+/// §3.1) —, and the audience (<see cref="BotAudience"/>), a count with nothing behind it. Both only while the virtual table is on
+/// (<see cref="KenoBotOptions.Enabled"/>): off, the table is its sockets alone.
+/// </summary>
+internal sealed class KenoCrowd(KenoOptions options, KenoBotOptions bots, BusinessCalendar calendar, CrowdUses uses)
+{
+    /// <summary>How often the crowd's names are read again.</summary>
+    public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
+
+    private Known _known = Known.None;
+
+    public bool Enabled => bots.Enabled;
+
+    /// <summary>The table is on and the bot layer gives its game no name (no Crowd:Uses line for it): it shows nobody — the startup says so.</summary>
+    public bool Nameless => Enabled && uses.Of(options.GameId) is null;
+
+    /// <summary>The crowd's names as read now (<see cref="KenoHistoryStore.ReadCrowdNamesAsync"/>). Any thread.</summary>
+    public void Know(IReadOnlyList<KenoCrowdName> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        Volatile.Write(ref _known, new Known([.. names.Select(name => new CrowdIdentity(name.PlayerId, name.CreatedAt))], names.ToDictionary(name => name.PlayerId)));
+    }
+
+    /// <summary>
+    /// The guests of the round that opens at <paramref name="opens"/>: the seat candidates and the standing guests CrowdNames gives the game then —
+    /// already as many as the room's fullness calls for. None while off. Any thread.
+    /// </summary>
+    public KenoGuests GuestsAt(DateTimeOffset opens)
+    {
+        if (!Enabled)
+        {
+            return KenoGuests.None;
+        }
+
+        var known = Volatile.Read(ref _known);
+        return new KenoGuests(known.InUse(CrowdUseKind.Seats, opens, options.GameId, uses, calendar), known.InUse(CrowdUseKind.Guests, opens, options.GameId, uses, calendar));
+    }
+
+    /// <summary>The audience at <paramref name="now"/> (<see cref="BotAudience"/>, by the business day's hour); none while off. Any thread.</summary>
+    public int Audience(DateTimeOffset now) => Enabled ? BotAudience.Count(options.GameId, now, calendar.TimeZone) : 0;
+
+    // The crowd's names as read: as CrowdNames takes them, and each one's name.
+    private sealed record Known(IReadOnlyList<CrowdIdentity> Identities, IReadOnlyDictionary<long, KenoCrowdName> Names)
+    {
+        public static readonly Known None = new([], new Dictionary<long, KenoCrowdName>());
+
+        public IReadOnlyList<KenoCrowdName> InUse(CrowdUseKind kind, DateTimeOffset at, short gameId, CrowdUses uses, BusinessCalendar calendar) =>
+            [.. CrowdNames.InUse(Identities, gameId, kind, at, uses, calendar).Select(identity => Names[identity.Id])];
+    }
+}

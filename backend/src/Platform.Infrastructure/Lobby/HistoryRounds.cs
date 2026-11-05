@@ -97,6 +97,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.XengRound:
                     played.AddRange(await XengAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.KenoRound:
+                    played.AddRange(await KenoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -476,6 +479,56 @@ internal static class HistoryRounds
             0))];
     }
 
+    // Keno (game.keno_round: 415): the side gates the player backed and how many tickets they bought, and the ten balls — rising, with
+    // their total, as the table shows a past result. A refunded round has no balls, and no line: it netted to nothing.
+    private static async Task<List<PlayedRound>> KenoAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, r.balls, coalesce(g.gates, '{}'), coalesce(g.amounts, '{}'), t.tickets, coalesce(t.amount, 0)
+              FROM game.keno_round AS r
+              JOIN game.keno_round_player AS p ON p.round_id = r.id AND p.player_id = $2
+              LEFT JOIN LATERAL (SELECT array_agg(x.gate ORDER BY x.gate) AS gates, array_agg(x.amount ORDER BY x.gate) AS amounts
+                                   FROM (SELECT b.gate, sum(b.amount)::bigint AS amount
+                                           FROM game.keno_bet AS b
+                                          WHERE b.round_id = r.id AND b.player_id = $2
+                                          GROUP BY b.gate) AS x) AS g ON true
+             CROSS JOIN LATERAL (SELECT count(*)::integer AS tickets, sum(k.amount)::bigint AS amount
+                                   FROM game.keno_ticket AS k
+                                  WHERE k.round_id = r.id AND k.player_id = $2) AS t
+             WHERE r.id = ANY($1) AND r.status = 3
+             ORDER BY r.id
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var gates = reader.GetFieldValue<short[]>(4);
+            var amounts = reader.GetFieldValue<long[]>(5);
+            var parts = gates.Select((gate, i) => HistoryWords.KenoGate(gate) + "(" + HistoryWords.Money(amounts[i]) + ")").ToList();
+            if (reader.GetInt32(6) is var tickets and > 0)
+            {
+                parts.Add(Number(tickets) + " vé(" + HistoryWords.Money(reader.GetInt64(7)) + ")");
+            }
+
+            var balls = reader.GetFieldValue<short[]>(3).Order().ToArray();
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.KenoRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "KN" + Number(reader.GetInt64(2)),
+                "Đặt " + string.Join(", ", parts),
+                "Tổng " + Number(balls.Sum(ball => (long)ball)) + " (" + string.Join(" ", balls.Select(ball => Number(ball))) + ")",
+                0));
+        }
+
+        return rounds;
+    }
+
     // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
     // round's code and the gate it popped on — "#RH12345 - Nổ hũ Hổ, Thắng 5,000,000"; the money is the pop's transfer.
     private static async Task<List<PlayedRound>> JackpotPopsAsync(
@@ -602,6 +655,7 @@ internal static class HistoryWords
         427 => "Roulette",
         13 => "Blackjack",
         404 => "Xèng",      // the lobby's name for the game (available-games.json:64, ico_xeng)
+        415 => "Keno",
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
@@ -656,6 +710,34 @@ internal static class HistoryWords
         507 => RongHoGate(gate),
         427 => "số " + RouletteGate(gate),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game whose jackpot pops on a gate."),
+    };
+
+    /// <summary>
+    /// Keno's twenty side gates in the rules image's words (docs/HOP-DONG-KENO.md §8.2; Config3995.ts MAP_BET_BOX 1..20).
+    /// </summary>
+    public static string KenoGate(short gate) => gate switch
+    {
+        1 => "Tài",
+        2 => "Xỉu",
+        3 => "Điểm 205",
+        4 => "Rồng",
+        5 => "Hổ",
+        6 => "Hòa",
+        7 => "Trên",
+        8 => "Dưới",
+        9 => "Giữa",
+        10 => "Chẵn",
+        11 => "Lẻ",
+        12 => "Kim",
+        13 => "Mộc",
+        14 => "Thủy",
+        15 => "Hỏa",
+        16 => "Thổ",
+        17 => "Lẻ Tài",
+        18 => "Chẵn Tài",
+        19 => "Lẻ Xỉu",
+        20 => "Chẵn Xỉu",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Keno gate is 1 to 20."),
     };
 
     /// <summary>RHViewController.ts:732-751: 1 Rồng, 2 Hổ, 3 Hòa, 4 Rồng Đen, 5 Hổ Đen, 6 Rồng Đỏ, 7 Hổ Đỏ.</summary>

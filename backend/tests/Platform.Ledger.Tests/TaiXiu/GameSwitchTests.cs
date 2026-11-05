@@ -39,7 +39,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // V060), Poker (6, V110), Xì Tố (7, V120), Phỏm (8, V070) — and of Rồng Hổ (507, V100), Lô Đề's two (302, 303, V130)
         // and Baccarat Kim Tài (420, V150), the mini slots' three (199, 202, 219, V170), Trên Dưới (206, V180), Roulette 3D (427, V190), Aviator (506, V200), Blackjack (13, V160) and Xèng (404, V250), all closed (CardTableSchemaTests, SicboRoundStoreTests; Bầu Cua's, Xóc Đĩa's, the
         // card games' and the others here: each opens with its game-switch open).
-        Assert.Equal(25L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Keno (415, V240), closed too.
+        Assert.Equal(26L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -51,6 +52,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(7, Ct))!.Open);
         Assert.False((await switches.ReadAsync(16, Ct))!.Open);
         Assert.False((await switches.ReadAsync(206, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(415, Ct))!.Open);
         Assert.False((await switches.ReadAsync(14, Ct))!.Open);
         Assert.False((await switches.ReadAsync(12, Ct))!.Open);
         Assert.False((await switches.ReadAsync(9, Ct))!.Open);
@@ -145,7 +147,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // No row was added for the game it does not know: Tài Xỉu's, game 1's (V013), Sicbo's (V014), Bầu Cua's two (V021,
         // V028), Xóc Đĩa's two (V023, V027), the six card games' of the lanes (V051, V080, V060, V110, V120, V070), Rồng Hổ's
         // (V100), Lô Đề's two (V130), Baccarat's (V150), the mini slots' three (V170), Trên Dưới's (V180), Roulette's (V190), Aviator's (V200), Blackjack's (V160) and Xèng's (V250), as before.
-        Assert.Equal(25L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Keno's (V240).
+        Assert.Equal(26L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>
