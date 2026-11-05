@@ -28,6 +28,7 @@ COPY src/Games.XiTo/Games.XiTo.csproj src/Games.XiTo/
 COPY src/Games.Slots/Games.Slots.csproj src/Games.Slots/
 COPY src/Games.TrenDuoi/Games.TrenDuoi.csproj src/Games.TrenDuoi/
 COPY src/Games.Blackjack/Games.Blackjack.csproj src/Games.Blackjack/
+COPY src/Games.Xeng/Games.Xeng.csproj src/Games.Xeng/
 COPY src/Platform.Infrastructure/Platform.Infrastructure.csproj src/Platform.Infrastructure/
 COPY src/Platform.Protocol/Platform.Protocol.csproj src/Platform.Protocol/
 COPY src/Platform.Api/Platform.Api.csproj src/Platform.Api/

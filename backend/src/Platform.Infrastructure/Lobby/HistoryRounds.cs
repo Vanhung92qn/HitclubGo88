@@ -94,6 +94,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.BlackjackRound:
                     played.AddRange(await BlackjackAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.XengRound:
+                    played.AddRange(await XengAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -445,6 +448,34 @@ internal static class HistoryRounds
             0))];
     }
 
+    // Xèng (game.xeng_round: Xèng Tài Xỉu 404): the gates bet, and the round's result — where the light stopped (LUCKY with what it
+    // picked) and the score. Faces holds the score, then the cells.
+    private static async Task<List<PlayedRound>> XengAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.score] || r.cells, b.gate, sum(b.amount)::bigint
+              FROM game.xeng_round AS r
+              JOIN game.xeng_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.score, r.cells, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.XengRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "XG" + Number(round.Number),
+            Played(round, HistoryWords.XengGate),
+            HistoryWords.XengResult(round.Faces[0], round.Faces[1..]),
+            0))];
+    }
+
     // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
     // round's code and the gate it popped on — "#RH12345 - Nổ hũ Hổ, Thắng 5,000,000"; the money is the pop's transfer.
     private static async Task<List<PlayedRound>> JackpotPopsAsync(
@@ -570,6 +601,7 @@ internal static class HistoryWords
         206 => "Trên Dưới",
         427 => "Roulette",
         13 => "Blackjack",
+        404 => "Xèng",      // the lobby's name for the game (available-games.json:64, ico_xeng)
         9 => "Xóc Dĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
@@ -688,6 +720,69 @@ internal static class HistoryWords
             },
         };
     }
+
+    /// <summary>
+    /// Config3985.ts MAP_BET_BOX 1..10: Tài, Xỉu, then the pictures — in the words of the rules pages (help_info_Xeng_1.png: "cửa Cam
+    /// và Táo", "TÀI/XỈU"); the client names no gate in text, it draws them.
+    /// </summary>
+    public static string XengGate(short gate) => gate switch
+    {
+        1 => "Tài",
+        2 => "Xỉu",
+        3 => "Xoài",
+        4 => "Dưa hấu",
+        5 => "Táo",
+        6 => "Cam",
+        7 => "Chuông",
+        8 => "BAR",
+        9 => "Ngôi sao",
+        10 => "777",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Xèng gate is 1 to 10."),
+    };
+
+    /// <summary>
+    /// A Xèng round's result: where the light stopped — the picture (Config3985.ts MAP_RESULT_BOX), or LUCKY with what it picked — and
+    /// the score with its side, 7 losing both: "Chuông - 9 Tài", "LUCKY (BAR x100, Cam) - 7 Hoà". Letters, digits and plain
+    /// punctuation only, as every other game's line.
+    /// </summary>
+    public static string XengResult(short score, short[] cells)
+    {
+        var result = global::Games.Xeng.RoundResult.Of(score, [.. cells.Select(cell => (int)cell)]);
+        var light = result.IsLucky
+            ? "LUCKY (" + string.Join(", ", result.Picks.Select(cell => XengPicture(global::Games.Xeng.Ring.KindAt(cell)))) + ")"
+            : XengPicture(global::Games.Xeng.Ring.KindAt(result.Stop));
+        var side = result.Side switch
+        {
+            global::Games.Xeng.ScoreSide.Big => "Tài",
+            global::Games.Xeng.ScoreSide.Small => "Xỉu",
+            _ => "Hoà",
+        };
+        return light + " - " + score.ToString(CultureInfo.InvariantCulture) + " " + side;
+    }
+
+    /// <summary>A Xèng picture's name, as the result lines say it (the admin board names the pictures the same way).</summary>
+    internal static string XengPicture(global::Games.Xeng.SymbolKind kind) => kind switch
+    {
+        global::Games.Xeng.SymbolKind.Mango => "Xoài",
+        global::Games.Xeng.SymbolKind.MangoX3 => "Xoài x3",
+        global::Games.Xeng.SymbolKind.Watermelon => "Dưa hấu",
+        global::Games.Xeng.SymbolKind.WatermelonX3 => "Dưa hấu x3",
+        global::Games.Xeng.SymbolKind.Apple => "Táo",
+        global::Games.Xeng.SymbolKind.AppleX3 => "Táo x3",
+        global::Games.Xeng.SymbolKind.Orange => "Cam",
+        global::Games.Xeng.SymbolKind.OrangeX3 => "Cam x3",
+        global::Games.Xeng.SymbolKind.Bell => "Chuông",
+        global::Games.Xeng.SymbolKind.BellX3 => "Chuông x3",
+        global::Games.Xeng.SymbolKind.BarX100 => "BAR x100",
+        global::Games.Xeng.SymbolKind.BarX50 => "BAR x50",
+        global::Games.Xeng.SymbolKind.BarX25 => "BAR x25",
+        global::Games.Xeng.SymbolKind.Star => "Ngôi sao",
+        global::Games.Xeng.SymbolKind.StarX3 => "Ngôi sao x3",
+        global::Games.Xeng.SymbolKind.TripleSeven => "777",
+        global::Games.Xeng.SymbolKind.TripleSevenX3 => "777 x3",
+        global::Games.Xeng.SymbolKind.Jackpot => "JACKPOT",
+        _ => "LUCKY",
+    };
 
     /// <summary>BauCuaController.ts:1710-1726: 0 Nai, 1 Bầu, 2 Gà, 3 Cá, 4 Cua, 5 Tôm.</summary>
     public static string BauCuaAnimal(short face) => face switch

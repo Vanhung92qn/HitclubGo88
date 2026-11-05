@@ -11,6 +11,7 @@ using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.RongHo;
 using Platform.GameHost.Games.Roulette;
 using Platform.GameHost.Games.Sicbo;
+using Platform.GameHost.Games.Xeng;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Realtime;
@@ -34,6 +35,8 @@ builder.Services.AddBaccarat(builder.Configuration);
 builder.Services.AddBaccaratRest();
 builder.Services.AddRoulette(builder.Configuration);
 builder.Services.AddRouletteRest();
+builder.Services.AddXeng(builder.Configuration);
+builder.Services.AddXengRest();
 // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
 builder.Services.AddCc30(builder.Configuration);
 builder.Services.AddCc30Rest();
@@ -59,6 +62,7 @@ app.MapLoDeSieuToc();
 app.MapLoDeClassic();
 app.MapBaccaratRest();
 app.MapRouletteRest();
+app.MapXengRest();
 
 await app.RunAsync();
 return 0;

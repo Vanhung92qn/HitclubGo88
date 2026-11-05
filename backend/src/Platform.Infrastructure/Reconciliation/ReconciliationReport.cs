@@ -449,6 +449,33 @@ public enum ReconciliationCheck
     /// player (docs/THIET-KE-HU.md §5) — read while the round's bets are kept. The subject is the pop.
     /// </summary>
     AviatorPopSharedEveryWallet,
+
+    /// <summary>A Xèng round settled or refunded has emptied its escrow (docs/THIET-KE-XENG.md §4.9).</summary>
+    XengEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Xèng round's escrow, its bets and its positions hold the same stakes.</summary>
+    XengLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Xèng position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    XengPositionsEqualTheirBets,
+
+    /// <summary>Every Xèng gate total is the sum of the gate's bets.</summary>
+    XengGateTotalsEqualTheBets,
+
+    /// <summary>
+    /// The ledger moved each player of a Xèng round as its rows say: debited what they staked; credited, once the round is
+    /// settled, its stored return, once it is refunded, the stake, and nothing while it is live.
+    /// </summary>
+    XengRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Xèng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    XengGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Xèng round settled lately stores as its return is what the game's rules give for its bets and the round's score and
+    /// cells: the other checks compare the money with the stored returns; only this one says whether those returns are the result's.
+    /// </summary>
+    XengRoundGotWhatItsResultSays,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -474,6 +501,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule
         or ReconciliationCheck.BlackjackGameKeepsItsSchedule
+        or ReconciliationCheck.XengGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost
