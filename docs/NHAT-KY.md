@@ -45,6 +45,22 @@ Mục mới nhất ở trên cùng.
 - **Đột biến:** V251 trả về bản của làn Xèng (không mang V221/V241).
   - `KenoCompactionTests` và `BigSlotCompactionTests` ĐỎ, 3/4. Xèng vẫn xanh.
   - Khôi phục: 4/4.
+- **Deploy** (`deploy --without-staging --without-ci`, từ bản clone sạch `C:\deploy-dot5`):
+  - `live api revision` = `31986e6`.
+  - game-probe PASS 27 công tắc; 204, 404, 415 "paused on purpose" (đóng bởi V220, V250, V240).
+- **Kiểm sau deploy (hiện vật):**
+  - 9 migration áp đúng thứ tự, `20261106010500_BigSlot` đứng sau `20261106010000_TrenDuoiAdminBoard`.
+  - Năm hàm nén trên prod đều đọc `slot_gamble`, `keno_round`, `xeng_round`; `report.round_positions` đọc `s.bonus_won`;
+    `ck_compaction_batch_kind` có 19, 21, 22.
+  - `keno_admin_table`, `xeng_admin_table`, bốn hàm đọc của Slot lớn thuộc `admin_board_reader`;
+    `admin_set_slot_gamble_lose` thuộc `result_setter`. Hàm definer của superuser: 0.
+  - Log 6 phút: 0 lỗi ở gamehost, api, worker, admin.
+  - `reconcile` sạch: 15.813 tài khoản, 702.658 giao dịch, 1.561.294 bút toán, outbox 0.
+- **Vá client #25 (Xèng chat mọi số dư):**
+  - Phát hành `6e93948c71adde36 → b97cd339d17d2c55`; tệp bundle Xèng trên prod trùng sha256 với bản build.
+  - Client `main` tua `84ce661e → 064f9f2f`.
+- **Công tắc 204, 404, 415 vẫn đóng.** Chủ dự án mở sau khi muốn thử (`game-switch <gid> open`, hoặc trang admin).
+  NHAT-KY của làn Xèng ghi ý chủ "sau deploy mở 404"; lần này chủ duyệt đề xuất "để đóng tới khi thử".
 - **Báo các làn:**
   - Sun Rồng: dấu `20261106020000…` của làn giờ đứng trước dấu đã có trên `main`, phải đổi sang sau `20261106042000`. V231 dựng lại từ V251 mới, mang đủ nhánh 19/21/22.
   - Thủy Cung (V223): cũng dựng nén từ V251 nếu thay năm hàm này.

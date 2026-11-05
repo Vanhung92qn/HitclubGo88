@@ -392,7 +392,7 @@ Chủ dự án (2026-11-05), về chuyện số còn leo sau điểm nổ (`THIE
   có trong `assets/aviator/index.*.js`. **Chưa xem trên client thật:** sau phát hành, một ván: số dừng đúng điểm nổ ngay khi thiên thạch
   phóng ra, dải lịch sử và số trên màn hình trùng nhau; ván nổ sát ×1,00 và ván chạm ×100 vẫn kết bình thường.
 
-## Xèng Tài Xỉu — vá client #? (số do lead cấp): chat ở mọi số dư (2026-11-06, nhánh `xeng/client` = `064f9f2f` trên `84ce661e` — CHƯA phát hành)
+## Xèng Tài Xỉu — vá client #25: chat ở mọi số dư (2026-11-06, nhánh `xeng/client` = `064f9f2f` trên `84ce661e` — phát hành 2026-11-06: `6e93948c71adde36 → b97cd339d17d2c55`; client `main` tua tới `064f9f2f`)
 
 Chủ dự án duyệt cùng thiết kế Xèng (2026-11-05, `THIET-KE-XENG.md` §10 Q8): như Sicbo (#7), Kim Tài (#15), Roulette (#19). Người chơi thấy khác: hết dòng
 "Số dư của bạn phải từ 20K để có thể chat".
@@ -403,7 +403,13 @@ Chủ dự án duyệt cùng thiết kế Xèng (2026-11-05, `THIET-KE-XENG.md` 
 
 Build: worktree `H:\client-xeng` (nhánh `xeng/client` trên `aviator/crash-rate` `84ce661e` — bản client đang chạy, vá #24), `library/` chép từ
 `C:\client-aviator` (cùng commit), `tools/build-web.ps1` — 1.397 s, `build-info.json`: `064f9f2f`, `dirty: false`; 2 lỗi builder cũ của
-`cc30-xi-hoang-gia` (`cards.plist`). Nhánh đã đẩy lên origin của repo client; **chưa phát hành** — lead cấp số vá và phát hành cùng đợt 6.
+`cc30-xi-hoang-gia` (`cards.plist`). Nhánh đã đẩy lên origin của repo client.
+
+- **Phát hành (lead, 2026-11-06):** chủ dự án duyệt theo đề xuất gộp đợt 6. Server `31986e6` (V250–V252) đã lên trước.
+  - Phát hành chính bản build ở `H:\client-xeng` bằng `tools/vps.sh client … --without-staging --by owner`.
+  - Bản phát hành `b97cd339d17d2c55`: 13 đối tượng mới.
+  - `assets/cc30-xeng-3985/index.d9a0c.js` trên `https://varder4.online` trùng sha256 với bản build (`99ca3535…`) và có `LIMIT_CHAT_MONEY:-1`.
+  - Công tắc 404 vẫn đóng tới khi chủ dự án mở.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
