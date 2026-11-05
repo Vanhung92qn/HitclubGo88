@@ -79,9 +79,9 @@ public static class SpinChooser
     {
         for (var draw = 0; draw < LosingDraws; draw++)
         {
+            // Nothing at all: no line, no pop, and for a big slot no free spin and no bonus round either.
             var symbols = machine.Draw(random);
-            var outcome = machine.Evaluate(symbols, stake, lines);
-            if (outcome.Won == 0 && !outcome.Jackpot)
+            if (machine.Evaluate(symbols, stake, lines).IsBlank)
             {
                 return symbols;
             }

@@ -24,8 +24,8 @@ const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 30
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
-const SLOTS: Record<number, string> = { 199: 'Mini Poker', 202: 'Kim Cương', 219: 'Dragon Ball' }
-const SLOT_IDS: readonly number[] = [199, 202, 219]
+const SLOTS: Record<number, string> = { 199: 'Mini Poker', 202: 'Kim Cương', 204: 'Thần Tài', 219: 'Dragon Ball' }
+const SLOT_IDS: readonly number[] = [199, 202, 204, 219]
 const ROWS: readonly number[] = [...SUPPORTED, ...SLOT_IDS]
 
 // Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.
@@ -149,7 +149,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                       <span className="av"><Icon name="dice" /></span>
                       <div>
                         <div className="nm">{GAMES[id] ?? SLOTS[id] ?? `Game ${id}`}</div>
-                        <div className="id">#{id}{SLOTS[id] ? ' · Mini Slot' : ''}</div>
+                        <div className="id">#{id}{SLOTS[id] ? (id === 204 ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : ''}</div>
                       </div>
                     </div>
                   </td>

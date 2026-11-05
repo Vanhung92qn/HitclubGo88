@@ -1608,12 +1608,38 @@ export interface SlotSourceRow {
   bot: boolean
   source: number
   spins: number
+  // What left the wallets: a big slot's free spin bet nothing (V222).
   bet: number
   won: number
   jackpotWon: number
   pops: number
   contributed: number
   toppedUp: number
+  // A big slot's (V222): free spins spun and won, bonus rounds and what they paid; 0 for a mini slot.
+  freeSpins: number
+  freeSpinsWon: number
+  bonusRounds: number
+  bonusWon: number
+}
+
+// An X2 gamble of a big slot's spin (V222): status 2 playing, 3 collected (credit paid back), 4 lost; picks made.
+export interface SlotGambleLine {
+  status: number
+  picks: number
+  base: number
+  credit: number
+}
+
+// A big slot's X2 over the board's span (V222): gambles started and how they ended, what they took out of the wallets and paid
+// back, the picks the lever lost.
+export interface SlotGambles {
+  started: number
+  playing: number
+  collected: number
+  lost: number
+  gambled: number
+  paidBack: number
+  steered: number
 }
 
 export interface SlotRecentSpin {
@@ -1628,6 +1654,11 @@ export interface SlotRecentSpin {
   jackpotWon: number
   contributed: number
   source: number
+  // A player's spin of a big slot (V222): free, the free spins it won, its bonus round, its X2.
+  free?: boolean
+  freeSpinsWon?: number
+  bonusWon?: number
+  gamble?: SlotGambleLine | null
   at: string
 }
 
@@ -1644,6 +1675,8 @@ export interface SlotOrderRow {
 export interface SlotBoard {
   open: boolean
   autoLoseBp: number
+  // A big slot's X2 lose lever, parts of ten thousand (V222); 0 for a mini slot.
+  gambleLoseBp: number
   botsOn: boolean
   pools: SlotPoolRow[]
   bySource: SlotSourceRow[]
@@ -1651,6 +1684,7 @@ export interface SlotBoard {
   recent: SlotRecentSpin[]
   recentBots: SlotRecentSpin[]
   orders: SlotOrderRow[]
+  gambles: SlotGambles
 }
 
 // The watch (V174, GET /api/admin/slots/watch): the people only, never a bot. "houseNet" is the bets less what the spins paid,
@@ -1666,6 +1700,11 @@ export interface SlotGameTile {
   open: boolean
   botsOn: boolean
   autoLoseBp: number
+  // A big slot's (V222): its X2 lever, the free spins its players hold, the gambles that play and the credit they hold.
+  gambleLoseBp: number
+  freeSpinsHeld: number
+  gamblesPlaying: number
+  gambleHeld: number
   jackpots: SlotJackpot[]
 }
 
@@ -1677,6 +1716,11 @@ export interface SlotLiveSpin {
   won: number
   jackpotWon: number
   source: number
+  // A big slot's (V222): free, the free spins it won, its bonus round, its X2.
+  free?: boolean
+  freeSpinsWon?: number
+  bonusWon?: number
+  gamble?: SlotGambleLine | null
   at: string
 }
 
@@ -1687,6 +1731,8 @@ export interface SlotLivePlayer {
   test: boolean
   gameId: number
   spins: number
+  // A big slot's X2 gambles of the day (V222): their wins gambled are in bet, what they paid back in paid.
+  gambles: number
   bet: number
   paid: number
   net: number
@@ -1750,7 +1796,7 @@ export interface SlotWatch {
   period: SlotPeriod
 }
 
-// game: one mini slot, or undefined for all three; from, to: yyyy-MM-dd business days, at most 92 of them.
+// game: one slot, or undefined for all of them; from, to: yyyy-MM-dd business days, at most 92 of them.
 export async function getSlotWatch(game: number | undefined, from: string, to: string): Promise<Result<SlotWatch>> {
   const res = await fetch(`/api/admin/slots/watch?${game ? `game=${game}&` : ''}from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SlotWatch } : { ok: false, error: await errorCode(res), status: res.status }
@@ -1774,6 +1820,12 @@ async function slotWrite(path: string, method: string, body: unknown): Promise<R
 // bp: parts of ten thousand of the game's spins. Refused with 409 'disabled' while public sign-up is open.
 export function setSlotAutoLose(id: number, bp: number): Promise<Result<null>> {
   return slotWrite(`/api/admin/slots/${id}/auto-lose`, 'POST', { bp })
+}
+
+// A big slot's X2 lose lever (V222), bp parts of ten thousand of the picks that would have won. 400 'bad_request' for a game
+// without X2, 409 'disabled' while public sign-up is open.
+export function setSlotGambleLose(id: number, bp: number): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/gamble-lose`, 'POST', { bp })
 }
 
 // symbols: what to lay, as the game's own codes; null to pop the jackpot. 404 'no_such_player', 400 'bad_request' for symbols the game cannot show.

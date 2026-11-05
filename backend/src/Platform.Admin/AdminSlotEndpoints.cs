@@ -6,13 +6,14 @@ using Platform.Infrastructure.Backoffice;
 namespace Platform.Admin;
 
 /// <summary>
-/// The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8): the board of a span of business days; a game's auto-lose; an order for a
-/// player's next spin. Reads for a session, writes for a superadmin with its CSRF token; audited in <see cref="SlotAdmin"/>.
+/// The slots' page (docs/THIET-KE-MINI-SLOT.md §8, docs/THIET-KE-SLOT-LON.md §9): the board of a span of business days; a game's
+/// auto-lose; a big slot's X2 lose lever; an order for a player's next spin. Reads for a session, writes for a superadmin with its CSRF token; audited in <see cref="SlotAdmin"/>.
 /// </summary>
 public static class AdminSlotEndpoints
 {
     public const string BoardPath = "/api/admin/slots/{id:int}/board";
     public const string AutoLosePath = "/api/admin/slots/{id:int}/auto-lose";
+    public const string GambleLosePath = "/api/admin/slots/{id:int}/gamble-lose";
     public const string OrderPath = "/api/admin/slots/{id:int}/order";
     public const string BotsPath = "/api/admin/slots/{id:int}/bots";
     public const string WatchPath = "/api/admin/slots/watch";
@@ -29,6 +30,7 @@ public static class AdminSlotEndpoints
         app.MapGet(WatchPath, GetWatchAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(BoardPath, GetBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AutoLosePath, SetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(GambleLosePath, SetGambleLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(OrderPath, OrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(OrderPath, CancelOrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BotsPath, SetBotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -123,6 +125,24 @@ public static class AdminSlotEndpoints
         }
 
         var result = await slots.SetAutoLoseAsync((short)id, request.Bp, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return Answer(result);
+    }
+
+    private static async Task<IResult> SetGambleLoseAsync(int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, CancellationToken ct)
+    {
+        var (session, refused) = await WriterAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var request = await ReadAsync<AutoLoseRequest>(http, ct).ConfigureAwait(false);
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var result = await slots.SetGambleLoseAsync((short)id, request.Bp, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
         return Answer(result);
     }
 

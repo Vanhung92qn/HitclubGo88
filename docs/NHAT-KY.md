@@ -325,6 +325,247 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn: Thủy Cung (205) — đọc đủ client, câu hỏi luật chờ duyệt (nhánh `game/bigslot`)
+
+- **Việc:** phase Thủy Cung (Q1: Thần Tài → Thủy Cung → Avenger → Hải Tặc). Một agent đọc toàn bộ client Thủy Cung (~3.100 dòng + prefab + ảnh), tự kiểm
+  lại các điểm then chốt bằng mã: thứ tự ô (`MIB_SlotMachineCmp.ts:70-79`), dòng vẽ từ `ls` của 1300, vòng thưởng (`MIBBonusView.ts:125-289`), đếm `fss`
+  (`MIBFullScreenGameView.ts:652-676`). `HOP-DONG-SLOT-LON.md` §11 viết lại đủ (lệnh, lưới, mã 0–6 không Wild, bảng trả, **20 dòng**, mức cược, lượt miễn
+  phí, "Kho báu", nổ hũ, REST); sửa §6, §14 (thêm 3 tật), §15. `THIET-KE-SLOT-LON.md` §16: TC1–TC10 kèm đề xuất, **chờ chủ dự án duyệt**, chưa có mã.
+- **Phát hiện:** hợp đồng cũ ghi "không có ảnh hình dòng" là **sai**: 20 hình nằm trong ảnh nút chọn dòng `chondong/btn{1,2}_line_<n>.png` (đã xem bảng
+  ghép, đọc từng dòng); client vẽ dòng chỉ từ `ls` của server nên `ls` phải đúng thứ tự `lid` 0..19. `MG.m` của vòng thưởng không bao giờ hiện: client
+  tự cộng Σ `b2` của **mọi** vật × mức dòng × hệ số cuối, kể cả khi hết giờ. Thủy Cung có ảnh ký hiệu rời (trang admin dùng được ảnh thật).
+
+---
+
+## 2026-11-06 — Slot lớn B9: soát đối kháng hai vòng trên đường tiền, hướng dẫn thử, đóng phần Thần Tài (nhánh `game/bigslot`)
+
+- **Soát vòng 1** (một agent đọc độc lập, chỉ đọc; biên bản tóm tắt ở đây):
+  1. **CAO** — 1306 thử lại sau "kết quả không rõ" đọc lại trạng thái và dựng khoá từ đó: lần đầu đã COMMIT mà mất câu trả lời thì lần sau thấy bước
+     n+1 và **lật thêm một lá người chơi không bấm** (trái rule 10; ba lần thử ⇒ tới ba lần lật). Cùng gốc: lần đầu thắng thì lần sau lật bước 2; thử lại
+     trong 1 s thì không trả lời; lần đầu thua thì trả "không còn tiền". Sửa: cú bấm **ngắm một lần** (`SlotGambleAim`, `SlotGambleStore.AimAsync`); mọi
+     lần thử hành động trên đúng cái đã ngắm, cùng khoá, đã áp thì đọc lại (khuôn `seenStep` của Trên Dưới).
+  2. TB-thấp — một lượt thắng gấp đôi được hai lần nếu phiên bị nén mà lượt còn (lượt mới nhất của game được giữ). Bản vá vòng 1 (`NOT EXISTS slot_spin`
+     trong `compactable_rounds` / `overdue_rounds`) bị vòng 2 bác — xem dưới.
+  3. Thấp — chuỗi quyền miễn phí xếp theo id giao dịch sổ cái, mà id lấy lúc giữ khoá chống trùng, **trước** khi khoá tài khoản ⇒ hai socket một người lệch
+     thứ tự ⇒ báo sai, và một lỗi "sổ" chặn cả lượt nén. Thêm: lượt miễn phí không có lượt trao (mức chưa từng quay) lọt cả ba kiểm.
+  4. Thấp, tiềm ẩn — bản có trần X2 = 1 sẽ làm N3 của nén từ chối phiên thắng (thắng ở lần đầu là trả ngay, một giao dịch). Thần Tài trần 5; ghi §10.
+  5. Thấp — lần lật đầu đọc "lượt mới nhất" ngoài giao dịch; tiền vẫn khớp. Chấp nhận, ghi §10.
+  6. Thấp — nội dung băm của lệnh thu thiếu `collected_by` (trái hợp đồng `PostWithinAsync`). Sửa: khoá thu `sl:x2:collect:<id>:<bước>:<người thu>`,
+     nội dung băm có người thu; điều kiện dòng phiên để một bên trả.
+- **Soát vòng 2** (chính bản vá, cùng agent): 1 và 6 không lỗi mới. **TB** — `NOT EXISTS slot_spin` trong `overdue_rounds` làm một lượt nén bị ngắt giữa
+  loại 15 và 19 để lại phiên "quá hạn" dưới mốc của lượt xong gần nhất ⇒ `CompactionHorizonHolds` hỏng ⇒ **mọi lượt nén sau bị từ chối mãi** (luật "quá
+  hạn" đọc bảng của loại khác mà lượt dở có thể xoá). Sửa: bỏ hẳn, mỗi loại theo bảng của chính nó; lần lật đầu chỉ nhận lượt quay **trong một ngày**
+  (`OfferLife`; nén giữ 30 ngày) ⇒ lượt được giữ sau khi phiên bị nén không gấp đôi lại. Thấp — `created_at` (bản vá của 3) còn phụ thuộc đồng hồ và việc
+  nén giữ lượt mới nhất theo id. Sửa dứt điểm: cột `slot_spin.free_spins_from` (lượt đã đổi quyền trước nó, đọc dưới khoá; V220 chưa deploy nên thêm
+  thẳng) — chuỗi nối bằng id, dòng quyền so với `last_spin_id`; đóng luôn chỗ mù của 3.
+- **Khác:** trang "Công tắc game" có tên Thần Tài (204). Hướng dẫn thử như người chơi cho chủ dự án: `THIET-KE-SLOT-LON.md` §15.
+- **Hiện vật (PostgreSQL 18 cục bộ):** sau vòng 2, 91/91 — `SlotGambleStoreTests` 19 (thêm "hỏi lại sau khi mất câu trả lời", "lượt quá một ngày"),
+  `BigSlotCompactionTests` 2 (thêm "lượt giữ sau khi phiên bị nén không gấp đôi lại"), `BigSlotReconciliationTests` 11, `BigSlotSpinStoreTests` 15,
+  `SlotSpinStoreTests` 24, `SlotReconciliationTests` 7, `SlotCompactionTests` 1, `SlotBotSpinTests`, `BigSlotSchemaTests`; socket X2 cả hai mã hoá 12/12
+  với 1306 ngắm một lần; `LedgerCompactionTests` 19/19; `test_service_tags.py` 14/14; build cả solution 0 lỗi 0 cảnh báo.
+- **Đột biến (3, đều đỏ):** M15 ngắm lại ở mỗi lần thử (hành vi cũ) ⇒ bài "hỏi lại" đỏ · M16 bỏ hạn một ngày ⇒ bài nén và bài hạn đỏ · M17 lượt quay
+  không ghi mắt xích ⇒ bài đối soát sạch đỏ. Cả làn: M1–M17 đều đỏ.
+- **Cạm bẫy:** đúng như `CLAUDE.md` §3.3, vòng 2 tìm ra lỗi nằm trong bản vá vòng 1. Một luật "quá hạn" của nén chỉ được đọc bảng của chính loại đó:
+  lượt dở chỉ xoá, không bao giờ được biến cái còn lại thành "quá hạn". Thứ tự "đã xảy ra trước" trên đường tiền: ghi bằng mắt xích đọc dưới khoá, đừng
+  suy từ id lấy trước khoá hay từ đồng hồ.
+
+---
+
+## 2026-11-06 — Slot lớn B8: trang admin — Thần Tài trong trang Mini Slot, cần gạt X2 thua %, số liệu theo tiền thật (V222) (nhánh `game/bigslot`)
+
+- **Việc:**
+  - `V222_bigslot_admin.sql` (dấu `20261106012000_BigSlotAdmin`): hàm ghi `game.admin_set_slot_gamble_lose` (thuộc `result_setter`, như auto thua); bốn hàm
+    đọc của trang thay bằng bản dựng trên định nghĩa mới nhất (bảng V173, watch V174), chủ vẫn là `admin_board_reader`: "cược" là tiền rời ví (lượt miễn
+    phí 0, tiền gấp X2), "trả" gồm vòng thưởng và tiền X2 thu về; phiên X2 đã xong là một lượt của game như `report.round_positions` (V221) đếm, nên số
+    ngày chưa gộp và ngày đã gộp đọc như nhau; bảng tách lượt miễn phí, vòng thưởng, X2 (bắt đầu · nhận · thua · cược vào · trả ra · lần lật bị ép thua);
+    ô game có X2 thua %, lượt miễn phí người chơi đang giữ, phiên X2 đang chơi. Số Mini Slot không đổi (không lượt nào miễn phí, có vòng thưởng hay X2).
+  - `SlotAdmin.SetGambleLoseAsync` + `POST /api/admin/slots/{id}/gamble-lose` (superadmin + CSRF, cổng lab, nhật ký `slot.gamblelose.*`); bật bot cho
+    slot lớn bị từ chối (Q14), tắt thì luôn được (phanh không bao giờ bị từ chối).
+  - `MiniSlot.tsx`: Thần Tài là game thứ tư của trang — huy hiệu là icon "Top hũ" 204 chép nguyên byte từ client (`SOURCES.md`); ký hiệu là chữ trên nền màu
+    (client vẽ ký hiệu Thần Tài bằng skeleton Spine, không có ảnh rời — không ghép lại); lưới ép 5×3 với nút nhanh "Không trúng", "5 A hàng giữa",
+    "3 Scatter", "3 Mèo" (đúng các lưới test server đọc từng xu); ô X2 thua % thay ô bot; lượt gần đây nói "Miễn phí", vòng thưởng, lượt miễn phí trúng,
+    kết cục X2. `AutoLose.tsx` thêm 204 (auto thua áp cả lượt miễn phí).
+- **Hiện vật:** `BigSlotAdminTests` 3/3 qua vai trò `backoffice_app` trên PostgreSQL 18 cục bộ — cần gạt X2 (ngoài khoảng / game không X2 bị từ chối,
+  đăng ký mở thì "disabled" và không ghi gì, có nhật ký, chủ hàm `result_setter`, `platform_app` không gọi được), bot không bật được cho 204, watch + bảng
+  của một buổi chơi (lượt trả tiền, Scatter, hai lượt miễn phí có vòng thưởng, X2 nhận và X2 bị cần gạt ép thua): cược 33.500, trả, nhà cái giữ, 6 lượt
+  (4 lượt quay + 2 phiên X2), ô game 1 lượt miễn phí còn giữ, bảng `gambles` đúng từng số. Hồi quy `SlotAdminTests` 8/8 (thêm 204 vào hai danh sách game),
+  `LiveMigrationTests` + `AdminDefinerTests` 20/20. `tsc --noEmit` và `vite build` qua. Hai lần đỏ chỉ là timeout lúc `CREATE DATABASE … TEMPLATE` trên
+  pg-test dùng chung (85 DB, nhiều template sót) — chạy lại riêng thì xanh.
+- **Chưa làm:** chưa mở trang bằng Chrome (cần dựng host admin + tài khoản admin có TOTP cục bộ); đưa vào hướng dẫn thử của chủ dự án. Không có bài HTTP
+  cho host admin (không làn nào có khung đó); endpoint mới là lớp mỏng trên `SlotAdmin` đã có test.
+- **Cạm bẫy:** từ V220 bảng `slot_pool` có 204 nên mọi hàm đọc "mọi slot" (ô game, hôm nay theo game) thấy 204 — bài Mini Slot so danh sách cứng ba game
+  phải thêm 204 (đã chạy hồi quy muộn: đáng lẽ chạy ngay ở B2). Văn bản `jsonb::text` có dấu cách sau `:` và `,` — so JSON trong test bằng
+  `JsonSerializer.Serialize(element)`, không bằng `GetRawText()`. Lượt sau ba Scatter ở cùng mức là lượt miễn phí, kể cả khi lệnh ép đặt ký hiệu khác.
+
+---
+
+## 2026-11-06 — Slot lớn B7: đối soát, nén P7b (V221), lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:**
+  - **Đối soát** (`LedgerReconciler.Slots.cs`): kiểm "lượt quay chuyển đúng như dòng nói" tính lượt miễn phí (ví không bị trừ, nhà cái cược thay) và tiền
+    vòng thưởng. 8 kiểm mới: chuỗi quyền miễn phí của từng (người, game, mức) theo thứ tự giao dịch sổ cái — mỗi lượt để lại = lượt trước − lượt đã tiêu
+    + lượt trúng, miễn phí đúng khi còn lượt; dòng quyền = số lượt cuối để lại; X2: phiên đang chơi có ký quỹ = tiền đang giữ, phiên đã xong ký quỹ 0, ví
+    chính chuyển đúng −tiền gấp (+ tiền thu), các lần lật nối nhau từ tiền gấp tới tiền đang giữ, tiền X2 chỉ đi giữa ví của chính người đó, ký quỹ của
+    chính phiên và vốn nhà cái; phiên rảnh quá 5 phút chưa ai thu (kiểm vận hành: không chặn nén). Kiểm "giao dịch / ký quỹ mồ côi" của nén thêm tham
+    chiếu 19 và ký quỹ 62.
+  - **Nén P7b** `V221_bigslot_compaction.sql` (dấu `20261106011000_BigSlotCompaction`): năm hàm chép nguyên văn từ V201 — định nghĩa mới nhất trên
+    `origin/main` (`216409e`, đã kiểm V183/V184/V270 không thay hàm nào) — chỉ thêm nhánh X2 (tham chiếu 19, ký quỹ 62, `slot_gamble_step` theo
+    `gamble_id`; phiên mới nhất mỗi game giữ lại; phiên đang chơi không bao giờ bị lấy) và sửa nhánh lượt quay của `report.round_positions` (lượt miễn
+    phí không rời ví, cộng tiền vòng thưởng). Sinh bằng kịch bản thay thế có kiểm số lần khớp; diff với V201 chỉ gồm đúng các chỗ đó. Chỉ mục
+    `ix_slot_gamble_ended`, quyền cho `ledger_compactor` và `admin_board_reader`; `LedgerCompactor` thêm loại `x2`. 🔴 Lead dựng lại chuỗi khi gộp
+    nếu làn khác của đợt 6 cũng thay năm hàm này.
+  - **Lịch sử hồ sơ:** "Thần Tài", mã `TT`; lượt miễn phí "Quay miễn phí", sau số dòng nói "vòng thưởng" và "+n lượt miễn phí"; mỗi phiên X2 đã xong một
+    dòng `#TT<id lượt> X2 - Gấp đôi <tiền>, Kết quả : <n> lần lật` (chữ của dự án — chủ dự án đổi được).
+  - **`game-status` / `game-probe`:** không đổi — 204 có `slot_pool` nên là game "không lease" như Mini Slot; bảng X2 không có `opens_at` nên
+    `GameStatusCoverageTests` không đòi gì.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `BigSlotReconciliationTests` 11/11 — một buổi chơi thật qua store (lượt trả tiền,
+  3 lượt miễn phí có vòng thưởng, X2 thắng hai lần rồi dừng / thua / đang chơi) đối soát sạch, và các kiểm đã thấy dữ liệu (3 lượt miễn phí trong 6 lượt,
+  1 dòng quyền, 3 phiên đủ ba trạng thái); 9 cách phá một dòng bằng vai trò chủ + 2 giao dịch lạ ⇒ đúng kiểm kêu, đúng chủ thể. `BigSlotCompactionTests`
+  1/1 — hai người, già 40 ngày: 11 lượt và 4 phiên X2 đi trọn cùng 6 lần lật, giao dịch và ký quỹ; phiên mới nhất và phiên đang chơi ở lại (ký quỹ
+  297.000 còn nguyên); số dư và đời chơi không đổi một xu; đối soát sổ sạch, phiên đang chơi chỉ bị kiểm vận hành báo. `BigSlotEndpointContractTests`
+  4/4 — thêm lịch sử hồ sơ: lượt miễn phí có vòng thưởng, lượt Scatter, dòng X2, lượt thắng, đúng chữ và số ròng. Hồi quy: toàn bộ `Compaction` +
+  `Reconciliation` 243/243 (sau khi thêm `0L` của X2 vào danh sách số ván theo loại của `LedgerCompactionTests`), `LiveMigrationTests` +
+  `AdminDefinerTests` 20/20, `GameStatusCoverageTests`, `SlotEndpointContractTests` 4/4.
+- **Đột biến:** M13 nhánh lượt quay của `report.round_positions` trở lại công thức cũ (lượt miễn phí tính như
+  trả tiền, không cộng vòng thưởng) ⇒ bài nén đỏ · M14 bỏ ký quỹ 62 khỏi tham chiếu 19 ⇒ bài nén đỏ. Phá dữ liệu cho từng kiểm đối soát là phép kiểm,
+  không tính là đột biến (kế hoạch §11).
+- **Cạm bẫy:** `report.round_positions` cũ tính lượt miễn phí như lượt trả tiền ⇒ nén dừng LDG08 (đồng nhất N3) ở lượt miễn phí đầu tiên, và đối soát báo
+  sai mọi lượt miễn phí. Kiểm "phiên X2 bị bỏ" mà tính vào sổ thì một phiên treo chặn cả lượt nén (bộ nén từ chối khi có lỗi sổ). Chuỗi quyền miễn phí
+  xếp theo id giao dịch sổ cái chứ không theo id lượt: id lượt lấy trước giao dịch, hai socket của một người commit lệch thứ tự được. Bộ lọc xUnit v3
+  `-namespace` + `-class` lấy **giao** ⇒ "Total: 0, exit 0" (xanh giả) — chạy riêng từng loại bộ lọc.
+
+---
+
+## 2026-11-06 — Slot lớn B6: REST — lịch sử cược tính đúng lượt miễn phí, lịch sử nổ hũ, danh sách hũ công khai (nhánh `game/bigslot`)
+
+- **Việc:** `fetchSlotMachineHistory` (họ): `money` = mọi thứ lượt trả (`won + bonus_won + jackpot_won`, như `mX`), `totalBet` = số thật rời ví
+  (0 với lượt miễn phí), `numLines` = số dòng đã chơi (lượt miễn phí chơi dòng của lượt đã trúng nó). Lệnh mới `fetchSlotJackpotHistory`
+  (Define.ts:1227, `TT/ASJackpotHistoryView.ts:70-98`): các lượt nổ hũ của game, mới nhất trước, `{displayName, betting, money = tiền hũ,
+  description "Nổ Hũ" (chuỗi), createdTime}`, `count` đủ mọi lần nổ; chỉ mục `ix_slot_spin_pop (game_id, id DESC) WHERE jackpot_won > 0` thêm vào
+  V220 (chưa gộp, chưa deploy; DB test dựng lại từ đầu mỗi lần chạy). `jackpot/all`: ba dòng 204 tự có khi công tắc mở — không đổi mã, thêm bài kiểm.
+- **Hiện vật:** `BigSlotEndpointContractTests` 3/3 qua API thật trên PostgreSQL 18 cục bộ: lượt thắng, lượt Scatter 10 dòng, lượt miễn phí có vòng
+  thưởng (`totalBet` 0, `numLines` 10, `money` = tiền vòng thưởng), mới nhất trước; hai lần nổ ở hai mức của hai người, mới nhất trước, `money` là tiền
+  hũ (lượt nổ còn ăn dòng hai Jackpot — không cộng vào), trang quá cuối vẫn là mảng, game khác tách riêng; danh sách công khai có ba dòng 204 khi mở,
+  không có khi đóng. Hồi quy `SlotEndpointContractTests` 4/4. Không đột biến (đường đọc, không tiền — theo kế hoạch §11).
+- **Đánh đổi:** `fetchTopSlotMachine` (Thủy Cung sẽ dùng) vẫn xếp theo `won + jackpot_won` để dùng được chỉ mục `ix_slot_spin_top` của Mini Slot;
+  làm Thủy Cung (có vòng thưởng) thì cần chỉ mục theo `won + bonus_won + jackpot_won`.
+
+---
+
+## 2026-11-06 — Slot lớn B5: khung dây Thần Tài (1300, 1302, 1304, 1306, 1307, 1309) ở cả hai mã hoá (nhánh `game/bigslot`)
+
+- **Việc:** `BigSlotFrames` (Protocol) dựng khung đúng như client Thần Tài đọc, mọi tên viết tay: 1300 có `ls` 25 dòng (`poss` 5 hàng), `Js` mỗi
+  dòng mang `gid` (client chỉ giữ dòng của gid mình), `fss` luôn là mảng (client đếm không kiểm), `lss` + `taxes` ở bản có X2 (`gs: true` mở lại
+  ngay phiên X2 đang chơi); 1302/1307 có `mX` = mọi thứ lượt trả, `wls{lid, iJ, crd}` (dòng nổ mang tiền hũ), `fss` số lượt miễn phí còn,
+  `hMG`/`MG{rate, items, stg, m}` khi có vòng thưởng, `lsp{ex2, m, gs: false}` khi tiền thắng gấp đôi được; 1304 có `gid` mỗi dòng; 1306
+  `{iid, crd}`. `IBigSlotWire` + `ThanTaiWire`; Mini Slot giữ nguyên khung cũ (1304 không `gid` trên dòng). Lệnh: `SlotTrialCommand` (1307:
+  RNG mật mã, không tiền, không dòng DB, nổ thì hiện mầm hũ, game đóng thì từ chối), `SlotGambleCommand` (1306: thử lại cùng khoá ×3 khi lỗi
+  tạm; bấm trùng trong 1 s không trả lời), `SlotGambleStopCommand` (1309: không trả lời; dừng không được thì lượt quay kế hoặc vòng quét trả);
+  `SlotSpinCommand` thu X2 đang mở trước khi quay (không thu được ⇒ "bận", không quay). 1300 đọc quyền miễn phí và phiên X2 đang chơi của
+  chính người đó. Ngân sách X2: 5 lệnh / 250 ms / người.
+- **Hiện vật:** `SocketGatewayTests` trên host thật + PostgreSQL 18 cục bộ, MessagePack và JSON: 34/34 — 9 bài Thần Tài × 2 mã hoá (đăng ký,
+  lượt thắng / Scatter / lượt miễn phí có vòng thưởng đối chiếu từng xu với sổ cái, nổ hũ không mở X2, X2 thắng rồi dừng trả ví, X2 thua về nhà
+  cái, lượt quay trả X2 đang mở trước, quay thử không đụng tiền và không ghi dòng, lượt bị từ chối, 1304 đẩy có `gid` mỗi dòng) + 8 bài hồi quy
+  Mini Slot, cũng × 2 mã hoá.
+- **Đột biến (3, đều đỏ):** M10 bỏ `gid` trên dòng `Js` (2 bài đỏ) · M11 `crd` → `Crd` (2) · M12 1300 thiếu `fss` (2).
+- **Cạm bẫy:** `ZoneCommands` không cho host khởi động khi một lệnh `Ordered` có ngân sách mà handler không nói cách trả lời lúc bị từ chối
+  (`IZoneCommandRefusal`): 1309 không có câu trả lời nên `Refuse` trả `null` — trước khi sửa, mọi bài socket đỏ, kể cả Mini Slot. Socket đã đăng
+  ký 204 nhận 1304 chen trước hoặc sau câu trả lời bất kỳ lúc nào (bơm hũ đọc theo nhịp riêng): bài test bỏ qua 1304 ở chỗ không chờ nó (một lần
+  đỏ ở MessagePack, xanh ở JSON — đua). Bài socket tốn ~38 s mỗi bài (34 bài ≈ 22 phút): chỉ chạy bài liên quan.
+
+---
+
+## 2026-11-06 — Slot lớn B4: X2 — ký quỹ luôn bằng tiền đang giữ, vòng quét thu tiền treo (nhánh `game/bigslot`)
+
+- **Việc:** `SlotGambleStore` (họ): lần lật đầu đặt cược đúng tiền thắng của **lượt mới nhất** (không nổ hũ, chưa gấp đôi) ra khỏi ví, thắng thì tiền mới
+  vào ký quỹ mới (kiểu 62, chủ = id phiên), thua thì về nhà cái; lần lật sau thắng thì nhà cái bù phần chênh vào ký quỹ, thua thì ký quỹ về nhà cái; thu
+  (1309, lượt quay kế, rảnh 2 phút, lần thắng thứ 5 của Thần Tài) trả ký quỹ vào ví. Mỗi lệnh một giao dịch `PostWithinAsync`, khoá theo phiên + bước,
+  cập nhật có điều kiện `status = 2 AND step = n`. Bấm trùng trong 1 s bỏ, không trả lời. Cần gạt X2 thua % chỉ khi đăng ký đóng, lần lật bị lái có dấu
+  `steered`. `SlotGambleSweeper` chạy ở mọi host, 30 s một lượt; lỗi DB tạm hoặc kết quả không rõ ghi Warning, lỗi khác ghi Error.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `SlotGambleStoreTests` 17/17: ký quỹ = tiền đang giữ sau từng bước, thua về 0, dừng trả một lần, lần thắng thứ 5 tự
+  trả, bấm trùng bị bỏ (cả sau một lần thua), không gấp đôi được khi không thắng / nổ hũ / đã có lượt mới hơn, ví không còn tiền thắng thì không ghi gì (không
+  cả tài khoản ký quỹ), game đóng chặn lần đầu nhưng phiên dở chơi tiếp, hết phiên không lật được, giết phiên ở 4 điểm rồi cùng lệnh lật đúng một lần, lần
+  đầu bị giết lúc COMMIT, 25 vòng đua lật + hai lệnh thu kết thúc đúng một cách (sổ cân, tổng ký quỹ 0), vòng quét, cần gạt.
+- **Đột biến (3, đều đỏ):** M7 phần thắng chạy vào ví thay vì ký quỹ (sổ vẫn cân; 8 bài đỏ vì ký quỹ ≠ tiền đang giữ) · M8 bỏ điều kiện bước khi lật (bài đua
+  đỏ: trigger chặn phiên đã kết thúc) · M9 vòng quét lấy cả phiên chưa rảnh (1 bài đỏ).
+- **Cạm bẫy:** khoá thu lúc đầu không có bước: hai lệnh thu đọc hai bước khác nhau thành **cùng khoá khác nội dung** ⇒ sổ cái ném lỗi xung đột (đúng rule 3)
+  thay vì một bên lặng lẽ thua — bài đua bắt được trước khi chạy. Nội dung lần lật có mã đăng nhập thì hai socket một người lật cùng bước cũng xung đột.
+  `LoginStateSql.IsLive` cần cả `identity.player AS p`. Bộ phân tích xUnit cấm `.Result` kể cả sau `WhenAll`.
+
+---
+
+## 2026-11-06 — Slot lớn B3: lượt quay có quay miễn phí và vòng thưởng, một giao dịch (nhánh `game/bigslot`)
+
+- **Việc:** `SlotSpinStore` (họ): bản có quay miễn phí đọc quyền của (người, game, mức) **dưới khoá** trong giao dịch quay; còn lượt thì lượt đó miễn phí,
+  chơi đúng dòng của lượt đã trúng, không trừ ví, nhà cái cược thay và vẫn góp 1% vào hũ (Q8); vòng thưởng rút trọn và trả trong cùng giao dịch; quyền đổi
+  bằng `UPDATE … WHERE remaining = <đọc được>` kiểm 1 dòng. Dòng `slot_spin` ghi lượt miễn phí, số trúng, số còn, vòng thưởng; gửi lại cùng lệnh dựng lại
+  đúng từ dòng đó. Thần Tài vào `SlotMachines.All`; `ISlotMachine.HasFreeSpins`, `JackpotBots` (mặc định như Mini Slot); bot quay hũ bỏ qua bản lớn (người
+  lái, và store từ chối điều khoản bot trên bản lớn — Q14).
+- **Hiện vật (PostgreSQL 18 cục bộ):** `BigSlotSpinStoreTests` 15/15: tiền từng xu ở lượt trả tiền, lượt miễn phí (ví 0, hũ +1%, nhà cái trả), trúng thêm
+  cộng dồn, mức khác không đụng quyền, lượt cuối hết thì lượt sau trả tiền, thiếu tiền vẫn dùng được lượt miễn phí, vòng thưởng, gửi lại cùng lệnh, giết
+  phiên ở 4 điểm, 20 lượt song song tiêu đúng một lượt miễn phí cuối, Mini Slot không có cột mới nào khác mặc định, điều khoản bot bị từ chối. Hồi quy:
+  `SlotSpinStoreTests` 24 (bài đếm hũ giới hạn vào 199/202/219), `SlotBotSpinTests` 7, `Games.Slots.Tests` 95, `SlotBotPlanTests` + `SlotBotDriverTests` 10.
+- **Đột biến (4, đều đỏ):** M3 lượt miễn phí trừ ví (6 bài đỏ) · M4 quên trừ lượt đã tiêu (10) · M5 lượt miễn phí chơi dòng của client (1) · M6 vòng thưởng
+  không vào ví (1).
+- **Cạm bẫy:** điều kiện `remaining = <đọc được>` và `FOR UPDATE` là lớp phòng thứ hai: mọi lượt quay khoá ví người chơi và `HouseCapital` trước, nên hai lượt
+  của một người không bao giờ xen nhau — bỏ hai thứ đó không bài nào đỏ được bằng hành vi, nên không tính vào phép đột biến. Bài đếm "9 hũ" của Mini Slot
+  đếm mọi game, phải giới hạn vào ba game của nó khi họ có thêm bản.
+
+---
+
+## 2026-11-06 — Slot lớn B2: V220 (hũ và công tắc 204, quyền miễn phí, X2, kiểu tài khoản 62) (nhánh `game/bigslot`)
+
+- **Việc:** `V220_bigslot.sql`, dấu EF `20261106010000_BigSlot` (lead đổi thành `20261106010500_BigSlot` lúc gộp: `20261106010000_TrenDuoiAdminBoard` đã áp trên prod). Ba hũ 204 (mầm 500K / 5 tr / 50 tr, góp 1%), công tắc 204 **đóng**. `slot_spin` thêm
+  `free_spin`, `free_spins_won`, `free_spins_left`, `bonus_multiplier`, `bonus_items`, `bonus_won` (có mặc định: dòng Mini Slot không đổi). Bảng
+  `game.slot_free_spin` (khoá (người, game, mức)), `game.slot_gamble` + `game.slot_gamble_step`, cột `slot_lever.gamble_lose_bp`, kiểu tài khoản 62
+  `slot_gamble_escrow`; `AccountKind.SlotGambleEscrow`, `LedgerReferenceKind.SlotGamble` (19). Trigger chỉ khẳng định: quyền miễn phí chỉ đổi kèm một lượt,
+  dòng chơi chỉ đổi khi đã hết lượt; phiên X2 chỉ `2 → 3 | 4`, lật tăng đúng 1, không lật thì chỉ được thu với đúng tiền đang giữ, phiên đã đóng bất biến.
+  `CHECK` của lần lật: thắng giữ đúng ⌊× 198/100⌋, thua về 0, cần gạt chỉ làm thua.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `LiveMigrationTests`, `CardTableSchemaTests`, `GameSwitchTests`, `LedgerSmokeTests` 71/71 (danh sách dùng chung thêm
+  `BigSlot`, kiểu 62, công tắc 204: 25 công tắc). `BigSlotSchemaTests` 5/5 qua vai trò runtime: ba hũ, quyền miễn phí, một phiên X2 chơi một lúc, lần lật
+  198/100, vòng thưởng đủ hoặc không.
+- **Cạm bẫy:** lần build lỗi để lại tệp test cũ, chạy ra "Total: 0, exit 0" — xanh giả; luôn đọc dòng Total. Đổi cột không được cấp quyền thì PostgreSQL
+  báo thiếu quyền trước khi trigger chạy: nhánh "không đổi chủ" của trigger chỉ chặn được vai trò chủ.
+
+---
+
+## 2026-11-06 — Slot lớn B1: luật thuần Thần Tài, vòng thưởng, X2; RTP đo được (nhánh `game/bigslot`)
+
+- **Việc:** chủ dự án duyệt theo đề xuất (Q1–Q15, `THIET-KE-SLOT-LON.md` §2). Gộp `origin/main` (`59a4537`, có trang admin Mini Slot bản 2 V174) vào nhánh
+  trước khi code. Tầng họ `Games.Slots` thêm `LinePays` (đọc dòng trái → phải, Wild thay, một giải mỗi dòng), `PickBonus` (vòng thưởng rút trọn khi quay),
+  `Gamble` (X2: 50%, ⌊× 198/100⌋, trần theo bản), `LineGrid.Count`, `SpinOutcome.FreeSpins` / `BonusSymbols` / `IsBlank`; auto thua rút tới lượt "không có
+  gì". Bản `ThanTai/ThanTaiMachine`: 11 ký hiệu, 25 dòng chép từ ảnh, bảng trả, trọng số, Lucky Cat Treasure, X2 trần 5.
+- **Hiện vật:** `Games.Slots.Tests` 95/95 (gồm mọi bài cũ của Mini Slot, không sửa bài nào). RTP tính chính xác **93,577%** (dòng 79,352% · vòng thưởng
+  6,319%, mở 1/252 lượt · chuỗi miễn phí 6,631%, trúng 1/49 lượt · hũ 1,275%, nổ 1/72.631 lượt); mô phỏng **20 triệu lượt trả tiền** kèm chuỗi miễn phí:
+  phần không hũ 92,103% ± 0,094% (chính xác 92,205%), hũ 1,353% với 280 lần nổ. `GameRulesPurityTests` xanh. Số và bảng: `THIET-KE-SLOT-LON.md` §3.
+- **Đột biến (2, đều đỏ):** M1 Wild thay Jackpot (1 bài đỏ) · M2 chỉ đếm Scatter trên một dòng (5 bài đỏ). Bộ đột biến khôi phục tệp đúng từng byte và
+  dừng nếu build lỗi.
+- **Cạm bẫy:** thêm Thần Tài vào `SlotMachines.All` là kéo nó vào bot quay hũ (người lái lập kế hoạch cho mọi `slot_pool` có máy) và bài kế hoạch bot
+  đếm 9 hũ: để tới B3, kèm bộ lọc bot (Q14). Với các ô rút độc lập, tỉ lệ trả của dòng rất nhạy với Wild (80 → 100 phần nghìn đẩy dòng từ 68% lên 91%).
+  Mô phỏng dài chạy từ bản chép thư mục build, để còn build lại cho đột biến mà không bị khoá tệp.
+
+---
+
+## 2026-11-05 — Họ Slot lớn (204, 205, 217, 218): hợp đồng dây và thiết kế, chờ duyệt (nhánh `game/bigslot`)
+
+- **Việc:** mở làn `game/bigslot` (`H:\game-bigslot`, cắt từ `origin/main` `1b7dd2c`); đọc client bốn bản, viết `docs/HOP-DONG-SLOT-LON.md` và
+  `docs/THIET-KE-SLOT-LON.md` (15 câu hỏi kèm đề xuất, plan B1–B9 cho Thần Tài, phase cho ba bản sau). Chưa có mã.
+- **Phát hiện từ nguồn:**
+  - Vòng thưởng **không** kéo dài qua nhiều lệnh: không `BonusView` nào gửi gì; kết quả đến sẵn trong khung 1302 (`hMG`, `MG`).
+  - Không bản nào gửi 1308 (và 1303, 1305): lượt miễn phí là quyền server giữ theo mức cược, tiêu bằng 1302 thường; client chỉ đếm từ `fss`.
+  - Lệnh nhiều bước duy nhất là X2 (1306, 1309) của Thần Tài và Hải Tặc; màn X2 đóng được bằng nút X mà không gửi 1309.
+  - Cả bốn có 1307 (chơi thử, mức cuối của `bet_array`): không trả lời là cuộn quay mãi.
+  - Dòng `Js` của 1300/1304 phải có `gid` (`ASFullScreenGameView.ts:631`), khác Mini Slot; 1300 phải có `fss`, kể cả rỗng.
+  - Mầm hũ in trên ảnh Thần Tài và Hải Tặc đều là 5.000 × mức cược dòng, như Mini Slot.
+  - 25 dòng Thần Tài chép từ ảnh luật; hàng 0 là hàng dưới (tọa độ prefab).
+- **Thiết kế đề xuất:** làm Thần Tài trọn vẹn trước; quyền miễn phí là dòng DB đổi có điều kiện trong giao dịch quay; nhà cái cược thay lượt miễn phí (sổ cái
+  đòi ≥ 2 tài khoản khác 0); X2 có ký quỹ luôn bằng tiền đang giữ (`AccountKind` 62, tham chiếu 19), khuôn Trên Dưới.
+- **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main` — đã `--unset-upstream`, luôn đẩy `origin game/bigslot`. Trang admin Mini Slot bản 2
+  (V174, `origin/game/minislot`) viết lại gần hết `MiniSlot.tsx` và chưa gộp: bước admin của làn này phải dựng sau nó. Ghép ảnh ký hiệu bằng Pillow thì
+  không chạy `python -I` (cờ đó bỏ thư mục gói của người dùng, nơi có Pillow).
+
+---
+
 ## 2026-11-05 — Trang admin Mini Slot bản 2 lên production (`bc2c92f`, V174)
 
 - **Deploy:**

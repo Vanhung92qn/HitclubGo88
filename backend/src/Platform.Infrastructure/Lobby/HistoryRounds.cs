@@ -85,6 +85,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.SlotSpin:
                     played.AddRange(await SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.SlotGamble:
+                    played.AddRange(await GamblesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TrenDuoiSession:
                     played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -329,7 +332,8 @@ internal static class HistoryRounds
         })];
     }
 
-    // The mini slots (game.slot_spin): a spin's total bet, and what it showed in the game's words.
+    // The slots (game.slot_spin): a spin's total bet, and what it showed in the game's words. A big slot's free spin bet nothing of
+    // the player's; its bonus round and the free spins it won are said after its lines.
     private static async Task<List<PlayedRound>> SlotsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
     {
@@ -338,7 +342,8 @@ internal static class HistoryRounds
             connection,
             transaction,
             """
-            SELECT s.id, s.game_id, s.total_bet, s.symbols, cardinality(s.paid_lines), s.jackpot_won > 0
+            SELECT s.id, s.game_id, s.total_bet, s.symbols, cardinality(s.paid_lines), s.jackpot_won > 0,
+                   s.free_spin, s.bonus_multiplier IS NOT NULL, s.free_spins_won
               FROM game.slot_spin AS s
              WHERE s.id = ANY($1) AND s.player_id = $2
             """,
@@ -352,12 +357,45 @@ internal static class HistoryRounds
                 new RoundRef(LedgerReferenceKind.SlotSpin, reader.GetInt64(0)),
                 HistoryWords.ServiceOf(game),
                 HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(0)),
-                "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.SlotResult(game, reader.GetFieldValue<short[]>(3), reader.GetInt32(4), reader.GetBoolean(5)),
+                reader.GetBoolean(6) ? "Quay miễn phí" : "Cược " + HistoryWords.Money(reader.GetInt64(2)),
+                HistoryWords.SlotResult(game, reader.GetFieldValue<short[]>(3), reader.GetInt32(4), reader.GetBoolean(5))
+                    + HistoryWords.SlotExtras(reader.GetBoolean(7), reader.GetInt16(8)),
                 0));
         }
 
         return spins;
+    }
+
+    // The big slots' X2 (game.slot_gamble): a gamble that ended, told under its spin's code so the two lines read together - the
+    // win it gambled and how many picks it made; what came of it is the line's net. One that plays has no result yet.
+    private static async Task<List<PlayedRound>> GamblesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var gambles = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT g.id, g.game_id, g.spin_id, g.base, g.step
+              FROM game.slot_gamble AS g
+             WHERE g.id = ANY($1) AND g.player_id = $2 AND g.status <> 2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var game = reader.GetInt16(1);
+            gambles.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.SlotGamble, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(game),
+                HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(2)) + " X2",
+                "Gấp đôi " + HistoryWords.Money(reader.GetInt64(3)),
+                Number(reader.GetInt16(4)) + " lần lật",
+                0));
+        }
+
+        return gambles;
     }
 
     // Trên Dưới (game.trenduoi_session: 206): ended sessions; an open one has no result yet.
@@ -667,19 +705,25 @@ internal static class HistoryWords
         199 => "Mini Poker",  // the mini slots' help images name them; the client has no such words in text
         202 => "Kim Cương",
         219 => "Dragon Ball",
+        204 => "Thần Tài",  // the project's name for the big slot; the client has none in text either
         _ => "Game bài",
     };
 
     /// <summary>The two letters of a card game's round code (the history's own; the client shows no round number there).</summary>
     public static string CardCodeOf(long gameId) => gameId == 1 ? "TL" : "GB";
 
-    /// <summary>The two letters of a mini slot's spin code (the history's own, the family's three versions).</summary>
+    /// <summary>The two letters of a slot's spin code (the history's own, one for each version of the family).</summary>
     public static string SlotCodeOf(long gameId) => gameId switch
     {
         199 => "MP",
         202 => "KC",
+        204 => "TT",
         _ => "DB",
     };
+
+    /// <summary>What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won.</summary>
+    public static string SlotExtras(bool bonus, short freeSpinsWon) =>
+        (bonus ? ", vòng thưởng" : "") + (freeSpinsWon > 0 ? ", +" + freeSpinsWon.ToString(CultureInfo.InvariantCulture) + " lượt miễn phí" : "");
 
     /// <summary>A spin's result: the hand of a version without lines (Mini Poker), else how many lines paid; a pop by its name.</summary>
     public static string SlotResult(short gameId, short[] symbols, int paidLines, bool jackpot)

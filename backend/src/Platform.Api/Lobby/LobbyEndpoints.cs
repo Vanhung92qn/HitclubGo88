@@ -94,6 +94,7 @@ public static partial class LobbyEndpoints
             // The mini slots' popups (LobbyEndpoints.Slots.cs).
             "fetchSlotMachineHistory" => SlotHistoryAsync(http, session, slots),
             "fetchTopSlotMachine" => SlotTopAsync(http, slots),
+            "fetchSlotJackpotHistory" => SlotPopsAsync(http, slots),
             // Trên Dưới's two popups (LobbyEndpoints.TrenDuoi.cs).
             "fetchUpdownBettingHistory" => TrenDuoiHistoryAsync(http, session, trenDuoi),
             "fetchSpinBoard" => TrenDuoiBoardAsync(http, trenDuoi),

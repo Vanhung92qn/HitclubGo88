@@ -53,6 +53,8 @@ public enum AccountKind : short
     AviatorRoundEscrow = 61,
     /// <summary>A Xèng round's escrow (gid 404): owned by its <c>game.xeng_round.id</c> (V250). (62–64 and 66 are other lanes'.)</summary>
     XengRoundEscrow = 65,
+    /// <summary>A big slot's X2 gamble (gid 204, 217): owned by its <c>game.slot_gamble.id</c> (V220); holds exactly its credit while it plays.</summary>
+    SlotGambleEscrow = 62,
     /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
     BlackjackRoundEscrow = 27,
     /// <summary>A Keno round's escrow (gid 415): owned by its <c>game.keno_round.id</c> (V240). Holds the round's side bets and tickets. (62, 63, 65, 66 are the sixth batch's other lanes'.)</summary>
@@ -180,6 +182,8 @@ public static class LedgerReferenceKind
 
     /// <summary>A Keno round (<c>game.keno_round.id</c>, every version of the family): its side bet batches, its ticket orders, its settlement or its void. (19, 20, 22, 23 are the sixth batch's other lanes'.)</summary>
     public const short KenoRound = 21;
+    /// <summary>A big slot's X2 gamble (<c>game.slot_gamble.id</c>, V220): each pick that moved money, and its collect. (15–18 are other lanes'.)</summary>
+    public const short SlotGamble = 19;
 
     /// <summary>
     /// A popped jackpot (<c>game.jackpot_pop.id</c>, docs/THIET-KE-HU.md §6): its one transfer, the house paying the real

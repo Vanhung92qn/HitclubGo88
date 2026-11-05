@@ -20,6 +20,7 @@ const GAMES: Record<number, string> = {
   100: 'Tài Xỉu',
   199: 'Mini Poker',
   202: 'Kim Cương',
+  204: 'Thần Tài',
   219: 'Dragon Ball',
   407: 'Sicbo',
   420: 'Baccarat Kim Tài',

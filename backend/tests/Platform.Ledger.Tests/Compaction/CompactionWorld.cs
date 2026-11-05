@@ -213,7 +213,7 @@ internal sealed class CompactionWorld
             "game.rongho_round", "game.rongho_round_player", "game.rongho_bet",
             "game.lode_draw", "game.lode_ticket",
             "game.baccarat_round", "game.baccarat_round_player", "game.baccarat_bet",
-            "game.slot_spin",
+            "game.slot_spin", "game.slot_gamble", "game.slot_gamble_step",
             "game.trenduoi_session", "game.trenduoi_step",
             "game.roulette_round", "game.roulette_round_player", "game.roulette_bet", "game.roulette_cancel",
             "game.aviator_round", "game.aviator_bet",
@@ -276,7 +276,7 @@ internal sealed class CompactionWorld
     {
         var balances = new Dictionary<long, long>();
         await using var command = Db.Admin.CreateCommand(
-            $"SELECT id, balance FROM ledger.account WHERE kind NOT IN ({(short)AccountKind.BlackjackRoundEscrow}, {(short)AccountKind.RoundEscrow}, {(short)AccountKind.SicboRoundEscrow}, {(short)AccountKind.BauCuaRoundEscrow}, {(short)AccountKind.XocDiaRoundEscrow}, {(short)AccountKind.RongHoRoundEscrow}, {(short)AccountKind.LoDeDrawEscrow}, {(short)AccountKind.BaccaratRoundEscrow}, {(short)AccountKind.TrenDuoiSessionEscrow}, {(short)AccountKind.RouletteRoundEscrow}, {(short)AccountKind.AviatorRoundEscrow}, {(short)AccountKind.KenoRoundEscrow}, {(short)AccountKind.XengRoundEscrow}) ORDER BY id");
+            $"SELECT id, balance FROM ledger.account WHERE kind NOT IN ({(short)AccountKind.BlackjackRoundEscrow}, {(short)AccountKind.SlotGambleEscrow}, {(short)AccountKind.RoundEscrow}, {(short)AccountKind.SicboRoundEscrow}, {(short)AccountKind.BauCuaRoundEscrow}, {(short)AccountKind.XocDiaRoundEscrow}, {(short)AccountKind.RongHoRoundEscrow}, {(short)AccountKind.LoDeDrawEscrow}, {(short)AccountKind.BaccaratRoundEscrow}, {(short)AccountKind.TrenDuoiSessionEscrow}, {(short)AccountKind.RouletteRoundEscrow}, {(short)AccountKind.AviatorRoundEscrow}, {(short)AccountKind.KenoRoundEscrow}, {(short)AccountKind.XengRoundEscrow}) ORDER BY id");
         await using var reader = await command.ExecuteReaderAsync(Ct);
         while (await reader.ReadAsync(Ct))
         {
