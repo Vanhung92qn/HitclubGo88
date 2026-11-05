@@ -22,6 +22,7 @@
     <Project Path="src/Games.Roulette/Games.Roulette.csproj" />
     <Project Path="src/Games.Keno/Games.Keno.csproj" />
     <Project Path="src/Games.RongHo/Games.RongHo.csproj" />
+    <Project Path="src/Games.Qilin/Games.Qilin.csproj" />
     <Project Path="src/Games.Aviator/Games.Aviator.csproj" />
     <Project Path="src/Games.LoDe/Games.LoDe.csproj" />
     <Project Path="src/Games.Poker/Games.Poker.csproj" />
@@ -51,6 +52,7 @@
     <Project Path="tests/Games.Roulette.Tests/Games.Roulette.Tests.csproj" />
     <Project Path="tests/Games.Keno.Tests/Games.Keno.Tests.csproj" />
     <Project Path="tests/Games.RongHo.Tests/Games.RongHo.Tests.csproj" />
+    <Project Path="tests/Games.Qilin.Tests/Games.Qilin.Tests.csproj" />
     <Project Path="tests/Games.Aviator.Tests/Games.Aviator.Tests.csproj" />
     <Project Path="tests/Games.LoDe.Tests/Games.LoDe.Tests.csproj" />
     <Project Path="tests/Games.Poker.Tests/Games.Poker.Tests.csproj" />

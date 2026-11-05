@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Kỳ Lân (Qilin, gid 508): plan duyệt; bước 0 vá client, bước 1 luật thuần `Games.Qilin`
+
+- **Làn:** `H:\game-qilin`, nhánh `game/qilin` (đợt 7). Chủ dự án "duyệt theo đề xuất" Q1–Q11 (`docs/THIET-KE-QILIN.md` §13);
+  Q12 (gửi khung `100` trên Dual) chờ lead.
+- **Luật đọc từ đâu:** ảnh `qilin_game/sprites/huongdan.png` — chữ nằm ở **kênh alpha** (màu cố định, alpha thay đổi), nhìn thường chỉ
+  thấy nền trắng; ghép lên nền tối mới đọc được.
+- **Bước 0 — vá client** (nhánh client `qilin/client` `0b1cb030`, worktree `H:\client-qilin`, số vá chờ lead cấp):
+  `QilinConfig.socketUrl` mở `shakedisk_ws_url` + `?token=` của sảnh (như #12, #20); `QilinHttpManager.getLoginInfo` lấy chữ ký +
+  info của phiên sảnh thay vì gọi `loginAccessToken` (server không có) và không ghi đè `user_token`/`refresh_token` của sảnh.
+  Đẩy nhánh lên repo client bị GitHub trả `fatal error in commit_refs` — thử lại sau.
+- **Bước 1 — `Games.Qilin`** (`Gate`, `Board`, `Dice`/`Walk`, `Paytable`, `SlotGems`, `RoundRules`, `BetAdmission`, `AutoLose`,
+  `Steering`, `RoundSchedule`): 59 test, oracle viết lại từ ảnh + bảng ô client. RTP ghim bằng số nguyên trên 32 ô × 216 cách gieo
+  (cược 2 xu): mỗi màu 13.140/13.824 (95,05 %), Chẵn/Lẻ 14.016/13.824 (101,39 %).
+  - Đột biến: M1 Vàng 10→11 ⇒ 4 đỏ · M2 ván thường được ra ba viên Chẵn ⇒ 2 đỏ · M3 ×1,5 theo tổng chia hết cho 3 thay vì bộ ba
+    ⇒ 11 đỏ; khôi phục 59/59.
+  - `DependencyRulesTests`, `GameRulesPurityTests` thêm `Games.Qilin` (7/7).
+- **Cạm bẫy:** chẵn/lẻ theo **số ô** (Q3); cột `isEven` của client lệch từ ô 24 và không ai đọc. ×1,5 làm tròn xuống, phần lẻ ở lại nhà
+  cái qua `HouseNet`.
+
 ## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy hũ Keno luôn". Nhánh `game/keno` `bbcdacc`: bước I `f5a6f28` + tài liệu.

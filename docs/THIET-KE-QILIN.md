@@ -1,5 +1,5 @@
 # Thiết kế — KỲ LÂN / Sun Lân (Qilin, gid 508), đi hết đường tiền
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server Kỳ Lân và plan; **CHỜ chủ dự án duyệt** (§13). Chưa viết mã.
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server Kỳ Lân và plan; **chủ dự án duyệt theo đề xuất 2026-11-06** (Q1–Q11, §13; Q12 chờ lead).
 
 Hợp đồng dây: `docs/HOP-DONG-QILIN.md`. Cổng: `docs/HOP-DONG-DUAL.md`. Khuôn: Rồng Hổ (`THIET-KE-RONG-HO.md`, cùng cổng Dual, có hũ
 bản 2, chỉnh cầu, auto thua) và Sun Rồng (`origin/game/sunrong`, rút kết quả lúc đóng, mỗi lệnh cược một giao dịch). Chính sách can
@@ -242,7 +242,9 @@ chat, xếp hạng 1960. ⇒ khuôn **Aviator** (bàn ảo không ghế): tên `
 `uC`, danh sách người (200/1105/1106), chat sôi ~20 dòng/phút (≤ 50 ký tự), Vinh danh ảo 1960. Tiền thắng ảo tính bằng kết cục thật.
 Mỗi thứ một công tắc, mặc định TẮT trong mã.
 
-## 13. Câu hỏi cho chủ dự án (mỗi câu có đề xuất)
+## 13. Câu hỏi và quyết định
+
+**Chủ dự án chốt 2026-11-06: "duyệt theo đề xuất"** — cả Q1–Q11 và plan §14. Q12 thuộc lead (báo lúc bàn giao).
 
 | # | Câu hỏi | Đề xuất | Vì sao |
 |---|---|---|---|

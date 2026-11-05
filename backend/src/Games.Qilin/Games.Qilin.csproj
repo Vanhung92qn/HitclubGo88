@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Kỳ Lân's rules (Sun Lân, client bundle qilin_game, gid 508): three dice walk the qilin 3 to 18 tiles round a board of 32
+       from where it stood after the last round; the tile it stops on wins one colour gate and one parity gate. Pure: no I/O,
+       no clock, no randomness of their own (CLAUDE.md §8). The random source is injected; money draws use
+       RandomNumberGenerator. Only Platform.Core: enforced by Platform.Architecture.Tests. Design: docs/THIET-KE-QILIN.md,
+       wire contract: docs/HOP-DONG-QILIN.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>
