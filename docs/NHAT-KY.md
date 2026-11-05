@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B4: X2 — ký quỹ luôn bằng tiền đang giữ, vòng quét thu tiền treo (nhánh `game/bigslot`)
+
+- **Việc:** `SlotGambleStore` (họ): lần lật đầu đặt cược đúng tiền thắng của **lượt mới nhất** (không nổ hũ, chưa gấp đôi) ra khỏi ví, thắng thì tiền mới
+  vào ký quỹ mới (kiểu 62, chủ = id phiên), thua thì về nhà cái; lần lật sau thắng thì nhà cái bù phần chênh vào ký quỹ, thua thì ký quỹ về nhà cái; thu
+  (1309, lượt quay kế, rảnh 2 phút, lần thắng thứ 5 của Thần Tài) trả ký quỹ vào ví. Mỗi lệnh một giao dịch `PostWithinAsync`, khoá theo phiên + bước,
+  cập nhật có điều kiện `status = 2 AND step = n`. Bấm trùng trong 1 s bỏ, không trả lời. Cần gạt X2 thua % chỉ khi đăng ký đóng, lần lật bị lái có dấu
+  `steered`. `SlotGambleSweeper` chạy ở mọi host, 30 s một lượt; lỗi DB tạm hoặc kết quả không rõ ghi Warning, lỗi khác ghi Error.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `SlotGambleStoreTests` 17/17: ký quỹ = tiền đang giữ sau từng bước, thua về 0, dừng trả một lần, lần thắng thứ 5 tự
+  trả, bấm trùng bị bỏ (cả sau một lần thua), không gấp đôi được khi không thắng / nổ hũ / đã có lượt mới hơn, ví không còn tiền thắng thì không ghi gì (không
+  cả tài khoản ký quỹ), game đóng chặn lần đầu nhưng phiên dở chơi tiếp, hết phiên không lật được, giết phiên ở 4 điểm rồi cùng lệnh lật đúng một lần, lần
+  đầu bị giết lúc COMMIT, 25 vòng đua lật + hai lệnh thu kết thúc đúng một cách (sổ cân, tổng ký quỹ 0), vòng quét, cần gạt.
+- **Đột biến (3, đều đỏ):** M7 phần thắng chạy vào ví thay vì ký quỹ (sổ vẫn cân; 8 bài đỏ vì ký quỹ ≠ tiền đang giữ) · M8 bỏ điều kiện bước khi lật (bài đua
+  đỏ: trigger chặn phiên đã kết thúc) · M9 vòng quét lấy cả phiên chưa rảnh (1 bài đỏ).
+- **Cạm bẫy:** khoá thu lúc đầu không có bước: hai lệnh thu đọc hai bước khác nhau thành **cùng khoá khác nội dung** ⇒ sổ cái ném lỗi xung đột (đúng rule 3)
+  thay vì một bên lặng lẽ thua — bài đua bắt được trước khi chạy. Nội dung lần lật có mã đăng nhập thì hai socket một người lật cùng bước cũng xung đột.
+  `LoginStateSql.IsLive` cần cả `identity.player AS p`. Bộ phân tích xUnit cấm `.Result` kể cả sau `WhenAll`.
+
+---
+
 ## 2026-11-06 — Slot lớn B3: lượt quay có quay miễn phí và vòng thưởng, một giao dịch (nhánh `game/bigslot`)
 
 - **Việc:** `SlotSpinStore` (họ): bản có quay miễn phí đọc quyền của (người, game, mức) **dưới khoá** trong giao dịch quay; còn lượt thì lượt đó miễn phí,

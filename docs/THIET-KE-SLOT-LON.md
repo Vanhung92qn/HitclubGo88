@@ -160,8 +160,11 @@ src/Platform.Protocol/Slots/          tên ô tường minh: crd, fss, fs, hMG, 
 
 - Lật lần đầu cần lượt có X2 mở là **lượt mới nhất** của người đó ở game đó, chưa ai lật, và ví còn ít nhất `m` (đọc dưới khoá); không thì trả 1306 không `iid`.
   Không có dòng "đề nghị X2" nào được ghi khi quay: `lsp` suy từ kết quả lượt.
-- Mỗi lệnh một giao dịch. Khoá: `sl:x2:start:<spin_id>`, `sl:x2:pick:<gamble_id>:<bước>`, `sl:x2:collect:<gamble_id>`; cập nhật có điều kiện
-  `status = playing AND step = n`, kiểm 1 dòng. Hai 1306 cùng lúc đọc cùng bước ⇒ cùng khoá ⇒ cái sau đọc lại kết quả cái trước.
+- Mỗi lệnh một giao dịch (`PostWithinAsync`: lần lật đầu mở ký quỹ ngay trong giao dịch, ví không đủ thì sổ cái từ chối và không để lại tài khoản
+  nào). Khoá: `sl:x2:start:<gamble_id>` (id lấy một lần cho mỗi lệnh, trước giao dịch), `sl:x2:pick:<gamble_id>:<bước>`,
+  `sl:x2:collect:<gamble_id>:<bước>`; cập nhật có điều kiện `status = playing AND step = n`, kiểm 1 dòng. Hai 1306 cùng lúc đọc cùng bước ⇒ cùng khoá
+  ⇒ cái sau đọc lại kết quả cái trước; nội dung băm của lần lật không gồm mã đăng nhập (hai socket một người là một lần lật). Hai lệnh thu đọc cùng bước
+  là một lần thu; đọc bước cũ thì điều kiện trượt. Hai lần lật đầu cùng một lượt thắng: chỉ mục `uq_slot_gamble_spin` giữ một.
 - Ký quỹ một tài khoản mỗi phiên (chủ = id phiên), mở trong giao dịch lật đầu như Trên Dưới.
 - Thắng hay thua rút bằng RNG mật mã trong giao dịch, qua cần gạt X2 (§9); gửi lại cùng khoá thì đọc lại bước đã lưu.
 - `cₖ` luôn ≤ 2^53 − 1; trần số lần (Q11) chặn trước.

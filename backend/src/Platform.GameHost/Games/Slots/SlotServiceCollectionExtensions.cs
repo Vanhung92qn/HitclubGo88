@@ -38,6 +38,13 @@ internal static class SlotServiceCollectionExtensions
                 provider.GetRequiredService<TimeProvider>(),
                 new CryptoRandomSource(),
                 provider.GetRequiredService<IConfiguration>()))
+            .AddSingleton(provider => new SlotGambleStore(
+                provider.GetRequiredService<NpgsqlDataSource>(),
+                provider.GetRequiredService<PostgresLedger>(),
+                provider.GetRequiredService<TimeProvider>(),
+                new CryptoRandomSource(),
+                provider.GetRequiredService<IConfiguration>()))
+            .AddHostedService<SlotGambleSweeper>()
             .AddSingleton(provider => new SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()))
             .AddSingleton<SlotBoard>()
             .AddHostedService<SlotJackpotPump>()
