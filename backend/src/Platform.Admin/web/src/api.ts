@@ -480,6 +480,32 @@ export interface AviatorOrder {
   note: string | null
 }
 
+// A real player's bet (V204 adds playerId, the effective label coalesce(label, kind) and its times). status 1 open · 2 cashed out ·
+// 3 lost · 4 refunded; jackpot: won at the crash because its round popped.
+export interface AviatorBet {
+  id: number
+  playerId: number
+  name: string
+  username: string | null
+  label: number
+  panel: number
+  stake: number
+  autoRate: number | null
+  status: number
+  cashRate: number | null
+  won: number | null
+  auto: boolean
+  jackpot: boolean
+  placedAt: string
+  cashedAt: string | null
+}
+
+export interface AviatorShare {
+  playerId: number
+  stake: number
+  won: number
+}
+
 export interface AviatorTable {
   now: string
   round: {
@@ -499,26 +525,25 @@ export interface AviatorTable {
     // The round pops the jackpot (V203): set at its take-off with the crash.
     jackpot: boolean
   } | null
-  bets: Array<{
-    id: number
-    name: string
-    username: string | null
-    label: number | null
-    panel: number
-    stake: number
-    autoRate: number | null
-    status: number
-    cashRate: number | null
-    won: number | null
-    auto: boolean
-    // Won at the crash because the round popped the jackpot: nobody loses there.
-    jackpot: boolean
-  }>
+  bets: AviatorBet[]
+  // The round's real players' shares of its pop (V204): paid by the house, beside the bets' own payouts.
+  shares: AviatorShare[]
   lever: AviatorOrder | null
   pending: { crashRate: number; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
   autoLose: number
   log: Array<AviatorOrder & { id: number; gn: number | null }>
-  history: Array<{ gn: number; crashRate: number; stake: number; won: number; steered: boolean; jackpot: boolean }>
+  history: Array<{
+    gn: number
+    crashRate: number
+    stake: number
+    won: number
+    steered: boolean
+    jackpot: boolean
+    // V204: how many real players bet, the real shares its pop paid, when it settled.
+    players: number
+    jackpotPaid: number
+    endedAt: string
+  }>
   // The jackpot (model A version 2, V203): the pool, and the newest asks — status 1 waiting for the take-off · 2 popped · 3 cancelled,
   // with the reason; shares: how many it was shared to, realShares/realPaid the real players' part, paid by the house.
   jackpot: {
@@ -553,6 +578,88 @@ export async function askAviatorJackpot(id: number, note: string | null): Promis
   return res.ok
     ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The business day so far (V204): the rounds that ended since its start (the admin computes it, Asia/Ho_Chi_Minh). Money in coins;
+// stake and won leave refunded bets out (refunded counts them apart); jackpotPaid is the real players' shares, paid by the house.
+export interface AviatorDay {
+  since: string
+  totals: {
+    rounds: number
+    voided: number
+    pops: number
+    roundsWithBets: number
+    players: number
+    bets: number
+    wins: number
+    losses: number
+    stake: number
+    won: number
+    refunded: number
+    jackpotPaid: number
+    crashSet: number
+    autoLost: number
+  }
+  players: Array<{
+    playerId: number
+    name: string
+    username: string | null
+    label: number
+    rounds: number
+    bets: number
+    wins: number
+    losses: number
+    stake: number
+    won: number
+    refunded: number
+    jackpot: number
+    bestRate: number | null
+    lastAt: string
+  }>
+  // The rounds real players bet in, oldest first (the newest 500).
+  rounds: Array<{
+    gn: number
+    crashRate: number | null
+    jackpot: boolean
+    endedAt: string
+    voided: boolean
+    stake: number
+    won: number
+    players: number
+    jackpotPaid: number
+    steered: boolean
+  }>
+}
+
+// One round by its number (V204), as the history opens it.
+export interface AviatorRoundDetail {
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    closesAt: string
+    flyingAt: string | null
+    crashRate: number | null
+    crashMs: number | null
+    crashAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    jackpot: boolean
+  }
+  bets: AviatorBet[]
+  shares: AviatorShare[]
+  levers: Array<AviatorOrder & { id: number }>
+  pop: { amount: number; askedBy: string; askedAt: string; decidedAt: string | null; shares: number; realShares: number } | null
+}
+
+export async function getAviatorDay(id: number): Promise<Result<AviatorDay>> {
+  const res = await fetch(`/api/admin/games/${id}/aviator-day`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AviatorDay } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getAviatorRound(id: number, gn: number): Promise<Result<AviatorRoundDetail>> {
+  const res = await fetch(`/api/admin/games/${id}/aviator-round/${gn}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AviatorRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getAviatorTable(id: number): Promise<Result<AviatorTable>> {
@@ -670,7 +777,8 @@ export function setTrenDuoiJackpot(stake: number, amount: number): Promise<Resul
   return trenDuoiWrite('/api/admin/tren-duoi/jackpot', 'POST', { stake, amount })
 }
 
-// The live Rồng Hổ board (V102, V104 game.rongho_admin_table). round.status: 1 open · 2 closed (cards shown) · 5 frozen;
+// The live Rồng Hổ board (V102, V104, V105 game.rongho_admin_table): the game's newest round. round.status: 1 open · 2 closed
+// (cards shown) · 3 settled (shown until the next opens) · 5 frozen;
 // dragonCard / tigerCard / gems are null until the round is closed. Gates 1 Rồng · 2 Hổ · 3 Hòa · 4 Rồng Đen · 5 Hổ Đen ·
 // 6 Rồng Đỏ · 7 Hổ Đỏ — their stakes and players are the WALLETS' (real players), never the virtual table's. gems: 1 đen ·
 // 2 đỏ · 3 tím · 4 vàng · 5 xanh. lever: the round's newest set result and jackpot ask (status 1 waiting · 2 applied /
@@ -693,6 +801,26 @@ export interface RongHoLeverPop {
   reason: string | null
   amount: number | null
   shares: number
+  walletShares: number
+  walletWon: number
+}
+
+// A real player of the Rồng Hổ round on the board (V105): label as the player directory's (effLabel), balance = main + safe,
+// pnl = lifetime net over every game; returned (stake included) once the round is settled, null before; jackpot = its share of
+// the round's pop (version 2: paid to the wallet), null without one.
+export interface RongHoBettor {
+  id: number
+  name: string
+  username: string
+  kind: number
+  effLabel: number
+  stake: number
+  returned: number | null
+  gates: Array<{ gate: number; stake: number }>
+  jackpot: number | null
+  balance: number
+  pnl: number
+  ip: string | null
 }
 
 export interface RongHoTable {
@@ -711,6 +839,7 @@ export interface RongHoTable {
     players: number
   } | null
   gates: Array<{ gate: number; stake: number; players: number }>
+  bettors: RongHoBettor[]
   history: Array<{ gn: number; dragonCard: number; tigerCard: number; gems: number[]; popped: boolean }>
   pending: { coupKind: number | null; dragonCard: number | null; tigerCard: number | null; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
   lever: { result: RongHoLeverResult | null; pop: RongHoLeverPop | null } | null
@@ -1221,6 +1350,109 @@ export interface SlotBoard {
   recent: SlotRecentSpin[]
   recentBots: SlotRecentSpin[]
   orders: SlotOrderRow[]
+}
+
+// The watch (V174, GET /api/admin/slots/watch): the people only, never a bot. "houseNet" is the bets less what the spins paid,
+// the jackpot's pops included: above 0 the house kept money. A player's "net" is theirs: above 0 they won.
+export interface SlotJackpot {
+  stake: number
+  seed: number
+  amount: number
+}
+
+export interface SlotGameTile {
+  gameId: number
+  open: boolean
+  botsOn: boolean
+  autoLoseBp: number
+  jackpots: SlotJackpot[]
+}
+
+export interface SlotLiveSpin {
+  id: number
+  stake: number
+  bet: number
+  symbols: number[]
+  won: number
+  jackpotWon: number
+  source: number
+  at: string
+}
+
+export interface SlotLivePlayer {
+  playerId: number
+  username: string
+  displayName: string | null
+  test: boolean
+  gameId: number
+  spins: number
+  bet: number
+  paid: number
+  net: number
+  lastAt: string
+  recent: SlotLiveSpin[]
+}
+
+export interface SlotPeriodNumbers {
+  spins: number
+  players: number
+  bet: number
+  paid: number
+  houseNet: number
+}
+
+// A day rolled up keeps its spins and nets, not its bets: bet and paid are null for it.
+export interface SlotPeriodDay {
+  day: string
+  rolled: boolean
+  spins: number
+  players: number
+  bet: number | null
+  paid: number | null
+  houseNet: number
+}
+
+export interface SlotPeriodGame extends SlotPeriodNumbers {
+  gameId: number
+}
+
+// Everyone who spun in the span (the 300 who spun the most). bet and paid count only the days not rolled up, null when
+// all of theirs are; lastAt is a raw spin's, null likewise.
+export interface SlotPeriodPlayer {
+  playerId: number
+  username: string
+  displayName: string | null
+  test: boolean
+  games: number[]
+  spins: number
+  bet: number | null
+  paid: number | null
+  net: number
+  lastAt: string | null
+}
+
+export interface SlotPeriod {
+  rolledUpDay: string | null
+  totals: SlotPeriodNumbers
+  days: SlotPeriodDay[]
+  games: SlotPeriodGame[]
+  players: SlotPeriodPlayer[]
+}
+
+export interface SlotWatch {
+  now: string
+  today: string
+  games: SlotGameTile[]
+  // botsByGame: bots spinning now, by game id ("199"); a game none spins is not listed.
+  live: { botsActive: number; botsByGame: Record<string, number>; players: SlotLivePlayer[] }
+  todayByGame: SlotPeriodGame[]
+  period: SlotPeriod
+}
+
+// game: one mini slot, or undefined for all three; from, to: yyyy-MM-dd business days, at most 92 of them.
+export async function getSlotWatch(game: number | undefined, from: string, to: string): Promise<Result<SlotWatch>> {
+  const res = await fetch(`/api/admin/slots/watch?${game ? `game=${game}&` : ''}from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SlotWatch } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // from, to: yyyy-MM-dd business days, at most 62 of them.

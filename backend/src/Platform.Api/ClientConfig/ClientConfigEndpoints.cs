@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Primitives;
 using Npgsql;
 using Platform.Infrastructure.Games.TrenDuoi;
+using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Persistence;
@@ -38,7 +39,12 @@ public static class ClientConfigEndpoints
         var tableSlots = TableServers.ParseSlots(builder.Configuration[TableServers.ServersKey], builder.Configuration[TableServers.SlotKey]);
         builder.Services.AddSingleton(new BootReplies(origin, tableSlots));
         var jackpots = JackpotSwitch.On(builder.Configuration);
-        builder.Services.AddSingleton(provider => new PublicJackpots(jackpots, new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()), new SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>())));
+        builder.Services.AddSingleton(provider =>
+        {
+            var dataSource = provider.GetRequiredService<NpgsqlDataSource>();
+            return new PublicJackpots(
+                jackpots, new JackpotStore(dataSource), new SlotPoolReader(dataSource), new AviatorHistoryStore(dataSource, PublicJackpots.AviatorGameId));
+        });
         return builder;
     }
 
@@ -76,10 +82,7 @@ public static class ClientConfigEndpoints
         IReadOnlyList<JackpotEntry> stakes;
         try
         {
-            if (jackpots.Games.Count > 0)
-            {
-                pools = await jackpots.Store.ReadPoolsAsync(jackpots.Games, http.RequestAborted);
-            }
+            pools = await jackpots.ReadPoolsAsync(http.RequestAborted);
 
             slots = await jackpots.Slots.ReadAsync(http.RequestAborted);
             stakes = [.. (await trenDuoi.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(TrenDuoiOptions.GameId, "206", pool.Stake, pool.Amount))];

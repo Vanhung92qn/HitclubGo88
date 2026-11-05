@@ -147,6 +147,75 @@ Cột `slot_spin.outcome_from` ghi nguồn kết quả (1 RNG, 2 ép, 3 auto-thu
 
 Hàm ghi và đọc cho trang admin là `SECURITY DEFINER`, thuộc vai trò `NOLOGIN` riêng theo V140: `result_setter` ghi, `admin_board_reader` đọc.
 
+### 8.1 Trang admin Mini Slot (V174, chủ dự án duyệt 2026-11-05)
+
+Yêu cầu: "admin đừng rối quá ... theo dõi được người chơi, ai đang chơi đang quay ăn thua sao ... tổng trò đó lãi lỗ trong ngày tuần
+tháng". Góp ý sau đó:
+- "hiển thị rõ ràng user nào đang chơi đang quay, lãi lỗ";
+- "AUTO thua ... để mục Auto thua";
+- "chữ số các kiểu to hơn xíu, font dễ nhìn hơn, icon ... không đẹp";
+- "không cần chia ra Theo Dõi và chỉnh cầu".
+
+**Một trang, không chia tab.** Trên cùng là hàng chọn game: Cả 3 game, Mini Poker, Kim Cương, Dragon Ball. Mỗi ô có một huy
+hiệu màu của game với một ký hiệu rõ nét:
+- Mini Poker: K♥ và A♠;
+- Kim Cương: viên kim cương xanh;
+- Dragon Ball: Goku;
+- Cả 3 game: hình lưới.
+
+Ảnh menu sảnh có chữ in sẵn, thu nhỏ thì nhoè, nên đã bỏ. Trang đọc `GET /api/admin/slots/watch?game=&from=&to=` mỗi 5 giây
+(thiếu `game` là cả 3 game; tối đa 92 ngày). Bên dưới là các khối, theo thứ tự:
+
+1. **Đang chơi**: người có lượt quay trong 5 phút qua (`SlotAdmin.PlayingWithin`).
+   - Mỗi (người, game) là một thẻ: tên, game và mức cược, lượt / cược / trả từ 0h hôm nay, **ăn/thua hôm nay**, hình lượt
+     quay cuối.
+   - Chấm xanh nhấp nháy khi lượt cuối dưới 20 giây ("Đang quay"). Bấm thẻ mở 20 lượt gần nhất.
+   - Nút **Đặt lệnh** trên thẻ chuyển sang game đó, điền sẵn tên vào ô đặt lệnh và cuộn tới đó.
+   - Bot chỉ được đếm (`botsActive`, `botsByGame`).
+2. **Lãi lỗ của nhà cái**:
+   - Kỳ: Hôm nay · Hôm qua · Tuần này (từ thứ Hai) · Tháng này (từ ngày 1) · Từ … Đến. Ngày theo giờ Việt Nam: SPA gửi ngày,
+     `SlotAdmin.WatchAsync` đổi thành mốc thời gian bằng `BusinessCalendar` (quy tắc 14), SQL không đổi múi giờ.
+   - Năm ô số: **nhà cái lãi/lỗ** (tổng cược trừ trả thưởng, kể cả tiền nổ hũ), tổng cược, trả thưởng, số người, số lượt.
+   - Biểu đồ cột lãi lỗ từng ngày khi kỳ dài hơn 1 ngày, có dạng bảng. Ở "Cả 3 game" thêm bảng theo game.
+3. **Chỉnh cầu**, chỉ khi chọn một game (ở "Cả 3 game" không có):
+   - hũ từng mức;
+   - lệnh cho lượt kế tiếp, có nút chọn nhanh người đang chơi game đó;
+   - bot quay hũ (§12);
+   - lệnh đã đặt.
+
+   Đọc bảng cũ `GET /api/admin/slots/{id}/board` của hôm nay, mỗi 5 giây.
+4. **Người chơi trong kỳ**: mọi người đã quay trong kỳ (300 người quay nhiều nhất), với game đã chơi, lượt, cược, trả, ăn/thua,
+   lần quay cuối. Tìm theo tên; xếp theo ăn nhiều nhất, thua nhiều nhất hoặc quay nhiều nhất; hiện 20 người, bấm để xem hết.
+
+Chữ và số:
+- Số dùng font Inter của admin, chữ số đều cột (`tabular-nums`), thay font máy chữ.
+- Mọi cỡ chữ lên một bậc; các số chính (lãi/lỗ, ô số, ăn/thua) lên hai bậc.
+
+Màu theo phía nhà cái: xanh là nhà cái lãi, đỏ là nhà cái lỗ (người chơi "Ăn" hiện đỏ). Bộ màu đã chạy qua bộ kiểm palette ở theme
+sáng và hai theme tối.
+
+**Auto thua không nằm ở trang này** (chủ dự án: "AUTO thua không cần để vào trang chỉnh cầu, để mục Auto thua").
+- Ba game nằm trong mục Auto thua chung với các game khác (`AutoLose.tsx`).
+- Mục đó đọc `autoLoseBp` từ watch và ghi qua `POST /api/admin/slots/{id}/auto-lose`.
+- Cần gạt vẫn là `game.slot_lever.auto_lose_bp`, không phải `game.result_control` của các game khác.
+- Khối Chỉnh cầu chỉ hiện nhãn "Auto thua x%".
+
+Số liệu chỉ tính người chơi (`identity.player.kind <> 2`), tài khoản thử có nhãn TEST (`is_test_account` hoặc nhãn 6). Ba hàm
+đọc của V174, cùng một câu lệnh nên cùng một ảnh chụp:
+
+| Hàm | Trả về |
+|---|---|
+| `game.admin_slot_games()` | mỗi game: mở/đóng, bot bật/tắt, auto thua, các hũ |
+| `game.admin_slot_live(game, đầu ngày, từ lúc)` | người đang chơi, số bot đang quay (tổng và theo game) |
+| `game.admin_slot_period(game, ngày[], từ[], tới[])` | tổng, từng ngày, từng game, từng người (`players`) |
+
+Ngày đã nén (`report.horizon()`, `THIET-KE-P7B.md` §6.3) đọc từ `report.player_day`: còn số lượt và lãi lỗ, không còn tổng
+cược. Dòng thô của ngày đó (còn hay đã xoá) không bao giờ được đọc, nên không đếm hai lần. Ngày đó có `rolled = true`, `bet`
+và `paid` là null.
+
+Nhịp đọc nằm trong trần 60 yêu cầu/phút của admin: watch mỗi 5 giây, cộng bảng của game đang chọn mỗi 5 giây (tối đa 24
+yêu cầu/phút). Tab trình duyệt bị ẩn thì không đọc.
+
 ## 9. Đối soát, nén, lịch sử
 
 - Đối soát (`LedgerReconciler.Slots.cs`): mỗi lượt khớp đúng giao dịch sổ của nó; số dư mỗi hũ = Σ(`C` + `T` − `J`); ba bút toán đúng công thức §5.

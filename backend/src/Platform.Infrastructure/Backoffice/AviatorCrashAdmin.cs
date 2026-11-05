@@ -49,6 +49,29 @@ public sealed class AviatorCrashAdmin(NpgsqlDataSource dataSource, IConfiguratio
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
+    /// <summary>
+    /// The rounds that ended since <paramref name="since"/> — the start of the business day, which the caller computes with the business
+    /// calendar (CLAUDE.md rule 14) — as one JSON document built by the read-only V204 gate: totals, each player, the rounds bet in.
+    /// </summary>
+    public async Task<string> DayAsync(short gameId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.aviator_admin_day($1, $2)::text", connection);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>Round <paramref name="gn"/> as the page opens it (V204): its bets and players, its real shares, its lever orders, its pop; null when there is none.</summary>
+    public async Task<string?> RoundAsync(short gameId, long gn, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.aviator_admin_round($1, $2)::text", connection);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Sets the crash of the round running to <paramref name="crashRate"/>, in whole hundredths; the caller checks it is one (<see cref="CrashLevers.IsCrashRate"/>).</summary>
     public async Task<AviatorCrashSetOutcome> SetAsync(
         short gameId, int crashRate, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)

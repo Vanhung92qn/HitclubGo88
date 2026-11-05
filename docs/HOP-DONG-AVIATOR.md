@@ -258,4 +258,6 @@ trả rỗng.
 - Lệnh trả vì ván nổ (`aviator_bet.jackpot`) không gửi `1952`/`1955`: client tự vẽ lúc `907`. `902` hiện chúng (và khách ảo chưa rút)
   thắng ở điểm nổ.
 - `uid` trong `Jws`, `ps` là chuỗi, như danh sách cược; client so `==` lỏng (CT:256, DM:174).
-- Không làm: `317` ở socket sảnh (biểu tượng hũ trên ô game), như mọi game hũ khác.
+- Không làm: `317` ở socket sảnh (biểu tượng hũ trên ô game), như mọi game hũ khác. Nhãn số dưới biểu tượng lấy từ `jackpot/all` lúc
+  client khởi động (`BEConfigLoaderView.ts:462-473`, `FullScreenGameItemView.ts:180-186`; ô `ico_sunphung.prefab` có `gameID` 506): API trả
+  dòng `{"gameId":506,"gameName":"506","betting":0,"balance":…}` với số hũ như game đã kể (`THIET-KE-AVIATOR.md` §17.4).

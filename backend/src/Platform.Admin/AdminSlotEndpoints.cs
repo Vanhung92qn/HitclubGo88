@@ -15,13 +15,18 @@ public static class AdminSlotEndpoints
     public const string AutoLosePath = "/api/admin/slots/{id:int}/auto-lose";
     public const string OrderPath = "/api/admin/slots/{id:int}/order";
     public const string BotsPath = "/api/admin/slots/{id:int}/bots";
+    public const string WatchPath = "/api/admin/slots/watch";
 
     /// <summary>The widest span of business days a board reads.</summary>
     private const int BoardMostDays = 62;
 
+    /// <summary>The widest span of business days a watch reads: a quarter.</summary>
+    private const int WatchMostDays = 92;
+
     public static WebApplication MapAdminSlotEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+        app.MapGet(WatchPath, GetWatchAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(BoardPath, GetBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AutoLosePath, SetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(OrderPath, OrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -46,6 +51,37 @@ public static class AdminSlotEndpoints
 
         var result = await slots.SetBotsAsync((short)id, enabled, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
         return Answer(result);
+    }
+
+    // The page's watch (V174): one game, or every mini slot without ?game; the business days from..to, both given.
+    private static async Task<IResult> GetWatchAsync(HttpContext http, BackofficeAuth auth, SlotAdmin slots, TimeProvider time, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var query = http.Request.Query;
+        short? game = null;
+        if (!string.IsNullOrEmpty(query["game"]))
+        {
+            if (!int.TryParse(query["game"], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || SlotMachines.Of(id) is null)
+            {
+                return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+            }
+
+            game = (short)id;
+        }
+
+        if (!DateOnly.TryParseExact(query["from"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
+            || !DateOnly.TryParseExact(query["to"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
+            || to < from
+            || to.DayNumber - from.DayNumber >= WatchMostDays)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Results.Content(await slots.WatchAsync(game, time.GetUtcNow(), from, to, ct).ConfigureAwait(false), "application/json");
     }
 
     private static async Task<IResult> GetBoardAsync(int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, CancellationToken ct)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Games.Aviator;
+using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 
 namespace Platform.Admin;
@@ -36,6 +37,8 @@ public static class AdminGameEndpoints
     public const string RongHoTablePath = "/api/admin/games/{id:int}/rongho-table";
     public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
     public const string AviatorCrashPath = "/api/admin/games/{id:int}/aviator-crash";
+    public const string AviatorDayPath = "/api/admin/games/{id:int}/aviator-day";
+    public const string AviatorRoundPath = "/api/admin/games/{id:int}/aviator-round/{gn:long}";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
     public const string LoDeResultPath = "/api/admin/games/{id:int}/lode-result";
     public const string LoDeExposurePath = "/api/admin/games/{id:int}/lode-exposure";
@@ -99,6 +102,8 @@ public static class AdminGameEndpoints
         app.MapGet(AviatorTablePath, GetAviatorTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AviatorCrashPath, SetAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(AviatorCrashPath, ClearAviatorCrashAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AviatorDayPath, GetAviatorDayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AviatorRoundPath, GetAviatorRoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(LoDeBoardPath, GetLoDeBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(LoDeResultPath, SetLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -686,6 +691,50 @@ public static class AdminGameEndpoints
         }
 
         return Results.Content(await aviator.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // The business day so far: who bet, what each one won or lost. Superadmin, as the board: a round's bets beside its crash.
+    private static async Task<IResult> GetAviatorDayAsync(
+        int id, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        var refused = await AviatorBoardRefusalAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
+        return Results.Content(await aviator.DayAsync((short)id, since, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // One round by its number, as the page opens it from the history.
+    private static async Task<IResult> GetAviatorRoundAsync(int id, long gn, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, CancellationToken ct)
+    {
+        var refused = await AviatorBoardRefusalAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var round = gn >= 1 ? await aviator.RoundAsync((short)id, gn, ct).ConfigureAwait(false) : null;
+        return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
+    }
+
+    // The board's gate: a session, a superadmin, Aviator's gid; null when the read may go on.
+    private static async Task<IResult?> AviatorBoardRefusalAsync(int id, HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        return id != AviatorGameId ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : null;
     }
 
     private static async Task<IResult> SetAviatorCrashAsync(int id, HttpContext http, BackofficeAuth auth, AviatorCrashAdmin aviator, CancellationToken ct)
