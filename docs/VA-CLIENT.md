@@ -349,6 +349,33 @@ thay đổi người thấy (gồm bỏ che "Giấu Mặt" cho trang đang xem �
 Kiểm: bài test server (bảy game) + chạy client thật trên production sau phát hành — mỗi game vào giữa ván, ảnh chụp có lưng bài /
 bài trên bàn / đồng hồ, rời bàn được ngay, ván sau được chia. Ghi kết quả ở đây khi xong.
 
+## Hoạt cảnh — vá client #23: 189 clip lấy lại khung khoá từ bản build gốc (2026-11-05, nhánh `anim/curves` = `d0e7d8bc` trên `4baad18e` — phát hành 2026-11-05: `30bd8de305b30323 → a261c130b9bce68b`; client `main` tua tới `d0e7d8bc`)
+
+Chủ dự án (2026-11-05): "background nền khi phượng bay nó không di chuyển, như sunwin tôi thấy nó trôi". Lỗi của bản dịch ngược, không
+phải của server, và không riêng Aviator.
+
+- **Gốc lỗi:** bản build gốc lưu clip hoạt cảnh dạng CCON: tài liệu JSON + một khối nhị phân; mỗi `cc.RealCurve` giữ khung khoá trong khối
+  đó (`bytes`: `TypedArrayRef`, offset + length). Tệp `.anim` dựng lại giữ tài liệu JSON và các `TypedArrayRef` nhưng **không** giữ khối,
+  nên trong editor mọi đường cong như vậy có 0 khung khoá: clip chạy mà không gì chuyển động. Ở Aviator: cảnh chỉ gắn
+  `AviatorBackgroundController_3` (`BGController`), nó bật/tắt `Animation` của sáu prefab `bg_sunphung_1..6` theo `isFlying()`; liên kết
+  (`targetOverrides`) đúng, clip `bg_sunphung_N_1` 30 s lặp, nhưng track `position` của node `bg` có 0 khung khoá. Bản gốc: x 780 → −780.
+- **Phạm vi:** 189 clip, 15.493 đường cong, mọi đường hỏng đều là `RealCurve`: qilin 36, cc30-natra 23, cc30-ongdo 22, Rồng Hổ 18,
+  volta_game 15, cc30-fish4 13, Aviator 11, cc30-haunted-pumpkins 11, các slot cc30 khác, volta_balance 9, base-card-game 2, cc-common 2,
+  base 1, sportbook 1. Cả 189 có `.cconb` gốc trong bundle `C:\ToolDucAssetCocosCreator\in\sunwin_hockey\…\bundles` (bản tải gốc
+  của bundle mà client dựng lại từ đó; ngoài repo).
+- **Sửa:** `tools/restore-anim-curves.py` (mới, repo client) đọc `.cconb` gốc theo uuid của clip, đòi tài liệu JSON gốc có đúng các đường
+  cong với đúng offset/length, giải mã từng đường như Creator 3.6.3 ghi (`cocos/core/curves/curve.ts`: `[serializeTag]`,
+  `saveRealKeyFrameValue`) và ghi lại dạng JSON của editor (`_times`, `_values`, `preExtrapolation`, `postExtrapolation`). Mọi thứ khác
+  trong tệp giữ nguyên; clip nào không khớp bản gốc thì để nguyên và báo.
+- **Kiểm:** `--verify <build>` so khối nhị phân của mọi clip có bản gốc trong bản build mới với bản gốc, từng byte. Trước vá: 101 trùng,
+  189 lệch (chính là 189 clip hỏng; 101 clip lành trùng chứng minh phép so nhìn thấy dữ liệu). Sau vá, build lại: **290 trùng, 0 lệch**.
+- **Chưa kiểm trên client thật:** cần phát hành rồi mở Sun Phụng xem nền trôi khi bay; nên xem thêm Rồng Hổ và vài slot cc30, vì hoạt
+  cảnh của chúng cũng sẽ chạy như bản gốc từ lần phát hành này.
+- **Phát hành (lead, 2026-11-05):** build sạch `d0e7d8bc` (`dirty: false`, 29 phút) ⇒ `--verify`: 290 trùng, 0 lệch. Builder báo 2 lỗi
+  `cc30-xi-hoang-gia-3966/…/cards.plist` — có sẵn từ các bản build trước (01/11, 03/11), không do vá này. Bản đang phục vụ: tải
+  `aviator/import/af/af6f61a8-….0fa6d.cconb` (`bg_sunphung_1_1`) từ `https://varder4.online/` ⇒ sha256 trùng bản build và bản gốc. Xem
+  bằng mắt (nền trôi khi bay, Rồng Hổ, slot cc30) để chủ dự án.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

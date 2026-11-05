@@ -77,6 +77,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Hoạt cảnh của client: 189 clip mất khung khoá lúc dịch ngược, vá client #23 (Aviator báo trước)
+
+- **Việc:** chủ dự án báo nền Sun Phụng đứng im khi phượng bay. Gốc lỗi ở bản dịch ngược, không ở server: khối nhị phân giữ khung khoá
+  của `cc.RealCurve` không được chép, 189 clip trong toàn client chạy mà không chuyển động. Chi tiết, phạm vi, cách kiểm: `VA-CLIENT.md` #23.
+- **Tệp:** repo client nhánh `anim/curves` (`d0e7d8bc`): `tools/restore-anim-curves.py` (mới) + 189 tệp `.anim`. Không đụng mã TS, prefab,
+  `.meta`.
+- **Kiểm:** build lại, khối nhị phân của 290/290 clip có bản gốc trùng bản gốc từng byte (trước vá 189 lệch).
+- **Phát hành (lead):** chủ dự án duyệt "phát hành ngay" (chế độ tự động chặn lệnh khi lead tự chạy). Build sạch `d0e7d8bc`, `--verify` 290/290,
+  `tools/vps.sh client … --without-staging --by owner` từ clone sạch (thư mục `C:\SourceCode` có tệp chưa track nên công cụ từ chối):
+  `30bd8de305b30323 → a261c130b9bce68b`, 215 đối tượng mới. Clip nền Sun Phụng tải từ site thật trùng sha256 bản gốc. Client `main` tua
+  `4baad18e → d0e7d8bc`. Chưa xem bằng mắt trên client thật.
+- **Cạm bẫy:** (a) `null` trong `_backgroundAnims` của cảnh không phải lỗi: liên kết tới component trong prefab lồng nằm ở
+  `targetOverrides` của cảnh, Cocos điền lúc chạy. (b) Tạo tài khoản thử trên production bị chặn tự động lần này, nên chẩn đoán bằng đọc
+  cảnh, prefab, clip và mã engine thay vì đo trên trình duyệt. (c) Bộ đệm engine chung của máy (`%TEMP%\CocosCreator\3.6.3\builder\engine`)
+  đã được dựng lại hôm 02/11; bản build này mất 30 phút vì nhập lại 189 clip.
+
+---
+
 ## 2026-11-05 — Hũ bản 2 + Rồng Hổ lên production (`0a78507`, bước 3 của plan)
 
 - **Deploy**:
