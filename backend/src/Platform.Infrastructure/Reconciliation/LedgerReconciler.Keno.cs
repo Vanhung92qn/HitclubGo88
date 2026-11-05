@@ -97,7 +97,16 @@ public sealed partial class LedgerReconciler
                 var balls = Draw.Of(round.Balls.Select(ball => (int)ball));
                 var given = RoundRules.Settle(balls, round.Bets, round.Tickets).Players.ToDictionary(player => player.PlayerId, player => player.Returned);
                 var wrong = round.Stored.Where(stored => given.GetValueOrDefault(stored.Key, -1) != stored.Value).ToList();
-                if (wrong.Count > 0)
+                if (Jackpots.Hit(balls, round.Tickets) is { Count: > 0 } jackpots)
+                {
+                    // The rules pay such a ticket nothing and the stored return agrees: only this tells that a jackpot ticket was hit in full
+                    // while the jackpots do not pop — what the close never draws.
+                    detail = string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Keno round {id} on {balls}: ticket {jackpots[0].Ticket.TicketId} of player {jackpots[0].Ticket.PlayerId} hits a jackpot in full "
+                        + $"({jackpots.Count} such tickets) while the jackpots do not pop: the rules paid it nothing");
+                }
+                else if (wrong.Count > 0)
                 {
                     detail = string.Create(
                         CultureInfo.InvariantCulture,

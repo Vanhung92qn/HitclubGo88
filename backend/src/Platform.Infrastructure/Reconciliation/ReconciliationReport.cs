@@ -477,6 +477,7 @@ public enum ReconciliationCheck
     /// <summary>
     /// What each player of a Keno round settled lately stores as its return is what the game's rules give for its side bets, tickets and
     /// the round's ten balls: the other checks compare the money with the stored returns; only this one says whether those returns are the balls'.
+    /// And the balls hit no jackpot ticket in full: the rules pay such a ticket nothing, so its stored return would agree.
     /// </summary>
     KenoRoundGotWhatItsBallsSay,
 }

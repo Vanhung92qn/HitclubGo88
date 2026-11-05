@@ -107,6 +107,26 @@ public sealed class KenoReconciliationTests(PostgresFixture fixture)
         Assert.Equal(played.Settled.Id, violation.Subject);
     }
 
+    /// <summary>
+    /// Balls rewritten behind the books to hit a six-number ticket in full: the rules pay such a ticket nothing and its stored return (0)
+    /// agrees — only the check that the balls hit no jackpot ticket can tell (the adversarial review of step C).
+    /// </summary>
+    [Fact]
+    public async Task A_settled_round_whose_balls_hit_a_jackpot_ticket_in_full_is_reported()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await KenoWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.BettingAsync(lease, Ct);
+        await world.BuyAsync(round.Id, player, Ct, KenoWorld.Line(1, 10_000, 1, 2, 3, 4, 5, 6));
+        await world.CloseAndSettleOnAsync(lease, round.Id, [21, 22, 23, 24, 25, 26, 27, 28, 29, 30], Ct);
+        await RewriteAsync(db, $"UPDATE game.keno_round SET balls = ARRAY[1,2,3,4,5,6,31,32,33,34]::smallint[] WHERE id = {round.Id}");
+        var (reconciler, log) = CreateReconciler(db);
+
+        AssertOnly(await reconciler.RunAsync(Ct), log, ReconciliationCheck.KenoRoundGotWhatItsBallsSay, round.Id);
+    }
+
     [Fact]
     public async Task A_settled_round_whose_ledger_did_not_move_as_its_positions_say_is_reported()
     {

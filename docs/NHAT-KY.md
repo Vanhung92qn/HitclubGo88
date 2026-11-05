@@ -29,6 +29,11 @@ Mục mới nhất ở trên cùng.
 - **Đột biến (C + D, 9/9 đỏ, khôi phục kiểm băm sha256):** ④ quyết toán bỏ vé (2 bài) · ⑤ mua vé bỏ `FOR SHARE` (bài đua "lệnh đến lúc đang khoá") · ⑥ mua vé bỏ
   kiểm `closes_at` · ⑦ phát lại thu tiền lần nữa (UNIQUE chặn, bài đỏ vì ném lỗi) · ⑧ trần cùng bộ số chỉ tính lệnh hiện tại · ⑩ đối soát bỏ tiền vé khỏi escrow ván
   sống · ⑨ bàn pha 0–2 đi cùng hàng có `br` · ⑪ auto thua lấy `HouseNet` nhỏ nhất (bài cược Tài + Xỉu đòi đúng tổng 205) · ⑫ đọc `result_control` lỗi vẫn ép.
+- **Soát đối kháng (1 vòng, tác tử đọc độc lập, chỉ đọc):** không lỗi cao/trung bình trên đường tiền (đua khoá ↔ lô/đơn, phát lại, khoá chống trùng, thứ tự khoá,
+  sau `COMMIT`, V241 so V201 đều đã soát). Ba lỗi thấp, đã xử: (1) đối soát **im** khi bi của ván đã quyết toán trúng trọn một vé hũ — luật trả 0 và `returned` lưu
+  cũng 0 nên khớp ⇒ thêm điều kiện `Jackpots.Hit` vào `KenoRoundGotWhatItsBallsSay` + bài `A_settled_round_whose_balls_hit_a_jackpot_ticket_in_full_is_reported`
+  (đột biến bỏ điều kiện ⇒ đỏ); (2) doc "từ chối không ghi gì" sai — đơn bị từ chối có thể mở tài khoản ký quỹ rỗng ngoài giao dịch (như lô cược; nén dọn) ⇒
+  sửa doc; (3) ván kẹt nếu quyết toán từ chối vì trúng hũ (trigger cấm 2 → 5) ⇒ ghi rủi ro §8 + chú thích ở mã, gỡ bằng migration tay. Lưu ý gộp V241 ghi §8.
 - **Cạm bẫy:** (1) `KenoWorld.ShiftAsync` phải dời cả `bought_at`/`placed_at`/`first_bet_at` của ván — chỉ dời giờ ván thì phép kiểm "vé mua trước giờ khoá" kêu oan
   (bắt được ngay ở lần chạy đầu). (2) Trigger `BEFORE` chặn trước CHECK: ghi bi lúc đóng băng trả `GAM02`, không phải `23514`. (3) Thêm một loại nén ⇒
   `LedgerCompactionTests` (danh sách số ván theo loại) và `LiveMigrationTests` (danh sách migration, 4 dòng) phải sửa dòng — lead gộp sẽ gặp xung đột ở đúng các dòng này

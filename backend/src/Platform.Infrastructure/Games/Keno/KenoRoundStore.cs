@@ -610,6 +610,8 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
         }
 
         // The close never draws balls that hit a jackpot ticket in full while the jackpots do not pop: such a ticket would be paid nothing.
+        // A brake that fails closed (CLAUDE.md rule 16) — and a round stopped here has no way out but an operator's hand: the trigger lets a
+        // closed round go nowhere but settled, and the game opens no round while it is live (docs/THIET-KE-KENO.md §8).
         if (outcome.Tickets.FirstOrDefault(ticket => ticket.Jackpot is not null) is { } jackpot)
         {
             throw new KenoEscrowMismatchException(roundId, $"ticket {jackpot.Ticket.TicketId} hits a jackpot in full while the jackpots do not pop");
@@ -1070,7 +1072,8 @@ public sealed class KenoRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
     /// decides on what was read: an order whose tickets are all already the player's, the same, is a resend — answered as bought, nothing
     /// taken —, one that reaches an index bought as another ticket is refused, and the rest of the rules follow. Bought, the tickets, the
     /// position and the sets to save are written with the postings. Resend an order whose outcome was not known with the SAME request id:
-    /// what the first attempt applied is read back. A refusal moved nothing and wrote nothing.
+    /// what the first attempt applied is read back. A refusal moved nothing and wrote nothing of the round — at most it opened the round's
+    /// escrow account, empty, before its transaction (as a bet batch does): a compaction sweeps such an account.
     /// </summary>
     public async Task<KenoTicketOutcome> BuyTicketsAsync(KenoTicketRequest request, GateLimits limits, CancellationToken cancellationToken)
     {

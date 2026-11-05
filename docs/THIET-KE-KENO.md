@@ -396,7 +396,12 @@ Mỗi bước xong ghi `NHAT-KY.md`. Không gộp main, không deploy, không m�
 - **`remains` khác ba game kia:** chép nguyên `BetAdmission` của Roulette là khoá cược cả ván sau một lần từ chối — test riêng.
 - **`er` lệch một mục** là lệch cả bảng luật client: `keno-diff` + khung vàng.
 - **Client chưa có số đo live:** thời lượng, tỷ lệ, trần là đề xuất.
-- **Năm hàm nén** cùng được các làn đợt 6 thay ⇒ lead dựng lại chuỗi lúc gộp.
+- **Năm hàm nén** cùng được các làn đợt 6 thay ⇒ lead dựng lại chuỗi lúc gộp: migration nén chạy sau cùng phải mang đủ nhánh mọi game, không thì game bị mất
+  nhánh gặp LDG07 và N3 đỏ (soát đối kháng bước C).
+- **Ván kẹt không lối ra (đã biết, chấp nhận — phanh hỏng thì đóng):** nếu bi của một ván đã khoá trúng trọn một vé hũ (lỗi, hoặc sửa DB tay) thì quyết toán từ chối
+  (vé đó sẽ được trả 0) và trigger không cho 2 → 5 ⇒ ván đứng ở "đã khoá", game 415 không mở ván mới. Câu khoá không bao giờ rút bộ bi như vậy (né mọi vé hũ; set kết
+  quả trúng hũ bị huỷ; không né được thì đóng băng hoàn tiền); đối soát báo `KenoRoundGotWhatItsBallsSay` nếu có. Gỡ: migration tay của người vận hành (đổi bi hoặc
+  chuyển ván sang hoàn tiền) — không có nút ở trang admin.
 - **Tài nguyên test dùng chung:** timeout `CREATE DATABASE` thì chạy lại, đừng coi là đỏ; 12 bài đỏ có sẵn trên `main` (11 bài hũ 40 tr/50 tr, `CardDealLeversTests`)
   không phải của làn này.
 
