@@ -727,8 +727,9 @@ export async function clearRongHoResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Trên Dưới's page (V183 game.trenduoi_admin_board). The board never holds a stored next card nor the game's guess for a
-// timeout; a step's `drawn` is the card a lever replaced, history only. Amounts are whole coins; times are ISO instants.
+// Trên Dưới's page (V184 game.trenduoi_admin_board, trenduoi_admin_period). The board never holds a stored next card nor the
+// game's guess for a timeout; a step's `drawn` is the card a lever replaced, history only. People and bots (kind 2) apart.
+// Amounts are whole coins; times are ISO instants.
 export interface TrenDuoiStep {
   step: number
   dir: number
@@ -780,12 +781,25 @@ export interface TrenDuoiPlayerDay {
   lastAt: string
 }
 
+export interface TrenDuoiPool {
+  stake: number
+  seed: number
+  contributeBp: number
+  amount: number
+  pendingAmount: number | null
+  popOrder: { id: number; by: string; at: string } | null
+  pops: number
+  botSessionsToday: number
+  botContributedToday: number
+}
+
 export interface TrenDuoiBoard {
   now: string
   open: boolean
   leversOn: boolean
+  botsOn: boolean
   autoLosePercent: number
-  pools: Array<{ stake: number; seed: number; contributeBp: number; amount: number; pendingAmount: number | null; pops: number }>
+  pools: TrenDuoiPool[]
   sessions: TrenDuoiOpenSession[]
   players: TrenDuoiPlayerDay[]
   day: {
@@ -803,12 +817,22 @@ export interface TrenDuoiBoard {
     steered: number
     auto: number
   }
+  bots: {
+    open: number
+    sessions: number
+    players: number
+    staked: number
+    returned: number
+    pops: number
+    recent: Array<{ sessionId: number; username: string; name: string | null; stake: number; credit: number; status: number; step: number; jackpotWon: number | null; popOrder: boolean; at: string }>
+  }
   hours: Array<{ hour: number; sessions: number; staked: number; returned: number }>
-  pops: Array<{ sessionId: number; username: string; effLabel: number; stake: number; amount: number; at: string }>
+  pops: Array<{ sessionId: number; username: string; effLabel: number; bot: boolean; ordered: boolean; stake: number; amount: number; at: string }>
   recent: Array<{
     sessionId: number
     playerId: number
     username: string
+    name: string | null
     effLabel: number
     stake: number
     credit: number
@@ -819,6 +843,29 @@ export interface TrenDuoiBoard {
     endedAt: string | null
     steps: Array<{ dir: number; card: number; steered: boolean; auto: boolean; after: number; jackpot: number | null }>
   }>
+}
+
+export interface TrenDuoiPeriod {
+  rolledUpDay: string | null
+  totals: { sessions: number; players: number; staked: number; returned: number; jackpots: number }
+  days: Array<{ day: string; rolled: boolean; sessions: number; players: number; staked: number; returned: number }>
+  players: Array<{
+    playerId: number
+    username: string
+    name: string | null
+    effLabel: number
+    days: number
+    sessions: number
+    staked: number
+    returned: number
+    jackpots: number | null
+    lastAt: string | null
+  }>
+}
+
+export async function getTrenDuoiPeriod(from: string, to: string): Promise<Result<TrenDuoiPeriod>> {
+  const res = await fetch(`/api/admin/tren-duoi/period?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as TrenDuoiPeriod } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getTrenDuoiBoard(): Promise<Result<TrenDuoiBoard>> {
@@ -845,6 +892,18 @@ export function clearTrenDuoiCard(playerId: number): Promise<Result<boolean>> {
 
 export function setTrenDuoiJackpot(stake: number, amount: number): Promise<Result<boolean>> {
   return trenDuoiWrite('/api/admin/tren-duoi/jackpot', 'POST', { stake, amount })
+}
+
+export function setTrenDuoiBots(enabled: boolean): Promise<Result<boolean>> {
+  return trenDuoiWrite('/api/admin/tren-duoi/bots', 'POST', { enabled })
+}
+
+export function orderTrenDuoiPop(stake: number): Promise<Result<boolean>> {
+  return trenDuoiWrite('/api/admin/tren-duoi/pop', 'POST', { stake })
+}
+
+export function cancelTrenDuoiPop(stake: number): Promise<Result<boolean>> {
+  return trenDuoiWrite(`/api/admin/tren-duoi/pop?stake=${stake}`, 'DELETE', null)
 }
 
 // The live Rồng Hổ board (V102, V104, V105 game.rongho_admin_table): the game's newest round. round.status: 1 open · 2 closed

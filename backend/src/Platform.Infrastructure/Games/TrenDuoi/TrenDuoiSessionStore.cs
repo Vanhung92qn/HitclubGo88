@@ -77,11 +77,22 @@ public sealed partial class TrenDuoiSessionStore(
     /// with an open session gets <see cref="TrenDuoiOpenRefusal.AlreadyOpen"/> (a repeat of the frame just served,
     /// <see cref="TrenDuoiOpenRefusal.Repeated"/>): the partial unique index decides between two at once.
     /// </summary>
-    public async Task<TrenDuoiOpen> OpenAsync(long playerId, long loginId, long stake, Guid watch, CancellationToken cancellationToken)
+    /// <param name="popOrder">
+    /// The admin's pending order that a bot pop this stake's jackpot (V183, §16), which the session takes in its own transaction:
+    /// its collecting guesses are shown an ace until the third. Only for a bot (identity.player.kind = 2, read in the transaction)
+    /// while the levers act (the lab gate): otherwise <see cref="TrenDuoiOpenRefusal.NotAllowed"/>; an order gone, cancelled or of
+    /// another stake is <see cref="TrenDuoiOpenRefusal.PopOrderGone"/>. Nothing is written either way.
+    /// </param>
+    public async Task<TrenDuoiOpen> OpenAsync(long playerId, long loginId, long stake, Guid watch, CancellationToken cancellationToken, long? popOrder = null)
     {
         if (!SessionRules.IsStake(stake))
         {
             return new TrenDuoiOpen(null, TrenDuoiOpenRefusal.NotAStake);
+        }
+
+        if (popOrder is not null && !_lever.Steers)
+        {
+            return new TrenDuoiOpen(null, TrenDuoiOpenRefusal.NotAllowed);
         }
 
         if (await ReadOpenAgeAsync(playerId, watch, cancellationToken).ConfigureAwait(false) is { } repeated)
@@ -106,7 +117,7 @@ public sealed partial class TrenDuoiSessionStore(
         var day = calendar.BusinessDayOf(time.GetUtcNow());
         var now = time.GetUtcNow();
         var key = IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"td:bet:{id}"));
-        var intent = string.Create(CultureInfo.InvariantCulture, $"{playerId}|{loginId}|{stake}|{first.Code}|{next.Code}|{(short)auto}|{watch:N}|{seed}|{contribution}");
+        var intent = string.Create(CultureInfo.InvariantCulture, $"{playerId}|{loginId}|{stake}|{first.Code}|{next.Code}|{(short)auto}|{watch:N}|{seed}|{contribution}|{popOrder}");
 
         try
         {
@@ -119,7 +130,12 @@ public sealed partial class TrenDuoiSessionStore(
                         async (context, inner) =>
                         {
                             await EnsureLiveAsync(context, loginId, playerId, now, inner).ConfigureAwait(false);
-                            await InsertSessionAsync(context, id, playerId, loginId, stake, state, next, auto, watch, day, inner).ConfigureAwait(false);
+                            if (popOrder is { } order)
+                            {
+                                await TakePopOrderAsync(context, order, id, playerId, stake, inner).ConfigureAwait(false);
+                            }
+
+                            await InsertSessionAsync(context, id, playerId, loginId, stake, state, next, auto, watch, day, popOrder, inner).ConfigureAwait(false);
                             var escrow = await context.EnsureAccountAsync(AccountKind.TrenDuoiSessionEscrow, id, inner).ConfigureAwait(false);
                             var house = await context.EnsureAccountAsync(AccountKind.HouseCapital, null, inner).ConfigureAwait(false);
                             var pool = await context.EnsureAccountAsync(AccountKind.JackpotReal, JackpotOwner(stake), inner).ConfigureAwait(false);
@@ -245,7 +261,7 @@ public sealed partial class TrenDuoiSessionStore(
     /// </summary>
     private async Task<TrenDuoiGuess> TakeStepAsync(SessionRow row, Direction direction, Guid? watch, CancellationToken cancellationToken)
     {
-        var shown = await _lever.ChooseAsync(row.PlayerId, row.Current, row.Next, direction, cancellationToken).ConfigureAwait(false);
+        var shown = await _lever.ChooseAsync(row.PlayerId, row.Current, row.Next, direction, row.PopOrder is not null && !row.JackpotWon, cancellationToken).ConfigureAwait(false);
         var outcome = SessionRules.Guess(new SessionState(row.Current, row.Credit, row.Aces, row.JackpotWon), direction, shown.Card);
         var nextCard = Card.Draw(randomSource);
         var nextDirection = SessionRules.AutoDirection(outcome.Card, randomSource);
@@ -832,7 +848,8 @@ public sealed partial class TrenDuoiSessionStore(
                    s.jackpot_won IS NOT NULL, s.watch_token,
                    clock_timestamp() < coalesce(s.ended_at, s.last_step_at) + $2 * interval '1 millisecond',
                    s.ended_at IS NOT NULL AND clock_timestamp() < s.ended_at + $3 * interval '1 millisecond',
-                   clock_timestamp() >= s.deadline_at + $4 * interval '1 millisecond'
+                   clock_timestamp() >= s.deadline_at + $4 * interval '1 millisecond',
+                   s.pop_order
               FROM game.trenduoi_session AS s
              WHERE s.id = $1
             """);
@@ -857,7 +874,8 @@ public sealed partial class TrenDuoiSessionStore(
                 reader.GetGuid(10),
                 reader.GetBoolean(11),
                 reader.GetBoolean(12),
-                reader.GetBoolean(13))
+                reader.GetBoolean(13),
+                reader.IsDBNull(14) ? null : reader.GetInt64(14))
             : null;
     }
 
@@ -904,6 +922,32 @@ public sealed partial class TrenDuoiSessionStore(
         }
     }
 
+    /// <summary>
+    /// The admin's pop order, taken by the session that opens for it, in the session's transaction: a bot's only, the order pending
+    /// and of this stake. Two sessions for one order: the second finds it taken.
+    /// </summary>
+    private static async Task TakePopOrderAsync(LedgerTransactionContext context, long order, long sessionId, long playerId, long stake, CancellationToken cancellationToken)
+    {
+        await using (var bot = context.CreateCommand("SELECT p.kind = 2 FROM identity.player AS p WHERE p.id = $1"))
+        {
+            bot.Parameters.Add(Bigint(playerId));
+            if (await bot.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+            {
+                throw new OpenRefusedException(TrenDuoiOpenRefusal.NotAllowed);
+            }
+        }
+
+        await using var take = context.CreateCommand(
+            "UPDATE game.trenduoi_pop_order SET status = 2, session_id = $2, done_at = clock_timestamp() WHERE id = $1 AND status = 1 AND stake = $3");
+        take.Parameters.Add(Bigint(order));
+        take.Parameters.Add(Bigint(sessionId));
+        take.Parameters.Add(Bigint(stake));
+        if (await take.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new OpenRefusedException(TrenDuoiOpenRefusal.PopOrderGone);
+        }
+    }
+
     private async Task InsertSessionAsync(
         LedgerTransactionContext context,
         long id,
@@ -915,12 +959,13 @@ public sealed partial class TrenDuoiSessionStore(
         Direction auto,
         Guid watch,
         DateOnly day,
+        long? popOrder,
         CancellationToken cancellationToken)
     {
         await using (var insert = context.CreateCommand(
             $"""
-            INSERT INTO game.trenduoi_session (id, game_id, player_id, login_id, stake, credit, current_card, next_card, auto_dir, aces, watch_token, deadline_at, business_day)
-            SELECT $1, {TrenDuoiOptions.GameId}, $2, $3, $4, $4, $5, $6, $7, $8, $9, clock_timestamp() + $10 * interval '1 millisecond', $11
+            INSERT INTO game.trenduoi_session (id, game_id, player_id, login_id, stake, credit, current_card, next_card, auto_dir, aces, watch_token, deadline_at, business_day, pop_order)
+            SELECT $1, {TrenDuoiOptions.GameId}, $2, $3, $4, $4, $5, $6, $7, $8, $9, clock_timestamp() + $10 * interval '1 millisecond', $11, $12
              WHERE {GameSwitchStore.IsOpen(TrenDuoiOptions.GameId.ToString(CultureInfo.InvariantCulture))}
             """))
         {
@@ -935,6 +980,7 @@ public sealed partial class TrenDuoiSessionStore(
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = watch });
             insert.Parameters.Add(Bigint(Milliseconds(options.Turn)));
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
+            insert.Parameters.Add(NullableBigint(popOrder));
             if (await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             {
                 throw new OpenRefusedException(TrenDuoiOpenRefusal.Closed);
@@ -1000,7 +1046,8 @@ public sealed partial class TrenDuoiSessionStore(
         Guid Watch,
         bool WithinQuiet,
         bool StoppedJustNow,
-        bool IsDue);
+        bool IsDue,
+        long? PopOrder);
 
     /// <summary>The session no longer stands where the decision read it: the work rolls back, the ledger applies nothing.</summary>
     private sealed class StaleSessionException : Exception;
@@ -1015,7 +1062,9 @@ public sealed partial class TrenDuoiSessionStore(
     {
         public static readonly NoLever Instance = new();
 
-        public Task<ShownCard> ChooseAsync(long playerId, Card current, Card stored, Direction direction, CancellationToken cancellationToken) =>
+        public bool Steers => false;
+
+        public Task<ShownCard> ChooseAsync(long playerId, Card current, Card stored, Direction direction, bool pop, CancellationToken cancellationToken) =>
             Task.FromResult(new ShownCard(stored, false));
     }
 }
@@ -1029,5 +1078,9 @@ public readonly record struct ShownCard(Card Card, bool Steered, long? OverrideI
 /// </summary>
 public interface ITrenDuoiCardLever
 {
-    Task<ShownCard> ChooseAsync(long playerId, Card current, Card stored, Direction direction, CancellationToken cancellationToken);
+    /// <summary>Whether the levers act at all: only while public sign-up is closed (the lab gate). A bot's pop needs them.</summary>
+    bool Steers { get; }
+
+    /// <param name="pop">The session was opened for the admin's order that a bot pop the jackpot, and has not popped it yet.</param>
+    Task<ShownCard> ChooseAsync(long playerId, Card current, Card stored, Direction direction, bool pop, CancellationToken cancellationToken);
 }

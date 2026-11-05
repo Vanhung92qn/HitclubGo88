@@ -1,5 +1,5 @@
 # Thiết kế — TRÊN DƯỚI / Cao Thấp (gid 206), đi hết đường tiền
-Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B). Đã gộp và lên production trong đợt 5 (2026-11-03). Trang admin làm lại (§9, V183) ở nhánh `game/trenduoi-admin`, chưa deploy (`NHAT-KY.md`).
+Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B). Đã gộp và lên production trong đợt 5 (2026-11-03). Trang admin làm lại (§9, V184) và bot giữ hũ (§16, V183) ở nhánh `game/trenduoi-admin`, chưa deploy (`NHAT-KY.md`).
 
 Hợp đồng dây: `docs/HOP-DONG-TREN-DUOI.md`. Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Làn: worktree `C:\game-trenduoi`, nhánh `game/trenduoi`; migration V180–V189, dấu EF từ `20261101030000`, `AccountKind` 29, `LedgerReferenceKind` 16.
 
@@ -195,17 +195,27 @@ Với H1: chủ tài khoản `owner_id = gid × 10⁹ + stake` (`206000001000`),
 
 ## 9. Can thiệp (Q6 — phạm vi, không phải chính sách)
 
-Lá kế đã lưu **không bao giờ đổi**; cần gạt quyết lá HIỆN ở thời điểm đoán, ghi `steered = true`, `drawn_card` giữ nguyên để truy được. Thứ tự: set lá > auto thua > lá đã lưu. Chỉ áp khi đăng ký đóng; đọc cần gạt lỗi ⇒ dùng lá đã lưu.
+Lá kế đã lưu **không bao giờ đổi**; cần gạt quyết lá HIỆN ở thời điểm đoán, ghi `steered = true`, `drawn_card` giữ nguyên để truy được. Thứ tự: set lá > lệnh bot nổ hũ (§16) > auto thua > lá đã lưu. Chỉ áp khi đăng ký đóng; đọc cần gạt lỗi ⇒ dùng lá đã lưu.
 
 - **Set lá:** `game.trenduoi_result_override` (một lệnh chờ mỗi người: lá hoặc hạng), dùng một lần. Cách admin nổ hũ: đặt lá A cho đủ số lần đoán để phiên gom đủ 3 lá A. Lá A gom dồn trong phiên, không cần liền nhau (`SessionRules.Guess`); lá A làm thua thì không được tính.
 - **Auto thua:** dùng lại `game.result_control` (`auto_lose_percent`, `AutoLose.Strikes`); trúng thì chọn ngẫu nhiên một lá làm thua. Không có lá thua (đoán Dưới trên A với Q1 = hoà) ⇒ giữ lá đã lưu.
 - **Chỉnh hũ:** admin ghi một LỆNH (`game.trenduoi_jackpot_order`, không dưới mầm); vòng quét của game host thực hiện qua sổ cái, loại `Transfer`, cùng giao dịch với dòng lệnh. Có `audit.event`.
-- **Trang admin:** thêm dòng công tắc ở `Games.tsx`, trang riêng `TrenDuoi.tsx` + `trenduoi.css`, vẽ bằng ảnh của client (`web/public/trenduoi/`, nguồn và sha256 ở `SOURCES.md`; mặt lá dùng chung `rongho/cards/`). Bảng đọc từ `game.trenduoi_admin_board(day, from)` (V183, thay hàm một tham số của V182), 2 giây một lần:
-  - **Đầu trang:** công tắc game, cần gạt bật/tắt (`leversOn` = đăng ký đóng), % auto thua, "nhà cái giữ hôm nay" (cược − trả về, cả hũ, phiên đã kết thúc) và 6 ô số liệu ngày (đang chơi, phiên, người, lần đoán kèm số bị chỉnh / máy đoán, nổ hũ, phiên lời nhất).
-  - **Đang chơi:** mỗi phiên mở một thẻ. Người chơi: tên, nhãn, ID, IP và thiết bị của lần đăng nhập gần nhất, số dư (ví + két), lãi/lỗ trọn đời (`report.player_lifetime`), kết quả hôm nay. Phiên: mức cược, tiền đang giữ, đèn 3 lá A, đồng hồ lượt, chuỗi mọi lá đã lật (hướng đoán, tiền sau bước, dấu "Chỉnh" / "Máy" / "Hoà" / "Hũ"), ô "Lá kế" úp hoặc lá đã đặt, hệ số và tiền nếu thắng của Trên / Dưới (chép `Paytable`, chỉ để xem). Cần gạt: bộ 52 lá xếp từ 2 tới A, tô theo cao / thấp / bằng lá đang lật, xem trước đoán Trên / Dưới ra sao, báo khi lá chọn là lá A thứ ba; ghi chú vào nhật ký; huỷ lá đã đặt.
-  - **Hũ:** 5 mức, tiền thật trong sổ, mầm, phần góp, số lần nổ, lệnh đang chờ, ô đặt tiền (không dưới mầm, kiểm cả ở trang).
-  - **Người chơi hôm nay** (tối đa 60, gần nhất trước), **số phiên mỗi giờ** (giờ Việt Nam tính từ đầu ngày nghiệp vụ, có dạng bảng), **nổ hũ gần đây** (12), **phiên vừa kết thúc** (40, kèm chuỗi lá).
-  - 🔴 Vẫn không bao giờ có `next_card` hay `auto_dir`: V183 cấp quyền từng cột cho `admin_board_reader`, hai cột này không có. `drawn` của một bước bị chỉnh là lá đã bị thay, chỉ là lịch sử.
+- **Bot nổ hũ theo lệnh:** admin bấm "Cho bot nổ" ở một mức cược ⇒ một lệnh chờ trong `game.trenduoi_pop_order`. Phiên bot kế tiếp ở mức đó nhận lệnh, các lần đoán gom lá A được hiện lá A cho tới lá thứ ba (§16).
+- **Trang admin** (chủ dự án duyệt bố cục 2026-11-05): dòng công tắc ở `Games.tsx`; trang riêng `TrenDuoi.tsx` + `trenduoi.css`.
+  - **Giao diện:** theo hệ thống, nền sáng/tối theo theme như trang Rồng Hổ. Ảnh của client chỉ làm điểm nhấn: chữ tựa trên bảng tên tối, mặt lá (dùng chung `rongho/cards/`), đèn lá A, mũi tên trên nền tròn tối, chip đỏ mức cược, xu, khung đồng hồ, bốn chất. Nguồn và sha256 ở `web/public/trenduoi/SOURCES.md`.
+  - **Dữ liệu:** `game.trenduoi_admin_board(day, from)` (V184, thay hàm một tham số của V182), đọc 2 giây một lần; `game.trenduoi_admin_period(days, since, until)` (V184), đọc 30 giây một lần. Người thật và bot (`player.kind = 2`) luôn tách riêng.
+  - **Đầu trang:** game mở/đóng, cần gạt (`leversOn` = đăng ký đóng), bot bật/tắt, % auto thua. Thêm 6 ô số liệu: nhà cái hôm nay (người thật: cược − trả về, cả hũ, phiên đã kết thúc), đang chơi (kèm số bot), phiên, người chơi, lần đoán (số bị chỉnh, số máy đoán), nổ hũ.
+  - **Đang chơi** (chỉ người thật), mỗi phiên một thẻ:
+    - người chơi: nhãn, tên đăng nhập, tên hiển thị, ID, IP và thiết bị của lần đăng nhập gần nhất;
+    - tiền: cược, đang giữ, lãi/lỗ phiên (`credit − stake`), lãi/lỗ hôm nay, trọn đời (`report.player_lifetime`), số dư ví + két;
+    - chuỗi mọi lá đã lật (hướng, tiền sau bước, dấu Chỉnh / Máy / Hoà / Hũ) và ô "Lá kế" úp hoặc lá đã đặt; đèn 3 lá A; đồng hồ lượt;
+    - hệ số và tiền nếu thắng của Trên / Dưới (chép `Paytable`, chỉ để xem);
+    - cần gạt lá kế: 52 lá xếp từ 2 tới A, tô theo cao / thấp / bằng lá đang lật, xem trước đoán Trên / Dưới ra sao, báo khi là lá A thứ ba; ghi chú vào nhật ký; huỷ lá.
+  - **Lãi lỗ người thật:** Hôm nay · Hôm qua · 7 ngày · Tháng này · Tuỳ chọn (tối đa 92 ngày). Tính theo lúc phiên kết thúc, như phần nén P7b. Ngày đã nén đọc từ `report.player_day`: vẫn đủ tiền cược, chỉ thiếu số lần nổ hũ. Có tổng (nhà cái, cược, trả về, phiên, người, nổ hũ), người thắng / thua nhiều nhất, cột lãi lỗ từng ngày (có số khi rê chuột), bảng từng người (tối đa 300) xếp theo lãi lỗ.
+  - **Hũ theo mức cược:** tiền thật trong sổ, mầm, góp, số lần nổ, phiên bot và phần bot góp hôm nay; đặt tiền hũ (không dưới mầm); "Cho bot nổ" / "Huỷ lệnh nổ".
+  - **Bot giữ hũ:** bật/tắt, số liệu bot hôm nay, 20 phiên bot gần nhất.
+  - **Số phiên mỗi giờ hôm nay** (người thật, giờ Việt Nam), **nổ hũ gần đây** (12, ghi rõ bot và "theo lệnh admin"), **phiên vừa kết thúc** (40 của người thật, kèm chuỗi lá).
+  - 🔴 Không bao giờ có `next_card` hay `auto_dir`: V184 cấp quyền từng cột cho `admin_board_reader`, hai cột này không có. `drawn` của một bước bị chỉnh là lá đã bị thay, chỉ là lịch sử.
 
 ## 10. REST, lịch sử, đối soát
 
@@ -289,3 +299,67 @@ Không vá thì server vẫn đúng tiền: lệnh kế tiếp từ socket mới
 | M10 | Đổi `rmT` → `rmt`, `Js` → `js` | e2e cả hai mã hoá |
 | M11 | Sửa `credit` lệch ký quỹ trên DB nháp | đối soát phải báo |
 | M12 | Đọc cần gạt lỗi trả "ép" | `Lever_read_failure_keeps_the_stored_card` |
+
+## 16. Bot giữ hũ (chủ dự án duyệt 2026-11-05: "duyệt theo đề xuất, bot không tự nổ cũng được, chỉ nổ khi admin set")
+
+**Mục đích.** Hũ là tiền thật trong sổ, chỉ lớn lên khi có phiên chơi. Không có người chơi thì hũ đứng im. Bot thỉnh thoảng chơi vài phiên để hũ nhích như có người chơi lác đác. Theo khuôn bot quay hũ của Mini Slot (`THIET-KE-MINI-SLOT.md` §12).
+
+**Ai chơi, ở đâu.**
+
+- Bot của kho bot game bài (`kind = 2`, có ví và đăng nhập sống, `ICardBotReserve`). Không tạo tài khoản mới. Mỗi phiên lấy ngẫu nhiên một bot đủ tiền và đang không chơi phiên nào.
+- Người lái `TrenDuoiBotDriver` chạy trên game host, mỗi giây một nhịp. Chỉ host giữ khoá tư vấn `TRENDUOI` lái bot. Khoá nằm trên kết nối không dùng pool (`trenduoi-bots-lock`); cơ chế giữ và nhả khoá như Mini Slot.
+- Mỗi phiên bot chạy riêng trong nền, tối đa 6 phiên cùng lúc. Lệnh nổ của admin không bị giới hạn này.
+
+**Nhịp** (`TrenDuoiBotPlan`).
+
+- Mỗi phiên đã góp sẵn 1% mức cược vào hũ (V180 `contribute_bp`), mầm bằng 20 lần mức cược. Để hũ tăng 3% mầm/ngày cần mầm × 3% ÷ phần góp = **60 phiên/ngày mỗi mức**: không đổi tỉ lệ góp, không có điều khoản riêng cho bot.
+- Theo đường cong ngày của mọi bot (`BotAudience.OfDay`, cả ngày ≈ 15,36 giờ đông): giờ đông khoảng 15 phút một phiên mỗi mức, cả 5 mức khoảng 3 phút một phiên, ~300 phiên/ngày.
+- Mỗi phiên bot nhích hũ: 1K +10 · 10K +100 · 50K +500 · 100K +1.000 · 500K +5.000.
+- Kế hoạch lập lại từ mầm và phần góp trong DB mỗi 5 phút. Mức nào phải chơi dày hơn 10 giây một phiên, hoặc phần góp bằng 0, thì bị bỏ qua (báo một lần); các mức khác vẫn chạy.
+
+**Bot chơi thế nào.** Bot chỉ dựa vào lá đang lật, như người chơi (rule 17).
+
+- Mỗi phiên đặt mục tiêu: đoán 1–6 lần, dừng khi tiền đạt 1,5–4 lần mức cược.
+- Nghĩ 2–6 giây mỗi lần, luôn dài hơn quãng im `Quiet`.
+- Đoán phía có nhiều giá trị thắng hơn; 15% số lần đoán phía kia nếu lá cho phép. Bảy thì tung đồng xu. Không bao giờ đoán điều lá không cho phép.
+- Câu trả lời "cũ" (phiên đã đi tiếp: vòng quét hoặc host khác) ⇒ đọc lại hàng phiên (`ClaimAsync`) rồi chơi tiếp từ đó. Lỗi khác ⇒ bỏ phiên; hết giờ thì vòng quét đoán thay như với người chơi (Q5).
+- Host dừng ⇒ bot dừng phiên của mình nếu kịp trong 3 giây, không thì vòng quét lo.
+
+**Bot nổ hũ: chỉ theo lệnh của admin.**
+
+- Bot không bao giờ tự nổ. Admin bấm "Cho bot nổ" một mức ⇒ `game.admin_order_trenduoi_pop` ghi một lệnh chờ (mỗi mức tối đa một lệnh; bấm lại là cùng lệnh). Huỷ được khi lệnh còn chờ.
+- Phiên mở cho lệnh (`OpenAsync(..., popOrder)`):
+  - Từ chối nếu cần gạt không chạy (đăng ký công khai mở).
+  - Trong chính giao dịch mở phiên: người chơi phải là bot (`kind = 2`), và lệnh được nhận bằng UPDATE có điều kiện (chờ → đã dùng, đúng mức cược, ghi `session_id`). Sai điều nào thì từ chối (`NotAllowed` / `PopOrderGone`), không ghi gì.
+  - Hàng phiên mang `pop_order`. Cột này chỉ ghi lúc chèn: `platform_app` không có quyền UPDATE, và trigger bảo vệ phiên cũng từ chối đổi.
+  - DB tự giữ ràng buộc, không chỉ C# (luật 1 và 5):
+    - khoá ngoại ghép `(pop_order, id)` → `(id, session_id)` của lệnh: một lệnh chỉ trỏ đúng một phiên, phiên nào khác trỏ vào là bị từ chối;
+    - trigger của lệnh chỉ cho đi chờ → đã dùng hoặc chờ → huỷ, một lần, không bao giờ quay lại;
+    - trigger chèn phiên: phiên có lệnh phải của bot.
+  - Huỷ một lệnh bot đã nhận thì admin được báo "không còn lệnh để huỷ" (409 `gone`); phiên nổ vẫn chạy tiếp.
+- Cần gạt (`TrenDuoiCardLever`, thứ tự: lá admin đặt > lệnh nổ > auto thua > lá đã lưu): với phiên có lệnh và chưa nổ, lần đoán gom được lá A (`BotPop.Collects`: Trên từ lá dưới A, Dưới từ lá A, tức hoà) được hiện một lá A. Bước đó ghi `steered = true`, lá đã lưu vẫn giữ trong `drawn_card`. Lần đoán khác không bị lái, nên lệnh không bao giờ làm phiên thua.
+- Bot của phiên nổ đoán theo `BotPop.Collecting` cho tới khi nổ (tối đa 8 lần), rồi dừng và nhận tiền. Hũ trả vào ví bot và được bơm lại mầm trong cùng giao dịch, như mọi lần nổ.
+- Có lần đoán gom mà không ra lá A (đọc cần gạt lỗi thì hiện lá đã lưu, luật 16), hoặc bot mất dấu một bước: phiên dừng ngay. Lệnh coi như đã dùng; trang ghi "Lệnh nổ không thành" để admin ra lệnh lại.
+- Phiên nổ cũng ăn hệ số của lần đoán đầu: Trên từ lá K trả ×11,75. Chấp nhận, vì đây là xu ảo và do admin chủ động bấm.
+
+**Điều khiển.**
+
+- `game.trenduoi_bots` (V183): một dòng, mặc định **tắt**. Người lái đọc lại 30 giây một lần, đọc lỗi thì coi như tắt (rule 16).
+- Trang admin bật/tắt: `POST /api/admin/tren-duoi/bots {enabled}`. Đặt / huỷ lệnh nổ: `POST` / `DELETE /api/admin/tren-duoi/pop`.
+- Cần superadmin và CSRF; mọi lần bấm ghi `audit.event` (`trenduoi.bots.set`, `trenduoi.pop.order`, `trenduoi.pop.cancel`).
+- **Bật** bot và **đặt** lệnh bị từ chối khi đăng ký công khai mở. **Tắt** bot và **huỷ** lệnh luôn được: đó là phanh.
+
+**Chi phí ước tính (xu ảo).**
+
+- Nhà cái bù phần góp khoảng 0,4 tr/ngày (3% × 13,22 tr tổng mầm).
+- Bot thua cho nhà cái khoảng 2–3 tr/ngày: lợi thế nhà cái ~2% mỗi lần đoán.
+- Mỗi lần admin cho bot nổ: nhà cái bơm lại đúng mầm của mức đó.
+
+**Kiểm.**
+
+- Test trên PostgreSQL thật:
+  - `TrenDuoiBotTests` 9: phiên nổ gom 3 lá A và trả hũ đúng sổ; không có lệnh thì không lái; người thường hoặc lúc đăng ký mở bị từ chối, không ghi gì; lệnh dùng một lần, không cho mức khác, không dùng được khi đã huỷ; `pop_order` không sửa được; DB buộc lệnh vào đúng phiên đã nhận và vào bot; huỷ lệnh đã bị nhận được báo `Gone`; công tắc và lệnh có audit, phanh không bị chặn; bảng và khoảng ngày tách bot khỏi người.
+  - `TrenDuoiBotDriverTests` 4: bot chơi trọn phiên khi bật, hũ tăng đúng phần góp, tổng sổ không đổi; không chơi khi đăng ký mở hoặc bot tắt; lệnh nổ được một bot thực hiện; chỉ một người lái giữ khoá.
+  - `TrenDuoiBotPlanTests` 8 (luật thuần).
+- Đột biến (đều đỏ): bỏ kiểm loại người chơi · bỏ cổng lab của lệnh nổ · nhận lệnh không điều kiện · trigger quên `pop_order` · bỏ khoá tư vấn · bỏ công tắc · khoá ngoại chỉ theo `id` · trigger của lệnh cho quay về chờ · người thường mang được lệnh.
+- Soát đối kháng 1 vòng (agent độc lập): không lỗi mức cao. Các điểm vừa và thấp đã sửa: ràng buộc trong DB, kết quả huỷ, hai cú bấm cùng lúc, phiên nổ dừng khi không ra lá A, số dư nhớ của bot, tràn số khi lập kế hoạch.

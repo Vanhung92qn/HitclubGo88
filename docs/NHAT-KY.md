@@ -5,6 +5,59 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Trên Dưới: trang chỉnh cầu theo giao diện hệ thống + lãi lỗ ngày/tuần/tháng (V184); bot giữ hũ, nổ chỉ theo lệnh admin (V183) — nhánh `game/trenduoi-admin`, chưa deploy
+
+- **Yêu cầu của chủ dự án** (2026-11-05):
+  - Trang chỉnh cầu "đầy đủ hơn, hiện đại hơn, đẹp hơn; người chơi cược thì phải hiển thị rõ ràng user nào, tên, số tiền, lãi lỗ"; được dùng ảnh của client.
+  - "Như Mini Slot … lâu lâu bot chơi vài ván để tiền hũ được nhảy."
+  - Duyệt theo đề xuất (hũ tăng 3% mầm/ngày, bố cục hệ thống sáng/tối), kèm: "bot không tự nổ cũng được, chỉ nổ khi admin set".
+- **Bản kiểu game bị thay trước khi phát hành:** bản đầu của nhánh (`19977bc`, nền rượu vang chữ vàng) đúng kiểu chủ dự án đã chê ở Rồng Hổ ("đẹp nhưng không hợp"). Trang nay theo giao diện hệ thống như Rồng Hổ V105, ảnh client chỉ làm điểm nhấn.
+- **Migration** (đặt sau mọi dấu đã có trên main, `20261105200000_AviatorAdminBoard`):
+  - V183 `20261106000000_TrenDuoiBots`:
+    - bảng `game.trenduoi_bots` (công tắc, mặc định tắt) và `game.trenduoi_pop_order` (lệnh bot nổ hũ, mỗi mức tối đa một lệnh chờ);
+    - cột `trenduoi_session.pop_order` (chỉ chèn; trigger bảo vệ phiên thay để cấm đổi);
+    - ba hàm của `result_setter`; quyền.
+  - V184 `20261106010000_TrenDuoiAdminBoard`:
+    - `game.trenduoi_admin_board(date, timestamptz)` thay hàm của V182;
+    - `game.trenduoi_admin_period(date[], timestamptz[], timestamptz[])` mới, của `admin_board_reader`.
+- **Bot** (`THIET-KE-TREN-DUOI.md` §16): `TrenDuoiBotDriver` và `TrenDuoiBotPlan` trên game host, khuôn Mini Slot (khoá tư vấn `TRENDUOI` trên kết nối không dùng pool, đọc công tắc 30 giây một lần, kho bot game bài).
+  - Không có điều khoản riêng cho bot: mỗi phiên đã góp 1% mức cược, nên 60 phiên/ngày mỗi mức là đủ 3% mầm.
+  - Phiên bot là phiên thường qua `TrenDuoiSessionStore`. Bot chỉ thấy lá đang lật.
+  - Nổ hũ chỉ khi admin ra lệnh: `OpenAsync(..., popOrder)` kiểm cổng lab, rồi trong chính giao dịch mở phiên kiểm `kind = 2` và nhận lệnh có điều kiện. `TrenDuoiCardLever` hiện lá A cho lần đoán gom được nó (`BotPop`). Thứ tự: lá admin đặt > lệnh nổ > auto thua > lá đã lưu.
+  - DB tự buộc lệnh vào phiên: khoá ngoại ghép `(pop_order, id)` → `(id, session_id)`; trigger của lệnh (chờ → dùng / huỷ, một lần); trigger chèn phiên (lệnh chỉ của bot).
+  - Số dư bot người lái nhớ: cập nhật theo tiền phiên đi qua; mọi đường không biết chắc (câu trả lời cũ, lỗi, host dừng) thì bỏ, đọc lại từ kho bot (rule 12).
+- **Trang** (`TrenDuoi.tsx`, `trenduoi.css`, `api.ts`; §9):
+  - Đầu trang có trạng thái và 6 ô số liệu.
+  - "Đang chơi" chỉ người thật, mỗi người một thẻ: tên, nhãn, IP, thiết bị, cược, đang giữ, lãi/lỗ phiên, hôm nay, trọn đời, số dư; chuỗi lá, đồng hồ, Trên / Dưới, chọn lá kế có xem trước.
+  - "Lãi lỗ người thật": Hôm nay / Hôm qua / 7 ngày / Tháng này / Tuỳ chọn; tổng, người thắng và thua nhiều nhất, cột từng ngày, bảng từng người.
+  - Hũ có "Cho bot nổ"; có panel bot (bật/tắt, số liệu, 20 phiên gần nhất); số phiên mỗi giờ; nổ hũ gần đây; phiên vừa kết thúc.
+  - Ảnh client ở `web/public/trenduoi/` (13 tệp, sha256 ở `SOURCES.md`).
+  - Endpoint mới: `GET /api/admin/tren-duoi/period`, `POST /api/admin/tren-duoi/bots`, `POST`/`DELETE /api/admin/tren-duoi/pop`.
+- **Kiểm:**
+  - PostgreSQL thật:
+    - sổ cái: `TrenDuoiBotTests` 9, `TrenDuoiLeverTests` 9, `TrenDuoiSessionStoreTests`, `LiveMigrationTests` — 63/63;
+    - game host: `TrenDuoiBotDriverTests` 4 + `TrenDuoiBotPlanTests` 8 — 12/12;
+    - 11 bài socket Trên Dưới của `SocketGatewayTests` — 18/18 (có bài chạy nhiều bộ dữ liệu).
+  - **Đột biến (9, đều đỏ, đã khôi phục):** bỏ kiểm `kind = 2` · bỏ cổng lab của lệnh nổ · nhận lệnh không điều kiện · trigger quên `pop_order` · bỏ khoá tư vấn · bỏ công tắc · khoá ngoại chỉ theo `id` · trigger của lệnh cho quay về chờ · người thường mang được lệnh. Thêm: cho bảng admin đọc `next_card` ⇒ đỏ `42501`.
+  - `tsc --noEmit` và `vite build` qua.
+  - Xem bằng Chrome không giao diện (Playwright; Chrome MCP bị phiên khác giữ), dữ liệu giả từ máy chủ Vite tạm ngoài repo:
+    - theme sáng, tối và 390 px: không tràn ngang, không ảnh hỏng, không lỗi console;
+    - nút "Cho bot nổ", "Huỷ lệnh nổ", "Tắt bot", đặt lá gửi đúng thân yêu cầu.
+  - **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã đường tiền): không lỗi mức cao. Sáu điểm vừa và thấp, đã sửa hết:
+    1. DB chưa buộc `pop_order` vào đúng lệnh ⇒ thêm khoá ngoại ghép và hai trigger (luật 1, 5);
+    2. huỷ một lệnh đã bị bot nhận vẫn báo ok ⇒ báo `Gone`, không ghi audit;
+    3. hai cú bấm "Cho bot nổ" cùng lúc báo lỗi sai ⇒ `ON CONFLICT … DO UPDATE` trả lệnh đang chờ;
+    4. lệnh có thể bị dùng hết mà không nổ ⇒ phiên nổ dừng ngay khi lần đoán gom không ra lá A hoặc mất dấu, trang ghi "Lệnh nổ không thành";
+    5. số dư bot nhớ có thể cộng hai lần khi kho bot vừa đọc lại ⇒ đọc lại thay vì cộng;
+    6. tràn số khi lập kế hoạch nhịp chưa được bắt ⇒ bắt.
+- **Đánh đổi:**
+  - Phiên nổ ăn cả hệ số lần đoán đầu (Trên từ K ×11,75): chấp nhận, xu ảo, admin chủ động bấm.
+  - `trenduoi_session` chưa có chỉ mục theo `business_day`; bảng nhỏ vì P7b nén phiên quá 30 ngày.
+  - Bot dùng chung kho bot với game bài và Mini Slot (ví chung), như Mini Slot.
+- **Chưa làm:** gộp main + deploy chờ chủ dự án duyệt. Sau deploy chủ bật bot ở trang admin; sau 1 giờ kiểm số phiên bot, hũ nhích, `reconcile` sạch; thử "Cho bot nổ" một mức nhỏ.
+
+---
+
 ## 2026-11-05 (tối) — Aviator: nhãn hũ ở sảnh + trang admin bản 2
 
 - **Việc:** chủ dự án: "số label ở lobby ngoài ico game Sun Phụng vẫn hiển thị là 0" và "trang chỉnh cầu Aviator cần thiết kế lại đầy đủ
@@ -144,36 +197,6 @@ Mục mới nhất ở trên cùng.
   đã áp, quỹ 506 từ 50.000.000 lên 50.841.750 sau vài ván (trích chạy), 0 Error trong log gamehost 5 phút đầu, reconcile sạch
   (15.010 tài khoản, 646.699 giao dịch). Client #24 phát hành `a261c130b9bce68b → 6e93948c71adde36`. Chưa có lần nổ thật: mục 18–20 của
   `THIET-KE-AVIATOR.md` §17.7 để chủ dự án (nút đặt nổ ở trang admin Aviator).
-## 2026-11-05 — Trên Dưới: trang chỉnh cầu làm lại bằng ảnh client, biết ai đang chơi (V183, nhánh `game/trenduoi-admin`, chưa deploy)
-
-- **Yêu cầu của chủ dự án:** trang chỉnh cầu Trên Dưới "đẹp hơn, hiện đại hơn, rõ ràng và đầy đủ thông tin nhất, biết được user nào đang chơi", được dùng ảnh của client.
-- **Bảng mới** (`V183_trenduoi_admin_board.sql`, EF `20261105150000_TrenDuoiAdminBoard`, ngay sau `MiniSlotBots`):
-  - `game.trenduoi_admin_board(date, timestamptz)` thay hàm một tham số của V182. Vẫn `SECURITY DEFINER`, chủ là `admin_board_reader`, chỉ `backoffice_app` gọi.
-  - Mỗi phiên mở có: tên, nhãn, số dư, lãi/lỗ trọn đời, IP và thiết bị của lần đăng nhập gần nhất, mọi bước của phiên, kết quả hôm nay của người đó. Khuôn đọc danh tính chép từ V152 (Baccarat).
-  - Thêm: người chơi trong ngày, số phiên theo giờ, 12 lần nổ hũ gần nhất, chuỗi lá của 40 phiên vừa kết thúc.
-  - Tham số thứ hai là đầu ngày nghiệp vụ, do `BusinessCalendar.StartOf` tính (quy tắc 14). `TrenDuoiAdmin.BoardAsync` gắn thêm `leversOn` = đăng ký đóng, để trang khoá cần gạt và nói lý do.
-  - Quyền cấp từng cột: `started_at`, `last_step_at` của phiên; `direction`, `drawn_card`, `credit_before`, `credit_after`, `jackpot`, `at` của bước; `user_agent` của lần đăng nhập. 🔴 `next_card` và `auto_dir` vẫn không có quyền.
-  - Live: bỏ một hàm, tạo một hàm, cấp quyền. Không khoá bảng nào phiên đang chạy giữ.
-- **Trang** (`TrenDuoi.tsx` viết lại, `trenduoi.css` mới, `api.ts`; chi tiết ở `THIET-KE-TREN-DUOI.md` §9):
-  - 15 ảnh client chép nguyên byte vào `web/public/trenduoi/`, sha256 khớp, ghi ở `SOURCES.md`: chữ tựa, biểu tượng minigame, đèn lá A, mũi tên, xu, khung đồng hồ, chip mức cược, nút vàng, 4 chất. Mặt lá dùng chung `rongho/cards/`.
-  - Mỗi phiên đang chơi là một thẻ: người chơi, bàn chơi, chuỗi lá, ô Trên / Dưới. Cần gạt có bộ 52 lá và xem trước kết cục.
-  - Hệ số chép từ `Paytable` chỉ để xem trước. Server vẫn quyết mọi lần đoán.
-- **Kiểm:**
-  - Test trên PostgreSQL thật: `TrenDuoiLeverTests` 9 và `LiveMigrationTests` 11 xanh. Bài bảng nay khẳng định thêm người chơi, các bước, `players`, `hours`, `leversOn`; bước không bị chỉnh thì `drawn` rỗng.
-  - **Đột biến:** cho bảng đọc `s.next_card` ⇒ bài bảng ĐỎ (`42501 permission denied for table trenduoi_session`), đã khôi phục.
-  - `tsc --noEmit` và `vite build` qua.
-  - Xem bằng Chrome không giao diện (Playwright, vì Chrome MCP bị phiên khác giữ), với máy chủ Vite tạm trả dữ liệu mẫu (không nằm trong repo):
-    - Bề rộng 1440 và 390: không tràn ngang, không ảnh hỏng.
-    - Đặt lá gửi đúng `{"playerId":2207,"card":12,"note":"test note"}`. Xem trước khớp tay: Q♦ đoán Dưới ×1,18 ⇒ 6.206.
-    - Sửa sau khi nhìn: chữ trên nút vàng không đọc được; mũi tên trong ô xem trước bị phóng to; chuỗi lá dài che ô "Lá kế" trên điện thoại (nay tự cuộn tới cuối khi có lá mới).
-- **Sửa tài liệu:** §9 từng viết "ba lá A liên tiếp" mới nổ hũ. Mã gom lá A dồn trong phiên, không cần liền nhau (`SessionRules.Guess`).
-- **Đánh đổi:**
-  - `trenduoi_session` không có chỉ mục theo `business_day`, nên bảng quét các phiên của bảng mỗi 2 giây. Bảng nhỏ vì P7b nén phiên quá 30 ngày; chưa thêm chỉ mục.
-  - `platform_id` của lần đăng nhập không hiện, vì chưa có bảng nghĩa của mã đó.
-- **Chưa làm:** gộp `main` và deploy chờ chủ dự án duyệt. Sau deploy: mở trang thật, xem một phiên đang chơi, đặt lá rồi đoán trên client.
-
----
-
 ## 2026-11-05 — Mini Slot lên production (`07d3f9d`, bản chạy `b45a06d`); số đo nhanh cho câu hỏi "5.000 người cùng lúc"
 
 - **Deploy:**

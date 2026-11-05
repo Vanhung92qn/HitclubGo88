@@ -6,15 +6,18 @@ using NpgsqlTypes;
 namespace Platform.Infrastructure.Games.TrenDuoi;
 
 /// <summary>
-/// The admin's levers on a step's card, read at the guess (docs/THIET-KE-TREN-DUOI.md §9): a card set for the player, then the
-/// auto-lose percentage, then the stored card. Only while public sign-up is closed, the lab gate. A read that fails means the
-/// stored card (CLAUDE.md rule 16): the brake never forces a loss on uncertainty. Never throws for that.
+/// The admin's levers on a step's card, read at the guess (docs/THIET-KE-TREN-DUOI.md §9, §16): a card set for the player, then a
+/// bot's pop order (an ace for a guess that collects it), then the auto-lose percentage, then the stored card. Only while public
+/// sign-up is closed, the lab gate. A read that fails means the stored card (CLAUDE.md rule 16): the brake never forces a loss on
+/// uncertainty, nor a pop. Never throws for that.
 /// </summary>
 public sealed partial class TrenDuoiCardLever(NpgsqlDataSource dataSource, IRandomSource randomSource, bool labClosed, ILogger<TrenDuoiCardLever> logger) : ITrenDuoiCardLever
 {
     private const int Percent = 100;
 
-    public async Task<ShownCard> ChooseAsync(long playerId, Card current, Card stored, Direction direction, CancellationToken cancellationToken)
+    public bool Steers => labClosed;
+
+    public async Task<ShownCard> ChooseAsync(long playerId, Card current, Card stored, Direction direction, bool pop, CancellationToken cancellationToken)
     {
         if (!labClosed)
         {
@@ -52,6 +55,11 @@ public sealed partial class TrenDuoiCardLever(NpgsqlDataSource dataSource, IRand
         if (overrideId is { } id)
         {
             return new ShownCard(new Card(card), true, id);
+        }
+
+        if (pop && BotPop.Collects(current, direction))
+        {
+            return new ShownCard(BotPop.Ace(randomSource), true);
         }
 
         return AutoLose.Strikes(percent, randomSource.NextBelow(Percent)) && AutoLose.LosingCard(current, direction, randomSource) is { } losing
