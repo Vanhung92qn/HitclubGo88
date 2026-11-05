@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno (gid 415): trang admin chỉnh cầu — bảng V242, xem trước 10 bi, "Nhà lời nhất", đặt/huỷ (bước G)
+
+- **Việc:** `V242_keno_admin_table.sql` + migration `20261106030200_KenoAdminTable`: hàm `game.keno_admin_table(gid)` (SECURITY DEFINER, chủ `admin_board_reader`,
+  chỉ `backoffice_app` được chạy) trả ván mới nhất (bi chỉ khi `status` 2/3), tiền từng cửa, **mọi vé** (chủ, bộ số, giá), người cược thật (số dư, lãi/lỗ đời
+  qua `report.player_lifetime`, IP), 150 ván đã quyết toán, lệnh set đang chờ và lệnh gần nhất bị lần chốt huỷ (`refused`, lý do `HitsAJackpot`).
+  `Platform.Infrastructure/Backoffice/KenoResultAdmin.cs` (khuôn `RouletteResultAdmin`): `TableAsync` (thêm tên/tỷ lệ cửa, vé theo loại 2…8, tổng + `HouseNet` của
+  ván đã khoá, mã cầu, nóng/lạnh), `PreviewAsync` (10 bi ⇒ `RoundRules.Settle` trên tiền của bảng), `BestForTheHouseAsync` (`AutoLose.Worst`, 2.000 lần quay, không
+  bộ trúng hũ), `SetAsync`/`ClearAsync` (cổng đăng ký đóng, audit `keno.result.*`, bi lưu tăng dần). `AdminGameEndpoints.cs` thêm 5 đường
+  (`keno-table`, `keno-preview?balls=`, `keno-best`, `POST|DELETE keno-result` — Super Admin + CSRF); SPA `Keno.tsx` + `keno.css`, `api.ts` (5 hàm), `App.tsx`
+  (mục "Keno" trong Chỉnh cầu), `Games.tsx`, `AutoLose.tsx` (`SUPPORTED` + 415).
+- **Khác Roulette:** Roulette tính sẵn `HouseNet` cho 37 số; Keno có C(40,10) ≈ 848 triệu bộ ⇒ trang hỏi server cho đúng bộ đang chọn và cho nút "Nhà lời
+  nhất" — một bản luật duy nhất (C#), không chép sang SQL hay TypeScript.
+- **Kiểm:** `KenoResultAdminTests` 10/10 (đặt thay lệnh chờ, huỷ, audit + chi tiết; từ chối khi đăng ký mở; 5 kiểu "không phải 10 bi khác nhau 1..40"; admin
+  không đánh dấu "đã áp" được; bảng rỗng; `backoffice_app` không đọc thẳng bảng ván/cược/vé nào, chỉ qua hàm). `KenoAdminBoardTests` 3/3 (chạy bằng
+  `backoffice_app` qua cả đời một ván: bi ẩn tới khi khoá, cửa, vé, người cược, lệnh chờ → áp, `steered`, lịch sử; lệnh bị huỷ có lý do; xem trước = `RoundRules`
+  trên cùng tiền, bộ "nhà lời nhất" không trúng hũ, `houseNet` của ván đã khoá). `AdminDefinerTests` 8/8 (thêm `keno_admin_table:admin_board_reader`),
+  `LiveMigrationTests` 11/11 (thêm `KenoAdminTable`). SPA: `tsc --noEmit` + `vite build` xanh (`npm ci` trong worktree, cùng lockfile).
+- **Không đột biến:** không chạm đường tiền (đặt lệnh chỉ ghi `keno_result_override`; lần chốt áp lệnh — mã tiền — đã đột biến ở bước C). Bi "chỉ khi đã khoá":
+  ván mở/hoàn tiền không có bi trong DB, `CASE` của hàm là lớp phòng thứ hai nên không đột biến được bằng dữ liệu.
+- **Bẫy:** `RoundStatistics.TableMarksOf([])` vẫn trả 5 bi "nóng" 1..5 (mọi bi bằng nhau ⇒ bi nhỏ trước) — người kể đã chặn trường hợp rỗng, trang admin
+  lúc đầu quên (test bảng rỗng bắt được). `TheoryData<int[]>` với biểu thức tập hợp lồng không biên dịch trong xUnit v3 ⇒ dùng chuỗi `InlineData`.
+- **Chưa thử trên trình duyệt** trang admin (cần phiên Super Admin + TOTP); chủ dự án thử theo `VAN-HANH.md` §21.
+
+---
+
 ## 2026-11-06 — Keno (gid 415): client thật đi hết đường tiền, cục bộ + hướng dẫn chủ thử (bước F)
 
 - **Việc:** `e2e/keno-local.mjs` (khuôn `roulette-local.mjs`: DB riêng `keno_e2e` trên cụm test, migrator thật, công tắc 415 mở trong DB đó, API + GameHost +

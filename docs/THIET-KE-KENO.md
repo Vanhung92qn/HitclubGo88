@@ -320,6 +320,13 @@ Client không MD5 ⇒ `steered` chỉ để trang admin hiện dấu "đã lái"
   (test `AdminDefinerTests`).
 - `Games.tsx` (`415: 'Keno'`), `App.tsx` (mục điều hướng), `AutoLose.tsx` (`SUPPORTED` thêm 415), `api.ts` (3 hàm).
 
+**Đã làm (bước G, 2026-11-06)** — khác khuôn Roulette ở một chỗ: Roulette tính sẵn `HouseNet` cho cả 37 số trong bảng; Keno có C(40,10) ≈ 848 triệu bộ ⇒ trang
+**hỏi server** cho đúng bộ đang chọn (`GET keno-preview?balls=…`: `RoundRules.Settle` trên tiền thật của ván mới nhất, kèm cờ "làm trúng hũ") và cho nút "Nhà lời
+nhất" (`GET keno-best`: `AutoLose.Worst` với 2.000 lần quay, không bao giờ là bộ trúng hũ). Bảng `game.keno_admin_table` (V242, chủ `admin_board_reader`) trả mọi vé
+của ván (chủ, bộ số, giá) để hai phép tính chạy bằng chính luật C#; `refused` = lệnh set gần nhất bị lần chốt huỷ (lý do `HitsAJackpot`). Đặt / huỷ: `POST|DELETE
+keno-result` (Super Admin + CSRF + audit `keno.result.*`), ghi thẳng `keno_result_override` bằng quyền cột của `backoffice_app` (V240) như Roulette. Bi chỉ có trong
+bảng khi `status` 2/3 (ván mở hay hoàn tiền không có bi ở DB — `CASE` là lớp phòng thứ hai).
+
 ### 4.14 Bàn ảo + bot chat + Vinh danh ảo (nếu duyệt — khuôn Roulette §4.14)
 
 Chỉ hiển thị: không cược, không dòng DB, không bút toán; tiền khách chỉ trong bộ nhớ host. Tên đám đông kind 3 qua `CrowdNames(415, …)`; `Crowd__Uses__415__*` trong

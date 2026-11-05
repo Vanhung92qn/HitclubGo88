@@ -28,6 +28,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<AviatorCrashAdmin>();
         services.AddSingleton<BaccaratResultAdmin>();
         services.AddSingleton<RouletteResultAdmin>();
+        services.AddSingleton<KenoResultAdmin>();
         services.AddSingleton<LoDeResultAdmin>();
         services.AddSingleton<SlotAdmin>();
         services.AddSingleton<JackpotPopAdmin>();
