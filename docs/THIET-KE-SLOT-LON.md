@@ -1,13 +1,14 @@
 # Thiết kế và plan — họ Slot lớn: Thần Tài (204) trước, rồi Thủy Cung (205), Avenger (218), Hải Tặc (217)
 
 Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt theo đề xuất 2026-11-05 (Q1–Q15)**: cách server chạy bốn bản slot lớn trên lõi họ
-Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify.
+Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify. Thần Tài xong B1–B9 (2026-11-06); **Thủy Cung: câu hỏi TC1–TC10 chờ duyệt (§16)**.
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md). Họ Mini Slot: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md). Chính sách
 can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md). Khuôn phiên nhiều bước có ký quỹ: [`THIET-KE-TREN-DUOI.md`](THIET-KE-TREN-DUOI.md) §5–§7.
 
 Mục lục: 1 Tóm tắt · 2 Câu hỏi cần chốt · 3 Luật Thần Tài và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Lược đồ · 7 Kịch bản hỏng · 8 Socket, REST, vá client ·
-9 Can thiệp · 10 Đối soát, nén, lịch sử · 11 Plan Thần Tài · 12 Ba bản sau · 13 Tệp dùng chung · 14 Ngoài phạm vi
+9 Can thiệp · 10 Đối soát, nén, lịch sử · 11 Plan Thần Tài · 12 Ba bản sau · 13 Tệp dùng chung · 14 Ngoài phạm vi · 15 Thử như người chơi ·
+16 Thủy Cung: câu hỏi chờ duyệt
 
 ## 1. Tóm tắt
 
@@ -368,3 +369,26 @@ một lượt kế của tài khoản đó.
 | 12 | Admin → Đối soát, chạy một lần | Sạch |
 
 Sai ở đâu thì gửi lại số hàng, tên tài khoản, giờ (giờ Việt Nam) và ảnh màn hình. Tật client đã biết (không phải lỗi server): hợp đồng §14.
+
+## 16. Thủy Cung (205) — câu hỏi luật, CHỜ DUYỆT
+
+Client đã đọc đủ (`HOP-DONG-SLOT-LON.md` §11, 2026-11-06): 5×3, **20 dòng có hình trong client**, mã 0–6, **không Wild, không X2**, vòng thưởng "Kho báu"
+hai màn, xếp hạng `fetchTopSlotMachine`. Những điều client không quyết, kèm đề xuất (cột "Đề xuất" thành quyết định khi chủ dự án duyệt):
+
+| # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
+|---|---|---|---|
+| **TC1** | Đọc dòng thế nào? | Như Thần Tài (Q6): **20 dòng theo ảnh** (§11.4 hợp đồng), liên tiếp từ cuộn 1 sang phải, mỗi dòng trả **một** giải cao nhất, cộng mọi dòng đã chọn. Không Wild | Cùng họ; ảnh không in chiều đọc |
+| **TC2** | Bonus, Free đếm ở đâu? | **Trên dòng**, như mọi ký hiệu (3/4/5 liên tiếp từ cuộn 1 trên một dòng đã chọn) | "×8000" chỉ hợp lý tính theo mức dòng: 5 Bonus ở mức 10.000 = 80 tr (cỡ mầm hũ); tính theo tổng cược là 1,6 tỷ. Ảnh xếp chúng cùng bảng ký hiệu dòng, không ghi "bất kỳ ô". Cách khác: tính như Scatter của Thần Tài (bất kỳ ô) — client không phân biệt |
+| **TC3** | Bonus trả gì? | 3/4/5 Bonus trên một dòng trả **×1 / ×5 / ×8000 mức dòng** như ký hiệu thường, **và** mở vòng thưởng "Kho báu" — **một vòng mỗi lượt**, dòng Bonus dài nhất quyết cỡ vòng | Ảnh in số trả cho Bonus như ký hiệu thường; client mở vòng theo `hMG` |
+| **TC4** | Free trả gì? | 3/4/5 Free trên một dòng ⇒ **1 / 5 / 15 lượt miễn phí** ("×" của ảnh là số lượt); nhiều dòng Free cùng lượt ⇒ lấy dòng cao nhất, không cộng. Lượt miễn phí như Thần Tài (Q7, Q8): giữ mức và dòng của lượt trúng, trúng thêm thì cộng, không hết hạn, nhà cái cược thay, vẫn có vòng thưởng và nổ hũ | Cộng mọi dòng thì một hàng 5 Free ăn nhiều dòng một lúc. Tật client §14.5: trúng thêm đúng 1 lượt trong chuỗi thì client đếm hụt một lượt (chỉ hiển thị; lượt kế vẫn miễn phí). Không vá trừ khi chủ muốn |
+| **TC5** | Nội dung "Kho báu"? | Server rút trọn khi quay (như Q9): danh sách vật theo thứ tự mở — **ngọc** (`id 0`, giá 1–10 × mức dòng), **la bàn** (`id −1`, giá 0, hệ số +1, tối đa 3), **hũ** (`id 1..6`, mỗi id một giá cố định lớn hơn ngọc, tối đa 1 mỗi vòng); số vật theo cỡ vòng (3 / 4 / 5 Bonus), ≤ 16 để bấm hết. Tiền `m = mức dòng × (1 + số la bàn) × Σ b2`, trả trong giao dịch của lượt quay; `rate` gửi hệ số cuối (client không dùng). Bảng giá, số vật, tỉ lệ la bàn/hũ chốt ở bước luật để đạt TC8 | Đúng công thức client tự cộng (§11.7 hợp đồng) nên hai số trên màn khớp; không có lệnh nào trong vòng |
+| **TC6** | Hũ? | Khuôn Thần Tài (Q3): mầm **5.000 × mức** (500K / 5 tr / 50 tr), góp **1%** tổng cược, 5 Jackpot trên một dòng nổ, tối đa một lần mỗi lượt; dòng 5 Jackpot thứ hai trả như 4 Jackpot (×30) | Ảnh Thủy Cung không in mầm; giữ cùng họ |
+| **TC7** | Chơi thử 1307? | Như Q12: lượt ảo, không tiền, không dòng DB, không lượt miễn phí; vòng thưởng vẫn hiện; nổ hũ hiện mầm | Client có nút chơi thử và chờ trả lời mãi |
+| **TC8** | RTP? | Như Q2: **~93,5% tính cả hũ**; phần chia dòng / vòng thưởng / lượt miễn phí / hũ báo lại bằng số tính chính xác + mô phỏng ở bước luật | Cùng họ |
+| **TC9** | Xếp hạng (`fetchTopSlotMachine`)? | Như Mini Slot: lượt thắng lớn nhất của game, mọi người, tiền = cả lượt (dòng + vòng thưởng + hũ); "Loại": "Nổ Hũ" / "Kho Báu" / "Thắng". Chỉ mục mới theo `won + bonus_won + jackpot_won` (chỉ mục của Mini Slot giữ nguyên) | Nút xếp hạng và nút "lịch sử hũ" của Thủy Cung cùng mở bảng này |
+| **TC10** | Trang admin? | Thêm 205 vào trang Mini Slot như Thần Tài: lưới ép 5×3 bằng **ảnh ký hiệu thật** (Thủy Cung có ảnh rời `slot_sprites/symbols/thuycung_symbol_<mức>_<mã>.png`, chép nguyên byte), nút nhanh nổ hũ / 3 Bonus / 3 Free / không trúng, auto thua; **không** ô X2, **không** bot | Q13 |
+
+**Phần mã mới** (khi duyệt): luật đọc dòng không Wild và ký hiệu "đếm trên dòng nhưng trả lượt miễn phí" ở tầng họ; vòng thưởng kiểu "Kho báu" bên cạnh
+kiểu nhặt vật của Thần Tài (cùng cột `bonus_multiplier`, `bonus_items`); `ThuyCung/ThuyCungMachine` + khung dây (như Thần Tài, không `lsp`/`lss`/`taxes`);
+V223 (dấu `20261106013000`): ba hũ 205, công tắc **đóng**, chỉ mục xếp hạng; trang admin. Lõi tiền (lượt miễn phí, vòng thưởng trong giao dịch quay,
+đối soát, nén) đã có từ Thần Tài, không đổi. Plan C1–C9 theo khuôn B1–B9.

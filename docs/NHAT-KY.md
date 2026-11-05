@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn: Thủy Cung (205) — đọc đủ client, câu hỏi luật chờ duyệt (nhánh `game/bigslot`)
+
+- **Việc:** phase Thủy Cung (Q1: Thần Tài → Thủy Cung → Avenger → Hải Tặc). Một agent đọc toàn bộ client Thủy Cung (~3.100 dòng + prefab + ảnh), tự kiểm
+  lại các điểm then chốt bằng mã: thứ tự ô (`MIB_SlotMachineCmp.ts:70-79`), dòng vẽ từ `ls` của 1300, vòng thưởng (`MIBBonusView.ts:125-289`), đếm `fss`
+  (`MIBFullScreenGameView.ts:652-676`). `HOP-DONG-SLOT-LON.md` §11 viết lại đủ (lệnh, lưới, mã 0–6 không Wild, bảng trả, **20 dòng**, mức cược, lượt miễn
+  phí, "Kho báu", nổ hũ, REST); sửa §6, §14 (thêm 3 tật), §15. `THIET-KE-SLOT-LON.md` §16: TC1–TC10 kèm đề xuất, **chờ chủ dự án duyệt**, chưa có mã.
+- **Phát hiện:** hợp đồng cũ ghi "không có ảnh hình dòng" là **sai**: 20 hình nằm trong ảnh nút chọn dòng `chondong/btn{1,2}_line_<n>.png` (đã xem bảng
+  ghép, đọc từng dòng); client vẽ dòng chỉ từ `ls` của server nên `ls` phải đúng thứ tự `lid` 0..19. `MG.m` của vòng thưởng không bao giờ hiện: client
+  tự cộng Σ `b2` của **mọi** vật × mức dòng × hệ số cuối, kể cả khi hết giờ. Thủy Cung có ảnh ký hiệu rời (trang admin dùng được ảnh thật).
+
+---
+
 ## 2026-11-06 — Slot lớn B9: soát đối kháng hai vòng trên đường tiền, hướng dẫn thử, đóng phần Thần Tài (nhánh `game/bigslot`)
 
 - **Soát vòng 1** (một agent đọc độc lập, chỉ đọc; biên bản tóm tắt ở đây):

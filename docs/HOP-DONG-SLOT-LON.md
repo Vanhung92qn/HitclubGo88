@@ -1,6 +1,6 @@
 # Hợp đồng dây — họ Slot lớn: Thần Tài (204), Thủy Cung (205), Hải Tặc (217), Avenger (218)
 
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, chưa có mã) — client nói gì với server ở bốn bản slot lớn, đọc trực tiếp từ mã, prefab và ảnh luật. Thần Tài đọc đủ; ba bản kia ở mức khảo sát, đọc nốt ở phase của từng bản.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, chưa có mã) — client nói gì với server ở bốn bản slot lớn, đọc trực tiếp từ mã, prefab và ảnh luật. Thần Tài và Thủy Cung (2026-11-06) đọc đủ; Hải Tặc, Avenger ở mức khảo sát, đọc nốt ở phase của từng bản.
 
 Thiết kế server và plan: [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Bốn bản là bản mới của họ Mini Slot ([`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md)): cùng zone, plugin, lệnh 1300/1302/1304 và hũ.
 
@@ -110,7 +110,7 @@ nào là ngẫu nhiên phía client (`shuffleListItem`, `TT/ASBonusView.ts:335-3
 |---|---|---|---|---|
 | Thần Tài (`TT/ASBonusView.ts:168-269`) | `b2 × tổng cược` | vật **cuối** của `items` là đèn dầu vỡ, hiện 0 (`232-256`) | `rate`: người chơi mở 1 trong 3 bao lì xì; hai bao kia hiện hai giá trị còn lại của bộ theo số Bonus trên lưới: 3 ⇒ 1,2,3 · 4 ⇒ 2,3,4 · ≥ 5 ⇒ 3,4,5 (`108-121`; số Bonus = số mã 10 trong `sbs`, `TT:608`) | `Σ b2 × tổng cược` "X" `rate` "=" `m` (`204-207`); mẫu prefab `500,000 X 3 = 1,500,000` |
 | Hải Tặc (`HT/BigCityBonusView.ts:145-224`) | như Thần Tài | vật **kế tiếp** có `b2 = 0` ⇒ sang cửa nhân (`202-224`) | như Thần Tài (`120`) | như Thần Tài |
-| Thủy Cung (`TC/MIBBonusView.ts:119-294`) | `b2 × mức cược dòng × hệ số đang có` | hết `items` | bắt đầu 1; vật `id = −1` ⇒ hệ số +1; vật `id ≥ 1` mở màn chọn hũ thứ hai (`176-251`) | `Σ b2 × mức cược × hệ số cuối` (`286-289`); `MG.rate` đọc rồi không dùng (`131`) |
+| Thủy Cung (`TC/MIBBonusView.ts:119-294`) | `b2 × mức cược dòng × hệ số đang có` | hết `items`, **hoặc** hết 15 s đếm ngược | bắt đầu 1; vật `id = −1` ⇒ hệ số +1 (hệ số cuối = 1 + số la bàn); vật `id ≥ 1` mở màn chọn hũ thứ hai (`176-251`) | `Σ b2` của **mọi** vật × mức cược dòng × hệ số cuối (`286-289`); `MG.rate` đọc rồi không dùng (`131`); `MG.m` không bao giờ hiện (§11.7) |
 | Avenger (`AV/DiabloBonusView.ts:76-133`) | `rate × mức cược dòng × b2` | hết `items` | `rate` | `m` (`118`) |
 
 - `b2` bị gọi `toFixed(2)` (`TT/ASBonusView.ts:192`) ⇒ là **số**, không phải chuỗi.
@@ -207,15 +207,109 @@ Cùng `GET /gw/sa/?command=…` có đăng nhập, như Mini Slot (`HOP-DONG-MIN
 - Bốn cặp xuất phát cùng hàng (6/7, 10/11, 16/17, 22/23): ảnh không nối số với đường, tôi lấy đường đi lên trước là số nhỏ hơn. Chỉ đổi đường vẽ, không đổi
   tiền; kiểm khi chơi thật.
 
-## 11. Thủy Cung (205) — khảo sát
+## 11. Thủy Cung (205)
 
-- Ký hiệu 0–6 (`TC/MIB_SlotMachineItemView.ts:68`): 0 Bonus · 1 Jackpot · 2 đổi hình theo mức cược (`getType`, `33-35`: vỏ sò / tôm / cá lồng đèn) ·
-  3 cá răng nhọn · 4 cá cam · 5 sò hồng · 6 Free Spins. **Không có Wild.**
-- Bảng (`bangthuong_1..3.png`, mỗi mức cược một trang, `setPage` theo mức `TC:362`): Jackpot 5 = nổ hũ / 4 ×30 / 3 ×5 · Bonus 5 ×8000 / 4 ×5 / 3 ×1 ·
-  Free 5 ⇒ 15 / 4 ⇒ 5 / 3 ⇒ 1 lượt · mã 2: 5 ×500 / 4 ×20 / 3 ×4 · mã 3: 200 / 16 / 3 · mã 4: 75 / 10 / 2 · mã 5: 5 ×30 / 4 ×5.
-- Chọn dòng bằng bảng bật/tắt (`TC/MIBLineSelectionView.ts`); nhãn dòng chia ở 10 (`TC/MIB_SlotMachineCmp.ts:149`) ⇒ có lẽ 20 dòng. **Không có ảnh
-  hình dòng.**
-- Vòng thưởng "Kho báu" hai màn (§6). Nút xếp hạng gọi `fetchTopSlotMachine`.
+Đọc đủ ngày 2026-11-06 (agent đọc + kiểm lại các điểm then chốt). `PF:n` = `slot_thuycung/data/prefab_thuycung.prefab:n` (JSON in đẹp nên dòng dùng
+được). Khuôn dây chung §2–§9 áp nguyên; dưới đây là chỗ riêng của bản này.
+
+### 11.1 Lệnh
+
+- Lên: 1300 `{cmd, gid:205}` khi mở game (`TC:469`) và khi minigame đăng nhập lại (`TC:544-547`); không bao giờ 1301. 1302 / 1307 `{cmd, b, aid, ls, gid}`
+  (`TC:634-644`): `b` mức cược **mỗi dòng**, `ls` các dòng đã chọn, `aid` bắt đầu 1 rồi chép từ mỗi trả lời (`TC:214, 656`); chỉ gửi khi mọi cuộn đã dừng
+  và có ít nhất một dòng (`TC:609-627`). **Không gửi** 1303, 1305, 1306, 1308, 1309 — **không có X2**; vòng thưởng không gửi gì.
+- Xuống, cùng khuôn Thần Tài: 1302/1307 đọc `mgs` (có là lỗi, kể cả `""` ⇒ khung thành công **không** được có `mgs`), `wls[{lid, iJ, crd}]`, `aid`, `mX`,
+  `sbs`, `fss` (số), `hMG`, `MG` (`TC:794-809, 654-674`); 1304 đọc `Js` và chỉ giữ dòng `gid == 205` (`TC:679-692`), chỉ cập nhật dòng 1300 đã tạo; 1300
+  đọc `ls[{lid, poss}]`, `fss: [{aid, b, fs, ls}]`, `Js` — cả ba phải là mảng, thiếu một là ném lỗi trước `updateJackpot` (`TC:813-832`). **Không đọc**
+  `lsp`, `lss`, `taxes`. Đọc 310 `As.gold` cho nhãn tiền (`TC:833-840`).
+- Mất trả lời 1302/1307 ⇒ cuộn quay mãi, không đồng hồ chờ; chỉ đăng nhập lại minigame gỡ được (`TC:366-367, 411-412, 544-547`).
+
+### 11.2 Lưới và ký hiệu
+
+5 cuộn × 3 hàng, `sbs[hàng × 5 + cuộn]`, **hàng 0 dưới cùng**: cuộn i nhận `[sbs[i], sbs[i+5], sbs[i+10]]` (`TC/MIB_SlotMachineCmp.ts:70-79`), ô con 0 thấp
+nhất (`PF:2921, 2960, 2999`; điểm dòng `PF:11963, 11991, 12019`). Mã 0–6 (`TC/MIB_SlotMachineItemView.ts:68`); **không có Wild**.
+
+| Mã | Ký hiệu |
+|---|---|
+| 0 | Bonus (chai) — mở vòng thưởng "Kho báu" |
+| 1 | Jackpot (đinh ba) |
+| 2 | linh vật theo mức cược: ảnh `thuycung_symbol_<getBetType()>_2` (`TC/MIB_SlotMachineItemView.ts:31-50`): 100 sâu trong vỏ · 1.000 tôm hùm · 10.000 và chơi thử cá lồng đèn |
+| 3 | cá răng nhọn đỏ |
+| 4 | cá cam |
+| 5 | sò hồng |
+| 6 | Free Spins (sò ngậm ngọc) |
+
+Đếm `10 == t ⇒ bonusCount++` (`TC:660`) là mã chết (không có mã 10, `getBonusCount` không ai gọi).
+
+### 11.3 Bảng trả (`bangthuong_1..3.png`, mỗi mức một trang, cùng số; chỉ ảnh mã 2 đổi — `PF:29346`, `TC:360-364`)
+
+| Ký hiệu | 3 | 4 | 5 |
+|---|---|---|---|
+| 1 Jackpot | ×5 | ×30 | NỔ HŨ |
+| 0 Bonus | ×1 | ×5 | ×8000 |
+| 6 Free | ×1 | ×5 | ×15 |
+| 2 | ×4 | ×20 | ×500 |
+| 3 | ×3 | ×16 | ×200 |
+| 4 | ×2 | ×10 | ×75 |
+| 5 | — | ×5 | ×30 |
+
+Ảnh không nói chiều đọc, không nói Bonus/Free đếm trên dòng hay bất kỳ ô nào, không in mầm hũ. Client không quyết những điều đó: nó tô cả 5 ô của mọi
+dòng trong `wls`, lượt miễn phí chỉ là số `fss`, vòng thưởng chỉ là `hMG`/`MG` (đề xuất ở `THIET-KE-SLOT-LON.md` §16).
+
+### 11.4 20 dòng (ảnh nút chọn dòng `slot_sprites/chondong/btn{1,2}_line_<n>.png`, `PF:39929, 29374` … `PF:41107, 30115`), `poss` cuộn 1→5, hàng 0 = dưới
+
+Mỗi ảnh là lưới 5×3 có một vỏ sò mỗi cuộn; hai bộ ảnh cho cùng 20 hình (đã xem tận mắt bảng ghép). `lid` = số trên ảnh − 1.
+
+| lid | poss | lid | poss | lid | poss | lid | poss |
+|---|---|---|---|---|---|---|---|
+| 0 | 1 1 1 1 1 | 5 | 2 2 1 2 2 | 10 | 0 1 2 1 0 | 15 | 2 1 1 1 2 |
+| 1 | 2 2 2 2 2 | 6 | 0 0 1 0 0 | 11 | 2 1 0 1 2 | 16 | 1 0 0 0 1 |
+| 2 | 0 0 0 0 0 | 7 | 2 0 2 0 2 | 12 | 1 0 1 2 1 | 17 | 1 2 2 2 1 |
+| 3 | 1 1 2 1 1 | 8 | 0 2 0 2 0 | 13 | 1 2 1 0 1 | 18 | 0 0 1 2 2 |
+| 4 | 1 1 0 1 1 | 9 | 1 2 0 2 1 | 14 | 0 1 1 1 0 | 19 | 2 2 1 0 0 |
+
+- Client vẽ dòng **chỉ** từ dữ liệu server: `ls` của 1300 thay bảng `LINE` cũ, theo vị trí trong mảng (`TC:767-775`; `TC/MIB_SlotMachineCmp.ts:146, 190`) ⇒
+  `ls` phải xếp `lid` 0..19, `poss` 5 số 0..2; sai là ném lỗi trong `drawLine` (`:144-159`). Dòng 0–9 nối từ nút bên trái, 10–19 tới nút bên phải
+  (`:149-155`; nút `PF:1704-2334`). Chiều dọc của ảnh (trên ảnh = hàng trên) là cách đọc tự nhiên; xác nhận trên client thật bằng dòng 2.
+- 1–20 dòng; nút chẵn, lẻ, tất cả, bỏ hết (`TC/MIBLineSelectionView.ts:55-90`); 0 dòng ⇒ "Vui lòng chọn dòng", không gửi (`TC:611`); vào game chọn cả 20
+  (`TC:534-537`).
+
+### 11.5 Mức cược, chơi thử, thắng lớn
+
+`bet_array = [100, 1e3, 1e4, 1e4]` (`TC:199`), chỉ số 3 là chơi thử, gửi 1307 với `b` 10.000 (`TC:513-515, 636`); chơi thử khoá quay tự động (`TC:321`).
+Tổng cược = `b` × số dòng (`TC:236-238`). Thắng lớn khi `mX ≥ 100 × b` (`TC:595`).
+
+### 11.6 Quay miễn phí
+
+Như §5. Riêng bản này: lượt trúng lượt miễn phí bỏ qua `showResult` — tiền thắng của chính lượt đó, màn thắng lớn và màn nổ hũ không hiện (`TC:398-405`);
+trúng thêm ≥ 2 lượt thì tổng tạm "TỪ LƯỢT QUAY MIỄN PHÍ" về 0 (`TC:670-672`); `setLines2(fss.ls)` chỉ áp từ 1300 (`TC:828`).
+
+### 11.7 Vòng thưởng "Kho báu" (`TC/MIBBonusView.ts`)
+
+- Mở khi `hMG` truthy và có `MG` (`TC:669, 808`), 1 s sau khi hiện tiền các dòng (`TC:372-386`).
+- Đọc `MG.items` (thứ tự mở), `MG.stg[{id, b2}]` (tra `id == item`, không khớp ⇒ 0), `MG.m` (`:131-147`); `MG.rate` đọc vào `multiRateLast` rồi bỏ (`:131`).
+- Màn 1: 16 vật (`PF:26125`); mỗi lần bấm mở **vật kế tiếp** của `items`, bấm vật nào cũng vậy (`:175-213`):
+  `id = −1` la bàn ⇒ hệ số **+1** (bắt đầu 1); `id = 0` ngọc ⇒ hiện `b2 × mức dòng × hệ số đang có`; `id ≥ 1` hũ ⇒ mở màn 2.
+- Màn 2: 6 hũ; hũ được chọn hiện `b2 × mức dòng × hệ số`, năm hũ kia hiện số giả ×1 hoặc ×2 của nó, mờ (`:220-249`;
+  `TC/MIBBonusItemView2.ts:53-74`); rồi về màn 1.
+- Kết thúc khi mở hết `items` hoặc hết 15 s đếm ngược (đếm ngược **kết thúc** vòng, không tự mở). Bảng tổng (`:280-289`) = Σ `b2` của **mọi** vật ×
+  mức dòng (`getBet`, `TC:240-242`) × hệ số cuối, chữ "TỪ KHO BÁU VỪA RỒI"; rồi `finishedBonus` hiện `mX` (`TC:288`). `MG.m` ghi vào nhãn bị bảng tổng
+  ghi đè (`PF:26116`, `PF:20312`): **không bao giờ thấy**. Hơn 16 vật thì không bấm hết được: đồng hồ kết thúc.
+- Để màn khớp: `m = mức dòng × (1 + số la bàn) × Σ b2` (mọi vật), `mX = Σ crd + m` (+ hũ nếu nổ); `b2` nguyên (client in tích thô).
+
+### 11.8 Nổ hũ
+
+Có dòng `wls` với `iJ == 1` (`TC:666-668`). Màn NỔ HŨ (`TC/MIBNoHuView.ts:54-87`) đếm lên tới **`mX`**, cả lượt — không có ô tiền hũ riêng; bỏ qua khi lượt
+cũng có vòng thưởng hay lượt miễn phí mới (`TC:372-386, 398-402`). Nhãn hũ: dòng `Js` khớp `aid` và `b == bet` (`TC:727-747`); sảnh ba nhãn từ dòng `aid` 1
+xếp theo `b` (`TC:695-724, 749-765`; `PF:30475`); chơi thử hiện hũ thật mức 10.000. Khung sảnh 10000 cần ≥ 3 dòng của 205 (`MGNC:864, 875`).
+
+### 11.9 REST
+
+- Lịch sử cược `fetchSlotMachineHistory&assetId=1&limit=6&skip=&gameId=205` (`Define:1229`; `TC/MIBBetHistoryView.ts:91-118`): như §9; `sessionId`,
+  `numLines` bị gọi `toString()` (`TC/MIBBetHistoryItemView.ts:47, 50`); màn chi tiết đặt `bet = betting` để ảnh mã 2 khớp mức — `betting` phải là 100,
+  1.000, 10.000; ký hiệu thứ n vào ô n theo `sbs`; vẽ dòng qua ô `cuộn + 5 × poss` bằng bảng dòng của 1300, mỗi 2,5 s (`TC/MIBBetHistoryDetail.ts:45-90`).
+- Xếp hạng `fetchTopSlotMachine&gameId=205&limit=6&skip=` (`Define:1225`; `TC/MIBJackpotHistoryView.ts:74-94`), mở từ thanh trên và từ nút "lịch sử
+  hũ" của cài đặt: `items`, `count`, mỗi dòng `displayName`, `betting`, `money`, `description` (gọi `toString()`), `createdTime`; mẫu prefab "Nổ hũ"
+  (`PF:28660`). **Không** gọi `fetchSlotJackpotHistory`.
 
 ## 12. Hải Tặc (217) — khảo sát
 
@@ -251,8 +345,15 @@ Không vá trong đợt này trừ khi chủ dự án muốn (`THIET-KE-SLOT-LON
 2. Đóng màn X2 bằng nút X không gửi 1309 (§7).
 3. Vừa vào game thường không thấy lượt miễn phí đang treo (§3); lượt kế ở mức đó vẫn miễn phí và client đếm lại từ `fss`.
 4. Đổi dòng khi còn lượt miễn phí: client tính tổng cược theo dòng mới, server chơi theo dòng đã lưu ⇒ dòng chữ "… X … = …" của vòng thưởng lệch; tiền theo server.
-5. Thủy Cung: lượt miễn phí trúng đúng 1 lượt khi đang còn lượt ⇒ `fss − current = 0`, client trừ 1 dù server còn; lượt kế vẫn miễn phí.
+5. Thủy Cung: lượt miễn phí trúng đúng 1 lượt khi đang còn lượt ⇒ `fss − current = 0`, client trừ 1 dù server còn; lượt kế vẫn miễn phí. Client về 0 sớm
+   một lượt nên bảng tổng lượt miễn phí hiện sớm và thiếu tiền lượt cuối (đã kiểm lại 2026-11-06).
 6. Thủy Cung đếm `10 == t` (`TC:660`) trong khi mã chỉ 0–6 (`TC/MIB_SlotMachineItemView.ts:68`): mã chép thừa, không ảnh hưởng.
+7. Thủy Cung: lượt trả lỗi hoặc đăng nhập lại ngay sau lượt có vòng thưởng thì vòng thưởng cũ chạy lại (`miniGameDict` không xoá ở `finishedBonus`,
+   `TC:279-290, 372-386, 646-651`); chỉ là hiển thị.
+8. Thủy Cung: lượt nổ hũ hoặc thắng lớn cùng lượt có vòng thưởng / lượt miễn phí mới thì không hiện màn nổ hũ / thắng lớn; lượt trúng lượt miễn phí
+   không hiện tiền thắng của chính nó (§11.6).
+9. Thủy Cung: 1300 `fss` không bao giờ khớp lúc vào game (mức cược còn 0, `TC:197, 465-468`; `showMain` còn đặt lại số đếm, `TC:529`) ⇒ lượt miễn phí
+   đang treo hiện ra ở lượt quay đầu như vừa trúng.
 
 ## 15. Chưa có nguồn — đề xuất ở `THIET-KE-SLOT-LON.md` §2
 
@@ -260,6 +361,9 @@ Không vá trong đợt này trừ khi chủ dự án muốn (`THIET-KE-SLOT-LON
 - Wild Thần Tài "2 - …"; Wild có thay Jackpot không; dòng được đọc từ trái sang hay mọi phía.
 - Nội dung vòng thưởng: bảng giá vật, số vật mở trước đèn vỡ, phân bố hệ số.
 - X2 Thần Tài: tỉ lệ thắng, trần số lần.
-- Thủy Cung "BONUS ×1 / ×5 / ×8000", hình 20 dòng; Hải Tặc bộ ký hiệu miễn phí ↔ mã; Avenger mẫu nổ hũ, Bonus "nhiều hơn 3".
+- Thủy Cung (đề xuất ở `THIET-KE-SLOT-LON.md` §16): chiều đọc dòng; Bonus/Free đếm trên dòng hay bất kỳ ô; nghĩa "Bonus ×1/×5/×8000" và "Free
+  ×1/×5/×15"; nội dung vòng thưởng (số vật, giá, la bàn, hũ); mầm hũ; chơi thử có nổ hũ / lượt miễn phí không; xếp hạng liệt kê gì. Hình 20 dòng **đã có**
+  (§11.4).
+- Hải Tặc bộ ký hiệu miễn phí ↔ mã; Avenger mẫu nổ hũ, Bonus "nhiều hơn 3".
 
 Điểm chỉ thử được bằng client thật, sau khi lead gộp và deploy: đường vẽ 25 dòng, thứ tự ô của chi tiết lịch sử, màn vòng thưởng, X2 và màn nổ hũ.
