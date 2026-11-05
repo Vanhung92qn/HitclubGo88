@@ -103,7 +103,7 @@ const ORDER_STATUS: Record<number, { text: string; pill: string }> = {
 }
 const ERRORS: Record<string, string> = {
   disabled: 'Cần gạt chỉ chạy khi đăng ký công khai đang đóng (chế độ lab).',
-  no_such_player: 'Không có tài khoản này.',
+  no_such_player: 'Không có tài khoản người chơi này (bot không nhận lệnh).',
   bad_request: 'Lệnh không hợp lệ cho game này.',
   forbidden: 'Chỉ superadmin được đổi cần gạt.',
   csrf: 'Phiên bảo vệ đã cũ, tải lại trang rồi thử lại.',
@@ -996,12 +996,8 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write, 
               <span>Góp vào hũ (nhà cái bù)</span>
               <b>{fmt(sum((r) => r.contributed))}</b>
             </div>
-            <div className="ms-kpi">
-              <span>Bot nổ hũ</span>
-              <b>{fmt(sum((r) => r.pops))}</b>
-            </div>
           </div>
-          <p className="ms-note after">Lâu lâu một bot nổ hũ: trung bình 3, 7 và 14 ngày một lần ở mức 100, 1K, 10K. Lượt của bot không tính vào lãi lỗ ở trên.</p>
+          <p className="ms-note after">Bot không bao giờ nổ hũ, chỉ góp vào hũ cho hũ tăng. Muốn nổ thì đặt lệnh cho người đang chơi. Lượt của bot không tính vào lãi lỗ ở trên.</p>
         </section>
 
         <section className="ms-panel order" ref={orderBox}>

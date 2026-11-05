@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; chưa deploy)
+
+- **Yêu cầu của chủ dự án:**
+  - "Tôi muốn sửa lại, bot không được tự nổ, chỉ nổ khi admin set".
+  - Sau đó: "Không cho bot nổ luôn, admin set là user đang quay là được rồi, bot chỉ lâu lâu quay để hũ tăng".
+- **Trên prod trước khi sửa:** bot đã nổ 3 lần trong ngày 05/11 (Mini Poker 100, Kim Cương 100 và 1K), do bản đầu cho bot tự nổ
+  trung bình 3 / 7 / 14 ngày một lần.
+- **Việc:**
+  - `SpinChooser`: `SpinLevers.NeverPops`. Lượt rút trúng hũ thì rút lại (tối đa 10.000 lần rút). Lượt như vậy không nhận lệnh.
+  - `SlotSpinStore`: lượt bot luôn `NeverPops`, chỉ đọc auto thua của game, không đọc lệnh. Nếu lượt bot vẫn nổ thì ném lỗi,
+    không ghi gì. `SlotBotTerms(Contribution)` bỏ `Pop`; chuỗi băm của lượt bot bỏ phần "pop".
+  - `SlotBotPlan` và `SlotBotDriver`: bỏ xác suất nổ và log "bot popped".
+  - V175: `game.admin_order_slot_spin` chỉ tìm người chơi (`kind <> 2`); huỷ các lệnh còn chờ của bot.
+  - Trang admin: bỏ ô "Bot nổ hũ", sửa ghi chú; lỗi đặt lệnh cho bot là "Không có tài khoản người chơi này (bot không nhận lệnh)".
+  - Người chơi không đổi gì: vẫn nổ tự nhiên theo ký hiệu, vẫn nhận lệnh nổ.
+- **Kiểm** (PostgreSQL thật):
+  - Games.Slots 50, gồm bài mới: lượt `NeverPops` rút trúng tay nổ được rút lại; không nhận lệnh; 2.000 lượt mỗi bản không nổ lần nào.
+  - Ledger 49: `SlotBotSpinTests` (bài mới dùng nguồn ngẫu nhiên chia sẵn 9-10-J-Q-K chuồn: lượt người chơi nổ, lượt bot rút
+    lại; lệnh nổ ghi thẳng cho bot vẫn chờ nguyên), `SlotSpinStoreTests`, `SlotReconciliationTests`, `LiveMigrationTests`.
+  - GameHost 10: người lái chạy với một lệnh nổ cho bot, không lượt nào nổ, lệnh vẫn chờ.
+  - Identity 12: đặt lệnh cho tên bot trả `NoSuchPlayer`, không có dòng lệnh nào.
+  - Đột biến, đều đỏ:
+    - M1: bộ chọn rút thường cho lượt `NeverPops`;
+    - M2: store cho bot đọc lệnh như người chơi;
+    - M3: hàm lệnh tìm thấy bot.
+- **Cạm bẫy:** đột biến `if (false)` không biên dịch (CS0162 là lỗi), nên lần chạy đầu M2 dùng bản build của M1 và đỏ giả. Phải đếm
+  dòng "BUILD FAILED" trước khi tin dòng đỏ. Đổi sang `if (order.Bot is not null && order.SpinId < 0)` thì mới đỏ thật.
+
+---
+
 ## 2026-11-05 — Trang admin Mini Slot bản 2 lên production (`bc2c92f`, V174)
 
 - **Deploy:**

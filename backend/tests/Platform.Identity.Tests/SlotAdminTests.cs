@@ -161,6 +161,9 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(MiniPokerMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(999, true, actor, "smokeadmin", Ip, Ct));
+        // A bot never pops: no order is a bot's, its name finds no player (V175).
+        Assert.Equal(SlotOrderResult.NoSuchPlayer, await h.Admin.OrderAsync(MiniPokerMachine.Gid, bot.Username, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(0L, await h.Db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_force WHERE player_id = {bot.Test.Id}"));
         Assert.True(await h.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {MiniPokerMachine.Gid}"));
 
         // A player's spin, then a bot's with its share of the jackpot.
@@ -418,7 +421,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         public async Task<SlotSpinResult> BotSpinAsync(Player bot, short game, long contribution)
         {
-            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, bot.Test.Id, bot.Test.LoginId, 100, OneLine, new SlotBotTerms(contribution, Pop: false));
+            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, bot.Test.Id, bot.Test.LoginId, 100, OneLine, new SlotBotTerms(contribution));
             var result = await Store.SpinAsync(spin, Ct);
             Assert.NotNull(result.Taken);
             return result;

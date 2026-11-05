@@ -139,7 +139,7 @@ Không phát sinh cổng, bundle hay vá client theo những gì đã đọc. N�
 
 Theo `TINH-NANG-CHO-PHEP.md`: hợp lệ, ghi sổ như lượt thường, chỉ đổi kết cục. Thứ tự áp trong giao dịch quay:
 
-1. **Lệnh ép lượt kế tiếp** của (người chơi, gid): nổ hũ hoặc ký hiệu đích danh. Tiêu thụ bằng cập nhật có điều kiện `status = chờ → đã áp` (rule 18), kiểm số dòng = 1.
+1. **Lệnh ép lượt kế tiếp** của (người chơi, gid): nổ hũ hoặc ký hiệu đích danh. Tiêu thụ bằng cập nhật có điều kiện `status = chờ → đã áp` (rule 18), kiểm số dòng = 1. Chỉ cho người chơi: tên bot không tìm thấy (V175), bot không bao giờ nổ (§12).
 2. **Auto-thua %** theo game (`auto_lose_bp`): trúng thì rút lại tới khi lượt không thắng.
 3. Không có cần gạt thì RNG thường.
 
@@ -258,7 +258,14 @@ Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20
 
 ## 12. Bot quay hũ (chủ dự án duyệt 2026-11-05)
 
-**Mục đích.** Cho hũ "sống": nhích lên như có vài người chơi lác đác, lâu lâu một bot nổ hũ như người thật vừa trúng. Chủ dự án chốt: nhịp quay nhẹ, và mỗi hũ tăng **3% mầm mỗi ngày** ("duyệt theo đề xuất Hũ tăng mỗi ngày 3%").
+**Mục đích.** Cho hũ "sống": nhích lên như có vài người chơi lác đác. Chủ dự án chốt: nhịp quay nhẹ, và mỗi hũ tăng **3% mầm mỗi ngày** ("duyệt theo đề xuất Hũ tăng mỗi ngày 3%").
+
+**Bot không bao giờ nổ hũ** (chủ dự án, 2026-11-05: "Không cho bot nổ luôn, admin set là user đang quay là được rồi, bot chỉ lâu lâu quay để hũ tăng"):
+- Không còn lượt bot tự gieo nổ hũ.
+- Lượt bot rút trúng hũ thì rút lại (`SpinLevers.NeverPops`).
+- Lệnh của admin không bao giờ là của bot: bot không tiêu lệnh nào, và `game.admin_order_slot_spin` không tìm thấy tên bot (V175).
+- Store còn khẳng định lần nữa: lượt bot nào nổ thì không ghi gì.
+- Bản đầu (sáng 05/11) cho bot tự nổ trung bình 3 / 7 / 14 ngày một lần. Trên prod bot đã nổ 3 lần trong ngày 05/11, trước khi bỏ.
 
 **Ai quay, ở đâu.**
 
@@ -272,22 +279,22 @@ Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20
 
 **Nhịp quay** (`SlotBotPlan`):
 
-| Mức cược (thứ tự trong 3 mức) | Giờ đông: một lượt mỗi | Lượt/ngày mỗi hũ | Bot nổ trung bình |
-|---|---|---|---|
-| Rẻ nhất (100) | 40 s | ~1.382 | 3 ngày một lần |
-| Giữa (1K) | 90 s | ~614 | 7 ngày một lần |
-| Cao nhất (10K) | 4 phút | ~230 | 14 ngày một lần |
+| Mức cược (thứ tự trong 3 mức) | Giờ đông: một lượt mỗi | Lượt/ngày mỗi hũ |
+|---|---|---|
+| Rẻ nhất (100) | 40 s | ~1.382 |
+| Giữa (1K) | 90 s | ~614 |
+| Cao nhất (10K) | 4 phút | ~230 |
 
 - Xác suất có lượt trong một nhịp = độ đầy của đường cong ngày (`BotAudience.OfDay`, 0,28 lúc rạng sáng → 1 lúc 21–22h) × 1 s ÷ chu kỳ giờ đông. Cả ngày tương đương ~15,36 giờ đông.
 - Tổng cả 9 hũ: ~6.700 lượt/ngày, đỉnh ~0,12 lượt/giây.
 
 **Đường tiền.**
 
-- Lượt bot là lượt thường qua `SlotSpinStore`: một giao dịch, khoá chống trùng riêng, từ chối khi game đóng hay bot thiếu tiền. Lệnh mang thêm `SlotBotTerms(Contribution, Pop)`.
+- Lượt bot là lượt thường qua `SlotSpinStore`: một giao dịch, khoá chống trùng riêng, từ chối khi game đóng hay bot thiếu tiền. Lệnh mang thêm `SlotBotTerms(Contribution)`.
 - `Contribution` thay cho 1%: mầm × 3% ÷ số lượt/ngày, tính bằng số nguyên, làm tròn nửa lên. Ra **11 / 244 / 6.510** ở mức 100 / 1K / 10K, như nhau cho cả ba game.
 - Phần góp lấy từ phần nhà cái giữ; ví bot cược và thắng đúng như người chơi.
 - Ràng buộc DB `ck_slot_spin_amounts` buộc `1 ≤ contribution ≤ total_bet`. Kế hoạch nào vượt thì người lái không chạy (rule 16).
-- `Pop`: lượt bot nổ hũ, ghi như lệnh ép (`outcome_from = 2`). Như lệnh ép, nó đứng trước auto thua. Nó không tiêu lệnh admin đang chờ của bot đó; lệnh ấy áp ở lượt sau. Cổng lab được kiểm lại ngay trong giao dịch.
+- Lượt bot không nổ: `SpinLevers(null, auto thua, NeverPops: true)`. Không lệnh nào; auto thua của game vẫn áp cho bot; lượt rút trúng hũ thì rút lại.
 - Store chỉ nhận điều khoản bot khi **đăng ký công khai đóng** (cổng lab) và người quay **là bot** (`identity.player.kind = 2`, đọc trong giao dịch). Mọi trường hợp khác bị từ chối `NotAllowed`, không ghi gì.
 - Điều khoản đi vào nội dung băm của khoá: cùng yêu cầu mà khác điều khoản thì là xung đột. Lệnh của người chơi giữ nguyên chuỗi băm cũ.
 - Kết quả chưa rõ: hỏi lại **cùng lệnh** tối đa 3 lần, rồi để nguyên. Lúc đó là một lượt hoặc không lượt nào; bảng admin cho biết là trường hợp nào.
@@ -298,8 +305,8 @@ Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20
 
 - Bot thua khoảng 4–5 tr/ngày cho nhà cái.
 - Nhà cái bù phần góp khoảng 5 tr/ngày (3% × 55,5 tr mầm × 3 game).
-- Nhà cái bơm lại mầm sau các lần bot nổ, khoảng 12–13 tr/ngày; tiền này vào ví bot.
-- Riêng Dragon Ball: lượt nổ đặt cả hai hệ số giữa là ×10, nên các dòng khác của lượt đó trả ×100 đúng luật game. Trung bình thêm khoảng 440 × mức cược mỗi lần nổ (≈ 44.000 ở mức 100, ≈ 4,4 tr ở mức 10K). Lệnh nổ của admin cũng vậy.
+- Bot không nổ, nên không có tiền bơm lại mầm vào ví bot. Hũ chỉ về mầm khi người chơi nổ (tự nhiên, hoặc theo lệnh admin).
+- Riêng Dragon Ball: lệnh nổ của admin đặt cả hai hệ số giữa là ×10, nên các dòng khác của lượt đó trả ×100 đúng luật game. Trung bình thêm khoảng 440 × mức cược mỗi lần nổ (≈ 44.000 ở mức 100, ≈ 4,4 tr ở mức 10K).
 
 **Điều khiển.**
 
