@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Xèng (gid 404): hợp đồng dây + thiết kế, chờ chủ dự án duyệt (làn `game/xeng`, đợt 6)
+
+- **Việc:** đọc client `cc30-xeng-3985` (mã, cảnh `R3985L.scene`, hai ảnh luật), đối chiếu từng lệnh và ô với Baccarat Kim Tài và Roulette 3D; viết
+  `docs/HOP-DONG-XENG.md` + `docs/THIET-KE-XENG.md` (lộ trình A–I, câu hỏi Q1–Q9). Chưa có mã. Worktree `H:/game-xeng`, nhánh `game/xeng` từ `origin/main`
+  `2209e6d`; dải V250–V259, dấu EF từ `20261106040000`, AccountKind 65, LedgerReferenceKind 22.
+- **Phát hiện chính:**
+  - **Không có lá bài.** `CardItem3985`/`GroupCards3985` là lớp rỗng, `CardManager3985` đọc khoá cấu hình không tồn tại, không cảnh/prefab nào gắn. Game là
+    máy xèng hoa quả (vòng 24 ô, LUCKY, JACKPOT) + Tài/Xỉu theo điểm 1–13. `CompoBet3985` là khung 10 ô cược, không có "cược kết hợp".
+  - `GameState3985` kế thừa thẳng `BTGameState`, không qua `BTGameStateTable`: lệnh cược **không có `idx`/`remains`** ⇒ danh tính lệnh ở server là `commandId`
+    (UUID client); `cbr.cId` client so **khớp nguyên** (một khung một lệnh — server vốn làm vậy); client dừng cược trước 1,5 s.
+  - Kết quả đi trong **`tsu` của bàn** ở pha 3 (`r` + ô đèn đứng `p`), không có `pse`. `j` (hệ số JACKPOT) bắt buộc ở `nlr` (thiếu ⇒ client ném lỗi);
+    `mxa` bắt buộc (`MAXBET` của client là `undefined`); `s` gửi bố cục vòng.
+  - Ảnh luật cho trọn bảng trả ("1 ăn N" gồm vốn), JACKPOT ×10 mọi cửa đã cược, LUCKY 2–3 lần, trần 50M / 200M — nhưng **không có xác suất**: đèn dừng đều thì
+    BAR hoàn 729 %. Đề xuất bảng trọng số cho mọi cửa ~96 % (liệt kê chính xác bằng phân số).
+  - JACKPOT là dòng ×10 trong bảng trả, client không có đồng hồ hũ ⇒ đề xuất không làm khung hũ.
+- **Cạm bẫy:** `origin/main` tiến 2 commit trong lúc đọc (V105) — nhánh chưa có commit nên tua thẳng. Script Python viết bằng heredoc trong Git Bash bị nuốt
+  dấu `\` ⇒ viết tệp bằng công cụ ghi tệp.
+
+---
+
 ## 2026-11-05 — Rồng Hổ: trang chỉnh cầu theo giao diện hệ thống, bảng hiện người chơi thật (V105)
 
 - **Việc** (chủ dự án duyệt bố cục 2026-11-05):
