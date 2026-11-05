@@ -1,5 +1,5 @@
 # Hợp đồng dây — Xì Dách (họ game) · bản "Hoàng Gia" (gid 422, bundle `cc30-xi-hoang-gia-3966`)
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (cùng `THIET-KE-XI-HOANG-GIA.md` §13); hợp đồng dây client của Xì Hoàng Gia, đọc từ mã client.
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-06** (cùng `THIET-KE-XI-HOANG-GIA.md` §13); hợp đồng dây client của Xì Hoàng Gia, đọc từ mã client.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client, chỉ đọc). Ký hiệu như `HOP-DONG-BACCARAT.md`:
 - **[TỰ ĐỌC]** — người lập tự mở dòng đó ngày 2026-11-06;

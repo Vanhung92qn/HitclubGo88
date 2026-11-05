@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước B: luật thuần `Games.XiDach` (chủ dự án "DUYỆT" plan theo đề xuất)
+
+- **Việc** (`backend/src/Games.XiDach/`):
+  - `Card`: mã 2 ký tự ↔ chỉ số client. `Deck`: một bộ 52 lá, rút lúc cần, `IRandomSource`.
+  - `Hand`: A theo số lá (Q3), tổng tốt nhất / tổng thấp, loại tay.
+  - `Showdown`: bảng §4.2. `Paytable` + `Settlement`: tiền cả ván tính từ lá đã lưu, có `ExtraDue`.
+  - `DealerPlan`: chiến lược §4.4, ghi số lá nhà cái lúc xét từng tụ. `AutoDraw`: chống non.
+  - `XiDachClock`: độ dài pha theo số tối thiểu của client.
+  - `BetRules`: cược là TỔNG; trần; tụ phụ cần tụ chính; đánh biên; phải chừa đủ để chung gấp đôi.
+- **Test** `Games.XiDach.Tests`: 110 bài xanh.
+  - 52 mã lá đúng thứ tự `CARDS_CODE` (Config3966.ts:393).
+  - 8.541 tay 2–5 lá so với một bản tính tham chiếu viết riêng.
+  - Mọi ô của bảng §4.2; xác suất đôi 156/2652 = 1/17.
+  - 100.000 ván ngẫu nhiên (bàn chung 1–5 người có đánh biên, bàn solo 1–3 tay, nhà cái theo kế hoạch): luật giữ, tiền khớp. Tụ chính
+    hoàn 88,6 % (người chơi ngẫu nhiên); cửa đôi 93,1 % (lý thuyết 94,1 %).
+- **Đột biến (3/12):**
+  - (7) so với bài nhà cái cuối thay vì bài lúc xét ⇒ 2 bài đỏ;
+  - (8) đôi theo điểm ⇒ 3 bài đỏ;
+  - (12) ≥ 28 không còn thua luôn ⇒ 3 bài đỏ.
+  - Khôi phục từng byte: 110/110.
+- **Tệp dùng chung** (chỉ thêm dòng): `Platform.slnx`, `backend/Dockerfile` (COPY), `Platform.Infrastructure.csproj`, `DependencyRulesTests`
+  (danh sách dự án luật), `GameRulesPurityTests`, `CLAUDE.md` (6 dòng thuật ngữ).
+  - Tham chiếu ở `Platform.Infrastructure.csproj` thêm sớm: bước D sẽ dùng, và `tools/test_service_tags.py` đòi gamehost với tới mọi dự án
+    luật.
+  - Kiểm: 4 lớp kiến trúc xanh; `test_service_tags.py` 14/14.
+- **Cạm bẫy:** CA1861 (mảng hằng làm đối số) bắt cả trong test — dùng `static readonly`.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia (gid 422): đọc client, hợp đồng dây + thiết kế + plan (chờ duyệt)
 
 - **Làn đợt 6:** worktree `H:\game-xihoanggia`, nhánh `game/xihoanggia` cắt từ `origin/main` `7337221` (đã gỡ upstream tự gắn

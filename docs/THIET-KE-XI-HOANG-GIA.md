@@ -1,5 +1,5 @@
 # Thiết kế — Xì Dách (họ game) · bản "Hoàng Gia" (gid 422), đi hết đường tiền
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (§13); thiết kế server + plan của làn `game/xihoanggia`. Hợp đồng dây:
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-06** (§13, theo đề xuất); thiết kế server + plan của làn `game/xihoanggia`. Hợp đồng dây:
 `HOP-DONG-XI-HOANG-GIA.md` (viết tắt client ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
 
 **Mục lục.** 0 Tóm tắt · 1 Phạm vi · 2 Họ game, bản, dùng lại gì · 3 Kiến trúc · 4 Luật và tham số · 5 Lược đồ · 6 Đường tiền ·
@@ -326,6 +326,7 @@ A. Chủ dự án duyệt hợp đồng + thiết kế (§13)
    → verify: dòng "DUYỆT" ghi vào §13.
 B. Luật thuần Games.XiDach + test (Card, Deck, Hand/Score, Showdown, Pairs, Paytable, Settlement, DealerPlan, AutoDraw, Clock, BetAdmission)
    → verify: dotnet test trong backend/ (số bài > 0), bảng §4.2 + 1/17 ghim; đột biến 7, 8, 12 đỏ.
+   ✅ 2026-11-06: 110 bài; 8.541 tay so tham chiếu; 100.000 ván ngẫu nhiên; đột biến 7, 8, 12 đỏ (NHAT-KY).
 C. Khung dây Platform.Protocol/XiDach (người chơi 16 ô, ô nén, sảnh, jtr, state-updated, sự kiện solo, mst, ltb, ep) + bộ dựng góc nhìn
    → verify: khung vàng hai bộ mã, tên ô có file:dòng; đổi lá úp ⇒ khung giống từng byte; đột biến tên ô + 10, 11 đỏ.
 D. V260 + EF 20261106100000 + AccountKind 66 + RefKind 23 + quyền + công tắc 422 đóng; XiDachRoundStore M1–M8 (+ đăng ký test dùng chung,
@@ -378,8 +379,16 @@ không deploy, không mở công tắc, không phát hành client — việc c�
 | Q21 | Bàn ảo + chat khách + Vinh danh ảo | **sau** lõi + admin; khách nhận **bài thật** từ bộ bài của ván (đánh biên vào khách có nghĩa, trả bằng xu thật), tiền khách chỉ hiển thị | không làm |
 | Q22 | Hình dạng lever (giai đoạn 2) | **set kết quả** = chọn kết cục nhà cái cho ván tới (Xì Bàng · Xì Dách · Ngũ Linh · Quắc · 15–21 điểm, ± Cái Đôi), máy chọn lá đạt kết cục; **auto thua %** = khi trúng, nhà cái chọn lá rút để `HouseNet` lớn nhất trên các tụ thật còn mở (không đụng lá người chơi) | có thêm bias lá người chơi |
 
-### Chủ dự án đã chốt
-*(chưa — chờ duyệt)*
+### Chủ dự án đã chốt (2026-11-06)
+- **"DUYỆT"** — mọi câu Q1–Q22 theo cột "Đề xuất":
+  - họ `XiDach`, bản `HoangGia`; bàn solo giao trước;
+  - A theo số lá; quắc gặp quắc hoà; non / ≥ 28 thua 1×; Ngũ Linh gặp Ngũ Linh thì tổng nhỏ hơn thắng x2; "1 ăn N" = N lần + vốn;
+    đôi cùng hạng;
+  - nhà cái theo §4.4; chung thêm thu lúc quyết toán, tối đa bằng số dư; tiền chuyển một lần đầu pha 10;
+  - bàn chung 3 hạng × 2 bàn; thời lượng như Q13; chống non như Q14; mời ra sau 5 ván không cược; đánh biên chỉ cần người bị đánh có tụ
+    chính; bàn solo như Q17; 1 bộ 52 lá; phế 0 %;
+  - vá client `cards.png` + chat mọi số dư; bàn ảo sau lõi + admin; lever như Q22.
+- Dấu EF `2026110610xxxx` (lead, cùng ngày — §5).
 
 ## 14. Tệp dùng chung — chỉ THÊM dòng
 
