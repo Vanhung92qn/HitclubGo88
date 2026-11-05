@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Keno (gid 415): luật thuần `Games.Keno` + `tools/keno-diff` (bước B)
+
+- **Việc:** `backend/src/Games.Keno` (chỉ tham chiếu `Platform.Core`): `Draw` (10 bi theo thứ tự rút, Fisher–Yates từng phần trên `IRandomSource`), `Gates` (20 cửa đúng
+  chữ ảnh luật, tên ô / tên kết quả của client, 5 mã loại kết quả, mã Tài/Xỉu/205), `Paytable` + `TicketPaytable` (phần trăm nguyên; 18 mức đúng thứ tự `er`;
+  ngưỡng; hũ 6/6, 8/8), `RoundRules.Settle` (cửa phụ + vé, khẳng định tiền trả nguyên xu), `SureWins` (bi làm cửa chắc thắng: quy hoạch động bitset trên bi còn lại),
+  `BetAdmission` (khuôn Roulette, **không** quy tắc `remains`) + `GateLimits`, `TicketAdmission` (mua · phát lại · từ chối: trùng index khác nội dung, 100 vé/ván,
+  trần cùng bộ số cộng dồn như client), `RoundSchedule` (5 pha, 5/35/3/22/8 s), `AutoLose` (2.000 bảng ứng viên, bỏ bảng trúng hũ), `Jackpots` (rút lại khi trúng
+  hũ đủ; 10.000 lần không tránh được ⇒ null để người gọi huỷ-hoàn), `RoundStatistics` (3 khối, nóng/lạnh, hạng 5 màu, tỷ lệ cửa làm tròn nửa lên), `TicketBoard` (`hn`).
+- **Kiểm:** `Games.Keno.Tests` 57/57 — số bộ rút thắng từng cửa ghim **chính xác** trên C(40,10) = 847.660.528 bộ (quy hoạch động viết riêng trong test, khớp số tính
+  bằng Python); RTP mỗi loại vé ghim tử số chính xác; 100.000 ván `Σ trả + HouseNet = Σ cược`; phân bố bi đều từng vị trí (chi-square); dấu "chắc thắng" đối chiếu
+  vét cạn mọi cách rút nốt từ bi thứ 6 (> 1.000 dấu, cả "sớm nhất"). `tools/keno-diff`: 21 khoá, 18 nhãn vé, 12 dòng tỷ lệ — 0 lệch. Kiến trúc (`DependencyRulesTests`,
+  `GameRulesPurityTests`) xanh.
+- **Đột biến (bước B, 3/3 đỏ):** ① 205 cho Tài thắng (3 bài đỏ) · ② trả lãi thay vì gồm vốn (2) · ③ đếm trúng hụt một (3). `keno-diff` tự đột biến: đổi tên `up`,
+  đảo một mức vé, lệch tỷ lệ Mộc/Hỏa — cả ba báo lệch, exit 1.
+- **Cạm bẫy:** `dotnet test <csproj> -- …` dưới Microsoft.Testing.Platform chạy **0 bài** (exit 5) ⇒ chạy thẳng `dotnet tests/…/Games.Keno.Tests.dll -parallelMode none`
+  (`-parallel` đã cũ).
+
+---
+
 ## 2026-11-06 — Keno (gid 415): chủ dự án duyệt theo đề xuất; A0 chạy thử bundle trên client thật — đạt, không cần vá
 
 - **Duyệt (2026-11-05):** "duyệt theo đề xuất" — Q1–Q9 của `THIET-KE-KENO.md` §10 (ghi ở §10).
