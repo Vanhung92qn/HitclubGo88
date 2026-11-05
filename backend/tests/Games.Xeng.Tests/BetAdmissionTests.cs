@@ -73,8 +73,28 @@ public sealed class BetAdmissionTests
     [Theory]
     [InlineData("")]
     [InlineData("0123456789012345678901234567890123456789012345678901234567890123x")]
-    public void A_request_without_a_usable_command_id_is_malformed(string commandId) =>
+    [InlineData("c\u0000x")]   // a NUL: no database text holds it
+    [InlineData("c:3=1000")]    // the separators of a batch's record
+    [InlineData("c|1")]
+    [InlineData("c 1")]
+    [InlineData("cà")]
+    public void A_request_without_a_usable_command_id_is_malformed(string commandId)
+    {
+        Assert.False(BetRequest.IsWellFormedCommandId(commandId));
         Assert.Equal(BetRefusal.Malformed, Decide([Request(commandId, (1, 1_000))]).Single().Refusal);
+    }
+
+    /// <summary>The client's ids: a UUID without its dashes (game-network.ts:1983-1988); with them, and the tests' own, are kept too.</summary>
+    [Theory]
+    [InlineData("0f9c2a1e5b7d4c3e8a6b2d1f0e9c8b7a")]
+    [InlineData("0f9c2a1e-5b7d-4c3e-8a6b-2d1f0e9c8b7a")]
+    [InlineData("c-1")]
+    [InlineData("A_b-9")]
+    public void The_clients_command_ids_are_well_formed(string commandId)
+    {
+        Assert.True(BetRequest.IsWellFormedCommandId(commandId));
+        Assert.Null(Decide([Request(commandId, (1, 1_000))]).Single().Refusal);
+    }
 
     [Fact]
     public void Each_gate_has_its_limit()

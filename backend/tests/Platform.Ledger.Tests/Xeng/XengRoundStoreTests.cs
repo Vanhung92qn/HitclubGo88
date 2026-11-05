@@ -387,6 +387,56 @@ public sealed class XengRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(2_000, await world.EscrowAsync(round.Id, Ct));
     }
 
+    /// <summary>
+    /// A command id the client never makes is no request's identity: refused before anything is read — a NUL, which a database text
+    /// cannot hold, would otherwise fail every other player's request in the batch — and the batch's other request is taken.
+    /// </summary>
+    [Fact]
+    public async Task A_command_id_out_of_shape_is_refused_before_anything_is_read_and_the_rest_of_the_batch_goes_in()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XengWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        var p2 = await world.Players.PlayerAsync(Funds, Ct);
+        var nul = XengWorld.Request(p1, "c\u0000x", (Gate.Big, 1_000));
+        var separators = XengWorld.Request(p1, "c:3=1000", (Gate.Bell, 1_000));
+        var fine = XengWorld.Request(p2, "0f9c2a1e5b7d4c3e8a6b2d1f0e9c8b7a", (Gate.Mango, 2_000));
+        var batch = XengWorld.Batch(round.Id, nul, separators, fine);
+
+        var outcome = await world.Store.PostBetBatchAsync(batch, GateLimits.Approved, Ct);
+
+        Assert.Equal(BetRefusal.Malformed, outcome.Answers[nul.RequestId].Refusal);
+        Assert.Equal(BetRefusal.Malformed, outcome.Answers[separators.RequestId].Refusal);
+        Assert.Equal(XengBetFate.Taken, outcome.Answers[fine.RequestId].Fate);
+        Assert.Equal(Funds, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(Funds - 2_000, await world.BalanceAsync(p2.Main, Ct));
+
+        // Sent again, the same batch splits the same way: the ledger finds its key applied, the answers are read back.
+        var again = await world.Store.PostBetBatchAsync(batch, GateLimits.Approved, Ct);
+        Assert.Equal(XengBetFate.Taken, again.Answers[fine.RequestId].Fate);
+        Assert.Equal(BetRefusal.Malformed, again.Answers[nul.RequestId].Refusal);
+        Assert.Equal(Funds - 2_000, await world.BalanceAsync(p2.Main, Ct));
+        Assert.Equal(2_000, await world.EscrowAsync(round.Id, Ct));
+
+        // A batch of nothing but such requests reads nothing and posts nothing.
+        var none = await world.Store.PostBetBatchAsync(XengWorld.Batch(round.Id, XengWorld.Request(p1, "c 1", (Gate.Big, 1_000))), GateLimits.Approved, Ct);
+        Assert.Equal(BetRefusal.Malformed, none.Answers.Single().Value.Refusal);
+        Assert.Equal(Funds, await world.BalanceAsync(p1.Main, Ct));
+    }
+
+    [Fact]
+    public async Task The_fate_of_a_batch_for_a_round_that_does_not_exist_is_not_that_of_an_open_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XengWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            world.Store.ReadBetBatchFateAsync(XengWorld.Batch(987_654, XengWorld.Request(player, "c-1", (Gate.Big, 1_000))), Ct));
+    }
+
     [Fact]
     public async Task A_store_takes_no_bet_for_another_versions_round()
     {

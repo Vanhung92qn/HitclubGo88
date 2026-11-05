@@ -19,8 +19,16 @@ public readonly record struct BetStake(int GateId, long Amount);
 /// <param name="Stakes">The player's total on each gate the request names.</param>
 public sealed record BetRequest(Guid RequestId, long LoginId, long PlayerId, string CommandId, IReadOnlyList<BetStake> Stakes)
 {
-    /// <summary>The longest <c>commandId</c> kept: the client's are UUIDs (36 characters).</summary>
+    /// <summary>The longest <c>commandId</c> kept: the client's are 32 hex digits (a UUID without its dashes, game-network.ts:1983-1988).</summary>
     public const int CommandIdMaxLength = 64;
+
+    /// <summary>
+    /// A command id the server keeps: 1 to <see cref="CommandIdMaxLength"/> letters, digits, '-' or '_' — every id the client makes,
+    /// and never a character a database text cannot hold or that a record of the request uses as a separator. Another is no
+    /// request's identity: refused <see cref="BetRefusal.Malformed"/> before anything is read for it.
+    /// </summary>
+    public static bool IsWellFormedCommandId(string? commandId) =>
+        commandId is { Length: > 0 and <= CommandIdMaxLength } && commandId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>
     /// The same totals, gate by gate, in any order: a request resent while the first is still on its way (the writer answers it
@@ -64,7 +72,8 @@ public enum BetRefusal
 
     /// <summary>
     /// No stake, a gate that does not exist or named twice, an amount out of range or not a whole number of chips
-    /// (<see cref="RoundRules.StakeUnit"/>), no command id — the client never sends one: its totals are sums of chips.
+    /// (<see cref="RoundRules.StakeUnit"/>), no command id or one out of shape (<see cref="BetRequest.IsWellFormedCommandId"/>) — the
+    /// client never sends one: its totals are sums of chips, its ids 32 hex digits.
     /// </summary>
     Malformed = 6,
 }
@@ -208,8 +217,7 @@ public static class BetAdmission
         BetRefusal? Refuse(BetRequest request)
         {
             if (request.Stakes.Count == 0
-                || string.IsNullOrEmpty(request.CommandId)
-                || request.CommandId.Length > BetRequest.CommandIdMaxLength
+                || !BetRequest.IsWellFormedCommandId(request.CommandId)
                 || request.Stakes.Any(stake => !Gates.IsValid(stake.GateId)
                                                || stake.Amount is < 1 or > MoneyLimits.MaxAbsoluteAmount
                                                || stake.Amount % RoundRules.StakeUnit != 0)

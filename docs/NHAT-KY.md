@@ -5,6 +5,56 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xèng (gid 404): lõi tiền — ván trong DB, kho ván, nén P7b, đối soát, lịch sử chơi (bước C; nhánh `game/xeng`, chưa gộp)
+
+- **Việc:** `V250_xeng.sql` (`20261106040000_Xeng`): `game.xeng_round` (điểm + mảng ô, `reveals_at`; trigger chỉ khẳng định: kết quả, `steered`,
+  `settles_at`, `ends_at` chỉ ghi ở lần khoá 1 → 2, sau đó bất biến), `xeng_bet` (khoá lệnh `(round, player, command_id, gate)` — client không gửi
+  `idx`), `xeng_round_gate`, `xeng_round_player` (chỉ lớn lên khi ván mở; `returned` ghi một lần khi đã quyết toán), `xeng_result_override` (một lệnh chờ
+  mỗi game, CHECK đủ luật của `ResultOrder`), loại tài khoản 65 `xeng_round_escrow`, tham chiếu 22, lease, công tắc **đóng**. `XengRoundStore`
+  (khuôn Roulette): chuyển trạng thái có điều kiện + rào epoch; lô cược một giao dịch sổ cái; lần khoá rút kết quả (RNG mật mã) hoặc chạy cần gạt (set >
+  auto thua > RNG, chỉ khi đăng ký đóng, lỗi đọc cần gạt ⇒ về savepoint, khoá bằng RNG) và ghi giờ quyết toán/kết thúc theo kết quả; quyết toán đọc kết quả
+  đã lưu, kiểm ký quỹ = vị thế = cược trước khi trả. `V251_xeng_compaction.sql` (`20261106041000_XengCompaction`): sinh từ V201 trên `origin/main` bằng
+  kịch bản khẳng định từng chỗ chèn đúng một lần — chỉ 5 dòng nới + 47 dòng nhánh Xèng. Thêm dòng ở `LedgerCompactor` (loại 22 "xeng", ngày đầu),
+  đối soát (`LedgerReconciler.Xeng.cs`: 7 kiểm, có quyết toán lại 2 ngày gần nhất; câu báo công tắc đóng biết `xeng_round`; phần nén biết loại 22/65),
+  `ReconciliationReport` (7 mục; lịch chạy là kiểm vận hành), lịch sử chơi (`#XG…`, tên cửa và hình theo ảnh luật, "LUCKY (BAR x100, Cam) - 9 Tài"),
+  `GameSwitches.StatusSql`.
+- **Gộp `origin/main` (`a6713db`) vào nhánh làn** trước khi sửa tệp dùng chung (main đã đổi `LiveMigrationTests`, CLAUDE.md, README, NHAT-KY): chỉ
+  xung đột ở NHAT-KY (hai phía cùng thêm mục đầu tệp, giữ cả hai). Dải EF của làn (`20261106040000…`) đứng sau `20261105233000` của main.
+- **Kiểm (PostgreSQL 18 cục bộ, `--parallel none`, không chạy trọn bộ):** sau mọi bản vá — `Games.Xeng.Tests` 103 · `XengRoundStoreTests` 42 ·
+  `XengSchemaTests` 51 · `XengReconciliationTests` 13 · `XengCompactionTests` 1 (107/107). Trước vòng soát: `LiveMigrationTests` 11 + kho ván/lược đồ 85
+  (96/96, sau khi gộp main) và các lớp dùng chung đã thêm dòng (`LedgerCompactionTests`, `RoundReconciliationTests`, `GameStatusCoverageTests`,
+  `GameSwitchTests`, `CardTableSchemaTests`, `GameHistoryTests` + bài Xèng mới, `LedgerSmokeTests`, `DatabaseInvariantTests`, `AdminDefinerTests`):
+  199, xanh sau bản vá dưới. Tiền trả tính tay từ ảnh luật (ví dụ JACKPOT 3,2M của ảnh luật đi qua sổ cái thật).
+- **Bài kiểm bắt lỗi thật (của chính bước này):** quyết toán lại trong đối soát đọc cược `ORDER BY r.id, p.player_id, b.id` rồi gọi `RoundRules.Settle`
+  (đòi thứ tự đặt) ⇒ ván có hai người đặt xen kẽ bị báo "không đọc được" — vi phạm sổ, chặn nén. Sửa: sắp theo id cược trước khi tính.
+  🔴 **Báo, không sửa (mã làn khác):** `LedgerReconciler.Roulette.cs` cùng hình dạng (cùng `ORDER BY`, `Games.Roulette.RoundRules.Settle` cũng đòi thứ tự
+  đặt) ⇒ ván Roulette có hai người chơi đặt xen kẽ sẽ làm đối soát báo sai và chặn nén.
+- **Siết thêm lúc viết bài lược đồ:** `ALL (mảng)` gặp phần tử NULL ra "không rõ" và CHECK cho qua ⇒ `cells`, `lucky_symbols` chặn NULL bằng
+  `array_position(…, NULL) IS NULL`; `lucky_symbols` thêm cận dưới 1 và "không lặp hình" — lệnh set mà `ResultOrder.Of` từ chối thì không vào được bảng
+  (nếu vào được, mọi lần khoá sẽ ném lỗi và game đứng).
+- **Soát đối kháng 1 vòng (người soát độc lập, chỉ đọc):** không lỗi tiền mức cao (không đường nào in, mất, thu hai lần, trả hai lần; rào epoch, khoá
+  `FOR SHARE`/`FOR UPDATE` giữa lô cược và lần khoá, gửi lại cùng khoá, quyết toán kiểm ký quỹ = vị thế = cược đều đứng; V251 chỉ khác V201 ở nhánh 22/65,
+  thứ tự xoá đúng khoá ngoại). Đã vá cả 6 điểm, mỗi điểm có bài kiểm:
+  1. (trung bình) `ck_xro_lucky` để lọt lệnh có điểm, hình dừng NULL mà có hình LUCKY (`NULL = 19` ra "không rõ", CHECK cho qua) ⇒ `ResultOrder.Of` ném
+     `ArgumentException`, lần khoá chỉ bắt `PostgresException` ⇒ mọi lần khoá ném lỗi, ván kẹt ở trạng thái mở quá giờ khoá, tiền nằm ký quỹ tới khi có người
+     huỷ lệnh. Vá: CHECK dùng `stop_symbol IS NOT DISTINCT FROM 19`; khối cần gạt bắt cả `ArgumentException` (về savepoint, khoá bằng RNG).
+  2. (nhẹ) `commandId` là chữ tự do của client: một ký tự NUL (JSON hợp lệ, text PostgreSQL không chứa được) làm hỏng cả lô của mọi người chơi khác. Vá:
+     mã lệnh chỉ `[A-Za-z0-9_-]{1,64}` — đúng thứ client sinh (UUID bỏ gạch, 32 chữ số hex, `game-network.ts:1983-1988`) — kiểm ở luật thuần
+     (`BetRequest.IsWellFormedCommandId`), ở CHECK của `xeng_bet`, và kho ván trả `Malformed` cho lệnh sai dạng TRƯỚC khi đọc gì (lô còn lại vẫn đi; gửi lại
+     cùng lô tách y hệt).
+  3. (nhẹ) chuỗi ý định của lô không đơn ánh khi mã lệnh chứa `|`, `:`, `=` (chính dấu phân cách) ⇒ hết, nhờ (2).
+  4. (nhẹ) đọc số phận lô của ván không tồn tại trả null như ván đang mở ⇒ giờ ném lỗi.
+  5. (nhẹ) kiểm "trả đúng vị thế" đi từ bảng vị thế nên không thấy tiền đi tới người không có vị thế ⇒ `FULL JOIN`. (Roulette cùng hình dạng — báo, không sửa.)
+  6. (tài liệu) `THIET-KE-XENG.md` §4.3 còn tên cột `stops` ⇒ `cells`.
+  Ghi chú cho bước E (người ghi lô): gộp theo (người chơi, mã lệnh) qua MỌI socket của người đó — kho ván ném `ArgumentException` cho lô có cặp trùng.
+- **Đột biến (6/6 đỏ, `mutate_c.py`: sửa → build → chạy đúng bài phải đỏ → khôi phục):** ⑥ quyết toán rút lại kết quả thay vì đọc kết quả đã lưu
+  (2/2 đỏ) · ⑦ bỏ tra mã lệnh đã có trong ván (1/2 đỏ: lệnh khác dưới mã đã có bị thu thêm; bài gửi lại vẫn xanh vì tổng đã đủ thì không thu — đúng
+  thiết kế) · ⑧ trigger cho đổi kết quả sau khoá (đỏ) · ⑨ nhánh Xèng của `report.round_positions` đảo dấu (nén dừng LDG08, đỏ) · ⑪ auto thua lấy lớp
+  nhà cái giữ ÍT nhất (đỏ) · ⑫ lỗi đọc cần gạt mà vẫn ép (đỏ). Khôi phục; mọi dòng bị đột biến kiểm lại có mặt, V251 so từng byte với bản sinh mới: trùng.
+- **Cạm bẫy (lặp lại, nặng hơn):** kịch bản Python viết bằng heredoc trong Git Bash bị nuốt một dấu `\` ⇒ `"c\\u0000x"` thành ký tự NUL THẬT trong hai tệp
+  kiểm (dotnet vẫn biên dịch được, `grep` báo "Binary file"). Bắt bằng quét byte điều khiển mọi tệp đã đổi; sửa bằng kịch bản viết qua công cụ ghi tệp. Quy
+  tắc: chuỗi có `\` thì không bao giờ đi qua heredoc.
+
 ## 2026-11-06 — Xèng (gid 404): chủ dự án duyệt; A0 chạy thử bundle + luật thuần (bước A0, B; nhánh `game/xeng`, chưa gộp)
 
 - **Duyệt:** chủ dự án "duyệt theo đề xuất" Q1–Q9 (ghi ở `THIET-KE-XENG.md` §10).
@@ -46,6 +96,7 @@ Mục mới nhất ở trên cùng.
   - JACKPOT là dòng ×10 trong bảng trả, client không có đồng hồ hũ ⇒ đề xuất không làm khung hũ.
 - **Cạm bẫy:** `origin/main` tiến 2 commit trong lúc đọc (V105) — nhánh chưa có commit nên tua thẳng. Script Python viết bằng heredoc trong Git Bash bị nuốt
   dấu `\` ⇒ viết tệp bằng công cụ ghi tệp.
+
 ## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; chưa deploy)
 
 - **Yêu cầu của chủ dự án:**

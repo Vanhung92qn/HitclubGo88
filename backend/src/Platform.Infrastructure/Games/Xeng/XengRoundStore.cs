@@ -330,8 +330,10 @@ public sealed class XengRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
                 }
             }
         }
-        catch (PostgresException)
+        catch (Exception unusable) when (unusable is PostgresException or ArgumentException)
         {
+            // The database refused a lever's statement, or what it read is no order the rules can lay (V250's CHECKs keep such a
+            // row out; this is the last line): undone, and the round closes on the fair draw — it never stalls on a lever.
             await transaction.RollbackAsync(LeverSavepoint, cancellationToken).ConfigureAwait(false);
             (result, lever, appliedOverride) = (fair, null, null);
         }
@@ -646,6 +648,49 @@ public sealed class XengRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
             throw new ArgumentException("A batch holds a request (player, command id) and a request id once.", nameof(batch));
         }
 
+        var (kept, outOfShape) = OutOfShapeApart(batch);
+        return kept is null
+            ? new XengBetBatchOutcome(outOfShape)
+            : With(await PostWellFormedAsync(kept, limits, cancellationToken).ConfigureAwait(false), outOfShape);
+    }
+
+    /// <summary>
+    /// The batch without its requests whose command id is out of shape (<see cref="BetRequest.IsWellFormedCommandId"/>), under the
+    /// same key — null when none is left — and those requests' answers: refused, and never sent to the database, where a character
+    /// a text cannot hold would fail the batch of every other player in it. The same batch sent again is split the same way.
+    /// </summary>
+    private static (XengBetBatch? Kept, Dictionary<Guid, XengBetAnswer> OutOfShape) OutOfShapeApart(XengBetBatch batch)
+    {
+        var outOfShape = batch.Requests
+            .Where(request => !BetRequest.IsWellFormedCommandId(request.CommandId))
+            .ToDictionary(request => request.RequestId, _ => new XengBetAnswer(XengBetFate.Refused, BetRefusal.Malformed, Empty));
+        if (outOfShape.Count == 0)
+        {
+            return (batch, outOfShape);
+        }
+
+        var kept = batch.Requests.Where(request => !outOfShape.ContainsKey(request.RequestId)).ToList();
+        return (kept.Count == 0 ? null : batch with { Requests = kept }, outOfShape);
+    }
+
+    private static XengBetBatchOutcome With(XengBetBatchOutcome outcome, Dictionary<Guid, XengBetAnswer> outOfShape)
+    {
+        if (outOfShape.Count == 0)
+        {
+            return outcome;
+        }
+
+        var answers = new Dictionary<Guid, XengBetAnswer>(outcome.Answers);
+        foreach (var (requestId, answer) in outOfShape)
+        {
+            answers.Add(requestId, answer);
+        }
+
+        return new XengBetBatchOutcome(answers);
+    }
+
+    private async Task<XengBetBatchOutcome> PostWellFormedAsync(XengBetBatch batch, GateLimits limits, CancellationToken cancellationToken)
+    {
         await EnsureOwnRoundAsync(batch.RoundId, cancellationToken).ConfigureAwait(false);
         var players = batch.Requests.Select(r => r.PlayerId).Distinct().ToList();
         var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, players, cancellationToken).ConfigureAwait(false);
@@ -682,7 +727,7 @@ public sealed class XengRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
             return result.Status == PostingStatus.Applied
                 ? decided ?? throw new InvalidOperationException("An applied batch left no answers.")
                 : await ReadBatchAsync(batch, refuseTheRest: true, cancellationToken).ConfigureAwait(false)
-                  ?? throw new InvalidOperationException($"Xeng round {batch.RoundId} does not exist.");
+                  ?? throw new InvalidOperationException("A batch read as applied always has its answers.");
         }
         catch (NothingTakenException refused)
         {
@@ -907,15 +952,21 @@ public sealed class XengRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
     /// as they stand; the others not taken. Sealed because whatever took the round out of "open" waited for every batch that held
     /// it FOR SHARE.
     /// </summary>
-    public Task<XengBetBatchOutcome?> ReadBetBatchFateAsync(XengBetBatch batch, CancellationToken cancellationToken)
+    public async Task<XengBetBatchOutcome?> ReadBetBatchFateAsync(XengBetBatch batch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(batch);
-        return ReadBatchAsync(batch, refuseTheRest: false, cancellationToken);
+        var (kept, outOfShape) = OutOfShapeApart(batch);
+        if (kept is null)
+        {
+            return new XengBetBatchOutcome(outOfShape);
+        }
+
+        return await ReadBatchAsync(kept, refuseTheRest: false, cancellationToken).ConfigureAwait(false) is { } fate ? With(fate, outOfShape) : null;
     }
 
     /// <param name="refuseTheRest">
     /// True for a batch the ledger found already applied: it is in the round whatever the round's status. False for a fate: null
-    /// while the round is open.
+    /// while the round is open. A round that does not exist (never, or compacted) throws: it is not an open one.
     /// </param>
     private async Task<XengBetBatchOutcome?> ReadBatchAsync(XengBetBatch batch, bool refuseTheRest, CancellationToken cancellationToken)
     {
@@ -937,7 +988,7 @@ public sealed class XengRoundStore(NpgsqlDataSource dataSource, PostgresLedger l
         {
             if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                return null;
+                throw new InvalidOperationException($"Xeng round {batch.RoundId} does not exist.");
             }
 
             if (!refuseTheRest && (XengRoundStatus)reader.GetInt16(0) == XengRoundStatus.Open)

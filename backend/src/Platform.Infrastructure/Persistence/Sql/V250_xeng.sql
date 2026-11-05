@@ -151,7 +151,9 @@ CREATE TABLE game.xeng_bet (
     player_id     bigint      NOT NULL,
     -- The login that placed it (no foreign key: ended logins are deleted by housekeeping, bets never are).
     login_id      bigint      NOT NULL,
-    -- The client's command id (a UUID it keeps when its network layer resends, HOP-DONG-XENG section 4.1).
+    -- The client's command id (a UUID without its dashes - 32 hex digits - that its network layer keeps when it resends,
+    -- game-network.ts:1983-1988; HOP-DONG-XENG section 4.1). Letters, digits, '-' and '_' only: never a character PostgreSQL text
+    -- cannot hold, never one the batch's intent uses as a separator.
     command_id    text        NOT NULL,
     gate          smallint    NOT NULL,
     -- What this request took on this gate - never its total: a whole number of the smallest chip (Games.Xeng.RoundRules.StakeUnit).
@@ -160,7 +162,7 @@ CREATE TABLE game.xeng_bet (
     CONSTRAINT uq_xeng_bet_request_gate UNIQUE (round_id, player_id, command_id, gate),
     CONSTRAINT uq_xeng_bet_id_gate UNIQUE (request_id, gate),
     CONSTRAINT fk_xeng_bet_position FOREIGN KEY (round_id, player_id) REFERENCES game.xeng_round_player (round_id, player_id),
-    CONSTRAINT ck_xeng_bet_command CHECK (char_length(command_id) BETWEEN 1 AND 64),
+    CONSTRAINT ck_xeng_bet_command CHECK (command_id ~ '^[A-Za-z0-9_-]{1,64}$'),
     CONSTRAINT ck_xeng_bet_gate CHECK (gate BETWEEN 1 AND 10),
     CONSTRAINT ck_xeng_bet_amount CHECK (amount BETWEEN 1000 AND 9007199254740991 AND amount % 1000 = 0)
 );
@@ -298,11 +300,11 @@ CREATE TABLE game.xeng_result_override (
     CONSTRAINT ck_xro_score CHECK (score BETWEEN 1 AND 13),
     CONSTRAINT ck_xro_stop CHECK (stop_symbol BETWEEN 1 AND 19),
     CONSTRAINT ck_xro_something CHECK (score IS NOT NULL OR stop_symbol IS NOT NULL),
-    -- Games.Xeng.ResultOrder's rules, all of them: an order the close could not lay never gets in (a NULL makes ALL () unknown,
-    -- which a CHECK lets through: refused by name).
+    -- Games.Xeng.ResultOrder's rules, all of them: an order the close could not lay never gets in. A NULL makes a comparison
+    -- unknown, which a CHECK lets through - a NULL element of the array, a NULL stop with picks - so each is refused by name.
     CONSTRAINT ck_xro_lucky CHECK (
         cardinality(lucky_symbols) = 0
-        OR (stop_symbol = 19 AND cardinality(lucky_symbols) IN (2, 3) AND array_ndims(lucky_symbols) = 1
+        OR (stop_symbol IS NOT DISTINCT FROM 19 AND cardinality(lucky_symbols) IN (2, 3) AND array_ndims(lucky_symbols) = 1
             AND array_lower(lucky_symbols, 1) = 1 AND array_position(lucky_symbols, NULL) IS NULL
             AND 1 <= ALL (lucky_symbols) AND 17 >= ALL (lucky_symbols)
             AND lucky_symbols[1] <> lucky_symbols[2]

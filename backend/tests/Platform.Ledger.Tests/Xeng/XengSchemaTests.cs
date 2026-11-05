@@ -210,6 +210,23 @@ public sealed class XengSchemaTests(PostgresFixture fixture)
         await AssertRefusedAsync(db, PostgresErrorCodes.CheckViolation, $"INSERT INTO game.xeng_bet (request_id, round_id, player_id, login_id, command_id, gate, amount) VALUES (gen_random_uuid(), {round.Id}, {player.Id}, {player.LoginId}, '{new string('c', commandLength)}', {gate}, {amount})");
     }
 
+    [Theory]
+    [InlineData("c:1")]
+    [InlineData("c 1")]
+    [InlineData("c|1")]
+    [InlineData("c=1")]
+    [InlineData("cà")]
+    public async Task A_command_id_of_other_characters_than_the_clients_is_refused(string commandId)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XengWorld.CreateAsync(db, Ct);
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        await world.BetAsync(round.Id, Ct, XengWorld.Request(player, "c-1", (Gate.Big, 1_000)));
+
+        await AssertRefusedAsync(db, PostgresErrorCodes.CheckViolation, $"INSERT INTO game.xeng_bet (request_id, round_id, player_id, login_id, command_id, gate, amount) VALUES (gen_random_uuid(), {round.Id}, {player.Id}, {player.LoginId}, '{commandId}', 2, 1000)");
+    }
+
     [Fact]
     public async Task A_request_puts_one_row_on_a_gate()
     {
@@ -276,6 +293,7 @@ public sealed class XengSchemaTests(PostgresFixture fixture)
     [InlineData("0", "NULL", "{}")]
     [InlineData("NULL", "20", "{}")]
     [InlineData("NULL", "9", "{1,2}")]          // picks with a stop that is not LUCKY
+    [InlineData("9", "NULL", "{3,5}")]          // picks with no stop at all: NULL = 19 is unknown, which a CHECK lets through
     [InlineData("NULL", "19", "{1}")]           // LUCKY picks two or three
     [InlineData("NULL", "19", "{1,3,5,7}")]
     [InlineData("NULL", "19", "{1,18}")]        // never JACKPOT nor LUCKY
