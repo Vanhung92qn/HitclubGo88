@@ -11,6 +11,8 @@ import TrenDuoiPage from './TrenDuoi'
 import XocDiaPage from './XocDia'
 import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
+import XengPage from './Xeng'
+import KenoPage from './Keno'
 import AviatorPage from './Aviator'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeSieuTocPage from './LoDeSieuToc'
@@ -248,7 +250,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'aviator' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -260,6 +262,8 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'sicbo', label: 'Sicbo', icon: 'cube' },
   { view: 'baccarat', label: 'Baccarat', icon: 'cube' },
   { view: 'roulette', label: 'Roulette', icon: 'target' },
+  { view: 'xeng', label: 'Xèng', icon: 'cube' },
+  { view: 'keno', label: 'Keno', icon: 'target' },
   { view: 'aviator', label: 'Aviator', icon: 'bolt' },
   { view: 'lode', label: 'Lô Đề', icon: 'chart' },
   { view: 'lodesieutoc', label: 'Lô Đề Nhanh', icon: 'bolt' },
@@ -523,6 +527,10 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <BaccaratPage onExpired={onSignedOut} />
           ) : view === 'roulette' ? (
             <RoulettePage onExpired={onSignedOut} />
+          ) : view === 'xeng' ? (
+            <XengPage onExpired={onSignedOut} />
+          ) : view === 'keno' ? (
+            <KenoPage onExpired={onSignedOut} />
           ) : view === 'aviator' ? (
             <AviatorPage onExpired={onSignedOut} />
           ) : view === 'lode' ? (

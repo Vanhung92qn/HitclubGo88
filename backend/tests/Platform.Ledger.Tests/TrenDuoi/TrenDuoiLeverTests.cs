@@ -201,10 +201,17 @@ public sealed class TrenDuoiLeverTests(PostgresFixture fixture)
 
         var row = board["sessions"]![0]!;
         Assert.Equal(session.SessionId, row["sessionId"]!.GetValue<long>());
-        Assert.Equal($"[{NineOfSpades}]", row["cards"]!.ToJsonString());
+        Assert.Equal(player.Id, row["playerId"]!.GetValue<long>());
+        Assert.False(string.IsNullOrEmpty(row["username"]!.GetValue<string>()));
+        var first = Assert.Single(row["steps"]!.AsArray())!;
+        Assert.Equal(NineOfSpades, first["card"]!.GetValue<int>());
+        Assert.Null(first["drawn"]);
         Assert.Equal(EightOfSpades, row["pendingCard"]!.GetValue<int>());
         Assert.Equal(5, board["pools"]!.AsArray().Count);
         Assert.Equal(1, board["day"]!["sessions"]!.GetValue<int>());
+        Assert.True(Assert.Single(board["players"]!.AsArray())!["playing"]!.GetValue<bool>());
+        Assert.Equal(1, Assert.Single(board["hours"]!.AsArray())!["sessions"]!.GetValue<int>());
+        Assert.True(board["leversOn"]!.GetValue<bool>());
         Assert.DoesNotContain("next", board.ToJsonString(), StringComparison.OrdinalIgnoreCase);
 
         // Nor can the role behind the board read it, whatever a later function asks.

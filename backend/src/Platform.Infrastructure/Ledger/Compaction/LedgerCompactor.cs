@@ -45,7 +45,7 @@ public sealed partial class LedgerCompactor(
     public const long LockKey = 0x434F_4D50_4143_5431;
 
     /// <summary>The kinds of round, in the order a run compacts them: Tài Xỉu, Sicbo, card games, Bầu Cua (V022), Xóc Đĩa (V024),
-    /// Rồng Hổ (V101), Lô Đề's draws (V131), Baccarat (V151), the mini slots' spins (V171), Roulette (V191), the big slots' X2 (V221).</summary>
+    /// Rồng Hổ (V101), Lô Đề's draws (V131), Baccarat (V151), the mini slots' spins (V171), Roulette (V191), the big slots' X2 (V221), Xèng (V251).</summary>
     private static readonly (short Kind, string Game)[] Kinds =
     [
         (LedgerReferenceKind.GameRound, "taixiu"),
@@ -61,6 +61,8 @@ public sealed partial class LedgerCompactor(
         (LedgerReferenceKind.RouletteRound, "roulette"),
         (LedgerReferenceKind.AviatorRound, "aviator"),
         (LedgerReferenceKind.BlackjackRound, "blackjack"),
+        (LedgerReferenceKind.XengRound, "xeng"),
+        (LedgerReferenceKind.KenoRound, "keno"),
         (LedgerReferenceKind.SlotGamble, "x2"),
     ];
 
@@ -252,6 +254,10 @@ public sealed partial class LedgerCompactor(
                         SELECT min(coalesce(r.settled_at, r.voided_at)) FROM game.baccarat_round AS r WHERE r.status IN (3, 4)
                         UNION ALL
                         SELECT min(coalesce(r.settled_at, r.voided_at)) FROM game.roulette_round AS r WHERE r.status IN (3, 4)
+                        UNION ALL
+                        SELECT min(coalesce(r.settled_at, r.voided_at)) FROM game.xeng_round AS r WHERE r.status IN (3, 4)
+                        UNION ALL
+                        SELECT min(coalesce(r.settled_at, r.voided_at)) FROM game.keno_round AS r WHERE r.status IN (3, 4)
                         UNION ALL
                         SELECT min(r.ended_at) FROM game.card_round AS r WHERE r.status IN (2, 3)) AS x
                 """,

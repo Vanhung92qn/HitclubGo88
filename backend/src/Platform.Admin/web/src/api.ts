@@ -367,6 +367,178 @@ export async function clearRouletteResult(id: number): Promise<Result<boolean>> 
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Xèng's board (game.xeng_admin_table, V252, with what XengResultAdmin adds by the game's rules): the newest round — its score and cells (1..24; LUCKY's cell then its picks) only once
+// its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Tài, 2 Xỉu, 3..10 the pictures' gates), its real bettors, the newest 15
+// settled rounds, what a stop on each of the 19 pictures would leave the house with a score on each side (Xỉu, 7, Tài; LUCKY: its best pictures), the set result waiting.
+export interface XengTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    endsAt: string
+    steered: boolean
+    score: number | null
+    cells: number[] | null
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number; name: string }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ gn: number; score: number; cells: number[]; steered: boolean }>
+  // houseNet: [Xỉu, 7, Tài]; picks (LUCKY only): the pictures of its best line on each side.
+  pictures: Array<{ kind: number; name: string; houseNet: number[]; picks?: number[][] }>
+  bestNet: number
+  // The 24 cells' pictures (cell 1 first), and the 10 boxes with the multiple each prints, as the client draws them.
+  ring: number[]
+  boxes: Array<{ gate: number; name: string; rate: number }>
+  pending: XengOrder | null
+}
+
+export interface XengOrder {
+  score: number | null
+  stopSymbol: number | null
+  luckySymbols: number[]
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getXengTable(id: number): Promise<Result<XengTable>> {
+  const res = await fetch(`/api/admin/games/${id}/xeng-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as XengTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setXengResult(id: number, score: number | null, stop: number | null, lucky: number[], note: string | null): Promise<Result<XengOrder>> {
+  const res = await fetch(`/api/admin/games/${id}/xeng-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ score, stop, lucky, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: XengOrder }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearXengResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/xeng-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Keno's board (game.keno_admin_table, V242, with what KenoResultAdmin adds by the game's rules): the newest round — its ten balls (as they fell) only once its bets are closed
+// (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding), with its total and what they left the house —, its money per side gate (name, rate in hundredths: 195 is
+// "1:1.95"), every ticket and the tickets by size, its real bettors, the newest 150 settled rounds (total, code 1 Tài · 2 Xỉu · 3 Điểm 205), the hot and cold balls, the set
+// result waiting and the newest one a close cancelled (with its reason).
+export interface KenoTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    endsAt: string
+    steered: boolean
+    balls: number[] | null
+    total?: number
+    houseNet?: number
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number; name: string; rate: number }>
+  tickets: Array<{ player: number; index: number; numbers: number[]; amount: number }>
+  ticketKinds: Array<{ numbers: number; tickets: number; amount: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    tickets: number
+    ticketStake: number
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ gn: number; balls: number[]; steered: boolean; total: number; code: number }>
+  hot: number[]
+  cold: number[]
+  pending: { balls: number[]; createdBy: string; createdAt: string; note: string | null } | null
+  refused: { balls: number[]; createdBy: string; createdAt: string; reason: string } | null
+}
+
+// What ten balls would do to the newest round's money (KenoResultAdmin, by RoundRules.Settle): the gates they make win, what the round takes and gives back, what the house keeps,
+// and whether a ticket would hit a jackpot in full (the close then cancels the set).
+export interface KenoPreview {
+  balls: number[]
+  total: number
+  wins: number[]
+  staked: number
+  returned: number
+  houseNet: number
+  hitsAJackpot: boolean
+}
+
+export async function getKenoTable(id: number): Promise<Result<KenoTable>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewKeno(id: number, balls: number[]): Promise<Result<KenoPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-preview?balls=${balls.join(',')}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function bestKeno(id: number): Promise<Result<KenoPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-best`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as KenoPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setKenoResult(id: number, balls: number[], note: string | null): Promise<Result<KenoTable['pending']>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ balls, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: KenoTable['pending'] }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearKenoResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.
@@ -727,28 +899,145 @@ export async function clearRongHoResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Trên Dưới's page (V182). The board never holds a stored next card.
+// Trên Dưới's page (V184 game.trenduoi_admin_board, trenduoi_admin_period). The board never holds a stored next card nor the
+// game's guess for a timeout; a step's `drawn` is the card a lever replaced, history only. People and bots (kind 2) apart.
+// Amounts are whole coins; times are ISO instants.
+export interface TrenDuoiStep {
+  step: number
+  dir: number
+  card: number
+  drawn: number | null
+  steered: boolean
+  auto: boolean
+  before: number
+  after: number
+  jackpot: number | null
+  at: string
+}
+
 export interface TrenDuoiOpenSession {
   sessionId: number
   playerId: number
   username: string
+  name: string | null
+  effLabel: number
+  balance: number
+  pnl: number
+  login: { ip: string | null; device: string | null; at: string } | null
   stake: number
   credit: number
   step: number
   aces: number
   jackpotWon: number | null
-  remainingMs: number
-  cards: number[]
+  startedAt: string
+  lastStepAt: string
+  deadlineAt: string
   pendingCard: number | null
+  steps: TrenDuoiStep[]
+  today: { sessions: number; staked: number; returned: number }
+}
+
+export interface TrenDuoiPlayerDay {
+  playerId: number
+  username: string
+  name: string | null
+  effLabel: number
+  sessions: number
+  staked: number
+  returned: number
+  stopped: number
+  lost: number
+  jackpots: number
+  best: number | null
+  playing: boolean
+  lastAt: string
+}
+
+export interface TrenDuoiPool {
+  stake: number
+  seed: number
+  contributeBp: number
+  amount: number
+  pendingAmount: number | null
+  popOrder: { id: number; by: string; at: string } | null
+  pops: number
+  botSessionsToday: number
+  botContributedToday: number
 }
 
 export interface TrenDuoiBoard {
+  now: string
   open: boolean
+  leversOn: boolean
+  botsOn: boolean
   autoLosePercent: number
-  pools: Array<{ stake: number; seed: number; contributeBp: number; amount: number; pendingAmount: number | null }>
+  pools: TrenDuoiPool[]
   sessions: TrenDuoiOpenSession[]
-  day: { sessions: number; staked: number; paid: number; lost: number; stopped: number; jackpots: number; jackpotPaid: number }
-  recent: Array<{ sessionId: number; username: string; stake: number; credit: number; status: number; step: number; jackpotWon: number | null; steered: boolean; auto: boolean }>
+  players: TrenDuoiPlayerDay[]
+  day: {
+    sessions: number
+    players: number
+    open: number
+    staked: number
+    returned: number
+    stopped: number
+    lost: number
+    jackpots: number
+    jackpotPaid: number
+    best: number
+    guesses: number
+    steered: number
+    auto: number
+  }
+  bots: {
+    open: number
+    sessions: number
+    players: number
+    staked: number
+    returned: number
+    pops: number
+    recent: Array<{ sessionId: number; username: string; name: string | null; stake: number; credit: number; status: number; step: number; jackpotWon: number | null; popOrder: boolean; at: string }>
+  }
+  hours: Array<{ hour: number; sessions: number; staked: number; returned: number }>
+  pops: Array<{ sessionId: number; username: string; effLabel: number; bot: boolean; ordered: boolean; stake: number; amount: number; at: string }>
+  recent: Array<{
+    sessionId: number
+    playerId: number
+    username: string
+    name: string | null
+    effLabel: number
+    stake: number
+    credit: number
+    status: number
+    step: number
+    jackpotWon: number | null
+    startedAt: string
+    endedAt: string | null
+    steps: Array<{ dir: number; card: number; steered: boolean; auto: boolean; after: number; jackpot: number | null }>
+  }>
+}
+
+export interface TrenDuoiPeriod {
+  rolledUpDay: string | null
+  totals: { sessions: number; players: number; staked: number; returned: number; jackpots: number }
+  days: Array<{ day: string; rolled: boolean; sessions: number; players: number; staked: number; returned: number }>
+  players: Array<{
+    playerId: number
+    username: string
+    name: string | null
+    effLabel: number
+    days: number
+    sessions: number
+    staked: number
+    returned: number
+    jackpots: number | null
+    lastAt: string | null
+  }>
+}
+
+export async function getTrenDuoiPeriod(from: string, to: string): Promise<Result<TrenDuoiPeriod>> {
+  const res = await fetch(`/api/admin/tren-duoi/period?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as TrenDuoiPeriod } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getTrenDuoiBoard(): Promise<Result<TrenDuoiBoard>> {
@@ -775,6 +1064,18 @@ export function clearTrenDuoiCard(playerId: number): Promise<Result<boolean>> {
 
 export function setTrenDuoiJackpot(stake: number, amount: number): Promise<Result<boolean>> {
   return trenDuoiWrite('/api/admin/tren-duoi/jackpot', 'POST', { stake, amount })
+}
+
+export function setTrenDuoiBots(enabled: boolean): Promise<Result<boolean>> {
+  return trenDuoiWrite('/api/admin/tren-duoi/bots', 'POST', { enabled })
+}
+
+export function orderTrenDuoiPop(stake: number): Promise<Result<boolean>> {
+  return trenDuoiWrite('/api/admin/tren-duoi/pop', 'POST', { stake })
+}
+
+export function cancelTrenDuoiPop(stake: number): Promise<Result<boolean>> {
+  return trenDuoiWrite(`/api/admin/tren-duoi/pop?stake=${stake}`, 'DELETE', null)
 }
 
 // The live Rồng Hổ board (V102, V104, V105 game.rongho_admin_table): the game's newest round. round.status: 1 open · 2 closed

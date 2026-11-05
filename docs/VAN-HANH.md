@@ -2879,3 +2879,43 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 14
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 507 --gate 2 --by hung --note "thử nổ Hổ"
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 507
 ```
+
+## 21. Keno (gid 415) — chủ dự án thử như người chơi (`docs/THIET-KE-KENO.md`)
+
+**Khi nào:** sau khi lead gộp nhánh `game/keno`, deploy và **mở công tắc 415** (trang admin → Game → Keno, hoặc `game-switch 415 open`).
+Trước đó Keno đóng: bấm vào chỉ thấy báo bảo trì.
+
+**Một ván (73 s):** Chuẩn bị 5 s → Đặt cược 35 s → Khoá 3 s → Quay 10 bi 22 s → Trả thưởng 8 s.
+
+Thử theo thứ tự (Chrome, tài khoản `admingame…`):
+1. **Vào bàn:** sảnh → Keno. Thấy 20 cửa kèm tỉ lệ (Tài/Xỉu/Chẵn/Lẻ 1:1.95, Điểm 205 1:78, Thủy 1:2.35…), dải vé "MUA VÉ +", cầu 12 ô, 10 bi ván trước.
+2. **Cửa phụ:** chọn phỉnh 1K, bấm vài cửa. Phỉnh nằm trên ô, ví giảm ngay.
+3. **Mua vé:** "MUA VÉ +" → chọn 2–8 số (nút "Ngẫu nhiên" thêm một số bất kỳ) → bấm nút tiền (+10K, +50K…; bấm nhiều lần thì cộng dồn) →
+   (tuỳ) tích "Lưu bộ số khi mua" → **MUA**. Bảng mở sẵn cho vé kế tiếp. Vé 5 số hiện "x400"; vé 6 hoặc 8 số hiện chữ JACKPOT.
+4. **Quay bi:** sau khoá, 10 bi rơi lần lượt; số trúng trên vé sáng lên; cửa đã chắc thắng sáng sớm.
+5. **Trả thưởng:** phỉnh bay về cửa thắng, "+…" trên vé trúng. Ví đổi ở cuối pha quay (10 bi đã rơi hết) hoặc đầu pha trả thưởng.
+6. **Ván sau:** "MUA LẠI n Vé" → (tuỳ ×2) → MUA: mua lại đúng bộ số, đúng tiền (×2 nếu chọn). Nút "bộ số đã lưu" trong bảng chọn số → chọn
+   một bộ → bấm tiền → MUA.
+7. **Popup:** Lịch sử, Xếp hạng, Lịch sử hũ (trống: "Chưa có dữ liệu Lịch Sử Hũ"), Thống kê, Người chơi.
+8. **Mất mạng:** tắt Wi-Fi vài giây giữa pha cược → client tự vào lại, còn đủ phỉnh và vé.
+
+**Kiểm tiền:** "Lịch sử chơi" ở hồ sơ (sảnh) có một dòng mỗi ván: `#KN… - Đặt Tài(…), Lẻ(…), n vé(…), Kết quả : Tổng …` kèm lãi/lỗ; số dư =
+trước − cửa − vé + thắng.
+
+**Trang admin "Chỉnh cầu → Keno"** (Super Admin; chỉ đặt được khi đăng ký công khai đóng):
+- Bàn đang chạy: pha + đếm ngược, tiền thật từng cửa, vé theo loại 2…8 số, người cược thật; bi chỉ hiện khi ván đã khoá.
+- **Đặt 10 bi:** bấm 10 số trên lưới 40 → thấy "Nhà cái ±…" của bộ đó trên tiền thật của ván đang chạy (tính bằng chính luật game); "Nhà lời
+  nhất" chọn sẵn bộ có lợi nhất trong 2.000 lần quay. **Đặt bộ 10 bi** ⇒ áp ở lần chốt cược tới, thứ tự rơi ngẫu nhiên; "Huỷ" để bỏ.
+- Bộ làm một vé 6 hoặc 8 số trúng đủ (hũ) bị lần chốt huỷ và ván quay ngẫu nhiên; trang hiện lý do.
+- **Auto thua:** kéo % rồi Lưu (mỗi ván có tiền thật, theo % đó lấy bộ nhà cái giữ nhiều nhất trong 2.000 lần quay; bộ đã đặt được ưu tiên).
+
+**Bàn ảo (chỉ hiển thị):** tên đám đông ngồi ghế và cược (phỉnh bay từ ghế), phỉnh của đám đông bay vào các cửa ("a"), ô soi số đếm cả vé của đám đông,
+khách chat vài câu và hiện mặt cười, "Xếp hạng" có thêm tên ảo cạnh người thật. Không có dòng DB hay bút toán nào cho khách; tắt riêng chat / top ảo bằng
+`KENO_BOTS_CHAT_ENABLED=false`, `KENO_VIRTUAL_TOP_ENABLED=false` trong `.env`. Số lượng là đề xuất: chủ dự án xem rồi chỉnh.
+
+**Chưa có (bước sau):** hũ JP6/JP8 (bước I — tới lúc đó vé 6/6, 8/8 không bao giờ ra).
+
+**Lưu ý:**
+- Hai tab cùng tài khoản đánh số vé riêng: tab sau mua trùng số thứ tự vé thì bị từ chối (không mất tiền).
+- Pha khoá chỉ 3 s: nếu máy chủ bận đúng lúc đó (vd. vừa khởi động lại), client có thể hiện "đang kết nối" một lần cuối pha khoá rồi tự trở
+  lại — tiền không ảnh hưởng.

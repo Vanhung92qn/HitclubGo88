@@ -98,6 +98,12 @@ public enum TrenDuoiOpenRefusal
 
     /// <summary>The same frame sent again: answered with nothing.</summary>
     Repeated,
+
+    /// <summary>A pop order's session for a player who is no bot, or while the levers do not act: nothing written.</summary>
+    NotAllowed,
+
+    /// <summary>The pop order is no longer pending (taken, cancelled) or is of another stake: nothing written.</summary>
+    PopOrderGone,
 }
 
 /// <summary>A session opened: what 1501 tells.</summary>

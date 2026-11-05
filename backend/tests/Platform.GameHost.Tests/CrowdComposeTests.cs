@@ -48,10 +48,12 @@ public sealed class CrowdComposeTests
             .Where(line => line.Key is SicboBotOptions.VirtualTopEnabledKey or BauCuaBotOptions.VirtualTopEnabledKey or XocDiaTuLinhHosting.VirtualTopEnabledKey
                 or Platform.GameHost.Games.RongHo.RongHoBotOptions.VirtualTopEnabledKey or Platform.GameHost.Games.Baccarat.BaccaratBotOptions.VirtualTopEnabledKey or Platform.GameHost.Games.Roulette.RouletteBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotOptions.VirtualTopEnabledKey
-                or Platform.GameHost.Games.Aviator.AviatorBotOptions.VirtualTopEnabledKey)
+                or Platform.GameHost.Games.Aviator.AviatorBotOptions.VirtualTopEnabledKey
+                or Platform.GameHost.Games.Xeng.XengBotOptions.VirtualTopEnabledKey
+                or Platform.GameHost.Games.Keno.KenoBotOptions.VirtualTopEnabledKey)
             .ToList();
 
-        Assert.Equal(8, switches.Count);
+        Assert.Equal(10, switches.Count);
         foreach (var (key, value) in switches)
         {
             var on = string.Equals(Regex.Match(value, @"^\$\{\w+:-(?<default>.*)\}$") is { Success: true } fromEnv ? fromEnv.Groups["default"].Value : value, "true", StringComparison.OrdinalIgnoreCase);
@@ -64,6 +66,8 @@ public sealed class CrowdComposeTests
                 Platform.GameHost.Games.Roulette.RouletteBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.Roulette.RouletteOptions.ThreeD.GameId,
                 Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocOptions.GameId,
                 Platform.GameHost.Games.Aviator.AviatorBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.Aviator.AviatorGame.GameId,
+                Platform.GameHost.Games.Xeng.XengBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.Xeng.XengOptions.TaiXiu.GameId,
+                Platform.GameHost.Games.Keno.KenoBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.Keno.KenoOptions.Approved.GameId,
                 _ => XocDiaTuLinhWire.GameId,
             };
             Assert.True(!on || uses.Of(gameId) is { Racers: > 0 }, $"{key} is on and game {gameId} names no racers");
@@ -100,7 +104,7 @@ public sealed class CrowdComposeTests
     private static List<(string Key, string Value)> Environment() =>
         [.. File.ReadLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml"))
             .Select(line => line.Trim())
-            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator)__\w+:"))
+            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator|Xeng|Keno)__\w+:"))
             .Select(line => line.Split(':', 2))
             .Select(pair => (pair[0].Replace("__", ":", StringComparison.Ordinal), pair[1].Trim().Trim('"')))];
 

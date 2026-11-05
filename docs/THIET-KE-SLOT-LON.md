@@ -198,7 +198,7 @@ src/Platform.Protocol/Slots/          tên ô tường minh: crd, fss, fs, hMG, 
   Chỉ mục duy nhất một phiên `playing` mỗi (người, game). `game.slot_gamble_step (gamble_id, step)` khoá chính: thắng/thua, `credit_before`, `credit_after`,
   `steered`. Trigger chỉ khẳng định, như V180: trạng thái chỉ `2 → 3 | 4`; phiên đã đóng bất biến; `credit` chỉ đổi khi `step` tăng hoặc lúc đóng; `lost` có `credit = 0`.
 - `ledger.account_kind (62, 'slot_gamble_escrow', false, false)`; `AccountKind.SlotGambleEscrow = 62`; `LedgerReferenceKind.SlotGamble = 19`.
-- Migration: `V220_bigslot.sql` dấu `20261106010000_BigSlot`; `V221_bigslot_compaction.sql` `20261106011000_BigSlotCompaction` (§10);
+- Migration: `V220_bigslot.sql` dấu `20261106010500_BigSlot` (lúc gộp; bản làn là `…010000…`, trùng tiền tố với `20261106010000_TrenDuoiAdminBoard` đã áp); `V221_bigslot_compaction.sql` `20261106011000_BigSlotCompaction` (§10);
   `V222_bigslot_admin.sql` `20261106012000_BigSlotAdmin` (§9). V223–V229 để ba bản sau. So dấu với `origin/main` ngay trước khi tạo.
 
 ## 7. Kịch bản hỏng

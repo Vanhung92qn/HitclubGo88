@@ -30,6 +30,7 @@ public sealed class DependencyRulesTests
         "src/Games.Phom/Games.Phom.csproj",
         "src/Games.Baccarat/Games.Baccarat.csproj",
         "src/Games.Roulette/Games.Roulette.csproj",
+        "src/Games.Keno/Games.Keno.csproj",
         "src/Games.RongHo/Games.RongHo.csproj",
         "src/Games.Aviator/Games.Aviator.csproj",
         "src/Games.LoDe/Games.LoDe.csproj",
@@ -38,6 +39,7 @@ public sealed class DependencyRulesTests
         "src/Games.Slots/Games.Slots.csproj",
         "src/Games.TrenDuoi/Games.TrenDuoi.csproj",
         "src/Games.Blackjack/Games.Blackjack.csproj",
+        "src/Games.Xeng/Games.Xeng.csproj",
     ];
 
     [Fact]

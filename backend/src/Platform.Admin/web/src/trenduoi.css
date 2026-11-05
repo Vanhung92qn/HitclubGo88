@@ -1,0 +1,272 @@
+/* Trên Dưới's admin page on the admin's own surfaces (the owner approved it, 2026-11-05): the system's tokens, light or dark with
+   the theme; the client's art (public/trenduoi, SOURCES.md) only as accents — its lettering on a dark plate (the art is light
+   gold-white), the card faces, the ace lamps, the arrows on a dark disc, the red chip. Every class is td- prefixed: the SPA's CSS
+   is global. A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'. */
+
+/* ---------- head ---------- */
+.td-head { justify-content: space-between; align-items: center }
+.td-headline { display: flex; align-items: center; gap: .9rem; min-width: 0 }
+.td-plate {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; padding: .3rem .7rem;
+  border-radius: var(--radius); background: radial-gradient(120% 140% at 30% 0%, #4a1c1a, #1a0b0d 70%);
+  box-shadow: inset 0 0 0 1px rgba(244, 201, 107, .35), var(--shadow-1)
+}
+.td-logo { height: 54px; width: auto; display: block }
+.td-status { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: flex-end }
+
+/* ---------- KPIs ---------- */
+.td-kpis { display: grid; grid-template-columns: 1.5fr repeat(5, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem }
+.td-kpi { display: flex; flex-direction: column; gap: .2rem; padding: .85rem 1rem; min-width: 0 }
+.td-kpi-value { font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; overflow-wrap: anywhere }
+.td-kpi-value.big { font-size: 1.9rem }
+
+/* ---------- sections ---------- */
+.td-section { margin-bottom: 1rem }
+.td-grid2 { margin-bottom: 0 }
+.td-grid2 > .td-section { margin-bottom: 1rem }
+.td-title { display: inline-flex; align-items: center; gap: .45rem }
+.td-title img { height: 24px; width: auto }
+.td-aside { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap }
+.td-empty { display: flex; flex-direction: column; align-items: center; gap: .5rem }
+.td-empty img { width: 48px; opacity: .6 }
+.td-table { margin-top: .75rem }
+.td-gap { margin-left: .35rem }
+
+/* ---------- who ---------- */
+.td-who { display: flex; align-items: center; gap: .6rem; min-width: 0 }
+.td-avatar {
+  flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .9rem;
+  color: var(--accent); background: rgba(var(--accent-rgb), .12); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .25)
+}
+.td-who-text { min-width: 0 }
+.td-who-sub { overflow-wrap: anywhere }
+.td-name { white-space: nowrap }
+
+/* ---------- the red chip of a stake (the client's selected-chip art) ---------- */
+.td-chip-stake {
+  display: inline-grid; place-items: center; min-width: 52px; height: 36px; padding: 0 .45rem;
+  font-weight: 800; font-size: .86rem; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+  background: url('/trenduoi/chip-on.png') center / 100% 100% no-repeat
+}
+.td-chip-stake.mini { min-width: 42px; height: 28px; font-size: .74rem }
+
+/* ---------- a live session ---------- */
+.td-seats { display: flex; flex-direction: column; gap: .75rem }
+.td-seat {
+  border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border-soft); overflow: hidden;
+  transition: border-color .25s ease, box-shadow .25s ease
+}
+.td-seat.armed { border-color: rgba(var(--warning-rgb), .65); box-shadow: 0 0 0 2px rgba(var(--warning-rgb), .18) }
+.td-seat-top {
+  display: flex; justify-content: space-between; align-items: center; gap: .75rem 1.25rem; flex-wrap: wrap;
+  padding: .7rem .9rem; background: var(--surface); border-bottom: 1px solid var(--border-soft)
+}
+.td-facts { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0 }
+.td-facts div { display: flex; flex-direction: column; gap: .1rem; min-width: 0 }
+.td-facts dt { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-faint) }
+.td-facts dd { margin: 0; font-weight: 800; font-size: .95rem; display: inline-flex; align-items: center; gap: .25rem }
+.td-facts dd small { font-weight: 600; color: var(--text-muted); font-family: var(--font) }
+.td-credit img { height: 20px; width: auto }
+
+.td-seat-mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: .75rem; padding: .7rem .9rem }
+.td-trail { display: flex; gap: .45rem; align-items: flex-end; overflow-x: auto; padding: .3rem .1rem .3rem; scrollbar-width: thin; -webkit-overflow-scrolling: touch }
+.td-tcard { flex: 0 0 auto; width: 56px; display: flex; flex-direction: column; align-items: center; gap: .18rem }
+.td-tcard-dir { display: inline-flex; align-items: center; gap: .2rem; height: 18px; font-size: .64rem; font-weight: 700; color: var(--text-muted); white-space: nowrap }
+.td-face { width: 50px; height: auto; border-radius: 5px; background: #fff; box-shadow: var(--shadow-1) }
+.td-tcard.current { width: 74px }
+.td-tcard.current .td-face { width: 70px; box-shadow: 0 0 0 2px var(--accent), var(--shadow-1); animation: td-deal .4s ease-out }
+@keyframes td-deal { from { transform: translateY(-6px) rotateY(70deg); opacity: .25 } }
+.td-tcard.steered .td-face { box-shadow: 0 0 0 2px var(--warning), var(--shadow-1) }
+.td-tcard-credit { font-size: .7rem; font-weight: 700 }
+.td-tcard-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 15px }
+.td-mini { font-style: normal; font-size: .58rem; font-weight: 800; line-height: 15px; padding: 0 .3rem; border-radius: 5px; color: var(--text-muted); background: var(--surface) }
+.td-mini.steer { color: #fff; background: var(--warning) }
+.td-mini.hot { color: #fff; background: #8b5cf6 }
+.td-tcard.next { width: 74px }
+.td-back {
+  display: grid; place-items: center; width: 70px; aspect-ratio: 95 / 132; border-radius: 6px; font-size: 1.7rem; font-weight: 800;
+  color: var(--text-faint); background: repeating-linear-gradient(45deg, var(--surface) 0 6px, transparent 6px 12px), var(--surface-2);
+  border: 2px dashed var(--border)
+}
+.td-tcard.next.armed .td-face { width: 70px; box-shadow: 0 0 0 2px var(--warning), 0 0 16px rgba(var(--warning-rgb), .45) }
+.td-tcard.next.armed .td-tcard-credit { color: var(--warning) }
+
+/* the client's arrows: light art, on a dark disc in either theme */
+.td-arrow {
+  display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #1d1416; flex: 0 0 auto
+}
+.td-arrow img { width: 11px; height: auto }
+.td-arrow.down img { transform: rotate(180deg) }
+.td-arrow.dim { opacity: .55 }
+
+.td-play { display: flex; flex-direction: column; gap: .5rem; min-width: 0 }
+.td-play-row { display: flex; justify-content: space-between; align-items: center; gap: .5rem }
+.td-ace-box { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem }
+.td-aces { display: flex; gap: 3px }
+.td-aces img { width: 24px; height: auto }
+.td-clock { display: flex; flex-direction: column; align-items: flex-end; gap: .1rem }
+.td-clock b {
+  display: grid; place-items: center; width: 104px; height: 30px; font-size: 1.05rem; letter-spacing: .05em; color: #fff3d0;
+  background: url('/trenduoi/clock.png') center / 100% 100% no-repeat
+}
+.td-clock.hurry b { color: #ffb2a6; animation: td-pulse .9s ease-in-out infinite }
+@keyframes td-pulse { 50% { opacity: .45 } }
+
+.td-odds { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem }
+.td-odd {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .4rem; padding: .45rem .55rem;
+  border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border-soft)
+}
+.td-odd .td-arrow { width: 24px; height: 24px }
+.td-odd .td-arrow img { width: 15px }
+.td-odd-text { display: flex; flex-direction: column; min-width: 0 }
+.td-odd-text b { font-size: .8rem; font-weight: 800; letter-spacing: .05em }
+.td-odd-text span { font-size: .66rem; color: var(--text-muted) }
+.td-odd strong { font-size: .92rem; font-weight: 800 }
+.td-odd em { grid-column: 1 / -1; font-style: normal; font-size: .68rem; font-weight: 800; padding-top: .25rem; border-top: 1px dashed var(--border) }
+.td-odd.locked { opacity: .5 }
+.td-odd.win { border-color: rgba(var(--success-rgb), .55) }
+.td-odd.win em { color: var(--success) }
+.td-odd.lose { border-color: rgba(var(--danger-rgb), .55) }
+.td-odd.lose em { color: var(--danger) }
+.td-odd.tie em { color: var(--text-muted) }
+
+.td-seat-foot { padding: .55rem .9rem .7rem; border-top: 1px dashed var(--border-soft) }
+.td-lever-line { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap }
+.td-lever-state { display: inline-flex; align-items: center; gap: .45rem; font-size: .82rem; flex: 1 1 260px; min-width: 0 }
+.td-lever-state.on { color: var(--text) }
+.td-lever-state img { width: 26px; border-radius: 3px }
+.td-lever-buttons { display: inline-flex; gap: .4rem }
+.td-started { flex-basis: 100% }
+
+.td-picker { display: flex; flex-direction: column; gap: .5rem }
+.td-legend { display: inline-flex; flex-wrap: wrap; gap: .3rem .8rem; font-size: .7rem; color: var(--text-muted) }
+.td-legend span { display: inline-flex; align-items: center; gap: .3rem }
+.td-legend span::before { content: ""; width: 10px; height: 10px; border-radius: 3px }
+.td-legend .hi::before { background: rgba(var(--success-rgb), .55) }
+.td-legend .lo::before { background: rgba(var(--danger-rgb), .5) }
+.td-legend .eq::before { background: var(--border) }
+.td-deck-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch }
+.td-deck { display: flex; flex-direction: column; gap: 3px; min-width: 420px; max-width: 760px }
+.td-deck-row { display: grid; grid-template-columns: 18px repeat(13, minmax(0, 1fr)); gap: 3px; align-items: center }
+.td-suit { width: 18px; height: 18px; padding: 3px; border-radius: 50%; background: #1d1416; object-fit: contain }
+.td-deck-card {
+  position: relative; padding: 2px; border: 0; border-radius: 5px; cursor: pointer; line-height: 0; background: var(--surface);
+  transition: transform .1s ease, background .15s ease
+}
+.td-deck-card img { width: 100%; height: auto; border-radius: 3px }
+.td-deck-card.hi { background: rgba(var(--success-rgb), .35) }
+.td-deck-card.lo { background: rgba(var(--danger-rgb), .3) }
+.td-deck-card.eq { background: var(--border) }
+.td-deck-card:hover { transform: translateY(-2px) }
+.td-deck-card.on { background: var(--accent); box-shadow: 0 0 0 2px var(--ring); transform: translateY(-2px) }
+.td-deck-card.ace::after {
+  content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%;
+  background: #8b5cf6; box-shadow: 0 0 0 2px var(--surface)
+}
+.td-preview {
+  display: flex; align-items: center; gap: .7rem; min-height: 64px; padding: .45rem .6rem;
+  border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border-soft)
+}
+.td-preview > img { width: 42px; border-radius: 4px; background: #fff; box-shadow: var(--shadow-1) }
+.td-preview ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; font-size: .82rem }
+.td-preview li { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap }
+.td-preview b.win { color: var(--success) }
+.td-preview b.lose { color: var(--danger) }
+.td-preview b.tie { color: var(--text-muted) }
+.td-preview li.hot { color: #8b5cf6; font-weight: 700 }
+.td-picker-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap }
+.td-note-input { flex: 1 1 240px; min-height: 40px; padding: .45rem .7rem; font-size: .9rem }
+
+/* ---------- profit and loss ---------- */
+.td-range { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: .25rem 0 .5rem }
+.td-range label { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--text-muted) }
+.td-range .input { min-height: 40px; padding: .35rem .6rem; width: auto }
+.td-span { margin: .2rem 0 .6rem }
+.td-period-kpis, .td-bot-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem }
+.td-bot-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: .5rem }
+.td-period-kpis > div, .td-bot-kpis > div {
+  display: flex; flex-direction: column; gap: .15rem; padding: .55rem .7rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border-soft); min-width: 0
+}
+.td-period-kpis b, .td-bot-kpis b { font-size: 1.1rem; font-weight: 800; overflow-wrap: anywhere }
+.td-period-kpis > div:first-child b { font-size: 1.3rem }
+.td-podium { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .6rem }
+.td-podium-card {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; padding: .55rem .75rem;
+  border-radius: var(--radius-sm); border: 1px solid var(--border-soft); background: var(--surface-2)
+}
+.td-podium-card.up { border-left: 3px solid var(--success) }
+.td-podium-card.dn { border-left: 3px solid var(--danger) }
+.td-podium-card b { font-size: 1.05rem }
+.td-people { min-width: 760px }
+.td-recent { min-width: 760px }
+
+/* ---------- charts: one series each, thin columns, a hairline grid ---------- */
+.td-chart { margin-top: .7rem }
+.td-chart svg { display: block; width: 100%; height: auto }
+.td-grid { stroke: var(--border-soft); stroke-width: 1 }
+.td-axis { stroke: var(--border); stroke-width: 1 }
+.td-tick { fill: var(--text-faint); font-size: 11px; font-weight: 600 }
+.td-tick.now { fill: var(--accent); font-weight: 800 }
+.td-bar { fill: var(--accent); opacity: .85 }
+.td-bar.up { fill: var(--success) }
+.td-bar.dn { fill: var(--danger) }
+.td-bar.on { opacity: 1 }
+.td-hit { fill: transparent; outline: none }
+.td-chart-read { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .8rem; min-height: 1.5rem; font-size: .82rem; margin-top: .2rem }
+
+/* ---------- jackpots ---------- */
+.td-pools { display: flex; flex-direction: column; gap: .5rem }
+.td-pool {
+  display: flex; flex-direction: column; gap: .45rem; padding: .6rem .7rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border-soft)
+}
+.td-pool.ordered { border-color: rgba(var(--danger-rgb), .5) }
+.td-pool-head { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: .3rem .7rem }
+.td-pool-amount { display: inline-flex; align-items: center; gap: .3rem }
+.td-pool-amount img { height: 22px; width: auto }
+.td-pool-amount b { font-size: 1.15rem; font-weight: 800 }
+.td-pool-meta { justify-self: end; text-align: right }
+.td-pool-actions { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap }
+.td-pool-actions .input { flex: 1 1 160px; min-height: 36px; padding: .35rem .6rem; font-size: .88rem; width: auto }
+
+/* ---------- pops, ended sessions ---------- */
+.td-pops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem }
+.td-pops li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .6rem; padding: .45rem .6rem;
+  border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border-soft)
+}
+.td-mini-cards { display: flex; gap: 3px; flex-wrap: wrap; max-width: 420px }
+.td-mini-card { position: relative; line-height: 0 }
+.td-mini-card img { width: 24px; height: auto; border-radius: 3px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25) }
+.td-mini-card.steered img { box-shadow: 0 0 0 2px var(--warning) }
+.td-mini-card i {
+  position: absolute; right: -2px; bottom: -2px; font-style: normal; font-size: .5rem; font-weight: 800; line-height: 11px;
+  padding: 0 2px; border-radius: 3px; color: #fff; background: var(--text-muted)
+}
+
+@media (max-width: 1200px) {
+  .td-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .td-period-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@media (max-width: 900px) {
+  .td-seat-mid { grid-template-columns: 1fr }
+  .td-pool-head { grid-template-columns: auto 1fr }
+  .td-pool-meta { grid-column: 1 / -1; justify-self: start; text-align: left }
+}
+@media (max-width: 640px) {
+  .td-head { align-items: flex-start }
+  .td-status { justify-content: flex-start }
+  .td-logo { height: 40px }
+  .td-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .td-kpis > :first-child { grid-column: 1 / -1 }
+  .td-period-kpis, .td-bot-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .td-podium { grid-template-columns: 1fr }
+  .td-odds { grid-template-columns: 1fr }
+  .td-pops li { grid-template-columns: auto minmax(0, 1fr) auto }
+  .td-pops li > .muted-sm { display: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-clock.hurry b, .td-tcard.current .td-face { animation: none }
+}

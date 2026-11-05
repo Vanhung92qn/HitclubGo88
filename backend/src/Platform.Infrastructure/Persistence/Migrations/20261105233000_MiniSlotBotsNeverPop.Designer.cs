@@ -11,8 +11,8 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261106010000_BigSlot")]
-    partial class BigSlot
+    [Migration("20261105233000_MiniSlotBotsNeverPop")]
+    partial class MiniSlotBotsNeverPop
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
