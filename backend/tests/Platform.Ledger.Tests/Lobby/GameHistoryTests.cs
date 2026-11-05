@@ -718,4 +718,25 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
 
         await transaction.CommitAsync(Ct);
     }
+
+    /// <summary>
+    /// A shared jackpot's pop shared into a wallet is a line of the history: "Nổ hũ" and the gate it popped on, after the round's
+    /// code. Every game with a code for its pops names the gate its asker writes — Aviator's gate 0 too, whose missing words threw
+    /// and took the player's whole history popup with them (production had such a pop, 2026-11-06).
+    /// </summary>
+    [Theory]
+    [InlineData(16, 2)]
+    [InlineData(12, 3)]
+    [InlineData(14, 0)]
+    [InlineData(9, 0)]
+    [InlineData(507, 1)]
+    [InlineData(427, 17)]
+    [InlineData(506, 0)]
+    [InlineData(501, 1)]
+    [InlineData(501, 7)]
+    public void Every_game_with_a_code_for_its_pops_names_the_gate_it_pops_on(short gameId, short gate)
+    {
+        Assert.NotEmpty(HistoryWords.RoundCode(gameId));
+        Assert.NotEmpty(HistoryWords.JackpotGate(gameId, gate));
+    }
 }

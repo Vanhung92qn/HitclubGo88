@@ -24,6 +24,9 @@ Mục mới nhất ở trên cùng.
 - **`PublicJackpots` theo cách mới của main:** main bỏ `ToldInTheGameAlone`, thay bằng `PoppedBeforeTheResult` (sảnh hiện quỹ "như game đã
   kể", lịch sử chung không liệt kê). 501 vào `PoppedBeforeTheResult`; thêm `SunRongHistoryStore.ReadShownPoolAsync` (ván đã nổ mà chưa
   quyết toán ⇒ số hũ lúc nổ, không phải mầm), `ClientConfigEndpoints` truyền vào; `SunRongJackpotTests` kiểm cả ba thời điểm.
+- **Gộp lại `origin/main` `8b1cfa9`** (lead sửa lỗi Sun Rồng báo: `HistoryWords.JackpotGate` thiếu 506, lịch sử chơi của người nhận
+  suất hũ Aviator ném lỗi trên prod): `HistoryRounds.cs` giữ cả hai dòng (501 màu, 506 "cả ván"); 501 vào theory
+  `Every_game_with_a_code_for_its_pops_names_the_gate_it_pops_on` (màu 1 và 7). `GameHistoryTests` 48/48.
 - **Kiểm:** build cả solution sạch; `tsc` trang admin sạch; PG thật, từng lớp tuần tự: `LiveMigrationTests` 11/11 (dấu mới), namespace `Compaction` 42/42 (nén mọi game trên V231 mới — Xèng, X2, Aviator, Blackjack…) + `KenoCompactionTests` 1/1, namespace `SunRong` 57/57, `SunRongReconciliationTests` 11/11, `RoundReconciliationTests` 48/48, `AdminDefinerTests` 11/11, `CardTableSchemaTests` 13/13, `GameSwitchTests` 35/35, `SunRongResultAdminTests` 5/5, `JackpotEndpointContractTests` 3/3, `BootRouteGoldenTests` 5/5, `SunRongDriverTests` 5/5, socket `*un_rong*` 13/13 (0 dòng Error), compose 1/1; `tools/test_service_tags.py` OK. Đột biến M17 (quỹ sảnh của 501 đọc thẳng quỹ, không nhìn ván đã nổ còn đang quay) ⇒ bài nổ của `SunRongJackpotTests` đỏ; khôi phục.
 
 ## 2026-11-06 — Sun Rồng (gid 501): bước 8 hũ Mô hình A bản 2 (nhánh `game/sunrong`, chưa gộp)
@@ -251,8 +254,10 @@ Mục mới nhất ở trên cùng.
 - **Vá client #25 (Xèng chat mọi số dư):**
   - Phát hành `6e93948c71adde36 → b97cd339d17d2c55`; tệp bundle Xèng trên prod trùng sha256 với bản build.
   - Client `main` tua `84ce661e → 064f9f2f`.
-- **Công tắc 204, 404, 415 vẫn đóng.** Chủ dự án mở sau khi muốn thử (`game-switch <gid> open`, hoặc trang admin).
-  NHAT-KY của làn Xèng ghi ý chủ "sau deploy mở 404"; lần này chủ duyệt đề xuất "để đóng tới khi thử".
+- **Công tắc 204, 404, 415:** đóng lúc deploy (chủ duyệt "để đóng tới khi thử").
+  - Cùng ngày chủ dự án bảo "bạn hãy mở giúp tôi": lead chạy `game-switch <gid> open --by owner`.
+  - Ván #1 của Xèng và Keno mở ngay. Thần Tài quay từng lượt, không có ván.
+  - Log gamehost 2 phút đầu: 0 lỗi.
 - **Báo các làn:**
   - Sun Rồng: dấu `20261106020000…` của làn giờ đứng trước dấu đã có trên `main`, phải đổi sang sau `20261106042000`. V231 dựng lại từ V251 mới, mang đủ nhánh 19/21/22.
   - Thủy Cung (V223): cũng dựng nén từ V251 nếu thay năm hàm này.

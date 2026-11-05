@@ -786,6 +786,8 @@ internal static class HistoryWords
         507 => RongHoGate(gate),
         427 => "số " + RouletteGate(gate),
         501 => SunRongGem(gate),
+        // Aviator pops on gate 0 alone: every bet of the round (V203, AviatorRoundStore.JackpotGate).
+        506 when gate == 0 => "cả ván",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game whose jackpot pops on a gate."),
     };
 
