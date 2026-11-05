@@ -47,19 +47,15 @@ public sealed class SlotBotPlanTests
     }
 
     [Fact]
-    public void The_cheapest_stake_is_spun_most_often_and_popped_most_often()
+    public void The_cheapest_stake_is_spun_most_often()
     {
         var peak = SlotBotPlan.PeakSecondsADay(Zone);
         var machine = SlotMachines.Of(MiniPokerMachine.Gid)!;
-        double[] days = [3, 7, 14];
         TimeSpan[] every = [TimeSpan.FromSeconds(40), TimeSpan.FromSeconds(90), TimeSpan.FromMinutes(4)];
         for (var place = 0; place < 3; place++)
         {
             var pool = SlotBotPlan.For(machine, machine.Stakes[place], 5_000 * machine.Stakes[place], peak);
-            var spinsADay = peak / pool.PeakEvery.TotalSeconds;
-
             Assert.Equal(every[place], pool.PeakEvery);
-            Assert.InRange(1_000_000 / (pool.PopPerMillion * spinsADay), days[place] * 0.98, days[place] * 1.02);
         }
     }
 

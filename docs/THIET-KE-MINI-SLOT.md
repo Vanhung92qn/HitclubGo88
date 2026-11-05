@@ -139,13 +139,82 @@ Không phát sinh cổng, bundle hay vá client theo những gì đã đọc. N�
 
 Theo `TINH-NANG-CHO-PHEP.md`: hợp lệ, ghi sổ như lượt thường, chỉ đổi kết cục. Thứ tự áp trong giao dịch quay:
 
-1. **Lệnh ép lượt kế tiếp** của (người chơi, gid): nổ hũ hoặc ký hiệu đích danh. Tiêu thụ bằng cập nhật có điều kiện `status = chờ → đã áp` (rule 18), kiểm số dòng = 1.
+1. **Lệnh ép lượt kế tiếp** của (người chơi, gid): nổ hũ hoặc ký hiệu đích danh. Tiêu thụ bằng cập nhật có điều kiện `status = chờ → đã áp` (rule 18), kiểm số dòng = 1. Chỉ cho người chơi: tên bot không tìm thấy (V175), bot không bao giờ nổ (§12).
 2. **Auto-thua %** theo game (`auto_lose_bp`): trúng thì rút lại tới khi lượt không thắng.
 3. Không có cần gạt thì RNG thường.
 
 Cột `slot_spin.outcome_from` ghi nguồn kết quả (1 RNG, 2 ép, 3 auto-thua), để **RTP đo được tách phần can thiệp**.
 
 Hàm ghi và đọc cho trang admin là `SECURITY DEFINER`, thuộc vai trò `NOLOGIN` riêng theo V140: `result_setter` ghi, `admin_board_reader` đọc.
+
+### 8.1 Trang admin Mini Slot (V174, chủ dự án duyệt 2026-11-05)
+
+Yêu cầu: "admin đừng rối quá ... theo dõi được người chơi, ai đang chơi đang quay ăn thua sao ... tổng trò đó lãi lỗ trong ngày tuần
+tháng". Góp ý sau đó:
+- "hiển thị rõ ràng user nào đang chơi đang quay, lãi lỗ";
+- "AUTO thua ... để mục Auto thua";
+- "chữ số các kiểu to hơn xíu, font dễ nhìn hơn, icon ... không đẹp";
+- "không cần chia ra Theo Dõi và chỉnh cầu".
+
+**Một trang, không chia tab.** Trên cùng là hàng chọn game: Cả 3 game, Mini Poker, Kim Cương, Dragon Ball. Mỗi ô có một huy
+hiệu màu của game với một ký hiệu rõ nét:
+- Mini Poker: K♥ và A♠;
+- Kim Cương: viên kim cương xanh;
+- Dragon Ball: Goku;
+- Cả 3 game: hình lưới.
+
+Ảnh menu sảnh có chữ in sẵn, thu nhỏ thì nhoè, nên đã bỏ. Trang đọc `GET /api/admin/slots/watch?game=&from=&to=` mỗi 5 giây
+(thiếu `game` là cả 3 game; tối đa 92 ngày). Bên dưới là các khối, theo thứ tự:
+
+1. **Đang chơi**: người có lượt quay trong 5 phút qua (`SlotAdmin.PlayingWithin`).
+   - Mỗi (người, game) là một thẻ: tên, game và mức cược, lượt / cược / trả từ 0h hôm nay, **ăn/thua hôm nay**, hình lượt
+     quay cuối.
+   - Chấm xanh nhấp nháy khi lượt cuối dưới 20 giây ("Đang quay"). Bấm thẻ mở 20 lượt gần nhất.
+   - Nút **Đặt lệnh** trên thẻ chuyển sang game đó, điền sẵn tên vào ô đặt lệnh và cuộn tới đó.
+   - Bot chỉ được đếm (`botsActive`, `botsByGame`).
+2. **Lãi lỗ của nhà cái**:
+   - Kỳ: Hôm nay · Hôm qua · Tuần này (từ thứ Hai) · Tháng này (từ ngày 1) · Từ … Đến. Ngày theo giờ Việt Nam: SPA gửi ngày,
+     `SlotAdmin.WatchAsync` đổi thành mốc thời gian bằng `BusinessCalendar` (quy tắc 14), SQL không đổi múi giờ.
+   - Năm ô số: **nhà cái lãi/lỗ** (tổng cược trừ trả thưởng, kể cả tiền nổ hũ), tổng cược, trả thưởng, số người, số lượt.
+   - Biểu đồ cột lãi lỗ từng ngày khi kỳ dài hơn 1 ngày, có dạng bảng. Ở "Cả 3 game" thêm bảng theo game.
+3. **Chỉnh cầu**, chỉ khi chọn một game (ở "Cả 3 game" không có):
+   - hũ từng mức;
+   - lệnh cho lượt kế tiếp, có nút chọn nhanh người đang chơi game đó;
+   - bot quay hũ (§12);
+   - lệnh đã đặt.
+
+   Đọc bảng cũ `GET /api/admin/slots/{id}/board` của hôm nay, mỗi 5 giây.
+4. **Người chơi trong kỳ**: mọi người đã quay trong kỳ (300 người quay nhiều nhất), với game đã chơi, lượt, cược, trả, ăn/thua,
+   lần quay cuối. Tìm theo tên; xếp theo ăn nhiều nhất, thua nhiều nhất hoặc quay nhiều nhất; hiện 20 người, bấm để xem hết.
+
+Chữ và số:
+- Số dùng font Inter của admin, chữ số đều cột (`tabular-nums`), thay font máy chữ.
+- Mọi cỡ chữ lên một bậc; các số chính (lãi/lỗ, ô số, ăn/thua) lên hai bậc.
+
+Màu theo phía nhà cái: xanh là nhà cái lãi, đỏ là nhà cái lỗ (người chơi "Ăn" hiện đỏ). Bộ màu đã chạy qua bộ kiểm palette ở theme
+sáng và hai theme tối.
+
+**Auto thua không nằm ở trang này** (chủ dự án: "AUTO thua không cần để vào trang chỉnh cầu, để mục Auto thua").
+- Ba game nằm trong mục Auto thua chung với các game khác (`AutoLose.tsx`).
+- Mục đó đọc `autoLoseBp` từ watch và ghi qua `POST /api/admin/slots/{id}/auto-lose`.
+- Cần gạt vẫn là `game.slot_lever.auto_lose_bp`, không phải `game.result_control` của các game khác.
+- Khối Chỉnh cầu chỉ hiện nhãn "Auto thua x%".
+
+Số liệu chỉ tính người chơi (`identity.player.kind <> 2`), tài khoản thử có nhãn TEST (`is_test_account` hoặc nhãn 6). Ba hàm
+đọc của V174, cùng một câu lệnh nên cùng một ảnh chụp:
+
+| Hàm | Trả về |
+|---|---|
+| `game.admin_slot_games()` | mỗi game: mở/đóng, bot bật/tắt, auto thua, các hũ |
+| `game.admin_slot_live(game, đầu ngày, từ lúc)` | người đang chơi, số bot đang quay (tổng và theo game) |
+| `game.admin_slot_period(game, ngày[], từ[], tới[])` | tổng, từng ngày, từng game, từng người (`players`) |
+
+Ngày đã nén (`report.horizon()`, `THIET-KE-P7B.md` §6.3) đọc từ `report.player_day`: còn số lượt và lãi lỗ, không còn tổng
+cược. Dòng thô của ngày đó (còn hay đã xoá) không bao giờ được đọc, nên không đếm hai lần. Ngày đó có `rolled = true`, `bet`
+và `paid` là null.
+
+Nhịp đọc nằm trong trần 60 yêu cầu/phút của admin: watch mỗi 5 giây, cộng bảng của game đang chọn mỗi 5 giây (tối đa 24
+yêu cầu/phút). Tab trình duyệt bị ẩn thì không đọc.
 
 ## 9. Đối soát, nén, lịch sử
 
@@ -189,7 +258,14 @@ Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20
 
 ## 12. Bot quay hũ (chủ dự án duyệt 2026-11-05)
 
-**Mục đích.** Cho hũ "sống": nhích lên như có vài người chơi lác đác, lâu lâu một bot nổ hũ như người thật vừa trúng. Chủ dự án chốt: nhịp quay nhẹ, và mỗi hũ tăng **3% mầm mỗi ngày** ("duyệt theo đề xuất Hũ tăng mỗi ngày 3%").
+**Mục đích.** Cho hũ "sống": nhích lên như có vài người chơi lác đác. Chủ dự án chốt: nhịp quay nhẹ, và mỗi hũ tăng **3% mầm mỗi ngày** ("duyệt theo đề xuất Hũ tăng mỗi ngày 3%").
+
+**Bot không bao giờ nổ hũ** (chủ dự án, 2026-11-05: "Không cho bot nổ luôn, admin set là user đang quay là được rồi, bot chỉ lâu lâu quay để hũ tăng"):
+- Không còn lượt bot tự gieo nổ hũ.
+- Lượt bot rút trúng hũ thì rút lại (`SpinLevers.NeverPops`).
+- Lệnh của admin không bao giờ là của bot: bot không tiêu lệnh nào, và `game.admin_order_slot_spin` không tìm thấy tên bot (V175).
+- Store còn khẳng định lần nữa: lượt bot nào nổ thì không ghi gì.
+- Bản đầu (sáng 05/11) cho bot tự nổ trung bình 3 / 7 / 14 ngày một lần. Trên prod bot đã nổ 3 lần trong ngày 05/11, trước khi bỏ.
 
 **Ai quay, ở đâu.**
 
@@ -203,22 +279,22 @@ Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20
 
 **Nhịp quay** (`SlotBotPlan`):
 
-| Mức cược (thứ tự trong 3 mức) | Giờ đông: một lượt mỗi | Lượt/ngày mỗi hũ | Bot nổ trung bình |
-|---|---|---|---|
-| Rẻ nhất (100) | 40 s | ~1.382 | 3 ngày một lần |
-| Giữa (1K) | 90 s | ~614 | 7 ngày một lần |
-| Cao nhất (10K) | 4 phút | ~230 | 14 ngày một lần |
+| Mức cược (thứ tự trong 3 mức) | Giờ đông: một lượt mỗi | Lượt/ngày mỗi hũ |
+|---|---|---|
+| Rẻ nhất (100) | 40 s | ~1.382 |
+| Giữa (1K) | 90 s | ~614 |
+| Cao nhất (10K) | 4 phút | ~230 |
 
 - Xác suất có lượt trong một nhịp = độ đầy của đường cong ngày (`BotAudience.OfDay`, 0,28 lúc rạng sáng → 1 lúc 21–22h) × 1 s ÷ chu kỳ giờ đông. Cả ngày tương đương ~15,36 giờ đông.
 - Tổng cả 9 hũ: ~6.700 lượt/ngày, đỉnh ~0,12 lượt/giây.
 
 **Đường tiền.**
 
-- Lượt bot là lượt thường qua `SlotSpinStore`: một giao dịch, khoá chống trùng riêng, từ chối khi game đóng hay bot thiếu tiền. Lệnh mang thêm `SlotBotTerms(Contribution, Pop)`.
+- Lượt bot là lượt thường qua `SlotSpinStore`: một giao dịch, khoá chống trùng riêng, từ chối khi game đóng hay bot thiếu tiền. Lệnh mang thêm `SlotBotTerms(Contribution)`.
 - `Contribution` thay cho 1%: mầm × 3% ÷ số lượt/ngày, tính bằng số nguyên, làm tròn nửa lên. Ra **11 / 244 / 6.510** ở mức 100 / 1K / 10K, như nhau cho cả ba game.
 - Phần góp lấy từ phần nhà cái giữ; ví bot cược và thắng đúng như người chơi.
 - Ràng buộc DB `ck_slot_spin_amounts` buộc `1 ≤ contribution ≤ total_bet`. Kế hoạch nào vượt thì người lái không chạy (rule 16).
-- `Pop`: lượt bot nổ hũ, ghi như lệnh ép (`outcome_from = 2`). Như lệnh ép, nó đứng trước auto thua. Nó không tiêu lệnh admin đang chờ của bot đó; lệnh ấy áp ở lượt sau. Cổng lab được kiểm lại ngay trong giao dịch.
+- Lượt bot không nổ: `SpinLevers(null, auto thua, NeverPops: true)`. Không lệnh nào; auto thua của game vẫn áp cho bot; lượt rút trúng hũ thì rút lại.
 - Store chỉ nhận điều khoản bot khi **đăng ký công khai đóng** (cổng lab) và người quay **là bot** (`identity.player.kind = 2`, đọc trong giao dịch). Mọi trường hợp khác bị từ chối `NotAllowed`, không ghi gì.
 - Điều khoản đi vào nội dung băm của khoá: cùng yêu cầu mà khác điều khoản thì là xung đột. Lệnh của người chơi giữ nguyên chuỗi băm cũ.
 - Kết quả chưa rõ: hỏi lại **cùng lệnh** tối đa 3 lần, rồi để nguyên. Lúc đó là một lượt hoặc không lượt nào; bảng admin cho biết là trường hợp nào.
@@ -229,8 +305,8 @@ Làn: `C:/game-minislot`, nhánh `game/minislot`, V170–V179, dấu EF từ `20
 
 - Bot thua khoảng 4–5 tr/ngày cho nhà cái.
 - Nhà cái bù phần góp khoảng 5 tr/ngày (3% × 55,5 tr mầm × 3 game).
-- Nhà cái bơm lại mầm sau các lần bot nổ, khoảng 12–13 tr/ngày; tiền này vào ví bot.
-- Riêng Dragon Ball: lượt nổ đặt cả hai hệ số giữa là ×10, nên các dòng khác của lượt đó trả ×100 đúng luật game. Trung bình thêm khoảng 440 × mức cược mỗi lần nổ (≈ 44.000 ở mức 100, ≈ 4,4 tr ở mức 10K). Lệnh nổ của admin cũng vậy.
+- Bot không nổ, nên không có tiền bơm lại mầm vào ví bot. Hũ chỉ về mầm khi người chơi nổ (tự nhiên, hoặc theo lệnh admin).
+- Riêng Dragon Ball: lệnh nổ của admin đặt cả hai hệ số giữa là ×10, nên các dòng khác của lượt đó trả ×100 đúng luật game. Trung bình thêm khoảng 440 × mức cược mỗi lần nổ (≈ 44.000 ở mức 100, ≈ 4,4 tr ở mức 10K).
 
 **Điều khiển.**
 

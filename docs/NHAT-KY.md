@@ -46,6 +46,167 @@ Mục mới nhất ở trên cùng.
   - JACKPOT là dòng ×10 trong bảng trả, client không có đồng hồ hũ ⇒ đề xuất không làm khung hũ.
 - **Cạm bẫy:** `origin/main` tiến 2 commit trong lúc đọc (V105) — nhánh chưa có commit nên tua thẳng. Script Python viết bằng heredoc trong Git Bash bị nuốt
   dấu `\` ⇒ viết tệp bằng công cụ ghi tệp.
+## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; chưa deploy)
+
+- **Yêu cầu của chủ dự án:**
+  - "Tôi muốn sửa lại, bot không được tự nổ, chỉ nổ khi admin set".
+  - Sau đó: "Không cho bot nổ luôn, admin set là user đang quay là được rồi, bot chỉ lâu lâu quay để hũ tăng".
+- **Trên prod trước khi sửa:** bot đã nổ 3 lần trong ngày 05/11 (Mini Poker 100, Kim Cương 100 và 1K), do bản đầu cho bot tự nổ
+  trung bình 3 / 7 / 14 ngày một lần.
+- **Việc:**
+  - `SpinChooser`: `SpinLevers.NeverPops`. Lượt rút trúng hũ thì rút lại (tối đa 10.000 lần rút). Lượt như vậy không nhận lệnh.
+  - `SlotSpinStore`: lượt bot luôn `NeverPops`, chỉ đọc auto thua của game, không đọc lệnh. Nếu lượt bot vẫn nổ thì ném lỗi,
+    không ghi gì. `SlotBotTerms(Contribution)` bỏ `Pop`; chuỗi băm của lượt bot bỏ phần "pop".
+  - `SlotBotPlan` và `SlotBotDriver`: bỏ xác suất nổ và log "bot popped".
+  - V175: `game.admin_order_slot_spin` chỉ tìm người chơi (`kind <> 2`); huỷ các lệnh còn chờ của bot.
+  - Trang admin: bỏ ô "Bot nổ hũ", sửa ghi chú; lỗi đặt lệnh cho bot là "Không có tài khoản người chơi này (bot không nhận lệnh)".
+  - Người chơi không đổi gì: vẫn nổ tự nhiên theo ký hiệu, vẫn nhận lệnh nổ.
+- **Kiểm** (PostgreSQL thật):
+  - Games.Slots 50, gồm bài mới: lượt `NeverPops` rút trúng tay nổ được rút lại; không nhận lệnh; 2.000 lượt mỗi bản không nổ lần nào.
+  - Ledger 49: `SlotBotSpinTests` (bài mới dùng nguồn ngẫu nhiên chia sẵn 9-10-J-Q-K chuồn: lượt người chơi nổ, lượt bot rút
+    lại; lệnh nổ ghi thẳng cho bot vẫn chờ nguyên), `SlotSpinStoreTests`, `SlotReconciliationTests`, `LiveMigrationTests`.
+  - GameHost 10: người lái chạy với một lệnh nổ cho bot, không lượt nào nổ, lệnh vẫn chờ.
+  - Identity 12: đặt lệnh cho tên bot trả `NoSuchPlayer`, không có dòng lệnh nào.
+  - Đột biến, đều đỏ:
+    - M1: bộ chọn rút thường cho lượt `NeverPops`;
+    - M2: store cho bot đọc lệnh như người chơi;
+    - M3: hàm lệnh tìm thấy bot.
+- **Cạm bẫy:** đột biến `if (false)` không biên dịch (CS0162 là lỗi), nên lần chạy đầu M2 dùng bản build của M1 và đỏ giả. Phải đếm
+  dòng "BUILD FAILED" trước khi tin dòng đỏ. Đổi sang `if (order.Bot is not null && order.SpinId < 0)` thì mới đỏ thật.
+
+---
+
+## 2026-11-05 — Trang admin Mini Slot bản 2 lên production (`bc2c92f`, V174)
+
+- **Deploy:**
+  - Chủ dự án: "duyệt". Chạy `deploy --without-staging --without-ci`; test liên quan đã xanh trên cây đã gộp main (mục dưới).
+  - `main` tua nhanh `3b1bbf9 → bc2c92f` từ bản clone riêng `C:\deploy-minislot`.
+  - Migrator áp 1 migration (`20261105230000_MiniSlotWatch`), tổng 105. Gamehost green phục vụ `bc2c92f`.
+- **Probe trượt một lần, không do Mini Slot:**
+  - Lần chạy đầu, `game-probe` báo Aviator (506) "ván #5790 đóng 52 s, không ván nào theo sau trong 30 s" nên deploy.sh thoát 1.
+    `production.commit` vì thế ở lại `unknown bc2c92f…`, và trạng thái này chặn việc phát hành client.
+  - Chạy lại probe tay thì đạt: ván #5791 đã mở.
+  - Deploy lại đúng commit đó: gamehost "unchanged — untouched", không có migration chờ, probe PASS 24 game, bản ghi thành
+    `bc2c92f…`, api từ ngoài trả `bc2c92f`.
+  - Ván kế của Aviator đôi khi mở muộn hơn khung 30 s của probe ngay sau khi đổi host. Để làn Aviator xem.
+- **Kiểm sau deploy (hiện vật):**
+  - Ba hàm V174 thuộc `admin_board_reader`, `SECURITY DEFINER`; `backoffice_app` gọi được, `platform_app` không.
+  - Ảnh huy hiệu (K♥, kim cương, Goku) trả 200 trên `admin.varder4.online`. `/api/admin/slots/watch` chưa đăng nhập trả 401.
+  - Bot vẫn quay: 57 lượt trong 10 phút.
+  - Log từ lúc chạy: 0 Error ở gamehost, api, worker, admin. 4 Warning là các dòng "jackpot is ON — LAB ONLY" (Aviator, Rồng Hổ,
+    Roulette, Xóc Đĩa Tứ Linh).
+  - `reconcile` sạch: 15.537 tài khoản, 683.771 giao dịch, 1.515.847 bút toán, outbox 0.
+
+---
+
+## 2026-11-05 — Mini Slot: trang admin làm lại để theo dõi người chơi và lãi lỗ (V174 `20261105230000_MiniSlotWatch`); bot đã chạy trên prod
+
+- **Yêu cầu của chủ dự án:** "admin đừng rối quá ... theo dõi được người chơi, ai đang chơi đang quay ăn thua sao phải hiển thị,
+  rồi tổng trò đó lãi lỗ trong ngày tuần tháng". Plan 4 bước được duyệt ("ok").
+- **Bot sau khi chủ dự án bật** (cả 3 game lúc 02:40Z, `admin:admin`), kiểm sau khoảng 1 giờ:
+  - 261 lượt của 196 bot, 0 lượt nổ, 0 lỗi;
+  - hũ nhích 0,06–0,17%, khớp nhịp 3%/ngày theo giờ trong ngày;
+  - khoá `SLOTBOTS` do `slot-bots-lock` của gamehost green giữ;
+  - `reconcile` sạch: 14.808 tài khoản, 633.222 giao dịch.
+- **Việc** (thiết kế ở `docs/THIET-KE-MINI-SLOT.md` §8.1):
+  - V174: ba hàm đọc `game.admin_slot_games` / `admin_slot_live` / `admin_slot_period`, thuộc `admin_board_reader`.
+  - `SlotAdmin.WatchAsync` gọi cả ba trong một câu lệnh. Endpoint `GET /api/admin/slots/watch`.
+  - `MiniSlot.tsx` viết lại thành hai tab: Theo dõi (mặc định) và Chỉnh cầu.
+  - `minislot.css` viết lại; bỏ ô sảnh lớn, bảng "nguồn kết quả", danh sách lượt gần đây.
+- **Kiểm:**
+  - Test trên PostgreSQL thật:
+    - `SlotAdminTests` 8, thêm 2 bài: (1) người đang chơi, bot chỉ được đếm, tổng hôm nay theo game, quyền của ba hàm; (2) kỳ
+      chia ngày quanh nửa đêm giờ Việt Nam, ngày đã nén đọc một lần, người thắng/thua.
+    - Chạy lại `LiveMigrationTests` 11, `SlotReconciliationTests` 7, `AdminDefinerTests` 8.
+  - Đột biến, đều đỏ:
+    - M1: tính lượt bot vào kỳ (2 bài đỏ);
+    - M2: đọc dòng thô của ngày đã nén (1 bài đỏ);
+    - M3: liệt kê bot là người đang chơi (1 bài đỏ).
+  - SPA: `tsc` và `vite build` sạch. Endpoint mỏng, chưa có bài HTTP: admin host không có bộ dựng test, logic nằm trong `SlotAdmin`.
+  - Xem trên Chrome với dữ liệu thật của prod:
+    - chạy chính SQL của V174 trên prod trong `BEGIN TRANSACTION READ ONLY … ROLLBACK` (không DDL), mốc "bây giờ" đặt một phút sau lượt mới nhất của người;
+    - đã xem 1440 px theme sáng và tối, và 390 px điện thoại (không tràn ngang).
+  - Màu lãi/lỗ chạy qua bộ kiểm palette `dataviz`:
+    - sáng `#2563eb`/`#dc2626` trên `#ffffff`: đạt;
+    - tối `#3b82f6`/`#ef4444` trên `#171a22` và `#282c34`: đạt;
+    - lần chọn tối đầu `#60a5fa`/`#f87171` trượt dải độ sáng.
+- **Cạm bẫy:**
+  - Class `ms-live` vừa là chấm "Trực tiếp" vừa là bảng "Đang chơi": bảng thành `inline-flex` và vỡ bố cục. Chỉ ảnh chụp mới
+    thấy. Đổi tên thành `ms-live-tbl`.
+  - Trần 60 yêu cầu/phút mỗi địa chỉ là chung cho mọi endpoint admin. Trang cũ đọc 3 bảng mỗi 5 giây (36/phút); trang mới đọc
+    một watch mỗi 5 giây.
+  - Chạy test bằng tệp exe: cờ là `-class` (xUnit v3), không phải `--filter-class`. Chuỗi kết nối có dấu cách nên phải
+    `export "$(cat tệp)"`, không `. tệp`.
+  - `admin_slot_live` không chặn trên bằng "bây giờ". Chạy thật thì đúng; bản xem thử với "bây giờ" ở quá khứ thì đếm cả lượt sau mốc đó.
+- **Vòng 2 theo góp ý** (chưa deploy): "admin phải hiển thị rõ ràng user nào đang chơi đang quay, lãi lỗ ... AUTO thua không cần để
+  vào trang chỉnh cầu, để mục Auto thua ... gọn gàng, hiện đại, đầy đủ thông tin, dễ nhìn, dễ sài, dễ quản lý".
+  - **Đang chơi** lên đầu tab Theo dõi, mỗi người một thẻ: tên, game, mức cược, lượt / cược / trả hôm nay, ăn/thua, hình lượt
+    cuối. Chấm xanh nhấp nháy khi người đó đang quay (lượt cuối dưới 20 giây).
+  - **Người chơi trong kỳ** thay hai danh sách top 10. V174 `admin_slot_period` trả `players` (300 người quay nhiều nhất: game đã
+    chơi, lượt, cược, trả, ăn/thua, lần quay cuối). Trang có ô tìm tên và ba cách xếp.
+  - **Auto thua** rời tab Chỉnh cầu, vào mục Auto thua chung (`AutoLose.tsx`): đọc `autoLoseBp` từ watch, ghi qua
+    `POST /api/admin/slots/{id}/auto-lose` (đã kiểm trên bản xem thử: lưu 15% gửi `{"bp":1500}`). Cần gạt vẫn là `slot_lever`.
+  - Chỉnh cầu: ô đặt lệnh có nút chọn nhanh người đang chơi game đó. Cột phải (bot, lệnh đã đặt) dồn lên bằng
+    `grid-template-rows: auto 1fr`.
+  - Kiểm lại: `SlotAdminTests` 8 (bài kỳ nay khẳng định `players`: thứ tự, lượt, cược null khi chỉ có ngày đã nén, lần quay
+    cuối, game). Ba đột biến M1–M3 chạy lại trên SQL mới: vẫn đỏ. `tsc` và `vite build` sạch. Xem trên Chrome với dữ liệu thật
+    (chỉ đọc) ở 1440 px và 390 px.
+  - Gộp origin/main `2209e6d` (hũ Aviator, admin Rồng Hổ). Migration đổi dấu thành `20261105230000`, vì main có
+    `20261105180000_RongHoAdminPlayers` đã lên prod và migration mới phải đứng sau nó.
+- **Vòng 3 theo góp ý** (chưa deploy, chỉ SPA): "chữ số ... to hơn, font dễ nhìn hơn, icon ... không đẹp ... không cần chia ra
+  Theo Dõi và chỉnh cầu".
+  - **Một trang:** Đang chơi → Lãi lỗ → Chỉnh cầu (chỉ khi chọn một game) → Người chơi trong kỳ. Trang đọc watch mỗi 5 giây,
+    cộng bảng của game đang chọn mỗi 5 giây.
+  - **Huy hiệu game** (`GameBadge`) thay ảnh menu sảnh: ô bo góc màu của game, bên trong là K♥ A♠ / kim cương xanh / Goku /
+    lưới cho "Cả 3 game". Ảnh menu có chữ in sẵn, ở 30 px không đọc được.
+  - **Chữ và số:** bỏ font máy chữ, số dùng Inter (đã đóng gói trong admin) với `tabular-nums`. Mọi cỡ chữ lên một bậc
+    (×1,13, tối thiểu .78rem); lãi/lỗ, ô số, ăn/thua lên hai bậc.
+  - **Đặt lệnh từ thẻ người chơi:** chuyển sang game đó, điền tên, cuộn tới ô đặt lệnh. Đã thử trên bản xem thử: chọn Dragon
+    Ball, điền `admingame2`, cuộn đúng chỗ.
+  - Điện thoại: nút Đặt lệnh xuống thành một hàng dưới thẻ; tên game một hàng riêng. 390 px không tràn ngang.
+  - Cạm bẫy: Python sửa tệp bằng chuỗi tìm `".ms-player-main {\n"` khớp cả dòng trong `@media` (thụt lề). Chỉ có phép
+    khẳng định "đúng một chỗ" chặn lại; phải neo `"\n.ms-player-main {"`.
+
+---
+
+## 2026-11-05 (tối) — Aviator: nhãn hũ ở sảnh + trang admin bản 2
+
+- **Việc:** chủ dự án: "số label ở lobby ngoài ico game Sun Phụng vẫn hiển thị là 0" và "trang chỉnh cầu Aviator cần thiết kế lại đầy đủ
+  hơn, hiện đại hơn, đẹp hơn… người chơi cược thì phải hiển thị rõ ràng user nào, tên, số tiền, lãi lỗ… có thể dùng asset trong client".
+- **Nhãn sảnh:**
+  - Nguyên nhân: nhãn lấy từ `jackpot/all` một lần lúc client khởi động; lượt soát đối kháng trước đã bỏ Aviator khỏi tuyến này vì lúc
+    cất cánh của ván nổ hũ về mầm (lộ ván nổ).
+  - Sửa: tuyến liệt kê lại Aviator với **số hũ như game đã kể** (`AviatorHistoryStore.ReadShownPoolAsync`, một câu lệnh: có lần nổ của ván
+    chưa kết ⇒ số ván đó đã nổ, tức số hũ nếu ván không nổ; không thì số thật). `fetchCardGameJackpot` vẫn không liệt kê Aviator
+    (`PublicJackpots.PoppedBeforeTheResult`, `HistoryGames`). `THIET-KE-AVIATOR.md` §17.4.
+- **Trang admin bản 2** (`THIET-KE-AVIATOR.md` §18): kiểu game (trời, núi lửa, lông, avatar, huy hiệu của client; màu hệ số của client);
+  đồ thị đường bay có vạch điểm nổ; người cược từng người với lãi lỗ; hôm nay (nhà cái lãi lỗ, đường cộng dồn, bảng người chơi sắp xếp
+  được); lịch sử 60 ván có lọc, bấm ván ⇒ ngăn chi tiết; nhật ký cần gạt và lần nổ hũ. V204 (`20261105200000_AviatorAdminBoard`): bảng
+  thay, `aviator_admin_day`, `aviator_admin_round` (định nghĩa chủ `admin_board_reader`), endpoint `aviator-day`, `aviator-round/{gn}`.
+  40 ảnh chép nguyên byte (`public/aviator/SOURCES.md`).
+- **Kiểm:**
+  - API: `JackpotEndpointContractTests` 3/3 (Aviator có trên `jackpot/all` với số trong DB, lịch sử chung vẫn trống cho 506).
+  - PostgreSQL thật: `AviatorJackpotTests` 10/10 (thêm bài bảng–ngày–ván chạy bằng `backoffice_app`; bài lịch sử đổi tên thành
+    `Neither_the_history_nor_the_lobbys_pool_shows_the_pop_of_the_round_in_the_air`: trước cất cánh = mầm, ván nổ đang bay = số đã nổ dù
+    hũ thật đã về mầm, kết ván = mầm), `AdminDefinerTests` 8/8, `LiveMigrationTests` 11/11; `Platform.Admin` build sạch.
+  - Đột biến J-M15: bỏ phép thay số của ván đang bay (hũ hiện mầm) ⇒ bài trên đỏ; khôi phục xanh.
+  - Giao diện: `tsc` + `vite build`; chụp Chrome headless trên dữ liệu giả cục bộ (1440 px, khung 390 px, ngăn chi tiết). Trang xem thử
+    tạm đã xoá, không vào commit.
+- **Cạm bẫy:**
+  - Chrome headless không cho cửa sổ hẹp hơn ~500 px: `--window-size=390,…` vẫn bố cục ở ~500 px rồi cắt ảnh ⇒ tưởng trang tràn ngang.
+    Kiểm cỡ điện thoại bằng `<iframe width="390">`.
+  - Lưới `1fr` = `minmax(auto, 1fr)`: phần tử có bề rộng tối thiểu (thanh 360 px) kéo cả sân khấu rộng ra; dùng `minmax(0, 1fr)`.
+  - Đồ thị SVG theo `viewBox` cố định bị phóng theo khung (chữ trục to gấp rưỡi); vẽ theo bề rộng đo bằng `ResizeObserver`.
+  - Hệ số làm tròn tới phần trăm vẽ đường bay thành bậc thang ở dải ×1–×2: vẽ bằng công thức không làm tròn (chỉ để hiển thị).
+  - Trang vẽ lại 10 lần/giây: hàm đóng ngăn chi tiết phải ổn định (`useCallback`), nếu không tiêu điểm nhảy về nút đóng liên tục.
+  - CSS chung `.num` dùng font mono; trang game ghi đè trong `.av-table`.
+
+- **Lên production (lead):** `main` gộp `--no-ff` thành `3e8b0ae` (xung đột: danh sách migration của `LiveMigrationTests` — V105 Rồng Hổ
+  rồi V204 theo dấu — và đầu nhật ký). Build `Platform.slnx` + `Platform.Admin` sạch; `LiveMigrationTests`, `AdminDefinerTests`,
+  `AviatorJackpotTests` 30/30, `JackpotEndpointContractTests` 3/3 trên PG cục bộ. Chủ dự án duyệt trong phiên lead; `deploy --without-staging
+  --without-ci`: `/health/version` = `3e8b0ae`, game-probe PASS 24 game, `20261105200000_AviatorAdminBoard` đã áp, ba hàm bảng thuộc
+  `admin_board_reader`, `/api100/gameapi/public/jackpot/all` có dòng 506 (`balance` 719.192.680 = quỹ), 0 Error trong log gamehost/api/admin,
+  reconcile sạch. Chủ dự án xem nhãn ở sảnh và trang Chỉnh cầu → Aviator.
 
 ---
 

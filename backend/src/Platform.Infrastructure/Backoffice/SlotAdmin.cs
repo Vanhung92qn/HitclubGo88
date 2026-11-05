@@ -30,6 +30,9 @@ public enum SlotOrderResult
 /// </summary>
 public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
+    /// <summary>A person spun within this long of the watch's moment: they are playing now (the page's "Đang chơi").</summary>
+    public static readonly TimeSpan PlayingWithin = TimeSpan.FromMinutes(5);
+
     private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
     /// <summary>The board of a game over the business days [<paramref name="from"/>, <paramref name="to"/>], one JSON document.</summary>
@@ -40,6 +43,50 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
         command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Instant(Calendar.StartOf(from)));
         command.Parameters.Add(Instant(Calendar.StartOf(to.AddDays(1))));
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>
+    /// The page's watch in one statement, so one snapshot (V174): every mini slot's tile, who is playing now in any of them and how
+    /// their business day stands, what each game kept today, and the business days [<paramref name="from"/>, <paramref name="to"/>]
+    /// of one game — of every mini slot when <paramref name="gameId"/> is null. Today is <paramref name="now"/>'s by the business
+    /// calendar. Who is playing is read for every game at once: the page's tiles count them, its table shows the game it is on.
+    /// </summary>
+    public async Task<string> WatchAsync(short? gameId, DateTimeOffset now, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(to, from);
+        var today = Calendar.BusinessDayOf(now);
+        var days = new DateOnly[to.DayNumber - from.DayNumber + 1];
+        var since = new DateTimeOffset[days.Length];
+        var until = new DateTimeOffset[days.Length];
+        for (var i = 0; i < days.Length; i++)
+        {
+            days[i] = from.AddDays(i);
+            since[i] = Calendar.StartOf(days[i]).ToUniversalTime();
+            until[i] = Calendar.StartOf(days[i].AddDays(1)).ToUniversalTime();
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT jsonb_build_object(
+                       'now', $1::timestamptz,
+                       'today', $2::date,
+                       'games', game.admin_slot_games(),
+                       'live', game.admin_slot_live(NULL::smallint, $4::timestamptz, $5::timestamptz),
+                       'todayByGame', game.admin_slot_period(NULL::smallint, ARRAY[$2::date], ARRAY[$4::timestamptz], ARRAY[$6::timestamptz]) -> 'games',
+                       'period', game.admin_slot_period($3::smallint, $7::date[], $8::timestamptz[], $9::timestamptz[]))::text
+            """,
+            connection);
+        command.Parameters.Add(Instant(now.ToUniversalTime()));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = today });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (object?)gameId ?? DBNull.Value });
+        command.Parameters.Add(Instant(Calendar.StartOf(today).ToUniversalTime()));
+        command.Parameters.Add(Instant((now - PlayingWithin).ToUniversalTime()));
+        command.Parameters.Add(Instant(Calendar.StartOf(today.AddDays(1)).ToUniversalTime()));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Date, Value = days });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = since });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = until });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 

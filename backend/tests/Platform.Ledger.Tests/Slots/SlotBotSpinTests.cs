@@ -10,12 +10,16 @@ namespace Platform.Ledger.Tests.Slots;
 
 /// <summary>
 /// A bot's spin (docs/THIET-KE-MINI-SLOT.md §12) on real PostgreSQL through the RUNTIME role: its terms put their share in the
-/// jackpot and pop it, out of what the house keeps; no player who is not a bot gets them, nor any spin while public sign-up
-/// is open; terms outside the bet are refused; and the same request with other terms is a conflict, never the first spin.
+/// jackpot out of what the house keeps, and it never pops (owner, 2026-11-05: "Không cho bot nổ luôn") — a draw that would pop
+/// is drawn again, and an operator's order is never a bot's; no player who is not a bot gets its terms, nor any spin while
+/// public sign-up is open; terms outside the bet are refused; and the same request with other terms is a conflict.
 /// </summary>
 public sealed class SlotBotSpinTests(PostgresFixture fixture)
 {
     private const long Funds = 10_000_000;
+
+    /// <summary>9-10-J-Q-K of clubs: a straight flush with a J, Mini Poker's pop.</summary>
+    private static readonly short[] PopHand = [33, 37, 41, 45, 49];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -28,9 +32,9 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         var books = await world.BooksAsync();
         var house = await world.HouseAsync(Ct);
 
-        // Not a pop: the operator's levers apply to a bot's spin as to any, so it lays a hand that pays nothing.
-        await world.OrderAsync(bot, MiniPokerMachine.Gid, SlotWorld.NothingHand, Ct);
-        var taken = (await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11, pop: false), Ct)).Taken!;
+        // The game's auto-lose is a bot's too: every spin pays nothing.
+        await world.SetAutoLoseAsync(MiniPokerMachine.Gid, 10_000, Ct);
+        var taken = (await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11), Ct)).Taken!;
 
         Assert.Equal(0, taken.Paid);
         Assert.Equal(Funds - 100, await world.Players.BalanceAsync(bot.Main, Ct));
@@ -42,30 +46,41 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_bot_s_pop_pays_the_pool_and_its_share_leaves_the_seed_and_consumes_no_order()
+    public async Task A_bot_never_pops_a_draw_that_would_pop_is_drawn_again_and_no_order_is_its_own()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SlotWorld.CreateAsync(db, Ct);
         var bot = await world.BotAsync(Funds, Ct);
-        await world.OrderAsync(bot, MiniPokerMachine.Gid, SlotWorld.NothingHand, Ct);
-        await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11, pop: false), Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
         var books = await world.BooksAsync();
 
-        // An operator's order for the bot waits through its pop, and is its next spin's.
-        await world.OrderAsync(bot, MiniPokerMachine.Gid, SlotWorld.QueensHand, Ct);
-        var balance = await world.Players.BalanceAsync(bot.Main, Ct);
-        var popped = (await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11, pop: true), Ct)).Taken!;
-
+        // The rig draws the pop: a player's spin of it pops.
+        var rigged = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, new PopFirst(), SlotWorld.SignUpClosed);
+        var popped = (await rigged.SpinAsync(await world.SpinOrderAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), Ct)).Taken!;
+        Assert.Equal(PopHand, popped.Symbols);
         Assert.True(popped.Jackpot);
-        Assert.Equal(500_011 + 11, popped.JackpotWon);
-        Assert.Equal(balance - 100 + popped.Paid, await world.Players.BalanceAsync(bot.Main, Ct));
-        Assert.Equal(500_000, await world.PoolAsync(MiniPokerMachine.Gid, 100, Ct));
-        Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT outcome_from::bigint FROM game.slot_spin WHERE id = {popped.SpinId}"));
-        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_force WHERE player_id = {bot.Id} AND status = 1"));
+        var pool = await world.PoolAsync(MiniPokerMachine.Gid, 100, Ct);
 
-        var queens = (await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11, pop: false), Ct)).Taken!;
-        Assert.Equal(SlotWorld.QueensHand, queens.Symbols);
-        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_force WHERE player_id = {bot.Id} AND status = 1"));
+        // A bot's spin of the same draw is drawn again: a hand of its own, no pop, its share in the jackpot.
+        var drawnAgain = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, new PopFirst(), SlotWorld.SignUpClosed);
+        var spun = (await drawnAgain.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11), Ct)).Taken!;
+        Assert.NotEqual(PopHand, spun.Symbols);
+        Assert.False(spun.Jackpot);
+        Assert.Equal(0L, spun.JackpotWon);
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT outcome_from::bigint FROM game.slot_spin WHERE id = {spun.SpinId}"));
+        Assert.Equal(pool + 11, await world.PoolAsync(MiniPokerMachine.Gid, 100, Ct));
+
+        // An order for the bot (written past the admin's function, which refuses a bot) is never its own: it waits.
+        await world.OrderAsync(bot, MiniPokerMachine.Gid, null, Ct);
+        for (var i = 0; i < 3; i++)
+        {
+            var next = (await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11), Ct)).Taken!;
+            Assert.False(next.Jackpot);
+            Assert.NotEqual(2L, await db.ScalarAsync<long>($"SELECT outcome_from::bigint FROM game.slot_spin WHERE id = {next.SpinId}"));
+        }
+
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_force WHERE player_id = {bot.Id} AND status = 1"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_spin AS s JOIN identity.player AS p ON p.id = s.player_id WHERE p.kind = 2 AND s.jackpot_won > 0"));
         Assert.Equal(books, await world.BooksAsync());
     }
 
@@ -76,11 +91,8 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         var world = await SlotWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(Funds, Ct);
 
-        foreach (var pop in new[] { false, true })
-        {
-            var result = await world.Store.SpinAsync(Order(await world.SpinOrderAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 100, pop), Ct);
-            Assert.Equal(SlotSpinRefusal.NotAllowed, result.Refusal);
-        }
+        var result = await world.Store.SpinAsync(Order(await world.SpinOrderAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 100), Ct);
+        Assert.Equal(SlotSpinRefusal.NotAllowed, result.Refusal);
 
         await AssertNothingAsync(world, player);
     }
@@ -94,7 +106,7 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         var open = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "true" }).Build();
         var store = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, new CryptoRandomSource(), open);
 
-        var result = await store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11, pop: true), Ct);
+        var result = await store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11), Ct);
 
         Assert.Equal(SlotSpinRefusal.NotAllowed, result.Refusal);
         await AssertNothingAsync(world, bot);
@@ -109,7 +121,7 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         var world = await SlotWorld.CreateAsync(db, Ct);
         var bot = await world.BotAsync(Funds, Ct);
 
-        var result = await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), contribution, pop: false), Ct);
+        var result = await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), contribution), Ct);
 
         Assert.Equal(SlotSpinRefusal.InvalidBet, result.Refusal);
         await AssertNothingAsync(world, bot);
@@ -121,13 +133,12 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SlotWorld.CreateAsync(db, Ct);
         var bot = await world.BotAsync(Funds, Ct);
-        var order = Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11, pop: false);
+        var order = Order(await world.SpinOrderAsync(bot, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct), 11);
         await world.Store.SpinAsync(order, Ct);
         var balance = await world.Players.BalanceAsync(bot.Main, Ct);
         var pool = await world.PoolAsync(MiniPokerMachine.Gid, 100, Ct);
 
-        await Assert.ThrowsAsync<IdempotencyConflictException>(() => world.Store.SpinAsync(order with { Bot = new SlotBotTerms(12, false) }, Ct));
-        await Assert.ThrowsAsync<IdempotencyConflictException>(() => world.Store.SpinAsync(order with { Bot = new SlotBotTerms(11, true) }, Ct));
+        await Assert.ThrowsAsync<IdempotencyConflictException>(() => world.Store.SpinAsync(order with { Bot = new SlotBotTerms(12) }, Ct));
         await Assert.ThrowsAsync<IdempotencyConflictException>(() => world.Store.SpinAsync(order with { Bot = null }, Ct));
 
         Assert.Equal(balance, await world.Players.BalanceAsync(bot.Main, Ct));
@@ -135,12 +146,24 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         Assert.Equal(1L, await world.SpinCountAsync());
     }
 
-    private static SlotSpinOrder Order(SlotSpinOrder order, long contribution, bool pop) => order with { Bot = new SlotBotTerms(contribution, pop) };
+    private static SlotSpinOrder Order(SlotSpinOrder order, long contribution) => order with { Bot = new SlotBotTerms(contribution) };
 
     private static async Task AssertNothingAsync(SlotWorld world, TestPlayer player)
     {
         Assert.Equal(Funds, await world.Players.BalanceAsync(player.Main, Ct));
         Assert.Equal(0L, await world.SpinCountAsync());
         Assert.Equal(0L, await world.PoolAsync(MiniPokerMachine.Gid, 100, Ct));
+    }
+
+    /// <summary>
+    /// Deals the pop first: Mini Poker deals card i as deck[i + pick] of a partial shuffle (MiniPokerMachine.Draw), so these
+    /// picks deal 33, 37, 41, 45, 49 from a fresh deck. Every draw after them is the crypto's. Tests only.
+    /// </summary>
+    private sealed class PopFirst : IRandomSource
+    {
+        private readonly Queue<int> _picks = new([33, 36, 39, 42, 45]);
+        private readonly CryptoRandomSource _rest = new();
+
+        public int NextBelow(int exclusiveMax) => _picks.TryDequeue(out var pick) ? pick : _rest.NextBelow(exclusiveMax);
     }
 }
