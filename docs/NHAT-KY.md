@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Họ Slot lớn (204, 205, 217, 218): hợp đồng dây và thiết kế, chờ duyệt (nhánh `game/bigslot`)
+
+- **Việc:** mở làn `game/bigslot` (`H:\game-bigslot`, cắt từ `origin/main` `1b7dd2c`); đọc client bốn bản, viết `docs/HOP-DONG-SLOT-LON.md` và
+  `docs/THIET-KE-SLOT-LON.md` (15 câu hỏi kèm đề xuất, plan B1–B9 cho Thần Tài, phase cho ba bản sau). Chưa có mã.
+- **Phát hiện từ nguồn:**
+  - Vòng thưởng **không** kéo dài qua nhiều lệnh: không `BonusView` nào gửi gì; kết quả đến sẵn trong khung 1302 (`hMG`, `MG`).
+  - Không bản nào gửi 1308 (và 1303, 1305): lượt miễn phí là quyền server giữ theo mức cược, tiêu bằng 1302 thường; client chỉ đếm từ `fss`.
+  - Lệnh nhiều bước duy nhất là X2 (1306, 1309) của Thần Tài và Hải Tặc; màn X2 đóng được bằng nút X mà không gửi 1309.
+  - Cả bốn có 1307 (chơi thử, mức cuối của `bet_array`): không trả lời là cuộn quay mãi.
+  - Dòng `Js` của 1300/1304 phải có `gid` (`ASFullScreenGameView.ts:631`), khác Mini Slot; 1300 phải có `fss`, kể cả rỗng.
+  - Mầm hũ in trên ảnh Thần Tài và Hải Tặc đều là 5.000 × mức cược dòng, như Mini Slot.
+  - 25 dòng Thần Tài chép từ ảnh luật; hàng 0 là hàng dưới (tọa độ prefab).
+- **Thiết kế đề xuất:** làm Thần Tài trọn vẹn trước; quyền miễn phí là dòng DB đổi có điều kiện trong giao dịch quay; nhà cái cược thay lượt miễn phí (sổ cái
+  đòi ≥ 2 tài khoản khác 0); X2 có ký quỹ luôn bằng tiền đang giữ (`AccountKind` 62, tham chiếu 19), khuôn Trên Dưới.
+- **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main` — đã `--unset-upstream`, luôn đẩy `origin game/bigslot`. Trang admin Mini Slot bản 2
+  (V174, `origin/game/minislot`) viết lại gần hết `MiniSlot.tsx` và chưa gộp: bước admin của làn này phải dựng sau nó. Ghép ảnh ký hiệu bằng Pillow thì
+  không chạy `python -I` (cờ đó bỏ thư mục gói của người dùng, nơi có Pillow).
+
+---
+
 ## 2026-11-05 — Aviator: hũ (bước 10, Mô hình A bản 2) + vá client #24 (hệ số dừng ở khung nổ)
 
 - **Việc:** chủ dự án: "Số nhảy sau khi nổ: nếu là điều đáng sửa thì nên sửa" và "đọc THIẾT KẾ HŨ và làm hũ". Hũ của Aviator theo
