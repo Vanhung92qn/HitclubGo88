@@ -5,6 +5,261 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` `f53b06f` (Thủy Cung lên prod), dấu EF dời sang `2026110609xxxx`, vá client #27
+
+- **Vì sao (lead):** Thủy Cung lên prod với `20261106080000_BigSlotThuyCung`; `20261106080000_SunRong` chỉ đứng sau nhờ "S" > "B" — đúng
+  nhưng hai làn chung một tiền tố là bẫy. Dấu mới, tiền tố riêng: `20261106090000_SunRong` · `091000_SunRongCompaction` ·
+  `092000_SunRongLevers` · `093000_SunRongJackpot` (tên tệp, `[Migration]`, hằng + bốn danh sách `LiveMigrationTests`: sau `KenoJackpot`,
+  `BigSlotThuyCung`). V223 không thay hàm nén nào ⇒ V231 (trên V251) vẫn là mắt cuối.
+- **Gộp:** `GameSwitchTests` — hai bên cùng đổi 27 → 28 nên git gộp thành 28; đúng là **29** (501 và 205), sửa tay cả hai chỗ.
+  `LiveMigrationTests` giữ cả hằng của Thủy Cung lẫn Sun Rồng; nhật ký giữ cả hai bên.
+- **Vá client:** lead cấp số **#27** (#26 là "Kho báu" của Thủy Cung). Không viết lại nhánh đã đẩy: thêm commit ghi số `9c88d5df` trên
+  `sunrong/client` (bản vá vẫn là `861c4f53`); `VA-CLIENT.md` ghi #27. Chưa build — lead build và phát hành sau deploy.
+- **Kiểm:** build cả solution sạch; PG thật, tuần tự: `LiveMigrationTests` 11/11 (dấu `09` sau `BigSlotThuyCung`), namespace `Compaction` 43/43 + `KenoCompactionTests` 1/1, namespace `SunRong` 58/58, `SunRongReconciliationTests` 11/11, `AdminDefinerTests` 11/11, `SunRongResultAdminTests` 5/5, compose hũ 1/1, `GameHistoryTests` 50/50, `GameSwitchTests` 35/35 (29 công tắc).
+
+## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` `aaf61d8` (hũ Keno lên prod), dấu EF dời sang `2026110608xxxx`
+
+- **Vì sao:** hũ Keno lên prod với `20261106070000_KenoJackpot` ⇒ dấu `0606xxxx` của Sun Rồng lại đứng TRƯỚC một migration đã áp. Theo quy
+  tắc của lead (dấu sau mọi migration đã lên prod, ngoài dải `0605xxxx` của Xì Hoàng Gia): `20261106080000_SunRong` · `081000_SunRongCompaction`
+  · `082000_SunRongLevers` · `083000_SunRongJackpot` (tên tệp, `[Migration]`, hằng của `LiveMigrationTests`; bốn danh sách: Sun Rồng nối sau
+  `KenoJackpot`). V243 (`keno_jackpot`) không thay hàm nén nào ⇒ V231 dựng trên V251 vẫn là mắt cuối đúng.
+- **Gộp (giữ cả hai bên):** `HistoryRounds` (`SR` + `KN`), `ReconciliationReport` (`KenoPopSharedEveryWinningTicket` trước khối Sun Rồng),
+  worker (`KenoJackpotAsker` + `SunRongJackpotAsker`), bài compose hũ (`[12, 14, 16, 427, 501, 506, 507]`; 415 tắt chờ chủ thử),
+  theory `GameHistoryTests` (4156, 4158, 501), `AdminDefinerTests` (`admin_ask_keno_jackpot` + ba hàm Sun Rồng), compose (dòng hũ 501 + 415).
+- **Kiểm:** build cả solution sạch; PG thật, tuần tự: `LiveMigrationTests` 11/11 (dấu mới, sau `KenoJackpot`), namespace `Compaction` 42/42 + `KenoCompactionTests` 1/1, namespace `SunRong` 58/58, `SunRongReconciliationTests` 11/11, `AdminDefinerTests` 11/11, `SunRongResultAdminTests` 5/5, compose hũ 1/1, `GameHistoryTests` 50/50, namespace `Keno` 83/83 (cả hũ Keno).
+
+## 2026-11-06 — Sun Rồng (gid 501): bước 10 vá client lịch sử ngắn (nhánh client `sunrong/client`, chưa build)
+
+- **Việc:** plan §12 bước 10, Q8 của chủ dự án ("vá client 2 chỗ, ẩn ô chưa có kết quả"). Worktree client `H:\client-sunrong`, nhánh
+  `sunrong/client` từ `origin/main` của repo client (`064f9f2f`), commit `861c4f53`, đã đẩy lên origin của repo client.
+- **Vá:** `SDBLastSoiCau.initCau` ẩn ô không có kết quả (không đọc `t[-1]`), `updateCau` hiện ô nhận kết quả mới nhất (soi cầu đầy dần);
+  `SDBSessionPopup.updateCau` chỉ đọc `resultList[length - 2]` khi có ít nhất hai kết quả, ô nhận kết quả mới được hiện. Không vá
+  trường hợp `htr` đúng 108 (`SDBViewController.ts:552`): server không bao giờ gửi đúng 108.
+- **Ghi:** `VA-CLIENT.md` (lead cấp số **#27**; commit ghi số `9c88d5df` trên nhánh client), `HOP-DONG-SUN-RONG.md` §8,
+  `HUONG-DAN-THU-SUN-RONG.md` (vào ngay khi bản phát hành có vá).
+- **Chưa làm:** build Cocos và phát hành (lead, cùng đợt gộp Sun Rồng; làn không build Cocos). Kiểm sau phát hành: vào game 501 khi
+  DB có ít hơn 12 ván ⇒ không lỗi console, soi cầu và bảng phiên đầy dần.
+
+## 2026-11-06 — Sun Rồng (gid 501): bước 9 bàn ảo + chat + top ảo (nhánh `game/sunrong`, chưa gộp)
+
+- **Việc:** plan §12 bước 9, thiết kế §11 (Q5 của chủ dự án: khuôn Aviator, bàn không ghế). Bản đồ Aviator do một agent đọc lướt.
+- **Mới (GameHost/Games/SunRong):** `SunRongBotOptions` (`SunRong:Bots:*`, mọi thứ tắt nếu không đặt), `SunRongCrowd` (khách quen + khách
+  theo độ đầy qua `CrowdNames`), `SunRongVirtualPlan` (thuần; cược theo màu, chip client, mọi cược trong 90 % đầu thời gian cược),
+  `SunRongVirtualTable` (tiền ảo trong RAM; trả khách chỉ sau `1956`; hoàn khi huỷ), `SunRongBotChatter` + `SunRongChatComposer` (gọi màu
+  vừa cược, phản ứng sau kết quả, câu vu vơ; trần 20 dòng / phút), `SunRongVirtualTop` (20 người đua / ngày, chỉ trong `1960`).
+  Infrastructure: `SunRongBot`, `SunRongCrowdName`, `SunRongHistoryStore.ReadCrowdIdentitiesAsync`.
+- **Người kể:** khách vào lúc mở ván (tên đọc lại tối đa 5 phút một lần), tiến theo đồng hồ DB mỗi lần nhìn; tổng màu `1957`/`1950` cộng
+  khách; `1967` đếm cả khách; `1968` người thật trước rồi khách; chat của khách qua `TellChat`; `Finish` + phản ứng sau `1956`; `Refund`
+  khi huỷ. Lệnh `1960` trộn người đua khi top ảo bật.
+- **Hũ:** `SunRongJackpot.ShownToTheClose` hỏi bàn; bàn chỉ trả lời khi đã được kể tới **lần cược cuối của kế hoạch** (Sun Rồng quyết lệnh
+  nổ ngay lúc đóng, không có khoảng 3 s như Aviator); chưa tới ⇒ không quyết, không góp. Tên khách trên màu nổ có suất chỉ để hiện.
+- **Tệp chung (chỉ thêm dòng):** `BotAudience` (501 = 100), `deploy/compose.yml` (`SunRong__Bots__*`, `Crowd__Uses__501__*`),
+  `deploy/.env.example`, `CrowdComposeTests` (4 chỗ: regex tiền tố, bộ lọc khoá, 11 top ảo, gid của khoá).
+- **Số đo** (15.000 tên production): cao điểm ~78 người ở bàn, ~41 khách cược / ván, ~36 tr cược ảo / ván; ban đêm ~29 người, ~15 khách cược.
+  Quỹ 501 góp 650 phần vạn cả cược ảo ⇒ ~2,3 tr / ván lúc cao điểm — như hũ 506; chủ dự án chốt **giữ** (2026-11-06, qua lead), không
+  đổi mã.
+- **Kiểm:** build cả solution sạch; `SunRongCrowdTests` 9/9 (mới), `CrowdComposeTests` 3/3, `CrowdUsesTests` 20/20, `BotAudienceTests` 6/6,
+  `AviatorCrowdTests` 11/11 (tên 506 dịch chỗ vẫn trong khoảng), `SunRongDriverTests` 5/5, socket `*un_rong*` 15/15 (thêm bàn ảo đầu–cuối ở
+  cả hai mã hoá: khách trong tổng màu, `1967`, `1968`, `1960`, `1959`; 0 dòng `sunrong_bet`/`sunrong_round_player` và 0 bút toán của khách;
+  0 dòng Error), `SunRongJackpotTests` 7/7 (thêm lần nổ chia cho tên khách + ví, PG thật).
+- **Đột biến (đỏ rồi khôi phục):** M18 bàn trả lời lúc đóng khi chưa được kể tới lần cược cuối ⇒ bài "bàn chỉ nói với lúc đóng khi đã kể tới
+  lần cược cuối" đỏ.
+
+## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` (7196916) vào `game/sunrong`, đổi dấu EF, dựng lại V231 trên V251
+
+- **Yêu cầu của lead** (06/11, sau khi Xèng, Keno, Thần Tài lên prod `31986e6`): đổi dấu EF của Sun Rồng ra sau `20261106042000`
+  (ngoài dải `0605xxxx` của Xì Hoàng Gia), dựng lại V231 từ V251, tự gộp `origin/main` vào nhánh trước khi giao.
+- **Dấu EF mới:** `20261106060000_SunRong` · `061000_SunRongCompaction` · `062000_SunRongLevers` · `063000_SunRongJackpot` (tên tệp,
+  `[Migration]`, `LiveMigrationTests`: bốn hằng + bốn danh sách, Sun Rồng nối sau `XengAdminTable`). Số V của tệp SQL giữ nguyên.
+- **V231 dựng lại trên V251** (Xèng, mang X2 + lượt quay của V221, Keno của V241, Aviator, Blackjack): mọi hàm chép nguyên văn, nhánh
+  Sun Rồng đặt cạnh nhánh Xèng; CHECK `ck_compaction_batch_kind` gồm 19, 20, 21, 22; chỉ mục + quyền chỉ của Sun Rồng. `diff` V251 ↔ V231:
+  ngoài phần chú thích, chỉ khác đúng các dòng chủ ý (CHECK, chỉ mục/quyền, `escrow_kind` thêm `20 → 63`, danh sách loại + câu báo,
+  `game_table`, quét ký quỹ mồ côi) và các nhánh thêm.
+- **Gộp tệp dùng chung** (24 tệp xung đột, giữ dòng của cả hai bên; thứ tự của main đứng trước, Sun Rồng sau): `LedgerPrimitives`
+  (62, 63, 65), `Program.cs`, `GameSwitches` (vòng `sunrong_round` + `xeng_round`), `GameHistory`, `HistoryRounds` (`SunRongGem` +
+  `KenoGate`), `ReconciliationReport` (Xèng, Keno trước — đã lên prod), `LedgerReconciler(.Compaction)`, `AdminGameEndpoints`, `App.tsx`,
+  `AutoLose.tsx`, `Games.tsx`; test: `CompactionWorld`, `LedgerCompactionTests` (17 loại), `RoundReconciliationTests`, `AdminDefinerTests`,
+  `CardTableSchemaTests` (63 giữa 62 và 64), `GameSwitchTests` (28 công tắc), `LiveMigrationTests`; tài liệu: `CLAUDE.md`, `README.md`,
+  `VAN-HANH.md`, nhật ký này.
+- **`PublicJackpots` theo cách mới của main:** main bỏ `ToldInTheGameAlone`, thay bằng `PoppedBeforeTheResult` (sảnh hiện quỹ "như game đã
+  kể", lịch sử chung không liệt kê). 501 vào `PoppedBeforeTheResult`; thêm `SunRongHistoryStore.ReadShownPoolAsync` (ván đã nổ mà chưa
+  quyết toán ⇒ số hũ lúc nổ, không phải mầm), `ClientConfigEndpoints` truyền vào; `SunRongJackpotTests` kiểm cả ba thời điểm.
+- **Gộp lại `origin/main` `8b1cfa9`** (lead sửa lỗi Sun Rồng báo: `HistoryWords.JackpotGate` thiếu 506, lịch sử chơi của người nhận
+  suất hũ Aviator ném lỗi trên prod): `HistoryRounds.cs` giữ cả hai dòng (501 màu, 506 "cả ván"); 501 vào theory
+  `Every_game_with_a_code_for_its_pops_names_the_gate_it_pops_on` (màu 1 và 7). `GameHistoryTests` 48/48.
+- **Kiểm:** build cả solution sạch; `tsc` trang admin sạch; PG thật, từng lớp tuần tự: `LiveMigrationTests` 11/11 (dấu mới), namespace `Compaction` 42/42 (nén mọi game trên V231 mới — Xèng, X2, Aviator, Blackjack…) + `KenoCompactionTests` 1/1, namespace `SunRong` 57/57, `SunRongReconciliationTests` 11/11, `RoundReconciliationTests` 48/48, `AdminDefinerTests` 11/11, `CardTableSchemaTests` 13/13, `GameSwitchTests` 35/35, `SunRongResultAdminTests` 5/5, `JackpotEndpointContractTests` 3/3, `BootRouteGoldenTests` 5/5, `SunRongDriverTests` 5/5, socket `*un_rong*` 13/13 (0 dòng Error), compose 1/1; `tools/test_service_tags.py` OK. Đột biến M17 (quỹ sảnh của 501 đọc thẳng quỹ, không nhìn ván đã nổ còn đang quay) ⇒ bài nổ của `SunRongJackpotTests` đỏ; khôi phục.
+
+## 2026-11-06 — Sun Rồng (gid 501): bước 8 hũ Mô hình A bản 2 (nhánh `game/sunrong`, chưa gộp)
+
+- **Việc:** plan §12 bước 8, thiết kế §10 (Q4 của chủ dự án). Chính sách: `TINH-NANG-CHO-PHEP.md`; khuôn: Aviator V203 + Rồng Hổ.
+- **V233 `sunrong_jackpot`** (`20261106023000_SunRongJackpot`): `game.admin_ask_sunrong_jackpot` (thuộc `jackpot_asker`; màu 1–7,
+  ván đang cược còn hơn 1 s, từ chối `forced` khi ván đã được đặt màu); trigger `trg_sunrong_jackpot_assert_pop` (GAM02: lần nổ 501
+  chỉ ở màu 1–7, `results` = ba viên màu đó, chỉ lúc ván đóng); gác ván thay mới (rời trạng thái 1: `jackpot` ⇔ có lần nổ, nổ thì
+  đúng màu — kể cả 1 → 5); bảng admin thêm khối `jackpot` (hũ + 10 lệnh gần nhất). Hũ 501 có sẵn từ V230 (mầm 50 tr, 650 phần vạn).
+- **Kho:** `CloseAsync(…, JackpotClose?)`: điều hũ thấy (savepoint) → cần gạt (auto thua nhường lệnh sắp nổ; cần gạt bị DB từ chối ⇒
+  không quyết lệnh nổ) → `JackpotStore.CloseRoundWithinAsync` (bản `wallets`, `forced` = đặt màu) → nổ thì `Spin.Jackpot(màu)` nguồn
+  4, nghỉ thêm 10 s. Quyết toán vốn đã trả suất ví trước giao dịch của ván (khoá `jackpot:pop:{id}`). Câu của cần gạt hoặc của hũ
+  bị DB từ chối ⇒ quay về savepoint và ghi **Error** (kho nhận `ILogger?` như kho Aviator; thiết kế §10).
+- **Host:** `SunRongJackpot` (công tắc; `null` khi tắt — không góp, không quyết); người lái truyền vào lúc đóng và ghi log lần nổ/huỷ;
+  người kể: `1956` `wm` = tiền về + `jW`; `1963` thật (`ReadJackpotPopsAsync`: chỉ ván đã quyết toán). Worker: `SunRongJackpotAsker`
+  (`jackpot-pop 501 --gate 1..7`). Admin: `JackpotPopAdmin` + endpoint nhận màu cho 501; thẻ "Hũ" trên trang Sun Rồng.
+- **Ngoài làn, chỉ thêm dòng:** `PublicJackpots.ToldInTheGameAlone` thêm 501 (lần nổ có trước khi bánh xe dừng); `HistoryRounds`
+  (`SR`, màu); đối soát `SunRongPopSharedEveryWalletOnItsColour`; compose `Jackpot__Games__501__Enabled: "true"` (game vẫn đóng tới khi
+  `game-switch 501 open`). Bài `BauCuaLocThuComposeTests…Jackpot` trên `main` đã cũ (thiếu 506 từ đợt 5) — sửa thành
+  `[12, 14, 16, 427, 501, 506, 507]`.
+- **Kiểm:** PG thật (pg-test, cổng 55433), từng lớp tuần tự: `SunRongJackpotTests` 6/6 (mới), `SunRongSchemaTests` 10/10 (một bài dựng lại: chốt BEFORE của V233 chạy trước CHECK, nên CHECK của ván nổ được chạm tới khi có lần nổ), `SunRongRoundStoreTests` 22/22, `SunRongLeverTests` 8/8, `SunRongRaceTests` 11/11, `SunRongReconciliationTests` 11/11, `AdminDefinerTests` 9/9, `LiveMigrationTests` 11/11, `SunRongResultAdminTests` 5/5 (thêm bài nổ hũ qua `JackpotPopAdmin`), `SunRongDriverTests` 5/5, socket `*un_rong*` 13/13 (thêm ván nổ hũ ở cả JSON và MessagePack; 0 dòng Error), compose 1/1; build cả solution sạch; `tsc` trang admin sạch; `tools/test_service_tags.py` OK.
+- **Đột biến (đỏ rồi khôi phục):** M12 quyết toán không trả suất ví ⇒ bài "nổ … trả người thật lúc quyết toán" đỏ; M14 bỏ khối hũ của
+  gác ván V233 ⇒ bài "vai trò runtime không đặt ba viên khi không có lần nổ" đỏ; M16 bỏ lọc "ván đã kết" của lịch sử hũ ⇒ bài nổ đỏ
+  (ván đang quay lộ trong `1963`).
+- **Báo lead (không sửa, ngoài làn):** `HistoryWords.JackpotGate` thiếu 506 — dòng lịch sử chơi của người thật nhận suất hũ Aviator
+  sẽ ném `ArgumentOutOfRangeException` (lỗi ngầm trên `main`); `admin_ask_aviator_jackpot` không có trong danh sách chủ hàm của
+  `AdminDefinerTests`.
+- **Chưa làm ở bước này:** bàn ảo (bước 9: `ShownToTheClose` sẽ đưa tên khách đứng màu đó); bấm thật trên trang admin (sau deploy).
+
+## 2026-11-06 — Sun Rồng (gid 501): bước 7 chỉnh cầu theo màu + auto thua + trang admin (nhánh `game/sunrong`, chưa gộp)
+
+- **Việc:** plan §12 bước 7, thiết kế §9 (Q6 của chủ dự án: chỉnh cầu theo **màu**). Chính sách: `TINH-NANG-CHO-PHEP.md`.
+- **V232 `sunrong_levers`** (`20261106022000_SunRongLevers`): `game.sunrong_result_override` (kind 1 admin · 2 auto thua; status 1 chờ ·
+  2 áp · 3 huỷ; `from_gem` màu bánh xe đã rút; một lệnh chờ mỗi game; trigger chỉ khẳng định), `game.admin_set_sunrong_result` (của
+  `result_setter`: chỉ ván đang nhận cược còn hơn 1 s, thay lệnh chờ cũ), `game.sunrong_admin_table` (của `admin_board_reader`).
+- **Kho:** lúc đóng, sau khoá ván và chỉ khi đăng ký đóng (cửa lab), sau savepoint: lệnh của **đúng ván** ⇒ `Spin.Forced(màu)` (một ô
+  của màu, rút mật mã), lệnh của ván khác bị huỷ kèm lý do; không có ⇒ auto thua (có cược và trúng %) ⇒ `AutoLose.Worst`, ghi kind 2;
+  không thì bánh xe. Câu nào bị DB từ chối ⇒ quay về savepoint, bánh xe (phanh hỏng thì đóng). Tiền đi qua quyết toán như mọi ván.
+- **Admin:** `SunRongResultAdmin` (cửa lab, audit trong cùng giao dịch), ba endpoint `sunrong-table` / `sunrong-result` (POST, DELETE),
+  trang `SunRong.tsx` + `sunrong.css` (bánh xe xoay đúng ô theo công thức góc của client, hợp đồng §6.1; ảnh viên ngọc, chấm soi cầu,
+  bánh xe chép từ client vào `web/public/sunrong`, băm khớp nguồn), trang Auto thua chung thêm 501. Tệp dùng chung (chỉ thêm dòng, trừ
+  dòng kiểu `View` của `App.tsx` vốn liệt kê một dòng): `AdminGameEndpoints.cs`, `BackofficeServiceCollectionExtensions.cs`, `api.ts`,
+  `App.tsx`, `Games.tsx`, `AutoLose.tsx`, `AdminDefinerTests.cs`, `LiveMigrationTests.cs`; gamehost `Program.cs` đổi dòng của làn
+  (`AddSunRong(builder.Configuration)`).
+- **Kiểm:** PG thật: `SunRongLeverTests` 8/8 (màu đặt được áp ở đúng ván và trả như mọi kết quả; hàm chỉ nhận màu cho ván đang cược, một lệnh chờ; lệnh của ván khác bị huỷ kèm lý do; auto thua chọn màu nhà cái giữ nhiều nhất, chỉ khi có cược; chỉnh cầu thắng auto thua; đăng ký mở thì không cần gạt nào chạy; DB từ chối câu của cần gạt ⇒ bánh xe; lệnh chỉ rời trạng thái chờ một lần), `SunRongResultAdminTests` 4/4 (vai `backoffice_app`, cửa lab, audit), `AdminDefinerTests` 9/9 (hai hàm mới thuộc đúng vai NOLOGIN; cả vòng chạy dưới `backoffice_app`: bảng không có kết quả khi còn cược), `LiveMigrationTests` 11/11; chạy lại cả bộ Sun Rồng sau khi đổi kho: lược đồ 10, kho 22, đua 11, đối soát 11, người lái 5, socket 11, log 0 dòng Error. Web admin: `npm ci` + `npm run build` (tsc + vite) sạch.
+- **Đột biến (đỏ rồi khôi phục):** M11 auto thua xét trước lệnh chỉnh cầu ⇒ 4 bài cần gạt đỏ (có "chỉnh cầu thắng auto thua").
+- **Chưa làm ở bước này:** bấm thật trên trang admin (cần admin + gamehost chạy chung một DB với tài khoản admin có TOTP) — để chủ dự án
+  bấm sau khi lead deploy; nút nổ hũ của trang là bước 8.
+
+## 2026-11-05 — Sun Rồng (gid 501): plan duyệt, bước 1–6 luật thuần → đường tiền → host → sảnh (nhánh `game/sunrong`, chưa gộp)
+
+- **Việc:** làn mới của đợt 6, worktree `H:\game-sunrong`. Hợp đồng `HOP-DONG-SUN-RONG.md` (đọc từ client, prefab, ảnh hướng dẫn) và
+  thiết kế `THIET-KE-SUN-RONG.md`. Chủ dự án **"duyệt theo đề xuất"** plan §12 và Q1–Q8 (§13): luật theo ảnh, cược 25 s (~60 s / ván),
+  trần 100 tr mỗi màu, hũ Mô hình A bản 2, bàn ảo khuôn Aviator, chỉnh cầu theo màu, chữ từ chối §9, vá client lịch sử ngắn.
+- **Phát hiện từ nguồn:**
+  - Socket **không cần vá**: get-bid đã có `dragon_ball_ws_url` (server gửi `/ws/dragonball`, không ai phục vụ) và sảnh gắn token
+    (`LobbyViewController.ts:1401`) ⇒ đổi một dòng server sang `/ws/dual` ở bước 5. Zone `XGame` đã nối từ Aviator.
+  - Luật trong `hd_sdb.png` (chữ trắng trên nền trong suốt: ghép lên nền tối mới đọc được). Bánh xe đo bằng script trên `wheel.png` +
+    prefab (38 chốt từ 0°, kim ở đỉnh): đếm màu khớp đúng cột "tỷ lệ xuất hiện".
+  - `SDBAutoOrderCmp` không phải đặt tự động (chỉ xếp lớp vẽ). Client ném lỗi khi lịch sử < 12 ván hoặc đúng 108 phần tử; đệm lịch
+    sử không được vì ô trống hiện thành kết quả Trắng / Lam giả ⇒ vá client (Q8).
+- **Bước 1 — `Games.SunRong`:** `Gem`, `Wheel`, `Paytable`, `StopStyles` (1–13, 16–19), `JackpotGems` (336 bộ không giống, rút một
+  lần), `Spin` (`Draw`, `At`, `Forced`, `Jackpot`), `RoundRules`, `BetAdmission` + `GateLimits` (một yêu cầu nhận trọn hoặc từ chối
+  trọn), `RoundSchedule` (lịch lúc mở theo kiểu dừng chậm nhất, ghi lại một lần lúc đóng), `AutoLose` (màu `HouseNet` lớn nhất, hoà thì
+  rút một ô trong hợp các ô). Tệp dùng chung: `Platform.slnx`, `backend/Dockerfile`, `Platform.Infrastructure.csproj` (tham chiếu),
+  `DependencyRulesTests`, `GameRulesPurityTests`, thuật ngữ `CLAUDE.md`.
+- **Kiểm:** 69/69 — bảng 38 ô so với bảng đo viết tay; RTP mỗi màu đúng 36 xu / 38 tính trên cả bánh xe; 336 bộ viên khác nhau, không
+  bộ nào giống; 1.000.000 lượt quay mỗi màu trong 5σ; auto thua vét 2.000 bộ cược ngẫu nhiên. `DependencyRulesTests` 6/6,
+  `GameRulesPurityTests` 1/1, `tools/test_service_tags.py` 14 OK.
+- **Đột biến (đỏ rồi khôi phục):** M1 Lục trả 5 ⇒ 2 bài đỏ; M2 ván thường được ra 3 viên giống ⇒ 9 bài đỏ.
+- **Cạm bẫy:** `TheoryData` của xUnit v3 không nhận biểu thức tập hợp (hai bản `Add`); `-- -class X` cho ra 0 bài (xanh giả), dùng
+  `--filter-class`; `tools/test_service_tags.py` đỏ khi gamehost chưa với tới dự án luật mới ⇒ thêm tham chiếu ở `Platform.Infrastructure`
+  ngay bước 1.
+- **Bước 2 — khung dây** `Platform.Protocol/SunRong` (`SunRongWire`: lệnh, plugin, tên 7 màu, chip, phiên bản `1.0.2`; `SunRongFrames`:
+  1950 theo trạng thái `BETTING`/`RESULTING`/`ENDED`/`WAITING`, 1952, 1954–1960, 1962–1968, lỗi). Bàn đang quay không bao giờ mang viên
+  hũ (ném lỗi), gửi `jackpotResultRaw: ""`; `htr` tối đa 109 và không bao giờ đúng 108. Kiểm: `SunRongFramesTests` 27/27, JSON +
+  MessagePack. Đột biến tên ô (ngoài ngân sách tiền): `timeBetCountdown` → 4 bài đỏ, `wns` → 1 bài đỏ.
+  - Cạm bẫy: bộ giải mã mặc định giới hạn 64 giá trị (khung client gửi lên), khung bàn đi xuống vượt ⇒ bài test truyền giới hạn riêng;
+    JSON mặc định thoát chữ ngoài ASCII, chuỗi vàng có tiếng Việt so bằng cây JSON đã đọc.
+- **Bước 3 — lược đồ:** V230 `sunrong` (`20261106020000_SunRong`: `sunrong_round` không có kết quả tới bước đóng, kết quả ghi một lần ở
+  1→2 cùng `settles_at`/`ends_at`, màu phải khớp ô theo mảng của bánh xe, 3 viên giống ⇔ nổ hũ của màu bánh xe ⇔ `source` 4;
+  `sunrong_round_player`, `sunrong_round_gate`, `sunrong_bet` khuôn Rồng Hổ; ký quỹ 63; lease, quỹ hũ 501 50 tr / 650 / không trần, công
+  tắc 501 ĐÓNG) và V231 `sunrong_compaction` (`…021000`: năm hàm nén dựng lại từ V201 + tham chiếu 20, diff chỉ có nhánh Sun Rồng).
+  `LedgerPrimitives` 63 / 20; `GameSwitches.StatusSql`, `LedgerCompactor`, `LedgerReconciler.Compaction` thêm dòng. Kiểm trên PG thật:
+  `SunRongSchemaTests` 10/10 (gồm bài so 38 ô của mảng SQL với `Wheel` C#), `LiveMigrationTests` 11, `LedgerSmokeTests` 12,
+  `LedgerCompactionTests` 19, `CardTableSchemaTests` 13, `GameSwitchTests` 35, `GameStatusCoverageTests` 1. Đột biến M3 (bỏ CHECK ván mở
+  có kết quả) ⇒ 2 bài đỏ.
+  - Cạm bẫy: cập nhật giữ nguyên trạng thái (1→1, 2→2) bị kiểm bước chuyển chặn trước (GAM01), không tới kiểm kết quả (GAM02) — như
+    Aviator; `LedgerCompactionTests` đếm số loại của bộ nén nên thêm một số 0.
+- **Bước 4 — đường tiền** (`Platform.Infrastructure/Games/SunRong`): `SunRongRoundStore` khuôn Rồng Hổ (lease, rào epoch, mọi bước là
+  `UPDATE … WHERE status = <cũ>` kiểm 1 dòng) + cược từng lệnh khuôn Aviator.
+  - Cược: một lệnh (chip `1952` hoặc lô `1953`) = **một** giao dịch sổ cái, nhận trọn hoặc từ chối trọn; khoá `sr:bet:{ván}:{người}:{request}`,
+    intent liệt kê đăng nhập, số phiên và mọi màu. Trong giao dịch: khoá ví + ký quỹ, `FOR SHARE` dòng ván (số phiên `sid` phải khớp),
+    **rồi** câu riêng đọc `clock_timestamp()` (đọc trong câu khoá có thể là giờ trước lúc chờ khoá), đăng nhập còn sống, phần đang giữ mỗi
+    màu đọc dưới khoá ví ⇒ `BetAdmission`. Từ chối mới `BetRefusal.SessionEnded` (đăng nhập đã hết).
+  - Đóng: không tiền; lượt quay rút ở người lái lúc đóng, ghi bằng chính câu kết thúc cược, cùng `settles_at`/`ends_at` tính từ giây đóng
+    và kiểu dừng. Quyết toán: một giao dịch `sr:settle:{ván}`, tính lại từ cược + **màu đã lưu** (`RoundRules.Settle`), kiểm ký quỹ = Σ cược
+    và cược khớp vị thế từng người (không khớp ⇒ không trả, `SunRongEscrowMismatchException`); phần còn lại vào/ra `house_capital`. Hũ:
+    `JackpotStore.PayWalletSharesAsync` trước (không có lần nổ thì không làm gì). Huỷ-hoàn chỉ ván chưa đóng.
+  - `SunRongHistoryStore`: kết quả gần nhất (ván đã quyết toán), lịch sử người chơi (cả ván hoàn, ròng 0, tính lại bằng luật và so với
+    dòng đã ghi), xếp hạng "Tiền Thắng" ngày (cột bảng client đọc ở prefab, đã ghi vào hợp đồng §5.4).
+  - Đối soát `LedgerReconciler.SunRong.cs`: 7 phép — ký quỹ ván xong = 0; ký quỹ ván sống = cược = vị thế = tổng màu; vị thế và tổng màu =
+    Σ cược; trả đúng `returned`/`stake`; giữ lịch; **tiền về đúng bằng cược ở màu đã lưu × tỷ lệ** (mảng tỷ lệ sinh từ `Paytable` C#, không
+    chép tay); không dòng cược nào sau `closed_at`. Tệp dùng chung (chỉ thêm dòng): `LedgerReconciler.cs` (khối gọi + `ClosedSwitchSql`),
+    `ReconciliationReport.cs` (7 mục + `IsOperational`), `RoundReconciliationTests` (tên bảng ván), thuật ngữ `CLAUDE.md`.
+- **Kiểm (PG thật):** `SunRongRoundStoreTests` 22/22, `SunRongRaceTests` 11/11 (cược đua đóng qua 40 lượt, cả hai phía đều xảy ra, không
+  dòng nào sau `closed_at`; hai lệnh một người đua trần; một lệnh gửi 6 lần cùng lúc ⇒ một lần; giết phiên ở 4 điểm của sổ cái trong cược
+  và trong quyết toán rồi gửi lại ⇒ đúng một lần), `SunRongReconciliationTests` 11/11, `RoundReconciliationTests` 48/48.
+- **Đột biến (đỏ rồi khôi phục):** M4 đóng thiếu `status = 1` ⇒ 1 bài; M5 cược bỏ đồng hồ DB ⇒ 1 bài (chạy lại M5 trên câu đọc đồng hồ
+  tách riêng ⇒ 1 bài); M6 trần không tính phần đang giữ ⇒ 2 bài (kho + đua); M7 quyết toán theo màu khác màu đã lưu ⇒ 4 bài; M8 cho
+  đóng băng ván đã đóng ⇒ 1 bài.
+  - Cạm bẫy: so `Holding` (từ điển) bằng `Assert.Equal` phụ thuộc thứ tự liệt kê ⇒ test so bản đã sắp; câu đọc phần đang giữ có
+    `ORDER BY`. Phá một chỗ mà hai phép kiểm cùng bắt (sửa `returned`) là đúng nghiệp vụ, nhưng bài "chỉ đúng một vi phạm" phải phá phía
+    sổ cái (bút toán thừa mang tham chiếu ván); bài riêng khẳng định `returned` NULL bị **cả hai** phép kiểm bắt.
+- **Bước 5 — host** (`Platform.GameHost/Games/SunRong`): `SunRongXGame : IDualGame` (gid 501, plugin `DragonWheelPlugin`, zone `XGame`
+  đã có từ Aviator ⇒ **không chạm** `Dual/`, `Realtime/`), `SunRongDriver` (khuôn Rồng Hổ: lease, rào, trao lease khi xả; rút lượt quay
+  ngay lúc đóng), `SunRongNarrator` + `SunRongWatcher` (khuôn Aviator), các lệnh 1950–1968. get-bid `dragon_ball_ws_url` → `/ws/dual`
+  (`ClientConfigEndpoints.cs`, bài vàng `BootRouteGoldenTests`). Tệp dùng chung (chỉ thêm dòng): `Program.cs` gamehost,
+  `Platform.GameHost.Tests.csproj` (liên kết `SunRongWorld`).
+  - Người kể chỉ đọc DB (250 ms; 100 ms quanh lúc đóng/quyết toán), không gợi ý bus (thiết kế §7.2 đã sửa theo). `1962` chỉ từ lần đọc
+    thấy ván đã đóng; viên hũ chỉ trong `1956` và ảnh chụp `ENDED`; ảnh chụp ván đang quay gửi `jackpotResultRaw: ""`.
+  - `RoundSchedule` nhận thêm thời gian quay cố định (chỉ test) để một ván test ~4 s thay vì ~60 s.
+  - Chữ cho "đăng nhập đã hết" chưa có trong §9: dùng chữ chung của nền tảng (như Aviator), ghi là đề xuất của làn ở hợp đồng §9.
+- **Kiểm:** `SunRongDriverTests` 5/5 (ván chạy trọn; giết host lúc cược ⇒ host sau đóng và quyết toán; giết host trước giờ đóng mà không
+  ai có mặt lúc đóng ⇒ hoàn; giết host lúc bánh xe quay ⇒ host sau quyết toán, không hoàn; xả máy không ai nhận ⇒ hoàn ván đang cược),
+  `SocketGatewayTests` Sun Rồng 9/9 (cả hai mã hoá cho ván trọn: `1950` → `1955` → `1952` → `1953` → `1957` → `1962` → `1956` → `1954`, tiền
+  khớp sổ; mọi khung trước `1962` được quét; từ chối đúng chữ §9 mà ví không đổi; vào lúc đang quay; công tắc đóng; `1964` hoàn tiền kèm số dư;
+  `1967`; chat, lịch sử chat, người chơi, xếp hạng, lịch sử hũ, `1951`), luật thuần 70/70, get-bid 5/5, `tools/test_service_tags.py` 14 OK.
+  Log của các bài socket: 0 dòng Error.
+- **Đột biến (đỏ rồi khôi phục):** M9 người kể gửi `1962` khi ván còn mở (trước `COMMIT` đóng) ⇒ bài "giữ khoá dòng ván cho việc đóng chờ"
+  đỏ (một `1962` ra trước câu trả lời ping gửi cuối lúc giữ); M10 ảnh chụp ván đang quay mang viên hũ ⇒ bài "vào lúc đang quay" đỏ.
+  - Cạm bẫy: hoàn tiền xong là ván kế mở **ngay** ⇒ người kể đọc 250 ms một lần không bao giờ thấy trạng thái Voided, `1964` bị nuốt (bài
+    e2e bắt được) ⇒ thấy ván mới thì kể nốt ván trước. Phép quét "không lộ" phải cho phép `1956` của **ván trước** (socket vào giữa ván).
+    Bài cần ván mở từ đầu thì lấy số phiên từ ảnh chụp `1950` `BETTING`, không chờ `1955` (ván đầu đã mở trước khi socket vào).
+- **Bước 6 — sảnh:** lịch sử chơi chung (popup hồ sơ): `HistoryRounds.SunRongAsync` — dòng `#SR{số} - Đặt Đỏ(10,000), Lục(1,000), Kết quả : Đỏ,
+  Thắng …`, tên màu theo ảnh luật của client (`hd_sdb.png`, "Màu ngọc"), tên dịch vụ "Sun Rồng" (`available-games.json`); `GameHistory`
+  nhận tham chiếu 20. Tệp dùng chung (chỉ thêm dòng): `HistoryRounds.cs`, `GameHistory.cs`, `GameHistoryTests.cs`. `game-status` và công tắc
+  đã có từ bước 3; `game-probe` hỏi game từ DB, không sửa — nhịp Sun Rồng (đóng → quyết toán ≤ 28,5 s, quyết toán → ván kế ≤ 17 s) dưới
+  ngưỡng "đứng yên" 30 s của probe. Kiểm: `GameHistoryTests` 38/38 (bài Sun Rồng: ván thắng một dòng, ván hoàn không có dòng).
+- **Soát đối kháng vòng 1** (agent độc lập, chỉ đọc mã, đường tiền + kết quả ẩn): **1 lỗi tiền mức cao**, đã sửa:
+  1. 🔴 Lệnh cược dựng `SunRongBetRequest(Guid.NewGuid(), …)` **trong** lambda của `SunRongRetry` ⇒ mỗi lần thử một khoá mới: COMMIT
+     qua mà mất câu trả lời (`LedgerOutcomeUnknownException`) thì lần thử sau cược **lần nữa** (tới 3 lần), sổ vẫn cân nên không phép
+     đối soát nào thấy. Sửa: dựng lệnh một lần ngoài vòng thử (`SunRongCommands.cs`). Bài mới: kho bọc cho lần cược đầu COMMIT thật rồi
+     ném "không rõ" ⇒ đúng một giao dịch Bet, một dòng cược, câu trả lời tổng 10.000. Đột biến (đưa `Guid.NewGuid()` về lambda) ⇒ đỏ.
+     Bài store/đua không thấy được vì dùng chung một đối tượng lệnh và mọi điểm lỗi của sổ cái nằm **trước** COMMIT. Quét cùng hình
+     dạng: Aviator khoá theo (ván, người, ô), các game lô giữ khoá qua các lần thử ⇒ chỉ Sun Rồng mắc.
+  2. (lộ kết quả, ngủ tới bước 8) người kể đọc số hũ ở ván thấy lần đầu đang quay (`_toldPot < 0`) ⇒ ván nổ sẽ lộ mầm hũ trước `1956`.
+     Sửa: không bao giờ đọc hũ khi ván đang quay; chưa đọc thì `1950` bỏ `jackpotAmount`.
+  3. (đối soát) "không cược sau đóng" so với `closed_at` gần như không bao giờ có gì để bắt ⇒ so với `closes_at` (hạn cược): bắt được
+     cược lọt giữa hạn và lúc người lái đóng. Bài đổi: cược đặt đúng lúc `closes_at` bị báo.
+  7. (thấp) cược tìm thấy đã vào mà đọc số dư lỗi ⇒ trước đây ném lỗi, không trả lời ⇒ giờ trả `1952` với `m = -1` (client giữ nhãn tiền,
+     hợp đồng §5.3); bài vàng thêm ca này.
+  - Không sửa, ghi lại: (4) đối soát chưa so tiền **từng người** của giao dịch Bet/Settle với dòng cược/vị thế (Rồng Hổ cùng khoảng hở;
+    cần tính tới nén P7b); (5) chưa có trần tổng tiền trả **cả ván** ≤ 2^53 − 1 — không với tới với trần 100 tr/màu; (6) mọi cược của
+    một ván xếp hàng ở dòng ký quỹ (như Aviator) — nghẽn chỉ khi đông người thật.
+  - Kiểm sau sửa: socket Sun Rồng 10/10, khung dây 27/27, đối soát Sun Rồng 11/11 (bài cược đúng lúc hạn cược). Đột biến lỗi 1 (khoá mới mỗi lần thử) ⇒ bài mất câu trả lời đỏ: đỏ 20.000, số dư trừ hai lần.
+- **Soát đối kháng vòng 2** (agent độc lập, chỉ soi bản vá `c48388b`): **không lỗi tiền**, khoá chung
+    cho mọi lần thử được xác nhận ở mọi đường (cổng chạy handler một lần, từ chối vì ngân sách không chạm kho, client không gửi lại).
+    Sửa thêm:
+    - (lộ kết quả, ngủ tới bước 8) người kể vẫn có hai đường đọc hũ lúc ván quay: kể nốt ván trước khi ván mới đã đóng, và đua giữa câu
+      đọc ván với câu đọc hũ ⇒ số hũ giờ đọc **trong cùng câu** với ván (`SunRongRoundSeen.Pot`) và chỉ dùng khi ván trong ảnh chụp không
+      quay; người kể bỏ hẳn lần đọc hũ riêng (và điểm "sau khởi động lại giữa lúc quay, một lần đọc lỗi ⇒ `jackpotAmount = 0`" mất theo).
+      Bài mới: đổi hũ lúc bánh xe quay ⇒ ảnh chụp lúc quay vẫn số cũ, `1956` số mới. Bài nổ thật làm ở bước 8; bước 8 thêm 501 vào
+      `PublicJackpots.ToldInTheGameAlone` (sảnh `jackpot/all` không được đọc hũ Sun Rồng lúc quay).
+    - (đối soát) `placed_at` mặc định là `now()` — lúc giao dịch **bắt đầu**, trước mọi khoá ⇒ phép kiểm "không cược sau hạn" không bắt
+      được cược nhận muộn bằng một lần đọc đồng hồ cũ. Giờ câu `INSERT` cược tự kiểm hạn và đóng dấu bằng **một** lần đọc
+      `clock_timestamp()`, sau mọi khoá; quá hạn thì không ghi gì và cả lệnh bị từ chối. V230 cấp thêm quyền ghi cột `placed_at` cho
+      `platform_app` (V230 chưa gộp, chưa chạy ở đâu ngoài DB test).
+    - (test) lớp bọc "mất câu trả lời" chỉ nuốt câu trả lời của một cược **đã vào**; bài đua giữ bất biến mới (`placed_at < closes_at`).
+    - Ghi lại, không sửa: ván bị đóng băng trước hạn không được phép kiểm này phủ khoảng [lúc đóng băng, hạn) — trigger GAM03 đã chặn
+      cược sau đóng băng, và ván đó hoàn mọi vị thế.
+  - Kiểm sau sửa vòng 2: lược đồ 10/10, kho 22/22, đua 11/11, đối soát 11/11, người lái 5/5, socket 11/11, log 0 dòng Error. Thử chốt mới hai cách trên bài M5: bỏ lần đọc đồng hồ riêng ⇒ vẫn xanh (câu INSERT một mình chặn); bỏ cả hai ⇒ đỏ.
+
 ## 2026-11-06 — Lead gộp Thủy Cung (205, C1–C9, V223) và bản sửa lịch sử hũ Keno; LIVE prod `6ff8049`, công tắc 205 đóng
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy Thủy Cung luôn", "2. sửa luôn" (vá client tổng "Kho báu", phương án A; làn Slot lớn làm, số vá #26, lead phát hành).

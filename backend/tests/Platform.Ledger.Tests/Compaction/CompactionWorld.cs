@@ -217,6 +217,7 @@ internal sealed class CompactionWorld
             "game.trenduoi_session", "game.trenduoi_step",
             "game.roulette_round", "game.roulette_round_player", "game.roulette_bet", "game.roulette_cancel",
             "game.aviator_round", "game.aviator_bet",
+            "game.sunrong_round", "game.sunrong_round_player", "game.sunrong_bet",
             "game.xeng_round", "game.xeng_round_player", "game.xeng_bet",
             "game.blackjack_round", "game.blackjack_round_player",
             "game.keno_round", "game.keno_round_player", "game.keno_bet", "game.keno_ticket",
@@ -276,7 +277,7 @@ internal sealed class CompactionWorld
     {
         var balances = new Dictionary<long, long>();
         await using var command = Db.Admin.CreateCommand(
-            $"SELECT id, balance FROM ledger.account WHERE kind NOT IN ({(short)AccountKind.BlackjackRoundEscrow}, {(short)AccountKind.SlotGambleEscrow}, {(short)AccountKind.RoundEscrow}, {(short)AccountKind.SicboRoundEscrow}, {(short)AccountKind.BauCuaRoundEscrow}, {(short)AccountKind.XocDiaRoundEscrow}, {(short)AccountKind.RongHoRoundEscrow}, {(short)AccountKind.LoDeDrawEscrow}, {(short)AccountKind.BaccaratRoundEscrow}, {(short)AccountKind.TrenDuoiSessionEscrow}, {(short)AccountKind.RouletteRoundEscrow}, {(short)AccountKind.AviatorRoundEscrow}, {(short)AccountKind.KenoRoundEscrow}, {(short)AccountKind.XengRoundEscrow}) ORDER BY id");
+            $"SELECT id, balance FROM ledger.account WHERE kind NOT IN ({(short)AccountKind.BlackjackRoundEscrow}, {(short)AccountKind.SlotGambleEscrow}, {(short)AccountKind.RoundEscrow}, {(short)AccountKind.SicboRoundEscrow}, {(short)AccountKind.BauCuaRoundEscrow}, {(short)AccountKind.XocDiaRoundEscrow}, {(short)AccountKind.RongHoRoundEscrow}, {(short)AccountKind.LoDeDrawEscrow}, {(short)AccountKind.BaccaratRoundEscrow}, {(short)AccountKind.TrenDuoiSessionEscrow}, {(short)AccountKind.RouletteRoundEscrow}, {(short)AccountKind.AviatorRoundEscrow}, {(short)AccountKind.KenoRoundEscrow}, {(short)AccountKind.XengRoundEscrow}, {(short)AccountKind.SunRongRoundEscrow}) ORDER BY id");
         await using var reader = await command.ExecuteReaderAsync(Ct);
         while (await reader.ReadAsync(Ct))
         {

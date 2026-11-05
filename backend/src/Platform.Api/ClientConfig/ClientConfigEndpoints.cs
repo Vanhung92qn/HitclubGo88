@@ -6,6 +6,7 @@ using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Slots;
+using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Persistence;
 
 namespace Platform.Api.ClientConfig;
@@ -43,7 +44,11 @@ public static class ClientConfigEndpoints
         {
             var dataSource = provider.GetRequiredService<NpgsqlDataSource>();
             return new PublicJackpots(
-                jackpots, new JackpotStore(dataSource), new SlotPoolReader(dataSource), new AviatorHistoryStore(dataSource, PublicJackpots.AviatorGameId));
+                jackpots,
+                new JackpotStore(dataSource),
+                new SlotPoolReader(dataSource),
+                new AviatorHistoryStore(dataSource, PublicJackpots.AviatorGameId),
+                new SunRongHistoryStore(dataSource, PublicJackpots.SunRongGameId));
         });
         return builder;
     }
@@ -212,7 +217,8 @@ public sealed class BootReplies
                 LodeEndpoint: origin.Https("/lode/"),
                 LodesieutocEndpoint: origin.Https("/lodesieutoc"),
                 LodeWsEndpoint: origin.Wss("/lode/live")),
-            DragonBallWsUrl: origin.Wss("/ws/dragonball"),
+            // Sun Rồng (gid 501) opens its socket here (SunRongXGame: zone "XGame" on the Dual socket, docs/HOP-DONG-SUN-RONG.md §11).
+            DragonBallWsUrl: origin.Wss("/ws/dual"),
             WsSportDomain: origin.Wss("/ws/sport"),
             C5Config: new EmptyObject(),
             NccGames: new EmptyObject(),

@@ -541,6 +541,42 @@ public enum ReconciliationCheck
     /// exactly their summed price, and no real player's share to anyone else — while the round is kept.
     /// </summary>
     KenoPopSharedEveryWinningTicket,
+
+    /// <summary>A Sun Rồng round settled or refunded has emptied its escrow (docs/THIET-KE-SUN-RONG.md §6).</summary>
+    SunRongEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Sun Rồng round's escrow, its bets, its positions and its colour totals hold the same stakes.</summary>
+    SunRongLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>
+    /// Every Sun Rồng position is the sum of its player's bets in the round, every colour total the sum of the colour's bets,
+    /// and no bet is without them.
+    /// </summary>
+    SunRongPositionsEqualTheirBets,
+
+    /// <summary>
+    /// A settled Sun Rồng round credited each player the return it stored, a refunded one each player's stake, and a live one
+    /// neither stored nor paid anything.
+    /// </summary>
+    SunRongRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Sun Rồng round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    SunRongGameKeepsItsSchedule,
+
+    /// <summary>
+    /// A settled Sun Rồng round returned each player its bets on the colour the round stored at that colour's odds — what the client
+    /// was shown (docs/THIET-KE-SUN-RONG.md §6.6).
+    /// </summary>
+    SunRongRoundReturnedWhatItsColourPays,
+
+    /// <summary>No Sun Rồng bet was placed at or after its round's betting deadline (closes_at).</summary>
+    SunRongNoBetAfterTheClose,
+
+    /// <summary>
+    /// A popped Sun Rồng jackpot shared every wallet on its colour exactly what it bet there, and no real player's share is of anyone
+    /// else (docs/THIET-KE-SUN-RONG.md §10; while the round keeps its bets).
+    /// </summary>
+    SunRongPopSharedEveryWalletOnItsColour,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -562,6 +598,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.XocDiaGameKeepsItsSchedule
         or ReconciliationCheck.RongHoGameKeepsItsSchedule
         or ReconciliationCheck.AviatorGameKeepsItsSchedule
+        or ReconciliationCheck.SunRongGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule

@@ -2880,6 +2880,15 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 507 --gate 
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 507
 ```
 
+- **Sun Rồng (501)** nổ theo **màu**: `--gate` 1 Vàng · 2 Hồng · 3 Đỏ · 4 Tím · 5 Lam · 6 Lục · 7 Trắng, cho phiên đang nhận cược;
+  quyết lúc đóng cược (màu đã đặt bằng chỉnh cầu thì lệnh nổ bị huỷ; không ai cược màu đó thì huỷ). Nút trên trang admin "Sun Rồng"
+  gọi hàm `game.admin_ask_sunrong_jackpot` (lý do từ chối: `closed` · `forced` · `standing` · `gate`).
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 501 --gate 3 --by hung --note "thử nổ Đỏ"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 501
+```
+
 ## 21. Keno (gid 415) — chủ dự án thử như người chơi (`docs/THIET-KE-KENO.md`)
 
 **Trạng thái (2026-11-06):** Keno (bước B–H) đã lên production ở `31986e6`; công tắc 415 **đã MỞ** (chủ dự án nhờ lead mở sau deploy, ván đếm từ
