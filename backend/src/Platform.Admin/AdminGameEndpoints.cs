@@ -42,6 +42,8 @@ public static class AdminGameEndpoints
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
     public const string LoDeResultPath = "/api/admin/games/{id:int}/lode-result";
     public const string LoDeExposurePath = "/api/admin/games/{id:int}/lode-exposure";
+    public const string XengResultPath = "/api/admin/games/{id:int}/xeng-result";
+    public const string XengTablePath = "/api/admin/games/{id:int}/xeng-table";
 
     /// <summary>Lô Đề's games with a board: Lô Đề (302) and Lô Đề Nhanh (303); only 303's results are set (302's are the state's).</summary>
     private const int LoDeClassicGameId = 302;
@@ -64,6 +66,9 @@ public static class AdminGameEndpoints
 
     /// <summary>Roulette's versions with a board and a set result: 3D alone (docs/THIET-KE-ROULETTE.md §4.13).</summary>
     private const int RouletteThreeDGameId = 427;
+
+    /// <summary>Xèng's versions with a board and a set result: Xèng Tài Xỉu alone (docs/THIET-KE-XENG.md §4.11).</summary>
+    private const int XengTaiXiuGameId = 404;
 
     private const int MaxNoteLength = 500;
 
@@ -108,6 +113,9 @@ public static class AdminGameEndpoints
         app.MapPost(LoDeResultPath, SetLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(LoDeExposurePath, GetLoDeExposureAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(XengTablePath, GetXengTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(XengResultPath, SetXengResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(XengResultPath, ClearXengResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -1043,6 +1051,102 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new { cleared });
     }
 
+    // ---- Xèng set-result (chỉnh cầu: a score and/or the stop's picture, LUCKY's pictures; laid at the next close); superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetXengTableAsync(int id, HttpContext http, BackofficeAuth auth, XengResultAdmin xeng, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != XengTaiXiuGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await xeng.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SetXengResultAsync(int id, HttpContext http, BackofficeAuth auth, XengResultAdmin xeng, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != XengTaiXiuGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        SetXengResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetXengResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var lucky = request?.Lucky ?? [];
+        if (request is null || !XengResultAdmin.IsOrder(request.Score, request.Stop, lucky) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await xeng.SetAsync(
+            (short)id, request.Score, request.Stop, lucky, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct)
+            .ConfigureAwait(false);
+
+        return outcome.Result switch
+        {
+            XengResultSetResult.Ok when outcome.Pending is { } pending =>
+                TypedResults.Ok(new XengResultResponse(new XengResultDto(pending.Score, pending.StopSymbol, pending.LuckySymbols, pending.CreatedBy, pending.CreatedAt, pending.Note))),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearXengResultAsync(int id, HttpContext http, BackofficeAuth auth, XengResultAdmin xeng, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != XengTaiXiuGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var cleared = await xeng.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new { cleared });
+    }
+
     // ---- Baccarat set-result (chỉnh cầu: a class of coup — winner 1..3, a pair on each hand or not); superadmin + CSRF; audited. ----
 
     private static async Task<IResult> GetBaccaratTableAsync(int id, HttpContext http, BackofficeAuth auth, BaccaratResultAdmin baccarat, CancellationToken ct)
@@ -1211,6 +1315,16 @@ public static class AdminGameEndpoints
     public sealed record RouletteResultDto(int Number, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 
     public sealed record RouletteResultResponse(RouletteResultDto Result);
+
+    /// <param name="Score">1..13, or null to draw it.</param>
+    /// <param name="Stop">The stop's picture (Games.Xeng.SymbolKind 1..19), or null to draw the ring.</param>
+    /// <param name="Lucky">With the stop on LUCKY (19) only: 2 or 3 different ordinary pictures in the order they light; none draws them.</param>
+    public sealed record SetXengResultRequest(int? Score, int? Stop, IReadOnlyList<int>? Lucky, string? Note);
+
+    /// <summary>The pending order as the board's <c>pending</c> names it (game.xeng_admin_table, V252).</summary>
+    public sealed record XengResultDto(int? Score, int? StopSymbol, IReadOnlyList<int> LuckySymbols, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record XengResultResponse(XengResultDto Result);
 
     public sealed record BaccaratResultDto(int Winner, bool PlayerPair, bool BankerPair, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 

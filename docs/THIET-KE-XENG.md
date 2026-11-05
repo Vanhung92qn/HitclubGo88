@@ -264,6 +264,11 @@ Client không có MD5 ⇒ `steered` chỉ để trang admin hiện "đã lái".
   chủ `admin_board_reader`, chỉ `backoffice_app` EXECUTE); pha + đếm ngược; vòng 24 ô; tiền thật + số người mỗi cửa; bảng người cược thật; cột phải chọn
   điểm + ô (lưới 19 loại tô lời/lỗ nhà cái trên tiền thật, nút "Nhà lời nhất"), ghi chú, Đặt / Huỷ, auto thua ngay trong trang; dưới: 15 ván gần nhất. Kết
   quả ván chỉ hiện khi ván đã khoá (test `AdminDefinerTests`). `AdminGameEndpoints.cs` + `App.tsx`, `Games.tsx`, `AutoLose.tsx`, `api.ts` thêm dòng.
+- **Đã làm (bước G, 06/11):** lưới là 19 hình × 3 mặt điểm (57 ô; `pictures[].houseNet` = [Xỉu, 7, Tài]) — bấm một ô là chọn hình + mặt, điểm rút trong mặt đó
+  (đổi được bằng hàng nút điểm). Dòng LUCKY là bộ hình tốt nhất cho nhà cái của từng mặt (bấm thì mang theo bộ hình đó). LUCKY trả ít nhất bằng một hình của
+  nó ⇒ mức giữ cao nhất mọi lớp (`bestNet`, đúng thước của auto thua) luôn nằm ở một dòng hình thường; "Nhà lời nhất" rút ngẫu nhiên trong các ô đạt mức đó.
+  Bảng còn trả `ring` (24 ô theo hình) và `boxes` (10 hộp, hệ số in trên hộp) từ chính luật game, trang không chép bảng nào. Đơn không đặt được (điểm ngoài
+  1–13, hình ngoài vòng, LUCKY sai số hình / trùng / có JACKPOT, đơn rỗng) ⇒ 400, không ghi gì (`XengResultAdmin.IsOrder`, dùng chính `ResultOrder.Of`).
 
 ### 4.12 Bàn ảo + bot chat + Vinh danh ảo (nếu duyệt — khuôn Baccarat §4.12, Roulette §4.14)
 

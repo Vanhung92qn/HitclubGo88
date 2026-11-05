@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xèng (gid 404): trang admin "Chỉnh cầu → Xèng" + auto thua (bước G; nhánh `game/xeng`, chưa gộp)
+
+- **Việc:** `V252_xeng_admin_table.sql` + EF `20261106042000_XengAdminTable`: một hàm đọc `game.xeng_admin_table(smallint)` (`SECURITY DEFINER`, chủ
+  `admin_board_reader`, chỉ `backoffice_app` EXECUTE; điểm + ô của ván chỉ khi đã khoá; vai trò đó được thêm SELECT `xeng_round_gate`, `xeng_result_override`
+  và 4 cột của `xeng_bet` — không mã lệnh, không login). `Backoffice/XengResultAdmin`: bảng + `Decorate` bằng chính luật game (tên cửa; 19 hình × [Xỉu, 7,
+  Tài] nhà giữ được trên tiền thật; dòng LUCKY = bộ hình tốt nhất + các hình đó; `bestNet`; `ring` 24 ô; `boxes` 10 hộp + hệ số in), đặt / huỷ lệnh sau cổng
+  lab, audit cùng giao dịch, `IsOrder` = chính `ResultOrder.Of` + "đơn không rỗng". 3 endpoint `xeng-table`, `xeng-result` (POST, DELETE), superadmin + CSRF.
+  Trang `Xeng.tsx` + `xeng.css`: vòng 24 ô quanh 10 hộp đúng bố cục client, pha + đếm ngược theo đồng hồ DB, kết quả + "đã lái", cầu 15 ván, người cược thật,
+  hàng điểm 1–13, lưới 57 ô bấm được, LUCKY chọn 2–3 hình theo thứ tự, "Nhà lời nhất", auto thua. 19 ảnh chép nguyên byte từ `resultMap` của
+  `RollerSymbols3985` (`web/public/xeng/SOURCES.md`, sha256 băm lại khớp). Tệp dùng chung chỉ thêm dòng: `App.tsx`, `Games.tsx`, `AutoLose.tsx`, `api.ts`,
+  DI, `AdminGameEndpoints.cs`, `AdminDefinerTests`, `LiveMigrationTests`; `HistoryWords.XengPicture` private → internal (tên hình dùng chung).
+- **Nghiệp vụ:** cần gạt lúc khoá có từ bước C (set > auto > RNG, cổng lab, đọc lỗi ⇒ RNG; đột biến ⑪⑫ đã làm) — bước này là cửa của admin. LUCKY trả ít nhất
+  bằng một hình của nó ⇒ mức nhà giữ cao nhất mọi lớp luôn ở một dòng hình thường ⇒ "Nhà lời nhất" rút trong các ô thường đạt `bestNet` (đúng thước auto thua).
+- **Kiểm (PG thật, tuần tự):** `XengResultAdminTests` 16 (đặt thay lệnh chờ, huỷ, audit + chi tiết; từ chối khi đăng ký mở; 11 đơn sai luật ⇒ ném lỗi, 0 dòng;
+  backoffice không đánh dấu "đã áp" được; bảng rỗng; lưới đúng bảng trả — Tài 6k + BAR 1k: BAR x100 [−93k, −93k, −105k], JACKPOT [−63k, −63k, −75k]; `ring`,
+  `boxes`); `AdminDefinerTests` 2 (chủ hàm; bảng chạy dưới quyền backoffice: điểm/ô null khi mở, hiện + `steered` khi khoá, trả 112.000, lãi đời 105.000);
+  `LiveMigrationTests` 11. SPA: `npm ci` + `npm run build` (tsc) sạch.
+- **Trang admin thật (`e2e/xeng-admin.mjs`, chế độ `E2E_ADMIN=1` của `xeng-local.mjs`):** admin host thật (`backoffice_app`), admin bootstrap bằng mật khẩu +
+  khoá TOTP sinh cho lần chạy (không ghi đâu), origin HTTPS riêng (cookie `__Host-`), chạy song song client thật: đăng nhập mã TOTP, vòng 24 ảnh đúng từng ô,
+  mọi ảnh tải; ván có tiền thật của client ⇒ "Nhà lời nhất" + "Đặt" ⇒ lệnh chờ đúng admin, đúng mức nhà giữ cao nhất ⇒ lần khoá kế đặt đúng điểm + một ô của hình
+  đó + `steered`; bảng hiện kết quả khi khoá; auto thua 100 % rồi 0 % đọc lại trong DB; lệnh đặt rồi huỷ từ hộp chờ ⇒ status 3; audit set, set, clear; 400 px
+  không rộng hơn màn; 0 lỗi trang, 0 5xx. Lần 5: client 43/43, admin 18/19 — bước đỏ là kịch bản so `'t'` với boolean đã nối thành chuỗi (`'true'`), ván thật đã
+  đặt đúng (7, ô 24 = Xoài x3). Lần 6: **client 43/43 + admin 19/19**. (43 chứ không 44: "Nhà lời nhất" làm ván trả 0, bước `wallet-updated` sau trả tự bỏ.)
+- **Xem ảnh mới thấy:** điểm 7 hiện "7 7" ở ô kết quả và nút "Đặt 7 7 · …" ⇒ mặt Hoà có chữ riêng ("7 Hoà"), cột lưới vẫn "7". Ở 400 px vòng cuộn trong khung
+  của nó (ô ≥ 44 px), như bàn Roulette.
+
 ## 2026-11-06 — Xèng (gid 404): client thật cục bộ đi hết luồng + hạn pha 3, 4 (bước F; nhánh `game/xeng`, chưa gộp)
 
 - **Việc:** `e2e/xeng-local.mjs` (DB riêng `xeng_e2e` trên cụm thử, migrator thật, công tắc 404 chỉ mở trong DB đó; API + GameHost + Worker thật; HTTPS và

@@ -760,7 +760,8 @@ internal static class HistoryWords
         return light + " - " + score.ToString(CultureInfo.InvariantCulture) + " " + side;
     }
 
-    private static string XengPicture(global::Games.Xeng.SymbolKind kind) => kind switch
+    /// <summary>A Xèng picture's name, as the result lines say it (the admin board names the pictures the same way).</summary>
+    internal static string XengPicture(global::Games.Xeng.SymbolKind kind) => kind switch
     {
         global::Games.Xeng.SymbolKind.Mango => "Xoài",
         global::Games.Xeng.SymbolKind.MangoX3 => "Xoài x3",

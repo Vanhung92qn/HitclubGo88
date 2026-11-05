@@ -367,6 +367,84 @@ export async function clearRouletteResult(id: number): Promise<Result<boolean>> 
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Xèng's board (game.xeng_admin_table, V252, with what XengResultAdmin adds by the game's rules): the newest round — its score and cells (1..24; LUCKY's cell then its picks) only once
+// its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Tài, 2 Xỉu, 3..10 the pictures' gates), its real bettors, the newest 15
+// settled rounds, what a stop on each of the 19 pictures would leave the house with a score on each side (Xỉu, 7, Tài; LUCKY: its best pictures), the set result waiting.
+export interface XengTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    endsAt: string
+    steered: boolean
+    score: number | null
+    cells: number[] | null
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number; name: string }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ gn: number; score: number; cells: number[]; steered: boolean }>
+  // houseNet: [Xỉu, 7, Tài]; picks (LUCKY only): the pictures of its best line on each side.
+  pictures: Array<{ kind: number; name: string; houseNet: number[]; picks?: number[][] }>
+  bestNet: number
+  // The 24 cells' pictures (cell 1 first), and the 10 boxes with the multiple each prints, as the client draws them.
+  ring: number[]
+  boxes: Array<{ gate: number; name: string; rate: number }>
+  pending: XengOrder | null
+}
+
+export interface XengOrder {
+  score: number | null
+  stopSymbol: number | null
+  luckySymbols: number[]
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getXengTable(id: number): Promise<Result<XengTable>> {
+  const res = await fetch(`/api/admin/games/${id}/xeng-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as XengTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setXengResult(id: number, score: number | null, stop: number | null, lucky: number[], note: string | null): Promise<Result<XengOrder>> {
+  const res = await fetch(`/api/admin/games/${id}/xeng-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ score, stop, lucky, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: XengOrder }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearXengResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/xeng-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.
