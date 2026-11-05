@@ -5,6 +5,48 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-05 — Mini Slot: trang admin làm lại để theo dõi người chơi và lãi lỗ (V174 `20261105163000_MiniSlotWatch`); bot đã chạy trên prod
+
+- **Yêu cầu của chủ dự án:** "admin đừng rối quá ... theo dõi được người chơi, ai đang chơi đang quay ăn thua sao phải hiển thị,
+  rồi tổng trò đó lãi lỗ trong ngày tuần tháng". Plan 4 bước được duyệt ("ok").
+- **Bot sau khi chủ dự án bật** (cả 3 game lúc 02:40Z, `admin:admin`), kiểm sau khoảng 1 giờ:
+  - 261 lượt của 196 bot, 0 lượt nổ, 0 lỗi;
+  - hũ nhích 0,06–0,17%, khớp nhịp 3%/ngày theo giờ trong ngày;
+  - khoá `SLOTBOTS` do `slot-bots-lock` của gamehost green giữ;
+  - `reconcile` sạch: 14.808 tài khoản, 633.222 giao dịch.
+- **Việc** (thiết kế ở `docs/THIET-KE-MINI-SLOT.md` §8.1):
+  - V174: ba hàm đọc `game.admin_slot_games` / `admin_slot_live` / `admin_slot_period`, thuộc `admin_board_reader`.
+  - `SlotAdmin.WatchAsync` gọi cả ba trong một câu lệnh. Endpoint `GET /api/admin/slots/watch`.
+  - `MiniSlot.tsx` viết lại thành hai tab: Theo dõi (mặc định) và Chỉnh cầu.
+  - `minislot.css` viết lại; bỏ ô sảnh lớn, bảng "nguồn kết quả", danh sách lượt gần đây.
+- **Kiểm:**
+  - Test trên PostgreSQL thật:
+    - `SlotAdminTests` 8, thêm 2 bài: (1) người đang chơi, bot chỉ được đếm, tổng hôm nay theo game, quyền của ba hàm; (2) kỳ
+      chia ngày quanh nửa đêm giờ Việt Nam, ngày đã nén đọc một lần, người thắng/thua.
+    - Chạy lại `LiveMigrationTests` 11, `SlotReconciliationTests` 7, `AdminDefinerTests` 8.
+  - Đột biến, đều đỏ:
+    - M1: tính lượt bot vào kỳ (2 bài đỏ);
+    - M2: đọc dòng thô của ngày đã nén (1 bài đỏ);
+    - M3: liệt kê bot là người đang chơi (1 bài đỏ).
+  - SPA: `tsc` và `vite build` sạch. Endpoint mỏng, chưa có bài HTTP: admin host không có bộ dựng test, logic nằm trong `SlotAdmin`.
+  - Xem trên Chrome với dữ liệu thật của prod:
+    - chạy chính SQL của V174 trên prod trong `BEGIN TRANSACTION READ ONLY … ROLLBACK` (không DDL), mốc "bây giờ" đặt một phút sau lượt mới nhất của người;
+    - đã xem 1440 px theme sáng và tối, và 390 px điện thoại (không tràn ngang).
+  - Màu lãi/lỗ chạy qua bộ kiểm palette `dataviz`:
+    - sáng `#2563eb`/`#dc2626` trên `#ffffff`: đạt;
+    - tối `#3b82f6`/`#ef4444` trên `#171a22` và `#282c34`: đạt;
+    - lần chọn tối đầu `#60a5fa`/`#f87171` trượt dải độ sáng.
+- **Cạm bẫy:**
+  - Class `ms-live` vừa là chấm "Trực tiếp" vừa là bảng "Đang chơi": bảng thành `inline-flex` và vỡ bố cục. Chỉ ảnh chụp mới
+    thấy. Đổi tên thành `ms-live-tbl`.
+  - Trần 60 yêu cầu/phút mỗi địa chỉ là chung cho mọi endpoint admin. Trang cũ đọc 3 bảng mỗi 5 giây (36/phút); trang mới đọc
+    một watch mỗi 5 giây.
+  - Chạy test bằng tệp exe: cờ là `-class` (xUnit v3), không phải `--filter-class`. Chuỗi kết nối có dấu cách nên phải
+    `export "$(cat tệp)"`, không `. tệp`.
+  - `admin_slot_live` không chặn trên bằng "bây giờ". Chạy thật thì đúng; bản xem thử với "bây giờ" ở quá khứ thì đếm cả lượt sau mốc đó.
+
+---
+
 ## 2026-11-05 — Mini Slot lên production (`07d3f9d`, bản chạy `b45a06d`); số đo nhanh cho câu hỏi "5.000 người cùng lúc"
 
 - **Deploy:**
