@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn B2: V220 (hũ và công tắc 204, quyền miễn phí, X2, kiểu tài khoản 62) (nhánh `game/bigslot`)
+
+- **Việc:** `V220_bigslot.sql`, dấu EF `20261106010000_BigSlot`. Ba hũ 204 (mầm 500K / 5 tr / 50 tr, góp 1%), công tắc 204 **đóng**. `slot_spin` thêm
+  `free_spin`, `free_spins_won`, `free_spins_left`, `bonus_multiplier`, `bonus_items`, `bonus_won` (có mặc định: dòng Mini Slot không đổi). Bảng
+  `game.slot_free_spin` (khoá (người, game, mức)), `game.slot_gamble` + `game.slot_gamble_step`, cột `slot_lever.gamble_lose_bp`, kiểu tài khoản 62
+  `slot_gamble_escrow`; `AccountKind.SlotGambleEscrow`, `LedgerReferenceKind.SlotGamble` (19). Trigger chỉ khẳng định: quyền miễn phí chỉ đổi kèm một lượt,
+  dòng chơi chỉ đổi khi đã hết lượt; phiên X2 chỉ `2 → 3 | 4`, lật tăng đúng 1, không lật thì chỉ được thu với đúng tiền đang giữ, phiên đã đóng bất biến.
+  `CHECK` của lần lật: thắng giữ đúng ⌊× 198/100⌋, thua về 0, cần gạt chỉ làm thua.
+- **Hiện vật (PostgreSQL 18 cục bộ):** `LiveMigrationTests`, `CardTableSchemaTests`, `GameSwitchTests`, `LedgerSmokeTests` 71/71 (danh sách dùng chung thêm
+  `BigSlot`, kiểu 62, công tắc 204: 25 công tắc). `BigSlotSchemaTests` 5/5 qua vai trò runtime: ba hũ, quyền miễn phí, một phiên X2 chơi một lúc, lần lật
+  198/100, vòng thưởng đủ hoặc không.
+- **Cạm bẫy:** lần build lỗi để lại tệp test cũ, chạy ra "Total: 0, exit 0" — xanh giả; luôn đọc dòng Total. Đổi cột không được cấp quyền thì PostgreSQL
+  báo thiếu quyền trước khi trigger chạy: nhánh "không đổi chủ" của trigger chỉ chặn được vai trò chủ.
+
+---
+
 ## 2026-11-06 — Slot lớn B1: luật thuần Thần Tài, vòng thưởng, X2; RTP đo được (nhánh `game/bigslot`)
 
 - **Việc:** chủ dự án duyệt theo đề xuất (Q1–Q15, `THIET-KE-SLOT-LON.md` §2). Gộp `origin/main` (`59a4537`, có trang admin Mini Slot bản 2 V174) vào nhánh

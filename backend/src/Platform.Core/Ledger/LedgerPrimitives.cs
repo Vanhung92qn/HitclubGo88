@@ -51,6 +51,8 @@ public enum AccountKind : short
     RouletteRoundEscrow = 60,
     /// <summary>An Aviator round's escrow (gid 506): owned by its <c>game.aviator_round.id</c> (V200). Holds the stakes of its open bets.</summary>
     AviatorRoundEscrow = 61,
+    /// <summary>A big slot's X2 gamble (gid 204, 217): owned by its <c>game.slot_gamble.id</c> (V220); holds exactly its credit while it plays.</summary>
+    SlotGambleEscrow = 62,
     /// <summary>A Blackjack round's escrow (gid 13): owned by its <c>game.blackjack_round.id</c> (V160).</summary>
     BlackjackRoundEscrow = 27,
     HouseRake = 30,
@@ -171,6 +173,8 @@ public static class LedgerReferenceKind
     public const short AviatorRound = 18;
     /// <summary>A Blackjack round (<c>game.blackjack_round.id</c>): each of its money's moves — bets, pair bets, doubles, splits, insurance, surrenders, even money — its deal's pair bets, its settlement or its void.</summary>
     public const short BlackjackRound = 14;
+    /// <summary>A big slot's X2 gamble (<c>game.slot_gamble.id</c>, V220): each pick that moved money, and its collect. (15–18 are other lanes'.)</summary>
+    public const short SlotGamble = 19;
 
     /// <summary>
     /// A popped jackpot (<c>game.jackpot_pop.id</c>, docs/THIET-KE-HU.md §6): its one transfer, the house paying the real
