@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lịch sử chơi: dòng nổ hũ Aviator ("Nổ hũ cả ván"); LIVE prod `8b1cfa9`
+
+- **Lỗi** (làn Sun Rồng phát hiện khi gộp `main`):
+  - `HistoryWords.RoundCode` có 506 nhưng `JackpotGate` thì không.
+  - Lần nổ hũ Aviator đầu tiên có suất chia vào ví làm cả popup "Lịch sử chơi" của người đó ném `ArgumentOutOfRangeException`.
+- **Prod đã dính:** lần nổ #23 (ván AV5807, 05/11 23:50) chia vào ví `admingame2`. Log api không còn để xem: container đã thay ở lần deploy trước.
+- **Sửa:** `506 when gate == 0 => "cả ván"`. Aviator chỉ nổ trên cửa 0, tức mọi cược của ván (V203).
+- **Test:** theory `GameHistoryTests.Every_game_with_a_code_for_its_pops_names_the_gate_it_pops_on`: mỗi game có mã ván hũ đều có chữ cho cửa nó nổ.
+- **Đột biến:** bỏ dòng 506 thì ca `(506, 0)` đỏ; khôi phục thì 7/7.
+- **Deploy** (chủ dự án "Deploy ngay"):
+  - `live api revision` = `8b1cfa9`; game-probe PASS 27.
+  - Log 5 phút: 0 lỗi.
+  - `reconcile` sạch: 15.867 tài khoản, 705.869 giao dịch.
+- **Còn ghi nợ** (làn Sun Rồng báo): `AdminDefinerTests` chưa liệt kê `admin_ask_aviator_jackpot`. Bổ sung ở lần gộp sau.
+
 ## 2026-11-06 — Lead gộp đợt 6: Xèng (404), Keno (415, bước B–H), Slot lớn Thần Tài (204) vào `main`; dựng lại chuỗi nén P7b
 
 - **Yêu cầu của chủ dự án** (06/11): "Xem có game nào chưa gộp deploy xem", rồi "oke theo đề xuất":
