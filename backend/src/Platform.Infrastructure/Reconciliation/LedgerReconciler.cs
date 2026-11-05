@@ -577,6 +577,24 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.SunRongPopSharedEveryWalletOnItsColour, SunRongPopWalletsSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
+            // Kỳ Lân (LedgerReconciler.Qilin.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinEndedRoundEscrowIsEmpty, QilinEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinLiveRoundEscrowHoldsItsBets, QilinLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinPositionsEqualTheirBets, QilinPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundPaidEachPlayerItsReturn, QilinRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinGameKeepsItsSchedule, QilinScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundReturnedWhatItsGatesPay, QilinReturnSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinNoBetAfterTheClose, QilinBetAfterCloseSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundStartsWhereTheLastLeftTheQilin, QilinChainSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
             // Lô Đề (LedgerReconciler.LoDe.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)
                 .ConfigureAwait(false);

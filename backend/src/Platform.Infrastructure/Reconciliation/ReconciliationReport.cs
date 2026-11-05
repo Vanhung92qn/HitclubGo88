@@ -577,6 +577,33 @@ public enum ReconciliationCheck
     /// else (docs/THIET-KE-SUN-RONG.md §10; while the round keeps its bets).
     /// </summary>
     SunRongPopSharedEveryWalletOnItsColour,
+
+    /// <summary>A Kỳ Lân round settled or refunded has emptied its escrow (docs/THIET-KE-QILIN.md §8.6).</summary>
+    QilinEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Kỳ Lân round's escrow, its bets, its positions and its gate totals hold the same stakes.</summary>
+    QilinLiveRoundEscrowHoldsItsBets,
+
+    /// <summary>Every Kỳ Lân position is the sum of its player's bets in the round, every gate total the sum of the gate's bets.</summary>
+    QilinPositionsEqualTheirBets,
+
+    /// <summary>A settled Kỳ Lân round credited each player its stored return, a refunded one each stake, a live one nothing.</summary>
+    QilinRoundPaidEachPlayerItsReturn,
+
+    /// <summary>No Kỳ Lân round is still live past its settlement time and the grace.</summary>
+    QilinGameKeepsItsSchedule,
+
+    /// <summary>
+    /// A settled Kỳ Lân round returned each player its bets on the gates its stored stop wins at their multiples, x1.5 on a triple —
+    /// what the client was shown.
+    /// </summary>
+    QilinRoundReturnedWhatItsGatesPay,
+
+    /// <summary>No Kỳ Lân bet was placed at or after its round's betting deadline (closes_at).</summary>
+    QilinNoBetAfterTheClose,
+
+    /// <summary>Every Kỳ Lân round starts where the round numbered just before it left the qilin.</summary>
+    QilinRoundStartsWhereTheLastLeftTheQilin,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -599,6 +626,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.RongHoGameKeepsItsSchedule
         or ReconciliationCheck.AviatorGameKeepsItsSchedule
         or ReconciliationCheck.SunRongGameKeepsItsSchedule
+        or ReconciliationCheck.QilinGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule
