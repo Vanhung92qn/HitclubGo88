@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Họ slot cc30 "mitek" (chín bản): hợp đồng dây + thiết kế và plan, chờ chủ dự án duyệt (nhánh `game/cc30slot`, chưa có mã)
+
+- **Làn:** đợt 7, worktree `H:\game-cc30slot` cắt từ `origin/main` `aaf61d8`. Số cấp: V280–V289, dấu EF từ `20261106110000`, kiểu tài khoản 67, tham
+  chiếu 25.
+- **Tệp:** `docs/HOP-DONG-SLOT-CC30.md`, `docs/THIET-KE-SLOT-CC30.md` (14 câu hỏi kèm đề xuất, plan Na Tra B–K, thứ tự tám bản sau).
+- **Phát hiện chính:**
+  - Khung slot của `cc-common` (`r011/gameStateSlot.ts`) gửi tên lệnh **và** khoá rút gọn (`jg`, `ng`, `fg`, `fo`, `mg`; `tkn`, `sId`, `cId`).
+    Cổng cc30 hiện chỉ đọc `token`/`serviceId`/`commandId` (`Cc30Session.cs:233-243`), nên mọi lệnh slot đều bị bỏ.
+  - Bảng đổi khoá của client đổi cả hai chiều `cId`↔`commandId`, `bId`↔`betId`, `sId`↔`serviceId`, nên server phải gửi dạng rút gọn.
+  - Đơn vị là **phiên chơi** có `id` + phiên bản `v` tăng đúng 1 mỗi lệnh; lệch là client thoát game.
+  - Client trừ cược tại chỗ và tạm dừng nhãn ví tới khi phiên xong, nên server phải đẩy số dư. Tham chiếu 15 bị `LedgerBalancePublisher` bỏ qua.
+  - Mỗi bundle có `TutorialData*.json` là **khung thật của server cũ**. Năm phiên của Na Tra khớp từng số tiền:
+    - 243 cách: `(2×1×3)×10` xu × 2.500;
+    - Luyện Công: 19.920 xu × 2.500 = 49.800.000;
+    - Đại Chiến: mỗi Na Tra 108 xu.
+    Các phiên này dùng làm khung vàng và để kiểm luật thuần.
+- **Khảo sát tám bản** (hai agent đọc, điểm then chốt đã kiểm lại tận dòng):
+  - Tây Du dùng mã dịch vụ `"9956"`, Tứ Thần Thú `"9966"`, không theo số bundle.
+  - Ba bản có thang cược trong Config sai so với ảnh luật và TDATA.
+  - Bốn bản dùng respin `rg`.
+  - Bốn bản có trạng thái mang sang phiên sau theo mức cược.
+  - Frankenstein chạy ngăn xếp client `slotlib` riêng: đòi `nm` và nghe `jud`.
+  - Mỗi bản một bộ luật và bộ ô riêng.
+
 ## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy hũ Keno luôn". Nhánh `game/keno` `bbcdacc`: bước I `f5a6f28` + tài liệu.
