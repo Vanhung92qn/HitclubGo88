@@ -5,6 +5,44 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: chủ dự án duyệt Q1–Q14; Na Tra bước B (luật thuần + RTP) xong (nhánh `game/cc30slot`)
+
+- **Duyệt:** chủ dự án duyệt cả mười bốn câu theo cột "Đề xuất" của `THIET-KE-SLOT-CC30.md` §2.
+- **Tệp:**
+  - Phần chung của họ, `backend/src/Games.Slots/Cc30/`: `CoinBet` (và `BetLadder`), `Jackpots` (`JackpotTier`, `JackpotLadder`, `JackpotPop`),
+    `Ways` (`WaysTable`), `Cc30Slot` (`ICc30Slot`, `PlayCommand`, `Cc30SlotStep`, lệnh và cần gạt).
+  - Na Tra, `backend/src/Games.Slots/NaTra/`: `NaTraSymbols`, `NaTraLevel` (bảng của 5 mức nâng cấp), `NaTraSpin`, `JackpotPick` (Thiên Kiếp),
+    `FreeGame` (Đại Chiến), `TopUp` (Luyện Công), `NaTraGame` (máy phiên; trạng thái phiên và điều mỗi bước cho thấy là JSON riêng của bản, kho
+    giữ nguyên).
+  - Bài kiểm, `backend/tests/Games.Slots.Tests/`: `NaTraRecordedTests`, `NaTraRulesTests`, `NaTraRtpTests`, `Cc30TestRandom`.
+- **Nghiệp vụ:** quyết định chi tiết và bảng RTP ở `THIET-KE-SLOT-CC30.md` §3.1. Ba điểm rút từ bản ghi thật:
+  - Server cũ góp hũ 1% mỗi lượt trả tiền: MINI 0,5% · MINOR 0,2% · MAJOR 0,1% · GRAND 0,2%.
+  - Xanh lam tính cả xanh lá rơi cùng lượt.
+  - ≥ 3 Nguyên Thần cho đúng +3 lượt.
+- **Kiểm (hiện vật):**
+  - Năm phiên TDATA chạy lại qua `NaTraGame` thật, với dãy rút dựng sẵn để ra đúng ô của bản ghi, kể cả lưu và đọc JSON phiên. Kết quả khớp
+    **từng số**: `pl`, `wa`, `tsc`, `fa`, `ssi`, `s1`, `s2`, `bv`, `bMx`, `bpRe`, hũ và Thưởng Thêm 500.000.000.
+  - 26 bài luật, trong đó 40.000 phiên ngẫu nhiên chơi tới cuối: chỉ trả đúng thứ nó cho thấy, trạng thái JSON lưu–đọc không đổi.
+  - RTP tính chính xác bằng C#, độc lập với mô hình Python của làn, khớp tới 4 chữ số: 93,49–93,53% ở cả năm mức, hai lựa chọn lệch ≤ 0,03 điểm.
+  - Mô phỏng 20 triệu lượt mỗi mức đều trong 5σ (chi tiết §3.1).
+  - `GameRulesPurityTests`, `DependencyRulesTests` xanh.
+- **Đột biến** (đã khôi phục):
+  - M1: đếm Wild vào số Scatter mở màn chọn ⇒ 7 bài đỏ (mô phỏng cả 5 mức, bài lệnh admin, bài 40.000 phiên).
+  - M2: xanh lam cùng lượt cộng vào nhau ⇒ 7 bài đỏ (phiên ghi số 3, bài Luyện Công, mô phỏng cả 5 mức).
+- **Cạm bẫy và đánh đổi:**
+  - 🔴 `System.Random` có hạt (bộ sinh trừ kiểu cũ của .NET, `SeededRandom` dùng chung của `Games.Slots.Tests`) làm lệch mô phỏng dài.
+    - Ở 20 triệu lượt, phần dòng thắng thấp hơn số chính xác −1,8σ…−4,8σ ở cả năm mức. Với xoshiro256** và bộ sinh mật mã thì quanh 0.
+    - Bài thống kê của làn chuyển sang `Xoshiro` (tệp riêng). `SeededRandom` không sửa.
+    - **Báo lead:** các bài RTP của Mini Slot và Thần Tài dùng `SeededRandom`. Chạy mặc định (1 triệu lượt) chưa thấy ảnh hưởng, nhưng chạy dài
+      thì nên đổi.
+  - Luyện Công: lần dò đầu cho xanh lá ngang xanh lam, bàn kín 1 trong 160 phiên, Lam Hỏa chiếm 15–17% RTP.
+    - Sửa: xanh lá 2%, +1 SPIN 1,5%, xanh lam theo mức; Scatter giàu hơn ở 68–88 xu.
+    - Hai hướng đã thử và loại: chỉ giảm xanh lá; làm ô cuối khó rơi (muốn bù giá trị thì xanh lam phải 30%, bàn càng mau kín).
+    - Phần kín bàn ⇒ Lam Hỏa còn 3,3–5,2% RTP ở 38–88 xu: mầm GRAND gấp 2.300–5.300 lần một lượt.
+  - CA1716: `Continue` là từ khoá của VB ⇒ phương thức bước sau tên `Advance`.
+  - Thiên Kiếp chỉ xét khi lượt không vào màn chọn. Client chịu được cả hai cùng lượt, nhưng đường đó chưa ai thử; `bg` do server quyết.
+- **Tiếp:** bước C (V280, dấu `20261106110000_Cc30Slot`, kiểu 67, tham chiếu 25, công tắc 421 đóng).
+
 ## 2026-11-06 — Họ slot cc30 "mitek" (chín bản): hợp đồng dây + thiết kế và plan, chờ chủ dự án duyệt (nhánh `game/cc30slot`, chưa có mã)
 
 - **Làn:** đợt 7, worktree `H:\game-cc30slot` cắt từ `origin/main` `aaf61d8`. Số cấp: V280–V289, dấu EF từ `20261106110000`, kiểu tài khoản 67, tham

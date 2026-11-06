@@ -1,7 +1,8 @@
 # Thiết kế và plan — họ slot trên cổng cc30 ("mitek"): Na Tra (421) trước, rồi Ông Đồ (418) và bảy bản còn lại
 
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt) — cách server chạy chín bản slot "mitek" trên cổng cc30, các câu hỏi chờ chủ dự
-án chốt (§2) và plan từng bước có tiêu chí verify. **Chưa có mã; chờ duyệt.**
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy chín bản slot "mitek" trên cổng cc30, các câu hỏi chủ dự án đã chốt (§2) và
+plan từng bước có tiêu chí verify. **Chủ dự án duyệt Q1–Q14 theo đề xuất (2026-11-06).** Na Tra: bước B (luật thuần + RTP) xong, quyết định chi
+tiết ở §3.1; các bước C–K theo §11.
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md). Họ Slots: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md),
 [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Cổng cc30: [`THIET-KE-BACCARAT.md`](THIET-KE-BACCARAT.md) §3.1, [`THIET-KE-KENO.md`](THIET-KE-KENO.md)
@@ -27,7 +28,8 @@ Mục lục: 1 Tóm tắt · 2 Câu hỏi chờ chốt · 3 Luật Na Tra và RT
 
 ## 2. Câu hỏi chờ chốt
 
-Cột "Đề xuất" thành quyết định khi chủ dự án duyệt. Can thiệp (set kết quả, auto thua, hũ do admin) là hợp lệ, không hỏi lại.
+Chủ dự án duyệt cả mười bốn câu **theo cột "Đề xuất"** (2026-11-06): cột đó là quyết định. Can thiệp (set kết quả, auto thua, hũ do admin) là
+hợp lệ, không hỏi lại.
 
 | # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
 |---|---|---|---|
@@ -56,7 +58,7 @@ Cột "Đề xuất" thành quyết định khi chủ dự án duyệt. Can thi�
 1. 243 cách: mỗi ký hiệu trả tiền `S`, đếm số ô của `S` hoặc Wild ở từng cuộn từ cuộn 1, dừng ở cuộn đầu tiên không có; ≥ 3 cuộn ⇒ tiền =
    (tích số ô) × xu bảng trả × giá xu. Mỗi ký hiệu một dòng `pl` (hợp đồng §5). Wild không tự trả (bảng không có Wild).
 2. Scatter: đếm cả 15 ô; ≥ 6 ⇒ `fso [1,2]`; = 15 ⇒ nổ hũ (Q9).
-3. Có Wild ⇒ rút có vào Thiên Kiếp không (Q8); có ⇒ rút sẵn bàn và thứ tự lật.
+3. Có Wild **và lượt không vào màn chọn** ⇒ rút có vào Thiên Kiếp không (Q8); có ⇒ rút sẵn bàn và thứ tự lật (§3.1).
 4. Tiền bước 1 = dòng + hũ 15 Scatter (nếu có). `wsc`/`wsa` chỉ hiển thị.
 
 **Các bước sau** (thuần, trạng thái phiên đi vào và đi ra): `ChooseOption(opt)`, `FreeSpin(state, random)` (Đại Chiến), `TopUpSpin(state,
@@ -69,6 +71,66 @@ random)` (Luyện Công), `OpenCell(state, cell)` (Thiên Kiếp). Trạng thái
 tính từ tần suất × giá trị; Đại Chiến, Luyện Công mô phỏng (chuỗi Markov, ≥ 20 triệu phiên trả tiền kèm tính năng). Báo theo từng mức nâng
 cấp: dòng, Đại Chiến, Luyện Công (cho thấy hai lựa chọn ngang nhau), Thiên Kiếp, hũ góp + nổ, tổng ± 1σ; tần suất mỗi tính năng và mỗi tầng hũ.
 Trọng số và các xác suất là **dữ liệu**, chỉnh được không đổi logic.
+
+### 3.1 Quyết định chi tiết của bước B (2026-11-06)
+
+Mã: `backend/src/Games.Slots/Cc30/` (phần chung: `CoinBet`, `BetLadder`, `JackpotTier`, `JackpotLadder`, `WaysTable`, `ICc30Slot`) và
+`backend/src/Games.Slots/NaTra/` (`NaTraGame`, `NaTraLevel`, `NaTraSpin`, `JackpotPick`, `FreeGame`, `TopUp`). Bài kiểm:
+`NaTraRecordedTests` (5 phiên TDATA), `NaTraRulesTests`, `NaTraRtpTests` (`backend/tests/Games.Slots.Tests/`).
+
+**Rút từ nguồn (không phải lựa chọn):**
+
+- Góp hũ = **1% tổng cược của lượt trả tiền**, chia MINI 0,5% · MINOR 0,2% · MAJOR 0,1% · GRAND 0,2%. Nguồn: TDATA `trialJpl` ở cược "55" tăng
+  +1.100 / +440 / +220 / +440 mỗi lượt 220.000. Các bước sau không góp. Mỗi tầng làm tròn xuống; phần lẻ ở lại nhà cái (lượt rẻ nhất 200 chỉ
+  góp 1 vào MINI).
+- Xanh lam = Σ tím + Σ xanh lá (kể cả xanh lá rơi cùng lượt) + Σ xanh lam **các lượt trước**. Nguồn: TDATA phiên 3, khớp cả 6 bước (hai xanh
+  lam cùng lượt đều 2.988). Chữ hướng dẫn trong Config (`SCATTER_WIND`) nói gọn hơn; bản ghi thật thắng.
+- ≥ 3 Nguyên Thần ⇒ đúng **+3 lượt** (`FreeWriter9929.ts:109-132`); `fta` tăng theo.
+- `cOp` là chỉ số ô 0–14 (`MiniTable9929.initBoxes`), `bMx` đánh theo ô. Ô khoá gửi đúng giá trị khoá (33, 44, 55, 66, 77): client đếm theo giá
+  trị khi tự điền các ô chưa mở (`MiniTable9929.updateCurrentMatrix`).
+- Mã 7, 8, 9 = A, K, Q (sprite `staticSymbols/normal/7–9.png`), trả 5 / 9 / 12 xu (IMG 2; Config không có dòng này).
+
+**Lựa chọn của làn (client không quyết, không thấy):**
+
+- Mỗi ô rút độc lập theo bảng của cuộn (cuộn 1, 5 không có Wild). Mỗi mức nâng cấp một bộ bảng (`NaTraLevel`).
+- Thiên Kiếp chỉ xét khi lượt **có Wild và không vào màn chọn**. Client chịu được cả hai cùng lượt (`SlotGameWriter9929.ts:283-315`), nhưng đường
+  đó chưa ai thử; `bg` do server quyết. Cơ hội = số Wild × hệ số phần triệu của mức.
+- Hũ trúng của Thiên Kiếp rút theo trọng số của mức: 8–18 xu Xích Hỏa 85 · Tử Hỏa 15; từ 38 xu 160 · 34 · 5 · 1. Rồi xáo bàn 15 ô tới khi hũ
+  mở khoá đầu tiên đủ 3 ô là hũ đó; mọi thứ tự lật kết thúc ở hũ đó đều đồng khả năng. Ô khoá lật ra được nhưng không bao giờ trúng.
+- Thưởng Thêm **cộng dồn** (25 + 50 + 100, tối đa 175%), chỉ trả cho hũ trúng: phần trăm × mầm của hũ đó, nhà cái trả (`JackpotPop.Boost`).
+- 15 Scatter: nổ hũ cao của mức **và** mở màn chọn (vì ≥ 6).
+- Đại Chiến: mỗi Nguyên Thần một lần rút nổ hũ (phần triệu theo mức), dừng ở lần nổ đầu ⇒ tối đa một lần nổ mỗi lượt. Dải cách thắng phải có ít
+  nhất một ký hiệu thật (Nguyên Thần đứng riêng không trả) — luật chung của họ (`LinePays`).
+- Luyện Công: mỗi ô trống mỗi lượt rơi xanh lá 2% · +1 SPIN 1,5% · xanh lam theo mức (5,36–8,06%) · còn lại trống. Ô +1 SPIN trống lại sau lượt.
+  **Kín 15 ô thì Luyện Công dừng ngay** (không còn ô để rơi) và nổ hũ cao. Tiền trả ở lượt cuối.
+  Xanh lá ít vì một xanh lá chỉ thêm một phần tím mà chiếm một ô. Khi xanh lá ngang xanh lam, bàn kín và nổ Lam Hỏa tới 1 trong 160 phiên Luyện Công.
+  Hai hướng đã thử và loại: chỉ giảm xanh lá; làm ô cuối khó rơi (muốn bù giá trị thì xanh lam phải 30%, bàn càng mau kín).
+- Thứ tự dòng `pl` theo bảng trả. TDATA có thứ tự khác, nhưng client đọc từng dòng độc lập (`SlotUtils.convertPayLineAlways`).
+
+**RTP chính xác** (C# `NaTraRtpTests`, khớp mô hình Python của làn tới 4 chữ số). Hũ tính bằng mầm, cộng 1% góp hũ: phần hũ trả trên mầm đúng
+bằng phần đã góp.
+
+| Mức | Xu | Dòng | Đại Chiến | Luyện Công | Thiên Kiếp | Tổng nếu chọn ĐC / LC | Màn chọn | Thiên Kiếp | Kín bàn LC |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 8 | 57,52% | 30,03% | 30,04% | 4,94% | 93,50% / 93,51% | 1/223 | 1/1.189 | 1/2.500 |
+| 2 | 18 | 57,52% | 29,94% | 29,93% | 5,04% | 93,50% / 93,49% | 1/185 | 1/518 | 1/830 |
+| 3 | 38 | 57,50% | 29,99% | 30,00% | 5,02% | 93,51% / 93,52% | 1/161 | 1/1.188 | 1/625 |
+| 4 | 68 | 57,53% | 30,03% | 30,06% | 4,94% | 93,49% / 93,52% | 1/156 | 1/834 | 1/370 |
+| 5 | 88 | 57,55% | 30,08% | 30,06% | 4,90% | 93,53% / 93,50% | 1/159 | 1/897 | 1/435 |
+
+- Ở 38–88 xu, mầm Lam Hỏa gấp 2.300–5.300 lần một lượt cược. Phần hũ (tính bằng mầm, Thiên Kiếp gồm cả) chiếm 8,2–10,2% RTP khi luôn chọn
+  Luyện Công, trong đó "kín bàn ⇒ Lam Hỏa" là 3,3–5,2%; khi luôn chọn Đại Chiến là 5,6–6,3%. Đó là bản chất của luật in (IMG 7), không phải lỗi
+  bảng.
+- Lam Hỏa ở 88 xu nổ khoảng 1 trong 50 nghìn lượt nếu luôn chọn Luyện Công, khoảng 1 trong 115 nghìn nếu luôn chọn Đại Chiến.
+
+**Mô phỏng** (`NATRA_RTP_SPINS=20000000`: 20 triệu lượt trả tiền mỗi mức, 100 triệu tổng, cả hai lựa chọn chơi từ cùng một lần vào):
+- Phần dòng thắng lệch −0,6σ…+0,2σ quanh số chính xác (σ ≈ 0,04 điểm).
+- Phần không tính hũ của hai lựa chọn nằm trong ±1,8σ.
+- Tần suất màn chọn, Thiên Kiếp, số lượt Đại Chiến mỗi lần vào đều khớp.
+- Kiểm riêng từng tính năng (4 triệu phiên mỗi lần): Đại Chiến lệch ±0,8σ. Luyện Công gộp 20 triệu phiên lệch +1,45σ; kín bàn 1/516–1/523,
+  số chính xác 1/523.
+- 🔴 `System.Random` có hạt (bộ sinh trừ kiểu cũ của .NET) kéo phần dòng thắng xuống −1,8σ…−4,8σ ở **cả năm** mức. Bộ sinh mật mã và
+  xoshiro256** thì quanh 0. Các bài thống kê của làn dùng `Xoshiro` (`Cc30TestRandom.cs`). Tiền thật luôn dùng `RandomNumberGenerator`.
 
 ## 4. Kiến trúc
 
