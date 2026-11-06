@@ -408,12 +408,16 @@ public sealed partial class XiDachRoundStore
 
     /// <summary>
     /// A card for the player's hand — hand 0 at a public table, the hand whose turn it is at a solo one — while the round draws, the hand
-    /// open, and "chống non" has not drawn for it (<see cref="XiDachRefusal.AutoDrawn"/>, the client's 0039).
+    /// open, and "chống non" has not drawn for it (<see cref="XiDachRefusal.AutoDrawn"/>, the client's 0039). The same command again — the
+    /// client resends it under its id while no answer came — is the card drawn already: done, and no second card.
     /// </summary>
-    public Task<XiDachAnswer> DrawAsync(long roundId, long playerId, int handNo, IRandomSource random, CancellationToken cancellationToken)
+    public Task<XiDachAnswer> DrawAsync(long roundId, long playerId, int handNo, string commandId, IRandomSource random, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(random);
-        return CommandAsync(
+        return MoveAsync(
+            roundId,
+            playerId,
+            commandId,
             async (sql, token) =>
             {
                 var (table, round, clock, hand) = await OpenHandAsync(sql, roundId, playerId, handNo, token).ConfigureAwait(false);
@@ -430,6 +434,7 @@ public sealed partial class XiDachRoundStore
                 var card = Deck.Draw(AllCards(round), random);
                 var drawn = hand with { Cards = [.. hand.Cards, card] };
                 await WriteHandAsync(sql, roundId, hand, drawn, token).ConfigureAwait(false);
+                await WriteMoveAsync(sql, roundId, playerId, commandId, MoveDraw, hand.Key.HandNo, token).ConfigureAwait(false);
                 await AfterHandAsync(sql, round, Replace(round.Hands, drawn), clock, XiDachClock.SoloAfterDraw, token).ConfigureAwait(false);
                 await BumpAsync(sql, table.Id, token).ConfigureAwait(false);
                 return XiDachAnswer.Done;
@@ -437,9 +442,15 @@ public sealed partial class XiDachRoundStore
             cancellationToken);
     }
 
-    /// <summary>The player stands ("dằn") — hand 0 at a public table, the hand whose turn it is at a solo one.</summary>
-    public Task<XiDachAnswer> StandAsync(long roundId, long playerId, CancellationToken cancellationToken) =>
-        CommandAsync(
+    /// <summary>
+    /// The player stands ("dằn") — hand 0 at a public table, the hand whose turn it is at a solo one. The same command again is the stand
+    /// made already: done.
+    /// </summary>
+    public Task<XiDachAnswer> StandAsync(long roundId, long playerId, string commandId, CancellationToken cancellationToken) =>
+        MoveAsync(
+            roundId,
+            playerId,
+            commandId,
             async (sql, token) =>
             {
                 var (table, round, clock, hand) = await OpenHandAsync(sql, roundId, playerId, null, token).ConfigureAwait(false);
@@ -450,11 +461,61 @@ public sealed partial class XiDachRoundStore
 
                 var stood = hand with { Stood = true };
                 await WriteHandAsync(sql, roundId, hand, stood, token).ConfigureAwait(false);
+                await WriteMoveAsync(sql, roundId, playerId, commandId, MoveStand, hand.Key.HandNo, token).ConfigureAwait(false);
                 await AfterHandAsync(sql, round, Replace(round.Hands, stood), clock, XiDachClock.SoloAfterStand, token).ConfigureAwait(false);
                 await BumpAsync(sql, table.Id, token).ConfigureAwait(false);
                 return XiDachAnswer.Done;
             },
             cancellationToken);
+
+    private const short MoveDraw = 1;
+    private const short MoveStand = 2;
+
+    /// <summary>
+    /// A draw or a stand under the round's table lock: a command id of the wrong form is refused, one applied already is done —
+    /// before the round's phase is looked at, which has moved on since — and anything else is <paramref name="apply"/>'s.
+    /// </summary>
+    private Task<XiDachAnswer> MoveAsync(long roundId, long playerId, string commandId, Func<Sql, CancellationToken, Task<XiDachAnswer>> apply, CancellationToken cancellationToken)
+    {
+        if (!CommandIdForm().IsMatch(commandId ?? string.Empty))
+        {
+            return Task.FromResult(XiDachAnswer.Refused(XiDachRefusal.BadRequest));
+        }
+
+        return CommandAsync(
+            async (sql, token) =>
+            {
+                if (await LockRoundTableAsync(sql, roundId, token).ConfigureAwait(false) is null)
+                {
+                    return XiDachAnswer.Refused(XiDachRefusal.WrongPhase);
+                }
+
+                await using (var seen = sql("SELECT EXISTS (SELECT 1 FROM game.xidach_move WHERE round_id = $1 AND player_id = $2 AND command_id = $3)"))
+                {
+                    seen.Parameters.Add(Bigint(roundId));
+                    seen.Parameters.Add(Bigint(playerId));
+                    seen.Parameters.Add(Text(commandId!));
+                    if (await seen.ExecuteScalarAsync(token).ConfigureAwait(false) is true)
+                    {
+                        return XiDachAnswer.Done;
+                    }
+                }
+
+                return await apply(sql, token).ConfigureAwait(false);
+            },
+            cancellationToken);
+    }
+
+    private static async Task WriteMoveAsync(Sql sql, long roundId, long playerId, string commandId, short kind, int handNo, CancellationToken cancellationToken)
+    {
+        await using var write = sql("INSERT INTO game.xidach_move (round_id, player_id, command_id, kind, hand_no) VALUES ($1, $2, $3, $4, $5)");
+        write.Parameters.Add(Bigint(roundId));
+        write.Parameters.Add(Bigint(playerId));
+        write.Parameters.Add(Text(commandId));
+        write.Parameters.Add(Smallint(kind));
+        write.Parameters.Add(Smallint((short)handNo));
+        await write.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// "Chống non" at a public table, from the round's <c>auto_draw_at</c>: every open hand whose player turned it on and is under its

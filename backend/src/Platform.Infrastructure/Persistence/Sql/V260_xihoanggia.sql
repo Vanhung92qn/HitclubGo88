@@ -13,7 +13,7 @@
 --     starts the dealer's phase later (assert-only trigger)
 --   * at most one live round (1, 2 or 3) per table; game numbers are unique per game                   (partial unique index, UNIQUE)
 --   * hands are dealt with their round (2), take cards only while it draws and never lose one, stand once; the cards they were
---     checked against are written once (triggers)
+--     checked against are written once (triggers); a draw or a stand is applied once for its command id         (PRIMARY KEY)
 --   * bets and positions are written only while their round takes bets; a position's result is written once, at the settlement
 --     (triggers); a bet names a gate of the client's four and, for a cross bet, another player's hand 0 (CHECK)
 --   * a player sits at one table of the game at a time                                                 (partial unique index)
@@ -373,6 +373,22 @@ CREATE TRIGGER trg_xidach_hand_assert_update
     BEFORE UPDATE ON game.xidach_hand
     FOR EACH ROW EXECUTE FUNCTION game.xidach_hand_assert_update();
 
+-- A draw or a stand the client sent, by its command id. The client sends a command again - the same id - while no answer came
+-- (a public draw or stand up to 100 times, GameState3966.ts:718-732): a second card for one command is a card the player never asked
+-- for. The command is written in the transaction that applies it; found here, it is applied already and nothing more is done.
+CREATE TABLE game.xidach_move (
+    round_id    bigint      NOT NULL REFERENCES game.xidach_round (id),
+    player_id   bigint      NOT NULL REFERENCES identity.player (id),
+    command_id  text        NOT NULL,
+    -- 1 draw - 2 stand; the hand it was for.
+    kind        smallint    NOT NULL,
+    hand_no     smallint    NOT NULL,
+    made_at     timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (round_id, player_id, command_id),
+    CONSTRAINT ck_xidach_move_command CHECK (command_id ~ '^[A-Za-z0-9_-]{1,64}$'),
+    CONSTRAINT ck_xidach_move_kind CHECK (kind IN (1, 2) AND hand_no BETWEEN 0 AND 2)
+);
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Positions and bets
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -557,3 +573,6 @@ GRANT INSERT (round_id, player_id, stake) ON game.xidach_round_player TO platfor
 GRANT UPDATE (stake, returned, extra_due, extra_paid) ON game.xidach_round_player TO platform_app;
 
 GRANT INSERT (round_id, player_id, login_id, command_id, hand_no, gate, target_id, total, amount) ON game.xidach_bet TO platform_app;
+
+GRANT SELECT ON game.xidach_move TO platform_app;
+GRANT INSERT (round_id, player_id, command_id, kind, hand_no) ON game.xidach_move TO platform_app;

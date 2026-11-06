@@ -225,14 +225,44 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         await world.DealAsync(lease, round, new ScriptedDeck("9C", "9B", "7R", "6R"), Ct);
 
         // Not in phase 7 yet: the cards are still flying.
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await world.Store.StandAsync(round, player.Id, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await world.Store.StandAsync(round, player.Id, Command(), Ct));
 
         await world.DrawingAsync(round, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Ct));
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, player.Id, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, player.Id, Command(), Ct));
 
         var stood = await world.RoundAsync(round, Ct);
         Assert.Equal(stood.DrawAt + XiDachClock.DrawEarliestEnd, stood.HostAt);
+    }
+
+    [Fact]
+    public async Task A_draw_or_a_stand_sent_again_under_its_id_is_applied_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        await world.BetAsync(round, table, player, "c1", MainBet(5_000));
+
+        // 2♥ 3♦, then a 4♠ for the draw; a second card would have to come from a script that has none.
+        var deck = new ScriptedDeck("2C", "9B", "3R", "6R", "4B");
+        await world.DealAsync(lease, round, deck, Ct);
+        await world.DrawingAsync(round, Ct);
+
+        // The client resends a public draw up to 100 times under one id while it hears nothing (GameState3966.ts:718-732).
+        var draw = Command();
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, 0, draw, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, 0, draw, deck, Ct));
+        Assert.Equal(["2C", "3R", "4B"], (await world.RoundAsync(round, Ct)).Hands.Single().Cards.Select(c => c.Code));
+
+        var stand = Command();
+        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, stand, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, stand, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, player.Id, Command(), Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.BadRequest), await world.Store.DrawAsync(round, player.Id, 0, "no such id", deck, Ct));
+        Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_move WHERE round_id = {round}"));
     }
 
     [Fact]
@@ -264,9 +294,9 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.True(drawn.AutoDrawn);
 
         // The rules image: once the system draws, the player draws no more (the client's 0039) — it may still stand.
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.AutoDrawn), await world.Store.DrawAsync(round, a.Id, 0, deck, Ct));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, b.Id, 0, deck, Ct));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, a.Id, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.AutoDrawn), await world.Store.DrawAsync(round, a.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, b.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, a.Id, Command(), Ct));
         Assert.Equal(0, await world.Store.AutoDrawAsync(lease, round, deck, Ct));
         Assert.Equal(0, deck.Left);
     }
@@ -296,10 +326,10 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         var deck = new ScriptedDeck("8B", "MH", "9C", "9B", "8C", "7R", "5H", "6R", "2C", "4H");
         await world.DealAsync(lease, round, deck, Ct);
         await world.DrawingAsync(round, Ct);
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, c.Id, 0, deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, c.Id, 0, Command(), deck, Ct));
         foreach (var player in new[] { a, b, c })
         {
-            Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Ct));
+            Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));
         }
 
         await world.PlanAsync(lease, round, deck, Ct);
@@ -407,8 +437,8 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(dealt.DrawAt + XiDachClock.SoloTurn, dealt.TurnEndsAt);
 
         await world.DrawingAsync(round, Ct);
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 1, deck, Ct));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, 0, deck, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 1, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, player.Id, 0, Command(), deck, Ct));
         Assert.False(await world.Store.EndSoloTurnAsync(lease, round, deck, Ct));
 
         await world.ShiftAsync(round, TimeSpan.FromSeconds(10), Ct);
@@ -419,8 +449,8 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.True(middle is { AutoDrawn: true, Stood: true });
         Assert.Equal(1, moved.TurnHand);
 
-        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 0, deck, Ct));
-        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn), await world.Store.DrawAsync(round, player.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));
         var stood = await world.RoundAsync(round, Ct);
         Assert.Null(stood.TurnHand);
         Assert.True(stood.HostAt < moved.HostAt);

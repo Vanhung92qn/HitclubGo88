@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia: rút/dằn gửi lại chỉ áp một lần (vá bước D, trước khi gộp)
+
+- **Lỗi bắt được khi đọc lại hợp đồng §3 để viết khung:** client gửi lại lệnh rút/dằn bàn chung **tới 100 lần cùng `commandId`** khi chưa
+  nghe trả lời (`GameState3966.ts:718-732`; `private-draw-card` 3 lần). Kho `50bfb09` rút lá mới cho mỗi lần gửi lại ⇒ một lần mạng chập
+  chờn là một lá người chơi không hề xin (tay 20 có thể thành quắc).
+- **Vá:** bảng `game.xidach_move` (khoá chính `round_id, player_id, command_id`; chỉ `INSERT` cho `platform_app`) trong V260 (chưa gộp, chưa
+  deploy nên sửa thẳng tệp). `DrawAsync`/`StandAsync` nhận `commandId`: dưới khoá dòng bàn, lệnh đã ghi ⇒ "xong" ngay (trước mọi kiểm pha,
+  vì pha đã đi tiếp); áp lần đầu thì ghi lệnh trong cùng giao dịch. Nén P7b (bước H) phải xoá cả bảng này.
+- **Test:** `A_draw_or_a_stand_sent_again_under_its_id_is_applied_once` (gửi lại rút ⇒ vẫn 3 lá; gửi lại dằn ⇒ "xong"); 29/29 bài PG xanh.
+  **Đột biến 13** (bỏ kiểm "đã áp") ⇒ bài đó đỏ; khôi phục từng byte.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước D: lược đồ V260 + kho tiền `XiDachRoundStore` (làm trước bước C)
 
 - **Đổi thứ tự C ↔ D:** góc nhìn từng người (bước C) dựng từ ảnh chụp bàn mà kho trả ra ⇒ kho trước. Nội dung hai bước không đổi.

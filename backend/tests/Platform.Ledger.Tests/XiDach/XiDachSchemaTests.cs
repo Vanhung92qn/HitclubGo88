@@ -172,7 +172,7 @@ public sealed class XiDachSchemaTests(PostgresFixture fixture)
         var round = await world.BettingAsync(lease, table, Ct);
         Assert.True((await world.BetAsync(round, table, player, "bet-1", MainBet(5_000))).IsDone);
 
-        foreach (var name in new[] { "xidach_table", "xidach_seat", "xidach_setting", "xidach_round", "xidach_hand", "xidach_round_player", "xidach_bet" })
+        foreach (var name in new[] { "xidach_table", "xidach_seat", "xidach_setting", "xidach_round", "xidach_hand", "xidach_round_player", "xidach_bet", "xidach_move" })
         {
             await AssertRefusedAsync(db, "42501", $"DELETE FROM game.{name}");
         }
