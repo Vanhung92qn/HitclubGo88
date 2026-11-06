@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn D7: đối soát + nén P7b một buổi chơi Avenger (nhánh `game/bigslot`)
+
+- **Việc:** không đổi mã: đối soát và chuỗi nén đọc lượt 218 như mọi dòng `slot_spin`. `AvengerSession` (khuôn `ThuyCungSession`), chơi qua kho thật:
+  - lượt trả tiền mở sáu viên đá;
+  - 3 Free ⇒ 5 lượt miễn phí, chơi ba lượt: sáu viên đá, nổ J · W · J · W · J trên cột Wild phủ, không gì — còn 2.
+- **Bài mới:**
+  - `BigSlotReconciliationTests`: buổi chơi đối soát sạch, kèm chứng cứ đã thấy dữ liệu (`5|3|2|1`: 5 lượt, 3 miễn phí, 2 vòng đá, 1 nổ; còn 2 lượt).
+    Sửa tay một dòng thì đúng phép kiểm của nó báo: `bonus_won` + 1 của lượt miễn phí có vòng đá ⇒ `SlotSpinMovedWhatItSays`; `free_spins_left` + 1 ⇒
+    `SlotFreeSpinsFollowTheirSpins`.
+  - `BigSlotCompactionTests`: 40 ngày sau, các lượt 218 nén trọn trừ lượt mới nhất của game. Không số dư, không số trọn đời nào đổi; quyền 2 lượt miễn
+    phí còn nguyên; chuỗi còn lại đối soát như trước.
+- **Kiểm:** 4/4.
+
+---
+
 ## 2026-11-06 — Slot lớn D6: REST Avenger — lịch sử cược, lịch sử hũ, lịch sử hồ sơ (nhánh `game/bigslot`)
 
 - **Việc:** `HistoryWords` thêm 218: tên **"Avenger"**, mã **`AV`** (AV13). Lịch sử cược và lịch sử hũ dùng nguyên kho của họ
