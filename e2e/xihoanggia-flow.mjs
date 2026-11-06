@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import { createCc30Decoder } from './sicbo-frames.mjs';
 
 const XI = 422;
@@ -36,7 +37,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const phaseOf = (data) => Number(String(data?.cs ?? '').split(':')[0]);
 const STATES = new Set(['state-updated', 'pbt', 'psb', 'cb', 'pdc', 'png', 'mst']);
 
-class Recorder {
+export class Recorder {
   constructor(dir) {
     this.dir = dir;
     this.started = Date.now();
@@ -88,7 +89,7 @@ class Recorder {
   }
 }
 
-function psql(sql) {
+export function psql(sql) {
   const pg = process.env.E2E_PSQL ?? 'psql';
   const run = spawnSync(pg, [process.env.E2E_PG, '-Atc', sql], { encoding: 'utf8' });
   if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
@@ -96,7 +97,7 @@ function psql(sql) {
 }
 
 // The page's own helpers, on the client's components.
-function pageHelpers() {
+export function pageHelpers() {
   const RealWebSocket = window.WebSocket;
   const sockets = [];
   function Tracked(url, protocols) {
@@ -204,7 +205,7 @@ function pageHelpers() {
   };
 }
 
-function attach(page, rec) {
+export function attach(page, rec) {
   page.on('pageerror', (e) => rec.pageErrors.push({ atMs: rec.now(), text: `${e.name}: ${e.message}`.slice(0, 600) }));
   page.on('console', (m) => {
     const text = m.text();
@@ -234,7 +235,7 @@ function attach(page, rec) {
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
 }
 
-async function waitFor(page, predicate, arg, timeoutMs) {
+export async function waitFor(page, predicate, arg, timeoutMs) {
   try {
     await page.waitForFunction(predicate, arg, { timeout: timeoutMs, polling: 100 });
     return true;
@@ -256,7 +257,7 @@ async function betOnce(page, rec, label) {
   return rec.step(`${label}: the main bet is sent (${request?.ev ?? 'nothing'})`, tapped && request, { tapped });
 }
 
-function money(playerId) {
+export function money(playerId) {
   return {
     balance: Number(psql(`SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = ${playerId}`)),
     rounds: psql(`SELECT string_agg(r.gn || ':' || r.status || ':' || p.stake || ':' || coalesce(p.returned - p.extra_paid, -1), ',' ORDER BY r.id)
@@ -264,12 +265,15 @@ function money(playerId) {
   };
 }
 
-async function shot(page, rec, name) {
+export async function shot(page, rec, name) {
   await page.screenshot({ path: path.join(rec.dir, `${name}.png`) });
 }
 
-/** One round from its betting phase to its end at the table the page is at: a chip, the main bet, a stand; checked against the database. */
-async function playRound(page, rec, playerId, label, { solo = false, drop = false } = {}) {
+/**
+ * One round from its betting phase to its end at the table the page is at: a chip, the main bet, a stand; checked against the database.
+ * stand: false — a round whose hands have no turn (a natural at the deal) is only watched to its end. Its game number on success, else false.
+ */
+export async function playRound(page, rec, playerId, label, { solo = false, drop = false, stand = true } = {}) {
   const betting = await rec.state((d) => phaseOf(d) === 4, rec.now(), ROUND_MS);
   if (!rec.step(`${label}: bets open (phase 4)`, betting)) return false;
   const gn = String(betting.data.gn ?? '').replace('#', '');
@@ -305,10 +309,12 @@ async function playRound(page, rec, playerId, label, { solo = false, drop = fals
   await shot(page, rec, `${label}-drawing`);
   const atlas = await page.evaluate(() => window.__xd.atlasSprites());
   rec.step(`${label}: the card atlas is there, its 53 frames (client patch: cards.png)`, atlas.frames === 53 && atlas.sprites > 0, atlas);
-  const standSince = rec.now();
-  for (let i = 0; i < 20 && !(await page.evaluate(() => window.__xd.stand())); i++) await sleep(250);
-  rec.step(`${label}: "Dằn" sent`, await rec.next('out', 'client-stop-draw-card-request', null, standSince, STEP_MS),
-    rec.messages.filter((m) => m.direction === 'out' && m.atMs >= standSince).map((m) => m.ev));
+  if (stand) {
+    const standSince = rec.now();
+    for (let i = 0; i < 20 && !(await page.evaluate(() => window.__xd.stand())); i++) await sleep(250);
+    rec.step(`${label}: "Dằn" sent`, await rec.next('out', 'client-stop-draw-card-request', null, standSince, STEP_MS),
+      rec.messages.filter((m) => m.direction === 'out' && m.atMs >= standSince).map((m) => m.ev));
+  }
 
   const finished = await rec.state((d) => ofThisRound(d) && phaseOf(d) >= 10, since, ROUND_MS);
   if (!rec.step(`${label}: the round ends (phase 10)`, finished)) return false;
@@ -317,11 +323,13 @@ async function playRound(page, rec, playerId, label, { solo = false, drop = fals
   const after = money(playerId);
   const row = after.rounds.split(',').find((r) => r.startsWith(`${gn}:`));
   const [, status, stake, back] = (row ?? '').split(':').map(Number);
-  rec.step(`${label}: settled in the database, the stake and what came back`, status === 4 && stake === CHIP && back >= 0, { row });
-  return true;
+  // What came back less what a double loss took: never below minus the stake — the extra a double loss asks is the stake once more (Q10).
+  rec.step(`${label}: settled in the database, the stake and what came back`, status === 4 && stake === CHIP && back >= -stake, { row });
+  return Number(gn);
 }
 
-async function run(page, rec, player) {
+/** Signs up from the lobby and opens Xì Hoàng Gia: the player's id and the public tables the game listed (tl), or null. */
+export async function enterGame(page, rec, player) {
   await page.goto(process.env.BASE_URL, { waitUntil: 'commit', timeout: BOOT_MS });
   if (!rec.step('the lobby is ready, logged out', await waitFor(page, () => {
     const s = window.__xd && window.__xd.lobbyState();
@@ -357,6 +365,13 @@ async function run(page, rec, player) {
   if (!rec.step('the rooms are on screen (RoomItem3966)', await waitFor(page, (n) => window.__xd.rooms().length >= n, 6, JOIN_MS), await page.evaluate(() => window.__xd.rooms()))) return;
   await page.evaluate(() => window.__xd.closePopups());
   await shot(page, rec, 'lobby');
+  return { playerId, tables };
+}
+
+async function run(page, rec, player) {
+  const entered = await enterGame(page, rec, player);
+  if (!entered) return;
+  const { playerId, tables } = entered;
 
   // ---- A public table: the second room (the first plays with nobody).
   const tableId = tables[1];
@@ -454,4 +469,7 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-await main();
+// Run as a script; imported (e2e/xihoanggia-steer.mjs), it only lends its pieces.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+
+export { CHIP, XI, phaseOf, sleep, STEP_MS, ROUND_MS, JOIN_MS, BOOT_MS };

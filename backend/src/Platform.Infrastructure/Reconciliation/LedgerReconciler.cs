@@ -600,6 +600,20 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.QilinPopSharedEveryWalletOnItsGate, QilinPopWalletsSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
+            // The cc30 slot family (LedgerReconciler.Cc30Slot.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotStepMovedAsItSays, Cc30SlotStepSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotSessionHasOnlyItsSteps, Cc30SlotStrangerSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotStepsLeadToTheSession, Cc30SlotStepsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions, Cc30SlotPoolMovesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolHoldsItsSeed, Cc30SlotPoolSeedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovedByItsTier, Cc30SlotPoolTierSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
             // Lô Đề (LedgerReconciler.LoDe.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)
                 .ConfigureAwait(false);
@@ -755,6 +769,7 @@ public sealed partial class LedgerReconciler(
             // request sent again after its round was compacted opened (LedgerReconciler.Compaction.cs).
             await CollectNoticesAsync(connection, transaction, ClosedSwitchSql, notices, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, OrphanEscrowNoticeSql, notices, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, Cc30SlotWaitingNoticeSql, notices, cancellationToken).ConfigureAwait(false);
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }

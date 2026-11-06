@@ -91,6 +91,21 @@ internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets
         }
     }
 
+    /// <summary>
+    /// The sockets with this channel's namespace open: whom a message of the channel reaches. A client back on a new socket opens its
+    /// channels again by itself (socket.io reconnects every namespace of its manager), whatever it sends or does not send to its games.
+    /// </summary>
+    public IReadOnlyList<Cc30Session> Listening(string namespaceName)
+    {
+        Cc30Session[] all;
+        lock (_lock)
+        {
+            all = [.. _sessions];
+        }
+
+        return [.. all.Where(session => session.HasOpened(namespaceName))];
+    }
+
     private Cc30Session[] Of(Func<Cc30Session, bool> match)
     {
         lock (_lock)

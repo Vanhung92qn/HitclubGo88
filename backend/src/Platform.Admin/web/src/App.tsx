@@ -13,6 +13,7 @@ import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
 import XengPage from './Xeng'
 import SicboPage from './Sicbo'
+import XiDachPage from './XiDach'
 import KenoPage from './Keno'
 import AviatorPage from './Aviator'
 import SunRongPage from './SunRong'
@@ -253,7 +254,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'xidach' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -263,6 +264,7 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'rongho', label: 'Rồng Hổ', icon: 'target' },
   { view: 'trenduoi', label: 'Trên Dưới', icon: 'target' },
   { view: 'sicbo', label: 'Sicbo', icon: 'cube' },
+  { view: 'xidach', label: 'Xì Hoàng Gia', icon: 'cube' },
   { view: 'baccarat', label: 'Baccarat', icon: 'cube' },
   { view: 'roulette', label: 'Roulette', icon: 'target' },
   { view: 'xeng', label: 'Xèng', icon: 'cube' },
@@ -550,6 +552,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <MiniSlotPage onExpired={onSignedOut} />
           ) : view === 'sicbo' ? (
             <SicboPage onExpired={onSignedOut} />
+          ) : view === 'xidach' ? (
+            <XiDachPage onExpired={onSignedOut} />
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}

@@ -198,7 +198,8 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         }
 
         // 🔴 The other's line: its count, never its codes, until it is turned over (isShowCards, field 11).
-        var hidden = anFrames.Select(frame => frame["ps"]!.GetValue<string>().Split(',').Select(line => line.Split(':')).Single(line => line[0] == binhId))
+        // A frame An was sent before Bình sat down has no line of Bình's: only the frames that have one are looked at.
+        var hidden = anFrames.SelectMany(frame => frame["ps"]!.GetValue<string>().Split(',').Select(line => line.Split(':')).Where(line => line[0] == binhId))
             .Where(line => line[11] == "0")
             .ToList();
         Assert.NotEmpty(hidden);

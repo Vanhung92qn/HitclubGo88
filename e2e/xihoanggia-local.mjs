@@ -16,7 +16,12 @@
 //   E2E_OPENSSL         openssl (default on the PATH): the site's throwaway certificate; the API and the cc30 config refuse anything but https, as on the VPS
 //   E2E_KEEP            1: leave the hosts running at the end of the flow, for a person to look at it
 //   E2E_SIGNUP_GRANT    what a new player is given (default 10,000,000); the flow reads the same variable
+//   E2E_ADMIN           1: the admin host too, behind an https origin of its own (its cookies are __Host-), its SPA from backend/src/Platform.Admin/web/dist
+//                       (npm run build first), an admin bootstrapped with a password and TOTP made for the run; the flow is then e2e/xihoanggia-steer.mjs
+//                       (docs/THIET-KE-XI-HOANG-GIA.md §18, step J4): the admin page sets the dealer's outcome, the client plays the round.
+// The game host's sign-up is CLOSED (the lab gate: the admin's levers run, Sicbo's runner does the same); the API's is open, for the flow to sign up.
 import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -44,6 +49,10 @@ const HOST_PORT = 18422;
 // The worker serves its health too: on Kestrel's default port (5000) it dies at its start when something else holds it, and with it the outbox relay — no
 // balance reaches a socket (wallet-updated) after a bet. Its own port, and the run fails when any host stops before the flow is over.
 const WORKER_PORT = 18423;
+// The admin host and the https origin in front of it.
+const ADMIN_PORT = 18424;
+const ADMIN_SITE_PORT = 18425;
+const ADMIN = process.env.E2E_ADMIN === '1';
 
 const admin = new URL(adminUrl);
 const adminAt = (database) => {
@@ -122,8 +131,31 @@ if (open !== 't') throw new Error(`the switch reads ${open}`);
 
 // ---- The hosts.
 start('Platform.Api', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}` });
-start('Platform.GameHost', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}` });
+start('Platform.GameHost', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false' });
 start('Platform.Worker', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${WORKER_PORT}` });
+
+// ---- The admin host: its own role, a TOTP key and an admin made for this run alone, never written anywhere but this process.
+const adminUser = 'xidachadmin';
+const adminPassword = crypto.randomBytes(18).toString('base64url');
+let otpauth = '';
+if (ADMIN) {
+  const webroot = path.join(backend, 'src', 'Platform.Admin', 'web', 'dist');
+  if (!fs.existsSync(path.join(webroot, 'index.html'))) throw new Error(`no admin SPA at ${webroot}: npm run build there first`);
+  const adminEnv = {
+    ...process.env,
+    ...common,
+    ConnectionStrings__Platform: connection('backoffice_app', backofficePassword),
+    Admin__TotpKey: crypto.randomBytes(32).toString('hex'),
+    Identity__RegistrationOpen: 'false',
+    ASPNETCORE_WEBROOT: webroot,
+  };
+  const made = spawnSync('dotnet', [dll('Platform.Admin'), '--bootstrap-admin', adminUser, 'Xi Dach Admin'], {
+    input: `${adminPassword}\n`, encoding: 'utf8', cwd: path.dirname(dll('Platform.Admin')), env: adminEnv, maxBuffer: HOST_OUTPUT_LIMIT,
+  });
+  otpauth = (made.stdout ?? '').split(/\r?\n/).find((line) => line.startsWith('otpauth://')) ?? '';
+  if (made.status !== 0 || !otpauth) throw new Error(`the admin bootstrap failed (${made.status}): ${(made.stderr ?? '').slice(-800)}`);
+  start('Platform.Admin', { ...adminEnv, ASPNETCORE_URLS: `http://127.0.0.1:${ADMIN_PORT}` });
+}
 
 // ---- What Caddy does.
 const TYPES = {
@@ -206,6 +238,22 @@ site.on('upgrade', (request, socket, head) => {
 });
 await new Promise((resolve) => site.listen(SITE_PORT, '127.0.0.1', resolve));
 
+// The admin's own origin, as Caddy gives it one on the VPS: every path to the admin host, told it came over https.
+const adminSite = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(certificate) }, (request, response) => {
+  const proxied = http.request(
+    { host: '127.0.0.1', port: ADMIN_PORT, path: request.url, method: request.method, headers: { ...request.headers, 'x-forwarded-proto': 'https', 'x-forwarded-for': '127.0.0.1' } },
+    (answer) => {
+      response.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(response);
+    });
+  proxied.on('error', () => {
+    response.writeHead(502);
+    response.end();
+  });
+  request.pipe(proxied);
+});
+if (ADMIN) await new Promise((resolve) => adminSite.listen(ADMIN_SITE_PORT, '127.0.0.1', resolve));
+
 async function ready(port, pathname) {
   for (let i = 0; i < 240; i++) {
     const code = await new Promise((resolve) => {
@@ -226,11 +274,18 @@ async function ready(port, pathname) {
 }
 
 let code = 1;
-if (!await ready(API_PORT, '/health/live') || !await ready(HOST_PORT, '/health/live') || !await ready(WORKER_PORT, '/health/live')) {
+if (!await ready(API_PORT, '/health/live') || !await ready(HOST_PORT, '/health/live') || !await ready(WORKER_PORT, '/health/live')
+    || (ADMIN && !await ready(ADMIN_PORT, '/health/live'))) {
   console.error(`a host did not come up: see ${logs}`);
 } else {
-  const flowEnv = { ...process.env, BASE_URL: `${SITE}/`, E2E_PG: adminAt(DATABASE), E2E_PSQL: psql };
-  const flow = spawn('node', [path.join(here, 'xihoanggia-flow.mjs')], { stdio: 'inherit', cwd: here, env: flowEnv });
+  const flowEnv = {
+    ...process.env,
+    BASE_URL: `${SITE}/`,
+    E2E_PG: adminAt(DATABASE),
+    E2E_PSQL: psql,
+    ...(ADMIN ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth } : {}),
+  };
+  const flow = spawn('node', [path.join(here, ADMIN ? 'xihoanggia-steer.mjs' : 'xihoanggia-flow.mjs')], { stdio: 'inherit', cwd: here, env: flowEnv });
   code = await new Promise((resolve) => flow.on('exit', resolve));
 }
 
@@ -244,5 +299,6 @@ if (process.env.E2E_KEEP === '1') {
 } else {
   stopAll();
   site.close();
+  adminSite.close();
   process.exit(code);
 }

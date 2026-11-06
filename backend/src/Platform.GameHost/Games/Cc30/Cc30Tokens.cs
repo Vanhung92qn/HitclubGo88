@@ -32,6 +32,7 @@ internal sealed class Cc30Tokens(string token, TimeProvider time)
     private readonly Lock _lock = new();
     private string _current = token;
     private string? _previous;
+    private string? _pinned;
     private long _renewedAt;
     private long _actedAt;
 
@@ -52,7 +53,7 @@ internal sealed class Cc30Tokens(string token, TimeProvider time)
     {
         lock (_lock)
         {
-            return token is not null && (token == _current || token == _previous);
+            return token is not null && (token == _current || token == _previous || token == _pinned);
         }
     }
 
@@ -79,6 +80,22 @@ internal sealed class Cc30Tokens(string token, TimeProvider time)
         {
             _previous = _current;
             _current = renewed;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="token"/> — one this socket answers to now — is answered for the socket's life (<see cref="Cc30Session.PinToken"/>):
+    /// the first pinned stays. A token is pinned only on a request already checked against the socket's own.
+    /// </summary>
+    public void Pin(string token)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(token);
+        lock (_lock)
+        {
+            if (_pinned is null && (token == _current || token == _previous))
+            {
+                _pinned = token;
+            }
         }
     }
 
