@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn D8: Avenger trên trang admin Mini Slot (nhánh `game/bigslot`)
+
+- **Việc (AV14):** 218 là game thứ sáu của trang Mini Slot:
+  - 15 ký hiệu là **ảnh thật** của client và icon Top hũ, chép nguyên byte. `public/minislot/SOURCES.md` §8 ghi nguồn, px, byte, hình gì, sha256 và
+    dòng mã client chứng minh từng mã. Node sảnh của icon là `tophu_item_view-naruto` (gameID 218).
+  - Lưới ép đi theo cuộn: mỗi ô chỉ cho chọn mã cuộn đó có (Jackpot cuộn 1/3/5, Wild Marvel cuộn 2, Wild Iron Man cuộn 4, còn lại mọi cuộn).
+  - Đặt Wild vào một ô cuộn 2/4 ⇒ cả cuộn thành Wild (như server, AV2). Đặt ký hiệu khác lên cuộn đang phủ ⇒ bỏ phủ, hai ô kia thành Hulk. Nhờ vậy
+    lệnh từ trang luôn qua `Accepts`.
+  - Nút nhanh lấy đúng các lưới bài server đọc từng xu: không trúng, nổ hũ J·W·J·W·J dòng 1, Wild phủ cuộn 2 + 5 Khiên, 4 Bonus (×1), 5 Bonus (×2),
+    3 Free. Chế độ "Nổ hũ" vẫn là `DrawJackpot` của server.
+  - Không ô X2, không bot (như Thủy Cung). `AutoLose.tsx` ("Slot lớn (cả lượt miễn phí)") và `Games.tsx` có 218; CSS màu thẻ và huy hiệu.
+- **Bài mới** `BigSlotAdminTests` (backoffice thật, PG thật):
+  - Cần gạt X2 và bot bị từ chối cho 218, không ghi gì.
+  - Lệnh ép cột Wild nửa vời và Jackpot ở cuộn 2 bị từ chối, không dòng `slot_force`.
+  - Nút "4 Bonus" được lượt kế áp, mở sáu viên đá ×1. Bảng theo dõi và bảng game đếm lượt, tiền vòng, ba hũ; chỉ lệnh nhận mới ghi nhật ký.
+- **Kiểm:** `BigSlotAdminTests` + `SlotAdminTests` 13/13; `tsc --noEmit`, `vite build` qua.
+- **Cạm bẫy:** commit D8 (`921131a`) lên thiếu mục nhật ký này: bản sửa nhật ký hỏng vì tệp vừa bị kịch bản gộp ghi lại; mục được thêm ở commit
+  sau.
+
+---
+
 ## 2026-11-06 — Slot lớn D7: đối soát + nén P7b một buổi chơi Avenger (nhánh `game/bigslot`)
 
 - **Việc:** không đổi mã: đối soát và chuỗi nén đọc lượt 218 như mọi dòng `slot_spin`. `AvengerSession` (khuôn `ThuyCungSession`), chơi qua kho thật:
