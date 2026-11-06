@@ -6,11 +6,13 @@ using Games.Slots.OngDo;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.OngDo;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.GameHost.Tests.SicboGatewayTests;
@@ -116,6 +118,100 @@ public sealed class OngDoGatewayTests(PostgresFixture fixture)
         Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_carry WHERE player_id = {player.PlayerId}"));
     }
 
+    /// <summary>
+    /// The four history calls over the real host (docs/HOP-DONG-SLOT-CC30.md §13) for Ông Đồ: a player's own finished sessions, a free
+    /// game's summary and steps as its detail reads them (OD:r003/SlotBetTableHistoryDetail9932.ts: the mode, the ribbon, the coin it
+    /// shows its credits at), and everyone's pops of the tiers asked.
+    /// </summary>
+    [Fact]
+    public async Task The_history_tells_ong_dos_sessions_their_steps_with_their_ribbons_and_everyones_pops()
+    {
+        await using var host = await HostAsync(open: true);
+        var a = await host.SignUpAsync("ongdo003", "ongdoshow3");
+        var b = await host.SignUpAsync("ongdo004", "ongdoshow4");
+        var store = host.Services.GetRequiredService<Cc30SlotSessionStore>();
+
+        // a: a free game with Hũ Lộc on "10" — a level never played has no gold, so the order's first spin sends one in — then a plain
+        // spin of "20"; b: a free game with Hũ Tài on "10".
+        await host.OrderAsync(a.PlayerId, OngDoOrders.FreeGame, JackpotTier.Major);
+        var planted = await SpinAsync(host, store, a, "10");
+        Assert.True(planted.Finished);
+        var free = await SpinAsync(host, store, a, "10");
+        Assert.False(free.Finished);
+        var freeSteps = await PlayOutAsync(store, a);
+        await host.OrderAsync(a.PlayerId, OngDoOrders.Nothing);
+        var plain = await SpinAsync(host, store, a, "20");
+        await host.OrderAsync(b.PlayerId, OngDoOrders.FreeGame, JackpotTier.Grand);
+        Assert.True((await SpinAsync(host, store, b, "10")).Finished);
+        Assert.False((await SpinAsync(host, store, b, "10")).Finished);
+        var grandSteps = await PlayOutAsync(store, b);
+        using var http = host.CreateClient();
+
+        var page = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9932&from=0&size=6"))["data"]!;
+        Assert.Equal(3, page["total"]!.GetValue<long>());
+        Assert.Equal([Id(plain), Id(free), Id(planted)], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+
+        // The free game's summary: its free spins' wins, the whole, Hũ Lộc of "10" among its pops; its steps' list.
+        var summary = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9932&psId={Id(free)}"))["data"]!;
+        var item = summary["resultList"]!.AsArray().Single()!;
+        Assert.Equal(freeSteps.Sum(step => step.Won), item["totalFreeWinAmount"]!.GetValue<long>());
+        Assert.Equal(freeSteps[^1].SessionWon, item["totalWinAmount"]!.GetValue<long>());
+        Assert.Contains(item["jpInfo"]!.AsArray(), pop => pop!["id"]!.GetValue<string>() == "9932_1_MAJOR");
+        var scroll = summary["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToList();
+        Assert.Equal(1 + freeSteps.Count, scroll.Count);
+        Assert.Equal("0:normal:0:0:0:0", scroll[0]);
+        Assert.All(scroll.Skip(1), entry => Assert.Matches("^[0-9]+:free:1:0:0:[01]$", entry));
+
+        // Its first free spin as its tab shows it: the free ribbon, its credits at a coin of "10" (20).
+        var step = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9932&psId={Id(free)}&from=1&size=1&scroll=true"))["data"]!;
+        var spin = step["resultList"]!.AsArray().Single()!;
+        Assert.Equal(("free", 20L, freeSteps[0].Won), (spin["mode"]!.GetValue<string>(), spin["betDenom"]!.GetValue<long>(), spin["winAmount"]!.GetValue<long>()));
+        Assert.Equal(7, spin["result"]!["bonusRoll"]!.GetValue<string>().Split(';').Length);
+        Assert.Equal(15, spin["matrixResult"]!.AsArray().Count);
+        var paid = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9932&psId={Id(plain)}&from=0&size=1&scroll=true"))["data"]!["resultList"]![0]!;
+        Assert.Equal(("normal", 100L), (paid["mode"]!.GetValue<string>(), paid["betDenom"]!.GetValue<long>()));
+
+        // Everyone's pops of GRAND and MAJOR, newest first: b's Hũ Tài, then a's Hũ Lộc.
+        var jackpots = await GetAsync(http, a, "/cc30/jackpothistory/slot?serviceId=kts_9932&from=0&size=8&type=GRAND-MAJOR&betIds=10-20-30-40-50-60");
+        var pops = jackpots["data"]!.AsArray().Select(pop => (pop!["dn"]!.GetValue<string>(), pop["jpType"]!.GetValue<string>())).ToList();
+        Assert.Equal(("ongdoshow4", "GRAND"), pops[0]);
+        Assert.Contains(("ongdoshow3", "MAJOR"), pops);
+        Assert.Contains(grandSteps, played => played.JackpotTier == JackpotTier.Grand);
+    }
+
+    private static string Id(Cc30SlotPlayed played) => played.PublicId.ToString("D");
+
+    private static async Task<JsonNode> GetAsync(HttpClient http, SignedIn player, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.TryAddWithoutValidation("Authorization", player.Tokens.AccessToken);
+        using var response = await http.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+    }
+
+    /// <summary>A paid spin through the host's own store, under the player's newest login: as the socket plays it.</summary>
+    private static async Task<Cc30SlotPlayed> SpinAsync(OngDoHost host, Cc30SlotSessionStore store, SignedIn player, string betId)
+    {
+        var login = await host.Db.ScalarAsync<long>($"SELECT max(id) FROM identity.login WHERE player_id = {player.PlayerId}");
+        var result = await store.SpinAsync(new Cc30SpinOrder(await store.NextSessionIdAsync(Ct), Guid.NewGuid(), OngDoGame.Gid, player.PlayerId, login, betId, NewCommand()), Ct);
+        return result.Played ?? throw new Xunit.Sdk.XunitException($"The paid spin was refused: {result.Refusal}.");
+    }
+
+    /// <summary>Every free spin of the player's open session, through the host's store, to its end.</summary>
+    private static async Task<List<Cc30SlotPlayed>> PlayOutAsync(Cc30SlotSessionStore store, SignedIn player)
+    {
+        var steps = new List<Cc30SlotPlayed>();
+        while (await store.OpenSessionOfAsync(player.PlayerId, OngDoGame.Gid, Ct) is not null)
+        {
+            var result = await store.AdvanceAsync(new Cc30StepOrder(OngDoGame.Gid, player.PlayerId, NewCommand(), PlayCommand.FreeSpin, 0), Ct);
+            steps.Add(result.Played ?? throw new Xunit.Sdk.XunitException($"A free spin was refused: {result.Refusal}."));
+            Assert.True(steps.Count < 300, "A free game ends.");
+        }
+
+        return steps;
+    }
+
     private static async Task<JsonObject> PlayOutAsync(Cc30Client client, string token)
     {
         JsonObject last;
@@ -211,10 +307,10 @@ public sealed class OngDoGatewayTests(PostgresFixture fixture)
         }
 
         /// <summary>An operator's order for the player's next paid spin, written as the admin host writes it.</summary>
-        public async Task OrderAsync(long playerId, short kind)
+        public async Task OrderAsync(long playerId, short kind, JackpotTier? tier = null)
         {
             await using var command = Db.Admin.CreateCommand(
-                $"INSERT INTO game.cc30_slot_force (game_id, player_id, kind, created_by) VALUES ({OngDoGame.Gid}, {playerId}, {kind}, 'the tests')");
+                $"INSERT INTO game.cc30_slot_force (game_id, player_id, kind, tier, created_by) VALUES ({OngDoGame.Gid}, {playerId}, {kind}, {(tier is { } t ? ((short)t).ToString(CultureInfo.InvariantCulture) : "NULL")}, 'the tests')");
             Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
         }
 

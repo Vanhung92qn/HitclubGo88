@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: Ông Đồ bước H (REST lịch sử trong game, lịch sử hũ, nhãn hũ sảnh)
+
+- **Tệp:** chỉ bài kiểm — `OngDoGatewayTests` thêm bài REST. Ba thứ dưới đây đã dùng chung từ Na Tra, không cần mã riêng.
+- **Nghiệp vụ:**
+  - Bốn đường REST (`Cc30SlotRest`) chọn bản theo `serviceId` trong các ghế đã đăng ký (418 có từ bước E). Tóm tắt, cuộn, bước lấy từ
+    `OngDoFrames.History*` (bước E).
+  - Lịch sử hũ `kts_9932` lọc theo tầng được hỏi (`GRAND-MAJOR`, đúng `JP_NAMES`).
+  - Nhãn hũ ở icon sảnh: GRAND từng mức của mọi bản cc30 đang **mở** (`ReadIconPoolsAsync`). 418 hiện khi công tắc mở; như Na Tra, client lấy
+    mức 1 (OD7).
+- **Kiểm (host thật, PostgreSQL 18):** bài REST 1/1 (~57 s).
+  - Danh sách phiên của chính người chơi, mới nhất trước: lượt gieo ô vàng của lệnh cũng là một phiên.
+  - Tóm tắt vòng miễn phí: tổng lượt miễn phí, tổng phiên, `9932_1_MAJOR` trong `jpInfo`. Cuộn `0:normal…`, `n:free:1…`.
+  - Bước miễn phí: `mode` "free", `result.bonusRoll` 7 ô, `betDenom` 20 (giá xu "10"). Lượt thường "20": `betDenom` 100.
+  - Lịch sử hũ: Hũ Tài của b mới nhất, Hũ Lộc của a.
+- **Cạm bẫy:** lệnh vòng miễn phí trên mức chưa chơi **luôn** mất hai lượt (dải mặc định không có ô vàng). Test phải quay lượt thứ hai trước khi
+  chơi hết vòng; lần đầu bài quên lượt đó nên thấy thiếu Hũ Tài.
+- **Tiếp:** bước I: admin (kiểu lệnh Ông Đồ, 16 hũ trên khối Slot cc30, auto thua 418).
+
 ## 2026-11-07 — Slot cc30: Ông Đồ bước G (lịch sử sảnh mã `OD`, đối soát họ cc30 đọc cả 418, `game-status`)
 
 - **Tệp:**
