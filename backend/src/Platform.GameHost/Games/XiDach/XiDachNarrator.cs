@@ -27,6 +27,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     public const int ChatKept = 40;
 
     private readonly XiDachRoundStore _store;
+    private readonly XiDachBotChatter? _chatter;
     private readonly ILedgerAccounts _ledger;
     private readonly DatabaseWork _database;
     private readonly Cc30Clock _clock;
@@ -45,9 +46,11 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     private int _disposed;
     private long _touchDue;
 
-    public XiDachNarrator(XiDachRoundStore store, ILedgerAccounts ledger, DatabaseWork database, Cc30Clock clock, TimeProvider time, ILogger<XiDachNarrator> logger)
+    public XiDachNarrator(
+        XiDachRoundStore store, XiDachBotChatter chatter, ILedgerAccounts ledger, DatabaseWork database, Cc30Clock clock, TimeProvider time, ILogger<XiDachNarrator> logger)
     {
         _store = store;
+        _chatter = chatter;
         _ledger = ledger;
         _database = database;
         _clock = clock;
@@ -112,6 +115,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
                 _watches.Remove(watch.TableId);
                 _seq.Remove(watch.TableId);
                 _next.Remove(watch.TableId);
+                _chatter?.Forget(watch.TableId);
             }
         }
     }
@@ -269,6 +273,12 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
             {
                 await TellTableAsync(table, stop);
             }
+
+            // The guests' lines whose moment came (docs/THIET-KE-XI-HOANG-GIA.md §19.3): this host's sockets at the table hear them.
+            foreach (var line in _chatter?.Due(table, clock) ?? [])
+            {
+                Chat(table, line.GuestId, line.Name, line.Text);
+            }
         }
 
         if (_time.GetTimestamp() >= _touchDue)
@@ -319,6 +329,8 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
         {
             watch.Tell(read, read.Clock, wallets);
         }
+
+        _chatter?.Saw(read, read.Clock);
     }
 
     /// <summary>The wallets of everyone at a public table, as one read saw them (their lines show them); none for a solo table.</summary>

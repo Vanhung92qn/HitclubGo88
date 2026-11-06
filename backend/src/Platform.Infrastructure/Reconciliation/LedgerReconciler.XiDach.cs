@@ -124,6 +124,35 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
+    // A guest stakes nothing (docs/THIET-KE-XI-HOANG-GIA.md §19, V264): no crowd name (kind 3) holds a position or a bet of a Xi Dach round, and no
+    // guest of a round - a shown bet in it - holds a position or places a bet in that round; every hand dealt is a position's or a guest's (hand 0).
+    private const string XiDachGuestsSql = """
+        SELECT x.round_id,
+               format('Xi Dach round %s: %s', x.round_id, x.detail),
+               count(*) OVER ()
+          FROM (SELECT p.round_id, format('crowd name %s holds a position of %s', p.player_id, p.stake) AS detail
+                  FROM game.xidach_round_player AS p
+                  JOIN identity.player AS i ON i.id = p.player_id
+                 WHERE i.kind = 3
+                UNION ALL
+                SELECT b.round_id, format('crowd name %s placed bet %s', b.player_id, b.id)
+                  FROM game.xidach_bet AS b
+                  JOIN identity.player AS i ON i.id = b.player_id
+                 WHERE i.kind = 3
+                UNION ALL
+                SELECT g.round_id, format('guest %s holds a position or places a bet', g.player_id)
+                  FROM game.xidach_guest_bet AS g
+                 WHERE EXISTS (SELECT 1 FROM game.xidach_round_player AS p WHERE p.round_id = g.round_id AND p.player_id = g.player_id)
+                    OR EXISTS (SELECT 1 FROM game.xidach_bet AS b WHERE b.round_id = g.round_id AND b.player_id = g.player_id)
+                UNION ALL
+                SELECT h.round_id, format('hand %s of player %s is neither a position''s nor a guest''s', h.hand_no, h.player_id)
+                  FROM game.xidach_hand AS h
+                 WHERE NOT EXISTS (SELECT 1 FROM game.xidach_round_player AS p WHERE p.round_id = h.round_id AND p.player_id = h.player_id)
+                   AND NOT (h.hand_no = 0 AND EXISTS (SELECT 1 FROM game.xidach_guest_bet AS g WHERE g.round_id = h.round_id AND g.player_id = h.player_id))) AS x
+         ORDER BY x.round_id
+         LIMIT $1
+        """;
+
     /// <summary>
     /// <see cref="ReconciliationCheck.XiDachRoundGotWhatItsCardsSay"/>: every round settled within the window is settled AGAIN by the family's rules
     /// (<see cref="XiDachRoundStore.SettlementOf"/>) from its stored cards, the dealer's counts at each check and its bets — its dealer's turn played
@@ -136,7 +165,7 @@ public sealed partial class LedgerReconciler
         List<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
-        var rounds = new Dictionary<long, (long Gn, bool Solo, IReadOnlyList<Card> Dealer, List<XiDachHandRow> Hands, List<XiDachBetTotal> Bets, List<XiDachPosition> Positions)>();
+        var rounds = new Dictionary<long, (long Gn, bool Solo, IReadOnlyList<Card> Dealer, List<XiDachHandRow> Hands, List<XiDachBetTotal> Bets, List<XiDachPosition> Positions, List<XiDachGuestBet> GuestBets)>();
         await using (var command = new NpgsqlCommand(
             $$"""
             SELECT r.id, r.gn, r.solo, r.dealer_cards FROM game.xidach_round AS r
@@ -150,7 +179,7 @@ public sealed partial class LedgerReconciler
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                rounds[reader.GetInt64(0)] = (reader.GetInt64(1), reader.GetBoolean(2), [.. reader.GetFieldValue<short[]>(3).Select(index => new Card(index))], [], [], []);
+                rounds[reader.GetInt64(0)] = (reader.GetInt64(1), reader.GetBoolean(2), [.. reader.GetFieldValue<short[]>(3).Select(index => new Card(index))], [], [], [], []);
             }
         }
 
@@ -178,6 +207,11 @@ public sealed partial class LedgerReconciler
                 reader.GetInt64(1), reader.GetInt64(2),
                 reader.IsDBNull(3) ? null : reader.GetInt64(3), reader.IsDBNull(4) ? null : reader.GetInt64(4), reader.IsDBNull(5) ? null : reader.GetInt64(5))));
 
+        // The guests' shown bets: a guest's hand is a hand without money (docs/THIET-KE-XI-HOANG-GIA.md §19), settled again as such.
+        await ReadEachAsync(
+            "SELECT round_id, player_id, amount, shown_at FROM game.xidach_guest_bet WHERE round_id = ANY ($1) ORDER BY round_id, player_id",
+            reader => rounds[reader.GetInt64(0)].GuestBets.Add(new XiDachGuestBet(reader.GetInt64(1), reader.GetInt64(2), reader.GetFieldValue<DateTimeOffset>(3))));
+
         long broken = 0;
         var listed = 0;
         foreach (var (id, round) in rounds)
@@ -188,7 +222,7 @@ public sealed partial class LedgerReconciler
                 var row = new XiDachRoundRow(
                     id, 0, round.Gn, XiDachRoundStatus.Settled, round.Solo, 1, 1, 1, 1,
                     default, default, default, null, null, null, null, null, null, null, null, null, null,
-                    round.Dealer, false, round.Hands, round.Bets, round.Positions);
+                    round.Dealer, false, round.Hands, round.Bets, round.Positions) { GuestBets = round.GuestBets };
                 _ = row.Plan();
                 var given = XiDachRoundStore.SettlementOf(row).Players.ToDictionary(player => player.PlayerId);
                 var wrong = round.Positions

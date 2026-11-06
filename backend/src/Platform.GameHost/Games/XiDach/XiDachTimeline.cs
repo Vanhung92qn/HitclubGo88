@@ -194,6 +194,9 @@ internal sealed class XiDachTimeline
             round.TurnEndsAt, _revealAt == DateTimeOffset.MaxValue ? null : _revealAt,
             .. _dealerCardAt.Select(at => (DateTimeOffset?)at),
             .. _resultAt.Values.Select(at => (DateTimeOffset?)at),
+
+            // A guest's bet shows at its own moment of the betting (docs/THIET-KE-XI-HOANG-GIA.md §19.3).
+            .. round.GuestBets.Select(bet => (DateTimeOffset?)bet.ShownAt),
         ];
         return moments.Where(at => at > now).Min();
     }

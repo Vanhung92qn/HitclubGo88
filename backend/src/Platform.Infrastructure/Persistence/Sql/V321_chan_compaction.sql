@@ -3,9 +3,10 @@
 -- it back with the seat's net (the rake to the house), a void gives it back. A hold-per-round round, as the card games' (V050), and
 -- so are the branches below; its transactions are a hold (23), a settlement (21) and a void (22).
 --
--- Built on V281 (V281_cc30slot_compaction.sql, EF 20261106151000 - the cc30 slot family's, on V261: Xi Dach's, carrying every branch
--- before it): each function below is V281's definition with Chắn's branch added and nothing else changed (its EF stamp is after
--- V281's: applied last, it carries every branch):
+-- Built on the newest of each (its EF stamp is after theirs: applied last, it carries every branch): ledger.compact_rounds on V265
+-- (V265_xihoanggia_guest_compaction.sql, EF 20261106172000 - Xi Hoang Gia's shown guest bets, on V281), the four others on V281
+-- (V281_cc30slot_compaction.sql, EF 20261106151000 - the cc30 slot family's, on V261: Xi Dach's, carrying every branch before it);
+-- each is that definition with Chắn's branch added and nothing else changed:
 --   * report.round_positions: a seat's position of a settled (2) or voided (3) round - staked its hold, won less lost its net (after
 --     its rake), the rake and the table's stake as the card games'.
 --   * ledger.compactable_rounds, ledger.overdue_rounds: rounds settled or voided, each game's newest kept.
@@ -924,6 +925,7 @@ BEGIN
     ELSIF p_reference_kind = 23 THEN
         SELECT jsonb_build_object(
                    'game.xidach_bet',          (SELECT count(*) FROM game.xidach_bet AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.xidach_guest_bet',    (SELECT count(*) FROM game.xidach_guest_bet AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.xidach_move',         (SELECT count(*) FROM game.xidach_move AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.xidach_hand',         (SELECT count(*) FROM game.xidach_hand AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.xidach_round_player', (SELECT count(*) FROM game.xidach_round_player AS x WHERE x.round_id = ANY (p_round_ids)),
@@ -1068,7 +1070,7 @@ BEGIN
                          WHEN 'game.aviator_bet' THEN 1
                          WHEN 'game.xeng_bet' THEN 1 WHEN 'game.xeng_round_gate' THEN 2 WHEN 'game.xeng_round_player' THEN 3
                          WHEN 'game.sunrong_bet' THEN 1 WHEN 'game.sunrong_round_gate' THEN 2 WHEN 'game.sunrong_round_player' THEN 3
-                         WHEN 'game.xidach_bet' THEN 1 WHEN 'game.xidach_move' THEN 1 WHEN 'game.xidach_hand' THEN 1 WHEN 'game.xidach_round_player' THEN 2
+                         WHEN 'game.xidach_bet' THEN 1 WHEN 'game.xidach_guest_bet' THEN 1 WHEN 'game.xidach_move' THEN 1 WHEN 'game.xidach_hand' THEN 1 WHEN 'game.xidach_round_player' THEN 2
                          WHEN 'game.chan_move' THEN 1 WHEN 'game.chan_round_seat' THEN 1
                          WHEN 'game.qilin_bet' THEN 1 WHEN 'game.qilin_round_gate' THEN 2 WHEN 'game.qilin_round_player' THEN 3
                          WHEN 'game.keno_bet' THEN 1 WHEN 'game.keno_ticket' THEN 2 WHEN 'game.keno_round_gate' THEN 3 WHEN 'game.keno_round_player' THEN 4

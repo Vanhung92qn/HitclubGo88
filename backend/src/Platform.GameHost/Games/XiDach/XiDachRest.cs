@@ -23,7 +23,8 @@ internal static class XiDachRest
     public const int PageLimit = 100;
 
     /// <summary>The history popup's reads: the store comes with the game (<see cref="XiDachHosting.AddXiDach"/>).</summary>
-    public static IServiceCollection AddXiDachRest(this IServiceCollection services) => services.AddSingleton<ICc30History, XiDachHistory>();
+    public static IServiceCollection AddXiDachRest(this IServiceCollection services) =>
+        services.AddSingleton<XiDachVirtualTop>().AddSingleton<ICc30History, XiDachHistory>();
 
     public static WebApplication MapXiDachRest(this WebApplication app)
     {
@@ -32,7 +33,10 @@ internal static class XiDachRest
             app.Services.GetRequiredService<Cc30RestServices>(),
             app.Services.GetRequiredService<XiDachRoundStore>(),
             app.Services.GetRequiredService<BusinessCalendar>(),
-            app.Services.GetRequiredService<TimeProvider>());
+            app.Services.GetRequiredService<TimeProvider>(),
+            app.Services.GetRequiredService<XiDachBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
+                ? app.Services.GetRequiredService<XiDachVirtualTop>()
+                : null);
 
         // The answer is built outside the route handler: the ASP0016 analyzer reads a Task<object> returned by a lambda nested in a handler as the
         // handler's own (as LobbyEndpoints).
@@ -40,19 +44,30 @@ internal static class XiDachRest
         return app;
     }
 
-    /// <summary>The day's top winners: what each wallet netted over today's business day's settled rounds, above 0 only, best first.</summary>
+    /// <summary>
+    /// The day's top winners: what each wallet netted over today's business day's settled rounds, above 0 only, best first — with the virtual top
+    /// on (<see cref="XiDachBotOptions.VirtualTopEnabled"/>), ranked by amount among its racers (<see cref="XiDachVirtualTop"/>), each real winner
+    /// with its own amount.
+    /// </summary>
     private static Task TopWinnersAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
     {
         var count = Cc30Rest.Parameter(http.Request, "size", PageLimit, 1, PageLimit);
-        var day = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
-        var winners = await rest.Common.Database.BoundedAsync(
+        var now = rest.Time.GetUtcNow();
+        var day = rest.Calendar.BusinessDayOf(now);
+        IEnumerable<XiDachDayWinner> winners = await rest.Common.Database.BoundedAsync(
             ct => rest.Store.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
+        if (rest.Top is { } top)
+        {
+            winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);
+        }
+
         return XiDachRestBodies.TopWinners([.. winners.Select(winner => new XiDachWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
     });
 
-    /// <summary>What the calls are answered from.</summary>
-    private sealed record Rest(Cc30RestServices Common, XiDachRoundStore Store, BusinessCalendar Calendar, TimeProvider Time);
+    /// <summary>What the calls are answered from; <see cref="Top"/> only while the virtual top is on.</summary>
+    private sealed record Rest(Cc30RestServices Common, XiDachRoundStore Store, BusinessCalendar Calendar, TimeProvider Time, XiDachVirtualTop? Top);
 }
 
 /// <summary>Xì Hoàng Gia's history popup on the paths every cc30 bundle shares (<see cref="ICc30History"/>, gameId ktrng_3966).</summary>

@@ -20,6 +20,7 @@ using Platform.GameHost.Games.XiDach;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Games.Slots.Cc30;
+using Platform.GameHost.Games.Poker.Aof;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
@@ -48,6 +49,7 @@ builder.Services.AddKenoRest();
 builder.Services.AddXiDach();
 builder.Services.AddXiDachRest();
 builder.Services.AddCc30Slots();
+builder.Services.AddPokerAof();
 builder.Services.AddChan();
 // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
 builder.Services.AddCc30(builder.Configuration);
@@ -81,6 +83,7 @@ app.MapKenoRest();
 app.MapXiDachRest();
 app.MapChanRest();
 app.MapCc30SlotRest();
+app.MapPokerAofRest();
 
 await app.RunAsync();
 return 0;

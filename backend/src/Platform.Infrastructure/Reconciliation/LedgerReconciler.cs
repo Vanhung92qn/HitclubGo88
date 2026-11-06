@@ -743,6 +743,20 @@ public sealed partial class LedgerReconciler(
             await CollectXiDachResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.XiDachShortDoubleLossLeftTheWalletEmpty, XiDachShortfallSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGuestsStakeNothing, XiDachGuestsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Poker on the cc30 tables (LedgerReconciler.PokerAof.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerHandNetsToItsRake, PokerHandBalancesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerHandPostedAsItsRows, PokerHandPostingsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackMovesOnlyAtTheTables, PokerStackMovesOnlyAtTheTablesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackEmptyOffTheTables, PokerStackEmptyOffTheTablesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackStillWhileDealt, PokerStackStillWhileDealtSql, violations, cancellationToken)
+                .ConfigureAwait(false);
 
             // Chắn (LedgerReconciler.Chan.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.ChanEndedRoundEscrowIsEmpty, ChanEndedRoundEscrowSql, violations, cancellationToken)

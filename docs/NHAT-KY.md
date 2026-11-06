@@ -183,6 +183,491 @@ Mục mới nhất ở trên cùng.
 - Tệp dùng chung (chỉ thêm): `LedgerPrimitives` (70, 28), `Platform.Infrastructure.csproj`, `backend/Dockerfile` (COPY `Games.Chan`,
   `test_service_tags.py` xanh), `LiveMigrationTests` (mốc `Chan`), `GameSwitchTests` (32 → 33), `CardTableSchemaTests` (+70) — chạy lại 59/59.
 
+## 2026-11-07 — Lead gộp Poker AOF (426, V310/V312/V313) + sửa game-probe — LIVE prod `1e940eb`, công tắc 426 đóng
+
+- **Yêu cầu của chủ dự án:** "Gộp + deploy".
+- **Gộp:** `origin/game/pokeraof` = `92fb9f5` chứa `main` `44b393a` ⇒ tiến thẳng; cây đúng cây làn đã test (Games.Poker Aof 44, Ledger 80, GameHost 23, client thật cục bộ 139/139 + admin 67/67, đột biến 10).
+- **Lead sửa `deploy/scripts/game-probe.sh`/`.py` (`1e940eb`):** 426 mở mà chưa ai ngồi thì không có lease, không có ván ⇒ probe cũ coi là game có người lái mà host chưa lên ⇒ hỏng rollout. Thêm `game.poker_level` (V310) vào danh sách game do bàn tự chạy, cạnh `card_game`, `slot_pool`.
+- **Deploy:** lần đầu `game-probe` FAIL 506 (Sun Phụng mở ván muộn quá 30 s ngay sau khi đổi host — bẫy đã biết, ván #8933 chạy lại ngay sau đó); deploy lại đúng commit (gamehost unchanged) ⇒ PASS 34, `live api revision` = `92fb9f5` (commit `1e940eb`). 426 "closed by migration V310". EF `20261107100000_PokerAof`, `101000_PokerAofBots`, `102000_PokerAofLevers`; kind 69 `poker_seat_stack` không âm; 16 dòng `game.poker_level`; hàm definer của superuser = 0. Log 6 phút 0 lỗi; `reconcile` sạch (17.113 tài khoản, 797.715 giao dịch, outbox 0).
+- **Làn báo, không sửa:** ván AOF dùng ví bàn ⇒ không nén P7b, không vào lịch sử sảnh (như P6); phế vào HouseRake; CardBotDirector không loại bot đang ngồi bàn AOF (một tên có thể hiện ở hai game; tiền không sai); bàn chỉ có bot không chia ván.
+- **Chủ thử:** `THIET-KE-POKER-AOF.md` §17 rồi bảo mở 426; bot (game.poker_bot_settings) TẮT, bias 0 %.
+- **Đề xuất:** bẫy probe 506 lặp lại ở mọi lần đổi host — nên cho probe chờ Aviator lâu hơn một chuyến bay (hoặc xét theo lease mới) thay vì 30 s.
+
+## 2026-11-07 — Lead gộp Xì Hoàng Gia phần K (khách ảo cầm bài thật, chat khách, Vinh danh ảo; V264–V265) — LIVE prod `7346d82`, 422 đang mở
+
+- **Yêu cầu của chủ dự án:** "Gộp + deploy" (Q23–Q29 đã duyệt theo đề xuất; khách bật ngay vì 422 đã mở).
+- **Gộp:** `origin/game/xihoanggia` = `7346d82` chứa `main` `0c69771` ⇒ tiến thẳng; cây deploy đúng cây làn đã test (Ledger XiDach* + Compaction + LiveMigration + AdminDefiner 42/42, GameHost thuần 44/44, 1 bài socket có khách), nên lead không chạy lại (chỉ thị test cơ bản 07/11).
+- **Soát:** dấu `20261106171000_XiHoangGiaGuests`, `172000_XiHoangGiaGuestCompaction` sau Avenger `170000`. V265 so với `compact_rounds` của V281: chỉ thêm `game.xidach_guest_bet` vào phần đếm và vòng xoá (không CASCADE, lead yêu cầu); bốn hàm nén khác không đổi.
+- **Deploy:** `live api revision` = `7346d82`; game-probe PASS 33, 422 chạy ván. EF hai dấu mới; `compact_rounds` trên prod có `xidach_guest_bet`; hàm definer của superuser = 0. Gamehost có `XiDach__Bots__Enabled=true`, `ChatEnabled`, `VirtualTopEnabled`, `Crowd__Uses__422__{Seats__Size 12, Seats__StayMinutes 10, Racers__Size 20}` (kiểm bằng `docker inspect … .Config.Env`: `printenv` không có trong ảnh gamehost). Lúc kiểm 0 khách (khách chỉ ngồi khi bàn có người thật). Log 8 phút 0 lỗi; `reconcile` sạch (17.059 tài khoản, 793.932 giao dịch, outbox 0).
+- **Kèm vá có sẵn trước K:** sau xì lúc chia, bàn chung vẫn mời Rút/Dằn — nay tay có `dealer_count` cố định lúc chia là xong, view không mời; tiền không đổi.
+- **Chủ thử:** `THIET-KE-XI-HOANG-GIA.md` §19.9.
+
+## 2026-11-07 — Xì Hoàng Gia K4–K6: khách trên dây, chat khách, Vinh danh ảo, compose, hướng dẫn thử
+
+- **K4 — góc nhìn bàn chung** (`XiDachPublicView`):
+  - khách ngồi chung danh sách theo giờ đến;
+  - cược khách hiện từ `shown_at` — người kể thức dậy đúng mốc đó (`XiDachTimeline.NextChange`);
+  - ví khách = ví hiển thị trừ cược khi ván còn chạy, như số dư người thật;
+  - đánh biên vào khách khi cược đã hiện;
+  - bài khách úp như bài người khác, tới lúc tay được xét.
+- **K4 — sảnh và trang admin**: danh sách bàn (`tl`) đếm cả khách. Trang admin gắn nhãn "khách ảo", cược "(hiển thị)", số khách mỗi bàn.
+- **K5 — chat khách** (`XiDachBotChatter`, `XiDachChatComposer`): chạy ở mọi host, người kể nuôi bằng các bàn có socket của host.
+  - Câu gọi khi cược khách hiện (30 %).
+  - Phản ứng theo kết quả thật (40 %): chỉ gọi tên xì dách / xì bàng / ngũ linh / quắc / non khi tay đúng là thế.
+  - Câu vu vơ.
+  - Mỗi loại một câu mỗi khách mỗi ván; 20 câu/phút/host, burst 5; ≤ 40 ký tự, chỉ chữ.
+- **K5 — Vinh danh ảo** (`XiDachVirtualTop`):
+  - 20 người đua (`Crowd:Uses:422:Racers`), người đầu 300 tr–1 tỷ, người thứ k ≈ đầu × k^-1,2;
+  - tỉ lệ ngày theo `BotAudience.OfDay`;
+  - chỉ trong `getTopWinnersInfo`, khi `VirtualTopEnabled`.
+- **K6 — compose**: `XiDach__Bots__Enabled: "true"` cùng `Crowd__Uses__422__Seats__Size: "12"`, `StayMinutes: "10"`, `Racers__Size: "20"`; chat và top bật mặc định, tắt bằng `.env`. Khối đặt sau 420, trước 427.
+- **K6 — `CrowdComposeTests`**: đọc tiền tố `XiDach`, đếm 13 công tắc top ảo.
+- **K6 — tài liệu**: THIET-KE-BOT-CHUNG ghi ngoại lệ quy tắc 3; THIET-KE-XI-HOANG-GIA §19 đánh dấu đã duyệt / đã làm, §19.8 chỗ khác thiết kế, §19.9 hướng dẫn thử.
+- **Kiểm** (chỉ lớp chạm tới):
+  - XiDachPublicView / SoloView / Frames 18/18;
+  - bài socket có khách (người lái thật): 1/1, ~110 s;
+  - XiDachBotChatterTests 4/4;
+  - CrowdCompose / CrowdUses / CrowdNames 39/39.
+- **Đột biến**: bài khách lộ cho bàn như bài của mình từ pha 7 ⇒ đỏ (đã khôi phục).
+- **Soát đối kháng** (1 vòng, agent đọc riêng mã tiền + lá úp của K): không lỗi nào làm sai tiền; 2 lỗi thật, đã sửa:
+  1. **Cần gạt tiêu vào ván không có tiền thật.**
+     - Lệnh đặt kết quả đang chờ bị lấy ở ván chỉ khách cược.
+     - "Còn tay mở" (vế F2) tính cả tay khách.
+     - Auto thua đánh dấu `steered` ở ván không tiền.
+     - Sửa: chỉ ván có tụ chính của người mới lấy lệnh; `handsOpen` chỉ đếm tay người; auto thua bỏ qua ván không vị thế.
+  2. **Sau xì lúc chia, khách vẫn rút/dằn** trên tay đã lật, đã có kết quả (Q5). Người thật ở bàn chung có cùng lỗ — mã từ trước K: `OpenHandAsync` không xét, view vẫn mời rút/dằn.
+     - Sửa: tay đã cố định lúc chia (`dealer_count` khác null) không nhận rút/dằn (HandDone), view không mời, người lái không lên lịch cho khách.
+     - Không đổi tiền: kết quả vốn đã cố định, đánh biên chỉ đọc hai lá đầu.
+  - Bài tái hiện: `A_set_result_waits_for_a_round_with_a_players_stake`, `After_a_dealers_natural_nobody_draws_or_stands_a_guest_neither`.
+  - Đột biến R1/R2 (gỡ từng bản vá) ⇒ đỏ, rồi khôi phục. Sau vá: Ledger 41/41, view thuần 33/33.
+- **Cạm bẫy**:
+  - `CrowdComposeTests.Environment()` lọc compose theo danh sách tiền tố game: thêm game mà quên tiền tố thì khoá mới vô hình, bài đếm báo thiếu.
+  - Bài socket: dự trữ tên phải lớn hơn tổng chỗ, nếu không `CrowdUses` từ chối khi host khởi động (1,01 > 1).
+  - `grep -c '\r'` trên `od -c` trong Git Bash lại báo sai (1.106); đọc nhị phân bằng Python: 0 CR.
+
+## 2026-11-07 — Xì Hoàng Gia K1–K3: khách ảo cầm bài thật — luật thuần, V264/V265, kho ván, người lái
+
+Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead chốt: không CASCADE, nén dựng lại từ V281; chỉ test cơ bản (07/11).
+
+- **K1 — luật thuần** (`Games.XiDach`):
+  - `Settlement.Settle` nhận `GuestHand`: tay khách là tay không tiền — có kết quả, là đích đánh biên (trả theo hai lá đầu của khách).
+  - Khách không bao giờ có tiền: khách cược (đánh biên, Cái Đôi) hay một id vừa là khách vừa có tay có tiền đều bị từ chối.
+  - `AutoLose.Draws` / `HouseNetOf` cân tiền thật: tay khách 0 đồng, đánh biên vào khách thì có tiền.
+  - `GuestBrain` (Q28): rút dưới 15, ở 15 một nửa, từ 16 dằn; 2–7 s mỗi quyết định. Chỉ nhìn bài mình (quy tắc 17).
+- **K2 — V264 `20261106171000`** (`V264_xihoanggia_guests.sql`):
+  - Hai bảng: `game.xidach_guest` (khách ngồi, ví hiển thị) và `game.xidach_guest_bet` (cược hiển thị, PK `(round_id, player_id)`, FK thường tới ván).
+  - Trigger chỉ khẳng định:
+    - khách là tên đám đông (kind 3) ở bàn chung, tối đa 3 một bàn;
+    - cược khách chỉ chèn khi ván đang cược, cho khách đang ngồi ở bàn của ván, giờ hiện trong pha cược;
+    - **kind 3 không ngồi ghế người, không có vị thế, không đặt cược** (`xidach_assert_no_crowd` trên ghế / vị thế / cược);
+    - mỗi tay chia phải là của vị thế hoặc của cược khách trong ván.
+  - Bảng admin V263 thay bằng bản có `guests` mỗi bàn và `guestBet` mỗi tay.
+- **K2 — V265 `20261106172000`**: `ledger.compact_rounds` dựng từ V281 (gốc), chỉ thêm `game.xidach_guest_bet` vào danh sách đếm và vòng xoá trước ván.
+- **K2 — kho ván**:
+  - mở ván kèm khách: bộ lập kế hoạch được gọi dưới khoá bàn, chỉ khi ván đã mở;
+  - chia cho khách cùng bộ bài, cùng thứ tự id;
+  - `GuestMoveAsync`: nước của khách qua cùng đường rút/dằn của người, mã lệnh `g`+d/s+số lá;
+  - "chống non" của khách: tới 16 rồi dằn;
+  - đánh biên vào khách chỉ khi cược của khách đã hiện;
+  - quyết toán chia tay khách ra khỏi tiền; ván chỉ khách (Q25) quyết toán không giao dịch sổ;
+  - ví hiển thị theo kết quả, trong cùng giao dịch;
+  - khách nhường ghế khi bàn đầy; `EndIdleGuestsAsync` dọn khách ở bàn không còn người.
+- **K2 — đối soát**: phép tính lại ván đọc cả cược khách. Phép mới `XiDachGuestsStakeNothing`:
+  - kind 3 không có vị thế hay cược;
+  - khách của ván không cược trong ván;
+  - mọi tay là của vị thế hoặc của khách.
+- **K3 — người lái**:
+  - `XiDachGuests` (tên đám đông `Crowd:Uses:422:Seats`, đọc lại 5 phút một lần) và `XiDachGuestPlanner` thuần (Q24/Q26):
+    - không người thì khách rời hết;
+    - 1–3 khách theo giờ, chừa 1 ghế;
+    - khách hết lượt ở hoặc ví dưới 10 × mức thì rời;
+    - cược 1–20 × mức bàn ở ~85 % số ván, hiện 2–12 s;
+    - ví theo hạng bàn.
+  - Người lái lên lịch quyết định của từng khách trong pha rút; nhịp dọn gọi `EndIdleGuestsAsync`.
+  - `XiDach:Bots:*` mặc định tắt.
+- **Kiểm** (PG thật, chỉ các lớp chạm tới):
+  - luật thuần: `GuestTests` 15/15, cả dự án 160/160;
+  - Ledger: XiDachSchema / RoundStore / Reconciliation / Steering / Seat / History / GameStatus / GuestRound / AdminBoard, XiDachCompaction, LiveMigration, AdminDefiner — 94/94; sau khi đổi API mở ván, 29/29 lớp liên quan;
+  - `XiDachGuestPlannerTests` 11/11.
+- **Đột biến** (đỏ rồi khôi phục):
+  - K1, 5 phép: khách được cược; đánh biên đọc lá 2–3 của khách; id khách giữ tay có tiền; auto thua bỏ khách; khách ở 16 tung đồng xu.
+  - K2, 2 phép: bỏ trigger kind 3 trên vị thế (DB); đánh biên vào khách khi cược khách chưa hiện.
+- **Cạm bẫy**:
+  - Tên đám đông trong test phải đúng ràng buộc `identity.player`: `display_name` `[a-z0-9]{6,15}`, mã mời 8 ký tự, `referral_path` kiểu `ltree`.
+  - `ShiftAsync` của test phải dời cả `shown_at` của cược khách. Nếu không, cược khách "chưa hiện" và đánh biên bị từ chối.
+  - Id tên đám đông (từ sequence) nhỏ hơn id người chơi test (từ 9.000) ⇒ thứ tự chia khác giả định. Bài chia sẵn xếp theo id (`XiDachWorld.Deal`).
+  - Bàn không còn người thì không mở ván, nên khách sẽ ngồi mãi nếu chỉ rời lúc mở ván ⇒ thêm bước dọn của người lái.
+- **Đánh đổi**:
+  - Không thêm 422 vào `BotAudience.Peak`: khách dùng công dụng `Seats` (không cần đường cong khán giả); số khách theo giờ lấy `BotAudience.OfDay`.
+  - Ván chỉ khách vẫn chia (Q25) — vài dòng DB, không có dòng sổ.
+
+## 2026-11-07 — Lead gộp Avenger (Slot lớn, 218, V224) + sửa bài test Xì Dách — LIVE prod `894a8c9`, công tắc 218 đóng
+
+- **Yêu cầu của chủ dự án:** Avenger "Gộp + deploy"; mã lịch sử chơi của Avenger đổi "AV" → "AG" ("AV" là tiền tố ván Sun Phụng 506).
+- **Gộp:** `origin/game/bigslot` = `671ff35` (chứa `main` `d460126`), rồi `origin/game/xihoanggia` = `5dfaedf` (bản sửa bài `XiDachGatewayTests.A_solo_round` — ván có xì lúc chia không mời Rút/Dằn, chỉ sửa test — và thiết kế K) ⇒ `894a8c9`. Xung đột: nhật ký (giữ cả hai). `HistoryRounds.SlotCodeOf(218)` = "AG", bài `BigSlotEndpointContractTests` và `THIET-KE-SLOT-LON` theo.
+- **Kiểm (cơ bản, theo chủ dự án 07/11):** build cả solution 0 lỗi 0 cảnh báo; Games.Slots 206/206; Ledger 178/178 (GameSwitch 33, BigSlotSchema, LiveMigration, AvengerSpinStore, AvengerSession, GameHistory, CardTableSchema, Cc30Slot*, SlotSpinStore); Identity 20/20; socket Avenger 8/8; XiDachGateway 3/3; web admin sạch.
+- **Deploy:** `live api revision` = `894a8c9`; game-probe PASS 33, 218 "closed by migration V224". EF `20261106170000_BigSlotAvenger`; 3 dòng `game.slot_pool` 218 (mức 100/1.000/10.000, mầm 5.000 × mức, trích 1 %). Hàm definer của superuser = 0. Log 8 phút 0 lỗi; `reconcile` sạch (16.954 tài khoản, 786.582 giao dịch, outbox 0).
+- **Công tắc:** 33, mở 32. 218 ĐÓNG chờ chủ thử theo `THIET-KE-SLOT-LON.md` §17.2 (mở bằng lệnh worker `game-switch 218 open`: trang "Công tắc game" không mở slot). Chủ dự án đã tự mở 421 Na Tra trên trang admin (06/11 17:29 UTC, "Mo Natra").
+- **Không phát hành client** (bundle `slot_avenger` đã có).
+
+## 2026-11-06 — Slot lớn D9: soát đối kháng Avenger (1 vòng), số vật vòng đá giảm dần, hướng dẫn thử (nhánh `game/bigslot`)
+
+- **Soát:** một agent đọc độc lập (không gắn kết luận của làn), chỉ đọc mã. Phạm vi: `AvengerMachine`, `StoneBonus`, kho lượt quay của họ, dây, chơi
+  thử, lệnh admin, trang admin, V224. **Không có lỗi nghiêm trọng / cao / vừa.** Đã kiểm và đúng:
+  - Nổ ép khi ít hơn 20 dòng không thể xảy ra: `TotalBet` chặn mọi lượt và chơi thử; dòng lượt miễn phí lấy từ lượt hợp lệ; bot bị loại.
+  - `Accepts` nhận đúng những lưới `Draw` / `DrawJackpot` sinh ra.
+  - Lượt miễn phí + vòng đá + nổ trong một giao dịch, tổng bút toán = 0.
+  - Khung khớp hợp đồng §13.1; trang admin không dựng được lưới server từ chối; V224 không đụng dòng nào sẵn có.
+- **Một lỗi thấp, đã sửa:** trọng số số vật `(3,3),(4,3),(5,2),(6,2)` cho 3 và 4 vật hay gặp như nhau — trái AV7 "ít thì hay gặp hơn". Giờ
+  `(3,6),(4,5),(5,4),(6,3)`, giảm dần:
+  - RTP chính xác **93,502%** (dòng 91,035%, vòng đá 1,023%, hũ 1,443%; mở vòng, nổ, lượt miễn phí không đổi). Bài chính xác ghim 0,9350.
+  - Lần chạy đầu với ghim cũ 0,9352 ĐỎ ⇒ bài chính xác giữ được trọng số này.
+  - `Games.Slots.Tests` 206/206; `AvengerSpinStoreTests` 4/4.
+  - Mô phỏng 20 tr lượt trả tiền: **93,495% ± 0,117%** (cách số chính xác 0,06σ). Trong đó: 272 lần nổ (kỳ vọng ≈ 251, 1,3σ), vòng đá 1/96, trúng
+    miễn phí 1/50.
+- **Hai điều ngoài phạm vi agent nêu, không đổi tiền:**
+  - Trang "Công tắc game" từ chối **mở** mọi slot (`GameAdmin.cs`: không lease, không `session_game` ⇒ `no_driver`) ⇒ 204/205/218 mở bằng lệnh worker
+    `game-switch <gid> open`. Ba hướng dẫn thử (§15, §16.3, §17.2) trước ghi "Công tắc game" — đã sửa.
+  - 1307 nhận cả mức 100 / 1.000 (client chỉ gửi 10.000): vô hại, chơi thử không ghi tiền, không dòng DB.
+- **Hướng dẫn thử** cho chủ dự án: `THIET-KE-SLOT-LON.md` §17.2 (11 bước). `README.md`: hàng Slot lớn cập nhật (Thủy Cung LIVE, Avenger D1–D8).
+- **Còn chờ chủ dự án:** mã lịch sử `AV` trùng tiền tố mã ván Aviator (mục D6) — đề xuất `AG`.
+
+---
+
+## 2026-11-06 — Slot lớn D8: Avenger trên trang admin Mini Slot (nhánh `game/bigslot`)
+
+- **Việc (AV14):** 218 là game thứ sáu của trang Mini Slot:
+  - 15 ký hiệu là **ảnh thật** của client và icon Top hũ, chép nguyên byte. `public/minislot/SOURCES.md` §8 ghi nguồn, px, byte, hình gì, sha256 và
+    dòng mã client chứng minh từng mã. Node sảnh của icon là `tophu_item_view-naruto` (gameID 218).
+  - Lưới ép đi theo cuộn: mỗi ô chỉ cho chọn mã cuộn đó có (Jackpot cuộn 1/3/5, Wild Marvel cuộn 2, Wild Iron Man cuộn 4, còn lại mọi cuộn).
+  - Đặt Wild vào một ô cuộn 2/4 ⇒ cả cuộn thành Wild (như server, AV2). Đặt ký hiệu khác lên cuộn đang phủ ⇒ bỏ phủ, hai ô kia thành Hulk. Nhờ vậy
+    lệnh từ trang luôn qua `Accepts`.
+  - Nút nhanh lấy đúng các lưới bài server đọc từng xu: không trúng, nổ hũ J·W·J·W·J dòng 1, Wild phủ cuộn 2 + 5 Khiên, 4 Bonus (×1), 5 Bonus (×2),
+    3 Free. Chế độ "Nổ hũ" vẫn là `DrawJackpot` của server.
+  - Không ô X2, không bot (như Thủy Cung). `AutoLose.tsx` ("Slot lớn (cả lượt miễn phí)") và `Games.tsx` có 218; CSS màu thẻ và huy hiệu.
+- **Bài mới** `BigSlotAdminTests` (backoffice thật, PG thật):
+  - Cần gạt X2 và bot bị từ chối cho 218, không ghi gì.
+  - Lệnh ép cột Wild nửa vời và Jackpot ở cuộn 2 bị từ chối, không dòng `slot_force`.
+  - Nút "4 Bonus" được lượt kế áp, mở sáu viên đá ×1. Bảng theo dõi và bảng game đếm lượt, tiền vòng, ba hũ; chỉ lệnh nhận mới ghi nhật ký.
+- **Kiểm:** `BigSlotAdminTests` + `SlotAdminTests` 13/13; `tsc --noEmit`, `vite build` qua.
+- **Cạm bẫy:** commit D8 (`921131a`) lên thiếu mục nhật ký này: bản sửa nhật ký hỏng vì tệp vừa bị kịch bản gộp ghi lại; mục được thêm ở commit
+  sau.
+
+---
+
+## 2026-11-06 — Slot lớn D7: đối soát + nén P7b một buổi chơi Avenger (nhánh `game/bigslot`)
+
+- **Việc:** không đổi mã: đối soát và chuỗi nén đọc lượt 218 như mọi dòng `slot_spin`. `AvengerSession` (khuôn `ThuyCungSession`), chơi qua kho thật:
+  - lượt trả tiền mở sáu viên đá;
+  - 3 Free ⇒ 5 lượt miễn phí, chơi ba lượt: sáu viên đá, nổ J · W · J · W · J trên cột Wild phủ, không gì — còn 2.
+- **Bài mới:**
+  - `BigSlotReconciliationTests`: buổi chơi đối soát sạch, kèm chứng cứ đã thấy dữ liệu (`5|3|2|1`: 5 lượt, 3 miễn phí, 2 vòng đá, 1 nổ; còn 2 lượt).
+    Sửa tay một dòng thì đúng phép kiểm của nó báo: `bonus_won` + 1 của lượt miễn phí có vòng đá ⇒ `SlotSpinMovedWhatItSays`; `free_spins_left` + 1 ⇒
+    `SlotFreeSpinsFollowTheirSpins`.
+  - `BigSlotCompactionTests`: 40 ngày sau, các lượt 218 nén trọn trừ lượt mới nhất của game. Không số dư, không số trọn đời nào đổi; quyền 2 lượt miễn
+    phí còn nguyên; chuỗi còn lại đối soát như trước.
+- **Kiểm:** 4/4.
+
+---
+
+## 2026-11-06 — Slot lớn D6: REST Avenger — lịch sử cược, lịch sử hũ, lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:** `HistoryWords` thêm 218: tên **"Avenger"**, mã **`AV`** (AV13). Lịch sử cược và lịch sử hũ dùng nguyên kho của họ
+  (`SlotHistoryStore`): `money` = `won + bonus_won + jackpot_won` (= `mX`), `totalBet` = 0 ở lượt miễn phí, `numLines` = số dòng của lượt, `symbols` =
+  lưới đã phủ, `payoutLines` = các `lid` đã trả (dòng nổ trong đó); hũ "Nổ Hũ" từ `AvengerMachine.Describe`. Không có xếp hạng (client không gọi).
+- **Bài mới** `BigSlotEndpointContractTests` (API thật, PG thật): vòng đá, 3 Free, một lượt miễn phí (cột Wild phủ trả ba dòng 16.000), nổ ở mức
+  1.000:
+  - Lịch sử cược đúng từng hàng, mới nhất trước: nổ trả 5.000.200 với `payoutLines` `[{id:0}]`; lượt miễn phí `totalBet` 0, 20 dòng, `[{0},{7},{15}]`.
+  - "Lịch Sử Hũ": một dòng, tên, mức 1.000, 5.000.200, "Nổ Hũ".
+  - Lịch sử hồ sơ: "Avenger", `#AV…` — "Kết quả : Nổ Hũ, Thắng 4,980,200" · "Quay miễn phí, … 3 dòng, Thắng 16,000" ·
+    "… 0 dòng, +5 lượt miễn phí, Thua 2,000" · "… 0 dòng, vòng thưởng, …".
+- **Kiểm:** bài mới 1/1; cả lớp `BigSlotEndpointContractTests` 7/7 (`WorldAsync` giờ mở cả 218).
+- **Chờ chủ dự án:** mã `AV` trùng tiền tố mã ván của Aviator / Sun Phụng (gid 506, `HistoryRounds.cs` dòng `"AV" + gn`) — khảo sát AV13 bỏ sót.
+  Hai dòng vẫn phân biệt được bằng `serviceName`, nhưng cùng tiền tố `#AV`. Đề xuất đổi Avenger sang `AG`; đang giữ `AV` như đã duyệt.
+
+---
+
+## 2026-11-06 — Slot lớn D5: khung dây Avenger (nhánh `game/bigslot`)
+
+- **Việc:** `Avenger/AvengerWire` (khuôn Thủy Cung, không X2) vào `SlotWires.All`. Khung chung của họ (`BigSlotFrames`) đã đủ cho client Avenger
+  (hợp đồng §13.1):
+  - 1300: `ls` 20 dòng theo `lid` (`poss` 0 = hàng dưới, **dòng 1 = hàng trên** như `AvengerMachine.Lines`), `Js` mỗi dòng có `gid`, `fss` mảng;
+    không `lss` / `taxes`.
+  - 1302 / 1307: `sbs` là lưới đã phủ, `wls[{lid, iJ, crd}]`, `mX` cả lượt, `fss` số; `hMG` + `MG {rate, items, stg, m}` (`stg` cố định
+    `{id: g, b2: g}`); không `lsp`. 1304 mỗi dòng có `gid`.
+  - AV9 (đúng 20 dòng) giữ ở `AvengerMachine.TotalBet`: kho và chơi thử cùng từ chối mọi tập dòng khác ⇒ không thêm mã ở lệnh.
+- **Bài mới** `SocketGatewayTests.Avenger` (host thật, DB thật, **MessagePack và JSON**, 4 bài × 2 = 8 ca):
+  - Đăng ký: 20 dòng (`lid` 0 = `[2,2,2,2,2]`, `lid` 7, `lid` 19 đúng ảnh), ba hũ của 218, `fss` rỗng, không `lss` / `taxes`. 3 Free ở ba ô rời ⇒ khung
+    1302 đúng từng chữ (`fss` 5); 1300 sau đó có `fss` với đủ 20 dòng.
+  - Sáu viên đá: `stg` đúng từng chữ, `m` = phép cộng của client (`rate` × mức dòng × Σ `b2`), `mX` = `m`, ví khớp.
+  - Cột Wild Captain Marvel phủ trong `sbs`: khung đúng từng chữ (Khiên 5 con trên dòng 1 ×150 = 15.000, `lid` 7 và 15 ×5, `mX` 16.000).
+  - J · W · J · W · J: khung đúng từng chữ, một dòng `iJ` 1 ở `lid` 0, `crd` = `mX` = 500.060 (mầm + 1% của ba lượt).
+  - Chơi thử 1307: lưới luôn qua `Accepts` (cột Wild đủ 3 ô hoặc không có), không tiền, không dòng DB.
+  - Từ chối "Bet không hợp lệ!" có `gid` 218: 19 dòng, một dòng lặp, dòng 1..20, chơi thử 19 dòng (khung 1307), mức 500. Còn: ví thiếu, game đóng;
+    1306 không được trả lời (không có X2).
+  - 1304 đẩy cho người theo dõi, mỗi dòng có `gid` 218.
+- **Kiểm:** 8/8 (424 s, tuần tự).
+
+---
+
+## 2026-11-06 — Slot lớn D3: lượt quay Avenger qua kho của họ (nhánh `game/bigslot`)
+
+- **Việc:** đường tiền không đổi, kho không đổi dòng nào. Mọi lần rút của kho đi qua `machine.Draw` (rút thường, auto thua, bot không nổ) nên
+  luôn phủ cột; lưới ép đi qua `Accepts` (từ chối cột Wild nửa vời). Vòng sáu viên đá trả bằng `StoneBonus.Pays` trong giao dịch của lượt quay,
+  như vòng thưởng của Thần Tài, Thủy Cung.
+- **Bài mới** `AvengerSpinStoreTests` (PG thật, vai trò runtime). Mỗi lưới ép được kiểm trước bằng `Accepts` + `Evaluate` thật:
+  - 4 găng ⇒ vòng ×1, 5 găng ⇒ ×2. Tiền vòng = hệ số × mức dòng × Σ giá — phép cộng của client, **tính độc lập trong bài** — đúng từng xu.
+    Cùng kiểm: ví, hũ, nhà cái, tổng sổ, một giao dịch mỗi lượt, dòng `slot_spin`.
+  - 3 Free ở ba hàng, ba cuộn ⇒ 5 lượt miễn phí trên đủ 20 dòng. Lượt kế miễn phí, nhà cái cược thay. 6 Free ở mức 1.000 ⇒ 20 lượt.
+  - J · W · J · W · J trên hàng trên (ba dòng thành mẫu) ⇒ nổ một lần ở `lid` 0: lượt đầu của hũ trả 500.020, hũ về mầm 500.000, nhà cái bù hai lần
+    mầm trừ phần góp.
+  - 120 lượt rút thật: lưới ghi trong `slot_spin` luôn có cột Wild đủ 3 ô hoặc không có. Bài đòi đã thấy ít nhất một cột được phủ: 120 lượt không
+    có cột nào là cơ hội ~1/10¹⁰.
+- **Kiểm:** 4/4. Hồi quy trên cùng bản build: `BigSlotSpinStoreTests` + `ThuyCungSpinStoreTests` + `SlotSpinStoreTests` + `SlotBotSpinTests` 49/49.
+- **Đột biến:** kho trả 0 cho vòng thưởng của 218 ⇒ ĐỎ (bài vòng đá), khôi phục từng byte.
+- **Cạm bẫy:** trong `Platform.Ledger.Tests` tên `Jackpot` trùng namespace `Platform.Ledger.Tests.Jackpot` ⇒ ghi `AvengerMachine.Jackpot` đầy đủ.
+
+---
+
+## 2026-11-06 — Slot lớn D2: V224 Avenger — ba hũ 218, công tắc đóng (nhánh `game/bigslot`)
+
+- **V224** (`V224_avenger.sql`, dấu `20261106170000_BigSlotAvenger`):
+  - Dải `2026110617xxxx` lead cấp lại trước khi commit: sau lượt deploy 06/11 (Na Tra `…150000`–`…152000`, Xì Hoàng Gia J `…160000` / `…161000`) dấu
+    mới nhất trên prod là `20261106161000`. `…140000` sẽ xếp trước nó ⇒ DB mới và prod chạy migration theo hai thứ tự khác nhau (quy tắc 2026-10-29).
+    Trên nền của nhánh (`609b7a8`) V224 đứng sau `20261106131000_SicboAdminBoard`.
+  - Ba hũ 218 theo khuôn Thần Tài (AV5): mầm 5.000 × mức (500K / 5 tr / 50 tr), góp 1%, không trần.
+  - Công tắc 218 **đóng**. Không lease (không gì lái lượt quay).
+  - **Không** chỉ mục xếp hạng: client không gọi xếp hạng cho Avenger (AV13).
+  - Bảng của họ chở lượt 218 nguyên như có: `bonus_multiplier` là hệ số vòng đá (1 / 2), `bonus_items` các vật theo thứ tự mở, mỗi vật là giá của nó.
+    Không đụng năm hàm nén (lượt 218 là dòng `slot_spin`, nhánh lượt quay đã có).
+- **Kiểm (PG thật, `-parallel none`):**
+  - `BigSlotSchemaTests` (bài mới: 218 đóng, ghi bởi `migration V224`, ba hũ đúng mầm / góp), `GameSwitchTests` (31 công tắc, 218 đóng),
+    `LiveMigrationTests` (V224 áp sau `SicboAdminBoard`): 52/52.
+  - `SlotAdminTests` + `BigSlotAdminTests`: 12/12 — ô game và "hôm nay theo game" của trang admin đã có 218 (giữa 205 và 219), ô 218 đóng, ba hũ.
+- **Tệp dùng chung:** `LiveMigrationTests.cs` (hằng mới + đuôi bốn danh sách), `GameSwitchTests.cs` (số đếm, một dòng 218), `SlotAdminTests.cs`
+  (danh sách game; chỉ số ô Dragon Ball dời 4 → 5).
+
+---
+
+## 2026-11-06 — Slot lớn D1: luật Avenger (218) — dòng 1 hàng trên, Wild phủ cột, nổ J·W·J·W·J, vòng sáu viên đá, RTP chính xác 93,52% (nhánh `game/bigslot`)
+
+- **Việc:** chủ dự án duyệt AV1–AV16 theo đề xuất (`THIET-KE-SLOT-LON.md` §17); D1 là tầng luật thuần, chưa chạm tiền / DB / dây. Nhánh tiến thẳng lên
+  `origin/main` `609b7a8` trước khi commit (70 commit, không cái nào chạm `Games.Slots`).
+- **`Avenger/AvengerMachine`:**
+  - Mã 0–14 như ảnh `avenger_symbol_1_<mã>.png`.
+  - 20 dòng của `avenger_bangthuong_5.png` (`lid` 0..19, **dòng 1 là hàng trên**), luôn đủ 20: `TotalBet` chỉ nhận đúng 20 dòng khác nhau, mức 100 /
+    1.000 / 10.000.
+  - Bảng trả `bangthuong_2` (Spider-Man từ 2 con).
+  - Rút xong thì **phủ cột** (AV2): cuộn 2 / 4 có Wild ở bất kỳ ô nào ⇒ cả cuộn thành Wild đó. Lưới đã phủ là thứ được trả, giữ, ghi. `Accepts` từ
+    chối cột Wild nửa vời — lệnh ép của admin cũng qua đây.
+  - Hai Wild đọc như nhau (`ReadLine`: Iron Man đọc như Captain Marvel), thay mọi ký hiệu trả, không thay Free / găng.
+  - Nổ: J · W · J · W · J trên một dòng (`IsPopLine`), một lần mỗi lượt (dòng đầu theo `lid`); dòng khác cùng mẫu không trả gì. `DrawJackpot` đặt
+    Jackpot lên một dòng đang chơi và phủ cả hai cột Wild.
+  - Free và găng đếm mọi ô sau phủ: Free 3 / 4 / ≥ 5 ⇒ 5 / 10 / 20 lượt (AV8); găng ≥ 4 mở vòng (AV6).
+- **`StoneBonus`** ("Bonus Game", sáu viên đá):
+  - 3–6 vật (trọng số 3 / 3 / 2 / 2), giá 1 / 2 / 3 / 5 / 8 mức dòng (trọng số 10 / 20 / 25 / 25 / 20); id của vật = giá (`stg {id: g, b2: g}`).
+  - Hệ số ×1 với 4 găng, ×2 từ 5. Tiền = hệ số × mức dòng × Σ giá — đúng số client in (`DiabloBonusView.ts:105, 108`).
+  - Lớn nhất 96 mức dòng, trong "gấp 5 lần tổng cược" của `bangthuong_3`.
+  - `Holds` từ chối vòng sai hệ số, quá 6 vật, giá lạ.
+- **Tầng họ: không đổi `LinePays`.** Lệch câu chữ plan §17.1 cũ ("tập Wild", "Wild thay Jackpot"): Avenger quy Iron Man về Captain Marvel trước khi
+  đọc và tự kiểm mẫu nổ ⇒ Thần Tài, Thủy Cung, Mini Slot không có dòng mã nào đổi. `SlotMachines.All` thêm 218; host chưa có dây / hũ / công tắc cho
+  218 (D2, D5), mọi đường host và admin tra theo id.
+- **RTP** (`AvengerRtpTests`, tính chính xác qua mã thật — bài học Thủy Cung):
+  - Cách tính: một dòng qua mọi cách 5 ô sau phủ, đọc bằng `ReadLine` thật. Ô cuộn 2 / 4 là Wild với xác suất cuộn được phủ 1 − (1 − p)³.
+  - Free / găng: tích chập nhị thức từng cuộn. Nổ: 2⁹ cách Jackpot trên cuộn 1 / 3 / 5, qua `Evaluate` thật.
+  - **93,520%**: dòng 91,035%; vòng đá 1,042% (mở 1/108,2); hũ 1,443% (nổ 1/90.056 lượt, góp 1% + mầm 5.000 ×).
+  - Trúng miễn phí 1/49,9; 1,1295 lượt mỗi lượt trả tiền.
+  - Mô phỏng qua `Draw` / `Evaluate` / `Bonus` thật (kèm chuỗi miễn phí, hũ góp từ mầm). Theo AV11, chạy 20 tr lượt trả tiền
+    (`SLOTS_RTP_SPINS=20000000`, 171 s): **93,488% ± 0,119%** (cách số chính xác 0,3σ). Trong đó: 257 lần nổ (kỳ vọng ≈ 251), vòng đá 1/96 lượt trả tiền,
+    trúng miễn phí 1/50, 0,1294 lượt miễn phí mỗi lượt trả tiền. Bài mặc định chạy 1 tr lượt: 92,931% ± 0,375%, trong 5σ.
+- **Kiểm:** `Games.Slots.Tests` 169/169 trên nền `609b7a8` (42 bài Avenger mới, tính cả từng dòng Theory), build 0 cảnh báo.
+- **Đột biến** (`tools/mutate.py`, khôi phục từng byte) — cả 5 ĐỎ:
+  - Bỏ phủ cột ⇒ ĐỎ (bài rút + mô phỏng).
+  - Wild tính như Free ⇒ ĐỎ (bài "Free không bao giờ là Wild" + mô phỏng).
+  - Nổ hai lần một lượt ⇒ ĐỎ (bài mẫu nổ).
+  - `Pays` bỏ hệ số ⇒ ĐỎ (bài phép cộng).
+  - Cho phép 7 vật ⇒ ĐỎ (bài khởi tạo).
+- **Cạm bẫy:**
+  - Lần chạy đầu, "Wild tính như Free" làm chuỗi lượt miễn phí **vô hạn** (mỗi lượt sinh hơn một lượt) ⇒ bài mô phỏng treo 10 giờ. Bộ chạy đột biến
+    không có hạn và báo "không phán được" sau khi bị dừng tay.
+  - Sửa: bài mô phỏng có trần 1.000 lượt một chuỗi (chuỗi thật không bao giờ tới) ⇒ đỏ trong 0,45 s; `mutate.py` có hạn `MUTATE_TIMEOUT`.
+  - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
+- **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
+  Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): soát đối kháng đường tiền (1 vòng)
+
+Một agent đọc độc lập toàn bộ đường tiền của làn (kho `PokerTableStore.*`, V310/V312/V313, đối soát, người lái/bot/phiên). **Không lỗi mức cao**
+(không in tiền, không trả hai lần, phanh quyết toán đóng đúng; khoá tài khoản tăng dần rồi bàn; khoá chống trùng duy nhất; lệnh không rõ gửi lại cùng
+khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
+- **TB1** kết thúc lần ngồi khi ví bàn "rỗng": giao dịch thứ hai không đọc lại ví bàn ⇒ một lần nạp/mua chip chen giữa có thể kẹt tiền trong ví
+  bàn không ai ngồi. Nay đọc lại dưới khoá bàn, đã có tiền thì quay lại đường sổ cái (tối đa 3 lần).
+- **TB2** đóng bàn trống đua với ngồi xuống: một câu `UPDATE … NOT EXISTS` tái kiểm hàng bị khoá bằng ảnh chụp cũ của bảng ghế (READ COMMITTED)
+  ⇒ đóng bàn dưới một ghế mới, ghế đó không bao giờ kết thúc được. Nay khoá ứng viên `FOR UPDATE SKIP LOCKED` rồi tái kiểm từng bàn bằng câu riêng.
+- Nhẹ: lệnh nước đi gửi lại sau khi ván đóng ⇒ "xong" (trước: "sai lượt"); cùng mã lệnh khác nước ⇒ từ chối (trước: im lặng "xong"); pha 8 chỉ
+  đánh dấu xong khi mọi việc chạy hết; lệnh set thắng tới sau khi ván đã đọc cần gạt ⇒ "đã áp, không đạt" lúc quyết toán; đối soát: ván đã trả có
+  net/phế mà không có giao dịch ⇒ bắt; "ví bàn đứng yên giữa chia và quyết toán" đọc bút toán quyết toán (`balance_after − amount = chips`) thay
+  vì giờ bắt đầu giao dịch.
+- **Đột biến (14)** làm mù phép tra lệnh gửi lại ⇒ bài kho đỏ; **(15)** bỏ nhánh "thiếu giao dịch quyết toán" ⇒ bài đối soát đỏ; khôi phục xanh.
+  TB1/TB2 là đua giữa hai giao dịch — không viết bài tái hiện đua (chỉ thị "test cơ bản" 07/11), lập luận ghi ở commit.
+- Chạy lại: kho 6, đối soát 1, cần gạt 2, gateway + wire + bot 23 — xanh.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước H — can thiệp (set bài, bias, set thắng, auto thua) + trang admin
+
+- **Luật thuần** `Games.Poker/Aof/AofSteering.cs`: `AofDealSteering` (mạnh nhất / yếu nhất trong 64 cách chia, đích danh, bias trao tay mạnh
+  nhất cho hạng cao nhất) và `AofBoardSteering` (`WonBy`: bảng để một người thắng một mình mọi nồi mình dự; `BestFor`: bảng để bot giữ nhiều
+  nhất) — không cần gạt thì đúng rút thường. 6 bài.
+- **`V313`** (EF `20261107102000_PokerAofLevers`): `poker_deal_bias`, `poker_hole_order`, `poker_winner_order` (trigger chỉ khẳng định), `poker_steer`;
+  `game.admin_order_poker_winner` (`result_setter`), `game.poker_admin_table` (`admin_board_reader`, mọi lá). Auto thua dùng chung
+  `game.result_control` (trang "Auto thua" thêm 426). `AdminDefinerTests` +2 hàm; `LiveMigrationTests` +`PokerAofLevers`.
+- **Kho** `PokerTableStore.Levers.cs` + `Hand.cs`: `LeversOn` (host gắn `IdentityOptions.RegistrationClosed`); lúc chia: lệnh set bài (dòng khoá
+  `FOR UPDATE`, áp cùng giao dịch, `steered` ghi lúc INSERT) hoặc bias; lúc đóng: lệnh set thắng (luôn "đã áp", `reached` + lý do) hoặc auto thua
+  khi người và bot cùng so bài — chỉ chọn bảng. Lệnh bị huỷ giữa chừng ⇒ giao dịch lùi, nhịp sau làm lại với điều đang có.
+- **Admin**: `PokerAofAdmin` (bảng, bias, set bài, set thắng, huỷ, cài đặt bot; cổng lab cho cần gạt; audit cùng giao dịch, savepoint cho CHECK/FK),
+  `AdminPokerAofEndpoints` (`/api/admin/games/426/poker-*`), SPA `PokerAof.tsx` + `pokeraof.css`, menu "Chỉnh cầu → Poker AOF".
+- **Test**: `PokerLeverTests` (2, PG thật) — set bài áp đúng một lần và chỉ khi lab đóng; set thắng làm tay yếu thắng; auto thua 100 % trao ván cho bot;
+  bảng đọc bằng `backoffice_app`. **Đột biến (12)** bỏ cổng admin ⇒ đỏ (`Disabled` → `Ok`); **(13)** bỏ cổng host ⇒ đỏ (lệnh bị áp khi lab mở);
+  khôi phục xanh. **Trang admin thật + client thật** `e2e/pokeraof-steer.mjs` (qua `pokeraof-local.mjs`, `E2E_ADMIN=1`): admin đăng nhập TOTP, thấy mọi
+  lá ván đang chạy đúng DB, bấm "Set thắng" cho tay yếu hơn + "Set bài" A♠ A♥ cho người kia; hai client tất tay ⇒ tay yếu thắng, lệnh đạt, lịch sử
+  ghi "Set thắng"; ván sau client người kia hiện đúng A♠ A♥ — **67/67**.
+- **Cạm bẫy**: máy tải nặng (ba trình duyệt swiftshader + năm host) làm lệnh đăng ký mất 11 s ⇒ client báo "lỗi đăng ký" dù server đã tạo tài khoản;
+  bộ chạy cho người chơi đăng ký trước khi admin mở trang. Một lần chạy khác gặp DB "Timeout during reading attempt" (chập chờn của máy, không phải
+  lỗi game) — chạy lại xanh. Auto thua chưa đi qua client thật (cần bot có phiên sống trong DB e2e) — có ở bài PG.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước G — bot (não tất tay/bỏ, bot chờ mỗi nhóm, bàn chỉ có máy không chia)
+
+- **Não thuần** `Games.Poker/Aof/AofBrain.cs`: `AofBotView.Of(ván, ghế, lá của chính ghế)` (quy tắc 17 — kiểu chỉ có một chỗ chứa lá),
+  `AofBrain.Decide` (bảng tất tay theo `HoleStrength.Preflop`, số người còn sau, số người đã tất tay, độ sâu; 3 mức `AofSkill`). 7 bài
+  `AofBrainTests`; **đột biến (11)**: thêm `Hole? Peek` vào `AofSeenSeat` ⇒ bài kiểu đỏ (`AofSeenSeat.Peek`), khôi phục ⇒ xanh.
+- **`V312`** `game.poker_bot_settings` (EF `20261107101000_PokerAofBots`), dòng 426 **TẮT**; `LiveMigrationTests` thêm `PokerAofBots` (4 danh sách).
+- **Kho:** `PokerTableStore.Bots.cs` (`ReadBotSettingsAsync`, `ReadBotLookAsync`: bàn mở + số người, bot đang ngồi + số ván, ai đang ngồi bất cứ
+  đâu kể cả `game.card_seat`); `TableForAsync(…, withoutPeople)`; `PokerTableLook` thêm `TurnPlayer`, `TurnMachine`; **`DealAsync` không chia
+  khi mọi ghế được chia là máy** (bot không bao giờ đánh với nhau).
+- **Host:** `PokerAofBots` (người lái gọi mỗi nhịp, lỗi của bot không giữ bàn lại): nước đi khi tới lượt ghế máy (nghĩ trong lượt, mã lệnh
+  `bot-{ván}-{ghế}`), ngồi chờ / ngồi cùng người / rời (số ván, thừa, ngồi ngoài, tắt). Thiết kế §10 "Đã làm".
+- **Test (chỉ thị "test cơ bản")**: `PokerAofBotsTests` trên PG thật — 16 bot chờ ở 16 nhóm, bàn chỉ có bot không chia, người vào ngồi với bot,
+  bot bỏ bài yếu đúng lượt từ góc nhìn của nó, tắt ⇒ mọi bot rời, ví bàn về ví chính, tổng tiền bot đúng. **Không** chạy "1.000 ván" như plan
+  ban đầu (chỉ thị 07/11). Chạy lại: `PokerTableStoreTests`, `PokerReconciliationTests`, `LiveMigrationTests`, gateway + wire AOF,
+  `Games.Poker.Tests` (130), `GameRulesPurityTests`, `tools/test_service_tags.py` — xanh.
+- **Cho lead:** `CardBotDirector` (mã chung live) không loại bot đang ngồi bàn AOF ⇒ cùng một tên bot có thể hiện ở hai game; tiền không sai (ví bàn
+  khác loại). Sửa (nếu muốn) là một dòng trong bộ chọn bot của director — chưa làm (không phải tệp của làn).
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước F — client thật cục bộ, hướng dẫn thử cho chủ dự án
+
+- **Bộ chạy** `e2e/pokeraof-local.mjs` (khuôn `xihoanggia-local.mjs`: DB riêng `pokeraof_e2e` trên cụm test, migrator thật, công tắc 426 mở **chỉ
+  trong DB đó**, API + game host + worker thật, site https như Caddy; cổng 18460–18465) + `e2e/pokeraof-flow.mjs`: **hai trình duyệt**, mỗi người
+  đăng ký, vào game bằng `playGame(426)` của sảnh, bấm nhóm bằng `TableGroupItem7985`, Tất tay / Bỏ bài bằng `ButtonActionController7985`,
+  "Quay lại" / Rút tiền / Lịch sử bằng `ButtonManager7985` + `PopupCashOut7985`, rời bàn bằng `LEAVE_TABLE` của director — không bấm toạ độ.
+  Sáu ván: tất tay–tất tay (lật bài, 5 lá, phế), bỏ bài (không phế), rớt socket lúc chia (client tự `glt` ⇒ `msp`, chơi tiếp), hết giờ (máy bỏ
+  hộ, ngồi ngoài, "Quay lại", ván sau có mình), tất tay–tất tay, hết giờ (bàn yên) ⇒ rút qua popup, lịch sử (`getPokerHandSummary` 200), cả
+  hai rời bàn. Kiểm bằng DB + sổ: sau mỗi ván ví bàn = `chips_after`; Σnet + phế = 0; cuối cùng hai ví chính + phế = 2 × tiền tặng.
+  **Kết quả: 139/139** (client lấy từ `H:/client-xihoanggia/build/web-mobile` — bundle `cc30-poker-aof-7985` nguyên bản, **không cần vá client**).
+- **Cạm bẫy của bộ chạy (không phải lỗi server)**: lượt kế tiếp đến cùng khung trả lời nước đi (`pai`/`pf` mang `cp`), không chỉ ở
+  `pse`/`ptu`; ván thắng vì bỏ **vẫn có pha 5** (`sse` gom chip, lá vẫn úp — đúng §7.3), đừng coi `sse` là "đã so bài"; `gn` trên dây là
+  `"#n"`; tên hiển thị không được trùng tên đăng nhập (đăng ký bị từ chối).
+- **Hướng dẫn thử** cho chủ dự án: `THIET-KE-POKER-AOF.md` §17 (15 bước, hai tài khoản).
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước E — REST lịch sử ván, trạng thái game, đối soát (không nén P7b)
+
+- **REST** `history/getPokerHandSummary` (`PokerAofRest`, nút lịch sử trong bàn + lịch sử của mình ở sảnh): một ván đã quyết toán mỗi trang,
+  mới nhất trước; lá của một ghế chỉ khi là của người hỏi hoặc đã lật lúc so bài (§8). Bài cổng gọi đường thật.
+- **`GameSwitchStore.StatusSql`** đọc `game.poker_hand` (1 đang lượt = open, 2 closed, 3 settled). ⚠️ Cho lead: phép thử deploy
+  (`deploy/scripts/game-probe.py`) xét 426 như game có lease: **mở mà không ai ngồi ⇒ không có ván ⇒ "BAD"**; đóng + đã có lease + chưa ván ⇒
+  "CANNOT_TELL". Ván AOF chỉ có khi ≥ 2 người ngồi (bot ở bước G sẽ giữ bàn có ván). Đề xuất một dòng cho `game-probe.sh` (dòng 71): thêm
+  `UNION SELECT DISTINCT game_id FROM game.poker_level` vào danh sách "hosted by its tables" — **chưa sửa** (tệp triển khai của lead).
+- **Đối soát** `LedgerReconciler.PokerAof.cs` (thêm cuối enum): ván quyết toán ròng bằng phế; giao dịch quyết toán đúng các dòng; chỉ bàn
+  AOF động vào ví bàn 69; không ngồi thì ví bàn = 0; không gì chạm ví bàn ghế được chia giữa chia và quyết toán. `PokerReconciliationTests`:
+  sạch sau một bàn chơi thật; sửa một net ⇒ hai phép bắt; chuyển khỏi ví bàn ⇒ phép "chỉ bàn AOF" bắt.
+- **Không nén P7b, không hiện ở lịch sử sảnh** (đổi so với bản duyệt — theo tiền lệ P6 `THIET-KE-VI-BAN.md` Q-F: ván ví bàn "làm sau";
+  danh sách nén trên main không có 9): không viết `V311`, không đụng chuỗi 5 hàm dùng chung. Thiết kế §9 đã ghi.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước D — host cc30 (phiên, người lái, người kể, khung hiệu)
+
+- **Tầng dây** `Platform.Protocol/Poker/Aof/PokerAofWire.cs`: tên sự kiện / lệnh / pha (`wse`…`cse`) / `ac` / mã lỗi đúng từng ký tự của client;
+  `WireCard` (mã họ `(mặt−1)×4+chất` ⇒ chỉ số ảnh client `chất×13+(mặt−1)`, ♥0 ♦1 ♣2 ♠3), `Strength` (`HandCategory` ⇒ 2…11), `TableId`
+  (`"7985"`+6 số), `GroupId` (`"21"`…`"48"`).
+- **Host** `Platform.GameHost/Games/Poker/Aof/`: `PokerAofView` (góc nhìn một socket từ ảnh chụp bàn — **lọc lá úp ở đây**: `mhc` chỉ ghế mình;
+  `ohc` lá thật chỉ ghế còn bài từ pha 5 khi so bài, còn lại `-1|-1`; `cc` từ pha 6), `PokerAofFrames` (trạng thái đầy đủ cho `jt`/`qjt`/`msp`/
+  `jg`; **khung hiệu**: chỗ ngồi `psi`/`sd`/`so`/`sr` trong pha client đang ở, nước đi mới mỗi nước một `ptu` có `pai` — gửi **trước** khung pha
+  5 —, mỗi pha chưa thấy một khung mang tên pha, rút tiền `pcod`, `ac` đổi), `PokerAofNarrator` + watch (khung trả lời lệnh = khung hiệu về
+  chính lệnh đó, đổi tên sự kiện + `cId`; người mất ghế không tự rời ⇒ `ep 0045/0019`), `PokerAofDriver` (lease 426: đóng lượt, hết giờ,
+  quyết toán, pha 8 tự rút + rời đã đăng ký, giữa hai ván: kết thúc ghế đến hạn, nạp thêm, chia; dọn bàn trống), `PokerAofSession` (sảnh,
+  bàn theo nhóm / chơi ngay / theo id — tự ngồi Q7, `glt`, rời ⇒ `0017` khi trong ván rồi đăng ký rời, ngồi/đứng/quay lại/ngồi ngoài, tất tay/
+  bỏ, rút/tự rút, `pi`, chat bàn), `PokerAofHosting` (đăng ký trước `AddCc30`; `Program.cs` thêm một dòng).
+- **Kho** thêm `PokerTableStore.Read.cs`: ảnh chụp bàn RepeatableRead, `seq`, cái nhìn các bàn cho người lái, ghế đến hạn kết thúc, đóng bàn
+  trống (giữ bàn cũ nhất mỗi nhóm), lý do rời, thống kê người chơi cho `pi`.
+- **Kiểm:** `PokerAofGatewayTests` (host thật + socket cc30 thật + PG): sảnh 16 nhóm, hai người vào nhóm `"21"` cùng một bàn (mua 4.000),
+  `ise`→`dpse`→`pse`, cả hai tất tay (`pai` có `cId`), `sse` lật bài người kia, `sre` 5 lá, quyết toán: Σ ví bàn = 8.000 − phế, `fsr` khớp ví bàn;
+  🔴 mọi khung trước `sse` chỉ có `-1|-1` cho bài người kia và không có `cc`. `PokerAofWireTests` 21 (52 lá hai chiều, sức bài, id).
+- **Đột biến (1, đỏ rồi khôi phục bằng git):** lật bài người khác từ pha 3 ⇒ bài cổng đỏ.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước C — `V310` + kho tiền `PokerTableStore` trên PostgreSQL thật
+
+- **Lược đồ** `V310_pokeraof.sql` (EF `20261107100000_PokerAof`): `game.poker_level` (16 mức gid 426: 8 `minAmount` × bàn 2/4, mù
+  `min/16 : min/8`, phế 200 bp; CHECK `big = 2 × small`, `min = 8 × big`), `poker_table` (`seq`, `dealt` — đếm ván, khoá nạp thêm),
+  `poker_seat` (một lần ngồi; `uq_poker_seat_player` một bàn của họ một lúc), `poker_hand` (1 đang lượt → 2 đã đóng → 3 đã quyết toán; không
+  huỷ — ván chỉ sinh lúc chia), `poker_hand_seat` (lá theo mã `Games.Poker.Card`, tỉ lệ ‰, kết quả ghi một lần), `poker_action` (lệnh theo
+  `commandId`); trigger chỉ khẳng định; `ledger.account_kind 69 poker_seat_stack`; lease + công tắc 426 **ĐÓNG**; quyền cột cho `platform_app`.
+- **Kho** `Platform.Infrastructure/Games/Poker/PokerTableStore{,.Money,.Hand}.cs` (tầng họ, gid là tham số): ngồi = chèn chỗ rồi mua chip
+  `pk:buyin:{seat}` (thiếu ví ⇒ trả chỗ, `BuyInRefused`); nạp thêm `pk:topup:{seat}:{dealt}`; rút `pk:cash:{seat}:{commandId}` (≤ ví bàn − 8 BB,
+  không trong ván sống); tự rút `pk:auto:{seat}:{hand}`; trả hết `pk:out:{seat}`; chia (không bút toán, ví bàn đọc dưới khoá dòng bàn);
+  hành động (`poker_action`, đúng lượt, trước hạn — giờ DB); hết giờ ⇒ máy bỏ + ngồi ngoài; đóng lượt (bảng + tỉ lệ tính **trước** giao dịch,
+  ghi có điều kiện); quyết toán `pk:settle:{hand}` một giao dịch giữa các ví bàn + `HouseRake`, tính lại từ lá + hành động đã lưu, **phanh**
+  khi ví bàn ≠ chip lúc chia (`PokerStackMismatchException`); ván không di chuyển chip nào quyết toán bằng giao dịch thường (sổ cái từ chối
+  bút toán rỗng).
+- **Đổi so với bản duyệt (chốt khi viết mã):** ví bàn **một tài khoản mỗi người** (như P6 kind 3), không phải mỗi lần ngồi; phế vào
+  `HouseRake` (đối soát P6 khoá `HouseRakePending` chỉ cho ván Simms). Thiết kế §6 đã sửa.
+- **Cạm bẫy gặp:** `SELECT … FOR UPDATE` trên `poker_level` cần quyền UPDATE (vai trò runtime không có, đúng) ⇒ bỏ khoá nhóm, hai người mở
+  bàn cùng lúc chỉ sinh thêm bàn trống. `ExecuteScalar` của Npgsql trả `DateTime` cho `timestamptz` ⇒ đọc giờ bằng `GetFieldValue<DateTimeOffset>`.
+  🔴 **`git checkout -- <tệp>` không khôi phục tệp CHƯA được git theo dõi**: lần đột biến đầu để mã đột biến nằm lại trên đĩa — đã khôi phục
+  tay, kiểm lại bằng grep + chạy lại bài; từ nay commit trước khi đột biến.
+- **Kiểm (PG thật, `-parallel none`):** `PokerTableStoreTests` 6/6 (mua một lần + thiếu ví không giữ chỗ; thắng vì bỏ dời đúng SB, quyết toán
+  một lần; so bài AA–KK 7.920/0 + phế 80, nạp thêm một lần; rút ≤ ví − 8 BB, không trong ván, một lần mỗi lệnh, cùng lệnh khác số ⇒
+  `IdempotencyConflictException`; hết giờ ⇒ bỏ + ngồi ngoài, quay lại phải nạp mới được chia; phanh). Bài dùng chung đã sửa và chạy:
+  `GameSwitchTests` (33 công tắc, 426 đóng), `CardTableSchemaTests` (kind 69), `LedgerSmokeTests` — 60/60. `LiveMigrationTests` (thêm
+  `PokerAof`) chạy lúc bàn giao.
+- **Đột biến (3, đều đỏ rồi khôi phục):** bỏ chặn "đang trong ván" ở rút; bỏ "giữ 8 BB" ở rút; bỏ phanh ví bàn ở quyết toán.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): hợp đồng + thiết kế được duyệt, bước B luật thuần `Games.Poker.Aof`
+
+- **Làn:** `game/pokeraof` (`H:\game-pokeraof`, đợt 8). `docs/HOP-DONG-POKER-AOF.md` + `docs/THIET-KE-POKER-AOF.md`; chủ dự án
+  "duyệt theo đề xuất" Q1–Q12; lead cấp thêm `LedgerReferenceKind 31 PokerSeat` cho lần ngồi (Q13) — số của làn: AccountKind 69,
+  RefKind 27 + 31, V310–V319, EF từ `20261107100000`.
+- **Đọc client — điểm dễ sai** (chi tiết ở hợp đồng): khung pha là sự kiện **mang tên pha** (`wse/ise/dpse/pse/sse/sre/fsr/cse`), không phải
+  `state-updated`; ô phiên bản đúng tên `version` (bộ đổi `v→version` của 7985 là mã chết); `pi` có ô `env` ở chỉ số 4; mã lá client =
+  chất × 13 + (hạng − 1) **khác** `Games.Poker.Card`; `minAmount` bị khoá vào 8 giá trị (ảnh nền sảnh tra theo số); popup mua chip có mã
+  nhưng không ai mở; tỉ lệ thắng do server gửi.
+- **Bước B — luật thuần** `backend/src/Games.Poker/Aof/` (chỉ thêm tệp; Poker 6 không đổi):
+  - `AofHand.cs`: `AofSetup` (mù, nút, vị trí như R4–R6 của họ; thứ tự lượt từ sau BB tới BB), `AofHand` (mỗi ghế hành động một lần,
+    Tất tay / Bỏ / máy bỏ khi hết giờ; ghế "không còn gì để quyết" thì bỏ qua; `Replay` từ hành động đã lưu).
+  - `AofSettlement.cs`: gọi `Settlement.Settle` của họ (internal, cùng assembly) — nồi phụ, hoà, chip lẻ, phế; **không phế ván thắng vì
+    mọi người bỏ** (Q6). Ván không có bảng mượn 5 lá không ai giữ cho `Deal` (Settle không đọc bảng khi không so bài). `AofOutcome.Returned`
+    (phần không ai theo — `ra`), `ShownPots` (nồi client vẽ).
+  - `AofOdds.cs`: tỉ lệ để hiện — lúc chia (chỉ 2 lá của mình, `PokerOdds.Share`), pha 5 (Monte-Carlo trên các tay đã lật, **không nhận
+    tham số bảng**), sau flop/turn/river (đếm chính xác); `Percent` (0 < x < 1 % ⇒ 0.5).
+  - `AofClock.cs`: độ dài pha (§4.3 thiết kế).
+- **Kiểm:** `Games.Poker.Tests/Aof/` 31 bài xanh (3.000 ván ngẫu nhiên: Σ net + phế = 0, ví bàn ≥ 0, ghế bỏ mất đúng phần đã đặt, ván
+  không so bài không phế); cả dự án `Games.Poker.Tests` 92 bài cũ xanh (Poker 6 không đổi). Một bài đỏ ở lần đầu là lỗi của chính bài
+  (thứ lượt ghi sai), đã sửa.
+- **Chỉ thị chủ dự án (qua lead, 07/11):** chỉ test phần cơ bản (build + lớp mình chạm); chủ dự án thử bằng cách chơi.
+
+---
 
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
 
@@ -209,6 +694,35 @@ Mục mới nhất ở trên cùng.
 - **Công tắc:** 32, mở 31. 421 ĐÓNG (V280) chờ chủ thử theo `docs/HUONG-DAN-THU-NATRA.md`. 422, 508, 501 chủ dự án đã tự mở trên trang admin (`admin:admin`, ghi chú "Mo": 501 lúc 05/11 23:55 UTC, 508 lúc 06/11 09:23 UTC, 422 lúc 09:26 UTC) — ván đang chạy.
 - **Không phát hành client**: bundle `cc30-natra-9929` đã có trong client hiện hành; J không có vá client.
 - **Còn lại:** chủ thử Na Tra rồi mở 421; thử trang admin Xì Hoàng Gia (§17 mục 7–8, auto thua 422 mặc định 0 %); làn Xì Hoàng Gia chẩn đoán bài `A_solo_round` chập chờn (giờ 422 đã mở nên ưu tiên hơn).
+
+## 2026-11-06 — Xì Hoàng Gia: bài gateway solo hỏng ngẫu nhiên (ván xì lúc chia không có lượt, khoảng 1/10) — bài làm như client + bài chia sẵn tái hiện
+
+- Lead báo (cây đã gộp `5ad2f34`): `XiDachGatewayTests.A_solo_round…:83` đỏ 1/5 lần — `state-updated` trả lời "s-1" có isStand "0".
+- **Nguyên nhân**: ván có xì lúc chia ở một bên (Xì Dách/Xì Bàng của nhà cái hoặc của tay người chơi; mỗi bên ≈ 5,3%, gộp ≈ 10%) ⇒ mọi tay
+  xong lúc chia (R6, Q5): `turn_hand` rỗng, pha 7 chỉ 5 s (`NaturalDraw`), khung không mời `dc`/`sdc`. Bài gửi "Dằn" vô điều kiện ⇒ kho từ chối
+  (`NotYourTurn`), phiên trả trạng thái thật ⇒ isStand "0".
+- **Quyết định: server đúng, bài sai — không đổi mã server.** Client chỉ hiện nút Rút/Dằn khi `ac` có `dc`/`sdc`
+  (`GameWriterPublicTable3966.ts:438-447`, `GameDirector3966.ts:542-543`) ⇒ client thật không gửi lệnh đó ở ván xì; một lần chạm trễ (lượt vừa
+  hết) được trả `state-updated` có `cId` mang trạng thái thật, đúng hợp đồng (HOP-DONG-XI-HOANG-GIA, dòng `client-stop-draw-card-request`, GS:702-708).
+- **Lỗi ẩn thứ hai cùng bài** (bị dòng 83 che): khẳng định 🔴 "trước pha 8 không khung nào có mã lá nhà cái" sai khi nhà cái xì — R6 lật nhà cái
+  ngay đầu pha 7 (`XiDachTimeline.Of`; THIET-KE "Nhà cái Xì Bàng / Xì Dách lúc chia").
+- **Tái hiện chắc chắn** — `DealtFirst`: nguồn lá của host với các lá chia đầu theo kịch bản (thứ tự kho rút: lá 1 của tay, lá 1 nhà cái, lá 2
+  của tay, lá 2 nhà cái), sau đó RNG mật mã; tiêm bằng `ConfigureTestServices`. Bài CŨ trên ván chia sẵn: nhà cái A♣ K♥ ⇒ đỏ ở dòng dằn
+  (Expected "1" / Actual "0" — đúng log của lead); tay người chơi A♠ K♦ ⇒ đỏ cùng chỗ; nhà cái xì mà không dằn ⇒ đỏ ở khẳng định 🔴 (`"AC,KH"`
+  ở khung pha 7, 1/2 khung).
+- **Sửa (chỉ bài test)**:
+  - Bài solo làm như client: đọc ván từ DB, xét xì bằng luật (`NaturalsAsync`); khung pha 7 mời `dc`/`sdc` ⇔ không bên nào xì; chỉ dằn khi được
+    mời; mốc lật nhà cái = pha 7 nếu nhà cái xì, pha 8 nếu không.
+  - Bài mới `A_solo_round_dealt_a_dealers_natural_offers_no_turn_and_answers_a_stand_with_the_state_as_it_is` (chia sẵn 10♠ 8♦ / A♣ K♥): pha 7
+    không mời rút/dằn, nhà cái lật + tay "thua" (−10.000) ngay đầu pha 7; "Dằn" vẫn gửi ⇒ trạng thái như cũ + 0 dòng `xidach_move`; ván tự kết thúc,
+    ví −10.000 đúng; tay và nhà cái giữ 2 lá; trước pha 7 không khung nào có mã lá nhà cái.
+- Kiểm: bài solo đã sửa xanh trên bốn ván (RNG thật, nhà cái xì, người chơi xì, ván thường) + bài mới + bài hai người: **6/6**. Đột biến (bài mới
+  ĐỎ, rồi khôi phục): nhà cái xì vẫn cho lượt (`playable` bỏ điều kiện xì nhà cái); lật nhà cái xì ngay lúc chia (pha 6 — lá úp).
+- Cạm bẫy: bài đầu–cuối trên RNG thật phải làm như client — chỉ gửi lệnh khi khung mời (`ac`), và khẳng định "lúc nào lộ bài" theo luật (R6), không
+  theo một pha cố định. Nhánh hiếm (≈ 10%) cần bài chia sẵn riêng, nếu không nó chỉ hiện ra như "hỏng ngẫu nhiên". `playRound` của e2e cũng gọi
+  thẳng hàm của nút "Dằn" ở ván xì nhưng không khẳng định kết quả dằn ⇒ không hỏng; để nguyên.
+
+---
 
 ## 2026-11-06 — Slot cc30: gộp `origin/main` `609b7a8` (Xì Hoàng Gia V260–V261, chỉnh cầu Sicbo V300–V301); V281 dựng lại trên V261 — bàn giao Na Tra
 
