@@ -469,7 +469,7 @@ cách vá #12 (Rồng Hổ) và #20 (Aviator).
 Nhánh tạo trong worktree `H:\client-qilin`, thư mục làm việc `C:\SourceCode\Client` không đổi; đã đẩy lên origin của repo client.
 Build: CHƯA — lead cấp số #28 (#26 là "Kho báu" của Thủy Cung, #27 là soi cầu của Sun Rồng); lead cherry-pick lên client `main` `9e3fcf69`,
 build bằng `tools/build-web.ps1` và phát hành cùng đợt gộp Kỳ Lân. Làn không build Cocos.
-## Xì Hoàng Gia — vá client #29: atlas mặt lá `cards.png` dựng lại từ spine nặn bài (2026-11-06, bản vá `132009c4` + commit ghi số trên nhánh `xihoanggia/client` (từ `9e3fcf69`); CHƯA phát hành)
+## Xì Hoàng Gia — vá client #29: atlas mặt lá `cards.png` dựng lại từ spine nặn bài (2026-11-06, bản vá `132009c4` + commit ghi số `60c1de4c` trên nhánh `xihoanggia/client` (từ `9e3fcf69`); CHƯA phát hành)
 
 Bắt buộc để chơi được (`THIET-KE-XI-HOANG-GIA.md` §10, chủ dự án duyệt cùng plan 06/11). Lỗi có sẵn 2 bên dưới: bundle `cc30-xi-hoang-gia-3966`
 có `cards.plist` (53 khung trên trang 1843 × 1843, `.meta` trỏ texture `611efdda-5bee-4a27-b4e8-dc1108b273c8@6c48a`) mà không có `cards.png` ⇒ builder
