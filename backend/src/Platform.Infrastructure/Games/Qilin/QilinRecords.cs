@@ -1,4 +1,5 @@
 using Games.Qilin;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.Qilin;
@@ -129,4 +130,13 @@ public sealed class QilinEscrowMismatchException(long roundId, string detail)
     : Exception($"Qilin round {roundId}: {detail}; nothing was paid.")
 {
     public long RoundId { get; } = roundId;
+}
+
+/// <summary>A guest as the virtual table and the virtual top know it: its id and its name, never its money.</summary>
+public sealed record QilinBot(long PlayerId, string DisplayName);
+
+/// <summary>A crowd name (kind 3) as read: its id, its name, and when it was made, what CrowdNames places it by.</summary>
+public readonly record struct QilinCrowdName(long Id, string DisplayName, DateTimeOffset CreatedAt)
+{
+    public CrowdIdentity Identity => new(Id, CreatedAt);
 }

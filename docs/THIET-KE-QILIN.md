@@ -251,6 +251,19 @@ chat, xếp hạng 1960. ⇒ khuôn **Aviator** (bàn ảo không ghế): tên `
 `uC`, danh sách người (200/1105/1106), chat sôi ~20 dòng/phút (≤ 50 ký tự), Vinh danh ảo 1960. Tiền thắng ảo tính bằng kết cục thật.
 Mỗi thứ một công tắc, mặc định TẮT trong mã.
 
+Đã làm (bước 9), khuôn Sun Rồng:
+- `QilinVirtualPlan` (thuần, hạt giống từ số ván + id tên): 55 % khách cược mỗi ván, 1–3 cửa (Chẵn/Lẻ nhiều nhất, Vàng/Hồng ít nhất),
+  phỉnh của client, mọi lệnh trong 90 % đầu giờ cược. 🔴 Không nhận lần gieo: chỉ biết ván mở bao lâu; ô dừng chỉ tới lúc 908 (trả khách).
+- `QilinVirtualTable`: tiền khách trong bộ nhớ host (1 tr–200 tr, rải log), 0 dòng DB, 0 bút toán. Tổng cửa và `uC` của 901 = người
+  thật + khách; 1105 đếm cả khách; 1106 người thật trước rồi khách (giàu trước). Hũ: lần đóng nhận tên khách theo cửa
+  (`ShownToTheClose`), chưa kể tới lệnh cuối của kế hoạch thì không quyết lệnh nổ.
+- `QilinBotChatter` + `QilinChatComposer`: gọi cửa vừa cược, phản ứng sau 908, câu vu vơ; trần 20 dòng/phút; im khi không ai xem; mọi
+  câu ≤ 50 ký tự.
+- `QilinVirtualTop`: 20 tên đua/ngày (`Crowd:Uses:508:Racers`), số tiền bịa chỉ ở 1960.
+- Công tắc `Qilin:Bots:Enabled` / `ChatEnabled` / `VirtualTopEnabled` (mặc định tắt trong mã); compose bật cả ba cùng dòng
+  `Crowd__Uses__508` (ghế 12 × 15 phút, khách 70 × 6 phút, đua 20). 508 đứng sau mọi game trong thứ tự `CrowdNames`: tên game khác không đổi.
+- Số đo trên 15.000 tên (bài `QilinCrowdTests`): đỉnh tối ~83 khách ở bàn, ~45 người cược một ván; đêm ~32 / ~17. Đề xuất, chưa đo live.
+
 ## 13. Câu hỏi và quyết định
 
 **Chủ dự án chốt 2026-11-06: "duyệt theo đề xuất"** — cả Q1–Q11 và plan §14. Q12 thuộc lead (báo lúc bàn giao).

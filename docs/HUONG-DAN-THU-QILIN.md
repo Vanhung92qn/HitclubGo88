@@ -1,8 +1,7 @@
 # Thử Sun Lân (Kỳ Lân) như người chơi
 
 Viết cho: chủ dự án. Làn `game/qilin`, lõi xong (bước 1–6 của `THIET-KE-QILIN.md` §14): cược, gieo xúc xắc, kỳ lân đi, trả tiền,
-lịch sử; chỉnh cầu theo ô + auto thua trên trang admin (bước 7); hũ nổ theo lệnh admin (bước 8). Chưa có: bàn ảo + chat bot + top ảo
-(bước 9) — mục của bước đó sẽ thêm vào tệp này khi xong.
+lịch sử; chỉnh cầu theo ô + auto thua trên trang admin (bước 7); hũ nổ theo lệnh admin (bước 8); bàn ảo + chat khách + top ảo (bước 9).
 
 ## Trước khi thử
 
@@ -38,6 +37,8 @@ lịch sử; chỉnh cầu theo ô + auto thua trên trang admin (bước 7); h�
 | 11 | Chờ tới một ván ra bộ ba (hiếm: 6/216 cách gieo) | Cửa thắng nhận × tỷ lệ × 1,5 |
 | 12 | Mở Lịch sử cược, Xếp hạng, Người chơi, Chat, Lịch sử hũ | Lịch sử: mỗi ván một dòng, tiền ròng (thua có dấu trừ), ván hoàn không có kết quả; Xếp hạng: "Tiền thắng" trong ngày (người thật); Người chơi: mình trước; Chat: dòng mình gõ hiện lại (tối đa 50 ký tự); Lịch sử hũ: trống |
 | 13 | Về sảnh, mở hồ sơ → lịch sử chơi | Dịch vụ "Sun Lân", dòng `#KL… - Đặt Chẵn(1,000), Lam(10,000), Kết quả : Lam, Chẵn, Thắng …` (cửa theo thứ tự Chẵn, Lẻ, Vàng, Hồng, Đỏ, Tím, Lam; có `bộ ba` khi xúc xắc ra bộ ba) |
+| 13b | Xem tổng cược mỗi cửa và số người khi chưa đặt gì | Tổng mỗi cửa và số người đã có (khách ảo); nhãn số người trong phòng lớn hơn 0; danh sách người chơi: mình trước, rồi khách với số tiền; khách gọi cửa mình cược trong chat; chỉ sau kết quả mới có câu "ăn rồi / toang"; tiền mình không đổi |
+| 13c | Mở Xếp hạng | "Tiền thắng" trong ngày có cả tên ảo (top ảo) |
 | 14 | Tắt công tắc (`game-switch 508 close`) giữa ván | Ván đang chạy chạy hết; sau đó hiện "Game đang bảo trì. Vui lòng quay lại sau." và game tự đóng sau 3 s; không mở ván mới |
 
 Thấy sai ở bước nào: gửi **số phiên** (`#…`) và ảnh màn hình — làn tra ván đó trong DB theo số phiên.

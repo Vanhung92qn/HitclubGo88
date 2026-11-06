@@ -25,6 +25,7 @@ internal sealed partial class QilinJackpot
     private readonly short _gameId;
     private readonly JackpotStore _store;
     private readonly QilinHistoryStore _history;
+    private readonly QilinVirtualTable _table;
     private readonly DatabaseWork _database;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -37,18 +38,21 @@ internal sealed partial class QilinJackpot
         JackpotStore store,
         QilinHistoryStore history,
         DatabaseWork database,
+        QilinVirtualTable table,
         TimeProvider time,
         ILogger<QilinJackpot> logger)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(database);
+        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         _gameId = gameId;
         _store = store;
         _history = history;
         _database = database;
+        _table = table;
         _time = time;
         _logger = logger;
         _unread = new LogThrottle(time, LogWindow);
@@ -68,11 +72,31 @@ internal sealed partial class QilinJackpot
     public bool On { get; }
 
     /// <summary>
-    /// What the virtual table showed staked in round <paramref name="roundId"/> by its close, for the close to add to the pool and decide
-    /// the ask over. The game has no virtual table yet (step 9): nothing — only the wallets on the asked gate share a pop, and with none
-    /// there the ask is cancelled. 🔴 Null while the jackpot is off: the close neither grows the pool nor decides an ask.
+    /// What the virtual table showed staked in round <paramref name="roundId"/> by its close, for the close to add to the pool and decide the ask over —
+    /// nothing when the table is off: then only the wallets on the asked gate share a pop, and with none there the ask is cancelled. 🔴 Null while the
+    /// jackpot is off, and when the table is on and cannot say (it fell behind): the close then neither grows the pool nor decides an ask — it waits, and
+    /// the next close cancels it — rather than give the wallets the guests' part.
     /// </summary>
-    public JackpotClose? ShownToTheClose(long roundId) => On ? JackpotClose.Nothing : null;
+    public JackpotClose? ShownToTheClose(long roundId)
+    {
+        if (!On)
+        {
+            return null;
+        }
+
+        if (!_table.Enabled)
+        {
+            return JackpotClose.Nothing;
+        }
+
+        var shown = _table.ShownToTheClose(roundId);
+        if (shown is null)
+        {
+            Log.TableBehind(_logger, _gameId, roundId);
+        }
+
+        return shown;
+    }
 
     /// <summary>
     /// The real players' shares of round <paramref name="roundId"/>'s pop, by player — what each one's own payout line adds (inside
@@ -139,6 +163,9 @@ internal sealed partial class QilinJackpot
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "Qilin {GameId}'s jackpot is ON — LAB ONLY: a number beside the game, popped only by an operator's ask on a gate in a round whose result was not set, shared to everyone on that gate — the virtual table's names shown, the real players paid by the house (docs/THIET-KE-HU.md model A, version 2); public sign-up is closed")]
         public static partial void On(ILogger logger, short gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Qilin {GameId}'s virtual table had not shown round {RoundId} through its last planned bet at its close: the round decides no jackpot ask (the next close cancels it) and adds nothing to the pool")]
+        public static partial void TableBehind(ILogger logger, short gameId, long roundId);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Qilin {GameId}'s jackpot is OFF although its switch is on: {Why}")]
         public static partial void Refused(ILogger logger, short gameId, string why);

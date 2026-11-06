@@ -127,6 +127,21 @@ x-app: &app
     SunRong__Bots__ChatEnabled: "${SUNRONG_BOTS_CHAT_ENABLED:-true}"
     # Sun Rồng's virtual top: ON unless SUNRONG_VIRTUAL_TOP_ENABLED=false. Invented amounts in Sun Rồng's top answer (1960) only.
     SunRong__Bots__VirtualTopEnabled: "${SUNRONG_VIRTUAL_TOP_ENABLED:-true}"
+    # Kỳ Lân's virtual table (game 508; owner's Q9 2026-11-06, docs/THIET-KE-QILIN.md section 12): display only, as Sun Rồng's - the crowd's
+    # names (kind 3) in its gates' totals and counts, its room's count and its list, their money in the gamehost's memory, 0 rows. Written
+    # here with game 508's Crowd__Uses lines (change them together, in one commit). No seats: the "Seats" place is its regulars (12, 15
+    # minutes each), the guests 70 at the evening's peak (6 minutes each) - a proposal, never measured live. 508 comes after every other
+    # game in CrowdNames' order: no other game's names move. Nothing shows while the game's switch is closed.
+    Qilin__Bots__Enabled: "true"
+    Crowd__Uses__508__Seats__Size: "12"
+    Crowd__Uses__508__Seats__StayMinutes: "15"
+    Crowd__Uses__508__Guests__Size: "70"
+    Crowd__Uses__508__Guests__StayMinutes: "6"
+    Crowd__Uses__508__Racers__Size: "20"
+    # Kỳ Lân bot chat: ON unless QILIN_BOTS_CHAT_ENABLED=false; needs its virtual table on.
+    Qilin__Bots__ChatEnabled: "${QILIN_BOTS_CHAT_ENABLED:-true}"
+    # Kỳ Lân's virtual top: ON unless QILIN_VIRTUAL_TOP_ENABLED=false. Invented amounts in Kỳ Lân's top answer (1960) only.
+    Qilin__Bots__VirtualTopEnabled: "${QILIN_VIRTUAL_TOP_ENABLED:-true}"
     # Baccarat Kim Tài's virtual table (game 420; owner Q7 2026-10-28: as Sicbo's, docs/THIET-KE-BACCARAT.md §4.12): display
     # only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience in the count, their
     # money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 420's

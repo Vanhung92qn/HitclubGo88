@@ -364,7 +364,9 @@ internal sealed class QilinTopCommand(
     [FromKeyedServices(QilinGame.GameId)] QilinHistoryStore history,
     DatabaseWork database,
     BusinessCalendar calendar,
-    TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
+    TimeProvider time,
+    QilinBotOptions bots,
+    QilinVirtualTop virtualTop) : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>The lines of the ranking: the client shows 10.</summary>
     public const int Count = 10;
@@ -383,10 +385,12 @@ internal sealed class QilinTopCommand(
 
         try
         {
-            var day = calendar.BusinessDayOf(time.GetUtcNow());
+            var now = time.GetUtcNow();
+            var day = calendar.BusinessDayOf(now);
             var winners = await database.BoundedAsync(
                 token => history.ReadTopWinnersAsync(calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), Count, token), cancellationToken);
-            Volatile.Write(ref _last, [.. winners.Select((winner, index) => new QilinRank(index + 1, winner.DisplayName, winner.Net))]);
+            var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
+            Volatile.Write(ref _last, RanksOf(winners, racers));
             Volatile.Write(ref _readAt, time.GetTimestamp());
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
@@ -396,6 +400,14 @@ internal sealed class QilinTopCommand(
 
         return request.Reply(QilinFrames.Top(Volatile.Read(ref _last)));
     }
+
+    /// <summary>The <see cref="Count"/> best of the real winners and the racers together, by amount, ties by player id, ranked from 1.</summary>
+    public static IReadOnlyList<QilinRank> RanksOf(IReadOnlyList<QilinWinner> winners, IReadOnlyList<QilinWinner> racers) =>
+    [
+        .. winners.Concat(racers)
+            .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(Count)
+            .Select((winner, index) => new QilinRank(index + 1, winner.DisplayName, winner.Net)),
+    ];
 
     public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(QilinFrames.Top(Volatile.Read(ref _last))) : null;
 }

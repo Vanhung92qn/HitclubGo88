@@ -243,6 +243,134 @@ public sealed partial class SocketGatewayTests
         Assert.Equal((10_000L, pool), (item["winners"]![0]!["betAmount"]!.GetValue<long>(), item["winners"]![0]!["jackpotWin"]!.GetValue<long>()));
     }
 
+    /// <summary>
+    /// 🔴 The virtual table end to end (docs/THIET-KE-QILIN.md §12): the guests in the gates' totals and counts (901), the room's count (1105) and its
+    /// list (1106), the day's top and the chat; and in the database not one row or entry of theirs, the player's own bet alone.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task A_qilin_virtual_table_shows_its_guests_and_the_database_holds_only_the_players_own(bool json)
+    {
+        await using var host = await QilinHostAsync(betting: TimeSpan.FromSeconds(6), settings: QilinSmallCrowd);
+        var names = await CrowdNamesAsync(host, json ? "qlcrj" : "qlcrm", SmallCrowdNames);
+        var uids = names.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToHashSet();
+        var player = await host.SignUpAsync(json ? "qilinvt1" : "qilinvt2", "qilinshow9");
+        var playerUid = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await using var socket = await DualAsync(host, player, json);
+        await QilinJoinAsync(socket);
+
+        // Rounds until the guests were seen in the totals and the player bet once: their names are read when a round opens.
+        var guestStaked = 0L;
+        var mostInRoom = 0L;
+        var betsTaken = 0;
+        var betSent = false;
+        for (var round = 0; round < 6 && (guestStaked == 0 || !betSent); round++)
+        {
+            var ended = false;
+            var started = false;
+            for (var frames = 0; !ended; frames++)
+            {
+                Assert.True(frames < 2_000, "a round that does not end");
+                var body = (await socket.ReceiveAsync()).AsArray()[1]!.AsObject();
+                var kind = body["cmd"]!.GetValue<long>();
+                if (kind != QilinWire.EndGame)
+                {
+                    Assert.False(body.ContainsKey("qP") || body.ContainsKey("qM"), $"A frame that is not the end of betting walks the qilin: {body.ToJsonString()}");
+                }
+
+                switch (kind)
+                {
+                    case QilinWire.StartGame:
+                        started = true;
+                        if (!betSent && guestStaked > 0)
+                        {
+                            await socket.SendAsync(QilinFrame(new JsonObject { ["cmd"] = QilinWire.SelfBet, ["eid"] = (int)Gate.Red, ["v"] = 10_000 }));
+                            betSent = true;
+                        }
+
+                        break;
+                    case QilinWire.OthersBet when !betSent:
+                        // The gates' totals before the player bet anything: the guests' alone, with how many of them on each gate.
+                        var gates = body["ets"]!.AsArray();
+                        guestStaked = Math.Max(guestStaked, gates.Sum(gate => gate!["v"]!.GetValue<long>()));
+                        Assert.All(gates, gate => Assert.Equal(gate!["v"]!.GetValue<long>() > 0, gate["uC"]!.GetValue<long>() > 0));
+                        break;
+                    case QilinWire.HiddenCount:
+                        mostInRoom = Math.Max(mostInRoom, body["ruc"]!.GetValue<long>());
+                        break;
+
+                    // 🔴 The frame that sets the gold on whoever reads it: this player's own alone.
+                    case QilinWire.SelfBet:
+                        betsTaken++;
+                        Assert.Equal(Grant - 10_000, body["m"]!.GetValue<long>());
+                        break;
+                    case QilinWire.Payout:
+                        ended = started;
+                        break;
+                }
+            }
+        }
+
+        Assert.True(guestStaked > 0, "no guest in the gates' totals");
+        Assert.True(mostInRoom > 0, $"the room counted {mostInRoom} others");
+        Assert.True(betSent);
+        Assert.Equal(1, betsTaken);
+
+        // Who is in the room: the player first, then the guests, with money of theirs.
+        await socket.SendAsync(QilinFrame(new JsonObject { ["cmd"] = QilinWire.HiddenPage, ["L"] = 13, ["S"] = 0 }));
+        var room = (await QilinReceiveScanningAsync(socket, QilinWire.HiddenPage))["ps"]!.AsArray();
+        Assert.Equal(playerUid, room[0]!["uid"]!.GetValue<string>());
+        Assert.True(room.Count > 1, room.ToJsonString());
+        Assert.All(room.Skip(1), line =>
+        {
+            Assert.Contains(line!["uid"]!.GetValue<string>(), uids);
+            Assert.True(line["m"]!.GetValue<long>() > 0);
+            Assert.Matches("avatar[_-]?\\d+", line["a"]!.GetValue<string>());
+        });
+
+        // The day's top has racers, and only its answer does.
+        await socket.SendAsync(QilinFrame(new JsonObject { ["cmd"] = DualWire.FetchTop, ["t"] = "BET" }));
+        var top = (await QilinReceiveScanningAsync(socket, DualWire.FetchTop))["d"]!.AsArray();
+        Assert.True(top.Count > 0, "no racer on the day's top");
+        Assert.Equal(1, top[0]!["r"]!.GetValue<long>());
+
+        // The guests talked: what the next table's history shows.
+        await socket.SendAsync(QilinFrame(new JsonObject { ["cmd"] = QilinWire.FetchChatHistory }));
+        Assert.NotEmpty((await QilinReceiveScanningAsync(socket, QilinWire.FetchChatHistory))["d"]!.AsArray());
+
+        // 🔴 Not one row, nor one entry, of a guest: its money is the host's memory.
+        var crowd = string.Join(',', names);
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.qilin_bet WHERE player_id IN ({crowd})"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.qilin_round_player WHERE player_id IN ({crowd})"));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.qilin_bet WHERE player_id = {player.PlayerId}"));
+        string Entries(string owners) =>
+            $"""
+            SELECT count(*)
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+              JOIN ledger."transaction" AS t ON t.id = e.transaction_id
+             WHERE a.kind IN ({string.Join(',', new[] { AccountKind.PlayerMain, AccountKind.PlayerSafe, AccountKind.PlayerTableStack }.Select(kind => (short)kind))})
+               AND a.owner_id IN ({owners}) AND t.reference_kind = {LedgerReferenceKind.QilinRound}
+            """;
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(Entries(crowd)));
+
+        // The same question sees the player's own bet: it does look at the right rows.
+        Assert.True(await host.Db.ScalarAsync<long>(Entries(playerUid)) > 0);
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> QilinSmallCrowd = new Dictionary<string, string>
+    {
+        [QilinBotOptions.EnabledKey] = "true",
+        [QilinBotOptions.ChatEnabledKey] = "true",
+        [QilinBotOptions.VirtualTopEnabledKey] = "true",
+        ["Crowd:Reserve"] = SmallCrowdNames.ToString(CultureInfo.InvariantCulture),
+        ["Crowd:Uses:508:Seats:Size"] = "6",
+        ["Crowd:Uses:508:Seats:StayMinutes"] = "20",
+        ["Crowd:Uses:508:Guests:Size"] = "12",
+        ["Crowd:Uses:508:Guests:StayMinutes"] = "20",
+        ["Crowd:Uses:508:Racers:Size"] = "12",
+    };
+
     /// <summary>Kỳ Lân's jackpot seed (V293).</summary>
     private const long QilinSeed = 50_000_000;
 

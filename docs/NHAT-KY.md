@@ -365,6 +365,22 @@ Mục mới nhất ở trên cùng.
   - Bài cổng có thể gặp ván thứ hai trước ván đầu ⇒ kỳ vọng tính từ `StartPosition` thật của ván, không ghi cứng ô 1.
   - Công tắc đóng: vào game nhận `1950`, `100`, rồi `369`, không có `202`.
 
+## 2026-11-06 — Kỳ Lân (gid 508): bước 9 bàn ảo, chat khách, top ảo
+
+- **Khuôn Sun Rồng bước 9** (client không có ghế): `QilinVirtualPlan` (thuần, theo số ván + id tên, 🔴 không nhận lần gieo), `QilinVirtualTable`
+  (tiền khách trong bộ nhớ, 0 dòng DB, 0 bút toán), `QilinCrowd` (tên `CrowdNames`: ghế = khách quen, khách đứng theo giờ), `QilinBotChatter` +
+  `QilinChatComposer` (≤ 50 ký tự, trần 20 dòng/phút, phản ứng chỉ sau 908), `QilinVirtualTop` (20 tên đua/ngày, số bịa chỉ ở 1960).
+- **Người kể:** 901 (tổng cửa + `uC`) và 202 gộp tiền khách; 1105 đếm cả khách; 1106 người thật trước rồi khách; khách được trả ở 908 theo
+  các cửa ô dừng thắng (×1,5 khi bộ ba), hoàn khi ván hoàn. Hũ: `QilinJackpot.ShownToTheClose` lấy tên khách theo cửa; bàn chưa kể tới lệnh
+  cuối của kế hoạch ⇒ lần đóng không quyết lệnh nổ (không đưa phần của khách cho ví).
+- **Cấu hình:** `Qilin:Bots:*` mặc định tắt trong mã; compose bật cả ba + `Crowd__Uses__508` (ghế 12 × 15 phút, khách 70 × 6 phút, đua 20);
+  `.env.example` hai biến tắt chat/top. `BotAudience` 508 = 100. 508 đứng sau mọi game trong thứ tự `CrowdNames`: tên game khác không đổi.
+- **Số đo** (15.000 tên): đỉnh tối ~83 ở bàn, ~45 cược một ván; đêm ~32 / ~17. Đề xuất, chưa đo live.
+- **Test:** `QilinCrowdTests` 9 (mới; có bài quét mã bàn ảo không đọc lần gieo), cổng `A_qilin*` 9 (bàn ảo cả hai mã hoá: khách trong tổng
+  cửa, đếm phòng, danh sách, top, chat; 0 dòng/bút toán của khách), lớp host + compose 40.
+- **Không đột biến thêm:** làn đã dùng đủ trần ~12 phép (bước 9 chỉ hiển thị; bài quét mã giữ chốt "không đọc lần gieo").
+- **Tệp dùng chung (chỉ thêm dòng):** `BotAudience`, `CrowdComposeTests` (danh sách công tắc + regex), `deploy/compose.yml`, `deploy/.env.example`, `CLAUDE.md`.
+
 ## 2026-11-06 — Kỳ Lân (gid 508): bước 8 hũ bản 2 (V293)
 
 - **V293** (`20261106123000_QilinJackpot`), khuôn Sun Rồng V233:

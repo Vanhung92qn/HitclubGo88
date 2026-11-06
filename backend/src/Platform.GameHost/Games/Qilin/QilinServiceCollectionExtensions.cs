@@ -4,6 +4,7 @@ using Npgsql;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Ledger;
@@ -31,6 +32,8 @@ internal static class QilinServiceCollectionExtensions
         services.TryAddKeyedSingleton(GameId, QilinGame.Production);
         services.TryAddKeyedSingleton<IRandomSource>(GameId, (_, _) => new CryptoRandomSource());
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
+        services.TryAddSingleton(CrowdUses.From(configuration));
         return services
             .AddSingleton<QilinMetrics>()
             .AddKeyedSingleton<IQilinRoundStore>(GameId, (provider, _) => new QilinRoundStore(
@@ -41,6 +44,12 @@ internal static class QilinServiceCollectionExtensions
                 configuration,
                 provider.GetRequiredService<ILogger<QilinRoundStore>>()))
             .AddKeyedSingleton(GameId, (provider, _) => new QilinHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
+            // The virtual table, its chat and its top (docs/THIET-KE-QILIN.md §12): display only, each with its switch (Qilin:Bots:*).
+            .AddSingleton(QilinBotOptions.FromConfiguration(configuration))
+            .AddSingleton<QilinCrowd>()
+            .AddSingleton<QilinVirtualTable>()
+            .AddSingleton<QilinBotChatter>()
+            .AddSingleton<QilinVirtualTop>()
             // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
             .AddSingleton(provider => new QilinJackpot(
                 GameId,
@@ -49,6 +58,7 @@ internal static class QilinServiceCollectionExtensions
                 provider.GetRequiredService<JackpotStore>(),
                 provider.GetRequiredKeyedService<QilinHistoryStore>(GameId),
                 provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<QilinVirtualTable>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<ILogger<QilinJackpot>>()))
             .AddSingleton(provider => new QilinDriver(

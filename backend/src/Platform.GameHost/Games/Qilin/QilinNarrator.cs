@@ -25,7 +25,8 @@ namespace Platform.GameHost.Games.Qilin;
 /// 🔴 Nothing it tells can carry a result before its time. A round holds no throw until its close is committed (V290), so 907 — the
 /// first frame that names the dice, the stop and the gems — is told only from a read that finds the round closed; a table of a round
 /// taking bets shows the qilin where the round STARTS and the dice and gems of the last settled round (the client hides the dice and
-/// spins the minislot while it bets).
+/// spins the minislot while it bets). The virtual table (<see cref="QilinVirtualTable"/>) is told how long the round has been open, never its throw:
+/// its guests' bets come into the gates' totals, the room's count and its list before the close, and they are paid only after the payout told the stop.
 /// </remarks>
 internal sealed partial class QilinNarrator(
     [FromKeyedServices(QilinGame.GameId)] IQilinRoundStore store,
@@ -37,6 +38,9 @@ internal sealed partial class QilinNarrator(
     TimeProvider time,
     QilinMetrics metrics,
     QilinJackpot jackpot,
+    QilinCrowd crowd,
+    QilinVirtualTable guests,
+    QilinBotChatter chatter,
     ILogger<QilinNarrator> logger) : BackgroundService, IAsyncDisposable
 {
     /// <summary>How often the round is read: the client counts the betting down itself; the narrator tells moments.</summary>
@@ -84,6 +88,7 @@ internal sealed partial class QilinNarrator(
     private QilinTableMoney? _moneyTold;
     private long _roomToldAt;
     private long _roomTold = -1;
+    private long _rosterReadAt;
 
     // The jackpot's meter as last told (207 or 206), −1 before the first: taken only from a read of a round taking bets or ended — a read
     // while a popping round walks would show the pool back at its seed before the round's payout says why.
@@ -102,20 +107,33 @@ internal sealed partial class QilinNarrator(
     }
 
     /// <summary>How many different players are in the room on this host.</summary>
-    public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount();
+    public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + guests.InRoom;
 
     /// <summary>A page of who is in the room on this host (1106): its players, each with its gold read now.</summary>
     public async Task<IReadOnlyList<QilinPlayer>> RoomPageAsync(int skip, int limit, CancellationToken cancellationToken)
     {
-        var page = _watchers.Keys
+        var players = _watchers.Keys
             .Select(watcher => (watcher.PlayerId, watcher.DisplayName))
             .Distinct()
             .OrderBy(player => player.PlayerId)
-            .Skip(skip)
-            .Take(limit)
             .ToList();
+        var page = players.Skip(skip).Take(limit).ToList();
         var golds = await Task.WhenAll(page.Select(player => balances.AskAsync(player.PlayerId, cancellationToken)));
-        return [.. page.Select((player, index) => new QilinPlayer(player.PlayerId, player.DisplayName, golds[index].Gold, Avatars.UrlFor(player.PlayerId), []))];
+        List<QilinPlayer> lines =
+        [
+            .. page.Select((player, index) => new QilinPlayer(player.PlayerId, player.DisplayName, golds[index].Gold, Avatars.UrlFor(player.PlayerId), [])),
+        ];
+
+        // Then the virtual table's guests, the richest first, with the money they have at the table.
+        if (lines.Count < limit)
+        {
+            lines.AddRange(guests.Guests
+                .Skip(Math.Max(0, skip - players.Count))
+                .Take(limit - lines.Count)
+                .Select(guest => new QilinPlayer(guest.PlayerId, guest.DisplayName, guest.Money, Avatars.UrlFor(guest.PlayerId), [])));
+        }
+
+        return lines;
     }
 
     /// <summary>Work loop of the zone's socket, its 1950: a watcher for the zone from now on, in place of the one it had.</summary>
@@ -147,7 +165,7 @@ internal sealed partial class QilinNarrator(
         var round = told.Round;
         var clock = told.Clock + time.GetElapsedTime(told.ReadAt);
         var counted = round.Status is QilinRoundStatus.Open or QilinRoundStatus.Closed or QilinRoundStatus.Settled;
-        var money = counted ? await database.BoundedAsync(token => store.ReadTableMoneyAsync(round.Id, token), cancellationToken) : NoMoney;
+        var money = counted ? Merged(await database.BoundedAsync(token => store.ReadTableMoneyAsync(round.Id, token), cancellationToken), guests.MoneyOf(round.Id)) : NoMoney;
         IReadOnlyDictionary<int, long> own = counted
             ? await database.BoundedAsync(token => store.ReadPlayerStakesAsync(round.Id, watcher.PlayerId, token), cancellationToken)
             : new Dictionary<int, long>();
@@ -254,6 +272,11 @@ internal sealed partial class QilinNarrator(
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        if (crowd.Nameless)
+        {
+            Log.Nameless(logger, QilinGame.GameId);
+        }
+
         var stop = _stop.Token;
         _loop = NarrateAsync(stop);
         _supervised = BackgroundLoops.SuperviseAsync("Qilin's narrator", stop, _loop);
@@ -354,10 +377,12 @@ internal sealed partial class QilinNarrator(
             _betsReadAt = 0;
             _moneyTold = null;
             Publish(new Told(round, clock, time.GetTimestamp(), [.. results.Reverse()], meter ?? told?.Pot));
+            await BeginGuestsAsync(round, stop);
             if (first || unfinished)
             {
                 // First seen mid-way (the host just started), or a round not told to its end: nothing of what happened is told, a table
-                // shows it.
+                // shows it — the guests' bets so far too, caught up without a word.
+                AdvanceGuests(round, clock, tell: false);
                 _stage = StageOf(round);
                 StaleAll();
                 return;
@@ -395,6 +420,7 @@ internal sealed partial class QilinNarrator(
                     OfferAll([QilinFrames.JackpotMeter(pot)]);
                 }
 
+                AdvanceGuests(round, clock, tell: true);
                 if (_betsReadAt == 0 || time.GetElapsedTime(_betsReadAt) >= BetsTold)
                 {
                     await TellBetsAsync(round, stop);
@@ -405,7 +431,9 @@ internal sealed partial class QilinNarrator(
             case QilinRoundStatus.Closed:
                 if (_stage < Stage.Revealed)
                 {
-                    // The last totals first, then the throw, read from a round whose close is committed.
+                    // The last totals first — the guests' all put down before the close —, then the throw, read from a round whose close is
+                    // committed.
+                    AdvanceGuests(round, clock, tell: true);
                     await TellBetsAsync(round, stop);
                     _stage = Stage.Revealed;
                     var thrown = round.Throw ?? throw new InvalidOperationException($"Qilin round {round.Id} is closed without its throw.");
@@ -432,6 +460,83 @@ internal sealed partial class QilinNarrator(
 
             // Voiding: frozen, the refund comes; nothing to tell yet.
         }
+
+        TellGuestChat(round);
+    }
+
+    /// <summary>
+    /// The virtual table's guests for a round that opens: the crowd's names read again when due (a read that fails leaves the last ones), then who of
+    /// them is at the table. Nothing while the table is off.
+    /// </summary>
+    private async Task BeginGuestsAsync(QilinRoundRecord round, CancellationToken stop)
+    {
+        if (!guests.Enabled)
+        {
+            return;
+        }
+
+        if (!crowd.KnowsAny || _rosterReadAt == 0 || time.GetElapsedTime(_rosterReadAt) >= QilinCrowd.RosterEvery)
+        {
+            try
+            {
+                crowd.Know(await database.BackgroundAsync(history.ReadCrowdIdentitiesAsync, stop));
+                _rosterReadAt = time.GetTimestamp();
+            }
+            catch (Exception ex) when (!stop.IsCancellationRequested)
+            {
+                Log.RosterUnread(logger, DatabaseWork.Describe(ex));
+            }
+        }
+
+        guests.Begin(round.Id, round.Gn, round.Times.Closes - round.Times.Opens, crowd.GuestsAt(round.Times.Opens));
+    }
+
+    /// <summary>The guests' bets come due by the database's clock, never past the close; a few call their gate (<paramref name="tell"/>).</summary>
+    private void AdvanceGuests(QilinRoundRecord round, DateTimeOffset clock, bool tell)
+    {
+        if (!guests.Enabled || round.Status is not (QilinRoundStatus.Open or QilinRoundStatus.Closed))
+        {
+            return;
+        }
+
+        var open = (clock < round.Times.Closes ? clock : round.Times.Closes) - round.Times.Opens;
+        var placed = guests.Advance(round.Id, (long)Math.Max(0, open.TotalMilliseconds));
+        if (tell && placed.Count > 0)
+        {
+            chatter.Placed(round.Gn, placed);
+        }
+    }
+
+    /// <summary>What the guests say now, told to every zone as a player's line is.</summary>
+    private void TellGuestChat(QilinRoundRecord round)
+    {
+        if (!chatter.Enabled)
+        {
+            return;
+        }
+
+        foreach (var line in chatter.Tick(round.Gn, guests.Guests, !_watchers.IsEmpty))
+        {
+            TellChat(line.PlayerId, line.DisplayName, line.Text);
+        }
+    }
+
+    /// <summary>The players' money and the guests' together: on each gate the stakes and the bettors added, and the bettors of the round.</summary>
+    internal static QilinTableMoney Merged(QilinTableMoney players, QilinTableMoney guests)
+    {
+        if (guests.Gates.Count == 0)
+        {
+            return players;
+        }
+
+        return new QilinTableMoney(
+            [
+                .. players.Gates.Concat(guests.Gates)
+                    .GroupBy(gate => gate.Gate)
+                    .OrderBy(gate => gate.Key)
+                    .Select(gate => new Platform.Infrastructure.Games.Qilin.QilinGateTotal(gate.Key, gate.Sum(total => total.Stake), gate.Sum(total => total.Players))),
+            ],
+            players.Bettors + guests.Bettors);
     }
 
     /// <summary>The round narrated so far, read again: its result or its refund, if it came to one, told as if seen.</summary>
@@ -457,7 +562,7 @@ internal sealed partial class QilinNarrator(
     private async Task TellBetsAsync(QilinRoundRecord round, CancellationToken stop)
     {
         _betsReadAt = time.GetTimestamp();
-        var money = await database.BackgroundAsync(token => store.ReadTableMoneyAsync(round.Id, token), stop);
+        var money = Merged(await database.BackgroundAsync(token => store.ReadTableMoneyAsync(round.Id, token), stop), guests.MoneyOf(round.Id));
         if (_moneyTold is { } told && told.Bettors == money.Bettors && told.Gates.SequenceEqual(money.Gates))
         {
             return;
@@ -515,6 +620,12 @@ internal sealed partial class QilinNarrator(
             }
         }
 
+        // 🔴 The guests learn the stop only now, the payout told: those on a gate it won are paid at its odds, and a few say how they did.
+        if (guests.Enabled)
+        {
+            chatter.Finished(guests.Finish(round.Id, thrown.Walk), thrown.Walk.Winning);
+        }
+
         await TellMaintenanceAsync(stop);
     }
 
@@ -538,6 +649,7 @@ internal sealed partial class QilinNarrator(
             watcher.Stale(version);
         }
 
+        guests.Refund(round.Id);
         await TellMaintenanceAsync(stop);
     }
 
@@ -703,6 +815,12 @@ internal sealed partial class QilinNarrator(
 
     private static partial class Log
     {
+        [LoggerMessage(Level = LogLevel.Error, Message = "Qilin's virtual table is on and Crowd:Uses names no place for game {GameId}: the table shows nobody")]
+        public static partial void Nameless(ILogger logger, short gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Qilin's virtual table could not read the crowd's names; it goes on with the last ones: {Reason}")]
+        public static partial void RosterUnread(ILogger logger, string reason);
+
         [LoggerMessage(Level = LogLevel.Warning, Message = "Qilin's narration could not read the database: {Reason}; {HeldBack} more such failures since the last line")]
         public static partial void NarrationUnavailable(ILogger logger, string reason, long heldBack);
 
