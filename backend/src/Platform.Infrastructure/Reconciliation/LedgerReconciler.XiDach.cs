@@ -92,6 +92,24 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
+    // A double loss asks the stake once more, and takes what the wallet holds when it cannot pay it all: a position whose extra came in short
+    // (extra_paid < extra_due) left its wallet at 0 — the settlement's leg on its main account ends at balance 0 (review 2026-11-06, L1). A leg
+    // of 0 has no entry to look at: nothing came back and nothing could be taken, the wallet was empty already.
+    private static readonly string XiDachShortfallSql = $$"""
+        SELECT r.id,
+               format('Xi Dach round %s (#%s): player %s paid %s of the %s its double loss asked, and its wallet was left at %s',
+                      r.id, r.gn, p.player_id, p.extra_paid, p.extra_due, e.balance_after),
+               count(*) OVER ()
+          FROM game.xidach_round_player AS p
+          JOIN game.xidach_round AS r ON r.id = p.round_id
+          JOIN ledger.transaction AS t ON t.reference_kind = {{LedgerReferenceKind.XiDachRound}} AND t.reference_id = r.id AND t.kind = {{(short)TransactionKind.Settle}}
+          JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.PlayerMain}} AND a.owner_id = p.player_id
+          JOIN ledger.entry AS e ON e.transaction_id = t.id AND e.account_id = a.id
+         WHERE r.status = {{(short)XiDachRoundStatus.Settled}} AND p.extra_paid < p.extra_due AND e.balance_after <> 0
+         ORDER BY r.id, p.player_id
+         LIMIT $1
+        """;
+
     // A Xì Dách round still live past what it waits for — the deal, the plan, the settlement — and the grace: its stakes sit in its escrow and
     // its table stands still. now(): the snapshot's own time.
     private static readonly string XiDachScheduleSql = $$"""

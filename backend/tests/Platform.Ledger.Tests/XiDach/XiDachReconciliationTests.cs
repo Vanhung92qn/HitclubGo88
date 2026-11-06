@@ -148,6 +148,28 @@ public sealed class XiDachReconciliationTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// A double loss paid short must have left the wallet at 0 (review 2026-11-06, L1): the short wallet's settlement leg rewritten to end above 0 is
+    /// told — the legitimate one of the played rounds, at 0, is not (the clean test above).
+    /// </summary>
+    [Fact]
+    public async Task A_double_loss_paid_short_that_left_money_in_the_wallet_is_reported()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PlayAsync(db);
+        await RewriteAsync(db, $"""
+            UPDATE ledger.entry AS e SET balance_after = 500
+              FROM ledger.transaction AS t, ledger.account AS a
+             WHERE e.transaction_id = t.id AND e.account_id = a.id AND t.reference_kind = {LedgerReferenceKind.XiDachRound} AND t.reference_id = {played.Settled}
+               AND t.kind = {(short)TransactionKind.Settle} AND a.kind = {(short)AccountKind.PlayerMain} AND a.owner_id = {played.Short.Id}
+            """);
+        var (reconciler, _) = CreateReconciler(db);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        Assert.Contains(report.Violations, v => v.Check == ReconciliationCheck.XiDachShortDoubleLossLeftTheWalletEmpty && v.Subject == played.Settled);
+    }
+
+    /// <summary>
     /// Xì Dách's forgotten pause is told like any game's: its rounds are rows of game.xidach_round. Game 422 is closed by its migration
     /// and has never played: no line. Once it has had a round and is closed for a day, every run says so.
     /// </summary>

@@ -288,13 +288,17 @@ internal static class XiDachPublicView
             };
         }
 
+        // A hand the viewer may not see shows "Dằn" once its player stood or the draw phase is over — both fields from that one value: a hand
+        // that stopped by itself (quắc, 21, five cards) looks like one still deciding until then; its line tells nothing its cards did (§8;
+        // review 2026-11-06, M2).
+        var standShown = ownShown && (hand.Stood || (round.HostAt is { } hostAt && now >= hostAt));
         string? strength = known
             ? XiDachSoloView.Strength(value, hand.IsDone, global::Games.XiDach.Hand.PlayerAge)
-            : hand.IsDone && ownShown ? Stand : null;
+            : standShown ? Stand : null;
         return new XiDachWireHand(
             hand.Cards.Count,
             known ? [.. hand.Cards.Select(card => card.Code)] : [],
-            hand.Stood && ownShown,
+            known ? hand.Stood && ownShown : standShown,
             revealed,
             known ? XiDachSoloView.Score(value) : "0",
             strength,

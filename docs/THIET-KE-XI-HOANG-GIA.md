@@ -367,6 +367,7 @@ F. Bàn chung: ghế, đánh biên, rút cùng lúc, chống non, xét/xét hế
    F3 chat xong (theo host, như các game cc30 khác).
 G. Vá client cards.png (nhánh xihoanggia/client) + e2e client thật (sảnh, chung, solo, nối lại)
    → verify: ảnh chụp lá tĩnh + log build sạch; e2e PASS; ghi VA-CLIENT.md.
+   ✅ 2026-11-06: client `132009c4`, build 932 s hết lỗi atlas; client thật PASS 54/54 (sảnh, chung ×2 có nối lại, popup lịch sử, solo).
 H. Đối soát + P7b (V261 từ tệp nén có dấu EF cao nhất lúc viết, §9) + HistoryRounds/GameHistory + game-status
    → verify: đối soát kêu trên dữ liệu sai; nén xong số dư + thống kê không đổi; LedgerCompactionTests/CompactionWorld thêm dòng.
    ✅ H1 2026-11-06 đối soát (6 phép, 6 bài). ✅ H2 2026-11-06 nén P7b V261 từ V231 (1 bài, 4 đột biến đỏ).
@@ -374,6 +375,7 @@ H. Đối soát + P7b (V261 từ tệp nén có dấu EF cao nhất lúc viết,
 I. Soát đối kháng 1 vòng (tiền + lá úp) + hướng dẫn thử ngắn cho chủ dự án (chơi như người thật) + bàn giao theo lệnh lead (06/11):
    gộp origin/main vào game/xihoanggia (tệp dùng chung giữ cả hai bên, thứ tự của main trước) → build cả solution → chạy lại test của làn
    → đẩy origin game/xihoanggia → SendMessage "Prompt Game": commit, số bài test, đột biến, tệp dùng chung đã chạm.
+   ✅ 2026-11-06 soát: 0 nghiêm trọng/cao; M1–M3, L1–L3 sửa (5 đột biến đỏ), L4 sửa chú thích; hướng dẫn thử cho chủ dự án ở §17.
 --- giai đoạn 2 (sau khi lõi được duyệt/gộp) ---
 J. Admin: set kết quả + auto thua (V262, hàm definer thuộc vai trò NOLOGIN) + trang "Chỉnh cầu → Xì Hoàng Gia" + nút trong trang "Auto thua"
    → verify: PG thật đặt "nhà cái Ngũ Linh" ⇒ ra Ngũ Linh, sổ cân; 100 % auto thua ⇒ HouseNet lớn nhất; đọc control lỗi ⇒ giữ RNG.
@@ -464,3 +466,23 @@ Chỗ các làn đã va khi gộp đợt 6 (lead 06/11) — chỉ thêm dòng c�
 | bắt đầu (bàn solo) / ván mới | `ConfirmBet` / `NextGame` |
 | tay đang tới lượt (bàn solo) | `FocusHand` |
 | góc nhìn của một người | `TableView` (`Viewer`) |
+
+## 17. Hướng dẫn thử cho chủ dự án (chơi như người thật — sau khi lead gộp, deploy, phát hành vá client `cards.png` và mở công tắc 422)
+
+Chuẩn bị: hai trình duyệt (hoặc một thường + một ẩn danh), đăng nhập hai tài khoản khác nhau (vd. `admingame2`, `admingame3`), mỗi tài khoản
+còn vài trăm nghìn xu. Ghi số dư trước khi chơi.
+
+1. **Sảnh game:** sảnh nền tảng → "Xì Hoàng Gia". Phải thấy 6 bàn chung (1K ×2, 100K ×2, 1M ×2), nút "Bàn riêng", số dư của mình.
+2. **Bàn chung, hai người cùng bàn 1K** (bàn thứ hai trong danh sách; bàn đầu luôn chạy dù không ai ngồi):
+   - Cả hai cược tụ chính. Người A thêm "Cái Đôi" và "Con Đôi" của mình; người A "đánh biên" lên người B (bấm ô cược cạnh ghế B).
+   - Pha rút: mỗi người rút/dằn. **Kiểm:** trước khi nhà cái lật/xét, màn của A KHÔNG thấy mặt lá của B (chỉ thấy số lá / chữ "Dằn").
+   - Hết ván: số tiền thắng/thua hiện ở ghế khớp số dư (x2 khi Xì Bàng / Xì Dách / Ngũ Linh thắng; nhà cái Xì Bàng thì thua x2).
+   - Cài đặt → "Chống non" (16–18): để hết giờ không bấm gì ⇒ máy tự rút tới điểm đặt.
+3. **Bàn riêng (solo):** cược 1–3 tay (tay giữa trước), "Bắt đầu"; lượt đi từng tay; hết ván bấm "Ván mới".
+4. **Mất mạng giữa ván:** tắt mạng 5–10 giây hoặc đóng tab rồi mở lại, vào lại game ⇒ về đúng bàn, đúng ván, tiền không đổi.
+5. **Lịch sử:** trong game — menu "Lịch sử" (mỗi trang một ván: lá, cửa, tiền) và "Top"; ngoài sảnh — hồ sơ → lịch sử chơi (dòng `#XH…`).
+6. **Thua x2 khi ví không đủ:** tài khoản chỉ còn vừa đủ tiền cược ⇒ hệ thống chặn cược (cần giữ thêm tiền cho thua x2:
+   "DO_NOT_ENOUGH_MONEY_TO_LOSE_X2"); số dư không bao giờ âm.
+7. Chưa có: trang admin chỉnh cầu / auto thua (giai đoạn 2, bước J), bàn ảo + chat máy (giai đoạn 3, bước K).
+
+Gặp sai: chụp màn hình + giờ phút + tên tài khoản; lead/agent tra `game.xidach_round` theo giờ đó.

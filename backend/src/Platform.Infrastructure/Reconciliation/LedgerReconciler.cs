@@ -705,6 +705,8 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGameKeepsItsSchedule, XiDachScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectXiDachResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachShortDoubleLossLeftTheWalletEmpty, XiDachShortfallSql, violations, cancellationToken)
+                .ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)

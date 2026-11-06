@@ -81,7 +81,7 @@ CREATE TRIGGER trg_xidach_table_assert_update
     BEFORE UPDATE ON game.xidach_table
     FOR EACH ROW EXECUTE FUNCTION game.xidach_table_assert_update();
 
--- A player at a table: from joining to leaving. Rounds count the ones in a row it sat out without a main stake (mời ra, Q15).
+-- A player at a table: from joining to leaving. Rounds count the ones in a row it sat out without any stake (mời ra, Q15: "Không cược").
 CREATE TABLE game.xidach_seat (
     id            bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     table_id      bigint      NOT NULL REFERENCES game.xidach_table (id),

@@ -546,7 +546,7 @@ public sealed partial class XiDachRoundStore
                     return 0;
                 }
 
-                var settings = await ReadSettingsAsync(sql, open.Select(h => h.Key.PlayerId), token).ConfigureAwait(false);
+                var settings = await ReadSettingsAsync(sql, open.Select(h => h.Key.PlayerId), asOf: null, token).ConfigureAwait(false);
                 var used = AllCards(round).ToList();
                 var drawer = Deck.Drawer(used, random);
                 var hands = round.Hands;
@@ -663,9 +663,46 @@ public sealed partial class XiDachRoundStore
                     return false;
                 }
 
-                // The hands still open stand, while the round still draws (the hand's trigger allows it only then).
+                // "Chống non" the driver did not get to — its host lost around auto_draw_at, the next one here after host_at (review 2026-11-06,
+                // M3): every open hand it was due for draws now, as it would have at its moment — a solo hand to 16 (always on there), a public one
+                // to its player's setting as it stood when the auto-draw was due. A driver on time left none: then this draws nothing. One drawer for
+                // these and the dealer's: no card comes out twice.
+                var used = AllCards(round).ToList();
+                var drawer = Deck.Drawer(used, random);
                 var hands = round.Hands;
-                foreach (var open in round.Hands.Where(h => !h.IsDone))
+                var due = round.Hands.Where(h => !h.IsDone && !h.AutoDrawn).ToList();
+                var settings = round.Solo || due.Count == 0
+                    ? []
+                    : await ReadSettingsAsync(sql, due.Select(h => h.Key.PlayerId), round.AutoDrawAt, token).ConfigureAwait(false);
+                foreach (var hand in due)
+                {
+                    int target;
+                    if (round.Solo)
+                    {
+                        target = AutoDraw.LeastTarget;
+                    }
+                    else if (settings.TryGetValue(hand.Key.PlayerId, out var setting) && setting.Enabled)
+                    {
+                        target = setting.Score;
+                    }
+                    else
+                    {
+                        continue;
+                    }
+
+                    var cards = AutoDraw.Draws(hand.Cards, target, drawer);
+                    if (cards.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    var drawn = hand with { Cards = [.. hand.Cards, .. cards], AutoDrawn = true };
+                    await WriteHandAsync(sql, roundId, hand, drawn, token).ConfigureAwait(false);
+                    hands = Replace(hands, drawn);
+                }
+
+                // The hands still open stand, while the round still draws (the hand's trigger allows it only then).
+                foreach (var open in hands.Where(h => !h.IsDone).ToList())
                 {
                     var stood = open with { Stood = true };
                     await WriteHandAsync(sql, roundId, open, stood, token).ConfigureAwait(false);
@@ -676,7 +713,7 @@ public sealed partial class XiDachRoundStore
                 DealerPlan? plan = null;
                 if (!Hand.Of(dealer).IsNatural)
                 {
-                    plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), Deck.Drawer(AllCards(round).ToList(), random));
+                    plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), drawer);
                     dealer = plan.DealerCards;
                 }
 
@@ -1076,7 +1113,10 @@ public sealed partial class XiDachRoundStore
         int number;
         if (round.Solo)
         {
-            if (round.TurnHand is not { } turn || clock >= round.TurnEndsAt || (handNo is { } asked && asked != turn))
+            // A turn is its hand's from the start of its bar on (turn_ends_at − SoloTurn: the cpl the view sends). A "Dằn" or a draw meant for the
+            // hand before, arriving just after the turn moved on, finds no turn yet: refused, never applied to this hand (review 2026-11-06, M1).
+            if (round.TurnHand is not { } turn || round.TurnEndsAt is not { } turnEnds || clock >= turnEnds || clock < turnEnds - XiDachClock.SoloTurn
+                || (handNo is { } asked && asked != turn))
             {
                 throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.NotYourTurn));
             }
@@ -1166,7 +1206,8 @@ public sealed partial class XiDachRoundStore
     }
 
     /// <summary>
-    /// The seats count the round: those with a stake in it start again from 0, the others add one, and one that reaches
+    /// The seats count the round: those with a stake in it — any bet, a cross bet alone too (Q15: "Không cược") — start again from 0, the
+    /// others add one, and one that reaches
     /// <see cref="IdleRoundsKept"/> leaves (the client's 0027).
     /// </summary>
     private static async Task CountIdleAsync(Sql sql, long tableId, IEnumerable<long> bettors, CancellationToken cancellationToken)
@@ -1198,10 +1239,14 @@ public sealed partial class XiDachRoundStore
         return await ReadLongsAsync(read, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<Dictionary<long, (bool Enabled, int Score)>> ReadSettingsAsync(Sql sql, IEnumerable<long> players, CancellationToken cancellationToken)
+    /// <summary>The players' "chống non" settings — with <paramref name="asOf"/>, only as they stood then: a setting changed later is not read.</summary>
+    private static async Task<Dictionary<long, (bool Enabled, int Score)>> ReadSettingsAsync(
+        Sql sql, IEnumerable<long> players, DateTimeOffset? asOf, CancellationToken cancellationToken)
     {
-        await using var read = sql("SELECT player_id, auto_draw, auto_draw_score FROM game.xidach_setting WHERE player_id = ANY ($1)");
+        await using var read = sql(
+            "SELECT player_id, auto_draw, auto_draw_score FROM game.xidach_setting WHERE player_id = ANY ($1) AND ($2::timestamptz IS NULL OR updated_at <= $2)");
         read.Parameters.Add(Bigints(players.Distinct()));
+        read.Parameters.Add(AtOrNull(asOf));
         var settings = new Dictionary<long, (bool, int)>();
         await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

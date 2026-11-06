@@ -361,6 +361,7 @@ internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer
     private readonly Lock _sending = new();
     private object? _last;
     private string? _lastBytes;
+    private DateTimeOffset _toldRead = DateTimeOffset.MinValue;
     private XiDachViewer _viewer = viewer;
 
     public long TableId { get; } = tableId;
@@ -424,6 +425,13 @@ internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer
         ArgumentNullException.ThrowIfNull(read);
         lock (_sending)
         {
+            // A narrator's frame from a read older than one already told — a command's answer read after it and told first — would take the
+            // table back: not sent (review 2026-11-06, L3). A command's answer always goes: its command waits for it.
+            if (commandId is null && wrap is null && read.Clock < _toldRead)
+            {
+                return;
+            }
+
             var seen = _viewer;
             object state;
             string bytes;
@@ -457,6 +465,7 @@ internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer
             socket.SendVersioned(eventName, XiDachWire.ServiceId, version => wrap is null ? frame(version) : wrap(frame(version), phase));
             _last = state;
             _lastBytes = bytes;
+            _toldRead = read.Clock > _toldRead ? read.Clock : _toldRead;
         }
     }
 

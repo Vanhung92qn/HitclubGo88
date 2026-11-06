@@ -105,6 +105,68 @@ public sealed class XiDachPublicViewTests
         Assert.NotEqual(Frame(no, pair.ResultAt), Frame(pair, pair.ResultAt));
     }
 
+    /// <summary>
+    /// The draw phase of a round like the scene's, the dealer's turn not laid: me 9♥ 7♦ still deciding, the other's three cards the test's, stood or not.
+    /// </summary>
+    private static XiDachTableRead Drawing(string first, string second, string third, bool stood)
+    {
+        var opens = T0;
+        var betting = opens + XiDachClock.Start(solo: false);
+        var closes = betting + XiDachClock.Betting;
+        var dealtAt = closes + XiDachClock.EndBetting(solo: false);
+        var drawAt = dealtAt + XiDachClock.Deal(2, solo: false);
+        var hostAt = drawAt + XiDachClock.Draw;
+        IReadOnlyList<XiDachHandRow> hands =
+        [
+            new(new HandKey(Me, 0), [Card.Parse("9C"), Card.Parse("7R")], false, false, null),
+            new(new HandKey(Other, 0), [Card.Parse(first), Card.Parse(second), Card.Parse(third)], stood, false, null),
+        ];
+        return new XiDachTableRead(
+            T0,
+            new XiDachTableRow(2, 422, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 9),
+            [new XiDachSeatRow(Me, T0, T0, 0), new XiDachSeatRow(Other, T0, T0, 0)],
+            new XiDachRoundRow(
+                21, 2, 321, XiDachRoundStatus.Drawing, false, 1_000, 200_000, 1_000, 20_000,
+                opens, betting, closes, dealtAt, drawAt, hostAt - XiDachClock.AutoDrawLead, hostAt, null, null, null,
+                null, null, null, [Card.Parse("9B"), Card.Parse("6R")], false,
+                hands,
+                [new(Me, 0, BetGate.Main, null, 5_000), new(Other, 0, BetGate.Main, null, 8_000)],
+                [new(Me, 5_000, null, null, null), new(Other, 8_000, null, null, null)]),
+            new Dictionary<long, string> { [Me] = "an", [Other] = "binh" });
+    }
+
+    /// <summary>
+    /// 🔴 A hand that stopped by itself — quắc, 21, five cards — looks to everyone else like one still deciding until the draw phase is over: the table
+    /// sees its player's "Dằn", never what its cards did (§8; review 2026-11-06, M2).
+    /// </summary>
+    [Fact]
+    public void Another_players_hand_that_stopped_by_itself_looks_like_one_still_deciding_until_the_draw_phase_is_over()
+    {
+        // K♥ Q♦ 5♣ (25: quắc, it can draw no more) or 2♥ 3♦ 5♣ (10: still deciding), both drawn to three cards.
+        var busted = Drawing("KC", "QR", "5H", stood: false);
+        var open = Drawing("2C", "3R", "5H", stood: false);
+        var drawAt = busted.Round!.DrawAt!.Value;
+        var hostAt = busted.Round.HostAt!.Value;
+        var moments = 0;
+        for (var at = drawAt; at < hostAt; at = at.AddMilliseconds(250))
+        {
+            Assert.Equal(
+                XiDachFrames.PublicState(XiDachPublicView.Build(open, Viewer, Wallets, at), null).ToJsonString(),
+                XiDachFrames.PublicState(XiDachPublicView.Build(busted, Viewer, Wallets, at), null).ToJsonString());
+            moments++;
+        }
+
+        Assert.True(moments > 60);
+        var line = XiDachPublicView.Build(busted, Viewer, Wallets, drawAt).Others.Single(l => l.ExternalId == "777");
+        Assert.Equal((3, false, (string?)null), (line.Hand.NumOfCards, line.Hand.IsStand, line.Hand.Strength));
+
+        // Its player's own "Dằn" is the table's to see; and once the draw phase is over, every hand shows it.
+        var stood = XiDachPublicView.Build(Drawing("2C", "3R", "5H", stood: true), Viewer, Wallets, drawAt).Others.Single(l => l.ExternalId == "777");
+        Assert.Equal((true, "STAND"), (stood.Hand.IsStand, stood.Hand.Strength));
+        var over = XiDachPublicView.Build(busted, Viewer, Wallets, hostAt).Others.Single(l => l.ExternalId == "777");
+        Assert.Equal((true, "STAND", 0), (over.Hand.IsStand, over.Hand.Strength, over.Hand.Codes.Count));
+    }
+
     [Fact]
     public void Its_own_cards_come_in_the_first_frame_of_phase_7_and_never_before()
     {

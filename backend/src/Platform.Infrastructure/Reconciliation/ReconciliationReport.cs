@@ -601,6 +601,12 @@ public enum ReconciliationCheck
     /// stored cards and bets, its dealer's turn played again from the stored cards: only this check says whether the stored results are the cards'.
     /// </summary>
     XiDachRoundGotWhatItsCardsSay,
+
+    /// <summary>
+    /// A Xì Dách position whose double loss was paid short (extra_paid &lt; extra_due) left its player's wallet at 0: the settlement took what there was
+    /// (docs/THIET-KE-XI-HOANG-GIA.md §6 M7, §9).
+    /// </summary>
+    XiDachShortDoubleLossLeftTheWalletEmpty,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

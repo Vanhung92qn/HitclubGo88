@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước G + soát đối kháng (bước I, phần 1): vá client `cards.png`, client thật PASS 54/54, 3 lỗi vừa + 3 lỗi nhẹ đã sửa
+
+- **Vá client** (nhánh `xihoanggia/client` = `132009c4` trên `9e3fcf69`, đã đẩy origin repo client; số vá lead cấp; ghi `VA-CLIENT.md`):
+  `tools/build-xidach-cards.py` dựng `cards.png` từ spine nặn bài (skin `card_NN` → khung N), lật gương, xoay đúng chiều (đối chứng atlas Kim Tài);
+  `.meta` mang đúng uuid `cards.plist.meta` trỏ. Build 932 s sạch lỗi atlas. Atlas vẽ chồng bài chia + mọi lá popup lịch sử (lá trên bàn là spine).
+- **Client thật** (`e2e/xihoanggia-local.mjs`, `e2e/xihoanggia-flow.mjs` — khuôn Xèng; playwright cài cục bộ theo lockfile): đăng ký → sảnh 3966 (6 bàn)
+  → bàn chung: cược (chip + `BettingState3966._onBet`), "Dằn", quyết toán; ván 2 cắt socket ⇒ client tự `glt` → `mst`, ván vẫn quyết toán; popup lịch
+  sử (nút ở `SettingButton3966`, KHÔNG phải `MenuOption3966` — lớp đó không prefab nào dùng) hiện đúng lá của ván; bàn solo: cược, "Bắt đầu", "Dằn".
+  PASS 54/54; ví = DB = sổ cái; không lỗi trang / 5xx / 404.
+  - Cạm bẫy: khung gửi đi được ghi bất đồng bộ — kiểm "đã gửi" phải chờ (`rec.next`), không đọc ngay; `getComponentsInChildren` thấy cả node ẩn.
+- **Soát đối kháng 1 vòng** (agent đọc độc lập toàn bộ đường tiền + lá úp): 0 nghiêm trọng / cao; 3 vừa, 4 nhẹ. Đã sửa:
+  - **M1** bàn solo: "Dằn"/rút tới trễ ngay sau khi lượt chuyển rơi vào tay kế (tay đó bị dằn ở 2 lá). Nay lệnh trước lúc thanh lượt bắt đầu
+    (`turn_ends_at − SoloTurn`, chính `cpl` client thấy) bị từ chối. Bài solo cũ ĐANG ghim hành vi lỗi (dằn ngay sau khi lượt chuyển) — đã sửa bài.
+  - **M2** lá úp: tay người khác tự dừng (quắc/21/ngũ linh) hiện "STAND" mà `isStand = 0`, tay dằn thì `isStand = 1` ⇒ cả bàn biết trước tay đó
+    quắc/21/5 lá. Nay hai ô cùng một giá trị: "Dằn" chỉ khi chủ tay đã dằn hoặc pha rút đã hết. Bài mới: khung giống từng byte dù tay kia quắc
+    hay còn đang nghĩ.
+  - **M3** người lái tới muộn sau `auto_draw_at` (host chết, DB nghẽn) ⇒ lập kế hoạch nhà cái đứng mọi tay còn mở, bỏ chống non (bàn chung theo cài
+    đặt; solo luôn bật). Nay `LayPlanAsync` rút chống non cho mọi tay còn mở chưa rút trước khi đứng: solo tới 16; bàn chung theo cài đặt NHƯ LÚC
+    đến hạn (`updated_at <= auto_draw_at` — bật sau đó không tính); dùng chung bộ rút với nhà cái (không trùng lá). Người lái đúng giờ ⇒ không rút gì.
+  - **L1** đối soát mới `XiDachShortDoubleLossLeftTheWalletEmpty` (cuối enum): thua x2 thu thiếu thì chân quyết toán phải để ví ở 0. Chân = 0
+    (không có bút toán) không xét được — ví đã rỗng sẵn.
+  - **L2** lệnh rút mang `gn` của ván khác (client gửi `gn`, GS:689-699) không rút lá nào ở ván này (bước mới trong bài gateway).
+  - **L3** khung người kể dựng từ lần đọc cũ hơn khung đã gửi (câu trả lời lệnh đọc sau, gửi trước) không gửi nữa — tránh màn hình lùi 250 ms.
+  - **L4** không đổi hành vi: Q15 duyệt là "Không cược" (đánh biên cũng là cược) — sửa chú thích "không cược chính" cho đúng.
+- **Đột biến (5, đều ĐỎ, đã khôi phục):** M1 bỏ điều kiện đầu thanh lượt; M2 chữ "STAND" lại theo `IsDone`; M3 không rút chống non lúc lập kế
+  hoạch; M3 đọc cài đặt hiện tại thay vì lúc đến hạn; L1 bỏ `balance_after <> 0`.
+- **Test:** kho 20 (+2 M3, bài solo sửa), đối soát 8 (+1 L1), góc nhìn bàn chung 4 (+1 M2), gateway 2 (bước L2), lịch sử 8, game-status 2.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước H3: game-status, thông báo công tắc, lịch sử chơi sảnh, REST lịch sử + top
 
 - **game-status** (`GameSwitchStore.StatusSql`, tệp dùng chung — thêm dòng): đọc ván mới nhất của 422 trong `game.xidach_round`, mã quy về

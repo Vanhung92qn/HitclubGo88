@@ -359,7 +359,8 @@ internal sealed partial class XiDachSession : ICc30Seat
         var read = await ReadSeatedAsync(watch.TableId, stop);
         var solo = read?.Table.Solo ?? false;
         var hand = solo ? Number(data, "handId") ?? -1 : 0;
-        if (read is { Round: { } round })
+        // The round the draw was sent for (GS:689-699 sends its gn): one sent again into the next round draws nothing there (review 2026-11-06, L2).
+        if (read is { Round: { } round } && !(Text(data, "gn") is { } gn && gn != XiDachFrames.GameNumber(round.Gn)))
         {
             var answer = await _services.Database.BoundedAsync(token => _services.Store.DrawAsync(round.Id, PlayerId, (int)hand, commandId, _services.Random, token), stop);
             if (answer.Refusal == XiDachRefusal.AutoDrawn)

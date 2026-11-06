@@ -24,10 +24,10 @@ public sealed partial class XiDachRoundStore(NpgsqlDataSource dataSource, Postgr
     /// <summary>A seat not refreshed for this long, with nothing at stake, ends: its socket and its host are gone (THIET-KE §7.4).</summary>
     public static readonly TimeSpan SeatKept = TimeSpan.FromSeconds(60);
 
-    /// <summary>Rounds a seat may sit out in a row without a main stake (owner 2026-11-06, Q15).</summary>
+    /// <summary>Rounds a seat may sit out in a row without any stake — not one bet, a cross bet counting (owner 2026-11-06, Q15: "Không cược").</summary>
     public const int IdleRoundsKept = 5;
 
-    /// <summary>From this many rounds without a main stake, the seat is warned (<c>le.wnb</c>, Q15).</summary>
+    /// <summary>From this many rounds without any stake, the seat is warned (<c>le.wnb</c>, Q15).</summary>
     public const int IdleWarningFrom = 2;
 
     /// <summary>The most gates one request may name: a main, two pairs and four cross bets; a solo table's three hands and their pairs.</summary>

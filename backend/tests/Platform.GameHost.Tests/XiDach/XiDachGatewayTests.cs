@@ -180,6 +180,11 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
 
         // Phase 7: each stands; the round runs to its end.
         await NextStateAsync(first, anFrames, phase: 7);
+
+        // A draw sent for another round — its gn not this one's — draws nothing here (GS:689-699 sends it; review 2026-11-06, L2).
+        await first.RequestAsync("client-draw-card-request", Request(an.Tokens.AccessToken, "d-old", new JsonObject { ["gn"] = "#0", ["channelId"] = tableId, ["tableId"] = tableId }));
+        await first.NextAsync(m => m.Event == "state-updated" && m.Data["cId"]?.GetValue<string>() == "d-old", Ct);
+        Assert.Equal(2, await host.Db.ScalarAsync<int>($"SELECT cardinality(cards) FROM game.xidach_hand WHERE player_id = {an.PlayerId}"));
         await first.RequestAsync("client-stop-draw-card-request", Request(an.Tokens.AccessToken, "s-1", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
         await second.RequestAsync("client-stop-draw-card-request", Request(binh.Tokens.AccessToken, "s-2", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
         var finished = await NextStateAsync(first, anFrames, phase: 10);
