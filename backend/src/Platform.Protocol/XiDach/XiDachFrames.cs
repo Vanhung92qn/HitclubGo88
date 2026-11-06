@@ -288,6 +288,58 @@ public sealed record XiDachSoloState(
     bool LowMoney,
     JsonObject? Events);
 
+/// <summary>A side bet at a public table (<c>pbds</c>, <c>tbds</c>; PUB:1123-1164): gate 1 the dealer's pair, 2 the player's own pair.</summary>
+public readonly record struct XiDachSide(int Gate, long Amount);
+
+/// <summary>A side bet's result (<c>pbrs</c>, <c>tbrs</c>; PUB:960-1044): won or lost, and what a win shows (fifteen times the stake).</summary>
+public readonly record struct XiDachSideResult(int Gate, bool Won, long Amount);
+
+/// <summary>
+/// A cross bet on another player's pair, by its target (<c>psc</c>, <c>ob</c>, <c>otb</c>, PUB:941-958, 1213-1251): the target's id, the gate
+/// (2, a pair), the amount. In <c>psc</c> — who may be crossed — only the target is read (GameDirector3966.ts:244-257).
+/// </summary>
+public readonly record struct XiDachCross(string Target, int Gate, long Amount);
+
+/// <summary>A cross bet's result (<c>or</c>, <c>otr</c>; PUB:990-1070): its target, gate, won or lost, and what a win shows.</summary>
+public readonly record struct XiDachCrossResult(string Target, int Gate, bool Won, long Amount);
+
+/// <summary>
+/// A public table's state as one seat sees it — the whole state, every frame (PUB:1781-1829): the phase, its own line, the others' lines and
+/// the dealer's last, its bets and everyone's, who may be crossed, the results, what may be done, and what the client plays out of
+/// <c>le</c>. Nothing of another player's or the dealer's cards before they are shown is in it: the lines are built so.
+/// </summary>
+/// <param name="Others">The other players' lines, then the dealer's (<see cref="XiDachWire.DealerId"/>).</param>
+/// <param name="OthersSides">Each other player's side bets (<c>tbds</c>).</param>
+/// <param name="Crossable">The players with a main stake, who may be crossed (<c>psc</c>).</param>
+/// <param name="MyCrosses">The viewer's cross bets (<c>ob</c>).</param>
+/// <param name="OthersCrosses">The others' cross bets, by target (<c>otb</c>).</param>
+/// <param name="OthersSideResults">The others' side bet results shown so far (<c>tbrs</c>).</param>
+/// <param name="OthersCrossResults">The others' cross bet results shown so far, by bettor (<c>otr</c>).</param>
+/// <param name="Winners">At the end, who won what (<c>ws</c>, PUB:1558-1571).</param>
+public sealed record XiDachPublicState(
+    long Version,
+    string TableId,
+    long GameNumber,
+    int Phase,
+    long PhaseStarts,
+    long PhaseEnds,
+    XiDachLine Me,
+    IReadOnlyList<XiDachLine> Others,
+    IReadOnlyList<string> Actions,
+    IReadOnlyList<XiDachSide> MySides,
+    IReadOnlyList<(string Player, IReadOnlyList<XiDachSide> Sides)> OthersSides,
+    IReadOnlyList<XiDachCross> Crossable,
+    IReadOnlyList<XiDachCross> MyCrosses,
+    IReadOnlyList<XiDachCross> OthersCrosses,
+    IReadOnlyList<XiDachSideResult> MySideResults,
+    IReadOnlyList<(string Player, IReadOnlyList<XiDachSideResult> Results)> OthersSideResults,
+    IReadOnlyList<XiDachCrossResult> MyCrossResults,
+    IReadOnlyList<(string Player, IReadOnlyList<XiDachCrossResult> Results)> OthersCrossResults,
+    IReadOnlyList<(string Player, long Amount)>? Winners,
+    string AutoDraw,
+    bool LowMoney,
+    JsonObject? Events);
+
 /// <summary>Xì Hoàng Gia's frames, each as the client reads it.</summary>
 public static class XiDachFrames
 {
@@ -544,6 +596,71 @@ public static class XiDachFrames
 
         AddCommand(json, commandId);
         return json;
+    }
+
+    /// <summary>
+    /// A public table's state for one seat (PUB:1781-1829): <c>state-updated</c> and <c>jtr</c>'s player. The bet and result fields in their
+    /// long names, as the client's reader converts the short ones before reading (BBS:364-384); each written only when it has something.
+    /// </summary>
+    public static JsonObject PublicState(XiDachPublicState state, string? commandId)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var json = new JsonObject
+        {
+            ["v"] = state.Version,
+            ["tableId"] = state.TableId,
+            ["tbId"] = state.TableId,
+            ["pt"] = XiDachWire.PublicTable,
+            ["gn"] = GameNumber(state.GameNumber),
+            ["cs"] = Phase(state.Phase, state.PhaseStarts, state.PhaseEnds),
+            ["pi"] = state.Me.ToWire(),
+            ["ps"] = string.Join(',', state.Others.Select(line => line.ToWire())),
+            ["ac"] = new JsonArray([.. state.Actions.Select(action => (JsonNode?)JsonValue.Create(action))]),
+            ["adc"] = state.AutoDraw,
+            ["rob"] = XiDachWire.Chips,
+        };
+        Put(json, "pbds", string.Join(';', state.MySides.Select(Side)));
+        Put(json, "tbds", string.Join(',', state.OthersSides.Where(other => other.Sides.Count > 0).Select(other => $"{other.Player}:{string.Join(';', other.Sides.Select(Side))}")));
+        Put(json, "psc", string.Join(',', state.Crossable.Select(Cross)));
+        Put(json, "ob", string.Join(',', state.MyCrosses.Select(Cross)));
+        Put(json, "otb", string.Join(',', state.OthersCrosses.Select(Cross)));
+        Put(json, "pbrs", string.Join(';', state.MySideResults.Select(SideResult)));
+        Put(json, "tbrs", string.Join(',', state.OthersSideResults.Where(other => other.Results.Count > 0).Select(other => $"{other.Player}:{string.Join(';', other.Results.Select(SideResult))}")));
+        Put(json, "or", string.Join(',', state.MyCrossResults.Select(result => string.Create(CultureInfo.InvariantCulture, $"{result.Target}:{result.Gate}|{result.Amount}|{(result.Won ? "w" : "l")}"))));
+        Put(json, "otr", string.Join(',', state.OthersCrossResults.Where(other => other.Results.Count > 0).Select(other =>
+            $"{other.Player}:{string.Join('_', other.Results.Select(result => string.Create(CultureInfo.InvariantCulture, $"{result.Target}|{result.Gate};{(result.Won ? "w" : "l")};{result.Amount}")))}")));
+        if (state.Winners is { } winners)
+        {
+            Put(json, "ws", string.Join(',', winners.Select(won => string.Create(CultureInfo.InvariantCulture, $"{won.Player}:{won.Amount}"))));
+        }
+
+        if (state.LowMoney)
+        {
+            json["nAMM"] = 1;
+        }
+
+        if (state.Events is { Count: > 0 } events)
+        {
+            json["le"] = events;
+        }
+
+        AddCommand(json, commandId);
+        return json;
+    }
+
+    private static string Side(XiDachSide side) => string.Create(CultureInfo.InvariantCulture, $"{side.Gate}|{side.Amount}");
+
+    private static string SideResult(XiDachSideResult result) =>
+        string.Create(CultureInfo.InvariantCulture, $"{result.Gate}|{(result.Won ? "w" : "l")}|{result.Amount}");
+
+    private static string Cross(XiDachCross cross) => string.Create(CultureInfo.InvariantCulture, $"{cross.Target}:{cross.Gate}|{cross.Amount}");
+
+    private static void Put(JsonObject json, string name, string value)
+    {
+        if (value.Length > 0)
+        {
+            json[name] = value;
+        }
     }
 
     /// <summary>

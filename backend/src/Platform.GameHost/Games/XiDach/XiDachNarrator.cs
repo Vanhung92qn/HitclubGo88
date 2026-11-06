@@ -23,6 +23,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     public static readonly TimeSpan TouchEvery = TimeSpan.FromSeconds(10);
 
     private readonly XiDachRoundStore _store;
+    private readonly ILedgerAccounts _ledger;
     private readonly DatabaseWork _database;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -38,9 +39,10 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     private int _disposed;
     private long _touchDue;
 
-    public XiDachNarrator(XiDachRoundStore store, DatabaseWork database, TimeProvider time, ILogger<XiDachNarrator> logger)
+    public XiDachNarrator(XiDachRoundStore store, ILedgerAccounts ledger, DatabaseWork database, TimeProvider time, ILogger<XiDachNarrator> logger)
     {
         _store = store;
+        _ledger = ledger;
         _database = database;
         _time = time;
         _logger = logger;
@@ -252,10 +254,30 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
             }
         }
 
+        var wallets = await WalletsAsync(read, stop);
         foreach (var watch in watches)
         {
-            watch.Tell(read, read.Clock);
+            watch.Tell(read, read.Clock, wallets);
         }
+    }
+
+    /// <summary>The wallets of everyone at a public table, as one read saw them (their lines show them); none for a solo table.</summary>
+    internal async Task<IReadOnlyDictionary<long, long>> WalletsAsync(XiDachTableRead read, CancellationToken stop)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        if (read.Table.Solo)
+        {
+            return new Dictionary<long, long>();
+        }
+
+        var players = read.Seats.Select(seat => seat.PlayerId).Concat(read.Round?.Positions.Select(position => position.PlayerId) ?? []).Distinct().ToArray();
+        if (players.Length == 0)
+        {
+            return new Dictionary<long, long>();
+        }
+
+        var balances = await _database.BackgroundAsync(token => _ledger.ReadPlayerBalancesAsync(players, token), stop);
+        return balances.ToDictionary(balance => balance.PlayerId, balance => balance.Gold);
     }
 
     private static partial class Log
@@ -270,68 +292,114 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
 
 /// <summary>
 /// One socket at one Xì Dách table: who it is, and the state it was last sent — so that every frame is told once, in order, with what changed
-/// since the one before (<c>le</c>). A command's answer and the narrator's frames go through <see cref="Tell"/> alike.
+/// since the one before (<c>le</c>). A command's answer and the narrator's frames go through <see cref="Tell"/> alike; a solo table's state
+/// or a public table's, by the table read.
 /// </summary>
 internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer viewer)
 {
+    private static readonly IReadOnlyDictionary<long, long> NoWallets = new Dictionary<long, long>();
     private readonly Lock _sending = new();
-    private XiDachSoloState? _last;
+    private object? _last;
     private string? _lastBytes;
+    private XiDachViewer _viewer = viewer;
 
     public long TableId { get; } = tableId;
 
-    public long PlayerId => viewer.PlayerId;
+    public long PlayerId { get; } = viewer.PlayerId;
 
     public Cc30Session Socket => socket;
 
-    /// <summary>The player's wallet as last read or offered: what its own line shows.</summary>
-    public long Wallet { get; set; } = viewer.Wallet;
-
-    /// <summary>
-    /// Tells the socket its view of <paramref name="read"/> at <paramref name="now"/>: as <paramref name="eventName"/> naming
-    /// <paramref name="commandId"/> when it answers a command (always sent), otherwise only when it differs from the last frame.
-    /// </summary>
-    public void Tell(XiDachTableRead read, DateTimeOffset now, string eventName = XiDachWire.StateUpdated, string? commandId = null) =>
-        Tell(read, now, eventName, commandId, wrap: null);
-
-    /// <summary>
-    /// As <see cref="Tell(XiDachTableRead, DateTimeOffset, string, string?)"/>, the state put inside <paramref name="wrap"/>'s frame — a
-    /// <c>jtr</c> or an <c>mst</c> carries the player's state beside the table — and always sent.
-    /// </summary>
-    public void Tell(XiDachTableRead read, DateTimeOffset now, string eventName, string? commandId, Func<JsonObject, XiDachPhase, JsonNode>? wrap)
-    {
-        ArgumentNullException.ThrowIfNull(read);
-        lock (_sending)
-        {
-            var seen = viewer with { Wallet = Wallet };
-            var state = XiDachSoloView.Build(read, seen, now);
-            var bytes = XiDachFrames.SoloState(state, null).ToJsonString();
-            if (commandId is null && wrap is null && bytes == _lastBytes)
-            {
-                return;
-            }
-
-            var events = XiDachSoloEvents.Between(_last, state, read, seen, now);
-            var phase = new XiDachPhase(state.Phase, DateTimeOffset.FromUnixTimeMilliseconds(state.PhaseStarts), DateTimeOffset.FromUnixTimeMilliseconds(state.PhaseEnds));
-            socket.SendVersioned(eventName, XiDachWire.ServiceId, version =>
-            {
-                var frame = XiDachFrames.SoloState(state with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
-                return wrap is null ? frame : wrap(frame, phase);
-            });
-            _last = state;
-            _lastBytes = bytes;
-        }
-    }
-
-    /// <summary>The state this socket was last sent, its version left out: what a <c>jtr</c> or an <c>mst</c> repeats.</summary>
-    public JsonObject? LastState
+    /// <summary>The player as its frames show it: its wallet as last read or offered, its "chống non" setting.</summary>
+    public XiDachViewer Viewer
     {
         get
         {
             lock (_sending)
             {
-                return _last is null ? null : XiDachFrames.SoloState(_last, null);
+                return _viewer;
+            }
+        }
+
+        set
+        {
+            lock (_sending)
+            {
+                _viewer = value;
             }
         }
     }
+
+    /// <summary>The player's wallet as last read or offered: what its own line shows.</summary>
+    public long Wallet
+    {
+        get => Viewer.Wallet;
+        set
+        {
+            lock (_sending)
+            {
+                _viewer = _viewer with { Wallet = value };
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tells the socket its view of <paramref name="read"/> at <paramref name="now"/>: as <paramref name="eventName"/> naming
+    /// <paramref name="commandId"/> when it answers a command (always sent), otherwise only when it differs from the last frame.
+    /// </summary>
+    public void Tell(XiDachTableRead read, DateTimeOffset now, IReadOnlyDictionary<long, long>? wallets = null, string eventName = XiDachWire.StateUpdated, string? commandId = null) =>
+        Tell(read, now, wallets, eventName, commandId, wrap: null);
+
+    /// <summary>
+    /// As <see cref="Tell(XiDachTableRead, DateTimeOffset, IReadOnlyDictionary{long, long}?, string, string?)"/>, the state put inside
+    /// <paramref name="wrap"/>'s frame — a <c>jtr</c> or an <c>mst</c> carries the player's state beside the table — and always sent.
+    /// </summary>
+    public void Tell(
+        XiDachTableRead read,
+        DateTimeOffset now,
+        IReadOnlyDictionary<long, long>? wallets,
+        string eventName,
+        string? commandId,
+        Func<JsonObject, XiDachPhase, JsonNode>? wrap)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        lock (_sending)
+        {
+            var seen = _viewer;
+            object state;
+            string bytes;
+            JsonObject? events;
+            XiDachPhase phase;
+            Func<long, JsonObject> frame;
+            if (read.Table.Solo)
+            {
+                var solo = XiDachSoloView.Build(read, seen, now);
+                state = solo;
+                bytes = XiDachFrames.SoloState(solo, null).ToJsonString();
+                events = XiDachSoloEvents.Between(_last as XiDachSoloState, solo, read, seen, now);
+                phase = PhaseOf(solo.Phase, solo.PhaseStarts, solo.PhaseEnds);
+                frame = version => XiDachFrames.SoloState(solo with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
+            }
+            else
+            {
+                var table = XiDachPublicView.Build(read, seen, wallets ?? NoWallets, now);
+                state = table;
+                bytes = XiDachFrames.PublicState(table, null).ToJsonString();
+                events = XiDachPublicView.Events(_last as XiDachPublicState, table, read, seen, now);
+                phase = PhaseOf(table.Phase, table.PhaseStarts, table.PhaseEnds);
+                frame = version => XiDachFrames.PublicState(table with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
+            }
+
+            if (commandId is null && wrap is null && bytes == _lastBytes)
+            {
+                return;
+            }
+
+            socket.SendVersioned(eventName, XiDachWire.ServiceId, version => wrap is null ? frame(version) : wrap(frame(version), phase));
+            _last = state;
+            _lastBytes = bytes;
+        }
+    }
+
+    private static XiDachPhase PhaseOf(int number, long starts, long ends) =>
+        new(number, DateTimeOffset.FromUnixTimeMilliseconds(starts), DateTimeOffset.FromUnixTimeMilliseconds(ends));
 }

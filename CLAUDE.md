@@ -601,5 +601,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | dòng thời gian của ván (pha, mốc lật nhà cái, lá rút, kết quả từng tay) / pha ở một thời điểm | `XiDachTimeline` / `XiDachPhase` | | góc nhìn bàn solo / người xem | `XiDachSoloView` / `XiDachViewer` |
 | người lái Xì Dách (một lease cho mọi bàn) / người kể (góc nhìn riêng từng socket) / một socket ở một bàn (khung đã gửi, `le` = hiệu) | `XiDachDriver` / `XiDachNarrator` / `XiDachWatch` | | phần Xì Dách của một socket cc30 / game trên cổng cc30 / thứ các ghế dùng chung | `XiDachSession` / `XiDachGame` / `XiDachServices` (`XiDachHosting.AddXiDach`) |
 | việc vừa xảy ra ở bàn solo (`le`: dl, bad/ai, iPAPs, wnb) | `XiDachSoloEvents.Between` | | | |
+| góc nhìn một ghế bàn chung / trạng thái bàn chung trên dây | `XiDachPublicView` (`Events`) / `XiDachPublicState` | | cược phụ / kết quả cược phụ / đánh biên (theo người bị đánh) / kết quả đánh biên (bàn chung) | `XiDachSide` / `XiDachSideResult` / `XiDachCross` / `XiDachCrossResult` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

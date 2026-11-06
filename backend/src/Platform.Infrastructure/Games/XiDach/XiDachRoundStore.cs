@@ -432,8 +432,25 @@ public sealed partial class XiDachRoundStore(NpgsqlDataSource dataSource, Postgr
         }
 
         var round = roundId is { } id ? (await ReadRoundAsync(sql, id, cancellationToken).ConfigureAwait(false)).Round : null;
+        var people = seats.Select(seat => seat.PlayerId)
+            .Concat(round?.Positions.Select(position => position.PlayerId) ?? [])
+            .Concat(round?.Hands.Select(hand => hand.Key.PlayerId) ?? [])
+            .Distinct()
+            .ToArray();
+        var names = new Dictionary<long, string>();
+        if (people.Length > 0)
+        {
+            await using var read = sql("SELECT id, display_name FROM identity.player WHERE id = ANY ($1)");
+            read.Parameters.Add(Bigints(people));
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                names[reader.GetInt64(0)] = reader.GetString(1);
+            }
+        }
+
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new XiDachTableRead(clock, table, seats, round);
+        return new XiDachTableRead(clock, table, seats, round, names);
     }
 
     /// <summary>The tables' counters (<c>seq</c>) and the database's clock: what a narrator looks at each tick before reading a table whole.</summary>

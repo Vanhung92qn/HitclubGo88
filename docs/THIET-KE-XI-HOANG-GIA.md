@@ -357,6 +357,8 @@ E. Host bàn solo trước: XiDachGame : ICc30Game, sảnh (join/lu/qpr/pt), bà
    ai mở ván liên tục cho game-probe. Lệnh bàn chung trả `ep 2021` tới F.
 F. Bàn chung: ghế, đánh biên, rút cùng lúc, chống non, xét/xét hết, chat, mời ra khi không cược, phòng luôn chạy
    → verify: client giả hai người đánh biên nhau; host thật hai bộ mã.
+   ✅ 2026-11-06 F1–F2 (cùng C2): client giả hai người, một người đánh biên người kia, tiền khớp DB, khung không lộ lá; đột biến 10b, 11b đỏ.
+   Còn F3 chat.
 G. Vá client cards.png (nhánh xihoanggia/client) + e2e client thật (sảnh, chung, solo, nối lại)
    → verify: ảnh chụp lá tĩnh + log build sạch; e2e PASS; ghi VA-CLIENT.md.
 H. Đối soát + P7b (V261 từ tệp nén có dấu EF cao nhất lúc viết, §9) + HistoryRounds/GameHistory + game-status

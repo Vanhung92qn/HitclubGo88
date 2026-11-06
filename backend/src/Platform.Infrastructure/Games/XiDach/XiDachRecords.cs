@@ -246,8 +246,16 @@ public sealed record XiDachRoundRow(
         [.. hands.Where(h => !h.Hand.IsNatural).OrderBy(h => h.Key.PlayerId).ThenBy(h => h.Key.HandNo).Select(h => new OpenHand(h.Key, h.Cards.Count))];
 }
 
-/// <summary>A table, its seats and its newest round, read in one snapshot with the database's clock: what a narrator tells from.</summary>
-public sealed record XiDachTableRead(DateTimeOffset Clock, XiDachTableRow Table, IReadOnlyList<XiDachSeatRow> Seats, XiDachRoundRow? Round);
+/// <summary>
+/// A table, its seats and its newest round, read in one snapshot with the database's clock: what a narrator tells from. <see cref="Names"/>
+/// holds the display name of everyone seated or in the round.
+/// </summary>
+public sealed record XiDachTableRead(
+    DateTimeOffset Clock,
+    XiDachTableRow Table,
+    IReadOnlyList<XiDachSeatRow> Seats,
+    XiDachRoundRow? Round,
+    IReadOnlyDictionary<long, string>? Names = null);
 
 /// <summary>What the driver needs of a table: whether to open a round, and when its newest round's next step is due.</summary>
 public sealed record XiDachTableLook(

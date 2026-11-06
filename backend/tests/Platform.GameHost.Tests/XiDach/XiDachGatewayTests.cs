@@ -96,6 +96,73 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         Assert.All(early, f => Assert.Equal(string.Empty, f["dcr"]!.GetValue<string>().Split(':')[2]));
     }
 
+    /// <summary>
+    /// Two players at one public table (the lobby's second, 1,000 a bet): both stake, one crosses the other's pair; both stand; the round is
+    /// paid — and 🔴 no frame of the one shows a code of the other's cards before the dealer turns them over.
+    /// </summary>
+    [Fact]
+    public async Task Two_players_play_a_public_round_one_crossing_the_other_and_see_nothing_of_each_others_cards_before_their_turn_over()
+    {
+        await using var host = await HostAsync();
+        var an = await host.SignUpAsync("xidach02", "xidachshow2");
+        var binh = await host.SignUpAsync("xidach03", "xidachshow3");
+        var binhId = binh.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await using var first = await host.ConnectAsync(an.Tokens.AccessToken);
+        await using var second = await host.ConnectAsync(binh.Tokens.AccessToken);
+
+        await first.RequestAsync("client-join-game-request", Request(an.Tokens.AccessToken, "j-1", new JsonObject { ["env"] = 1, ["lang"] = "vi" }));
+        var lobby = await first.NextAsync(m => m.Event == "client-join-game-result", Ct);
+        var tableId = lobby.Data["3966"]!["tl"]!.GetValue<string>().Split(',')[1].Split(':')[0];
+        foreach (var (client, player) in new[] { (first, an), (second, binh) })
+        {
+            await client.RequestAsync("client-join-table-with-id-request", Request(player.Tokens.AccessToken, "t-" + player.PlayerId, new JsonObject { ["tableId"] = tableId, ["lang"] = "vi" }));
+            var jtr = await client.NextAsync(m => m.Event is "jtr" or "ep", Ct);
+            Assert.Equal("jtr", jtr.Event);
+            Assert.Equal(0, jtr.Data[tableId]!["pt"]!.GetValue<int>());
+        }
+
+        var anFrames = new List<JsonObject>();
+        var betting = await NextStateAsync(first, anFrames, phase: 4);
+        var gn = betting["gn"]!.GetValue<string>();
+        await second.RequestAsync("client-betting-request", Request(binh.Tokens.AccessToken, "b-2", new JsonObject { ["betAmount"] = 8_000, ["channelId"] = tableId, ["tableId"] = tableId, ["gn"] = gn }));
+        Assert.Equal("b-2", (await second.NextAsync(m => m.Event == "state-updated" && m.Data["cId"] is not null, Ct)).Data["cId"]!.GetValue<string>());
+        await first.RequestAsync("client-betting-request", Request(an.Tokens.AccessToken, "b-1", new JsonObject { ["betAmount"] = 5_000, ["channelId"] = tableId, ["tableId"] = tableId, ["gn"] = gn }));
+        await first.NextAsync(m => m.Event == "state-updated" && m.Data["cId"]?.GetValue<string>() == "b-1", Ct);
+        await first.RequestAsync("client-sidebetting-request", Request(an.Tokens.AccessToken, "x-1", new JsonObject
+        {
+            ["bettingDetails"] = new JsonArray(new JsonObject { ["type"] = 2, ["betAmount"] = 1_000, ["externalId"] = binhId }),
+            ["channelId"] = tableId,
+            ["tableId"] = tableId,
+            ["gn"] = gn,
+        }));
+        var crossed = await first.NextAsync(m => (m.Event == "state-updated" && m.Data["cId"]?.GetValue<string>() == "x-1") || m.Event == "ep", Ct);
+        Assert.Equal("state-updated", crossed.Event);
+        Assert.Equal(binhId + ":2|1000", crossed.Data["ob"]!.GetValue<string>());
+        Assert.Equal(Grant - 6_000, await host.BalanceAsync(an.PlayerId));
+        Assert.Equal(Grant - 8_000, await host.BalanceAsync(binh.PlayerId));
+
+        // Phase 7: each stands; the round runs to its end.
+        await NextStateAsync(first, anFrames, phase: 7);
+        await first.RequestAsync("client-stop-draw-card-request", Request(an.Tokens.AccessToken, "s-1", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
+        await second.RequestAsync("client-stop-draw-card-request", Request(binh.Tokens.AccessToken, "s-2", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
+        var finished = await NextStateAsync(first, anFrames, phase: 10);
+        Assert.NotNull(finished["or"]);
+
+        foreach (var player in new[] { an, binh })
+        {
+            var back = await host.Db.ScalarAsync<long>($"SELECT returned - extra_paid FROM game.xidach_round_player WHERE player_id = {player.PlayerId}");
+            var staked = await host.Db.ScalarAsync<long>($"SELECT stake FROM game.xidach_round_player WHERE player_id = {player.PlayerId}");
+            Assert.Equal(Grant - staked + back, await host.BalanceAsync(player.PlayerId));
+        }
+
+        // 🔴 The other's line: its count, never its codes, until it is turned over (isShowCards, field 11).
+        var hidden = anFrames.Select(frame => frame["ps"]!.GetValue<string>().Split(',').Select(line => line.Split(':')).Single(line => line[0] == binhId))
+            .Where(line => line[11] == "0")
+            .ToList();
+        Assert.NotEmpty(hidden);
+        Assert.All(hidden, line => Assert.Equal(string.Empty, line[10]));
+    }
+
     private const string XiDachWire_MayNextGame = "png";
 
     private static JsonObject Request(string token, string commandId, JsonObject? data = null)

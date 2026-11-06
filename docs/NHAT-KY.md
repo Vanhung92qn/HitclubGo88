@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước F (F1–F2): bàn chung — khung, góc nhìn từng ghế, lệnh, đánh biên
+
+- **Việc:**
+  - `XiDachFrames.PublicState` + `XiDachPublicState`, `XiDachSide`, `XiDachSideResult`, `XiDachCross`, `XiDachCrossResult` — tên dài như bộ
+    đọc của client sau khi đổi tên ngắn (BBS:364-384): `pi`, `ps` (người khác rồi nhà cái `-1`), `pbds`, `tbds`, `psc`, `ob`, `otb`, `pbrs`, `tbrs`,
+    `or`, `otr` (nối `_`), `ws`, `le`; định dạng đã đối chiếu PUB:941-1253 (`psc`/`ob`/`otb` cùng bộ đọc "eui:cửa|tiền|…", chỉ eui của `psc` được
+    dùng — GameDirector3966.ts:244-257).
+  - `XiDachPublicView`: lá của mình từ khung pha 7 đầu tiên (PUB:1338-1355); lá người khác — kể cả lá vừa rút — chỉ khi tay đó lật (xì lúc chia,
+    bị xét, xét hết); trước đó số lá, đã dằn, sức bài `STAND` (CFG:225 DAN); Con Đôi / đánh biên vào X chỉ có kết quả khi tay X lật (X thấy của
+    mình từ pha 7); Cái Đôi sau khi lật nhà cái. `le`: `dl`, `bad`/`ai`, `iPAPs`, `wnb`, `lps`/`jps`, `lbds` (cược phụ mới của người khác).
+  - Kho trả thêm tên hiển thị (`XiDachTableRead.Names`, đọc `identity.player` trong cùng ảnh chụp); người kể đọc số dư mọi người ở bàn mỗi lần đọc
+    bàn (dòng người khác hiện số dư — chỉ đổi lúc cược và lúc quyết toán, không lộ kết quả).
+  - `XiDachWatch` dùng chung cho bàn solo và bàn chung (cùng khuôn: khung đã gửi + `le` = hiệu).
+  - `XiDachSession`: `client-join-table-with-id-request`, `cqpr`/`pag` (bàn cùng mức cược còn ghế, đông nhất), `client-betting-request` (tổng tụ
+    chính), `client-sidebetting-request` (type 1 Cái Đôi, 2 Con Đôi, 2 + `externalId` đánh biên), `client-draw-card-request` (tay 0); đầy bàn ⇒
+    `ep 2021` "Bàn đã đủ người"; bỏ câu "Bàn chung sắp mở".
+- **Test:** `XiDachPublicViewTests` 3 (hai bàn chỉ khác lá người khác ⇒ >60 khung giống từng byte tới "xét hết", kết quả đánh biên chỉ sau đó; lá
+  của mình đúng khung pha 7; dòng người khác/nhà cái); `XiDachGatewayTests` thêm ván bàn chung hai socket — B cược, A cược + đánh biên B (`ob`
+  "B:2|1000"), cả hai dằn, quyết toán khớp DB từng người, mọi dòng của B trong khung của A khi chưa lật không có mã lá. 17/17 bài XiDach của
+  GameHost (≈160 s).
+- **Đột biến (2, đều đỏ):** (10b) mã lá người khác trước khi lật ⇒ 2 bài; (11b) kết quả đánh biên trước khi tay kia lật ⇒ 1 bài.
+- **Còn của F:** chat bàn chung (F3).
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước E: host bàn solo (người lái, người kể, lệnh)
 
 - **Việc** (`Platform.GameHost/Games/XiDach/`):

@@ -1,0 +1,128 @@
+using Games.XiDach;
+using Platform.GameHost.Games.XiDach;
+using Platform.Infrastructure.Games.XiDach;
+using Platform.Protocol.XiDach;
+
+namespace Platform.GameHost.Tests.XiDach;
+
+/// <summary>
+/// What a seat of a public table sees (docs/THIET-KE-XI-HOANG-GIA.md §8): another player's cards — and what a bet on them says — only once that
+/// hand is turned over. Two tables alike but for another player's cards give the same bytes, frame for frame, until then.
+/// </summary>
+public sealed class XiDachPublicViewTests
+{
+    private const long Me = 504;
+    private const long Other = 777;
+    private static readonly DateTimeOffset T0 = new(2026, 11, 6, 10, 0, 0, TimeSpan.Zero);
+    private static readonly XiDachViewer Viewer = new(Me, "an", "avatar_03", 990_000, AutoDraw: false, 16);
+    private static readonly IReadOnlyDictionary<long, long> Wallets = new Dictionary<long, long> { [Me] = 990_000, [Other] = 480_000 };
+
+    /// <summary>
+    /// Me 9♥ 7♦ (16) with a cross bet of 1,000 on the other; the other's two cards are the scene's, both hands stood; the dealer 9♠ 6♦ (15) checks
+    /// nobody alone, draws a 2♣ (17) and turns everyone over at "xét hết".
+    /// </summary>
+    private sealed class Scene
+    {
+        public Scene(string first, string second)
+        {
+            var opens = T0;
+            var betting = opens + XiDachClock.Start(solo: false);
+            var closes = betting + XiDachClock.Betting;
+            DealtAt = closes + XiDachClock.EndBetting(solo: false);
+            DrawAt = DealtAt + XiDachClock.Deal(3, solo: false);
+            HostAt = DrawAt + XiDachClock.DrawEarliestEnd;
+            IReadOnlyList<Card> dealer = [Card.Parse("9B"), Card.Parse("6R")];
+            IReadOnlyList<XiDachHandRow> hands =
+            [
+                new(new HandKey(Me, 0), [Card.Parse("9C"), Card.Parse("7R")], true, false, null),
+                new(new HandKey(Other, 0), [Card.Parse(first), Card.Parse(second)], true, false, null),
+            ];
+            var draws = new Queue<Card>([Card.Parse("2H")]);
+            var plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), _ => draws.Dequeue());
+            ResultAt = HostAt + XiDachClock.Host(plan, solo: false);
+            var finishAt = ResultAt + XiDachClock.Result;
+            var endAt = finishAt + XiDachClock.Finish(solo: false, doubleLoss: false);
+            Read = new XiDachTableRead(
+                T0,
+                new XiDachTableRow(2, 422, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 9),
+                [new XiDachSeatRow(Me, T0, T0, 0), new XiDachSeatRow(Other, T0, T0, 0)],
+                new XiDachRoundRow(
+                    21, 2, 321, XiDachRoundStatus.Dealer, false, 1_000, 200_000, 1_000, 20_000,
+                    opens, betting, closes, DealtAt, DrawAt, DrawAt + XiDachClock.Draw - XiDachClock.AutoDrawLead, HostAt, ResultAt, finishAt, endAt,
+                    endAt + XiDachClock.End, null, null, plan.DealerCards, false,
+                    [.. hands.Select(hand => hand with { DealerCount = plan.CheckedAt[hand.Key] })],
+                    [
+                        new(Me, 0, BetGate.Main, null, 5_000),
+                        new(Me, 0, BetGate.Cross, Other, 1_000),
+                        new(Other, 0, BetGate.Main, null, 8_000),
+                    ],
+                    [new(Me, 6_000, null, null, null), new(Other, 8_000, null, null, null)]),
+                new Dictionary<long, string> { [Me] = "an", [Other] = "binh" });
+        }
+
+        public DateTimeOffset DealtAt { get; }
+
+        public DateTimeOffset DrawAt { get; }
+
+        public DateTimeOffset HostAt { get; }
+
+        public DateTimeOffset ResultAt { get; }
+
+        public XiDachTableRead Read { get; }
+    }
+
+    private static string Frame(Scene scene, DateTimeOffset at) =>
+        XiDachFrames.PublicState(XiDachPublicView.Build(scene.Read, Viewer, Wallets, at), null).ToJsonString();
+
+    [Fact]
+    public void Another_players_cards_and_the_cross_bet_on_them_show_only_when_its_hand_turns_over()
+    {
+        // A pair of eights or 8♦ 7♠: the same two cards to everyone else until "xét hết".
+        var pair = new Scene("8R", "8H");
+        var no = new Scene("8R", "7B");
+        var moments = 0;
+        for (var at = pair.DealtAt.AddMilliseconds(-1); at < pair.ResultAt; at = at.AddMilliseconds(250))
+        {
+            Assert.Equal(Frame(no, at), Frame(pair, at));
+            moments++;
+        }
+
+        Assert.True(moments > 60);
+
+        var before = XiDachPublicView.Build(pair.Read, Viewer, Wallets, pair.ResultAt.AddMilliseconds(-1));
+        var other = before.Others.Single(line => line.ExternalId == "777");
+        Assert.Equal((2, 0, true, false), (other.Hand.NumOfCards, other.Hand.Codes.Count, other.Hand.IsStand, other.Hand.IsShowCards));
+        Assert.Equal(("0", "STAND", (string?)null), (other.Hand.Score, other.Hand.Strength, other.Hand.WinLose));
+        Assert.Empty(before.MyCrossResults);
+
+        // Its own cards it sees from phase 7, and the dealer's from its reveal on.
+        Assert.Equal(["9C", "7R"], before.Me.Hand.Codes);
+        Assert.Equal(3, before.Others.Single(line => line.ExternalId == XiDachWire.DealerId).Hand.Codes.Count);
+
+        var after = XiDachPublicView.Build(pair.Read, Viewer, Wallets, pair.ResultAt);
+        Assert.Equal(["8R", "8H"], after.Others.Single(line => line.ExternalId == "777").Hand.Codes);
+        Assert.Equal([new XiDachCrossResult("777", XiDachPublicView.PlayerPairGate, true, 15_000)], after.MyCrossResults);
+        Assert.NotEqual(Frame(no, pair.ResultAt), Frame(pair, pair.ResultAt));
+    }
+
+    [Fact]
+    public void Its_own_cards_come_in_the_first_frame_of_phase_7_and_never_before()
+    {
+        var scene = new Scene("8R", "7B");
+        Assert.Empty(XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DealtAt).Me.Hand.Codes);
+        Assert.Equal(2, XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DealtAt).Me.Hand.NumOfCards);
+        Assert.Equal(["9C", "7R"], XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DrawAt).Me.Hand.Codes);
+    }
+
+    [Fact]
+    public void A_line_shows_the_players_stake_and_wallet_and_the_dealers_none()
+    {
+        var scene = new Scene("8R", "7B");
+        var state = XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DrawAt);
+        Assert.Equal((5_000L, 990_000L, true), (state.Me.BetAmount!.Value, state.Me.DisplayMoney, state.Me.IsReady));
+        var other = state.Others[0];
+        Assert.Equal(("777", "binh", 8_000L, 480_000L), (other.ExternalId, other.DisplayName, other.BetAmount!.Value, other.DisplayMoney));
+        Assert.Null(state.Others[^1].BetAmount);
+        Assert.Equal([new XiDachCross("777", XiDachPublicView.PlayerPairGate, 1_000)], state.MyCrosses);
+    }
+}
