@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Poker AOF (gid 426): hợp đồng + thiết kế được duyệt, bước B luật thuần `Games.Poker.Aof`
+
+- **Làn:** `game/pokeraof` (`H:\game-pokeraof`, đợt 8). `docs/HOP-DONG-POKER-AOF.md` + `docs/THIET-KE-POKER-AOF.md`; chủ dự án
+  "duyệt theo đề xuất" Q1–Q12; lead cấp thêm `LedgerReferenceKind 31 PokerSeat` cho lần ngồi (Q13) — số của làn: AccountKind 69,
+  RefKind 27 + 31, V310–V319, EF từ `20261107100000`.
+- **Đọc client — điểm dễ sai** (chi tiết ở hợp đồng): khung pha là sự kiện **mang tên pha** (`wse/ise/dpse/pse/sse/sre/fsr/cse`), không phải
+  `state-updated`; ô phiên bản đúng tên `version` (bộ đổi `v→version` của 7985 là mã chết); `pi` có ô `env` ở chỉ số 4; mã lá client =
+  chất × 13 + (hạng − 1) **khác** `Games.Poker.Card`; `minAmount` bị khoá vào 8 giá trị (ảnh nền sảnh tra theo số); popup mua chip có mã
+  nhưng không ai mở; tỉ lệ thắng do server gửi.
+- **Bước B — luật thuần** `backend/src/Games.Poker/Aof/` (chỉ thêm tệp; Poker 6 không đổi):
+  - `AofHand.cs`: `AofSetup` (mù, nút, vị trí như R4–R6 của họ; thứ tự lượt từ sau BB tới BB), `AofHand` (mỗi ghế hành động một lần,
+    Tất tay / Bỏ / máy bỏ khi hết giờ; ghế "không còn gì để quyết" thì bỏ qua; `Replay` từ hành động đã lưu).
+  - `AofSettlement.cs`: gọi `Settlement.Settle` của họ (internal, cùng assembly) — nồi phụ, hoà, chip lẻ, phế; **không phế ván thắng vì
+    mọi người bỏ** (Q6). Ván không có bảng mượn 5 lá không ai giữ cho `Deal` (Settle không đọc bảng khi không so bài). `AofOutcome.Returned`
+    (phần không ai theo — `ra`), `ShownPots` (nồi client vẽ).
+  - `AofOdds.cs`: tỉ lệ để hiện — lúc chia (chỉ 2 lá của mình, `PokerOdds.Share`), pha 5 (Monte-Carlo trên các tay đã lật, **không nhận
+    tham số bảng**), sau flop/turn/river (đếm chính xác); `Percent` (0 < x < 1 % ⇒ 0.5).
+  - `AofClock.cs`: độ dài pha (§4.3 thiết kế).
+- **Kiểm:** `Games.Poker.Tests/Aof/` 31 bài xanh (3.000 ván ngẫu nhiên: Σ net + phế = 0, ví bàn ≥ 0, ghế bỏ mất đúng phần đã đặt, ván
+  không so bài không phế); cả dự án `Games.Poker.Tests` 92 bài cũ xanh (Poker 6 không đổi). Một bài đỏ ở lần đầu là lỗi của chính bài
+  (thứ lượt ghi sai), đã sửa.
+- **Chỉ thị chủ dự án (qua lead, 07/11):** chỉ test phần cơ bản (build + lớp mình chạm); chủ dự án thử bằng cách chơi.
+
+---
+
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
 
 - **Yêu cầu của chủ dự án:** Na Tra "Gộp + deploy"; Xì Hoàng Gia J "Deploy chung với Na Tra" (một lần deploy).

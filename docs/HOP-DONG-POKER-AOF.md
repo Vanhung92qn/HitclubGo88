@@ -1,5 +1,5 @@
 # Hợp đồng dây — Poker (họ game) · bản "AOF" — All-in or Fold (gid 426, bundle `cc30-poker-aof-7985`)
-Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **BẢN NHÁP chờ chủ dự án duyệt** (cùng `THIET-KE-POKER-AOF.md` §13); hợp đồng dây client của Poker AOF, đọc từ mã client.
+Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-07** (cùng `THIET-KE-POKER-AOF.md` §13); hợp đồng dây client của Poker AOF, đọc từ mã client.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client, chỉ đọc). Ký hiệu như `HOP-DONG-XI-HOANG-GIA.md`:
 - **[TỰ ĐỌC]** — người lập tự mở dòng đó ngày 2026-11-07;

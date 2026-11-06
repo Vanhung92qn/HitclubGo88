@@ -1,5 +1,5 @@
 # Thiết kế — Poker (họ game) · bản "AOF" — All-in or Fold (gid 426), đi hết đường tiền
-Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **BẢN NHÁP chờ chủ dự án duyệt §13**; thiết kế server + plan của làn `game/pokeraof`.
+Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-07** (§13, theo đề xuất; Q13 chờ lead cấp số); thiết kế server + plan của làn `game/pokeraof`.
 Hợp đồng dây: `HOP-DONG-POKER-AOF.md` (viết tắt client ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
 
 **Mục lục.** 0 Tóm tắt · 1 Phạm vi · 2 Họ game, bản, dùng lại gì · 3 Kiến trúc · 4 Luật và tham số · 5 Lược đồ · 6 Đường tiền ·
@@ -48,7 +48,7 @@ Năm quyết định đề xuất:
 | **Bot game bài** (`THIET-KE-BOT-GAME-BAI.md`) | kho bot (người chơi máy có ví thật), `BotAudience` (độ đầy theo giờ), cài đặt bot theo game | `CardBotDirector`/`ICardBotPlayer` (đọc khung Simms) ⇒ bộ điều phối nhỏ riêng trong `Aof/` (§10) |
 
 **Họ / bản** (CLAUDE.md §2): họ `Poker` — luật thuần `Games.Poker` (chung) + `Games.Poker.Aof` (riêng AOF); bảng `game.poker_*` có `game_id`
-(họ; bộ lưu nhận gid làm tham số); `AccountKind.PokerSeatStack = 69`, `LedgerReferenceKind.PokerHand = 27` (họ). Phần riêng bản AOF:
+(họ; bộ lưu nhận gid làm tham số); `AccountKind.PokerSeatStack = 69`, `LedgerReferenceKind.PokerHand = 27` + `PokerSeat = 31` (họ). Phần riêng bản AOF:
 `Platform.Protocol/Poker/Aof/`, `Platform.GameHost/Games/Poker/Aof/`, `Platform.Infrastructure/Games/Poker/Aof/` (nếu cần). Tên lớp mang
 `Aof`: `PokerAofGame`, `PokerAofDriver`, `PokerAofNarrator`…
 
@@ -171,8 +171,8 @@ lại, từ định danh bền (id lần ngồi, id ván, `commandId`).
   `IdempotencyConflictException` ném to (quy tắc 3).
 - **Cuộc đua:** mọi thao tác của một bàn xếp hàng trên **dòng bàn** (`FOR UPDATE`, sau khi sổ cái khoá tài khoản tăng dần); M4 đua hết giờ (giờ
   DB quyết); M5/M6 đua M3 (M3 khoá dòng ghế ⇒ một trong hai thấy điều kiện kia); hai socket cùng người xếp hàng trên dòng bàn.
-- **Tham chiếu sổ cái:** M9 ⇒ `(27 PokerHand, hand.id)`. M1/M2/M5/M6/M7 ⇒ **lần ngồi** — cần một `LedgerReferenceKind` thứ hai (Q13, như
-  P6 có `TableStackRound 9` + `CardSeat 10`).
+- **Tham chiếu sổ cái:** M9 ⇒ `(27 PokerHand, hand.id)`. M1/M2/M5/M6/M7 ⇒ `(31 PokerSeat, seat.id)` — lần ngồi (lead cấp, Q13; như P6 có
+  `TableStackRound 9` + `CardSeat 10`).
 - **Đọc lỗi ⇒ ném** (quy tắc 20). Lỗi DB tạm (`DatabaseWork.IsTransient`) ở người lái / người kể ⇒ **Warning**, không Error.
 
 ## 7. Người lái, đồng hồ, người kể, sảnh
@@ -236,7 +236,9 @@ Kiểm: **đổi lá úp** (của người khác, và bảng) trong cùng một 
 
 **P7b:** `V311_pokeraof_compaction.sql` — năm hàm chép **nguyên** từ tệp có dấu cao nhất trên `origin/main` lúc làm (07/11: bốn hàm ở
 `V281_cc30slot_compaction.sql`, `sweep_orphan_escrows` ở `V261_xihoanggia_compaction.sql`) + nhánh `PokerHand` 27 (ván trạng thái 3, quá hạn
-giữ); giao dịch lần ngồi (mua / rút) **không nén** ở bản 1 (ít, không thuộc ván). Ghi tên tệp gốc trong commit.
+giữ); giao dịch lần ngồi (`31 PokerSeat`: mua / nạp / rút / trả hết) **không bao giờ nén** — như `CardSeat 10` của P6: ít (vài giao dịch
+mỗi lần ngồi, không phải mỗi ván), không thuộc ván nào, và là thứ đối soát 3 (ví bàn = mua + nạp − rút − trả + Σ net) cần đọc lại ⇒ 31
+**không** vào danh sách `CHECK` của nén. Ghi tên tệp gốc trong commit.
 
 **Vận hành:** công tắc 426 (ĐÓNG trong migration; mở bằng trang Công tắc game); `StatusSql` + `GameStatusCoverageTests` thêm nhánh
 `poker_hand`; `HistoryRounds`/`GameHistory` thêm `PokerHand`; `HistoryWords.ServiceOf` 426 ⇒ "Poker AOF"; mã hai chữ đề xuất **`PF`**
@@ -272,7 +274,7 @@ tối đa ~12, chỉ ở mã tiền và lá úp mới; soát đối kháng 1 vò
 | Bước | Việc | Verify (hiện vật) | Đột biến |
 |---|---|---|---|
 | **A** | Hai tài liệu này + câu hỏi §13 | chủ dự án duyệt | — |
-| **B** | Luật thuần `Games.Poker/Aof/`: thứ tự, mù, nút, lượt, hết giờ, đóng, quyết toán (gọi `Settlement.Settle`), tỉ lệ (§4.4), đồng hồ, đổi mã lá dây ↔ `Card` | test đơn vị + **100.000 ván ngẫu nhiên**: Σnet + phế = 0, ví bàn ≥ 0, chip lẻ có chủ, nồi phụ khớp bộ cắt nồi viết lại bằng tay, mỗi ghế hành động ≤ 1 lần; 52 lá đổi mã hai chiều; `Games.Poker.Tests` **giữ nguyên số bài xanh**; `GameRulesPurityTests` | — |
+| **B** | Luật thuần `Games.Poker/Aof/`: thứ tự, mù, nút, lượt, hết giờ, đóng, quyết toán (gọi `Settlement.Settle`), tỉ lệ (§4.4), đồng hồ, đổi mã lá dây ↔ `Card` | test đơn vị + **vài nghìn ván ngẫu nhiên** (chạy < vài giây — chỉ thị "test cơ bản" 07/11): Σnet + phế = 0, ví bàn ≥ 0, chip lẻ có chủ, nồi phụ khớp bộ cắt nồi viết lại bằng tay, mỗi ghế hành động ≤ 1 lần; 52 lá đổi mã hai chiều; `Games.Poker.Tests` **giữ nguyên số bài xanh**; `GameRulesPurityTests` | — |
 | **C** | `V310` + kho tiền + kho ván (M1–M10) | PG thật: gửi lại cùng khoá ⇒ "đã áp"; khác nội dung ⇒ ném; đua (rút ⇄ chia, đứng ⇄ quyết toán, hai quyết toán, hành động ⇄ hết giờ, hai socket một người); chết giữa đóng và quyết toán ⇒ host mới làm tiếp cùng khoá; `COUNT(*)` bút toán | (1) bỏ điều kiện "không trong ván sống" ở rút ⇒ đỏ; (2) quyết toán không có điều kiện trạng thái ⇒ trả hai lần ⇒ đỏ; (3) bỏ `CHECK` ví bàn ≥ 0 + rút quá ⇒ đỏ; (4) khoá mua chip có thành phần ngẫu nhiên ⇒ trùng tiền ⇒ đỏ; (5) phần dư phế bốc hơi ⇒ Σ ≠ 0 ⇒ đỏ |
 | **D** | Host: `PokerAofGame` (cc30 `"7985"`), lệnh (§4 hợp đồng), người lái, người kể + khung hiệu, sảnh `lu` | bài cổng (host thật, socket thật, **nguồn lá tiêm**): bàn 2 thắng vì bỏ; bàn 2 tất tay–so; bàn 4 nồi phụ + chia hoà + chip lẻ; hết giờ ⇒ bỏ + ngồi ngoài + quay lại; nối lại `glt`/`msp` giữa ván; đăng ký rời; rút tay / tự rút / nạp thêm thiếu ⇒ `0045`; gom bài vào ít host; khung chỉ gom **sau khi mọi người đã ngồi** | (6) gửi `mhc` của người khác ⇒ bài byte-giống đỏ; (7) gửi `cc` ở pha 5 ⇒ đỏ; (8) lật tay người bỏ bài ⇒ đỏ |
 | **E** | REST `getPokerHandSummary`, `pi`, lịch sử sảnh (`HistoryRounds`), đối soát §9, `V311` nén, công tắc / `StatusSql` + các bài dùng chung | bài REST; đối soát sạch trên dữ liệu bài C/D **và đếm được mục đã kiểm** (đòi có mặt một ván biết trước); nén: ván bị xoá bút toán, vị thế giữ, đối soát vẫn sạch | (9) đổi một net trong DB ⇒ đối soát 1 đỏ; (10) bút toán ví bàn xen giữa ván ⇒ đối soát 5 đỏ |
@@ -301,6 +303,11 @@ Mỗi bước xong: `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, commit tiếng Anh.
 | Q11 | Bot | **có** (bước G, sau lõi): bot ngồi chờ ở mỗi nhóm theo giờ, não bảng tất tay 3 mức, **không nhìn bài người khác** | bot "nhìn bài" như phần F bot game bài |
 | Q12 | Can thiệp | **có** (bước H, sau bot): bias + set bài lúc chia, set người thắng + auto thua % lúc đóng lượt, trang admin riêng | chỉ một phần |
 | Q13 | (lead) Tham chiếu sổ cái thứ hai cho **lần ngồi** (mua / nạp / rút) | xin lead cấp **thêm một `LedgerReferenceKind`** (vd. 31 `PokerSeat`) — như P6 dùng hai loại 9 + 10 | dùng chung 27 với một dãy id chung cho ván và lần ngồi (rối, không khuyên) |
+
+### Chủ dự án đã chốt (2026-11-07)
+"Duyệt theo đề xuất" — Q1–Q12 theo cột đề xuất. **Q13: lead cấp `LedgerReferenceKind 31 PokerSeat`** (id = `game.poker_seat.id`, các
+giao dịch của lần ngồi: mua, nạp thêm, rút, trả hết / dọn ví bàn kẹt). Lead nhắc chỉ thị chủ dự án 07/11: **chỉ test phần cơ bản** (build + các
+lớp mình chạm) — chủ dự án thử bằng cách chơi.
 
 ## 14. Tệp dùng chung — chỉ THÊM dòng
 
