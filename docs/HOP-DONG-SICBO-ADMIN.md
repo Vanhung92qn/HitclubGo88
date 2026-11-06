@@ -63,7 +63,8 @@ Tiền là **xu nguyên** (không /100 như dây client). Mặt xúc xắc 1..6;
 ### 4.1 `sicbo-table`
 ```
 { now, open: bool, autoLosePercent: 0..100,
-  round: { gn, status: 1|2|3|4|5, opensAt, bettingAt, closesAt, revealsAt, settlesAt, endsAt,
+  round: { gn, status: 1|2|3|4|5, opensAt, bettingAt, closesAt, revealsAt,
+           settlesAt|null, endsAt|null,                          // null khi status 1: chúng lộ kết quả rút có thưởng hay không (22 s / 10 s)
            dice: [a,b,c]|null, bonus: {gate,multiple}|null,      // chỉ khi status 2/3 (đã khoá) — trước đó null
            steered: bool, lever: "set"|"auto"|null,              // "set": một lệnh set đã áp vào ván (kể cả trùng RNG); "auto": chỉnh không do lệnh
            drawn: {dice, bonus}|null,                            // kết quả RNG lúc mở của ván bị chỉnh

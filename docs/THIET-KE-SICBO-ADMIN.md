@@ -246,21 +246,32 @@ Ghi chú tài liệu: `QUY-UOC-TAI-LIEU.md` A.2 cho mỗi game hai tệp sống;
 - Lãi lỗ theo kỳ có `plays` (lượt người-ván, cuộn được) bên cạnh `rounds`/`steered` (ván có tiền thật, chỉ ngày chưa cuộn).
 - `SicboClose` mang thêm `LeverFault`: lần khoá lùi về savepoint thì người lái ghi Warning "levers were refused".
 - `SicboRoundStore.CloseAsync(lease, id, ct)` (trả `bool`, lịch `Measured`) giữ lại cho các test có sẵn — không chạm `CompactionWorld` và các tệp dùng chung.
+- Sau soát đối kháng (`dfe440e`): câu UPDATE chỉnh ván hoặc dấu "đã áp" bị DB từ chối ⇒ cũng lùi về savepoint, khoá thường (cần gạt không bao giờ chặn
+  lần khoá); lệnh set giữ nguyên "đặt gì, ai đặt" với mọi vai trò và bất biến khi đã rời trạng thái chờ; bảng không trả `settlesAt`/`endsAt` của ván còn
+  nhận cược (chúng lộ kết quả rút có thưởng hay không).
+- **Chưa sửa (đã báo lead):** lệnh đặt đua với lần khoá trong biên 1 s (khuôn Rồng Hổ V104: phanh đóng, admin có thể đọc "ok" mà lệnh không áp —
+  muốn chặt thì thêm khoá tư vấn theo game); lệnh sai luật (chỉ khi ghi thẳng DB, vượt kiểm của admin) làm ván đó bỏ qua auto thua; lúc deploy hai bản
+  chạy chồng nhau, host cũ tính lại MD5 — cần gạt chỉ chạy khi admin đặt lệnh hoặc bật %, nên mở sau khi deploy xong.
 
 **Kiểm (PostgreSQL thật, cụm `C:\pg-test`):**
 - Luật thuần `LeversTests` 9/9 (auto thua = vét cạn trên 10.000 bộ cược; xem trước = quyết toán từng cược trên 10.000 ván); `Games.Sicbo.Tests` 88/88.
-- `SicboSteeringTests` 13/13 (set + thưởng ×88 ⇒ 22 s, MD5 giữ, trả đúng, đối soát sạch; lệnh trùng RNG; đăng ký mở ⇒ chờ; lệnh ván khác bị huỷ có lý do;
+- `SicboSteeringTests` 14/14 (set + thưởng ×88 ⇒ 22 s, MD5 giữ, trả đúng, đối soát sạch; lệnh trùng RNG; đăng ký mở ⇒ chờ; lệnh ván khác bị huỷ có lý do;
   đọc cần gạt lỗi ⇒ RNG; lệnh sai luật ⇒ RNG rồi bị huỷ; hồi quy "không cần gạt ⇒ y hệt"; auto thua 100 % / giữ kết quả rút / bỏ riêng thưởng / không cược;
-  set thắng auto thua; trigger + CHECK từ chối).
+  set thắng auto thua; DB từ chối câu chỉnh ⇒ RNG; trigger + CHECK từ chối; lệnh đã xong bất biến).
 - `SicboAdminBoardTests` 1/1 (bằng `backoffice_app` qua trọn ván: ẩn xúc xắc + khoá, 52 cửa, 56 bộ, xem trước, "Nhà lời nhất", lệnh chờ → áp, lịch sử,
   lãi lỗ ngày, ván auto). `SicboResultAdminTests` 4/4. `AdminDefinerTests` + `LiveMigrationTests` 21/21. Lớp Sicbo có sẵn: Ledger 66/66, GameHost 127/127.
-- Đột biến 10/10 ĐỎ (6 bước 1, 4 bước 2): trigger không đòi `steered`; khoá không đánh dấu `steered`; bỏ CHECK cam kết; lệnh áp cho ván khác; không tính lại
-  `settles_at`; người kể dùng MD5 tính lại; auto thua chọn min; bỏ cổng lab; auto thua trước set; bỏ savepoint.
+- Đột biến 12/12 ĐỎ (6 bước 1, 4 bước 2, 2 sau soát): trigger không đòi `steered`; khoá không đánh dấu `steered`; bỏ CHECK cam kết; lệnh áp cho ván khác;
+  không tính lại `settles_at`; người kể dùng MD5 tính lại; auto thua chọn min; bỏ cổng lab; auto thua trước set; bỏ savepoint; bỏ đường lùi khi câu chỉnh
+  bị từ chối; bỏ chốt "lệnh đã xong bất biến".
 - **Client thật** — `e2e/sicbo-local.mjs` → `e2e/sicbo-steer-flow.mjs` **60/60 PASS**: hai người chơi thật trên bản web của client, lệnh set qua hàm
   definer trong lúc nhận cược ⇒ cả hai trang nhận `dr 6,6,5:17:3`, `gb 10:88`, `keyR 6-6-5`; MD5 trước cược = MD5 công bố = cột DB, mở bằng xúc xắc RNG
   (6-3-3) + khoá; client giữ đúng MD5 đó (`GameWriter3979.getKeyMD5`), hộp MD5 hiện `keyR|key`; không `glt`/panic; banner Thiềm Thừ trên Đôi 6 và BigWin
   968.000 cho người cược; `pfe wam`, DB và số dư khớp từng xu; ký quỹ về 0.
-- **Trang admin thật** — `e2e/sicbo-admin.mjs` (xem `NHAT-KY.md`).
+- **Trang admin thật** — `e2e/sicbo-local.mjs` với `E2E_ADMIN=1 E2E_FLOW=0` → `e2e/sicbo-admin.mjs` **20/20 PASS**: đăng nhập TOTP, mở "Chỉnh cầu → Sicbo"
+  (52 cửa, 56 bộ, mặt xúc xắc của client), bấm 6·6·5 + Đôi(6) ×88 ⇒ bàn tô đúng 7 cửa thắng + ô thưởng, xem trước "7 cửa thắng", "Đặt cho ván" ⇒ lệnh gắn
+  đúng ván, lần khoá áp, ván `steered` giữ `drawn_*`, trang hiện "ĐÃ SET" + RNG lúc mở, lịch sử có SET; "Nhà lời nhất"; huỷ lệnh; audit
+  `set,set,clear`; Sicbo trên trang Auto thua; 400 px không tràn; không lỗi trang, không 5xx. Bẫy: trần 60 yêu cầu/phút mỗi địa chỉ của host admin tính
+  cả trang (~35/phút) — bộ kiểm đọc bảng thưa (3 s), không thì chính nó làm trang bị 429.
 
 ## 9. Hướng dẫn chủ dự án thử (chơi như người thật)
 

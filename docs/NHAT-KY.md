@@ -5,6 +5,82 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Sicbo (407): set kết quả + auto thua lúc khoá (V300), trang "Chỉnh cầu → Sicbo" (V301); client thật 60/60, trang admin thật 20/20 (làn `game/sicbo-admin`, chưa gộp)
+
+- **Yêu cầu:** lead giao làn; chủ dự án "duyệt theo đề xuất" Q1–Q5 (`THIET-KE-SICBO-ADMIN.md` §6).
+  - Q1: lệnh gắn ván đang nhận cược.
+  - Q2: thưởng tuỳ chọn, chỉ trên cửa thắng Đôi / Cặp số / Tổng.
+  - Q3: auto thua không thưởng.
+  - Q4: MD5 là bản đã công bố.
+  - Q5: lịch sử 60 ván, lãi lỗ theo tab.
+- **Commit:**
+  - `ccf53a3`: V300 + luật thuần + lần khoá + set/clear.
+  - `cca190b`: V301 + các hàm đọc.
+  - `1a8cf94`: trang + 407 vào Auto thua.
+  - `97ad150`: e2e + tài liệu.
+  - `dfe440e`: sửa sau soát.
+- **Nghiệp vụ đổi:**
+  - Khi đăng ký đóng, lần khoá (1 → 2) của Sicbo có thể chỉnh kết quả: lệnh set của chính ván đó, nếu không có thì auto thua.
+  - Ván bị chỉnh giữ kết quả rút trong `drawn_*`; MD5 công bố không đổi.
+  - Quyết toán trả theo kết quả đã lưu, không đổi dòng nào.
+  - Không cần gạt nào chạy ⇒ y hệt trước (hồi quy trên PG).
+  - MD5 gửi đi (bàn + REST) nay đọc **cột**, không tính lại từ xúc xắc.
+- **Tệp chính:**
+  - Luật thuần `Games.Sicbo/Levers.cs`: `ResultOrder`, `CloseLevers`, `AutoLose` (216 bộ có thứ tự), `Preview`.
+  - `SicboRoundStore.CloseAsync`: khuôn Baccarat; lệnh gắn `round_id` như Rồng Hổ V104.
+  - Lược đồ: V300, V301.
+  - Admin: `SicboResultAdmin`, `AdminSicboEndpoints` (tệp riêng).
+  - Trang: `Sicbo.tsx` + `sicbo.css`.
+  - e2e: `e2e/sicbo-local.mjs`, `sicbo-steer-flow.mjs`, `sicbo-admin.mjs`.
+- **Kiểm:**
+  - Luật 88/88 (mới 9).
+  - PG: Steering 14/14, AdminBoard 1/1, ResultAdmin 4/4, Definer + LiveMigration 21/21.
+  - Lớp Sicbo có sẵn: Ledger 66/66, GameHost 127/127.
+  - `test_service_tags` OK; `tsc` + `vite build` sạch.
+- **Đột biến 12/12 ĐỎ:**
+  - Trigger không đòi `steered`.
+  - Khoá không đánh dấu `steered`.
+  - Bỏ CHECK cam kết.
+  - Lệnh áp cho ván khác.
+  - Không tính lại `settles_at`.
+  - Người kể dùng MD5 tính lại.
+  - Auto thua chọn min.
+  - Bỏ cổng lab.
+  - Auto thua đứng trước set.
+  - Bỏ savepoint.
+  - Bỏ đường lùi khi câu chỉnh bị từ chối.
+  - Bỏ chốt "lệnh đã xong bất biến".
+- **Client thật** (`e2e/sicbo-local.mjs` → `sicbo-steer-flow.mjs`): **60/60 PASS**.
+  - Hai người chơi thật; trong lúc nhận cược, hàm definer đặt 6-6-5 + Đôi 6 ×88.
+  - Cả hai trang nhận `dr 6,6,5:17:3`, `gb 10:88`.
+  - MD5 trước cược = MD5 công bố = cột, mở bằng 6-3-3 (RNG) + khoá.
+  - Client giữ đúng MD5 đó; hộp MD5 hiện `keyR|key`; không có `glt`.
+  - BigWin 968.000; `pfe`, DB và số dư khớp; ký quỹ về 0.
+- **Trang admin thật** (`E2E_ADMIN=1 E2E_FLOW=0` → `sicbo-admin.mjs`): **20/20 PASS**.
+  - Đặt 6-6-5 ×88 bằng nút của trang ⇒ lần khoá áp, trang hiện "ĐÃ SET" + RNG, lịch sử có SET.
+  - "Nhà lời nhất", huỷ lệnh, audit, Auto thua, màn 400 px: đều qua.
+- **Soát đối kháng (1 vòng, agent độc lập):** không có lỗi cao về tiền.
+  - Đã sửa (`dfe440e`):
+    - Câu chỉnh hoặc dấu "đã áp" bị DB từ chối ⇒ lùi về savepoint, khoá thường.
+    - Lệnh set bất biến với mọi vai trò, cuối cùng khi đã rời trạng thái chờ.
+    - Bảng không trả `settlesAt`/`endsAt` của ván còn mở, vì chúng lộ kết quả rút có thưởng hay không.
+    - Đọc lệnh theo `round_id` có chỉ mục.
+  - Chưa sửa (báo lead):
+    - Lệnh đua với lần khoá trong biên 1 s (khuôn V104; phanh đóng; nếu cần thì thêm khoá tư vấn).
+    - Lệnh sai luật ghi thẳng DB làm ván đó bỏ qua auto thua.
+    - Hai bản host chạy chồng lúc deploy ⇒ chỉ dùng cần gạt sau khi deploy xong.
+- **Cạm bẫy / đánh đổi:**
+  - Vai trò runtime không có quyền ghi cột `md5`: đổi `md5` bị chặn 42501 trước cả trigger, chặt hơn mong đợi.
+  - `CloseAsync(lease, id, ct)` trả `bool` vẫn giữ, để không chạm `CompactionWorld` và các test dùng chung.
+  - Lỗi trả theo dạng `{error}` chung của host admin (hợp đồng đã sửa theo).
+  - Trần 60 yêu cầu/phút mỗi địa chỉ của host admin (tính cả trang, khoảng 35/phút): bộ kiểm hỏi bảng 4 lần/giây làm chính trang bị 429 ⇒ bộ kiểm đọc thưa (3 s).
+    - Trang chỉ gọi xem trước khi lựa chọn đổi; số "Nhà cái" sống tính từ `combos` + giá thưởng.
+  - Bàn admin xếp theo bố cục client, không theo mã cửa ⇒ mỗi ô mang `data-gate`.
+    - Xem trước chỉ hiện khi số từ server khớp lựa chọn (trước đó hiện số cũ dưới bộ xúc xắc mới).
+  - e2e cục bộ cần `ignoreHTTPSErrors` (chứng chỉ tự ký); `npm ci` ở `web/` và `e2e/` trước khi chạy.
+  - Heredoc python dài trong Bash bị vỡ ⇒ viết script ra tệp.
+  - Bài đỏ có sẵn trên main, không phải của làn: `BackofficeSchemaTests.Schema_usage_is_the_current_set(report)`. Nguyên nhân: V212 cấp `USAGE ON SCHEMA report` cho `backoffice_app`.
+
 ## 2026-11-06 — Lead gộp Thủy Cung (205, C1–C9, V223) và bản sửa lịch sử hũ Keno; LIVE prod `6ff8049`, công tắc 205 đóng
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy Thủy Cung luôn", "2. sửa luôn" (vá client tổng "Kho báu", phương án A; làn Slot lớn làm, số vá #26, lead phát hành).
