@@ -42,7 +42,9 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Keno (415, V240), closed too.
         // And Thần Tài (204, V220), closed too.
         // And Thủy Cung (205, V223), closed too.
-        Assert.Equal(28L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Sun Rồng (501, V230), closed too.
+        // And Kỳ Lân (508, V290), closed too.
+        Assert.Equal(30L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -51,6 +53,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(8, Ct))!.Open);
         Assert.False((await switches.ReadAsync(507, Ct))!.Open);
         Assert.False((await switches.ReadAsync(506, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(501, Ct))!.Open);
         Assert.False((await switches.ReadAsync(7, Ct))!.Open);
         Assert.False((await switches.ReadAsync(16, Ct))!.Open);
         Assert.False((await switches.ReadAsync(206, Ct))!.Open);
@@ -60,6 +63,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(9, Ct))!.Open);
         Assert.False((await switches.ReadAsync(204, Ct))!.Open);
         Assert.False((await switches.ReadAsync(205, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(508, Ct))!.Open);
     }
 
     /// <summary>
@@ -154,7 +158,9 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Keno's (V240).
         // And Thần Tài's (V220).
         // And Thủy Cung's (V223).
-        Assert.Equal(28L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Sun Rồng's (V230).
+        // And Kỳ Lân's (V290).
+        Assert.Equal(30L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

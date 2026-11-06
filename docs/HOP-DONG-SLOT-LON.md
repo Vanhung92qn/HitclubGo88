@@ -1,6 +1,6 @@
 # Hợp đồng dây — họ Slot lớn: Thần Tài (204), Thủy Cung (205), Hải Tặc (217), Avenger (218)
 
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, chưa có mã) — client nói gì với server ở bốn bản slot lớn, đọc trực tiếp từ mã, prefab và ảnh luật. Thần Tài và Thủy Cung (2026-11-06) đọc đủ; Hải Tặc, Avenger ở mức khảo sát, đọc nốt ở phase của từng bản.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, chưa có mã) — client nói gì với server ở bốn bản slot lớn, đọc trực tiếp từ mã, prefab và ảnh luật. Thần Tài, Thủy Cung và Avenger (2026-11-06) đọc đủ; Hải Tặc ở mức khảo sát, đọc nốt ở phase của nó.
 
 Thiết kế server và plan: [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Bốn bản là bản mới của họ Mini Slot ([`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md)): cùng zone, plugin, lệnh 1300/1302/1304 và hũ.
 
@@ -18,7 +18,7 @@ Mục lục: 1 Bốn bản · 2 Khung dây và lệnh · 3 Đăng ký 1300 · 4 
 | Thần Tài | `ASPHALT = 204` | `slot_thantai`, `prefab_thantai` | `AS…` | `[100, 1e3, 1e4, 1e4]` (`TT:182`) | 25 | có |
 | Thủy Cung | `THUYCUNG = 205` | `slot_thuycung`, `prefab_thuycung` | `MIB…` | `[100, 1e3, 1e4, 1e4]` (`TC:199`) | 20? (§11) | không |
 | Hải Tặc | `BIGCITY = 217` | `slot_haitac`, `prefab_haitac` | `BigCity…` | `[1e3, 1e4, 1e5, 1e5]` (`HT:226`) | 25 | có |
-| Avenger | `DIABLO = 218` | `slot_avenger`, `prefab_avenger` | `Diablo…` | `[100, 1e3, 1e4, 1e4]` (`AV:191`) | 20 | không |
+| Avenger | `DIABLO = 218` | `slot_avenger`, **cảnh** `scene_avenger` (không có tệp prefab, §13.0) | `Diablo…` | `[100, 1e3, 1e4, 1e4]` (`AV:191`) | 20 | không |
 
 - Cả bốn là màn toàn cảnh (`BaseFullScreenGameView`), lưới **5 cuộn × 3 hàng**, `sbs[hàng × 5 + cuộn]`: cột `i` nhận `[n[i], n[i+5], n[i+10]]`
   (`TT/AS_SlotMachineCmp.ts:70-79`, `TC/MIB_SlotMachineCmp.ts:70-74`, `HT/BigCity_SlotMachineCmp.ts:72-76`, `AV/Diablo_SlotMachineCmp.ts:54-58`).
@@ -111,7 +111,7 @@ nào là ngẫu nhiên phía client (`shuffleListItem`, `TT/ASBonusView.ts:335-3
 | Thần Tài (`TT/ASBonusView.ts:168-269`) | `b2 × tổng cược` | vật **cuối** của `items` là đèn dầu vỡ, hiện 0 (`232-256`) | `rate`: người chơi mở 1 trong 3 bao lì xì; hai bao kia hiện hai giá trị còn lại của bộ theo số Bonus trên lưới: 3 ⇒ 1,2,3 · 4 ⇒ 2,3,4 · ≥ 5 ⇒ 3,4,5 (`108-121`; số Bonus = số mã 10 trong `sbs`, `TT:608`) | `Σ b2 × tổng cược` "X" `rate` "=" `m` (`204-207`); mẫu prefab `500,000 X 3 = 1,500,000` |
 | Hải Tặc (`HT/BigCityBonusView.ts:145-224`) | như Thần Tài | vật **kế tiếp** có `b2 = 0` ⇒ sang cửa nhân (`202-224`) | như Thần Tài (`120`) | như Thần Tài |
 | Thủy Cung (`TC/MIBBonusView.ts:119-294`) | `b2 × mức cược dòng × hệ số đang có` | hết `items`, **hoặc** hết 15 s đếm ngược | bắt đầu 1; vật `id = −1` ⇒ hệ số +1 (hệ số cuối = 1 + số la bàn); vật `id ≥ 1` mở màn chọn hũ thứ hai (`176-251`) | `Σ b2` của **mọi** vật × mức cược dòng × hệ số cuối (`286-289`); `MG.rate` đọc rồi không dùng (`131`); `MG.m` không bao giờ hiện (§11.7) |
-| Avenger (`AV/DiabloBonusView.ts:76-133`) | `rate × mức cược dòng × b2` | hết `items` | `rate` | `m` (`118`) |
+| Avenger (`AV/DiabloBonusView.ts:76-133`) | `rate × mức cược dòng × b2` | hết `items` (6 viên) **hoặc** hết đếm ngược 10 s (3 s siêu tốc, `:84`) | `rate` | `m` (`:105, 108`) |
 
 - `b2` bị gọi `toFixed(2)` (`TT/ASBonusView.ts:192`) ⇒ là **số**, không phải chuỗi.
 - Client tự tính tổng từ `b2`, `rate` và tổng cược của nó; `m` chỉ được in cạnh. Server phải tính `m` đúng công thức của bản đó, không thì hai số trên màn lệch.
@@ -328,17 +328,327 @@ xếp theo `b` (`TC:695-724, 749-765`; `PF:30475`); chơi thử hiện hũ thậ
   ⇒ server phải nhớ ô Wild qua các lượt.
 - X2 tối đa 3 lần. Hũ ở mức 1K / 10K / 100K, mầm 5 / 50 / 500 triệu.
 
-## 13. Avenger (218) — khảo sát
+## 13. Avenger (218) — đọc đủ client 2026-11-06, câu hỏi luật **duyệt theo đề xuất 2026-11-06** (`THIET-KE-SLOT-LON.md` §17)
 
-- Ký hiệu 0–14 (`avenger_symbol_1_*.png`): 0 Wild (Captain Marvel) · 1 Wild (Iron Man) · 2 Jackpot · 3 Spider-Man · 4 Black Widow · 5 Rocket · 6 Groot ·
-  7 Ant-Man · 8 búa Thor · 9 khiên · 10 Con mắt · 11 vibranium · 12 Hulk · 13 Bonus · 14 Free.
-- Wild 0 chỉ ở cột 2, Wild 1 chỉ ở cột 4, mỗi cái phủ cả cột (`AV/Diablo_SlotMachineColumn.ts:206-211`); Wild thay mọi ký hiệu trừ Free. Jackpot chỉ ở
-  cột 1, 3, 5; "xuất hiện các biểu tượng này cùng lúc trên một line sẽ trúng JACKPOT" (`avenger_bangthuong_1.png`) ⇒ có lẽ Jackpot · Wild · Jackpot · Wild ·
-  Jackpot trên một dòng.
-- Bảng, × mức cược dòng (`_2.png`): Spider-Man 2 ×2 / 3 ×40 / 4 ×200 / 5 ×1000 · Black Widow, Rocket 30 / 100 / 400 · Groot, Ant-Man 20 / 100 / 250 ·
-  búa 10 / 35 / 200 · khiên, Con mắt 5 / 30 / 150 · vibranium, Hulk 5 / 20 / 50.
-- Bonus: "xuất hiện nhiều hơn 3 con … không cần theo tổ hợp thắng"; "tổng giải thưởng có thể lên gấp 5 lần tổng tiền cược" (`_3.png`).
-- Free: 3 ⇒ +5, 4 ⇒ +10, 5 ⇒ +20 lượt; "tiền ăn được trong lượt chơi miễn phí sẽ được cộng dồn" (`_4.png`). 20 dòng có hình (`_5.png`).
+Một agent đọc trọn client (18 tệp mã `Diablo…`, 2.631 dòng; cảnh `scene_avenger.scene`; 5 ảnh luật; ký hiệu; hoạt hình), so các câu then chốt với
+`Client/_reference_original_js/slot_avenger.js`; phiên làn kiểm lại tận mắt các điểm quyết định (lưới `Diablo_SlotMachineCmp.ts:54-62`, `isWild`
+`Diablo_SlotMachineItemView.ts:112-114`, lớp phủ cột `Diablo_SlotMachineColumn.ts:206-211`, vòng thưởng `DiabloBonusView.ts:84-133`, cảnh `Define:768-773`,
+bốn ảnh luật). Khuôn dây chung (§2–§9) áp nguyên; dưới đây là chỗ riêng của bản này.
+
+**Viết tắt** (đường dẫn tính từ `Client/assets/`): `AV:n` = `slot_avenger/_restored_scripts/r000/DiabloFullScreenGameView.ts:n`, `AV/<Tệp>:n` = tệp khác
+cùng thư mục; `SC:n` = `slot_avenger/data/scene_avenger.scene:n`; `bt_n` = `slot_avenger/data/res/avenger_sprites/avenger_bangthuong/avenger_bangthuong_n.png`;
+`Define` = `base/_restored_scripts/r000/Define.ts`; `MGNC` = `minigame/_restored_scripts/r002/MiniGameNodeController.ts`.
+
+### 13.0 Bundle, cảnh, nguồn
+
+- Bundle `slot_avenger`, gid `DIABLO: 218` (`Define:399`; `base/_restored_scripts/r000/GameInfo.ts:96-97`). 18 tệp mã `Diablo…` trong
+  `slot_avenger/_restored_scripts/r000/`. Đã so các câu then chốt với bản JS gốc `Client/_reference_original_js/slot_avenger.js`
+  (`bet_array=[100,1e3,1e4,1e4]`, `0==this.item.code||1==this.item.code`, `getRandomInt(2,15)`, `timeCountDown=2==n?3:10`,
+  `this.multiRate*w.getInstance().bet*this.wonMNGItems[this.openedCount].rate`, `1307:M.SPIN_RESULT`): khớp.
+- 🔴 **Không có tệp `prefab_avenger.prefab`.** `git ls-files` của bundle chỉ có `data/scene_avenger.scene` và `data/scene_avenger_alone.scene`; bản
+  build `build/web-mobile/assets/slot_avenger/config.5be29.json` cũng chỉ liệt kê hai cảnh này. `GameInfo.ts:96` ghi `prefabName = "prefab_avenger"`
+  nhưng game mở bằng **cảnh**: `getBundleInfo()` trả `Define:768-773` (`scene: G.slot_avenger`) = `"scene_avenger"` (`Define:70`); các màn khác mở
+  Avenger rồi gọi `show()` trên `Canvas` của cảnh (vd. `tlmn/_restored_scripts/r000/TienLenFullScreenGameView.ts:304`). Cây nút nằm trong cảnh, nút gốc
+  tên `prefab_avenger` (`SC:2536`). `scene_avenger_alone.scene` cùng cây, chỉ thêm `isStandAlone = true` và bỏ nhãn phiên bản (đã so hai cây nút).
+- Cảnh chép từ một game "naruto" (tên nút `naruto_bg`, `naruto_bottom`, atlas `atlas_naruto_chondong.pac`). Chữ mẫu trong cảnh (`+1.5M` trên sáu viên
+  đá, `7,500,000` ở bảng tổng `SC:19317`, `#1645519949543` ở chi tiết lịch sử) bị ghi đè lúc chạy — **không dùng làm nguồn luật** (13.7).
+
+### 13.1 Lệnh
+
+**Lên** — socket minigame, `[6,"MiniGame","slotMachinePlugin",{…}]` (`AV:543-544, 764-765`):
+
+| cmd | Thân | Khi nào | Bằng chứng |
+|---|---|---|---|
+| 1300 | `{cmd:1300, gid:218}` | mở game (`initUI`, gửi ở `AV:399`) và khi socket minigame đăng nhập lại (`handleLoggedIn`, `AV:238-241`, gọi từ `MGNC:816-820`) | `subscribe` `AV:758-766` |
+| 1302 | `{cmd:1302, b, aid, ls, gid:218}` | bấm quay khi mọi cuộn đã dừng và `lineArr` không rỗng (`AV:515-533`) | `requestSpin` `AV:535-545` |
+| 1307 | như 1302, `b` = 10.000 | ở phòng chơi thử (`isTrial`, `AV:432, 537`) | |
+
+- `b` = mức cược **một dòng** (`AV:430, 538`); `aid` = `_aid`, khởi 1 (`AV:205`) rồi chép từ mỗi trả lời 1302 (`AV:556`); `ls` = `lineArr` = mọi `lid`
+  của 1300, theo thứ tự mảng (`AV:540-541, 665-668`).
+- **Không bao giờ gửi**: 1301 (`subscribe(false)` không ai gọi: hai lời gọi `AV:240, 399` đều mặc định `true`); 1303/1305 (tự quay là client gửi 1302
+  liên tiếp, `AV:285-291, 344, 358, 360`); 1306/1309 — **không có X2** (không có màn X2, không đọc `lsp`/`lss`/`taxes`); 1308. Vòng thưởng không gửi gì.
+  Grep `send(` và `sendGET` cả bundle: chỉ `AV:544`, `AV:765` và hai lệnh REST (13.9).
+- **Không có chọn dòng.** Không có tệp mã chọn dòng; ảnh `avenger_chondong/avenger_line_chooser_*.png` có trong bundle nhưng cảnh không tham chiếu
+  (so uuid: 0 lần cho cả 10 ảnh); nhãn số dòng là chữ tĩnh `"20"` (`SC:27660`), hai huy hiệu hai bên đều là `avenger_line_numb_0.png` vẽ chữ "20"
+  (`SC:30583, 30604`). Client luôn quay đúng các dòng 1300 gửi, trừ khi `fss` của 1300 đặt lại dòng (13.6).
+
+**Xuống** — `handleMessage` (`AV:678-732`). Khung 1300–1399 có `gid` không phải 199/202/219 đi tới màn toàn cảnh đang mở (`MGNC:898-904`); màn này
+không kiểm `gid` của khung, chỉ kiểm `gid` trên từng dòng `Js`.
+
+**1302 / 1307** (`AV:684-699`; `receiveData` `AV:555-572`):
+
+| Ô | Bắt buộc | Nghĩa | Bằng chứng |
+|---|---|---|---|
+| `mgs` | chỉ ở khung lỗi | có mặt (kể cả `""`) là lỗi: toast rồi `forceMachineStop()` ⇒ khung thành công **không** được có `mgs` | `AV:685-689` |
+| `sbs` | **có**, 15 mã 0–14 | thiếu ⇒ `i.map` ném lỗi trước `stop`, cuộn quay mãi | `AV:557-561, 571` |
+| `wls: [{lid, iJ, crd}]` | **có, mảng, kể cả rỗng** | thiếu ⇒ `this.rewards.filter` ném lỗi, cuộn quay mãi. `iJ == 1` ⇒ nổ hũ; `crd` chỉ được cộng khi lượt có vòng thưởng (13.7) | `AV:562-566, 332-334` |
+| `mX` | có | tiền cả lượt (dòng + vòng thưởng + hũ): hiện ở kết quả, màn nổ hũ, sau vòng thưởng | `AV:563, 486-498, 476, 259` |
+| `aid` | có, `1` | chép vào `_aid`; thiếu ⇒ lượt sau gửi `aid` rỗng và nhãn hũ không còn khớp dòng nào | `AV:556, 626` |
+| `fss` | có, **số** | lượt miễn phí còn lại ở mức của lượt, tính sau lượt (13.6); thiếu ⇒ `NaN`, client coi như không trúng | `AV:568-570` |
+| `hMG`, `MG` | khi có vòng thưởng | `miniGameDict = hMG ? MG : null`; `MG = {rate, items, stg:[{id, b2}], m}`, đủ cả bốn (13.7) | `AV:567, 696-698` |
+| `sid` | — | đọc rồi bỏ (`receiveData` không dùng tham số `o`) ⇒ không cần gửi | `AV:694, 699` |
+| `lsp` | — | **không đọc** | |
+
+**1300** (`AV:703-722`) — thứ tự đọc: `ls` → `Js` → `as`/`asb`… → vòng `fss` → `updateJackpot(Js, true)` → `isSubcribed = true`:
+
+| Ô | Bắt buộc | Nghĩa | Bằng chứng |
+|---|---|---|---|
+| `ls: [{lid, poss}]` | **có, mảng 20** | `lineArr = ls.map(lid)`, `LINE = ls.map(poss)` theo **vị trí** trong mảng; thiếu ⇒ ném lỗi, phần sau không chạy | `AV:704-705, 665-672` |
+| `Js: [{gid, J, aid, b}]` | **có, mảng** | chỉ giữ dòng `gid == 218`; ba dòng `aid` 1 là ba nhãn phòng (13.8) | `AV:706, 721, 581` |
+| `fss: [{aid, b, fs, ls}]` | **có, mảng, kể cả rỗng** | chỉ dòng `aid == 1`; `ls` của dòng phải là mảng (lặp không kiểm); chỉ áp khi `b == bet` | `AV:709-720` |
+| `as`, `asb`, `asaid`, `asls` | — | đọc rồi bỏ ⇒ không gửi | `AV:707-708` |
+| `lss`, `taxes` | — | **không đọc** (không X2) | |
+
+**1304** (`AV:700-702`): `Js`; chỉ cập nhật dòng 1300 đã tạo, khớp `aid` và `b` (`AV:587-590`), rồi chạy số nhãn trong game và nhãn phòng.
+
+**310** (socket chính; `lobby/_restored_scripts/r000/GamePlayManager.ts:720-729` chuyển khung cho màn đang mở): `As.gold` → nhãn tiền `lblCoin`
+(`AV:723-729`). Client tự xin 310 sau mỗi lượt (`CallRefreshMoney`, `AV:362`) và sau vòng thưởng (`AV:258`).
+
+**Mất trả lời**:
+
+- 1302 / 1307: cuộn quay mãi, không có đồng hồ; nút quay bị khoá (`AV:525`, kiểm ở `:293`); nút về phòng / thoát báo "Đang Quay" (`AV:274, 322`). Chỉ đăng
+  nhập lại minigame gỡ được (`AV:238-241` → `forceMachineStop` `AV:220-223` → `stop([])` `AV:547-553`) ⇒ 🔴 **luôn trả lời**, như họ.
+- 1300: không có dòng ⇒ bấm quay báo "Vui lòng chọn dòng" (`AV:516`); `LINE` vẫn là bảng tĩnh 3 cuộn chép từ Mini Slot (`AV/Diablo_SlotMachineCmp.ts:179`);
+  không có nhãn hũ.
+- 1304: nhãn hũ đứng yên.
+
+### 13.2 Lưới và ký hiệu
+
+- 5 cuộn × 3 hàng, `sbs[hàng × 5 + cuộn]`: cuộn `i` nhận `[sbs[i], sbs[i+5], sbs[i+10]]` (`AV/Diablo_SlotMachineCmp.ts:54-62`), gán theo thứ tự con
+  `item-001`, `item-002`, `item-003` của panel (`AV/Diablo_SlotMachineColumn.ts:99-104`), có `y` = 80 / 235 / 390 (`SC:6369, 6405, 6441`) ⇒ **hàng 0 là
+  hàng dưới**. Ba điểm vẽ dòng mỗi cuộn (`lineNode`, `AV/Diablo_SlotMachineColumn.ts:55-59`) cũng `y` 80 / 235 / 390 theo thứ tự (`SC:6691, 6725, 6759`)
+  ⇒ `poss` 0 = hàng dưới. Màn chi tiết lịch sử cùng thứ tự (13.9).
+- Mã 0–14, ảnh `avenger_symbol_1_<mã>.png` (`AV/Diablo_SlotMachineItemView.ts:29-35`). Mảng ảnh của màn chính (`SC:21208`) chỉ có bộ `_1_`, theo mã
+  0..14; mảng hoạt hình: mã 0, 1 là `expanding_wild_0/1.json`, mã 2–14 là `avenger_symbol_1_<mã>.json`. Bộ `avenger_symbol_2_*`, `_3_*` có trong bundle
+  nhưng cả hai cảnh không tham chiếu (so uuid) ⇒ **ký hiệu không đổi theo mức cược** (khác Thủy Cung). Đã xem tận mắt (ảnh ghép cả 15 mã):
+
+| Mã | Ký hiệu | Vai trò (ảnh luật) |
+|---|---|---|
+| 0 | Wild — Captain Marvel | chỉ ở cuộn 2, xuất hiện thì phủ cả cuộn 2 (`bt_1`) |
+| 1 | Wild — mũ Iron Man | chỉ ở cuộn 4, xuất hiện thì phủ cả cuộn 4 (`bt_1`) |
+| 2 | Jackpot — chữ A của Avengers | chỉ ở cuộn 1, 3, 5 (`bt_1`) |
+| 3 | Spider-Man | trả từ 2 (13.3) |
+| 4 | Black Widow | |
+| 5 | Rocket | |
+| 6 | Groot | |
+| 7 | Ant-Man | |
+| 8 | Búa Thor | |
+| 9 | Khiên Captain America | |
+| 10 | Mắt Agamotto ("Con mắt") | |
+| 11 | Mảnh tinh thể đen — tên **chưa chắc** (ảnh không ghi chữ; §13 cũ gọi "vibranium") | |
+| 12 | Hulk | |
+| 13 | Bonus — Găng vô cực | đếm ở bất kỳ ô (`bt_3`) |
+| 14 | Free — Iron Man | đếm ở bất kỳ ô (`bt_4`) |
+
+- Client chỉ biết hai điều về mã: Wild là mã 0 hoặc 1 (`isWild`, `AV/Diablo_SlotMachineItemView.ts:112-114`); ô ngẫu nhiên lúc vào màn lấy mã 2–14
+  (`:53`; `getRandomInt` nửa mở, `base/_restored_scripts/r003/GameUtils.ts:21-25`). Mã ngoài 0–14 ⇒ ô trống (không thấy ảnh, `:70-72, 92-94`).
+- **Wild phủ cột — client làm gì.** Khi máy dừng (không ở siêu tốc), cột nào có **bất kỳ** ô mã 0/1 thì bật `wild_item` của cột đó với hoạt hình của ô
+  Wild đầu tiên và phát tiếng (`AV/Diablo_SlotMachineColumn.ts:206-211`; `AV:327`). Nút `wild-item-00n` nằm giữa cột (`SC:2759`, `y` 235), hoạt hình
+  `expanding_wild_*` cao ~718 px — trùm cả 3 ô. Client **không** đổi mã các ô dưới lớp phủ, **không** giới hạn ở cột 2/4 (giới hạn đó chỉ có trong ảnh),
+  và **không** tính tiền: `wls` quyết dòng nào thắng. Siêu tốc thì không có lớp phủ (`AV:327`). ⇒ Server phải tự coi cả cột là Wild (đề xuất ghi cả cột
+  vào `sbs`: AV2).
+
+### 13.3 Bảng trả (`bt_2`; đọc lại trên ảnh cắt phóng to)
+
+"Tiền thắng sẽ được nhân với giá trị mức cược (khác với tổng cược)" ⇒ × **mức cược một dòng**.
+
+| Mã | Ký hiệu | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 3 | Spider-Man | ×2 | ×40 | ×200 | ×1000 |
+| 4 | Black Widow | — | ×30 | ×100 | ×400 |
+| 5 | Rocket | — | ×30 | ×100 | ×400 |
+| 6 | Groot | — | ×20 | ×100 | ×250 |
+| 7 | Ant-Man | — | ×20 | ×100 | ×250 |
+| 8 | Búa Thor | — | ×10 | ×35 | ×200 |
+| 9 | Khiên | — | ×5 | ×30 | ×150 |
+| 10 | Mắt Agamotto | — | ×5 | ×30 | ×150 |
+| 11 | Tinh thể đen | — | ×5 | ×20 | ×50 |
+| 12 | Hulk | — | ×5 | ×20 | ×50 |
+
+- Ảnh không có hàng trả cho Wild (0, 1), Jackpot (2), Bonus (13), Free (14). Wild "có thể thay thế tất cả các biểu tượng khác trừ FREE để kết hợp thành
+  tổ hợp thắng khác" (`bt_1`).
+- Ảnh không nói chiều đọc, không nói "liên tiếp". Client không quyết: nó vẽ mọi dòng có trong `wls` (`AV:467-471`) và hiện `mX`.
+- Không có dòng "bao nhiêu cách thắng" như Thần Tài.
+
+### 13.4 20 dòng (`bt_5`; đọc bằng điểm ảnh và bằng mắt)
+
+Mỗi hình là lưới 5×3 có một ô vuông trắng ở mỗi cuộn. Đã đo `y` của ô trắng ở từng cuộn (ba mức cách nhau ~20 px, khớp ba dòng thẳng 1, 2, 3) rồi đối
+chiếu bằng mắt — hai cách cho cùng kết quả. `lid` = số trên ảnh − 1; `poss` cuộn 1→5, **0 = hàng dưới** (trên ảnh = hàng trên màn hình).
+
+| lid | poss | lid | poss | lid | poss | lid | poss |
+|---|---|---|---|---|---|---|---|
+| 0 | 2 2 2 2 2 | 5 | 1 2 1 2 1 | 10 | 1 0 0 0 1 | 15 | 2 0 2 0 2 |
+| 1 | 1 1 1 1 1 | 6 | 1 0 1 0 1 | 11 | 0 0 1 0 0 | 16 | 0 2 0 2 0 |
+| 2 | 0 0 0 0 0 | 7 | 2 1 2 1 2 | 12 | 2 2 1 2 2 | 17 | 1 1 2 1 1 |
+| 3 | 2 1 0 1 2 | 8 | 0 1 0 1 0 | 13 | 0 1 1 1 0 | 18 | 1 1 0 1 1 |
+| 4 | 0 1 2 1 0 | 9 | 1 2 2 2 1 | 14 | 2 1 1 1 2 | 19 | 0 0 2 0 0 |
+
+- 🔴 **Dòng 1 là hàng TRÊN** (Thần Tài, Thủy Cung: dòng 1 là hàng giữa) — không chép bảng của bản khác. 20 hình khác nhau từng đôi.
+- Client vẽ dòng **chỉ** từ `ls` của 1300 (`AV:669-671`; `drawLine` `AV/Diablo_SlotMachineCmp.ts:146-154` tra `LINE[lid]` theo vị trí mảng) ⇒ `ls` xếp
+  `lid` 0..19, mỗi `poss` đúng 5 số 0..2; `lid` ngoài mảng hay `poss` > 2 ⇒ ném lỗi trong `drawLine`.
+- Không có nhãn số từng dòng hai bên (chỉ hai huy hiệu "20"), nên đường vẽ chỉ kiểm được bằng client thật: ép một dòng hàng trên, dòng 1 phải sáng.
+- Hệ quả của Wild phủ cột (cuộn 2, 4): các dòng có cùng hàng ở cuộn 1, 3, 5 đọc như nhau khi hai cuộn đó là Wild. Bộ (hàng cuộn 1, 3, 5): (2,2,2) lid 0, 7,
+  15 · (1,1,1) 1, 5, 6 · (0,0,0) 2, 8, 16 · (2,0,2) 3 · (0,2,0) 4, 19 · (1,2,1) 9, 17 · (1,0,1) 10, 18 · (0,1,0) 11, 13 · (2,1,2) 12, 14 (dùng ở AV4).
+
+### 13.5 Mức cược, tổng cược, chơi thử, thắng lớn
+
+- `bet_array = [100, 1e3, 1e4, 1e4]` (`AV:191`). Màn sảnh của game có ba phòng `btn_1/2/3` (100 / 1.000 / 10.000) và `btn_demo` (chơi thử) =
+  `btn_bets[0..3]` (`SC:21208`; `btn_demo` `SC:6184`); `showMain(i)` đặt `bet = bet_array[i]`, `isTrial = i == 3` (`AV:279-284, 430-433`). Nút thử chỉ hiện
+  ở sảnh game (`AV:414, 426`).
+- Chơi thử: 1307 với `b` 10.000 (`AV:537-538`); giữ nút để tự quay bị cấm ("Không hỗ trợ tự quay ở chế độ chơi thử.", `AV:289`); nền
+  `naruto_bg_play_trial` (`AV:433`). Nhãn hũ khi chơi thử là hũ thật mức 10.000 (khớp `b == bet`, `AV:626`).
+- Tổng cược = `bet × lineArr.length` (`AV:212-214`) = 20 × mức; nhãn `lblTongCuoc` cập nhật mỗi khung hình (`AV:511-513`; chữ mẫu `"2K"`, `SC:15955`),
+  kể cả lúc quay miễn phí.
+- Thắng lớn: `mX ≥ 100 × b` (= 5 × tổng cược) và lượt không nổ hũ (`AV:501`).
+- Giữ nút quay 1,5 s ⇒ tự quay (`AV:285-291`); nút "siêu tốc" `btn_fast` (`AV:305-307`).
+
+### 13.6 Quay miễn phí
+
+Ảnh `bt_4`: "Các biểu tượng FREE xuất hiện trên màn hình từ 3 con trở lên sẽ được tăng lượt chơi miễn phí tương ứng": ×3 "Tăng 5 lượt", ×4 "Tăng 10 lượt",
+×5 "Tăng 20 lượt". "Các lượt chơi miễn phí được tăng sẽ được tính dựa trên mức cược gần nhất trước đó. Tất cả tiền ăn được trong lượt chơi miễn phí sẽ
+được cộng dồn."
+
+Client (như họ, `HOP-DONG-SLOT-LON.md` §5):
+
+- Không có lệnh quay miễn phí; lượt miễn phí là 1302 thường. Đếm: `wonFreeSpins = fss − currentFreeSpin`; > 0 ⇒ `currentFreeSpin = fss`; ngược lại, còn lượt
+  ⇒ trừ 1 và cập nhật ô đếm (`AV:568-570`) ⇒ `fss` = lượt **còn lại ở đúng mức của lượt đó, tính sau lượt đó**.
+- Lượt trúng (`wonFreeSpins > 0`): hoạt hình FREE 3 s và hiện ô đếm (`AV:353-358`), **không** gọi `showResult`: tiền dòng, thắng lớn, màn nổ hũ của
+  chính lượt đó không hiện (tiền vẫn vào ví; 13.10 mục 2).
+- Trúng thêm khi còn `c` lượt: server trả `c − 1 + w` (w ∈ {5, 10, 20}) ⇒ `wonFreeSpins = w − 1 ≥ 4` ⇒ client đếm đúng. Tật "trúng thêm đúng 1 lượt" của
+  Thủy Cung (§14.5) **không** xảy ra ở Avenger.
+- 1300 `fss: [{aid:1, b, fs, ls}]` chỉ áp khi `b == bet` (`AV:718`): đặt số đếm và `lineArr = ls` (`setLines2`, `AV:674-676`). `subscribe()` chạy trong
+  `initUI` khi `bet` còn 0 (`AV:190, 399`), và `showMain` đặt lại số đếm (`AV:448-449`) ⇒ vào game không thấy lượt treo (13.10 mục 1). `lineArr` giữ
+  `fss.ls` tới lần 1300 sau ⇒ `fss.ls` phải là đủ 20 `lid`.
+- **Không có bảng tổng tiền lượt miễn phí** (khác Thủy Cung): trong cảnh không có nhãn nào như vậy (đã liệt kê cả 39 nhãn có chữ). "Cộng dồn" của ảnh chỉ
+  có thể là tiền từng lượt vào ví.
+- Đổi phòng giữa chuỗi: `showMain` đặt số đếm về 0 (`AV:449`); quay lại phòng cũ, lượt kế hiện như vừa trúng (như họ §5).
+
+### 13.7 Vòng thưởng "Bonus Game" — 6 viên đá vô cực (`AV/DiabloBonusView.ts`, `AV/DiabloBonusItemView.ts`)
+
+Ảnh `bt_3`: "Khi biểu tượng BONUS xuất hiện nhiều hơn 3 con trên màn hình trong lượt quay đó, không cần theo tổ hợp thắng, sẽ kích hoạt trò chơi Bonus.
+Với tổng giải thưởng có thể lên gấp 5 lần tổng tiền cược."
+
+Luồng client:
+
+1. Máy dừng, có `miniGameDict` ⇒ nếu có dòng thắng: vẽ các dòng và hiện **Σ `crd`** của `wls`, 1 s sau mở vòng; không có dòng thì mở ngay
+   (`AV:327-341`). Rồi `return`: lượt này không FREE, không thắng lớn, không màn nổ hũ, không xin 310 (13.10 mục 3).
+2. `show(MG, n)` (`AV/DiabloBonusView.ts:76-123`), `n` = 2 nếu siêu tốc, ngược lại 1 (`AV:339`):
+   - `multiRate = MG.rate` (`:89`);
+   - với từng phần tử của `MG.items`, tra `MG.stg` theo `id` lấy `b2`; không thấy ⇒ 0 (`:90-104`);
+   - **`MG.m` vào thẳng nhãn bảng tổng** (`:105, 108`) — bảng "Chúc mừng bạn đã trúng / *m* / Từ Bonus Game" (`SC:31118, 19317, 31142`);
+   - 6 viên đá: nút `item-000` … `item-005` (`SC:2071-2221`), hoạt hình `appear_0..5`, `idle_0..5`, `disappear_0..5` của `avenger_minigame_item.json`,
+     ảnh `INFINITY STONE BONUS GAME.png`; đá hiện sau `3/n` s (`:118-122`).
+3. Bấm một viên chưa mở (`:66-74`; viên đã mở bị khoá, `AV/DiabloBonusItemView.ts:57`): hiện **vật kế tiếp** của `items` (theo thứ tự, bấm viên nào cũng
+   vậy) với chữ `"+" + formatMoneyNumber(rate × bet × b2)`, `bet` là mức cược dòng phía client (`:125-133`; `AV/DiabloBonusItemView.ts:56-66`;
+   `formatMoneyNumber` làm tròn 2 số lẻ, viết K / M / B: `base/_restored_scripts/r003/StringUtils.ts:55-60`).
+4. Kết thúc khi mở hết `items` (bảng tổng sau 1 s, `:131`) **hoặc** hết đếm ngược: 10 s, 3 s ở siêu tốc (`:84`); bắt đầu 3 s sau hoạt hình mở màn và đặt
+   lại 1,5 s sau mỗi lần mở (`:113, 131, 135-148`). Hết giờ **kết thúc vòng**, không tự mở vật (`:145`). Bảng tổng hiện 4 s (`:150-165`) ⇒
+   `finishedBonus` (`AV:250-261`): vẽ lại dòng, xin 310, hiện `mX`.
+5. Mã không giới hạn số vật, nhưng chỉ có 6 viên, mỗi viên mở một lần ⇒ hơn 6 vật thì người chơi không mở hết; vòng chỉ dứt bằng đồng hồ.
+
+Server phải gửi gì để màn khớp tiền:
+
+- Bảng tổng in thẳng `m`; từng viên client tự tính `rate × mức dòng × b2`. Hai số khớp khi **`m = rate × mức dòng × Σ b2(items)`** (mọi vật),
+  **`items.length ≤ 6`**, mọi `items[i]` có trong `stg`, `rate` và `b2` nguyên ≥ 1 (tiền nguyên; `b2` phải là số — client nhân, không gọi `toFixed`).
+- Ví nhận đủ `m` trong giao dịch lượt quay, người chơi mở bao nhiêu viên cũng vậy (bảng tổng luôn in `m`); `mX = Σ crd + m` (dòng nổ hũ có `crd` = tiền hũ).
+- Không có "vật kết thúc" kiểu đèn vỡ của Thần Tài: một vật giá 0 sẽ hiện "+0" trên một viên đá.
+- `hMG` truthy mà `MG` thiếu `items` hay `stg` ⇒ ném lỗi trong `show`, màn kẹt (nút quay không mở lại). `hMG` truthy mà không có `MG` ⇒ không có vòng.
+- "Tổng giải thưởng có thể lên gấp 5 lần tổng tiền cược" ⇒ `m ≤ 5 × 20 × mức dòng = 100 × mức dòng` (AV7). Chữ mẫu trong cảnh (`+1.5M` ×6, `7,500,000`)
+  không khớp trần này ở mức cược nào (7,5 tr là 37,5 lần tổng cược mức 10.000) — chữ thừa của game gốc, không phải nguồn.
+
+### 13.8 Nổ hũ
+
+- **Điều kiện** (`bt_1`): Wild Captain Marvel (0) chỉ ở cuộn 2, Wild Iron Man (1) chỉ ở cuộn 4, mỗi cái phủ cả cuộn; Jackpot (2) chỉ ở cuộn 1, 3, 5;
+  "Xuất hiện các biểu tượng này cùng lúc trên một line sẽ trúng JACKPOT" ⇒ trên một dòng: **Jackpot · Wild 0 · Jackpot · Wild 1 · Jackpot**. Giả thuyết của
+  §13 cũ khớp ảnh; không có cách đọc khác vì mỗi ký hiệu chỉ ở cuộn của nó. Vì cuộn 2, 4 phủ cả cột, mẫu chỉ phụ thuộc hàng của ba Jackpot ở cuộn 1, 3, 5
+  ⇒ nhiều `lid` cùng thành mẫu trong một lượt (vd. ba Jackpot hàng trên: `lid` 0, 7, 15 — bảng bộ hàng ở 13.4) — AV4.
+- **Client**: nổ = có dòng `wls` với `iJ == 1` (`AV:564-566`). Màn NỔ HŨ (`AV/DiabloNoHuView.ts:54-87`) đếm lên tới **`mX`** trong 4 s (`AV:476`) — không có
+  ô tiền hũ riêng; tự quay thì tự đóng sau 14,5 s, quay tay thì bấm đóng được sau 6 s (`AV:477-481`); đóng ⇒ `finishedJackpot` hiện `mX` (`AV:263-266`).
+  Không hiện khi lượt cũng có vòng thưởng hoặc trúng lượt miễn phí (`AV:327-341, 353-358`).
+- Nhãn hũ trong game: dòng `Js` có `aid == _aid` và `b == bet` (`AV:625-645`). Nhãn ba phòng ở sảnh game (`lbl_jackpot1..3`, `SC:14188, 14201, 14214`) =
+  ba dòng đầu của `_jackpotInfos` sau khi xếp (`aid` 1 theo `b` tăng, rồi `aid` 2; `AV:592-623, 647-663`) ⇒ 1300 cần đúng ba dòng `gid` 218, `aid` 1,
+  `b` 100 / 1.000 / 10.000.
+- 🔴 `gid` trên **từng dòng** `Js` (`AV:581`), như ba bản kia.
+- Ảnh Avenger **không in mầm hũ** (`bt_1` không có số).
+- Sảnh chung: khung 10000 lọc `gid == 218` (`MGNC:861`) và cần ≥ 3 dòng khi đã có dòng (`MGNC:875`); popup hũ sảnh có ô `gameID: 218`
+  (`lobby/data/prefabs/slotTopJackpotView.prefab:3283`), hiện dòng có `b` khớp nút 100 / 1.000 / 10.000 / 100.000
+  (`lobby/_restored_scripts/r005/TopJackpotPopup.ts:63, 88-127`); biểu tượng `lobby/data/sprites/logos/tophu_icon_218.png`.
+
+### 13.9 REST (`Define:1225-1229`)
+
+| Lệnh | Mở từ | Ô client đọc | Bằng chứng |
+|---|---|---|---|
+| `fetchSlotMachineHistory&assetId=1&limit=6&skip=<6 × (trang − 1)>&gameId=218` | nút lịch sử ở thanh trên (`AV:311-313`); "Lịch Sử Đặt Cược" trong cài đặt (`AV/DiabloSettingView.ts:56-58`) | `data.items` (null ⇒ popup không mở), `data.count`; mỗi dòng `sessionId`, `betting`, `money`, `totalBet`, `numLines`, `createdTime`, `symbols[]`, `payoutLines[{id}]` | `AV/DiabloBetHistoryView.ts:84-120` |
+| `fetchSlotJackpotHistory&gameId=218&limit=6&skip=<6 × (trang − 1)>` | "Lịch Sử Hũ" trong cài đặt (`AV/DiabloSettingView.ts:59-61`) | `data.items` (null ⇒ popup không mở), `data.count`; mỗi dòng `displayName`, `betting`, `money`, `description` (gọi `toString()`), `createdTime` | `AV/DiabloJackpotHistoryView.ts:70-98`; `AV/DiabloJackpotHistoryItemView.ts:37-43` |
+
+- **Không** gọi `fetchTopSlotMachine` (grep `_URL` cả bundle: chỉ hai lệnh trên) ⇒ Avenger không có bảng xếp hạng.
+- "Lịch Sử Cược" (tiêu đề `SC:27997`): cột Phiên · Thời Gian · Mức Cược · Số Line Cược · Tổng Cược · Số Line Trúng · Tiền Thắng (`SC:29144-29348`); hiện
+  `"#" + sessionId`, `formatNumber(betting)`, `numLines.toString()`, **`totalBet.toString()` (không phân cách nghìn)**, `payoutLines.length`,
+  `formatNumber(money)` (`AV/DiabloBetHistoryItemView.ts:46-53`).
+- Chi tiết (`AV/DiabloBetHistoryDetail.ts:48-103`): ký hiệu thứ n vào ô n; mảng ô xếp hàng dưới trước, cuộn 1→5 (`SC:19584`; ô `y` 80 / 225 / 370,
+  `SC:7409, 7443, 7477`) ⇒ `symbols` theo thứ tự `sbs`. Ô nào Wild thì bật lớp Wild của cột `n % 5` (`:59-67`); vẽ dòng qua ô `cuộn + 5 × poss` bằng
+  `LINE` của 1300 (`:87-103`), mỗi dòng 2,5 s (`:70`).
+- "Lịch Sử Hũ" (tiêu đề `SC:29534`): cột Thời Gian · Tài Khoản · Mức Cược · Tiền Thắng · Loại (`SC:30338-30474`).
+
+### 13.10 Tật của client Avenger (server sống được với tất cả, không vá trừ khi chủ dự án muốn)
+
+1. Vào game không thấy lượt miễn phí đang treo (1300 tới khi `bet` = 0, `AV:190, 399, 718`; `showMain` đặt lại, `AV:448-449`): lượt đầu ở mức đó hiện FREE
+   như vừa trúng (`AV:568`); còn đúng 1 lượt thì lượt đó trôi qua lặng lẽ. Chỉ hiển thị.
+2. Lượt trúng lượt miễn phí không gọi `showResult` (`AV:353-358`): tiền dòng, thắng lớn, màn nổ hũ của chính lượt đó không hiện; nhãn tiền không cập nhật.
+3. Lượt có vòng thưởng `return` sớm (`AV:327-341`): không FREE, không thắng lớn, **không màn nổ hũ** dù lượt đó nổ; ô đếm lượt miễn phí chỉ hiện từ lượt
+   sau. `finishedBonus` hiện `mX` (`AV:259`).
+4. `miniGameDict` không bao giờ được xoá (`AV:250-261, 515-533, 547-553`): ngay sau lượt có vòng thưởng, một lượt trả lỗi (`mgs`) hoặc đăng nhập lại
+   minigame giữa lúc quay ⇒ vòng thưởng cũ chạy lại (bảng tổng in `m` cũ, rồi `mX` hiện 0). Chỉ hiển thị (như Thủy Cung §14.7).
+5. Siêu tốc: không có lớp phủ Wild (`AV:327`) — nếu `sbs` chỉ có một ô Wild, người chơi thấy một ô Wild mà cả cột được tính (lý do AV2 ghi cả cột vào `sbs`);
+   đếm ngược vòng thưởng 3 s (`AV/DiabloBonusView.ts:84`).
+6. Vòng thưởng: hơn 6 vật thì không mở hết; bảng tổng luôn in `m` của server, từng viên in `rate × bet × b2` — sai công thức là hai số lệch (13.7).
+7. Lịch sử cược: `totalBet` in thô `toString()` (`AV/DiabloBetHistoryItemView.ts:51`); mỗi lần hiện trang lại gắn thêm một bộ nghe nút "chi tiết"
+   (`:62-64`) — bấm một lần chạy nhiều lần, lần cuối thắng; vô hại.
+8. Chi tiết lịch sử dùng `LINE` từ 1300 (`AV/DiabloBetHistoryDetail.ts:89`): mở trước khi 1300 tới ⇒ bảng tĩnh 3 cuộn (`AV/Diablo_SlotMachineCmp.ts:179`),
+   vẽ sai hoặc ném lỗi.
+9. Hai popup REST không mở khi `items` null (`AV/DiabloBetHistoryView.ts:93-118`, `AV/DiabloJackpotHistoryView.ts:79-96`) ⇒ luôn gửi `items: []`.
+10. `lblTongCuoc` hiện tổng cược cả khi quay miễn phí (`AV:512`).
+11. Như họ: rời game không gửi gì (`base/_restored_scripts/r001/BaseFullScreenGameView.ts:126-128`); 1302 không được trả lời là kẹt; `mgs` rỗng cũng là lỗi.
+
+### 13.11 Chỗ server hiện có chưa làm được (`backend/src`)
+
+| Avenger cần | Hiện có | Hướng |
+|---|---|---|
+| Hai mã Wild (0 ở cuộn 2, 1 ở cuộn 4), như nhau khi đọc dòng | `LinePays` nhận **một** `wild` (`Games.Slots/LinePays.cs:26`) | bản Avenger quy mã 1 về 0 trước `Read`, hoặc `LinePays` nhận một tập Wild |
+| Wild phủ cả cuộn | `LineGrid.Draw` rút từng ô độc lập (`Games.Slots/SlotMachine.cs:146-161`); `LineGrid.Accepts` chỉ kiểm từng ô (`:176-194`) | bản Avenger phủ cột sau khi rút, trong `DrawJackpot` và với lưới admin ép; `Accepts` từ chối cột có Wild chưa phủ (AV2) |
+| Mẫu nổ trộn ký hiệu J·W·J·W·J | `LinePays` chỉ nổ khi **cả 5 ô là chính Jackpot** (`LinePays.cs:86-89`) và ném lỗi nếu Wild được thay Jackpot (`:35`) | bản Avenger tự kiểm mẫu nổ; hàng Jackpot của bảng toàn 0 (AV4) |
+| Vòng thưởng không "đèn", ≤ 6 vật, hệ số lộ trên từng vật | `PickBonus` luôn thêm đèn giá 0 ở cuối (`Games.Slots/PickBonus.cs:118`; `Holds` đòi `items[^1] == Lamp`, `:130`) | `PickBonus` có tùy chọn không đèn, hoặc một `ISlotBonus` mới; công thức `Σ prize × basis × multiplier` với `PickBonusBasis.LineStake` (`:4-8, 135`) đã đúng công thức client |
+| Bảng trọng số khác nhau theo cuộn | đã có: `LineGrid.Draw(IReadOnlyList<WeightedSymbols> reels, …)`; Thần Tài dùng một bảng × 5 (`ThanTai/ThanTaiMachine.cs:98`) | dùng sẵn |
+| Không X2, không `lsp` / `lss` / `taxes` | `BigSlotFrames.Subscribed(…, gambles: false, …)` (`Platform.Protocol/Slots/BigSlotFrames.cs:79`); `Spun(…, gamble: null)` (`:153`); `b2` nguyên (`:140`) | không đổi khung |
+| Ràng buộc vòng thưởng trong DB | `ck_slot_spin_bonus`: hệ số ≥ 1, ≥ 2 vật (`Platform.Infrastructure/Persistence/Sql/V220_bigslot.sql:45-49`) | 3–6 viên thỏa |
+| Đếm Free / Bonus ở mọi ô | `LineGrid.Count` (`SlotMachine.cs:163`) | dùng sẵn (đếm trên lưới đã phủ) |
+| REST lịch sử, lịch sử hũ | `fetchSlotMachineHistory`, `fetchSlotJackpotHistory` tầng họ (`Platform.Api/Lobby/LobbyEndpoints.cs:95, 97`) | dùng sẵn |
+| Bản vào họ | `SlotMachines.All` (`SlotMachine.cs:91-98`) | thêm `Avenger/AvengerMachine` |
+
+### 13.12 Sửa bản khảo sát §13 cũ (và §1, §6 của `HOP-DONG-SLOT-LON.md`)
+
+1. §1 bảng "Bundle, prefab … `slot_avenger`, `prefab_avenger`": **không có tệp `prefab_avenger.prefab`**; game mở cảnh `scene_avenger` (`Define:70, 768-773`),
+   tọa độ đọc từ cảnh (13.0). Thần Tài, Thủy Cung, Hải Tặc đều có tệp prefab; Avenger thì không.
+2. §6 hàng Avenger: "Tổng in … `m` (`118`)" ⇒ đúng là `:105, 108` (`:118` là `delay(3/n)`); "Kết thúc: hết `items`" thiếu: **hoặc hết đếm ngược 10 s
+   (3 s ở siêu tốc), đặt lại sau mỗi lần mở**, và chỉ có 6 viên.
+3. §13 "Wild 0 chỉ ở cột 2, Wild 1 chỉ ở cột 4, mỗi cái phủ cả cột (`AV/Diablo_SlotMachineColumn.ts:206-211`)": "chỉ cột 2 / 4" và "phủ cả cột" là của
+   **ảnh `bt_1`**; mã `:206-211` phủ **bất kỳ** cột có mã 0/1, chỉ là lớp hình, và bỏ qua ở siêu tốc (`AV:327`).
+4. §13 Jackpot: giả thuyết đúng theo ảnh. Bổ sung: Wild phải thay Jackpot (khác Q5 của Thần Tài), và nhiều dòng cùng thành mẫu trong một lượt.
+5. §13 Free "cộng dồn": Avenger không có bảng tổng như Thủy Cung; chỉ là tiền từng lượt vào ví.
+6. §13 Bonus: thiếu — vòng in thẳng `MG.m`, từng viên `rate × mức dòng × b2`, 6 viên, đếm ngược kết thúc vòng.
+7. §13 "20 dòng có hình (`_5.png`)": đã đọc (13.4); dòng 1 là hàng trên.
+8. Tên mã 10 ("Con mắt" = Mắt Agamotto) đúng; mã 11 "vibranium" là đoán theo hình — chưa chắc, không ảnh hưởng mã.
+
+Bảng trả của §13 cũ đúng từng số (đã đọc lại trên ảnh phóng to).
+
+### 13.13 Chưa chắc / không có nguồn trong client
+
+- Mọi điều client không quyết — chiều đọc dòng, Wild thay gì khi đếm Free / Bonus, nổ hũ khi nhiều dòng cùng thành mẫu, mầm hũ, "nhiều hơn 3" Bonus,
+  nội dung vòng thưởng, số lượt khi ≥ 6 Free, RTP, số dòng nhận — đề xuất ở `THIET-KE-SLOT-LON.md` §17.
+- Server gốc gửi `sbs` đã phủ cột hay chỉ một ô Wild: không có bản bắt gói; đề xuất ở AV2.
+- Tên ký hiệu 11.
+- Chỉ kiểm được bằng client thật (sau khi có server): đường vẽ 20 dòng (dòng 1 hàng trên), lớp Wild phủ đúng cột, vòng 6 viên khớp `m`, màn nổ hũ, thứ tự
+  ô chi tiết lịch sử.
 
 ## 14. Tật của client
 
@@ -359,7 +669,8 @@ Không vá trong đợt này trừ khi chủ dự án muốn (`THIET-KE-SLOT-LON
    đang treo hiện ra ở lượt quay đầu như vừa trúng.
 10. Thủy Cung: bảng tổng "Kho báu" nhân với hệ số của các la bàn **đã mở** (`TC/MIBBonusView.ts:206, 270, 287`): hết 15 s mà còn la bàn chưa mở thì
    bảng hiện ít hơn `m` (vd. vật `[-1, 0, 3]` ở mức 100 không bấm: server trả `(5 + 120) × 100 × 2` = 25.000, bảng in 12.500). Tiền đúng: ví nhận đủ
-   `m`, `mX` hiện sau đó đúng. Tự quay mà không bấm thì luôn hệ số 1. Vá được ở client (đề xuất, `THIET-KE-SLOT-LON.md` §16.4) — soát C9, 2026-11-06.
+   `m`, `mX` hiện sau đó đúng. Tự quay mà không bấm thì luôn hệ số 1. **Vá** (chủ duyệt `THIET-KE-SLOT-LON.md` §16.4 A, 2026-11-06): nhánh client
+   `bigslot/client` `169d7580` (vá #26) — bảng nhân `multiRateLast` (= `MG.rate`); có hiệu lực khi lead phát hành (`docs/VA-CLIENT.md`).
 
 ## 15. Chưa có nguồn — đề xuất ở `THIET-KE-SLOT-LON.md` §2
 
@@ -370,6 +681,6 @@ Không vá trong đợt này trừ khi chủ dự án muốn (`THIET-KE-SLOT-LON
 - Thủy Cung (đề xuất ở `THIET-KE-SLOT-LON.md` §16): chiều đọc dòng; Bonus/Free đếm trên dòng hay bất kỳ ô; nghĩa "Bonus ×1/×5/×8000" và "Free
   ×1/×5/×15"; nội dung vòng thưởng (số vật, giá, la bàn, hũ); mầm hũ; chơi thử có nổ hũ / lượt miễn phí không; xếp hạng liệt kê gì. Hình 20 dòng **đã có**
   (§11.4).
-- Hải Tặc bộ ký hiệu miễn phí ↔ mã; Avenger mẫu nổ hũ, Bonus "nhiều hơn 3".
+- Hải Tặc bộ ký hiệu miễn phí ↔ mã. Avenger: đề xuất ở `THIET-KE-SLOT-LON.md` §17 (AV1–AV16).
 
 Điểm chỉ thử được bằng client thật, sau khi lead gộp và deploy: đường vẽ 25 dòng, thứ tự ô của chi tiết lịch sử, màn vòng thưởng, X2 và màn nổ hũ.

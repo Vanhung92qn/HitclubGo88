@@ -30,6 +30,8 @@ const GAMES: Record<number, string> = {
   404: 'Xèng Tài Xỉu',
   506: 'Aviator',
   415: 'Keno',
+  501: 'Sun Rồng',
+  508: 'Kỳ Lân',
 }
 const ICON: Record<number, string> = { 9: 'coins', 14: 'coins' }
 
