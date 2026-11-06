@@ -8,4 +8,8 @@
     <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Games.CoUp.Tests" />
+  </ItemGroup>
+
 </Project>

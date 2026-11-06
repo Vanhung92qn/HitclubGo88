@@ -356,7 +356,7 @@ public static class Moves
 
     // The piece moves (keeping the kind it shows: the client's temporary board does not turn it over), then the own general must be
     // neither attacked nor facing the other (_filterForSafeKing). Identity does not matter here: any piece blocks a line the same.
-    private static bool IsSafe(byte[] cells, int from, int to, Side side, int general)
+    internal static bool IsSafe(byte[] cells, int from, int to, Side side, int general)
     {
         var moving = cells[from];
         var taken = cells[to];

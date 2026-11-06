@@ -306,6 +306,27 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
   Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+## 2026-11-07 — Cờ Úp bước C1: não bot ba mức (thuần, `Games.CoUp.Bots`)
+
+- **Việc:** `SeatSight` — thứ một ghế biết: thế công khai, bên mình, quân bị ăn **như màn hình ghế đó hiện** (quân của mình bị ăn úp ⇒ không
+  biết loại, Q2); "túi" loại chưa biết của mỗi bên và phải khớp số quân úp + quân mất không rõ loại (không khớp ⇒ ném lỗi). **Không có kiểu
+  nào trong `Games.CoUp.Bots` mang `Arrangement`** (bài phản chiếu khẳng định — quy tắc 17). `Search`: alpha-beta theo **ngân sách nút**
+  (luật thuần cấm đồng hồ; host đổi thời gian nghĩ thành số nút), tìm yên tĩnh trên nước ăn (tỉa delta), chiếu bí và ép bí đều thua cho bên
+  hết nước. Ba não xếp hạng **mọi** nước hợp lệ (người điều phối đi lần lượt khi store từ chối vì cấm lặp): **Mới tập** ngẫu nhiên, ưu tiên
+  nước ăn an toàn 2/3 lần; **Mốc** sâu dần, quân úp tính bằng giá trị trung bình túi của bên nó, quân úp đi trong tìm kiếm vẫn úp (không bao
+  giờ đoán); **Cao thủ** rút 8 lần loại cho quân úp từ túi, chấm 6 nước đầu của Mốc trên từng lần rút (quân lật theo loại rút), chọn trung bình
+  cao nhất (hoà thì giữ nước của Mốc).
+- **Lỗi tự bắt khi đo:** (1) phần tìm yên tĩnh bùng nổ ở khai cuộc (Pháo ăn được quân úp ngay) tiêu hết ngân sách ở độ sâu 1 ⇒ vòng bị bỏ, não
+  đi theo thứ tự xáo ⇒ độ sâu 1 giờ luôn được dùng; (2) nước thua cửa sổ trả đúng cận `alpha − Tie` nên lọt nhóm "ngang nước tốt nhất" ⇒ chọn
+  ngẫu nhiên trong đám nước tệ (Mốc thua cả Mới tập: kết ván còn mỗi Tướng). Hạ cận thêm 1. Sau sửa Mốc chiếu bí Mới tập trong 24–79 nước.
+- **Bằng chứng:** `BrainTests` 9/9 (không kiểu nào mang thế xếp; ghế không biết quân mình bị ăn úp mà biết mọi quân mình ăn; mỗi mức xếp hạng
+  đúng tập nước hợp lệ; Mốc/Cao thủ kết thúc ván trong một nước và ăn Xe treo; cùng góc nhìn + hạt giống ⇒ cùng nước; sàn đấu ngắn).
+  Sàn đấu (`COUP_BOT_ARENA=1`, đổi màu mỗi ván, thế xếp mới mỗi ván): 20 ván — **Mốc thắng Mới tập 20/20; Cao thủ thắng Mốc 15/20 (75 %)**
+  (§10: ≥ 90 % · > 55 %); 200 ván: xem mục C2.
+- **Còn lại:** thời gian nghĩ đổi ra số nút đo ở C2 (máy VPS).
+
+---
+
 ## 2026-11-07 — Cờ Úp bước B5: client thật hai người + soát đối kháng (1 lỗi CAO lộ quân úp đã sửa) + hướng dẫn thử
 
 - **Client thật** (`e2e/coup-local.mjs` + `e2e/coup-flow.mjs`, khuôn Xì Hoàng Gia, không admin): DB riêng trên cụm test, migrator thật, API +
