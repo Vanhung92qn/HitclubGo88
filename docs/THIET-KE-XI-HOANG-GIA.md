@@ -399,6 +399,8 @@ J. Admin: set kết quả + auto thua (V262, hàm definer thuộc vai trò NOLOG
    J3. V263 + `XiDachResultAdmin` + endpoint + trang + 422 trong "Auto thua"
        → verify: PG bằng `backoffice_app` qua đời một ván (lệnh chờ → áp → đạt, ván vào lịch sử với `lever`); `AdminDefinerTests`,
          `LiveMigrationTests`, dịch vụ admin (cổng lab, audit); `tsc --noEmit` + `vite build`.
+       ✅ 2026-11-06: V263 (EF `20261106127000`); bảng qua đời một ván bằng `backoffice_app` 1 bài; dịch vụ admin 3 bài; Ledger (bảng +
+         LiveMigration + AdminDefiner) 24/24; Identity (dịch vụ + BackofficeSchema + Sicbo) 138/138; `npm run build` sạch.
    J4. Client thật (đặt kết cục rồi chơi bàn solo + bàn chung: màn hình đúng kết cục, tiền khớp) + soát đối kháng 1 vòng + hướng dẫn
        thử (§17) + bàn giao lead.
 --- giai đoạn 3 (nếu chủ dự án duyệt Q21) ---

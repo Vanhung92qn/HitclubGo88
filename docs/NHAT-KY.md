@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước J3: bảng admin (V263), dịch vụ + endpoint, trang "Chỉnh cầu → Xì Hoàng Gia", 422 trong "Auto thua"
+
+- **V263** (`V263_xihoanggia_admin_board.sql`, EF `20261106127000_XiHoangGiaAdminBoard`): `game.xidach_admin_table(gid)` — SECURITY DEFINER chủ
+  `admin_board_reader`, chỉ `backoffice_app` chạy. Mọi bàn chung + bàn solo đang dùng (ghế, ván sống, lệnh chờ), mỗi bàn ván mới nhất (lá nhà cái,
+  các tụ, tổng cược theo cửa, vị thế, `steered` + `lever` set/auto) và lệnh chờ; người chơi thật (khuôn Sicbo); 20 lệnh gần nhất; 60 ván đã quyết
+  toán. Trang admin là cửa sổ của lab: superadmin thấy lá của ván đang chạy — không gì ra tới client.
+- **Dịch vụ** `XiDachResultAdmin` (Infrastructure/Backoffice): `TableAsync` (thêm điểm + nhãn theo luật: Xì Bàng, Xì Dách, Ngũ Linh, Quắc, Non n,
+  n điểm; nhà cái ± ván cũ), `SetAsync` (cổng lab → `DealerTarget` → hàm ghi → audit `xidach.result.set` / `.refused`), `ClearAsync` (theo bàn).
+  **Endpoint** `AdminXiDachEndpoints`: `GET xidach-table`, `POST|DELETE xidach-result` (superadmin + CSRF; game khác 404).
+- **Trang** `XiDach.tsx` + `xidach.css` (giao diện hệ thống sáng/tối như Sicbo): công tắc, % auto thua; khung đặt kết quả (bàn, kết cục, Cái Đôi —
+  khoá với Xì Bàng/Xì Dách —, ghi chú, huỷ lệnh chờ); lưới bàn (pha + đếm ngược theo đồng hồ DB, lá nhà cái + nhãn, các tụ, lệnh chờ); người chơi
+  thật; 20 lệnh (chờ / đã áp — đạt hay không, lý do / huỷ); 60 ván (nhà cái ±, SET/AUTO). Menu "Chỉnh cầu → Xì Hoàng Gia"; "Auto thua" thêm 422.
+- **Test**: `XiDachAdminBoardTests` (PG, `backoffice_app`, một ván qua store thật: lệnh chờ → áp lúc chia, nhà cái đôi 20 "20 điểm", tụ "17 điểm",
+  lever set → đạt lúc lập kế hoạch → ván vào lịch sử, nhà cái +10.000; vai trò admin không đọc thẳng bảng ván); `XiDachResultAdminTests` (thay
+  lệnh + audit; đăng ký mở / bàn không có ⇒ chỉ audit; huỷ một lần; không ghi trực tiếp). Ledger 24/24, Identity 138/138, `npm run build` sạch.
+- Không đột biến ở bước này (không phải mã tiền — đúng plan §12).
+- Cạm bẫy: worktree không có `node_modules` của web admin ⇒ `npm ci` theo lockfile (bị `.gitignore` của `web/` bỏ qua, cùng `dist/`).
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước J2: cần gạt trong kho ván + V262 (set kết quả lúc chia và lúc lập kế hoạch, auto thua)
 
 - **Lược đồ** (`V262_xihoanggia_steering.sql`, EF `20261106126000_XiHoangGiaSteering`):

@@ -1,0 +1,27 @@
+/* Xì Hoàng Gia (gid 422): the admin's own surfaces and tokens (index.css), light or dark with the system; cards drawn as text. */
+
+.xd-top { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center }
+.xd-top > div { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap }
+.xd-top b { font-size: 1.1rem }
+.xd-select { max-width: 22rem }
+
+/* Playing cards: rank and suit, hearts and diamonds red. */
+.xd-cards { display: inline-flex; gap: .2rem; flex-wrap: wrap; vertical-align: middle }
+.xd-card {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 2.1rem; padding: .1rem .3rem; border-radius: 6px;
+  font-weight: 800; font-size: .82rem; color: var(--text); background: var(--surface); border: 1px solid var(--border)
+}
+.xd-card.red { color: var(--danger) }
+.xd-hand { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap }
+
+/* The tables */
+.xd-tables { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)) }
+.xd-table { display: grid; gap: .45rem; align-content: start }
+.xd-table.pending { box-shadow: 0 0 0 2px rgba(var(--warning-rgb), .55) inset }
+.xd-table-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap }
+.xd-dealer { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .35rem .5rem; border-radius: var(--radius-sm); background: var(--surface-2) }
+.xd-hands { display: grid; gap: .3rem }
+.xd-hand-row { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; min-width: 0 }
+.xd-who { font-weight: 600; min-width: 6rem; overflow-wrap: anywhere }
+.xd-table-foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: .2rem }
+.xd-table-actions { display: inline-flex; gap: .4rem }

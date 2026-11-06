@@ -2585,3 +2585,150 @@ export async function getSicboPeriod(from: string, to: string): Promise<Result<S
   const res = await fetch(`/api/admin/games/407/sicbo-period?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboPeriod } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// Xì Hoàng Gia's board (gid 422; game.xidach_admin_table, V263, with what XiDachResultAdmin adds by the rules; docs/THIET-KE-XI-HOANG-GIA.md
+// §18.6): every public table and every solo table in use, each with its newest round — the dealer's cards and every hand's (card indexes
+// suit × 13 + rank − 1, hearts diamonds clubs spades), the bets, the positions, whether a lever steered it — and its pending set result; the
+// people; the newest set results; sixty settled rounds. kind (a set result's): Games.XiDach.HandKind — 0 a plain hand of `points`, 1 a bust,
+// 3 a Ngũ Linh, 4 a Xì Dách, 5 a Xì Bàng.
+export interface XiDachSetResult {
+  id: number
+  kind: number
+  points: number | null
+  pair: boolean
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+export interface XiDachHand {
+  playerId: number
+  name: string
+  handNo: number
+  cards: number[]
+  stood: boolean
+  autoDrawn: boolean
+  dealerCount: number | null
+  total?: number
+  label?: string
+}
+export interface XiDachRound {
+  id: number
+  gn: number
+  status: number
+  solo: boolean
+  opensAt: string
+  bettingAt: string
+  closesAt: string
+  dealtAt: string | null
+  drawAt: string | null
+  hostAt: string | null
+  resultAt: string | null
+  finishAt: string | null
+  endAt: string | null
+  endsAt: string | null
+  turnHand: number | null
+  turnEndsAt: string | null
+  dealer: number[] | null
+  dealerTotal?: number
+  dealerLabel?: string
+  steered: boolean
+  lever: 'set' | 'auto' | null
+  hands: XiDachHand[]
+  bets: { playerId: number; handNo: number; gate: number; targetId: number | null; total: number }[]
+  positions: { playerId: number; name: string; kind: number; stake: number; returned: number | null; extraDue: number | null; extraPaid: number | null }[]
+}
+export interface XiDachTable {
+  now: string
+  open: boolean
+  autoLosePercent: number
+  tables: {
+    id: number
+    kind: number
+    stake: number
+    capacity: number
+    owner: { id: number; name: string; username: string } | null
+    seated: number
+    round: XiDachRound | null
+    pending: XiDachSetResult | null
+  }[]
+  bettors: {
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    tableId: number
+    gn: number
+    stake: number
+    returned: number | null
+    extraPaid: number | null
+    balance: number
+    pnl: number
+    ip: string | null
+  }[]
+  orders: {
+    id: number
+    tableId: number
+    kind: number
+    points: number | null
+    pair: boolean
+    status: number
+    createdBy: string
+    createdAt: string
+    note: string | null
+    gn: number | null
+    appliedAt: string | null
+    reached: boolean | null
+    reason: string | null
+  }[]
+  history: {
+    gn: number
+    tableId: number
+    solo: boolean
+    dealer: number[]
+    dealerTotal: number
+    dealerLabel: string
+    settledAt: string
+    players: number
+    staked: number
+    returned: number
+    extraPaid: number
+    houseNet: number
+    steered: boolean
+    lever: 'set' | 'auto' | null
+    order: { kind: number; points: number | null; pair: boolean; reached: boolean | null } | null
+  }[]
+}
+
+export async function getXiDachTable(): Promise<Result<XiDachTable>> {
+  const res = await fetch('/api/admin/games/422/xidach-table', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as XiDachTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// A table's set result for its next deal: refused 409 "disabled" while sign-up is open, "table" for a table of no such game.
+export async function setXiDachResult(
+  tableId: number,
+  kind: number,
+  points: number | null,
+  pair: boolean,
+  note: string | null,
+): Promise<Result<{ id: number }>> {
+  const res = await fetch('/api/admin/games/422/xidach-result', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ tableId, kind, points, pair, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { id: number } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearXiDachResult(tableId: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/422/xidach-result?table=${tableId}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}

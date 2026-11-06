@@ -44,6 +44,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<CardOperationsAdmin>();
         services.AddSingleton<TrenDuoiAdmin>();
         services.AddSingleton<SicboResultAdmin>();
+        services.AddSingleton<XiDachResultAdmin>();
         return services;
     }
 }
