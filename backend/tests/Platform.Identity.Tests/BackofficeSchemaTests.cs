@@ -53,7 +53,7 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("ledger", true)]     // Phase 2: balances (read only).
     [InlineData("game", true)]       // Phase 3: game open/close.
     [InlineData("outbox", false)]
-    [InlineData("report", false)]
+    [InlineData("report", true)]     // V212: the admin reads the reconciliation runs (report.reconcile_run).
     public async Task Schema_usage_is_the_current_set(string schema, bool expected)
     {
         await using var db = await fixture.CreateDatabaseAsync();

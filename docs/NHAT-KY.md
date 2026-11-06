@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: gộp `origin/main` `609b7a8` (Xì Hoàng Gia V260–V261, chỉnh cầu Sicbo V300–V301); V281 dựng lại trên V261 — bàn giao Na Tra
+
+- **Xung đột:** 13 tệp, mọi chỗ là "cả hai cùng thêm": giữ phía main trước, phía làn sau (theo dấu migration). Hai kiểu bẫy:
+  - `api.ts`: git coi `}` cuối là phần chung ⇒ hàm cuối của main mất dấu đóng — `tsc --noEmit` bắt, đã thêm.
+  - Danh sách/đếm mà cả hai cùng tăng một gộp **im lặng** thành một: `LedgerCompactionTests` (20 loại nén: … `qilin`, `xidach`, `cc30slot`),
+    `CardTableSchemaTests` (loại tài khoản 66 và 67), `GameSwitchTests` (32). 🔸 Main thêm công tắc 422 ở V260 mà `GameSwitchTests` trên main vẫn
+    đếm 30 ⇒ bài đó đỏ trên chính main (đã báo lead).
+- **V281 dựng lại** (lead duyệt cách làm 06/11): `git merge-file --diff3` (V281 cũ, gốc V291, V261) ⇒ 11 chỗ xung đột, giải tay — đầu tệp giữ
+  của V281 (chỉ mục và quyền của Xì Dách là việc của chính V261); CHECK `ck_compaction_batch_kind`, `IF … NOT IN` và lời lỗi = 2 … 22, **23, 25,
+  26**; danh sách bảng của vòng xoá có cả `xidach_round` lẫn `cc30_slot_session`. Đối chiếu bằng diff: mọi dòng thân hàm của V261 còn nguyên;
+  bốn hàm có nhánh cc30 cạnh `xidach_round` và `qilin_round` (`sweep_orphan_escrows` không cần — kiểu 25 không ký quỹ).
+- **Kiểm:** build cả solution sạch; `tsc --noEmit` sạch; test làn + các lớp lần gộp chạm (PG 18.6, tuần tự): Ledger 134/134 (Cc30Slot*,
+  `Cc30SlotCompactionTests`, `XiDachCompactionTests`, `LedgerCompactionTests`, `LiveMigrationTests`, `LedgerSmokeTests`, `AdminDefinerTests`,
+  `CardTableSchemaTests`, `GameSwitchTests`), GameHost 77/77 (NaTra*, Cc30*), Identity 5/5, Games.Slots 37/37 (NaTra*).
+- **Bàn giao:** Na Tra B–K xong trên nhánh `game/cc30slot`; lead gộp main, deploy, mở công tắc 421; chủ dự án thử theo `HUONG-DAN-THU-NATRA.md`.
+  Tám bản sau (Ông Đồ trước) chưa làm.
+
 ## 2026-11-06 — Slot cc30: Na Tra bước K, vòng soát đối kháng đường tiền (1 vòng: 0 nghiêm trọng, 0 cao, 2 trung bình, 5 thấp)
 
 - **Cách soát:** một agent riêng, chỉ đọc, được giao mã (kho phiên, V280–V282, đối soát, ghế, chơi thử, admin) và các quy tắc tiền của
@@ -359,6 +376,376 @@ Mục mới nhất ở trên cùng.
   - Dải `13xxxx` (Sicbo admin) và `14xxxx` (Avenger) đã có chủ, nên làn không tự chiếm.
 - **Tiếp:** bước D (kho phiên `Cc30SlotSessionStore`: bước 1, các bước sau, hũ, chống trùng, `glt`).
 
+## 2026-11-06 — Lead gộp Xì Hoàng Gia (422, V260–V261) + chỉnh cầu Sicbo (407, V300–V301) — LIVE prod `e19bea4`, công tắc 422 đóng; vá client #29 phát hành
+
+- **Yêu cầu của chủ dự án:** Xì Hoàng Gia "Gộp + deploy + vá #29"; chỉnh cầu Sicbo "Deploy chung" (một lần deploy).
+- **Gộp:**
+  - `origin/game/xihoanggia` = `3b601e3` chứa `main` `6a588f6` ⇒ tiến thẳng.
+  - `origin/game/sicbo-admin` = `79fa2b1` gộp thật (`582080b`). Xung đột: hàng thuật ngữ `CLAUDE.md` và danh sách mốc trong `LiveMigrationTests` (hai bên cùng nối sau Kỳ Lân) — giữ cả hai, Xì Hoàng Gia (124000/125000) trước Sicbo (130000/131000).
+  - Kèm vá lời nhắc `ClosedSwitchSql` + `qilin_round` của Kỳ Lân (`6a588f6`).
+- **Soát trước khi gộp:**
+  - Xì Hoàng Gia dời dấu EF sang `20261106124000` / `125000` (sau Kỳ Lân đã áp), V261 dựng lại từ V291: chỉ khác ở DDL riêng và danh sách nối thêm 23 / 66. AccountKind 66, RefKind 23.
+  - Sicbo admin không chạm năm hàm nén, không AccountKind/RefKind mới.
+- **Kiểm trên cây gộp (PG thật):** build cả solution 0 lỗi 0 cảnh báo; Ledger 109/109 (LiveMigration, AdminDefiner, GameStatusCoverage, RoundReconciliation, LedgerCompaction, XiDach/Qilin compaction, Sicbo steering + admin board); Identity `SicboResultAdminTests` đạt.
+  - `BackofficeSchemaTests.Schema_usage_is_the_current_set(report)` đỏ trên `main` từ `5b76025` (V212 cấp `USAGE ON SCHEMA report` cho `backoffice_app` để admin đọc `report.reconcile_run`; bài vẫn đòi `false`) ⇒ sửa kỳ vọng thành `true` (`e19bea4`), 131/131.
+- **Deploy:**
+  - `live api revision` = `582080b` (commit `e19bea4`); game-probe PASS 31; 422 "paused on purpose" (V260), 508 vẫn đóng; 407 chạy ván.
+  - Prod: năm hàm nén đọc `xidach_round`, `qilin_round`, `sunrong_round`, `xeng_round`, `keno_round`, `slot_gamble`; CHECK có 23 và 26.
+  - `admin_set_sicbo_result` thuộc `result_setter`; `sicbo_admin_table`, `sicbo_admin_period` thuộc `admin_board_reader`; hàm definer của superuser = 0. `ledger.account_kind` 66 `xi_dach_round_escrow`, không âm.
+  - 50 ván Sicbo mới nhất: 0 `steered`, 0 lệnh chỉnh cầu (cần gạt chỉ chạy khi admin đặt lệnh hoặc auto thua 407 > 0 %, mặc định 0).
+  - Log 6 phút: 0 lỗi. `reconcile` sạch: 16.355 tài khoản, 740.730 giao dịch, outbox 0.
+- **Vá client #29:** dựng lại trên `a56c5529` (có #28), `release/xihoanggia-29` = `b17ca14b`; phát hành `260759f7701e3e35 → ed9a34edea4527f3`; client `main` tua tới `b17ca14b`. Chi tiết ở `docs/VA-CLIENT.md`.
+- **Còn lại:**
+  - Chủ thử Xì Hoàng Gia (`THIET-KE-XI-HOANG-GIA.md` §17) rồi mở 422; thử chỉnh cầu Sicbo (`THIET-KE-SICBO-ADMIN.md` §9).
+  - Sicbo admin, chưa sửa (làn ghi ở mục riêng): lệnh có thể đua với lần khoá trong biên 1 s (như Rồng Hổ V104 — phanh đóng, không sai tiền, admin có thể thấy "ok" mà lệnh không áp); lệnh sai luật ghi thẳng vào DB làm ván đó bỏ qua auto thua.
+  - Slot cc30 (mitek) đã sang dải EF `2026110615xxxx`; V281 sẽ dựng từ V261.
+  - Slot cc30 báo: `SeededRandom` (System.Random có hạt) trong `Games.Slots.Tests` lệch mô phỏng dài (−1,8…−4,8σ ở 20 triệu lượt) — các bài RTP chạy dài của Mini Slot / Thần Tài nên đổi bộ sinh; chưa làm.
+
+## 2026-11-06 — Xì Hoàng Gia: gộp `origin/main` `9451002` (Kỳ Lân lên prod), dời dấu EF sang `124000`/`125000`, V261 dựng lại từ V291 (bàn giao)
+
+- **Gộp:** 13 tệp dùng chung xung đột (Kỳ Lân và Xì Dách cùng thêm dòng cạnh nhau). Giữ cả hai, của main trước; dòng cả hai cùng nối dài thì
+  ghép phần tử: tên game trong `CASE` mồ côi, danh sách ký quỹ mồ côi (dấu đóng ngoặc ở dòng cuối), ký quỹ của `CompactionWorld`, nhánh UNION
+  ở `GameSwitches`. Danh sách migration của `LiveMigrationTests` theo đúng thứ tự dấu: `…, QilinJackpot, XiHoangGia, XiHoangGiaCompaction`.
+- **Chuỗi nén rẽ hai:** V261 (Xì Dách) và V291 (Kỳ Lân, `20261106121000`) đều dựng từ V231. Trên DB mới, V291 áp sau xoá nhánh 422 khỏi năm
+  hàm và khỏi CHECK. Hệ quả: `XiDachCompactionTests` đỏ, không còn dòng thống kê 422.
+- **Lead quyết (a):** Kỳ Lân `120000–123000` đã lên prod (deploy `9451002`), nên dời CẢ HAI dấu: V260 → `20261106124000_XiHoangGia`, V261 →
+  `20261106125000_XiHoangGiaCompaction` (`git mv` + `[Migration]` + hằng test). Migration kế của làn: `126000`, `127000`…; không dùng 13xxxx,
+  14xxxx. V261 dựng lại từ **V291**.
+  - Cách dựng: kịch bản chép năm hàm, mỗi điểm neo khớp đúng một lần.
+  - Đối chứng bằng `git merge-file --diff3` (gốc V231, của tôi V261 cũ, của họ V291), gỡ theo luật lead (gốc rỗng ⇒ lấy cả hai; dòng danh
+    sách ⇒ ghép phần tử). Tập dòng trùng tuyệt đối với bản sinh, trừ đúng 7 dòng của 5 khối danh sách.
+  - CHECK có cả 23 và 26; năm hàm đều có `xidach_round` và `qilin_round`.
+- **Cạm bẫy (của H2, lọt tới giờ):** `LedgerCompactionTests.A_compaction_keeps_every_balance…` ghim số ván nén cho MỖI loại trong
+  `LedgerCompactor.Kinds`. Thêm loại mà không thêm phần tử ⇒ đỏ. H2 thêm `xidach` mà không chạy lớp này ⇒ nhánh làn đã đỏ bài này từ
+  `505c99e`. Nay đã thêm phần tử (19 loại). Thêm loại nén thì chạy cả lớp `LedgerCompactionTests`.
+- **Kiểm (PG thật):**
+  - Nén: `XiDachCompactionTests` 1, `QilinCompactionTests` 1, `LedgerCompactionTests` 19, `CompactionGuardTests` 5, `XengCompactionTests` 1,
+    `LiveMigrationTests` 11.
+  - Lớp của làn: kho 20, đối soát 8, lược đồ 7, ghế 4, lịch sử 8, game-status 2, `GameStatusCoverageTests` 1, `GameHistoryTests` 53; GameHost
+    khung 7, solo 5, chung 4, REST 5, gateway 2; luật thuần 111; kiến trúc 69; `test_service_tags` 14.
+- **Còn đỏ, không phải của làn:** `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` — main thiếu
+  `qilin_round` trong `ClosedSwitchSql` và trong danh sách. Lead giao làn Kỳ Lân vá trên main; gộp lại thì giữ cả `qilin_round` lẫn `xidach_round`.
+  - Đã xong: gộp thêm `origin/main` `6a588f6` (bản vá của Kỳ Lân). `ClosedSwitchSql` và danh sách giờ có cả `qilin_round` lẫn `xidach_round`;
+    `RoundReconciliationTests` 49/49 xanh.
+- **Vá client #29** (lead cấp): commit ghi số trên `xihoanggia/client`, ghi ở `VA-CLIENT.md`.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước G + soát đối kháng (bước I, phần 1): vá client `cards.png`, client thật PASS 54/54, 3 lỗi vừa + 3 lỗi nhẹ đã sửa
+
+- **Vá client** (nhánh `xihoanggia/client` = `132009c4` trên `9e3fcf69`, đã đẩy origin repo client; số vá lead cấp; ghi `VA-CLIENT.md`):
+  `tools/build-xidach-cards.py` dựng `cards.png` từ spine nặn bài (skin `card_NN` → khung N), lật gương, xoay đúng chiều (đối chứng atlas Kim Tài);
+  `.meta` mang đúng uuid `cards.plist.meta` trỏ. Build 932 s sạch lỗi atlas. Atlas vẽ chồng bài chia + mọi lá popup lịch sử (lá trên bàn là spine).
+- **Client thật** (`e2e/xihoanggia-local.mjs`, `e2e/xihoanggia-flow.mjs` — khuôn Xèng; playwright cài cục bộ theo lockfile): đăng ký → sảnh 3966 (6 bàn)
+  → bàn chung: cược (chip + `BettingState3966._onBet`), "Dằn", quyết toán; ván 2 cắt socket ⇒ client tự `glt` → `mst`, ván vẫn quyết toán; popup lịch
+  sử (nút ở `SettingButton3966`, KHÔNG phải `MenuOption3966` — lớp đó không prefab nào dùng) hiện đúng lá của ván; bàn solo: cược, "Bắt đầu", "Dằn".
+  PASS 54/54; ví = DB = sổ cái; không lỗi trang / 5xx / 404.
+  - Cạm bẫy: khung gửi đi được ghi bất đồng bộ — kiểm "đã gửi" phải chờ (`rec.next`), không đọc ngay; `getComponentsInChildren` thấy cả node ẩn.
+- **Soát đối kháng 1 vòng** (agent đọc độc lập toàn bộ đường tiền + lá úp): 0 nghiêm trọng / cao; 3 vừa, 4 nhẹ. Đã sửa:
+  - **M1** bàn solo: "Dằn"/rút tới trễ ngay sau khi lượt chuyển rơi vào tay kế (tay đó bị dằn ở 2 lá). Nay lệnh trước lúc thanh lượt bắt đầu
+    (`turn_ends_at − SoloTurn`, chính `cpl` client thấy) bị từ chối. Bài solo cũ ĐANG ghim hành vi lỗi (dằn ngay sau khi lượt chuyển) — đã sửa bài.
+  - **M2** lá úp: tay người khác tự dừng (quắc/21/ngũ linh) hiện "STAND" mà `isStand = 0`, tay dằn thì `isStand = 1` ⇒ cả bàn biết trước tay đó
+    quắc/21/5 lá. Nay hai ô cùng một giá trị: "Dằn" chỉ khi chủ tay đã dằn hoặc pha rút đã hết. Bài mới: khung giống từng byte dù tay kia quắc
+    hay còn đang nghĩ.
+  - **M3** người lái tới muộn sau `auto_draw_at` (host chết, DB nghẽn) ⇒ lập kế hoạch nhà cái đứng mọi tay còn mở, bỏ chống non (bàn chung theo cài
+    đặt; solo luôn bật). Nay `LayPlanAsync` rút chống non cho mọi tay còn mở chưa rút trước khi đứng: solo tới 16; bàn chung theo cài đặt NHƯ LÚC
+    đến hạn (`updated_at <= auto_draw_at` — bật sau đó không tính); dùng chung bộ rút với nhà cái (không trùng lá). Người lái đúng giờ ⇒ không rút gì.
+  - **L1** đối soát mới `XiDachShortDoubleLossLeftTheWalletEmpty` (cuối enum): thua x2 thu thiếu thì chân quyết toán phải để ví ở 0. Chân = 0
+    (không có bút toán) không xét được — ví đã rỗng sẵn.
+  - **L2** lệnh rút mang `gn` của ván khác (client gửi `gn`, GS:689-699) không rút lá nào ở ván này (bước mới trong bài gateway).
+  - **L3** khung người kể dựng từ lần đọc cũ hơn khung đã gửi (câu trả lời lệnh đọc sau, gửi trước) không gửi nữa — tránh màn hình lùi 250 ms.
+  - **L4** không đổi hành vi: Q15 duyệt là "Không cược" (đánh biên cũng là cược) — sửa chú thích "không cược chính" cho đúng.
+- **Đột biến (5, đều ĐỎ, đã khôi phục):** M1 bỏ điều kiện đầu thanh lượt; M2 chữ "STAND" lại theo `IsDone`; M3 không rút chống non lúc lập kế
+  hoạch; M3 đọc cài đặt hiện tại thay vì lúc đến hạn; L1 bỏ `balance_after <> 0`.
+- **Test:** kho 20 (+2 M3, bài solo sửa), đối soát 8 (+1 L1), góc nhìn bàn chung 4 (+1 M2), gateway 2 (bước L2), lịch sử 8, game-status 2.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước H3: game-status, thông báo công tắc, lịch sử chơi sảnh, REST lịch sử + top
+
+- **game-status** (`GameSwitchStore.StatusSql`, tệp dùng chung — thêm dòng): đọc ván mới nhất của 422 trong `game.xidach_round`, mã quy về
+  chung: 1 cược = mở; 2 rút + 3 lượt nhà cái = "đã đóng"; 4 quyết toán + 5 không ai cược = đã quyết toán; 6 huỷ. Ván kế đến hạn ở `ends_at`,
+  trước đó ở bước kế (`closes_at`, `host_at`). Bàn đầu sảnh luôn chạy ⇒ khi 422 mở, ván mới nhất luôn đi (game-probe). Không thêm thì
+  `GameStatusCoverageTests` đỏ ngay khi có V260 (bảng có `game_id/status/opens_at/closes_at`) — giờ có tên 422 trong bài đó.
+- **Thông báo "công tắc đóng quá lâu"** (`LedgerReconciler.ClosedSwitchSql`, dùng chung): tìm cả `game.xidach_round`; tên `xidach_round` thêm
+  vào `The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` (bài này cũng đỏ ngay khi có V260); bài riêng
+  `Xi_dach_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before`.
+- **Lịch sử chơi sảnh** (`GameHistory`, `HistoryRounds.XiDachAsync`, `HistoryWords.XiDachGate/XiDachHand`; dùng chung — thêm dòng): một dòng mỗi
+  ván ĐÃ QUYẾT TOÁN — `#XH<gn> - Đặt Tụ Chính(10,000), Cái Đôi(1,000), Kết quả : Nhà cái Xì Bàng, Thua 5,000`; dịch vụ "Xì Dách Hoàng Gia"
+  (chữ của client, `Config3966.ts:299`); tiền là của sổ (gồm chân ròng âm khi thua x2 vượt tiền về).
+- **REST** (`XiDachRest`, `XiDachHistory`, `XiDachRestBodies`, `XiDachRoundStore.History.cs`; `Program.cs` thêm 2 dòng):
+  - `history/getUserHistory` (`ktrng_3966`): đọc lại client PH:122-265 + HI:93-171 trước khi cài. Bàn chung: `result[0]` = dealer, player
+    (hand 0), status, betInfos (cửa 0 chính, 1 Cái Đôi, 2 Con Đôi), crossBetInfos (tên người bị đánh, cược, thắng/thua), crossPlayers (lá người
+    đó); không cược chính ⇒ không có player (client tự hiện "Không Cược Tụ Chính."). Solo: dealer + hands[{handId, cards, score, strength, status,
+    betAmount, winAmount, sideBetInfos}] (client tự ghép cửa 0).
+  - **Số cửa 1/2 đọc từ prefab**, không đoán: `PopupHistory3966.prefab` bàn chung đặt nhãn CÁI ĐÔI/CON ĐÔI ở TXTSideBet1/2, bàn solo đảo
+    TXTSideBet2/1 — nhưng mảng `txtBet` của cả hai trỏ hàng CÁI ĐÔI ở chỉ số 1, CON ĐÔI ở chỉ số 2 (so toạ độ y) ⇒ 1 = Cái Đôi, 2 = Con Đôi ở cả hai.
+  - **Chữ kết quả** = `CARD_RESULT` (CFG:227-233: WINx2, WIN, TIE, LOSE, LOSEx2) — chỉ `HistoryItem3966.ts:117` đọc chúng ⇒ đó là từ vựng của
+    lịch sử; client gốc chỉ tô khung thắng cho WIN/LOSE (thắng/thua x2 không tô) — giữ nguyên hành vi gốc.
+  - `winAmount` mỗi cửa = kết quả theo luật, có dấu (chính: kết quả × cược; đôi: +15 × cược hoặc −cược) — đúng thứ bàn đã hiện cuối ván; tiền
+    ví thật (kể cả khi ví không đủ trả x2) ở lịch sử sảnh và top.
+  - `action/3966/getTopWinnersInfo`: ròng ví mỗi người trong ngày nghiệp vụ (`returned − extra_paid − stake` của ván quyết toán, > 0), bỏ tài
+    khoản thử + đám đông; tìm qua chỉ mục `ix_xidach_round_ended` của V261. Không lấy mốc theo `gn` như Xèng: nhiều bàn chạy song song ⇒ ván
+    `gn` nhỏ hơn có thể quyết toán sau.
+  - 🔴 Chỉ ván đã quyết toán ra khỏi DB ở đây (lọc SQL + `RoundOf` ném lỗi với ván chưa quyết toán).
+- **Test:** `XiDachGameStatusTests` 2, `XiDachHistoryTests` 8 (dòng sảnh, tên bài nhà cái, popup chỉ ván quyết toán + phân trang, top theo cửa
+  sổ thời gian), `XiDachReconciliationTests` +1 (thông báo), `XiDachRestBodiesTests` 5 (ghim tên ô), **hai bài gateway gọi REST thật** sau ván
+  (solo: tay, kết quả, `winAmount` = tiền ván; bàn chung: cược chính + đánh biên cộng lại = ròng ví, lá người bị đánh, top khớp DB). Kèm
+  `GameStatusCoverageTests`, `RoundReconciliationTests` (bài danh sách bảng), `GameHistoryTests` 50, kiến trúc 69, `test_service_tags` 14.
+- **Đột biến (2, đều ĐỎ, đã khôi phục):** popup đọc cả ván đang chơi (2, 3); top bỏ `extra_paid`.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước H2: gộp `origin/main` + nén P7b (V261 dựng từ V231)
+
+- **Gộp `origin/main` `fc30617`** vào `game/xihoanggia` (`f22976b`): Sun Rồng, Thủy Cung, hũ Keno đã lên main. Xung đột chỉ ở tệp dùng chung,
+  giữ cả hai bên, của main trước: `ReconciliationReport.cs` (phép kiểm Sun Rồng rồi Xì Dách ở cuối), `LiveMigrationTests.cs` (`XiHoangGia` sau
+  `SunRongJackpot`), `CLAUDE.md`, `docs/README.md`; nhật ký giữ mục của làn ở trên (mới nhất trên cùng), của main bên dưới. Build cả solution
+  sạch; 35 bài PG của làn xanh sau gộp.
+- **Việc:** `V261_xihoanggia_compaction.sql` + EF `20261106101000_XiHoangGiaCompaction`. **Nguồn: V231** (`20261106091000`, Sun Rồng — tệp
+  nén có dấu EF cao nhất trên main lúc viết, đã mang Xèng V251, X2 + lượt quay V221, Keno V241, Aviator V201, Blackjack V161). Năm hàm chép
+  nguyên văn bằng kịch bản (mỗi điểm neo khớp đúng một lần; `diff` với V231 chỉ có dòng thêm + 5 dòng nối thêm loại 23/ký quỹ 66), thêm nhánh
+  Xì Dách cạnh Sun Rồng:
+  - `report.round_positions` 422: đã quyết toán 4 ⇒ `staked = stake + max(extra_paid − returned, 0)`, ròng = `returned − extra_paid − stake`;
+    huỷ 6 ⇒ hoàn stake, ròng 0; ván trống 5 không có vị thế (không ai có cược chính thì không ai cược được gì: cược đôi cần cược chính, đánh
+    biên cần cược chính của người bị đánh).
+  - `compactable_rounds` / `overdue_rounds`: ván 4, 5, 6; mốc kết = `coalesce(settled_at, voided_at, ends_at)` (ván trống không có
+    `settled_at`/`voided_at`); giữ ván mới nhất của mỗi game (`gn` từ sequence chung, không đánh số lại).
+  - `compact_rounds`: loại 23, ký quỹ 66, đếm rồi xoá `xidach_bet`, `xidach_move`, `xidach_hand` → `xidach_round_player` (cược trỏ vị thế) →
+    sổ → ký quỹ → ván. `sweep_orphan_escrows`: ký quỹ 66 rỗng của ván không còn.
+  - Chỉ mục `ix_xidach_round_ended`; `ledger_compactor` đọc + xoá 5 bảng của ván; `admin_board_reader` đọc ván + vị thế.
+  - C#: `LedgerCompactor` thêm `(XiDachRound, "xidach")`; `LedgerReconciler.Compaction.cs` thêm giao dịch mồ côi tham chiếu 23 + ký quỹ 66
+    mồ côi (hai chỗ) + tên "Xì Dách" (một dòng `CASE` dài — sửa trong dòng, không thêm được dòng).
+- **Test:** `XiDachCompactionTests` (PG thật): ván 3 người có rút/dằn + đôi + Cái Đôi + đánh biên, ván nhà cái Xì Bàng có ví thiếu (chân âm)
+  và ví thừa (chân dương), ván huỷ, ván trống, ván mới nhất ở bàn khác ⇒ nén 4 ván, xoá đúng 4/6/10/5/4 dòng (ván/vị thế/cược/tay/nước), số dư
+  và lifetime không đổi một xu, ván mới nhất còn nguyên giao dịch + ký quỹ, đối soát sạch. Lifetime ghim công thức: ví thiếu = `13000` staked,
+  `13000` lost. `CompactionWorld` thêm 4 bảng vào `AgeAsync` + ký quỹ 66 vào `BalancesAsync`; `LiveMigrationTests` 11/11; `XengCompactionTests`,
+  `CompactionGuardTests` vẫn xanh.
+- **Đột biến (4, đều ĐỎ, đã khôi phục):** `staked` bỏ chân ghi nợ; ròng bỏ `extra_paid`; bỏ đếm/xoá `xidach_move` (khoá ngoại chặn xoá ván);
+  ván trống không được nén.
+- **Cạm bẫy cho J (V262):** bảng mới nào trỏ `game.xidach_round` (vd. lệnh set kết quả) phải được thêm vào `compact_rounds` (đếm + xoá trước
+  ván) trong chính migration đó, hoặc không đặt khoá ngoại tới ván — nếu không, nén sẽ vỡ ở bước xoá ván (LDG08 không bắt, khoá ngoại bắt).
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước H1: đối soát
+
+- **Việc:** `LedgerReconciler.XiDach.cs` + 6 phép kiểm ở CUỐI `ReconciliationCheck` (tệp dùng chung) + 1 khối trong `LedgerReconciler.cs` (sau Keno):
+  ván đã kết (4/5/6) ⇒ ký quỹ 0; ván sống ⇒ ký quỹ = Σ cược = Σ vị thế; vị thế = Σ `amount` hai chiều; sổ ghi nợ/ghi có ví đúng vị thế **theo
+  chân ròng** (đã quyết toán: ghi nợ = `stake + max(extra_paid − returned, 0)`, ghi có = `max(returned − extra_paid, 0)`; huỷ: ghi có = stake;
+  sống: không ghi có); ván treo quá bước kế + 60 s (phép kiểm VẬN HÀNH, thêm vào `IsOperational`); tính lại mọi ván quyết toán 2 ngày qua bằng
+  `XiDachRoundStore.SettlementOf` + phát lại kế hoạch nhà cái (`XiDachRoundRow.Plan()`), so `returned` và `extra_due`.
+- **Test** `XiDachReconciliationTests` 6 (PG thật): ván nhà cái Xì Bàng có ví thiếu tiền (chân âm −3.000 về 0) + Cái Đôi đôi A thắng, ván huỷ,
+  ván trống, ván đang cược ⇒ SẠCH; tiền vào ký quỹ ván đã kết; tiền thêm vào ký quỹ ván sống; `returned` sửa tay ⇒ cả phép kiểm tiền lẫn phép
+  tính lại bằng lá; xoá cược ⇒ vị thế + ký quỹ; ván treo 10 phút ⇒ chỉ phép kiểm vận hành.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước F (F1–F2): bàn chung — khung, góc nhìn từng ghế, lệnh, đánh biên
+
+- **Việc:**
+  - `XiDachFrames.PublicState` + `XiDachPublicState`, `XiDachSide`, `XiDachSideResult`, `XiDachCross`, `XiDachCrossResult` — tên dài như bộ
+    đọc của client sau khi đổi tên ngắn (BBS:364-384): `pi`, `ps` (người khác rồi nhà cái `-1`), `pbds`, `tbds`, `psc`, `ob`, `otb`, `pbrs`, `tbrs`,
+    `or`, `otr` (nối `_`), `ws`, `le`; định dạng đã đối chiếu PUB:941-1253 (`psc`/`ob`/`otb` cùng bộ đọc "eui:cửa|tiền|…", chỉ eui của `psc` được
+    dùng — GameDirector3966.ts:244-257).
+  - `XiDachPublicView`: lá của mình từ khung pha 7 đầu tiên (PUB:1338-1355); lá người khác — kể cả lá vừa rút — chỉ khi tay đó lật (xì lúc chia,
+    bị xét, xét hết); trước đó số lá, đã dằn, sức bài `STAND` (CFG:225 DAN); Con Đôi / đánh biên vào X chỉ có kết quả khi tay X lật (X thấy của
+    mình từ pha 7); Cái Đôi sau khi lật nhà cái. `le`: `dl`, `bad`/`ai`, `iPAPs`, `wnb`, `lps`/`jps`, `lbds` (cược phụ mới của người khác).
+  - Kho trả thêm tên hiển thị (`XiDachTableRead.Names`, đọc `identity.player` trong cùng ảnh chụp); người kể đọc số dư mọi người ở bàn mỗi lần đọc
+    bàn (dòng người khác hiện số dư — chỉ đổi lúc cược và lúc quyết toán, không lộ kết quả).
+  - `XiDachWatch` dùng chung cho bàn solo và bàn chung (cùng khuôn: khung đã gửi + `le` = hiệu).
+  - `XiDachSession`: `client-join-table-with-id-request`, `cqpr`/`pag` (bàn cùng mức cược còn ghế, đông nhất), `client-betting-request` (tổng tụ
+    chính), `client-sidebetting-request` (type 1 Cái Đôi, 2 Con Đôi, 2 + `externalId` đánh biên), `client-draw-card-request` (tay 0); đầy bàn ⇒
+    `ep 2021` "Bàn đã đủ người"; bỏ câu "Bàn chung sắp mở".
+- **Test:** `XiDachPublicViewTests` 3 (hai bàn chỉ khác lá người khác ⇒ >60 khung giống từng byte tới "xét hết", kết quả đánh biên chỉ sau đó; lá
+  của mình đúng khung pha 7; dòng người khác/nhà cái); `XiDachGatewayTests` thêm ván bàn chung hai socket — B cược, A cược + đánh biên B (`ob`
+  "B:2|1000"), cả hai dằn, quyết toán khớp DB từng người, mọi dòng của B trong khung của A khi chưa lật không có mã lá. 17/17 bài XiDach của
+  GameHost (≈160 s).
+- **Đột biến (2, đều đỏ):** (10b) mã lá người khác trước khi lật ⇒ 2 bài; (11b) kết quả đánh biên trước khi tay kia lật ⇒ 1 bài.
+- **F3 chat (cùng ngày):** `get-chat-history` → `chat-history` {groupId, listMessageChat, serviceId}; `chat-message` của người đang ngồi, dưới id của
+  chính nó (bộ lọc dòng chat có sẵn `XengSession.ChatLine`), 1 dòng / 2 s, ≤ 100 ký tự ⇒ người kể giữ 40 dòng mỗi bàn và gửi `chat-message` trên kênh
+  bàn (`/p-<tableId>`) tới các socket ở bàn trên host này — như chat của các game cc30 khác (theo host). Bài hai socket: B mở kênh bàn, nhận dòng
+  của A đúng `content`/`groupId`. 17/17.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước E: host bàn solo (người lái, người kể, lệnh)
+
+- **Việc** (`Platform.GameHost/Games/XiDach/`):
+  - `XiDachDriver`: một hợp đồng thuê (lease 422, khuôn Blackjack) — mỗi 200 ms nhìn mọi bàn: mở ván (có ghế còn sống, hoặc bàn chạy cả khi không
+    ai), chia lúc `closes_at` (công tắc đóng giữa pha cược ⇒ huỷ-hoàn), hết lượt tay solo, chống non bàn chung, lập kế hoạch lúc `host_at`,
+    quyết toán lúc `finish_at` (ký quỹ lệch ⇒ log Critical, ván chờ người — không bao giờ huỷ ván đã chia), dọn ghế treo mỗi 5 s; lỗi DB tạm ⇒
+    Warning.
+  - `XiDachNarrator` + `XiDachWatch`: mọi host; mỗi 250 ms (hoặc ngay khi host này vừa ghi) đọc `seq` các bàn có socket ở host này; bàn đổi
+    `seq` hoặc tới mốc kế tiếp của dòng thời gian (bước nhà cái, pha) ⇒ đọc cả bàn ⇒ mỗi socket một góc nhìn riêng, có phiên bản, kèm `le` =
+    hiệu với khung đã gửi socket đó (`XiDachSoloEvents`: `dl`, `bad`/`ai`, `iPAPs`, `wnb`). Lời trả lệnh và khung người kể đi qua cùng watch.
+  - `XiDachSession` (`ICc30Seat`) + `XiDachGame` (`ICc30Game`, dịch vụ "3966"): `client-join-game-request` (sảnh, hoặc thẳng vào bàn solo đang
+    ngồi), `glt`→`mst`, `uwi`→`qpr`, `join-private-table`→`jtr`, rời bàn→`ltb` (còn tiền trong ván ⇒ `ep 0016`), `private-betting`/
+    `private-sidebetting`→`pbt`/`psb` (từ chối ⇒ `ep` lý do rồi `ep 0031`), `confirm-bet`→`cb`, `private-next-game`→`png`,
+    `private-draw-card`→`pdc` (chống non đã rút ⇒ `ep 0039`), `client-stop-draw-card-request`→`state-updated` có `cId`, cài đặt chống non→`ust`.
+    Lệnh bàn chung trả `ep 2021` "Bàn chung sắp mở…" tới bước F.
+  - `XiDachHosting.AddXiDach()` + **1 dòng** `Program.cs` (trước `AddCc30`); kho thêm `ReadSeqsAsync`.
+- **Lỗi bắt được bởi bài đầu–cuối:** `pmb` (tụ chính từng tay) dựng từ danh sách tay ⇒ trống trong pha cược (tay chỉ có sau khi chia). Tách
+  thành trường `Mains` riêng của `XiDachSoloState`, khung vàng thêm ca pha cược.
+- **Test:** `XiDachGatewayTests` — host thật trên máy chủ trong bộ nhớ, PG thật, socket cc30 nói như client: sảnh 6 bàn + khung solo `1:200000`,
+  `jtr`, cược 10.000 (`pmb` "0:10000", ví −10.000), "Bắt đầu", pha 7 hai lá đã lật, dằn, nhà cái chơi, pha 10 có kết quả, ví = cấp − 10.000 +
+  (`returned − extra_paid`) đọc từ DB; 🔴 mọi khung trước pha 8 có `dcr` đều không có mã lá. 13/13 bài XiDach của GameHost xanh (≈60 s), kiến
+  trúc 69/69.
+- **Tệp dùng chung:** `Program.cs` (2 dòng: `using` + `AddXiDach()`).
+- **Còn của E:** REST lịch sử (`getUserHistory`) + top thắng — làm ở H cùng lịch sử sảnh.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước C1: khung dây + góc nhìn bàn solo
+
+- **Chia bước C:** C1 (làm bây giờ) = tên dây, dòng người chơi 16 ô, tay trên dây, sảnh, `jtr`/`mst`/`ltb`/`lg`/`ep`/`lu`/`qpr`, bàn, trạng
+  thái bàn solo + bộ dựng góc nhìn bàn solo — đủ cho bước E (host bàn solo trước). C2 (khung riêng bàn chung + góc nhìn từng ghế) làm cùng F.
+- **Việc:**
+  - `Platform.Protocol/XiDach/XiDachFrames.cs`: `XiDachWire` (mọi tên đã đối chiếu `EventNetwork3966.ts`, `Config3966.ts`, kênh sảnh
+    `presence-3966-lobby` theo BGS:665-666), `XiDachLine` (16 ô, PUB:216-236/1278-1304), `XiDachWireHand` (không mã lá trừ khi đủ cả —
+    `Validate` ném), `XiDachRoom`, `XiDachTableInfo` (`pt` là SỐ, `tbi[4]` = trần tụ chính, `mxa` id 1 và 2), `XiDachSoloState` (`cr` lá nối
+    ",", `dcr` không có tiền cược, `pmb`, `psb`, `ppb`, `cpl`, `ph`, `pac`, `bcs`, `wpi`).
+  - `Platform.GameHost/Games/XiDach/XiDachTimeline.cs`: pha theo giờ của dòng ván; mốc lật nhà cái, từng lá nhà cái rút, kết quả từng tay
+    (bài xì: đầu pha 7; xét riêng: mốc bước; "xét hết": đầu pha 9) — phát lại kế hoạch từ lá đã lưu.
+  - `XiDachSoloView.cs`: góc nhìn bàn solo — lá của mình từ lúc chia (úp tới pha 7), lá nhà cái úp tới bước lật, mỗi lá rút đúng mốc; Con Đôi
+    của mình cùng lá của mình; Cái Đôi sau khi lật nhà cái; `wonAmount` một tay = **lãi ròng** (x1: S, x2: 2S, hoà 0, thua âm) — khớp hai đường
+    chip của `FinishState3966.ts:110-153` (x2: hộp cược S + hộp thắng 2S); `wpi` = tổng tiền về từng tay thắng/hoà; cửa phụ thắng hiện 15 ×
+    cược (client cộng một phần mười lăm, FinishState3966.ts:149).
+- **Phát hiện khi đọc lại client:** cc30 chỉ nói JSON ⇒ "khung vàng hai bộ mã" của plan không áp dụng. Nhịp `cs`=8 (`nt` = hết pha 8) phụ thuộc
+  kế hoạch nhà cái — lộ số bước nhà cái **lúc vào pha 8**, khi người chơi không còn quyết định nào; không tránh được vì client cần `nt` lúc vào
+  pha (hợp đồng §7). Bài "giống từng byte" vì vậy so mọi khung **trước pha 8**.
+- **Test** (`Platform.GameHost.Tests/XiDach`): 12 bài — `XiDachFramesTests` 7 (tên, mã bàn, dòng 16 ô, kết quả vào game, `jtr`/bàn/`mst`, `ep`,
+  trạng thái solo vàng), `XiDachSoloViewTests` 5 (pha theo giờ; lá của mình; hai nhà cái khác bài ⇒ >100 khung trước pha 8 giống từng byte;
+  lá nhà cái từng bước + kết quả từng tay; nhà cái xì lộ đầu pha 7). Kiến trúc 69/69, `test_service_tags.py` OK.
+- **Đột biến (3, đều đỏ):** (10) lá nhà cái trước bước lật ⇒ 2 bài; (11) Cái Đôi trước khi lật nhà cái ⇒ 2 bài; tên ô `dcr` → `dCr` ⇒ khung
+  vàng solo.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia: rút/dằn gửi lại chỉ áp một lần (vá bước D, trước khi gộp)
+
+- **Lỗi bắt được khi đọc lại hợp đồng §3 để viết khung:** client gửi lại lệnh rút/dằn bàn chung **tới 100 lần cùng `commandId`** khi chưa
+  nghe trả lời (`GameState3966.ts:718-732`; `private-draw-card` 3 lần). Kho `50bfb09` rút lá mới cho mỗi lần gửi lại ⇒ một lần mạng chập
+  chờn là một lá người chơi không hề xin (tay 20 có thể thành quắc).
+- **Vá:** bảng `game.xidach_move` (khoá chính `round_id, player_id, command_id`; chỉ `INSERT` cho `platform_app`) trong V260 (chưa gộp, chưa
+  deploy nên sửa thẳng tệp). `DrawAsync`/`StandAsync` nhận `commandId`: dưới khoá dòng bàn, lệnh đã ghi ⇒ "xong" ngay (trước mọi kiểm pha,
+  vì pha đã đi tiếp); áp lần đầu thì ghi lệnh trong cùng giao dịch. Nén P7b (bước H) phải xoá cả bảng này.
+- **Test:** `A_draw_or_a_stand_sent_again_under_its_id_is_applied_once` (gửi lại rút ⇒ vẫn 3 lá; gửi lại dằn ⇒ "xong"); 29/29 bài PG xanh.
+  **Đột biến 13** (bỏ kiểm "đã áp") ⇒ bài đó đỏ; khôi phục từng byte.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước D: lược đồ V260 + kho tiền `XiDachRoundStore` (làm trước bước C)
+
+- **Đổi thứ tự C ↔ D:** góc nhìn từng người (bước C) dựng từ ảnh chụp bàn mà kho trả ra ⇒ kho trước. Nội dung hai bước không đổi.
+- **Việc:**
+  - `V260_xihoanggia.sql` (EF `20261106100000_XiHoangGia`, dấu cao nhất trên `origin/main` lúc viết là `20261106080000`): bàn chung / solo,
+    ghế, cài đặt chống non, ván, tay, cược, vị thế; sequence số ván chung họ; loại tài khoản 66 `xi_dach_round_escrow`; 6 bàn chung (§4.3,
+    bàn đầu chạy cả khi không ai); `game.lease` + công tắc 422 **ĐÓNG**; quyền `platform_app` theo cột, không `DELETE`.
+  - Trigger chỉ khẳng định: ván chỉ đi tới (1→2→3→4, 1→5, 1→6), **không huỷ sau khi chia**; chia ghi pha 7 một lần, kế hoạch ghi bài nhà cái
+    + mốc 8–11 một lần (giữ 2 lá đầu); pha 7 chỉ ngắn lại, pha 8 chỉ bắt đầu muộn hơn; cược/vị thế chỉ chèn khi ván 1 (đọc dòng ván
+    `FOR SHARE`); tay chỉ thêm lá khi ván 2; kết quả vị thế ghi một lần, chỉ khi ván 4.
+  - `LedgerPrimitives`: `AccountKind.XiDachRoundEscrow = 66`, `LedgerReferenceKind.XiDachRound = 23`.
+  - `Platform.Infrastructure/Games/XiDach/` — `XiDachRoundStore` (M1–M8 của THIET-KE §6) + `XiDachRecords`: thuê lái; bàn/ghế (vào bàn,
+    rời bàn, đổi bàn khi không còn cược, dọn ghế không ai nhìn 60 s); cược theo lô; Bắt đầu / Ván mới (solo); chia; rút, dằn, chống non bàn
+    chung, hết lượt tay solo; kế hoạch nhà cái; quyết toán; huỷ-hoàn; ảnh chụp bàn cho người kể (`ReadTableAsync`), cái nhìn của người lái
+    (`LookAtTablesAsync`), danh sách sảnh.
+  - `XiDachClock.SoloDrawMost` (trần pha 7 bàn solo, thuần, có bài).
+- **Quyết định khi viết mã** (đã sửa THIET-KE §5, §6, §9 cho khớp):
+  - **Khoá cược `xd:bet:{round}:{player}:{commandId}`, cả lô một giao dịch, được cả hoặc không.** `commandId` của client là UUID mỗi lệnh,
+    gửi lại giữ nguyên (`_chunks_common/game-network.ts:301-352`; cược `canBeDuplicated`, `BTGameState.ts:517-526`). Phép dự trữ của client
+    tính trên cả lô, và `ep 0031` trả phỉnh của cả lệnh.
+  - **Quyết toán là MỘT giao dịch sổ** (CLAUDE.md §3 mục 4): mỗi người một chân ròng `returned − extra_paid`, `extra_paid = min(extra_due,
+    số dư lúc khoá + returned)`. Thiết kế cũ tách "chung thêm" thành giao dịch thứ hai "cùng giao dịch DB" — không làm được: API sổ cái cấm
+    gọi sổ lồng trong `LedgerTransactionContext`, và `uq_entry_transaction_account` cho một chân mỗi tài khoản. Vị thế giữ số gộp; nhánh
+    P7b của 422 (bước H) quy về số sổ thấy: ghi nợ = `stake + max(extra_paid − returned, 0)`, ghi có = `max(returned − extra_paid, 0)`.
+  - **Không cột `dealer_plan`:** kế hoạch nhà cái phát lại từ lá đã lưu (`XiDachRoundRow.Plan()`); lệch chỗ đã lưu ⇒ ném, quyết toán không trả.
+  - Không ai cược tụ chính 5 ván liền ⇒ rời bàn; "không cược" = **không có vị thế nào** (người chỉ đánh biên vẫn tính là có cược — không bao
+    giờ để ghế rời khi tiền còn trong ván).
+- **Test (PostgreSQL thật `C:\pg-test` 55433, tuần tự):** 28 bài — `XiDachSchemaTests` 7, `XiDachRoundStoreTests` 17, `XiDachSeatTests` 4.
+  - Tiền tính tay từ trang luật: ván chung 3 người (Con Đôi 16×, đánh biên vào đôi, Cái Đôi thua, thắng 1×, nhà cái xét riêng tay 3 lá ở 15
+    rồi rút lên 19): ví 104.000 / 80.000 / 135.000, nhà cái −19.000, đúng 1 giao dịch `Settle`.
+  - Nhà cái Xì Bàng lúc chia: thua x2; một người đã tiêu tiền ở chỗ khác ⇒ thu 3.000 trên 10.000, ví về đúng 0.
+  - Xì Bàng người chơi thắng x2; bàn solo hai tay theo lượt (chống non rút 7♣ lúc hết lượt, hoà 16, thua 21).
+  - Gửi lại cùng lệnh; cùng id khác nội dung ⇒ `IdempotencyConflictException`; tổng tới trễ; dự trữ x2; đánh biên; cược trễ / không ghế;
+    huỷ chỉ trước chia; hai người lái; ký quỹ lệch ⇒ không trả; 5 người cược cùng lúc; chống non (rút rồi `0039`); pha 7 kết thúc sớm.
+  - Dùng chung: `LedgerSmokeTests.Account_kinds…` + `DatabaseInvariantTests.Only_house_capital…` xanh; `LiveMigrationTests` 11/11 (thêm
+    `XiHoangGia` vào 4 danh sách); `Games.XiDach.Tests` 111; kiến trúc 69; `tools/test_service_tags.py` 14/14; build cả solution.
+  - **Chưa làm ở bước này** (của §11): đua cược–khoá thật sự đồng thời và giết kết nối giữa quyết toán (`pg_terminate_backend`). Cả hai đi
+    qua khoá dòng bàn + trigger `FOR SHARE` + một giao dịch sổ, đã kiểm từng phía tuần tự; bài đua thật để ở bước host (E), nơi có người lái
+    chạy đồng hồ.
+- **Đột biến (8, đều đỏ đúng bài canh nó; khôi phục từng byte, chạy lại 28/28):**
+  - (1) cược không kiểm ván còn nhận cược ⇒ `A_bet_after_betting…`; (2) trừ cả TỔNG thay phần thêm ⇒ `A_main_bet_takes…`;
+  - (3) đánh biên không cần tụ chính người bị đánh ⇒ `Side_and_cross_bets…`; (4) bỏ dự trữ x2 (`BetRules`) ⇒ `A_bet_keeps…`;
+  - (5) bỏ điều kiện `3 → 4` của quyết toán ⇒ `A_round_is_settled_once…`; (6) thu chung thêm không chặn theo ví ⇒ `A_double_loss…`;
+  - (9) huỷ được ván đã chia — ở kho ⇒ `A_round_is_voided_only…`; (9b) ở trigger DB ⇒ `A_round_moves_only_forward…`.
+- **Tệp dùng chung** (chỉ thêm dòng): `LedgerPrimitives.cs` (2 hằng), `LiveMigrationTests.cs` (1 hằng + 4 danh sách), `CLAUDE.md` (5 dòng
+  thuật ngữ).
+- **Cạm bẫy:**
+  - `dotnet test -- -parallel none` trả mã 5 (đối số sai): runner v3 dùng `-parallelMode none`; chạy thẳng exe của test nhanh hơn.
+  - Gửi lại quyết toán / huỷ với cùng khoá là "đã áp" ⇒ trả `true`, không chuyển tiền — bài test ban đầu đòi `false` là sai.
+  - Hàm tĩnh tên `Main` trong lớp test ⇒ CS0028 (điểm vào chương trình) — đổi `MainBet`.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước B: luật thuần `Games.XiDach` (chủ dự án "DUYỆT" plan theo đề xuất)
+
+- **Việc** (`backend/src/Games.XiDach/`):
+  - `Card`: mã 2 ký tự ↔ chỉ số client. `Deck`: một bộ 52 lá, rút lúc cần, `IRandomSource`.
+  - `Hand`: A theo số lá (Q3), tổng tốt nhất / tổng thấp, loại tay.
+  - `Showdown`: bảng §4.2. `Paytable` + `Settlement`: tiền cả ván tính từ lá đã lưu, có `ExtraDue`.
+  - `DealerPlan`: chiến lược §4.4, ghi số lá nhà cái lúc xét từng tụ. `AutoDraw`: chống non.
+  - `XiDachClock`: độ dài pha theo số tối thiểu của client.
+  - `BetRules`: cược là TỔNG; trần; tụ phụ cần tụ chính; đánh biên; phải chừa đủ để chung gấp đôi.
+- **Test** `Games.XiDach.Tests`: 110 bài xanh.
+  - 52 mã lá đúng thứ tự `CARDS_CODE` (Config3966.ts:393).
+  - 8.541 tay 2–5 lá so với một bản tính tham chiếu viết riêng.
+  - Mọi ô của bảng §4.2; xác suất đôi 156/2652 = 1/17.
+  - 100.000 ván ngẫu nhiên (bàn chung 1–5 người có đánh biên, bàn solo 1–3 tay, nhà cái theo kế hoạch): luật giữ, tiền khớp. Tụ chính
+    hoàn 88,6 % (người chơi ngẫu nhiên); cửa đôi 93,1 % (lý thuyết 94,1 %).
+- **Đột biến (3/12):**
+  - (7) so với bài nhà cái cuối thay vì bài lúc xét ⇒ 2 bài đỏ;
+  - (8) đôi theo điểm ⇒ 3 bài đỏ;
+  - (12) ≥ 28 không còn thua luôn ⇒ 3 bài đỏ.
+  - Khôi phục từng byte: 110/110.
+- **Tệp dùng chung** (chỉ thêm dòng): `Platform.slnx`, `backend/Dockerfile` (COPY), `Platform.Infrastructure.csproj`, `DependencyRulesTests`
+  (danh sách dự án luật), `GameRulesPurityTests`, `CLAUDE.md` (6 dòng thuật ngữ).
+  - Tham chiếu ở `Platform.Infrastructure.csproj` thêm sớm: bước D sẽ dùng, và `tools/test_service_tags.py` đòi gamehost với tới mọi dự án
+    luật.
+  - Kiểm: 4 lớp kiến trúc xanh; `test_service_tags.py` 14/14.
+- **Cạm bẫy:** CA1861 (mảng hằng làm đối số) bắt cả trong test — dùng `static readonly`.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia (gid 422): đọc client, hợp đồng dây + thiết kế + plan (chờ duyệt)
+
+- **Làn đợt 6:** worktree `H:\game-xihoanggia`, nhánh `game/xihoanggia` cắt từ `origin/main` `7337221` (đã gỡ upstream tự gắn
+  `origin/main`). Dải: V260–V269, AccountKind 66, RefKind 23. Dấu EF: `2026110610xxxx`. Ban đầu cấp `20261106050000`; lead đổi ngày 06/11
+  vì `20261106070000_KenoJackpot` lên prod trước.
+- **Việc:** đọc client `cc30-xi-hoang-gia-3966` — tự đọc Config, GameState, hai bộ dựng khung (bàn chung 1.909 dòng, bàn solo 1.065 dòng),
+  cửa cược, lá/điểm/sức bài, xét bài; hai lượt trinh sát chỉ-đọc cho sảnh–REST–bàn solo và máy trạng thái–lật bài–nặn; 5 ảnh luật (chữ trắng
+  trên nền trong suốt — ghép nền tối mới đọc được; tab "bàn solo" có ảnh riêng `content_banrieng.png`).
+  Viết `docs/HOP-DONG-XI-HOANG-GIA.md` + `docs/THIET-KE-XI-HOANG-GIA.md`. Không có mã, không migration.
+- **Phát hiện chính:**
+  - Lớp gốc `BTBonusGameState` (chế độ sảnh), không phải `BTGameStateTable` như Sicbo/Kim Tài ⇒ khung bàn là `state-updated` riêng từng
+    người (cả bàn nhìn từ ghế mình), không có `tsu/tbr/cbr/pse/pfe`; tên lệnh dài (`client-join-game-request`…).
+  - Bàn chung **không có lượt từng người**: mọi người rút/dằn cùng lúc trong pha 7; bàn solo có tay đang tới lượt (`cpl`).
+  - Client chờ pha kế đúng `nt − svt + 1 s`, đặt một lần lúc vào pha; đổi pha sớm thì hoạt cảnh chưa chạy bị bỏ ⇒ server phải biết độ dài
+    pha lúc vào pha (kế hoạch nhà cái lập một lần lúc vào pha 8).
+  - `betAmount` là TỔNG trên cửa (như Sicbo); client tự kiểm "chừa đủ chung gấp đôi"; không `idx`/`remains`.
+  - Client thiếu `cards.png` (đã biết từ `VA-CLIENT.md`): đã dựng thử từ atlas spine `anim_nanbai.png` — spine lưu mặt lá lật gương, vùng
+    `rotate: true` xoay ngược; chiều `textureRotated` của plist đối chứng bằng atlas chữ số có ảnh của Kim Tài ⇒ 53 khung đúng ⇒ vá bằng kịch
+    bản tái lập.
+  - Chuỗi nén P7b mới nhất trên `main` là **V251** (prompt ghi V201 — cũ sau đợt gộp 06/11).
+  - Sổ cái một chân mỗi tài khoản mỗi giao dịch (`uq_entry_transaction_account`, V002:208) và phép kiểm nén so ghi nợ/ghi có ví với
+    `staked`/`returned` ⇒ khoản "chung thêm" khi thua x2 phải là giao dịch riêng sau `Settle`.
+  - Đôi phải là **cùng hạng**: cùng điểm thì "1 ăn 15" hoàn 210 %.
+- **Chờ:** chủ dự án duyệt 22 câu (`THIET-KE-XI-HOANG-GIA.md` §13). Không gộp `main`, không deploy, không mở công tắc (lead).
+
+---
+
+---
+
 ## 2026-11-06 — Lead gộp Kỳ Lân (508, đủ 9 bước, V290–V293) — LIVE prod `9451002`, công tắc 508 đóng; vá client #28 phát hành
 
 - **Yêu cầu của chủ dự án:** "Gộp + deploy + vá #28"; hũ 508 và bot bàn ảo (chat + top ảo): "Bật cả hũ và bot".
@@ -699,6 +1086,82 @@ Mục mới nhất ở trên cùng.
   Tầng họ còn thiếu cho Avenger: `LinePays` một mã Wild và không cho Wild thay Jackpot, `PickBonus` luôn có đèn, chưa có phủ cột (hợp đồng §13.11).
 
 ---
+
+## 2026-11-06 — Sicbo (407): set kết quả + auto thua lúc khoá (V300), trang "Chỉnh cầu → Sicbo" (V301); client thật 60/60, trang admin thật 20/20 (làn `game/sicbo-admin`, chưa gộp)
+
+- **Yêu cầu:** lead giao làn; chủ dự án "duyệt theo đề xuất" Q1–Q5 (`THIET-KE-SICBO-ADMIN.md` §6).
+  - Q1: lệnh gắn ván đang nhận cược.
+  - Q2: thưởng tuỳ chọn, chỉ trên cửa thắng Đôi / Cặp số / Tổng.
+  - Q3: auto thua không thưởng.
+  - Q4: MD5 là bản đã công bố.
+  - Q5: lịch sử 60 ván, lãi lỗ theo tab.
+- **Commit:**
+  - `ccf53a3`: V300 + luật thuần + lần khoá + set/clear.
+  - `cca190b`: V301 + các hàm đọc.
+  - `1a8cf94`: trang + 407 vào Auto thua.
+  - `97ad150`: e2e + tài liệu.
+  - `dfe440e`: sửa sau soát.
+- **Nghiệp vụ đổi:**
+  - Khi đăng ký đóng, lần khoá (1 → 2) của Sicbo có thể chỉnh kết quả: lệnh set của chính ván đó, nếu không có thì auto thua.
+  - Ván bị chỉnh giữ kết quả rút trong `drawn_*`; MD5 công bố không đổi.
+  - Quyết toán trả theo kết quả đã lưu, không đổi dòng nào.
+  - Không cần gạt nào chạy ⇒ y hệt trước (hồi quy trên PG).
+  - MD5 gửi đi (bàn + REST) nay đọc **cột**, không tính lại từ xúc xắc.
+- **Tệp chính:**
+  - Luật thuần `Games.Sicbo/Levers.cs`: `ResultOrder`, `CloseLevers`, `AutoLose` (216 bộ có thứ tự), `Preview`.
+  - `SicboRoundStore.CloseAsync`: khuôn Baccarat; lệnh gắn `round_id` như Rồng Hổ V104.
+  - Lược đồ: V300, V301.
+  - Admin: `SicboResultAdmin`, `AdminSicboEndpoints` (tệp riêng).
+  - Trang: `Sicbo.tsx` + `sicbo.css`.
+  - e2e: `e2e/sicbo-local.mjs`, `sicbo-steer-flow.mjs`, `sicbo-admin.mjs`.
+- **Kiểm:**
+  - Luật 88/88 (mới 9).
+  - PG: Steering 14/14, AdminBoard 1/1, ResultAdmin 4/4, Definer + LiveMigration 21/21.
+  - Lớp Sicbo có sẵn: Ledger 66/66, GameHost 127/127.
+  - `test_service_tags` OK; `tsc` + `vite build` sạch.
+- **Đột biến 12/12 ĐỎ:**
+  - Trigger không đòi `steered`.
+  - Khoá không đánh dấu `steered`.
+  - Bỏ CHECK cam kết.
+  - Lệnh áp cho ván khác.
+  - Không tính lại `settles_at`.
+  - Người kể dùng MD5 tính lại.
+  - Auto thua chọn min.
+  - Bỏ cổng lab.
+  - Auto thua đứng trước set.
+  - Bỏ savepoint.
+  - Bỏ đường lùi khi câu chỉnh bị từ chối.
+  - Bỏ chốt "lệnh đã xong bất biến".
+- **Client thật** (`e2e/sicbo-local.mjs` → `sicbo-steer-flow.mjs`): **60/60 PASS**.
+  - Hai người chơi thật; trong lúc nhận cược, hàm definer đặt 6-6-5 + Đôi 6 ×88.
+  - Cả hai trang nhận `dr 6,6,5:17:3`, `gb 10:88`.
+  - MD5 trước cược = MD5 công bố = cột, mở bằng 6-3-3 (RNG) + khoá.
+  - Client giữ đúng MD5 đó; hộp MD5 hiện `keyR|key`; không có `glt`.
+  - BigWin 968.000; `pfe`, DB và số dư khớp; ký quỹ về 0.
+- **Trang admin thật** (`E2E_ADMIN=1 E2E_FLOW=0` → `sicbo-admin.mjs`): **20/20 PASS**.
+  - Đặt 6-6-5 ×88 bằng nút của trang ⇒ lần khoá áp, trang hiện "ĐÃ SET" + RNG, lịch sử có SET.
+  - "Nhà lời nhất", huỷ lệnh, audit, Auto thua, màn 400 px: đều qua.
+- **Soát đối kháng (1 vòng, agent độc lập):** không có lỗi cao về tiền.
+  - Đã sửa (`dfe440e`):
+    - Câu chỉnh hoặc dấu "đã áp" bị DB từ chối ⇒ lùi về savepoint, khoá thường.
+    - Lệnh set bất biến với mọi vai trò, cuối cùng khi đã rời trạng thái chờ.
+    - Bảng không trả `settlesAt`/`endsAt` của ván còn mở, vì chúng lộ kết quả rút có thưởng hay không.
+    - Đọc lệnh theo `round_id` có chỉ mục.
+  - Chưa sửa (báo lead):
+    - Lệnh đua với lần khoá trong biên 1 s (khuôn V104; phanh đóng; nếu cần thì thêm khoá tư vấn).
+    - Lệnh sai luật ghi thẳng DB làm ván đó bỏ qua auto thua.
+    - Hai bản host chạy chồng lúc deploy ⇒ chỉ dùng cần gạt sau khi deploy xong.
+- **Cạm bẫy / đánh đổi:**
+  - Vai trò runtime không có quyền ghi cột `md5`: đổi `md5` bị chặn 42501 trước cả trigger, chặt hơn mong đợi.
+  - `CloseAsync(lease, id, ct)` trả `bool` vẫn giữ, để không chạm `CompactionWorld` và các test dùng chung.
+  - Lỗi trả theo dạng `{error}` chung của host admin (hợp đồng đã sửa theo).
+  - Trần 60 yêu cầu/phút mỗi địa chỉ của host admin (tính cả trang, khoảng 35/phút): bộ kiểm hỏi bảng 4 lần/giây làm chính trang bị 429 ⇒ bộ kiểm đọc thưa (3 s).
+    - Trang chỉ gọi xem trước khi lựa chọn đổi; số "Nhà cái" sống tính từ `combos` + giá thưởng.
+  - Bàn admin xếp theo bố cục client, không theo mã cửa ⇒ mỗi ô mang `data-gate`.
+    - Xem trước chỉ hiện khi số từ server khớp lựa chọn (trước đó hiện số cũ dưới bộ xúc xắc mới).
+  - e2e cục bộ cần `ignoreHTTPSErrors` (chứng chỉ tự ký); `npm ci` ở `web/` và `e2e/` trước khi chạy.
+  - Heredoc python dài trong Bash bị vỡ ⇒ viết script ra tệp.
+  - Bài đỏ có sẵn trên main, không phải của làn: `BackofficeSchemaTests.Schema_usage_is_the_current_set(report)`. Nguyên nhân: V212 cấp `USAGE ON SCHEMA report` cho `backoffice_app`.
 
 ## 2026-11-06 — Lead gộp Thủy Cung (205, C1–C9, V223) và bản sửa lịch sử hũ Keno; LIVE prod `6ff8049`, công tắc 205 đóng
 

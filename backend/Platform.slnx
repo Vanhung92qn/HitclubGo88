@@ -32,6 +32,7 @@
     <Project Path="src/Games.TrenDuoi/Games.TrenDuoi.csproj" />
     <Project Path="src/Games.Blackjack/Games.Blackjack.csproj" />
     <Project Path="src/Games.Xeng/Games.Xeng.csproj" />
+    <Project Path="src/Games.XiDach/Games.XiDach.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -63,5 +64,6 @@
     <Project Path="tests/Games.TrenDuoi.Tests/Games.TrenDuoi.Tests.csproj" />
     <Project Path="tests/Games.Blackjack.Tests/Games.Blackjack.Tests.csproj" />
     <Project Path="tests/Games.Xeng.Tests/Games.Xeng.Tests.csproj" />
+    <Project Path="tests/Games.XiDach.Tests/Games.XiDach.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,212 @@
+using Games.XiDach;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.XiDach;
+using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.TaiXiu;
+
+namespace Platform.Ledger.Tests.XiDach;
+
+/// <summary>
+/// One database with Xì Dách's store over it, connected as the RUNTIME role like the hosts. Players are real rows (made the way Tài
+/// Xỉu's tests make them); the game's switch, closed by its migration, is opened. A round's times move as the OWNER with the triggers
+/// off (<see cref="ShiftAsync"/>) so a test need not wait for a phase; its cards come from a <see cref="ScriptedDeck"/>.
+/// </summary>
+internal sealed class XiDachWorld
+{
+    /// <summary>Xì Hoàng Gia, the version V260 adds (its lease, its switch and its public tables).</summary>
+    public const short GameId = 422;
+
+    private XiDachWorld(TestDatabase db)
+    {
+        Db = db;
+        Store = new XiDachRoundStore(db.App, db.Ledger, GameId);
+        Players = new TaiXiuWorld(db);
+    }
+
+    public TestDatabase Db { get; }
+
+    public XiDachRoundStore Store { get; }
+
+    /// <summary>For its players and logins only.</summary>
+    public TaiXiuWorld Players { get; }
+
+    public static async Task<XiDachWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
+    {
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
+        return new XiDachWorld(db);
+    }
+
+    public async Task<XiDachLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>
+        await Store.TryAcquireLeaseAsync(host, Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)
+        ?? throw new InvalidOperationException("The lease is held elsewhere.");
+
+    /// <summary>The public tables in the lobby's order: the first plays with nobody (V260).</summary>
+    public async Task<long> PublicTableAsync(int index = 1, CancellationToken cancellationToken = default) =>
+        (await Store.ReadPublicTablesAsync(cancellationToken))[index].Table.Id;
+
+    /// <summary>A player with <paramref name="funds"/> coins, seated at the table.</summary>
+    public async Task<TestPlayer> SeatedAsync(long tableId, long funds, CancellationToken cancellationToken = default)
+    {
+        var player = await Players.PlayerAsync(funds, cancellationToken);
+        var (answer, _) = await Store.SitAsync(tableId, player.Id, funds, cancellationToken);
+        Assert.True(answer.IsDone, $"sit: {answer}");
+        return player;
+    }
+
+    /// <summary>A player with <paramref name="funds"/> coins at its own solo table.</summary>
+    public async Task<(TestPlayer Player, long TableId)> SoloAsync(long funds, CancellationToken cancellationToken = default)
+    {
+        var player = await Players.PlayerAsync(funds, cancellationToken);
+        var table = await Store.EnsureSoloTableAsync(player.Id, cancellationToken);
+        var (answer, _) = await Store.SitAsync(table, player.Id, funds, cancellationToken);
+        Assert.True(answer.IsDone, $"sit: {answer}");
+        return (player, table);
+    }
+
+    /// <summary>A round open at the table, its betting begun.</summary>
+    public async Task<long> BettingAsync(XiDachLease lease, long tableId, CancellationToken cancellationToken = default)
+    {
+        var round = await Store.OpenAsync(lease, tableId, cancellationToken) ?? throw new InvalidOperationException("The round did not open.");
+        await ShiftAsync(round, TimeSpan.FromSeconds(3), cancellationToken);
+        return round;
+    }
+
+    public Task<XiDachAnswer> BetAsync(long roundId, long tableId, TestPlayer player, string commandId, params BetAsk[] asks) =>
+        Store.PlaceBetsAsync(new XiDachBetOrder(roundId, tableId, player.Id, player.LoginId, commandId, asks), TestContext.Current.CancellationToken);
+
+    /// <summary>A command id as the client makes one: a fresh UUID (game-network.ts:301).</summary>
+    public static string Command() => Guid.NewGuid().ToString();
+
+    public static BetAsk MainBet(long total, int hand = 0) => new(BetGate.Main, hand, 0, total);
+
+    public static BetAsk PlayerPair(long total, int hand = 0) => new(BetGate.PlayerPair, hand, 0, total);
+
+    public static BetAsk DealerPair(long total) => new(BetGate.DealerPair, 0, 0, total);
+
+    public static BetAsk Cross(TestPlayer target, long total) => new(BetGate.Cross, 0, target.Id, total);
+
+    /// <summary>Betting over and the round dealt from <paramref name="deck"/>.</summary>
+    public async Task<XiDachDealOutcome> DealAsync(XiDachLease lease, long roundId, ScriptedDeck deck, CancellationToken cancellationToken = default)
+    {
+        await ShiftAsync(roundId, TimeSpan.FromSeconds(20), cancellationToken);
+        return await Store.DealAsync(lease, roundId, deck, cancellationToken);
+    }
+
+    /// <summary>Into the draw phase: its start moved into the past.</summary>
+    public Task DrawingAsync(long roundId, CancellationToken cancellationToken = default) => ShiftAsync(roundId, TimeSpan.FromSeconds(8), cancellationToken);
+
+    /// <summary>The draw phase over and the dealer's plan laid, from <paramref name="deck"/>.</summary>
+    public async Task PlanAsync(XiDachLease lease, long roundId, ScriptedDeck deck, CancellationToken cancellationToken = default)
+    {
+        await ShiftAsync(roundId, TimeSpan.FromMinutes(2), cancellationToken);
+        Assert.True(await Store.PlanAsync(lease, roundId, deck, cancellationToken));
+    }
+
+    /// <summary>The round's results shown and the round settled.</summary>
+    public async Task SettleAsync(XiDachLease lease, long roundId, CancellationToken cancellationToken = default)
+    {
+        await ShiftAsync(roundId, TimeSpan.FromMinutes(2), cancellationToken);
+        Assert.True(await Store.SettleAsync(lease, roundId, cancellationToken));
+    }
+
+    public async Task<XiDachRoundRow> RoundAsync(long roundId, CancellationToken cancellationToken = default) =>
+        (await Store.ReadRoundAsync(roundId, cancellationToken)).Round ?? throw new InvalidOperationException($"No round {roundId}.");
+
+    /// <summary>
+    /// Moves every instant of a round <paramref name="back"/> in time, as the OWNER with the triggers off: whatever was due later is
+    /// due that much sooner.
+    /// </summary>
+    public async Task ShiftAsync(long roundId, TimeSpan back, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await Db.Admin.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+        {
+            await replica.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var update = new NpgsqlCommand(
+            """
+            UPDATE game.xidach_round
+               SET opens_at = opens_at - $2 * interval '1 millisecond', betting_at = betting_at - $2 * interval '1 millisecond',
+                   closes_at = closes_at - $2 * interval '1 millisecond', dealt_at = dealt_at - $2 * interval '1 millisecond',
+                   draw_at = draw_at - $2 * interval '1 millisecond', auto_draw_at = auto_draw_at - $2 * interval '1 millisecond',
+                   host_at = host_at - $2 * interval '1 millisecond', result_at = result_at - $2 * interval '1 millisecond',
+                   finish_at = finish_at - $2 * interval '1 millisecond', end_at = end_at - $2 * interval '1 millisecond',
+                   ends_at = ends_at - $2 * interval '1 millisecond', turn_ends_at = turn_ends_at - $2 * interval '1 millisecond',
+                   settled_at = settled_at - $2 * interval '1 millisecond', voided_at = voided_at - $2 * interval '1 millisecond'
+             WHERE id = $1
+            """,
+            connection,
+            transaction))
+        {
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = roundId });
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)back.TotalMilliseconds });
+            Assert.Equal(1, await update.ExecuteNonQueryAsync(cancellationToken));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Runs a statement as the OWNER with the triggers off: a test's way to break what the code keeps.</summary>
+    public async Task AsOwnerAsync(string statement, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await Db.Admin.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+        {
+            await replica.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var command = new NpgsqlCommand(statement, connection, transaction))
+        {
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public Task<long> BalanceAsync(AccountId account, CancellationToken cancellationToken = default) => Db.Ledger.GetBalanceAsync(account, cancellationToken);
+
+    /// <summary>The round's escrow: null when it never had one.</summary>
+    public Task<long?> EscrowAsync(long roundId, CancellationToken cancellationToken = default) =>
+        Db.Ledger.FindBalanceAsync(AccountKind.XiDachRoundEscrow, roundId, cancellationToken);
+
+    /// <summary>The house capital: 0 when the account was never opened.</summary>
+    public Task<long> HouseCapitalAsync() => Db.ScalarAsync<long>("SELECT coalesce((SELECT balance FROM ledger.account WHERE kind = 31), 0)");
+
+    /// <summary>How many ledger transactions of this kind name the round.</summary>
+    public Task<long> TransactionsAsync(long roundId, TransactionKind kind) =>
+        Db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.XiDachRound} AND reference_id = {roundId} AND kind = {(short)kind}");
+}
+
+/// <summary>
+/// The cards a round is to see, in the order the store draws them: the deal (each hand's first card in player and hand order, the
+/// dealer's, each hand's second, the dealer's), then every card drawn after. One instance serves a whole round: every card out in
+/// it came from here, so it knows the deck the store draws from — and asserts the store drew from exactly that.
+/// </summary>
+internal sealed class ScriptedDeck(params string[] codes) : IRandomSource
+{
+    private readonly Queue<Card> _next = new(codes.Select(Card.Parse));
+    private readonly HashSet<int> _out = [];
+
+    public int Left => _next.Count;
+
+    public int NextBelow(int exclusiveMax)
+    {
+        var card = _next.Count > 0 ? _next.Dequeue() : throw new InvalidOperationException("The script has no card left.");
+        Assert.Equal(Card.Count - _out.Count, exclusiveMax);
+        var remaining = Enumerable.Range(0, Card.Count).Where(index => !_out.Contains(index)).ToList();
+        var pick = remaining.IndexOf(card.Index);
+        if (pick < 0)
+        {
+            throw new InvalidOperationException($"{card.Code} is out already.");
+        }
+
+        _out.Add(card.Index);
+        return pick;
+    }
+}

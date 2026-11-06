@@ -2435,6 +2435,157 @@ export async function getCardOperations(): Promise<Result<CardOperations>> {
   return res.ok ? { ok: true, value: (await res.json()) as CardOperations } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Sicbo's board (gid 407; game.sicbo_admin_table, V301, with what SicboResultAdmin adds by the game's rules; docs/HOP-DONG-SICBO-ADMIN.md §4): the newest round — its dice and bonus
+// only once its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding), whether its close steered it and with which lever, what it was drawn with —, the 52
+// gates with their real money, the round's people, the house's net on each of the 56 results (no bonus), sixty settled rounds, the set result waiting and the newest one.
+export interface SicboBonus {
+  gate: number
+  multiple: number
+}
+
+export interface SicboDrawn {
+  dice: number[]
+  bonus: SicboBonus | null
+}
+
+export interface SicboTable {
+  now: string
+  open: boolean
+  autoLosePercent: number
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    // Null before the close: they would say whether the drawn result has a bonus.
+    settlesAt: string | null
+    endsAt: string | null
+    dice: number[] | null
+    bonus: SicboBonus | null
+    steered: boolean
+    lever: 'set' | 'auto' | null
+    drawn: SicboDrawn | null
+    players: number
+    staked: number
+    returned: number | null
+    total?: number
+    type?: number
+    houseNet?: number
+  } | null
+  // kind: Games.Sicbo.GateKind (1 Chẵn, 2 Lẻ, 3 Tài, 4 Xỉu, 5 Đôi, 6 Bão bất kỳ, 7 Bộ ba, 8 Cặp số, 9 Một mặt, 10 Tổng); rate: "1 ăn N".
+  gates: Array<{ gate: number; name: string; kind: number; rate: number; stake: number; players: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  combos: Array<{ dice: number[]; total: number; type: number; houseNet: number }>
+  bestNet: number
+  history: Array<{
+    gn: number
+    dice: number[]
+    bonus: SicboBonus | null
+    settledAt: string
+    players: number
+    staked: number
+    returned: number
+    houseNet: number
+    total: number
+    type: number
+    steered: boolean
+    lever: 'set' | 'auto' | null
+    drawn: SicboDrawn | null
+  }>
+  pending: { gn: number | null; dice: number[]; bonus: SicboBonus | null; createdBy: string; createdAt: string; note: string | null } | null
+  // status: 1 waiting, 2 applied, 3 cancelled (reason).
+  lastOrder: {
+    gn: number | null
+    status: number
+    dice: number[]
+    bonus: SicboBonus | null
+    createdBy: string
+    createdAt: string
+    appliedAt: string | null
+    reason: string | null
+  } | null
+}
+
+export interface SicboPreview {
+  dice: number[]
+  total: number
+  type: number
+  winning: number[]
+  bonus: SicboBonus | null
+  staked: number
+  returned: number
+  houseNet: number
+}
+
+export interface SicboPeriod {
+  rolledUpDay: string | null
+  // plays: a person's round counted once per person; rounds and steered: rounds with real money (raw days only).
+  totals: { plays: number; players: number; staked: number; returned: number; rounds: number; steered: number }
+  days: Array<{ day: string; rolled: boolean; plays: number; players: number; staked: number; returned: number; rounds: number | null; steered: number | null }>
+  players: Array<{ playerId: number; username: string; name: string; effLabel: number; days: number; rounds: number; staked: number; returned: number; lastAt: string | null }>
+}
+
+export async function getSicboTable(): Promise<Result<SicboTable>> {
+  const res = await fetch('/api/admin/games/407/sicbo-table', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SicboTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getSicboPreview(dice: number[], bonus: SicboBonus | null): Promise<Result<SicboPreview>> {
+  const query = new URLSearchParams({ dice: dice.join(',') })
+  if (bonus) {
+    query.set('gate', String(bonus.gate))
+    query.set('multiple', String(bonus.multiple))
+  }
+  const res = await fetch(`/api/admin/games/407/sicbo-preview?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SicboPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getSicboBest(): Promise<Result<SicboPreview>> {
+  const res = await fetch('/api/admin/games/407/sicbo-best', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SicboPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The set result for the round taking bets: refused 409 "closed" between two rounds or in its last second, "disabled" while sign-up is open.
+export async function setSicboResult(dice: number[], bonus: SicboBonus | null, note: string | null): Promise<Result<{ gn: number | null }>> {
+  const res = await fetch('/api/admin/games/407/sicbo-result', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ dice, bonus, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearSicboResult(): Promise<Result<boolean>> {
+  const res = await fetch('/api/admin/games/407/sicbo-result', {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getSicboPeriod(from: string, to: string): Promise<Result<SicboPeriod>> {
+  const res = await fetch(`/api/admin/games/407/sicbo-period?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SicboPeriod } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // ---------------------------------------------------------------------------------------------------
 // The cc30 slot family's panel on the Mini Slot page (docs/THIET-KE-SLOT-CC30.md §9; V282, AdminCc30SlotEndpoints): its versions, a
 // game's board over business days, its auto-lose, an order for a player's next paid spin.

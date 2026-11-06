@@ -114,6 +114,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.KenoRound:
                     played.AddRange(await KenoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.XiDachRound:
+                    played.AddRange(await XiDachAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -672,6 +675,34 @@ internal static class HistoryRounds
         return rounds;
     }
 
+    // Xì Dách (game.xidach_round: Hoàng Gia 422): the gates the player bet, summed over its hands, and the dealer's hand in the game's
+    // words. Only a settled round: a refund nets to nothing, and a round nobody staked on has no bet of the player's.
+    private static async Task<List<PlayedRound>> XiDachAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, r.dealer_cards, b.gate, sum(b.amount)::bigint
+              FROM game.xidach_round AS r
+              JOIN game.xidach_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 4
+             GROUP BY r.id, r.game_id, r.gn, r.dealer_cards, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.XiDachRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "XH" + Number(round.Number),
+            Played(round, HistoryWords.XiDachGate),
+            "Nhà cái " + HistoryWords.XiDachHand(round.Faces),
+            0))];
+    }
+
     // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
     // round's code and the gate it popped on — "#RH12345 - Nổ hũ Hổ, Thắng 5,000,000"; the money is the pop's transfer.
     private static async Task<List<PlayedRound>> JackpotPopsAsync(
@@ -801,6 +832,7 @@ internal static class HistoryWords
         13 => "Blackjack",
         404 => "Xèng",      // the lobby's name for the game (available-games.json:64, ico_xeng)
         415 => "Keno",
+        422 => "Xì Dách Hoàng Gia",  // the client's own name for the game (Config3966.ts:299, USER_BLOCKED)
         // Keno's two jackpots pop under their pool's id, gid × 10 + tier (V243): game.jackpot_pop.game_id is 4156 or 4158.
         4156 or 4158 => "Keno",
         9 => "Xóc Dĩa",
@@ -1180,4 +1212,31 @@ internal static class HistoryWords
     }
 
     private static readonly string[] SingleFaces = ["NHẤT", "NHỊ", "TAM", "TỨ", "NGŨ", "LỤC"];
+
+    /// <summary>
+    /// Xì Dách's gates (V260's game.xidach_bet.gate): the main bet, the dealer's pair, the hand's pair, a cross bet — in the game's own words
+    /// ("Không Cược Tụ Chính.", Config3966.ts:298; the board draws the others).
+    /// </summary>
+    public static string XiDachGate(short gate) => gate switch
+    {
+        1 => "Tụ Chính",
+        2 => "Cái Đôi",
+        3 => "Con Đôi",
+        4 => "Đánh Biên",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Xì Dách gate is 1 to 4."),
+    };
+
+    /// <summary>A Xì Dách hand in the game's words: "Xì Bàng", "Xì Dách", "Ngũ Linh", "Quắc", or its points ("17 điểm").</summary>
+    public static string XiDachHand(short[] cards)
+    {
+        var hand = global::Games.XiDach.Hand.Of([.. cards.Select(card => new global::Games.XiDach.Card(card))]);
+        return hand.Kind switch
+        {
+            global::Games.XiDach.HandKind.DoubleAces => "Xì Bàng",
+            global::Games.XiDach.HandKind.Blackjack => "Xì Dách",
+            global::Games.XiDach.HandKind.FiveCards => "Ngũ Linh",
+            global::Games.XiDach.HandKind.Busted or global::Games.XiDach.HandKind.OverPoint => "Quắc",
+            _ => hand.Total.ToString(CultureInfo.InvariantCulture) + " điểm",
+        };
+    }
 }

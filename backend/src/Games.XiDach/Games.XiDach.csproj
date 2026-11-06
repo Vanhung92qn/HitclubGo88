@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Xì Dách's rules (the family; its first version is Hoàng Gia, gid 422), pure: no I/O, no clock, no randomness of their own
+       (CLAUDE.md §8). The random source is injected; the one used for money draws with RandomNumberGenerator. Only Platform.Core:
+       enforced by Platform.Architecture.Tests. Design: docs/THIET-KE-XI-HOANG-GIA.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

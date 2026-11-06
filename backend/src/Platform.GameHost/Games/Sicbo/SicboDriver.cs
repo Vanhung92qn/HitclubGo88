@@ -532,14 +532,40 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
             return true;
         }
 
-        if (await _store.CloseAsync(lease, round.Id, cancellationToken))
+        if (await _store.CloseAsync(lease, round.Id, _options.Schedule, cancellationToken) is { Closed: true } close)
         {
             Log.Closed(_logger, round.Gn);
             _metrics.Transition("close");
+            Said(round, close);
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>What an admin lever did at a close (docs/THIET-KE-SICBO-ADMIN.md §3.3): every lever that ran is said, steered or not.</summary>
+    private void Said(SicboRoundRecord round, SicboClose close)
+    {
+        if (close.LeverFault is { } fault)
+        {
+            Log.LeversRefused(_logger, round.Gn, fault);
+        }
+
+        if (close.Lever is not { } lever)
+        {
+            return;
+        }
+
+        var laid = $"{lever.Dice.First}-{lever.Dice.Second}-{lever.Dice.Third}{(lever.Bonus is { } bonus ? $" bonus gate {bonus.GateId} x{bonus.Multiplier}" : "")}";
+        if (lever.Steered)
+        {
+            Log.Steered(_logger, round.Gn, lever.Lever, laid);
+            _metrics.Transition("steer");
+        }
+        else
+        {
+            Log.KeptAsDrawn(_logger, round.Gn, lever.Lever, laid);
+        }
     }
 
     /// <summary>The one step due now, if any; returns how long until the next one.</summary>
@@ -804,6 +830,15 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Sicbo: round #{Gn} closed")]
         public static partial void Closed(ILogger logger, long gn);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Sicbo: round #{Gn}: the {Lever} lever laid {Laid} at the close; its MD5 opens with the dice drawn at the open")]
+        public static partial void Steered(ILogger logger, long gn, Lever lever, string laid);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Sicbo: round #{Gn}: the {Lever} lever ran; the result drawn at the open, {Laid}, is what it lays and stands")]
+        public static partial void KeptAsDrawn(ILogger logger, long gn, Lever lever, string laid);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Sicbo: round #{Gn}: the admin's levers were refused ({Fault}); the round closed on the result drawn at its open")]
+        public static partial void LeversRefused(ILogger logger, long gn, string fault);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Sicbo: round #{Gn} settled")]
         public static partial void Settled(ILogger logger, long gn);

@@ -477,6 +477,41 @@ build bằng `tools/build-web.ps1` và phát hành cùng đợt gộp Kỳ Lân.
   - Trên `https://varder4.online`: `assets/qilin_game/index.ade72.js` trùng sha256 với bản build (`a8f1c73b…`), có `DualWSURL.split("?")[0]` và `qilin_socket`; bundle Sun Rồng (`ca8357d6…`) và Thủy Cung (`9339dfee…`) không đổi.
   - Công tắc 508 vẫn ĐÓNG: chủ thử theo `docs/HUONG-DAN-THU-QILIN.md` rồi mới mở.
 
+## Xì Hoàng Gia — vá client #29: atlas mặt lá `cards.png` dựng lại từ spine nặn bài (2026-11-06, bản vá `132009c4` + commit ghi số `60c1de4c` trên nhánh `xihoanggia/client` (từ `9e3fcf69`); lead dựng lại trên #28: nhánh `release/xihoanggia-29` = `b17ca14b` trên `a56c5529` — phát hành 2026-11-06: `260759f7701e3e35 → ed9a34edea4527f3`; client `main` tua tới `b17ca14b`)
+
+Bắt buộc để chơi được (`THIET-KE-XI-HOANG-GIA.md` §10, chủ dự án duyệt cùng plan 06/11). Lỗi có sẵn 2 bên dưới: bundle `cc30-xi-hoang-gia-3966`
+có `cards.plist` (53 khung trên trang 1843 × 1843, `.meta` trỏ texture `611efdda-5bee-4a27-b4e8-dc1108b273c8@6c48a`) mà không có `cards.png` ⇒ builder
+báo `cc.SpriteAtlas is invalid`, mọi lá ở bàn, ở lịch sử và lúc nặn đều trống. Người chơi thấy khác: lá bài hiện mặt.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `132009c4` | `tools/build-xidach-cards.py` (mới) | Cắt 53 mặt lá từ `resources/spines/anim_cards/anim_nanbai.png`: skin `card_NN` của spine nặn bài (slot `cardback_squeeze`, attachment `card_front_squeeze`) cho khung N (thứ tự `CARDS_CODE`, `Config3966.ts:393`; `CardContainerItem3966.ts:75`); vùng `rotate: true` cắt h × w rồi xoay lại ¼ vòng xuôi chiều kim đồng hồ; lật gương (spine giữ mặt lá lật gương vì lúc nặn lá lật); dán vào đúng `textureRect` của `cards.plist`, khung `textureRotated` dán xoay ¼ vòng xuôi chiều | Mặt lá có sẵn trong bundle; không vẽ tay, chạy lại ra đúng ảnh đó | Kịch bản tự kiểm: cỡ khung = cỡ vùng (128 × 172), không khung nào chồng nhau / ra ngoài trang; `--check` so điểm ảnh với ảnh đã commit. Bảng 53 khung cắt lại như Creator vẽ: A♥…K♥, A♦…K♦, A♣…K♣, A♠…K♠, mặt sau — chữ xuôi, không lá nào nằm ngang. Chiều xoay đối chứng bằng `number.plist` của Kim Tài (có ảnh): khung xoay đọc xuôi khi Creator xoay ngược chiều kim đồng hồ |
+| 2 | `132009c4` | `assets/cc30-xi-hoang-gia-3966/resources/images/main_ui/PackAtlas/cards/cards.png` (+ `.meta`) | Ảnh do kịch bản sinh; `.meta` theo khuôn `number.png.meta` của Kim Tài, mang ĐÚNG uuid `611efdda-…` + sub-asset `6c48a` mà `cards.plist.meta` đã trỏ | Không đổi uuid nào; `cards.plist(.meta)` giữ nguyên | `.meta` không CR, không BOM (`.gitattributes` của repo client: `* -text`) |
+
+Atlas này vẽ gì (đọc từ scene/prefab): chồng bài chia cạnh nhà cái (`R3966L.scene`, `CardManager3966-public/private` → `dealCardBG`) và **mọi lá
+của popup lịch sử** (`PopupHistory3966.prefab`, 108 tham chiếu; `CardContainerItem3966.updateCard` lấy khung theo `CARDS_CODE.indexOf`). Lá trên
+bàn vẽ bằng skin spine (`CardItem3966.changeCard` → `coreAnim.setSkin`) nên vốn đã hiện — thiếu atlas thì chồng bài và popup lịch sử trống.
+
+Build: worktree `H:\client-xihoanggia` (nhánh `xihoanggia/client` trên `9e3fcf69` — bản đang phục vụ, vá #27), `library/` chép từ `H:\client-sr27`
+(cùng commit), `tools/build-web.ps1` — 932 s; `build-info.json`: `132009c4`, `dirty: false`. Nhật ký builder: **hết** `cc.SpriteAtlas is invalid`
+của `cards.plist` (bản `9e3fcf69`: 1 dòng); còn 4 dòng "Get Serialized JSON … failed" có sẵn ở bản `9e3fcf69` (cũng 4 dòng), không dính lá bài.
+`cards.plist.meta` được editor ghi lại đủ 53 khung con trong lúc nhập — tác dụng phụ, KHÔNG commit (`git checkout --`), như lỗi có sẵn 4. Texture có
+trong bản build: `assets/cc30-xi-hoang-gia-3966/native/61/611efdda-5bee-4a27-b4e8-dc1108b273c8.465a2.png`. Bản build: `H:\client-xihoanggia\build\web-mobile`.
+
+Kiểm bằng client thật (`e2e/xihoanggia-local.mjs` + `e2e/xihoanggia-flow.mjs` của repo server, máy này, DB riêng): **PASS 54/54** — sảnh 6 bàn,
+bàn chung 2 ván (một ván mất mạng giữa chừng rồi tự nối lại `glt → mst`), bàn solo ("Bắt đầu"), atlas có 53 khung ở mỗi ván, **popup lịch sử
+hiện đúng các lá của ván vừa quyết toán** (tên khung = mã lá trong DB), tiền khớp DB và sổ cái, không lỗi trang, không 5xx, không 404 ảnh lá.
+Ảnh chụp: bàn lúc rút (lá có mặt, nhà cái úp mặt sau), popup lịch sử (K♥ J♠ 20 · 5♠ 6♦ 9♠ 20, hoà, cược chính 1K → 0).
+
+Lead cấp số **#29** (2026-11-06; #28 là vá Kỳ Lân); lead cherry-pick lên client `main` lúc phát hành. Cách thử sau phát hành: vào Xì Hoàng Gia, chơi một ván, mở menu → "Lịch sử": các lá của ván hiện mặt.
+
+- **Phát hành (lead, 2026-11-06):** chủ dự án "Gộp + deploy + vá #29".
+  - Bản build của làn nằm trên `9e3fcf69` (thiếu #28) ⇒ lead cherry-pick `132009c4` + `60c1de4c` lên `a56c5529` (worktree `H:\client-sr27`, nhánh `release/xihoanggia-29` = `b17ca14b`), không xung đột.
+  - Build 556 s, `build-info.json`: `b17ca14b`, `dirty: false`. Nhật ký builder: 0 `cc.SpriteAtlas is invalid`, 0 "Get Serialized JSON". Editor ghi lại `cards.plist.meta` lúc nhập (mục 4 dưới) — trả về bằng `git checkout --`, không commit.
+  - `tools/vps.sh client … --without-staging --by owner`: 9 object mới.
+  - Trên `https://varder4.online`, trùng sha256 với bản build: `cc30-xi-hoang-gia-3966/native/61/611efdda-….465a2.png` (`70bdd2c7…`), `cc30-xi-hoang-gia-3966/index.a4a4a.js`; bundle Kỳ Lân (`a8f1c73b…`), Sun Rồng (`ca8357d6…`), Thủy Cung (`9339dfee…`) không đổi.
+  - Công tắc 422 vẫn ĐÓNG: chủ thử theo `THIET-KE-XI-HOANG-GIA.md` §17 rồi mới mở.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

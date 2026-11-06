@@ -1,0 +1,474 @@
+using System.Text.Json.Nodes;
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.XiDach;
+using Platform.Infrastructure.Hosting;
+using Platform.Protocol.Cc30;
+using Platform.Protocol.XiDach;
+
+namespace Platform.GameHost.Games.XiDach;
+
+/// <summary>
+/// Tells each socket at a Xì Dách table what it sees there (docs/THIET-KE-XI-HOANG-GIA.md §3): every game host runs one — whichever host took
+/// a command and whichever drives, the database is the truth. Every <see cref="Tick"/>, or at once when this host has just written
+/// (<see cref="Wake"/>), it reads the counters of the tables its sockets watch; a table whose counter moved, or whose next seeable moment has
+/// come (a dealer's step, a phase), is read whole, and each of its sockets is told its own view — the whole state, versioned, with what
+/// changed since its last frame. It also keeps its watchers' seats alive.
+/// </summary>
+internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposable
+{
+    public static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>How often a watched seat is told alive: well within <see cref="XiDachRoundStore.SeatKept"/>.</summary>
+    public static readonly TimeSpan TouchEvery = TimeSpan.FromSeconds(10);
+
+    /// <summary>Chat lines a table keeps for a <c>get-chat-history</c>.</summary>
+    public const int ChatKept = 40;
+
+    private readonly XiDachRoundStore _store;
+    private readonly ILedgerAccounts _ledger;
+    private readonly DatabaseWork _database;
+    private readonly Cc30Clock _clock;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private readonly LogThrottle _failures;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Lock _gate = new();
+    private readonly Dictionary<long, HashSet<XiDachWatch>> _watches = [];
+    private readonly Dictionary<long, long> _seq = [];
+    private readonly Dictionary<long, DateTimeOffset> _next = [];
+    private readonly Dictionary<long, Queue<JsonObject>> _chat = [];
+    private readonly SemaphoreSlim _wake = new(0, 1);
+    private Task? _loop;
+    private Task? _supervised;
+    private int _disposed;
+    private long _touchDue;
+
+    public XiDachNarrator(XiDachRoundStore store, ILedgerAccounts ledger, DatabaseWork database, Cc30Clock clock, TimeProvider time, ILogger<XiDachNarrator> logger)
+    {
+        _store = store;
+        _ledger = ledger;
+        _database = database;
+        _clock = clock;
+        _time = time;
+        _logger = logger;
+        _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
+    }
+
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        _loop = NarrateAsync(_stop.Token);
+        _supervised = BackgroundLoops.SuperviseAsync("Xi Dach's narrator", _stop.Token, _loop);
+        return base.StartAsync(cancellationToken);
+    }
+
+    /// <summary>Tells the tables until the host is disposed: the sockets still open through the drain still play.</summary>
+    public override Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
+        await _stop.CancelAsync();
+        if (_loop is { } loop)
+        {
+            await loop.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        _stop.Dispose();
+        _wake.Dispose();
+        Dispose();
+    }
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => _supervised ?? Task.CompletedTask;
+
+    /// <summary>A socket watches a table from now on; it was sent its first state with the answer that seated it.</summary>
+    public void Watch(XiDachWatch watch)
+    {
+        ArgumentNullException.ThrowIfNull(watch);
+        lock (_gate)
+        {
+            if (!_watches.TryGetValue(watch.TableId, out var watches))
+            {
+                _watches[watch.TableId] = watches = [];
+            }
+
+            watches.Add(watch);
+        }
+    }
+
+    /// <summary>The socket left the table, or ended.</summary>
+    public void Unwatch(XiDachWatch watch)
+    {
+        ArgumentNullException.ThrowIfNull(watch);
+        lock (_gate)
+        {
+            if (_watches.TryGetValue(watch.TableId, out var watches) && watches.Remove(watch) && watches.Count == 0)
+            {
+                _watches.Remove(watch.TableId);
+                _seq.Remove(watch.TableId);
+                _next.Remove(watch.TableId);
+            }
+        }
+    }
+
+    /// <summary>A player's balances moved (<see cref="XiDachGame.Offer"/>): the watches of that player show them from their next frame.</summary>
+    public void Offer(PlayerBalances balances)
+    {
+        lock (_gate)
+        {
+            foreach (var watch in _watches.Values.SelectMany(watches => watches).Where(watch => watch.PlayerId == balances.PlayerId))
+            {
+                watch.Wallet = balances.Gold;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A chat line of a public table - <c>chat-message</c> on its channel ({senderName, content "&lt;id&gt;:::&lt;text&gt;", groupId, av}, as the other
+    /// cc30 games'; PUB:869-891) - under its writer's id: kept for the next <c>get-chat-history</c>, and queued, encoded once, to every socket of
+    /// this host at the table. Like theirs, the chat is this host's: a line reaches the sockets of the host that tells it.
+    /// </summary>
+    public void Chat(long tableId, long writerId, string writerName, string text)
+    {
+        ArgumentNullException.ThrowIfNull(writerName);
+        ArgumentException.ThrowIfNullOrEmpty(text);
+        var wireTable = XiDachWire.TableId(tableId);
+        var line = new JsonObject
+        {
+            ["senderName"] = writerName,
+            ["content"] = writerId.ToString(System.Globalization.CultureInfo.InvariantCulture) + Cc30Wire.ChatIdSeparator + text,
+            ["groupId"] = wireTable,
+            ["av"] = Cc30Rest.AvatarOf(writerId),
+        };
+        XiDachWatch[] watches;
+        lock (_gate)
+        {
+            if (!_chat.TryGetValue(tableId, out var kept))
+            {
+                _chat[tableId] = kept = new Queue<JsonObject>(ChatKept);
+            }
+
+            if (kept.Count == ChatKept)
+            {
+                kept.Dequeue();
+            }
+
+            kept.Enqueue(line);
+            watches = _watches.TryGetValue(tableId, out var found) ? [.. found] : [];
+        }
+
+        var space = Cc30Wire.NamespaceOf(XiDachWire.TableChannel(wireTable));
+        var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
+            Cc30Session.NewId(), Cc30Wire.SendChat, Cc30Wire.Presence, _clock.NowMilliseconds, XiDachWire.ServiceId, Cc30Session.NewId(), line, Cc30Session.MessageVersion));
+        Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(space, json)];
+        foreach (var watch in watches)
+        {
+            watch.Socket.SendChannel(space, group);
+        }
+    }
+
+    /// <summary>The lines a table keeps, oldest first, each a copy.</summary>
+    public JsonArray ChatHistory(long tableId)
+    {
+        lock (_gate)
+        {
+            return _chat.TryGetValue(tableId, out var kept) ? [.. kept.Select(line => line.DeepClone())] : [];
+        }
+    }
+
+    /// <summary>This host has just committed something at a table: tell it now, not at the next tick. Never waits or throws.</summary>
+    public void Wake()
+    {
+        try
+        {
+            if (_wake.CurrentCount == 0)
+            {
+                _wake.Release();
+            }
+        }
+        catch (Exception ex) when (ex is SemaphoreFullException or ObjectDisposedException)
+        {
+            // Already woken, or the host is ending: the tick tells it.
+        }
+    }
+
+    private async Task NarrateAsync(CancellationToken stop)
+    {
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                try
+                {
+                    await TellAsync(stop);
+                }
+                catch (Exception ex) when (!stop.IsCancellationRequested)
+                {
+                    if (_failures.TryWrite(out var heldBack))
+                    {
+                        if (DatabaseWork.IsTransient(ex))
+                        {
+                            Log.Unavailable(_logger, DatabaseWork.Describe(ex), heldBack);
+                        }
+                        else
+                        {
+                            Log.TellFailed(_logger, ex, heldBack);
+                        }
+                    }
+                }
+
+                await WaitForWakeOrTickAsync(stop);
+            }
+        }
+        catch (Exception) when (stop.IsCancellationRequested)
+        {
+            // The host ends.
+        }
+    }
+
+    private async Task WaitForWakeOrTickAsync(CancellationToken stop)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var tick = Task.Delay(Tick, _time, linked.Token);
+        var woken = _wake.WaitAsync(linked.Token);
+        await Task.WhenAny(tick, woken);
+        await linked.CancelAsync();
+        await Task.WhenAll(tick, woken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
+
+    /// <summary>One look at the watched tables: each one moved or due is read whole and told to its sockets.</summary>
+    internal async Task TellAsync(CancellationToken stop)
+    {
+        long[] tables;
+        lock (_gate)
+        {
+            tables = [.. _watches.Keys];
+        }
+
+        if (tables.Length == 0)
+        {
+            return;
+        }
+
+        var (seqs, clock) = await _database.BackgroundAsync(token => _store.ReadSeqsAsync(tables, token), stop);
+        foreach (var table in tables)
+        {
+            bool due;
+            lock (_gate)
+            {
+                due = !seqs.TryGetValue(table, out var seq) || !_seq.TryGetValue(table, out var told) || told != seq
+                      || (_next.TryGetValue(table, out var next) && next <= clock);
+            }
+
+            if (due)
+            {
+                await TellTableAsync(table, stop);
+            }
+        }
+
+        if (_time.GetTimestamp() >= _touchDue)
+        {
+            _touchDue = _time.GetTimestamp() + (long)(TouchEvery.TotalSeconds * _time.TimestampFrequency);
+            long[] players;
+            lock (_gate)
+            {
+                players = [.. _watches.Values.SelectMany(watches => watches).Select(watch => watch.PlayerId).Distinct()];
+            }
+
+            await _database.BackgroundAsync(
+                async token =>
+                {
+                    await _store.TouchSeatsAsync(players, token);
+                    return true;
+                },
+                stop);
+        }
+    }
+
+    /// <summary>Reads the table and tells every socket watching it its own view; remembers when it should look again.</summary>
+    internal async Task TellTableAsync(long tableId, CancellationToken stop)
+    {
+        var read = await _database.BackgroundAsync(token => _store.ReadTableAsync(tableId, token), stop);
+        if (read is null)
+        {
+            return;
+        }
+
+        XiDachWatch[] watches;
+        lock (_gate)
+        {
+            watches = _watches.TryGetValue(tableId, out var found) ? [.. found] : [];
+            _seq[tableId] = read.Table.Seq;
+            if (read.Round is { } round && XiDachTimeline.Of(round).NextChange(read.Clock) is { } next)
+            {
+                _next[tableId] = next;
+            }
+            else
+            {
+                _next.Remove(tableId);
+            }
+        }
+
+        var wallets = await WalletsAsync(read, stop);
+        foreach (var watch in watches)
+        {
+            watch.Tell(read, read.Clock, wallets);
+        }
+    }
+
+    /// <summary>The wallets of everyone at a public table, as one read saw them (their lines show them); none for a solo table.</summary>
+    internal async Task<IReadOnlyDictionary<long, long>> WalletsAsync(XiDachTableRead read, CancellationToken stop)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        if (read.Table.Solo)
+        {
+            return new Dictionary<long, long>();
+        }
+
+        var players = read.Seats.Select(seat => seat.PlayerId).Concat(read.Round?.Positions.Select(position => position.PlayerId) ?? []).Distinct().ToArray();
+        if (players.Length == 0)
+        {
+            return new Dictionary<long, long>();
+        }
+
+        var balances = await _database.BackgroundAsync(token => _ledger.ReadPlayerBalancesAsync(players, token), stop);
+        return balances.ToDictionary(balance => balance.PlayerId, balance => balance.Gold);
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Xi Dach's narrator could not reach the database: {Reason}; it looks again at the next tick ({HeldBack} held back)")]
+        public static partial void Unavailable(ILogger logger, string reason, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Xi Dach's narrator failed to tell a table; it looks again at the next tick ({HeldBack} held back)")]
+        public static partial void TellFailed(ILogger logger, Exception exception, long heldBack);
+    }
+}
+
+/// <summary>
+/// One socket at one Xì Dách table: who it is, and the state it was last sent — so that every frame is told once, in order, with what changed
+/// since the one before (<c>le</c>). A command's answer and the narrator's frames go through <see cref="Tell"/> alike; a solo table's state
+/// or a public table's, by the table read.
+/// </summary>
+internal sealed class XiDachWatch(Cc30Session socket, long tableId, XiDachViewer viewer)
+{
+    private static readonly IReadOnlyDictionary<long, long> NoWallets = new Dictionary<long, long>();
+    private readonly Lock _sending = new();
+    private object? _last;
+    private string? _lastBytes;
+    private DateTimeOffset _toldRead = DateTimeOffset.MinValue;
+    private XiDachViewer _viewer = viewer;
+
+    public long TableId { get; } = tableId;
+
+    public long PlayerId { get; } = viewer.PlayerId;
+
+    public Cc30Session Socket => socket;
+
+    /// <summary>The player as its frames show it: its wallet as last read or offered, its "chống non" setting.</summary>
+    public XiDachViewer Viewer
+    {
+        get
+        {
+            lock (_sending)
+            {
+                return _viewer;
+            }
+        }
+
+        set
+        {
+            lock (_sending)
+            {
+                _viewer = value;
+            }
+        }
+    }
+
+    /// <summary>The player's wallet as last read or offered: what its own line shows.</summary>
+    public long Wallet
+    {
+        get => Viewer.Wallet;
+        set
+        {
+            lock (_sending)
+            {
+                _viewer = _viewer with { Wallet = value };
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tells the socket its view of <paramref name="read"/> at <paramref name="now"/>: as <paramref name="eventName"/> naming
+    /// <paramref name="commandId"/> when it answers a command (always sent), otherwise only when it differs from the last frame.
+    /// </summary>
+    public void Tell(XiDachTableRead read, DateTimeOffset now, IReadOnlyDictionary<long, long>? wallets = null, string eventName = XiDachWire.StateUpdated, string? commandId = null) =>
+        Tell(read, now, wallets, eventName, commandId, wrap: null);
+
+    /// <summary>
+    /// As <see cref="Tell(XiDachTableRead, DateTimeOffset, IReadOnlyDictionary{long, long}?, string, string?)"/>, the state put inside
+    /// <paramref name="wrap"/>'s frame — a <c>jtr</c> or an <c>mst</c> carries the player's state beside the table — and always sent.
+    /// </summary>
+    public void Tell(
+        XiDachTableRead read,
+        DateTimeOffset now,
+        IReadOnlyDictionary<long, long>? wallets,
+        string eventName,
+        string? commandId,
+        Func<JsonObject, XiDachPhase, JsonNode>? wrap)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        lock (_sending)
+        {
+            // A narrator's frame from a read older than one already told — a command's answer read after it and told first — would take the
+            // table back: not sent (review 2026-11-06, L3). A command's answer always goes: its command waits for it.
+            if (commandId is null && wrap is null && read.Clock < _toldRead)
+            {
+                return;
+            }
+
+            var seen = _viewer;
+            object state;
+            string bytes;
+            JsonObject? events;
+            XiDachPhase phase;
+            Func<long, JsonObject> frame;
+            if (read.Table.Solo)
+            {
+                var solo = XiDachSoloView.Build(read, seen, now);
+                state = solo;
+                bytes = XiDachFrames.SoloState(solo, null).ToJsonString();
+                events = XiDachSoloEvents.Between(_last as XiDachSoloState, solo, read, seen, now);
+                phase = PhaseOf(solo.Phase, solo.PhaseStarts, solo.PhaseEnds);
+                frame = version => XiDachFrames.SoloState(solo with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
+            }
+            else
+            {
+                var table = XiDachPublicView.Build(read, seen, wallets ?? NoWallets, now);
+                state = table;
+                bytes = XiDachFrames.PublicState(table, null).ToJsonString();
+                events = XiDachPublicView.Events(_last as XiDachPublicState, table, read, seen, now);
+                phase = PhaseOf(table.Phase, table.PhaseStarts, table.PhaseEnds);
+                frame = version => XiDachFrames.PublicState(table with { Version = version, Events = events?.DeepClone().AsObject() }, wrap is null ? commandId : null);
+            }
+
+            if (commandId is null && wrap is null && bytes == _lastBytes)
+            {
+                return;
+            }
+
+            socket.SendVersioned(eventName, XiDachWire.ServiceId, version => wrap is null ? frame(version) : wrap(frame(version), phase));
+            _last = state;
+            _lastBytes = bytes;
+            _toldRead = read.Clock > _toldRead ? read.Clock : _toldRead;
+        }
+    }
+
+    private static XiDachPhase PhaseOf(int number, long starts, long ends) =>
+        new(number, DateTimeOffset.FromUnixTimeMilliseconds(starts), DateTimeOffset.FromUnixTimeMilliseconds(ends));
+}

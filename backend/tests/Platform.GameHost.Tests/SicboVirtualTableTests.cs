@@ -228,7 +228,7 @@ public sealed class SicboVirtualTableTests
             {
                 var round = new SicboRoundRecord(
                     id, id, SicboRoundStatus.Settled, 1_000, RoundSchedule.Measured.TimesFrom(Evening, false), null, null, null,
-                    new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('a', Commitment.KeyLength)));
+                    new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
                 table.Shown.Begin(round, round.Times.Betting);
                 var seats = table.Room.Seats().Where(seat => seat.PlayerId != PlayerId).Select(seat => seat.PlayerId).ToHashSet();
                 Assert.Equal(SicboRoom.SeatCount - players, seats.Count);
@@ -310,7 +310,7 @@ public sealed class SicboVirtualTableTests
             {
                 var round = new SicboRoundRecord(
                     id, id, SicboRoundStatus.Settled, 1_000, RoundSchedule.Measured.TimesFrom(start.AddMinutes(id), false), null, null, null,
-                    new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('a', Commitment.KeyLength)));
+                    new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
                 table.Shown.Begin(round, round.Times.Betting);
                 var present = table.Crowd.GuestsAt(round.Id, round.Times.Opens, 1);
                 shortRounds += present.Candidates.Count < SicboRoom.SeatCount ? 1 : 0;
@@ -385,7 +385,7 @@ public sealed class SicboVirtualTableTests
         {
             var round = new SicboRoundRecord(
                 id, id, SicboRoundStatus.Settled, 1_000, RoundSchedule.Measured.TimesFrom(Evening, false), null, null, null,
-                new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('a', Commitment.KeyLength)));
+                new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
             table.Shown.Begin(round, round.Times.Betting);
             foreach (var guest in table.Room.Guests())
             {
@@ -481,7 +481,7 @@ public sealed class SicboVirtualTableTests
         null,
         null,
         null,
-        new RoundDraw(dice, bonus, new string('a', Commitment.KeyLength)));
+        new RoundDraw(dice, bonus, new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
 
     /// <summary>A winning gate's return on <paramref name="gate"/> per coin: its rate, times the bonus on it.</summary>
     private static long Times(SicboRoundRecord round, int gate) =>

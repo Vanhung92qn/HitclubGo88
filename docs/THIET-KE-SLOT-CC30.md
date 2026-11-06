@@ -362,7 +362,9 @@ Theo `TINH-NANG-CHO-PHEP.md`: ghi sổ như lượt thường, chỉ đổi kế
   thì V231), thêm nhánh kiểu 25: phiên xong quá 30 ngày đi cùng các bước và giao dịch; mỗi game giữ phiên mới nhất; hũ ở lại.
   `report.round_positions`: `staked` = tiền thật rời ví — cược trừ tiền lượt trả tiền trả, vì giao dịch lượt đó trừ ví **ròng một
   bút toán** (như Mini Slot, V170); `won`/`lost` = ròng cả phiên (mọi tiền trả − cược), như mọi nhánh khác. *Khi làm:* V281 dựng bằng
-  kịch bản từ V291 (dấu cao nhất trên origin/main lúc làm); diff với V291 chỉ gồm nhánh kiểu 25. Nén xoá lệnh admin đã áp, các bước,
+  kịch bản từ V291 (dấu cao nhất trên origin/main lúc làm); diff với V291 chỉ gồm nhánh kiểu 25. *Bước K (gộp `origin/main` 609b7a8):*
+  dựng lại trên **V261** (Xì Dách, dấu `125000`, chạy sau V291) bằng `git merge-file --diff3` (gốc V291): CHECK có 23, 25, 26; bốn hàm
+  có nhánh cc30 cạnh `xidach_round` và `qilin_round` (`sweep_orphan_escrows` không cần: kiểu 25 không ký quỹ). Nén xoá lệnh admin đã áp, các bước,
   rồi phiên. `ledger_compactor`, `admin_board_reader` đọc theo cột, **không bao giờ `state`** (hũ trúng và thứ tự lật Thiên Kiếp rút
   sẵn — như lá kế của Trên Dưới, V181). Ranh giới đã biết: sau nén, khoá chống trùng của bước đi cùng phiên; một `ng` gửi lại sau 30
   ngày sẽ là lượt mới — client chỉ gửi lại trong lúc chờ (vài giây), nên không xảy ra thực tế.

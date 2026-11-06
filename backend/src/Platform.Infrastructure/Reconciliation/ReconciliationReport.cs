@@ -611,6 +611,35 @@ public enum ReconciliationCheck
     /// </summary>
     QilinPopSharedEveryWalletOnItsGate,
 
+    /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
+    XiDachEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Xì Dách round's escrow, its bets and its positions hold the same stakes.</summary>
+    XiDachLiveRoundEscrowHoldsItsStakes,
+
+    /// <summary>Every Xì Dách position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    XiDachPositionsEqualTheirBets,
+
+    /// <summary>
+    /// The ledger moved each player of a Xì Dách round as its row says: debited its stake — and, settled, what a double loss asked beyond what
+    /// came back — credited what came back beyond that; refunded, its stake; live, nothing.
+    /// </summary>
+    XiDachRoundPaidEachPlayerItsNet,
+
+    /// <summary>No Xì Dách round is still live past its next step and the grace: its stakes would sit in its escrow.</summary>
+    XiDachGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Xì Dách round settled lately stores — what came back, what a double loss asked on top — is what the rules give for its
+    /// stored cards and bets, its dealer's turn played again from the stored cards: only this check says whether the stored results are the cards'.
+    /// </summary>
+    XiDachRoundGotWhatItsCardsSay,
+
+    /// <summary>
+    /// A Xì Dách position whose double loss was paid short (extra_paid &lt; extra_due) left its player's wallet at 0: the settlement took what there was
+    /// (docs/THIET-KE-XI-HOANG-GIA.md §6 M7, §9).
+    /// </summary>
+    XiDachShortDoubleLossLeftTheWalletEmpty,
     /// <summary>
     /// Each step of a cc30 slot session that moved money did it in its own transaction (key cc30slot:session:version), exactly as its
     /// row says on the main account and on its game's pools of its bet level, and on no other account but the house; a step that
@@ -664,6 +693,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BlackjackGameKeepsItsSchedule
         or ReconciliationCheck.XengGameKeepsItsSchedule
         or ReconciliationCheck.KenoGameKeepsItsSchedule
+        or ReconciliationCheck.XiDachGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

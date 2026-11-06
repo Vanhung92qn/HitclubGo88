@@ -341,6 +341,7 @@ public sealed partial class LedgerReconciler(
     // pause is never told:
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
+    // Xì Dách's rounds (V260) are rows of game.xidach_round.
     private static readonly string ClosedSwitchSql = $$"""
         SELECT s.game_id::bigint,
                format('game %s has been closed by its switch for %s — by %s, at %s%s; it opens no round until it is opened again (game-switch %s open)',
@@ -364,7 +365,8 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.qilin_round AS ql WHERE ql.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.keno_round AS kn WHERE kn.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id)
-                OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id))
+                OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.xidach_round AS xd WHERE xd.game_id = s.game_id))
          ORDER BY s.game_id
          LIMIT $1
         """;
@@ -724,6 +726,21 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectKenoResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.KenoPopSharedEveryWinningTicket, KenoPopTicketsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Xì Dách (LedgerReconciler.XiDach.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachEndedRoundEscrowIsEmpty, XiDachEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachLiveRoundEscrowHoldsItsStakes, XiDachLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachPositionsEqualTheirBets, XiDachPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachRoundPaidEachPlayerItsNet, XiDachRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGameKeepsItsSchedule, XiDachScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectXiDachResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachShortDoubleLossLeftTheWalletEmpty, XiDachShortfallSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
