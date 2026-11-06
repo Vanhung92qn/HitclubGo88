@@ -1,0 +1,40 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Games.Slots.Cc30;
+using Platform.Infrastructure.Games.Slots.Cc30;
+
+namespace Platform.GameHost.Games.Slots.Cc30;
+
+/// <summary>
+/// One version's frames (docs/HOP-DONG-SLOT-CC30.md §3–§11): what its client reads of a step, of a resumed session and of its join.
+/// A frame is built from what the store keeps of a step alone (<see cref="Cc30SlotPlayed"/>, its <see cref="Cc30SlotPlayed.Shown"/>),
+/// so the frame of a command sent again, or of a glt, is the frame the command got the first time.
+/// </summary>
+internal interface ICc30SlotFrames
+{
+    /// <summary>The join's <c>exD</c>: the bets the client offers (<c>mb</c>, <c>eb</c>) and whatever else the version's join tells.</summary>
+    JsonObject Extend();
+
+    /// <summary>A step as <c>state-updated</c> carries it, and as a glt's <c>state-pushed</c> does with its <c>cIdt</c>.</summary>
+    JsonObject Step(Cc30SlotPlayed played, string userId);
+
+    /// <summary>An open session as the join's <c>&lt;userId&gt;</c> carries it: the client resumes it (GSS:877).</summary>
+    JsonObject Resume(Cc30OpenSession open, string userId);
+}
+
+/// <summary>What every version's frames write alike.</summary>
+internal static class Cc30SlotFrame
+{
+    /// <summary>The bet levels as <c>mb</c> carries them: "key;value" joined by commas; the client keys each by its first character (DIR:404-416).</summary>
+    public static string Ladder(IReadOnlyList<long> values) =>
+        string.Join(',', values.Select((value, at) => string.Create(CultureInfo.InvariantCulture, $"{at + 1};{value}")));
+
+    /// <summary>A pool's key in the client's jackpots (Jackpot.ts:117-120): service, bet key and tier.</summary>
+    public static string PoolKey(string serviceId, int betLevel, JackpotTier tier) =>
+        string.Create(CultureInfo.InvariantCulture, $"{serviceId}_{betLevel}_{JackpotTiers.Name(tier)}");
+
+    /// <summary>An amount as a pay line or a step's pool carries it in text: whole coins written plainly, a pay line's with two decimals.</summary>
+    public static string Amount(long amount) => amount.ToString(CultureInfo.InvariantCulture);
+
+    public static string Decimals(long amount) => amount.ToString("0.00", CultureInfo.InvariantCulture);
+}

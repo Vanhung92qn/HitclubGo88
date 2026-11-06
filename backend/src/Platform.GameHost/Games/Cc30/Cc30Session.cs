@@ -230,7 +230,9 @@ internal sealed partial class Cc30Session : ICc30Protocol
             return RenewTokenAsync(stop);
         }
 
-        if (request.Data is not JsonObject data || !_tokens.Accepts(Text(data, "token")))
+        // The slot family's GameStateManager names its keys short: tkn, sId, cId (MsgSendMapping; docs/HOP-DONG-SLOT-CC30.md §2.1).
+        // Read only where the long one is absent: a request of the BT family names the long ones, and reads as it always has.
+        if (request.Data is not JsonObject data || !_tokens.Accepts(Text(data, "token") ?? Text(data, "tkn")))
         {
             // Not the client's (it names its token on every request, BGS:580-612), or another login's token on this socket.
             Log.Dropped(_logger, request.Event);
@@ -239,8 +241,8 @@ internal sealed partial class Cc30Session : ICc30Protocol
 
         // The player's client asked something: the host keeps renewing its token while it does (Cc30Tokens.ActivityWindow).
         _tokens.Acted();
-        var commandId = Text(data, "commandId");
-        var serviceId = Text(data, "serviceId");
+        var commandId = Text(data, "commandId") ?? Text(data, "cId");
+        var serviceId = Text(data, "serviceId") ?? Text(data, "sId");
         if ((request.Event, serviceId) == (Cc30Wire.StateRequest, Cc30Wire.WalletServiceId))
         {
             return WalletAsync(commandId, stop);
@@ -310,6 +312,13 @@ internal sealed partial class Cc30Session : ICc30Protocol
 
         return true;
     }
+
+    /// <summary>
+    /// Keeps <paramref name="token"/> answered for the socket's life, beside the newest and the one before it: a game whose client
+    /// reads its token once and names it in every request after (the slot family's GameStateManager, gameStateSlot.ts:381, 742)
+    /// pins it at its join, so the host may renew the socket's token for the lobby's popups without leaving that client behind.
+    /// </summary>
+    public void PinToken(string token) => _tokens.Pin(token);
 
     /// <summary>A renewal on the host's own schedule: a failure (the database) is logged, and the next period tries again.</summary>
     private async Task<bool> RenewOnScheduleAsync(CancellationToken stop)

@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước E1–E2 (cổng cc30 nhận khoá rút gọn, token được giữ; khung Na Tra khớp 28 khung ghi thật)
+
+- **E1 — cổng cc30 dùng chung** (`Platform.GameHost/Games/Cc30/`, 🔴 báo lead: sửa tệp đang chạy production của năm game):
+  - `Cc30Session.HandleAsync` đọc `tkn`/`cId`/`sId` **chỉ khi** thiếu `token`/`commandId`/`serviceId`. Lệnh họ BT luôn mang khoá dài nên đi y như
+    cũ.
+  - `Cc30Tokens.Pin` + `Cc30Session.PinToken`: socket nhận thêm token client slot đã chụp lúc `jg` (`gameStateSlot.ts:381, 742`), suốt đời
+    socket. Nhờ đó ghế slot gia hạn token theo lịch như mọi ghế (popup REST cần token mới) mà không bỏ rơi client slot.
+  - Chỉ giữ token socket đang nhận; giữ lần đầu là giữ luôn.
+  - Kiểm: 100 bài có sẵn của Sicbo, Baccarat, Roulette, Keno, Xèng (cổng), `Cc30TokensTests`, `Cc30CodecTests`, `Cc30RoutingTests` xanh
+    **không sửa bài nào** (16 phút); `Cc30SlotTokenTests` 3/3.
+- **E2 — khung:** `Platform.Protocol/Slots/Cc30SlotWire.cs` (tên ô, mã lỗi), `Platform.GameHost/Games/Slots/Cc30/ICc30SlotFrames.cs`,
+  `…/Slots/NaTra/NaTraFrames.cs`, `Platform.Infrastructure/Games/Slots/Cc30/Cc30SlotPoolReader.cs` (hũ để hiển thị).
+- **Khung vàng:** `NaTraFramesTests` đọc từng khung trong 5 phiên ghi thật để biết nó đã rút gì, chạy lại qua `NaTraGame`, dựng khung bằng
+  `NaTraFrames`. Kết quả **28/28 khung trùng từng ô, từng giá trị**: đủ ô, không thừa ô, số tiền hũ kiểu Java (`1.00000132E9`) so theo giá trị.
+  Khung ghi thật nhúng trong `NaTraRecordedFrames.cs`, đã lọc ô riêng của chơi thử.
+- **Đột biến:** M10 gửi `isF` dạng boolean ⇒ cả 5 phiên đỏ; đã khôi phục.
+- **Đọc từ client cho bước E3:**
+  - `_fireEventJoinGameResult` chỉ mở kênh hũ `gCN` và `presence-<sId>-notify`, và dựng lại phiên dở khi `<userId>.isF` = "F".
+  - `_newGameMode` chọn Đại Chiến hay Luyện Công theo `opt` của phiên ⇒ khung dựng lại phải mang `opt`.
+  - `state-pushed` khớp bằng `cIdt`.
+  - Màn thắng lớn chỉ hiện khi có `wt` (BIG/MEGA/SUPER theo `bwc` 10/20/30 lần tổng cược).
+  - Bộ đếm `exTkn` của client không bao giờ chạy (chú thích của `Cc30Tokens`).
+- **Tiếp:** E3 (ghế/game slot trên cổng, đẩy hũ `jud`, đăng ký host, kiểm qua socket thật).
+
 ## 2026-11-06 — Slot cc30: Na Tra bước D (kho phiên `Cc30SlotSessionStore`: lượt trả tiền, bước sau, hũ, chống trùng)
 
 - **Tệp:**
