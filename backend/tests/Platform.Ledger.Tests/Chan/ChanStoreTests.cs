@@ -186,8 +186,12 @@ public sealed class ChanStoreTests(PostgresFixture fixture)
         Assert.Equal(houseBefore + 80, await world.HouseRakeAsync(Ct));
         Assert.Empty(await world.Store.ReadDueAsync(Ct));
 
-        // The table remembers: the owner won and called right — his streak (Thông) and his drawing of the dealer next round.
+        // The results show first (the client's phases 10–13): no next round before they are over.
         Assert.True((await world.Store.ReadyAsync(other.Id, Ct)).Done);
+        Assert.Equal(ChanRefusal.CannotStart, (await world.Store.StartAsync(table, owner.Id, new CryptoRandomSource(), Ct)).Answer.Refusal);
+        await world.ShiftAsync(roundId, TimeSpan.FromMilliseconds(ChanClock.Results), Ct);
+
+        // The table remembers: the owner won and called right — his streak (Thông) and his drawing of the dealer next round.
         var (_, next) = await world.Store.StartAsync(table, owner.Id, new CryptoRandomSource(), Ct);
         var again = (await world.Store.ReadTableAsync(table, Ct))!.Round!;
         Assert.Equal(next, again.Id);

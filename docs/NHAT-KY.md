@@ -5,6 +5,45 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Chắn (408, làn `game/chan`): bước 7 — cắm cổng cc30 (phiên, sảnh, bàn, người lái, người kể)
+
+- **Mã mới:** `Platform.Protocol/Chan/ChanWire.cs` (tên dây đúng từng chữ của client, mã bàn `"7992"` + 6 số, tiền ×100 đọc lại đúng xu);
+  `Platform.GameHost/Games/Chan/`: `ChanTimeline` (pha client 0–13 theo trạng thái ván + đồng hồ, **đường pha client chấp nhận** — BFS trên
+  bảng `TIMELINE_OF_STATE` GS:82-155, hạn đuổi ở bàn chờ), `ChanView` (🔴 chỗ duy nhất dựng khung từ ván: `hc` chỉ ghế mình, người khác chỉ số
+  lá + cặp đã ăn + cửa trì, nọc chỉ số lá tới pha 9), `ChanNarration` (khung từ lần đã kể tới hiện tại, **từng khoảnh khắc**), `ChanWatch`,
+  `ChanNarrator`, `ChanDriver` (lease 408: máy đánh khi hết giờ, quyết toán, đuổi 0051/0052/0053/0056, nhả ghế vắng > 30 s ở bàn chờ),
+  `ChanLobby` (`rln`, `bln`, `grn`, `ts`, `cp`, `hiln`), `ChanSession` (cjg/cjti, glt→mst, cjt, cqjt, cct, gtc→tbci, cjtc, pag, glr, cjr/clr,
+  clt, pr, hr, cbc, cdc, cec, cpc, cst, cc, kcr, ctc, cbu, kur, cuc, kcur, cx), `ChanHosting.AddChan` (trước `AddCc30`, `Program.cs` +2 dòng).
+- **Lõi luật đổi (thuần):** `ChanClock.Init` 3 s (pha 3 "bắt đầu ván" có đồng hồ — hạn bốc cái tính sau nó), `ChanClock.Results` 12 s (pha
+  10–13); `RoundChange.Moments` — mỗi hành động (nước của người, rồi từng nước máy sau nó: ghế bị báo, đồng hồ) kèm ván ngay sau: người kể dựng
+  đúng một khung cho mỗi việc, ô một-lần (`dc ec pc cc tc apc ic skc epc ub`) chỉ trong khung của việc đó; `SeatState.Passed` (lá "dưới", client
+  tô xám khi vào lại bàn). Bài ngẫu nhiên khẳng định: sự kiện các khoảnh khắc nối lại đúng bằng sự kiện cả nước.
+- **Kho đổi:** `chan_seat.ready_at` (đồng hồ 0052 tính từ người sẵn sàng cuối) + `left_reason` (mã đuổi người chơi được báo) — sửa thẳng V320
+  (chưa lên prod); `EndSeatAsync`, `ReadLeftReasonAsync`, `ReadOpenTablesAsync`; `ChanRoundRead.Opening/Changes` (phát lại trả cả từng nước);
+  🔴 **cổng mở ván mới**: chỉ khi pha kết quả của ván trước đã hết (`ResultsOverAt`) — client chỉ đi 13 → 0 → 1 → 2 → 3, mở ván giữa pha
+  11 là nhảy pha sai (bài kho cũ mở ván ngay sau quyết toán ⇒ giờ ghi rõ: bị từ chối, lùi đồng hồ 12 s mới mở).
+- **Quyết định dây (suy từ mã client, ghi để kiểm ở bước 9):** mỗi khung đáp hành động ⇒ ngay sau là `ptu` (GS:561-572); mỗi lần đổi pha gửi
+  đủ các pha trung gian trên đường client chấp nhận (vd. Thiên Ù: 6 → 7 → 8 → 9 tức thì); pha 0 có `nt` xa (24 giờ) vì client chờ pha 1 trước
+  `nt + 1 s` — chờ người không được làm client hoảng; khung chờ đổi gửi bằng `pr` (không bật hẹn); `apc` chỉ gửi **chính ghế được chíu**, `ic`
+  chỉ gửi **ghế bị giữ lượt** (đọc `_notifySomeOneChiuCard`: cả hai chỉ vẽ ở ghế mình — không lộ ai có ba lá); lá vừa bốc nằm trong cửa trì
+  người bốc ngay (client `_drawCard`); `xc` luôn có ở pha kết quả (rỗng khi hoà — `_makeScriptFinishResult` gọi `split` không kiểm). `cct`:
+  client gửi mục sảnh ĐẦU TIÊN có đền làng + luật đó, mức cược lấy từ `bln` gộp mọi sảnh ⇒ server tìm mục sảnh cùng đền làng có mức đó.
+  `cbc` lần 2 khi lần 1 thất lạc: chọn nọc rồi lật bằng mã lệnh `cId:flip` (client khớp bằng `includes`). Chưa làm: chat bàn (trả lịch sử
+  rỗng), `rh` (nút chơi lại ẩn), `np`, `txc`, lịch sử REST (bước 8).
+- **Test:** `ChanNarrationTests` (thuần, 1.500 ván 2/3/4 ghế mọi luật, ~12 s): mỗi ghế được kể sau mỗi lời gọi; **quét từng khung theo đúng
+  ngữ pháp ô của client** — lá trên tay ghế khác (giữ trước và sau lời gọi) và lá còn trong nọc không được xuất hiện trước pha 9 (lá lật cái là
+  công khai); `hc` chỉ chứa lá của chính ghế; `xc ch nc psc` chỉ từ pha 9; pha nối nhau đúng bảng client; mọi khung đáp có `ptu` liền sau;
+  `cId` chỉ ở khung đáp. Ngưỡng "đã thấy": > 100.000 `hc`, > 500 `nc`, > 100 `cc`, `apc`, > 50 `ic`, > 10.000 `cId`.
+  `ChanGatewayTests` (host thật + socket cc30 + PostgreSQL, ~65 s): sảnh (6 mục sảnh, 90 ô, `mdu.av`), hai người vào cùng nhóm, `psu`, sẵn sàng,
+  chủ bàn bắt đầu (giữ 20.000 mỗi ví), bốc cái hai lần `cbc`, chia (`bc` đúng), Thiên Ù trên bộ bài tiêm (`ScriptedDeck`: chính Fisher–Yates
+  của kho, lượt rút được chọn), `cbu` ⇒ `pu` ở pha 9 có `cId` + `ptu`, `cx [4]` ⇒ `px` + `ptu`; ghế kia thấy `nc` 61 lá ở pha 9, `wam −4000`,
+  `pwa` +3920 ở pha 11; sổ cái +3.920 / −4.000 / phế 80; không khung nào trước pha 9 của ghế kia chứa lá trên tay chủ cái. Kho Chắn 10/10,
+  luật thuần 76/76, kiến trúc 69/69, `test_service_tags.py` xanh.
+- **Đột biến** (2 lá úp, tổng làn 9): `hc` dựng từ ghế kế bên ⇒ đỏ ("hidden 80,89,…"); `nc` gửi từ pha 6 ⇒ đỏ ("told nc at phase 6"). Cả hai
+  biên dịch 0 lỗi trước khi chạy; mã đã khôi phục.
+- **Bẫy:** chạy test bằng `dotnet <dll> -class … -parallelMode none` (lệnh `dotnet test … -- -class` ra "Zero tests ran" với Microsoft.Testing
+  .Platform); `NextAsync` của khách cc30 thử bỏ qua khung không khớp — muốn quét mọi khung phải ghi lại trong hàm khớp.
+
 ## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; bước 1–6 (luật thuần, quyết toán, DB + kho ván trên PostgreSQL)
 
 - **Duyệt:** chủ dự án "duyệt theo đề xuất" cả 16 câu của `THIET-KE-CHAN.md` §13 — kiến trúc A (DB là nguồn sự thật, khuôn Xì Hoàng

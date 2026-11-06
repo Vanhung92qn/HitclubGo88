@@ -38,6 +38,7 @@ internal static class RandomRounds
                 now = Math.Max(now, round.NextDeadline!.Value);
                 calls.Add(new Call.Tick(now));
                 var ticked = Round.Elapse(round, now);
+                AssertMoments(ticked);
                 round = ticked.Round;
                 events.AddRange(ticked.Events);
                 continue;
@@ -58,12 +59,24 @@ internal static class RandomRounds
                 throw new InvalidOperationException($"A legal move was refused: {move} by {awaited.Seat} in {round.Stage}: {step.Refused}.");
             }
 
+            AssertMoments(step);
             round = step.Round;
             events.AddRange(step.Events);
         }
 
         check?.Invoke(round);
         return (round, calls, events);
+    }
+
+    /// <summary>A change told one action at a time: its moments hold its events in order, and the last leaves the change's round.</summary>
+    public static void AssertMoments(RoundChange change)
+    {
+        Assert.Equal(change.Events, change.Moments.SelectMany(moment => moment.Events));
+        Assert.All(change.Moments, moment => Assert.NotEmpty(moment.Events));
+        if (!change.Moments.IsEmpty)
+        {
+            Assert.Same(change.Round, change.Moments[^1].Round);
+        }
     }
 
     public static Round Replay(RoundSetup setup, IEnumerable<Call> calls)

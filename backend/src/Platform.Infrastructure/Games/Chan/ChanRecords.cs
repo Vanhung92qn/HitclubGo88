@@ -45,8 +45,12 @@ public sealed record ChanTableRow(
     public TableTerms Terms(int rakeBasisPoints) => new(Stake, MostPoints, CoversTable, Rule, rakeBasisPoints);
 }
 
+/// <summary>An open table: its group (a public one), how many sit there, whether a round plays.</summary>
+public sealed record ChanOpenTable(long Id, long? GroupId, short Kind, int Seated, bool Playing);
+
 /// <summary>A player seated at a table.</summary>
-public sealed record ChanSeatRow(long SeatId, long PlayerId, short SeatNo, DateTimeOffset JoinedAt, DateTimeOffset LastSeenAt, bool Ready, short WatchedRounds, string Name);
+public sealed record ChanSeatRow(
+    long SeatId, long PlayerId, short SeatNo, DateTimeOffset JoinedAt, DateTimeOffset LastSeenAt, bool Ready, DateTimeOffset? ReadyAt, short WatchedRounds, string Name);
 
 /// <summary>One move of a round's record.</summary>
 public sealed record ChanMoveRow(int Seq, short Kind, short? Place, long? PlayerId, string? CommandId, string? Move, long AtMs)
@@ -84,8 +88,20 @@ public sealed record ChanRoundRead(
 
     public const short Voided = 3;
 
+    /// <summary>The round as it started, before any move.</summary>
+    public required Round Opening { get; init; }
+
+    /// <summary>What each move did, in the order of <see cref="Moves"/>: the narrators tell it moment by moment.</summary>
+    public required IReadOnlyList<RoundChange> Changes { get; init; }
+
     /// <summary>The place (playing order) of a player in the round, or −1.</summary>
     public int PlaceOf(long playerId) => PlayerIds.IndexOf(playerId);
+
+    /// <summary>When play ended, on the round's clock (its last move); null while it plays.</summary>
+    public long? EndedMs => Round.Stage == Stage.Ended ? (Moves.Count > 0 ? Moves[^1].AtMs : StartedMs) : null;
+
+    /// <summary>The result phases are over (or the round was voided): the table waits again, a next round may start.</summary>
+    public bool ResultsOverAt(long nowMs) => Status == Voided || (Status == Settled && EndedMs + ChanClock.Results <= nowMs);
 }
 
 /// <summary>A table read back: what it is, who sits, its live round (or its last one, for the result phases), and the database clock.</summary>

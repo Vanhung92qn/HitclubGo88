@@ -109,7 +109,7 @@ public sealed record Round
             Seats = [.. Enumerable.Range(0, setup.Seats).Select(seat => new SeatState { Hand = [], Streak = setup.Streak[seat] })],
             Stage = Stage.DealerDraw,
             Actor = setup.Drawer,
-            Awaited = [new Awaited(setup.Drawer, SeatOptions.ChooseDealer, now + ChanClock.DealerDraw)],
+            Awaited = [new Awaited(setup.Drawer, SeatOptions.ChooseDealer, now + ChanClock.Init + ChanClock.DealerDraw)],
         };
         return new RoundChange(round, [], null);
     }
@@ -141,8 +141,9 @@ public sealed record Round
             return new RoundChange(round, [], refused);
         }
 
+        play.Moment();
         play.Settle();
-        return new RoundChange(play.Round, [.. play.Events], null);
+        return play.Change();
     }
 
     /// <summary>Plays the machine for every clock run out at <paramref name="now"/> (and ends the deal's animation).</summary>
@@ -156,6 +157,7 @@ public sealed record Round
             if (current.Stage == Stage.Dealt && current.StageDeadline <= now)
             {
                 play.Open();
+                play.Moment();
                 play.Settle();
                 continue;
             }
@@ -163,7 +165,7 @@ public sealed record Round
             var due = current.Awaited.Where(entry => entry.Deadline <= now).OrderBy(entry => entry.Deadline).ThenBy(entry => entry.Seat).FirstOrDefault();
             if (due is null)
             {
-                return new RoundChange(play.Round, [.. play.Events], null);
+                return play.Change();
             }
 
             play.Machine(due.Seat);
@@ -211,7 +213,26 @@ public sealed record Round
 
         public List<RoundEvent> Events { get; } = [];
 
+        private readonly List<RoundMoment> _moments = [];
+        private int _marked;
+
         private Round R => Round;
+
+        /// <summary>Closes a moment: the events since the last one, and the round they left.</summary>
+        public void Moment()
+        {
+            if (Events.Count > _marked)
+            {
+                _moments.Add(new RoundMoment([.. Events.Skip(_marked)], Round));
+                _marked = Events.Count;
+            }
+        }
+
+        public RoundChange Change()
+        {
+            Moment();
+            return new RoundChange(Round, [.. Events], null) { Moments = [.. _moments] };
+        }
 
         public void Machine(int seat)
         {
@@ -221,6 +242,8 @@ public sealed record Round
             {
                 throw new InvalidOperationException($"The machine's {move} for seat {seat} was refused: {refused}.");
             }
+
+            Moment();
         }
 
         /// <summary>After a move: a table of flagged seats ends; a flagged seat's turn is played at once.</summary>
@@ -541,7 +564,7 @@ public sealed record Round
         {
             var card = R.Exposure!.Card;
             NoteSkip(seat, card);
-            SetSeat(seat, state => state with { Spot = state.Spot.Add(card) });
+            SetSeat(seat, state => state with { Spot = state.Spot.Add(card), Passed = state.Passed.Add(card) });
             Events.Add(new RoundEvent.Passed(seat, card));
             BeginTurn(R.Next(seat), card, seat);
         }

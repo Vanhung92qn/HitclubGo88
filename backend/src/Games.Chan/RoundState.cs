@@ -21,6 +21,9 @@ public enum WinRule
 /// <summary>The durations a round waits (docs/THIET-KE-CHAN.md §4.3, owner decision Q7, 2026-11-07), in milliseconds.</summary>
 public static class ChanClock
 {
+    /// <summary>The round's opening (client phase 3, INIT_GAME): the "start match" countdown before the dealer is drawn.</summary>
+    public const long Init = 3_000;
+
     public const long DealerDraw = 10_000;
 
     /// <summary>The deal's animation: groups drawn, the dealer card turned, the hands fanned (DealState7992.ts).</summary>
@@ -36,6 +39,18 @@ public static class ChanClock
     public const long Return = 10_000;
 
     public const long Call = 20_000;
+
+    /// <summary>The client's result phases once play ended (phases 10–13, docs/HOP-DONG-CHAN.md §7.1): checking, the calls shown, the board, the end.</summary>
+    public const long Verify = 1_000;
+
+    public const long Show = 4_000;
+
+    public const long Finish = 6_000;
+
+    public const long EndGame = 1_000;
+
+    /// <summary>From the end of play to the table waiting again: no next round starts before.</summary>
+    public const long Results = Verify + Show + Finish + EndGame;
 }
 
 /// <summary>A group a seat laid on the table, by card: an eaten pair (one hand card, the taken card) or a claimed four (three hand cards).</summary>
@@ -70,6 +85,9 @@ public sealed record SeatState
 
     /// <summary>The seat's own spot (cửa trì): cards it discarded, passed, or had returned into it — newest last.</summary>
     public ImmutableArray<Card> Spot { get; init; } = [];
+
+    /// <summary>The cards the seat drew and passed ("dưới") into its spot: the client tells them from discards by colour (CardManager7992.ts renderDrawCards).</summary>
+    public ImmutableArray<Card> Passed { get; init; } = [];
 
     /// <summary>Bị báo: a fault of the third kind; the seat plays no more (the machine draws and passes for it) and cannot win.</summary>
     public bool Flagged { get; init; }

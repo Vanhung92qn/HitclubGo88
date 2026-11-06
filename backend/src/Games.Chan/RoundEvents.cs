@@ -56,4 +56,13 @@ public abstract record RoundEvent
 public sealed record RoundChange(Round Round, ImmutableArray<RoundEvent> Events, Refusal? Refused)
 {
     public bool Accepted => Refused is null;
+
+    /// <summary>
+    /// The change one action at a time — the move, then each move the machine made after it (a flagged seat's, a clock's) — each with
+    /// the round it left: what a narrator tells, frame by frame. Their events, in order, are <see cref="Events"/>.
+    /// </summary>
+    public ImmutableArray<RoundMoment> Moments { get; init; } = [];
 }
+
+/// <summary>One action of a change and the round right after it.</summary>
+public sealed record RoundMoment(ImmutableArray<RoundEvent> Events, Round Round);

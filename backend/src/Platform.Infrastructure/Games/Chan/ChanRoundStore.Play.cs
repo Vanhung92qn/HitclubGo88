@@ -29,7 +29,7 @@ public sealed partial class ChanRoundStore
             return (ChanAnswer.Refused(ChanRefusal.NoTable), null);
         }
 
-        if (!CanStart(seen.Seats, seen.Round, playerId))
+        if (!CanStart(seen.Seats, seen.Round, playerId, seen.Clock.ToUnixTimeMilliseconds()))
         {
             return (ChanAnswer.Refused(ChanRefusal.CannotStart), null);
         }
@@ -70,7 +70,7 @@ public sealed partial class ChanRoundStore
                         await CheckOpenAsync(sql, token).ConfigureAwait(false);
                         var seats = await ReadSeatsAsync(sql, tableId, token).ConfigureAwait(false);
                         var live = await LiveRoundAsync(sql, tableId, token).ConfigureAwait(false);
-                        if (live is not null || !CanStart(seats, null, playerId) || !seats.OrderBy(seat => seat.SeatNo).Select(seat => seat.PlayerId).SequenceEqual(players))
+                        if (live is not null || !CanStart(seats, null, playerId, 0) || !seats.OrderBy(seat => seat.SeatNo).Select(seat => seat.PlayerId).SequenceEqual(players))
                         {
                             throw new RefusedException(ChanRefusal.CannotStart);
                         }
@@ -129,7 +129,7 @@ public sealed partial class ChanRoundStore
                             await insert.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                         }
 
-                        await using (var clear = sql("UPDATE game.chan_seat SET ready = false, watched_rounds = 0 WHERE table_id = $1 AND left_at IS NULL"))
+                        await using (var clear = sql("UPDATE game.chan_seat SET ready = false, ready_at = NULL, watched_rounds = 0 WHERE table_id = $1 AND left_at IS NULL"))
                         {
                             clear.Parameters.Add(Bigint(tableId));
                             await clear.ExecuteNonQueryAsync(token).ConfigureAwait(false);
@@ -150,15 +150,18 @@ public sealed partial class ChanRoundStore
         }
     }
 
-    /// <summary>The owner may start: seated, two or more seats, every other seat ready, and no round in play (one ended counts until settled).</summary>
-    public static bool CanStart(IReadOnlyList<ChanSeatRow> seats, ChanRoundRead? round, long playerId)
+    /// <summary>
+    /// The owner may start: seated, two or more seats, every other seat ready, no round in play (one ended counts until settled), and the
+    /// last round's results shown (<see cref="ChanRoundRead.ResultsOverAt"/>) — the client goes from its result phases to waiting only.
+    /// </summary>
+    public static bool CanStart(IReadOnlyList<ChanSeatRow> seats, ChanRoundRead? round, long playerId, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(seats);
         var owner = seats.OrderBy(seat => seat.JoinedAt).ThenBy(seat => seat.SeatId).FirstOrDefault();
         return owner?.PlayerId == playerId
                && seats.Count >= Round.MinSeats
                && seats.All(seat => seat.PlayerId == playerId || seat.Ready)
-               && round is not { Status: ChanRoundRead.Playing };
+               && (round is null || round.ResultsOverAt(nowMs));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -568,18 +571,26 @@ public sealed partial class ChanRoundStore
         }
 
         var setup = new RoundSetup(players.Length, [.. deck.Select(id => new Card(id))], drawer, [.. streaks], (WinRule)rule);
-        var round = Replay(roundId, setup, startedMs, moves);
+        var (opening, changes) = Replay(roundId, setup, startedMs, moves);
         var terms = new TableTerms(stake, mostPoints, denLang == 1, (WinRule)rule, rakeBp);
         return new ChanRoundRead(
             roundId, tableId, gn, status, terms, cap, [.. players], [.. seatNos], [.. holds], startedAt, startedMs, endedAt,
-            nets is null ? [] : [.. nets], rakes is null ? [] : [.. rakes], moves, round);
+            nets is null ? [] : [.. nets], rakes is null ? [] : [.. rakes], moves, changes.Count == 0 ? opening : changes[^1].Round)
+        {
+            Opening = opening,
+            Changes = changes,
+        };
     }
 
-    /// <summary>The round its setup and moves make: each recorded move must be accepted again, as when it was recorded.</summary>
-    public static Round Replay(long roundId, RoundSetup setup, long startedMs, IEnumerable<ChanMoveRow> moves)
+    /// <summary>
+    /// The round its setup and moves make, and what each move did: each recorded move must be accepted again, as when it was recorded.
+    /// </summary>
+    public static (Round Opening, IReadOnlyList<RoundChange> Changes) Replay(long roundId, RoundSetup setup, long startedMs, IEnumerable<ChanMoveRow> moves)
     {
         ArgumentNullException.ThrowIfNull(moves);
-        var round = Round.Start(setup, startedMs).Round;
+        var opening = Round.Start(setup, startedMs).Round;
+        var round = opening;
+        var changes = new List<RoundChange>();
         foreach (var move in moves)
         {
             var step = move.Kind == ChanMoveRow.ByPlayer
@@ -590,9 +601,10 @@ public sealed partial class ChanRoundStore
                 throw new InvalidOperationException($"Chan round {roundId}: recorded move {move.Seq} ({move.Move}) is refused on replay ({step.Refused}).");
             }
 
+            changes.Add(step);
             round = step.Round;
         }
 
-        return round;
+        return (opening, changes);
     }
 }

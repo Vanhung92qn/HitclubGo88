@@ -143,10 +143,17 @@ CREATE TABLE game.chan_seat (
     last_seen_at    timestamptz NOT NULL,
     -- Ready for the next round (pr); cleared when a round deals the seat and when a round ends.
     ready           boolean     NOT NULL DEFAULT false,
+    -- When it became ready: the owner's wait to start runs from the last seat that did (0052).
+    ready_at        timestamptz,
     -- Rounds in a row the seat only watched (0056: "ngoi xem 2 van lien tiep").
     watched_rounds  smallint    NOT NULL DEFAULT 0,
     left_at         timestamptz,
+    -- The game ended the seat: the code its player is told (51 not ready, 52 the owner did not start, 53 alone too long, 56 watched two
+    -- rounds); NULL when the player left, or the seat was released after its socket went.
+    left_reason     smallint,
     CONSTRAINT ck_chan_seat_no CHECK (seat_no BETWEEN 1 AND 4),
+    CONSTRAINT ck_chan_seat_ready CHECK (ready = (ready_at IS NOT NULL)),
+    CONSTRAINT ck_chan_seat_reason CHECK (left_reason IS NULL OR (left_at IS NOT NULL AND left_reason IN (51, 52, 53, 56))),
     CONSTRAINT ck_chan_seat_left CHECK (left_at IS NULL OR left_at >= joined_at),
     CONSTRAINT ck_chan_seat_watched CHECK (watched_rounds >= 0)
 );
@@ -430,7 +437,7 @@ GRANT INSERT (game_id, kind, group_id, code, hall_id, hall_type, rule, den_lang,
 GRANT UPDATE (seq, closed_at) ON game.chan_table TO platform_app;
 
 GRANT INSERT (table_id, player_id, seat_no, joined_at, last_seen_at) ON game.chan_seat TO platform_app;
-GRANT UPDATE (last_seen_at, ready, watched_rounds, left_at) ON game.chan_seat TO platform_app;
+GRANT UPDATE (last_seen_at, ready, ready_at, watched_rounds, left_at, left_reason) ON game.chan_seat TO platform_app;
 
 GRANT INSERT (table_id, last_winner_id, last_right, updated_at) ON game.chan_memory TO platform_app;
 GRANT UPDATE (last_winner_id, last_right, updated_at) ON game.chan_memory TO platform_app;

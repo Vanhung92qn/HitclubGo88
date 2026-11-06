@@ -360,22 +360,83 @@ public sealed partial class ChanRoundStore(NpgsqlDataSource dataSource, Postgres
                     _ = await leave.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                 }
 
-                await using (var close = sql(
-                    """
-                    UPDATE game.chan_table AS t SET closed_at = clock_timestamp()
-                     WHERE t.id = $1 AND t.closed_at IS NULL
-                       AND NOT EXISTS (SELECT 1 FROM game.chan_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL)
-                       AND NOT EXISTS (SELECT 1 FROM game.chan_round AS r WHERE r.table_id = t.id AND r.status = 1)
-                    """))
-                {
-                    close.Parameters.Add(Bigint(tableId));
-                    _ = await close.ExecuteNonQueryAsync(token).ConfigureAwait(false);
-                }
-
+                await CloseIfEmptyAsync(sql, tableId, token).ConfigureAwait(false);
                 await BumpAsync(sql, tableId, token).ConfigureAwait(false);
                 return ChanAnswer.At(tableId);
             },
             cancellationToken);
+
+    /// <summary>
+    /// The game ends a seat (docs/THIET-KE-CHAN.md §8): <paramref name="reason"/> is the code its player is told (51 not ready, 52 the owner
+    /// did not start, 53 alone too long, 56 watched two rounds), or null to release the seat of a player whose sockets are gone. Never a
+    /// seat dealt in a round still in play. A table nobody sits at closes. False when the seat was not there, or is in play.
+    /// </summary>
+    public Task<bool> EndSeatAsync(long tableId, long playerId, short? reason, CancellationToken cancellationToken) =>
+        PlainAsync(
+            async (sql, token) =>
+            {
+                _ = await LockTableAsync(sql, tableId, token).ConfigureAwait(false);
+                if (await InPlayAsync(sql, tableId, playerId, token).ConfigureAwait(false))
+                {
+                    return false;
+                }
+
+                await using (var leave = sql(
+                    "UPDATE game.chan_seat SET left_at = clock_timestamp(), left_reason = $3 WHERE table_id = $1 AND player_id = $2 AND left_at IS NULL"))
+                {
+                    leave.Parameters.Add(Bigint(tableId));
+                    leave.Parameters.Add(Bigint(playerId));
+                    leave.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = reason is { } code ? code : DBNull.Value });
+                    if (await leave.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+                    {
+                        return false;
+                    }
+                }
+
+                await CloseIfEmptyAsync(sql, tableId, token).ConfigureAwait(false);
+                await BumpAsync(sql, tableId, token).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken);
+
+    /// <summary>Why the player's last seat at the table ended, when the game ended it (<see cref="EndSeatAsync"/>); null otherwise.</summary>
+    public async Task<short?> ReadLeftReasonAsync(long tableId, long playerId, CancellationToken cancellationToken)
+    {
+        await using var read = dataSource.CreateCommand(
+            """
+            SELECT left_reason FROM game.chan_seat
+             WHERE table_id = $1 AND player_id = $2 AND left_at IS NOT NULL
+             ORDER BY left_at DESC, id DESC LIMIT 1
+            """,
+            QuickStatement);
+        read.Parameters.Add(Bigint(tableId));
+        read.Parameters.Add(Bigint(playerId));
+        return await read.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short reason ? reason : null;
+    }
+
+    /// <summary>The open tables: the lobby's tables in play (<c>ts</c>), and the driver's tables to look at.</summary>
+    public async Task<IReadOnlyList<ChanOpenTable>> ReadOpenTablesAsync(CancellationToken cancellationToken)
+    {
+        await using var read = dataSource.CreateCommand(
+            """
+            SELECT t.id, t.group_id, t.kind,
+                   (SELECT count(*) FROM game.chan_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL)::int,
+                   EXISTS (SELECT 1 FROM game.chan_round AS r WHERE r.table_id = t.id AND r.status = 1)
+              FROM game.chan_table AS t
+             WHERE t.game_id = $1 AND t.closed_at IS NULL
+             ORDER BY t.id
+            """,
+            QuickStatement);
+        read.Parameters.Add(Smallint(GameId));
+        var tables = new List<ChanOpenTable>();
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            tables.Add(new ChanOpenTable(reader.GetInt64(0), reader.IsDBNull(1) ? null : reader.GetInt64(1), reader.GetInt16(2), reader.GetInt32(3), reader.GetBoolean(4)));
+        }
+
+        return tables;
+    }
 
     /// <summary><c>pr</c>: ready for the next round — refused while the player is dealt in a round in play.</summary>
     public Task<ChanAnswer> ReadyAsync(long playerId, CancellationToken cancellationToken) =>
@@ -393,7 +454,7 @@ public sealed partial class ChanRoundStore(NpgsqlDataSource dataSource, Postgres
                     throw new RefusedException(ChanRefusal.InRound);
                 }
 
-                await using (var ready = sql("UPDATE game.chan_seat SET ready = true WHERE player_id = $1 AND left_at IS NULL AND NOT ready"))
+                await using (var ready = sql("UPDATE game.chan_seat SET ready = true, ready_at = clock_timestamp() WHERE player_id = $1 AND left_at IS NULL AND NOT ready"))
                 {
                     ready.Parameters.Add(Bigint(playerId));
                     if (await ready.ExecuteNonQueryAsync(token).ConfigureAwait(false) == 1)
@@ -636,7 +697,7 @@ public sealed partial class ChanRoundStore(NpgsqlDataSource dataSource, Postgres
     {
         await using var read = sql(
             """
-            SELECT s.id, s.player_id, s.seat_no, s.joined_at, s.last_seen_at, s.ready, s.watched_rounds, p.display_name
+            SELECT s.id, s.player_id, s.seat_no, s.joined_at, s.last_seen_at, s.ready, s.ready_at, s.watched_rounds, p.display_name
               FROM game.chan_seat AS s
               JOIN identity.player AS p ON p.id = s.player_id
              WHERE s.table_id = $1 AND s.left_at IS NULL
@@ -649,10 +710,24 @@ public sealed partial class ChanRoundStore(NpgsqlDataSource dataSource, Postgres
         {
             seats.Add(new ChanSeatRow(
                 reader.GetInt64(0), reader.GetInt64(1), reader.GetInt16(2), reader.GetFieldValue<DateTimeOffset>(3), reader.GetFieldValue<DateTimeOffset>(4),
-                reader.GetBoolean(5), reader.GetInt16(6), reader.GetString(7)));
+                reader.GetBoolean(5), reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6), reader.GetInt16(7), reader.GetString(8)));
         }
 
         return seats;
+    }
+
+    /// <summary>Closes a table nobody sits at and no round plays at.</summary>
+    private static async Task CloseIfEmptyAsync(Sql sql, long tableId, CancellationToken cancellationToken)
+    {
+        await using var close = sql(
+            """
+            UPDATE game.chan_table AS t SET closed_at = clock_timestamp()
+             WHERE t.id = $1 AND t.closed_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM game.chan_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL)
+               AND NOT EXISTS (SELECT 1 FROM game.chan_round AS r WHERE r.table_id = t.id AND r.status = 1)
+            """);
+        close.Parameters.Add(Bigint(tableId));
+        _ = await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task BumpAsync(Sql sql, long tableId, CancellationToken cancellationToken)

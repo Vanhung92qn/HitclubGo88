@@ -5,6 +5,7 @@ using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.Blackjack;
 using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Games.Chan;
 using Platform.GameHost.Games.Keno;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.SieuToc;
@@ -47,6 +48,7 @@ builder.Services.AddKenoRest();
 builder.Services.AddXiDach();
 builder.Services.AddXiDachRest();
 builder.Services.AddCc30Slots();
+builder.Services.AddChan();
 // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
 builder.Services.AddCc30(builder.Configuration);
 builder.Services.AddCc30Rest();
