@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn D5: khung dây Avenger (nhánh `game/bigslot`)
+
+- **Việc:** `Avenger/AvengerWire` (khuôn Thủy Cung, không X2) vào `SlotWires.All`. Khung chung của họ (`BigSlotFrames`) đã đủ cho client Avenger
+  (hợp đồng §13.1):
+  - 1300: `ls` 20 dòng theo `lid` (`poss` 0 = hàng dưới, **dòng 1 = hàng trên** như `AvengerMachine.Lines`), `Js` mỗi dòng có `gid`, `fss` mảng;
+    không `lss` / `taxes`.
+  - 1302 / 1307: `sbs` là lưới đã phủ, `wls[{lid, iJ, crd}]`, `mX` cả lượt, `fss` số; `hMG` + `MG {rate, items, stg, m}` (`stg` cố định
+    `{id: g, b2: g}`); không `lsp`. 1304 mỗi dòng có `gid`.
+  - AV9 (đúng 20 dòng) giữ ở `AvengerMachine.TotalBet`: kho và chơi thử cùng từ chối mọi tập dòng khác ⇒ không thêm mã ở lệnh.
+- **Bài mới** `SocketGatewayTests.Avenger` (host thật, DB thật, **MessagePack và JSON**, 4 bài × 2 = 8 ca):
+  - Đăng ký: 20 dòng (`lid` 0 = `[2,2,2,2,2]`, `lid` 7, `lid` 19 đúng ảnh), ba hũ của 218, `fss` rỗng, không `lss` / `taxes`. 3 Free ở ba ô rời ⇒ khung
+    1302 đúng từng chữ (`fss` 5); 1300 sau đó có `fss` với đủ 20 dòng.
+  - Sáu viên đá: `stg` đúng từng chữ, `m` = phép cộng của client (`rate` × mức dòng × Σ `b2`), `mX` = `m`, ví khớp.
+  - Cột Wild Captain Marvel phủ trong `sbs`: khung đúng từng chữ (Khiên 5 con trên dòng 1 ×150 = 15.000, `lid` 7 và 15 ×5, `mX` 16.000).
+  - J · W · J · W · J: khung đúng từng chữ, một dòng `iJ` 1 ở `lid` 0, `crd` = `mX` = 500.060 (mầm + 1% của ba lượt).
+  - Chơi thử 1307: lưới luôn qua `Accepts` (cột Wild đủ 3 ô hoặc không có), không tiền, không dòng DB.
+  - Từ chối "Bet không hợp lệ!" có `gid` 218: 19 dòng, một dòng lặp, dòng 1..20, chơi thử 19 dòng (khung 1307), mức 500. Còn: ví thiếu, game đóng;
+    1306 không được trả lời (không có X2).
+  - 1304 đẩy cho người theo dõi, mỗi dòng có `gid` 218.
+- **Kiểm:** 8/8 (424 s, tuần tự).
+
+---
+
 ## 2026-11-06 — Slot lớn D3: lượt quay Avenger qua kho của họ (nhánh `game/bigslot`)
 
 - **Việc:** đường tiền không đổi, kho không đổi dòng nào. Mọi lần rút của kho đi qua `machine.Draw` (rút thường, auto thua, bot không nổ) nên
