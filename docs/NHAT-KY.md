@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
+
+- **Yêu cầu của chủ dự án:** Na Tra "Gộp + deploy"; Xì Hoàng Gia J "Deploy chung với Na Tra" (một lần deploy).
+- **Gộp:**
+  - `origin/game/cc30slot` = `effbc5b` chứa `main` `609b7a8` ⇒ tiến thẳng.
+  - `origin/game/xihoanggia` = `e94c353` (cắt từ `609b7a8`) gộp thật (`d95f9e6`). Xung đột: danh sách mốc trong `LiveMigrationTests` (Na Tra ba mốc, rồi hai mốc J); `api.ts` và nhật ký giữ cả hai bên.
+  - **Đóng dấu lại J:** làn dùng `126000` / `127000`, đứng trước Sicbo `131000` đã áp ⇒ DB mới và prod chạy khác thứ tự. Lead (đã lỡ báo làn "126000 vẫn đúng chỗ" — sai) đổi thành `20261106160000_XiHoangGiaSteering`, `20261106161000_XiHoangGiaAdminBoard` (dải 16xxxx; 15xxxx là của slot cc30). Phần K của Xì Hoàng Gia từ `162000`; Avenger (Slot lớn) chuyển sang `17xxxx`.
+- **Soát trước khi gộp:**
+  - V281 so với V261 (tệp nén mới nhất trên main): chỉ thêm kiểu 25 và hai bảng `cc30_slot_step` / `cc30_slot_force`, `cc30_slot_session` vào danh sách bảng ván; mọi dòng thân hàm V261 còn nguyên. `sweep_orphan_escrows` không đổi (kiểu 25 không ký quỹ).
+  - Tệp cổng cc30 dùng chung: đọc `tkn`/`sId`/`cId` chỉ khi thiếu tên dài; ghim token của socket; `Cc30Sockets.Listening` — Sicbo, Baccarat, Roulette, Xì Hoàng Gia đọc như cũ.
+  - AccountKind 67 / RefKind 25 đúng phần đã giữ. J không chạm năm hàm nén.
+- **Kiểm trên cây gộp (PG thật, tuần tự):** build cả solution 0 lỗi 0 cảnh báo; Ledger 236/236 (LiveMigration, AdminDefiner, GameSwitch, CardTableSchema, RoundReconciliation, LedgerCompaction, Cc30Slot*, XiDach*); Identity 139/139; Games.XiDach 145/145; Architecture 69/69; web admin `tsc` + vite sạch.
+  - Hai bài đỏ sẵn trên `main` từ lần gộp Xì Hoàng Gia (`GameSwitchTests` đếm 30, `CardTableSchemaTests` thiếu kiểu 66 — lead chỉ chạy lớp chọn lọc nên sót) được nhánh Na Tra sửa (32 công tắc; kiểu 66, 67).
+  - GameHost 99/100: `XiDachGatewayTests` chập chờn.
+    - `Two_players…:201` (≈1/3 lần): An vào bàn trước Bình nên khung An gom có khung chưa có dòng của Bình, `Single()` ném lỗi. Lead sửa (`5ad2f34`): chỉ xét khung có dòng của Bình; `NotEmpty` giữ nguyên. Sau sửa 4/4 xanh.
+    - `A_solo_round…:83` (1/5 lần): khung trả lời "Dừng" có `isStand` 0. `StandAsync` (`XiDachSession.cs:377`) trả `state-updated` cả khi kho không làm gì — nghi tay không có lượt (nhà cái Xì lúc chia, hoặc tay Xì Dách). Giao làn chẩn đoán; không chặn deploy (tiền chốt theo bài lúc chia).
+- **Deploy:**
+  - `live api revision` = `d95f9e6` (commit `5ad2f34`); game-probe PASS 32; 421 "closed … each player's session is its own".
+  - EF áp đúng thứ tự `131000 → 150000 → 151000 → 152000 → 160000 → 161000`.
+  - Bốn hàm nén đọc `cc30_slot_session` (cùng `xidach_round`, `qilin_round`); CHECK có 25. Hàm admin cc30 + `admin_set_xidach_result` thuộc `result_setter`, `admin_cc30_slot_board` + `xidach_admin_table` thuộc `admin_board_reader`; hàm definer của superuser = 0.
+  - `ledger.account_kind` 67 `cc30_slot_jackpot`, không âm. 28 dòng `game.cc30_slot_pool` (421, tổng mầm 9.254.630.000); tài khoản kiểu 67 = 0 (mở ở lượt quay đầu tiên). `jackpot/all` trả 200, chưa có 421 (công tắc đóng).
+  - Log 8 phút api / worker / admin / gamehost: 0 lỗi. `reconcile` sạch: 16.553 tài khoản, 755.738 giao dịch, outbox 0.
+- **Công tắc:** 32, mở 31. 421 ĐÓNG (V280) chờ chủ thử theo `docs/HUONG-DAN-THU-NATRA.md`. 422, 508, 501 chủ dự án đã tự mở trên trang admin (`admin:admin`, ghi chú "Mo": 501 lúc 05/11 23:55 UTC, 508 lúc 06/11 09:23 UTC, 422 lúc 09:26 UTC) — ván đang chạy.
+- **Không phát hành client**: bundle `cc30-natra-9929` đã có trong client hiện hành; J không có vá client.
+- **Còn lại:** chủ thử Na Tra rồi mở 421; thử trang admin Xì Hoàng Gia (§17 mục 7–8, auto thua 422 mặc định 0 %); làn Xì Hoàng Gia chẩn đoán bài `A_solo_round` chập chờn (giờ 422 đã mở nên ưu tiên hơn).
+
 ## 2026-11-06 — Slot cc30: gộp `origin/main` `609b7a8` (Xì Hoàng Gia V260–V261, chỉnh cầu Sicbo V300–V301); V281 dựng lại trên V261 — bàn giao Na Tra
 
 - **Xung đột:** 13 tệp, mọi chỗ là "cả hai cùng thêm": giữ phía main trước, phía làn sau (theo dấu migration). Hai kiểu bẫy:
