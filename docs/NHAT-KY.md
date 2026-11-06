@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước H1: đối soát
+
+- **Việc:** `LedgerReconciler.XiDach.cs` + 6 phép kiểm ở CUỐI `ReconciliationCheck` (tệp dùng chung) + 1 khối trong `LedgerReconciler.cs` (sau Keno):
+  ván đã kết (4/5/6) ⇒ ký quỹ 0; ván sống ⇒ ký quỹ = Σ cược = Σ vị thế; vị thế = Σ `amount` hai chiều; sổ ghi nợ/ghi có ví đúng vị thế **theo
+  chân ròng** (đã quyết toán: ghi nợ = `stake + max(extra_paid − returned, 0)`, ghi có = `max(returned − extra_paid, 0)`; huỷ: ghi có = stake;
+  sống: không ghi có); ván treo quá bước kế + 60 s (phép kiểm VẬN HÀNH, thêm vào `IsOperational`); tính lại mọi ván quyết toán 2 ngày qua bằng
+  `XiDachRoundStore.SettlementOf` + phát lại kế hoạch nhà cái (`XiDachRoundRow.Plan()`), so `returned` và `extra_due`.
+- **Test** `XiDachReconciliationTests` 6 (PG thật): ván nhà cái Xì Bàng có ví thiếu tiền (chân âm −3.000 về 0) + Cái Đôi đôi A thắng, ván huỷ,
+  ván trống, ván đang cược ⇒ SẠCH; tiền vào ký quỹ ván đã kết; tiền thêm vào ký quỹ ván sống; `returned` sửa tay ⇒ cả phép kiểm tiền lẫn phép
+  tính lại bằng lá; xoá cược ⇒ vị thế + ký quỹ; ván treo 10 phút ⇒ chỉ phép kiểm vận hành.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước F (F1–F2): bàn chung — khung, góc nhìn từng ghế, lệnh, đánh biên
 
 - **Việc:**

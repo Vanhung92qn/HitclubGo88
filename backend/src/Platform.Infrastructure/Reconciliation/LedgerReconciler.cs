@@ -670,6 +670,19 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectKenoResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
 
+            // Xì Dách (LedgerReconciler.XiDach.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachEndedRoundEscrowIsEmpty, XiDachEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachLiveRoundEscrowHoldsItsStakes, XiDachLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachPositionsEqualTheirBets, XiDachPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachRoundPaidEachPlayerItsNet, XiDachRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGameKeepsItsSchedule, XiDachScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectXiDachResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)
                 .ConfigureAwait(false);

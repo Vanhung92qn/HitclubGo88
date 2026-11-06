@@ -535,6 +535,30 @@ public enum ReconciliationCheck
     /// And the balls hit no jackpot ticket in full: the rules pay such a ticket nothing, so its stored return would agree.
     /// </summary>
     KenoRoundGotWhatItsBallsSay,
+
+    /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
+    XiDachEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Xì Dách round's escrow, its bets and its positions hold the same stakes.</summary>
+    XiDachLiveRoundEscrowHoldsItsStakes,
+
+    /// <summary>Every Xì Dách position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    XiDachPositionsEqualTheirBets,
+
+    /// <summary>
+    /// The ledger moved each player of a Xì Dách round as its row says: debited its stake — and, settled, what a double loss asked beyond what
+    /// came back — credited what came back beyond that; refunded, its stake; live, nothing.
+    /// </summary>
+    XiDachRoundPaidEachPlayerItsNet,
+
+    /// <summary>No Xì Dách round is still live past its next step and the grace: its stakes would sit in its escrow.</summary>
+    XiDachGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What each player of a Xì Dách round settled lately stores — what came back, what a double loss asked on top — is what the rules give for its
+    /// stored cards and bets, its dealer's turn played again from the stored cards: only this check says whether the stored results are the cards'.
+    /// </summary>
+    XiDachRoundGotWhatItsCardsSay,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -562,6 +586,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.BlackjackGameKeepsItsSchedule
         or ReconciliationCheck.XengGameKeepsItsSchedule
         or ReconciliationCheck.KenoGameKeepsItsSchedule
+        or ReconciliationCheck.XiDachGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost
