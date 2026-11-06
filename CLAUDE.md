@@ -615,5 +615,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | phiên Na Tra giữa hai bước / điều một bước cho thấy (khung dựng từ đây) | `NaTraSession` (`NaTraPhase`) / `NaTraShown` | | | |
 | kho phiên của họ slot cc30 (một giao dịch mỗi bước) / lệnh quay trả tiền / lệnh bước sau | `Cc30SlotSessionStore` / `Cc30SpinOrder` / `Cc30StepOrder` | | bước đã ghi (đọc lại khi gửi lại, `glt`) / lý do từ chối / phiên đang mở (vào lại game) | `Cc30SlotPlayed` / `Cc30SlotRefusal` / `Cc30OpenSession` |
 | các bản của họ slot cc30 (sổ đăng ký) | `Cc30Slots` | | | |
+| một bản slot cc30 trên cổng (game của cổng) / phần của bản đó trên một socket / các ghế đã vào (người nghe kênh hũ) / thứ mọi bản dùng chung trên host | `Cc30SlotGame` / `Cc30SlotSeat` / `Cc30SlotRoom` / `Cc30SlotServices` (`AddCc30Slots`) | | đẩy hũ đã đổi lên kênh `gCN` (`jud`, mỗi 3 s) / đọc hũ để hiện (không dưới mầm) | `Cc30SlotJackpotPump` / `Cc30SlotPoolReader` (`Cc30SlotPoolAmount`) |
+| tên ô, lệnh, mã lỗi của họ slot cc30 / dựng khung của một bản (bước, vào lại) / khung Na Tra | `Cc30SlotWire` / `ICc30SlotFrames` (`Extend`, `Step`, `Resume`) / `NaTraFrames` | | giữ token client slot chụp lúc `jg` (suốt đời socket) | `Cc30Session.PinToken` (`Cc30Tokens.Pin`) |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

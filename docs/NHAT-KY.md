@@ -5,6 +5,40 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước E3 (game + ghế slot trên cổng cc30, đẩy hũ `jud`, đăng ký host; kiểm qua socket thật)
+
+- **Tệp:**
+  - `Platform.GameHost/Games/Slots/Cc30/Cc30SlotGame.cs`: `Cc30SlotGame` (một bản trên cổng), `Cc30SlotSeat` (phần của bản trên một
+    socket), `Cc30SlotRoom` (các ghế đã vào), `Cc30SlotServices`.
+  - `…/Cc30SlotHosting.cs`: `AddCc30Slots()` và `Cc30SlotJackpotPump`.
+  - `Program.cs`: thêm một dòng `AddCc30Slots()`, đặt trước `AddCc30` như mọi game cc30.
+  - Bài: `tests/Platform.GameHost.Tests/Slots/NaTraGatewayTests.cs`.
+- **Ghế** (một bản, một socket):
+  - `jg`: giữ token client chụp (`PinToken`), trả `client-join-game-result` gồm `cId`, `exD`, `jp` (28 hũ), `gCN` và `<userId>` = phiên
+    đang mở để client dựng lại. Game đóng vẫn vào được; chỉ lượt trả tiền bị từ chối `0029`.
+  - `ng`: lệnh giữ theo `cId` (16 lệnh gần nhất của socket) ⇒ client gửi lại cùng lệnh thì ra cùng mã phiên, cùng khoá sổ cái.
+  - `fo` / `fg` / `mg` đi qua `AdvanceAsync`. `glt` trả `state-pushed` của bước mới nhất kèm `cIdt`; chưa chơi gì thì không trả, đúng điều
+    panic của client chờ.
+  - Từ chối ⇒ `error-pushed [{cd, cId}]`: thiếu tiền `0001`, game đóng `0029`, không có phiên `0007`, `fo` sai lượt `0014`, còn lại `9999`.
+  - Chỉ trả lời **sau** khi kho đã commit (quy tắc 19). DB lỗi hoặc không trả lời ⇒ ghế im: client hết chờ, vào panic, `glt` đọc điều DB giữ.
+- **Đẩy hũ:** `Cc30SlotJackpotPump` đọc hũ mỗi 3 s khi bản có ghế — đúng nhịp client vẽ hũ (`Config9929.ts:219`). Chỉ gửi hũ đã đổi, trên kênh
+  `presence-9929-jackpot` (namespace `/p-9929-jackpot`). Đọc lỗi ⇒ cảnh báo, thử lại ở nhịp sau; client giữ số đang hiện.
+- **Kiểm:** `NaTraGatewayTests` 5/5 trên host thật (WebApplicationFactory + PG 18.6):
+  1. Trọn phiên Đại Chiến `jg` → `ng` → `fo` → `fg`… tới `isF` = "T", `v` tăng đúng 1 mỗi bước, số dư khớp từng đồng. Gửi lại lệnh cuối ⇒
+     trả đúng bước cũ, tiền không đổi. `glt` ⇒ `cIdt` của lệnh cuối.
+  2. Phiên Thiên Kiếp dở được dựng lại ở lần `jg` sau; lần lật kế là `v` 3.
+  3. Hũ đổi sau một lượt quay đi trên kênh hũ (MINI +1.100, GRAND +440 ở cược "55").
+  4. Game đóng: vào được; `ng` ⇒ `0029`, `fg` ⇒ `0007`; số dư nguyên.
+  5. Ví 100, lượt rẻ nhất 200 ⇒ `0001`; mức cược không có ("18") ⇒ `9999`; số dư nguyên.
+- **Đột biến** (plan §11 bước E):
+  - M8: `error-pushed` mang `commandId` thay `cId` ⇒ đỏ (client đổi `commandId` thành `cId` rồi mọi kiểm `commandId` hỏng, MKM:20-22).
+  - M9: bỏ nhánh `sId` ở `Cc30Session` ⇒ đỏ (lệnh `jg` không được định tuyến, bài hết chờ).
+  - M10: `isF` boolean, chạy lại ⇒ 5/5 phiên vàng đỏ.
+  - Cả ba đã khôi phục và so byte.
+- **Cạm bẫy:** bài "thiếu tiền" bản đầu quay mức "75" (2.200.000) với ví 10.000.000 ⇒ lượt được chơi, bài chờ `error-pushed` tới hết hạn.
+  Sửa: host bài nhận mức tặng lúc đăng ký (`grant`), bài thiếu tiền đăng ký với 100.
+- **Tiếp:** F (chơi thử `ngt` / `fot` / `fgt` / `mgt` / `lgt`).
+
 ## 2026-11-06 — Slot cc30: Na Tra bước E1–E2 (cổng cc30 nhận khoá rút gọn, token được giữ; khung Na Tra khớp 28 khung ghi thật)
 
 - **E1 — cổng cc30 dùng chung** (`Platform.GameHost/Games/Cc30/`, 🔴 báo lead: sửa tệp đang chạy production của năm game):
