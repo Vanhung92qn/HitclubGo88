@@ -1,5 +1,5 @@
 # Thiết kế — Cờ Úp (họ game `CoUp`, gid 402, cc30 `"7993"`), luật thuần → tiền + bàn → bot → admin
-Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (§15); thiết kế server + plan của làn `game/coup` (`H:\game-coup`, đợt 8). Hợp đồng
+Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-07** (§15, theo đề xuất); thiết kế server + plan của làn `game/coup` (`H:\game-coup`, đợt 8). Hợp đồng
 dây: `HOP-DONG-CO-UP.md` (viết tắt client ở đó). Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md`.
 
 **Mục lục.** 0 Tóm tắt · 1 Phạm vi · 2 Họ game, dùng lại gì · 3 Kiến trúc · 4 Luật thuần · 5 Tiền (luật) · 6 Lược đồ · 7 Đường tiền ·
@@ -325,6 +325,11 @@ lead (phiên "Prompt Game").
 | Q15 | Ví trên bàn trong lúc chơi | Hiện ví chính **+** phần đang giữ (như bản gốc "giữ" chứ không trừ); `310` sảnh hiện số dùng được | ký quỹ trừ ví thật |
 | Q16 | `action/invite` | Trả 200 rỗng (không có người nhận ngoài chủ dự án) | client bỏ qua câu trả lời |
 | Q17 | Chat bàn | Dùng chat cc30 sẵn có (≥ 20K) | như mọi game cc30 |
+
+### Chủ dự án đã chốt (2026-11-07)
+"Duyệt theo đề xuất" — Q1–Q17 đúng cột "Đề xuất". Chi tiết cài đặt chốt thêm khi viết mã (không đổi ý đề xuất, ghi để soát):
+- Q6 "dọa bắt": một nước của P chỉ được đếm vào chuỗi dọa bắt quân Y khi **chính quân vừa đi** tấn công Y sau nước đó (một hay nhiều quân thay
+  nhau đuổi vẫn đếm) — tránh cấm nhầm nước không liên quan khi hai quân chỉ đứng nhìn nhau; nước chiếu bí/ép bí không bao giờ bị cấm.
 
 ## 16. Tệp dùng chung — chỉ THÊM dòng
 `CLAUDE.md` (thuật ngữ), `backend/Dockerfile` (+ `tools/test_service_tags.py`), `Platform.slnx`, GameHost `Program.cs` (đăng ký **trước** `AddCc30`), Hosting,

@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Cờ Úp bước A (A1–A3): luật thuần `Games.CoUp` — chủ dự án duyệt 17 câu theo đề xuất
+
+- **Việc:** luật thuần (chỉ `Platform.Core`): bàn 90 ô như dây, quân úp (mã 8) đi theo loại quân gốc của ô, thế xếp quân úp xáo Fisher–Yates trên
+  nguồn ngẫu nhiên tiêm vào (`Arrangement`, `ToString` không bao giờ in bí mật), sinh nước chép ngữ nghĩa `XiangqiBoard.ts`, một ván (`Round`: lật,
+  ăn, chiếu/bí/ép bí, chiếu nháy, dọa bắt, 60 nước, xin thua/hết giờ/bỏ đấu/hoà thoả thuận, dựng lại từ thế xếp + nước), đồng hồ cờ (`CoUpClock`),
+  tiền (`CoUpPayout`: ăn quân ≤ 4S, quân chiếu + quân chặn ô thoát + Pháo lồng/Xe-Pháo-Mã ≤ 5S, ép bí 5S, bỏ cuộc 10S, bảo vệ người thắng, phế 2%),
+  ký hiệu nước (`Notation`, đúng ví dụ ảnh HD4).
+- **Tệp:** `backend/src/Games.CoUp/*`, `backend/tests/Games.CoUp.Tests/*` (+ `Data/client-moves.txt`), `tools/coup_diff/coup_diff.mjs`; một dòng ở
+  `Platform.slnx`, `Dockerfile`, `Platform.Infrastructure.csproj`, `DependencyRulesTests`, `GameRulesPurityTests`; thuật ngữ `CLAUDE.md`.
+- **Bằng chứng:** 50 bài xanh (~21 s), gồm **20 000 ván ngẫu nhiên** tới kết thúc với bất biến (quân úp chỉ ở ô gốc, bảo toàn quân theo thế xếp, bên
+  vừa đi không bị chiếu/lộ mặt tướng). **So khác biệt với chính `XiangqiBoard.ts` của client** (Node nạp nguyên văn tệp, chỉ thay dòng `import cc`):
+  1 616 thế trong repo + **84 651 thế** chạy dài (42 769 còn quân úp, 2 376 đang chiếu) — **0 khác biệt** ở tập nước hợp lệ và cờ bị chiếu.
+- **Đột biến (4/12):** M1 bỏ giới hạn cung của Sĩ úp ⇒ so khác biệt đỏ 493/1 616 và 25 863/84 651; M2 tắt cấm chiếu nháy ⇒ bài chuỗi 3 chiếu đỏ;
+  M3 bỏ luật bảo vệ người thắng ⇒ 4 bài tiền đỏ; M4 bỏ trần 5S ⇒ bài ví dụ ảnh đỏ. Đều khôi phục, chạy lại xanh.
+- **Chốt khi cài (ghi ở thiết kế §15):** "dọa bắt" chỉ đếm nước mà **chính quân vừa đi** tấn công quân bị dọa; nước bí/ép bí không bao giờ bị cấm.
+- **Cạm bẫy:** quân úp không bao giờ chiếu được tướng trong ván thật (quân úp đứng ở ô gốc, không ô nào nhìn tới cung đối phương) — bài "quân úp
+  chiếu" viết nhầm đã bỏ; thế thử có hai tướng cùng cột mở làm mọi nước thành bất hợp lệ — đặt tướng khác cột trừ bài về lộ mặt tướng; chạy test
+  bằng DLL cũ khi build mới hỏng cho kết quả của bản đột biến — luôn đọc dòng `Error(s)` trước khi tin kết quả. Lệnh lọc xUnit v3 chạy thẳng DLL:
+  `dotnet <dll> -class … -method … -parallelMode none` (`dotnet test -- -method` trả mã 5, không chạy gì).
+
+---
+
 ## 2026-11-07 — Cờ Úp (gid 402, cc30 `"7993"`): đọc client + ảnh luật, hợp đồng dây, thiết kế và plan (CHƯA CODE, chờ duyệt)
 
 - **Làn:** `game/coup`, worktree `H:\game-coup` cắt từ `origin/main` `d460126` (đợt 8). Số lead cấp: V330–V339, EF từ `20261107120000`,

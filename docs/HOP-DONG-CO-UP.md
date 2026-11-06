@@ -1,5 +1,5 @@
 # Hợp đồng dây — Cờ Úp (họ game `CoUp`, gid 402, bundle `cc30-co-up-7993`, dịch vụ cc30 `"7993"`)
-Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **CHỜ DUYỆT** (cùng `THIET-KE-CO-UP.md` §15); hợp đồng dây client Cờ Úp, đọc từ mã client và ảnh luật trong bundle.
+Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-07** (cùng `THIET-KE-CO-UP.md` §15, theo đề xuất); hợp đồng dây client Cờ Úp, đọc từ mã client và ảnh luật trong bundle.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client, chỉ đọc). Ký hiệu như `HOP-DONG-XI-HOANG-GIA.md`:
 - **[TỰ ĐỌC]** — người lập tự mở dòng đó ngày 2026-11-07;
