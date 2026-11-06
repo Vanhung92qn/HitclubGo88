@@ -451,6 +451,28 @@ Mục mới nhất ở trên cùng.
   - Bài cổng có thể gặp ván thứ hai trước ván đầu ⇒ kỳ vọng tính từ `StartPosition` thật của ván, không ghi cứng ô 1.
   - Công tắc đóng: vào game nhận `1950`, `100`, rồi `369`, không có `202`.
 
+## 2026-11-06 — Kỳ Lân (gid 508): lời nhắc "game đóng quá 1 giờ" nhìn cả game.qilin_round (vá trên main f1123e1)
+
+- **Lỗi** (lead bắt trên main): `LedgerReconciler.ClosedSwitchSql` không hỏi `game.qilin_round`. Hậu quả: bài
+  `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` đỏ, và nếu 508 đã có ván rồi bị đóng quá 1 giờ
+  thì không có lời nhắc. Chỉ là lời nhắc (notice), không chạm tiền.
+- **Vì sao lọt:** làn chỉ chạy `QilinReconciliationTests`, không chạy cả lớp `RoundReconciliationTests`, trong khi bài kia quét
+  `information_schema` mọi bảng `%round` có `game_id`.
+- **Sửa:** thêm `OR EXISTS (… game.qilin_round …)` vào câu SQL và tên bảng vào chú thích; thêm `qilin_round` vào danh sách của bài kia; thêm
+  bài `Qilin_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before` (khuôn bài Xóc Đĩa: chưa có ván ⇒ không nhắc; có một ván hoàn
+  ⇒ nhắc đúng một dòng Warning).
+- **Đột biến:** bỏ dòng `qilin_round` khỏi câu SQL ⇒ bài 508 đỏ (1/63); khôi phục ⇒ 63/63.
+- **Quét cùng hình dạng:**
+  - 21 tệp nêu `sunrong_round` (ngoài migration của Sun Rồng): 7 đã có `qilin_round`; 12 là tệp riêng của Sun Rồng; còn đúng 2 tệp dùng chung
+    là câu SQL và bài vừa sửa.
+  - Theo tên C# (`SunRongRound`, `SunRongRoundEscrow`, `SunRongGame.GameId`): 12 tệp dùng chung, 11 đã có Qilin; tệp còn lại là V230 của Sun Rồng.
+  - 7 tệp dùng `information_schema`: `RoundReconciliationTests`, `GameStatusCoverageTests`, `LiveMigrationTests`, `CompactionWorld` (đã có Qilin); 3 tệp còn lại
+    chỉ hỏi một cột (không phải danh sách game).
+- **Test:** `RoundReconciliationTests` 63/63 cả lớp, cùng `QilinReconciliationTests`, `GameStatusCoverageTests`, `GameSwitchTests`,
+  `LedgerCompactionTests`, `LiveMigrationTests`, `CardTableSchemaTests`, `AdminDefinerTests`: 166/166 (PG thật, tuần tự).
+- **Bài học:** ngoài lớp của mình, chạy cả các lớp đối soát và "mọi bảng/mọi game" dùng chung — một bài quét `information_schema` đỏ ngay khi
+  có bảng mới. Xì Hoàng Gia sẽ thêm bảng của họ vào cùng chỗ khi gộp.
+
 ## 2026-11-06 — Kỳ Lân (gid 508): bước 9 bàn ảo, chat khách, top ảo
 
 - **Khuôn Sun Rồng bước 9** (client không có ghế): `QilinVirtualPlan` (thuần, theo số ván + id tên, 🔴 không nhận lần gieo), `QilinVirtualTable`
