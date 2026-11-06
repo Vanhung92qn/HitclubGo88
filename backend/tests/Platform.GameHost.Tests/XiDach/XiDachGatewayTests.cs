@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
@@ -12,6 +13,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.GameHost.Tests.SicboGatewayTests;
+using XiDachRules = global::Games.XiDach;
 
 namespace Platform.GameHost.Tests.XiDach;
 
@@ -73,14 +75,22 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         var cb = await client.NextAsync(m => m.Event == "cb", Ct);
         Assert.Equal("c-1", cb.Data["cId"]!.GetValue<string>());
 
-        // Phase 7: its two cards, turned over; it stands at once.
+        // Phase 7: its two cards, turned over. The hand has its turn — a draw and "Dằn" offered (dc, sdc) — unless a natural on either side
+        // ended every hand at the deal (R6, Q5; about one deal in ten): nothing is offered then, and the client, which shows those buttons
+        // only when offered (GameWriterPublicTable3966.ts:438-447, GameDirector3966.ts:542-543), sends nothing. With its turn, it stands at once.
         var drawing = await NextStateAsync(client, frames, phase: 7);
         var hand = Hand(drawing["cr"]!.GetValue<string>(), 0);
         Assert.Equal(("2", "1"), (hand[2], hand[4]));
         Assert.Equal(2, hand[3].Split(',').Length);
-        await client.RequestAsync("client-stop-draw-card-request", Request(token, "s-1", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
-        var stood = await client.NextAsync(m => m.Event == "state-updated" && m.Data["cId"]?.GetValue<string>() == "s-1", Ct);
-        Assert.Equal("1", Hand(stood.Data["cr"]!.GetValue<string>(), 0)[1]);
+        var naturals = await NaturalsAsync(host, player.PlayerId);
+        var hasTurn = !naturals.Dealer && !naturals.Player;
+        Assert.Equal((hasTurn, hasTurn), (Actions(drawing).Contains(XiDachWire_MayDraw), Actions(drawing).Contains(XiDachWire_MayStand)));
+        if (hasTurn)
+        {
+            await client.RequestAsync("client-stop-draw-card-request", Request(token, "s-1", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
+            var stood = await client.NextAsync(m => m.Event == "state-updated" && m.Data["cId"]?.GetValue<string>() == "s-1", Ct);
+            Assert.Equal("1", Hand(stood.Data["cr"]!.GetValue<string>(), 0)[1]);
+        }
 
         // The dealer plays, the round is paid: phase 10 tells the hand's result, and the wallet moved by exactly its money.
         var finished = await NextStateAsync(client, frames, phase: 10);
@@ -90,8 +100,10 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         Assert.Equal(Grant - 10_000 + returned, await host.BalanceAsync(player.PlayerId));
         Assert.Contains(XiDachWire_MayNextGame, finished["ac"]!.AsArray().Select(a => a!.GetValue<string>()));
 
-        // 🔴 No frame before the dealer's phase carried a code of its cards (dcr: stake-less, its codes the third field).
-        var early = frames.Where(f => Phase(f) < 8 && f["dcr"] is not null).ToList();
+        // 🔴 No frame before the dealer turns over carried a code of its cards (dcr: stake-less, its codes the third field). It turns over in
+        // phase 8 — or as phase 7 begins when its two cards are a natural (R6).
+        var turnedOver = naturals.Dealer ? 7 : 8;
+        var early = frames.Where(f => Phase(f) < turnedOver && f["dcr"] is not null).ToList();
         Assert.NotEmpty(early);
         Assert.All(early, f => Assert.Equal(string.Empty, f["dcr"]!.GetValue<string>().Split(':')[2]));
 
@@ -115,6 +127,68 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         Assert.Equal(
             top,
             winners.Select(w => (w!["rank"]!.GetValue<int>(), w["displayName"]!.GetValue<string>(), w["winAmount"]!.GetValue<long>())));
+    }
+
+    /// <summary>
+    /// The deal the test above meets about once in ten, made certain by a scripted deal: the dealer's natural (A♣ K♥, a Xì Dách) ends every
+    /// hand at the deal (R6, Q5). Phase 7 offers the hand no turn — neither a draw nor "Dằn", so the client shows no button — and turns the
+    /// dealer over as it begins. A "Dằn" sent all the same (a tap that arrives as the turn is gone; the test above once sent one every round)
+    /// is answered with the state as it is: the hand not stood, nothing written. The round runs on by itself: the hand loses once, nobody draws.
+    /// </summary>
+    [Fact]
+    public async Task A_solo_round_dealt_a_dealers_natural_offers_no_turn_and_answers_a_stand_with_the_state_as_it_is()
+    {
+        // The deal in the store's order — the hand's first card, the dealer's, the hand's second, the dealer's: 10♠ 8♦ against A♣ K♥.
+        await using var host = await HostAsync(new DealtFirst("MB", "AC", "8R", "KH"));
+        var player = await host.SignUpAsync("xidach04", "xidachshow4");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await client.RequestAsync("client-join-game-request", Request(token, "j-1", new JsonObject { ["env"] = 1, ["lang"] = "vi" }));
+        await client.NextAsync(m => m.Event == "client-join-game-result", Ct);
+        await client.RequestAsync("join-private-table", Request(token, "p-1"));
+        var tableId = (await client.NextAsync(m => m.Event == "jtr", Ct)).Data["groupId"]!.GetValue<string>();
+        var frames = new List<JsonObject>();
+        var gn = (await NextStateAsync(client, frames, phase: 4))["gn"]!.GetValue<string>();
+        await client.RequestAsync("private-betting", Request(token, "b-1", new JsonObject
+        {
+            ["bettingDetails"] = new JsonArray(new JsonObject { ["betAmount"] = 10_000, ["handId"] = 0 }),
+            ["channelId"] = tableId,
+            ["tableId"] = tableId,
+            ["gn"] = gn,
+        }));
+        Assert.Equal("pbt", (await client.NextAsync(m => m.Event is "pbt" or "ep", Ct)).Event);
+        await client.RequestAsync("confirm-bet", Request(token, "c-1"));
+        await client.NextAsync(m => m.Event == "cb", Ct);
+
+        // Phase 7: no turn offered; the dealer turned over, its two cards; the hand's loss told already (R6).
+        var drawing = await NextStateAsync(client, frames, phase: 7);
+        var hand = Hand(drawing["cr"]!.GetValue<string>(), 0);
+        Assert.Equal(("0", "2", "MB,8R", "1", "-1", "-10000"), (hand[1], hand[2], hand[3], hand[4], hand[7], hand[8]));
+        Assert.DoesNotContain(XiDachWire_MayDraw, Actions(drawing));
+        Assert.DoesNotContain(XiDachWire_MayStand, Actions(drawing));
+        var dealer = drawing["dcr"]!.GetValue<string>().Split(':');
+        Assert.Equal(("2", "AC,KH", "1"), (dealer[1], dealer[2], dealer[3]));
+
+        // "Dằn" all the same: the state as it is — the hand not stood — and no move written.
+        await client.RequestAsync("client-stop-draw-card-request", Request(token, "s-1", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
+        var answered = await client.NextAsync(m => m.Event == "state-updated" && m.Data["cId"]?.GetValue<string>() == "s-1", Ct);
+        var after = Hand(answered.Data["cr"]!.GetValue<string>(), 0);
+        Assert.Equal(("0", "MB,8R"), (after[1], after[3]));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_move WHERE player_id = {player.PlayerId}"));
+
+        // The round ends by itself: the hand lost once — the wallet down by its stake, no more —, the hand and the dealer as dealt.
+        var finished = await NextStateAsync(client, frames, phase: 10);
+        Assert.Equal("-1", Hand(finished["cr"]!.GetValue<string>(), 0)[7]);
+        Assert.Equal(Grant - 10_000, await host.BalanceAsync(player.PlayerId));
+        var handCards = await host.Db.ScalarAsync<int>($"SELECT cardinality(cards) FROM game.xidach_hand WHERE player_id = {player.PlayerId}");
+        var dealerCards = await host.Db.ScalarAsync<int>(
+            $"SELECT cardinality(r.dealer_cards) FROM game.xidach_round AS r JOIN game.xidach_hand AS h ON h.round_id = r.id WHERE h.player_id = {player.PlayerId}");
+        Assert.Equal((2, 2), (handCards, dealerCards));
+
+        // 🔴 Before phase 7 the dealer's two cards were dealt face down: no code of theirs in any frame.
+        var early = frames.Where(f => Phase(f) < 7 && f["dcr"] is not null).ToList();
+        Assert.NotEmpty(early);
+        Assert.All(early, f => Assert.Equal(string.Empty, f["dcr"]!.GetValue<string>().Split(':')[2]));
     }
 
     /// <summary>
@@ -237,6 +311,28 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
 
     private const string XiDachWire_MayNextGame = "png";
 
+    /// <summary>A draw and "Dằn" offered in <c>ac</c> (DRAW_CARD, STAND_CARD: CFG:400-401).</summary>
+    private const string XiDachWire_MayDraw = "dc";
+
+    private const string XiDachWire_MayStand = "sdc";
+
+    /// <summary>The commands a state offers (<c>ac</c>, GS:734-740): none when it has none.</summary>
+    private static List<string> Actions(JsonObject state) => state["ac"] is JsonArray offered ? [.. offered.Select(a => a!.GetValue<string>())] : [];
+
+    /// <summary>
+    /// Whether the deal gave a natural (R6) to the dealer and to the player's middle hand: the round as stored, judged by the rules — the truth
+    /// the frames are held to.
+    /// </summary>
+    private static async Task<(bool Dealer, bool Player)> NaturalsAsync(XiDachHost host, long playerId)
+    {
+        var dealer = await host.Db.ScalarAsync<short[]>(
+            $"SELECT r.dealer_cards[1:2] FROM game.xidach_round AS r JOIN game.xidach_hand AS h ON h.round_id = r.id WHERE h.player_id = {playerId} AND h.hand_no = 0");
+        var hand = await host.Db.ScalarAsync<short[]>($"SELECT cards[1:2] FROM game.xidach_hand WHERE player_id = {playerId} AND hand_no = 0");
+        return (IsNatural(dealer), IsNatural(hand));
+    }
+
+    private static bool IsNatural(short[] cards) => XiDachRules.Hand.Of([.. cards.Select(index => new XiDachRules.Card(index))]).IsNatural;
+
     /// <summary>A frame's result (MAP_CARD_RESULT, CFG:234-240) in the history's words (CARD_RESULT, CFG:227-233).</summary>
     private static string HistoryWord(string result) => result switch
     {
@@ -286,19 +382,54 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
     private static string[] Hand(string cr, int handNo) =>
         cr.Split(';').Select(entry => entry.Split('|')).Single(entry => entry[0] == handNo.ToString(CultureInfo.InvariantCulture))[1].Split(':');
 
-    private async Task<XiDachHost> HostAsync()
+    private async Task<XiDachHost> HostAsync(XiDachRules.IRandomSource? cards = null)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", Ct));
-        return new XiDachHost(db);
+        return new XiDachHost(db, cards);
     }
 
-    /// <summary>The real game host on an in-memory server and a fresh database.</summary>
+    /// <summary>
+    /// The host's card source with its first cards scripted — a table's next deal, in the order the store draws it: the hand's first card,
+    /// the dealer's first, the hand's second, the dealer's second — and the operating system's generator for every card after.
+    /// </summary>
+    private sealed class DealtFirst(params string[] codes) : XiDachRules.IRandomSource
+    {
+        private readonly Queue<XiDachRules.Card> _script = new(codes.Select(XiDachRules.Card.Parse));
+        private readonly List<int> _out = [];
+        private readonly XiDachRules.CryptoRandomSource _after = new();
+
+        public int NextBelow(int exclusiveMax)
+        {
+            lock (_script)
+            {
+                if (!_script.TryDequeue(out var card))
+                {
+                    return _after.NextBelow(exclusiveMax);
+                }
+
+                // The deal is its round's first draw: the deck is whole but for the cards scripted before this one.
+                if (exclusiveMax != XiDachRules.Card.Count - _out.Count)
+                {
+                    throw new InvalidOperationException($"The deal drew among {exclusiveMax} cards; the script expected {XiDachRules.Card.Count - _out.Count}.");
+                }
+
+                var pick = Enumerable.Range(0, XiDachRules.Card.Count).Where(index => !_out.Contains(index)).ToList().IndexOf(card.Index);
+                _out.Add(card.Index);
+                return pick;
+            }
+        }
+    }
+
+    /// <summary>The real game host on an in-memory server and a fresh database; its cards from <c>cards</c> when given, else the host's own source.</summary>
     private sealed class XiDachHost : WebApplicationFactory<Program>
     {
-        public XiDachHost(TestDatabase db)
+        private readonly XiDachRules.IRandomSource? _cards;
+
+        public XiDachHost(TestDatabase db, XiDachRules.IRandomSource? cards)
         {
             Db = db;
+            _cards = cards;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -336,6 +467,11 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         {
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
+            if (_cards is { } cards)
+            {
+                // The driver deals with the host's one card source, and the sessions draw with it.
+                builder.ConfigureTestServices(services => services.AddSingleton(cards));
+            }
         }
 
         public override async ValueTask DisposeAsync()
