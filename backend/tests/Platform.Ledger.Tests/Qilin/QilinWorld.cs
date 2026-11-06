@@ -1,4 +1,5 @@
 using Games.Qilin;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -26,10 +27,10 @@ internal sealed class QilinWorld
     /// <summary>The gems a test closes an ordinary round with: never alike.</summary>
     public static readonly SlotGems Gems = new(Gate.Yellow, Gate.Blue, Gate.Red);
 
-    private QilinWorld(TestDatabase db)
+    private QilinWorld(TestDatabase db, IConfiguration? configuration)
     {
         Db = db;
-        Store = new QilinRoundStore(db.App, db.Ledger, TimeProvider.System, GameId);
+        Store = new QilinRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, configuration);
         History = new QilinHistoryStore(db.App, GameId);
         Players = new TaiXiuWorld(db);
     }
@@ -46,10 +47,50 @@ internal sealed class QilinWorld
     /// <summary>The game's own schedule: 28 s of betting, 13.5 s of result, 6 s of rest.</summary>
     public static RoundSchedule Schedule => RoundSchedule.Default;
 
-    public static async Task<QilinWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
+    /// <summary>A store whose close applies the admin's levers: public sign-up closed, as on the lab's production.</summary>
+    public static IConfiguration SignUpClosed { get; } = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
+        .Build();
+
+    /// <param name="configuration">The lab gate the store reads (<see cref="SignUpClosed"/>); null: no lever, ever.</param>
+    public static async Task<QilinWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new QilinWorld(db);
+        return new QilinWorld(db, configuration);
+    }
+
+    /// <summary>
+    /// The admin's tile (and three alike or not) for the round taking bets, through V292's set function — run by the owner, it runs as
+    /// its own owner, result_setter —, its answer as JSON: {"id","gn"} or {"refused", "gn"?}.
+    /// </summary>
+    public Task<string> SetResultAsync(int tile, bool triple = false) => Db.ScalarAsync<string>(
+        $"SELECT game.admin_set_qilin_result({GameId}::smallint, {tile}::smallint, {(triple ? "true" : "false")}, 'admin:tester', NULL)::text");
+
+    /// <summary>Arms auto-lose for the game at <paramref name="percent"/>%, written as the OWNER (the admin page's row).</summary>
+    public Task ArmAutoLoseAsync(int percent) => Db.ScalarAsync<int>(
+        $"""
+        WITH armed AS (
+            INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at)
+            VALUES ({GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())
+            ON CONFLICT (game_id) DO UPDATE SET auto_lose = EXCLUDED.auto_lose, auto_lose_percent = EXCLUDED.auto_lose_percent
+            RETURNING 1)
+        SELECT count(*)::int FROM armed
+        """);
+
+    /// <summary>The game's orders, oldest first: kind, status, tile, three alike, the tile the dice had drawn, why cancelled, round.</summary>
+    public async Task<IReadOnlyList<(short Kind, short Status, short Tile, bool Triple, short? FromTile, string? Reason, long RoundId)>> OrdersAsync()
+    {
+        var orders = new List<(short, short, short, bool, short?, string?, long)>();
+        await using var command = Db.Admin.CreateCommand(
+            $"SELECT kind, status, tile, triple, from_tile, reason, round_id FROM game.qilin_result_override WHERE game_id = {GameId} ORDER BY id");
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            orders.Add((reader.GetInt16(0), reader.GetInt16(1), reader.GetInt16(2), reader.GetBoolean(3),
+                reader.IsDBNull(4) ? null : reader.GetInt16(4), reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetInt64(6)));
+        }
+
+        return orders;
     }
 
     public async Task<QilinLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>

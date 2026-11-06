@@ -16,8 +16,10 @@ internal static class QilinServiceCollectionExtensions
     /// drain participant: it hands the round over when the host stops, and ends it only with nobody to take it), the narrator, its requests,
     /// and the game itself on the gateway (<see cref="IDualGame"/>). Requires the realtime services: the database door, the balances, the
     /// jitter, the gateway. The game's switch (game-switch 508) decides whether rounds open; V290 brings it closed.
+    /// <paramref name="configuration"/> is the lab gate the store reads at each close: while public sign-up is closed the admin's levers
+    /// act (V292).
     /// </summary>
-    public static IServiceCollection AddQilin(this IServiceCollection services)
+    public static IServiceCollection AddQilin(this IServiceCollection services, IConfiguration configuration)
     {
         const short GameId = QilinGame.GameId;
         if (!services.Any(descriptor => descriptor.ServiceType == typeof(IGameSwitches)))
@@ -33,7 +35,9 @@ internal static class QilinServiceCollectionExtensions
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
                 provider.GetRequiredService<TimeProvider>(),
-                GameId))
+                GameId,
+                configuration,
+                provider.GetRequiredService<ILogger<QilinRoundStore>>()))
             .AddKeyedSingleton(GameId, (provider, _) => new QilinHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
             .AddSingleton(provider => new QilinDriver(
                 provider.GetRequiredKeyedService<IQilinRoundStore>(GameId),

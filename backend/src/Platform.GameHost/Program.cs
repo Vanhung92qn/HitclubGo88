@@ -52,7 +52,7 @@ builder.Services.AddXocDiaClassic();
 builder.Services.AddRongHo(builder.Configuration);
 builder.Services.AddAviator(builder.Configuration);
 builder.Services.AddSunRong(builder.Configuration);
-builder.Services.AddQilin();
+builder.Services.AddQilin(builder.Configuration);
 builder.Services.AddBlackjack();
 builder.Services.AddLoDeSieuToc(builder.Configuration);
 builder.Services.AddLoDeClassic(builder.Configuration);

@@ -46,6 +46,8 @@ public static class AdminGameEndpoints
     public const string AviatorRoundPath = "/api/admin/games/{id:int}/aviator-round/{gn:long}";
     public const string SunRongTablePath = "/api/admin/games/{id:int}/sunrong-table";
     public const string SunRongResultPath = "/api/admin/games/{id:int}/sunrong-result";
+    public const string QilinTablePath = "/api/admin/games/{id:int}/qilin-table";
+    public const string QilinResultPath = "/api/admin/games/{id:int}/qilin-result";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
     public const string LoDeResultPath = "/api/admin/games/{id:int}/lode-result";
     public const string LoDeExposurePath = "/api/admin/games/{id:int}/lode-exposure";
@@ -70,6 +72,9 @@ public static class AdminGameEndpoints
 
     /// <summary>Sun Rồng's gid: its set result (a colour) and board answer for it alone.</summary>
     private const int SunRongGameId = 501;
+
+    /// <summary>Kỳ Lân's gid: its set result (a tile, three alike or not) and board answer for it alone.</summary>
+    private const int QilinGameId = 508;
 
     /// <summary>Baccarat's versions with a board: Kim Tài alone (docs/THIET-KE-BACCARAT.md — the live versions wait for the live stream).</summary>
     private const int BaccaratKimTaiGameId = 420;
@@ -131,6 +136,9 @@ public static class AdminGameEndpoints
         app.MapGet(SunRongTablePath, GetSunRongTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SunRongResultPath, SetSunRongResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(SunRongResultPath, ClearSunRongResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(QilinTablePath, GetQilinTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(QilinResultPath, SetQilinResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(QilinResultPath, ClearQilinResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(LoDeBoardPath, GetLoDeBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(LoDeResultPath, SetLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -942,6 +950,104 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new ClearResultResponse(cleared));
     }
 
+    // ---- Kỳ Lân set result (a tile 1..32, three alike or not, for the round taking bets) + table; superadmin + CSRF to set; audited. ----
+
+    private static async Task<IResult> GetQilinTableAsync(int id, HttpContext http, BackofficeAuth auth, QilinResultAdmin qilin, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != QilinGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await qilin.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SetQilinResultAsync(int id, HttpContext http, BackofficeAuth auth, QilinResultAdmin qilin, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != QilinGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        SetQilinResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetQilinResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.Tile is not (>= 1 and <= 32) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await qilin.SetAsync(
+            (short)id, request.Tile.Value, request.Triple ?? false, session.Principal.UserId, session.Principal.Username, request.Note,
+            http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        // The set is for the round taking bets: refused between two rounds or in its last second ("closed"), or for a tile the qilin
+        // cannot reach from where the round starts, with three alike or not as asked ("unreachable").
+        return outcome.Result switch
+        {
+            QilinResultSetResult.Set => TypedResults.Ok(new QilinResultResponse(outcome.Gn)),
+            QilinResultSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
+            QilinResultSetResult.Unreachable => AdminHttp.Error(StatusCodes.Status409Conflict, "unreachable"),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearQilinResultAsync(int id, HttpContext http, BackofficeAuth auth, QilinResultAdmin qilin, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != QilinGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var cleared = await qilin.ClearAsync((short)id, session.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
     // ---- Lô Đề: the board of 302 or 303 (a span of business days); 303's set result; superadmin + CSRF to set; audited. ----
 
     private static async Task<IResult> GetLoDeBoardAsync(int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, CancellationToken ct)
@@ -1633,6 +1739,10 @@ public static class AdminGameEndpoints
     public sealed record SetSunRongResultRequest(int? Gem, string? Note);
 
     public sealed record SunRongResultResponse(long? Gn);
+
+    public sealed record SetQilinResultRequest(int? Tile, bool? Triple, string? Note);
+
+    public sealed record QilinResultResponse(long? Gn);
 
     public sealed record SetRongHoResultRequest(int? CoupKind, int? DragonCard, int? TigerCard, string? Note);
 

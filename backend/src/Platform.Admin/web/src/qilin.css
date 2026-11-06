@@ -1,0 +1,89 @@
+/* Kỳ Lân's admin page: the board, the gates, the lever, the log. The panel's tokens; the five tile colours are the game's own (data). */
+.ql {
+  --ql-yellow: #e0b100;
+  --ql-pink: #e46aa6;
+  --ql-red: #d8423a;
+  --ql-purple: #8b55d6;
+  --ql-blue: #2f7fd8;
+}
+
+.ql-stage { margin-bottom: 1rem; }
+.ql-board { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: repeat(9, auto); gap: .25rem;
+  width: 100%; max-width: 40rem; margin: 0 auto 1rem; }
+.ql-tile { position: relative; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 0; padding: 0; border-radius: var(--radius-sm); border: 2px solid transparent; color: #fff; font: inherit; cursor: default;
+  opacity: .55; }
+.ql-tile.yellow { background: var(--ql-yellow); }
+.ql-tile.pink { background: var(--ql-pink); }
+.ql-tile.red { background: var(--ql-red); }
+.ql-tile.purple { background: var(--ql-purple); }
+.ql-tile.blue { background: var(--ql-blue); }
+.ql-tile.reach { opacity: 1; cursor: pointer; }
+.ql-tile.reach:hover:not(:disabled) { border-color: var(--text); }
+.ql-tile:disabled { cursor: default; }
+.ql-tile.here { opacity: 1; border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+.ql-tile.from { opacity: 1; border-style: dashed; border-color: var(--text); }
+.ql-tile.chosen { opacity: 1; border-color: var(--warning); box-shadow: 0 0 0 2px var(--warning); }
+.ql-tile-no { font-weight: 700; font-size: clamp(.7rem, 2.6vw, 1rem); line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+.ql-tile-parity { font-size: clamp(.5rem, 1.6vw, .7rem); line-height: 1.1; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+
+.ql-centre { grid-row: 2 / 9; grid-column: 2 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .6rem; padding: .5rem; text-align: center; min-width: 0; }
+.ql-head { display: flex; align-items: center; justify-content: center; gap: .75rem; flex-wrap: wrap; }
+.ql-gn { font-weight: 700; font-size: 1.1rem; }
+.ql-state { padding: .15rem .6rem; border-radius: var(--pill); font-size: .8rem; background: var(--surface-2); color: var(--text-muted); }
+.ql-state.betting { background: rgba(var(--accent-rgb), .15); color: var(--accent); }
+.ql-state.walking { background: rgba(var(--success-rgb), .15); color: var(--success); }
+.ql-state.ended { background: rgba(var(--danger-rgb), .15); color: var(--danger); }
+.ql-result { font-weight: 600; overflow-wrap: anywhere; }
+.ql-triple { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--text-muted); }
+
+.ql-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .75rem; margin: 0; }
+.ql-facts dt { font-size: .75rem; color: var(--text-muted); }
+.ql-facts dd { margin: .1rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.ql-gates { margin-bottom: 1rem; }
+.ql-gate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .6rem; }
+.ql-gate { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .6rem .4rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border-soft); border-top-width: 4px; }
+.ql-gate.yellow { border-top-color: var(--ql-yellow); }
+.ql-gate.pink { border-top-color: var(--ql-pink); }
+.ql-gate.red { border-top-color: var(--ql-red); }
+.ql-gate.purple { border-top-color: var(--ql-purple); }
+.ql-gate.blue { border-top-color: var(--ql-blue); }
+.ql-gate.even, .ql-gate.odd { border-top-color: var(--text-muted); }
+.ql-gate-name { font-weight: 600; }
+.ql-gate-rate { font-size: .75rem; color: var(--text-muted); }
+.ql-gate-stake { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.ql-levers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.ql-title { font-size: .95rem; font-weight: 600; margin: 0 0 .75rem; }
+.ql-input { max-width: 6rem; }
+.ql-row { justify-content: flex-start; margin-top: .6rem; }
+.ql-hint { margin: .6rem 0 0; }
+
+.ql-road { display: flex; flex-wrap: wrap; gap: .25rem; }
+.ql-road-dot { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  border: 2px solid transparent; color: #fff; font-size: .7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ql-road-dot.yellow { background: var(--ql-yellow); }
+.ql-road-dot.pink { background: var(--ql-pink); }
+.ql-road-dot.red { background: var(--ql-red); }
+.ql-road-dot.purple { background: var(--ql-purple); }
+.ql-road-dot.blue { background: var(--ql-blue); }
+.ql-road-dot.steered { border-color: var(--warning); }
+.ql-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; vertical-align: middle; margin-right: .3rem;
+  background: var(--text-muted); }
+.ql-dot.yellow { background: var(--ql-yellow); }
+.ql-dot.pink { background: var(--ql-pink); }
+.ql-dot.red { background: var(--ql-red); }
+.ql-dot.purple { background: var(--ql-purple); }
+.ql-dot.blue { background: var(--ql-blue); }
+
+.ql-log { list-style: none; margin: 0; padding: 0; max-height: 18rem; overflow-y: auto; font-size: .85rem; }
+.ql-log li { padding: .35rem 0; border-bottom: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+.ql-log li:last-child { border-bottom: 0; }
+
+.ql-toasts { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; z-index: 50; }
+.ql-toast { max-width: 28rem; padding: .6rem .9rem; border-radius: var(--radius-sm); background: var(--elevated); border: 1px solid var(--border); font-size: .875rem; }
+.ql-toast.ok { border-color: var(--success); }
+.ql-toast.err { border-color: var(--danger); }

@@ -2,6 +2,9 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Games.Qilin;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
@@ -27,9 +30,27 @@ namespace Platform.Infrastructure.Games.Qilin;
 /// gates; one request is one ledger transaction, taken or refused whole. Times that decide a round are the database's
 /// (<c>clock_timestamp()</c>).
 /// </remarks>
-public sealed class QilinRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId)
+/// <param name="configuration">
+/// Where the lab gate is read: while public sign-up is closed the admin's levers act at the close (docs/THIET-KE-QILIN.md §10). Null
+/// (tests) is the dice's own, always.
+/// </param>
+/// <param name="logger">
+/// Where a statement of the levers the database refused at the close is told: the round closes on the dice's own throw, and the admin
+/// must be able to find out why.
+/// </param>
+public sealed class QilinRoundStore(
+    NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null, ILogger? logger = null)
     : IQilinRoundStore
 {
+    private static readonly Action<ILogger, long, string, Exception?> LeversRefused = LoggerMessage.Define<long, string>(
+        LogLevel.Error, default, "Qilin: the database refused the levers of round {RoundId} (SQLSTATE {SqlState}): it closes on the dice's own throw, an order left pending");
+
+    /// <summary>The cryptographic source of the admin's levers: the strike roll, the tie-break, the throw drawn for a tile set.</summary>
+    private static readonly CryptoRandomSource LeverRandom = new();
+
+    /// <summary>The close's savepoint before the levers' statements: refused, they are undone and the dice's own throw stands.</summary>
+    private const string ResultControlSavepoint = "result_control";
+
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
 
@@ -230,7 +251,8 @@ public sealed class QilinRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
     /// <summary>
     /// Closes betting (1 -> 2) and writes the throw — no money moves. The round is locked FOR UPDATE, which waits for every bet in flight
     /// (they hold the row FOR SHARE) and none can follow; the throw is <paramref name="dice"/> walked from the round's start, with the
-    /// minislot's <paramref name="gems"/>; the settlement and the end are fixed from the instant of the close
+    /// minislot's <paramref name="gems"/>, unless a lever acts (while public sign-up is closed: the round's set result, else auto-lose —
+    /// <see cref="LeversAtCloseAsync"/>); the settlement and the end are fixed from the instant of the close
     /// (<see cref="RoundSchedule.AfterClose"/>). False when the round is not open, not yet due on the database's clock, the lease is
     /// not held — or was taken only AFTER the close time: no driver was there, and the round is refunded (<see cref="FreezeMissedCloseAsync"/>).
     /// </summary>
@@ -269,10 +291,149 @@ public sealed class QilinRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
         }
 
         // Fresh statements: every bet the lock waited for has committed, and none can follow it.
-        var thrown = new QilinThrow(new Walk(start, dice), gems, QilinThrowSource.Dice);
+        var drawn = new QilinThrow(new Walk(start, dice), gems, QilinThrowSource.Dice);
+        var thrown = configuration is not null && IdentityOptions.RegistrationClosed(configuration)
+            ? (await LeversAtCloseAsync(connection, transaction, roundId, drawn, autoLose: true, cancellationToken).ConfigureAwait(false)).Thrown
+            : drawn;
         await WriteThrowAsync(connection, transaction, lease, roundId, thrown, schedule, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return new QilinClose(true, thrown);
+    }
+
+    /// <summary>
+    /// The admin's levers in the close's transaction, while public sign-up is closed (docs/THIET-KE-QILIN.md §10): the round's set result
+    /// first — a throw that stops on its tile, with three alike or not, drawn among all such throws —, else auto-lose — the throw that keeps
+    /// the house the most, and only with bets on the table; not when <paramref name="autoLose"/> is false —, else the dice's own
+    /// <paramref name="drawn"/>. The gems stay the drawn ones. Each writes what it did (game.qilin_result_override, V292). A statement of
+    /// theirs the database refuses rolls back to the savepoint: the dice's own, an order left pending, and <c>Failed</c> — a brake that
+    /// fails never forces a round (CLAUDE.md rule 16). The bets the close reads are all in: the lock it holds waited for every one.
+    /// </summary>
+    private async Task<(QilinThrow Thrown, bool Failed)> LeversAtCloseAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, QilinThrow drawn, bool autoLose, CancellationToken cancellationToken)
+    {
+        var start = drawn.Walk.Start;
+        await transaction.SaveAsync(ResultControlSavepoint, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (await ApplyPendingResultAsync(connection, transaction, roundId, drawn, cancellationToken).ConfigureAwait(false) is { } set)
+            {
+                return (drawn with { Walk = new Walk(start, set), Source = QilinThrowSource.SetResult }, false);
+            }
+
+            if (!autoLose)
+            {
+                return (drawn, false);
+            }
+
+            var bets = await ReadBetsAsync(new NpgsqlCommand(RoundBetsSql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
+            if (bets.Count == 0)
+            {
+                return (drawn, false);
+            }
+
+            int percent;
+            await using (var control = new NpgsqlCommand(
+                "SELECT coalesce((SELECT auto_lose_percent FROM game.result_control WHERE game_id = $1), 0)", connection, transaction))
+            {
+                control.Parameters.Add(Smallint(GameId));
+                // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
+                percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            }
+
+            if (!AutoLose.Strikes(percent, LeverRandom.NextBelow(100)))
+            {
+                return (drawn, false);
+            }
+
+            var worst = new Walk(start, AutoLose.Worst(bets, start, LeverRandom));
+            await using (var record = new NpgsqlCommand(
+                """
+                INSERT INTO game.qilin_result_override (game_id, round_id, kind, status, tile, triple, from_tile, created_by, applied_at)
+                VALUES ($1, $2, 2, 2, $3, $4, $5, 'auto-lose', clock_timestamp())
+                """,
+                connection,
+                transaction))
+            {
+                record.Parameters.Add(Smallint(GameId));
+                record.Parameters.Add(Bigint(roundId));
+                record.Parameters.Add(Smallint((short)worst.End));
+                record.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = worst.Dice.IsTriple });
+                record.Parameters.Add(Smallint((short)drawn.Walk.End));
+                await record.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return (drawn with { Walk = worst, Source = QilinThrowSource.AutoLose }, false);
+        }
+        catch (PostgresException refused)
+        {
+            await transaction.RollbackAsync(ResultControlSavepoint, cancellationToken).ConfigureAwait(false);
+            LeversRefused(logger ?? NullLogger.Instance, roundId, refused.SqlState, refused);
+            return (drawn, true);
+        }
+    }
+
+    /// <summary>
+    /// The admin's set result for round <paramref name="roundId"/> — an order names the round it was set in — taken inside the close's
+    /// transaction: a throw that stops on its tile, the order stamped applied with the tile the dice had drawn. A pending order of any
+    /// other round is cancelled with the reason: its round closed without it. Null when none waits for this round — or its row is locked
+    /// by the admin clearing it right now (SKIP LOCKED: the close never waits on the admin; the next close cancels it) — or no throw stops
+    /// there from the round's start (the set function checked it: the order is left, and the next close cancels it) — or its stamp does
+    /// not land.
+    /// </summary>
+    private async Task<Dice?> ApplyPendingResultAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, QilinThrow drawn, CancellationToken cancellationToken)
+    {
+        await using (var stale = new NpgsqlCommand(
+            """
+            UPDATE game.qilin_result_override AS o
+               SET status = 3,
+                   reason = 'Phiên #' || coalesce((SELECT r.gn FROM game.qilin_round AS r WHERE r.id = o.round_id)::text, '?')
+                            || ' đã chốt khi lệnh chưa áp — lệnh bị huỷ, không tác dụng.'
+             WHERE o.id IN (SELECT s.id FROM game.qilin_result_override AS s
+                             WHERE s.game_id = $1 AND s.status = 1 AND s.round_id <> $2
+                               FOR UPDATE SKIP LOCKED)
+            """,
+            connection,
+            transaction))
+        {
+            stale.Parameters.Add(Smallint(GameId));
+            stale.Parameters.Add(Bigint(roundId));
+            await stale.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        long orderId;
+        int tile;
+        bool triple;
+        await using (var pending = new NpgsqlCommand(
+            "SELECT id, tile, triple FROM game.qilin_result_override WHERE game_id = $1 AND status = 1 AND round_id = $2 FOR UPDATE SKIP LOCKED",
+            connection,
+            transaction))
+        {
+            pending.Parameters.Add(Smallint(GameId));
+            pending.Parameters.Add(Bigint(roundId));
+            await using var row = await pending.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await row.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            (orderId, tile, triple) = (row.GetInt64(0), row.GetInt16(1), row.GetBoolean(2));
+        }
+
+        if (!Board.IsTile(tile) || !Steering.CanStopOn(drawn.Walk.Start, tile, triple))
+        {
+            return null;
+        }
+
+        await using var mark = new NpgsqlCommand(
+            "UPDATE game.qilin_result_override SET status = 2, applied_at = clock_timestamp(), from_tile = $2 WHERE id = $1 AND status = 1",
+            connection,
+            transaction);
+        mark.Parameters.Add(Bigint(orderId));
+        mark.Parameters.Add(Smallint((short)drawn.Walk.End));
+        return await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1
+            ? Steering.To(drawn.Walk.Start, tile, triple, LeverRandom)
+            : null;
     }
 
     /// <summary>The close's statement: betting ends, the throw is written, the settlement and the end fixed — on one clock reading.</summary>

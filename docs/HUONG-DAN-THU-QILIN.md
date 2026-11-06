@@ -1,8 +1,8 @@
 # Thử Sun Lân (Kỳ Lân) như người chơi
 
 Viết cho: chủ dự án. Làn `game/qilin`, lõi xong (bước 1–6 của `THIET-KE-QILIN.md` §14): cược, gieo xúc xắc, kỳ lân đi, trả tiền,
-lịch sử. Chưa có: chỉnh cầu + auto thua (bước 7), hũ (bước 8), bàn ảo + chat bot + top ảo (bước 9). Mục nào của các bước đó sẽ thêm vào
-tệp này khi xong.
+lịch sử; chỉnh cầu theo ô + auto thua trên trang admin (bước 7). Chưa có: hũ (bước 8), bàn ảo + chat bot + top ảo (bước 9). Mục nào
+của các bước đó sẽ thêm vào tệp này khi xong.
 
 ## Trước khi thử
 
@@ -42,6 +42,20 @@ tệp này khi xong.
 
 Thấy sai ở bước nào: gửi **số phiên** (`#…`) và ảnh màn hình — làn tra ván đó trong DB theo số phiên.
 
+## Thử trang admin: chỉnh cầu, auto thua
+
+Mở hai cửa sổ: game (như trên) và trang admin → **Kỳ Lân** (cần Super Admin; chỉ chạy khi đăng ký đóng). Trên bàn cờ của trang, ô
+viền đậm là chỗ kỳ lân đang đứng; các ô sáng là 16 ô kỳ lân tới được ở ván đang cược.
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 15 | Trong lúc phiên đang cược, cược Lam 10K ở game, rồi bấm một ô sáng màu Lam ở trang admin | Báo "Đã đặt ô … cho ván #…"; hết giờ: kỳ lân dừng đúng ô đó; tiền trả theo Lam (1:3); "Nhật ký cần gạt" có dòng "Chỉnh cầu: ô …, Đã áp (xúc xắc ra ô …)" |
+| 16 | Tích "Bộ ba", bấm một ô sáng | Chỉ còn các ô cách 3, 6, 9, 12, 15, 18 sáng; hết giờ: ba xúc xắc giống nhau, kỳ lân dừng ô đó, cửa thắng ×1,5 |
+| 17 | Bấm ô khi đồng hồ game còn dưới 1 giây | Bị từ chối ("còn dưới 1 giây"); ván đó chạy ngẫu nhiên |
+| 18 | Đặt ô rồi bấm "Huỷ lệnh chờ" | "Đã huỷ lệnh đang chờ"; ván chạy ngẫu nhiên |
+| 19 | Đặt Auto thua 100 %, cược một cửa | Kỳ lân dừng ở ô không thắng cửa mình cược (nhà cái giữ nhiều nhất); nhật ký có dòng "Auto thua"; đặt lại 0 % sau khi thử |
+| 20 | Đặt ô (bước 15) khi Auto thua đang 100 % | Kỳ lân dừng đúng ô đã đặt: chỉnh cầu được ưu tiên hơn auto thua |
+
 ## Kiểm tiền (lead hoặc agent chạy, chủ dự án không cần)
 
 - `reconcile` sạch, 8 phép kiểm của Kỳ Lân:
@@ -51,5 +65,6 @@ Thấy sai ở bước nào: gửi **số phiên** (`#…`) và ảnh màn hình
   - không cược nào sau giờ đóng;
   - game giữ đúng lịch;
   - ván sau bắt đầu đúng ô ván trước dừng.
-- Log gamehost không có dòng `Error` của `Qilin`.
+- Log gamehost không có dòng `Error` của `Qilin` (một dòng "the database refused the levers" nghĩa là cần gạt bị DB từ chối và ván chạy
+  ngẫu nhiên — gửi làn xem).
 - Số dư người thử = số trong `ledger.account` (loại 1) sau mỗi ván.

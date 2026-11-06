@@ -365,6 +365,35 @@ Mục mới nhất ở trên cùng.
   - Bài cổng có thể gặp ván thứ hai trước ván đầu ⇒ kỳ vọng tính từ `StartPosition` thật của ván, không ghi cứng ô 1.
   - Công tắc đóng: vào game nhận `1950`, `100`, rồi `369`, không có `202`.
 
+## 2026-11-06 — Kỳ Lân (gid 508): một vòng soát đối kháng đường tiền (bước 3–5) và bước 7 cần gạt
+
+- **Vòng soát** (một agent đọc độc lập, so từng tệp với bản Sun Rồng): không có lỗi nặng. Ba điểm, đã sửa:
+  - **Vừa — cược rơi vào ván người chơi chưa thấy.** Client không gửi số ván trong `900`/`1953`. Bản Qilin bỏ mất phép `sid` của Sun Rồng.
+    Kịch bản: DB nghẽn, lệnh cược xếp hàng; ván N bị huỷ, ván N+1 mở ngay; lệnh xử lý muộn bị trừ tiền ở N+1.
+    Sửa: lệnh đọc khỏi socket **trước** lúc ván đang mở được mở thì từ chối "Hết thời gian cược!" (`QilinBetCommand.OpenedAfter`, so
+    `ReadAt` của lệnh với `opens_at` của ván — cùng một máy). `QilinBetCommandTests` 5. Đột biến `>` → `>=` ⇒ 1 đỏ; khôi phục xanh.
+    Bài cổng đầu–cuối (cược ngay sau `904`) vẫn xanh: phép kiểm không từ chối lệnh hợp lệ.
+  - **Nhẹ — trần cược tính một cửa thắng.** Một ô dừng thắng hai cửa (chẵn/lẻ + màu), bộ ba ×1,5 ⇒ một người ở trần cả hai nhận tới
+    18 × trần. Trần trong V290 và `GateLimits` giờ là (2^53 − 1) / 18 = 500.399.958.596.721 (trước: /15). Trần thật 100 tr nên chưa
+    chạm được; nếu chạm, quyết toán ném lỗi và ván treo (đóng, không mất tiền). Bài mới trong `BetAdmissionTests`.
+  - **Nhẹ — tài liệu §8.6 nói quá.** Đối soát không kiểm "bút toán Bet trừ đúng ví của người trên dòng cược" (thiếu chung với Sun Rồng;
+    chỉ phép N3 lúc nén bắt). Sửa §8.6 cho đúng tám phép đang có; ghi cho lead.
+- **Bước 7 — V292** (`20261106122000_QilinLevers`): chỉnh cầu theo **ô đích + bộ ba** (Q7) và auto thua, khuôn Sun Rồng bước 7.
+  - `game.qilin_result_override` (một lệnh chờ mỗi game; trigger chỉ khẳng định 1→2 / 1→3 một lần, giữ điều lệnh nêu).
+  - `game.admin_set_qilin_result` (chủ `result_setter`): chỉ ván đang cược, còn ≥ 1 s; ô phải tới được từ ô xuất phát (bộ ba: 3, 6 … 18
+    bước; thường: 4–17), không thì `{"refused": "tile", "gn"}`.
+  - `game.qilin_admin_table` (chủ `admin_board_reader`): ván mới nhất (🔴 không có lần gieo trước lúc đóng), tiền thật mỗi cửa, người
+    cược, lệnh, auto thua, nhật ký 30, cầu 60 ván.
+  - Lúc đóng (chỉ khi đăng ký đóng, sau savepoint): lệnh của đúng ván ⇒ rút đều một cách gieo tới ô đó (`Steering.To`); lệnh của ván khác
+    ⇒ huỷ có lý do; không có ⇒ auto thua khi có cược (`AutoLose.Worst`, ghi lệnh loại 2); câu nào DB từ chối ⇒ về savepoint, xúc xắc
+    của chính ván, log `Error` (phanh hỏng thì đóng). Ngọc giữ như đã rút. Tiền đi qua quyết toán như mọi ván.
+  - Admin: `QilinResultAdmin` (cổng lab, audit cùng giao dịch), `qilin-table` / `qilin-result`, trang `Qilin.tsx` (bàn cờ 32 ô, bấm ô
+    sáng, tuỳ chọn bộ ba, cầu 60 ván), 508 trên trang auto thua chung. Web dựng được (tsc + vite).
+  - Test: cần gạt 9, dịch vụ admin 5, `AdminDefinerTests` + `LiveMigrationTests` (cùng lượt với Qilin: 91/91), luật 60, host 25 + cổng 5.
+  - Đột biến M11 (auto thua chạy trước lệnh chỉnh cầu) ⇒ 1 đỏ (`A_set_result_wins_over_auto_lose`); khôi phục xanh.
+- **Tệp dùng chung (chỉ thêm dòng):** `AdminGameEndpoints`, `BackofficeServiceCollectionExtensions`, `App.tsx`, `Games.tsx`,
+  `AutoLose.tsx`, `api.ts`, `AdminDefinerTests`, `LiveMigrationTests`, `Program.cs` (GameHost: `AddQilin(builder.Configuration)`), `CLAUDE.md`.
+
 ## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy hũ Keno luôn". Nhánh `game/keno` `bbcdacc`: bước I `f5a6f28` + tài liệu.
