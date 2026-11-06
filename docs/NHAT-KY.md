@@ -5,6 +5,15 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead gộp Avenger (Slot lớn, 218, V224) + sửa bài test Xì Dách — LIVE prod `894a8c9`, công tắc 218 đóng
+
+- **Yêu cầu của chủ dự án:** Avenger "Gộp + deploy"; mã lịch sử chơi của Avenger đổi "AV" → "AG" ("AV" là tiền tố ván Sun Phụng 506).
+- **Gộp:** `origin/game/bigslot` = `671ff35` (chứa `main` `d460126`), rồi `origin/game/xihoanggia` = `5dfaedf` (bản sửa bài `XiDachGatewayTests.A_solo_round` — ván có xì lúc chia không mời Rút/Dằn, chỉ sửa test — và thiết kế K) ⇒ `894a8c9`. Xung đột: nhật ký (giữ cả hai). `HistoryRounds.SlotCodeOf(218)` = "AG", bài `BigSlotEndpointContractTests` và `THIET-KE-SLOT-LON` theo.
+- **Kiểm (cơ bản, theo chủ dự án 07/11):** build cả solution 0 lỗi 0 cảnh báo; Games.Slots 206/206; Ledger 178/178 (GameSwitch 33, BigSlotSchema, LiveMigration, AvengerSpinStore, AvengerSession, GameHistory, CardTableSchema, Cc30Slot*, SlotSpinStore); Identity 20/20; socket Avenger 8/8; XiDachGateway 3/3; web admin sạch.
+- **Deploy:** `live api revision` = `894a8c9`; game-probe PASS 33, 218 "closed by migration V224". EF `20261106170000_BigSlotAvenger`; 3 dòng `game.slot_pool` 218 (mức 100/1.000/10.000, mầm 5.000 × mức, trích 1 %). Hàm definer của superuser = 0. Log 8 phút 0 lỗi; `reconcile` sạch (16.954 tài khoản, 786.582 giao dịch, outbox 0).
+- **Công tắc:** 33, mở 32. 218 ĐÓNG chờ chủ thử theo `THIET-KE-SLOT-LON.md` §17.2 (mở bằng lệnh worker `game-switch 218 open`: trang "Công tắc game" không mở slot). Chủ dự án đã tự mở 421 Na Tra trên trang admin (06/11 17:29 UTC, "Mo Natra").
+- **Không phát hành client** (bundle `slot_avenger` đã có).
+
 ## 2026-11-06 — Slot lớn D9: soát đối kháng Avenger (1 vòng), số vật vòng đá giảm dần, hướng dẫn thử (nhánh `game/bigslot`)
 
 - **Soát:** một agent đọc độc lập (không gắn kết luận của làn), chỉ đọc mã. Phạm vi: `AvengerMachine`, `StoneBonus`, kho lượt quay của họ, dây, chơi
