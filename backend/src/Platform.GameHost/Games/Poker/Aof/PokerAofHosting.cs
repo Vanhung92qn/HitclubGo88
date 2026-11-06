@@ -4,6 +4,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Poker;
+using Platform.Infrastructure.Identity;
 using Platform.Core.Time;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Tables;
@@ -22,7 +23,15 @@ internal static class PokerAofHosting
 
     public static IServiceCollection AddPokerAof(this IServiceCollection services) =>
         services
-            .AddSingleton(provider => new PokerTableStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<PostgresLedger>(), GameId))
+            .AddSingleton(provider =>
+            {
+                // The admin's levers play only while the lab is closed (sign-up closed), as at every game (docs/TINH-NANG-CHO-PHEP.md).
+                var configuration = provider.GetRequiredService<IConfiguration>();
+                return new PokerTableStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<PostgresLedger>(), GameId)
+                {
+                    LeversOn = () => IdentityOptions.RegistrationClosed(configuration),
+                };
+            })
             .AddCc30Clock()
             .AddSingleton<PokerAofNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<PokerAofNarrator>())

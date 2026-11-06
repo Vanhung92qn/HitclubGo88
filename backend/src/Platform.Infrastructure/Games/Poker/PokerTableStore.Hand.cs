@@ -38,7 +38,24 @@ public sealed partial class PokerTableStore
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(cards);
         ArgumentNullException.ThrowIfNull(odds);
-        return PlainAsync<long?>(
+        return DealOrNoneAsync(lease, tableId, cards, odds, cancellationToken);
+    }
+
+    private async Task<long?> DealOrNoneAsync(PokerLease lease, long tableId, IShuffleSource cards, IShuffleSource odds, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await DealWithinAsync(lease, tableId, cards, odds, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TransitionRefusedException)
+        {
+            // A set hand cancelled under the deal: nothing was dealt; the next tick deals again with what is there then.
+            return null;
+        }
+    }
+
+    private Task<long?> DealWithinAsync(PokerLease lease, long tableId, IShuffleSource cards, IShuffleSource odds, CancellationToken cancellationToken) =>
+        PlainAsync<long?>(
             async (sql, token) =>
             {
                 var table = await LockTableAsync(sql, tableId, token).ConfigureAwait(false);
@@ -71,7 +88,7 @@ public sealed partial class PokerTableStore
                 var button = AofSetup.NextButton(seatNos, table.Button, cards);
                 var setup = new AofSetup(dealt.ToDictionary(s => (int)s.SeatNo, s => s.Stack), table.Level.SmallBlind, button);
                 var hand = AofHand.Start(setup);
-                var holes = AofDeck.Holes(seatNos, cards);
+                var (holes, steer) = await DealtHolesAsync(sql, dealt, seatNos, cards, token).ConfigureAwait(false);
                 var clock = await ReadClockAsync(sql, token).ConfigureAwait(false);
                 var dealtAt = clock + AofClock.Blinds;
                 var actingFrom = dealtAt + AofClock.Dealing;
@@ -80,8 +97,8 @@ public sealed partial class PokerTableStore
                 await using (var insert = sql(
                     """
                     INSERT INTO game.poker_hand (game_id, table_id, gn, rules_version, small_blind, big_blind, rake_bp, button, small_blind_seat,
-                                                 big_blind_seat, opened_at, dealt_at, acting_from, turn_seat, turn_ends_at)
-                    VALUES ($1, $2, nextval('game.poker_hand_gn'), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                                                 big_blind_seat, opened_at, dealt_at, acting_from, turn_seat, turn_ends_at, steered)
+                    VALUES ($1, $2, nextval('game.poker_hand_gn'), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
                     RETURNING id
                     """))
                 {
@@ -99,6 +116,7 @@ public sealed partial class PokerTableStore
                     insert.Parameters.Add(At(actingFrom));
                     insert.Parameters.Add(SmallintOrNull(hand.TurnSeat is { } turn ? (short)turn : null));
                     insert.Parameters.Add(AtOrNull(hand.TurnSeat is null ? null : actingFrom + AofClock.Turn));
+                    insert.Parameters.Add(Boolean(steer is not null));
                     handId = (long)(await insert.ExecuteScalarAsync(token).ConfigureAwait(false))!;
                 }
 
@@ -123,6 +141,11 @@ public sealed partial class PokerTableStore
                     await seat.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                 }
 
+                if (steer is not null)
+                {
+                    await WriteDealSteerAsync(sql, handId, steer, token).ConfigureAwait(false);
+                }
+
                 await using (var moved = sql("UPDATE game.poker_table SET dealt = dealt + 1, button = $2, seq = seq + 1 WHERE id = $1"))
                 {
                     moved.Parameters.Add(Bigint(tableId));
@@ -133,7 +156,6 @@ public sealed partial class PokerTableStore
                 return handId;
             },
             cancellationToken);
-    }
 
     /// <summary>
     /// M4, <c>player-allin</c> / <c>player-fold</c>: the player's seat moves — its turn, before its time runs out (the database's clock),
@@ -287,7 +309,8 @@ public sealed partial class PokerTableStore
         }
 
         var showdown = played.Showdown;
-        var turned = showdown ? AofDeck.Board(seen.Seats.Select(s => s.Hole), board) : [];
+        var levers = LeversOn() ? await ReadCloseLeversAsync(handId, cancellationToken).ConfigureAwait(false) : CloseLevers.None;
+        var (turned, steer) = Board(seen, played, levers, board);
         var chances = showdown ? Chances(seen, played, turned, odds) : ImmutableDictionary<int, (short, short, short, short)>.Empty;
         try
         {
@@ -304,7 +327,8 @@ public sealed partial class PokerTableStore
                         await using (var close = sql(
                             $"""
                             UPDATE game.poker_hand
-                               SET status = 2, closed_at = $4, showdown = $5, board = $6, result_at = $7, finish_at = $8, confirm_at = $9, ends_at = $10
+                               SET status = 2, closed_at = $4, showdown = $5, board = $6, result_at = $7, finish_at = $8, confirm_at = $9, ends_at = $10,
+                                   steered = steered OR $11
                              WHERE id = $3 AND status = 1 AND turn_seat IS NULL AND {HeldBy()}
                             """))
                         {
@@ -317,10 +341,16 @@ public sealed partial class PokerTableStore
                             close.Parameters.Add(At(ending.FinishAt));
                             close.Parameters.Add(At(ending.ConfirmAt));
                             close.Parameters.Add(At(ending.EndsAt));
+                            close.Parameters.Add(Boolean(steer is { Reached: true }));
                             if (await close.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
                             {
                                 throw new TransitionRefusedException();
                             }
+                        }
+
+                        if (steer is not null)
+                        {
+                            await WriteCloseSteerAsync(sql, handId, steer, token).ConfigureAwait(false);
                         }
 
                         foreach (var (seatNo, (show, flop, turn, river)) in chances)
