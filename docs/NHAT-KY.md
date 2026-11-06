@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Poker AOF (gid 426): soát đối kháng đường tiền (1 vòng)
+
+Một agent đọc độc lập toàn bộ đường tiền của làn (kho `PokerTableStore.*`, V310/V312/V313, đối soát, người lái/bot/phiên). **Không lỗi mức cao**
+(không in tiền, không trả hai lần, phanh quyết toán đóng đúng; khoá tài khoản tăng dần rồi bàn; khoá chống trùng duy nhất; lệnh không rõ gửi lại cùng
+khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
+- **TB1** kết thúc lần ngồi khi ví bàn "rỗng": giao dịch thứ hai không đọc lại ví bàn ⇒ một lần nạp/mua chip chen giữa có thể kẹt tiền trong ví
+  bàn không ai ngồi. Nay đọc lại dưới khoá bàn, đã có tiền thì quay lại đường sổ cái (tối đa 3 lần).
+- **TB2** đóng bàn trống đua với ngồi xuống: một câu `UPDATE … NOT EXISTS` tái kiểm hàng bị khoá bằng ảnh chụp cũ của bảng ghế (READ COMMITTED)
+  ⇒ đóng bàn dưới một ghế mới, ghế đó không bao giờ kết thúc được. Nay khoá ứng viên `FOR UPDATE SKIP LOCKED` rồi tái kiểm từng bàn bằng câu riêng.
+- Nhẹ: lệnh nước đi gửi lại sau khi ván đóng ⇒ "xong" (trước: "sai lượt"); cùng mã lệnh khác nước ⇒ từ chối (trước: im lặng "xong"); pha 8 chỉ
+  đánh dấu xong khi mọi việc chạy hết; lệnh set thắng tới sau khi ván đã đọc cần gạt ⇒ "đã áp, không đạt" lúc quyết toán; đối soát: ván đã trả có
+  net/phế mà không có giao dịch ⇒ bắt; "ví bàn đứng yên giữa chia và quyết toán" đọc bút toán quyết toán (`balance_after − amount = chips`) thay
+  vì giờ bắt đầu giao dịch.
+- **Đột biến (14)** làm mù phép tra lệnh gửi lại ⇒ bài kho đỏ; **(15)** bỏ nhánh "thiếu giao dịch quyết toán" ⇒ bài đối soát đỏ; khôi phục xanh.
+  TB1/TB2 là đua giữa hai giao dịch — không viết bài tái hiện đua (chỉ thị "test cơ bản" 07/11), lập luận ghi ở commit.
+- Chạy lại: kho 6, đối soát 1, cần gạt 2, gateway + wire + bot 23 — xanh.
+
+---
+
 ## 2026-11-07 — Poker AOF (gid 426): bước H — can thiệp (set bài, bias, set thắng, auto thua) + trang admin
 
 - **Luật thuần** `Games.Poker/Aof/AofSteering.cs`: `AofDealSteering` (mạnh nhất / yếu nhất trong 64 cách chia, đích danh, bias trao tay mạnh
