@@ -1,0 +1,68 @@
+using Platform.Core.Ledger;
+
+namespace Games.BanCa;
+
+/// <summary>What one hit did: whether it caught its fish, and the multiplier the catch pays (0 for a miss).</summary>
+public readonly record struct CatchOutcome(bool Caught, int Multiplier)
+{
+    public static CatchOutcome Missed => new(false, 0);
+
+    /// <summary>The money the catch pays a bullet of <paramref name="bet"/>: bet × multiplier, never above the client's exact range.</summary>
+    public long PayFor(long bet)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bet);
+        if (!Caught)
+        {
+            return 0;
+        }
+
+        var pay = checked(bet * Multiplier);
+        return pay <= MoneyLimits.MaxAbsoluteAmount ? pay : throw new OverflowException("A catch pays more than the client can show exactly.");
+    }
+}
+
+/// <summary>
+/// Whether a hit catches its fish (docs/THIET-KE-BAN-CA.md §2.2): the server's draw, never the client's. With a return to
+/// player of <c>r</c> parts in ten thousand and a fish worth <c>m</c>, a hit catches with probability r / (10000·m), so each
+/// hit is worth exactly r / 10000 of its bet on average, whatever the fish. Integers only: a draw U, uniform in
+/// [0, 10000·m), catches exactly when U &lt; r — no rounding anywhere. A ranged fish uses the sum of its multipliers for m and
+/// the count of them on the other side; its multiplier is drawn after the catch, each value equally likely.
+/// </summary>
+public static class CatchOdds
+{
+    /// <summary>The scale of a return to player: 10000 is 100%.</summary>
+    public const int RtpScale = 10_000;
+
+    /// <summary>One hit of <paramref name="kind"/>, at a return of <paramref name="rtpBasisPoints"/> parts in ten thousand.</summary>
+    /// <exception cref="NotSupportedException">The kind's catch is a feature of a later batch (or a boss, which a hit never catches).</exception>
+    public static CatchOutcome Decide(FishKind kind, int rtpBasisPoints, IRandomSource random)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(random);
+        var (wins, draws) = Odds(kind, rtpBasisPoints);
+        if (random.NextBelow(draws) >= wins)
+        {
+            return CatchOutcome.Missed;
+        }
+
+        var values = kind.MultiplierValues;
+        return new CatchOutcome(true, values.Count == 1 ? values[0] : values[random.NextBelow(values.Count)]);
+    }
+
+    /// <summary>
+    /// The exact probability of a catch as the fraction <c>wins / draws</c> the draw uses: <c>draws</c> = 10000 × the sum of
+    /// the kind's multipliers, <c>wins</c> = the return × their count.
+    /// </summary>
+    public static (int Wins, int Draws) Odds(FishKind kind, int rtpBasisPoints)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentOutOfRangeException.ThrowIfNegative(rtpBasisPoints);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rtpBasisPoints, RtpScale);
+        var values = kind.MultiplierValues;
+        var draws = checked(RtpScale * kind.MultiplierSum);
+        var wins = checked((long)rtpBasisPoints * values.Count);
+        return draws <= int.MaxValue
+            ? ((int)wins, (int)draws)
+            : throw new OverflowException($"Fish kind {kind.Kind} is worth more than one draw can weigh.");
+    }
+}

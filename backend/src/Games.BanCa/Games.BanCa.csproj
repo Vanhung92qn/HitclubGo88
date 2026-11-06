@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Bắn Cá's rules (fish shooting: client bundle cc30-fish4-1993, gid 400), pure: no I/O, no clock, no randomness of their
+       own (CLAUDE.md §8). A catch draws from an injected source (RandomNumberGenerator in production); the fish world comes
+       from a seeded generator that never decides money. Only Platform.Core: enforced by Platform.Architecture.Tests.
+       Design: docs/THIET-KE-BAN-CA.md, wire contract: docs/HOP-DONG-BAN-CA.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -30,6 +30,7 @@
     <ProjectReference Include="..\Games.Keno\Games.Keno.csproj" />
     <ProjectReference Include="..\Games.Qilin\Games.Qilin.csproj" />
     <ProjectReference Include="..\Games.XiDach\Games.XiDach.csproj" />
+    <ProjectReference Include="..\Games.BanCa\Games.BanCa.csproj" />
   </ItemGroup>
 
   <ItemGroup>

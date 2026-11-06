@@ -33,6 +33,7 @@
     <Project Path="src/Games.Blackjack/Games.Blackjack.csproj" />
     <Project Path="src/Games.Xeng/Games.Xeng.csproj" />
     <Project Path="src/Games.XiDach/Games.XiDach.csproj" />
+    <Project Path="src/Games.BanCa/Games.BanCa.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -65,5 +66,6 @@
     <Project Path="tests/Games.Blackjack.Tests/Games.Blackjack.Tests.csproj" />
     <Project Path="tests/Games.Xeng.Tests/Games.Xeng.Tests.csproj" />
     <Project Path="tests/Games.XiDach.Tests/Games.XiDach.Tests.csproj" />
+    <Project Path="tests/Games.BanCa.Tests/Games.BanCa.Tests.csproj" />
   </Folder>
 </Solution>

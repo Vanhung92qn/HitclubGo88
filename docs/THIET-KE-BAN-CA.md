@@ -1,5 +1,5 @@
 # Thiết kế và plan — BẮN CÁ (gid 400, bundle `cc30-fish4-1993`)
-Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **CHỜ chủ dự án duyệt** (câu hỏi §14); chưa có dòng mã nào.
+Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **Chủ dự án duyệt theo đề xuất 2026-11-07** (Q1–Q12, §14); đang làm theo plan §15.
 
 - Hợp đồng dây (mọi trường có `file:dòng`): [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md).
 - Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
@@ -95,6 +95,7 @@ Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng 
   - pha thường 180 s: luôn ~25–40 con trên màn; cá nhỏ dày, cá to thưa; có "đàn nhỏ" 3–6 con cùng loại trên các đường song song;
   - rồi một đàn diễu hành, xoay vòng kiểu 0–3 (kiểu 4 ở đợt G), thời lượng theo hợp đồng §5.4 cộng 3 s;
   - đổi `SceneKind` 0..3 ở mỗi đàn.
+- **Đã đo (bước A):** khoảng thả 0,7–1,7 s, 30% cá nhỏ (hệ số ≤ 10) bơi đàn 3–6 con ⇒ trung bình **31,5 con** trên màn rộng nhất (14–59; 1.440 mẫu trên 6 giờ thế giới). Đàn nhỏ vẽ đường thụt vào 120 px để con dịch ngang vẫn cắt qua màn; con của đàn không được thả sau mốc cuối pha.
 - Không gửi `buildTick` trong 2022 (bẫy kiểu 3, hợp đồng §5.4).
 
 ### 2.5 Vòng đời một viên đạn (`BulletBook`)
@@ -361,9 +362,9 @@ Hợp đồng §9. Mọi phát kỹ năng đều trong lô của chủ súng, c�
   - `GameSwitches.StatusSql` thêm 400; sửa `GameSwitchTests` (đếm công tắc) và `CardTableSchemaTests` (thêm kiểu 72) cùng commit.
 - **REST lịch sử hũ** (đợt H): `GET /cc30/jackpothistory/fish/v2` (hợp đồng §13), không xác thực như client gọi.
 
-## 14. Câu hỏi cho chủ dự án
+## 14. Câu hỏi cho chủ dự án — **đã chốt 2026-11-07: duyệt theo cột Đề xuất**
 
-Can thiệp là hợp lệ, không hỏi lại. Dưới đây là luật, phạm vi, con số.
+Can thiệp là hợp lệ, không hỏi lại. Dưới đây là luật, phạm vi, con số; cột "Đề xuất" là quyết định.
 
 | # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
 |---|---|---|---|

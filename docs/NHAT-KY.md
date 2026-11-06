@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước A: luật thuần `Games.BanCa` + mô phỏng RTP
+
+- **Duyệt:** chủ dự án "duyệt theo đề xuất" cả Q1–Q12 (`THIET-KE-BAN-CA.md` §14).
+- **Việc:** dự án thuần `Games.BanCa` (không I/O, không đồng hồ, RNG tiêm vào) và `Games.BanCa.Tests` (98 bài):
+  - `FishKinds`: 36 loại vẽ được + 2 boss. Tốc độ chép từ client, hệ số theo ảnh `Info_HSC.png`; cá ngẫu nhiên rút đều theo bước 10.
+  - `FishPath`: thời lượng đường đúng thuật toán client (thẳng; Bézier 100 mẫu), cùng thứ tự phép tính.
+  - `CatchOdds`: bắt được ⇔ `U < r`, với `U` rút đều trong `[0, 10000·Σhệ số)` và `r` = RTP × số mức. Số nguyên, kỳ vọng mỗi phát đúng RTP.
+  - `Rooms`: Q2 96%, Q3 mức đạn; giới hạn client ≤ 10 mức, tăng dần, cùng số mức ở mọi phòng.
+  - `Parades`: 4 kiểu, 143/75/182/127 ô, thời lượng theo hằng số client; kiểu 2 dùng gợi ý loại cá của chính lớp client.
+  - `FishSchedule`: thế giới là hàm của hạt giống. Pha thường 180 s xen đàn diễu hành; mỗi pha một luồng SplitMix64 riêng (`WorldRandom`, không quyết tiền); `fid` = pha × 10.000 + hạng + 1.
+  - `BulletBook`: vòng đời đạn trong RAM — bắn → trừ → trúng → đúng một trong {trượt, bắt, hoàn}; đạn bị từ chối kéo theo phát trúng của nó.
+- **Kiểm (hiện vật):**
+  - Thời lượng 600 đường (200 mỗi cỡ) **trùng từng bit** với số do chính hàm JS của client tính. `tools/banca/path-golden.mjs` chép nguyên văn các hàm của `cc-common`, sinh `PathGolden.jsonl`; chạy lại cùng băm.
+  - RTP từng loại đúng tuyệt đối (số nguyên lớn). Mô phỏng 10⁷ phát trên cơ cấu cá phòng 1: **96,0350%** (kỳ vọng 96,00%, σ 0,1237%).
+  - Lịch thả: cùng hạt giống thì cùng thế giới (vẽ ngược thứ tự vẫn trùng); mọi đường vào ra ngoài màn rộng nhất và cắt qua màn; `fid` ≥ 1, duy nhất; số ô đàn đúng client.
+  - Bài kiến trúc: PRNG của thế giới không lọt vào luật bắt, và ngược lại.
+- **Bài đỏ lúc viết** (sửa luật, không sửa bài):
+  - Con trong đàn nhỏ bị dịch ra ngoài mép màn khi đường con đầu sát mép (một con chạy suốt ở y ≈ −13) ⇒ đường của đàn thụt vào 120 px.
+  - Con cuối của đàn nhỏ rơi sau mốc đàn diễu hành (sẽ hiện giữa đàn) ⇒ dừng đàn ở cuối pha.
+  - Mật độ 22,2 con < 25 ⇒ khoảng thả 0,7–1,7 s ⇒ **31,5 con** (14–59).
+- **Đột biến** (đều đỏ, khôi phục kiểm từng byte):
+  - M1 `CatchOdds` dùng m + 1 ⇒ 31/41 bài `CatchOddsTests` đỏ;
+  - M2 kỳ vọng cá ngẫu nhiên lấy hệ số nhỏ nhất ⇒ 8/41 đỏ;
+  - M3 thời lượng đo dây cung ⇒ bài đối chiếu với client đỏ.
+- **Tệp dùng chung (chỉ thêm dòng):**
+  - `Platform.slnx` (2), `backend/Dockerfile` (1), `DependencyRulesTests` (1), `GameRulesPurityTests` (1);
+  - `Platform.Infrastructure.csproj` (1): `tools/test_service_tags.py` đỏ khi gamehost chưa với tới dự án luật mới, đúng cạm bẫy đã ghi; sau đó 14/14 xanh.
+  - Kiến trúc 7/7.
+- **Kế tiếp:** bước B — B1 đo lô tiền dạng Bắn Cá; B2 V340 + kho phiên tiền.
+
 ## 2026-11-07 — Bắn Cá (gid 400): đọc client, hợp đồng dây, thiết kế và plan — chờ chủ dự án duyệt
 
 - **Việc:** làn `game/banca` (`H:\game-banca`, cắt từ `origin/main` `d460126`). Đọc toàn bộ client của bundle `cc30-fish4-1993`

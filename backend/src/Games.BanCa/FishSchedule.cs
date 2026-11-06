@@ -1,0 +1,389 @@
+namespace Games.BanCa;
+
+/// <summary>The design screen and the widest box a player sees (gfBaseConfig.ts:91-95; gfResizeWindow.ts:43-67).</summary>
+public static class Screen
+{
+    public const double Width = 1280;
+    public const double Height = 720;
+
+    /// <summary>The widest screens (1604 wide at 720 high) show x from −162 to 1442.</summary>
+    public const double WidestLeft = -162;
+
+    public const double WidestRight = 1442;
+}
+
+/// <summary>How often a kind swims in a room's normal phase, against the other kinds' weights.</summary>
+public sealed record KindWeight(int Kind, int Weight);
+
+/// <summary>
+/// How a room's fish world is drawn (Q5 of docs/THIET-KE-BAN-CA.md §14 — the client holds no schedule). Every number here is
+/// the server's own choice and may be tuned after the owner plays.
+/// </summary>
+/// <param name="NormalMs">The length of a normal phase, between two parades.</param>
+/// <param name="LeastGapMs">The least time between two arrivals (a fish, or a school of small fish) in a normal phase.</param>
+/// <param name="MostGapMs">The most time between two arrivals.</param>
+/// <param name="SchoolPercent">The chance that an arrival of a small kind is a school rather than one fish.</param>
+/// <param name="SchoolMostMultiplier">Only kinds worth at most this swim in schools.</param>
+/// <param name="ParadeKinds">The parades the world rotates through, in order.</param>
+public sealed record WorldPlan(
+    IReadOnlyList<KindWeight> Kinds,
+    int NormalMs,
+    int LeastGapMs,
+    int MostGapMs,
+    int SchoolPercent,
+    int SchoolLeast,
+    int SchoolMost,
+    int SchoolMostMultiplier,
+    IReadOnlyList<int> ParadeKinds);
+
+/// <summary>The plans the rooms use.</summary>
+public static class WorldPlans
+{
+    /// <summary>
+    /// The core's plan (room 1, and the fish of rooms 3 and 4 until their bosses come): every fixed and ranged kind, small ones
+    /// often, big ones rarely; no special fish yet (they come with docs/THIET-KE-BAN-CA.md §9). About 25–40 fish on screen.
+    /// </summary>
+    public static WorldPlan Core { get; } = new(
+        [
+            new(0, 120), new(1, 120), new(2, 100), new(3, 100), new(4, 60), new(5, 90), new(6, 90), new(7, 80), new(8, 80),
+            new(9, 50), new(10, 50), new(11, 45), new(12, 40), new(13, 25), new(14, 30), new(16, 20),
+            new(15, 15), new(17, 12), new(20, 8),
+            new(18, 10), new(19, 8), new(21, 5), new(22, 4), new(23, 4), new(25, 3),
+            new(24, 2), new(30, 2), new(31, 2),
+        ],
+        NormalMs: 180_000,
+        LeastGapMs: 700,
+        MostGapMs: 1_700,
+        SchoolPercent: 30,
+        SchoolLeast: 3,
+        SchoolMost: 6,
+        SchoolMostMultiplier: 10,
+        ParadeKinds: [0, 1, 2, 3]);
+}
+
+public enum PhaseKind
+{
+    /// <summary>Fish arrive one by one, or in small schools, on their own paths (2006).</summary>
+    Normal,
+
+    /// <summary>A parade (2022 at its start, 2028 at its end): every fish before it flees.</summary>
+    Parade,
+}
+
+/// <summary>A fish of a normal phase.</summary>
+/// <param name="AtMs">When it starts its path, in ms of the world: its wire <c>BuildTick</c> is the world's start plus this.</param>
+/// <param name="EndMs">When the client's fish reaches the end of its path.</param>
+/// <param name="UntilMs">The last moment a hit on it counts: its end and the network's margin, or the flight from the next parade.</param>
+public sealed record Spawn(long FishId, int Kind, long AtMs, FishPath Path, long EndMs, long UntilMs);
+
+/// <summary>A slot of a parade: a place in its formation, filled by one fish.</summary>
+public sealed record ParadeFish(long FishId, int Kind);
+
+/// <summary>A parade as it runs: its anchor is the phase's start, its fish are hittable from 4 s after it to its end.</summary>
+public sealed record ParadeRun(ParadeShape Shape, long AnchorMs, IReadOnlyList<ParadeFish> Slots)
+{
+    public long FromMs => AnchorMs + ParadeShape.StartDelayMs;
+
+    public long UntilMs => AnchorMs + Shape.DurationMs + FishSchedule.HitMarginMs;
+}
+
+/// <summary>A stretch of the world: a normal phase with its arrivals, or a parade.</summary>
+public sealed record WorldPhase(int Index, PhaseKind Kind, long StartMs, long EndMs, int SceneKind, IReadOnlyList<Spawn> Spawns, ParadeRun? Parade);
+
+/// <summary>A fish as the server knows it: its kind and the window in which a hit on it counts.</summary>
+public sealed record FishSighting(long FishId, int Kind, long FromMs, long UntilMs, bool InParade);
+
+/// <summary>
+/// A desk's fish world: a pure function of its seed and its room's plan (docs/THIET-KE-BAN-CA.md §2.4), so every host draws
+/// the same fish — after a reconnection, a colour switch or a restart. Times are milliseconds of the world, from its start.
+/// Normal phases and parades alternate, the world opening on a normal phase; each phase draws from a stream of its own, so
+/// any phase is drawn without the ones before it. Fish ids are the phase's index × 10 000 + its arrival's rank + 1: always
+/// at least 1 (FishID 0 means "no catch" to the client, FishManager1993.ts:97) and unique in the desk's life. The generator
+/// is <see cref="WorldRandom"/>: it decides no money.
+/// </summary>
+public sealed class FishSchedule
+{
+    /// <summary>Ids a phase may use: an arrival beyond these would collide with the next phase's.</summary>
+    public const int FishIdsPerPhase = 10_000;
+
+    /// <summary>After a parade's anchor the fish before it have fled the screen (≈ 2 s, gfBaseFish.ts:263-287); a margin on top.</summary>
+    public const int FleeMs = 3_000;
+
+    /// <summary>How long after the client's end of a fish a hit on it may still arrive.</summary>
+    public const int HitMarginMs = 1_500;
+
+    /// <summary>After a parade's last choreography, before 2028 and the next normal phase.</summary>
+    public const int ParadeTailMs = 3_000;
+
+    /// <summary>The backgrounds: SceneKind 0..3 (bg01..bg04 of BackgroundController1993).</summary>
+    public const int SceneKinds = 4;
+
+    /// <summary>How far outside the widest screen a path starts and ends: more than half the biggest fish.</summary>
+    private const double OffScreen = 220;
+
+    private const int CachedPhases = 8;
+
+    /// <summary>The space between the members of a school, sideways.</summary>
+    private const double SchoolSpacing = 34;
+
+    /// <summary>How far a school's crossing keeps from the edges: more than its widest shift (3 places × 34 px).</summary>
+    private const int SchoolInset = 120;
+
+    private readonly object _gate = new();
+    private readonly List<long> _phaseStarts = [0];
+    private readonly Dictionary<int, WorldPhase> _phases = [];
+    private readonly Queue<int> _drawn = new();
+    private readonly int _paradeOffset;
+    private readonly int _sceneOffset;
+    private readonly int _totalWeight;
+
+    public FishSchedule(long seed, WorldPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.Kinds.Count == 0 || plan.ParadeKinds.Count == 0 || plan.NormalMs <= 0 || plan.LeastGapMs <= 0
+            || plan.MostGapMs < plan.LeastGapMs || plan.SchoolLeast < 1 || plan.SchoolMost < plan.SchoolLeast)
+        {
+            throw new ArgumentException("An incomplete world plan.", nameof(plan));
+        }
+
+        foreach (var weight in plan.Kinds)
+        {
+            var kind = FishKinds.Of(weight.Kind);
+            if (kind.Role is not (FishRole.Fixed or FishRole.Ranged) || weight.Weight <= 0)
+            {
+                throw new ArgumentException($"Fish kind {weight.Kind} cannot swim in a normal phase of the core.", nameof(plan));
+            }
+        }
+
+        foreach (var parade in plan.ParadeKinds)
+        {
+            _ = Parades.Of(parade);
+        }
+
+        Seed = seed;
+        Plan = plan;
+        _totalWeight = plan.Kinds.Sum(kind => kind.Weight);
+        _paradeOffset = new WorldRandom(seed, -1).Below(plan.ParadeKinds.Count);
+        _sceneOffset = new WorldRandom(seed, -2).Below(SceneKinds);
+    }
+
+    public long Seed { get; }
+
+    public WorldPlan Plan { get; }
+
+    /// <summary>The phase a fish id belongs to.</summary>
+    public static int PhaseOf(long fishId)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(fishId, 1);
+        return checked((int)((fishId - 1) / FishIdsPerPhase));
+    }
+
+    /// <summary>The phase under way at <paramref name="ms"/> of the world.</summary>
+    public WorldPhase PhaseAt(long ms)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ms);
+        lock (_gate)
+        {
+            while (_phaseStarts[^1] <= ms)
+            {
+                StartOf(_phaseStarts.Count);
+            }
+
+            // The last phase that starts at or before ms: the starts are strictly rising.
+            var found = _phaseStarts.BinarySearch(ms);
+            return PhaseLocked(found >= 0 ? found : ~found - 1);
+        }
+    }
+
+    public WorldPhase Phase(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        lock (_gate)
+        {
+            return PhaseLocked(index);
+        }
+    }
+
+    /// <summary>The fish <paramref name="fishId"/> names, or null if no phase of this world holds it.</summary>
+    public FishSighting? Find(long fishId)
+    {
+        if (fishId < 1)
+        {
+            return null;
+        }
+
+        var phase = Phase(PhaseOf(fishId));
+        var rank = (int)((fishId - 1) % FishIdsPerPhase);
+        if (phase.Parade is { } parade)
+        {
+            return rank < parade.Slots.Count ? new FishSighting(fishId, parade.Slots[rank].Kind, parade.FromMs, parade.UntilMs, InParade: true) : null;
+        }
+
+        return rank < phase.Spawns.Count ? new FishSighting(fishId, phase.Spawns[rank].Kind, phase.Spawns[rank].AtMs, phase.Spawns[rank].UntilMs, InParade: false) : null;
+    }
+
+    /// <summary>The fish of normal phases still on their paths at <paramref name="ms"/>: what a player joining then is sent (2002 RoomData).</summary>
+    public IReadOnlyList<Spawn> SwimmingAt(long ms)
+    {
+        var phase = PhaseAt(ms);
+        return phase.Kind == PhaseKind.Normal ? [.. phase.Spawns.Where(spawn => spawn.AtMs <= ms && ms < spawn.EndMs)] : [];
+    }
+
+    private long StartOf(int index)
+    {
+        while (_phaseStarts.Count <= index)
+        {
+            var previous = _phaseStarts.Count - 1;
+            _phaseStarts.Add(_phaseStarts[previous] + LengthOf(previous));
+        }
+
+        return _phaseStarts[index];
+    }
+
+    private long LengthOf(int index) => index % 2 == 0 ? Plan.NormalMs : ParadeOf(index).DurationMs + ParadeTailMs;
+
+    private ParadeShape ParadeOf(int index) => Parades.Of(Plan.ParadeKinds[((index / 2) + _paradeOffset) % Plan.ParadeKinds.Count]);
+
+    /// <summary>A normal phase 2j shows background j; the parade after it changes to j + 1, which the next normal phase keeps.</summary>
+    private int SceneOf(int index) => (_sceneOffset + ((index + 1) / 2)) % SceneKinds;
+
+    private WorldPhase PhaseLocked(int index)
+    {
+        if (_phases.TryGetValue(index, out var cached))
+        {
+            return cached;
+        }
+
+        var start = StartOf(index);
+        var end = StartOf(index + 1);
+        var phase = index % 2 == 0
+            ? new WorldPhase(index, PhaseKind.Normal, start, end, SceneOf(index), DrawArrivals(index, start, end), null)
+            : new WorldPhase(index, PhaseKind.Parade, start, end, SceneOf(index), [], DrawParade(index, start));
+        _phases[index] = phase;
+        _drawn.Enqueue(index);
+        if (_drawn.Count > CachedPhases)
+        {
+            _phases.Remove(_drawn.Dequeue());
+        }
+
+        return phase;
+    }
+
+    private ParadeRun DrawParade(int index, long anchor)
+    {
+        var shape = ParadeOf(index);
+        var slots = new ParadeFish[shape.SlotKinds.Count];
+        for (var slot = 0; slot < slots.Length; slot++)
+        {
+            slots[slot] = new ParadeFish(FishIdOf(index, slot), shape.SlotKinds[slot]);
+        }
+
+        return new ParadeRun(shape, anchor, slots);
+    }
+
+    private List<Spawn> DrawArrivals(int index, long start, long end)
+    {
+        var random = new WorldRandom(Seed, index);
+        var spawns = new List<Spawn>();
+        var at = start + random.Between(0, Plan.LeastGapMs);
+        while (at < end)
+        {
+            var kind = FishKinds.Of(PickKind(random));
+            var count = kind.MaxMultiplier <= Plan.SchoolMostMultiplier && random.Chance(Plan.SchoolPercent)
+                ? random.Between(Plan.SchoolLeast, Plan.SchoolMost)
+                : 1;
+            // A school's members swim beside the leader: its path keeps away from the edges by the widest of their shifts.
+            var path = DrawPath(random, count > 1 ? SchoolInset : 0);
+            var member = at;
+            // A member due after the phase would arrive in the middle of the parade: the school ends with the phase.
+            for (var rank = 0; rank < count && member < end; rank++)
+            {
+                var points = rank == 0 ? path : Shifted(path, rank);
+                var fishPath = FishPath.Of(points, kind.Speed);
+                var ends = member + (long)Math.Ceiling(fishPath.Duration * 1000);
+                // The next phase is a parade: at its anchor every fish flees and is gone soon after.
+                var until = Math.Min(ends + HitMarginMs, end + FleeMs);
+                spawns.Add(new Spawn(FishIdOf(index, spawns.Count), kind.Kind, member, fishPath, ends, until));
+                member += random.Between(120, 320);
+            }
+
+            at += random.Between(Plan.LeastGapMs, Plan.MostGapMs);
+        }
+
+        return spawns;
+    }
+
+    private static long FishIdOf(int index, int rank) =>
+        rank < FishIdsPerPhase ? ((long)index * FishIdsPerPhase) + rank + 1 : throw new InvalidOperationException("A phase drew more fish than its ids.");
+
+    private int PickKind(WorldRandom random)
+    {
+        var roll = random.Below(_totalWeight);
+        foreach (var weight in Plan.Kinds)
+        {
+            if (roll < weight.Weight)
+            {
+                return weight.Kind;
+            }
+
+            roll -= weight.Weight;
+        }
+
+        throw new InvalidOperationException("Unreachable: the weights add up to the roll's bound.");
+    }
+
+    /// <summary>
+    /// A path from beyond one edge of the widest screen to beyond the opposite one: across (four in five) or up and down,
+    /// either way; straight, or one curve, or two, its control points inside the screen so that it always crosses it. Whole
+    /// pixels: the wire carries them as small integers, and the server's durations use exactly what the client receives.
+    /// <paramref name="inset"/> keeps the crossing that much further from the edges.
+    /// </summary>
+    private static PathPoint[] DrawPath(WorldRandom random, int inset)
+    {
+        PathPoint from;
+        PathPoint to;
+        if (random.Chance(80))
+        {
+            from = new PathPoint(Screen.WidestLeft - OffScreen, random.Between(60 + inset, 660 - inset));
+            to = new PathPoint(Screen.WidestRight + OffScreen, random.Between(60 + inset, 660 - inset));
+        }
+        else
+        {
+            from = new PathPoint(random.Between(100 + inset, 1180 - inset), -OffScreen);
+            to = new PathPoint(random.Between(100 + inset, 1180 - inset), Screen.Height + OffScreen);
+        }
+
+        if (random.Chance(50))
+        {
+            (from, to) = (to, from);
+        }
+
+        var shape = random.Below(10);
+        return shape switch
+        {
+            < 3 => [from, to],
+            < 7 => [from, Control(random, from, to, 0.5, inset), to],
+            _ => [from, Control(random, from, to, 0.33, inset), Control(random, from, to, 0.67, inset), to],
+        };
+    }
+
+    /// <summary>A control point near the straight line from <paramref name="from"/> to <paramref name="to"/>, kept inside the screen.</summary>
+    private static PathPoint Control(WorldRandom random, PathPoint from, PathPoint to, double share, int inset)
+    {
+        var x = from.X + ((to.X - from.X) * share) + random.Between(-250, 250);
+        var y = from.Y + ((to.Y - from.Y) * share) + random.Between(-200, 200);
+        return new PathPoint(Math.Round(Math.Clamp(x, 150 + inset, 1130 - inset)), Math.Round(Math.Clamp(y, 80 + inset, 640 - inset)));
+    }
+
+    /// <summary>A school's member: the leader's path moved sideways, alternately to each side, <see cref="SchoolSpacing"/> a place.</summary>
+    private static PathPoint[] Shifted(PathPoint[] path, int rank)
+    {
+        var dx = path[^1].X - path[0].X;
+        var dy = path[^1].Y - path[0].Y;
+        var length = Math.Sqrt((dx * dx) + (dy * dy));
+        var side = (rank % 2 == 1 ? 1 : -1) * ((rank + 1) / 2) * SchoolSpacing;
+        var offsetX = Math.Round(-dy / length * side);
+        var offsetY = Math.Round(dx / length * side);
+        return [.. path.Select(point => new PathPoint(point.X + offsetX, point.Y + offsetY))];
+    }
+}
