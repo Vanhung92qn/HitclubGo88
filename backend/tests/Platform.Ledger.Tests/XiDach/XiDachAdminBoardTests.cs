@@ -73,4 +73,32 @@ public sealed class XiDachAdminBoardTests(PostgresFixture fixture)
         await using var read = backoffice.CreateCommand("SELECT dealer_cards FROM game.xidach_round");
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => read.ExecuteScalarAsync(Ct))).SqlState);
     }
+
+    [Fact]
+    public async Task The_board_tells_a_guest_s_hand_from_a_player_s_and_counts_no_guest_among_the_money()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var admin = new XiDachResultAdmin(backoffice, SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(1, Ct);
+        var a = await world.SeatedAsync(table, 1_000_000, Ct);
+        var guest = await world.CrowdNameAsync("tuanngoc", Ct);
+        var round = await world.BettingAsync(lease, table, Guests([guest], (guest, 7_000, 0)), Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, Command(), MainBet(10_000)));
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, Deal([(a.Id, "KC", "7R"), (guest, "9H", "8H")], ("2C", "3C")), Ct));
+
+        var board = JsonNode.Parse(await admin.TableAsync(Ct))!.AsObject();
+        var shown = board["tables"]!.AsArray().Single(t => (long)t!["id"]! == table)!.AsObject();
+        Assert.Equal((1, 1), ((int)shown["seated"]!, (int)shown["guests"]!));
+
+        // Both hands are on the board, the guest's with its shown bet; the money — positions and bettors — is the player's alone.
+        var hands = shown["round"]!["hands"]!.AsArray();
+        Assert.Equal(
+            new[] { (a.Id, (long?)null), (guest, (long?)7_000) }.OrderBy(hand => hand.Item1),
+            hands.Select(h => ((long)h!["playerId"]!, (long?)h["guestBet"])));
+        Assert.Equal([a.Id], shown["round"]!["positions"]!.AsArray().Select(p => (long)p!["playerId"]!));
+        Assert.Equal([a.Id], board["bettors"]!.AsArray().Select(b => (long)b!["id"]!));
+    }
 }
