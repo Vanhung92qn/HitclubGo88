@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: Ông Đồ bước C (V283: 16 hũ, công tắc 418 đóng, bảng dải mang sang, mức phụ 0, trigger OD9); gộp `origin/main` `7346d82`
+
+- **Gộp trước:** `origin/main` `7346d82` (Avenger V224, Xì Hoàng Gia K V264–V265) vào nhánh làn (`1dfac4e`). Chỉ `NHAT-KY.md` đụng nhau: giữ cả
+  hai, mục của làn ở trên. Build sạch, 71 bài luật Ông Đồ + Na Tra xanh. V265 của main dựng trên V281 nên còn đủ nhánh cc30; V283 không đụng nén.
+- **Tệp:** `backend/src/Platform.Infrastructure/Persistence/Sql/V283_cc30slot_ongdo.sql`, EF `20261106180000_Cc30SlotOngDo` (sau `172000` của
+  main). Bài kiểm: `Cc30SlotSchemaTests` (3 bài mới), `GameSwitchTests` (đếm 34, 418 đóng), `LiveMigrationTests` (dấu mới cuối bốn danh sách).
+- **Nghiệp vụ:**
+  - 16 hũ của 418 (MAJOR 10.000 xu, GRAND 100.000 xu của mức; góp 0,5% / 1%), khớp `OngDoGame.Pools` (bài so bảng với mã).
+  - Công tắc 418 đóng; `session_game` có 418.
+  - `game.cc30_slot_carry (player_id, game_id, bet_level)`: khoá chính ba cột, `state` jsonb phải là object, `updated_at`. Vai trò runtime chỉ
+    đọc, chèn, sửa `state`/`updated_at`; không xoá, không đổi khoá. Không phải tiền, nén không đụng.
+  - `ck_cc30_slot_session_levels` nới `extra_level` thành 0..9.
+  - OD9: trigger `BEFORE UPDATE` chỉ khẳng định trên `game.cc30_slot_force`. Lệnh đang chờ được đổi nội dung (lệnh sau thay chỗ, V282) nhưng
+    không đổi người, game. Rời chờ (áp / huỷ) đúng một lần với nội dung giữ nguyên. Đã áp hay đã huỷ thì không đổi gì nữa, kể cả với vai trò
+    chủ. Xoá (nén) không bị chặn.
+- **Kiểm (hiện vật, PostgreSQL 18 cục bộ):** `Cc30SlotSchemaTests` + `LiveMigrationTests` 19/19; `GameSwitchTests` 1/1.
+- **Đột biến:** M16 bỏ trigger ⇒ bài OD9 đỏ ("No exception was thrown"); đã khôi phục.
+- **Cạm bẫy:** `--filter-class` và `--filter-method` trong một lần chạy là AND ⇒ "Zero tests ran". Chạy riêng từng lần.
+- **Gộp sau (lead):** `GameSwitchTests` đếm 34 = main 33 (Avenger) + 418. Làn khác thêm công tắc thì cộng tiếp.
+- **Tiếp:** bước D: kho phiên đọc dải mọi mức trong giao dịch lượt trả tiền, ghi dải của bước trong cùng giao dịch; M17, M18.
+
 ## 2026-11-07 — Slot cc30: chủ dự án duyệt OD1–OD9; Ông Đồ (418) bước B (luật thuần + RTP + lõi mang dải sang giữa các phiên)
 
 - **Duyệt:** chủ dự án duyệt cả chín câu theo cột "Đề xuất" của `THIET-KE-SLOT-CC30.md` §16.2 (gồm cách A cho lệnh admin và OD9 = trigger DB

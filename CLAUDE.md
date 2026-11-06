@@ -662,5 +662,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | chữ của Hũ Tài (GRAND) · Hũ Lộc (MAJOR), gom trong MỘT lượt / ô dải một Scatter ăn | `Glyphs.GrandWords` · `Glyphs.MajorWords` (`Glyphs.JackpotOf`) / `TakenCell` (`OngDoSpin.Taken`) | | ký hiệu Ông Đồ: ấn rồng · nghiên bút · lì xì · quạt · mai · cúc · A K Q J | `OngDoSymbols.Seal` · `Inkstone` · `RedEnvelope` · `Fan` · `Apricot` · `Chrysanthemum` · `Ace` · `King` · `Queen` · `Jack` |
 | ô vào dải mỗi lượt / dải mới (vòng miễn phí, sau vòng) / ô khoá cột 2 và 4 ở lượt thường | `OngDoSpin.DrawEntering` (`OngDoOdds.EnteringGlyphs`) / `OngDoSpin.DrawRoll` / `OngDoSpin.IsOpen` | | vòng miễn phí Ông Đồ / bước thuần của một lượt miễn phí | `FreeGame` (`OngDoFreeGame`) / `FreeGame.Play` (`FreeSpinPlayed`) |
 | điều một mức của Ông Đồ mang sang / lời hứa vòng miễn phí của lệnh (ô vàng đã gieo ở ô 6, lượt kế của mức ăn ở cột 5) | `OngDoCarry` / `OngDoPrimed` | | kế hoạch hũ của lệnh trong vòng miễn phí / ô gieo vào dải đúng lượt | `JackpotPlan` (`FreeGame.OpenWith`) / `PlannedCell` |
+| lệnh can thiệp họ cc30 rời "chờ" đúng một lần, nội dung giữ nguyên (OD9) | `trg_cc30_slot_force_moves_once` (V283) | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
