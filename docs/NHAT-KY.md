@@ -29,6 +29,8 @@ Mục mới nhất ở trên cùng.
     khung 7, solo 5, chung 4, REST 5, gateway 2; luật thuần 111; kiến trúc 69; `test_service_tags` 14.
 - **Còn đỏ, không phải của làn:** `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` — main thiếu
   `qilin_round` trong `ClosedSwitchSql` và trong danh sách. Lead giao làn Kỳ Lân vá trên main; gộp lại thì giữ cả `qilin_round` lẫn `xidach_round`.
+  - Đã xong: gộp thêm `origin/main` `6a588f6` (bản vá của Kỳ Lân). `ClosedSwitchSql` và danh sách giờ có cả `qilin_round` lẫn `xidach_round`;
+    `RoundReconciliationTests` 49/49 xanh.
 - **Vá client #29** (lead cấp): commit ghi số trên `xihoanggia/client`, ghi ở `VA-CLIENT.md`.
 
 ---
@@ -345,6 +347,33 @@ Mục mới nhất ở trên cùng.
 - **Chờ:** chủ dự án duyệt 22 câu (`THIET-KE-XI-HOANG-GIA.md` §13). Không gộp `main`, không deploy, không mở công tắc (lead).
 
 ---
+
+---
+
+## 2026-11-06 — Lead gộp Kỳ Lân (508, đủ 9 bước, V290–V293) — LIVE prod `9451002`, công tắc 508 đóng; vá client #28 phát hành
+
+- **Yêu cầu của chủ dự án:** "Gộp + deploy + vá #28"; hũ 508 và bot bàn ảo (chat + top ảo): "Bật cả hũ và bot".
+- **Gộp:** `origin/game/qilin` = `9451002` đã chứa `main` `fc30617` ⇒ `main` tiến thẳng `fc30617 → 9451002`.
+- **Soát trước khi gộp:**
+  - Dấu EF `20261106120000…123000`, sau mốc cao nhất đã áp (`20261106093000_SunRongJackpot`).
+  - V291 dựng trên V231: dòng V231 có mà V291 không có chỉ là DDL riêng của Sun Rồng và các danh sách đã nối. CHECK có thêm 26, ký quỹ 68.
+  - AccountKind 68 / RefKind 26 không trùng làn nào đang mở (Xì Hoàng Gia 66 / 23).
+  - Q12 (lead duyệt): `QilinSubscribeCommand` trả `[1950, 100]` rồi `202` cho chính socket đó; 100 không có `ph`/`vba`/`lr` (chỉ sảnh đọc) — giữ như vậy.
+  - Kiểm của làn (PG thật, sau khi gộp `fc30617`): build cả solution 0 lỗi; Games.Qilin 60/60; Ledger 219/219; host 40/40; cổng `A_qilin*` 9/9 cả MessagePack + JSON; 12 đột biến đỏ rồi khôi phục. Lead không chạy lại: cây gộp trùng cây làn đã kiểm (thêm một commit docs).
+- **Deploy:**
+  - `live api revision` = `2c6b622` (commit `9451002`); game-probe PASS 30; 508 "paused on purpose" (V290), chưa ván nào.
+  - Prod: năm hàm nén đọc `qilin_round`, `sunrong_round`, `xeng_round`, `keno_round`, `slot_gamble`; CHECK `ck_compaction_batch_kind` có 26.
+  - Ba hàm admin: `admin_set_qilin_result` thuộc `result_setter`, `qilin_admin_table` thuộc `admin_board_reader`, `admin_ask_qilin_jackpot` thuộc `jackpot_asker`; hàm definer của superuser = 0.
+  - Hũ 508: mầm 50 tr, 650 bps. `ledger.account_kind` 68 `qilin_round_escrow`, không âm.
+  - Log 6 phút: 0 lỗi (api, gamehost, worker, admin). `reconcile` sạch: 16.099 tài khoản, 721.688 giao dịch, outbox 0.
+- **Vá client #28:** nhánh của làn cắt từ `064f9f2f` nên lead dựng lại trên `9e3fcf69` (`release/qilin-28` = `a56c5529`).
+  - Build 662 s, `dirty: false`; phát hành `47af0477ad8f9555 → 260759f7701e3e35`; bundle Kỳ Lân trên prod trùng sha256 với bản build.
+  - Client `main` tua `9e3fcf69 → a56c5529`.
+- **Còn lại:**
+  - Chủ thử theo `docs/HUONG-DAN-THU-QILIN.md`, rồi mở công tắc 508.
+  - Chỗ hở có sẵn: `LedgerReconciler.ClosedSwitchSql` thiếu `game.qilin_round` (lời nhắc "game đóng quá 1 giờ", không chạm tiền); `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` đỏ trên `main`. Làn Kỳ Lân vá, đi cùng lần deploy kế tiếp.
+  - Xì Hoàng Gia dời dấu EF sang `20261106124000` / `125000` (sau Kỳ Lân), dựng lại V261 từ V291; vá client `cards.png` = #29.
+  - Đề xuất của làn (chưa làm): đối soát của mọi game cược theo ván chưa kiểm "bút toán Bet trừ đúng ví của `player_id` trên dòng cược" — hiện chỉ phép N3 lúc nén bắt.
 
 ## 2026-11-06 — Lead gộp Sun Rồng (501, đủ 10 bước, V230–V233) — LIVE prod `099cd70`, công tắc 501 đóng; vá client #26 phát hành, công tắc 205 mở
 
@@ -766,6 +795,28 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:**
   - Bài cổng có thể gặp ván thứ hai trước ván đầu ⇒ kỳ vọng tính từ `StartPosition` thật của ván, không ghi cứng ô 1.
   - Công tắc đóng: vào game nhận `1950`, `100`, rồi `369`, không có `202`.
+
+## 2026-11-06 — Kỳ Lân (gid 508): lời nhắc "game đóng quá 1 giờ" nhìn cả game.qilin_round (vá trên main f1123e1)
+
+- **Lỗi** (lead bắt trên main): `LedgerReconciler.ClosedSwitchSql` không hỏi `game.qilin_round`. Hậu quả: bài
+  `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` đỏ, và nếu 508 đã có ván rồi bị đóng quá 1 giờ
+  thì không có lời nhắc. Chỉ là lời nhắc (notice), không chạm tiền.
+- **Vì sao lọt:** làn chỉ chạy `QilinReconciliationTests`, không chạy cả lớp `RoundReconciliationTests`, trong khi bài kia quét
+  `information_schema` mọi bảng `%round` có `game_id`.
+- **Sửa:** thêm `OR EXISTS (… game.qilin_round …)` vào câu SQL và tên bảng vào chú thích; thêm `qilin_round` vào danh sách của bài kia; thêm
+  bài `Qilin_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before` (khuôn bài Xóc Đĩa: chưa có ván ⇒ không nhắc; có một ván hoàn
+  ⇒ nhắc đúng một dòng Warning).
+- **Đột biến:** bỏ dòng `qilin_round` khỏi câu SQL ⇒ bài 508 đỏ (1/63); khôi phục ⇒ 63/63.
+- **Quét cùng hình dạng:**
+  - 21 tệp nêu `sunrong_round` (ngoài migration của Sun Rồng): 7 đã có `qilin_round`; 12 là tệp riêng của Sun Rồng; còn đúng 2 tệp dùng chung
+    là câu SQL và bài vừa sửa.
+  - Theo tên C# (`SunRongRound`, `SunRongRoundEscrow`, `SunRongGame.GameId`): 12 tệp dùng chung, 11 đã có Qilin; tệp còn lại là V230 của Sun Rồng.
+  - 7 tệp dùng `information_schema`: `RoundReconciliationTests`, `GameStatusCoverageTests`, `LiveMigrationTests`, `CompactionWorld` (đã có Qilin); 3 tệp còn lại
+    chỉ hỏi một cột (không phải danh sách game).
+- **Test:** `RoundReconciliationTests` 63/63 cả lớp, cùng `QilinReconciliationTests`, `GameStatusCoverageTests`, `GameSwitchTests`,
+  `LedgerCompactionTests`, `LiveMigrationTests`, `CardTableSchemaTests`, `AdminDefinerTests`: 166/166 (PG thật, tuần tự).
+- **Bài học:** ngoài lớp của mình, chạy cả các lớp đối soát và "mọi bảng/mọi game" dùng chung — một bài quét `information_schema` đỏ ngay khi
+  có bảng mới. Xì Hoàng Gia sẽ thêm bảng của họ vào cùng chỗ khi gộp.
 
 ## 2026-11-06 — Kỳ Lân (gid 508): bước 9 bàn ảo, chat khách, top ảo
 

@@ -455,7 +455,7 @@ Cách thử sau phát hành: mở game 501 khi DB chưa có ván nào (hoặc < 
   - `assets/superdragonball/index.a7080.js` trên prod trùng sha256 với bản build (`ca8357d6…`), có `node.active=i>=0` và `resultList.length>=2`.
   - Tệp #26 (`slot_thuycung/index.f4b58.js`) vẫn trùng (`9339dfee…`).
 
-## Kỳ Lân (Sun Lân) — vá client #28: socket nối Dual kèm token, đăng nhập theo phiên sảnh (2026-11-06, nhánh `qilin/client` = `d8d807aa` — bản vá `0b1cb030` + commit ghi số — trên `064f9f2f`; CHƯA build, CHƯA phát hành)
+## Kỳ Lân (Sun Lân) — vá client #28: socket nối Dual kèm token, đăng nhập theo phiên sảnh (2026-11-06, nhánh `qilin/client` = `d8d807aa` — bản vá `0b1cb030` + commit ghi số — trên `064f9f2f`; lead dựng lại trên #27: nhánh `release/qilin-28` = `a56c5529` trên `9e3fcf69` — phát hành 2026-11-06: `47af0477ad8f9555 → 260759f7701e3e35`; client `main` tua tới `a56c5529`)
 
 Bản gốc không vào được server mới (`HOP-DONG-QILIN.md` §14): socket mở `prodSocket` của nhà vận hành cũ, và trước khi mở socket game
 gọi `loginAccessToken` (server không có), rồi ghi đè `user_token`/`refresh_token` của sảnh. Kỹ thuật, người chơi không thấy khác; cùng
@@ -496,6 +496,13 @@ hiện đúng các lá của ván vừa quyết toán** (tên khung = mã lá tr
 Ảnh chụp: bàn lúc rút (lá có mặt, nhà cái úp mặt sau), popup lịch sử (K♥ J♠ 20 · 5♠ 6♦ 9♠ 20, hoà, cược chính 1K → 0).
 
 Lead cấp số **#29** (2026-11-06; #28 là vá Kỳ Lân); lead cherry-pick lên client `main` lúc phát hành. Cách thử sau phát hành: vào Xì Hoàng Gia, chơi một ván, mở menu → "Lịch sử": các lá của ván hiện mặt.
+
+- **Phát hành (lead, 2026-11-06):** chủ dự án "Gộp + deploy + vá #28".
+  - Cherry-pick `0b1cb030` + `d8d807aa` lên `9e3fcf69` (worktree `H:\client-sr27`, nhánh `release/qilin-28` = `a56c5529`), không xung đột.
+  - Build 662 s, `build-info.json`: `a56c5529`, `dirty: false`. Builder báo đúng 2 lỗi `cards.plist` của Xì Hoàng Gia — có sẵn (cùng ở build #23, #27; mục 2 dưới), vá #29 sửa.
+  - `tools/vps.sh client … --without-staging --by owner`: 7 object mới.
+  - Trên `https://varder4.online`: `assets/qilin_game/index.ade72.js` trùng sha256 với bản build (`a8f1c73b…`), có `DualWSURL.split("?")[0]` và `qilin_socket`; bundle Sun Rồng (`ca8357d6…`) và Thủy Cung (`9339dfee…`) không đổi.
+  - Công tắc 508 vẫn ĐÓNG: chủ thử theo `docs/HUONG-DAN-THU-QILIN.md` rồi mới mở.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

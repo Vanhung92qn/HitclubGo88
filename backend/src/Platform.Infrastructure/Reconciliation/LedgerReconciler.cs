@@ -337,7 +337,7 @@ public sealed partial class LedgerReconciler(
     // "A round" is a row of one of the tables of rounds there are: game.round (a game driven by a lease: Tài Xỉu),
     // game.card_round (a game hosted by its tables: V013), game.sicbo_round (Sicbo, V014), game.baucua_round (Bầu Cua,
     // V021), game.xocdia_round (Xóc Đĩa, V023), game.rongho_round (Rồng Hổ, V100), game.lode_draw (Lô Đề's draws, V130) and
-    // game.baccarat_round (Baccarat, V150), game.roulette_round (Roulette, V190), game.aviator_round (Aviator, V200), game.blackjack_round (Blackjack, V160), game.xeng_round (Xèng, V250). A game whose rounds live in another must be looked for there too, or its forgotten
+    // game.baccarat_round (Baccarat, V150), game.roulette_round (Roulette, V190), game.aviator_round (Aviator, V200), game.blackjack_round (Blackjack, V160), game.xeng_round (Xèng, V250), game.qilin_round (Kỳ Lân, V290). A game whose rounds live in another must be looked for there too, or its forgotten
     // pause is never told:
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
@@ -362,6 +362,7 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.roulette_round AS rou WHERE rou.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.aviator_round AS av WHERE av.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.sunrong_round AS sr WHERE sr.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.qilin_round AS ql WHERE ql.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.keno_round AS kn WHERE kn.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id)
