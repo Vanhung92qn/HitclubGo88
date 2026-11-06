@@ -274,7 +274,7 @@ ví tới khi phiên xong, hợp đồng §11.4). Không dùng kiểu 15 (bị b
 | Lỗi nối giữa Thiên Kiếp / Luyện Công | phiên ở DB; vào lại ⇒ `<userId>` ⇒ client chạy tiếp | `Open_session_is_resumed_on_join` |
 | Hai lượt nổ cùng hũ | khoá hũ xếp hàng; lượt sau nhận mức sau lượt trước | `Two_pops_of_one_pool` |
 | Lệnh sai trạng thái (`mg` khi không có Thiên Kiếp…) | `error-pushed`, không ghi | `A_step_out_of_turn_is_refused` |
-| Đọc lỗi trên đường tiền | ném lỗi (rule 20); đọc cần gạt lỗi ⇒ không can thiệp (rule 16) | `Lever_read_failure_draws_plainly` |
+| Đọc lỗi trên đường tiền | ném lỗi (rule 20); đọc cần gạt lỗi ⇒ lượt trả tiền **không chạy** (cả giao dịch dừng, không tiền nào đi, client hết giờ rồi hỏi `glt`): phanh hỏng thì đóng (rule 16). *Bước K sửa tài liệu cho khớp mã: bản trước ghi "quay không can thiệp" — không đúng mã và không có bài test tên đó* | `A_paid_spin_killed_anywhere_applies_nothing_and_the_same_command_applies_it_once` |
 | Lỗi DB tạm ở vòng đẩy hũ | Warning (`DatabaseWork.IsTransient`), không Error | bài host với DB giả |
 
 ## 8. Dây và REST
@@ -353,7 +353,11 @@ Theo `TINH-NANG-CHO-PHEP.md`: ghi sổ như lượt thường, chỉ đổi kế
   4. `Cc30SlotPoolMovesOnlyWithItsSessions`: hũ chỉ đổi theo bước của phiên cùng game, cùng mức cược. Cùng kiểm 1, đây là
      "hũ = Σ(C + T − J)"; phần đã nén do kiểm số dư chung của sổ giữ.
   5. `Cc30SlotPoolHoldsItsSeed`: hũ đã ghi không dưới mầm.
-  6. `Cc30SlotSessionNotLeftWaiting`: phiên chờ quá 7 ngày — vận hành.
+  6. ~~`Cc30SlotSessionNotLeftWaiting`~~ — *bước K đổi:* phiên chờ quá 7 ngày là **thông báo** (`ReconciliationNotice`, như game bị
+     công tắc đóng lâu), không phải vi phạm: phiên không giữ tiền, mà một phiên bỏ dở làm mọi lần đối soát "bẩn" và che lỗi mới.
+  7. *Bước K thêm* `Cc30SlotPoolMovedByItsTier`: mỗi hũ một bước chạm đi đúng phần **tầng của nó** (lượt trả tiền: về mầm rồi cộng
+     `total_bet × bp / 10000`; hũ nổ: về đúng mầm sau khi trả hết số đang giữ; bước sau không chạm hũ nào khác) — đọc trên bút toán
+     của từng hũ (`balance_after`), thứ mà tổng của kiểm 1 không thấy (đổ nhầm tầng, nổ không trả hết hũ).
 - **Nén P7b** (`V281`): chép năm hàm từ bản dấu cao nhất trên `origin/main` lúc làm (06/11: `V251_xeng_compaction.sql`; nếu Sun Rồng gộp trước
   thì V231), thêm nhánh kiểu 25: phiên xong quá 30 ngày đi cùng các bước và giao dịch; mỗi game giữ phiên mới nhất; hũ ở lại.
   `report.round_positions`: `staked` = tiền thật rời ví — cược trừ tiền lượt trả tiền trả, vì giao dịch lượt đó trừ ví **ròng một

@@ -16,7 +16,8 @@ namespace Platform.Ledger.Tests.Cc30Slot;
 /// The family's checks (LedgerReconciler.Cc30Slot.cs, docs/THIET-KE-SLOT-CC30.md §10): silent on sessions played as they are played —
 /// a paid spin that pays nothing, a pick that pops, Đại Chiến, Luyện Công, one still open — and each loud on the one thing it is
 /// about, broken on a scratch copy: what a step says against what its transaction moved, a transaction no step owns, a pool moved
-/// by none of its sessions or below its seed, a session left waiting (which stops no compaction).
+/// by none of its sessions or below its seed, a pool moved as another tier or a pop that left its pool; and a session left waiting
+/// told as a notice, which leaves a run clean.
 /// </summary>
 public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
 {
@@ -28,7 +29,7 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
     [
         ReconciliationCheck.Cc30SlotStepMovedAsItSays, ReconciliationCheck.Cc30SlotSessionHasOnlyItsSteps,
         ReconciliationCheck.Cc30SlotStepsLeadToTheSession, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions,
-        ReconciliationCheck.Cc30SlotPoolHoldsItsSeed, ReconciliationCheck.Cc30SlotSessionNotLeftWaiting,
+        ReconciliationCheck.Cc30SlotPoolHoldsItsSeed, ReconciliationCheck.Cc30SlotPoolMovedByItsTier,
     ];
 
     [Fact]
@@ -87,9 +88,37 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         Assert.Equal([lost.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotSessionHasOnlyItsSteps));
         Assert.Equal([.. new[] { mini, minor }.Order()], Subjects(broken, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions));
         Assert.Equal([minor], Subjects(broken, ReconciliationCheck.Cc30SlotPoolHoldsItsSeed));
-        Assert.Equal([open.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotSessionNotLeftWaiting));
-        Assert.True(ReconciliationChecks.IsOperational(ReconciliationCheck.Cc30SlotSessionNotLeftWaiting));
-        Assert.DoesNotContain(CompactionWorld.BooksViolations(broken), line => line.StartsWith(nameof(ReconciliationCheck.Cc30SlotSessionNotLeftWaiting), StringComparison.Ordinal));
+        // The session left waiting is told — and is no violation: it holds no money (the adversarial round of step K, L2).
+        Assert.Contains(broken.Notices, notice => notice.Subject == open.SessionId && notice.Detail.StartsWith($"cc30 slot session {open.SessionId} ", StringComparison.Ordinal));
+        Assert.DoesNotContain(clean.Notices, notice => notice.Subject == open.SessionId);
+    }
+
+    [Fact]
+    public async Task A_pool_moved_as_another_tier_or_a_pop_said_of_another_pool_is_named_when_every_sum_holds()
+    {
+        // The sums of a step (Cc30SlotStepMovedAsItSays) hold however its shares are spread among the tiers: a pool moved as another
+        // tier, or a pop said of a pool it did not pay, is seen on each pool's own entry (the adversarial round of step K, M2).
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct);
+        var popper = await game.Players.PlayerAsync(Funds, Ct);
+        await game.OrderAsync(popper, NaTraOrders.JackpotPick, JackpotTier.Mini);
+        var popped = await game.SpinAsync(popper, "55", Ct);
+        var picks = await game.PlayOutAsync(popper, 0, Ct);
+        var small = await game.Players.PlayerAsync(Funds, Ct);
+        await game.OrderAsync(small, NaTraOrders.Nothing, null);
+        var spun = await game.SpinAsync(small, "15", Ct);
+
+        var clean = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
+        Assert.Equal(JackpotTier.Mini, picks[^1].JackpotTier);
+
+        // The pick that popped Xích Hỏa says it popped Tử Hỏa; Xích Hỏa of ×1 took another rate than its own.
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET jackpot_tier = {(short)JackpotTier.Minor} WHERE session_id = {popped.SessionId} AND version = {picks[^1].Version}");
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_pool SET contribution_bp = contribution_bp + 10 WHERE game_id = {NaTraGame.Gid} AND bet_level = 1 AND tier = {(short)JackpotTier.Mini}");
+
+        var broken = await Reconciler(db).RunAsync(Ct);
+        Assert.Equal([.. new[] { popped.SessionId, spun.SessionId }.Order()], Subjects(broken, ReconciliationCheck.Cc30SlotPoolMovedByItsTier));
+        Assert.DoesNotContain(broken.Violations, v => Family.Contains(v.Check) && v.Check != ReconciliationCheck.Cc30SlotPoolMovedByItsTier);
     }
 
     private static LedgerReconciler Reconciler(TestDatabase db) =>

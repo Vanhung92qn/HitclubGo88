@@ -261,7 +261,7 @@ CREATE TABLE game.cc30_slot_force (
     status             smallint    NOT NULL DEFAULT 1,
     created_at         timestamptz NOT NULL DEFAULT clock_timestamp(),
     created_by         text        NOT NULL,
-    -- No foreign key: a session goes with the compaction, the record of the order stays.
+    -- No foreign key, so that the compaction may take the session: an applied order goes with it (V281); who placed it stays in audit.event.
     applied_session_id bigint,
     applied_at         timestamptz,
     CONSTRAINT ck_cc30_slot_force_kind CHECK (kind BETWEEN 1 AND 99),

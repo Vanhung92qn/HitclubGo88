@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước K, vòng soát đối kháng đường tiền (1 vòng: 0 nghiêm trọng, 0 cao, 2 trung bình, 5 thấp)
+
+- **Cách soát:** một agent riêng, chỉ đọc, được giao mã (kho phiên, V280–V282, đối soát, ghế, chơi thử, admin) và các quy tắc tiền của
+  CLAUDE.md §3 — không giao kết luận của làn. Không có lỗi cao về tiền ⇒ không vòng 2 (plan §11 K). Từng điểm đã kiểm lại trên mã trước khi sửa.
+- **M1 (trung bình) — lệnh gửi lại có thể bị từ chối dù đã chạy và đã trừ tiền:** client nối socket mới gửi lại `ng` khi lần đầu còn
+  giữ ví; ghế bên kia cho số phiên khác, phép xét trước giao dịch không thấy bước, lần hai xếp hàng sau khoá ví; lần đầu mở phiên ⇒ lần hai
+  bị từ chối "đang có phiên" (`9999`) hoặc "không đủ tiền" (`0001`) cho một lượt đã ăn tiền. Bước sau cũng vậy (`NoSession`/`OutOfTurn`).
+  Tiền không sai. **Sửa:** `OpenSessionAsync` xét `(player_id, command_id)` ngay sau khi khoá ví (mọi lượt trả tiền của người chơi khoá
+  ví chính ⇒ không đua), có ⇒ rút lui cả giao dịch, trả lời từ bước đã có; `AdvanceAsync` xét lại lệnh trước mọi lời từ chối
+  (`RefusedUnlessPlayedAsync`). Bài mới `A_paid_spin_sent_again_on_another_socket_while_the_first_holds_the_wallet_is_answered_from_its_step`
+  (giữ khoá ví bằng kết nối thứ ba cho hai lần thử cùng xếp hàng). **Đột biến:** bỏ phép xét ⇒ lần hai `SessionOpen` ⇒ ĐỎ; khôi phục, so byte.
+- **M2 (trung bình) — đối soát không thấy hũ nào đã đổi:** kiểm 1 cộng gộp mọi hũ của một mức cược; đổ nhầm tầng hay nổ mà không trả hết
+  hũ vẫn xanh. **Sửa:** kiểm thứ bảy `Cc30SlotPoolMovedByItsTier` đọc bút toán của **từng** hũ (`balance_after`): lượt trả tiền ⇒ về mầm
+  rồi cộng `total_bet × bp / 10000` của tầng mình; hũ nổ ⇒ về đúng mầm và `jackpot_won` = tất cả số nó giữ (+ phần trích); bước sau không
+  chạm hũ khác. Bài mới: nói lượt nổ Xích Hỏa là Tử Hỏa + đổi tỷ lệ trích Xích Hỏa ×1 — mọi tổng vẫn đúng, chỉ kiểm mới gọi tên đúng hai
+  phiên. **Đột biến:** bỏ điều kiện hũ không nổ ⇒ chỉ thấy một phiên ⇒ ĐỎ; khôi phục, so byte.
+- **L1 (thấp) — bước sau có thể bị báo "bận" sau khi đã chạy:** cùng bản vá M1 (xét lại trước `Busy`).
+- **L2 (thấp) — một phiên bỏ dở làm đối soát "bẩn" mãi:** phép kiểm vận hành vẫn là vi phạm (`IsClean` = 0 vi phạm). Phiên chờ không giữ
+  tiền ⇒ **đổi thành thông báo** (`Cc30SlotWaitingNoticeSql`, như game bị công tắc đóng lâu); bỏ `Cc30SlotSessionNotLeftWaiting`.
+- **L3 (thấp, chấp nhận) — "lệnh áp một lần" chưa do DB giữ:** vai trò runtime UPDATE được `status`/`applied_*` mà không trigger chặn
+  chuyển trạng thái. Mã chỉ có một UPDATE có điều kiện `status = 1` + kiểm 1 dòng (quy tắc 18). Cùng khoảng hở với `slot_force` (V170) ⇒ đề
+  xuất lead làm một lần cho cả các họ slot, không vá riêng cc30.
+- **L4 (thấp) — chú thích V280 sai:** nói lệnh đã áp "ở lại" khi nén, V281 lại xoá cùng phiên. Sửa chú thích (người đặt còn trong
+  `audit.event`).
+- **L5 (thấp):** "không bao giờ lệnh cho bot" chỉ giữ ở hàm admin — cc30 không có bot (Q5): chấp nhận, ghi lại cho lúc thêm bot.
+  THIET-KE §7 ghi "đọc cần gạt lỗi ⇒ quay không can thiệp" và một bài test không tồn tại; mã thì dừng cả lượt (phanh hỏng thì đóng,
+  quy tắc 16) ⇒ sửa tài liệu theo mã.
+- **Kiểm:** `Cc30SlotSessionStoreTests` + `Cc30SlotReconciliationTests` 23/23 (PG 18.6); build cả solution sạch; `tools/test_service_tags.py`
+  14/14.
+
 ## 2026-11-06 — Slot cc30: Na Tra bước J (client thật trên Chrome cục bộ + trang admin; sửa hũ đứng yên sau khi nối lại)
 
 - **Tệp:**

@@ -137,7 +137,7 @@ public sealed partial class Cc30SlotSessionStore(
         {
             return Cc30SlotResult.Refused(refused.Refusal);
         }
-        catch (PostgresException taken) when (taken.ConstraintName == "uq_cc30_slot_step_command")
+        catch (Exception taken) when (taken is PlayedException || (taken is PostgresException { ConstraintName: "uq_cc30_slot_step_command" }))
         {
             // Another attempt of this very command, under another session id, committed first: its step answers.
             return await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false) is { } first
@@ -146,8 +146,11 @@ public sealed partial class Cc30SlotSessionStore(
         }
         catch (PostgresException opened) when (opened.ConstraintName == "uq_cc30_slot_session_open")
         {
-            // Another paid spin of the player opened a session between this one's look and its row: rolled back whole.
-            return Cc30SlotResult.Refused(Cc30SlotRefusal.SessionOpen);
+            // Another paid spin of the player opened a session between this one's look and its row: rolled back whole — answered
+            // from its step if it was this very command's.
+            return await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false) is { } first
+                ? Answered(first, order.GameId, PlayCommand.NormalSpin)
+                : Cc30SlotResult.Refused(Cc30SlotRefusal.SessionOpen);
         }
         catch (PostgresException closed) when (closed.ConstraintName == "trg_cc30_slot_session_opened")
         {
@@ -176,12 +179,12 @@ public sealed partial class Cc30SlotSessionStore(
 
             if (await ReadOpenAsync(order.PlayerId, order.GameId, cancellationToken).ConfigureAwait(false) is not { } session)
             {
-                return Cc30SlotResult.Refused(Cc30SlotRefusal.NoSession);
+                return await RefusedUnlessPlayedAsync(order, Cc30SlotRefusal.NoSession, cancellationToken).ConfigureAwait(false);
             }
 
             if (session.Next != order.Command)
             {
-                return Cc30SlotResult.Refused(Cc30SlotRefusal.OutOfTurn);
+                return await RefusedUnlessPlayedAsync(order, Cc30SlotRefusal.OutOfTurn, cancellationToken).ConfigureAwait(false);
             }
 
             var bet = slot.Bets.At(session.BetLevel, session.ExtraLevel)
@@ -191,7 +194,7 @@ public sealed partial class Cc30SlotSessionStore(
             // stands. The draws are made once: a request asked again on an unknown outcome carries the same step.
             if (slot.Advance(session.State, order.Command, order.Argument, random) is not { } step)
             {
-                return Cc30SlotResult.Refused(Cc30SlotRefusal.OutOfTurn);
+                return await RefusedUnlessPlayedAsync(order, Cc30SlotRefusal.OutOfTurn, cancellationToken).ConfigureAwait(false);
             }
 
             var played = step.Won == 0 && step.Pop is null
@@ -205,8 +208,18 @@ public sealed partial class Cc30SlotSessionStore(
             // Another command took the session's next version: read it again (the command may be the one that did).
         }
 
-        return Cc30SlotResult.Refused(Cc30SlotRefusal.Busy);
+        return await RefusedUnlessPlayedAsync(order, Cc30SlotRefusal.Busy, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// A later step refused only once its command is known not to have played: another attempt of it (a client back on a new socket sends
+    /// it again while the first is on its way) may have committed since the look at the top — the session it finished, or moved on, is
+    /// what the refusal saw. Each refusal is decided on a read made after that commit, so this look sees its step.
+    /// </summary>
+    private async Task<Cc30SlotResult> RefusedUnlessPlayedAsync(Cc30StepOrder order, Cc30SlotRefusal refusal, CancellationToken cancellationToken) =>
+        await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false) is { } answered
+            ? Answered(answered, order.GameId, order.Command)
+            : Cc30SlotResult.Refused(refusal);
 
     /// <summary>The step a player's command made; null when none did.</summary>
     public async Task<Cc30SlotPlayed?> FindAsync(long playerId, string commandId, CancellationToken cancellationToken)
@@ -261,6 +274,20 @@ public sealed partial class Cc30SlotSessionStore(
         DateOnly day,
         CancellationToken cancellationToken)
     {
+        // The command may have played already, under another session id: its attempt on another socket (a client back on a new one
+        // sends it again while the first still holds the wallet) committed while this one waited for the lock. Looked at first, under
+        // the main account's lock every paid spin of the player takes: what played is answered, never refused — a refusal below would
+        // tell the client that a spin which took its money failed.
+        await using (var played = context.CreateCommand("SELECT EXISTS (SELECT 1 FROM game.cc30_slot_step AS t WHERE t.player_id = $1 AND t.command_id = $2)"))
+        {
+            played.Parameters.Add(Bigint(order.PlayerId));
+            played.Parameters.Add(Text(order.CommandId));
+            if (await played.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true)
+            {
+                throw new PlayedException();
+            }
+        }
+
         await using (var login = context.CreateCommand(
             $"""
             SELECT 1
@@ -816,4 +843,7 @@ public sealed partial class Cc30SlotSessionStore(
 
     /// <summary>The session moved on between the step's look and its write: the transaction is rolled back, the step read again.</summary>
     private sealed class StaleSessionException() : Exception("The session moved on.");
+
+    /// <summary>The command has a step already (another attempt of it committed): the transaction is rolled back, the step answers.</summary>
+    private sealed class PlayedException() : Exception("The command has played.");
 }

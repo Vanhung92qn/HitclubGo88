@@ -630,8 +630,11 @@ public enum ReconciliationCheck
     /// <summary>Every cc30 slot pool that was written holds its seed at the least.</summary>
     Cc30SlotPoolHoldsItsSeed,
 
-    /// <summary>No cc30 slot session has waited for its player for a week (operational: it holds no money).</summary>
-    Cc30SlotSessionNotLeftWaiting,
+    /// <summary>
+    /// Each pool a cc30 slot step moved moved by its own tier: its share of a paid spin on top of what it held (brought to its seed), or,
+    /// popped, back to its seed after paying all it held — read on the pool's own entry, which the step's sums cannot see.
+    /// </summary>
+    Cc30SlotPoolMovedByItsTier,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -666,8 +669,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.NoCardRoundOutlivesItsHost
         or ReconciliationCheck.CrowdShownAsItBet
         or ReconciliationCheck.JackpotRealPlayersPaidInTime
-        or ReconciliationCheck.SlotGambleNotLeftBehind
-        or ReconciliationCheck.Cc30SlotSessionNotLeftWaiting;
+        or ReconciliationCheck.SlotGambleNotLeftBehind;
 }
 
 /// <param name="Check">The invariant that is broken.</param>

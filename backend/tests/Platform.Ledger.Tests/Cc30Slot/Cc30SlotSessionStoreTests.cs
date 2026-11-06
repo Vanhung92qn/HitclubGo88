@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
+using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots.Cc30;
@@ -90,6 +91,49 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
         Assert.Equal(balance, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(1L, await world.AssertBooksBalanceAsync());
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_session"));
+    }
+
+    [Fact]
+    public async Task A_paid_spin_sent_again_on_another_socket_while_the_first_holds_the_wallet_is_answered_from_its_step()
+    {
+        // A client back on a new socket sends its ng again while the first attempt is still on its way: the seat there gives it a
+        // session id of its own, its look before the transaction finds no step, and it queues behind the first on the wallet. The first
+        // opens a session (six Scatters, the option waits): the second must be answered from that step — not refused because a session
+        // waits, for a spin that took the player's money (the adversarial round of step K, M1).
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await Cc30SlotWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.OrderAsync(player, NaTraOrders.FreeOption, null);
+        var first = await world.SpinOrderAsync(player, FiftyFive, Ct);
+        var again = first with { SessionId = await world.Store.NextSessionIdAsync(Ct), PublicId = Guid.NewGuid() };
+
+        // The wallet held as another transaction of the player holds it: both attempts look, find nothing and queue on its lock.
+        await using var holder = await db.Admin.OpenConnectionAsync(Ct);
+        await using var holding = await holder.BeginTransactionAsync(Ct);
+        await using (var hold = new NpgsqlCommand($"SELECT 1 FROM ledger.account WHERE id = {player.Main.Value} FOR UPDATE", holder, holding))
+        {
+            await hold.ExecuteScalarAsync(Ct);
+        }
+
+        var one = Task.Run(() => world.Store.SpinAsync(first, Ct), Ct);
+        var two = Task.Run(() => world.Store.SpinAsync(again, Ct), Ct);
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+        while (await db.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") < 2)
+        {
+            Assert.True(DateTime.UtcNow < until, "the two attempts never queued on the wallet");
+            await Task.Delay(50, Ct);
+        }
+
+        await holding.CommitAsync(Ct);
+        var results = await Task.WhenAll(one, two).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        Assert.All(results, result => Assert.Null(result.Refusal));
+        var played = results.Select(result => result.Played!).ToList();
+        Assert.Equal(played[0].PublicId, played[1].PublicId);
+        Assert.Equal((1, false), (played[1].Version, played[1].Finished));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_session WHERE player_id = {player.Id}"));
+        Assert.Equal(Funds - Bet + played[0].Paid, await world.BalanceAsync(player.Main, Ct));
+        await world.AssertBooksBalanceAsync();
     }
 
     [Fact]

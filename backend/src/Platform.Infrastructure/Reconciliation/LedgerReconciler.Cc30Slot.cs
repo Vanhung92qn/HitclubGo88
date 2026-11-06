@@ -103,12 +103,42 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // A session waits for its player as long as it takes — the client resumes it at the next join — and holds no money while it does:
-    // one a week old is told, for an operator to look at; it stops nothing.
-    private static readonly string Cc30SlotWaitingSql = """
-        SELECT s.id,
-               format('cc30 slot session %s (player %s, game %s) has waited for its next step since %s', s.id, s.player_id, s.game_id, s.stepped_at),
+    // Each pool a step moved, moved by its own tier: a paid spin brings each pool of its bet level to its seed and adds that tier's share
+    // of the bet (its contribution_bp, rounded down — Jackpots.Contribution); a pop leaves the popped pool at its seed, having paid all
+    // it held, the spin's share with it; a later step moves no other pool. Read on each pool's own entry of the step's transaction (its
+    // balance before is balance_after less the amount): the sums of Cc30SlotStepSql hold however the shares are spread among the tiers,
+    // this does not. A pool that popped holding exactly its seed has no entry: the pop then paid its seed and its share.
+    private static readonly string Cc30SlotPoolTierSql = $$"""
+        SELECT t.session_id,
+               format('cc30 slot session %s step %s: pool %s (tier %s, seed %s)%s %s, the step paying %s from its pool',
+                      t.session_id, t.version, p.id, p.tier, p.seed, CASE WHEN v.popped THEN ', which popped,' ELSE '' END,
+                      CASE WHEN e.id IS NULL THEN 'has no entry' ELSE format('went from %s to %s', v.before, e.balance_after) END,
+                      t.jackpot_won),
                count(*) OVER ()
+          FROM game.cc30_slot_step AS t
+          JOIN game.cc30_slot_session AS s ON s.id = t.session_id
+          JOIN game.cc30_slot_pool AS p ON p.game_id = s.game_id AND p.bet_level = s.bet_level
+          LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.Cc30SlotJackpot}} AND a.owner_id = p.id
+          LEFT JOIN ledger.transaction AS x ON x.idempotency_key = format('cc30slot:%s:%s', t.session_id, t.version)
+          LEFT JOIN ledger.entry AS e ON e.transaction_id = x.id AND e.account_id = a.id
+         CROSS JOIN LATERAL (SELECT CASE WHEN t.version = 1 THEN s.total_bet * p.contribution_bp / 10000 ELSE 0 END AS share,
+                                    t.jackpot_tier IS NOT DISTINCT FROM p.tier AS popped,
+                                    e.balance_after - e.amount AS before) AS v
+         WHERE (e.id IS NOT NULL AND NOT v.popped AND e.balance_after <> greatest(v.before, p.seed) + v.share)
+            OR (e.id IS NOT NULL AND v.popped AND (e.balance_after <> p.seed OR t.jackpot_won <> greatest(v.before, p.seed) + v.share))
+            OR (e.id IS NULL AND v.popped AND t.jackpot_won <> p.seed + v.share)
+            OR (e.id IS NULL AND NOT v.popped AND v.share > 0)
+         ORDER BY t.session_id, t.version, p.tier
+         LIMIT $1
+        """;
+
+    // A session waits for its player as long as it takes — the client resumes it at the next join — and holds no money while it does
+    // (no escrow: its paid spin is settled, its later steps pay as they land). One a week old is told every run, for an operator to
+    // look at; it is no violation and leaves a run clean (ReconciliationNotice, as a game left closed by its switch).
+    private static readonly string Cc30SlotWaitingNoticeSql = """
+        SELECT s.id,
+               format('cc30 slot session %s (player %s, game %s) has waited for its next step since %s: the client resumes it when the player opens the game again',
+                      s.id, s.player_id, s.game_id, s.stepped_at)
           FROM game.cc30_slot_session AS s
          WHERE s.status = 1 AND s.stepped_at < clock_timestamp() - interval '7 days'
          ORDER BY s.id

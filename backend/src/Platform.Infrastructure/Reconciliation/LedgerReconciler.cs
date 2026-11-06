@@ -609,7 +609,7 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolHoldsItsSeed, Cc30SlotPoolSeedSql, violations, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotSessionNotLeftWaiting, Cc30SlotWaitingSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovedByItsTier, Cc30SlotPoolTierSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
             // Lô Đề (LedgerReconciler.LoDe.cs).
@@ -752,6 +752,7 @@ public sealed partial class LedgerReconciler(
             // request sent again after its round was compacted opened (LedgerReconciler.Compaction.cs).
             await CollectNoticesAsync(connection, transaction, ClosedSwitchSql, notices, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, OrphanEscrowNoticeSql, notices, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, Cc30SlotWaitingNoticeSql, notices, cancellationToken).ConfigureAwait(false);
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
