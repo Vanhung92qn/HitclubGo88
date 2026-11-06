@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn D3: lượt quay Avenger qua kho của họ (nhánh `game/bigslot`)
+
+- **Việc:** đường tiền không đổi, kho không đổi dòng nào. Mọi lần rút của kho đi qua `machine.Draw` (rút thường, auto thua, bot không nổ) nên
+  luôn phủ cột; lưới ép đi qua `Accepts` (từ chối cột Wild nửa vời). Vòng sáu viên đá trả bằng `StoneBonus.Pays` trong giao dịch của lượt quay,
+  như vòng thưởng của Thần Tài, Thủy Cung.
+- **Bài mới** `AvengerSpinStoreTests` (PG thật, vai trò runtime). Mỗi lưới ép được kiểm trước bằng `Accepts` + `Evaluate` thật:
+  - 4 găng ⇒ vòng ×1, 5 găng ⇒ ×2. Tiền vòng = hệ số × mức dòng × Σ giá — phép cộng của client, **tính độc lập trong bài** — đúng từng xu.
+    Cùng kiểm: ví, hũ, nhà cái, tổng sổ, một giao dịch mỗi lượt, dòng `slot_spin`.
+  - 3 Free ở ba hàng, ba cuộn ⇒ 5 lượt miễn phí trên đủ 20 dòng. Lượt kế miễn phí, nhà cái cược thay. 6 Free ở mức 1.000 ⇒ 20 lượt.
+  - J · W · J · W · J trên hàng trên (ba dòng thành mẫu) ⇒ nổ một lần ở `lid` 0: lượt đầu của hũ trả 500.020, hũ về mầm 500.000, nhà cái bù hai lần
+    mầm trừ phần góp.
+  - 120 lượt rút thật: lưới ghi trong `slot_spin` luôn có cột Wild đủ 3 ô hoặc không có. Bài đòi đã thấy ít nhất một cột được phủ: 120 lượt không
+    có cột nào là cơ hội ~1/10¹⁰.
+- **Kiểm:** 4/4. Hồi quy trên cùng bản build: `BigSlotSpinStoreTests` + `ThuyCungSpinStoreTests` + `SlotSpinStoreTests` + `SlotBotSpinTests` 49/49.
+- **Đột biến:** kho trả 0 cho vòng thưởng của 218 ⇒ ĐỎ (bài vòng đá), khôi phục từng byte.
+- **Cạm bẫy:** trong `Platform.Ledger.Tests` tên `Jackpot` trùng namespace `Platform.Ledger.Tests.Jackpot` ⇒ ghi `AvengerMachine.Jackpot` đầy đủ.
+
+---
+
 ## 2026-11-06 — Slot lớn D2: V224 Avenger — ba hũ 218, công tắc đóng (nhánh `game/bigslot`)
 
 - **V224** (`V224_avenger.sql`, dấu `20261106170000_BigSlotAvenger`):
