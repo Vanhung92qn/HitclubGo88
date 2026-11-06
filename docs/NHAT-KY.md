@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; luật thuần bước 1–4 (lá, tròn bài, cước, xướng, ván, lỗi bắt báo)
+## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; luật thuần bước 1–5 (lá, tròn bài, cước, xướng, ván, lỗi bắt báo, quyết toán)
 
 - **Duyệt:** chủ dự án "duyệt theo đề xuất" cả 16 câu của `THIET-KE-CHAN.md` §13 — kiến trúc A (DB là nguồn sự thật, khuôn Xì Hoàng
   Gia: không dùng khung P6 vì `/socket.io/` đi tới bất kỳ màu gamehost còn bàn P6 sống trong RAM một slot), bảng 24 cước, 17 lỗi bắt báo
@@ -50,6 +50,16 @@ Mục mới nhất ở trên cùng.
 - **Hai lỗi tìm ra khi chạy:** (1) lá vừa bốc làm nọc còn 1 lá thì ván kết thúc **trước khi** ghi lá đó vào `Exposure` ⇒ lá "mất chỗ" — phép
   kiểm bảo toàn 100 lá bắt được ở ván 3/12; (2) bộ chia sẵn của test đổ lá id thấp nên một ghế vô tình cầm ba lá ⇒ cửa sổ chíu ngoài ý
   muốn — chia rải theo mặt.
+- **Bước 5 — quyết toán thuần** (`Settlement.cs`): `Cap` = ví nhỏ nhất kẹp trong [Emin, Emax] × tiền bàn (= `ram`); `Hold` = min(ví,
+  (n−1) × C); một phần = min(min(điểm, M) × S, C). Ù đúng: mỗi ghế khác trả một phần; đền làng có ghế bị báo ⇒ chỉ ghế bị báo trả (n−1)
+  phần, ghế khác hoà. Phạt (người ù trả **mỗi ghế không bị báo**): xướng sai = điểm đã xướng; 4-7/4-11 dưới 4 điểm = 7/11; bỏ ù rồi ù = 12
+  (4-7, 4-11, Tự do có đền làng); lỗi mức 2 = 12 (chỉ bàn đền làng) — **cộng dồn** rồi chặn M và C (quyết định của làn: ảnh không nói khi
+  trùng nhiều khoản; ghi để chủ dự án soát). Treo tranh xướng đúng / xướng im ⇒ không tiền. Vượt tiền giữ ⇒ các khoản của người trả co lại
+  theo tỉ lệ, làm tròn xuống, phần lẻ ở lại ví người trả. Phế 2 % lãi mỗi ghế, làm tròn xuống. Bất biến: Σ net + phế = 0.
+- **Test** (14 bài): ví dụ 1–5 của ảnh tính tiền ra đúng 60K / 20K / 100K / 60K / 300K; mọi khoản phạt; co theo tiền giữ (33.333 × 3, đồng
+  lẻ ở lại); **10.000 ván đã chơi** với luật, tiền bàn, ví ngẫu nhiên: cân, không ai mất quá tiền giữ, phế đúng ⌊⌋ (đã thấy > 500 ván trả,
+  > 200 phạt, > 50 đền làng, > 20 người trả chạm tiền giữ). **Đột biến** (3): bỏ chặn tiền giữ ⇒ 2 đỏ; phế làm tròn lên ⇒ 1 đỏ; đền làng
+  trả một phần ⇒ 3 đỏ.
 
 
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
