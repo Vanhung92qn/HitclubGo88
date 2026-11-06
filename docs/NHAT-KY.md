@@ -5,6 +5,15 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead gộp Xì Hoàng Gia phần K (khách ảo cầm bài thật, chat khách, Vinh danh ảo; V264–V265) — LIVE prod `7346d82`, 422 đang mở
+
+- **Yêu cầu của chủ dự án:** "Gộp + deploy" (Q23–Q29 đã duyệt theo đề xuất; khách bật ngay vì 422 đã mở).
+- **Gộp:** `origin/game/xihoanggia` = `7346d82` chứa `main` `0c69771` ⇒ tiến thẳng; cây deploy đúng cây làn đã test (Ledger XiDach* + Compaction + LiveMigration + AdminDefiner 42/42, GameHost thuần 44/44, 1 bài socket có khách), nên lead không chạy lại (chỉ thị test cơ bản 07/11).
+- **Soát:** dấu `20261106171000_XiHoangGiaGuests`, `172000_XiHoangGiaGuestCompaction` sau Avenger `170000`. V265 so với `compact_rounds` của V281: chỉ thêm `game.xidach_guest_bet` vào phần đếm và vòng xoá (không CASCADE, lead yêu cầu); bốn hàm nén khác không đổi.
+- **Deploy:** `live api revision` = `7346d82`; game-probe PASS 33, 422 chạy ván. EF hai dấu mới; `compact_rounds` trên prod có `xidach_guest_bet`; hàm definer của superuser = 0. Gamehost có `XiDach__Bots__Enabled=true`, `ChatEnabled`, `VirtualTopEnabled`, `Crowd__Uses__422__{Seats__Size 12, Seats__StayMinutes 10, Racers__Size 20}` (kiểm bằng `docker inspect … .Config.Env`: `printenv` không có trong ảnh gamehost). Lúc kiểm 0 khách (khách chỉ ngồi khi bàn có người thật). Log 8 phút 0 lỗi; `reconcile` sạch (17.059 tài khoản, 793.932 giao dịch, outbox 0).
+- **Kèm vá có sẵn trước K:** sau xì lúc chia, bàn chung vẫn mời Rút/Dằn — nay tay có `dealer_count` cố định lúc chia là xong, view không mời; tiền không đổi.
+- **Chủ thử:** `THIET-KE-XI-HOANG-GIA.md` §19.9.
+
 ## 2026-11-07 — Xì Hoàng Gia K4–K6: khách trên dây, chat khách, Vinh danh ảo, compose, hướng dẫn thử
 
 - **K4 — góc nhìn bàn chung** (`XiDachPublicView`):
