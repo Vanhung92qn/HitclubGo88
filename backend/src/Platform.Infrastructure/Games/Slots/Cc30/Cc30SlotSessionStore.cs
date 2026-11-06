@@ -333,10 +333,13 @@ public sealed partial class Cc30SlotSessionStore(
             throw new RefusedException(Cc30SlotRefusal.InsufficientFunds);
         }
 
+        // What the player carries of the game, every level (Ông Đồ's ribbons: the frame tells them all), read after the look at an
+        // open session: a session's last step writes its level's carry in its own transaction, which this one now sees committed.
+        var carries = await ReadCarriesAsync(context.CreateCommand, order.PlayerId, order.GameId, cancellationToken).ConfigureAwait(false);
         var (levers, orderId) = IdentityOptions.RegistrationClosed(configuration)
-            ? await ReadLeversAsync(context, slot, bet, order, cancellationToken).ConfigureAwait(false)
+            ? await ReadLeversAsync(context, slot, bet, carries, order, cancellationToken).ConfigureAwait(false)
             : (Cc30SlotLevers.None, (long?)null);
-        var step = slot.Spin(bet, Cc30SlotCarries.None, levers, random);
+        var step = slot.Spin(bet, carries, levers, random);
         if (step.Pop is { } pop && pools.All(pool => pool.Tier != pop.Tier))
         {
             throw new InvalidOperationException($"Game {order.GameId} popped {pop.Tier}, a jackpot it has no pool of.");
@@ -397,6 +400,7 @@ public sealed partial class Cc30SlotSessionStore(
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        await WriteCarryAsync(context.CreateCommand, order.PlayerId, order.GameId, bet.BetLevel, step, cancellationToken).ConfigureAwait(false);
         await InsertStepAsync(
                 context.CreateCommand,
                 new StepRow(order.SessionId, 1, order.PlayerId, order.CommandId, PlayCommand.NormalSpin, 0, step.Shown, contributions, step.Won, step.Pop?.Tier, jackpotWon, boost, topUps),
@@ -429,7 +433,7 @@ public sealed partial class Cc30SlotSessionStore(
     /// <summary>The game's auto-lose and the order waiting for this player, locked: another spin of theirs waits to see it consumed.</summary>
     /// <returns>An order that does not fit this bet stays waiting for a spin it fits (<see cref="ICc30Slot.Fits"/>).</returns>
     private static async Task<(Cc30SlotLevers Levers, long? OrderId)> ReadLeversAsync(
-        LedgerTransactionContext context, ICc30Slot slot, CoinBet bet, Cc30SpinOrder order, CancellationToken cancellationToken)
+        LedgerTransactionContext context, ICc30Slot slot, CoinBet bet, Cc30SlotCarries carries, Cc30SpinOrder order, CancellationToken cancellationToken)
     {
         int autoLoseBp;
         await using (var lever = context.CreateCommand("SELECT l.auto_lose_bp FROM game.cc30_slot_lever AS l WHERE l.game_id = $1"))
@@ -454,7 +458,7 @@ public sealed partial class Cc30SlotSessionStore(
         }
 
         var waiting = new Cc30SlotOrder(reader.GetInt16(1), reader.IsDBNull(2) ? null : (JackpotTier)reader.GetInt16(2));
-        return slot.Fits(waiting, bet, Cc30SlotCarries.None)
+        return slot.Fits(waiting, bet, carries)
             ? (new Cc30SlotLevers(waiting, autoLoseBp), reader.GetInt64(0))
             : (new Cc30SlotLevers(null, autoLoseBp), null);
     }
@@ -489,6 +493,8 @@ public sealed partial class Cc30SlotSessionStore(
                 return null;
             }
 
+            await WriteCarryAsync(sql => new NpgsqlCommand(sql, connection, transaction), order.PlayerId, order.GameId, session.BetLevel, step, cancellationToken)
+                .ConfigureAwait(false);
             await InsertStepAsync(
                     sql => new NpgsqlCommand(sql, connection, transaction),
                     new StepRow(session.SessionId, version, order.PlayerId, order.CommandId, order.Command, order.Argument, step.Shown, 0, 0, null, 0, 0, 0),
@@ -565,6 +571,7 @@ public sealed partial class Cc30SlotSessionStore(
                                 throw new StaleSessionException();
                             }
 
+                            await WriteCarryAsync(context.CreateCommand, order.PlayerId, order.GameId, session.BetLevel, step, inner).ConfigureAwait(false);
                             await InsertStepAsync(
                                     context.CreateCommand,
                                     new StepRow(session.SessionId, version, order.PlayerId, order.CommandId, order.Command, order.Argument, step.Shown, 0, step.Won, step.Pop?.Tier, jackpotWon, boost, topUp),
@@ -630,6 +637,50 @@ public sealed partial class Cc30SlotSessionStore(
     // ---------------------------------------------------------------------------------------------------------------------
     // Rows
     // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>What the player carries of each level of the game (docs/THIET-KE-SLOT-CC30.md §16.3), as a join tells it (Ông Đồ's eData).</summary>
+    public async Task<Cc30SlotCarries> CarriesOfAsync(long playerId, short gameId, CancellationToken cancellationToken) =>
+        await ReadCarriesAsync(sql => dataSource.CreateCommand(sql, QuickStatement), playerId, gameId, cancellationToken).ConfigureAwait(false);
+
+    private static async Task<Cc30SlotCarries> ReadCarriesAsync(Func<string, NpgsqlCommand> commandOf, long playerId, short gameId, CancellationToken cancellationToken)
+    {
+        await using var read = commandOf("SELECT c.bet_level, c.state::text FROM game.cc30_slot_carry AS c WHERE c.player_id = $1 AND c.game_id = $2");
+        read.Parameters.Add(Bigint(playerId));
+        read.Parameters.Add(Smallint(gameId));
+        var carries = new Dictionary<int, string>();
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            carries.Add(reader.GetInt16(0), reader.GetString(1));
+        }
+
+        return new Cc30SlotCarries(carries);
+    }
+
+    /// <summary>
+    /// What the step leaves of its level, written with the step: in its transaction, so the carry and the money go or stay together,
+    /// and a level's next spin reads what its last step left. Nothing for a step that leaves its level as it was.
+    /// </summary>
+    private static async Task WriteCarryAsync(
+        Func<string, NpgsqlCommand> commandOf, long playerId, short gameId, int betLevel, Cc30SlotStep step, CancellationToken cancellationToken)
+    {
+        if (step.Carry is not { } carry)
+        {
+            return;
+        }
+
+        await using var write = commandOf(
+            """
+            INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state)
+            VALUES ($1, $2, $3, $4::jsonb)
+            ON CONFLICT (player_id, game_id, bet_level) DO UPDATE SET state = EXCLUDED.state, updated_at = clock_timestamp()
+            """);
+        write.Parameters.Add(Bigint(playerId));
+        write.Parameters.Add(Smallint(gameId));
+        write.Parameters.Add(Smallint(checked((short)betLevel)));
+        write.Parameters.Add(Text(carry));
+        await write.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     private static async Task InsertStepAsync(Func<string, NpgsqlCommand> commandOf, StepRow row, CancellationToken cancellationToken)
     {

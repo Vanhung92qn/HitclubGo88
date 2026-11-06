@@ -110,6 +110,7 @@ public static class Cc30Slots
     public static IReadOnlyList<ICc30Slot> All { get; } =
     [
         new NaTra.NaTraGame(),
+        new OngDo.OngDoGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

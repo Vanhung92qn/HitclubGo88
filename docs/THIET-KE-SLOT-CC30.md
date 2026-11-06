@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy chín bản slot "mitek" trên cổng cc30, các câu hỏi chủ dự án đã chốt (§2) và
 plan từng bước có tiêu chí verify. **Chủ dự án duyệt Q1–Q14 theo đề xuất (2026-11-06).** Na Tra: đủ B–K (quyết định chi tiết §3.1, plan §11),
-LIVE prod `5ad2f34` (2026-11-06), công tắc 421 đóng chờ chủ dự án thử theo `HUONG-DAN-THU-NATRA.md`. **Ông Đồ: §16, OD1–OD9 đã duyệt theo đề xuất (2026-11-07); bước B (§16.5) và C (V283) xong.**
+LIVE prod `5ad2f34` (2026-11-06), công tắc 421 đóng chờ chủ dự án thử theo `HUONG-DAN-THU-NATRA.md`. **Ông Đồ: §16, OD1–OD9 đã duyệt theo đề xuất (2026-11-07); bước B (§16.5), C (V283), D (kho) xong.**
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md). Họ Slots: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md),
 [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Cổng cc30: [`THIET-KE-BACCARAT.md`](THIET-KE-BACCARAT.md) §3.1, [`THIET-KE-KENO.md`](THIET-KE-KENO.md)

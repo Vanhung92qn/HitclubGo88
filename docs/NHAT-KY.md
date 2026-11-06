@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: Ông Đồ bước D (kho phiên đọc và ghi dải mang sang trong giao dịch của bước)
+
+- **Tệp:**
+  - `Cc30SlotSessionStore`: `ReadCarriesAsync`, `WriteCarryAsync`, `CarriesOfAsync` (cho `jg`, bước E).
+  - `Cc30Slots.All` có Ông Đồ: kho, admin, sảnh tìm thấy 418. Host chưa đăng ký ghế 418: khung ở bước E.
+  - `Cc30SlotWorld` của test nhận gid, mặc định Na Tra.
+  - Bài mới: `OngDoSessionStoreTests`.
+- **Nghiệp vụ:**
+  - Lượt trả tiền đọc dải **mọi mức** của người chơi trong giao dịch của nó: dưới khoá ví chính, sau khi biết không phiên nào đang mở. Bước cuối
+    của một phiên ghi dải trong giao dịch riêng của nó, nên lượt sau thấy dải đã commit.
+  - Dải đọc được chuyển cho `Fits` (lệnh chờ khi mức còn nợ vòng miễn phí) và `Spin`.
+  - Bước có `Carry` ghi `INSERT … ON CONFLICT DO UPDATE` **trong giao dịch của bước**:
+    - lượt trả tiền: cùng giao dịch sổ cái, sau dòng phiên;
+    - bước sau: sau cập nhật có điều kiện của phiên, trước dòng bước — có tiền thì trong giao dịch sổ cái, không tiền thì trong giao dịch riêng
+      của bước.
+  - Gửi lại lệnh hoặc `glt` trả từ `shown` của bước, nên `abro` là ảnh lúc đó, không phải dải hiện tại.
+- **Kiểm (PostgreSQL 18 cục bộ):**
+  - `OngDoSessionStoreTests` 7/7:
+    - dải trôi đúng một ô mỗi lượt của chính mức; mức khác đứng yên; `abro` trong khung bằng đúng DB sau bước;
+    - vòng miễn phí giữ dải, bước cuối để lại dải mới;
+    - lệnh cách A qua kho: gieo ô vàng → mức nợ; lệnh mới chờ; lượt kế ăn ở cột 5, vòng miễn phí nổ Hũ Lộc, hũ về mầm; rồi lệnh chờ mới áp;
+    - gửi lại lệnh ra đúng ảnh dải cũ;
+    - giết kết nối ở từng điểm của sổ cái: tiền và dải cùng còn hoặc cùng mất, áp đúng một lần.
+  - Cả họ cc30 (kho, lược đồ, đối soát, lịch sử của Na Tra và Ông Đồ) 39/39; admin + sảnh 5/5.
+- **Đột biến:** M17 ghi dải bằng kết nối riêng (ngoài giao dịch) ⇒ 3 điểm giết đỏ (sau khi tính bút toán, sau khi ghi bút toán, trước COMMIT);
+  đã khôi phục. M18 chuyển sang bước E, nơi dựng `abro`. Kho không có đường nào lấy dải hiện tại cho một bước đã ghi.
+- **Cạm bẫy:** `shown` đọc lại từ jsonb đổi thứ tự khoá và khoảng trắng; so nội dung đã đọc, không so chuỗi.
+- **Tiếp:** bước E: `OngDoFrames`, đăng ký ghế 418 trên host, `jg` (`eData` = `abro`), vào lại (`normalBonusRolls`), khung vàng ODT; M18, M19, M20.
+
 ## 2026-11-07 — Slot cc30: Ông Đồ bước C (V283: 16 hũ, công tắc 418 đóng, bảng dải mang sang, mức phụ 0, trigger OD9); gộp `origin/main` `7346d82`
 
 - **Gộp trước:** `origin/main` `7346d82` (Avenger V224, Xì Hoàng Gia K V264–V265) vào nhánh làn (`1dfac4e`). Chỉ `NHAT-KY.md` đụng nhau: giữ cả

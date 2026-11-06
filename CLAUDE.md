@@ -663,5 +663,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | ô vào dải mỗi lượt / dải mới (vòng miễn phí, sau vòng) / ô khoá cột 2 và 4 ở lượt thường | `OngDoSpin.DrawEntering` (`OngDoOdds.EnteringGlyphs`) / `OngDoSpin.DrawRoll` / `OngDoSpin.IsOpen` | | vòng miễn phí Ông Đồ / bước thuần của một lượt miễn phí | `FreeGame` (`OngDoFreeGame`) / `FreeGame.Play` (`FreeSpinPlayed`) |
 | điều một mức của Ông Đồ mang sang / lời hứa vòng miễn phí của lệnh (ô vàng đã gieo ở ô 6, lượt kế của mức ăn ở cột 5) | `OngDoCarry` / `OngDoPrimed` | | kế hoạch hũ của lệnh trong vòng miễn phí / ô gieo vào dải đúng lượt | `JackpotPlan` (`FreeGame.OpenWith`) / `PlannedCell` |
 | lệnh can thiệp họ cc30 rời "chờ" đúng một lần, nội dung giữ nguyên (OD9) | `trg_cc30_slot_force_moves_once` (V283) | | | |
+| đọc dải mọi mức của người chơi (trong giao dịch lượt trả tiền; lúc vào game) / ghi dải của bước trong giao dịch của bước | `ReadCarriesAsync` (`Cc30SlotSessionStore.CarriesOfAsync`) / `WriteCarryAsync` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
