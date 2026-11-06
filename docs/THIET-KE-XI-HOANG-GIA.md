@@ -353,6 +353,8 @@ D. V260 + EF 20261106100000 + AccountKind 66 + RefKind 23 + quyền + công tắ
    ✅ 2026-11-06 (làm trước C — góc nhìn dựng từ ảnh chụp kho trả): 28 bài PG; LiveMigration 11/11; đột biến 1–6, 9, 9b đỏ (NHAT-KY).
 E. Host bàn solo trước: XiDachGame : ICc30Game, sảnh (join/lu/qpr/pt), bàn solo (cb/png/cpl), người lái, người kể, REST (lịch sử, top)
    → verify: đồng hồ giả + client giả đi trọn ván solo; game-probe cục bộ thấy ván chạy.
+   ✅ 2026-11-06 (trừ REST — dời sang H): client giả đi trọn ván solo qua socket cc30 thật, DB thật, đồng hồ thật (≈48 s); bàn chạy cả khi không
+   ai mở ván liên tục cho game-probe. Lệnh bàn chung trả `ep 2021` tới F.
 F. Bàn chung: ghế, đánh biên, rút cùng lúc, chống non, xét/xét hết, chat, mời ra khi không cược, phòng luôn chạy
    → verify: client giả hai người đánh biên nhau; host thật hai bộ mã.
 G. Vá client cards.png (nhánh xihoanggia/client) + e2e client thật (sảnh, chung, solo, nối lại)

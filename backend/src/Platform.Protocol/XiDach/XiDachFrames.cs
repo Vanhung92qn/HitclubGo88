@@ -258,6 +258,7 @@ public readonly record struct XiDachSoloSideResult(int HandNo, int Gate, bool Wo
 /// A solo table's state as its one player sees it — the whole state, every frame (PRV:136-225): the phase, the player's own line, its
 /// hands, the dealer's hand, the bets, what may be bet and done, the turn, and what the client plays out of <c>le</c>.
 /// </summary>
+/// <param name="Mains">Each hand's confirmed main stake (<c>pmb</c>, PRV:493-512), from the first bet on — the hands themselves come with the deal.</param>
 /// <param name="Turn">The hand whose turn it is and its clock (<c>cpl</c>), or none.</param>
 /// <param name="Checked">The hands the dealer has checked one by one (<c>ph</c>, PRV:405-420, 912-914).</param>
 /// <param name="Bettable">What may be bet (<c>pac</c>, PRV:983-996): each hand open to a main bet and its side gates.</param>
@@ -275,6 +276,7 @@ public sealed record XiDachSoloState(
     IReadOnlyList<string> Actions,
     IReadOnlyList<XiDachSoloHand> Hands,
     XiDachWireHand? Dealer,
+    IReadOnlyList<(int HandNo, long Amount)> Mains,
     IReadOnlyList<XiDachSoloSide> Sides,
     IReadOnlyList<XiDachSoloSideResult> SideResults,
     (int HandNo, long Starts, long Ends)? Turn,
@@ -486,10 +488,9 @@ public static class XiDachFrames
             json["dcr"] = SoloHand(dealer, null);
         }
 
-        var mains = state.Hands.Where(hand => hand.BetAmount > 0).ToList();
-        if (mains.Count > 0)
+        if (state.Mains.Count > 0)
         {
-            json["pmb"] = string.Join(',', mains.Select(hand => string.Create(CultureInfo.InvariantCulture, $"{hand.HandNo}:{hand.BetAmount}")));
+            json["pmb"] = string.Join(',', state.Mains.Select(main => string.Create(CultureInfo.InvariantCulture, $"{main.HandNo}:{main.Amount}")));
         }
 
         if (state.Sides.Count > 0)

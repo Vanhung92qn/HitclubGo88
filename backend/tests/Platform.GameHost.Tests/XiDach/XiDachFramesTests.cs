@@ -161,6 +161,7 @@ public sealed class XiDachFramesTests
             [XiDachWire.MayNextGame, XiDachWire.MayLeave],
             [new XiDachSoloHand(0, 10_000, middle), new XiDachSoloHand(1, 10_000, left)],
             dealer,
+            [(0, 10_000), (1, 10_000)],
             [new XiDachSoloSide(0, 1, 1_000), new XiDachSoloSide(1, 2, 1_000)],
             [new XiDachSoloSideResult(0, 1, false, 1_000), new XiDachSoloSideResult(1, 2, true, 15_000)],
             null,
@@ -176,12 +177,13 @@ public sealed class XiDachFramesTests
             """{"v":7,"tableId":"3966000009","tbId":"3966000009","pt":1,"gn":"#123","cs":"10:1000:4000","pi":"504:an:avatar_03::990000:1:0:10000:0:0::0:0:::0","ac":["png","ltb"],"adc":"1:16","rob":"1000,5000,10000,50000,100000,500000,1000000,2000000,5000000,10000000,50000000","cr":"0|10000:1:4:2C,3R,4B,7H:1:16:POINT:0:0;1|10000:1:2:MB,9R:1:19:POINT:-1:-10000","dcr":"0:3:9H,7C,5C:1:21:POINT::0","pmb":"0:10000,1:10000","psb":"0|1:1000;1|2:1000","ppb":"0|1:l:1000;1|2:w:15000","ph":"0","pac":"","wpi":"0:10000","le":{"dl":"504"},"cId":"n-1","commandId":"n-1"}""",
             XiDachFrames.SoloState(state, "n-1").ToJsonString());
 
-        var betting = state with { Phase = XiDachWire.PhaseBetting, Hands = [], Dealer = null, Sides = [], SideResults = [], Checked = [], Winnings = null, Events = null, Turn = (1, 5, 20), Bettable = [(0, [1, 2]), (1, [])], BettingClock = (1_000, 16_000) };
+        var betting = state with { Phase = XiDachWire.PhaseBetting, Hands = [], Dealer = null, Mains = [(0, 10_000)], Sides = [], SideResults = [], Checked = [], Winnings = null, Events = null, Turn = (1, 5, 20), Bettable = [(0, [1, 2]), (1, [])], BettingClock = (1_000, 16_000) };
         var json = XiDachFrames.SoloState(betting, null);
         Assert.Equal("1:5:20", json["cpl"]!.GetValue<string>());
         Assert.Equal("0|1,2;1|", json["pac"]!.GetValue<string>());
         Assert.Equal("1000:16000", json["bcs"]!.GetValue<string>());
         Assert.Null(json["cr"]);
+        Assert.Equal("0:10000", json["pmb"]!.GetValue<string>());
         Assert.Null(json["le"]);
     }
 }

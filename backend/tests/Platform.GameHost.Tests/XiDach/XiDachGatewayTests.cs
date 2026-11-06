@@ -1,0 +1,188 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Platform.Core.Identity;
+using Platform.GameHost.Games.Cc30;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Identity;
+using Platform.Ledger.Tests.Infrastructure;
+using static Platform.GameHost.Tests.SicboGatewayTests;
+
+namespace Platform.GameHost.Tests.XiDach;
+
+/// <summary>
+/// Xì Hoàng Gia end to end at a solo table — the real game host on the one cc30 socket path, a real database, the socket spoken as the client
+/// speaks it (docs/HOP-DONG-XI-HOANG-GIA.md §4–8): the lobby, the solo table's jtr, a bet, "Bắt đầu", a stand, the dealer's turn, the
+/// settlement against the ledger — and 🔴 no code of the dealer's cards in any frame before the dealer plays.
+/// </summary>
+public sealed class XiDachGatewayTests(PostgresFixture fixture)
+{
+    private const long Grant = 10_000_000;
+
+    private const short GameId = 422;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_solo_round_is_played_through_the_socket_and_paid_as_its_frames_tell()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("xidach01", "xidachshow1");
+        var token = player.Tokens.AccessToken;
+        var me = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await using var client = await host.ConnectAsync(token);
+
+        // The lobby: six public tables, the solo frame 1K-200M, the player as the table knows it (GS:201-226).
+        await client.RequestAsync("client-join-game-request", Request(token, "j-1", new JsonObject { ["env"] = 1, ["lang"] = "vi" }));
+        var joined = await client.NextAsync(m => m.Event == "client-join-game-result", Ct);
+        Assert.Equal(6, joined.Data["3966"]!["tl"]!.GetValue<string>().Split(',').Length);
+        Assert.Equal("1:200000", joined.Data["pt"]!.GetValue<string>());
+        Assert.Equal(me, joined.Data["userInfo"]!["mdu"]!["eui"]!.GetValue<string>());
+
+        // The solo table: jtr naming the command, the table under groupId, the player under its id (GS:625-647).
+        await client.RequestAsync("join-private-table", Request(token, "p-1"));
+        var jtr = await client.NextAsync(m => m.Event == "jtr", Ct);
+        var tableId = jtr.Data["groupId"]!.GetValue<string>();
+        Assert.Equal("p-1", jtr.Data["cId"]!.GetValue<string>());
+        Assert.Equal(1, jtr.Data[tableId]!["pt"]!.GetValue<int>());
+        Assert.NotNull(jtr.Data[me]!["pi"]);
+
+        // The driver opens the round; the bet is a total on the middle hand; "Bắt đầu" ends the betting.
+        var frames = new List<JsonObject>();
+        var betting = await NextStateAsync(client, frames, phase: 4);
+        var gn = betting["gn"]!.GetValue<string>();
+        await client.RequestAsync("private-betting", Request(token, "b-1", new JsonObject
+        {
+            ["bettingDetails"] = new JsonArray(new JsonObject { ["betAmount"] = 10_000, ["handId"] = 0 }),
+            ["channelId"] = tableId,
+            ["tableId"] = tableId,
+            ["gn"] = gn,
+        }));
+        var pbt = await client.NextAsync(m => m.Event is "pbt" or "ep", Ct);
+        Assert.Equal("pbt", pbt.Event);
+        Assert.Equal("b-1", pbt.Data["cId"]!.GetValue<string>());
+        Assert.Equal("0:10000", pbt.Data["pmb"]!.GetValue<string>());
+        Assert.Equal(Grant - 10_000, await host.BalanceAsync(player.PlayerId));
+
+        await client.RequestAsync("confirm-bet", Request(token, "c-1"));
+        var cb = await client.NextAsync(m => m.Event == "cb", Ct);
+        Assert.Equal("c-1", cb.Data["cId"]!.GetValue<string>());
+
+        // Phase 7: its two cards, turned over; it stands at once.
+        var drawing = await NextStateAsync(client, frames, phase: 7);
+        var hand = Hand(drawing["cr"]!.GetValue<string>(), 0);
+        Assert.Equal(("2", "1"), (hand[2], hand[4]));
+        Assert.Equal(2, hand[3].Split(',').Length);
+        await client.RequestAsync("client-stop-draw-card-request", Request(token, "s-1", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
+        var stood = await client.NextAsync(m => m.Event == "state-updated" && m.Data["cId"]?.GetValue<string>() == "s-1", Ct);
+        Assert.Equal("1", Hand(stood.Data["cr"]!.GetValue<string>(), 0)[1]);
+
+        // The dealer plays, the round is paid: phase 10 tells the hand's result, and the wallet moved by exactly its money.
+        var finished = await NextStateAsync(client, frames, phase: 10);
+        var result = Hand(finished["cr"]!.GetValue<string>(), 0)[7];
+        Assert.Contains(result, (string[])["2", "1", "0", "-1", "-2"]);
+        var returned = await host.Db.ScalarAsync<long>($"SELECT returned - extra_paid FROM game.xidach_round_player WHERE player_id = {player.PlayerId}");
+        Assert.Equal(Grant - 10_000 + returned, await host.BalanceAsync(player.PlayerId));
+        Assert.Contains(XiDachWire_MayNextGame, finished["ac"]!.AsArray().Select(a => a!.GetValue<string>()));
+
+        // 🔴 No frame before the dealer's phase carried a code of its cards (dcr: stake-less, its codes the third field).
+        var early = frames.Where(f => Phase(f) < 8 && f["dcr"] is not null).ToList();
+        Assert.NotEmpty(early);
+        Assert.All(early, f => Assert.Equal(string.Empty, f["dcr"]!.GetValue<string>().Split(':')[2]));
+    }
+
+    private const string XiDachWire_MayNextGame = "png";
+
+    private static JsonObject Request(string token, string commandId, JsonObject? data = null)
+    {
+        var request = data ?? new JsonObject();
+        request["serviceId"] = "3966";
+        request["token"] = token;
+        request["commandId"] = commandId;
+        return request;
+    }
+
+    /// <summary>The next private state at <paramref name="phase"/> or later, every state seen on the way kept.</summary>
+    private static async Task<JsonObject> NextStateAsync(Cc30Client client, List<JsonObject> frames, int phase)
+    {
+        while (true)
+        {
+            var message = await client.NextAsync(m => m.Event is "state-updated" or "pbt" or "psb" or "cb" or "pdc" or "png" && m.Payload is JsonObject o && o["cs"] is not null, Ct);
+            frames.Add(message.Data);
+            if (Phase(message.Data) >= phase)
+            {
+                return message.Data;
+            }
+        }
+    }
+
+    private static int Phase(JsonObject data) => int.Parse(data["cs"]!.GetValue<string>().Split(':')[0], CultureInfo.InvariantCulture);
+
+    /// <summary>A solo hand's fields from <c>cr</c> (PRV:436-465): stake, isStand, numOfCards, cards, isShowCards, score, strength, result, won.</summary>
+    private static string[] Hand(string cr, int handNo) =>
+        cr.Split(';').Select(entry => entry.Split('|')).Single(entry => entry[0] == handNo.ToString(CultureInfo.InvariantCulture))[1].Split(':');
+
+    private async Task<XiDachHost> HostAsync()
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", Ct));
+        return new XiDachHost(db);
+    }
+
+    /// <summary>The real game host on an in-memory server and a fresh database.</summary>
+    private sealed class XiDachHost : WebApplicationFactory<Program>
+    {
+        public XiDachHost(TestDatabase db)
+        {
+            Db = db;
+            var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
+                .Build());
+            Identity = new PostgresIdentityService(
+                db.App, db.Ledger, new PasswordHashing(), new SignInThrottle(TimeProvider.System), options,
+                new Platform.Infrastructure.Cluster.PostgresClusterBus(db.App, TimeProvider.System, NullLogger<Platform.Infrastructure.Cluster.PostgresClusterBus>.Instance, TestMeterFactory.Shared),
+                TimeProvider.System,
+                NullLogger<PostgresIdentityService>.Instance);
+        }
+
+        public TestDatabase Db { get; }
+
+        public PostgresIdentityService Identity { get; }
+
+        public async Task<SignedIn> SignUpAsync(string username, string displayName)
+        {
+            var result = await Identity.SignUpAsync(new SignupRequest(username, "secret123", displayName, null, new ClientInfo("device-xidach", 4, IPAddress.Loopback, "test-agent/1.0")), Ct);
+            Assert.True(result.Succeeded, result.Error?.Message);
+            return result.Value!;
+        }
+
+        public Task<long> BalanceAsync(long playerId) => Db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = {playerId}");
+
+        public async Task<Cc30Client> ConnectAsync(string token)
+        {
+            var client = Server.CreateWebSocketClient();
+            var query = $"?token={Uri.EscapeDataString(token)}&sv=v5&env=portal&games=all&ssid={Uri.EscapeDataString(token)}&EIO=3&transport=websocket&t=x";
+            var socket = await client.ConnectAsync(new Uri(Server.BaseAddress, Cc30Hosting.SocketPath + query), Ct);
+            var cc30 = new Cc30Client(socket);
+            await cc30.OpenAsync();
+            return cc30;
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
+            builder.UseSetting("Identity:SignupGrant", "10000000");
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            await Db.DisposeAsync();
+        }
+    }
+}

@@ -436,6 +436,30 @@ public sealed partial class XiDachRoundStore(NpgsqlDataSource dataSource, Postgr
         return new XiDachTableRead(clock, table, seats, round);
     }
 
+    /// <summary>The tables' counters (<c>seq</c>) and the database's clock: what a narrator looks at each tick before reading a table whole.</summary>
+    public Task<(IReadOnlyDictionary<long, long> Seqs, DateTimeOffset Clock)> ReadSeqsAsync(IReadOnlyCollection<long> tableIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tableIds);
+        return PlainAsync<(IReadOnlyDictionary<long, long>, DateTimeOffset)>(
+            async (sql, token) =>
+            {
+                var seqs = new Dictionary<long, long>();
+                await using (var read = sql("SELECT id, seq FROM game.xidach_table WHERE id = ANY ($1) AND game_id = $2"))
+                {
+                    read.Parameters.Add(Bigints(tableIds));
+                    read.Parameters.Add(Smallint(GameId));
+                    await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
+                    while (await reader.ReadAsync(token).ConfigureAwait(false))
+                    {
+                        seqs[reader.GetInt64(0)] = reader.GetInt64(1);
+                    }
+                }
+
+                return (seqs, await ReadClockAsync(sql, token).ConfigureAwait(false));
+            },
+            cancellationToken);
+    }
+
     /// <summary>A round by its id, everything of it, with the database's clock.</summary>
     public Task<(XiDachRoundRow? Round, DateTimeOffset Clock)> ReadRoundAsync(long roundId, CancellationToken cancellationToken) =>
         PlainAsync((sql, token) => ReadRoundAsync(sql, roundId, token), cancellationToken);

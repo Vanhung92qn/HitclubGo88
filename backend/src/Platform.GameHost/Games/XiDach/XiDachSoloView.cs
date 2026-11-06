@@ -37,7 +37,7 @@ internal static class XiDachSoloView
         {
             // No round yet: the table waits in phase 0 for the driver's first.
             var at = Milliseconds(now);
-            return new XiDachSoloState(0, tableId, 0, XiDachWire.PhaseStart, at, at, me, seated ? [XiDachWire.MayLeave] : [], [], null, [], [], null, [], [], null, null, autoDraw, false, null);
+            return new XiDachSoloState(0, tableId, 0, XiDachWire.PhaseStart, at, at, me, seated ? [XiDachWire.MayLeave] : [], [], null, [], [], [], null, [], [], null, null, autoDraw, false, null);
         }
 
         var timeline = XiDachTimeline.Of(round);
@@ -112,6 +112,7 @@ internal static class XiDachSoloView
             actions,
             hands,
             dealer,
+            [.. Enumerable.Range(0, HandKey.SoloHands).Where(hand => stakes.Mains[hand] > 0).Select(hand => (hand, stakes.Mains[hand]))],
             sides,
             results,
             turn,

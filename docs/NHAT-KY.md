@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước E: host bàn solo (người lái, người kể, lệnh)
+
+- **Việc** (`Platform.GameHost/Games/XiDach/`):
+  - `XiDachDriver`: một hợp đồng thuê (lease 422, khuôn Blackjack) — mỗi 200 ms nhìn mọi bàn: mở ván (có ghế còn sống, hoặc bàn chạy cả khi không
+    ai), chia lúc `closes_at` (công tắc đóng giữa pha cược ⇒ huỷ-hoàn), hết lượt tay solo, chống non bàn chung, lập kế hoạch lúc `host_at`,
+    quyết toán lúc `finish_at` (ký quỹ lệch ⇒ log Critical, ván chờ người — không bao giờ huỷ ván đã chia), dọn ghế treo mỗi 5 s; lỗi DB tạm ⇒
+    Warning.
+  - `XiDachNarrator` + `XiDachWatch`: mọi host; mỗi 250 ms (hoặc ngay khi host này vừa ghi) đọc `seq` các bàn có socket ở host này; bàn đổi
+    `seq` hoặc tới mốc kế tiếp của dòng thời gian (bước nhà cái, pha) ⇒ đọc cả bàn ⇒ mỗi socket một góc nhìn riêng, có phiên bản, kèm `le` =
+    hiệu với khung đã gửi socket đó (`XiDachSoloEvents`: `dl`, `bad`/`ai`, `iPAPs`, `wnb`). Lời trả lệnh và khung người kể đi qua cùng watch.
+  - `XiDachSession` (`ICc30Seat`) + `XiDachGame` (`ICc30Game`, dịch vụ "3966"): `client-join-game-request` (sảnh, hoặc thẳng vào bàn solo đang
+    ngồi), `glt`→`mst`, `uwi`→`qpr`, `join-private-table`→`jtr`, rời bàn→`ltb` (còn tiền trong ván ⇒ `ep 0016`), `private-betting`/
+    `private-sidebetting`→`pbt`/`psb` (từ chối ⇒ `ep` lý do rồi `ep 0031`), `confirm-bet`→`cb`, `private-next-game`→`png`,
+    `private-draw-card`→`pdc` (chống non đã rút ⇒ `ep 0039`), `client-stop-draw-card-request`→`state-updated` có `cId`, cài đặt chống non→`ust`.
+    Lệnh bàn chung trả `ep 2021` "Bàn chung sắp mở…" tới bước F.
+  - `XiDachHosting.AddXiDach()` + **1 dòng** `Program.cs` (trước `AddCc30`); kho thêm `ReadSeqsAsync`.
+- **Lỗi bắt được bởi bài đầu–cuối:** `pmb` (tụ chính từng tay) dựng từ danh sách tay ⇒ trống trong pha cược (tay chỉ có sau khi chia). Tách
+  thành trường `Mains` riêng của `XiDachSoloState`, khung vàng thêm ca pha cược.
+- **Test:** `XiDachGatewayTests` — host thật trên máy chủ trong bộ nhớ, PG thật, socket cc30 nói như client: sảnh 6 bàn + khung solo `1:200000`,
+  `jtr`, cược 10.000 (`pmb` "0:10000", ví −10.000), "Bắt đầu", pha 7 hai lá đã lật, dằn, nhà cái chơi, pha 10 có kết quả, ví = cấp − 10.000 +
+  (`returned − extra_paid`) đọc từ DB; 🔴 mọi khung trước pha 8 có `dcr` đều không có mã lá. 13/13 bài XiDach của GameHost xanh (≈60 s), kiến
+  trúc 69/69.
+- **Tệp dùng chung:** `Program.cs` (2 dòng: `using` + `AddXiDach()`).
+- **Còn của E:** REST lịch sử (`getUserHistory`) + top thắng — làm ở H cùng lịch sử sảnh.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước C1: khung dây + góc nhìn bàn solo
 
 - **Chia bước C:** C1 (làm bây giờ) = tên dây, dòng người chơi 16 ô, tay trên dây, sảnh, `jtr`/`mst`/`ltb`/`lg`/`ep`/`lu`/`qpr`, bàn, trạng
