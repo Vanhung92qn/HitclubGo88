@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Games.XiDach;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -19,12 +21,22 @@ internal sealed class XiDachWorld
     /// <summary>Xì Hoàng Gia, the version V260 adds (its lease, its switch and its public tables).</summary>
     public const short GameId = 422;
 
-    private XiDachWorld(TestDatabase db)
+    private XiDachWorld(TestDatabase db, IConfiguration? configuration)
     {
         Db = db;
-        Store = new XiDachRoundStore(db.App, db.Ledger, GameId);
+        Store = new XiDachRoundStore(db.App, db.Ledger, GameId, configuration);
         Players = new TaiXiuWorld(db);
     }
+
+    /// <summary>The lab: public sign-up closed, so the admin's levers choose the dealer's cards (docs/THIET-KE-XI-HOANG-GIA.md §18).</summary>
+    public static IConfiguration SignUpClosed { get; } = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
+        .Build();
+
+    /// <summary>Public sign-up open: the levers are off.</summary>
+    public static IConfiguration SignUpOpen { get; } = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "true" })
+        .Build();
 
     public TestDatabase Db { get; }
 
@@ -33,10 +45,41 @@ internal sealed class XiDachWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<XiDachWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
+    public static async Task<XiDachWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new XiDachWorld(db);
+        return new XiDachWorld(db, configuration);
+    }
+
+    /// <summary>
+    /// The admin's set result for a table, written as the admin host writes it: game.admin_set_xidach_result run by backoffice_app (V262).
+    /// The id written, or null when it was refused.
+    /// </summary>
+    public Task<long?> SetResultAsync(long tableId, HandKind kind, int? points, bool pair, CancellationToken cancellationToken = default) =>
+        SetResultAsync(GameId, tableId, kind, points, pair, cancellationToken);
+
+    /// <summary>The same, naming the game: a table of another game is refused.</summary>
+    public async Task<long?> SetResultAsync(short gameId, long tableId, HandKind kind, int? points, bool pair, CancellationToken cancellationToken = default)
+    {
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(Db.AppConnectionString));
+        await using var command = backoffice.CreateCommand("SELECT game.admin_set_xidach_result($1, $2, $3, $4, $5, 'admin:tester', NULL)::text");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = tableId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)kind });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = points is { } value ? (short)value : DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = pair });
+        using var answer = JsonDocument.Parse((string)(await command.ExecuteScalarAsync(cancellationToken))!);
+        return answer.RootElement.TryGetProperty("id", out var id) ? id.GetInt64() : null;
+    }
+
+    /// <summary>A set result as stored: its status, the round it was applied to, whether it was reached, and why not.</summary>
+    public async Task<(short Status, long? RoundId, bool? Reached, string? Reason)> SetResultRowAsync(long id, CancellationToken cancellationToken = default)
+    {
+        await using var read = Db.Admin.CreateCommand("SELECT status, round_id, reached, reason FROM game.xidach_result_override WHERE id = $1");
+        read.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = id });
+        await using var row = await read.ExecuteReaderAsync(cancellationToken);
+        Assert.True(await row.ReadAsync(cancellationToken), $"no set result {id}");
+        return (row.GetInt16(0), row.IsDBNull(1) ? null : row.GetInt64(1), row.IsDBNull(2) ? null : row.GetBoolean(2), row.IsDBNull(3) ? null : row.GetString(3));
     }
 
     public async Task<XiDachLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>

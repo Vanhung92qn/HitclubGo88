@@ -1,5 +1,7 @@
 using System.Data;
 using Games.XiDach;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -16,7 +18,13 @@ namespace Platform.Infrastructure.Games.XiDach;
 /// everything one transaction. Every change a narrator must tell moves the table's <c>seq</c> in that transaction: no frame can say what
 /// did not commit (rule 19).
 /// </summary>
-public sealed partial class XiDachRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, short gameId)
+/// <param name="configuration">
+/// Where the lab gate is read: while public sign-up is closed the admin's levers choose the dealer's cards at the deal and the plan
+/// (docs/THIET-KE-XI-HOANG-GIA.md §18). Null (tests of the plain game) is the fair draw, always.
+/// </param>
+/// <param name="logger">Where a lever the database or the rules refused is told: the dealer's cards are then the fair draw's.</param>
+public sealed partial class XiDachRoundStore(
+    NpgsqlDataSource dataSource, PostgresLedger ledger, short gameId, IConfiguration? configuration = null, ILogger? logger = null)
 {
     /// <summary>The lease's statements and the short reads: one row by its key, bounded as the other games' are.</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);

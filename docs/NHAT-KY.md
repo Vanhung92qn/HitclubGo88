@@ -5,6 +5,38 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước J2: cần gạt trong kho ván + V262 (set kết quả lúc chia và lúc lập kế hoạch, auto thua)
+
+- **Lược đồ** (`V262_xihoanggia_steering.sql`, EF `20261106126000_XiHoangGiaSteering`):
+  - `game.xidach_result_override` — một lệnh của **một bàn** (khoá ngoại tới bàn; `round_id` của ván đã áp, KHÔNG khoá ngoại ⇒ chuỗi nén P7b
+    không đổi); CHECK khớp `DealerTarget.Of`; một lệnh chờ mỗi bàn; trigger chỉ-khẳng-định: 1 → 2 / 1 → 3, nội dung bất biến, áp một lần,
+    `reached` ghi một lần, lý do đi cùng huỷ hoặc "không đạt".
+  - Trigger ván thay bằng bản V260 + một mệnh đề: `steered` chỉ false → true, chỉ ở 1 → 2 / 2 → 3 (diff với V260 đúng mệnh đề đó).
+  - `game.admin_set_xidach_result` (SECURITY DEFINER, chủ `result_setter`, chỉ `backoffice_app` chạy): bàn phải của game, thay lệnh chờ cũ.
+- **Kho ván** (`XiDachRoundStore.Levers.cs` mới; `.Play.cs`; hàm khởi tạo nhận `IConfiguration?`, `ILogger?`; hosting truyền vào):
+  - Lúc chia: lá người chơi rút y như cũ, rồi (đăng ký đóng) `SAVEPOINT` → đọc lệnh chờ của bàn `FOR UPDATE SKIP LOCKED` → `FirstTwo` → ghi chia
+    (cột `steered`) + đóng dấu lệnh. Lỗi DB / luật ⇒ quay về savepoint, ghi chia công bằng, lệnh vẫn chờ.
+  - Lúc lập kế hoạch: lệnh đã áp của ván (chưa có `reached`) ⇒ `DrawsFor`, đặt lại kế hoạch đúng trên các lá đó, ghi `reached` (+ lý do khi không
+    đạt); không lệnh ⇒ auto thua (`game.result_control` 422, cuộn mật mã) ⇒ `AutoLose.Draws`. Nhà cái không rút lá nào thì không gì bị lái.
+  - Phần ghi của lần chia và lần lập kế hoạch tách thành `WriteDealAsync` / `WritePlanAsync` (đường công bằng: cùng chuỗi rút, cùng câu lệnh,
+    thêm `steered = false` / `steered = (steered OR false)`).
+- **Test** (`XiDachSteeringTests`, 10, PG thật): Ngũ Linh bàn chung (5 lá ≤ 21, thua x2, sổ + đối soát sạch, kế hoạch phát lại khớp); Xì Bàng bàn
+  solo (đạt ngay lúc chia, mọi tay thua x2); 21 bàn solo; 15 khi còn tụ 2 lá ⇒ "không đạt" + lý do, nhà cái rút công bằng; auto thua 100 % ⇒
+  HouseNet = max trên mọi cách đi (30.000), 0 % ⇒ không lái; đọc lệnh bị từ chối ⇒ chia công bằng, lệnh chờ tới ván sau rồi áp; ghi lệnh bị từ
+  chối ⇒ chia công bằng; đăng ký mở / lệnh bàn khác ⇒ không áp; hàm ghi thay lệnh, từ chối bàn của game khác, CHECK luật; trigger giữ `steered`
+  (cả ở lần chuyển 2 → 3) và giữ lệnh đã áp. Mọi lớp PG Xì Dách + LiveMigration + AdminDefiner 83/83; GameHost Xì Dách 23/23.
+- **Đột biến (10, đều ĐỎ, đã khôi phục)**: trigger cho bỏ `steered` ở lần chuyển; lúc chia lấy lệnh bàn khác; bỏ cổng lab; lúc chia không bắt lỗi
+  DB của cần gạt; lúc lập kế hoạch bỏ qua lệnh; auto thua không bao giờ trúng; lúc chia không đóng dấu lệnh; lúc lập kế hoạch ghi đè `steered`; CHECK
+  cho Xì Dách là đôi; lúc lập kế hoạch không ghi `reached`.
+- Cạm bẫy:
+  - `ScriptedDeck` của test biết bộ bài theo lá NÓ đã đưa ⇒ ván bị lái lúc chia thì lá nhà cái không phải của kịch bản; lần lập kế hoạch sau đó
+    phải rút bằng nguồn công bằng riêng (`FairSource`), không bằng kịch bản.
+  - Thu hồi `UPDATE` cả bảng lệnh làm hỏng luôn lần ĐỌC (`FOR UPDATE` cần quyền UPDATE một cột) — muốn thử "ghi bị từ chối" phải thu hồi đúng
+    cột chỉ phần ghi dùng (`applied_at`).
+  - Bàn chung chỉ số 2–3 là bàn 100K: cược 10K bị "TooSmall".
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước J1: luật thuần của cần gạt (set kết quả + auto thua)
 
 - **Bối cảnh**: lõi 422 lên prod `e19bea4` (lead), công tắc 422 vẫn đóng; giai đoạn 2 (J) theo Q22 đã duyệt, cắt từ `origin/main` `609b7a8`.

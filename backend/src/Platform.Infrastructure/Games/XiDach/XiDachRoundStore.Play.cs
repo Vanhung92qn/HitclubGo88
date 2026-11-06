@@ -338,61 +338,52 @@ public sealed partial class XiDachRoundStore
                 var cards = keys.ToDictionary(key => key, key => (IReadOnlyList<Card>)[first[key], draw(used)]);
                 IReadOnlyList<Card> dealer = [dealerFirst, draw(used)];
 
-                var dealerNatural = Hand.Of(dealer).IsNatural;
-                var playable = dealerNatural ? [] : keys.Where(key => !Hand.Of(cards[key]).IsNatural).ToList();
-                var drawAt = dealtAt + XiDachClock.Deal(keys.Count + 1, round.Solo);
-                DateTimeOffset hostAt;
-                DateTimeOffset autoDrawAt;
-                int? turnHand = null;
-                DateTimeOffset? turnEndsAt = null;
-                if (playable.Count == 0)
+                // The admin's set result for this table (docs/THIET-KE-XI-HOANG-GIA.md §18.2), while sign-up is closed: the dealer's two cards
+                // chosen instead of those just drawn - the players' are the fair draw's above, as without it. Refused by the database or the
+                // rules, the levers roll back to their savepoint and the fair deal is written; a set result not taken stays pending.
+                var lever = DealLever.None;
+                if (LeversOn)
                 {
-                    hostAt = autoDrawAt = drawAt + XiDachClock.NaturalDraw;
-                }
-                else if (!round.Solo)
-                {
-                    hostAt = drawAt + XiDachClock.Draw;
-                    autoDrawAt = hostAt - XiDachClock.AutoDrawLead;
-                }
-                else
-                {
-                    hostAt = autoDrawAt = drawAt + XiDachClock.SoloDrawMost(playable.Count);
-                    turnHand = playable.Min(key => key.HandNo);
-                    turnEndsAt = drawAt + XiDachClock.SoloTurn;
+                    await SavepointAsync(sql, token).ConfigureAwait(false);
+                    try
+                    {
+                        lever = await DealLeverAsync(sql, table.Id, [.. keys.SelectMany(key => cards[key])], token).ConfigureAwait(false);
+                    }
+                    catch (Exception refused) when (refused is PostgresException or ArgumentException or InvalidOperationException)
+                    {
+                        await RollbackToSavepointAsync(sql, token).ConfigureAwait(false);
+                        LeversRefused(Logger, roundId, "deal", refused);
+                        lever = DealLever.None;
+                    }
                 }
 
-                await using (var deal = sql(
-                    """
-                    UPDATE game.xidach_round
-                       SET status = 2, dealt_at = $2, draw_at = $3, auto_draw_at = $4, host_at = $5, dealer_cards = $6, turn_hand = $7, turn_ends_at = $8
-                     WHERE id = $1 AND status = 1
-                    """))
+                if (lever.OrderId is null)
                 {
-                    deal.Parameters.Add(Bigint(roundId));
-                    deal.Parameters.Add(At(dealtAt));
-                    deal.Parameters.Add(At(drawAt));
-                    deal.Parameters.Add(At(autoDrawAt));
-                    deal.Parameters.Add(At(hostAt));
-                    deal.Parameters.Add(Cards(dealer));
-                    deal.Parameters.Add(SmallintOrNull(turnHand));
-                    deal.Parameters.Add(AtOrNull(turnEndsAt));
-                    if (await deal.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+                    if (!await WriteDealAsync(sql, round, keys, cards, dealer, steered: false, dealtAt, token).ConfigureAwait(false))
                     {
                         return XiDachDealOutcome.NotDue;
                     }
                 }
-
-                foreach (var key in keys)
+                else
                 {
-                    await using var hand = sql("INSERT INTO game.xidach_hand (round_id, player_id, hand_no, cards, dealer_count) VALUES ($1, $2, $3, $4, $5)");
-                    hand.Parameters.Add(Bigint(roundId));
-                    hand.Parameters.Add(Bigint(key.PlayerId));
-                    hand.Parameters.Add(Smallint((short)key.HandNo));
-                    hand.Parameters.Add(Cards(cards[key]));
+                    try
+                    {
+                        if (!await WriteDealAsync(sql, round, keys, cards, lever.Dealer ?? dealer, steered: lever.Dealer is not null, dealtAt, token).ConfigureAwait(false))
+                        {
+                            return XiDachDealOutcome.NotDue;
+                        }
 
-                    // A natural on either side is fixed against the dealer's two cards at the deal (R6).
-                    hand.Parameters.Add(SmallintOrNull(dealerNatural || Hand.Of(cards[key]).IsNatural ? 2 : null));
-                    await hand.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                        await StampDealAsync(sql, lever, roundId, token).ConfigureAwait(false);
+                    }
+                    catch (PostgresException refused)
+                    {
+                        await RollbackToSavepointAsync(sql, token).ConfigureAwait(false);
+                        LeversRefused(Logger, roundId, "deal's writes", refused);
+                        if (!await WriteDealAsync(sql, round, keys, cards, dealer, steered: false, dealtAt, token).ConfigureAwait(false))
+                        {
+                            return XiDachDealOutcome.NotDue;
+                        }
+                    }
                 }
 
                 await CountIdleAsync(sql, table.Id, round.Positions.Select(p => p.PlayerId), token).ConfigureAwait(false);
@@ -400,6 +391,83 @@ public sealed partial class XiDachRoundStore
                 return XiDachDealOutcome.Dealt;
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// The deal's writes (1 → 2): the draw phase's times — a natural on either side ends a hand at the deal —, the dealer's two cards and
+    /// whether a lever chose them, and every hand's two cards. False when the round no longer takes the deal (it changed under the lock).
+    /// </summary>
+    private static async Task<bool> WriteDealAsync(
+        Sql sql,
+        XiDachRoundRow round,
+        List<HandKey> keys,
+        Dictionary<HandKey, IReadOnlyList<Card>> cards,
+        IReadOnlyList<Card> dealer,
+        bool steered,
+        DateTimeOffset dealtAt,
+        CancellationToken token)
+    {
+        var roundId = round.Id;
+        var dealerNatural = Hand.Of(dealer).IsNatural;
+        var playable = dealerNatural ? [] : keys.Where(key => !Hand.Of(cards[key]).IsNatural).ToList();
+        var drawAt = dealtAt + XiDachClock.Deal(keys.Count + 1, round.Solo);
+        DateTimeOffset hostAt;
+        DateTimeOffset autoDrawAt;
+        int? turnHand = null;
+        DateTimeOffset? turnEndsAt = null;
+        if (playable.Count == 0)
+        {
+            hostAt = autoDrawAt = drawAt + XiDachClock.NaturalDraw;
+        }
+        else if (!round.Solo)
+        {
+            hostAt = drawAt + XiDachClock.Draw;
+            autoDrawAt = hostAt - XiDachClock.AutoDrawLead;
+        }
+        else
+        {
+            hostAt = autoDrawAt = drawAt + XiDachClock.SoloDrawMost(playable.Count);
+            turnHand = playable.Min(key => key.HandNo);
+            turnEndsAt = drawAt + XiDachClock.SoloTurn;
+        }
+
+        await using (var deal = sql(
+            """
+            UPDATE game.xidach_round
+               SET status = 2, dealt_at = $2, draw_at = $3, auto_draw_at = $4, host_at = $5, dealer_cards = $6, turn_hand = $7, turn_ends_at = $8,
+                   steered = $9
+             WHERE id = $1 AND status = 1
+            """))
+        {
+            deal.Parameters.Add(Bigint(roundId));
+            deal.Parameters.Add(At(dealtAt));
+            deal.Parameters.Add(At(drawAt));
+            deal.Parameters.Add(At(autoDrawAt));
+            deal.Parameters.Add(At(hostAt));
+            deal.Parameters.Add(Cards(dealer));
+            deal.Parameters.Add(SmallintOrNull(turnHand));
+            deal.Parameters.Add(AtOrNull(turnEndsAt));
+            deal.Parameters.Add(Boolean(steered));
+            if (await deal.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+            {
+                return false;
+            }
+        }
+
+        foreach (var key in keys)
+        {
+            await using var hand = sql("INSERT INTO game.xidach_hand (round_id, player_id, hand_no, cards, dealer_count) VALUES ($1, $2, $3, $4, $5)");
+            hand.Parameters.Add(Bigint(roundId));
+            hand.Parameters.Add(Bigint(key.PlayerId));
+            hand.Parameters.Add(Smallint((short)key.HandNo));
+            hand.Parameters.Add(Cards(cards[key]));
+
+            // A natural on either side is fixed against the dealer's two cards at the deal (R6).
+            hand.Parameters.Add(SmallintOrNull(dealerNatural || Hand.Of(cards[key]).IsNatural ? 2 : null));
+            await hand.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }
+
+        return true;
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -709,53 +777,49 @@ public sealed partial class XiDachRoundStore
                     hands = Replace(hands, stood);
                 }
 
-                IReadOnlyList<Card> dealer = [round.DealerCards[0], round.DealerCards[1]];
-                DealerPlan? plan = null;
-                if (!Hand.Of(dealer).IsNatural)
-                {
-                    plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), drawer);
-                    dealer = plan.DealerCards;
-                }
+                // The dealer's turn: the fair one, drawn once; or, while sign-up is closed, what the levers chose (§18.2-18.3) - the set result
+                // the deal applied to this round, else auto-lose. Refused by the database or the rules, the levers roll back to their savepoint
+                // and the fair turn is written.
+                IReadOnlyList<Card> firstTwo = [round.DealerCards[0], round.DealerCards[1]];
+                var natural = Hand.Of(firstTwo).IsNatural;
+                DealerPlan? fair = null;
+                DealerPlan? Fair() => natural ? null : fair ??= DealerPlan.Make(firstTwo, XiDachRoundRow.PlannedHands(hands), drawer);
 
-                var counts = hands.ToDictionary(h => h.Key, h => h.DealerCount ?? plan!.CheckedAt[h.Key]);
-                var doubleLoss = hands.Any(h => Showdown.Of(h.Hand, Hand.Of([.. dealer.Take(counts[h.Key])])) == HandResult.LoseDouble);
-                var start = Later(hostAt, clock);
-                var resultAt = start + XiDachClock.Host(plan, round.Solo);
-                var finishAt = resultAt + XiDachClock.Result;
-                var endAt = finishAt + XiDachClock.Finish(round.Solo, doubleLoss);
-                var endsAt = endAt + XiDachClock.End;
-                await using (var lay = sql(
-                    $"""
-                    UPDATE game.xidach_round
-                       SET status = 3, host_at = $4, dealer_cards = $5, result_at = $6, finish_at = $7, end_at = $8, ends_at = $9,
-                           turn_hand = NULL, turn_ends_at = NULL
-                     WHERE id = $3 AND status = 2 AND {HeldBy()}
-                    """))
+                var lever = PlanLever.None;
+                if (LeversOn && !natural)
                 {
-                    AddLease(lay, lease);
-                    lay.Parameters.Add(Bigint(roundId));
-                    lay.Parameters.Add(At(start));
-                    lay.Parameters.Add(Cards(dealer));
-                    lay.Parameters.Add(At(resultAt));
-                    lay.Parameters.Add(At(finishAt));
-                    lay.Parameters.Add(At(endAt));
-                    lay.Parameters.Add(At(endsAt));
-                    if (await lay.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+                    await SavepointAsync(sql, token).ConfigureAwait(false);
+                    try
                     {
-                        throw new TransitionRefusedException();
+                        lever = await PlanLeverAsync(sql, GameId, round, hands, firstTwo, token).ConfigureAwait(false);
+                    }
+                    catch (Exception refused) when (refused is PostgresException or ArgumentException or InvalidOperationException)
+                    {
+                        await RollbackToSavepointAsync(sql, token).ConfigureAwait(false);
+                        LeversRefused(Logger, roundId, "plan", refused);
+                        lever = PlanLever.None;
                     }
                 }
 
-                foreach (var hand in hands.Where(h => h.DealerCount is null))
+                if (lever.OrderId is null && lever.Plan is null)
                 {
-                    await using var fix = sql("UPDATE game.xidach_hand SET dealer_count = $4 WHERE round_id = $1 AND player_id = $2 AND hand_no = $3 AND dealer_count IS NULL");
-                    fix.Parameters.Add(Bigint(roundId));
-                    fix.Parameters.Add(Bigint(hand.Key.PlayerId));
-                    fix.Parameters.Add(Smallint((short)hand.Key.HandNo));
-                    fix.Parameters.Add(Smallint((short)counts[hand.Key]));
-                    if (await fix.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+                    await WritePlanAsync(sql, lease, round, hands, firstTwo, Fair(), steered: false, hostAt, clock, token).ConfigureAwait(false);
+                }
+                else
+                {
+                    try
                     {
-                        throw new InvalidOperationException($"Xi Dach round {roundId}: hand {hand.Key} took no dealer count.");
+                        await WritePlanAsync(sql, lease, round, hands, firstTwo, lever.Plan ?? Fair(), steered: lever.Plan is not null, hostAt, clock, token).ConfigureAwait(false);
+                        if (lever.OrderId is not null)
+                        {
+                            await StampPlanAsync(sql, lever, token).ConfigureAwait(false);
+                        }
+                    }
+                    catch (PostgresException refused)
+                    {
+                        await RollbackToSavepointAsync(sql, token).ConfigureAwait(false);
+                        LeversRefused(Logger, roundId, "plan's writes", refused);
+                        await WritePlanAsync(sql, lease, round, hands, firstTwo, Fair(), steered: false, hostAt, clock, token).ConfigureAwait(false);
                     }
                 }
 
@@ -763,6 +827,69 @@ public sealed partial class XiDachRoundStore
                 return true;
             },
             cancellationToken);
+
+    /// <summary>
+    /// The plan's writes (2 → 3): the dealer's whole hand and whether a lever chose its turn, the rest of the round's times — the dealer's
+    /// phase from now at the latest, its steps, the results, the settlement's time —, and each hand's dealer count at its check. A round the
+    /// lease no longer drives throws <see cref="TransitionRefusedException"/>: nothing of it is written.
+    /// </summary>
+    private async Task WritePlanAsync(
+        Sql sql,
+        XiDachLease lease,
+        XiDachRoundRow round,
+        IReadOnlyList<XiDachHandRow> hands,
+        IReadOnlyList<Card> firstTwo,
+        DealerPlan? plan,
+        bool steered,
+        DateTimeOffset hostAt,
+        DateTimeOffset clock,
+        CancellationToken token)
+    {
+        var roundId = round.Id;
+        var dealer = plan?.DealerCards ?? firstTwo;
+        var counts = hands.ToDictionary(h => h.Key, h => h.DealerCount ?? plan!.CheckedAt[h.Key]);
+        var doubleLoss = hands.Any(h => Showdown.Of(h.Hand, Hand.Of([.. dealer.Take(counts[h.Key])])) == HandResult.LoseDouble);
+        var start = Later(hostAt, clock);
+        var resultAt = start + XiDachClock.Host(plan, round.Solo);
+        var finishAt = resultAt + XiDachClock.Result;
+        var endAt = finishAt + XiDachClock.Finish(round.Solo, doubleLoss);
+        var endsAt = endAt + XiDachClock.End;
+        await using (var lay = sql(
+            $"""
+            UPDATE game.xidach_round
+               SET status = 3, host_at = $4, dealer_cards = $5, result_at = $6, finish_at = $7, end_at = $8, ends_at = $9,
+                   turn_hand = NULL, turn_ends_at = NULL, steered = (steered OR $10)
+             WHERE id = $3 AND status = 2 AND {HeldBy()}
+            """))
+        {
+            AddLease(lay, lease);
+            lay.Parameters.Add(Bigint(roundId));
+            lay.Parameters.Add(At(start));
+            lay.Parameters.Add(Cards(dealer));
+            lay.Parameters.Add(At(resultAt));
+            lay.Parameters.Add(At(finishAt));
+            lay.Parameters.Add(At(endAt));
+            lay.Parameters.Add(At(endsAt));
+            lay.Parameters.Add(Boolean(steered));
+            if (await lay.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+            {
+                throw new TransitionRefusedException();
+            }
+        }
+
+        foreach (var hand in hands.Where(h => h.DealerCount is null))
+        {
+            await using var fix = sql("UPDATE game.xidach_hand SET dealer_count = $4 WHERE round_id = $1 AND player_id = $2 AND hand_no = $3 AND dealer_count IS NULL");
+            fix.Parameters.Add(Bigint(roundId));
+            fix.Parameters.Add(Bigint(hand.Key.PlayerId));
+            fix.Parameters.Add(Smallint((short)hand.Key.HandNo));
+            fix.Parameters.Add(Smallint((short)counts[hand.Key]));
+            if (await fix.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+            {
+                throw new InvalidOperationException($"Xi Dach round {roundId}: hand {hand.Key} took no dealer count.");
+            }
+        }
+    }
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The settlement (M7)

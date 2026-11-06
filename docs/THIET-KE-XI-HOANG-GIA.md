@@ -394,6 +394,8 @@ J. Admin: set kết quả + auto thua (V262, hàm definer thuộc vai trò NOLOG
        → verify PG: Ngũ Linh ⇒ nhà cái 5 lá ≤ 21, `steered`, lệnh "đạt", sổ cân, đối soát sạch; Xì Bàng ⇒ ngay lúc chia, mọi tụ thua x2;
          15 điểm còn tụ 2 lá ⇒ "không đạt", lá RNG; 100 % auto thua ⇒ HouseNet = max; cần gạt đọc lỗi ⇒ RNG, lệnh vẫn chờ; đăng ký mở ⇒
          không lái; lệnh bàn khác không áp; trigger chặn bỏ `steered`, đổi nội dung lệnh, áp hai lần; kế hoạch phát lại khớp. Đột biến ≤ 8.
+       ✅ 2026-11-06: V262 (EF `20261106126000`); `XiDachSteeringTests` 10 bài; mọi lớp PG Xì Dách + LiveMigration + AdminDefiner 83/83,
+         GameHost Xì Dách 23/23; 10 đột biến đỏ.
    J3. V263 + `XiDachResultAdmin` + endpoint + trang + 422 trong "Auto thua"
        → verify: PG bằng `backoffice_app` qua đời một ván (lệnh chờ → áp → đạt, ván vào lịch sử với `lever`); `AdminDefinerTests`,
          `LiveMigrationTests`, dịch vụ admin (cổng lab, audit); `tsc --noEmit` + `vite build`.
