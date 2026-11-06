@@ -77,8 +77,9 @@ public sealed partial class XiDachRoundStore
     /// <summary>
     /// A guest's decision in the draw phase (§19.3, Q28): under the lease and the table's lock, the round drawing and its "chống non" not yet
     /// due, the guest's hand open — <see cref="GuestBrain"/> decides from the guest's own cards alone; the card or the stand is written as a
-    /// player's is, its command id <c>g</c> + d (a card) or s (a stand) + the hand's count of cards: a hand decides once at each count, so the
-    /// same step taken again finds its hand moved on and does nothing more. What it did.
+    /// player's is, its command id <c>g</c> + d (a card) or s (a stand) + the hand's count of cards: a hand decides once at each count, so no
+    /// two moves of a guest share an id; a step taken again after one that committed unseen decides afresh on the hand as it now stands. What it
+    /// did.
     /// </summary>
     public Task<XiDachGuestAct> GuestMoveAsync(XiDachLease lease, long roundId, long guestId, IRandomSource random, CancellationToken cancellationToken)
     {
@@ -100,8 +101,9 @@ public sealed partial class XiDachRoundStore
                     return XiDachGuestAct.None;
                 }
 
+                // A hand fixed at the deal (a natural on either side: nobody had a turn, R6, Q5) decides nothing.
                 var key = new HandKey(guestId, 0);
-                if (!round.IsGuest(key) || round.Hands.SingleOrDefault(hand => hand.Key == key) is not { IsDone: false } hand)
+                if (!round.IsGuest(key) || round.Hands.SingleOrDefault(hand => hand.Key == key) is not { IsDone: false, DealerCount: null } hand)
                 {
                     return XiDachGuestAct.None;
                 }

@@ -308,7 +308,8 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
             if (round is { Status: XiDachRoundStatus.Drawing, DrawAt: { } drawAt })
             {
                 var start = drawAt > clock ? drawAt : clock;
-                foreach (var hand in round.Hands.Where(hand => round.IsGuest(hand.Key) && !hand.IsDone))
+                // A hand fixed at the deal (a natural on either side) has no turn (R6, Q5).
+                foreach (var hand in round.Hands.Where(hand => round.IsGuest(hand.Key) && !hand.IsDone && hand.DealerCount is null))
                 {
                     turns[hand.Key.PlayerId] = start + GuestBrain.Pause(_random);
                 }

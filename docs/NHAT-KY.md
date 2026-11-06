@@ -32,6 +32,17 @@ Mục mới nhất ở trên cùng.
   - XiDachBotChatterTests 4/4;
   - CrowdCompose / CrowdUses / CrowdNames 39/39.
 - **Đột biến**: bài khách lộ cho bàn như bài của mình từ pha 7 ⇒ đỏ (đã khôi phục).
+- **Soát đối kháng** (1 vòng, agent đọc riêng mã tiền + lá úp của K): không lỗi nào làm sai tiền; 2 lỗi thật, đã sửa:
+  1. **Cần gạt tiêu vào ván không có tiền thật.**
+     - Lệnh đặt kết quả đang chờ bị lấy ở ván chỉ khách cược.
+     - "Còn tay mở" (vế F2) tính cả tay khách.
+     - Auto thua đánh dấu `steered` ở ván không tiền.
+     - Sửa: chỉ ván có tụ chính của người mới lấy lệnh; `handsOpen` chỉ đếm tay người; auto thua bỏ qua ván không vị thế.
+  2. **Sau xì lúc chia, khách vẫn rút/dằn** trên tay đã lật, đã có kết quả (Q5). Người thật ở bàn chung có cùng lỗ — mã từ trước K: `OpenHandAsync` không xét, view vẫn mời rút/dằn.
+     - Sửa: tay đã cố định lúc chia (`dealer_count` khác null) không nhận rút/dằn (HandDone), view không mời, người lái không lên lịch cho khách.
+     - Không đổi tiền: kết quả vốn đã cố định, đánh biên chỉ đọc hai lá đầu.
+  - Bài tái hiện: `A_set_result_waits_for_a_round_with_a_players_stake`, `After_a_dealers_natural_nobody_draws_or_stands_a_guest_neither`.
+  - Đột biến R1/R2 (gỡ từng bản vá) ⇒ đỏ, rồi khôi phục. Sau vá: Ledger 41/41, view thuần 33/33.
 - **Cạm bẫy**:
   - `CrowdComposeTests.Environment()` lọc compose theo danh sách tiền tố game: thêm game mà quên tiền tố thì khoá mới vô hình, bài đếm báo thiếu.
   - Bài socket: dự trữ tên phải lớn hơn tổng chỗ, nếu không `CrowdUses` từ chối khi host khởi động (1,01 > 1).

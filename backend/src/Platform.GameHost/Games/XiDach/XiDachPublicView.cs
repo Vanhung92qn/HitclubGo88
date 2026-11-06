@@ -154,7 +154,8 @@ internal static class XiDachPublicView
             actions.Add(XiDachWire.MaySideBet);
         }
 
-        if (phase.Number == XiDachWire.PhaseDraw && myHand is { IsDone: false })
+        // A hand fixed at the deal — a natural on either side — is offered no draw and no stand (R6, Q5; the review of 2026-11-07, 2).
+        if (phase.Number == XiDachWire.PhaseDraw && myHand is { IsDone: false, DealerCount: null })
         {
             if (!myHand.AutoDrawn)
             {

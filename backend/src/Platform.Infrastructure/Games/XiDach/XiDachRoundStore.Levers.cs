@@ -161,7 +161,8 @@ public sealed partial class XiDachRoundStore
                 : new PlanLever(order.Id, DealerTurns.Lay(firstTwo, open, draws), true, null);
         }
 
-        if (!levers || open.Count == 0)
+        // Auto-lose weighs a player's money: a round only guests played (§19, Q25) has none, and its dealer draws fairly.
+        if (!levers || open.Count == 0 || round.Positions.Count == 0)
         {
             return PlanLever.None;
         }

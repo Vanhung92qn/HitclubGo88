@@ -210,6 +210,66 @@ public sealed class XiDachGuestRoundTests(PostgresFixture fixture)
         Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_hand WHERE round_id = {round}"));
     }
 
+    /// <summary>The review of 2026-11-07, 1: a round only guests bet on has no money to steer — a pending set result waits for a player's round.</summary>
+    [Fact]
+    public async Task A_set_result_waits_for_a_round_with_a_players_stake()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct, SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var guest = await world.CrowdNameAsync("thuchien", Ct);
+        var order = await world.SetResultAsync(table, HandKind.Point, 20, pair: false, Ct);
+
+        var guestsOnly = await world.BettingAsync(lease, table, Guests([guest], (guest, 3_000, 0)), Ct);
+        var deck = new ScriptedDeck("KH", "9B", "6H", "8R");
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, guestsOnly, deck, Ct));
+        Assert.Equal((short)1, (await world.SetResultRowAsync(order!.Value, Ct)).Status);
+        Assert.False((await world.RoundAsync(guestsOnly, Ct)).Steered);
+        await world.PlanAsync(lease, guestsOnly, deck, Ct);
+        await world.SettleAsync(lease, guestsOnly, Ct);
+        Assert.False((await world.RoundAsync(guestsOnly, Ct)).Steered);
+        await world.ShiftAsync(guestsOnly, TimeSpan.FromMinutes(5), Ct);
+
+        // A's round takes it.
+        var played = await world.BettingAsync(lease, table, Ct);
+        Assert.True((await world.BetAsync(played, table, a, Command(), MainBet(5_000))).IsDone);
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, played, new ScriptedDeck("9C", "2C", "7R", "3C"), Ct));
+        var applied = await world.SetResultRowAsync(order.Value, Ct);
+        Assert.Equal(((short)2, (long?)played), (applied.Status, applied.RoundId));
+    }
+
+    /// <summary>The review of 2026-11-07, 2: after the dealer's natural nobody had a turn (Q5) — no draw, no stand, a guest's nor a player's.</summary>
+    [Fact]
+    public async Task After_a_dealers_natural_nobody_draws_or_stands_a_guest_neither()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var guest = await world.CrowdNameAsync("tranghoa", Ct);
+        var round = await world.BettingAsync(lease, table, Guests([guest], (guest, 3_000, 0)), Ct);
+        Assert.True((await world.BetAsync(round, table, a, Command(), MainBet(5_000))).IsDone);
+
+        // The dealer A♠ K♣, a Xì Dách: A's 9+3 and the guest's 9+4 are fixed at the deal; the draw phase (5 s) only shows it.
+        var deck = Deal([(a.Id, "9C", "3R"), (guest, "9H", "4B")], ("AB", "KC"));
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
+        // The deal's 2.2 s gone and 1 s of the draw phase: inside its 5 s.
+        await world.ShiftAsync(round, TimeSpan.FromSeconds(3.2), Ct);
+
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.DrawAsync(round, a.Id, 0, Command(), deck, Ct));
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.HandDone), await world.Store.StandAsync(round, a.Id, Command(), Ct));
+        Assert.Equal(XiDachGuestAct.None, await world.Store.GuestMoveAsync(lease, round, guest, deck, Ct));
+        Assert.Equal(4L, await db.ScalarAsync<long>($"SELECT sum(cardinality(cards)) FROM game.xidach_hand WHERE round_id = {round}"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_move WHERE round_id = {round}"));
+
+        await world.PlanAsync(lease, round, deck, Ct);
+        await world.SettleAsync(lease, round, Ct);
+        Assert.Equal(100_000 - 5_000, await world.BalanceAsync(a.Main, Ct));
+    }
+
     [Fact]
     public async Task A_crowd_name_holding_money_behind_the_store_s_back_is_reported()
     {

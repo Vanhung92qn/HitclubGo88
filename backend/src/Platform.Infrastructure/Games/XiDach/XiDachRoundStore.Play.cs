@@ -377,15 +377,18 @@ public sealed partial class XiDachRoundStore
 
                 // The admin's set result for this table (docs/THIET-KE-XI-HOANG-GIA.md §18.2), while sign-up is closed: the dealer's two cards
                 // chosen instead of those just drawn - the players' are the fair draw's above, as without it. Refused by the database or the
-                // rules, the levers roll back to their savepoint and the fair deal is written; a set result not taken stays pending.
+                // rules, the levers roll back to their savepoint and the fair deal is written; a set result not taken stays pending. Only a
+                // round with a player's main stake takes it, and only a player's open hand keeps the dealer's turn worth steering: a guest's
+                // hand (§19) has no money for the set result to tell (the review of 2026-11-07, 1).
                 var lever = DealLever.None;
-                if (LeversOn)
+                var players = keys.Where(key => !round.IsGuest(key)).ToList();
+                if (LeversOn && players.Count > 0)
                 {
                     await SavepointAsync(sql, token).ConfigureAwait(false);
                     try
                     {
                         lever = await DealLeverAsync(
-                            sql, table.Id, [.. keys.SelectMany(key => cards[key])], keys.Any(key => !Hand.Of(cards[key]).IsNatural), token).ConfigureAwait(false);
+                            sql, table.Id, [.. keys.SelectMany(key => cards[key])], players.Any(key => !Hand.Of(cards[key]).IsNatural), token).ConfigureAwait(false);
                     }
                     catch (Exception refused) when (refused is PostgresException or ArgumentException or InvalidOperationException)
                     {
@@ -1390,6 +1393,13 @@ public sealed partial class XiDachRoundStore
 
         var hand = round.Hands.SingleOrDefault(h => h.Key == new HandKey(playerId, number))
             ?? throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.NotInRound));
+
+        // A hand whose result was fixed at the deal — a natural on either side (R6, Q5): nobody had a turn — takes no card and no stand, even
+        // in the draw phase that only shows the natural (the review of 2026-11-07, 2).
+        if (hand.DealerCount is not null)
+        {
+            throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.HandDone));
+        }
         return (table, round, clock, hand);
     }
 
