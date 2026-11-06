@@ -68,3 +68,15 @@ public interface ICc30Slot
     /// <param name="argument">The command's argument: the option of <c>fo</c>, the cell of <c>mg</c>; 0 for a command without one.</param>
     Cc30SlotStep? Advance(string state, PlayCommand command, int argument, IRandomSource random);
 }
+
+/// <summary>Every version of the family this server runs. Another version joins here, and nowhere else in the family.</summary>
+public static class Cc30Slots
+{
+    public static IReadOnlyList<ICc30Slot> All { get; } =
+    [
+        new NaTra.NaTraGame(),
+    ];
+
+    /// <summary>The version of a gid; null for one this family does not run.</summary>
+    public static ICc30Slot? Of(long gameId) => All.FirstOrDefault(slot => slot.GameId == gameId);
+}

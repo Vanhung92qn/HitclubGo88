@@ -5,6 +5,42 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước D (kho phiên `Cc30SlotSessionStore`: lượt trả tiền, bước sau, hũ, chống trùng)
+
+- **Tệp:**
+  - `Platform.Infrastructure/Games/Slots/Cc30/Cc30SlotSessionStore.cs`, `Cc30SlotRecords.cs`.
+  - `Games.Slots/Cc30/Cc30Slot.cs` (thêm sổ đăng ký `Cc30Slots`).
+  - Kiểm: `Platform.Ledger.Tests/Cc30Slot/Cc30SlotWorld.cs`, `Cc30SlotSessionStoreTests.cs`.
+- **Đường tiền** (`THIET-KE-SLOT-CC30.md` §5, đã sửa cho khớp mã):
+  - **Lượt trả tiền:** MỘT giao dịch sổ cái (tham chiếu 25), khoá ví, nhà cái và 4 hũ của mức cược theo id tăng dần. Trong giao dịch: login
+    sống, công tắc mở, không phiên nào đang chờ, số dư đọc dưới khoá đủ cược; đọc cần gạt (chỉ khi đăng ký đóng). Mỗi hũ được nhà cái đưa lên
+    mầm ngay từ lượt đầu; nổ thì trả hết hũ rồi bù lại mầm. Ghi hàng phiên và bước 1 cùng giao dịch.
+  - **Bước sau:** quyết trước giao dịch trên phiên vừa đọc, ghi có điều kiện `version = v − 1`. Có tiền thì giao dịch sổ cái; không tiền thì
+    giao dịch riêng (sổ cái đòi ít nhất hai bút toán). Thua cuộc đua thì đọc lại, tối đa 3 lần, rồi `Busy`.
+  - **Lệnh gửi lại** (cùng `cId`) trả lời từ bước đã lưu, ở cả hai đường. Kết quả không rõ thì gửi lại **cùng khoá** 3 lần.
+- **Kiểm** (PostgreSQL 18.6 cục bộ): `Cc30SlotSessionStoreTests` 20/20 + `Cc30SlotSchemaTests` 5/5. Các kịch bản:
+  - lượt trả tiền cân sổ và đưa hũ lên mầm;
+  - gửi lại cùng lệnh, kể cả từ socket khác với id phiên khác;
+  - lượt khi phiên còn chờ; từ chối không ghi gì;
+  - Thiên Kiếp trả hũ + Thưởng Thêm, hũ về mầm;
+  - Đại Chiến trả từng lượt, Luyện Công trả ở lượt cuối;
+  - lệnh sai lượt; 20 lượt miễn phí cùng lúc, và một lệnh gửi 20 lần cùng lúc;
+  - hai lần nổ cùng hũ chạy song song;
+  - giết phiên DB ở cả 4 điểm của lượt trả tiền và của bước có tiền;
+  - auto thua 100%; lệnh không hợp mức cược thì chờ.
+- **Đột biến** (đã khôi phục, so từng byte):
+  - M3: bỏ điều kiện phiên bản ⇒ bài 20 lượt cùng lúc đỏ (trigger chặn bước thứ hai cùng phiên bản).
+  - M5: bỏ khoản bù hũ về mầm ⇒ 7 đỏ.
+  - M6: bỏ trả lời từ bước đã lưu ⇒ 6 đỏ.
+  - M4 (đọc hũ ngoài khoá) chưa làm: cần cài xen kẽ chắc chắn giữa hai giao dịch; bài hai lần nổ song song không bảo đảm chúng chồng nhau.
+- **Cạm bẫy:**
+  - Khoá chống trùng của sổ cái dài 8–200 ký tự: `c3s:1:1` chỉ 7 ký tự khi id phiên còn nhỏ ⇒ đổi tiền tố thành `cc30slot:`.
+  - `LoginStateSql.IsLive` đòi bảng người chơi đặt tên `p` (khoá tài khoản); câu kiểm phải `JOIN identity.player AS p`.
+  - Kho tự gửi lại cùng khoá khi kết quả không rõ, nên bài "giết phiên" phải chấp nhận cả lần gọi đó thành công; điều bất biến là tiền chỉ được
+    ghi đúng một lần.
+  - `Assert.Equal([..], await …)` chọn bản quá tải `ReadOnlySpan` và không biên dịch qua `await` ⇒ đổi giá trị đọc về sang `IEnumerable`.
+- **Tiếp:** bước E (cổng cc30 nhận `tkn`/`sId`/`cId`, `Cc30SlotGame`/`Seat`, khung dây theo bản ghi thật, đẩy hũ `jud`).
+
 ## 2026-11-06 — Slot cc30: Na Tra bước C (V280: phiên, bước, 28 hũ, công tắc 421 đóng); gộp `origin/main` `6a588f6`
 
 - **Gộp:** `origin/main` `6a588f6` (Sun Rồng, Kỳ Lân LIVE) vào `game/cc30slot`, commit `ed099b9`. Xung đột chỉ ở `CLAUDE.md`, `docs/README.md`,

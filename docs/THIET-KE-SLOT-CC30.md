@@ -198,21 +198,30 @@ dữ liệu: `("9929", gid 421, NaTraRules)`.
 
 ### 5.2 Các bước sau (`fo`, `fg`, `mg`)
 
-- Khoá dòng phiên `FOR UPDATE`; lệnh phải hợp trạng thái (màn chọn chờ `fo`; còn lượt chờ `fg`; Thiên Kiếp chờ `mg`), sai ⇒ `error-pushed`.
-- Rút / lật → bút toán **chỉ khi có tiền**: ví `+W (+J) (+B)`, hũ `−J + T`, nhà cái `−W − B − T`; `B` = Thưởng Thêm. Bước không có tiền
-  (`fo`, phần lớn `mg`, mọi bước Luyện Công trừ bước cuối) không có giao dịch sổ cái.
-- `UPDATE phiên SET version = v, … WHERE id = … AND version = v − 1`, kiểm đúng 1 dòng (rule 18); `INSERT` bước `v`. Cùng giao dịch.
+Đã viết ở bước D (`Platform.Infrastructure/Games/Slots/Cc30/Cc30SlotSessionStore.cs`), theo khuôn kho phiên Trên Dưới:
+- Đọc phiên đang mở; lệnh phải là lệnh phiên chờ (màn chọn chờ `fo`; còn lượt chờ `fg`; Thiên Kiếp chờ `mg`), sai ⇒ từ chối, không ghi gì.
+- Luật quyết bước **trước giao dịch**, trên phiên vừa đọc; rút ngẫu nhiên một lần, nên gửi lại khi kết quả không rõ mang đúng bước đó.
+- Bước có tiền: một giao dịch sổ cái, khoá ví, nhà cái và hũ có thể nổ. Bút toán: ví `+W (+J) (+B)`, hũ `−J + T`, nhà cái `−W − B − T`;
+  `B` = Thưởng Thêm. Hũ trả hết số nó giữ (ít nhất là mầm) rồi được nhà cái đưa về mầm.
+- Bước không tiền (`fo`, phần lớn `mg`, mọi bước Luyện Công trừ bước cuối): một giao dịch riêng, không có giao dịch sổ cái (sổ cái không nhận
+  giao dịch không tiền).
+- Cả hai đường: `UPDATE phiên SET version = v, … WHERE id = … AND version = v − 1 AND status = 1`, kiểm đúng 1 dòng (rule 18); `INSERT` bước `v`.
+  Cùng giao dịch. Không đúng 1 dòng ⇒ có lệnh khác vừa đi trước ⇒ đọc lại và quyết lại, tối đa 3 lần, rồi từ chối `Busy`.
 
 ### 5.3 Chống trùng và gửi lại
 
-- Mỗi bước nhớ `cId` của lệnh: `UNIQUE (player_id, command_id)` trên bảng bước. Lệnh tới: khoá dòng phiên, rồi tìm bước theo `cId` — có ⇒ trả
-  lại **đúng khung đã lưu**, không rút lại, không tiền.
-- Khoá sổ cái `c3s:<phiên>:<v>` (một bước một khoá); nội dung băm gồm mọi số tiền và tài khoản của bước. Hai lệnh khác `cId` cùng đọc phiên bản
-  `v − 1`: khoá dòng xếp hàng, lệnh sau thấy `v` đã đổi ⇒ trả trạng thái mới nhất (hoặc lỗi), không ghi.
-- `glt` đọc bước có `cId` = mã lệnh đang chờ ⇒ `state-pushed` với khung đó; không có ⇒ khung trạng thái hiện tại không `cIdt` khớp (client hỏi lại,
-  hợp đồng §11.2).
-- Kết quả không rõ (rule 10): thử lại **cùng lệnh** trong tầm lệnh (đã ghi thì đọc lại bước), vẫn không rõ thì không trả lời ⇒ client PANIC ⇒ `glt`
-  đọc ra sự thật.
+- Mỗi bước nhớ `cId` của lệnh: `UNIQUE (player_id, command_id)` trên bảng bước. Lệnh tới: tìm bước theo `cId` trước tiên — có ⇒ trả lại **đúng
+  bước đã lưu**, không rút lại, không tiền. Hai lần gửi cùng `cId` chạy cùng lúc: một lần ghi, lần kia vấp khoá duy nhất rồi đọc lại bước đó.
+- Khoá sổ cái `cc30slot:<phiên>:<v>` (một bước một khoá; sổ cái đòi khoá dài 8–200 ký tự, nên không dùng `c3s:`).
+  - Lượt trả tiền: nội dung gồm mọi giá trị lệnh nêu; số rút trong giao dịch nên không vào nội dung.
+  - Bước sau: nội dung gồm cả quyết định (tiền thắng, hũ, băm SHA-256 của điều bước cho thấy). Quyết định khác dưới cùng khoá ⇒ xung đột ⇒
+    ghi cảnh báo, đọc lại, không bao giờ bù trừ.
+- `glt` đọc bước mới nhất của phiên mới nhất ⇒ `state-pushed` với khung đó và `cIdt` = `cId` của bước ấy. Nếu lệnh client đang chờ chưa tới
+  server, `cIdt` khác nên client hỏi lại (hợp đồng §11.2).
+- Kết quả không rõ (rule 10): gửi lại **cùng khoá**, tối đa 3 lần. Vẫn không rõ thì ném ra; host không trả lời ⇒ client PANIC ⇒ `glt` đọc ra
+  sự thật.
+- Từ chối (không ghi gì): `InvalidBet`, `GameClosed`, `SessionEnded` (login không sống), `InsufficientFunds`, `SessionOpen` (lượt trả tiền khi phiên
+  còn chờ), `NoSession`, `OutOfTurn`, `Busy`.
 
 ### 5.4 Số dư
 

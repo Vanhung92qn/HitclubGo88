@@ -613,5 +613,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | Thiên Kiếp (chọn ô tìm hũ) / bàn rút sẵn lúc mở (hũ trúng, thứ tự lật) / bàn đang chọn | `JackpotPick` / `PickBoard` (`Winner`, `Reveals`) / `PickState` (`Cells`, `BonusPercent`) | | Đại Chiến / "bí kíp" (`tsc`) / số xu một Nguyên Thần trả | `FreeGame` (`FreeGameState`, `FreeSpin`) / `Credit` / `Value` |
 | Luyện Công / lửa tím · xanh lá · xanh lam / ô +1 SPIN | `TopUp` (`TopUpState`, `TopUpSpin`) / `Purples` · `Greens` · `Blues` / `TopUpLanding.PlusSpin` | | hũ cao của một mức (15 Scatter, kín bàn, Nguyên Thần nổ) / lệnh admin của Na Tra | `NaTraLevel.TopTier` / `NaTraOrders` (`JackpotPick` · `FreeOption` · `FifteenScatters` · `Nothing`) |
 | phiên Na Tra giữa hai bước / điều một bước cho thấy (khung dựng từ đây) | `NaTraSession` (`NaTraPhase`) / `NaTraShown` | | | |
+| kho phiên của họ slot cc30 (một giao dịch mỗi bước) / lệnh quay trả tiền / lệnh bước sau | `Cc30SlotSessionStore` / `Cc30SpinOrder` / `Cc30StepOrder` | | bước đã ghi (đọc lại khi gửi lại, `glt`) / lý do từ chối / phiên đang mở (vào lại game) | `Cc30SlotPlayed` / `Cc30SlotRefusal` / `Cc30OpenSession` |
+| các bản của họ slot cc30 (sổ đăng ký) | `Cc30Slots` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
