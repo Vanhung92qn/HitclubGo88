@@ -177,21 +177,28 @@ public sealed partial class PokerTableStore
                     return PokerAnswer.Refused(PokerRefusal.BadRequest);
                 }
 
+                // The same command again — looked up before the hand's state is asked: the move it made may have closed the hand. The same
+                // command with another move is refused, never taken for the first (CLAUDE.md rule 3).
+                await using (var again = sql(
+                    """
+                    SELECT a.action FROM game.poker_action AS a
+                     WHERE a.hand_id IN (SELECT h.id FROM game.poker_hand AS h WHERE h.table_id = $1 ORDER BY h.id DESC LIMIT 2)
+                       AND a.player_id = $2 AND a.command_id = $3
+                    """))
+                {
+                    again.Parameters.Add(Bigint(tableId));
+                    again.Parameters.Add(Bigint(playerId));
+                    again.Parameters.Add(Text(commandId));
+                    if (await again.ExecuteScalarAsync(token).ConfigureAwait(false) is short made)
+                    {
+                        return made == (short)move ? PokerAnswer.Done : PokerAnswer.Refused(PokerRefusal.BadRequest);
+                    }
+                }
+
                 var (hand, clock) = await ReadLiveHandAsync(sql, tableId, token).ConfigureAwait(false);
                 if (hand is not { Status: PokerHandStatus.Acting } || hand.SeatOfPlayer(playerId) is not { } mine)
                 {
                     return PokerAnswer.Refused(PokerRefusal.NotYourTurn);
-                }
-
-                await using (var again = sql("SELECT EXISTS (SELECT 1 FROM game.poker_action WHERE hand_id = $1 AND player_id = $2 AND command_id = $3)"))
-                {
-                    again.Parameters.Add(Bigint(hand.Id));
-                    again.Parameters.Add(Bigint(playerId));
-                    again.Parameters.Add(Text(commandId));
-                    if (await again.ExecuteScalarAsync(token).ConfigureAwait(false) is true)
-                    {
-                        return PokerAnswer.Done;
-                    }
                 }
 
                 if (hand.TurnSeat != mine.SeatNo || hand.TurnEndsAt is not { } ends || clock >= ends || clock < hand.ActingFrom)
@@ -481,6 +488,16 @@ public sealed partial class PokerTableStore
         }
 
         var outcome = OutcomeOf(hand);
+
+        // A set winner ordered after the close read its levers (the admin's function saw the hand still acting): never met, and said so.
+        await using (var late = sql(
+            "UPDATE game.poker_winner_order SET status = 2, applied_at = clock_timestamp(), reached = false, reason = $2 WHERE hand_id = $1 AND status = 1"))
+        {
+            late.Parameters.Add(Bigint(handId));
+            late.Parameters.Add(Text("Lệnh tới sau khi ván đóng."));
+            await late.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await using (var settle = sql(
             $"""
             UPDATE game.poker_hand SET status = 3, settled_at = clock_timestamp(), collected = $4, rake = $5

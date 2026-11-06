@@ -50,6 +50,12 @@ public sealed class PokerReconciliationTests(PostgresFixture fixture)
         Assert.Contains(broken.Violations, v => v.Check == ReconciliationCheck.PokerHandNetsToItsRake && v.Subject == hand);
         Assert.Contains(broken.Violations, v => v.Check == ReconciliationCheck.PokerHandPostedAsItsRows && v.Subject == hand);
 
+        // The settlement's transaction taken off the hand behind the books: the hand moved chips with no settlement.
+        await world.AsOwnerAsync($"UPDATE game.poker_hand_seat SET net = net - 1, won = won - 1, chips_after = chips_after - 1 WHERE hand_id = {hand} AND seat_no = 1");
+        await world.AsOwnerAsync($"UPDATE ledger.transaction SET reference_id = -{hand} WHERE reference_kind = {Platform.Core.Ledger.LedgerReferenceKind.PokerHand} AND reference_id = {hand}");
+        Assert.Contains((await ReconcileAsync(db)).Violations, v => v.Check == ReconciliationCheck.PokerHandPostedAsItsRows && v.Subject == hand);
+        await world.AsOwnerAsync($"UPDATE ledger.transaction SET reference_id = {hand} WHERE reference_kind = {Platform.Core.Ledger.LedgerReferenceKind.PokerHand} AND reference_id = -{hand}");
+
         // A plain transfer out of the aces' stack: no table moved it.
         var stack = await db.Ledger.EnsureAccountAsync(Platform.Core.Ledger.AccountKind.PokerSeatStack, aces.Id, Ct);
         await db.Ledger.PostAsync(

@@ -62,6 +62,10 @@ public sealed class PokerTableStoreTests(PostgresFixture fixture)
 
         await world.CloseAndSettleAsync(lease, hand);
 
+        // Sent again once its hand is over, the command is still done (not "not your turn"); the same command for another move is refused.
+        Assert.True((await world.ActAsync(table, small, fold, AofMove.Fold)).IsDone);
+        Assert.Equal(PokerRefusal.BadRequest, (await world.ActAsync(table, small, fold, AofMove.AllIn)).Refusal);
+
         Assert.Equal(3_750, await world.StackAsync(small));
         Assert.Equal(4_250, await world.StackAsync(big));
         Assert.Equal(0, await world.HouseRakeAsync());

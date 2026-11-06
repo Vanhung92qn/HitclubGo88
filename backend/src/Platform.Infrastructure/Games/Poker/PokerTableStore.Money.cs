@@ -357,6 +357,22 @@ public sealed partial class PokerTableStore
     /// </summary>
     public async Task<PokerAnswer> EndSittingAsync(long seatId, PokerLeft why, CancellationToken cancellationToken)
     {
+        // A stack found empty by the ledger's transaction can be filled before the plain one ends the sitting (a top-up, a buy-in queued on
+        // the same locks): the plain one reads it again under the table's lock and, if it is not empty any more, the ledger's goes again.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await EndSittingOnceAsync(seatId, why, cancellationToken).ConfigureAwait(false);
+            }
+            catch (StackFilledException) when (attempt < 3)
+            {
+            }
+        }
+    }
+
+    private async Task<PokerAnswer> EndSittingOnceAsync(long seatId, PokerLeft why, CancellationToken cancellationToken)
+    {
         var seen = await PlainAsync((sql, token) => ReadSeatAndTableAsync(sql, seatId, token), cancellationToken).ConfigureAwait(false);
         if (seen is not { Seat: var seatRow })
         {
@@ -382,7 +398,7 @@ public sealed partial class PokerTableStore
                     async (context, balances, token) =>
                     {
                         Sql sql = context.CreateCommand;
-                        var table = await EndUnderLockAsync(sql, seatId, why, token).ConfigureAwait(false);
+                        var table = await EndUnderLockAsync(sql, seatId, why, emptyOnly: false, token).ConfigureAwait(false);
                         var amount = balances[stack];
                         if (amount == 0)
                         {
@@ -406,7 +422,7 @@ public sealed partial class PokerTableStore
             return await CommandAsync(
                     async (sql, token) =>
                     {
-                        var table = await EndUnderLockAsync(sql, seatId, why, token).ConfigureAwait(false);
+                        var table = await EndUnderLockAsync(sql, seatId, why, emptyOnly: true, token).ConfigureAwait(false);
                         await BumpAsync(sql, table.Id, token).ConfigureAwait(false);
                         return PokerAnswer.Done;
                     },
@@ -415,13 +431,22 @@ public sealed partial class PokerTableStore
         }
     }
 
-    /// <summary>The sitting's end under its table's lock: refused in a live hand; the sitting already over is a refused transition.</summary>
-    private async Task<PokerTableRow> EndUnderLockAsync(Sql sql, long seatId, PokerLeft why, CancellationToken cancellationToken)
+    /// <summary>
+    /// The sitting's end under its table's lock: refused in a live hand; the sitting already over is a refused transition.
+    /// <paramref name="emptyOnly"/>: the end that pays nothing back — its stack, read under the lock every stack writer commits under, must
+    /// be empty still (<see cref="StackFilledException"/>).
+    /// </summary>
+    private async Task<PokerTableRow> EndUnderLockAsync(Sql sql, long seatId, PokerLeft why, bool emptyOnly, CancellationToken cancellationToken)
     {
         var (table, row) = await LockSeatAsync(sql, seatId, cancellationToken).ConfigureAwait(false);
         if (!row.IsOpen)
         {
             throw new RefusedException(PokerRefusal.BadRequest);
+        }
+
+        if (emptyOnly && row.Stack != 0)
+        {
+            throw new StackFilledException();
         }
 
         if (await InLiveHandAsync(sql, seatId, cancellationToken).ConfigureAwait(false))
@@ -484,4 +509,7 @@ public sealed partial class PokerTableStore
     /// <summary>A client's command id: letters, digits, '-' and '_' (the client's UUIDs, game-network.ts:301).</summary>
     private static bool IsCommandId(string commandId) =>
         commandId is { Length: > 0 and <= 64 } && commandId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    /// <summary>A stack found empty was filled before its sitting could end without paying back: the end goes again by the ledger.</summary>
+    private sealed class StackFilledException : Exception;
 }

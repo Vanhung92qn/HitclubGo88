@@ -274,24 +274,59 @@ public sealed partial class PokerTableStore
     /// Closes the open tables nobody sits at for <see cref="EmptyTableKept"/>, but the oldest of each group (the lobby always has one to
     /// send a newcomer to). How many it closed.
     /// </summary>
+    // An empty table that can close ($1 the game, $2 how long it is kept): nobody sits, no live hand, none ended lately, an older open table
+    // of its group stays.
+    private const string EmptyTableSql =
+        """
+        t.created_at < clock_timestamp() - $2 * interval '1 millisecond'
+        AND NOT EXISTS (SELECT 1 FROM game.poker_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM game.poker_hand AS h WHERE h.table_id = t.id AND h.status IN (1, 2))
+        AND NOT EXISTS (SELECT 1 FROM game.poker_hand AS h WHERE h.table_id = t.id AND h.ends_at > clock_timestamp() - $2 * interval '1 millisecond')
+        AND EXISTS (SELECT 1 FROM game.poker_table AS older
+                     WHERE older.game_id = t.game_id AND older.level = t.level AND older.capacity = t.capacity
+                       AND older.status = 1 AND older.id < t.id)
+        """;
+
     public Task<int> CloseEmptyTablesAsync(CancellationToken cancellationToken) =>
         PlainAsync(
             async (sql, token) =>
             {
-                await using var close = sql(
-                    """
-                    UPDATE game.poker_table AS t SET status = 2, closed_at = clock_timestamp(), seq = t.seq + 1
-                     WHERE t.game_id = $1 AND t.status = 1 AND t.created_at < clock_timestamp() - $2 * interval '1 millisecond'
-                       AND NOT EXISTS (SELECT 1 FROM game.poker_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL)
-                       AND NOT EXISTS (SELECT 1 FROM game.poker_hand AS h WHERE h.table_id = t.id AND h.status IN (1, 2))
-                       AND NOT EXISTS (SELECT 1 FROM game.poker_hand AS h WHERE h.table_id = t.id AND h.ends_at > clock_timestamp() - $2 * interval '1 millisecond')
-                       AND EXISTS (SELECT 1 FROM game.poker_table AS older
-                                    WHERE older.game_id = t.game_id AND older.level = t.level AND older.capacity = t.capacity
-                                      AND older.status = 1 AND older.id < t.id)
-                    """);
-                close.Parameters.Add(Smallint(GameId));
-                close.Parameters.Add(Bigint(Milliseconds(EmptyTableKept)));
-                return await close.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                // One statement would re-check a table a sit-down just took against its own old snapshot of the seats (READ COMMITTED
+                // re-reads the locked row only), and close it under a new sitting. The candidates are locked first — a table a sit-down
+                // holds is skipped —, then each is checked again by a statement of its own, whose snapshot sees every seat committed.
+                var candidates = new List<long>();
+                await using (var pick = sql(
+                    $"""
+                    SELECT t.id FROM game.poker_table AS t
+                     WHERE t.game_id = $1 AND t.status = 1 AND {EmptyTableSql}
+                     ORDER BY t.id
+                       FOR UPDATE OF t SKIP LOCKED
+                    """))
+                {
+                    pick.Parameters.Add(Smallint(GameId));
+                    pick.Parameters.Add(Bigint(Milliseconds(EmptyTableKept)));
+                    await using var reader = await pick.ExecuteReaderAsync(token).ConfigureAwait(false);
+                    while (await reader.ReadAsync(token).ConfigureAwait(false))
+                    {
+                        candidates.Add(reader.GetInt64(0));
+                    }
+                }
+
+                var closed = 0;
+                foreach (var tableId in candidates)
+                {
+                    await using var close = sql(
+                        $"""
+                        UPDATE game.poker_table AS t SET status = 2, closed_at = clock_timestamp(), seq = t.seq + 1
+                         WHERE t.id = $3 AND t.game_id = $1 AND t.status = 1 AND {EmptyTableSql}
+                        """);
+                    close.Parameters.Add(Smallint(GameId));
+                    close.Parameters.Add(Bigint(Milliseconds(EmptyTableKept)));
+                    close.Parameters.Add(Bigint(tableId));
+                    closed += await close.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                }
+
+                return closed;
             },
             cancellationToken);
 }

@@ -240,8 +240,12 @@ internal sealed partial class PokerAofDriver : BackgroundService, IDrainParticip
                 return await SettleAsync(lease, table.HandId!.Value, stop);
 
             case PokerHandStatus.Settled when table.ConfirmAt <= clock && !_confirmed.Contains(table.HandId!.Value):
+            {
+                // Marked done once every chore ran: one that fails is tried again at the next tick (each is idempotent).
+                var moved = await ConfirmAsync(table.TableId, table.HandId!.Value, stop);
                 _confirmed.Add(table.HandId!.Value);
-                return await ConfirmAsync(table.TableId, table.HandId!.Value, stop);
+                return moved;
+            }
 
             case PokerHandStatus.Settled when table.EndsAt <= clock:
             case null:

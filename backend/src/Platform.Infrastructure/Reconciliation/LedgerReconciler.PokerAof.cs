@@ -23,7 +23,7 @@ public sealed partial class LedgerReconciler
         """;
 
     // The settlement of a hand (reference PokerHand) posted on each seat's stack its net, and on the house's rake its rake — and
-    // nothing else; a hand that moved no chip has no transaction.
+    // nothing else; a hand that moved no chip has no transaction, and one that moved chips has one.
     private static readonly string PokerHandPostingsSql = $$"""
         WITH tx AS (
             SELECT t.id, t.reference_id AS hand_id, t.kind
@@ -55,6 +55,12 @@ public sealed partial class LedgerReconciler
               FROM tx
               LEFT JOIN game.poker_hand AS h ON h.id = tx.hand_id
              WHERE tx.kind <> {{(short)TransactionKind.Settle}} OR h.status IS DISTINCT FROM 3
+            UNION ALL
+            -- A settled hand whose rows moved chips (a net, a rake) with no settlement at all.
+            SELECT h.id, NULL::bigint, NULL::bigint, NULL::bigint, NULL::bigint
+              FROM game.poker_hand AS h
+             WHERE h.status = 3 AND NOT EXISTS (SELECT 1 FROM tx WHERE tx.hand_id = h.id)
+               AND (h.rake <> 0 OR EXISTS (SELECT 1 FROM game.poker_hand_seat AS hs WHERE hs.hand_id = h.id AND hs.net <> 0))
         )
         SELECT w.hand_id,
                format('poker hand %s: %s postings of its ledger transactions are not what its rows say (or the transaction is not the settlement of a settled hand); the first: transaction %s on account %s posts %s, the rows say %s',
@@ -95,20 +101,20 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // Between a hand's deal and its settlement, nothing but the settlement moves a dealt stack: what the hand was dealt with is what the
-    // settlement found (the brake of PokerTableStore.SettleAsync, read again in the books).
+    // Between a hand's deal and its settlement, nothing but the settlement moves a dealt stack: the settlement's entry on each stack found
+    // it at the chips the hand dealt it (the brake of PokerTableStore.SettleAsync, read again in the books — from the entry's own balance,
+    // not from when a transaction began: one that began before the deal may commit after it).
     private static readonly string PokerStackStillWhileDealtSql = $$"""
         SELECT h.id,
-               format('poker hand %s (#%s): transaction %s (reference %s/%s) moved the table stack of player %s between its deal and its settlement',
-                      h.id, h.gn, t.id, t.reference_kind, t.reference_id, hs.player_id),
+               format('poker hand %s (#%s): its settlement found the table stack of player %s at %s, but the hand dealt it %s — something moved it between the deal and the settlement',
+                      h.id, h.gn, hs.player_id, e.balance_after - e.amount, hs.chips),
                count(*) OVER ()
           FROM game.poker_hand AS h
           JOIN game.poker_hand_seat AS hs ON hs.hand_id = h.id
+          JOIN ledger.transaction AS t ON t.reference_kind = {{LedgerReferenceKind.PokerHand}} AND t.reference_id = h.id AND t.kind = {{(short)TransactionKind.Settle}}
           JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.PokerSeatStack}} AND a.owner_id = hs.player_id AND a.asset = 1
-          JOIN ledger.entry AS e ON e.account_id = a.id
-          JOIN ledger.transaction AS t ON t.id = e.transaction_id
-         WHERE t.created_at > h.opened_at AND t.created_at < coalesce(h.settled_at, clock_timestamp())
-           AND NOT (t.reference_kind = {{LedgerReferenceKind.PokerHand}} AND t.reference_id = h.id)
+          JOIN ledger.entry AS e ON e.transaction_id = t.id AND e.account_id = a.id
+         WHERE h.status = 3 AND e.balance_after - e.amount <> hs.chips
          ORDER BY h.id
          LIMIT $1
         """;
