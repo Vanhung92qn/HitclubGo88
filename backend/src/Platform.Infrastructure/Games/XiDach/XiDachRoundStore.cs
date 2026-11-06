@@ -206,11 +206,19 @@ public sealed partial class XiDachRoundStore(
                     await EndSeatAsync(sql, old, playerId, token).ConfigureAwait(false);
                 }
 
+                // A guest gives its seat up to a player when it can (docs/THIET-KE-XI-HOANG-GIA.md §19.3); a guest still in the live round keeps
+                // it, and counts as a seat taken.
+                if (!table.Solo)
+                {
+                    await MakeRoomForAPlayerAsync(sql, table, token).ConfigureAwait(false);
+                }
+
                 await using (var insert = sql(
                     """
                     INSERT INTO game.xidach_seat (table_id, player_id, joined_at, last_seen_at)
                     SELECT $1, $2, clock_timestamp(), clock_timestamp()
-                     WHERE (SELECT count(*) FROM game.xidach_seat AS s WHERE s.table_id = $1 AND s.left_at IS NULL) < $3
+                     WHERE (SELECT count(*) FROM game.xidach_seat AS s WHERE s.table_id = $1 AND s.left_at IS NULL)
+                         + (SELECT count(*) FROM game.xidach_guest AS g WHERE g.table_id = $1 AND g.left_at IS NULL) < $3
                     """))
                 {
                     insert.Parameters.Add(Bigint(tableId));
@@ -366,14 +374,15 @@ public sealed partial class XiDachRoundStore(
             },
             cancellationToken);
 
-    /// <summary>The lobby's list (<c>tl</c>): the public tables in their order, each with its seats taken.</summary>
+    /// <summary>The lobby's list (<c>tl</c>): the public tables in their order, each with its seats taken — its guests' too (§19).</summary>
     public Task<IReadOnlyList<(XiDachTableRow Table, int Seated)>> ReadPublicTablesAsync(CancellationToken cancellationToken) =>
         PlainAsync<IReadOnlyList<(XiDachTableRow, int)>>(
             async (sql, token) =>
             {
                 await using var read = sql(
                     $"""
-                    SELECT {TableColumns}, (SELECT count(*) FROM game.xidach_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL)::integer
+                    SELECT {TableColumns}, ((SELECT count(*) FROM game.xidach_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL)
+                                          + (SELECT count(*) FROM game.xidach_guest AS g WHERE g.table_id = t.id AND g.left_at IS NULL))::integer
                       FROM game.xidach_table AS t
                      WHERE t.game_id = $1 AND t.kind = 1
                      ORDER BY t.stake, t.id
@@ -440,9 +449,12 @@ public sealed partial class XiDachRoundStore(
         }
 
         var round = roundId is { } id ? (await ReadRoundAsync(sql, id, cancellationToken).ConfigureAwait(false)).Round : null;
+        var guests = table.Solo ? [] : await ReadGuestsAsync(sql, tableId, cancellationToken).ConfigureAwait(false);
         var people = seats.Select(seat => seat.PlayerId)
+            .Concat(guests.Select(guest => guest.PlayerId))
             .Concat(round?.Positions.Select(position => position.PlayerId) ?? [])
             .Concat(round?.Hands.Select(hand => hand.Key.PlayerId) ?? [])
+            .Concat(round?.GuestBets.Select(bet => bet.PlayerId) ?? [])
             .Distinct()
             .ToArray();
         var names = new Dictionary<long, string>();
@@ -458,7 +470,7 @@ public sealed partial class XiDachRoundStore(
         }
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new XiDachTableRead(clock, table, seats, round, names);
+        return new XiDachTableRead(clock, table, seats, round, names) { Guests = guests };
     }
 
     /// <summary>The tables' counters (<c>seq</c>) and the database's clock: what a narrator looks at each tick before reading a table whole.</summary>

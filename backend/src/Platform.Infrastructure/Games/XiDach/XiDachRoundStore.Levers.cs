@@ -179,8 +179,8 @@ public sealed partial class XiDachRoundStore
             return PlanLever.None;
         }
 
-        var (stakes, dealerPairs, crosses) = BetsOf(round, hands);
-        var forced = AutoLose.Draws(firstTwo, open, stakes, dealerPairs, crosses, outCards, LeverRandom);
+        var (stakes, guests, dealerPairs, crosses) = BetsOf(round, hands);
+        var forced = AutoLose.Draws(firstTwo, open, stakes, guests, dealerPairs, crosses, outCards, LeverRandom);
 
         // A dealer that draws nothing whatever comes had no card to choose: nothing was steered.
         return forced.Count == 0 ? PlanLever.None : new PlanLever(null, DealerTurns.Lay(firstTwo, open, forced), null, null);
@@ -242,16 +242,20 @@ public sealed partial class XiDachRoundStore
                 ? $"Còn tụ 2 lá: nhà cái tới {DealerPlan.DrawsOnAtMost} điểm vẫn phải rút tiếp, không dừng ở {target.Points} — nhà cái rút ngẫu nhiên."
                 : "Không cách rút nào trong các lá còn lại đưa nhà cái tới kết cục này — nhà cái rút ngẫu nhiên.";
 
-    /// <summary>Every hand with its stakes (its dealer count the plan's to fix), the dealer pair bets and the cross bets: what auto-lose weighs.</summary>
-    private static (IReadOnlyList<HandBets> Hands, IReadOnlyList<DealerPairBet> DealerPairs, IReadOnlyList<CrossBet> Crosses) BetsOf(
+    /// <summary>
+    /// Every player's hand with its stakes (its dealer count the plan's to fix), the guests' hands — no money of their own (§19) —, the dealer
+    /// pair bets and the cross bets: what auto-lose weighs.
+    /// </summary>
+    private static (IReadOnlyList<HandBets> Hands, IReadOnlyList<GuestHand> Guests, IReadOnlyList<DealerPairBet> DealerPairs, IReadOnlyList<CrossBet> Crosses) BetsOf(
         XiDachRoundRow round, IReadOnlyList<XiDachHandRow> hands) =>
         (
-            [.. hands.Select(h => new HandBets(
+            [.. hands.Where(h => !round.IsGuest(h.Key)).Select(h => new HandBets(
                 h.Key,
                 h.Cards,
                 2,
                 round.MainOn(h.Key),
                 round.Bets.Where(b => b.PlayerId == h.Key.PlayerId && b.HandNo == h.Key.HandNo && b.Gate == BetGate.PlayerPair).Select(b => b.Total).DefaultIfEmpty(0).Max()))],
+            [.. hands.Where(h => round.IsGuest(h.Key)).Select(h => new GuestHand(h.Key.PlayerId, h.Cards, 2))],
             [.. round.Bets.Where(b => b.Gate == BetGate.DealerPair).Select(b => new DealerPairBet(b.PlayerId, b.Total))],
             [.. round.Bets.Where(b => b.Gate == BetGate.Cross).Select(b => new CrossBet(b.PlayerId, b.TargetId!.Value, b.Total))]);
 

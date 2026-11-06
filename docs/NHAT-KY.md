@@ -5,6 +5,62 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Xì Hoàng Gia K1–K3: khách ảo cầm bài thật — luật thuần, V264/V265, kho ván, người lái
+
+Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead chốt: không CASCADE, nén dựng lại từ V281; chỉ test cơ bản (07/11).
+
+- **K1 — luật thuần** (`Games.XiDach`):
+  - `Settlement.Settle` nhận `GuestHand`: tay khách là tay không tiền — có kết quả, là đích đánh biên (trả theo hai lá đầu của khách).
+  - Khách không bao giờ có tiền: khách cược (đánh biên, Cái Đôi) hay một id vừa là khách vừa có tay có tiền đều bị từ chối.
+  - `AutoLose.Draws` / `HouseNetOf` cân tiền thật: tay khách 0 đồng, đánh biên vào khách thì có tiền.
+  - `GuestBrain` (Q28): rút dưới 15, ở 15 một nửa, từ 16 dằn; 2–7 s mỗi quyết định. Chỉ nhìn bài mình (quy tắc 17).
+- **K2 — V264 `20261106162000`** (`V264_xihoanggia_guests.sql`):
+  - Hai bảng: `game.xidach_guest` (khách ngồi, ví hiển thị) và `game.xidach_guest_bet` (cược hiển thị, PK `(round_id, player_id)`, FK thường tới ván).
+  - Trigger chỉ khẳng định:
+    - khách là tên đám đông (kind 3) ở bàn chung, tối đa 3 một bàn;
+    - cược khách chỉ chèn khi ván đang cược, cho khách đang ngồi ở bàn của ván, giờ hiện trong pha cược;
+    - **kind 3 không ngồi ghế người, không có vị thế, không đặt cược** (`xidach_assert_no_crowd` trên ghế / vị thế / cược);
+    - mỗi tay chia phải là của vị thế hoặc của cược khách trong ván.
+  - Bảng admin V263 thay bằng bản có `guests` mỗi bàn và `guestBet` mỗi tay.
+- **K2 — V265 `20261106163000`**: `ledger.compact_rounds` dựng từ V281 (gốc), chỉ thêm `game.xidach_guest_bet` vào danh sách đếm và vòng xoá trước ván.
+- **K2 — kho ván**:
+  - mở ván kèm khách: bộ lập kế hoạch được gọi dưới khoá bàn, chỉ khi ván đã mở;
+  - chia cho khách cùng bộ bài, cùng thứ tự id;
+  - `GuestMoveAsync`: nước của khách qua cùng đường rút/dằn của người, mã lệnh `g`+d/s+số lá;
+  - "chống non" của khách: tới 16 rồi dằn;
+  - đánh biên vào khách chỉ khi cược của khách đã hiện;
+  - quyết toán chia tay khách ra khỏi tiền; ván chỉ khách (Q25) quyết toán không giao dịch sổ;
+  - ví hiển thị theo kết quả, trong cùng giao dịch;
+  - khách nhường ghế khi bàn đầy; `EndIdleGuestsAsync` dọn khách ở bàn không còn người.
+- **K2 — đối soát**: phép tính lại ván đọc cả cược khách. Phép mới `XiDachGuestsStakeNothing`:
+  - kind 3 không có vị thế hay cược;
+  - khách của ván không cược trong ván;
+  - mọi tay là của vị thế hoặc của khách.
+- **K3 — người lái**:
+  - `XiDachGuests` (tên đám đông `Crowd:Uses:422:Seats`, đọc lại 5 phút một lần) và `XiDachGuestPlanner` thuần (Q24/Q26):
+    - không người thì khách rời hết;
+    - 1–3 khách theo giờ, chừa 1 ghế;
+    - khách hết lượt ở hoặc ví dưới 10 × mức thì rời;
+    - cược 1–20 × mức bàn ở ~85 % số ván, hiện 2–12 s;
+    - ví theo hạng bàn.
+  - Người lái lên lịch quyết định của từng khách trong pha rút; nhịp dọn gọi `EndIdleGuestsAsync`.
+  - `XiDach:Bots:*` mặc định tắt.
+- **Kiểm** (PG thật, chỉ các lớp chạm tới):
+  - luật thuần: `GuestTests` 15/15, cả dự án 160/160;
+  - Ledger: XiDachSchema / RoundStore / Reconciliation / Steering / Seat / History / GameStatus / GuestRound / AdminBoard, XiDachCompaction, LiveMigration, AdminDefiner — 94/94; sau khi đổi API mở ván, 29/29 lớp liên quan;
+  - `XiDachGuestPlannerTests` 11/11.
+- **Đột biến** (đỏ rồi khôi phục):
+  - K1, 5 phép: khách được cược; đánh biên đọc lá 2–3 của khách; id khách giữ tay có tiền; auto thua bỏ khách; khách ở 16 tung đồng xu.
+  - K2, 2 phép: bỏ trigger kind 3 trên vị thế (DB); đánh biên vào khách khi cược khách chưa hiện.
+- **Cạm bẫy**:
+  - Tên đám đông trong test phải đúng ràng buộc `identity.player`: `display_name` `[a-z0-9]{6,15}`, mã mời 8 ký tự, `referral_path` kiểu `ltree`.
+  - `ShiftAsync` của test phải dời cả `shown_at` của cược khách. Nếu không, cược khách "chưa hiện" và đánh biên bị từ chối.
+  - Id tên đám đông (từ sequence) nhỏ hơn id người chơi test (từ 9.000) ⇒ thứ tự chia khác giả định. Bài chia sẵn xếp theo id (`XiDachWorld.Deal`).
+  - Bàn không còn người thì không mở ván, nên khách sẽ ngồi mãi nếu chỉ rời lúc mở ván ⇒ thêm bước dọn của người lái.
+- **Đánh đổi**:
+  - Không thêm 422 vào `BotAudience.Peak`: khách dùng công dụng `Seats` (không cần đường cong khán giả); số khách theo giờ lấy `BotAudience.OfDay`.
+  - Ván chỉ khách vẫn chia (Q25) — vài dòng DB, không có dòng sổ.
+
 ## 2026-11-06 — Xì Hoàng Gia: bài gateway solo hỏng ngẫu nhiên (ván xì lúc chia không có lượt, khoảng 1/10) — bài làm như client + bài chia sẵn tái hiện
 
 - Lead báo (cây đã gộp `5ad2f34`): `XiDachGatewayTests.A_solo_round…:83` đỏ 1/5 lần — `state-updated` trả lời "s-1" có isStand "0".
