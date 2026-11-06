@@ -4,7 +4,9 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Poker;
+using Platform.Core.Time;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Tables;
 
 namespace Platform.GameHost.Games.Poker.Aof;
 
@@ -24,10 +26,18 @@ internal static class PokerAofHosting
             .AddCc30Clock()
             .AddSingleton<PokerAofNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<PokerAofNarrator>())
+            .AddSingleton(provider => new PokerAofBots(
+                provider.GetRequiredService<PokerTableStore>(),
+                provider.GetService<ICardBotReserve>()
+                    ?? new CardBotReserveStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TimeProvider>()),
+                new CryptoShuffleSource(),
+                provider.GetRequiredService<BusinessCalendar>().TimeZone,
+                provider.GetRequiredService<ILogger<PokerAofBots>>()))
             .AddSingleton(provider => new PokerAofDriver(
                 provider.GetRequiredService<PokerTableStore>(),
                 new CryptoShuffleSource(),
                 provider.GetRequiredService<PokerAofNarrator>(),
+                provider.GetRequiredService<PokerAofBots>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<ILogger<PokerAofDriver>>()))
             .AddHostedService(provider => provider.GetRequiredService<PokerAofDriver>())

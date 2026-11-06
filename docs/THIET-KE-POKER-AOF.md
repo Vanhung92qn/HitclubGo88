@@ -263,6 +263,26 @@ nay); lịch sử ván AOF xem trong game (`history/getPokerHandSummary`, hợp 
 - **Chạy ở đâu:** host giữ lease 426 (người lái hỏi não khi tới lượt bot, chờ nhịp nghĩ 1–4 s, rồi gửi M4 như một lệnh). Không dùng
   `CardBotDirector` (đọc khung Simms) — bộ điều phối nhỏ `PokerAofBots` trong `Aof/`.
 
+**Đã làm (bước G, 2026-11-07)** — chỗ khác / cụ thể hơn đoạn trên:
+- **Cài đặt** `game.poker_bot_settings` (`V312`, EF `20261107101000_PokerAofBots`), một dòng gid 426 **TẮT**: `enabled`, `skill` 1–3 (mặc định 2),
+  `waiting_per_group` 0–2 (mặc định 1), `join_*_ms` (2–6 s), `think_*_ms` (1–4,5 s, sàn 300 ms), `hands_*` (8–40 ván rồi rời). Chủ dự án bật bằng
+  psql (`UPDATE game.poker_bot_settings SET enabled = true WHERE game_id = 426`) cho tới khi trang admin (bước H) có nút. Đọc mỗi 5 s; **đọc
+  lỗi ⇒ đóng**: không bot nào ngồi thêm, bot đang ngồi rời sau ván.
+- **Bot chờ:** mỗi nhóm (16) giữ `waiting_per_group` bot ở **bàn không có người** (bàn 2: bàn trống; bàn 4: còn ≥ 2 chỗ) — sảnh hiện có người,
+  người bấm nhóm ngồi ngay với bot (chọn bàn "đầy nhất còn chỗ"). **Bàn chỉ có máy không chia ván** (`DealAsync` đòi ít nhất một người) — bot không
+  bao giờ đánh với nhau, không có tiền bot–bot.
+- **Bàn có người:** bàn 2 ⇒ 1 bot khi 1 người; bàn 4 ⇒ 1 người: 1 bot (2 khi `BotAudience.OfDay` ≥ 0,5), 2 người: 1 bot khi ≥ 0,75, ≥ 3 người: 0
+  (`PokerAofBots.Wanted`). Thừa ⇒ bot mới nhất rời (sau ván nếu đang chơi). Tối đa 4 bot ngồi xuống mỗi lần nhìn (2 s).
+- **Bot là ai:** kho bot game bài (`ICardBotReserve`: người chơi kind 2 có phiên sống), trừ ai **đang ngồi bất cứ đâu** (bàn AOF hoặc bàn bài
+  `game.card_seat`); ví chính ≥ 4 lần tiền vào bàn của mức. ⚠️ `CardBotDirector` (bàn bài, mã chung đang live) **không** loại bot đang ngồi bàn
+  AOF — có thể thấy cùng một tên bot ở hai game cùng lúc (không ảnh hưởng tiền: hai ví bàn khác loại, mua từ cùng ví chính có khoá). Ghi cho lead.
+- **Nước đi:** khi lượt tới ghế máy, đọc ván, dựng `AofBotView.Of(ván, ghế, lá của chính ghế)` — kiểu dữ liệu chỉ có **một** chỗ chứa lá
+  (bài kiểu `AofBrainTests.The_view_holds_no_card_but_the_seats_own_two`; **đột biến (11)** thêm `Hole? Peek` vào `AofSeenSeat` ⇒ đỏ, khôi
+  phục ⇒ xanh). Nghĩ `think` tính từ đầu lượt, gửi muộn nhất 2 s trước hết lượt; mã lệnh `bot-{ván}-{ghế}` (gửi lại = đã áp).
+- **Não** `AofBrain`: mở tất tay với top 55 % / 38 % / 28 % tay (1 / 2 / ≥ 3 người sau), ví sâu > 12 BB chặt hơn 15 %; theo một người tất tay
+  top 36 % (hai: 17 %, ba: 10 %), mỗi người còn sau trừ 7 %, rẻ (≤ nửa nồi, một người tất tay) nới 12 %; Mới tập: sức bài lệch ±0,25 + 10 % tuỳ
+  hứng; Cao thủ: gặp tất tay thì so khả năng thắng (trừ 7 % mỗi người tất tay) với giá theo.
+
 ## 11. Can thiệp + trang admin (bước H — sau bot)
 
 Hợp lệ theo `TINH-NANG-CHO-PHEP.md`; khuôn `THIET-KE-CAN-THIEP-GAME-BAI.md`:

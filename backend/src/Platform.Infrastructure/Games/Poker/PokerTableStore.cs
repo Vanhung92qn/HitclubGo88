@@ -156,9 +156,14 @@ public sealed partial class PokerTableStore(NpgsqlDataSource dataSource, Postgre
     /// <summary>
     /// The table of a group a newcomer goes to (THIET-KE §4.3): an open one with a free place, the fullest first, the oldest of equals;
     /// none — a new table of the group. Not locked: two newcomers at once may open two tables (the driver closes an empty one that is not
-    /// needed), or meet at one last place (the second is told <see cref="PokerRefusal.Full"/> and asks again).
+    /// needed), or meet at one last place (the second is told <see cref="PokerRefusal.Full"/> and asks again). <paramref name="withoutPeople"/>:
+    /// only a table where no person sits and two places at least are free (a bot that waits for a person, THIET-KE §10).
     /// </summary>
     public Task<long?> TableForAsync(short level, short capacity, CancellationToken cancellationToken) =>
+        TableForAsync(level, capacity, withoutPeople: false, cancellationToken);
+
+    /// <inheritdoc cref="TableForAsync(short, short, CancellationToken)"/>
+    public Task<long?> TableForAsync(short level, short capacity, bool withoutPeople, CancellationToken cancellationToken) =>
         PlainAsync<long?>(
             async (sql, token) =>
             {
@@ -180,7 +185,7 @@ public sealed partial class PokerTableStore(NpgsqlDataSource dataSource, Postgre
                       LEFT JOIN game.poker_seat AS s ON s.table_id = t.id AND s.left_at IS NULL
                      WHERE t.game_id = $1 AND t.level = $2 AND t.capacity = $3 AND t.status = 1
                      GROUP BY t.id, t.capacity
-                    HAVING count(s.id) < t.capacity
+                    HAVING count(s.id) < t.capacity AND (NOT $4 OR (count(s.id) FILTER (WHERE NOT s.machine) = 0 AND count(s.id) <= t.capacity - 2))
                      ORDER BY count(s.id) DESC, t.id
                      LIMIT 1
                     """))
@@ -188,6 +193,7 @@ public sealed partial class PokerTableStore(NpgsqlDataSource dataSource, Postgre
                     free.Parameters.Add(Smallint(GameId));
                     free.Parameters.Add(Smallint(level));
                     free.Parameters.Add(Smallint(capacity));
+                    free.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = withoutPeople });
                     if (await free.ExecuteScalarAsync(token).ConfigureAwait(false) is long found)
                     {
                         return found;

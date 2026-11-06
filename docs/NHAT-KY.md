@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Poker AOF (gid 426): bước G — bot (não tất tay/bỏ, bot chờ mỗi nhóm, bàn chỉ có máy không chia)
+
+- **Não thuần** `Games.Poker/Aof/AofBrain.cs`: `AofBotView.Of(ván, ghế, lá của chính ghế)` (quy tắc 17 — kiểu chỉ có một chỗ chứa lá),
+  `AofBrain.Decide` (bảng tất tay theo `HoleStrength.Preflop`, số người còn sau, số người đã tất tay, độ sâu; 3 mức `AofSkill`). 7 bài
+  `AofBrainTests`; **đột biến (11)**: thêm `Hole? Peek` vào `AofSeenSeat` ⇒ bài kiểu đỏ (`AofSeenSeat.Peek`), khôi phục ⇒ xanh.
+- **`V312`** `game.poker_bot_settings` (EF `20261107101000_PokerAofBots`), dòng 426 **TẮT**; `LiveMigrationTests` thêm `PokerAofBots` (4 danh sách).
+- **Kho:** `PokerTableStore.Bots.cs` (`ReadBotSettingsAsync`, `ReadBotLookAsync`: bàn mở + số người, bot đang ngồi + số ván, ai đang ngồi bất cứ
+  đâu kể cả `game.card_seat`); `TableForAsync(…, withoutPeople)`; `PokerTableLook` thêm `TurnPlayer`, `TurnMachine`; **`DealAsync` không chia
+  khi mọi ghế được chia là máy** (bot không bao giờ đánh với nhau).
+- **Host:** `PokerAofBots` (người lái gọi mỗi nhịp, lỗi của bot không giữ bàn lại): nước đi khi tới lượt ghế máy (nghĩ trong lượt, mã lệnh
+  `bot-{ván}-{ghế}`), ngồi chờ / ngồi cùng người / rời (số ván, thừa, ngồi ngoài, tắt). Thiết kế §10 "Đã làm".
+- **Test (chỉ thị "test cơ bản")**: `PokerAofBotsTests` trên PG thật — 16 bot chờ ở 16 nhóm, bàn chỉ có bot không chia, người vào ngồi với bot,
+  bot bỏ bài yếu đúng lượt từ góc nhìn của nó, tắt ⇒ mọi bot rời, ví bàn về ví chính, tổng tiền bot đúng. **Không** chạy "1.000 ván" như plan
+  ban đầu (chỉ thị 07/11). Chạy lại: `PokerTableStoreTests`, `PokerReconciliationTests`, `LiveMigrationTests`, gateway + wire AOF,
+  `Games.Poker.Tests` (130), `GameRulesPurityTests`, `tools/test_service_tags.py` — xanh.
+- **Cho lead:** `CardBotDirector` (mã chung live) không loại bot đang ngồi bàn AOF ⇒ cùng một tên bot có thể hiện ở hai game; tiền không sai (ví bàn
+  khác loại). Sửa (nếu muốn) là một dòng trong bộ chọn bot của director — chưa làm (không phải tệp của làn).
+
+---
+
 ## 2026-11-07 — Poker AOF (gid 426): bước F — client thật cục bộ, hướng dẫn thử cho chủ dự án
 
 - **Bộ chạy** `e2e/pokeraof-local.mjs` (khuôn `xihoanggia-local.mjs`: DB riêng `pokeraof_e2e` trên cụm test, migrator thật, công tắc 426 mở **chỉ

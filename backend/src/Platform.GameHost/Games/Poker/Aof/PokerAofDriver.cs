@@ -23,6 +23,7 @@ internal sealed partial class PokerAofDriver : BackgroundService, IDrainParticip
     private readonly PokerTableStore _store;
     private readonly IShuffleSource _random;
     private readonly PokerAofNarrator _narrator;
+    private readonly PokerAofBots? _bots;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly string _host;
@@ -40,16 +41,17 @@ internal sealed partial class PokerAofDriver : BackgroundService, IDrainParticip
     private int _stopped;
     private long _tidyDue;
 
-    public PokerAofDriver(PokerTableStore store, IShuffleSource random, PokerAofNarrator narrator, TimeProvider time, ILogger<PokerAofDriver> logger)
-        : this(store, random, narrator, time, logger, Environment.MachineName, LeaseTiming.Production)
+    public PokerAofDriver(PokerTableStore store, IShuffleSource random, PokerAofNarrator narrator, PokerAofBots? bots, TimeProvider time, ILogger<PokerAofDriver> logger)
+        : this(store, random, narrator, bots, time, logger, Environment.MachineName, LeaseTiming.Production)
     {
     }
 
-    internal PokerAofDriver(PokerTableStore store, IShuffleSource random, PokerAofNarrator narrator, TimeProvider time, ILogger logger, string host, LeaseTiming timing)
+    internal PokerAofDriver(PokerTableStore store, IShuffleSource random, PokerAofNarrator narrator, PokerAofBots? bots, TimeProvider time, ILogger logger, string host, LeaseTiming timing)
     {
         _store = store;
         _random = random;
         _narrator = narrator;
+        _bots = bots;
         _time = time;
         _logger = logger;
         _host = host;
@@ -198,6 +200,19 @@ internal sealed partial class PokerAofDriver : BackgroundService, IDrainParticip
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
             {
+                Fail(ex);
+            }
+        }
+
+        if (_bots is not null)
+        {
+            try
+            {
+                moved |= await _bots.StepAsync(tables, clock, stop);
+            }
+            catch (Exception ex) when (!stop.IsCancellationRequested)
+            {
+                // A bot's step that fails holds no table back: the hands go on by the clock, a bot's turn runs out as a person's would.
                 Fail(ex);
             }
         }

@@ -25,7 +25,9 @@ public sealed record PokerTableLook(
     short? TurnSeat,
     DateTimeOffset? TurnEndsAt,
     DateTimeOffset? ConfirmAt,
-    DateTimeOffset? EndsAt);
+    DateTimeOffset? EndsAt,
+    long? TurnPlayer = null,
+    bool TurnMachine = false);
 
 /// <summary>What a player played at these tables (the client's player popup, GameWriter7985.ts:1141-1169).</summary>
 public sealed record PokerPlayerStats(string? Name, long Sittings, long Hands, long Won, long Showdowns);
@@ -115,9 +117,10 @@ public sealed partial class PokerTableStore
                 await using (var read = sql(
                     """
                     SELECT t.id, (SELECT count(*) FROM game.poker_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL AND s.bought_in),
-                           t.created_at, h.id, h.status, h.turn_seat, h.turn_ends_at, h.confirm_at, h.ends_at
+                           t.created_at, h.id, h.status, h.turn_seat, h.turn_ends_at, h.confirm_at, h.ends_at, turn.player_id, coalesce(turn.machine, false)
                       FROM game.poker_table AS t
                       LEFT JOIN LATERAL (SELECT * FROM game.poker_hand AS x WHERE x.table_id = t.id ORDER BY x.id DESC LIMIT 1) AS h ON true
+                      LEFT JOIN game.poker_hand_seat AS turn ON turn.hand_id = h.id AND turn.seat_no = h.turn_seat
                      WHERE t.game_id = $1 AND t.status = 1
                      ORDER BY t.id
                     """))
@@ -135,7 +138,9 @@ public sealed partial class PokerTableStore
                             ShortOrNull(reader, 5),
                             AtOrNull(reader, 6),
                             AtOrNull(reader, 7),
-                            AtOrNull(reader, 8)));
+                            AtOrNull(reader, 8),
+                            reader.IsDBNull(9) ? null : reader.GetInt64(9),
+                            reader.GetBoolean(10)));
                     }
                 }
 

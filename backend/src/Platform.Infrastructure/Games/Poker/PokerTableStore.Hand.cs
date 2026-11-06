@@ -29,8 +29,8 @@ public sealed partial class PokerTableStore
 
     /// <summary>
     /// M3, the driver: a hand dealt at the table — the lease held, the game open, the table's last hand over (its end passed), and two
-    /// sittings or more bought in, not sitting out, not leaving, with at least the level's buy-in on their stack (read under the table's
-    /// lock: no money command of the table can move a stack meanwhile). The button, the holes and the chances shown at the deal come
+    /// sittings or more bought in, not sitting out, not leaving, with at least the level's buy-in on their stack, one of them a person's
+    /// (read under the table's lock: no money command of the table can move a stack meanwhile). The button, the holes and the chances shown at the deal come
     /// from <paramref name="cards"/> and <paramref name="odds"/>. The hand's id, or null when none was due.
     /// </summary>
     public Task<long?> DealAsync(PokerLease lease, long tableId, IShuffleSource cards, IShuffleSource odds, CancellationToken cancellationToken)
@@ -60,7 +60,9 @@ public sealed partial class PokerTableStore
                 var dealt = (await ReadOpenSeatsAsync(sql, tableId, token).ConfigureAwait(false))
                     .Where(s => s.BoughtIn && !s.SittingOut && !s.LeaveAfterHand && s.Stack >= table.Level.MinAmount)
                     .ToArray();
-                if (dealt.Length < Deal.MinimumPlayers)
+
+                // A table of bots alone deals nothing (THIET-KE §10): they sit there waiting for a person, never play each other.
+                if (dealt.Length < Deal.MinimumPlayers || dealt.All(s => s.Machine))
                 {
                     return null;
                 }
