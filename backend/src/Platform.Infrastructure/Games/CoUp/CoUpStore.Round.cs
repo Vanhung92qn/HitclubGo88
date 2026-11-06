@@ -591,7 +591,7 @@ public sealed partial class CoUpStore
     }
 
     /// <summary>The money of a round worked out again from what is stored (its moves, its arrangement, its end).</summary>
-    private static Payout PayoutOf(CoUpRoundRow round, Arrangement truth, CoUpResult result)
+    internal static Payout PayoutOf(CoUpRoundRow round, Arrangement truth, CoUpResult result)
     {
         var game = Round.Replay(truth, round.Moves.Select(m => m.Move));
         if (game.End is null)

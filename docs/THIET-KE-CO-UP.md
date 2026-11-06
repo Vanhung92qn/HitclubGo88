@@ -254,7 +254,8 @@ vượt quy tắc 17 có chủ đích như game bài) + tỉ lệ nhả; huỷ �
   dòng ván và `CoUpPayout` tính lại từ `coup_move`; giao dịch của ván chỉ chạm ví hai người, ký quỹ của chính ván và `HouseRake`; ván Playing không
   quá `2 × bank + 1 phút`.
 - **P7b** (`V331_coup_compaction.sql`, EF `20261107121000`): chép **mỗi** hàm trong năm hàm dùng chung từ tệp có dấu EF cao nhất định nghĩa nó trên
-  `origin/main` lúc làm bước đó (hôm nay: cả năm ở `V281_cc30slot_compaction.sql`, dấu `20261106151000`), chỉ thêm nhánh `coup` (tham chiếu 29,
+  `origin/main` lúc làm bước đó (đã làm: bốn hàm từ `V281_cc30slot_compaction.sql` dấu `20261106151000`, `ledger.compact_rounds` từ
+  `V265_xihoanggia_guest_compaction.sql` dấu `20261106172000`), chỉ thêm nhánh `coup` (tham chiếu 29,
   ký quỹ 71, ván kết theo `settled_at`); ghi tên tệp gốc trong commit. Thêm kind ở `ledger.compaction_batch` + `LedgerCompactor`.
 - `GameSwitches.StatusSql` thêm `UNION ALL` cho `coup_round`; "lịch sử chơi" ở hồ sơ: mã `CU` (chưa ai dùng), chữ lý do; `GameHistory`.
 - Tiến trình: không trạng thái trong RAM ngoài bộ đệm khung; `SIGTERM` ⇒ nhường lease, ván chạy tiếp ở host khác.

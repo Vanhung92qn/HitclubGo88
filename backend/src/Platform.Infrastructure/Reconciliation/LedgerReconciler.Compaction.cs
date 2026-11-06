@@ -132,6 +132,11 @@ public sealed partial class LedgerReconciler
                 OR (t.reference_kind = {{LedgerReferenceKind.QilinRound}} AND NOT EXISTS (SELECT 1 FROM game.qilin_round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.Cc30SlotSession}} AND NOT EXISTS (SELECT 1 FROM game.cc30_slot_session AS r WHERE r.id = t.reference_id))
             UNION ALL
+            SELECT t.reference_id,
+                   format('ledger transaction %s (kind %s) refers to Cờ Úp round %s, which does not exist', t.id, t.kind, t.reference_id)
+              FROM ledger.transaction AS t
+             WHERE t.reference_kind = {{LedgerReferenceKind.CoUpRound}} AND NOT EXISTS (SELECT 1 FROM game.coup_round AS r WHERE r.id = t.reference_id)
+            UNION ALL
             SELECT a.owner_id,
                    format('escrow account %s (kind %s, balance %s, %s entries) belongs to round %s, which does not exist',
                           a.id, a.kind, a.balance, a.entry_seq, a.owner_id)
@@ -152,6 +157,7 @@ public sealed partial class LedgerReconciler
                     OR (a.kind = {{(short)AccountKind.XengRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xeng_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.SlotGambleEscrow}} AND NOT EXISTS (SELECT 1 FROM game.slot_gamble AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.QilinRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.qilin_round AS r WHERE r.id = a.owner_id))
+                    OR (a.kind = {{(short)AccountKind.CoUpRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.coup_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.XiDachRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xidach_round AS r WHERE r.id = a.owner_id)))
                AND (a.balance <> 0 OR a.entry_seq <> 0 OR EXISTS (SELECT 1 FROM ledger.entry AS e WHERE e.account_id = a.id))
                ) AS v
@@ -182,6 +188,7 @@ public sealed partial class LedgerReconciler
                     OR (a.kind = {{(short)AccountKind.XengRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xeng_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.SlotGambleEscrow}} AND NOT EXISTS (SELECT 1 FROM game.slot_gamble AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.QilinRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.qilin_round AS r WHERE r.id = a.owner_id))
+                    OR (a.kind = {{(short)AccountKind.CoUpRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.coup_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.XiDachRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xidach_round AS r WHERE r.id = a.owner_id)))
            AND a.balance = 0 AND a.entry_seq = 0 AND NOT EXISTS (SELECT 1 FROM ledger.entry AS e WHERE e.account_id = a.id)
          ORDER BY a.id

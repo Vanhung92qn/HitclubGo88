@@ -306,6 +306,40 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
   Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+## 2026-11-07 — Cờ Úp bước B4: đối soát + nén P7b (V331)
+
+- **Việc:** `LedgerReconciler.CoUp.cs` — 7 phép kiểm (thêm **cuối** enum): ký quỹ ván đã kết = 0; ký quỹ ván đang chơi/đã kết chưa quyết toán
+  = 20 tiền bàn; mỗi người bị lấy đúng 10 tiền bàn và được trả `10S + net` (thắng `amount − rake`, thua `−amount`) / hoàn 10S / ván sống 0;
+  `HouseRake` nhận đúng `rake` của ván đã quyết toán; giao dịch của ván chỉ là Bet/Settle/VoidRefund và chỉ chạm ký quỹ của chính ván, ví hai
+  người, `HouseRake` (lúc Settle); ván sống quá `chuẩn bị + 2 × quỹ giờ + 1 phút` (vận hành); ván quyết toán trong 2 ngày **đánh lại từ nước đi +
+  thế xếp** (`CoUpStore.ResettleAsync`, dùng chung `PayoutOf` của lúc quyết toán) — người thắng, lý do, người được tiền, tiền, phế, các phần
+  của màn kết quả phải khớp. Lời vi phạm chỉ nêu số tiền, không nêu thế xếp.
+- **P7b** `V331_coup_compaction.sql` (EF `20261107121000_CoUpCompaction`): chép nguyên năm hàm từ bản mới nhất trên main —
+  `report.round_positions`, `ledger.compactable_rounds`, `ledger.overdue_rounds`, `ledger.sweep_orphan_escrows` từ
+  `V281_cc30slot_compaction.sql` (EF `20261106151000`); `ledger.compact_rounds` từ `V265_xihoanggia_guest_compaction.sql` (EF
+  `20261106172000`) — chỉ thêm nhánh `coup` (so bằng `difflib`: không dòng nào khác đổi). Tham chiếu 29, ký quỹ 71, `coup_move` xoá trước
+  `coup_round`, ván mới nhất mỗi game giữ lại theo `gn`; `round_positions`: staked = 10S (giữ như "hold" game bài), `table_stake` = mức cược
+  (cược thật), phế thuộc người được tiền. Quyền **theo cột** cho `ledger_compactor`/`admin_board_reader` — không bao giờ cột `arrangement`.
+  `LedgerCompactor` thêm kind `coup`.
+- **Chỗ dùng chung (chỉ thêm dòng):** `RoundOrphansSql` (nhánh giao dịch mồ côi riêng, không sửa dòng CASE chung) + hai danh sách ký quỹ mồ côi,
+  `ClosedSwitchSql` (+`coup_round`), `GameSwitchStore.StatusSql` (+`coup_round`: 1, 2 kể là "closed", hạn là lúc hết hai quỹ giờ),
+  `GameHistory.IsRound` (+`CoUpRound` — B3 thiếu dòng này), `CompactionWorld` (bảng già đi + loại ký quỹ), `LiveMigrationTests` (+`CoUpCompaction`),
+  `LedgerCompactionTests` (+1 kind), `RoundReconciliationTests` (+`coup_round`).
+- **Bằng chứng (PG thật 55433, tuần tự):** `CoUpReconciliationTests` 7/7 (sạch; ký quỹ ván đã kết còn tiền; ký quỹ ván sống ≠ 20S; sửa tay
+  `amount` ⇒ tiền + nước đi; sửa tay `rake` ⇒ thêm nhà cái; giao dịch của ván chạm người lạ; ván sống quá giờ ⇒ chỉ vận hành).
+  `CoUpCompactionTests` 3/3 (2 ván đi trọn, `coup_move` = số nước + 1, số dư + lifetime không đổi một xu, ván mới nhất ở lại; vai trò thống kê
+  không đọc được `arrangement`; ký quỹ trống của lần mở ván bị từ chối được quét). `LedgerCompactionTests` + `GameStatusCoverageTests` 22/22,
+  `LiveMigrationTests` 11/11, `GameSwitchTests` 35/35, `CoUpStoreTests` 15/15, `tools/test_service_tags.py` OK.
+- **Đột biến (12/12):** M11 quyết toán bỏ chân phế (người thắng nhận đủ `amount`) ⇒ bài sạch ĐỎ (`CoUpRoundPaidEachPlayerItsNet` "gave back
+  146500 … it says 145570" + `CoUpHouseTookTheRake`); M12 bỏ nhánh 71 ở `sweep_orphan_escrows` ⇒ bài quét ĐỎ (`OrphanEscrowsSwept` = 0). Khôi phục.
+- **Cạm bẫy / cho lead:** 🔴 **probe triển khai** (`deploy/scripts/game-probe.py`): game có lease mà MỞ thì phải có ván mới trong 30 s. Cờ Úp chỉ
+  có ván khi hai người ngồi ⇒ khi chủ mở 402 mà không ai chơi, mỗi lần deploy probe sẽ báo BAD cho 402 (dù có hay không có `coup_round` trong
+  `StatusSql`). Cần quyết ở tầng chung: một dấu "game theo bàn có lease" cho probe (đừng chèn 402 vào `game.card_game` — mọi hệ game bài đọc bảng
+  đó; `game.session_game` thì probe qua nhưng câu chữ sai nghĩa). Làn không sửa probe.
+- Lưu ý xUnit v3: trộn `-class` với `-method` trong một lần chạy ra **0 bài** (bộ lọc AND) — chạy riêng từng loại.
+
+---
+
 ## 2026-11-07 — Cờ Úp bước B3: REST lịch sử + chi tiết (xem lại) + lịch sử hồ sơ
 
 - **Việc:** `CoUpStore.History` (danh sách ván đã quyết toán của người chơi, một ván để xem lại — ván công khai, không đọc thế xếp); `CoUpRest`
