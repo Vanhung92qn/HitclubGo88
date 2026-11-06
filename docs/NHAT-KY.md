@@ -5,6 +5,45 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: Ông Đồ bước E (khung dây `OngDoFrames`, ghế 418 trên host, vào game có `ed`, vào lại có `normalBonusRolls`)
+
+- **Tệp:**
+  - `Platform.GameHost/Games/Slots/OngDo/OngDoFrames.cs`.
+  - `ICc30SlotFrames.Extend(Cc30SlotCarries)`; Na Tra cài tường minh, hàm `Extend()` cũ giữ cho test có sẵn.
+  - `Cc30SlotGame.JoinAsync` đọc dải của người chơi (`CarriesOfAsync`) cho `exD`; `Cc30SlotHosting` đăng ký ghế Ông Đồ.
+  - `OngDoSession.Matrix` (ô của lượt cuối, cho khung vào lại).
+  - Bài mới: `Slots/TutorialData9932.json` (chép nguyên byte, SHA-256 `5ca5e2b6…d490`), `OngDoRecording`, `OngDoFramesTests`,
+    `OngDoGatewayTests`.
+- **Khung** (đọc lại mã client: `DataStore9932.ts`, `Director9932.ts`, `FreeGameDirector9932.ts`, `FreeGameWriter9932.ts`, `NormalGameWriter9932.ts`,
+  `MsgKeyMapping.ts`):
+  - Mọi khung lượt có `bro`, `abro`, `mx`, `pl`; có `ma` khi Scatter ăn chữ.
+  - Khung vào vòng có `fg` và `nxbro` (dải miễn phí). Khung lượt miễn phí có `fRe` (bỏ ở khung cuối), `fta`, `fa`.
+  - Khung cuối có `nxbro` (dải thường mới), `bwc`, `wt` (theo `fa` / tổng cược; ODT không có `bwa`).
+  - Có hũ thì `jp`. Không gửi `pbro`: client không đọc.
+  - `abro` khung cuối mang dải mới của mức: client đọc lại mọi mức từ đó ở `_showIntroBackToNormal` (`FreeGameDirector9932.ts:121-125`).
+  - Vào game: `exD` = `mb` (tổng cược) + `ed` (dải mọi mức, không đoạn `#`); không gửi `eb` (client giữ `{0: 1}`).
+  - Vào lại (theo trạng thái phiên):
+    - chưa lượt miễn phí nào: dáng khung vào vòng (`s` 1, `fg`, `nxbro` dải miễn phí);
+    - đã chơi: dáng khung miễn phí (`s` 2, `fRe`, `bro` dải miễn phí);
+    - cả hai kèm khoá dài `normalBonusRolls` = dải mọi mức như `abro`. Bảng khoá client chỉ có `nbro`→`normalBonusRoll` (số ít); khi vào lại
+      client bỏ `eData`, nên đây là đường duy nhất để client giữ dải mọi mức.
+  - Lịch sử: `normal`/`free`, `result.bonusRoll`, `betDenom` = giá xu (`MiniSymbols9932.ts:330-335`), tổng, hũ.
+- **Kiểm:**
+  - Khung vàng 3 phiên ODT, **13/13 khung khớp từng khoá**. Ngoại lệ có chủ đích: `pbro` không gửi; `abro` "80" lúc vòng miễn phí của phiên 2 là
+    kịch bản (các mức khác khớp; khung cuối khớp cả "80").
+  - Bài vào game, vào lại, lịch sử: 6/6 cùng 8 bài khung Na Tra.
+  - Cổng thật (host + PostgreSQL + socket như client) 2/2:
+    - `jg` có `ed` và 16 hũ (GRAND "80" = 2 tỷ);
+    - `ng` "10" trôi dải, DB giữ đúng `bro`;
+    - lệnh vòng miễn phí mở trong ≤ 2 lượt; rời giữa vòng, vào lại có `normalBonusRolls`, chơi hết vòng; dải mới vào DB và `abro`;
+    - `glt` trả bước mới nhất;
+    - công tắc đóng: vào được, `ng` bị từ chối `0029`, không ghi dải.
+- **Đột biến** (đã khôi phục):
+  - M18, gửi lại lệnh trả bước mới nhất (dải hiện tại) ⇒ bài gửi lại của kho đỏ.
+  - M19, bỏ `abro` ở khung lượt thường ⇒ khung vàng phiên 0, 1 đỏ.
+  - M20, `normalBonusRoll` số ít ⇒ bài vào lại đỏ.
+- **Chưa:** chơi thử của Ông Đồ vẫn dùng dải mặc định mỗi lượt. Bước F cho chơi thử giữ dải trong bộ nhớ socket từ `DEFAULT_TRIAL_BONUSROLL`.
+
 ## 2026-11-07 — Slot cc30: Ông Đồ bước D (kho phiên đọc và ghi dải mang sang trong giao dịch của bước)
 
 - **Tệp:**

@@ -68,6 +68,9 @@
     <!-- Na Tra's tutorial as the client holds it (cc30-natra-9929/scripts/tutorial/TutorialData9929.json), byte for byte: the
          five sessions the old server played, its paid frames and its trial ones (Slots/NaTraRecording). -->
     <None Update="Slots/TutorialData9929.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Ông Đồ's tutorial as the client holds it (cc30-ongdo-9932/scripts/tutorial/TutorialData9932.json), byte for byte: the
+         three sessions the old server played (Slots/OngDoRecording). -->
+    <None Update="Slots/TutorialData9932.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

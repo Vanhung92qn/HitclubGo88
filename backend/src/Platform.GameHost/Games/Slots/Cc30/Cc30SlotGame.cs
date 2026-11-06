@@ -120,6 +120,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         var gameId = game.Slot.GameId;
         var pools = await services.Database.BoundedAsync(ct => services.Pools.ReadAsync(gameId, ct), stop);
         var open = await services.Database.BoundedAsync(ct => services.Store.OpenSessionOfAsync(socket.PlayerId, gameId, ct), stop);
+        var carries = await services.Database.BoundedAsync(ct => services.Store.CarriesOfAsync(socket.PlayerId, gameId, ct), stop);
         var jackpots = new JsonObject();
         foreach (var pool in pools)
         {
@@ -129,7 +130,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         var result = new JsonObject
         {
             ["cId"] = commandId,
-            ["exD"] = game.Frames.Extend(),
+            ["exD"] = game.Frames.Extend(carries),
             ["jp"] = jackpots,
             ["gCN"] = Cc30SlotWire.JackpotChannel(game.ServiceId),
         };

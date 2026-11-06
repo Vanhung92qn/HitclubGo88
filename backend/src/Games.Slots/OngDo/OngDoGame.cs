@@ -34,8 +34,9 @@ public sealed record OngDoPrimed(JackpotTier? Tier);
 /// <summary>An Ông Đồ play session between its steps.</summary>
 /// <param name="BetLevel">The session's bet level: the level whose ribbon its paid spin slid.</param>
 /// <param name="Rolls">Every bet level's paid ribbon after the step, level 1 first: what the frame's <c>abro</c> tells (§18.3).</param>
+/// <param name="Matrix">The cells of the session's last spin: what a join that resumes the session shows on the reels.</param>
 /// <param name="Free">The free game in play, or the one the step finished; null for a session that opened none.</param>
-public sealed record OngDoSession(int BetLevel, OngDoPhase Phase, IReadOnlyList<BonusRoll> Rolls, OngDoFreeGame? Free);
+public sealed record OngDoSession(int BetLevel, OngDoPhase Phase, IReadOnlyList<BonusRoll> Rolls, IReadOnlyList<short> Matrix, OngDoFreeGame? Free);
 
 /// <summary>What one step of an Ông Đồ session shows: the frame is built from this alone, the first time and on a resend alike.</summary>
 /// <param name="Spin">The step's spin: the paid spin, or a free one.</param>
@@ -233,7 +234,7 @@ public sealed class OngDoGame : ICc30Slot
             free = jackpot is { } tier ? FreeGame.OpenWith(spin.FreeSpinsWon, tier, random) : FreeGame.Open(spin.FreeSpinsWon, random);
         }
 
-        var after = new OngDoSession(bet.BetLevel, free is null ? OngDoPhase.Finished : OngDoPhase.FreeGame, With(rolls, bet.BetLevel, spin.Roll), free);
+        var after = new OngDoSession(bet.BetLevel, free is null ? OngDoPhase.Finished : OngDoPhase.FreeGame, With(rolls, bet.BetLevel, spin.Roll), spin.Matrix, free);
         var shown = new OngDoShown(PlayCommand.NormalSpin, spin, free?.Roll, after);
         return Step(bet.Pay(spin.WonCoins), spin.Jackpot, shown, source, new OngDoCarry(spin.Roll, primed));
     }
@@ -269,7 +270,7 @@ public sealed class OngDoGame : ICc30Slot
             carry = new OngDoCarry(next, null);
         }
 
-        var after = new OngDoSession(session.BetLevel, next is null ? OngDoPhase.FreeGame : OngDoPhase.Finished, rolls, played.After);
+        var after = new OngDoSession(session.BetLevel, next is null ? OngDoPhase.FreeGame : OngDoPhase.Finished, rolls, played.Spin.Matrix, played.After);
         var shown = new OngDoShown(PlayCommand.FreeSpin, played.Spin, next, after);
         return Step(bet.Pay(played.Spin.WonCoins), played.Spin.Jackpot, shown, OutcomeSource.Drawn, carry);
     }
