@@ -12,6 +12,7 @@ import XocDiaPage from './XocDia'
 import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
 import XengPage from './Xeng'
+import SicboPage from './Sicbo'
 import KenoPage from './Keno'
 import AviatorPage from './Aviator'
 import LoDeClassicPage from './LoDeClassic'
@@ -540,7 +541,7 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
           ) : view === 'minislot' ? (
             <MiniSlotPage onExpired={onSignedOut} />
           ) : view === 'sicbo' ? (
-            <Placeholder title="Sicbo (chỉnh cầu)" icon="dice" />
+            <SicboPage onExpired={onSignedOut} />
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}
