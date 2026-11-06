@@ -380,6 +380,108 @@ Mục mới nhất ở trên cùng.
   - Dải `13xxxx` (Sicbo admin) và `14xxxx` (Avenger) đã có chủ, nên làn không tự chiếm.
 - **Tiếp:** bước D (kho phiên `Cc30SlotSessionStore`: bước 1, các bước sau, hũ, chống trùng, `glt`).
 
+## 2026-11-06 — Xì Hoàng Gia bước J4: client thật + trang admin thật PASS 52/52, một lỗi lõi do e2e bắt (chống non sau xì của nhà cái), soát đối kháng (4 nhẹ đã sửa)
+
+- **E2E có lái** (`e2e/xihoanggia-steer.mjs`; `e2e/xihoanggia-local.mjs` thêm admin host sau origin https riêng khi `E2E_ADMIN=1`, admin + TOTP tạo
+  riêng cho lần chạy; game host chạy với đăng ký ĐÓNG = cổng lab, như bộ chạy Sicbo): admin đăng nhập (mật khẩu + mã TOTP), "Chỉnh cầu → Xì Hoàng
+  Gia"; người chơi đăng ký trên client thật, ngồi bàn chung; admin đặt "Ngũ Linh, không đôi" bằng chính các nút của trang ⇒ DB có lệnh chờ của admin,
+  thẻ bàn hiện "Chờ"; người chơi cược, dằn ⇒ lệnh áp + đạt, ván `steered`, nhà cái 5 lá ≤ 21, **client được kể đúng 5 lá đó** (dòng "-1" của `ps`),
+  ví đổi đúng như nhà cái Ngũ Linh (tay "Non 12" thua 1 lần), trang hiện "Đạt · ván #…" và lịch sử SET. Rồi bàn riêng: "Xì Bàng" ⇒ hai lá A lúc chia,
+  đạt ngay, thua x2, tay giữ 2 lá. "Auto thua" có 422. Không lỗi trang, không 5xx, không ký quỹ nào còn tiền. **PASS 52/52**; luồng thường
+  (`xihoanggia-flow.mjs`, nay tách hàm dùng chung `enterGame`/`playRound`) vẫn **54/54**.
+- 🔴 **Lỗi lõi do e2e bắt** (có trên prod `e19bea4`; công tắc 422 đóng nên chưa ai gặp): phần bù "chống non" lúc lập kế hoạch (bản sửa M3 của vòng
+  soát lõi) rút cho mọi tay chưa xong — kể cả khi nhà cái **xì lúc chia**, lúc không tay nào có lượt (Q5). Ảnh client: nhà cái Xì Bàng, tay
+  người chơi 10♠ 4♦ 3♣. Tiền không sai (kết quả chốt theo 2 lá nhà cái lúc chia) nhưng tay bị thêm lá sau khi đã chốt. Sửa: xì của nhà cái ⇒ không
+  tay nào "tới hạn". Bài `A_dealers_natural_leaves_every_hand_as_dealt_and_the_plan_draws_none` (bàn riêng + bàn chung bật chống non 18), đột biến đỏ.
+  Cần deploy cùng J để vá prod.
+- **Soát đối kháng 1 vòng** (agent đọc độc lập toàn bộ J): 0 nghiêm trọng / cao / vừa; 4 nhẹ, đã sửa hết:
+  - F1 hai lần đặt cùng lúc một bàn ⇒ lần sau trả 500 (vướng chỉ mục một lệnh chờ/bàn). Hàm ghi nay thử lại (tối đa 3): thay luôn lệnh vừa chen.
+  - F2 mọi tụ đều xì lúc chia ⇒ lệnh cần nhà cái rút bị tiêu phí. `FirstTwo(handsOpen: false)` chỉ chọn hai lá đạt thẳng; không có ⇒ lệnh để chờ.
+  - F3 lệnh đã áp có thể giữ `reached` rỗng mãi (đăng ký mở giữa chừng; DB từ chối lần ghi của cần gạt). Nay ghi "không đạt" + lý do
+    (`MarkMissedAsync` trong savepoint riêng).
+  - F4 "một ván một lệnh đã áp" thành chỉ mục duy nhất `uq_xidach_result_override_round` (V262 chưa lên prod: sửa thẳng tệp).
+  - 5 đột biến (bỏ thử lại; tiêu lệnh khi mọi tụ xì; lái dù đăng ký mở; bỏ ghi "không đạt" sau lần ghi bị từ chối; chỉ mục không duy nhất), đều ĐỎ.
+- Cạm bẫy:
+  - Id bàn trên dây là `"3966"` + id dòng 6 chữ số (`XiDachWire.TableId`) — trang admin và DB dùng id dòng; e2e lần 1 chọn nhầm.
+  - Kiểm cũ của `playRound` đòi `returned − extra_paid ≥ 0`: sai với thua x2 (−stake). Nay `≥ −stake` (Q10).
+  - Lệnh shell của công cụ nuốt một tầng `\`: `\n` thành xuống dòng thật, `\r` thành CR trong tệp `.mjs` (Python đọc chế độ văn bản còn che
+    CR). Mã có dấu `\` thì viết bằng công cụ Write rồi chạy script; kiểm CR bằng đọc nhị phân.
+  - Dừng bộ chạy e2e giữa chừng có thể để host `dotnet`/`node` giữ cổng 18420–18425 — kiểm `netstat` trước lần chạy sau.
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước J3: bảng admin (V263), dịch vụ + endpoint, trang "Chỉnh cầu → Xì Hoàng Gia", 422 trong "Auto thua"
+
+- **V263** (`V263_xihoanggia_admin_board.sql`, EF `20261106161000_XiHoangGiaAdminBoard`, lead đóng dấu lại lúc gộp): `game.xidach_admin_table(gid)` — SECURITY DEFINER chủ
+  `admin_board_reader`, chỉ `backoffice_app` chạy. Mọi bàn chung + bàn solo đang dùng (ghế, ván sống, lệnh chờ), mỗi bàn ván mới nhất (lá nhà cái,
+  các tụ, tổng cược theo cửa, vị thế, `steered` + `lever` set/auto) và lệnh chờ; người chơi thật (khuôn Sicbo); 20 lệnh gần nhất; 60 ván đã quyết
+  toán. Trang admin là cửa sổ của lab: superadmin thấy lá của ván đang chạy — không gì ra tới client.
+- **Dịch vụ** `XiDachResultAdmin` (Infrastructure/Backoffice): `TableAsync` (thêm điểm + nhãn theo luật: Xì Bàng, Xì Dách, Ngũ Linh, Quắc, Non n,
+  n điểm; nhà cái ± ván cũ), `SetAsync` (cổng lab → `DealerTarget` → hàm ghi → audit `xidach.result.set` / `.refused`), `ClearAsync` (theo bàn).
+  **Endpoint** `AdminXiDachEndpoints`: `GET xidach-table`, `POST|DELETE xidach-result` (superadmin + CSRF; game khác 404).
+- **Trang** `XiDach.tsx` + `xidach.css` (giao diện hệ thống sáng/tối như Sicbo): công tắc, % auto thua; khung đặt kết quả (bàn, kết cục, Cái Đôi —
+  khoá với Xì Bàng/Xì Dách —, ghi chú, huỷ lệnh chờ); lưới bàn (pha + đếm ngược theo đồng hồ DB, lá nhà cái + nhãn, các tụ, lệnh chờ); người chơi
+  thật; 20 lệnh (chờ / đã áp — đạt hay không, lý do / huỷ); 60 ván (nhà cái ±, SET/AUTO). Menu "Chỉnh cầu → Xì Hoàng Gia"; "Auto thua" thêm 422.
+- **Test**: `XiDachAdminBoardTests` (PG, `backoffice_app`, một ván qua store thật: lệnh chờ → áp lúc chia, nhà cái đôi 20 "20 điểm", tụ "17 điểm",
+  lever set → đạt lúc lập kế hoạch → ván vào lịch sử, nhà cái +10.000; vai trò admin không đọc thẳng bảng ván); `XiDachResultAdminTests` (thay
+  lệnh + audit; đăng ký mở / bàn không có ⇒ chỉ audit; huỷ một lần; không ghi trực tiếp). Ledger 24/24, Identity 138/138, `npm run build` sạch.
+- Không đột biến ở bước này (không phải mã tiền — đúng plan §12).
+- Cạm bẫy: worktree không có `node_modules` của web admin ⇒ `npm ci` theo lockfile (bị `.gitignore` của `web/` bỏ qua, cùng `dist/`).
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước J2: cần gạt trong kho ván + V262 (set kết quả lúc chia và lúc lập kế hoạch, auto thua)
+
+- **Lược đồ** (`V262_xihoanggia_steering.sql`, EF `20261106160000_XiHoangGiaSteering`, lead đóng dấu lại lúc gộp):
+  - `game.xidach_result_override` — một lệnh của **một bàn** (khoá ngoại tới bàn; `round_id` của ván đã áp, KHÔNG khoá ngoại ⇒ chuỗi nén P7b
+    không đổi); CHECK khớp `DealerTarget.Of`; một lệnh chờ mỗi bàn; trigger chỉ-khẳng-định: 1 → 2 / 1 → 3, nội dung bất biến, áp một lần,
+    `reached` ghi một lần, lý do đi cùng huỷ hoặc "không đạt".
+  - Trigger ván thay bằng bản V260 + một mệnh đề: `steered` chỉ false → true, chỉ ở 1 → 2 / 2 → 3 (diff với V260 đúng mệnh đề đó).
+  - `game.admin_set_xidach_result` (SECURITY DEFINER, chủ `result_setter`, chỉ `backoffice_app` chạy): bàn phải của game, thay lệnh chờ cũ.
+- **Kho ván** (`XiDachRoundStore.Levers.cs` mới; `.Play.cs`; hàm khởi tạo nhận `IConfiguration?`, `ILogger?`; hosting truyền vào):
+  - Lúc chia: lá người chơi rút y như cũ, rồi (đăng ký đóng) `SAVEPOINT` → đọc lệnh chờ của bàn `FOR UPDATE SKIP LOCKED` → `FirstTwo` → ghi chia
+    (cột `steered`) + đóng dấu lệnh. Lỗi DB / luật ⇒ quay về savepoint, ghi chia công bằng, lệnh vẫn chờ.
+  - Lúc lập kế hoạch: lệnh đã áp của ván (chưa có `reached`) ⇒ `DrawsFor`, đặt lại kế hoạch đúng trên các lá đó, ghi `reached` (+ lý do khi không
+    đạt); không lệnh ⇒ auto thua (`game.result_control` 422, cuộn mật mã) ⇒ `AutoLose.Draws`. Nhà cái không rút lá nào thì không gì bị lái.
+  - Phần ghi của lần chia và lần lập kế hoạch tách thành `WriteDealAsync` / `WritePlanAsync` (đường công bằng: cùng chuỗi rút, cùng câu lệnh,
+    thêm `steered = false` / `steered = (steered OR false)`).
+- **Test** (`XiDachSteeringTests`, 10, PG thật): Ngũ Linh bàn chung (5 lá ≤ 21, thua x2, sổ + đối soát sạch, kế hoạch phát lại khớp); Xì Bàng bàn
+  solo (đạt ngay lúc chia, mọi tay thua x2); 21 bàn solo; 15 khi còn tụ 2 lá ⇒ "không đạt" + lý do, nhà cái rút công bằng; auto thua 100 % ⇒
+  HouseNet = max trên mọi cách đi (30.000), 0 % ⇒ không lái; đọc lệnh bị từ chối ⇒ chia công bằng, lệnh chờ tới ván sau rồi áp; ghi lệnh bị từ
+  chối ⇒ chia công bằng; đăng ký mở / lệnh bàn khác ⇒ không áp; hàm ghi thay lệnh, từ chối bàn của game khác, CHECK luật; trigger giữ `steered`
+  (cả ở lần chuyển 2 → 3) và giữ lệnh đã áp. Mọi lớp PG Xì Dách + LiveMigration + AdminDefiner 83/83; GameHost Xì Dách 23/23.
+- **Đột biến (10, đều ĐỎ, đã khôi phục)**: trigger cho bỏ `steered` ở lần chuyển; lúc chia lấy lệnh bàn khác; bỏ cổng lab; lúc chia không bắt lỗi
+  DB của cần gạt; lúc lập kế hoạch bỏ qua lệnh; auto thua không bao giờ trúng; lúc chia không đóng dấu lệnh; lúc lập kế hoạch ghi đè `steered`; CHECK
+  cho Xì Dách là đôi; lúc lập kế hoạch không ghi `reached`.
+- Cạm bẫy:
+  - `ScriptedDeck` của test biết bộ bài theo lá NÓ đã đưa ⇒ ván bị lái lúc chia thì lá nhà cái không phải của kịch bản; lần lập kế hoạch sau đó
+    phải rút bằng nguồn công bằng riêng (`FairSource`), không bằng kịch bản.
+  - Thu hồi `UPDATE` cả bảng lệnh làm hỏng luôn lần ĐỌC (`FOR UPDATE` cần quyền UPDATE một cột) — muốn thử "ghi bị từ chối" phải thu hồi đúng
+    cột chỉ phần ghi dùng (`applied_at`).
+  - Bàn chung chỉ số 2–3 là bàn 100K: cược 10K bị "TooSmall".
+
+---
+
+## 2026-11-06 — Xì Hoàng Gia bước J1: luật thuần của cần gạt (set kết quả + auto thua)
+
+- **Bối cảnh**: lõi 422 lên prod `e19bea4` (lead), công tắc 422 vẫn đóng; giai đoạn 2 (J) theo Q22 đã duyệt, cắt từ `origin/main` `609b7a8`.
+  Thiết kế chi tiết: `THIET-KE-XI-HOANG-GIA.md` §18 (J chia J1–J4 ở §12).
+- **Quyết định thiết kế** (trong hình dạng Q22): lệnh gắn **bàn**, áp ở lần chia kế tiếp có tụ chính (không đua biên — lần chia khoá bàn rồi mới
+  đọc lệnh); kết cục = tay cuối nhà cái + Cái Đôi; lá người chơi chia y hệt khi không lệnh; auto thua chỉ chọn lá rút lúc lập kế hoạch; 15–16
+  điểm không đạt được khi còn tụ 2 lá (luật nhà cái §4.4) ⇒ lệnh ghi "không đạt"; lệnh không khoá ngoại tới ván ⇒ chuỗi nén P7b không đổi.
+- **Mã** (`backend/src/Games.XiDach/`): `DealerTarget` (kết cục, CHECK luật), `DealerTurns` (mọi cách lượt nhà cái đi — chính `DealerPlan.Make`
+  hỏi từng lá, rẽ nhánh theo hạng, trọng số nguyên trên mẫu chung; `Pick` theo trọng số, `Realize` chất đều, `Lay` đặt lại đúng lá), `DealerOdds`
+  (mô hình theo hạng không cấp phát để chấm hai lá đầu), `DealerLevers` (`FirstTwo`, `DrawsFor`), `AutoLose` (`Strikes`, `Draws`, `HouseNetOf`).
+- **Test** (`LeversTests`, 33): mô hình hạng = `DealerPlan` trên ~3.000 phép so (mọi cặp hạng × kết cục × hai thế bàn × hai bộ); cây theo hạng =
+  vét cạn từng lá cụ thể (bộ nhỏ 12–16 lá) cả về trọng số; lá rút cho kết cục có ⇔ vét cạn có; auto thua = max vét cạn; tần suất chọn ≈ trọng số.
+  Bộ luật 144/144.
+- **Đột biến (4, đều ĐỎ, đã khôi phục)**: mô hình không rút tiếp sau tuổi; auto thua chọn cách công bằng; lá rút bỏ qua kết cục; lúc chia bỏ qua
+  cờ đôi.
+- Cạm bẫy: test lần đầu giả định "Quắc" chỉ bắt đầu từ 12–16 — sai, bắt đầu thấp cũng hay quắc vì nhà cái rút nhiều lá; test nay kiểm đúng
+  đặc tả (mỗi cặp ≥ ½ điểm cao nhất).
+
+---
+
 ## 2026-11-06 — Lead gộp Xì Hoàng Gia (422, V260–V261) + chỉnh cầu Sicbo (407, V300–V301) — LIVE prod `e19bea4`, công tắc 422 đóng; vá client #29 phát hành
 
 - **Yêu cầu của chủ dự án:** Xì Hoàng Gia "Gộp + deploy + vá #29"; chỉnh cầu Sicbo "Deploy chung" (một lần deploy).

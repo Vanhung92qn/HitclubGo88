@@ -537,6 +537,51 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         await world.SettleAsync(lease, round, Ct);
     }
 
+    /// <summary>
+    /// 🔴 A dealer's natural ends every hand at the deal — nobody has a turn to draw (Q5) —, so the plan's "chống non" draws for none of them: not a solo
+    /// hand (always on there), not a public hand whose player turned it on. Each keeps its two cards and loses twice to the Xì Bàng (e2e of step J4,
+    /// 2026-11-06: a solo hand drew to 16 after the dealer's Xì Bàng). The script holds no card past the deal: one more asked would throw.
+    /// </summary>
+    [Fact]
+    public async Task A_dealers_natural_leaves_every_hand_as_dealt_and_the_plan_draws_none()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+
+        var (player, solo) = await world.SoloAsync(1_000_000, Ct);
+        var soloRound = await world.BettingAsync(lease, solo, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(soloRound, solo, player, "m", MainBet(10_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.Store.ConfirmBetsAsync(soloRound, player.Id, Ct));
+
+        // Middle 10♠ 4♦ (14) · dealer A♥ A♣: a Xì Bàng.
+        var soloDeck = new ScriptedDeck("MB", "AC", "4R", "AH");
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, soloRound, soloDeck, Ct));
+        await world.PlanAsync(lease, soloRound, soloDeck, Ct);
+        var soloHand = (await world.RoundAsync(soloRound, Ct)).Hands.Single();
+        Assert.Equal(["MB", "4R"], soloHand.Cards.Select(c => c.Code));
+        Assert.False(soloHand.AutoDrawn);
+        await world.SettleAsync(lease, soloRound, Ct);
+        Assert.Equal(980_000, await world.BalanceAsync(player.Main, Ct));
+
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.Store.SetAutoDrawAsync(a.Id, enabled: true, 18, Ct));
+        await world.AsOwnerAsync($"UPDATE game.xidach_setting SET updated_at = updated_at - interval '1 hour' WHERE player_id = {a.Id}", Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, "a", MainBet(5_000)));
+
+        // A: 2♥ 3♦ (5) · dealer A♠ K♣: a Xì Dách.
+        var deck = new ScriptedDeck("2C", "AB", "3R", "KH");
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
+        await world.PlanAsync(lease, round, deck, Ct);
+        var hand = (await world.RoundAsync(round, Ct)).Hands.Single();
+        Assert.Equal(["2C", "3R"], hand.Cards.Select(c => c.Code));
+        Assert.False(hand.AutoDrawn);
+        await world.SettleAsync(lease, round, Ct);
+        Assert.Equal(95_000, await world.BalanceAsync(a.Main, Ct));
+    }
+
     // ---------------------------------------------------------------------------------------------------------------------
     // The driver's guards
     // ---------------------------------------------------------------------------------------------------------------------

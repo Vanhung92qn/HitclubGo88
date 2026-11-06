@@ -11,7 +11,8 @@ namespace Platform.GameHost.Games.XiDach;
 /// Xì Hoàng Gia in the game host (docs/THIET-KE-XI-HOANG-GIA.md §3): its store, the narrator that tells each socket its view, the driver that
 /// runs the tables by the clock (a drain participant: the rounds are handed over before the sockets are told to go), and the game on the
 /// host's cc30 socket — added BEFORE <see cref="Cc30Hosting.AddCc30"/>. Its switch, closed by V260, keeps every table shut until an operator
-/// opens it.
+/// opens it. The store reads the lab gate from the configuration: while public sign-up is closed the admin's levers choose the dealer's
+/// cards (docs/THIET-KE-XI-HOANG-GIA.md §18).
 /// </summary>
 internal static class XiDachHosting
 {
@@ -23,7 +24,9 @@ internal static class XiDachHosting
             .AddSingleton(provider => new XiDachRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
-                GameId))
+                GameId,
+                provider.GetRequiredService<IConfiguration>(),
+                provider.GetRequiredService<ILogger<XiDachRoundStore>>()))
             .AddSingleton<global::Games.XiDach.IRandomSource, global::Games.XiDach.CryptoRandomSource>()
             .AddCc30Clock()
             .AddSingleton<XiDachNarrator>()
