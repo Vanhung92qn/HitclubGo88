@@ -5,6 +5,38 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Xì Hoàng Gia K4–K6: khách trên dây, chat khách, Vinh danh ảo, compose, hướng dẫn thử
+
+- **K4 — góc nhìn bàn chung** (`XiDachPublicView`):
+  - khách ngồi chung danh sách theo giờ đến;
+  - cược khách hiện từ `shown_at` — người kể thức dậy đúng mốc đó (`XiDachTimeline.NextChange`);
+  - ví khách = ví hiển thị trừ cược khi ván còn chạy, như số dư người thật;
+  - đánh biên vào khách khi cược đã hiện;
+  - bài khách úp như bài người khác, tới lúc tay được xét.
+- **K4 — sảnh và trang admin**: danh sách bàn (`tl`) đếm cả khách. Trang admin gắn nhãn "khách ảo", cược "(hiển thị)", số khách mỗi bàn.
+- **K5 — chat khách** (`XiDachBotChatter`, `XiDachChatComposer`): chạy ở mọi host, người kể nuôi bằng các bàn có socket của host.
+  - Câu gọi khi cược khách hiện (30 %).
+  - Phản ứng theo kết quả thật (40 %): chỉ gọi tên xì dách / xì bàng / ngũ linh / quắc / non khi tay đúng là thế.
+  - Câu vu vơ.
+  - Mỗi loại một câu mỗi khách mỗi ván; 20 câu/phút/host, burst 5; ≤ 40 ký tự, chỉ chữ.
+- **K5 — Vinh danh ảo** (`XiDachVirtualTop`):
+  - 20 người đua (`Crowd:Uses:422:Racers`), người đầu 300 tr–1 tỷ, người thứ k ≈ đầu × k^-1,2;
+  - tỉ lệ ngày theo `BotAudience.OfDay`;
+  - chỉ trong `getTopWinnersInfo`, khi `VirtualTopEnabled`.
+- **K6 — compose**: `XiDach__Bots__Enabled: "true"` cùng `Crowd__Uses__422__Seats__Size: "12"`, `StayMinutes: "10"`, `Racers__Size: "20"`; chat và top bật mặc định, tắt bằng `.env`. Khối đặt sau 420, trước 427.
+- **K6 — `CrowdComposeTests`**: đọc tiền tố `XiDach`, đếm 13 công tắc top ảo.
+- **K6 — tài liệu**: THIET-KE-BOT-CHUNG ghi ngoại lệ quy tắc 3; THIET-KE-XI-HOANG-GIA §19 đánh dấu đã duyệt / đã làm, §19.8 chỗ khác thiết kế, §19.9 hướng dẫn thử.
+- **Kiểm** (chỉ lớp chạm tới):
+  - XiDachPublicView / SoloView / Frames 18/18;
+  - bài socket có khách (người lái thật): 1/1, ~110 s;
+  - XiDachBotChatterTests 4/4;
+  - CrowdCompose / CrowdUses / CrowdNames 39/39.
+- **Đột biến**: bài khách lộ cho bàn như bài của mình từ pha 7 ⇒ đỏ (đã khôi phục).
+- **Cạm bẫy**:
+  - `CrowdComposeTests.Environment()` lọc compose theo danh sách tiền tố game: thêm game mà quên tiền tố thì khoá mới vô hình, bài đếm báo thiếu.
+  - Bài socket: dự trữ tên phải lớn hơn tổng chỗ, nếu không `CrowdUses` từ chối khi host khởi động (1,01 > 1).
+  - `grep -c '\r'` trên `od -c` trong Git Bash lại báo sai (1.106); đọc nhị phân bằng Python: 0 CR.
+
 ## 2026-11-07 — Xì Hoàng Gia K1–K3: khách ảo cầm bài thật — luật thuần, V264/V265, kho ván, người lái
 
 Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead chốt: không CASCADE, nén dựng lại từ V281; chỉ test cơ bản (07/11).

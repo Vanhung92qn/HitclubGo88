@@ -52,6 +52,9 @@ Chủ dự án, 2026-10-16:
    - Kind 3 không bao giờ vào VIP, turnover, hoàn trả.
 3. **Tiền thật và hiển thị ảo không trộn.**
    - Game có ghế: khách hoàn toàn ảo — 0 dòng DB/sổ cái (e2e mỗi game kiểm "0 dòng cho khách").
+     - 🔸 **Ngoại lệ có chủ đích — Xì Hoàng Gia (422)**, chủ dự án duyệt Q23 ngày 2026-11-07 (THIET-KE-XI-HOANG-GIA §19):
+       - khách cầm **bài thật** của bộ bài ván, nên tay và nước của khách là dòng DB (`xidach_hand`, `xidach_move`), kèm ghế khách và cược hiển thị (`xidach_guest`, `xidach_guest_bet`);
+       - vế **"0 sổ cái" giữ nguyên tuyệt đối**: kind 3 không có tài khoản, vị thế, dòng cược (trigger V264 + đối soát `XiDachGuestsStakeNothing`).
    - Tài Xỉu: tiền "bot" duy nhất là 2 QUỸ mỗi game (tiền nhà, nạp từ `coin_issuance`), cược qua writer như người chơi; mỗi nhịp quỹ
      ghi phần chia theo tên TRƯỚC khi cược (V019).
    - Bot ví (kind 2) chỉ cược tiền thật ở game bài (loại 4).
