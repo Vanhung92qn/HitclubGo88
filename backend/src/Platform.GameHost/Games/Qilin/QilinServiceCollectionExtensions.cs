@@ -1,0 +1,61 @@
+using Games.Qilin;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Platform.GameHost.Games.Dual;
+using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Qilin;
+using Platform.Infrastructure.Ledger;
+
+namespace Platform.GameHost.Games.Qilin;
+
+internal static class QilinServiceCollectionExtensions
+{
+    /// <summary>
+    /// Kỳ Lân in the game host (docs/THIET-KE-QILIN.md, docs/HOP-DONG-QILIN.md): its store and history under gid 508, the round driver (a
+    /// drain participant: it hands the round over when the host stops, and ends it only with nobody to take it), the narrator, its requests,
+    /// and the game itself on the gateway (<see cref="IDualGame"/>). Requires the realtime services: the database door, the balances, the
+    /// jitter, the gateway. The game's switch (game-switch 508) decides whether rounds open; V290 brings it closed.
+    /// </summary>
+    public static IServiceCollection AddQilin(this IServiceCollection services)
+    {
+        const short GameId = QilinGame.GameId;
+        if (!services.Any(descriptor => descriptor.ServiceType == typeof(IGameSwitches)))
+        {
+            services.AddSingleton<IGameSwitches, GameSwitchStore>();
+        }
+
+        services.TryAddKeyedSingleton(GameId, QilinGame.Production);
+        services.TryAddKeyedSingleton<IRandomSource>(GameId, (_, _) => new CryptoRandomSource());
+        return services
+            .AddSingleton<QilinMetrics>()
+            .AddKeyedSingleton<IQilinRoundStore>(GameId, (provider, _) => new QilinRoundStore(
+                provider.GetRequiredService<NpgsqlDataSource>(),
+                provider.GetRequiredService<PostgresLedger>(),
+                provider.GetRequiredService<TimeProvider>(),
+                GameId))
+            .AddKeyedSingleton(GameId, (provider, _) => new QilinHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
+            .AddSingleton(provider => new QilinDriver(
+                provider.GetRequiredKeyedService<IQilinRoundStore>(GameId),
+                provider.GetRequiredService<IGameSwitches>(),
+                provider.GetRequiredKeyedService<QilinOptions>(GameId),
+                provider.GetRequiredKeyedService<IRandomSource>(GameId),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<QilinMetrics>(),
+                provider.GetRequiredService<ILogger<QilinDriver>>()))
+            .AddHostedService(provider => provider.GetRequiredService<QilinDriver>())
+            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<QilinDriver>())
+            .AddSingleton<QilinNarrator>()
+            .AddHostedService(provider => provider.GetRequiredService<QilinNarrator>())
+            .AddSingleton<QilinSubscribeCommand>()
+            .AddSingleton<QilinUnsubscribeCommand>()
+            .AddSingleton<QilinBetCommand>()
+            .AddSingleton<QilinHistoryCommand>()
+            .AddSingleton<QilinTopCommand>()
+            .AddSingleton<QilinJackpotHistoryCommand>()
+            .AddSingleton<QilinChatCommand>()
+            .AddSingleton<QilinChatHistoryCommand>()
+            .AddSingleton<QilinPlayersCommand>()
+            .AddSingleton<IDualGame, QilinDualGame>();
+    }
+}

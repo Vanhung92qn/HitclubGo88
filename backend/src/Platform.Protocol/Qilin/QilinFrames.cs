@@ -229,7 +229,10 @@ public static class QilinFrames
         var rows = new JsonArray();
         foreach (var item in items)
         {
-            var result = Colour(item.Colour).ToString(CultureInfo.InvariantCulture) + "," + Parity(item.Parity).ToString(CultureInfo.InvariantCulture);
+            // A refunded round has no stop: "" shows no result and no amount (both read as falsy), as nothing was won or lost.
+            var result = item is { Colour: { } colour, Parity: { } parity }
+                ? Colour(colour).ToString(CultureInfo.InvariantCulture) + "," + Parity(parity).ToString(CultureInfo.InvariantCulture)
+                : string.Empty;
             rows.Add(new JsonObject
             {
                 ["sid"] = Int(item.RoundNumber),

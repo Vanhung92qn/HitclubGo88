@@ -325,6 +325,38 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** chẵn/lẻ theo **số ô** (Q3); cột `isEven` của client lệch từ ô 24 và không ai đọc. ×1,5 làm tròn xuống, phần lẻ ở lại nhà
   cái qua `HouseNet`.
 
+## 2026-11-06 — Kỳ Lân (gid 508): bước 2 khung dây, bước 3 lược đồ + kho ván, bước 4 nén + đối soát, bước 5 host trên cổng Dual
+
+- **Bước 2 — khung** (`Platform.Protocol/Qilin`: `QilinWire`, `QilinFrames`): 15 test khung, chuỗi vàng ASCII.
+  - Đột biến: `qP` → `qp` ⇒ 1 đỏ.
+  - Lịch sử cược (1954) của ván đã hoàn: `ew` và `rs` là `""` (client đọc là "không có", không hiện kết quả, không hiện tiền).
+- **Bước 3 — V290** (`20261106120000_Qilin`) **+ `QilinRoundStore`** (khuôn Sun Rồng: mỗi lệnh cược một giao dịch, ký quỹ ván 68, tham chiếu 26):
+  - 🔴 Kết quả gieo lúc đóng: trước `1→2` hàng ván không có xúc xắc, ô dừng, ngọc (`ck_qilin_round_thrown`). Không có gì để lộ trước lúc mở.
+  - Chuỗi vị trí: ván mới mở ở `coalesce(end_position, start_position)` của ván mới nhất (ván đầu: ô 1). Trigger `BEFORE INSERT` chỉ
+    khẳng định điều đó (không ghi gì). Lúc đóng, ghi lần gieo có điều kiện `start_position` không đổi.
+  - Ván thường không bao giờ ra ba viên giống nhau (CHECK + kho từ chối), để dành cho lần nổ hũ (bước 8).
+  - Test: 11 lược đồ, 24 kho, 11 đua song song.
+  - Đột biến: M4 bỏ `ck_qilin_round_thrown` ⇒ 2 đỏ · M5 đóng không có điều kiện `status = 1` ⇒ 1 · M6 cược bỏ đồng hồ DB ⇒ 1 ·
+    M7 trần cược ×10 ⇒ 1 · M8 quyết toán bằng lần gieo mới ⇒ 2 · M9 bỏ qua vị trí bắt đầu ⇒ 3. Khôi phục: xanh.
+- **Bước 4 — V291** (`20261106121000_QilinCompaction`):
+  - Năm hàm P7b dùng chung chép từ **V231** (Sun Rồng, mốc EF cao nhất trên `origin/main` lúc làm), chỉ thêm nhánh Qilin.
+  - Đối soát: 8 phép `Qilin*` thêm vào **cuối** enum `ReconciliationCheck`, có phép chuỗi vị trí (ván sau bắt đầu ở ô ván trước dừng).
+    12 test đối soát.
+  - Nén: 1 test, chứng minh chuỗi vị trí sống qua nén (ván mới nhất không bao giờ bị nén).
+- **Bước 5 — host** (`Platform.GameHost/Games/Qilin`: `QilinGame`, `QilinDriver`, `QilinWatcher`, `QilinNarrator`, `QilinCommands`,
+  `AddQilin()`): `IDualGame` mới trên zone `ShakeDisk`, không đụng mã Dual hay Realtime.
+  - Người kể chạy trên mọi host, chỉ đọc DB ⇒ 907 chỉ đi sau khi lần đóng đã commit.
+  - Test: 5 bài cổng đầu–cuối (MessagePack + JSON; bài chính quét mọi khung trước 907, không được có `resultDice`/`dice`/`qP`/`qM`),
+    5 bài driver (giết host lúc nhận cược, trước lúc đóng không ai giữ quyền lái, lúc kỳ lân đang đi, rút êm không ai nhận).
+  - M10 (người kể lộ kết quả trước lúc đóng) không áp dụng: không có lần gieo nào trong DB trước lúc đóng, M4 đã chứng minh CHECK kêu.
+- **Tệp dùng chung (chỉ thêm dòng):** `Platform.slnx`, `LedgerPrimitives`, `LedgerCompactor`, `GameSwitches`, `Platform.Infrastructure.csproj`,
+  `LedgerReconciler` (+ `.Compaction`), `ReconciliationReport`, `Program.cs` (GameHost), `Platform.GameHost.Tests.csproj` (liên kết
+  `QilinWorld`), `DependencyRulesTests`, `GameRulesPurityTests`, `CompactionWorld`, `LedgerCompactionTests`, `CardTableSchemaTests`,
+  `GameSwitchTests`, `GameStatusCoverageTests`, `LiveMigrationTests`.
+- **Cạm bẫy:**
+  - Bài cổng có thể gặp ván thứ hai trước ván đầu ⇒ kỳ vọng tính từ `StartPosition` thật của ván, không ghi cứng ô 1.
+  - Công tắc đóng: vào game nhận `1950`, `100`, rồi `369`, không có `202`.
+
 ## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
 
 - **Yêu cầu của chủ dự án:** "Gộp và deploy hũ Keno luôn". Nhánh `game/keno` `bbcdacc`: bước I `f5a6f28` + tài liệu.

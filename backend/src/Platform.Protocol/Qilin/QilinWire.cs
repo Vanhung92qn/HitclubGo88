@@ -118,10 +118,12 @@ public sealed record QilinPlayerBets(long PlayerId, string DisplayName, long Gol
 /// <summary>A player PAYOUT pays: its gold once settled, and what the round gave it back, stake (and jackpot share) included.</summary>
 public readonly record struct QilinPayee(long PlayerId, string DisplayName, long Gold, long Returned);
 
-/// <summary>One settled round of a player's bet history (1954).</summary>
-/// <param name="Net">What the round gave back less what the player staked: negative for a loss.</param>
+/// <summary>One round of a player's bet history (1954): settled, or refunded (no stop: no gate, nothing shown for its result).</summary>
+/// <param name="Net">What the round gave back less what the player staked: negative for a loss, 0 for a refund.</param>
+/// <param name="Colour">The stop's colour gate (2..6); null for a refunded round.</param>
+/// <param name="Parity">The stop's parity gate (0/1); null for a refunded round.</param>
 public sealed record QilinHistoryItem(
-    long RoundNumber, long BetAtUnixMilliseconds, IReadOnlyList<QilinStake> Stakes, long Net, int Colour, int Parity);
+    long RoundNumber, long BetAtUnixMilliseconds, IReadOnlyList<QilinStake> Stakes, long Net, int? Colour, int? Parity);
 
 /// <summary>One pop of the jackpot as the history shows it (1963): when, the pool, the three gems, the largest shares first.</summary>
 public sealed record QilinJackpotPopShown(DateTimeOffset At, long Amount, IReadOnlyList<int> Gems, IReadOnlyList<QilinJackpotWinnerShown> Winners);
