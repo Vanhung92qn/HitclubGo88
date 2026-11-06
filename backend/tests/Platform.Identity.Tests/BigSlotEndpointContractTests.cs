@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Games.Slots;
+using Games.Slots.Avenger;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
 using Games.Slots.ThuyCung;
@@ -57,6 +58,20 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
 
     /// <summary>Nothing on any line.</summary>
     private static readonly short[] TcBlank = [2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 2, 3, 4, 2, 3];
+
+    // Avenger's grids. The rows hold Groot, Ant-Man, Hammer, Groot, Ant-Man: no line through them runs past its first reel.
+
+    /// <summary>Four gauntlets: the six stones at rate ×1, nothing on a line.</summary>
+    private static readonly short[] AvGauntlets = [13, 7, 8, 6, 7, 6, 7, 13, 6, 7, 6, 13, 8, 6, 13];
+
+    /// <summary>Three free spin symbols: five free spins.</summary>
+    private static readonly short[] AvThreeFree = [14, 7, 8, 6, 7, 6, 7, 14, 6, 7, 6, 7, 8, 6, 14];
+
+    /// <summary>Captain Marvel covering reel 2: Shield five on line 1, the top row (×150), and three on lid 7 and 15 (×5).</summary>
+    private static readonly short[] AvShields = [6, 0, 8, 6, 7, 6, 0, 8, 6, 7, 9, 0, 9, 9, 9];
+
+    /// <summary>Jackpot · Wild · Jackpot · Wild · Jackpot on the top row: the pop, on lid 0.</summary>
+    private static readonly short[] AvPop = [6, 0, 8, 1, 7, 6, 0, 8, 1, 7, 2, 0, 2, 1, 2];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -294,6 +309,63 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(net, rows[2].GetProperty("exchangeValue").GetInt64());
     }
 
+    [Fact]
+    public async Task Avengers_history_its_pops_and_the_profiles_tell_its_spins_free_spins_and_stone_rounds()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var client = api.CreateClient();
+        var access = await SignUpAsync(client, "avhist01");
+        var world = await WorldAsync(api, "avhist01");
+
+        var stones = await world.SpinAsync(AvengerMachine.Gid, 100, TwentyLines, AvGauntlets);
+        var frees = await world.SpinAsync(AvengerMachine.Gid, 100, TwentyLines, AvThreeFree);
+        // A free spin, on the 20 lines that won it: three lines of Shield across Captain Marvel's covered reel.
+        var free = await world.SpinAsync(AvengerMachine.Gid, 100, TwentyLines, AvShields);
+        // The pop at another stake, paid: the pool's seed and 1% of the spin's 20,000.
+        var pop = await world.SpinAsync(AvengerMachine.Gid, 1_000, TwentyLines, AvPop);
+        var bonus = await api.Db.ScalarAsync<long>($"SELECT bonus_won FROM game.slot_spin WHERE id = {stones}");
+        Assert.InRange(bonus, 300, 4_800);
+
+        // The bet history (DiabloBetHistoryView.ts:84-120): betting the line's stake, totalBet what left the wallet, 20 lines, money
+        // the whole spin, the symbols as in sbs - the covered reel with them - and the lines it paid, the pop's among them.
+        using var page = JsonDocument.Parse(await GetAsync(client, History(AvengerMachine.Gid, 0), access));
+        var data = page.RootElement.GetProperty("data");
+        Assert.Equal(4, data.GetProperty("count").GetInt64());
+        var items = data.GetProperty("items");
+        Assert.Equal((pop, 1_000L, 20_000L, 20, 5_000_200L), Row(items[0]));
+        Assert.Equal(AvPop, SymbolsOf(items[0]));
+        Assert.Equal("""[{"id":0}]""", items[0].GetProperty("payoutLines").GetRawText());
+        Assert.Equal((free, 100L, 0L, 20, 16_000L), Row(items[1]));
+        Assert.Equal(AvShields, SymbolsOf(items[1]));
+        Assert.Equal("""[{"id":0},{"id":7},{"id":15}]""", items[1].GetProperty("payoutLines").GetRawText());
+        Assert.Equal((frees, 100L, 2_000L, 20, 0L), Row(items[2]));
+        Assert.Equal("[]", items[2].GetProperty("payoutLines").GetRawText());
+        Assert.Equal((stones, 100L, 2_000L, 20, bonus), Row(items[3]));
+        Assert.Equal(AvGauntlets, SymbolsOf(items[3]));
+
+        // "Lịch Sử Hũ" (DiabloJackpotHistoryView.ts:70-98): the pop, the pool it took, "Nổ Hũ".
+        using var pops = JsonDocument.Parse(await GetAsync(client, Pops(AvengerMachine.Gid, 0), access));
+        var popped = pops.RootElement.GetProperty("data");
+        Assert.Equal(1, popped.GetProperty("count").GetInt64());
+        var row = popped.GetProperty("items")[0];
+        Assert.Equal(("avhist01x", 1_000L, 5_000_200L, "Nổ Hũ"), (row.GetProperty("displayName").GetString(), row.GetProperty("betting").GetInt64(), row.GetProperty("money").GetInt64(), row.GetProperty("description").GetString()));
+
+        // The profile's game history, in the history's own words, "Avenger" and its code AV (AV13).
+        using var profile = JsonDocument.Parse(await GetAsync(client, "/gw/sa/?command=fetch-user-transaction3&limit=10&skip=0&assetName=gold", access));
+        var rows = profile.RootElement.GetProperty("data").GetProperty("items");
+        Assert.True(rows.GetArrayLength() >= 4);
+        Assert.All(rows.EnumerateArray().Take(4), item => Assert.Equal("Avenger", item.GetProperty("serviceName").GetString()));
+        Assert.Equal($"#AV{pop} - Cược 20,000, Kết quả : Nổ Hũ, Thắng 4,980,200", rows[0].GetProperty("description").GetString());
+        Assert.Equal(4_980_200, rows[0].GetProperty("exchangeValue").GetInt64());
+        Assert.Equal($"#AV{free} - Quay miễn phí, Kết quả : 3 dòng, Thắng 16,000", rows[1].GetProperty("description").GetString());
+        Assert.Equal($"#AV{frees} - Cược 2,000, Kết quả : 0 dòng, +5 lượt miễn phí, Thua 2,000", rows[2].GetProperty("description").GetString());
+        var net = bonus - 2_000;
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"#AV{stones} - Cược 2,000, Kết quả : 0 dòng, vòng thưởng, {(net > 0 ? "Thắng" : "Thua")} {Math.Abs(net):#,0}"),
+            rows[3].GetProperty("description").GetString());
+        Assert.Equal(net, rows[3].GetProperty("exchangeValue").GetInt64());
+    }
+
     /// <summary>A bet history row: sessionId, betting, totalBet, numLines, money.</summary>
     private static (long, long, long, int, long) Row(JsonElement item) => (
         item.GetProperty("sessionId").GetInt64(),
@@ -309,7 +381,7 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
     private static async Task<SpinWorld> WorldAsync(ApiOverDatabase api, string username)
     {
         var switches = new GameSwitchStore(api.Db.App);
-        foreach (var game in new[] { ThanTaiMachine.Gid, ThuyCungMachine.Gid, MiniPokerMachine.Gid })
+        foreach (var game in new[] { ThanTaiMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, MiniPokerMachine.Gid })
         {
             await switches.SetAsync(game, open: true, "the tests", null, Ct);
         }

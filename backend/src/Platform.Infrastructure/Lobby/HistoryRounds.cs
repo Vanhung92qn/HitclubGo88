@@ -806,6 +806,7 @@ internal static class HistoryWords
         219 => "Dragon Ball",
         204 => "Thần Tài",  // the project's name for the big slot; the client has none in text either
         205 => "Thủy Cung",  // the same: its bundle is slot_thuycung
+        218 => "Avenger",    // the same: its bundle is slot_avenger (AV13)
         _ => "Game bài",
     };
 
@@ -819,6 +820,7 @@ internal static class HistoryWords
         202 => "KC",
         204 => "TT",
         205 => "TC",
+        218 => "AV",
         _ => "DB",
     };
 

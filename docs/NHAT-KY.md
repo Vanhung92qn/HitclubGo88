@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn D6: REST Avenger — lịch sử cược, lịch sử hũ, lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:** `HistoryWords` thêm 218: tên **"Avenger"**, mã **`AV`** (AV13). Lịch sử cược và lịch sử hũ dùng nguyên kho của họ
+  (`SlotHistoryStore`): `money` = `won + bonus_won + jackpot_won` (= `mX`), `totalBet` = 0 ở lượt miễn phí, `numLines` = số dòng của lượt, `symbols` =
+  lưới đã phủ, `payoutLines` = các `lid` đã trả (dòng nổ trong đó); hũ "Nổ Hũ" từ `AvengerMachine.Describe`. Không có xếp hạng (client không gọi).
+- **Bài mới** `BigSlotEndpointContractTests` (API thật, PG thật): vòng đá, 3 Free, một lượt miễn phí (cột Wild phủ trả ba dòng 16.000), nổ ở mức
+  1.000:
+  - Lịch sử cược đúng từng hàng, mới nhất trước: nổ trả 5.000.200 với `payoutLines` `[{id:0}]`; lượt miễn phí `totalBet` 0, 20 dòng, `[{0},{7},{15}]`.
+  - "Lịch Sử Hũ": một dòng, tên, mức 1.000, 5.000.200, "Nổ Hũ".
+  - Lịch sử hồ sơ: "Avenger", `#AV…` — "Kết quả : Nổ Hũ, Thắng 4,980,200" · "Quay miễn phí, … 3 dòng, Thắng 16,000" ·
+    "… 0 dòng, +5 lượt miễn phí, Thua 2,000" · "… 0 dòng, vòng thưởng, …".
+- **Kiểm:** bài mới 1/1; cả lớp `BigSlotEndpointContractTests` 7/7 (`WorldAsync` giờ mở cả 218).
+- **Chờ chủ dự án:** mã `AV` trùng tiền tố mã ván của Aviator / Sun Phụng (gid 506, `HistoryRounds.cs` dòng `"AV" + gn`) — khảo sát AV13 bỏ sót.
+  Hai dòng vẫn phân biệt được bằng `serviceName`, nhưng cùng tiền tố `#AV`. Đề xuất đổi Avenger sang `AG`; đang giữ `AV` như đã duyệt.
+
+---
+
 ## 2026-11-06 — Slot lớn D5: khung dây Avenger (nhánh `game/bigslot`)
 
 - **Việc:** `Avenger/AvengerWire` (khuôn Thủy Cung, không X2) vào `SlotWires.All`. Khung chung của họ (`BigSlotFrames`) đã đủ cho client Avenger
