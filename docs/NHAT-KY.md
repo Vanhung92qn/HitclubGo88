@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; bước 1 luật thuần — lá bài, tròn bài, ù hợp lệ
+## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; luật thuần bước 1 (lá, tròn bài, ù) và bước 2 (cước, xướng, điểm)
 
 - **Duyệt:** chủ dự án "duyệt theo đề xuất" cả 16 câu của `THIET-KE-CHAN.md` §13 — kiến trúc A (DB là nguồn sự thật, khuôn Xì Hoàng
   Gia: không dùng khung P6 vì `/socket.io/` đi tới bất kỳ màu gamehost còn bàn P6 sống trong RAM một slot), bảng 24 cước, 17 lỗi bắt báo
@@ -21,6 +21,16 @@ Mục mới nhất ở trên cùng.
 - **Đột biến:** "≥ 6 chắn" → "≥ 5" ⇒ 4 bài đỏ (sau khi sửa bài vét cạn tự giữ số 6 — bản đầu đọc hằng số của chính mã nên không đỏ: bài
   học, phép kiểm phải phát biểu lại luật, không mượn mã đang kiểm).
 - `Platform.slnx` (+2 dòng), `DependencyRulesTests` / `GameRulesPurityTests` (+1 dòng mỗi tệp, 7/7 xanh).
+- **Bước 2 — cước, xướng, điểm** (`Pattern.cs`, `PatternTally.cs`, `WinPatterns.cs`): 23 cước mang mã client, điểm/dịch theo ảnh (hai
+  cước 30 điểm: dịch 27, Q2). Bộ máy ván (bước 3) sẽ dựng `WinContext` (tay, lá ù, nhóm đã hạ — cặp ăn / bộ chíu, cách ù: lá bốc / chíu ù
+  / lúc chia, cờ Trì, Địa, Thông, số lần chíu, Thiên Khai, Phá Thiên); `WinPatterns.Readings` đọc cước theo **từng cách xếp thắng** (một tay
+  có thể có nhiều cách đọc, vd. ba lá Tam + chắn Tam Văn tách được thành hai cạ ⇒ thêm cách đọc Bạch Thủ), `Judge` chấm lời xướng: đúng nếu
+  vừa **một** cách đọc (không xướng thừa, Suông đứng riêng, đủ cước bắt buộc trừ Thiên Ù Bạch Thủ và Hoa/Nhà/Cá thay Bạch Thủ), im lặng =
+  `Silent` (Q9). Điểm = cước cao nhất + dịch các cước còn lại; có Hoa/Nhà/Cá thì Bạch Thủ, Trì đi kèm không tính.
+  Định nghĩa đã chọn (ghi để soát): Thiên Khai đếm bộ tứ lúc chia **còn giữ đủ 4 lá** khi ù; Chíu đếm lần chíu trước khi ù (chíu ù không
+  tính); Cá Lội / Hoa Rơi = một **cặp đã ăn** có Ngũ Vạn; Nhà Lầu / Ngư Ông = chắn **trên tay** (không phải đã ăn); Ù Bòn = đã ăn đúng
+  một chắn mặt F, ù lá F ghép chắn với lá F trên tay. Test: 17 bài (mỗi cước một tay dựng theo ảnh, ví dụ 1, 3, 5 của ảnh tính tiền ra
+  6 / 13 / 29 điểm, các luật xướng).
 
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
 
