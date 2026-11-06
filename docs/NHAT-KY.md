@@ -352,7 +352,8 @@ Mục mới nhất ở trên cùng.
 - **Bước 6 — sảnh:**
   - "Lịch sử chơi": một ván đã quyết toán là một dòng `#KL<gn> - Đặt Chẵn(1,000), Đỏ(2,000), Lam(10,000), Kết quả : Lam, Chẵn, Thắng …`
     (cửa theo chữ của ảnh hướng dẫn; kết quả là màu rồi chẵn/lẻ của ô dừng, thêm `bộ ba` khi xúc xắc ra bộ ba). Ván hoàn không có dòng.
-    Dịch vụ `Kỳ Lân`: tên của dự án, sảnh và client không có chữ nào cho game này. `GameHistoryTests` 51/51.
+    Dịch vụ `Sun Lân`: tên game trong ảnh hướng dẫn của client (như `Sun Rồng`, `Sun Phụng`); chữ của client không có tên này.
+    `GameHistoryTests` 51/51.
   - Dockerfile `COPY` `Games.Qilin`: `tools/test_service_tags.py` 14/14; bỏ dòng thì đỏ ở Platform.Api và Platform.GameHost, khôi phục xanh.
   - game-status và công tắc đã có từ bước 3. game-probe tự hỏi DB, không cần gì: quãng dài nhất của Kỳ Lân (đóng → quyết toán 13,5 s,
     quyết toán → ván sau ≤ 9 s) dưới 30 s của nó.

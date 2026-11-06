@@ -752,7 +752,7 @@ internal static class HistoryWords
         507 => "Rồng Hổ",
         506 => "Sun Phụng",
         501 => "Sun Rồng",   // the lobby's own name for the game (deploy/client/available-games.json, gameDisplayName)
-        508 => "Kỳ Lân",    // the project's name for the game: neither the lobby nor the client has one in text
+        508 => "Sun Lân",   // the game's own name in its rules picture (qilin_game/sprites/huongdan.png); none in the client's text
         420 => "Baccarat",
         206 => "Trên Dưới",
         427 => "Roulette",

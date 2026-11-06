@@ -233,8 +233,8 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
         Assert.Equal(132_000, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(
             [
-                ("Kỳ Lân", $"#KL{triple.Gn} - Đặt Đỏ(2,000), Kết quả : Đỏ, Lẻ, bộ ba, Thắng 13,000", 13_000L, 132_000L),
-                ("Kỳ Lân", $"#KL{round.Gn} - Đặt Chẵn(1,000), Đỏ(2,000), Lam(10,000), Kết quả : Lam, Chẵn, Thắng 19,000", 19_000L, 119_000L),
+                ("Sun Lân", $"#KL{triple.Gn} - Đặt Đỏ(2,000), Kết quả : Đỏ, Lẻ, bộ ba, Thắng 13,000", 13_000L, 132_000L),
+                ("Sun Lân", $"#KL{round.Gn} - Đặt Chẵn(1,000), Đỏ(2,000), Lam(10,000), Kết quả : Lam, Chẵn, Thắng 19,000", 19_000L, 119_000L),
             ],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
