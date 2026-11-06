@@ -19,6 +19,7 @@
     <ProjectReference Include="..\Games.XocDia\Games.XocDia.csproj" />
     <ProjectReference Include="..\Games.RongHo\Games.RongHo.csproj" />
     <ProjectReference Include="..\Games.Aviator\Games.Aviator.csproj" />
+    <ProjectReference Include="..\Games.SunRong\Games.SunRong.csproj" />
     <ProjectReference Include="..\Games.LoDe\Games.LoDe.csproj" />
     <ProjectReference Include="..\Games.Baccarat\Games.Baccarat.csproj" />
     <ProjectReference Include="..\Games.Slots\Games.Slots.csproj" />

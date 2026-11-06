@@ -104,7 +104,9 @@ public sealed class ThanTaiMachine : ISlotMachine
 
     public IReadOnlyList<IReadOnlyList<int>> Lines => TheLines;
 
-    public PickBonus Bonus => LuckyCatTreasure;
+    // Typed as the interface's own: a property of another type would not implement it, and the interface's default (none)
+    // would answer instead, silently.
+    public ISlotBonus Bonus => LuckyCatTreasure;
 
     public Gamble Gamble => X2;
 

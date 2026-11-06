@@ -266,7 +266,7 @@ public sealed class KenoFramesTests
     [Fact]
     public void No_frame_before_phase_3_can_carry_the_result()
     {
-        string[] result = ["br", "gwr", "bnw", "nwr", "sw", "lbr", "brs", "nrs", "pwr", "prd", "wam", "tam", "jpd"];
+        string[] result = ["br", "gwr", "bnw", "nwr", "sw", "lbr", "brs", "nrs", "pwr", "prd", "wam", "tam", "jpd", "jpw", "jpn", "jpp"];
         var me = Me();
         JsonObject[] early =
         [
@@ -297,6 +297,7 @@ public sealed class KenoFramesTests
             nameof(KenoFrames.TicketHits), nameof(KenoFrames.WinningTickets), nameof(KenoFrames.BoxResults), nameof(KenoFrames.TicketResults),
             nameof(KenoFrames.TableNet), nameof(KenoFrames.Payouts), nameof(KenoFrames.PlayerWins), nameof(KenoFrames.ShowResult),
             nameof(KenoFrames.Finish), nameof(KenoFrames.PlayerInShowResult), nameof(KenoFrames.PlayerInFinish),
+            nameof(KenoFrames.JackpotTickets), nameof(KenoFrames.JackpotWon), nameof(KenoFrames.JackpotNumbers), nameof(KenoFrames.JackpotWinners),
         ];
         var takers = typeof(KenoFrames).GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(method => method.GetParameters().Any(parameter => HoldsAResult(parameter.ParameterType)))
@@ -316,9 +317,117 @@ public sealed class KenoFramesTests
 
         static bool HoldsAResult(Type type) =>
             type == typeof(KenoReveal) || type == typeof(KenoRoundWins) || type == typeof(KenoPlayerWins) || type == typeof(KenoGateWin)
-            || type == typeof(KenoTicketWin) || type == typeof(KenoSureWin)
+            || type == typeof(KenoTicketWin) || type == typeof(KenoSureWin) || type == typeof(KenoJackpotPop) || type == typeof(KenoJackpotShown)
+            || type == typeof(KenoJackpotWinner)
             || type.GetGenericArguments().Any(HoldsAResult) || (type.IsArray && HoldsAResult(type.GetElementType()!));
     }
+
+    /// <summary>
+    /// The jackpots (docs/HOP-DONG-KENO.md §9): <c>ja</c> on the table's frames, whole coins, "6:…,8:…" (GW:1092-1104); <c>jpd</c> with the result, each
+    /// of the recipient's tickets that won one with its tier (GW:1178-1191); on <c>pfe</c> the recipient's share and its ticket's numbers — both or
+    /// neither: the jackpot's screen needs the two (GW:697-707) —, the notice of every name best first, "tier|name:hundredths:avatar;…" (GW:1120-1144),
+    /// and the meters after the round. Worked out by hand: An's ticket 3 of six numbers, all drawn, won a fifth of 65,730,009.
+    /// </summary>
+    [Fact]
+    public void The_jackpots_are_told_as_the_client_reads_them()
+    {
+        var before = new KenoJackpotMeters(52_584_000, 500_000_000);
+        Assert.Equal("6:52584000,8:500000000", KenoFrames.TableUpdate(State(phase: 1, starts: 5_000, end: 36_000) with { Jackpots = before })["ja"]!.GetValue<string>());
+        Assert.False(KenoFrames.TableUpdate(State(phase: 1, starts: 5_000, end: 36_000)).ContainsKey("ja"));
+        Assert.Equal("6:52584000,8:500000000", KenoFrames.Table(State(phase: 1, starts: 5_000, end: 36_000) with { Jackpots = before }, Facts, Board)["ja"]!.GetValue<string>());
+
+        var anWon = AnWins with { Tickets = [.. AnWins.Tickets, new KenoTicketWin(3, [3, 7, 11, 15, 19, 22], 4, 30_000, 0, Jackpot: 6)] };
+        var wins = Wins with { Players = new Dictionary<long, KenoPlayerWins>(Wins.Players) { [504] = anWon } };
+        Assert.Equal("3:6", KenoFrames.ShowResult(9, 121, 39_000, 61_000, Reveal, anWon)["jpd"]!.GetValue<string>());
+        Assert.False(KenoFrames.ShowResult(9, 121, 39_000, 61_000, Reveal, AnWins).ContainsKey("jpd"));
+
+        var an = new KenoJackpotWinner(504, "an", "avatar_03", 13_146_002, [3, 7, 11, 15, 19, 22]);
+        var name = new KenoJackpotWinner(9001, "Thu: Trang", "avatar_12", 52_584_007, [3, 7, 11, 15, 19, 22]);
+        var jackpot = new KenoJackpotShown(
+            new KenoJackpotMeters(50_000_000, 500_000_600),
+            new KenoJackpotPop(6, [name, an], new Dictionary<long, KenoJackpotWinner> { [504] = an }));
+        var pfe = KenoFrames.Finish(10, 121, KenoWire.TableId, 61_000, 69_000, Reveal, wins, 504, jackpot);
+
+        Assert.Equal("3:6", pfe["jpd"]!.GetValue<string>());
+        // 131460.02 × 100 is 13146001.999999998: written so that it comes back 13,146,002.
+        var jpw = pfe["jpw"]!.GetValue<string>();
+        Assert.StartsWith("6:131460.02", jpw, StringComparison.Ordinal);
+        Assert.Equal(13_146_002, ClientCoins(jpw.Split(':')[1]));
+        Assert.Equal("3,7,11,15,19,22", pfe["jpn"]!.GetValue<string>());
+        // The name's ":" would split it; 525840.07 × 100 is 52584006.99999999 in a double: one more digit, far below a coin, brings it back.
+        var jpp = pfe["jpp"]!.GetValue<string>();
+        Assert.StartsWith("6|Thu  Trang:525840.07", jpp, StringComparison.Ordinal);
+        var amounts = jpp.Split('|')[1].Split(';').Select(entry => entry.Split(':')).ToList();
+        Assert.Equal([("Thu  Trang", 52_584_007L, "avatar_12"), ("an", 13_146_002L, "avatar_03")], amounts.Select(entry => (entry[0], ClientCoins(entry[1]), entry[2])));
+        Assert.Equal("6:50000000,8:500000600", pfe["ja"]!.GetValue<string>());
+        // Its own line: wam without the jackpot (the client adds jpw to it, GW:796-803).
+        Assert.Equal(166_950, pfe["wam"]!.GetValue<long>());
+
+        // Binh shares nothing: the notice and the meters, no jpw, no jpn.
+        var binh = KenoFrames.Finish(10, 121, KenoWire.TableId, 61_000, 69_000, Reveal, wins, 77, jackpot);
+        Assert.False(binh.ContainsKey("jpw") || binh.ContainsKey("jpn") || binh.ContainsKey("jpd"));
+        Assert.Equal(jpp, binh["jpp"]!.GetValue<string>());
+
+        // A join in phase 4: its share in its own line and the meters; the screen and the notice are pfe's alone.
+        var row = KenoFrames.PlayerInFinish(Me(), 61_000, 69_000, Reveal, wins, jackpot);
+        Assert.Equal((jpw, "6:50000000,8:500000600", "3:6"), (row["jpw"]!.GetValue<string>(), row["ja"]!.GetValue<string>(), row["jpd"]!.GetValue<string>()));
+        Assert.False(row.ContainsKey("jpp") || row.ContainsKey("jpn"));
+
+        // Off: none of it.
+        var off = KenoFrames.Finish(10, 121, KenoWire.TableId, 61_000, 69_000, Reveal, Wins, 504);
+        Assert.Empty(FrameAssert.Keys(off).Intersect(["ja", "jpw", "jpn", "jpp"]));
+    }
+
+    /// <summary>
+    /// A jackpot's share is any whole number of coins: written in hundredths, the client's 100 × Number(…) floored (BTCommons.ts convertNumberToK) must
+    /// give it back exactly — plain two decimals do not (52,584,007 comes back 52,584,006).
+    /// </summary>
+    [Fact]
+    public void A_shares_hundredths_come_back_to_the_exact_coin()
+    {
+        Assert.Equal(52_584_006, ClientCoins(KenoFrames.Hundredths(52_584_007)));
+        var random = new Random(415);
+        var checkedShares = 0;
+        foreach (var coins in Enumerable.Range(0, 200_000).Select(_ => random.NextInt64(1, 9_000_000_000_000)).Concat([1L, 99L, 100L, 52_584_007L, 9_007_199_254_740_991L]))
+        {
+            Assert.Equal(coins, ClientCoins(KenoFrames.ExactHundredths(coins)));
+            checkedShares++;
+        }
+
+        Assert.Equal(200_005, checkedShares);
+        Assert.Equal("19.5", KenoFrames.ExactHundredths(1_950));
+        Assert.Equal("1000", KenoFrames.ExactHundredths(100_000));
+    }
+
+    /// <summary>
+    /// PopupHistoryJP3995.ts:233-282: {total, data[]} off the answer itself; a row's time (epoch ms), gn, jpAmt and winAmt (whole coins), jpType MAJOR for
+    /// JP6 and GRAND for JP8, the round's ten balls, each winner with its ticket's numbers (required) and isCU for the caller. A fifth row throws there.
+    /// </summary>
+    [Fact]
+    public void The_jackpot_history_is_written_as_the_popup_reads_it()
+    {
+        var body = KenoRestBodies.JackpotHistory(
+            5,
+            [
+                new KenoJackpotHistoryRow(1_762_400_000_000, 121, 65_730_009, 6, [38, 3, 26, 7, 11, 34, 15, 19, 22, 30],
+                    [new KenoJackpotHistoryWinner(9001, "Thu Trang", 52_584_007, [3, 7, 11, 15, 19, 22]), new KenoJackpotHistoryWinner(504, "an", 13_146_002, [3, 7, 11, 15, 19, 22])]),
+                new KenoJackpotHistoryRow(1_762_300_000_000, 98, 500_000_600, 8, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    [new KenoJackpotHistoryWinner(9002, "Hoang Nam", 500_000_600, [1, 2, 3, 4, 5, 6, 7, 8])]),
+            ],
+            504);
+
+        Assert.Equal(
+            """
+            {"total":5,"data":[{"time":1762400000000,"gn":"#121","jpAmt":65730009,"jpType":"MAJOR","extDt":{"result":"38,3,26,7,11,34,15,19,22,30"},"pl":[{"dn":"Thu Trang","winAmt":52584007,"isCU":false,"extDt":{"betNumbers":["3,7,11,15,19,22"]}},{"dn":"an","winAmt":13146002,"isCU":true,"extDt":{"betNumbers":["3,7,11,15,19,22"]}}]},{"time":1762300000000,"gn":"#98","jpAmt":500000600,"jpType":"GRAND","extDt":{"result":"1,2,3,4,5,6,7,8,9,10"},"pl":[{"dn":"Hoang Nam","winAmt":500000600,"isCU":false,"extDt":{"betNumbers":["1,2,3,4,5,6,7,8"]}}]}]}
+            """,
+            body.ToJsonString());
+        Assert.Throws<ArgumentException>(() => KenoRestBodies.JackpotHistory(5, [.. Enumerable.Repeat(new KenoJackpotHistoryRow(1, 1, 1, 6, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], []), 5)], 504));
+        Assert.Throws<ArgumentException>(() => KenoRestBodies.JackpotHistory(1, [new KenoJackpotHistoryRow(1, 1, 1, 6, [1, 2, 3], [])], 504));
+        Assert.Equal("""{"total":0,"data":[]}""", KenoRestBodies.NoJackpotHistory().ToJsonString());
+    }
+
+    // What the client makes of a hundredths figure: 100 × Number(text), floored.
+    private static long ClientCoins(string hundredths) => (long)Math.Floor(100 * double.Parse(hundredths, CultureInfo.InvariantCulture));
 
     /// <summary>
     /// The client turns every hundredths figure back into coins with a plain <c>100 * Number(…)</c> (BW:51; GW:727, 783, 1152): exact for every

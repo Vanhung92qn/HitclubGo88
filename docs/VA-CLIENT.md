@@ -411,6 +411,50 @@ Build: worktree `H:\client-xeng` (nhánh `xeng/client` trên `aviator/crash-rate
   - `assets/cc30-xeng-3985/index.d9a0c.js` trên `https://varder4.online` trùng sha256 với bản build (`99ca3535…`) và có `LIMIT_CHAT_MONEY:-1`.
   - Công tắc 404 vẫn đóng tới khi chủ dự án mở.
 
+## Thủy Cung — vá client #26: bảng tổng "Kho báu" nhân hệ số cuối server gửi (2026-11-06, nhánh `bigslot/client` = `169d7580` trên `064f9f2f` — phát hành 2026-11-06: `b97cd339d17d2c55 → f58d306fe79d0b6c`; client `main` tua tới `169d7580`)
+
+Chủ dự án duyệt `THIET-KE-SLOT-LON.md` §16.4 cách A ("sửa luôn", 2026-11-06). Người chơi thấy khác: hết 15 s mà còn la bàn chưa mở thì bảng
+"TỪ KHO BÁU VỪA RỒI" giờ in đúng tiền nhận (trước: chỉ nhân các la bàn đã mở — tật `HOP-DONG-SLOT-LON.md` §14 mục 10, soát C9).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `169d7580` | `assets/slot_thuycung/_restored_scripts/r000/MIBBonusView.ts:287` (`showTotalWinAfter`, +2 dòng chú thích) | `× e.multiRate` → `× (e.multiRateLast \|\| e.multiRate)` | `multiRate` đếm la bàn **đã mở** (`:206`); hết giờ thì `showTotalWinAfter(0)` (`:270`) ⇒ bảng thiếu. `multiRateLast` là `MG.rate` client đọc ở `:131` mà chưa dùng = 1 + số la bàn của vòng (`TreasureBonus`); khung thiếu `rate` giữ cách cũ. Ví và `mX` vốn đúng | Bundle `assets/slot_thuycung/index.f4b58.js` có `multiRateLast\|\|e.multiRate`. **E2E cục bộ** (`e2e/thuycung-local.mjs` → `thuycung-flow.mjs`: client thật, đăng ký, mở Thủy Cung từ sảnh, mức 100 × 20 dòng, lệnh ép 3 chai, **không bấm**, đọc bảng ở `MIBSummaryView.setText`, so `MG.m`, `bonus_won`, ví): bản đang chạy `064f9f2f` **ĐỎ** đúng bước đó (vòng `[0,0,0,-1]`: trả 3.000, bảng in 1.500; 21/22); bản vá **XANH** 14/14 (vòng `[-1,3,0]`: trả 25.000, bảng in 25.000 — bản cũ sẽ in 12.500; ảnh: hệ số trên màn vẫn "1X", 3 vật chưa mở) |
+
+Build: worktree `H:\client-bigslot` (nhánh `bigslot/client` trên `064f9f2f` — bản client đang chạy, vá #25), `library/` chép từ `H:\client-xeng` (cùng commit),
+`tools/build-web.ps1` — 948 s (lần build thử trước đó trên cùng mã: 1.338 s), `build-info.json`: `169d7580`, `dirty: false`; 2 lỗi builder cũ của
+`cc30-xi-hoang-gia` (`cards.plist`). Bản build: `H:\client-bigslot\build\web-mobile`. Lead phát hành.
+
+- **Phát hành (lead, 2026-11-06):** chủ dự án "sửa luôn".
+  - Phát hành chính bản build của làn ở `H:\client-bigslot` (`build-info.json`: `169d7580`, `dirty: false`) bằng `tools/vps.sh client … --without-staging --by owner`.
+  - `assets/slot_thuycung/index.f4b58.js` trên `https://varder4.online` trùng sha256 với bản build (`9339dfee…`) và có `multiRateLast||e.multiRate`.
+  - Sau đó lead mở công tắc 205 (chủ chọn "đợi vá #26").
+
+
+## Sun Rồng — vá client #27: soi cầu khi lịch sử ngắn (2026-11-06, bản vá `861c4f53` + commit ghi số `9c88d5df` trên nhánh `sunrong/client` (từ `064f9f2f`); lead dựng lại trên #26: nhánh `release/sunrong-27` = `9e3fcf69` trên `169d7580` — phát hành 2026-11-06: `f58d306fe79d0b6c → 47af0477ad8f9555`; client `main` tua tới `9e3fcf69`)
+
+Chủ dự án duyệt cùng thiết kế Sun Rồng (2026-11-05, `THIET-KE-SUN-RONG.md` §13 Q8: "vá client 2 chỗ, ẩn ô chưa có kết quả"). Lỗi gốc:
+game mới có ít hơn 12 kết quả (`htr`) ⇒ client ném TypeError (`HOP-DONG-SUN-RONG.md` §8). Đệm `htr` không được (ô trống hiện thành kết
+quả Trắng / Lam giả, §8.1). Người chơi thấy khác: lúc game mới mở, soi cầu chỉ hiện các ván đã có và đầy dần theo từng ván, thay vì màn
+lỗi một phần.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `861c4f53` | `assets/superdragonball/_restored_scripts/r001/SDBLastSoiCau.ts` (`initCau`, sau `var i = t.length - a - 1`) | Ô không có kết quả (`i < 0`) thì `node.active = false` và bỏ qua; ô có kết quả thì `active = true` | Đọc `t[i].result` với `i` âm ⇒ TypeError giữa `1950`: không đặt bánh xe, không số hũ, không chip màn dual (cả `lastSoiCau` lẫn `lastSoiCau_dual`, cùng lớp) | Vào game khi `htr` < 12: không lỗi console, soi cầu chỉ có các ô của kết quả đã có |
+| 2 | `861c4f53` | cùng tệp (`updateCau`, trong `.call` đặt ảnh ô mới) | `a.node.active = true` cho ô nhận kết quả mới nhất | Ô đưa lên đầu là ô cuối — đang ẩn khi lịch sử ngắn ⇒ không có dòng này thì soi cầu không bao giờ đầy | Sau mỗi `1956`: thêm đúng một ô ở đầu |
+| 3 | `861c4f53` | `assets/superdragonball/_restored_scripts/r001/SDBSessionPopup.ts` (`updateCau`) | `resultList[length - 2]` chỉ đọc khi `length >= 2`; ô nhận kết quả mới `node.active = true` | Kết quả đầu tiên của game (`htr` rỗng) ⇒ đọc phần tử `-1` ⇒ TypeError giữa `1956`: không tô nút thắng, không dừng slot hũ | Game mới, ván đầu: bảng phiên có một ô, nút thắng sáng, slot dừng |
+
+Không vá (server tránh): `htr` đúng 108 phần tử (`SDBViewController.ts:552`) — server không bao giờ gửi đúng 108.
+
+Build: CHƯA — lead build và phát hành sau lần deploy gộp Sun Rồng (lead cấp số #27; #26 là vá "Kho báu" của Thủy Cung). Làn không build
+Cocos. Nhánh đã đẩy lên origin của repo client (`sunrong/client`).
+Cách thử sau phát hành: mở game 501 khi DB chưa có ván nào (hoặc < 12 ván) ⇒ vào phòng không lỗi, soi cầu và bảng phiên đầy dần.
+
+- **Phát hành (lead, 2026-11-06):** chủ dự án duyệt gộp Sun Rồng; server `099cd70` lên trước.
+  - Bản build: worktree `H:\client-sr27`, `library/` chép từ `H:\client-bigslot`, `tools/build-web.ps1` 992 s.
+  - `build-info.json`: `9e3fcf69`, `dirty: false`; chỉ 2 lỗi builder cũ của `cc30-xi-hoang-gia` (`cards.plist`).
+  - `assets/superdragonball/index.a7080.js` trên prod trùng sha256 với bản build (`ca8357d6…`), có `node.active=i>=0` và `resultList.length>=2`.
+  - Tệp #26 (`slot_thuycung/index.f4b58.js`) vẫn trùng (`9339dfee…`).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

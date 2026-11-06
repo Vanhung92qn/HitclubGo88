@@ -78,3 +78,15 @@
 .kn-up { color: #2eb872; }
 .kn-down { color: #e0555f; }
 .kn-label { font-size: 10px; padding: 0 5px; border-radius: 4px; background: rgba(127, 127, 127, .22); }
+
+/* The jackpots JP6 / JP8 (V243): two pools side by side, the newest asks under them. */
+.kn-jp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.kn-jp-pool { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #d4a017) 10%, transparent); }
+.kn-jp-name { font-weight: 700; letter-spacing: .04em; }
+.kn-jp-amount { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.kn-jp-go { margin-top: 4px; }
+.kn-jp-asks { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.kn-jp-ask { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: baseline; font-size: .85rem; }
+.kn-jp-ask.s2 b { color: var(--good, #2e9d5b); }
+.kn-jp-ask.s3 b { color: var(--muted, #888); }
+@media (max-width: 640px) { .kn-jp { grid-template-columns: 1fr; } }

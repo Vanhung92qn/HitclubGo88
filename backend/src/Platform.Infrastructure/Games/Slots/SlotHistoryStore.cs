@@ -67,13 +67,19 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
         return (items, count);
     }
 
-    /// <summary>A game's biggest wins, real spins alone (Q9), to <see cref="RankingDepth"/> places; ties by the newer.</summary>
+    /// <summary>
+    /// A game's biggest wins, real spins alone (Q9), to <see cref="RankingDepth"/> places; ties by the newer. A mini slot ranks its
+    /// lines and its pop; a version with a bonus round ranks the whole spin, the round with it, and names the round (TC9).
+    /// </summary>
     public async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadTopAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
     {
-        var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a mini slot.");
+        var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a slot.");
+
+        // Spelled as each index is, so the planner finds it: ix_slot_spin_top (V170) or ix_slot_spin_top_whole (V223).
+        var amount = machine.Bonus is null ? "s.won + s.jackpot_won" : "s.won + s.bonus_won + s.jackpot_won";
         long count;
         await using (var counted = dataSource.CreateCommand(
-            $"SELECT count(*) FROM (SELECT 1 FROM game.slot_spin AS s WHERE s.game_id = $1 AND s.won + s.jackpot_won > 0 LIMIT {RankingDepth}) AS top",
+            $"SELECT count(*) FROM (SELECT 1 FROM game.slot_spin AS s WHERE s.game_id = $1 AND {amount} > 0 LIMIT {RankingDepth}) AS top",
             Statement))
         {
             counted.Parameters.Add(Smallint(gameId));
@@ -83,12 +89,12 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
         var items = new List<SlotRankedSpin>(limit);
         var room = Math.Max(0, Math.Min(limit, RankingDepth - skip));
         await using var command = dataSource.CreateCommand(
-            """
-            SELECT s.stake, p.display_name, s.won + s.jackpot_won, s.symbols, s.jackpot_won > 0, s.created_at
+            $"""
+            SELECT s.stake, p.display_name, {amount}, s.symbols, s.jackpot_won > 0, s.created_at, s.bonus_multiplier IS NOT NULL
               FROM game.slot_spin AS s
               JOIN identity.player AS p ON p.id = s.player_id
-             WHERE s.game_id = $1 AND s.won + s.jackpot_won > 0
-             ORDER BY s.won + s.jackpot_won DESC, s.id DESC
+             WHERE s.game_id = $1 AND {amount} > 0
+             ORDER BY {amount} DESC, s.id DESC
              LIMIT $2 OFFSET $3
             """,
             Statement);
@@ -102,7 +108,7 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
                 reader.GetInt64(0),
                 reader.GetString(1),
                 reader.GetInt64(2),
-                machine.Describe(reader.GetFieldValue<short[]>(3), reader.GetBoolean(4)),
+                machine.Describe(reader.GetFieldValue<short[]>(3), reader.GetBoolean(4), reader.GetBoolean(6)),
                 reader.GetFieldValue<DateTimeOffset>(5)));
         }
 

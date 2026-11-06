@@ -357,8 +357,8 @@ Luật client (HK §9.1): hai hũ, vé 6 trúng 6 ⇒ JP6, vé 8 trúng 8 ⇒ JP
 Thiết kế kỹ thuật chi tiết của hướng được chọn trình riêng trước khi làm bước I (vì chạm lõi chung). Đề xuất số: mầm JP6 50 tr, JP8 500 tr (ảnh luật ~52,6 tr và ~500
 tr), góp 1 % tiền vé 6 số vào JP6, 1 % tiền vé 8 số vào JP8, không trần. `jackpothistory/rng`: `GRAND` = JP8, `MAJOR` = JP6 (HK §7.4).
 
-**Thiết kế kỹ thuật bước I (2026-11-06) — 🟡 CHỜ DUYỆT, chưa code.** Hướng (A) Mô hình A bản 2 đã duyệt (Q4). Câu hỏi còn lại là **cắm hai hũ vào lõi "một hũ mỗi
-game"** thế nào:
+**Thiết kế kỹ thuật bước I (2026-11-06) — ✅ DUYỆT I-1 (chủ dự án 2026-11-06: "Duyệt").** Hướng (A) Mô hình A bản 2 đã duyệt (Q4). Câu hỏi còn lại là **cắm hai hũ
+vào lõi "một hũ mỗi game"** thế nào:
 
 | | (I-1) Hai mã hũ trong lõi có sẵn ✅ đề xuất | (I-2) Thêm cột "bậc" vào lõi |
 |---|---|---|
@@ -383,6 +383,34 @@ làm tròn xuống, phần lẻ theo dư lớn nhất). Ván thường vẫn né
 - **Chốt an toàn:** chỉ chạy khi `Jackpot:Games:415:Enabled` bật **và** đăng ký đóng (như mọi hũ Mô hình A); thiếu ⇒ hũ tắt, ván vẫn né vé hũ.
 - **Việc + kiểm:** V243 (hai dòng hũ, hàm definer nút nổ, quyền), `KenoJackpot` (host), đổi `KenoRoundStore.CloseAsync`/`PayOutAsync` (đường tiền ⇒ test PG: nổ có vé
   thật, gửi lại cùng khoá, chết giữa khoá và quyết toán, hoàn sau khoá; đột biến trên mã tiền mới), khung dây vàng, nút trang admin, client thật nổ JP6 (vé thật và vé ảo).
+
+**Đã làm (bước I, 2026-11-06)** — đúng I-1, khác bản thiết kế ở các điểm ghi rõ dưới đây:
+- **V243** (dấu EF `20261106070000_KenoJackpot`: lead yêu cầu dấu sau mọi dấu prod đã áp): hai dòng `game.jackpot_pool` 4156 / 4158; hàm
+  `game.admin_ask_keno_jackpot(game, tier, by, note)` (chủ `jackpot_asker`; từ chối `gate`/`no_pool`/`closed`/`forced`/`standing` — `standing` cả khi bậc kia đã
+  có lệnh); trigger GAM02 trên `game.jackpot_pop` cho 4156/4158 (cửa = bậc, `results` = đúng 6/8 bi khác nhau, **nằm trọn trong bi của ván**); hai bảng riêng
+  `game.keno_jackpot_round` (10 bi của ván nổ) và `game.keno_jackpot_ticket` (số của vé mỗi người trúng) — lịch sử hũ của client bắt buộc cả hai, lõi không giữ
+  (thêm so với thiết kế: thiết kế chưa tính tới `betNumbers` bắt buộc); `game.keno_admin_table` thêm khối `jackpot`. Không thay hàm dùng chung nào (hàm duy nhất
+  được thay là `keno_admin_table` của chính V242).
+- **Luật thuần `JackpotPops.Plan`:** vé đích rút trong các bộ số của vé người chơi cùng bậc, không có (hoặc không đặt được) thì của bàn ảo; 10 bi = vé đích + bi
+  rút công bằng + thứ tự rơi rút; bỏ bộ bi làm trúng trọn vé **bậc kia của người chơi**; vé đích chứa trọn một vé bậc kia thì bỏ qua (≤ 1.000 lần rút một vé đích,
+  ≤ 10.000 tổng).
+- **Lần khoá (`KenoRoundStore.CloseAsync(…, KenoJackpotClose?, …)`)**: đọc lệnh của hai hũ FOR UPDATE trước savepoint cần gạt; đặt 10 bi > nổ hũ > auto thua;
+  lệnh không nổ bị huỷ với lý do riêng (`KenoJackpots.Reasons`); mỗi hũ nhận phần góp của bậc mình qua lõi (`CloseRoundWithinAsync` bản 2), hũ nổ chia cho mọi vé
+  cùng bậc trúng trọn (người chơi theo tổng tiền vé trúng, tên ảo theo vé của mình); **phần hũ hỏng thì cả lần khoá huỷ** (khác Roulette — savepoint ở đây sẽ để
+  lại bộ bi trúng vé mà không có lần nổ, ván kẹt) và người lái khoá lại kiểu thường.
+- **Quyết toán:** `PayWalletSharesAsync` cho 4156 rồi 4158 trước giao dịch ván (khoá `jackpot:pop:<id>`); chốt: vé trúng trọn chỉ hợp lệ khi bậc đó nổ ở ván, và
+  suất `wallet` của lần nổ đúng bằng các vé đó theo người — sai thì không trả gì (`KenoEscrowMismatchException`). Keno không có đường hoàn sau khoá (trigger), nên
+  không cần trả ở đường hoàn.
+- **Đối soát:** `KenoRoundGotWhatItsBallsSay` bỏ qua vé trúng trọn của bậc đã nổ; kiểm mới `KenoPopSharedEveryWinningTicket` (cuối enum).
+- **Bàn ảo:** mỗi vé đám đông mang tên một khách của ván (rút theo id ván trong danh sách khách xếp theo id — mọi host như nhau, không theo ghế); `ShownToTheClose`.
+- **Host:** `KenoJackpot` (chốt LAB của game 415, đồng hồ đọc lúc ván bắt đầu và sau trả thưởng — không đọc giữa chừng để đồng hồ không lộ lần nổ trước khi bi
+  rơi), người lái truyền `ShownToTheClose`, khung `ja` (tsu/nlr/pfe), `jpd` (pse, dòng người pha 3/4), `jpw`+`jpn`+`jpp`+`ja` (pfe), `jpw`+`ja` (dòng người pha 4);
+  tiền /100 của `jpw`/`jpp` viết để `Math.floor(100 × Number(…))` của client ra đúng xu (`KenoFrames.ExactHundredths`: 52.584.007 viết "525840.07" thì client đọc
+  52.584.006). REST `jackpothistory/rng` nay **cần token** (đánh dấu `isCU`; client luôn gửi) và chỉ liệt kê lần nổ của ván đã quyết toán (sửa sau gộp: lần nổ ghi
+  lúc khoá, dòng mang 10 bi của ván).
+- **Admin / worker:** endpoint `POST /api/admin/games/{id}/keno-jackpot` (`KenoResultAdmin.AskJackpotAsync`, từ chối `disabled` khi hũ tắt — lệnh không ai đọc sẽ
+  đứng mãi); khối "Hũ JP6 · JP8" ở `Keno.tsx`; worker `jackpot-pop 415 --gate 6|8` (`KenoJackpotAsker`, khác thiết kế ghi `4156/4158`: công tắc là của game 415).
+- **Compose:** `Jackpot__Games__415__Enabled: "false"` — làn không bật tính năng; chủ dự án đổi `"true"` khi thử.
 
 ### 4.16 Bộ số đã lưu
 
@@ -438,6 +466,10 @@ kháng 1 vòng, vòng 2 chỉ khi có lỗi cao về tiền.
 
 Mỗi bước xong ghi `NHAT-KY.md`. Không gộp main, không deploy, không mở công tắc, không phát hành client.
 
+**Trạng thái (2026-11-06):** A0–H xong, lead gộp vào `main` và đưa lên prod `31986e6`; công tắc 415 MỞ (chủ dự án nhờ lead mở sau deploy). I xong trên nhánh,
+commit `f5a6f28` (một commit trên `origin/main` 7196916, chờ lead gộp); hũ TẮT trong compose tới khi chủ dự án bật. J: tài liệu (NHAT-KY, thuật ngữ, README,
+VAN-HANH §21, memory) cập nhật cùng commit của I; báo chủ dự án và lead.
+
 ## 8. Rủi ro
 
 - **Bundle chưa chạy lần nào** với server: A0 trước khi viết mã tiền (Roulette từng mất effect 3D, vá #19). Keno chỉ có 2 clip `.anim`, không clip nào thuộc loại
@@ -451,7 +483,8 @@ Mỗi bước xong ghi `NHAT-KY.md`. Không gộp main, không deploy, không m�
 - **Ván kẹt không lối ra (đã biết, chấp nhận — phanh hỏng thì đóng):** nếu bi của một ván đã khoá trúng trọn một vé hũ (lỗi, hoặc sửa DB tay) thì quyết toán từ chối
   (vé đó sẽ được trả 0) và trigger không cho 2 → 5 ⇒ ván đứng ở "đã khoá", game 415 không mở ván mới. Câu khoá không bao giờ rút bộ bi như vậy (né mọi vé hũ; set kết
   quả trúng hũ bị huỷ; không né được thì đóng băng hoàn tiền); đối soát báo `KenoRoundGotWhatItsBallsSay` nếu có. Gỡ: migration tay của người vận hành (đổi bi hoặc
-  chuyển ván sang hoàn tiền) — không có nút ở trang admin.
+  chuyển ván sang hoàn tiền) — không có nút ở trang admin. Từ bước I: vé trúng trọn hợp lệ khi và chỉ khi lần khoá đã ghi lần nổ của bậc đó, suất `wallet` khớp
+  đúng các vé đó — vì thế phần hũ của lần khoá không có savepoint (hỏng thì cả lần khoá huỷ, người lái khoá lại thường).
 - **Tài nguyên test dùng chung:** timeout `CREATE DATABASE` thì chạy lại, đừng coi là đỏ; 12 bài đỏ có sẵn trên `main` (11 bài hũ 40 tr/50 tr, `CardDealLeversTests`)
   không phải của làn này.
 

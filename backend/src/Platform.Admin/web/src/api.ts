@@ -489,6 +489,28 @@ export interface KenoTable {
   cold: number[]
   pending: { balls: number[]; createdBy: string; createdAt: string; note: string | null } | null
   refused: { balls: number[]; createdBy: string; createdAt: string; reason: string } | null
+  // The jackpots JP6 / JP8 (V243, model A version 2): whether they run (the game's switch and sign-up closed), the two pools, and the newest asks of both —
+  // status 1 waiting for the close · 2 popped · 3 cancelled, with the reason; shares: how many it was shared to, realShares/realWon the real players' part,
+  // paid by the house at the settlement.
+  jackpot?: {
+    on: boolean
+    pools: Array<{ tier: number; amount: number; seed: number; rate: number }>
+    asks: Array<{
+      id: number
+      tier: number
+      gn: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realWon: number
+    }>
+  }
 }
 
 // What ten balls would do to the newest round's money (KenoResultAdmin, by RoundRules.Settle): the gates they make win, what the round takes and gives back, what the house keeps,
@@ -526,6 +548,20 @@ export async function setKenoResult(id: number, balls: number[], note: string | 
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { result: KenoTable['pending'] }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Keno's jackpot ask (V243): JP6 or JP8 of the round taking bets, laid at its close on a ticket of the tier. status 'asked' | 'not_asked'; reason why not:
+// 'closed' (no round taking bets, or its last second) · 'forced' (ten balls are set) · 'standing' (the round has an ask, of either tier) · 'gate' · 'no_pool'.
+// 409 'disabled': the jackpots do not run.
+export async function askKenoJackpot(id: number, tier: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/keno-jackpot`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ tier, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
@@ -859,6 +895,114 @@ export async function clearAviatorCrash(id: number): Promise<Result<boolean>> {
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Sun Rồng's board and set result (gid 501, V232). Colours: 1 Vàng · 2 Hồng · 3 Đỏ · 4 Tím · 5 Lam · 6 Lục · 7 Trắng (Games.SunRong.Gem).
+// round.status: 1 taking bets · 2 the wheel turning · 3 settled · 4 refunded · 5 refunding; its turn (segment, gem, stopStyle, gems)
+// is null until its close. source: 1 the wheel · 2 set result · 3 auto-lose · 4 jackpot. An order: kind 1 set by the admin · 2
+// auto-lose at the close; status 1 waiting · 2 applied · 3 cancelled; fromGem the colour the wheel had drawn.
+export interface SunRongOrder {
+  kind: number
+  status: number
+  gem: number
+  fromGem: number | null
+  createdBy: string
+  createdAt: string
+  reason: string | null
+  note: string | null
+}
+
+export interface SunRongTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    segment: number | null
+    gem: number | null
+    stopStyle: number | null
+    gem1: number | null
+    gem2: number | null
+    gem3: number | null
+    jackpot: boolean
+    source: number | null
+  } | null
+  gates: Array<{ gem: number; stake: number }>
+  bets: Array<{ name: string; username: string | null; label: number | null; gem: number; stake: number }>
+  lever: SunRongOrder | null
+  pending: { gem: number; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
+  autoLose: number
+  log: Array<SunRongOrder & { id: number; gn: number | null }>
+  history: Array<{ gn: number; segment: number; gem: number; source: number; jackpot: boolean; stake: number; returned: number }>
+  // The pool (V233) and its ten newest asks: status 1 waiting for the close · 2 popped · 3 cancelled (reason); gem the colour asked.
+  jackpot: {
+    amount: number
+    seed: number
+    contributionBps: number
+    asks: Array<{
+      id: number
+      gn: number
+      gem: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realPaid: number
+    }>
+  } | null
+}
+
+export async function getSunRongTable(id: number): Promise<Result<SunRongTable>> {
+  const res = await fetch(`/api/admin/games/${id}/sunrong-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SunRongTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// A set is for the round taking bets, applied at its close. Refused with 409 'closed' (no round taking bets, or its last second),
+// 'disabled' (sign-up open).
+export async function setSunRongResult(id: number, gem: number, note: string | null): Promise<Result<{ gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/sunrong-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gem, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearSunRongResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/sunrong-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Sun Rồng's jackpot ask (V233): of the round taking bets, on a colour 1..7. status 'asked' | 'not_asked'; reason why it was not:
+// 'closed' (no round taking bets, or its last second) · 'forced' (the round's colour is set) · 'standing' (the round has an ask) ·
+// 'gate' · 'no_pool'. gn: the round.
+export async function askSunRongJackpot(id: number, gem: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate: gem, note, room: null }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 

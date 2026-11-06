@@ -10,6 +10,7 @@ using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.RongHo;
 using Platform.Ledger.Tests.Roulette;
+using Platform.Ledger.Tests.SunRong;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Ledger.Tests.XocDia;
 using Platform.Ledger.Tests.Xeng;
@@ -44,10 +45,10 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
 
         Assert.Equal(
-            "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_roulette_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
-            + "admin_set_aviator_crash:result_setter,admin_set_lode_result:result_setter,admin_set_rongho_result:result_setter,"
+            "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_keno_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_roulette_jackpot:jackpot_asker,admin_ask_sunrong_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
+            + "admin_set_aviator_crash:result_setter,admin_set_lode_result:result_setter,admin_set_rongho_result:result_setter,admin_set_sunrong_result:result_setter,"
             + "aviator_admin_day:admin_board_reader,aviator_admin_round:admin_board_reader,aviator_admin_table:admin_board_reader,baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,keno_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
-            + "rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xeng_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
+            + "rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,sunrong_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xeng_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
@@ -57,7 +58,8 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                                      'rongho_admin_table', 'admin_ask_baucua_jackpot', 'admin_ask_xocdia_jackpot',
                                      'admin_ask_rongho_jackpot', 'baccarat_admin_table', 'admin_set_rongho_result',
                                      'admin_set_lode_result', 'lode_admin_board', 'lode_admin_exposure', 'roulette_admin_table', 'admin_ask_roulette_jackpot',
-                                     'admin_set_aviator_crash', 'aviator_admin_table', 'keno_admin_table', 'aviator_admin_day', 'aviator_admin_round', 'xeng_admin_table')
+                                     'admin_set_aviator_crash', 'aviator_admin_table', 'keno_admin_table', 'aviator_admin_day', 'aviator_admin_round', 'xeng_admin_table', 'admin_ask_keno_jackpot',
+                                     'admin_set_sunrong_result', 'sunrong_admin_table', 'admin_ask_sunrong_jackpot')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
@@ -251,6 +253,58 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         await world.CrashAsync(lease, round.Id, Ct);
         var settled = Assert.Single((await BoardAsync(backoffice, "SELECT game.aviator_admin_table($1)", AviatorWorld.GameId))["history"]!.AsArray())!;
         Assert.Equal((400, 6_000L, 9_000L, true), ((int)settled["crashRate"]!, (long)settled["stake"]!, (long)settled["won"]!, (bool)settled["steered"]!));
+    }
+
+    /// <summary>
+    /// Sun Rồng's set result and board (V232) as the backoffice runs them over a whole round: a colour set for the round taking bets,
+    /// the board showing its real money and bettor, the order waiting and 🔴 no turn while bets are taken (V230 holds none); closed on
+    /// the colour set, the order applied with the colour the wheel had drawn; settled, the round first in the history, marked by its
+    /// source; and the admin's clear of an order that waits.
+    /// </summary>
+    [Fact]
+    public async Task The_sun_rong_set_result_and_board_run_as_the_backoffice_over_a_whole_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await SunRongWorld.CreateAsync(db, Ct, SunRongWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, round, (Games.SunRong.Gem.Purple, 6_000)), Ct)).Taken);
+
+        var set = JsonNode.Parse((await ScalarAsync<string>(
+            backoffice, "SELECT game.admin_set_sunrong_result($1, 4::smallint, 'admin:owner', NULL)::text", SunRongWorld.GameId))!)!;
+        Assert.Equal(round.Gn, (long)set["gn"]!);
+
+        var open = await BoardAsync(backoffice, "SELECT game.sunrong_admin_table($1)", SunRongWorld.GameId);
+        Assert.Equal((round.Gn, 1), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!));
+        Assert.Null(open["round"]!["segment"]);
+        Assert.Null(open["round"]!["gem"]);
+        var bet = Assert.Single(open["bets"]!.AsArray())!;
+        Assert.Equal((4, 6_000L), ((int)bet["gem"]!, (long)bet["stake"]!));
+        Assert.Equal((4, 6_000L), ((int)open["gates"]![0]!["gem"]!, (long)open["gates"]![0]!["stake"]!));
+        Assert.Equal(4, (int)open["pending"]!["gem"]!);
+
+        await world.CloseAsync(lease, round.Id, SunRongWorld.On(Games.SunRong.Gem.White), Ct);
+        var closed = await BoardAsync(backoffice, "SELECT game.sunrong_admin_table($1)", SunRongWorld.GameId);
+        Assert.Equal((4, 2), ((int)closed["round"]!["gem"]!, (int)closed["round"]!["source"]!));
+        Assert.Equal((1, 2, 7), ((int)closed["lever"]!["kind"]!, (int)closed["lever"]!["status"]!, (int)closed["lever"]!["fromGem"]!));
+        Assert.Null(closed["pending"]);
+
+        await world.ShiftAsync(round.Id, Games.SunRong.RoundSchedule.LongestSpin, Ct);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        var settled = Assert.Single((await BoardAsync(backoffice, "SELECT game.sunrong_admin_table($1)", SunRongWorld.GameId))["history"]!.AsArray())!;
+        Assert.Equal((round.Gn, 4, 2, 6_000L, 72_000L), ((long)settled["gn"]!, (int)settled["gem"]!, (int)settled["source"]!, (long)settled["stake"]!, (long)settled["returned"]!));
+
+        await world.ShiftAsync(round.Id, SunRongWorld.Schedule.Result, Ct);
+        await world.OpenAsync(lease, Ct);
+        await ScalarAsync<string>(backoffice, "SELECT game.admin_set_sunrong_result($1, 1::smallint, 'admin:owner', NULL)::text", SunRongWorld.GameId);
+        await using (var clear = backoffice.CreateCommand("UPDATE game.sunrong_result_override SET status = 3, reason = 'Admin huỷ lệnh.' WHERE game_id = 501 AND status = 1"))
+        {
+            Assert.Equal(1, await clear.ExecuteNonQueryAsync(Ct));
+        }
+
+        Assert.Null((await BoardAsync(backoffice, "SELECT game.sunrong_admin_table($1)", SunRongWorld.GameId))["pending"]);
     }
 
     /// <summary>

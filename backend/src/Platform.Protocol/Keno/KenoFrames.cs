@@ -48,6 +48,20 @@ public static class KenoWire
     /// <summary>The jackpot history popup's call, under API_URL — Roulette's path too: routed by its serviceId (§7.4).</summary>
     public const string JackpotHistoryPath = "jackpothistory/rng";
 
+    /// <summary>The names a pop's notice (<c>jpp</c>) and a history row (<c>pl</c>) list: the core's (JackpotStore.WinnersShown).</summary>
+    public const int JackpotWinnersShown = 25;
+
+    /// <summary>The history's rows a page (Config3995.ts DEFAULT_JP_NUMBER_ITEM: a fifth row is an error, PJ:198-206).</summary>
+    public const int JackpotHistoryPage = 4;
+
+    /// <summary>The history's <c>jpType</c>: GRAND is the eight-number jackpot, MAJOR the six (Config3995.ts:119-121; PJ:255-259).</summary>
+    public static string JackpotType(int tier) => tier switch
+    {
+        6 => "MAJOR",
+        8 => "GRAND",
+        _ => throw new ArgumentOutOfRangeException(nameof(tier), tier, "Keno's jackpots are of six and of eight numbers."),
+    };
+
     /// <summary>The top winners popup's call, under API_URL (§7.5).</summary>
     public const string TopWinnersPath = "action/" + ServiceId + "/getTopWinnersInfo";
 
@@ -106,6 +120,7 @@ public sealed record KenoTableFacts(
 /// </summary>
 /// <param name="Version">Strictly increasing for every client (BTGameStateTable.ts:209-224).</param>
 /// <param name="GateTotals">Whole coins per side gate: written in hundredths. Tickets are on no gate.</param>
+/// <param name="Jackpots">The two jackpots' meters (<c>ja</c>), while they run; null: no meter.</param>
 public sealed record KenoTableState(
     string TableId,
     long Version,
@@ -115,7 +130,8 @@ public sealed record KenoTableState(
     int Phase,
     long PhaseStartsMilliseconds,
     long PhaseEndMilliseconds,
-    IReadOnlyDictionary<int, long> GateTotals);
+    IReadOnlyDictionary<int, long> GateTotals,
+    KenoJackpotMeters? Jackpots = null);
 
 /// <summary>A player's own row in the round: its money, its side stakes, its numbering, its tickets — no result.</summary>
 /// <param name="Version">Strictly increasing for the client that receives it (BTGameStateTable.ts:248-263; GS:226-227).</param>
@@ -161,9 +177,10 @@ public readonly record struct KenoGateWin(int Gate, long Stake, long Returned)
 
 /// <summary>
 /// What one ticket hit and got back: <see cref="Matched"/> its numbers that fell (rising), <see cref="Threshold"/> the fewest hits that pay a
-/// ticket of its size — the client lights a ticket at that many and shows "near win" one before (GW:1160-1176).
+/// ticket of its size — the client lights a ticket at that many and shows "near win" one before (GW:1160-1176). <see cref="Jackpot"/>: the tier
+/// (6, 8) of the jackpot the ticket won, every number of it drawn — only in a round that popped that tier (docs/THIET-KE-KENO.md §4.15).
 /// </summary>
-public sealed record KenoTicketWin(int Index, IReadOnlyList<int> Matched, int Threshold, long Stake, long Returned)
+public sealed record KenoTicketWin(int Index, IReadOnlyList<int> Matched, int Threshold, long Stake, long Returned, int? Jackpot = null)
 {
     public long Net => Returned - Stake;
 }
@@ -177,6 +194,22 @@ public sealed record KenoPlayerWins(long PlayerId, IReadOnlyList<KenoGateWin> Ga
     /// <summary>Everything the player staked in the round.</summary>
     public long Staked => Gates.Sum(gate => gate.Stake) + Tickets.Sum(ticket => ticket.Stake);
 }
+
+/// <summary>The two jackpots' meters as <c>ja</c> tells them, whole coins: the client shows them as they come (GD:631-636, 765-772).</summary>
+public sealed record KenoJackpotMeters(long Six, long Eight);
+
+/// <summary>A name a popped jackpot was shared to, as the frames tell it: its share in whole coins and the numbers of the ticket it won with.</summary>
+public sealed record KenoJackpotWinner(long PlayerId, string DisplayName, string Avatar, long Won, IReadOnlyList<int> Numbers);
+
+/// <summary>
+/// A round's popped jackpot as <c>pfe</c> tells it (docs/HOP-DONG-KENO.md §9): its <see cref="Tier"/> (6, 8); <see cref="Shown"/> the names the
+/// notice lists, the largest share first (<see cref="KenoWire.JackpotWinnersShown"/> at most); <see cref="Players"/> every real player's share, by id —
+/// each told its own (<c>jpw</c>, <c>jpn</c>), however many share.
+/// </summary>
+public sealed record KenoJackpotPop(int Tier, IReadOnlyList<KenoJackpotWinner> Shown, IReadOnlyDictionary<long, KenoJackpotWinner> Players);
+
+/// <summary>What phase 4 tells of the jackpots: the meters after the round (<c>ja</c>), and its pop, if it popped.</summary>
+public sealed record KenoJackpotShown(KenoJackpotMeters? Meters, KenoJackpotPop? Pop);
 
 /// <summary>What a finished round paid, every player's, as each player's <c>pfe</c> tells it.</summary>
 /// <param name="Seated">The seated players, in seat order (their wins fly to their seats).</param>
@@ -410,6 +443,79 @@ public static class KenoFrames
             string.Create(CultureInfo.InvariantCulture, $"{ticket.Index}|{BallList(ticket.Matched)}|{ticket.Threshold}")));
     }
 
+    /// <summary><c>jpd</c>: the recipient's tickets that won a jackpot, "index:tier,…" — the jackpot's animation on each (GW:1178-1191; RL:186-188).</summary>
+    public static string JackpotTickets(KenoPlayerWins? own) =>
+        own is null
+            ? string.Empty
+            : string.Join(',', own.Tickets.Where(ticket => ticket.Jackpot is not null).OrderBy(ticket => ticket.Index)
+                .Select(ticket => string.Create(CultureInfo.InvariantCulture, $"{ticket.Index}:{ticket.Jackpot}")));
+
+    /// <summary><c>ja</c>: the two meters, "6:coins,8:coins", whole coins (GW:1092-1104).</summary>
+    public static string JackpotMeters(KenoJackpotMeters meters)
+    {
+        ArgumentNullException.ThrowIfNull(meters);
+        return string.Create(CultureInfo.InvariantCulture, $"6:{meters.Six},8:{meters.Eight}");
+    }
+
+    /// <summary>
+    /// <c>jpw</c>: the recipient's share of the pop, "tier:hundredths" — the client adds up the amounts (GW:93-110) for the jackpot screen and adds them to
+    /// its own line (GW:796-803); empty when it shares nothing.
+    /// </summary>
+    public static string JackpotWon(KenoJackpotPop pop, long recipientId)
+    {
+        ArgumentNullException.ThrowIfNull(pop);
+        return pop.Players.TryGetValue(recipientId, out var mine)
+            ? string.Create(CultureInfo.InvariantCulture, $"{pop.Tier}:{ExactHundredths(mine.Won)}")
+            : string.Empty;
+    }
+
+    /// <summary><c>jpn</c>: the numbers of the ticket the recipient won with, "n1,…" — the jackpot screen prints them (GW:697-707).</summary>
+    public static string JackpotNumbers(KenoJackpotPop pop, long recipientId)
+    {
+        ArgumentNullException.ThrowIfNull(pop);
+        return pop.Players.TryGetValue(recipientId, out var mine) ? BallList(mine.Numbers) : string.Empty;
+    }
+
+    /// <summary>
+    /// <c>jpp</c>: who the pop was shared to, "tier|name:hundredths:avatar;…" (GW:1120-1144; JackpotNotice3995.ts:97-132: the first one or two on
+    /// large cards, from three on small ones and the rest scrolling). A name's ":", ";", "," and "|" would split it: each is a space.
+    /// </summary>
+    public static string JackpotWinners(KenoJackpotPop pop)
+    {
+        ArgumentNullException.ThrowIfNull(pop);
+        return pop.Tier.ToString(CultureInfo.InvariantCulture) + "|" + string.Join(';', pop.Shown.Select(winner =>
+            $"{Plain(winner.DisplayName)}:{ExactHundredths(winner.Won)}:{winner.Avatar}"));
+
+        static string Plain(string name) => name.Replace(':', ' ').Replace(';', ' ').Replace(',', ' ').Replace('|', ' ');
+    }
+
+    /// <summary>
+    /// Whole coins in hundredths that the client multiplies back EXACTLY: it takes 100 × Number(text) and floors it (BTCommons.ts convertNumberToK), and
+    /// 100 × 525840.07 is 52584006.99999999 in a double. A text that would come back a coin short gets a last digit far below a hundredth, the shortest
+    /// that brings it back (the same doubles as JavaScript's: .NET parses and multiplies by IEEE 754 as it does).
+    /// </summary>
+    public static string ExactHundredths(long coins)
+    {
+        var text = Hundredths(coins);
+        if (Floored(text) == coins)
+        {
+            return text;
+        }
+
+        for (var zeros = 6; zeros >= 0; zeros--)
+        {
+            var nudged = text + new string('0', zeros) + "1";
+            if (Floored(nudged) == coins)
+            {
+                return nudged;
+            }
+        }
+
+        throw new InvalidOperationException($"{coins} coins cannot be written in hundredths the client reads back.");
+
+        static long Floored(string hundredths) => (long)Math.Floor(100 * double.Parse(hundredths, NumberStyles.Float, CultureInfo.InvariantCulture));
+    }
+
     /// <summary><c>nwr</c>: the recipient's tickets that pay something, by index, "," between (GW:1193-1195).</summary>
     public static string WinningTickets(KenoPlayerWins? own) =>
         own is null
@@ -556,7 +662,7 @@ public static class KenoFrames
             ["cs"] = Cs(state.Phase, state.PhaseStartsMilliseconds, state.PhaseEndMilliseconds),
             ["tbd"] = GateAmounts(state.GateTotals),
             ["st"] = "t",
-        };
+        }.With("ja", state.Jackpots is { } meters ? JackpotMeters(meters) : null);
     }
 
     /// <summary>
@@ -665,9 +771,12 @@ public static class KenoFrames
         return row;
     }
 
-    /// <summary>The player's row for a join or catch-up in phase 4: the result as already shown, and the wins as <c>pfe</c> gives them (GW:282-325).</summary>
+    /// <summary>
+    /// The player's row for a join or catch-up in phase 4: the result as already shown, and the wins as <c>pfe</c> gives them (GW:282-325) — its share
+    /// of a pop in its own line (<c>jpw</c>), the meters after the round (<c>ja</c>). The jackpot's screen and notice are <c>pfe</c>'s alone.
+    /// </summary>
     public static JsonObject PlayerInFinish(
-        KenoPlayerState player, long startsMilliseconds, long endMilliseconds, KenoReveal reveal, KenoRoundWins wins)
+        KenoPlayerState player, long startsMilliseconds, long endMilliseconds, KenoReveal reveal, KenoRoundWins wins, KenoJackpotShown? jackpot = null)
     {
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(wins);
@@ -675,6 +784,16 @@ public static class KenoFrames
         WriteReveal(row, reveal, wins.Players.GetValueOrDefault(player.Me.PlayerId));
         row["cs"] = Cs(4, startsMilliseconds, endMilliseconds);
         WriteWins(row, wins, player.Me.PlayerId);
+        if (jackpot?.Pop is { } pop && JackpotWon(pop, player.Me.PlayerId) is { Length: > 0 } won)
+        {
+            row["jpw"] = won;
+        }
+
+        if (jackpot?.Meters is { } meters)
+        {
+            row["ja"] = JackpotMeters(meters);
+        }
+
         return row;
     }
 
@@ -762,7 +881,8 @@ public static class KenoFrames
     /// <c>pfe</c>: phase 4, private, after the settlement (GW:697-756; FS:49-152): the wins, and the result again for whoever missed
     /// <c>pse</c> (the client shows a result once, GW:670). The client takes it only with the table's <c>gn</c> and a higher <c>v</c>
     /// (BTGameStateTable.ts:358-363). The recipient's own: <c>wam</c> everything its gates and tickets returned, <c>tam</c> 0 — no gate gives a
-    /// stake back.
+    /// stake back. The jackpots (<paramref name="jackpot"/>, while they run): a pop's notice to everybody (<c>jpp</c>); the recipient's share and its
+    /// ticket's numbers when it shares (<c>jpw</c> + <c>jpn</c>: the jackpot's screen needs both, GW:697-707); the meters after the round (<c>ja</c>).
     /// </summary>
     public static JsonObject Finish(
         long version,
@@ -772,7 +892,8 @@ public static class KenoFrames
         long endMilliseconds,
         KenoReveal reveal,
         KenoRoundWins wins,
-        long recipientId)
+        long recipientId,
+        KenoJackpotShown? jackpot = null)
     {
         ArgumentNullException.ThrowIfNull(wins);
         var finish = new JsonObject
@@ -784,6 +905,22 @@ public static class KenoFrames
         };
         WriteReveal(finish, reveal, wins.Players.GetValueOrDefault(recipientId));
         WriteWins(finish, wins, recipientId);
+        if (jackpot?.Pop is { } pop)
+        {
+            if (JackpotWon(pop, recipientId) is { Length: > 0 } won)
+            {
+                finish["jpw"] = won;
+                finish["jpn"] = JackpotNumbers(pop, recipientId);
+            }
+
+            finish["jpp"] = JackpotWinners(pop);
+        }
+
+        if (jackpot?.Meters is { } meters)
+        {
+            finish["ja"] = JackpotMeters(meters);
+        }
+
         return finish;
     }
 
@@ -807,6 +944,11 @@ public static class KenoFrames
         if (WinningTickets(own) is { Length: > 0 } winning)
         {
             frame["nwr"] = winning;
+        }
+
+        if (JackpotTickets(own) is { Length: > 0 } jackpots)
+        {
+            frame["jpd"] = jackpots;
         }
 
         if (SureWins(reveal) is { Length: > 0 } sure)
@@ -928,6 +1070,17 @@ public static class KenoFrames
         {
             throw new ArgumentException($"One value for each of the {KenoWire.GateCount} side gates, gate 1 first.", name);
         }
+    }
+
+    /// <summary>The frame with <paramref name="key"/> set when <paramref name="value"/> is not null.</summary>
+    private static JsonObject With(this JsonObject frame, string key, string? value)
+    {
+        if (value is not null)
+        {
+            frame[key] = value;
+        }
+
+        return frame;
     }
 
     /// <summary>Balls, plain decimals — the client compares them as strings ("5" is not "05") — "," between.</summary>

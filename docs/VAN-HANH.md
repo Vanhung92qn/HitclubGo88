@@ -2880,10 +2880,20 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 507 --gate 
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 507
 ```
 
+- **Sun Rồng (501)** nổ theo **màu**: `--gate` 1 Vàng · 2 Hồng · 3 Đỏ · 4 Tím · 5 Lam · 6 Lục · 7 Trắng, cho phiên đang nhận cược;
+  quyết lúc đóng cược (màu đã đặt bằng chỉnh cầu thì lệnh nổ bị huỷ; không ai cược màu đó thì huỷ). Nút trên trang admin "Sun Rồng"
+  gọi hàm `game.admin_ask_sunrong_jackpot` (lý do từ chối: `closed` · `forced` · `standing` · `gate`).
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 501 --gate 3 --by hung --note "thử nổ Đỏ"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 501
+```
+
 ## 21. Keno (gid 415) — chủ dự án thử như người chơi (`docs/THIET-KE-KENO.md`)
 
-**Khi nào:** sau khi lead gộp nhánh `game/keno`, deploy và **mở công tắc 415** (trang admin → Game → Keno, hoặc `game-switch 415 open`).
-Trước đó Keno đóng: bấm vào chỉ thấy báo bảo trì.
+**Trạng thái (2026-11-06):** Keno (bước B–H) đã lên production ở `31986e6`; công tắc 415 **đã MỞ** (chủ dự án nhờ lead mở sau deploy, ván đếm từ
+#1). Hũ JP6/JP8 (bước I, dưới) có sau lượt gộp kế tiếp của lead và vẫn TẮT cho tới khi chủ dự án bật. Đóng lại: trang admin → Game → Keno, hoặc
+`game-switch 415 close`.
 
 **Một ván (73 s):** Chuẩn bị 5 s → Đặt cược 35 s → Khoá 3 s → Quay 10 bi 22 s → Trả thưởng 8 s.
 
@@ -2896,7 +2906,7 @@ Thử theo thứ tự (Chrome, tài khoản `admingame…`):
 5. **Trả thưởng:** phỉnh bay về cửa thắng, "+…" trên vé trúng. Ví đổi ở cuối pha quay (10 bi đã rơi hết) hoặc đầu pha trả thưởng.
 6. **Ván sau:** "MUA LẠI n Vé" → (tuỳ ×2) → MUA: mua lại đúng bộ số, đúng tiền (×2 nếu chọn). Nút "bộ số đã lưu" trong bảng chọn số → chọn
    một bộ → bấm tiền → MUA.
-7. **Popup:** Lịch sử, Xếp hạng, Lịch sử hũ (trống: "Chưa có dữ liệu Lịch Sử Hũ"), Thống kê, Người chơi.
+7. **Popup:** Lịch sử, Xếp hạng, Lịch sử hũ (trống tới lần nổ đầu: "Chưa có dữ liệu Lịch Sử Hũ"), Thống kê, Người chơi.
 8. **Mất mạng:** tắt Wi-Fi vài giây giữa pha cược → client tự vào lại, còn đủ phỉnh và vé.
 
 **Kiểm tiền:** "Lịch sử chơi" ở hồ sơ (sảnh) có một dòng mỗi ván: `#KN… - Đặt Tài(…), Lẻ(…), n vé(…), Kết quả : Tổng …` kèm lãi/lỗ; số dư =
@@ -2913,7 +2923,21 @@ trước − cửa − vé + thắng.
 khách chat vài câu và hiện mặt cười, "Xếp hạng" có thêm tên ảo cạnh người thật. Không có dòng DB hay bút toán nào cho khách; tắt riêng chat / top ảo bằng
 `KENO_BOTS_CHAT_ENABLED=false`, `KENO_VIRTUAL_TOP_ENABLED=false` trong `.env`. Số lượng là đề xuất: chủ dự án xem rồi chỉnh.
 
-**Chưa có (bước sau):** hũ JP6/JP8 (bước I — tới lúc đó vé 6/6, 8/8 không bao giờ ra).
+**Hũ JP6 / JP8 (bước I — LAB, Mô hình A bản 2; `THIET-KE-KENO.md` §4.15):** hai hũ, mã 4156 (JP6) và 4158 (JP8); mầm 50 tr / 500 tr, mỗi ván góp 1 %
+tiền vé 6 số / 8 số (vé người thật và vé bàn ảo), không trần. **Không bao giờ tự nổ**: ván thường vẫn né mọi vé hũ.
+- **Bật:** `deploy/compose.yml` dòng `Jackpot__Games__415__Enabled: "false"` → `"true"` rồi deploy (cần đăng ký công khai đóng — production đang đóng). Trang
+  admin Keno, khối "Hũ JP6 · JP8", hiện "đang bật". Tắt: về `"false"`. Bật xong, bài `BauCuaLocThuComposeTests` (danh sách game có hũ) phải thêm 415.
+- **Nổ thử trên vé của mình:** mua một vé **6 số** trong pha cược → trang admin Keno → "Nổ JP6 ván này" (hoặc
+  `docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 415 --gate 6 --by <tên>`; JP8: `--gate 8` và vé 8 số). Lúc chốt cược, bộ bi
+  chứa trọn 6 số của vé (vé người thật trước; không có thì vé của bàn ảo). Thấy: khi bi rơi vé hiện hoạt cảnh JACKPOT; đầu pha trả thưởng **màn hũ** với
+  số tiền và 6 bi, **bảng tin hũ** ghi tên người trúng; ví cộng phần hũ (nhà cái trả qua sổ cái, trước quyết toán ván); đồng hồ JP6 về mầm; "Lịch sử hũ"
+  có dòng MAJOR (JP8 là GRAND) với dòng của mình tô sáng.
+- **Chia:** mọi vé cùng bậc trúng trọn chia hũ theo tiền vé (làm tròn xuống, phần lẻ cho dư lớn nhất) — vé của mình và vé khách ảo trúng cùng lúc thì chia nhau.
+- **Lệnh nổ bị huỷ (trang admin hiện lý do):** đã đặt 10 bi cho ván (đặt bi đi trước); ván không có vé bậc đó; mọi vé bậc đó chứa trọn một vé bậc kia của
+  người chơi (vd. vé 8 số chứa vé 6 số của chính mình — nổ JP8 thì vé 6 số trúng trọn mà JP6 không nổ); ván đã nổ hũ kia (mỗi ván một lần nổ). Lệnh nổ sẽ
+  nổ thì auto thua nhường ván đó.
+- `jackpot-status 4156` / `4158` (mã hũ, không phải gid) cho thấy hũ và 10 lệnh gần nhất; dòng "on/off" của lệnh này đọc công tắc của mã hũ (không đặt) —
+  xem bật/tắt ở trang admin.
 
 **Lưu ý:**
 - Hai tab cùng tài khoản đánh số vé riêng: tab sau mua trùng số thứ tự vé thì bị từ chối (không mất tiền).

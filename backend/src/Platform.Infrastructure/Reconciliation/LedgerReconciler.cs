@@ -360,6 +360,7 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.baccarat_round AS bac WHERE bac.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.roulette_round AS rou WHERE rou.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.aviator_round AS av WHERE av.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.sunrong_round AS sr WHERE sr.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.keno_round AS kn WHERE kn.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id))
@@ -558,6 +559,24 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.AviatorPopSharedEveryWallet, AviatorPopWalletsSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
+            // Sun Rồng (LedgerReconciler.SunRong.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongEndedRoundEscrowIsEmpty, SunRongEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongLiveRoundEscrowHoldsItsBets, SunRongLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongPositionsEqualTheirBets, SunRongPositionsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongRoundPaidEachPlayerItsReturn, SunRongRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongGameKeepsItsSchedule, SunRongScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongRoundReturnedWhatItsColourPays, SunRongReturnSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongNoBetAfterTheClose, SunRongBetAfterCloseSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongPopSharedEveryWalletOnItsColour, SunRongPopWalletsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
             // Lô Đề (LedgerReconciler.LoDe.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)
                 .ConfigureAwait(false);
@@ -669,6 +688,8 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.KenoGameKeepsItsSchedule, KenoScheduleSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectKenoResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoPopSharedEveryWinningTicket, KenoPopTicketsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
 
             // Xì Dách (LedgerReconciler.XiDach.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.XiDachEndedRoundEscrowIsEmpty, XiDachEndedRoundEscrowSql, violations, cancellationToken)

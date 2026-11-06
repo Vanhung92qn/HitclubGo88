@@ -26,6 +26,9 @@ public interface IKenoRoundStore
 
     Task<KenoClose> CloseAsync(KenoLease lease, long roundId, CancellationToken cancellationToken);
 
+    /// <summary>The close deciding the round's jackpot asks, with what the virtual table showed (docs/THIET-KE-KENO.md §4.15); null: the jackpots are off.</summary>
+    Task<KenoClose> CloseAsync(KenoLease lease, long roundId, KenoJackpotClose? jackpot, CancellationToken cancellationToken);
+
     Task<bool> FreezeForVoidAsync(KenoLease lease, long roundId, CancellationToken cancellationToken);
 
     Task<bool> FreezeMissedCloseAsync(KenoLease lease, long roundId, CancellationToken cancellationToken);
