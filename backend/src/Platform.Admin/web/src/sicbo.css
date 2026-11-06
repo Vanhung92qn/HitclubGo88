@@ -1,0 +1,114 @@
+/* Sicbo (gid 407): the admin's own surfaces and tokens (index.css), light or dark with the system; the dice are the client's. */
+
+.sb-top { grid-template-columns: 1fr 1.4fr 1fr }
+.sb-flags { display: grid; gap: .5rem; justify-items: end }
+.sb-flags > div { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end }
+.sb-flags b { font-size: 1.1rem }
+
+/* Dice */
+.sb-dice { display: inline-flex; gap: .25rem; align-items: center }
+.sb-die { display: inline-block; width: 30px; height: 30px; object-fit: contain }
+.sb-die.sm { width: 20px; height: 20px }
+.sb-die.lg { width: 54px; height: 54px }
+.sb-die.q {
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; font-weight: 800; color: var(--text-faint);
+  background: var(--surface-2); border: 1px dashed var(--border)
+}
+
+/* The round's outcome once shown */
+.sb-outcome { display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; margin-top: 1rem }
+.sb-outcome-text { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center }
+.sb-outcome-text > b { font-size: 1.25rem }
+.sb-outcome-net { display: flex; flex-direction: column; align-items: flex-end }
+.sb-outcome-net b { font-size: 1.4rem; font-weight: 800 }
+
+.sb-bonus {
+  display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .5rem; border-radius: var(--pill); font-size: .78rem; font-weight: 700;
+  color: var(--warning); background: rgba(var(--warning-rgb), .14); border: 1px solid rgba(var(--warning-rgb), .3)
+}
+.sb-bonus.hot { color: #2a2008; background: linear-gradient(135deg, #f6c453, #e0a93b); border-color: transparent }
+
+/* The table */
+.sb-board { display: grid; gap: .4rem }
+.sb-row { display: grid; gap: .4rem }
+.sb-sides { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+.sb-doubles { grid-template-columns: repeat(13, minmax(0, 1fr)) }
+.sb-totals { grid-template-columns: repeat(14, minmax(0, 1fr)) }
+.sb-pairs { grid-template-columns: repeat(15, minmax(0, 1fr)) }
+.sb-singles { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+.sb-cell {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-width: 0;
+  padding: .4rem .2rem; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border-soft);
+  text-align: center; transition: background-color .16s, border-color .16s
+}
+.sb-cell.wide { padding: .6rem .4rem }
+.sb-cell-name { font-size: .72rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere }
+.sb-cell.wide .sb-cell-name { font-size: .95rem }
+.sb-cell-rate { font-size: .66rem; color: var(--text-faint) }
+.sb-cell-stake { font-size: .78rem; font-weight: 800; color: var(--text-faint) }
+.sb-cell.staked .sb-cell-stake { color: var(--text) }
+.sb-cell-who { font-size: .62rem; color: var(--text-muted) }
+.sb-cell.win { background: rgba(var(--success-rgb), .14); border-color: rgba(var(--success-rgb), .55) }
+.sb-cell.win .sb-cell-name { color: var(--success) }
+.sb-cell.hot { box-shadow: 0 0 0 2px #e0a93b inset; background: rgba(var(--warning-rgb), .16) }
+
+/* Choosing a result */
+.sb-pick { display: grid; gap: .5rem; margin-bottom: .6rem }
+.sb-pick-die { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: .5rem }
+.sb-faces { display: flex; flex-wrap: wrap; gap: .3rem }
+.sb-face {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; padding: 0
+}
+.sb-face.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .35) }
+.sb-bonus-pick { display: grid; gap: .4rem; margin-bottom: .6rem }
+.sb-chips { display: flex; flex-wrap: wrap; gap: .35rem }
+.sb-preview {
+  display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; align-items: center; padding: .6rem .75rem; margin-bottom: .6rem;
+  border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border-soft)
+}
+.sb-preview-net { display: flex; flex-direction: column; align-items: flex-end }
+.sb-preview-net b { font-size: 1.25rem; font-weight: 800 }
+.sb-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem }
+.sb-lever {
+  margin-top: .6rem; padding: .5rem .7rem; border-radius: var(--radius-sm); font-size: .85rem; color: var(--text-muted);
+  background: var(--surface-2); border-left: 3px solid var(--border)
+}
+.sb-lever.wait { border-left-color: var(--warning) }
+.sb-lever.done { border-left-color: var(--success) }
+.sb-lever.off { border-left-color: var(--danger) }
+
+/* The 56 results */
+.sb-combos { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .35rem }
+.sb-combo {
+  display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .35rem .2rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; color: inherit; font: inherit
+}
+.sb-combo .num { font-size: .78rem; font-weight: 700 }
+.sb-combo.best { border-color: rgba(var(--success-rgb), .55) }
+.sb-combo.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .35) }
+
+/* People and history */
+.sb-bets { display: flex; flex-wrap: wrap; gap: .25rem }
+.sb-bet { font-size: .74rem; padding: .05rem .4rem; border-radius: var(--pill); background: var(--surface-2); border: 1px solid var(--border-soft) }
+.sb-hist-dice { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap }
+
+@media (max-width: 1100px) {
+  .sb-doubles { grid-template-columns: repeat(7, minmax(0, 1fr)) }
+  .sb-totals { grid-template-columns: repeat(7, minmax(0, 1fr)) }
+  .sb-pairs { grid-template-columns: repeat(5, minmax(0, 1fr)) }
+}
+@media (max-width: 640px) {
+  .sb-top { grid-template-columns: 1fr }
+  .sb-flags { justify-items: start }
+  .sb-flags > div { justify-content: flex-start }
+  .sb-sides { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .sb-doubles, .sb-totals { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .sb-pairs { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .sb-singles { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .sb-outcome { grid-template-columns: 1fr }
+  .sb-outcome-net { align-items: flex-start }
+  .sb-pick-die { grid-template-columns: 1fr }
+  .sb-preview { grid-template-columns: 1fr }
+  .sb-preview-net { align-items: flex-start }
+}

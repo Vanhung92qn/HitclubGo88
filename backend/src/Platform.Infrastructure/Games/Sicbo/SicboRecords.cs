@@ -15,7 +15,12 @@ public enum SicboRoundStatus : short
 /// <summary>The lease of game 407 as one process holds it: transitions name its holder and epoch.</summary>
 public sealed record SicboLease(string Host, Guid HolderId, long Epoch);
 
-/// <summary>A round as its row has it. Its <see cref="Draw"/> passes the game's own rules when it is read: a bonus the dice do not win throws.</summary>
+/// <summary>
+/// A round as its row has it. Its <see cref="Draw"/> passes the game's own rules when it is read: a bonus the dice do not win
+/// throws. It is the result the round settles on — the one drawn at the open, or, once a close steered it
+/// (<see cref="Steered"/>, V300), the one the close laid; <see cref="Md5"/> is the MD5 shown before the bets (the row's
+/// column), which opens with what was drawn at the open — and so, in a steered round, not with <see cref="Draw"/>.
+/// </summary>
 public sealed record SicboRoundRecord(
     long Id,
     long Gn,
@@ -25,7 +30,9 @@ public sealed record SicboRoundRecord(
     DateTimeOffset? ClosedAt,
     DateTimeOffset? SettledAt,
     DateTimeOffset? VoidedAt,
-    RoundDraw Draw)
+    RoundDraw Draw,
+    string Md5,
+    bool Steered)
 {
     /// <summary>Live: its money is not done (open, closed, frozen to void).</summary>
     public bool IsLive => Status is SicboRoundStatus.Open or SicboRoundStatus.Closed or SicboRoundStatus.Voiding;
@@ -96,6 +103,14 @@ public sealed record SicboBot(long PlayerId, string DisplayName);
 
 /// <summary>A crowd name (kind 3, no game's pool) the virtual top may race: its display name, and when it came to be (CrowdIdentity).</summary>
 public sealed record SicboCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
+
+/// <summary>
+/// What a close came to: whether it closed the round, and — when an admin lever ran (sign-up closed) — what it decided
+/// (<see cref="CloseLevers.Decide"/>); <see cref="CloseDecision.Steered"/> says whether the round now settles on another
+/// result than the one drawn at its open. <see cref="LeverFault"/> says why the levers did not run when a statement of theirs
+/// or a set result was refused: the round closed on what it drew.
+/// </summary>
+public sealed record SicboClose(bool Closed, CloseDecision? Lever, string? LeverFault = null);
 
 /// <summary>A settlement or void found the escrow or the result not adding up: nothing was paid (CLAUDE.md rule 16).</summary>
 public sealed class SicboEscrowMismatchException(long roundId, string detail)

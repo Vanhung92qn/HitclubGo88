@@ -21,7 +21,7 @@ public interface ISicboRoundStore
 
     Task<SicboRoundRecord?> OpenAsync(SicboLease lease, RoundSchedule schedule, long minimumStake, RoundDraw draw, CancellationToken cancellationToken);
 
-    Task<bool> CloseAsync(SicboLease lease, long roundId, CancellationToken cancellationToken);
+    Task<SicboClose> CloseAsync(SicboLease lease, long roundId, RoundSchedule schedule, CancellationToken cancellationToken);
 
     Task<bool> FreezeForVoidAsync(SicboLease lease, long roundId, CancellationToken cancellationToken);
 

@@ -1,4 +1,5 @@
 using Games.Sicbo;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -19,12 +20,17 @@ internal sealed class SicboWorld
 {
     public const long MinimumStake = 1_000;
 
-    private SicboWorld(TestDatabase db)
+    private SicboWorld(TestDatabase db, IConfiguration? configuration)
     {
         Db = db;
-        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System);
+        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, configuration);
         Players = new TaiXiuWorld(db);
     }
+
+    /// <summary>A store whose close runs the admin's levers: public sign-up closed, as on the lab's production.</summary>
+    public static IConfiguration SignUpClosed { get; } = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
+        .Build();
 
     public TestDatabase Db { get; }
 
@@ -33,10 +39,10 @@ internal sealed class SicboWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<SicboWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
+    public static async Task<SicboWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboRoundStore.GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new SicboWorld(db);
+        return new SicboWorld(db, configuration);
     }
 
     public static RoundDraw Draw(Dice dice, RoundBonus? bonus = null) => new(dice, bonus, new string('a', Commitment.KeyLength));
@@ -115,4 +121,39 @@ internal sealed class SicboWorld
         Db.Ledger.FindBalanceAsync(AccountKind.SicboRoundEscrow, roundId, cancellationToken);
 
     public Task<long> HouseCapitalAsync() => Db.ScalarAsync<long>("SELECT balance FROM ledger.account WHERE kind = 31");
+
+    /// <summary>The admin's set result for round <paramref name="roundId"/>, written as the OWNER (the set function is the admin host's); its id.</summary>
+    public Task<long> SetResultAsync(long roundId, Dice dice, RoundBonus? bonus = null) =>
+        Db.ScalarAsync<long>(
+            $"""
+            INSERT INTO game.sicbo_result_override (game_id, round_id, die1, die2, die3, bonus_gate, bonus_multiplier, created_by)
+            VALUES ({SicboRoundStore.GameId}, {roundId}, {dice.First}, {dice.Second}, {dice.Third},
+                    {(bonus is { } gate ? gate.GateId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "NULL")},
+                    {(bonus is { } multiplier ? multiplier.Multiplier.ToString(System.Globalization.CultureInfo.InvariantCulture) : "NULL")},
+                    'admin:tester')
+            RETURNING id
+            """);
+
+    /// <summary>Arms auto-lose for the game at <paramref name="percent"/>%, written as the OWNER.</summary>
+    public async Task ArmAutoLoseAsync(int percent, CancellationToken cancellationToken = default)
+    {
+        await using var insert = Db.Admin.CreateCommand(
+            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({SicboRoundStore.GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
+        await insert.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// What the row of a round holds of its result, as text: dice, bonus, md5, steered, drawn dice, drawn bonus, and its result
+    /// and finish lengths in milliseconds — the columns a close may lay.
+    /// </summary>
+    public Task<string> ResultRowAsync(long roundId) =>
+        Db.ScalarAsync<string>(
+            $"""
+            SELECT concat_ws('|', die1 || '-' || die2 || '-' || die3, coalesce(bonus_gate || 'x' || bonus_multiplier, '-'), md5, steered::text,
+                             coalesce(drawn_die1 || '-' || drawn_die2 || '-' || drawn_die3, '-'),
+                             coalesce(drawn_bonus_gate || 'x' || drawn_bonus_multiplier, '-'),
+                             (extract(epoch FROM settles_at - reveals_at) * 1000)::bigint,
+                             (extract(epoch FROM ends_at - settles_at) * 1000)::bigint)
+              FROM game.sicbo_round WHERE id = {roundId}
+            """);
 }

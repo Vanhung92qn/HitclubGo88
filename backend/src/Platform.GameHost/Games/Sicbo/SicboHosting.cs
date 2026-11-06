@@ -1,9 +1,11 @@
 using Games.Sicbo;
+using Npgsql;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Infrastructure.Ledger;
 
 namespace Platform.GameHost.Games.Sicbo;
 
@@ -20,7 +22,11 @@ internal static class SicboHosting
             .AddSingleton(SicboOptions.Production)
             .AddSingleton<SicboMetrics>()
             .AddSingleton<IRandomSource, CryptoRandomSource>()
-            .AddSingleton<ISicboRoundStore, SicboRoundStore>()
+            .AddSingleton<ISicboRoundStore>(provider => new SicboRoundStore(
+                provider.GetRequiredService<NpgsqlDataSource>(),
+                provider.GetRequiredService<PostgresLedger>(),
+                provider.GetRequiredService<TimeProvider>(),
+                configuration))
             .TryAddGameSwitches()
             .AddCc30Clock()
             .AddSingleton<SicboRoom>()

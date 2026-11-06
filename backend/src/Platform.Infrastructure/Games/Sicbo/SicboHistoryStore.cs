@@ -9,9 +9,11 @@ namespace Platform.Infrastructure.Games.Sicbo;
 /// A round whose result phase has started, as the results history shows it, with the most recent bonus at or before it:
 /// <see cref="LastBonus"/> null when none was found, and <see cref="LastBonusCount"/> the rounds from that bonus's round to
 /// this one by game number, the bonus's own round counted as 1 (0 without a bonus) — the live game's
-/// <c>prevBonusResults</c> / <c>lastBonusCount</c> (docs/HOP-DONG-SICBO.md §2).
+/// <c>prevBonusResults</c> / <c>lastBonusCount</c> (docs/HOP-DONG-SICBO.md §2). <see cref="Md5"/> is the MD5 shown before the
+/// bets (the row's column): in a round its close steered (V300) it opens with the dice drawn at the open, not with
+/// <see cref="Draw"/> (the owner's Q4 of 2026-11-06: one MD5 a round).
 /// </summary>
-public sealed record SicboResultRecord(long Gn, DateTimeOffset OpensAt, RoundDraw Draw, RoundBonus? LastBonus, long LastBonusCount);
+public sealed record SicboResultRecord(long Gn, DateTimeOffset OpensAt, RoundDraw Draw, string Md5, RoundBonus? LastBonus, long LastBonusCount);
 
 /// <summary>What a player staked on one gate of a round, and what the settlement gave back for it.</summary>
 public sealed record SicboGateResult(int GateId, long Stake, long Returned)
@@ -19,8 +21,11 @@ public sealed record SicboGateResult(int GateId, long Stake, long Returned)
     public long Net => Returned - Stake;
 }
 
-/// <summary>One settled round of a player: the round's result, the player's totals and each gate it bet on (ascending).</summary>
-public sealed record SicboPlayerRound(long Gn, DateTimeOffset OpensAt, RoundDraw Draw, long Stake, long Returned, IReadOnlyList<SicboGateResult> Gates)
+/// <summary>
+/// One settled round of a player: the round's result, the MD5 shown before its bets (as <see cref="SicboResultRecord.Md5"/>),
+/// the player's totals and each gate it bet on (ascending).
+/// </summary>
+public sealed record SicboPlayerRound(long Gn, DateTimeOffset OpensAt, RoundDraw Draw, string Md5, long Stake, long Returned, IReadOnlyList<SicboGateResult> Gates)
 {
     public long Net => Returned - Stake;
 }
@@ -75,7 +80,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
         await using var command = dataSource.CreateCommand(
             $"""
             WITH listed AS (
-                SELECT r.gn, r.opens_at, r.die1, r.die2, r.die3, r.bonus_gate, r.bonus_multiplier, r.result_key
+                SELECT r.gn, r.opens_at, r.die1, r.die2, r.die3, r.bonus_gate, r.bonus_multiplier, r.result_key, r.md5
                   FROM game.sicbo_round AS r
                  WHERE r.game_id = $1 AND r.status IN ({Played}) AND r.reveals_at <= clock_timestamp()
                  ORDER BY r.gn DESC
@@ -89,7 +94,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
                  ORDER BY p.gn DESC
                  LIMIT 1)
             SELECT l.gn, l.opens_at, l.die1, l.die2, l.die3, l.bonus_gate, l.bonus_multiplier, l.result_key,
-                   e.gn, e.bonus_gate, e.bonus_multiplier
+                   e.gn, e.bonus_gate, e.bonus_multiplier, l.md5
               FROM listed AS l
               LEFT JOIN earlier AS e ON true
              ORDER BY l.gn DESC
@@ -99,13 +104,13 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
         command.Parameters.Add(Integer(count));
         command.Parameters.Add(Integer(BonusLookBack));
 
-        var rounds = new List<(long Gn, DateTimeOffset OpensAt, RoundDraw Draw)>(count);
+        var rounds = new List<(long Gn, DateTimeOffset OpensAt, RoundDraw Draw, string Md5)>(count);
         (long Gn, RoundBonus Bonus)? earlier = null;
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                rounds.Add((reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), ReadDraw(reader, 2)));
+                rounds.Add((reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), ReadDraw(reader, 2), reader.GetString(11)));
                 if (!reader.IsDBNull(8))
                 {
                     earlier = (reader.GetInt64(8), new RoundBonus(reader.GetInt16(9), reader.GetInt16(10)));
@@ -146,7 +151,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
                  LIMIT $5)
             SELECT (SELECT count(*) FROM mine)::integer,
                    r.id, r.gn, r.opens_at, r.die1, r.die2, r.die3, r.bonus_gate, r.bonus_multiplier, r.result_key,
-                   pg.stake, pg.returned, b.id, b.gate, b.amount
+                   pg.stake, pg.returned, b.id, b.gate, b.amount, r.md5
               FROM (SELECT 1) AS one
               LEFT JOIN page AS pg ON true
               LEFT JOIN game.sicbo_round AS r ON r.id = pg.round_id
@@ -161,7 +166,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
         command.Parameters.Add(Integer(take));
 
         var total = 0;
-        var pageRounds = new List<(long Id, long Gn, DateTimeOffset OpensAt, RoundDraw Draw, long Stake, long Returned, List<PlacedBet> Bets)>();
+        var pageRounds = new List<(long Id, long Gn, DateTimeOffset OpensAt, RoundDraw Draw, string Md5, long Stake, long Returned, List<PlacedBet> Bets)>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -180,6 +185,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
                         reader.GetInt64(2),
                         reader.GetFieldValue<DateTimeOffset>(3),
                         ReadDraw(reader, 4),
+                        reader.GetString(15),
                         reader.GetInt64(10),
                         reader.IsDBNull(11) ? throw new InvalidOperationException($"Sicbo round {roundId} is settled without the result of player {playerId}.") : reader.GetInt64(11),
                         []));
@@ -210,7 +216,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
                 .OrderBy(gate => gate.Key)
                 .Select(gate => new SicboGateResult(gate.Key, gate.Sum(bet => bet.Amount), gate.Sum(bet => bet.Returned)))
                 .ToList();
-            rounds.Add(new SicboPlayerRound(round.Gn, round.OpensAt, round.Draw, round.Stake, round.Returned, gates));
+            rounds.Add(new SicboPlayerRound(round.Gn, round.OpensAt, round.Draw, round.Md5, round.Stake, round.Returned, gates));
         }
 
         return new SicboPlayerHistoryPage(total, rounds);
@@ -308,7 +314,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
     /// <paramref name="earlier"/> (the last bonus before the oldest), a round with a bonus becomes the last bonus itself.
     /// </summary>
     private static SicboResultRecord[] WithLastBonus(
-        List<(long Gn, DateTimeOffset OpensAt, RoundDraw Draw)> newestFirst, (long Gn, RoundBonus Bonus)? earlier)
+        List<(long Gn, DateTimeOffset OpensAt, RoundDraw Draw, string Md5)> newestFirst, (long Gn, RoundBonus Bonus)? earlier)
     {
         var results = new SicboResultRecord[newestFirst.Count];
         var last = earlier;
@@ -324,6 +330,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
                 round.Gn,
                 round.OpensAt,
                 round.Draw,
+                round.Md5,
                 last?.Bonus,
                 last is { } found ? round.Gn - found.Gn + 1 : 0);
         }
