@@ -2,6 +2,7 @@ using System.Net;
 using Games.Sicbo;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
+using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -101,7 +102,7 @@ public sealed class SicboResultAdminTests(PostgresFixture fixture)
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false" })
                 .Build();
-            Admin = new SicboResultAdmin(Backoffice, configuration);
+            Admin = new SicboResultAdmin(Backoffice, configuration, BusinessCalendar.FromTimeZoneId("Asia/Ho_Chi_Minh"));
         }
 
         public TestDatabase Db { get; }

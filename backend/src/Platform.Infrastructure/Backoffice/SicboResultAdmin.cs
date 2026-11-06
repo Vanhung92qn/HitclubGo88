@@ -2,11 +2,14 @@ using System.Data;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Games.Sicbo;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Core.Time;
 using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Lobby;
 
 namespace Platform.Infrastructure.Backoffice;
 
@@ -27,6 +30,15 @@ public enum SicboResultSetResult
 /// <summary>What a set came to; <paramref name="Gn"/> is the round it is for, when one took it.</summary>
 public sealed record SicboResultSetOutcome(SicboResultSetResult Result, SicboResultOverrideRow? Pending, long? Gn = null);
 
+/// <summary>A bonus as the page reads it: a gate and its multiplier.</summary>
+public sealed record SicboBonusView(int Gate, int Multiple);
+
+/// <summary>
+/// "If the round came out so" over the real money on the table now (docs/HOP-DONG-SICBO-ADMIN.md §4.2): the result, its total and
+/// type as the client draws it (3 Tài, 4 Xỉu, 11 Bão), every gate it wins, and what it would take, pay and leave the house.
+/// </summary>
+public sealed record SicboPreview(int[] Dice, int Total, int Type, int[] Winning, SicboBonusView? Bonus, long Staked, long Returned, long HouseNet);
+
 /// <summary>
 /// The admin panel's set result (chỉnh cầu, P8) for Sicbo (gid 407; docs/THIET-KE-SICBO-ADMIN.md §3.5–3.6), connected as
 /// backoffice_app. A set is for the round taking bets (the owner's Q1 of 2026-11-06, as Rồng Hổ's V104):
@@ -36,10 +48,115 @@ public sealed record SicboResultSetOutcome(SicboResultSetResult Result, SicboRes
 /// while public sign-up is open (the lab gate). Clearing cancels a pending one. Every set, refusal and clear writes an
 /// audit.event row in the same transaction.
 /// </summary>
-public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
+public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration, BusinessCalendar calendar)
 {
     /// <summary>The client's gid: the one Sicbo.</summary>
     public const short GameId = 407;
+
+    /// <summary>
+    /// The board (docs/HOP-DONG-SICBO-ADMIN.md §4.1): V301's game.sicbo_admin_table, and, worked out here by the game's own rules
+    /// (one copy of them): all 52 gates with their names, rates and real money; the round's total, type and house net once its
+    /// dice are shown; the house's net on each of the 56 results (no bonus) and the most it can keep; each settled round's.
+    /// </summary>
+    public async Task<string> TableAsync(CancellationToken cancellationToken)
+    {
+        var board = await ReadBoardAsync(cancellationToken).ConfigureAwait(false);
+        var stakes = StakesOf(board);
+        var players = new Dictionary<int, long>();
+        foreach (var gate in board["gates"]?.AsArray() ?? [])
+        {
+            players[(int)gate!["gate"]!] = (long)gate["players"]!;
+        }
+
+        var gates = new JsonArray();
+        foreach (var gate in Gates.All)
+        {
+            gates.Add(new JsonObject
+            {
+                ["gate"] = gate.Id,
+                ["name"] = HistoryWords.SicboGate((short)gate.Id),
+                ["kind"] = (int)gate.Kind,
+                ["rate"] = Paytable.ListedReturn(gate),
+                ["stake"] = stakes.GetValueOrDefault(gate.Id),
+                ["players"] = players.GetValueOrDefault(gate.Id),
+            });
+        }
+
+        board["gates"] = gates;
+        if (board["round"] is JsonObject round && round["dice"] is JsonArray shown)
+        {
+            var dice = DiceOf(shown);
+            round["total"] = dice.Total;
+            round["type"] = TypeOf(dice);
+            round["houseNet"] = Preview.HouseNetOf(stakes, dice, BonusOf(round["bonus"]));
+        }
+
+        var combos = new JsonArray();
+        for (var first = 1; first <= 6; first++)
+        {
+            for (var second = first; second <= 6; second++)
+            {
+                for (var third = second; third <= 6; third++)
+                {
+                    var dice = new Dice(first, second, third);
+                    combos.Add(new JsonObject
+                    {
+                        ["dice"] = new JsonArray(first, second, third),
+                        ["total"] = dice.Total,
+                        ["type"] = TypeOf(dice),
+                        ["houseNet"] = Preview.HouseNetOf(stakes, dice, null),
+                    });
+                }
+            }
+        }
+
+        board["combos"] = combos;
+        board["bestNet"] = AutoLose.MostKept(stakes);
+        foreach (var settled in board["history"]?.AsArray() ?? [])
+        {
+            var dice = DiceOf(settled!["dice"]!.AsArray());
+            settled["total"] = dice.Total;
+            settled["type"] = TypeOf(dice);
+            settled["houseNet"] = (long)settled["staked"]! - (long)settled["returned"]!;
+        }
+
+        return board.ToJsonString();
+    }
+
+    /// <summary>What <paramref name="order"/> would leave the house over the real money of the newest round, as it stands now.</summary>
+    public async Task<SicboPreview> PreviewAsync(ResultOrder order, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        var stakes = StakesOf(await ReadBoardAsync(cancellationToken).ConfigureAwait(false));
+        return PreviewOf(stakes, order.Dice, order.Bonus);
+    }
+
+    /// <summary>"Nhà lời nhất": the roll auto-lose would lay over the real money of the newest round now — no bonus (the owner's Q3).</summary>
+    public async Task<SicboPreview> BestAsync(IRandomSource tieBreak, CancellationToken cancellationToken)
+    {
+        var stakes = StakesOf(await ReadBoardAsync(cancellationToken).ConfigureAwait(false));
+        return PreviewOf(stakes, AutoLose.Worst(stakes, tieBreak), null);
+    }
+
+    /// <summary>
+    /// The house's net over the business days <paramref name="from"/> … <paramref name="to"/> (docs/HOP-DONG-SICBO-ADMIN.md §4.4):
+    /// each day's instants come from <see cref="BusinessCalendar"/> (CLAUDE.md rule 14), read by V301's game.sicbo_admin_period.
+    /// </summary>
+    public async Task<string> PeriodAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var days = new List<DateOnly>();
+        for (var day = from; day <= to; day = day.AddDays(1))
+        {
+            days.Add(day);
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.sicbo_admin_period($1, $2, $3)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Date, Value = days.ToArray() });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = days.Select(calendar.StartOf).ToArray() });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = days.Select(day => calendar.StartOf(day.AddDays(1))).ToArray() });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
 
     private const string PendingSql =
         """
@@ -141,6 +258,49 @@ public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return cancelled > 0;
     }
+
+    private async Task<JsonObject> ReadBoardAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.sicbo_admin_table($1)::text", connection);
+        command.Parameters.Add(Smallint(GameId));
+        var text = (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("game.sicbo_admin_table answered NULL.");
+        return JsonNode.Parse(text)?.AsObject() ?? throw new InvalidOperationException("game.sicbo_admin_table answered no object.");
+    }
+
+    /// <summary>The real money on each gate of the board's round (V301 lists the gates with a stake).</summary>
+    private static Dictionary<int, long> StakesOf(JsonObject board)
+    {
+        var stakes = new Dictionary<int, long>();
+        foreach (var gate in board["gates"]?.AsArray() ?? [])
+        {
+            stakes[(int)gate!["gate"]!] = (long)gate["stake"]!;
+        }
+
+        return stakes;
+    }
+
+    private static SicboPreview PreviewOf(IReadOnlyDictionary<int, long> stakes, Dice dice, RoundBonus? bonus)
+    {
+        var outcome = Preview.Of(stakes, dice, bonus);
+        return new SicboPreview(
+            [dice.First, dice.Second, dice.Third],
+            dice.Total,
+            TypeOf(dice),
+            [.. outcome.WinningGates],
+            bonus is { } given ? new SicboBonusView(given.GateId, given.Multiplier) : null,
+            outcome.TotalStake,
+            outcome.TotalReturned,
+            outcome.HouseNet);
+    }
+
+    /// <summary>The result type the client draws (GameWriter3979.ts:89-106): 11 a triple (Bão), 3 Tài (11–17), 4 Xỉu (4–10).</summary>
+    private static int TypeOf(Dice dice) => dice.IsTriple ? 11 : dice.Total >= 11 ? 3 : 4;
+
+    private static Dice DiceOf(JsonArray faces) => new((int)faces[0]!, (int)faces[1]!, (int)faces[2]!);
+
+    private static RoundBonus? BonusOf(JsonNode? bonus) => bonus is JsonObject given ? new RoundBonus((int)given["gate"]!, (int)given["multiple"]!) : null;
 
     private static string Detail(ResultOrder order) =>
         string.Create(
