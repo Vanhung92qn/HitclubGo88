@@ -28,7 +28,11 @@ const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 30
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
 const SLOTS: Record<number, string> = { 199: 'Mini Poker', 202: 'Kim Cương', 204: 'Thần Tài', 205: 'Thủy Cung', 219: 'Dragon Ball' }
 const SLOT_IDS: readonly number[] = [199, 202, 204, 205, 219]
-const ROWS: readonly number[] = [...SUPPORTED, ...SLOT_IDS]
+// The cc30 slot family keeps its own (game.cc30_slot_lever, parts of ten thousand; docs/THIET-KE-SLOT-CC30.md §9): a paid spin is
+// drawn again until it opens nothing. Read from the family's board, written by its endpoint.
+const CC30: Record<number, string> = { 421: 'Na Tra' }
+const CC30_IDS: readonly number[] = [421]
+const ROWS: readonly number[] = [...SUPPORTED, ...SLOT_IDS, ...CC30_IDS]
 
 // Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.
 function vietnamToday(): string {
@@ -53,7 +57,8 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     Promise.all([
       Promise.all(SUPPORTED.map((id) => api.getAutoLose(id).then((r) => [id, r] as const))),
       api.getSlotWatch(undefined, today, today),
-    ]).then(([results, slots]) => {
+      Promise.all(CC30_IDS.map((id) => api.getCc30SlotBoard(id, today, today).then((r) => [id, r] as const))),
+    ]).then(([results, slots, cc30]) => {
       if (!alive) {
         return
       }
@@ -81,6 +86,16 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
       } else {
         setError('Không tải được % auto thua của Mini Slot.')
       }
+      for (const [id, r] of cc30) {
+        if (r.ok) {
+          next[id] = r.value.board.autoLoseBp / 100
+        } else if (r.status === 401) {
+          onExpired()
+          return
+        } else {
+          setError('Không tải được % auto thua của slot cc30.')
+        }
+      }
       setPercent(next)
       setDraft(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, String(v)])))
       setLoading(false)
@@ -98,7 +113,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     }
     setBusy(id)
     setError('')
-    const result = SLOTS[id] ? await api.setSlotAutoLose(id, n * 100) : await api.setAutoLose(id, n)
+    const result = SLOTS[id] ? await api.setSlotAutoLose(id, n * 100) : CC30[id] ? await api.setCc30SlotAutoLose(id, n * 100) : await api.setAutoLose(id, n)
     setBusy(null)
     if (result.ok) {
       setReload((x) => x + 1)
@@ -150,8 +165,8 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                     <div className="acct">
                       <span className="av"><Icon name="dice" /></span>
                       <div>
-                        <div className="nm">{GAMES[id] ?? SLOTS[id] ?? `Game ${id}`}</div>
-                        <div className="id">#{id}{SLOTS[id] ? (id === 204 || id === 205 ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : ''}</div>
+                        <div className="nm">{GAMES[id] ?? SLOTS[id] ?? CC30[id] ?? `Game ${id}`}</div>
+                        <div className="id">#{id}{SLOTS[id] ? (id === 204 || id === 205 ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : CC30[id] ? ' · Slot cc30 (lượt quay trả tiền)' : ''}</div>
                       </div>
                     </div>
                   </td>

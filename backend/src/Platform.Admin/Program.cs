@@ -27,6 +27,7 @@ app.MapAdminAuthEndpoints();
 app.MapAdminPlayerEndpoints();
 app.MapAdminGameEndpoints();
 app.MapAdminSlotEndpoints();
+app.MapAdminCc30SlotEndpoints();
 app.MapAdminCardDealEndpoints();
 app.MapAdminCardBotEndpoints();
 app.MapAdminCardTableEndpoints();

@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước I (admin: V282, lệnh lượt kế + auto thua, khối Na Tra trên trang Mini Slot)
+
+- **Tệp:**
+  - `Persistence/Sql/V282_cc30slot_admin.sql` + `Migrations/20261106152000_Cc30SlotAdmin.cs` (dải `15xxxx` tạm, chờ lead); `LiveMigrationTests`
+    thêm hằng sau V281.
+  - `Platform.Infrastructure/Backoffice/Cc30SlotAdmin.cs` (đăng ký trong `BackofficeServiceCollectionExtensions`).
+  - `Platform.Admin/AdminCc30SlotEndpoints.cs` (+ một dòng `Program.cs`).
+  - SPA: `web/src/Cc30SlotPanel.tsx` (mới); `api.ts` (thêm cuối tệp); `MiniSlot.tsx` (một import + một thẻ); `AutoLose.tsx` (dòng Na Tra).
+- **Nghiệp vụ:**
+  - Lệnh lượt kế của một người: Thiên Kiếp + hũ trúng / ≥ 6 Scatter / 15 Scatter / không trúng gì. Lệnh mới thay lệnh đang chờ; không
+    bao giờ của bot (`kind = 2`); chỉ chạy khi đăng ký công khai đóng.
+  - Lệnh hợp lệ khi có ít nhất một mức cược mà `Fits` nhận: Thanh Hỏa/Lam Hỏa chỉ ở mức nâng cấp 38+, lệnh chờ tới lượt hợp.
+  - Auto thua % của game: đặt ở trang Auto thua.
+  - Bảng: một hàm đọc trả trọn bốn ô Q6 trong một ảnh chụp — đang chơi (5 phút), lãi lỗ theo ngày và theo nguồn kết quả, 28 hũ + 30
+    lệnh, người chơi trong kỳ (200), 30 phiên gần nhất. Không đọc `state`.
+- **Kiểm** (PG 18.6): `Cc30SlotAdminTests` 4/4.
+  - Lệnh áp đúng một lượt trả tiền rồi hết (lượt sau là RNG); lệnh mới thay lệnh chờ; hủy trả đúng/sai; kiểm toán đủ 4 dòng.
+  - Loại lệnh không mức nào nhận, tầng sai, game lạ, auto thua ngoài 0–10000 ⇒ từ chối; tên không có hoặc của bot ⇒ không ai; đăng ký mở
+    ⇒ tắt, có dòng kiểm toán, không ghi gì.
+  - Bảng đúng nguồn (2 phiên lệnh, 1 nổ, 1 RNG), ngày, người, đang chơi, lệnh, phiên gần.
+  - Chủ hàm: 3 hàm ghi thuộc `result_setter`, hàm đọc thuộc `admin_board_reader`; chỉ `backoffice_app` gọi được.
+  - SPA: `npm ci` + `npm run build` (`tsc --noEmit && vite build`) sạch. Chưa xem trang bằng Chrome — để bước J.
+- **Đột biến M12:** bỏ `status = 1` ở câu đọc lệnh (FOR UPDATE) ⇒ lượt sau đọc lại lệnh đã áp ⇒ cập nhật có điều kiện + kiểm 1 dòng
+  chặn, lượt đó lỗi ("no longer waits") ⇒ bài lệnh đỏ; đã khôi phục, so byte. Ghi chú: bỏ riêng kiểm số dòng thì không bài nào đỏ, vì
+  câu đọc có khoá đã lọc lệnh hết hạn — kiểm số dòng là lớp phòng thủ thứ hai.
+- **Tiếp:** J (client thật cục bộ trên Chrome + xem trang admin).
+
 ## 2026-11-06 — Slot cc30: Na Tra bước H (4 đường REST lịch sử trong game + nhãn hũ icon sảnh)
 
 - **Đọc client:** một agent Explore đọc toàn bộ hình dây kèm `file:dòng`; tôi tự soát lại các chỗ quyết định: dòng danh sách + chấm, tóm

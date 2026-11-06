@@ -1,0 +1,254 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using Games.Slots;
+using Games.Slots.Cc30;
+using Games.Slots.NaTra;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Platform.Core.Time;
+using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Slots.Cc30;
+using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.TaiXiu;
+
+namespace Platform.Identity.Tests;
+
+/// <summary>
+/// The cc30 slot family's panel (docs/THIET-KE-SLOT-CC30.md §9; V282, <see cref="Cc30SlotAdmin"/>), as backoffice_app over a real
+/// database with the game's own session store: an order applies to exactly one paid spin and is spent; a new one replaces the one
+/// waiting; a cancel says whether anything waited; what the version cannot lay, a name of nobody or of a bot, and an open sign-up are
+/// refused; the board tells the span; and the functions belong to their NOLOGIN roles.
+/// </summary>
+public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
+{
+    private static readonly IPAddress Ip = IPAddress.Parse("203.0.113.9");
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task An_order_is_applied_by_one_paid_spin_replaced_by_a_new_one_and_cancelled_each_audited()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(NaTraGame.Gid, player.Username, NaTraOrders.FreeOption, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(NaTraGame.Gid, player.Username, NaTraOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal("1:3 2:1", await h.Db.ScalarAsync<string>("SELECT string_agg(row_number || ':' || status, ' ') FROM (SELECT status, row_number() OVER (ORDER BY id) FROM game.cc30_slot_force) AS x"));
+
+        // The paid spin takes the order waiting: it is spent, the session's outcome came from it.
+        var forced = await h.SpinAsync(player, "55");
+        Assert.True(forced.Finished);
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {forced.SessionId}"));
+        Assert.Equal((short)OutcomeSource.Forced, await h.Db.ScalarAsync<short>($"SELECT outcome_from FROM game.cc30_slot_session WHERE id = {forced.SessionId}"));
+
+        // Spent: the next paid spin is the game's own, and no order names it.
+        var next = await h.SpinAsync(player, "55");
+        Assert.Equal((short)OutcomeSource.Drawn, await h.Db.ScalarAsync<short>($"SELECT outcome_from FROM game.cc30_slot_session WHERE id = {next.SessionId}"));
+        Assert.Equal(0L, await h.Db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_force WHERE applied_session_id = {next.SessionId}"));
+        await h.PlayOutAsync(player);
+
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(NaTraGame.Gid, player.Username, NaTraOrders.JackpotPick, (short)JackpotTier.Mini, actor, "smokeadmin", Ip, Ct));
+        Assert.True(await h.Admin.CancelOrderAsync(NaTraGame.Gid, player.Username, actor, Ip, Ct));
+        Assert.False(await h.Admin.CancelOrderAsync(NaTraGame.Gid, player.Username, actor, Ip, Ct));
+        Assert.Equal(
+            "cc30slot.order.set game:421 | cc30slot.order.set game:421 | cc30slot.order.set game:421 | cc30slot.order.cancel game:421",
+            await h.Db.ScalarAsync<string>("SELECT string_agg(action || ' ' || target, ' | ' ORDER BY id) FROM audit.event WHERE action LIKE 'cc30slot.%'"));
+    }
+
+    [Fact]
+    public async Task What_the_version_cannot_lay_a_name_of_nobody_or_of_a_bot_and_an_open_sign_up_are_refused()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+        var bot = await h.BotAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(NaTraGame.Gid, player.Username, 9, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(NaTraGame.Gid, player.Username, NaTraOrders.JackpotPick, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(NaTraGame.Gid, player.Username, NaTraOrders.FreeOption, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(999, player.Username, NaTraOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetAutoLoseAsync(NaTraGame.Gid, 10_001, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.NoSuchPlayer, await h.Admin.OrderAsync(NaTraGame.Gid, "nobody", NaTraOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.NoSuchPlayer, await h.Admin.OrderAsync(NaTraGame.Gid, bot.Username, NaTraOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_force"));
+
+        await using var open = await Harness.CreateAsync(fixture, signUpOpen: true);
+        var other = await open.InsertAdminAsync();
+        var theirs = await open.PlayerAsync();
+        Assert.Equal(SlotOrderResult.Disabled, await open.Admin.OrderAsync(NaTraGame.Gid, theirs.Username, NaTraOrders.Nothing, null, other, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Disabled, await open.Admin.SetAutoLoseAsync(NaTraGame.Gid, 5_000, other, "smokeadmin", Ip, Ct));
+        Assert.Equal(0L, await open.Db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_force"));
+        Assert.Equal(0L, await open.Db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_lever"));
+        Assert.Equal(2L, await open.Db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'cc30slot.%.refused'"));
+    }
+
+    [Fact]
+    public async Task The_board_tells_the_span_its_sources_days_players_pools_orders_and_who_plays_now()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var a = await h.PlayerAsync();
+        var b = await h.PlayerAsync();
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(NaTraGame.Gid, a.Username, NaTraOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        var lost = await h.SpinAsync(a, "55");
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(NaTraGame.Gid, b.Username, NaTraOrders.JackpotPick, (short)JackpotTier.Mini, actor, "smokeadmin", Ip, Ct));
+        await h.SpinAsync(b, "35");
+        var picks = await h.PlayOutAsync(b);
+        var drawn = await h.SpinAsync(a, "11");
+        await h.PlayOutAsync(a);
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(NaTraGame.Gid, 2_500, actor, "smokeadmin", Ip, Ct));
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(NaTraGame.Gid, DateTimeOffset.UtcNow, today.AddDays(-1), today, Ct));
+        var board = page.RootElement.GetProperty("board");
+        Assert.True(board.GetProperty("open").GetBoolean());
+        Assert.Equal(2_500, board.GetProperty("autoLoseBp").GetInt32());
+        var pools = board.GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal(28, pools.Count);
+        // ×1's Xích Hỏa first: 200 coins of 25 at the least (the drawn spin at "11" fed it, and might have popped it).
+        Assert.Equal((1, 1), (pools[0].GetProperty("betLevel").GetInt32(), pools[0].GetProperty("tier").GetInt32()));
+        Assert.InRange(pools[0].GetProperty("amount").GetInt64(), 5_000, 5_001);
+        var sources = board.GetProperty("bySource").EnumerateArray().ToDictionary(s => s.GetProperty("source").GetInt32(), s => s);
+        Assert.Equal(2, sources[(int)OutcomeSource.Forced].GetProperty("sessions").GetInt32());
+        Assert.Equal(1, sources[(int)OutcomeSource.Forced].GetProperty("pops").GetInt32());
+        Assert.Equal(picks[^1].JackpotWon + picks[^1].Boost, sources[(int)OutcomeSource.Forced].GetProperty("jackpotWon").GetInt64());
+        Assert.Equal(1, sources[(int)OutcomeSource.Drawn].GetProperty("sessions").GetInt32());
+
+        var days = board.GetProperty("days").EnumerateArray().ToList();
+        Assert.Equal([today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)], days.Select(d => d.GetProperty("day").GetString()));
+        Assert.Equal((3, 2, 220_000L + 22_000 + 200), (days[1].GetProperty("sessions").GetInt32(), days[1].GetProperty("players").GetInt32(), days[1].GetProperty("bet").GetInt64()));
+        Assert.Equal([(a.Username, 2), (b.Username, 1)], board.GetProperty("players").EnumerateArray().Select(p => (p.GetProperty("username").GetString()!, p.GetProperty("sessions").GetInt32())));
+        Assert.Equal(new[] { a.Username, b.Username }.Order(StringComparer.Ordinal), board.GetProperty("live").EnumerateArray().Select(p => p.GetProperty("username").GetString()!).Order(StringComparer.Ordinal));
+        Assert.Equal([2, 2], board.GetProperty("orders").EnumerateArray().Select(o => o.GetProperty("status").GetInt32()));
+        Assert.Equal(
+            [drawn.SessionId, lost.SessionId],
+            board.GetProperty("recent").EnumerateArray().Select(r => r.GetProperty("id").GetInt64()).Where(id => id == drawn.SessionId || id == lost.SessionId));
+        Assert.Equal(today, DateOnly.ParseExact(page.RootElement.GetProperty("today").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task The_panels_functions_belong_to_their_nologin_roles_and_to_backoffice_app_alone()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.Equal(
+            "admin_cancel_cc30_slot_orders:result_setter,admin_cc30_slot_board:admin_board_reader,admin_order_cc30_slot_spin:result_setter,admin_set_cc30_slot_auto_lose:result_setter",
+            await db.ScalarAsync<string>(
+                """
+                SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
+                  FROM pg_proc AS p JOIN pg_roles AS r ON r.oid = p.proowner
+                 WHERE p.pronamespace = 'game'::regnamespace AND p.prosecdef AND p.proname LIKE '%cc30_slot%'
+                """));
+        Assert.Equal(0L, await db.ScalarAsync<long>(
+            """
+            SELECT count(*) FROM pg_proc AS p
+             WHERE p.pronamespace = 'game'::regnamespace AND p.proname LIKE '%cc30_slot%' AND p.prosecdef
+               AND (has_function_privilege('platform_app', p.oid, 'EXECUTE') OR NOT has_function_privilege('backoffice_app', p.oid, 'EXECUTE'))
+            """));
+        Assert.False(await db.ScalarAsync<bool>("SELECT has_column_privilege('admin_board_reader', 'game.cc30_slot_session', 'state', 'SELECT')"));
+    }
+
+    private sealed record Player(string Username, TestPlayer Test);
+
+    private sealed class Harness : IAsyncDisposable
+    {
+        private Harness(TestDatabase db, bool signUpOpen)
+        {
+            Db = db;
+            Backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false" })
+                .Build();
+            Admin = new Cc30SlotAdmin(Backoffice, configuration);
+            Store = new Cc30SlotSessionStore(
+                db.App,
+                db.Ledger,
+                TimeProvider.System,
+                BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId),
+                new CryptoRandomSource(),
+                configuration,
+                NullLogger<Cc30SlotSessionStore>.Instance);
+            Players = new TaiXiuWorld(db);
+        }
+
+        public TestDatabase Db { get; }
+
+        public NpgsqlDataSource Backoffice { get; }
+
+        public Cc30SlotAdmin Admin { get; }
+
+        private Cc30SlotSessionStore Store { get; }
+
+        private TaiXiuWorld Players { get; }
+
+        public static async Task<Harness> CreateAsync(PostgresFixture fixture, bool signUpOpen)
+        {
+            var harness = new Harness(await fixture.CreateDatabaseAsync(), signUpOpen);
+            await new GameSwitchStore(harness.Db.App).SetAsync(NaTraGame.Gid, open: true, "the tests", null, Ct);
+            return harness;
+        }
+
+        public async Task<Player> PlayerAsync()
+        {
+            var player = await Players.PlayerAsync(10_000_000, Ct);
+            return new Player(await Db.ScalarAsync<string>($"SELECT username FROM identity.player WHERE id = {player.Id}"), player);
+        }
+
+        /// <summary>A bot of the card reserve: a player of kind 2.</summary>
+        public async Task<Player> BotAsync()
+        {
+            var bot = await PlayerAsync();
+            await using var kind = Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 2 WHERE id = {bot.Test.Id}");
+            Assert.Equal(1, await kind.ExecuteNonQueryAsync(Ct));
+            return bot;
+        }
+
+        /// <summary>A paid spin that must be played.</summary>
+        public async Task<Cc30SlotPlayed> SpinAsync(Player player, string betId)
+        {
+            var order = new Cc30SpinOrder(await Store.NextSessionIdAsync(Ct), Guid.NewGuid(), NaTraGame.Gid, player.Test.Id, player.Test.LoginId, betId, "9929---" + Guid.NewGuid().ToString("D"));
+            var result = await Store.SpinAsync(order, Ct);
+            return result.Played ?? throw new Xunit.Sdk.XunitException($"The paid spin was refused: {result.Refusal}.");
+        }
+
+        /// <summary>The player's open session to its end: option 1, the first closed cell of a pick.</summary>
+        public async Task<List<Cc30SlotPlayed>> PlayOutAsync(Player player)
+        {
+            var steps = new List<Cc30SlotPlayed>();
+            while (await Store.OpenSessionOfAsync(player.Test.Id, NaTraGame.Gid, Ct) is { } open)
+            {
+                var argument = open.Next switch
+                {
+                    PlayCommand.FreeSpinOption => 1,
+                    PlayCommand.MiniGame => NaTraGame.Read(open.State).Pick!.Cells.Select((value, cell) => (value, cell)).First(entry => entry.value == 0).cell,
+                    _ => 0,
+                };
+                var result = await Store.AdvanceAsync(new Cc30StepOrder(NaTraGame.Gid, player.Test.Id, "9929---" + Guid.NewGuid().ToString("D"), open.Next, argument), Ct);
+                steps.Add(result.Played ?? throw new Xunit.Sdk.XunitException($"Step {open.Version + 1} was refused: {result.Refusal}."));
+            }
+
+            return steps;
+        }
+
+        public async Task<long> InsertAdminAsync()
+        {
+            await using var insert = Db.Admin.CreateCommand(
+                """
+                INSERT INTO backoffice.admin_user (username, display_name, password_hash, totp_secret, status)
+                VALUES ('smokeadmin', 'smokeadmin', 'AQAAAAIAAYagAAAAEPlaceholderHashForGameTestsOnly==', decode(repeat('00', 40), 'hex'), 1)
+                RETURNING id
+                """);
+            return (long)(await insert.ExecuteScalarAsync(Ct))!;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await Backoffice.DisposeAsync();
+            await Db.DisposeAsync();
+        }
+    }
+}

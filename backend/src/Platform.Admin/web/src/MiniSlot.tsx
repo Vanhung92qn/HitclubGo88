@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
+import Cc30SlotPanel from './Cc30SlotPanel'
 import './minislot.css'
 
 // The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8, §12), as the owner asked for it (2026-11-05): "admin đừng rối quá ... theo
@@ -1528,6 +1529,8 @@ export default function MiniSlot({ onExpired }: { onExpired: () => void }): Reac
           }
         />
       </div>
+
+      <Cc30SlotPanel onExpired={onExpired} />
 
       <div className="toasts">
         {toasts.map((t) => (

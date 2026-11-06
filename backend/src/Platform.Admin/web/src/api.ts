@@ -2434,3 +2434,124 @@ export async function getCardOperations(): Promise<Result<CardOperations>> {
   const res = await fetch('/api/admin/card-operations', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as CardOperations } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---------------------------------------------------------------------------------------------------
+// The cc30 slot family's panel on the Mini Slot page (docs/THIET-KE-SLOT-CC30.md §9; V282, AdminCc30SlotEndpoints): its versions, a
+// game's board over business days, its auto-lose, an order for a player's next paid spin.
+// ---------------------------------------------------------------------------------------------------
+
+export interface Cc30SlotGame {
+  gameId: number
+  serviceId: string
+}
+
+// tier: 1 MINI … 4 GRAND; amount is what the players see (the seed until the pool's first spin).
+export interface Cc30SlotPool {
+  betLevel: number
+  tier: number
+  seed: number
+  contributionBp: number
+  amount: number
+}
+
+// source: where a session's paid spin came from — 1 drawn, 2 an order, 3 the auto-lose. won: all it paid, pools and boosts too.
+export interface Cc30SlotSource {
+  source: number
+  sessions: number
+  bet: number
+  won: number
+  pops: number
+  jackpotWon: number
+}
+
+export interface Cc30SlotDay {
+  day: string
+  sessions: number
+  players: number
+  bet: number
+  won: number
+}
+
+export interface Cc30SlotPlayer {
+  username: string
+  sessions: number
+  bet: number
+  won: number
+  lastAt: string
+}
+
+export interface Cc30SlotLive {
+  username: string
+  lastAt: string
+  waiting: boolean
+}
+
+// status: 1 waiting, 2 applied, 3 cancelled.
+export interface Cc30SlotOrder {
+  id: number
+  username: string
+  kind: number
+  tier: number | null
+  status: number
+  createdBy: string
+  createdAt: string
+  appliedAt: string | null
+  appliedSessionId: number | null
+}
+
+export interface Cc30SlotSession {
+  id: number
+  username: string
+  betLevel: number
+  extraLevel: number
+  bet: number
+  won: number
+  source: number
+  finished: boolean
+  pops: number
+  at: string
+}
+
+export interface Cc30SlotBoard {
+  open: boolean
+  autoLoseBp: number
+  pools: Cc30SlotPool[]
+  bySource: Cc30SlotSource[]
+  days: Cc30SlotDay[]
+  players: Cc30SlotPlayer[]
+  live: Cc30SlotLive[]
+  orders: Cc30SlotOrder[]
+  recent: Cc30SlotSession[]
+}
+
+export interface Cc30SlotBoardPage {
+  now: string
+  today: string
+  board: Cc30SlotBoard
+}
+
+export async function getCc30SlotGames(): Promise<Result<Cc30SlotGame[]>> {
+  const res = await fetch('/api/admin/cc30-slots', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as Cc30SlotGame[] } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// from, to: yyyy-MM-dd business days, at most 92 of them.
+export async function getCc30SlotBoard(id: number, from: string, to: string): Promise<Result<Cc30SlotBoardPage>> {
+  const res = await fetch(`/api/admin/cc30-slots/${id}/board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as Cc30SlotBoardPage } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// bp: parts of ten thousand of the game's paid spins. Refused with 409 'disabled' while public sign-up is open.
+export function setCc30SlotAutoLose(id: number, bp: number): Promise<Result<null>> {
+  return slotWrite(`/api/admin/cc30-slots/${id}/auto-lose`, 'POST', { bp })
+}
+
+// kind: the version's (Na Tra: 1 a pick that pops tier, 2 the free option, 3 fifteen Scatters, 4 nothing). 404 'no_such_player' for
+// nobody or a bot, 400 'bad_request' for what no bet of the version can lay, 409 'disabled' while public sign-up is open.
+export function orderCc30SlotSpin(id: number, username: string, kind: number, tier: number | null): Promise<Result<null>> {
+  return slotWrite(`/api/admin/cc30-slots/${id}/order`, 'POST', { username, kind, tier })
+}
+
+export function cancelCc30SlotOrder(id: number, username: string): Promise<Result<null>> {
+  return slotWrite(`/api/admin/cc30-slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
+}

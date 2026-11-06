@@ -329,6 +329,16 @@ Theo `TINH-NANG-CHO-PHEP.md`: ghi sổ như lượt thường, chỉ đổi kế
   can thiệp.
 - Hàm ghi `SECURITY DEFINER` thuộc `result_setter`, hàm đọc thuộc `admin_board_reader` (V140); `AdminDefinerTests`.
 - Trang: ô "Na Tra" trong `MiniSlot.tsx`; auto thua trong `AutoLose.tsx`; `api.ts`, `Games.tsx`, `App.tsx` chỉ thêm dòng.
+- *Khi làm (bước I):*
+  - V282: ba hàm ghi của `result_setter` — auto thua, đặt lệnh (người chơi, không bot; lệnh mới thay lệnh chờ), hủy lệnh — và **một**
+    hàm đọc `game.admin_cc30_slot_board` của `admin_board_reader` (thay vì bốn hàm như Mini Slot). Hàm đọc trả trọn bốn ô của Q6 trong
+    một ảnh chụp: đang chơi, lãi lỗ theo ngày và theo nguồn kết quả, 28 hũ + lệnh, người chơi trong kỳ, 30 phiên gần nhất. Quyền theo
+    cột, không `state`.
+  - `Cc30SlotAdmin` (Backoffice) + `AdminCc30SlotEndpoints` (`/api/admin/cc30-slots…`), cùng khuôn Mini Slot: cổng lab, kiểm toán
+    cùng giao dịch, superadmin + CSRF. Lệnh hợp lệ khi **có ít nhất một mức cược** mà `Fits` nhận; lệnh chờ tới lượt hợp mức.
+  - Trang: khối `Cc30SlotPanel.tsx` ở cuối trang Mini Slot (một import + một thẻ trong `MiniSlot.tsx`), nút chọn bản cho tám bản sau.
+    Không sửa `Games.tsx`, `App.tsx`: không có trang mới. Auto thua: dòng Na Tra trong `AutoLose.tsx`, đọc từ bảng, ghi qua đường của
+    họ.
 
 ## 10. Đối soát, nén, lịch sử
 
