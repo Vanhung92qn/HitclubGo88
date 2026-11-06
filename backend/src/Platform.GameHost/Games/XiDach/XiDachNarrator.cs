@@ -4,6 +4,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.XiDach;
 using Platform.Infrastructure.Hosting;
+using Platform.Protocol.Cc30;
 using Platform.Protocol.XiDach;
 
 namespace Platform.GameHost.Games.XiDach;
@@ -22,9 +23,13 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     /// <summary>How often a watched seat is told alive: well within <see cref="XiDachRoundStore.SeatKept"/>.</summary>
     public static readonly TimeSpan TouchEvery = TimeSpan.FromSeconds(10);
 
+    /// <summary>Chat lines a table keeps for a <c>get-chat-history</c>.</summary>
+    public const int ChatKept = 40;
+
     private readonly XiDachRoundStore _store;
     private readonly ILedgerAccounts _ledger;
     private readonly DatabaseWork _database;
+    private readonly Cc30Clock _clock;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
@@ -33,17 +38,19 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     private readonly Dictionary<long, HashSet<XiDachWatch>> _watches = [];
     private readonly Dictionary<long, long> _seq = [];
     private readonly Dictionary<long, DateTimeOffset> _next = [];
+    private readonly Dictionary<long, Queue<JsonObject>> _chat = [];
     private readonly SemaphoreSlim _wake = new(0, 1);
     private Task? _loop;
     private Task? _supervised;
     private int _disposed;
     private long _touchDue;
 
-    public XiDachNarrator(XiDachRoundStore store, ILedgerAccounts ledger, DatabaseWork database, TimeProvider time, ILogger<XiDachNarrator> logger)
+    public XiDachNarrator(XiDachRoundStore store, ILedgerAccounts ledger, DatabaseWork database, Cc30Clock clock, TimeProvider time, ILogger<XiDachNarrator> logger)
     {
         _store = store;
         _ledger = ledger;
         _database = database;
+        _clock = clock;
         _time = time;
         _logger = logger;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
@@ -118,6 +125,59 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
             {
                 watch.Wallet = balances.Gold;
             }
+        }
+    }
+
+    /// <summary>
+    /// A chat line of a public table - <c>chat-message</c> on its channel ({senderName, content "&lt;id&gt;:::&lt;text&gt;", groupId, av}, as the other
+    /// cc30 games'; PUB:869-891) - under its writer's id: kept for the next <c>get-chat-history</c>, and queued, encoded once, to every socket of
+    /// this host at the table. Like theirs, the chat is this host's: a line reaches the sockets of the host that tells it.
+    /// </summary>
+    public void Chat(long tableId, long writerId, string writerName, string text)
+    {
+        ArgumentNullException.ThrowIfNull(writerName);
+        ArgumentException.ThrowIfNullOrEmpty(text);
+        var wireTable = XiDachWire.TableId(tableId);
+        var line = new JsonObject
+        {
+            ["senderName"] = writerName,
+            ["content"] = writerId.ToString(System.Globalization.CultureInfo.InvariantCulture) + Cc30Wire.ChatIdSeparator + text,
+            ["groupId"] = wireTable,
+            ["av"] = Cc30Rest.AvatarOf(writerId),
+        };
+        XiDachWatch[] watches;
+        lock (_gate)
+        {
+            if (!_chat.TryGetValue(tableId, out var kept))
+            {
+                _chat[tableId] = kept = new Queue<JsonObject>(ChatKept);
+            }
+
+            if (kept.Count == ChatKept)
+            {
+                kept.Dequeue();
+            }
+
+            kept.Enqueue(line);
+            watches = _watches.TryGetValue(tableId, out var found) ? [.. found] : [];
+        }
+
+        var space = Cc30Wire.NamespaceOf(XiDachWire.TableChannel(wireTable));
+        var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
+            Cc30Session.NewId(), Cc30Wire.SendChat, Cc30Wire.Presence, _clock.NowMilliseconds, XiDachWire.ServiceId, Cc30Session.NewId(), line, Cc30Session.MessageVersion));
+        Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(space, json)];
+        foreach (var watch in watches)
+        {
+            watch.Socket.SendChannel(space, group);
+        }
+    }
+
+    /// <summary>The lines a table keeps, oldest first, each a copy.</summary>
+    public JsonArray ChatHistory(long tableId)
+    {
+        lock (_gate)
+        {
+            return _chat.TryGetValue(tableId, out var kept) ? [.. kept.Select(line => line.DeepClone())] : [];
         }
     }
 

@@ -36,6 +36,7 @@ internal static class XiDachHosting
                 provider.GetRequiredService<ILedgerAccounts>(),
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<XiDachNarrator>(),
-                provider.GetRequiredService<global::Games.XiDach.IRandomSource>()))
+                provider.GetRequiredService<global::Games.XiDach.IRandomSource>(),
+                provider.GetRequiredService<TimeProvider>()))
             .AddSingleton<ICc30Game, XiDachGame>();
 }

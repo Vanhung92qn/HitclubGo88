@@ -121,6 +121,22 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
             Assert.Equal(0, jtr.Data[tableId]!["pt"]!.GetValue<int>());
         }
 
+        // The table's chat: a line under its writer's id, on the table's channel, to the others there (PUB:869-891).
+        var anId = an.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await second.OpenChannelAsync("/p-" + tableId);
+        await first.RequestAsync("chat-message", new JsonObject
+        {
+            ["serviceId"] = "chat-service",
+            ["chatServiceId"] = "3966",
+            ["groupId"] = tableId,
+            ["token"] = an.Tokens.AccessToken,
+            ["commandId"] = "m-1",
+            ["content"] = anId + ":::Bài này rút tới nái luôn!",
+        });
+        var said = await second.NextAsync(m => m.Event == "chat-message", Ct);
+        Assert.Equal(anId + ":::Bài này rút tới nái luôn!", said.Data["content"]!.GetValue<string>());
+        Assert.Equal(tableId, said.Data["groupId"]!.GetValue<string>());
+
         var anFrames = new List<JsonObject>();
         var betting = await NextStateAsync(first, anFrames, phase: 4);
         var gn = betting["gn"]!.GetValue<string>();

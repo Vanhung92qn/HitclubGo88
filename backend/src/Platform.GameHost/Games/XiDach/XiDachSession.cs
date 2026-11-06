@@ -11,7 +11,7 @@ using Platform.Protocol.XiDach;
 namespace Platform.GameHost.Games.XiDach;
 
 /// <summary>What every Xì Dách seat of the host shares; what is no game's is the socket's (<see cref="Cc30Services"/>).</summary>
-internal sealed record XiDachServices(XiDachRoundStore Store, ILedgerAccounts Ledger, DatabaseWork Database, XiDachNarrator Narrator, IRandomSource Random);
+internal sealed record XiDachServices(XiDachRoundStore Store, ILedgerAccounts Ledger, DatabaseWork Database, XiDachNarrator Narrator, IRandomSource Random, TimeProvider Time);
 
 /// <summary>Xì Hoàng Gia on the host's cc30 socket (<see cref="ICc30Game"/>, service "3966").</summary>
 internal sealed class XiDachGame(XiDachServices services, ILoggerFactory loggers) : ICc30Game
@@ -79,6 +79,8 @@ internal sealed partial class XiDachSession : ICc30Seat
         XiDachWire.SoloDraw => DrawAsync(data, commandId, stop),
         XiDachWire.Stand => StandAsync(commandId, stop),
         XiDachWire.SetAutoDraw => SetAutoDrawAsync(data, commandId, stop),
+        Cc30Wire.ReadChat => ReadChatAsync(),
+        Cc30Wire.SendChat => ChatAsync(data),
         XiDachWire.JoinTable => JoinPublicAsync(data, commandId, byLevel: false, stop),
         XiDachWire.QuickPlay or XiDachWire.PlayAgain => JoinPublicAsync(data, commandId, byLevel: true, stop),
         Cc30Wire.Bet => PublicBetAsync(data, commandId, side: false, stop),
@@ -411,6 +413,51 @@ internal sealed partial class XiDachSession : ICc30Seat
     // ---------------------------------------------------------------------------------------------------------------------
     // Shared
     // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A chat line at most this often per socket (the client lets one through every 5 s, CFG:390), at most this long.</summary>
+    public static readonly TimeSpan ChatEvery = TimeSpan.FromSeconds(2);
+
+    public const int ChatMaxLength = 100;
+
+    private long _lastChatAt;
+
+    /// <summary><c>chat-history</c> ({groupId, listMessageChat, serviceId}, as the other cc30 games') of the public table the socket watches.</summary>
+    private Task ReadChatAsync()
+    {
+        if (CurrentWatch() is { } watch)
+        {
+            _socket.SendPrivate(Cc30Wire.ChatHistory, new JsonObject
+            {
+                ["groupId"] = XiDachWire.TableId(watch.TableId),
+                ["listMessageChat"] = _services.Narrator.ChatHistory(watch.TableId),
+                ["serviceId"] = XiDachWire.ServiceId,
+            }, XiDachWire.ServiceId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// <c>chat-message</c> to the table: a seated player's line, under its own id, at a public table only (the client has no chat at a solo one,
+    /// GD:957-960), at most <see cref="ChatMaxLength"/> characters and one every <see cref="ChatEvery"/>.
+    /// </summary>
+    private Task ChatAsync(JsonObject data)
+    {
+        var text = Platform.GameHost.Games.Xeng.XengSession.ChatLine(Text(data, "content"), _socket.UserId);
+        var watch = CurrentWatch();
+        lock (_lock)
+        {
+            if (watch is null || text is null || (_lastChatAt != 0 && _services.Time.GetElapsedTime(_lastChatAt) < ChatEvery))
+            {
+                return Task.CompletedTask;
+            }
+
+            _lastChatAt = _services.Time.GetTimestamp();
+        }
+
+        _services.Narrator.Chat(watch.TableId, PlayerId, _socket.DisplayName, text.Length > ChatMaxLength ? text[..ChatMaxLength] : text);
+        return Task.CompletedTask;
+    }
 
     private const string ElsewhereWords = "Bạn đang có cược ở bàn khác, xin chờ ván đó kết thúc.";
 

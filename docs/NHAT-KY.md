@@ -26,7 +26,10 @@ Mục mới nhất ở trên cùng.
   "B:2|1000"), cả hai dằn, quyết toán khớp DB từng người, mọi dòng của B trong khung của A khi chưa lật không có mã lá. 17/17 bài XiDach của
   GameHost (≈160 s).
 - **Đột biến (2, đều đỏ):** (10b) mã lá người khác trước khi lật ⇒ 2 bài; (11b) kết quả đánh biên trước khi tay kia lật ⇒ 1 bài.
-- **Còn của F:** chat bàn chung (F3).
+- **F3 chat (cùng ngày):** `get-chat-history` → `chat-history` {groupId, listMessageChat, serviceId}; `chat-message` của người đang ngồi, dưới id của
+  chính nó (bộ lọc dòng chat có sẵn `XengSession.ChatLine`), 1 dòng / 2 s, ≤ 100 ký tự ⇒ người kể giữ 40 dòng mỗi bàn và gửi `chat-message` trên kênh
+  bàn (`/p-<tableId>`) tới các socket ở bàn trên host này — như chat của các game cc30 khác (theo host). Bài hai socket: B mở kênh bàn, nhận dòng
+  của A đúng `content`/`groupId`. 17/17.
 
 ---
 
