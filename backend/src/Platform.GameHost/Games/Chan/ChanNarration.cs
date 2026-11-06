@@ -344,6 +344,10 @@ internal sealed class ChanWatch(Platform.GameHost.Games.Cc30.Cc30Session socket,
             var scene = ChanNarration.Now(read, nowMs, wallets, viewer);
             var player = ChanView.Player(scene, viewer);
             ChanView.AddResume(player, scene, viewer);
+
+            // A join or a resume reads the active player whatever it is (GameWriter7992.ts _makeScriptActivePlayer splits it unchecked
+            // when told it resumes): nobody's turn is an empty one.
+            player["ap"] ??= string.Empty;
             socket.SendPrivate(eventName, frame(player, ChanView.Table(scene)), ChanWire.ServiceId);
             _told = ChanNarration.ToldAt(scene, viewer);
             _toldRead = read.Clock > _toldRead ? read.Clock : _toldRead;

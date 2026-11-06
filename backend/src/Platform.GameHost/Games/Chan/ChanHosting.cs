@@ -4,6 +4,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Chan;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Tables;
 
 namespace Platform.GameHost.Games.Chan;
 
@@ -25,6 +26,15 @@ internal static class ChanHosting
                 GameId))
             .AddSingleton<global::Games.Chan.IRandomSource, global::Games.Chan.CryptoRandomSource>()
             .AddSingleton<ChanNarrator>()
+            // The card bots' reserve: the card tables' own on a host that has them, read the same way here otherwise (as Trên Dưới's bots).
+            .AddSingleton(provider => new ChanBots(
+                provider.GetRequiredService<ChanRoundStore>(),
+                provider.GetService<ICardBotReserve>()
+                    ?? new CardBotReserveStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TimeProvider>()),
+                provider.GetRequiredService<global::Games.Chan.IRandomSource>(),
+                provider.GetRequiredService<IConfiguration>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<ChanBots>>()))
             .AddHostedService(provider => provider.GetRequiredService<ChanNarrator>())
             .AddSingleton<ChanDriver>()
             .AddHostedService(provider => provider.GetRequiredService<ChanDriver>())

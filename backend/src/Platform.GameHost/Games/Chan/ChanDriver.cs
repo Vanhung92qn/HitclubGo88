@@ -6,9 +6,9 @@ using Platform.Infrastructure.Hosting;
 namespace Platform.GameHost.Games.Chan;
 
 /// <summary>
-/// What happens at Chắn's tables by the clock (docs/THIET-KE-CHAN.md §2, §8): a clock run out is played by the machine, an ended round is
-/// paid, and a waiting table ends the seats that waited too long (not ready, an owner not starting, alone, only watching) and releases
-/// the seats nobody watches any more. Whoever holds the game's one lease; every step is a transition conditional on the round, so a step
+/// What happens at Chắn's tables by the clock (docs/THIET-KE-CHAN.md §2, §8, §10): a clock run out is played by the machine, an ended round
+/// is paid, a waiting table ends the seats that waited too long (not ready, an owner not starting, alone, only watching) and releases the
+/// seats nobody watches any more, and the bots play (<see cref="ChanBots"/>). Whoever holds the game's one lease; every step is a transition conditional on the round, so a step
 /// two hosts both take applies once. A round is all in the database: at a drain the lease is offered and the next host goes on where this
 /// one stopped. A settlement whose escrow does not hold the holds waits for a person, its brake held (CLAUDE.md rule 16).
 /// </summary>
@@ -25,6 +25,7 @@ internal sealed partial class ChanDriver : BackgroundService, IDrainParticipant,
 
     private readonly ChanRoundStore _store;
     private readonly ChanNarrator _narrator;
+    private readonly ChanBots _bots;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly string _host;
@@ -39,15 +40,16 @@ internal sealed partial class ChanDriver : BackgroundService, IDrainParticipant,
     private int _stopped;
     private long _tidyDue;
 
-    public ChanDriver(ChanRoundStore store, ChanNarrator narrator, TimeProvider time, ILogger<ChanDriver> logger)
-        : this(store, narrator, time, logger, Environment.MachineName, LeaseTiming.Production)
+    public ChanDriver(ChanRoundStore store, ChanNarrator narrator, ChanBots bots, TimeProvider time, ILogger<ChanDriver> logger)
+        : this(store, narrator, bots, time, logger, Environment.MachineName, LeaseTiming.Production)
     {
     }
 
-    internal ChanDriver(ChanRoundStore store, ChanNarrator narrator, TimeProvider time, ILogger logger, string host, LeaseTiming timing)
+    internal ChanDriver(ChanRoundStore store, ChanNarrator narrator, ChanBots bots, TimeProvider time, ILogger logger, string host, LeaseTiming timing)
     {
         _store = store;
         _narrator = narrator;
+        _bots = bots;
         _time = time;
         _logger = logger;
         _host = host;
@@ -209,6 +211,9 @@ internal sealed partial class ChanDriver : BackgroundService, IDrainParticipant,
                 }
             }
         }
+
+        // The bots: seated, ready, starting, playing — what a person does, through the same store.
+        moved |= await _bots.StepAsync(stop);
 
         if (moved)
         {

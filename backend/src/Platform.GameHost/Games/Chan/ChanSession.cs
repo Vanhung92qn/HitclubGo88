@@ -381,7 +381,7 @@ internal sealed partial class ChanSession : ICc30Seat
 
     /// <summary>
     /// <c>cbc</c> (DealCard7992.ts:291-310): first {nocIndex} — the stock's group — then {index, nocIndex} — the group whose top card finds the
-    /// dealer. A flip whose stock was never told is played after it (its own command id, which still names the client's).
+    /// dealer. A flip whose stock was never told is played after it (its own command id "…-flip", which still holds the client's).
     /// </summary>
     private async Task DealerDrawAsync(JsonObject data, string? commandId, CancellationToken stop)
     {
@@ -406,7 +406,7 @@ internal sealed partial class ChanSession : ICc30Seat
 
         if (flip is { } group)
         {
-            var id = chosen ? commandId : commandId + ":flip";
+            var id = chosen ? commandId : (commandId.Length > 59 ? commandId[..59] : commandId) + "-flip";
             var second = await _services.Database.BoundedAsync(token => _services.Store.MoveAsync(watch.TableId, PlayerId, id, new Move.ChooseFlip(group), token), stop);
             await AnsweredAsync(watch, second, ChanWire.DealerDrawResult, commandId, stop);
             return;

@@ -5,6 +5,38 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Chắn (408, làn `game/chan`): bước 9 — client thật + vá client; bước 10 — bot Mốc
+
+- **Bước 9 — client thật** (`e2e/chan-local.mjs` theo khuôn Xì Hoàng Gia: DB riêng trên cụm thử, migrator thật, API + gamehost + worker thật,
+  "Caddy" giả; `e2e/chan-flow.mjs`: hai trình duyệt, hai người đăng ký từ sảnh, mở Chắn, vào cùng nhóm bàn 2 người bằng chính
+  `GameState7992.joinGroupWithID`, sẵn sàng / bắt đầu / bốc cái / mọi nước bằng chính các sự kiện `COMMAND_*` mà nút của client bắn).
+  Ba lượt đầu tìm ra **2 lỗi thật**:
+  1. **Server:** lúc vào bàn / nối lại, client đọc `ap` **không kiểm** (`_makeScriptActivePlayer(…, isResume=true)` → `split` của
+     `undefined`) ⇒ khung `jtr`/`mst` phải luôn có `ap` (rỗng khi không ai tới lượt) — sửa ở `ChanWatch.Show`.
+  2. **Client (lỗi có sẵn):** `RoomItem7992.prefab` bố cục 2 ghế không có `ic_player_wait` ⇒ `setPlayerSeat` văng giữa vòng dựng danh sách bàn,
+     các ô sau không dựng và **màn chơi đứng ở hộp chờ** (khung tới đủ, client không chuyển cảnh). Server không né được (`maxSeat` = 2 là thứ
+     client dùng chia tab 2/4 người). **Vá client** `bbb8ecf1` trên nhánh `chan/client` (worktree `H:\client-chan`, từ `b17ca14b`) — chặn null,
+     ghi ở `VA-CLIENT.md`; build 2.108 s.
+  Lượt cuối trên bản build vá: **PASS 37/37** — hai ghế đi đúng chuỗi pha 0→1→2→3→4→5→6→10→11→12, 122 khung `ptu`, 60 lần bốc, 59 lần dưới,
+  **không một lần client hoảng (`glt`)**, không lỗi trang, không `ep`, không 5xx; ván hoà (nọc hết), DB quyết toán, ví = 10 tr + net, khung kết
+  quả nói đúng `wam`. Ảnh: sảnh, bàn chờ, bốc cái, chia, bàn chơi (20 lá nhà cái xoè, nọc 61, nút Đánh). Ván ù qua client thật chưa có (không
+  tiêm được bộ bài vào bản chạy cục bộ) — đường ù đã đi thật ở `ChanGatewayTests`. Bẫy: tên hiển thị không được trùng tên đăng nhập; muốn lỗi
+  trang có ngăn xếp phải tự nghe `pageerror` lấy `e.stack`.
+- **Hướng dẫn thử cho chủ dự án:** `docs/HUONG-DAN-THU-CHAN.md`.
+- **Bước 10 — bot** (Q13): `Games.Chan/Sight.cs` — `SeatSight` (đúng thứ khung của một ghế mang: tay mình, hồ sơ mình, nhóm đã hạ và cửa trì mọi
+  ghế, **số lá** người khác, lá đang hỏi, cỡ nọc, lựa chọn, hạn) và `ChanBrain` (não Mốc viết tay: ù được thì ù, chíu khi không phạm lỗi, ăn chắn
+  không lỗi — cạ chỉ bằng lá què —, đánh lá què không lỗi, xướng cách đọc nhiều điểm nhất; ngang nhau thì rút ngẫu nhiên). `ChanBots` chạy
+  trong vòng của người lái (host giữ lease): người ngồi một mình ở bàn công khai ~4 s ⇒ một bot của kho bot game bài (người chơi kind 2, ví thật)
+  ngồi vào, sẵn sàng, làm chủ bàn thì bắt đầu, đánh ghế mình **chỉ từ `SeatSight` của ghế đó** (quy tắc 17), "nghĩ" 0,7–2,5 s (luôn trước hạn),
+  rời bàn không còn người; chạm `last_seen` của ghế bot (bot không có socket). Mọi việc qua đúng kho như người; nước bot mang mã `bot-{ván}-{nước}`.
+  Công tắc `Chan:Bots:Enabled` (mặc định bật). Chưa làm: bot ngồi sẵn cho sảnh đông (khuôn `BotAudience`), não cao hơn.
+- **Lỗi tìm ra:** ràng buộc V320 `ck_chan_move_command` chỉ nhận `[A-Za-z0-9_-]` ⇒ mã "bot:…" của bot và "…:flip" (bốc cái khi mất lệnh `cbc` đầu)
+  bị DB từ chối — đổi sang dấu `-`; test bot giờ đi đúng đường "mất `cbc` đầu".
+- **Test:** `BrainTests` (thuần, 2.000 ván, bot ngồi mọi ghế, đồng hồ thỉnh thoảng chạy hết: mọi nước được nhận, ván nào cũng kết thúc, ăn / chíu
+  không phạm lỗi, đánh chỉ phạm lỗi khi mọi lá đều phạm, xướng luôn đúng; đã thấy 1.775 ván ù, 225 hoà, 983 chíu, 21.620 lần ăn; một bài khẳng
+  định `SeatSight` không mang lá nào trên tay ghế khác hay trong nọc); `ChanGatewayTests` + bài bot (host thật, kho bot thay bằng một người chơi:
+  bot vào trong vài giây, sẵn sàng, tự đi ≥ 3 nước, mọi nước của bot là của ghế nó). Thuần 78/78, cổng 2/2.
+
 ## 2026-11-07 — Chắn (408, làn `game/chan`): bước 8 — đối soát, nén P7b (V321), lịch sử
 
 - **Nén P7b** (`V321_chan_compaction.sql`, dấu EF `20261107111000_ChanCompaction`): 5 hàm chuỗi chép NGUYÊN từ V281 (bản mới nhất của cả năm,

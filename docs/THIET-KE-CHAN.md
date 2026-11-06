@@ -209,6 +209,10 @@ id lá nào của tay người khác / nọc xuất hiện trước khi được
 phải đỏ). Bot nhận đúng khung này (quy tắc 17).
 
 ## 10. Bot (bước sau lõi — **Q13**)
+
+> Như đã làm (bước 10, 2026-11-07): `SeatSight` + `ChanBrain` (thuần) và `ChanBots` trong vòng của người lái — bot vào bàn công khai có một người
+> ngồi một mình ~4 s (không vào bàn riêng), sẵn sàng, bắt đầu khi là chủ bàn, rời khi bàn hết người; công tắc `Chan:Bots:Enabled`. Phần "giữ đủ
+> bot ngồi chờ theo `BotAudience`" (sảnh đông khi không ai chơi) **chưa làm** — đề xuất riêng nếu chủ dự án muốn.
 `ChanBotDirector` chạy trên host giữ lease: giữ đủ bot ngồi chờ ở các nhóm bàn công khai (không vào bàn riêng), mỗi bot là một người xem
 nội bộ nhận **đúng khung của ghế nó** và gửi lệnh qua cùng `ChanRoundStore` (cùng chống trùng, cùng luật). Não **Mốc** viết tay: ăn khi
 thành chắn và không phạm lỗi, chíu khi được, ù khi được, xướng đúng tập cước thật, đánh lá què; nhịp nghĩ như người. Tiền bot là ví bot

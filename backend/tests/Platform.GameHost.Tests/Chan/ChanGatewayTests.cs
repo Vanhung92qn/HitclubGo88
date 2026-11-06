@@ -13,6 +13,7 @@ using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.GameHost.Tests.SicboGatewayTests;
 
@@ -179,6 +180,85 @@ public sealed class ChanGatewayTests(PostgresFixture fixture)
         return JsonNode.Parse(await answer.Content.ReadAsStringAsync(Ct))!;
     }
 
+    /// <summary>
+    /// A person alone at a table for two: a bot of the reserve sits down with it within seconds and gets ready; the person starts and draws
+    /// the dealer, and the bot plays its seat by itself — its moves recorded under its own command ids ("bot-…"), every one accepted.
+    /// </summary>
+    [Fact]
+    public async Task A_bot_sits_with_a_person_alone_gets_ready_and_plays_its_seat()
+    {
+        var reserve = new ListReserve();
+        await using var host = await HostAsync(null, reserve);
+        var an = await host.SignUpAsync("chan11", "chanshow11");
+        var bot = await host.SignUpAsync("chanbot1", "chanbotshow1");
+        reserve.Rows.Add(new CardBotRow(bot.PlayerId, 0, "chanbot1", "chanbotshow1", Grant));
+        var anId = an.PlayerId.ToString(CultureInfo.InvariantCulture);
+        var botId = bot.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await using var client = await host.ConnectAsync(an.Tokens.AccessToken);
+        var frames = new List<Cc30Message>();
+
+        await client.RequestAsync("cjg", Request(an.Tokens.AccessToken, "j-1", new JsonObject { ["env"] = 1, ["lang"] = "vi" }));
+        await client.NextAsync(m => m.Event == "client-join-game-result", Ct);
+        var group = await host.Db.ScalarAsync<long>("SELECT id FROM game.chan_group WHERE hall_id = 1 AND rule = 1 AND capacity = 2 AND stake = 1000");
+        await client.RequestAsync("cjt", Request(an.Tokens.AccessToken, "t-1", new JsonObject { ["groupId"] = group }));
+        await client.NextAsync(m => m.Event == "jtr", Ct);
+
+        // The bot sits down (psu: two players) and gets ready: the person may start.
+        var two = await client.NextAsync(Keep(frames, m => m.Event == "psu" && m.Data["ps"]!.GetValue<string>().Split(',').Length == 2), Ct);
+        Assert.Contains(two.Data["ps"]!.GetValue<string>().Split(','), line => line.StartsWith(botId + ":", StringComparison.Ordinal));
+        await client.NextAsync(Keep(frames, m => m.Data["ac"] is not null && Actions(m.Data).Contains("10")), Ct);
+        await client.RequestAsync("hr", Request(an.Tokens.AccessToken, "h-1"));
+        await client.NextAsync(Keep(frames, m => m.Event == "bce"), Ct);
+
+        // Only the second cbc arrives (the first was lost): the stock is chosen, then the group turned — both under the client's command.
+        await client.RequestAsync("cbc", Request(an.Tokens.AccessToken, "d-2", new JsonObject { ["index"] = 2, ["nocIndex"] = 1 }));
+        await client.NextAsync(Keep(frames, m => m.Event == "pbc" && m.Data["bc"] is not null && m.Data["cId"]?.GetValue<string>().Contains("d-2", StringComparison.Ordinal) == true), Ct);
+
+        // The round plays: the person draws, passes, discards its last card when asked; the bot plays by itself.
+        const string BotMoves = "SELECT count(*) FROM game.chan_move WHERE command_id LIKE 'bot-%'";
+        var acted = new HashSet<string>(StringComparer.Ordinal);
+        var started = DateTime.UtcNow;
+        while (await host.Db.ScalarAsync<long>(BotMoves) < 3)
+        {
+            Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(90), $"the bot made {await host.Db.ScalarAsync<long>(BotMoves)} moves");
+            var frame = await client.NextAsync(Keep(frames, m => m.Data["ac"] is not null), Ct);
+            var ac = Actions(frame.Data);
+            var key = frames.Count + ":" + string.Join(',', ac);
+            if (!acted.Add(key))
+            {
+                continue;
+            }
+
+            var hand = frame.Data["hc"]?.GetValue<string>().Split('|')[0].Split(';', StringSplitOptions.RemoveEmptyEntries) ?? [];
+            var (ev, data) = ac switch
+            {
+                _ when ac.Contains("4") => ("cbu", new JsonObject()),
+                _ when ac.Contains("13") => ("kcr", new JsonObject()),
+                _ when ac.Contains("16") => ("kur", new JsonObject()),
+                _ when ac.Contains("6") => ("cdc", new JsonObject()),
+                _ when ac.Contains("3") => ("cst", new JsonObject()),
+                _ when ac.Contains("1") && hand.Length > 0 => ("cpc", new JsonObject { ["cardId"] = int.Parse(hand[^1], CultureInfo.InvariantCulture) }),
+                _ when ac.Contains("7") && hand.Length > 0 => ("ctc", new JsonObject { ["cardId"] = int.Parse(hand[^1], CultureInfo.InvariantCulture) }),
+                _ => (null, null),
+            };
+            if (ev is not null)
+            {
+                await client.RequestAsync(ev, Request(an.Tokens.AccessToken, "a-" + key, data));
+            }
+        }
+
+        // Every move the bot made is its own seat's, and the round has no refused one (only accepted moves are recorded).
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"SELECT count(*) FROM game.chan_move WHERE command_id LIKE 'bot-%' AND player_id <> {bot.PlayerId}")));
+        Assert.DoesNotContain(frames, m => m.Event == "ep");
+    }
+
+    private sealed class ListReserve : ICardBotReserve
+    {
+        public List<CardBotRow> Rows { get; } = [];
+
+        public Task<IReadOnlyList<CardBotRow>> ReadAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CardBotRow>>([.. Rows]);
+    }
+
     private static Func<Cc30Message, bool> Keep(List<Cc30Message> frames, Func<Cc30Message, bool> match) =>
         message =>
         {
@@ -226,11 +306,11 @@ public sealed class ChanGatewayTests(PostgresFixture fixture)
         return deck;
     }
 
-    private async Task<ChanHost> HostAsync(IReadOnlyList<Card> deck)
+    private async Task<ChanHost> HostAsync(IReadOnlyList<Card>? deck, ICardBotReserve? reserve = null)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", Ct));
-        return new ChanHost(db, new ScriptedDeck(deck));
+        return new ChanHost(db, deck is null ? new CryptoRandomSource() : new ScriptedDeck(deck), reserve);
     }
 
     /// <summary>The store's Fisher–Yates shuffle asked for the draws that bring <paramref name="wanted"/> into place; any further draw is a fair one.</summary>
@@ -262,11 +342,13 @@ public sealed class ChanGatewayTests(PostgresFixture fixture)
     private sealed class ChanHost : WebApplicationFactory<Program>
     {
         private readonly IRandomSource _deck;
+        private readonly ICardBotReserve? _reserve;
 
-        public ChanHost(TestDatabase db, IRandomSource deck)
+        public ChanHost(TestDatabase db, IRandomSource deck, ICardBotReserve? reserve)
         {
             Db = db;
             _deck = deck;
+            _reserve = reserve;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -304,7 +386,14 @@ public sealed class ChanGatewayTests(PostgresFixture fixture)
         {
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
-            builder.ConfigureTestServices(services => services.AddSingleton(_deck));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(_deck);
+                if (_reserve is not null)
+                {
+                    services.AddSingleton(_reserve);
+                }
+            });
         }
 
         public override async ValueTask DisposeAsync()
