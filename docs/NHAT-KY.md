@@ -5,6 +5,38 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lead gộp Sun Rồng (501, đủ 10 bước, V230–V233) — LIVE prod `099cd70`, công tắc 501 đóng; vá client #26 phát hành, công tắc 205 mở
+
+- **Yêu cầu của chủ dự án:**
+  - Sun Rồng: "Gộp + deploy".
+  - Quỹ hũ 501: "Giữ 650 phần vạn", góp cả cược ảo như 506.
+  - 205: mở sau khi phát hành vá #26.
+- **Gộp:** từ nhánh cục bộ `game/sunrong` = `c60927b`. GitHub từng từ chối lần đẩy của làn ("commit_refs_rules", tạm thời); worktree dùng chung kho object nên lead gộp không cần chờ, sau đó `origin/game/sunrong` khớp `c60927b`.
+  - Nhánh đã chứa `main` ⇒ commit gộp không đổi cây.
+- **Soát trước khi gộp:**
+  - Dấu EF `20261106090000…093000`, sau `KenoJackpot` và `BigSlotThuyCung`.
+  - V231 dựng trên V251: dòng V251 có mà V231 không có chỉ là DDL riêng của Xèng và các danh sách đã nối. CHECK có 19–22 và 20.
+  - V230/V232/V233 chỉ thay hàm của chính Sun Rồng.
+  - Get-bid `dragon_ball_ws_url` → `/ws/dual`: trong client chỉ bundle `superdragonball` đọc khoá này (`GameConfigManager.getDBWSURL`, gọi duy nhất ở `SDBViewController.ts`). Dragon Ball 219 (MiniGame) không dùng.
+- **Kiểm (PostgreSQL thật):**
+  - Build sạch.
+  - Ledger: namespace Compaction 43/43, namespace SunRong 58/58, các lớp dùng chung 195/195.
+  - GameHost (compose, đám đông, khung + driver + đua Sun Rồng) 58/58. Identity 8/8. Architecture 69/69. Web admin build đạt.
+- **Deploy:**
+  - `live api revision` = `c60927b` (commit `099cd70`); game-probe PASS 29; 501 "paused on purpose"; 506, 507 vẫn chạy ván.
+  - Prod: năm hàm nén đọc `sunrong_round`, `xeng_round`, `keno_round`, `slot_gamble`.
+  - Ba hàm admin: `admin_set_sunrong_result` thuộc `result_setter`, `sunrong_admin_table` thuộc `admin_board_reader`, `admin_ask_sunrong_jackpot` thuộc `jackpot_asker`.
+  - Hũ 501: mầm 50 tr, 650 bps. Get-bid `/gw/acs?command=get-bid` trả `wss://varder4.online/ws/dual`.
+  - Log 6 phút: 0 lỗi. `reconcile` sạch: 15.937 tài khoản, 710.606 giao dịch.
+- **Vá client #26 (Thủy Cung "Kho báu"):**
+  - Phát hành `b97cd339d17d2c55 → f58d306fe79d0b6c`; bundle trên prod trùng sha256 với bản build.
+  - Client `main` tua `064f9f2f → 169d7580`.
+  - Lead mở công tắc 205 (`game-switch 205 open --by owner`).
+- **Vá client #27 (Sun Rồng soi cầu):** nhánh của làn cắt từ `064f9f2f` nên lead dựng lại trên `169d7580` (worktree `H:\client-sr27`, nhánh `release/sunrong-27`) để bản phát hành mang cả #26, rồi build.
+  - Build 992 s, `9e3fcf69`, `dirty: false`.
+  - Phát hành `f58d306fe79d0b6c → 47af0477ad8f9555`; bundle Sun Rồng và bundle Thủy Cung trên prod trùng sha256 với bản build.
+  - Client `main` tua tới `9e3fcf69`.
+
 ## 2026-11-06 — Sun Rồng (gid 501): gộp `origin/main` `f53b06f` (Thủy Cung lên prod), dấu EF dời sang `2026110609xxxx`, vá client #27
 
 - **Vì sao (lead):** Thủy Cung lên prod với `20261106080000_BigSlotThuyCung`; `20261106080000_SunRong` chỉ đứng sau nhờ "S" > "B" — đúng
@@ -259,6 +291,35 @@ Mục mới nhất ở trên cùng.
     - Ghi lại, không sửa: ván bị đóng băng trước hạn không được phép kiểm này phủ khoảng [lúc đóng băng, hạn) — trigger GAM03 đã chặn
       cược sau đóng băng, và ván đó hoàn mọi vị thế.
   - Kiểm sau sửa vòng 2: lược đồ 10/10, kho 22/22, đua 11/11, đối soát 11/11, người lái 5/5, socket 11/11, log 0 dòng Error. Thử chốt mới hai cách trên bài M5: bỏ lần đọc đồng hồ riêng ⇒ vẫn xanh (câu INSERT một mình chặn); bỏ cả hai ⇒ đỏ.
+
+## 2026-11-06 — Slot lớn: vá client #26 — bảng tổng "Kho báu" của Thủy Cung bằng tiền nhận (nhánh client `bigslot/client`, `game/bigslot`)
+
+- **Việc:** chủ duyệt §16.4 cách A ("sửa luôn"). Worktree client `H:\client-bigslot`, nhánh `bigslot/client` từ `origin/main` `064f9f2f` (vá #25), commit
+  `169d7580`: `MIBBonusView.showTotalWinAfter` nhân `multiRateLast || multiRate` (`MG.rate`, client đọc mà chưa dùng). Build sạch 948 s (`build-info.json`
+  `169d7580`, `dirty: false`; 2 lỗi cũ của `cc30-xi-hoang-gia`); `library/` chép từ `H:\client-xeng` cùng commit. Chi tiết: `VA-CLIENT.md` #26.
+- **Kiểm trên client thật — bộ e2e mới** `e2e/thuycung-local.mjs` (khuôn `keno-local.mjs`: DB riêng trên pg-test, migrator thật, công tắc 205 mở,
+  Api/GameHost/Worker thật, site https cục bộ; GameHost chạy với đăng ký công khai **đóng** để lệnh ép có hiệu lực, Api vẫn mở cho người chơi của bài) và
+  `e2e/thuycung-flow.mjs` (đăng ký bằng popup thật, mở Thủy Cung từ sảnh, `showMain(0)` mức 100 × 20 dòng, lệnh ép 3 chai mỗi lượt, không bấm vật nào,
+  bắt bảng tổng ở `MIBSummaryView.setText`; so với `MG.m`, `bonus_won`, ví; lặp tới khi gặp vòng có la bàn). Bản đang chạy: **ĐỎ** đúng bước bảng tổng
+  (trả 3.000, in 1.500 — 21/22). Bản vá: **XANH 14/14** (trả 25.000, in 25.000).
+- **Cạm bẫy:** commit đầu (`9a6a6091`) thiếu số vá trong message ⇒ sửa message rồi build lại (`build-info.json` phải ghi đúng commit của vá); bản build đầu
+  dùng làm lượt thử + làm ấm `library/`. `showMain` không chạy khi thanh trên còn trượt vào (`_topTweening`) ⇒ bài gọi lại tới khi bàn hiện.
+
+---
+
+## 2026-11-06 — Slot lớn: Avenger (218) — đọc đủ client, câu hỏi luật AV1–AV16 duyệt theo đề xuất (nhánh `game/bigslot`)
+
+- **Việc:** phase Avenger (Q1: Thần Tài → Thủy Cung → Avenger → Hải Tặc). Một agent đọc trọn client (18 tệp `Diablo…`, 2.631 dòng; cảnh; 5 ảnh luật;
+  ký hiệu; hoạt hình), so câu then chốt với `_reference_original_js/slot_avenger.js`; phiên làn kiểm lại tận mắt lưới, `isWild`, lớp phủ cột, vòng thưởng,
+  cảnh và bốn ảnh luật. `HOP-DONG-SLOT-LON.md` §13 viết lại đủ (13.0–13.13); sửa §1 (không có prefab: game mở **cảnh** `scene_avenger`), §6 (dòng
+  vòng thưởng: `m` ở `:105, 108`, hết đếm ngược 10 s cũng kết thúc), §15. `THIET-KE-SLOT-LON.md` §17: AV1–AV16 kèm đề xuất — **chủ dự án duyệt theo đề xuất 2026-11-06**; §17.1 plan D1–D9 (V224, dấu `20261106084000`).
+- **Phát hiện:** 20 dòng **cố định** (không có chọn dòng, nhãn "20" tĩnh), **dòng 1 là hàng trên** (Thần Tài, Thủy Cung: hàng giữa) — không chép bảng
+  dòng của bản khác. Wild phủ cột ở client **chỉ là lớp hình** (mã ô không đổi, siêu tốc không vẽ) ⇒ server phải tự coi cả cột là Wild (đề xuất ghi cả cột
+  vào `sbs`, AV2). Ảnh buộc Wild **thay cả Jackpot** (mẫu nổ J · W · J · W · J) — khác Q5 của Thần Tài. Vòng thưởng 6 viên đá: client lấy hệ số thẳng từ
+  `MG.rate` và in thẳng `MG.m` ⇒ không có tật hệ số như Thủy Cung. Bonus "nhiều hơn 3 con" (trang Free viết "từ 3 con") — đề xuất ≥ 4 (AV6).
+  Tầng họ còn thiếu cho Avenger: `LinePays` một mã Wild và không cho Wild thay Jackpot, `PickBonus` luôn có đèn, chưa có phủ cột (hợp đồng §13.11).
+
+---
 
 ## 2026-11-06 — Lead gộp Thủy Cung (205, C1–C9, V223) và bản sửa lịch sử hũ Keno; LIVE prod `6ff8049`, công tắc 205 đóng
 
