@@ -222,6 +222,7 @@ internal sealed class CompactionWorld
             "game.xeng_round", "game.xeng_round_player", "game.xeng_bet",
             "game.blackjack_round", "game.blackjack_round_player",
             "game.keno_round", "game.keno_round_player", "game.keno_bet", "game.keno_ticket",
+            "game.cc30_slot_session", "game.cc30_slot_step", "game.cc30_slot_force",
             "game.card_round", "game.card_hold_answer",
             "ledger.transaction", "ledger.entry",
         ];

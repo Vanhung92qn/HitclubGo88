@@ -5,6 +5,58 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước G (đối soát, nén P7b V281, lịch sử chơi; dấu EF dời sang `15xxxx`)
+
+- **Dấu EF dời** (chờ lead chốt; đã gửi đề xuất lần 2):
+  - Dải `11xxxx` lead cấp xếp trước Kỳ Lân (`12xxxx`, LIVE). V281 thay 5 hàm nén dùng chung bằng `CREATE OR REPLACE`: migration chạy
+    sau cùng thắng ⇒ phải xếp sau `QilinCompaction` (`121000`) — và sau `XiHoangGiaCompaction` (`125000`) nếu làn đó gộp trước.
+  - Dời cả chuỗi: V280 → `20261106150000_Cc30Slot`, V281 → `20261106151000_Cc30SlotCompaction`. Dải đã có người giữ trên origin:
+    Xì Hoàng Gia 124000/125000, Chỉnh cầu Sicbo 130000/131000, Slot lớn Avenger 14xxxx.
+  - `LiveMigrationTests`: hai hằng ra sau chuỗi Kỳ Lân trong 4 danh sách. EF vẫn áp migration có dấu cũ hơn dấu đã áp
+    (bài `A_migration_stamped_before_one_already_applied_is_still_pending_and_applied`): với V280 thứ tự không đổi kết quả, với V281 thì đổi.
+- **V281** (`V281_cc30slot_compaction.sql`), dựng bằng kịch bản từ V291 (dấu cao nhất trên origin/main lúc làm): 5 hàm chép nguyên, mỗi
+  hàm chỉ chèn nhánh kiểu 25 — diff với V291 đúng các nhánh đó.
+  - `report.round_positions`: phiên xong. `staked` = tiền thật rời ví = cược − tiền lượt trả tiền trả, vì giao dịch lượt đó trừ ví
+    **ròng một bút toán** (luật Mini Slot V170); `won`/`lost` = ròng cả phiên. Nhờ vậy phép đồng nhất "ví chính đổi đúng như vị thế"
+    của `compact_rounds` đúng cả khi lượt trả tiền thắng.
+  - `compactable_rounds`, `overdue_rounds`: phiên xong, giữ phiên mới nhất mỗi game (như Trên Dưới).
+  - `compact_rounds`: kiểu 25, không ký quỹ; xoá lệnh admin đã áp (`applied_session_id`), các bước, rồi phiên — xoá đúng số đã đếm.
+    Thêm `ELSIF` riêng: nhánh `ELSE` cuối là của game bài.
+  - Quyền **theo cột** cho `ledger_compactor`, `admin_board_reader`: không bao giờ đọc `state` (chứa hũ trúng và thứ tự lật Thiên Kiếp
+    đã rút sẵn — như lá kế của Trên Dưới, V181) hay `shown`. Chỉ mục `ix_cc30_slot_session_finished`.
+- **C#:** `LedgerCompactor.Kinds` thêm `cc30slot` (cuối chuỗi). Kiểm giao dịch mồ côi (`RoundOrphansSql`) thêm kiểu 25. `RoundRef.IsRound`
+  thêm kiểu 25.
+- **Đối soát** (`LedgerReconciler.Cc30Slot.cs`, 6 kiểm; tên trong bảng thuật ngữ):
+  1. Bước có tiền ⇒ đúng một giao dịch khoá `cc30slot:<phiên>:<v>`: ví chính đúng tiền trả (lượt trả tiền trừ thêm cược), hũ của
+     game + mức cược đúng C + T − J, ngoài nhà cái không tài khoản nào khác. Bước không tiền không có giao dịch.
+  2. Mọi giao dịch mang tên phiên là của một bước.
+  3. Bước 1…v liền, cùng người chơi, cộng lại đúng `won` của phiên.
+  4. Hũ chỉ đổi theo bước của phiên cùng game, cùng mức cược.
+  5. Hũ đã ghi không dưới mầm.
+  6. Phiên chờ quá 7 ngày — kiểm **vận hành**, không chặn nén.
+- **Lịch sử chơi:** `#NT<số phiên> - Cược 220,000, Kết quả : Đại Chiến, nổ hũ Lam Hỏa, Thắng …`. Thiên Kiếp / Đại Chiến / Luyện Công và
+  lửa nổ đọc từ các bước (`command`, `argument`, `jackpot_tier`); phiên không mở gì chỉ "Cược …, Thua …"; phiên đang mở chưa có dòng.
+  Tên dịch vụ "Na Tra" là của dự án (client chỉ có tên trong tài sản).
+- **Kiểm** (PG 18.6):
+  - `Cc30SlotCompactionTests` 2/2: thua trơn, Thiên Kiếp nổ Xích Hỏa, Đại Chiến, Luyện Công qua 40 ngày ⇒ đi trọn (4 phiên, mọi bước,
+    4 lệnh đã áp). Giữ phiên mới nhất và phiên đang mở; số dư, đời chơi, 28 hũ không đổi một đồng; đối soát sạch. Gửi lại một bước của
+    phiên đã nén ⇒ `NoSession`, không tiền. Phiên đang mở chơi tiếp được. Hai vai trò thống kê không đọc được `state`.
+  - `Cc30SlotReconciliationTests`: sạch trên phiên chơi thật. Sáu phép phá trên DB nháp, mỗi kiểm chỉ đúng đối tượng của nó: bước
+    nói thừa 1 xu; bước bị xoá tiền mà còn giao dịch; giao dịch lạ mang tên phiên; hũ bị chuyển ngoài bước; hũ rút dưới mầm; phiên chờ
+    8 ngày (vận hành, không vào danh sách sổ).
+  - `Cc30SlotHistoryTests`: đúng chữ bốn kiểu phiên, phiên mở không có dòng.
+  - Không vỡ chuỗi hàm chung: `QilinCompactionTests`, `TrenDuoiCompactionTests`, `SlotCompactionTests`, bài chính của
+    `LedgerCompactionTests` (thêm một kiểu), 3 bài danh sách của `LiveMigrationTests` — 12/12.
+- **Đột biến:**
+  - M11 (plan): bỏ nhánh 25 trong `round_positions` ⇒ đỏ (đời chơi của người chơi cc30 biến mất trước cả lúc nén).
+  - Cấp `admin_board_reader` cả dòng phiên ⇒ bài vai trò đỏ.
+  - Cả hai đã khôi phục, so byte.
+- **Ranh giới đã biết:** sau nén, khoá chống trùng của bước đi cùng phiên ⇒ một `ng` gửi lại sau 30 ngày là lượt mới. Client chỉ gửi
+  lại trong lúc chờ (vài giây), nên không xảy ra thực tế. Đã ghi THIET-KE §10.
+- **Cạm bẫy:** `dotnet test` (MTP) trộn `--filter-class` với `--filter-method` là **giao** (AND), không phải hợp ⇒ chạy 0 bài, exit 8.
+  Chạy riêng hai lần.
+- **Tiếp:** H (REST 4 đường + nhãn hũ sảnh).
+
 ## 2026-11-06 — Slot cc30: Na Tra bước F (chơi thử `ngt`/`fot`/`fgt`/`mgt`/`lgt`: phiên + 28 hũ ảo trong bộ nhớ socket)
 
 - **Tệp:**

@@ -610,6 +610,28 @@ public enum ReconciliationCheck
     /// (docs/THIET-KE-QILIN.md §11; while the round keeps its bets).
     /// </summary>
     QilinPopSharedEveryWalletOnItsGate,
+
+    /// <summary>
+    /// Each step of a cc30 slot session that moved money did it in its own transaction (key cc30slot:session:version), exactly as its
+    /// row says on the main account and on its game's pools of its bet level, and on no other account but the house; a step that
+    /// moved nothing has no transaction (docs/THIET-KE-SLOT-CC30.md §5, §10).
+    /// </summary>
+    Cc30SlotStepMovedAsItSays,
+
+    /// <summary>Every ledger transaction that names a cc30 slot session is one of its steps'.</summary>
+    Cc30SlotSessionHasOnlyItsSteps,
+
+    /// <summary>A cc30 slot session's steps are its versions 1 to the one it stands at, all its player's, and paid what it says it won.</summary>
+    Cc30SlotStepsLeadToTheSession,
+
+    /// <summary>A cc30 slot pool moves only with the steps of its game's sessions at its bet level.</summary>
+    Cc30SlotPoolMovesOnlyWithItsSessions,
+
+    /// <summary>Every cc30 slot pool that was written holds its seed at the least.</summary>
+    Cc30SlotPoolHoldsItsSeed,
+
+    /// <summary>No cc30 slot session has waited for its player for a week (operational: it holds no money).</summary>
+    Cc30SlotSessionNotLeftWaiting,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -644,7 +666,8 @@ public static class ReconciliationChecks
         or ReconciliationCheck.NoCardRoundOutlivesItsHost
         or ReconciliationCheck.CrowdShownAsItBet
         or ReconciliationCheck.JackpotRealPlayersPaidInTime
-        or ReconciliationCheck.SlotGambleNotLeftBehind;
+        or ReconciliationCheck.SlotGambleNotLeftBehind
+        or ReconciliationCheck.Cc30SlotSessionNotLeftWaiting;
 }
 
 /// <param name="Check">The invariant that is broken.</param>

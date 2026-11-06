@@ -598,6 +598,20 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.QilinPopSharedEveryWalletOnItsGate, QilinPopWalletsSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
+            // The cc30 slot family (LedgerReconciler.Cc30Slot.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotStepMovedAsItSays, Cc30SlotStepSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotSessionHasOnlyItsSteps, Cc30SlotStrangerSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotStepsLeadToTheSession, Cc30SlotStepsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions, Cc30SlotPoolMovesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolHoldsItsSeed, Cc30SlotPoolSeedSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotSessionNotLeftWaiting, Cc30SlotWaitingSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
             // Lô Đề (LedgerReconciler.LoDe.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)
                 .ConfigureAwait(false);

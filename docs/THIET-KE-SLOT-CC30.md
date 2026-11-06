@@ -46,7 +46,7 @@ hợp lệ, không hỏi lại.
 | **Q11** | Luyện Công? | 6 lượt; lửa tím giữ Scatter lúc vào; xanh lá = Σ tím; xanh lam = Σ mọi lửa **trước** lượt đó; ô +1 SPIN thêm 1 lượt (không đặt lại số lượt); 15 ô đều là lửa ⇒ nổ Tử Hỏa / Lam Hỏa theo mức; **tiền = Σ xu × giá xu, trả ở lượt cuối** | Khớp từng số TDATA phiên 3 (19.920 xu × 2.500 = 49.800.000) và IMG 7 |
 | **Q12** | Phiên bỏ dở (rớt mạng giữa Thiên Kiếp, màn chọn, lượt miễn phí)? | **Giữ trong DB**, vào lại game client tự chạy tiếp (đúng client, hợp đồng §11.3); không tự chơi hộ. Tiền đã thắng ở các bước trước đã ở ví | Đơn giản, đúng hành vi gốc. Cách khác: tự chơi nốt sau 24 giờ (thêm vòng quét) |
 | **Q13** | Lịch sử? | Trong game: 4 REST như client (danh sách phiên, chi tiết bước, tóm tắt, lịch sử hũ của game). Popup "Lịch sử chơi": **một dòng mỗi phiên**, mã **`NT`** (Na Tra) — bản sau `OD` Ông Đồ, `TY` Tây Du, `TU` Tứ Thần Thú, `LS` Lân Sinh Phú Quý, `FK` Frankenstein, `SH` Santa, `MO` Momotaro, `BM` Bingo Ma Quái | `TT`, `TD` đã có chủ (`HistoryRounds.cs`); chữ do dự án đặt, chủ đổi được |
-| **Q14** | (báo trước, kỹ thuật) Cổng cc30 dùng chung | `Cc30Session` đọc thêm `tkn`/`sId`/`cId` khi không có `token`/`serviceId`/`commandId`; ghế slot **không gia hạn token** (client slot giữ token cố định, hợp đồng §16.1). Không đổi hành vi Sicbo, Baccarat, Roulette, Keno, Xèng: test có sẵn của chúng xanh **không sửa** | Không có cách cắm khác: client gửi đúng các khoá đó |
+| **Q14** | (báo trước, kỹ thuật) Cổng cc30 dùng chung | `Cc30Session` đọc thêm `tkn`/`sId`/`cId` khi không có `token`/`serviceId`/`commandId`; ghế slot **không gia hạn token** (client slot giữ token cố định, hợp đồng §16.1). Không đổi hành vi Sicbo, Baccarat, Roulette, Keno, Xèng: test có sẵn của chúng xanh **không sửa**. *Khi làm (E1): socket **giữ** token client slot chụp lúc `jg` suốt đời (`Cc30Tokens.Pin`) và vẫn gia hạn theo lịch cho popup REST* | Không có cách cắm khác: client gửi đúng các khoá đó |
 
 ## 3. Luật Na Tra và RTP
 
@@ -254,10 +254,13 @@ ví tới khi phiên xong, hợp đồng §11.4). Không dùng kiểu 15 (bị b
   - bước phải đúng phiên bản hiện tại của phiên và đúng người chơi; bước chỉ `INSERT` (quyền).
 - `game.cc30_slot_lever` (auto thua %), `game.cc30_slot_force` (lệnh lượt kế: `kind` của bản, `tier`; một lệnh chờ mỗi (game, người)).
 - `game.game_switch` 421 **đóng**; `game.session_game` thêm 421 (game-probe, game-status: "phục vụ theo phiên người chơi", không sửa kịch bản).
-- Migration: `V280_cc30slot.sql` `20261106110000_Cc30Slot`; `V281_cc30slot_compaction.sql`; `V282_cc30slot_admin.sql`. V283–V289 cho tám
-  bản sau (mỗi bản: hũ, công tắc, `session_game`; gộp hai bản một migration khi cùng đợt).
-- 🔴 **Dấu EF phải dời trước bàn giao.** Kỳ Lân (`2026110612xxxx`) đã LIVE prod nên dải `11xxxx` được cấp nay xếp trước một dấu đã áp. Đã xin
-  lead dải mới (2026-11-06). V280 chỉ tạo bảng và dòng mới nên thứ tự không đổi kết quả; V281 (hàm nén dùng chung) bắt buộc phải xếp sau.
+- Migration: `V280_cc30slot.sql` `20261106150000_Cc30Slot`; `V281_cc30slot_compaction.sql` `20261106151000_Cc30SlotCompaction`;
+  `V282_cc30slot_admin.sql` `20261106152000`. V283–V289 cho tám bản sau (mỗi bản: hũ, công tắc, `session_game`; gộp hai bản một migration
+  khi cùng đợt).
+- 🔸 **Dấu EF dời sang `15xxxx`** (2026-11-06, đề xuất gửi lead, chờ lead chốt). Dải `11xxxx` được cấp xếp trước Kỳ Lân (`12xxxx`, LIVE).
+  V280 chỉ tạo bảng và dòng mới nên thứ tự không đổi kết quả; nhưng V281 thay các hàm nén dùng chung (`CREATE OR REPLACE`, chạy sau thì
+  thắng) nên **phải** xếp sau hàm nén có dấu cao nhất: `QilinCompaction` `121000`, và `XiHoangGiaCompaction` `125000` nếu làn đó gộp
+  trước. Dải đã có người giữ trên origin: Xì Hoàng Gia `124000`/`125000`, Chỉnh cầu Sicbo `130000`/`131000`, Slot lớn Avenger `14xxxx`.
 
 ## 7. Kịch bản hỏng
 
@@ -319,16 +322,34 @@ Theo `TINH-NANG-CHO-PHEP.md`: ghi sổ như lượt thường, chỉ đổi kế
 
 - **Đối soát** (`LedgerReconciler.Cc30Slot.cs`): mỗi bước có tiền khớp đúng giao dịch của nó (công thức §5); bước không tiền không có giao dịch;
   chuỗi phiên bản liền 1…v; hũ = Σ(C + T − J) (cộng phần đã nén); phiên mở quá 7 ngày ⇒ kiểm **vận hành** (không chặn nén).
+  *Khi làm (bước G)* — sáu kiểm:
+  1. `Cc30SlotStepMovedAsItSays`: bước có tiền ⇒ đúng một giao dịch khoá `cc30slot:<phiên>:<v>`. Ví chính đổi đúng tiền trả (lượt
+     trả tiền trừ thêm cược); hũ của game + mức cược đổi đúng C + T − J. Ngoài nhà cái không tài khoản nào khác bị chạm. Bước không
+     tiền không có giao dịch.
+  2. `Cc30SlotSessionHasOnlyItsSteps`: mọi giao dịch mang tên phiên là của một bước.
+  3. `Cc30SlotStepsLeadToTheSession`: bước 1…v liền, cùng người chơi, cộng lại đúng `won` của phiên.
+  4. `Cc30SlotPoolMovesOnlyWithItsSessions`: hũ chỉ đổi theo bước của phiên cùng game, cùng mức cược. Cùng kiểm 1, đây là
+     "hũ = Σ(C + T − J)"; phần đã nén do kiểm số dư chung của sổ giữ.
+  5. `Cc30SlotPoolHoldsItsSeed`: hũ đã ghi không dưới mầm.
+  6. `Cc30SlotSessionNotLeftWaiting`: phiên chờ quá 7 ngày — vận hành.
 - **Nén P7b** (`V281`): chép năm hàm từ bản dấu cao nhất trên `origin/main` lúc làm (06/11: `V251_xeng_compaction.sql`; nếu Sun Rồng gộp trước
   thì V231), thêm nhánh kiểu 25: phiên xong quá 30 ngày đi cùng các bước và giao dịch; mỗi game giữ phiên mới nhất; hũ ở lại.
-  `report.round_positions`: `staked` = tiền rời ví, `won` = tiền vào ví của phiên.
-- **Lịch sử chơi** (`HistoryRounds`, `GameHistory`): một dòng mỗi phiên xong, mã `NT` (Q13), `ServiceOf` 421. Hũ nổ ở đây là tiền của phiên (không
+  `report.round_positions`: `staked` = tiền thật rời ví — cược trừ tiền lượt trả tiền trả, vì giao dịch lượt đó trừ ví **ròng một
+  bút toán** (như Mini Slot, V170); `won`/`lost` = ròng cả phiên (mọi tiền trả − cược), như mọi nhánh khác. *Khi làm:* V281 dựng bằng
+  kịch bản từ V291 (dấu cao nhất trên origin/main lúc làm); diff với V291 chỉ gồm nhánh kiểu 25. Nén xoá lệnh admin đã áp, các bước,
+  rồi phiên. `ledger_compactor`, `admin_board_reader` đọc theo cột, **không bao giờ `state`** (hũ trúng và thứ tự lật Thiên Kiếp rút
+  sẵn — như lá kế của Trên Dưới, V181). Ranh giới đã biết: sau nén, khoá chống trùng của bước đi cùng phiên; một `ng` gửi lại sau 30
+  ngày sẽ là lượt mới — client chỉ gửi lại trong lúc chờ (vài giây), nên không xảy ra thực tế.
+- **Lịch sử chơi** (`HistoryRounds`, `GameHistory`): một dòng mỗi phiên xong, mã `NT` (Q13), `ServiceOf` 421 ("Na Tra"). *Khi làm:*
+  `#NT<số phiên> - Cược 220,000, Kết quả : Đại Chiến, nổ hũ Lam Hỏa, Thắng …` — Thiên Kiếp / Đại Chiến / Luyện Công và lửa nổ đọc từ
+  các bước; phiên không mở gì chỉ "Cược …, Thua …"; phiên đang mở chưa có dòng. Hũ nổ ở đây là tiền của phiên (không
   qua `jackpot_pop`) ⇒ không cần `HistoryWords.JackpotGate`; nếu sau này dùng Mô hình A bản 2 thì thêm như prompt.
 - `game-status`/`game-probe`: 421 trong `game.session_game` (§6).
 
 ## 11. Plan Na Tra
 
-Làn `H:/game-cc30slot`, nhánh `game/cc30slot`, V280–V289, dấu EF từ `20261106110000`, `AccountKind` 67, tham chiếu 25. Test có DB chạy trên
+Làn `H:/game-cc30slot`, nhánh `game/cc30slot`, V280–V289, dấu EF từ `20261106150000` (lead cấp `11xxxx`, dời — §6), `AccountKind` 67,
+tham chiếu 25. Test có DB chạy trên
 `C:\pg-test` (cổng 55433, chuỗi kết nối chỉ trong biến môi trường), chỉ lớp của phần đổi, tuần tự `-parallelMode none`. Mỗi bước xong:
 `NHAT-KY.md`, thuật ngữ vào `CLAUDE.md`, commit, `git push origin game/cc30slot`.
 

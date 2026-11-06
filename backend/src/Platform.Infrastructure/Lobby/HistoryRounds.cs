@@ -99,6 +99,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.TrenDuoiSession:
                     played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.Cc30SlotSession:
+                    played.AddRange(await Cc30SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.RouletteRound:
                     played.AddRange(await RouletteAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -492,6 +495,45 @@ internal static class HistoryRounds
         return rounds;
     }
 
+    // The cc30 slot family (game.cc30_slot_session): one line a finished session (docs/THIET-KE-SLOT-CC30.md Q13) - its bet, and what it
+    // opened in the version's words, read off its steps: the pick, the free option chosen, the pools that popped. An open one has no
+    // result yet.
+    private static async Task<List<PlayedRound>> Cc30SlotsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var sessions = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.total_bet,
+                   bool_or(t.command = 4),
+                   coalesce(max(t.argument) FILTER (WHERE t.command = 2), 0),
+                   coalesce(array_agg(t.jackpot_tier ORDER BY t.version) FILTER (WHERE t.jackpot_tier IS NOT NULL), '{}')
+              FROM game.cc30_slot_session AS s
+              JOIN game.cc30_slot_step AS t ON t.session_id = s.id
+             WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
+             GROUP BY s.id
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            var game = reader.GetInt16(1);
+            sessions.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.Cc30SlotSession, id),
+                HistoryWords.ServiceOf(game),
+                HistoryWords.Cc30CodeOf(game) + Number(id),
+                "Cược " + HistoryWords.Money(reader.GetInt64(2)),
+                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetFieldValue<short[]>(5)),
+                0));
+        }
+
+        return sessions;
+    }
+
     // Blackjack (game.blackjack_round): what the player put in over the round, and the dealer's final count; a voided round shows as none.
     private static async Task<List<PlayedRound>> BlackjackAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -774,6 +816,7 @@ internal static class HistoryWords
         219 => "Dragon Ball",
         204 => "Thần Tài",  // the project's name for the big slot; the client has none in text either
         205 => "Thủy Cung",  // the same: its bundle is slot_thuycung
+        421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
         _ => "Game bài",
     };
 
@@ -789,6 +832,52 @@ internal static class HistoryWords
         205 => "TC",
         _ => "DB",
     };
+
+    /// <summary>The two letters of a cc30 slot's session code (Q13: the history's own, one for each version of the family).</summary>
+    public static string Cc30CodeOf(long gameId) => gameId switch
+    {
+        421 => "NT",
+        _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
+    };
+
+    /// <summary>
+    /// What a cc30 slot session opened, in its version's words (IMG 3-8 of Na Tra: Thiên Kiếp, Đại Chiến, Luyện Công, the four fires),
+    /// or null for a session that opened nothing and popped nothing: its bet and its net say it all.
+    /// </summary>
+    /// <param name="option">The free option chosen (fo), 0 for none.</param>
+    /// <param name="tiers">The pools it popped, in the order they popped (JackpotTier: 1 Mini ... 4 Grand).</param>
+    public static string? Cc30Result(short gameId, bool picked, int option, short[] tiers)
+    {
+        if (gameId != 421)
+        {
+            throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot.");
+        }
+
+        var said = new List<string>();
+        if (picked)
+        {
+            said.Add("Thiên Kiếp");
+        }
+
+        if (option is 1 or 2)
+        {
+            said.Add(option == 1 ? "Đại Chiến" : "Luyện Công");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("nổ hũ " + string.Join(", ", tiers.Select(tier => tier switch
+            {
+                1 => "Xích Hỏa",
+                2 => "Tử Hỏa",
+                3 => "Thanh Hỏa",
+                4 => "Lam Hỏa",
+                _ => throw new ArgumentOutOfRangeException(nameof(tiers), tier, "Not a jackpot tier."),
+            })));
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     /// <summary>What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won.</summary>
     public static string SlotExtras(bool bonus, short freeSpinsWon) =>
