@@ -5,6 +5,16 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead gộp Poker AOF (426, V310/V312/V313) + sửa game-probe — LIVE prod `1e940eb`, công tắc 426 đóng
+
+- **Yêu cầu của chủ dự án:** "Gộp + deploy".
+- **Gộp:** `origin/game/pokeraof` = `92fb9f5` chứa `main` `44b393a` ⇒ tiến thẳng; cây đúng cây làn đã test (Games.Poker Aof 44, Ledger 80, GameHost 23, client thật cục bộ 139/139 + admin 67/67, đột biến 10).
+- **Lead sửa `deploy/scripts/game-probe.sh`/`.py` (`1e940eb`):** 426 mở mà chưa ai ngồi thì không có lease, không có ván ⇒ probe cũ coi là game có người lái mà host chưa lên ⇒ hỏng rollout. Thêm `game.poker_level` (V310) vào danh sách game do bàn tự chạy, cạnh `card_game`, `slot_pool`.
+- **Deploy:** lần đầu `game-probe` FAIL 506 (Sun Phụng mở ván muộn quá 30 s ngay sau khi đổi host — bẫy đã biết, ván #8933 chạy lại ngay sau đó); deploy lại đúng commit (gamehost unchanged) ⇒ PASS 34, `live api revision` = `92fb9f5` (commit `1e940eb`). 426 "closed by migration V310". EF `20261107100000_PokerAof`, `101000_PokerAofBots`, `102000_PokerAofLevers`; kind 69 `poker_seat_stack` không âm; 16 dòng `game.poker_level`; hàm definer của superuser = 0. Log 6 phút 0 lỗi; `reconcile` sạch (17.113 tài khoản, 797.715 giao dịch, outbox 0).
+- **Làn báo, không sửa:** ván AOF dùng ví bàn ⇒ không nén P7b, không vào lịch sử sảnh (như P6); phế vào HouseRake; CardBotDirector không loại bot đang ngồi bàn AOF (một tên có thể hiện ở hai game; tiền không sai); bàn chỉ có bot không chia ván.
+- **Chủ thử:** `THIET-KE-POKER-AOF.md` §17 rồi bảo mở 426; bot (game.poker_bot_settings) TẮT, bias 0 %.
+- **Đề xuất:** bẫy probe 506 lặp lại ở mọi lần đổi host — nên cho probe chờ Aviator lâu hơn một chuyến bay (hoặc xét theo lease mới) thay vì 30 s.
+
 ## 2026-11-07 — Lead gộp Xì Hoàng Gia phần K (khách ảo cầm bài thật, chat khách, Vinh danh ảo; V264–V265) — LIVE prod `7346d82`, 422 đang mở
 
 - **Yêu cầu của chủ dự án:** "Gộp + deploy" (Q23–Q29 đã duyệt theo đề xuất; khách bật ngay vì 422 đã mở).
