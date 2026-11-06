@@ -65,6 +65,9 @@
     <None Include="..\..\..\e2e\testdata\tienlen-money.jsonl" Link="TestData\tienlen-money.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <!-- The state lottery's results as the two sources served them (LoDeSheetReaderTests), gzipped byte for byte. -->
     <None Update="LoDe\Classic\Pages\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Na Tra's tutorial as the client holds it (cc30-natra-9929/scripts/tutorial/TutorialData9929.json), byte for byte: the
+         five sessions the old server played, its paid frames and its trial ones (Slots/NaTraRecording). -->
+    <None Update="Slots/TutorialData9929.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

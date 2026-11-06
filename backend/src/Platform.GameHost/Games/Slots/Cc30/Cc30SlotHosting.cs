@@ -7,6 +7,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.NaTra;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Ledger;
 using Platform.Protocol.Cc30;
@@ -16,7 +17,7 @@ namespace Platform.GameHost.Games.Slots.Cc30;
 
 /// <summary>
 /// The cc30 slot family in the game host (docs/THIET-KE-SLOT-CC30.md §4): its session store, one cc30 game a version (Na Tra), the
-/// room of its seats and the pump of its jackpots' channel. Added before the cc30 socket (<see cref="Cc30Hosting.AddCc30"/>), as
+/// room of its seats, the pump of its jackpots' channel, and the draws of its trial play. Added before the cc30 socket (<see cref="Cc30Hosting.AddCc30"/>), as
 /// every cc30 game is; another version is one more line here.
 /// </summary>
 internal static class Cc30SlotHosting
@@ -24,6 +25,8 @@ internal static class Cc30SlotHosting
     public static IServiceCollection AddCc30Slots(this IServiceCollection services)
     {
         services.TryAddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));
+        services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
+        services.TryAddSingleton(new Cc30SlotTrialRandom(new CryptoRandomSource()));
         return services
             .AddCc30Clock()
             .AddSingleton(provider => new Cc30SlotSessionStore(
@@ -39,7 +42,10 @@ internal static class Cc30SlotHosting
                 provider.GetRequiredService<Cc30SlotSessionStore>(),
                 provider.GetRequiredService<Cc30SlotPoolReader>(),
                 provider.GetRequiredService<DatabaseWork>(),
-                provider.GetRequiredService<Cc30SlotRoom>()))
+                provider.GetRequiredService<Cc30SlotRoom>(),
+                provider.GetRequiredService<IGameSwitches>(),
+                provider.GetRequiredService<Cc30Clock>(),
+                provider.GetRequiredService<Cc30SlotTrialRandom>().Source))
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
                 new NaTraGame(),
                 new NaTraFrames(),

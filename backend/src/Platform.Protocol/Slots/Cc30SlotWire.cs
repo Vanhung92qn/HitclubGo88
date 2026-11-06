@@ -19,6 +19,33 @@ public static class Cc30SlotWire
     /// <summary>The panic's catch-up (GSS:608-619, 696-708): answered with the newest step as <see cref="StatePushed"/>.</summary>
     public const string LatestState = "glt";
 
+    // Trial play (docs/HOP-DONG-SLOT-CC30.md §12): the client's sixth trial session on, its first five being the recorded ones it
+    // plays back itself (GSS:484-521). Requests: GSS:325-333, sent as the paid ones are (GSS:461-559), answered as StateUpdated.
+    public const string TrialSpin = "ngt";
+    public const string TrialFreeSpinOption = "fot";
+    public const string TrialFreeSpin = "fgt";
+    public const string TrialMiniGame = "mgt";
+
+    /// <summary>Leaving trial play (GSS:571-576): answered <see cref="TrialLeft"/> (GSS:825, 963-967). The client waits for nothing (GSS:252-258, 752).</summary>
+    public const string TrialLeave = "lgt";
+
+    public const string TrialLeft = "lgtr";
+
+    /// <summary><see cref="TrialLeft"/>'s <c>status</c>: "0" is "left" (GSS:964-966).</summary>
+    public const string TrialLeftKey = "status";
+
+    public const string TrialLeftDone = "0";
+
+    // A trial step's frame is the step's frame as a paid one's, and these keys, as the recorded frames carry them (TDATA). The
+    // client reads isTrialMode (GSS:901), trialJpl and trialJplWin (TutorialMgr.ts:421-457) by these names, and nothing of wallet,
+    // bt or rt: it keeps the trial wallet itself (DataStore.ts:75-77; SlotGameWriter.ts:557-561).
+    public const string TrialModeKey = "isTrialMode";
+    public const string TrialWalletKey = "wallet";
+    public const string TrialPoolsKey = "trialJpl";
+    public const string TrialPoolWonKey = "trialJplWin";
+    public const string ReceivedAtKey = "bt";
+    public const string RepliedAtKey = "rt";
+
     // The keys of a request (MsgSendMapping, MKM:472-502).
     public const string BetIdKey = "bId";
     public const string OptionKey = "opt";

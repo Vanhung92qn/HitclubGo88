@@ -1,16 +1,28 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Games.Slots;
 using Games.Slots.Cc30;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Protocol.Slots;
 
 namespace Platform.GameHost.Games.Slots.Cc30;
 
 /// <summary>What every version of the cc30 slot family shares on a host.</summary>
-internal sealed record Cc30SlotServices(Cc30SlotSessionStore Store, Cc30SlotPoolReader Pools, DatabaseWork Database, Cc30SlotRoom Room);
+/// <param name="Switches">Read at a trial spin: a closed game has no trial play either.</param>
+/// <param name="Clock">The trial frames' <c>bt</c> and <c>rt</c>.</param>
+/// <param name="TrialRandom">The draws of trial play (<see cref="Cc30SlotTrialRandom"/>).</param>
+internal sealed record Cc30SlotServices(
+    Cc30SlotSessionStore Store,
+    Cc30SlotPoolReader Pools,
+    DatabaseWork Database,
+    Cc30SlotRoom Room,
+    IGameSwitches Switches,
+    Cc30Clock Clock,
+    IRandomSource TrialRandom);
 
 /// <summary>
 /// One version of the cc30 slot family on the host's cc30 socket (<see cref="ICc30Game"/>; docs/THIET-KE-SLOT-CC30.md §4): its
@@ -36,9 +48,9 @@ internal sealed class Cc30SlotGame(ICc30Slot slot, ICc30SlotFrames frames, Cc30S
 }
 
 /// <summary>
-/// A version's part of one cc30 socket of a logged-in player (docs/HOP-DONG-SLOT-CC30.md §3–§11): the join, the paid spin, the
+/// A version's part of one cc30 socket of a logged-in player (docs/HOP-DONG-SLOT-CC30.md §3–§12): the join, the paid spin, the
 /// later steps of the player's session, and a glt — each answered with the step the store committed (rule 19), every frame built
-/// from that step alone. A database that fails or does not answer leaves the request unanswered: the client's wait runs out into
+/// from that step alone; and trial play, in the socket's memory (<see cref="Cc30SlotTrial"/>). A database that fails or does not answer leaves the request unanswered: the client's wait runs out into
 /// its panic, whose glt reads what the database holds (GSS:696-708).
 /// </summary>
 internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game, Cc30SlotServices services, ILogger logger) : ICc30Seat
@@ -50,6 +62,9 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
     private readonly Dictionary<string, Cc30SpinOrder> _orders = new(StringComparer.Ordinal);
     private readonly Queue<string> _ordered = new();
     private bool _joined;
+
+    // The socket's trial play of the version, made at its first trial request; a join or a leave of trial play starts it afresh.
+    private Cc30SlotTrial? _trial;
 
     public Cc30Session Socket => socket;
 
@@ -78,6 +93,11 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         Cc30SlotWire.FreeSpin => StepAsync(PlayCommand.FreeSpin, 0, commandId, stop),
         Cc30SlotWire.MiniGame => StepAsync(PlayCommand.MiniGame, Whole(data, Cc30SlotWire.CellKey), commandId, stop),
         Cc30SlotWire.LatestState => LatestAsync(stop),
+        Cc30SlotWire.TrialSpin => TrialSpinAsync(data, commandId, stop),
+        Cc30SlotWire.TrialFreeSpinOption => TrialStep(PlayCommand.FreeSpinOption, Whole(data, Cc30SlotWire.OptionKey), commandId),
+        Cc30SlotWire.TrialFreeSpin => TrialStep(PlayCommand.FreeSpin, 0, commandId),
+        Cc30SlotWire.TrialMiniGame => TrialStep(PlayCommand.MiniGame, Whole(data, Cc30SlotWire.CellKey), commandId),
+        Cc30SlotWire.TrialLeave => TrialLeave(commandId),
         _ => Ignored(eventName),
     };
 
@@ -122,7 +142,9 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
 
         lock (_lock)
         {
+            // A join starts the client afresh, in real play (GSS:356): trial play, if it had any, is gone with its session.
             _joined = true;
+            _trial = null;
         }
 
         services.Room.Join(this);
@@ -179,7 +201,14 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
             return;
         }
 
-        var code = result.Refusal switch
+        Log.Refused(logger, command, result.Refusal);
+        Refuse(result.Refusal, command, commandId);
+    }
+
+    /// <summary><c>error-pushed</c> [{cd, cId}] (GSS:849-865): the client matches it to its command by <c>cId</c> (GSS:668-669).</summary>
+    private void Refuse(Cc30SlotRefusal? refusal, PlayCommand command, string commandId)
+    {
+        var code = refusal switch
         {
             Cc30SlotRefusal.InsufficientFunds => Cc30SlotWire.NotEnoughMoney,
             Cc30SlotRefusal.GameClosed => Cc30SlotWire.Maintenance,
@@ -187,8 +216,106 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
             Cc30SlotRefusal.OutOfTurn when command == PlayCommand.FreeSpinOption => Cc30SlotWire.NoFreeSpinOption,
             _ => Cc30SlotWire.SystemError,
         };
-        Log.Refused(logger, command, result.Refusal);
         socket.SendPrivate(Cc30SlotWire.Error, new JsonArray(new JsonObject { ["cd"] = code, ["cId"] = commandId }), game.ServiceId);
+    }
+
+    /// <summary>
+    /// <c>ngt</c>: a trial session's first step (<see cref="Cc30SlotTrial"/>). A closed game has no trial play either — as a big
+    /// slot's (SlotTrialCommand) — and one whose switch cannot be read is closed (CLAUDE.md rule 16); refused all the same: the
+    /// client's wait for a trial step ends in its "system error" (GSS:196-202), sooner told than waited for. A command answered
+    /// already is answered as it was.
+    /// </summary>
+    private async Task TrialSpinAsync(JsonObject data, string? commandId, CancellationToken stop)
+    {
+        if (commandId is null)
+        {
+            return;
+        }
+
+        var receivedAt = services.Clock.NowMilliseconds;
+        var trial = Trial();
+        if (trial.Answered(commandId) is { } answered)
+        {
+            socket.SendPrivate(Cc30SlotWire.StateUpdated, answered, game.ServiceId);
+            return;
+        }
+
+        bool open;
+        try
+        {
+            open = await services.Database.BoundedAsync(ct => services.Switches.ReadAsync(game.Slot.GameId, ct), stop) is { Open: true };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            Log.SwitchUnread(logger, game.ServiceId, DatabaseWork.Describe(ex));
+            Refuse(Cc30SlotRefusal.Busy, PlayCommand.NormalSpin, commandId);
+            return;
+        }
+
+        if (!open)
+        {
+            Log.TrialRefused(logger, PlayCommand.NormalSpin, Cc30SlotRefusal.GameClosed);
+            Refuse(Cc30SlotRefusal.GameClosed, PlayCommand.NormalSpin, commandId);
+            return;
+        }
+
+        var betId = Cc30Session.Text(data, Cc30SlotWire.BetIdKey) ?? string.Empty;
+        TrialAnswer(trial.Spin(betId, commandId, services.TrialRandom, receivedAt, services.Clock.NowMilliseconds), PlayCommand.NormalSpin, commandId);
+    }
+
+    /// <summary><c>fot</c>, <c>fgt</c>, <c>mgt</c>: a later step of the trial session, all in memory.</summary>
+    private Task TrialStep(PlayCommand command, int argument, string? commandId)
+    {
+        if (commandId is not null)
+        {
+            var receivedAt = services.Clock.NowMilliseconds;
+            TrialAnswer(
+                Trial().Advance(command, argument, commandId, services.TrialRandom, receivedAt, services.Clock.NowMilliseconds),
+                command,
+                commandId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary><c>lgt</c>: trial play ends, its session and its pools with it; answered "left" (GSS:963-967) whatever there was.</summary>
+    private Task TrialLeave(string? commandId)
+    {
+        if (commandId is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        lock (_lock)
+        {
+            _trial = null;
+        }
+
+        socket.SendPrivate(
+            Cc30SlotWire.TrialLeft,
+            new JsonObject { ["cId"] = commandId, [Cc30SlotWire.TrialLeftKey] = Cc30SlotWire.TrialLeftDone },
+            game.ServiceId);
+        return Task.CompletedTask;
+    }
+
+    private Cc30SlotTrial Trial()
+    {
+        lock (_lock)
+        {
+            return _trial ??= new Cc30SlotTrial(game.Slot, game.Frames, socket.UserId);
+        }
+    }
+
+    private void TrialAnswer(Cc30SlotTrialAnswer answer, PlayCommand command, string commandId)
+    {
+        if (answer.Frame is { } frame)
+        {
+            socket.SendPrivate(Cc30SlotWire.StateUpdated, frame, game.ServiceId);
+            return;
+        }
+
+        Log.TrialRefused(logger, command, answer.Refusal);
+        Refuse(answer.Refusal, command, commandId);
     }
 
     /// <summary>The order of a paid spin: kept by its command id, so the same command sent again on this socket is the same order.</summary>
@@ -240,6 +367,12 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
 
         [LoggerMessage(Level = LogLevel.Information, Message = "cc30 slot {Command} refused: {Refusal}")]
         public static partial void Refused(ILogger logger, PlayCommand command, Cc30SlotRefusal? refusal);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "cc30 slot trial {Command} refused: {Refusal}")]
+        public static partial void TrialRefused(ILogger logger, PlayCommand command, Cc30SlotRefusal? refusal);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "The switch of cc30 slot {Service} could not be read for a trial spin: {Reason}")]
+        public static partial void SwitchUnread(ILogger logger, string service, string reason);
     }
 }
 

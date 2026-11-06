@@ -5,6 +5,53 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước F (chơi thử `ngt`/`fot`/`fgt`/`mgt`/`lgt`: phiên + 28 hũ ảo trong bộ nhớ socket)
+
+- **Tệp:**
+  - `Platform.GameHost/Games/Slots/Cc30/Cc30SlotTrial.cs`: `Cc30SlotTrial` (chơi thử của một socket), `Cc30SlotTrialAnswer`,
+    `Cc30SlotTrialRandom`.
+  - `Cc30SlotGame.cs`: ghế định tuyến 5 lệnh chơi thử; một đường từ chối chung `Refuse` cho lệnh thật và lệnh thử.
+  - `Cc30SlotHosting.cs`: thêm `IGameSwitches`, nguồn rút chơi thử. `Platform.Protocol/Slots/Cc30SlotWire.cs`: tên lệnh và tên ô của chơi thử.
+- **Đọc từ client** (chỉ đọc `C:\SourceCode\Client`):
+  - 5 phiên TDATA do client tự phát lại; từ phiên thứ 6 mới gửi `ngt`… (GSS:484-521). Không ai trả lời ⇒ 10 s rồi "DIE".
+  - Client tự giữ ví thử: `DEFAULT_TRIAL_WALLET` 200 tr lúc vào thử, trừ cược lúc quay, cộng tiền thắng lúc xong phiên
+    (DataStore.ts:75-77, SlotGameWriter.ts:557-561). Không chỗ nào đọc ô `wallet` của khung.
+  - `0001` ở chế độ thử làm client lấy số dư thật đè lên ví thử (Director.ts:574-582) ⇒ chơi thử không bao giờ từ chối vì tiền.
+  - `mapObjectKey` đổi khoá theo thứ tự (U2:292-298): TDATA có cả `isT: "F"` lẫn `isTrialMode: true` ⇒ `isTrialMode` phải đứng **sau**
+    `isT`, nếu không client đọc ra `false`.
+  - `enableOption` (khoá lựa chọn theo bài dạy) và `isFinishedTutorial` là ô của hướng dẫn, server không gửi.
+- **Nghiệp vụ:**
+  - Rút bằng chính luật của bản, không lệnh admin, không auto thua.
+  - 28 hũ ảo bắt đầu ở mầm, mỗi lượt góp như hũ thật; nổ trả cả hũ rồi về mầm. Khung = khung trả tiền + `bt`, `rt`, `isTrialMode`,
+    `wallet: []`, `trialJpl`, `trialJplWin` (khi nổ).
+  - Gửi lại cùng `cId` ⇒ đúng khung cũ, không rút lại. Từ chối như kho thật (`0007`, `0014`, `9999`).
+  - Game đóng ⇒ `ngt` bị `0029` (như chơi thử Slot lớn); không đọc được công tắc ⇒ coi như đóng. `lgt` ⇒ `lgtr {cId, status "0"}`;
+    `lgt` và `jg` xoá chơi thử.
+  - 🔸 **Khác Q7 đã duyệt một chi tiết**: Q7 ghi "ví ảo 200 tr" ở server. Đọc client thì ví thử là của client và khung không mang nó đi
+    đâu ⇒ server không giữ ví, gửi `wallet: []` (như 21/28 khung TDATA). Người chơi không thấy khác. Đã ghi vào THIET-KE Q7 và §8.
+- **Bản ghi TDATA dùng chung cho bài:**
+  - `NaTraRecordedFrames.cs` (bản đã lọc tay) thay bằng **chính tệp của client chép nguyên byte**:
+    `tests/Platform.GameHost.Tests/Slots/TutorialData9929.json`, SHA-256 `aad68963…e9f6`, có bài kiểm.
+  - `NaTraRecording` đọc tệp, dựng dãy rút của từng bước, và so khung. Ô nào bỏ qua thì ghi trong mã: 6 ô chơi thử cho khung trả tiền,
+    2 ô hướng dẫn cho mọi khung.
+- **Kiểm:**
+  - Thuần: `NaTraFramesTests` 7/7 (khung trả tiền vẫn 28/28 trên tệp gốc). `NaTraTrialTests` 4/4: **một** `Cc30SlotTrial` chơi lại
+    5 phiên theo thứ tự ⇒ 28/28 khung khớp TDATA từng ô, kể cả 28 hũ ảo của từng khung và 3 lần nổ (`jp`, `trialJplWin`). Thêm bài gửi
+    lại, bài từ chối, bài hũ theo mức cược.
+  - Cổng thật: `NaTraGatewayTests` 6/6. Bài mới chơi lại 5 phiên TDATA qua socket thật; bài đặt nguồn rút của chơi thử bằng đúng dãy
+    rút của TDATA.
+    - 28/28 khung khớp như bài thuần.
+    - Gửi lại lệnh cuối ⇒ đúng khung cũ. `lgt` ⇒ `lgtr {cId, status "0"}`; `fgt` sau đó ⇒ `0007`.
+    - Phiên, bước, bút toán của người chơi không đổi (0, 0, chỉ bút toán tặng lúc đăng ký), số dư nguyên. Rồi một lượt `ng` thật đưa
+      phiên/bước lên 1/1: phép đếm nhìn đúng chỗ.
+    - Bài game đóng thêm `ngt` ⇒ `0029`.
+- **Cạm bẫy:** socket cc30 cho 60 tin rồi 1 tin mỗi 100 ms (`Cc30Connection.MessageBurst`); một yêu cầu là 2 tin. Bài gửi dồn 31 yêu
+  cầu bị đóng "too many frames". Client thật bước theo nhịp cuộn quay (chế độ thử tắt turbo, UIManager.ts:449); bài giãn 200 ms mỗi
+  lệnh như các bài cổng khác.
+- **Đột biến:** bỏ phần góp hũ của lượt thử ⇒ bài 28 khung đỏ ngay khung 1 (`trialJpl`), bài hũ theo mức đỏ; đã khôi phục, so byte.
+  (Plan ghi "—" cho F; làm một phép rẻ để chứng minh phép so `trialJpl` có cắn.)
+- **Tiếp:** G (đối soát, nén V281, lịch sử).
+
 ## 2026-11-06 — Slot cc30: Na Tra bước E3 (game + ghế slot trên cổng cc30, đẩy hũ `jud`, đăng ký host; kiểm qua socket thật)
 
 - **Tệp:**

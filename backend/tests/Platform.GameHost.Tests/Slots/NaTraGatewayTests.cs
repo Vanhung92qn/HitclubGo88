@@ -1,13 +1,18 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
+using Games.Slots;
+using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.Slots.NaTra;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Identity;
@@ -147,7 +152,62 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
         await JoinAsync(client, token);
         Assert.Equal("0029", await RefusedAsync(client, token, "ng", new JsonObject { ["bId"] = "55" }));
         Assert.Equal("0007", await RefusedAsync(client, token, "fg", []));
+        Assert.Equal("0029", await RefusedAsync(client, token, "ngt", new JsonObject { ["bId"] = "55" }));
         Assert.Equal(Grant, await BalanceAsync(host, player.PlayerId));
+    }
+
+    [Fact]
+    public async Task Trial_play_answers_the_recorded_sessions_over_the_socket_and_writes_nothing()
+    {
+        // The trial's draws: the recorded sessions', in order — so each answer must be the old server's (NaTraTrialTests).
+        await using var host = await HostAsync(open: true, trialDraws: [.. NaTraRecording.Steps().SelectMany(step => step.Draws)]);
+        var player = await host.SignUpAsync("natra006", "natrashow6");
+        var token = player.Tokens.AccessToken;
+        var userId = player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+        var written = await WrittenAsync(host, player.PlayerId);
+        Assert.Equal((0L, 0L), (written.Sessions, written.Steps));
+        Assert.True(written.Entries > 0, "the sign-up grant's entry is the player's");
+
+        var framed = 0;
+        JsonObject last = [];
+        RecordedStep? lastStep = null;
+        foreach (var recorded in NaTraRecording.Steps())
+        {
+            // At the client's pace, about: a request is two messages, and a socket earns one every 100 ms past a burst of 60
+            // (Cc30Connection.MessageBurst) — the client steps once its reels stop, turbo off in trial play (UIManager.ts:449).
+            await Task.Delay(200, Ct);
+            var (eventName, data) = recorded.Command switch
+            {
+                PlayCommand.NormalSpin => ("ngt", new JsonObject { ["bId"] = recorded.BetId }),
+                PlayCommand.FreeSpinOption => ("fot", new JsonObject { ["opt"] = recorded.Argument }),
+                PlayCommand.FreeSpin => ("fgt", []),
+                _ => ("mgt", new JsonObject { ["cOp"] = recorded.Argument }),
+            };
+            last = await StepAsync(client, token, eventName, data, recorded.CommandId);
+            NaTraRecording.AssertFramed(recorded.Frame, last, $"session {recorded.Session} frame {recorded.At + 1}", trial: true, userId);
+            lastStep = recorded;
+            framed++;
+        }
+
+        Assert.Equal(28, framed);
+
+        // The last command sent again: answered as it was. Then trial play left: "left", and its session gone with it.
+        Assert.True(JsonNode.DeepEquals(last, await StepAsync(client, token, "fgt", [], lastStep!.CommandId)));
+        var leave = NewCommand();
+        await client.RequestAsync("lgt", new JsonObject { ["tkn"] = token, ["sId"] = Service, ["cId"] = leave });
+        var left = (await client.NextAsync(m => m.Event == "lgtr", Ct)).Data;
+        Assert.Equal((leave, "0"), (left["cId"]!.GetValue<string>(), left["status"]!.GetValue<string>()));
+        Assert.Equal("0007", await RefusedAsync(client, token, "fgt", []));
+
+        // Nothing written by trial play — and the same count sees a paid spin's session and step.
+        Assert.Equal(written, await WrittenAsync(host, player.PlayerId));
+        Assert.Equal(Grant, await BalanceAsync(host, player.PlayerId));
+        await host.OrderAsync(player.PlayerId, NaTraOrders.Nothing);
+        await StepAsync(client, token, "ng", new JsonObject { ["bId"] = "55" });
+        var paid = await WrittenAsync(host, player.PlayerId);
+        Assert.Equal((1L, 1L), (paid.Sessions, paid.Steps));
     }
 
     [Fact]
@@ -212,7 +272,13 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
     private static async Task<long> BalanceAsync(NaTraHost host, long playerId) =>
         await host.Db.ScalarAsync<long>($"SELECT a.balance FROM ledger.account AS a WHERE a.kind = 1 AND a.owner_id = {playerId}");
 
-    private async Task<NaTraHost> HostAsync(bool open, long grant = Grant)
+    /// <summary>What the player has in the family's tables and the ledger: sessions, steps, and entries of their accounts.</summary>
+    private static async Task<(long Sessions, long Steps, long Entries)> WrittenAsync(NaTraHost host, long playerId) =>
+        (await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_session WHERE player_id = {playerId}"),
+         await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_step WHERE player_id = {playerId}"),
+         await host.Db.ScalarAsync<long>($"SELECT count(*) FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id WHERE a.owner_id = {playerId}"));
+
+    private async Task<NaTraHost> HostAsync(bool open, long grant = Grant, int[]? trialDraws = null)
     {
         var db = await fixture.CreateDatabaseAsync();
         if (open)
@@ -220,15 +286,18 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
             Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(NaTraGame.Gid, open: true, "the tests", "open for the tests", Ct));
         }
 
-        return new NaTraHost(db, grant);
+        return new NaTraHost(db, grant, trialDraws is null ? null : new Exactly(trialDraws));
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; public sign-up closed, so an operator's order is laid.</summary>
     private sealed class NaTraHost : WebApplicationFactory<Program>
     {
-        public NaTraHost(TestDatabase db, long grant)
+        private readonly IRandomSource? _trialRandom;
+
+        public NaTraHost(TestDatabase db, long grant, IRandomSource? trialRandom)
         {
             Db = db;
+            _trialRandom = trialRandom;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = grant.ToString(CultureInfo.InvariantCulture) })
                 .Build());
@@ -273,6 +342,10 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
             builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
+            if (_trialRandom is { } random)
+            {
+                builder.ConfigureTestServices(services => services.AddSingleton(new Cc30SlotTrialRandom(random)));
+            }
         }
 
         public override async ValueTask DisposeAsync()

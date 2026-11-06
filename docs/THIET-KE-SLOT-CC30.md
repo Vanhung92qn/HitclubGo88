@@ -39,7 +39,7 @@ hợp lệ, không hỏi lại.
 | **Q4** | Mức cược? | Giữ **đủ như client**: 7 hệ số ×1…×1000 (25…25.000 mỗi xu) × 5 mức nâng cấp 8…88 xu ⇒ tổng cược 200…2.200.000; GRAND ở ×1000 = 5 tỷ | Ảnh luật in mầm cho cả 7 hệ số. Muốn nhẹ hơn thì bỏ ×500, ×1000 (server gửi `mBet`, client theo) |
 | **Q5** | Bot quay giữ hũ (như Mini Slot)? | **Không trong đợt Na Tra.** Nếu muốn: làm sau, khuôn V175 (bot không bao giờ nổ, lệnh admin không bao giờ cho bot), chỉ ở mức ×1, ×5, ×10 | 28 hũ mỗi bản, chín bản ⇒ nhịp và chi phí khác hẳn Mini Slot; không cần để client chạy đúng |
 | **Q6** | Trang admin? | **Mở rộng trang Mini Slot**, không trang mới: thêm ô game Na Tra — Đang chơi, Lãi lỗ, Chỉnh cầu (28 hũ; lệnh lượt thường kế của một người: *Thiên Kiếp + hũ trúng*, *≥ 6 Scatter vào màn chọn*, *15 Scatter*, *không trúng gì*), Người chơi trong kỳ; auto thua % ở mục Auto thua chung | Khuôn trang Mini Slot bản 2 và Thần Tài (V174, V222) |
-| **Q7** | Chơi thử? | Server trả **phiên ảo**: rút và tính như thật, không tiền, không dòng DB, ví ảo 200 tr và hũ ảo bằng mầm giữ trong bộ nhớ của socket (đúng hình khung TDATA có `wallet`, `trialJpl`). Làm **sau lõi**, trước bàn giao | 5 phiên đầu client tự phát lại bản ghi; từ phiên thứ 6 nó gửi `ngt`…, không ai trả thì 10 s rồi "lỗi hệ thống" (hợp đồng §12). Như Q12 của Thần Tài |
+| **Q7** | Chơi thử? | Server trả **phiên ảo**: rút và tính như thật, không tiền, không dòng DB, ví ảo 200 tr và hũ ảo bằng mầm giữ trong bộ nhớ của socket (đúng hình khung TDATA có `wallet`, `trialJpl`). Làm **sau lõi**, trước bàn giao. *Khi làm (bước F): client tự giữ ví thử và không đọc `wallet` của khung ⇒ server không giữ ví, gửi `wallet: []` (§8)* | 5 phiên đầu client tự phát lại bản ghi; từ phiên thứ 6 nó gửi `ngt`…, không ai trả thì 10 s rồi "lỗi hệ thống" (hợp đồng §12). Như Q12 của Thần Tài |
 | **Q8** | Thiên Kiếp? | Chỉ vào khi lượt thường **có Wild**, xác suất tăng theo số Wild (số chốt ở bước luật). Bàn 15 ô **đúng cấu tạo client**: 3 ô mỗi hũ + 3 ô Thưởng Thêm; ô khoá (MAJOR, GRAND ở mức 8–18; ô thưởng chưa mở) **có thể lật ra nhưng không bao giờ trúng** — vòng dừng khi một hũ mở khoá đủ 3 ô. **Server rút sẵn thứ tự lật lúc kích hoạt** ⇒ hũ trúng chốt ngay ở lượt thường; ô nào người chơi bấm cũng nhận giá trị kế tiếp; tiền trả ở lần lật cuối | Đúng IMG 3, 5, TDATA (giá trị 1–4 hũ, 5–7 thưởng) và `MiniTable9929.ts:116-149` (ô khoá `33 44 55 66 77`). Rút sẵn giúp lệnh admin "Thiên Kiếp + hũ" chính xác và gửi lại cùng lệnh ra cùng khung. Cách khác: không bao giờ lật ô khoá |
 | **Q9** | 15 Scatter trên lưới thường nổ hũ nào? | **Hũ cao của cặp**: Tử Hỏa ở mức 8–18, Lam Hỏa ở 38–88 — cùng luật Luyện Công / Đại Chiến (IMG 7, 8) | IMG 5 ghi "Xích Hỏa / Tử Hỏa" và "Thanh Hỏa / Lam Hỏa" mà không nói chọn thế nào. Cách khác: rút một trong hai. Thực tế gần như chỉ xảy ra khi admin ép |
 | **Q10** | Đại Chiến? | 8 lượt; Na Tra là Wild + Scatter; **mỗi Na Tra trả giá trị = tổng xu Scatter lúc vào × giá xu** và cộng vào "bí kíp" `tsc`; ≥ 3 Na Tra **+3 lượt**; mỗi Na Tra có xác suất nhỏ nổ hũ (Tử Hỏa / Lam Hỏa theo mức), số chốt ở bước luật | Khớp từng số TDATA phiên 4 (108 xu × 2.500 mỗi Na Tra; `tsc` 108 → 864) và IMG 8 |
@@ -151,7 +151,8 @@ src/Platform.Infrastructure/Games/Slots/Cc30/
   Reconciliation/LedgerReconciler.Cc30Slot.cs
 src/Platform.GameHost/Games/Slots/Cc30/
   Cc30SlotGame : ICc30Game      MỘT lớp, mỗi bản một thể hiện (dịch vụ, gid, luật) — không ghi gid
-  Cc30SlotSeat : ICc30Seat      jg, ng, fo, fg, mg, glt (+ ngt… nếu Q7; rg khi bản đầu tiên cần, §12)
+  Cc30SlotSeat : ICc30Seat      jg, ng, fo, fg, mg, glt; chơi thử ngt, fot, fgt, mgt, lgt (rg khi bản đầu tiên cần, §12)
+  Cc30SlotTrial                 chơi thử của một socket: phiên + 28 hũ ảo trong bộ nhớ (Q7, §8)
   Cc30SlotFrames                khung vào game, state-updated, state-pushed, error-pushed, jackpot-updated
   Cc30SlotJackpotPump           đẩy jackpot-updated trên kênh hũ
   Cc30SlotRest                  4 đường REST, định tuyến theo serviceId
@@ -279,8 +280,25 @@ ví tới khi phiên xong, hợp đồng §11.4). Không dùng kiểu 15 (bị b
   `error-pushed`) — cả khung r011 lẫn `slotlib` của Frankenstein nhận; cập nhật hũ gửi **`jud`** (r011 dịch sang `jackpot-updated`, GSS:387-394;
   `slotlib` chỉ nghe `jud`, hợp đồng §15.5). Cổng cc30 chỉ có **một mã hoá** (JSON trong phong bì XOR, HOP-DONG-SICBO §3.2): "hai codec" của
   socket MiniGame không áp ở đây.
-- Khung vàng: dựng lại 5 phiên TDATA từ trạng thái lưu ⇒ so từng khoá (bỏ `wallet`, `trialJpl`, `bt`, `rt`).
+- Khung vàng: dựng lại 5 phiên TDATA từ trạng thái lưu ⇒ so từng khoá. Bản ghi là **chính tệp của client**, chép nguyên từng byte
+  (`tests/Platform.GameHost.Tests/Slots/TutorialData9929.json`, kiểm SHA-256). Khung trả tiền bỏ 6 ô của chơi thử (`bt`, `rt`,
+  `isTrialMode`, `wallet`, `trialJpl`, `trialJplWin`); mọi khung bỏ 2 ô của hướng dẫn (`enableOption` khoá lựa chọn theo bài dạy,
+  `isFinishedTutorial` kết thúc hướng dẫn).
 - Công tắc đóng: `jg` vẫn trả khung vào game (để client không treo), `ng` ⇒ `error-pushed 0029` (bảo trì).
+- **Chơi thử** (Q7, bước F) — `Cc30SlotTrial`, một cho mỗi socket, chỉ trong bộ nhớ:
+  - Client tự phát lại 5 phiên TDATA; từ phiên thứ 6 mới gửi `ngt` {`bId`} / `fot` {`opt`} / `fgt` / `mgt` {`cOp`} (GSS:461-559).
+  - Rút và tính bằng chính luật của bản, không lệnh admin, không auto thua.
+  - 28 hũ ảo bắt đầu ở mầm, mỗi lượt góp như hũ thật; nổ thì trả cả hũ rồi về mầm. TDATA chơi đúng như vậy: 28/28 khung khớp từng
+    `trialJpl`, kể cả 3 lần nổ.
+  - Khung = khung trả tiền + `bt`, `rt` (giờ đồng hồ), `isTrialMode: true` (**sau** `isT`: client đọc `isT` thành `isTrialMode` theo
+    thứ tự khoá, U2:292-298), `wallet: []`, `trialJpl` (28 hũ), `trialJplWin` khi nổ (hũ lúc nổ, không gồm Thưởng Thêm).
+  - **Không ví thử ở server**: client tự giữ ví thử (DEFAULT_TRIAL_WALLET, trừ cược lúc quay, cộng tiền thắng lúc xong phiên —
+    DataStore.ts:75-77, SlotGameWriter.ts:557-561) và không đọc `wallet` của khung. Không bao giờ từ chối vì tiền: `0001` làm
+    client lấy số dư thật đè lên ví thử (Director.ts:574-582).
+  - Gửi lại cùng `cId` ⇒ trả đúng khung cũ, không rút lại (16 lệnh gần nhất). Từ chối như kho thật: `0007` không có phiên, `0014`
+    `fot` sai lượt, `9999` còn lại.
+  - Game đóng ⇒ `ngt` bị `0029`, như chơi thử Slot lớn; không đọc được công tắc ⇒ coi như đóng (quy tắc 16).
+  - `lgt` ⇒ `lgtr {cId, status: "0"}` (GSS:963-967) và xoá chơi thử; `jg` cũng xoá (client vào lại game ở chế độ thật).
 - REST: `history/getHistoryUserSpins`, `…SpinDetails`, `…SpinSummary`, `jackpothistory/slot` dưới `/cc30/` (đường mới, không đụng
   `Cc30SharedRoutes`). Sảnh: nhãn hũ icon Na Tra — đọc nguồn (`jackpot/all` hay khác) và làm ở bước H.
 - Vá client: **không dự kiến**. Nếu phát sinh: nhánh `cc30slot/client` cắt từ `origin/main` của repo client (`064f9f2f`), worktree
