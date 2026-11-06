@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Cờ Úp bước B3: REST lịch sử + chi tiết (xem lại) + lịch sử hồ sơ
+
+- **Việc:** `CoUpStore.History` (danh sách ván đã quyết toán của người chơi, một ván để xem lại — ván công khai, không đọc thế xếp); `CoUpRest`
+  (`/cc30/history/getUserHistoryChess` 5 dòng/trang, `curPage` là số; `/cc30/history/getUserHistoryChessDetails` — `color`, `boardStatus`, `reason`,
+  tiền có dấu, `ed`/`edn`/`tn`, chuỗi `history` theo lượt `Đỏ,Đen;…`, mỗi nước đúng 5 trường, ký hiệu như ảnh HD4); lịch sử hồ sơ: nhánh
+  `LedgerReferenceKind.CoUpRound` ở `HistoryRounds` (mã `CU`, "Cờ Úp bàn …, Thắng: Chiếu bí"), `HistoryWords.ServiceOf(402)` + `CoUpReason`.
+- **Bằng chứng:** bài host gọi hai đường REST thật bằng token: danh sách 1 dòng `w`/98 000/`30s - 5'`; chi tiết `h2-e2=P`, `h7-e7=P`, `Pe2.e6`
+  (chiếu `1`, ăn Tốt `1`), mỗi nước 5 trường. `GameHistoryTests` 53/53.
+- **Lệch đề xuất Q16:** `action/invite` client gửi tới **trang tĩnh** (URL tương đối, không tiền tố API) và bỏ qua câu trả lời ⇒ không có gì để
+  host trả; không làm.
+
+---
+
 ## 2026-11-07 — Cờ Úp bước B2: cổng cc30 7993 (phiên, khung dây, người kể, người lái)
 
 - **Việc:** `Platform.Protocol/CoUp/CoUpFrames.cs` (tên dây dài, `commandId` + `cId`, `pi`/`tl` ×100, khung riêng `data["7993"].data`, khung bàn

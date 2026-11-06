@@ -116,6 +116,22 @@ public sealed class CoUpGatewayTests(PostgresFixture fixture)
         Assert.Equal("l-1", latest.Data["commandId"]!.GetValue<string>());
         Assert.NotNull(latest.Data[tableId]);
 
+        // The history popup and the replay (docs/HOP-DONG-CO-UP.md §9): the list (curPage a number, five a page), then the round's
+        // detail — its moves in the replay's form, five fields each, what turned over named, what was taken named now it is over.
+        using var http = host.CreateClient();
+        http.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", firstToken.Tokens.AccessToken);
+        var list = JsonNode.Parse(await http.GetStringAsync("/cc30/history/getUserHistoryChess?gameId=ktc_7993&size=5&curPage=1", Ct))!["data"]!;
+        Assert.Equal((1, 1), (list["curPage"]!.GetValue<int>(), list["totalPage"]!.GetValue<int>()));
+        var line = Assert.Single(list["resultList"]!.AsArray())!;
+        Assert.Equal(("w", 98_000L, "30s - 5'"), (line["boardStatus"]!.GetValue<string>(), line["winLoss"]!.GetValue<long>(), line["tableType"]!.GetValue<string>()));
+        var detail = JsonNode.Parse(await http.GetStringAsync($"/cc30/history/getUserHistoryChessDetails?gameId=ktc_7993&pId={line["sessionId"]!.GetValue<string>()}", Ct))!["data"]!;
+        Assert.Equal((1, "XT"), (detail["color"]!.GetValue<int>(), detail["reason"]!.GetValue<string>()));
+        var turns = detail["history"]!.GetValue<string>().Split(';').Select(turn => turn.Split(',').Select(move => move.Split(':')).ToArray()).ToArray();
+        Assert.Equal([2, 1], turns.Select(turn => turn.Length));
+        Assert.All(turns.SelectMany(turn => turn), move => Assert.Equal(5, move.Length));
+        Assert.Equal(("h2-e2=P", "h7-e7=P", "Pe2.e6"), (turns[0][0][0], turns[0][1][0], turns[1][0][0]));
+        Assert.Equal(("1", "1"), (turns[1][0][3], turns[1][0][4]));
+
         // Every board told showed a piece that never moved as 8 (§9): the scan looked at frames, and at least the opening's.
         var boards = seen.Values.SelectMany(list => list).SelectMany(Boards).ToList();
         Assert.NotEmpty(boards);

@@ -249,7 +249,7 @@ internal static class CoUpView
     /// The result as the viewer's result screen reads it (GW:634-691; PR:309-410): its side in <c>wp</c>, magnitudes (the client adds the
     /// signs), the capture money of each side and the check detail. Everything taken is named now — the round is over.
     /// </summary>
-    public static JsonObject Result(CoUpTableRead read, CoUpRoundRow round, long viewer)
+    public static JsonObject Result(CoUpTableRead? read, CoUpRoundRow round, long viewer)
     {
         var result = round.Result!;
         var side = round.SideOf(viewer) ?? Side.Red;
@@ -286,7 +286,7 @@ internal static class CoUpView
             ["apr"] = round.BankOf(side),
             ["opr"] = round.BankOf(other),
             ["et"] = (long)(result.EndedAt - round.StartedAt).TotalMilliseconds,
-            ["rp"] = AutoRematch(read),
+            ["rp"] = read is null ? string.Empty : AutoRematch(read),
         };
         AddCaptures(json, round, viewer);
         return json;

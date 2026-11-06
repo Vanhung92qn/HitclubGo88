@@ -79,6 +79,7 @@ app.MapRouletteRest();
 app.MapXengRest();
 app.MapKenoRest();
 app.MapXiDachRest();
+app.MapCoUpRest();
 app.MapCc30SlotRest();
 
 await app.RunAsync();
