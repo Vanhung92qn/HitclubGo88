@@ -268,6 +268,9 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
   const combo = table?.combos.find((c) => sameRoll(c.dice, pick)) ?? null
   const bonusCost = bonus ? (gateOf(bonus.gate)?.stake ?? 0) * (gateOf(bonus.gate)?.rate ?? 0) * (bonus.multiple - 1) : 0
   const liveNet = combo ? combo.houseNet - bonusCost : null
+  // The server's preview is shown only once it is of the result chosen now (it is asked again a moment after each change).
+  const previewFresh = preview !== null && preview.dice.join() === pick.join()
+    && (preview.bonus?.gate ?? null) === (bonus?.gate ?? null) && (preview.bonus?.multiple ?? null) === (bonus?.multiple ?? null)
   const staked = gates.reduce((s, g) => s + g.stake, 0)
 
   const phase = !round
@@ -454,7 +457,7 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
             <Dice dice={pick} />
             <div>
               <div><b>{pick[0] + pick[1] + pick[2]}</b> · {TYPE_NAMES[typeOf(pick)]}{bonus ? <> · <BonusTag bonus={bonus} gates={gates} /></> : null}</div>
-              <div className="muted-sm">{preview ? `${preview.winning.length} cửa thắng · trả ${money(preview.returned)} / thu ${money(preview.staked)}` : '…'}</div>
+              <div className="muted-sm sb-preview-money">{previewFresh ? `${preview.winning.length} cửa thắng · trả ${money(preview.returned)} / thu ${money(preview.staked)}` : '…'}</div>
             </div>
             <div className="sb-preview-net">
               <span className="t-label">Nhà cái</span>
@@ -659,7 +662,7 @@ function Board({ gates, dice, bonus }: { gates: ReadonlyArray<Gate>; dice: reado
     const win = lit(id, dice)
     const hot = bonus?.gate === id
     return (
-      <div key={id} className={`sb-cell${wide ? ' wide' : ''}${win ? ' win' : ''}${hot ? ' hot' : ''}${g && g.stake > 0 ? ' staked' : ''}`}>
+      <div key={id} data-gate={id} className={`sb-cell${wide ? ' wide' : ''}${win ? ' win' : ''}${hot ? ' hot' : ''}${g && g.stake > 0 ? ' staked' : ''}`}>
         <span className="sb-cell-name">{g?.name ?? id}</span>
         <span className="sb-cell-rate">1:{g?.rate ?? '—'}{hot && bonus ? ` ×${bonus.multiple}` : ''}</span>
         <span className="sb-cell-stake num">{g && g.stake > 0 ? compact(g.stake) : '·'}</span>

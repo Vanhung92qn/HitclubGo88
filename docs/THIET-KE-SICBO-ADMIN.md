@@ -1,5 +1,5 @@
 # Thiết kế — Chỉnh cầu Sicbo (gid 407): set kết quả, auto thua, trang admin
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — bản đề xuất + plan, **CHỜ chủ dự án duyệt** (làn `game/sicbo-admin`, worktree `H:\game-sicbo-admin`).
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — chủ dự án **duyệt theo đề xuất** Q1–Q5 (2026-11-06); bước 1–3 đã làm, kiểm bằng client thật và trang admin thật (§8) (làn `game/sicbo-admin`, worktree `H:\game-sicbo-admin`; chưa gộp, chưa deploy).
 Hợp đồng (API admin, điều client thấy): `HOP-DONG-SICBO-ADMIN.md`.
 
 > Can thiệp kết quả là mục tiêu hợp lệ của sandbox — `TINH-NANG-CHO-PHEP.md`; móng chung: `THIET-KE-ADMIN-CAN-THIEP.md`. Tệp này chỉ
@@ -12,8 +12,10 @@ Hợp đồng (API admin, điều client thấy): `HOP-DONG-SICBO-ADMIN.md`.
    3.1 Lược đồ (V300) · 3.2 Luật thuần · 3.3 Lần khoá · 3.4 Kể và REST · 3.5 Hàm admin (V300, V301) · 3.6 Admin C# + endpoint · 3.7 Trang · 3.8 Đối soát
 4. An toàn đường tiền
 5. Plan từng bước (verify + đột biến)
-6. Câu hỏi cho chủ dự án (kèm đề xuất)
+6. Câu hỏi cho chủ dự án (kèm đề xuất) — đã duyệt theo đề xuất
 7. Tệp dùng chung sẽ chạm · migration và dấu
+8. Đã làm: khác thiết kế ở đâu, kiểm thế nào
+9. Hướng dẫn chủ dự án thử (chơi như người thật)
 
 ---
 
@@ -232,3 +234,48 @@ Ghi chú tài liệu: `QUY-UOC-TAI-LIEU.md` A.2 cho mỗi game hai tệp sống;
 - **Tệp Sicbo của làn (sửa):** `SicboRoundStore`, `ISicboRoundStore`, `SicboRecords`, `SicboHistoryStore`, `SicboDriver`, `SicboNarration`, `SicboRest`,
   test Sicbo hiện có dựng `SicboRoundRecord` / store giả.
 - **Không chạm:** Dockerfile (không project mới), compose, Caddy, `GameSwitches`, `HistoryRounds`/`GameHistory` (không hũ), sổ cái, hàm nén.
+
+## 8. Đã làm: khác thiết kế ở đâu, kiểm thế nào (2026-11-06)
+
+**Khác so với §3 (có lý do):**
+- Sáu đường API nằm ở tệp riêng `Platform.Admin/AdminSicboEndpoints.cs` (như `AdminTrenDuoiEndpoints.cs`), không thêm vào `AdminGameEndpoints.cs` —
+  bớt chạm tệp dùng chung; `Program.cs` thêm một dòng `MapAdminSicboEndpoints()`.
+- Lỗi theo quy ước chung của host admin `{error: "closed" | "disabled" | "bad_request"}` (hợp đồng §4.3 đã sửa theo).
+- `lastCancelled` thay bằng `lastOrder` (lệnh mới nhất của game, dù đã áp hay đã huỷ, kèm lý do) — trang cần cả hai trạng thái.
+- `round.lever = "set"` khi một lệnh set đã áp vào ván, KỂ CẢ khi trùng kết quả RNG (ván đó `steered = false`); `"auto"` khi bị chỉnh không do lệnh.
+- Lãi lỗ theo kỳ có `plays` (lượt người-ván, cuộn được) bên cạnh `rounds`/`steered` (ván có tiền thật, chỉ ngày chưa cuộn).
+- `SicboClose` mang thêm `LeverFault`: lần khoá lùi về savepoint thì người lái ghi Warning "levers were refused".
+- `SicboRoundStore.CloseAsync(lease, id, ct)` (trả `bool`, lịch `Measured`) giữ lại cho các test có sẵn — không chạm `CompactionWorld` và các tệp dùng chung.
+
+**Kiểm (PostgreSQL thật, cụm `C:\pg-test`):**
+- Luật thuần `LeversTests` 9/9 (auto thua = vét cạn trên 10.000 bộ cược; xem trước = quyết toán từng cược trên 10.000 ván); `Games.Sicbo.Tests` 88/88.
+- `SicboSteeringTests` 13/13 (set + thưởng ×88 ⇒ 22 s, MD5 giữ, trả đúng, đối soát sạch; lệnh trùng RNG; đăng ký mở ⇒ chờ; lệnh ván khác bị huỷ có lý do;
+  đọc cần gạt lỗi ⇒ RNG; lệnh sai luật ⇒ RNG rồi bị huỷ; hồi quy "không cần gạt ⇒ y hệt"; auto thua 100 % / giữ kết quả rút / bỏ riêng thưởng / không cược;
+  set thắng auto thua; trigger + CHECK từ chối).
+- `SicboAdminBoardTests` 1/1 (bằng `backoffice_app` qua trọn ván: ẩn xúc xắc + khoá, 52 cửa, 56 bộ, xem trước, "Nhà lời nhất", lệnh chờ → áp, lịch sử,
+  lãi lỗ ngày, ván auto). `SicboResultAdminTests` 4/4. `AdminDefinerTests` + `LiveMigrationTests` 21/21. Lớp Sicbo có sẵn: Ledger 66/66, GameHost 127/127.
+- Đột biến 10/10 ĐỎ (6 bước 1, 4 bước 2): trigger không đòi `steered`; khoá không đánh dấu `steered`; bỏ CHECK cam kết; lệnh áp cho ván khác; không tính lại
+  `settles_at`; người kể dùng MD5 tính lại; auto thua chọn min; bỏ cổng lab; auto thua trước set; bỏ savepoint.
+- **Client thật** — `e2e/sicbo-local.mjs` → `e2e/sicbo-steer-flow.mjs` **60/60 PASS**: hai người chơi thật trên bản web của client, lệnh set qua hàm
+  definer trong lúc nhận cược ⇒ cả hai trang nhận `dr 6,6,5:17:3`, `gb 10:88`, `keyR 6-6-5`; MD5 trước cược = MD5 công bố = cột DB, mở bằng xúc xắc RNG
+  (6-3-3) + khoá; client giữ đúng MD5 đó (`GameWriter3979.getKeyMD5`), hộp MD5 hiện `keyR|key`; không `glt`/panic; banner Thiềm Thừ trên Đôi 6 và BigWin
+  968.000 cho người cược; `pfe wam`, DB và số dư khớp từng xu; ký quỹ về 0.
+- **Trang admin thật** — `e2e/sicbo-admin.mjs` (xem `NHAT-KY.md`).
+
+## 9. Hướng dẫn chủ dự án thử (chơi như người thật)
+
+Sau khi lead gộp + deploy (đăng ký đang đóng nên cần gạt chạy). Dùng một tài khoản chơi (vd. `admingame`) và trang admin ở hai cửa sổ.
+
+1. **Trang admin → Chỉnh cầu → Sicbo.** Thấy ván `#N`, pha + đếm ngược, công tắc "Mở", Auto thua %. Bàn 52 cửa trống.
+2. **Client → Sicbo (Tài Phú).** Cược **1K Đôi 6** và **10K Tài**. Trang admin (≤ 2 s): hai ô đó có tiền + "1 người", dòng người chơi có tên bạn.
+3. **Trang admin, khi ván còn nhận cược:** bấm xúc xắc **6 · 6 · 5**, chọn thưởng **Đôi(6)** rồi **×88** ⇒ bàn tô 7 cửa thắng + ô vàng Đôi 6, ô "Nhà cái"
+   âm khoảng −977K. Bấm **"Đặt cho ván #N"** ⇒ dòng vàng "Đang chờ".
+4. **Client:** ra **6-6-5**, Thiềm Thừ nhảy lên Đôi 6 ×88, banner thắng **968.000**; số dư tăng 977.000 (thắng 988.000 − cược 11.000).
+   MD5 trên bàn không đổi so với lúc cược; mở popup MD5 thấy `6-6-5|…khoá` — đúng như đã duyệt (Q4: ván bị chỉnh không mở được MD5).
+5. **Trang admin:** khung kết quả "ĐÃ SET" + "RNG lúc mở: …"; lịch sử có dòng `#N` nhãn SET.
+6. **"Nhà lời nhất":** ván sau cược gì đó, bấm nút ⇒ trang chọn bộ nhà cái lời nhất ⇒ Đặt ⇒ client thua đúng như ô "Nhà cái" báo.
+7. **Auto thua:** mục Auto thua → Sicbo **100 %** → cược Tài vài ván ⇒ không bao giờ ra Tài (trừ khi cả Tài và Xỉu đều có cược lớn); đặt lại **0 %**.
+8. **Lãi lỗ:** tab Hôm nay / 7 ngày — "Nhà cái", "Ván bị chỉnh" khớp những ván vừa chơi.
+9. **Huỷ:** đặt một lệnh rồi bấm "Huỷ lệnh chờ" ⇒ ván ra theo RNG.
+
+Lệnh đặt lúc ván đã khoá cược (hoặc còn dưới 1 giây) bị từ chối "chờ ván sau mở cược" — đúng Q1.

@@ -1,5 +1,5 @@
 # Hợp đồng — Chỉnh cầu Sicbo (gid 407): API trang admin + điều client thấy ở ván bị chỉnh
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — bản đề xuất, **CHỜ chủ dự án duyệt** (làn `game/sicbo-admin`). Thiết kế: `THIET-KE-SICBO-ADMIN.md`.
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — chủ dự án **duyệt theo đề xuất** Q1–Q5 (2026-11-06); đã làm (làn `game/sicbo-admin`). Thiết kế: `THIET-KE-SICBO-ADMIN.md`.
 
 > Can thiệp kết quả là tính năng hợp lệ của sandbox — `TINH-NANG-CHO-PHEP.md`. Tệp này chỉ nói **hình dạng**: dây client (không đổi)
 > và API admin (mới). Dây Sicbo gốc: `HOP-DONG-SICBO.md`.
@@ -10,6 +10,7 @@ Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — bản đề xuất, **
 3. API admin
 4. Hình dạng JSON
 5. Từ chối và mã HTTP
+6. Kiểm bằng client thật
 
 ---
 
@@ -34,15 +35,15 @@ Không thêm ô, không thêm khung. Chỉ **giá trị** của vài ô sau kho�
 | `cs` pha 3 (`nt`) | `reveals + 10 s`, hoặc `+ 22 s` khi có thưởng | theo thưởng **sau chỉnh** (ván thêm thưởng ⇒ 22 s cho hoạt cảnh Thiềm Thừ) | `RoundSchedule.cs` (`Measured`); pha 2 chỉ khai `closes + 8 s` (`PhaseAt`), nên đổi mốc ở lần khoá không lộ gì trước pha 3 |
 | `gbr`, `pfe` (`prd`, `pwr`, `wam`, `brs`, `tbr`) | quyết toán trên kết quả đã lưu | như cũ — kết quả đã lưu nay là kết quả đã chỉnh | `SicboRoundStore.cs:421-486`; `SicboNarrator.cs:249-265` |
 | Bàn ảo (khách, đám đông "a") | tiền ảo tính trên kết quả thật của ván | như cũ, trên kết quả đã chỉnh | `THIET-KE-SICBO.md` §4.12 |
-| REST `history/getLastResult`, `history/getUserHistory` | `facesList`, `score`, `keyR`, `bonusResults`, `md5` | bốn ô đầu theo kết quả đã chỉnh; `md5` theo **Q4** (đề xuất: MD5 đã công bố) | `SicboRest.cs:254-269`, `:276-304` |
+| REST `history/getLastResult`, `history/getUserHistory` | `facesList`, `score`, `keyR`, `bonusResults`, `md5` | bốn ô đầu theo kết quả đã chỉnh; `md5` = **MD5 đã công bố** (Q4, cột `md5`) | `SicboRest.cs:254-269`, `:276-304` |
 
-🔴 Hiện tại `md5` gửi đi được **tính lại** từ xúc xắc + khoá (`RoundDraw.Md5`, `RoundDraw.cs:33`; dùng ở `SicboNarration.cs:28`,
-`SicboRest.cs:266`, `:298`), không đọc cột `md5`. Ván RNG thì hai số trùng (CHECK `V014_sicbo.sql:77-78`); ván bị chỉnh thì không — nên
-mọi chỗ gửi `md5` chuyển sang đọc **cột đã lưu** (thiết kế §3.4). Phải kiểm bằng client thật (bước 1 của plan).
+Trước làn này `md5` gửi đi được **tính lại** từ xúc xắc + khoá (`RoundDraw.Md5`). Nay mọi chỗ gửi (`SicboNarration.cs:28`, `SicboRest.cs:266`,
+`:298`) đọc **cột `md5` đã lưu** (`SicboRoundRecord.Md5`, `SicboResultRecord.Md5`, `SicboPlayerRound.Md5`). Ván RNG: hai số trùng (CHECK) — không
+đổi gì. Kiểm bằng client thật: `e2e/sicbo-steer-flow.mjs` (§6).
 
 ## 3. API admin
 
-Gốc `/api/admin/games/{id}/…`, `id` chỉ nhận **407** (khác ⇒ 404). Đọc: Super Admin. Ghi: Super Admin + CSRF, mỗi lần ghi (kể cả bị từ chối)
+Gốc `/api/admin/games/{id}/…`, `id` chỉ nhận **407** (khác ⇒ 404). Đọc: phiên admin. Ghi: Super Admin + CSRF, mỗi lần ghi (kể cả bị từ chối)
 một dòng `audit.event` cùng giao dịch. Giới hạn tần suất như các trang chỉnh cầu khác (`AdminHttp.AddressPolicy`).
 
 | Lệnh | Việc | Trả |
@@ -51,7 +52,7 @@ một dòng `audit.event` cùng giao dịch. Giới hạn tần suất như các
 | `GET sicbo-preview?dice=a,b,c[&gate=g&multiple=m]` | "ra bộ này (+ thưởng này) thì nhà cái lời/lỗ bao nhiêu" trên tiền thật đang trên bàn | §4.2 |
 | `GET sicbo-best` | "Nhà lời nhất": bộ xúc xắc auto thua sẽ chọn lúc này (không thưởng) | §4.2 |
 | `POST sicbo-result` `{dice:[a,b,c], bonus:{gate,multiple}\|null, note?}` | đặt kết quả cho **ván đang nhận cược** (Q1) — thay lệnh đang chờ | §4.3 |
-| `DELETE sicbo-result` | huỷ lệnh đang chờ | `{cleared: bool}` |
+| `DELETE sicbo-result` | huỷ lệnh đang chờ (phanh: cho cả khi đăng ký mở) | `{cleared: bool}` |
 | `GET sicbo-period?from=YYYY-MM-DD&to=YYYY-MM-DD` | lãi lỗ nhà cái theo ngày nghiệp vụ (`Asia/Ho_Chi_Minh`) | §4.4 |
 | `GET/POST auto-lose` (có sẵn, `AdminGameEndpoints.cs:26`) | thanh % | không đổi |
 
@@ -63,43 +64,46 @@ Tiền là **xu nguyên** (không /100 như dây client). Mặt xúc xắc 1..6;
 ```
 { now, open: bool, autoLosePercent: 0..100,
   round: { gn, status: 1|2|3|4|5, opensAt, bettingAt, closesAt, revealsAt, settlesAt, endsAt,
-           dice: [a,b,c]|null, bonus: {gate,multiple}|null,      // chỉ khi status 2/3 (đã khoá) — trước đó KHÔNG có trong câu trả lời
-           steered: bool, lever: "set"|"auto"|null, drawn: {dice, bonus}|null,   // drawn: kết quả RNG lúc mở của ván bị chỉnh, chỉ sau khoá
-           players, staked, houseNet|null },                    // houseNet: sau khoá, trên kết quả đã lưu
-  gates:   [ { gate, name, rate, stake, players } ],            // 52 dòng, tiền thật (bàn ảo không ghi DB)
-  bettors: [ { id, username, name, effLabel, balance, pnl, ip, stake, returned|null, gates:[{gate,stake}] } ],
-  combos:  [ { dice:[a,b,c], total, type: 3|4|11, houseNet } ], // 56 bộ không thứ tự, không thưởng, trên tiền thật đang có
-  bestNet,                                                      // max houseNet của combos
-  history: [ { gn, dice, total, type, bonus, staked, returned, houseNet, steered, lever, drawn } ],   // N ván đã quyết toán, mới trước
+           dice: [a,b,c]|null, bonus: {gate,multiple}|null,      // chỉ khi status 2/3 (đã khoá) — trước đó null
+           steered: bool, lever: "set"|"auto"|null,              // "set": một lệnh set đã áp vào ván (kể cả trùng RNG); "auto": chỉnh không do lệnh
+           drawn: {dice, bonus}|null,                            // kết quả RNG lúc mở của ván bị chỉnh
+           players, staked, returned|null,                       // returned khi đã quyết toán
+           total?, type?, houseNet? } | null,                    // ba ô C# thêm khi có dice: houseNet trên tiền thật của ván
+  gates:   [ { gate, name, kind, rate, stake, players } ],      // đủ 52 dòng (C# thêm), kind = Games.Sicbo.GateKind, rate "1 ăn N"
+  bettors: [ { id, name, username, kind, effLabel, stake, returned|null, gates:[{gate,stake}], balance, pnl, ip|null } ],   // kind = 1
+  combos:  [ { dice:[a,b,c], total, type: 3|4|11, houseNet } ], // 56 bộ không thứ tự (a ≤ b ≤ c), không thưởng
+  bestNet,                                                      // = AutoLose.MostKept
+  history: [ { gn, dice, bonus, settledAt, players, staked, returned, houseNet, total, type, steered, lever, drawn } ],   // 60 ván đã quyết toán, mới trước
   pending: { gn, dice, bonus, createdBy, createdAt, note } | null,
-  lastCancelled: { gn, reason, at } | null }
+  lastOrder: { gn, status: 1|2|3, dice, bonus, createdBy, createdAt, appliedAt|null, reason|null } | null }   // lệnh mới nhất của game, dù ra sao
 ```
-`type` như client: 3 Tài, 4 Xỉu, 11 Bão (`SicboNarration.ResultType`). `rate` là "1 ăn N" trên dây (`Paytable.ListedReturn`).
+`type` như client: 3 Tài, 4 Xỉu, 11 Bão. Không bao giờ có `result_key`; không bao giờ có xúc xắc của ván chưa khoá.
 
 ### 4.2 `sicbo-preview` / `sicbo-best`
 ```
 { dice:[a,b,c], total, type, winning:[gate…], bonus:{gate,multiple}|null, staked, returned, houseNet }
 ```
-Tính bằng `RoundRules.Settle` trên tiền thật đang trên bàn (một bản luật — C#). `sicbo-best` chọn như auto thua (`AutoLose.Worst`, hoà ⇒
-RNG mật mã), `bonus: null`.
+Tính bằng `RoundRules.Settle` (`Preview.Of`) trên tiền thật đang trên bàn của ván mới nhất. `sicbo-best` chọn như auto thua (`AutoLose.Worst`, hoà ⇒ RNG
+mật mã), `bonus: null`. `dice` sai / thưởng không hợp luật ⇒ 400.
 
-### 4.3 `POST sicbo-result`
+### 4.3 `POST sicbo-result` / `DELETE sicbo-result`
 ```
-{ result: "ok", gn, pending }                    // 200
-{ result: "disabled" }                           // 409 — đăng ký đang mở (cổng lab)
-{ result: "closed" }                             // 409 — không có ván nào còn nhận cược quá 1 s (Q1)
+{ gn, pending: { dice, bonus, createdBy, createdAt, note } }   // 200
+{ error: "disabled" }                                          // 409 — đăng ký đang mở (cổng lab)
+{ error: "closed" }                                            // 409 — không có ván nào còn nhận cược quá 1 s (Q1)
+{ error: "bad_request" }                                       // 400 — dice thiếu / ngoài 1..6, thưởng không trên một cửa THẮNG thuộc Đôi/Cặp số/Tổng, hệ số ngoài {2,5,10,88}, note > 500
+{ cleared: bool }                                              // DELETE 200
 ```
-`dice` thiếu / ngoài 1..6, thưởng không nằm trên một cửa **thắng** của bộ đó thuộc Đôi / Cặp số / Tổng, hệ số ngoài {2,5,10,88} ⇒ **400**
-(luật thuần kiểm, `THIET-KE-SICBO-ADMIN.md` §3.2).
+Lỗi theo quy ước chung của host admin (`AdminHttp.Error`: `{error}`). Luật kiểm bằng `ResultOrder.Of` (một bản luật — C#).
 
 ### 4.4 `sicbo-period`
 ```
 { rolledUpDay,
-  totals:  { rounds, players, staked, returned, steered },
-  days:    [ { day, rolled, rounds, players, staked, returned, steered|null } ],   // steered null ở ngày đã cuộn (ván đã nén)
+  totals:  { plays, players, staked, returned, rounds, steered },          // plays: lượt người-ván; rounds/steered: ván có tiền thật, chỉ ngày chưa cuộn
+  days:    [ { day, rolled, plays, players, staked, returned, rounds|null, steered|null } ],   // null ở ngày đã cuộn (ván đã nén)
   players: [ { playerId, username, name, effLabel, days, rounds, staked, returned, lastAt|null } ] }   // tối đa 300, lãi người chơi giảm dần
 ```
-Nhà cái = `staked − returned`. Người chơi = mọi tài khoản không phải bot (`kind <> 2`), như Trên Dưới (`V184_trenduoi_admin_board.sql:169-260`).
+Nhà cái = `staked − returned`, chỉ ván đã quyết toán (ván huỷ-hoàn không đổi tiền). Người chơi = `kind <> 2`, như Trên Dưới. Khoảng tối đa 92 ngày.
 
 ## 5. Từ chối và mã HTTP
 
@@ -109,5 +113,12 @@ Nhà cái = `staked − returned`. Người chơi = mọi tài khoản không ph
 | `id` ≠ 407 | 404 | — |
 | đăng ký mở | 409 `disabled` | `sicbo.result.set.refused` `reason: sign_up_open` |
 | không ván nào nhận cược quá 1 s | 409 `closed` | `sicbo.result.set.refused` `reason: closed` |
-| lệnh không hợp luật | 400 | — |
+| lệnh không hợp luật | 400 `bad_request` | — |
 | đặt / huỷ thành công | 200 | `sicbo.result.set` / `sicbo.result.clear` |
+
+## 6. Kiểm bằng client thật
+
+`e2e/sicbo-local.mjs` (khuôn `xeng-local.mjs`: DB riêng trên cụm test, migrator thật, API + game host (đăng ký ĐÓNG) + worker, site https
+cục bộ trước bản web của client) chạy `e2e/sicbo-steer-flow.mjs`: hai người chơi thật, A cược Đôi 6 1.000 + Tài 10.000, B Xỉu 10.000; trong lúc
+nhận cược hàm `game.admin_set_sicbo_result` đặt 6-6-5 + Đôi 6 ×88. Với `E2E_ADMIN=1 E2E_FLOW=0` nó chạy `e2e/sicbo-admin.mjs`: trang admin thật
+đặt/huỷ lệnh bằng chính nút của trang.
