@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lead gộp Xì Hoàng Gia (422, V260–V261) + chỉnh cầu Sicbo (407, V300–V301) — LIVE prod `e19bea4`, công tắc 422 đóng; vá client #29 phát hành
+
+- **Yêu cầu của chủ dự án:** Xì Hoàng Gia "Gộp + deploy + vá #29"; chỉnh cầu Sicbo "Deploy chung" (một lần deploy).
+- **Gộp:**
+  - `origin/game/xihoanggia` = `3b601e3` chứa `main` `6a588f6` ⇒ tiến thẳng.
+  - `origin/game/sicbo-admin` = `79fa2b1` gộp thật (`582080b`). Xung đột: hàng thuật ngữ `CLAUDE.md` và danh sách mốc trong `LiveMigrationTests` (hai bên cùng nối sau Kỳ Lân) — giữ cả hai, Xì Hoàng Gia (124000/125000) trước Sicbo (130000/131000).
+  - Kèm vá lời nhắc `ClosedSwitchSql` + `qilin_round` của Kỳ Lân (`6a588f6`).
+- **Soát trước khi gộp:**
+  - Xì Hoàng Gia dời dấu EF sang `20261106124000` / `125000` (sau Kỳ Lân đã áp), V261 dựng lại từ V291: chỉ khác ở DDL riêng và danh sách nối thêm 23 / 66. AccountKind 66, RefKind 23.
+  - Sicbo admin không chạm năm hàm nén, không AccountKind/RefKind mới.
+- **Kiểm trên cây gộp (PG thật):** build cả solution 0 lỗi 0 cảnh báo; Ledger 109/109 (LiveMigration, AdminDefiner, GameStatusCoverage, RoundReconciliation, LedgerCompaction, XiDach/Qilin compaction, Sicbo steering + admin board); Identity `SicboResultAdminTests` đạt.
+  - `BackofficeSchemaTests.Schema_usage_is_the_current_set(report)` đỏ trên `main` từ `5b76025` (V212 cấp `USAGE ON SCHEMA report` cho `backoffice_app` để admin đọc `report.reconcile_run`; bài vẫn đòi `false`) ⇒ sửa kỳ vọng thành `true` (`e19bea4`), 131/131.
+- **Deploy:**
+  - `live api revision` = `582080b` (commit `e19bea4`); game-probe PASS 31; 422 "paused on purpose" (V260), 508 vẫn đóng; 407 chạy ván.
+  - Prod: năm hàm nén đọc `xidach_round`, `qilin_round`, `sunrong_round`, `xeng_round`, `keno_round`, `slot_gamble`; CHECK có 23 và 26.
+  - `admin_set_sicbo_result` thuộc `result_setter`; `sicbo_admin_table`, `sicbo_admin_period` thuộc `admin_board_reader`; hàm definer của superuser = 0. `ledger.account_kind` 66 `xi_dach_round_escrow`, không âm.
+  - 50 ván Sicbo mới nhất: 0 `steered`, 0 lệnh chỉnh cầu (cần gạt chỉ chạy khi admin đặt lệnh hoặc auto thua 407 > 0 %, mặc định 0).
+  - Log 6 phút: 0 lỗi. `reconcile` sạch: 16.355 tài khoản, 740.730 giao dịch, outbox 0.
+- **Vá client #29:** dựng lại trên `a56c5529` (có #28), `release/xihoanggia-29` = `b17ca14b`; phát hành `260759f7701e3e35 → ed9a34edea4527f3`; client `main` tua tới `b17ca14b`. Chi tiết ở `docs/VA-CLIENT.md`.
+- **Còn lại:**
+  - Chủ thử Xì Hoàng Gia (`THIET-KE-XI-HOANG-GIA.md` §17) rồi mở 422; thử chỉnh cầu Sicbo (`THIET-KE-SICBO-ADMIN.md` §9).
+  - Sicbo admin, chưa sửa (làn ghi ở mục riêng): lệnh có thể đua với lần khoá trong biên 1 s (như Rồng Hổ V104 — phanh đóng, không sai tiền, admin có thể thấy "ok" mà lệnh không áp); lệnh sai luật ghi thẳng vào DB làm ván đó bỏ qua auto thua.
+  - Slot cc30 (mitek) đã sang dải EF `2026110615xxxx`; V281 sẽ dựng từ V261.
+  - Slot cc30 báo: `SeededRandom` (System.Random có hạt) trong `Games.Slots.Tests` lệch mô phỏng dài (−1,8…−4,8σ ở 20 triệu lượt) — các bài RTP chạy dài của Mini Slot / Thần Tài nên đổi bộ sinh; chưa làm.
+
 ## 2026-11-06 — Xì Hoàng Gia: gộp `origin/main` `9451002` (Kỳ Lân lên prod), dời dấu EF sang `124000`/`125000`, V261 dựng lại từ V291 (bàn giao)
 
 - **Gộp:** 13 tệp dùng chung xung đột (Kỳ Lân và Xì Dách cùng thêm dòng cạnh nhau). Giữ cả hai, của main trước; dòng cả hai cùng nối dài thì

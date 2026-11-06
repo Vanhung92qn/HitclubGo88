@@ -469,7 +469,15 @@ cách vá #12 (Rồng Hổ) và #20 (Aviator).
 Nhánh tạo trong worktree `H:\client-qilin`, thư mục làm việc `C:\SourceCode\Client` không đổi; đã đẩy lên origin của repo client.
 Build: CHƯA — lead cấp số #28 (#26 là "Kho báu" của Thủy Cung, #27 là soi cầu của Sun Rồng); lead cherry-pick lên client `main` `9e3fcf69`,
 build bằng `tools/build-web.ps1` và phát hành cùng đợt gộp Kỳ Lân. Làn không build Cocos.
-## Xì Hoàng Gia — vá client #29: atlas mặt lá `cards.png` dựng lại từ spine nặn bài (2026-11-06, bản vá `132009c4` + commit ghi số `60c1de4c` trên nhánh `xihoanggia/client` (từ `9e3fcf69`); CHƯA phát hành)
+
+- **Phát hành (lead, 2026-11-06):** chủ dự án "Gộp + deploy + vá #28".
+  - Cherry-pick `0b1cb030` + `d8d807aa` lên `9e3fcf69` (worktree `H:\client-sr27`, nhánh `release/qilin-28` = `a56c5529`), không xung đột.
+  - Build 662 s, `build-info.json`: `a56c5529`, `dirty: false`. Builder báo đúng 2 lỗi `cards.plist` của Xì Hoàng Gia — có sẵn (cùng ở build #23, #27; mục 2 dưới), vá #29 sửa.
+  - `tools/vps.sh client … --without-staging --by owner`: 7 object mới.
+  - Trên `https://varder4.online`: `assets/qilin_game/index.ade72.js` trùng sha256 với bản build (`a8f1c73b…`), có `DualWSURL.split("?")[0]` và `qilin_socket`; bundle Sun Rồng (`ca8357d6…`) và Thủy Cung (`9339dfee…`) không đổi.
+  - Công tắc 508 vẫn ĐÓNG: chủ thử theo `docs/HUONG-DAN-THU-QILIN.md` rồi mới mở.
+
+## Xì Hoàng Gia — vá client #29: atlas mặt lá `cards.png` dựng lại từ spine nặn bài (2026-11-06, bản vá `132009c4` + commit ghi số `60c1de4c` trên nhánh `xihoanggia/client` (từ `9e3fcf69`); lead dựng lại trên #28: nhánh `release/xihoanggia-29` = `b17ca14b` trên `a56c5529` — phát hành 2026-11-06: `260759f7701e3e35 → ed9a34edea4527f3`; client `main` tua tới `b17ca14b`)
 
 Bắt buộc để chơi được (`THIET-KE-XI-HOANG-GIA.md` §10, chủ dự án duyệt cùng plan 06/11). Lỗi có sẵn 2 bên dưới: bundle `cc30-xi-hoang-gia-3966`
 có `cards.plist` (53 khung trên trang 1843 × 1843, `.meta` trỏ texture `611efdda-5bee-4a27-b4e8-dc1108b273c8@6c48a`) mà không có `cards.png` ⇒ builder
@@ -497,12 +505,12 @@ hiện đúng các lá của ván vừa quyết toán** (tên khung = mã lá tr
 
 Lead cấp số **#29** (2026-11-06; #28 là vá Kỳ Lân); lead cherry-pick lên client `main` lúc phát hành. Cách thử sau phát hành: vào Xì Hoàng Gia, chơi một ván, mở menu → "Lịch sử": các lá của ván hiện mặt.
 
-- **Phát hành (lead, 2026-11-06):** chủ dự án "Gộp + deploy + vá #28".
-  - Cherry-pick `0b1cb030` + `d8d807aa` lên `9e3fcf69` (worktree `H:\client-sr27`, nhánh `release/qilin-28` = `a56c5529`), không xung đột.
-  - Build 662 s, `build-info.json`: `a56c5529`, `dirty: false`. Builder báo đúng 2 lỗi `cards.plist` của Xì Hoàng Gia — có sẵn (cùng ở build #23, #27; mục 2 dưới), vá #29 sửa.
-  - `tools/vps.sh client … --without-staging --by owner`: 7 object mới.
-  - Trên `https://varder4.online`: `assets/qilin_game/index.ade72.js` trùng sha256 với bản build (`a8f1c73b…`), có `DualWSURL.split("?")[0]` và `qilin_socket`; bundle Sun Rồng (`ca8357d6…`) và Thủy Cung (`9339dfee…`) không đổi.
-  - Công tắc 508 vẫn ĐÓNG: chủ thử theo `docs/HUONG-DAN-THU-QILIN.md` rồi mới mở.
+- **Phát hành (lead, 2026-11-06):** chủ dự án "Gộp + deploy + vá #29".
+  - Bản build của làn nằm trên `9e3fcf69` (thiếu #28) ⇒ lead cherry-pick `132009c4` + `60c1de4c` lên `a56c5529` (worktree `H:\client-sr27`, nhánh `release/xihoanggia-29` = `b17ca14b`), không xung đột.
+  - Build 556 s, `build-info.json`: `b17ca14b`, `dirty: false`. Nhật ký builder: 0 `cc.SpriteAtlas is invalid`, 0 "Get Serialized JSON". Editor ghi lại `cards.plist.meta` lúc nhập (mục 4 dưới) — trả về bằng `git checkout --`, không commit.
+  - `tools/vps.sh client … --without-staging --by owner`: 9 object mới.
+  - Trên `https://varder4.online`, trùng sha256 với bản build: `cc30-xi-hoang-gia-3966/native/61/611efdda-….465a2.png` (`70bdd2c7…`), `cc30-xi-hoang-gia-3966/index.a4a4a.js`; bundle Kỳ Lân (`a8f1c73b…`), Sun Rồng (`ca8357d6…`), Thủy Cung (`9339dfee…`) không đổi.
+  - Công tắc 422 vẫn ĐÓNG: chủ thử theo `THIET-KE-XI-HOANG-GIA.md` §17 rồi mới mở.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
