@@ -373,10 +373,10 @@ Mục mới nhất ở trên cùng.
   Q12 (gửi khung `100` trên Dual) chờ lead.
 - **Luật đọc từ đâu:** ảnh `qilin_game/sprites/huongdan.png` — chữ nằm ở **kênh alpha** (màu cố định, alpha thay đổi), nhìn thường chỉ
   thấy nền trắng; ghép lên nền tối mới đọc được.
-- **Bước 0 — vá client** (nhánh client `qilin/client` `0b1cb030`, worktree `H:\client-qilin`, số vá chờ lead cấp):
+- **Bước 0 — vá client** (nhánh client `qilin/client` `0b1cb030`, worktree `H:\client-qilin`; lead cấp số **#28**, commit ghi số `d8d807aa`):
   `QilinConfig.socketUrl` mở `shakedisk_ws_url` + `?token=` của sảnh (như #12, #20); `QilinHttpManager.getLoginInfo` lấy chữ ký +
   info của phiên sảnh thay vì gọi `loginAccessToken` (server không có) và không ghi đè `user_token`/`refresh_token` của sảnh.
-  Lần đẩy đầu bị GitHub trả `fatal error in commit_refs`; đẩy lại được (cùng ngày). Ghi ở `VA-CLIENT.md`, số `#??` chờ lead.
+  Lần đẩy đầu bị GitHub trả `fatal error in commit_refs`; đẩy lại được (cùng ngày). Ghi ở `VA-CLIENT.md` là vá #28.
 - **Bước 1 — `Games.Qilin`** (`Gate`, `Board`, `Dice`/`Walk`, `Paytable`, `SlotGems`, `RoundRules`, `BetAdmission`, `AutoLose`,
   `Steering`, `RoundSchedule`): 59 test, oracle viết lại từ ảnh + bảng ô client. RTP ghim bằng số nguyên trên 32 ô × 216 cách gieo
   (cược 2 xu): mỗi màu 13.140/13.824 (95,05 %), Chẵn/Lẻ 14.016/13.824 (101,39 %).

@@ -281,7 +281,7 @@ Mỗi thứ một công tắc, mặc định TẮT trong mã.
 | Q9 | Bàn ảo, chat, top ảo | **Có, sau lõi + admin + hũ**, khuôn Aviator (client không có ghế), mỗi thứ một công tắc | Không làm thì tổng cửa, số người, danh sách chỉ có chủ dự án |
 | Q10 | Cờ `isD` ("trúng thưởng x2") của 908 | **Không gửi** (luôn 0) | Ảnh hướng dẫn không có luật ×2; banner chỉ hiện khi server bật cờ |
 | Q11 | Chữ người chơi thấy khi bị từ chối | Bảng hợp đồng §12 | Lỗi chỉ hiện được qua khung `1 {mgs}` (banner 1,5 s) |
-| Q12 (**lead**) | Gửi `100` trên Dual sau ack 1950 | **Cho phép riêng Qilin** (như ngoại lệ Xóc Đĩa) | Client chỉ biết uid/tên/tiền của mình qua 100 (`QilinGameManager.ts:351`); thiếu ⇒ không nhận ra cược, tiền thắng, hũ của mình. Socket Qilin là socket riêng, không game Dual nào khác nghe |
+| Q12 (**lead**) | Gửi `100` trên Dual sau ack 1950 | **Cho phép riêng Qilin** (như ngoại lệ Xóc Đĩa) — **lead duyệt 2026-11-06**: chỉ trong lệnh 1950 của Qilin, chỉ cho socket vừa vào, cùng giá trị như 100 của LogIn | Client chỉ biết uid/tên/tiền của mình qua 100 (`QilinGameManager.ts:351`); thiếu ⇒ không nhận ra cược, tiền thắng, hũ của mình. Socket Qilin là socket riêng, không game Dual nào khác nghe |
 
 ### Đã có đáp án từ mã client, không cần hỏi
 - Socket nói **JSON chữ** (`QilinBaseWebSocket.ts`: `JSON.parse`, khung nhị phân bị cảnh báo) — cổng trả theo bộ mã của LogIn (C11).
@@ -298,7 +298,7 @@ Test chỉ lớp của làn, tuần tự (`-parallel none`), PG `C:\pg-test` c�
 
 | # | Bước | Verify bằng hiện vật | Đột biến (phải đỏ) |
 |---|---|---|---|
-| 0 | Vá client (Q4) trên `qilin/client` (`H:\client-qilin`), `VA-CLIENT.md` (số do lead cấp) | Diff đọc lại; phía server: bài socket thật nối `/ws/dual?token=…` bằng đúng khung LogIn của Qilin (JSON chữ); lead build + phát hành | |
+| 0 | Vá client (Q4) trên `qilin/client` (`H:\client-qilin`), `VA-CLIENT.md` (vá #28) | Diff đọc lại; phía server: bài socket thật nối `/ws/dual?token=…` bằng đúng khung LogIn của Qilin (JSON chữ); lead build + phát hành | |
 | 1 | `Games.Qilin` + test | Bảng ô khớp hợp đồng §7 (đếm 3/3/6/10/10); RTP mỗi cửa = **phân số** §2.3 (vét 216 × 32); 1.000.000 ván: tần suất trong sai số; 100.000 ván thường không ba viên giống; `Walk` vét mọi (ô, gieo); `AutoLose.Worst` = argmax `HouseNet`; `ResultChoice` chỉ ra ô đã chọn | M1 đổi Vàng 10→11 · M2 ván thường ra ba viên giống · M3 ×1,5 áp cả ván không bộ ba |
 | 2 | `Platform.Protocol/Qilin` + khung vàng | Mọi khung hợp đồng §5, JSON + MessagePack; tên ô chép từng ký tự (`[JsonPropertyName]`) | đổi `qP`→`qp`: bài vàng đỏ (ngoài ngân sách) |
 | 3 | V290, V291 + EF + `LedgerPrimitives` 68/26 | PG thật: bảng, kind 68, ref 26, công tắc 508 ĐÓNG, lease; CHECK chặn kết quả khi mở; `LiveMigrationTests`, `LedgerCompactionTests` | M4 bỏ CHECK "ván mở không có kết quả" |

@@ -71,7 +71,8 @@ Client **không bao giờ gửi** 310, 1964, 1965 (không có chỗ gọi) [AGEN
 - **100** USER_INFO `{cmd,gid,uid,dn,a,id,As:{gold,safe}}`: **nguồn duy nhất** của uid, tên, tiền "của mình"
   (`GameManager.ts:349-353` → `PlayerSnapshot.replace`) [TỰ ĐỌC]; phải tới **trước** 202 để client tìm mình trong `ps`. `uid` = id
   người chơi dạng **chuỗi** (client so `===`), `dn` = tên hiển thị phiên. 🔴 Trên Dual, game gửi 100 phải được lead duyệt (L7,
-  `HOP-DONG-DUAL.md` §2.6); ở đây vô hại vì socket Qilin không có game Dual nào khác — **xin lead duyệt** (thiết kế Q12).
+  `HOP-DONG-DUAL.md` §2.6); ở đây vô hại vì socket Qilin không có game Dual nào khác — **lead duyệt 2026-11-06** (thiết kế Q12): chỉ trong lệnh 1950 của
+  Qilin, chỉ cho socket vừa vào.
 - **202** GAME_DETAIL (`GameData.ts:282-330`) [TỰ ĐỌC]:
 
 | Ô | Nghĩa | Ghi chú |
@@ -224,7 +225,7 @@ mỗi ô cộng góc quay + slot (0,4 s mỗi cuộn) ⇒ khoảng 12–17 s.
 
 `isD = 1`; `1965`; `1964`; `10000`; `1` thiếu `mgs` hoặc có `t/c = 3`; ô không đọc ở §5; `gS` 1–4.
 
-## 14. Vá client (thiết kế §4.2, cách B — số vá do lead cấp)
+## 14. Vá client #28 (thiết kế §4.2, cách B)
 
 Nhánh `qilin/client` từ `origin/main` repo client (06/11: `064f9f2f`), worktree `H:\client-qilin`:
 
