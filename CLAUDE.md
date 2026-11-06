@@ -596,5 +596,8 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | ván như kho đọc (mọi lá, cả lá úp nhà cái) / kế hoạch nhà cái phát lại từ lá đã lưu / các tay nhà cái xét (trừ bài xì) | `XiDachRoundRow` / `XiDachRoundRow.Plan()` / `XiDachRoundRow.PlannedHands` | | ảnh chụp bàn cho người kể / cái nhìn của người lái về mọi bàn | `XiDachTableRead` / `XiDachTablesLook` (`XiDachTableLook`) |
 | tay đã xong (dằn, hoặc không rút được nữa) / tổng đã xác nhận trên một cửa / vị thế (Σ cược, tiền về, chung thêm phải thu, đã thu) | `XiDachHandRow.IsDone` / `XiDachBetTotal` / `XiDachPosition` (`ExtraDue`, `ExtraPaid`) | | số ván ngồi không cược tối đa / từ số này thì cảnh báo / pha 7 bàn solo dài nhất | `XiDachRoundStore.IdleRoundsKept` / `IdleWarningFrom` / `XiDachClock.SoloDrawMost` |
 | lệnh rút/dằn đã áp (theo commandId, gửi lại không rút thêm) | `game.xidach_move` (`XiDachRoundStore.MoveAsync`) | | | |
+| khung dây Xì Dách / tên trên dây (sự kiện, lệnh `ac`, pha, sức bài, kết quả, mã lỗi) | `XiDachFrames` / `XiDachWire` | | dòng người chơi 16 ô / tay trên dây (không mã lá khi chưa được thấy) | `XiDachLine` / `XiDachWireHand` |
+| sảnh (danh sách bàn, chơi lại, chơi nhanh, khung solo, chống non) / một mức (cược : vào bàn) | `XiDachRoom` (`XiDachListedTable`) / `XiDachLevel` | | trạng thái bàn solo của người chơi / tay solo / cửa phụ solo + kết quả | `XiDachSoloState` / `XiDachSoloHand` / `XiDachSoloSide` · `XiDachSoloSideResult` |
+| dòng thời gian của ván (pha, mốc lật nhà cái, lá rút, kết quả từng tay) / pha ở một thời điểm | `XiDachTimeline` / `XiDachPhase` | | góc nhìn bàn solo / người xem | `XiDachSoloView` / `XiDachViewer` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước C1: khung dây + góc nhìn bàn solo
+
+- **Chia bước C:** C1 (làm bây giờ) = tên dây, dòng người chơi 16 ô, tay trên dây, sảnh, `jtr`/`mst`/`ltb`/`lg`/`ep`/`lu`/`qpr`, bàn, trạng
+  thái bàn solo + bộ dựng góc nhìn bàn solo — đủ cho bước E (host bàn solo trước). C2 (khung riêng bàn chung + góc nhìn từng ghế) làm cùng F.
+- **Việc:**
+  - `Platform.Protocol/XiDach/XiDachFrames.cs`: `XiDachWire` (mọi tên đã đối chiếu `EventNetwork3966.ts`, `Config3966.ts`, kênh sảnh
+    `presence-3966-lobby` theo BGS:665-666), `XiDachLine` (16 ô, PUB:216-236/1278-1304), `XiDachWireHand` (không mã lá trừ khi đủ cả —
+    `Validate` ném), `XiDachRoom`, `XiDachTableInfo` (`pt` là SỐ, `tbi[4]` = trần tụ chính, `mxa` id 1 và 2), `XiDachSoloState` (`cr` lá nối
+    ",", `dcr` không có tiền cược, `pmb`, `psb`, `ppb`, `cpl`, `ph`, `pac`, `bcs`, `wpi`).
+  - `Platform.GameHost/Games/XiDach/XiDachTimeline.cs`: pha theo giờ của dòng ván; mốc lật nhà cái, từng lá nhà cái rút, kết quả từng tay
+    (bài xì: đầu pha 7; xét riêng: mốc bước; "xét hết": đầu pha 9) — phát lại kế hoạch từ lá đã lưu.
+  - `XiDachSoloView.cs`: góc nhìn bàn solo — lá của mình từ lúc chia (úp tới pha 7), lá nhà cái úp tới bước lật, mỗi lá rút đúng mốc; Con Đôi
+    của mình cùng lá của mình; Cái Đôi sau khi lật nhà cái; `wonAmount` một tay = **lãi ròng** (x1: S, x2: 2S, hoà 0, thua âm) — khớp hai đường
+    chip của `FinishState3966.ts:110-153` (x2: hộp cược S + hộp thắng 2S); `wpi` = tổng tiền về từng tay thắng/hoà; cửa phụ thắng hiện 15 ×
+    cược (client cộng một phần mười lăm, FinishState3966.ts:149).
+- **Phát hiện khi đọc lại client:** cc30 chỉ nói JSON ⇒ "khung vàng hai bộ mã" của plan không áp dụng. Nhịp `cs`=8 (`nt` = hết pha 8) phụ thuộc
+  kế hoạch nhà cái — lộ số bước nhà cái **lúc vào pha 8**, khi người chơi không còn quyết định nào; không tránh được vì client cần `nt` lúc vào
+  pha (hợp đồng §7). Bài "giống từng byte" vì vậy so mọi khung **trước pha 8**.
+- **Test** (`Platform.GameHost.Tests/XiDach`): 12 bài — `XiDachFramesTests` 7 (tên, mã bàn, dòng 16 ô, kết quả vào game, `jtr`/bàn/`mst`, `ep`,
+  trạng thái solo vàng), `XiDachSoloViewTests` 5 (pha theo giờ; lá của mình; hai nhà cái khác bài ⇒ >100 khung trước pha 8 giống từng byte;
+  lá nhà cái từng bước + kết quả từng tay; nhà cái xì lộ đầu pha 7). Kiến trúc 69/69, `test_service_tags.py` OK.
+- **Đột biến (3, đều đỏ):** (10) lá nhà cái trước bước lật ⇒ 2 bài; (11) Cái Đôi trước khi lật nhà cái ⇒ 2 bài; tên ô `dcr` → `dCr` ⇒ khung
+  vàng solo.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia: rút/dằn gửi lại chỉ áp một lần (vá bước D, trước khi gộp)
 
 - **Lỗi bắt được khi đọc lại hợp đồng §3 để viết khung:** client gửi lại lệnh rút/dằn bàn chung **tới 100 lần cùng `commandId`** khi chưa

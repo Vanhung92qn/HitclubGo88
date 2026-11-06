@@ -344,6 +344,9 @@ B. Luật thuần Games.XiDach + test (Card, Deck, Hand/Score, Showdown, Pairs, 
    ✅ 2026-11-06: 110 bài; 8.541 tay so tham chiếu; 100.000 ván ngẫu nhiên; đột biến 7, 8, 12 đỏ (NHAT-KY).
 C. Khung dây Platform.Protocol/XiDach (người chơi 16 ô, ô nén, sảnh, jtr, state-updated, sự kiện solo, mst, ltb, ep) + bộ dựng góc nhìn
    → verify: khung vàng hai bộ mã, tên ô có file:dòng; đổi lá úp ⇒ khung giống từng byte; đột biến tên ô + 10, 11 đỏ.
+   ✅ 2026-11-06 phần chung + sảnh + bàn solo (C1): cc30 chỉ nói JSON (không MessagePack — "hai bộ mã" không áp dụng); 12 bài; đột biến 10,
+   11, tên ô đỏ. Khung riêng bàn chung (ps, pbds/tbds/psc/ob/otb, pbrs/tbrs/or/otr/ws, le) + góc nhìn bàn chung chuyển sang F (C2), cùng
+   bài "đổi lá người khác ⇒ giống từng byte".
 D. V260 + EF 20261106100000 + AccountKind 66 + RefKind 23 + quyền + công tắc 422 đóng; XiDachRoundStore M1–M8 (+ đăng ký test dùng chung,
    python -B tools/test_service_tags.py)
    → verify: COUNT bảng/quyền trên DB test, LiveMigration xanh; PG thật mọi kịch bản §11; đột biến 1–6, 9 đỏ.
