@@ -5,6 +5,43 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá (gid 400): đọc client, hợp đồng dây, thiết kế và plan — chờ chủ dự án duyệt
+
+- **Việc:** làn `game/banca` (`H:\game-banca`, cắt từ `origin/main` `d460126`). Đọc toàn bộ client của bundle `cc30-fish4-1993`
+  (~12.100 dòng) và khung "gf" của `cc-common` (~22.600 dòng) theo bốn mảng song song: kết nối, sảnh và tiền tệ; thế giới cá;
+  bắn, trúng và ví; kỹ năng, boss và hũ. Người lập tự mở lại các dòng quyết định đường tiền và luồng vào phòng. Viết
+  `docs/HOP-DONG-BAN-CA.md` (hợp đồng dây, mọi trường có `file:dòng`) và `docs/THIET-KE-BAN-CA.md` (thiết kế, plan A–K,
+  12 câu hỏi, 12 đột biến). **Chưa có mã.**
+- **Phát hiện định hình:**
+  - Bắn Cá **không** dùng cổng cc30 (socket.io, `q52`). Nó dùng khung gf: WebSocket thô, token trong subprotocol (server phải
+    trả lại đúng chuỗi), khung MessagePack `{requestId, content}` với khoá rút gọn, hai chặng sảnh → bàn. Chỉ bundle này dùng
+    khung gf. Địa chỉ đọc từ khoá `IPMaster88` của `/cc30/config.json`, mà server hôm nay chưa trả.
+  - **Client không bao giờ tự trừ ví.** Số dư của mình chỉ đến từ `2037` tuyệt đối; thưởng hiện dần nhưng không vượt số đó
+    (`gfWallet.ts:31-67`). ⇒ Ghi tiền theo lô, rồi đẩy `2037` sau COMMIT.
+  - **Server tự sinh trọn đường bơi** (2–4 điểm); tốc độ cố định theo loại cá ở client ⇒ server tính đúng đời từng con.
+    Người vào sau chỉ nhận cá qua `2002 RoomData`: 2006 không bao giờ "bơi tiếp" giữa đường.
+  - 2007 chỉ mang `{fid, mult, bid, fty, sid}`, không vị trí. Mỗi đạn đúng một 2007; client bỏ đạn đang bay mà không báo, mỗi
+    lần nhận 2002.
+  - Hệ số cá chỉ có trong ảnh `Info_HSC.png` (không có trong mã). Rồng chỉ ở phòng 3, Thiềm Thừ chỉ ở phòng 4. Phòng 1 chơi
+    trọn được mà không cần kỹ năng, boss hay hũ.
+- **Số đo trước khi chốt mô hình tiền** (bộ đo có sẵn `LedgerBenchmarkTests`, `LEDGER_BENCH=1`, PG 18.6 cục bộ, fsync bật,
+  8 s mỗi ô). Khi mọi giao dịch khoá một dòng chung (`SettlementWithRake`):
+  - 1 / 4 / 16 luồng: 147 / 153 / 170 giao dịch/s;
+  - p50 / p99 lần lượt 6,6 / 11,9 · 24,3 / 54,0 · 94,8 / 159,2 ms.
+
+  Chuyển tiền giữa tài khoản ngẫu nhiên: 265 / 1.145 / 1.641 giao dịch/s. Khớp số VPS của P4-R2 (`THIET-KE-P4.md:1489`).
+  ⇒ Mỗi lô Bắn Cá khoá `house_capital`, nên mọi game chung trần ~150–270 lô/s. Tài khoản được âm phải là tài khoản hệ thống
+  duy nhất (`ck_account_kind_negative_is_singleton`), nên không chia mảnh được. Đề xuất mô hình A (ký quỹ phiên + lô);
+  mô hình C (thêm quỹ nhà theo phiên, cần một kiểu tài khoản nữa) là đường mở rộng.
+- **Cạm bẫy gặp:**
+  - Cờ `-showLiveOutput` của bộ chạy xUnit v3 không nhận giá trị (`on` ⇒ exit 3, "unknown option").
+  - `sweep_orphan_escrows` có ở cả V261 và V281; bản V281 (dấu cao hơn) trùng từng dòng V261 (`diff` rỗng) ⇒ cả năm hàm nén
+    chép từ V281.
+  - Đường `/ws/{endpoint}` của cổng realtime là đường bắt-tất. Đường cố định `/ws/banca` thắng nó theo luật định tuyến
+    ⇒ không chạm `Realtime/**`, không sửa Caddyfile.
+- **Tệp dùng chung đã chạm:** `docs/README.md` (mục lục), `CLAUDE.md` (bảng thuật ngữ, chỉ thêm dòng), tệp này.
+- **Kế tiếp:** chủ dự án duyệt §14 của `THIET-KE-BAN-CA.md`, rồi bước A (luật thuần + mô phỏng RTP).
+
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
 
 - **Yêu cầu của chủ dự án:** Na Tra "Gộp + deploy"; Xì Hoàng Gia J "Deploy chung với Na Tra" (một lần deploy).

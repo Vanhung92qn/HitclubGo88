@@ -1,0 +1,482 @@
+# Thiết kế và plan — BẮN CÁ (gid 400, bundle `cc30-fish4-1993`)
+Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **CHỜ chủ dự án duyệt** (câu hỏi §14); chưa có dòng mã nào.
+
+- Hợp đồng dây (mọi trường có `file:dòng`): [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md).
+- Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
+- Khuôn đã dùng:
+  - phiên và ký quỹ phiên: [`THIET-KE-TREN-DUOI.md`](THIET-KE-TREN-DUOI.md) §4–§7;
+  - mỗi bước một giao dịch: [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md) §5;
+  - trọng tài bằng DB và người kể chạy ở mọi host: [`THIET-KE-AVIATOR.md`](THIET-KE-AVIATOR.md) §7–§9;
+  - hũ: [`THIET-KE-HU.md`](THIET-KE-HU.md);
+  - can thiệp: [`THIET-KE-ADMIN-CAN-THIEP.md`](THIET-KE-ADMIN-CAN-THIEP.md);
+  - bot: [`THIET-KE-BOT-CHUNG.md`](THIET-KE-BOT-CHUNG.md).
+- Làn: worktree `H:\game-banca`, nhánh `game/banca`. Migration V340–V349, dấu EF từ `20261107130000`, `AccountKind` 72, `LedgerReferenceKind` 30.
+
+Mục lục: 0 Tóm tắt · 1 Phạm vi và các đợt · 2 Luật thuần · 3 Kiến trúc · 4 Cổng gf · 5 Bàn và thế giới cá · 6 Đường tiền ·
+7 Một lô đi thế nào · 8 Kịch bản hỏng · 9 Cá đặc biệt và súng kỹ năng · 10 Rồng, Thiềm Thừ và hũ · 11 Can thiệp · 12 Bot ·
+13 Lịch sử, REST, đối soát, nén · 14 Câu hỏi cho chủ dự án · 15 Plan từng bước · 16 Tệp dùng chung · 17 Đột biến · 18 Rủi ro
+
+## 0. Tóm tắt
+
+Sáu điều định hình thiết kế, đều rút từ mã client:
+
+1. **Giao thức riêng, không phải cổng cc30.**
+   - Bắn Cá dùng khung "gf" của `cc-common`: WebSocket thô, token trong subprotocol, khung MessagePack `{requestId, content}` có khoá rút gọn, hai chặng (sảnh rồi bàn).
+   - Chỉ bundle này dùng khung gf ⇒ một cổng riêng trong thư mục của game, ở `/ws/banca`. Đường này nằm dưới `/ws/*` mà Caddy đã trỏ về gamehost, nên **không sửa Caddyfile**.
+   - Phần dùng chung duy nhất: thêm khoá `IPMaster88` vào `/cc30/config.json`.
+2. **Client không bao giờ tự tính tiền.**
+   - Nó không trừ ví khi bắn; số dư của mình chỉ đến từ khung `2037` tuyệt đối do server gửi (`gfWallet.ts:31-67`).
+   - ⇒ Ghi tiền theo **lô**, rồi đẩy `2037` sau mỗi lần COMMIT. Không có trạng thái tiền nào phía client phải đuổi theo.
+3. **Server tự sinh và gửi trọn đường bơi** (2–4 điểm).
+   - Tốc độ cố định theo loại cá ở client ⇒ server tính **đúng** thời điểm mỗi con cá hết đường.
+   - Thế giới cá của một bàn là **hàm thuần của (hạt giống, thời gian)**. Hạt giống lưu ở DB, nên host nào cũng dựng lại đúng đàn cá: nối lại, đổi màu, khởi động lại.
+4. **Trúng hay không do server quyết** bằng RNG mật mã: xác suất = RTP ÷ hệ số, tính bằng số nguyên. Kỳ vọng mỗi phát đúng bằng RTP.
+   - Client chỉ báo "đạn `bid` chạm cá `fid`", không kèm vị trí ⇒ server xét đạn đã trả tiền chưa, đã dùng chưa, cá còn sống không.
+   - Kết quả bắt chỉ phát ra **sau COMMIT**.
+5. **Đường tiền:** ký quỹ phiên (kiểu 72) giữ tiền của người trong bàn; mỗi lô bắn và trúng là **một giao dịch sổ kép** có khoá `bc:b:<phiên>:<số lô>`.
+   - Vòng đời mỗi viên đạn nằm trong DB: bắn (đã trừ) → đúng một trong ba {trượt, bắt, hoàn}.
+   - Đối soát kiểm được từng lô, từng viên.
+6. **Giới hạn đã đo:**
+   - Mỗi lô khoá `house_capital`: tài khoản được âm phải là tài khoản hệ thống duy nhất (`ck_account_kind_negative_is_singleton`), nên không chia mảnh được.
+   - Trần một dòng chung đo được là **~150–270 giao dịch/s cho mọi game cộng lại** (§6.1).
+   - Thừa cho sandbox (1–5 người). Đường mở rộng đã ghi sẵn ở §6.1.
+
+## 1. Phạm vi và các đợt
+
+Prompt dặn "làm một phòng, một loại súng trước" ⇒ chia đợt (thứ tự cần chủ dự án duyệt, Q1):
+
+| Đợt | Nội dung | Bước plan (§15) |
+|---|---|---|
+| **Lõi** | Phòng 1 "Khám phá Đại Dương", súng thường, cá thường (0–25, cá ngẫu nhiên), 4 kiểu đàn diễu hành 0–3, vào/rời/ẩn/hiện/nối lại, tiền, lịch sử, đối soát, nén, công tắc | A–F |
+| Cá đặc biệt | Mực Laser + súng laser, Cá Bom, Vua Cá + lính, Cá Đầu Đàn + đàn âm dương | G |
+| Phòng hũ | Phòng 3 Rồng + hũ; phòng 4 Thiềm Thừ + súng cóc + hũ | H |
+| Quản trị | Cần gạt theo phòng, lệnh nổ hũ, trang admin "Bắn Cá" | I |
+| Bot | Người bắn ảo, chỉ hiển thị | J |
+| Bàn giao | Soát đối kháng, hướng dẫn thử, bàn giao lead | K |
+
+**Không làm** (client chạy bình thường khi server không gửi; Q11):
+- sự kiện (khay sự kiện, 1010/2053/2054);
+- súng khuyến mãi 99, săn nhanh 2200;
+- chat 2027;
+- cài đặt "bot" 2048–2050 (mã chết ở client);
+- Hàn Băng (đóng băng): để sau, hoặc bỏ;
+- mọi tính năng không có tài nguyên trong bundle (khoan, bão lửa, mini boss…).
+
+Ngoài làn (lead làm): gộp `main`, deploy, mở công tắc 400, phát hành client.
+
+## 2. Luật thuần `Games.BanCa` (mới; không I/O, đồng hồ và RNG tiêm vào)
+
+Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng họ (`CLAUDE.md` §2).
+
+### 2.1 Danh mục cá (`FishKinds`)
+- Chép từ client: tốc độ (`NodePoolConfig1993.ts:35-315`), hệ số theo ảnh `Info_HSC.png` (hợp đồng §5.7), vai trò (thường, ngẫu nhiên, Mực Laser, Cá Bom, Vua Cá, Cá Đầu Đàn, boss).
+- Bài test giữ bảng này khớp từng dòng với bảng trong hợp đồng.
+- **Cá ngẫu nhiên** (Q6): hệ số rút đều trong các bội 10 của khoảng, lúc cá chết. Ví dụ `x20~60` ⇒ {20, 30, 40, 50, 60}; `x100~500` ⇒ 41 mức. Kỳ vọng = giữa khoảng.
+
+### 2.2 Bắt được hay không (`CatchOdds`)
+- Mọi phép tính là **số nguyên**. Với RTP `r` (phần vạn) và hệ số `m`: rút `U` đều trong `[0, 10000·m)` bằng `RandomNumberGenerator`, bắt được ⇔ `U < r`.
+  - ⇒ xác suất đúng `r/(10000·m)`, kỳ vọng trả `r/10000 × mức đạn`, không sai số làm tròn.
+- **Cá ngẫu nhiên:** dùng `Σ trọng số × hệ số` thay `m`. Bắt được rồi mới rút hệ số theo trọng số. Kỳ vọng vẫn đúng.
+- **Cá kéo theo nhiều con** (Vua Cá, Cá Đầu Đàn, Cá Bom, đợt G): `m` = tổng hệ số của mọi con sẽ chết theo, tính lúc xét phát trúng. Kỳ vọng mỗi phát vẫn đúng `r`.
+- **Cần gạt** (§11): `r` lấy theo phòng; "auto thua" X% buộc một phát trượt ⇒ RTP thực `r × (1 − X)`; lệnh admin đi trước RNG. Đọc cần gạt lỗi ⇒ dùng mặc định, không ép (rule 16).
+- 🔴 RNG mật mã chỉ dùng ở đây và khi rút hệ số. Lịch thả cá (§2.4) dùng PRNG có hạt giống, vì nó **không quyết tiền**; bài kiến trúc chặn nó lọt vào `CatchOdds`.
+
+### 2.3 Đường bơi và đời cá (`FishPath`)
+- Điểm theo khung ghế dưới, gốc dưới trái, 1280×720. Điểm đầu và cuối nằm ngoài màn (kể cả màn rộng tới x −162…1442), và đường phải cắt vùng nhìn thấy.
+- **Thời lượng `D`:** đúng thuật toán client (hợp đồng §5.2): thẳng; hoặc Bézier lấy 100 mẫu, cộng độ dài, chia tốc độ.
+- **Đời cá trên server:** `BuildTick + D + TimeFreeze/2 + biên`. Biên 1,5 s cho trễ mạng, vì cá 2 điểm của 2006 bắt đầu lúc client nhận.
+- Phát trúng tới sau hết đời ⇒ "cá không còn", không bắt được.
+
+### 2.4 Lịch thả cá (`FishSchedule`) — client không có, server tự sinh (Q5)
+- Hàm thuần `(hạt giống, cấu hình phòng, khoảng thời gian) → danh sách lần thả`. Mỗi lần thả gồm `fid`, `fkd`, đường, `BuildTick`, kèm sự kiện đàn diễu hành và `SceneKind`.
+  - `fid` tăng dần từ 1 trong đời bàn.
+  - Cùng hạt giống ⇒ cùng khung, từng byte.
+- **Đề xuất nhịp** (đổi được trong cấu hình phòng):
+  - pha thường 180 s: luôn ~25–40 con trên màn; cá nhỏ dày, cá to thưa; có "đàn nhỏ" 3–6 con cùng loại trên các đường song song;
+  - rồi một đàn diễu hành, xoay vòng kiểu 0–3 (kiểu 4 ở đợt G), thời lượng theo hợp đồng §5.4 cộng 3 s;
+  - đổi `SceneKind` 0..3 ở mỗi đàn.
+- Không gửi `buildTick` trong 2022 (bẫy kiểu 3, hợp đồng §5.4).
+
+### 2.5 Vòng đời một viên đạn (`BulletBook`)
+- **Bắn:** đạn chỉ được nhận khi:
+  - `bmul` thuộc `BetConfig` của phòng;
+  - chưa quá 20 + 4 đạn chưa xong (biên cho trễ);
+  - nhịp không nhanh hơn `fs` trừ biên;
+  - `bid` chưa dùng trong phiên.
+- **Mỗi viên đi đúng một trong ba ngả:** trượt (trúng nhưng không bắt), bắt, hoàn.
+  - Phát trúng cho đạn lạ, đạn bị từ chối, hay đạn đã xong ⇒ bỏ qua, không tiền.
+  - `mult` của 2007 khác mức lúc bắn ⇒ dùng mức lúc bắn.
+- **Hoàn tiền (Q4):** khi client bỏ đạn đang bay mà không gửi 2007 thì server hoàn mọi viên chưa xong của phiên. Các lúc đó là:
+  - mỗi 2002 server gửi để đồng bộ lại (sau 2038, sau 3001 khi nối lại);
+  - khi rời bàn, khi phiên đóng.
+
+## 3. Kiến trúc
+
+| Tầng | Chỗ | Nội dung |
+|---|---|---|
+| Luật thuần | `backend/src/Games.BanCa` (mới) + `tests/Games.BanCa.Tests` | `FishKinds`, `CatchOdds`, `FishPath`, `FishSchedule`, `BulletBook`, `IRandomSource` (dùng lại của họ khác nếu có sẵn) |
+| Giao thức | `Platform.Protocol/BanCa/` | `BanCaWire` (mã lệnh, khoá dây viết tường minh), `BanCaFrames`; bộ mã MessagePack nhận float64 cho trường nguyên |
+| Lưu + sổ cái | `Platform.Infrastructure/Games/BanCa/` | `BanCaSessionStore` (mở/mua vào, lô, nạp thêm, đóng/trả, quét), `BanCaDeskStore`, `BanCaHistoryStore`; `Reconciliation/LedgerReconciler.BanCa.cs` |
+| Host | `Platform.GameHost/Games/BanCa/` | `BanCaHosting` (`/ws/banca`), `BanCaConnection` (khung, ping), `BanCaLobby` (1031, 1006), `BanCaDesk` (một bàn: thế giới, ghế, phát khung), `BanCaSeat` (một người: hàng lệnh, bộ ghi lô), `BanCaSweeper` |
+| REST | trong `Cc30Rest` (một dòng) + `BanCaRest` | khoá `IPMaster88`; `/cc30/jackpothistory/fish/v2` (đợt H) |
+| Admin | `Platform.Admin` + `web/src` | đợt I |
+
+- **Không lease bàn.** Bàn sống ở host nào có socket của nó.
+  - Thế giới là hàm của hạt giống, nên hai host cùng phục vụ một bàn (lúc đổi màu) thấy cùng đàn cá. DB phân xử cá chết (§5.3).
+  - Bình thường chỉ một màu chạy (`VAN-HANH.md` §6).
+- **`SIGTERM`:** ngừng nhận lệnh mới, chờ lô đang bay ra kết quả và ghi nốt lô chờ, rồi đóng socket theo đường xả chung. Không gửi `3000`, để client tự nối lại sang màu mới bằng cùng vé. Bàn và phiên ở DB.
+
+## 4. Cổng gf (`/ws/banca`)
+
+- **Một đường cho cả sảnh và bàn.** `IPMaster88` và `url` của 1006 cùng là `wss://<host>/ws/banca`.
+  - Socket sảnh mang token `encodeURIComponent("<access>|5|1|1|1")`; socket bàn mang vé `bc1<32 hex>` ⇒ phân biệt bằng dạng token.
+  - Đường cố định `/ws/banca` thắng đường bắt-tất `/ws/{endpoint}` của cổng realtime (luật định tuyến), nên không chạm `Realtime/**`. Bài test chứng minh.
+- **Bắt tay:** đọc `Sec-WebSocket-Protocol`, xác thực (access token qua `IIdentityService`; vé qua băm SHA-256 lưu ở dòng phiên), rồi `AcceptWebSocketAsync` với **đúng** chuỗi đó.
+  - Sai token ⇒ vẫn nhận socket, gửi `3000 {code:2}` rồi đóng. Từ chối ngay lúc nâng cấp làm client thử lại 5 lần mới thôi.
+- **Khung:** nhị phân, MessagePack map, khoá dây là hằng tường minh, không dựa chính sách đặt tên (`CLAUDE.md` §2).
+  - Nhận float64 cho `bid`, `ag`, `bmul`, `mult`; đổi chính xác sang số nguyên, từ chối số lẻ.
+  - Không bao giờ gửi `nil` cho trường tiền, không ext type.
+- **Ping:** trả `3999` ngay ở vòng đọc, không xếp sau lệnh tiền.
+- **Đá:** `2019` (không thao tác) hoặc `3000 {code}` trước khi đóng. Đăng nhập nơi khác ⇒ `3000 {code:1}` cho socket cũ.
+- **Ngân sách lệnh:** 2005 theo `fs`, các lệnh khác như cổng chung (`PlayerBudgets`); vượt thì bỏ khung, không đóng socket.
+- **Mã hoá:** chỉ MessagePack. Client gf không có chế độ JSON ⇒ quy tắc "cả hai mã hoá" của `CLAUDE.md` §4 áp như "mọi khung đi thật bằng MessagePack" (ghi rõ để soát khỏi hỏi).
+
+## 5. Bàn và thế giới cá
+
+### 5.1 Bàn
+- Mỗi phòng (KindID 1/3/4) có nhiều bàn, mỗi bàn 4 ghế.
+- `1006`: tìm bàn của phòng đó còn ghế (ưu tiên bàn đang có người thật), không có thì mở bàn mới (hạt giống 32 byte từ RNG mật mã, mốc = đồng hồ DB). Giữ ghế, mở phiên (§6.3), trả `1006 {url, tok, kind}`.
+- Bàn không còn ai 10 phút thì đóng; hạt giống và dòng cá chết ở lại tới khi nén.
+
+### 5.2 Khung thế giới (người kể của bàn, ở mọi host có socket của bàn)
+- **Lần thả tới hạn** ⇒ `2006` (mảng trần), mỗi con mang `BuildTick` = lúc thả theo lịch.
+  - Vua Cá xếp sau lính của nó.
+  - Một khung gom các con thả trong 100 ms.
+- **Đàn diễu hành** ⇒ `2022 {pkd, lf, skd}`. Hết đàn ⇒ `2028 {skd}`, rồi 2006 lại.
+- **Đồng bộ lại** ⇒ `2002 {st, rd, lu}`, gồm:
+  - mọi cá đang sống còn ≥ 1 s đời (đúng `BuildTick` và đường gốc);
+  - nếu đang có đàn: `pkd`, `lpf` (ô chết gửi `fkd: −1`), `pttl` = mốc đàn;
+  - `skd`.
+- 2002 được gửi:
+  - sau `3001` (vào bàn, nối lại);
+  - sau `2038` (hiện lại app), bỏ qua 2038 tới khi đã nhận 2052 gần nhất;
+  - không gửi khi người đó đang ẩn (client bỏ).
+
+### 5.3 Cá chết — trọng tài là DB
+- Phát trúng quyết "bắt" ⇒ bàn đánh dấu con cá **đang chết** (không ai khác bắt được nữa) và xếp vào lô của người bắn.
+- Lô COMMIT xong (§7) ⇒ cá **đã chết**, phát `2007` cả bàn.
+- Lô bị từ chối ⇒ cá **sống lại** (`2007` không bao giờ đi). Lô "không rõ" ⇒ giữ "đang chết" tới khi gửi lại cùng khoá ra kết quả.
+- Dòng `game.banca_kill` khoá chính `(desk_id, fish_id)`, chèn `ON CONFLICT DO NOTHING` trong chính giao dịch lô.
+  - Không chèn được (host khác đã giết con đó lúc đổi màu) ⇒ phát đó thành "trượt", tiền tính lại ngay trong giao dịch (§7 bước 4).
+- Bàn đọc lại cá chết của chính nó mỗi 1 s (một truy vấn theo chỉ mục) để thấy cá do host khác giết.
+- Host mới dựng bàn ⇒ thế giới từ hạt giống + mốc, cá chết từ `banca_kill`.
+
+### 5.4 Ghế
+- `2003` cho người đã ngồi khi có người mới.
+- `2008 {staId}` cho cả bàn, **kể cả người rời**, khi:
+  - rời bàn;
+  - hết hạn giữ ghế lúc mất mạng (60 s, Q10);
+  - bị đá vì không bắn 5 phút (Q10; gửi `2019` trước).
+
+## 6. Đường tiền (`CLAUDE.md` §3)
+
+### 6.1 Chọn mô hình — số đo trước khi chốt
+
+**Số đo sổ cái** (độ trễ một lần ghi, COMMIT gồm cả, fsync bật):
+
+| Nơi | Kịch bản | 1 luồng | 4 luồng | 8 luồng | 16 luồng | 32 luồng |
+|---|---|---|---|---|---|---|
+| VPS (P4-R2, `THIET-KE-P4.md:1489`) | mọi giao dịch khoá một dòng chung | p50 4,77 / p99 9,42 ms | | p50 34,6 / p99 69,3 | | p50 118 / p99 630 |
+| VPS | chuyển tiền giữa tài khoản ngẫu nhiên | 351/s | | 1.517/s | | 1.682–1.917/s |
+| Máy viết mã, 07/11 (`LedgerBenchmarkTests`, PG 18.6) | khoá một dòng chung | 147/s · 6,6 / 11,9 | 153/s · 24,3 / 54,0 | | 170/s · 94,8 / 159,2 | |
+| Máy viết mã, 07/11 | ngẫu nhiên | 265/s · 3,6 / 7,5 | 1.145/s · 3,3 / 6,2 | | 1.641/s · 9,0 / 28,8 | |
+
+⇒ Mọi giao dịch khoá chung `house_capital` thì **trần ~150–270/s cho mọi game cộng lại**. Không có dòng chung thì sổ lên ~1.600/s.
+
+**Ba mô hình:**
+
+| | **A — ký quỹ phiên (đề xuất)** | B — trừ thẳng ví chính | C — ký quỹ phiên + quỹ nhà theo phiên |
+|---|---|---|---|
+| Vào bàn | ví chính → ký quỹ (toàn bộ ví) | — | như A; nhà cái → quỹ phiên |
+| Mỗi lô | ký quỹ ↔ `house_capital` (ròng) | ví chính ↔ `house_capital` | ký quỹ ↔ quỹ phiên: **không dòng chung** |
+| Rời bàn | ký quỹ → ví chính | — | như A; quỹ phiên → nhà cái |
+| Dòng bị khoá mỗi lô | ký quỹ của mình + `house_capital` | ví chính + `house_capital` | chỉ hai tài khoản của phiên |
+| Đẩy số dư sảnh chính | chỉ lúc vào và rời | mỗi lô (phải loại kiểu tham chiếu 30 khỏi bộ đẩy) | như A |
+| Ví bị game khác tiêu giữa lô | không: ký quỹ chỉ của Bắn Cá | có: lô thấy thiếu tiền sau khi đạn đã bay | không |
+| Trần (5 lô/s/người) | ~30–50 người bắn liên tục, chung trần với mọi game | như A | ~300 người |
+| Cần thêm | kiểu 72 | không cần kiểu mới | kiểu 72 **và một kiểu nữa** (lead cấp) |
+
+**Đề xuất A** (Q4). Lý do:
+- tiền rủi ro nằm ở tài khoản có tên (ký quỹ phiên);
+- mỗi lô không chạm ví chính ⇒ không đẩy số dư sảnh 5 lần/s, không đua với game khác của cùng người;
+- đúng đề xuất của prompt.
+
+Sandbox có 1–5 người, nên trần A chỉ dùng 2–10%. Có ngày cần nhiều người thật thì sang C: đổi chỗ khoá, không đổi lược đồ phiên.
+
+**Đổi lại:** trong lúc ngồi bàn, ví chính về 0 (toàn bộ ở ký quỹ). Có tiền mới vào ví chính trong lúc đó (game khác trả thưởng) thì khi ký quỹ không đủ một phát nhỏ nhất, server **tự nạp thêm** từ ví chính (một giao dịch, §6.3).
+
+### 6.2 Tài khoản và tham chiếu
+- `ledger.account_kind (72, 'ban_ca_session_escrow', false, false)`; `AccountKind.BanCaSessionEscrow = 72`; một ký quỹ mỗi phiên, chủ = `game.banca_session.id`.
+- `LedgerReferenceKind.BanCaSession = 30`: mọi giao dịch của phiên (mua vào, lô, nạp thêm, trả về).
+- Hũ phòng 3/4 (đợt H): `JackpotReal` (40), chủ `400·10⁹ + KindID`, như Trên Dưới. Không cần kiểu mới.
+
+### 6.3 Các giao dịch (mọi giao dịch: `PostWithinLockedAsync`, khoá theo id tăng dần, ghi dòng game trong cùng giao dịch)
+
+| Việc | Khoá chống trùng | Bút toán (tổng 0) | Ghi trong cùng giao dịch |
+|---|---|---|---|
+| Vào bàn (1006) | `bc:in:<phiên>` | ví chính `−B`, ký quỹ `+B` (B = số dư ví đọc dưới khoá, phải ≥ mức thấp nhất của phòng) | `INSERT` phiên (ghế, vé băm, `buy_in`); ký quỹ mở trong giao dịch |
+| Lô `n` | `bc:b:<phiên>:<n>` | ký quỹ `−S + W + R`, `house_capital` `+S − W − R` (S tiền bắn, W tiền thắng, R tiền hoàn) | `UPDATE` phiên `batch_seq = n WHERE batch_seq = n−1 AND status = 1` (kiểm đúng 1 dòng); `INSERT` lô; `INSERT` cá chết |
+| Nạp thêm `k` | `bc:up:<phiên>:<k>` | ví chính `−T`, ký quỹ `+T` | `UPDATE` phiên `top_ups = k …` có điều kiện |
+| Rời / đóng | `bc:out:<phiên>` | ký quỹ `−số dư`, ví chính `+số dư` | lô hoàn cuối (§2.5) đi trước; `UPDATE status 1 → 2 WHERE status = 1` |
+
+- Ký quỹ luôn bằng `buy_in + top_ups − staked + won + refunded`. Đối soát kiểm bằng một truy vấn.
+- **Khoá và nội dung dựng NGOÀI vòng thử lại.** Trước lời gọi sổ cái đầu tiên đã cố định danh sách lệnh của lô: đạn bắn, phát trúng đã quyết bằng RNG, đạn hoàn. Băm danh sách đó làm intent.
+  - Kết quả không rõ ⇒ gửi lại **cùng khoá, cùng danh sách** (rule 10).
+  - Cùng khoá khác nội dung ⇒ lỗi to, không bao giờ bù.
+- Chỉ báo ra ngoài (`2007` bắt, `2037`, `2014`) **sau COMMIT** (rule 19). Sau COMMIT chỉ xếp khung vào hàng gửi: không gì ném lỗi, không xin kết nối thứ hai.
+- Đọc số dư để quyết luôn ở trong giao dịch, có khoá (rule 11). Bản sao số dư trong RAM của ghế (để xét "còn bắn được") làm mới sau **mọi** lô, cả đường lỗi (rule 12).
+
+### 6.4 Khi nào xả lô
+- Có phát trúng chờ ⇒ xả sau 150 ms kể từ phát chờ đầu. Chỉ có phát bắn ⇒ 300 ms. Đủ 64 lệnh ⇒ xả ngay.
+- Rời, đồng bộ lại, đóng phiên ⇒ xả ngay.
+- Mỗi ghế một lô đang bay; lô sau đợi lô trước ra kết quả.
+- Số trên là đề xuất; bước B1 đo để chốt (§15).
+- Với tự bắn 0,15–0,25 s một phát: ~3–5 lô/s một người, mỗi phát trúng chờ thêm trung bình ~90 ms trước khi cá chết trên màn.
+
+### 6.5 Số dư hiển thị
+Sau mỗi lô COMMIT, gửi theo thứ tự (hợp đồng §8.1):
+1. `2007` các con bắt được (cả bàn);
+2. `2037 {staId, wl = ký quỹ sau lô}` (cả bàn).
+
+Lô có phát bị từ chối vì không đủ tiền ⇒ thêm `2029 {code:205}` cho người đó.
+
+## 7. Một lô đi thế nào
+
+1. **Ngoài giao dịch, trong ghế** (một hàng lệnh mỗi người):
+   - 2005 qua kiểm §2.5 ⇒ ghi "đạn chờ trừ", phát 2005 cho người khác ngay (chỉ là hình, không phải báo thành công về tiền).
+   - 2007 ⇒ kiểm đạn (đã trừ hoặc đang chờ trừ trong lô này, chưa xong) và cá (sống, trong đời, không "đang chết") ⇒ cần gạt rồi RNG ⇒ "bắt" (cá thành "đang chết") hoặc "trượt".
+2. **Cố định lô `n`:** danh sách lệnh theo thứ tự tới, khoá `bc:b:<phiên>:<n>`, intent = băm danh sách.
+3. **`PostWithinLockedAsync`:** khoá ký quỹ và `house_capital` (và hũ nếu có), số dư đọc dưới khoá.
+4. **Trong giao dịch:**
+   - (a) `UPDATE` phiên có điều kiện số lô; không đúng 1 dòng ⇒ ném, rollback.
+   - (b) Đi danh sách theo thứ tự với số dư chạy:
+     - phát bắn trừ được thì nhận, không thì từ chối;
+     - phát trúng của đạn bị từ chối thì bỏ;
+     - phát bắt: `INSERT banca_kill … ON CONFLICT DO NOTHING RETURNING` — không chèn được thì thành trượt.
+   - (c) `INSERT banca_batch` với các mảng: đạn đã trừ và mức, đạn trượt, đạn bắt, đạn hoàn.
+   - (d) Trả bút toán ròng.
+5. **COMMIT** ⇒ cá "đang chết" thành "đã chết"; xếp `2007` + `2037` (+ `2029 {205}`) vào hàng gửi.
+6. **Lỗi:**
+   - Bị từ chối (bất biến, thiếu tiền ở cấp sổ cái) ⇒ cá sống lại; ghế đọc lại số dư ký quỹ; báo lỗi theo mã; ghi Error. Lỗi DB tạm (`DatabaseWork.IsTransient`) thì ghi Warning.
+   - Không rõ ⇒ gửi lại cùng khoá tối đa 3 lần. Vẫn không rõ ⇒ ghế dừng nhận lệnh, `3000 {code:503}`. Phiên ở DB; lần vào sau đọc `batch_seq` để biết lô đã áp hay chưa.
+
+## 8. Kịch bản hỏng
+
+| Kịch bản | Xử lý | Bài test (PostgreSQL thật trừ khi ghi khác) |
+|---|---|---|
+| Mất câu trả lời lô sau COMMIT | Gửi lại cùng khoá ⇒ `AlreadyApplied`, đọc lại kết quả; không tiền lần hai | `A_batch_applied_twice_moves_money_once` |
+| Giết phiên DB ở từng điểm của lô | Rollback: phiên, lô, cá chết, ký quỹ nguyên vẹn; gửi lại cùng khoá áp đúng một lần | `A_batch_killed_anywhere_applies_nothing_and_the_same_key_applies_it_once` (`pg_terminate_backend`, `FaultInjector`) |
+| Hai lô cùng số (hai socket, hai host) | Điều kiện `batch_seq` ⇒ một lô 0 dòng, rollback | `Two_batches_with_one_number_apply_one` |
+| Hai người cùng bắt một con | Khoá chính `(desk_id, fish_id)` ⇒ một người được trả, người kia thành trượt, sổ cân | `One_fish_pays_once_across_sessions` (song song 200 lần) |
+| Một viên đạn trúng hai lần, hoặc vừa bắt vừa hoàn | `UNIQUE (session_id, bullet_id)` trên cá chết + kiểm trong luật + đối soát | `A_bullet_resolves_once` |
+| Trúng bằng đạn chưa trả tiền | Đạn chưa trừ không bao giờ vào ngả "bắt"; đạn trừ không được thì phát trúng của nó bị bỏ | `A_hit_of_an_unpaid_bullet_pays_nothing` |
+| Cá đã chết, hết đời, chưa thả | Không "bắt" | thuần + `Dead_or_gone_fish_cannot_be_caught` |
+| Hai 1006 cùng lúc | Chỉ mục duy nhất một phiên mở mỗi người ⇒ một phiên, một lần mua vào | `Double_entry_opens_one_session` (10 luồng) |
+| Socket rơi giữa bàn | Ghế giữ 60 s. Nối lại cùng vé ⇒ 3001 ⇒ `2002` + hoàn đạn bay dở. Quá hạn ⇒ xả, hoàn, trả về ví | `A_dropped_socket_comes_back_to_its_seat_and_wallet`; `An_abandoned_seat_pays_back_its_escrow` |
+| Host chết giữa phiên | Lô chưa COMMIT mất cả phần trừ lẫn phần thắng (nhất quán). Host mới dựng bàn từ hạt giống + cá chết; phiên vẫn mở; quét đóng phiên bỏ rơi | `A_new_host_rebuilds_the_same_world`; `Sweeper_closes_abandoned_sessions` |
+| Đổi màu (xanh/lam) | Cả hai host thấy cùng thế giới; DB phân xử cá chết; client nối lại sang màu mới cùng vé | gộp vào hai bài trên |
+| Ẩn rồi hiện app | 2052 bỏ qua; 2038 ⇒ xả lô, hoàn đạn bay dở, `2002` | `Showing_again_resyncs_and_refunds_the_bullets_in_flight` |
+| Không bắn 5 phút | `2019`, xả, hoàn, trả về ví, `2008` cho người khác | `An_idle_seat_is_sent_away_and_paid_back` (đồng hồ tiêm) |
+| Không đủ tiền | Lô từ chối phát bắn, `2029 {205}`, `2037` đúng | `A_shot_beyond_the_escrow_is_refused` |
+| Ví chính có tiền mới | Ký quỹ dưới mức nhỏ nhất ⇒ nạp thêm một lần | `An_empty_escrow_tops_up_from_the_main_wallet` |
+| Đọc lỗi trên đường tiền | Ném, không trả mặc định 0 (rule 20); đọc cần gạt lỗi ⇒ RTP mặc định, không ép (rule 16) | `A_lever_read_failure_keeps_the_default_odds` |
+| Công tắc đóng | 1006 ⇒ `1002 {503}`; người đang ngồi chơi tiếp tới khi rời | `A_closed_switch_refuses_entry_and_lets_seated_players_finish` |
+
+## 9. Cá đặc biệt và súng kỹ năng (đợt G)
+
+Hợp đồng §9. Mọi phát kỹ năng đều trong lô của chủ súng, cùng một giao dịch.
+
+| Tính năng | Cách làm | Tiền |
+|---|---|---|
+| **Mực Laser (27)** | 2007 bắt 27 mang `sid: 1` ⇒ ghi quyền laser vào phiên (một phát, 24 giờ như ảnh tính năng). 2014 lên: server lọc `lf` (cá sống, trong đời), quyết từng con bằng xác suất của súng; luôn trả 2014 cho cả bàn | Không trừ tiền; thắng theo mức của phát bắt Mực |
+| **Cá Bom (43)** | 2007 bắt 43 ⇒ server chọn cá quanh vị trí bom tại thời điểm đó (theo đường bơi), tổng hệ số ≤ ngân sách bom; ngay sau đó đẩy `2014 {sid:5}` | Thắng của bom gồm vào `m` khi xét phát trúng cá 43 (§2.2) |
+| **Vua Cá (911) + lính 11** | Thả cùng lính; mỗi phát trúng không bắt được làm `PayOut` tăng (`2055`) tới x268; bắt được ⇒ `lf` gồm mọi lính còn sống | `m` = `PayOut` hiện tại + Σ lính sống |
+| **Cá Đầu Đàn + âm dương** | Đàn kiểu 4 (59 ô); bắt đầu đàn ⇒ `lf` cá theo; `2032` dựng lại một nhóm khi nó bị diệt hết | `m` = đầu đàn + cá theo còn sống |
+
+**Mô phỏng RTP gồm các tính năng** (≥ 10⁷ phát, ±1σ báo cáo). Hệ số Mực Laser, Cá Bom, ngân sách bom, luật tăng `PayOut`: chủ dự án chốt (Q6).
+
+## 10. Rồng, Thiềm Thừ và hũ (đợt H)
+
+- **Hũ** (Q7): hũ thật trong sổ, theo khuôn Trên Dưới và Mini Slot (`THIET-KE-HU.md` §1 đã tách game tự nổ ra khỏi Mô hình A).
+  - Hai hũ: phòng 3, phòng 4, ở `JackpotReal` (40).
+  - Mầm nạp lần đầu và nạp lại khi nổ đều từ nhà cái.
+  - Góp một phần vạn của mỗi phát bắn ở phòng đó, lấy từ phần nhà cái nhận (không trừ thêm người chơi).
+  - Nổ theo luật in trên màn, người trúng nhận cả hũ trong lô của mình; admin đặt lệnh nổ được (§11).
+  - Số hũ lên `1007` (sảnh) và `2033` (phòng). REST lịch sử `jackpothistory/fish/v2`.
+- **Rồng (phòng 3):**
+  - Lịch: mỗi ~5 phút, `2044` cảnh báo rồi thả kind 32, sống 42 s.
+  - Phát trúng rồng trả `fid: 0`; mỗi phát có xác suất rơi ngọc (mức đạn cao ⇒ tỉ lệ cao, như chữ trên màn) ⇒ `2042` tổng mới.
+  - Hết 42 s ⇒ `2043`: ghế đủ 7 ngọc nhận hũ; ghế 1–6 ngọc nhận thưởng `jpif[k−1]` (×mức đạn?).
+  - **Chưa chốt được từ client:** tỉ lệ rơi, thưởng theo số viên, khi nhiều ghế cùng đủ 7. Hỏi ở đầu đợt H.
+- **Thiềm Thừ (phòng 4):** 6 trạng thái giáp, vật phẩm theo trạng thái, kết thúc cấp súng cóc 300 s với hệ số {2, 5, 8, 16, 32, 88}. Luật chi tiết hỏi ở đầu đợt H.
+- **RTP:** ngân sách hũ và thưởng boss nằm trong RTP của phòng (mô phỏng đợt H).
+
+## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
+
+| Cần gạt | Nơi | Ghi chú |
+|---|---|---|
+| RTP mỗi phòng ("set %") | `game.banca_room.rtp_bp` | Bắn Cá là game mỗi phát một kết quả riêng ⇒ đúng chỗ của "set %" mà `THIET-KE-ADMIN-CAN-THIEP.md` §8 để dành |
+| Auto thua % | `game.result_control` (400) | mỗi phát trúng rút mật mã; trúng ⇒ buộc trượt |
+| Lệnh nổ hũ phòng 3/4 | bảng lệnh, khuôn `trenduoi_pop_order` | áp ở con rồng/cóc kế tiếp; một ghế được chỉ định hoặc ghế bắn nhiều nhất |
+| Theo người (tuỳ chọn) | `game.banca_player_lever` | RTP riêng một người trong N phút |
+
+- Thứ tự: lệnh admin > auto thua > RTP phòng > RNG.
+- Chỉ áp khi đăng ký đóng; đọc lỗi ⇒ không ép.
+- Hàm `SECURITY DEFINER` của trang admin thuộc vai trò NOLOGIN (`admin_board_reader`, `result_setter`, `jackpot_asker`; V140).
+- Trang admin "Bắn Cá": bàn đang chạy (ghế, người, ký quỹ, đạn chờ), lãi lỗ người thật theo ngày/kỳ, phiên vừa xong, cần gạt, hũ.
+
+## 12. Bot người bắn ảo (đợt J, Q8)
+
+- Loại 1 của `THIET-KE-BOT-CHUNG.md` (toàn ảo): **0 dòng DB, 0 bút toán**.
+- Khách kind 3 từ `CrowdNames` (`Crowd__Uses__400__Seats`) ngồi ghế trống. Tiền ảo trong RAM theo dải ghế; bắn 2005 ảo; "bắt" cá bằng cùng luật.
+- Cá khách bắt cũng chết với người thật, vì đó là thế giới chung: chỉ là hình với khách, nhưng không còn để người thật bắn. Kỳ vọng mỗi phát của người thật không đổi.
+- Lúc đổi host, khách biến mất, cá khách đã bắt có thể "sống lại" trong 2002: chấp nhận.
+- Người thật vào thì nhường ghế. Khách không đụng hũ.
+
+## 13. Lịch sử, REST, đối soát, nén
+
+- **Popup "Lịch sử chơi":** một dòng mỗi phiên đã đóng, mã **`CA`** (Q12; `BC` đã là Bầu Cua). `#CA<phiên> - Bắn N phát, Đặt X, Thắng Y`; tiền ròng đọc từ sổ cái như mọi game.
+- **Đối soát** (`LedgerReconciler.BanCa.cs`; mỗi kiểm có đột biến đỏ hoặc mục biết trước, và đếm số mục đã kiểm):
+  1. phiên mở: ký quỹ = `buy_in + top_ups − staked + won + refunded`; phiên đóng: ký quỹ = 0;
+  2. mỗi lô: bút toán ký quỹ của giao dịch `bc:b:<phiên>:<n>` = `−staked + won + refunded` của dòng lô, nhà cái ngược dấu;
+  3. mỗi viên đạn của phiên đi **đúng một** ngả {trượt, bắt, hoàn}, ở lô ≥ lô trừ tiền nó; phiên đóng không còn đạn chưa xong;
+  4. mỗi cá chết có đạn đã trừ cùng phiên và cùng mức; `won` = mức × hệ số;
+  5. phiên mở quá 30 phút không lô nào ⇒ thông báo (không phải vi phạm).
+- **Nén P7b** (V341): tham chiếu 30 vào cả năm hàm.
+  - Chép **mỗi hàm từ định nghĩa có dấu cao nhất** trên `origin/main` lúc viết. Hôm nay cả năm ở `V281_cc30slot_compaction.sql` (`20261106151000`); `sweep_orphan_escrows` ở V281 trùng từng dòng với V261 (đã `diff`).
+  - Chỉ thêm nhánh kiểu 30 và ký quỹ 72; ghi tên tệp gốc trong commit.
+  - Phiên đóng quá 30 ngày đi trọn cùng lô, cá chết, giao dịch, ký quỹ. Bàn đóng mà không còn phiên ⇒ xoá bàn.
+- **Công tắc:**
+  - `game.game_switch` 400 **đóng** trong V340; `game.session_game` thêm 400;
+  - `GameSwitches.StatusSql` thêm 400; sửa `GameSwitchTests` (đếm công tắc) và `CardTableSchemaTests` (thêm kiểu 72) cùng commit.
+- **REST lịch sử hũ** (đợt H): `GET /cc30/jackpothistory/fish/v2` (hợp đồng §13), không xác thực như client gọi.
+
+## 14. Câu hỏi cho chủ dự án
+
+Can thiệp là hợp lệ, không hỏi lại. Dưới đây là luật, phạm vi, con số.
+
+| # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
+|---|---|---|---|
+| **Q1** | Thứ tự đợt | **Lõi phòng 1 (A–F) → cá đặc biệt (G) → phòng Rồng, Thiềm Thừ + hũ (H) → admin (I) → bot (J)** | Prompt: một phòng, một súng trước. Phòng 1 chơi trọn được mà không cần G–J (hợp đồng §9). Muốn admin sớm thì đổi I lên sau F |
+| **Q2** | RTP mặc định | **96%** mỗi phòng (gồm cả hũ và tính năng khi có); admin chỉnh từng phòng | Game slot của dự án ~93,5%; game bắn cá thường 95–98%. Mỗi phát đúng kỳ vọng RTP nên chỉnh rất thẳng |
+| **Q3** | Mức đạn (tối đa 10 mức, cùng số mức ở mọi phòng — giới hạn của client) | Phòng 1: **100 · 200 · 500 · 1K · 2K · 5K · 10K · 20K · 50K · 100K**. Phòng 3 và 4: **1K · 2K · 5K · 10K · 20K · 50K · 100K · 200K · 500K · 1M**. Vào phòng cần ví ≥ mức thấp nhất | Client không có mức nào. Sảnh không hiện mức, chỉ có tên phòng |
+| **Q4** | Mô hình tiền (§6.1); đạn client bỏ thì sao | **A — ký quỹ phiên, mang toàn bộ ví chính vào bàn**, tự nạp thêm khi cạn, trả về khi rời. **Hoàn tiền** đạn bay dở mà client bỏ (đồng bộ lại, rời, mất mạng) | B đơn giản hơn nhưng mỗi lô khoá ví chính và đẩy số dư sảnh 5 lần/s. C nhanh gấp ~6 lần nhưng cần thêm một kiểu tài khoản. Không hoàn thì người chơi mất tiền đạn chưa từng được trúng (client tự bỏ, không do người chơi) |
+| **Q5** | Nhịp thả cá (client không có) | Như §2.4: pha thường 180 s, ~25–40 con trên màn, rồi một đàn diễu hành (xoay kiểu 0–3), đổi nền mỗi đàn | Mọi con số ở cấu hình phòng, chỉnh sau khi chủ dự án chơi thử |
+| **Q6** | Hệ số cá | **Theo ảnh `Info_HSC.png`** (hợp đồng §5.7); cá ngẫu nhiên rút đều theo bước 10. Mực Laser, Cá Bom, ngân sách bom, Vua Cá: chốt ở đầu đợt G | Ảnh là nguồn duy nhất. Cá Đầu Đàn là suy luận (gấp đôi cá gốc) |
+| **Q7** | Hũ phòng 3, 4 | **Hũ thật trong sổ** (khuôn Trên Dưới, Mini Slot), nổ theo luật in trên màn (rồng: đủ 7 ngọc; cóc: hạ Thiềm Thừ), admin đặt lệnh nổ được; mầm và góp chốt ở đầu đợt H | Mô hình A (ảo, chia theo cửa) không khớp: game không có cửa, client chỉ có popup nổ cho một người |
+| **Q8** | Bot "người bắn ảo" | **Chỉ hiển thị**, 0 dòng DB (loại 1), làm ở đợt J | Bot ví chỉ dành cho game bài (`THIET-KE-BOT-CHUNG.md` §2.4) |
+| **Q9** | Can thiệp | **RTP mỗi phòng + auto thua % + lệnh nổ hũ + trang admin "Bắn Cá"** (§11); thêm RTP theo người nếu muốn | |
+| **Q10** | Mất mạng, không thao tác | **Giữ ghế 60 s** khi mất mạng; **5 phút không bắn** thì mời ra (`2019`), trả ký quỹ về ví | Client không có hẹn giờ nào; ẩn app (2052) không tính là không thao tác |
+| **Q11** | Bỏ các tính năng không cần | **Bỏ**: sự kiện, súng khuyến mãi, săn nhanh, chat. **Hàn Băng: làm sau đợt J** nếu chủ dự án muốn | Client chạy bình thường khi không có chúng (hợp đồng §9.6) |
+| **Q12** | Mã lịch sử | **`CA`** (gid 400 tên `CA` ở client) | `BC` đã là Bầu Cua |
+
+**Agent tự chọn** (kỹ thuật; báo nếu muốn khác):
+- một đường `/ws/banca` cho cả sảnh và bàn;
+- vé bàn `bc1<32 hex>` lưu băm;
+- lô 150/300 ms (đo ở B1 rồi chốt);
+- trọng tài cá chết bằng DB;
+- không lease bàn;
+- thế giới từ PRNG có hạt giống (không quyết tiền);
+- ghế giữ 60 s;
+- bàn trống đóng sau 10 phút;
+- câu từ chối dùng đúng mã client có chữ (hợp đồng §14).
+
+## 15. Plan từng bước
+
+Mỗi bước: test của phần đổi xanh (tuần tự `-parallel none`, PG thật `C:\pg-test` cổng 55433) → commit → `NHAT-KY.md`.
+
+```
+A. Luật thuần Games.BanCa (+ Games.BanCa.Tests)
+   → verify:
+     - thời lượng đường = thuật toán client trên 10.000 đường ngẫu nhiên (đối chiếu số tính lại bằng chính công thức JS);
+     - RTP đúng tuyệt đối theo từng loại (liệt kê) và mô phỏng ≥ 10⁷ phát trên cơ cấu cá phòng 1: lệch ≤ 3σ;
+     - cùng hạt giống ⇒ cùng khung từng byte; mọi đường 2–4 điểm, đầu cuối ngoài màn, cắt vùng nhìn thấy;
+     - fid ≥ 1 không trùng; số ô đàn 143/75/182/127; mọi số tiền ≤ 2^53−1;
+     - bài kiến trúc: PRNG lịch thả không lọt vào CatchOdds.
+     Đột biến M1, M2, M3.
+B. B1 đo lô tiền dạng Bắn Cá (ký quỹ + house_capital + dòng lô + 0–3 cá chết), 1/4/16 người × chu kỳ 100/150/250 ms ⇒ chốt chu kỳ
+     (luật: p99 ≤ 30 ms ở 4 người). Ghi số vào §6.4 và NHAT-KY.
+   B2 V340 (20261107130000) + BanCaSessionStore (vào bàn, lô, nạp thêm, rời, quét)
+   → verify trên PG thật:
+     - COUNT bút toán; ký quỹ = công thức sau từng việc; tổng ví + ký quỹ + nhà cái không đổi;
+     - mọi kịch bản tiền ở §8 (giết phiên DB từng điểm, đua, gửi lại cùng khoá / khác nội dung);
+     - LiveMigrationTests, GameSwitchTests (+400 đóng), CardTableSchemaTests (+72), DependencyRules, GameRulesPurity.
+     Đột biến M4–M8.
+C. Cổng gf + sảnh: /ws/banca, bắt tay subprotocol, mã MessagePack (nhận float64), 3999, 3000/2019, 1031 → 1001 + 1007,
+   1006 (bàn, ghế, phiên, vé), 1002, các khung bỏ qua; IPMaster88 trong /cc30/config.json (một dòng)
+   → verify: socket thật đầu–cuối MỖI khung (Platform.GameHost.Tests, bộ mã như msgpack-lite: float64 cho số lớn);
+     subprotocol được trả đúng; đường /ws/banca không lọt vào cổng realtime.
+     Đột biến M9.
+D. Bàn + thế giới cá: BanCaDesk (2006, 2022/2028, 2002 RoomData, 2038/2052), vào lại bằng vé (3001), 2003/2008,
+   xả host, đọc lại cá chết
+   → verify (đồng hồ tiêm):
+     - người vào sau nhận cá với BuildTick gốc;
+     - dựng lại vị trí từ 2002 bằng công thức client khớp thế giới server;
+     - host mới dựng lại đúng thế giới từ hạt giống + cá chết.
+E. Bắn – trúng nối tiền: 2005 → lô, 2007 → xét → RNG → lô → (sau COMMIT) 2007 cả bàn + 2037; 205; hoàn; đá 2019; giữ ghế khi mất mạng
+   → verify:
+     - socket thật: 500 phát, sổ cái khớp từng viên; kịch bản §8 qua socket;
+     - client thật cục bộ (e2e/banca-local.mjs, phòng 1): vào, bắn, bắt, ẩn/hiện, rớt mạng, rời; đối soát sạch.
+     Đột biến M10, M11.
+F. Lịch sử "CA", LedgerReconciler.BanCa, V341 nén P7b (chép từ V281), GameSwitches.StatusSql, session_game, game-probe
+   → verify: mỗi kiểm đối soát đỏ khi sửa tay một dòng DB nháp, đếm số mục đã kiểm > 0; LedgerCompactionTests; bài nén của làn.
+     Đột biến M12.
+   ⇒ Hướng dẫn thử phòng 1 cho chủ dự án (chơi như người thật).
+G. Cá đặc biệt (§9) sau khi chốt Q6 → verify: mô phỏng RTP gồm tính năng; socket thật mỗi khung 2014/2055/2032; client thật.
+H. Phòng 3, 4 + hũ (§10; V343) sau khi chốt luật rơi ngọc, Thiềm Thừ, mầm/góp → verify: nổ hũ đúng sổ, gửi lại cùng khoá,
+   chết giữa lúc nổ; REST lịch sử hũ; client thật.
+I. Admin (V342; định nghĩa hàm thuộc vai trò NOLOGIN) → verify: bấm thật trên trang admin cục bộ; audit.
+J. Bot hiển thị → verify: 0 dòng DB cho khách (e2e đếm), không tên nào ở hai nơi.
+K. Soát đối kháng 1 vòng (đường tiền + bắt cá); vòng 2 chỉ khi có lỗi cao về tiền. python -B tools/test_service_tags.py.
+   Gộp origin/main vào game/banca, build cả solution, chạy lại test của làn, đẩy origin game/banca, báo lead.
+```
+
+## 16. Tệp dùng chung (chỉ thêm dòng của làn)
+
+- **Mã và cấu hình:**
+  - `CLAUDE.md` (thuật ngữ);
+  - `backend/Dockerfile`, `Platform.slnx`, `Platform.Infrastructure.csproj`, test `csproj`;
+  - GameHost `Program.cs` (hai dòng: `AddBanCa`, `MapBanCa`);
+  - `Games/Cc30/Cc30Rest.cs` (khoá `IPMaster88` trong `RemoteConfig`);
+  - `LedgerPrimitives` (72, 30), `LedgerCompactor`, `LedgerReconciler*`, `ReconciliationReport` (thêm ở **cuối** enum);
+  - `GameSwitches`, `HistoryRounds` (`RoundCode`/`GameName`; đợt H thêm `JackpotGate`);
+  - `deploy/compose.yml` (đợt H/J: công tắc hũ, `Crowd__Uses__400__*`).
+- **Test dùng chung:** `DependencyRulesTests`, `GameRulesPurityTests`, `LiveMigrationTests`, `GameSwitchTests`, `GameStatusCoverageTests`, `CardTableSchemaTests`, `LedgerCompactionTests`, `CompactionWorld`, `RoundReconciliationTests`, `AdminDefinerTests`.
+- **Trang admin (đợt I):** `Platform.Admin/web/src` (`Games.tsx`, `App.tsx`, `AutoLose.tsx`, `api.ts`), `BackofficeServiceCollectionExtensions`, `AdminGameEndpoints`.
+- **Tài liệu:** `docs/README.md`, `docs/NHAT-KY.md`.
+- **Không chạm:** `Games/Cc30/` ngoài một dòng `IPMaster88`; `Realtime/**`; `Caddyfile`.
+
+## 17. Đột biến (12, chỉ mã tiền và bắt cá; ghi kết quả vào `NHAT-KY.md`)
+
+| # | Đột biến | Bài phải đỏ |
+|---|---|---|
+| M1 | `CatchOdds` dùng `m + 1` | RTP liệt kê từng loại |
+| M2 | Kỳ vọng cá ngẫu nhiên tính sai (lấy hệ số nhỏ nhất) | RTP liệt kê, mô phỏng |
+| M3 | Thời lượng đường bỏ lấy mẫu Bézier (đo dây cung) | đối chiếu thuật toán client |
+| M4 | Bỏ `UNIQUE (session_id, bullet_id)` của cá chết | `A_bullet_resolves_once` |
+| M5 | Bỏ điều kiện `batch_seq = n − 1` (rule 18) | `Two_batches_with_one_number_apply_one` |
+| M6 | Ký quỹ không cộng tiền thắng | ký quỹ = công thức sau từng lô |
+| M7 | Bỏ khoá chính `(desk_id, fish_id)` | `One_fish_pays_once_across_sessions` |
+| M8 | Dựng intent của lô trong vòng thử lại (RNG lại mỗi lần) | `A_batch_killed_anywhere…` (cùng khoá khác nội dung) |
+| M9 | Đổi khoá dây `staId` → `staid` | e2e socket |
+| M10 | Gửi `2007` bắt cá trước COMMIT | bài lỗi COMMIT: không khung bắt nào đi |
+| M11 | Nhận phát trúng cho đạn bị từ chối | `A_hit_of_an_unpaid_bullet_pays_nothing` |
+| M12 | Tắt kiểm "mỗi viên một ngả" của đối soát | bài đối soát với DB nháp sửa tay |
+
+## 18. Rủi ro và giới hạn đã biết
+
+- **Dòng nóng `house_capital`** (§6.1): mọi game chung trần ~150–270 giao dịch/s. Bắn Cá thêm ~3–5 lô/s mỗi người bắn. Đủ cho sandbox; nhiều người thật thì sang C.
+- **Client nhận vơ được:** 2007 không mang vị trí, nên client sửa có thể báo trúng bất kỳ cá nào đang sống. Server chỉ chặn được theo đời cá, đạn và nhịp. Kỳ vọng mỗi phát vẫn đúng RTP; sandbox không có người chơi ngoài.
+- **Đồng hồ client:** `ServerTime` không bù trễ mạng ⇒ cá lệch vài chục ms giữa máy khách và server. Biên đời cá 1,5 s che việc này.
+- **Đổi host:** cá do khách ảo bắt (đợt J) có thể hiện lại sau khi đổi host. Đạn bay dở được hoàn.
+- **Luật không có trong client:** nhịp thả cá, rơi ngọc rồng, luật Thiềm Thừ, Vua Cá, Cá Bom là do dự án tự định. Ghi rõ trong cấu hình phòng, chủ dự án chỉnh được.
