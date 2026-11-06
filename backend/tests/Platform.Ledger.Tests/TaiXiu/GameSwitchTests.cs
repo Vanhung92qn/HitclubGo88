@@ -46,8 +46,9 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Kỳ Lân (508, V290), closed too.
         // And Na Tra (421, V280), closed too.
         // And Xì Hoàng Gia (422, V260), closed too.
+        // And Avenger (218, V224), closed too.
         // And Poker AOF (426, V310), closed too.
-        Assert.Equal(33L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        Assert.Equal(34L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -68,6 +69,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(205, Ct))!.Open);
         Assert.False((await switches.ReadAsync(508, Ct))!.Open);
         Assert.False((await switches.ReadAsync(421, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(218, Ct))!.Open);
         Assert.False((await switches.ReadAsync(426, Ct))!.Open);
     }
 
@@ -167,8 +169,9 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Kỳ Lân's (V290).
         // And Na Tra's (V280).
         // And Xì Hoàng Gia's (V260).
+        // And Avenger's (V224).
         // And Poker AOF's (V310).
-        Assert.Equal(33L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        Assert.Equal(34L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

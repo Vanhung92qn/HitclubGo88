@@ -163,6 +163,21 @@ x-app: &app
     # virtual table on. Invented amounts in Baccarat's top answer (getTopWinnersInfo) only — take it off alone before real
     # money or a grand opening.
     Baccarat__Bots__VirtualTopEnabled: "${BACCARAT_VIRTUAL_TOP_ENABLED:-true}"
+    # Xì Hoàng Gia's guests (game 422; owner's Q23-Q29 2026-11-07, docs/THIET-KE-XI-HOANG-GIA.md section 19): the crowd's names (kind 3) seated
+    # at the public tables while a player sits - one to three by the hour, a seat always free - betting for show and dealt REAL cards of the
+    # round's deck: their hands and moves are rows of the round, their bets and wallets shown only - never a position, a bet row, an account or a
+    # ledger entry (V264). ON, written here with game 422's Crowd__Uses lines (change them together, in one commit - off is "false": the
+    # tables' guests leave at their next opening). Seats: 12 names, 10 minutes each (about nine rounds); racers of the virtual top: 20 a day. No
+    # standing guests (the table shows none). 422 comes after 420 and before 427 in CrowdNames' order: the names of 427, 501, 506, 507 and 508
+    # move by about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed.
+    XiDach__Bots__Enabled: "true"
+    Crowd__Uses__422__Seats__Size: "12"
+    Crowd__Uses__422__Seats__StayMinutes: "10"
+    Crowd__Uses__422__Racers__Size: "20"
+    # Xì Hoàng Gia's guest chat: ON unless XIDACH_BOTS_CHAT_ENABLED=false; needs its guests on. Each gamehost's guests talk to its own players.
+    XiDach__Bots__ChatEnabled: "${XIDACH_BOTS_CHAT_ENABLED:-true}"
+    # Xì Hoàng Gia's virtual top: ON unless XIDACH_VIRTUAL_TOP_ENABLED=false. Invented amounts in its top answer (getTopWinnersInfo) only.
+    XiDach__Bots__VirtualTopEnabled: "${XIDACH_VIRTUAL_TOP_ENABLED:-true}"
     # Roulette 3D's virtual table (game 427; owner Q6 2026-11-01: as Kim Tài's, docs/THIET-KE-ROULETTE.md §4.14): display only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience
     # in the count, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 427's Crowd__Uses lines below it (change them together, in one commit). Kim Tài's
     # numbers. These lines move game 507's names once, at the deploy that brings them (CrowdNames orders the places by gid). On with no Crowd__Uses__427 line, the table shows nobody (an Error at start).

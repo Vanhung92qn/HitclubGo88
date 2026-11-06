@@ -350,7 +350,8 @@ Ba bản sau (phase riêng, §12), bot quay hũ (Q14), top ảo, bot chat, gộp
 
 ## 15. Thử như người chơi (cho chủ dự án)
 
-Lead đã gộp, deploy (`31986e6`) và mở công tắc 204 ("Công tắc game" → Thần Tài) ngày 2026-11-06: thử được ngay. Dùng tài khoản thử của chủ dự án; cần gạt chỉ chạy khi đăng ký công khai đóng.
+Lead đã gộp, deploy (`31986e6`) và mở công tắc 204 ngày 2026-11-06: thử được ngay. (Trang "Công tắc game" không mở được slot: nó chỉ mở game có
+người lái hay phiên — `GameAdmin.cs`, lý do `no_driver`; slot mở bằng lệnh worker `game-switch <gid> open`.) Dùng tài khoản thử của chủ dự án; cần gạt chỉ chạy khi đăng ký công khai đóng.
 Lệnh ép đặt ở trang admin **Mini Slot → Thần Tài → Lệnh cho lượt kế tiếp** (gõ tên đăng nhập, "Đặt ký hiệu", bấm nút nhanh, "Đặt lệnh"); mỗi lệnh áp đúng
 một lượt kế của tài khoản đó.
 
@@ -416,7 +417,8 @@ từ chính vòng đó.
 
 ### 16.3 Thử Thủy Cung như người chơi (cho chủ dự án)
 
-Thử được **sau khi** lead gộp, deploy và mở công tắc 205 ("Công tắc game" → Thủy Cung); tới lúc đó 205 đóng. Dùng tài khoản thử của chủ dự án; cần gạt
+Thử được **sau khi** lead gộp, deploy và mở công tắc 205 (lệnh worker `game-switch 205 open`; trang "Công tắc game" không mở được slot, §15); lead đã
+mở ngày 2026-11-06. Dùng tài khoản thử của chủ dự án; cần gạt
 chỉ chạy khi đăng ký công khai đóng. Lệnh ép đặt ở trang admin **Mini Slot → Thủy Cung → Lệnh cho lượt kế tiếp** (gõ tên đăng nhập, "Đặt ký hiệu",
 bấm nút nhanh, "Đặt lệnh"; hoặc chế độ "Nổ hũ"); mỗi lệnh áp đúng một lượt kế của tài khoản đó. "Kho báu": 3 chai mở 3–5 vật (ngọc 5 × mức dòng), 4 chai
 6–9 vật (ngọc 8), 5 chai 10–14 vật (ngọc 10); la bàn +1 hệ số (tối đa 3); một hũ 60–400 × mức dòng.
@@ -478,7 +480,7 @@ là quyết định** (duyệt 2026-11-06):
 | **AV15** | Bot quay hũ, top ảo, chat? | **Không** trong phase này (Q14) | Như Thần Tài, Thủy Cung; không cần cho client chạy đúng |
 | **AV16** | Vá client? | **Không vá** trong phase này: mọi tật ở hợp đồng §13.10 chỉ là hiển thị, server sống được. Nếu chủ muốn sau, ứng viên đáng nhất: lượt trúng lượt miễn phí / có vòng thưởng không hiện tiền dòng và màn nổ hũ của chính nó (13.10 mục 2–3) — người chơi thấy khác nên cần duyệt riêng | `CLAUDE.md` §7: thay đổi người chơi thấy thì đề xuất trước; `THIET-KE-SLOT-LON.md` §8.4 cùng hướng |
 
-**Phần mã mới** (khi duyệt; plan D1–D9 theo khuôn B1–B9 / C1–C9; dấu EF sau `20261106083000`, lead kiểm lại lúc gộp):
+**Phần mã mới** (khi duyệt; plan D1–D9 theo khuôn B1–B9 / C1–C9; dấu EF trong dải `2026110617xxxx` lead cấp, lead kiểm lại lúc gộp):
 
 - **Luật thuần** (`Games.Slots/Avenger/AvengerMachine`): 20 dòng (hợp đồng §13.4), bảng trả 13.3, bảng trọng số theo cuộn, phủ cột Wild (AV2), mẫu nổ
   J·W·J·W·J (AV4), Free / Bonus đếm sau phủ (AV3, AV6, AV8). Tầng họ cần thêm (chi tiết hợp đồng §13.11): `LinePays` nhận hai mã Wild (hoặc bản quy 1 → 0)
@@ -490,19 +492,53 @@ là quyết định** (duyệt 2026-11-06):
   Kiểm socket thật cả MessagePack và JSON.
 - **Migration**: ba hũ 218 (mầm 5.000 ×, góp 1%), công tắc 218 **đóng**; không chỉ mục xếp hạng (AV13). Số V và dấu EF do lead cấp (dải V223–V229 của làn,
   V223 đã dùng cho Thủy Cung; so dấu với `origin/main` trước khi tạo).
-- **REST, đối soát, nén, lịch sử hồ sơ**: dùng lại tầng họ; thêm nhánh 218 ("Avenger", `AV`).
+- **REST, đối soát, nén, lịch sử hồ sơ**: dùng lại tầng họ; thêm nhánh 218 ("Avenger", `AG` — chủ dự án chọn 2026-11-07, `AV` trùng Sun Phụng).
 - **Admin**: AV14.
 - **Đột biến gợi ý** (chỉ mã tiền / luật mới): bỏ phủ cột ⇒ đỏ; Wild thay Free ⇒ đỏ; nổ hũ hai lần một lượt ⇒ đỏ; `m` bỏ `rate` ⇒ đỏ; vật thứ 7 ⇒ đỏ.
 
-### 17.1 Plan Avenger (khuôn C1–C9; V224, dấu EF `20261106084000` — sau `20261106083000`, ngoài dải `2026110609xxxx` của Sun Rồng; lead kiểm lại lúc gộp; không có D4 — không X2)
+### 17.1 Plan Avenger (khuôn C1–C9; V224, dấu EF `20261106170000` — lead cấp dải `2026110617xxxx`: sau lượt deploy 06/11 (Na Tra `…150000`–`…152000`, Xì Hoàng Gia J `…160000` / `…161000`) dấu mới nhất trên prod là `20261106161000`, dấu mới phải xếp sau mọi dấu prod đã áp; migration thứ hai nếu cần: `20261106171000`; làn khác gộp trước thì lead đổi dấu lúc gộp; không có D4 — không X2)
 
 | Bước | Việc | Verify | Đột biến (chỉ mã tiền / luật mới) |
 |---|---|---|---|
-| **D1** | Tầng họ: `LinePays` nhận **tập** Wild và tùy chọn "Wild thay Jackpot" (Thần Tài, Thủy Cung giữ nguyên hành vi); `StoneBonus : ISlotBonus` (3–6 vật, giá 1/2/3/5/8, hệ số theo số Bonus, không đèn, trần `rate × Σ b2 ≤ 100`). `Avenger/AvengerMachine`: 20 dòng (hợp đồng §13.4, dòng 1 hàng trên), bảng trả §13.3, trọng số **theo cuộn**, phủ cột Wild sau khi rút (cả `DrawJackpot`; `Accepts` từ chối cột Wild chưa phủ), mẫu nổ J·W·J·W·J một lần mỗi lượt, Free / Bonus đếm mọi ô sau phủ | Bảng trả từng ký hiệu; 20 dòng; phủ cột; Wild thay Jackpot chỉ ở Avenger; một lần nổ; Bonus ≥ 4, Free 3/4/≥5 ⇒ 5/10/20; `m` = `rate × mức × Σ b2` ≤ 100 × mức; **RTP tính chính xác** ~93,5% (+ mô phỏng đối chiếu); mọi bài Thần Tài, Thủy Cung, Mini Slot không đổi | bỏ phủ cột · Wild thay Free · nổ hai lần một lượt · `m` bỏ `rate` · vật thứ 7 |
+| **D1** | Tầng họ: `LinePays` **không đổi** (lúc làm: Iron Man đọc như Captain Marvel trong `AvengerMachine.ReadLine`, mẫu J·W·J·W·J trong `AvengerMachine.IsPopLine` — Thần Tài, Thủy Cung không có dòng mã nào đổi); `StoneBonus : ISlotBonus` (3–6 vật, giá 1/2/3/5/8, hệ số theo số Bonus, không đèn, trần `rate × Σ b2 ≤ 100`). `Avenger/AvengerMachine`: 20 dòng (hợp đồng §13.4, dòng 1 hàng trên), bảng trả §13.3, trọng số **theo cuộn**, phủ cột Wild sau khi rút (cả `DrawJackpot`; `Accepts` từ chối cột Wild chưa phủ), mẫu nổ J·W·J·W·J một lần mỗi lượt, Free / Bonus đếm mọi ô sau phủ | Bảng trả từng ký hiệu; 20 dòng; phủ cột; Wild thay Jackpot chỉ ở Avenger; một lần nổ; Bonus ≥ 4, Free 3/4/≥5 ⇒ 5/10/20; `m` = `rate × mức × Σ b2` ≤ 100 × mức; **RTP tính chính xác** ~93,5% (+ mô phỏng đối chiếu); mọi bài Thần Tài, Thủy Cung, Mini Slot không đổi | bỏ phủ cột · Wild thay Free · nổ hai lần một lượt · `m` bỏ `rate` · vật thứ 7 |
 | **D2** | V224: ba hũ 218 (mầm 5.000 ×, góp 1%), công tắc 218 **đóng**; không chỉ mục xếp hạng | `LiveMigrationTests`, `GameSwitchTests` (218 đóng), `BigSlotSchemaTests` | — |
 | **D3** | `SlotSpinStore` qua `ISlotBonus` (không đổi đường tiền) | `AvengerSpinStoreTests`: vòng 6 viên từng xu, lượt miễn phí từ Free mọi ô, nổ J·W·J·W·J, lịch sử ghi lưới đã phủ; Thần Tài, Thủy Cung, Mini Slot xanh nguyên | vòng 218 không vào ví |
 | **D5** | `AvengerWire` (như `ThuyCungWire`): 1300 `ls` 20, `Js` có `gid`, `fss`; 1302/1307 `sbs` đã phủ, `wls`, `MG`; chỉ nhận đúng 20 dòng (AV9) | Socket thật **MessagePack và JSON**: đăng ký, vòng thưởng, lượt miễn phí, nổ, chơi thử, từ chối (dòng ≠ 20, mức sai, ví thiếu, game đóng) | — |
-| **D6** | REST: lịch sử cược, lịch sử hũ "Nổ Hũ", lịch sử hồ sơ "Avenger" mã `AV`; không xếp hạng | Bài API | — |
+| **D6** | REST: lịch sử cược, lịch sử hũ "Nổ Hũ", lịch sử hồ sơ "Avenger" mã `AG` (chủ dự án đổi từ `AV` 2026-11-07); không xếp hạng | Bài API | — |
 | **D7** | Đối soát, nén: dùng lại lõi họ | Một buổi chơi 218 đối soát sạch; nén không đổi số dư | — |
 | **D8** | Admin: 218 vào trang Mini Slot, ảnh ký hiệu thật, mỗi cột chỉ cho mã cột đó giữ được, đặt Wild thì phủ cả cột, nút nhanh (nổ hũ, Bonus đủ mở vòng, 3 Free, không trúng), auto thua; `AutoLose.tsx`, `Games.tsx` | `tsc --noEmit`, `vite build`; bài admin 218 | — |
 | **D9** | Soát đối kháng 1 vòng; hướng dẫn thử (§17.2); memory; báo lead | Biên bản trong `NHAT-KY` | — |
+
+### 17.2 Thử Avenger như người chơi (cho chủ dự án)
+
+Thử được **sau khi** lead gộp, deploy và mở công tắc 218 (lệnh worker `game-switch 218 open`; trang "Công tắc game" không mở được slot, §15); tới lúc
+đó 218 đóng. Dùng tài khoản thử của chủ dự án; cần gạt
+chỉ chạy khi đăng ký công khai đóng. Lệnh ép đặt ở trang admin **Mini Slot → Avenger → Lệnh cho lượt kế tiếp** (gõ tên đăng nhập, "Đặt ký hiệu",
+bấm nút nhanh, "Đặt lệnh"; hoặc chế độ "Nổ hũ"); mỗi lệnh áp đúng một lượt kế của tài khoản đó.
+
+Luật đã duyệt, tóm tắt:
+- **Dòng:** luôn đủ 20 dòng, **dòng 1 là hàng trên**.
+- **Wild:** Wild hiện ở một ô cuộn 2 hay 4 thì cả cuộn thành Wild.
+- **Nổ hũ:** J · W · J · W · J trên một dòng, một lần mỗi lượt.
+- **Sáu viên đá:** 4 Bonus mở vòng ×1, từ 5 Bonus ×2; mỗi viên 1 / 2 / 3 / 5 / 8 × mức dòng; bảng tổng = hệ số × mức dòng × Σ giá.
+- **Lượt miễn phí:** 3 / 4 / ≥ 5 Free ⇒ 5 / 10 / 20 lượt.
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 1 | Vào Avenger từ sảnh, mức 100, quay vài lượt | Nhãn "20" dòng; ba hũ 500K / 5 tr / 50 tr, hũ 100 nhích 20 mỗi lượt (1% của 2.000); số dư trừ đúng 2.000 một lượt. Lượt nào có Wild ở cuộn 2 / 4 thì cả cột phủ Wild |
+| 2 | Ép "Wild phủ cuộn 2: 5 Khiên dòng 1 (×150)", quay mức 100 | Cột 2 phủ Wild; dòng 1 (hàng trên) sáng, thắng 15.000, cộng hai dòng ×5 (500 mỗi dòng): tổng 16.000. "Lịch Sử Cược" ghi tổng cược 2000, 20 dòng, 3 dòng trúng, tiền 16.000; chi tiết vẽ cả cột Wild |
+| 3 | Ép "4 Bonus (sáu viên đá ×1)", quay, bấm mở **hết** các viên | Mở "Bonus Game"; mỗi viên hiện +(giá × 100); bảng tổng = tổng các viên; số dư tăng đúng bảng tổng. Lần khác để hết 10 s không bấm: bảng tổng và số dư vẫn đủ. Ép "5 Bonus": mỗi viên gấp đôi |
+| 4 | Ép "3 Free (5 lượt miễn phí)", quay, rồi quay tiếp | Được 5 lượt miễn phí; các lượt sau không trừ tiền, vẫn 20 dòng; lịch sử ghi tổng cược 0 |
+| 5 | Ép "Nổ hũ J·W·J·W·J (dòng 1, hàng trên)" (hoặc chế độ "Nổ hũ"), quay | Màn NỔ HŨ đếm tới `mX`; nhận đúng số hũ đang hiện; hũ về mầm |
+| 6 | Bấm chơi thử | Không trừ tiền, không có trong lịch sử; vòng thưởng / nổ hũ của lượt thử chỉ để xem |
+| 7 | Cài đặt → "Lịch Sử Hũ" | Lượt nổ ở bước 5, "Loại" là "Nổ Hũ" |
+| 8 | Hồ sơ → Lịch sử chơi | Dòng "Avenger", mã `#AG…` (chủ dự án đổi từ `AV` 2026-11-07 vì trùng tiền tố với Sun Phụng); lượt miễn phí "Quay miễn phí"; lượt có vòng đá "…, vòng thưởng"; trúng Free "…, +5 lượt miễn phí"; lượt nổ "Kết quả : Nổ Hũ" |
+| 9 | Trang admin Mini Slot, ô Avenger: thử đặt Wild vào một ô cột 2, rồi đặt Khiên lên cột đó | Đặt Wild ⇒ cả cột thành Wild; đặt Khiên ⇒ cột bỏ Wild, hai ô kia thành Hulk. Cột 1/3/5 không nhận Wild; cột 2/4 không nhận Jackpot. Không có ô X2, không có bot |
+| 10 | Admin → Auto thua: đặt Avenger 100%, quay vài lượt, đặt lại 0 | Các lượt đó không trúng gì: không dòng, không vòng đá, không lượt miễn phí, không nổ |
+| 11 | Admin → Đối soát, chạy một lần | Sạch |
+
+Sai ở đâu thì gửi lại số hàng, tên tài khoản, giờ (giờ Việt Nam) và ảnh màn hình. Tật client đã biết của Avenger (chỉ hiển thị, không phải lỗi server):
+hợp đồng §13.10. Ví dụ:
+- Lượt trúng lượt miễn phí, hay lượt có vòng thưởng, không hiện tiền dòng / màn nổ hũ của chính lượt đó; tiền vẫn vào ví.
+- Vào game khi còn lượt miễn phí treo thì lượt đầu hiện như vừa trúng.
+- Ở siêu tốc không có lớp phủ Wild, nhưng cột vẫn hiện ba ô Wild vì server ghi cả cột.

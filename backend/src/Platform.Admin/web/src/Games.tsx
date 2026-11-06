@@ -22,6 +22,7 @@ const GAMES: Record<number, string> = {
   202: 'Kim Cương',
   204: 'Thần Tài',
   205: 'Thủy Cung',
+  218: 'Avenger',
   219: 'Dragon Ball',
   407: 'Sicbo',
   420: 'Baccarat Kim Tài',

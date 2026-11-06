@@ -742,6 +742,8 @@ public sealed partial class LedgerReconciler(
             await CollectXiDachResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.XiDachShortDoubleLossLeftTheWalletEmpty, XiDachShortfallSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGuestsStakeNothing, XiDachGuestsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
 
             // Poker on the cc30 tables (LedgerReconciler.PokerAof.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.PokerHandNetsToItsRake, PokerHandBalancesSql, violations, cancellationToken)

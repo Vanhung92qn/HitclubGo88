@@ -2729,6 +2729,8 @@ export interface XiDachHand {
   stood: boolean
   autoDrawn: boolean
   dealerCount: number | null
+  // A guest's hand (docs/THIET-KE-XI-HOANG-GIA.md section 19): its shown bet - no money; null for a player's.
+  guestBet?: number | null
   total?: number
   label?: string
 }
@@ -2769,6 +2771,7 @@ export interface XiDachTable {
     capacity: number
     owner: { id: number; name: string; username: string } | null
     seated: number
+    guests?: number
     round: XiDachRound | null
     pending: XiDachSetResult | null
   }[]
