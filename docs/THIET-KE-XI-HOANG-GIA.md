@@ -294,11 +294,15 @@ cả hai bộ mã; đột biến "gửi mã sớm", "gửi Cái Đôi trước k
   - Nguồn: năm hàm nén là `CREATE OR REPLACE`, nên bản có **dấu EF cao nhất** được áp sau cùng và thắng. Dựng từ tệp có dấu cao nhất
     **lúc viết**, chỉ thêm nhánh tham chiếu 23 / ký quỹ 66, và ghi tên tệp nguồn trong commit.
     - Ngày 06/11, tệp đó là V251 (`20261106041000`, mang X2 19/62, Keno 21/64, Xèng 22/65). Prompt ghi V201 — đã cũ.
-    - Sun Rồng gộp xong thì tệp đó thành V231 (`20261106061000`).
+    - Sun Rồng gộp xong thì tệp đó thành V231 (`20261106091000`).
+    - ✅ 2026-11-06 H2: V261 (`20261106101000_XiHoangGiaCompaction`) dựng từ V231 sau khi gộp `origin/main` `fc30617`.
   - Mọi hàm hay trigger dùng chung khác cũng theo luật này.
   - Giao dịch của ván: 20 (cược), 21 (quyết toán, chân ròng), 22 (huỷ-hoàn). `report.round_positions` nhánh 422: `staked = stake +
     max(extra_paid − returned, 0)`, ròng = `returned − extra_paid − stake` (ván huỷ: ròng 0) — đúng thứ sổ ghi nợ/ghi có. Lead dựng lại chuỗi
     khi gộp.
+  - Ván kết = 4 (quyết toán), 5 (trống), 6 (huỷ); mốc kết `coalesce(settled_at, voided_at, ends_at)` — ván trống chỉ có `ends_at`, và không
+    có vị thế. Xoá: `xidach_bet`, `xidach_move`, `xidach_hand` → `xidach_round_player` → sổ → ký quỹ 66 → ván.
+  - 🔴 Bảng nào sau này trỏ `game.xidach_round` (J: lệnh set kết quả) phải vào `compact_rounds` trong chính migration của nó.
 - Hũ: không có ⇒ không đụng `HistoryWords.RoundCode`/`JackpotGate`; chỉ thêm `ServiceOf(422)`.
 - `HistoryRounds`/`GameHistory` (lịch sử chơi sảnh): một dòng mỗi ván mỗi người. `game-status` / `game-probe`: đọc `xidach_round`.
   `GameSwitches` thêm 422 (đóng sẵn).
@@ -363,6 +367,7 @@ G. Vá client cards.png (nhánh xihoanggia/client) + e2e client thật (sảnh, 
    → verify: ảnh chụp lá tĩnh + log build sạch; e2e PASS; ghi VA-CLIENT.md.
 H. Đối soát + P7b (V261 từ tệp nén có dấu EF cao nhất lúc viết, §9) + HistoryRounds/GameHistory + game-status
    → verify: đối soát kêu trên dữ liệu sai; nén xong số dư + thống kê không đổi; LedgerCompactionTests/CompactionWorld thêm dòng.
+   ✅ H1 2026-11-06 đối soát (6 phép, 6 bài). ✅ H2 2026-11-06 nén P7b V261 từ V231 (1 bài, 4 đột biến đỏ).
 I. Soát đối kháng 1 vòng (tiền + lá úp) + hướng dẫn thử ngắn cho chủ dự án (chơi như người thật) + bàn giao theo lệnh lead (06/11):
    gộp origin/main vào game/xihoanggia (tệp dùng chung giữ cả hai bên, thứ tự của main trước) → build cả solution → chạy lại test của làn
    → đẩy origin game/xihoanggia → SendMessage "Prompt Game": commit, số bài test, đột biến, tệp dùng chung đã chạm.

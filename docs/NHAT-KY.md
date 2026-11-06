@@ -5,6 +5,38 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước H2: gộp `origin/main` + nén P7b (V261 dựng từ V231)
+
+- **Gộp `origin/main` `fc30617`** vào `game/xihoanggia` (`f22976b`): Sun Rồng, Thủy Cung, hũ Keno đã lên main. Xung đột chỉ ở tệp dùng chung,
+  giữ cả hai bên, của main trước: `ReconciliationReport.cs` (phép kiểm Sun Rồng rồi Xì Dách ở cuối), `LiveMigrationTests.cs` (`XiHoangGia` sau
+  `SunRongJackpot`), `CLAUDE.md`, `docs/README.md`; nhật ký giữ mục của làn ở trên (mới nhất trên cùng), của main bên dưới. Build cả solution
+  sạch; 35 bài PG của làn xanh sau gộp.
+- **Việc:** `V261_xihoanggia_compaction.sql` + EF `20261106101000_XiHoangGiaCompaction`. **Nguồn: V231** (`20261106091000`, Sun Rồng — tệp
+  nén có dấu EF cao nhất trên main lúc viết, đã mang Xèng V251, X2 + lượt quay V221, Keno V241, Aviator V201, Blackjack V161). Năm hàm chép
+  nguyên văn bằng kịch bản (mỗi điểm neo khớp đúng một lần; `diff` với V231 chỉ có dòng thêm + 5 dòng nối thêm loại 23/ký quỹ 66), thêm nhánh
+  Xì Dách cạnh Sun Rồng:
+  - `report.round_positions` 422: đã quyết toán 4 ⇒ `staked = stake + max(extra_paid − returned, 0)`, ròng = `returned − extra_paid − stake`;
+    huỷ 6 ⇒ hoàn stake, ròng 0; ván trống 5 không có vị thế (không ai có cược chính thì không ai cược được gì: cược đôi cần cược chính, đánh
+    biên cần cược chính của người bị đánh).
+  - `compactable_rounds` / `overdue_rounds`: ván 4, 5, 6; mốc kết = `coalesce(settled_at, voided_at, ends_at)` (ván trống không có
+    `settled_at`/`voided_at`); giữ ván mới nhất của mỗi game (`gn` từ sequence chung, không đánh số lại).
+  - `compact_rounds`: loại 23, ký quỹ 66, đếm rồi xoá `xidach_bet`, `xidach_move`, `xidach_hand` → `xidach_round_player` (cược trỏ vị thế) →
+    sổ → ký quỹ → ván. `sweep_orphan_escrows`: ký quỹ 66 rỗng của ván không còn.
+  - Chỉ mục `ix_xidach_round_ended`; `ledger_compactor` đọc + xoá 5 bảng của ván; `admin_board_reader` đọc ván + vị thế.
+  - C#: `LedgerCompactor` thêm `(XiDachRound, "xidach")`; `LedgerReconciler.Compaction.cs` thêm giao dịch mồ côi tham chiếu 23 + ký quỹ 66
+    mồ côi (hai chỗ) + tên "Xì Dách" (một dòng `CASE` dài — sửa trong dòng, không thêm được dòng).
+- **Test:** `XiDachCompactionTests` (PG thật): ván 3 người có rút/dằn + đôi + Cái Đôi + đánh biên, ván nhà cái Xì Bàng có ví thiếu (chân âm)
+  và ví thừa (chân dương), ván huỷ, ván trống, ván mới nhất ở bàn khác ⇒ nén 4 ván, xoá đúng 4/6/10/5/4 dòng (ván/vị thế/cược/tay/nước), số dư
+  và lifetime không đổi một xu, ván mới nhất còn nguyên giao dịch + ký quỹ, đối soát sạch. Lifetime ghim công thức: ví thiếu = `13000` staked,
+  `13000` lost. `CompactionWorld` thêm 4 bảng vào `AgeAsync` + ký quỹ 66 vào `BalancesAsync`; `LiveMigrationTests` 11/11; `XengCompactionTests`,
+  `CompactionGuardTests` vẫn xanh.
+- **Đột biến (4, đều ĐỎ, đã khôi phục):** `staked` bỏ chân ghi nợ; ròng bỏ `extra_paid`; bỏ đếm/xoá `xidach_move` (khoá ngoại chặn xoá ván);
+  ván trống không được nén.
+- **Cạm bẫy cho J (V262):** bảng mới nào trỏ `game.xidach_round` (vd. lệnh set kết quả) phải được thêm vào `compact_rounds` (đếm + xoá trước
+  ván) trong chính migration đó, hoặc không đặt khoá ngoại tới ván — nếu không, nén sẽ vỡ ở bước xoá ván (LDG08 không bắt, khoá ngoại bắt).
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước H1: đối soát
 
 - **Việc:** `LedgerReconciler.XiDach.cs` + 6 phép kiểm ở CUỐI `ReconciliationCheck` (tệp dùng chung) + 1 khối trong `LedgerReconciler.cs` (sau Keno):

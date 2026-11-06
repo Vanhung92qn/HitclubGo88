@@ -1,0 +1,128 @@
+using System.Globalization;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.XiDach;
+using Platform.Infrastructure.Ledger.Compaction;
+using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.TaiXiu;
+using Platform.Ledger.Tests.XiDach;
+using static Platform.Ledger.Tests.XiDach.XiDachWorld;
+
+namespace Platform.Ledger.Tests.Compaction;
+
+/// <summary>
+/// Xì Dách's rounds in the ledger compaction and the statistics (V261, docs/THIET-KE-XI-HOANG-GIA.md §9): over 30 days they go whole —
+/// their bets, moves, hands, positions, every ledger transaction that names them and their escrow — and the game's newest is kept. A
+/// double loss nets with what came back into one leg on the main account, a debit when it asks more: the statistics count that debit as
+/// staked, so not one balance moves and not one player's lifetime changes by a coin when the detail goes.
+/// </summary>
+public sealed class XiDachCompactionTests(PostgresFixture fixture)
+{
+    private static readonly TimeSpan Forty = TimeSpan.FromDays(40);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Xi_Dach_rounds_over_thirty_days_go_whole_and_no_balance_or_lifetime_moves()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var xiDach = await CreateAsync(db, Ct);
+        var lease = await xiDach.LeaseAsync(cancellationToken: Ct);
+        var table = await xiDach.PublicTableAsync(cancellationToken: Ct);
+
+        // Three players, a draw and three stands (moves), a pair, the dealer's pair and a cross bet: settled.
+        var a = await xiDach.SeatedAsync(table, 100_000, Ct);
+        var b = await xiDach.SeatedAsync(table, 100_000, Ct);
+        var c = await xiDach.SeatedAsync(table, 100_000, Ct);
+        var played = await xiDach.BettingAsync(lease, table, Ct);
+        await xiDach.BetAsync(played, table, a, Command(), MainBet(10_000), PlayerPair(1_000), DealerPair(1_000));
+        await xiDach.BetAsync(played, table, b, Command(), MainBet(20_000));
+        await xiDach.BetAsync(played, table, c, Command(), MainBet(5_000), Cross(a, 2_000));
+        var deck = new ScriptedDeck("8B", "MH", "9C", "9B", "8C", "7R", "5H", "6R", "2C", "4H");
+        await xiDach.DealAsync(lease, played, deck, Ct);
+        await xiDach.DrawingAsync(played, Ct);
+        Assert.Equal(XiDachAnswer.Done, await xiDach.Store.DrawAsync(played, c.Id, 0, Command(), deck, Ct));
+        foreach (var player in new[] { a, b, c })
+        {
+            Assert.Equal(XiDachAnswer.Done, await xiDach.Store.StandAsync(played, player.Id, Command(), Ct));
+        }
+
+        await xiDach.PlanAsync(lease, played, deck, Ct);
+        await xiDach.SettleAsync(lease, played, Ct);
+        await xiDach.ShiftAsync(played, TimeSpan.FromMinutes(5), Ct);
+
+        // The dealer's Xì Bàng takes two hands twice: the short wallet holds 3,000 of the 10,000 asked on top — its leg a debit; the rich
+        // one's pair of the dealer pays 16 × 1,000, more than its double loss asks — its leg a credit.
+        var shortOne = await xiDach.SeatedAsync(table, 25_000, Ct);
+        var rich = await xiDach.SeatedAsync(table, 100_000, Ct);
+        var doubled = await xiDach.BettingAsync(lease, table, Ct);
+        await xiDach.BetAsync(doubled, table, shortOne, Command(), MainBet(10_000));
+        await xiDach.BetAsync(doubled, table, rich, Command(), MainBet(10_000), DealerPair(1_000));
+        await db.Ledger.PostAsync(
+            LedgerCommand.Create(IdempotencyKey.From("test:xidach:compaction:spent"), TransactionKind.Transfer, [new Posting(shortOne.Main, -12_000), new Posting(a.Main, 12_000)]),
+            Ct);
+        deck = new ScriptedDeck("9C", "MH", "AB", "7R", "8R", "AR");
+        await xiDach.DealAsync(lease, doubled, deck, Ct);
+        await xiDach.PlanAsync(lease, doubled, deck, Ct);
+        await xiDach.SettleAsync(lease, doubled, Ct);
+        await xiDach.ShiftAsync(doubled, TimeSpan.FromMinutes(5), Ct);
+        Assert.Equal(0, await xiDach.BalanceAsync(shortOne.Main, Ct));
+
+        // A refunded round, then one nobody staked.
+        var voided = await xiDach.BettingAsync(lease, table, Ct);
+        await xiDach.BetAsync(voided, table, rich, Command(), MainBet(5_000));
+        Assert.True(await xiDach.Store.VoidAsync(lease, voided, Ct));
+        await xiDach.ShiftAsync(voided, TimeSpan.FromMinutes(5), Ct);
+        var empty = await xiDach.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachDealOutcome.Empty, await xiDach.DealAsync(lease, empty, new ScriptedDeck(), Ct));
+        await xiDach.ShiftAsync(empty, TimeSpan.FromMinutes(5), Ct);
+
+        // The newest, at another table (100,000 a hand, 200,000 to sit): settled, and kept.
+        var other = await xiDach.PublicTableAsync(2, Ct);
+        var lucky = await xiDach.SeatedAsync(other, 1_000_000, Ct);
+        var unlucky = await xiDach.SeatedAsync(other, 1_000_000, Ct);
+        var newest = await xiDach.BettingAsync(lease, other, Ct);
+        await xiDach.BetAsync(newest, other, lucky, Command(), MainBet(100_000));
+        await xiDach.BetAsync(newest, other, unlucky, Command(), MainBet(100_000));
+        deck = new ScriptedDeck("AB", "MH", "9B", "AC", "8R", "6R", "5H");
+        await xiDach.DealAsync(lease, newest, deck, Ct);
+        await xiDach.PlanAsync(lease, newest, deck, Ct);
+        await xiDach.SettleAsync(lease, newest, Ct);
+        Assert.Equal("4,4,6,5,4", await db.ScalarAsync<string>("SELECT string_agg(status::text, ',' ORDER BY id) FROM game.xidach_round"));
+
+        var balances = await world.BalancesAsync();
+        var lifetimes = await world.LifetimesAsync();
+        // The statistics count the short wallet's debit leg as staked: 10,000 on its hand, 3,000 more its double loss took.
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"{shortOne.Id} 422 1 0 13000 0 0 0 13000 0 0"), lifetimes);
+        // The rich one: 11,000 staked, 6,000 back (16,000 - the 10,000 asked on top); 5,000 staked on the refunded round, 5,000 back.
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"{rich.Id} 422 1 1 16000 5000 0 0 5000 0 0"), lifetimes);
+        await world.AgeAsync(Forty);
+
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        var compacted = summary.Compacted.Single(kind => kind.ReferenceKind == LedgerReferenceKind.XiDachRound);
+        Assert.Equal("xidach", compacted.Game);
+        Assert.Equal(4L, compacted.Rounds);
+        Assert.Equal(4L, compacted.RowsDeleted["game.xidach_round"]);
+        Assert.Equal(6L, compacted.RowsDeleted["game.xidach_round_player"]);
+        Assert.Equal(10L, compacted.RowsDeleted["game.xidach_bet"]);
+        Assert.Equal(5L, compacted.RowsDeleted["game.xidach_hand"]);
+        Assert.Equal(4L, compacted.RowsDeleted["game.xidach_move"]);
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(lifetimes, await world.LifetimesAsync());
+
+        // Only the newest round is left, with its own transactions and escrow; nothing of the four compacted.
+        Assert.Equal(newest, await db.ScalarAsync<long>("SELECT string_agg(id::text, ',')::bigint FROM game.xidach_round"));
+        Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
+            SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.XiDachRound} AND reference_id <> {newest}
+            """)));
+        Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
+            SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.XiDachRoundEscrow} AND owner_id IN ({played}, {doubled}, {voided}, {empty})
+            """)));
+        Assert.Equal(1L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
+            SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.XiDachRoundEscrow} AND owner_id = {newest}
+            """)));
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+    }
+}

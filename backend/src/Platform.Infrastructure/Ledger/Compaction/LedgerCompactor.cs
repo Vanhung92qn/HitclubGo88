@@ -65,6 +65,7 @@ public sealed partial class LedgerCompactor(
         (LedgerReferenceKind.XengRound, "xeng"),
         (LedgerReferenceKind.KenoRound, "keno"),
         (LedgerReferenceKind.SlotGamble, "x2"),
+        (LedgerReferenceKind.XiDachRound, "xidach"),
     ];
 
     /// <summary>Candidates a batch is cut from, in the order they ended.</summary>
