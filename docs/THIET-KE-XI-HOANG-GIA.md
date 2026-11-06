@@ -408,7 +408,7 @@ J. Admin: set kết quả + auto thua (V262, hàm definer thuộc vai trò NOLOG
          kế hoạch rút cho tay không có lượt sau khi nhà cái xì lúc chia — đã sửa + bài + đột biến. Soát đối kháng: 0 nghiêm trọng / cao /
          vừa; 4 nhẹ (F1–F4) đã sửa, 5 đột biến đỏ.
 --- giai đoạn 3 (nếu chủ dự án duyệt Q21) ---
-K. Bàn ảo + chat khách + Vinh danh ảo.
+K. Bàn ảo + chat khách + Vinh danh ảo — thiết kế §19 (ĐỀ XUẤT, chờ duyệt Q23–Q29); các bước K1–K6 ở §19.7.
 ```
 Sau mỗi bước: test của phần mình (tuần tự), `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, commit, đẩy `origin game/xihoanggia`. Không gộp `main`,
 không deploy, không mở công tắc, không phát hành client — việc của lead.
@@ -607,3 +607,154 @@ Khuôn: Sicbo admin (V300/V301 — lần khoá có savepoint, hàm ghi của `re
 - Người chơi thật của các ván đang chạy (số dư, lãi lỗ đời, IP — khuôn Sicbo).
 - 20 lệnh gần nhất (chờ / đã áp — đạt hay không, lý do / huỷ), 60 ván đã quyết toán (bàn, lá nhà cái, nhà cái ±, "đã chỉnh: set | auto").
 - `AutoLose.tsx`: thêm 422. Không có bảng lãi lỗ theo kỳ (chỉ Sicbo / Trên Dưới có; "Báo cáo & P&L" chung đã có số theo game).
+
+## 19. Giai đoạn 3 — bàn ảo, chat khách, Vinh danh ảo (bước K) — ĐỀ XUẤT, CHỜ DUYỆT
+
+Q21 đã duyệt hướng: "khách nhận **bài thật** từ bộ bài của ván (đánh biên vào khách có nghĩa, trả bằng xu thật), tiền khách chỉ hiển thị".
+Mục này là thiết kế cụ thể và các câu hỏi còn lại. Chưa viết mã nào cho tới khi chủ dự án duyệt (CLAUDE.md §6). Dấu migration từ
+`20261106162000` (lead cấp).
+
+### 19.1 Khác mọi bàn ảo đã có ở đâu — vì sao cần duyệt riêng
+- Các bàn ảo hiện có (Baccarat, Sicbo, Aviator, Rồng Hổ…) để khách **chỉ hiển thị**: 0 dòng DB, 0 sổ cái. Đây là
+  THIET-KE-BOT-CHUNG quy tắc 3: "Game có ghế: khách hoàn toàn ảo — 0 dòng DB/sổ cái". Khách "chung" ván thật nhưng không cầm lá
+  riêng; kế hoạch của khách là hàm thuần của số ván, mỗi host tự vẽ.
+- Xì Hoàng Gia rút dần từ **một** bộ 52 lá mỗi ván (Q18). Lá khách cầm **phải được ghi**, vì bốn lẽ:
+  - lá sau phải rút đúng từ phần bài còn lại;
+  - mọi host phải kể giống nhau;
+  - nhà cái phải chơi với đủ các tay;
+  - quyết toán đánh biên phải đọc được hai lá đầu của khách.
+
+  ⇒ **Tay khách là dòng DB** (`xidach_hand`). Đây là **ngoại lệ có chủ đích** với vế "0 dòng DB" của quy tắc 3. Vế "0 sổ cái" giữ
+  nguyên tuyệt đối. Duyệt K tức là duyệt ngoại lệ này (Q23). Sau khi duyệt, BOT-CHUNG thêm một dòng ghi ngoại lệ.
+- Không có cách nào có "bài thật" mà không ghi:
+  - lá rút từ một bộ riêng sẽ trùng lá thật trên bàn (hai lá A♠ cùng lúc);
+  - lá không ghi thì mỗi host vẽ một kiểu.
+
+### 19.2 Hai phương án
+
+| | A — khách cầm bài thật (đề xuất, đúng Q21) | C — không khách ngồi ghế |
+|---|---|---|
+| Ghế | 1–3 khách ngồi bàn chung khi bàn có người thật | chỉ người thật |
+| Bài | lá thật từ bộ của ván, ghi DB; nhà cái chơi với cả tay khách | — |
+| Đánh biên vào khách | được, bằng xu thật, theo Con Đôi của khách | — |
+| Chat, Vinh danh ảo | có (khuôn Baccarat) | có (chat từ tên đám đông "đứng xem") |
+| Dòng DB thêm | ghế khách, cược hiển thị, tay và nước của khách | 0 |
+| Sổ cái | 0 dòng cho khách | 0 |
+| Công | 6 bước; chạm luật quyết toán thuần, kho ván, người lái, người kể | 3 bước |
+
+### 19.3 Thiết kế A
+
+**Ai ngồi, khi nào** (chỉ bàn chung; bàn solo không có khách)
+- Khách chỉ ngồi khi bàn có ≥ 1 người thật ngồi. Khác Baccarat ở chỗ: mỗi ván có khách là một lần chia thật, có dòng DB, nên không chia
+  cho bàn không ai xem. Người thật rời hết ⇒ khách rời trước ván sau.
+- Số khách: 1–3, luôn chừa ≥ 1 ghế trống cho người mới (bàn 5 ghế, Q12). Số khách đổi theo giờ (`BotAudience.OfDay`).
+- Thời gian ở lại do `CrowdNames` quyết: công dụng `Seats` của 422, `StayMinutes` 10 ≈ 9 ván. Tên dùng dòng
+  `Crowd__Uses__422__Seats__*` trong compose, ship cùng lần với công tắc bàn ảo.
+- Phần mã phải đổi để thêm 422 vào hệ tên đám đông:
+  - thêm 422 vào `BotAudience.Peak`;
+  - sửa `CrowdComposeTests`;
+  - không cần migration.
+
+  Lúc deploy, một phần tên của 427/501/506/507/508 bị xếp lại một lần (vì chỗ ngồi chia theo thứ tự gid).
+- Người lái (giữ lease) xếp khách vào và cho khách rời ở đầu mỗi ván, ghi `game.xidach_guest` ⇒ mọi host đọc cùng một danh sách.
+
+**Cược và ví hiển thị**
+- Khách cược tụ chính trong pha 4, khoảng 85 % số ván. Mức cược 1–20 × mức bàn, làm tròn theo mức bàn.
+- Lịch cược ghi một lần lúc mở ván, mỗi cược có giờ hiện riêng (2–12 s sau khi mở cược). Người kể chỉ cho thấy một cược khi tới giờ của
+  nó (như mọi việc trong `XiDachTimeline`).
+- Ví hiển thị rải log theo hạng bàn:
+
+  | Hạng bàn | Ví hiển thị |
+  |---|---|
+  | 1K | 2–20 tr |
+  | 100K | 50–500 tr |
+  | 1M | 500 tr–5 tỷ |
+
+  Ví cộng/trừ theo kết quả hiển thị. Ví xuống dưới 10 × mức bàn ⇒ khách rời bàn.
+- Khách **không** cược cửa phụ và **không** đánh biên vào ai (Q27). Nhờ vậy "đánh biên vào mình" trên màn hình người chơi luôn là tiền
+  thật.
+- Cược hiển thị ghi vào `game.xidach_guest_bet`: không vị thế, không `xidach_bet`, không ký quỹ, không có cột nào sổ cái đọc.
+
+**Bài thật**
+- Lúc chia: tay khách (hand 0) vào `keys` cùng người thật, cùng thứ tự (theo id), rút đều từ cùng một bộ — y như có thêm một người.
+- Pha 7 (25 s):
+  - Não khách quyết rút/dằn chỉ từ **tay mình và số lá của người khác** (CLAUDE.md quy tắc 17): rút khi < 15; ở 15 rút với xác suất
+    1/2; ≥ 16 thì dằn.
+  - Nhịp 2–7 s mỗi quyết định. Còn 6 s mà tay vẫn < 16 thì tự rút như chống non.
+  - Người lái ghi nước của khách vào `xidach_move` (mã lệnh `g…`), dưới khoá bàn, qua cùng hàm rút/dằn của người.
+- Kế hoạch nhà cái: khách là tay như mọi tay (nhà cái thật cũng thấy khách) ⇒ `DealerPlan` gồm cả tay khách, và nhà cái xét khách theo
+  cùng nhịp như xét người. Hệ quả: lá nhà cái rút phụ thuộc cả tay khách, đúng như khi có thêm người thật ngồi.
+- Quyết toán: luật thuần nhận tay khách như một **tay không tiền** (chỉ có lá và số lá nhà cái để so, không có tụ chính).
+  - Kết quả của khách chỉ để kể (đổi ví hiển thị), không vào tiền của ai.
+  - Đánh biên vào khách trả theo Con Đôi của tay khách, như đánh biên vào người.
+- Người thật ngồi xem mà không ai cược tiền thật, chỉ khách cược: xem Q25.
+- Cần gạt của giai đoạn 2:
+  - lá khách tính là lá đã ra, như lá người;
+  - set kết quả và chiến lược nhà cái tính cả tay khách;
+  - auto thua tính `HouseNet` bằng tiền thật: tay khách 0 đồng, riêng đánh biên vào khách thì có tiền.
+
+**Chat và Vinh danh ảo** (khuôn `BaccaratBotChatter` / `BaccaratVirtualTop`)
+- `XiDachBotChatter`: khách đang ngồi nói ở bàn của host mình (`chat-message` dạng "id:::text", kênh `/p-<bàn>`, vào lịch sử chat của
+  bàn).
+  - Trần 20 dòng/phút/host, burst 5; mỗi dòng ≤ 40 ký tự.
+  - Loại câu: gọi lúc cược, phản ứng theo kết quả (non, quắc, xì bàng, ngũ linh…), câu vu vơ — lời viết riêng cho Xì Dách.
+- `XiDachVirtualTop`: `getTopWinnersInfo` của 3966 trộn 20 người đua (`Racers`) với người thắng thật. Hàm thuần theo ngày và giờ;
+  người đứng đầu 300 tr–1 tỷ, người thứ k ≈ người đầu × k^-1,2.
+- Công tắc `XiDach:Bots:Enabled` / `ChatEnabled` / `ChatPerMinute` / `VirtualTopEnabled`: mặc định tắt, compose bật.
+
+### 19.4 Lược đồ — V264 (dấu `20261106162000`)
+- `game.xidach_guest` — khách đang ở bàn:
+  - các cột `table_id`, `player_id` (→ `identity.player`; trigger khẳng định kind = 3), `joined_at`, `left_at`, `wallet_shown`
+    (0 … 2^53−1);
+  - mỗi khách chỉ ở một bàn một lúc (chỉ mục duy nhất);
+  - mỗi bàn tối đa 3 khách đang ngồi.
+- `game.xidach_guest_bet` — khoá chính `(round_id, player_id)`, cột `amount` (cược hiển thị), `shown_at`. Chỉ chèn được khi ván đang cược
+  (trigger như của `xidach_bet`).
+- 🔴 Ràng buộc "kind 3 không bao giờ có tiền ở Xì Hoàng Gia":
+  - trigger trên `xidach_round_player` và `xidach_bet` từ chối `player_id` kind 3;
+  - kho kiểm thêm: đích đánh biên chỉ là người đang ngồi hoặc khách của chính ván đó.
+- `xidach_hand` / `xidach_move`: không đổi (đã có FK tới `identity.player`).
+- Nén P7b (V261 dựng trên V291): tay khách không mang tiền; phải kiểm lại chuỗi nén vẫn đúng.
+- Đối soát thêm hai phép:
+  - tiền của ván không đổi khi bỏ tay khách đi;
+  - đánh biên vào khách trả đúng theo đôi của khách.
+
+### 19.5 An toàn
+- 🔴 Lá úp: với mọi người thật, tay khách là "người khác" — mã lá không lên dây trước khi lật. Kiểm như bài `Two_players…`, có cả khách.
+- 🔴 Tiền: 0 bút toán cho danh tính kind 3, giữ bằng ràng buộc + bài test + e2e "0 dòng sổ cho khách". Đánh biên vào khách giữ ký quỹ
+  lúc cược và trả trong **một** giao dịch quyết toán như mọi ván.
+- Phanh hỏng thì đóng: thiếu cấu hình tên, công tắc tắt, hay người lái khách gặp lỗi ⇒ bàn chạy như hôm nay, không có khách. Khách
+  không bao giờ chặn ván của người thật.
+- Tải: mỗi ván có khách thêm ≤ 3 tay, ≤ 15 nước, ≤ 3 cược hiển thị; có 6 bàn chung.
+
+### 19.6 Câu hỏi cho chủ dự án (đề xuất ở cột giữa — trả lời "duyệt theo đề xuất" là đủ)
+
+| # | Câu hỏi | Đề xuất | Lựa chọn khác |
+|---|---|---|---|
+| Q23 | Phương án | **A** — khách cầm bài thật; ngoại lệ vế "0 dòng DB" của BOT-CHUNG quy tắc 3 (vẫn 0 sổ cái) | C — không khách ngồi ghế, chỉ chat + Vinh danh ảo |
+| Q24 | Khi nào khách ngồi | chỉ khi bàn có ≥ 1 người thật; 1–3 khách, chừa ≥ 1 ghế | luôn có khách, kể cả bàn trống |
+| Q25 | Người thật ngồi xem, không cược | **vẫn chia** cho khách (bàn trông có người chơi); ván không tiền thật đóng mà không ghi giao dịch sổ | không chia (như hôm nay: ván trống); khách chỉ ngồi |
+| Q26 | Tiền khách | cược 1–20 × mức bàn, ~85 % số ván; ví 2–20 tr / 50–500 tr / 500 tr–5 tỷ theo hạng bàn | số khác |
+| Q27 | Cửa phụ, đánh biên của khách | **không** | khách cược cả Cái Đôi / Con Đôi (chỉ hiển thị) |
+| Q28 | Não khách | rút < 15; ở 15 rút xác suất 1/2; ≥ 16 dằn; nhịp 2–7 s; 6 s cuối còn < 16 thì tự rút | ngưỡng khác |
+| Q29 | Chat, Vinh danh ảo | như Baccarat: 20 dòng/phút/host, 20 người đua, người đầu 300 tr–1 tỷ | số khác |
+
+### 19.7 Plan (sau khi duyệt) — mỗi bước: việc → verify (hiện vật) + đột biến
+```
+K1. Luật thuần: tay không tiền trong Settlement / DealerPlan / AutoLose / cần gạt; não khách.
+    → verify: đánh biên vào khách trả theo đôi của khách; tiền ván không đổi khi thêm/bỏ tay khách; nhà cái chơi với cả khách;
+      não chỉ nhận góc nhìn người chơi. Đột biến: tay khách lọt vào tiền; đánh biên đọc nhầm tay.
+K2. V264 + kho ván: ghế khách, cược hiển thị, chia cho khách, nước của khách qua người lái, đánh biên vào khách, quyết toán
+    (+ ván không tiền nếu Q25 chọn "vẫn chia").
+    → verify trên PG thật: 0 bút toán kind 3; ràng buộc kind 3 chặn vị thế/cược (đột biến bỏ trigger ⇒ đỏ); ván có khách quyết toán
+      khớp sổ; đánh biên vào khách trả đúng.
+K3. Người lái + CrowdNames (422 vào BotAudience, Crowd:Uses:422).
+    → verify: khách vào/ra đúng Q24; nhiều host đọc cùng một danh sách.
+K4. Người kể: khách trong ps / psc / danh sách bàn, ví hiển thị, lá úp.
+    → verify: bài gateway hai người + khách; mã lá khách không lên dây trước khi lật (đột biến lộ lá ⇒ đỏ).
+K5. Chat + Vinh danh ảo (khuôn Baccarat).
+    → verify: bài nhịp, trần dòng/phút, top thuần theo giờ.
+K6. Client thật (e2e: bàn chung có khách, đánh biên vào khách, tiền khớp DB, 0 dòng sổ cho khách) + soát đối kháng 1 vòng (đường tiền)
+    + hướng dẫn thử (§17) + bàn giao lead: dòng compose `XiDach__Bots__*` và `Crowd__Uses__422__*` ship cùng nhau; BOT-CHUNG thêm dòng
+    ngoại lệ.
+```

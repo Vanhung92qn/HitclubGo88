@@ -218,6 +218,35 @@ Mục mới nhất ở trên cùng.
 - **Không phát hành client**: bundle `cc30-natra-9929` đã có trong client hiện hành; J không có vá client.
 - **Còn lại:** chủ thử Na Tra rồi mở 421; thử trang admin Xì Hoàng Gia (§17 mục 7–8, auto thua 422 mặc định 0 %); làn Xì Hoàng Gia chẩn đoán bài `A_solo_round` chập chờn (giờ 422 đã mở nên ưu tiên hơn).
 
+## 2026-11-06 — Xì Hoàng Gia: bài gateway solo hỏng ngẫu nhiên (ván xì lúc chia không có lượt, khoảng 1/10) — bài làm như client + bài chia sẵn tái hiện
+
+- Lead báo (cây đã gộp `5ad2f34`): `XiDachGatewayTests.A_solo_round…:83` đỏ 1/5 lần — `state-updated` trả lời "s-1" có isStand "0".
+- **Nguyên nhân**: ván có xì lúc chia ở một bên (Xì Dách/Xì Bàng của nhà cái hoặc của tay người chơi; mỗi bên ≈ 5,3%, gộp ≈ 10%) ⇒ mọi tay
+  xong lúc chia (R6, Q5): `turn_hand` rỗng, pha 7 chỉ 5 s (`NaturalDraw`), khung không mời `dc`/`sdc`. Bài gửi "Dằn" vô điều kiện ⇒ kho từ chối
+  (`NotYourTurn`), phiên trả trạng thái thật ⇒ isStand "0".
+- **Quyết định: server đúng, bài sai — không đổi mã server.** Client chỉ hiện nút Rút/Dằn khi `ac` có `dc`/`sdc`
+  (`GameWriterPublicTable3966.ts:438-447`, `GameDirector3966.ts:542-543`) ⇒ client thật không gửi lệnh đó ở ván xì; một lần chạm trễ (lượt vừa
+  hết) được trả `state-updated` có `cId` mang trạng thái thật, đúng hợp đồng (HOP-DONG-XI-HOANG-GIA, dòng `client-stop-draw-card-request`, GS:702-708).
+- **Lỗi ẩn thứ hai cùng bài** (bị dòng 83 che): khẳng định 🔴 "trước pha 8 không khung nào có mã lá nhà cái" sai khi nhà cái xì — R6 lật nhà cái
+  ngay đầu pha 7 (`XiDachTimeline.Of`; THIET-KE "Nhà cái Xì Bàng / Xì Dách lúc chia").
+- **Tái hiện chắc chắn** — `DealtFirst`: nguồn lá của host với các lá chia đầu theo kịch bản (thứ tự kho rút: lá 1 của tay, lá 1 nhà cái, lá 2
+  của tay, lá 2 nhà cái), sau đó RNG mật mã; tiêm bằng `ConfigureTestServices`. Bài CŨ trên ván chia sẵn: nhà cái A♣ K♥ ⇒ đỏ ở dòng dằn
+  (Expected "1" / Actual "0" — đúng log của lead); tay người chơi A♠ K♦ ⇒ đỏ cùng chỗ; nhà cái xì mà không dằn ⇒ đỏ ở khẳng định 🔴 (`"AC,KH"`
+  ở khung pha 7, 1/2 khung).
+- **Sửa (chỉ bài test)**:
+  - Bài solo làm như client: đọc ván từ DB, xét xì bằng luật (`NaturalsAsync`); khung pha 7 mời `dc`/`sdc` ⇔ không bên nào xì; chỉ dằn khi được
+    mời; mốc lật nhà cái = pha 7 nếu nhà cái xì, pha 8 nếu không.
+  - Bài mới `A_solo_round_dealt_a_dealers_natural_offers_no_turn_and_answers_a_stand_with_the_state_as_it_is` (chia sẵn 10♠ 8♦ / A♣ K♥): pha 7
+    không mời rút/dằn, nhà cái lật + tay "thua" (−10.000) ngay đầu pha 7; "Dằn" vẫn gửi ⇒ trạng thái như cũ + 0 dòng `xidach_move`; ván tự kết thúc,
+    ví −10.000 đúng; tay và nhà cái giữ 2 lá; trước pha 7 không khung nào có mã lá nhà cái.
+- Kiểm: bài solo đã sửa xanh trên bốn ván (RNG thật, nhà cái xì, người chơi xì, ván thường) + bài mới + bài hai người: **6/6**. Đột biến (bài mới
+  ĐỎ, rồi khôi phục): nhà cái xì vẫn cho lượt (`playable` bỏ điều kiện xì nhà cái); lật nhà cái xì ngay lúc chia (pha 6 — lá úp).
+- Cạm bẫy: bài đầu–cuối trên RNG thật phải làm như client — chỉ gửi lệnh khi khung mời (`ac`), và khẳng định "lúc nào lộ bài" theo luật (R6), không
+  theo một pha cố định. Nhánh hiếm (≈ 10%) cần bài chia sẵn riêng, nếu không nó chỉ hiện ra như "hỏng ngẫu nhiên". `playRound` của e2e cũng gọi
+  thẳng hàm của nút "Dằn" ở ván xì nhưng không khẳng định kết quả dằn ⇒ không hỏng; để nguyên.
+
+---
+
 ## 2026-11-06 — Slot cc30: gộp `origin/main` `609b7a8` (Xì Hoàng Gia V260–V261, chỉnh cầu Sicbo V300–V301); V281 dựng lại trên V261 — bàn giao Na Tra
 
 - **Xung đột:** 13 tệp, mọi chỗ là "cả hai cùng thêm": giữ phía main trước, phía làn sau (theo dấu migration). Hai kiểu bẫy:

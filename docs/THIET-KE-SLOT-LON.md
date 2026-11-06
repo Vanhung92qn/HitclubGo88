@@ -492,7 +492,7 @@ là quyết định** (duyệt 2026-11-06):
   Kiểm socket thật cả MessagePack và JSON.
 - **Migration**: ba hũ 218 (mầm 5.000 ×, góp 1%), công tắc 218 **đóng**; không chỉ mục xếp hạng (AV13). Số V và dấu EF do lead cấp (dải V223–V229 của làn,
   V223 đã dùng cho Thủy Cung; so dấu với `origin/main` trước khi tạo).
-- **REST, đối soát, nén, lịch sử hồ sơ**: dùng lại tầng họ; thêm nhánh 218 ("Avenger", `AV`).
+- **REST, đối soát, nén, lịch sử hồ sơ**: dùng lại tầng họ; thêm nhánh 218 ("Avenger", `AG` — chủ dự án chọn 2026-11-07, `AV` trùng Sun Phụng).
 - **Admin**: AV14.
 - **Đột biến gợi ý** (chỉ mã tiền / luật mới): bỏ phủ cột ⇒ đỏ; Wild thay Free ⇒ đỏ; nổ hũ hai lần một lượt ⇒ đỏ; `m` bỏ `rate` ⇒ đỏ; vật thứ 7 ⇒ đỏ.
 
@@ -504,7 +504,7 @@ là quyết định** (duyệt 2026-11-06):
 | **D2** | V224: ba hũ 218 (mầm 5.000 ×, góp 1%), công tắc 218 **đóng**; không chỉ mục xếp hạng | `LiveMigrationTests`, `GameSwitchTests` (218 đóng), `BigSlotSchemaTests` | — |
 | **D3** | `SlotSpinStore` qua `ISlotBonus` (không đổi đường tiền) | `AvengerSpinStoreTests`: vòng 6 viên từng xu, lượt miễn phí từ Free mọi ô, nổ J·W·J·W·J, lịch sử ghi lưới đã phủ; Thần Tài, Thủy Cung, Mini Slot xanh nguyên | vòng 218 không vào ví |
 | **D5** | `AvengerWire` (như `ThuyCungWire`): 1300 `ls` 20, `Js` có `gid`, `fss`; 1302/1307 `sbs` đã phủ, `wls`, `MG`; chỉ nhận đúng 20 dòng (AV9) | Socket thật **MessagePack và JSON**: đăng ký, vòng thưởng, lượt miễn phí, nổ, chơi thử, từ chối (dòng ≠ 20, mức sai, ví thiếu, game đóng) | — |
-| **D6** | REST: lịch sử cược, lịch sử hũ "Nổ Hũ", lịch sử hồ sơ "Avenger" mã `AV`; không xếp hạng | Bài API | — |
+| **D6** | REST: lịch sử cược, lịch sử hũ "Nổ Hũ", lịch sử hồ sơ "Avenger" mã `AG` (chủ dự án đổi từ `AV` 2026-11-07); không xếp hạng | Bài API | — |
 | **D7** | Đối soát, nén: dùng lại lõi họ | Một buổi chơi 218 đối soát sạch; nén không đổi số dư | — |
 | **D8** | Admin: 218 vào trang Mini Slot, ảnh ký hiệu thật, mỗi cột chỉ cho mã cột đó giữ được, đặt Wild thì phủ cả cột, nút nhanh (nổ hũ, Bonus đủ mở vòng, 3 Free, không trúng), auto thua; `AutoLose.tsx`, `Games.tsx` | `tsc --noEmit`, `vite build`; bài admin 218 | — |
 | **D9** | Soát đối kháng 1 vòng; hướng dẫn thử (§17.2); memory; báo lead | Biên bản trong `NHAT-KY` | — |
@@ -532,7 +532,7 @@ Luật đã duyệt, tóm tắt:
 | 5 | Ép "Nổ hũ J·W·J·W·J (dòng 1, hàng trên)" (hoặc chế độ "Nổ hũ"), quay | Màn NỔ HŨ đếm tới `mX`; nhận đúng số hũ đang hiện; hũ về mầm |
 | 6 | Bấm chơi thử | Không trừ tiền, không có trong lịch sử; vòng thưởng / nổ hũ của lượt thử chỉ để xem |
 | 7 | Cài đặt → "Lịch Sử Hũ" | Lượt nổ ở bước 5, "Loại" là "Nổ Hũ" |
-| 8 | Hồ sơ → Lịch sử chơi | Dòng "Avenger", mã `#AV…` (mã này đang trùng tiền tố với Sun Phụng — xem câu hỏi ở `NHAT-KY` mục D6); lượt miễn phí "Quay miễn phí"; lượt có vòng đá "…, vòng thưởng"; trúng Free "…, +5 lượt miễn phí"; lượt nổ "Kết quả : Nổ Hũ" |
+| 8 | Hồ sơ → Lịch sử chơi | Dòng "Avenger", mã `#AG…` (chủ dự án đổi từ `AV` 2026-11-07 vì trùng tiền tố với Sun Phụng); lượt miễn phí "Quay miễn phí"; lượt có vòng đá "…, vòng thưởng"; trúng Free "…, +5 lượt miễn phí"; lượt nổ "Kết quả : Nổ Hũ" |
 | 9 | Trang admin Mini Slot, ô Avenger: thử đặt Wild vào một ô cột 2, rồi đặt Khiên lên cột đó | Đặt Wild ⇒ cả cột thành Wild; đặt Khiên ⇒ cột bỏ Wild, hai ô kia thành Hulk. Cột 1/3/5 không nhận Wild; cột 2/4 không nhận Jackpot. Không có ô X2, không có bot |
 | 10 | Admin → Auto thua: đặt Avenger 100%, quay vài lượt, đặt lại 0 | Các lượt đó không trúng gì: không dòng, không vòng đá, không lượt miễn phí, không nổ |
 | 11 | Admin → Đối soát, chạy một lần | Sạch |

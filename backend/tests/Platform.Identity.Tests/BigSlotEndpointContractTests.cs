@@ -355,13 +355,13 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         var rows = profile.RootElement.GetProperty("data").GetProperty("items");
         Assert.True(rows.GetArrayLength() >= 4);
         Assert.All(rows.EnumerateArray().Take(4), item => Assert.Equal("Avenger", item.GetProperty("serviceName").GetString()));
-        Assert.Equal($"#AV{pop} - Cược 20,000, Kết quả : Nổ Hũ, Thắng 4,980,200", rows[0].GetProperty("description").GetString());
+        Assert.Equal($"#AG{pop} - Cược 20,000, Kết quả : Nổ Hũ, Thắng 4,980,200", rows[0].GetProperty("description").GetString());
         Assert.Equal(4_980_200, rows[0].GetProperty("exchangeValue").GetInt64());
-        Assert.Equal($"#AV{free} - Quay miễn phí, Kết quả : 3 dòng, Thắng 16,000", rows[1].GetProperty("description").GetString());
-        Assert.Equal($"#AV{frees} - Cược 2,000, Kết quả : 0 dòng, +5 lượt miễn phí, Thua 2,000", rows[2].GetProperty("description").GetString());
+        Assert.Equal($"#AG{free} - Quay miễn phí, Kết quả : 3 dòng, Thắng 16,000", rows[1].GetProperty("description").GetString());
+        Assert.Equal($"#AG{frees} - Cược 2,000, Kết quả : 0 dòng, +5 lượt miễn phí, Thua 2,000", rows[2].GetProperty("description").GetString());
         var net = bonus - 2_000;
         Assert.Equal(
-            string.Create(CultureInfo.InvariantCulture, $"#AV{stones} - Cược 2,000, Kết quả : 0 dòng, vòng thưởng, {(net > 0 ? "Thắng" : "Thua")} {Math.Abs(net):#,0}"),
+            string.Create(CultureInfo.InvariantCulture, $"#AG{stones} - Cược 2,000, Kết quả : 0 dòng, vòng thưởng, {(net > 0 ? "Thắng" : "Thua")} {Math.Abs(net):#,0}"),
             rows[3].GetProperty("description").GetString());
         Assert.Equal(net, rows[3].GetProperty("exchangeValue").GetInt64());
     }
