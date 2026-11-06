@@ -4,6 +4,7 @@ using System.Text.Json;
 using Games.Slots;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
+using Games.Slots.OngDo;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -152,13 +153,56 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.False(await db.ScalarAsync<bool>("SELECT has_column_privilege('admin_board_reader', 'game.cc30_slot_session', 'state', 'SELECT')"));
     }
 
+    /// <summary>
+    /// Ông Đồ's orders (OD6, cách A) through the panel: a free game laid on a level with no gold to take sends one in at its next spin and
+    /// opens at the level's spin after, Hũ Tài popping in it; the order is spent by the first; a kind or tier it has not is refused; its
+    /// board tells its 16 pools.
+    /// </summary>
+    [Fact]
+    public async Task An_ong_do_free_game_is_laid_within_two_spins_and_its_board_tells_its_sixteen_pools()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: OngDoGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(OngDoGame.Gid, player.Username, OngDoOrders.FreeGame, (short)JackpotTier.Mini, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(OngDoGame.Gid, player.Username, OngDoOrders.Nothing, (short)JackpotTier.Major, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(OngDoGame.Gid, player.Username, 3, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(OngDoGame.Gid, player.Username, OngDoOrders.FreeGame, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+
+        // A level never played has no gold: the first spin sends one in and spends the order; the level's next opens the free game.
+        var planted = await h.SpinAsync(player, "10");
+        Assert.True(planted.Finished);
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {planted.SessionId}"));
+        var opened = await h.SpinAsync(player, "10");
+        Assert.False(opened.Finished);
+        Assert.Equal((short)OutcomeSource.Forced, await h.Db.ScalarAsync<short>($"SELECT outcome_from FROM game.cc30_slot_session WHERE id = {opened.SessionId}"));
+        var steps = await h.PlayOutAsync(player);
+        Assert.Contains(steps, step => step.JackpotTier == JackpotTier.Grand);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(OngDoGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var board = page.RootElement.GetProperty("board");
+        var pools = board.GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal(16, pools.Count);
+        Assert.Equal(
+            [.. Enumerable.Range(1, 8).SelectMany(level => new[] { (level, 3), (level, 4) })],
+            pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        // Hũ Tài of "10" popped and went back to its seed: 2,000 bets of 1,000.
+        Assert.Equal(2_000_000, pools[1].GetProperty("amount").GetInt64());
+        var forced = board.GetProperty("bySource").EnumerateArray().Single(s => s.GetProperty("source").GetInt32() == (int)OutcomeSource.Forced);
+        Assert.Equal(2, forced.GetProperty("sessions").GetInt32());
+        Assert.InRange(forced.GetProperty("pops").GetInt32(), 1, 3);   // a free spin may pop one more as drawn
+    }
+
     private sealed record Player(string Username, TestPlayer Test);
 
     private sealed class Harness : IAsyncDisposable
     {
-        private Harness(TestDatabase db, bool signUpOpen)
+        private Harness(TestDatabase db, bool signUpOpen, short gameId)
         {
             Db = db;
+            GameId = gameId;
             Backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false" })
@@ -177,6 +221,9 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
 
         public TestDatabase Db { get; }
 
+        /// <summary>The version the harness spins: Na Tra unless said.</summary>
+        public short GameId { get; }
+
         public NpgsqlDataSource Backoffice { get; }
 
         public Cc30SlotAdmin Admin { get; }
@@ -185,10 +232,10 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
 
         private TaiXiuWorld Players { get; }
 
-        public static async Task<Harness> CreateAsync(PostgresFixture fixture, bool signUpOpen)
+        public static async Task<Harness> CreateAsync(PostgresFixture fixture, bool signUpOpen, short gameId = NaTraGame.Gid)
         {
-            var harness = new Harness(await fixture.CreateDatabaseAsync(), signUpOpen);
-            await new GameSwitchStore(harness.Db.App).SetAsync(NaTraGame.Gid, open: true, "the tests", null, Ct);
+            var harness = new Harness(await fixture.CreateDatabaseAsync(), signUpOpen, gameId);
+            await new GameSwitchStore(harness.Db.App).SetAsync(gameId, open: true, "the tests", null, Ct);
             return harness;
         }
 
@@ -210,7 +257,7 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         /// <summary>A paid spin that must be played.</summary>
         public async Task<Cc30SlotPlayed> SpinAsync(Player player, string betId)
         {
-            var order = new Cc30SpinOrder(await Store.NextSessionIdAsync(Ct), Guid.NewGuid(), NaTraGame.Gid, player.Test.Id, player.Test.LoginId, betId, "9929---" + Guid.NewGuid().ToString("D"));
+            var order = new Cc30SpinOrder(await Store.NextSessionIdAsync(Ct), Guid.NewGuid(), GameId, player.Test.Id, player.Test.LoginId, betId, "9929---" + Guid.NewGuid().ToString("D"));
             var result = await Store.SpinAsync(order, Ct);
             return result.Played ?? throw new Xunit.Sdk.XunitException($"The paid spin was refused: {result.Refusal}.");
         }
@@ -219,7 +266,7 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         public async Task<List<Cc30SlotPlayed>> PlayOutAsync(Player player)
         {
             var steps = new List<Cc30SlotPlayed>();
-            while (await Store.OpenSessionOfAsync(player.Test.Id, NaTraGame.Gid, Ct) is { } open)
+            while (await Store.OpenSessionOfAsync(player.Test.Id, GameId, Ct) is { } open)
             {
                 var argument = open.Next switch
                 {
@@ -227,7 +274,7 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
                     PlayCommand.MiniGame => NaTraGame.Read(open.State).Pick!.Cells.Select((value, cell) => (value, cell)).First(entry => entry.value == 0).cell,
                     _ => 0,
                 };
-                var result = await Store.AdvanceAsync(new Cc30StepOrder(NaTraGame.Gid, player.Test.Id, "9929---" + Guid.NewGuid().ToString("D"), open.Next, argument), Ct);
+                var result = await Store.AdvanceAsync(new Cc30StepOrder(GameId, player.Test.Id, "9929---" + Guid.NewGuid().ToString("D"), open.Next, argument), Ct);
                 steps.Add(result.Played ?? throw new Xunit.Sdk.XunitException($"Step {open.Version + 1} was refused: {result.Refusal}."));
             }
 

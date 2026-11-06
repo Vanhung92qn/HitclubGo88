@@ -667,5 +667,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | khung Ông Đồ / dải mọi mức gửi kèm khi vào lại (khoá dài, client không có trong bảng khoá) / bản ghi khung thật Ông Đồ của test | `OngDoFrames` / `OngDoFrames.NormalBonusRolls` (`normalBonusRolls`) / `OngDoRecording` (`TutorialData9932.json`) | | ô của lượt cuối (cho khung vào lại) | `OngDoSession.Matrix` |
 | điều người chơi mang sang khi vào chơi thử (đúng thứ client hiện) / dải chơi thử của client Ông Đồ | `ICc30Slot.TrialCarries` (`Cc30SlotTrial._carries`) / `OngDoGame.TrialRibbons` (`DEFAULT_TRIAL_BONUSROLL`) | | | |
 | lời lịch sử sảnh của phiên Ông Đồ (Vòng miễn phí, nổ Hũ Tài / Hũ Lộc) / mã dòng `OD` | `HistoryWords.Cc30Result` (418, `OngDoResult`) / `HistoryWords.Cc30CodeOf` | | | |
+| mô tả một bản slot cc30 trên trang admin (tên, mức cược, tầng hũ, lựa chọn lệnh, ghi chú) / một lựa chọn lệnh (kind + tầng cố định hoặc chọn) | `VERSIONS` (`Version`, `Cc30SlotPanel.tsx`) / `Option` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

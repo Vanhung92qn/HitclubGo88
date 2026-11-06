@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: Ông Đồ bước I (trang admin: lệnh Ông Đồ, 16 hũ, auto thua 418)
+
+- **Tệp:**
+  - SPA `Cc30SlotPanel.tsx`: một mô tả mỗi bản (`VERSIONS`: tên, mức cược, tầng hũ, lựa chọn lệnh, ghi chú) thay cho các bảng cứng của Na Tra;
+    lựa chọn lệnh = (kind, tầng cố định hoặc chọn trên trang).
+  - SPA `AutoLose.tsx`: 418 "Ông Đồ" trong hàng slot cc30.
+  - Bài: `Cc30SlotAdminTests` (harness nhận gid; thêm 1 bài).
+  - Không đổi backend admin: `CanLay` duyệt `Bets.All` (bước B), bảng V282 đọc theo `game_id`, auto thua theo `game_id`.
+- **Nghiệp vụ** (OD6 cách A, giải thích ngay trên trang):
+  - Bốn lựa chọn: Vòng miễn phí · + Hũ Lộc · + Hũ Tài · Không trúng gì.
+  - Mức chưa có ô vàng sắp lên cột 1/3/5 thì lượt kế gieo ô vàng vào ô ẩn, lượt sau nữa của cùng mức mới vào vòng (tối đa 2 lượt); trong lúc
+    đó lệnh mới chờ. Hũ nổ ở một lượt miễn phí trong 10 lượt đầu.
+  - Bảng hũ: 8 mức (1K … 1M) × Hũ Lộc, Hũ Tài.
+- **Kiểm:**
+  - `npm run build` (`tsc --noEmit` + `vite build`) sạch.
+  - `Cc30SlotAdminTests` + `Cc30SlotEndpointContractTests` 6/6. Bài Ông Đồ:
+    - kiểu/tầng không có (MINI, Không trúng gì kèm hũ, kind 3) bị từ chối;
+    - Vòng miễn phí + Hũ Tài: lượt 1 gieo ô vàng và tiêu lệnh, lượt 2 mở vòng (`Forced`), vòng nổ Hũ Tài;
+    - bảng 16 hũ đúng thứ tự, Hũ Tài "10" về mầm 2.000.000; nguồn `Forced` 2 phiên.
+  - Xem trang trên trình duyệt: ở bước J cùng client thật.
+- **Tiếp:** bước J: client thật cục bộ (`e2e/ongdo-local.mjs` + flow) và trang admin thật.
+
 ## 2026-11-07 — Slot cc30: Ông Đồ bước H (REST lịch sử trong game, lịch sử hũ, nhãn hũ sảnh)
 
 - **Tệp:** chỉ bài kiểm — `OngDoGatewayTests` thêm bài REST. Ba thứ dưới đây đã dùng chung từ Na Tra, không cần mã riêng.
