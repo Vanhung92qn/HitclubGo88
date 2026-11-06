@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn D2: V224 Avenger — ba hũ 218, công tắc đóng (nhánh `game/bigslot`)
+
+- **V224** (`V224_avenger.sql`, dấu `20261106170000_BigSlotAvenger`):
+  - Dải `2026110617xxxx` lead cấp lại trước khi commit: sau lượt deploy 06/11 (Na Tra `…150000`–`…152000`, Xì Hoàng Gia J `…160000` / `…161000`) dấu
+    mới nhất trên prod là `20261106161000`. `…140000` sẽ xếp trước nó ⇒ DB mới và prod chạy migration theo hai thứ tự khác nhau (quy tắc 2026-10-29).
+    Trên nền của nhánh (`609b7a8`) V224 đứng sau `20261106131000_SicboAdminBoard`.
+  - Ba hũ 218 theo khuôn Thần Tài (AV5): mầm 5.000 × mức (500K / 5 tr / 50 tr), góp 1%, không trần.
+  - Công tắc 218 **đóng**. Không lease (không gì lái lượt quay).
+  - **Không** chỉ mục xếp hạng: client không gọi xếp hạng cho Avenger (AV13).
+  - Bảng của họ chở lượt 218 nguyên như có: `bonus_multiplier` là hệ số vòng đá (1 / 2), `bonus_items` các vật theo thứ tự mở, mỗi vật là giá của nó.
+    Không đụng năm hàm nén (lượt 218 là dòng `slot_spin`, nhánh lượt quay đã có).
+- **Kiểm (PG thật, `-parallel none`):**
+  - `BigSlotSchemaTests` (bài mới: 218 đóng, ghi bởi `migration V224`, ba hũ đúng mầm / góp), `GameSwitchTests` (31 công tắc, 218 đóng),
+    `LiveMigrationTests` (V224 áp sau `SicboAdminBoard`): 52/52.
+  - `SlotAdminTests` + `BigSlotAdminTests`: 12/12 — ô game và "hôm nay theo game" của trang admin đã có 218 (giữa 205 và 219), ô 218 đóng, ba hũ.
+- **Tệp dùng chung:** `LiveMigrationTests.cs` (hằng mới + đuôi bốn danh sách), `GameSwitchTests.cs` (số đếm, một dòng 218), `SlotAdminTests.cs`
+  (danh sách game; chỉ số ô Dragon Ball dời 4 → 5).
+
+---
+
 ## 2026-11-06 — Slot lớn D1: luật Avenger (218) — dòng 1 hàng trên, Wild phủ cột, nổ J·W·J·W·J, vòng sáu viên đá, RTP chính xác 93,52% (nhánh `game/bigslot`)
 
 - **Việc:** chủ dự án duyệt AV1–AV16 theo đề xuất (`THIET-KE-SLOT-LON.md` §17); D1 là tầng luật thuần, chưa chạm tiền / DB / dây. Nhánh tiến thẳng lên
@@ -49,7 +69,7 @@ Mục mới nhất ở trên cùng.
   - Sửa: bài mô phỏng có trần 1.000 lượt một chuỗi (chuỗi thật không bao giờ tới) ⇒ đỏ trong 0,45 s; `mutate.py` có hạn `MUTATE_TIMEOUT`.
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
-  Kỳ Lân, admin Sicbo).
+  Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
 
 ---
 

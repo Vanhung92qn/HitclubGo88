@@ -478,7 +478,7 @@ là quyết định** (duyệt 2026-11-06):
 | **AV15** | Bot quay hũ, top ảo, chat? | **Không** trong phase này (Q14) | Như Thần Tài, Thủy Cung; không cần cho client chạy đúng |
 | **AV16** | Vá client? | **Không vá** trong phase này: mọi tật ở hợp đồng §13.10 chỉ là hiển thị, server sống được. Nếu chủ muốn sau, ứng viên đáng nhất: lượt trúng lượt miễn phí / có vòng thưởng không hiện tiền dòng và màn nổ hũ của chính nó (13.10 mục 2–3) — người chơi thấy khác nên cần duyệt riêng | `CLAUDE.md` §7: thay đổi người chơi thấy thì đề xuất trước; `THIET-KE-SLOT-LON.md` §8.4 cùng hướng |
 
-**Phần mã mới** (khi duyệt; plan D1–D9 theo khuôn B1–B9 / C1–C9; dấu EF trong dải `2026110614xxxx` lead cấp, lead kiểm lại lúc gộp):
+**Phần mã mới** (khi duyệt; plan D1–D9 theo khuôn B1–B9 / C1–C9; dấu EF trong dải `2026110617xxxx` lead cấp, lead kiểm lại lúc gộp):
 
 - **Luật thuần** (`Games.Slots/Avenger/AvengerMachine`): 20 dòng (hợp đồng §13.4), bảng trả 13.3, bảng trọng số theo cuộn, phủ cột Wild (AV2), mẫu nổ
   J·W·J·W·J (AV4), Free / Bonus đếm sau phủ (AV3, AV6, AV8). Tầng họ cần thêm (chi tiết hợp đồng §13.11): `LinePays` nhận hai mã Wild (hoặc bản quy 1 → 0)
@@ -494,7 +494,7 @@ là quyết định** (duyệt 2026-11-06):
 - **Admin**: AV14.
 - **Đột biến gợi ý** (chỉ mã tiền / luật mới): bỏ phủ cột ⇒ đỏ; Wild thay Free ⇒ đỏ; nổ hũ hai lần một lượt ⇒ đỏ; `m` bỏ `rate` ⇒ đỏ; vật thứ 7 ⇒ đỏ.
 
-### 17.1 Plan Avenger (khuôn C1–C9; V224, dấu EF `20261106140000` — lead cấp dải `2026110614xxxx` vì `…09` là của Sun Rồng, `…10`–`…13` của Xì Hoàng Gia, slot mitek, Kỳ Lân, admin Sicbo; migration thứ hai nếu cần: `20261106141000`; không có D4 — không X2)
+### 17.1 Plan Avenger (khuôn C1–C9; V224, dấu EF `20261106170000` — lead cấp dải `2026110617xxxx`: sau lượt deploy 06/11 (Na Tra `…150000`–`…152000`, Xì Hoàng Gia J `…160000` / `…161000`) dấu mới nhất trên prod là `20261106161000`, dấu mới phải xếp sau mọi dấu prod đã áp; migration thứ hai nếu cần: `20261106171000`; làn khác gộp trước thì lead đổi dấu lúc gộp; không có D4 — không X2)
 
 | Bước | Việc | Verify | Đột biến (chỉ mã tiền / luật mới) |
 |---|---|---|---|
