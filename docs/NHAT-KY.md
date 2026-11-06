@@ -325,7 +325,7 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** chẵn/lẻ theo **số ô** (Q3); cột `isEven` của client lệch từ ô 24 và không ai đọc. ×1,5 làm tròn xuống, phần lẻ ở lại nhà
   cái qua `HouseNet`.
 
-## 2026-11-06 — Kỳ Lân (gid 508): bước 2 khung dây, bước 3 lược đồ + kho ván, bước 4 nén + đối soát, bước 5 host trên cổng Dual
+## 2026-11-06 — Kỳ Lân (gid 508): bước 2 khung dây, bước 3 lược đồ + kho ván, bước 4 nén + đối soát, bước 5 host trên cổng Dual, bước 6 sảnh
 
 - **Bước 2 — khung** (`Platform.Protocol/Qilin`: `QilinWire`, `QilinFrames`): 15 test khung, chuỗi vàng ASCII.
   - Đột biến: `qP` → `qp` ⇒ 1 đỏ.
@@ -349,10 +349,17 @@ Mục mới nhất ở trên cùng.
   - Test: 5 bài cổng đầu–cuối (MessagePack + JSON; bài chính quét mọi khung trước 907, không được có `resultDice`/`dice`/`qP`/`qM`),
     5 bài driver (giết host lúc nhận cược, trước lúc đóng không ai giữ quyền lái, lúc kỳ lân đang đi, rút êm không ai nhận).
   - M10 (người kể lộ kết quả trước lúc đóng) không áp dụng: không có lần gieo nào trong DB trước lúc đóng, M4 đã chứng minh CHECK kêu.
+- **Bước 6 — sảnh:**
+  - "Lịch sử chơi": một ván đã quyết toán là một dòng `#KL<gn> - Đặt Chẵn(1,000), Đỏ(2,000), Lam(10,000), Kết quả : Lam, Chẵn, Thắng …`
+    (cửa theo chữ của ảnh hướng dẫn; kết quả là màu rồi chẵn/lẻ của ô dừng, thêm `bộ ba` khi xúc xắc ra bộ ba). Ván hoàn không có dòng.
+    Dịch vụ `Kỳ Lân`: tên của dự án, sảnh và client không có chữ nào cho game này. `GameHistoryTests` 51/51.
+  - Dockerfile `COPY` `Games.Qilin`: `tools/test_service_tags.py` 14/14; bỏ dòng thì đỏ ở Platform.Api và Platform.GameHost, khôi phục xanh.
+  - game-status và công tắc đã có từ bước 3. game-probe tự hỏi DB, không cần gì: quãng dài nhất của Kỳ Lân (đóng → quyết toán 13,5 s,
+    quyết toán → ván sau ≤ 9 s) dưới 30 s của nó.
 - **Tệp dùng chung (chỉ thêm dòng):** `Platform.slnx`, `LedgerPrimitives`, `LedgerCompactor`, `GameSwitches`, `Platform.Infrastructure.csproj`,
   `LedgerReconciler` (+ `.Compaction`), `ReconciliationReport`, `Program.cs` (GameHost), `Platform.GameHost.Tests.csproj` (liên kết
   `QilinWorld`), `DependencyRulesTests`, `GameRulesPurityTests`, `CompactionWorld`, `LedgerCompactionTests`, `CardTableSchemaTests`,
-  `GameSwitchTests`, `GameStatusCoverageTests`, `LiveMigrationTests`.
+  `GameSwitchTests`, `GameStatusCoverageTests`, `LiveMigrationTests`, `HistoryRounds`, `GameHistory`, `GameHistoryTests`, `backend/Dockerfile`.
 - **Cạm bẫy:**
   - Bài cổng có thể gặp ván thứ hai trước ván đầu ⇒ kỳ vọng tính từ `StartPosition` thật của ván, không ghi cứng ô 1.
   - Công tắc đóng: vào game nhận `1950`, `100`, rồi `369`, không có `202`.
