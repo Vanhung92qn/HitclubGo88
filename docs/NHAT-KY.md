@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Poker AOF (gid 426): bước C — `V310` + kho tiền `PokerTableStore` trên PostgreSQL thật
+
+- **Lược đồ** `V310_pokeraof.sql` (EF `20261107100000_PokerAof`): `game.poker_level` (16 mức gid 426: 8 `minAmount` × bàn 2/4, mù
+  `min/16 : min/8`, phế 200 bp; CHECK `big = 2 × small`, `min = 8 × big`), `poker_table` (`seq`, `dealt` — đếm ván, khoá nạp thêm),
+  `poker_seat` (một lần ngồi; `uq_poker_seat_player` một bàn của họ một lúc), `poker_hand` (1 đang lượt → 2 đã đóng → 3 đã quyết toán; không
+  huỷ — ván chỉ sinh lúc chia), `poker_hand_seat` (lá theo mã `Games.Poker.Card`, tỉ lệ ‰, kết quả ghi một lần), `poker_action` (lệnh theo
+  `commandId`); trigger chỉ khẳng định; `ledger.account_kind 69 poker_seat_stack`; lease + công tắc 426 **ĐÓNG**; quyền cột cho `platform_app`.
+- **Kho** `Platform.Infrastructure/Games/Poker/PokerTableStore{,.Money,.Hand}.cs` (tầng họ, gid là tham số): ngồi = chèn chỗ rồi mua chip
+  `pk:buyin:{seat}` (thiếu ví ⇒ trả chỗ, `BuyInRefused`); nạp thêm `pk:topup:{seat}:{dealt}`; rút `pk:cash:{seat}:{commandId}` (≤ ví bàn − 8 BB,
+  không trong ván sống); tự rút `pk:auto:{seat}:{hand}`; trả hết `pk:out:{seat}`; chia (không bút toán, ví bàn đọc dưới khoá dòng bàn);
+  hành động (`poker_action`, đúng lượt, trước hạn — giờ DB); hết giờ ⇒ máy bỏ + ngồi ngoài; đóng lượt (bảng + tỉ lệ tính **trước** giao dịch,
+  ghi có điều kiện); quyết toán `pk:settle:{hand}` một giao dịch giữa các ví bàn + `HouseRake`, tính lại từ lá + hành động đã lưu, **phanh**
+  khi ví bàn ≠ chip lúc chia (`PokerStackMismatchException`); ván không di chuyển chip nào quyết toán bằng giao dịch thường (sổ cái từ chối
+  bút toán rỗng).
+- **Đổi so với bản duyệt (chốt khi viết mã):** ví bàn **một tài khoản mỗi người** (như P6 kind 3), không phải mỗi lần ngồi; phế vào
+  `HouseRake` (đối soát P6 khoá `HouseRakePending` chỉ cho ván Simms). Thiết kế §6 đã sửa.
+- **Cạm bẫy gặp:** `SELECT … FOR UPDATE` trên `poker_level` cần quyền UPDATE (vai trò runtime không có, đúng) ⇒ bỏ khoá nhóm, hai người mở
+  bàn cùng lúc chỉ sinh thêm bàn trống. `ExecuteScalar` của Npgsql trả `DateTime` cho `timestamptz` ⇒ đọc giờ bằng `GetFieldValue<DateTimeOffset>`.
+  🔴 **`git checkout -- <tệp>` không khôi phục tệp CHƯA được git theo dõi**: lần đột biến đầu để mã đột biến nằm lại trên đĩa — đã khôi phục
+  tay, kiểm lại bằng grep + chạy lại bài; từ nay commit trước khi đột biến.
+- **Kiểm (PG thật, `-parallel none`):** `PokerTableStoreTests` 6/6 (mua một lần + thiếu ví không giữ chỗ; thắng vì bỏ dời đúng SB, quyết toán
+  một lần; so bài AA–KK 7.920/0 + phế 80, nạp thêm một lần; rút ≤ ví − 8 BB, không trong ván, một lần mỗi lệnh, cùng lệnh khác số ⇒
+  `IdempotencyConflictException`; hết giờ ⇒ bỏ + ngồi ngoài, quay lại phải nạp mới được chia; phanh). Bài dùng chung đã sửa và chạy:
+  `GameSwitchTests` (33 công tắc, 426 đóng), `CardTableSchemaTests` (kind 69), `LedgerSmokeTests` — 60/60. `LiveMigrationTests` (thêm
+  `PokerAof`) chạy lúc bàn giao.
+- **Đột biến (3, đều đỏ rồi khôi phục):** bỏ chặn "đang trong ván" ở rút; bỏ "giữ 8 BB" ở rút; bỏ phanh ví bàn ở quyết toán.
+
+---
+
 ## 2026-11-07 — Poker AOF (gid 426): hợp đồng + thiết kế được duyệt, bước B luật thuần `Games.Poker.Aof`
 
 - **Làn:** `game/pokeraof` (`H:\game-pokeraof`, đợt 8). `docs/HOP-DONG-POKER-AOF.md` + `docs/THIET-KE-POKER-AOF.md`; chủ dự án

@@ -166,7 +166,11 @@ lại, từ định danh bền (id lần ngồi, id ván, `commandId`).
   trong sổ), quyết toán một giao dịch ròng. Bất biến giữ bằng **khoá + điều kiện**: M1/M2/M5/M6/M7 đều từ chối khi ghế ở trong ván sống
   (đọc dưới khoá dòng ghế, cùng thứ tự khoá với M9) ⇒ giữa chia và quyết toán ví bàn của ghế được chia **không đổi** ⇒ M9 luôn trừ được.
   `CHECK balance ≥ 0` là lưới cuối (đột biến chứng minh).
-- **Một lần ngồi = một tài khoản ví bàn** (chủ = `poker_seat.id`): lần ngồi đóng thì ví bàn phải về 0 (đối soát); ví bàn kẹt ⇒ bộ dọn M5.
+- **Một người = một tài khoản ví bàn AOF** (chủ = `identity.player.id`, như `PlayerTableStack 3` của P6 — chốt khi viết mã 07/11: một
+  người ngồi một bàn của họ một lúc, `uq_poker_seat_player`; giao dịch vẫn tham chiếu **lần ngồi** `31`): không còn ngồi thì ví bàn phải về 0
+  (đối soát); ví bàn kẹt ⇒ bộ dọn M5.
+- **Phế** vào thẳng `HouseRake` (30) (chốt khi viết mã 07/11): `HouseRakePending` (32) của P6 bị đối soát khoá chỉ cho ván Simms
+  (`LedgerReconciler.CardTables` — `CardRakeSql`), dùng nó phải sửa phép kiểm đang live.
 - **Lời từ chối** = `ep` mã của client (hợp đồng §5.8) có `commandId` — chưa ghi gì. Kết quả không rõ ⇒ gửi lại **cùng khoá**; khác nội dung ⇒
   `IdempotencyConflictException` ném to (quy tắc 3).
 - **Cuộc đua:** mọi thao tác của một bàn xếp hàng trên **dòng bàn** (`FOR UPDATE`, sau khi sổ cái khoá tài khoản tăng dần); M4 đua hết giờ (giờ
