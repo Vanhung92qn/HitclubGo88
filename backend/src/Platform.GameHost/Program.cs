@@ -43,6 +43,7 @@ builder.Services.AddXengRest();
 builder.Services.AddKeno(builder.Configuration);
 builder.Services.AddKenoRest();
 builder.Services.AddXiDach();
+builder.Services.AddXiDachRest();
 // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
 builder.Services.AddCc30(builder.Configuration);
 builder.Services.AddCc30Rest();
@@ -71,6 +72,7 @@ app.MapBaccaratRest();
 app.MapRouletteRest();
 app.MapXengRest();
 app.MapKenoRest();
+app.MapXiDachRest();
 
 await app.RunAsync();
 return 0;

@@ -94,6 +94,27 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         var early = frames.Where(f => Phase(f) < 8 && f["dcr"] is not null).ToList();
         Assert.NotEmpty(early);
         Assert.All(early, f => Assert.Equal(string.Empty, f["dcr"]!.GetValue<string>().Split(':')[2]));
+
+        // The history popup through its real path (PH:122-265): the round, a solo one, its hand as the table showed it at the end; its win is the
+        // money the round moved — the wallet holds plenty, no double loss is cut short — and its result the frame's, in the history's words.
+        using var http = host.CreateClient();
+        var page = (await GetAsync(http, "/cc30/history/getUserHistory?gameId=ktrng_3966&size=1&curPage=1&type=1", token))["data"]!;
+        Assert.Equal((1, 1), (page["curPage"]!.GetValue<int>(), page["totalPage"]!.GetValue<int>()));
+        var told = page["resultList"]!.AsArray().Single()!;
+        Assert.Equal((2, gn), (told["tableType"]!.GetValue<int>(), told["gameNum"]!.GetValue<string>()));
+        var toldHand = told["hands"]!.AsArray().Single()!;
+        Assert.Equal((0, 10_000L, returned - 10_000), (toldHand["handId"]!.GetValue<int>(), toldHand["betAmount"]!.GetValue<long>(), toldHand["winAmount"]!.GetValue<long>()));
+        Assert.Equal(HistoryWord(result), toldHand["status"]!.GetValue<string>());
+        Assert.Equal(Hand(finished["cr"]!.GetValue<string>(), 0)[3].Split(','), toldHand["cards"]!.AsArray().Select(card => card!.GetValue<string>()));
+        Assert.Empty(toldHand["sideBetInfos"]!.AsArray());
+        Assert.InRange(told["dealer"]!["cards"]!.AsArray().Count, 2, 5);
+
+        // The day's top winners (PTW:81-126): the player, when the round paid it more than it staked.
+        var winners = (await GetAsync(http, "/cc30/action/3966/getTopWinnersInfo?size=100", token))["data"]!["winners"]!.AsArray();
+        (int Rank, string Name, long Won)[] top = returned > 10_000 ? [(1, "xidachshow1", returned - 10_000)] : [];
+        Assert.Equal(
+            top,
+            winners.Select(w => (w!["rank"]!.GetValue<int>(), w["displayName"]!.GetValue<string>(), w["winAmount"]!.GetValue<long>())));
     }
 
     /// <summary>
@@ -177,9 +198,58 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
             .ToList();
         Assert.NotEmpty(hidden);
         Assert.All(hidden, line => Assert.Equal(string.Empty, line[10]));
+
+        // The history popup through its real path (PH:122-265): a public round, An's hand and its main bet, its cross on Bình with Bình's cards; what the
+        // gates won adds up to what the round moved on An's wallet.
+        using var http = host.CreateClient();
+        var told = (await GetAsync(http, "/cc30/history/getUserHistory?gameId=ktrng_3966&size=1&curPage=1&type=1", an.Tokens.AccessToken))["data"]!["resultList"]!.AsArray().Single()!;
+        Assert.Equal((1, gn), (told["tableType"]!.GetValue<int>(), told["gameNum"]!.GetValue<string>()));
+        var result = told["result"]!.AsArray().Single()!;
+        Assert.Equal(0, result["player"]!["handId"]!.GetValue<int>());
+        var main = result["betInfos"]!.AsArray().Single()!;
+        Assert.Equal((0, 5_000L), (main["gateType"]!.GetValue<int>(), main["betAmount"]!.GetValue<long>()));
+        var cross = result["crossBetInfos"]!.AsArray().Single()!;
+        Assert.Equal(("xidachshow3", 1_000L), (cross["displayName"]!.GetValue<string>(), cross["betAmount"]!.GetValue<long>()));
+        var binhCards = await host.Db.ScalarAsync<string>($"SELECT array_to_string(cards, ',') FROM game.xidach_hand WHERE player_id = {binh.PlayerId}");
+        Assert.Equal(binhCards.Split(',').Length, result["crossPlayers"]!.AsArray().Single()!["cards"]!.AsArray().Count);
+        var anNet = await host.Db.ScalarAsync<long>($"SELECT returned - extra_paid - stake FROM game.xidach_round_player WHERE player_id = {an.PlayerId}");
+        Assert.Equal(anNet, main["winAmount"]!.GetValue<long>() + cross["winAmount"]!.GetValue<long>());
+        Assert.Contains(result["status"]!.GetValue<string>(), (string[])["WINx2", "WIN", "TIE", "LOSE", "LOSEx2"]);
+
+        // The day's top winners (PTW:81-126): whoever the round paid more than it staked, best first.
+        var nets = new List<(string Name, long Net)>();
+        foreach (var (player, name) in new[] { (an, "xidachshow2"), (binh, "xidachshow3") })
+        {
+            nets.Add((name, await host.Db.ScalarAsync<long>($"SELECT returned - extra_paid - stake FROM game.xidach_round_player WHERE player_id = {player.PlayerId}")));
+        }
+
+        var winners = (await GetAsync(http, "/cc30/action/3966/getTopWinnersInfo?size=10", an.Tokens.AccessToken))["data"]!["winners"]!.AsArray();
+        Assert.Equal(
+            nets.Where(n => n.Net > 0).OrderByDescending(n => n.Net).Select((n, i) => (i + 1, n.Name, n.Net)),
+            winners.Select(w => (w!["rank"]!.GetValue<int>(), w["displayName"]!.GetValue<string>(), w["winAmount"]!.GetValue<long>())));
     }
 
     private const string XiDachWire_MayNextGame = "png";
+
+    /// <summary>A frame's result (MAP_CARD_RESULT, CFG:234-240) in the history's words (CARD_RESULT, CFG:227-233).</summary>
+    private static string HistoryWord(string result) => result switch
+    {
+        "2" => "WINx2",
+        "1" => "WIN",
+        "0" => "TIE",
+        "-1" => "LOSE",
+        _ => "LOSEx2",
+    };
+
+    /// <summary>A REST call as the popups make it: GET, the raw token in Authorization (SR:85-110).</summary>
+    private static async Task<JsonNode> GetAsync(HttpClient http, string path, string token)
+    {
+        using var ask = new HttpRequestMessage(HttpMethod.Get, path);
+        ask.Headers.TryAddWithoutValidation("Authorization", token);
+        using var answer = await http.SendAsync(ask, Ct);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        return JsonNode.Parse(await answer.Content.ReadAsStringAsync(Ct))!;
+    }
 
     private static JsonObject Request(string token, string commandId, JsonObject? data = null)
     {

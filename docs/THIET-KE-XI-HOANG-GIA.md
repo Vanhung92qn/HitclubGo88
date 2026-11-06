@@ -308,6 +308,8 @@ cả hai bộ mã; đột biến "gửi mã sớm", "gửi Cái Đôi trước k
   `GameSwitches` thêm 422 (đóng sẵn).
 - Lịch sử popup (`getUserHistory`, `ktrng_3966`): một ván mỗi trang, dạng bàn chung / solo theo hợp đồng §10, tính từ bảng ván (không lưu bản sao).
 - Top thắng ngày (`action/3966/getTopWinnersInfo`): khuôn Kim Tài/Xèng (ngày nghiệp vụ `Asia/Ho_Chi_Minh` qua một chỗ).
+  - ✅ H3: ròng ví = `returned − extra_paid − stake` của ván quyết toán trong ngày; cửa sổ theo `ix_xidach_round_ended` (không theo `gn`).
+  - Lịch sử popup: `winAmount` mỗi cửa là kết quả theo luật (như bàn hiện), chữ kết quả là `CARD_RESULT` (hợp đồng §10).
 
 ## 10. Vá client (repo Client, nhánh `xihoanggia/client` cắt từ `origin/main` client, worktree `H:\client-xihoanggia`; số vá lead cấp)
 
@@ -368,6 +370,7 @@ G. Vá client cards.png (nhánh xihoanggia/client) + e2e client thật (sảnh, 
 H. Đối soát + P7b (V261 từ tệp nén có dấu EF cao nhất lúc viết, §9) + HistoryRounds/GameHistory + game-status
    → verify: đối soát kêu trên dữ liệu sai; nén xong số dư + thống kê không đổi; LedgerCompactionTests/CompactionWorld thêm dòng.
    ✅ H1 2026-11-06 đối soát (6 phép, 6 bài). ✅ H2 2026-11-06 nén P7b V261 từ V231 (1 bài, 4 đột biến đỏ).
+   ✅ H3 2026-11-06 game-status, thông báo công tắc, lịch sử chơi sảnh, REST lịch sử + top (gateway gọi REST thật; 2 đột biến đỏ).
 I. Soát đối kháng 1 vòng (tiền + lá úp) + hướng dẫn thử ngắn cho chủ dự án (chơi như người thật) + bàn giao theo lệnh lead (06/11):
    gộp origin/main vào game/xihoanggia (tệp dùng chung giữ cả hai bên, thứ tự của main trước) → build cả solution → chạy lại test của làn
    → đẩy origin game/xihoanggia → SendMessage "Prompt Game": commit, số bài test, đột biến, tệp dùng chung đã chạm.

@@ -5,6 +5,41 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước H3: game-status, thông báo công tắc, lịch sử chơi sảnh, REST lịch sử + top
+
+- **game-status** (`GameSwitchStore.StatusSql`, tệp dùng chung — thêm dòng): đọc ván mới nhất của 422 trong `game.xidach_round`, mã quy về
+  chung: 1 cược = mở; 2 rút + 3 lượt nhà cái = "đã đóng"; 4 quyết toán + 5 không ai cược = đã quyết toán; 6 huỷ. Ván kế đến hạn ở `ends_at`,
+  trước đó ở bước kế (`closes_at`, `host_at`). Bàn đầu sảnh luôn chạy ⇒ khi 422 mở, ván mới nhất luôn đi (game-probe). Không thêm thì
+  `GameStatusCoverageTests` đỏ ngay khi có V260 (bảng có `game_id/status/opens_at/closes_at`) — giờ có tên 422 trong bài đó.
+- **Thông báo "công tắc đóng quá lâu"** (`LedgerReconciler.ClosedSwitchSql`, dùng chung): tìm cả `game.xidach_round`; tên `xidach_round` thêm
+  vào `The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` (bài này cũng đỏ ngay khi có V260); bài riêng
+  `Xi_dach_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before`.
+- **Lịch sử chơi sảnh** (`GameHistory`, `HistoryRounds.XiDachAsync`, `HistoryWords.XiDachGate/XiDachHand`; dùng chung — thêm dòng): một dòng mỗi
+  ván ĐÃ QUYẾT TOÁN — `#XH<gn> - Đặt Tụ Chính(10,000), Cái Đôi(1,000), Kết quả : Nhà cái Xì Bàng, Thua 5,000`; dịch vụ "Xì Dách Hoàng Gia"
+  (chữ của client, `Config3966.ts:299`); tiền là của sổ (gồm chân ròng âm khi thua x2 vượt tiền về).
+- **REST** (`XiDachRest`, `XiDachHistory`, `XiDachRestBodies`, `XiDachRoundStore.History.cs`; `Program.cs` thêm 2 dòng):
+  - `history/getUserHistory` (`ktrng_3966`): đọc lại client PH:122-265 + HI:93-171 trước khi cài. Bàn chung: `result[0]` = dealer, player
+    (hand 0), status, betInfos (cửa 0 chính, 1 Cái Đôi, 2 Con Đôi), crossBetInfos (tên người bị đánh, cược, thắng/thua), crossPlayers (lá người
+    đó); không cược chính ⇒ không có player (client tự hiện "Không Cược Tụ Chính."). Solo: dealer + hands[{handId, cards, score, strength, status,
+    betAmount, winAmount, sideBetInfos}] (client tự ghép cửa 0).
+  - **Số cửa 1/2 đọc từ prefab**, không đoán: `PopupHistory3966.prefab` bàn chung đặt nhãn CÁI ĐÔI/CON ĐÔI ở TXTSideBet1/2, bàn solo đảo
+    TXTSideBet2/1 — nhưng mảng `txtBet` của cả hai trỏ hàng CÁI ĐÔI ở chỉ số 1, CON ĐÔI ở chỉ số 2 (so toạ độ y) ⇒ 1 = Cái Đôi, 2 = Con Đôi ở cả hai.
+  - **Chữ kết quả** = `CARD_RESULT` (CFG:227-233: WINx2, WIN, TIE, LOSE, LOSEx2) — chỉ `HistoryItem3966.ts:117` đọc chúng ⇒ đó là từ vựng của
+    lịch sử; client gốc chỉ tô khung thắng cho WIN/LOSE (thắng/thua x2 không tô) — giữ nguyên hành vi gốc.
+  - `winAmount` mỗi cửa = kết quả theo luật, có dấu (chính: kết quả × cược; đôi: +15 × cược hoặc −cược) — đúng thứ bàn đã hiện cuối ván; tiền
+    ví thật (kể cả khi ví không đủ trả x2) ở lịch sử sảnh và top.
+  - `action/3966/getTopWinnersInfo`: ròng ví mỗi người trong ngày nghiệp vụ (`returned − extra_paid − stake` của ván quyết toán, > 0), bỏ tài
+    khoản thử + đám đông; tìm qua chỉ mục `ix_xidach_round_ended` của V261. Không lấy mốc theo `gn` như Xèng: nhiều bàn chạy song song ⇒ ván
+    `gn` nhỏ hơn có thể quyết toán sau.
+  - 🔴 Chỉ ván đã quyết toán ra khỏi DB ở đây (lọc SQL + `RoundOf` ném lỗi với ván chưa quyết toán).
+- **Test:** `XiDachGameStatusTests` 2, `XiDachHistoryTests` 8 (dòng sảnh, tên bài nhà cái, popup chỉ ván quyết toán + phân trang, top theo cửa
+  sổ thời gian), `XiDachReconciliationTests` +1 (thông báo), `XiDachRestBodiesTests` 5 (ghim tên ô), **hai bài gateway gọi REST thật** sau ván
+  (solo: tay, kết quả, `winAmount` = tiền ván; bàn chung: cược chính + đánh biên cộng lại = ròng ví, lá người bị đánh, top khớp DB). Kèm
+  `GameStatusCoverageTests`, `RoundReconciliationTests` (bài danh sách bảng), `GameHistoryTests` 50, kiến trúc 69, `test_service_tags` 14.
+- **Đột biến (2, đều ĐỎ, đã khôi phục):** popup đọc cả ván đang chơi (2, 3); top bỏ `extra_paid`.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước H2: gộp `origin/main` + nén P7b (V261 dựng từ V231)
 
 - **Gộp `origin/main` `fc30617`** vào `game/xihoanggia` (`f22976b`): Sun Rồng, Thủy Cung, hũ Keno đã lên main. Xung đột chỉ ở tệp dùng chung,

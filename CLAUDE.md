@@ -617,6 +617,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | người lái Xì Dách (một lease cho mọi bàn) / người kể (góc nhìn riêng từng socket) / một socket ở một bàn (khung đã gửi, `le` = hiệu) | `XiDachDriver` / `XiDachNarrator` / `XiDachWatch` | | phần Xì Dách của một socket cc30 / game trên cổng cc30 / thứ các ghế dùng chung | `XiDachSession` / `XiDachGame` / `XiDachServices` (`XiDachHosting.AddXiDach`) |
 | việc vừa xảy ra ở bàn solo (`le`: dl, bad/ai, iPAPs, wnb) | `XiDachSoloEvents.Between` | | | |
 | nén P7b ván Xì Dách (tham chiếu 23, ký quỹ 66; ván trống kết theo `ends_at`) | `LedgerCompactor` loại `xidach` (V261 `XiHoangGiaCompaction`) | | | |
+| lịch sử popup Xì Dách (một ván đã quyết toán mỗi trang) / một ván, một tay, một cửa, một lần đánh biên trên dây | `XiDachHistory` (`RoundOf`, `ReadPlayerHistoryAsync`) / `XiDachHistoryRound`, `XiDachHistoryHand`, `XiDachHistoryGate`, `XiDachHistoryCross` (`XiDachRestBodies`) | | top thắng ngày Xì Dách (ròng ví) / chữ cửa + bài nhà cái ở lịch sử sảnh | `ReadTopWinnersAsync` (`XiDachDayWinner`) / `HistoryWords.XiDachGate`, `XiDachHand` |
 | góc nhìn một ghế bàn chung / trạng thái bàn chung trên dây | `XiDachPublicView` (`Events`) / `XiDachPublicState` | | cược phụ / kết quả cược phụ / đánh biên (theo người bị đánh) / kết quả đánh biên (bàn chung) | `XiDachSide` / `XiDachSideResult` / `XiDachCross` / `XiDachCrossResult` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

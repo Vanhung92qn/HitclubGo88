@@ -407,6 +407,14 @@ dù có vẽ hay không.
 | `GET action/3966/getTopWinnersInfo` | `size=100` (mở) / `size=10` (làm mới mỗi pha 0), `c`; có token | `data.winners[{rank, displayName, winAmount, avt}]` — 0–2 bục, 3–9 danh sách; `winAmount` qua `Number` | PTW:81-126; `BTPopupTopWinner.ts:80-100` |
 | `getLastResult`, thống kê, `getTablePlayers`, `action/invite`, hũ | — | **không gọi** (không nút nào gắn; mời bạn chỉ phát sự kiện tích hợp cục bộ) | LB; DIR:322-338; CFG:178-180 |
 
+Đọc lại khi cài (bước H3, 2026-11-06) [TỰ ĐỌC]:
+- `gateType` 1 = Cái Đôi, 2 = Con Đôi ở cả hai bảng: `PopupHistory3966.prefab` đặt nhãn khác thứ tự (bàn chung TXTSideBet1 = CÁI ĐÔI; solo
+  TXTSideBet1 = CON ĐÔI) nhưng mảng `txtBet` của `HistoryItem3966` (Common-HistoryItem / Common-HistoryItem-Main) trỏ hàng CÁI ĐÔI ở chỉ số 1,
+  CON ĐÔI ở chỉ số 2 (so toạ độ y của nhãn và ô số).
+- `status` lấy từ `CARD_RESULT` (CFG:227-233: `WINx2`, `WIN`, `TIE`, `LOSE`, `LOSEx2`) — chỗ duy nhất đọc nó là HI:117 (tô khung bên thắng khi
+  `WIN`/`LOSE`); `cards` là MẢNG mã lá (CardContainerItem3966.ts:62-79 `CARDS_CODE.indexOf(t[e])`); `score` hiện khi không có ảnh sức bài
+  (`updateScore`, :102-104); `winAmount` in kèm dấu, đỏ/xanh/trắng theo dấu (HI:156-171); `gameNum` in nguyên văn (`#gn` như khung bàn).
+
 ## 11. Luật (ảnh luật — bundle KHÔNG có mã luật; client không tự tính điểm)
 
 Nguồn: IMG1–4 (tab "bàn chung"), IMGS (tab "bàn solo") — gán tab theo `PopupHelp3966.prefab` (`listGuideTablePublic` = 4 ảnh,
