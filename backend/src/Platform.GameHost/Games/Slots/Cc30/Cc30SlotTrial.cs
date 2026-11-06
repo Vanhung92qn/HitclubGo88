@@ -28,11 +28,14 @@ internal readonly record struct Cc30SlotTrialAnswer(JsonObject? Frame, Cc30SlotR
 /// </para>
 /// Not thread-safe: its seat asks it one request at a time.
 /// </summary>
-internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, string userId)
+/// <param name="carries">What trial play starts from: the version's <see cref="ICc30Slot.TrialCarries"/> unless said.</param>
+internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, string userId, Cc30SlotCarries? carries = null)
 {
     /// <summary>Answers kept by command, so that one sent again is answered as it was, drawn once.</summary>
     private const int AnswersKept = 16;
 
+    // What the trial player carries of each level, as a step's carry left it (Ông Đồ's ribbons): the paid store's, in memory.
+    private readonly Dictionary<int, string> _carries = (carries ?? slot.TrialCarries).BetLevels.ToDictionary(level => level, level => (carries ?? slot.TrialCarries).Of(level)!);
     private readonly Dictionary<(int BetLevel, JackpotTier Tier), long> _pools = [];
     private readonly Dictionary<string, JsonObject> _answers = new(StringComparer.Ordinal);
     private readonly Queue<string> _answered = new();
@@ -61,8 +64,9 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
             return Cc30SlotTrialAnswer.Refused(Cc30SlotRefusal.SessionOpen);
         }
 
-        var step = slot.Spin(bet, Cc30SlotCarries.None, Cc30SlotLevers.None, random);
+        var step = slot.Spin(bet, new Cc30SlotCarries(_carries), Cc30SlotLevers.None, random);
         Known(step.Pop);
+        Carried(bet.BetLevel, step);
 
         // As a real pool: fed by every spin of its bet level; a pop pays all it holds, this spin's share with it, and the pool goes
         // back to its seed (Cc30SlotSessionStore).
@@ -103,6 +107,7 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         }
 
         Known(step.Pop);
+        Carried(session.Bet.BetLevel, step);
         long jackpotWon = 0;
         if (step.Pop is { } pop)
         {
@@ -175,6 +180,15 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
     /// <summary>What a pool holds: its seed until a spin of its bet level first feeds it.</summary>
     private long Pool(int betLevel, JackpotTier tier) =>
         _pools.TryGetValue((betLevel, tier), out var holds) ? holds : checked(slot.Jackpots.SeedCoins(tier) * slot.Bets.Coins[betLevel - 1]);
+
+    // What the step leaves of its level, kept for the level's next trial spin.
+    private void Carried(int betLevel, Cc30SlotStep step)
+    {
+        if (step.Carry is { } carry)
+        {
+            _carries[betLevel] = carry;
+        }
+    }
 
     private static long Paid(Cc30SlotStep step, long jackpotWon) => checked(step.Won + jackpotWon + (step.Pop?.Boost ?? 0));
 

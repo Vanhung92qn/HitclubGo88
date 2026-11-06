@@ -88,6 +88,12 @@ public interface ICc30Slot
     JackpotLadder Jackpots { get; }
 
     /// <summary>
+    /// What a player carries as trial play begins: what the client shows as it enters trial play (Ông Đồ's DEFAULT_TRIAL_BONUSROLL,
+    /// Config9932.ts:193), so that its first trial spin slides what it shows. Nothing for a version that carries nothing.
+    /// </summary>
+    Cc30SlotCarries TrialCarries { get; }
+
+    /// <summary>
     /// Whether an order can be laid on a paid spin of this bet, by a player who carries this. One that cannot waits for a spin it fits.
     /// </summary>
     bool Fits(Cc30SlotOrder order, CoinBet bet, Cc30SlotCarries carries);

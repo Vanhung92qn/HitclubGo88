@@ -101,6 +101,19 @@ public sealed class OngDoGame : ICc30Slot
     public JackpotLadder Jackpots => Pools;
 
     /// <summary>
+    /// The client's trial ribbons of every level (DEFAULT_TRIAL_BONUSROLL, Config9932.ts:193): what it shows as it enters trial play
+    /// (UIManager9932.ts:113-123), and so what trial play starts from.
+    /// </summary>
+    public const string TrialRibbons =
+        "10:X100;T100;T100;U100;U100;U100;U300,20:X100;T100;T100;U100;U100;U100;U300,30:X100;T100;T100;U100;U100;U100;U300,"
+        + "40:X100;T100;T100;U100;U100;U100;U300,50:X100;T100;T100;U100;U100;U100;U300,60:X100;T100;T100;U100;U100;U100;U300,"
+        + "70:Z100;F;T100;X200;Y500;Z200;U200,80:H;Y100;Z100;U100;Y300;Y100;V100";
+
+    public Cc30SlotCarries TrialCarries { get; } = new(TrialRibbons.Split(',').ToDictionary(
+        level => level[0] - '0',
+        level => Write(new OngDoCarry(BonusRoll.Parse(level[(level.IndexOf(':', StringComparison.Ordinal) + 1)..]), null))));
+
+    /// <summary>
     /// Whether an order can be laid on a paid spin of this bet: a kind of Ông Đồ, with a tier Ông Đồ pops — and not on a level whose next
     /// spin an order already promised a free game (the order waits for the spin after).
     /// </summary>

@@ -94,6 +94,8 @@ public sealed class NaTraGame : ICc30Slot
 
     public JackpotLadder Jackpots => Pools;
 
+    public Cc30SlotCarries TrialCarries => Cc30SlotCarries.None;
+
     // Na Tra carries nothing from one session to the next (docs/THIET-KE-SLOT-CC30.md §16.3): what a player carries is never read.
     bool ICc30Slot.Fits(Cc30SlotOrder order, CoinBet bet, Cc30SlotCarries carries)
     {

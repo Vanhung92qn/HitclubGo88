@@ -55,6 +55,15 @@ internal static class OngDoRecording
         return [.. draws];
     }
 
+    /// <summary>The draws of a recorded free spin: the cell entering the free ribbon, then the cells, every reel open.</summary>
+    public static int[] FreeDraws(JsonObject frame)
+    {
+        var draws = new List<int>();
+        Entering(draws, BonusRoll.Parse(frame["bro"]!.GetValue<string>())[BonusRoll.Length - 1], free: true);
+        Cells(draws, Matrix(frame), free: true);
+        return [.. draws];
+    }
+
     /// <summary>The draws of the paid ribbon the free game's last spin leaves (its <c>nxbro</c>).</summary>
     public static int[] RibbonDraws(string roll)
     {

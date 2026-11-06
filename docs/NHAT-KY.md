@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: Ông Đồ bước F (chơi thử giữ dải từng mức trong bộ nhớ socket)
+
+- **Tệp:**
+  - `ICc30Slot.TrialCarries`: Na Tra = không có; Ông Đồ = `OngDoGame.TrialRibbons`, chính là `DEFAULT_TRIAL_BONUSROLL` (`Config9932.ts:193`).
+  - `Cc30SlotTrial` giữ `_carries` theo mức: lượt chơi thử truyền vào luật, bước có `Carry` thì cập nhật. Tham số `carries` để test bắt đầu từ
+    chỗ server cũ đứng.
+  - Bài mới: `OngDoTrialTests`; `OngDoRecording.FreeDraws`.
+- **Nghiệp vụ:**
+  - Client vào chơi thử là nạp `DEFAULT_TRIAL_BONUSROLL` (`UIManager9932.ts:113-123`), về thật là trả dải thật. Server bỏ phiên thử khi `lgt`
+    hoặc `jg` (đã có).
+  - Nên mỗi lần chơi thử bắt đầu đúng từ dải client đang hiện, không ô nào đổi hình ở lượt đầu. Chơi thử không có dòng DB, không bút toán.
+- **Kiểm:**
+  - Một phiên chơi thử bắt đầu như server cũ ("70" = mặc định của client, "80" = dải hướng dẫn của nó) trả **9 khung ODT đúng từng khoá kể cả
+    khoá chơi thử**: phiên 0, 1, và phiên 2 tới khung 7 (khung 7 có Wild cột 1, không rút được). `trialJpl` khớp hũ thử được góp.
+  - Chơi thử từ dải mặc định: mỗi mức trôi dải riêng; vòng miễn phí để lại dải mới, lượt sau của mức trôi từ đó.
+  - `NaTraTrialTests` xanh không sửa.
+- **Cạm bẫy và đánh đổi:**
+  - Ở bản ghi, dải "80" của server cũ khác mặc định của client (kịch bản hướng dẫn). Server theo client, nên test phát lại bản ghi phải nạp dải
+    ban đầu của bản ghi.
+  - `trialJpl` của ODT có mục "snT;<giờ>" mà không lớp client nào đọc: server không gửi.
+  - Sau đoạn hướng dẫn tự chạy, dải thử trên client có thể lệch dải mặc định: lượt thử đầu có thể đổi hình một lần. Kiểm bằng client thật ở bước J.
+- **Tiếp:** bước G: đối soát (kiểm cc30 chạy theo `game_id`), lịch sử sảnh mã `OD`, `game-status`.
+
 ## 2026-11-07 — Slot cc30: Ông Đồ bước E (khung dây `OngDoFrames`, ghế 418 trên host, vào game có `ed`, vào lại có `normalBonusRolls`)
 
 - **Tệp:**
