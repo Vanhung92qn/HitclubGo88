@@ -183,8 +183,17 @@ internal sealed class QilinBetCommand(
     [FromKeyedServices(QilinGame.GameId)] IQilinRoundStore store,
     QilinNarrator narrator,
     DatabaseWork database,
-    QilinMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
+    QilinMetrics metrics,
+    TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
 {
+    /// <summary>
+    /// Whether <paramref name="round"/> opened after the request was read off the socket at <paramref name="readAt"/>: then the player
+    /// could not have seen it, and the request — queued behind a stall while its own round closed and the next opened — is not for it.
+    /// The client names no round in 900 or 1953 (docs/HOP-DONG-QILIN.md §5.4), so this stands in for Sun Rồng's <c>sid</c> check.
+    /// Both clocks are the one machine's (the host's, and the database's <c>clock_timestamp()</c> that stamped the opening).
+    /// </summary>
+    internal static bool OpenedAfter(QilinRoundRecord round, DateTimeOffset readAt) => round.Times.Opens > readAt;
+
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var multi = request.Body["bs"] is not null;
@@ -208,6 +217,12 @@ internal sealed class QilinBetCommand(
         if (round is not { Status: QilinRoundStatus.Open } open)
         {
             metrics.Bet(nameof(BetRefusal.BettingClosed));
+            return request.Reply(QilinFrames.Error(QilinMessages.BettingClosed));
+        }
+
+        if (request.ReadAt != 0 && OpenedAfter(open, time.GetUtcNow() - time.GetElapsedTime(request.ReadAt)))
+        {
+            metrics.Bet("unseen");
             return request.Reply(QilinFrames.Error(QilinMessages.BettingClosed));
         }
 

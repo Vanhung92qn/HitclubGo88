@@ -42,4 +42,17 @@ public sealed class BetAdmissionTests
     [Fact]
     public void A_limit_whose_best_return_leaves_the_javascript_range_is_refused() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new GateLimits([.. Enumerable.Repeat(long.MaxValue / 4, Gates.Count)]));
+
+    /// <summary>
+    /// A stop wins its parity and its colour together: Chẵn and Vàng at L each return (2 + 10) x 1.5 = 18 L on a triple. Each gate alone
+    /// fits up to (2^53 - 1) / 15; the two together only up to (2^53 - 1) / 18 = 500,399,958,596,721 — V290's cap on a round's max_stake.
+    /// </summary>
+    [Fact]
+    public void Limits_are_bounded_by_a_parity_and_a_colour_won_together_on_a_triple()
+    {
+        Assert.Equal(9_007_199_254_740_991 / 18, 500_399_958_596_721);
+        _ = new GateLimits([.. Enumerable.Repeat(500_399_958_596_721L, Gates.Count)]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GateLimits([.. Enumerable.Repeat(500_399_958_596_722L, Gates.Count)]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GateLimits([.. Enumerable.Repeat(600_479_950_316_066L, Gates.Count)]));
+    }
 }

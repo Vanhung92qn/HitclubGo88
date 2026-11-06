@@ -67,8 +67,9 @@ CREATE TABLE game.qilin_round (
     CONSTRAINT uq_qilin_round_gn UNIQUE (game_id, gn),
     CONSTRAINT ck_qilin_round_gn CHECK (gn >= 1),
     CONSTRAINT ck_qilin_round_status CHECK (status IN (1, 2, 3, 4, 5)),
-    -- 15 x max_stake, the most a gate returns (Vang or Hong on a triple), stays JavaScript-safe (2^53 - 1).
-    CONSTRAINT ck_qilin_round_stakes CHECK (min_stake >= 1 AND max_stake >= min_stake AND max_stake <= 600479950316066),
+    -- 18 x max_stake, the most one player gets back from a stop - it wins its parity (x2) and its colour (Vang or Hong, x10) at once,
+    -- both x1.5 on a triple -, stays JavaScript-safe (2^53 - 1).
+    CONSTRAINT ck_qilin_round_stakes CHECK (min_stake >= 1 AND max_stake >= min_stake AND max_stake <= 500399958596721),
     CONSTRAINT ck_qilin_round_schedule CHECK (opens_at < closes_at AND closes_at < settles_at AND settles_at < ends_at),
     CONSTRAINT ck_qilin_round_frozen CHECK ((closed_at IS NULL) = (status = 1) AND (closed_at IS NULL OR closed_at >= opens_at)),
     CONSTRAINT ck_qilin_round_settled CHECK ((settled_at IS NULL) = (status <> 3)),

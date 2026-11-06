@@ -46,11 +46,19 @@ public sealed record GateLimits
 
         for (var index = 0; index < limits.Count; index++)
         {
-            var gate = Gates.Of(index);
-            if (limits[index] < 1 || Paytable.MostReturned(gate, limits[index]) > MoneyLimits.MaxAbsoluteAmount)
+            if (limits[index] < 1)
             {
-                throw new ArgumentOutOfRangeException(nameof(limits), limits[index], $"{gate}'s limit is out of range.");
+                throw new ArgumentOutOfRangeException(nameof(limits), limits[index], $"{Gates.Of(index)}'s limit is out of range.");
             }
+        }
+
+        // A stop wins two gates at once, its parity and its colour: one player at both limits gets both back, on a triple too — what the
+        // wire carries stays JavaScript-safe (CLAUDE.md rule 13).
+        var mostParity = Gates.All.Where(gate => !Gates.IsColour(gate)).Max(gate => Paytable.MostReturned(gate, limits[(int)gate]));
+        var mostColour = Gates.All.Where(Gates.IsColour).Max(gate => Paytable.MostReturned(gate, limits[(int)gate]));
+        if (mostParity + mostColour > MoneyLimits.MaxAbsoluteAmount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limits), "A parity and a colour at their limits return more than the wire carries.");
         }
 
         _limits = [.. limits];

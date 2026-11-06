@@ -191,8 +191,17 @@ Chỉ ván **chưa đóng** (lỡ giờ đóng / mất lease quá hạn): `open 
 nhận 310. Ván đã đóng luôn đi tới quyết toán. Ván huỷ không di chuyển kỳ lân.
 
 ### 8.6 Đối soát (`LedgerReconciler.Qilin.cs`)
-Ký quỹ mỗi ván = Σ cược sống (mở/đóng) và = 0 khi đã quyết toán/huỷ; mỗi cược có đúng một bút toán Bet; quyết toán khớp tính lại từ kết
-quả đã lưu; chuỗi ô: `start_position` mỗi ván = `end_position` ván đóng trước đó. Phép "không thấy lỗi" phải đếm số ván đã kiểm.
+Tám phép `Qilin*` (cuối enum `ReconciliationCheck`):
+- ký quỹ ván xong = 0; ván sống giữ đúng Σ cược; vị thế khớp cược;
+- mỗi người nhận đúng phần của mình; ván trả đúng cửa thắng của ô đã lưu × tỷ lệ (× 1,5 khi bộ ba, làm tròn xuống từng cược);
+- không cược nào sau giờ đóng; game giữ đúng lịch;
+- chuỗi ô: `start_position` mỗi ván = ô ván trước để lại (ô dừng, hoặc ô xuất phát nếu ván đó bị huỷ).
+
+Phép "không thấy lỗi" phải đếm số ván đã kiểm.
+
+Không kiểm (giống Sun Rồng, vòng soát 06/11 chỉ ra): bút toán Bet trừ đúng ví của `player_id` trên dòng cược. Hiện chỉ so tổng ký quỹ;
+lệch người sẽ chỉ bị phép N3 của bước nén bắt. Mã hiện tại không tạo được lệch đó (giao dịch cược ghi dòng cược và bút toán cùng một
+người). Ghi cho lead: thiếu chung của mọi game cược theo ván.
 
 ### 8.7 Lỗi
 Hợp đồng lỗi ba loại của P1; kết quả không rõ ⇒ gửi lại **cùng khoá**. Không nuốt lỗi; không trả "thành công" trước `COMMIT`.
