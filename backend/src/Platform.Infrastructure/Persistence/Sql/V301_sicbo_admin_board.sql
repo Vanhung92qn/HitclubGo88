@@ -6,7 +6,8 @@
 -- game.sicbo_admin_table(game_id) - what the page polls (no faster than every 2 s):
 --   * open, autoLosePercent: the game's switch and its auto-lose dial;
 --   * round: the game's NEWEST round whatever its status, with its schedule (the page draws the phases from the database's clock,
---     "now"), its players and their stake. Its dice and bonus only once its bets are closed (status 2 closed, 3 settled): before
+--     "now") - its settle and end times only once it is closed: before, they would say whether its drawn result has a bonus -,
+--     its players and their stake. Its dice and bonus only once its bets are closed (status 2 closed, 3 settled): before
 --     the close they are only the draw, and the close may still lay others. Whether the close steered it, which lever ("set": an
 --     admin's set result was applied to it; "auto": steered without one), and - steered - what it was drawn with at its open;
 --   * gates: the round's money per gate (game.sicbo_round_gate) and how many players hold a bet on each - real money only, the
@@ -62,13 +63,14 @@ AS $$
                        l.betting_at AS "bettingAt",
                        l.closes_at  AS "closesAt",
                        l.reveals_at AS "revealsAt",
-                       l.settles_at AS "settlesAt",
-                       l.ends_at    AS "endsAt",
+                       -- Before the close they say whether the drawn result has a bonus (22 s against 10): not shown.
+                       CASE WHEN l.status <> 1 THEN l.settles_at END AS "settlesAt",
+                       CASE WHEN l.status <> 1 THEN l.ends_at END    AS "endsAt",
                        CASE WHEN l.status IN (2, 3) THEN jsonb_build_array(l.die1, l.die2, l.die3) END AS dice,
                        CASE WHEN l.status IN (2, 3) AND l.bonus_gate IS NOT NULL
                             THEN jsonb_build_object('gate', l.bonus_gate, 'multiple', l.bonus_multiplier) END AS bonus,
                        l.steered,
-                       CASE WHEN EXISTS (SELECT 1 FROM game.sicbo_result_override AS o WHERE o.applied_round_id = l.id) THEN 'set'
+                       CASE WHEN EXISTS (SELECT 1 FROM game.sicbo_result_override AS o WHERE o.round_id = l.id AND o.status = 2) THEN 'set'
                             WHEN l.steered THEN 'auto' END AS lever,
                        CASE WHEN l.steered
                             THEN jsonb_build_object(
@@ -130,7 +132,7 @@ AS $$
                        'staked', (SELECT coalesce(sum(p.stake), 0) FROM game.sicbo_round_player AS p WHERE p.round_id = h.id)::bigint,
                        'returned', (SELECT coalesce(sum(p.returned), 0) FROM game.sicbo_round_player AS p WHERE p.round_id = h.id)::bigint,
                        'steered', h.steered,
-                       'lever', CASE WHEN EXISTS (SELECT 1 FROM game.sicbo_result_override AS o WHERE o.applied_round_id = h.id) THEN 'set'
+                       'lever', CASE WHEN EXISTS (SELECT 1 FROM game.sicbo_result_override AS o WHERE o.round_id = h.id AND o.status = 2) THEN 'set'
                                      WHEN h.steered THEN 'auto' END,
                        'drawn', CASE WHEN h.steered
                                      THEN jsonb_build_object(

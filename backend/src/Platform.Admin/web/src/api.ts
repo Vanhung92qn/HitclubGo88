@@ -2241,8 +2241,9 @@ export interface SicboTable {
     bettingAt: string
     closesAt: string
     revealsAt: string
-    settlesAt: string
-    endsAt: string
+    // Null before the close: they would say whether the drawn result has a bonus.
+    settlesAt: string | null
+    endsAt: string | null
     dice: number[] | null
     bonus: SicboBonus | null
     steered: boolean

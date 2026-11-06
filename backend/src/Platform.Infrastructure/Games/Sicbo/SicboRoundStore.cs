@@ -278,9 +278,9 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
     /// (game.sicbo_result_override, taken FOR UPDATE SKIP LOCKED and stamped applied — one set for another round is cancelled
     /// with the reason), else auto-lose (game.result_control, only with bets on the table). A steered round is laid with its
     /// new result, what it was drawn with kept in drawn_* (its MD5 still opens with them, V300), and the settle and end times
-    /// its bonus needs. A lever's statement the database refuses, or a set result the game's rules refuse, rolls back to the
-    /// savepoint and the round closes on what it drew (a failing brake fails closed, CLAUDE.md rule 16); the set result stays
-    /// pending and the next close cancels it. Not closed when the round is not open, not yet due on the database's clock, the
+    /// its bonus needs. A lever's statement the database refuses — reading the levers, laying the steered result or stamping the
+    /// set result applied — or a set result the game's rules refuse, rolls back to the savepoint and the round closes on what it
+    /// drew (a failing brake fails closed, CLAUDE.md rule 16); the set result stays pending and the next close cancels it. Not closed when the round is not open, not yet due on the database's clock, the
     /// lease is not held — or was taken only AFTER the close time: no driver was there, and the round is refunded
     /// (<see cref="FreezeMissedCloseAsync"/>, the owner's E7 as for Tài Xỉu).
     /// </summary>
@@ -359,7 +359,41 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
         }
 
         var steered = decision is { Steered: true } laid ? laid : null;
-        await using (var close = new NpgsqlCommand(
+        try
+        {
+            await CloseRowAsync(connection, transaction, lease, roundId, steered, schedule, cancellationToken).ConfigureAwait(false);
+            if (appliedOverride is { } applied)
+            {
+                await using var mark = new NpgsqlCommand(
+                    "UPDATE game.sicbo_result_override SET status = 2, applied_round_id = $2, applied_at = clock_timestamp() WHERE id = $1 AND status = 1",
+                    connection,
+                    transaction);
+                mark.Parameters.Add(Bigint(applied));
+                mark.Parameters.Add(Bigint(roundId));
+                if (await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+                {
+                    throw new InvalidOperationException($"Sicbo round {roundId}: the set result {applied} it laid is no longer pending.");
+                }
+            }
+        }
+        catch (PostgresException refused) when (steered is not null || appliedOverride is not null)
+        {
+            // A lever is never in the way of the close (the review of 2026-11-06): what the database refused of what the levers
+            // decided rolls back to the savepoint, and the round closes on what it drew.
+            await transaction.RollbackAsync(LeverSavepoint, cancellationToken).ConfigureAwait(false);
+            (decision, appliedOverride, fault) = (null, null, $"{refused.GetType().Name}: {refused.Message}");
+            await CloseRowAsync(connection, transaction, lease, roundId, null, schedule, cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return new SicboClose(true, decision, fault);
+    }
+
+    /// <summary>The close's UPDATE (1 → 2), laying <paramref name="steered"/> when given; it must touch the round the close locked.</summary>
+    private static async Task CloseRowAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, SicboLease lease, long roundId, CloseDecision? steered, RoundSchedule schedule, CancellationToken cancellationToken)
+    {
+        await using var close = new NpgsqlCommand(
             $"""
             UPDATE game.sicbo_round AS r
                SET status = {(short)SicboRoundStatus.Closed}, closed_at = clock_timestamp(){(steered is null ? string.Empty : LaySteeredResult)}
@@ -367,44 +401,25 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
                AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
             """,
             connection,
-            transaction))
+            transaction);
+        AddLease(close, lease);
+        close.Parameters.Add(Bigint(roundId));
+        if (steered is not null)
         {
-            AddLease(close, lease);
-            close.Parameters.Add(Bigint(roundId));
-            if (steered is not null)
-            {
-                var reveal = steered.Bonus is null ? schedule.Reveal : schedule.RevealWithBonus;
-                close.Parameters.Add(Smallint((short)steered.Dice.First));
-                close.Parameters.Add(Smallint((short)steered.Dice.Second));
-                close.Parameters.Add(Smallint((short)steered.Dice.Third));
-                close.Parameters.Add(NullableSmallint(steered.Bonus is { } gate ? (short)gate.GateId : null));
-                close.Parameters.Add(NullableSmallint(steered.Bonus is { } multiplier ? (short)multiplier.Multiplier : null));
-                close.Parameters.Add(Integer(Milliseconds(reveal)));
-                close.Parameters.Add(Integer(Milliseconds(reveal + schedule.Finish)));
-            }
-
-            if (await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
-            {
-                throw new InvalidOperationException($"Sicbo round {roundId} was locked to close and did not close.");
-            }
+            var reveal = steered.Bonus is null ? schedule.Reveal : schedule.RevealWithBonus;
+            close.Parameters.Add(Smallint((short)steered.Dice.First));
+            close.Parameters.Add(Smallint((short)steered.Dice.Second));
+            close.Parameters.Add(Smallint((short)steered.Dice.Third));
+            close.Parameters.Add(NullableSmallint(steered.Bonus is { } gate ? (short)gate.GateId : null));
+            close.Parameters.Add(NullableSmallint(steered.Bonus is { } multiplier ? (short)multiplier.Multiplier : null));
+            close.Parameters.Add(Integer(Milliseconds(reveal)));
+            close.Parameters.Add(Integer(Milliseconds(reveal + schedule.Finish)));
         }
 
-        if (appliedOverride is { } applied)
+        if (await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
         {
-            await using var mark = new NpgsqlCommand(
-                "UPDATE game.sicbo_result_override SET status = 2, applied_round_id = $2, applied_at = clock_timestamp() WHERE id = $1 AND status = 1",
-                connection,
-                transaction);
-            mark.Parameters.Add(Bigint(applied));
-            mark.Parameters.Add(Bigint(roundId));
-            if (await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
-            {
-                throw new InvalidOperationException($"Sicbo round {roundId}: the set result {applied} it laid is no longer pending.");
-            }
+            throw new InvalidOperationException($"Sicbo round {roundId} was locked to close and did not close.");
         }
-
-        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new SicboClose(true, decision, fault);
     }
 
     /// <summary>

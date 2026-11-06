@@ -141,7 +141,8 @@ CREATE UNIQUE INDEX uq_sicbo_result_override_pending ON game.sicbo_result_overri
 CREATE INDEX ix_sicbo_result_override_round ON game.sicbo_result_override (round_id);
 CREATE INDEX ix_sicbo_result_override_game ON game.sicbo_result_override (game_id, id DESC);
 
--- A set result only ever leaves pending: 1 -> 2 (applied) or 1 -> 3 (cancelled), never back (Rong Ho's review of 2026-10-29).
+-- A set result only ever leaves pending: 1 -> 2 (applied) or 1 -> 3 (cancelled), never back (Rong Ho's review of 2026-10-29);
+-- what was set and by whom never changes; once it left pending nothing of it changes - its audit stands (review of 2026-11-06).
 -- Assert-only, no side effect.
 CREATE FUNCTION game.sicbo_result_override_assert_transition() RETURNS trigger
     LANGUAGE plpgsql
@@ -152,6 +153,21 @@ BEGIN
         RAISE EXCEPTION 'sicbo result override % cannot go from status % to %', OLD.id, OLD.status, NEW.status
             USING ERRCODE = 'GAM01';
     END IF;
+
+    IF (NEW.id, NEW.game_id, NEW.round_id, NEW.die1, NEW.die2, NEW.die3, NEW.bonus_gate, NEW.bonus_multiplier, NEW.created_by,
+        NEW.note, NEW.created_at)
+       IS DISTINCT FROM
+       (OLD.id, OLD.game_id, OLD.round_id, OLD.die1, OLD.die2, OLD.die3, OLD.bonus_gate, OLD.bonus_multiplier, OLD.created_by,
+        OLD.note, OLD.created_at) THEN
+        RAISE EXCEPTION 'sicbo result override % keeps what was set and by whom', OLD.id
+            USING ERRCODE = 'GAM02';
+    END IF;
+
+    IF OLD.status <> 1 AND (NEW.applied_round_id, NEW.applied_at, NEW.reason) IS DISTINCT FROM (OLD.applied_round_id, OLD.applied_at, OLD.reason) THEN
+        RAISE EXCEPTION 'sicbo result override % is final once it left pending', OLD.id
+            USING ERRCODE = 'GAM02';
+    END IF;
+
     RETURN NEW;
 END
 $$;

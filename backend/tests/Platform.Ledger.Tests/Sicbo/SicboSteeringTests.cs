@@ -156,6 +156,32 @@ public sealed class SicboSteeringTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_steered_result_the_database_refuses_closes_the_round_on_its_draw_and_the_order_waits()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SicboWorld.CreateAsync(db, Ct, SicboWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, SicboWorld.Draw(TwoThreeFive), Ct);
+        var before = await world.ResultRowAsync(round.Id);
+        var order = await world.SetResultAsync(round.Id, new Dice(6, 6, 6));
+        // The levers read fine; laying their result is what the database refuses.
+        await using (var revoke = db.Admin.CreateCommand("REVOKE UPDATE (die1) ON game.sicbo_round FROM platform_app"))
+        {
+            await revoke.ExecuteNonQueryAsync(Ct);
+        }
+
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(32), Ct);
+        var close = await world.Store.CloseAsync(lease, round.Id, RoundSchedule.Measured, Ct);
+
+        Assert.True(close.Closed);
+        Assert.Null(close.Lever);
+        Assert.StartsWith(nameof(PostgresException), close.LeverFault);
+        Assert.Equal(before, await world.ResultRowAsync(round.Id));
+        Assert.Equal(2, await db.ScalarAsync<short>($"SELECT status FROM game.sicbo_round WHERE id = {round.Id}"));
+        Assert.Equal(1, await db.ScalarAsync<short>($"SELECT status FROM game.sicbo_result_override WHERE id = {order}"));
+    }
+
+    [Fact]
     public async Task A_set_result_the_rules_refuse_closes_the_round_on_its_draw_and_is_cancelled_by_the_next_close()
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -400,6 +426,29 @@ public sealed class SicboSteeringTests(PostgresFixture fixture)
         Assert.Null(await AppRefusesAsync(db, $"UPDATE game.sicbo_result_override SET status = 3, reason = 'x' WHERE id = {order}"));
         Assert.Equal("GAM01", await AppRefusesAsync(db, $"UPDATE game.sicbo_result_override SET status = 1, reason = NULL WHERE id = {order}"));
         Assert.Equal("GAM01", await AppRefusesAsync(db, $"UPDATE game.sicbo_result_override SET status = 2, reason = NULL, applied_round_id = round_id, applied_at = now() WHERE id = {order}"));
+
+        // Once it left pending, its audit stands: not even its reason is rewritten.
+        Assert.Equal("GAM02", await AppRefusesAsync(db, $"UPDATE game.sicbo_result_override SET reason = 'y' WHERE id = {order}"));
+
+        // What was set and by whom never changes, not even by the owner (the trigger stands for every role).
+        var next = await world.SetResultAsync(round.Id, TwoThreeFive);
+        Assert.Equal("GAM02", await OwnerUpdateRefusesAsync(db, $"UPDATE game.sicbo_result_override SET die1 = 6 WHERE id = {next}"));
+        Assert.Equal("GAM02", await OwnerUpdateRefusesAsync(db, $"UPDATE game.sicbo_result_override SET round_id = round_id + 1 WHERE id = {next}"));
+        Assert.Equal("GAM02", await OwnerUpdateRefusesAsync(db, $"UPDATE game.sicbo_result_override SET created_by = 'admin:someone' WHERE id = {next}"));
+    }
+
+    private static async Task<string?> OwnerUpdateRefusesAsync(TestDatabase db, string sql)
+    {
+        try
+        {
+            await using var command = db.Admin.CreateCommand(sql);
+            await command.ExecuteNonQueryAsync(Ct);
+            return null;
+        }
+        catch (PostgresException refused)
+        {
+            return refused.SqlState;
+        }
     }
 
     private static async Task<string?> AppRefusesAsync(TestDatabase db, string sql)

@@ -46,6 +46,10 @@ public sealed class SicboAdminBoardTests(PostgresFixture fixture)
         Assert.Equal((round.Gn, 1, 1L, 11_000L), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!, (long)open["round"]!["players"]!, (long)open["round"]!["staked"]!));
         Assert.Null(open["round"]!["dice"]);
         Assert.Null(open["round"]!["bonus"]);
+        // Its settle and end times would say whether the drawn result has a bonus (22 s against 10): not before the close.
+        Assert.Null(open["round"]!["settlesAt"]);
+        Assert.Null(open["round"]!["endsAt"]);
+        Assert.NotNull(open["round"]!["revealsAt"]);
         Assert.Null(open["round"]!["houseNet"]);
         Assert.True((bool)open["open"]!);
         Assert.Equal(0, (int)open["autoLosePercent"]!);
@@ -84,6 +88,7 @@ public sealed class SicboAdminBoardTests(PostgresFixture fixture)
         Assert.Equal(("[6,6,5]", 10, 88, true, "set"), (locked["dice"]!.ToJsonString(), (int)locked["bonus"]!["gate"]!, (int)locked["bonus"]!["multiple"]!, (bool)locked["steered"]!, (string)locked["lever"]!));
         Assert.Equal(("[2,3,5]", true), (locked["drawn"]!["dice"]!.ToJsonString(), locked["drawn"]!["bonus"] is null));
         Assert.Equal((17, 3, -977_000L), ((int)locked["total"]!, (int)locked["type"]!, (long)locked["houseNet"]!));
+        Assert.NotNull(locked["settlesAt"]);
 
         // Settled: the history, the person's return, the day.
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(26), Ct);
