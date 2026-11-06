@@ -140,8 +140,12 @@ ChanRoundEscrow`** của ván (chủ = id ván, như Xì Dách/Kỳ Lân), tham 
 | Bước | Giao dịch (một giao dịch DB cùng việc đổi trạng thái ván) | Khoá chống trùng |
 |---|---|---|
 | Chia | ví mỗi ghế −Hᵢ, ký quỹ ván +ΣH (mọi ghế một lần; thiếu tiền ⇒ ghế đó không được chia, ván mở lại) | `chan:hold:{round}` |
-| Quyết toán | ký quỹ −ΣH; ví ghế i +(Hᵢ + netᵢ); phế → nhà cái (đường phế của bàn bài: `HouseRakePending` theo mảnh — **Q10**) | `chan:settle:{round}` |
+| Quyết toán | ký quỹ −ΣH; ví ghế i +(Hᵢ + netᵢ); phế → `HouseRake` (một tài khoản, như Tài Xỉu) | `chan:settle:{round}` |
 | Huỷ-hoàn | ký quỹ −ΣH; ví ghế i +Hᵢ | `chan:void:{round}` |
+
+**Phế không đi `HouseRakePending`** (lệch câu trả lời Q10 "như bàn bài", vì lý do kỹ thuật, 2026-11-07): phép đối soát `CardRakeSql`
+(`LedgerReconciler.CardTables.cs:450-495`) chỉ cho quyết toán **bàn bài** (tham chiếu 3/9) ghi vào các tài khoản phế chờ và cộng đúng phế của
+`game.card_round` — Chắn ghi vào đó là đối soát đỏ. Tài Xỉu ghi thẳng `HouseRake` với tham chiếu riêng; Chắn làm như vậy (tham chiếu 28).
 
 Phanh: ký quỹ phải bằng ΣH lúc quyết toán, không khớp ⇒ **dừng** quyết toán bàn đó (như Xì Dách). Host chết giữa ván không huỷ ván (lease
 chuyển). Huỷ-hoàn chỉ khi: công tắc đóng giữa ván (tuỳ chọn), lỗi không gỡ được (người vận hành).
@@ -160,6 +164,11 @@ chuyển). Huỷ-hoàn chỉ khi: công tắc đóng giữa ván (tuỳ chọn),
 Ví dụ 1–5 của ảnh tính tiền là bài test vàng của `Settlement`.
 
 ## 6. Lược đồ DB (V320 `chan.sql`, dấu `20261107110000`; schema `game`)
+
+> Như đã dựng (bước 6, 2026-11-07): sảnh là `chan_hall` (mục sảnh = loại sảnh × đền làng, id = `groupId` của `cct`), `chan_hall_rule`
+> (luật × cỡ bàn: điểm tối đa, điểm tối thiểu, khoảng tiền vào bàn), `chan_hall_stake`, `chan_group` (ô sảnh `grn` = mục sảnh × luật × cỡ × tiền
+> bàn, 90 nhóm); ván lưu **bộ bài đã xáo + người bốc cái + Thông + `started_ms`** và nhật ký `chan_move` (nước của ghế kèm `command_id`, hoặc nhịp
+> đồng hồ) — trạng thái ván là phát lại, không cột trạng thái nào khác. Danh sách dưới là dự thảo ban đầu.
 - `chan_hall` — cấu hình sảnh/luật/mức cược (nguồn của `rln`, `bln`, `hiln`, `grn`; đọc lại mỗi lần dựng phòng).
 - `chan_table` — bàn: `kind` (1 công khai theo nhóm, 2 riêng có mã), `group_id`, `code` (4 số, UNIQUE khi bàn còn mở), `rule` 1–4,
   `den_lang` 1/2, `stake`, `capacity` 2/4, `owner_id`, `seq`, `closed_at`.

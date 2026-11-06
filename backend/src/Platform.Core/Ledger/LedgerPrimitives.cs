@@ -67,6 +67,8 @@ public enum AccountKind : short
     XiDachRoundEscrow = 66,
     /// <summary>A jackpot of the cc30 slot family (Na Tra, gid 421, and the versions after it): owned by its <c>game.cc30_slot_pool.id</c> (V280), one per game, bet level and tier. Never below zero. (66 is the seventh batch's other lane's.)</summary>
     Cc30SlotJackpot = 67,
+    /// <summary>A Chắn round's escrow (gid 408): owned by its <c>game.chan_round.id</c> (V320). Holds every seat's hold from the deal until the settlement or the void. (69, 71, 72 are the eighth batch's other lanes'.)</summary>
+    ChanRoundEscrow = 70,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -210,6 +212,9 @@ public static class LedgerReferenceKind
 
     /// <summary>A Xì Dách round (<c>game.xidach_round.id</c>, every version of the family): its bet batches, its settlement or its void. (19–22 and 24 are other lanes'.)</summary>
     public const short XiDachRound = 23;
+
+    /// <summary>A Chắn round (<c>game.chan_round.id</c>, every version of the family): its hold, its settlement or its void. (27, 29, 30 are the eighth batch's other lanes'.)</summary>
+    public const short ChanRound = 28;
 }
 
 public static class MoneyLimits

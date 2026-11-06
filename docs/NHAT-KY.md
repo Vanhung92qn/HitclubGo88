@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; luật thuần bước 1–5 (lá, tròn bài, cước, xướng, ván, lỗi bắt báo, quyết toán)
+## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; bước 1–6 (luật thuần, quyết toán, DB + kho ván trên PostgreSQL)
 
 - **Duyệt:** chủ dự án "duyệt theo đề xuất" cả 16 câu của `THIET-KE-CHAN.md` §13 — kiến trúc A (DB là nguồn sự thật, khuôn Xì Hoàng
   Gia: không dùng khung P6 vì `/socket.io/` đi tới bất kỳ màu gamehost còn bàn P6 sống trong RAM một slot), bảng 24 cước, 17 lỗi bắt báo
@@ -60,6 +60,28 @@ Mục mới nhất ở trên cùng.
   lẻ ở lại); **10.000 ván đã chơi** với luật, tiền bàn, ví ngẫu nhiên: cân, không ai mất quá tiền giữ, phế đúng ⌊⌋ (đã thấy > 500 ván trả,
   > 200 phạt, > 50 đền làng, > 20 người trả chạm tiền giữ). **Đột biến** (3): bỏ chặn tiền giữ ⇒ 2 đỏ; phế làm tròn lên ⇒ 1 đỏ; đền làng
   trả một phần ⇒ 3 đỏ.
+- **Bước 6 — DB + kho ván** (`V320_chan.sql`, dấu EF `20261107110000_Chan`; `Platform.Infrastructure/Games/Chan/ChanRoundStore*.cs`,
+  `ChanRecords.cs`; `Games.Chan/Shuffle.cs` — xáo Fisher–Yates trên `IRandomSource` + `MoveText` mã hoá nước đi): sảnh gieo theo Q11 (6 mục
+  sảnh, 90 nhóm bàn), bàn công khai theo nhóm (vào bàn đông nhất còn chỗ, không có thì mở bàn mới) và bàn riêng có mã 4 số; ghế (một người
+  một bàn; số ghế 1–4), sẵn sàng, rời (bị từ chối khi đang được chia trong ván chưa kết thúc). **Ván = thiết lập + nhật ký nước** (`chan_move`,
+  không có cột trạng thái): mỗi lệnh một giao dịch — khoá dòng ván, chống trùng theo `(ván, người, command_id)`, phát lại, đồng hồ đã quá
+  hạn thì máy đánh trước (ghi một nhịp đồng hồ), rồi áp nước; `UPDATE … WHERE moves = <đã đọc>` kiểm 1 dòng. Tiền: **chia** = một giao dịch sổ
+  cái (`chan:hold:{ván}`, khoá ví mọi ghế + ký quỹ 70) — đọc ví dưới khoá, trần C, giữ H, chèn ván + ghế ván, xoá dấu sẵn sàng; **quyết toán**
+  (`chan:settle:{ván}`) chuyển 1→2, ghi net/phế, trí nhớ bàn (người ù, xướng đúng) và đếm ván ngồi xem; phanh ký quỹ ≠ ΣH; **huỷ-hoàn**
+  (`chan:void:{ván}`). Phế ghi thẳng `HouseRake` (tham chiếu 28) — không qua `HouseRakePending` vì đối soát `CardRakeSql` dành các tài khoản đó
+  cho bàn bài (ghi ở THIET-KE §5). Ràng buộc DB (trigger chỉ khẳng định) đã bắt một lỗi thật: `winner` được ghi lúc vào pha xướng, trước
+  `ended_at` (`ck_chan_round_winner`) — giờ ghi cùng lúc kết thúc.
+- **Test trên PostgreSQL thật** (`tests/Platform.Ledger.Tests/Chan/`, 10 bài ~15 s): sảnh gieo đúng + game vào đóng; nhóm đầy thì mở bàn mới, ví
+  thiếu bị từ chối; bàn riêng vào bằng mã, một người một bàn; chỉ chủ bàn bắt đầu khi người khác sẵn sàng, giữ tiền đúng trần (ví 15K ⇒ C =
+  15K, giữ 15K mỗi ghế); cùng `command_id` áp một lần, nước bị từ chối không ghi gì, người ngoài không chơi; 6 lệnh **đồng thời** chỉ một được
+  áp; Thiên Ù trên bộ bài sắp sẵn (`StackedShuffle` — chính mã xáo của kho chạy, chỉ các lần rút được chọn) quyết toán **một lần**: thắng
+  3.920, thua 4.000, phế 80 vào `HouseRake`, ký quỹ 0, ván sau người thắng có Thông và bốc cái; đồng hồ chơi hết ván ⇒ hoà, trả đủ tiền giữ;
+  huỷ-hoàn một lần; một đồng lọt vào ký quỹ ⇒ `ChanEscrowMismatchException`, không trả gì.
+- **Đột biến** (3, tổng làn 7): chống trùng không bao giờ khớp ⇒ 1 đỏ; quyết toán trả nhầm ghế ⇒ 1 đỏ; bỏ phanh ký quỹ ⇒ 1 đỏ. 🔴 Bẫy gặp lại:
+  lần đầu hai đột biến **không biên dịch được** (cảnh báo = lỗi) nên test chạy bản build cũ và "xanh" — kịch bản đột biến giờ kiểm "0 lỗi"
+  trước khi tin kết quả.
+- Tệp dùng chung (chỉ thêm): `LedgerPrimitives` (70, 28), `Platform.Infrastructure.csproj`, `backend/Dockerfile` (COPY `Games.Chan`,
+  `test_service_tags.py` xanh), `LiveMigrationTests` (mốc `Chan`), `GameSwitchTests` (32 → 33), `CardTableSchemaTests` (+70) — chạy lại 59/59.
 
 
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
