@@ -35,6 +35,7 @@ internal static class XiDachHosting
             .AddSingleton<global::Games.XiDach.IRandomSource, global::Games.XiDach.CryptoRandomSource>()
             .AddSingleton(provider => XiDachBotOptions.FromConfiguration(provider.GetRequiredService<IConfiguration>()))
             .AddSingleton<XiDachGuests>()
+            .AddSingleton<XiDachBotChatter>()
             .AddCc30Clock()
             .AddSingleton<XiDachNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<XiDachNarrator>())
