@@ -7,6 +7,7 @@ using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.SunRong;
+using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Persistence;
 
 namespace Platform.Api.ClientConfig;
@@ -48,7 +49,8 @@ public static class ClientConfigEndpoints
                 new JackpotStore(dataSource),
                 new SlotPoolReader(dataSource),
                 new AviatorHistoryStore(dataSource, PublicJackpots.AviatorGameId),
-                new SunRongHistoryStore(dataSource, PublicJackpots.SunRongGameId));
+                new SunRongHistoryStore(dataSource, PublicJackpots.SunRongGameId),
+                new QilinHistoryStore(dataSource, PublicJackpots.QilinGameId));
         });
         return builder;
     }

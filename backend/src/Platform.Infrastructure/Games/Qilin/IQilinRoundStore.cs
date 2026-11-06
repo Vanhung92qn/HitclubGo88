@@ -1,4 +1,5 @@
 using Games.Qilin;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.Qilin;
 
@@ -26,6 +27,13 @@ public interface IQilinRoundStore
 
     /// <summary>Closes betting and writes the throw: <paramref name="dice"/> walked from the round's start, the minislot's <paramref name="gems"/>.</summary>
     Task<QilinClose> CloseAsync(QilinLease lease, long roundId, Dice dice, SlotGems gems, RoundSchedule schedule, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The close with the game's jackpot running: <paramref name="jackpot"/> is what the virtual table showed staked by the close; the close adds the
+    /// round to the pool and decides its ask (docs/THIET-KE-QILIN.md §11). Null: no jackpot.
+    /// </summary>
+    Task<QilinClose> CloseAsync(
+        QilinLease lease, long roundId, Dice dice, SlotGems gems, RoundSchedule schedule, JackpotClose? jackpot, CancellationToken cancellationToken);
 
     Task<bool> FreezeForVoidAsync(QilinLease lease, long roundId, CancellationToken cancellationToken);
 

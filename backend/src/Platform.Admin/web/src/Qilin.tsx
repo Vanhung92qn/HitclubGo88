@@ -29,6 +29,7 @@ const COLOUR_OF: Record<string, number> = { Y: 2, P: 3, R: 4, U: 5, B: 6 }
 const SOURCE_NAMES: Record<number, string> = { 1: 'Xúc xắc', 2: 'Chỉnh cầu', 3: 'Auto thua', 4: 'Nổ hũ' }
 const KIND_NAMES: Record<number, string> = { 1: 'Chỉnh cầu', 2: 'Auto thua' }
 const ORDER_NAMES: Record<number, string> = { 1: 'Đang chờ', 2: 'Đã áp', 3: 'Đã huỷ' }
+const ASK_NAMES: Record<number, string> = { 1: 'Chờ đóng cược', 2: 'Đã nổ', 3: 'Đã huỷ' }
 
 function colourOf(tile: number): (typeof GATES)[number] {
   return GATES[COLOUR_OF[BOARD[tile - 1]]]
@@ -150,6 +151,33 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
     else if (r.error === 'disabled') toast('err', 'Chỉ đặt được khi đăng ký đóng.')
     else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
     else toast('err', 'Không đặt được ô.')
+  }
+
+  async function askJackpot(code: number): Promise<void> {
+    setBusy(true)
+    const r = await api.askQilinJackpot(GID, code, null)
+    setBusy(false)
+    if (!r.ok) {
+      if (r.status === 401) onExpired()
+      else if (r.error === 'disabled') toast('err', 'Chỉ nổ được khi đăng ký đóng.')
+      else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
+      else toast('err', 'Không hẹn nổ được.')
+      return
+    }
+    const at = `ván #${r.value.gn ?? round?.gn ?? '—'}`
+    const gate = GATES[code]?.name ?? code
+    if (r.value.status === 'asked') {
+      toast('ok', `Đã hẹn nổ hũ cửa ${gate} ở ${at}: lúc đóng cược, có người cược ${gate} thì kỳ lân dừng ở một ô thắng ${gate}, ba viên ${gate}, hũ chia cho người cược ${gate} theo tiền cược.`)
+      setReload((x) => x + 1)
+      return
+    }
+    switch (r.value.reason) {
+      case 'forced': toast('err', `${at} đã đặt ô: huỷ lệnh chờ trước nếu muốn nổ hũ.`); break
+      case 'standing': toast('info', `${at} đã có lệnh nổ.`); break
+      case 'closed': toast('err', 'Không có ván đang nhận cược (hoặc còn dưới 1 giây): chờ ván mới.'); break
+      case 'no_pool': toast('err', 'Kỳ Lân chưa có hũ.'); break
+      default: toast('err', 'Không hẹn nổ được.')
+    }
   }
 
   async function clearOrder(): Promise<void> {
@@ -315,6 +343,45 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
         </div>
       </div>
 
+      {table?.jackpot ? (
+        <div className="card card-pad reveal d2 ql-jackpot">
+          <h2 className="ql-title">Hũ</h2>
+          <div className="ql-jackpot-amount">{fmt(table.jackpot.amount)}</div>
+          <p className="muted-sm">Mầm {fmt(table.jackpot.seed)} · góp {(table.jackpot.contributionBps / 100).toFixed(2)}% tiền cược mỗi ván</p>
+          <div className="ql-jackpot-gates">
+            {GATES.map((g) => (
+              <button
+                key={g.code}
+                type="button"
+                className="btn sm"
+                disabled={busy || !settable}
+                onClick={() => void askJackpot(g.code)}
+                title={`Nổ hũ cửa ${g.name} ở ván #${round?.gn ?? '—'}`}
+              >
+                <span className={`ql-dot ${g.cls}`} />
+                {g.name}
+              </button>
+            ))}
+          </div>
+          <p className="muted-sm ql-hint">
+            Hẹn cho <b>ván đang nhận cược</b>, quyết lúc đóng cược. Có người cược cửa đó thì kỳ lân dừng ở một ô thắng cửa đó (rút ngẫu nhiên trong các cách gieo),
+            máy hiện ba viên của cửa đó, hũ chia cho mọi người cược cửa đó theo tiền cược (người thật nhận tiền thật do nhà cái trả), rồi về mầm; không ai cược cửa đó
+            thì lệnh bị huỷ. Đặt ô cho ván đó thì lệnh nổ bị huỷ; ván sắp nổ thì auto thua không chạy.
+          </p>
+          <ul className="ql-log">
+            {table.jackpot.asks.map((a) => (
+              <li key={a.id}>
+                <span className={`ql-dot ${GATES[a.gate]?.cls ?? ''}`} />
+                <b>#{a.gn}</b> {GATES[a.gate]?.name ?? a.gate}: {ASK_NAMES[a.status] ?? a.status}
+                {a.status === 2 && a.amount !== null ? ` ${fmt(a.amount)} chia ${fmt(a.shares)} người, người thật ${fmt(a.realShares)} (${fmt(a.realPaid)})` : ''}
+                <span className="muted-sm"> · {a.askedBy} · {clockText(a.askedAt)}{a.reason ? ` · ${a.reason}` : ''}</span>
+              </li>
+            ))}
+            {table.jackpot.asks.length === 0 ? <li className="muted-sm">Chưa có lệnh nổ nào.</li> : null}
+          </ul>
+        </div>
+      ) : null}
+
       <div className="ql-levers">
         <div className="card card-pad reveal d2">
           <h2 className="ql-title">Cầu 60 ván gần nhất</h2>
@@ -322,7 +389,7 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
             {history.map((h) => (
               <span
                 key={h.gn}
-                className={`ql-road-dot ${colourOf(h.end).cls}${h.source === 2 || h.source === 3 ? ' steered' : ''}`}
+                className={`ql-road-dot ${colourOf(h.end).cls}${h.source === 2 || h.source === 3 ? ' steered' : ''}${h.jackpot ? ' jackpot' : ''}`}
                 title={`#${h.gn}: ${h.d1}-${h.d2}-${h.d3}, ${h.start} → ${tileName(h.end, h.d1 === h.d2 && h.d2 === h.d3)} · ${SOURCE_NAMES[h.source] ?? '—'} · cược ${fmt(h.stake)}, trả ${fmt(h.returned)}`}
               >
                 {h.end}
@@ -330,7 +397,7 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
             ))}
             {history.length === 0 ? <span className="muted-sm">Chưa có ván nào.</span> : null}
           </div>
-          <p className="muted-sm ql-hint">Viền vàng: ván do chỉnh cầu hoặc auto thua.</p>
+          <p className="muted-sm ql-hint">Viền vàng: ván do chỉnh cầu hoặc auto thua; nền vàng: ván nổ hũ.</p>
         </div>
 
         <div className="card card-pad reveal d2">

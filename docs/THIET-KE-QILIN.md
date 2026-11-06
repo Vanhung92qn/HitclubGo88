@@ -240,7 +240,7 @@ lệnh chờ, 60 phiên gần nhất, nhật ký cần gạt; bảng đọc qua 
 - Lúc đóng: có chỉnh cầu ⇒ huỷ (`ForcedAtClose`); có người (khách ảo hoặc ví) cược cửa đó ⇒ nổ: rút đều một cách gieo cho ô dừng
   thuộc cửa đó (cửa màu: ô màu đó; Chẵn/Lẻ: ô chẵn/lẻ — 16 ô tới được luôn có đủ 5 màu và cả hai tính chẵn lẻ: khoảng cách lớn nhất
   giữa hai ô cùng màu là 11 < 16), 3 viên của cửa đó; chia theo `JackpotStore.CloseRoundWithinAsync` (bản `wallets`). Không ai cược ⇒ huỷ.
-- Quyết toán: `PayWalletSharesAsync` trước giao dịch quyết toán; 908 có số dư gồm suất; 206 `{ba, wns:[{uid,mX}]}` sau 908.
+- Quyết toán: `PayWalletSharesAsync` trước giao dịch quyết toán; 908 có số dư gồm suất; 206 `{ba, wns:[{uid,mX}]}` **trước** 908 (hợp đồng §8: phải tới trước khi 908 được xử lý).
 - Dây 207/206/1963, icon sảnh: hợp đồng §8. Bật bằng `Jackpot__Games__508__Enabled` + đăng ký đóng.
 - Ván thường: không bao giờ 3 viên giống nhau.
 

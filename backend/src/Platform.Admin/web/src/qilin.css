@@ -71,6 +71,11 @@
 .ql-road-dot.purple { background: var(--ql-purple); }
 .ql-road-dot.blue { background: var(--ql-blue); }
 .ql-road-dot.steered { border-color: var(--warning); }
+.ql-road-dot.jackpot { box-shadow: 0 0 0 3px var(--warning); }
+
+.ql-jackpot { margin-bottom: 1rem; }
+.ql-jackpot-amount { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--warning); overflow-wrap: anywhere; }
+.ql-jackpot-gates { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0 .25rem; }
 .ql-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; vertical-align: middle; margin-right: .3rem;
   background: var(--text-muted); }
 .ql-dot.yellow { background: var(--ql-yellow); }

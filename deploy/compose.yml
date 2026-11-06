@@ -243,6 +243,12 @@ x-app: &app
     # virtual table's names shown, the real players paid by the house through the ledger. Its pool's numbers are its row of the database
     # (V230). Nothing runs while the game's own switch is closed (game-switch 501; V230 brings it closed).
     Jackpot__Games__501__Enabled: "true"
+    # Kỳ Lân's jackpot (508; owner 2026-11-06, Q8), model A version 2 as Sun Rồng's (docs/THIET-KE-QILIN.md section 11) - lab only: popped
+    # only on an operator's ask (the admin's Kỳ Lân page, or jackpot-pop 508 --gate 0..6) on a gate, in a round whose tile was not set; the
+    # qilin stops on a tile winning that gate with three gems of it, and everyone on the gate shares the pool - the real players paid by the
+    # house through the ledger. Its pool's numbers are its row of the database (V293). Nothing runs while the game's own switch is closed
+    # (game-switch 508; V290 brings it closed).
+    Jackpot__Games__508__Enabled: "true"
     # Keno's jackpots JP6 and JP8 (game 415, pools 4156 / 4158; owner 2026-11-06, docs/THIET-KE-KENO.md section 4.15), model A version 2 as
     # Aviator's - lab only: popped only on an operator's ask (the admin's Keno page, or jackpot-pop 415 --gate 6|8), laid at the round's close
     # on a ticket of the tier; every ticket of the tier the balls hold shares the pool - the virtual table's names shown, the real players paid

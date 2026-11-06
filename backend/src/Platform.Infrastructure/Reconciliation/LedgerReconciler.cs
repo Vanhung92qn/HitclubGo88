@@ -594,6 +594,8 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundStartsWhereTheLastLeftTheQilin, QilinChainSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinPopSharedEveryWalletOnItsGate, QilinPopWalletsSql, violations, cancellationToken)
+                .ConfigureAwait(false);
 
             // Lô Đề (LedgerReconciler.LoDe.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)

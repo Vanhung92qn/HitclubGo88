@@ -10,8 +10,8 @@ namespace Platform.Identity.Tests;
 /// The admin panel's Kỳ Lân set result (QilinResultAdmin over V292), connected as backoffice_app: a tile — with three alike or not —
 /// for the round taking bets, refused between two rounds, in a round's last second and for a tile the qilin cannot reach from where the
 /// round starts; one order waiting at a time (a set replaces it); refused while public sign-up is open; every path audited; cleared
-/// once. What the close does with an order is proved against the store (QilinLeverTests); the board as the backoffice reads it, over
-/// a whole round, in AdminDefinerTests.
+/// once; and the panel's jackpot ask on a gate. What the close does with an order is proved against the store (QilinLeverTests,
+/// QilinJackpotTests); the board as the backoffice reads it, over a whole round, in AdminDefinerTests.
 /// </summary>
 public sealed class QilinResultAdminTests(PostgresFixture fixture)
 {
@@ -99,6 +99,30 @@ public sealed class QilinResultAdminTests(PostgresFixture fixture)
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM game.qilin_result_override WHERE status = 3 AND reason = 'Admin huỷ lệnh.'"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'qilin.result.clear'"));
         Assert.Contains("\"pending\": null", await h.Admin.TableAsync(GameId, Ct), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The panel's "nổ hũ" for Kỳ Lân goes through its own ask (V293), on a gate of the round taking bets: asked once, a second ask
+    /// standing, refused for a round whose tile is set, every path audited (JackpotPopAdmin).
+    /// </summary>
+    [Fact]
+    public async Task Asks_a_pop_on_a_gate_of_the_round_taking_bets_and_says_why_it_would_not()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var pops = new JackpotPopAdmin(h.Backoffice, h.Configuration);
+
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "closed"), await pops.AskAsync(GameId, 6, null, actor, "smokeadmin", null, Ip, Ct));
+        var roundId = await h.OpenRoundAsync(gn: 7);
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.Asked, null, 7), await pops.AskAsync(GameId, 0, null, actor, "smokeadmin", "thử nổ Chẵn", Ip, Ct));
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "standing", 7), await pops.AskAsync(GameId, 5, null, actor, "smokeadmin", null, Ip, Ct));
+        await h.Db.ScalarAsync<int>($"UPDATE game.jackpot_pop SET status = 3, decided_at = now(), reason = 'test' WHERE round_id = {roundId} RETURNING 1");
+        Assert.Equal(QilinResultSetResult.Set, (await h.Admin.SetAsync(GameId, 10, triple: false, actor, "smokeadmin", null, Ip, Ct)).Result);
+        Assert.Equal(new JackpotPopAsked(JackpotPopAskResult.NotAsked, "forced", 7), await pops.AskAsync(GameId, 6, null, actor, "smokeadmin", null, Ip, Ct));
+
+        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.jackpot_pop WHERE game_id = 508 AND round_id = {roundId} AND gate = 0 AND asked_by = 'admin:smokeadmin' AND note = 'thử nổ Chẵn'"));
+        Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.asked' AND target = 'game:508'"));
+        Assert.Equal(3, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'jackpot.pop.not_asked' AND target = 'game:508'"));
     }
 
     private sealed class Harness : IAsyncDisposable

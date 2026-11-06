@@ -1,8 +1,8 @@
 # Thử Sun Lân (Kỳ Lân) như người chơi
 
 Viết cho: chủ dự án. Làn `game/qilin`, lõi xong (bước 1–6 của `THIET-KE-QILIN.md` §14): cược, gieo xúc xắc, kỳ lân đi, trả tiền,
-lịch sử; chỉnh cầu theo ô + auto thua trên trang admin (bước 7). Chưa có: hũ (bước 8), bàn ảo + chat bot + top ảo (bước 9). Mục nào
-của các bước đó sẽ thêm vào tệp này khi xong.
+lịch sử; chỉnh cầu theo ô + auto thua trên trang admin (bước 7); hũ nổ theo lệnh admin (bước 8). Chưa có: bàn ảo + chat bot + top ảo
+(bước 9) — mục của bước đó sẽ thêm vào tệp này khi xong.
 
 ## Trước khi thử
 
@@ -55,10 +55,16 @@ viền đậm là chỗ kỳ lân đang đứng; các ô sáng là 16 ô kỳ l�
 | 18 | Đặt ô rồi bấm "Huỷ lệnh chờ" | "Đã huỷ lệnh đang chờ"; ván chạy ngẫu nhiên |
 | 19 | Đặt Auto thua 100 %, cược một cửa | Kỳ lân dừng ở ô không thắng cửa mình cược (nhà cái giữ nhiều nhất); nhật ký có dòng "Auto thua"; đặt lại 0 % sau khi thử |
 | 20 | Đặt ô (bước 15) khi Auto thua đang 100 % | Kỳ lân dừng đúng ô đã đặt: chỉnh cầu được ưu tiên hơn auto thua |
+| 21 | Vào game xem ô hũ | Số hũ 50.000.000 (mầm); sau mỗi ván có cược, số hũ tăng 6,5 % tiền cược của ván |
+| 22 | Cược Lam 10K, rồi ở thẻ "Hũ" của trang admin bấm **Lam** | Báo "Đã hẹn nổ hũ cửa Lam ở ván #…"; hết giờ: kỳ lân dừng ở một ô Lam, máy hiện 3 viên Lam, hoạt cảnh nổ hũ; số dư = trước − 10K + 30K (×1,5 nếu bộ ba) + cả hũ (mình là người duy nhất cược Lam); số hũ về 50.000.000; thẻ "Hũ" ghi "Đã nổ … người thật 1" |
+| 23 | Bấm nổ hũ một cửa **không ai cược** | Ván chạy bình thường; thẻ "Hũ" ghi "Đã huỷ · … không có ai cược cửa nổ" |
+| 24 | Đặt ô (bước 15) rồi bấm nổ hũ cùng ván | Nổ hũ bị từ chối ("đã đặt ô"); hẹn nổ trước rồi mới đặt ô thì lúc đóng lệnh nổ bị huỷ, kỳ lân theo ô đã đặt |
+| 25 | Mở Lịch sử hũ trong game sau bước 22 | Một dòng: giờ nổ, số hũ, 3 viên Lam, tên mình với tiền cược Lam và tiền hũ |
+| 26 | Về sảnh, mở hồ sơ → lịch sử chơi sau bước 22 | Có dòng của ván và dòng "Nổ hũ Lam" mã `#KL…` |
 
 ## Kiểm tiền (lead hoặc agent chạy, chủ dự án không cần)
 
-- `reconcile` sạch, 8 phép kiểm của Kỳ Lân:
+- `reconcile` sạch, 9 phép kiểm của Kỳ Lân (phép thứ 9: mỗi ví cược cửa nổ có đúng một suất, đúng tiền cược) và 2 phép chung của hũ:
   - ký quỹ ván đã xong = 0, ván đang chạy giữ đúng tổng cược;
   - vị thế khớp cược;
   - mỗi người nhận đúng phần của mình, ván trả đúng cửa thắng của ô đã lưu × tỷ lệ (× 1,5 khi bộ ba);

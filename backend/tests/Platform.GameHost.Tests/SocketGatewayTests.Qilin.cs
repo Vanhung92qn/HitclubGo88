@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Qilin;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,6 +7,8 @@ using Platform.GameHost.Games.Qilin;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Qilin;
+using Platform.Protocol.Dual;
+using Platform.Protocol.Jackpot;
 using Platform.Protocol.Qilin;
 
 namespace Platform.GameHost.Tests;
@@ -170,13 +173,87 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""[5,{"cmd":369,"gid":508}]""", (await socket.ReceiveAsync()).ToJsonString());
     }
 
+    /// <summary>
+    /// A round that pops the jackpot (docs/THIET-KE-QILIN.md §11, docs/HOP-DONG-QILIN.md §8): the meter in the table (<c>J</c>) and
+    /// told as a round starts (207); the qilin stops on a tile that wins the asked gate, three of its gems in the end of betting; at the
+    /// settlement the pop (206: the pool back at its seed, the player's uid with its share) BEFORE the payout, whose own line carries the
+    /// share inside <c>wm</c> and the gold with it in — which only the settlement's commit can have written. The history of pops (1963)
+    /// lists the round only once it ended.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task A_qilin_round_pops_the_jackpot_on_its_gate_and_pays_its_player(bool json)
+    {
+        await using var host = await QilinHostAsync(settings: new Dictionary<string, string>
+        {
+            ["Identity:RegistrationOpen"] = "false",
+            ["Jackpot:Games:508:Enabled"] = "true",
+        });
+        var player = await host.SignUpAsync(json ? "qilinpop1" : "qilinpop2", "qilinpops1");
+        await using var socket = await DualAsync(host, player, json);
+        var (_, table) = await QilinJoinAsync(socket);
+        Assert.Equal(QilinSeed, table["J"]!.GetValue<long>());
+
+        await QilinReceiveScanningAsync(socket, QilinWire.StartGame);
+        await socket.SendAsync(QilinFrame(new JsonObject { ["cmd"] = QilinWire.SelfBet, ["eid"] = (int)Gate.Blue, ["v"] = 10_000 }));
+        await QilinReceiveScanningAsync(socket, QilinWire.SelfBet);
+        Assert.True((await new QilinJackpotAsker(host.Db.App).AskAsync(QilinGame.GameId, (int)Gate.Blue, "admin:owner", null, Ct)).Stands);
+
+        // The qilin stops on a tile that wins Lam — not where the dice 2-3-4 would have taken it —, three Lam gems; the pop waits for the end.
+        var end = await QilinReceiveScanningAsync(socket, QilinWire.EndGame);
+        var stop = (int)end["qP"]!.GetValue<long>();
+        Assert.True(Board.Wins(Gate.Blue, stop));
+        Assert.Equal("""{"d1":6,"d2":6,"d3":6}""", end["dice"]!.ToJsonString());
+        await socket.SendAsync(QilinFrame(new JsonObject { ["cmd"] = DualWire.JackpotHistory, ["limit"] = 7, ["skip"] = 0 }));
+        Assert.Equal("""{"cmd":1963,"items":[],"count":0,"gid":508}""", (await QilinReceiveScanningAsync(socket, DualWire.JackpotHistory)).ToJsonString());
+
+        // 🔴 The pop before the payout: the client marks the soi cầu from the payout, and only once it knows the round popped.
+        var pool = QilinSeed + (10_000L * 650 / 10_000);
+        JsonObject? popped = null;
+        JsonObject payout;
+        while (true)
+        {
+            var body = (await socket.ReceiveAsync()).AsArray()[1]!.AsObject();
+            var kind = body["cmd"]!.GetValue<long>();
+            if (kind == JackpotFrames.Pop)
+            {
+                popped = body;
+            }
+            else if (kind == QilinWire.Payout)
+            {
+                payout = body;
+                break;
+            }
+        }
+
+        Assert.NotNull(popped);
+        Assert.Equal($$"""{"cmd":206,"ba":{{QilinSeed}},"wns":[{"uid":"{{player.PlayerId}}","mX":{{pool}}}],"gid":508}""", popped.ToJsonString());
+        var dice = end["resultDice"]!;
+        var triple = dice["d1"]!.GetValue<long>() == dice["d2"]!.GetValue<long>() && dice["d2"]!.GetValue<long>() == dice["d3"]!.GetValue<long>();
+        var back = triple ? 45_000L : 30_000L;
+        var gold = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
+        Assert.Equal(Grant - 10_000 + back + pool, gold);
+        var line = payout["ps"]![0]!;
+        Assert.Equal((player.PlayerId.ToString(CultureInfo.InvariantCulture), gold, back + pool), (line["uid"]!.GetValue<string>(), line["m"]!.GetValue<long>(), line["wm"]!.GetValue<long>()));
+
+        await socket.SendAsync(QilinFrame(new JsonObject { ["cmd"] = DualWire.JackpotHistory, ["limit"] = 7, ["skip"] = 0 }));
+        var history = await QilinReceiveScanningAsync(socket, DualWire.JackpotHistory);
+        var item = Assert.Single(history["items"]!.AsArray())!;
+        Assert.Equal((pool, "[6,6,6]"), (item["jackpotAmount"]!.GetValue<long>(), item["results"]!.ToJsonString()));
+        Assert.Equal((10_000L, pool), (item["winners"]![0]!["betAmount"]!.GetValue<long>(), item["winners"]![0]!["jackpotWin"]!.GetValue<long>()));
+    }
+
+    /// <summary>Kỳ Lân's jackpot seed (V293).</summary>
+    private const long QilinSeed = 50_000_000;
+
     /// <param name="betting">Longer betting than the quick rounds' 3 s: a test that sends many requests in one round.</param>
     /// <param name="open">False: the game stays closed by its migration, no round ever opens.</param>
-    private async Task<GameHostOverDatabase> QilinHostAsync(TimeSpan? betting = null, bool open = true)
+    /// <param name="settings">The host's settings over the defaults: the lab gate and the jackpot's switch.</param>
+    private async Task<GameHostOverDatabase> QilinHostAsync(TimeSpan? betting = null, bool open = true, IReadOnlyDictionary<string, string>? settings = null)
     {
         var quick = QuickQilinRounds.Schedule;
         var options = QuickQilinRounds with { Schedule = new RoundSchedule(betting ?? quick.Betting, quick.Reveal, quick.Rest, quick.JackpotRest) };
-        var host = await HostAsync(services: services =>
+        var host = await HostAsync(settings: settings, services: services =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
             services.AddKeyedSingleton(QilinGame.GameId, options);

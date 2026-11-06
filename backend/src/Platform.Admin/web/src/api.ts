@@ -1052,6 +1052,27 @@ export interface QilinTable {
   autoLose: number
   log: Array<QilinOrder & { id: number; gn: number | null }>
   history: Array<{ gn: number; start: number; end: number; d1: number; d2: number; d3: number; source: number; jackpot: boolean; stake: number; returned: number }>
+  // The pool (V293) and its ten newest asks: status 1 waiting for the close · 2 popped · 3 cancelled (reason); gate the gate asked (0..6).
+  jackpot: {
+    amount: number
+    seed: number
+    contributionBps: number
+    asks: Array<{
+      id: number
+      gn: number
+      gate: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realPaid: number
+    }>
+  } | null
 }
 
 export async function getQilinTable(id: number): Promise<Result<QilinTable>> {
@@ -1069,6 +1090,19 @@ export async function setQilinResult(id: number, tile: number, triple: boolean, 
   })
   return res.ok
     ? { ok: true, value: (await res.json()) as { gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Kỳ Lân's jackpot ask (V293): of the round taking bets, on a gate 0..6. status 'asked' | 'not_asked'; reason why it was not: 'closed'
+// (no round taking bets, or its last second) · 'forced' (the round's tile is set) · 'standing' (the round has an ask) · 'gate' · 'no_pool'.
+export async function askQilinJackpot(id: number, gate: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate, note, room: null }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 

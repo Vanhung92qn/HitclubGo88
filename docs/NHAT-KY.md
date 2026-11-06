@@ -365,6 +365,34 @@ Mục mới nhất ở trên cùng.
   - Bài cổng có thể gặp ván thứ hai trước ván đầu ⇒ kỳ vọng tính từ `StartPosition` thật của ván, không ghi cứng ô 1.
   - Công tắc đóng: vào game nhận `1950`, `100`, rồi `369`, không có `202`.
 
+## 2026-11-06 — Kỳ Lân (gid 508): bước 8 hũ bản 2 (V293)
+
+- **V293** (`20261106123000_QilinJackpot`), khuôn Sun Rồng V233:
+  - hàng hũ 508: mầm 50 tr, 650 phần vạn, không trần (Q8);
+  - `game.admin_ask_qilin_jackpot` (chủ `jackpot_asker`): cửa 0..6 của ván đang cược, còn ≥ 1 s; `forced` khi ô đã đặt;
+  - `trg_qilin_jackpot_assert_pop`: lần nổ của 508 chỉ lúc đóng, ba viên của cửa;
+  - gác ván V290 thay bằng bản có hũ: ván rời pha cược nổ đúng khi lệnh của nó nổ, trên cửa ngọc hiện; ô dừng thắng cửa đó là CHECK V290;
+  - bảng admin thêm hũ + 10 lệnh nổ gần nhất.
+- **Store:** lúc đóng — nhìn hũ sau khoá (ví theo cửa, lệnh, có ai đứng cửa) → cần gạt (lệnh sắp nổ ⇒ auto thua nhường; cần gạt hỏng ⇒ không
+  quyết lệnh) → `JackpotStore.CloseRoundWithinAsync` (bản `wallets`). Nổ ⇒ xúc xắc rút đều trong các cách gieo tới ô thắng cửa
+  (`Steering.Winning`), ba viên của cửa, nguồn 4, nghỉ thêm 3 s. Câu bị DB từ chối ⇒ về savepoint, log `Error`, ván vẫn đóng. Quyết toán
+  trả suất ví trước (`PayWalletSharesAsync`, khoá theo lần nổ).
+- **Host:** `QilinJackpot` (công tắc `Jackpot:Games:508:Enabled` + đăng ký đóng; chưa có bàn ảo ⇒ `JackpotClose.Nothing`), driver đưa vào
+  lần đóng. Người kể: số hũ chỉ lấy từ ảnh chụp của ván đang cược hoặc đã xong (`J` trong 202, 207 khi đổi); ván nổ ⇒ 206 (`ba` hũ về
+  mầm, `wns` uid người thật) **trước** 908, dòng của mình có suất trong `wm`. 1963 chỉ liệt kê lần nổ của ván đã quyết toán.
+- **Nơi khác:** worker `jackpot-pop 508 --gate 0..6` (`QilinJackpotAsker`), `JackpotPopAdmin` + endpoint nhận cửa 0..6 cho 508, thẻ "Hũ" trên
+  trang admin; `PublicJackpots.PoppedBeforeTheResult` có 508 (sảnh hiện số hũ như game đã kể, đường lịch sử nổ không liệt kê 508);
+  lịch sử chơi `RoundCode` "KL" + `JackpotGate` (+ 2 dòng theory); đối soát `QilinPopSharedEveryWalletOnItsGate` (cuối enum); compose bật
+  `Jackpot__Games__508__Enabled` (game vẫn đóng bằng công tắc 508).
+- **Test:** `QilinJackpotTests` 7 (mới), `QilinSchemaTests` 11 (một bài dựng lại: gác `BEFORE` chạy trước CHECK ⇒ chèn lần nổ đã có rồi mới
+  thử CHECK), các lớp Ledger của làn + AdminDefiner + LiveMigration + GameHistory 151, cổng `A_qilin*` 7 (ván nổ hũ cả hai mã hoá) +
+  compose 1, host 25, `QilinResultAdminTests` 6.
+- **Đột biến:** M12 quyết toán không trả suất ví ⇒ 2 đỏ; khôi phục xanh. Không làm thêm (đủ trần ~12 phép của làn).
+- **Cạm bẫy:** lọc `--filter-method` cùng `--filter-class` là AND ⇒ chạy ra 0 bài (exit 8): tách hai lượt.
+- **Tệp dùng chung (chỉ thêm dòng):** `JackpotPopAdmin`, `AdminGameEndpoints`, `JackpotPopCommand`, `PublicJackpots`, `ClientConfigEndpoints`,
+  `HistoryRounds`, `LedgerReconciler`, `ReconciliationReport`, `GameHistoryTests`, `LiveMigrationTests`, `AdminDefinerTests`,
+  `BauCuaLocThuComposeTests.Jackpot` (danh sách + tên bài), `deploy/compose.yml`, `api.ts`, `THIET-KE-HU.md`, `VAN-HANH.md`, `CLAUDE.md`.
+
 ## 2026-11-06 — Kỳ Lân (gid 508): một vòng soát đối kháng đường tiền (bước 3–5) và bước 7 cần gạt
 
 - **Vòng soát** (một agent đọc độc lập, so từng tệp với bản Sun Rồng): không có lỗi nặng. Ba điểm, đã sửa:

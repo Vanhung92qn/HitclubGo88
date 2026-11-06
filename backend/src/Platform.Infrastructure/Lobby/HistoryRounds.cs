@@ -813,6 +813,7 @@ internal static class HistoryWords
         427 => "RL",
         506 => "AV",
         501 => "SR",
+        508 => "KL",
         4156 or 4158 => "KN",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game with a shared jackpot."),
     };
@@ -825,6 +826,8 @@ internal static class HistoryWords
         507 => RongHoGate(gate),
         427 => "số " + RouletteGate(gate),
         501 => SunRongGem(gate),
+        // Kỳ Lân pops on a gate, 0 Chẵn to 6 Lam: the words its bets' lines use.
+        508 => QilinGate(gate),
         // Aviator pops on gate 0 alone: every bet of the round (V203, AviatorRoundStore.JackpotGate).
         506 when gate == 0 => "cả ván",
         // Keno pops on its tier: JP6 or JP8, the client's names (V243 writes the tier as the pop's gate).

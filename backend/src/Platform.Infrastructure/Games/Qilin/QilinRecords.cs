@@ -1,4 +1,5 @@
 using Games.Qilin;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.Qilin;
 
@@ -70,7 +71,8 @@ public sealed record QilinRoundRecord(
 public sealed record QilinRoundSeen(QilinRoundRecord? Round, DateTimeOffset Clock, long? Pot);
 
 /// <summary>A close: whether the round closed, and the throw it closed with.</summary>
-public sealed record QilinClose(bool Closed, QilinThrow? Throw);
+/// <param name="Jackpot">The round's jackpot ask as its close decided it (popped or cancelled); null when it had none, or none was decided.</param>
+public sealed record QilinClose(bool Closed, QilinThrow? Throw, JackpotPop? Jackpot = null);
 
 /// <summary>The lease's row and the newest round, read in one statement.</summary>
 public sealed record QilinStanding(

@@ -604,6 +604,12 @@ public enum ReconciliationCheck
 
     /// <summary>Every Kỳ Lân round starts where the round numbered just before it left the qilin.</summary>
     QilinRoundStartsWhereTheLastLeftTheQilin,
+
+    /// <summary>
+    /// A popped Kỳ Lân jackpot shared every wallet on its gate exactly what it bet there, and no real player's share is of anyone else
+    /// (docs/THIET-KE-QILIN.md §11; while the round keeps its bets).
+    /// </summary>
+    QilinPopSharedEveryWalletOnItsGate,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

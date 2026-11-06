@@ -8,6 +8,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Hosting;
+using Platform.Protocol.Jackpot;
 using Platform.Protocol.Qilin;
 using static Platform.GameHost.Realtime.SocketConnection;
 using WireGateTotal = Platform.Protocol.Qilin.QilinGateTotal;
@@ -35,6 +36,7 @@ internal sealed partial class QilinNarrator(
     RetryJitter jitter,
     TimeProvider time,
     QilinMetrics metrics,
+    QilinJackpot jackpot,
     ILogger<QilinNarrator> logger) : BackgroundService, IAsyncDisposable
 {
     /// <summary>How often the round is read: the client counts the betting down itself; the narrator tells moments.</summary>
@@ -82,6 +84,10 @@ internal sealed partial class QilinNarrator(
     private QilinTableMoney? _moneyTold;
     private long _roomToldAt;
     private long _roomTold = -1;
+
+    // The jackpot's meter as last told (207 or 206), −1 before the first: taken only from a read of a round taking bets or ended — a read
+    // while a popping round walks would show the pool back at its seed before the round's payout says why.
+    private long _toldPot = -1;
 
     /// <summary>The lines this host told the table, oldest first.</summary>
     public IReadOnlyList<QilinChatLine> ChatLines
@@ -166,7 +172,7 @@ internal sealed partial class QilinNarrator(
             case { Status: QilinRoundStatus.Open }:
                 var left = round.Times.Closes > clock ? (long)(round.Times.Closes - clock).TotalMilliseconds : 0;
                 return new QilinTable(
-                    QilinTablePhase.Betting, left, round.Gn, round.StartPosition, lastShown, ResultsOf(results), GatesOf(money), [me], null, false);
+                    QilinTablePhase.Betting, left, round.Gn, round.StartPosition, lastShown, ResultsOf(results), GatesOf(money), [me], told.Pot, false);
 
             case { Status: QilinRoundStatus.Closed or QilinRoundStatus.Settled, Throw: { } thrown }:
                 var record = new QilinResultRecord(round.Gn, thrown.Walk, thrown.Gems);
@@ -184,13 +190,13 @@ internal sealed partial class QilinNarrator(
                     ResultsOf(results),
                     GatesOf(money),
                     [me],
-                    null,
+                    told.Pot,
                     thrown.Walk.Dice.IsTriple);
 
             default:
                 // Frozen or refunded: it never threw, the qilin stands where it started, the last settled round on the table.
                 return new QilinTable(
-                    QilinTablePhase.Paying, 0, round.Gn, round.StartPosition, lastShown, ResultsOf(results), GatesOf(money), [me], null, false);
+                    QilinTablePhase.Paying, 0, round.Gn, round.StartPosition, lastShown, ResultsOf(results), GatesOf(money), [me], told.Pot, false);
         }
     }
 
@@ -287,7 +293,7 @@ internal sealed partial class QilinNarrator(
                 if (seen.Round is { } round)
                 {
                     wait = IsNearAMoment(round, seen.Clock) ? NearLook : Look;
-                    await StepAsync(round, seen.Clock, stop);
+                    await StepAsync(round, seen.Clock, MeterOf(round, seen.Pot), stop);
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -322,8 +328,15 @@ internal sealed partial class QilinNarrator(
         }
     }
 
+    /// <summary>
+    /// The jackpot's meter of a snapshot, when it can be told: the jackpot running, and the snapshot's round taking bets or ended — a close
+    /// adds its round to the pool, and a pop puts it back at the seed while the qilin still walks. Null otherwise: the last told stands.
+    /// </summary>
+    private long? MeterOf(QilinRoundRecord round, long? pot) =>
+        jackpot.On && pot is { } meter && round.Status is QilinRoundStatus.Open or QilinRoundStatus.Settled or QilinRoundStatus.Voided ? meter : null;
+
     /// <summary>One look at the round: what happened since the last is told, in order.</summary>
-    private async Task StepAsync(QilinRoundRecord round, DateTimeOffset clock, CancellationToken stop)
+    private async Task StepAsync(QilinRoundRecord round, DateTimeOffset clock, long? meter, CancellationToken stop)
     {
         var told = Volatile.Read(ref _told);
         if (round.Id != _roundId)
@@ -332,7 +345,7 @@ internal sealed partial class QilinNarrator(
             if (!first && _stage is not (Stage.Finished or Stage.Refunded))
             {
                 // The last round's end was not seen — a refund opens the next round at once —: it is told now, before the new one.
-                await EndThePreviousAsync(stop);
+                await EndThePreviousAsync(meter, stop);
             }
 
             var unfinished = !first && _stage is not (Stage.Finished or Stage.Refunded);
@@ -340,7 +353,7 @@ internal sealed partial class QilinNarrator(
             _roundId = round.Id;
             _betsReadAt = 0;
             _moneyTold = null;
-            Publish(new Told(round, clock, time.GetTimestamp(), [.. results.Reverse()]));
+            Publish(new Told(round, clock, time.GetTimestamp(), [.. results.Reverse()], meter ?? told?.Pot));
             if (first || unfinished)
             {
                 // First seen mid-way (the host just started), or a round not told to its end: nothing of what happened is told, a table
@@ -354,7 +367,7 @@ internal sealed partial class QilinNarrator(
         }
         else
         {
-            Publish(told! with { Round = round, Clock = clock, ReadAt = time.GetTimestamp() });
+            Publish(told! with { Round = round, Clock = clock, ReadAt = time.GetTimestamp(), Pot = meter ?? told.Pot });
         }
 
         TellRoomCount();
@@ -373,6 +386,13 @@ internal sealed partial class QilinNarrator(
                         // Seen only once its betting was over (a narrator that stalled): a table names the round, nothing counts down.
                         StaleAll();
                     }
+                }
+
+                if (meter is { } pot && pot != _toldPot)
+                {
+                    // The pool as this round starts: the last round's stake added at its close, or the seed after a pop.
+                    _toldPot = pot;
+                    OfferAll([QilinFrames.JackpotMeter(pot)]);
                 }
 
                 if (_betsReadAt == 0 || time.GetElapsedTime(_betsReadAt) >= BetsTold)
@@ -397,7 +417,7 @@ internal sealed partial class QilinNarrator(
             case QilinRoundStatus.Settled:
                 if (_stage < Stage.Finished)
                 {
-                    await TellFinishAsync(round, stop);
+                    await TellFinishAsync(round, meter, stop);
                 }
 
                 break;
@@ -415,13 +435,14 @@ internal sealed partial class QilinNarrator(
     }
 
     /// <summary>The round narrated so far, read again: its result or its refund, if it came to one, told as if seen.</summary>
-    private async Task EndThePreviousAsync(CancellationToken stop)
+    /// <param name="meter">The jackpot's meter of the snapshot that found the next round: the pool this round left.</param>
+    private async Task EndThePreviousAsync(long? meter, CancellationToken stop)
     {
         var previous = await database.BackgroundAsync(token => store.ReadRoundAsync(_roundId, token), stop);
         switch (previous)
         {
             case { Status: QilinRoundStatus.Settled }:
-                await TellFinishAsync(previous, stop);
+                await TellFinishAsync(previous, meter, stop);
                 break;
             case { Status: QilinRoundStatus.Voided }:
                 await TellRefundAsync(previous, stop);
@@ -448,11 +469,16 @@ internal sealed partial class QilinNarrator(
 
     /// <summary>
     /// The payout (908), once the round is settled — the money moved, the qilin standing. Each player that bet gets its own line with its
-    /// balance read NOW, after the settlement (the client takes its gold from it); everyone else the payout without a line.
+    /// balance read NOW, after the settlement (the client takes its gold from it); everyone else the payout without a line. A round that
+    /// popped the jackpot first tells the pop (206: the pool it left, the real players it was shared to) — before the payout, which the
+    /// client marks the soi cầu from (docs/HOP-DONG-QILIN.md §8) —, and each real player's line adds its share to <c>wm</c>: its gold
+    /// has it already (paid before the settlement).
     /// </summary>
-    private async Task TellFinishAsync(QilinRoundRecord round, CancellationToken stop)
+    /// <param name="meter">The pool after the round, from a snapshot that may tell it; null: the last told stands.</param>
+    private async Task TellFinishAsync(QilinRoundRecord round, long? meter, CancellationToken stop)
     {
         var thrown = round.Throw ?? throw new InvalidOperationException($"Qilin round {round.Id} is settled without its throw.");
+        var shares = thrown.PopsJackpot && jackpot.On ? await jackpot.WalletSharesAsync(round.Id, stop) : null;
         var positions = (await database.BackgroundAsync(token => store.ReadPositionsAsync(round.Id, token), stop))
             .ToDictionary(position => position.PlayerId);
         var golds = await GoldsAsync(round, positions.Keys, stop);
@@ -466,13 +492,21 @@ internal sealed partial class QilinNarrator(
         var shown = ShownOf(record);
         IReadOnlyList<int> winning = [.. thrown.Walk.Winning.Select(gate => (int)gate)];
         IReadOnlyList<IReadOnlyList<long>> nobody = [[], []];
+        if (thrown.PopsJackpot && jackpot.On)
+        {
+            var pool = meter ?? (_toldPot >= 0 ? _toldPot : 0);
+            _toldPot = pool;
+            OfferAll([QilinFrames.JackpotPopped(pool, [.. (shares ?? new Dictionary<long, long>()).Select(share => new JackpotWinnerShown(share.Key, share.Value))])]);
+        }
+
         var version = Interlocked.Increment(ref _version);
         var plain = new Encoded([QilinFrames.Payout(shown, winning, nobody, [])]);
         foreach (var watcher in _watchers.Keys)
         {
             if (positions.TryGetValue(watcher.PlayerId, out var position) && golds.TryGetValue(watcher.PlayerId, out var balance))
             {
-                var line = new QilinPayee(watcher.PlayerId, watcher.DisplayName, balance.Gold, position.Returned ?? 0);
+                var won = shares?.GetValueOrDefault(watcher.PlayerId) ?? 0;
+                var line = new QilinPayee(watcher.PlayerId, watcher.DisplayName, balance.Gold, (position.Returned ?? 0) + won);
                 watcher.Offer(version, Encode(watcher.Codec, [QilinFrames.Payout(shown, winning, nobody, [line])]), kept: true);
             }
             else
@@ -653,7 +687,8 @@ internal sealed partial class QilinNarrator(
     /// <param name="Round">The round as last read, with the database's clock at <paramref name="ReadAt"/>.</param>
     /// <param name="ReadAt">This host's monotonic clock when it was read.</param>
     /// <param name="Results">The settled rounds of the soi cầu, oldest first, at most <see cref="MostResults"/>; the last is the newest.</param>
-    internal sealed record Told(QilinRoundRecord Round, DateTimeOffset Clock, long ReadAt, ImmutableArray<QilinResultRecord> Results);
+    /// <param name="Pot">The jackpot's meter as last told; null while the jackpot is off, or before the first.</param>
+    internal sealed record Told(QilinRoundRecord Round, DateTimeOffset Clock, long ReadAt, ImmutableArray<QilinResultRecord> Results, long? Pot = null);
 
     /// <summary>Frames, encoded once per frame type, for every zone of that type.</summary>
     private sealed class Encoded(JsonArray[] frames)

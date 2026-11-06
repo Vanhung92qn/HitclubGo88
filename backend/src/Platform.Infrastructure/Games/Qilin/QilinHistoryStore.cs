@@ -21,6 +21,12 @@ public sealed record QilinResultRecord(long Gn, Walk Walk, SlotGems Gems)
 /// <summary>What a player staked on one gate of a round, and what it got back.</summary>
 public readonly record struct QilinGateResult(Gate Gate, long Stake, long Returned);
 
+/// <summary>A name a pop was shared to, as the jackpot history shows it: its stake on the popped gate and its share.</summary>
+public readonly record struct QilinJackpotWinnerLine(string DisplayName, long Stake, long Won);
+
+/// <summary>A pop of a round that ended, as the jackpot history shows it: when it was decided, the round, the amount, the gate, its largest shares.</summary>
+public sealed record QilinJackpotPopLine(DateTimeOffset At, long Gn, long Amount, Gate Gate, IReadOnlyList<QilinJackpotWinnerLine> Winners);
+
 /// <summary>
 /// One round of a player's history: its number, when the player first bet, the stop (null when refunded), what the player staked and
 /// got back in all, and gate by gate.
@@ -251,6 +257,106 @@ public sealed class QilinHistoryStore(NpgsqlDataSource dataSource, short gameId)
         }
 
         return winners;
+    }
+
+    /// <summary>
+    /// The pool as the game has told it, for the lobby's list (docs/THIET-KE-QILIN.md §11): a round's close decides its pop and puts the
+    /// pool back at its seed while the qilin still walks — until that round is settled (its result told), what it popped; otherwise the
+    /// pool. One statement, one snapshot. Null when the game has no pool.
+    /// </summary>
+    public async Task<long?> ReadShownPoolAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT coalesce((SELECT p.amount
+                               FROM game.jackpot_pop AS p
+                               JOIN game.qilin_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+                              WHERE p.game_id = j.game_id AND p.status = 2 AND r.status <> {(short)QilinRoundStatus.Settled}
+                              ORDER BY p.id DESC
+                              LIMIT 1),
+                            j.amount)
+              FROM game.jackpot_pool AS j
+             WHERE j.game_id = $1
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        var amount = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return amount is null or DBNull ? null : (long)amount;
+    }
+
+    /// <summary>The shares of a pop the history shows at most.</summary>
+    public const int WinnersShown = 25;
+
+    /// <summary>
+    /// A page of the game's pops, newest first, each with its <see cref="WinnersShown"/> largest shares, and how many there are. 🔴 Only
+    /// the pops of rounds that ended: a popped round still walking has told nobody its gate yet (its payout frame comes at the
+    /// settlement), so its pop waits. A round compacted away (P7b) ended long ago.
+    /// </summary>
+    public async Task<(IReadOnlyList<QilinJackpotPopLine> Pops, long Count)> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        var ended = $"""
+            SELECT p.id, p.gn, p.amount, p.gate, coalesce(p.decided_at, p.asked_at) AS at
+              FROM game.jackpot_pop AS p
+             WHERE p.game_id = $1 AND p.status = 2
+               AND NOT EXISTS (SELECT 1 FROM game.qilin_round AS r
+                                WHERE r.id = p.round_id AND r.game_id = p.game_id AND r.status <> {(short)QilinRoundStatus.Settled})
+            """;
+        var pops = new List<(long Id, long Gn, long Amount, short Gate, DateTimeOffset At)>(limit);
+        long count = 0;
+        await using (var command = dataSource.CreateCommand(
+            $"""
+            WITH ended AS ({ended})
+            SELECT (SELECT count(*) FROM ended), page.id, page.gn, page.amount, page.gate, page.at
+              FROM (SELECT 1) AS one
+              LEFT JOIN LATERAL (SELECT * FROM ended ORDER BY ended.id DESC OFFSET $2 LIMIT $3) AS page ON true
+            """,
+            ReadStatement))
+        {
+            command.Parameters.Add(Smallint(gameId));
+            command.Parameters.Add(Integer(skip));
+            command.Parameters.Add(Integer(limit));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                count = reader.GetInt64(0);
+                if (!reader.IsDBNull(1))
+                {
+                    pops.Add((reader.GetInt64(1), reader.GetInt64(2), reader.IsDBNull(3) ? 0 : reader.GetInt64(3), reader.GetInt16(4),
+                        reader.GetFieldValue<DateTimeOffset>(5)));
+                }
+            }
+        }
+
+        if (pops.Count == 0)
+        {
+            return ([], count);
+        }
+
+        var winners = pops.ToDictionary(pop => pop.Id, _ => new List<QilinJackpotWinnerLine>());
+        await using (var command = dataSource.CreateCommand(
+            """
+            SELECT ranked.pop_id, ranked.display_name, ranked.stake, ranked.won
+              FROM (SELECT s.pop_id, s.display_name, s.stake, s.won,
+                           row_number() OVER (PARTITION BY s.pop_id ORDER BY s.won DESC, s.player_id) AS place
+                      FROM game.jackpot_share AS s
+                     WHERE s.pop_id = ANY ($1)) AS ranked
+             WHERE ranked.place <= $2
+             ORDER BY ranked.pop_id, ranked.place
+            """,
+            ReadStatement))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = pops.Select(pop => pop.Id).ToArray() });
+            command.Parameters.Add(Integer(WinnersShown));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                winners[reader.GetInt64(0)].Add(new QilinJackpotWinnerLine(reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3)));
+            }
+        }
+
+        return ([.. pops.Select(pop => new QilinJackpotPopLine(pop.At, pop.Gn, pop.Amount, Gates.Of(pop.Gate), winners[pop.Id]))], count);
     }
 
     /// <summary>The position's player (<c>p.player_id</c>) is neither a test account nor of the crowd (kind 3).</summary>

@@ -3,6 +3,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Hosting;
 
@@ -47,6 +48,7 @@ internal sealed partial class QilinDriver : BackgroundService, IDrainParticipant
 
     private readonly IQilinRoundStore _store;
     private readonly IGameSwitches? _switches;
+    private readonly QilinJackpot? _jackpot;
     private readonly QilinOptions _options;
     private readonly IRandomSource _random;
     private readonly TimeProvider _time;
@@ -80,12 +82,14 @@ internal sealed partial class QilinDriver : BackgroundService, IDrainParticipant
         IRandomSource random,
         TimeProvider time,
         QilinMetrics metrics,
-        ILogger<QilinDriver> logger)
-        : this(store, options, random, time, metrics, logger, Environment.MachineName, LeaseTiming.Production, switches ?? throw new ArgumentNullException(nameof(switches)))
+        ILogger<QilinDriver> logger,
+        QilinJackpot jackpot)
+        : this(store, options, random, time, metrics, logger, Environment.MachineName, LeaseTiming.Production, switches ?? throw new ArgumentNullException(nameof(switches)), jackpot)
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="jackpot">The game's jackpot: while it runs, a close adds the round to the pool and decides its ask; null in tests.</param>
     internal QilinDriver(
         IQilinRoundStore store,
         QilinOptions options,
@@ -95,10 +99,12 @@ internal sealed partial class QilinDriver : BackgroundService, IDrainParticipant
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        QilinJackpot? jackpot = null)
     {
         _store = store;
         _switches = switches;
+        _jackpot = jackpot;
         _options = options;
         _random = random;
         _time = time;
@@ -545,12 +551,25 @@ internal sealed partial class QilinDriver : BackgroundService, IDrainParticipant
         }
 
         // 🔴 Drawn now, as the betting ends: nothing keeps the throw before the statement that writes it, and nothing tells it before
-        // that statement is committed.
-        var close = await _store.CloseAsync(lease, round.Id, Dice.Throw(_random), SlotGems.Ordinary(_random), _options.Schedule, cancellationToken);
+        // that statement is committed. The jackpot's ask is decided in the same transaction.
+        var jackpot = _jackpot?.ShownToTheClose(round.Id);
+        var close = await _store.CloseAsync(lease, round.Id, Dice.Throw(_random), SlotGems.Ordinary(_random), _options.Schedule, jackpot, cancellationToken);
         if (close.Closed)
         {
             Log.Closed(_logger, round.Gn);
             _metrics.Transition("close");
+            if (close.Jackpot is { } decided)
+            {
+                if (decided.Status == JackpotPopStatus.Popped)
+                {
+                    Log.JackpotPopped(_logger, round.Gn, decided.Id, decided.Amount ?? 0);
+                }
+                else
+                {
+                    Log.JackpotCancelled(_logger, round.Gn, decided.Id, decided.Reason ?? string.Empty);
+                }
+            }
+
             return true;
         }
 
@@ -816,6 +835,12 @@ internal sealed partial class QilinDriver : BackgroundService, IDrainParticipant
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Qilin: round #{Gn} closed")]
         public static partial void Closed(ILogger logger, long gn);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Qilin: round #{Gn} popped the jackpot (ask {AskId}, {Amount} shared to everyone on its gate — LAB ONLY)")]
+        public static partial void JackpotPopped(ILogger logger, long gn, long askId, long amount);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Qilin: round #{Gn} cancelled its jackpot ask {AskId}: {Reason}")]
+        public static partial void JackpotCancelled(ILogger logger, long gn, long askId, string reason);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Qilin: round #{Gn} settled on tile {Stop} ({Source})")]
         public static partial void Settled(ILogger logger, long gn, int? stop, QilinThrowSource? source);

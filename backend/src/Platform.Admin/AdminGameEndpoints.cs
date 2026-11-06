@@ -565,6 +565,7 @@ public static class AdminGameEndpoints
 
         // Rồng Hổ pops on its three sides (1 Rồng, 2 Hổ, 3 Hòa) and has one table; the others on eid 0..5, Xóc Đĩa per room.
         // Roulette on a number's straight gate, the number + 1. Aviator on gate 0 alone: every bet of the round. Sun Rồng on a colour, 1 to 7.
+        // Kỳ Lân on a gate, 0 Chẵn to 6 Lam.
         var gateOk = id == RongHoGameId
             ? request?.Gate is >= 1 and <= 3 && request.Room is null
             : id == RouletteThreeDGameId
@@ -573,6 +574,8 @@ public static class AdminGameEndpoints
             ? request?.Gate == 0 && request.Room is null
             : id == JackpotPopAdmin.SunRongGameId
             ? request?.Gate is >= 1 and <= 7 && request.Room is null
+            : id == JackpotPopAdmin.QilinGameId
+            ? request?.Gate is >= 0 and <= 6 && request.Room is null
             : request?.Gate is >= 0 and <= 5;
         if (request?.Gate is null || !gateOk || request.Room is < 0 or > 5 || request.Note is { Length: > MaxNoteLength })
         {

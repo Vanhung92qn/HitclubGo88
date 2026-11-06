@@ -172,4 +172,31 @@ public sealed partial class LedgerReconciler
          ORDER BY r.id
          LIMIT $1
         """;
+
+    /// <summary>
+    /// A popped round's real players' shares, against what each one bet on the popped gate: every wallet on the gate has a share holding
+    /// exactly its stake there, and no share is of a wallet that did not bet it. While the round keeps its bets (P7b drops them).
+    /// </summary>
+    private const string QilinPopWalletsSql = """
+        SELECT p.id,
+               format('Qilin jackpot pop %s (round %s, gate %s): player %s bet %s on the gate, its real player''s share holds a stake of %s',
+                      p.id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0)),
+               count(*) OVER ()
+          FROM game.jackpot_pop AS p
+          JOIN game.qilin_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+         CROSS JOIN LATERAL (
+               SELECT coalesce(b.player_id, s.player_id) AS player_id, b.staked, s.stake
+                 FROM (SELECT bet.player_id, sum(bet.amount) AS staked
+                         FROM game.qilin_bet AS bet
+                        WHERE bet.round_id = p.round_id AND bet.gate = p.gate
+                        GROUP BY bet.player_id) AS b
+                 FULL JOIN (SELECT x.player_id, x.stake
+                              FROM game.jackpot_share AS x
+                             WHERE x.pop_id = p.id AND x.wallet) AS s ON s.player_id = b.player_id) AS d
+         WHERE p.status = 2
+           AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)
+           AND EXISTS (SELECT 1 FROM game.qilin_bet AS kept WHERE kept.round_id = p.round_id)
+         ORDER BY p.id
+         LIMIT $1
+        """;
 }

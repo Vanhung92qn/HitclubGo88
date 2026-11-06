@@ -9,6 +9,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
@@ -44,6 +45,12 @@ public sealed class QilinRoundStore(
 {
     private static readonly Action<ILogger, long, string, Exception?> LeversRefused = LoggerMessage.Define<long, string>(
         LogLevel.Error, default, "Qilin: the database refused the levers of round {RoundId} (SQLSTATE {SqlState}): it closes on the dice's own throw, an order left pending");
+
+    private static readonly Action<ILogger, long, string, Exception?> JackpotRefused = LoggerMessage.Define<long, string>(
+        LogLevel.Error, default, "Qilin: the jackpot of round {RoundId} could not be {Step}: the round closes without it, its ask is cancelled at the next close");
+
+    /// <summary>The close's savepoint before the jackpot's statements: refused, they are undone and the round closes without its jackpot.</summary>
+    private const string JackpotSavepoint = "jackpot";
 
     /// <summary>The cryptographic source of the admin's levers: the strike roll, the tie-break, the throw drawn for a tile set.</summary>
     private static readonly CryptoRandomSource LeverRandom = new();
@@ -256,8 +263,25 @@ public sealed class QilinRoundStore(
     /// (<see cref="RoundSchedule.AfterClose"/>). False when the round is not open, not yet due on the database's clock, the lease is
     /// not held — or was taken only AFTER the close time: no driver was there, and the round is refunded (<see cref="FreezeMissedCloseAsync"/>).
     /// </summary>
+    public Task<QilinClose> CloseAsync(
+        QilinLease lease, long roundId, Dice dice, SlotGems gems, RoundSchedule schedule, CancellationToken cancellationToken) =>
+        CloseAsync(lease, roundId, dice, gems, schedule, jackpot: null, cancellationToken);
+
+    /// <inheritdoc cref="CloseAsync(QilinLease, long, Dice, SlotGems, RoundSchedule, CancellationToken)"/>
+    /// <remarks>
+    /// With <paramref name="jackpot"/> — what the virtual table showed staked, given only while the game's jackpot runs — the close
+    /// decides the game's ask (docs/THIET-KE-HU.md version 2, docs/THIET-KE-QILIN.md §11): first what the jackpot sees under the lock
+    /// (the wallets' bets by gate, the ask, whether anyone stands on its gate); then the levers — the admin's set tile comes first and
+    /// cancels the ask, auto-lose gives way to an ask about to pop —; then
+    /// <see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>
+    /// adds the round to the pool and decides the ask: a pop throws dice that stop the qilin on a tile winning the gate, drawn among all
+    /// such throws (<see cref="Steering.Winning"/>), with three gems of it, and its real players' shares are paid at the settlement. A
+    /// statement of the jackpot's the database refuses rolls back to its savepoint: the round closes without it, and the next close
+    /// cancels the ask. Levers the database refused leave the ask undecided too: the set tile they may hide comes first (a brake fails
+    /// closed, CLAUDE.md rule 16).
+    /// </remarks>
     public async Task<QilinClose> CloseAsync(
-        QilinLease lease, long roundId, Dice dice, SlotGems gems, RoundSchedule schedule, CancellationToken cancellationToken)
+        QilinLease lease, long roundId, Dice dice, SlotGems gems, RoundSchedule schedule, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(schedule);
@@ -269,9 +293,10 @@ public sealed class QilinRoundStore(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
         int start;
+        long gn;
         await using (var locking = new NpgsqlCommand(
             $"""
-            SELECT r.start_position
+            SELECT r.start_position, r.gn
               FROM game.qilin_round AS r
              WHERE r.id = $4 AND r.status = {(short)QilinRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
@@ -282,23 +307,130 @@ public sealed class QilinRoundStore(
         {
             AddLease(locking, lease);
             locking.Parameters.Add(Bigint(roundId));
-            if (await locking.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not short tile)
+            await using var row = await locking.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await row.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 return new QilinClose(false, null);
             }
 
-            start = tile;
+            (start, gn) = (row.GetInt16(0), row.GetInt64(1));
         }
 
-        // Fresh statements: every bet the lock waited for has committed, and none can follow it.
+        // Fresh statements: every bet the lock waited for has committed, and none can follow it. First what the jackpot sees.
+        JackpotSight? sight = null;
+        if (jackpot is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                sight = await SeeJackpotAsync(connection, transaction, roundId, jackpot, cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException refused)
+            {
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                JackpotRefused(logger ?? NullLogger.Instance, roundId, "seen", refused);
+                sight = null;
+            }
+        }
+
         var drawn = new QilinThrow(new Walk(start, dice), gems, QilinThrowSource.Dice);
-        var thrown = configuration is not null && IdentityOptions.RegistrationClosed(configuration)
-            ? (await LeversAtCloseAsync(connection, transaction, roundId, drawn, autoLose: true, cancellationToken).ConfigureAwait(false)).Thrown
-            : drawn;
+        var thrown = drawn;
+        if (configuration is not null && IdentityOptions.RegistrationClosed(configuration))
+        {
+            var levers = await LeversAtCloseAsync(connection, transaction, roundId, drawn, autoLose: sight is not { WillPop: true }, cancellationToken).ConfigureAwait(false);
+            thrown = levers.Thrown;
+            if (levers.Failed)
+            {
+                sight = null;
+            }
+        }
+
+        JackpotPop? decided = null;
+        if (jackpot is not null && sight is not null)
+        {
+            await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                QilinThrow? popped = null;
+                decided = await JackpotStore.CloseRoundWithinAsync(
+                    connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.Wallets, forced: thrown.Source == QilinThrowSource.SetResult, jackpot,
+                    gate =>
+                    {
+                        var won = Gates.Of(gate);
+                        popped = new QilinThrow(new Walk(start, Steering.Winning(start, won, LeverRandom)), SlotGems.Jackpot(won), QilinThrowSource.Jackpot);
+                        return [gate, gate, gate];
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                if (decided is { Status: JackpotPopStatus.Popped })
+                {
+                    thrown = popped ?? throw new InvalidOperationException($"The jackpot ask {decided.Id} popped without a throw laid.");
+                }
+            }
+            catch (Exception refused) when (refused is PostgresException or InvalidOperationException or ArgumentException)
+            {
+                // The close's own checks (shares that do not add up, a name both a guest and a wallet) or the database: no pop, and the
+                // round still closes — a close that threw would be tried again for ever.
+                await transaction.RollbackAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
+                JackpotRefused(logger ?? NullLogger.Instance, roundId, "decided", refused);
+                decided = null;
+            }
+        }
+
         await WriteThrowAsync(connection, transaction, lease, roundId, thrown, schedule, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new QilinClose(true, thrown);
+        return new QilinClose(true, thrown, decided);
     }
+
+    /// <summary>
+    /// What the jackpot sees of a closing round, after the close's lock: the wallets' stake (it adds to the pool), each wallet's stake on
+    /// each gate with its display name (they share a pop on that gate beside the virtual table's names — version 2, docs/THIET-KE-HU.md
+    /// §5), and whether the round's ask will pop: anyone, a name of the virtual table or a wallet, on its gate.
+    /// </summary>
+    private async Task<JackpotSight> SeeJackpotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, JackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        long walletStake;
+        await using (var positions = new NpgsqlCommand(
+            "SELECT coalesce(sum(p.stake), 0)::bigint FROM game.qilin_round_player AS p WHERE p.round_id = $1", connection, transaction))
+        {
+            positions.Parameters.Add(Bigint(roundId));
+            walletStake = (long)(await positions.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var wallets = new Dictionary<int, List<JackpotStake>>();
+        await using (var bets = new NpgsqlCommand(
+            """
+            SELECT b.gate, b.player_id, pl.display_name, sum(b.amount)::bigint
+              FROM game.qilin_bet AS b
+              JOIN identity.player AS pl ON pl.id = b.player_id
+             WHERE b.round_id = $1
+             GROUP BY b.gate, b.player_id, pl.display_name
+             ORDER BY b.gate, b.player_id
+            """,
+            connection,
+            transaction))
+        {
+            bets.Parameters.Add(Bigint(roundId));
+            await using var reader = await bets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var gate = (int)reader.GetInt16(0);
+                if (!wallets.TryGetValue(gate, out var onGate))
+                {
+                    wallets[gate] = onGate = [];
+                }
+
+                onGate.Add(new JackpotStake(reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), Wallet: true));
+            }
+        }
+
+        var ask = await JackpotStore.ReadAskedWithinAsync(connection, transaction, GameId, roundId, cancellationToken).ConfigureAwait(false);
+        var willPop = ask is not null
+            && (jackpot.NamesByGate.GetValueOrDefault(ask.Gate) is { Count: > 0 } || wallets.GetValueOrDefault(ask.Gate) is { Count: > 0 });
+        return new JackpotSight(walletStake, wallets.ToDictionary(gate => gate.Key, gate => (IReadOnlyList<JackpotStake>)gate.Value), willPop);
+    }
+
+    private sealed record JackpotSight(long WalletStake, IReadOnlyDictionary<int, IReadOnlyList<JackpotStake>> Wallets, bool WillPop);
 
     /// <summary>
     /// The admin's levers in the close's transaction, while public sign-up is closed (docs/THIET-KE-QILIN.md §10): the round's set result
@@ -536,6 +668,14 @@ public sealed class QilinRoundStore(
         if (settle && await NotYetDueAsync(roundId, cancellationToken).ConfigureAwait(false))
         {
             return false;
+        }
+
+        // The round's pop, if it popped with real players on its gate: their shares before the round's own money, so the result frame
+        // reads their balances with them in. Its own key: whoever settles the round, whenever, it is paid once. Only a closed round
+        // settles, and only a closed round can have popped.
+        if (settle)
+        {
+            await JackpotStore.PayWalletSharesAsync(dataSource, ledger, GameId, roundId, cancellationToken).ConfigureAwait(false);
         }
 
         // Which accounts to lock, read before and outside the transaction - nothing more: the transaction reads again.

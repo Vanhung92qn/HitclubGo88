@@ -401,10 +401,31 @@ internal sealed class QilinTopCommand(
 }
 
 /// <summary>FETCH_JP_HISTORY 1963: the jackpot's pops — none until the jackpot comes (step 8). The popup waits for an answer.</summary>
-internal sealed class QilinJackpotHistoryCommand : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class QilinJackpotHistoryCommand(QilinJackpot jackpot) : IZoneCommandHandler, IZoneCommandRefusal
 {
-    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
-        Task.FromResult(request.Reply(QilinFrames.JackpotHistory([])));
+    /// <summary>The most pops one page reads: the popup asks 7 to know a next page of 6.</summary>
+    public const int MaxPage = 7;
+
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        var take = FrameValues.TryInteger(request.Body["limit"], out var limit) ? (int)Math.Clamp(limit, 1, MaxPage) : MaxPage;
+        var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, 100_000) : 0;
+        IReadOnlyList<QilinJackpotPopLine> pops;
+        try
+        {
+            pops = (await jackpot.HistoryAsync(skip, take, cancellationToken)).Pops;
+        }
+        catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+        {
+            pops = [];
+        }
+
+        return request.Reply(QilinFrames.JackpotHistory([.. pops.Select(pop => new QilinJackpotPopShown(
+            pop.At,
+            pop.Amount,
+            [(int)pop.Gate, (int)pop.Gate, (int)pop.Gate],
+            [.. pop.Winners.Select(winner => new QilinJackpotWinnerShown(winner.DisplayName, winner.Won, winner.Stake))]))]));
+    }
 
     public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(QilinFrames.JackpotHistory([])) : null;
 }

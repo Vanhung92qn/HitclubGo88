@@ -4,6 +4,7 @@ using Npgsql;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Ledger;
 
@@ -17,7 +18,7 @@ internal static class QilinServiceCollectionExtensions
     /// and the game itself on the gateway (<see cref="IDualGame"/>). Requires the realtime services: the database door, the balances, the
     /// jitter, the gateway. The game's switch (game-switch 508) decides whether rounds open; V290 brings it closed.
     /// <paramref name="configuration"/> is the lab gate the store reads at each close: while public sign-up is closed the admin's levers
-    /// act (V292).
+    /// act (V292); the jackpot runs with its own switch on as well (<c>Jackpot:Games:508:Enabled</c>, <see cref="JackpotSwitch"/>, V293).
     /// </summary>
     public static IServiceCollection AddQilin(this IServiceCollection services, IConfiguration configuration)
     {
@@ -29,6 +30,7 @@ internal static class QilinServiceCollectionExtensions
 
         services.TryAddKeyedSingleton(GameId, QilinGame.Production);
         services.TryAddKeyedSingleton<IRandomSource>(GameId, (_, _) => new CryptoRandomSource());
+        services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return services
             .AddSingleton<QilinMetrics>()
             .AddKeyedSingleton<IQilinRoundStore>(GameId, (provider, _) => new QilinRoundStore(
@@ -39,6 +41,16 @@ internal static class QilinServiceCollectionExtensions
                 configuration,
                 provider.GetRequiredService<ILogger<QilinRoundStore>>()))
             .AddKeyedSingleton(GameId, (provider, _) => new QilinHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), GameId))
+            // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
+            .AddSingleton(provider => new QilinJackpot(
+                GameId,
+                JackpotSwitch.Asked(configuration, GameId),
+                JackpotSwitch.Read(configuration, GameId),
+                provider.GetRequiredService<JackpotStore>(),
+                provider.GetRequiredKeyedService<QilinHistoryStore>(GameId),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<QilinJackpot>>()))
             .AddSingleton(provider => new QilinDriver(
                 provider.GetRequiredKeyedService<IQilinRoundStore>(GameId),
                 provider.GetRequiredService<IGameSwitches>(),
@@ -46,7 +58,8 @@ internal static class QilinServiceCollectionExtensions
                 provider.GetRequiredKeyedService<IRandomSource>(GameId),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<QilinMetrics>(),
-                provider.GetRequiredService<ILogger<QilinDriver>>()))
+                provider.GetRequiredService<ILogger<QilinDriver>>(),
+                provider.GetRequiredService<QilinJackpot>()))
             .AddHostedService(provider => provider.GetRequiredService<QilinDriver>())
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<QilinDriver>())
             .AddSingleton<QilinNarrator>()
