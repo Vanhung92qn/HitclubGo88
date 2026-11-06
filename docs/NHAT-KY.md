@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước C (V280: phiên, bước, 28 hũ, công tắc 421 đóng); gộp `origin/main` `6a588f6`
+
+- **Gộp:** `origin/main` `6a588f6` (Sun Rồng, Kỳ Lân LIVE) vào `game/cc30slot`, commit `ed099b9`. Xung đột chỉ ở `CLAUDE.md`, `docs/README.md`,
+  `docs/NHAT-KY.md`: giữ cả hai phía, phía main trước. Build cả solution: 0 lỗi, 0 cảnh báo.
+- **Tệp:**
+  - Lược đồ: `Persistence/Sql/V280_cc30slot.sql`, `Migrations/20261106110000_Cc30Slot.cs` (+ Designer).
+  - Dùng chung, chỉ thêm dòng: `LedgerPrimitives` (`Cc30SlotJackpot = 67`, `Cc30SlotSession = 25`), `CardTableSchemaTests` (danh sách kiểu),
+    `GameSwitchTests` (31 công tắc, 421 đóng), `LiveMigrationTests` (hằng `Cc30Slot` và bốn danh sách thứ tự).
+  - Mới: `Platform.Ledger.Tests/Cc30Slot/Cc30SlotSchemaTests.cs`.
+- **Lược đồ** (chi tiết `THIET-KE-SLOT-CC30.md` §6):
+  - `cc30_slot_pool` 28 dòng của 421, khớp `NaTraGame.Pools`; Lam Hỏa ×1000 mầm 5 tỷ.
+  - `cc30_slot_session`: một phiên mở mỗi (người, game); trạng thái của luật là `jsonb`, tiền ở cột có kiểu.
+  - `cc30_slot_step`: khoá `(session_id, version)`, `UNIQUE(player_id, command_id)`.
+  - `cc30_slot_lever`, `cc30_slot_force`, kiểu tài khoản 67, công tắc 421 đóng, `session_game` 421.
+  - Trigger chỉ khẳng định: phiên mở ở phiên bản 1 và chỉ khi công tắc mở; mỗi cập nhật đúng +1 phiên bản; điều phiên mở ra không đổi; `won`
+    không giảm; phiên xong bất biến; bước đúng phiên bản hiện tại và đúng người chơi.
+  - Vai trò runtime chỉ được thêm bước, không sửa hay xoá.
+- **Kiểm** (PostgreSQL 18.6 cục bộ, cổng 55433, chạy tuần tự): `Cc30SlotSchemaTests` 5/5 cùng các bài dùng chung `CardTableSchemaTests`,
+  `GameSwitchTests`, `GameStatusCoverageTests`, `DatabaseInvariantTests`, `LedgerSmokeTests` (77/77); `LiveMigrationTests` 11/11.
+- **Đột biến:** bỏ `uq_cc30_slot_step_command` ⇒ bài "mỗi lệnh một bước" đỏ (1/5); đã khôi phục.
+- **Cạm bẫy:**
+  - 🔴 **Dấu EF:** Kỳ Lân (`2026110612xxxx`) đã LIVE prod, nên dải `11xxxx` được cấp nay xếp **trước** một dấu đã áp. Hậu quả nếu giữ: DB mới
+    dựng sẽ chạy V281 của làn (nén P7b, CREATE OR REPLACE) trước V291 của Kỳ Lân, và hàm của Kỳ Lân đè mất nhánh tham chiếu 25 — DB mới lệch
+    prod.
+    - Đã xin lead dải mới (SendMessage "Prompt Game").
+    - V280 giữ dấu tạm vì chỉ tạo bảng và dòng mới, chạy trước hay sau đều như nhau.
+    - **Phải đổi tên cả chuỗi trước V281 và trước bàn giao.**
+  - Dải `13xxxx` (Sicbo admin) và `14xxxx` (Avenger) đã có chủ, nên làn không tự chiếm.
+- **Tiếp:** bước D (kho phiên `Cc30SlotSessionStore`: bước 1, các bước sau, hũ, chống trùng, `glt`).
+
 ## 2026-11-06 — Lead gộp Kỳ Lân (508, đủ 9 bước, V290–V293) — LIVE prod `9451002`, công tắc 508 đóng; vá client #28 phát hành
 
 - **Yêu cầu của chủ dự án:** "Gộp + deploy + vá #28"; hũ 508 và bot bàn ảo (chat + top ảo): "Bật cả hũ và bot".

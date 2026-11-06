@@ -221,20 +221,33 @@ ví tới khi phiên xong, hợp đồng §11.4). Không dùng kiểu 15 (bị b
 
 ## 6. Lược đồ (V280, game đóng sẵn)
 
-- `ledger.account_kind (67, 'cc30_slot_jackpot', false, …)`; `AccountKind.Cc30SlotJackpot = 67`; `LedgerReferenceKind.Cc30SlotSession = 25`.
-- `game.cc30_slot_pool` (`id` chủ tài khoản 67; `game_id`, `bet_level` 1–7, `tier` 1–4, `seed`, `contribution_bp`; `UNIQUE(game_id, bet_level, tier)`).
-  28 dòng của 421.
-- `game.cc30_slot_session`: `id` (tham chiếu 25), `public_id` uuid (khung `id`), `game_id`, `player_id`, `bet_level`, `extra_level`, `coin`,
-  `total_bet`, `version`, `status` (1 mở · 2 xong), `state` (bản ghi trạng thái của luật, `jsonb`, chỉ là trạng thái tính năng — **mọi số tiền ở cột
-  có kiểu**), `won` (tổng đã trả), `opened_at`, `finished_at`. Chỉ mục duy nhất một phiên mở mỗi (người, game).
-- `game.cc30_slot_step`: `(session_id, version)` khoá chính; `command_id` (`UNIQUE(player_id, command_id)`), `kind`, `frame jsonb` (khung đã gửi —
-  để gửi lại và `glt`), `won`, `jackpot_tier`, `jackpot_won`, `boost`, `contribution`, `top_up`, `outcome_from`, `created_at`.
-- Trigger chỉ khẳng định (BEFORE không tác dụng phụ): phiên bản chỉ tăng 1; phiên xong bất biến; bước chỉ `INSERT`; `CHECK` số tiền ≥ 0.
-- `game.cc30_slot_lever` (auto thua %), `game.cc30_slot_force` (lệnh lượt kế; một lệnh chờ mỗi (người, game)).
+Đã viết ở bước C (`backend/src/Platform.Infrastructure/Persistence/Sql/V280_cc30slot.sql`; kiểm: `Cc30SlotSchemaTests`).
+
+- `ledger.account_kind (67, 'cc30_slot_jackpot', false, false)`; `AccountKind.Cc30SlotJackpot = 67`; `LedgerReferenceKind.Cc30SlotSession = 25`.
+- `game.cc30_slot_pool`:
+  - `id` là chủ tài khoản 67; `game_id`, `bet_level` 1–9, `tier` 1–4, `seed`, `contribution_bp`; `UNIQUE(game_id, bet_level, tier)`.
+  - 28 dòng của 421, khớp `NaTraGame.Pools` (bài kiểm giữ hai bên trùng nhau).
+  - Tài khoản hũ tạo lười trong giao dịch (`EnsureAccountAsync`), như Mini Slot.
+- `game.cc30_slot_session`:
+  - Cột: `id` (lấy từ sequence trước giao dịch; tham chiếu 25), `public_id` uuid (khung `id`), `game_id`, `player_id`, `login_id`, `bet_level`,
+    `extra_level`, `coin`, `total_bet`, `version`, `status` (1 mở · 2 xong), `next_command` (`PlayCommand` đang chờ; NULL khi xong), `won`,
+    `outcome_from` (của lượt trả tiền), `business_day`, `opened_at`, `stepped_at`, `finished_at`.
+  - `state jsonb` là bản ghi trạng thái riêng của bản, chỉ trạng thái tính năng; **mọi số tiền ở cột có kiểu**.
+  - Chỉ mục duy nhất: một phiên mở mỗi (người, game).
+- `game.cc30_slot_step`:
+  - Khoá chính `(session_id, version)`; `command_id` với `UNIQUE(player_id, command_id)`; `command`, `argument`.
+  - `shown jsonb` là bản ghi riêng của bản về điều bước cho thấy; khung dây dựng lại từ đây, lần đầu và lúc gửi lại như nhau.
+  - Tiền: `contribution` (chỉ lượt trả tiền), `won`, `jackpot_tier` + `jackpot_won` (đi cùng nhau), `boost` (chỉ khi nổ), `top_up`.
+- Trigger chỉ khẳng định (BEFORE không tác dụng phụ):
+  - phiên mở bằng lượt trả tiền (`version` 1) và chỉ khi công tắc mở;
+  - mỗi lần cập nhật phiên = đúng +1 phiên bản; điều phiên mở ra không đổi; `won` không giảm; phiên xong bất biến;
+  - bước phải đúng phiên bản hiện tại của phiên và đúng người chơi; bước chỉ `INSERT` (quyền).
+- `game.cc30_slot_lever` (auto thua %), `game.cc30_slot_force` (lệnh lượt kế: `kind` của bản, `tier`; một lệnh chờ mỗi (game, người)).
 - `game.game_switch` 421 **đóng**; `game.session_game` thêm 421 (game-probe, game-status: "phục vụ theo phiên người chơi", không sửa kịch bản).
-- Migration: `V280_cc30slot.sql` `20261106110000_Cc30Slot`; `V281_cc30slot_compaction.sql` `20261106111000_Cc30SlotCompaction`;
-  `V282_cc30slot_admin.sql` `20261106112000_Cc30SlotAdmin`. V283–V289 cho tám bản sau (mỗi bản: hũ, công tắc, `session_game` — gộp hai bản
-  một migration khi cùng đợt).
+- Migration: `V280_cc30slot.sql` `20261106110000_Cc30Slot`; `V281_cc30slot_compaction.sql`; `V282_cc30slot_admin.sql`. V283–V289 cho tám
+  bản sau (mỗi bản: hũ, công tắc, `session_game`; gộp hai bản một migration khi cùng đợt).
+- 🔴 **Dấu EF phải dời trước bàn giao.** Kỳ Lân (`2026110612xxxx`) đã LIVE prod nên dải `11xxxx` được cấp nay xếp trước một dấu đã áp. Đã xin
+  lead dải mới (2026-11-06). V280 chỉ tạo bảng và dòng mới nên thứ tự không đổi kết quả; V281 (hàm nén dùng chung) bắt buộc phải xếp sau.
 
 ## 7. Kịch bản hỏng
 
