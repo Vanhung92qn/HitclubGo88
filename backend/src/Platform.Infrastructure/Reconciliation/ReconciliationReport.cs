@@ -640,6 +640,12 @@ public enum ReconciliationCheck
     /// (docs/THIET-KE-XI-HOANG-GIA.md §6 M7, §9).
     /// </summary>
     XiDachShortDoubleLossLeftTheWalletEmpty,
+
+    /// <summary>
+    /// A Xì Dách guest stakes nothing (docs/THIET-KE-XI-HOANG-GIA.md §19): no crowd name holds a position or a bet, no guest of a round stakes in it, and
+    /// every hand dealt is a position's or a guest's.
+    /// </summary>
+    XiDachGuestsStakeNothing,
     /// <summary>
     /// Each step of a cc30 slot session that moved money did it in its own transaction (key cc30slot:session:version), exactly as its
     /// row says on the main account and on its game's pools of its bet level, and on no other account but the house; a step that

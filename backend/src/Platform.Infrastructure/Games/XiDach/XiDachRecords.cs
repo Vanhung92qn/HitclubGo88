@@ -149,6 +149,46 @@ public sealed record XiDachBetTotal(long PlayerId, int HandNo, BetGate Gate, lon
 /// <summary>A player's position in a round: its stakes, and — once settled — what came back, what a double loss asked, what was paid of it.</summary>
 public sealed record XiDachPosition(long PlayerId, long Stake, long? Returned, long? ExtraDue, long? ExtraPaid);
 
+/// <summary>
+/// A guest's main bet as its seat shows it from <see cref="ShownAt"/> (docs/THIET-KE-XI-HOANG-GIA.md §19.3): display only — no position, no
+/// escrow, no ledger. A guest with one is dealt a hand (hand 0) of real cards.
+/// </summary>
+public sealed record XiDachGuestBet(long PlayerId, long Amount, DateTimeOffset ShownAt);
+
+/// <summary>A guest seated at a public table: since when, and the wallet its seat shows (display only).</summary>
+public sealed record XiDachGuestRow(long PlayerId, DateTimeOffset JoinedAt, long WalletShown);
+
+/// <summary>A crowd name (identity.player kind 3) as the guests and the virtual top take it: its id, its name, when it was made.</summary>
+public sealed record XiDachCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
+
+/// <summary>
+/// The guests the driver brings to a public table's next round, worked out from the table as it read it: who leaves, who comes with what
+/// wallet, and who bets what, shown how long after the betting opens (docs/THIET-KE-XI-HOANG-GIA.md §19.3). The store applies it under the
+/// table's lock, keeping a seat free and the guests at most <see cref="XiDachRoundStore.MostGuests"/>, or not at all: a guest never holds a
+/// player's round back.
+/// </summary>
+public sealed record XiDachGuestPlan(IReadOnlyList<long> Leaving, IReadOnlyList<XiDachGuestRow> Coming, IReadOnlyList<XiDachGuestBetPlan> Bets)
+{
+    public static readonly XiDachGuestPlan None = new([], [], []);
+}
+
+/// <summary>A guest's shown main bet for the round that opens: its amount, and how long after the betting opens it shows.</summary>
+public sealed record XiDachGuestBetPlan(long PlayerId, long Amount, TimeSpan ShownAfter);
+
+/// <summary>
+/// What a round's opening sees of its public table, under the table's lock, for its guests' plan: the table, how many players sit, the guests
+/// seated there, the names seated as guests at the game's other tables, and the database's clock.
+/// </summary>
+public sealed record XiDachGuestSight(XiDachTableRow Table, int Players, IReadOnlyList<XiDachGuestRow> Seated, IReadOnlySet<long> Elsewhere, DateTimeOffset Clock);
+
+/// <summary>What a guest's decision did: nothing (not its time, or its hand is done), a card, a stand.</summary>
+public enum XiDachGuestAct
+{
+    None = 0,
+    Drew = 1,
+    Stood = 2,
+}
+
 /// <summary>A round as stored, with its hands, its gate totals and its positions — everything, the dealer's hidden cards included.</summary>
 public sealed record XiDachRoundRow(
     long Id,
@@ -180,6 +220,15 @@ public sealed record XiDachRoundRow(
     IReadOnlyList<XiDachPosition> Positions)
 {
     public TableLimits Limits => new(Stake, MainMost, SideLeast, SideMost, Solo ? HandKey.SoloHands : 1);
+
+    /// <summary>The guests' shown bets (docs/THIET-KE-XI-HOANG-GIA.md §19): each guest with one is dealt hand 0 — real cards, no money.</summary>
+    public IReadOnlyList<XiDachGuestBet> GuestBets { get; init; } = [];
+
+    /// <summary>Whether the hand is a guest's: hand 0 of a player with a shown bet in the round.</summary>
+    public bool IsGuest(HandKey key) => key.HandNo == 0 && GuestBets.Any(bet => bet.PlayerId == key.PlayerId);
+
+    /// <summary>The guest's shown bet in the round, if it has one.</summary>
+    public XiDachGuestBet? GuestBetOf(long playerId) => GuestBets.FirstOrDefault(bet => bet.PlayerId == playerId);
 
     /// <summary>The player's confirmed stakes, as the bet rules read them.</summary>
     public PlayerStakes StakesOf(long playerId)
@@ -248,14 +297,18 @@ public sealed record XiDachRoundRow(
 
 /// <summary>
 /// A table, its seats and its newest round, read in one snapshot with the database's clock: what a narrator tells from. <see cref="Names"/>
-/// holds the display name of everyone seated or in the round.
+/// holds the display name of everyone seated or in the round, the guests' among them.
 /// </summary>
 public sealed record XiDachTableRead(
     DateTimeOffset Clock,
     XiDachTableRow Table,
     IReadOnlyList<XiDachSeatRow> Seats,
     XiDachRoundRow? Round,
-    IReadOnlyDictionary<long, string>? Names = null);
+    IReadOnlyDictionary<long, string>? Names = null)
+{
+    /// <summary>The guests seated at the table now (a public table's; docs/THIET-KE-XI-HOANG-GIA.md §19), in the order they came.</summary>
+    public IReadOnlyList<XiDachGuestRow> Guests { get; init; } = [];
+}
 
 /// <summary>What the driver needs of a table: whether to open a round, and when its newest round's next step is due.</summary>
 public sealed record XiDachTableLook(

@@ -14,14 +14,15 @@ import './minislot.css'
 // Thần Tài (204), the first big slot (docs/THIET-KE-SLOT-LON.md §9, Q13), is a game of the page too: free spins, a bonus round and
 // X2, its X2 lose lever in place of the bots (none spins a big slot), its symbols a word on a colour (its client draws them as
 // Spine skeletons, with no image of their own). Thủy Cung (205, §16 TC10) too: free spins and "Kho báu", no X2 and no bot, its
-// symbols the client's own images.
+// symbols the client's own images. Avenger (218, §17 AV14) too: free spins and the six stones, no X2 and no bot, the client's
+// images; each reel offers only the symbols it holds, and a Wild laid on reel 2 or 4 covers its reel whole, as the server does.
 // Colours follow the house: blue, the house kept money; red, it lost money — a player who wins shows red.
 //
 // Symbols are the server's codes. A grid is row by row as a spin's sbs, row 0 at the BOTTOM of the screen (the client lays a
 // reel's first symbol lowest: KimCuong_SlotMachineCmp.ts:74, DragonBall_SlotMachineCmp.ts:58), so rows are drawn 2, 1, 0.
 // A Mini Poker card is 4 × rank + suit (rank 0 = A … 12 = K; suit 0 ♠ · 1 ♣ · 2 ♦ · 3 ♥), as the client's decodeCard(BINH).
 
-type GameKey = 'minipoker' | 'kimcuong' | 'dragonball' | 'thantai' | 'thuycung'
+type GameKey = 'minipoker' | 'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 'avenger'
 
 interface Game {
   id: number
@@ -59,6 +60,10 @@ const GAMES: readonly Game[] = [
   {
     id: 205, key: 'thuycung', name: 'Thủy Cung', count: 15, reels: 5, logo: '', cropLogo: false,
     chip: '/minislot/kimcuong/stake-active.png', popArt: '/minislot/kimcuong/jackpot-nohu.png', big: true, x2: false, bonusName: 'Kho báu',
+  },
+  {
+    id: 218, key: 'avenger', name: 'Avenger', count: 15, reels: 5, logo: '', cropLogo: false,
+    chip: '/minislot/kimcuong/stake-active.png', popArt: '/minislot/kimcuong/jackpot-nohu.png', big: true, x2: false, bonusName: 'Sáu viên đá',
   },
   {
     id: 219, key: 'dragonball', name: 'Dragon Ball', count: 15, reels: 5, logo: '/minislot/dragonball/frame-with-logo.png', cropLogo: true,
@@ -105,6 +110,32 @@ const THUY_CUNG: readonly Symbol[] = [
   { code: 6, name: 'Free (sò ngậm ngọc — lượt miễn phí)', file: 'symbol-6-clam.png' },
 ]
 
+// Avenger's symbols by the server's code (docs/HOP-DONG-SLOT-LON.md §13.2): the client's images, one set at every stake
+// (public/minislot/SOURCES.md §8).
+const AVENGER: readonly Symbol[] = [
+  { code: 0, name: 'Wild Captain Marvel (chỉ cuộn 2, phủ cả cuộn)', file: 'symbol-0-wild-marvel.png' },
+  { code: 1, name: 'Wild Iron Man (chỉ cuộn 4, phủ cả cuộn)', file: 'symbol-1-wild-ironman.png' },
+  { code: 2, name: 'Jackpot (chỉ cuộn 1, 3, 5)', file: 'symbol-2-jackpot.png' },
+  { code: 3, name: 'Spider-Man', file: 'symbol-3-spiderman.png' },
+  { code: 4, name: 'Black Widow', file: 'symbol-4-blackwidow.png' },
+  { code: 5, name: 'Rocket', file: 'symbol-5-rocket.png' },
+  { code: 6, name: 'Groot', file: 'symbol-6-groot.png' },
+  { code: 7, name: 'Ant-Man', file: 'symbol-7-antman.png' },
+  { code: 8, name: 'Búa Thor', file: 'symbol-8-hammer.png' },
+  { code: 9, name: 'Khiên', file: 'symbol-9-shield.png' },
+  { code: 10, name: 'Mắt Agamotto', file: 'symbol-10-eye.png' },
+  { code: 11, name: 'Tinh thể đen', file: 'symbol-11-crystal.png' },
+  { code: 12, name: 'Hulk', file: 'symbol-12-hulk.png' },
+  { code: 13, name: 'Bonus (găng vô cực — sáu viên đá)', file: 'symbol-13-gauntlet.png' },
+  { code: 14, name: 'Free (Iron Man — lượt miễn phí)', file: 'symbol-14-free.png' },
+]
+
+// Avenger's reels (AvengerMachine.Reels): the Jackpot on reels 1, 3, 5 alone, each Wild on its own reel, the rest everywhere.
+const AV_WILD_OF_REEL: Record<number, number> = { 1: 0, 3: 1 }
+const AV_EVERYWHERE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+// What a Wild reel's other cells become when an operator lays something else on it: no reel is ever half a Wild (AV2).
+const AV_UNCOVERED = 12
+
 // Thần Tài's symbols by the server's code (docs/HOP-DONG-SLOT-LON.md §10): a word on a colour (minislot.css, .ms-tt).
 interface Tile {
   code: number
@@ -147,7 +178,7 @@ const POKER_PRESETS: ReadonlyArray<{ name: string; cards: number[] }> = [
   { name: 'Mậu thầu', cards: [4, 23, 34, 41, 48] },
 ]
 
-const GRID_PRESETS: Record<'kimcuong' | 'dragonball' | 'thantai' | 'thuycung', ReadonlyArray<{ name: string; grid: number[] }>> = {
+const GRID_PRESETS: Record<'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 'avenger', ReadonlyArray<{ name: string; grid: number[] }>> = {
   kimcuong: [
     { name: 'Không trúng', grid: [2, 2, 2, 2, 2, 2, 2, 2, 2] },
     { name: '3 xanh dương hàng giữa (×85)', grid: [2, 2, 2, 1, 1, 1, 2, 2, 2] },
@@ -172,6 +203,16 @@ const GRID_PRESETS: Record<'kimcuong' | 'dragonball' | 'thantai' | 'thuycung', R
     { name: '3 Bonus hàng giữa (×1 + Kho báu)', grid: [2, 3, 4, 2, 3, 0, 0, 0, 4, 2, 2, 3, 4, 2, 3] },
     { name: '3 Free hàng giữa (1 lượt miễn phí)', grid: [2, 3, 4, 2, 3, 6, 6, 6, 4, 2, 2, 3, 4, 2, 3] },
     { name: '4 Free hàng giữa (5 lượt miễn phí)', grid: [2, 3, 4, 2, 3, 6, 6, 6, 6, 2, 2, 3, 4, 2, 3] },
+  ],
+  // The grids the server's tests read to the coin (AvengerSpinStoreTests, SocketGatewayTests.Avenger): at stake 100, five shields
+  // across Captain Marvel's reel pay 15,000 on line 1 (the top row) and 500 on lines 8 and 16.
+  avenger: [
+    { name: 'Không trúng', grid: [6, 7, 8, 6, 7, 6, 7, 8, 6, 7, 6, 7, 8, 6, 7] },
+    { name: 'Nổ hũ J·W·J·W·J (dòng 1, hàng trên)', grid: [6, 0, 8, 1, 7, 6, 0, 8, 1, 7, 2, 0, 2, 1, 2] },
+    { name: 'Wild phủ cuộn 2: 5 Khiên dòng 1 (×150)', grid: [6, 0, 8, 6, 7, 6, 0, 8, 6, 7, 9, 0, 9, 9, 9] },
+    { name: '4 Bonus (sáu viên đá ×1)', grid: [13, 7, 8, 6, 7, 6, 7, 13, 6, 7, 6, 13, 8, 6, 13] },
+    { name: '5 Bonus (sáu viên đá ×2)', grid: [13, 7, 8, 13, 7, 6, 7, 13, 6, 7, 6, 13, 8, 6, 13] },
+    { name: '3 Free (5 lượt miễn phí)', grid: [14, 7, 8, 6, 7, 6, 7, 14, 6, 7, 6, 7, 8, 6, 14] },
   ],
 }
 
@@ -294,14 +335,14 @@ function symbolOf(game: GameKey, code: number): { src: string; name: string } {
     return { src: '', name: THAN_TAI.find((s) => s.code === code)?.name ?? String(code) }
   }
 
-  const table = game === 'kimcuong' ? KIM_CUONG : game === 'thuycung' ? THUY_CUNG : DRAGON_BALL
+  const table = game === 'kimcuong' ? KIM_CUONG : game === 'thuycung' ? THUY_CUNG : game === 'avenger' ? AVENGER : DRAGON_BALL
   const symbol = table.find((s) => s.code === code)
   return symbol ? { src: `/minislot/${game}/${symbol.file}`, name: symbol.name } : { src: '', name: String(code) }
 }
 
 // The symbols an order can lay, in the palette's order.
 const paletteOf = (game: GameKey): ReadonlyArray<{ code: number; name: string }> =>
-  game === 'kimcuong' ? KIM_CUONG : game === 'thantai' ? THAN_TAI : game === 'thuycung' ? THUY_CUNG : DRAGON_BALL
+  game === 'kimcuong' ? KIM_CUONG : game === 'thantai' ? THAN_TAI : game === 'thuycung' ? THUY_CUNG : game === 'avenger' ? AVENGER : DRAGON_BALL
 
 // A symbol as the page draws it: the client's image, or Thần Tài's word on a colour.
 function Glyph({ game, code }: { game: GameKey; code: number }): ReactNode {
@@ -332,6 +373,11 @@ function screenOrder(reels: number): number[] {
 function allowedAt(game: GameKey, cell: number, reels: number): number[] {
   if (game === 'dragonball') {
     return cell % reels >= 3 ? DB_MULTIPLIER : DB_PAY
+  }
+
+  if (game === 'avenger') {
+    const wild = AV_WILD_OF_REEL[cell % reels]
+    return wild === undefined ? [2, ...AV_EVERYWHERE] : [wild, ...AV_EVERYWHERE]
   }
 
   // Every symbol of Thần Tài and of Thủy Cung is on every reel.
@@ -369,6 +415,7 @@ const BADGE_ART: Record<GameKey, readonly string[]> = {
   dragonball: ['/minislot/dragonball/symbol-0-goku.png'],
   thantai: ['/minislot/lobby/top-jackpot-204-thantai.png'],
   thuycung: ['/minislot/lobby/top-jackpot-205-thuycung.png'],
+  avenger: ['/minislot/lobby/top-jackpot-218-avenger.png'],
 }
 
 function GameBadge({ game, size = 'md' }: { game?: Game; size?: 'sm' | 'md' }): ReactNode {
@@ -1140,9 +1187,28 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write, 
   }
   const paintCell = (cell: number): void => {
     if (!allowedAt(game.key, cell, game.reels).includes(paint)) {
-      toast('info', game.key === 'dragonball' ? 'Cuộn 4–5 chỉ có ×3, ×5, ×10 và Frieza; cuộn 1–3 không có hệ số.' : 'Ký hiệu này không đặt được ở đây.')
+      toast(
+        'info',
+        game.key === 'dragonball'
+          ? 'Cuộn 4–5 chỉ có ×3, ×5, ×10 và Frieza; cuộn 1–3 không có hệ số.'
+          : game.key === 'avenger'
+            ? 'Wild Captain Marvel chỉ ở cuộn 2, Wild Iron Man chỉ ở cuộn 4, Jackpot chỉ ở cuộn 1, 3, 5.'
+            : 'Ký hiệu này không đặt được ở đây.',
+      )
       return
     }
+
+    // Avenger: a Wild covers its reel whole (AV2); anything else laid on a covered reel uncovers it, its other cells Hulk.
+    const reel = cell % game.reels
+    const wild = game.key === 'avenger' ? AV_WILD_OF_REEL[reel] : undefined
+    if (wild !== undefined) {
+      setGrid((g) => {
+        const covered = g.every((v, i) => i % game.reels !== reel || v === wild)
+        return g.map((v, i) => (i === cell ? paint : i % game.reels !== reel ? v : paint === wild ? wild : covered ? AV_UNCOVERED : v))
+      })
+      return
+    }
+
     setGrid((g) => g.map((v, i) => (i === cell ? paint : v)))
   }
 

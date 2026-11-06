@@ -176,6 +176,99 @@ public sealed class XiDachPublicViewTests
         Assert.Equal(["9C", "7R"], XiDachPublicView.Build(scene.Read, Viewer, Wallets, scene.DrawAt).Me.Hand.Codes);
     }
 
+    private const long Guest = 888;
+
+    /// <summary>
+    /// A table with a guest (docs/THIET-KE-XI-HOANG-GIA.md §19): me alone seated, the guest seated after me with a shown wallet of 5,000,000 and a
+    /// bet of 3,000 that shows 4 s into the betting. Taking bets (no hands), or — <paramref name="guestCards"/> given — at the dealer's turn: me
+    /// 9♥ 7♦ with a cross bet of 1,000 on the guest, the guest's two cards the test's, the dealer 9♠ 6♦ drawing a 2♣ and checking both at once.
+    /// </summary>
+    private static XiDachTableRead WithGuest(string[]? guestCards)
+    {
+        var opens = T0;
+        var betting = opens + XiDachClock.Start(solo: false);
+        var closes = betting + XiDachClock.Betting;
+        var dealtAt = closes + XiDachClock.EndBetting(solo: false);
+        var drawAt = dealtAt + XiDachClock.Deal(3, solo: false);
+        var hostAt = drawAt + XiDachClock.DrawEarliestEnd;
+        IReadOnlyList<XiDachBetTotal> bets = [new(Me, 0, BetGate.Main, null, 5_000), new(Me, 0, BetGate.Cross, Guest, 1_000)];
+        XiDachRoundRow round;
+        if (guestCards is null)
+        {
+            round = new XiDachRoundRow(
+                21, 2, 321, XiDachRoundStatus.Betting, false, 1_000, 200_000, 1_000, 20_000,
+                opens, betting, closes, null, null, null, null, null, null, null, null, null, null, [], false, [], bets, [new(Me, 6_000, null, null, null)]);
+        }
+        else
+        {
+            IReadOnlyList<Card> dealer = [Card.Parse("9B"), Card.Parse("6R")];
+            IReadOnlyList<XiDachHandRow> hands =
+            [
+                new(new HandKey(Me, 0), [Card.Parse("9C"), Card.Parse("7R")], true, false, null),
+                new(new HandKey(Guest, 0), [.. guestCards.Select(Card.Parse)], true, false, null),
+            ];
+            var draws = new Queue<Card>([Card.Parse("2H")]);
+            var plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), _ => draws.Dequeue());
+            var resultAt = hostAt + XiDachClock.Host(plan, solo: false);
+            var finishAt = resultAt + XiDachClock.Result;
+            var endAt = finishAt + XiDachClock.Finish(solo: false, doubleLoss: false);
+            round = new XiDachRoundRow(
+                21, 2, 321, XiDachRoundStatus.Dealer, false, 1_000, 200_000, 1_000, 20_000,
+                opens, betting, closes, dealtAt, drawAt, drawAt + XiDachClock.Draw - XiDachClock.AutoDrawLead, hostAt, resultAt, finishAt, endAt,
+                endAt + XiDachClock.End, null, null, plan.DealerCards, false,
+                [.. hands.Select(hand => hand with { DealerCount = plan.CheckedAt[hand.Key] })], bets, [new(Me, 6_000, null, null, null)]);
+        }
+
+        return new XiDachTableRead(
+            T0,
+            new XiDachTableRow(2, 422, XiDachTableKind.Public, null, 1_000, 2_000, 200_000, 1_000, 20_000, 5, false, 9),
+            [new XiDachSeatRow(Me, T0, T0, 0)],
+            round with { GuestBets = [new XiDachGuestBet(Guest, 3_000, betting + TimeSpan.FromSeconds(4))] },
+            new Dictionary<long, string> { [Me] = "an", [Guest] = "thanhtung" })
+        {
+            Guests = [new XiDachGuestRow(Guest, T0.AddSeconds(1), 5_000_000)],
+        };
+    }
+
+    [Fact]
+    public void A_guest_sits_among_the_players_and_its_bet_shows_at_its_moment_with_its_wallet_less_it()
+    {
+        var read = WithGuest(null);
+        var betting = read.Round!.BettingAt;
+
+        var early = XiDachPublicView.Build(read, Viewer, Wallets, betting.AddSeconds(1));
+        var guest = early.Others.Single(line => line.ExternalId == "888");
+        Assert.Equal(("thanhtung", false, (long?)0, 5_000_000L), (guest.DisplayName, guest.IsReady, guest.BetAmount, guest.DisplayMoney));
+        Assert.Empty(early.Crossable);
+
+        var shown = XiDachPublicView.Build(read, Viewer, Wallets, betting.AddSeconds(5));
+        guest = shown.Others.Single(line => line.ExternalId == "888");
+        Assert.Equal((true, 3_000L, 4_997_000L), (guest.IsReady, guest.BetAmount!.Value, guest.DisplayMoney));
+        Assert.Equal([new XiDachCross("888", XiDachPublicView.PlayerPairGate, 3_000)], shown.Crossable);
+    }
+
+    /// <summary>🔴 A guest's cards are another player's to everyone: hidden until its hand turns over, and so the cross bet on it.</summary>
+    [Fact]
+    public void A_guests_cards_and_the_cross_bet_on_them_show_only_when_its_hand_turns_over()
+    {
+        var pair = WithGuest(["8R", "8H"]);
+        var no = WithGuest(["8R", "7B"]);
+        var resultAt = pair.Round!.ResultAt!.Value;
+        var moments = 0;
+        for (var at = pair.Round.DealtAt!.Value.AddMilliseconds(-1); at < resultAt; at = at.AddMilliseconds(250))
+        {
+            Assert.Equal(
+                XiDachFrames.PublicState(XiDachPublicView.Build(no, Viewer, Wallets, at), null).ToJsonString(),
+                XiDachFrames.PublicState(XiDachPublicView.Build(pair, Viewer, Wallets, at), null).ToJsonString());
+            moments++;
+        }
+
+        Assert.True(moments > 60);
+        var after = XiDachPublicView.Build(pair, Viewer, Wallets, resultAt);
+        Assert.Equal(["8R", "8H"], after.Others.Single(line => line.ExternalId == "888").Hand.Codes);
+        Assert.Equal([new XiDachCrossResult("888", XiDachPublicView.PlayerPairGate, true, 15_000)], after.MyCrossResults);
+    }
+
     [Fact]
     public void A_line_shows_the_players_stake_and_wallet_and_the_dealers_none()
     {

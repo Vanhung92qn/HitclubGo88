@@ -58,6 +58,19 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
             await db.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE schemaname = 'game' AND indexname = 'ix_slot_spin_top'"));
     }
 
+    /// <summary>V224 (docs/THIET-KE-SLOT-LON.md §17, AV5, AV13): Avenger closed, its jackpots as Thần Tài's; no ranking, so no index of its own.</summary>
+    [Fact]
+    public async Task Avenger_comes_in_closed_with_its_three_jackpots()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 218"));
+        Assert.Equal("migration V224", await db.ScalarAsync<string>("SELECT changed_by FROM game.game_switch WHERE game_id = 218"));
+        Assert.Equal(
+            "100:500000:100,1000:5000000:100,10000:50000000:100",
+            await db.ScalarAsync<string>("SELECT string_agg(stake || ':' || seed || ':' || contribution_bp, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 218"));
+    }
+
     [Fact]
     public async Task Free_spins_move_only_with_a_spin_and_their_lines_change_only_once_spent()
     {
