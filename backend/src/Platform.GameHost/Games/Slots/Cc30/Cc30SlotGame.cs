@@ -19,7 +19,6 @@ internal sealed record Cc30SlotServices(
     Cc30SlotSessionStore Store,
     Cc30SlotPoolReader Pools,
     DatabaseWork Database,
-    Cc30SlotRoom Room,
     IGameSwitches Switches,
     Cc30Clock Clock,
     IRandomSource TrialRandom);
@@ -66,10 +65,6 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
     // The socket's trial play of the version, made at its first trial request; a join or a leave of trial play starts it afresh.
     private Cc30SlotTrial? _trial;
 
-    public Cc30Session Socket => socket;
-
-    public Cc30SlotGame Game => game;
-
     /// <summary>
     /// Joined: the host renews the socket's token on its schedule for the lobby's popups (<see cref="Cc30Tokens"/>); the token the
     /// slot client keeps was pinned at the join (<see cref="Cc30Session.PinToken"/>).
@@ -101,7 +96,10 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         _ => Ignored(eventName),
     };
 
-    public void Released() => services.Room.Leave(this);
+    /// <summary>Nothing held of the socket: its jackpots follow the channel it has open (<see cref="Cc30SlotJackpotPump"/>), its session the database.</summary>
+    public void Released()
+    {
+    }
 
     /// <summary>
     /// <c>client-join-game-result</c> (GSS:867-887): the bets, every pool of the version, the jackpots' channel, and the player's open
@@ -147,7 +145,6 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
             _trial = null;
         }
 
-        services.Room.Join(this);
         socket.SendPrivate(Cc30SlotWire.JoinResult, result, game.ServiceId);
     }
 
@@ -373,37 +370,5 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "The switch of cc30 slot {Service} could not be read for a trial spin: {Reason}")]
         public static partial void SwitchUnread(ILogger logger, string service, string reason);
-    }
-}
-
-/// <summary>The seats of the family that joined, for the jackpots' channel. Thread-safe.</summary>
-internal sealed class Cc30SlotRoom
-{
-    private readonly Lock _lock = new();
-    private readonly HashSet<Cc30SlotSeat> _seats = [];
-
-    public void Join(Cc30SlotSeat seat)
-    {
-        lock (_lock)
-        {
-            _seats.Add(seat);
-        }
-    }
-
-    public void Leave(Cc30SlotSeat seat)
-    {
-        lock (_lock)
-        {
-            _seats.Remove(seat);
-        }
-    }
-
-    /// <summary>The seats of a version, a copy.</summary>
-    public IReadOnlyList<Cc30SlotSeat> Of(Cc30SlotGame game)
-    {
-        lock (_lock)
-        {
-            return [.. _seats.Where(seat => ReferenceEquals(seat.Game, game))];
-        }
     }
 }

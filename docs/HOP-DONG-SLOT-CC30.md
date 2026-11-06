@@ -218,6 +218,11 @@ Kích hoạt trong lượt thường (`bg` 1, `bRe` 1), cần có Wild trên lư
 - Mầm (IMG 4; CFG:46-75 khớp): MINI 5.000 · MINOR 50.000 · MAJOR 500.000 · GRAND 5.000.000, nhân hệ số (×1000: 5 tr / 50 tr / 500 tr / 5 tỷ).
 - Vào game: `jp` là đối tượng đủ 28 khoá (§3). Cập nhật: `jackpot-updated` trên kênh hũ, thân là đối tượng khoá → tiền, **gộp** vào bản đang
   có (JPC:58-61). Trong khung lượt: `jp` là **mảng chuỗi** `"khoá;tiền"` (§5, §9).
+- 🔴 **Kênh hũ là namespace socket.io, không phải lần vào game** (đo trên client thật, bước J): mất mạng thì client mở socket mới, socket.io
+  tự mở lại mọi namespace của nó (`/p-9929-jackpot`, game-network.ts:1384-1391, 1535-1541) nhưng **không gửi `jg`** (gameStateSlot.ts:421-423
+  chỉ đánh dấu mạng đã nối lại). Server đẩy hũ cho mọi socket đang mở kênh; socket mới mở kênh nhận đủ 28 hũ ở nhịp đầu rồi chỉ phần đổi.
+- Bảng nổ hũ (`JackpotWin`) đếm tiền rồi **chờ người chơi chạm** để nhận (cc-common r008/JackpotWin.ts:150-161, 169-175); chỉ tự đóng khi
+  đang quay tự động. Client đứng ở màn chọn hũ tới lúc đó — không phải lỗi server.
 - Mức nâng cấp < 3 ẩn MAJOR, GRAND và hiện khung khoá (`N/r002/Jackpot9929.ts:127-199`).
 - Nổ theo ảnh luật: Thiên Kiếp 3 ô cùng loại; đủ 15 Scatter trên lưới thường (IMG 5); Luyện Công đủ 15 ô (IMG 7); mỗi Na Tra ở Đại Chiến có
   "% trúng hũ" (CFG:302; IMG 8). Ba cách sau: Tử Hỏa ở mức 8–18, Lam Hỏa ở 38–88 (IMG 7, 8); 15 Scatter: ảnh ghi "Xích Hỏa / Tử Hỏa" ở

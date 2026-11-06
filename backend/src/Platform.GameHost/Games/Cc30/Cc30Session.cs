@@ -182,6 +182,9 @@ internal sealed partial class Cc30Session : ICc30Protocol
         return _connection.Enqueue([.. Cc30Envelope.EncodeXor(SocketIoEncoder.Root, json, _connection.Key)]);
     }
 
+    /// <summary>Whether the client has this channel's namespace open: what a message of the channel reaches. Any thread.</summary>
+    public bool HasOpened(string namespaceName) => _connection.HasOpened(namespaceName);
+
     /// <summary>A message of a channel, encoded once for all: queued only once the client opened that channel's namespace.</summary>
     public void SendChannel(string namespaceName, Cc30WireMessage[] group)
     {

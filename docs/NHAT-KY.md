@@ -5,6 +5,47 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước J (client thật trên Chrome cục bộ + trang admin; sửa hũ đứng yên sau khi nối lại)
+
+- **Tệp:**
+  - `e2e/natra-local.mjs` (mới): DB riêng `natra_e2e` trên cụm thử, migrator thật, Api/GameHost/Worker/Admin thật (game host và admin sau
+    cổng lab), proxy như Caddy; xong kịch bản thì chạy `dotnet Platform.Worker.dll reconcile`, không sạch ⇒ FAIL.
+  - `e2e/natra-flow.mjs` (mới): client thật (bundle `cc30-natra-9929`) điều khiển qua component của chính nó, không theo toạ độ; trang admin
+    trong trình duyệt thứ hai (đăng nhập mật khẩu + TOTP).
+  - Sửa server: `Cc30SlotHosting.cs` (`Cc30SlotJackpotPump` đẩy theo kênh), `Cc30SlotGame.cs` (bỏ `Cc30SlotRoom` và hai thuộc tính chỉ nó
+    dùng); tệp dùng chung **chỉ thêm**: `Cc30Sockets.Listening`, `Cc30Session.HasOpened`.
+  - Test: `NaTraGatewayTests.A_socket_back_after_a_lost_network_hears_every_jackpot_then_what_moves_without_a_join`.
+  - Docs: HOP-DONG §10 (kênh hũ = namespace; bảng nổ hũ chờ chạm), `HUONG-DAN-THU-NATRA.md` (mới, cho chủ dự án), bảng thuật ngữ.
+- **Kịch bản** (mỗi phiên kiểm: khung một phiên bản một bước, khung cuối `isF`, dòng phiên + bước, `won` = Σ bước = `wat` cuối, nguồn kết
+  quả, ví trong sổ cái = cấp − Σ cược + Σ thắng, `wallet-updated`, nhãn ví client):
+  1. Vào game từ sảnh (`jg`): mức cược, mức nâng cấp, 28 hũ (= max(mầm, sổ cái)), kênh; bảng "Mua biểu tượng" tự tắt; 2.200 một lượt.
+  2. Lượt RNG; `jud` sau lượt trả tiền.
+  3. Thiên Kiếp đặt từ **trang admin** (Lam Hỏa): mở một ô ⇒ client tự mở tiếp; nổ đúng hũ + Thưởng Thêm; lệnh "Đã áp · phiên #…"; hũ về
+     mầm và `jud` báo; lịch sử hũ có lần nổ dưới tên người chơi.
+  4. Đại Chiến; **socket chết đúng lúc gửi một lượt miễn phí** (không nghe gì nữa, kể cả ack): client nối socket mới, **gửi lại cùng `cId`**,
+     server trả từ bước đã lưu, lượt đó đúng một dòng.
+  5. Lượt RNG trên socket mới: `jud` tới socket mới (xem lỗi dưới).
+  6. Luyện Công; **mất lời đáp, còn ack**: client chờ hết 5 s ⇒ `glt` ⇒ `state-pushed` đúng `cIdt`, không gửi lại; rồi **về sảnh giữa phiên**
+     ⇒ DB còn phiên mở (v 4, chờ `fg`) ⇒ vào lại ⇒ `jg` trả phiên dở `isF "F"` ⇒ client chơi nốt.
+  7. Lịch sử cược (5 phiên), mở một dòng: tóm tắt, tab Normal và Top up gọi chi tiết bước.
+  8. Auto thua 100 % đặt từ **trang Auto thua**: lượt trắng, nguồn 3; đặt lại 0.
+  9. Chơi thử: bỏ hướng dẫn ⇒ `ngt` được server trả ở chế độ thử, phiên thử chạy hết; không phiên, không tiền; thoát (`lgt` ⇒ `lgtr`).
+  10. Trang admin sau cùng: số phiên, người chơi, auto thua tắt; kiểm toán đúng 3 dòng; 400 px không tràn; không lỗi trang.
+- **Lỗi thật tìm thấy — hũ đứng yên sau khi mất mạng:** bộ đẩy hũ chỉ gửi cho "ghế đã `jg`". Client nối lại thì socket.io tự mở lại
+  `/p-9929-jackpot` nhưng **không gửi `jg`** (gameStateSlot.ts:421-423) ⇒ hũ trên màn đứng tới khi người chơi vào lại game. Sửa: đẩy cho mọi
+  socket đang mở kênh (`Cc30Sockets.Listening`); socket mới mở kênh nhận đủ 28 hũ ở nhịp đầu, rồi chỉ phần đổi.
+  - **Đột biến:** bỏ nhánh "socket mới mở kênh" ⇒ bài cổng mới ĐỎ; khôi phục, so byte.
+- **Cạm bẫy của kịch bản** (không phải lỗi server, đã ghi để lần sau khỏi lặp):
+  - Bảng nổ hũ đếm tiền rồi **chờ chạm** (chỉ tự đóng khi quay tự động): client đứng ở màn chọn hũ ⇒ kịch bản chạm như người chơi.
+  - Khung không có `wat` khi phiên chưa thắng gì; hũ hiện = max(mầm, sổ cái) (tài khoản hũ bắt đầu 0, lượt đầu nạp mầm).
+  - Màn chi tiết lịch sử chỉ gọi `getHistoryUserSpinDetails` khi bấm tab.
+  - Cảnh sảnh tên `game` (Define.ts), không phải `lobby`.
+- **Kết quả:** lượt cuối **PASS 129/129** (lượt 3: 127/127 trước khi thêm kịch bản `glt`), `reconcile` của worker sạch (27 tài khoản, 18 giao dịch,
+  61 bút toán, outbox 0); không `error-pushed`, không 5xx, không lỗi trang ở cả client lẫn trang admin. Bài cổng mới xanh; ảnh màn hình ở
+  thư mục tạm của phiên (không vào repo). Chạy: `E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… E2E_ARTIFACTS_DIR=…
+  node e2e/natra-local.mjs` (~10 phút; cụm thử `C:\pg-test`, docs/VAN-HANH.md).
+- **Tiếp:** K (soát đối kháng đường tiền, test làn, gộp `origin/main`, bàn giao).
+
 ## 2026-11-06 — Slot cc30: Na Tra bước I (admin: V282, lệnh lượt kế + auto thua, khối Na Tra trên trang Mini Slot)
 
 - **Tệp:**

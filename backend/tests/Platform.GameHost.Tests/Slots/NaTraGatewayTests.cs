@@ -144,6 +144,28 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_socket_back_after_a_lost_network_hears_every_jackpot_then_what_moves_without_a_join()
+    {
+        // The client back on a new socket opens its channels again by itself and sends no join (gameStateSlot.ts:421-423): the
+        // channel is what it listens on. Seen on the real client (e2e/natra-flow.mjs, spin 4): the jackpots stood still on its screen.
+        await using var host = await HostAsync(open: true);
+        var player = await host.SignUpAsync("natra009", "natrashow9");
+        var token = player.Tokens.AccessToken;
+        await using var back = await host.ConnectAsync(token);
+        await back.OpenChannelAsync(JackpotNamespace);
+
+        var every = await back.NextAsync(m => m.Event == "jud" && m.Namespace == JackpotNamespace && m.Data.AsObject().Count == 28, Ct);
+        Assert.Equal(500_000, every.Data["9929_5_MINI"]!.GetValue<long>());
+        Assert.Equal(500_000_000, every.Data["9929_5_GRAND"]!.GetValue<long>());
+
+        await host.OrderAsync(player.PlayerId, NaTraOrders.Nothing);
+        await SpinAsync(host, host.Services.GetRequiredService<Cc30SlotSessionStore>(), player, "55");
+        var moved = await back.NextAsync(m => m.Event == "jud" && m.Namespace == JackpotNamespace && m.Data["9929_5_MINI"]?.GetValue<long>() == 500_000 + 1_100, Ct);
+        Assert.Equal(500_000_000 + 440, moved.Data["9929_5_GRAND"]!.GetValue<long>());
+        Assert.True(moved.Data.AsObject().Count < 28, "Once told every pool, the socket is told what moved.");
+    }
+
+    [Fact]
     public async Task A_closed_game_is_joined_and_its_spin_refused_as_maintenance()
     {
         await using var host = await HostAsync(open: false);
