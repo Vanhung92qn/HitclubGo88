@@ -23,13 +23,14 @@ const GAMES: Record<number, string> = {
   508: 'Kỳ Lân',
   407: 'Sicbo',
   422: 'Xì Hoàng Gia',
+  426: 'Poker AOF',
 }
-const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 303, 206, 506, 415, 501, 508, 407, 422]
+const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 303, 206, 506, 415, 501, 508, 407, 422, 426]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
-const SLOTS: Record<number, string> = { 199: 'Mini Poker', 202: 'Kim Cương', 204: 'Thần Tài', 205: 'Thủy Cung', 219: 'Dragon Ball' }
-const SLOT_IDS: readonly number[] = [199, 202, 204, 205, 219]
+const SLOTS: Record<number, string> = { 199: 'Mini Poker', 202: 'Kim Cương', 204: 'Thần Tài', 205: 'Thủy Cung', 218: 'Avenger', 219: 'Dragon Ball' }
+const SLOT_IDS: readonly number[] = [199, 202, 204, 205, 218, 219]
 // The cc30 slot family keeps its own (game.cc30_slot_lever, parts of ten thousand; docs/THIET-KE-SLOT-CC30.md §9): a paid spin is
 // drawn again until it opens nothing. Read from the family's board, written by its endpoint.
 const CC30: Record<number, string> = { 421: 'Na Tra' }
@@ -168,7 +169,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                       <span className="av"><Icon name="dice" /></span>
                       <div>
                         <div className="nm">{GAMES[id] ?? SLOTS[id] ?? CC30[id] ?? `Game ${id}`}</div>
-                        <div className="id">#{id}{SLOTS[id] ? (id === 204 || id === 205 ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : CC30[id] ? ' · Slot cc30 (lượt quay trả tiền)' : ''}</div>
+                        <div className="id">#{id}{SLOTS[id] ? (id === 204 || id === 205 || id === 218 ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : CC30[id] ? ' · Slot cc30 (lượt quay trả tiền)' : ''}</div>
                       </div>
                     </div>
                   </td>

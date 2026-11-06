@@ -373,7 +373,7 @@ function TableCard({ table, nowMs, busy, onPick, onClear }: { table: Table; nowM
         <span className={`pill ${phase.cls}`}>{phase.text}{left !== null ? ` · ${left}s` : ''}</span>
       </div>
       <div className="muted-sm">
-        {round ? <>Ván #{round.gn}</> : 'Chưa có ván'} · {table.seated} người ngồi
+        {round ? <>Ván #{round.gn}</> : 'Chưa có ván'} · {table.seated} người ngồi{table.guests ? <> · {table.guests} khách ảo</> : null}
         {round?.steered ? <> · <span className="tag test">{round.lever === 'set' ? 'SET' : 'AUTO'}</span></> : round?.lever === 'set' ? <> · <span className="tag user">SET</span></> : null}
       </div>
       {round && round.status >= 2 && round.status <= 4 ? (
@@ -382,11 +382,11 @@ function TableCard({ table, nowMs, busy, onPick, onClear }: { table: Table; nowM
           <div className="xd-hands">
             {round.hands.map((h) => (
               <div key={`${h.playerId}-${h.handNo}`} className="xd-hand-row">
-                <span className="xd-who">{h.name}{round.solo ? ` · ${HANDS[h.handNo]}` : ''}</span>
+                <span className="xd-who">{h.name}{round.solo ? ` · ${HANDS[h.handNo]}` : ''}{h.guestBet != null ? <> <span className="tag bot">khách ảo</span></> : null}</span>
                 <Cards cards={h.cards} />
                 <b>{h.label ?? ''}</b>
                 {h.stood ? <span className="muted-sm">dằn</span> : null}
-                <span className="num muted-sm">{money(mainOf(h.playerId, h.handNo))}</span>
+                <span className="num muted-sm">{h.guestBet != null ? <>{money(h.guestBet)} (hiển thị)</> : money(mainOf(h.playerId, h.handNo))}</span>
               </div>
             ))}
           </div>

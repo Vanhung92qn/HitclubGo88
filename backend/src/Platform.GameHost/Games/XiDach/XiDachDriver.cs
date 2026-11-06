@@ -24,6 +24,7 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
     private readonly XiDachRoundStore _store;
     private readonly IRandomSource _random;
     private readonly XiDachNarrator _narrator;
+    private readonly XiDachGuests? _guests;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly string _host;
@@ -34,6 +35,10 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
 
     // Rounds whose "chống non" ran here: the store's step is idempotent, this only spares it a transaction a tick.
     private readonly HashSet<long> _autoDrawn = [];
+
+    // The guests' next decisions, by round and guest (docs/THIET-KE-XI-HOANG-GIA.md §19.3, Q28): laid when this host first sees a public round
+    // drawing, from its rows. A guest whose turn this host never saw — a lease taken over — decides from then on, or at "chống non".
+    private readonly Dictionary<long, Dictionary<long, DateTimeOffset>> _guestTurns = [];
     private volatile XiDachLease? _lease;
     private Task? _drive;
     private Task? _keep;
@@ -41,16 +46,22 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
     private int _stopped;
     private long _tidyDue;
 
-    public XiDachDriver(XiDachRoundStore store, IRandomSource random, XiDachNarrator narrator, TimeProvider time, ILogger<XiDachDriver> logger)
-        : this(store, random, narrator, time, logger, Environment.MachineName, LeaseTiming.Production)
+    public XiDachDriver(XiDachRoundStore store, IRandomSource random, XiDachNarrator narrator, XiDachGuests guests, TimeProvider time, ILogger<XiDachDriver> logger)
+        : this(store, random, narrator, time, logger, Environment.MachineName, LeaseTiming.Production, guests)
     {
+        if (guests.Nameless)
+        {
+            Log.GuestsNameless(logger);
+        }
     }
 
-    internal XiDachDriver(XiDachRoundStore store, IRandomSource random, XiDachNarrator narrator, TimeProvider time, ILogger logger, string host, LeaseTiming timing)
+    internal XiDachDriver(
+        XiDachRoundStore store, IRandomSource random, XiDachNarrator narrator, TimeProvider time, ILogger logger, string host, LeaseTiming timing, XiDachGuests? guests = null)
     {
         _store = store;
         _random = random;
         _narrator = narrator;
+        _guests = guests;
         _time = time;
         _logger = logger;
         _host = host;
@@ -186,6 +197,17 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
             {
                 _narrator.Wake();
             }
+
+            // A table no player sits at opens no round: its guests leave here (§19.3, Q24) — whether guests are on or not.
+            if (await _store.EndIdleGuestsAsync(stop) > 0)
+            {
+                _narrator.Wake();
+            }
+
+            if (_guests is { } guests)
+            {
+                await guests.RefreshAsync(_time.GetUtcNow(), stop);
+            }
         }
 
         var look = await _store.LookAtTablesAsync(stop);
@@ -208,6 +230,10 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
         }
 
         _autoDrawn.RemoveWhere(round => !look.Tables.Any(table => table.RoundId == round && table.Status == XiDachRoundStatus.Drawing));
+        foreach (var round in _guestTurns.Keys.Where(round => !look.Tables.Any(table => table.RoundId == round && table.Status == XiDachRoundStatus.Drawing)).ToList())
+        {
+            _guestTurns.Remove(round);
+        }
     }
 
     /// <summary>The table's next step, if one is due; true when something was written.</summary>
@@ -241,6 +267,9 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
                 _autoDrawn.Add(roundId);
                 return drew > 0;
 
+            case XiDachRoundStatus.Drawing when table.Kind == XiDachTableKind.Public && table.AutoDrawAt > clock:
+                return await GuestTurnsAsync(lease, roundId, clock, stop);
+
             case XiDachRoundStatus.Dealer when table.FinishAt <= clock:
                 return await SettleAsync(lease, roundId, stop);
 
@@ -251,8 +280,67 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
         return false;
     }
 
-    private async Task<bool> OpenAsync(XiDachLease lease, XiDachTableLook table, CancellationToken stop) =>
-        (table.SeatsAlive > 0 || table.AlwaysOn) && await _store.OpenAsync(lease, table.TableId, stop) is not null;
+    /// <summary>
+    /// A round opens where someone sits, or at the table that always plays; at a public table the guests' plan is asked by the store once the
+    /// round is in, under the table's lock (<see cref="XiDachGuests.Plan"/>) — off, the guests leave.
+    /// </summary>
+    private async Task<bool> OpenAsync(XiDachLease lease, XiDachTableLook table, CancellationToken stop)
+    {
+        if (table.SeatsAlive == 0 && !table.AlwaysOn)
+        {
+            return false;
+        }
+
+        Func<XiDachGuestSight, XiDachGuestPlan?>? planner = table.Kind == XiDachTableKind.Public && _guests is { } guests ? guests.Plan : null;
+        return await _store.OpenAsync(lease, table.TableId, planner, stop) is not null;
+    }
+
+    /// <summary>
+    /// The guests of a public round drawing decide when their time comes (§19.3, Q28): each open guest hand once 2–7 s have passed since the draw
+    /// began or since its last card, by the store's step under the lease (<see cref="XiDachRoundStore.GuestMoveAsync"/>). True when one moved.
+    /// </summary>
+    private async Task<bool> GuestTurnsAsync(XiDachLease lease, long roundId, DateTimeOffset clock, CancellationToken stop)
+    {
+        if (!_guestTurns.TryGetValue(roundId, out var turns))
+        {
+            turns = [];
+            var (round, _) = await _store.ReadRoundAsync(roundId, stop);
+            if (round is { Status: XiDachRoundStatus.Drawing, DrawAt: { } drawAt })
+            {
+                var start = drawAt > clock ? drawAt : clock;
+                // A hand fixed at the deal (a natural on either side) has no turn (R6, Q5).
+                foreach (var hand in round.Hands.Where(hand => round.IsGuest(hand.Key) && !hand.IsDone && hand.DealerCount is null))
+                {
+                    turns[hand.Key.PlayerId] = start + GuestBrain.Pause(_random);
+                }
+            }
+
+            _guestTurns[roundId] = turns;
+        }
+
+        var moved = false;
+        foreach (var (guest, due) in turns.ToList())
+        {
+            if (due > clock)
+            {
+                continue;
+            }
+
+            var act = await _store.GuestMoveAsync(lease, roundId, guest, _random, stop);
+            if (act == XiDachGuestAct.Drew)
+            {
+                turns[guest] = clock + GuestBrain.Pause(_random);
+            }
+            else
+            {
+                turns.Remove(guest);
+            }
+
+            moved |= act != XiDachGuestAct.None;
+        }
+
+        return moved;
+    }
 
     private async Task<bool> SettleAsync(XiDachLease lease, long roundId, CancellationToken stop)
     {
@@ -303,5 +391,8 @@ internal sealed partial class XiDachDriver : BackgroundService, IDrainParticipan
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Xi Dach's lease could not be offered at the drain; it runs out by itself")]
         public static partial void OfferFailed(ILogger logger, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "XiDach:Bots:Enabled is on but Crowd:Uses has no line for game 422: no guest will ever sit at the tables")]
+        public static partial void GuestsNameless(ILogger logger);
     }
 }

@@ -72,6 +72,45 @@ public sealed class BigSlotReconciliationTests(PostgresFixture fixture)
         Assert.Contains(report.Violations, violation => violation.Check == check && violation.Subject == subject);
     }
 
+    [Fact]
+    public async Task An_avenger_session_of_stone_rounds_free_spins_and_a_pop_reconciles_clean()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await AvengerSession.PlayAsync(db, Ct);
+
+        var report = await CreateReconciler(db).RunAsync(Ct);
+
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+        // The checks saw what they judge: a chain of five spins, three of them free, two stone rounds, a pop, a right of two.
+        Assert.Equal(
+            "5|3|2|1",
+            await db.ScalarAsync<string>(
+                "SELECT count(*) || '|' || count(*) FILTER (WHERE free_spin) || '|' || count(*) FILTER (WHERE bonus_won > 0) || '|' || count(*) FILTER (WHERE jackpot_won > 0) FROM game.slot_spin WHERE game_id = 218"));
+        Assert.Equal(2, await db.ScalarAsync<int>("SELECT remaining FROM game.slot_free_spin WHERE game_id = 218"));
+    }
+
+    [Theory]
+    [InlineData("stones")]
+    [InlineData("chain")]
+    public async Task An_avenger_row_rewritten_is_reported_by_its_check(string rewrite)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var session = await AvengerSession.PlayAsync(db, Ct);
+        var (statement, check, subject) = rewrite switch
+        {
+            // The stone round of a free spin that says it paid more than its spin's transaction did.
+            "stones" => ($"UPDATE game.slot_spin SET bonus_won = bonus_won + 1 WHERE id = {session.FreeStones}", ReconciliationCheck.SlotSpinMovedWhatItSays, session.FreeStones),
+            // The free spin after the pop says it left one more than it could.
+            _ => ($"UPDATE game.slot_spin SET free_spins_left = free_spins_left + 1 WHERE id = {session.Middle}", ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, session.Middle),
+        };
+        Assert.True((await CreateReconciler(db).RunAsync(Ct)).IsClean);
+        await CorruptAsync(db, statement);
+
+        var report = await CreateReconciler(db).RunAsync(Ct);
+
+        Assert.Contains(report.Violations, violation => violation.Check == check && violation.Subject == subject);
+    }
+
     [Theory]
     [InlineData("bonus")]
     [InlineData("free")]

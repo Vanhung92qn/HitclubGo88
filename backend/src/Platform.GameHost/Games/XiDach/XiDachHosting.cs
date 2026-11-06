@@ -1,5 +1,7 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.XiDach;
@@ -19,8 +21,11 @@ internal static class XiDachHosting
     /// <summary>The platform's id of the version this host serves (V260's lease and switch rows).</summary>
     public const short GameId = 422;
 
-    public static IServiceCollection AddXiDach(this IServiceCollection services) =>
-        services
+    public static IServiceCollection AddXiDach(this IServiceCollection services)
+    {
+        // The guests (§19): the crowd's split between the games, read from the same configuration whichever game registers it first.
+        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        return services
             .AddSingleton(provider => new XiDachRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
@@ -28,6 +33,9 @@ internal static class XiDachHosting
                 provider.GetRequiredService<IConfiguration>(),
                 provider.GetRequiredService<ILogger<XiDachRoundStore>>()))
             .AddSingleton<global::Games.XiDach.IRandomSource, global::Games.XiDach.CryptoRandomSource>()
+            .AddSingleton(provider => XiDachBotOptions.FromConfiguration(provider.GetRequiredService<IConfiguration>()))
+            .AddSingleton<XiDachGuests>()
+            .AddSingleton<XiDachBotChatter>()
             .AddCc30Clock()
             .AddSingleton<XiDachNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<XiDachNarrator>())
@@ -42,4 +50,5 @@ internal static class XiDachHosting
                 provider.GetRequiredService<global::Games.XiDach.IRandomSource>(),
                 provider.GetRequiredService<TimeProvider>()))
             .AddSingleton<ICc30Game, XiDachGame>();
+    }
 }

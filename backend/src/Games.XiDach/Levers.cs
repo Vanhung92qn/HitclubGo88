@@ -170,12 +170,7 @@ public static class AutoLose
         return percent >= 100 || roll < percent;
     }
 
-    /// <summary>
-    /// The cards the dealer draws from <paramref name="firstTwo"/> so that the round leaves the house the most: <paramref name="hands"/> holds
-    /// every hand with its stakes (its dealer count is the plan's to fix; a natural's is 2), <paramref name="open"/> the hands the plan checks,
-    /// in its order; <paramref name="outCards"/> every card out in the round. Ties: one as likely as fair draws make it, its suits evenly.
-    /// Empty when the dealer draws nothing whatever comes.
-    /// </summary>
+    /// <summary>A round without guests (<see cref="Draws(IReadOnlyList{Card}, IReadOnlyList{OpenHand}, IReadOnlyList{HandBets}, IReadOnlyList{GuestHand}, IReadOnlyList{DealerPairBet}, IReadOnlyList{CrossBet}, IReadOnlyCollection{Card}, IRandomSource)"/>).</summary>
     public static IReadOnlyList<Card> Draws(
         IReadOnlyList<Card> firstTwo,
         IReadOnlyList<OpenHand> open,
@@ -183,17 +178,36 @@ public static class AutoLose
         IReadOnlyList<DealerPairBet> dealerPairs,
         IReadOnlyList<CrossBet> crosses,
         IReadOnlyCollection<Card> outCards,
+        IRandomSource random) =>
+        Draws(firstTwo, open, hands, [], dealerPairs, crosses, outCards, random);
+
+    /// <summary>
+    /// The cards the dealer draws from <paramref name="firstTwo"/> so that the round leaves the house the most: <paramref name="hands"/> holds
+    /// every hand with its stakes (its dealer count is the plan's to fix; a natural's is 2), <paramref name="guests"/> the guests' hands —
+    /// no money of their own, the cross bets on them some (docs/THIET-KE-XI-HOANG-GIA.md §19.3) —, <paramref name="open"/> the hands the
+    /// plan checks, the guests' among them, in its order; <paramref name="outCards"/> every card out in the round. Ties: one as likely as
+    /// fair draws make it, its suits evenly. Empty when the dealer draws nothing whatever comes.
+    /// </summary>
+    public static IReadOnlyList<Card> Draws(
+        IReadOnlyList<Card> firstTwo,
+        IReadOnlyList<OpenHand> open,
+        IReadOnlyList<HandBets> hands,
+        IReadOnlyList<GuestHand> guests,
+        IReadOnlyList<DealerPairBet> dealerPairs,
+        IReadOnlyList<CrossBet> crosses,
+        IReadOnlyCollection<Card> outCards,
         IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(firstTwo);
         ArgumentNullException.ThrowIfNull(hands);
+        ArgumentNullException.ThrowIfNull(guests);
         ArgumentNullException.ThrowIfNull(outCards);
         ArgumentNullException.ThrowIfNull(random);
         var best = new List<DealerTurn>();
         var most = long.MinValue;
         foreach (var turn in DealerTurns.All(firstTwo, open, outCards))
         {
-            var kept = HouseNetOf(turn.Plan, hands, dealerPairs, crosses);
+            var kept = HouseNetOf(turn.Plan, hands, guests, dealerPairs, crosses);
             if (kept > most)
             {
                 most = kept;
@@ -209,14 +223,26 @@ public static class AutoLose
         return DealerTurns.Realize(DealerTurns.Pick(best, random).Ranks, [.. outCards, .. firstTwo], random);
     }
 
-    /// <summary>What the house keeps on the round when the dealer's turn is <paramref name="plan"/>: every extra counted (<see cref="RoundSettlement.HouseNet"/>).</summary>
-    public static long HouseNetOf(DealerPlan plan, IReadOnlyList<HandBets> hands, IReadOnlyList<DealerPairBet> dealerPairs, IReadOnlyList<CrossBet> crosses)
+    /// <summary>A round without guests.</summary>
+    public static long HouseNetOf(DealerPlan plan, IReadOnlyList<HandBets> hands, IReadOnlyList<DealerPairBet> dealerPairs, IReadOnlyList<CrossBet> crosses) =>
+        HouseNetOf(plan, hands, [], dealerPairs, crosses);
+
+    /// <summary>
+    /// What the house keeps on the round when the dealer's turn is <paramref name="plan"/>: every extra counted (<see cref="RoundSettlement.HouseNet"/>)
+    /// — the real money only: a guest's hand weighs nothing of its own, a cross bet on it what it stakes.
+    /// </summary>
+    public static long HouseNetOf(
+        DealerPlan plan, IReadOnlyList<HandBets> hands, IReadOnlyList<GuestHand> guests, IReadOnlyList<DealerPairBet> dealerPairs, IReadOnlyList<CrossBet> crosses)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(hands);
+        ArgumentNullException.ThrowIfNull(guests);
         var fixedAt = hands
             .Select(h => h with { DealerCount = Hand.Of(h.Cards).IsNatural ? 2 : plan.CheckedAt[h.Key] })
             .ToList();
-        return Settlement.Settle(plan.DealerCards, fixedAt, dealerPairs, crosses).HouseNet;
+        var guestsFixedAt = guests
+            .Select(g => g with { DealerCount = Hand.Of(g.Cards).IsNatural ? 2 : plan.CheckedAt[g.Key] })
+            .ToList();
+        return Settlement.Settle(plan.DealerCards, fixedAt, guestsFixedAt, dealerPairs, crosses).HouseNet;
     }
 }
