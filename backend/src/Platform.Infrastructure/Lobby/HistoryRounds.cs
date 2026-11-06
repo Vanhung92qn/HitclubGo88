@@ -117,6 +117,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.XiDachRound:
                     played.AddRange(await XiDachAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.ChanRound:
+                    played.AddRange(await ChanAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -703,6 +706,39 @@ internal static class HistoryRounds
             0))];
     }
 
+    // Chắn (game.chan_round): settled rounds the player was dealt in — its table's stake, and how the round ended for it: its win (Ù), a
+    // draw ("Hoà Cả Làng", the client's words, ShowResultState7992.ts), or another seat's win. A void gives every hold back: no line.
+    private static async Task<List<PlayedRound>> ChanAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, r.stake, r.winner, s.place
+              FROM game.chan_round AS r
+              JOIN game.chan_round_seat AS s ON s.round_id = r.id AND s.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var winner = reader.IsDBNull(4) ? (short?)null : reader.GetInt16(4);
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.ChanRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "CN" + Number(reader.GetInt64(2)),
+                "Cược bàn " + HistoryWords.Money(reader.GetInt64(3)),
+                winner is null ? "Hoà Cả Làng" : winner == reader.GetInt16(5) ? "Ù" : "Nhà khác ù",
+                0));
+        }
+
+        return rounds;
+    }
+
     // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
     // round's code and the gate it popped on — "#RH12345 - Nổ hũ Hổ, Thắng 5,000,000"; the money is the pop's transfer.
     private static async Task<List<PlayedRound>> JackpotPopsAsync(
@@ -833,6 +869,7 @@ internal static class HistoryWords
         404 => "Xèng",      // the lobby's name for the game (available-games.json:64, ico_xeng)
         415 => "Keno",
         422 => "Xì Dách Hoàng Gia",  // the client's own name for the game (Config3966.ts:299, USER_BLOCKED)
+        408 => "Chắn",      // the lobby's name for the game (available-games.json:68, ico_chan)
         // Keno's two jackpots pop under their pool's id, gid × 10 + tier (V243): game.jackpot_pop.game_id is 4156 or 4158.
         4156 or 4158 => "Keno",
         9 => "Xóc Dĩa",

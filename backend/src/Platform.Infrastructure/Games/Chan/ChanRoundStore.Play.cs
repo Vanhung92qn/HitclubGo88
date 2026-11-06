@@ -508,6 +508,52 @@ public sealed partial class ChanRoundStore
             : (null, false);
     }
 
+    /// <summary>The settled rounds a player was dealt in, newest first: one page of them, and how many there are (the history popup's).</summary>
+    public Task<(int Total, IReadOnlyList<ChanRoundRead> Rounds)> ReadPlayerHistoryAsync(long playerId, int offset, int limit, CancellationToken cancellationToken) =>
+        PlainAsync<(int, IReadOnlyList<ChanRoundRead>)>(
+            async (sql, token) =>
+            {
+                int total;
+                await using (var count = sql(
+                    """
+                    SELECT count(*)::int FROM game.chan_round_seat AS s JOIN game.chan_round AS r ON r.id = s.round_id
+                     WHERE s.player_id = $1 AND r.game_id = $2 AND r.status = 2
+                    """))
+                {
+                    count.Parameters.Add(Bigint(playerId));
+                    count.Parameters.Add(Smallint(GameId));
+                    total = (int)(await count.ExecuteScalarAsync(token).ConfigureAwait(false))!;
+                }
+
+                var ids = new List<long>();
+                await using (var read = sql(
+                    """
+                    SELECT r.id FROM game.chan_round_seat AS s JOIN game.chan_round AS r ON r.id = s.round_id
+                     WHERE s.player_id = $1 AND r.game_id = $2 AND r.status = 2
+                     ORDER BY r.id DESC OFFSET $3 LIMIT $4
+                    """))
+                {
+                    read.Parameters.Add(Bigint(playerId));
+                    read.Parameters.Add(Smallint(GameId));
+                    read.Parameters.Add(Integer(offset));
+                    read.Parameters.Add(Integer(limit));
+                    await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
+                    while (await reader.ReadAsync(token).ConfigureAwait(false))
+                    {
+                        ids.Add(reader.GetInt64(0));
+                    }
+                }
+
+                var rounds = new List<ChanRoundRead>();
+                foreach (var id in ids)
+                {
+                    rounds.Add((await ReadRoundAsync(sql, id, token).ConfigureAwait(false))!);
+                }
+
+                return (total, rounds);
+            },
+            cancellationToken);
+
     /// <summary>A round with its moves, replayed: what <see cref="Round"/> was given, given again, in order.</summary>
     private static async Task<ChanRoundRead?> ReadRoundAsync(Sql sql, long roundId, CancellationToken cancellationToken)
     {

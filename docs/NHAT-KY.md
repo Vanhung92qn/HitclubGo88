@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Chắn (408, làn `game/chan`): bước 8 — đối soát, nén P7b (V321), lịch sử
+
+- **Nén P7b** (`V321_chan_compaction.sql`, dấu EF `20261107111000_ChanCompaction`): 5 hàm chuỗi chép NGUYÊN từ V281 (bản mới nhất của cả năm,
+  kể cả `sweep_orphan_escrows`), chỉ thêm nhánh tham chiếu 28 / ký quỹ 70 — `diff` với V281 chỉ ra đúng 7 dòng được nối dài, không dòng nào
+  khác đổi. Vị thế: giữ H là "staked", net sau phế là thắng/thua, phế và tiền bàn như ván bàn bài; ván đã quyết toán/huỷ cũ hơn hạn, giữ ván
+  mới nhất mỗi game; 🔴 loại giao dịch của ván Chắn là `TableHold` (23) như bàn bài, không phải `Bet` (20) — nhánh kiểm loại giao dịch cho 28
+  dùng bộ [23, 21, 22]; xoá `chan_move`, `chan_round_seat` rồi `chan_round`; ký quỹ 70 mồ côi (giữ tiền bị từ chối dưới khoá) được quét.
+  Quyền: `ledger_compactor` và `admin_board_reader` chỉ đọc các cột hàm cần — **không bao giờ** `deck`, `drawer`, `streaks` (thiết lập phát lại
+  ra bài). `LedgerCompactor` + `(ChanRound, "chan")` cuối danh sách.
+- **Đối soát** (`LedgerReconciler.Chan.cs`, 7 phép cuối enum): ký quỹ ván đã kết rỗng; ván đang chơi: ký quỹ = Σ giữ của ghế = mảng `holds`;
+  mỗi ghế: bị trừ đúng H, được trả H + net (quyết toán) / H (huỷ) / 0 (đang chơi), cả chiều "ví bị đụng mà không có ghế"; giao dịch của ván chỉ
+  chạm ví chính các ghế, ký quỹ của chính nó và `HouseRake` (chỉ quyết toán ghi có), chỉ ba loại giao dịch; Σ net + Σ phế = 0, mảng `nets/rakes`
+  của ván = của ghế, `HouseRake` nhận đúng Σ phế; **quyết toán lại từ bài** (2 ngày gần nhất: phát lại bộ bài + nước bằng luật thuần, `Settle`
+  lại, so net/phế); ván đứng quá giờ (vận hành). Thêm nhánh Chắn vào các phép dùng chung: giao dịch/ký quỹ mồ côi, thông báo game đóng công tắc.
+- **Lịch sử:** hồ sơ (`HistoryRounds.ChanAsync`, mã **`CN`** — chưa game nào dùng): "#CN{gn} - Cược bàn 1,000, Kết quả : Ù | Hoà Cả Làng |
+  Nhà khác ù, Thắng/Thua …"; ván không đổi tiền (hoà trả đủ giữ) không có dòng. Popup trong game `history/getUserHistoryChan` (`ChanRest`,
+  `ReadPlayerHistoryAsync`): mỗi ván đã quyết toán một dòng đúng các ô popup đọc (tự đọc PopupHistory7992.ts:230-502, HistoryItem7992.ts:95-170:
+  `playerWinCards` luôn là chuỗi — client `split` không kiểm; mã lỗi dạng "0109" cho `CODE_0109`).
+- **Test** (PostgreSQL thật): `ChanCompactionTests` (thắng tự nhiên, hoà do đồng hồ, huỷ, ván mới nhất ở lại, ký quỹ mồ côi bị quét; số dư và
+  "đời người chơi" không đổi một xu; đối soát sổ sạch), `ChanReconciliationTests` (ván chơi bằng kho sạch; **mỗi phép đỏ đúng lỗi nó canh**: net
+  ghế sai → quyết toán lại + trả ghế + phế; giao dịch lạ → chạm tiền người ngoài + trả ghế; ký quỹ ván đã kết còn tiền; ký quỹ ván đang chơi
+  thiếu 1 xu), `ChanHistoryTests`, `ChanGatewayTests` thêm gọi REST lịch sử thật cho cả hai người. Chạy lại: `LiveMigrationTests`,
+  `LedgerCompactionTests` (+1 số 0 cho loại Chắn), `XiDachCompactionTests`, `Cc30SlotCompactionTests`, `RoundReconciliationTests` (+`chan_round`
+  vào danh sách bảng ván), `CompactionGuardTests`, `GameStatusCoverageTests`, `GameHistoryTests` — xanh. `CompactionWorld`: + `game.chan_round`
+  khi "làm già", + ký quỹ 70 vào danh sách loại trừ khi so số dư.
+- **Đột biến** (1, tổng làn 10): bỏ `WHEN 28 THEN 70` khỏi `compact_rounds` ⇒ `ChanCompactionTests` đỏ; đã khôi phục.
+- **Chập chờn đã thấy:** chạy gộp 5 lớp test sổ cái (~10 phút) có 4 bài đỏ (`RoundReconciliationTests` ×2, `CompactionGuardTests` ×2) — chạy
+  riêng từng bài đều xanh (theo memory: không săn bài chập chờn; ghi lại để lead biết).
+
 ## 2026-11-07 — Chắn (408, làn `game/chan`): bước 7 — cắm cổng cc30 (phiên, sảnh, bàn, người lái, người kể)
 
 - **Mã mới:** `Platform.Protocol/Chan/ChanWire.cs` (tên dây đúng từng chữ của client, mã bàn `"7992"` + 6 số, tiền ×100 đọc lại đúng xu);

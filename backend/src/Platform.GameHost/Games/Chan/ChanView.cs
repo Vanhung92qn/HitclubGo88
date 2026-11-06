@@ -451,7 +451,7 @@ internal static class ChanView
     /// <c>xc</c>: "winner|same;same|rank;rank|loose;loose" (GW:1095-1116) — the winner's cards in pairs: its laid groups as laid, its hand
     /// and the winning card as the reading pairs them.
     /// </summary>
-    private static string WinnerCards(ChanRoundRead shown, Round round, int winner)
+    internal static string WinnerCards(ChanRoundRead shown, Round round, int winner)
     {
         var state = round.Seats[winner];
         var same = new List<string>();
@@ -493,7 +493,7 @@ internal static class ChanView
     }
 
     /// <summary><c>ch</c>: "same|loose" — the winning card, lit where it paired (GW:1095-1116).</summary>
-    private static string Highlight(Round round)
+    internal static string Highlight(Round round)
     {
         if (round.Exposure?.Card is not { } winning || round.Winner is not { } winner)
         {

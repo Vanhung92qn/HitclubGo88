@@ -145,6 +145,19 @@ public sealed class ChanGatewayTests(PostgresFixture fixture)
             }
         }
 
+        // The history popup through its real path (PopupHistory7992.ts:230-246): the round, the winner's own, its call and its money.
+        using var http = host.CreateClient();
+        var page = (await GetAsync(http, "/cc30/history/getUserHistoryChan?gameId=ktc_7992&size=5&curPage=1", an.Tokens.AccessToken))["data"]!;
+        Assert.Equal((1, 1), (page["curPage"]!.GetValue<int>(), page["totalPage"]!.GetValue<int>()));
+        var line = page["resultList"]!.AsArray().Single()!;
+        Assert.Equal(dealt.Data["gn"]!.GetValue<string>(), line["gameNum"]!.GetValue<string>());
+        Assert.Equal((3_920L, true, 1, 2), (line["winLoss"]!.GetValue<long>(), line["isPlayerU"]!.GetValue<bool>(), line["tableType"]!.GetValue<int>(), line["totalPlayer"]!.GetValue<int>()));
+        Assert.Equal((4, 4), (line["mainCuoc"]!["id"]!.GetValue<int>(), line["mainCuoc"]!["point"]!.GetValue<int>()));
+        Assert.StartsWith(anId + "|", line["playerWinCards"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Empty(line["xuongInvalids"]!.AsArray());
+        var lost = (await GetAsync(http, "/cc30/history/getUserHistoryChan?gameId=ktc_7992&size=5&curPage=1", binh.Tokens.AccessToken))["data"]!["resultList"]!.AsArray().Single()!;
+        Assert.Equal((-4_000L, false), (lost["winLoss"]!.GetValue<long>(), lost["isPlayerU"]!.GetValue<bool>()));
+
         // Every answer was followed by ptu (GS:561-572), for the one who acted.
         var answers = new HashSet<string> { "ppc", "pdc", "pec", "pst", "ptc", "px", "pc", "pcs", "pku" };
         for (var index = 0; index < anFrames.Count - 1; index++)
@@ -154,6 +167,16 @@ public sealed class ChanGatewayTests(PostgresFixture fixture)
                 Assert.Equal("ptu", anFrames[index + 1].Event);
             }
         }
+    }
+
+    /// <summary>A REST call as the popups make it: GET, the raw token in Authorization.</summary>
+    private static async Task<JsonNode> GetAsync(HttpClient http, string path, string token)
+    {
+        using var ask = new HttpRequestMessage(HttpMethod.Get, path);
+        ask.Headers.TryAddWithoutValidation("Authorization", token);
+        using var answer = await http.SendAsync(ask, Ct);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        return JsonNode.Parse(await answer.Content.ReadAsStringAsync(Ct))!;
     }
 
     private static Func<Cc30Message, bool> Keep(List<Cc30Message> frames, Func<Cc30Message, bool> match) =>
