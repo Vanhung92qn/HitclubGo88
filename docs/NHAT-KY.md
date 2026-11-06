@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Lead gộp Kỳ Lân (508, đủ 9 bước, V290–V293) — LIVE prod `9451002`, công tắc 508 đóng; vá client #28 phát hành
+
+- **Yêu cầu của chủ dự án:** "Gộp + deploy + vá #28"; hũ 508 và bot bàn ảo (chat + top ảo): "Bật cả hũ và bot".
+- **Gộp:** `origin/game/qilin` = `9451002` đã chứa `main` `fc30617` ⇒ `main` tiến thẳng `fc30617 → 9451002`.
+- **Soát trước khi gộp:**
+  - Dấu EF `20261106120000…123000`, sau mốc cao nhất đã áp (`20261106093000_SunRongJackpot`).
+  - V291 dựng trên V231: dòng V231 có mà V291 không có chỉ là DDL riêng của Sun Rồng và các danh sách đã nối. CHECK có thêm 26, ký quỹ 68.
+  - AccountKind 68 / RefKind 26 không trùng làn nào đang mở (Xì Hoàng Gia 66 / 23).
+  - Q12 (lead duyệt): `QilinSubscribeCommand` trả `[1950, 100]` rồi `202` cho chính socket đó; 100 không có `ph`/`vba`/`lr` (chỉ sảnh đọc) — giữ như vậy.
+  - Kiểm của làn (PG thật, sau khi gộp `fc30617`): build cả solution 0 lỗi; Games.Qilin 60/60; Ledger 219/219; host 40/40; cổng `A_qilin*` 9/9 cả MessagePack + JSON; 12 đột biến đỏ rồi khôi phục. Lead không chạy lại: cây gộp trùng cây làn đã kiểm (thêm một commit docs).
+- **Deploy:**
+  - `live api revision` = `2c6b622` (commit `9451002`); game-probe PASS 30; 508 "paused on purpose" (V290), chưa ván nào.
+  - Prod: năm hàm nén đọc `qilin_round`, `sunrong_round`, `xeng_round`, `keno_round`, `slot_gamble`; CHECK `ck_compaction_batch_kind` có 26.
+  - Ba hàm admin: `admin_set_qilin_result` thuộc `result_setter`, `qilin_admin_table` thuộc `admin_board_reader`, `admin_ask_qilin_jackpot` thuộc `jackpot_asker`; hàm definer của superuser = 0.
+  - Hũ 508: mầm 50 tr, 650 bps. `ledger.account_kind` 68 `qilin_round_escrow`, không âm.
+  - Log 6 phút: 0 lỗi (api, gamehost, worker, admin). `reconcile` sạch: 16.099 tài khoản, 721.688 giao dịch, outbox 0.
+- **Vá client #28:** nhánh của làn cắt từ `064f9f2f` nên lead dựng lại trên `9e3fcf69` (`release/qilin-28` = `a56c5529`).
+  - Build 662 s, `dirty: false`; phát hành `47af0477ad8f9555 → 260759f7701e3e35`; bundle Kỳ Lân trên prod trùng sha256 với bản build.
+  - Client `main` tua `9e3fcf69 → a56c5529`.
+- **Còn lại:**
+  - Chủ thử theo `docs/HUONG-DAN-THU-QILIN.md`, rồi mở công tắc 508.
+  - Chỗ hở có sẵn: `LedgerReconciler.ClosedSwitchSql` thiếu `game.qilin_round` (lời nhắc "game đóng quá 1 giờ", không chạm tiền); `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` đỏ trên `main`. Làn Kỳ Lân vá, đi cùng lần deploy kế tiếp.
+  - Xì Hoàng Gia dời dấu EF sang `20261106124000` / `125000` (sau Kỳ Lân), dựng lại V261 từ V291; vá client `cards.png` = #29.
+  - Đề xuất của làn (chưa làm): đối soát của mọi game cược theo ván chưa kiểm "bút toán Bet trừ đúng ví của `player_id` trên dòng cược" — hiện chỉ phép N3 lúc nén bắt.
+
 ## 2026-11-06 — Lead gộp Sun Rồng (501, đủ 10 bước, V230–V233) — LIVE prod `099cd70`, công tắc 501 đóng; vá client #26 phát hành, công tắc 205 mở
 
 - **Yêu cầu của chủ dự án:**
