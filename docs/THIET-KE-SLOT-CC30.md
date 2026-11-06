@@ -1,15 +1,16 @@
 # Thiết kế và plan — họ slot trên cổng cc30 ("mitek"): Na Tra (421) trước, rồi Ông Đồ (418) và bảy bản còn lại
 
 Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy chín bản slot "mitek" trên cổng cc30, các câu hỏi chủ dự án đã chốt (§2) và
-plan từng bước có tiêu chí verify. **Chủ dự án duyệt Q1–Q14 theo đề xuất (2026-11-06).** Na Tra: bước B (luật thuần + RTP) xong, quyết định chi
-tiết ở §3.1; các bước C–K theo §11.
+plan từng bước có tiêu chí verify. **Chủ dự án duyệt Q1–Q14 theo đề xuất (2026-11-06).** Na Tra: đủ B–K (quyết định chi tiết §3.1, plan §11),
+LIVE prod `5ad2f34` (2026-11-06), công tắc 421 đóng chờ chủ dự án thử theo `HUONG-DAN-THU-NATRA.md`. **Ông Đồ: §16, câu hỏi OD1–OD9 chờ duyệt.**
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md). Họ Slots: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md),
 [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Cổng cc30: [`THIET-KE-BACCARAT.md`](THIET-KE-BACCARAT.md) §3.1, [`THIET-KE-KENO.md`](THIET-KE-KENO.md)
 §3.1b. Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
 
 Mục lục: 1 Tóm tắt · 2 Câu hỏi chờ chốt · 3 Luật Na Tra và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Lược đồ · 7 Kịch bản hỏng · 8 Dây và REST ·
-9 Can thiệp, trang admin · 10 Đối soát, nén, lịch sử · 11 Plan Na Tra · 12 Tám bản sau · 13 Tệp dùng chung · 14 Ngoài phạm vi · 15 Rủi ro
+9 Can thiệp, trang admin · 10 Đối soát, nén, lịch sử · 11 Plan Na Tra · 12 Tám bản sau · 13 Tệp dùng chung · 14 Ngoài phạm vi · 15 Rủi ro ·
+16 Ông Đồ (418)
 
 ## 1. Tóm tắt
 
@@ -415,7 +416,7 @@ thật. Lõi tiền và cổng không đổi.
 
 | Bản | Phần mới so với Na Tra | Độ khó |
 |---|---|---|
-| Ông Đồ (418) | dải thưởng 7 ô trôi mỗi lượt (trạng thái **giữa các phiên**, theo mức cược — lưu theo người); hũ do gom chữ | vừa — làm ngay sau Na Tra (Q1) |
+| Ông Đồ (418) | dải thưởng 7 ô trôi mỗi lượt (trạng thái **giữa các phiên**, theo mức cược — lưu theo người); hũ do gom chữ | vừa — làm ngay sau Na Tra (Q1); **§16** |
 | Lân Sinh Phú Quý (330) | 1024 cách 5×4; Scatter trả tiền; ba loại Wild, Dải Vàng; bonus 12 phong bao; mức hũ theo cược (`ami`/`amc`) | vừa–khó |
 | Tây Du (412) | lưới mở 3→6 hàng; Wild dính + hệ số trong vòng miễn phí; bonus 9 ô | khó |
 | Tứ Thần Thú (411) | cụm 5×5 + rơi tầng (mỗi bước một `fg`); 4 thần thú; thanh thu thập 350 ⇒ hũ | khó nhất |
@@ -453,3 +454,76 @@ Lộc Mãn Huy (333); bot quay hũ (Q5) và bot chat / top ảo; gộp `main`, d
 - Token: client slot giữ token cố định; popup lịch sử dùng token lúc vào game (hợp đồng §16.2) — kiểm bằng client thật ≥ 20 phút ở bước J.
 - Số migration: 10 số cho 9 bản + nén + admin ⇒ bản sau có thể phải gộp hai bản một migration, hoặc xin lead thêm số.
 - Năm hàm nén: dựng từ bản dấu cao nhất trên `origin/main` lúc làm bước G; lead dựng lại chuỗi khi gộp.
+
+## 16. Ông Đồ (418)
+
+Ngày 2026-11-06 · câu hỏi **chờ chủ dự án duyệt** (§16.2), chưa có mã. Hợp đồng dây: [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md) §18. Lõi tiền,
+cổng, phiên, hũ, đối soát, nén, trang admin của Na Tra dùng lại; phần mới là **dải thưởng mang sang giữa các phiên** (§16.3). Không cần vá client:
+icon Ông Đồ đã bật ở sảnh (`deploy/client/available-games.json:41`; bundle kiểm lại ở bước J).
+
+### 16.1 Luật rút từ nguồn (không phải lựa chọn)
+
+- 5×3, 243 cách, Wild `K` cột 2–4 thay mọi ký hiệu trừ Scatter; bảng trả ODIMG 5 (hợp đồng §18.2). Scatter không trả theo cách.
+- 8 mức **tổng cược** 1.000 … 1.000.000; giá xu = tổng / 50; thắng = xu × giá xu (§18.1). Không có mức nâng cấp ⇒ RTP bằng nhau ở mọi mức là
+  tự nhiên (mọi số tính theo xu, kể cả mầm hũ).
+- Dải thưởng 7 ô trôi một ô mỗi lượt (thường và miễn phí); **mỗi (người chơi, mức cược) một dải**; ô chữ mang 100 / 200 / 300 / 400 / 500 /
+  1000 xu, ô vàng không xu (§18.3). Mức chưa chơi bắt đầu từ dải hằng `"X100;T100;T100;U100;U100;U100;U300"`.
+- Lượt thường: Scatter chỉ ở cột 1, 3, 5, ô trên cột 2 và 4 khoá; vòng miễn phí: cả 5 cột.
+- Scatter dưới ô chữ trả xu của ô; dưới ô vàng: 10 lượt miễn phí ở lượt thường, +2 trong vòng miễn phí (§18.4).
+- 16 hũ (8 mức × GRAND, MAJOR). GRAND = Scatter dưới đủ Cung, Hỷ, Phát, Tài **trong một lượt** (chỉ vòng miễn phí làm được); MAJOR = dưới đủ Tấn,
+  Tài, Lộc trong một lượt; ô vẫn trả xu; mầm 2.000 × / 200 × tổng cược; góp 1% / 0,5% mỗi lượt trả tiền (§18.6).
+
+### 16.2 Câu hỏi chờ chốt
+
+Can thiệp (lệnh admin, auto thua) là hợp lệ (`TINH-NANG-CHO-PHEP.md`) — chỉ hỏi cách làm.
+
+| # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
+|---|---|---|---|
+| **OD1** | RTP? | **~93,5% tính cả hũ**, như Na Tra. Chia dự kiến: dòng ~50% · tiền ô ở lượt thường ~13% · vòng miễn phí ~28% · hũ ~2–3% (gồm 1,5% góp). Lượt thường tính chính xác; vòng miễn phí mô phỏng ≥ 20 triệu lượt trả tiền, báo ± 1σ | Ô chữ rẻ nhất đã bằng 2 × tổng cược ⇒ Scatter ở cột mở phải thưa. Mô hình thô của làn (chưa phải bảng thật): Scatter ở cột 1/3/5 ~1 lần mỗi 25–30 lượt; vòng miễn phí ~1/350 lượt, ~12 lượt, ~90 × tổng cược; **Hũ Lộc ~1/35 nghìn lượt** (gần như chỉ trong vòng miễn phí — ở lượt thường ~1/27 triệu vì cần đúng 3 Scatter dưới đúng 3 chữ); **Hũ Tài ~1/700 nghìn lượt**. Muốn hũ dày hơn: thêm chữ / Scatter trong vòng miễn phí, bớt phần khác |
+| **OD2** | Ô mới của dải rút thế nào? | Mỗi ô mới rút độc lập: vàng (Phúc / An / Khang ngang nhau) hay chữ (6 chữ ngang nhau) kèm số xu theo bảng trọng số. **Dải thường**: vàng ~8%, xu 100…1000 nghiêng mạnh về 100–200. **Dải miễn phí**: vàng ~8%, xu 400 / 500 / 1000 (đúng ODT). Trọng số là dữ liệu, chốt ở bước B | ODT: dải thường 100–500, dải miễn phí 400–1000. Chữ ngang nhau để không hũ nào phụ thuộc một chữ hiếm |
+| **OD3** | Scatter, Wild trên cuộn? | Mỗi ô rút độc lập theo trọng số của cột; **tối đa một Scatter mỗi cột**; lượt thường Scatter chỉ cột 1, 3, 5; Wild chỉ cột 2–4 | Đúng dải cuộn của client; ô trả và hiệu ứng tính theo cột (hợp đồng §18.4) — hai Scatter một cột không có nghĩa |
+| **OD4** | Nhiều ô vàng trúng cùng lượt? | **Cộng**: lượt thường 10 lượt mỗi ô (2 ô = 20, 3 ô = 30); vòng miễn phí +2 mỗi ô; không trần (kỳ vọng < 0,1 ô vàng mỗi lượt ⇒ vòng luôn dừng) | Client vẽ "10" / "+2" cho từng ô. Cách khác: 10 dù mấy ô — người chơi thấy hai lần "10" mà chỉ được 10 |
+| **OD5** | Dải thường sau vòng miễn phí? | **Dải mới** (7 ô rút từ bảng thường), gửi ở `nxbro` của khung cuối và vào `abro`; trong vòng miễn phí dải thường của mức đứng yên như lúc vào | ODT: `nxbro` cuối là dải mới. Cách khác: trả lại dải cũ — ô vàng vừa trúng còn đó, trôi tiếp tới cột 1/3 ⇒ dễ vào lại (tương quan, RTP khó tính) |
+| **OD6** | Lệnh admin? | Khối "Slot cc30" ở trang Mini Slot thêm Ông Đồ (16 hũ, lệnh, người chơi, lãi lỗ). Kiểu lệnh cho lượt trả tiền kế của một người: **Vòng miễn phí** · **Vòng miễn phí + Hũ Lộc** · **Vòng miễn phí + Hũ Tài** · **Không trúng gì**; auto thua % ở trang Auto thua (lượt bị chọn = không trúng gì). **Cách A — không đổi ô người chơi đã thấy**: nếu dải sau khi trôi có ô vàng ở cột 1/3/5 thì Scatter rơi dưới ô đó ngay lượt kế; chưa có thì ô mới vào dải ở lượt kế là ô vàng (ô chưa ai thấy) và lượt sau nữa vào miễn phí — **tối đa 2 lượt**. Hũ trúng trong vòng miễn phí: dải miễn phí là dải mới, server xếp chữ vào đó, nổ ở một lượt miễn phí rút ngẫu nhiên | Ô sẽ nằm trên cột 1/3/5 ở lượt kế là ô người chơi đã thấy (ô cột 5 là ô 6 ẩn, đã gửi xuống). **Cách B**: áp đúng lượt kế bằng cách đổi thẳng ô cần — client cuộn xong rồi **đổi hình ô ngay trước mắt** (hợp đồng §18.3); làm được cả Hũ Lộc ở lượt thường. A chậm tối đa một lượt nhưng trông tự nhiên; giống Na Tra ở chỗ lệnh chờ lượt hợp (`Fits`) |
+| **OD7** | Hũ? | 16 hũ tiền thật trong bảng `game.cc30_slot_pool` và kiểu tài khoản 67 có sẵn; nổ trả cả hũ, về mầm cùng giao dịch; không Thưởng Thêm; nhãn sảnh = GRAND mức 1 như Na Tra | Mầm và phần góp rút từ nguồn; lõi Na Tra có sẵn, không bảng mới |
+| **OD8** | Chơi thử, phiên bỏ dở, lịch sử, bot? | Như Na Tra Q7, Q12, Q13, Q5: chơi thử trong bộ nhớ socket (dải thử từ `DEFAULT_TRIAL_BONUSROLL`, hũ thử từ `DEFAULT_TRIAL_JACKPOT`); phiên dở giữ trong DB, vào lại chạy tiếp (gửi `normalBonusRolls`); popup lịch sử mã `OD`; không bot | Không có gì riêng ngoài dải |
+| **OD9** | (lead nhắc; ngoài luật Ông Đồ) Trigger DB giữ chuyển trạng thái lệnh can thiệp — soát K của Na Tra, mục L3 | Đưa vào migration của Ông Đồ cho bảng lệnh của họ cc30 (`game.cc30_slot_force`: chỉ đi chờ → đã áp / đã huỷ, đúng một lần, nội dung lệnh không đổi). Mini Slot, Slot lớn cùng mẫu thì đề xuất qua lead (bảng của làn khác) | Hiện chỉ mã giữ (cập nhật có điều kiện + kiểm số dòng, đột biến M12); trigger chỉ khẳng định bất biến (CLAUDE.md §8) nên được phép, và biến điều đó thành ràng buộc DB |
+
+### 16.3 Thêm vào lõi (chỉ cái Ông Đồ cần)
+
+1. **Dải mang sang**: bảng `game.cc30_slot_carry (player_id, game_id, bet_level)` khoá chính ba cột, `state jsonb` (dải thường của mức, dạng của
+   bản), `updated_at`. Ghi **trong cùng giao dịch DB với bước** (lượt trả tiền: dải đã trôi; khung miễn phí cuối: dải mới); không có dòng = dải
+   mặc định của bản. Không phải tiền: không bút toán; nén không đụng.
+   - Dưới khoá có sẵn: lượt trả tiền giữ khoá ví chính (hai lượt của một người không chạy song song); bước miễn phí đi qua cập nhật có điều kiện
+     của phiên (một phiên mở mỗi người mỗi game). Ghi bằng `INSERT … ON CONFLICT DO UPDATE`; không trigger có tác dụng phụ.
+   - `Shown` của bước giữ **ảnh `abro` lúc đó** ⇒ gửi lại cùng lệnh, hay `glt`, ra đúng khung cũ dù người chơi đã chơi mức khác sau đó.
+2. **`ICc30Slot` nhận và trả dải**: `Spin` nhận dải mọi mức của người chơi; `Cc30SlotStep` thêm `Carry` (dải mới của mức; null = không đổi); `Fits`
+   nhận dải (lệnh vào miễn phí xem có ô vàng sắp vào cột mở không). Na Tra không mang gì: hành vi không đổi, test có sẵn xanh không sửa.
+3. **Thang cược khoá 0**: `BetLadder` nhận mức phụ đánh khoá từ 0 (Ông Đồ: một mức `0` = 50 xu) và biết `mb` mang giá xu (Na Tra) hay tổng cược
+   (Ông Đồ). V280 có `CHECK (extra_level BETWEEN 1 AND 9)` ở `cc30_slot_session` ⇒ migration của Ông Đồ nới thành `0 AND 9`.
+4. **Khung**: `OngDoFrames : ICc30SlotFrames`; `Extend()` (`eData` = `abro`) và `Resume()` (`normalBonusRolls`) cần dải của người ⇒ chữ ký nhận dải.
+
+Migration **V283** (418: 16 hũ, công tắc đóng, `session_game`, `cc30_slot_carry`, nới CHECK, trigger OD9 nếu duyệt), dấu EF **`20261106180000`**
+(sau `161000` của main; dải `17xxxx` là của làn Slot lớn — lead dời nếu làn khác gộp trước).
+
+### 16.4 Plan Ông Đồ
+
+Như §11 (làn, cụm thử, test tuần tự chỉ lớp của phần đổi, mỗi bước: `NHAT-KY`, thuật ngữ, commit, đẩy). Đột biến tiếp số M13–M20.
+
+| Bước | Việc | Verify (hiện vật) | Đột biến |
+|---|---|---|---|
+| **B** | Luật thuần `Games.Slots/OngDo/` (dải, cuộn, ô, vòng miễn phí, hũ gom chữ, lệnh) + lõi §16.3 mục 2–3 | **3 phiên ODT tái hiện từng số** (`pl`, `wa`, `ma`, `fa`, `wat`, `fg`, `fRe`, `fta`, `jp`, dải trôi); RTP: lượt thường chính xác, vòng miễn phí mô phỏng ≥ 20 triệu lượt trả tiền ± 1σ; tần suất vòng miễn phí và hai hũ; `GameRulesPurityTests`; test Na Tra xanh không sửa | M13 ô trả hai lần khi hai Scatter một cột · M14 gom chữ qua nhiều lượt · M15 ô khoá cột 2/4 trả ở lượt thường ⇒ đỏ |
+| **C** | V283 + dấu EF | `LiveMigrationTests`; `GameSwitchTests` (418 đóng); 16 hũ; `session_game` có 418; phiên `extra_level` 0 ghi được | M16 bỏ trigger OD9 ⇒ bài "đổi trạng thái lệnh lần hai bằng SQL thẳng" đỏ |
+| **D** | Kho phiên: dải đọc–ghi trong giao dịch bước, `abro` trong `Shown` | Dải trôi đúng một ô mỗi lượt trả tiền; khung miễn phí cuối thay dải; gửi lại cùng `cId` ra cùng khung (cả `abro`); giết giữa bước ⇒ dải và tiền cùng còn hoặc cùng mất; hai mức xen kẽ không lẫn dải | M17 ghi dải ngoài giao dịch bước · M18 khung gửi lại lấy dải hiện tại thay ảnh trong `Shown` ⇒ đỏ |
+| **E** | `OngDoFrames` + đăng ký; cổng | Socket thật: `jg` (`eData`, 16 hũ), `ng`, `fg`, `glt`, phiên dở (`normalBonusRolls`), công tắc đóng; khung vàng ODT; Na Tra và năm game cc30 có sẵn xanh không sửa | M19 thiếu `abro` ở khung lượt thường · M20 gửi `normalBonusRoll` thay `normalBonusRolls` ⇒ đỏ |
+| **F** | Chơi thử trong bộ nhớ socket | `ngt` / `fgt` / `lgt` đúng hình ODT; không dòng DB, không bút toán | — |
+| **G** | Đối soát (kiểm cc30 có sẵn chạy theo `game_id`), lịch sử `OD`, `game-status` | Đối soát sạch sau buổi chơi; sửa tay một dòng trên DB nháp ⇒ báo đúng | — |
+| **H** | REST 4 đường (chi tiết bước có dải), nhãn hũ sảnh | Test trên DB thật | — |
+| **I** | Admin: kiểu lệnh Ông Đồ, khối 16 hũ, auto thua #418 | Lệnh áp đúng (tối đa 2 lượt, không đổi ô đã thấy); endpoint thật; `tsc`, `vite build`; xem bằng Chrome | — |
+| **J** | Client thật cục bộ | `e2e/ongdo-local.mjs` + flow: dải trôi sau mỗi lượt; đổi mức thấy dải từng mức; vào miễn phí bằng lệnh admin, +2; hũ bằng lệnh; rớt mạng; về sảnh giữa vòng miễn phí rồi vào lại; lịch sử; auto thua; chơi thử; `reconcile` sạch | — |
+| **K** | Soát đối kháng 1 vòng (dải + kho); build; test làn; `HUONG-DAN-THU-ONGDO.md`; gộp `origin/main`, đẩy, báo lead | Biên bản trong `NHAT-KY` | — |
+
+**Ngoài làn (lead):** gộp `main`, deploy, mở công tắc 418.
+
+**Rủi ro riêng:** dải hiện sẵn trên màn ⇒ người chơi thấy trước ô của lượt kế, có thể chọn mức theo dải. Vốn có của bản gốc; lợi thế gần như không
+có vì dải một mức chỉ trôi khi chơi chính mức đó (bỏ đoạn dải xấu nghĩa là bỏ hẳn mức). RTP tính ở trạng thái dừng khi chơi một mức.
