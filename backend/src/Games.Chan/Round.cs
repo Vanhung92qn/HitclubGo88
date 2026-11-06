@@ -98,9 +98,10 @@ public sealed record Round
             throw new ArgumentException("The deck must hold each of the 100 cards once.", nameof(setup));
         }
 
-        if (setup.Drawer < 0 || setup.Drawer >= setup.Seats || setup.Streak.Length != setup.Seats || !Enum.IsDefined(setup.Rule))
+        if (setup.Drawer < 0 || setup.Drawer >= setup.Seats || setup.Streak.Length != setup.Seats || !Enum.IsDefined(setup.Rule)
+            || setup.Policy is null || !setup.Policy.Fits(setup.Seats))
         {
-            throw new ArgumentException("The drawer, the streaks or the rule do not fit the table.", nameof(setup));
+            throw new ArgumentException("The drawer, the streaks, the rule or the stock policy do not fit the table.", nameof(setup));
         }
 
         var round = new Round
@@ -324,7 +325,7 @@ public sealed record Round
                     }
 
                     var target = R.Stage == Stage.Turn ? R.Offered!.Value : R.Exposure!.Card;
-                    if (!R.Seats[seat].Hand.Contains(handCard) || !handCard.Face.PairsWith(target.Face))
+                    if (!R.Seats[seat].Hand.Contains(handCard) || !handCard.Face.PairsWith(target.Face) || !CanEat(R.Seats[seat], target))
                     {
                         return Refusal.BadCard;
                     }
@@ -535,9 +536,15 @@ public sealed record Round
                 Awaited = [new Awaited(seat, SeatOptions.Discard, now + ChanClock.Turn)],
             };
 
+        /// <summary>
+        /// Whether a seat may eat <paramref name="card"/>: a hand card pairs with it and another stays to discard — eating with the last card
+        /// would leave nothing to discard (a hand of one loose card waits on a drawn card, it cannot win on an eaten one, Q16).
+        /// </summary>
+        private static bool CanEat(SeatState state, Card card) => state.Hand.Length > 1 && state.Hand.Any(held => held.Face.PairsWith(card.Face));
+
         private void BeginTurn(int seat, Card offered, int from)
         {
-            var canEat = R.Seats[seat].Hand.Any(card => card.Face.PairsWith(offered.Face));
+            var canEat = CanEat(R.Seats[seat], offered);
             Round = R with
             {
                 Stage = Stage.Turn,
@@ -554,8 +561,10 @@ public sealed record Round
         private void DrawCard(int seat)
         {
             NoteSkip(seat, R.Offered!.Value);
-            var card = R.Stock[0];
-            Round = R with { Stock = R.Stock.RemoveAt(0), StockDraws = R.StockDraws + 1 };
+            // A steered round's stock policy may take a card below the top; the cards passed over go to the bottom (Steering.cs).
+            var index = R.Setup.Policy.Pick(R);
+            var card = R.Stock[index];
+            Round = R with { Stock = R.Stock.RemoveRange(0, index + 1).AddRange(R.Stock.Take(index)), StockDraws = R.StockDraws + 1 };
             Events.Add(new RoundEvent.Drew(seat, card));
             Expose(card, ExposureKind.Drawn, seat, excluded: Unset);
         }
@@ -660,7 +669,7 @@ public sealed record Round
                 {
                     awaited.Add(new Awaited(seat, SeatOptions.DeclareWin | SeatOptions.SkipWin, now + ChanClock.Win));
                 }
-                else if (three)
+                else if (three && state.Hand.Length > 3)
                 {
                     awaited.Add(new Awaited(seat, SeatOptions.Claim | SeatOptions.SkipClaim, now + ChanClock.Claim));
                 }
@@ -702,7 +711,7 @@ public sealed record Round
             }
 
             var seat = exposure.SpotSeat;
-            var canEat = R.Seats[seat].Hand.Any(card => card.Face.PairsWith(exposure.Card.Face));
+            var canEat = CanEat(R.Seats[seat], exposure.Card);
             Round = R with
             {
                 Stage = Stage.Drawn,

@@ -206,4 +206,7 @@ public sealed record RoundSetup(int Seats, ImmutableArray<Card> Deck, int Drawer
     public const int GroupSize = 19;
 
     public const int Spares = Card.DeckSize - (Groups * GroupSize);
+
+    /// <summary>Whom the stock feeds or starves (a steered round, docs/THIET-KE-CHAN.md §15.2); none by default.</summary>
+    public StockPolicy Policy { get; init; } = StockPolicy.None;
 }
