@@ -11,8 +11,8 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261106162000_XiHoangGiaGuests")]
-    partial class XiHoangGiaGuests
+    [Migration("20261106170000_BigSlotAvenger")]
+    partial class BigSlotAvenger
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

@@ -702,7 +702,7 @@ Mục này là thiết kế cụ thể và các câu hỏi còn lại. Chưa vi�
   người đứng đầu 300 tr–1 tỷ, người thứ k ≈ người đầu × k^-1,2.
 - Công tắc `XiDach:Bots:Enabled` / `ChatEnabled` / `ChatPerMinute` / `VirtualTopEnabled`: mặc định tắt, compose bật.
 
-### 19.4 Lược đồ — V264 (dấu `20261106162000`)
+### 19.4 Lược đồ — V264 (dấu `20261106162000`, đóng dấu lại `20261106171000` sau Avenger)
 - `game.xidach_guest` — khách đang ở bàn:
   - các cột `table_id`, `player_id` (→ `identity.player`; trigger khẳng định kind = 3), `joined_at`, `left_at`, `wallet_shown`
     (0 … 2^53−1);
@@ -762,8 +762,8 @@ K6. Client thật (e2e: bàn chung có khách, đánh biên vào khách, tiền 
 ### 19.8 Đã làm — và chỗ khác thiết kế
 
 - K1–K5 theo §19.3–19.4; tiến trình và kiểm ở `docs/NHAT-KY.md` (07/11). Migration:
-  - V264 `20261106162000` — bảng khách, cược hiển thị, trigger "kind 3 không có tiền", bảng admin có khách;
-  - V265 `20261106163000` — `ledger.compact_rounds` dựng từ V281, thêm `game.xidach_guest_bet`. Lead chốt: không CASCADE.
+  - V264 `20261106171000` — bảng khách, cược hiển thị, trigger "kind 3 không có tiền", bảng admin có khách;
+  - V265 `20261106172000` — `ledger.compact_rounds` dựng từ V281, thêm `game.xidach_guest_bet`. Lead chốt: không CASCADE.
 - **Khác thiết kế**:
   - Không thêm 422 vào `BotAudience.Peak`: khách dùng công dụng `Seats`, không cần đường cong khán giả. Số khách theo giờ và tỉ lệ ngày của Vinh danh ảo lấy `BotAudience.OfDay`. Không còn tên nào của game khác bị xếp lại vì đường cong.
   - Kế hoạch khách được hỏi **bên trong giao dịch mở ván**, dưới khoá bàn, chỉ khi ván thật sự mở — không đọc thừa mỗi nhịp, và lập trên trạng thái mới nhất.
