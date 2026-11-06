@@ -585,8 +585,11 @@ Client đã đọc đủ (`HOP-DONG-SLOT-LON.md` §12, 2026-11-07): 5×3, hàng 
   `AccountKind` / tham chiếu mới (X2 dùng 62 / 19 sẵn có).
 - **Khung**: `HaiTacWire` như `ThanTaiWire` (X2: `lss`, `taxes`, `lsp`, 1306 / 1309) với 25 dòng; `sbs` đã phủ, đã dính; `crd`, `mX` đã ×2 trong chuỗi ×2.
   Kiểm socket thật cả MessagePack và JSON.
-- **Migration** V225 (dấu `2026110619xxxx`): ba hũ 217 (mầm 5.000 ×, góp 1%), công tắc 217 **đóng**, hai cột mới của dòng quyền và của `slot_spin` (kèm
-  trigger, ràng buộc).
+- **Migration** (dấu `2026110619xxxx`): V225 ba hũ 217 (mầm 5.000 ×, góp 1%), công tắc 217 **đóng**; V226 **riêng, ngắn** cho các cột mới của dòng quyền
+  và của `slot_spin` — hai bảng sống, Mini Slot, ba bản slot lớn và bot quay ghi cả ngày (lead 2026-11-07): `ADD COLUMN … NOT NULL DEFAULT <hằng số>` (PG 18
+  chỉ đổi metadata, không ghi lại bảng; không mặc định biến động, không đổi kiểu, không gì quét bảng); `CHECK` mới `ADD CONSTRAINT … NOT VALID` rồi
+  `VALIDATE CONSTRAINT` thành câu riêng (chỉ khoá SHARE UPDATE EXCLUSIVE); trigger / hàm của hai bảng đổi thì dựng lại từ **định nghĩa mới nhất trên
+  `main`**, ghi tên tệp gốc trong commit. `LiveMigration` đã chạy dưới `lock_timeout` và tự thử lại.
 - **REST, đối soát, nén, lịch sử hồ sơ**: tầng họ, thêm nhánh 217 ("Hải Tặc", `HT`); đối soát chuỗi miễn phí so cả cột dính và hệ số.
 - **Admin**: HT14.
 - **Đột biến gợi ý** (chỉ mã tiền / luật mới): bỏ phủ cột · cột dính không mang sang lượt sau · ×2 không nhân, hay nhân cả lượt trúng · Wild thay Jackpot ·
@@ -597,7 +600,7 @@ Client đã đọc đủ (`HOP-DONG-SLOT-LON.md` §12, 2026-11-07): 5×3, hàng 
 | Bước | Việc | Verify | Đột biến (chỉ mã tiền / luật mới) |
 |---|---|---|---|
 | **E1** | Tầng họ: `IFreeSpinChain` (trạng thái chuỗi), `LinePays` không đổi. `HaiTac/HaiTacMachine`: 25 dòng, hai bảng trả, trọng số theo cuộn cho hai bộ, phủ cột, cột dính, ×2, `PickBonus` (đầu lâu cuối), `Gamble(3)` | Bảng trả hai bộ từng ký hiệu; 25 dòng; phủ cột; chuỗi 8 lượt có cột dính, ×2; vòng thưởng `m = hệ số × tổng cược × Σ giá`; **RTP tính chính xác** ~93,5% + mô phỏng 20 tr; Thần Tài, Thủy Cung, Avenger, Mini Slot xanh nguyên | bỏ phủ cột · dính không mang sang · ×2 · Wild thay Jackpot · đầu lâu giữa · mã 9 / 10 trong bộ miễn phí |
-| **E2** | V225: ba hũ 217, công tắc 217 đóng, cột dính + hệ số (dòng quyền, `slot_spin`, trigger, ràng buộc) | `LiveMigrationTests`, `GameSwitchTests` (217 đóng), `BigSlotSchemaTests` (ba hũ, cột mới mặc định giữ dòng cũ) | — |
+| **E2** | V225: ba hũ 217, công tắc 217 đóng. V226 (riêng): cột dính + hệ số trên dòng quyền và `slot_spin` theo luật bảng sống ở trên (mặc định hằng, `NOT VALID` + `VALIDATE`, hàm dựng lại từ bản mới nhất trên `main`) | `LiveMigrationTests`, `GameSwitchTests` (217 đóng), `BigSlotSchemaTests` (ba hũ, cột mới mặc định giữ dòng cũ) | — |
 | **E3** | `SlotSpinStore`: trạng thái chuỗi đi qua giao dịch lượt quay; lượt miễn phí Hải Tặc không đọc cần gạt | `HaiTacSpinStoreTests` trên PG thật: chuỗi 8 lượt có cột dính từng xu, chuỗi ×2, chuỗi hết thì xoá, gửi lại cùng khoá, hai lượt đua; lệnh ép chờ lượt trả tiền; X2 217 tới trần 3 tự trả; Thần Tài, Thủy Cung, Avenger xanh nguyên | dính không lưu · ×2 vào lượt trúng · lượt miễn phí tiêu lệnh ép |
 | **E5** | `HaiTacWire`: 1300 (`ls` 25, `Js` có `gid`, `fss`, `lss` / `taxes`), 1302 / 1307 (`sbs` đã phủ / dính, `wls`, `MG`, `lsp`), 1306 / 1309 | Socket thật **MessagePack và JSON**: đăng ký, vòng thưởng, chuỗi có cột dính, ×2, nổ, chơi thử, X2 tới trần, từ chối (mức sai, dòng sai, ví thiếu, game đóng) | — |
 | **E6** | REST: lịch sử cược, lịch sử hũ "Nổ Hũ", lịch sử hồ sơ "Hải Tặc" mã `HT`, chữ "×2" | Bài API | — |
