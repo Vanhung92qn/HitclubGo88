@@ -268,6 +268,16 @@ function pageHelpers() {
     hide(type) { this.gui().hideCutScene(type); return true; },
     switchMode() { this.gui().switchMode(); return this.main().dataStore.isTrialMode; },
     skipTutorial() { this.main().skipTutorialMode(); return true; },
+    // The guide of trial play as a person leaves it: its own "BỎ QUA HƯỚNG DẪN" once it shows (TutorialMgr9929.buttonSkip; skipTutorial:
+    // the popup of the symbols it opened closed, the recorded sessions skipped, the guide hidden — TutorialMgr.ts:376-390).
+    guide() { return this.component('TutorialMgr9929') || this.anyComponent('TutorialMgr9929'); },
+    guideShown() { const guide = this.guide(); return Boolean(guide && guide.buttonSkip && guide.buttonSkip.active); },
+    skipGuide() {
+      const guide = this.guide();
+      if (!guide || !guide.buttonSkip || !guide.buttonSkip.active) return false;
+      guide.skipTutorial();
+      return true;
+    },
     backToLobby() { cc.director.emit('INTEGRATION_BACK_TO_LOBBY'); return true; },
     toast() { const c = this.cls('NotiView'); const n = c && (c.instance || (c.getInstance && c.getInstance())); return n && n.message ? n.message.string : null; },
   };
@@ -780,11 +790,23 @@ async function run(page, rec, player, admin) {
   // ---- Trial play: the tutorial skipped, a trial spin of the server's.
   const sessionsBefore = psql(`SELECT count(*) FROM game.cc30_slot_session WHERE player_id = ${playerId}`);
   const balanceBefore = mainBalance(playerId);
-  rec.step('trial: the client switches to trial play', await page.evaluate(() => window.__nt.switchMode()) === true);
-  await sleep(1_500);
-  await page.evaluate(() => window.__nt.skipTutorial());
+  // The recorded sessions skipped in the same breath as the switch: the tutorial starts after a delay (TutorialControl.activeTutorial,
+  // delayToStart) and may spin by itself — once skipped, that spin asks the server too, and is the one awaited; else the button's.
+  const trialSince = rec.now();
+  rec.step('trial: the client switches to trial play', await page.evaluate(() => {
+    const on = window.__nt.switchMode();
+    window.__nt.skipTutorial();
+    return on;
+  }) === true);
+  // The guide starts after its delay (TutorialControl.activeTutorial, delayToStart) and opens its first lesson over the game: skipped as a
+  // person skips it, with its own button.
+  const guided = await waitFor(page, () => window.__nt.guideShown(), null, 20_000);
+  await shot(page, rec, 'trial-guide');
+  rec.step('trial: the guide shows, and is skipped with its own button (BỎ QUA HƯỚNG DẪN)', guided && await page.evaluate(() => window.__nt.skipGuide())
+    && await waitFor(page, () => !window.__nt.guideShown() && !window.__nt.state().extraBetPopup, null, STEP_MS), await page.evaluate(() => window.__nt.state()));
+  await sleep(1_000);
   await shot(page, rec, 'trial');
-  const ngt = await spin(page, rec, 'ngt');
+  const ngt = await rec.next('out', 'ngt', null, trialSince, 2_000) ?? await spin(page, rec, 'ngt');
   const firstT = ngt && await rec.next('in', 'state-updated', (d) => d.cId === ngt.data.cId, ngt.atMs, STEP_MS);
   rec.step('trial: the spin asks the server (ngt) and is answered in trial mode', firstT && firstT.data.isTrialMode === true && Array.isArray(firstT.data.wallet)
     && Object.keys(firstT.data.trialJpl ?? {}).length === 28 && Number(firstT.data.v) === 1, firstT?.data);

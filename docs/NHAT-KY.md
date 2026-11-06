@@ -19,6 +19,10 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** build cả solution sạch; `tsc --noEmit` sạch; test làn + các lớp lần gộp chạm (PG 18.6, tuần tự): Ledger 134/134 (Cc30Slot*,
   `Cc30SlotCompactionTests`, `XiDachCompactionTests`, `LedgerCompactionTests`, `LiveMigrationTests`, `LedgerSmokeTests`, `AdminDefinerTests`,
   `CardTableSchemaTests`, `GameSwitchTests`), GameHost 77/77 (NaTra*, Cc30*), Identity 5/5, Games.Slots 37/37 (NaTra*).
+- **Client thật trên nhánh đã gộp:** `e2e/natra-local.mjs` **PASS 130/130**, `reconcile` của worker sạch — có cả kiểm theo tầng mới, trên
+  phiên thật (Lam Hỏa nổ có Thưởng Thêm, Đại Chiến, Luyện Công, hai kiểu mất mạng). Cạm bẫy của kịch bản: chế độ thử có **hướng dẫn tự
+  mở bước "Mua biểu tượng" sau một khoảng trễ** (`TutorialMgr9929`) — kịch bản cũ xanh 3 lượt nhờ quay kịp trước bước ấy, đỏ 2 lượt khi
+  chậm hơn; giờ bấm "BỎ QUA HƯỚNG DẪN" của chính client (`TutorialMgr9929.skipTutorial`: đóng bảng, bỏ phiên ghi sẵn) như người chơi.
 - **Bàn giao:** Na Tra B–K xong trên nhánh `game/cc30slot`; lead gộp main, deploy, mở công tắc 421; chủ dự án thử theo `HUONG-DAN-THU-NATRA.md`.
   Tám bản sau (Ông Đồ trước) chưa làm.
 
