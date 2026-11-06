@@ -102,11 +102,12 @@ public sealed class AvengerMachine : ISlotMachine
     ];
 
     /// <summary>
-    /// "Bonus Game" (AV6, AV7): 4 bonus symbols open it at rate ×1, 5 or more at ×2; 3 to 6 items, the fewer the likelier, each holding 1, 2, 3, 5
-    /// or 8 line stakes: rate × Σ prices is 96 line stakes at the most, within the "5 times the total bet" of avenger_bangthuong_3.png.
+    /// "Bonus Game" (AV6, AV7): 4 bonus symbols open it at rate ×1, 5 or more at ×2; 3 to 6 items, each count likelier than the next (6 : 5 : 4 : 3),
+    /// each item holding 1, 2, 3, 5 or 8 line stakes: rate × Σ prices is 96 line stakes at the most, within the "5 times the total bet" of
+    /// avenger_bangthuong_3.png.
     /// </summary>
     public static readonly StoneBonus Stones = new(
-        new WeightedSymbols((3, 3), (4, 3), (5, 2), (6, 2)),
+        new WeightedSymbols((3, 6), (4, 5), (5, 4), (6, 3)),
         new WeightedSymbols((1, 10), (2, 20), (3, 25), (5, 25), (8, 20)),
         leastSymbols: 4,
         doubleFrom: 5);

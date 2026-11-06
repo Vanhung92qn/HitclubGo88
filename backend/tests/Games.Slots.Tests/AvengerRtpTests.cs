@@ -28,7 +28,7 @@ public sealed class AvengerRtpTests
     private const int MostChained = 1_000;
 
     /// <summary>The approved return, as these weights give it exactly.</summary>
-    private const double Approved = 0.9352;
+    private const double Approved = 0.9350;
 
     private static readonly int[] WildReels = [1, 3];
     private static readonly int[] JackpotReels = [0, 2, 4];

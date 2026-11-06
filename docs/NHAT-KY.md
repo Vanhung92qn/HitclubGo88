@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn D9: soát đối kháng Avenger (1 vòng), số vật vòng đá giảm dần, hướng dẫn thử (nhánh `game/bigslot`)
+
+- **Soát:** một agent đọc độc lập (không gắn kết luận của làn), chỉ đọc mã. Phạm vi: `AvengerMachine`, `StoneBonus`, kho lượt quay của họ, dây, chơi
+  thử, lệnh admin, trang admin, V224. **Không có lỗi nghiêm trọng / cao / vừa.** Đã kiểm và đúng:
+  - Nổ ép khi ít hơn 20 dòng không thể xảy ra: `TotalBet` chặn mọi lượt và chơi thử; dòng lượt miễn phí lấy từ lượt hợp lệ; bot bị loại.
+  - `Accepts` nhận đúng những lưới `Draw` / `DrawJackpot` sinh ra.
+  - Lượt miễn phí + vòng đá + nổ trong một giao dịch, tổng bút toán = 0.
+  - Khung khớp hợp đồng §13.1; trang admin không dựng được lưới server từ chối; V224 không đụng dòng nào sẵn có.
+- **Một lỗi thấp, đã sửa:** trọng số số vật `(3,3),(4,3),(5,2),(6,2)` cho 3 và 4 vật hay gặp như nhau — trái AV7 "ít thì hay gặp hơn". Giờ
+  `(3,6),(4,5),(5,4),(6,3)`, giảm dần:
+  - RTP chính xác **93,502%** (dòng 91,035%, vòng đá 1,023%, hũ 1,443%; mở vòng, nổ, lượt miễn phí không đổi). Bài chính xác ghim 0,9350.
+  - Lần chạy đầu với ghim cũ 0,9352 ĐỎ ⇒ bài chính xác giữ được trọng số này.
+  - `Games.Slots.Tests` 206/206; `AvengerSpinStoreTests` 4/4.
+  - Mô phỏng 20 tr lượt trả tiền: **93,495% ± 0,117%** (cách số chính xác 0,06σ). Trong đó: 272 lần nổ (kỳ vọng ≈ 251, 1,3σ), vòng đá 1/96, trúng
+    miễn phí 1/50.
+- **Hai điều ngoài phạm vi agent nêu, không đổi tiền:**
+  - Trang "Công tắc game" từ chối **mở** mọi slot (`GameAdmin.cs`: không lease, không `session_game` ⇒ `no_driver`) ⇒ 204/205/218 mở bằng lệnh worker
+    `game-switch <gid> open`. Ba hướng dẫn thử (§15, §16.3, §17.2) trước ghi "Công tắc game" — đã sửa.
+  - 1307 nhận cả mức 100 / 1.000 (client chỉ gửi 10.000): vô hại, chơi thử không ghi tiền, không dòng DB.
+- **Hướng dẫn thử** cho chủ dự án: `THIET-KE-SLOT-LON.md` §17.2 (11 bước). `README.md`: hàng Slot lớn cập nhật (Thủy Cung LIVE, Avenger D1–D8).
+- **Còn chờ chủ dự án:** mã lịch sử `AV` trùng tiền tố mã ván Aviator (mục D6) — đề xuất `AG`.
+
+---
+
 ## 2026-11-06 — Slot lớn D8: Avenger trên trang admin Mini Slot (nhánh `game/bigslot`)
 
 - **Việc (AV14):** 218 là game thứ sáu của trang Mini Slot:
