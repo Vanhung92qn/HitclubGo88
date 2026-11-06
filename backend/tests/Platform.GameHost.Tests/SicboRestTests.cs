@@ -49,7 +49,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(
-            """{"API_URL":"https://game.example.vn/cc30/","SOCKET_URL":"wss://game.example.vn","USER_TOKEN":"user_token","IS_PRODUCTION":true}""",
+            """{"API_URL":"https://game.example.vn/cc30/","SOCKET_URL":"wss://game.example.vn","USER_TOKEN":"user_token","IS_PRODUCTION":true,"IPMaster88":"wss://game.example.vn/ws/banca"}""",
             await response.Content.ReadAsStringAsync(Ct));
     }
 

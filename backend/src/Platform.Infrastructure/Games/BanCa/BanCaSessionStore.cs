@@ -99,6 +99,44 @@ public sealed partial class BanCaSessionStore(
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadDesk(reader) : null;
     }
 
+    /// <summary>
+    /// A free seat at an open desk of <paramref name="room"/>: the desk with the most players that still has one (players meet
+    /// players), its lowest free seat. Null: every desk is full, or none is open. A read without a lock: two players may be
+    /// told the same seat, and the open of the session — its unique seat — decides (<see cref="BanCaOpenRefusal.SeatTaken"/>).
+    /// </summary>
+    public async Task<(long DeskId, short Seat)?> FindSeatAsync(RoomKind room, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT d.id, free.seat
+              FROM game.banca_desk AS d
+             CROSS JOIN LATERAL (SELECT count(*) AS seated FROM game.banca_session AS s WHERE s.desk_id = d.id AND s.status = 1) AS taken
+             CROSS JOIN LATERAL (SELECT min(g.n) AS seat
+                                   FROM generate_series(0, 3) AS g(n)
+                                  WHERE NOT EXISTS (SELECT 1 FROM game.banca_session AS s WHERE s.desk_id = d.id AND s.seat = g.n AND s.status = 1)) AS free
+             WHERE d.room_kind = $1 AND d.closed_at IS NULL AND free.seat IS NOT NULL
+             ORDER BY taken.seated DESC, d.id
+             LIMIT 1
+            """);
+        command.Parameters.Add(Smallint((short)room));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? (reader.GetInt64(0), (short)reader.GetInt32(1)) : null;
+    }
+
+    /// <summary>The rooms' money rules as the database holds them now (the admin's levers change them, docs §11).</summary>
+    public async Task<IReadOnlyList<RoomRules>> ReadRoomsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT room_kind, bets, rtp_bp FROM game.banca_room ORDER BY room_kind");
+        var rooms = new List<RoomRules>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            rooms.Add(new RoomRules((RoomKind)reader.GetInt16(0), reader.GetFieldValue<long[]>(1), reader.GetInt32(2)));
+        }
+
+        return rooms;
+    }
+
     // ---------------------------------------------------------------------------------------------------------------------
     // Opening: the buy-in
     // ---------------------------------------------------------------------------------------------------------------------

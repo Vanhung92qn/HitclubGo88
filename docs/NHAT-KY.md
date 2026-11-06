@@ -5,6 +5,46 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước C: cổng gf `/ws/banca` + sảnh
+
+- **Việc:** cổng WebSocket riêng của Bắn Cá theo khuôn cổng cc30 — một đường cho sảnh và bàn, phân biệt bằng subprotocol.
+  - `Platform.Protocol/BanCa`: mã lệnh, khung sảnh và kết nối (`BanCaFrames`), giấy tờ (`BanCaCredential`: token sảnh
+    `…%7C5%7C1%7C1%7C1`, vé `bc1` + 32 hex, chỉ lưu SHA-256), khung lên (`BanCaRequest`) nhận số nguyên gửi dạng float64.
+  - `Platform.GameHost/Games/BanCa`: `BanCaHosting` (nhận socket), `BanCaConnection` (vòng đọc/ghi), `BanCaLobby` (1031, 1005, 1006),
+    `BanCaDeskSocket` (tạm: giữ socket, trả ping), `BanCaRefusal`/`BanCaClose`, `BanCaSockets` + `BanCaBus` (xả, đá khi đăng nhập
+    hết), `BanCaSweeper` (đóng phiên bỏ rơi), `BanCaOptions`.
+  - Kho: `FindSeatAsync` (bàn đông nhất còn ghế), `ReadRoomsAsync`.
+  - `IPMaster88` = `wss://<host>/ws/banca` trong `/cc30/config.json`.
+  - Chi tiết hành vi: `THIET-KE-BAN-CA.md` §4.1.
+- **Quyết định trong lúc làm:**
+  - Chưa chỗ nào trong repo trả lại subprotocol: làm mới ở đây (`WebSocketAcceptContext.SubProtocol`). Kể cả khi từ chối vẫn nhận
+    socket rồi gửi `3000 {code:2}` — từ chối lúc nâng cấp làm client thử lại 5 lần.
+  - Vé bàn chỉ nhận khi phiên còn mở **và** đăng nhập của phiên còn sống.
+  - 1006 khi người chơi còn phiên mở ⇒ đóng và trả về trước, rồi mở phiên mới (một phiên mỗi người).
+  - Phòng 3, 4 trả `1002 {103}` tới bước H.
+  - Bộ dọn phiên có ngay ở bước C: 1006 đã chuyển tiền vào ký quỹ, client không bao giờ mở socket bàn thì tiền về ví sau 60 s.
+- 🔴 **Rủi ro đã biết (để bước E):** access token sống 15 phút, client chỉ làm mới khi một lời gọi HTTP lỗi
+  (`base/r001/GameHTTPNetwork.ts:374-387`). Vào Bắn Cá bằng token cũ ⇒ `3000 {code:2}` ⇒ về sảnh chính. Đề xuất vá client gia hạn
+  token trước khi mở socket sảnh (như vá Lô Đề #2) — cần chủ dự án duyệt, lead phát hành.
+- **Kiểm (PostgreSQL thật, TestServer, mọi khung đi thật bằng MessagePack):**
+  - `Platform.GameHost.Tests.BanCa` 30/30: 15 bài khung vàng; 15 bài cổng đầu–cuối — subprotocol trả đúng, 1031 ⇒ 1001 + 1007 so
+    nguyên khung, 3999, 1005, 1010/2052 không trả, 1006 mở phiên (băm vé ở dòng phiên, ví về 0) rồi vé mở socket bàn, phòng 2/3/4/lạ/
+    thiếu ⇒ 103, công tắc đóng ⇒ 503, thiếu tiền ⇒ 106, token lạ / vé lạ / vé của phiên đã đóng / chuỗi bậy ⇒ 3000 {2} rồi đóng,
+    vào lần hai trả về phiên trước, vé không dùng ⇒ quét trả tiền, đăng nhập bị thay (qua bus thật) ⇒ 3000 {1}, đường `/ws/banca`
+    là của game (400 khi không phải WebSocket, đường lân cận 404), `config.json` có `IPMaster88`.
+  - Kho: 2 bài mới (chọn ghế, đọc phòng) xanh trên PG. `SicboRestTests` (chuỗi `config.json` thêm `IPMaster88`) xanh.
+  - Build cả solution sạch; `Platform.Architecture.Tests` 69/69; `tools/test_service_tags.py` OK.
+- **Bài đỏ lúc viết:** tên hiển thị khi đăng ký phải 6–15 ký tự không dấu (13 bài); `concat_ws` bỏ NULL nên phiên mở ra `1` không
+  phải `1|`. Một lần (bài chạy đầu tiên của tiến trình, máy đang tải nặng) bài "đăng nhập bị thay" không nhận được pong trong 20 s;
+  lượt chạy lại cả lớp thì xanh — ghi lại, không săn.
+- **Thời gian:** mỗi bài cổng ~60 s vì dựng và dừng cả game host (đo lại không có Bắn Cá: 1 phút 17 giây cho một bài chat Lô Đề) —
+  chi phí chung, không do mã mới.
+- **Đột biến** (cộng dồn 9/12): M9 nhận socket không trả lại subprotocol ⇒ bài 1031 đỏ (client thấy `SubProtocol` rỗng —
+  TestServer phản ánh đúng câu trả lời của server); khôi phục kiểm từng byte.
+- **Tệp dùng chung (chỉ thêm dòng):** `Program.cs` (`AddBanCa`, `MapBanCa`, `using`), `Cc30Rest.cs` (ô `IPMaster88` + `using`; dòng
+  dựng `RemoteConfig` sửa thêm một đối số), `SicboRestTests.cs` (chuỗi kỳ vọng thêm `IPMaster88`).
+- **Kế tiếp:** bước D — bàn và thế giới cá (3001 ⇒ 2001 + 2002, 2006/2022/2028, 2003/2008, 2038/2052, giữ ghế).
+
 ## 2026-11-07 — Bắn Cá bước B: V340 + kho phiên tiền + đo B1
 
 - **Việc:** lược đồ `V340_banca.sql` (dấu EF `20261107130000_BanCa`) và kho `BanCaSessionStore` — đường tiền của Bắn Cá.

@@ -142,6 +142,47 @@ Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng 
 - **Ngân sách lệnh:** 2005 theo `fs`, các lệnh khác như cổng chung (`PlayerBudgets`); vượt thì bỏ khung, không đóng socket.
 - **Mã hoá:** chỉ MessagePack. Client gf không có chế độ JSON ⇒ quy tắc "cả hai mã hoá" của `CLAUDE.md` §4 áp như "mọi khung đi thật bằng MessagePack" (ghi rõ để soát khỏi hỏi).
 
+### 4.1 Đã làm ở bước C (`Platform.GameHost/Games/BanCa`, `Platform.Protocol/BanCa`)
+
+- **Nhận socket** (`BanCaHosting.ServeAsync`), theo khuôn cổng cc30:
+  - chỉ nhận yêu cầu WebSocket (400 nếu không); hết chỗ hoặc host đang xả ⇒ 503 trước khi nâng cấp;
+  - đọc đúng **một** subprotocol (`WebSocketRequestedProtocols`), `BanCaCredential.Read` phân loại: có `%7C` ⇒ sảnh (phần trước `|` đầu
+    tiên là access token); `bc1` + 32 hex thường ⇒ vé bàn; còn lại ⇒ không hợp lệ;
+  - kiểm danh tính **trước** khi nâng cấp, qua cửa DB của host, hạn 5 s (`RealtimeEndpoints.AdmissionBudget`):
+    - sảnh: `IIdentityService.AuthenticateAccessTokenAsync`;
+    - bàn: phiên theo băm vé phải còn mở **và** đăng nhập của phiên còn sống (`CheckLoginsAsync`) — vé không sống quá phiên lẫn
+      đăng nhập;
+  - luôn nhận với **đúng** chuỗi được đưa (`WebSocketAcceptContext.SubProtocol`), kể cả khi từ chối:
+    - không xác thực ⇒ `3000 {code:2}` rồi đóng (`BanCaRefusal`);
+    - DB không trả lời ⇒ đóng 1013 không lời (`BanCaClose`), client tự nối lại sau 2 s.
+- **Truyền tải** (`BanCaConnection`): hàng gửi 256 khung, một vòng ghi; đóng = xả hàng trước rồi mới gửi khung đóng; khách không
+  đáp khung đóng trong 5 s thì cắt. `3999` trả ngay ở vòng đọc. Khung chữ, khung không giải được, không có `requestId` nguyên ⇒
+  đóng (1007). Quá 100 khung tức thì / 1 khung mỗi 25 ms ⇒ đóng: chỉ chặn lụt, ngân sách từng lệnh để bước E.
+- **Sảnh** (`BanCaLobby`): lệnh xếp hàng 32, trả lần lượt ngoài vòng đọc.
+  - `1031` ⇒ `1001` + `1007` (một nhóm). `nn` = tên hiển thị, `av` = `avatar_NN` như sảnh chính, `wl` = ví chính đọc từ sổ cái
+    (lỗi thì ném, không bao giờ 0), `bc` = mức đạn phòng 3 (chỉ làm `betIDs` cho REST hũ), `jpif` 6 số 0 và `1007` mọi phòng 0
+    cho tới bước H.
+  - `1005` ⇒ `1005 {wl, toc, cr, jpif}`. `1010`, `2052` và lệnh lạ: bỏ, không trả.
+  - `1006 {kind}`:
+    1. chỉ phòng 1 tới bước H (phòng 3, 4, mã lạ ⇒ `1002 {103}`);
+    2. công tắc đóng ⇒ `1002 {503}`;
+    3. người chơi còn phiên mở (trang khác, hoặc trang của mình bỏ lại) ⇒ đóng và trả về trước;
+    4. ghế: bàn đông nhất còn ghế, không có thì mở bàn mới (hạt giống 64 bit mật mã, thế giới bắt đầu 30 s trước);
+    5. mở phiên với vé mới (thử lại tối đa 4 lần khi ghế bị người khác lấy):
+       `None` ⇒ `1006 {url, tok, kind}` · thiếu tiền ⇒ `{106}` · công tắc đóng ⇒ `{503}` · trang khác vừa vào ⇒ `{300}` ·
+       đăng nhập hết ⇒ `3000 {code:2}` · hết lượt thử ⇒ `{203}` · DB tạm hỏng ⇒ `{105}`.
+- **Socket bàn** (`BanCaDeskSocket`): bước C chỉ giữ socket và trả ping; 3001/2001/2002 là bước D.
+- **Đăng nhập hết** (`BanCaBus` trên bus cụm): bị đăng nhập khác thay ⇒ `3000 {code:1}`; lý do khác hoặc người chơi bị khoá ⇒
+  `3000 {code:2}`. **Xả host:** đóng 1012 rải trong cửa sổ xả, không `3000` (client nối lại sang màu kia).
+- **Quét phiên bỏ rơi** (`BanCaSweeper`, mọi host, 10 s một lần): phiên quá `held_until` (60 s sau 1006 và sau khi rớt socket)
+  ⇒ đóng, hoàn đạn bay, trả ký quỹ về ví. Hai host cùng đóng một phiên gặp nhau ở khoá `banca:out:` ⇒ trả một lần.
+- **`IPMaster88`** = `wss://<host>/ws/banca` trong `/cc30/config.json` (thêm một ô vào `Cc30Rest.RemoteConfig`), cùng gốc
+  `Host` như các ô có sẵn.
+- 🔴 **Đã biết, để bước E:** access token chỉ sống 15 phút và client chỉ làm mới khi một lời gọi HTTP lỗi
+  (`base/r001/GameHTTPNetwork.ts:374-387`). Vào Bắn Cá bằng token cũ ⇒ `3000 {code:2}` ⇒ client về sảnh chính im lặng. Cách sửa
+  đề xuất: vá client gia hạn token (như vá Lô Đề #2, `VA-CLIENT.md`) trước khi mở socket sảnh — cần chủ dự án duyệt, lead phát
+  hành.
+
 ## 5. Bàn và thế giới cá
 
 ### 5.1 Bàn

@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
+using Platform.Protocol.BanCa;
 
 namespace Platform.GameHost.Games.Cc30;
 
@@ -132,7 +133,7 @@ internal static partial class Cc30Rest
     private static Task ConfigAsync(HttpContext http)
     {
         var host = http.Request.Host.ToUriComponent();
-        return WriteAsync(http, StatusCodes.Status200OK, new RemoteConfig($"https://{host}{Prefix}", $"wss://{host}", "user_token", IsProduction: true));
+        return WriteAsync(http, StatusCodes.Status200OK, new RemoteConfig($"https://{host}{Prefix}", $"wss://{host}", "user_token", IsProduction: true, $"wss://{host}{BanCaWire.Path}"));
     }
 
     /// <summary>
@@ -248,7 +249,9 @@ internal static partial class Cc30Rest
         [property: JsonPropertyName("API_URL")] string ApiUrl,
         [property: JsonPropertyName("SOCKET_URL")] string SocketUrl,
         [property: JsonPropertyName("USER_TOKEN")] string UserToken,
-        [property: JsonPropertyName("IS_PRODUCTION")] bool IsProduction);
+        [property: JsonPropertyName("IS_PRODUCTION")] bool IsProduction,
+        // Bắn Cá's lobby socket (F/r002/Config1993.ts:77, docs/HOP-DONG-BAN-CA.md §2.1): the gf frame opens it as written.
+        [property: JsonPropertyName(BanCaWire.ConfigKey)] string FishLobby);
 
     /// <summary>In the order of the live answer.</summary>
     private sealed record LoginData(

@@ -66,6 +66,45 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
         Assert.Equal(desk, await world.Store.ReadDeskAsync(desk.Id, Ct));
     }
 
+    [Fact]
+    public async Task A_free_seat_is_found_at_the_fullest_desk_of_its_room()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        Assert.Null(await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+        var first = await world.DeskAsync(Ct);
+        var second = await world.DeskAsync(Ct);
+        var frog = await world.Store.OpenDeskAsync(RoomKind.Frog, seed: 5, preRoll: TimeSpan.Zero, Ct);
+
+        Assert.Equal((first.Id, (short)0), await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+        await world.OpenAsync(Funds, second.Id, 0, Ct);
+        await world.OpenAsync(Funds, second.Id, 2, Ct);
+        Assert.Equal((second.Id, (short)1), await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+
+        var (_, leaving) = await world.OpenAsync(Funds, second.Id, 1, Ct);
+        await world.OpenAsync(Funds, second.Id, 3, Ct);
+        Assert.Equal((first.Id, (short)0), await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+        Assert.Equal((frog.Id, (short)0), await world.Store.FindSeatAsync(RoomKind.Frog, Ct));
+        Assert.Null(await world.Store.FindSeatAsync(RoomKind.Dragon, Ct));
+
+        await world.Store.CloseAsync(leaving.SessionId, Ct);
+        Assert.Equal((second.Id, (short)1), await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+    }
+
+    [Fact]
+    public async Task The_rooms_read_as_the_database_holds_them()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+
+        var rooms = await world.Store.ReadRoomsAsync(Ct);
+
+        Assert.Equal(
+            Rooms.Defaults.Select(room => (room.Kind, string.Join(',', room.Bets), room.RtpBasisPoints)),
+            rooms.Select(room => (room.Kind, string.Join(',', room.Bets), room.RtpBasisPoints)));
+        Rooms.Validate(rooms);
+    }
+
     // -----------------------------------------------------------------------------------------------------------------
     // Opening
     // -----------------------------------------------------------------------------------------------------------------

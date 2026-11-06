@@ -3,6 +3,7 @@ using Platform.GameHost.Games;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
+using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.Blackjack;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Keno;
@@ -62,6 +63,7 @@ builder.Services.AddBlackjack();
 builder.Services.AddLoDeSieuToc(builder.Configuration);
 builder.Services.AddLoDeClassic(builder.Configuration);
 builder.Services.AddTrenDuoi(builder.Configuration);
+builder.Services.AddBanCa(builder.Configuration);
 
 var app = builder.Build();
 app.UsePlatformForwardedHeaders();
@@ -78,6 +80,7 @@ app.MapXengRest();
 app.MapKenoRest();
 app.MapXiDachRest();
 app.MapCc30SlotRest();
+app.MapBanCa();
 
 await app.RunAsync();
 return 0;

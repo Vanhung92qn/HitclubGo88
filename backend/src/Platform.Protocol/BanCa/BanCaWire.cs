@@ -1,0 +1,217 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace Platform.Protocol.BanCa;
+
+/// <summary>
+/// Where Bắn Cá travels and its request ids, as the client spells them (docs/HOP-DONG-BAN-CA.md). The fish bundle is the one
+/// game on cc-common's "gf" frame: a raw WebSocket per stage (lobby, then desk), binary MessagePack <c>{requestId, content}</c>
+/// both ways (gfNetworkSocket.ts:217-223), no JSON mode. CC = cc-common/_restored_scripts, F = cc30-fish4-1993/_restored_scripts.
+/// </summary>
+public static class BanCaWire
+{
+    /// <summary>The lobby's and the desks' one path: <c>IPMaster88</c> and 1006's <c>url</c> (docs/THIET-KE-BAN-CA.md §4).</summary>
+    public const string Path = "/ws/banca";
+
+    /// <summary>The <c>/cc30/config.json</c> key the fish bundle opens its lobby socket at (F/r002/Config1993.ts:77).</summary>
+    public const string ConfigKey = "IPMaster88";
+
+    // Lobby (CC/r056/gfNetworkEvent.ts; docs §3).
+    public const int LobbyLogin = 1001;
+    public const int SystemMessage = 1002;
+    public const int LobbyWallet = 1003;
+    public const int LobbyResume = 1005;
+    public const int LobbyRoomInfo = 1006;
+    public const int LobbyJackpot = 1007;
+    public const int LobbyRefresh = 1010;
+    public const int LobbyOpen = 1031;
+
+    // Desk (docs §4–§8).
+    public const int GameLogin = 2001;
+    public const int GameBoard = 2002;
+    public const int GamePlayerEnter = 2003;
+    public const int GameFire = 2005;
+    public const int GameCreateFish = 2006;
+    public const int GameCatchFish = 2007;
+    public const int GameExit = 2008;
+    public const int GameIdle = 2019;
+    public const int GameError = 2029;
+    public const int GameWallet = 2037;
+    public const int GameShowAgain = 2038;
+    public const int GameHide = 2052;
+    public const int GameUnload = 2800;
+    public const int GameJoinDesk = 3001;
+
+    // The connection (CC/r056/gfNetworkSocket.ts:130-138, 191-210).
+    public const int Kick = 3000;
+    public const int Ping = 3999;
+
+    /// <summary>3000's codes: the client closes for good on any of them (gfNetworkSocket.ts:191-210).</summary>
+    public static class KickCodes
+    {
+        /// <summary>Logged in elsewhere.</summary>
+        public const int Elsewhere = 1;
+
+        /// <summary>The token did not authenticate.</summary>
+        public const int Unauthenticated = 2;
+
+        /// <summary>Maintenance: the client shows a popup, then goes back to the lobby after 2 s (F/r002/MainController1993.ts:70-85).</summary>
+        public const int Maintenance = 503;
+    }
+
+    /// <summary>1002/2029 codes with words the client has (docs §14). 104, 206, 212, 107, 210, 211, 303: never.</summary>
+    public static class Codes
+    {
+        public const int NoSuchRoom = 103;
+        public const int ServerUnavailable = 105;
+        public const int NotEnoughToEnter = 106;
+        public const int RoomFull = 203;
+        public const int NotEnoughToFire = 205;
+        public const int SentAwayIdle = 207;
+        public const int Failed = 300;
+        public const int Maintenance = 503;
+    }
+}
+
+/// <summary>What a socket's subprotocol says: a lobby's access token, or a desk's ticket (docs/THIET-KE-BAN-CA.md §4).</summary>
+public enum BanCaCredentialKind
+{
+    Invalid,
+
+    /// <summary>The lobby socket: <c>encodeURIComponent(token + "|5|1|1|1")</c> (CC/r044/gfMainController.ts:95).</summary>
+    Lobby,
+
+    /// <summary>A desk socket: the ticket 1006 gave, as is (CC/r056/gfNetworkParser.ts:69-74).</summary>
+    Desk,
+}
+
+/// <summary>A socket's subprotocol, read: what kind, and the access token or the ticket.</summary>
+public readonly record struct BanCaCredential(BanCaCredentialKind Kind, string Value)
+{
+    /// <summary>A ticket: "bc1" and 16 random bytes in lowercase hex — a valid subprotocol token, nothing to escape.</summary>
+    public const string TicketPrefix = "bc1";
+
+    public const int TicketLength = 35;
+
+    /// <summary>
+    /// The lobby's token is percent-encoded, its parts joined by <c>|</c> (<c>%7C</c>); the access token is the first part.
+    /// A ticket has the one shape this server gives. Anything else is <see cref="BanCaCredentialKind.Invalid"/>.
+    /// </summary>
+    public static BanCaCredential Read(string? subprotocol)
+    {
+        if (string.IsNullOrEmpty(subprotocol) || subprotocol.Length > 4_096)
+        {
+            return default;
+        }
+
+        if (IsTicket(subprotocol))
+        {
+            return new BanCaCredential(BanCaCredentialKind.Desk, subprotocol);
+        }
+
+        if (subprotocol.Contains("%7C", StringComparison.OrdinalIgnoreCase))
+        {
+            string decoded;
+            try
+            {
+                decoded = Uri.UnescapeDataString(subprotocol);
+            }
+            catch (UriFormatException)
+            {
+                return default;
+            }
+
+            var token = decoded.Split('|')[0];
+            return token.Length > 0 ? new BanCaCredential(BanCaCredentialKind.Lobby, token) : default;
+        }
+
+        return default;
+    }
+
+    public static string NewTicket() => TicketPrefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+
+    /// <summary>What the session's row keeps of a ticket: its SHA-256, never the ticket.</summary>
+    public static byte[] HashOf(string ticket) => SHA256.HashData(Encoding.ASCII.GetBytes(ticket));
+
+    private static bool IsTicket(string value)
+    {
+        if (value.Length != TicketLength || !value.StartsWith(TicketPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var c in value.AsSpan(TicketPrefix.Length))
+        {
+            if (c is not (>= '0' and <= '9' or >= 'a' and <= 'f'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
+/// <summary>A frame from the client: its request id and its content (a map; nil for some, e.g. 1010).</summary>
+public sealed record BanCaRequest(int RequestId, JsonObject? Content)
+{
+    /// <summary>
+    /// A frame as <see cref="WireCodec"/> decoded it, or null when it is no frame: not a map, no integer <c>requestId</c>, or a
+    /// <c>content</c> that is neither a map nor nil.
+    /// </summary>
+    public static BanCaRequest? Of(JsonNode? frame)
+    {
+        if (frame is not JsonObject map || !map.TryGetPropertyValue("requestId", out var id) || !BanCaNumbers.TryInteger(id, out var requestId)
+            || requestId is < int.MinValue or > int.MaxValue)
+        {
+            return null;
+        }
+
+        return map.TryGetPropertyValue("content", out var content) switch
+        {
+            false => new BanCaRequest((int)requestId, null),
+            true when content is null => new BanCaRequest((int)requestId, null),
+            true when content is JsonObject body => new BanCaRequest((int)requestId, body),
+            _ => null,
+        };
+    }
+
+    /// <summary>A string field (1006's <c>kind</c> is the string "1", "3" or "4").</summary>
+    public string? Text(string key) =>
+        Content is not null && Content.TryGetPropertyValue(key, out var node) && node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    /// <summary>An integer field, sent as an integer or — msgpack-lite's way beyond int32 — a float64 that is whole.</summary>
+    public long? Whole(string key) =>
+        Content is not null && Content.TryGetPropertyValue(key, out var node) && BanCaNumbers.TryInteger(node, out var value) ? value : null;
+}
+
+/// <summary>Numbers as msgpack-lite sends them: outside int32, and every fraction, as float64 (msgpack.min.js:1125).</summary>
+public static class BanCaNumbers
+{
+    private const long MaxSafeInteger = 9_007_199_254_740_991;
+
+    /// <summary>An integer, or a float64 that is exactly one within ±(2^53 − 1); a fraction or anything else is not.</summary>
+    public static bool TryInteger(JsonNode? node, out long value)
+    {
+        value = 0;
+        if (node is not JsonValue number)
+        {
+            return false;
+        }
+
+        if (number.TryGetValue<long>(out var integer))
+        {
+            value = integer;
+            return true;
+        }
+
+        if (number.TryGetValue<double>(out var real) && double.IsFinite(real) && Math.Abs(real) <= MaxSafeInteger && Math.Floor(real) == real)
+        {
+            value = (long)real;
+            return true;
+        }
+
+        return false;
+    }
+}
