@@ -108,6 +108,20 @@ public sealed class PokerAofGatewayTests(PostgresFixture fixture)
         var finish = await UntilAsync(first, seen[an.PlayerId], m => m.Event == "fsr");
         var won = finish.Data["mwa"]!.GetValue<string>().Split(':');
         Assert.Equal(await host.StackAsync(an.PlayerId), long.Parse(won[1], CultureInfo.InvariantCulture) + long.Parse(won[2], CultureInfo.InvariantCulture));
+
+        // The table's history button (PopupGameHistory7985.ts:255-273): the hand, both holes turned at the showdown, the board.
+        using var http = host.CreateClient();
+        using var ask = new HttpRequestMessage(HttpMethod.Get, $"/cc30/history/getPokerHandSummary?gameId=7985&tableId={tableId}&size=1&curPage=1");
+        ask.Headers.TryAddWithoutValidation("Authorization", an.Tokens.AccessToken);
+        using var answer = await http.SendAsync(ask, Ct);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        var page = JsonNode.Parse(await answer.Content.ReadAsStringAsync(Ct))!["data"]!;
+        Assert.Equal((1, 1), (page["curPage"]!.GetValue<int>(), page["totalPage"]!.GetValue<int>()));
+        var told = page["resultList"]!.AsArray().Single()!;
+        Assert.Equal("250/500", told["blind"]!.GetValue<string>());
+        Assert.Equal(5, told["communityCards"]!.AsArray().Count);
+        Assert.All(told["detailLogs"]!.AsArray(), log => Assert.Equal(2, log!["handCards"]!.AsArray().Count));
+        Assert.Equal(1, told["detailLogs"]!.AsArray().Count(log => log!["isCu"]!.GetValue<int>() == 1));
     }
 
     private static string Eid(SignedIn player) => player.PlayerId.ToString(CultureInfo.InvariantCulture);

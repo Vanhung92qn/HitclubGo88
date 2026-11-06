@@ -182,6 +182,77 @@ public sealed partial class PokerTableStore
             },
             cancellationToken);
 
+    /// <summary>The most settled hands one history pages through (the client shows at most 100 pages, PopupHistory7985.ts:164).</summary>
+    public const int MaxHistoryHands = 100;
+
+    /// <summary>
+    /// The player's settled hands at this game's tables, newest first — at one table when <paramref name="tableId"/> is given — the page
+    /// asked (<paramref name="skip"/>, <paramref name="take"/>), how many there are (at most <see cref="MaxHistoryHands"/>), and the names
+    /// of the players of the hands read.
+    /// </summary>
+    public async Task<(int Total, ImmutableArray<PokerHandRow> Hands, IReadOnlyDictionary<long, string> Names)> ReadPlayerHandsAsync(
+        long playerId, long? tableId, int skip, int take, CancellationToken cancellationToken)
+    {
+        var (total, ids) = await PlainAsync<(int, long[])>(
+            async (sql, token) =>
+            {
+                await using var read = sql(
+                    """
+                    SELECT h.id, count(*) OVER ()
+                      FROM game.poker_hand_seat AS hs
+                      JOIN game.poker_hand AS h ON h.id = hs.hand_id AND h.game_id = $2 AND h.status = 3
+                     WHERE hs.player_id = $1 AND ($3::bigint IS NULL OR h.table_id = $3)
+                     ORDER BY h.id DESC
+                     LIMIT $5 OFFSET $4
+                    """);
+                read.Parameters.Add(Bigint(playerId));
+                read.Parameters.Add(Smallint(GameId));
+                read.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Bigint, Value = tableId is { } table ? table : DBNull.Value });
+                read.Parameters.Add(Bigint(Math.Max(0, skip)));
+                read.Parameters.Add(Bigint(Math.Clamp(take, 1, MaxHistoryHands)));
+                var found = new List<long>();
+                var count = 0L;
+                await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
+                while (await reader.ReadAsync(token).ConfigureAwait(false))
+                {
+                    found.Add(reader.GetInt64(0));
+                    count = reader.GetInt64(1);
+                }
+
+                return ((int)Math.Min(count, MaxHistoryHands), found.ToArray());
+            },
+            cancellationToken).ConfigureAwait(false);
+        var hands = ImmutableArray.CreateBuilder<PokerHandRow>();
+        foreach (var id in ids)
+        {
+            if (await ReadHandAsync(id, cancellationToken).ConfigureAwait(false) is { } hand)
+            {
+                hands.Add(hand);
+            }
+        }
+
+        var people = hands.SelectMany(h => h.Seats.Select(s => s.PlayerId)).Distinct().ToArray();
+        var names = await PlainAsync<IReadOnlyDictionary<long, string>>(
+            async (sql, token) =>
+            {
+                var named = new Dictionary<long, string>();
+                if (people.Length > 0)
+                {
+                    await using var read = sql("SELECT id, display_name FROM identity.player WHERE id = ANY ($1)");
+                    read.Parameters.Add(Bigints(people));
+                    await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
+                    while (await reader.ReadAsync(token).ConfigureAwait(false))
+                    {
+                        named[reader.GetInt64(0)] = reader.GetString(1);
+                    }
+                }
+
+                return named;
+            },
+            cancellationToken).ConfigureAwait(false);
+        return (total, hands.ToImmutable(), names);
+    }
+
     /// <summary>Why a sitting ended; null while it is open (or when it is not one of this game's).</summary>
     public Task<PokerLeft?> ReadLeftWhyAsync(long seatId, CancellationToken cancellationToken) =>
         PlainAsync<PokerLeft?>(

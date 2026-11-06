@@ -80,6 +80,7 @@ app.MapXengRest();
 app.MapKenoRest();
 app.MapXiDachRest();
 app.MapCc30SlotRest();
+app.MapPokerAofRest();
 
 await app.RunAsync();
 return 0;

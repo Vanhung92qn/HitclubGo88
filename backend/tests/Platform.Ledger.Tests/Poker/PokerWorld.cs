@@ -56,12 +56,27 @@ internal sealed class PokerWorld
     }
 
     /// <summary>A hand dealt: the button drawn as <paramref name="buttonIndex"/> (the table's first hand), the holes as given, by place.</summary>
-    public async Task<long> DealAsync(PokerLease lease, long tableId, int buttonIndex, params string[] holes)
+    public Task<long> DealAsync(PokerLease lease, long tableId, int buttonIndex, params string[] holes) =>
+        DealAsync(lease, tableId, buttonIndex, shift: true, holes);
+
+    /// <summary>
+    /// The same; <paramref name="shift"/> false keeps the hand's times as the database stamped them (the books compare them with the
+    /// ledger's) and waits, in real time, for its acting phase.
+    /// </summary>
+    public async Task<long> DealAsync(PokerLease lease, long tableId, int buttonIndex, bool shift, params string[] holes)
     {
         var codes = holes.SelectMany(h => h.Split(' ')).Select(Code).ToArray();
         var hand = await Store.DealAsync(lease, tableId, new StackedDeck(codes, [], buttonIndex), new SeededSource(1), TestContext.Current.CancellationToken)
             ?? throw new InvalidOperationException("No hand was dealt.");
-        await ShiftAsync(hand, TimeSpan.FromSeconds(4));
+        if (shift)
+        {
+            await ShiftAsync(hand, TimeSpan.FromSeconds(4));
+        }
+        else
+        {
+            await Task.Delay(Games.Poker.Aof.AofClock.Blinds + Games.Poker.Aof.AofClock.Dealing + TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
+        }
+
         return hand;
     }
 
@@ -117,6 +132,24 @@ internal sealed class PokerWorld
             update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = handId });
             update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)back.TotalMilliseconds });
             Assert.Equal(1, await update.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+        }
+
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Runs a statement as the OWNER with the triggers off: a test's way to break what the code keeps.</summary>
+    public async Task AsOwnerAsync(string statement)
+    {
+        await using var connection = await Db.Admin.OpenConnectionAsync(TestContext.Current.CancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+        {
+            await replica.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var command = new NpgsqlCommand(statement, connection, transaction))
+        {
+            Assert.True(await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken) > 0);
         }
 
         await transaction.CommitAsync(TestContext.Current.CancellationToken);
