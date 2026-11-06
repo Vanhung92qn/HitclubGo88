@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Cờ Úp (gid 402, cc30 `"7993"`): đọc client + ảnh luật, hợp đồng dây, thiết kế và plan (CHƯA CODE, chờ duyệt)
+
+- **Làn:** `game/coup`, worktree `H:\game-coup` cắt từ `origin/main` `d460126` (đợt 8). Số lead cấp: V330–V339, EF từ `20261107120000`,
+  `AccountKind 71`, `LedgerReferenceKind 29`.
+- **Tệp:** `docs/HOP-DONG-CO-UP.md`, `docs/THIET-KE-CO-UP.md`, `docs/README.md` (một dòng).
+- **Đã chốt từ nguồn:** luật đi quân = `XiangqiBoard.ts` của client (quân úp mã 8 đi theo loại quân gốc của ô; Sĩ úp trong cung, Sĩ/Tượng đã lật
+  đi khắp bàn); tiền đọc từ ảnh `nd_help_LC_4/5` (tiền bàn + ăn quân ≤ ×4 + tiền chiếu ≤ ×5, thắng ≤ ×10, phế 2%, xin thua/hết giờ ×10, luật bảo
+  vệ người thắng) ⇒ ký quỹ đúng 10× tiền bàn mỗi người; đồng hồ cờ có phạt ×2/×3 sau hạn nước.
+- **Cạm bẫy phát hiện khi đọc:** 7993 kế thừa `BTGameState` (không phải `BTBonusGameState` như Xì Hoàng Gia) và `defineKeyMapping` chỉ có một
+  khoá ⇒ tên sự kiện **dài** (`error-pushed`, `client-join-table-result`, `multi-state-pushed`…) và khớp trả lời bằng `commandId`, không `cId`;
+  client đi quân trên bàn **trước** khi gửi nên nước bị từ chối phải trả bằng khung nước có `drs` (`error-pushed 0053` bị bỏ qua); `wp` của kết
+  quả mang đội của **người nhận**; tiền ở `pi`/`tl` là xu ÷ 100 còn ở bàn/kết quả là xu nguyên; xem lại lịch sử dựng bàn đầu cứng nên server không
+  bao giờ cần gửi thế xếp quân úp.
+- **Còn chờ:** chủ dự án duyệt 17 câu hỏi (`THIET-KE-CO-UP.md` §15).
+
+---
+
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
 
 - **Yêu cầu của chủ dự án:** Na Tra "Gộp + deploy"; Xì Hoàng Gia J "Deploy chung với Na Tra" (một lần deploy).
