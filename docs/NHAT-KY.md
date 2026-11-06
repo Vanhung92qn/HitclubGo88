@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Poker AOF (gid 426): bước E — REST lịch sử ván, trạng thái game, đối soát (không nén P7b)
+
+- **REST** `history/getPokerHandSummary` (`PokerAofRest`, nút lịch sử trong bàn + lịch sử của mình ở sảnh): một ván đã quyết toán mỗi trang,
+  mới nhất trước; lá của một ghế chỉ khi là của người hỏi hoặc đã lật lúc so bài (§8). Bài cổng gọi đường thật.
+- **`GameSwitchStore.StatusSql`** đọc `game.poker_hand` (1 đang lượt = open, 2 closed, 3 settled). ⚠️ Cho lead: phép thử deploy
+  (`deploy/scripts/game-probe.py`) xét 426 như game có lease: **mở mà không ai ngồi ⇒ không có ván ⇒ "BAD"**; đóng + đã có lease + chưa ván ⇒
+  "CANNOT_TELL". Ván AOF chỉ có khi ≥ 2 người ngồi (bot ở bước G sẽ giữ bàn có ván). Đề xuất một dòng cho `game-probe.sh` (dòng 71): thêm
+  `UNION SELECT DISTINCT game_id FROM game.poker_level` vào danh sách "hosted by its tables" — **chưa sửa** (tệp triển khai của lead).
+- **Đối soát** `LedgerReconciler.PokerAof.cs` (thêm cuối enum): ván quyết toán ròng bằng phế; giao dịch quyết toán đúng các dòng; chỉ bàn
+  AOF động vào ví bàn 69; không ngồi thì ví bàn = 0; không gì chạm ví bàn ghế được chia giữa chia và quyết toán. `PokerReconciliationTests`:
+  sạch sau một bàn chơi thật; sửa một net ⇒ hai phép bắt; chuyển khỏi ví bàn ⇒ phép "chỉ bàn AOF" bắt.
+- **Không nén P7b, không hiện ở lịch sử sảnh** (đổi so với bản duyệt — theo tiền lệ P6 `THIET-KE-VI-BAN.md` Q-F: ván ví bàn "làm sau";
+  danh sách nén trên main không có 9): không viết `V311`, không đụng chuỗi 5 hàm dùng chung. Thiết kế §9 đã ghi.
+
+---
+
 ## 2026-11-07 — Poker AOF (gid 426): bước D — host cc30 (phiên, người lái, người kể, khung hiệu)
 
 - **Tầng dây** `Platform.Protocol/Poker/Aof/PokerAofWire.cs`: tên sự kiện / lệnh / pha (`wse`…`cse`) / `ac` / mã lỗi đúng từng ký tự của client;

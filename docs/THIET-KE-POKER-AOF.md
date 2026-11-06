@@ -238,15 +238,19 @@ Kiểm: **đổi lá úp** (của người khác, và bảng) trong cùng một 
 5. Không giao dịch ví bàn nào của ghế xen giữa `dealt_at` và `settled_at` của ván chứa ghế đó (trừ chính M9).
 6. Thông báo (không phải vi phạm): ván kẹt ở 1/2 quá hạn; lần ngồi đóng còn tiền (bộ dọn sẽ trả).
 
-**P7b:** `V311_pokeraof_compaction.sql` — năm hàm chép **nguyên** từ tệp có dấu cao nhất trên `origin/main` lúc làm (07/11: bốn hàm ở
-`V281_cc30slot_compaction.sql`, `sweep_orphan_escrows` ở `V261_xihoanggia_compaction.sql`) + nhánh `PokerHand` 27 (ván trạng thái 3, quá hạn
-giữ); giao dịch lần ngồi (`31 PokerSeat`: mua / nạp / rút / trả hết) **không bao giờ nén** — như `CardSeat 10` của P6: ít (vài giao dịch
-mỗi lần ngồi, không phải mỗi ván), không thuộc ván nào, và là thứ đối soát 3 (ví bàn = mua + nạp − rút − trả + Σ net) cần đọc lại ⇒ 31
-**không** vào danh sách `CHECK` của nén. Ghi tên tệp gốc trong commit.
+**P7b — KHÔNG nén ở bản 1 (chốt khi viết mã 07/11, đổi so với bản duyệt):** danh sách loại nén `ck_compaction_batch_kind` trên main là
+`2, 3, 5, 6, 7, 11–23, 25, 26` — **không có 9** (`TableStackRound`): ván ví bàn của P6 (Poker 6, Liêng…) không được nén vì bút toán của chúng
+nằm ở ví bàn, không ở ví chính mà `report.round_positions` tính. Đây là quyết định đã có của P6: `THIET-KE-VI-BAN.md` Q-F "Lịch sử chơi và nén sổ cái (P7b) ván mô hình 2 — làm **sau**". Ván AOF cùng mô hình ví bàn ⇒ để ngoài P7b như P6, **không** viết
+`V311_pokeraof_compaction.sql`, không đụng chuỗi 5 hàm dùng chung. Nén ván ví bàn (P6 + AOF) là một việc chung về sau. Giao dịch lần ngồi
+(`31 PokerSeat`) không bao giờ nén (như `CardSeat 10`).
+
+**Lịch sử chơi ở sảnh nền tảng:** `GameHistory` chỉ đọc bút toán **ví chính** ⇒ ván ví bàn (Poker 6, Liêng, AOF) không hiện ở đó (như hiện
+nay); lịch sử ván AOF xem trong game (`history/getPokerHandSummary`, hợp đồng §10). Mua chip / rút (31) là bút toán ví chính nhưng không phải
+"ván" (`RoundRef.IsRound` không có 31) — như `CardSeat 10`.
 
 **Vận hành:** công tắc 426 (ĐÓNG trong migration; mở bằng trang Công tắc game); `StatusSql` + `GameStatusCoverageTests` thêm nhánh
 `poker_hand`; `HistoryRounds`/`GameHistory` thêm `PokerHand`; `HistoryWords.ServiceOf` 426 ⇒ "Poker AOF"; mã hai chữ đề xuất **`PF`**
-(chưa ai dùng — đã đối chiếu TX, SB, BC, XD, RH, AV, SR, KL, BA, TD, BJ, RL, XG, KN, XH, TL, GB, MP, KC, TT, TC, DB, NT).
+(chưa ai dùng — đã đối chiếu TX, SB, BC, XD, RH, AV, SR, KL, BA, TD, BJ, RL, XG, KN, XH, TL, GB, MP, KC, TT, TC, DB, NT). — không cần ở bản 1 (không hiện ở lịch sử sảnh, không có hũ).
 
 ## 10. Bot (bước G — sau khi lõi được duyệt)
 
