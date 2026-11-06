@@ -2856,3 +2856,195 @@ export async function clearXiDachResult(tableId: number): Promise<Result<boolean
     ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---- Poker AOF (gid 426; docs/THIET-KE-POKER-AOF.md §11): the board, the bias, set hands, set winners, the bots' settings.
+// Cards are Games.Poker.Card codes: (face − 1) × 4 + suit, ♠ 0 · ♣ 1 · ♦ 2 · ♥ 3.
+
+export interface PokerAofSeat {
+  seat: number
+  playerId: number
+  name: string
+  label: number
+  machine: boolean
+  stack: number
+  sittingOut: boolean
+  leaving: boolean
+}
+
+export interface PokerAofHandSeat {
+  seat: number
+  playerId: number
+  name: string
+  label: number
+  machine: boolean
+  hole: number[]
+  chips: number
+  committed: number
+  // 0 none · 1 all in · 2 fold · 3 folded by the machine (time out)
+  action: number
+  oddsDeal: number | null
+  oddsShow: number | null
+  net: number | null
+  rake: number | null
+}
+
+export interface PokerAofHand {
+  id: number
+  gn: number
+  tableId: number
+  // 1 acting · 2 closed · 3 settled
+  status: number
+  button: number
+  smallBlindSeat: number
+  bigBlindSeat: number
+  smallBlind: number
+  bigBlind: number
+  turnSeat: number | null
+  turnEndsAt: string | null
+  openedAt: string
+  closedAt: string | null
+  showdown: boolean | null
+  board: number[] | null
+  rake: number | null
+  steered: boolean
+  // 1 set hand · 2 bias · 3 set winner · 4 auto lose
+  levers: { lever: number; reached: boolean; orderId: number | null }[]
+  seats: PokerAofHandSeat[]
+}
+
+export interface PokerAofTableRow {
+  id: number
+  level: number
+  capacity: number
+  smallBlind: number
+  bigBlind: number
+  minAmount: number
+  dealt: number
+  seats: PokerAofSeat[]
+  hand: PokerAofHand | null
+}
+
+export interface PokerAofBias {
+  percent: number
+  rankTest: number
+  rankBot: number
+  rankVip: number
+  rankOther: number
+  updatedBy: string
+  updatedAt: string
+}
+
+export interface PokerAofBots {
+  enabled: boolean
+  skill: number
+  waitingPerGroup: number
+  joinMinMs: number
+  joinMaxMs: number
+  thinkMinMs: number
+  thinkMaxMs: number
+  handsMin: number
+  handsMax: number
+  changedBy: string
+  changedAt: string
+}
+
+export interface PokerAofHoleOrder {
+  id: number
+  playerId: number
+  name: string
+  // 1 strongest · 2 weakest · 3 named
+  wish: number
+  named: number[] | null
+  // 1 pending · 2 applied · 3 cancelled
+  status: number
+  createdBy: string
+  note: string | null
+  createdAt: string
+  handId: number | null
+  appliedAt: string | null
+  reason: string | null
+}
+
+export interface PokerAofWinnerOrder {
+  id: number
+  handId: number
+  gn: number
+  playerId: number
+  name: string
+  status: number
+  reached: boolean | null
+  reason: string | null
+  createdBy: string
+  note: string | null
+  createdAt: string
+  appliedAt: string | null
+}
+
+export interface PokerAofBoard {
+  now: string
+  since: string
+  open: boolean
+  autoLosePercent: number
+  bias: PokerAofBias | null
+  bots: PokerAofBots | null
+  tables: PokerAofTableRow[]
+  holeOrders: PokerAofHoleOrder[]
+  winnerOrders: PokerAofWinnerOrder[]
+  history: PokerAofHand[]
+  day: { hands: number; rake: number; peopleNet: number; botsNet: number; steered: number } | null
+}
+
+export type PokerAofBotsInput = Omit<PokerAofBots, 'changedBy' | 'changedAt'>
+
+export async function getPokerAofTable(): Promise<Result<PokerAofBoard>> {
+  const res = await fetch('/api/admin/games/426/poker-table', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as PokerAofBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function postPokerAof(path: string, body: unknown): Promise<Result<{ id: number | null }>> {
+  const res = await fetch(`/api/admin/games/426/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { id: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function deletePokerAof(path: string, order: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/426/${path}?order=${order}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The bias by label: 409 "disabled" while sign-up is open (above 0 %), 400 "out_of_bounds" past the database's bounds.
+export function setPokerAofBias(percent: number, rankTest: number, rankBot: number, rankVip: number, rankOther: number): Promise<Result<{ id: number | null }>> {
+  return postPokerAof('poker-bias', { percent, rankTest, rankBot, rankVip, rankOther })
+}
+
+// A player's set hand at its next deal: 409 "disabled" while sign-up is open, "player" for no such player.
+export function setPokerAofHole(playerId: number, wish: number, named: number[] | null, note: string | null): Promise<Result<{ id: number | null }>> {
+  return postPokerAof('poker-hole', { playerId, wish, named, note })
+}
+
+export function cancelPokerAofHole(order: number): Promise<Result<boolean>> {
+  return deletePokerAof('poker-hole', order)
+}
+
+// A hand's set winner, while it is acting: 409 "disabled", "hand" (no longer acting), "player" (not in it, or folded).
+export function setPokerAofWinner(handId: number, playerId: number, note: string | null): Promise<Result<{ id: number | null }>> {
+  return postPokerAof('poker-winner', { handId, playerId, note })
+}
+
+export function cancelPokerAofWinner(order: number): Promise<Result<boolean>> {
+  return deletePokerAof('poker-winner', order)
+}
+
+export function setPokerAofBots(bots: PokerAofBotsInput): Promise<Result<{ id: number | null }>> {
+  return postPokerAof('poker-bots', bots)
+}

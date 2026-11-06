@@ -503,8 +503,9 @@ Can thiệp (lệnh admin, auto thua) là hợp lệ (`TINH-NANG-CHO-PHEP.md`) �
    (Ông Đồ). V280 có `CHECK (extra_level BETWEEN 1 AND 9)` ở `cc30_slot_session` ⇒ migration của Ông Đồ nới thành `0 AND 9`.
 4. **Khung**: `OngDoFrames : ICc30SlotFrames`; `Extend()` (`eData` = `abro`) và `Resume()` (`normalBonusRolls`) cần dải của người ⇒ chữ ký nhận dải.
 
-Migration **V283** (418: 16 hũ, công tắc đóng, `session_game`, `cc30_slot_carry`, nới CHECK, trigger OD9 nếu duyệt), dấu EF **`20261106180000`**
-(sau `161000` của main; dải `17xxxx` là của làn Slot lớn — lead dời nếu làn khác gộp trước).
+Migration **V283** (418: 16 hũ, công tắc đóng, `session_game`, `cc30_slot_carry`, nới CHECK, trigger OD9 nếu duyệt), dấu EF **`20261107140000`**
+(đóng dấu lại lúc gộp `origin/main`: dấu đầu `20261106180000` xếp trước Poker AOF `20261107100000`–`102000`; `14xxxx` nằm ngoài dải
+`11xxxx`–`13xxxx` của các làn đợt 8).
 
 ### 16.4 Plan Ông Đồ
 

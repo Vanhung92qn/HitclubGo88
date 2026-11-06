@@ -11,8 +11,8 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261106180000_Cc30SlotOngDo")]
-    partial class Cc30SlotOngDo
+    [Migration("20261107100000_PokerAof")]
+    partial class PokerAof
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

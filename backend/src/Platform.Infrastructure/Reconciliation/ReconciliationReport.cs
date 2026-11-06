@@ -670,6 +670,21 @@ public enum ReconciliationCheck
     /// popped, back to its seed after paying all it held — read on the pool's own entry, which the step's sums cannot see.
     /// </summary>
     Cc30SlotPoolMovedByItsTier,
+
+    /// <summary>A settled poker hand (the family's cc30 tables, Poker AOF) nets to its rake, and its rake is its seats' (docs/THIET-KE-POKER-AOF.md §9).</summary>
+    PokerHandNetsToItsRake,
+
+    /// <summary>The settlement of a poker hand posted on each seat's table stack its net and on the house's rake its rake, and nothing else.</summary>
+    PokerHandPostedAsItsRows,
+
+    /// <summary>Only a poker hand's settlement, or a sitting's buy-in, top-up or cash-out, moves a poker table stack.</summary>
+    PokerStackMovesOnlyAtTheTables,
+
+    /// <summary>A player who sits at no poker table holds nothing on its table stack.</summary>
+    PokerStackEmptyOffTheTables,
+
+    /// <summary>Between a poker hand's deal and its settlement, nothing but that settlement moves a dealt stack.</summary>
+    PokerStackStillWhileDealt,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

@@ -1,5 +1,6 @@
 -- Ông Đồ (418), the second version of the cc30 slot family (docs/THIET-KE-SLOT-CC30.md §16, OD1-OD9 approved 2026-11-07). V283: the
--- lane's own number; its stamp (20261106180000) sorts after every stamp of main when it was written (20261106172000, Xì Hoàng Gia's).
+-- lane's own number; its stamp (20261107140000) sorts after every stamp of main when it was merged (20261107102000, Poker AOF's), clear
+-- of the ranges the lanes of 2026-11-07 hold (11xxxx to 13xxxx). First stamped 20261106180000, after main's newest when written.
 --
 -- The family's tables carry it as they are (V280): a session is a paid spin and the free spins it opens. New here:
 --   * its 16 jackpots (Hũ Lộc MAJOR, Hũ Tài GRAND of each of its eight bets) and its switch CLOSED, served by each player's session;

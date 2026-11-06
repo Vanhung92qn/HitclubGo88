@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: gộp `origin/main` `9774a27` (Poker AOF 426, V310–V313); V283 đóng dấu EF lại `20261107140000` — bàn giao Ông Đồ
+
+- **Xung đột** (mọi bên đều giữ):
+  - `CLAUDE.md` (bảng thuật ngữ), `docs/NHAT-KY.md`: giữ cả hai, mục của làn ở trên;
+  - `docs/README.md`: dòng họ slot cc30 của làn (main không đổi dòng đó) + dòng Poker AOF của main;
+  - `LiveMigrationTests`: danh sách của main, Ông Đồ đứng sau `PokerAofLevers` ở cả bốn danh sách;
+  - `GameSwitchTests`: 35 công tắc, 426 và 418 đều đóng. Bài thứ hai của lớp còn đếm 33 từ bước C (làn quên khi thêm 418) — sửa luôn;
+  - tự gộp: `AutoLose.tsx` (426 của main, 418 của làn), `Platform.GameHost.Tests.csproj`.
+- **Đóng dấu lại** (L3 của vòng soát): `20261106180000` → `20261107140000` — sau `20261107102000` của Poker AOF đã LIVE, và nằm ngoài dải
+  `11xxxx`–`13xxxx` các làn đợt 8 đang giữ (Chắn, Cờ Úp, Bắn Cá). Đổi tên hai tệp EF + thuộc tính `[Migration]`, hằng số trong
+  `LiveMigrationTests`, chú thích đầu V283, THIET-KE §16.
+- **Kiểm:** build cả solution 0 cảnh báo (sau gộp); SPA `npm run build` sạch; `LiveMigrationTests` + `GameSwitchTests` + `Cc30SlotSchemaTests` 54/54 (PG thật, migration theo thứ tự mới); `tools/test_service_tags.py` 14/14. Trước gộp, trên cây cuối của làn: client thật Ông Đồ 123/123 và Na Tra 130/130 (cả bản sửa nhãn ví và `natra-flow.mjs` đã sửa), đối soát sạch.
+- **Bàn giao:** lead gộp + deploy (làn không gộp main, không deploy, không mở công tắc). Công tắc 418 vào ở trạng thái đóng; chủ dự án thử
+  theo `docs/HUONG-DAN-THU-ONGDO.md`. Bản sửa nhãn ví (bước J) đi cùng lần gộp này và có hiệu lực cho cả Na Tra đang chạy.
+
 ## 2026-11-07 — Slot cc30: Ông Đồ bước K, vòng soát đối kháng (1 vòng: 0 nghiêm trọng, 0 cao, 1 trung bình, 2 thấp) và bản sửa
 
 - **Cách soát:** một agent riêng, chỉ đọc, được giao mã của Ông Đồ (luật, kho phiên, V283, khung, chơi thử, admin) và các quy tắc tiền của
@@ -303,6 +318,16 @@ Mục mới nhất ở trên cùng.
   - CA1822 / CA1861: hàm `Fits` cũ của Na Tra gọi qua giao diện (không còn là hàm tĩnh được), cột mở là mảng tĩnh.
 - **Tiếp:** bước C — V283 (418: 16 hũ, công tắc đóng, `session_game`, `cc30_slot_carry`, nới `CHECK extra_level` thành 0..9, trigger OD9), dấu
   EF `20261106180000` (main hiện tới `172000`).
+
+## 2026-11-07 — Lead gộp Poker AOF (426, V310/V312/V313) + sửa game-probe — LIVE prod `1e940eb`, công tắc 426 đóng
+
+- **Yêu cầu của chủ dự án:** "Gộp + deploy".
+- **Gộp:** `origin/game/pokeraof` = `92fb9f5` chứa `main` `44b393a` ⇒ tiến thẳng; cây đúng cây làn đã test (Games.Poker Aof 44, Ledger 80, GameHost 23, client thật cục bộ 139/139 + admin 67/67, đột biến 10).
+- **Lead sửa `deploy/scripts/game-probe.sh`/`.py` (`1e940eb`):** 426 mở mà chưa ai ngồi thì không có lease, không có ván ⇒ probe cũ coi là game có người lái mà host chưa lên ⇒ hỏng rollout. Thêm `game.poker_level` (V310) vào danh sách game do bàn tự chạy, cạnh `card_game`, `slot_pool`.
+- **Deploy:** lần đầu `game-probe` FAIL 506 (Sun Phụng mở ván muộn quá 30 s ngay sau khi đổi host — bẫy đã biết, ván #8933 chạy lại ngay sau đó); deploy lại đúng commit (gamehost unchanged) ⇒ PASS 34, `live api revision` = `92fb9f5` (commit `1e940eb`). 426 "closed by migration V310". EF `20261107100000_PokerAof`, `101000_PokerAofBots`, `102000_PokerAofLevers`; kind 69 `poker_seat_stack` không âm; 16 dòng `game.poker_level`; hàm definer của superuser = 0. Log 6 phút 0 lỗi; `reconcile` sạch (17.113 tài khoản, 797.715 giao dịch, outbox 0).
+- **Làn báo, không sửa:** ván AOF dùng ví bàn ⇒ không nén P7b, không vào lịch sử sảnh (như P6); phế vào HouseRake; CardBotDirector không loại bot đang ngồi bàn AOF (một tên có thể hiện ở hai game; tiền không sai); bàn chỉ có bot không chia ván.
+- **Chủ thử:** `THIET-KE-POKER-AOF.md` §17 rồi bảo mở 426; bot (game.poker_bot_settings) TẮT, bias 0 %.
+- **Đề xuất:** bẫy probe 506 lặp lại ở mọi lần đổi host — nên cho probe chờ Aviator lâu hơn một chuyến bay (hoặc xét theo lease mới) thay vì 30 s.
 
 ## 2026-11-07 — Lead gộp Xì Hoàng Gia phần K (khách ảo cầm bài thật, chat khách, Vinh danh ảo; V264–V265) — LIVE prod `7346d82`, 422 đang mở
 
@@ -605,6 +630,178 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
   Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): soát đối kháng đường tiền (1 vòng)
+
+Một agent đọc độc lập toàn bộ đường tiền của làn (kho `PokerTableStore.*`, V310/V312/V313, đối soát, người lái/bot/phiên). **Không lỗi mức cao**
+(không in tiền, không trả hai lần, phanh quyết toán đóng đúng; khoá tài khoản tăng dần rồi bàn; khoá chống trùng duy nhất; lệnh không rõ gửi lại cùng
+khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
+- **TB1** kết thúc lần ngồi khi ví bàn "rỗng": giao dịch thứ hai không đọc lại ví bàn ⇒ một lần nạp/mua chip chen giữa có thể kẹt tiền trong ví
+  bàn không ai ngồi. Nay đọc lại dưới khoá bàn, đã có tiền thì quay lại đường sổ cái (tối đa 3 lần).
+- **TB2** đóng bàn trống đua với ngồi xuống: một câu `UPDATE … NOT EXISTS` tái kiểm hàng bị khoá bằng ảnh chụp cũ của bảng ghế (READ COMMITTED)
+  ⇒ đóng bàn dưới một ghế mới, ghế đó không bao giờ kết thúc được. Nay khoá ứng viên `FOR UPDATE SKIP LOCKED` rồi tái kiểm từng bàn bằng câu riêng.
+- Nhẹ: lệnh nước đi gửi lại sau khi ván đóng ⇒ "xong" (trước: "sai lượt"); cùng mã lệnh khác nước ⇒ từ chối (trước: im lặng "xong"); pha 8 chỉ
+  đánh dấu xong khi mọi việc chạy hết; lệnh set thắng tới sau khi ván đã đọc cần gạt ⇒ "đã áp, không đạt" lúc quyết toán; đối soát: ván đã trả có
+  net/phế mà không có giao dịch ⇒ bắt; "ví bàn đứng yên giữa chia và quyết toán" đọc bút toán quyết toán (`balance_after − amount = chips`) thay
+  vì giờ bắt đầu giao dịch.
+- **Đột biến (14)** làm mù phép tra lệnh gửi lại ⇒ bài kho đỏ; **(15)** bỏ nhánh "thiếu giao dịch quyết toán" ⇒ bài đối soát đỏ; khôi phục xanh.
+  TB1/TB2 là đua giữa hai giao dịch — không viết bài tái hiện đua (chỉ thị "test cơ bản" 07/11), lập luận ghi ở commit.
+- Chạy lại: kho 6, đối soát 1, cần gạt 2, gateway + wire + bot 23 — xanh.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước H — can thiệp (set bài, bias, set thắng, auto thua) + trang admin
+
+- **Luật thuần** `Games.Poker/Aof/AofSteering.cs`: `AofDealSteering` (mạnh nhất / yếu nhất trong 64 cách chia, đích danh, bias trao tay mạnh
+  nhất cho hạng cao nhất) và `AofBoardSteering` (`WonBy`: bảng để một người thắng một mình mọi nồi mình dự; `BestFor`: bảng để bot giữ nhiều
+  nhất) — không cần gạt thì đúng rút thường. 6 bài.
+- **`V313`** (EF `20261107102000_PokerAofLevers`): `poker_deal_bias`, `poker_hole_order`, `poker_winner_order` (trigger chỉ khẳng định), `poker_steer`;
+  `game.admin_order_poker_winner` (`result_setter`), `game.poker_admin_table` (`admin_board_reader`, mọi lá). Auto thua dùng chung
+  `game.result_control` (trang "Auto thua" thêm 426). `AdminDefinerTests` +2 hàm; `LiveMigrationTests` +`PokerAofLevers`.
+- **Kho** `PokerTableStore.Levers.cs` + `Hand.cs`: `LeversOn` (host gắn `IdentityOptions.RegistrationClosed`); lúc chia: lệnh set bài (dòng khoá
+  `FOR UPDATE`, áp cùng giao dịch, `steered` ghi lúc INSERT) hoặc bias; lúc đóng: lệnh set thắng (luôn "đã áp", `reached` + lý do) hoặc auto thua
+  khi người và bot cùng so bài — chỉ chọn bảng. Lệnh bị huỷ giữa chừng ⇒ giao dịch lùi, nhịp sau làm lại với điều đang có.
+- **Admin**: `PokerAofAdmin` (bảng, bias, set bài, set thắng, huỷ, cài đặt bot; cổng lab cho cần gạt; audit cùng giao dịch, savepoint cho CHECK/FK),
+  `AdminPokerAofEndpoints` (`/api/admin/games/426/poker-*`), SPA `PokerAof.tsx` + `pokeraof.css`, menu "Chỉnh cầu → Poker AOF".
+- **Test**: `PokerLeverTests` (2, PG thật) — set bài áp đúng một lần và chỉ khi lab đóng; set thắng làm tay yếu thắng; auto thua 100 % trao ván cho bot;
+  bảng đọc bằng `backoffice_app`. **Đột biến (12)** bỏ cổng admin ⇒ đỏ (`Disabled` → `Ok`); **(13)** bỏ cổng host ⇒ đỏ (lệnh bị áp khi lab mở);
+  khôi phục xanh. **Trang admin thật + client thật** `e2e/pokeraof-steer.mjs` (qua `pokeraof-local.mjs`, `E2E_ADMIN=1`): admin đăng nhập TOTP, thấy mọi
+  lá ván đang chạy đúng DB, bấm "Set thắng" cho tay yếu hơn + "Set bài" A♠ A♥ cho người kia; hai client tất tay ⇒ tay yếu thắng, lệnh đạt, lịch sử
+  ghi "Set thắng"; ván sau client người kia hiện đúng A♠ A♥ — **67/67**.
+- **Cạm bẫy**: máy tải nặng (ba trình duyệt swiftshader + năm host) làm lệnh đăng ký mất 11 s ⇒ client báo "lỗi đăng ký" dù server đã tạo tài khoản;
+  bộ chạy cho người chơi đăng ký trước khi admin mở trang. Một lần chạy khác gặp DB "Timeout during reading attempt" (chập chờn của máy, không phải
+  lỗi game) — chạy lại xanh. Auto thua chưa đi qua client thật (cần bot có phiên sống trong DB e2e) — có ở bài PG.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước G — bot (não tất tay/bỏ, bot chờ mỗi nhóm, bàn chỉ có máy không chia)
+
+- **Não thuần** `Games.Poker/Aof/AofBrain.cs`: `AofBotView.Of(ván, ghế, lá của chính ghế)` (quy tắc 17 — kiểu chỉ có một chỗ chứa lá),
+  `AofBrain.Decide` (bảng tất tay theo `HoleStrength.Preflop`, số người còn sau, số người đã tất tay, độ sâu; 3 mức `AofSkill`). 7 bài
+  `AofBrainTests`; **đột biến (11)**: thêm `Hole? Peek` vào `AofSeenSeat` ⇒ bài kiểu đỏ (`AofSeenSeat.Peek`), khôi phục ⇒ xanh.
+- **`V312`** `game.poker_bot_settings` (EF `20261107101000_PokerAofBots`), dòng 426 **TẮT**; `LiveMigrationTests` thêm `PokerAofBots` (4 danh sách).
+- **Kho:** `PokerTableStore.Bots.cs` (`ReadBotSettingsAsync`, `ReadBotLookAsync`: bàn mở + số người, bot đang ngồi + số ván, ai đang ngồi bất cứ
+  đâu kể cả `game.card_seat`); `TableForAsync(…, withoutPeople)`; `PokerTableLook` thêm `TurnPlayer`, `TurnMachine`; **`DealAsync` không chia
+  khi mọi ghế được chia là máy** (bot không bao giờ đánh với nhau).
+- **Host:** `PokerAofBots` (người lái gọi mỗi nhịp, lỗi của bot không giữ bàn lại): nước đi khi tới lượt ghế máy (nghĩ trong lượt, mã lệnh
+  `bot-{ván}-{ghế}`), ngồi chờ / ngồi cùng người / rời (số ván, thừa, ngồi ngoài, tắt). Thiết kế §10 "Đã làm".
+- **Test (chỉ thị "test cơ bản")**: `PokerAofBotsTests` trên PG thật — 16 bot chờ ở 16 nhóm, bàn chỉ có bot không chia, người vào ngồi với bot,
+  bot bỏ bài yếu đúng lượt từ góc nhìn của nó, tắt ⇒ mọi bot rời, ví bàn về ví chính, tổng tiền bot đúng. **Không** chạy "1.000 ván" như plan
+  ban đầu (chỉ thị 07/11). Chạy lại: `PokerTableStoreTests`, `PokerReconciliationTests`, `LiveMigrationTests`, gateway + wire AOF,
+  `Games.Poker.Tests` (130), `GameRulesPurityTests`, `tools/test_service_tags.py` — xanh.
+- **Cho lead:** `CardBotDirector` (mã chung live) không loại bot đang ngồi bàn AOF ⇒ cùng một tên bot có thể hiện ở hai game; tiền không sai (ví bàn
+  khác loại). Sửa (nếu muốn) là một dòng trong bộ chọn bot của director — chưa làm (không phải tệp của làn).
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước F — client thật cục bộ, hướng dẫn thử cho chủ dự án
+
+- **Bộ chạy** `e2e/pokeraof-local.mjs` (khuôn `xihoanggia-local.mjs`: DB riêng `pokeraof_e2e` trên cụm test, migrator thật, công tắc 426 mở **chỉ
+  trong DB đó**, API + game host + worker thật, site https như Caddy; cổng 18460–18465) + `e2e/pokeraof-flow.mjs`: **hai trình duyệt**, mỗi người
+  đăng ký, vào game bằng `playGame(426)` của sảnh, bấm nhóm bằng `TableGroupItem7985`, Tất tay / Bỏ bài bằng `ButtonActionController7985`,
+  "Quay lại" / Rút tiền / Lịch sử bằng `ButtonManager7985` + `PopupCashOut7985`, rời bàn bằng `LEAVE_TABLE` của director — không bấm toạ độ.
+  Sáu ván: tất tay–tất tay (lật bài, 5 lá, phế), bỏ bài (không phế), rớt socket lúc chia (client tự `glt` ⇒ `msp`, chơi tiếp), hết giờ (máy bỏ
+  hộ, ngồi ngoài, "Quay lại", ván sau có mình), tất tay–tất tay, hết giờ (bàn yên) ⇒ rút qua popup, lịch sử (`getPokerHandSummary` 200), cả
+  hai rời bàn. Kiểm bằng DB + sổ: sau mỗi ván ví bàn = `chips_after`; Σnet + phế = 0; cuối cùng hai ví chính + phế = 2 × tiền tặng.
+  **Kết quả: 139/139** (client lấy từ `H:/client-xihoanggia/build/web-mobile` — bundle `cc30-poker-aof-7985` nguyên bản, **không cần vá client**).
+- **Cạm bẫy của bộ chạy (không phải lỗi server)**: lượt kế tiếp đến cùng khung trả lời nước đi (`pai`/`pf` mang `cp`), không chỉ ở
+  `pse`/`ptu`; ván thắng vì bỏ **vẫn có pha 5** (`sse` gom chip, lá vẫn úp — đúng §7.3), đừng coi `sse` là "đã so bài"; `gn` trên dây là
+  `"#n"`; tên hiển thị không được trùng tên đăng nhập (đăng ký bị từ chối).
+- **Hướng dẫn thử** cho chủ dự án: `THIET-KE-POKER-AOF.md` §17 (15 bước, hai tài khoản).
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước E — REST lịch sử ván, trạng thái game, đối soát (không nén P7b)
+
+- **REST** `history/getPokerHandSummary` (`PokerAofRest`, nút lịch sử trong bàn + lịch sử của mình ở sảnh): một ván đã quyết toán mỗi trang,
+  mới nhất trước; lá của một ghế chỉ khi là của người hỏi hoặc đã lật lúc so bài (§8). Bài cổng gọi đường thật.
+- **`GameSwitchStore.StatusSql`** đọc `game.poker_hand` (1 đang lượt = open, 2 closed, 3 settled). ⚠️ Cho lead: phép thử deploy
+  (`deploy/scripts/game-probe.py`) xét 426 như game có lease: **mở mà không ai ngồi ⇒ không có ván ⇒ "BAD"**; đóng + đã có lease + chưa ván ⇒
+  "CANNOT_TELL". Ván AOF chỉ có khi ≥ 2 người ngồi (bot ở bước G sẽ giữ bàn có ván). Đề xuất một dòng cho `game-probe.sh` (dòng 71): thêm
+  `UNION SELECT DISTINCT game_id FROM game.poker_level` vào danh sách "hosted by its tables" — **chưa sửa** (tệp triển khai của lead).
+- **Đối soát** `LedgerReconciler.PokerAof.cs` (thêm cuối enum): ván quyết toán ròng bằng phế; giao dịch quyết toán đúng các dòng; chỉ bàn
+  AOF động vào ví bàn 69; không ngồi thì ví bàn = 0; không gì chạm ví bàn ghế được chia giữa chia và quyết toán. `PokerReconciliationTests`:
+  sạch sau một bàn chơi thật; sửa một net ⇒ hai phép bắt; chuyển khỏi ví bàn ⇒ phép "chỉ bàn AOF" bắt.
+- **Không nén P7b, không hiện ở lịch sử sảnh** (đổi so với bản duyệt — theo tiền lệ P6 `THIET-KE-VI-BAN.md` Q-F: ván ví bàn "làm sau";
+  danh sách nén trên main không có 9): không viết `V311`, không đụng chuỗi 5 hàm dùng chung. Thiết kế §9 đã ghi.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước D — host cc30 (phiên, người lái, người kể, khung hiệu)
+
+- **Tầng dây** `Platform.Protocol/Poker/Aof/PokerAofWire.cs`: tên sự kiện / lệnh / pha (`wse`…`cse`) / `ac` / mã lỗi đúng từng ký tự của client;
+  `WireCard` (mã họ `(mặt−1)×4+chất` ⇒ chỉ số ảnh client `chất×13+(mặt−1)`, ♥0 ♦1 ♣2 ♠3), `Strength` (`HandCategory` ⇒ 2…11), `TableId`
+  (`"7985"`+6 số), `GroupId` (`"21"`…`"48"`).
+- **Host** `Platform.GameHost/Games/Poker/Aof/`: `PokerAofView` (góc nhìn một socket từ ảnh chụp bàn — **lọc lá úp ở đây**: `mhc` chỉ ghế mình;
+  `ohc` lá thật chỉ ghế còn bài từ pha 5 khi so bài, còn lại `-1|-1`; `cc` từ pha 6), `PokerAofFrames` (trạng thái đầy đủ cho `jt`/`qjt`/`msp`/
+  `jg`; **khung hiệu**: chỗ ngồi `psi`/`sd`/`so`/`sr` trong pha client đang ở, nước đi mới mỗi nước một `ptu` có `pai` — gửi **trước** khung pha
+  5 —, mỗi pha chưa thấy một khung mang tên pha, rút tiền `pcod`, `ac` đổi), `PokerAofNarrator` + watch (khung trả lời lệnh = khung hiệu về
+  chính lệnh đó, đổi tên sự kiện + `cId`; người mất ghế không tự rời ⇒ `ep 0045/0019`), `PokerAofDriver` (lease 426: đóng lượt, hết giờ,
+  quyết toán, pha 8 tự rút + rời đã đăng ký, giữa hai ván: kết thúc ghế đến hạn, nạp thêm, chia; dọn bàn trống), `PokerAofSession` (sảnh,
+  bàn theo nhóm / chơi ngay / theo id — tự ngồi Q7, `glt`, rời ⇒ `0017` khi trong ván rồi đăng ký rời, ngồi/đứng/quay lại/ngồi ngoài, tất tay/
+  bỏ, rút/tự rút, `pi`, chat bàn), `PokerAofHosting` (đăng ký trước `AddCc30`; `Program.cs` thêm một dòng).
+- **Kho** thêm `PokerTableStore.Read.cs`: ảnh chụp bàn RepeatableRead, `seq`, cái nhìn các bàn cho người lái, ghế đến hạn kết thúc, đóng bàn
+  trống (giữ bàn cũ nhất mỗi nhóm), lý do rời, thống kê người chơi cho `pi`.
+- **Kiểm:** `PokerAofGatewayTests` (host thật + socket cc30 thật + PG): sảnh 16 nhóm, hai người vào nhóm `"21"` cùng một bàn (mua 4.000),
+  `ise`→`dpse`→`pse`, cả hai tất tay (`pai` có `cId`), `sse` lật bài người kia, `sre` 5 lá, quyết toán: Σ ví bàn = 8.000 − phế, `fsr` khớp ví bàn;
+  🔴 mọi khung trước `sse` chỉ có `-1|-1` cho bài người kia và không có `cc`. `PokerAofWireTests` 21 (52 lá hai chiều, sức bài, id).
+- **Đột biến (1, đỏ rồi khôi phục bằng git):** lật bài người khác từ pha 3 ⇒ bài cổng đỏ.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): bước C — `V310` + kho tiền `PokerTableStore` trên PostgreSQL thật
+
+- **Lược đồ** `V310_pokeraof.sql` (EF `20261107100000_PokerAof`): `game.poker_level` (16 mức gid 426: 8 `minAmount` × bàn 2/4, mù
+  `min/16 : min/8`, phế 200 bp; CHECK `big = 2 × small`, `min = 8 × big`), `poker_table` (`seq`, `dealt` — đếm ván, khoá nạp thêm),
+  `poker_seat` (một lần ngồi; `uq_poker_seat_player` một bàn của họ một lúc), `poker_hand` (1 đang lượt → 2 đã đóng → 3 đã quyết toán; không
+  huỷ — ván chỉ sinh lúc chia), `poker_hand_seat` (lá theo mã `Games.Poker.Card`, tỉ lệ ‰, kết quả ghi một lần), `poker_action` (lệnh theo
+  `commandId`); trigger chỉ khẳng định; `ledger.account_kind 69 poker_seat_stack`; lease + công tắc 426 **ĐÓNG**; quyền cột cho `platform_app`.
+- **Kho** `Platform.Infrastructure/Games/Poker/PokerTableStore{,.Money,.Hand}.cs` (tầng họ, gid là tham số): ngồi = chèn chỗ rồi mua chip
+  `pk:buyin:{seat}` (thiếu ví ⇒ trả chỗ, `BuyInRefused`); nạp thêm `pk:topup:{seat}:{dealt}`; rút `pk:cash:{seat}:{commandId}` (≤ ví bàn − 8 BB,
+  không trong ván sống); tự rút `pk:auto:{seat}:{hand}`; trả hết `pk:out:{seat}`; chia (không bút toán, ví bàn đọc dưới khoá dòng bàn);
+  hành động (`poker_action`, đúng lượt, trước hạn — giờ DB); hết giờ ⇒ máy bỏ + ngồi ngoài; đóng lượt (bảng + tỉ lệ tính **trước** giao dịch,
+  ghi có điều kiện); quyết toán `pk:settle:{hand}` một giao dịch giữa các ví bàn + `HouseRake`, tính lại từ lá + hành động đã lưu, **phanh**
+  khi ví bàn ≠ chip lúc chia (`PokerStackMismatchException`); ván không di chuyển chip nào quyết toán bằng giao dịch thường (sổ cái từ chối
+  bút toán rỗng).
+- **Đổi so với bản duyệt (chốt khi viết mã):** ví bàn **một tài khoản mỗi người** (như P6 kind 3), không phải mỗi lần ngồi; phế vào
+  `HouseRake` (đối soát P6 khoá `HouseRakePending` chỉ cho ván Simms). Thiết kế §6 đã sửa.
+- **Cạm bẫy gặp:** `SELECT … FOR UPDATE` trên `poker_level` cần quyền UPDATE (vai trò runtime không có, đúng) ⇒ bỏ khoá nhóm, hai người mở
+  bàn cùng lúc chỉ sinh thêm bàn trống. `ExecuteScalar` của Npgsql trả `DateTime` cho `timestamptz` ⇒ đọc giờ bằng `GetFieldValue<DateTimeOffset>`.
+  🔴 **`git checkout -- <tệp>` không khôi phục tệp CHƯA được git theo dõi**: lần đột biến đầu để mã đột biến nằm lại trên đĩa — đã khôi phục
+  tay, kiểm lại bằng grep + chạy lại bài; từ nay commit trước khi đột biến.
+- **Kiểm (PG thật, `-parallel none`):** `PokerTableStoreTests` 6/6 (mua một lần + thiếu ví không giữ chỗ; thắng vì bỏ dời đúng SB, quyết toán
+  một lần; so bài AA–KK 7.920/0 + phế 80, nạp thêm một lần; rút ≤ ví − 8 BB, không trong ván, một lần mỗi lệnh, cùng lệnh khác số ⇒
+  `IdempotencyConflictException`; hết giờ ⇒ bỏ + ngồi ngoài, quay lại phải nạp mới được chia; phanh). Bài dùng chung đã sửa và chạy:
+  `GameSwitchTests` (33 công tắc, 426 đóng), `CardTableSchemaTests` (kind 69), `LedgerSmokeTests` — 60/60. `LiveMigrationTests` (thêm
+  `PokerAof`) chạy lúc bàn giao.
+- **Đột biến (3, đều đỏ rồi khôi phục):** bỏ chặn "đang trong ván" ở rút; bỏ "giữ 8 BB" ở rút; bỏ phanh ví bàn ở quyết toán.
+
+---
+
+## 2026-11-07 — Poker AOF (gid 426): hợp đồng + thiết kế được duyệt, bước B luật thuần `Games.Poker.Aof`
+
+- **Làn:** `game/pokeraof` (`H:\game-pokeraof`, đợt 8). `docs/HOP-DONG-POKER-AOF.md` + `docs/THIET-KE-POKER-AOF.md`; chủ dự án
+  "duyệt theo đề xuất" Q1–Q12; lead cấp thêm `LedgerReferenceKind 31 PokerSeat` cho lần ngồi (Q13) — số của làn: AccountKind 69,
+  RefKind 27 + 31, V310–V319, EF từ `20261107100000`.
+- **Đọc client — điểm dễ sai** (chi tiết ở hợp đồng): khung pha là sự kiện **mang tên pha** (`wse/ise/dpse/pse/sse/sre/fsr/cse`), không phải
+  `state-updated`; ô phiên bản đúng tên `version` (bộ đổi `v→version` của 7985 là mã chết); `pi` có ô `env` ở chỉ số 4; mã lá client =
+  chất × 13 + (hạng − 1) **khác** `Games.Poker.Card`; `minAmount` bị khoá vào 8 giá trị (ảnh nền sảnh tra theo số); popup mua chip có mã
+  nhưng không ai mở; tỉ lệ thắng do server gửi.
+- **Bước B — luật thuần** `backend/src/Games.Poker/Aof/` (chỉ thêm tệp; Poker 6 không đổi):
+  - `AofHand.cs`: `AofSetup` (mù, nút, vị trí như R4–R6 của họ; thứ tự lượt từ sau BB tới BB), `AofHand` (mỗi ghế hành động một lần,
+    Tất tay / Bỏ / máy bỏ khi hết giờ; ghế "không còn gì để quyết" thì bỏ qua; `Replay` từ hành động đã lưu).
+  - `AofSettlement.cs`: gọi `Settlement.Settle` của họ (internal, cùng assembly) — nồi phụ, hoà, chip lẻ, phế; **không phế ván thắng vì
+    mọi người bỏ** (Q6). Ván không có bảng mượn 5 lá không ai giữ cho `Deal` (Settle không đọc bảng khi không so bài). `AofOutcome.Returned`
+    (phần không ai theo — `ra`), `ShownPots` (nồi client vẽ).
+  - `AofOdds.cs`: tỉ lệ để hiện — lúc chia (chỉ 2 lá của mình, `PokerOdds.Share`), pha 5 (Monte-Carlo trên các tay đã lật, **không nhận
+    tham số bảng**), sau flop/turn/river (đếm chính xác); `Percent` (0 < x < 1 % ⇒ 0.5).
+  - `AofClock.cs`: độ dài pha (§4.3 thiết kế).
+- **Kiểm:** `Games.Poker.Tests/Aof/` 31 bài xanh (3.000 ván ngẫu nhiên: Σ net + phế = 0, ví bàn ≥ 0, ghế bỏ mất đúng phần đã đặt, ván
+  không so bài không phế); cả dự án `Games.Poker.Tests` 92 bài cũ xanh (Poker 6 không đổi). Một bài đỏ ở lần đầu là lỗi của chính bài
+  (thứ lượt ghi sai), đã sửa.
+- **Chỉ thị chủ dự án (qua lead, 07/11):** chỉ test phần cơ bản (build + lớp mình chạm); chủ dự án thử bằng cách chơi.
 
 ---
 
