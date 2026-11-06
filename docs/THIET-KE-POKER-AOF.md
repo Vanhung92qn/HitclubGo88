@@ -353,4 +353,27 @@ mới nếu có) · GameHost `Program`/Hosting (`AddPokerAof`) · `LedgerPrimiti
 | não bảng tất tay | `AofBrain` (`PushChart`) |
 
 ## 17. Hướng dẫn thử cho chủ dự án
-Viết sau bước F (chơi như người thật: vào sảnh → bấm nhóm → tất tay / bỏ → xem lật, tỉ lệ → rút tiền → tự rút → đứng lên).
+
+Sau khi lead gộp, deploy và mở công tắc (`game-switch 426 open`). Cần **hai tài khoản** (vd. `admingame2` và `admingame3`) trên hai trình
+duyệt / hai máy — bàn AOF chỉ chia khi có ít nhất hai người (bot ở bước G sẽ ngồi cùng khi bật). Mỗi tài khoản cần ≥ 4.000 xu cho mức thấp nhất.
+Bộ chạy tự động làm đúng các bước 1–9, 12–13 trên máy cục bộ: `e2e/pokeraof-local.mjs` (lần chạy 07/11: 139/139).
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 1 | Sảnh → biểu tượng **Poker AOF** | 16 nhóm: 2 ghế và 4 ghế × 8 mức (250/500 … 100K/200K), số người đang ngồi mỗi nhóm |
+| 2 | Người 1 bấm nhóm **250/500 – 2 ghế** | tự ngồi, ví bàn **4.000** (8 BB), ví chính giảm đúng 4.000; một mình thì ngồi chờ |
+| 3 | Người 2 bấm cùng nhóm | cùng bàn; ván tự chia sau ~3 s: dấu SB/BB/nút, **2 lá của mình + % thắng**, lá đối thủ **úp**; thanh đếm 15 s |
+| 4 | Cả hai **Tất tay** | lật bài hai bên, 5 lá chung ra dần, % đổi theo từng lá, lá tạo bài thắng sáng lên, nhãn bài ("Thú", "Sám"…); người thắng nhận nồi **trừ phế 2 %** |
+| 5 | Ván sau: người đi trước **Bỏ bài** | người kia ăn tiền mù, **không phế**, không lật lá nào |
+| 6 | Bật **nặn bài** (nút cạnh bàn) trước ván | lá chia ra úp, kéo để nặn — chỉ là hình, server gửi như cũ |
+| 7 | Không bấm gì 15 s | máy bỏ bài hộ, ghế hiện **"Giữ chỗ"**, ván sau không chia cho mình; bấm **"Quay lại"** ⇒ ván sau có mình. Giữ chỗ quá 3 phút ⇒ bị mời ra, ví bàn về ví chính |
+| 8 | Tắt mạng vài giây giữa ván rồi bật lại | client tự nối lại, ván đang chơi hiện tiếp đúng chỗ, vẫn bấm được |
+| 9 | Nút **Rút tiền** giữa hai ván (hoặc khi đang giữ chỗ) | tối đa = ví bàn − 8 BB; rút xong ví bàn giảm, ví chính tăng đúng số. Giữa ván: client báo không rút được |
+| 10 | Trong popup rút: tick **"Tự động rút khi tiền lớn hơn"**, chọn ngưỡng | sau mỗi ván ví bàn vượt ngưỡng ⇒ phần trên 8 BB tự về ví chính |
+| 11 | Thua hết ví bàn | ván sau tự nạp lại 8 BB từ ví chính; ví chính không đủ ⇒ về sảnh, hộp "không đủ tiền" |
+| 12 | Nút **Lịch sử** | các ván ở bàn (mới nhất trước): lá của mình; lá người khác chỉ khi đã lật lúc so bài; tiền thắng/thua từng người |
+| 13 | **Rời bàn** (menu) | ngoài ván: về danh sách nhóm, ví bàn về ví chính; giữa ván: đăng ký rời, rời sau ván |
+| 14 | Bàn **4 ghế**, 3–4 người, ví bàn khác nhau (một người đã rút bớt) | nồi phụ: người ví bàn nhỏ thắng chỉ ăn phần mình theo được; chia hoà khi bằng bài |
+| 15 | Trang admin → Đối soát | các phép `Poker*` sạch |
+
+Thấy sai: chụp màn hình + giờ + tên tài khoản; số ván (`#n` trên bàn) đủ để tra `game.poker_hand`.

@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Poker AOF (gid 426): bước F — client thật cục bộ, hướng dẫn thử cho chủ dự án
+
+- **Bộ chạy** `e2e/pokeraof-local.mjs` (khuôn `xihoanggia-local.mjs`: DB riêng `pokeraof_e2e` trên cụm test, migrator thật, công tắc 426 mở **chỉ
+  trong DB đó**, API + game host + worker thật, site https như Caddy; cổng 18460–18465) + `e2e/pokeraof-flow.mjs`: **hai trình duyệt**, mỗi người
+  đăng ký, vào game bằng `playGame(426)` của sảnh, bấm nhóm bằng `TableGroupItem7985`, Tất tay / Bỏ bài bằng `ButtonActionController7985`,
+  "Quay lại" / Rút tiền / Lịch sử bằng `ButtonManager7985` + `PopupCashOut7985`, rời bàn bằng `LEAVE_TABLE` của director — không bấm toạ độ.
+  Sáu ván: tất tay–tất tay (lật bài, 5 lá, phế), bỏ bài (không phế), rớt socket lúc chia (client tự `glt` ⇒ `msp`, chơi tiếp), hết giờ (máy bỏ
+  hộ, ngồi ngoài, "Quay lại", ván sau có mình), tất tay–tất tay, hết giờ (bàn yên) ⇒ rút qua popup, lịch sử (`getPokerHandSummary` 200), cả
+  hai rời bàn. Kiểm bằng DB + sổ: sau mỗi ván ví bàn = `chips_after`; Σnet + phế = 0; cuối cùng hai ví chính + phế = 2 × tiền tặng.
+  **Kết quả: 139/139** (client lấy từ `H:/client-xihoanggia/build/web-mobile` — bundle `cc30-poker-aof-7985` nguyên bản, **không cần vá client**).
+- **Cạm bẫy của bộ chạy (không phải lỗi server)**: lượt kế tiếp đến cùng khung trả lời nước đi (`pai`/`pf` mang `cp`), không chỉ ở
+  `pse`/`ptu`; ván thắng vì bỏ **vẫn có pha 5** (`sse` gom chip, lá vẫn úp — đúng §7.3), đừng coi `sse` là "đã so bài"; `gn` trên dây là
+  `"#n"`; tên hiển thị không được trùng tên đăng nhập (đăng ký bị từ chối).
+- **Hướng dẫn thử** cho chủ dự án: `THIET-KE-POKER-AOF.md` §17 (15 bước, hai tài khoản).
+
+---
+
 ## 2026-11-07 — Poker AOF (gid 426): bước E — REST lịch sử ván, trạng thái game, đối soát (không nén P7b)
 
 - **REST** `history/getPokerHandSummary` (`PokerAofRest`, nút lịch sử trong bàn + lịch sử của mình ở sảnh): một ván đã quyết toán mỗi trang,
