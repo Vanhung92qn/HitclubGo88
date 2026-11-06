@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước J1: luật thuần của cần gạt (set kết quả + auto thua)
+
+- **Bối cảnh**: lõi 422 lên prod `e19bea4` (lead), công tắc 422 vẫn đóng; giai đoạn 2 (J) theo Q22 đã duyệt, cắt từ `origin/main` `609b7a8`.
+  Thiết kế chi tiết: `THIET-KE-XI-HOANG-GIA.md` §18 (J chia J1–J4 ở §12).
+- **Quyết định thiết kế** (trong hình dạng Q22): lệnh gắn **bàn**, áp ở lần chia kế tiếp có tụ chính (không đua biên — lần chia khoá bàn rồi mới
+  đọc lệnh); kết cục = tay cuối nhà cái + Cái Đôi; lá người chơi chia y hệt khi không lệnh; auto thua chỉ chọn lá rút lúc lập kế hoạch; 15–16
+  điểm không đạt được khi còn tụ 2 lá (luật nhà cái §4.4) ⇒ lệnh ghi "không đạt"; lệnh không khoá ngoại tới ván ⇒ chuỗi nén P7b không đổi.
+- **Mã** (`backend/src/Games.XiDach/`): `DealerTarget` (kết cục, CHECK luật), `DealerTurns` (mọi cách lượt nhà cái đi — chính `DealerPlan.Make`
+  hỏi từng lá, rẽ nhánh theo hạng, trọng số nguyên trên mẫu chung; `Pick` theo trọng số, `Realize` chất đều, `Lay` đặt lại đúng lá), `DealerOdds`
+  (mô hình theo hạng không cấp phát để chấm hai lá đầu), `DealerLevers` (`FirstTwo`, `DrawsFor`), `AutoLose` (`Strikes`, `Draws`, `HouseNetOf`).
+- **Test** (`LeversTests`, 33): mô hình hạng = `DealerPlan` trên ~3.000 phép so (mọi cặp hạng × kết cục × hai thế bàn × hai bộ); cây theo hạng =
+  vét cạn từng lá cụ thể (bộ nhỏ 12–16 lá) cả về trọng số; lá rút cho kết cục có ⇔ vét cạn có; auto thua = max vét cạn; tần suất chọn ≈ trọng số.
+  Bộ luật 144/144.
+- **Đột biến (4, đều ĐỎ, đã khôi phục)**: mô hình không rút tiếp sau tuổi; auto thua chọn cách công bằng; lá rút bỏ qua kết cục; lúc chia bỏ qua
+  cờ đôi.
+- Cạm bẫy: test lần đầu giả định "Quắc" chỉ bắt đầu từ 12–16 — sai, bắt đầu thấp cũng hay quắc vì nhà cái rút nhiều lá; test nay kiểm đúng
+  đặc tả (mỗi cặp ≥ ½ điểm cao nhất).
+
+---
+
 ## 2026-11-06 — Lead gộp Xì Hoàng Gia (422, V260–V261) + chỉnh cầu Sicbo (407, V300–V301) — LIVE prod `e19bea4`, công tắc 422 đóng; vá client #29 phát hành
 
 - **Yêu cầu của chủ dự án:** Xì Hoàng Gia "Gộp + deploy + vá #29"; chỉnh cầu Sicbo "Deploy chung" (một lần deploy).
