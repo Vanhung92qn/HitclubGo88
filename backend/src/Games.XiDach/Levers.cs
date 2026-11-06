@@ -15,8 +15,10 @@ public static class DealerLevers
     /// dealer's turn comes (<see cref="DealerOdds"/>): the players have not drawn yet. The two ranks are chosen among those weighing at
     /// least half the best, as likely as their weight and their cards are many; then their cards evenly. So 17 to 20 is dealt outright
     /// (nothing can then move it), and every target starts where it is surest — yet not always from the same two cards.
+    /// <paramref name="handsOpen"/> false — every hand dealt is a natural: the dealer gets no turn and its two cards are its whole hand, so
+    /// only two cards that make a plain target outright can (a bust, a Ngũ Linh or a 21 cannot: null) — the review of 2026-11-06, F2.
     /// </summary>
-    public static IReadOnlyList<Card>? FirstTwo(DealerTarget target, IReadOnlyCollection<Card> outCards, IRandomSource random)
+    public static IReadOnlyList<Card>? FirstTwo(DealerTarget target, IReadOnlyCollection<Card> outCards, IRandomSource random, bool handsOpen = true)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(outCards);
@@ -47,6 +49,15 @@ public static class DealerLevers
                 if (target.IsNatural || kind != HandKind.Point)
                 {
                     if (kind != target.Kind)
+                    {
+                        continue;
+                    }
+
+                    score = 1;
+                }
+                else if (!handsOpen)
+                {
+                    if (target.Kind != HandKind.Point || TwoCardTotal(first, second) != target.Points)
                     {
                         continue;
                     }
@@ -124,6 +135,14 @@ public static class DealerLevers
 
         var reaching = DealerTurns.All(firstTwo, hands, outCards).Where(turn => target.IsMetBy(turn.Plan.DealerCards)).ToList();
         return reaching.Count == 0 ? null : DealerTurns.Realize(DealerTurns.Pick(reaching, random).Ranks, [.. outCards, .. firstTwo], random);
+    }
+
+    /// <summary>What two ranks of no natural count (Q3: with two cards an ace counts 10 or 11 — 11 here, since the other is at most a 9).</summary>
+    private static int TwoCardTotal(int first, int second)
+    {
+        int Face(int rank) => rank == 1 ? 0 : Math.Min(rank, 10);
+        var aces = (first == 1 ? 1 : 0) + (second == 1 ? 1 : 0);
+        return Face(first) + Face(second) + (aces == 1 ? 11 : 0);
     }
 
     private static bool Swap(IRandomSource random)

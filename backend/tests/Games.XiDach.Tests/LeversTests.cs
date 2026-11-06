@@ -228,6 +228,38 @@ public sealed class LeversTests
         Assert.Equal(30 * Plain.Count, counted);
     }
 
+    /// <summary>
+    /// Every hand dealt a natural: the dealer has no turn, its two cards are its hand — a plain target is dealt outright or not at all; a bust,
+    /// a Ngũ Linh or a 21 cannot be (the review of 2026-11-06, F2). A natural is dealt as ever.
+    /// </summary>
+    [Fact]
+    public void With_no_hand_left_to_play_only_two_cards_that_make_the_target_outright_are_dealt()
+    {
+        var random = new SeededRandom(2);
+        IReadOnlyCollection<Card> players = H("AB", "KC");
+        foreach (var points in new[] { 15, 16, 18, 20 })
+        {
+            foreach (var pair in new[] { false, true })
+            {
+                var two = DealerLevers.FirstTwo(DealerTarget.Of(HandKind.Point, points, pair), players, random, handsOpen: false);
+                if (two is null)
+                {
+                    Assert.True(pair && points is 15, $"{points}, pair {pair}");
+                    continue;
+                }
+
+                Assert.Equal((HandKind.Point, points, pair), (Hand.Of(two).Kind, Hand.Of(two).Total, Showdown.IsPair(two)));
+            }
+        }
+
+        foreach (var target in new[] { DealerTarget.Of(HandKind.Busted, null, false), DealerTarget.Of(HandKind.FiveCards, null, false), DealerTarget.Of(HandKind.Point, 21, false) })
+        {
+            Assert.Null(DealerLevers.FirstTwo(target, players, random, handsOpen: false));
+        }
+
+        Assert.Equal(HandKind.DoubleAces, Hand.Of(DealerLevers.FirstTwo(DealerTarget.Of(HandKind.DoubleAces, null, true), players, random, handsOpen: false)!).Kind);
+    }
+
     [Fact]
     public void The_two_first_cards_vary_among_the_surest_starts()
     {

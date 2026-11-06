@@ -353,6 +353,105 @@ public sealed class XiDachSteeringTests(PostgresFixture fixture)
         Assert.Equal("GAM02", await RefusedAsync(db.Admin, $"UPDATE game.xidach_result_override SET kind = 5, pair = true WHERE id = {order}"));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, await RefusedAsync(db.App, $"UPDATE game.xidach_result_override SET kind = 3 WHERE id = {order}"));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, await RefusedAsync(db.App, "INSERT INTO game.xidach_result_override (table_id, kind, pair, created_by) VALUES (1, 3, false, 'admin:tester')"));
+
+        // A round is applied one set result at most (the review of 2026-11-06, F4): even the owner cannot write a second.
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, await RefusedAsync(
+            db.Admin,
+            $"INSERT INTO game.xidach_result_override (table_id, kind, pair, created_by, status, round_id, applied_at, reached) VALUES ({table}, 3, false, 'admin:tester', 2, {round}, now(), true)"));
+    }
+
+    /// <summary>
+    /// Two sets of one table at once (the review of 2026-11-06, F1): the second waits on the first's pending row, then replaces it — the last
+    /// one set wins, as one after the other would; neither answers an error.
+    /// </summary>
+    [Fact]
+    public async Task Two_sets_of_one_table_at_once_both_land_and_the_last_one_waits()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct, SignUpClosed);
+        var table = await world.PublicTableAsync(1, Ct);
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        await using var connection = await backoffice.OpenConnectionAsync(Ct);
+        await using var held = await connection.BeginTransactionAsync(Ct);
+        long first;
+        await using (var set = new NpgsqlCommand($"SELECT (game.admin_set_xidach_result(422::smallint, {table}, 0::smallint, 18::smallint, true, 'admin:tester', NULL)->>'id')::bigint", connection, held))
+        {
+            first = (long)(await set.ExecuteScalarAsync(Ct))!;
+        }
+
+        var second = world.SetResultAsync(table, HandKind.FiveCards, null, pair: false, Ct);
+        await Task.Delay(500, Ct);
+        Assert.False(second.IsCompleted);
+        await held.CommitAsync(Ct);
+
+        var last = await second;
+        Assert.NotNull(last);
+        Assert.Equal(((short)3, (long?)null, (bool?)null, (string?)"Thay bằng lệnh mới."), await world.SetResultRowAsync(first, Ct));
+        Assert.Equal((short)1, (await world.SetResultRowAsync(last.Value, Ct)).Status);
+    }
+
+    /// <summary>
+    /// Every hand dealt a natural (the review of 2026-11-06, F2): the dealer gets no turn, so a set result it would have to draw to is not spent —
+    /// the deal is the fair one and the set result waits for the table's next deal.
+    /// </summary>
+    [Fact]
+    public async Task A_deal_of_naturals_alone_leaves_a_set_result_the_dealer_must_draw_to_pending()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct, SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var (player, table) = await world.SoloAsync(1_000_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, player, Command(), MainBet(10_000)));
+        var order = await world.SetResultAsync(table, HandKind.Busted, null, pair: false, Ct);
+
+        // The middle A♠ K♥: a Xì Dách. The dealer's fair two 9♣ 7♥.
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, new ScriptedDeck("AB", "9H", "KC", "7C"), Ct));
+        var dealt = await world.RoundAsync(round, Ct);
+        Assert.Equal(["9H", "7C"], dealt.DealerCards.Select(c => c.Code));
+        Assert.False(dealt.Steered);
+        Assert.Equal(((short)1, (long?)null, (bool?)null, (string?)null), await world.SetResultRowAsync(order!.Value, Ct));
+    }
+
+    /// <summary>
+    /// A set result the deal applied always leaves with its outcome (the review of 2026-11-06, F3): public sign-up opened before the plan ⇒ not
+    /// reached, the levers being off; the database refusing the levers' writes at the plan ⇒ not reached, the round laid fairly.
+    /// </summary>
+    [Fact]
+    public async Task A_set_result_the_plan_cannot_play_is_written_not_reached_with_why()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct, SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(1, Ct);
+        var a = await world.SeatedAsync(table, 1_000_000, Ct);
+
+        // Sign-up opens between the deal and the plan: the plan's store is one whose levers are off.
+        var round = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, Command(), MainBet(10_000)));
+        var order = await world.SetResultAsync(table, HandKind.Point, 21, pair: false, Ct);
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, new ScriptedDeck("KC", "2C", "7R", "3C"), Ct));
+        var opened = await CreateAsync(db, Ct, SignUpOpen);
+        await world.ShiftAsync(round, TimeSpan.FromMinutes(2), Ct);
+        Assert.True(await opened.Store.PlanAsync(lease, round, new FairSource(7), Ct));
+        var (status, _, reached, reason) = await world.SetResultRowAsync(order!.Value, Ct);
+        Assert.Equal(((short)2, (bool?)false), (status, reached));
+        Assert.StartsWith("Đăng ký đã mở", reason, StringComparison.Ordinal);
+        await world.SettleAsync(lease, round, Ct);
+
+        // The database refuses the plan's stamp "reached": the levers roll back, the fair turn is laid, the set result is written not reached.
+        await ExecuteAsync(db, "CREATE FUNCTION game.test_refuse_reached() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.reached THEN RAISE EXCEPTION 'refused by the test'; END IF; RETURN NEW; END $$");
+        await ExecuteAsync(db, "CREATE TRIGGER trg_test_refuse_reached BEFORE UPDATE ON game.xidach_result_override FOR EACH ROW EXECUTE FUNCTION game.test_refuse_reached()");
+        await world.ShiftAsync(round, TimeSpan.FromMinutes(5), Ct);
+        var next = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(next, table, a, Command(), MainBet(10_000)));
+        var refusedOrder = await world.SetResultAsync(table, HandKind.Point, 20, pair: true, Ct);
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, next, new ScriptedDeck("KC", "2C", "7R", "3C"), Ct));
+        await PlanFairlyAsync(world, lease, next);
+        var (refusedStatus, _, refusedReached, refusedReason) = await world.SetResultRowAsync(refusedOrder!.Value, Ct);
+        Assert.Equal(((short)2, (bool?)false), (refusedStatus, refusedReached));
+        Assert.StartsWith("Cơ sở dữ liệu từ chối", refusedReason, StringComparison.Ordinal);
+        Assert.Equal(XiDachRoundStatus.Dealer, (await world.RoundAsync(next, Ct)).Status);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------

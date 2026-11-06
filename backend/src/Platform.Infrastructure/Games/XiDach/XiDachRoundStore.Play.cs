@@ -347,7 +347,8 @@ public sealed partial class XiDachRoundStore
                     await SavepointAsync(sql, token).ConfigureAwait(false);
                     try
                     {
-                        lever = await DealLeverAsync(sql, table.Id, [.. keys.SelectMany(key => cards[key])], token).ConfigureAwait(false);
+                        lever = await DealLeverAsync(
+                            sql, table.Id, [.. keys.SelectMany(key => cards[key])], keys.Any(key => !Hand.Of(cards[key]).IsNatural), token).ConfigureAwait(false);
                     }
                     catch (Exception refused) when (refused is PostgresException or ArgumentException or InvalidOperationException)
                     {
@@ -734,11 +735,15 @@ public sealed partial class XiDachRoundStore
                 // "Chống non" the driver did not get to — its host lost around auto_draw_at, the next one here after host_at (review 2026-11-06,
                 // M3): every open hand it was due for draws now, as it would have at its moment — a solo hand to 16 (always on there), a public one
                 // to its player's setting as it stood when the auto-draw was due. A driver on time left none: then this draws nothing. One drawer for
-                // these and the dealer's: no card comes out twice.
+                // these and the dealer's: no card comes out twice. A dealer's natural ended every hand at the deal — nobody had a turn to draw
+                // (Q5), the draw phase was only the natural's showing —: then nothing is due (e2e of step J4, 2026-11-06: a solo hand drew to 16
+                // after the dealer's Xì Bàng).
+                IReadOnlyList<Card> firstTwo = [round.DealerCards[0], round.DealerCards[1]];
+                var natural = Hand.Of(firstTwo).IsNatural;
                 var used = AllCards(round).ToList();
                 var drawer = Deck.Drawer(used, random);
                 var hands = round.Hands;
-                var due = round.Hands.Where(h => !h.IsDone && !h.AutoDrawn).ToList();
+                var due = natural ? [] : round.Hands.Where(h => !h.IsDone && !h.AutoDrawn).ToList();
                 var settings = round.Solo || due.Count == 0
                     ? []
                     : await ReadSettingsAsync(sql, due.Select(h => h.Key.PlayerId), round.AutoDrawAt, token).ConfigureAwait(false);
@@ -779,19 +784,18 @@ public sealed partial class XiDachRoundStore
 
                 // The dealer's turn: the fair one, drawn once; or, while sign-up is closed, what the levers chose (§18.2-18.3) - the set result
                 // the deal applied to this round, else auto-lose. Refused by the database or the rules, the levers roll back to their savepoint
-                // and the fair turn is written.
-                IReadOnlyList<Card> firstTwo = [round.DealerCards[0], round.DealerCards[1]];
-                var natural = Hand.Of(firstTwo).IsNatural;
+                // and the fair turn is written. A set result the deal applied always leaves with its outcome: not reached when sign-up opened
+                // since the deal, or when the database refused the levers' writes (the review of 2026-11-06, F3).
                 DealerPlan? fair = null;
                 DealerPlan? Fair() => natural ? null : fair ??= DealerPlan.Make(firstTwo, XiDachRoundRow.PlannedHands(hands), drawer);
 
                 var lever = PlanLever.None;
-                if (LeversOn && !natural)
+                if (!natural)
                 {
                     await SavepointAsync(sql, token).ConfigureAwait(false);
                     try
                     {
-                        lever = await PlanLeverAsync(sql, GameId, round, hands, firstTwo, token).ConfigureAwait(false);
+                        lever = await PlanLeverAsync(sql, GameId, round, hands, firstTwo, LeversOn, token).ConfigureAwait(false);
                     }
                     catch (Exception refused) when (refused is PostgresException or ArgumentException or InvalidOperationException)
                     {
@@ -820,6 +824,11 @@ public sealed partial class XiDachRoundStore
                         await RollbackToSavepointAsync(sql, token).ConfigureAwait(false);
                         LeversRefused(Logger, roundId, "plan's writes", refused);
                         await WritePlanAsync(sql, lease, round, hands, firstTwo, Fair(), steered: false, hostAt, clock, token).ConfigureAwait(false);
+                        if (lever.OrderId is { } missed)
+                        {
+                            await MarkMissedAsync(
+                                sql, missed, roundId, $"Cơ sở dữ liệu từ chối lần ghi của cần gạt (SQLSTATE {refused.SqlState}) — nhà cái rút ngẫu nhiên.", token).ConfigureAwait(false);
+                        }
                     }
                 }
 

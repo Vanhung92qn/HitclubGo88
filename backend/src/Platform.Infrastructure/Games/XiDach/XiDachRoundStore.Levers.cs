@@ -28,6 +28,9 @@ public sealed partial class XiDachRoundStore
     /// <summary>Why a set result's dealer could not be dealt: told on the admin's page.</summary>
     private const string NoFirstTwo = "Bộ bài không còn hai lá cho kết cục này — hai lá đầu nhà cái chia ngẫu nhiên.";
 
+    /// <summary>Why a set result applied at the deal was not played at the plan: public sign-up opened in between (the lab gate closed).</summary>
+    private const string LeversTurnedOff = "Đăng ký đã mở trước lượt nhà cái: cần gạt tắt — nhà cái rút ngẫu nhiên.";
+
     /// <summary>The lab gate: the levers act only while public sign-up is closed, and never without a configuration (tests).</summary>
     private bool LeversOn => configuration is not null && IdentityOptions.RegistrationClosed(configuration);
 
@@ -67,8 +70,10 @@ public sealed partial class XiDachRoundStore
     /// The deal's lever: the table's pending set result — taken FOR UPDATE SKIP LOCKED, so the deal never waits on an admin cancelling it
     /// right now (that set result is then the next deal's to take, or gone) — and the dealer's two cards it asks, chosen among the cards the
     /// players' were not (<see cref="DealerLevers.FirstTwo"/>). A set result the rules refuse throws (<see cref="DealerTarget.Of"/>).
+    /// <paramref name="handsOpen"/> false — every hand dealt is a natural: the dealer gets no turn, so a target it would have to draw to is
+    /// left pending for the table's next deal rather than spent on a round that cannot show it (the review of 2026-11-06, F2).
     /// </summary>
-    private static async Task<DealLever> DealLeverAsync(Sql sql, long tableId, IReadOnlyCollection<Card> players, CancellationToken cancellationToken)
+    private static async Task<DealLever> DealLeverAsync(Sql sql, long tableId, IReadOnlyCollection<Card> players, bool handsOpen, CancellationToken cancellationToken)
     {
         await using var read = sql(
             """
@@ -83,7 +88,12 @@ public sealed partial class XiDachRoundStore
             return DealLever.None;
         }
 
-        var dealer = DealerLevers.FirstTwo(order.Target, players, LeverRandom);
+        var dealer = DealerLevers.FirstTwo(order.Target, players, LeverRandom, handsOpen);
+        if (dealer is null && !handsOpen && !order.Target.IsNatural)
+        {
+            return DealLever.None;
+        }
+
         return dealer is null
             ? new DealLever(order.Id, null, false, NoFirstTwo)
             : new DealLever(order.Id, dealer, order.Target.IsNatural ? true : null, null);
@@ -113,9 +123,11 @@ public sealed partial class XiDachRoundStore
     /// to this round owns it, reached or not: when the deal left it open, the dealer draws to its target (<see cref="DealerLevers.DrawsFor"/>),
     /// or — no draw can make it — fairly, and it is not reached. Without one, auto-lose: the game's dial (game.result_control) rolled once,
     /// and on a strike the draws that leave the house the most (<see cref="AutoLose.Draws"/>) — when the dealer draws at all.
+    /// <paramref name="levers"/> false — public sign-up opened since the deal: nothing is steered, and a set result the deal applied is
+    /// written not reached with the reason, so that none is left without its outcome (the review of 2026-11-06, F3).
     /// </summary>
     private static async Task<PlanLever> PlanLeverAsync(
-        Sql sql, short gameId, XiDachRoundRow round, IReadOnlyList<XiDachHandRow> hands, IReadOnlyList<Card> firstTwo, CancellationToken cancellationToken)
+        Sql sql, short gameId, XiDachRoundRow round, IReadOnlyList<XiDachHandRow> hands, IReadOnlyList<Card> firstTwo, bool levers, CancellationToken cancellationToken)
     {
         var open = XiDachRoundRow.PlannedHands(hands);
         IReadOnlyCollection<Card> outCards = [.. hands.SelectMany(h => h.Cards), .. firstTwo];
@@ -138,13 +150,18 @@ public sealed partial class XiDachRoundStore
                 return PlanLever.None;
             }
 
+            if (!levers)
+            {
+                return new PlanLever(order.Id, null, false, LeversTurnedOff);
+            }
+
             var draws = DealerLevers.DrawsFor(order.Target, firstTwo, open, outCards, LeverRandom);
             return draws is null
                 ? new PlanLever(order.Id, null, false, MissedReason(order.Target, open))
                 : new PlanLever(order.Id, DealerTurns.Lay(firstTwo, open, draws), true, null);
         }
 
-        if (open.Count == 0)
+        if (!levers || open.Count == 0)
         {
             return PlanLever.None;
         }
@@ -167,6 +184,28 @@ public sealed partial class XiDachRoundStore
 
         // A dealer that draws nothing whatever comes had no card to choose: nothing was steered.
         return forced.Count == 0 ? PlanLever.None : new PlanLever(null, DealerTurns.Lay(firstTwo, open, forced), null, null);
+    }
+
+    /// <summary>
+    /// A set result the plan's levers could not play — the database refused their writes, and they rolled back — written not reached with
+    /// <paramref name="reason"/>, in a savepoint of its own: refused too, it is left as it was and the plan still commits (the review of
+    /// 2026-11-06, F3).
+    /// </summary>
+    private async Task MarkMissedAsync(Sql sql, long orderId, long roundId, string reason, CancellationToken cancellationToken)
+    {
+        await SavepointAsync(sql, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var stamp = sql("UPDATE game.xidach_result_override SET reached = false, reason = $2 WHERE id = $1 AND status = 2 AND reached IS NULL");
+            stamp.Parameters.Add(Bigint(orderId));
+            stamp.Parameters.Add(Text(reason));
+            await stamp.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (PostgresException refused)
+        {
+            await RollbackToSavepointAsync(sql, cancellationToken).ConfigureAwait(false);
+            LeversRefused(Logger, roundId, "plan's mark of its set result", refused);
+        }
     }
 
     /// <summary>The set result the plan played, stamped with whether the dealer ended as set (and why not). Exactly one row.</summary>

@@ -138,7 +138,8 @@ CREATE TABLE game.xidach_result_override (
 );
 
 CREATE UNIQUE INDEX uq_xidach_result_override_pending ON game.xidach_result_override (table_id) WHERE status = 1;
-CREATE INDEX ix_xidach_result_override_round ON game.xidach_result_override (round_id) WHERE round_id IS NOT NULL;
+-- A round's deal applies at most one set result: what the plan plays and the board shows (the review of 2026-11-06, F4).
+CREATE UNIQUE INDEX uq_xidach_result_override_round ON game.xidach_result_override (round_id) WHERE round_id IS NOT NULL;
 CREATE INDEX ix_xidach_result_override_table ON game.xidach_result_override (table_id, id DESC);
 
 -- A set result only leaves pending, once; what was set and by whom never changes; it is applied to one round, once; whether it was
@@ -193,7 +194,9 @@ GRANT UPDATE (status, round_id, applied_at, reached, reason) ON game.xidach_resu
 -- ---------------------------------------------------------------------------------------------------------------------
 -- set: one table's set result, replacing its pending one. {"id"} written, or {"refused": "table"} - no such table of the game.
 -- backoffice_app alone may EXECUTE it. The deal reads the table's set result under the table's lock: one written before a deal
--- takes its lock is that deal's, one written after is the next deal's - never lost between them.
+-- takes its lock is that deal's, one written after is the next deal's - never lost between them. Two sets of one table at once: the
+-- second waits on the first's pending row (uq_xidach_result_override_pending), then replaces it in turn - the last one set wins, as one
+-- after the other would (the review of 2026-11-06, F1: it answered a unique violation).
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE FUNCTION game.admin_set_xidach_result(
     p_game_id smallint, p_table_id bigint, p_kind smallint, p_points smallint, p_pair boolean, p_by text, p_note text)
@@ -209,15 +212,23 @@ BEGIN
         RETURN jsonb_build_object('refused', 'table');
     END IF;
 
-    UPDATE game.xidach_result_override AS o
-       SET status = 3, reason = 'Thay bằng lệnh mới.'
-     WHERE o.table_id = p_table_id AND o.status = 1;
+    FOR attempt IN 1..3 LOOP
+        UPDATE game.xidach_result_override AS o
+           SET status = 3, reason = 'Thay bằng lệnh mới.'
+         WHERE o.table_id = p_table_id AND o.status = 1;
 
-    INSERT INTO game.xidach_result_override AS o (table_id, kind, points, pair, created_by, note)
-    VALUES (p_table_id, p_kind, p_points, p_pair, p_by, p_note)
-    RETURNING o.id INTO v_id;
+        BEGIN
+            INSERT INTO game.xidach_result_override AS o (table_id, kind, points, pair, created_by, note)
+            VALUES (p_table_id, p_kind, p_points, p_pair, p_by, p_note)
+            RETURNING o.id INTO v_id;
+            RETURN jsonb_build_object('id', v_id);
+        EXCEPTION WHEN unique_violation THEN
+            -- Another set of this table committed after this one's replace looked: replace that one too.
+            NULL;
+        END;
+    END LOOP;
 
-    RETURN jsonb_build_object('id', v_id);
+    RAISE EXCEPTION 'xidach table %: other set results kept arriving at once, this one is not written', p_table_id;
 END
 $$;
 

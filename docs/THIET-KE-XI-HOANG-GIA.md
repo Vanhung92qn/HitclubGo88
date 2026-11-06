@@ -403,6 +403,10 @@ J. Admin: set kết quả + auto thua (V262, hàm definer thuộc vai trò NOLOG
          LiveMigration + AdminDefiner) 24/24; Identity (dịch vụ + BackofficeSchema + Sicbo) 138/138; `npm run build` sạch.
    J4. Client thật (đặt kết cục rồi chơi bàn solo + bàn chung: màn hình đúng kết cục, tiền khớp) + soát đối kháng 1 vòng + hướng dẫn
        thử (§17) + bàn giao lead.
+       ✅ 2026-11-06: client thật + trang admin thật PASS 52/52 (`e2e/xihoanggia-steer.mjs` qua `xihoanggia-local.mjs` với
+         `E2E_ADMIN=1`); luồng thường vẫn 54/54. E2E bắt một lỗi LÕI (đã lên prod, công tắc 422 đóng): phần bù "chống non" lúc lập
+         kế hoạch rút cho tay không có lượt sau khi nhà cái xì lúc chia — đã sửa + bài + đột biến. Soát đối kháng: 0 nghiêm trọng / cao /
+         vừa; 4 nhẹ (F1–F4) đã sửa, 5 đột biến đỏ.
 --- giai đoạn 3 (nếu chủ dự án duyệt Q21) ---
 K. Bàn ảo + chat khách + Vinh danh ảo.
 ```
@@ -507,7 +511,20 @@ còn vài trăm nghìn xu. Ghi số dư trước khi chơi.
 5. **Lịch sử:** trong game — menu "Lịch sử" (mỗi trang một ván: lá, cửa, tiền) và "Top"; ngoài sảnh — hồ sơ → lịch sử chơi (dòng `#XH…`).
 6. **Thua x2 khi ví không đủ:** tài khoản chỉ còn vừa đủ tiền cược ⇒ hệ thống chặn cược (cần giữ thêm tiền cho thua x2:
    "DO_NOT_ENOUGH_MONEY_TO_LOSE_X2"); số dư không bao giờ âm.
-7. Chưa có: trang admin chỉnh cầu / auto thua (giai đoạn 2, bước J), bàn ảo + chat máy (giai đoạn 3, bước K).
+7. **Chỉnh cầu (giai đoạn 2, bước J — sau khi lead deploy):** trang admin → "Chỉnh cầu → Xì Hoàng Gia".
+   - Chọn bàn trong ô "Bàn": bàn chung ("Bàn 1K · #2"…), hoặc "Bàn riêng · <tài khoản>" — bàn riêng chỉ hiện khi tài khoản đó đang ngồi ở bàn
+     riêng của nó.
+   - Chọn kết cục nhà cái (Xì Bàng · Xì Dách · Ngũ Linh · Quắc · 15–21 điểm) và "Cái Đôi" Có/Không (Xì Bàng luôn là đôi, Xì Dách không bao
+     giờ), bấm "Đặt cho …". Thẻ bàn hiện viền vàng và "Chờ: …".
+   - Vào game bằng tài khoản người chơi, ngồi đúng bàn đó, cược, rút/dằn tuỳ ý. Ván kế tiếp được chia ở bàn đó: Xì Bàng / Xì Dách lộ ngay khi
+     nhà cái lật bài; các kết cục khác là tay cuối của nhà cái. Lá của người chơi không bị đổi.
+   - Trang admin: "Lệnh gần nhất" hiện "Đạt · ván #…"; "Lịch sử" hiện ván đó với nhãn SET.
+   - **15–16 điểm** chỉ đạt khi mọi tụ còn mở đã rút ít nhất một lá (còn tụ 2 lá thì nhà cái ≤ 16 phải rút tiếp — luật nhà cái đã duyệt).
+     Không đạt thì lệnh hiện "Không đạt" + lý do, nhà cái rút ngẫu nhiên.
+   - Huỷ lệnh đang chờ: nút "Huỷ lệnh" trên thẻ bàn (hoặc "Huỷ lệnh chờ" trong khung đặt).
+8. **Auto thua:** trang "Auto thua" → dòng "Xì Hoàng Gia" → 100 % → chơi vài ván ở bàn không có lệnh: nhà cái chọn lá rút để thắng nhiều nhất
+   (hai lá đầu vẫn ngẫu nhiên); lịch sử trên trang chỉnh cầu hiện AUTO. Thử xong đặt lại 0 %.
+9. Chưa có: bàn ảo + chat máy + Vinh danh ảo (giai đoạn 3, bước K).
 
 Gặp sai: chụp màn hình + giờ phút + tên tài khoản; lead/agent tra `game.xidach_round` theo giờ đó.
 
@@ -543,6 +560,10 @@ Khuôn: Sicbo admin (V300/V301 — lần khoá có savepoint, hàm ghi của `re
   hoạch đặt lại đúng trên các lá đó (`DealerTurns.Lay`) ⇒ phát lại từ lá đã lưu như mọi ván.
   - **15–16 điểm chỉ đạt khi không còn tụ 2 lá** (luật §4.4: còn tụ chưa xét mà ≤ 16 thì phải rút tiếp) ⇒ không đạt thì lá RNG, lệnh
     ghi "không đạt" + lý do. Trang nói trước điều này.
+  - **Mọi tụ đều xì lúc chia** (soát F2): nhà cái không có lượt, hai lá đầu là cả tay ⇒ chỉ chọn hai lá đạt thẳng (15–20 điểm, đúng cờ
+    đôi); kết cục phải rút mới tới (Quắc, Ngũ Linh, 21) ⇒ lệnh **không dùng**, chia công bằng, lệnh chờ lần chia sau của bàn.
+  - **Lệnh đã áp luôn có kết cục** (soát F3): đăng ký mở giữa lúc chia và lượt nhà cái, hoặc DB từ chối lần ghi của cần gạt lúc lập kế
+    hoạch ⇒ nhà cái rút công bằng, lệnh ghi "không đạt" + lý do (ghi trong savepoint riêng: bị từ chối nữa thì để nguyên, ván vẫn đi).
 - **Đời lệnh**: chờ (1) → đã áp (2: `round_id`, `applied_at`; `reached` ghi **một lần** — lúc chia với kết cục xì, lúc lập kế hoạch với kết cục
   còn lại) · huỷ (3: admin huỷ hoặc thay bằng lệnh mới). Mỗi bàn tối đa một lệnh chờ.
 
@@ -573,7 +594,8 @@ Khuôn: Sicbo admin (V300/V301 — lần khoá có savepoint, hàm ghi của `re
   - Trigger ván (`game.xidach_round_assert_update`, CREATE OR REPLACE): `steered` chỉ false → true ở 1 → 2 / 2 → 3; còn lại y V260.
   - `game.admin_set_xidach_result(gid, table, kind, points, pair, by, note) → jsonb`: SECURITY DEFINER, chủ `result_setter` (NOLOGIN, V104),
     chỉ `backoffice_app` chạy: bàn phải của game ⇒ huỷ lệnh chờ cũ của bàn ("Thay bằng lệnh mới."), chèn ⇒ `{"id"}`; không thì
-    `{"refused": "table"}`.
+    `{"refused": "table"}`. Hai lần đặt cùng lúc một bàn (soát F1): lần sau chờ dòng chờ của lần trước rồi thay nó — lần đặt sau cùng
+    thắng, như đặt lần lượt. Chỉ mục duy nhất: một ván tối đa một lệnh đã áp (soát F4).
 - **V263 `xihoanggia_admin_board`** (EF `20261106127000_XiHoangGiaAdminBoard`): `game.xidach_admin_table(gid) → jsonb`, chủ `admin_board_reader`,
   chỉ `backoffice_app` chạy (`backoffice_app` vẫn không đọc thẳng bảng ván).
 

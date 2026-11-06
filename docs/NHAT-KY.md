@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia bước J4: client thật + trang admin thật PASS 52/52, một lỗi lõi do e2e bắt (chống non sau xì của nhà cái), soát đối kháng (4 nhẹ đã sửa)
+
+- **E2E có lái** (`e2e/xihoanggia-steer.mjs`; `e2e/xihoanggia-local.mjs` thêm admin host sau origin https riêng khi `E2E_ADMIN=1`, admin + TOTP tạo
+  riêng cho lần chạy; game host chạy với đăng ký ĐÓNG = cổng lab, như bộ chạy Sicbo): admin đăng nhập (mật khẩu + mã TOTP), "Chỉnh cầu → Xì Hoàng
+  Gia"; người chơi đăng ký trên client thật, ngồi bàn chung; admin đặt "Ngũ Linh, không đôi" bằng chính các nút của trang ⇒ DB có lệnh chờ của admin,
+  thẻ bàn hiện "Chờ"; người chơi cược, dằn ⇒ lệnh áp + đạt, ván `steered`, nhà cái 5 lá ≤ 21, **client được kể đúng 5 lá đó** (dòng "-1" của `ps`),
+  ví đổi đúng như nhà cái Ngũ Linh (tay "Non 12" thua 1 lần), trang hiện "Đạt · ván #…" và lịch sử SET. Rồi bàn riêng: "Xì Bàng" ⇒ hai lá A lúc chia,
+  đạt ngay, thua x2, tay giữ 2 lá. "Auto thua" có 422. Không lỗi trang, không 5xx, không ký quỹ nào còn tiền. **PASS 52/52**; luồng thường
+  (`xihoanggia-flow.mjs`, nay tách hàm dùng chung `enterGame`/`playRound`) vẫn **54/54**.
+- 🔴 **Lỗi lõi do e2e bắt** (có trên prod `e19bea4`; công tắc 422 đóng nên chưa ai gặp): phần bù "chống non" lúc lập kế hoạch (bản sửa M3 của vòng
+  soát lõi) rút cho mọi tay chưa xong — kể cả khi nhà cái **xì lúc chia**, lúc không tay nào có lượt (Q5). Ảnh client: nhà cái Xì Bàng, tay
+  người chơi 10♠ 4♦ 3♣. Tiền không sai (kết quả chốt theo 2 lá nhà cái lúc chia) nhưng tay bị thêm lá sau khi đã chốt. Sửa: xì của nhà cái ⇒ không
+  tay nào "tới hạn". Bài `A_dealers_natural_leaves_every_hand_as_dealt_and_the_plan_draws_none` (bàn riêng + bàn chung bật chống non 18), đột biến đỏ.
+  Cần deploy cùng J để vá prod.
+- **Soát đối kháng 1 vòng** (agent đọc độc lập toàn bộ J): 0 nghiêm trọng / cao / vừa; 4 nhẹ, đã sửa hết:
+  - F1 hai lần đặt cùng lúc một bàn ⇒ lần sau trả 500 (vướng chỉ mục một lệnh chờ/bàn). Hàm ghi nay thử lại (tối đa 3): thay luôn lệnh vừa chen.
+  - F2 mọi tụ đều xì lúc chia ⇒ lệnh cần nhà cái rút bị tiêu phí. `FirstTwo(handsOpen: false)` chỉ chọn hai lá đạt thẳng; không có ⇒ lệnh để chờ.
+  - F3 lệnh đã áp có thể giữ `reached` rỗng mãi (đăng ký mở giữa chừng; DB từ chối lần ghi của cần gạt). Nay ghi "không đạt" + lý do
+    (`MarkMissedAsync` trong savepoint riêng).
+  - F4 "một ván một lệnh đã áp" thành chỉ mục duy nhất `uq_xidach_result_override_round` (V262 chưa lên prod: sửa thẳng tệp).
+  - 5 đột biến (bỏ thử lại; tiêu lệnh khi mọi tụ xì; lái dù đăng ký mở; bỏ ghi "không đạt" sau lần ghi bị từ chối; chỉ mục không duy nhất), đều ĐỎ.
+- Cạm bẫy:
+  - Id bàn trên dây là `"3966"` + id dòng 6 chữ số (`XiDachWire.TableId`) — trang admin và DB dùng id dòng; e2e lần 1 chọn nhầm.
+  - Kiểm cũ của `playRound` đòi `returned − extra_paid ≥ 0`: sai với thua x2 (−stake). Nay `≥ −stake` (Q10).
+  - Lệnh shell của công cụ nuốt một tầng `\`: `\n` thành xuống dòng thật, `\r` thành CR trong tệp `.mjs` (Python đọc chế độ văn bản còn che
+    CR). Mã có dấu `\` thì viết bằng công cụ Write rồi chạy script; kiểm CR bằng đọc nhị phân.
+  - Dừng bộ chạy e2e giữa chừng có thể để host `dotnet`/`node` giữ cổng 18420–18425 — kiểm `netstat` trước lần chạy sau.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước J3: bảng admin (V263), dịch vụ + endpoint, trang "Chỉnh cầu → Xì Hoàng Gia", 422 trong "Auto thua"
 
 - **V263** (`V263_xihoanggia_admin_board.sql`, EF `20261106127000_XiHoangGiaAdminBoard`): `game.xidach_admin_table(gid)` — SECURITY DEFINER chủ
