@@ -315,7 +315,7 @@ Mục mới nhất ở trên cùng.
 - **Bước 0 — vá client** (nhánh client `qilin/client` `0b1cb030`, worktree `H:\client-qilin`, số vá chờ lead cấp):
   `QilinConfig.socketUrl` mở `shakedisk_ws_url` + `?token=` của sảnh (như #12, #20); `QilinHttpManager.getLoginInfo` lấy chữ ký +
   info của phiên sảnh thay vì gọi `loginAccessToken` (server không có) và không ghi đè `user_token`/`refresh_token` của sảnh.
-  Đẩy nhánh lên repo client bị GitHub trả `fatal error in commit_refs` — thử lại sau.
+  Lần đẩy đầu bị GitHub trả `fatal error in commit_refs`; đẩy lại được (cùng ngày). Ghi ở `VA-CLIENT.md`, số `#??` chờ lead.
 - **Bước 1 — `Games.Qilin`** (`Gate`, `Board`, `Dice`/`Walk`, `Paytable`, `SlotGems`, `RoundRules`, `BetAdmission`, `AutoLose`,
   `Steering`, `RoundSchedule`): 59 test, oracle viết lại từ ảnh + bảng ô client. RTP ghim bằng số nguyên trên 32 ô × 216 cách gieo
   (cược 2 xu): mỗi màu 13.140/13.824 (95,05 %), Chẵn/Lẻ 14.016/13.824 (101,39 %).

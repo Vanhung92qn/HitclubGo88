@@ -430,6 +430,20 @@ Build: CHƯA — lead build và phát hành sau lần deploy gộp Sun Rồng (l
 Cocos. Nhánh đã đẩy lên origin của repo client (`sunrong/client`).
 Cách thử sau phát hành: mở game 501 khi DB chưa có ván nào (hoặc < 12 ván) ⇒ vào phòng không lỗi, soi cầu và bảng phiên đầy dần.
 
+## Kỳ Lân (Sun Lân) — vá client #?? (số do lead cấp): socket nối Dual kèm token, đăng nhập theo phiên sảnh (2026-11-06, nhánh `qilin/client` = `0b1cb030` trên `064f9f2f`; CHƯA build, CHƯA phát hành)
+
+Bản gốc không vào được server mới (`HOP-DONG-QILIN.md` §14): socket mở `prodSocket` của nhà vận hành cũ, và trước khi mở socket game
+gọi `loginAccessToken` (server không có), rồi ghi đè `user_token`/`refresh_token` của sảnh. Kỹ thuật, người chơi không thấy khác; cùng
+cách vá #12 (Rồng Hổ) và #20 (Aviator).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `0b1cb030` | `assets/qilin_game/_restored_scripts/r001/QilinConfig.ts:78-83` (`socketUrl`) | `c.prodSocket` → `__EP.url('qilin_socket') \|\| o.DualWSURL.split("?")[0]`, thêm `"?token=" + o.wsToken` | Kỳ Lân nói giao thức Dual (zone `ShakeDisk`, `QilinPlugin`): phục vụ chung chỗ Dual, không đổi `endpoints.json`, Caddy, get-bid | Phía server: `SocketGatewayTests.Qilin` nối `/ws/dual` với đúng khung LogIn của client. Trình duyệt thật: socket mở `/ws/dual?token=…`, không yêu cầu nào tới tên miền cũ |
+| 2 | `0b1cb030` | `assets/qilin_game/_restored_scripts/r004/QilinHttpManager.ts:18` (import), `:256-271` (`getLoginInfo`) | Có chữ ký + `loginInfo` của phiên sảnh (`GameConfigManager`) thì trả ngay một ảnh đăng nhập đông cứng từ chúng (token sảnh đọc từ `localStorage`, không ghi); không có (mở ngoài sảnh) thì chạy như cũ | Không gọi `loginAccessToken`, không ghi đè token của sảnh (ghi đè làm sảnh mất phiên khi về sảnh) | Trình duyệt thật: vào game không có yêu cầu `loginAccessToken`; về sảnh vẫn đăng nhập; vào lại game được |
+
+Nhánh tạo trong worktree `H:\client-qilin`, thư mục làm việc `C:\SourceCode\Client` không đổi; đã đẩy lên origin của repo client.
+Build: CHƯA — lead cấp số, build bằng `tools/build-web.ps1` và phát hành cùng đợt gộp Kỳ Lân. Làn không build Cocos.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
