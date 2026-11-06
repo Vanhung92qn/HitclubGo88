@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước D: bàn và thế giới cá
+
+- **Việc:** bàn chạy trên host và kể thế giới cá cho từng socket — chưa có bắn (bước E). Chi tiết: `THIET-KE-BAN-CA.md` §5.5.
+  - `BanCaNarration` (hàm thuần): 2006 theo nhịp, 2022/2028 ở ranh giới đàn diễu hành, `Room` cho 2002 (cá đang bơi còn ≥ 1 s,
+    đàn với ô chết −1 và `pttl`), `RecentFishFrom`.
+  - `BanCaDesk` + `BanCaDesks`: một nhịp 100 ms cho mọi bàn; đọc lại ghế và cá chết mỗi giây (2003/2008 cho thay đổi do host khác
+    hoặc quét); giữ ghế 20 s một lần; nghỉ bàn khi trống 1 phút.
+  - `BanCaDeskSocket`: 3001 ⇒ 2001 + 2002; 2008 ⇒ đóng phiên, 2008 cả bàn kể cả người rời; 2052/2038; lỗi ⇒ 2029 {105|300}.
+  - Khung mới: 2001, 2002, 2003, 2006 (mảng trần), 2008, 2022, 2028, 2029, 2037. Kho: `ReadSeatsAsync`, `ReadKillsAsync`.
+- **Quyết định trong lúc làm:**
+  - Mỗi socket một mốc "đã kể tới" riêng: người vào giữa nhịp không nhận lại con cá đã có trong 2002 của mình (trùng `fid` làm hỏng client).
+  - Bàn không đóng: dùng lại mãi, thế giới chạy liên tục, mã cá tăng theo pha nên không trùng. Đóng bàn trống để sau nếu cần.
+  - 2007 không đi chéo host: người xem ở host kia lúc đổi màu thấy cá chết trễ — chấp nhận.
+- **Kiểm:**
+  - Thuần, không cần host (`BanCaNarrationTests` 10/10): kể từng nhịp 100 ms qua pha thường → đàn → pha thường, mọi con đúng một
+    lần và đúng nhịp chứa thời điểm đến; 2022 đúng kiểu, ô, nền, không `buildTick`; 2028 đúng nền; 2002 lúc pha thường và lúc đàn
+    (ô chết −1, `pttl`); cá đã chết không bao giờ hiện; host dựng lại từ hạt giống kể y hệt (cả khi hỏi hiện tại trước); đường dựng
+    lại từ khung bằng công thức client trùng từng số với đường của server; mọi khung qua MessagePack.
+  - PostgreSQL thật: đọc ghế (tên, số ký quỹ) và cá chết từ một mã cá trở đi (1 bài).
+  - Đầu–cuối qua host thật (2 bài): hai người cùng bàn — 2001/2002 so nguyên khung, 2006 tới, 2003 khi người thứ hai vào, 2002
+    sau 2052 + 2038, 2008 cho cả hai khi người thứ nhất rời và ví nhận lại đủ; cá bị bắt (ghi qua kho như ghế sẽ ghi) không hiện
+    trong 2002 của người ngồi xuống sau, mọi con khác đang bơi thì hiện đủ.
+  - Cả `Platform.GameHost.Tests.BanCa` chạy lại sau bản sửa cuối: 41/42 (16 phút 47 giây). Bài còn lại hỏng trong fixture lúc tạo DB
+    từ template (đọc quá hạn khi cụm 55433 dùng chung đang tải — hai lần liền), chưa tới mã Bắn Cá; chạy lại lúc cụm rảnh thì xanh.
+- **Bài đỏ lúc viết:** kỳ vọng thứ tự theo mã cá (sai: cá trong đàn nhỏ đến sau con có mã lớn hơn) — sửa bài, không sửa mã.
+- **Soát:** `_refreshedAt` khởi tạo `long.MinValue` thì phép trừ tràn — không gặp vì lần ngồi đầu luôn đọc DB trước, vẫn sửa về 0.
+- **Kế tiếp:** bước E — bắn–trúng nối tiền (2005 → lô, 2007 → xét → RNG mật mã → lô → sau COMMIT 2007 cả bàn + 2037; 205; hoàn
+  khi 2002; đá 2019; nạp thêm).
+
 ## 2026-11-07 — Bắn Cá bước C: cổng gf `/ws/banca` + sảnh
 
 - **Việc:** cổng WebSocket riêng của Bắn Cá theo khuôn cổng cc30 — một đường cho sảnh và bàn, phân biệt bằng subprotocol.

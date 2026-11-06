@@ -220,6 +220,32 @@ Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng 
   - hết hạn giữ ghế lúc mất mạng (60 s, Q10);
   - bị đá vì không bắn 5 phút (Q10; gửi `2019` trước).
 
+### 5.5 Đã làm ở bước D (`BanCaDesk`, `BanCaDesks`, `BanCaNarration`, `BanCaDeskSocket`)
+
+- **Kể thế giới là hàm thuần** (`BanCaNarration`): từ `FishSchedule` (hạt giống của bàn), mốc thế giới (`world_started_at`, đồng
+  hồ DB) và tập cá đã chết.
+  - `Between(từ, tới)`: 2022 khi đàn bắt đầu trong khoảng; 2028 khi pha thường sau đàn bắt đầu; một 2006 cho mọi con đến trong khoảng
+    (`bt` = mốc + thời điểm đến, đường gốc, `tf`/`etf` 0). Cá đã chết trước khi đến (host khác bắt) không kể.
+  - `Room(lúc)` cho 2002: pha thường ⇒ mọi con đang bơi còn ≥ 1 s đường, chưa chết, giữ `bt` và đường gốc, `pkd` −1; pha đàn ⇒
+    `lf` rỗng, `pkd`, `lpf` (ô đã chết −1), `pttl` = mốc đàn.
+  - Mã cá không theo thứ tự thời gian (cá trong đàn nhỏ đến sau con có mã lớn hơn): kiểm "kể đúng một lần, đúng nhịp chứa thời
+    điểm đến", không kiểm theo thứ tự mã.
+- **Bàn trên một host** (`BanCaDesk`): mở khi socket đầu tiên của bàn ngồi xuống ở host này; nghỉ khi không ai ngồi 1 phút.
+  - Mỗi socket có mốc "đã kể tới" riêng: người vào giữa nhịp không nhận lại con đã có trong 2002 của mình.
+  - Mỗi giây đọc lại DB: ghế đang mở (kèm tên hiển thị, số ký quỹ) và cá đã chết từ pha trước trở đi (khoá `(desk_id, fish_id)`).
+    Ghế mới ⇒ 2003 cho người khác; ghế mất (người rời ở host khác, quét đóng phiên) ⇒ 2008 cho cả bàn, kể cả socket của ghế đó.
+  - Giữ ghế: gia hạn `held_until` 20 s một lần khi socket còn ở đây; socket rời ⇒ giữ thêm 60 s từ lúc rời.
+  - Một nhịp 100 ms cho mọi bàn của host (`BanCaDesks`); nhịp của một bàn lỗi thì nhịp sau làm lại, mốc của socket không nhích.
+- **Socket bàn** (`BanCaDeskSocket`), lệnh xếp hàng 32, làm lần lượt:
+  - `3001` ⇒ ngồi: đọc ghế và cá chết ngay, `2001` (`staId`, `dId`, `bc`, `kind`, `fs` [0,15; 0,25], `tgt` 5, `lItm` [], `toc`, `cr`,
+    `jpif`) rồi `2002`. Phiên đã đóng từ lúc nhận vé ⇒ chỉ `2008` của ghế mình (client về sảnh). Socket mới của cùng phiên thay socket cũ.
+  - `2008` ⇒ đóng phiên (trả ký quỹ về ví) rồi `2008 {staId}` cho cả bàn, kể cả người rời.
+  - `2052` ⇒ không kể gì nữa; `2038` sau `2052` ⇒ một `2002` đầy đủ.
+  - `2800`, và bắn/trúng cho tới bước E: bỏ.
+  - Lỗi tạm của DB ⇒ `2029 {105}`; lỗi khác ⇒ `2029 {300}`.
+- **Chưa làm (để sau):** đóng bàn trống (bàn được dùng lại, thế giới chạy mãi; mã cá tăng theo pha nên không trùng); khung 2007 chéo
+  host lúc đổi màu (người xem ở host kia thấy cá chết trễ: chấp nhận, chỉ trong lúc đổi màu).
+
 ## 6. Đường tiền (`CLAUDE.md` §3)
 
 ### 6.1 Chọn mô hình — số đo trước khi chốt

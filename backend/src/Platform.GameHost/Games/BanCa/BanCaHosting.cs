@@ -31,6 +31,8 @@ internal static partial class BanCaHosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<BanCaSockets>())
             .AddHostedService<BanCaBus>()
             .AddHostedService<BanCaSweeper>()
+            .AddSingleton<BanCaDesks>()
+            .AddHostedService(provider => provider.GetRequiredService<BanCaDesks>())
             .AddSingleton(provider => new BanCaServices(
                 provider.GetRequiredService<BanCaSessionStore>(),
                 provider.GetRequiredService<ILedgerAccounts>(),
@@ -65,6 +67,7 @@ internal static partial class BanCaHosting
         SocketDrain drain,
         BanCaSockets sockets,
         BanCaServices services,
+        BanCaDesks desks,
         TimeProvider time,
         ILoggerFactory loggers)
     {
@@ -118,7 +121,7 @@ internal static partial class BanCaHosting
 
             case { Desk: { } session }:
             {
-                var desk = new BanCaDeskSocket(connection, session);
+                var desk = new BanCaDeskSocket(connection, session, desks, services, loggers.CreateLogger<BanCaDeskSocket>());
                 using var membership = sockets.Join(desk);
                 await connection.RunAsync(desk, http.RequestAborted);
                 break;

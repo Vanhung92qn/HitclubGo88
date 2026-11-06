@@ -1,0 +1,108 @@
+using System.Text.Json.Nodes;
+using Games.BanCa;
+using Platform.Protocol.BanCa;
+
+namespace Platform.GameHost.Games.BanCa;
+
+/// <summary>
+/// What a desk tells its sockets of its fish world (docs/THIET-KE-BAN-CA.md §5.2, docs/HOP-DONG-BAN-CA.md §5): pure functions of
+/// the world (<see cref="FishSchedule"/>), its start on the server's clock and the fish caught — so every host that runs the
+/// desk tells the same, a restarted one too. Times are milliseconds of the world (from its start) unless named otherwise.
+/// </summary>
+internal static class BanCaNarration
+{
+    /// <summary>A fish with less than this left of its path is not sent to a joiner: it would leave as soon as it came.</summary>
+    public const long LeastLeftMs = 1_000;
+
+    /// <summary>
+    /// What a socket told the world up to <paramref name="fromMs"/> is told up to <paramref name="toMs"/>, in order: a parade's
+    /// start (2022) when it falls in the window, the end of a parade (2028, at the next normal phase's start) and the arrivals of
+    /// normal phases (2006, one frame a phase for the window — a tick's arrivals together). A fish caught before it arrived (on
+    /// another host) is not sent.
+    /// </summary>
+    public static IReadOnlyList<JsonObject> Between(FishSchedule world, long worldStart, long fromMs, long toMs, IReadOnlySet<long> killed)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(killed);
+        var frames = new List<JsonObject>();
+        if (toMs <= fromMs)
+        {
+            return frames;
+        }
+
+        var phase = world.PhaseAt(Math.Max(fromMs, 0));
+        while (true)
+        {
+            if (fromMs < phase.StartMs && phase.StartMs <= toMs)
+            {
+                if (phase.Parade is { } starting)
+                {
+                    frames.Add(BanCaFrames.ParadeStart(starting.Shape.ParadeKind, [.. starting.Slots.Select(slot => (slot.FishId, slot.Kind))], phase.SceneKind));
+                }
+                else if (phase.Index > 0)
+                {
+                    frames.Add(BanCaFrames.ChangeRound(phase.SceneKind));
+                }
+            }
+
+            if (phase.Kind == PhaseKind.Normal)
+            {
+                var arriving = phase.Spawns
+                    .Where(spawn => fromMs < spawn.AtMs && spawn.AtMs <= toMs && !killed.Contains(spawn.FishId))
+                    .Select(spawn => Shown(spawn, worldStart))
+                    .ToList();
+                if (arriving.Count > 0)
+                {
+                    frames.Add(BanCaFrames.CreateFish(arriving));
+                }
+            }
+
+            if (phase.EndMs > toMs)
+            {
+                return frames;
+            }
+
+            phase = world.Phase(phase.Index + 1);
+        }
+    }
+
+    /// <summary>
+    /// The room at <paramref name="nowMs"/> as 2002 shows it: the scene; in a normal phase every fish already on its path with at
+    /// least <see cref="LeastLeftMs"/> of it left, not caught, with its own BuildTick and path (the client starts it mid-path,
+    /// gfFishManager.ts:106-109); in a parade its kind, its slots — a caught one at −1 — and its anchor (<c>pttl</c>).
+    /// </summary>
+    public static BanCaRoomShown Room(FishSchedule world, long worldStart, long nowMs, IReadOnlySet<long> killed)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(killed);
+        var phase = world.PhaseAt(Math.Max(nowMs, 0));
+        if (phase.Parade is { } parade)
+        {
+            return new BanCaRoomShown(
+                phase.SceneKind,
+                [],
+                new BanCaParadeShown(
+                    parade.Shape.ParadeKind,
+                    [.. parade.Slots.Select(slot => (slot.FishId, killed.Contains(slot.FishId) ? -1 : slot.Kind))],
+                    worldStart + parade.AnchorMs));
+        }
+
+        return new BanCaRoomShown(
+            phase.SceneKind,
+            [.. phase.Spawns
+                .Where(spawn => spawn.AtMs <= nowMs && nowMs + LeastLeftMs <= spawn.EndMs && !killed.Contains(spawn.FishId))
+                .Select(spawn => Shown(spawn, worldStart))],
+            null);
+    }
+
+    /// <summary>The first fish id of the phase before the one under way at <paramref name="nowMs"/>: where a desk reads its catches from.</summary>
+    public static long RecentFishFrom(FishSchedule world, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        var index = world.PhaseAt(Math.Max(nowMs, 0)).Index;
+        return ((long)Math.Max(index - 1, 0) * FishSchedule.FishIdsPerPhase) + 1;
+    }
+
+    private static BanCaFishShown Shown(Spawn spawn, long worldStart) =>
+        new(spawn.FishId, spawn.Kind, worldStart + spawn.AtMs, [.. spawn.Path.Points.Select(point => (point.X, point.Y))]);
+}

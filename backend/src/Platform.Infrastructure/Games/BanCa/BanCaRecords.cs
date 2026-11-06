@@ -14,6 +14,9 @@ public static class BanCaGame
 /// <summary>A desk as its row holds it: its room, and the seed and start of its fish world.</summary>
 public sealed record BanCaDeskRow(long Id, RoomKind Room, long Seed, DateTimeOffset WorldStartedAt, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt);
 
+/// <summary>An open session at a desk as its seat shows it: who, and what its escrow holds by its sums.</summary>
+public sealed record BanCaSeatRow(long SessionId, short Seat, long PlayerId, string DisplayName, long Holds);
+
 /// <summary>Why a session did not open: nothing was written, no money moved.</summary>
 public enum BanCaOpenRefusal
 {

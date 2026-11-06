@@ -248,41 +248,6 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
 }
 
 /// <summary>
-/// A desk's socket, admitted by its ticket (docs/HOP-DONG-BAN-CA.md §4). The desk itself — 3001, 2001, 2002, the fish, the
-/// shots — comes with plan step D; until then the socket is held open and answers its pings.
-/// </summary>
-internal sealed class BanCaDeskSocket(BanCaConnection connection, BanCaSessionRow session) : IBanCaProtocol, IBanCaSocket
-{
-    public long PlayerId => session.PlayerId;
-
-    public long LoginId => session.LoginId;
-
-    public long SessionId => session.Id;
-
-    public Closing? OnRequest(BanCaRequest request) => null;
-
-    public async Task RunAsync(CancellationToken stop)
-    {
-        try
-        {
-            await Task.Delay(Timeout.InfiniteTimeSpan, stop);
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested)
-        {
-            // The socket ended.
-        }
-    }
-
-    public void Released()
-    {
-    }
-
-    public void Kick(int code, Closing closing) => connection.Kick(code, closing);
-
-    public void Close(Closing closing) => _ = connection.CloseAsync(closing);
-}
-
-/// <summary>
 /// A socket refused after its upgrade: 3000 <c>{code}</c>, then closed — the client leaves for good. Refused at the upgrade
 /// instead, the client would count it a network error and try five times (docs/THIET-KE-BAN-CA.md §4).
 /// </summary>

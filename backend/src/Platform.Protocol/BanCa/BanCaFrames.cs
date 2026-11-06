@@ -7,6 +7,20 @@ namespace Platform.Protocol.BanCa;
 /// <param name="Wallet">The main balance, in coins: the lobby's label shows it as is.</param>
 public sealed record BanCaLobbyPlayer(long PlayerId, string Name, string Avatar, long Wallet);
 
+/// <summary>A seat as 2002's <c>lu</c> and 2003 show it (docs §4.3; CC/r054/gfPlayer.ts:80-124).</summary>
+/// <param name="Wallet">What the seat's session holds: its escrow. Never null (Big.js throws on it).</param>
+/// <param name="BulletLevel">The level its gun shows; 0 for the player's own seat — the client takes the one it remembers.</param>
+public sealed record BanCaSeatShown(short Seat, long PlayerId, string Name, string Avatar, long Wallet, long BulletLevel);
+
+/// <summary>A fish on the wire (docs §5.2): its id (≥ 1), its kind, its BuildTick on the server's clock and its whole path.</summary>
+public sealed record BanCaFishShown(long FishId, int Kind, long BuildTick, IReadOnlyList<(double X, double Y)> Points);
+
+/// <summary>A parade under way as 2002 shows it: its kind, its slots in order (a dead one at kind −1), its anchor (<c>pttl</c>).</summary>
+public sealed record BanCaParadeShown(int Kind, IReadOnlyList<(long FishId, int Kind)> Slots, long Anchor);
+
+/// <summary>2002's <c>rd</c>: the scene, the fish still swimming, and the parade under way if any.</summary>
+public sealed record BanCaRoomShown(int Scene, IReadOnlyList<BanCaFishShown> Fish, BanCaParadeShown? Parade);
+
 /// <summary>
 /// Bắn Cá's frames, each spelled as the client reads it (docs/HOP-DONG-BAN-CA.md). A frame is <c>{requestId, content}</c>:
 /// <c>requestId</c> an integer (the client compares 3999, 3000, 2019 with <c>===</c>, gfNetworkSocket.ts:130-138), <c>content</c>
@@ -33,6 +47,9 @@ public static class BanCaFrames
 
     /// <summary>2019: sent away for doing nothing — popup 207, back to the lobby (gfNetworkSocket.ts:138,224-227).</summary>
     public static JsonObject SentAwayIdle() => Frame(BanCaWire.GameIdle, new JsonObject());
+
+    /// <summary>2029 <c>{code}</c>: a refusal in the room, shown as a popup with its own words (docs §14; 205 sends 2008 on OK).</summary>
+    public static JsonObject GameError(int code) => Frame(BanCaWire.GameError, new JsonObject { ["code"] = Int(code) });
 
     /// <summary>1002 <c>{code}</c>: a refusal the lobby shows as a popup with its own words (docs §14).</summary>
     public static JsonObject SystemMessage(int code) => Frame(BanCaWire.SystemMessage, new JsonObject { ["code"] = Int(code) });
@@ -93,6 +110,137 @@ public static class BanCaFrames
     /// </summary>
     public static JsonObject RoomInfo(string url, string ticket, int kind) =>
         Frame(BanCaWire.LobbyRoomInfo, new JsonObject { ["url"] = url, ["tok"] = ticket, ["kind"] = Int(kind) });
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // The desk (docs §4–§5)
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The fire rates the client uses unless told otherwise (CC/r044/gfDataStore.ts:86-89): turbo, normal, in seconds.</summary>
+    public static readonly IReadOnlyList<double> FireSpeed = [0.15, 0.25];
+
+    /// <summary>Seconds before the auto-fire changes its target (gfDataStore.ts default).</summary>
+    public const long TargetSeconds = 5;
+
+    /// <summary>
+    /// 2001, the answer to 3001 (docs §4.2; CC/r044/gfDataStore.ts:160-169): every key is copied into <c>selfInfo</c>. <c>staId</c>
+    /// before any 2002 — who is "me", and the screen turned for seats 2 and 3; <c>bc</c> the room's levels, at most 10, rising, as
+    /// long in every room. <c>lItm</c> empty as the client's own default (gfDataStore.ts:54); never <c>iInf</c>, <c>cpm</c>,
+    /// <c>pek</c> or <c>ubc</c>.
+    /// </summary>
+    public static JsonObject GameLogin(short seat, long deskId, int room, IReadOnlyList<long> bets, IReadOnlyList<long> dragonJackpots) =>
+        Frame(BanCaWire.GameLogin, new JsonObject
+        {
+            ["staId"] = Int(seat),
+            ["dId"] = Int(deskId),
+            ["bc"] = Ints(bets),
+            ["kind"] = Int(room),
+            ["fs"] = new JsonArray(JsonValue.Create(FireSpeed[0]), JsonValue.Create(FireSpeed[1])),
+            ["tgt"] = Int(TargetSeconds),
+            ["lItm"] = new JsonArray(),
+            ["toc"] = "VND",
+            ["cr"] = Int(1),
+            ["jpif"] = Ints(dragonJackpots),
+        });
+
+    /// <summary>
+    /// 2002 (docs §4.3, §5.3): the clock (<c>st</c>), the room — its scene, every fish still swimming with its own BuildTick and
+    /// path, the parade under way with its dead slots at −1 — and every seat. The client clears its fish and its bullets, then
+    /// builds the room from this: the one frame that places fish where the server has them.
+    /// </summary>
+    public static JsonObject Board(long serverTime, BanCaRoomShown room, IReadOnlyList<BanCaSeatShown> seats)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(seats);
+        var data = new JsonObject { ["skd"] = Int(room.Scene), ["lf"] = Fish(room.Fish) };
+        if (room.Parade is { } parade)
+        {
+            data["pkd"] = Int(parade.Kind);
+            data["lpf"] = Slots(parade.Slots);
+            data["pttl"] = Int(parade.Anchor);
+        }
+        else
+        {
+            data["pkd"] = Int(-1);
+        }
+
+        var players = new JsonArray();
+        foreach (var seat in seats)
+        {
+            players.Add(Player(seat));
+        }
+
+        return Frame(BanCaWire.GameBoard, new JsonObject { ["st"] = Int(serverTime), ["rd"] = data, ["lu"] = players });
+    }
+
+    /// <summary>2003: a player sat down, told to those already seated (CC/r044/gfMainController.ts:399-401).</summary>
+    public static JsonObject PlayerEnter(BanCaSeatShown seat) => Frame(BanCaWire.GamePlayerEnter, Player(seat));
+
+    /// <summary>2008 <c>{staId}</c>: a seat emptied — told to everyone at the desk, the leaver too (gfMainController.ts:403-408).</summary>
+    public static JsonObject Exit(short seat) => Frame(BanCaWire.GameExit, new JsonObject { ["staId"] = Int(seat) });
+
+    /// <summary>2006: a BARE array of fish (CC/r044/gfMainController.ts:344-346; gfFishManager.ts:52-61).</summary>
+    public static JsonObject CreateFish(IReadOnlyList<BanCaFishShown> fish) =>
+        new() { ["requestId"] = Int(BanCaWire.GameCreateFish), ["content"] = Fish(fish) };
+
+    /// <summary>
+    /// 2022 <c>{pkd, lf, skd}</c>: a parade starts (docs §5.4); the fish of the screen flee, the parade's arrive 4 s after the
+    /// frame. Never a <c>buildTick</c>: on parade 3 it delays the row fish by 4 s (gfFishGroupHelper.ts:104-120).
+    /// </summary>
+    public static JsonObject ParadeStart(int paradeKind, IReadOnlyList<(long FishId, int Kind)> slots, int scene) =>
+        Frame(BanCaWire.GameParadeStart, new JsonObject { ["pkd"] = Int(paradeKind), ["lf"] = Slots(slots), ["skd"] = Int(scene) });
+
+    /// <summary>2028 <c>{skd}</c>: the parade is over (docs §5.4) — never a <c>pkd</c>, it would lock the freeze button.</summary>
+    public static JsonObject ChangeRound(int scene) => Frame(BanCaWire.GameChangeRound, new JsonObject { ["skd"] = Int(scene) });
+
+    /// <summary>2037 <c>{staId, wl}</c>: a seat's balance, absolute (docs §8.1).</summary>
+    public static JsonObject Wallet(short seat, long wallet) => Frame(BanCaWire.GameWallet, new JsonObject { ["staId"] = Int(seat), ["wl"] = Int(wallet) });
+
+    private static JsonObject Player(BanCaSeatShown seat) => new()
+    {
+        ["staId"] = Int(seat.Seat),
+        ["uid"] = Int(seat.PlayerId),
+        ["nn"] = seat.Name,
+        ["av"] = seat.Avatar,
+        ["wl"] = Int(seat.Wallet),
+        ["bmul"] = Int(seat.BulletLevel),
+        ["skInf"] = new JsonArray(),
+    };
+
+    private static JsonArray Fish(IReadOnlyList<BanCaFishShown> fish)
+    {
+        var list = new JsonArray();
+        foreach (var one in fish)
+        {
+            var points = new JsonArray();
+            foreach (var (x, y) in one.Points)
+            {
+                points.Add(new JsonObject { ["x"] = JsonValue.Create(x), ["y"] = JsonValue.Create(y) });
+            }
+
+            list.Add(new JsonObject
+            {
+                ["fid"] = Int(one.FishId),
+                ["fkd"] = Int(one.Kind),
+                ["bt"] = Int(one.BuildTick),
+                ["pos"] = points,
+                ["tf"] = Int(0),
+                ["etf"] = Int(0),
+            });
+        }
+
+        return list;
+    }
+
+    private static JsonArray Slots(IReadOnlyList<(long FishId, int Kind)> slots)
+    {
+        var list = new JsonArray();
+        foreach (var (fishId, kind) in slots)
+        {
+            list.Add(new JsonObject { ["fid"] = Int(fishId), ["fkd"] = Int(kind) });
+        }
+
+        return list;
+    }
 
     private static JsonObject Frame(int requestId, JsonObject content) => new() { ["requestId"] = Int(requestId), ["content"] = content };
 

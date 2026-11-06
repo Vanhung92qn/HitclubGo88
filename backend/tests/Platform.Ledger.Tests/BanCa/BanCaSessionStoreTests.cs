@@ -92,6 +92,32 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_desk_reads_its_seats_with_names_and_holds_and_its_catches_from_a_fish_on()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var desk = await world.DeskAsync(Ct);
+        var other = await world.DeskAsync(Ct);
+        var (first, sitting) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
+        var (second, leaving) = await world.OpenAsync(50_000, desk.Id, 2, Ct);
+        var (_, elsewhere) = await world.OpenAsync(Funds, other.Id, 0, Ct);
+        await world.WriteAsync(Batch(sitting, desk, 1, shots: [new(1, 100)]), Ct);
+        await world.WriteAsync(Batch(sitting, desk, 2, hits: [new(1, 10_005, Ten, 10)]), Ct);
+        await world.WriteAsync(Batch(elsewhere, other, 1, shots: [new(1, 100)]), Ct);
+        await world.WriteAsync(Batch(elsewhere, other, 2, hits: [new(1, 10_006, Ten, 10)]), Ct);
+
+        Assert.Equal(
+            [new BanCaSeatRow(sitting.SessionId, 0, first.Id, $"name{first.Id}", Funds - 100 + 1_000), new BanCaSeatRow(leaving.SessionId, 2, second.Id, $"name{second.Id}", 50_000)],
+            await world.Store.ReadSeatsAsync(desk.Id, Ct));
+        Assert.Equal([10_005L], await world.Store.ReadKillsAsync(desk.Id, 1, Ct));
+        Assert.Equal([10_005L], await world.Store.ReadKillsAsync(desk.Id, 10_005, Ct));
+        Assert.Empty(await world.Store.ReadKillsAsync(desk.Id, 10_006, Ct));
+
+        await world.Store.CloseAsync(leaving.SessionId, Ct);
+        Assert.Equal([sitting.SessionId], (await world.Store.ReadSeatsAsync(desk.Id, Ct)).Select(seat => seat.SessionId));
+    }
+
+    [Fact]
     public async Task The_rooms_read_as_the_database_holds_them()
     {
         await using var db = await fixture.CreateDatabaseAsync();

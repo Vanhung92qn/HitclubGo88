@@ -7,10 +7,12 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Games.BanCa;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
@@ -235,6 +237,101 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         Assert.Equal("wss://localhost/ws/banca", config[BanCaWire.ConfigKey]!.GetValue<string>());
     }
 
+    // -----------------------------------------------------------------------------------------------------------------
+    // The desk (plan step D)
+    // -----------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Two_players_sit_at_one_desk_see_each_other_hide_show_and_leave()
+    {
+        await using var host = await HostAsync();
+        var first = await host.SignUpAsync("bancagw11", "seated01");
+        var second = await host.SignUpAsync("bancagw12", "seated02");
+        await using var firstLobby = await host.ConnectAsync(Lobby(first.Tokens.AccessToken));
+        var firstTicket = await EnterAsync(firstLobby);
+        var deskId = await host.Db.ScalarAsync<long>($"SELECT desk_id FROM game.banca_session WHERE player_id = {first.PlayerId}");
+
+        await using var firstDesk = await host.ConnectAsync(firstTicket);
+        await firstDesk.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        var login = (await firstDesk.ReceiveUntilAsync(BanCaWire.GameLogin))["content"]!;
+        Assert.Equal(
+            $$"""{"staId":0,"dId":{{deskId}},"bc":[100,200,500,1000,2000,5000,10000,20000,50000,100000],"kind":1,"fs":[0.15,0.25],"tgt":5,"lItm":[],"toc":"VND","cr":1,"jpif":[0,0,0,0,0,0]}""",
+            Plain(login));
+        var board = (await firstDesk.ReceiveAsync())["content"]!;
+        Assert.InRange(board["st"]!.GetValue<long>(), DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeMilliseconds(), DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeMilliseconds());
+        Assert.Equal(-1, board["rd"]!["pkd"]!.GetValue<long>());
+        Assert.NotEmpty(board["rd"]!["lf"]!.AsArray());
+        Assert.Equal(
+            $$$"""[{"staId":0,"uid":{{{first.PlayerId}}},"nn":"seated01","av":"avatar_{{{(first.PlayerId % 20) + 1:00}}}","wl":{{{Grant}}},"bmul":0,"skInf":[]}]""",
+            Plain(board["lu"]!));
+
+        // The world goes on: fish arrive (every 0.7-1.7 s).
+        Assert.NotEmpty((await firstDesk.ReceiveUntilAsync(BanCaWire.GameCreateFish))["content"]!.AsArray());
+
+        // A second player enters: the first is told 2003 within a read of the desk (1 s); the second sees both seats.
+        await using var secondLobby = await host.ConnectAsync(Lobby(second.Tokens.AccessToken));
+        var secondTicket = await EnterAsync(secondLobby);
+        var entered = (await firstDesk.ReceiveUntilAsync(BanCaWire.GamePlayerEnter))["content"]!;
+        Assert.Equal(
+            $$$"""{"staId":1,"uid":{{{second.PlayerId}}},"nn":"seated02","av":"avatar_{{{(second.PlayerId % 20) + 1:00}}}","wl":{{{Grant}}},"bmul":100,"skInf":[]}""",
+            Plain(entered));
+        await using var secondDesk = await host.ConnectAsync(secondTicket);
+        await secondDesk.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        Assert.Equal(1, (await secondDesk.ReceiveUntilAsync(BanCaWire.GameLogin))["content"]!["staId"]!.GetValue<long>());
+        var seen = (await secondDesk.ReceiveAsync())["content"]!["lu"]!.AsArray();
+        Assert.Equal([(0L, 100L), (1L, 0L)], seen.Select(seat => (seat!["staId"]!.GetValue<long>(), seat["bmul"]!.GetValue<long>())));
+
+        // Hidden, then shown again: a full 2002.
+        await secondDesk.SendAsync(BanCaWire.GameHide, new JsonObject());
+        await secondDesk.SendAsync(BanCaWire.GameShowAgain, new JsonObject());
+        Assert.Equal(2, (await secondDesk.ReceiveUntilAsync(BanCaWire.GameBoard))["content"]!["lu"]!.AsArray().Count);
+
+        // The first leaves: both hear 2008 for seat 0, the session pays back.
+        await firstDesk.SendAsync(BanCaWire.GameExit, new JsonObject());
+        Assert.Equal("""{"staId":0}""", Plain((await firstDesk.ReceiveUntilAsync(BanCaWire.GameExit))["content"]!));
+        Assert.Equal("""{"staId":0}""", Plain((await secondDesk.ReceiveUntilAsync(BanCaWire.GameExit))["content"]!));
+        Assert.Equal($"2|{Grant}", await host.Db.ScalarAsync<string>($"SELECT concat_ws('|', status, cashed_out) FROM game.banca_session WHERE player_id = {first.PlayerId}"));
+        Assert.Equal(Grant, await host.MainAsync(first.PlayerId));
+    }
+
+    [Fact]
+    public async Task A_fish_caught_on_any_host_is_not_shown_to_whoever_sits_down_after()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("bancagw13", "catcher1");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        var ticket = await EnterAsync(lobby);
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var session = (await store.FindOpenAsync(player.PlayerId, Ct))!;
+        var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
+        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+        var worldNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - desk.WorldStartedAt.ToUnixTimeMilliseconds();
+
+        // A fish swimming now with long left, of a kind a plain hit catches; caught as the seat's batches would.
+        var fish = world.SwimmingAt(worldNow).First(spawn => spawn.EndMs - worldNow > 20_000 && FishKinds.Of(spawn.Kind).Role == FishRole.Fixed);
+        await store.WriteAsync(new BanCaBatch(session.Id, desk.Id, 1, [new BanCaShot(1, 100)], [], []), Ct);
+        var caught = await store.WriteAsync(new BanCaBatch(session.Id, desk.Id, 2, [], [new BanCaHit(1, fish.FishId, fish.Kind, FishKinds.Of(fish.Kind).Multiplier)], []), Ct);
+        Assert.Single(caught.Written!.Caught);
+
+        await using var seat = await host.ConnectAsync(ticket);
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await seat.ReceiveUntilAsync(BanCaWire.GameLogin);
+        var board = (await seat.ReceiveAsync())["content"]!;
+
+        var at = board["st"]!.GetValue<long>() - desk.WorldStartedAt.ToUnixTimeMilliseconds();
+        var shown = board["rd"]!["lf"]!.AsArray().Select(one => one!["fid"]!.GetValue<long>()).ToHashSet();
+        Assert.True(fish.AtMs <= at && at + 1_000 <= fish.EndMs, "the caught fish would still be swimming");
+        Assert.DoesNotContain(fish.FishId, shown);
+        Assert.Equal(world.SwimmingAt(at).Where(spawn => at + 1_000 <= spawn.EndMs && spawn.FishId != fish.FishId).Select(spawn => spawn.FishId).Order(), shown.Order());
+    }
+
+    /// <summary>1006 for room 1 on a lobby socket: the ticket of the new session.</summary>
+    private static async Task<string> EnterAsync(GfClient lobby)
+    {
+        await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "1" });
+        return (await lobby.ReceiveAsync())["content"]!["tok"]!.GetValue<string>();
+    }
+
     /// <summary>The lobby's subprotocol as the client builds it: encodeURIComponent(token + "|5|1|1|1") (CC/r044/gfMainController.ts:95).</summary>
     private static string Lobby(string accessToken) => Uri.EscapeDataString(accessToken + "|5|1|1|1");
 
@@ -342,6 +439,19 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
             while (!received.EndOfMessage);
 
             return WireCodec.DecodeMessagePack(buffer.AsMemory(0, length), 10_000)!.AsObject();
+        }
+
+        /// <summary>The next frame with this id; the world's frames in between (2006, 2022, 2028) are read past.</summary>
+        public async Task<JsonObject> ReceiveUntilAsync(int requestId)
+        {
+            while (true)
+            {
+                var frame = await ReceiveAsync();
+                if (frame["requestId"]!.GetValue<long>() == requestId)
+                {
+                    return frame;
+                }
+            }
         }
 
         public async Task ExpectClosedAsync()

@@ -36,6 +36,8 @@ public static class BanCaWire
     public const int GameCatchFish = 2007;
     public const int GameExit = 2008;
     public const int GameIdle = 2019;
+    public const int GameParadeStart = 2022;
+    public const int GameChangeRound = 2028;
     public const int GameError = 2029;
     public const int GameWallet = 2037;
     public const int GameShowAgain = 2038;

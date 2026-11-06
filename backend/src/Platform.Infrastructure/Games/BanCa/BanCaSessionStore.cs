@@ -975,6 +975,47 @@ public sealed partial class BanCaSessionStore(
             new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = ticketHash },
             cancellationToken);
 
+    /// <summary>The open sessions of a desk, by seat: whom its seats show (2002's <c>lu</c>, 2003) and what each holds.</summary>
+    public async Task<IReadOnlyList<BanCaSeatRow>> ReadSeatsAsync(long deskId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT s.id, s.seat, s.player_id, p.display_name, s.buy_in + s.top_ups - s.staked + s.won + s.refunded
+              FROM game.banca_session AS s
+              JOIN identity.player AS p ON p.id = s.player_id
+             WHERE s.desk_id = $1 AND s.status = 1
+             ORDER BY s.seat
+            """);
+        command.Parameters.Add(Bigint(deskId));
+        var seats = new List<BanCaSeatRow>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            seats.Add(new BanCaSeatRow(reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2), reader.GetString(3), reader.GetInt64(4)));
+        }
+
+        return seats;
+    }
+
+    /// <summary>
+    /// The fish of a desk caught from <paramref name="fromFishId"/> on — any host's catches: a desk reads those of its recent
+    /// phases (fish ids rise with the phases, docs §2.4), through the catches' key.
+    /// </summary>
+    public async Task<IReadOnlyList<long>> ReadKillsAsync(long deskId, long fromFishId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT fish_id FROM game.banca_kill WHERE desk_id = $1 AND fish_id >= $2");
+        command.Parameters.Add(Bigint(deskId));
+        command.Parameters.Add(Bigint(fromFishId));
+        var kills = new List<long>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            kills.Add(reader.GetInt64(0));
+        }
+
+        return kills;
+    }
+
     /// <summary>A session's bullets still in flight: what a host that takes the seat over must know of (docs/THIET-KE-BAN-CA.md §8).</summary>
     public async Task<IReadOnlyList<BanCaRefund>> ReadFlyingAsync(long sessionId, CancellationToken cancellationToken)
     {
