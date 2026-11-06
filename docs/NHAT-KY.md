@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — đọc đủ client, câu hỏi luật HT1–HT18 chờ chủ dự án (nhánh `game/bigslot`)
+
+- **Việc:** phase cuối của họ (Q1). Một agent đọc trọn client (19 tệp `BigCity…`, 3.212 dòng; prefab bằng JSON; 25 cặp ảnh nút chọn dòng bằng điểm ảnh),
+  so câu then chốt với `_reference_original_js/slot_haitac.js` (không lệch); phiên làn đọc bảy ảnh luật, cả bộ ảnh ký hiệu miễn phí, và kiểm lại tận mắt các
+  điểm quyết định. `HOP-DONG-SLOT-LON.md` §12 viết lại đủ (12.0–12.14: hai bảng trả, 25 dòng, bộ miễn phí, vòng thưởng, X2, tật client, chỗ server còn
+  thiếu); sửa §6 (dòng vòng thưởng Hải Tặc), §7 (Hải Tặc khoá lá, không nút đóng), §15. `THIET-KE-SLOT-LON.md` §18: HT1–HT18 kèm đề xuất, plan E1–E9
+  (V225, dấu `2026110619xxxx`) — **chờ chủ dự án duyệt**. Trước đó nhánh tua nhanh tới `main` `0c69771` (Avenger LIVE `894a8c9`).
+- **Phát hiện:**
+  - Client **không có gì** cho lượt miễn phí ngoài phép đếm `fss`: không cờ, không vị trí Wild dính (`playStickyWildFx` không ai gọi), không ×2, không tổng
+    chuỗi ⇒ Wild dính và ×2 chỉ hiện được qua `sbs` / `crd` / `mX` của từng lượt (HT8, HT9).
+  - Bộ miễn phí **cùng mã** 0–10, khác hình; ảnh mã 1, 9, 10 đều là cái tù và ⇒ bộ miễn phí là Wild + mã 1–8 theo bảng trả miễn phí (tù và tới 5000 ×), không
+    Jackpot / Free / Bonus trong chuỗi (HT7). Client tự chọn bộ theo ảnh nền của chính nó, không theo ô nào của server.
+  - Lớp phủ cột chỉ là hình, phủ **mọi** cột có mã 0, **không** phủ ở lượt miễn phí (trừ lượt cuối chuỗi); số Bonus (bộ cửa nhân) client đếm trên `sbs` thô
+    ⇒ gửi lưới đã phủ (HT3).
+  - 🔴 Ảnh luật và ảnh nút chọn dòng đánh số khác nhau ở dòng 1↔2 và 22↔23 (cùng tập 25 hình; đủ 25 dòng thì tiền như nhau) — HT2 đề xuất theo ảnh nút.
+  - Mã 2–8 đổi hình theo phòng (ba bộ), một bảng trả cho cả ba phòng. X2: client khoá cả 4 lá ngay khi gửi, không có nút đóng, không đếm trần (trần 3 là việc
+    của server).
+- **Cạm bẫy:** ba bản kia cho lượt miễn phí nhận cần gạt như lượt thường; với cột dính có thể không tồn tại lượt "không trúng gì" ⇒ auto thua sẽ làm kẹt
+  chuỗi — đề xuất lượt miễn phí Hải Tặc không nhận cần gạt (HT15). Bộ miễn phí trả rất cao (hai cột dính ⇒ mỗi lượt ≥ 20 × tổng cược) ⇒ RTP phải tính chính
+  xác cả chuỗi (xích Markov 8 trạng thái × 8 lượt), không trông vào mô phỏng.
+
+---
+
 ## 2026-11-07 — Lead gộp Avenger (Slot lớn, 218, V224) + sửa bài test Xì Dách — LIVE prod `894a8c9`, công tắc 218 đóng
 
 - **Yêu cầu của chủ dự án:** Avenger "Gộp + deploy"; mã lịch sử chơi của Avenger đổi "AV" → "AG" ("AV" là tiền tố ván Sun Phụng 506).
