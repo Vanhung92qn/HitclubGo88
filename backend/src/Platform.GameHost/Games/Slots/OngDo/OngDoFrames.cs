@@ -94,9 +94,11 @@ internal sealed class OngDoFrames : ICc30SlotFrames
     }
 
     /// <summary>
-    /// An open session as the join resumes it (OD:r001/Director9932.ts:39-44, FreeGameDirector9932.ts:37-66): the shape of its last
-    /// frame — the paid spin's if no free spin has played yet (<c>fg</c>, the free ribbon in <c>nxbro</c>), a free spin's otherwise
-    /// (<c>fRe</c>, the free ribbon in <c>bro</c>) — and every level's paid ribbon under <see cref="NormalBonusRolls"/>.
+    /// An open session as the join resumes it. The client's resume script (OD:r001/NormalGameWriter9932.ts:24-125) shows the paid spin
+    /// from <c>nMx</c> and <c>nLn</c>, enters the free game when <c>fRe</c> is above zero, on the last free spin's <c>fMx</c> if any;
+    /// the free game's director then flips the ribbon to <c>nxbro</c> if the frame has one, else to <c>bro</c> (FreeGameDirector9932.ts:37-66).
+    /// So: no free spin played yet, the paid ribbon in <c>bro</c> and the free one in <c>nxbro</c>; else the free ribbon in <c>bro</c>. And
+    /// every level's paid ribbon under <see cref="NormalBonusRolls"/> (Director9932.ts:39-44).
     /// </summary>
     public JsonObject Resume(Cc30OpenSession open, string userId)
     {
@@ -105,21 +107,31 @@ internal sealed class OngDoFrames : ICc30SlotFrames
         var bet = OngDoGame.Ladder.At(open.BetLevel, open.ExtraLevel) ?? throw new InvalidOperationException($"Session {open.SessionId} is of no bet of Ông Đồ.");
         var free = session.Free ?? throw new InvalidOperationException($"Open session {open.SessionId} plays no free game.");
         var frame = Head(open.PublicId, open.Version, null, bet.Id, finished: false, userId);
-        frame["mx"] = Names(session.Matrix);
+        frame["s"] = FreeState;
+        frame["nMx"] = Names(session.Matrix);
+        var paid = OngDoSymbols.Pays.Read([.. session.Matrix], 3, OngDoSymbols.Wild);
+        if (paid.Count > 0)
+        {
+            frame["nLn"] = Lines(paid, bet);
+        }
+
+        if (session.FreeMatrix is { } last)
+        {
+            frame["fMx"] = Names(last);
+        }
+
         frame["abro"] = AllRolls(session.Rolls);
         if (free.Played == 0)
         {
-            frame["s"] = NormalState;
             frame["bro"] = session.Rolls[open.BetLevel - 1].ToString();
-            frame["fg"] = free.Total;
             frame["nxbro"] = free.Roll.ToString();
         }
         else
         {
-            frame["s"] = FreeState;
             frame["bro"] = free.Roll.ToString();
-            Spins(frame, free, bet);
         }
+
+        Spins(frame, free, bet);
 
         if (open.Won > 0)
         {

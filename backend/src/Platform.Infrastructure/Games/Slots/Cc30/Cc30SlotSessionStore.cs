@@ -337,7 +337,7 @@ public sealed partial class Cc30SlotSessionStore(
         // open session: a session's last step writes its level's carry in its own transaction, which this one now sees committed.
         var carries = await ReadCarriesAsync(context.CreateCommand, order.PlayerId, order.GameId, cancellationToken).ConfigureAwait(false);
         var (levers, orderId) = IdentityOptions.RegistrationClosed(configuration)
-            ? await ReadLeversAsync(context, slot, bet, carries, order, cancellationToken).ConfigureAwait(false)
+            ? await ReadLeversAsync(context, slot, bet, order, cancellationToken).ConfigureAwait(false)
             : (Cc30SlotLevers.None, (long?)null);
         var step = slot.Spin(bet, carries, levers, random);
         if (step.Pop is { } pop && pools.All(pool => pool.Tier != pop.Tier))
@@ -407,7 +407,8 @@ public sealed partial class Cc30SlotSessionStore(
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (orderId is { } consumed)
+        // An order the spin left waiting (Ông Đồ's gold sent in) stays as it is, for the player's next paid spin it fits.
+        if (orderId is { } consumed && !step.OrderWaits)
         {
             await ConsumeOrderAsync(context, consumed, order.SessionId, cancellationToken).ConfigureAwait(false);
         }
@@ -433,7 +434,7 @@ public sealed partial class Cc30SlotSessionStore(
     /// <summary>The game's auto-lose and the order waiting for this player, locked: another spin of theirs waits to see it consumed.</summary>
     /// <returns>An order that does not fit this bet stays waiting for a spin it fits (<see cref="ICc30Slot.Fits"/>).</returns>
     private static async Task<(Cc30SlotLevers Levers, long? OrderId)> ReadLeversAsync(
-        LedgerTransactionContext context, ICc30Slot slot, CoinBet bet, Cc30SlotCarries carries, Cc30SpinOrder order, CancellationToken cancellationToken)
+        LedgerTransactionContext context, ICc30Slot slot, CoinBet bet, Cc30SpinOrder order, CancellationToken cancellationToken)
     {
         int autoLoseBp;
         await using (var lever = context.CreateCommand("SELECT l.auto_lose_bp FROM game.cc30_slot_lever AS l WHERE l.game_id = $1"))
@@ -458,7 +459,7 @@ public sealed partial class Cc30SlotSessionStore(
         }
 
         var waiting = new Cc30SlotOrder(reader.GetInt16(1), reader.IsDBNull(2) ? null : (JackpotTier)reader.GetInt16(2));
-        return slot.Fits(waiting, bet, carries)
+        return slot.Fits(waiting, bet)
             ? (new Cc30SlotLevers(waiting, autoLoseBp), reader.GetInt64(0))
             : (new Cc30SlotLevers(null, autoLoseBp), null);
     }

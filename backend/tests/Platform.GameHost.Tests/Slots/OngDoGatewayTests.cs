@@ -84,7 +84,9 @@ public sealed class OngDoGatewayTests(PostgresFixture fixture)
         await using var second = await host.ConnectAsync(token);
         var again = await JoinAsync(second, token);
         var resumed = again[userId]!.AsObject();
-        Assert.Equal(("F", 1, free), (resumed["isF"]!.GetValue<string>(), resumed["s"]!.GetValue<int>(), resumed["nxbro"]!.GetValue<string>()));
+        Assert.Equal(("F", 2, free), (resumed["isF"]!.GetValue<string>(), resumed["s"]!.GetValue<int>(), resumed["nxbro"]!.GetValue<string>()));
+        Assert.True(resumed["fRe"]!.GetValue<int>() >= 10);
+        Assert.Equal(15, resumed["nMx"]!.AsArray().Count);
         var carried = await CarriedAsync(host, player.PlayerId, 1);
         Assert.StartsWith($"10:{carried},", resumed[OngDoFrames.NormalBonusRolls]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal(resumed["abro"]!.GetValue<string>(), resumed[OngDoFrames.NormalBonusRolls]!.GetValue<string>());

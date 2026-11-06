@@ -34,7 +34,7 @@ public sealed class OngDoRecordedTests
         Assert.Null(step.Next);                                                            // isF "T"
         Assert.Null(shown.NextRoll);
         Assert.Equal(OutcomeSource.Drawn, step.Source);
-        Assert.Equal(new OngDoCarry(shown.Spin.Roll, null), OngDoGame.CarryOf(Carries((7, null), step), 7));
+        Assert.Equal(new OngDoCarry(shown.Spin.Roll), OngDoGame.CarryOf(Carries((7, null), step), 7));
         // abro: the level played as bro, every other as it was — here, as a level never played starts.
         Assert.Equal("F;T100;X200;Y500;Z200;U200;Z100", shown.After.Rolls[6].ToString());
         Assert.All(shown.After.Rolls.Where((_, at) => at != 6), roll => Assert.Equal("X100;T100;T100;U100;U100;U100;U300", roll.ToString()));
@@ -144,7 +144,7 @@ public sealed class OngDoRecordedTests
             {
                 Assert.Equal("H;T100;Z100;Y100;Y100;Z100;Z200", shown.NextRoll!.ToString()); // nxbro: the level's fresh ribbon
                 Assert.Equal(shown.NextRoll, shown.After.Rolls[7]);                           // abro "80"
-                Assert.Equal(new OngDoCarry(shown.NextRoll, null), OngDoGame.CarryOf(Carries((8, null), step), 8));
+                Assert.Equal(new OngDoCarry(shown.NextRoll), OngDoGame.CarryOf(Carries((8, null), step), 8));
             }
             else
             {
@@ -194,7 +194,7 @@ public sealed class OngDoRecordedTests
         var carries = new Dictionary<int, string>();
         if (level.Roll is { } roll)
         {
-            carries[level.Level] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(roll), null));
+            carries[level.Level] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(roll)));
         }
 
         if (step?.Carry is { } carry)

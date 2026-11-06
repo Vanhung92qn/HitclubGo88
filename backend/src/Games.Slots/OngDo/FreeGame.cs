@@ -114,13 +114,15 @@ public static class FreeGame
         var spin = OngDoSpin.Read(matrix, game.Roll.Slide(entering), free: true);
         var played = game.Played + 1;
         var plan = game.Plan;
-        if (plan is not null && plan.Spin == played)
+        if (plan is not null && plan.Spin == played && spin.Jackpot != plan.Tier)
         {
-            if (spin.Jackpot != plan.Tier)
-            {
-                throw new InvalidOperationException($"Free spin {played} was to pop {plan.Tier}; its cells gather {spin.Jackpot?.ToString() ?? "nothing"}.");
-            }
+            throw new InvalidOperationException($"Free spin {played} was to pop {plan.Tier}; its cells gather {spin.Jackpot?.ToString() ?? "nothing"}.");
+        }
 
+        // Popped: at its spin, or earlier as drawn — the order wanted it once, so the rest of the plan goes. The cells it was still to
+        // send in are drawn instead: nobody has seen them.
+        if (plan is not null && spin.Jackpot == plan.Tier)
+        {
             plan = null;
         }
 

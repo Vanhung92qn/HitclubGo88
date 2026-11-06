@@ -38,17 +38,17 @@ public sealed class OngDoFramesTests
         var bet = OngDoGame.Ladder.Of(paid["bId"]!.GetValue<string>())!.Value;
         var carries = new Dictionary<int, string>
         {
-            [8] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(OngDoRecording.Eighty), null)),
+            [8] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(OngDoRecording.Eighty))),
         };
         if (session == 0)
         {
-            carries[7] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(OngDoRecording.Seventy), null));
+            carries[7] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(OngDoRecording.Seventy)));
         }
         else
         {
             // Session 0 left "70" so; session 1 left "80" as session 2 found it.
-            carries[7] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("F;T100;X200;Y500;Z200;U200;Z100"), null));
-            carries[8] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(session == 1 ? OngDoRecording.Eighty : "T100;X200;Y100;Z200;G;Z100;T200"), null));
+            carries[7] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("F;T100;X200;Y500;Z200;U200;Z100")));
+            carries[8] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(session == 1 ? OngDoRecording.Eighty : "T100;X200;Y100;Z200;G;Z100;T200")));
         }
 
         var random = new Exactly(OngDoRecording.PaidDraws(paid));
@@ -81,7 +81,7 @@ public sealed class OngDoFramesTests
     [Fact]
     public void The_join_offers_the_totals_and_every_levels_ribbon()
     {
-        var carries = new Cc30SlotCarries(new Dictionary<int, string> { [3] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("F;T100;X200;Y500;Z200;U200;Z100"), null)) });
+        var carries = new Cc30SlotCarries(new Dictionary<int, string> { [3] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("F;T100;X200;Y500;Z200;U200;Z100"))) });
         var extend = Frames.Extend(carries);
 
         // Config9932.ts:28-37 BETS by their totals; no eb (EXTRA_BETS {0: 1} stays the client's).
@@ -101,15 +101,19 @@ public sealed class OngDoFramesTests
         // Session 2: the paid spin that opens the free game, then its first free spin.
         var recorded = OngDoRecording.Sessions[2];
         var bet = OngDoGame.Ladder.Of("80")!.Value;
-        var carries = new Cc30SlotCarries(new Dictionary<int, string> { [8] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("T100;X200;Y100;Z200;G;Z100;T200"), null)) });
+        var carries = new Cc30SlotCarries(new Dictionary<int, string> { [8] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("T100;X200;Y100;Z200;G;Z100;T200"))) });
         var opened = Game.Spin(bet, carries, Cc30SlotLevers.None, new Exactly(OngDoRecording.PaidDraws(recorded[0])));
 
-        // Resumed before any free spin: the paid spin's shape — fg, the free ribbon in nxbro, the paid one in bro.
+        // Resumed before any free spin: the paid spin's cells (nMx), every free spin still to play (fRe, which the client's resume script
+        // needs to enter the free game: NormalGameWriter9932.ts:24-125), the free ribbon in nxbro to flip to, the paid one in bro.
         var atOnce = Frames.Resume(new Cc30OpenSession(1, Guid.NewGuid(), 8, 0, 1, PlayCommand.FreeSpin, opened.State, 0), OngDoRecording.UserId);
-        Assert.Equal((1, 10, "Z1000;Y400;Z500;G;Z400;T500;X400", "X200;Y100;Z200;G;Z100;T200;X100"),
-            (atOnce["s"]!.GetValue<int>(), atOnce["fg"]!.GetValue<int>(), atOnce["nxbro"]!.GetValue<string>(), atOnce["bro"]!.GetValue<string>()));
-        Assert.Equal(recorded[0]["mx"]!.ToJsonString(), atOnce["mx"]!.ToJsonString());
-        Assert.Null(atOnce["fRe"]);
+        Assert.Equal((2, 10, 10, "Z1000;Y400;Z500;G;Z400;T500;X400", "X200;Y100;Z200;G;Z100;T200;X100"),
+            (atOnce["s"]!.GetValue<int>(), atOnce["fRe"]!.GetValue<int>(), atOnce["fta"]!.GetValue<int>(), atOnce["nxbro"]!.GetValue<string>(), atOnce["bro"]!.GetValue<string>()));
+        Assert.Equal(recorded[0]["mx"]!.ToJsonString(), atOnce["nMx"]!.ToJsonString());
+        Assert.Null(atOnce["fMx"]);
+        Assert.Null(atOnce["nLn"]);
+        Assert.Null(atOnce["mx"]);
+        Assert.Null(atOnce["fg"]);
         Assert.Null(atOnce["cId"]);
 
         var first = OngDoGame.Played(OngDoGame.Read(opened.State), FreeGame.Play(OngDoGame.Read(opened.State).Free!, BonusCell.Parse("V1000"), OngDoRecording.Matrix(recorded[1])), new Exactly([]));
@@ -117,6 +121,8 @@ public sealed class OngDoFramesTests
         Assert.Equal((2, 9, 10, 12_000_000L, 12_000_000L, "Y400;Z500;G;Z400;T500;X400;V1000"),
             (midway["s"]!.GetValue<int>(), midway["fRe"]!.GetValue<int>(), midway["fta"]!.GetValue<int>(), midway["fa"]!.GetValue<long>(), midway["wat"]!.GetValue<long>(), midway["bro"]!.GetValue<string>()));
         Assert.Null(midway["nxbro"]);
+        Assert.Equal(recorded[0]["mx"]!.ToJsonString(), midway["nMx"]!.ToJsonString());    // the paid spin's, still
+        Assert.Equal(recorded[1]["mx"]!.ToJsonString(), midway["fMx"]!.ToJsonString());    // the last free spin's
 
         // The long key, every level as abro: what the client keeps of every level on a resume (Director9932.ts:40-44).
         foreach (var frame in new[] { atOnce, midway })
@@ -134,7 +140,7 @@ public sealed class OngDoFramesTests
     {
         var recorded = OngDoRecording.Sessions[1];
         var bet = OngDoGame.Ladder.Of("80")!.Value;
-        var carries = new Cc30SlotCarries(new Dictionary<int, string> { [8] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(OngDoRecording.Eighty), null)) });
+        var carries = new Cc30SlotCarries(new Dictionary<int, string> { [8] = OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(OngDoRecording.Eighty))) });
         var step = Game.Spin(bet, carries, Cc30SlotLevers.None, new Exactly(OngDoRecording.PaidDraws(recorded[0])));
         var played = Played(bet, recorded[0], step, 1, step.Won, 0);
         var session = new Cc30SessionRecord(played.PublicId, OngDoGame.Gid, bet.TotalBet, step.Won, true, [played]);

@@ -581,14 +581,19 @@ nhẹ; chuỗi Markov tính đúng điều đó.
 
 **Lệnh admin** (OD6, cách A). `OngDoOrders`: `FreeGame` = 1 (tầng null · MAJOR · GRAND), `Nothing` = 2; trang admin hiện bốn lựa chọn.
 - Ô 2, 4, 6 của dải trước lượt (sẽ trôi lên cột 1, 3, 5) có ô vàng ⇒ Scatter ép ở một cột đó (rút đều) ngay lượt này; các cột khác rút như thường.
-- Không có ô vàng nào như thế ⇒ ô vào dải ở lượt này là ô vàng (Phúc / An / Khang rút đều), nằm ở ô 6 ẩn, chưa ai thấy. Mức ghi `Primed` vào dải
-  mang sang.
-  - Lượt trả tiền **kế tiếp của chính mức đó** trôi ô vàng lên cột 5 và ép Scatter ở cột 5, trước mọi lệnh và auto thua.
-  - Trong lúc đó lệnh mới chờ (`Fits` = false). Người chơi đổi mức thì lời hứa nằm chờ ở mức cũ.
+- Không có ô vàng nào như thế ⇒ ô vào dải ở lượt này là ô vàng (Phúc / An / Khang rút đều), nằm ở ô 6 ẩn, chưa ai thấy. Lệnh **vẫn chờ**
+  (`Cc30SlotStep.OrderWaits`: kho phiên không tiêu nó). Dải không giữ gì của lệnh.
+  - Lượt trả tiền kế tiếp của mức đó gặp ô vàng ở ô 6 (sắp lên cột 5) ⇒ ép Scatter ở cột 5, vào vòng, lệnh "Đã áp" cho phiên đó. Lệnh đi trước auto thua.
+  - Lệnh chờ hiện trên trang admin như mọi lệnh: hủy được, đặt lệnh mới thì thay nó. Hủy rồi thì ô vàng chỉ là một ô như mọi ô: lượt sau rút như thường.
+  - Lệnh áp cho lượt trả tiền kế tiếp của người chơi, ở mức nào cũng vậy. Đổi mức giữa chừng thì mức mới cũng nhận một ô vàng ẩn; quay lại mức cũ thì
+    lượt đó ăn ô vàng đã gửi. Mỗi lệnh gửi nhiều nhất một ô vàng vào mỗi mức.
+  - Bản đầu giữ "lời hứa" trong dải (`Primed`): lượt kế của mức mở vòng kể cả khi lệnh đã hết hiệu lực (cổng phòng thí nghiệm đóng), và admin không thấy,
+    không hủy được. Vòng soát (bước K) bỏ nó.
 - Lệnh có hũ (`FreeGame.OpenWith`):
   - Rút dải miễn phí mới như thường, rồi rút lượt nổ (1–10), các cột (4 cột cho GRAND, 3 cho MAJOR, rút đều), hoán vị chữ, rồi xu từng chữ.
   - Chữ rơi vào dải mới thì thay ô đó trước khi gửi; chữ còn lại vào dải đúng lượt nó tới (ô 6 ẩn). Ở lượt nổ, Scatter ép ở các cột đó.
   - Không ô nào đã gửi bị đổi: bài `A_jackpot_order_pops_in_its_free_game_changing_no_cell_the_player_saw` (200 hạt × 2 tầng).
+  - Hũ đó nổ sớm hơn lượt định trước (do rút) ⇒ bỏ phần còn lại của kế hoạch: không ép Scatter, không gửi chữ nữa. Lệnh muốn hũ nổ một lần.
 - `Nothing` và auto thua: ô vào dải rút một lần; cuộn rút lại tới khi không thắng dòng nào và không Scatter ở cột mở.
 - Lượt gieo ô vàng và lượt ép đều ghi nguồn `Forced`.
 

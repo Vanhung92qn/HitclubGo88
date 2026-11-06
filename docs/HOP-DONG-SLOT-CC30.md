@@ -261,6 +261,10 @@ phí). Có phiên dở thì client khoá đổi mức cược và nút quay thư
 - ⇒ Server **phải đẩy số dư** sau mỗi giao dịch của phiên; không đẩy thì nhãn ví đứng ở "số dư − tổng cược", thiếu tiền thắng. Đẩy sớm không lộ
   kết quả (nhãn đang tạm dừng). Khác Mini Slot: `LedgerBalancePublisher` cố ý **bỏ** tham chiếu 15 (`backend/src/Platform.Infrastructure/Outbox/
   LedgerBalancePublisher.cs:43`).
+- Lượt trả tiền trúng **đúng bằng** tổng cược không để bút toán nào trên ví (sổ cái gộp theo tài khoản, bỏ phần ròng 0 — `PostingRules.Normalize`)
+  ⇒ không có gì lên bus ⇒ nhãn đứng ở "số dư − tổng cược" (e2e Ông Đồ bước J bắt được). Vì vậy ghế slot cc30 **tự gửi** `wallet-updated` cho socket
+  của nó khi phiên xong (`Cc30Session.TellWalletAsync`, sau khung `isF`), kể cả cùng `version` đã gửi: client nhận `version` bằng bản đang có
+  (`_restored_scripts/_chunks_common/game-network.ts:611`, `version <= mới`).
 - Khung không mang số dư ở chế độ thật (TDATA có `wallet` chỉ vì chơi thử).
 
 ### 11.5 Lỗi — `error-pushed`
@@ -545,9 +549,15 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 - `exD.ed` (`eData`) = **chuỗi `abro` của mọi mức** (`OD:r001/Director9932.ts:36-48`). 🔴 Không thêm đoạn `#bw:…`: ODDS:91-109 cắt theo `,` rồi `:`
   ⇒ đoạn lạ làm hỏng dải mức 8; không có `bw` thì client giữ ngưỡng thắng lớn mặc định (`cc-common/…/r011/Director.ts:342-356`).
 - `jp` lúc vào: đối tượng 16 khoá (§3).
-- Phiên dở (`<userId>`): khung cuối của phiên + khoá **dài** `normalBonusRolls` = dải thường của mức (`OD:r001/Director9932.ts:40-44`; MKM chỉ có
-  `nbro`→`normalBonusRoll`, số ít). Vào lại giữa vòng miễn phí: client vào chế độ miễn phí với `fRe` (hoặc `fg` khi dở ngay sau khung vào) và
-  lật dải sang `nxbro` / `bro` (`OD:r001/FreeGameDirector9932.ts:37-66`).
+- Phiên dở (`<userId>`): **không** phải khung cuối. Kịch bản nối lại (`OD:r001/NormalGameWriter9932.ts:24-125`) đọc các tên dài của MKM
+  (`cc-common/…/r011/MsgKeyMapping.ts:47-103`):
+  - `nMx` → `normalGameMatrix` (cuộn của lượt trả tiền), `nLn` → `normalGamePaylines` (dòng thắng của nó, nếu có), `fMx` → `freeGameMatrix`
+    (cuộn của lượt miễn phí cuối, nếu đã quay);
+  - `fRe` → `freeGameRemain` > 0 thì vào vòng miễn phí, kể cả khi chưa quay lượt nào; `s` = 2, cùng `fta`, `fa`, `wat`. Gửi khung `fg` như khung
+    vào vòng thì không có `nMx`: client đổi `undefined` thành cuộn và vỡ (e2e bước J bắt được);
+  - dải: chưa quay lượt miễn phí nào thì `bro` = dải thường, `nxbro` = dải miễn phí; đã quay thì `bro` = dải miễn phí. Client lật dải sang `nxbro`
+    nếu có, không thì `bro` (`OD:r001/FreeGameDirector9932.ts:37-66`);
+  - `abro` và khoá **dài** `normalBonusRolls` = dải thường của mọi mức (`OD:r001/Director9932.ts:40-44`; MKM chỉ có `nbro`→`normalBonusRoll`, số ít).
 - Chơi thử: `TRIAL_BET "7"`, ví 200 tr, dải `DEFAULT_TRIAL_BONUSROLL`, hũ `DEFAULT_TRIAL_JACKPOT` (ODCFG:44-64, 193); client tự phát 3 phiên ODT rồi
   gửi `ngt`… như Na Tra (§12); về thật thì client trả lại dải thật đã cất (`OD:r000/UIManager9932.ts:88-124`).
 - Sảnh: icon Ông Đồ bật sẵn (`deploy/client/available-games.json:41`).

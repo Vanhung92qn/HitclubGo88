@@ -43,7 +43,12 @@ public sealed record Cc30SlotLevers(Cc30SlotOrder? Order, int AutoLoseBp)
 /// What the player carries of the session's bet level after this step (<see cref="Cc30SlotCarries"/>), the version's own JSON the
 /// store keeps in the step's own transaction; null when the step leaves it as it was, and always for a version that carries nothing.
 /// </param>
-public sealed record Cc30SlotStep(long Won, JackpotPop? Pop, PlayCommand? Next, string State, string Shown, OutcomeSource Source, string? Carry = null);
+/// <param name="OrderWaits">
+/// A paid spin that was given an order and did not finish it: the order stays waiting, for the player's next paid spin it fits. Ông Đồ's
+/// free game sends a gold in unseen when none is there to take (docs/THIET-KE-SLOT-CC30.md §16.5); the spin of the level after takes it.
+/// </param>
+public sealed record Cc30SlotStep(
+    long Won, JackpotPop? Pop, PlayCommand? Next, string State, string Shown, OutcomeSource Source, string? Carry = null, bool OrderWaits = false);
 
 /// <summary>
 /// What a player carries of a version from one session to the next, by bet level (docs/THIET-KE-SLOT-CC30.md §16.3): Ông Đồ's
@@ -93,14 +98,13 @@ public interface ICc30Slot
     /// </summary>
     Cc30SlotCarries TrialCarries { get; }
 
-    /// <summary>
-    /// Whether an order can be laid on a paid spin of this bet, by a player who carries this. One that cannot waits for a spin it fits.
-    /// </summary>
-    bool Fits(Cc30SlotOrder order, CoinBet bet, Cc30SlotCarries carries);
+    /// <summary>Whether an order can be laid on a paid spin of this bet. One that cannot waits for a spin it fits.</summary>
+    bool Fits(Cc30SlotOrder order, CoinBet bet);
 
     /// <summary>
     /// The paid spin that opens a session, by a player who carries this of the version: every level's, read in the spin's transaction
-    /// (a frame may tell them all). An order in the levers must fit the bet and the carries (<see cref="Fits"/>).
+    /// (a frame may tell them all). An order in the levers must fit the bet (<see cref="Fits"/>); the step says whether it finished it
+    /// (<see cref="Cc30SlotStep.OrderWaits"/>).
     /// </summary>
     Cc30SlotStep Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random);
 

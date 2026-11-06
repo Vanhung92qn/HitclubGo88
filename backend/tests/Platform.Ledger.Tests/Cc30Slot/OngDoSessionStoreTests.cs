@@ -54,40 +54,63 @@ public sealed class OngDoSessionStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task An_order_plants_a_gold_unseen_and_the_levels_next_spin_opens_the_free_game_it_promised()
+    public async Task An_order_with_no_gold_to_take_sends_one_in_unseen_and_waits_for_the_spin_that_takes_it()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: OngDoGame.Gid);
         var player = await world.Players.PlayerAsync(Funds, Ct);
 
-        // A level never played starts with no gold: the order sends one in, at cell 6, and the level owes the free game.
+        // A level never played starts with no gold: the order sends one in, at cell 6, and stays waiting — where the operator sees it,
+        // and may cancel it — for the next spin.
         await world.OrderAsync(player, OngDoOrders.FreeGame, JackpotTier.Major);
         var planted = await world.SpinAsync(player, "10", Ct);
         Assert.True(planted.Finished);
-        var owing = OngDoGame.CarryOf(await CarriesAsync(db, player.Id), 1);
-        Assert.Equal(new OngDoPrimed(JackpotTier.Major), owing.Primed);
-        Assert.True(owing.Roll[BonusRoll.Length - 1].IsGold);
-        Assert.Equal($"2:{planted.SessionId}", await db.ScalarAsync<string>($"SELECT status || ':' || applied_session_id FROM game.cc30_slot_force WHERE player_id = {player.Id}"));
+        Assert.True(OngDoGame.CarryOf(await CarriesAsync(db, player.Id), 1).Roll[BonusRoll.Length - 1].IsGold);
+        Assert.Equal(2, await db.ScalarAsync<short>($"SELECT outcome_from FROM game.cc30_slot_session WHERE id = {planted.SessionId}"));
+        Assert.Equal("1:", await db.ScalarAsync<string>($"SELECT status || ':' || coalesce(applied_session_id::text, '') FROM game.cc30_slot_force WHERE player_id = {player.Id}"));
 
-        // An order placed now waits: the level's next spin keeps the promise first.
-        await world.OrderAsync(player, OngDoOrders.Nothing, null);
+        // The level's next spin takes the gold over reel 5: the order is applied to the session it opens.
         var opened = await world.SpinAsync(player, "10", Ct);
         Assert.False(opened.Finished);
         Assert.Contains(OngDoGame.ReadShown(opened.Shown).Spin.Taken, taken => taken.Reel == 5 && taken.Cell.IsGold);
         Assert.Equal(2, await db.ScalarAsync<short>($"SELECT outcome_from FROM game.cc30_slot_session WHERE id = {opened.SessionId}"));
-        Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_force WHERE player_id = {player.Id} AND status = 1"));
-        Assert.Null(OngDoGame.CarryOf(await CarriesAsync(db, player.Id), 1).Primed);
+        Assert.Equal($"2:{opened.SessionId}", await db.ScalarAsync<string>($"SELECT status || ':' || applied_session_id FROM game.cc30_slot_force WHERE player_id = {player.Id}"));
 
-        // Its free game pops Hũ Lộc of the level (a free spin may pop one more as drawn), which goes back to its seed.
+        // Its free game pops Hũ Lộc of the level, which goes back to its seed.
         var steps = await world.PlayOutAsync(player, 0, Ct);
         var seed = OngDoGame.Pools.Seed(JackpotTier.Major, OngDoGame.Ladder.Of("10")!.Value);
         Assert.Contains(steps, step => step.JackpotTier == JackpotTier.Major && step.JackpotWon >= seed);
         Assert.Equal(seed, await world.PoolAsync(1, JackpotTier.Major, Ct));
+        await world.AssertBooksBalanceAsync();
+    }
 
-        // The order that waited lays on the spin after: it pays nothing and takes nothing.
-        var blank = await world.SpinAsync(player, "10", Ct);
-        Assert.Equal((true, 0L), (blank.Finished, blank.Paid));
-        Assert.Equal(0, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_force WHERE player_id = {player.Id} AND status = 1"));
+    [Fact]
+    public async Task An_order_cancelled_once_its_gold_is_in_leaves_the_gold_to_the_draw()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: OngDoGame.Gid);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.OrderAsync(player, OngDoOrders.FreeGame, JackpotTier.Grand);
+        var planted = await world.SpinAsync(player, "10", Ct);
+        var sent = OngDoGame.CarryOf(await CarriesAsync(db, player.Id), 1).Roll;
+        Assert.True(sent[BonusRoll.Length - 1].IsGold);
+
+        // Cancelled as the admin page cancels it (V282 admin_cancel_cc30_slot_orders): nothing of it is left to play.
+        await using (var cancel = db.Admin.CreateCommand($"UPDATE game.cc30_slot_force SET status = 3 WHERE player_id = {player.Id} AND status = 1"))
+        {
+            Assert.Equal(1, await cancel.ExecuteNonQueryAsync(Ct));
+        }
+
+        var next = await world.SpinAsync(player, "10", Ct);
+        Assert.Equal(1, await db.ScalarAsync<short>($"SELECT outcome_from FROM game.cc30_slot_session WHERE id = {next.SessionId}"));
+        AssertSlid(sent, OngDoGame.ReadShown(next.Shown).Spin.Roll);
+        Assert.Equal("3:", await db.ScalarAsync<string>($"SELECT status || ':' || coalesce(applied_session_id::text, '') FROM game.cc30_slot_force WHERE player_id = {player.Id}"));
+        Assert.NotEqual(planted.SessionId, next.SessionId);
+        if (!next.Finished)
+        {
+            await world.PlayOutAsync(player, 0, Ct);
+        }
+
         await world.AssertBooksBalanceAsync();
     }
 

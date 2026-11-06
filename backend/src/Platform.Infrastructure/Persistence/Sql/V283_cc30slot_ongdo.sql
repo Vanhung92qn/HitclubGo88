@@ -4,8 +4,9 @@
 -- The family's tables carry it as they are (V280): a session is a paid spin and the free spins it opens. New here:
 --   * its 16 jackpots (Hũ Lộc MAJOR, Hũ Tài GRAND of each of its eight bets) and its switch CLOSED, served by each player's session;
 --   * what a player carries of a version from one session to the next, by bet level: Ông Đồ's ribbon of seven cells, which only
---     that level's spins slide, and what its next spin owes an operator's order (OD6). Written by the runtime role in the step's
---     own database transaction (Cc30SlotSessionStore), never money, never taken by the compaction;
+--     that level's spins slide. Written by the runtime role in the step's own database transaction (Cc30SlotSessionStore), never
+--     money, never taken by the compaction. An operator's order keeps nothing in it: one that sent a gold in waits in
+--     game.cc30_slot_force, as any order, for the spin that takes it (OD6);
 --   * a session of extra level 0: Ông Đồ's one extra level is keyed 0 (EXTRA_BETS {0: 1}, Config9932.ts:38-41);
 --   * OD9 (the lead's L3 of Na Tra's review, docs/NHAT-KY.md 2026-11-06): an operator's order leaves waiting once - applied or
 --     cancelled - and what it orders never changes as it does; applied or cancelled, it never changes again. Until now only the

@@ -154,12 +154,14 @@ public sealed class OngDoRulesTests
         var carries = Cc30SlotCarries.None;
         for (var round = 0; round < 3; round++)
         {
-            // An order opens a free game: at once, or at the level's next spin.
-            var step = Game.Spin(Top, carries, new Cc30SlotLevers(new Cc30SlotOrder(OngDoOrders.FreeGame, null), 0), random);
+            // An order opens a free game: at once, or — still waiting, as the store leaves it — at the level's next spin.
+            var order = new Cc30SlotLevers(new Cc30SlotOrder(OngDoOrders.FreeGame, null), 0);
+            var step = Game.Spin(Top, carries, order, random);
             carries = With(carries, 8, step.Carry!);
             if (step.Next is null)
             {
-                step = Game.Spin(Top, carries, Cc30SlotLevers.None, random);
+                Assert.True(step.OrderWaits);
+                step = Game.Spin(Top, carries, order, random);
                 carries = With(carries, 8, step.Carry!);
             }
 
@@ -223,7 +225,7 @@ public sealed class OngDoRulesTests
     public void An_order_takes_a_gold_already_seen_at_once()
     {
         // Cell 4 is a gold: it slides over reel 3, whose Scatter takes it.
-        var carries = With(Cc30SlotCarries.None, 8, OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("X100;T100;U100;V100;G;Y100;Z100"), null)));
+        var carries = With(Cc30SlotCarries.None, 8, OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("X100;T100;U100;V100;G;Y100;Z100"))));
         foreach (var seed in Enumerable.Range(1, 20))
         {
             var step = Game.Spin(Top, carries, new Cc30SlotLevers(new Cc30SlotOrder(OngDoOrders.FreeGame, null), 0), new Xoshiro((ulong)seed));
@@ -232,19 +234,19 @@ public sealed class OngDoRulesTests
             Assert.Contains(new TakenCell(3, BonusCell.Parse("G")), shown.Spin.Taken);
             Assert.Equal(PlayCommand.FreeSpin, step.Next);
             Assert.Equal(OutcomeSource.Forced, step.Source);
-            Assert.Null(OngDoGame.CarryOf(With(carries, 8, step.Carry!), 8).Primed);
+            Assert.False(step.OrderWaits);                                                  // taken at once: the order is done
         }
     }
 
     [Fact]
-    public void With_no_gold_to_take_an_order_sends_one_in_unseen_and_the_next_spin_takes_it()
+    public void With_no_gold_to_take_an_order_sends_one_in_unseen_and_waits_for_the_spin_that_takes_it()
     {
         // Cells 2, 4 and 6 are words: nothing a Scatter of the next spin could take opens a free game.
         var before = BonusRoll.Parse("X100;G;T100;F;U100;H;V100");
-        var carries = With(Cc30SlotCarries.None, 8, OngDoGame.Write(new OngDoCarry(before, null)));
+        var carries = With(Cc30SlotCarries.None, 8, OngDoGame.Write(new OngDoCarry(before)));
         var random = new Xoshiro(4180);
-        var order = new Cc30SlotLevers(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Major), 0);
-        var first = Game.Spin(Top, carries, order, random);
+        var order = new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Major);
+        var first = Game.Spin(Top, carries, new Cc30SlotLevers(order, 0), random);
         var planted = OngDoGame.ReadShown(first.Shown);
 
         AssertSlid(before, planted.Spin.Roll);                                       // only the slide: the gold enters unseen at cell 6
@@ -252,23 +254,60 @@ public sealed class OngDoRulesTests
         Assert.Equal(0, planted.Spin.Golds);
         Assert.Null(first.Next);
         Assert.Equal(OutcomeSource.Forced, first.Source);
+        Assert.True(first.OrderWaits);                                                // not done: it waits, as any order, where the operator sees it
         carries = With(carries, 8, first.Carry!);
-        Assert.Equal(new OngDoPrimed(JackpotTier.Major), OngDoGame.CarryOf(carries, 8).Primed);
 
-        // The level owes it now: no order lays on its next spin, every other level takes them.
-        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.Nothing, null), Top, carries));
-        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.Nothing, null), OngDoGame.Ladder.Of("70")!.Value, carries));
-        Assert.Throws<InvalidOperationException>(() => Game.Spin(Top, carries, new Cc30SlotLevers(new Cc30SlotOrder(OngDoOrders.Nothing, null), 0), random));
-
-        // The next spin of the level takes it over reel 5 — even under a whole auto-lose — and its free game pops Hũ Lộc.
-        var second = Game.Spin(Top, carries, new Cc30SlotLevers(null, PayRates.Scale), random);
+        // The next spin of the level, given the order still waiting — over a whole auto-lose, which an order goes before — takes the
+        // gold over reel 5 and finishes the order; its free game pops Hũ Lộc.
+        var second = Game.Spin(Top, carries, new Cc30SlotLevers(order, PayRates.Scale), random);
         var taken = OngDoGame.ReadShown(second.Shown);
         AssertSlid(planted.Spin.Roll, taken.Spin.Roll);
         Assert.Contains(taken.Spin.Taken, cell => cell.Reel == 5 && cell.Cell.IsGold);
         Assert.Equal(PlayCommand.FreeSpin, second.Next);
         Assert.Equal(OutcomeSource.Forced, second.Source);
-        Assert.Null(OngDoGame.CarryOf(With(carries, 8, second.Carry!), 8).Primed);
+        Assert.False(second.OrderWaits);
         Assert.Contains(JackpotTier.Major, PlayOut(second, random));
+
+        // Cancelled instead, the order is gone and the gold is a cell as any other: the next spin is drawn, nothing owed.
+        foreach (var seed in Enumerable.Range(1, 20))
+        {
+            var drawn = Game.Spin(Top, carries, new Cc30SlotLevers(null, 0), new Xoshiro((ulong)seed));
+            AssertSlid(planted.Spin.Roll, OngDoGame.ReadShown(drawn.Shown).Spin.Roll);
+            Assert.Equal((OutcomeSource.Drawn, false), (drawn.Source, drawn.OrderWaits));
+        }
+    }
+
+    [Fact]
+    public void An_ordered_jackpot_drawn_before_its_spin_pops_once_and_the_rest_of_its_plan_goes()
+    {
+        // The plan pops Hũ Lộc at free spin 3 (one word still to enter at spin 2); Tấn, Tài and Lộc already lie in cells 2 to 4, which
+        // the first free spin slides over reels 1 to 3 — and the draw lands Scatters there.
+        var plan = new JackpotPlan(JackpotTier.Major, 3, [1, 2, 4], [new PlannedCell(2, BonusCell.Word(Glyph.Fortune, 500))]);
+        var roll = new BonusRoll([
+            BonusCell.Word(Glyph.Joy, 400), BonusCell.Word(Glyph.Greeting, 400), BonusCell.Word(Glyph.Advance, 400),
+            BonusCell.Word(Glyph.Wealth, 400), BonusCell.Word(Glyph.Fortune, 400), BonusCell.Word(Glyph.Joy, 500), BonusCell.Word(Glyph.Greeting, 500)]);
+        var game = new OngDoFreeGame(roll, 10, 10, 0, 0, plan);
+        var popped = FreeGame.Play(game, BonusCell.Word(Glyph.Joy, 400), ScattersOn(1, 2, 3));
+
+        Assert.Equal(JackpotTier.Major, popped.Spin.Jackpot);
+        Assert.Null(popped.After.Plan);                                                // the order wanted it once: popped, nothing left of it
+
+        // What follows is drawn: no Scatter forced, no word sent in, the free game played to its end.
+        var random = new Xoshiro(418);
+        var after = popped.After;
+        while (after.Left > 0)
+        {
+            after = FreeGame.Spin(after, random).After;
+            Assert.Null(after.Plan);
+        }
+
+        // Another jackpot drawn first leaves the plan as it was: it still pops its own.
+        var grand = new BonusRoll([
+            BonusCell.Word(Glyph.Joy, 400), BonusCell.Word(Glyph.Joy, 400), BonusCell.Word(Glyph.Greeting, 400),
+            BonusCell.Word(Glyph.Joy, 400), BonusCell.Word(Glyph.Prosperity, 400), BonusCell.Word(Glyph.Wealth, 500), BonusCell.Word(Glyph.Joy, 500)]);
+        var other = FreeGame.Play(game with { Roll = grand }, BonusCell.Word(Glyph.Joy, 400), ScattersOn(1, 2, 3, 4));
+        Assert.Equal(JackpotTier.Grand, other.Spin.Jackpot);
+        Assert.Equal(plan, other.After.Plan);
     }
 
     [Theory]
@@ -276,7 +315,7 @@ public sealed class OngDoRulesTests
     [InlineData(JackpotTier.Major)]
     public void A_jackpot_order_pops_in_its_free_game_changing_no_cell_the_player_saw(JackpotTier tier)
     {
-        var carries = With(Cc30SlotCarries.None, 8, OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("X100;T100;F;V100;X100;Y100;Z100"), null)));
+        var carries = With(Cc30SlotCarries.None, 8, OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("X100;T100;F;V100;X100;Y100;Z100"))));
         for (var seed = 1; seed <= 200; seed++)
         {
             var random = new Xoshiro((ulong)(seed * 31));
@@ -310,7 +349,7 @@ public sealed class OngDoRulesTests
     [Fact]
     public void Nothing_and_the_auto_lose_pay_nothing_and_take_nothing()
     {
-        var carries = With(Cc30SlotCarries.None, 8, OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("X100;G;F;H;G;F;H"), null)));
+        var carries = With(Cc30SlotCarries.None, 8, OngDoGame.Write(new OngDoCarry(BonusRoll.Parse("X100;G;F;H;G;F;H"))));
         for (var seed = 1; seed <= 50; seed++)
         {
             var random = new Xoshiro((ulong)seed);
@@ -329,17 +368,17 @@ public sealed class OngDoRulesTests
     [Fact]
     public void An_order_fits_by_its_kind_and_tier()
     {
-        var none = Cc30SlotCarries.None;
-        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, null), Top, none));
-        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Major), Top, none));
-        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Grand), Top, none));
-        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Mini), Top, none));
-        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Minor), Top, none));
-        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.Nothing, null), Top, none));
-        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.Nothing, JackpotTier.Major), Top, none));
-        Assert.False(Game.Fits(new Cc30SlotOrder(3, null), Top, none));
-        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, null), new CoinBet(8, 1, 20_000, 50), none));
-        Assert.Throws<InvalidOperationException>(() => Game.Spin(Top, none, new Cc30SlotLevers(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Mini), 0), new Xoshiro(1)));
+        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, null), Top));
+        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Major), Top));
+        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Grand), Top));
+        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Mini), Top));
+        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Minor), Top));
+        Assert.True(Game.Fits(new Cc30SlotOrder(OngDoOrders.Nothing, null), Top));
+        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.Nothing, JackpotTier.Major), Top));
+        Assert.False(Game.Fits(new Cc30SlotOrder(3, null), Top));
+        Assert.False(Game.Fits(new Cc30SlotOrder(OngDoOrders.FreeGame, null), new CoinBet(8, 1, 20_000, 50)));
+        Assert.Throws<InvalidOperationException>(() =>
+            Game.Spin(Top, Cc30SlotCarries.None, new Cc30SlotLevers(new Cc30SlotOrder(OngDoOrders.FreeGame, JackpotTier.Mini), 0), new Xoshiro(1)));
     }
 
     [Fact]
@@ -408,6 +447,22 @@ public sealed class OngDoRulesTests
     }
 
     /// <summary>The ribbon <paramref name="after"/> is <paramref name="before"/> slid one cell: whatever entered, nothing seen changed.</summary>
+    // A free spin's cells with a Scatter on these reels (top row), and elsewhere one symbol a reel, none twice: no way pays.
+    private static short[] ScattersOn(params int[] reels)
+    {
+        short[] filler = [OngDoSymbols.Seal, OngDoSymbols.Inkstone, OngDoSymbols.RedEnvelope, OngDoSymbols.Fan, OngDoSymbols.Apricot];
+        var cells = new short[15];
+        for (var reel = 1; reel <= 5; reel++)
+        {
+            for (var row = 0; row < 3; row++)
+            {
+                cells[((reel - 1) * 3) + row] = row == 0 && reels.Contains(reel) ? OngDoSymbols.Scatter : filler[reel - 1];
+            }
+        }
+
+        return cells;
+    }
+
     private static void AssertSlid(BonusRoll before, BonusRoll after) =>
         Assert.Equal(before.Cells.Skip(1), after.Cells.Take(BonusRoll.Length - 1));
 

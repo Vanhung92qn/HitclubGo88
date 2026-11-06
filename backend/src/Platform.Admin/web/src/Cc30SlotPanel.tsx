@@ -39,7 +39,7 @@ const VERSIONS: Record<number, Version> = {
       { kind: 2, tier: null, name: 'Không trúng gì' },
     ],
     note:
-      'Không đổi ô người chơi đã thấy: nếu dải có ô vàng sắp lên cột 1, 3, 5 thì lượt kế vào vòng miễn phí; chưa có thì lượt kế gửi một ô vàng vào ô ẩn và lượt sau nữa của cùng mức cược vào vòng (tối đa 2 lượt; trong lúc đó lệnh mới chờ). Hũ nổ ở một lượt miễn phí trong 10 lượt đầu.',
+      'Không đổi ô người chơi đã thấy: nếu dải có ô vàng sắp lên cột 1, 3, 5 thì lượt kế vào vòng miễn phí; chưa có thì lượt kế gửi một ô vàng vào ô ẩn, lệnh vẫn "Đang chờ" (hủy được) và lượt sau của cùng mức cược vào vòng. Đổi mức giữa chừng thì mức mới cũng nhận một ô vàng ẩn. Hũ nổ ở một lượt miễn phí trong 10 lượt đầu.',
   },
 }
 
@@ -120,21 +120,34 @@ export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }):
   // A version's orders open on "nothing", its last; its jackpot choice on its first tier.
   const chosen = version?.options[option >= 0 && option < version.options.length ? option : version.options.length - 1] ?? null
 
+  // The versions, read again until a read succeeds: the admin's per-address limit (60 a minute) refuses with 429 for the rest of a minute
+  // once a page has spent it — the auto-lose page reads one row per game, each time it opens and after each save.
   useEffect(() => {
     let alive = true
-    api.getCc30SlotGames().then((r) => {
+    let retry: number | undefined
+    const read = async (): Promise<void> => {
+      let r: api.Result<api.Cc30SlotGame[]>
+      try {
+        r = await api.getCc30SlotGames()
+      } catch {
+        r = { ok: false, error: 'network', status: 0 }
+      }
       if (!alive) return
       if (r.ok) {
         setGames(r.value)
+        setError('')
         setGameId((id) => id ?? r.value[0]?.gameId ?? null)
       } else if (r.status === 401) {
         onExpired()
       } else {
-        setError('Không tải được danh sách slot cc30.')
+        setError('Không tải được danh sách slot cc30 — đang thử lại.')
+        retry = window.setTimeout(() => void read(), POLL_MS)
       }
-    })
+    }
+    void read()
     return () => {
       alive = false
+      window.clearTimeout(retry)
     }
   }, [onExpired])
 

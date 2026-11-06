@@ -14,29 +14,23 @@ public enum OngDoPhase : short
 
 /// <summary>
 /// What a player carries of one bet level of Ông Đồ (<c>game.cc30_slot_carry</c>, docs/THIET-KE-SLOT-CC30.md §16.3): the level's
-/// ribbon, which only that level's paid spins slide, and whatever the level's next paid spin owes an operator's order.
+/// ribbon, which only that level's paid spins slide.
 /// </summary>
 /// <param name="Roll">The level's ribbon as its last paid spin, or the free game after it, left it.</param>
-/// <param name="Primed">A free game the level's next paid spin opens; null for none.</param>
-public sealed record OngDoCarry(BonusRoll Roll, OngDoPrimed? Primed)
+public sealed record OngDoCarry(BonusRoll Roll)
 {
     /// <summary>A level the player never played.</summary>
-    public static OngDoCarry Starting { get; } = new(BonusRoll.Starting, null);
+    public static OngDoCarry Starting { get; } = new(BonusRoll.Starting);
 }
-
-/// <summary>
-/// What an order planted on a level (OD6, Cách A): no gold lay where the next spin's Scatter could take it, so the order sent one into
-/// the ribbon at cell 6 — a cell nobody had seen. The level's next paid spin slides it over reel 5, whose Scatter takes it.
-/// </summary>
-/// <param name="Tier">The jackpot the free game pops; null for a free game alone.</param>
-public sealed record OngDoPrimed(JackpotTier? Tier);
 
 /// <summary>An Ông Đồ play session between its steps.</summary>
 /// <param name="BetLevel">The session's bet level: the level whose ribbon its paid spin slid.</param>
 /// <param name="Rolls">Every bet level's paid ribbon after the step, level 1 first: what the frame's <c>abro</c> tells (§18.3).</param>
-/// <param name="Matrix">The cells of the session's last spin: what a join that resumes the session shows on the reels.</param>
+/// <param name="Matrix">The paid spin's cells: what a join that resumes the session shows of the paid spin (<c>nMx</c>).</param>
 /// <param name="Free">The free game in play, or the one the step finished; null for a session that opened none.</param>
-public sealed record OngDoSession(int BetLevel, OngDoPhase Phase, IReadOnlyList<BonusRoll> Rolls, IReadOnlyList<short> Matrix, OngDoFreeGame? Free);
+/// <param name="FreeMatrix">The last free spin's cells (<c>fMx</c> of a resume); null before the first.</param>
+public sealed record OngDoSession(
+    int BetLevel, OngDoPhase Phase, IReadOnlyList<BonusRoll> Rolls, IReadOnlyList<short> Matrix, OngDoFreeGame? Free, IReadOnlyList<short>? FreeMatrix = null);
 
 /// <summary>What one step of an Ông Đồ session shows: the frame is built from this alone, the first time and on a resend alike.</summary>
 /// <param name="Spin">The step's spin: the paid spin, or a free one.</param>
@@ -51,8 +45,9 @@ public sealed record OngDoShown(PlayCommand Command, OngDoSpin Spin, BonusRoll? 
 public static class OngDoOrders
 {
     /// <summary>
-    /// A free game; with a tier (MAJOR "Hũ Lộc", GRAND "Hũ Tài"), the free game pops it. A gold the next spin's Scatter can take
-    /// (sliding over reel 1, 3 or 5) is taken at once; with none, the order sends one in, and the level's next spin takes it.
+    /// A free game; with a tier (MAJOR "Hũ Lộc", GRAND "Hũ Tài"), the free game pops it. A gold the spin's Scatter can take (sliding
+    /// over reel 1, 3 or 5) is taken at once and the order is done; with none, the spin sends one in at cell 6, unseen, and the order
+    /// waits: the next spin of that level slides the gold over reel 5 and takes it (OD6, Cách A — never a cell the player saw).
     /// </summary>
     public const short FreeGame = 1;
 
@@ -111,17 +106,13 @@ public sealed class OngDoGame : ICc30Slot
 
     public Cc30SlotCarries TrialCarries { get; } = new(TrialRibbons.Split(',').ToDictionary(
         level => level[0] - '0',
-        level => Write(new OngDoCarry(BonusRoll.Parse(level[(level.IndexOf(':', StringComparison.Ordinal) + 1)..]), null))));
+        level => Write(new OngDoCarry(BonusRoll.Parse(level[(level.IndexOf(':', StringComparison.Ordinal) + 1)..])))));
 
-    /// <summary>
-    /// Whether an order can be laid on a paid spin of this bet: a kind of Ông Đồ, with a tier Ông Đồ pops — and not on a level whose next
-    /// spin an order already promised a free game (the order waits for the spin after).
-    /// </summary>
-    public bool Fits(Cc30SlotOrder order, CoinBet bet, Cc30SlotCarries carries)
+    /// <summary>Whether an order can be laid on a paid spin of this bet: a kind of Ông Đồ, with a tier Ông Đồ pops.</summary>
+    public bool Fits(Cc30SlotOrder order, CoinBet bet)
     {
         ArgumentNullException.ThrowIfNull(order);
-        ArgumentNullException.ThrowIfNull(carries);
-        if (Ladder.At(bet.BetLevel, bet.ExtraLevel) != bet || CarryOf(carries, bet.BetLevel).Primed is not null)
+        if (Ladder.At(bet.BetLevel, bet.ExtraLevel) != bet)
         {
             return false;
         }
@@ -136,7 +127,7 @@ public sealed class OngDoGame : ICc30Slot
 
     /// <summary>
     /// The paid spin of a bet level: it slides that level's ribbon (a cell drawn, or the gold an order sends in), stops the reels and
-    /// reads them. What a level's next spin owes an order comes first, then an order, then the auto-lose, then the plain draw.
+    /// reads them. An order first, then the auto-lose, then the plain draw.
     /// </summary>
     public Cc30SlotStep Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random)
     {
@@ -153,29 +144,10 @@ public sealed class OngDoGame : ICc30Slot
         OngDoSpin spin;
         OutcomeSource source;
         JackpotTier? jackpot = null;
-        OngDoPrimed? primed = null;
-        if (carry.Primed is { } promised)
+        var orderWaits = false;
+        if (levers.Order is { } order)
         {
-            // Before any order or the auto-lose: the gold the player was sent is taken, as the order promised (Fits holds orders back).
-            if (levers.Order is not null)
-            {
-                throw new InvalidOperationException($"Bet level {bet.BetLevel} owes a free game: its next spin takes no order.");
-            }
-
-            if (!before[BonusRoll.Length - 1].IsGold)
-            {
-                throw new InvalidOperationException($"Bet level {bet.BetLevel} owes a free game, and its cell 6 is no gold: {before}.");
-            }
-
-            // The gold sent in at cell 6 slides over reel 5: its Scatter takes it.
-            var roll = before.Slide(OngDoSpin.DrawEntering(free: false, random));
-            spin = OngDoSpin.Read(OngDoSpin.DrawCells(free: false, [5], random), roll, free: false);
-            source = OutcomeSource.Forced;
-            jackpot = promised.Tier;
-        }
-        else if (levers.Order is { } order)
-        {
-            if (!Fits(order, bet, carries))
+            if (!Fits(order, bet))
             {
                 throw new InvalidOperationException("An order that does not fit the bet waits; it is not laid on this spin.");
             }
@@ -198,10 +170,11 @@ public sealed class OngDoGame : ICc30Slot
                 }
                 else
                 {
+                    // None to take: a gold enters at cell 6, unseen, and the order waits for the level's next spin, which slides it over reel 5.
                     var gold = Glyphs.Golds[random.NextBelow(Glyphs.Golds.Count)];
                     var roll = before.Slide(BonusCell.Gold(gold));
                     spin = OngDoSpin.Read(OngDoSpin.DrawCells(free: false, null, random), roll, free: false);
-                    primed = new OngDoPrimed(order.Tier);
+                    orderWaits = true;
                 }
             }
         }
@@ -216,7 +189,7 @@ public sealed class OngDoGame : ICc30Slot
             source = OutcomeSource.Drawn;
         }
 
-        return Opened(bet, RollsOf(carries), spin, jackpot, primed, source, random);
+        return Opened(bet, RollsOf(carries), spin, jackpot, orderWaits, source, random);
     }
 
     /// <summary>
@@ -225,9 +198,9 @@ public sealed class OngDoGame : ICc30Slot
     /// </summary>
     /// <param name="rolls">Every bet level's paid ribbon before the spin, level 1 first.</param>
     /// <param name="jackpot">The jackpot an order has the free game pop; null for a free game as drawn.</param>
-    /// <param name="primed">What the level's next spin owes the order this spin planted; null for nothing.</param>
+    /// <param name="orderWaits">The spin's order is not done: it sent a gold in and waits for the level's next spin.</param>
     public static Cc30SlotStep Opened(
-        CoinBet bet, IReadOnlyList<BonusRoll> rolls, OngDoSpin spin, JackpotTier? jackpot, OngDoPrimed? primed, OutcomeSource source, IRandomSource random)
+        CoinBet bet, IReadOnlyList<BonusRoll> rolls, OngDoSpin spin, JackpotTier? jackpot, bool orderWaits, OutcomeSource source, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(rolls);
         ArgumentNullException.ThrowIfNull(spin);
@@ -249,7 +222,7 @@ public sealed class OngDoGame : ICc30Slot
 
         var after = new OngDoSession(bet.BetLevel, free is null ? OngDoPhase.Finished : OngDoPhase.FreeGame, With(rolls, bet.BetLevel, spin.Roll), spin.Matrix, free);
         var shown = new OngDoShown(PlayCommand.NormalSpin, spin, free?.Roll, after);
-        return Step(bet.Pay(spin.WonCoins), spin.Jackpot, shown, source, new OngDoCarry(spin.Roll, primed));
+        return Step(bet.Pay(spin.WonCoins), spin.Jackpot, shown, source, new OngDoCarry(spin.Roll), orderWaits);
     }
 
     public Cc30SlotStep? Advance(string state, PlayCommand command, int argument, IRandomSource random)
@@ -280,10 +253,10 @@ public sealed class OngDoGame : ICc30Slot
         {
             next = OngDoSpin.DrawRoll(free: false, random);
             rolls = With(rolls, session.BetLevel, next);
-            carry = new OngDoCarry(next, null);
+            carry = new OngDoCarry(next);
         }
 
-        var after = new OngDoSession(session.BetLevel, next is null ? OngDoPhase.FreeGame : OngDoPhase.Finished, rolls, played.Spin.Matrix, played.After);
+        var after = new OngDoSession(session.BetLevel, next is null ? OngDoPhase.FreeGame : OngDoPhase.Finished, rolls, session.Matrix, played.After, played.Spin.Matrix);
         var shown = new OngDoShown(PlayCommand.FreeSpin, played.Spin, next, after);
         return Step(bet.Pay(played.Spin.WonCoins), played.Spin.Jackpot, shown, OutcomeSource.Drawn, carry);
     }
@@ -325,7 +298,7 @@ public sealed class OngDoGame : ICc30Slot
         return all;
     }
 
-    private static Cc30SlotStep Step(long won, JackpotTier? jackpot, OngDoShown shown, OutcomeSource source, OngDoCarry? carry) =>
+    private static Cc30SlotStep Step(long won, JackpotTier? jackpot, OngDoShown shown, OutcomeSource source, OngDoCarry? carry, bool orderWaits = false) =>
         new(
             won,
             jackpot is { } tier ? new JackpotPop(tier, 0) : null,
@@ -333,5 +306,6 @@ public sealed class OngDoGame : ICc30Slot
             JsonSerializer.Serialize(shown.After, Json),
             JsonSerializer.Serialize(shown, Json),
             source,
-            carry is null ? null : Write(carry));
+            carry is null ? null : Write(carry),
+            orderWaits);
 }

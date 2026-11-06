@@ -155,11 +155,8 @@ public sealed class Cc30SlotAdmin(NpgsqlDataSource dataSource, IConfiguration co
         return cancelled > 0;
     }
 
-    /// <summary>
-    /// Whether some bet of the version takes the order from a player who carries nothing yet: its kind is one of the version's, its
-    /// tier one the bet can pop. What a player carries only makes an order wait (Ông Đồ: a level whose next spin is already promised).
-    /// </summary>
-    private static bool CanLay(ICc30Slot slot, Cc30SlotOrder order) => slot.Bets.All.Any(bet => slot.Fits(order, bet, Cc30SlotCarries.None));
+    /// <summary>Whether some bet of the version takes the order: its kind is one of the version's, its tier one the bet can pop.</summary>
+    private static bool CanLay(ICc30Slot slot, Cc30SlotOrder order) => slot.Bets.All.Any(bet => slot.Fits(order, bet));
 
     private static Task AuditAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long actorUserId, string action, short gameId, string detail, IPAddress? ip, CancellationToken cancellationToken) =>

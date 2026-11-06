@@ -155,8 +155,8 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
 
     /// <summary>
     /// Ông Đồ's orders (OD6, cách A) through the panel: a free game laid on a level with no gold to take sends one in at its next spin and
-    /// opens at the level's spin after, Hũ Tài popping in it; the order is spent by the first; a kind or tier it has not is refused; its
-    /// board tells its 16 pools.
+    /// opens at the level's spin after, Hũ Tài popping in it; the order waits — on the panel, where it can be cancelled — until the spin
+    /// that opens the free game; a kind or tier it has not is refused; its board tells its 16 pools.
     /// </summary>
     [Fact]
     public async Task An_ong_do_free_game_is_laid_within_two_spins_and_its_board_tells_its_sixteen_pools()
@@ -170,13 +170,15 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(OngDoGame.Gid, player.Username, 3, null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(OngDoGame.Gid, player.Username, OngDoOrders.FreeGame, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
 
-        // A level never played has no gold: the first spin sends one in and spends the order; the level's next opens the free game.
+        // A level never played has no gold: the first spin sends one in, and the order still waits; the level's next opens the free game
+        // and is the session the order is applied to.
         var planted = await h.SpinAsync(player, "10");
         Assert.True(planted.Finished);
-        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {planted.SessionId}"));
+        Assert.Equal((short)1, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE player_id = {player.Test.Id}"));
         var opened = await h.SpinAsync(player, "10");
         Assert.False(opened.Finished);
         Assert.Equal((short)OutcomeSource.Forced, await h.Db.ScalarAsync<short>($"SELECT outcome_from FROM game.cc30_slot_session WHERE id = {opened.SessionId}"));
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {opened.SessionId}"));
         var steps = await h.PlayOutAsync(player);
         Assert.Contains(steps, step => step.JackpotTier == JackpotTier.Grand);
 

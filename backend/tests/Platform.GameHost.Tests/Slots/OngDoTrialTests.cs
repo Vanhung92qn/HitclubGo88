@@ -111,7 +111,7 @@ public sealed class OngDoTrialTests
     private static int[] FreeDraws(JsonObject frame) => OngDoRecording.FreeDraws(frame);
 
     private static Cc30SlotCarries Carries(params (int Level, string Roll)[] levels) =>
-        new(levels.ToDictionary(level => level.Level, level => OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(level.Roll), null))));
+        new(levels.ToDictionary(level => level.Level, level => OngDoGame.Write(new OngDoCarry(BonusRoll.Parse(level.Roll)))));
 
     private static JsonObject Played(Cc30SlotTrialAnswer answer)
     {
