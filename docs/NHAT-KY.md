@@ -5,6 +5,48 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Chắn (408, làn `game/chan`): bước 11 — can thiệp + trang admin (Q17–Q23 "duyệt theo đề xuất")
+
+- **Gộp `origin/main`** vào `game/chan` (`36dddb4`: Poker AOF 426, Avenger 218, khách Xì Hoàng Gia). **V321 dựng lại**: `ledger.compact_rounds`
+  lên định nghĩa của **V265** (dấu EF 20261106172000, mới hơn V281 — cược khách Xì Hoàng Gia), bốn hàm còn lại vẫn trên V281. Tệp dùng chung giữ
+  cả hai bên (kind 69 + 70, ref 27/31 + 28, 35 công tắc, phép đối soát của Chắn xếp sau của main).
+- **11.1 luật thuần** (`Games.Chan/Steering.cs`, `d493dba`): `DealSteering` chọn lại 100 lá **tại nước lật cái** (trước đó chưa lá nào lộ),
+  giữ nhóm nọc / nhóm lật người bốc đã chọn — Thiên Ù **dựng** (người đích cầm cái, 20 lá tròn ≥ 6 chắn, lá lật có hàng đếm tới đúng ghế), bài
+  mạnh / yếu nhất và bias trong 64 cách chia (chia bằng chính luật). `StockPolicy` (ghế được nuôi / bị chặn) nằm trong `RoundSetup`, **tất định**:
+  mỗi lần bốc lấy lá cho ít ghế bị chặn ù nhất, rồi lá ghế được nuôi ù được, rồi lá trên cùng; **lá bị bỏ qua xuống đáy nọc** — vì khung pha
+  xướng (`nc`) mở cả phần nọc còn lại theo thứ tự: chỉ "bỏ qua" thì người chơi sẽ thấy lá mình chờ nằm ngay đầu nọc.
+  Số đo (bot Mốc đánh mọi ghế, 1.000 ván mỗi loại): **Ù sớm** — người được lệnh ù 73,5 %, các ghế bị chặn 11 %; **Không ù** — người bị lệnh
+  còn ù 5 %; **auto thua** — người thật ù 5,2 %, bot 82 %. Phần rò còn lại: cuối nọc (mọi lá còn lại đều là lá ù của ghế bị chặn), chíu ù lá
+  đánh, Thiên Ù tự nhiên — không phải lỗi, ghi trong hướng dẫn thử.
+- **Lỗi luật thật tìm ra** (từ bước 3): một ghế ăn bằng **lá rời cuối cùng** (hoặc chíu bằng đúng 3 lá còn lại) rồi phải đánh / trả cửa với
+  tay trống ⇒ não bot văng. Sửa: chỉ cho ăn khi còn ≥ 1 lá để đánh, chỉ mời chíu thường khi còn ≥ 1 lá để trả cửa (chíu ù không cần). Có bài
+  tái hiện.
+- **11.2 lưu trữ + kho** (`bbff138`): `V322` (EF `20261107112000_ChanLevers`): `game.chan_settings` (bias %, hạng TEST 3 · BOT 2 · VIP 0 ·
+  còn lại 0, **công tắc bot**, mặc định bật), `game.chan_hand_order` (1 Thiên Ù · 2 Ù sớm · 3 Không ù; mỗi người một lệnh chờ; đi một lần từ
+  "chờ"), `game.chan_steer` (bộ bài đã chia + chính sách nọc của một ván, chèn một lần, trigger chỉ khẳng định: ván đang chơi, mỗi lá một lần,
+  ghế trong bàn). `chan_round.deck` giữ nguyên = bộ **đã rút**. Kho: ở bước làm lật cái (nước của người hay của đồng hồ), trong cùng giao dịch —
+  lệnh chờ cũ nhất của người ngồi (khoá dòng), không có thì auto thua (ván có cả bot kind 2 và người), không có thì bias — ghi `chan_steer`, lệnh
+  1 → 2 có điều kiện, rồi áp lại bước trên setup đã chỉnh. Phát lại (host, đối soát) đi từ `chan_steer`. Cổng lab `LeversOn` ở host.
+  Bot đọc công tắc DB mỗi 5 s (tắt: không ngồi mới, rời bàn chờ, đánh nốt ván đang chơi). Nhánh Chắn của V321 xoá `chan_steer` cùng ván.
+- **11.3 trang admin**: `V323` (EF `20261107113000_ChanAdminBoard`) — `game.chan_admin_table` / `game.chan_admin_round`, SECURITY DEFINER thuộc
+  `admin_board_reader`, chỉ `backoffice_app` gọi; trả setup + nước, **`ChanAdmin` phát lại bằng luật thuần** (đúng như host) để ra mọi lá. Trang
+  "Chỉnh cầu → Chắn" (`Chan.tsx`): hôm nay, lệnh một người, bias + công tắc bot, mỗi bàn với ván đang chơi (tay từng ghế, bài hạ, cửa trì, **nọc
+  theo thứ tự, lá sẽ bốc kế tiếp**, ghế được nuôi / bị chặn), lệnh (đạt / không đạt), 60 ván gần nhất, xem một ván: bài chia + diễn biến bằng chữ.
+  408 vào trang Auto thua chung.
+- **Test:** thuần `SteeringTests` 8 (Thiên Ù với **mọi** lựa chọn nọc/lật × 2–4 người × mọi người bốc × mọi đích — 580 lần dựng; mạnh/yếu/bias;
+  chọn lá; 3 × 1.000 ván bot có chính sách: lá rút đúng, phần bỏ qua xuống đáy, phát lại đúng dấu vân tay; luật ăn lá cuối) — thuần 86/86;
+  PG `ChanLeverTests` 3 (lệnh chờ khi lab mở rồi áp đúng một lần, ván Thiên Ù quyết toán + đối soát sạch; auto thua 100 % với bot; bias, Ù sớm,
+  Không ù, ràng buộc của `chan_steer`), `ChanAdminTests` 2 (cổng lab trên cần gạt không trên phanh, lệnh thay lệnh, bảng + một ván đúng từng lá,
+  `platform_app` không gọi được), `AdminDefinerTests`, `LiveMigrationTests`.
+- **11.4 client thật + trang admin thật** (`e2e/chan-local.mjs` với `E2E_ADMIN=1`; `chan-flow.mjs` thêm nhánh admin): admin đăng nhập (mật khẩu +
+  TOTP), mở "Chỉnh cầu → Chắn", chọn người thứ hai trong danh sách người đang ngồi, đặt **Thiên Ù**; người chủ bốc cái như thường ⇒ người thứ hai
+  **cầm cái 20 lá**, client mời Ù, bấm Ù, xướng Thiên Ù ⇒ thắng: +3.920 / −4.000, phế 80 (đúng ví dụ tiền của hướng dẫn); DB có `chan_steer` lever 2,
+  lệnh "đã áp" đúng ván; trang hiện lệnh "**Đạt**" và ván trong lịch sử với nhãn "Thiên Ù". **PASS 46/46**, không `glt`, không lỗi trang, không `ep`,
+  không 5xx — lượt đầu.
+- **Không thuộc làn:** `PokerPlugInTests` (kiến trúc) đỏ ngay trên `origin/main` `9774a27` (lớp `PokerAofBots`/`PokerAofDriver` ghi log trong thư
+  mục Poker) — làn này không chạm; kiến trúc còn lại 68/69.
+- **Đột biến (11, 12 — đủ 12/12 của làn):** (11) bỏ chuyển lá xuống đáy nọc ⇒ 3 bài đỏ; (12) bỏ cổng lab ở host ⇒ `ChanLeverTests` đỏ.
+
 ## 2026-11-07 — Chắn (408, làn `game/chan`): bước 9 — client thật + vá client; bước 10 — bot Mốc
 
 - **Bước 9 — client thật** (`e2e/chan-local.mjs` theo khuôn Xì Hoàng Gia: DB riêng trên cụm thử, migrator thật, API + gamehost + worker thật,

@@ -348,6 +348,18 @@ chíu, nhả ván cho người (`Give`) — đề xuất riêng nếu cần.
 | 11.4 | Client thật + trang admin thật (`e2e/chan-local.mjs` với `E2E_ADMIN=1`): admin đặt **Thiên Ù** cho người A trên trang ⇒ A thấy nút Ù ngay lúc chia, bấm Ù, kết quả + sổ đúng; trang hiện ván với cần gạt "Thiên Ù — đạt" | ảnh chụp + DB |
 | 11.5 | `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, phần admin trong `HUONG-DAN-THU-CHAN.md`, commit, đẩy `origin game/chan` | |
 
+### 15.8 Đã làm (2026-11-07) — chỗ khác / cụ thể hơn ở trên
+- **Nọc**: lá bị chính sách bỏ qua **xuống đáy nọc** (không chỉ "bốc lá thứ i"): khung pha xướng mở cả phần nọc còn lại theo thứ tự (`nc`), bỏ qua
+  thì lá chờ của người bị chặn nằm ngay đầu nọc. Bốc được **mọi** lá (một lá luôn còn lại, lá nào cũng được) — để giữ lại một lá ù ở cuối;
+  khi không lá nào tránh được mọi ghế bị chặn: lá ít ghế bị chặn ù nhất, ưu tiên lá ghế được nuôi cũng ù. Đột biến (11) thay cho "bốc lá cuối".
+- **Không sửa `deck`, không thêm loại nước**: một dòng `game.chan_steer` (bộ đã chia + chính sách) ghi cùng giao dịch với nước lật; phát lại đi
+  từ nó (chọn bằng §15.2). Lệnh: trạng thái 1 chờ · 2 đã áp · 3 đã huỷ (như Poker AOF); `round_id` không có khoá ngoài (P7b xoá ván, lệnh ở lại).
+- **Bảng admin**: hàm SQL trả setup + nước; `ChanAdmin` phát lại bằng luật thuần (không viết lại luật trong SQL). Thêm `V323` riêng (EF
+  `20261107113000`).
+- **Số đo thật** (§15.3 hứa "gần như chắc"): Ù sớm 73,5 % thắng (ghế bị chặn 11 %), Không ù còn 5 %, auto thua người 5,2 % — rò ở cuối nọc, chíu ù
+  lá đánh, Thiên Ù tự nhiên.
+- **Luật sửa** (lỗi từ bước 3, lộ ra nhờ chính sách): không ăn bằng lá cuối, không chíu thường bằng đúng 3 lá còn lại.
+
 ### 15.7 Câu hỏi (duyệt "theo đề xuất" là đủ)
 | # | Câu hỏi | Đề xuất | Khác |
 |---|---|---|---|

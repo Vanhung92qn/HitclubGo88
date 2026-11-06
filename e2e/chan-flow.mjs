@@ -6,6 +6,9 @@
 // client's own commands (Director7992's COMMAND_* events, what the buttons of CommandPlayingHolder7992 fire): draw, pass, discard, return, skip a claim,
 // declare a win, call. Through it all the client must never panic — no glt after the table is joined: every frame came on the client's phase path, every
 // answer followed by ptu — and the page must throw nothing. The round is paid as the database says, and each seat was told its money (wam).
+// With the admin host (e2e/chan-local.mjs under E2E_ADMIN=1; docs/THIET-KE-CHAN.md §15, step 11.4): before the round, the admin signs in on the real
+// admin page, opens "Chỉnh cầu → Chắn" and orders a Thiên Ù for the second player; the flip deals it, the client offers that player the win as dealt,
+// it declares and calls Thiên Ù, and is paid; the database holds the steer, the order applied; the page says the order was met.
 // Contract: docs/HOP-DONG-CHAN.md.
 //
 // Environment:
@@ -13,7 +16,9 @@
 //   E2E_PG              the database's connection, for psql (a libpq URL): only the harness's own database
 //   E2E_ARTIFACTS_DIR   where to write the artifacts (default ./e2e-artifacts/chan-<UTC stamp>)
 //   E2E_CHROME          the browser (default the machine's Chrome)
+//   E2E_ADMIN_URL, E2E_ADMIN_USER, E2E_ADMIN_PASSWORD, E2E_ADMIN_OTPAUTH   the admin host and the admin the runner bootstrapped (optional)
 // Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -120,8 +125,40 @@ async function enterGame(page, rec, player) {
   return { playerId, room };
 }
 
+// RFC 6238 with the otpauth URI's own parameters (SHA1, 6 digits, 30 s unless it says otherwise) — e2e/pokeraof-steer.mjs's.
+function totp(uri, at = Date.now()) {
+  const query = new URL(uri).searchParams;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of query.get('secret').replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const period = Number(query.get('period') ?? 30);
+  const digits = Number(query.get('digits') ?? 6);
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / period)));
+  const mac = crypto.createHmac((query.get('algorithm') ?? 'SHA1').toLowerCase(), key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 15;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
+}
+
+/** The admin signs in and opens "Chỉnh cầu → Chắn"; true when its levers show. */
+async function signIn(admin, rec) {
+  await admin.goto(process.env.E2E_ADMIN_URL, { waitUntil: 'load', timeout: 60_000 });
+  const status = await admin.evaluate(async (body) => {
+    const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+    return res.status;
+  }, { username: process.env.E2E_ADMIN_USER, password: process.env.E2E_ADMIN_PASSWORD, totp: totp(process.env.E2E_ADMIN_OTPAUTH) });
+  if (!rec.step('admin: signs in with its password and its TOTP code', status === 200, status)) return false;
+  await admin.reload({ waitUntil: 'load' });
+  await admin.locator('.nav-item', { hasText: 'Chỉnh cầu' }).first().click();
+  await admin.locator('.nav-item', { hasText: 'Chắn' }).first().click();
+  const drawn = await waitFor(admin, () => (document.querySelector('.page-title')?.textContent ?? '').includes('Chắn')
+    && document.querySelectorAll('[aria-label="Loại lệnh"] .chip').length === 3, null, STEP_MS);
+  return rec.step('admin: "Chỉnh cầu → Chắn" shows its levers', drawn, await admin.evaluate(() => document.querySelector('.page-title')?.textContent));
+}
+
 /** One move for a seat from the actions its last frame allows; null when it has nothing to do. */
-function choose(data, playerId) {
+function choose(data, playerId, calls = [1]) {
   const ac = actionsOf(data);
   const hand = String(data.hc ?? '').split('|')[0].split(';').filter(Boolean).map(Number);
   if (ac.includes(11)) return ['COMMAND_BOC_CAI', { nocIndex: 1 }];
@@ -134,7 +171,7 @@ function choose(data, playerId) {
   if (ac.includes(3)) return ['COMMAND_SKIP_TURN'];
   if (ac.includes(1) && hand.length > 0) return ['COMMAND_PLAY_CARD', { cardId: hand[hand.length - 1] }];
   if (ac.includes(7) && hand.length > 0) return ['COMMAND_TRA_CUA', { cardId: hand[hand.length - 1] }];
-  if (phaseOf(data) === 9 && String(data.ap ?? '').split(':')[0] === String(playerId)) return ['COMMAND_XUONG', { id: [1] }];
+  if (phaseOf(data) === 9 && String(data.ap ?? '').split(':')[0] === String(playerId)) return ['COMMAND_XUONG', { id: calls }];
   return null;
 }
 
@@ -175,6 +212,25 @@ async function run(browser, recs, players) {
   await shot(pages[1], recs[1], 'table-waiting');
   for (let i = 0; i < 2; i++) recs[i].step(`${players[i].label}: the client renders (not hidden)`, !await pages[i].evaluate(() => window.__chan.hidden()));
 
+  // The admin orders a Thiên Ù for the other on the real page (the other is seated: the page lists it), before the round starts.
+  const steer = Boolean(process.env.E2E_ADMIN_URL);
+  let admin = null;
+  if (steer) {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
+    admin = await context.newPage();
+    if (!await signIn(admin, recs[0])) return;
+    const listed = await waitFor(admin, (id) => [...document.querySelectorAll('select[aria-label="Người chơi"] option')].some((o) => o.value === String(id)),
+      entered[1].playerId, STEP_MS);
+    if (!recs[0].step('admin: the page lists the seated other', listed)) return;
+    await admin.locator('select[aria-label="Người chơi"]').selectOption(String(entered[1].playerId));
+    await admin.locator('[aria-label="Loại lệnh"] .chip', { hasText: 'Thiên Ù' }).click();
+    await admin.locator('.pk-form', { hasText: 'Lệnh một người' }).locator('.btn.primary').click();
+    recs[0].step('admin: "Thiên Ù" ordered for the other', await waitFor(admin, () => [...document.querySelectorAll('.toast.ok')].some((t) => t.textContent.includes('ván kế tiếp')), null, STEP_MS),
+      await admin.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent)));
+    recs[0].step('the order waits in the database', psql(`SELECT count(*) FROM game.chan_hand_order WHERE player_id = ${entered[1].playerId} AND kind = 1 AND status = 1`) === '1');
+    await shot(admin, recs[0], 'admin-ordered');
+  }
+
   // The other gets ready; the owner may start (ac 10), and does: the client's path 0 → 1 → 2 → 3 → 4.
   recs[1].step('the other: ready', await pages[1].evaluate(() => window.__chan.fire('COMMAND_PLAYER_READY')));
   const startable = await next(recs[0], (m) => actionsOf(m.data).includes(10), joinedAt[0], STEP_MS);
@@ -213,7 +269,7 @@ async function run(browser, recs, players) {
 
       const key = `${heard.length}:${last.data.ac}`;
       if (acted[i].has(key)) continue;
-      let move = choose(last.data, entered[i].playerId);
+      let move = choose(last.data, entered[i].playerId, steer && i === 1 ? [4] : [1]);
       if (move && move[0] === 'COMMAND_BOC_CAI' && flipped) continue;
       if (move && move[0] === 'COMMAND_BOC_CAI' && last.data.ni !== undefined) {
         move = ['COMMAND_BOC_CAI', { index: 2, nocIndex: 1 }];
@@ -255,6 +311,19 @@ async function run(browser, recs, players) {
     const errors = recs[i].heard('in', 'ep').map((m) => m.data);
     recs[i].step(`${players[i].label}: no request refused (ep)`, errors.length === 0, errors);
     recs[i].step(`${players[i].label}: no 5xx`, recs[i].httpErrors.length === 0, recs[i].httpErrors);
+  }
+
+  if (steer) {
+    // The flip dealt the other a heaven win: the steer is written, the order applied, the other won and was paid; the page says it was met.
+    const round = psql('SELECT id FROM game.chan_round ORDER BY id DESC LIMIT 1');
+    recs[0].step('the round was steered: a Thiên Ù for the other', psql(`SELECT count(*) FROM game.chan_steer WHERE round_id = ${round} AND lever = 2 AND target_player = ${entered[1].playerId}`) === '1');
+    recs[0].step('the order is applied to that round', psql(`SELECT round_id FROM game.chan_hand_order WHERE player_id = ${entered[1].playerId} AND kind = 1 AND status = 2`) === round);
+    recs[1].step('the other won (its money up)', Number(results[1].data.wam) > 0, results[1].data.wam);
+    const met = await waitFor(admin, () => [...document.querySelectorAll('tr')].some((r) => r.textContent.includes('Thiên Ù') && r.textContent.includes('Đạt')), null, STEP_MS);
+    recs[0].step('admin: the page says the order was met (Đạt) and the round was steered', met);
+    await admin.locator('tr', { hasText: 'Thiên Ù' }).locator('button', { hasText: 'Xem' }).first().click().catch(() => {});
+    await sleep(1_500);
+    await shot(admin, recs[0], 'admin-after');
   }
 
   recs[0].step('the books: no ended round\'s escrow holds money', psql('SELECT count(*) FROM game.chan_round AS r JOIN ledger.account AS a ON a.kind = 70 AND a.owner_id = r.id WHERE r.status IN (2, 3) AND a.balance <> 0') === '0');

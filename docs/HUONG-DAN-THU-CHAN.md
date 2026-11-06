@@ -1,9 +1,9 @@
 # Thử Chắn như người chơi
 
-Viết cho: chủ dự án. Làn `game/chan` (gid 408, bundle `cc30-chan-7992`): `THIET-KE-CHAN.md` §12 bước 1–10 — sảnh, bàn công khai và bàn riêng
+Viết cho: chủ dự án. Làn `game/chan` (gid 408, bundle `cc30-chan-7992`): `THIET-KE-CHAN.md` §12 bước 1–11 — sảnh, bàn công khai và bàn riêng
 có mã, sẵn sàng / chủ bàn bắt đầu, bốc cái, chia, ăn / bốc / dưới / đánh / chíu / trả cửa, báo ù / bỏ ù / chíu ù / ù đè, hoà, xướng cước, lỗi
-"bắt báo", tiền theo điểm × tiền bàn có trần, phế 2 %, lịch sử, **bot** (ngồi cùng người ngồi một mình ở bàn công khai). Trang admin / can thiệp
-chia bài (bước 11) **chưa có**. Một tài khoản là thử được (bot vào cùng); hai tài khoản để thử bàn riêng có mã.
+"bắt báo", tiền theo điểm × tiền bàn có trần, phế 2 %, lịch sử, **bot** (ngồi cùng người ngồi một mình ở bàn công khai), **trang admin + can thiệp** (bước 11, mục "Trang admin"). Một tài khoản là thử được
+(bot vào cùng); hai tài khoản để thử bàn riêng có mã.
 
 ## Trước khi thử
 
@@ -41,6 +41,22 @@ chia bài (bước 11) **chưa có**. Một tài khoản là thử được (bot
 | 22 | Ngồi một mình ở bàn 5 phút | Bị mời ra (về sảnh) |
 
 Thấy sai ở bước nào: gửi **số ván** (`#…`) và ảnh màn hình — làn phát lại ván đó từ nhật ký nước (`chan_move`) theo số ván.
+
+## Trang admin + can thiệp (Chỉnh cầu → Chắn)
+
+Cần gạt chỉ chạy khi **đăng ký đóng**. Mọi cần gạt chạy **lúc lật cái** của ván kế (lệnh đặt giữa ván thì chờ ván sau).
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| A1 | Mở trang "Chỉnh cầu → Chắn" khi có người đang chơi | Mỗi bàn: **mọi lá** — tay từng ghế, bài đã hạ, cửa trì, **nọc theo thứ tự** (lá viền là lá sẽ bốc kế tiếp), ai cầm cái, ai tới lượt; người chơi trên client không thấy gì khác thường |
+| A2 | Đặt lệnh **Thiên Ù** cho người B (chọn trong danh sách người đang ngồi, hoặc gõ id) | Lệnh "Chờ ván kế". Ván kế: B **cầm cái**, 20 lá tròn bài, client hiện nút **Ù** ngay khi chia; B bấm Ù, xướng **Thiên Ù** ⇒ thắng. Lệnh thành "Đã áp · ván #… · **Đạt**"; lịch sử có nhãn "Thiên Ù" |
+| A3 | Lệnh **Ù sớm** cho B | B được bài mạnh; khi B chờ ù, lần bốc kế tiếp (của bất kỳ ai) ra đúng lá B cần; ghế khác không ù được bằng nọc. Đo: ~3/4 số ván B ù |
+| A4 | Lệnh **Không ù** cho B | B được bài yếu, lá B chờ bị đẩy xuống đáy nọc. Đo: B còn ù ~5 % số ván (cuối nọc khi chỉ còn lá B chờ, chíu ù lá đánh) |
+| A5 | **Auto thua** (trang Auto thua chung, dòng Chắn) 100 %, ngồi cùng bot | Nọc nuôi bot, chặn người: bot ù phần lớn các ván; người còn ù ~5 % |
+| A6 | **Bias** 100 %, gắn nhãn TEST cho một tài khoản | Tài khoản TEST thường được bài nhiều cặp hơn (không chắc thắng: Chắn ù bằng lá nọc) |
+| A7 | Tắt **Bot ngồi cùng người** rồi lưu | Trong ~5 s không bot nào ngồi mới; bot ở bàn chờ rời bàn; ván đang chơi bot đánh nốt |
+| A8 | Bấm "Xem" một ván trong lịch sử | Bài chia từng ghế, diễn biến từng nước bằng chữ (bốc, ăn, đánh, dưới, chíu, ù, xướng, máy đánh hộ), nọc còn lại, lời xướng |
+| A9 | Mở đăng ký rồi đặt lệnh / bias > 0 | Bị từ chối "Chỉ dùng được khi đăng ký đóng" (huỷ lệnh, bias 0 và công tắc bot vẫn được) |
 
 ## Tiền — để tự tính khi thử
 
