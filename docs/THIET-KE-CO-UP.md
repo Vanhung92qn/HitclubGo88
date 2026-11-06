@@ -246,11 +246,53 @@ kết quả, `ap`/`op`. `sync-time` mỗi 3 s ở pha 1 (`bv`, `apc`). Người 
 - Bằng chứng: Mốc thắng Mới tập ≥ 90% trên 200 ván, Cao thủ thắng Mốc > 55%; não không biên dịch được nếu đưa `Arrangement` vào (kiểu đầu vào chỉ
   là góc nhìn ghế); thời gian nghĩ ≤ ngân sách trên máy VPS.
 
-## 11. Admin (giai đoạn 3 — chờ Q14)
+## 11. Admin (giai đoạn 3) — thiết kế bổ sung, **CHỜ DUYỆT** (Q18–Q23 ở §15)
 
-Đã được phép (`TINH-NANG-CHO-PHEP.md` — không hỏi lại chính sách). Ứng viên: bảng bàn/ván đang chơi + lịch sử ván + phát lại; **bias thế xếp** theo
-nhãn (TEST > BOT > USER: bên được ưu tiên có quân mạnh ở ô hay đi sớm); **đặt thế xếp** cho ván kế của một bàn; **bot nhìn quân úp** (Siêu cao thủ,
-vượt quy tắc 17 có chủ đích như game bài) + tỉ lệ nhả; huỷ – hoàn ván kẹt. Mọi cần gạt chỉ đổi **thế xếp/nước bot**, đường tiền giữ nguyên.
+Đã được phép (`TINH-NANG-CHO-PHEP.md` — không hỏi lại chính sách; Q14 đã chốt hình dạng). Mọi cần gạt chỉ đổi **thế xếp** lúc mở ván hoặc **nước đi
+của bot** — đường tiền (ký quỹ, quyết toán, huỷ – hoàn) giữ nguyên, đối soát B4 vẫn phải sạch. 🔴 Thế xếp không bao giờ lên dây của client, kể
+cả khi cần gạt chạy; chỉ trang admin (vai trò `backoffice_app`, qua hàm `SECURITY DEFINER` của vai trò NOLOGIN) và não bot Siêu cao thủ (trong
+tiến trình host) đọc được.
+
+### 11.1 Cần gạt
+
+| Cần gạt | Chạy lúc | Cách làm | Nhật ký |
+|---|---|---|---|
+| **Bias theo nhãn** (mỗi game một dòng: `percent` 0–100) | `StartRoundAsync`, cùng giao dịch mở ván | hạng nhãn như game bài (TEST 3 · BOT 2 · còn lại 0); hai bên khác hạng thì `percent` % số ván: rút 64 thế xếp bằng RNG mật mã, giữ thế có **chênh sức** lớn nhất cho bên hạng cao (Q19) | `game.coup_rigging` (ván, cần gạt, chênh sức) |
+| **Đặt thế xếp ván kế** của một bàn | ván kế tiếp của bàn đó, **một lần** | `mạnh cho người X` · `yếu cho người X` · nguyên 30 chữ số; áp trước bias; chuyển trạng thái chờ → đã áp bằng `UPDATE … WHERE status = 1` cùng giao dịch mở ván | đơn + `coup_rigging` |
+| **Bot Siêu cao thủ** (`skill` 4) | mỗi nước của bot | não nhận **thế xếp thật** (vượt quy tắc 17 có chủ đích, như game bài phần F): tìm kiếm của Cao thủ với một lần "rút" = sự thật, sâu hơn | — |
+| **Tỉ lệ nhả** (`give_percent` 0–100) | lúc bot vào ván | `give_percent` % số ván bot chơi để thua: chọn nước kém trong các nước "trông tự nhiên" (không bỏ quân lộ liễu) | `coup_rigging` (ván nhả) |
+| **Huỷ – hoàn** một ván đang chơi | trang admin ⇒ đơn; người lái (lease 402) thực hiện | `VoidAsync` sẵn có: mỗi người nhận lại 10 lần tiền bàn, khoá `coup:void:<id>` | đơn huỷ |
+| **Cài đặt bot** (dòng V332) | đọc lại mỗi 5 s | bật/tắt, mức (1–4), quãng vào bàn, số ván, tỉ lệ tái đấu, trần mức cược, `give_percent` | `changed_at`, người đổi |
+
+**Sức thế xếp** (Q19): `sức(bên) = Σ trọng số ô gốc × giá trị loại quân thật ở ô đó` — trọng số theo ô hay được đi sớm (đo trên 20 000 ván ngẫu nhiên
+của `RandomRoundTests`: tần suất ô gốc được đi trong 20 nước đầu), giá trị như não bot (Tốt 1 · Sĩ/Tượng 2,5 · Mã 4 · Pháo 4,5 · Xe 9). "Mạnh cho
+X" = thế có chênh sức lớn nhất cho X trong 64 thế rút; "yếu" = nhỏ nhất. Không có "thắng chắc" — Cờ Úp vẫn là cờ.
+
+### 11.2 Trang admin (mục "Chỉnh cầu → Cờ Úp", giao diện hệ thống như Xì Hoàng Gia)
+
+- **Đang chơi:** mỗi bàn mở — nhóm, hai người (nhãn, ví), pha, ván (`gn`, nước thứ, đồng hồ), **thế cờ** vẽ lại (Q18: kèm loại thật của quân úp
+  cho admin), đơn đang chờ của bàn; nút "Đặt thế xếp ván kế", "Huỷ – hoàn ván".
+- **Lịch sử ván:** lọc theo ngày/người/bàn; mỗi ván: hai người, kết quả, lý do, tiền (bàn, ăn quân, chiếu, phế), nguồn thế xếp (ngẫu nhiên · bias ·
+  đơn), có bị nhả không; **phát lại** từng nước trên bàn vẽ (đã xong ván ⇒ hiện cả thế xếp).
+- **Lãi lỗ theo kỳ** (ngày nghiệp vụ): số ván, phế nhà cái, ròng của bot, ròng của người; theo người.
+- **Cần gạt:** bias %, cài đặt bot (gồm Siêu cao thủ + nhả).
+
+### 11.3 Lược đồ và quyền (V333, EF `20261107123000`)
+
+`game.coup_bias` (một dòng/game) · `game.coup_arrangement_order` (bàn, loại `strong`/`weak`/`exact`, người, 30 chữ số khi `exact`, trạng thái chờ ·
+đã áp · đã huỷ, ván đã áp) · `game.coup_void_order` · `game.coup_rigging` (nhật ký) · cột `give_percent` ở `coup_bot_settings`, `skill` tới 4.
+Hàm đọc `game.coup_admin_table` / `coup_admin_round` / `coup_admin_period` thuộc `admin_board_reader`; hàm ghi `game.admin_*_coup_*` thuộc
+`result_setter`; huỷ – hoàn đi qua đơn (người lái làm), không hàm nào của admin đụng sổ cái. Kiểm hai chiều thành viên vai trò (`AdminDefinerTests`).
+
+### 11.4 Plan D (mỗi bước: test trên PG thật + đột biến chỉ ở mã thế xếp/tiền mới)
+
+| Bước | Việc | Kiểm | Đột biến |
+|---|---|---|---|
+| **D1** | V333 + `CoUpLevers` thuần (sức thế xếp, chọn mạnh/yếu, bias theo hạng) + áp ở `StartRoundAsync` cùng giao dịch, nhật ký | đơn áp đúng **một** ván; bias chọn thế lợi cho bên hạng cao đúng `percent`; đối soát B4 sạch; ván có đơn vẫn đánh lại được từ nước đi | đơn áp hai lần ⇒ đỏ · bias bỏ qua nhãn ⇒ đỏ |
+| **D2** | Não Siêu cao thủ + nhả (thuần) + người điều phối nối `skill` 4 / `give_percent` | sàn đấu: Siêu cao thủ thắng Cao thủ rõ; ván nhả bot thua nhiều hơn; **quét khung**: thế xếp không lên dây | não 4 nhận thế xếp ở mức 1–3 ⇒ bài kiểu đỏ |
+| **D3** | Đọc admin: bảng, ván, phát lại, lãi lỗ kỳ (hàm `admin_board_reader`) + `CoUpAdmin` + endpoint | bài Identity/Admin như Xì Dách; vai trò không đọc được thứ ngoài hàm | — |
+| **D4** | Ghi admin: bias, đơn thế xếp, huỷ đơn, cài đặt bot, đơn huỷ – hoàn (người lái thực hiện) | huỷ – hoàn trả đúng 10 lần mỗi người, một lần; đơn sai bị từ chối | đơn huỷ chạy hai lần ⇒ đỏ |
+| **D5** | Trang SPA `CoUp.tsx` + e2e admin thật (đặt thế "mạnh cho X" ⇒ ván kế của bàn mở với thế đó; client không thấy gì khác) | e2e admin + client thật | — |
 
 ## 12. Đối soát, P7b, vận hành
 
@@ -303,7 +345,7 @@ lại lịch sử. Rồi viết `docs/HUONG-DAN-THU-CO-UP.md` (chủ dự án ch
 | **B5** | Client thật (Chrome, 2 tài khoản) + `HUONG-DAN-THU-CO-UP.md`; soát đối kháng 1 vòng đường tiền + quân úp | biên bản e2e (ảnh chụp, khung đã bắt) | — |
 | **C1** | Não bot ba mức (thuần) | §10 bằng chứng | — |
 | **C2** | Người điều phối bot (kho bot kind 2, nhịp nghĩ, công tắc dòng bot) | host test bot ngồi vào bàn chờ, đi hết ván; e2e chủ dự án chơi với bot | — |
-| **D** | Admin (theo Q14) | theo thiết kế bổ sung | theo thiết kế bổ sung |
+| **D** | Admin (theo Q14) — chi tiết D1–D5 ở §11.4 | §11.4 | §11.4 |
 
 Xong mỗi bước: `docs/NHAT-KY.md`, thuật ngữ vào `CLAUDE.md`, memory `lane-coup.md`; commit tiếng Anh; đẩy `origin game/coup`. **Không gộp main, không
 deploy, không mở công tắc, không phát hành client** — lead làm. Bàn giao: gộp `origin/main` vào nhánh, build cả solution, chạy lại test của làn, báo
@@ -330,6 +372,17 @@ lead (phiên "Prompt Game").
 | Q15 | Ví trên bàn trong lúc chơi | Hiện ví chính **+** phần đang giữ (như bản gốc "giữ" chứ không trừ); `310` sảnh hiện số dùng được | ký quỹ trừ ví thật |
 | Q16 | `action/invite` | Trả 200 rỗng (không có người nhận ngoài chủ dự án) | client bỏ qua câu trả lời |
 | Q17 | Chat bàn | Dùng chat cc30 sẵn có (≥ 20K) | như mọi game cc30 |
+
+### Câu hỏi bước D (admin — §11; đề xuất ở cột giữa)
+
+| # | Câu hỏi | Đề xuất | Vì sao hỏi |
+|---|---|---|---|
+| Q18 | Trang admin có hiện **loại thật của quân úp** khi ván **đang chơi** không? | **Có** (chỉ trang admin; dây client không bao giờ có) | thấy được thì dễ đặt cần gạt, nhưng là thấy bài của người đang chơi |
+| Q19 | "Sức thế xếp" để bias / "mạnh – yếu" | Trọng số ô hay đi sớm × giá trị quân (§11.1), chọn trong 64 thế rút | Cờ Úp không có "bài mạnh" rõ như game bài; định nghĩa là tự đặt |
+| Q20 | Thứ tự nhãn của bias | Như game bài: TEST 3 · BOT 2 · còn lại 0; bằng hạng thì không bias | giữ một quy ước cho mọi game |
+| Q21 | Bot Siêu cao thủ + tỉ lệ nhả | Có, mức 4 trong cài đặt bot, mặc định **không dùng**; `give_percent` mặc định 0 | vượt quy tắc 17 có chủ đích |
+| Q22 | Huỷ – hoàn: mọi ván đang chơi hay chỉ ván kẹt? | **Mọi ván đang chơi** (hộp xác nhận), người lái thực hiện, ghi nhật ký | huỷ ván đang chơi bình thường cũng hoàn đủ hai bên |
+| Q23 | Làm D bây giờ, hay bàn giao lõi + bot (A–C) cho lead gộp trước rồi làm D sau? | **Bàn giao A–C trước** (lõi đã chạy client thật, bot tắt sẵn), D làm tiếp trên nhánh | gộp sớm thì chủ thử sớm; D không chặn ai |
 
 ### Chủ dự án đã chốt (2026-11-07)
 "Duyệt theo đề xuất" — Q1–Q17 đúng cột "Đề xuất". Chi tiết cài đặt chốt thêm khi viết mã (không đổi ý đề xuất, ghi để soát):
