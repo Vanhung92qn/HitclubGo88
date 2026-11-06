@@ -28,7 +28,7 @@ ASKED = re.compile(r"dotnet Platform\.Worker\.dll\s+(\S+)")
 # probe (game-probe.sh) and the switch drill (switch-drill.sh), two scripts do.
 OPERATOR = {"game-switch", "game-status", "tables-switch", "tables-list", "tables-void", "tables-collect-rake", "create-account", "create-bots", "bot-report",
             "rename-bots", "create-crowd", "create-crowd-pools", "crowd-settings", "outbox-prune", "ledger-compact", "lobby-mail", "lobby-news", "jackpot-pop",
-            "jackpot-status"}
+            "jackpot-status", "chan-void"}
 # The ONE word a script asks a worker for on purpose that no worker has: the switch drill's proof — on staging, of the
 # worker of the checkout it runs on — that a word that is no command is refused and starts nothing (C-10). Named here
 # with the script that may ask it; any other word that is no command, or this one anywhere else, fails below.
@@ -71,7 +71,7 @@ class WorkerCommandsTests(unittest.TestCase):
         # What a caller compares against (e2e/run.sh: " $commands " == *" $1 "*): plain words, one blank between them.
         for name in listed:
             self.assertRegex(name, r"^[a-z0-9]+(-[a-z0-9]+)*$")
-        self.assertEqual(["bot-report", "create-account", "create-bots", "create-crowd", "create-crowd-pools", "crowd-settings",
+        self.assertEqual(["bot-report", "chan-void", "create-account", "create-bots", "create-crowd", "create-crowd-pools", "crowd-settings",
                           "e2e-mark-test-account", "e2e-transfer", "game-status", "game-switch", "jackpot-pop", "jackpot-status",
                           "ledger-compact", "lobby-mail", "lobby-news", "outbox-prune", "reconcile", "rename-bots", "tables-collect-rake", "tables-list",
                           "tables-switch", "tables-void"],
@@ -81,7 +81,7 @@ class WorkerCommandsTests(unittest.TestCase):
         # A command written and never entered would be refused as unknown by the worker that carries it.
         classes = sorted(path.stem for path in WORKER.glob("*Command.cs"))
         self.assertEqual(classes, sorted(worker_table().values()))
-        self.assertEqual(22, len(classes))
+        self.assertEqual(23, len(classes))
 
     def test_a_word_the_worker_does_not_know_is_refused_before_the_host_is_built(self):
         # Program.cs: the refusal returns before WebApplication.CreateBuilder — the host — is reached.

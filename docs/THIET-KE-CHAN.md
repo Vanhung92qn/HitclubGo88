@@ -359,6 +359,8 @@ chíu, nhả ván cho người (`Give`) — đề xuất riêng nếu cần.
 - **Số đo thật** (§15.3 hứa "gần như chắc"): Ù sớm 73,5 % thắng (ghế bị chặn 11 %), Không ù còn 5 %, auto thua người 5,2 % — rò ở cuối nọc, chíu ù
   lá đánh, Thiên Ù tự nhiên.
 - **Luật sửa** (lỗi từ bước 3, lộ ra nhờ chính sách): không ăn bằng lá cuối, không chíu thường bằng đúng 3 lá còn lại.
+- **Sau soát đối kháng**: ván chưa quyết toán giữ ở pha 10, không gửi ô tiền (quy tắc 19); huỷ-hoàn đọc dòng ván (không phát lại) + lệnh worker
+  `chan-void` cho ván kẹt; người kể bắt lỗi từng bàn; mã lệnh sai dạng bị từ chối; Thiên Ù dựng hỏng thì lệnh chờ ván sau.
 
 ### 15.7 Câu hỏi (duyệt "theo đề xuất" là đủ)
 | # | Câu hỏi | Đề xuất | Khác |

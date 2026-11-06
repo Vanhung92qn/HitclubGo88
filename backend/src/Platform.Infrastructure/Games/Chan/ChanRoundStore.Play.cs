@@ -175,6 +175,12 @@ public sealed partial class ChanRoundStore
     public Task<ChanMoveResult> MoveAsync(long tableId, long playerId, string? commandId, Move move, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(move);
+        if (commandId is not null && !CommandIdShape().IsMatch(commandId))
+        {
+            // A command id V320 would refuse (ck_chan_move_command): a refusal the client is told, not a failure it sends again.
+            return Task.FromResult(new ChanMoveResult(ChanMoveOutcome.Refused, Refusal.NotYourTurn, null, false));
+        }
+
         return PlainAsync(
             async (sql, token) =>
             {
@@ -441,10 +447,14 @@ public sealed partial class ChanRoundStore
         return applied.Status == PostingStatus.Applied;
     }
 
-    /// <summary>A round in play given back: each seat's hold from the escrow to its wallet, the round moved 1 → 3 — one transaction keyed <c>chan:void:{round}</c>.</summary>
+    /// <summary>
+    /// A round in play given back: each seat's hold from the escrow to its wallet, the round moved 1 → 3 — one transaction keyed
+    /// <c>chan:void:{round}</c>. Reads the round's row only, never replays its moves: a round its moves no longer replay (the rules changed
+    /// under it, a record broken) can still be given back (the operator's <c>chan-void</c>, docs/THIET-KE-CHAN.md §5).
+    /// </summary>
     public async Task<bool> VoidAsync(long roundId, CancellationToken cancellationToken)
     {
-        var read = await PlainAsync((sql, token) => ReadRoundAsync(sql, roundId, token), cancellationToken).ConfigureAwait(false);
+        var read = await PlainAsync((sql, token) => ReadHeldAsync(sql, roundId, token), cancellationToken).ConfigureAwait(false);
         if (read is not { Status: ChanRoundRead.Playing })
         {
             return false;
@@ -490,6 +500,22 @@ public sealed partial class ChanRoundStore
     // ---------------------------------------------------------------------------------------------------------------------
     // Reading a round back
     // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>What a void needs of a round, from its row alone: its table, status, players and holds.</summary>
+    private sealed record HeldRound(long TableId, short Status, ImmutableArray<long> PlayerIds, ImmutableArray<long> Holds);
+
+    private static async Task<HeldRound?> ReadHeldAsync(Sql sql, long roundId, CancellationToken cancellationToken)
+    {
+        await using var read = sql("SELECT table_id, status, player_ids, holds FROM game.chan_round WHERE id = $1");
+        read.Parameters.Add(Bigint(roundId));
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new HeldRound(reader.GetInt64(0), reader.GetInt16(1), [.. reader.GetFieldValue<long[]>(2)], [.. reader.GetFieldValue<long[]>(3)])
+            : null;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z0-9_-]{1,64}$")]
+    private static partial System.Text.RegularExpressions.Regex CommandIdShape();
 
     private static async Task<long?> LiveRoundAsync(Sql sql, long tableId, CancellationToken cancellationToken, bool lockIt = false)
     {

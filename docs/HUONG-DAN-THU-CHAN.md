@@ -69,4 +69,6 @@ Cần gạt chỉ chạy khi **đăng ký đóng**. Mọi cần gạt chạy **l
 - `reconcile` sạch: 7 phép của Chắn (ký quỹ ván đã kết = 0; ván đang chơi giữ đủ ΣH; mỗi ghế bị trừ H, được trả H + net; giao dịch của ván
   chỉ chạm tiền của nó; phế khớp; ván không đứng quá giờ; **quyết toán lại từ bài** khớp net và phế đã lưu).
 - Log gamehost không có dòng `Error` của `Chan`.
+- Ván kẹt (đối soát `ChanGameKeepsItsSchedule` báo ván đứng quá giờ): `chan-void --round <id> --by <tên> --note <lý do>` trong container worker
+  (`docs/VAN-HANH.md`) — mọi tiền giữ về ví, chạy lại không trả hai lần.
 - Số dư người thử = số trong `ledger.account` (loại 1) sau mỗi ván.

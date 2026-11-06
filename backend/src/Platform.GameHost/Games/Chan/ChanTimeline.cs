@@ -137,7 +137,7 @@ internal static class ChanTimeline
             Stage.Dealt => new ChanPhaseAt(Deal, atMs, deadline),
             Stage.OverWin => new ChanPhaseAt(WaitWin, atMs, deadline),
             Stage.Calling => new ChanPhaseAt(Call, atMs, deadline),
-            Stage.Ended => Results(read.EndedMs ?? atMs, atMs),
+            Stage.Ended => Results(read.EndedMs ?? atMs, atMs, read.Status != ChanRoundRead.Playing),
             _ => new ChanPhaseAt(Playing, atMs, deadline),
         };
     }
@@ -152,7 +152,7 @@ internal static class ChanTimeline
         {
             Stage.DealerDraw when round.StockGroup is null && nowMs >= read.StartedMs + ChanClock.Init =>
                 new ChanPhaseAt(DealerDraw, read.StartedMs + ChanClock.Init, round.NextDeadline ?? nowMs),
-            Stage.Ended => Results(read.EndedMs ?? last, nowMs),
+            Stage.Ended => Results(read.EndedMs ?? last, nowMs, read.Status != ChanRoundRead.Playing),
             _ => Of(read, round, Math.Max(last, read.StartedMs)),
         };
     }
@@ -161,9 +161,19 @@ internal static class ChanTimeline
     public static ChanPhaseAt Waited(long sinceMs) => new(Waiting, sinceMs, sinceMs + WaitingSpan);
 
     /// <summary>The result phases after play ended at <paramref name="endedMs"/>, at <paramref name="nowMs"/> (waiting once they are over).</summary>
-    private static ChanPhaseAt Results(long endedMs, long nowMs)
+    /// <remarks>
+    /// A round not yet settled stays in the checking phase (10), whatever the clock: the phases after it show the money (wam, pwa), and nothing
+    /// is told paid before the settlement commits (CLAUDE.md rule 19). Settled within the second as a rule; a settlement that waits longer
+    /// (no host holding the lease, the escrow's brake) leaves the client to time out of phase 10 and join again.
+    /// </remarks>
+    private static ChanPhaseAt Results(long endedMs, long nowMs, bool settled)
     {
         var verify = endedMs + ChanClock.Verify;
+        if (!settled)
+        {
+            return new ChanPhaseAt(Verify, endedMs, verify);
+        }
+
         var show = verify + ChanClock.Show;
         var finish = show + ChanClock.Finish;
         var end = finish + ChanClock.EndGame;

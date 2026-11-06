@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Chắn (408, làn `game/chan`): soát đối kháng 1 vòng (tiền + lá úp) và bản vá
+
+Một agent mới (không neo theo cách nghĩ của làn) đọc lại đường tiền và đường lá úp: **không có lỗi HIGH** — không tiền sai / mất / trùng,
+không lá úp lộ cho người không được thấy. Đã kiểm lại và thấy đúng: khoá giữ / quyết toán / huỷ, chuyển trạng thái có điều kiện, phanh ký
+quỹ đọc dưới khoá, Σ net + phế = 0, nước áp một lần, `chan_steer` chỉ ghi khi nước lật được nhận, host / đối soát / admin dựng setup cùng một
+hàm, khung chỉ mang tay của chính ghế, `nc`/`psc` chỉ ở pha xướng, bot chỉ thấy phần của ghế mình, nhánh Chắn của V321. Bốn điểm được sửa:
+- **M1 (quy tắc 19): khung kết quả báo tiền trước khi quyết toán commit.** Pha kết quả tính theo giờ kết thúc ván, quyết toán là giao dịch
+  riêng của người lái ⇒ người lái vắng (mất lease, đang drain) hay phanh ký quỹ thì mọi ghế vẫn thấy "+X / −Y". Sửa: ván đã kết mà **chưa
+  quyết toán** giữ ở pha 10 (kiểm tra) bất kể giờ, và các ô tiền (`wam`, `pwa`, `pspb`) chỉ có khi đã quyết toán; client chỉ đọc chúng ở pha
+  11–12 (`GameWriter7992.ts:1173, 1433, 1637`). Bình thường quyết toán xong trong giây đầu: không đổi gì người chơi thấy. Test: `ChanNarrationTests`
+  (không khung nào mang tiền trước quyết toán, kể cả 5 s sau; sau quyết toán có).
+- **M2: ván không phát lại được thì kẹt mãi, và chặn người kể của các bàn khác.** `VoidAsync` không ai gọi, lại đọc ván bằng cách phát lại
+  (nên cũng hỏng); vòng kể không bắt lỗi từng bàn. Sửa: `VoidAsync` đọc **dòng ván** (bàn, trạng thái, người, tiền giữ), không phát lại; lệnh
+  worker **`chan-void --round --by --note`** cho người vận hành (`docs/VAN-HANH.md`, nhãn image, `tools/test_worker_commands.py`); người kể bắt
+  lỗi từng bàn (Warning nếu DB tạm, Error nếu khác) và kể tiếp các bàn còn lại. Ván bị phanh ký quỹ: lần huỷ cũng bị phanh (đúng quy tắc 16) —
+  xem sổ cái trước. Test: `ChanVoidTests` (ghi một nước luật từ chối ⇒ đọc bàn văng; huỷ từ dòng ván trả đủ tiền giữ, một lần).
+- **L2: mã lệnh sai dạng** (ngoài `^[A-Za-z0-9_-]{1,64}$` của V320) thành lỗi 23514 ⇒ client gửi lại mãi. Sửa: từ chối trước khi chạm DB.
+- **L3: lệnh Thiên Ù bị tiêu dù dựng hỏng** (cả 200 lần thử không qua). Sửa: không chỉnh gì, lệnh chờ ván sau.
+- **Không sửa, báo lead — L1:** lúc nhà cái được chia Thiên Ù, đồng hồ của nhà cái là 12 s (cửa sổ ù) thay vì 10 s (đánh) ⇒ người khác biết "nhà
+  cái có thể Thiên Ù" một chút trước khi nhà cái báo. Không lộ lá nào; đổi thì phải đổi thời gian Q7 đã duyệt.
+- Chạy lại sau vá: thuần 86/86, test cổng 2/2 (bộ lọc khung của bài bot sửa: nó đọc cả khung không phải object), e2e client thật + admin thật PASS 46/46.
+
 ## 2026-11-07 — Chắn (408, làn `game/chan`): bước 11 — can thiệp + trang admin (Q17–Q23 "duyệt theo đề xuất")
 
 - **Gộp `origin/main`** vào `game/chan` (`36dddb4`: Poker AOF 426, Avenger 218, khách Xì Hoàng Gia). **V321 dựng lại**: `ledger.compact_rounds`

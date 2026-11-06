@@ -513,8 +513,10 @@ internal static class ChanView
     /// the others' (<c>pwa</c>), the stake (<c>bam</c>), the result (<c>sr</c>), who covered the table (<c>pspb</c>). Always an <c>xc</c>
     /// — empty for a draw: the board reads it whatever happened (GW:1427-1488).
     /// </summary>
+    /// <summary>The results of an ended round; its money (<c>wam</c>, <c>pwa</c>, <c>pspb</c>) only once its settlement committed (rule 19).</summary>
     private static void Results(JsonObject json, ChanRoundRead shown, Round round, int place)
     {
+        var settled = shown.Status == ChanRoundRead.Settled;
         var result = Settlement.Settle(round, shown.Terms, shown.Cap, shown.Holds);
         var verdict = round.Verdict;
         var winner = round.Winner;
@@ -538,18 +540,22 @@ internal static class ChanView
             json["xr"] = string.Join(':', verdict.Called.Ids);
         }
 
-        if (place >= 0)
+        if (place >= 0 && settled)
         {
             json["wam"] = result.Net[place];
         }
 
-        json["pwa"] = string.Join(',', Enumerable.Range(0, round.SeatCount).Where(seat => seat != place)
-            .Select(seat => string.Create(CultureInfo.InvariantCulture, $"{Eui(shown.PlayerIds[seat])}:{result.Net[seat]}")));
+        if (settled)
+        {
+            json["pwa"] = string.Join(',', Enumerable.Range(0, round.SeatCount).Where(seat => seat != place)
+                .Select(seat => string.Create(CultureInfo.InvariantCulture, $"{Eui(shown.PlayerIds[seat])}:{result.Net[seat]}")));
+        }
+
         json["bam"] = shown.Terms.Stake;
         var hanging = winner is { } at && round.Seats[at].Hanging ? 1 : 0;
         var faulty = winner is { } who && round.Seats[who].Faults.Any() ? Eui(shown.PlayerIds[who]) : string.Empty;
         json["sr"] = string.Create(CultureInfo.InvariantCulture, $"{(winner is null ? 0 : 1)}|{faulty}||{hanging}");
-        if (!result.Covering.IsEmpty)
+        if (!result.Covering.IsEmpty && settled)
         {
             json["pspb"] = string.Join(',', result.Covering.Select(seat => Eui(shown.PlayerIds[seat])));
         }

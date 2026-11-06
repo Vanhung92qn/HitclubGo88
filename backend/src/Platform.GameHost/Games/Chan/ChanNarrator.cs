@@ -210,7 +210,22 @@ internal sealed partial class ChanNarrator : BackgroundService, IAsyncDisposable
 
             if (due)
             {
-                await TellTableAsync(table, stop);
+                try
+                {
+                    await TellTableAsync(table, stop);
+                }
+                catch (Exception ex) when (!stop.IsCancellationRequested && ex is not OperationCanceledException)
+                {
+                    // One table that cannot be told (a round its moves no longer replay, until an operator voids it) never stops the others.
+                    if (DatabaseWork.IsTransient(ex))
+                    {
+                        Log.TableNotToldTransient(_logger, ex, table);
+                    }
+                    else
+                    {
+                        Log.TableNotTold(_logger, ex, table);
+                    }
+                }
             }
         }
 
@@ -323,5 +338,11 @@ internal sealed partial class ChanNarrator : BackgroundService, IAsyncDisposable
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Chan's narrator failed to tell a table; it looks again at the next tick ({HeldBack} held back)")]
         public static partial void TellFailed(ILogger logger, Exception exception, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Chan's narrator could not tell table {TableId} (the database, for now); the other tables go on")]
+        public static partial void TableNotToldTransient(ILogger logger, Exception exception, long tableId);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Chan's narrator could not tell table {TableId}; the other tables go on")]
+        public static partial void TableNotTold(ILogger logger, Exception exception, long tableId);
     }
 }

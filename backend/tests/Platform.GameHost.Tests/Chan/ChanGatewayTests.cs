@@ -262,11 +262,13 @@ public sealed class ChanGatewayTests(PostgresFixture fixture)
     private static Func<Cc30Message, bool> Keep(List<Cc30Message> frames, Func<Cc30Message, bool> match) =>
         message =>
         {
-            if (message.Payload is JsonObject)
+            // Only the table's frames are objects: a frame of another kind (a list, a word) is never what a test waits for.
+            if (message.Payload is not JsonObject)
             {
-                frames.Add(message);
+                return false;
             }
 
+            frames.Add(message);
             return match(message);
         };
 

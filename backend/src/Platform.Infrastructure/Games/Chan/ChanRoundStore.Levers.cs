@@ -87,10 +87,12 @@ public sealed partial class ChanRoundStore
                 var player = reader.GetInt64(1);
                 var target = read.PlaceOf(player);
                 var others = Enumerable.Range(0, setup.Seats).Where(place => place != target).ToImmutableArray();
+                // A heaven win that could not be built (no try of DealSteering.HeavenAttempts passed) steers nothing: its order waits for the next round.
                 return (ChanOrderKind)reader.GetInt16(2) switch
                 {
-                    ChanOrderKind.HeavenWin => new ChanSteer(
-                        ChanLever.HeavenWin, id, player, DealSteering.HeavenWin(setup, stockGroup, flipGroup, target, Random) ?? setup.Deck, StockPolicy.None),
+                    ChanOrderKind.HeavenWin => DealSteering.HeavenWin(setup, stockGroup, flipGroup, target, Random) is { } heaven
+                        ? new ChanSteer(ChanLever.HeavenWin, id, player, heaven, StockPolicy.None)
+                        : null,
                     ChanOrderKind.WinEarly => new ChanSteer(
                         ChanLever.WinEarly, id, player, DealSteering.Strongest(setup, stockGroup, flipGroup, target, Random), new StockPolicy([target], others)),
                     _ => new ChanSteer(

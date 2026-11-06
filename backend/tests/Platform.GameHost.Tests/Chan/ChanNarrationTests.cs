@@ -102,6 +102,17 @@ public sealed class ChanNarrationTests
             Tell(read, now, wallets, viewers, told, frames, before, round, counts);
         }
 
+        // Not settled yet: nothing told so far carries money, and the results wait in the checking phase (10) however late — no money told
+        // before the settlement commits (CLAUDE.md rule 19).
+        var unsettled = Read(setup, players, moves, now + 5_000);
+        Assert.Equal(ChanTimeline.Verify, ChanTimeline.Now(unsettled.Round!, now + 5_000).Phase);
+        for (var place = 0; place < seats; place++)
+        {
+            Assert.DoesNotContain(frames[place], frame => frame.Data.ContainsKey("wam") || frame.Data.ContainsKey("pwa"));
+            var (late, _) = ChanNarration.Between(unsettled, now + 5_000, wallets, viewers[place], told[place]);
+            Assert.DoesNotContain(late, frame => frame.Data.ContainsKey("wam") || frame.Data.ContainsKey("pwa"));
+        }
+
         // The results run out by the clock to the waiting table.
         foreach (var later in new[] { 500L, 2_000, 6_000, 12_000, 13_000 })
         {
@@ -113,6 +124,7 @@ public sealed class ChanNarrationTests
         {
             AssertPath(frames[place], players[place]);
             Assert.Equal(0, told[place].Phase);
+            Assert.Contains(frames[place], frame => frame.Data.ContainsKey("wam"));
         }
     }
 
