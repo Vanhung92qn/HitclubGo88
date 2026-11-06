@@ -1,6 +1,7 @@
 using System.Globalization;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
+using Games.Slots.OngDo;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -119,6 +120,37 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         var broken = await Reconciler(db).RunAsync(Ct);
         Assert.Equal([.. new[] { popped.SessionId, spun.SessionId }.Order()], Subjects(broken, ReconciliationCheck.Cc30SlotPoolMovedByItsTier));
         Assert.DoesNotContain(broken.Violations, v => Family.Contains(v.Check) && v.Check != ReconciliationCheck.Cc30SlotPoolMovedByItsTier);
+    }
+
+    [Fact]
+    public async Task Ong_do_sessions_reconcile_as_played_and_a_step_broken_under_one_is_named()
+    {
+        // The family's checks read every version by its rows: Ông Đồ's paid spins, free games and pops are theirs as Na Tra's are.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: OngDoGame.Gid);
+        var loser = await game.Players.PlayerAsync(Funds, Ct);
+        await game.OrderAsync(loser, OngDoOrders.Nothing, null);
+        await game.SpinAsync(loser, "10", Ct);
+        var winner = await game.Players.PlayerAsync(Funds, Ct);
+        await game.OrderAsync(winner, OngDoOrders.FreeGame, JackpotTier.Grand);
+        var opened = await game.SpinAsync(winner, "10", Ct);
+        if (opened.Finished)
+        {
+            opened = await game.SpinAsync(winner, "10", Ct);
+        }
+
+        var steps = await game.PlayOutAsync(winner, 0, Ct);
+        Assert.Contains(steps, step => step.JackpotTier == JackpotTier.Grand);
+
+        var clean = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
+        Assert.Empty(CompactionWorld.BooksViolations(clean));
+
+        // The pop says it paid a coin more than its pool did.
+        var pop = steps.First(step => step.JackpotTier == JackpotTier.Grand);
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET jackpot_won = jackpot_won + 1 WHERE session_id = {pop.SessionId} AND version = {pop.Version}");
+        var broken = await Reconciler(db).RunAsync(Ct);
+        Assert.Equal([opened.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
     }
 
     private static LedgerReconciler Reconciler(TestDatabase db) =>

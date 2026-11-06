@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: Ông Đồ bước G (lịch sử sảnh mã `OD`, đối soát họ cc30 đọc cả 418, `game-status`)
+
+- **Tệp:**
+  - `HistoryRounds.cs`: tên "Ông Đồ", mã `OD`, `Cc30Result` theo bản (`NaTraResult`, `OngDoResult`); câu SQL lấy thêm `bool_or(command = 3)`.
+  - Bài: `Cc30SlotHistoryTests` (thêm 1), `Cc30SlotReconciliationTests` (thêm 1).
+- **Nghiệp vụ:**
+  - Một dòng lịch sử mỗi phiên đã xong: `#OD<id> - Cược …`, có vòng miễn phí thì `Kết quả : Vòng miễn phí`, có nổ thì `nổ Hũ Lộc` / `Hũ Tài`
+    (tên `JP_NAMES` / IMG 3). Phiên đang mở chưa có dòng.
+  - Sáu kiểm đối soát của họ cc30 đọc theo dòng, không ghi gid: phiên Ông Đồ (trả tiền, vòng miễn phí, nổ GRAND) đối soát sạch. Sửa tay một
+    bước nổ (`jackpot_won` + 1) ⇒ `Cc30SlotStepMovedAsItSays` gọi đúng phiên.
+  - `game-status 418` và `game-switch 418 open` dùng bảng công tắc chung (V283 có dòng 418 và `session_game`); không mã riêng. Nén P7b theo
+    tham chiếu 25 chung của họ; dải mang sang không phải tiền, không bị nén.
+- **Kiểm (PostgreSQL 18 cục bộ):** lịch sử + đối soát cc30 5/5 (Na Tra 3, Ông Đồ 2).
+- **Tiếp:** bước H: REST lịch sử trong game (4 đường) với phiên Ông Đồ; nhãn hũ sảnh.
+
 ## 2026-11-07 — Slot cc30: Ông Đồ bước F (chơi thử giữ dải từng mức trong bộ nhớ socket)
 
 - **Tệp:**

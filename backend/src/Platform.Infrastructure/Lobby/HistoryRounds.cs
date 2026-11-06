@@ -499,8 +499,8 @@ internal static class HistoryRounds
     }
 
     // The cc30 slot family (game.cc30_slot_session): one line a finished session (docs/THIET-KE-SLOT-CC30.md Q13) - its bet, and what it
-    // opened in the version's words, read off its steps: the pick, the free option chosen, the pools that popped. An open one has no
-    // result yet.
+    // opened in the version's words, read off its steps: the pick, the free option chosen, the free spins played, the pools that popped.
+    // An open one has no result yet.
     private static async Task<List<PlayedRound>> Cc30SlotsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
     {
@@ -512,7 +512,8 @@ internal static class HistoryRounds
             SELECT s.id, s.game_id, s.total_bet,
                    bool_or(t.command = 4),
                    coalesce(max(t.argument) FILTER (WHERE t.command = 2), 0),
-                   coalesce(array_agg(t.jackpot_tier ORDER BY t.version) FILTER (WHERE t.jackpot_tier IS NOT NULL), '{}')
+                   coalesce(array_agg(t.jackpot_tier ORDER BY t.version) FILTER (WHERE t.jackpot_tier IS NOT NULL), '{}'),
+                   bool_or(t.command = 3)
               FROM game.cc30_slot_session AS s
               JOIN game.cc30_slot_step AS t ON t.session_id = s.id
              WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
@@ -530,7 +531,7 @@ internal static class HistoryRounds
                 HistoryWords.ServiceOf(game),
                 HistoryWords.Cc30CodeOf(game) + Number(id),
                 "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetFieldValue<short[]>(5)),
+                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5)),
                 0));
         }
 
@@ -850,6 +851,7 @@ internal static class HistoryWords
         205 => "Thủy Cung",  // the same: its bundle is slot_thuycung
         218 => "Avenger",    // the same: its bundle is slot_avenger (AV13)
         421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
+        418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
         _ => "Game bài",
     };
 
@@ -871,21 +873,50 @@ internal static class HistoryWords
     public static string Cc30CodeOf(long gameId) => gameId switch
     {
         421 => "NT",
+        418 => "OD",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
     /// <summary>
-    /// What a cc30 slot session opened, in its version's words (IMG 3-8 of Na Tra: Thiên Kiếp, Đại Chiến, Luyện Công, the four fires),
-    /// or null for a session that opened nothing and popped nothing: its bet and its net say it all.
+    /// What a cc30 slot session opened, in its version's words (IMG 3-8 of Na Tra: Thiên Kiếp, Đại Chiến, Luyện Công, the four fires;
+    /// IMG 2-3 of Ông Đồ: its free game, Hũ Tài and Hũ Lộc), or null for a session that opened nothing and popped nothing: its bet and
+    /// its net say it all.
     /// </summary>
+    /// <param name="picked">A pick was played (mg): Na Tra's Thiên Kiếp.</param>
     /// <param name="option">The free option chosen (fo), 0 for none.</param>
+    /// <param name="freeSpins">A free spin was played (fg).</param>
     /// <param name="tiers">The pools it popped, in the order they popped (JackpotTier: 1 Mini ... 4 Grand).</param>
-    public static string? Cc30Result(short gameId, bool picked, int option, short[] tiers)
+    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers) => gameId switch
     {
-        if (gameId != 421)
+        421 => NaTraResult(picked, option, tiers),
+        418 => OngDoResult(freeSpins, tiers),
+        _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
+    };
+
+    // Ông Đồ's free game, and its two jackpots by the names its rules give them (JP_NAMES, Config9932.ts:26; IMG 3).
+    private static string? OngDoResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
         {
-            throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot.");
+            said.Add("Vòng miễn phí");
         }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("nổ " + string.Join(", ", tiers.Select(tier => tier switch
+            {
+                3 => "Hũ Lộc",
+                4 => "Hũ Tài",
+                _ => throw new ArgumentOutOfRangeException(nameof(tiers), tier, "Ông Đồ pops Hũ Lộc (MAJOR) and Hũ Tài (GRAND)."),
+            })));
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    private static string? NaTraResult(bool picked, int option, short[] tiers)
+    {
 
         var said = new List<string>();
         if (picked)
