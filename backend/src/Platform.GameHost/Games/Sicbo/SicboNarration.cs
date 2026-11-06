@@ -24,8 +24,11 @@ internal sealed record SicboView(
     /// <summary>The result may be told: phase 3 or 4 of a round whose bets were closed — never of one refunded.</summary>
     public bool ResultShown => Phase >= SicboPhase.ShowResult && Round.Status is SicboRoundStatus.Closed or SicboRoundStatus.Settled;
 
-    /// <summary>The commitment is told until the result is (live: md5 in tsu 0–2 and in mst before phase 3).</summary>
-    public string? Md5 => Phase < SicboPhase.ShowResult ? Round.Draw.Md5 : null;
+    /// <summary>
+    /// The commitment is told until the result is (live: md5 in tsu 0–2 and in mst before phase 3): the MD5 the round was opened
+    /// with (its column), the same before and after a close that steered it (V300; the owner's Q4 of 2026-11-06).
+    /// </summary>
+    public string? Md5 => Phase < SicboPhase.ShowResult ? Round.Md5 : null;
 
     /// <summary>
     /// Once the result shows in a round with a bonus: what each player gets back on the bonus gate

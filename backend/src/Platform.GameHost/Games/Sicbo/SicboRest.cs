@@ -263,7 +263,7 @@ internal sealed class SicboHistory(SicboHistoryStore store, DatabaseWork databas
             result.Draw.Key,
             Commitment.KeyROf(result.Draw.Dice),
             Commitment.Separator,
-            result.Draw.Md5,
+            result.Md5,
             result.LastBonus is { } bonus ? [new SicboRest.BonusResult(bonus.GateId, bonus.Multiplier)] : [],
             result.LastBonusCount,
             result.OpensAt.ToUnixTimeMilliseconds()))]));
@@ -295,7 +295,7 @@ internal sealed class SicboHistory(SicboHistoryStore store, DatabaseWork databas
                     round.Draw.Key,
                     Commitment.KeyROf(round.Draw.Dice),
                     Commitment.Separator,
-                    round.Draw.Md5,
+                    round.Md5,
                     round.Draw.Bonus is { } bonus ? [new SicboRest.BonusResult(bonus.GateId, bonus.Multiplier)] : [])],
                 [.. round.Gates.Select(gate => new SicboRest.UserGate(gate.GateId, gate.Stake, gate.Net))],
                 round.Net))],

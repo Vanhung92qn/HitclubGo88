@@ -79,6 +79,15 @@ public sealed class SicboNarrationTests
 
         Assert.Equal(round.Draw.Md5, View(round, SicboPhase.EndBetting).Md5);
         Assert.Null(View(round, SicboPhase.ShowResult).Md5);
+
+        // A round its close steered (V300) settles on other dice: the MD5 told is still the one shown before the bets — the
+        // round's column, never one worked out from the dice it now has (the owner's Q4 of 2026-11-06).
+        var published = round.Md5;
+        var steered = round with { Draw = new RoundDraw(new Dice(6, 6, 5), new RoundBonus(10, 88), round.Draw.Key), Steered = true };
+        Assert.NotEqual(published, steered.Draw.Md5);
+        Assert.Equal(published, View(steered, SicboPhase.Start).Md5);
+        Assert.Equal(published, View(steered, SicboPhase.EndBetting).Md5);
+        Assert.Null(View(steered, SicboPhase.ShowResult).Md5);
     }
 
     [Theory]
@@ -268,17 +277,11 @@ public sealed class SicboNarrationTests
         Assert.Equal(("[]", ""), (quiet["lbd"]!.ToJsonString(), quiet["psm"]!.GetValue<string>()));
     }
 
-    private static SicboRoundRecord Round(SicboRoundStatus status, long gn = 120, Dice? dice = null, RoundBonus? bonus = null) =>
-        new(
-            gn,
-            gn,
-            status,
-            1_000,
-            Schedule.TimesFrom(Opens, bonus is not null),
-            null,
-            null,
-            null,
-            new RoundDraw(dice ?? new Dice(1, 2, 3), bonus, new string('a', Commitment.KeyLength)));
+    private static SicboRoundRecord Round(SicboRoundStatus status, long gn = 120, Dice? dice = null, RoundBonus? bonus = null)
+    {
+        var draw = new RoundDraw(dice ?? new Dice(1, 2, 3), bonus, new string('a', Commitment.KeyLength));
+        return new(gn, gn, status, 1_000, Schedule.TimesFrom(Opens, bonus is not null), null, null, null, draw, draw.Md5, Steered: false);
+    }
 
     private static SicboView View(SicboRoundRecord round, SicboPhase phase) =>
         new(round, phase, Opens, Opens, new Dictionary<int, long>(), SicboNarration.Facts(SicboOptions.Production, [], round.Gn), null);
