@@ -91,6 +91,29 @@ public sealed class BulletBookTests
     }
 
     [Fact]
+    public void A_burst_the_network_bunched_is_taken_and_a_flood_beyond_the_clients_pace_is_not()
+    {
+        var book = new BulletBook();
+
+        // Ten fires seen in the same millisecond: frames a network delivered together.
+        for (var i = 1; i <= BulletBook.PaceBurst; i++)
+        {
+            Assert.Equal(FireRefusal.None, book.Fire(i, 100, 1_000, Room));
+        }
+
+        Assert.Equal(FireRefusal.TooFast, book.Fire(11, 100, 1_000, Room));
+        Assert.Equal(FireRefusal.TooFast, book.Fire(11, 100, 1_000 + BulletBook.LeastGapMs - 1, Room));
+        Assert.Equal(FireRefusal.None, book.Fire(11, 100, 1_000 + BulletBook.LeastGapMs, Room));
+
+        // A steady pace at the client's fastest (every 25 ms) is never refused.
+        var steady = new BulletBook();
+        for (var i = 1; i <= BulletBook.MostInFlight; i++)
+        {
+            Assert.Equal(FireRefusal.None, steady.Fire(i, 100, i * BulletBook.LeastGapMs, Room));
+        }
+    }
+
+    [Fact]
     public void Fires_a_genuine_client_cannot_send_are_refused()
     {
         var book = new BulletBook();
@@ -98,8 +121,7 @@ public sealed class BulletBookTests
         Assert.Equal(FireRefusal.BadBet, book.Fire(1, 150, 0, Room));
         Assert.Equal(FireRefusal.None, book.Fire(1, 100, 0, Room));
         Assert.Equal(FireRefusal.Duplicate, book.Fire(1, 100, 1_000, Room));
-        Assert.Equal(FireRefusal.TooFast, book.Fire(2, 100, BulletBook.LeastGapMs - 1, Room));
-        Assert.Equal(FireRefusal.None, book.Fire(2, 100, BulletBook.LeastGapMs, Room));
+        Assert.Equal(FireRefusal.None, book.Fire(2, 100, 1, Room));
 
         for (var i = 3; i <= BulletBook.MostInFlight; i++)
         {

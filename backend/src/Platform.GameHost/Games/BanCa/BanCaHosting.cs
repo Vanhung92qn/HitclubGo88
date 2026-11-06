@@ -27,12 +27,14 @@ internal static partial class BanCaHosting
         services.TryAddSingleton<BanCaSessionStore>();
         return services
             .AddSingleton(BanCaOptions.FromConfiguration(configuration))
+            .AddSingleton<BanCaDesks>()
+            .AddHostedService(provider => provider.GetRequiredService<BanCaDesks>())
+            // The desks drain BEFORE the sockets: every seat writes what waits, then the sockets go (1012, no 3000).
+            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<BanCaDesks>())
             .AddSingleton<BanCaSockets>()
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<BanCaSockets>())
             .AddHostedService<BanCaBus>()
             .AddHostedService<BanCaSweeper>()
-            .AddSingleton<BanCaDesks>()
-            .AddHostedService(provider => provider.GetRequiredService<BanCaDesks>())
             .AddSingleton(provider => new BanCaServices(
                 provider.GetRequiredService<BanCaSessionStore>(),
                 provider.GetRequiredService<ILedgerAccounts>(),

@@ -219,9 +219,17 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         await lobby.SendAsync(BanCaWire.Ping, new JsonObject());
         Assert.Equal(BanCaWire.Ping, (await lobby.ReceiveAsync())["requestId"]!.GetValue<long>());
 
-        host.Services.GetRequiredService<IClusterBus>().Publish(new LoginsEnded([session!.LoginId], LoginEnd.Replaced));
+        // The bus hears what is sent once its listener has said LISTEN (PostgresClusterBus); on a loaded cluster the host may still
+        // be connecting it, and an event sent before is lost. Sent again until the socket hears: a login ends once, however told.
+        var bus = host.Services.GetRequiredService<IClusterBus>();
+        var kicked = lobby.ReceiveAsync();
+        while (!kicked.IsCompleted)
+        {
+            bus.Publish(new LoginsEnded([session!.LoginId], LoginEnd.Replaced));
+            await Task.WhenAny(kicked, Task.Delay(TimeSpan.FromMilliseconds(500), Ct));
+        }
 
-        Assert.Equal("""{"requestId":3000,"content":{"code":1}}""", Plain(await lobby.ReceiveAsync()));
+        Assert.Equal("""{"requestId":3000,"content":{"code":1}}""", Plain(await kicked));
         await lobby.ExpectClosedAsync();
     }
 
@@ -325,6 +333,220 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         Assert.Equal(world.SwimmingAt(at).Where(spawn => at + 1_000 <= spawn.EndMs && spawn.FishId != fish.FishId).Select(spawn => spawn.FishId).Order(), shown.Order());
     }
 
+    // -----------------------------------------------------------------------------------------------------------------
+    // Shooting (plan step E)
+    // -----------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Fires_and_hits_through_the_socket_settle_bullet_by_bullet()
+    {
+        const int Shots = 120;
+        const long Bet = 100;
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("bancagw14", "shooter1");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        var ticket = await EnterAsync(lobby);
+        await using var seat = await host.ConnectAsync(ticket);
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var session = (await store.FindOpenAsync(player.PlayerId, Ct))!;
+        var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
+        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+        var heard = seat.Listen();
+
+        // As the client: a fire, then its one hit on a fish swimming now — Date.now() ids sent as float64 (msgpack-lite).
+        var firstId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 10;
+        for (var i = 0; i < Shots; i++)
+        {
+            var bulletId = firstId + i;
+            await seat.SendAsync(BanCaWire.GameFire, new JsonObject
+            {
+                ["bmul"] = Bet, ["bid"] = (double)bulletId, ["ag"] = 87.25, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0,
+            });
+            var worldNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - desk.WorldStartedAt.ToUnixTimeMilliseconds();
+            var target = world.SwimmingAt(worldNow).Where(spawn => spawn.EndMs - worldNow > 3_000 && FishKinds.Of(spawn.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
+            var fish = target[i % target.Count];
+            await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = fish.FishId, ["mult"] = Bet, ["bid"] = (double)bulletId, ["fty"] = 0, ["sid"] = 0 });
+            await Task.Delay(TimeSpan.FromMilliseconds(30), Ct);
+        }
+
+        // A second hit of a bullet already hit counts for nothing.
+        await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = 1, ["mult"] = Bet, ["bid"] = (double)firstId, ["fty"] = 0, ["sid"] = 0 });
+        await host.UntilAsync($"SELECT count(*) = {Shots} FROM game.banca_bullet WHERE session_id = {session.Id} AND outcome IS NOT NULL");
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+
+        // Every bullet charged once and resolved once; every catch paid bet x multiplier, once per fish.
+        var sums = await host.Db.ScalarAsync<string>($"SELECT concat_ws('|', staked, won, refunded, buy_in + top_ups - staked + won + refunded) FROM game.banca_session WHERE id = {session.Id}");
+        var kills = await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_kill WHERE session_id = {session.Id}");
+        var won = await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(won), 0)::bigint FROM game.banca_kill WHERE session_id = {session.Id} AND won = bet * multiplier AND bet = {Bet}");
+        var escrow = await host.Db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = 72 AND owner_id = {session.Id}");
+        Assert.Equal($"{Shots * Bet}|{won}|0|{Grant - (Shots * Bet) + won}", sums);
+        Assert.Equal(Grant - (Shots * Bet) + won, escrow);
+        Assert.Equal(kills, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_bullet WHERE session_id = {session.Id} AND outcome = 2"));
+        Assert.True(kills > 0, "with 120 hits at 96 % a catch happens");
+
+        // The desk heard each catch once (2007), then the wallet (2037) as the escrow stands.
+        var frames = heard.ToList();
+        var catches = frames.Where(frame => Id(frame) == BanCaWire.GameCatchFish).Select(frame => frame["content"]!).ToList();
+        Assert.Equal(kills, catches.Count);
+        Assert.All(catches, frame => Assert.Equal((0L, Bet), (frame["staId"]!.GetValue<long>(), frame["bmul"]!.GetValue<long>())));
+        Assert.Equal(won, catches.Sum(frame => frame["grw"]!.GetValue<long>()));
+        Assert.Equal(
+            (await host.Db.ScalarAsync<string>($"SELECT string_agg(fish_id::text, ',' ORDER BY fish_id) FROM game.banca_kill WHERE session_id = {session.Id}")).Split(',').Select(long.Parse),
+            catches.Select(frame => frame["fid"]!.GetValue<long>()).Order());
+        Assert.Equal(escrow, frames.Last(frame => Id(frame) == BanCaWire.GameWallet)["content"]!["wl"]!.GetValue<long>());
+
+        // Leaving pays the escrow back whole.
+        await seat.SendAsync(BanCaWire.GameExit, new JsonObject());
+        await host.UntilAsync($"SELECT status = 2 FROM game.banca_session WHERE id = {session.Id}");
+        Assert.Equal(escrow, await host.MainAsync(player.PlayerId));
+        Assert.Equal(0, await host.Db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = 72 AND owner_id = {session.Id}"));
+    }
+
+    [Fact]
+    public async Task A_catch_is_told_only_once_its_batch_has_committed()
+    {
+        const int Shots = 22;
+        const long Bet = 100;
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("bancagw18", "patient1");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        var ticket = await EnterAsync(lobby);
+        await using var seat = await host.ConnectAsync(ticket);
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var session = (await store.FindOpenAsync(player.PlayerId, Ct))!;
+        var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
+        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+
+        // While this trigger stands no catch commits: the batch carrying one fails, and the seat writes it again, same content.
+        await AdminAsync(host, """
+            CREATE FUNCTION public.banca_hold_catches() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the test holds the catch back'; END $$;
+            CREATE TRIGGER banca_hold_catches BEFORE INSERT ON game.banca_kill FOR EACH ROW EXECUTE FUNCTION public.banca_hold_catches();
+            """);
+        var heard = seat.Listen();
+
+        // Hits on the cheapest fish swimming now: at x2 a hit catches about one time in two.
+        var firstId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 10;
+        for (var i = 0; i < Shots; i++)
+        {
+            var bulletId = firstId + i;
+            await seat.SendAsync(BanCaWire.GameFire, new JsonObject
+            {
+                ["bmul"] = Bet, ["bid"] = (double)bulletId, ["ag"] = 12.5, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0,
+            });
+            var worldNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - desk.WorldStartedAt.ToUnixTimeMilliseconds();
+            var targets = world.SwimmingAt(worldNow)
+                .Where(spawn => spawn.EndMs - worldNow > 5_000 && FishKinds.Of(spawn.Kind).Role == FishRole.Fixed)
+                .OrderBy(spawn => FishKinds.Of(spawn.Kind).Multiplier).ThenBy(spawn => spawn.FishId)
+                .Take(3)
+                .Select(spawn => spawn.FishId)
+                .ToList();
+            var fishId = targets.Count > 0 ? targets[i % targets.Count] : 1;
+            await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = fishId, ["mult"] = Bet, ["bid"] = (double)bulletId, ["fty"] = 0, ["sid"] = 0 });
+            await Task.Delay(TimeSpan.FromMilliseconds(40), Ct);
+        }
+
+        // Two seconds of attempts that fail: no catch is told, none is in the database (rule 19).
+        await Task.Delay(TimeSpan.FromSeconds(2), Ct);
+        Assert.DoesNotContain(heard.ToList(), frame => Id(frame) == BanCaWire.GameCatchFish);
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_kill WHERE session_id = {session.Id}"));
+
+        // The trigger goes: the batch lands at its next attempt, and its catches are told then — each once.
+        await AdminAsync(host, "DROP TRIGGER banca_hold_catches ON game.banca_kill; DROP FUNCTION public.banca_hold_catches();");
+        await host.UntilAsync($"SELECT count(*) = {Shots} FROM game.banca_bullet WHERE session_id = {session.Id} AND outcome IS NOT NULL");
+        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        var kills = await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_kill WHERE session_id = {session.Id}");
+        Assert.True(kills > 0, "a hit on a x2 fish catches it about one time in two: at least one of the batches held back carried a catch");
+        Assert.Equal(
+            (await host.Db.ScalarAsync<string>($"SELECT string_agg(fish_id::text, ',' ORDER BY fish_id) FROM game.banca_kill WHERE session_id = {session.Id}")).Split(',').Select(long.Parse),
+            heard.Where(frame => Id(frame) == BanCaWire.GameCatchFish).Select(frame => frame["content"]!["fid"]!.GetValue<long>()).Order());
+    }
+
+    [Fact]
+    public async Task A_fire_the_escrow_cannot_pay_is_refused_and_told_205_once_a_top_up_found_nothing()
+    {
+        await using var host = await HostAsync(grant: 250);
+        var player = await host.SignUpAsync("bancagw15", "shortof1");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        var ticket = await EnterAsync(lobby);
+        await using var seat = await host.ConnectAsync(ticket);
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
+
+        foreach (var bulletId in new[] { 11L, 12, 13 })
+        {
+            await seat.SendAsync(BanCaWire.GameFire, new JsonObject { ["bmul"] = 100, ["bid"] = (double)bulletId, ["ag"] = 90, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0 });
+            await Task.Delay(TimeSpan.FromMilliseconds(40), Ct);
+        }
+
+        await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = 1, ["mult"] = 100, ["bid"] = 13.0, ["fty"] = 0, ["sid"] = 0 });
+
+        // Two fires charged — in one batch or two, as the batch's 300 ms fall — leave 50.
+        await seat.WalletAsync(50);
+        Assert.Equal("""{"code":205}""", Plain((await seat.ReceiveUntilAsync(BanCaWire.GameError))["content"]!));
+        var session = (await host.Services.GetRequiredService<BanCaSessionStore>().FindOpenAsync(player.PlayerId, Ct))!;
+        Assert.Equal("11,12", await host.Db.ScalarAsync<string>($"SELECT string_agg(bullet_id::text, ',' ORDER BY bullet_id) FROM game.banca_bullet WHERE session_id = {session.Id}"));
+        Assert.Equal(200, session.Staked);
+    }
+
+    [Fact]
+    public async Task A_2002_refunds_the_bullets_its_client_dropped()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("bancagw16", "dropped1");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        var ticket = await EnterAsync(lobby);
+        await using var seat = await host.ConnectAsync(ticket);
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
+
+        for (var bulletId = 21L; bulletId <= 25; bulletId++)
+        {
+            await seat.SendAsync(BanCaWire.GameFire, new JsonObject { ["bmul"] = 1_000, ["bid"] = (double)bulletId, ["ag"] = 45, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0 });
+            await Task.Delay(TimeSpan.FromMilliseconds(40), Ct);
+        }
+
+        await seat.WalletAsync(Grant - 5_000);
+        await seat.SendAsync(BanCaWire.GameHide, new JsonObject());
+        await seat.SendAsync(BanCaWire.GameShowAgain, new JsonObject());
+        await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
+
+        await seat.WalletAsync(Grant);
+        var session = (await host.Services.GetRequiredService<BanCaSessionStore>().FindOpenAsync(player.PlayerId, Ct))!;
+        Assert.Equal("5|5000", await host.Db.ScalarAsync<string>($"SELECT count(*) || '|' || sum(bet) FROM game.banca_bullet WHERE session_id = {session.Id} AND outcome = 3"));
+        Assert.Equal((5_000L, 5_000L), (session.Staked, session.Refunded));
+    }
+
+    [Fact]
+    public async Task A_seat_that_stops_firing_is_sent_away_and_paid_back()
+    {
+        await using var host = await HostAsync(idleKickMs: 1_500);
+        var player = await host.SignUpAsync("bancagw17", "sleepy01");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        var ticket = await EnterAsync(lobby);
+        await using var seat = await host.ConnectAsync(ticket);
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
+        await seat.SendAsync(BanCaWire.GameFire, new JsonObject { ["bmul"] = 100, ["bid"] = 31.0, ["ag"] = 10, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0 });
+
+        Assert.Equal(BanCaWire.GameIdle, Id(await seat.ReceiveUntilAsync(BanCaWire.GameIdle)));
+        Assert.Equal("""{"staId":0}""", Plain((await seat.ReceiveUntilAsync(BanCaWire.GameExit))["content"]!));
+        await host.UntilAsync($"SELECT status = 2 FROM game.banca_session WHERE player_id = {player.PlayerId}");
+        Assert.Equal(Grant, await host.MainAsync(player.PlayerId));
+    }
+
+    private static long Id(JsonObject frame) => frame["requestId"]!.GetValue<long>();
+
+    /// <summary>A statement as the database's owner: what the test does to the database, not what the game may.</summary>
+    private static async Task AdminAsync(BanCaHost host, string sql)
+    {
+        await using var command = host.Db.Admin.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(Ct);
+    }
+
     /// <summary>1006 for room 1 on a lobby socket: the ticket of the new session.</summary>
     private static async Task<string> EnterAsync(GfClient lobby)
     {
@@ -338,9 +560,9 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
     /// <summary>A frame as JSON, characters as they are (not escaped): what the client's map reads.</summary>
     private static string Plain(JsonNode node) => node.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
-    private async Task<BanCaHost> HostAsync(bool open = true, long grant = Grant, int? seatHoldMs = null, int? sweepEveryMs = null)
+    private async Task<BanCaHost> HostAsync(bool open = true, long grant = Grant, int? seatHoldMs = null, int? sweepEveryMs = null, int? idleKickMs = null)
     {
-        var host = new BanCaHost(await fixture.CreateDatabaseAsync(), grant, seatHoldMs, sweepEveryMs);
+        var host = new BanCaHost(await fixture.CreateDatabaseAsync(), grant, seatHoldMs, sweepEveryMs, idleKickMs);
         if (open)
         {
             Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(400, open: true, "the tests", "open for the tests", Ct));
@@ -355,13 +577,15 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         private readonly long _grant;
         private readonly int? _seatHoldMs;
         private readonly int? _sweepEveryMs;
+        private readonly int? _idleKickMs;
 
-        public BanCaHost(TestDatabase db, long grant, int? seatHoldMs, int? sweepEveryMs)
+        public BanCaHost(TestDatabase db, long grant, int? seatHoldMs, int? sweepEveryMs, int? idleKickMs)
         {
             Db = db;
             _grant = grant;
             _seatHoldMs = seatHoldMs;
             _sweepEveryMs = sweepEveryMs;
+            _idleKickMs = idleKickMs;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = grant.ToString(System.Globalization.CultureInfo.InvariantCulture) })
                 .Build());
@@ -381,6 +605,17 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
             var result = await Identity.SignUpAsync(new SignupRequest(username, "secret123", displayName, null, new ClientInfo("device-banca", 4, IPAddress.Loopback, "test-agent/1.0")), Ct);
             Assert.True(result.Succeeded, result.Error?.Message);
             return result.Value!;
+        }
+
+        /// <summary>Until a boolean query of the database holds (20 s at most).</summary>
+        public async Task UntilAsync(string sql)
+        {
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            patience.CancelAfter(Patience);
+            while (!await Db.ScalarAsync<bool>(sql))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), patience.Token);
+            }
         }
 
         public async Task<long> MainAsync(long playerId) =>
@@ -405,6 +640,11 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
             if (_sweepEveryMs is { } sweep)
             {
                 builder.UseSetting("BanCa:SweepEveryMs", sweep.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (_idleKickMs is { } idle)
+            {
+                builder.UseSetting("BanCa:IdleKickMs", idle.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
         }
 
@@ -439,6 +679,35 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
             while (!received.EndOfMessage);
 
             return WireCodec.DecodeMessagePack(buffer.AsMemory(0, length), 10_000)!.AsObject();
+        }
+
+        /// <summary>Every frame from now on, read in the background (the test reads the list when it is done sending).</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<JsonObject> Listen()
+        {
+            var heard = new System.Collections.Concurrent.ConcurrentQueue<JsonObject>();
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        heard.Enqueue(await ReceiveAsync());
+                    }
+                }
+                catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or Xunit.Sdk.XunitException)
+                {
+                    // The socket closed, or the test is over.
+                }
+            });
+            return heard;
+        }
+
+        /// <summary>Until a 2037 shows this balance: a batch boundary falls where the clock puts it, so earlier 2037s are read past.</summary>
+        public async Task WalletAsync(long expected)
+        {
+            while ((await ReceiveUntilAsync(BanCaWire.GameWallet))["content"]!["wl"]!.GetValue<long>() != expected)
+            {
+            }
         }
 
         /// <summary>The next frame with this id; the world's frames in between (2006, 2022, 2028) are read past.</summary>

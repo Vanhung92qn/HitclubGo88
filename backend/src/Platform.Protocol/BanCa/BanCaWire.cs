@@ -186,6 +186,17 @@ public sealed record BanCaRequest(int RequestId, JsonObject? Content)
     /// <summary>An integer field, sent as an integer or — msgpack-lite's way beyond int32 — a float64 that is whole.</summary>
     public long? Whole(string key) =>
         Content is not null && Content.TryGetPropertyValue(key, out var node) && BanCaNumbers.TryInteger(node, out var value) ? value : null;
+
+    /// <summary>A number field, whole or not (2005's <c>ag</c>, an angle in degrees).</summary>
+    public double? Real(string key)
+    {
+        if (Content is null || !Content.TryGetPropertyValue(key, out var node) || node is not JsonValue value)
+        {
+            return null;
+        }
+
+        return value.TryGetValue<long>(out var whole) ? whole : value.TryGetValue<double>(out var real) && double.IsFinite(real) ? real : null;
+    }
 }
 
 /// <summary>Numbers as msgpack-lite sends them: outside int32, and every fraction, as float64 (msgpack.min.js:1125).</summary>

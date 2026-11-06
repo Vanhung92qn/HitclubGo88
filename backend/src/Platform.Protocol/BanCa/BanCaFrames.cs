@@ -195,6 +195,37 @@ public static class BanCaFrames
     /// <summary>2037 <c>{staId, wl}</c>: a seat's balance, absolute (docs §8.1).</summary>
     public static JsonObject Wallet(short seat, long wallet) => Frame(BanCaWire.GameWallet, new JsonObject { ["staId"] = Int(seat), ["wl"] = Int(wallet) });
 
+    /// <summary>
+    /// 2005 to the OTHER seats (docs §6.2; CC/r054/gfGameLayer.ts:72-76, gfPlayer.ts:192-216): the shot as they draw it — <c>ag</c>
+    /// as the shooter sent it, a number (the client adds 180 for a shooter shown on top), <c>bmul</c> the gun it shows, <c>lfid</c>
+    /// the fish its bullet follows. The shooter's own echo would be dropped (gfMainController.ts:335-337): it is not sent.
+    /// </summary>
+    public static JsonObject Fire(short seat, double angle, long bet, long lockedFish, long bulletId, long fireType) =>
+        Frame(BanCaWire.GameFire, new JsonObject
+        {
+            ["staId"] = Int(seat),
+            ["ag"] = JsonValue.Create(angle),
+            ["bmul"] = Int(bet),
+            ["lfid"] = Int(lockedFish),
+            ["bid"] = Int(bulletId),
+            ["fty"] = Int(fireType),
+        });
+
+    /// <summary>
+    /// 2007 for a catch, to the whole desk (docs §7.2; F/r002/FishManager1993.ts:96-133): the fish dies on every screen; <c>staId</c>
+    /// is required with a reward (gfEffectLayer.ts:271-272); <c>grw</c> the money it paid, <c>bmul</c> the bullet's level (the
+    /// effects scale on their ratio); <c>wl</c> the catcher's balance, read by the others only. A miss sends nothing.
+    /// </summary>
+    public static JsonObject Caught(short seat, long fishId, long won, long bet, long wallet) =>
+        Frame(BanCaWire.GameCatchFish, new JsonObject
+        {
+            ["fid"] = Int(fishId),
+            ["staId"] = Int(seat),
+            ["grw"] = Int(won),
+            ["bmul"] = Int(bet),
+            ["wl"] = Int(wallet),
+        });
+
     private static JsonObject Player(BanCaSeatShown seat) => new()
     {
         ["staId"] = Int(seat.Seat),

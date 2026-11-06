@@ -25,12 +25,14 @@ internal sealed record BanCaServices(
 /// <param name="SeatHold">How long a seat waits for its desk socket after 1006, and for its player after the socket drops.</param>
 /// <param name="SweepEvery">How often every host closes the sessions nobody holds any more.</param>
 /// <param name="PreRoll">A new desk's world started this long before it opened: the first player finds the sea already full.</param>
-internal sealed record BanCaOptions(TimeSpan SeatHold, TimeSpan SweepEvery, TimeSpan PreRoll)
+/// <param name="IdleKick">Q10: a seat that has not fired for this long is sent away (2019) and paid back.</param>
+internal sealed record BanCaOptions(TimeSpan SeatHold, TimeSpan SweepEvery, TimeSpan PreRoll, TimeSpan IdleKick)
 {
     public static BanCaOptions FromConfiguration(IConfiguration configuration) => new(
         TimeSpan.FromMilliseconds(configuration.GetValue("BanCa:SeatHoldMs", 60_000)),
         TimeSpan.FromMilliseconds(configuration.GetValue("BanCa:SweepEveryMs", 10_000)),
-        TimeSpan.FromSeconds(30));
+        TimeSpan.FromSeconds(30),
+        TimeSpan.FromMilliseconds(configuration.GetValue("BanCa:IdleKickMs", 300_000)));
 }
 
 /// <summary>

@@ -8,8 +8,9 @@ namespace Platform.GameHost.Games.BanCa;
 
 /// <summary>
 /// A desk's socket, admitted by its ticket (docs/HOP-DONG-BAN-CA.md §4): 3001 sits it at its session's desk (2001, 2002), 2008
-/// leaves (the session closes and pays back), 2052 and 2038 hide and show the app. Requests are handled one at a time, in order,
-/// off the read loop. The shots (2005, 2007) come with plan step E.
+/// leaves (the session closes and pays back), 2052 and 2038 hide and show the app — one at a time, in order, off the read loop.
+/// The shots go to its seat ON the read loop: a fire (2005) and a hit (2007) are taken or dropped in memory at once; their money
+/// is the seat's batch (<see cref="BanCaSeat"/>). Bullets of a skill gun (a <c>sid</c>) come with plan steps G and H.
 /// </summary>
 internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaSessionRow session, BanCaDesks desks, BanCaServices services, ILogger logger)
     : IBanCaProtocol, IBanCaSocket
@@ -24,6 +25,7 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
         new BoundedChannelOptions(QueueCapacity) { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
 
     private BanCaDesk? _desk;
+    private BanCaSeat? _seat;
     private bool _gone;
 
     public long PlayerId => session.PlayerId;
@@ -34,14 +36,38 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
 
     public short Seat => session.Seat;
 
-    public Closing? OnRequest(BanCaRequest request) => request.RequestId switch
+    public Closing? OnRequest(BanCaRequest request)
     {
-        BanCaWire.GameJoinDesk or BanCaWire.GameExit or BanCaWire.GameHide or BanCaWire.GameShowAgain =>
-            _requests.Writer.TryWrite(request) ? null : Closing.TooManyRequests,
+        switch (request.RequestId)
+        {
+            case BanCaWire.GameFire:
+                // docs §6.1: {bmul, bid (float64), ag, staId, isMe, lfid, fty, sid?}. A skill gun's shot: steps G, H.
+                if (Volatile.Read(ref _seat) is { } shooter && request.Whole("sid") is null or 0
+                    && request.Whole("bid") is { } bulletId && request.Whole("bmul") is { } bet && request.Real("ag") is { } angle)
+                {
+                    shooter.Fire(bulletId, bet, angle, request.Whole("lfid") ?? -1, request.Whole("fty") ?? 0);
+                }
 
-        // 2800 (the tab closes: nothing to answer), and until step E the shots.
-        _ => null,
-    };
+                return null;
+
+            case BanCaWire.GameCatchFish:
+                // docs §7.1: {fid, mult, bid, fty, sid}; no position, angle, time nor seat. mult is the bullet's own (§2.5).
+                if (Volatile.Read(ref _seat) is { } hitter && request.Whole("sid") is null or 0
+                    && request.Whole("fid") is { } fishId && request.Whole("bid") is { } hitBullet)
+                {
+                    hitter.Hit(hitBullet, fishId);
+                }
+
+                return null;
+
+            case BanCaWire.GameJoinDesk or BanCaWire.GameExit or BanCaWire.GameHide or BanCaWire.GameShowAgain:
+                return _requests.Writer.TryWrite(request) ? null : Closing.TooManyRequests;
+
+            default:
+                // 2800 (the tab closes: nothing to answer), and what the client sends that this server does not serve.
+                return null;
+        }
+    }
 
     public async Task RunAsync(CancellationToken stop)
     {
@@ -82,6 +108,16 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
         Volatile.Read(ref _desk)?.Detach(this);
     }
 
+    /// <summary>
+    /// The desk binds the socket to its seat, under its lock, BEFORE its first frame (2001, 2002): the client fires as soon as it
+    /// has the 2002, and a shot that came before the binding would be lost.
+    /// </summary>
+    public void Seated(BanCaDesk desk, BanCaSeat seat)
+    {
+        Volatile.Write(ref _seat, seat);
+        Volatile.Write(ref _desk, desk);
+    }
+
     /// <summary>Frames to this socket, in order; a client that stopped reading is closed.</summary>
     public void Send(params JsonObject[] frames)
     {
@@ -105,7 +141,8 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
                 break;
 
             case BanCaWire.GameExit when desk is not null:
-                await desk.ExitAsync(this, cancellationToken);
+                Volatile.Write(ref _seat, null);
+                await desk.ExitAsync(SessionId, Seat, cancellationToken);
                 break;
 
             case BanCaWire.GameExit:
@@ -129,17 +166,22 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
         for (var attempt = 0; attempt < SitAttempts; attempt++)
         {
             var desk = await desks.OpenAsync(session.DeskId, cancellationToken);
-            if (await desk.AttachAsync(this, cancellationToken))
+            var (retired, seat) = await desk.AttachAsync(this, cancellationToken);
+            if (retired)
             {
-                Volatile.Write(ref _desk, desk);
-                if (Volatile.Read(ref _gone))
-                {
-                    // The socket ended while it sat down: it must not hold the seat for ever.
-                    desk.Detach(this);
-                }
-
-                return;
+                continue;
             }
+
+            // Seated by the desk when it sat; a session closed meanwhile has no seat, and its socket's 2008 closes nothing more.
+            Volatile.Write(ref _desk, desk);
+            _ = seat;
+            if (Volatile.Read(ref _gone))
+            {
+                // The socket ended while it sat down: it must not hold the seat for ever.
+                desk.Detach(this);
+            }
+
+            return;
         }
 
         throw new InvalidOperationException($"Desk {session.DeskId} kept retiring while session {SessionId} sat down.");

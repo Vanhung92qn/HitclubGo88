@@ -55,15 +55,22 @@ public sealed class BulletBook
     /// <summary>The client holds at most 20 of its bullets in flight (gfBaseConfig.ts:85); hits and charges lag a little.</summary>
     public const int MostInFlight = 24;
 
-    /// <summary>The fastest a genuine client fires: taps ~40 ms apart, a margin under it.</summary>
+    /// <summary>The fastest a genuine client fires over time: taps ~40 ms apart, a margin under it — one fire earned per this.</summary>
     public const long LeastGapMs = 25;
+
+    /// <summary>
+    /// Fires taken at once: the network bunches a client's frames, and the server sees them when they come — a pace measured
+    /// fire by fire on the server's clock would drop genuine fires (drawn by the client, never charged, their hits void).
+    /// </summary>
+    public const int PaceBurst = 10;
 
     /// <summary>Resolved bullets kept to recognise a late repeat; older repeats meet the database's key instead.</summary>
     private const int Remembered = 4_096;
 
     private readonly Dictionary<long, Bullet> _bullets = [];
     private readonly Queue<long> _resolved = new();
-    private long _lastFireMs = long.MinValue;
+    private long _paceCreditMs = PaceBurst * LeastGapMs;
+    private long _paceAtMs = long.MinValue;
 
     /// <summary>Bullets still able to hit or be refunded: fired, charged or hitting.</summary>
     public int InFlight { get; private set; }
@@ -87,12 +94,17 @@ public sealed class BulletBook
             return FireRefusal.TooMany;
         }
 
-        if (_lastFireMs != long.MinValue && atMs - _lastFireMs < LeastGapMs)
+        // A bucket: the time since the last fire earns credit, up to a burst; a fire spends one gap of it.
+        var credit = _paceAtMs == long.MinValue
+            ? _paceCreditMs
+            : Math.Min(PaceBurst * LeastGapMs, _paceCreditMs + Math.Max(0, atMs - _paceAtMs));
+        if (credit < LeastGapMs)
         {
             return FireRefusal.TooFast;
         }
 
-        _lastFireMs = atMs;
+        _paceCreditMs = credit - LeastGapMs;
+        _paceAtMs = atMs;
         _bullets[bulletId] = new Bullet(bet, BulletStage.Fired);
         InFlight++;
         return FireRefusal.None;

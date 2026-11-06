@@ -102,7 +102,8 @@ Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng 
 - **Bắn:** đạn chỉ được nhận khi:
   - `bmul` thuộc `BetConfig` của phòng;
   - chưa quá 20 + 4 đạn chưa xong (biên cho trễ);
-  - nhịp không nhanh hơn `fs` trừ biên;
+  - nhịp: thùng token — một cụm 10 phát dồn (mạng gom gói, server thấy chúng sát nhau), rồi một phát mỗi 25 ms (bản đầu đo
+    từng phát ≥ 25 ms theo giờ server nhận: khung dồn làm rơi phát hợp lệ — bài 205 qua socket bắt được);
   - `bid` chưa dùng trong phiên.
 - **Mỗi viên đi đúng một trong ba ngả:** trượt (trúng nhưng không bắt), bắt, hoàn.
   - Phát trúng cho đạn lạ, đạn bị từ chối, hay đạn đã xong ⇒ bỏ qua, không tiền.
@@ -379,6 +380,35 @@ Lô có phát bị từ chối vì không đủ tiền ⇒ thêm `2029 {code:205
    - Bị từ chối (bất biến, thiếu tiền ở cấp sổ cái) ⇒ cá sống lại; ghế đọc lại số dư ký quỹ; báo lỗi theo mã; ghi Error. Lỗi DB tạm (`DatabaseWork.IsTransient`) thì ghi Warning.
    - Không rõ ⇒ gửi lại cùng khoá tối đa 3 lần. Vẫn không rõ ⇒ ghế dừng nhận lệnh, `3000 {code:503}`. Phiên ở DB; lần vào sau đọc `batch_seq` để biết lô đã áp hay chưa.
 
+### 7.1 Đã làm ở bước E (`BanCaSeat`; `BanCaDesk.Decide`)
+
+- **Ghế bắn** sống theo **phiên** (không theo socket): socket mới của cùng phiên dùng lại ghế cũ, đạn đang bay được hoàn vì client
+  vừa nhận 2002. Ghế mới đọc phiên (ký quỹ, số lô) và đạn DB còn bay — hoàn chúng ở lô đầu.
+- **2005** xét ngay trên vòng đọc, trong RAM: `BulletBook` (mức phòng có, nhịp ≥ 25 ms, ≤ 24 viên bay, mã chưa dùng), rồi
+  ký quỹ trừ các phát chưa trừ tiền phải đủ. Nhận ⇒ vào lô, chuyển 2005 cho các ghế khác (`staId`, `ag` nguyên số, `bmul`, `lfid`,
+  `bid`, `fty`). Thiếu tiền ⇒ đạn bị từ chối, ghế thử **nạp thêm** từ ví chính; không có gì ⇒ `2029 {205}` (một lần cho tới khi ví tăng).
+  Đạn có `sid` (súng kỹ năng): bước G, H.
+- **2007** xét ngay: đạn còn bay (mức là của chính viên đạn); con cá thuộc thế giới bàn, trong cửa sổ trúng, chưa chết, chưa "đang chết", loại
+  bắn thường được (cá đặc biệt: G; boss: H) ⇒ `CatchOdds` trên RNG mật mã với RTP của phòng. Bắt ⇒ cá "đang chết" ở host này tới
+  khi lô ra kết quả. Con không hợp lệ ⇒ phát trượt (đạn vẫn đã dùng).
+- **Lô:** xả khi phát trúng đầu chờ 150 ms, phát bắn đầu chờ 300 ms, đủ 64 lệnh, hoặc ngay khi được yêu cầu (2002, rời, xả host);
+  một lô một lúc. Kết quả không rõ ⇒ ghi lại **đúng lô đó** (lùi 200 ms, gấp đôi, tối đa 5 s, 8 lần); vẫn không rõ ⇒ `3000 {503}`,
+  phiên để quét đóng theo DB.
+- **Sau COMMIT** (chỉ xếp khung): mỗi con bắt được ⇒ `2007 {fid, staId, grw, bmul, wl}` cả bàn; rồi `2037 {staId, wl = ký quỹ}`
+  cả bàn nếu lô đổi tiền. Bắt mà thua cuộc đua (host khác ghi trước) ⇒ trượt, cá hết "đang chết". Trượt không gửi gì.
+  Bài kiểm: trigger tạm trên `game.banca_kill` làm mọi lô có cá chết hỏng lúc ghi ⇒ 2 s ghi lại không một `2007` nào đi; gỡ
+  trigger ⇒ lô vào ở lần ghi kế, `2007` đi đúng các con trong DB, mỗi con một lần (M10).
+- **2002 gửi cho người chơi** (ngồi xuống lại, hiện app) ⇒ client bỏ mọi đạn đang bay ⇒ ghế hoàn: phát chưa ghi (cùng lô, ròng 0),
+  đạn đã trừ chưa trúng, và đạn của lô đang ghi khi lô đó trừ xong. Hoàn được quyết **trước** khi gửi 2002: phát client bắn sau
+  2002 là của nó, không bị hoàn nhầm.
+- **Socket gắn với ghế trước khung đầu tiên** (2001/2002), dưới khoá bàn: client bắn ngay khi có 2002. Bản đầu gắn sau lệnh giữ ghế
+  (một lần gọi DB) ⇒ phát tới trong khoảng đó bị bỏ im lặng — bài hoàn đạn qua socket bắt được.
+- **`mult` của 2007 không xét:** phát trúng luôn tính theo mức của chính viên đạn (§2.5; kho trả theo `bet` của dòng đạn).
+- **Đá ghế im:** không bắn `IdleKick` (5 phút, Q10) ⇒ `2019`, ghế ghi nốt, đóng phiên, `2008` cả bàn.
+- **Rời (2008):** ghế ghi nốt lô chờ rồi mới đóng phiên — phát bắt đã quyết vẫn được trả.
+- **Xả host:** bàn tham gia xả **trước** sổ socket: mọi ghế ghi nốt rồi dừng; phiên còn mở, client nối sang màu kia bằng vé.
+- Thứ tự khoá: khoá ghế rồi khoá bàn; bàn không bao giờ gọi vào ghế khi đang giữ khoá của mình (gom ra ngoài rồi mới gọi).
+
 ## 8. Kịch bản hỏng
 
 | Kịch bản | Xử lý | Bài test (PostgreSQL thật trừ khi ghi khác) |
@@ -582,8 +612,8 @@ K. Soát đối kháng 1 vòng (đường tiền + bắt cá); vòng 2 chỉ khi
 | M7 | Bỏ khoá chính `(desk_id, fish_id)` | `One_fish_pays_once_across_sessions` |
 | M8 | Dựng intent của lô trong vòng thử lại (RNG lại mỗi lần) | `A_batch_killed_anywhere…` (cùng khoá khác nội dung) |
 | M9 | Đổi khoá dây `staId` → `staid` | e2e socket |
-| M10 | Gửi `2007` bắt cá trước COMMIT | bài lỗi COMMIT: không khung bắt nào đi |
-| M11 | Nhận phát trúng cho đạn bị từ chối | `A_hit_of_an_unpaid_bullet_pays_nothing` |
+| M10 | Gửi `2007` bắt cá trước COMMIT | `A_catch_is_told_only_once_its_batch_has_committed` (trigger tạm làm lô có cá chết hỏng lúc ghi) — **đỏ** |
+| M11 | Kho trả phát trúng của đạn chưa từng trừ (như đạn 100) | `A_bullet_resolves_once_and_a_bullet_never_charged_catches_nothing` — **đỏ** (lô vỡ ở `fk_banca_kill_bullet`: khoá ngoại là lớp chặn cuối, kiểm C# giữ lô không vỡ) |
 | M12 | Tắt kiểm "mỗi viên một ngả" của đối soát | bài đối soát với DB nháp sửa tay |
 
 ## 18. Rủi ro và giới hạn đã biết

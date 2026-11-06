@@ -5,6 +5,49 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước E: bắn – trúng nối tiền
+
+- **Việc:** 2005/2007 đi tới tiền. Chi tiết: `THIET-KE-BAN-CA.md` §7.1.
+  - `BanCaSeat` (mới): ghế bắn sống theo **phiên**, không theo socket — gom phát bắn, phát trúng, đạn hoàn thành lô
+    (`BanCaSessionStore.WriteAsync`), một lô một lúc; xả khi phát trúng đầu chờ 150 ms, phát bắn đầu chờ 300 ms, đủ 64 lệnh, hoặc
+    ngay (2002, rời, xả host); kết quả không rõ ⇒ ghi lại đúng lô đó cùng khoá (200 ms gấp đôi tới 5 s, 8 lần), vẫn không rõ ⇒
+    `3000 {503}`, phiên để quét đóng theo DB. Sau COMMIT mới xếp khung: `2007` từng con bắt được rồi `2037` (ký quỹ) cả bàn.
+  - `BanCaDesk.Decide`: phát trúng xét trên RAM — cá của thế giới bàn, trong cửa sổ trúng, chưa chết, chưa "đang chết", loại bắn
+    thường được — rồi `CatchOdds` trên RNG mật mã. Bắt ⇒ cá "đang chết" tới khi lô ra kết quả (thua cuộc đua ở DB ⇒ trượt, cá sống lại).
+  - Thiếu tiền: phát bị từ chối, ghế thử nạp thêm từ ví chính; không có gì ⇒ `2029 {205}` một lần tới khi ví tăng.
+  - 2002 (ngồi lại, hiện app) ⇒ client bỏ mọi đạn đang bay ⇒ ghế hoàn chúng (phát chưa ghi, đạn đã trừ chưa trúng, đạn của lô đang ghi).
+  - Đá ghế im: `BanCa:IdleKickMs` (mặc định 5 phút, Q10) ⇒ `2019`, ghi nốt, đóng phiên, `2008` cả bàn.
+  - Xả host: bàn xả **trước** sổ socket (mọi ghế ghi nốt), rồi mới đóng socket (1012).
+  - `BulletBook`: nhịp bắn thành **xô thẻ** (10 phát dồn, mỗi phát 25 ms) thay cho "mỗi phát cách ≥ 25 ms theo đồng hồ server".
+- **Quyết định trong lúc làm:**
+  - Nhịp theo đồng hồ server làm rơi phát hợp lệ: mạng gom 2–3 khung vào một gói ⇒ chúng tới cùng mili giây. Xô thẻ nhận chùm của
+    mạng, vẫn chặn bắn dồn quá nhịp client.
+  - Socket gắn với ghế **dưới khoá bàn, trước khung đầu tiên** (2001/2002): client bắn ngay khi có 2002. Bản đầu gắn sau lệnh giữ ghế
+    (một lần gọi DB) ⇒ phát tới trong khoảng đó bị bỏ im lặng — bài hoàn đạn qua socket bắt được.
+  - Hoàn đạn của 2002 quyết **trước** khi gửi 2002: phát client bắn sau 2002 là của nó, không bị hoàn nhầm.
+  - `mult` của 2007 không xét: phát trúng luôn tính theo mức của chính viên đạn (kho trả theo `bet` của dòng đạn) — đúng thiết kế đã duyệt.
+  - Thứ tự khoá: khoá ghế rồi khoá bàn; bàn không gọi vào ghế khi đang giữ khoá của mình.
+- **Kiểm (PostgreSQL thật, host thật qua socket):**
+  - 120 phát + 120 phát trúng: mỗi viên trừ một lần, ra một ngả; ký quỹ = công thức; `2007` đúng từng con trong DB, tổng `grw` =
+    tổng thắng; `2037` cuối = ký quỹ; rời ⇒ ví nhận lại đủ, ký quỹ 0.
+  - Lô có cá chết hỏng lúc ghi (trigger tạm trên `game.banca_kill`): 2 s ghi lại không một `2007` nào; gỡ trigger ⇒ lô vào ở lần
+    ghi kế, `2007` đúng các con trong DB.
+  - Thiếu tiền ⇒ `205` một lần, đúng hai viên được trừ; 2002 sau 2052/2038 hoàn đủ 5 viên; ghế im bị đá và trả tiền.
+  - Cả `Platform.GameHost.Tests.BanCa`: 45/46 (18 phút 52 giây). Bài đỏ: sảnh "đăng nhập nơi khác" — test phát sự kiện bus trước
+    khi listener của bus kịp `LISTEN` (cụm 55433 dùng chung đang tải); sửa bài: phát lại tới khi socket nghe (một login chỉ kết thúc
+    một lần). Chạy lại bài đó và bài M10 mới: 2/2.
+  - Luật thuần `Games.BanCa.Tests` 101/101 (bài xô thẻ mới); kiến trúc 69/69; `tools/test_service_tags.py` OK; build cả solution sạch.
+  - **Chưa làm:** client thật cục bộ (`e2e/banca-local.mjs`, plan §15 E) — để sau F, cùng hướng dẫn thử phòng 1 cho chủ dự án.
+- **Đột biến (bảng §17):**
+  - M10 (gửi `2007` trước COMMIT) ⇒ **đỏ**: `A_catch_is_told_only_once_its_batch_has_committed` nghe `2007` lúc lô còn hỏng;
+  - M11 (kho trả phát trúng của đạn chưa từng trừ như đạn 100) ⇒ **đỏ**: `A_bullet_resolves_once_and_a_bullet_never_charged_catches_nothing`
+    — lô vỡ ở `fk_banca_kill_bullet` (khoá ngoại là lớp chặn cuối về tiền; kiểm C# giữ lô không vỡ).
+  - Hai đột biến chuẩn bị trước (bỏ `2037` sau lô, 2002 không hoàn) không chạy: lệch bảng §17 đã duyệt; bài của chúng vẫn ở bộ test.
+  - Đã dùng 11/12 đột biến của làn; M12 dành cho đối soát (bước F).
+  - Khôi phục đúng từng byte (sha256).
+- **Kế tiếp:** gộp origin/main vào game/banca (39 commit: Avenger, khách Xì Hoàng Gia, Poker AOF — `V265` thay `compact_rounds` sau
+  V281), rồi bước F — lịch sử `CA`, đối soát, V341 nén P7b dựng trên định nghĩa có dấu cao nhất của từng hàm.
+
 ## 2026-11-07 — Bắn Cá bước D: bàn và thế giới cá
 
 - **Việc:** bàn chạy trên host và kể thế giới cá cho từng socket — chưa có bắn (bước E). Chi tiết: `THIET-KE-BAN-CA.md` §5.5.
