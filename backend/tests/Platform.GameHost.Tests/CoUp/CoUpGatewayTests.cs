@@ -11,6 +11,7 @@ using Npgsql;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.CoUp;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.GameHost.Tests.SicboGatewayTests;
@@ -166,6 +167,94 @@ public sealed class CoUpGatewayTests(PostgresFixture fixture)
         {
             var answer = await Next(client, m => m.Event == "state-updated" && m.Data["7993"]?["data"]?["commandId"]?.GetValue<string>() == command);
             return EventOf(answer) ?? seen[client].Select(EventOf).Last(e => e?["cmd"]?.GetValue<int>() == 2)!;
+        }
+    }
+
+    /// <summary>
+    /// The bots (§10, step C2): a person who sits down alone at a public table is joined by a bot of the reserve; the round opens, the bot
+    /// plays its turns through the store at a person's pace — each told to the person's socket — and, its one round played, says no to the
+    /// next and goes back to the lobby. It holds ten stakes and is paid from its own wallet like anybody.
+    /// </summary>
+    [Fact]
+    public async Task A_person_alone_at_a_table_is_joined_by_a_bot_that_plays_at_a_persons_pace_and_then_leaves()
+    {
+        await using var host = await HostAsync();
+        await host.AsOwnerAsync(
+            "UPDATE game.coup_bot_settings SET enabled = true, skill = 1, join_min_ms = 0, join_max_ms = 0, rounds_min = 1, rounds_max = 1, rematch_percent = 0 WHERE game_id = 402");
+        var person = await host.SignUpAsync("coup11", "nguoiThat");
+        var machine = await host.SignUpAsync("coupbot11", "mayCoThu");
+        await host.AsOwnerAsync($"UPDATE identity.player SET kind = 2 WHERE id = {machine.PlayerId}");
+        await using var a = await host.ConnectAsync(person.Tokens.AccessToken);
+        var heard = new List<Cc30Message>();
+
+        await a.RequestAsync("client-join-game-request", Request(person, "j", new JsonObject { ["env"] = 1 }));
+        await Next(m => m.Event == "client-join-game-result");
+        await a.RequestAsync("client-join-table-by-group-info", Request(person, "g", new JsonObject { ["groupId"] = "G10000_5", ["matchTime"] = 300, ["betAmount"] = Stake }));
+        var tableId = (await Next(m => m.Event == "client-join-table-result")).Data["groupId"]!.GetValue<string>();
+        await a.OpenChannelAsync("/p-" + tableId);
+        var table = long.Parse(tableId[4..], CultureInfo.InvariantCulture);
+
+        // The bot sits down within the director's next turns; the person confirms, the bot too, and the driver opens the round.
+        Assert.True(await Until($"SELECT count(*) = 1 FROM game.coup_seat WHERE table_id = {table} AND player_id = {machine.PlayerId} AND left_at IS NULL"));
+        await a.RequestAsync("confirm-ready", Request(person, "c"));
+        Assert.True(await Until($"SELECT count(*) = 1 FROM game.coup_round WHERE table_id = {table} AND status = 1"));
+        Assert.Equal(Grant - (10 * Stake), await host.BalanceAsync(machine.PlayerId));
+
+        // The person plays a legal move whenever it is its turn, until the bot has played twice.
+        var store = new CoUpStore(host.Db.App, host.Db.Ledger, GameId, new CryptoRandomSource());
+        var played = 0;
+        for (var wait = 0; wait < 600 && await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.coup_move AS m JOIN game.coup_round AS r ON r.id = m.round_id WHERE r.table_id = {table} AND m.player_id = {machine.PlayerId}") < 2;)
+        {
+            var round = (await store.ReadTableAsync(table, Ct))!.Round!;
+            var mine = round.SideOf(person.PlayerId)!.Value;
+            if (round.ToMove != mine || (await store.ReadTableAsync(table, Ct))!.Table.Phase != CoUpPhase.Playing)
+            {
+                await Task.Delay(200, Ct);
+                wait++;
+                continue;
+            }
+
+            var move = Moves.Legal(round.Board(), mine)[0];
+            var command = $"m-{++played}";
+            await a.RequestAsync("client-down-chess-request", Request(person, command, new JsonObject { ["indexOld"] = move.From, ["indexNew"] = move.To }));
+            await Next(m => m.Event == "state-updated" && m.Data["7993"]?["data"]?["commandId"]?.GetValue<string>() == command);
+        }
+
+        // Each of the bot's moves came after a person's pause, and was told to the person's socket.
+        var spent = await host.Db.ScalarAsync<long>(
+            $"SELECT min(m.spent_ms) FROM game.coup_move AS m JOIN game.coup_round AS r ON r.id = m.round_id WHERE r.table_id = {table} AND m.player_id = {machine.PlayerId}");
+        Assert.InRange(spent, 800, 30_000);
+        var botMove = await host.Db.ScalarAsync<int>(
+            $"SELECT m.to_sq::int FROM game.coup_move AS m JOIN game.coup_round AS r ON r.id = m.round_id WHERE r.table_id = {table} AND m.player_id = {machine.PlayerId} ORDER BY m.ply LIMIT 1");
+        Assert.Contains(heard, m => EventOf(m)?["cmd"]?.GetValue<int>() == 2 && EventOf(m)?["idn"]?.GetValue<string>().EndsWith($":{botMove}", StringComparison.Ordinal) == true);
+
+        // The person gives up: the round is paid, the bot gains ten stakes less the rake, says no to the next and leaves the table.
+        await a.RequestAsync("client-xin-thua-request", Request(person, "x", new JsonObject { ["gn"] = "x", ["tableId"] = tableId }));
+        Assert.True(await Until($"SELECT count(*) = 1 FROM game.coup_round WHERE table_id = {table} AND status = 3"));
+        Assert.Equal(Grant + (10 * Stake) - 2_000, await host.BalanceAsync(machine.PlayerId));
+        Assert.Equal(Grant - (10 * Stake), await host.BalanceAsync(person.PlayerId));
+        Assert.True(await Until($"SELECT count(*) = 0 FROM game.coup_seat WHERE player_id = {machine.PlayerId} AND left_at IS NULL"));
+
+        async Task<Cc30Message> Next(Func<Cc30Message, bool> match) =>
+            await a.NextAsync(m =>
+            {
+                heard.Add(m);
+                return match(m);
+            }, Ct);
+
+        async Task<bool> Until(string query)
+        {
+            for (var i = 0; i < 150; i++)
+            {
+                if (await host.Db.ScalarAsync<bool>(query))
+                {
+                    return true;
+                }
+
+                await Task.Delay(200, Ct);
+            }
+
+            return false;
         }
     }
 

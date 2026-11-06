@@ -47,6 +47,9 @@ internal sealed partial class CoUpDriver : BackgroundService, IDrainParticipant,
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
+    /// <summary>The lease while this host holds it: the bots are directed only where the tables are driven (CoUpBotDirector).</summary>
+    internal CoUpLease? Lease => _lease;
+
     public override Task StartAsync(CancellationToken cancellationToken)
     {
         _drive = DriveAsync(_stop.Token);

@@ -1,7 +1,8 @@
 # Thử Cờ Úp như người chơi
 
 Viết cho: chủ dự án. Làn `game/coup`, Cờ Úp (gid 402, cc30 `"7993"`) đủ lõi A–B của `THIET-KE-CO-UP.md` §14: luật cờ tướng úp, bàn và sảnh,
-ký quỹ + quyết toán, đồng hồ, cầu hoà / xin thua, chơi lại, bàn riêng, lịch sử + xem lại, đối soát, nén P7b. Bot (C) và trang admin (D) chưa có.
+ký quỹ + quyết toán, đồng hồ, cầu hoà / xin thua, chơi lại, bàn riêng, lịch sử + xem lại, đối soát, nén P7b, bot ba mức (C). Trang admin (D)
+chưa có.
 Bước B5 đã chạy client thật hai người trên Chrome cục bộ (`e2e/coup-flow.mjs`): các dòng đánh ✅ dưới đây agent đã thấy chạy đúng; chủ dự án
 thử lại trên production.
 
@@ -10,7 +11,7 @@ thử lại trên production.
 1. Lead gộp nhánh `game/coup` và deploy (làn này không tự gộp, không tự deploy).
 2. Mở công tắc: `game-switch 402 open` (migration V330 mang game vào ở trạng thái **đóng**).
 3. Không cần vá client: bundle `cc30-co-up-7993` đã có trong bản client đang phát hành, biểu tượng Cờ Úp đã có ở sảnh.
-4. Cần **hai tài khoản** (hai trình duyệt, hoặc một cửa sổ ẩn danh): Cờ Úp là game hai người; chưa có bot.
+4. Cần **hai tài khoản** (hai trình duyệt, hoặc một cửa sổ ẩn danh) — hoặc bật bot (mục **Bot** dưới) để chơi với máy.
 5. 🔴 Cho lead: khi 402 đã mở mà không ai chơi, **probe triển khai báo BAD cho 402** (game có lease thì phải có ván mới trong 30 s; Cờ Úp chỉ
    có ván khi hai người ngồi). Cần quyết ở tầng chung trước lần deploy sau khi mở (xem `NHAT-KY.md`, mục B4).
 
@@ -44,6 +45,21 @@ thử lại trên production.
 | 15 | Menu → Lịch sử: mở một ván, bấm "Xem lại" | Danh sách 5 dòng một trang; chi tiết đúng tiền; xem lại chạy đủ nước, **quân chưa từng đi không bao giờ hiện loại** |
 | 16 | Về sảnh, hồ sơ → lịch sử chơi | Dịch vụ "Cờ Úp", dòng `#CU…` với tiền và lý do (Chiếu bí, Xin thua…) |
 | 17 | Tắt công tắc (`game-switch 402 close`) giữa ván | Ván đang chơi chơi nốt và quyết toán; không mở ván mới |
+
+## Bot
+
+Bot tắt sẵn (V332). Lead hoặc agent bật bằng SQL với vai trò chủ DB: `UPDATE game.coup_bot_settings SET enabled = true WHERE game_id = 402;`
+(cột `skill` 1 Mới tập · 2 Mốc (mặc định) · 3 Cao thủ; `join_min_ms`/`join_max_ms`, `rounds_min`/`rounds_max`, `rematch_percent`, `stake_max`).
+Bot là tài khoản kho bot (ví thật, cần ít nhất 20 lần tiền bàn); trang admin để bật/tắt là bước D.
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 18 | Một tài khoản ngồi **một mình** ở một nhóm thường | ✅ Sau 3–10 s một bot vào bàn; pha xác nhận; ván mở; ví bot bớt 10 lần tiền bàn |
+| 19 | Chơi với bot | ✅ Bot đi sau 1–6 s mỗi nước (Cao thủ lâu hơn), không bao giờ quá hạn nước; nước của bot hiện như của người |
+| 20 | Cầu hoà (khi đã mất ≥ 5 quân) | Bot chỉ đồng ý khi nó đang kém rõ (≥ 3 điểm quân), sau 2–6 s |
+| 21 | Hết ván | ✅ Bot tái đấu khoảng 70 % trong 1–5 ván rồi từ chối và về sảnh; người thua/thắng được trả đúng như với người |
+| 22 | Tạo bàn riêng và ngồi chờ | Bot **không** vào bàn riêng |
+| 23 | Tắt bot (`enabled = false`) giữa ván | Bot đánh hết ván đang chơi, từ chối ván sau; không bot mới nào vào |
 
 Thấy sai ở bước nào: gửi **số ván** (`#…` ở lịch sử) và ảnh màn hình — làn tra ván đó trong DB.
 

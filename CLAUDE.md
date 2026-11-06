@@ -667,5 +667,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | ván quyết toán lại từ nước đi + thế xếp (đối soát) | `CoUpStore.ResettleAsync` (`CoUpResettled`, `CoUpRoundGotWhatItsMovesSay`) | | | |
 | góc nhìn của ghế bot Cờ Úp (thế công khai + quân bị ăn như màn hình ghế đó thấy; không có thế xếp) / quân bị ăn như ghế thấy | `SeatSight` (`Games.CoUp.Bots`) / `SeenCapture` | | loại còn chưa biết của một bên (túi) / quân của mình bị ăn úp (không biết loại) | `SeatSight.Bag` / `SeatSight.UnknownTaken` |
 | não bot Cờ Úp (xếp hạng mọi nước hợp lệ) / Mới tập · Mốc · Cao thủ | `ICoUpBrain` (`Rank`) / `NoviceBrain` · `BaselineBrain` · `ExpertBrain` (`BrainSkill`) | | tìm kiếm alpha-beta theo ngân sách nút (luật thuần không có đồng hồ) / một lần rút loại cho quân úp (Cao thủ) | `Search` (`DefaultNodes`) / `ExpertBrain.Draw` |
+| người điều phối bot Cờ Úp (host giữ lease 402) / cài đặt bot (V332, mặc định tắt) / bàn có một người ngồi chờ / ghế của một bot | `CoUpBotDirector` / `game.coup_bot_settings` (`CoUpBotSettings`) / `CoUpLoneTable` / `CoUpBotSeat` (`ReadBotWorkAsync`) | | thời gian nghĩ như người / không nghĩ vào giây cuối của lượt | `CoUpBotDirector.ThinkTime` / `TurnMargin` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

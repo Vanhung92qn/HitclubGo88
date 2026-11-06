@@ -31,6 +31,7 @@ internal static class CoUpHosting
             .AddSingleton<CoUpDriver>()
             .AddHostedService(provider => provider.GetRequiredService<CoUpDriver>())
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<CoUpDriver>())
+            .AddHostedService<CoUpBotDirector>()
             .AddSingleton(provider => new CoUpServices(
                 provider.GetRequiredService<CoUpStore>(),
                 provider.GetRequiredService<ILedgerAccounts>(),

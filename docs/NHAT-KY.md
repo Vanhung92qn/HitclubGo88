@@ -306,6 +306,29 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
   Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+## 2026-11-07 — Cờ Úp bước C2: người điều phối bot (V332, mặc định tắt)
+
+- **Việc:** `V332_coup_bots.sql` (EF `20261107122000_CoUpBots`): bảng `game.coup_bot_settings` một dòng cho 402, **tắt**; mức (1/2/3), quãng vào
+  bàn (3–10 s), số ván (1–5), tỉ lệ tái đấu (70 %), trần mức cược. `CoUpStore.Bots`: đọc cài đặt; một lần đọc trên đồng hồ DB gồm bàn thường
+  có **một người** (kind 1) ngồi chờ và mọi ghế của bot (kind 2); bot trống (không ngồi bàn Cờ Úp nào, ví ≥ 20 lần tiền bàn — đủ ván này và
+  ván sau). `CoUpBotDirector` (GameHost, **chỉ chạy khi host giữ lease 402**, nhịp 500 ms): người ngồi một mình ⇒ sau quãng rút ngẫu nhiên một
+  bot vào **đúng bàn đó** (`SitInGroupAsync`; lạc bàn khác thì rời ngay; không bao giờ vào bàn riêng); xác nhận; đến lượt thì dựng `SeatSight`
+  từ dòng ván công khai (quân bị ăn lọc như màn hình ghế bot — quy tắc 17), não chạy nền ngay, nước đi chờ nhịp người (1–6 s, Cao thủ +0,5–2 s)
+  nhưng **không bao giờ vào 3 giây cuối của lượt** (tính từ đầu lượt); store từ chối vì cấm lặp ⇒ đi nước kế; lỗi giữa chừng ⇒ lượt được lên
+  kế hoạch lại (không đứng tới hết giờ); trả lời cầu hoà sau 2–6 s (đồng ý chỉ khi kém ≥ 3 điểm quân); hết ván ⇒ tái đấu theo tỉ lệ khi còn
+  ván, không thì "không" và về sảnh; người rời ⇒ bot rời; "chạm" ghế bot mỗi 10 s (không bị mời ra vì vắng). Mọi thứ của bot là dòng DB; RAM
+  chỉ giữ lúc định làm gì — host khác nhận lease thì dựng lại.
+- **Bằng chứng:** bài host `A_person_alone_at_a_table_is_joined_by_a_bot_that_plays_at_a_persons_pace_and_then_leaves` (một socket cc30 thật +
+  bot kho): bot vào bàn, ván mở, người đi bằng socket mỗi lượt của mình, bot đi 2 nước với `spent_ms` ≥ 800, nước của bot được kể tới socket
+  người, người xin thua ⇒ bot +98 000 (10 lần − phế), người −100 000, bot từ chối ván sau và rời bàn. `LiveMigrationTests` +
+  `CardTableSchemaTests` 24/24. Sàn đấu 200 ván mỗi cặp (`COUP_BOT_ARENA=1`, 69 phút): **Mốc thắng Mới tập 199/200; Cao thủ thắng Mốc
+  129/200 (64,5 %), thua 61, hoà 10** (§10: ≥ 90 % · > 55 %). Thời gian một quyết định trên máy này: Mốc trung vị 118 ms (tối đa 381 ms), Cao
+  thủ 171 ms (tối đa 624 ms) — dưới thời gian nghĩ tối thiểu 0,8 s; ngân sách nút giữ mặc định (60 000 · 240 000).
+- **Đánh đổi:** bot chọn từ kho chung (kind 2) không biết bot đó có đang ngồi bàn game bài không (tiền vẫn đúng — mỗi game một ký quỹ); bật/tắt
+  bằng SQL cho tới trang admin (D). Hướng dẫn thử: mục **Bot** của `HUONG-DAN-THU-CO-UP.md`.
+
+---
+
 ## 2026-11-07 — Cờ Úp bước C1: não bot ba mức (thuần, `Games.CoUp.Bots`)
 
 - **Việc:** `SeatSight` — thứ một ghế biết: thế công khai, bên mình, quân bị ăn **như màn hình ghế đó hiện** (quân của mình bị ăn úp ⇒ không
@@ -322,7 +345,7 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
 - **Bằng chứng:** `BrainTests` 9/9 (không kiểu nào mang thế xếp; ghế không biết quân mình bị ăn úp mà biết mọi quân mình ăn; mỗi mức xếp hạng
   đúng tập nước hợp lệ; Mốc/Cao thủ kết thúc ván trong một nước và ăn Xe treo; cùng góc nhìn + hạt giống ⇒ cùng nước; sàn đấu ngắn).
   Sàn đấu (`COUP_BOT_ARENA=1`, đổi màu mỗi ván, thế xếp mới mỗi ván): 20 ván — **Mốc thắng Mới tập 20/20; Cao thủ thắng Mốc 15/20 (75 %)**
-  (§10: ≥ 90 % · > 55 %); 200 ván: xem mục C2.
+  (§10: ≥ 90 % · > 55 %); 200 ván ở mục C2.
 - **Còn lại:** thời gian nghĩ đổi ra số nút đo ở C2 (máy VPS).
 
 ---
