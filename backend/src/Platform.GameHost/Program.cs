@@ -15,6 +15,7 @@ using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.SunRong;
 using Platform.GameHost.Games.Qilin;
 using Platform.GameHost.Games.Xeng;
+using Platform.GameHost.Games.CoUp;
 using Platform.GameHost.Games.XiDach;
 using Platform.GameHost.Games.XocDia.Classic;
 using Platform.GameHost.Games.XocDia.TuLinh;
@@ -45,6 +46,7 @@ builder.Services.AddXengRest();
 builder.Services.AddKeno(builder.Configuration);
 builder.Services.AddKenoRest();
 builder.Services.AddXiDach();
+builder.Services.AddCoUp();
 builder.Services.AddXiDachRest();
 builder.Services.AddCc30Slots();
 // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.

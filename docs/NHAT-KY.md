@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Cờ Úp bước B2: cổng cc30 7993 (phiên, khung dây, người kể, người lái)
+
+- **Việc:** `Platform.Protocol/CoUp/CoUpFrames.cs` (tên dây dài, `commandId` + `cId`, `pi`/`tl` ×100, khung riêng `data["7993"].data`, khung bàn
+  `data[tableId].data`, `sync-time`, `lobby-data-update`); `GameHost/Games/CoUp/`: `CoUpView` (khung bàn + khung từng người, thuần — mã 8 cho
+  quân chưa lật, **quân úp bị ăn chỉ người ăn thấy** tới hết ván (Q2), kết quả với `wp` mang đội người nhận), `CoUpSession` (mọi lệnh hợp đồng
+  §4; nước bị từ chối trả bằng `cmd 2` + `drs`), `CoUpNarrator` + `CoUpWatch` (mỗi sự kiện — nước, lời xin hoà, câu trả lời, kết quả — kể đúng một
+  lần mỗi socket; `sync-time` 3 s; sảnh khi số người đổi; ghế bị mời ra ⇒ `error-pushed` lý do + `client-leave-table-result`), `CoUpDriver`
+  (lease 402: mở ván, hết pha, hết giờ, quyết toán, lời xin hoà quá hạn), `CoUpHosting` (+ một dòng `Program.cs` trước `AddCc30`).
+- **Bằng chứng:** `CoUpGatewayTests` — một host, **hai socket cc30 thật** đi trọn: sảnh 20 dòng → cùng nhóm → xác nhận → người lái mở ván (giữ 10
+  tiền bàn) → lật quân (`idn 5:1:22`) → nước sai bị trả (`drs 0053`) → ăn quân úp có chiếu (người ăn `ce 1:1#`, người bị ăn `ce 8:1#`) → xin thua →
+  quyết toán (số dư khớp) → kết quả mỗi bên đúng đội → từ chối tái đấu về sảnh → `glt`; **quét mọi bàn đã gửi** cho cả hai: quân chưa đi luôn
+  mã 8. `CoUpFramesTests` (tên, đơn vị). 4/4 xanh.
+- **Đột biến (10/12):** M9 khung bàn gửi loại gốc thay 8 ⇒ quét đỏ (`Expected 8, Actual 6`); M10 khay của người bị ăn lộ loại thật ⇒ đỏ
+  (`"1:1#"` thay `"8:1#"`). Khôi phục.
+- **Cạm bẫy:** người kể (vừa được đánh thức) kể nước trước khung trả lời lệnh ⇒ khung có `commandId` không còn nước; **không được gửi một nước
+  hai lần** (client coi khung thứ hai cùng `bv` là nước bị mất và gửi lại) ⇒ trả lời lệnh **trước**, đánh thức người kể **sau**; client thật xử
+  lý được cả khi nước tới ở khung ngay trước.
+- **Còn lại của lõi:** `TB` khi phiên đăng nhập kết thúc giữa ván (Q10) chưa nối — hiện rớt mạng/hết phiên vẫn kết thúc bằng hết giờ (`HG`, cùng
+  10 tiền bàn); REST (B3); đối soát + P7b (B4); client thật (B5).
+
+---
+
 ## 2026-11-07 — Cờ Úp bước B1: lược đồ V330 + kho ván `CoUpStore` (đường tiền) trên PostgreSQL thật
 
 - **Việc:** `V330_coup.sql` (EF `20261107120000_CoUp`): `game.coup_table` (nhóm công khai / bàn riêng có mã 4 số), `coup_seat` (lý do rời
