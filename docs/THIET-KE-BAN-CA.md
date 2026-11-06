@@ -492,7 +492,7 @@ Hợp đồng §9. Mọi phát kỹ năng đều trong lô của chủ súng, c�
   4. mỗi cá chết có đạn đã trừ cùng phiên và cùng mức; `won` = mức × hệ số;
   5. phiên mở quá 30 phút không lô nào ⇒ thông báo (không phải vi phạm).
 - **Nén P7b** (V341): tham chiếu 30 vào cả năm hàm.
-  - Chép **mỗi hàm từ định nghĩa có dấu cao nhất** trên `origin/main` lúc viết. Hôm nay cả năm ở `V281_cc30slot_compaction.sql` (`20261106151000`); `sweep_orphan_escrows` ở V281 trùng từng dòng với V261 (đã `diff`).
+  - Chép **mỗi hàm từ định nghĩa có dấu cao nhất** trên `origin/main` lúc viết. Lúc lập plan cả năm ở `V281_cc30slot_compaction.sql` (`20261106151000`); `sweep_orphan_escrows` ở V281 trùng từng dòng với V261 (đã `diff`). Lúc viết, `compact_rounds` đã sang V265 (§13.1).
   - Chỉ thêm nhánh kiểu 30 và ký quỹ 72; ghi tên tệp gốc trong commit.
   - Phiên đóng quá 30 ngày đi trọn cùng lô, đạn, cá chết, giao dịch, ký quỹ. Bàn đóng mà không còn phiên ⇒ xoá bàn.
     Mã cá tăng theo pha suốt đời bàn (§2.4), nên xoá cá chết cũ không mở lại được con nào.
@@ -503,6 +503,33 @@ Hợp đồng §9. Mọi phát kỹ năng đều trong lô của chủ súng, c�
     `banca_session` không có `opens_at`/`closes_at` nên `GameStatusCoverageTests` không coi là bảng ván). Sửa `GameSwitchTests`
     (đếm công tắc) và `CardTableSchemaTests` (thêm kiểu 72) cùng commit.
 - **REST lịch sử hũ** (đợt H): `GET /cc30/jackpothistory/fish/v2` (hợp đồng §13), không xác thực như client gọi.
+
+### 13.1 Đã làm ở bước F
+
+- **Lịch sử chơi** (`HistoryRounds.BanCaAsync`): `#CA<phiên> - Bắn N phát, Đặt X, Thắng|Thua Y`. N = phát đã trừ trừ phát được hoàn
+  (`Σ shots − Σ refunds` của các lô), X = `staked − refunded`, Y = ròng của phiên trên ví chính (sổ cái). Phiên còn mở: chưa có dòng.
+  Tên dịch vụ "Bắn Cá" là của dự án — sảnh chỉ gọi game bằng biểu tượng (`deploy/client/available-games.json:4`, `ico_banca`).
+- **Đối soát** (`LedgerReconciler.BanCa.cs`), 6 kiểm + 1 thông báo:
+  - `BanCaEscrowHoldsWhatTheSessionSays`: phiên mở — ký quỹ = công thức; phiên đóng — 0.
+  - `BanCaBatchMovedAsItSays`: lô ròng ≠ 0 ⇒ giao dịch `banca:b:<phiên>:<n>` đúng ròng ở ký quỹ, ngược dấu ở nhà cái, không tài khoản
+    khác; lô ròng = 0 ⇒ không có giao dịch. Lô hoàn lúc đóng (nhận ra bằng `intent_hash` = SHA-256 của `banca:out:<phiên>`) là của
+    giao dịch đóng.
+  - `BanCaMainMovedAsTheSessionSays`: ví chính đi `−buy_in − top_ups + cashed_out`.
+  - `BanCaSessionHasOnlyItsTransactions`: mọi giao dịch tham chiếu phiên là vào bàn, một lần nạp thêm (`1..top_up_count`), một lô, hay đóng.
+  - `BanCaBulletGoesOneWay` (M12): mỗi viên một ngả, không sớm hơn lô trừ nó, chỉ còn bay khi phiên mở; bắt ⇔ có dòng cá chết đúng
+    mức, `won = mức × hệ số`, cùng lô.
+  - `BanCaBatchesLeadToTheSession`: lô 1..`batch_seq`; tổng lô, tổng đạn (trừ, hoàn), tổng cá chết = tổng của phiên.
+  - Thông báo: phiên mở 30 phút không lô nào (không làm bẩn lượt). Ký quỹ rỗng của lần vào bàn bị từ chối: thông báo ký quỹ mồ côi
+    (lời riêng cho Bắn Cá); có tiền hoặc có bút toán thì là vi phạm (`RoundOrphansSql`, như mọi game).
+- **Nén P7b** (`V341_banca_compaction.sql`, EF `20261107131000_BanCaCompaction`): sau khi gộp `origin/main` 9774a27, định nghĩa có
+  dấu cao nhất của `ledger.compact_rounds` là **V265** (khách Xì Hoàng Gia, `20261106172000`) — không phải V281 như ghi lúc lập plan;
+  bốn hàm kia vẫn ở V281. V341 chép đúng từng hàm từ chỗ đó (kịch bản dựng khẳng định mỗi chỗ sửa áp đúng một lần) rồi thêm nhánh 30/72.
+  - `staked` của vị thế = `buy_in + top_ups` (thứ rời ví chính); `won − lost` = ròng của phiên — để danh tính N3 của `compact_rounds`
+    khớp. Doanh số đạn (`banca_session.staked`) không vào thống kê sau khi nén, như slot cc30.
+  - Xoá theo thứ tự cá chết → đạn → lô → phiên. Bàn **không** xoá (dùng lại mãi, §5.5): bỏ ý "bàn đóng không còn phiên ⇒ xoá bàn".
+  - Chỉ mục `ix_banca_session_closed` đã có từ V340; V341 chỉ nới CHECK `ck_compaction_batch_kind`, cấp quyền theo cột cho
+    `ledger_compactor` và `admin_board_reader` (không cột vé, không đọc bàn), thay năm hàm.
+- **Công tắc, game-probe:** không đổi gì thêm — 400 có trong `game.session_game` (V340), `game-probe` coi là game phục vụ theo phiên.
 
 ## 14. Câu hỏi cho chủ dự án — **đã chốt 2026-11-07: duyệt theo cột Đề xuất**
 

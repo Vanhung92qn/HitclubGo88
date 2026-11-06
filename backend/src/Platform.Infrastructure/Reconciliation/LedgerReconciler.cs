@@ -757,6 +757,20 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackStillWhileDealt, PokerStackStillWhileDealtSql, violations, cancellationToken)
                 .ConfigureAwait(false);
 
+            // Bắn Cá (LedgerReconciler.BanCa.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaEscrowHoldsWhatTheSessionSays, BanCaEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBatchMovedAsItSays, BanCaBatchSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaMainMovedAsTheSessionSays, BanCaMainSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaSessionHasOnlyItsTransactions, BanCaStrangerSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBulletGoesOneWay, BanCaBulletSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBatchesLeadToTheSession, BanCaBatchesSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)
                 .ConfigureAwait(false);
@@ -784,6 +798,7 @@ public sealed partial class LedgerReconciler(
             await CollectNoticesAsync(connection, transaction, ClosedSwitchSql, notices, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, OrphanEscrowNoticeSql, notices, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, Cc30SlotWaitingNoticeSql, notices, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, BanCaIdleNoticeSql, notices, cancellationToken).ConfigureAwait(false);
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }

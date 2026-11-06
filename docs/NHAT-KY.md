@@ -5,6 +5,44 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước F: lịch sử `CA`, đối soát, nén P7b (V341) + hướng dẫn thử phòng 1
+
+- **Việc:** chi tiết ở `THIET-KE-BAN-CA.md` §13.1.
+  - Lịch sử chơi (`HistoryRounds.BanCaAsync`, `GameHistory`): một dòng mỗi phiên đã đóng — `#CA<phiên> - Bắn N phát, Đặt X,
+    Thắng|Thua Y`; N, X không tính đạn được hoàn; Y là ròng của phiên trên ví chính. Dịch vụ "Bắn Cá".
+  - Đối soát (`LedgerReconciler.BanCa.cs`): 6 kiểm mới ở **cuối** enum `ReconciliationCheck` — ký quỹ đúng phiên, lô đúng giao dịch
+    của nó, ví chính đúng phiên, giao dịch chỉ của phiên, mỗi viên một ngả, lô dẫn tới phiên — và thông báo "phiên mở 30 phút không
+    lô nào". `RoundOrphansSql` / `OrphanEscrowNoticeSql` thêm nhánh tham chiếu 30 / ký quỹ 72 (lời riêng cho ký quỹ rỗng của lần vào
+    bàn bị từ chối).
+  - Nén P7b: `V341_banca_compaction.sql` + EF `20261107131000_BanCaCompaction`; `LedgerCompactor.Kinds` thêm `banca`.
+  - Hướng dẫn thử phòng 1 cho chủ dự án: `docs/HUONG-DAN-THU-BAN-CA.md`.
+- **Quyết định trong lúc làm:**
+  - **Gộp `origin/main` 9774a27 trước F** (`646364e`, 39 commit: Avenger, khách Xì Hoàng Gia, Poker AOF). Trên main,
+    `ledger.compact_rounds` đã có định nghĩa dấu cao hơn V281: **V265** (`20261106172000`, đếm và xoá cược hiển thị của khách Xì Hoàng
+    Gia). Chép từ V281 như plan ghi sẽ âm thầm làm mất nhánh đó. V341 dựng bằng kịch bản: lấy `compact_rounds` của V265, bốn hàm kia
+    của V281, khẳng định mỗi chỗ sửa áp đúng một lần; `diff` với V265 chỉ ra đúng các dòng nhánh 30/72.
+  - `staked` của vị thế Bắn Cá = `buy_in + top_ups` (thứ rời ví chính), không phải doanh số đạn: danh tính N3 của `compact_rounds`
+    (ví chính bị trừ = `staked`, nhận = `staked + won − lost`) đòi đúng vậy. Doanh số đạn chỉ còn ở `banca_session.staked` khi dòng còn.
+  - Bàn không bị xoá khi nén (dùng lại mãi, §5.5) — bỏ ý "bàn đóng không còn phiên ⇒ xoá bàn" của plan.
+  - Chỉ mục `ix_banca_session_closed` đã tạo ở V340: bản đầu của V341 tạo lại ⇒ fixture vỡ `42P07` ở mọi bài; bỏ khỏi V341.
+  - Lô hoàn lúc đóng phiên mang tiền trong giao dịch `banca:out` (không có `banca:b` riêng): kiểm "lô đúng giao dịch" nhận ra nó bằng
+    `intent_hash` = SHA-256 của `banca:out:<phiên>` (cách kho đã ghi), không đoán theo hình dạng lô.
+  - `game-probe`, `GameSwitches.StatusSql`: không đổi — 400 nằm trong `game.session_game` (V340).
+- **Kiểm (PostgreSQL thật):**
+  - Nén: 3 phiên đóng quá 30 ngày đi trọn (5 lô, 4 đạn, 2 cá chết, ký quỹ, mọi giao dịch); phiên mới nhất và phiên mở ở lại; không số dư
+    nào, không lifetime nào đổi; sổ sạch sau nén; đóng lại một phiên đã nén ném lỗi, không tiền nào đi; phiên mở bắn tiếp và đóng đúng.
+    Hai vai trò thống kê đọc được tiền của phiên, không đọc được vé (`ticket_hash`) và bàn.
+  - Đối soát: các phiên chơi thật (mở, đóng có hoàn lúc đóng, nạp thêm, lô ròng 0 không giao dịch) sạch; sửa tay sáu chỗ trên DB nháp
+    ⇒ mỗi kiểm nêu đúng tập phiên của nó; ký quỹ rỗng của lần vào bàn bị từ chối và phiên bỏ quên ra **thông báo**, không vi phạm.
+  - Lịch sử: hai phiên đóng (thắng, thua) đúng chữ và đúng ròng; phiên mở chưa có dòng. Cả `Platform.Ledger.Tests.BanCa`: 30/30.
+  - Cả nhóm `Platform.Ledger.Tests.Compaction` (mọi game, `compact_rounds` mới): 50/50. `LiveMigrationTests`: 11/11. Kiến trúc 68/69 (bài đỏ sẵn của main, dưới đây); `tools/test_service_tags.py` OK; build cả solution sạch.
+- **Đột biến:** M12 (tắt điều kiện "bắt ⇔ có dòng cá chết" của `BanCaBulletGoesOneWay`) ⇒ **đỏ**: bài đối soát không còn nêu phiên có
+  viên đạn bắt được mà ghi trượt. Khôi phục đúng từng byte. Đã dùng đủ 12/12 đột biến của làn.
+- **Báo lead (không phải của làn):** trên `origin/main` 9774a27, bài kiến trúc `PokerPlugInTests.The_games_classes_write_no_log_line_…`
+  đỏ sẵn — nó quét cả `Games/Poker/` và gặp ILogger trong mã host Poker AOF (`Games/Poker/Aof/`). Làn không sửa.
+- **Kế tiếp:** chủ dự án thử phòng 1 theo `HUONG-DAN-THU-BAN-CA.md` sau khi lead gộp + deploy + mở 400; bước G (cá đặc biệt) cần chốt
+  luật Mực Laser, Cá Bom, Vua Cá trước (Q6).
+
 ## 2026-11-07 — Bắn Cá bước E: bắn – trúng nối tiền
 
 - **Việc:** 2005/2007 đi tới tiền. Chi tiết: `THIET-KE-BAN-CA.md` §7.1.

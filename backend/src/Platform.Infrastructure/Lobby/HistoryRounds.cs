@@ -102,6 +102,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.Cc30SlotSession:
                     played.AddRange(await Cc30SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.BanCaSession:
+                    played.AddRange(await BanCaAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.RouletteRound:
                     played.AddRange(await RouletteAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -537,6 +540,40 @@ internal static class HistoryRounds
         return sessions;
     }
 
+    // Bắn Cá (game.banca_session: 400): one line a closed session (docs/THIET-KE-BAN-CA.md §13, code CA - BC is Bầu Cua's) - the
+    // bullets that counted and what they staked, refunded bullets left out; its net is the ledger's, as every line's. An open one
+    // has no result yet.
+    private static async Task<List<PlayedRound>> BanCaAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var sessions = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.staked - s.refunded,
+                   (SELECT coalesce(sum(b.shots - b.refunds), 0)::bigint FROM game.banca_batch AS b WHERE b.session_id = s.id)
+              FROM game.banca_session AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            sessions.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.BanCaSession, id),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "CA" + Number(id),
+                "Bắn " + HistoryWords.Money(reader.GetInt64(3)) + " phát, Đặt " + HistoryWords.Money(reader.GetInt64(2)),
+                null,
+                0));
+        }
+
+        return sessions;
+    }
+
     // Blackjack (game.blackjack_round): what the player put in over the round, and the dealer's final count; a voided round shows as none.
     private static async Task<List<PlayedRound>> BlackjackAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -850,6 +887,7 @@ internal static class HistoryWords
         205 => "Thủy Cung",  // the same: its bundle is slot_thuycung
         218 => "Avenger",    // the same: its bundle is slot_avenger (AV13)
         421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
+        400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         _ => "Game bài",
     };
 

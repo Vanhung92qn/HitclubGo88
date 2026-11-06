@@ -685,6 +685,24 @@ public enum ReconciliationCheck
 
     /// <summary>Between a poker hand's deal and its settlement, nothing but that settlement moves a dealt stack.</summary>
     PokerStackStillWhileDealt,
+
+    /// <summary>A Bắn Cá session's escrow holds what its sums say while it is open (buy-in and top-ups, less the bullets charged, plus the catches and refunds), nothing once it is closed (docs/THIET-KE-BAN-CA.md §13).</summary>
+    BanCaEscrowHoldsWhatTheSessionSays,
+
+    /// <summary>Each Bắn Cá batch moved what its row says in its own transaction - escrow against house, no other account - and one whose money nets to nothing has none.</summary>
+    BanCaBatchMovedAsItSays,
+
+    /// <summary>A Bắn Cá session moved its player's main account by its buy-in and top-ups out and what its close paid back in.</summary>
+    BanCaMainMovedAsTheSessionSays,
+
+    /// <summary>Every ledger transaction that names a Bắn Cá session is its buy-in, one of its top-ups, one of its batches or its close.</summary>
+    BanCaSessionHasOnlyItsTransactions,
+
+    /// <summary>Each Bắn Cá bullet goes one way, once - missed, caught or refunded - no earlier than its charge; flying only while its session is open; caught exactly when it has its catch.</summary>
+    BanCaBulletGoesOneWay,
+
+    /// <summary>A Bắn Cá session's batches are its numbers 1 to the one it stands at, and they, its bullets and its catches sum to what it says it staked, won and refunded.</summary>
+    BanCaBatchesLeadToTheSession,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

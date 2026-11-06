@@ -110,7 +110,7 @@ public sealed partial class LedgerReconciler
           FROM (
             SELECT t.reference_id AS subject,
                    format('ledger transaction %s (kind %s) refers to %s round %s, which does not exist',
-                          t.id, t.kind, CASE t.reference_kind WHEN {{LedgerReferenceKind.GameRound}} THEN 'Tài Xỉu' WHEN {{LedgerReferenceKind.BauCuaRound}} THEN 'Bầu Cua' WHEN {{LedgerReferenceKind.XocDiaRound}} THEN 'Xóc Đĩa' WHEN {{LedgerReferenceKind.RongHoRound}} THEN 'Rồng Hổ' WHEN {{LedgerReferenceKind.LoDeDraw}} THEN 'Lô Đề' WHEN {{LedgerReferenceKind.BaccaratRound}} THEN 'Baccarat' WHEN {{LedgerReferenceKind.SlotSpin}} THEN 'Mini Slot' WHEN {{LedgerReferenceKind.TrenDuoiSession}} THEN 'Trên Dưới' WHEN {{LedgerReferenceKind.RouletteRound}} THEN 'Roulette' WHEN {{LedgerReferenceKind.AviatorRound}} THEN 'Aviator' WHEN {{LedgerReferenceKind.SunRongRound}} THEN 'Sun Rồng' WHEN {{LedgerReferenceKind.BlackjackRound}} THEN 'Blackjack' WHEN {{LedgerReferenceKind.SlotGamble}} THEN 'X2' WHEN {{LedgerReferenceKind.KenoRound}} THEN 'Keno' WHEN {{LedgerReferenceKind.XengRound}} THEN 'Xèng' WHEN {{LedgerReferenceKind.QilinRound}} THEN 'Kỳ Lân' WHEN {{LedgerReferenceKind.XiDachRound}} THEN 'Xì Dách' WHEN {{LedgerReferenceKind.Cc30SlotSession}} THEN 'cc30 slot' ELSE 'Sicbo' END, t.reference_id) AS detail
+                          t.id, t.kind, CASE t.reference_kind WHEN {{LedgerReferenceKind.GameRound}} THEN 'Tài Xỉu' WHEN {{LedgerReferenceKind.BauCuaRound}} THEN 'Bầu Cua' WHEN {{LedgerReferenceKind.XocDiaRound}} THEN 'Xóc Đĩa' WHEN {{LedgerReferenceKind.RongHoRound}} THEN 'Rồng Hổ' WHEN {{LedgerReferenceKind.LoDeDraw}} THEN 'Lô Đề' WHEN {{LedgerReferenceKind.BaccaratRound}} THEN 'Baccarat' WHEN {{LedgerReferenceKind.SlotSpin}} THEN 'Mini Slot' WHEN {{LedgerReferenceKind.TrenDuoiSession}} THEN 'Trên Dưới' WHEN {{LedgerReferenceKind.RouletteRound}} THEN 'Roulette' WHEN {{LedgerReferenceKind.AviatorRound}} THEN 'Aviator' WHEN {{LedgerReferenceKind.SunRongRound}} THEN 'Sun Rồng' WHEN {{LedgerReferenceKind.BlackjackRound}} THEN 'Blackjack' WHEN {{LedgerReferenceKind.SlotGamble}} THEN 'X2' WHEN {{LedgerReferenceKind.KenoRound}} THEN 'Keno' WHEN {{LedgerReferenceKind.XengRound}} THEN 'Xèng' WHEN {{LedgerReferenceKind.QilinRound}} THEN 'Kỳ Lân' WHEN {{LedgerReferenceKind.XiDachRound}} THEN 'Xì Dách' WHEN {{LedgerReferenceKind.Cc30SlotSession}} THEN 'cc30 slot' WHEN {{LedgerReferenceKind.BanCaSession}} THEN 'Bắn Cá' ELSE 'Sicbo' END, t.reference_id) AS detail
               FROM ledger.transaction AS t
              WHERE (t.reference_kind = {{LedgerReferenceKind.GameRound}} AND NOT EXISTS (SELECT 1 FROM game.round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.SicboRound}} AND NOT EXISTS (SELECT 1 FROM game.sicbo_round AS r WHERE r.id = t.reference_id))
@@ -131,6 +131,7 @@ public sealed partial class LedgerReconciler
                 OR (t.reference_kind = {{LedgerReferenceKind.SlotGamble}} AND NOT EXISTS (SELECT 1 FROM game.slot_gamble AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.QilinRound}} AND NOT EXISTS (SELECT 1 FROM game.qilin_round AS r WHERE r.id = t.reference_id))
                 OR (t.reference_kind = {{LedgerReferenceKind.Cc30SlotSession}} AND NOT EXISTS (SELECT 1 FROM game.cc30_slot_session AS r WHERE r.id = t.reference_id))
+                OR (t.reference_kind = {{LedgerReferenceKind.BanCaSession}} AND NOT EXISTS (SELECT 1 FROM game.banca_session AS r WHERE r.id = t.reference_id))
             UNION ALL
             SELECT a.owner_id,
                    format('escrow account %s (kind %s, balance %s, %s entries) belongs to round %s, which does not exist',
@@ -152,7 +153,8 @@ public sealed partial class LedgerReconciler
                     OR (a.kind = {{(short)AccountKind.XengRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xeng_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.SlotGambleEscrow}} AND NOT EXISTS (SELECT 1 FROM game.slot_gamble AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.QilinRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.qilin_round AS r WHERE r.id = a.owner_id))
-                    OR (a.kind = {{(short)AccountKind.XiDachRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xidach_round AS r WHERE r.id = a.owner_id)))
+                    OR (a.kind = {{(short)AccountKind.XiDachRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xidach_round AS r WHERE r.id = a.owner_id))
+                    OR (a.kind = {{(short)AccountKind.BanCaSessionEscrow}} AND NOT EXISTS (SELECT 1 FROM game.banca_session AS r WHERE r.id = a.owner_id)))
                AND (a.balance <> 0 OR a.entry_seq <> 0 OR EXISTS (SELECT 1 FROM ledger.entry AS e WHERE e.account_id = a.id))
                ) AS v
          ORDER BY v.subject
@@ -160,11 +162,16 @@ public sealed partial class LedgerReconciler
         """;
 
     // An empty escrow, never written, of a Tài Xỉu or Sicbo round that no longer exists (see RoundOrphansSql): a notice —
-    // a request was sent again after its round was compacted, and moved nothing. (round, what to say)
+    // a request was sent again after its round was compacted, and moved nothing. A Bắn Cá session's is the escrow a refused buy-in
+    // opened before its transaction (BanCaSessionStore.OpenAsync): the session never existed. (round, what to say)
     private static readonly string OrphanEscrowNoticeSql = $$"""
         SELECT a.owner_id,
-               format('escrow account %s (kind %s) of round %s, which was compacted, was opened again by a request sent after it — empty, never written: the next ledger-compact sweeps it',
-                      a.id, a.kind, a.owner_id)
+               CASE WHEN a.kind = {{(short)AccountKind.BanCaSessionEscrow}}
+                    THEN format('escrow account %s (kind %s) of Bắn Cá session %s, whose buy-in was refused, is empty, never written: the next ledger-compact sweeps it',
+                                a.id, a.kind, a.owner_id)
+                    ELSE format('escrow account %s (kind %s) of round %s, which was compacted, was opened again by a request sent after it — empty, never written: the next ledger-compact sweeps it',
+                                a.id, a.kind, a.owner_id)
+               END
           FROM ledger.account AS a
          WHERE ((a.kind = {{(short)AccountKind.RoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.round AS r WHERE r.id = a.owner_id))
                 OR (a.kind = {{(short)AccountKind.SicboRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.sicbo_round AS r WHERE r.id = a.owner_id))
@@ -182,7 +189,8 @@ public sealed partial class LedgerReconciler
                     OR (a.kind = {{(short)AccountKind.XengRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xeng_round AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.SlotGambleEscrow}} AND NOT EXISTS (SELECT 1 FROM game.slot_gamble AS r WHERE r.id = a.owner_id))
                     OR (a.kind = {{(short)AccountKind.QilinRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.qilin_round AS r WHERE r.id = a.owner_id))
-                    OR (a.kind = {{(short)AccountKind.XiDachRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xidach_round AS r WHERE r.id = a.owner_id)))
+                    OR (a.kind = {{(short)AccountKind.XiDachRoundEscrow}} AND NOT EXISTS (SELECT 1 FROM game.xidach_round AS r WHERE r.id = a.owner_id))
+                    OR (a.kind = {{(short)AccountKind.BanCaSessionEscrow}} AND NOT EXISTS (SELECT 1 FROM game.banca_session AS r WHERE r.id = a.owner_id)))
            AND a.balance = 0 AND a.entry_seq = 0 AND NOT EXISTS (SELECT 1 FROM ledger.entry AS e WHERE e.account_id = a.id)
          ORDER BY a.id
          LIMIT $1

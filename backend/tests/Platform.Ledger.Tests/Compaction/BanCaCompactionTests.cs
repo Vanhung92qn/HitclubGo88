@@ -1,0 +1,110 @@
+using System.Globalization;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.BanCa;
+using Platform.Infrastructure.Ledger.Compaction;
+using Platform.Ledger.Tests.BanCa;
+using Platform.Ledger.Tests.Infrastructure;
+
+namespace Platform.Ledger.Tests.Compaction;
+
+/// <summary>
+/// Bắn Cá's sessions in the ledger compaction and the statistics (V341, docs/THIET-KE-BAN-CA.md §13): over 30 days a closed session
+/// goes whole — its batches, its bullets, its catches, its escrow and every ledger transaction that names it; the game's newest
+/// session is kept, and an open one is never touched. Not one balance moves and not one player's lifetime changes by a coin.
+/// </summary>
+public sealed class BanCaCompactionTests(PostgresFixture fixture)
+{
+    private const long Funds = 100_000;
+
+    /// <summary>A fish of ×10 (FishKinds: kind 8).</summary>
+    private const int Ten = 8;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Closed_sessions_over_thirty_days_go_whole_the_newest_and_the_open_stay_and_no_balance_or_lifetime_moves()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var game = await BanCaWorld.CreateAsync(db, Ct);
+        var desk = await game.DeskAsync(Ct);
+
+        // A session that caught one fish and missed with another bullet; its third bullet still flies when it closes.
+        var (_, shooter) = await game.OpenAsync(Funds, desk.Id, 0, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(shooter, desk, 1, shots: [new(1, 100), new(2, 100), new(3, 100)]), Ct);
+        await game.WriteAsync(BanCaWorld.Batch(shooter, desk, 2, hits: [new(1, 11, Ten, 10), new(2, 12, Ten, 0)]), Ct);
+        Assert.Single((await game.Store.CloseAsync(shooter.SessionId, Ct)).Refunded);
+
+        // A session topped up from its main account between two batches; one that closed without firing.
+        var (topper, topped) = await game.OpenAsync(Funds, desk.Id, 1, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(topped, desk, 1, shots: [new(1, 1_000)]), Ct);
+        await game.FundAsync(topper, 5_000, Ct);
+        Assert.Equal(5_000, (await game.Store.TopUpAsync(topped.SessionId, Ct))!.Amount);
+        await game.WriteAsync(BanCaWorld.Batch(topped, desk, 2, hits: [new(1, 21, Ten, 10)]), Ct);
+        await game.Store.CloseAsync(topped.SessionId, Ct);
+        var (_, idle) = await game.OpenAsync(Funds, desk.Id, 2, Ct);
+        await game.Store.CloseAsync(idle.SessionId, Ct);
+
+        // Open, a bullet in flight: never compacted. The newest, closed: kept.
+        var (waiter, open) = await game.OpenAsync(Funds, desk.Id, 3, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(open, desk, 1, shots: [new(1, 100)]), Ct);
+        var other = await game.DeskAsync(Ct);
+        var (_, newest) = await game.OpenAsync(Funds, other.Id, 0, Ct);
+        await game.Store.CloseAsync(newest.SessionId, Ct);
+
+        var balances = await world.BalancesAsync();
+        var lifetimes = await world.LifetimesAsync();
+        Assert.Contains(lifetimes, line => line.Contains(string.Create(CultureInfo.InvariantCulture, $" {BanCaGame.GameId} 1 0 "), StringComparison.Ordinal));
+        await world.AgeAsync(TimeSpan.FromDays(40));
+
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        var compacted = summary.Compacted.Single(kind => kind.ReferenceKind == LedgerReferenceKind.BanCaSession);
+        Assert.Equal("banca", compacted.Game);
+        Assert.Equal(3L, compacted.Rounds);
+        Assert.Equal(3L, compacted.RowsDeleted["game.banca_session"]);
+        Assert.Equal(5L, compacted.RowsDeleted["game.banca_batch"]);   // the shooter's two and its close's refund; the topper's two
+        Assert.Equal(4L, compacted.RowsDeleted["game.banca_bullet"]);
+        Assert.Equal(2L, compacted.RowsDeleted["game.banca_kill"]);
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(lifetimes, await world.LifetimesAsync());
+
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"{open.SessionId},{newest.SessionId}"),
+            await db.ScalarAsync<string>("SELECT string_agg(id::text, ',' ORDER BY id) FROM game.banca_session"));
+        Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
+            SELECT count(*) FROM ledger.transaction
+             WHERE reference_kind = {LedgerReferenceKind.BanCaSession} AND reference_id NOT IN ({open.SessionId}, {newest.SessionId})
+            """)));
+        Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
+            SELECT count(*) FROM ledger.account
+             WHERE kind = {(short)AccountKind.BanCaSessionEscrow} AND owner_id IN ({shooter.SessionId}, {topped.SessionId}, {idle.SessionId})
+            """)));
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+
+        // A close of a compacted session sent again moves nothing: the session is gone.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => game.Store.CloseAsync(shooter.SessionId, Ct));
+        Assert.Equal(balances, await world.BalancesAsync());
+
+        // The open session plays on after it: its bullet catches, its close pays the escrow back.
+        await game.WriteAsync(BanCaWorld.Batch(open, desk, 2, hits: [new(1, 41, Ten, 10)]), Ct);
+        var closed = await game.Store.CloseAsync(open.SessionId, Ct);
+        Assert.Equal(Funds - 100 + 1_000, closed.CashedOut);
+        Assert.Equal(Funds - 100 + 1_000, await game.MainAsync(waiter, Ct));
+    }
+
+    /// <summary>The roles that read a session for the statistics and the compaction read its money, not its ticket.</summary>
+    [Fact]
+    public async Task The_roles_that_read_a_session_for_the_statistics_read_its_money_only()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        foreach (var role in new[] { "ledger_compactor", "admin_board_reader" })
+        {
+            Assert.True(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.banca_session', 'cashed_out', 'SELECT')"), role);
+            Assert.False(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.banca_session', 'ticket_hash', 'SELECT')"), role);
+            Assert.False(await db.ScalarAsync<bool>($"SELECT has_table_privilege('{role}', 'game.banca_desk', 'SELECT')"), role);
+        }
+    }
+}
