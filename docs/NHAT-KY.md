@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; luật thuần bước 1 (lá, tròn bài, ù) và bước 2 (cước, xướng, điểm)
+## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; luật thuần bước 1–4 (lá, tròn bài, cước, xướng, ván, lỗi bắt báo)
 
 - **Duyệt:** chủ dự án "duyệt theo đề xuất" cả 16 câu của `THIET-KE-CHAN.md` §13 — kiến trúc A (DB là nguồn sự thật, khuôn Xì Hoàng
   Gia: không dùng khung P6 vì `/socket.io/` đi tới bất kỳ màu gamehost còn bàn P6 sống trong RAM một slot), bảng 24 cước, 17 lỗi bắt báo
@@ -31,6 +31,26 @@ Mục mới nhất ở trên cùng.
   tính); Cá Lội / Hoa Rơi = một **cặp đã ăn** có Ngũ Vạn; Nhà Lầu / Ngư Ông = chắn **trên tay** (không phải đã ăn); Ù Bòn = đã ăn đúng
   một chắn mặt F, ù lá F ghép chắn với lá F trên tay. Test: 17 bài (mỗi cước một tay dựng theo ảnh, ví dụ 1, 3, 5 của ảnh tính tiền ra
   6 / 13 / 29 điểm, các luật xướng).
+- **Bước 3 + 4 — máy trạng thái ván và lỗi bắt báo** (`Round.cs`, `RoundState.cs`, `Moves.cs`, `RoundEvents.cs`, `Faults.cs`): ván là
+  hàm thuần `Start / Apply(ghế, nước, now) / Elapse(now)`; thời gian là đối số, ván chỉ giữ hạn chót. **Phát lại được**: bộ bài đã xáo + danh
+  sách lời gọi (nước của người, nhịp `Elapse`) dựng lại đúng ván — nước máy cũng là một nước trong danh sách (sự kiện `MachinePlayed`),
+  nên DB (bước 6) chỉ cần lưu nhật ký, không phải tuần tự hoá trạng thái. Bốc cái theo §4.2 (5 nhóm × 19 + 5 lá dư; lá lật đếm `(hàng−1)
+  mod số ghế`; người cầm cái thêm 1 lá đầu nọc; nhóm thừa nhập nọc). Lượt: ăn lá cửa trên / bốc; ăn lá vừa bốc / dưới; đánh. **Cửa sổ giành
+  lá** mỗi khi một lá lộ ra: ù (chỉ lá bốc, Q16) 12 s, chíu ù (mọi lá) 12 s, chíu 5 s; người tới lượt chờ; một ghế báo ù thì quyền chíu
+  mất, ghế khác ù được vẫn quyết (ù đè), người ù = cửa trì trước, chíu ù trước, rồi theo vòng từ cửa trì. Chíu ⇒ trả cửa vào chỗ lá bị
+  chíu ⇒ lượt sang người kế của ghế bị chíu. Hoà: nọc còn 1 lá sau cửa sổ lá bốc, hoặc mọi ghế bị báo. Hết giờ = nước máy (bốc, dưới,
+  đánh lá ít lỗi/què nhất, bỏ ù — tính là bỏ ù, Q8 —, xướng im = `Silent`, Q9). Ghế bị báo: mọi lệnh `0120`, máy đánh ngay. Luật Suông:
+  hệ thống tự xướng Suông. Lỗi: 17 mã theo §4.7 ở ba mức (treo tranh / phạt 12 nếu ù / bị báo), nước vẫn được áp; bỏ ù rồi ù = 0131.
+- **Test** (+27 bài; cả bộ 60 bài ~13 s): **10.000 ván ngẫu nhiên có hạt** (2/3/4 người; người chơi ngẫu nhiên hơi khôn: ưu tiên ăn chắn,
+  đánh lá què; 1/8 lượt để hết giờ) — mỗi bước: 100 lá đều ở đúng một chỗ, mỗi ghế 19–20 lá; ván nào cũng kết thúc; phát lại từ danh sách
+  lời gọi ra cùng "dấu vân tay"; đếm đã thấy: 3.083 ván ù, 6.917 hoà, 2.044 lần chíu, 16 ván ù đè, 7 Thiên Ù, 1.972 lời xướng đúng, 144.183
+  nước máy (ngưỡng đặt sát số thật). 10 kịch bản trên **bộ bài sắp sẵn** (`Decks.Arrange`): chia đúng nhóm, ù đè (cửa trì thắng dù báo
+  sau), bỏ ù ⇒ người kia ù, hết giờ cửa sổ ù, Thiên Ù / bỏ Thiên Ù, chíu + trả cửa, máy chơi một mình tới hết nọc (không lỗi), mọi mã từ
+  chối, ghế bị báo. 16 bài lỗi: mỗi cặp ảnh "sai / đúng".
+- **Hai lỗi tìm ra khi chạy:** (1) lá vừa bốc làm nọc còn 1 lá thì ván kết thúc **trước khi** ghi lá đó vào `Exposure` ⇒ lá "mất chỗ" — phép
+  kiểm bảo toàn 100 lá bắt được ở ván 3/12; (2) bộ chia sẵn của test đổ lá id thấp nên một ghế vô tình cầm ba lá ⇒ cửa sổ chíu ngoài ý
+  muốn — chia rải theo mặt.
+
 
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
 
