@@ -1,5 +1,4 @@
 using System.Globalization;
-using Platform.Core.Ledger;
 
 namespace Games.BanCa;
 
@@ -42,7 +41,8 @@ public static class Rooms
     ];
 
     /// <summary>
-    /// The client's limits on a set of rooms: each room once; 1 to 10 levels, strictly rising, positive, exact in JavaScript; and
+    /// The client's limits on a set of rooms: each room once; 1 to 10 levels, strictly rising, positive, at most
+    /// <see cref="CatchOdds.MostBet"/> (every catch exact in JavaScript); and
     /// the same count in every room, because the client never shortens its bullet list when it changes room
     /// (gfDataStore.ts:187-189: a shorter list leaves stale levels selectable).
     /// </summary>
@@ -68,7 +68,7 @@ public static class Rooms
 
             for (var i = 0; i < room.Bets.Count; i++)
             {
-                if (room.Bets[i] <= 0 || room.Bets[i] > MoneyLimits.MaxAbsoluteAmount || (i > 0 && room.Bets[i] <= room.Bets[i - 1]))
+                if (room.Bets[i] <= 0 || room.Bets[i] > CatchOdds.MostBet || (i > 0 && room.Bets[i] <= room.Bets[i - 1]))
                 {
                     throw new ArgumentException($"Room {room.Kind}: bullet levels positive and strictly rising.", nameof(rooms));
                 }

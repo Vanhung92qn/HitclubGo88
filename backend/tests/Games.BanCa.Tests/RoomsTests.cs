@@ -39,9 +39,19 @@ public sealed class RoomsTests
     [InlineData(new long[] { 100, 100 })]
     [InlineData(new long[] { 0, 100 })]
     [InlineData(new long[] { 9_007_199_254_740_992 })]
+    [InlineData(new long[] { CatchOdds.MostBet + 1 })]
     public void Levels_rise_and_stay_exact(long[] bets)
     {
         Assert.Throws<ArgumentException>(() => Rooms.Validate([new RoomRules(RoomKind.Normal, bets, 9_600)]));
+    }
+
+    [Fact]
+    public void The_largest_bullet_still_pays_the_largest_catch_exactly()
+    {
+        Rooms.Validate([new RoomRules(RoomKind.Normal, [CatchOdds.MostBet], 9_600)]);
+
+        Assert.Equal(900_719_925_474L, CatchOdds.MostBet);
+        Assert.Equal(9_007_199_254_740_000L, new CatchOutcome(true, CatchOdds.MostMultiplier).PayFor(CatchOdds.MostBet));
     }
 
     [Theory]

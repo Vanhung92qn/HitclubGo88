@@ -1,0 +1,1111 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Games.BanCa;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Core.Identity;
+using Platform.Core.Ledger;
+using Platform.Core.Time;
+using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Ledger;
+
+namespace Platform.Infrastructure.Games.BanCa;
+
+/// <summary>
+/// Bắn Cá's sessions and their money (docs/THIET-KE-BAN-CA.md §6–§8). A session holds the player's whole main balance in its
+/// escrow (kind 72) from its open to its close; each batch of the player's fires, hits and refunds is ONE database
+/// transaction that writes its bullets, its catches and its row, moves the batch's net between the escrow and the house,
+/// and moves the session's batch number by one — conditional on the number it leaves (CLAUDE.md rule 18).
+/// </summary>
+/// <remarks>
+/// <para>
+/// Every transaction that moves a session's escrow writes the session's row in it — the buy-in inserts it; a batch, a top-up
+/// and the close update its sums — so under the row's lock the sums ARE the escrow's balance: buy-in + top-ups − staked + won
+/// + refunded (a CHECK keeps it never below nothing, the ledger keeps the account never below nothing). A batch and the close
+/// lock the row first and decide on those sums; the ledger locks their accounts only when it writes their entries, at the
+/// end — so the one house_capital row every batch of every player posts to is held for the entries and the COMMIT, not for
+/// the batch's own writes (measurement B1, docs/THIET-KE-BAN-CA.md §6.4). A top-up takes the main balance under its lock:
+/// its accounts first, then the row; the seat never runs it beside its own batch or close.
+/// </para>
+/// <para>
+/// A batch whose money nets to nothing — the ledger moves money, not nothing, and refuses it — is written in an ordinary
+/// transaction under the same lock. Which path a batch takes is known only inside it (another player's catch of the same fish
+/// may come first): the ledger's path that finds nothing to move rolls back and the ordinary one runs; the ordinary path that
+/// finds money rolls back and the ledger's runs — a few times at most.
+/// </para>
+/// <para>
+/// A batch's content — its key, its intent and the intent's hash — is fixed by the seat before the first attempt (its catch
+/// draws included): a retry after an unknown outcome is the same batch (CLAUDE.md rule 10). Applied before, by either path,
+/// it is read back from the rows, never written twice.
+/// </para>
+/// </remarks>
+public sealed partial class BanCaSessionStore(
+    NpgsqlDataSource dataSource,
+    PostgresLedger ledger,
+    BusinessCalendar calendar,
+    TimeProvider time,
+    ILogger<BanCaSessionStore> logger)
+{
+    private const int UnknownOutcomeAttempts = 3;
+
+    /// <summary>A batch or a close may switch between the ledger's path and the ordinary one this many times before giving up.</summary>
+    private const int PathAttempts = 4;
+
+    private const string SessionColumns =
+        "s.id, s.player_id, s.login_id, s.desk_id, s.seat, s.status, s.batch_seq, s.buy_in, s.top_ups, s.top_up_count, s.staked, s.won, s.refunded, s.cashed_out, s.held_until, s.opened_at";
+
+    private static readonly TimeSpan UnknownOutcomePause = TimeSpan.FromMilliseconds(200);
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Desks
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Opens a desk of <paramref name="room"/> whose fish world grows from <paramref name="seed"/>; its world started
+    /// <paramref name="preRoll"/> before the desk opened (one reading of the database's clock), so that the first player finds
+    /// the sea already full.
+    /// </summary>
+    public async Task<BanCaDeskRow> OpenDeskAsync(RoomKind room, long seed, TimeSpan preRoll, CancellationToken cancellationToken)
+    {
+        if (!Enum.IsDefined(room))
+        {
+            throw new ArgumentOutOfRangeException(nameof(room), room, "No such room.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(preRoll, TimeSpan.Zero);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            INSERT INTO game.banca_desk (id, game_id, room_kind, seed, world_started_at, opened_at)
+            SELECT nextval('game.banca_desk_id_seq'), {BanCaGame.GameId}, $1, $2, clock.at - $3 * interval '1 millisecond', clock.at
+              FROM (SELECT clock_timestamp() AS at) AS clock
+            RETURNING id, room_kind, seed, world_started_at, opened_at, closed_at
+            """);
+        command.Parameters.Add(Smallint((short)room));
+        command.Parameters.Add(Bigint(seed));
+        command.Parameters.Add(Bigint((long)preRoll.TotalMilliseconds));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        return ReadDesk(reader);
+    }
+
+    public async Task<BanCaDeskRow?> ReadDeskAsync(long deskId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT id, room_kind, seed, world_started_at, opened_at, closed_at FROM game.banca_desk WHERE id = $1");
+        command.Parameters.Add(Bigint(deskId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadDesk(reader) : null;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Opening: the buy-in
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Opens a session at a seat: ONE ledger transaction moves the player's WHOLE main balance, read under its lock, into the
+    /// session's escrow, with the session's row. Refused, nothing is written and no money moves — the escrow account, which
+    /// must exist before the transaction to be locked in it, is left empty (docs/THIET-KE-BAN-CA.md §13 sweeps it).
+    /// </summary>
+    public async Task<BanCaOpen> OpenAsync(BanCaOpenRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Seat is < 0 or > 3 || request.LeastBet <= 0 || request.TicketHash is not { Length: 32 } || request.HeldFor <= TimeSpan.Zero)
+        {
+            throw new ArgumentException("An incomplete request to open a session.", nameof(request));
+        }
+
+        // What can be seen without a lock is refused without an account: the transaction decides the rest.
+        if (await FindOpenAsync(request.PlayerId, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            return new BanCaOpen(null, BanCaOpenRefusal.AlreadyOpen);
+        }
+
+        var main = await MainOfAsync(request.PlayerId, cancellationToken).ConfigureAwait(false);
+        if (await ledger.GetBalanceAsync(main, cancellationToken).ConfigureAwait(false) < request.LeastBet)
+        {
+            return new BanCaOpen(null, BanCaOpenRefusal.InsufficientFunds);
+        }
+
+        var id = await NextSessionIdAsync(cancellationToken).ConfigureAwait(false);
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.BanCaSessionEscrow, id, cancellationToken).ConfigureAwait(false);
+        var now = time.GetUtcNow();
+        var day = calendar.BusinessDayOf(now);
+        var key = IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"banca:in:{id}"));
+        var intent = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{request.PlayerId}|{request.LoginId}|{request.DeskId}|{request.Seat}|{request.LeastBet}|{Convert.ToHexString(request.TicketHash)}|{(long)request.HeldFor.TotalMilliseconds}|{day:yyyy-MM-dd}");
+
+        try
+        {
+            await WithSameKeyAsync(
+                    ct => ledger.PostWithinLockedAsync(
+                        key,
+                        TransactionKind.Bet,
+                        new LedgerReference(LedgerReferenceKind.BanCaSession, id),
+                        intent,
+                        [main, escrow],
+                        async (context, balances, inner) =>
+                        {
+                            // Every open of this player locks its main account first: under that lock, an open that came
+                            // first is committed and seen — it is why the balance is gone.
+                            await EnsureNoneOpenAsync(context, request.PlayerId, inner).ConfigureAwait(false);
+                            var buyIn = balances[main];
+                            if (buyIn < request.LeastBet)
+                            {
+                                throw new OpenRefusedException(BanCaOpenRefusal.InsufficientFunds);
+                            }
+
+                            await EnsureLiveAsync(context, request.LoginId, request.PlayerId, now, inner).ConfigureAwait(false);
+                            await InsertSessionAsync(context, id, request, buyIn, day, inner).ConfigureAwait(false);
+                            return [new Posting(main, -buyIn), new Posting(escrow, buyIn)];
+                        },
+                        ct),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OpenRefusedException refused)
+        {
+            return new BanCaOpen(null, refused.Refusal);
+        }
+        catch (PostgresException ex) when (ex is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "uq_banca_session_open" or "uq_banca_session_ticket" })
+        {
+            // Another open of this player came first (with this very ticket, or another): that session is the player's.
+            return new BanCaOpen(null, BanCaOpenRefusal.AlreadyOpen);
+        }
+        catch (PostgresException ex) when (ex is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "uq_banca_session_seat" })
+        {
+            return new BanCaOpen(null, BanCaOpenRefusal.SeatTaken);
+        }
+
+        // Applied now or by an earlier attempt of the same key: the row says what it took.
+        var row = await ReadAsync(id, cancellationToken).ConfigureAwait(false) ?? throw new InvalidOperationException($"Session {id} applied without its row.");
+        return new BanCaOpen(new BanCaOpened(id, row.BuyIn), BanCaOpenRefusal.None);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Batches
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Writes batch <see cref="BanCaBatch.Seq"/> of its session, in one database transaction: the fires the escrow can pay, in
+    /// order, become bullets; each hit resolves its bullet once — a catch inserts the fish's row first, and only the first
+    /// catch of a fish is paid, at the bullet's own bet; the refunds give the unflown bullets' bets back; the batch's row; and
+    /// the session's sums, conditional on the batch number it leaves.
+    /// </summary>
+    public async Task<BanCaWrite> WriteAsync(BanCaBatch batch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        if (batch.Seq < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(batch), batch.Seq, "Batches are numbered from 1.");
+        }
+
+        if (batch.Hits.Any(hit => hit.Multiplier is < 0 or > CatchOdds.MostMultiplier))
+        {
+            throw new ArgumentException($"A catch pays 1 to {CatchOdds.MostMultiplier} bullets, a miss nothing.", nameof(batch));
+        }
+
+        // The batch's content, once for every attempt and either path (rule 10).
+        var intent = batch.Intent();
+        var intentHash = HashOf(intent);
+        var viaLedger = batch.MayMoveMoney;
+        for (var attempt = 1; attempt <= PathAttempts; attempt++)
+        {
+            try
+            {
+                return viaLedger
+                    ? await WriteThroughLedgerAsync(batch, intent, intentHash, cancellationToken).ConfigureAwait(false)
+                    : await WriteWithoutMoneyAsync(batch, intentHash, cancellationToken).ConfigureAwait(false);
+            }
+            catch (NothingMovedException)
+            {
+                viaLedger = false;
+            }
+            catch (MoneyMovedException)
+            {
+                viaLedger = true;
+            }
+            catch (AppliedBeforeException)
+            {
+                return new BanCaWrite(await ReadWrittenAsync(batch, cancellationToken).ConfigureAwait(false), BanCaWriteFailure.None);
+            }
+            catch (WriteRefusedException refused)
+            {
+                return new BanCaWrite(null, refused.Failure);
+            }
+        }
+
+        throw new InvalidOperationException($"Session {batch.SessionId} batch {batch.Seq}: its catches kept changing hands between the two ways to write it.");
+    }
+
+    private async Task<BanCaWrite> WriteThroughLedgerAsync(BanCaBatch batch, string intent, byte[] intentHash, CancellationToken cancellationToken)
+    {
+        BanCaWritten? written = null;
+        try
+        {
+            var posted = await WithSameKeyAsync(
+                    ct => ledger.PostWithinAsync(
+                        IdempotencyKey.From(batch.Key),
+                        TransactionKind.Settle,
+                        new LedgerReference(LedgerReferenceKind.BanCaSession, batch.SessionId),
+                        intent,
+                        async (context, inner) =>
+                        {
+                            // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
+                            written = null;
+                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, inner).ConfigureAwait(false);
+                            if (applied.Net == 0)
+                            {
+                                throw new NothingMovedException();
+                            }
+
+                            var escrow = await context.EnsureAccountAsync(AccountKind.BanCaSessionEscrow, batch.SessionId, inner).ConfigureAwait(false);
+                            var house = await context.EnsureAccountAsync(AccountKind.HouseCapital, null, inner).ConfigureAwait(false);
+                            written = applied;
+                            return [new Posting(escrow, applied.Net), new Posting(house, -applied.Net)];
+                        },
+                        ct),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (posted.Status == PostingStatus.AlreadyApplied)
+            {
+                // An earlier attempt of this very batch committed: what it wrote is in the rows.
+                return new BanCaWrite(await ReadWrittenAsync(batch, cancellationToken).ConfigureAwait(false), BanCaWriteFailure.None);
+            }
+
+            return new BanCaWrite(written ?? throw new InvalidOperationException("A batch applied without its result."), BanCaWriteFailure.None);
+        }
+        catch (IdempotencyConflictException ex)
+        {
+            // The key is applied with other content: two writers of one session, or code changed between an attempt and its
+            // retry. Never compensated: that batch stands, and the seat reads the session again.
+            LogConflict(logger, batch.SessionId, batch.Seq, ex.AppliedTransactionId);
+            return new BanCaWrite(null, BanCaWriteFailure.Stale);
+        }
+    }
+
+    private async Task<BanCaWrite> WriteWithoutMoneyAsync(BanCaBatch batch, byte[] intentHash, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        // ApplyAsync locks the session's row first: what its sums say the escrow holds stands for the whole transaction.
+        var applied = await ApplyAsync(sql => new NpgsqlCommand(sql, connection, transaction), batch, intentHash, cancellationToken).ConfigureAwait(false);
+        if (applied.Net != 0)
+        {
+            throw new MoneyMovedException();
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new BanCaWrite(applied, BanCaWriteFailure.None);
+    }
+
+    /// <summary>
+    /// The batch's writes, by whichever transaction carries it: the session's row is locked first, and what its sums say the
+    /// escrow holds is what the batch's fires may spend.
+    /// </summary>
+    private static async Task<BanCaWritten> ApplyAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, byte[] intentHash, CancellationToken cancellationToken)
+    {
+        // 1. The session, locked: this very batch written before (by either path) is read back; otherwise the session must be
+        //    open — its close may have written a last batch under this number — at the batch before this one, at its desk.
+        long balance;
+        await using (var session = commandOf(
+            """
+            SELECT s.status, s.batch_seq, s.desk_id, b.intent_hash, s.buy_in + s.top_ups - s.staked + s.won + s.refunded
+              FROM game.banca_session AS s
+              LEFT JOIN game.banca_batch AS b ON b.session_id = s.id AND b.seq = $2
+             WHERE s.id = $1
+               FOR UPDATE OF s
+            """))
+        {
+            session.Parameters.Add(Bigint(batch.SessionId));
+            session.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await session.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException($"No session {batch.SessionId}.");
+            }
+
+            if (!reader.IsDBNull(3) && reader.GetFieldValue<byte[]>(3).AsSpan().SequenceEqual(intentHash))
+            {
+                throw new AppliedBeforeException();
+            }
+
+            if (reader.GetInt16(0) != 1)
+            {
+                throw new WriteRefusedException(BanCaWriteFailure.Closed);
+            }
+
+            if (!reader.IsDBNull(3) || reader.GetInt32(1) != batch.Seq - 1)
+            {
+                throw new WriteRefusedException(BanCaWriteFailure.Stale);
+            }
+
+            if (reader.GetInt64(2) != batch.DeskId)
+            {
+                throw new InvalidOperationException($"Session {batch.SessionId} sits at desk {reader.GetInt64(2)}, not {batch.DeskId}.");
+            }
+
+            balance = reader.GetInt64(4);
+        }
+
+        // 2. Fires: the escrow pays them in order, before any catch of the batch pays it back. Refused: a bet no room may offer,
+        //    a bullet id the session used (the client's ids are its clock's milliseconds: one a shot), what the escrow lacks.
+        var used = new HashSet<long>();
+        if (batch.Shots.Count > 0)
+        {
+            await using var known = commandOf("SELECT bullet_id FROM game.banca_bullet WHERE session_id = $1 AND bullet_id = ANY($2)");
+            known.Parameters.Add(Bigint(batch.SessionId));
+            known.Parameters.Add(Bigints([.. batch.Shots.Select(shot => shot.BulletId)]));
+            await using var reader = await known.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                used.Add(reader.GetInt64(0));
+            }
+        }
+
+        var charged = new List<BanCaShot>();
+        var refused = new List<long>();
+        var running = balance;
+        foreach (var shot in batch.Shots)
+        {
+            if (shot.Bet is > 0 and <= CatchOdds.MostBet && running >= shot.Bet && used.Add(shot.BulletId))
+            {
+                charged.Add(shot);
+                running -= shot.Bet;
+            }
+            else
+            {
+                refused.Add(shot.BulletId);
+            }
+        }
+
+        if (charged.Count > 0)
+        {
+            await using var insert = commandOf(
+                "INSERT INTO game.banca_bullet (session_id, bullet_id, bet, fired_seq) SELECT $1, b.id, b.bet, $4 FROM unnest($2::bigint[], $3::bigint[]) AS b(id, bet)");
+            insert.Parameters.Add(Bigint(batch.SessionId));
+            insert.Parameters.Add(Bigints([.. charged.Select(shot => shot.BulletId)]));
+            insert.Parameters.Add(Bigints([.. charged.Select(shot => shot.Bet)]));
+            insert.Parameters.Add(Integer(batch.Seq));
+            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // 3. Hits: each resolves its bullet once. A catch inserts the fish's row first: a fish already caught (by anyone, on any
+        //    host, committed) is a miss for this bullet, paid nothing.
+        var caught = new List<BanCaCatch>();
+        var missed = new List<long>();
+        var voided = new List<long>();
+        foreach (var hit in batch.Hits)
+        {
+            if (hit.Multiplier == 0)
+            {
+                await using var miss = commandOf(
+                    "UPDATE game.banca_bullet SET outcome = 1, resolved_seq = $3 WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL");
+                miss.Parameters.Add(Bigint(batch.SessionId));
+                miss.Parameters.Add(Bigint(hit.BulletId));
+                miss.Parameters.Add(Integer(batch.Seq));
+                (await miss.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1 ? missed : voided).Add(hit.BulletId);
+                continue;
+            }
+
+            long bet;
+            await using (var bullet = commandOf("SELECT bet FROM game.banca_bullet WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL"))
+            {
+                bullet.Parameters.Add(Bigint(batch.SessionId));
+                bullet.Parameters.Add(Bigint(hit.BulletId));
+                if (await bullet.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long flying)
+                {
+                    voided.Add(hit.BulletId);
+                    continue;
+                }
+
+                bet = flying;
+            }
+
+            var pays = new CatchOutcome(true, hit.Multiplier).PayFor(bet);
+            bool first;
+            await using (var kill = commandOf(
+                """
+                INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                ON CONFLICT (desk_id, fish_id) DO NOTHING
+                """))
+            {
+                kill.Parameters.Add(Bigint(batch.DeskId));
+                kill.Parameters.Add(Bigint(hit.FishId));
+                kill.Parameters.Add(Bigint(batch.SessionId));
+                kill.Parameters.Add(Bigint(hit.BulletId));
+                kill.Parameters.Add(Integer(batch.Seq));
+                kill.Parameters.Add(Integer(hit.FishKind));
+                kill.Parameters.Add(Bigint(bet));
+                kill.Parameters.Add(Integer(hit.Multiplier));
+                kill.Parameters.Add(Bigint(pays));
+                first = await kill.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+            }
+
+            await using (var resolve = commandOf(
+                "UPDATE game.banca_bullet SET outcome = $3, resolved_seq = $4 WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL"))
+            {
+                resolve.Parameters.Add(Bigint(batch.SessionId));
+                resolve.Parameters.Add(Bigint(hit.BulletId));
+                resolve.Parameters.Add(Smallint(first ? (short)2 : (short)1));
+                resolve.Parameters.Add(Integer(batch.Seq));
+                if (await resolve.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+                {
+                    throw new InvalidOperationException($"Session {batch.SessionId} bullet {hit.BulletId}: resolved by someone else under the session's lock.");
+                }
+            }
+
+            if (first)
+            {
+                caught.Add(new BanCaCatch(hit.BulletId, hit.FishId, hit.FishKind, bet, hit.Multiplier, pays));
+            }
+            else
+            {
+                missed.Add(hit.BulletId);
+            }
+        }
+
+        // 4. Refunds: bullets the client dropped unflown, still in flight here.
+        var refunded = new List<BanCaRefund>();
+        if (batch.Refunds.Count > 0)
+        {
+            await using var refund = commandOf(
+                "UPDATE game.banca_bullet SET outcome = 3, resolved_seq = $3 WHERE session_id = $1 AND bullet_id = ANY($2) AND outcome IS NULL RETURNING bullet_id, bet");
+            refund.Parameters.Add(Bigint(batch.SessionId));
+            refund.Parameters.Add(Bigints([.. batch.Refunds]));
+            refund.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await refund.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                refunded.Add(new BanCaRefund(reader.GetInt64(0), reader.GetInt64(1)));
+            }
+        }
+
+        var staked = charged.Sum(shot => shot.Bet);
+        var paid = caught.Sum(@catch => @catch.Won);
+        var given = refunded.Sum(item => item.Bet);
+
+        // 5. The batch's row, then the session's sums — conditional on the number the batch leaves (rule 18).
+        await InsertBatchRowAsync(
+                commandOf,
+                batch.SessionId,
+                batch.Seq,
+                (charged.Count, staked),
+                refused.Count,
+                (caught.Count + missed.Count, caught.Count, paid),
+                (refunded.Count, given),
+                intentHash,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await using (var advance = commandOf(
+            """
+            UPDATE game.banca_session
+               SET batch_seq = $2, staked = staked + $3, won = won + $4, refunded = refunded + $5, last_batch_at = clock_timestamp()
+             WHERE id = $1 AND status = 1 AND batch_seq = $2 - 1
+            """))
+        {
+            advance.Parameters.Add(Bigint(batch.SessionId));
+            advance.Parameters.Add(Integer(batch.Seq));
+            advance.Parameters.Add(Bigint(staked));
+            advance.Parameters.Add(Bigint(paid));
+            advance.Parameters.Add(Bigint(given));
+            if (await advance.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new WriteRefusedException(BanCaWriteFailure.Stale);
+            }
+        }
+
+        return new BanCaWritten(
+            batch.Seq,
+            [.. charged.Select(shot => shot.BulletId)],
+            refused,
+            caught,
+            missed,
+            voided,
+            refunded,
+            staked,
+            paid,
+            given,
+            balance + paid + given - staked);
+    }
+
+    /// <summary>
+    /// A batch an earlier attempt applied, as its rows say. The fires it refused are the ones it did not charge; the escrow is
+    /// read now — the seat writes nothing else of the session while it retries this batch.
+    /// </summary>
+    private async Task<BanCaWritten> ReadWrittenAsync(BanCaBatch batch, CancellationToken cancellationToken)
+    {
+        var charged = new List<long>();
+        long staked = 0;
+        var missed = new List<long>();
+        var refunded = new List<BanCaRefund>();
+        var caught = new List<BanCaCatch>();
+        await using (var bullets = dataSource.CreateCommand(
+            "SELECT bullet_id, bet, fired_seq, outcome, resolved_seq FROM game.banca_bullet WHERE session_id = $1 AND (fired_seq = $2 OR resolved_seq = $2)"))
+        {
+            bullets.Parameters.Add(Bigint(batch.SessionId));
+            bullets.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await bullets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var id = reader.GetInt64(0);
+                var bet = reader.GetInt64(1);
+                if (reader.GetInt32(2) == batch.Seq)
+                {
+                    charged.Add(id);
+                    staked += bet;
+                }
+
+                if (!reader.IsDBNull(4) && reader.GetInt32(4) == batch.Seq)
+                {
+                    switch (reader.GetInt16(3))
+                    {
+                        case 1:
+                            missed.Add(id);
+                            break;
+                        case 3:
+                            refunded.Add(new BanCaRefund(id, bet));
+                            break;
+                    }
+                }
+            }
+        }
+
+        await using (var kills = dataSource.CreateCommand(
+            "SELECT bullet_id, fish_id, fish_kind, bet, multiplier, won FROM game.banca_kill WHERE session_id = $1 AND seq = $2"))
+        {
+            kills.Parameters.Add(Bigint(batch.SessionId));
+            kills.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await kills.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                caught.Add(new BanCaCatch(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5)));
+            }
+        }
+
+        var chargedSet = charged.ToHashSet();
+        var resolved = missed.Concat(caught.Select(@catch => @catch.BulletId)).ToHashSet();
+        var escrow = await ledger.FindBalanceAsync(AccountKind.BanCaSessionEscrow, batch.SessionId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Session {batch.SessionId} has no escrow.");
+        return new BanCaWritten(
+            batch.Seq,
+            charged,
+            [.. batch.Shots.Select(shot => shot.BulletId).Where(id => !chargedSet.Contains(id))],
+            caught,
+            missed,
+            [.. batch.Hits.Select(hit => hit.BulletId).Where(id => !resolved.Contains(id))],
+            refunded,
+            staked,
+            caught.Sum(@catch => @catch.Won),
+            refunded.Sum(item => item.Bet),
+            escrow);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Top-up
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Brings what the main account holds now into the escrow — all of it, read under its lock, one transaction — when the
+    /// escrow can no longer pay the room's smallest bullet. Nothing in the main account: nothing moves (an amount of 0). Null:
+    /// the session is closed, or another writer moved its top-ups.
+    /// </summary>
+    public async Task<BanCaTopUp?> TopUpAsync(long sessionId, CancellationToken cancellationToken)
+    {
+        var row = await ReadAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        if (row is not { Open: true })
+        {
+            return null;
+        }
+
+        var main = await MainOfAsync(row.PlayerId, cancellationToken).ConfigureAwait(false);
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.BanCaSessionEscrow, sessionId, cancellationToken).ConfigureAwait(false);
+        if (await ledger.GetBalanceAsync(main, cancellationToken).ConfigureAwait(false) == 0)
+        {
+            return new BanCaTopUp(0, await ledger.GetBalanceAsync(escrow, cancellationToken).ConfigureAwait(false));
+        }
+
+        var count = row.TopUpCount + 1;
+        long amount = 0;
+        long after = 0;
+        try
+        {
+            var posted = await WithSameKeyAsync(
+                    ct => ledger.PostWithinLockedAsync(
+                        IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"banca:up:{sessionId}:{count}")),
+                        TransactionKind.Bet,
+                        new LedgerReference(LedgerReferenceKind.BanCaSession, sessionId),
+                        string.Create(CultureInfo.InvariantCulture, $"{sessionId}|{row.PlayerId}|{count}"),
+                        [main, escrow],
+                        async (context, balances, inner) =>
+                        {
+                            amount = balances[main];
+                            after = balances[escrow] + amount;
+                            if (amount == 0)
+                            {
+                                throw new NothingMovedException();
+                            }
+
+                            await using var update = context.CreateCommand(
+                                "UPDATE game.banca_session SET top_ups = top_ups + $3, top_up_count = $2 WHERE id = $1 AND status = 1 AND top_up_count = $2 - 1");
+                            update.Parameters.Add(Bigint(sessionId));
+                            update.Parameters.Add(Integer(count));
+                            update.Parameters.Add(Bigint(amount));
+                            if (await update.ExecuteNonQueryAsync(inner).ConfigureAwait(false) != 1)
+                            {
+                                throw new WriteRefusedException(BanCaWriteFailure.Stale);
+                            }
+
+                            return [new Posting(main, -amount), new Posting(escrow, amount)];
+                        },
+                        ct),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (posted.Status == PostingStatus.AlreadyApplied)
+            {
+                // An earlier attempt of this very top-up committed: the session's sums say how much it brought.
+                var again = await ReadAsync(sessionId, cancellationToken).ConfigureAwait(false) ?? throw new InvalidOperationException($"No session {sessionId}.");
+                return new BanCaTopUp(again.TopUps - row.TopUps, await ledger.GetBalanceAsync(escrow, cancellationToken).ConfigureAwait(false));
+            }
+
+            return new BanCaTopUp(amount, after);
+        }
+        catch (NothingMovedException)
+        {
+            return new BanCaTopUp(0, await ledger.GetBalanceAsync(escrow, cancellationToken).ConfigureAwait(false));
+        }
+        catch (WriteRefusedException)
+        {
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Close
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Closes a session: every bullet still in flight is refunded (the client dropped it with the seat), and the whole escrow
+    /// goes back to the main account — one transaction, paying back exactly what the session's own sums say the escrow holds.
+    /// A session already closed (by an earlier attempt, or another closer) answers what it paid back then.
+    /// </summary>
+    public async Task<BanCaClosed> CloseAsync(long sessionId, CancellationToken cancellationToken)
+    {
+        var row = await ReadAsync(sessionId, cancellationToken).ConfigureAwait(false) ?? throw new InvalidOperationException($"No session {sessionId}.");
+        if (!row.Open)
+        {
+            return new BanCaClosed(sessionId, row.CashedOut ?? 0, [], ClosedBefore: true);
+        }
+
+        var viaLedger = true;
+        for (var attempt = 1; attempt <= PathAttempts; attempt++)
+        {
+            try
+            {
+                return viaLedger
+                    ? await CloseThroughLedgerAsync(row, cancellationToken).ConfigureAwait(false)
+                    : await CloseWithoutMoneyAsync(sessionId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (NothingMovedException)
+            {
+                viaLedger = false;
+            }
+            catch (MoneyMovedException)
+            {
+                viaLedger = true;
+            }
+            catch (WriteRefusedException)
+            {
+                break;
+            }
+        }
+
+        var closed = await ReadAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        return closed is { Open: false }
+            ? new BanCaClosed(sessionId, closed.CashedOut ?? 0, [], ClosedBefore: true)
+            : throw new InvalidOperationException($"Session {sessionId}: its money kept moving between the two ways to close it.");
+    }
+
+    private async Task<BanCaClosed> CloseThroughLedgerAsync(BanCaSessionRow row, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<BanCaRefund> refunded = [];
+        long paidBack = 0;
+        var posted = await WithSameKeyAsync(
+                ct => ledger.PostWithinAsync(
+                    IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"banca:out:{row.Id}")),
+                    TransactionKind.Settle,
+                    new LedgerReference(LedgerReferenceKind.BanCaSession, row.Id),
+                    string.Create(CultureInfo.InvariantCulture, $"{row.Id}|{row.PlayerId}"),
+                    async (context, inner) =>
+                    {
+                        (refunded, paidBack) = await EndAsync(context.CreateCommand, row.Id, inner).ConfigureAwait(false);
+                        if (paidBack == 0)
+                        {
+                            throw new NothingMovedException();
+                        }
+
+                        // The escrow gives back what the sums say it holds: holding less, the ledger refuses the close (its balance
+                        // never goes below nothing); holding more — a bug — what is left stays in it, for the reconciliation.
+                        var main = await context.EnsureAccountAsync(AccountKind.PlayerMain, row.PlayerId, inner).ConfigureAwait(false);
+                        var escrow = await context.EnsureAccountAsync(AccountKind.BanCaSessionEscrow, row.Id, inner).ConfigureAwait(false);
+                        var house = await context.EnsureAccountAsync(AccountKind.HouseCapital, null, inner).ConfigureAwait(false);
+                        var given = refunded.Sum(item => item.Bet);
+                        return [new Posting(house, -given), new Posting(escrow, given - paidBack), new Posting(main, paidBack)];
+                    },
+                    ct),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (posted.Status == PostingStatus.AlreadyApplied)
+        {
+            // An earlier attempt of this close committed: the row says what it paid back.
+            throw new WriteRefusedException(BanCaWriteFailure.Closed);
+        }
+
+        return new BanCaClosed(row.Id, paidBack, refunded, ClosedBefore: false);
+    }
+
+    private async Task<BanCaClosed> CloseWithoutMoneyAsync(long sessionId, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var (refunded, paidBack) = await EndAsync(sql => new NpgsqlCommand(sql, connection, transaction), sessionId, cancellationToken).ConfigureAwait(false);
+        if (paidBack != 0)
+        {
+            throw new MoneyMovedException();
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new BanCaClosed(sessionId, 0, refunded, ClosedBefore: false);
+    }
+
+    /// <summary>
+    /// A close's writes: the session locked and open; its bullets in flight refunded as one last batch; the session closed
+    /// with what goes back — what its sums say the escrow holds, and the refunds.
+    /// </summary>
+    private static async Task<(IReadOnlyList<BanCaRefund> Refunded, long PaidBack)> EndAsync(
+        Func<string, NpgsqlCommand> commandOf, long sessionId, CancellationToken cancellationToken)
+    {
+        int seq;
+        long holds;
+        await using (var session = commandOf(
+            "SELECT status, batch_seq, buy_in + top_ups - staked + won + refunded FROM game.banca_session WHERE id = $1 FOR UPDATE"))
+        {
+            session.Parameters.Add(Bigint(sessionId));
+            await using var reader = await session.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false) || reader.GetInt16(0) != 1)
+            {
+                throw new WriteRefusedException(BanCaWriteFailure.Closed);
+            }
+
+            seq = reader.GetInt32(1);
+            holds = reader.GetInt64(2);
+        }
+
+        var refunded = new List<BanCaRefund>();
+        await using (var refund = commandOf(
+            "UPDATE game.banca_bullet SET outcome = 3, resolved_seq = $2 WHERE session_id = $1 AND outcome IS NULL RETURNING bullet_id, bet"))
+        {
+            refund.Parameters.Add(Bigint(sessionId));
+            refund.Parameters.Add(Integer(seq + 1));
+            await using var reader = await refund.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                refunded.Add(new BanCaRefund(reader.GetInt64(0), reader.GetInt64(1)));
+            }
+        }
+
+        var given = refunded.Sum(item => item.Bet);
+        var last = seq;
+        if (refunded.Count > 0)
+        {
+            last = seq + 1;
+            await InsertBatchRowAsync(
+                    commandOf,
+                    sessionId,
+                    last,
+                    (0, 0),
+                    0,
+                    (0, 0, 0),
+                    (refunded.Count, given),
+                    HashOf(string.Create(CultureInfo.InvariantCulture, $"banca:out:{sessionId}")),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        var paidBack = holds + given;
+        await using (var close = commandOf(
+            """
+            UPDATE game.banca_session
+               SET status = 2, batch_seq = $3, refunded = refunded + $4, cashed_out = $5, closed_at = clock_timestamp(),
+                   last_batch_at = CASE WHEN $3 > $2 THEN clock_timestamp() ELSE last_batch_at END
+             WHERE id = $1 AND status = 1 AND batch_seq = $2
+            """))
+        {
+            close.Parameters.Add(Bigint(sessionId));
+            close.Parameters.Add(Integer(seq));
+            close.Parameters.Add(Integer(last));
+            close.Parameters.Add(Bigint(given));
+            close.Parameters.Add(Bigint(paidBack));
+            if (await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new WriteRefusedException(BanCaWriteFailure.Stale);
+            }
+        }
+
+        return (refunded, paidBack);
+    }
+
+    private static async Task InsertBatchRowAsync(
+        Func<string, NpgsqlCommand> commandOf,
+        long sessionId,
+        int seq,
+        (int Count, long Amount) shots,
+        int refused,
+        (int Count, int Caught, long Won) hits,
+        (int Count, long Amount) refunds,
+        byte[] intentHash,
+        CancellationToken cancellationToken)
+    {
+        await using var row = commandOf(
+            """
+            INSERT INTO game.banca_batch (session_id, seq, shots, staked, refused, hits, caught, won, refunds, refunded, intent_hash)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            """);
+        row.Parameters.Add(Bigint(sessionId));
+        row.Parameters.Add(Integer(seq));
+        row.Parameters.Add(Integer(shots.Count));
+        row.Parameters.Add(Bigint(shots.Amount));
+        row.Parameters.Add(Integer(refused));
+        row.Parameters.Add(Integer(hits.Count));
+        row.Parameters.Add(Integer(hits.Caught));
+        row.Parameters.Add(Bigint(hits.Won));
+        row.Parameters.Add(Integer(refunds.Count));
+        row.Parameters.Add(Bigint(refunds.Amount));
+        row.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = intentHash });
+        await row.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Holding a seat, and the sweep of abandoned ones
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The seat's socket is there: the session is held <paramref name="heldFor"/> from now (the database's clock).</summary>
+    public async Task<bool> HoldAsync(long sessionId, TimeSpan heldFor, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "UPDATE game.banca_session SET held_until = clock_timestamp() + $2 * interval '1 millisecond' WHERE id = $1 AND status = 1");
+        command.Parameters.Add(Bigint(sessionId));
+        command.Parameters.Add(Bigint((long)heldFor.TotalMilliseconds));
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    /// <summary>Open sessions nobody holds any more (the socket gone past its grace, or its host dead): any host may close them.</summary>
+    public async Task<IReadOnlyList<long>> ReadAbandonedAsync(int limit, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT id FROM game.banca_session WHERE status = 1 AND held_until < clock_timestamp() ORDER BY held_until LIMIT $1");
+        command.Parameters.Add(Integer(limit));
+        var ids = new List<long>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            ids.Add(reader.GetInt64(0));
+        }
+
+        return ids;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Reading
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    public Task<BanCaSessionRow?> ReadAsync(long sessionId, CancellationToken cancellationToken) =>
+        ReadOneAsync($"SELECT {SessionColumns} FROM game.banca_session AS s WHERE s.id = $1", Bigint(sessionId), cancellationToken);
+
+    public Task<BanCaSessionRow?> FindOpenAsync(long playerId, CancellationToken cancellationToken) =>
+        ReadOneAsync($"SELECT {SessionColumns} FROM game.banca_session AS s WHERE s.player_id = $1 AND s.status = 1", Bigint(playerId), cancellationToken);
+
+    public Task<BanCaSessionRow?> FindByTicketAsync(byte[] ticketHash, CancellationToken cancellationToken) =>
+        ReadOneAsync(
+            $"SELECT {SessionColumns} FROM game.banca_session AS s WHERE s.ticket_hash = $1",
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = ticketHash },
+            cancellationToken);
+
+    /// <summary>A session's bullets still in flight: what a host that takes the seat over must know of (docs/THIET-KE-BAN-CA.md §8).</summary>
+    public async Task<IReadOnlyList<BanCaRefund>> ReadFlyingAsync(long sessionId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT bullet_id, bet FROM game.banca_bullet WHERE session_id = $1 AND outcome IS NULL ORDER BY bullet_id");
+        command.Parameters.Add(Bigint(sessionId));
+        var flying = new List<BanCaRefund>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            flying.Add(new BanCaRefund(reader.GetInt64(0), reader.GetInt64(1)));
+        }
+
+        return flying;
+    }
+
+    private async Task<BanCaSessionRow?> ReadOneAsync(string sql, NpgsqlParameter parameter, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(sql);
+        command.Parameters.Add(parameter);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        return new BanCaSessionRow(
+            reader.GetInt64(0),
+            reader.GetInt64(1),
+            reader.GetInt64(2),
+            reader.GetInt64(3),
+            reader.GetInt16(4),
+            reader.GetInt16(5) == 1,
+            reader.GetInt32(6),
+            reader.GetInt64(7),
+            reader.GetInt64(8),
+            reader.GetInt32(9),
+            reader.GetInt64(10),
+            reader.GetInt64(11),
+            reader.GetInt64(12),
+            reader.IsDBNull(13) ? null : reader.GetInt64(13),
+            reader.GetFieldValue<DateTimeOffset>(14),
+            reader.GetFieldValue<DateTimeOffset>(15));
+    }
+
+    private static BanCaDeskRow ReadDesk(NpgsqlDataReader reader) => new(
+        reader.GetInt64(0),
+        (RoomKind)reader.GetInt16(1),
+        reader.GetInt64(2),
+        reader.GetFieldValue<DateTimeOffset>(3),
+        reader.GetFieldValue<DateTimeOffset>(4),
+        reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5));
+
+    private async Task<AccountId> MainOfAsync(long playerId, CancellationToken cancellationToken)
+    {
+        var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, [playerId], cancellationToken).ConfigureAwait(false);
+        return mains.TryGetValue(playerId, out var main) ? main : throw new InvalidOperationException($"Player {playerId} has no main account.");
+    }
+
+    private async Task<long> NextSessionIdAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT nextval('game.banca_session_id_seq')");
+        return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
+    private static async Task EnsureNoneOpenAsync(LedgerTransactionContext context, long playerId, CancellationToken cancellationToken)
+    {
+        await using var open = context.CreateCommand("SELECT EXISTS (SELECT 1 FROM game.banca_session WHERE player_id = $1 AND status = 1)");
+        open.Parameters.Add(Bigint(playerId));
+        if (await open.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true)
+        {
+            throw new OpenRefusedException(BanCaOpenRefusal.AlreadyOpen);
+        }
+    }
+
+    private static async Task EnsureLiveAsync(LedgerTransactionContext context, long loginId, long playerId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var login = context.CreateCommand(
+            $"""
+            SELECT EXISTS (SELECT 1
+                             FROM identity.login AS l
+                             JOIN identity.player AS p ON p.id = l.player_id
+                            WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")})
+            """);
+        login.Parameters.Add(Bigint(loginId));
+        login.Parameters.Add(Bigint(playerId));
+        login.Parameters.Add(Timestamp(now));
+        login.Parameters.Add(Timestamp(now - LoginPolicy.IdleLimit));
+        if (await login.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+        {
+            throw new OpenRefusedException(BanCaOpenRefusal.SessionEnded);
+        }
+    }
+
+    private static async Task InsertSessionAsync(LedgerTransactionContext context, long id, BanCaOpenRequest request, long buyIn, DateOnly day, CancellationToken cancellationToken)
+    {
+        await using var insert = context.CreateCommand(
+            $"""
+            INSERT INTO game.banca_session (id, game_id, player_id, login_id, desk_id, seat, ticket_hash, buy_in, held_until, business_day)
+            SELECT $1, {BanCaGame.GameId}, $2, $3, $4, $5, $6, $7, clock_timestamp() + $8 * interval '1 millisecond', $9
+             WHERE {GameSwitchStore.IsOpen(BanCaGame.GameId.ToString(CultureInfo.InvariantCulture))}
+            """);
+        insert.Parameters.Add(Bigint(id));
+        insert.Parameters.Add(Bigint(request.PlayerId));
+        insert.Parameters.Add(Bigint(request.LoginId));
+        insert.Parameters.Add(Bigint(request.DeskId));
+        insert.Parameters.Add(Smallint(request.Seat));
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = request.TicketHash });
+        insert.Parameters.Add(Bigint(buyIn));
+        insert.Parameters.Add(Bigint((long)request.HeldFor.TotalMilliseconds));
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
+        if (await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new OpenRefusedException(BanCaOpenRefusal.Closed);
+        }
+    }
+
+    /// <summary>
+    /// The ledger's "retry with the SAME key" (<see cref="ILedger"/>; CLAUDE.md rule 10): a few times, the same request. Still
+    /// not known: the exception goes to the caller, and the rows say whether it applied.
+    /// </summary>
+    private async Task<PostingResult> WithSameKeyAsync(Func<CancellationToken, Task<PostingResult>> post, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await post(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (attempt < UnknownOutcomeAttempts && ex is LedgerOutcomeUnknownException or LedgerUnavailableException)
+            {
+                await Task.Delay(UnknownOutcomePause, time, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static byte[] HashOf(string intent) => SHA256.HashData(Encoding.UTF8.GetBytes(intent));
+
+    private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
+
+    private static NpgsqlParameter Bigints(long[] values) => new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = values };
+
+    private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+
+    private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
+
+    private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Bắn Cá session {SessionId} batch {Seq}: its key is applied with other content (transaction {TransactionId}); that one stands")]
+    private static partial void LogConflict(ILogger logger, long sessionId, int seq, long transactionId);
+
+    /// <summary>The batch, top-up or close finds nothing to move: the ledger takes no transaction of nothing; the work rolls back.</summary>
+    private sealed class NothingMovedException : Exception;
+
+    /// <summary>The ordinary path found money to move after all: it rolls back, and the ledger's path runs.</summary>
+    private sealed class MoneyMovedException : Exception;
+
+    /// <summary>This very batch is written already (same session, number and content): the work rolls back, the rows are read.</summary>
+    private sealed class AppliedBeforeException : Exception;
+
+    /// <summary>The session is not where the writer read it: the work rolls back, nothing applies.</summary>
+    private sealed class WriteRefusedException(BanCaWriteFailure failure) : Exception($"The batch was refused: {failure}.")
+    {
+        public BanCaWriteFailure Failure { get; } = failure;
+    }
+
+    /// <summary>The session was refused before it wrote anything: the work rolls back, the ledger applies nothing.</summary>
+    private sealed class OpenRefusedException(BanCaOpenRefusal refusal) : Exception($"The session was refused: {refusal}.")
+    {
+        public BanCaOpenRefusal Refusal { get; } = refusal;
+    }
+}

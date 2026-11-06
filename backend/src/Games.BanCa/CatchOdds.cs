@@ -33,6 +33,15 @@ public static class CatchOdds
     /// <summary>The scale of a return to player: 10000 is 100%.</summary>
     public const int RtpScale = 10_000;
 
+    /// <summary>
+    /// No catch pays more than this many bullets — a bound, not a fish (the catalogue's largest is 500): with every bet at
+    /// most <see cref="MostBet"/>, a catch's pay is always exact in JavaScript, so a batch never fails on its arithmetic.
+    /// </summary>
+    public const int MostMultiplier = 10_000;
+
+    /// <summary>The largest bullet a room may offer: <see cref="MostMultiplier"/> of them still fit the client's exact range.</summary>
+    public const long MostBet = MoneyLimits.MaxAbsoluteAmount / MostMultiplier;
+
     /// <summary>One hit of <paramref name="kind"/>, at a return of <paramref name="rtpBasisPoints"/> parts in ten thousand.</summary>
     /// <exception cref="NotSupportedException">The kind's catch is a feature of a later batch (or a boss, which a hit never catches).</exception>
     public static CatchOutcome Decide(FishKind kind, int rtpBasisPoints, IRandomSource random)

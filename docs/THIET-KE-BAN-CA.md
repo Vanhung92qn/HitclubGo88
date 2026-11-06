@@ -33,7 +33,7 @@ Sáu điều định hình thiết kế, đều rút từ mã client:
 4. **Trúng hay không do server quyết** bằng RNG mật mã: xác suất = RTP ÷ hệ số, tính bằng số nguyên. Kỳ vọng mỗi phát đúng bằng RTP.
    - Client chỉ báo "đạn `bid` chạm cá `fid`", không kèm vị trí ⇒ server xét đạn đã trả tiền chưa, đã dùng chưa, cá còn sống không.
    - Kết quả bắt chỉ phát ra **sau COMMIT**.
-5. **Đường tiền:** ký quỹ phiên (kiểu 72) giữ tiền của người trong bàn; mỗi lô bắn và trúng là **một giao dịch sổ kép** có khoá `bc:b:<phiên>:<số lô>`.
+5. **Đường tiền:** ký quỹ phiên (kiểu 72) giữ tiền của người trong bàn; mỗi lô bắn và trúng là **một giao dịch sổ kép** có khoá `banca:b:<phiên>:<số lô>`.
    - Vòng đời mỗi viên đạn nằm trong DB: bắn (đã trừ) → đúng một trong ba {trượt, bắt, hoàn}.
    - Đối soát kiểm được từng lô, từng viên.
 6. **Giới hạn đã đo:**
@@ -221,28 +221,66 @@ Sandbox có 1–5 người, nên trần A chỉ dùng 2–10%. Có ngày cần n
 - `LedgerReferenceKind.BanCaSession = 30`: mọi giao dịch của phiên (mua vào, lô, nạp thêm, trả về).
 - Hũ phòng 3/4 (đợt H): `JackpotReal` (40), chủ `400·10⁹ + KindID`, như Trên Dưới. Không cần kiểu mới.
 
-### 6.3 Các giao dịch (mọi giao dịch: `PostWithinLockedAsync`, khoá theo id tăng dần, ghi dòng game trong cùng giao dịch)
+### 6.3 Các giao dịch (bước B, `BanCaSessionStore`; dòng game ghi trong cùng giao dịch với tiền)
 
-| Việc | Khoá chống trùng | Bút toán (tổng 0) | Ghi trong cùng giao dịch |
-|---|---|---|---|
-| Vào bàn (1006) | `bc:in:<phiên>` | ví chính `−B`, ký quỹ `+B` (B = số dư ví đọc dưới khoá, phải ≥ mức thấp nhất của phòng) | `INSERT` phiên (ghế, vé băm, `buy_in`); ký quỹ mở trong giao dịch |
-| Lô `n` | `bc:b:<phiên>:<n>` | ký quỹ `−S + W + R`, `house_capital` `+S − W − R` (S tiền bắn, W tiền thắng, R tiền hoàn) | `UPDATE` phiên `batch_seq = n WHERE batch_seq = n−1 AND status = 1` (kiểm đúng 1 dòng); `INSERT` lô; `INSERT` cá chết |
-| Nạp thêm `k` | `bc:up:<phiên>:<k>` | ví chính `−T`, ký quỹ `+T` | `UPDATE` phiên `top_ups = k …` có điều kiện |
-| Rời / đóng | `bc:out:<phiên>` | ký quỹ `−số dư`, ví chính `+số dư` | lô hoàn cuối (§2.5) đi trước; `UPDATE status 1 → 2 WHERE status = 1` |
+| Việc | Lời gọi sổ cái | Khoá chống trùng | Bút toán (tổng 0) | Ghi trong cùng giao dịch |
+|---|---|---|---|---|
+| Vào bàn (1006) | `PostWithinLockedAsync` [ví chính, ký quỹ] | `banca:in:<phiên>` | ví chính `−B`, ký quỹ `+B` (B = toàn bộ ví đọc dưới khoá, ≥ mức nhỏ nhất của phòng) | dưới khoá ví: chưa có phiên mở (`AlreadyOpen`), đăng nhập còn sống; `INSERT` phiên chỉ khi công tắc mở |
+| Lô `n` | `PostWithinAsync`: dòng phiên khoá trước, tài khoản khoá lúc ghi bút toán | `banca:b:<phiên>:<n>` | ký quỹ `−S + W + R`, `house_capital` `+S − W − R` (S tiền bắn, W tiền thắng, R tiền hoàn) | khoá phiên; mỗi viên đạn một dòng; cá chết; hoàn; dòng lô **cuối cùng** (kèm `intent_hash`); `UPDATE` phiên `batch_seq = n WHERE batch_seq = n−1 AND status = 1` (đúng 1 dòng) |
+| Lô ròng 0 | giao dịch thường (sổ cái không nhận giao dịch 0 đồng) | — (dấu là `intent_hash` của dòng lô) | — | như dòng trên |
+| Nạp thêm `k` | `PostWithinLockedAsync` [ví chính, ký quỹ] | `banca:up:<phiên>:<k>` | ví chính `−T`, ký quỹ `+T` (T = toàn bộ ví dưới khoá) | `UPDATE` phiên `top_ups += T, top_up_count = k WHERE top_up_count = k−1` |
+| Đóng | `PostWithinAsync` | `banca:out:<phiên>` | nhà cái `−R`, ký quỹ `R − P`, ví chính `+P` (P = tổng của phiên + R) | khoá phiên; hoàn mọi đạn còn bay (một lô cuối); `UPDATE status 1 → 2 … WHERE status = 1 AND batch_seq = …` |
+| Đóng phiên không còn gì | giao dịch thường | — | — | như dòng trên |
 
-- Ký quỹ luôn bằng `buy_in + top_ups − staked + won + refunded`. Đối soát kiểm bằng một truy vấn.
-- **Khoá và nội dung dựng NGOÀI vòng thử lại.** Trước lời gọi sổ cái đầu tiên đã cố định danh sách lệnh của lô: đạn bắn, phát trúng đã quyết bằng RNG, đạn hoàn. Băm danh sách đó làm intent.
-  - Kết quả không rõ ⇒ gửi lại **cùng khoá, cùng danh sách** (rule 10).
-  - Cùng khoá khác nội dung ⇒ lỗi to, không bao giờ bù.
-- Chỉ báo ra ngoài (`2007` bắt, `2037`, `2014`) **sau COMMIT** (rule 19). Sau COMMIT chỉ xếp khung vào hàng gửi: không gì ném lỗi, không xin kết nối thứ hai.
-- Đọc số dư để quyết luôn ở trong giao dịch, có khoá (rule 11). Bản sao số dư trong RAM của ghế (để xét "còn bắn được") làm mới sau **mọi** lô, cả đường lỗi (rule 12).
+- **Dưới khoá dòng phiên, tổng của phiên LÀ số dư ký quỹ.** Mọi giao dịch đổi ký quỹ đều ghi dòng phiên trong cùng giao dịch, nên
+  `buy_in + top_ups − staked + won + refunded` luôn bằng số dư ký quỹ. Lô và lần đóng quyết trên tổng đó, không đọc bảng sổ cái.
+  - Ký quỹ thiếu so với tổng ⇒ sổ cái từ chối (số dư không âm) — đóng.
+  - Ký quỹ thừa (chỉ có thể do lỗi) ⇒ phần thừa nằm lại ký quỹ, không trả ra; đối soát (bước G) báo.
+  - `CHECK ck_banca_session_holds` giữ tổng không âm — đột biến M7 cho thấy nó chặn trước cả sổ cái.
+- **Thứ tự khoá.** Lô, đóng: dòng phiên → ký quỹ → nhà cái (id tăng dần). Vào bàn, nạp thêm: ví chính → ký quỹ → dòng phiên.
+  - Nạp thêm không bao giờ chạy cạnh lô hay lần đóng của cùng phiên: ghế làm tuần tự, quét chỉ đóng phiên bỏ rơi.
+    Có lỡ thì PostgreSQL phát hiện khoá chết và sổ cái chạy lại giao dịch bị chọn.
+  - Lý do: bản đầu khoá `house_capital` ngay đầu giao dịch (như slot) ⇒ dòng nhà cái bị giữ suốt mười lệnh SQL của lô ⇒ đo B1
+    thấy 4 người × 150 ms đã nghẽn (§6.4). Giờ dòng nhà cái chỉ bị giữ từ lúc ghi bút toán tới hết COMMIT.
+- Ký quỹ mở **trước** giao dịch vào bàn (để khoá được). Bị từ chối ⇒ để lại tài khoản rỗng không chủ — bước F (V341) dọn.
+- **Khoá và nội dung dựng NGOÀI vòng thử lại.** Trước lời gọi đầu tiên, lô đã cố định: đạn bắn, phát trúng đã quyết bằng RNG
+  (kể cả hệ số), đạn hoàn. Intent ghi đủ các giá trị đó; `intent_hash` = SHA-256 của intent, ghi ở dòng lô.
+  - Kết quả không rõ ⇒ gửi lại **cùng lô** (rule 10). Đã áp — dù qua sổ cái hay giao dịch thường — thì khoá sổ cái hoặc
+    `intent_hash` nhận ra nó, kết quả đọc lại từ các dòng, không ghi lần hai.
+  - Cùng số khác nội dung ⇒ `Stale` (sổ cái: `IdempotencyConflictException`, ghi Warning), không bao giờ bù.
+  - Lô tới sau khi phiên đã đóng ⇒ `Closed` (kể cả khi lần đóng đã ghi lô cuối dưới đúng số đó).
+- **Trần số.** Mức đạn ≤ `CatchOdds.MostBet` = 900.719.925.474; một con trả ≤ `CatchOdds.MostMultiplier` = 10.000 viên ⇒ tiền một
+  con luôn ≤ 2⁵³ − 1 (rule 13), lô không bao giờ hỏng giữa chừng vì phép nhân. `CHECK` ở `banca_room`, `banca_bullet`,
+  `banca_kill` giữ cùng trần.
+- Chỉ báo ra ngoài (`2007` bắt, `2037`, `2014`) **sau COMMIT** (rule 19). Sau COMMIT chỉ xếp khung vào hàng gửi: không gì ném lỗi,
+  không xin kết nối thứ hai.
+- Bản sao số dư trong RAM của ghế (để xét "còn bắn được") lấy từ `Escrow` của kết quả lô, làm mới sau **mọi** lô, cả đường lỗi
+  (rule 12).
 
-### 6.4 Khi nào xả lô
+### 6.4 Khi nào xả lô — và số đo B1
 - Có phát trúng chờ ⇒ xả sau 150 ms kể từ phát chờ đầu. Chỉ có phát bắn ⇒ 300 ms. Đủ 64 lệnh ⇒ xả ngay.
 - Rời, đồng bộ lại, đóng phiên ⇒ xả ngay.
 - Mỗi ghế một lô đang bay; lô sau đợi lô trước ra kết quả.
-- Số trên là đề xuất; bước B1 đo để chốt (§15).
 - Với tự bắn 0,15–0,25 s một phát: ~3–5 lô/s một người, mỗi phát trúng chờ thêm trung bình ~90 ms trước khi cá chết trên màn.
+
+**Đo B1** (`BanCaBatchBenchmarkTests`, `BANCA_BENCH=1`; máy viết mã 07/11, PG 18.6 cổng 55433, fsync bật). Mỗi người một lô theo
+nhịp; độ trễ tính từ lúc lô **đến hạn** tới khi có kết quả (lô phải đợi lô trước của mình hay đợi khoá thì hiện ra). Mỗi lô bắn
+một viên 100 và trúng viên của lô trước, cứ hai phát trúng thì một phát bắt (cá ×2). Luật viết trước khi đo: **4 người, nhịp
+150 ms ⇒ p99 ≤ 30 ms**.
+
+| Lần | Người × nhịp | lô/s | p50 | p99 | max |
+|---|---|---|---|---|---|
+| 1 — khoá nhà cái từ đầu giao dịch | 4 × 150 ms | 26,8 | 12.065 ms | 25.692 ms | 25.780 ms |
+| 1 | 16 × 100 ms | 160 | 3.729 ms | 9.344 ms | 9.430 ms |
+| 3 — khoá nhà cái lúc ghi bút toán, máy yên | 1 × 150 ms | 6,7 | 12,6 ms | 50,2 ms | 50,2 ms |
+| 3 | **4 × 150 ms** | 26,8 | 14,2 ms | **26,8 ms** | 28,8 ms |
+| 3 | 4 × 100 ms | 40 | 13,5 ms | 22,7 ms | 72,4 ms |
+| 3 | 16 × 100 ms | 160 | 22,1 ms | 43,0 ms | 184,9 ms |
+| 3 | 16 × 150 ms | 107 | 24,6 ms | 262,0 ms | 407,7 ms |
+
+- Lần 2 (cùng mã với lần 3, khi cụm có bộ test của phiên khác đang chạy): 4 × 150 ms p99 86 ms; 1 người một mình p99 52–125 ms
+  ⇒ nhiễu của máy dùng chung cùng cỡ với số cần đo. Số tuyệt đối chỉ có nghĩa trên máy đo.
+- Kết luận: luật đạt ở lần máy yên; lô của 16 người bắn liên tục (160 lô/s) giữ p50 ~22 ms. Nhịp xả 150/300 ms giữ nguyên.
 
 ### 6.5 Số dư hiển thị
 Sau mỗi lô COMMIT, gửi theo thứ tự (hợp đồng §8.1):
@@ -256,16 +294,19 @@ Lô có phát bị từ chối vì không đủ tiền ⇒ thêm `2029 {code:205
 1. **Ngoài giao dịch, trong ghế** (một hàng lệnh mỗi người):
    - 2005 qua kiểm §2.5 ⇒ ghi "đạn chờ trừ", phát 2005 cho người khác ngay (chỉ là hình, không phải báo thành công về tiền).
    - 2007 ⇒ kiểm đạn (đã trừ hoặc đang chờ trừ trong lô này, chưa xong) và cá (sống, trong đời, không "đang chết") ⇒ cần gạt rồi RNG ⇒ "bắt" (cá thành "đang chết") hoặc "trượt".
-2. **Cố định lô `n`:** danh sách lệnh theo thứ tự tới, khoá `bc:b:<phiên>:<n>`, intent = băm danh sách.
-3. **`PostWithinLockedAsync`:** khoá ký quỹ và `house_capital` (và hũ nếu có), số dư đọc dưới khoá.
-4. **Trong giao dịch:**
-   - (a) `UPDATE` phiên có điều kiện số lô; không đúng 1 dòng ⇒ ném, rollback.
-   - (b) Đi danh sách theo thứ tự với số dư chạy:
-     - phát bắn trừ được thì nhận, không thì từ chối;
-     - phát trúng của đạn bị từ chối thì bỏ;
-     - phát bắt: `INSERT banca_kill … ON CONFLICT DO NOTHING RETURNING` — không chèn được thì thành trượt.
-   - (c) `INSERT banca_batch` với các mảng: đạn đã trừ và mức, đạn trượt, đạn bắt, đạn hoàn.
-   - (d) Trả bút toán ròng.
+2. **Cố định lô `n`:** danh sách lệnh theo thứ tự tới, khoá `banca:b:<phiên>:<n>`, intent ghi đủ mọi giá trị, `intent_hash` = SHA-256.
+3. **`PostWithinAsync`** (lô có thể đổi tiền) hoặc giao dịch thường (chỉ có trượt): không khoá tài khoản nào trước phần việc.
+4. **Trong giao dịch** (`ApplyAsync`, chung cho hai đường):
+   - (a) Khoá dòng phiên (`FOR UPDATE`), kèm dòng lô cùng số nếu có: cùng `intent_hash` ⇒ đã áp, đọc lại; phiên đóng ⇒ `Closed`;
+     số lô khác `n − 1` hoặc dòng lô khác nội dung ⇒ `Stale`. Tổng của phiên = số dư ký quỹ (§6.3).
+   - (b) Phát bắn theo thứ tự với số dư chạy: mức ngoài `1..MostBet`, mã đạn đã dùng, hoặc thiếu tiền ⇒ từ chối; còn lại thành
+     dòng `banca_bullet` (một viên một dòng).
+   - (c) Phát trúng: đạn phải đang bay. Trượt ⇒ `outcome = 1`. Bắt ⇒ `INSERT banca_kill … ON CONFLICT (desk_id, fish_id) DO
+     NOTHING` trước, không chèn được (người khác đã bắt và COMMIT) thì thành trượt; rồi `outcome = 2`. Đạn không bay ⇒ bỏ (`Void`).
+   - (d) Hoàn: đạn còn bay ⇒ `outcome = 3`.
+   - (e) `INSERT banca_batch` (đếm và tổng của lô, `intent_hash`), rồi `UPDATE` phiên có điều kiện số lô (đúng 1 dòng).
+   - (f) Ròng 0 ⇒ đường sổ cái lùi lại, đường thường chạy; ngược lại cũng vậy (tối đa 4 lần chuyển). Còn lại trả bút toán ròng;
+     sổ cái khoá ký quỹ rồi nhà cái lúc ghi.
 5. **COMMIT** ⇒ cá "đang chết" thành "đã chết"; xếp `2007` + `2037` (+ `2029 {205}`) vào hàng gửi.
 6. **Lỗi:**
    - Bị từ chối (bất biến, thiếu tiền ở cấp sổ cái) ⇒ cá sống lại; ghế đọc lại số dư ký quỹ; báo lỗi theo mã; ghi Error. Lỗi DB tạm (`DatabaseWork.IsTransient`) thì ghi Warning.
@@ -349,17 +390,21 @@ Hợp đồng §9. Mọi phát kỹ năng đều trong lô của chủ súng, c�
 - **Popup "Lịch sử chơi":** một dòng mỗi phiên đã đóng, mã **`CA`** (Q12; `BC` đã là Bầu Cua). `#CA<phiên> - Bắn N phát, Đặt X, Thắng Y`; tiền ròng đọc từ sổ cái như mọi game.
 - **Đối soát** (`LedgerReconciler.BanCa.cs`; mỗi kiểm có đột biến đỏ hoặc mục biết trước, và đếm số mục đã kiểm):
   1. phiên mở: ký quỹ = `buy_in + top_ups − staked + won + refunded`; phiên đóng: ký quỹ = 0;
-  2. mỗi lô: bút toán ký quỹ của giao dịch `bc:b:<phiên>:<n>` = `−staked + won + refunded` của dòng lô, nhà cái ngược dấu;
+  2. mỗi lô: bút toán ký quỹ của giao dịch `banca:b:<phiên>:<n>` = `−staked + won + refunded` của dòng lô, nhà cái ngược dấu;
   3. mỗi viên đạn của phiên đi **đúng một** ngả {trượt, bắt, hoàn}, ở lô ≥ lô trừ tiền nó; phiên đóng không còn đạn chưa xong;
   4. mỗi cá chết có đạn đã trừ cùng phiên và cùng mức; `won` = mức × hệ số;
   5. phiên mở quá 30 phút không lô nào ⇒ thông báo (không phải vi phạm).
 - **Nén P7b** (V341): tham chiếu 30 vào cả năm hàm.
   - Chép **mỗi hàm từ định nghĩa có dấu cao nhất** trên `origin/main` lúc viết. Hôm nay cả năm ở `V281_cc30slot_compaction.sql` (`20261106151000`); `sweep_orphan_escrows` ở V281 trùng từng dòng với V261 (đã `diff`).
   - Chỉ thêm nhánh kiểu 30 và ký quỹ 72; ghi tên tệp gốc trong commit.
-  - Phiên đóng quá 30 ngày đi trọn cùng lô, cá chết, giao dịch, ký quỹ. Bàn đóng mà không còn phiên ⇒ xoá bàn.
+  - Phiên đóng quá 30 ngày đi trọn cùng lô, đạn, cá chết, giao dịch, ký quỹ. Bàn đóng mà không còn phiên ⇒ xoá bàn.
+    Mã cá tăng theo pha suốt đời bàn (§2.4), nên xoá cá chết cũ không mở lại được con nào.
+  - Ký quỹ mở cho lần vào bàn bị từ chối (rỗng, không có dòng phiên, §6.3) ⇒ `sweep_orphan_escrows` thêm nhánh kiểu 72.
 - **Công tắc:**
   - `game.game_switch` 400 **đóng** trong V340; `game.session_game` thêm 400;
-  - `GameSwitches.StatusSql` thêm 400; sửa `GameSwitchTests` (đếm công tắc) và `CardTableSchemaTests` (thêm kiểu 72) cùng commit.
+  - Không có bảng ván ⇒ `GameSwitches.StatusSql` không đổi (như 206, 421: `session_game` cho trang admin biết game có người phục vụ;
+    `banca_session` không có `opens_at`/`closes_at` nên `GameStatusCoverageTests` không coi là bảng ván). Sửa `GameSwitchTests`
+    (đếm công tắc) và `CardTableSchemaTests` (thêm kiểu 72) cùng commit.
 - **REST lịch sử hũ** (đợt H): `GET /cc30/jackpothistory/fish/v2` (hợp đồng §13), không xác thực như client gọi.
 
 ## 14. Câu hỏi cho chủ dự án — **đã chốt 2026-11-07: duyệt theo cột Đề xuất**

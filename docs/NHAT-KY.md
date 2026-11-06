@@ -5,6 +5,45 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước B: V340 + kho phiên tiền + đo B1
+
+- **Việc:** lược đồ `V340_banca.sql` (dấu EF `20261107130000_BanCa`) và kho `BanCaSessionStore` — đường tiền của Bắn Cá.
+  - Bảng: `banca_room` (mặc định = `Rooms.Defaults`), `banca_desk` (hạt giống + mốc thế giới), `banca_session`, `banca_batch`,
+    `banca_bullet` (một viên một dòng), `banca_kill` (khoá `(desk_id, fish_id)`); kiểu tài khoản 72, tham chiếu 30; công tắc 400
+    **đóng**; `session_game` 400. Trigger chỉ khẳng định bất biến; vai runtime chỉ có quyền cột cần dùng, không `DELETE`.
+  - Kho: vào bàn (toàn bộ ví dưới khoá), lô, nạp thêm, đóng, giữ ghế, tìm phiên bỏ rơi, đọc. Chi tiết và lý do: `THIET-KE-BAN-CA.md` §6.3, §7.
+- **Quyết định trong lúc làm** (đã ghi vào thiết kế):
+  - **Lô và lần đóng khoá dòng phiên trước, dòng nhà cái sau cùng** (`PostWithinAsync`). Dưới khoá dòng phiên, tổng của phiên LÀ
+    số dư ký quỹ — mọi giao dịch đổi ký quỹ đều ghi dòng phiên. Bản đầu khoá `house_capital` từ đầu giao dịch như slot: đo B1
+    thấy 4 người × 150 ms nghẽn (p50 12 s). Sau khi đổi: 4 × 150 ms p99 26,8 ms (luật ≤ 30 ms đạt), 16 × 100 ms (160 lô/s) p50 22 ms.
+  - Đổi lại: lần đóng không còn so ký quỹ với tổng dưới khoá sổ cái. Ký quỹ thiếu ⇒ sổ cái từ chối; thừa ⇒ phần thừa nằm lại,
+    đối soát bước G báo.
+  - **`intent_hash` ở dòng lô**: lô ròng 0 không có khoá sổ cái; gửi lại sau kết quả không rõ vẫn phải được nhận ra và đọc lại.
+  - **Trần `CatchOdds.MostMultiplier` = 10.000, `MostBet` = 900.719.925.474** (luật thuần + `CHECK`): phép nhân tiền thắng không bao
+    giờ tràn giữa lô.
+  - Khoá chống trùng phải ≥ 8 ký tự (`IdempotencyKey`): `bc:in:1` bị từ chối ⇒ tiền tố `banca:`.
+  - Kiểm "đã có phiên mở" chạy cả dưới khoá ví: mười lần vào cùng lúc thì chín lần nhận `AlreadyOpen`, không phải "thiếu tiền".
+  - Lô tới sau khi phiên đóng nhận `Closed`, kể cả khi lần đóng đã ghi lô hoàn cuối dưới đúng số đó.
+  - `GameSwitches.StatusSql` không đổi: Bắn Cá không có bảng ván (như 206, 421).
+- **Kiểm (PostgreSQL thật, cổng 55433, chạy tuần tự):**
+  - `Platform.Ledger.Tests.BanCa` 25/25: mở (đóng công tắc, thiếu tiền, đăng nhập hết, 10 luồng một người, trùng ghế), lô (trừ–trả–hoàn,
+    gửi lại hai đường, cùng số khác nội dung, một con cá hai người 20 lần song song, đạn chỉ xong một lần, đạn chưa trừ, thiếu tiền,
+    ròng 0), giết phiên DB ở cả 4 điểm của sổ cái, nạp thêm, đóng (hoàn đạn bay, đóng lại, lô sau đóng), đóng không tiền, 4 người
+    đóng cùng lúc, lô đua lần đóng (12 vòng), quét ghế bỏ rơi, dòng từ chối điều mã không được làm (vai runtime và cả vai chủ).
+  - Bài dùng chung: `GameSwitchTests` (33 công tắc, 400 đóng), `CardTableSchemaTests` (thêm 72), `LiveMigrationTests` — 59/59.
+  - `Games.BanCa.Tests` 100/100; `tools/test_service_tags.py` 14/14.
+- **Bài đỏ lúc viết:** khoá `bc:in:1` quá ngắn (23 bài); bài tự đếm sai số giao dịch; so tuple chứa danh sách theo tham chiếu; vai
+  runtime bị chặn bởi quyền cột trước cả trigger (tách bài kiểm trigger sang vai chủ); lô sau đóng nhận `Stale` (sửa mã).
+- **Đột biến** (đều đỏ, khôi phục kiểm từng byte; cộng dồn 8/12):
+  - M4 người bắt sau cũng được trả ⇒ `One_fish_pays_once…` đỏ;
+  - M5 bỏ nhận ra lô qua `intent_hash` ⇒ lô ròng 0 gửi lại thành `Stale`, bài gửi lại đỏ;
+  - M6 tiền thắng không vào ký quỹ ⇒ ký quỹ thiếu 1.000, bài lô đỏ;
+  - M7 bỏ kiểm đủ tiền ⇒ `ck_banca_session_holds` chặn, bài thiếu tiền đỏ;
+  - M8 bỏ điều kiện "đạn đang bay" ở mã ⇒ `uq_banca_kill_bullet` chặn, bài đạn một lần đỏ.
+- **Tệp dùng chung (chỉ thêm dòng):** `LedgerPrimitives.cs` (kiểu 72, tham chiếu 30), `LiveMigrationTests` (hằng + 4 danh sách),
+  `GameSwitchTests` (32 → 33, công tắc 400), `CardTableSchemaTests` (thêm 72).
+- **Kế tiếp:** bước C — cổng gf `/ws/banca` (1031/1001/1007/1006, 3001/2001/2002) + `IPMaster88` trong `/cc30/config.json`.
+
 ## 2026-11-07 — Bắn Cá bước A: luật thuần `Games.BanCa` + mô phỏng RTP
 
 - **Duyệt:** chủ dự án "duyệt theo đề xuất" cả Q1–Q12 (`THIET-KE-BAN-CA.md` §14).
