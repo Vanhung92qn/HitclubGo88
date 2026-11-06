@@ -1006,6 +1006,116 @@ export async function askSunRongJackpot(id: number, gem: number, note: string | 
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Kỳ Lân's board and set result (gid 508, V292). Gates: 0 Chẵn · 1 Lẻ · 2 Vàng · 3 Hồng · 4 Đỏ · 5 Tím · 6 Lam (Games.Qilin.Gate).
+// round.status: 1 taking bets · 2 the qilin walking · 3 settled · 4 refunded · 5 refunding; start the tile it starts on; its throw
+// (d1..d3, end, gems) is null until its close. source: 1 the dice · 2 set result · 3 auto-lose · 4 jackpot. An order: kind 1 set by the
+// admin · 2 auto-lose at the close; status 1 waiting · 2 applied · 3 cancelled; tile (+ triple) laid, fromTile the tile the dice had drawn.
+export interface QilinOrder {
+  kind: number
+  status: number
+  tile: number
+  triple: boolean
+  fromTile: number | null
+  createdBy: string
+  createdAt: string
+  reason: string | null
+  note: string | null
+}
+
+export interface QilinTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    start: number
+    end: number | null
+    d1: number | null
+    d2: number | null
+    d3: number | null
+    gem1: number | null
+    gem2: number | null
+    gem3: number | null
+    jackpot: boolean
+    source: number | null
+  } | null
+  gates: Array<{ gate: number; stake: number }>
+  bets: Array<{ name: string; username: string | null; label: number | null; gate: number; stake: number }>
+  lever: QilinOrder | null
+  pending: { tile: number; triple: boolean; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
+  autoLose: number
+  log: Array<QilinOrder & { id: number; gn: number | null }>
+  history: Array<{ gn: number; start: number; end: number; d1: number; d2: number; d3: number; source: number; jackpot: boolean; stake: number; returned: number }>
+  // The pool (V293) and its ten newest asks: status 1 waiting for the close · 2 popped · 3 cancelled (reason); gate the gate asked (0..6).
+  jackpot: {
+    amount: number
+    seed: number
+    contributionBps: number
+    asks: Array<{
+      id: number
+      gn: number
+      gate: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realPaid: number
+    }>
+  } | null
+}
+
+export async function getQilinTable(id: number): Promise<Result<QilinTable>> {
+  const res = await fetch(`/api/admin/games/${id}/qilin-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as QilinTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// A set is for the round taking bets, applied at its close. Refused with 409 'closed' (no round taking bets, or its last second),
+// 'unreachable' (no throw stops on that tile from the round's start, with three alike or not as asked), 'disabled' (sign-up open).
+export async function setQilinResult(id: number, tile: number, triple: boolean, note: string | null): Promise<Result<{ gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/qilin-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ tile, triple, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Kỳ Lân's jackpot ask (V293): of the round taking bets, on a gate 0..6. status 'asked' | 'not_asked'; reason why it was not: 'closed'
+// (no round taking bets, or its last second) · 'forced' (the round's tile is set) · 'standing' (the round has an ask) · 'gate' · 'no_pool'.
+export async function askQilinJackpot(id: number, gate: number, note: string | null): Promise<Result<{ status: string; reason: string | null; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/jackpot-pop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ gate, note, room: null }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearQilinResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/qilin-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Rồng Hổ set-result (chỉnh cầu, gid 507): EITHER a coup kind (0 Rồng thắng lá đen · 1 Rồng thắng lá đỏ · 2 Hổ thắng lá đen ·
 // 3 Hổ thắng lá đỏ · 4 Hòa — Games.RongHo.CoupKind; the close deals a pair of that kind) OR the two cards (card kind 0..51 =
 // 4 × (rank − 1) + suit; rank 1 = A … 13 = K; suit 0 bích · 1 tép · 2 rô · 3 cơ).

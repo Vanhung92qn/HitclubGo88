@@ -455,7 +455,21 @@ Cách thử sau phát hành: mở game 501 khi DB chưa có ván nào (hoặc < 
   - `assets/superdragonball/index.a7080.js` trên prod trùng sha256 với bản build (`ca8357d6…`), có `node.active=i>=0` và `resultList.length>=2`.
   - Tệp #26 (`slot_thuycung/index.f4b58.js`) vẫn trùng (`9339dfee…`).
 
-## Xì Hoàng Gia — vá client #(lead cấp): atlas mặt lá `cards.png` dựng lại từ spine nặn bài (2026-11-06, nhánh `xihoanggia/client` = `132009c4` trên `9e3fcf69`; CHƯA phát hành)
+## Kỳ Lân (Sun Lân) — vá client #28: socket nối Dual kèm token, đăng nhập theo phiên sảnh (2026-11-06, nhánh `qilin/client` = `d8d807aa` — bản vá `0b1cb030` + commit ghi số — trên `064f9f2f`; CHƯA build, CHƯA phát hành)
+
+Bản gốc không vào được server mới (`HOP-DONG-QILIN.md` §14): socket mở `prodSocket` của nhà vận hành cũ, và trước khi mở socket game
+gọi `loginAccessToken` (server không có), rồi ghi đè `user_token`/`refresh_token` của sảnh. Kỹ thuật, người chơi không thấy khác; cùng
+cách vá #12 (Rồng Hổ) và #20 (Aviator).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `0b1cb030` | `assets/qilin_game/_restored_scripts/r001/QilinConfig.ts:78-83` (`socketUrl`) | `c.prodSocket` → `__EP.url('qilin_socket') \|\| o.DualWSURL.split("?")[0]`, thêm `"?token=" + o.wsToken` | Kỳ Lân nói giao thức Dual (zone `ShakeDisk`, `QilinPlugin`): phục vụ chung chỗ Dual, không đổi `endpoints.json`, Caddy, get-bid | Phía server: `SocketGatewayTests.Qilin` nối `/ws/dual` với đúng khung LogIn của client. Trình duyệt thật: socket mở `/ws/dual?token=…`, không yêu cầu nào tới tên miền cũ |
+| 2 | `0b1cb030` | `assets/qilin_game/_restored_scripts/r004/QilinHttpManager.ts:18` (import), `:256-271` (`getLoginInfo`) | Có chữ ký + `loginInfo` của phiên sảnh (`GameConfigManager`) thì trả ngay một ảnh đăng nhập đông cứng từ chúng (token sảnh đọc từ `localStorage`, không ghi); không có (mở ngoài sảnh) thì chạy như cũ | Không gọi `loginAccessToken`, không ghi đè token của sảnh (ghi đè làm sảnh mất phiên khi về sảnh) | Trình duyệt thật: vào game không có yêu cầu `loginAccessToken`; về sảnh vẫn đăng nhập; vào lại game được |
+
+Nhánh tạo trong worktree `H:\client-qilin`, thư mục làm việc `C:\SourceCode\Client` không đổi; đã đẩy lên origin của repo client.
+Build: CHƯA — lead cấp số #28 (#26 là "Kho báu" của Thủy Cung, #27 là soi cầu của Sun Rồng); lead cherry-pick lên client `main` `9e3fcf69`,
+build bằng `tools/build-web.ps1` và phát hành cùng đợt gộp Kỳ Lân. Làn không build Cocos.
+## Xì Hoàng Gia — vá client #29: atlas mặt lá `cards.png` dựng lại từ spine nặn bài (2026-11-06, bản vá `132009c4` + commit ghi số trên nhánh `xihoanggia/client` (từ `9e3fcf69`); CHƯA phát hành)
 
 Bắt buộc để chơi được (`THIET-KE-XI-HOANG-GIA.md` §10, chủ dự án duyệt cùng plan 06/11). Lỗi có sẵn 2 bên dưới: bundle `cc30-xi-hoang-gia-3966`
 có `cards.plist` (53 khung trên trang 1843 × 1843, `.meta` trỏ texture `611efdda-5bee-4a27-b4e8-dc1108b273c8@6c48a`) mà không có `cards.png` ⇒ builder
@@ -481,7 +495,7 @@ bàn chung 2 ván (một ván mất mạng giữa chừng rồi tự nối lại
 hiện đúng các lá của ván vừa quyết toán** (tên khung = mã lá trong DB), tiền khớp DB và sổ cái, không lỗi trang, không 5xx, không 404 ảnh lá.
 Ảnh chụp: bàn lúc rút (lá có mặt, nhà cái úp mặt sau), popup lịch sử (K♥ J♠ 20 · 5♠ 6♦ 9♠ 20, hoà, cược chính 1K → 0).
 
-Lead cấp số vá và phát hành (chưa phát hành). Cách thử sau phát hành: vào Xì Hoàng Gia, chơi một ván, mở menu → "Lịch sử": các lá của ván hiện mặt.
+Lead cấp số **#29** (2026-11-06; #28 là vá Kỳ Lân); lead cherry-pick lên client `main` lúc phát hành. Cách thử sau phát hành: vào Xì Hoàng Gia, chơi một ván, mở menu → "Lịch sử": các lá của ván hiện mặt.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

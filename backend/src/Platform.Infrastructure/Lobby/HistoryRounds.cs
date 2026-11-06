@@ -8,6 +8,8 @@ using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
 using BaccaratGates = Games.Baccarat.Gates;
 using BaccaratOutcome = Games.Baccarat.OutcomeClass;
+using QilinBoard = Games.Qilin.Board;
+using QilinDice = Games.Qilin.Dice;
 using RongHoCard = Games.RongHo.Card;
 using RongHoCoup = Games.RongHo.Coup;
 using RongHoGates = Games.RongHo.Gates;
@@ -81,6 +83,9 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.SunRongRound:
                     played.AddRange(await SunRongAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.QilinRound:
+                    played.AddRange(await QilinAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.BaccaratRound:
                     played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -329,6 +334,34 @@ internal static class HistoryRounds
             "SR" + Number(round.Number),
             Played(round, HistoryWords.SunRongGem),
             HistoryWords.SunRongGem(round.Faces[0]),
+            0))];
+    }
+
+    // Kỳ Lân (game.qilin_round: 508): the gates bet, and where the qilin stopped - its tile's colour and parity, and a triple, which paid
+    // the winning gates x1.5. Faces holds the stop, then the three dice. A voided round has no result to say.
+    private static async Task<List<PlayedRound>> QilinAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rows = await GatedRowsAsync(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.end_position, r.d1, r.d2, r.d3]::smallint[], b.gate, sum(b.amount)::bigint
+              FROM game.qilin_round AS r
+              JOIN game.qilin_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 3
+             GROUP BY r.id, r.game_id, r.gn, r.end_position, r.d1, r.d2, r.d3, b.gate
+             ORDER BY r.id, b.gate
+            """,
+            ids,
+            playerId,
+            cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(round => new PlayedRound(
+            new RoundRef(LedgerReferenceKind.QilinRound, round.Id),
+            HistoryWords.ServiceOf(round.Game),
+            "KL" + Number(round.Number),
+            Played(round, HistoryWords.QilinGate),
+            HistoryWords.QilinStop(round.Faces[0], new QilinDice(round.Faces[1], round.Faces[2], round.Faces[3]).IsTriple),
             0))];
     }
 
@@ -750,6 +783,7 @@ internal static class HistoryWords
         507 => "Rồng Hổ",
         506 => "Sun Phụng",
         501 => "Sun Rồng",   // the lobby's own name for the game (deploy/client/available-games.json, gameDisplayName)
+        508 => "Sun Lân",   // the game's own name in its rules picture (qilin_game/sprites/huongdan.png); none in the client's text
         420 => "Baccarat",
         206 => "Trên Dưới",
         427 => "Roulette",
@@ -811,6 +845,7 @@ internal static class HistoryWords
         427 => "RL",
         506 => "AV",
         501 => "SR",
+        508 => "KL",
         4156 or 4158 => "KN",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a game with a shared jackpot."),
     };
@@ -823,6 +858,8 @@ internal static class HistoryWords
         507 => RongHoGate(gate),
         427 => "số " + RouletteGate(gate),
         501 => SunRongGem(gate),
+        // Kỳ Lân pops on a gate, 0 Chẵn to 6 Lam: the words its bets' lines use.
+        508 => QilinGate(gate),
         // Aviator pops on gate 0 alone: every bet of the round (V203, AviatorRoundStore.JackpotGate).
         506 when gate == 0 => "cả ván",
         // Keno pops on its tier: JP6 or JP8, the client's names (V243 writes the tier as the pop's gate).
@@ -846,6 +883,23 @@ internal static class HistoryWords
         7 => "Trắng",
         _ => throw new ArgumentOutOfRangeException(nameof(gem), gem, "A Sun Rồng colour is 1 to 7."),
     };
+
+    /// <summary>Kỳ Lân's gates in the words of the client's rules picture (qilin_game/sprites/huongdan.png; GameTypes.ts:56-65).</summary>
+    public static string QilinGate(short gate) => gate switch
+    {
+        0 => "Chẵn",
+        1 => "Lẻ",
+        2 => "Vàng",
+        3 => "Hồng",
+        4 => "Đỏ",
+        5 => "Tím",
+        6 => "Lam",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Kỳ Lân gate is 0 to 6."),
+    };
+
+    /// <summary>Where the qilin stopped, as its two winning gates: the tile's colour, then its parity; ", bộ ba" when the dice were a triple.</summary>
+    public static string QilinStop(short tile, bool triple) =>
+        QilinGate((short)QilinBoard.ColourOf(tile)) + ", " + QilinGate((short)QilinBoard.ParityOf(tile)) + (triple ? ", bộ ba" : "");
 
     /// <summary>
     /// Keno's twenty side gates in the rules image's words (docs/HOP-DONG-KENO.md §8.2; Config3995.ts MAP_BET_BOX 1..20).

@@ -2889,6 +2889,15 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 501 --gate 
 docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 501
 ```
 
+- **Kỳ Lân (508)** nổ theo **cửa**: `--gate` 0 Chẵn · 1 Lẻ · 2 Vàng · 3 Hồng · 4 Đỏ · 5 Tím · 6 Lam, cho phiên đang nhận cược; quyết lúc
+  đóng cược (ô đã đặt bằng chỉnh cầu thì lệnh nổ bị huỷ; không ai cược cửa đó thì huỷ). Nút trên trang admin "Kỳ Lân" gọi hàm
+  `game.admin_ask_qilin_jackpot` (lý do từ chối: `closed` · `forced` · `standing` · `gate`).
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-pop 508 --gate 6 --by hung --note "thử nổ Lam"
+docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 508
+```
+
 ## 21. Keno (gid 415) — chủ dự án thử như người chơi (`docs/THIET-KE-KENO.md`)
 
 **Trạng thái (2026-11-06):** Keno (bước B–H) đã lên production ở `31986e6`; công tắc 415 **đã MỞ** (chủ dự án nhờ lead mở sau deploy, ván đếm từ

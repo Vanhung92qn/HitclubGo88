@@ -156,10 +156,11 @@ Hệ quả (đặt vào `Games.XiDach.Showdown`, ghim bằng bảng vét cạn):
 Kết quả mỗi tụ tính với **bài nhà cái lúc xét tụ đó** (nhà cái quắc sau khi đã xét tụ A không đổi kết quả của A) — `xidach_hand.dealer_count`
 ghi số lá nhà cái lúc xét. Lever giai đoạn 2 chỉ đổi **lá nhà cái rút**, không đổi chiến lược.
 
-## 5. Lược đồ — `V260_xihoanggia.sql` (EF `20261106100000_XiHoangGia`; so dấu với `origin/main` và prod trước khi tạo)
+## 5. Lược đồ — `V260_xihoanggia.sql` (EF `20261106124000_XiHoangGia`; so dấu với `origin/main` và prod trước khi tạo)
 
-Dấu EF: lead đổi ngày 06/11 từ `2026110605xxxx` sang **`2026110610xxxx`**, vì `20261106070000_KenoJackpot` lên prod trước nên dấu cũ sẽ xếp
-trước một migration đã áp. Tên tệp vẫn V260–V269; AccountKind 66, RefKind 23 giữ nguyên.
+Dấu EF: lead đổi ngày 06/11 từ `2026110605xxxx` sang `2026110610xxxx` (vì `20261106070000_KenoJackpot` lên prod trước), rồi lúc bàn giao
+dời tiếp sang **`20261106124000`** (V260) / **`20261106125000`** (V261), vì Kỳ Lân `20261106120000–123000` đã lên prod (deploy `9451002`):
+dấu cũ sẽ xếp trước các migration đã áp. Tên tệp vẫn V260–V269; AccountKind 66, RefKind 23 giữ nguyên; migration kế: `126000`, `127000`…
 
 | Bảng | Khoá | Cột chính | Ràng buộc |
 |---|---|---|---|
@@ -290,12 +291,15 @@ cả hai bộ mã; đột biến "gửi mã sớm", "gửi Cái Đôi trước k
   của nó; chân quyết toán của ví = `returned − extra_paid`; **tính lại từng ván đã quyết toán bằng `Games.XiDach`** từ lá đã lưu +
   `dealer_count` (điểm, loại, so, đôi, đánh biên, x2) và đòi khớp `returned`/`extra_due`, kế hoạch phát lại khớp bài nhà cái; `extra_paid ≤
   extra_due`, thiếu chỉ khi ví về 0 sau quyết toán; chỉ giao dịch 20/21/22 cho tham chiếu 23; ván sống quá hạn ⇒ cảnh báo.
-- **P7b:** `V261_xihoanggia_compaction.sql` (EF `2026110610xxxx`).
+- **P7b:** `V261_xihoanggia_compaction.sql` (EF `20261106125000_XiHoangGiaCompaction`).
   - Nguồn: năm hàm nén là `CREATE OR REPLACE`, nên bản có **dấu EF cao nhất** được áp sau cùng và thắng. Dựng từ tệp có dấu cao nhất
     **lúc viết**, chỉ thêm nhánh tham chiếu 23 / ký quỹ 66, và ghi tên tệp nguồn trong commit.
     - Ngày 06/11, tệp đó là V251 (`20261106041000`, mang X2 19/62, Keno 21/64, Xèng 22/65). Prompt ghi V201 — đã cũ.
     - Sun Rồng gộp xong thì tệp đó thành V231 (`20261106091000`).
-    - ✅ 2026-11-06 H2: V261 (`20261106101000_XiHoangGiaCompaction`) dựng từ V231 sau khi gộp `origin/main` `fc30617`.
+    - ✅ 2026-11-06 H2: V261 dựng từ V231 sau khi gộp `origin/main` `fc30617`.
+    - ✅ 2026-11-06 bàn giao: gộp `origin/main` `9451002` (Kỳ Lân V290–V293 đã lên prod) ⇒ lead dời CẢ HAI dấu: V260 →
+      `20261106124000_XiHoangGia`, V261 → `20261106125000_XiHoangGiaCompaction`; V261 dựng lại từ V291 (Kỳ Lân, `20261106121000`),
+      mang nhánh 26/68 của Kỳ Lân + 23/66 của Xì Dách. Migration kế của làn: `126000`, `127000`… (không dùng 13xxxx, 14xxxx).
   - Mọi hàm hay trigger dùng chung khác cũng theo luật này.
   - Giao dịch của ván: 20 (cược), 21 (quyết toán, chân ròng), 22 (huỷ-hoàn). `report.round_positions` nhánh 422: `staked = stake +
     max(extra_paid − returned, 0)`, ròng = `returned − extra_paid − stake` (ván huỷ: ròng 0) — đúng thứ sổ ghi nợ/ghi có. Lead dựng lại chuỗi
@@ -353,7 +357,7 @@ C. Khung dây Platform.Protocol/XiDach (người chơi 16 ô, ô nén, sảnh, j
    ✅ 2026-11-06 phần chung + sảnh + bàn solo (C1): cc30 chỉ nói JSON (không MessagePack — "hai bộ mã" không áp dụng); 12 bài; đột biến 10,
    11, tên ô đỏ. Khung riêng bàn chung (ps, pbds/tbds/psc/ob/otb, pbrs/tbrs/or/otr/ws, le) + góc nhìn bàn chung chuyển sang F (C2), cùng
    bài "đổi lá người khác ⇒ giống từng byte".
-D. V260 + EF 20261106100000 + AccountKind 66 + RefKind 23 + quyền + công tắc 422 đóng; XiDachRoundStore M1–M8 (+ đăng ký test dùng chung,
+D. V260 + EF 20261106124000 (đổi từ 100000 lúc bàn giao) + AccountKind 66 + RefKind 23 + quyền + công tắc 422 đóng; XiDachRoundStore M1–M8 (+ đăng ký test dùng chung,
    python -B tools/test_service_tags.py)
    → verify: COUNT bảng/quyền trên DB test, LiveMigration xanh; PG thật mọi kịch bản §11; đột biến 1–6, 9 đỏ.
    ✅ 2026-11-06 (làm trước C — góc nhìn dựng từ ảnh chụp kho trả): 28 bài PG; LiveMigration 11/11; đột biến 1–6, 9, 9b đỏ (NHAT-KY).
@@ -421,7 +425,7 @@ không deploy, không mở công tắc, không phát hành client — việc c�
   - bàn chung 3 hạng × 2 bàn; thời lượng như Q13; chống non như Q14; mời ra sau 5 ván không cược; đánh biên chỉ cần người bị đánh có tụ
     chính; bàn solo như Q17; 1 bộ 52 lá; phế 0 %;
   - vá client `cards.png` + chat mọi số dư; bàn ảo sau lõi + admin; lever như Q22.
-- Dấu EF `2026110610xxxx` (lead, cùng ngày — §5).
+- Dấu EF `20261106124000` / `125000` (lead dời lúc bàn giao, sau Kỳ Lân — §9).
 
 ## 14. Tệp dùng chung — chỉ THÊM dòng
 

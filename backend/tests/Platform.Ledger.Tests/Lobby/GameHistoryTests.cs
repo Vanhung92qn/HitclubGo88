@@ -9,6 +9,7 @@ using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Baccarat;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Correctness;
+using Platform.Ledger.Tests.Qilin;
 using Platform.Ledger.Tests.RongHo;
 using Platform.Ledger.Tests.Roulette;
 using Platform.Ledger.Tests.Infrastructure;
@@ -20,6 +21,7 @@ using Platform.Ledger.Tests.XocDia;
 using Platform.Ledger.Tests.Xeng;
 using BauCuaAnimal = Games.BauCua.Animal;
 using BauCuaDice = Games.BauCua.Dice;
+using QilinGate = Games.Qilin.Gate;
 using SicboDice = Games.Sicbo.Dice;
 using TaiXiuDice = Games.TaiXiu.Dice;
 using TaiXiuSide = Games.TaiXiu.Side;
@@ -203,6 +205,40 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
     }
 
     /// <summary>Two requests, three colours; the wheel on Red: 10,000 x 18 = 180,000 back on 13,000. A refunded round is no line.</summary>
+    /// <summary>
+    /// Two requests, three gates; the qilin from tile 1 to tile 10 (Lam, Chẵn): 30,000 + 2,000 back on 13,000. A refunded round is no
+    /// line. Then a triple from tile 10 to tile 19 (Đỏ, Lẻ): 2,000 x 5 x 1.5 = 15,000 back.
+    /// </summary>
+    [Fact]
+    public async Task A_qilin_round_is_one_line_with_its_gates_and_where_the_qilin_stopped()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await QilinWorld.CreateAsync(db, Ct);
+        var history = new GameHistory(db.App);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(QilinWorld.Bet(player, round, (QilinGate.Blue, 10_000), (QilinGate.Even, 1_000)), Ct)).Taken);
+        Assert.True((await world.Store.PlaceBetAsync(QilinWorld.Bet(player, round, (QilinGate.Red, 2_000)), Ct)).Taken);
+        await world.CloseAndSettleAsync(lease, round.Id, QilinWorld.DiceTo(1, 10), Ct);
+        await world.ShiftAsync(round.Id, QilinWorld.Schedule.Rest, Ct);
+        var refunded = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(QilinWorld.Bet(player, refunded, (QilinGate.Purple, 4_000)), Ct)).Taken);
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
+        var triple = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(QilinWorld.Bet(player, triple, (QilinGate.Red, 2_000)), Ct)).Taken);
+        await world.CloseAndSettleAsync(lease, triple.Id, QilinWorld.DiceTo(10, 19, triple: true), Ct);
+
+        Assert.Equal(132_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(
+            [
+                ("Sun Lân", $"#KL{triple.Gn} - Đặt Đỏ(2,000), Kết quả : Đỏ, Lẻ, bộ ba, Thắng 13,000", 13_000L, 132_000L),
+                ("Sun Lân", $"#KL{round.Gn} - Đặt Chẵn(1,000), Đỏ(2,000), Lam(10,000), Kết quả : Lam, Chẵn, Thắng 19,000", 19_000L, 119_000L),
+            ],
+            Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
+    }
+
     [Fact]
     public async Task A_sun_rong_round_is_one_line_with_its_colours_and_the_colour_the_wheel_stopped_on()
     {
@@ -736,6 +772,8 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
     [InlineData(4158, 8)]
     [InlineData(501, 1)]
     [InlineData(501, 7)]
+    [InlineData(508, 0)]
+    [InlineData(508, 6)]
     public void Every_game_with_a_code_for_its_pops_names_the_gate_it_pops_on(short gameId, short gate)
     {
         Assert.NotEqual("Game bài", HistoryWords.ServiceOf(gameId));

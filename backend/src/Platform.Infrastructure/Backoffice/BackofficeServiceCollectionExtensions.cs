@@ -27,6 +27,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<RongHoResultAdmin>();
         services.AddSingleton<AviatorCrashAdmin>();
         services.AddSingleton<SunRongResultAdmin>();
+        services.AddSingleton<QilinResultAdmin>();
         services.AddSingleton<BaccaratResultAdmin>();
         services.AddSingleton<RouletteResultAdmin>();
         services.AddSingleton<XengResultAdmin>();

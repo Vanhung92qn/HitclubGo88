@@ -2,9 +2,10 @@
 -- its game_id; Xi Hoang Gia is gid 422): reference kind 23, escrow account kind 66, transaction kinds bet 20 / settle 21 / void 22
 -- (docs/THIET-KE-P7B.md, docs/THIET-KE-XI-HOANG-GIA.md section 9).
 --
--- Each function below is its LATEST definition on main - V231's (Sun Rong's, carrying Xeng's of V251, the big slots' X2 and spins of
--- V221, Keno's of V241, Aviator's of V201, Blackjack's of V161) - copied verbatim with a Xi Dach branch beside Sun Rong's, and nothing
--- else changed:
+-- Rebuilt at the merge of origin/main 9451002 (Ky Lan's V290-V293 on main): each function below is its LATEST definition on main - V291's
+-- (V291_qilin_compaction.sql, EF 20261106121000 - Ky Lan's, built on V231: Sun Rong's, carrying Xeng's of V251, the big slots' X2 and spins
+-- of V221, Keno's of V241, Aviator's of V201, Blackjack's of V161) - copied verbatim with a Xi Dach branch beside Sun Rong's, and nothing
+-- else changed (its EF stamp is after V291's, so it is applied last and carries every branch):
 --   * report.round_positions: a player's position of a round; settled 4, voided 6 (the stake came back); no rake. An empty round (5:
 --     nobody staked a main bet, so nobody could bet at all) has no position. A double loss asks what the hand lost once more; the
 --     settlement nets it with what came back into ONE leg on the main account, returned - extra_paid (THIET-KE section 9, M7). So
@@ -29,7 +30,7 @@
 
 ALTER TABLE ledger.compaction_batch
     DROP CONSTRAINT ck_compaction_batch_kind,
-    ADD CONSTRAINT ck_compaction_batch_kind CHECK (reference_kind IN (2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23));
+    ADD CONSTRAINT ck_compaction_batch_kind CHECK (reference_kind IN (2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26));
 
 -- What ledger.compactable_rounds reads: the ended rounds by when they ended (as V151 for Baccarat; an empty round by its ends_at).
 CREATE INDEX ix_xidach_round_ended ON game.xidach_round ((coalesce(settled_at, voided_at, ends_at))) WHERE status IN (4, 5, 6);
@@ -179,6 +180,23 @@ AS $$
       FROM game.sunrong_round AS r
      CROSS JOIN LATERAL (SELECT coalesce(r.settled_at, r.voided_at) AS ended_at) AS e
       JOIN game.sunrong_round_player AS p ON p.round_id = r.id
+     CROSS JOIN LATERAL (SELECT CASE WHEN r.status = 3 THEN p.returned - p.stake ELSE 0 END AS net) AS n
+     WHERE r.status IN (3, 4)
+       AND coalesce(r.settled_at, r.voided_at) >= p_from AND coalesce(r.settled_at, r.voided_at) < p_until
+       AND (p_players IS NULL OR p.player_id = ANY (p_players))
+    UNION ALL
+    -- Qilin (V290): settled 3 (returned came back), voided 4 (the stake came back); no rake.
+    SELECT p.player_id, r.game_id, 26::smallint, r.id, e.ended_at,
+           (r.status = 3)::integer, (r.status = 4)::integer,
+           p.stake,
+           CASE WHEN r.status = 4 THEN p.stake ELSE 0 END,
+           0::bigint,
+           greatest(n.net, 0), greatest(-n.net, 0),
+           0::bigint,
+           0::bigint
+      FROM game.qilin_round AS r
+     CROSS JOIN LATERAL (SELECT coalesce(r.settled_at, r.voided_at) AS ended_at) AS e
+      JOIN game.qilin_round_player AS p ON p.round_id = r.id
      CROSS JOIN LATERAL (SELECT CASE WHEN r.status = 3 THEN p.returned - p.stake ELSE 0 END AS net) AS n
      WHERE r.status IN (3, 4)
        AND coalesce(r.settled_at, r.voided_at) >= p_from AND coalesce(r.settled_at, r.voided_at) < p_until
@@ -384,6 +402,7 @@ AS $$
     newest_xeng AS (SELECT n.game_id, max(n.gn) AS gn FROM game.xeng_round AS n GROUP BY n.game_id),
     newest_sunrong AS (SELECT n.game_id, max(n.gn) AS gn FROM game.sunrong_round AS n GROUP BY n.game_id),
     newest_xidach AS (SELECT n.game_id, max(n.gn) AS gn FROM game.xidach_round AS n GROUP BY n.game_id),
+    newest_qilin AS (SELECT n.game_id, max(n.gn) AS gn FROM game.qilin_round AS n GROUP BY n.game_id),
     newest_keno AS (SELECT n.game_id, max(n.gn) AS gn FROM game.keno_round AS n GROUP BY n.game_id),
     newest_lode AS (SELECT n.game_id, n.stream, max(n.id) AS id FROM game.lode_draw AS n GROUP BY n.game_id, n.stream),
     newest_slot AS (SELECT n.game_id, max(n.id) AS id FROM game.slot_spin AS n GROUP BY n.game_id),
@@ -453,6 +472,11 @@ AS $$
       FROM lim, game.xidach_round AS r
       JOIN newest_xidach AS m ON m.game_id = r.game_id
      WHERE r.status IN (4, 5, 6) AND coalesce(r.settled_at, r.voided_at, r.ends_at) < lim.until AND r.gn < m.gn
+    UNION ALL
+    SELECT 26::smallint, r.id, coalesce(r.settled_at, r.voided_at)
+      FROM lim, game.qilin_round AS r
+      JOIN newest_qilin AS m ON m.game_id = r.game_id
+     WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < lim.until AND r.gn < m.gn
     UNION ALL
     SELECT 21::smallint, r.id, coalesce(r.settled_at, r.voided_at)
       FROM lim, game.keno_round AS r
@@ -543,6 +567,10 @@ AS $$
           FROM game.xidach_round AS r
          WHERE r.status IN (4, 5, 6) AND coalesce(r.settled_at, r.voided_at, r.ends_at) < p_limit
         UNION ALL
+        SELECT 26::smallint, r.game_id, 0::smallint, r.gn, r.id, coalesce(r.settled_at, r.voided_at)
+          FROM game.qilin_round AS r
+         WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < p_limit
+        UNION ALL
         SELECT 21::smallint, r.game_id, 0::smallint, r.gn, r.id, coalesce(r.settled_at, r.voided_at)
           FROM game.keno_round AS r
          WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) < p_limit
@@ -583,7 +611,7 @@ DECLARE
     run            ledger.compaction_run;
     asked          integer := coalesce(cardinality(p_round_ids), 0);
     allowed        integer;
-    escrow_kind    smallint := CASE p_reference_kind WHEN 2 THEN 20 WHEN 5 THEN 21 WHEN 6 THEN 22 WHEN 7 THEN 23 WHEN 12 THEN 25 WHEN 13 THEN 26 WHEN 16 THEN 29 WHEN 11 THEN 24 WHEN 14 THEN 27 WHEN 17 THEN 60 WHEN 18 THEN 61 WHEN 19 THEN 62 WHEN 20 THEN 63 WHEN 21 THEN 64 WHEN 22 THEN 65 WHEN 23 THEN 66 END;
+    escrow_kind    smallint := CASE p_reference_kind WHEN 2 THEN 20 WHEN 5 THEN 21 WHEN 6 THEN 22 WHEN 7 THEN 23 WHEN 12 THEN 25 WHEN 13 THEN 26 WHEN 16 THEN 29 WHEN 11 THEN 24 WHEN 14 THEN 27 WHEN 17 THEN 60 WHEN 18 THEN 61 WHEN 19 THEN 62 WHEN 20 THEN 63 WHEN 21 THEN 64 WHEN 22 THEN 65 WHEN 26 THEN 68 WHEN 23 THEN 66 END;
     bad_escrow     bigint;
     bad            record;
     n_transactions integer;
@@ -607,9 +635,9 @@ BEGIN
         RAISE EXCEPTION 'compaction run % is not open', p_run USING ERRCODE = 'LDG07';
     END IF;
 
-    IF p_reference_kind NOT IN (2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23) OR asked NOT BETWEEN 1 AND 10000
+    IF p_reference_kind NOT IN (2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26) OR asked NOT BETWEEN 1 AND 10000
        OR (SELECT count(DISTINCT x) FROM unnest(p_round_ids) AS x) <> asked THEN
-        RAISE EXCEPTION 'a batch is 1 to 10000 distinct rounds of kind 2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 or 23 (asked: % of kind %)', asked, p_reference_kind
+        RAISE EXCEPTION 'a batch is 1 to 10000 distinct rounds of kind 2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 or 26 (asked: % of kind %)', asked, p_reference_kind
             USING ERRCODE = 'LDG07';
     END IF;
 
@@ -707,6 +735,8 @@ BEGIN
                     SELECT r.id, r.game_id FROM game.sunrong_round AS r WHERE p_reference_kind = 20 AND r.id = ANY (p_round_ids)
                     UNION ALL
                     SELECT r.id, r.game_id FROM game.xidach_round AS r WHERE p_reference_kind = 23 AND r.id = ANY (p_round_ids)
+                    UNION ALL
+                    SELECT r.id, r.game_id FROM game.qilin_round AS r WHERE p_reference_kind = 26 AND r.id = ANY (p_round_ids)
                     UNION ALL
                     SELECT r.id, r.game_id FROM game.keno_round AS r WHERE p_reference_kind = 21 AND r.id = ANY (p_round_ids)
                     UNION ALL
@@ -844,6 +874,13 @@ BEGIN
                    'game.xidach_round_player', (SELECT count(*) FROM game.xidach_round_player AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.xidach_round',        asked)
           INTO game_rows;
+    ELSIF p_reference_kind = 26 THEN
+        SELECT jsonb_build_object(
+                   'game.qilin_bet',          (SELECT count(*) FROM game.qilin_bet AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.qilin_round_gate',   (SELECT count(*) FROM game.qilin_round_gate AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.qilin_round_player', (SELECT count(*) FROM game.qilin_round_player AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.qilin_round',        asked)
+          INTO game_rows;
     ELSIF p_reference_kind = 21 THEN
         SELECT jsonb_build_object(
                    'game.keno_bet',          (SELECT count(*) FROM game.keno_bet AS x WHERE x.round_id = ANY (p_round_ids)),
@@ -917,6 +954,8 @@ BEGIN
             UNION ALL
             SELECT r.id, r.game_id FROM game.xidach_round AS r WHERE p_reference_kind = 23 AND r.id = ANY (p_round_ids)
             UNION ALL
+            SELECT r.id, r.game_id FROM game.qilin_round AS r WHERE p_reference_kind = 26 AND r.id = ANY (p_round_ids)
+            UNION ALL
             SELECT r.id, r.game_id FROM game.keno_round AS r WHERE p_reference_kind = 21 AND r.id = ANY (p_round_ids)
             UNION ALL
             SELECT r.id, r.game_id FROM game.lode_draw AS r WHERE p_reference_kind = 13 AND r.id = ANY (p_round_ids)
@@ -959,6 +998,7 @@ BEGIN
                          WHEN 'game.xeng_bet' THEN 1 WHEN 'game.xeng_round_gate' THEN 2 WHEN 'game.xeng_round_player' THEN 3
                          WHEN 'game.sunrong_bet' THEN 1 WHEN 'game.sunrong_round_gate' THEN 2 WHEN 'game.sunrong_round_player' THEN 3
                          WHEN 'game.xidach_bet' THEN 1 WHEN 'game.xidach_move' THEN 1 WHEN 'game.xidach_hand' THEN 1 WHEN 'game.xidach_round_player' THEN 2
+                         WHEN 'game.qilin_bet' THEN 1 WHEN 'game.qilin_round_gate' THEN 2 WHEN 'game.qilin_round_player' THEN 3
                          WHEN 'game.keno_bet' THEN 1 WHEN 'game.keno_ticket' THEN 2 WHEN 'game.keno_round_gate' THEN 3 WHEN 'game.keno_round_player' THEN 4
                          WHEN 'game.lode_ticket' THEN 1
                          WHEN 'game.round_player' THEN 2 WHEN 'game.sicbo_round_gate' THEN 2 WHEN 'game.baucua_round_gate' THEN 2 WHEN 'game.xocdia_round_gate' THEN 2 WHEN 'game.rongho_round_gate' THEN 2 WHEN 'game.baccarat_round_gate' THEN 2
@@ -966,7 +1006,7 @@ BEGIN
                          WHEN 'game.crowd_chunk' THEN 4
                          ELSE 9 END
     LOOP
-        IF game_table IN ('game.round', 'game.sicbo_round', 'game.baucua_round', 'game.xocdia_round', 'game.rongho_round', 'game.lode_draw', 'game.baccarat_round', 'game.blackjack_round', 'game.slot_spin', 'game.trenduoi_session', 'game.roulette_round', 'game.aviator_round', 'game.slot_gamble', 'game.keno_round', 'game.xeng_round', 'game.sunrong_round', 'game.xidach_round', 'game.card_round') THEN
+        IF game_table IN ('game.round', 'game.sicbo_round', 'game.baucua_round', 'game.xocdia_round', 'game.rongho_round', 'game.lode_draw', 'game.baccarat_round', 'game.blackjack_round', 'game.slot_spin', 'game.trenduoi_session', 'game.roulette_round', 'game.aviator_round', 'game.slot_gamble', 'game.keno_round', 'game.xeng_round', 'game.sunrong_round', 'game.qilin_round', 'game.xidach_round', 'game.card_round') THEN
             CONTINUE;  -- the rounds go last, after the ledger
         END IF;
 
@@ -1030,6 +1070,8 @@ BEGIN
         DELETE FROM game.sunrong_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 23 THEN
         DELETE FROM game.xidach_round AS r WHERE r.id = ANY (p_round_ids);
+    ELSIF p_reference_kind = 26 THEN
+        DELETE FROM game.qilin_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 21 THEN
         DELETE FROM game.keno_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 13 THEN
@@ -1077,6 +1119,7 @@ BEGIN
             OR (a.kind = 64 AND NOT EXISTS (SELECT 1 FROM game.keno_round AS r WHERE r.id = a.owner_id))
             OR (a.kind = 65 AND NOT EXISTS (SELECT 1 FROM game.xeng_round AS r WHERE r.id = a.owner_id))
             OR (a.kind = 63 AND NOT EXISTS (SELECT 1 FROM game.sunrong_round AS r WHERE r.id = a.owner_id))
+            OR (a.kind = 68 AND NOT EXISTS (SELECT 1 FROM game.qilin_round AS r WHERE r.id = a.owner_id))
             OR (a.kind = 66 AND NOT EXISTS (SELECT 1 FROM game.xidach_round AS r WHERE r.id = a.owner_id)))
        AND a.balance = 0 AND a.entry_seq = 0
        AND NOT EXISTS (SELECT 1 FROM ledger.entry AS e WHERE e.account_id = a.id);

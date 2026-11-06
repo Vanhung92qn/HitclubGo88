@@ -1,5 +1,6 @@
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.SunRong;
 
@@ -11,7 +12,7 @@ namespace Platform.Api.ClientConfig;
 /// list of the lobby's icons and the classic Bầu Cua's history (<c>fetchCardGameJackpot</c>) show. None: the empty answers.
 /// </summary>
 public sealed class PublicJackpots(
-    IReadOnlyList<short> games, JackpotStore store, SlotPoolReader slots, AviatorHistoryStore aviator, SunRongHistoryStore sunRong)
+    IReadOnlyList<short> games, JackpotStore store, SlotPoolReader slots, AviatorHistoryStore aviator, SunRongHistoryStore sunRong, QilinHistoryStore qilin)
 {
     /// <summary>Aviator's gid: its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
     public const short AviatorGameId = 506;
@@ -19,14 +20,18 @@ public sealed class PublicJackpots(
     /// <summary>Sun Rồng's gid: its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
     public const short SunRongGameId = 501;
 
+    /// <summary>Kỳ Lân's gid: its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
+    public const short QilinGameId = 508;
+
     /// <summary>
     /// 🔴 The games whose pop is decided before their round's result shows: Aviator (506) decides it at its take-off, writing it with the
     /// crash it lays, and its pool is back at the seed from then (docs/THIET-KE-AVIATOR.md §17.4); Sun Rồng (501) at its close, and the
-    /// wheel turns half a minute before the slot shows the three gems (docs/THIET-KE-SUN-RONG.md §10). The lobby's list shows their pool
+    /// wheel turns half a minute before the slot shows the three gems (docs/THIET-KE-SUN-RONG.md §10); Kỳ Lân (508) at its close too, and
+    /// the qilin walks for 13.5 s before its payout (docs/THIET-KE-QILIN.md §11). The lobby's list shows their pool
     /// as the game has told it — what a round not yet ended popped, never the seed it left — and the history route does not list them:
     /// it reads every pop, ended or not. The game's own socket tells the history of the rounds that ended.
     /// </summary>
-    public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { AviatorGameId, SunRongGameId };
+    public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { AviatorGameId, SunRongGameId, QilinGameId };
 
     /// <summary>The games whose jackpot runs: the lobby's list shows each one's pool.</summary>
     public IReadOnlyList<short> Games { get; } = games;
@@ -40,8 +45,8 @@ public sealed class PublicJackpots(
     public SlotPoolReader Slots { get; } = slots;
 
     /// <summary>
-    /// The pools of <see cref="Games"/>, Aviator's and Sun Rồng's as the game has told it (<see cref="AviatorHistoryStore.ReadShownPoolAsync"/>,
-    /// <see cref="SunRongHistoryStore.ReadShownPoolAsync"/>): read after the pools, so a round that popped between the two reads shows what it
+    /// The pools of <see cref="Games"/>, Aviator's, Sun Rồng's and Kỳ Lân's as the game has told it (<see cref="AviatorHistoryStore.ReadShownPoolAsync"/>,
+    /// <see cref="SunRongHistoryStore.ReadShownPoolAsync"/>, <see cref="QilinHistoryStore.ReadShownPoolAsync"/>): read after the pools, so a round that popped between the two reads shows what it
     /// popped, and one that ended, the pool it left.
     /// </summary>
     public async Task<IReadOnlyList<JackpotPool>> ReadPoolsAsync(CancellationToken cancellationToken)
@@ -61,6 +66,11 @@ public sealed class PublicJackpots(
         if (pools.Any(pool => pool.GameId == SunRongGameId) && await sunRong.ReadShownPoolAsync(cancellationToken) is long turning)
         {
             shown[SunRongGameId] = turning;
+        }
+
+        if (pools.Any(pool => pool.GameId == QilinGameId) && await qilin.ReadShownPoolAsync(cancellationToken) is long walking)
+        {
+            shown[QilinGameId] = walking;
         }
 
         return shown.Count == 0 ? pools : [.. pools.Select(pool => shown.TryGetValue(pool.GameId, out var amount) ? pool with { Amount = amount } : pool)];

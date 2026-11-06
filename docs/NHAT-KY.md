@@ -5,6 +5,34 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Xì Hoàng Gia: gộp `origin/main` `9451002` (Kỳ Lân lên prod), dời dấu EF sang `124000`/`125000`, V261 dựng lại từ V291 (bàn giao)
+
+- **Gộp:** 13 tệp dùng chung xung đột (Kỳ Lân và Xì Dách cùng thêm dòng cạnh nhau). Giữ cả hai, của main trước; dòng cả hai cùng nối dài thì
+  ghép phần tử: tên game trong `CASE` mồ côi, danh sách ký quỹ mồ côi (dấu đóng ngoặc ở dòng cuối), ký quỹ của `CompactionWorld`, nhánh UNION
+  ở `GameSwitches`. Danh sách migration của `LiveMigrationTests` theo đúng thứ tự dấu: `…, QilinJackpot, XiHoangGia, XiHoangGiaCompaction`.
+- **Chuỗi nén rẽ hai:** V261 (Xì Dách) và V291 (Kỳ Lân, `20261106121000`) đều dựng từ V231. Trên DB mới, V291 áp sau xoá nhánh 422 khỏi năm
+  hàm và khỏi CHECK. Hệ quả: `XiDachCompactionTests` đỏ, không còn dòng thống kê 422.
+- **Lead quyết (a):** Kỳ Lân `120000–123000` đã lên prod (deploy `9451002`), nên dời CẢ HAI dấu: V260 → `20261106124000_XiHoangGia`, V261 →
+  `20261106125000_XiHoangGiaCompaction` (`git mv` + `[Migration]` + hằng test). Migration kế của làn: `126000`, `127000`…; không dùng 13xxxx,
+  14xxxx. V261 dựng lại từ **V291**.
+  - Cách dựng: kịch bản chép năm hàm, mỗi điểm neo khớp đúng một lần.
+  - Đối chứng bằng `git merge-file --diff3` (gốc V231, của tôi V261 cũ, của họ V291), gỡ theo luật lead (gốc rỗng ⇒ lấy cả hai; dòng danh
+    sách ⇒ ghép phần tử). Tập dòng trùng tuyệt đối với bản sinh, trừ đúng 7 dòng của 5 khối danh sách.
+  - CHECK có cả 23 và 26; năm hàm đều có `xidach_round` và `qilin_round`.
+- **Cạm bẫy (của H2, lọt tới giờ):** `LedgerCompactionTests.A_compaction_keeps_every_balance…` ghim số ván nén cho MỖI loại trong
+  `LedgerCompactor.Kinds`. Thêm loại mà không thêm phần tử ⇒ đỏ. H2 thêm `xidach` mà không chạy lớp này ⇒ nhánh làn đã đỏ bài này từ
+  `505c99e`. Nay đã thêm phần tử (19 loại). Thêm loại nén thì chạy cả lớp `LedgerCompactionTests`.
+- **Kiểm (PG thật):**
+  - Nén: `XiDachCompactionTests` 1, `QilinCompactionTests` 1, `LedgerCompactionTests` 19, `CompactionGuardTests` 5, `XengCompactionTests` 1,
+    `LiveMigrationTests` 11.
+  - Lớp của làn: kho 20, đối soát 8, lược đồ 7, ghế 4, lịch sử 8, game-status 2, `GameStatusCoverageTests` 1, `GameHistoryTests` 53; GameHost
+    khung 7, solo 5, chung 4, REST 5, gateway 2; luật thuần 111; kiến trúc 69; `test_service_tags` 14.
+- **Còn đỏ, không phải của làn:** `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` — main thiếu
+  `qilin_round` trong `ClosedSwitchSql` và trong danh sách. Lead giao làn Kỳ Lân vá trên main; gộp lại thì giữ cả `qilin_round` lẫn `xidach_round`.
+- **Vá client #29** (lead cấp): commit ghi số trên `xihoanggia/client`, ghi ở `VA-CLIENT.md`.
+
+---
+
 ## 2026-11-06 — Xì Hoàng Gia bước G + soát đối kháng (bước I, phần 1): vá client `cards.png`, client thật PASS 54/54, 3 lỗi vừa + 3 lỗi nhẹ đã sửa
 
 - **Vá client** (nhánh `xihoanggia/client` = `132009c4` trên `9e3fcf69`, đã đẩy origin repo client; số vá lead cấp; ghi `VA-CLIENT.md`):
@@ -679,6 +707,138 @@ Mục mới nhất ở trên cùng.
   - Một bản ghi được ghi lúc khoá mà mang kết quả ván thì mọi đường đọc ra ngoài phải chờ quyết toán (khuôn `PublicJackpots.PoppedBeforeTheResult` của Aviator).
   - 🔴 Phép kiểm từng nói dối: khôi phục tệp đột biến bằng `mv` bản sao cũ ⇒ giờ sửa CŨ hơn DLL vừa dựng ⇒ MSBuild không biên dịch lại ⇒ bài vẫn chạy mã đột biến
     (bài còn đỏ sau khi "khôi phục"). Khôi phục bằng cách ghi lại tệp (giờ mới) hoặc `touch` rồi dựng.
+
+## 2026-11-06 — Kỳ Lân (Qilin, gid 508): plan duyệt; bước 0 vá client, bước 1 luật thuần `Games.Qilin`
+
+- **Làn:** `H:\game-qilin`, nhánh `game/qilin` (đợt 7). Chủ dự án "duyệt theo đề xuất" Q1–Q11 (`docs/THIET-KE-QILIN.md` §13);
+  Q12 (gửi khung `100` trên Dual) chờ lead.
+- **Luật đọc từ đâu:** ảnh `qilin_game/sprites/huongdan.png` — chữ nằm ở **kênh alpha** (màu cố định, alpha thay đổi), nhìn thường chỉ
+  thấy nền trắng; ghép lên nền tối mới đọc được.
+- **Bước 0 — vá client** (nhánh client `qilin/client` `0b1cb030`, worktree `H:\client-qilin`; lead cấp số **#28**, commit ghi số `d8d807aa`):
+  `QilinConfig.socketUrl` mở `shakedisk_ws_url` + `?token=` của sảnh (như #12, #20); `QilinHttpManager.getLoginInfo` lấy chữ ký +
+  info của phiên sảnh thay vì gọi `loginAccessToken` (server không có) và không ghi đè `user_token`/`refresh_token` của sảnh.
+  Lần đẩy đầu bị GitHub trả `fatal error in commit_refs`; đẩy lại được (cùng ngày). Ghi ở `VA-CLIENT.md` là vá #28.
+- **Bước 1 — `Games.Qilin`** (`Gate`, `Board`, `Dice`/`Walk`, `Paytable`, `SlotGems`, `RoundRules`, `BetAdmission`, `AutoLose`,
+  `Steering`, `RoundSchedule`): 59 test, oracle viết lại từ ảnh + bảng ô client. RTP ghim bằng số nguyên trên 32 ô × 216 cách gieo
+  (cược 2 xu): mỗi màu 13.140/13.824 (95,05 %), Chẵn/Lẻ 14.016/13.824 (101,39 %).
+  - Đột biến: M1 Vàng 10→11 ⇒ 4 đỏ · M2 ván thường được ra ba viên Chẵn ⇒ 2 đỏ · M3 ×1,5 theo tổng chia hết cho 3 thay vì bộ ba
+    ⇒ 11 đỏ; khôi phục 59/59.
+  - `DependencyRulesTests`, `GameRulesPurityTests` thêm `Games.Qilin` (7/7).
+- **Cạm bẫy:** chẵn/lẻ theo **số ô** (Q3); cột `isEven` của client lệch từ ô 24 và không ai đọc. ×1,5 làm tròn xuống, phần lẻ ở lại nhà
+  cái qua `HouseNet`.
+
+## 2026-11-06 — Kỳ Lân (gid 508): bước 2 khung dây, bước 3 lược đồ + kho ván, bước 4 nén + đối soát, bước 5 host trên cổng Dual, bước 6 sảnh
+
+- **Bước 2 — khung** (`Platform.Protocol/Qilin`: `QilinWire`, `QilinFrames`): 15 test khung, chuỗi vàng ASCII.
+  - Đột biến: `qP` → `qp` ⇒ 1 đỏ.
+  - Lịch sử cược (1954) của ván đã hoàn: `ew` và `rs` là `""` (client đọc là "không có", không hiện kết quả, không hiện tiền).
+- **Bước 3 — V290** (`20261106120000_Qilin`) **+ `QilinRoundStore`** (khuôn Sun Rồng: mỗi lệnh cược một giao dịch, ký quỹ ván 68, tham chiếu 26):
+  - 🔴 Kết quả gieo lúc đóng: trước `1→2` hàng ván không có xúc xắc, ô dừng, ngọc (`ck_qilin_round_thrown`). Không có gì để lộ trước lúc mở.
+  - Chuỗi vị trí: ván mới mở ở `coalesce(end_position, start_position)` của ván mới nhất (ván đầu: ô 1). Trigger `BEFORE INSERT` chỉ
+    khẳng định điều đó (không ghi gì). Lúc đóng, ghi lần gieo có điều kiện `start_position` không đổi.
+  - Ván thường không bao giờ ra ba viên giống nhau (CHECK + kho từ chối), để dành cho lần nổ hũ (bước 8).
+  - Test: 11 lược đồ, 24 kho, 11 đua song song.
+  - Đột biến: M4 bỏ `ck_qilin_round_thrown` ⇒ 2 đỏ · M5 đóng không có điều kiện `status = 1` ⇒ 1 · M6 cược bỏ đồng hồ DB ⇒ 1 ·
+    M7 trần cược ×10 ⇒ 1 · M8 quyết toán bằng lần gieo mới ⇒ 2 · M9 bỏ qua vị trí bắt đầu ⇒ 3. Khôi phục: xanh.
+- **Bước 4 — V291** (`20261106121000_QilinCompaction`):
+  - Năm hàm P7b dùng chung chép từ **V231** (Sun Rồng, mốc EF cao nhất trên `origin/main` lúc làm), chỉ thêm nhánh Qilin.
+  - Đối soát: 8 phép `Qilin*` thêm vào **cuối** enum `ReconciliationCheck`, có phép chuỗi vị trí (ván sau bắt đầu ở ô ván trước dừng).
+    12 test đối soát.
+  - Nén: 1 test, chứng minh chuỗi vị trí sống qua nén (ván mới nhất không bao giờ bị nén).
+- **Bước 5 — host** (`Platform.GameHost/Games/Qilin`: `QilinGame`, `QilinDriver`, `QilinWatcher`, `QilinNarrator`, `QilinCommands`,
+  `AddQilin()`): `IDualGame` mới trên zone `ShakeDisk`, không đụng mã Dual hay Realtime.
+  - Người kể chạy trên mọi host, chỉ đọc DB ⇒ 907 chỉ đi sau khi lần đóng đã commit.
+  - Test: 5 bài cổng đầu–cuối (MessagePack + JSON; bài chính quét mọi khung trước 907, không được có `resultDice`/`dice`/`qP`/`qM`),
+    5 bài driver (giết host lúc nhận cược, trước lúc đóng không ai giữ quyền lái, lúc kỳ lân đang đi, rút êm không ai nhận).
+  - M10 (người kể lộ kết quả trước lúc đóng) không áp dụng: không có lần gieo nào trong DB trước lúc đóng, M4 đã chứng minh CHECK kêu.
+- **Bước 6 — sảnh:**
+  - "Lịch sử chơi": một ván đã quyết toán là một dòng `#KL<gn> - Đặt Chẵn(1,000), Đỏ(2,000), Lam(10,000), Kết quả : Lam, Chẵn, Thắng …`
+    (cửa theo chữ của ảnh hướng dẫn; kết quả là màu rồi chẵn/lẻ của ô dừng, thêm `bộ ba` khi xúc xắc ra bộ ba). Ván hoàn không có dòng.
+    Dịch vụ `Sun Lân`: tên game trong ảnh hướng dẫn của client (như `Sun Rồng`, `Sun Phụng`); chữ của client không có tên này.
+    `GameHistoryTests` 51/51.
+  - Dockerfile `COPY` `Games.Qilin`: `tools/test_service_tags.py` 14/14; bỏ dòng thì đỏ ở Platform.Api và Platform.GameHost, khôi phục xanh.
+  - game-status và công tắc đã có từ bước 3. game-probe tự hỏi DB, không cần gì: quãng dài nhất của Kỳ Lân (đóng → quyết toán 13,5 s,
+    quyết toán → ván sau ≤ 9 s) dưới 30 s của nó.
+- **Tệp dùng chung (chỉ thêm dòng):** `Platform.slnx`, `LedgerPrimitives`, `LedgerCompactor`, `GameSwitches`, `Platform.Infrastructure.csproj`,
+  `LedgerReconciler` (+ `.Compaction`), `ReconciliationReport`, `Program.cs` (GameHost), `Platform.GameHost.Tests.csproj` (liên kết
+  `QilinWorld`), `DependencyRulesTests`, `GameRulesPurityTests`, `CompactionWorld`, `LedgerCompactionTests`, `CardTableSchemaTests`,
+  `GameSwitchTests`, `GameStatusCoverageTests`, `LiveMigrationTests`, `HistoryRounds`, `GameHistory`, `GameHistoryTests`, `backend/Dockerfile`.
+- **Cạm bẫy:**
+  - Bài cổng có thể gặp ván thứ hai trước ván đầu ⇒ kỳ vọng tính từ `StartPosition` thật của ván, không ghi cứng ô 1.
+  - Công tắc đóng: vào game nhận `1950`, `100`, rồi `369`, không có `202`.
+
+## 2026-11-06 — Kỳ Lân (gid 508): bước 9 bàn ảo, chat khách, top ảo
+
+- **Khuôn Sun Rồng bước 9** (client không có ghế): `QilinVirtualPlan` (thuần, theo số ván + id tên, 🔴 không nhận lần gieo), `QilinVirtualTable`
+  (tiền khách trong bộ nhớ, 0 dòng DB, 0 bút toán), `QilinCrowd` (tên `CrowdNames`: ghế = khách quen, khách đứng theo giờ), `QilinBotChatter` +
+  `QilinChatComposer` (≤ 50 ký tự, trần 20 dòng/phút, phản ứng chỉ sau 908), `QilinVirtualTop` (20 tên đua/ngày, số bịa chỉ ở 1960).
+- **Người kể:** 901 (tổng cửa + `uC`) và 202 gộp tiền khách; 1105 đếm cả khách; 1106 người thật trước rồi khách; khách được trả ở 908 theo
+  các cửa ô dừng thắng (×1,5 khi bộ ba), hoàn khi ván hoàn. Hũ: `QilinJackpot.ShownToTheClose` lấy tên khách theo cửa; bàn chưa kể tới lệnh
+  cuối của kế hoạch ⇒ lần đóng không quyết lệnh nổ (không đưa phần của khách cho ví).
+- **Cấu hình:** `Qilin:Bots:*` mặc định tắt trong mã; compose bật cả ba + `Crowd__Uses__508` (ghế 12 × 15 phút, khách 70 × 6 phút, đua 20);
+  `.env.example` hai biến tắt chat/top. `BotAudience` 508 = 100. 508 đứng sau mọi game trong thứ tự `CrowdNames`: tên game khác không đổi.
+- **Số đo** (15.000 tên): đỉnh tối ~83 ở bàn, ~45 cược một ván; đêm ~32 / ~17. Đề xuất, chưa đo live.
+- **Test:** `QilinCrowdTests` 9 (mới; có bài quét mã bàn ảo không đọc lần gieo), cổng `A_qilin*` 9 (bàn ảo cả hai mã hoá: khách trong tổng
+  cửa, đếm phòng, danh sách, top, chat; 0 dòng/bút toán của khách), lớp host + compose 40.
+- **Không đột biến thêm:** làn đã dùng đủ trần ~12 phép (bước 9 chỉ hiển thị; bài quét mã giữ chốt "không đọc lần gieo").
+- **Tệp dùng chung (chỉ thêm dòng):** `BotAudience`, `CrowdComposeTests` (danh sách công tắc + regex), `deploy/compose.yml`, `deploy/.env.example`, `CLAUDE.md`.
+
+## 2026-11-06 — Kỳ Lân (gid 508): bước 8 hũ bản 2 (V293)
+
+- **V293** (`20261106123000_QilinJackpot`), khuôn Sun Rồng V233:
+  - hàng hũ 508: mầm 50 tr, 650 phần vạn, không trần (Q8);
+  - `game.admin_ask_qilin_jackpot` (chủ `jackpot_asker`): cửa 0..6 của ván đang cược, còn ≥ 1 s; `forced` khi ô đã đặt;
+  - `trg_qilin_jackpot_assert_pop`: lần nổ của 508 chỉ lúc đóng, ba viên của cửa;
+  - gác ván V290 thay bằng bản có hũ: ván rời pha cược nổ đúng khi lệnh của nó nổ, trên cửa ngọc hiện; ô dừng thắng cửa đó là CHECK V290;
+  - bảng admin thêm hũ + 10 lệnh nổ gần nhất.
+- **Store:** lúc đóng — nhìn hũ sau khoá (ví theo cửa, lệnh, có ai đứng cửa) → cần gạt (lệnh sắp nổ ⇒ auto thua nhường; cần gạt hỏng ⇒ không
+  quyết lệnh) → `JackpotStore.CloseRoundWithinAsync` (bản `wallets`). Nổ ⇒ xúc xắc rút đều trong các cách gieo tới ô thắng cửa
+  (`Steering.Winning`), ba viên của cửa, nguồn 4, nghỉ thêm 3 s. Câu bị DB từ chối ⇒ về savepoint, log `Error`, ván vẫn đóng. Quyết toán
+  trả suất ví trước (`PayWalletSharesAsync`, khoá theo lần nổ).
+- **Host:** `QilinJackpot` (công tắc `Jackpot:Games:508:Enabled` + đăng ký đóng; chưa có bàn ảo ⇒ `JackpotClose.Nothing`), driver đưa vào
+  lần đóng. Người kể: số hũ chỉ lấy từ ảnh chụp của ván đang cược hoặc đã xong (`J` trong 202, 207 khi đổi); ván nổ ⇒ 206 (`ba` hũ về
+  mầm, `wns` uid người thật) **trước** 908, dòng của mình có suất trong `wm`. 1963 chỉ liệt kê lần nổ của ván đã quyết toán.
+- **Nơi khác:** worker `jackpot-pop 508 --gate 0..6` (`QilinJackpotAsker`), `JackpotPopAdmin` + endpoint nhận cửa 0..6 cho 508, thẻ "Hũ" trên
+  trang admin; `PublicJackpots.PoppedBeforeTheResult` có 508 (sảnh hiện số hũ như game đã kể, đường lịch sử nổ không liệt kê 508);
+  lịch sử chơi `RoundCode` "KL" + `JackpotGate` (+ 2 dòng theory); đối soát `QilinPopSharedEveryWalletOnItsGate` (cuối enum); compose bật
+  `Jackpot__Games__508__Enabled` (game vẫn đóng bằng công tắc 508).
+- **Test:** `QilinJackpotTests` 7 (mới), `QilinSchemaTests` 11 (một bài dựng lại: gác `BEFORE` chạy trước CHECK ⇒ chèn lần nổ đã có rồi mới
+  thử CHECK), các lớp Ledger của làn + AdminDefiner + LiveMigration + GameHistory 151, cổng `A_qilin*` 7 (ván nổ hũ cả hai mã hoá) +
+  compose 1, host 25, `QilinResultAdminTests` 6.
+- **Đột biến:** M12 quyết toán không trả suất ví ⇒ 2 đỏ; khôi phục xanh. Không làm thêm (đủ trần ~12 phép của làn).
+- **Cạm bẫy:** lọc `--filter-method` cùng `--filter-class` là AND ⇒ chạy ra 0 bài (exit 8): tách hai lượt.
+- **Tệp dùng chung (chỉ thêm dòng):** `JackpotPopAdmin`, `AdminGameEndpoints`, `JackpotPopCommand`, `PublicJackpots`, `ClientConfigEndpoints`,
+  `HistoryRounds`, `LedgerReconciler`, `ReconciliationReport`, `GameHistoryTests`, `LiveMigrationTests`, `AdminDefinerTests`,
+  `BauCuaLocThuComposeTests.Jackpot` (danh sách + tên bài), `deploy/compose.yml`, `api.ts`, `THIET-KE-HU.md`, `VAN-HANH.md`, `CLAUDE.md`.
+
+## 2026-11-06 — Kỳ Lân (gid 508): một vòng soát đối kháng đường tiền (bước 3–5) và bước 7 cần gạt
+
+- **Vòng soát** (một agent đọc độc lập, so từng tệp với bản Sun Rồng): không có lỗi nặng. Ba điểm, đã sửa:
+  - **Vừa — cược rơi vào ván người chơi chưa thấy.** Client không gửi số ván trong `900`/`1953`. Bản Qilin bỏ mất phép `sid` của Sun Rồng.
+    Kịch bản: DB nghẽn, lệnh cược xếp hàng; ván N bị huỷ, ván N+1 mở ngay; lệnh xử lý muộn bị trừ tiền ở N+1.
+    Sửa: lệnh đọc khỏi socket **trước** lúc ván đang mở được mở thì từ chối "Hết thời gian cược!" (`QilinBetCommand.OpenedAfter`, so
+    `ReadAt` của lệnh với `opens_at` của ván — cùng một máy). `QilinBetCommandTests` 5. Đột biến `>` → `>=` ⇒ 1 đỏ; khôi phục xanh.
+    Bài cổng đầu–cuối (cược ngay sau `904`) vẫn xanh: phép kiểm không từ chối lệnh hợp lệ.
+  - **Nhẹ — trần cược tính một cửa thắng.** Một ô dừng thắng hai cửa (chẵn/lẻ + màu), bộ ba ×1,5 ⇒ một người ở trần cả hai nhận tới
+    18 × trần. Trần trong V290 và `GateLimits` giờ là (2^53 − 1) / 18 = 500.399.958.596.721 (trước: /15). Trần thật 100 tr nên chưa
+    chạm được; nếu chạm, quyết toán ném lỗi và ván treo (đóng, không mất tiền). Bài mới trong `BetAdmissionTests`.
+  - **Nhẹ — tài liệu §8.6 nói quá.** Đối soát không kiểm "bút toán Bet trừ đúng ví của người trên dòng cược" (thiếu chung với Sun Rồng;
+    chỉ phép N3 lúc nén bắt). Sửa §8.6 cho đúng tám phép đang có; ghi cho lead.
+- **Bước 7 — V292** (`20261106122000_QilinLevers`): chỉnh cầu theo **ô đích + bộ ba** (Q7) và auto thua, khuôn Sun Rồng bước 7.
+  - `game.qilin_result_override` (một lệnh chờ mỗi game; trigger chỉ khẳng định 1→2 / 1→3 một lần, giữ điều lệnh nêu).
+  - `game.admin_set_qilin_result` (chủ `result_setter`): chỉ ván đang cược, còn ≥ 1 s; ô phải tới được từ ô xuất phát (bộ ba: 3, 6 … 18
+    bước; thường: 4–17), không thì `{"refused": "tile", "gn"}`.
+  - `game.qilin_admin_table` (chủ `admin_board_reader`): ván mới nhất (🔴 không có lần gieo trước lúc đóng), tiền thật mỗi cửa, người
+    cược, lệnh, auto thua, nhật ký 30, cầu 60 ván.
+  - Lúc đóng (chỉ khi đăng ký đóng, sau savepoint): lệnh của đúng ván ⇒ rút đều một cách gieo tới ô đó (`Steering.To`); lệnh của ván khác
+    ⇒ huỷ có lý do; không có ⇒ auto thua khi có cược (`AutoLose.Worst`, ghi lệnh loại 2); câu nào DB từ chối ⇒ về savepoint, xúc xắc
+    của chính ván, log `Error` (phanh hỏng thì đóng). Ngọc giữ như đã rút. Tiền đi qua quyết toán như mọi ván.
+  - Admin: `QilinResultAdmin` (cổng lab, audit cùng giao dịch), `qilin-table` / `qilin-result`, trang `Qilin.tsx` (bàn cờ 32 ô, bấm ô
+    sáng, tuỳ chọn bộ ba, cầu 60 ván), 508 trên trang auto thua chung. Web dựng được (tsc + vite).
+  - Test: cần gạt 9, dịch vụ admin 5, `AdminDefinerTests` + `LiveMigrationTests` (cùng lượt với Qilin: 91/91), luật 60, host 25 + cổng 5.
+  - Đột biến M11 (auto thua chạy trước lệnh chỉnh cầu) ⇒ 1 đỏ (`A_set_result_wins_over_auto_lose`); khôi phục xanh.
+- **Tệp dùng chung (chỉ thêm dòng):** `AdminGameEndpoints`, `BackofficeServiceCollectionExtensions`, `App.tsx`, `Games.tsx`,
+  `AutoLose.tsx`, `api.ts`, `AdminDefinerTests`, `LiveMigrationTests`, `Program.cs` (GameHost: `AddQilin(builder.Configuration)`), `CLAUDE.md`.
 
 ## 2026-11-06 — Lead gộp hũ Keno JP6/JP8 (bước I, V243) và sửa dòng hũ Keno trong lịch sử chơi; LIVE prod `8b9a36f`, hũ TẮT
 

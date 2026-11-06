@@ -47,6 +47,8 @@ internal static class BotAudience
         506 => 100,
         // Sun Rồng (501), whose table has no seats either: the curve sets how full it is, as Aviator's (owner's Q5, 2026-11-05).
         501 => 100,
+        // Kỳ Lân (508), whose table has no seats either: the curve sets how full it is, as Sun Rồng's (owner's Q9, 2026-11-06).
+        508 => 100,
         _ => 0,
     };
 

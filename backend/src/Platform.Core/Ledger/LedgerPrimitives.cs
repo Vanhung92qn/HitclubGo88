@@ -61,6 +61,8 @@ public enum AccountKind : short
     BlackjackRoundEscrow = 27,
     /// <summary>A Keno round's escrow (gid 415): owned by its <c>game.keno_round.id</c> (V240). Holds the round's side bets and tickets. (62, 63, 65, 66 are the sixth batch's other lanes'.)</summary>
     KenoRoundEscrow = 64,
+    /// <summary>A Kỳ Lân round's escrow (gid 508): owned by its <c>game.qilin_round.id</c> (V290). Holds the stakes of the round until it settles or is voided. (66, 67 are the seventh batch's other lanes'.)</summary>
+    QilinRoundEscrow = 68,
     /// <summary>A Xì Dách round's escrow (gid 422, Hoàng Gia): owned by its <c>game.xidach_round.id</c> (V260). Holds every stake of its round until the settlement. (62–65 are other lanes'.)</summary>
     XiDachRoundEscrow = 66,
     HouseRake = 30,
@@ -190,6 +192,9 @@ public static class LedgerReferenceKind
     public const short KenoRound = 21;
     /// <summary>A big slot's X2 gamble (<c>game.slot_gamble.id</c>, V220): each pick that moved money, and its collect. (15–18 are other lanes'.)</summary>
     public const short SlotGamble = 19;
+
+    /// <summary>A Kỳ Lân round (<c>game.qilin_round.id</c>): its bets, its settlement or its void. (23, 25 are the seventh batch's other lanes'.)</summary>
+    public const short QilinRound = 26;
 
     /// <summary>
     /// A popped jackpot (<c>game.jackpot_pop.id</c>, docs/THIET-KE-HU.md §6): its one transfer, the house paying the real
