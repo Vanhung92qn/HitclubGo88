@@ -8,7 +8,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Games.XiDach;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
@@ -309,6 +311,75 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
             winners.Select(w => (w!["rank"]!.GetValue<int>(), w["displayName"]!.GetValue<string>(), w["winAmount"]!.GetValue<long>())));
     }
 
+    /// <summary>
+    /// A public table with guests (docs/THIET-KE-XI-HOANG-GIA.md §19, the owner's Q23–Q28): the crowd's names given to game 422's seats, the
+    /// guests on. A player sits and stakes: the driver seats guests with the round, they bet for show and are dealt real cards, they decide, the
+    /// dealer checks them — and 🔴 no frame of the player shows a code of a guest's cards before its hand turns over; the money is the player's
+    /// alone: no crowd name holds a position, a bet or an account.
+    /// </summary>
+    [Fact]
+    public async Task A_public_table_seats_guests_with_a_player_and_shows_their_cards_only_when_turned_over()
+    {
+        await using var host = await HostAsync(guests: true);
+        var names = new HashSet<string>();
+        for (var i = 0; i < GuestNames; i++)
+        {
+            var provisioned = await host.Identity.ProvisionCrowdIdentityAsync($"xdguest{i:00}", $"xdgshow{i:00}", Ct);
+            Assert.True(provisioned.Succeeded, provisioned.Error?.Message);
+            names.Add(provisioned.Value.ToString(CultureInfo.InvariantCulture));
+        }
+
+        var an = await host.SignUpAsync("xidach05", "xidachshow5");
+        await using var socket = await host.ConnectAsync(an.Tokens.AccessToken);
+        await socket.RequestAsync("client-join-game-request", Request(an.Tokens.AccessToken, "j-1", new JsonObject { ["env"] = 1, ["lang"] = "vi" }));
+        var lobby = await socket.NextAsync(m => m.Event == "client-join-game-result", Ct);
+        var tableId = lobby.Data["3966"]!["tl"]!.GetValue<string>().Split(',')[1].Split(':')[0];
+        await socket.RequestAsync("client-join-table-with-id-request", Request(an.Tokens.AccessToken, "t-1", new JsonObject { ["tableId"] = tableId, ["lang"] = "vi" }));
+        Assert.Equal("jtr", (await socket.NextAsync(m => m.Event is "jtr" or "ep", Ct)).Event);
+
+        // The round opens with guests: their lines among the others, under crowd names, a seat left free.
+        var frames = new List<JsonObject>();
+        var betting = await NextStateAsync(socket, frames, phase: 4);
+        var gn = betting["gn"]!.GetValue<string>();
+        await socket.RequestAsync("client-betting-request", Request(an.Tokens.AccessToken, "b-1", new JsonObject { ["betAmount"] = 5_000, ["channelId"] = tableId, ["tableId"] = tableId, ["gn"] = gn }));
+        await socket.NextAsync(m => m.Event == "state-updated" && m.Data["cId"]?.GetValue<string>() == "b-1", Ct);
+        var dealt = await NextStateAsync(socket, frames, phase: 7);
+        var seated = await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_guest WHERE left_at IS NULL");
+        Assert.InRange(seated, 1, 3);
+        var guestLines = dealt["ps"]!.GetValue<string>().Split(',').Select(line => line.Split(':')).Where(line => names.Contains(line[0])).ToList();
+        Assert.Equal(seated, guestLines.Count);
+
+        // A stand; the round runs to its end, the guests deciding by themselves.
+        if (Actions(dealt).Contains(XiDachWire_MayStand))
+        {
+            await socket.RequestAsync("client-stop-draw-card-request", Request(an.Tokens.AccessToken, "s-1", new JsonObject { ["channelId"] = tableId, ["tableId"] = tableId }));
+        }
+
+        await NextStateAsync(socket, frames, phase: 10);
+
+        // 🔴 A guest's line: its count, never its codes, until it is turned over (isShowCards, field 11).
+        var hidden = frames.SelectMany(frame => frame["ps"]!.GetValue<string>().Split(',').Select(line => line.Split(':')).Where(line => names.Contains(line[0])))
+            .Where(line => line[11] == "0")
+            .ToList();
+        Assert.NotEmpty(hidden);
+        Assert.All(hidden, line => Assert.Equal(string.Empty, line[10]));
+
+        // The money is An's alone; the guests' hands are rows of the round, their bets shown ones.
+        var staked = await host.Db.ScalarAsync<long>($"SELECT stake FROM game.xidach_round_player WHERE player_id = {an.PlayerId}");
+        var back = await host.Db.ScalarAsync<long>($"SELECT returned - extra_paid FROM game.xidach_round_player WHERE player_id = {an.PlayerId}");
+        Assert.Equal(Grant - staked + back, await host.BalanceAsync(an.PlayerId));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_round_player"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM ledger.account AS a JOIN identity.player AS p ON p.id = a.owner_id WHERE p.kind = 3 AND a.kind IN (1, 2)"));
+        Assert.Equal(
+            await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_guest_bet"),
+            await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_hand AS h JOIN identity.player AS p ON p.id = h.player_id WHERE p.kind = 3"));
+    }
+
+    /// <summary>The crowd's names the guests' test makes; game 422's seats hold <see cref="GuestSeats"/> of them at a time.</summary>
+    private const int GuestNames = 20;
+
+    private const int GuestSeats = 12;
+
     private const string XiDachWire_MayNextGame = "png";
 
     /// <summary>A draw and "Dằn" offered in <c>ac</c> (DRAW_CARD, STAND_CARD: CFG:400-401).</summary>
@@ -382,11 +453,11 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
     private static string[] Hand(string cr, int handNo) =>
         cr.Split(';').Select(entry => entry.Split('|')).Single(entry => entry[0] == handNo.ToString(CultureInfo.InvariantCulture))[1].Split(':');
 
-    private async Task<XiDachHost> HostAsync(XiDachRules.IRandomSource? cards = null)
+    private async Task<XiDachHost> HostAsync(XiDachRules.IRandomSource? cards = null, bool guests = false)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", Ct));
-        return new XiDachHost(db, cards);
+        return new XiDachHost(db, cards, guests);
     }
 
     /// <summary>
@@ -425,11 +496,13 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
     private sealed class XiDachHost : WebApplicationFactory<Program>
     {
         private readonly XiDachRules.IRandomSource? _cards;
+        private readonly bool _guests;
 
-        public XiDachHost(TestDatabase db, XiDachRules.IRandomSource? cards)
+        public XiDachHost(TestDatabase db, XiDachRules.IRandomSource? cards, bool guests = false)
         {
             Db = db;
             _cards = cards;
+            _guests = guests;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -467,6 +540,14 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         {
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
+            if (_guests)
+            {
+                // Game 422's seats hold most of the crowd names the test makes (§19.3).
+                builder.UseSetting(XiDachBotOptions.EnabledKey, "true");
+                builder.UseSetting(CrowdUses.ReserveKey, GuestNames.ToString(CultureInfo.InvariantCulture));
+                builder.UseSetting("Crowd:Uses:422:Seats:Size", GuestSeats.ToString(CultureInfo.InvariantCulture));
+            }
+
             if (_cards is { } cards)
             {
                 // The driver deals with the host's one card source, and the sessions draw with it.
