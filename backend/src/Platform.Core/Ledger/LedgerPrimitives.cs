@@ -63,6 +63,8 @@ public enum AccountKind : short
     KenoRoundEscrow = 64,
     /// <summary>A Kỳ Lân round's escrow (gid 508): owned by its <c>game.qilin_round.id</c> (V290). Holds the stakes of the round until it settles or is voided. (66, 67 are the seventh batch's other lanes'.)</summary>
     QilinRoundEscrow = 68,
+    /// <summary>A Cờ Úp round's escrow (gid 402): owned by its <c>game.coup_round.id</c> (V330). Holds ten stakes of each player while the round is played. (69, 70, 72 are the eighth batch's other lanes'.)</summary>
+    CoUpRoundEscrow = 71,
     /// <summary>A Xì Dách round's escrow (gid 422, Hoàng Gia): owned by its <c>game.xidach_round.id</c> (V260). Holds every stake of its round until the settlement. (62–65 are other lanes'.)</summary>
     XiDachRoundEscrow = 66,
     /// <summary>A jackpot of the cc30 slot family (Na Tra, gid 421, and the versions after it): owned by its <c>game.cc30_slot_pool.id</c> (V280), one per game, bet level and tier. Never below zero. (66 is the seventh batch's other lane's.)</summary>
@@ -210,6 +212,9 @@ public static class LedgerReferenceKind
 
     /// <summary>A Xì Dách round (<c>game.xidach_round.id</c>, every version of the family): its bet batches, its settlement or its void. (19–22 and 24 are other lanes'.)</summary>
     public const short XiDachRound = 23;
+
+    /// <summary>A Cờ Úp round (<c>game.coup_round.id</c>): its opening escrow, its settlement or its void. (27, 28, 30 are the eighth batch's other lanes'.)</summary>
+    public const short CoUpRound = 29;
 }
 
 public static class MoneyLimits

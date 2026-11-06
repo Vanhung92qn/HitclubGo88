@@ -20,6 +20,21 @@ public sealed record CheckAnalysis(IReadOnlyList<Formation> Formations, IReadOnl
     public int Bp => Math.Min(
         Rates.CheckCapBp,
         (Formations.Count * Rates.FormationBp) + Checkers.Sum(Rates.ParticipantBp) + Guards.Sum(Rates.ParticipantBp));
+
+    /// <summary>
+    /// The result screen's detail (<c>tn</c>, the history's <c>theCoChieu</c>): the patterns and checking pieces, then — after a
+    /// <c>|</c>, when there are any — the guards; a piece letter with <c>:count</c> when it is more than one (<c>ResultWinTypeDetail7993</c>).
+    /// </summary>
+    public string Describe()
+    {
+        var left = Formations.Select(f => f == Formation.DoubleCannon ? "PT" : "XPM").Concat(Counted(Checkers));
+        var guards = Counted(Guards).ToList();
+        var text = string.Join(',', left);
+        return guards.Count == 0 ? text : $"{text}|{string.Join(',', guards)}";
+
+        static IEnumerable<string> Counted(IEnumerable<PieceKind> kinds) =>
+            kinds.GroupBy(k => k).OrderBy(g => g.Key).Select(g => g.Count() == 1 ? Pieces.Letter(g.Key) : $"{Pieces.Letter(g.Key)}:{g.Count()}");
+    }
 }
 
 /// <summary>The rates of the rules images (LC4, LC5), in basis points of the stake (10 000 = one stake).</summary>

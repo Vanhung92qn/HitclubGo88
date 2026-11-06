@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Cờ Úp bước B1: lược đồ V330 + kho ván `CoUpStore` (đường tiền) trên PostgreSQL thật
+
+- **Việc:** `V330_coup.sql` (EF `20261107120000_CoUp`): `game.coup_table` (nhóm công khai / bàn riêng có mã 4 số), `coup_seat` (lý do rời
+  ghi lại để client được báo), `coup_setting` (tự sẵn sàng), `coup_round` (**thế xếp bí mật**, đồng hồ, lời xin hoà + câu trả lời, kết quả và
+  tiền ghi một lần), `coup_move`; trigger chỉ khẳng định (ván 1→2→3 / →4, người–tiền–thế xếp bất biến, quỹ giờ chỉ giảm, mỗi lần một nước, kết
+  quả ghi một lần; nước ghi đúng `ply` của ván); `account_kind 71`, lease + công tắc 402 **đóng**; quyền runtime. `AccountKind.CoUpRoundEscrow = 71`,
+  `LedgerReferenceKind.CoUpRound = 29`. Kho `CoUpStore` (+ `.Round`, `.Driver`): ngồi theo nhóm / chơi nhanh / bàn riêng, sẵn sàng, xác nhận,
+  tái đấu; **mở ván = MỘT giao dịch sổ cái** (10 tiền bàn mỗi ví → ký quỹ, `coup:start:<id>`, id + số ván + người đi trước + thế xếp rút
+  **trước**, ngoài vòng thử lại); nước đi (dựng lại ván từ thế xếp + các nước, kiểm hạn bằng đồng hồ DB, gửi lại cùng `commandId` ⇒ trả nước cũ);
+  cầu hoà / trả lời / xin thua / bỏ đấu; hết giờ (người lái, đua với nước đi bằng `ply`); **quyết toán = MỘT giao dịch** (`coup:settle:<id>`,
+  tính lại tiền từ nước đi phải khớp tiền đã ghi, ký quỹ phải đúng 20 tiền bàn — lệch thì phanh); huỷ – hoàn (`coup:void:<id>`).
+- **Bằng chứng:** 15 bài `CoUpStoreTests` trên PostgreSQL thật, gồm **một ván ngẫu nhiên do luật thuần ghi lại rồi phát lại qua kho** kết thúc
+  chiếu bí và một ván hoà 60 nước — kho ra đúng kết cục, đúng tiền, số dư khớp `CoUpPayout`. Bài dùng chung `GameSwitchTests` (33 công tắc),
+  `CardTableSchemaTests` (+71), `LedgerSmokeTests`, `LiveMigrationTests` (+`CoUp` ở 4 danh sách): 86/86 xanh.
+- **Đột biến (8/12):** M5 ký quỹ 9 tiền bàn ⇒ 9 bài đỏ; M6 quyết toán bỏ điều kiện `status = 2` ⇒ bài "ván đang chơi không quyết toán" đỏ; M7
+  khoá chống trùng thêm thời điểm ⇒ bài đếm giao dịch đỏ; M8 nước đi bỏ kiểm hạn DB ⇒ bài hết giờ đỏ. Đều khôi phục.
+- **Cạm bẫy:** gọi lại huỷ/quyết toán **cùng khoá** được sổ cái trả lại kết quả cũ (thành công) — đúng ngữ nghĩa, bài phải đếm giao dịch thay vì
+  đòi "lần hai trả false"; trigger "seq chỉ tăng" bắt được chỗ cập nhật `next_red` quên tăng `seq` (người kể sẽ không thấy đổi); `if (false)` làm
+  build đột biến hỏng và lần chạy dùng DLL cũ — luôn đọc dòng lỗi build trước khi tin kết quả đột biến.
+- **Không thêm vào `GameSwitches.StatusSql`:** `coup_round` không có `opens_at/closes_at` (ván chỉ có khi người chơi đánh), `GameStatusCoverageTests`
+  không đòi; game-probe sau deploy không thấy 402 "chạy" khi không ai chơi — báo lead.
+
+---
+
 ## 2026-11-07 — Cờ Úp bước A (A1–A3): luật thuần `Games.CoUp` — chủ dự án duyệt 17 câu theo đề xuất
 
 - **Việc:** luật thuần (chỉ `Platform.Core`): bàn 90 ô như dây, quân úp (mã 8) đi theo loại quân gốc của ô, thế xếp quân úp xáo Fisher–Yates trên
