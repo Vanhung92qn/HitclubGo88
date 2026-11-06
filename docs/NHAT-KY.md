@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Poker AOF (gid 426): bước D — host cc30 (phiên, người lái, người kể, khung hiệu)
+
+- **Tầng dây** `Platform.Protocol/Poker/Aof/PokerAofWire.cs`: tên sự kiện / lệnh / pha (`wse`…`cse`) / `ac` / mã lỗi đúng từng ký tự của client;
+  `WireCard` (mã họ `(mặt−1)×4+chất` ⇒ chỉ số ảnh client `chất×13+(mặt−1)`, ♥0 ♦1 ♣2 ♠3), `Strength` (`HandCategory` ⇒ 2…11), `TableId`
+  (`"7985"`+6 số), `GroupId` (`"21"`…`"48"`).
+- **Host** `Platform.GameHost/Games/Poker/Aof/`: `PokerAofView` (góc nhìn một socket từ ảnh chụp bàn — **lọc lá úp ở đây**: `mhc` chỉ ghế mình;
+  `ohc` lá thật chỉ ghế còn bài từ pha 5 khi so bài, còn lại `-1|-1`; `cc` từ pha 6), `PokerAofFrames` (trạng thái đầy đủ cho `jt`/`qjt`/`msp`/
+  `jg`; **khung hiệu**: chỗ ngồi `psi`/`sd`/`so`/`sr` trong pha client đang ở, nước đi mới mỗi nước một `ptu` có `pai` — gửi **trước** khung pha
+  5 —, mỗi pha chưa thấy một khung mang tên pha, rút tiền `pcod`, `ac` đổi), `PokerAofNarrator` + watch (khung trả lời lệnh = khung hiệu về
+  chính lệnh đó, đổi tên sự kiện + `cId`; người mất ghế không tự rời ⇒ `ep 0045/0019`), `PokerAofDriver` (lease 426: đóng lượt, hết giờ,
+  quyết toán, pha 8 tự rút + rời đã đăng ký, giữa hai ván: kết thúc ghế đến hạn, nạp thêm, chia; dọn bàn trống), `PokerAofSession` (sảnh,
+  bàn theo nhóm / chơi ngay / theo id — tự ngồi Q7, `glt`, rời ⇒ `0017` khi trong ván rồi đăng ký rời, ngồi/đứng/quay lại/ngồi ngoài, tất tay/
+  bỏ, rút/tự rút, `pi`, chat bàn), `PokerAofHosting` (đăng ký trước `AddCc30`; `Program.cs` thêm một dòng).
+- **Kho** thêm `PokerTableStore.Read.cs`: ảnh chụp bàn RepeatableRead, `seq`, cái nhìn các bàn cho người lái, ghế đến hạn kết thúc, đóng bàn
+  trống (giữ bàn cũ nhất mỗi nhóm), lý do rời, thống kê người chơi cho `pi`.
+- **Kiểm:** `PokerAofGatewayTests` (host thật + socket cc30 thật + PG): sảnh 16 nhóm, hai người vào nhóm `"21"` cùng một bàn (mua 4.000),
+  `ise`→`dpse`→`pse`, cả hai tất tay (`pai` có `cId`), `sse` lật bài người kia, `sre` 5 lá, quyết toán: Σ ví bàn = 8.000 − phế, `fsr` khớp ví bàn;
+  🔴 mọi khung trước `sse` chỉ có `-1|-1` cho bài người kia và không có `cc`. `PokerAofWireTests` 21 (52 lá hai chiều, sức bài, id).
+- **Đột biến (1, đỏ rồi khôi phục bằng git):** lật bài người khác từ pha 3 ⇒ bài cổng đỏ.
+
+---
+
 ## 2026-11-07 — Poker AOF (gid 426): bước C — `V310` + kho tiền `PokerTableStore` trên PostgreSQL thật
 
 - **Lược đồ** `V310_pokeraof.sql` (EF `20261107100000_PokerAof`): `game.poker_level` (16 mức gid 426: 8 `minAmount` × bàn 2/4, mù
