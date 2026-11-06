@@ -7,7 +7,7 @@ Làn: worktree `H:/game-chan`, nhánh `game/chan` (cắt từ `origin/main` `d46
 ## Mục lục
 1. Phạm vi · 2. Kiến trúc (A/B) · 3. Tên và chỗ đặt mã · 4. Luật thuần `Games.Chan` · 5. Tiền · 6. Lược đồ DB ·
 7. Cắm cổng cc30 · 8. Bàn, sảnh, chủ bàn, rời ván · 9. 🔴 Lá úp · 10. Bot · 11. Admin, can thiệp, đối soát, nén ·
-12. Kế hoạch từng bước · 13. Câu hỏi cho chủ dự án · 14. Tệp dùng chung sẽ chạm
+12. Kế hoạch từng bước · 13. Câu hỏi cho chủ dự án · 14. Tệp dùng chung sẽ chạm · 15. Bước 11 — can thiệp + trang admin (TRÌNH DUYỆT)
 
 ---
 
@@ -224,7 +224,7 @@ thật (như bot game bài). Không làm não cao hơn trong đợt này.
 - **Nén P7b**: ván đã kết cũ nén theo khuôn các game cc30 (hàm từ V281).
 - **Lịch sử hồ sơ** (`HistoryRounds`/`HistoryWords`): một dòng mỗi ván, mã hai chữ mới (đề xuất `CN`, chưa trùng — kiểm lúc code).
 - **Admin + can thiệp** (bước cuối): trang "Chắn" chỉ đọc (bàn, ván, lịch sử, phát lại từ `chan_move`) + cần gạt chia bài theo khuôn
-  `THIET-KE-CAN-THIEP-GAME-BAI.md` (bias theo nhãn, set bài một ván: Thiên Ù / bài mạnh / bài yếu) — chi tiết trình sau.
+  `THIET-KE-CAN-THIEP-GAME-BAI.md` (bias theo nhãn, set bài một ván: Thiên Ù / bài mạnh / bài yếu) — chi tiết: **§15** (trình duyệt).
 
 ## 12. Kế hoạch từng bước
 Mỗi bước: test chạy tuần tự (`-parallel none`), chỉ lớp test của bước; đột biến chỉ ở mã tiền/lá úp mới (≤ 12 cả làn). Xong mỗi bước:
@@ -274,3 +274,87 @@ CLAUDE.md (thuật ngữ) · `backend/Dockerfile` (+`python -B tools/test_servic
 account_kind) · `GameStatusCoverageTests` · `LiveMigrationTests` · `LedgerCompactionTests`/`CompactionWorld` · `RoundReconciliationTests` ·
 `DependencyRulesTests`/`GameRulesPurityTests` · `docs/README.md` · `docs/NHAT-KY.md`. Cổng `Games/Cc30/` (Cc30Session/Sockets/Tokens): **không
 định chạm**; nếu buộc phải chạm sẽ báo trước.
+
+## 15. Bước 11 — can thiệp + trang admin (🟡 TRÌNH DUYỆT 2026-11-07)
+
+Hợp lệ theo `TINH-NANG-CHO-PHEP.md` (Q14 đã duyệt khuôn game bài). Mọi cần gạt chỉ chạy khi **đăng ký đóng** (cổng lab ở C#, như mọi game:
+host — đăng ký mở ⇒ mọi ván rút thường, lệnh nằm chờ; admin — từ chối đặt cần gạt, ghi audit `…refused`; huỷ lệnh / đặt về 0 luôn được).
+
+### 15.1 Sự thật kỹ thuật quyết định cách làm
+- **Không ai thấy một lá nào trước lúc lật cái.** Bộ bài xáo lúc bắt đầu (`chan_round.deck`), nhưng pha bốc cái chỉ cho thấy các chồng úp;
+  lá đầu tiên lộ ra là lá lật cái, cùng lúc chia (`Round.Deal`, sau nước `flip`). Lúc đó đã biết người bốc chọn **nhóm nọc** và **nhóm lật**
+  ⇒ chọn lại 100 lá **ngay tại nước lật** là vô hình với mọi người — kể cả lá lật (nó quyết ai cầm cái).
+- **Chắn ù gần như chỉ bằng lá nọc** (Q16: không ù trên lá đánh; chỉ chíu ù). Kết cục ván do **thứ tự nọc** quyết nhiều hơn bài chia ⇒
+  cần gạt "thắng / thua" thật sự phải nằm ở **lá bốc**, không chỉ ở lúc chia (khác Liêng / Mậu Binh, giống Tiến Lên ở chỗ bài chia chỉ nghiêng).
+- Nọc úp, client chỉ biết **số lá**; lá bốc chỉ lộ khi bốc ⇒ bốc lá thứ i thay vì lá đầu là vô hình. Lá **cuối** nọc không bao giờ được
+  bốc (nọc còn 1 lá ⇒ hoà) — cần gạt không được đụng nó.
+
+### 15.2 Cách làm — không sửa sổ nước, không sửa `deck`
+- **Lúc lật cái** (nước `flip` của người hoặc của máy, trong cùng giao dịch, ván đã khoá): đọc cần gạt, nếu có thì ghi **một dòng**
+  `game.chan_steer` (khoá chính `round_id`): bộ bài **đã chia** (100 lá), chính sách nọc, cần gạt nào, người đích, lệnh nào. `chan_round.deck`
+  giữ nguyên = bộ **đã rút** (để đối chiếu). Phát lại = `Round.Start` với bộ đã chia + chính sách — tương đương vì trước lật không gì lộ.
+- **Chính sách nọc** (`StockPolicy`: ghế được **nuôi** / ghế bị **chặn**) là một phần của `RoundSetup`, **tất định** (không RNG): mỗi lần
+  bốc, luật thuần chọn lá thứ i của nọc (bỏ lá cuối) — (1) lá đầu tiên mà một ghế được nuôi ù được và không ghế bị chặn nào ù được; không có
+  thì (2) lá đầu tiên không ghế bị chặn nào ù được; không có thì lá đầu. "Ù được" = **đúng** phép kiểm luật đang dùng để mời ù (`HandShape.IsWin`,
+  ghế không bị báo). Vì tất định, phát lại từ sổ nước ra đúng từng lá — đối soát "quyết toán lại từ bài" vẫn đúng, không thêm loại nước nào.
+- Bộ bài đã chia chọn trong **64 cách chia ứng viên** (mỗi cách một lần xáo mật mã, giữ nguyên nhóm nọc / nhóm lật người bốc đã chọn) theo
+  **sức bài** = số cặp ghép được nhiều nhất của tay vừa chia (ưu tiên chắn), như khuôn game bài; riêng Thiên Ù thì **dựng** (§15.3).
+
+### 15.3 Các cần gạt (đề xuất — **Q17–Q19**)
+| Cần gạt | Ở đâu | Làm gì |
+|---|---|---|
+| **Bias chia bài theo nhãn** (thanh % mỗi game, hạng TEST 3 · BOT 2 · VIP 0 · còn lại 0, sửa được) | lúc lật | rút mật mã 0–99 `< %` ⇒ chọn trong 64 cách chia cách xếp sức bài các ghế khớp thứ hạng nhãn nhất; không có hai hạng khác nhau thì thôi |
+| **Lệnh một người, một ván** (mỗi người ≤ 1 lệnh chờ; áp ở ván kế có người đó, lệnh cũ nhất trước, một lệnh mỗi ván) | | |
+| — **Thiên Ù** | lúc lật | người đó **cầm cái** (chọn lá lật có hàng đếm tới đúng ghế), 20 lá **dựng** thành tròn bài ≥ 6 chắn (kiểm lại bằng `HandShape`); bấm Ù là thắng (bot luôn bấm; người bấm "Bỏ Ù" thì ván chơi tiếp bình thường) |
+| — **Ù sớm** | lúc lật + nọc | bài mạnh nhất trong 64 cách; nọc **nuôi** người đó, **chặn** mọi ghế khác ⇒ ngay khi người đó chờ ù, lần bốc kế tiếp (của bất kỳ ai) ra lá người đó ù; ghế khác không ù được bằng nọc |
+| — **Không ù** | lúc lật + nọc | bài yếu nhất trong 64 cách; nọc **chặn** người đó (lá ù của người đó bị bốc muộn nhất có thể) |
+| **Auto thua %** (trang "Auto thua" chung, thêm 408, mặc định 0 %) | lúc lật + nọc | chỉ ván có **cả bot và người**: rút mật mã `< %` ⇒ nọc nuôi mọi bot, chặn mọi người thật (không có nhà cái: người "thua" là thua bot; ván toàn người thì auto thua chỉ làm ván hoà nên không áp) |
+
+Thứ tự ưu tiên trong một ván: lệnh một người > auto thua > bias. Kết quả lệnh ("đạt" / "không đạt") tính từ kết cục ván: Thiên Ù đạt khi người
+đó thắng bằng Thiên Ù; Ù sớm đạt khi người đó ù; Không ù đạt khi người đó không ù.
+
+**Không làm** (nói rõ để duyệt): đổi bài **giữa ván** ngoài chính sách nọc (vd. đổi tay đang cầm), bot "nhìn bài" (Siêu cao thủ), cần gạt
+chíu, nhả ván cho người (`Give`) — đề xuất riêng nếu cần.
+
+### 15.4 Lưu trữ (`V322_chan_levers.sql`, EF `20261107112000_ChanLevers`)
+- `game.chan_settings` (một dòng 408): `bias_percent` 0–100 (0), `rank_test/bot/vip/user` 0–4 (3/2/0/0), `bots` (bật/tắt bot — thay cấu hình
+  `Chan:Bots:Enabled`, **Q21**), `updated_by/at`. `backoffice_app` ghi thẳng (như V093 / AOF).
+- `game.chan_hand_order`: lệnh một người (`player_id`, `kind` 1 Thiên Ù · 2 Ù sớm · 3 Không ù, `status` 0 chờ · 1 đã áp · 2 đã huỷ,
+  `round_id` khi áp, `created_by/at`); một lệnh chờ mỗi người (chỉ mục duy nhất từng phần); trigger **chỉ khẳng định**: lệnh đi một lần từ "chờ",
+  điều đã đặt không đổi. `backoffice_app` thêm / huỷ; host đánh dấu "đã áp" trong giao dịch lật (dòng lệnh `FOR UPDATE` — huỷ thì chờ ván).
+- `game.chan_steer` (ở trên): `round_id` PK/FK, `lever` (1 bias · 2 Thiên Ù · 3 Ù sớm · 4 Không ù · 5 auto thua), `order_id`, `target_player`,
+  `deck smallint[100]` (CHECK: hoán vị của 0..99), `fed`/`starved smallint[]` (vị trí ghế), `at`. Chèn một lần (không UPDATE/DELETE);
+  P7b xoá cùng ván như `chan_move` (nhánh Chắn của hàm nén V321 — chưa lên prod — thêm `chan_steer`).
+- Auto thua: dòng 408 trong `game.result_control` (V044/V045, đã có).
+- Hàm đọc `game.chan_admin_table(since)` và `game.chan_admin_round(round_id)` — `SECURITY DEFINER` thuộc `admin_board_reader` (V140), trả
+  **mọi lá** (chỉ admin). Không cần hàm `result_setter`: không lệnh nào phải đọc ván để đặt.
+
+### 15.5 Trang admin "Chỉnh cầu → Chắn" (`Chan.tsx`, khuôn `PokerAof.tsx`)
+- **Hôm nay** (ngày nghiệp vụ): số ván, ván ù / hoà, phế, người ± , bot ±, ván bị chỉnh (theo cần gạt).
+- **Cần gạt**: bias % + 4 hạng; auto thua % (liên kết trang chung); bot bật/tắt; form lệnh một người (chọn người đang ngồi hoặc gõ id, chọn
+  loại) + danh sách lệnh chờ (huỷ được) + 20 lệnh gần nhất với đạt / không đạt.
+- **Bàn đang mở**: luật, tiền bàn, mã bàn riêng; ghế (tên, nhãn, ví / tiền giữ, sẵn sàng); ván đang chơi với **mọi lá**: tay từng ghế, bài đã
+  hạ, cửa trì, **nọc theo thứ tự** (đánh dấu lá chính sách nọc sẽ bốc kế tiếp), lượt ai, pha, cần gạt của ván.
+- **60 ván gần nhất**: số ván `#`, bàn, người ù + cước xướng + điểm (hoặc hoà), net từng ghế, phế, cần gạt; bấm một ván ⇒ **chi tiết**: bài chia
+  từng ghế, nhật ký nước **bằng chữ** ("Ghế 2 bốc Tam Vạn — dưới", "Ghế 1 ăn …", máy đánh hộ…), kết quả. Không làm phát lại bằng hình (**Q22**).
+
+### 15.6 Kế hoạch bước 11 (mỗi bước: test tuần tự, chỉ lớp của bước; đột biến còn 2 / 12)
+| # | Việc | Verify (hiện vật) |
+|---|---|---|
+| 11.0 | Gộp `origin/main` vào `game/chan` (lấy khuôn AOF, tránh xung đột trang admin về sau) | build cả solution; test làn Chắn xanh |
+| 11.1 | Luật thuần: `DealSteering` (bias, mạnh / yếu nhất, Thiên Ù dựng), `StockPolicy` + bốc theo chính sách | hàng nghìn ván có hạt: Thiên Ù luôn hợp lệ với **mọi** lựa chọn nọc / lật (2–4 người); bộ đã chia là hoán vị; mọi sự kiện **trước** lần bốc không đổi khi có chính sách; ghế bị chặn không được mời ù bằng nọc khi còn lá khác; ghế được nuôi được mời ù ở lần bốc đầu tiên sau khi chờ (nếu nọc có lá đó). **Đột biến (11)**: chính sách được bốc lá cuối nọc ⇒ đỏ |
+| 11.2 | `V322` + móc vào `MoveAsync` / `TickAsync` (nước lật) + phát lại đọc `chan_steer` + đối soát | **PG thật**: lệnh áp đúng một lần và chỉ khi lab đóng; auto thua 100 % với một bot: qua N ván người không ù bằng nọc; "quyết toán lại từ bài" khớp ván bị chỉnh; bảng đọc được bằng `backoffice_app`, không bằng `platform_app`. **Đột biến (12)**: bỏ cổng lab ở host ⇒ đỏ |
+| 11.3 | `ChanAdmin` + endpoint + `Chan.tsx` + mục 408 ở trang Auto thua | `AdminDefinerTests` (+2 hàm), `LiveMigrationTests`; gọi endpoint thật |
+| 11.4 | Client thật + trang admin thật (`e2e/chan-local.mjs` với `E2E_ADMIN=1`): admin đặt **Thiên Ù** cho người A trên trang ⇒ A thấy nút Ù ngay lúc chia, bấm Ù, kết quả + sổ đúng; trang hiện ván với cần gạt "Thiên Ù — đạt" | ảnh chụp + DB |
+| 11.5 | `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, phần admin trong `HUONG-DAN-THU-CHAN.md`, commit, đẩy `origin game/chan` | |
+
+### 15.7 Câu hỏi (duyệt "theo đề xuất" là đủ)
+| # | Câu hỏi | Đề xuất | Khác |
+|---|---|---|---|
+| Q17 | Cần gạt gồm những gì? | **Bias theo nhãn + lệnh một người (Thiên Ù / Ù sớm / Không ù) + auto thua %** (§15.3) | Chỉ cần gạt lúc chia như game bài khác (bias + set bài mạnh / yếu nhất) — yếu hơn nhiều vì Chắn ù bằng lá nọc |
+| Q18 | Lệnh một người có mấy loại? | **3 loại** theo kết cục: Thiên Ù · Ù sớm · Không ù | Thêm "bài mạnh nhất" / "bài yếu nhất" chỉ ở lúc chia (5 loại) |
+| Q19 | "Ù sớm" có chặn ghế khác ù bằng nọc trong ván đó không? | **Có** (người được lệnh gần như chắc ù trước) | Chỉ đưa lá lên, ghế khác vẫn ù được nếu tới trước |
+| Q20 | Auto thua: chỉ ván có cả bot và người; dùng trang "Auto thua" chung; mặc định 0 %? | **Đồng ý** | Không làm auto thua (bias BOT trước người là đủ) |
+| Q21 | Công tắc bot Chắn: đưa lên trang admin (DB), mặc định? | **Lên trang, mặc định BẬT** (như Q13 đã duyệt; công tắc game 408 vẫn đóng tới khi chủ mở) | Mặc định TẮT, chủ bật khi muốn |
+| Q22 | Chi tiết ván: nhật ký nước bằng chữ (không phát lại bằng hình)? | **Đồng ý** | Phát lại từng bước bằng hình bàn (thêm việc lớn) |
+| Q23 | Bias mặc định 0 %, hạng TEST 3 · BOT 2 · VIP 0 · còn lại 0 (như game bài)? | **Đồng ý** | |
