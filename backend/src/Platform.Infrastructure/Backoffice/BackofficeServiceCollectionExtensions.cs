@@ -47,6 +47,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<SicboResultAdmin>();
         services.AddSingleton<XiDachResultAdmin>();
         services.AddSingleton<PokerAofAdmin>();
+        services.AddSingleton<ChanAdmin>();
         return services;
     }
 }

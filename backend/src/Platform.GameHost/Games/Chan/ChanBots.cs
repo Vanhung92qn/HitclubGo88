@@ -29,6 +29,7 @@ internal sealed partial class ChanBots(
     public const int ThinkMostMs = 2_500;
 
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan SwitchEvery = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ReserveEvery = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan TouchEvery = TimeSpan.FromSeconds(10);
 
@@ -39,8 +40,14 @@ internal sealed partial class ChanBots(
     private long _lookDue;
     private long _reserveDue;
     private long _touchDue;
+    private long _switchDue;
+    private bool _switchOn;
 
-    /// <summary>Whether the bots play (configuration <c>Chan:Bots:Enabled</c>, on unless set off).</summary>
+    /// <summary>
+    /// Whether the host lets the bots play at all (configuration <c>Chan:Bots:Enabled</c>, on unless set off). The admin page's switch
+    /// (<c>game.chan_settings.bots</c>, V322, owner decision Q21) is read every few seconds on top: off, no bot sits down, the bots at a
+    /// waiting table leave it, and a bot in a round plays it to its end.
+    /// </summary>
     public bool Enabled => configuration.GetValue("Chan:Bots:Enabled", true);
 
     /// <summary>One look at the tables, at most once a <see cref="LookEvery"/>; true when something was written.</summary>
@@ -52,6 +59,12 @@ internal sealed partial class ChanBots(
         }
 
         _lookDue = time.GetTimestamp() + Ticks(LookEvery);
+        if (time.GetTimestamp() >= _switchDue)
+        {
+            _switchDue = time.GetTimestamp() + Ticks(SwitchEvery);
+            _switchOn = await store.ReadBotsOnAsync(stop);
+        }
+
         if (time.GetTimestamp() >= _reserveDue)
         {
             _reserveDue = time.GetTimestamp() + Ticks(ReserveEvery);
@@ -122,8 +135,8 @@ internal sealed partial class ChanBots(
             return false;
         }
 
-        // The table waits. No person: its bots go. A person alone long enough: a bot sits down.
-        if (people == 0)
+        // The table waits. No person (or the bots switched off): its bots go. A person alone long enough: a bot sits down.
+        if (people == 0 || !_switchOn)
         {
             var left = false;
             foreach (var bot in bots)

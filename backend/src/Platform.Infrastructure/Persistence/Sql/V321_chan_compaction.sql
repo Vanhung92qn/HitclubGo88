@@ -10,8 +10,9 @@
 --   * report.round_positions: a seat's position of a settled (2) or voided (3) round - staked its hold, won less lost its net (after
 --     its rake), the rake and the table's stake as the card games'.
 --   * ledger.compactable_rounds, ledger.overdue_rounds: rounds settled or voided, each game's newest kept.
---   * ledger.compact_rounds: kind 28 asked; escrow kind 70; a hold, a settlement or a void only; the round's moves and seats, and the
---     round itself, counted, recorded in rows_deleted and deleted - moves and seats first, then the round - exactly as counted, or LDG08.
+--   * ledger.compact_rounds: kind 28 asked; escrow kind 70; a hold, a settlement or a void only; the round's moves, seats and steer
+--     (game.chan_steer, V322: a lever's deck and stock policy - created after this file, read only when a batch runs), and the round
+--     itself, counted, recorded in rows_deleted and deleted - moves, seats and steer first, then the round - exactly as counted, or LDG08.
 --   * ledger.sweep_orphan_escrows: an escrow of kind 70 whose round was never written (a hold refused under its lock) goes, empty.
 -- Owners and grants stay: CREATE OR REPLACE keeps them. ledger.compaction_batch takes kind 28 beside the others. A later migration
 -- that replaces these must start from THESE definitions; a lane merged beside this one rebuilds the chain on the newest (whoever
@@ -967,6 +968,7 @@ BEGIN
     ELSIF p_reference_kind = 28 THEN
         SELECT jsonb_build_object(
                    'game.chan_move',       (SELECT count(*) FROM game.chan_move AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.chan_steer',      (SELECT count(*) FROM game.chan_steer AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.chan_round_seat', (SELECT count(*) FROM game.chan_round_seat AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.chan_round',      asked)
           INTO game_rows;
@@ -1071,7 +1073,7 @@ BEGIN
                          WHEN 'game.xeng_bet' THEN 1 WHEN 'game.xeng_round_gate' THEN 2 WHEN 'game.xeng_round_player' THEN 3
                          WHEN 'game.sunrong_bet' THEN 1 WHEN 'game.sunrong_round_gate' THEN 2 WHEN 'game.sunrong_round_player' THEN 3
                          WHEN 'game.xidach_bet' THEN 1 WHEN 'game.xidach_guest_bet' THEN 1 WHEN 'game.xidach_move' THEN 1 WHEN 'game.xidach_hand' THEN 1 WHEN 'game.xidach_round_player' THEN 2
-                         WHEN 'game.chan_move' THEN 1 WHEN 'game.chan_round_seat' THEN 1
+                         WHEN 'game.chan_move' THEN 1 WHEN 'game.chan_round_seat' THEN 1 WHEN 'game.chan_steer' THEN 1
                          WHEN 'game.qilin_bet' THEN 1 WHEN 'game.qilin_round_gate' THEN 2 WHEN 'game.qilin_round_player' THEN 3
                          WHEN 'game.keno_bet' THEN 1 WHEN 'game.keno_ticket' THEN 2 WHEN 'game.keno_round_gate' THEN 3 WHEN 'game.keno_round_player' THEN 4
                          WHEN 'game.lode_ticket' THEN 1

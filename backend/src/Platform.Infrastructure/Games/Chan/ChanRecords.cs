@@ -91,6 +91,9 @@ public sealed record ChanRoundRead(
     /// <summary>The round as it started, before any move.</summary>
     public required Round Opening { get; init; }
 
+    /// <summary>The lever that played at the round's flip, if one did: the round replays from its deck and stock policy.</summary>
+    public ChanSteer? Steer { get; init; }
+
     /// <summary>What each move did, in the order of <see cref="Moves"/>: the narrators tell it moment by moment.</summary>
     public required IReadOnlyList<RoundChange> Changes { get; init; }
 
@@ -103,6 +106,32 @@ public sealed record ChanRoundRead(
     /// <summary>The result phases are over (or the round was voided): the table waits again, a next round may start.</summary>
     public bool ResultsOverAt(long nowMs) => Status == Voided || (Status == Settled && EndedMs + ChanClock.Results <= nowMs);
 }
+
+/// <summary>The lever that played on a round, at its flip (<c>game.chan_steer.lever</c>, V322; docs/THIET-KE-CHAN.md §15.3).</summary>
+public enum ChanLever : short
+{
+    Bias = 1,
+    HeavenWin = 2,
+    WinEarly = 3,
+    NeverWin = 4,
+    AutoLose = 5,
+}
+
+/// <summary>What a player's order asks of its next round (<c>game.chan_hand_order.kind</c>, V322).</summary>
+public enum ChanOrderKind : short
+{
+    /// <summary>Thiên Ù: it deals, its twenty cards win as dealt.</summary>
+    HeavenWin = 1,
+
+    /// <summary>The strongest hand; the stock feeds it and starves every other seat.</summary>
+    WinEarly = 2,
+
+    /// <summary>The weakest hand; the stock starves it.</summary>
+    NeverWin = 3,
+}
+
+/// <summary>What a lever chose at a round's flip (<c>game.chan_steer</c>): the deck dealt and the stock policy; for an order, which and whose.</summary>
+public sealed record ChanSteer(ChanLever Lever, long? OrderId, long? TargetPlayer, ImmutableArray<Card> Deck, StockPolicy Policy);
 
 /// <summary>A table read back: what it is, who sits, its live round (or its last one, for the result phases), and the database clock.</summary>
 public sealed record ChanTableRead(ChanTableRow Table, IReadOnlyList<ChanSeatRow> Seats, ChanRoundRead? Round, DateTimeOffset Clock)

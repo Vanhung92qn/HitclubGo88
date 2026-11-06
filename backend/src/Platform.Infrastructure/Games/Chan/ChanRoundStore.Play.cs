@@ -207,7 +207,7 @@ public sealed partial class ChanRoundStore
                 var moves = read.Moves.Count;
                 if (round.NextDeadline <= now)
                 {
-                    var ticked = Round.Elapse(round, now);
+                    var ticked = await StepAsync(sql, read, round, current => Round.Elapse(current, now), token).ConfigureAwait(false);
                     if (!ticked.Events.IsEmpty)
                     {
                         await AppendAsync(sql, roundId, ++moves, ChanMoveRow.ByClock, null, null, null, null, now, token).ConfigureAwait(false);
@@ -215,7 +215,7 @@ public sealed partial class ChanRoundStore
                     }
                 }
 
-                var step = Round.Apply(round, place, move, now);
+                var step = await StepAsync(sql, read, round, current => Round.Apply(current, place, move, now), token).ConfigureAwait(false);
                 if (step.Accepted)
                 {
                     await AppendAsync(sql, roundId, ++moves, ChanMoveRow.ByPlayer, (short)place, playerId, commandId, MoveText.Format(move), now, token).ConfigureAwait(false);
@@ -256,7 +256,7 @@ public sealed partial class ChanRoundStore
                     return (false, false);
                 }
 
-                var ticked = Round.Elapse(read.Round, now);
+                var ticked = await StepAsync(sql, read, read.Round, current => Round.Elapse(current, now), token).ConfigureAwait(false);
                 if (ticked.Events.IsEmpty)
                 {
                     return (false, false);
@@ -565,12 +565,15 @@ public sealed partial class ChanRoundStore
         DateTimeOffset startedAt;
         DateTimeOffset? endedAt;
         long[]? nets, rakes;
+        ChanSteer? steer;
         await using (var read = sql(
             """
             SELECT r.table_id, r.gn, r.status, r.rule, r.den_lang, r.stake, r.most_points, r.rake_bp, r.cap, r.player_ids, r.holds, r.drawer,
                    r.streaks, r.deck, r.started_at, r.started_ms, r.ended_at, r.nets, r.rakes,
-                   ARRAY(SELECT s.seat_no FROM game.chan_round_seat AS s WHERE s.round_id = r.id ORDER BY s.place)
+                   ARRAY(SELECT s.seat_no FROM game.chan_round_seat AS s WHERE s.round_id = r.id ORDER BY s.place),
+                   st.lever, st.order_id, st.target_player, st.deck, st.fed, st.starved
               FROM game.chan_round AS r
+              LEFT JOIN game.chan_steer AS st ON st.round_id = r.id
              WHERE r.id = $1
             """))
         {
@@ -601,6 +604,7 @@ public sealed partial class ChanRoundStore
             nets = reader.IsDBNull(17) ? null : reader.GetFieldValue<long[]>(17);
             rakes = reader.IsDBNull(18) ? null : reader.GetFieldValue<long[]>(18);
             seatNos = reader.GetFieldValue<short[]>(19);
+            steer = reader.IsDBNull(20) ? null : SteerOf(reader, 20);
         }
 
         var moves = new List<ChanMoveRow>();
@@ -616,7 +620,7 @@ public sealed partial class ChanRoundStore
             }
         }
 
-        var setup = new RoundSetup(players.Length, [.. deck.Select(id => new Card(id))], drawer, [.. streaks], (WinRule)rule);
+        var setup = SetupOf(players.Length, deck, drawer, streaks, (WinRule)rule, steer);
         var (opening, changes) = Replay(roundId, setup, startedMs, moves);
         var terms = new TableTerms(stake, mostPoints, denLang == 1, (WinRule)rule, rakeBp);
         return new ChanRoundRead(
@@ -625,7 +629,36 @@ public sealed partial class ChanRoundStore
         {
             Opening = opening,
             Changes = changes,
+            Steer = steer,
         };
+    }
+
+    /// <summary>
+    /// A round's setup as it replays: the deck drawn at its start, or — a lever having played at its flip — the deck dealt and the stock
+    /// policy chosen there (<c>game.chan_steer</c>). Nobody saw a card before the flip, so starting from them replays what everyone saw.
+    /// </summary>
+    public static RoundSetup SetupOf(int seats, short[] deck, short drawer, bool[] streaks, WinRule rule, ChanSteer? steer)
+    {
+        ArgumentNullException.ThrowIfNull(deck);
+        ArgumentNullException.ThrowIfNull(streaks);
+        return new RoundSetup(seats, steer?.Deck ?? [.. deck.Select(id => new Card(id))], drawer, [.. streaks], rule)
+        {
+            Policy = steer?.Policy ?? StockPolicy.None,
+        };
+    }
+
+    /// <summary>A <c>game.chan_steer</c> row read from six columns starting at <paramref name="first"/>: lever, order, target, deck, fed, starved.</summary>
+    public static ChanSteer SteerOf(NpgsqlDataReader reader, int first)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new ChanSteer(
+            (ChanLever)reader.GetInt16(first),
+            reader.IsDBNull(first + 1) ? null : reader.GetInt64(first + 1),
+            reader.IsDBNull(first + 2) ? null : reader.GetInt64(first + 2),
+            [.. reader.GetFieldValue<short[]>(first + 3).Select(id => new Card(id))],
+            new StockPolicy(
+                [.. reader.GetFieldValue<short[]>(first + 4).Select(seat => (int)seat)],
+                [.. reader.GetFieldValue<short[]>(first + 5).Select(seat => (int)seat)]));
     }
 
     /// <summary>

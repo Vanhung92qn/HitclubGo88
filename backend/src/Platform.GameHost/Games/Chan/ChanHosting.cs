@@ -3,6 +3,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Chan;
+using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Tables;
 
@@ -23,7 +24,12 @@ internal static class ChanHosting
             .AddSingleton(provider => new ChanRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
-                GameId))
+                GameId)
+            {
+                // The admin's levers play only while the lab is closed (docs/THIET-KE-CHAN.md §15), as for every game.
+                LeversOn = () => IdentityOptions.RegistrationClosed(provider.GetRequiredService<IConfiguration>()),
+                Random = provider.GetRequiredService<global::Games.Chan.IRandomSource>(),
+            })
             .AddSingleton<global::Games.Chan.IRandomSource, global::Games.Chan.CryptoRandomSource>()
             .AddSingleton<ChanNarrator>()
             // The card bots' reserve: the card tables' own on a host that has them, read the same way here otherwise (as Trên Dưới's bots).

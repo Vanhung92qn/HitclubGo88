@@ -148,8 +148,9 @@ public sealed partial class LedgerReconciler
         await using (var command = new NpgsqlCommand(
             $$"""
             SELECT r.id, r.gn, r.rule, r.den_lang, r.stake, r.most_points, r.rake_bp, r.cap, r.player_ids, r.holds, r.drawer, r.streaks, r.deck,
-                   r.started_ms, r.nets, r.rakes
+                   r.started_ms, r.nets, r.rakes, st.lever, st.order_id, st.target_player, st.deck, st.fed, st.starved
               FROM game.chan_round AS r
+              LEFT JOIN game.chan_steer AS st ON st.round_id = r.id
              WHERE r.status = {{ChanRoundRead.Settled}} AND r.settled_at > now() - $1 * interval '1 millisecond'
              ORDER BY r.id
             """,
@@ -162,8 +163,10 @@ public sealed partial class LedgerReconciler
             {
                 var rule = (WinRule)reader.GetInt16(2);
                 var players = reader.GetFieldValue<long[]>(8);
-                var setup = new RoundSetup(
-                    players.Length, [.. reader.GetFieldValue<short[]>(12).Select(id => new Card(id))], reader.GetInt16(10), [.. reader.GetFieldValue<bool[]>(11)], rule);
+                // A steered round replays from the deck dealt and the stock policy its flip chose (V322), as the host does.
+                var setup = ChanRoundStore.SetupOf(
+                    players.Length, reader.GetFieldValue<short[]>(12), reader.GetInt16(10), reader.GetFieldValue<bool[]>(11), rule,
+                    reader.IsDBNull(16) ? null : ChanRoundStore.SteerOf(reader, 16));
                 var terms = new TableTerms(reader.GetInt64(4), reader.GetInt16(5), reader.GetInt16(3) == 1, rule, reader.GetInt16(6));
                 rounds[reader.GetInt64(0)] = (reader.GetInt64(1), setup, terms, reader.GetInt64(7), reader.GetFieldValue<long[]>(9), reader.GetInt64(13),
                     reader.GetFieldValue<long[]>(14), reader.GetFieldValue<long[]>(15), []);
