@@ -304,6 +304,18 @@ ví tới khi phiên xong, hợp đồng §11.4). Không dùng kiểu 15 (bị b
   - `lgt` ⇒ `lgtr {cId, status: "0"}` (GSS:963-967) và xoá chơi thử; `jg` cũng xoá (client vào lại game ở chế độ thật).
 - REST: `history/getHistoryUserSpins`, `…SpinDetails`, `…SpinSummary`, `jackpothistory/slot` dưới `/cc30/` (đường mới, không đụng
   `Cc30SharedRoutes`). Sảnh: nhãn hũ icon Na Tra — đọc nguồn (`jackpot/all` hay khác) và làm ở bước H.
+  *Khi làm (bước H)* — hình dây đủ ở hợp đồng §13:
+  - `Cc30SlotRest`: bốn đường cho cả họ, tìm bản theo `serviceId` (`kts_`/`ktmn_` + mã dịch vụ cho lịch sử hũ). Đọc qua
+    `Cc30SlotHistoryStore`. Danh sách = phiên **đã xong** của chính người chơi, mới nhất trước; `sessionId` = `public_id` (mã frame gọi phiên).
+  - Tóm tắt và bước dựng từ **khung trực tiếp** của từng bước (`NaTraFrames.Step` ⇒ `HistoryScroll` / `HistorySummary` /
+    `HistoryStep`): lịch sử hiện đúng điều người chơi đã thấy.
+  - Lịch sử hũ = lần nổ của **mọi người** theo các tầng `type` (mặc định mọi tầng), mới nhất trước, kèm tên hiển thị. `betIds` bỏ qua:
+    không là bet id nào của Na Tra.
+  - Thêm chỉ mục `ix_cc30_slot_step_pop` vào V280 (chưa phát hành) cho lịch sử hũ.
+  - 🔸 **Nhãn sảnh** (client không cho biết server cũ chọn hũ nào): `jackpot/all` thêm GRAND của **mỗi mức cược** của game cc30 đang mở,
+    `betting` = mức cược ⇒ icon hiện **GRAND ×1** (5.000.000 lúc đầu). Theo tiền lệ Mini Slot (một mục mỗi mức, icon hiện mức nhỏ nhất),
+    game đóng thì không có. Chủ dự án muốn GRAND ×1000 (5 tỷ) thì chỉ đổi một chỗ (`Cc30SlotPoolReader.ReadIconPoolsAsync`). Server
+    chưa có đẩy `cmd 317` ⇒ nhãn cập nhật khi sảnh nạp lại cấu hình.
 - Vá client: **không dự kiến**. Nếu phát sinh: nhánh `cc30slot/client` cắt từ `origin/main` của repo client (`064f9f2f`), worktree
   `H:\client-cc30slot`, số vá do lead cấp, ghi `VA-CLIENT.md`, không phát hành.
 

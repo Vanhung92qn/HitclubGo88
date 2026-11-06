@@ -20,6 +20,18 @@ internal interface ICc30SlotFrames
 
     /// <summary>An open session as the join's <c>&lt;userId&gt;</c> carries it: the client resumes it (GSS:877).</summary>
     JsonObject Resume(Cc30OpenSession open, string userId);
+
+    /// <summary>
+    /// The steps of a session as its history's detail lists them (<c>data.scroll</c> of getHistoryUserSpinSummary and …Details,
+    /// docs/HOP-DONG-SLOT-CC30.md §13): one entry a step, "index:mode:…", the index the one …Details is asked with.
+    /// </summary>
+    JsonArray HistoryScroll(Cc30SessionRecord session);
+
+    /// <summary>A session as its history's detail opens it (getHistoryUserSpinSummary's item).</summary>
+    JsonObject HistorySummary(Cc30SessionRecord session);
+
+    /// <summary>A step of a session as its history's detail shows it (getHistoryUserSpinDetails' item); null for an index the detail shows no step at.</summary>
+    JsonObject? HistoryStep(Cc30SessionRecord session, int index, string userId);
 }
 
 /// <summary>What every version's frames write alike.</summary>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.Slots;
 using Games.Slots.Cc30;
@@ -15,6 +16,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.Slots.NaTra;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Protocol.Cc30;
@@ -223,6 +225,131 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
         Assert.Equal("0001", await RefusedAsync(client, token, "ng", new JsonObject { ["bId"] = "11" }));
         Assert.Equal("9999", await RefusedAsync(client, token, "ng", new JsonObject { ["bId"] = "18" }));
         Assert.Equal(100, await BalanceAsync(host, player.PlayerId));
+    }
+
+    /// <summary>
+    /// The four history calls (docs/HOP-DONG-SLOT-CC30.md §13) over the real host: a player's own finished sessions newest first, a
+    /// page of them, a session's summary and steps as the detail reads them — the steps' list with both — and the jackpot history of
+    /// every player's pops of the tiers asked; another player's session is no detail of yours, and a token of no login is a 401
+    /// without a body.
+    /// </summary>
+    [Fact]
+    public async Task The_history_tells_a_players_own_sessions_their_steps_and_everyones_pops()
+    {
+        await using var host = await HostAsync(open: true);
+        var a = await host.SignUpAsync("natra007", "natrashow7");
+        var b = await host.SignUpAsync("natra008", "natrashow8");
+        var store = host.Services.GetRequiredService<Cc30SlotSessionStore>();
+        await host.OrderAsync(a.PlayerId, NaTraOrders.Nothing);
+        var plain = await SpinAsync(host, store, a, "55");
+        await host.OrderAsync(a.PlayerId, NaTraOrders.JackpotPick, tier: 1);
+        var mini = await SpinAsync(host, store, a, "35");
+        var picks = await PlayOutAsync(store, a, 0);
+        await host.OrderAsync(a.PlayerId, NaTraOrders.FreeOption);
+        var free = await SpinAsync(host, store, a, "55");
+        var fights = await PlayOutAsync(store, a, 1);
+        await host.OrderAsync(b.PlayerId, NaTraOrders.JackpotPick, tier: 4);
+        var grand = await SpinAsync(host, store, b, "55");
+        var grandPicks = await PlayOutAsync(store, b, 0);
+        using var http = host.CreateClient();
+
+        // The list: a's own, newest first, the id the frames name the session by.
+        var page = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9929&from=0&size=6"))["data"]!;
+        Assert.Equal(3, page["total"]!.GetValue<long>());
+        var rows = page["resultList"]!.AsArray().Select(row => row!.AsObject()).ToList();
+        Assert.Equal([Id(free), Id(mini), Id(plain)], rows.Select(row => row["sessionId"]!.GetValue<string>()));
+        Assert.All(rows, row => Assert.InRange(row["time"]!.GetValue<long>(), DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeMilliseconds(), DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeMilliseconds()));
+        Assert.Equal((220_000L, 0L, 0), (rows[2]["totalBetAmount"]!.GetValue<long>(), rows[2]["totalWinAmount"]!.GetValue<long>(), rows[2]["selectedOption"]!.GetValue<int>()));
+        Assert.Equal(1, rows[0]["selectedOption"]!.GetValue<int>());
+        var miniPop = picks[^1].JackpotWon + picks[^1].Boost;
+        Assert.Equal((miniPop, miniPop), (rows[1]["totalJpWinAmount"]!.GetValue<long>(), rows[1]["totalBonusWinAmount"]!.GetValue<long>()));
+        var second = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9929&from=1&size=1"))["data"]!;
+        Assert.Equal((3L, Id(mini)), (second["total"]!.GetValue<long>(), second["resultList"]![0]!["sessionId"]!.GetValue<string>()));
+        Assert.Equal([Id(grand)], (await GetAsync(http, b, "/cc30/history/getHistoryUserSpins?serviceId=9929&from=0&size=6"))["data"]!["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+
+        // The summary of Đại Chiến, and its steps' list: the paid spin, the choice, a free spin a tab.
+        var summary = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9929&psId={Id(free)}"))["data"]!;
+        var item = summary["resultList"]!.AsArray().Single()!;
+        Assert.Equal(1, item["selectedOption"]!.GetValue<int>());
+        Assert.Equal(fights.Sum(step => step.Won), item["totalFreeWinAmount"]!.GetValue<long>());
+        Assert.Equal(fights[^1].SessionWon, item["totalWinAmount"]!.GetValue<long>());
+        var scroll = summary["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToList();
+        Assert.Equal(1 + fights.Count, scroll.Count);
+        Assert.Equal(["0:normal:0:0:0:0", "1:free_option:1:0:0:0"], scroll.Take(2));
+        Assert.All(scroll.Skip(2), entry => Assert.Matches("^[0-9]+:free:1:0:0:[01]$", entry));
+
+        // A free spin as its tab shows it; the choice is no tab; the last pick of the pick that popped Xích Hỏa.
+        var step = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9929&psId={Id(free)}&from=2&size=1&scroll=true"))["data"]!;
+        var spin = step["resultList"]!.AsArray().Single()!;
+        Assert.Equal(15, spin["matrixResult"]!.AsArray().Count);
+        Assert.Equal([3, 3, 3, 3, 3], spin["matrixFormat"]!.AsArray().Select(column => column!.GetValue<int>()));
+        Assert.NotEmpty(spin["result"]!["scatter"]!.AsArray());
+        Assert.NotNull(spin["result"]!["scatter1"]!.AsArray());
+        Assert.NotNull(spin["result"]!["scatter2"]!.AsArray());
+        Assert.Equal((1, fights[1].Won), (spin["selectedOption"]!.GetValue<int>(), spin["winAmount"]!.GetValue<long>()));
+        Assert.Equal(scroll, step["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()));
+        var choice = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9929&psId={Id(free)}&from=1&size=1&scroll=true"))["data"]!;
+        Assert.Empty(choice["resultList"]!.AsArray());
+        var pick = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9929&psId={Id(mini)}&from={picks[^1].Version - 1}&size=1&scroll=true"))["data"]!["resultList"]![0]!;
+        Assert.Equal(15, pick["matrixResult"]!.AsArray().Count(cell => cell!.GetValueKind() == JsonValueKind.Number));
+        Assert.Equal(("9929_3_MINI", miniPop), (pick["latestWinJackpotInfo"]![0]!["jackpotId"]!.GetValue<string>(), pick["latestWinJackpotInfo"]![0]!["jackpotAmount"]!.GetValue<long>()));
+
+        // b's session is no detail of a's.
+        var stranger = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9929&psId={Id(grand)}"))["data"]!;
+        Assert.Equal((0, 0), (stranger["resultList"]!.AsArray().Count, stranger["scroll"]!.AsArray().Count));
+
+        // Everyone's pops of the tiers asked, newest first: b's Lam Hỏa; a's Xích Hỏa only when MINI is asked.
+        var jackpots = await GetAsync(http, a, "/cc30/jackpothistory/slot?serviceId=kts_9929&from=0&size=8&type=GRAND-MAJOR&betIds=10-20-30-40-50-60");
+        Assert.Equal(1, jackpots["total"]!.GetValue<long>());
+        var top = jackpots["data"]![0]!;
+        Assert.Equal(("natrashow8", "GRAND", 220_000L, grandPicks[^1].JackpotWon + grandPicks[^1].Boost), (top["dn"]!.GetValue<string>(), top["jpType"]!.GetValue<string>(), top["betAmt"]!.GetValue<long>(), top["jpAmt"]!.GetValue<long>()));
+        Assert.Equal(JsonValueKind.Number, top["time"]!.GetValueKind());
+        var minis = await GetAsync(http, a, "/cc30/jackpothistory/slot?serviceId=kts_9929&from=0&size=8&type=MINI&betIds=10-20-30-40-50-60");
+        Assert.Equal(("natrashow7", "MINI"), (minis["data"]![0]!["dn"]!.GetValue<string>(), minis["data"]![0]!["jpType"]!.GetValue<string>()));
+
+        // A token of no login: 401, and nothing for the client to read.
+        using var refused = new HttpRequestMessage(HttpMethod.Get, "/cc30/history/getHistoryUserSpins?serviceId=9929&from=0&size=6");
+        refused.Headers.TryAddWithoutValidation("Authorization", "no-such-token");
+        using var answer = await http.SendAsync(refused, Ct);
+        Assert.Equal((HttpStatusCode.Unauthorized, ""), (answer.StatusCode, await answer.Content.ReadAsStringAsync(Ct)));
+    }
+
+    private static string Id(Cc30SlotPlayed played) => played.PublicId.ToString("D");
+
+    private static async Task<JsonNode> GetAsync(HttpClient http, SignedIn player, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.TryAddWithoutValidation("Authorization", player.Tokens.AccessToken);
+        using var response = await http.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+    }
+
+    /// <summary>A paid spin through the host's own store, under the player's newest login: as the socket plays it.</summary>
+    private static async Task<Cc30SlotPlayed> SpinAsync(NaTraHost host, Cc30SlotSessionStore store, SignedIn player, string betId)
+    {
+        var login = await host.Db.ScalarAsync<long>($"SELECT max(id) FROM identity.login WHERE player_id = {player.PlayerId}");
+        var result = await store.SpinAsync(new Cc30SpinOrder(await store.NextSessionIdAsync(Ct), Guid.NewGuid(), NaTraGame.Gid, player.PlayerId, login, betId, NewCommand()), Ct);
+        return result.Played ?? throw new Xunit.Sdk.XunitException($"The paid spin was refused: {result.Refusal}.");
+    }
+
+    /// <summary>Every later step of the player's open session, to its end: the option given, the first closed cell of a pick.</summary>
+    private static async Task<List<Cc30SlotPlayed>> PlayOutAsync(Cc30SlotSessionStore store, SignedIn player, int option)
+    {
+        var steps = new List<Cc30SlotPlayed>();
+        while (await store.OpenSessionOfAsync(player.PlayerId, NaTraGame.Gid, Ct) is { } open)
+        {
+            var argument = open.Next switch
+            {
+                PlayCommand.FreeSpinOption => option,
+                PlayCommand.MiniGame => NaTraGame.Read(open.State).Pick!.Cells.Select((value, cell) => (value, cell)).First(entry => entry.value == 0).cell,
+                _ => 0,
+            };
+            var result = await store.AdvanceAsync(new Cc30StepOrder(NaTraGame.Gid, player.PlayerId, NewCommand(), open.Next, argument), Ct);
+            steps.Add(result.Played ?? throw new Xunit.Sdk.XunitException($"Step {open.Version + 1} was refused: {result.Refusal}."));
+        }
+
+        return steps;
     }
 
     private static async Task<JsonObject> JoinAsync(Cc30Client client, string token)

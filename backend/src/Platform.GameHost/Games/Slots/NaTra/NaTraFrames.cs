@@ -80,6 +80,134 @@ internal sealed class NaTraFrames : ICc30SlotFrames
         return frame;
     }
 
+    // ---------------------------------------------------------------------------------------------------------------------------
+    // The history's detail (docs/HOP-DONG-SLOT-CC30.md §13): N/r003/SlotBetHistoryDetail9929.ts, SlotBetSummaryHistory9929.ts and
+    // SlotBetTableHistoryDetail9929.ts read it — every step shown as the frame it was played with showed it.
+    // ---------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// SlotBetHistoryDetail9929.ts:191-207: "normal" the paid spin; "free_option" the choice, which opens no tab and starts the free
+    /// tabs' count again; "free" a free spin, its third field 1 for Đại Chiến ("Free" n) and 2 for Luyện Công ("Topup" n); "bonus" a
+    /// pick of Thiên Kiếp ("Bonus" n). The index is the step's version less one: the paid spin's is 0, every tab's at least 1, as the
+    /// detail asks for it (:89-104). The fourth and fifth fields no client class reads; the sixth is 1 on a step that popped
+    /// (SlotBetHistoryDetail.ts:249-254).
+    /// </summary>
+    public JsonArray HistoryScroll(Cc30SessionRecord session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var scroll = new JsonArray();
+        foreach (var played in session.Steps)
+        {
+            var shown = NaTraGame.ReadShown(played.Shown);
+            var (mode, option) = played.Command switch
+            {
+                PlayCommand.NormalSpin => ("normal", 0),
+                PlayCommand.FreeSpinOption => ("free_option", shown.Option),
+                PlayCommand.FreeSpin => ("free", shown.Free is not null ? 1 : 2),
+                _ => ("bonus", 0),
+            };
+            scroll.Add(string.Create(CultureInfo.InvariantCulture, $"{played.Version - 1}:{mode}:{option}:0:0:{(played.JackpotTier is null ? 0 : 1)}"));
+        }
+
+        return scroll;
+    }
+
+    /// <summary>
+    /// SlotBetSummaryHistory9929.ts:60-72: the whole win, the paid spin's, the free game's (shown as "Free" or "Topup" by the option,
+    /// a number), and each pop by its pool's key and what it paid (<c>jpInfo</c>).
+    /// </summary>
+    public JsonObject HistorySummary(Cc30SessionRecord session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        long normal = 0;
+        long free = 0;
+        var option = 0;
+        var pops = new JsonArray();
+        foreach (var played in session.Steps)
+        {
+            switch (played.Command)
+            {
+                case PlayCommand.NormalSpin:
+                    normal += played.Won;
+                    break;
+                case PlayCommand.FreeSpinOption:
+                    option = NaTraGame.ReadShown(played.Shown).Option;
+                    break;
+                case PlayCommand.FreeSpin:
+                    free += played.Won;
+                    break;
+            }
+
+            if (played.JackpotTier is { } tier)
+            {
+                pops.Add(new JsonObject { ["id"] = Cc30SlotFrame.PoolKey(ServiceId, played.BetLevel, tier), ["amt"] = played.JackpotWon + played.Boost });
+            }
+        }
+
+        return new JsonObject
+        {
+            ["totalWinAmount"] = session.Won,
+            ["totalNormalWinAmount"] = normal,
+            ["totalFreeWinAmount"] = free,
+            ["selectedOption"] = option,
+            ["jpInfo"] = pops,
+        };
+    }
+
+    /// <summary>
+    /// SlotBetTableHistoryDetail9929.ts:39-90: the grid the step showed, column by column (<c>matrixResult</c>, a pick's board for a
+    /// pick), its fires and Scatters with their coins — <c>result.scatter</c> the purple ones and a free spin's Scatters, whose sum
+    /// Nguyên Thần shows (:49-52); <c>scatter1</c> the green, <c>scatter2</c> the blue; all three always there (:45) — the step's
+    /// option (a number, 1 Đại Chiến, 2 Luyện Công), its win, and the pop it paid. The totals of the free game and of the pick are what
+    /// lets the tab show its win (:78). The choice of the free option is shown as no step: null.
+    /// </summary>
+    public JsonObject? HistoryStep(Cc30SessionRecord session, int index, string userId)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (index < 0 || index >= session.Steps.Count || session.Steps[index].Command == PlayCommand.FreeSpinOption)
+        {
+            return null;
+        }
+
+        var played = session.Steps[index];
+        var frame = Step(played, userId);
+        long free = 0;
+        long bonus = 0;
+        foreach (var step in session.Steps)
+        {
+            free += step.Command == PlayCommand.FreeSpin ? step.Won : 0;
+            bonus += step.Command == PlayCommand.MiniGame ? step.Won + step.JackpotWon + step.Boost : 0;
+        }
+
+        var item = new JsonObject
+        {
+            ["matrixResult"] = (frame["mx"] ?? frame["bMx"])!.DeepClone(),
+            // Config9929.ts NORMAL_TABLE_FORMAT; a pick's board is five columns of three too (MiniTable.ts:23-26, 76-80).
+            ["matrixFormat"] = new JsonArray(3, 3, 3, 3, 3),
+            ["result"] = new JsonObject
+            {
+                ["scatter"] = frame["s0"]?.DeepClone() ?? new JsonArray(),
+                ["scatter1"] = frame["s1"]?.DeepClone() ?? new JsonArray(),
+                ["scatter2"] = frame["s2"]?.DeepClone() ?? new JsonArray(),
+            },
+            ["selectedOption"] = played.Command == PlayCommand.FreeSpin ? frame["opt"]!.GetValue<int>() : 0,
+            ["winAmount"] = played.Won,
+            ["totalFreeWinAmount"] = free,
+            ["totalBonusWinAmount"] = bonus,
+        };
+        if (played.JackpotTier is { } tier)
+        {
+            // Shown as the pool's name and the step's win with it, a pick's alone (:79-89).
+            item["latestWinJackpotInfo"] = new JsonArray(new JsonObject
+            {
+                ["jackpotId"] = Cc30SlotFrame.PoolKey(ServiceId, played.BetLevel, tier),
+                ["jackpotAmount"] = played.JackpotWon + played.Boost,
+            });
+        }
+
+        return item;
+    }
+
     public JsonObject Resume(Cc30OpenSession open, string userId)
     {
         ArgumentNullException.ThrowIfNull(open);

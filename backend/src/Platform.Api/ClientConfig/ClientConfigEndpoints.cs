@@ -6,6 +6,7 @@ using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Slots;
+using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Persistence;
@@ -52,6 +53,8 @@ public static class ClientConfigEndpoints
                 new SunRongHistoryStore(dataSource, PublicJackpots.SunRongGameId),
                 new QilinHistoryStore(dataSource, PublicJackpots.QilinGameId));
         });
+        // The cc30 slot family's pools for its icons (Cc30SlotPoolReader.ReadIconPoolsAsync).
+        builder.Services.AddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));
         return builder;
     }
 
@@ -72,7 +75,8 @@ public static class ClientConfigEndpoints
             WriteAsync(http, CommandIs(http, "get-bid") ? replies.GetBid : replies.UnknownCommand));
 
         // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
-        app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(http, replies, jackpots, app.Services.GetRequiredService<TrenDuoiHistoryStore>()));
+        app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(
+            http, replies, jackpots, app.Services.GetRequiredService<TrenDuoiHistoryStore>(), app.Services.GetRequiredService<Cc30SlotPoolReader>()));
 
         return app;
     }
@@ -82,7 +86,7 @@ public static class ClientConfigEndpoints
     /// §10). None runs, or the pools could not be read: the empty list — code 0 either way, for any other code makes the client
     /// invent random jackpots (BEC:474-475).
     /// </summary>
-    private static async Task JackpotsAsync(HttpContext http, BootReplies replies, PublicJackpots jackpots, TrenDuoiHistoryStore trenDuoi)
+    private static async Task JackpotsAsync(HttpContext http, BootReplies replies, PublicJackpots jackpots, TrenDuoiHistoryStore trenDuoi, Cc30SlotPoolReader cc30Slots)
     {
         IReadOnlyList<JackpotPool> pools = [];
         IReadOnlyList<SlotPool> slots;
@@ -93,6 +97,8 @@ public static class ClientConfigEndpoints
 
             slots = await jackpots.Slots.ReadAsync(http.RequestAborted);
             stakes = [.. (await trenDuoi.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(TrenDuoiOptions.GameId, "206", pool.Stake, pool.Amount))];
+            // A cc30 slot: one entry a bet level, its GRAND; the client orders them by bet level (Cc30SlotPoolReader.ReadIconPoolsAsync).
+            stakes = [.. stakes, .. (await cc30Slots.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), pool.BetLevel, pool.Amount))];
         }
         catch (Exception ex) when (DatabaseErrors.IsTransient(ex))
         {

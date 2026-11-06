@@ -1,0 +1,173 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Games.Slots.Cc30;
+using Platform.Core.Identity;
+using Platform.GameHost.Games.Cc30;
+using Platform.Infrastructure.Games.Slots.Cc30;
+
+namespace Platform.GameHost.Games.Slots.Cc30;
+
+/// <summary>
+/// The cc30 slot family's history calls under the cc30 root (docs/HOP-DONG-SLOT-CC30.md §13), the same four for every version, each
+/// version's answer found by its service id — CC = cc-common/_restored_scripts: the bet history (CC/r006/SlotBetHistory.ts:81-84,
+/// CC/r007/SlotBaseHistory.ts:157-212), a session's summary and steps (CC/r006/SlotBetHistoryDetail.ts:187-243) and the jackpot
+/// history (CC/r007/SlotJackpotHistory.ts:75-114). Every call sends the raw token in Authorization and is answered as the cc30
+/// calls are (<see cref="Cc30Rest.AuthenticatedAsync"/>): 401 without a body for a token that names no live login, 503 without one
+/// for a database that could not answer — any other status with a body would run the client's success AND error paths
+/// (serviceRest.ts:104-107). A service id no version serves is answered empty.
+/// </summary>
+internal static class Cc30SlotRest
+{
+    public const string SpinsPath = Cc30Rest.Prefix + "history/getHistoryUserSpins";
+    public const string SummaryPath = Cc30Rest.Prefix + "history/getHistoryUserSpinSummary";
+    public const string DetailsPath = Cc30Rest.Prefix + "history/getHistoryUserSpinDetails";
+    public const string JackpotHistoryPath = Cc30Rest.Prefix + "jackpothistory/slot";
+
+    /// <summary>The jackpot history's service id is the version's behind a prefix: "kts_", "ktmn_" for a mini game's (SlotBaseHistory.ts:146; SlotJackpotHistory.ts:85-90).</summary>
+    private static readonly string[] JackpotPrefixes = ["kts_", "ktmn_"];
+
+    /// <summary>The furthest a page may start; past the rows a compaction keeps (30 days) there is nothing anyway.</summary>
+    private const int MostFrom = 100_000;
+
+    /// <summary>The longest page answered: the popups ask 6 and 8.</summary>
+    private const int MostSize = 50;
+
+    public static WebApplication MapCc30SlotRest(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        var rest = app.Services.GetRequiredService<Cc30RestServices>();
+        var history = app.Services.GetRequiredService<Cc30SlotHistoryStore>();
+        var games = app.Services.GetServices<ICc30Game>().OfType<Cc30SlotGame>().ToDictionary(game => game.ServiceId, StringComparer.Ordinal);
+        app.MapGet(SpinsPath, (HttpContext http) => SpinsAsync(http, rest, history, games));
+        app.MapGet(SummaryPath, (HttpContext http) => DetailAsync(http, rest, history, games, summary: true));
+        app.MapGet(DetailsPath, (HttpContext http) => DetailAsync(http, rest, history, games, summary: false));
+        app.MapGet(JackpotHistoryPath, (HttpContext http) => JackpotsAsync(http, rest, history, games));
+        return app;
+    }
+
+    /// <summary>
+    /// <c>?serviceId&amp;from&amp;size</c>, from a row offset (SlotBaseHistory.ts:157-170): the player's finished sessions of the version,
+    /// newest first, as <c>{data:{total, resultList}}</c> (:203-212). A row's session id is the one the frames name the session by; the
+    /// client shows its last eight characters and asks the detail with it (SlotBetCellHistory.ts:72-91).
+    /// </summary>
+    private static Task SpinsAsync(HttpContext http, Cc30RestServices rest, Cc30SlotHistoryStore history, Dictionary<string, Cc30SlotGame> games) =>
+        Cc30Rest.AuthenticatedAsync(http, rest, async (session, cancellationToken) =>
+        {
+            if (!games.TryGetValue(http.Request.Query["serviceId"].ToString(), out var game))
+            {
+                return new Reply<SpinsPage>(new SpinsPage(0, []));
+            }
+
+            var from = Cc30Rest.Parameter(http.Request, "from", 0, 0, MostFrom);
+            var size = Cc30Rest.Parameter(http.Request, "size", 6, 1, MostSize);
+            var page = await rest.Database.BoundedAsync(ct => history.SessionsAsync(session.PlayerId, game.Slot.GameId, from, size, ct), cancellationToken);
+            return new Reply<SpinsPage>(new SpinsPage(
+                page.Total,
+                [.. page.Lines.Select(line => new SpinRow(
+                    line.PublicId.ToString("D"),
+                    line.OpenedAt.ToUnixTimeMilliseconds(),
+                    line.TotalBet,
+                    line.Won,
+                    line.BonusWon,
+                    line.JackpotWon,
+                    line.Option))]));
+        });
+
+    /// <summary>
+    /// <c>?serviceId&amp;psId</c>, and for a step <c>&amp;from=index&amp;size=1&amp;scroll=true</c> (SlotBetHistoryDetail.ts:187-213): the
+    /// session's summary or one of its steps as <c>{data:{resultList:[item], scroll}}</c>. The steps' list rides on both: the
+    /// detail reads it from the first answer it gets, and Na Tra's reader takes no absent one (SlotBetHistoryDetail9929.ts:191). A
+    /// session not the player's, or no step there, is an empty <c>resultList</c>: "no detail" (SlotBetHistoryDetail.ts:217).
+    /// </summary>
+    private static Task DetailAsync(HttpContext http, Cc30RestServices rest, Cc30SlotHistoryStore history, Dictionary<string, Cc30SlotGame> games, bool summary) =>
+        Cc30Rest.AuthenticatedAsync(http, rest, async (session, cancellationToken) =>
+        {
+            if (!games.TryGetValue(http.Request.Query["serviceId"].ToString(), out var game)
+                || !Guid.TryParse(http.Request.Query["psId"].ToString(), out var publicId))
+            {
+                return new Reply<DetailPage>(new DetailPage([], []));
+            }
+
+            var record = await rest.Database.BoundedAsync(ct => history.SessionAsync(session.PlayerId, game.Slot.GameId, publicId, ct), cancellationToken);
+            if (record is null)
+            {
+                return new Reply<DetailPage>(new DetailPage([], []));
+            }
+
+            var item = summary
+                ? game.Frames.HistorySummary(record)
+                : game.Frames.HistoryStep(record, Cc30Rest.Parameter(http.Request, "from", -1, -1, MostFrom), session.PlayerId.ToString(CultureInfo.InvariantCulture));
+            return new Reply<DetailPage>(new DetailPage(item is null ? [] : [item], game.Frames.HistoryScroll(record)));
+        });
+
+    /// <summary>
+    /// <c>?serviceId=kts_…&amp;from&amp;size&amp;type=GRAND-MAJOR&amp;betIds=…</c> (SlotBaseHistory.ts:139-155): the version's pops of the tiers
+    /// <c>type</c> names — of every player, every bet level: what the original made of <c>betIds</c> (10 … 60, no bet of the game) the
+    /// client does not say — newest first, as <c>{total, data}</c> (:191-198; not the <c>{data:…}</c> of the others). A row is when,
+    /// whose, at what bet, the pool and boost it paid, and its tier's name (SlotJackpotCellHistory.ts:54-73).
+    /// </summary>
+    private static Task JackpotsAsync(HttpContext http, Cc30RestServices rest, Cc30SlotHistoryStore history, Dictionary<string, Cc30SlotGame> games) =>
+        Cc30Rest.AuthenticatedAsync(http, rest, async (session, cancellationToken) =>
+        {
+            var serviceId = http.Request.Query["serviceId"].ToString();
+            var prefix = JackpotPrefixes.FirstOrDefault(prefix => serviceId.StartsWith(prefix, StringComparison.Ordinal));
+            if (prefix is null || !games.TryGetValue(serviceId[prefix.Length..], out var game))
+            {
+                return new JackpotPage(0, []);
+            }
+
+            var tiers = TiersOf(http.Request.Query["type"].ToString(), game.Slot.Jackpots.Tiers);
+            if (tiers.Count == 0)
+            {
+                return new JackpotPage(0, []);
+            }
+
+            var from = Cc30Rest.Parameter(http.Request, "from", 0, 0, MostFrom);
+            var size = Cc30Rest.Parameter(http.Request, "size", 8, 1, MostSize);
+            var page = await rest.Database.BoundedAsync(ct => history.PopsAsync(game.Slot.GameId, tiers, from, size, ct), cancellationToken);
+            return new JackpotPage(
+                page.Total,
+                [.. page.Lines.Select(line => new JackpotRow(line.At.ToUnixTimeMilliseconds(), line.DisplayName, line.TotalBet, line.Amount, JackpotTiers.Name(line.Tier)))]);
+        });
+
+    /// <summary>The tiers a <c>type</c> names, dash-separated ("GRAND-MAJOR", Config9929.ts:135), of those the version runs; every one when it names none.</summary>
+    private static List<JackpotTier> TiersOf(string type, IReadOnlyList<JackpotTier> runs) =>
+        string.IsNullOrEmpty(type)
+            ? [.. runs]
+            : [.. runs.Where(tier => type.Split('-').Contains(JackpotTiers.Name(tier), StringComparer.Ordinal))];
+
+    // -------------------------------------------------------------------------------------------------------------------------------
+    // The answers' shapes: every name as the client reads it, written out (CLAUDE.md §2).
+    // -------------------------------------------------------------------------------------------------------------------------------
+
+    private sealed record SpinsPage(
+        [property: JsonPropertyName("total")] long Total,
+        [property: JsonPropertyName("resultList")] IReadOnlyList<SpinRow> ResultList);
+
+    /// <summary>SlotBetCellHistory.ts:72-74 and DotsHistory9929.ts:24-31: what a row shows and its dots (bonus, free, top-up).</summary>
+    private sealed record SpinRow(
+        [property: JsonPropertyName("sessionId")] string SessionId,
+        [property: JsonPropertyName("time")] long Time,
+        [property: JsonPropertyName("totalBetAmount")] long TotalBetAmount,
+        [property: JsonPropertyName("totalWinAmount")] long TotalWinAmount,
+        [property: JsonPropertyName("totalBonusWinAmount")] long TotalBonusWinAmount,
+        [property: JsonPropertyName("totalJpWinAmount")] long TotalJpWinAmount,
+        [property: JsonPropertyName("selectedOption")] int SelectedOption);
+
+    private sealed record DetailPage(
+        [property: JsonPropertyName("resultList")] IReadOnlyList<JsonObject> ResultList,
+        [property: JsonPropertyName("scroll")] JsonArray Scroll);
+
+    private sealed record JackpotPage(
+        [property: JsonPropertyName("total")] long Total,
+        [property: JsonPropertyName("data")] IReadOnlyList<JackpotRow> Data);
+
+    /// <summary>A time in milliseconds as a number: the cell reads it with no parseInt (SlotJackpotCellHistory.ts:54-73).</summary>
+    private sealed record JackpotRow(
+        [property: JsonPropertyName("time")] long Time,
+        [property: JsonPropertyName("dn")] string DisplayName,
+        [property: JsonPropertyName("betAmt")] long BetAmount,
+        [property: JsonPropertyName("jpAmt")] long JackpotAmount,
+        [property: JsonPropertyName("jpType")] string JackpotType);
+}

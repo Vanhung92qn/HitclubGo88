@@ -232,6 +232,8 @@ CREATE TRIGGER trg_cc30_slot_step_assert
     FOR EACH ROW EXECUTE FUNCTION game.cc30_slot_step_assert();
 
 CREATE INDEX ix_cc30_slot_step_created ON game.cc30_slot_step (created_at);
+-- A game's jackpot history in the game (jackpothistory/slot): its pops, newest first - a few rows among all the steps.
+CREATE INDEX ix_cc30_slot_step_pop ON game.cc30_slot_step (created_at DESC) WHERE jackpot_tier IS NOT NULL;
 
 -- ---------------------------------------------------------------------------------------------------
 -- An operator's levers (docs/TINH-NANG-CHO-PHEP.md; docs/THIET-KE-SLOT-CC30.md §9): written by the admin host, read in the

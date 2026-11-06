@@ -288,6 +288,42 @@ lời ⇒ 10 s rồi "lỗi hệ thống" (`recoverEvent "DIE"`). Rời chế đ
 Ô của từng dòng và màn chi tiết (`N/r003/*`) đọc đủ ở bước REST (THIET-KE plan bước H). Bốn đường **chưa có** trong backend (grep 2026-11-06)
 ⇒ không đụng `Cc30SharedRoutes`.
 
+**Đọc đủ ở bước H** (2026-11-06; CC = `cc-common/_restored_scripts`, N = `cc30-natra-9929/_restored_scripts`):
+
+- **Chung:** URL = `API_URL` (`/cc30/`) + đường, không `/` đầu (CC/r003/serviceRest.ts:96). `Authorization` = token thô; lời trả không
+  đổi khoá (không qua `mapObjectKey`) ⇒ gửi đúng tên dài dưới đây. Trạng thái khác 200 mà có thân ⇒ client chạy CẢ đường thành công
+  lẫn đường lỗi (:104-107) ⇒ lỗi trả không thân.
+- **getHistoryUserSpins** `?serviceId=9929&from=<độ lệch dòng>&size=6` (CC/r007/SlotBaseHistory.ts:157-170) ⇒
+  `{data:{total, resultList}}`. Mỗi dòng (CC/r006/SlotBetCellHistory.ts:72-91; N/r003/DotsHistory9929.ts:24-31):
+  - `sessionId`: chuỗi, client hiện 8 ký tự cuối và gửi lại làm `psId`;
+  - `time`: mili giây;
+  - `totalBetAmount`, `totalWinAmount`;
+  - `totalBonusWinAmount` / `totalJpWinAmount` > 0 ⇒ chấm thưởng;
+  - `selectedOption`: 1 chấm Free, 2 chấm Topup.
+  - `bettingLines`, `walletOption` không có tác dụng ở Na Tra.
+- **getHistoryUserSpinSummary** `?serviceId&psId` (khi mở một dòng) và **…Details** `?serviceId&psId&from=<chỉ số bước>&size=1&scroll=true`
+  (khi chọn một tab), CC/r006/SlotBetHistoryDetail.ts:187-213. Cả hai trả `{data:{resultList:[MỘT mục], scroll:[…]}}`.
+  - 🔴 **`scroll` bắt buộc**, kể cả mảng rỗng: Na Tra gọi `forEach` không kiểm null (N/r003/SlotBetHistoryDetail9929.ts:191).
+  - Mỗi mục `scroll` dạng `"chỉ số:kiểu:…"` (:191-207): `normal` (chỉ số = tab Normal); `free` với trường 3 = 1 ⇒ tab "Free" n, khác
+    ⇒ "Topup" n; `bonus` ⇒ "Bonus" n; `free_option` đặt lại bộ đếm, không tạo tab. Chỉ số của tab phải ≥ 1.
+  - Mục tóm tắt (N/r003/SlotBetSummaryHistory9929.ts:60-72): `totalWinAmount`, `totalNormalWinAmount`, `totalFreeWinAmount`,
+    `selectedOption` (SỐ, so `===`), `jpInfo:[{id ∋ "MINI"…"GRAND", amt}]`.
+  - Mục bước (N/r003/SlotBetTableHistoryDetail9929.ts:39-90):
+    - `matrixResult`: phẳng, theo cột (bước chọn ô: số của bàn chọn ô);
+    - `matrixFormat` `[3,3,3,3,3]`;
+    - `result.scatter` / `scatter1` / `scatter2`: **cả ba luôn là mảng**, mục `"vị trí;xu"`. Tab Free: tổng của `scatter` hiện trên ô `A1`.
+    - `selectedOption` (số);
+    - `winAmount`; `totalFreeWinAmount` / `totalBonusWinAmount` (điều kiện để tab hiện tiền);
+    - `latestWinJackpotInfo:[{jackpotId, jackpotAmount}]`.
+- **jackpothistory/slot** `?serviceId=kts_9929&from&size=8&type=GRAND-MAJOR&betIds=10-20-30-40-50-60` ⇒ `{total, data:[…]}`.
+  - Mỗi dòng (CC/r007/SlotJackpotCellHistory.ts:54-73): `time` (mili giây, **số** — không parseInt), `dn`, `betAmt`, `jpAmt`, `jpType`
+    (đúng "GRAND" hay "MAJOR").
+  - `type` = các tầng, nối bằng gạch ngang.
+  - `betIds` không phải bet id nào của Na Tra (bet id là "11"…"75"); server cũ dùng nó ra sao: client không cho biết.
+- **Nhãn hũ icon sảnh** (gid 421, một nhãn): `GET /api100/gameapi/public/jackpot/all` lúc nạp cấu hình sảnh, không hỏi lại. Client gom
+  theo `gameId`, xếp `betting` tăng dần, nhãn hiện số dư mục đầu (lobby BEConfigLoaderView.ts:462-519; FullScreenGameItemView.ts:174-186).
+  Đẩy socket `cmd 317` cũng được (LobbyViewController.ts:2096-2129); `cmd 10000` không cho 421.
+
 ## 14. Luật Na Tra trên ảnh (IMG 1–8)
 
 - 5×3, **243 cách thắng**; tính từ cuộn 1 liên tiếp sang phải (trừ Scatter); mỗi ký hiệu chỉ trả tổ hợp lớn nhất (IMG 1).

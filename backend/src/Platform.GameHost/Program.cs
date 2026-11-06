@@ -73,6 +73,7 @@ app.MapBaccaratRest();
 app.MapRouletteRest();
 app.MapXengRest();
 app.MapKenoRest();
+app.MapCc30SlotRest();
 
 await app.RunAsync();
 return 0;

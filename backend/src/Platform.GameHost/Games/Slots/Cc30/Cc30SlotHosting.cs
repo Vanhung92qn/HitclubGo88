@@ -25,6 +25,7 @@ internal static class Cc30SlotHosting
     public static IServiceCollection AddCc30Slots(this IServiceCollection services)
     {
         services.TryAddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));
+        services.TryAddSingleton(provider => new Cc30SlotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.TryAddSingleton(new Cc30SlotTrialRandom(new CryptoRandomSource()));
         return services

@@ -5,6 +5,39 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot cc30: Na Tra bước H (4 đường REST lịch sử trong game + nhãn hũ icon sảnh)
+
+- **Đọc client:** một agent Explore đọc toàn bộ hình dây kèm `file:dòng`; tôi tự soát lại các chỗ quyết định: dòng danh sách + chấm, tóm
+  tắt, cách tách `scroll`, mục bước, bố cục bàn chọn ô theo cột 5×3. Kết quả ghi vào hợp đồng §13 (mục "Đọc đủ ở bước H"). Đáng nhớ:
+  - `scroll` bắt buộc kể cả rỗng (Na Tra `forEach` không kiểm null).
+  - `result.scatter*` cả ba luôn là mảng; tab Free lấy tổng `scatter` hiện trên ô `A1`.
+  - `selectedOption` phải là số (so `===`).
+  - Lịch sử hũ là `{total, data}`, `time` là số mili giây.
+  - Lỗi phải không thân (có thân là client chạy cả hai đường).
+- **Tệp:**
+  - `Platform.Infrastructure/Games/Slots/Cc30/Cc30SlotHistoryStore.cs`: danh sách phiên đã xong của người chơi, một phiên kèm các bước,
+    lần nổ của game theo tầng.
+  - `Platform.GameHost/Games/Slots/Cc30/Cc30SlotRest.cs` (4 đường) và `Program.cs` (`MapCc30SlotRest`).
+  - `ICc30SlotFrames.HistoryScroll` / `HistorySummary` / `HistoryStep`, Na Tra cài trong `NaTraFrames`: mỗi mục dựng từ **khung trực
+    tiếp** của bước — lịch sử hiện đúng điều người chơi đã thấy.
+  - `Cc30SlotPoolReader.ReadIconPoolsAsync` và `Platform.Api/ClientConfig/ClientConfigEndpoints.cs` (nhãn sảnh).
+  - V280 thêm chỉ mục `ix_cc30_slot_step_pop` (V280 chưa phát hành).
+- **Nghiệp vụ:**
+  - Danh sách = phiên đã xong của chính người chơi, mới nhất trước, `sessionId` = `public_id`.
+  - Chi tiết phiên của người khác = rỗng.
+  - Lịch sử hũ = lần nổ của mọi người theo tầng `type`, kèm tên hiển thị; `betIds` bỏ qua (không là bet id nào của Na Tra).
+  - 🔸 **Nhãn sảnh:** GRAND mỗi mức cược của game đang mở ⇒ icon hiện GRAND ×1 (theo tiền lệ Mini Slot); client không cho biết server cũ
+    chọn hũ nào — chủ dự án đổi được một chỗ.
+- **Kiểm** (PG 18.6):
+  - `NaTraGatewayTests.The_history_tells_…` trên host thật: danh sách 3 phiên đúng thứ tự, đúng chấm, trang `from=1&size=1`; người khác
+    không thấy. Tóm tắt Đại Chiến: `scroll` đúng `0:normal…`, `1:free_option:1…`, `k:free:1…`. Bước free spin: 15 ô, 3 danh sách là
+    mảng, `selectedOption` 1. Bước chọn lựa: rỗng. Bước chọn ô cuối: 15 số, `latestWinJackpotInfo` `9929_3_MINI`. Lịch sử hũ
+    GRAND-MAJOR: lần nổ GRAND của người khác kèm tên; MINI chỉ khi hỏi MINI. Token sai ⇒ 401 không thân.
+  - `Cc30SlotEndpointContractTests` (Api): đóng ⇒ không mục 421; mở ⇒ 7 mục GRAND theo mức. Danh sách sảnh của Slot lớn, Trên Dưới không
+    đổi (10/10). Khung thuần 11/11.
+- **Đột biến:** plan ghi "—" cho H (đọc, không tiền); "chỉ phiên của mình" đã có bài người lạ ghim.
+- **Tiếp:** I (admin: V282, lệnh lượt kế + auto thua trên trang Mini Slot).
+
 ## 2026-11-06 — Slot cc30: Na Tra bước G (đối soát, nén P7b V281, lịch sử chơi; dấu EF dời sang `15xxxx`)
 
 - **Dấu EF dời** (chờ lead chốt; đã gửi đề xuất lần 2):
