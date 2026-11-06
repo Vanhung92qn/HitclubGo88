@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Poker AOF (gid 426): bước H — can thiệp (set bài, bias, set thắng, auto thua) + trang admin
+
+- **Luật thuần** `Games.Poker/Aof/AofSteering.cs`: `AofDealSteering` (mạnh nhất / yếu nhất trong 64 cách chia, đích danh, bias trao tay mạnh
+  nhất cho hạng cao nhất) và `AofBoardSteering` (`WonBy`: bảng để một người thắng một mình mọi nồi mình dự; `BestFor`: bảng để bot giữ nhiều
+  nhất) — không cần gạt thì đúng rút thường. 6 bài.
+- **`V313`** (EF `20261107102000_PokerAofLevers`): `poker_deal_bias`, `poker_hole_order`, `poker_winner_order` (trigger chỉ khẳng định), `poker_steer`;
+  `game.admin_order_poker_winner` (`result_setter`), `game.poker_admin_table` (`admin_board_reader`, mọi lá). Auto thua dùng chung
+  `game.result_control` (trang "Auto thua" thêm 426). `AdminDefinerTests` +2 hàm; `LiveMigrationTests` +`PokerAofLevers`.
+- **Kho** `PokerTableStore.Levers.cs` + `Hand.cs`: `LeversOn` (host gắn `IdentityOptions.RegistrationClosed`); lúc chia: lệnh set bài (dòng khoá
+  `FOR UPDATE`, áp cùng giao dịch, `steered` ghi lúc INSERT) hoặc bias; lúc đóng: lệnh set thắng (luôn "đã áp", `reached` + lý do) hoặc auto thua
+  khi người và bot cùng so bài — chỉ chọn bảng. Lệnh bị huỷ giữa chừng ⇒ giao dịch lùi, nhịp sau làm lại với điều đang có.
+- **Admin**: `PokerAofAdmin` (bảng, bias, set bài, set thắng, huỷ, cài đặt bot; cổng lab cho cần gạt; audit cùng giao dịch, savepoint cho CHECK/FK),
+  `AdminPokerAofEndpoints` (`/api/admin/games/426/poker-*`), SPA `PokerAof.tsx` + `pokeraof.css`, menu "Chỉnh cầu → Poker AOF".
+- **Test**: `PokerLeverTests` (2, PG thật) — set bài áp đúng một lần và chỉ khi lab đóng; set thắng làm tay yếu thắng; auto thua 100 % trao ván cho bot;
+  bảng đọc bằng `backoffice_app`. **Đột biến (12)** bỏ cổng admin ⇒ đỏ (`Disabled` → `Ok`); **(13)** bỏ cổng host ⇒ đỏ (lệnh bị áp khi lab mở);
+  khôi phục xanh. **Trang admin thật + client thật** `e2e/pokeraof-steer.mjs` (qua `pokeraof-local.mjs`, `E2E_ADMIN=1`): admin đăng nhập TOTP, thấy mọi
+  lá ván đang chạy đúng DB, bấm "Set thắng" cho tay yếu hơn + "Set bài" A♠ A♥ cho người kia; hai client tất tay ⇒ tay yếu thắng, lệnh đạt, lịch sử
+  ghi "Set thắng"; ván sau client người kia hiện đúng A♠ A♥ — **67/67**.
+- **Cạm bẫy**: máy tải nặng (ba trình duyệt swiftshader + năm host) làm lệnh đăng ký mất 11 s ⇒ client báo "lỗi đăng ký" dù server đã tạo tài khoản;
+  bộ chạy cho người chơi đăng ký trước khi admin mở trang. Một lần chạy khác gặp DB "Timeout during reading attempt" (chập chờn của máy, không phải
+  lỗi game) — chạy lại xanh. Auto thua chưa đi qua client thật (cần bot có phiên sống trong DB e2e) — có ở bài PG.
+
+---
+
 ## 2026-11-07 — Poker AOF (gid 426): bước G — bot (não tất tay/bỏ, bot chờ mỗi nhóm, bàn chỉ có máy không chia)
 
 - **Não thuần** `Games.Poker/Aof/AofBrain.cs`: `AofBotView.Of(ván, ghế, lá của chính ghế)` (quy tắc 17 — kiểu chỉ có một chỗ chứa lá),

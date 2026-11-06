@@ -211,10 +211,11 @@ const seatRows = (handId) => psql(`SELECT string_agg(player_id || ':' || action 
  * One hand from its deal to its end at the players' table: <plan> says what each move is, in the order the table asks them ('allin', 'fold', 'wait': let the time
  * run out). drop: the first player's socket closed under its client at the deal. The hand's id on success, else null.
  */
-async function playHand(rec, players, tableId, label, plan, { drop = false } = {}) {
+async function playHand(rec, players, tableId, label, plan, { drop = false, from = null } = {}) {
   const [first] = players;
-  const since = first.rec.now();
-  const sinceOf = new Map(players.map((p) => [p, p.rec.now()]));
+  // from: a deal already heard (its pse at or after that instant) — a hand the harness let begin before it plays it.
+  const since = from ?? first.rec.now();
+  const sinceOf = new Map(players.map((p) => [p, from ?? p.rec.now()]));
   const dealt = await first.rec.next('in', 'pse', null, since, HAND_MS);
   if (!rec.step(`${label}: the hand is dealt (pse)`, dealt, { last: first.rec.messages.slice(-3).map((m) => m.ev) })) return null;
   const gn = gnOf(dealt.data);
@@ -456,4 +457,7 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
+// Run as a script; imported (e2e/pokeraof-steer.mjs), it only lends its pieces.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+
+export { Player, pageHelpers, enterGame, joinTable, playHand, gnOf, sleep, MIN_AMOUNT, STEP_MS, HAND_MS };

@@ -294,6 +294,28 @@ Hợp lệ theo `TINH-NANG-CHO-PHEP.md`; khuôn `THIET-KE-CAN-THIEP-GAME-BAI.md`
 - Hàm ghi `SECURITY DEFINER` thuộc `result_setter`; hàm đọc bảng thuộc `admin_board_reader` (V140). Trang admin "Poker AOF": bàn đang mở,
   ván đang chạy (lá chỉ admin thấy), lịch sử, thống kê lãi lỗ nhà (phế), cần gạt.
 
+**Đã làm (bước H, 2026-11-07)** — chỗ khác / cụ thể hơn đoạn trên:
+- **`V313`** (EF `20261107102000_PokerAofLevers`): `game.poker_deal_bias` (dòng 426 ở 0 %, hạng TEST 3 · BOT 2 · VIP 0 · còn lại 0 như game bài),
+  `game.poker_hole_order` (mỗi người một lệnh chờ: 1 mạnh nhất · 2 yếu nhất · 3 đích danh `named[2]`), `game.poker_winner_order` (mỗi ván một
+  lệnh chờ), trigger chỉ-khẳng-định (lệnh đi một lần từ "chờ"; điều đã đặt không đổi), `game.poker_steer` (cần gạt đã chạy trên ván — không lá
+  nào). **Auto thua dùng chung `game.result_control`** (trang "Auto thua", thêm 426). Bias / set bài / huỷ / cài đặt bot: `backoffice_app` ghi
+  thẳng (như cần gạt game bài, V093); set thắng qua `game.admin_order_poker_winner` (`result_setter`: phải đọc ván); bảng qua
+  `game.poker_admin_table(gid, since)` (`admin_board_reader`, mọi lá). `poker_hand.steered` ghi được lúc chia (GRANT INSERT) và lúc đóng.
+- **Cổng lab ở C#** như mọi game: host — `PokerTableStore.LeversOn = IdentityOptions.RegistrationClosed` (đăng ký mở ⇒ mọi ván là rút thường,
+  lệnh nằm chờ); admin — `PokerAofAdmin` từ chối cần gạt (bias > 0, set bài, set thắng) khi đăng ký mở (audit `…refused`); huỷ lệnh, bias = 0
+  và cài đặt bot luôn được. **Đột biến (12)** bỏ cổng admin ⇒ `Disabled` thành `Ok`, đỏ; **(13)** bỏ cổng host ⇒ lệnh bị áp khi lab mở, đỏ.
+- **Lúc chia** (`DealAsync`, cùng giao dịch, dòng lệnh `FOR UPDATE` — huỷ thì chờ ván): lệnh set bài cũ nhất của một người được chia trước; không có
+  thì bias ở `percent` % số ván (bài mạnh nhất của ván về hạng cao nhất: `AofDealSteering`, 64 cách chia cho mạnh/yếu nhất).
+- **Lúc đóng** (`CloseAsync`): lệnh set thắng của ván — chỉ chọn **bảng** (400 bảng thử) để người đó thắng một mình mọi nồi mình dự; không so bài
+  hoặc không bảng nào được ⇒ lệnh vẫn "đã áp", `reached = false` + lý do; không có lệnh thì auto thua `percent` % khi **người và bot cùng so bài**:
+  bảng để bot giữ nhiều nhất (`AofBoardSteering.BestFor`). Mọi quyết định đã xong trước đó.
+- **Trang admin** "Chỉnh cầu → Poker AOF" (`PokerAof.tsx`): công tắc, auto thua, số ván / phế / người ± / bot ± / ván bị chỉnh trong ngày; form set
+  bài (chọn người đang ngồi hoặc id), bias, bot (bật/tắt, sức chơi, số bot chờ, nhịp vào bàn, nghĩ, số ván); mỗi bàn: ghế, ví bàn, ván đang chạy
+  với **mọi lá**, nút "Set thắng" cho từng ghế còn bài; lệnh gần nhất (huỷ được); 60 ván gần nhất với cần gạt đã chạy.
+- Test: `AofSteeringTests` (6), `PokerLeverTests` (2, PG thật: set bài áp đúng một lần và chỉ khi lab đóng; set thắng bằng bảng; auto thua 100 % trao
+  ván cho bot; bảng đọc bằng `backoffice_app`), `AdminDefinerTests` (+2 hàm), `LiveMigrationTests`; client thật + trang admin thật:
+  `e2e/pokeraof-steer.mjs` (chạy qua `pokeraof-local.mjs` với `E2E_ADMIN=1`).
+
 ## 12. Plan — mỗi bước: việc → verify (hiện vật) + đột biến
 
 Chủ dự án muốn tập trung viết mã: chỉ chạy lớp test của phần mình đổi, tuần tự (`-parallel none`), PG thật `C:\pg-test` cổng 55433; đột biến
@@ -395,5 +417,20 @@ Bộ chạy tự động làm đúng các bước 1–9, 12–13 trên máy cụ
 | 13 | **Rời bàn** (menu) | ngoài ván: về danh sách nhóm, ví bàn về ví chính; giữa ván: đăng ký rời, rời sau ván |
 | 14 | Bàn **4 ghế**, 3–4 người, ví bàn khác nhau (một người đã rút bớt) | nồi phụ: người ví bàn nhỏ thắng chỉ ăn phần mình theo được; chia hoà khi bằng bài |
 | 15 | Trang admin → Đối soát | các phép `Poker*` sạch |
+
+**Bot và can thiệp** (trang admin "Chỉnh cầu → Poker AOF"; cần gạt chỉ chạy khi đăng ký đóng — như mọi game):
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 16 | Khối **Bot**: Bật, Lưu | trong ~10 giây mỗi nhóm ở sảnh có 1 người ngồi chờ (bot); bấm một nhóm ⇒ ngồi cùng bot, ván chia ngay; bot nghĩ 1–4,5 s rồi tất tay/bỏ |
+| 17 | Một mình ở bàn 4 ghế | 1–2 bot ngồi cùng (theo giờ trong ngày); bàn chỉ còn bot thì **không chia ván** |
+| 18 | Khối Bot: Tắt | bot rời sau ván đang chơi, ví bàn của bot về ví chính của bot |
+| 19 | Trong một ván đang chạy, ở thẻ bàn: xem lá | trang thấy **mọi lá** của ván (client người chơi vẫn chỉ thấy lá mình) |
+| 20 | Bấm **"Set thắng"** cho người có bài yếu hơn, rồi cả hai tất tay | 5 lá chung ra sao cho người đó thắng; lệnh "Đạt"; lịch sử ván ghi "Set thắng". Nếu có người bỏ bài (không so) ⇒ lệnh "Không đạt · Không so bài" |
+| 21 | **Set bài** "Đích danh" A♠ A♥ cho một người | ván kế tiếp của người đó: đúng hai lá ấy trên client |
+| 22 | **Set bài** "Mạnh nhất" / "Yếu nhất" | ván kế tiếp: bài rất mạnh / rất yếu (chọn trong 64 cách chia) |
+| 23 | **Bias** 100 %, hạng TEST 3 | tài khoản nhãn TEST luôn nhận tay mạnh nhất của ván |
+| 24 | Trang **Auto thua** → Poker AOF 100 %, rồi chơi so bài với bot | bot thắng (khi có bảng nào cho bot thắng trong 400 bảng thử); lịch sử ghi "Auto thua" |
+| 25 | Huỷ một lệnh chờ | lệnh "Huỷ", ván kế tiếp như bình thường |
 
 Thấy sai: chụp màn hình + giờ + tên tài khoản; số ván (`#n` trên bàn) đủ để tra `game.poker_hand`.
