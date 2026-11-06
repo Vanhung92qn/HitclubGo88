@@ -478,7 +478,7 @@ là quyết định** (duyệt 2026-11-06):
 | **AV15** | Bot quay hũ, top ảo, chat? | **Không** trong phase này (Q14) | Như Thần Tài, Thủy Cung; không cần cho client chạy đúng |
 | **AV16** | Vá client? | **Không vá** trong phase này: mọi tật ở hợp đồng §13.10 chỉ là hiển thị, server sống được. Nếu chủ muốn sau, ứng viên đáng nhất: lượt trúng lượt miễn phí / có vòng thưởng không hiện tiền dòng và màn nổ hũ của chính nó (13.10 mục 2–3) — người chơi thấy khác nên cần duyệt riêng | `CLAUDE.md` §7: thay đổi người chơi thấy thì đề xuất trước; `THIET-KE-SLOT-LON.md` §8.4 cùng hướng |
 
-**Phần mã mới** (khi duyệt; plan D1–D9 theo khuôn B1–B9 / C1–C9; dấu EF sau `20261106083000`, lead kiểm lại lúc gộp):
+**Phần mã mới** (khi duyệt; plan D1–D9 theo khuôn B1–B9 / C1–C9; dấu EF trong dải `2026110614xxxx` lead cấp, lead kiểm lại lúc gộp):
 
 - **Luật thuần** (`Games.Slots/Avenger/AvengerMachine`): 20 dòng (hợp đồng §13.4), bảng trả 13.3, bảng trọng số theo cuộn, phủ cột Wild (AV2), mẫu nổ
   J·W·J·W·J (AV4), Free / Bonus đếm sau phủ (AV3, AV6, AV8). Tầng họ cần thêm (chi tiết hợp đồng §13.11): `LinePays` nhận hai mã Wild (hoặc bản quy 1 → 0)
@@ -494,11 +494,11 @@ là quyết định** (duyệt 2026-11-06):
 - **Admin**: AV14.
 - **Đột biến gợi ý** (chỉ mã tiền / luật mới): bỏ phủ cột ⇒ đỏ; Wild thay Free ⇒ đỏ; nổ hũ hai lần một lượt ⇒ đỏ; `m` bỏ `rate` ⇒ đỏ; vật thứ 7 ⇒ đỏ.
 
-### 17.1 Plan Avenger (khuôn C1–C9; V224, dấu EF `20261106084000` — sau `20261106083000`, ngoài dải `2026110609xxxx` của Sun Rồng; lead kiểm lại lúc gộp; không có D4 — không X2)
+### 17.1 Plan Avenger (khuôn C1–C9; V224, dấu EF `20261106140000` — lead cấp dải `2026110614xxxx` vì `…09` là của Sun Rồng, `…10`–`…13` của Xì Hoàng Gia, slot mitek, Kỳ Lân, admin Sicbo; migration thứ hai nếu cần: `20261106141000`; không có D4 — không X2)
 
 | Bước | Việc | Verify | Đột biến (chỉ mã tiền / luật mới) |
 |---|---|---|---|
-| **D1** | Tầng họ: `LinePays` nhận **tập** Wild và tùy chọn "Wild thay Jackpot" (Thần Tài, Thủy Cung giữ nguyên hành vi); `StoneBonus : ISlotBonus` (3–6 vật, giá 1/2/3/5/8, hệ số theo số Bonus, không đèn, trần `rate × Σ b2 ≤ 100`). `Avenger/AvengerMachine`: 20 dòng (hợp đồng §13.4, dòng 1 hàng trên), bảng trả §13.3, trọng số **theo cuộn**, phủ cột Wild sau khi rút (cả `DrawJackpot`; `Accepts` từ chối cột Wild chưa phủ), mẫu nổ J·W·J·W·J một lần mỗi lượt, Free / Bonus đếm mọi ô sau phủ | Bảng trả từng ký hiệu; 20 dòng; phủ cột; Wild thay Jackpot chỉ ở Avenger; một lần nổ; Bonus ≥ 4, Free 3/4/≥5 ⇒ 5/10/20; `m` = `rate × mức × Σ b2` ≤ 100 × mức; **RTP tính chính xác** ~93,5% (+ mô phỏng đối chiếu); mọi bài Thần Tài, Thủy Cung, Mini Slot không đổi | bỏ phủ cột · Wild thay Free · nổ hai lần một lượt · `m` bỏ `rate` · vật thứ 7 |
+| **D1** | Tầng họ: `LinePays` **không đổi** (lúc làm: Iron Man đọc như Captain Marvel trong `AvengerMachine.ReadLine`, mẫu J·W·J·W·J trong `AvengerMachine.IsPopLine` — Thần Tài, Thủy Cung không có dòng mã nào đổi); `StoneBonus : ISlotBonus` (3–6 vật, giá 1/2/3/5/8, hệ số theo số Bonus, không đèn, trần `rate × Σ b2 ≤ 100`). `Avenger/AvengerMachine`: 20 dòng (hợp đồng §13.4, dòng 1 hàng trên), bảng trả §13.3, trọng số **theo cuộn**, phủ cột Wild sau khi rút (cả `DrawJackpot`; `Accepts` từ chối cột Wild chưa phủ), mẫu nổ J·W·J·W·J một lần mỗi lượt, Free / Bonus đếm mọi ô sau phủ | Bảng trả từng ký hiệu; 20 dòng; phủ cột; Wild thay Jackpot chỉ ở Avenger; một lần nổ; Bonus ≥ 4, Free 3/4/≥5 ⇒ 5/10/20; `m` = `rate × mức × Σ b2` ≤ 100 × mức; **RTP tính chính xác** ~93,5% (+ mô phỏng đối chiếu); mọi bài Thần Tài, Thủy Cung, Mini Slot không đổi | bỏ phủ cột · Wild thay Free · nổ hai lần một lượt · `m` bỏ `rate` · vật thứ 7 |
 | **D2** | V224: ba hũ 218 (mầm 5.000 ×, góp 1%), công tắc 218 **đóng**; không chỉ mục xếp hạng | `LiveMigrationTests`, `GameSwitchTests` (218 đóng), `BigSlotSchemaTests` | — |
 | **D3** | `SlotSpinStore` qua `ISlotBonus` (không đổi đường tiền) | `AvengerSpinStoreTests`: vòng 6 viên từng xu, lượt miễn phí từ Free mọi ô, nổ J·W·J·W·J, lịch sử ghi lưới đã phủ; Thần Tài, Thủy Cung, Mini Slot xanh nguyên | vòng 218 không vào ví |
 | **D5** | `AvengerWire` (như `ThuyCungWire`): 1300 `ls` 20, `Js` có `gid`, `fss`; 1302/1307 `sbs` đã phủ, `wls`, `MG`; chỉ nhận đúng 20 dòng (AV9) | Socket thật **MessagePack và JSON**: đăng ký, vòng thưởng, lượt miễn phí, nổ, chơi thử, từ chối (dòng ≠ 20, mức sai, ví thiếu, game đóng) | — |

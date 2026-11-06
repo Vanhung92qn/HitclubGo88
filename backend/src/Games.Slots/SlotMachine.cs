@@ -95,6 +95,7 @@ public static class SlotMachines
         new DragonBall.DragonBallMachine(),
         new ThanTai.ThanTaiMachine(),
         new ThuyCung.ThuyCungMachine(),
+        new Avenger.AvengerMachine(),
     ];
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>

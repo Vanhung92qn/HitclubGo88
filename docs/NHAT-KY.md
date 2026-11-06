@@ -5,6 +5,54 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-06 — Slot lớn D1: luật Avenger (218) — dòng 1 hàng trên, Wild phủ cột, nổ J·W·J·W·J, vòng sáu viên đá, RTP chính xác 93,52% (nhánh `game/bigslot`)
+
+- **Việc:** chủ dự án duyệt AV1–AV16 theo đề xuất (`THIET-KE-SLOT-LON.md` §17); D1 là tầng luật thuần, chưa chạm tiền / DB / dây. Nhánh tiến thẳng lên
+  `origin/main` `609b7a8` trước khi commit (70 commit, không cái nào chạm `Games.Slots`).
+- **`Avenger/AvengerMachine`:**
+  - Mã 0–14 như ảnh `avenger_symbol_1_<mã>.png`.
+  - 20 dòng của `avenger_bangthuong_5.png` (`lid` 0..19, **dòng 1 là hàng trên**), luôn đủ 20: `TotalBet` chỉ nhận đúng 20 dòng khác nhau, mức 100 /
+    1.000 / 10.000.
+  - Bảng trả `bangthuong_2` (Spider-Man từ 2 con).
+  - Rút xong thì **phủ cột** (AV2): cuộn 2 / 4 có Wild ở bất kỳ ô nào ⇒ cả cuộn thành Wild đó. Lưới đã phủ là thứ được trả, giữ, ghi. `Accepts` từ
+    chối cột Wild nửa vời — lệnh ép của admin cũng qua đây.
+  - Hai Wild đọc như nhau (`ReadLine`: Iron Man đọc như Captain Marvel), thay mọi ký hiệu trả, không thay Free / găng.
+  - Nổ: J · W · J · W · J trên một dòng (`IsPopLine`), một lần mỗi lượt (dòng đầu theo `lid`); dòng khác cùng mẫu không trả gì. `DrawJackpot` đặt
+    Jackpot lên một dòng đang chơi và phủ cả hai cột Wild.
+  - Free và găng đếm mọi ô sau phủ: Free 3 / 4 / ≥ 5 ⇒ 5 / 10 / 20 lượt (AV8); găng ≥ 4 mở vòng (AV6).
+- **`StoneBonus`** ("Bonus Game", sáu viên đá):
+  - 3–6 vật (trọng số 3 / 3 / 2 / 2), giá 1 / 2 / 3 / 5 / 8 mức dòng (trọng số 10 / 20 / 25 / 25 / 20); id của vật = giá (`stg {id: g, b2: g}`).
+  - Hệ số ×1 với 4 găng, ×2 từ 5. Tiền = hệ số × mức dòng × Σ giá — đúng số client in (`DiabloBonusView.ts:105, 108`).
+  - Lớn nhất 96 mức dòng, trong "gấp 5 lần tổng cược" của `bangthuong_3`.
+  - `Holds` từ chối vòng sai hệ số, quá 6 vật, giá lạ.
+- **Tầng họ: không đổi `LinePays`.** Lệch câu chữ plan §17.1 cũ ("tập Wild", "Wild thay Jackpot"): Avenger quy Iron Man về Captain Marvel trước khi
+  đọc và tự kiểm mẫu nổ ⇒ Thần Tài, Thủy Cung, Mini Slot không có dòng mã nào đổi. `SlotMachines.All` thêm 218; host chưa có dây / hũ / công tắc cho
+  218 (D2, D5), mọi đường host và admin tra theo id.
+- **RTP** (`AvengerRtpTests`, tính chính xác qua mã thật — bài học Thủy Cung):
+  - Cách tính: một dòng qua mọi cách 5 ô sau phủ, đọc bằng `ReadLine` thật. Ô cuộn 2 / 4 là Wild với xác suất cuộn được phủ 1 − (1 − p)³.
+  - Free / găng: tích chập nhị thức từng cuộn. Nổ: 2⁹ cách Jackpot trên cuộn 1 / 3 / 5, qua `Evaluate` thật.
+  - **93,520%**: dòng 91,035%; vòng đá 1,042% (mở 1/108,2); hũ 1,443% (nổ 1/90.056 lượt, góp 1% + mầm 5.000 ×).
+  - Trúng miễn phí 1/49,9; 1,1295 lượt mỗi lượt trả tiền.
+  - Mô phỏng qua `Draw` / `Evaluate` / `Bonus` thật (kèm chuỗi miễn phí, hũ góp từ mầm). Theo AV11, chạy 20 tr lượt trả tiền
+    (`SLOTS_RTP_SPINS=20000000`, 171 s): **93,488% ± 0,119%** (cách số chính xác 0,3σ). Trong đó: 257 lần nổ (kỳ vọng ≈ 251), vòng đá 1/96 lượt trả tiền,
+    trúng miễn phí 1/50, 0,1294 lượt miễn phí mỗi lượt trả tiền. Bài mặc định chạy 1 tr lượt: 92,931% ± 0,375%, trong 5σ.
+- **Kiểm:** `Games.Slots.Tests` 169/169 trên nền `609b7a8` (42 bài Avenger mới, tính cả từng dòng Theory), build 0 cảnh báo.
+- **Đột biến** (`tools/mutate.py`, khôi phục từng byte) — cả 5 ĐỎ:
+  - Bỏ phủ cột ⇒ ĐỎ (bài rút + mô phỏng).
+  - Wild tính như Free ⇒ ĐỎ (bài "Free không bao giờ là Wild" + mô phỏng).
+  - Nổ hai lần một lượt ⇒ ĐỎ (bài mẫu nổ).
+  - `Pays` bỏ hệ số ⇒ ĐỎ (bài phép cộng).
+  - Cho phép 7 vật ⇒ ĐỎ (bài khởi tạo).
+- **Cạm bẫy:**
+  - Lần chạy đầu, "Wild tính như Free" làm chuỗi lượt miễn phí **vô hạn** (mỗi lượt sinh hơn một lượt) ⇒ bài mô phỏng treo 10 giờ. Bộ chạy đột biến
+    không có hạn và báo "không phán được" sau khi bị dừng tay.
+  - Sửa: bài mô phỏng có trần 1.000 lượt một chuỗi (chuỗi thật không bao giờ tới) ⇒ đỏ trong 0,45 s; `mutate.py` có hạn `MUTATE_TIMEOUT`.
+  - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
+- **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
+  Kỳ Lân, admin Sicbo).
+
+---
+
 ## 2026-11-06 — Lead gộp Xì Hoàng Gia (422, V260–V261) + chỉnh cầu Sicbo (407, V300–V301) — LIVE prod `e19bea4`, công tắc 422 đóng; vá client #29 phát hành
 
 - **Yêu cầu của chủ dự án:** Xì Hoàng Gia "Gộp + deploy + vá #29"; chỉnh cầu Sicbo "Deploy chung" (một lần deploy).
