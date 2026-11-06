@@ -49,8 +49,9 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         // Tài Xỉu, Sicbo, card games, Bầu Cua, Xóc Đĩa, Rồng Hổ, Lô Đề, Baccarat (none of the last five played here;
         // BauCuaCompactionTests, XocDiaCompactionTests, RongHoCompactionTests, LoDeCompactionTests and BaccaratCompactionTests
         // play them).
-        // And Keno, last (KenoCompactionTests plays it).
-        Assert.Equal([2L, 2L, 3L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L], summary.Compacted.Select(c => c.Rounds));
+        // Sun Rồng's kind sits after Aviator's (SunRongRoundStoreTests compacts its rounds); Keno's, Xèng's and X2's have tests of their own.
+        // Kỳ Lân's kind is the last (QilinCompactionTests compacts its rounds).
+        Assert.Equal([2L, 2L, 3L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L], summary.Compacted.Select(c => c.Rounds));
         Assert.NotEmpty(summary.RolledUp);
         // The rounds were played within seconds: one business day holds them — two, should the test cross midnight in Vietnam.
         Assert.InRange(summary.RolledUp.Count(day => day.Rows > 0), 1, 2);

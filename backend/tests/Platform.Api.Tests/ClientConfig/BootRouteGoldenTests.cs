@@ -53,7 +53,7 @@ public sealed class BootRouteGoldenTests
             "lodeEndpoint":"https://lab.example/lode/",
             "lodesieutocEndpoint":"https://lab.example/lodesieutoc",
             "lodeWsEndpoint":"wss://lab.example/lode/live"},
-          "dragon_ball_ws_url":"wss://lab.example/ws/dragonball",
+          "dragon_ball_ws_url":"wss://lab.example/ws/dual",
           "ws_sport_domain":"wss://lab.example/ws/sport",
           "c5_config":{},
           "ncc_games":{},

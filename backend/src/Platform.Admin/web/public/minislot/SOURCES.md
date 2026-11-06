@@ -1,12 +1,12 @@
 # Ảnh Mini Slot — nguồn trong client
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 85 ảnh: 84 của Mini Poker (199), Kim Cương (202), Dragon Ball (219) và icon Top hũ của Thần Tài (204, thêm 2026-11-06) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với ký hiệu: mã server cùng dòng mã client chứng minh.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 93 ảnh: 84 của Mini Poker (199), Kim Cương (202), Dragon Ball (219), icon Top hũ của Thần Tài (204, thêm 2026-11-06) và 7 ký hiệu + icon Top hũ của Thủy Cung (205, thêm 2026-11-06) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với ký hiệu: mã server cùng dòng mã client chứng minh.
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; mọi đường dẫn nguồn tính từ `Client/assets/`. Dòng mã client dẫn theo `<bundle>/_restored_scripts/…`; mã server theo repo này (`backend/src/…`).
-- **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 85 tệp sau khi chép, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 1.509.410 byte; tệp lớn nhất 203.760 byte.
-- **Mã = tên tệp**: ký hiệu đặt tên theo mã server gửi trong ô `sbs` của kết quả quay (`minipoker/cards/<mã>.png`, `kimcuong/symbol-<mã>-…`, `dragonball/symbol-<mã>-…`) ⇒ trang không cần bảng tra.
+- **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 93 tệp sau khi chép, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 1.895.191 byte; tệp lớn nhất 203.760 byte.
+- **Mã = tên tệp**: ký hiệu đặt tên theo mã server gửi trong ô `sbs` của kết quả quay (`minipoker/cards/<mã>.png`, `kimcuong/symbol-<mã>-…`, `dragonball/symbol-<mã>-…`, `thuycung/symbol-<mã>-…`) ⇒ trang không cần bảng tra.
 - **Không chép gì in thương hiệu nhà vận hành cũ** (mục 6).
 
-Mục lục: 1. Mini Poker · 2. Kim Cương · 3. Dragon Ball · 4. Sảnh · 5. Không có ảnh rời, không chép · 6. Bỏ vì thương hiệu
+Mục lục: 1. Mini Poker · 2. Kim Cương · 3. Dragon Ball · 4. Sảnh · 5. Không có ảnh rời, không chép · 6. Bỏ vì thương hiệu · 7. Thủy Cung
 
 Cột: **px** = rộng×cao · **byte** = cỡ tệp.
 
@@ -171,6 +171,7 @@ Bằng chứng:
 | `lobby/top-jackpot-202-kimcuong.png` | `lobby/data/sprites/logos/tophu_icon_202.png` | 52×49 | 3.822 | Icon nhỏ Kim Cương trong bảng "Top hũ". Node `tophu_item_view-mario` (gameID 202). | `ed33a8a6ba01c0bc1de96031cab474578ad38bf5fb5e35f5d80ac273e647964e` |
 | `lobby/top-jackpot-219-dragonball.png` | `lobby/data/sprites/logos/tophu_icon_219.png` | 52×49 | 4.183 | Icon nhỏ Dragon Ball (Thần Long) trong bảng "Top hũ". Node `tophu_item_view-pokemon` (gameID 219). | `7564beb28ab79ebd4fdba7b4fec183c03a1c2c159a20ff4adf63e187c7b3af06` |
 | `lobby/top-jackpot-204-thantai.png` | `lobby/data/sprites/logos/tophu_icon_204.png` | 52×49 | 3.952 | Icon nhỏ Thần Tài trong bảng "Top hũ" (Slot lớn, docs/THIET-KE-SLOT-LON.md). Node `tophu_item_view-dc` (gameID 204). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `6103307138f06f4f6d26eb2f5ec4a9a6d5b76c0ee9355f1254e0878abce9c872` |
+| `lobby/top-jackpot-205-thuycung.png` | `lobby/data/sprites/logos/tophu_icon_205.png` | 52×49 | 3.840 | Icon nhỏ Thủy Cung trong bảng "Top hũ" (nhân vật hoạt hình đội vương miện, không chữ). Node `tophu_item_view-angrybird` (gameID 205). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `bd5db31d2ec4f0d11ee2dd29b5854c4d02a2c1879aa3362035745505bf2832ad` |
 
 ## 5. Không có ảnh rời — không chép
 
@@ -189,4 +190,23 @@ Bằng chứng:
 ## 6. Bỏ vì in thương hiệu nhà vận hành cũ
 
 - `base-card/Card_bc.png` (lưng bài, in chữ "SUN.WIN") — không chép. Mini Poker cũng không bao giờ vẽ nó: mã 0–51 luôn cho số 1–13 nên `getResourceName` không trả `Card_bc` (`MauBinh_CardLib.ts:60`), và 52 frame của `loaded_card_normal` không có nó. (Rồng Hổ cũng đã bỏ tệp này.)
-- Cả 85 ảnh đã chép đều đã mở xem (icon Thần Tài: mặt Thần Tài vàng, không chữ) (hai nền nút và chữ NỔ HŨ của Kim Cương cùng byte với bản Mini Poker đã xem) — không ảnh nào in "SUN" / "SUNWIN" hay thương hiệu khác của nhà vận hành cũ.
+- Cả 93 ảnh đã chép đều đã mở xem (icon Thần Tài: mặt Thần Tài vàng, không chữ; bảy ký hiệu và icon Thủy Cung: mục 7) (hai nền nút và chữ NỔ HŨ của Kim Cương cùng byte với bản Mini Poker đã xem) — không ảnh nào in "SUN" / "SUNWIN" hay thương hiệu khác của nhà vận hành cũ.
+
+## 7. Thủy Cung (gid 205, Slot lớn) — `thuycung/`
+
+Bằng chứng:
+1. Ô `sbs` (15 mã) của kết quả quay đi vào lưới 5×3, hàng 0 dưới cùng: `docs/HOP-DONG-SLOT-LON.md` §11.2 (`slot_thuycung/_restored_scripts/r000/MIB_SlotMachineCmp.ts:70-79`).
+2. Mỗi mã thành `MIBItem.decodeItem(mã)`; tên ảnh `thuycung_symbol_<type>_<mã>`, `type = 1` cho mọi mã trừ mã 2, mã 2 lấy theo mức cược (`getBetType()` = vị trí mức trong `bet_array` + 1: 100 → 1, 1.000 → 2, 10.000 và chơi thử → 3): `slot_thuycung/_restored_scripts/r000/MIB_SlotMachineItemView.ts:31-37`, `MIBFullScreenGameView.ts:232-234`.
+3. Tệp: `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_<mã>.png`, mã 0–6 (prefab `slot_thuycung/data/prefab_thuycung.prefab` điền đúng các tên đó). Mã 2 còn `thuycung_symbol_2_2.png` và `thuycung_symbol_3_2.png` cho hai mức kia — trang dùng bản mức 100 cho mọi mức (một mã một ảnh); không chép bản nhoè `thuycung_symbol_blur_*`.
+4. Tên server: `backend/src/Games.Slots/ThuyCung/ThuyCungMachine.cs` (`Bottle` 0 … `Clam` 6).
+5. Hình: đã mở cả 7 ảnh xem; không ảnh nào in thương hiệu.
+
+| Mã | Server | Tệp | Nguồn | px | byte | Hình gì | sha256 |
+|---|---|---|---|---|---|---|---|
+| 0 | `Bottle` | `thuycung/symbol-0-bottle.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_0.png` | 241×260 | 63.246 | Chai thư tím buộc dây đỏ, chữ BONUS, khung tím | `5f12c93ba1df219e4d458be6670e8e1ce733a9025cc16e5134f1c4086f098c97` |
+| 1 | `Jackpot` | `thuycung/symbol-1-trident.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_1.png` | 241×260 | 63.539 | Đinh ba vàng đỏ, chữ JACKPOT, khung tím | `616d1c02ae5f6f465b12dec01116362308585327b4ffab187c498ee45f55e285` |
+| 2 | `Mascot` | `thuycung/symbol-2-mascot.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_2.png` | 241×260 | 50.934 | Linh vật của mức 100: hộp tròn xanh có hình cá | `287a2cbe12e352e9a6dc6c2b8c7e1a0846cc24258fb9ba2ee64c0bc996444784` |
+| 3 | `Anglerfish` | `thuycung/symbol-3-anglerfish.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_3.png` | 241×260 | 59.045 | Cá răng nhọn đỏ, có cần đèn trên đầu | `0dacef8231e2e612ed1daf64cfdc16f918df96ef57f324b45f3d1b6bcc93c58e` |
+| 4 | `OrangeFish` | `thuycung/symbol-4-orangefish.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_4.png` | 241×260 | 43.211 | Cá cam sọc | `7e4db1555036cd9d27c6ab20453969632df87b38eff524c55072285805b77206` |
+| 5 | `Shell` | `thuycung/symbol-5-shell.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_5.png` | 241×260 | 34.368 | Sò hồng gắn viên ngọc tím | `0df9ac9cdd4025fd02f26bfa2bb6e12a0493998f3d3a0c91c74ba2eae788c80d` |
+| 6 | `Clam` | `thuycung/symbol-6-clam.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_6.png` | 241×260 | 67.598 | Sò mở ngậm ngọc trai, chữ FREE SPINS, khung tím | `852d9b6a2b146f8cb184d9a75a30ef9d5f05d8d2b994b2fb78d4b46e0585261f` |

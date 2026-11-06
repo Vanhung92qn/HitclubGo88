@@ -253,9 +253,11 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // is voided straight from 1 or 2), in several streams or stations at once: its newest is the draw opened last (the
     // highest id, which stands for the session), and the next is due at its close — a stream opens its next draw as one
     // closes. Baccarat's (V150) are in game.baccarat_round, Roulette's (V190) in game.roulette_round, in Bầu Cua's shape. Aviator's (V200) are in game.aviator_round, the
-    // same codes, ends_at the latest a full flight can end. Blackjack's (V160) are in game.blackjack_round, its codes told as these (everything
+    // same codes, ends_at the latest a full flight can end. Sun Rồng's (V230) are in game.sunrong_round, in Bầu Cua's shape (ends_at
+    // fixed at the close, the wheel's spin known). Blackjack's (V160) are in game.blackjack_round, its codes told as these (everything
     // dealt is "closed"), in twelve rooms of which one always plays, so its newest moves: the next is due when its phase ends, or its results do.
     // Xèng's (V250) are in game.xeng_round, in Roulette's shape; its ends_at is written at the close, as long as the result needs.
+    // Kỳ Lân's (V290) are in game.qilin_round, in Sun Rồng's shape (ends_at moved at the close when the round pops).
     // Keno's (V240) are in game.keno_round, in Roulette's shape.
     // A game with a round table of its own is read
     // here, or it does not move for the probe (GameStatusCoverageTests).
@@ -308,6 +310,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                        FROM game.aviator_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.sunrong_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
                        FROM game.xeng_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.gn, CASE n.status WHEN 1 THEN 1 WHEN 6 THEN 3 WHEN 7 THEN 5 WHEN 8 THEN 4 ELSE 2 END::smallint,
@@ -316,6 +321,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     UNION ALL
                     (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
                        FROM game.keno_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at
+                       FROM game.qilin_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     LIMIT 1) AS r ON true
          WHERE s.game_id = $1
         """;

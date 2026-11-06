@@ -1,0 +1,57 @@
+/* Sun Rồng's admin page: the round running, the colours, the lever, the log. Colours from the panel's tokens only. */
+.sr-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; padding: 1.25rem; margin-bottom: 1rem; }
+.sr-wheel { position: relative; width: min(13rem, 60vw); aspect-ratio: 1; flex: 0 0 auto; }
+.sr-wheel-img { width: 100%; height: 100%; transition: transform .8s ease-out; }
+.sr-pointer { position: absolute; top: -.35rem; left: 50%; width: 0; height: 0; transform: translateX(-50%);
+  border-left: .55rem solid transparent; border-right: .55rem solid transparent; border-top: 1rem solid var(--danger); }
+.sr-stage-text { flex: 1 1 16rem; min-width: 0; }
+.sr-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.sr-gn { font-weight: 700; font-size: 1.1rem; }
+.sr-state { padding: .15rem .6rem; border-radius: var(--pill); font-size: .8rem; background: var(--surface-2); color: var(--text-muted); }
+.sr-state.betting { background: rgba(var(--accent-rgb), .15); color: var(--accent); }
+.sr-state.spinning { background: rgba(var(--success-rgb), .15); color: var(--success); }
+.sr-state.ended { background: rgba(var(--danger-rgb), .15); color: var(--danger); }
+.sr-result { display: flex; align-items: center; gap: .6rem; margin: .75rem 0 1rem; font-size: 1.25rem; font-weight: 700; }
+.sr-gem-lg { width: 2.5rem; height: 2.5rem; object-fit: contain; }
+
+.sr-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .75rem; margin: 0; }
+.sr-facts dt { font-size: .75rem; color: var(--text-muted); }
+.sr-facts dd { margin: .1rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.sr-gates { margin-bottom: 1rem; }
+.sr-gate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .6rem; }
+.sr-gate { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .6rem .4rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--text); cursor: pointer; font: inherit; }
+.sr-gate:hover:not(:disabled) { border-color: var(--accent); }
+.sr-gate:disabled { cursor: not-allowed; opacity: .75; }
+.sr-gate.chosen { border-color: var(--warning); box-shadow: 0 0 0 1px var(--warning); }
+.sr-gate img { width: 2.25rem; height: 2.25rem; object-fit: contain; }
+.sr-gate-name { font-weight: 600; }
+.sr-gate-rate { font-size: .75rem; color: var(--text-muted); }
+.sr-gate-stake { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.sr-levers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.sr-title { font-size: .95rem; font-weight: 600; margin: 0 0 .75rem; }
+.sr-input { max-width: 6rem; }
+.sr-row { justify-content: flex-start; margin-top: .6rem; }
+.sr-hint { margin: .6rem 0 0; }
+
+.sr-jackpot { margin-bottom: 1rem; }
+.sr-jackpot-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.sr-jackpot-amount { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--warning); overflow-wrap: anywhere; }
+.sr-jackpot-gems { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0 .25rem; }
+
+.sr-road { display: flex; flex-wrap: wrap; gap: .25rem; }
+.sr-road-dot { width: 1.25rem; height: 1.25rem; object-fit: contain; border-radius: 50%; border: 2px solid transparent; }
+.sr-road-dot.steered { border-color: var(--warning); }
+.sr-road-dot.jackpot { background: var(--warning); }
+.sr-dot { width: .9rem; height: .9rem; vertical-align: middle; margin-right: .3rem; }
+
+.sr-log { list-style: none; margin: 0; padding: 0; max-height: 18rem; overflow-y: auto; font-size: .85rem; }
+.sr-log li { padding: .35rem 0; border-bottom: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+.sr-log li:last-child { border-bottom: 0; }
+
+.sr-toasts { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; z-index: 50; }
+.sr-toast { max-width: 28rem; padding: .6rem .9rem; border-radius: var(--radius-sm); background: var(--elevated); border: 1px solid var(--border); font-size: .875rem; }
+.sr-toast.ok { border-color: var(--success); }
+.sr-toast.err { border-color: var(--danger); }

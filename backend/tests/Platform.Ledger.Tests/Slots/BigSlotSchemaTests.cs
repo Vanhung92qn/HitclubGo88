@@ -38,6 +38,26 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
                 """));
     }
 
+    /// <summary>V223 (docs/THIET-KE-SLOT-LON.md §16, TC6, TC9): Thủy Cung closed, its jackpots as Thần Tài's, an index for its whole spins.</summary>
+    [Fact]
+    public async Task Thuy_cung_comes_in_closed_with_its_three_jackpots_and_an_index_for_its_whole_spins()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 205"));
+        Assert.Equal(
+            "100:500000:100,1000:5000000:100,10000:50000000:100",
+            await db.ScalarAsync<string>("SELECT string_agg(stake || ':' || seed || ':' || contribution_bp, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 205"));
+
+        // A version with a bonus round ranks its spins whole, from an index of their own; the mini slots keep theirs as it was.
+        Assert.Equal(
+            "CREATE INDEX ix_slot_spin_top_whole ON game.slot_spin USING btree (game_id, (((won + bonus_won) + jackpot_won)) DESC, id DESC) WHERE (((won + bonus_won) + jackpot_won) > 0)",
+            await db.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE schemaname = 'game' AND indexname = 'ix_slot_spin_top_whole'"));
+        Assert.Equal(
+            "CREATE INDEX ix_slot_spin_top ON game.slot_spin USING btree (game_id, ((won + jackpot_won)) DESC, id DESC) WHERE ((won + jackpot_won) > 0)",
+            await db.ScalarAsync<string>("SELECT indexdef FROM pg_indexes WHERE schemaname = 'game' AND indexname = 'ix_slot_spin_top'"));
+    }
+
     [Fact]
     public async Task Free_spins_move_only_with_a_spin_and_their_lines_change_only_once_spent()
     {

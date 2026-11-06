@@ -41,7 +41,10 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // card games' and the others here: each opens with its game-switch open).
         // And Keno (415, V240), closed too.
         // And Thần Tài (204, V220), closed too.
-        Assert.Equal(27L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Thủy Cung (205, V223), closed too.
+        // And Sun Rồng (501, V230), closed too.
+        // And Kỳ Lân (508, V290), closed too.
+        Assert.Equal(30L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -50,6 +53,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(8, Ct))!.Open);
         Assert.False((await switches.ReadAsync(507, Ct))!.Open);
         Assert.False((await switches.ReadAsync(506, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(501, Ct))!.Open);
         Assert.False((await switches.ReadAsync(7, Ct))!.Open);
         Assert.False((await switches.ReadAsync(16, Ct))!.Open);
         Assert.False((await switches.ReadAsync(206, Ct))!.Open);
@@ -58,6 +62,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(12, Ct))!.Open);
         Assert.False((await switches.ReadAsync(9, Ct))!.Open);
         Assert.False((await switches.ReadAsync(204, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(205, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(508, Ct))!.Open);
     }
 
     /// <summary>
@@ -151,7 +157,10 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // (V100), Lô Đề's two (V130), Baccarat's (V150), the mini slots' three (V170), Trên Dưới's (V180), Roulette's (V190), Aviator's (V200), Blackjack's (V160) and Xèng's (V250), as before.
         // And Keno's (V240).
         // And Thần Tài's (V220).
-        Assert.Equal(27L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Thủy Cung's (V223).
+        // And Sun Rồng's (V230).
+        // And Kỳ Lân's (V290).
+        Assert.Equal(30L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

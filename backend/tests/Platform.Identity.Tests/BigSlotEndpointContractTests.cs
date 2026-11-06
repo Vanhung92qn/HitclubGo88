@@ -4,6 +4,7 @@ using System.Text.Json;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
+using Games.Slots.ThuyCung;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -37,6 +38,25 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
     private static readonly short[] Pop = [7, 6, 8, 8, 8, 1, 1, 1, 1, 1, 7, 6, 8, 8, 8];
 
     private static readonly short[] PokerPop = [34, 38, 42, 46, 50];
+
+    private static readonly int[] TwentyLines = [.. Enumerable.Range(0, 20)];
+
+    // Thủy Cung's grids. The bottom and top rows hold symbols no line runs on past its second reel.
+
+    /// <summary>Four mascots on Thủy Cung's line 0: ×20 the line's stake, nothing else.</summary>
+    private static readonly short[] TcMascots = [3, 4, 5, 3, 4, 2, 2, 2, 2, 3, 3, 4, 5, 3, 4];
+
+    /// <summary>Three bottles on line 0: ×1 and a treasure round of three.</summary>
+    private static readonly short[] TcBottles = [2, 3, 4, 2, 3, 0, 0, 0, 4, 2, 2, 3, 4, 2, 3];
+
+    /// <summary>Four clams on line 0: five free spins.</summary>
+    private static readonly short[] TcFourClams = [2, 3, 4, 2, 3, 6, 6, 6, 6, 2, 2, 3, 4, 2, 3];
+
+    /// <summary>Five tridents on line 0: the pop.</summary>
+    private static readonly short[] TcTridents = [2, 3, 4, 2, 3, 1, 1, 1, 1, 1, 2, 3, 4, 2, 3];
+
+    /// <summary>Nothing on any line.</summary>
+    private static readonly short[] TcBlank = [2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 2, 3, 4, 2, 3];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -190,12 +210,106 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
 
     private static string Pops(short game, int skip) => $"/gw/sa/?command=fetchSlotJackpotHistory&gameId={game}&limit=6&skip={skip}";
 
+    [Fact]
+    public async Task Thuy_cungs_ranking_ranks_whole_spins_their_treasure_rounds_with_them_in_its_words()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var client = api.CreateClient();
+        var access = await SignUpAsync(client, "tctop001");
+        await SignUpAsync(client, "tctop002");
+        var first = await WorldAsync(api, "tctop001");
+        var second = await WorldAsync(api, "tctop002");
+
+        var mascots = await first.SpinAsync(ThuyCungMachine.Gid, 100, TwentyLines, TcMascots);
+        var treasure = await first.SpinAsync(ThuyCungMachine.Gid, 100, TwentyLines, TcBottles);
+        await first.SpinAsync(ThuyCungMachine.Gid, 100, TwentyLines, TcBlank);
+        var big = await second.SpinAsync(ThuyCungMachine.Gid, 1_000, TwentyLines, TcBottles);
+        var pop = await second.SpinAsync(ThuyCungMachine.Gid, 100, TwentyLines, TcTridents);
+
+        // What each spin paid in all - its lines, its treasure round, its pop -, biggest first, the newer first on a tie. The
+        // nothing spin is not ranked.
+        var ranked = new List<(long Id, string Name, long Stake, long Whole, string Kind)>();
+        foreach (var (id, name, stake, kind) in new[] { (mascots, "tctop001x", 100L, "Thắng"), (treasure, "tctop001x", 100L, "Kho Báu"), (big, "tctop002x", 1_000L, "Kho Báu"), (pop, "tctop002x", 100L, "Nổ Hũ") })
+        {
+            ranked.Add((id, name, stake, await api.Db.ScalarAsync<long>($"SELECT won + bonus_won + jackpot_won FROM game.slot_spin WHERE id = {id}"), kind));
+        }
+
+        Assert.Equal(2_000L, ranked[0].Whole);
+        Assert.True(await api.Db.ScalarAsync<long>($"SELECT bonus_won FROM game.slot_spin WHERE id = {big}") >= 15_000);
+        using var top = JsonDocument.Parse(await GetAsync(client, Top(ThuyCungMachine.Gid, 0), access));
+
+        var data = top.RootElement.GetProperty("data");
+        Assert.Equal(4, data.GetProperty("count").GetInt64());
+        Assert.Equal(
+            ranked.OrderByDescending(spin => spin.Whole).ThenByDescending(spin => spin.Id).Select(spin => (spin.Name, spin.Stake, spin.Whole, spin.Kind)),
+            data.GetProperty("items").EnumerateArray().Select(item => (
+                item.GetProperty("displayName").GetString()!,
+                item.GetProperty("betting").GetInt64(),
+                item.GetProperty("money").GetInt64(),
+                item.GetProperty("description").GetString()!)));
+    }
+
+    [Fact]
+    public async Task Thuy_cungs_history_and_the_profiles_tell_its_spins_free_spins_and_treasure_rounds()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var client = api.CreateClient();
+        var access = await SignUpAsync(client, "tchist01");
+        var world = await WorldAsync(api, "tchist01");
+
+        var treasure = await world.SpinAsync(ThuyCungMachine.Gid, 100, TwentyLines, TcBottles);
+        var clams = await world.SpinAsync(ThuyCungMachine.Gid, 100, TenLines, TcFourClams);
+        // A free spin: it plays the ten lines that won it, whatever is ordered; four mascots on line 0 pay ×20.
+        var free = await world.SpinAsync(ThuyCungMachine.Gid, 100, TwentyLines, TcMascots);
+        var bonus = await api.Db.ScalarAsync<long>($"SELECT bonus_won FROM game.slot_spin WHERE id = {treasure}");
+        Assert.True(bonus >= 1_500);
+
+        // The bet history (MIBBetHistoryView.ts:91-118): betting the stake of a line, the symbols as in sbs.
+        using var page = JsonDocument.Parse(await GetAsync(client, History(ThuyCungMachine.Gid, 0), access));
+        var data = page.RootElement.GetProperty("data");
+        Assert.Equal(3, data.GetProperty("count").GetInt64());
+        var items = data.GetProperty("items");
+        Assert.Equal((free, 100L, 0L, 10, 2_000L), Row(items[0]));
+        Assert.Equal(TcMascots, SymbolsOf(items[0]));
+        Assert.Equal("""[{"id":0}]""", items[0].GetProperty("payoutLines").GetRawText());
+        Assert.Equal((clams, 100L, 1_000L, 10, 0L), Row(items[1]));
+        Assert.Equal("[]", items[1].GetProperty("payoutLines").GetRawText());
+        Assert.Equal((treasure, 100L, 2_000L, 20, 100 + bonus), Row(items[2]));
+        Assert.Equal(TcBottles, SymbolsOf(items[2]));
+        Assert.Equal("""[{"id":0}]""", items[2].GetProperty("payoutLines").GetRawText());
+
+        // The profile's game history, in the history's own words, "Thủy Cung" and its code TC.
+        using var profile = JsonDocument.Parse(await GetAsync(client, "/gw/sa/?command=fetch-user-transaction3&limit=10&skip=0&assetName=gold", access));
+        var rows = profile.RootElement.GetProperty("data").GetProperty("items");
+        Assert.True(rows.GetArrayLength() >= 3);
+        Assert.All(rows.EnumerateArray().Take(3), row => Assert.Equal("Thủy Cung", row.GetProperty("serviceName").GetString()));
+        Assert.Equal($"#TC{free} - Quay miễn phí, Kết quả : 1 dòng, Thắng 2,000", rows[0].GetProperty("description").GetString());
+        Assert.Equal(2_000, rows[0].GetProperty("exchangeValue").GetInt64());
+        Assert.Equal($"#TC{clams} - Cược 1,000, Kết quả : 0 dòng, +5 lượt miễn phí, Thua 1,000", rows[1].GetProperty("description").GetString());
+        Assert.Equal(-1_000, rows[1].GetProperty("exchangeValue").GetInt64());
+        var net = 100 + bonus - 2_000;
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"#TC{treasure} - Cược 2,000, Kết quả : 1 dòng, vòng thưởng, {(net > 0 ? "Thắng" : "Thua")} {Math.Abs(net):#,0}"),
+            rows[2].GetProperty("description").GetString());
+        Assert.Equal(net, rows[2].GetProperty("exchangeValue").GetInt64());
+    }
+
+    /// <summary>A bet history row: sessionId, betting, totalBet, numLines, money.</summary>
+    private static (long, long, long, int, long) Row(JsonElement item) => (
+        item.GetProperty("sessionId").GetInt64(),
+        item.GetProperty("betting").GetInt64(),
+        item.GetProperty("totalBet").GetInt64(),
+        item.GetProperty("numLines").GetInt32(),
+        item.GetProperty("money").GetInt64());
+
+    private static string Top(short game, int skip) => $"/gw/sa/?command=fetchTopSlotMachine&gameId={game}&limit=6&skip={skip}";
+
     private static short[] SymbolsOf(JsonElement item) => [.. item.GetProperty("symbols").EnumerateArray().Select(symbol => (short)symbol.GetInt32())];
 
     private static async Task<SpinWorld> WorldAsync(ApiOverDatabase api, string username)
     {
         var switches = new GameSwitchStore(api.Db.App);
-        foreach (var game in new[] { ThanTaiMachine.Gid, MiniPokerMachine.Gid })
+        foreach (var game in new[] { ThanTaiMachine.Gid, ThuyCungMachine.Gid, MiniPokerMachine.Gid })
         {
             await switches.SetAsync(game, open: true, "the tests", null, Ct);
         }

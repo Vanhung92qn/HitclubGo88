@@ -20,6 +20,8 @@ COPY src/Games.Lieng/Games.Lieng.csproj src/Games.Lieng/
 COPY src/Games.Phom/Games.Phom.csproj src/Games.Phom/
 COPY src/Games.RongHo/Games.RongHo.csproj src/Games.RongHo/
 COPY src/Games.Aviator/Games.Aviator.csproj src/Games.Aviator/
+COPY src/Games.SunRong/Games.SunRong.csproj src/Games.SunRong/
+COPY src/Games.Qilin/Games.Qilin.csproj src/Games.Qilin/
 COPY src/Games.LoDe/Games.LoDe.csproj src/Games.LoDe/
 COPY src/Games.Baccarat/Games.Baccarat.csproj src/Games.Baccarat/
 COPY src/Games.Roulette/Games.Roulette.csproj src/Games.Roulette/
