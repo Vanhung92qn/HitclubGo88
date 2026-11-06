@@ -1,5 +1,5 @@
 # Ảnh Mini Slot — nguồn trong client
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 93 ảnh: 84 của Mini Poker (199), Kim Cương (202), Dragon Ball (219), icon Top hũ của Thần Tài (204, thêm 2026-11-06) và 7 ký hiệu + icon Top hũ của Thủy Cung (205, thêm 2026-11-06) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với ký hiệu: mã server cùng dòng mã client chứng minh.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 109 ảnh: 84 của Mini Poker (199), Kim Cương (202), Dragon Ball (219), icon Top hũ của Thần Tài (204, thêm 2026-11-06), 7 ký hiệu + icon Top hũ của Thủy Cung (205, thêm 2026-11-06) và 15 ký hiệu + icon Top hũ của Avenger (218, thêm 2026-11-06) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với ký hiệu: mã server cùng dòng mã client chứng minh.
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; mọi đường dẫn nguồn tính từ `Client/assets/`. Dòng mã client dẫn theo `<bundle>/_restored_scripts/…`; mã server theo repo này (`backend/src/…`).
 - **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 93 tệp sau khi chép, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 1.895.191 byte; tệp lớn nhất 203.760 byte.
@@ -172,6 +172,7 @@ Bằng chứng:
 | `lobby/top-jackpot-219-dragonball.png` | `lobby/data/sprites/logos/tophu_icon_219.png` | 52×49 | 4.183 | Icon nhỏ Dragon Ball (Thần Long) trong bảng "Top hũ". Node `tophu_item_view-pokemon` (gameID 219). | `7564beb28ab79ebd4fdba7b4fec183c03a1c2c159a20ff4adf63e187c7b3af06` |
 | `lobby/top-jackpot-204-thantai.png` | `lobby/data/sprites/logos/tophu_icon_204.png` | 52×49 | 3.952 | Icon nhỏ Thần Tài trong bảng "Top hũ" (Slot lớn, docs/THIET-KE-SLOT-LON.md). Node `tophu_item_view-dc` (gameID 204). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `6103307138f06f4f6d26eb2f5ec4a9a6d5b76c0ee9355f1254e0878abce9c872` |
 | `lobby/top-jackpot-205-thuycung.png` | `lobby/data/sprites/logos/tophu_icon_205.png` | 52×49 | 3.840 | Icon nhỏ Thủy Cung trong bảng "Top hũ" (nhân vật hoạt hình đội vương miện, không chữ). Node `tophu_item_view-angrybird` (gameID 205). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `bd5db31d2ec4f0d11ee2dd29b5854c4d02a2c1879aa3362035745505bf2832ad` |
+| `lobby/top-jackpot-218-avenger.png` | `lobby/data/sprites/logos/tophu_icon_218.png` | 52×49 | 3.707 | Icon nhỏ Avenger trong bảng "Top hũ" (Captain Marvel, chữ AVENGERS). Node `tophu_item_view-naruto` (gameID 218, `lobby/data/prefabs/slotTopJackpotView.prefab`). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `394301e4f4136541c5ab2bc8672cdebfbdd0494811d3898ed4ae6bcded8e997f` |
 
 ## 5. Không có ảnh rời — không chép
 
@@ -210,3 +211,30 @@ Bằng chứng:
 | 4 | `OrangeFish` | `thuycung/symbol-4-orangefish.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_4.png` | 241×260 | 43.211 | Cá cam sọc | `7e4db1555036cd9d27c6ab20453969632df87b38eff524c55072285805b77206` |
 | 5 | `Shell` | `thuycung/symbol-5-shell.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_5.png` | 241×260 | 34.368 | Sò hồng gắn viên ngọc tím | `0df9ac9cdd4025fd02f26bfa2bb6e12a0493998f3d3a0c91c74ba2eae788c80d` |
 | 6 | `Clam` | `thuycung/symbol-6-clam.png` | `slot_thuycung/data/slot_sprites/symbols/thuycung_symbol_1_6.png` | 241×260 | 67.598 | Sò mở ngậm ngọc trai, chữ FREE SPINS, khung tím | `852d9b6a2b146f8cb184d9a75a30ef9d5f05d8d2b994b2fb78d4b46e0585261f` |
+
+## 8. Avenger (gid 218, Slot lớn) — `avenger/`
+
+Bằng chứng:
+1. Ô `sbs` (15 mã) của kết quả quay đi vào lưới 5×3, hàng 0 dưới cùng: `docs/HOP-DONG-SLOT-LON.md` §13.2 (`slot_avenger/_restored_scripts/r000/Diablo_SlotMachineCmp.ts:54-62`).
+2. Mỗi mã thành ảnh `avenger_symbol_1_<mã>` (`slot_avenger/_restored_scripts/r000/Diablo_SlotMachineItemView.ts:29-35`). Mảng ảnh của màn chính chỉ có bộ `_1_`, theo mã 0..14 (`loaded_item_normal`, `slot_avenger/data/scene_avenger.scene:21275`, trong component ở `:21208`); bộ `avenger_symbol_2_*`, `_3_*` có trong bundle nhưng không cảnh nào tham chiếu (so uuid) ⇒ một bộ ảnh cho mọi mức cược. Không chép bản `expanding_wild_*` (hoạt hình Spine phủ cột).
+3. Tệp: `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_<mã>.png`, mã 0–14.
+4. Tên server: `backend/src/Games.Slots/Avenger/AvengerMachine.cs` (`WildMarvel` 0 … `Free` 14).
+5. Hình: đã mở cả 15 ảnh xem (ảnh ghép lúc khảo sát); không ảnh nào in thương hiệu nhà vận hành cũ.
+
+| Mã | Server | Tệp | Nguồn | px | byte | Hình gì | sha256 |
+|---|---|---|---|---|---|---|---|
+| 0 | `WildMarvel` | `avenger/symbol-0-wild-marvel.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_0.png` | 160×160 | 54.985 | Captain Marvel, chữ WILD, khung xanh viền bạc | `a230eafab5408b9104361c5f413764a863158c923350186fac4c69dd68009679` |
+| 1 | `WildIronMan` | `avenger/symbol-1-wild-ironman.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_1.png` | 185×185 | 52.085 | Mũ Iron Man đỏ vàng, chữ WILD, khung xanh viền bạc | `5f0194108caf46cc25814c59930c180c8787096937cef40525061e74683430f3` |
+| 2 | `Jackpot` | `avenger/symbol-2-jackpot.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_2.png` | 181×175 | 37.674 | Chữ A vàng của Avengers, chữ JACKPOT, không khung | `14944bfd482b1e083924a35740565189487b8a2310f7829b73630bfdd0306c38` |
+| 3 | `SpiderMan` | `avenger/symbol-3-spiderman.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_3.png` | 185×185 | 43.262 | Mặt Spider-Man, khung bạc nền xanh | `0835db83fcd112e23212d9ed04d52b748776c79aa1c61be656a57b5fff917bbb` |
+| 4 | `BlackWidow` | `avenger/symbol-4-blackwidow.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_4.png` | 185×185 | 45.528 | Black Widow tóc vàng, khung bạc nền xanh | `67b0b5ec28f70228583bb109bb63e5cb180d78e34a3c9882667230525eb8e1b9` |
+| 5 | `Rocket` | `avenger/symbol-5-rocket.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_5.png` | 185×185 | 45.079 | Rocket (gấu mèo), khung bạc nền xanh | `cb4d16561122b97892f7590a4abfb98ed801c357edd9b0d30bcdc80db238b6ff` |
+| 6 | `Groot` | `avenger/symbol-6-groot.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_6.png` | 185×185 | 42.211 | Groot nhỏ, khung bạc nền xanh | `5a195bd2858dcc392dd7947eaf75c5ff53917c28e8edb85f6529bbe7b2197aa0` |
+| 7 | `AntMan` | `avenger/symbol-7-antman.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_7.png` | 185×185 | 43.520 | Mũ Ant-Man, khung bạc nền xanh | `332b5bfad6515de5fb010d0364392e7e0e7d6effb498ad6f91a7326c08e0f1b6` |
+| 8 | `Hammer` | `avenger/symbol-8-hammer.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_8.png` | 185×185 | 25.405 | Búa Thor, không khung | `3eff8ebe541ef64cb3895f81b8468eb1b64769c19e1c76de4dd4025e6efbb90d` |
+| 9 | `Shield` | `avenger/symbol-9-shield.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_9.png` | 185×185 | 25.305 | Khiên Captain America, không khung | `1cfe0ac2ff413b6aeb8301fb90e080932c8983eea0cd65e781f5c7717e52477c` |
+| 10 | `Eye` | `avenger/symbol-10-eye.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_10.png` | 185×185 | 30.321 | Mắt Agamotto vàng, ngọc xanh lá, không khung | `19fa66ea0a897b4b7608705ec179ec7317b813548cf7754e54e754af4e4c7b23` |
+| 11 | `Crystal` | `avenger/symbol-11-crystal.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_11.png` | 185×185 | 24.824 | Mảnh tinh thể đen viền bạc, không khung (tên chưa chắc: hợp đồng §13.2) | `80b82d6d7b9b82ca03103ff9b3060bbaee1235344d70be1e69ff942ddc535b2f` |
+| 12 | `Hulk` | `avenger/symbol-12-hulk.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_12.png` | 185×185 | 43.106 | Hulk, khung bạc nền xanh | `34783e430af0aff56b8a659c1e7d1d413172dc78e4a1e077e631a32c8d69ea09` |
+| 13 | `Gauntlet` | `avenger/symbol-13-gauntlet.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_13.png` | 185×185 | 50.944 | Găng vô cực vàng, chữ BONUS, khung xanh | `841662f4b25662dcbe011c5e1cac631b01601a3a62f5d8ab3da4cdf5536cad9a` |
+| 14 | `Free` | `avenger/symbol-14-free.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_14.png` | 185×185 | 41.915 | Iron Man, chữ FREE, khung bạc | `3ce5a513da16eb4d4f21a7a42b42f8baf964de992fa22f2d662db0527668de84` |
