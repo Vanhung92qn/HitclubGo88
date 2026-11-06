@@ -110,6 +110,38 @@ public sealed class RoundTests
         Assert.True(round.Play(Side.Red, M("i7", "i8"), truth).Accepted);
     }
 
+    /// <summary>
+    /// 🔴 A refusal never tells what a face-down piece is (review 2026-11-07, H1). After six moves of Red's chariot chasing Black's advisor, a
+    /// face-down piece's first move goes where it would chase the advisor too were it a chariot: it plays whatever it is — a move that turns a
+    /// piece over is never refused for repetition. Refused only when it is a chariot, it would tell Red so without turning it over (0044, the piece
+    /// still face down). The chariot's own seventh chase stays refused whatever the face-down pieces are.
+    /// </summary>
+    [Fact]
+    public void A_refusal_never_tells_what_a_face_down_piece_is()
+    {
+        foreach (var (truth, kind) in new[] { (Arrangement.Standard(), PieceKind.Pawn), (Swapped("a3", "i0"), PieceKind.Chariot) })
+        {
+            Assert.Equal(kind, truth.KindAt(Sq("a3")));
+            var flipped = ChasedSixTimes(truth).Play(Side.Red, M("a3", "a4"), truth);
+            Assert.True(flipped.Accepted, $"{kind}: {flipped.Refused}");
+            Assert.Equal(Refusal.PerpetualChase, ChasedSixTimes(truth).Play(Side.Red, M("i7", "i6"), truth).Refused);
+        }
+
+        static Round ChasedSixTimes(Arrangement truth)
+        {
+            var round = Round.At(Of("rGf0", "bGe9", "rXi4", "bSa6", "r*a3"), Side.Red);
+            var red = new[] { M("i4", "i6"), M("i6", "i7"), M("i7", "i6"), M("i6", "i7"), M("i7", "i6"), M("i6", "i7") };
+            var black = new[] { M("a6", "b7"), M("b7", "a6") };
+            for (var i = 0; i < red.Length; i++)
+            {
+                Assert.True(round.Play(Side.Red, red[i], truth).Accepted, $"chase {i + 1} should play");
+                Assert.True(round.Play(Side.Black, black[i % 2], truth).Accepted);
+            }
+
+            return round;
+        }
+    }
+
     [Fact]
     public void Sixty_moves_without_a_capture_draw_the_round()
     {

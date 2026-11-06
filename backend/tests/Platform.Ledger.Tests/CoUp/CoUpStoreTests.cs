@@ -174,6 +174,29 @@ public sealed class CoUpStoreTests(PostgresFixture fixture)
         Assert.Equal(1, await db.ScalarAsync<int>($"SELECT ply FROM game.coup_round WHERE id = {round}"));
     }
 
+    /// <summary>
+    /// The bank of the side to move runs from the round's first turn: past the preparing phase, the driver late to move the table on, a
+    /// move plays and moves it on itself — refused meanwhile, a player would lose time it could not use (review 2026-11-07, L1).
+    /// </summary>
+    [Fact]
+    public async Task A_move_after_the_preparing_phase_plays_even_when_the_driver_is_late()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CoUpWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(Ct);
+        var (table, _, _) = await world.PairedAsync(cancellationToken: Ct);
+        Assert.Equal(CoUpStart.Started, await world.Store.StartRoundAsync(lease, table, Ct));
+        var red = await db.ScalarAsync<long>($"SELECT red_player FROM game.coup_round WHERE table_id = {table}");
+
+        Assert.Equal(CoUpRefusal.WrongPhase, (await world.Store.PlayAsync(red, CoUpWorld.M("h2", "e2"), CoUpWorld.Command(), Ct)).Refusal);
+        await world.ShiftAsync(table, CoUpTiming.Prepare + TimeSpan.FromSeconds(1), Ct);
+        Assert.Equal((short)CoUpPhase.Preparing, await world.PhaseAsync(table));
+
+        Assert.True((await world.Store.PlayAsync(red, CoUpWorld.M("h2", "e2"), CoUpWorld.Command(), Ct)).Done);
+        Assert.Equal((short)CoUpPhase.Playing, await world.PhaseAsync(table));
+        Assert.Equal(1, await db.ScalarAsync<int>($"SELECT ply FROM game.coup_round WHERE table_id = {table}"));
+    }
+
     [Fact]
     public async Task The_driver_ends_a_round_whose_clock_ran_out_and_a_move_that_came_first_wins_the_race()
     {

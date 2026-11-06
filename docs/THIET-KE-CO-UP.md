@@ -104,6 +104,10 @@ khung.
   công liên tục sau **6 nước liền trước** của P (nước thứ 7 bị cấm). "Tấn công" = có nước hợp lệ của P ăn được Y. Chuỗi của Y đứt khi sau một
   nước của P, Y không còn bị tấn công (Y chạy, bị chắn, hoặc được đổi).
 - **Không bao giờ để kẹt:** nếu mọi nước hợp lệ của P đều phạm cấm lặp thì cho đi (cấm lặp không được biến thành ép bí giả).
+- 🔴 **Nước lật quân không bao giờ bị cấm lặp** (soát đối kháng 2026-11-07, H1): quân đó dọa bắt hay chiếu ai tuỳ loại **thật** của nó, mà lời từ
+  chối để quân vẫn úp ⇒ `0044` sẽ cho chính chủ quân (và đối thủ không) biết quân úp là gì mà không cần đi (trái §9). Nó cũng không thể lặp thế cờ
+  (ô xuất phát chưa từng trống). Đi xong thì nó được tính vào chuỗi như mọi nước (lúc đó loại đã lộ); lối thoát "mọi nước đều phạm" coi nước
+  lật luôn được đi ⇒ câu trả lời không phụ thuộc quân úp.
 
 ### 4.5 Hoà, xin thua, hết giờ
 - **60 nước** (`H60`): 60 nước đi liền (mỗi bên 30) **không có quân bị ăn** ⇒ hoà ngay sau nước thứ 60 (lật không tính là ăn) — Q7.

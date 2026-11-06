@@ -306,6 +306,35 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
   Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+## 2026-11-07 — Cờ Úp bước B5: client thật hai người + soát đối kháng (1 lỗi CAO lộ quân úp đã sửa) + hướng dẫn thử
+
+- **Client thật** (`e2e/coup-local.mjs` + `e2e/coup-flow.mjs`, khuôn Xì Hoàng Gia, không admin): DB riêng trên cụm test, migrator thật, API +
+  GameHost + Worker thật, Caddy giả; bản build web `H:/client-xihoanggia/build/web-mobile` (bundle `cc30-co-up-7993` không cần vá). Hai trình duyệt,
+  hai tài khoản đăng ký từ sảnh, `playGame(402)`, 20 nhóm trên màn, cùng bấm nhóm `G1000_5` (`RoomItem7993` click) ⇒ ngồi cùng bàn; pha xác nhận
+  client tự gửi `confirm-ready`; ván mở, ký quỹ 20 000; Đỏ đi 19→22, Đen 64→67 **qua chính bàn cờ** (`BoardView.onChessClick` rồi
+  `onSuggestClick` trên chấm client gợi ý, chỉ khi bàn cho chạm); Đỏ "Xin thua" (`PopupDrawLose7993.sendLose` ⇒ nút xác nhận của
+  `PopupLeaveTable7993`) ⇒ quyết toán: Đen +10 000 − 200 phế, Đỏ −10 000, ký quỹ 0; mỗi bên nhận `wp …:<đội mình>`, `ld XT`; **quét mọi thế cờ
+  (`bi`) hai trình duyệt nhận: chỉ ô có quân vừa đi tới hiện loại** (6 thế mỗi bên); 0 lỗi trang, 0 lỗi 5xx. **44/44**.
+- **Cạm bẫy của bộ chạy:** server gửi thế cờ ngay ở pha chuẩn bị (`cs 7`) và `GameDirector7993._setupBoard` mở bàn cho mọi người — người thật lúc
+  đó bị hoạt cảnh "versus" che; bộ chạy gọi thẳng hàm nên đi quá sớm ⇒ server trả `drs 0053` (quân vẫn mã 8), client tự trả quân về. Bộ chạy giờ
+  đợi khung `cs 1` (pha chơi) như người thật. Server không đổi.
+- **Soát đối kháng (1 vòng, chỉ đọc; đường tiền + quân úp):** đường tiền **không lỗi CAO/VỪA**. Ba lỗi, đã sửa cả ba:
+  - 🔴 **CAO — lộ quân úp qua `0044`**: phép dọa bắt của một nước **lật quân** tính trên loại thật; nước bị từ chối để quân vẫn úp ⇒ chủ quân dò
+    được quân úp nào là Xe/Pháo bằng các nước bị từ chối (lối thoát "mọi nước đều phạm" cũng đánh giá nước lật theo loại thật). Sửa (`Round.cs`):
+    nước lật quân không bao giờ bị cấm lặp (§4.4). Bài `A_refusal_never_tells_what_a_face_down_piece_is` (cùng thế, quân úp là Tốt hay Xe): ĐỎ
+    trên mã cũ ("Chariot: PerpetualChase"), xanh sau sửa = **M13**.
+  - THẤP — người lái đến muộn ở pha chuẩn bị: quỹ giờ chạy từ `turn_at` trong khi nước đi bị từ chối `WrongPhase`. Sửa: qua `turn_at` thì lệnh của
+    người chơi tự chuyển bàn sang pha chơi trong chính giao dịch của nó (`PlayedTableAsync`, cả hai chỗ chặn cùng hình dạng). Bài
+    `A_move_after_the_preparing_phase_plays_even_when_the_driver_is_late`.
+  - THẤP — nhánh "thiếu tiền lúc mở ván" mời ghế ra mà không kiểm lease/pha: host mới vừa mở ván thì bàn bị đưa về Chờ, ván kẹt. Sửa: chỉ mời ra
+    khi vẫn giữ lease và bàn còn ở pha đã đọc.
+- **Bằng chứng:** `Games.CoUp.Tests` 51/51 (gồm 20 000 ván ngẫu nhiên); `CoUpStoreTests` + `CoUpReconciliationTests` + `CoUpCompactionTests` 26/26;
+  `CoUpGatewayTests` + `CoUpFramesTests` 4/4; client thật chạy lại sau sửa **44/44**; build cả solution 0 lỗi.
+- **Hướng dẫn thử cho chủ dự án:** `docs/HUONG-DAN-THU-CO-UP.md` (dòng ✅ = bộ chạy đã thấy chạy đúng).
+- **Còn lại (không phải lỗi tiền):** `AbandonAsync` chưa có đường gọi (`TB` khi phiên kết thúc giữa ván — Q10), hiện kết thúc bằng hết giờ.
+
+---
+
 ## 2026-11-07 — Cờ Úp bước B4: đối soát + nén P7b (V331)
 
 - **Việc:** `LedgerReconciler.CoUp.cs` — 7 phép kiểm (thêm **cuối** enum): ký quỹ ván đã kết = 0; ký quỹ ván đang chơi/đã kết chưa quyết toán

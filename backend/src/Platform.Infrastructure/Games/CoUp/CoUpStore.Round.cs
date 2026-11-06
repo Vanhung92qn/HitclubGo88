@@ -141,13 +141,16 @@ public sealed partial class CoUpStore
         }
         catch (ShortOfMoneyException shortOf)
         {
-            // Nothing was taken (the transaction rolled back): whoever cannot hold ten stakes is sent away, the other waits again.
+            // Nothing was taken (the transaction rolled back): whoever cannot hold ten stakes is sent away, the other waits again — only
+            // while this driver still holds the lease and the table stands where it was read. A driver that took the lease meanwhile may
+            // have opened the round from it (the wallet topped up): its seats are not this one's to clear (review 2026-11-07, L2).
             var reason = table.Phase == CoUpPhase.Finished ? CoUpLeave.NoMoneyToReplay : CoUpLeave.NoMoneyToStart;
             await PlainAsync(
                     async (sql, token) =>
                     {
                         var locked = await LockTableAsync(sql, tableId, token).ConfigureAwait(false);
-                        if (locked is not null)
+                        if (locked is not null && locked.Phase == table.Phase
+                            && await LeaseHeldAsync(sql, lease, token).ConfigureAwait(false))
                         {
                             var now = await ReadSeatsAsync(sql, tableId, token).ConfigureAwait(false);
                             var clock = await ReadClockAsync(sql, token).ConfigureAwait(false);
@@ -193,10 +196,12 @@ public sealed partial class CoUpStore
                     return new CoUpAnswer(null, table.Id, already);
                 }
 
-                if (table.Phase != CoUpPhase.Playing || round is not { Status: CoUpRoundStatus.Playing } || clock < round.TurnAt)
+                if (round is null || await PlayedTableAsync(sql, table, round, clock, token).ConfigureAwait(false) is not { } current)
                 {
                     return CoUpAnswer.Refused(CoUpRefusal.WrongPhase);
                 }
+
+                table = current;
 
                 var side = round.SideOf(playerId) ?? throw new RefusedException(CoUpRefusal.NotSeated);
                 if (side != round.ToMove)
@@ -638,15 +643,45 @@ public sealed partial class CoUpStore
             {
                 var (table, _, clock) = await LockSeatTableAsync(sql, playerId, token).ConfigureAwait(false);
                 var (round, truth) = await LockLiveRoundAsync(sql, table.Id, token).ConfigureAwait(false);
-                if (table.Phase != CoUpPhase.Playing || round is not { Status: CoUpRoundStatus.Playing } || clock < round.TurnAt)
+                if (round is null || await PlayedTableAsync(sql, table, round, clock, token).ConfigureAwait(false) is not { } current)
                 {
                     return CoUpAnswer.Refused(CoUpRefusal.WrongPhase);
                 }
+
+                table = current;
 
                 var side = round.SideOf(playerId) ?? throw new RefusedException(CoUpRefusal.NotSeated);
                 return await work(sql, table, round, truth!, clock, side, token).ConfigureAwait(false);
             },
             cancellationToken);
+
+    /// <summary>
+    /// The table as a command of its live round sees it, or null when that round is not being played: its phase is Playing — or still
+    /// Preparing past the round's first turn (turn_at), the driver late, which the command then moves on as the driver would, in its own
+    /// transaction. The bank of the side to move runs from turn_at: refused meanwhile, a player would lose time it could not use
+    /// (review 2026-11-07, L1).
+    /// </summary>
+    private static async Task<CoUpTableRow?> PlayedTableAsync(Sql sql, CoUpTableRow table, CoUpRoundRow? round, DateTimeOffset clock,
+        CancellationToken cancellationToken)
+    {
+        if (round is not { Status: CoUpRoundStatus.Playing } || clock < round.TurnAt)
+        {
+            return null;
+        }
+
+        if (table.Phase == CoUpPhase.Playing)
+        {
+            return table;
+        }
+
+        if (table.Phase != CoUpPhase.Preparing)
+        {
+            return null;
+        }
+
+        await SetPhaseAsync(sql, table.Id, CoUpPhase.Playing, clock, null, cancellationToken).ConfigureAwait(false);
+        return table with { Phase = CoUpPhase.Playing, PhaseAt = clock, PhaseUntil = null, Seq = table.Seq + 1 };
+    }
 
     /// <summary>
     /// The round moved forward from the state it was read in (status 1, its ply): one row or the command is refused (the round moved

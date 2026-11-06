@@ -226,10 +226,15 @@ public sealed class Round
         var chases = Chased(after, move.To, side);
 
         Refusal? refused = null;
-        if (hasMove)
+        if (hasMove && !piece.Hidden)
         {
             // A move that mates or stalemates is never refused; otherwise the third repeat of a checking position, or the seventh
             // move in a row chasing the same piece, is (§4.4; owner 2026-11-07: the moved piece must be the one doing the chasing).
+            // 🔴 A move that turns a piece over is never refused: what it chases or checks depends on what the piece really is, and
+            // a refusal leaves it face down — the answer would tell its kind to its owner without the move (review 2026-11-07, H1;
+            // §9). Nor can it repeat a position: its starting square was never empty before. Played, it counts like any move, the
+            // piece then known; the escape below asks every other move, a turn-over always allowed, so its answer does not depend on
+            // the face-down pieces either.
             if (status == MoveStatus.Check && _checkRun[side].Count(seen => seen == key) >= CheckRepeats - 1)
             {
                 refused = Refusal.PerpetualCheck;
