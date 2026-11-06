@@ -39,7 +39,37 @@ public sealed record Cc30SlotLevers(Cc30SlotOrder? Order, int AutoLoseBp)
 /// <param name="State">The session as the version needs it for its next step: the version's own JSON, kept by the store as it is.</param>
 /// <param name="Shown">What the step shows: the version's own JSON, from which its frame is built, the first time and on a resend alike.</param>
 /// <param name="Source">Where a paid spin's outcome came from; <see cref="OutcomeSource.Drawn"/> for a later step.</param>
-public sealed record Cc30SlotStep(long Won, JackpotPop? Pop, PlayCommand? Next, string State, string Shown, OutcomeSource Source);
+/// <param name="Carry">
+/// What the player carries of the session's bet level after this step (<see cref="Cc30SlotCarries"/>), the version's own JSON the
+/// store keeps in the step's own transaction; null when the step leaves it as it was, and always for a version that carries nothing.
+/// </param>
+public sealed record Cc30SlotStep(long Won, JackpotPop? Pop, PlayCommand? Next, string State, string Shown, OutcomeSource Source, string? Carry = null);
+
+/// <summary>
+/// What a player carries of a version from one session to the next, by bet level (docs/THIET-KE-SLOT-CC30.md §16.3): Ông Đồ's
+/// ribbon of each level, which slides one cell a spin of that level, whatever session the spin opens. The version's own JSON, as a
+/// step's <see cref="Cc30SlotStep.Carry"/> left it (<c>game.cc30_slot_carry</c>); a level the player never played has none, and the
+/// version knows what that level starts from. Na Tra carries nothing.
+/// </summary>
+public sealed class Cc30SlotCarries
+{
+    private readonly Dictionary<int, string> _byBetLevel;
+
+    public Cc30SlotCarries(IReadOnlyDictionary<int, string> byBetLevel)
+    {
+        ArgumentNullException.ThrowIfNull(byBetLevel);
+        _byBetLevel = new Dictionary<int, string>(byBetLevel);
+    }
+
+    /// <summary>A player who carries nothing of the version: every level as it starts.</summary>
+    public static Cc30SlotCarries None { get; } = new(new Dictionary<int, string>());
+
+    /// <summary>The bet levels the player carries something of.</summary>
+    public IEnumerable<int> BetLevels => _byBetLevel.Keys.Order();
+
+    /// <summary>What the player carries of this bet level; null for a level they carry nothing of.</summary>
+    public string? Of(int betLevel) => _byBetLevel.TryGetValue(betLevel, out var carry) ? carry : null;
+}
 
 /// <summary>
 /// One version of the cc30 slot family as the session store sees it: its service, bets and jackpots, and the steps of its
@@ -57,11 +87,16 @@ public interface ICc30Slot
 
     JackpotLadder Jackpots { get; }
 
-    /// <summary>Whether an order can be laid on a paid spin of this bet. One that cannot waits for a spin it fits.</summary>
-    bool Fits(Cc30SlotOrder order, CoinBet bet);
+    /// <summary>
+    /// Whether an order can be laid on a paid spin of this bet, by a player who carries this. One that cannot waits for a spin it fits.
+    /// </summary>
+    bool Fits(Cc30SlotOrder order, CoinBet bet, Cc30SlotCarries carries);
 
-    /// <summary>The paid spin that opens a session. An order in the levers must fit the bet (<see cref="Fits"/>).</summary>
-    Cc30SlotStep Spin(CoinBet bet, Cc30SlotLevers levers, IRandomSource random);
+    /// <summary>
+    /// The paid spin that opens a session, by a player who carries this of the version: every level's, read in the spin's transaction
+    /// (a frame may tell them all). An order in the levers must fit the bet and the carries (<see cref="Fits"/>).
+    /// </summary>
+    Cc30SlotStep Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random);
 
     /// <summary>A later step of an open session; null when the session does not wait for this command, or the argument is not one it takes.</summary>
     /// <param name="state">The <see cref="Cc30SlotStep.State"/> of the session's last step.</param>

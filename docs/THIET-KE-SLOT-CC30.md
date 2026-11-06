@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy chín bản slot "mitek" trên cổng cc30, các câu hỏi chủ dự án đã chốt (§2) và
 plan từng bước có tiêu chí verify. **Chủ dự án duyệt Q1–Q14 theo đề xuất (2026-11-06).** Na Tra: đủ B–K (quyết định chi tiết §3.1, plan §11),
-LIVE prod `5ad2f34` (2026-11-06), công tắc 421 đóng chờ chủ dự án thử theo `HUONG-DAN-THU-NATRA.md`. **Ông Đồ: §16, câu hỏi OD1–OD9 chờ duyệt.**
+LIVE prod `5ad2f34` (2026-11-06), công tắc 421 đóng chờ chủ dự án thử theo `HUONG-DAN-THU-NATRA.md`. **Ông Đồ: §16, OD1–OD9 đã duyệt theo đề xuất (2026-11-07); bước B xong (§16.5).**
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md). Họ Slots: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md),
 [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md). Cổng cc30: [`THIET-KE-BACCARAT.md`](THIET-KE-BACCARAT.md) §3.1, [`THIET-KE-KENO.md`](THIET-KE-KENO.md)
@@ -457,7 +457,7 @@ Lộc Mãn Huy (333); bot quay hũ (Q5) và bot chat / top ảo; gộp `main`, d
 
 ## 16. Ông Đồ (418)
 
-Ngày 2026-11-06 · câu hỏi **chờ chủ dự án duyệt** (§16.2), chưa có mã. Hợp đồng dây: [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md) §18. Lõi tiền,
+Ngày 2026-11-06 · **chủ dự án duyệt OD1–OD9 theo đề xuất (2026-11-07)**; bước B xong — quyết định chi tiết ở §16.5. Hợp đồng dây: [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md) §18. Lõi tiền,
 cổng, phiên, hũ, đối soát, nén, trang admin của Na Tra dùng lại; phần mới là **dải thưởng mang sang giữa các phiên** (§16.3). Không cần vá client:
 icon Ông Đồ đã bật ở sảnh (`deploy/client/available-games.json:41`; bundle kiểm lại ở bước J).
 
@@ -473,7 +473,7 @@ icon Ông Đồ đã bật ở sảnh (`deploy/client/available-games.json:41`; 
 - 16 hũ (8 mức × GRAND, MAJOR). GRAND = Scatter dưới đủ Cung, Hỷ, Phát, Tài **trong một lượt** (chỉ vòng miễn phí làm được); MAJOR = dưới đủ Tấn,
   Tài, Lộc trong một lượt; ô vẫn trả xu; mầm 2.000 × / 200 × tổng cược; góp 1% / 0,5% mỗi lượt trả tiền (§18.6).
 
-### 16.2 Câu hỏi chờ chốt
+### 16.2 Câu hỏi — ĐÃ DUYỆT theo đề xuất (2026-11-07)
 
 Can thiệp (lệnh admin, auto thua) là hợp lệ (`TINH-NANG-CHO-PHEP.md`) — chỉ hỏi cách làm.
 
@@ -527,3 +527,76 @@ Như §11 (làn, cụm thử, test tuần tự chỉ lớp của phần đổi, 
 
 **Rủi ro riêng:** dải hiện sẵn trên màn ⇒ người chơi thấy trước ô của lượt kế, có thể chọn mức theo dải. Vốn có của bản gốc; lợi thế gần như không
 có vì dải một mức chỉ trôi khi chơi chính mức đó (bỏ đoạn dải xấu nghĩa là bỏ hẳn mức). RTP tính ở trạng thái dừng khi chơi một mức.
+
+### 16.5 Quyết định bước B (2026-11-07)
+
+**Lõi họ** (đổi cho mọi bản; Na Tra không đổi hành vi, test có sẵn xanh không sửa):
+- `Cc30SlotCarries`: điều người chơi mang sang giữa các phiên, theo mức cược, là JSON riêng của bản; mức chưa chơi thì không có.
+  - `ICc30Slot.Fits(order, bet, carries)` và `ICc30Slot.Spin(bet, carries, levers, random)`.
+  - `Cc30SlotStep.Carry`: điều mức của phiên mang sang sau bước; null = giữ nguyên.
+  - Na Tra cài hai hàm đó tường minh: không đọc, không để lại gì. Hai hàm cũ `Fits(order, bet)` và `Spin(bet, levers, random)` giữ cho test có sẵn.
+- `BetLadder(coins, extraCoins, firstExtraKey = 1)`: mức phụ khoá từ 1 hoặc 0, thêm `ExtraKeys` và `All` (mọi cược). `CanLay` của admin duyệt `Bets.All`.
+- Kho phiên, chơi thử, admin tạm truyền `Cc30SlotCarries.None`: hiện chỉ Na Tra đăng ký. Bước D đọc–ghi dải thật, F dải chơi thử, I lệnh.
+- `mb` mang tổng cược là việc của khung (`OngDoFrames`, bước E), không phải của thang (§16.3 mục 3 viết gộp).
+
+**Ký hiệu** (`OngDoSymbols`, mã của làn): `2`…`9` giữ số; `B` = 11, `C` = 12, Scatter `A` = 100, Wild `K` = 101.
+
+**Rút một lượt** (OD3, `OngDoSpin`), thứ tự cố định:
+1. Ô vào dải: chữ hay ô vàng (`EnteringGlyphs`), rồi số xu nếu là chữ (`NormalCredits` / `FreeCredits`).
+2. Mỗi cột 1 → 5: ba ô từ bảng của cột (không Scatter; cột 1 và 5 không Wild). Nếu Scatter rơi được ở cột đó: một lần rút cơ hội (phần triệu);
+   trúng thì rút hàng 0–2 và Scatter đè ô hàng đó ⇒ tối đa một Scatter mỗi cột.
+3. Lượt mở vòng miễn phí: dải miễn phí mới, 7 ô. Lượt miễn phí cuối: dải thường mới, 7 ô (OD5).
+
+**Trọng số** (OD1–OD2, `OngDoOdds`):
+
+| | |
+|---|---|
+| Cột 1, 5 | `2`:60 · `3`:70 · `4`:80 · `5`:90 · `6`:100 · `7`:100 · `8`:110 · `9`:110 · `B`:120 · `C`:120 |
+| Cột 2–4 | như trên, thêm Wild 92 |
+| Scatter lượt thường | 11.490 phần triệu ở mỗi cột 1, 3, 5 (~1 lượt trong 29 có Scatter ở cột mở) |
+| Scatter vòng miễn phí | 170.000 phần triệu ở mỗi cột |
+| Ô vào dải | 6 chữ × 23, 3 ô vàng × 4 ⇒ ô vàng 8% |
+| Xu dải thường | 100:50 · 200:25 · 300:12 · 400:7 · 500:4 · 1000:2 (trung bình 204) |
+| Xu dải miễn phí | 400:50 · 500:35 · 1000:15 (trung bình 525) |
+
+**RTP** (OD1). Tính chính xác bằng chuỗi Markov trên "ô nào trong năm ô lượt kế sẽ hiện là ô vàng" (dải thường: chuỗi dừng, vòng miễn phí làm mới;
+vòng miễn phí: theo (ô vàng, lượt còn) từ dải mới). Mô phỏng 20 triệu lượt trả tiền bằng xoshiro, bản Release, 22 giây:
+
+| Phần | Chính xác | Mô phỏng 20 triệu lượt |
+|---|---|---|
+| Dòng (243 cách) | 50,775% | 50,775% ± 0,026% |
+| Tiền ô ở lượt thường | 12,950% | |
+| Vòng miễn phí | 27,329%: 1 trong 367 lượt, 11,66 lượt, 100,2 lần cược | 1 trong 365, 11,67 lượt |
+| Không tính hũ | 91,055% | 91,224% ± 0,129% (+1,3σ) |
+| Hũ: mầm + góp 1,5% | 2,447% (mầm 0,947%) | mầm 0,977% |
+| **Tổng** | **93,502%** | |
+| Hũ Tài | 1 trong 607.877 lượt | 36 lần (kỳ vọng 33) |
+| Hũ Lộc | 1 trong 32.365 lượt (riêng lượt thường 1 trong 30,4 triệu) | 617 lần (kỳ vọng 618), 1 ở lượt thường |
+
+Ô đã đi qua cột mở mà không bị ăn thì ít khả năng là ô vàng (ô vàng bị ăn thì mở vòng và dải làm mới) ⇒ tính "ô độc lập" (1 − (1 − s·g)³) lệch
+nhẹ; chuỗi Markov tính đúng điều đó.
+
+**Vòng miễn phí** (`FreeGame`): dải mới, mỗi lượt trôi một ô; mỗi ô vàng +2 lượt (cộng, OD4); không giữ chữ từ lượt này sang lượt sau (M14). Hết lượt
+⇒ dải thường mới (OD5) và mức mang sang dải đó.
+
+**Lệnh admin** (OD6, cách A). `OngDoOrders`: `FreeGame` = 1 (tầng null · MAJOR · GRAND), `Nothing` = 2; trang admin hiện bốn lựa chọn.
+- Ô 2, 4, 6 của dải trước lượt (sẽ trôi lên cột 1, 3, 5) có ô vàng ⇒ Scatter ép ở một cột đó (rút đều) ngay lượt này; các cột khác rút như thường.
+- Không có ô vàng nào như thế ⇒ ô vào dải ở lượt này là ô vàng (Phúc / An / Khang rút đều), nằm ở ô 6 ẩn, chưa ai thấy. Mức ghi `Primed` vào dải
+  mang sang.
+  - Lượt trả tiền **kế tiếp của chính mức đó** trôi ô vàng lên cột 5 và ép Scatter ở cột 5, trước mọi lệnh và auto thua.
+  - Trong lúc đó lệnh mới chờ (`Fits` = false). Người chơi đổi mức thì lời hứa nằm chờ ở mức cũ.
+- Lệnh có hũ (`FreeGame.OpenWith`):
+  - Rút dải miễn phí mới như thường, rồi rút lượt nổ (1–10), các cột (4 cột cho GRAND, 3 cho MAJOR, rút đều), hoán vị chữ, rồi xu từng chữ.
+  - Chữ rơi vào dải mới thì thay ô đó trước khi gửi; chữ còn lại vào dải đúng lượt nó tới (ô 6 ẩn). Ở lượt nổ, Scatter ép ở các cột đó.
+  - Không ô nào đã gửi bị đổi: bài `A_jackpot_order_pops_in_its_free_game_changing_no_cell_the_player_saw` (200 hạt × 2 tầng).
+- `Nothing` và auto thua: ô vào dải rút một lần; cuộn rút lại tới khi không thắng dòng nào và không Scatter ở cột mở.
+- Lượt gieo ô vàng và lượt ép đều ghi nguồn `Forced`.
+
+**Bản ghi ODT.** Ba phiên tái hiện đúng từng số: lượt trả tiền qua đường rút thật, lượt miễn phí qua `FreeGame.Play`. Hai chỗ lệch có chủ đích:
+- Khung 7 của vòng miễn phí có Wild ở cột 1: đọc được (khi đọc, Wild ở đâu cũng là Wild), không rút được (bảng cột 1 không có Wild).
+- `abro` "80" ở khung vào vòng của ODT là một dải khác. Server gửi dải của mức như đang mang; client đọc `bro` ở khung đó.
+
+**Đột biến** (đã khôi phục):
+- M13, mỗi Scatter ăn ô một lần ⇒ 1 bài đỏ.
+- M14, gom chữ qua các lượt ⇒ 3 bài đỏ (phiên ghi 2, bài gom chữ, bài lệnh hũ).
+- M15, mở cột 2 và 4 ở lượt thường ⇒ 1 bài đỏ.

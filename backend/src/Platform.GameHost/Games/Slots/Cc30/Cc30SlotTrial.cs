@@ -61,7 +61,7 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
             return Cc30SlotTrialAnswer.Refused(Cc30SlotRefusal.SessionOpen);
         }
 
-        var step = slot.Spin(bet, Cc30SlotLevers.None, random);
+        var step = slot.Spin(bet, Cc30SlotCarries.None, Cc30SlotLevers.None, random);
         Known(step.Pop);
 
         // As a real pool: fed by every spin of its bet level; a pop pays all it holds, this spin's share with it, and the pool goes

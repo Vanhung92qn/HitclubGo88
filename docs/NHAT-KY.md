@@ -5,6 +5,48 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot cc30: chủ dự án duyệt OD1–OD9; Ông Đồ (418) bước B (luật thuần + RTP + lõi mang dải sang giữa các phiên)
+
+- **Duyệt:** chủ dự án duyệt cả chín câu theo cột "Đề xuất" của `THIET-KE-SLOT-CC30.md` §16.2 (gồm cách A cho lệnh admin và OD9 = trigger DB
+  của lead, làm ở bước C).
+- **Tệp:**
+  - Lõi họ, `backend/src/Games.Slots/Cc30/`: `Cc30SlotCarries` (điều mang sang theo mức cược), `Cc30SlotStep.Carry`, `ICc30Slot.Fits`/`Spin`
+    nhận carries; `BetLadder` nhận mức phụ khoá từ 0 (`FirstExtraKey`, `ExtraKeys`, `All`).
+  - Na Tra cài hai hàm mới tường minh (không đọc gì); kho phiên, chơi thử, `Cc30SlotAdmin.CanLay` gọi chữ ký mới với `Cc30SlotCarries.None`.
+  - Ông Đồ, `backend/src/Games.Slots/OngDo/`: `OngDoSymbols`, `BonusRoll` (`Glyph`, `Glyphs`, `BonusCell`, `BonusRoll`, bộ chuyển JSON viết
+    đúng chuỗi dây), `OngDoOdds`, `OngDoSpin`, `FreeGame` (kể cả `JackpotPlan` của lệnh hũ), `OngDoGame` (`OngDoCarry`, `OngDoPrimed`,
+    `OngDoSession`, `OngDoShown`, `OngDoOrders`).
+  - Bài kiểm, `backend/tests/Games.Slots.Tests/`: `OngDoDraws` (dãy rút dựng sẵn), `OngDoRecordedTests`, `OngDoRulesTests`, `OngDoRtpTests`.
+- **Nghiệp vụ:** quyết định chi tiết, trọng số, bảng RTP ở `THIET-KE-SLOT-CC30.md` §16.5. Tóm tắt:
+  - RTP chính xác 93,502%: dòng 50,775% · tiền ô ở lượt thường 12,950% · vòng miễn phí 27,329% · hũ 2,447%.
+  - Vòng miễn phí 1 trong 367 lượt (11,66 lượt, ~100 lần cược); Hũ Tài 1 trong 608 nghìn; Hũ Lộc 1 trong 32 nghìn.
+  - Lệnh admin cách A: lấy ngay ô vàng đã thấy nếu nó sắp lên cột 1/3/5; không có thì gieo ô vàng vào ô 6 ẩn, ghi `Primed` vào dải của mức, và
+    lượt kế của chính mức đó ăn nó ở cột 5. Lệnh hũ gieo chữ vào dải miễn phí mới và vào ô 6 các lượt sau, nổ ở một lượt rút trong 10 lượt đầu.
+- **Kiểm (hiện vật):**
+  - Ba phiên ODT (khung thật của server cũ) khớp **từng số**: `bro`, `ma`, `pl`, `wa`, `fRe`, `fta`, `fa`, `fg`, `nxbro` cả hai lần, ô của
+    `abro`, hũ GRAND ở khung 9.
+    - Lượt trả tiền đi qua đường rút thật bằng dãy rút dựng sẵn; lượt miễn phí đi qua `FreeGame.Play`; một lượt miễn phí đi qua `Advance`.
+    - Khung 7 (Wild ở cột 1) chỉ đọc được, không rút được: đúng luật in và dải cuộn.
+  - 28 bài luật, trong đó:
+    - lệnh hũ chạy 200 hạt × 2 tầng, mỗi lượt kiểm "dải chỉ trôi, không ô đã gửi nào đổi";
+    - 25 vòng miễn phí trọn vẹn kiểm dải trôi đúng một ô;
+    - 200.000 lần rút cuộn kiểm ≤ 1 Scatter mỗi cột, không Scatter ở cột 2/4 lượt thường, không Wild ở cột 1/5;
+    - JSON phiên, khung, dải mang sang lưu rồi đọc lại không đổi.
+  - RTP: phần chính xác viết lại bằng C# khớp mô hình Python của làn (93,502%). Mô phỏng 20 triệu lượt (Release, 22 giây) trong 1,3σ, số lần nổ
+    khớp (Hũ Lộc 617 / kỳ vọng 618).
+  - Na Tra 37 bài xanh không sửa; `GameRulesPurityTests` xanh; build cả solution sạch.
+- **Đột biến** (đã khôi phục):
+  - M13, mỗi Scatter ăn một lần ⇒ 1 bài đỏ.
+  - M14, gom chữ qua các lượt ⇒ 3 bài đỏ.
+  - M15, mở ô cột 2/4 ở lượt thường ⇒ 1 bài đỏ.
+- **Cạm bẫy và đánh đổi:**
+  - Tính "ô độc lập" cho dải thường (1 − (1 − s·g)³) lệch nhẹ. Ô vàng bị ăn thì mở vòng và làm mới dải, nên ô đã qua cột mở mà còn trên dải thì
+    ít khả năng là ô vàng. Chuỗi Markov 32 trạng thái tính đúng điều này; mô phỏng xác nhận.
+  - Ký hiệu `8` là lá A, còn Scatter là chữ `A`: mã làn `B` = 11, `C` = 12, Scatter 100, Wild 101 để không lẫn.
+  - CA1822 / CA1861: hàm `Fits` cũ của Na Tra gọi qua giao diện (không còn là hàm tĩnh được), cột mở là mảng tĩnh.
+- **Tiếp:** bước C — V283 (418: 16 hũ, công tắc đóng, `session_game`, `cc30_slot_carry`, nới `CHECK extra_level` thành 0..9, trigger OD9), dấu
+  EF `20261106180000` (main hiện tới `172000`).
+
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
 
 - **Yêu cầu của chủ dự án:** Na Tra "Gộp + deploy"; Xì Hoàng Gia J "Deploy chung với Na Tra" (một lần deploy).

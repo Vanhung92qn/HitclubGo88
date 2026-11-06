@@ -336,7 +336,7 @@ public sealed partial class Cc30SlotSessionStore(
         var (levers, orderId) = IdentityOptions.RegistrationClosed(configuration)
             ? await ReadLeversAsync(context, slot, bet, order, cancellationToken).ConfigureAwait(false)
             : (Cc30SlotLevers.None, (long?)null);
-        var step = slot.Spin(bet, levers, random);
+        var step = slot.Spin(bet, Cc30SlotCarries.None, levers, random);
         if (step.Pop is { } pop && pools.All(pool => pool.Tier != pop.Tier))
         {
             throw new InvalidOperationException($"Game {order.GameId} popped {pop.Tier}, a jackpot it has no pool of.");
@@ -454,7 +454,7 @@ public sealed partial class Cc30SlotSessionStore(
         }
 
         var waiting = new Cc30SlotOrder(reader.GetInt16(1), reader.IsDBNull(2) ? null : (JackpotTier)reader.GetInt16(2));
-        return slot.Fits(waiting, bet)
+        return slot.Fits(waiting, bet, Cc30SlotCarries.None)
             ? (new Cc30SlotLevers(waiting, autoLoseBp), reader.GetInt64(0))
             : (new Cc30SlotLevers(null, autoLoseBp), null);
     }
