@@ -7,7 +7,7 @@ Làn: worktree `H:/game-chan`, nhánh `game/chan` (cắt từ `origin/main` `d46
 ## Mục lục
 1. Phạm vi · 2. Kiến trúc (A/B) · 3. Tên và chỗ đặt mã · 4. Luật thuần `Games.Chan` · 5. Tiền · 6. Lược đồ DB ·
 7. Cắm cổng cc30 · 8. Bàn, sảnh, chủ bàn, rời ván · 9. 🔴 Lá úp · 10. Bot · 11. Admin, can thiệp, đối soát, nén ·
-12. Kế hoạch từng bước · 13. Câu hỏi cho chủ dự án · 14. Tệp dùng chung sẽ chạm · 15. Bước 11 — can thiệp + trang admin (TRÌNH DUYỆT)
+12. Kế hoạch từng bước · 13. Câu hỏi cho chủ dự án · 14. Tệp dùng chung sẽ chạm · 15. Bước 11 — can thiệp + trang admin (đã duyệt)
 
 ---
 
@@ -275,7 +275,7 @@ account_kind) · `GameStatusCoverageTests` · `LiveMigrationTests` · `LedgerCom
 `DependencyRulesTests`/`GameRulesPurityTests` · `docs/README.md` · `docs/NHAT-KY.md`. Cổng `Games/Cc30/` (Cc30Session/Sockets/Tokens): **không
 định chạm**; nếu buộc phải chạm sẽ báo trước.
 
-## 15. Bước 11 — can thiệp + trang admin (🟡 TRÌNH DUYỆT 2026-11-07)
+## 15. Bước 11 — can thiệp + trang admin (🟢 ĐÃ DUYỆT 2026-11-07: "duyệt theo đề xuất" — Q17–Q23 theo cột đề xuất)
 
 Hợp lệ theo `TINH-NANG-CHO-PHEP.md` (Q14 đã duyệt khuôn game bài). Mọi cần gạt chỉ chạy khi **đăng ký đóng** (cổng lab ở C#, như mọi game:
 host — đăng ký mở ⇒ mọi ván rút thường, lệnh nằm chờ; admin — từ chối đặt cần gạt, ghi audit `…refused`; huỷ lệnh / đặt về 0 luôn được).
