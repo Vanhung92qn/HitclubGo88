@@ -1,5 +1,5 @@
 # Thiết kế server — Chắn (họ game, gid 408, cc30 `"7992"`)
-Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **DỰ THẢO, CHỜ CHỦ DỰ ÁN DUYỆT** (§13 câu hỏi, §12 kế hoạch); thiết kế server của Chắn. Hợp đồng dây: `HOP-DONG-CHAN.md` (viết tắt HĐ).
+Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-07** (chủ dự án: "duyệt theo đề xuất" — mọi câu §13 theo cột đề xuất; kế hoạch §12); thiết kế server của Chắn. Hợp đồng dây: `HOP-DONG-CHAN.md` (viết tắt HĐ).
 
 Làn: worktree `H:/game-chan`, nhánh `game/chan` (cắt từ `origin/main` `d460126`). Số đã cấp: migration **V320–V329**, dấu EF từ
 **`20261107110000`**, `AccountKind` **70**, `LedgerReferenceKind` **28**. Chính sách can thiệp: `TINH-NANG-CHO-PHEP.md` (chỉ trỏ, không bàn lại).

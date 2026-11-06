@@ -1,5 +1,5 @@
 # Hợp đồng dây — Chắn (họ game, gid 408, bundle `cc30-chan-7992`, dịch vụ cc30 `"7992"`)
-Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **DỰ THẢO, CHỜ CHỦ DỰ ÁN DUYỆT** (cùng `THIET-KE-CHAN.md`); hợp đồng dây client của Chắn, đọc từ mã client.
+Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-11-07** (cùng `THIET-KE-CHAN.md` §13); hợp đồng dây client của Chắn, đọc từ mã client.
 
 **Nguồn:** mã client `C:\SourceCode\Client\assets\` (repo Client, chỉ đọc). Ký hiệu như `HOP-DONG-XI-HOANG-GIA.md`:
 - **[TỰ ĐỌC]** — người lập tự mở dòng đó ngày 2026-11-07;

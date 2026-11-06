@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; bước 1 luật thuần — lá bài, tròn bài, ù hợp lệ
+
+- **Duyệt:** chủ dự án "duyệt theo đề xuất" cả 16 câu của `THIET-KE-CHAN.md` §13 — kiến trúc A (DB là nguồn sự thật, khuôn Xì Hoàng
+  Gia: không dùng khung P6 vì `/socket.io/` đi tới bất kỳ màu gamehost còn bàn P6 sống trong RAM một slot), bảng 24 cước, 17 lỗi bắt báo
+  làm đủ, công thức tiền §5, thời gian §4.3, sảnh/mức cược Q11.
+- **Bước 1** (`backend/src/Games.Chan/` mới, `Card.cs`, `HandShape.cs`): `Card` id 0–99, `Face` = id/4 (25 mặt; hàng = mặt % 8 + 2;
+  Chi Chi = 24, đếm 1 khi đếm cái; đỏ = 6, 7, 22, 23, 24 như `RED_CARDS`). `HandShape`: mọi cách ghép chắn/cạ — tách theo hàng (mỗi hàng 3
+  mặt, cạ giữa ba cặp chất quyết định phần còn lại phải chẵn), Chi Chi riêng; `MostSamePairs`, `IsWin` (20 lá kể cả cặp đã hạ, ≥ 6 chắn),
+  `WaitingFor` (mặt nào làm tay ù; mặt đã đủ 4 lá thì không chờ).
+- **Test** (`tests/Games.Chan.Tests`, 16 bài, ~7 s): ánh xạ lá đúng công thức `getCardNameByID` của client cho cả 100 id; ví dụ tay (Thập
+  Thành, 6 chắn + 4 cạ, 5 + 5 không ù, Bạch Thủ chờ đúng quân què, ba đầu hai cách, cặp đã hạ); **đối chiếu tìm vét cạn trên 200.000 tay**
+  (một nửa chia ngẫu nhiên, một nửa dựng từ cặp rồi bớt/đổi lá) — so mọi cách ghép, số chắn lớn nhất, ù, và mặt được chờ; bài đòi đã thấy
+  > 10.000 tay ghép đủ, > 3.000 tay ù, > 3.000 tay chờ (tránh "xanh vì không thấy gì").
+- **Đột biến:** "≥ 6 chắn" → "≥ 5" ⇒ 4 bài đỏ (sau khi sửa bài vét cạn tự giữ số 6 — bản đầu đọc hằng số của chính mã nên không đỏ: bài
+  học, phép kiểm phải phát biểu lại luật, không mượn mã đang kiểm).
+- `Platform.slnx` (+2 dòng), `DependencyRulesTests` / `GameRulesPurityTests` (+1 dòng mỗi tệp, 7/7 xanh).
+
 ## 2026-11-06 — Lead gộp Na Tra (slot cc30, 421, V280–V282) + Xì Hoàng Gia J (422, V262–V263, đóng dấu lại) — LIVE prod `5ad2f34`, công tắc 421 đóng
 
 - **Yêu cầu của chủ dự án:** Na Tra "Gộp + deploy"; Xì Hoàng Gia J "Deploy chung với Na Tra" (một lần deploy).
