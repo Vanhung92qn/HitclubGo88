@@ -89,8 +89,6 @@ export default function Keno({ onExpired }: { onExpired: () => void }): ReactNod
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
-  const [autoLose, setAutoLose] = useState<number | null>(null)
-  const [autoDraft, setAutoDraft] = useState(0)
   const [toasts, setToasts] = useState<Toast[]>([])
   const toastId = useRef(0)
   const picked = useRef(false)
@@ -123,16 +121,6 @@ export default function Keno({ onExpired }: { onExpired: () => void }): ReactNod
     const h = window.setInterval(() => setNow(Date.now()), TICK_MS)
     return () => window.clearInterval(h)
   }, [])
-
-  useEffect(() => {
-    let alive = true
-    void api.getAutoLose(GID).then((r) => {
-      if (!alive) return
-      if (r.ok) { setAutoLose(r.value); setAutoDraft(r.value) }
-      else if (r.status === 401) onExpired()
-    })
-    return () => { alive = false }
-  }, [onExpired])
 
   // What the chosen ten would do, asked again whenever they or the money on the table change.
   const moneyKey = useMemo(() => JSON.stringify([table?.round?.gn, table?.gates.map((g) => g.stake), table?.tickets.length]), [table])
@@ -231,15 +219,6 @@ export default function Keno({ onExpired }: { onExpired: () => void }): ReactNod
     if (r.ok) { toast('info', 'Đã huỷ bộ bi chờ.'); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
     else toast('err', 'Không huỷ được.')
-  }
-
-  async function saveAutoLose(): Promise<void> {
-    setBusy(true)
-    const r = await api.setAutoLose(GID, autoDraft)
-    setBusy(false)
-    if (r.ok) { setAutoLose(r.value); setAutoDraft(r.value); toast('ok', r.value === 0 ? 'Đã tắt auto thua.' : `Auto thua ${r.value}% ván.`) }
-    else if (r.status === 401) onExpired()
-    else toast('err', 'Không lưu được auto thua.')
   }
 
   const box = (gate: number, cls = ''): ReactNode => {
@@ -447,16 +426,6 @@ export default function Keno({ onExpired }: { onExpired: () => void }): ReactNod
                 </div>
               </>
             ) : <p className="kn-dim">Keno chưa có hũ.</p>}
-          </div>
-
-          <div className="card card-pad reveal d3">
-            <div className="card-head"><h3>Auto thua</h3><span className="sub">{autoLose === null ? '—' : autoLose === 0 ? 'đang tắt' : `đang ${autoLose}% ván`}</span></div>
-            <p className="kn-dim">Mỗi ván có tiền thật, theo tỉ lệ này lấy bộ bi nhà cái giữ nhiều nhất trong 2.000 lần quay. Bộ bi đã đặt được ưu tiên hơn.</p>
-            <div className="kn-auto">
-              <input type="range" min={0} max={100} value={autoDraft} onChange={(e) => setAutoDraft(Number(e.target.value))} aria-label="Tỉ lệ auto thua" />
-              <b>{autoDraft}%</b>
-              <button type="button" className="btn sm" disabled={busy || autoDraft === autoLose} onClick={() => void saveAutoLose()}>Lưu</button>
-            </div>
           </div>
         </div>
       </div>

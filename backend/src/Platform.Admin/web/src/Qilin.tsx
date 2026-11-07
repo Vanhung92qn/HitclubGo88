@@ -3,9 +3,10 @@ import type { ReactNode } from 'react'
 import * as api from './api'
 import './qilin.css'
 
-// Kỳ Lân (gid 508): the round running, the board with where the qilin stands, the real money on each gate, the set-result lever
-// (a tile, three alike or not) and auto-lose (docs/THIET-KE-QILIN.md §10, V292). An order waits for the close of the round taking
+// Kỳ Lân (gid 508): the round running, the board with where the qilin stands, the real money on each gate and the set-result lever
+// (a tile, three alike or not; docs/THIET-KE-QILIN.md §10, V292). An order waits for the close of the round taking
 // bets, which throws dice that stop the qilin there; a round holds no throw before its close, so nothing here can show one earlier.
+// Auto-lose is set on the Auto thua page alone (the owner, 2026-11-08).
 const GID = 508
 // As the other games' boards: the host allows 60 requests a minute from an address, and a refused poll leaves the board standing still.
 const POLL_MS = 2000
@@ -71,7 +72,6 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
   const [skew, setSkew] = useState(0) // server clock − this browser's clock, ms
   const [now, setNow] = useState(() => Date.now())
   const [triple, setTriple] = useState(false)
-  const [percentDraft, setPercentDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -191,24 +191,6 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
     else toast('err', 'Không huỷ được.')
   }
 
-  async function saveAutoLose(): Promise<void> {
-    const n = Math.round(Number(percentDraft))
-    if (percentDraft === null || !Number.isFinite(n) || n < 0 || n > 100) {
-      toast('err', 'Nhập số 0 đến 100.')
-      return
-    }
-    setBusy(true)
-    const r = await api.setAutoLose(GID, n)
-    setBusy(false)
-    if (r.ok) {
-      toast('ok', `Auto thua: ${r.value}%.`)
-      setPercentDraft(null)
-      setReload((x) => x + 1)
-    } else if (r.status === 401) onExpired()
-    else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
-    else toast('err', 'Không lưu được % auto thua.')
-  }
-
   if (denied) {
     return <div className="card card-pad" role="alert">Trang này cần quyền Super Admin.</div>
   }
@@ -219,7 +201,7 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
     <div className="ql">
       <div className="page-head">
         <div>
-          <h1 className="page-title reveal">Kỳ Lân: chỉnh cầu & auto thua</h1>
+          <h1 className="page-title reveal">Kỳ Lân: chỉnh cầu</h1>
           <p className="page-sub reveal d1">
             Lệnh áp cho <b>ván đang nhận cược</b>, lúc đóng cược: xúc xắc ra một cách gieo đưa kỳ lân tới đúng ô đã chọn (rút ngẫu nhiên trong các cách gieo
             tới ô đó). Ván chưa đóng thì chưa có kết quả, nên trang này cũng không thấy trước được. Tiền ở đây là tiền <b>người thật</b>.
@@ -277,7 +259,6 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
           <div><dt>Người chơi</dt><dd>{fmt(players)}</dd></div>
           <div><dt>Tổng cược</dt><dd>{fmt(staked)}</dd></div>
           <div><dt>Lệnh chờ</dt><dd>{pending ? `${tileName(pending.tile, pending.triple)} (ván #${pending.gn ?? '—'})` : 'Không'}</dd></div>
-          <div><dt>Auto thua</dt><dd>{table?.autoLose ?? 0}%</dd></div>
         </dl>
         <div className="row-confirm ql-row">
           <p className="muted-sm ql-hint">
@@ -306,28 +287,6 @@ export default function Qilin({ onExpired }: { onExpired: () => void }): ReactNo
       </div>
 
       <div className="ql-levers">
-        <div className="card card-pad reveal d2">
-          <h2 className="ql-title">Auto thua</h2>
-          <div className="row-confirm ql-row">
-            <input
-              className="input ql-input"
-              type="number"
-              min={0}
-              max={100}
-              aria-label="Phần trăm auto thua"
-              value={percentDraft ?? String(table?.autoLose ?? 0)}
-              disabled={busy || table === null}
-              onChange={(e) => setPercentDraft(e.target.value)}
-            />
-            <span className="muted-sm">%</span>
-            <button type="button" className="btn sm primary" disabled={busy || percentDraft === null} onClick={() => void saveAutoLose()}>Lưu</button>
-          </div>
-          <p className="muted-sm ql-hint">
-            Ván có người cược và trúng %: xúc xắc ra cách gieo nhà cái giữ được nhiều nhất (hoà thì rút ngẫu nhiên giữa các cách đó). Lệnh chỉnh cầu được ưu
-            tiên hơn auto thua. Chỉ chạy khi đăng ký đóng.
-          </p>
-        </div>
-
         <div className="card card-pad reveal d2">
           <h2 className="ql-title">Người cược ván này</h2>
           <ul className="ql-log">

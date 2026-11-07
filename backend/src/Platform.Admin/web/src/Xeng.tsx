@@ -112,8 +112,6 @@ export default function Xeng({ onExpired }: { onExpired: () => void }): ReactNod
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
-  const [autoLose, setAutoLose] = useState<number | null>(null)
-  const [autoDraft, setAutoDraft] = useState(0)
   const [toasts, setToasts] = useState<Toast[]>([])
   const toastId = useRef(0)
   const picked = useRef(false)
@@ -150,16 +148,6 @@ export default function Xeng({ onExpired }: { onExpired: () => void }): ReactNod
     const h = window.setInterval(() => setNow(Date.now()), TICK_MS)
     return () => window.clearInterval(h)
   }, [])
-
-  useEffect(() => {
-    let alive = true
-    void api.getAutoLose(GID).then((r) => {
-      if (!alive) return
-      if (r.ok) { setAutoLose(r.value); setAutoDraft(r.value) }
-      else if (r.status === 401) onExpired()
-    })
-    return () => { alive = false }
-  }, [onExpired])
 
   function toast(kind: Toast['kind'], text: string): void {
     const id = (toastId.current += 1)
@@ -236,15 +224,6 @@ export default function Xeng({ onExpired }: { onExpired: () => void }): ReactNod
     if (r.ok) { toast('info', 'Đã huỷ kết quả chờ.'); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
     else toast('err', 'Không huỷ được.')
-  }
-
-  async function saveAutoLose(): Promise<void> {
-    setBusy(true)
-    const r = await api.setAutoLose(GID, autoDraft)
-    setBusy(false)
-    if (r.ok) { setAutoLose(r.value); setAutoDraft(r.value); toast('ok', r.value === 0 ? 'Đã tắt auto thua.' : `Auto thua ${r.value}% ván.`) }
-    else if (r.status === 401) onExpired()
-    else toast('err', 'Không lưu được auto thua.')
   }
 
   const box = (gate: number): ReactNode => {
@@ -427,16 +406,6 @@ export default function Xeng({ onExpired }: { onExpired: () => void }): ReactNod
             <button type="button" className="btn xg-go" disabled={busy || !orderOk} onClick={() => void setCau()}>
               {orderOk ? `Đặt ${describe(score, stop, stop === LUCKY ? picks : [])}` : stop === LUCKY ? 'LUCKY cần 2 hoặc 3 hình' : 'Chọn điểm hoặc ô'}
             </button>
-          </div>
-
-          <div className="card card-pad reveal d3">
-            <div className="card-head"><h3>Auto thua</h3><span className="sub">{autoLose === null ? '—' : autoLose === 0 ? 'đang tắt' : `đang ${autoLose}% ván`}</span></div>
-            <p className="xg-dim">Mỗi ván có cược thật, theo tỉ lệ này chọn kết quả nhà cái giữ nhiều nhất. Kết quả đã đặt được ưu tiên hơn.</p>
-            <div className="xg-auto">
-              <input type="range" min={0} max={100} value={autoDraft} onChange={(e) => setAutoDraft(Number(e.target.value))} aria-label="Tỉ lệ auto thua" />
-              <b>{autoDraft}%</b>
-              <button type="button" className="btn sm" disabled={busy || autoDraft === autoLose} onClick={() => void saveAutoLose()}>Lưu</button>
-            </div>
           </div>
         </div>
       </div>

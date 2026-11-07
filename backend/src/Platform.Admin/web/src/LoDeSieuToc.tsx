@@ -48,8 +48,6 @@ export default function LoDeSieuToc({ onExpired }: { onExpired: () => void }): R
   const [heat, setHeat] = useState<'de' | 'lo'>('de')
   const [shownKey, setShownKey] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [autoLose, setAutoLose] = useState<number | null>(null)
-  const [autoDraft, setAutoDraft] = useState(0)
   const [toasts, toast] = useToasts()
   const now = useNow(250) + skew
 
@@ -67,16 +65,6 @@ export default function LoDeSieuToc({ onExpired }: { onExpired: () => void }): R
       alive = false
       window.clearInterval(h)
     }
-  }, [onExpired])
-
-  useEffect(() => {
-    let alive = true
-    void api.getAutoLose(GID).then((r) => {
-      if (!alive) return
-      if (r.ok) { setAutoLose(r.value); setAutoDraft(r.value) }
-      else if (r.status === 401) onExpired()
-    })
-    return () => { alive = false }
   }, [onExpired])
 
   const meta = STREAMS.find((s) => s.id === stream) ?? STREAMS[0]
@@ -136,16 +124,6 @@ export default function LoDeSieuToc({ onExpired }: { onExpired: () => void }): R
     if (r.ok) { toast('info', r.value ? `Đã huỷ lệnh của dòng ${meta.name}.` : 'Dòng này không có lệnh chờ.'); reload() }
     else if (r.status === 401) onExpired()
     else toast('err', r.error === 'forbidden' ? 'Cần quyền Super Admin.' : 'Không huỷ được lệnh.')
-  }
-
-  async function saveAutoLose(): Promise<void> {
-    setBusy(true)
-    const r = await api.setAutoLose(GID, autoDraft)
-    setBusy(false)
-    if (r.ok) { setAutoLose(r.value); setAutoDraft(r.value); toast('ok', r.value === 0 ? 'Đã tắt auto thua.' : `Auto thua ${r.value}% số kỳ.`) }
-    else if (r.status === 401) onExpired()
-    else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin để đổi auto thua.')
-    else toast('err', 'Không lưu được % auto thua.')
   }
 
   return (
@@ -289,24 +267,12 @@ export default function LoDeSieuToc({ onExpired }: { onExpired: () => void }): R
               : !canSet
                 ? `Kỳ ${live.drawKey} sắp đóng — đặt cho kỳ kế sau khi nó mở.`
                 : !lastLever
-                  ? `Kỳ ${live.drawKey} chưa có lệnh — máy quay ngẫu nhiên${autoLose ? `, hoặc auto thua ${autoLose}%` : ''}.`
+                  ? `Kỳ ${live.drawKey} chưa có lệnh — máy quay ngẫu nhiên.`
                   : lastLever.status === 1
                     ? <>Đã đặt ĐB <b>{lastLever.special}</b>{lastLever.whole ? ' (cả bảng)' : ''} cho kỳ {lastLever.drawKey} — chờ kỳ đóng ({lastLever.createdBy}).</>
                     : lastLever.status === 2
                       ? <>Lệnh gần nhất: ĐB <b>{lastLever.special}</b> đã áp vào kỳ {lastLever.drawKey}.</>
                       : <>Lệnh gần nhất (kỳ {lastLever.drawKey}) đã huỷ: {lastLever.reason ?? '—'}</>}
-          </div>
-
-          <div className="ld-auto">
-            <div className="ld-label">Auto thua</div>
-            <div className="ld-auto-row">
-              <input type="range" min={0} max={100} step={5} value={autoDraft} onChange={(e) => setAutoDraft(Number(e.target.value))} aria-label="% số kỳ auto thua" />
-              <span className="ld-auto-val num">{autoDraft}%</span>
-              <button type="button" className="ld-btn ghost sm" disabled={busy || autoLose === null || autoDraft === autoLose} onClick={saveAutoLose}>Lưu</button>
-            </div>
-            <p className="ld-note">
-              {autoLose === null ? 'Đang tải…' : autoLose === 0 ? 'Đang tắt.' : `Đang bật ${autoLose}%.`} Mỗi kỳ có vé và không có lệnh chờ: với xác suất này, server lấy bảng nhà cái giữ nhiều nhất trong 200 bảng quay.
-            </p>
           </div>
         </div>
 
